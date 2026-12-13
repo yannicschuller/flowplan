@@ -46,7 +46,7 @@ test("connecting a CalDAV calendar in the settings and syncing a view with it", 
     // A database with a calendar view, synced with the account's calendar.
     const api = context.request;
     const boot = await (await api.get(`${origin}/api/bootstrap`)).json();
-    const command = async (data: Record<string, unknown>) => {
+    const command = async <Input extends { action: string }>(data: Input) => {
       const response = await api.post(`${origin}/api/command`, { headers: { origin }, data });
       expect(response.ok(), await response.text()).toBe(true);
       return response.json();

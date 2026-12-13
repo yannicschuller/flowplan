@@ -4,13 +4,14 @@ import { randomUUID, randomBytes, createHash } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
 import { join } from "node:path";
 import { FEATURE_MODULES, OPT_IN_MODULES } from "../../modules/instance/feature-modules";
+import { createdResult } from "../helpers/created-result";
 
 // #378: features switched off per person (Settings → Funktionen, #836 –
 // before under Darstellung) leave "Neue Seite", the "/" menu and the sidebar – what exists
 // keeps opening, also someone else's whiteboard. The administration's
 // default (Administration → Instanz) reaches accounts that never chose.
 const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
-const command = (page: Page, data: Record<string, unknown>) => page.request.post("/api/command", { headers: { origin }, data });
+const command = <Input extends { action: string }>(page: Page, data: Input) => page.request.post("/api/command", { headers: { origin }, data });
 const modulesOf = async (page: Page) => (await (await page.request.get("/api/bootstrap")).json()).modules as { hidden: string[]; own: boolean };
 
 function database() {
@@ -86,9 +87,9 @@ test("switched-off flashcards and whiteboards leave new page, slash menu and sid
     const other = await signedIn(browser, olga.token, false);
     const made = await other.request.post("/api/command", { headers: { origin }, data: { action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title: `Brett von Olga ${tag}`, kind: "whiteboard" } });
     expect(made.ok(), await made.text()).toBe(true);
-    const board = (await made.json()) as { id: string };
+    const board = createdResult(await made.json());
     await other.close();
-    const doc = (await (await command(page, { action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title: `Funktionen ${tag}`, kind: "document" })).json()) as { id: string };
+    const doc = createdResult(await (await command(page, { action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title: `Funktionen ${tag}`, kind: "document" })).json());
 
     // Everything shown first; then both switched off in Settings.
     await command(page, { action: "profile.modules", hidden: [] });

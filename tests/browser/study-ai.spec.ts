@@ -1,7 +1,8 @@
 import { test, expect, type Page } from "@playwright/test";
 import { keepInstanceAi } from "./instance-ai";
 import { createServer, type Server } from "node:http";
-import type { AddressInfo } from "node:net";
+import { createdResult } from "../helpers/created-result";
+import { tcpAddress } from "../helpers/tcp-address";
 
 keepInstanceAi();
 
@@ -41,7 +42,7 @@ async function startMock(): Promise<Mock> {
     });
   });
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", () => resolve()));
-  mock.base = `http://127.0.0.1:${(server.address() as AddressInfo).port}/v1`;
+  mock.base = `http://127.0.0.1:${tcpAddress(server.address()).port}/v1`;
   mock.close = () => new Promise((resolve) => server.close(() => resolve()));
   return mock;
 }
@@ -49,7 +50,7 @@ async function startMock(): Promise<Mock> {
 async function setup(page: Page, mock: Mock) {
   await page.request.post("/api/auth/demo", { headers: { origin } });
   const boot = await (await page.request.get("/api/bootstrap")).json();
-  const command = async (data: Record<string, unknown>) => {
+  const command = async <Input extends { action: string }>(data: Input) => {
     const r = await page.request.post("/api/command", { headers: { origin }, data: { workspaceId: boot.workspace.id, ...data } });
     expect(r.ok(), await r.text()).toBe(true);
     return r.json();
@@ -78,7 +79,7 @@ test("cards from a selection: suggest, review, add", async ({ page }, info) => {
   try {
     const { boot, command } = await setup(page, mock);
     const title = `Biologie ${Date.now()}`;
-    const deck = (await command({ action: "page.create", spaceId: boot.spaces[0].id, title, kind: "database", databaseKind: "flashcards" })).id as string;
+    const deck = createdResult(await command({ action: "page.create", spaceId: boot.spaces[0].id, title, kind: "database", databaseKind: "flashcards" })).id;
     const doc = await command({ action: "page.create", spaceId: boot.spaces[0].id, title: `Zelle ${Date.now()}`, kind: "document" });
     const { htmlState } = await import("../../modules/document-model/document-server");
     const generation = (await (await page.request.get(`/api/pages/${doc.id}`)).json()).generation;
@@ -134,7 +135,7 @@ test("“Mit KI erstellen” in the study view, from pasted text", async ({ page
   try {
     const { boot, command } = await setup(page, mock);
     const title = `Spanisch ${info.project.name} ${Date.now()}`;
-    const deck = (await command({ action: "page.create", spaceId: boot.spaces[0].id, title, kind: "database", databaseKind: "flashcards" })).id as string;
+    const deck = createdResult(await command({ action: "page.create", spaceId: boot.spaces[0].id, title, kind: "database", databaseKind: "flashcards" })).id;
     await page.goto(`/#page=${deck}`);
     await page.getByRole("button", { name: "Mit KI erstellen" }).click();
     const dialog = page.getByRole("dialog", { name: "Lernkarten mit KI erstellen" });
@@ -165,7 +166,7 @@ test("from a page of a PDF into a deck with document sides", async ({ page }, in
   try {
     const { boot, command } = await setup(page, mock);
     const title = `Zellbiologie ${info.project.name} ${Date.now()}`;
-    const deck = (await command({ action: "page.create", spaceId: boot.spaces[0].id, title, kind: "database", databaseKind: "flashcards" })).id as string;
+    const deck = createdResult(await command({ action: "page.create", spaceId: boot.spaces[0].id, title, kind: "database", databaseKind: "flashcards" })).id;
     await command({ action: "study.settings", pageId: deck, settings: { version: 1, front: { document: "above" }, back: { document: "below" } } });
     const doc = await command({ action: "page.create", spaceId: boot.spaces[0].id, title: `Skript ${Date.now()}`, kind: "document" });
     const { samplePdf } = await import("../helpers/pdf");

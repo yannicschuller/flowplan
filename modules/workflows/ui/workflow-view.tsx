@@ -9,7 +9,7 @@
 // version.
 import "@/modules/workflows/ui/workflow.css";
 import dynamic from "@/modules/ui/ui/lazy-view";
-import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
+import { useCallback, useMemo, useState, type KeyboardEvent, type ReactNode } from "react";
 import {
   ArrowClockwise,
   ArrowCounterClockwise,
@@ -31,11 +31,15 @@ import {
 import { useLocale } from "@/modules/i18n/ui/i18n";
 import { PublishDialog, useMarketplace } from "@/modules/editor-kit/ui/marketplace";
 import { api } from "@/modules/ui/ui/ui";
+import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
+import { useLiveRef } from "@/modules/ui/ui/use-live-ref";
+import { isConfigText } from "@/modules/workflows/node-schema";
 import { StatusBadge } from "@/modules/ui/ui/form-primitives";
 import { isTrigger, nodeSpec } from "@/modules/workflows/catalog";
 import { checkGraph, graphFingerprint, issueMessage, newNodeId, workflowGraphSchema, type WorkflowGraph, type WorkflowNode } from "@/modules/workflows/graph";
 import { layeredLayout } from "@/modules/whiteboards/whiteboard-autolayout";
-import { freeLabel, typeName, type Issue, type PageRef, type Person, type Workspace, type WorkflowState, useStableT } from "./model";
+import { freeLabel, typeName, type Issue, type PageRef, type Person, type Workspace, type WorkflowState, useStableT, graphDiff } from "./model";
+import type { WorkflowErrorHandler } from "./workflow-error-handler";
 import { useWorkflowDraft } from "./use-draft";
 import { databasesOf, useDatabases } from "./use-databases";
 import { Palette } from "./palette";
@@ -44,7 +48,6 @@ import { ListView } from "./list-view";
 import { ActivateDialog, AppendDialog, ConnectDialog, PauseDialog, SettingsDialog, TestDialog } from "./dialogs";
 import { ApprovalList, useApprovals } from "./approvals";
 import { DiffList, VersionsView } from "./versions";
-import { graphDiff } from "./model";
 import { initialConfig } from "./config-form";
 import { RunList, RunView, stepStatuses, useRun } from "./runs";
 import { AiBuilderDialog, StartScreen } from "./start";
@@ -64,13 +67,13 @@ const TAB = cn(
   "-mb-px rounded-control border-b-2 border-b-transparent px-3 py-1.75 text-md-plus font-[550] text-secondary-text hover:bg-hover aria-selected:border-b-primary aria-selected:text-foreground",
 );
 const TAB_ATTENTION = cn(
-  "font-[650] after:ms-1.5 after:inline-block after:h-1.75 after:w-1.75 after:rounded-[50%] after:bg-primary after:align-middle after:content-['']",
+  "font-demibold after:ms-1.5 after:inline-block after:size-1.75 after:rounded-[50%] after:bg-primary after:align-middle after:content-['']",
 );
 // The canvas of a graph to look at; in a run and in a version, it fits their layout.
 const READONLY = cn(
-  "h-[calc(100dvh-15rem)] min-h-[23.75rem] overflow-hidden rounded-[0.75rem] border border-border [.wf-run-graph_&]:h-[calc(100dvh-18.75rem)] [.wf-version-graph_&]:h-[calc(100dvh-23.75rem)] [.wf-version-graph_&]:min-h-[18.75rem]",
+  "h-[calc(100dvh-15rem)] min-h-95 overflow-hidden rounded-[0.75rem] border border-border [.wf-run-graph_&]:h-[calc(100dvh-18.75rem)] [.wf-version-graph_&]:h-[calc(100dvh-23.75rem)] [.wf-version-graph_&]:min-h-75",
 );
-const Canvas = dynamic(() => import("./canvas"), { ssr: false, loading: () => <div className="wf-canvas h-full min-h-[20rem] w-full bg-surface" aria-busy="true" /> });
+const Canvas = dynamic(() => import("./canvas"), { ssr: false, loading: () => <div className="wf-canvas h-full min-h-80 w-full bg-surface" aria-busy="true" /> });
 
 export type WorkflowViewProps = {
   pageId: string;
@@ -84,10 +87,10 @@ export type WorkflowViewProps = {
   me: Person;
   onReload: () => void;
   // `retry`: the message offers to try again (reportError in modules/ui/ui/ui.tsx).
-  onError: (error: unknown, retry?: () => void) => void;
+  onError: WorkflowErrorHandler;
 };
 
-const inField = (el: EventTarget | null) => !!(el as HTMLElement | null)?.closest?.("input, textarea, select, [contenteditable=true], [role=dialog]");
+const inField = (el: EventTarget | null) => el instanceof Element && !!el.closest("input, textarea, select, [contenteditable=true], [role=dialog]");
 
 // How many nodes and connections differ from the active version.
 function changes(draft: WorkflowGraph, active: WorkflowGraph | null) {
@@ -109,6 +112,19 @@ const parsed = (g: WorkflowGraph) => {
 };
 
 export default function WorkflowView(props: WorkflowViewProps) {
+  const { pageId, workspaceId, me, workflow } = props;
+  const generation = workflow.draft?.generation;
+  const current = useLiveRef(props);
+  const canSave = useCallback(() => {
+    const next = current.current;
+    if (!next) return true;
+    if (next.me.id !== me.id || next.workspaceId !== workspaceId) return false;
+    return next.pageId !== pageId || (next.editable && next.workflow.canEdit && next.workflow.draft?.generation === generation);
+  }, [current, pageId, workspaceId, me.id, generation]);
+  return <WorkflowPage key={JSON.stringify([workspaceId, me.id, pageId, generation])} {...props} canSave={canSave} />;
+}
+
+function WorkflowPage(props: WorkflowViewProps & { canSave: () => boolean }) {
   const t = useStableT();
   const locale = useLocale();
   const { workflow: state, pageId } = props;
@@ -120,14 +136,11 @@ export default function WorkflowView(props: WorkflowViewProps) {
   const { approvals, reload: reloadApprovals } = useApprovals(pageId, props.onError);
   const waitingForMe = (approvals || []).filter((a) => a.canDecide).length;
   // Opened from an approval request: the approvals first.
-  const opened = useRef(false);
-  useEffect(() => {
-    if (opened.current || approvals === null) return;
-    opened.current = true;
+  const [opened, setOpened] = useState(false);
+  if (!opened && approvals !== null) {
+    setOpened(true);
     if (waitingForMe) setTab("approvals");
-  }, [approvals, waitingForMe]);
-  // The editor reports its live graph and how to save at once.
-  const live = useRef<{ graph: WorkflowGraph; flush: () => Promise<void>; select: (id: string) => void } | null>(null);
+  }
   const manage = state.canEdit;
   const canEditDraft = manage && props.editable && !!state.draft && !phone;
   const onError = props.onError;
@@ -150,6 +163,24 @@ export default function WorkflowView(props: WorkflowViewProps) {
   };
   const renderGraph = (graph: WorkflowGraph, statuses: Map<string, NodeStatus>, selected: string | null, onSelect: (id: string | null) => void) => (
     <ReadOnlyGraph graph={graph} ws={ws} statuses={statuses} selected={selected} onSelect={onSelect} list={phone} />
+  );
+  const renderActivation = (graph: WorkflowGraph, flush: () => Promise<void>, onPick: (id: string) => void) => (
+    <ActivateDialog
+      open={activating}
+      pageId={pageId}
+      graph={graph}
+      ws={{ ...ws, fields: new Map() }}
+      me={props.me}
+      runner={state.runner}
+      flush={flush}
+      onClose={() => setActivating(false)}
+      onDone={() => {
+        setActivating(false);
+        props.onReload();
+      }}
+      onPick={onPick}
+      onError={onError}
+    />
   );
   const tabs: { id: typeof tab; label: string }[] = [
     { id: "editor", label: canEditDraft ? t("Editor", "Editor") : t("Ablauf", "Flow") },
@@ -174,7 +205,7 @@ export default function WorkflowView(props: WorkflowViewProps) {
               className="icon-button"
               aria-label={t("Als JSON exportieren", "Export as JSON")}
               title={t("Als JSON exportieren", "Export as JSON")}
-              onClick={() => void downloadExport(pageId, onError)}
+              onClick={() => downloadExport(pageId, onError)}
             >
               <DownloadSimple />
             </button>
@@ -238,7 +269,7 @@ export default function WorkflowView(props: WorkflowViewProps) {
       </div>
       <div role="tabpanel" id={`wf-panel-${pageId}`} aria-labelledby={`wf-tab-${tab}-${pageId}`}>
         {tab === "approvals" ? (
-          <ApprovalList approvals={approvals || []} onDecided={() => void reloadApprovals()} onOpenRun={openRun} onError={onError} />
+          <ApprovalList approvals={approvals || []} onDecided={reloadApprovals} onOpenRun={openRun} onError={onError} />
         ) : tab === "versions" ? (
           <VersionsView
             pageId={pageId}
@@ -256,7 +287,7 @@ export default function WorkflowView(props: WorkflowViewProps) {
             <RunList pageId={pageId} graph={shownGraph} onOpen={setRunId} onError={onError} />
           )
         ) : canEditDraft ? (
-          <Editor {...props} ws={ws} live={live} onActivate={() => setActivating(true)} onOpenRun={openRun} />
+          <Editor {...props} ws={ws} renderActivation={renderActivation} onActivate={() => setActivating(true)} onOpenRun={openRun} />
         ) : (
           <>
             {phone && manage && <p className="muted mx-0 mt-1 mb-0">{t("Bearbeiten auf Tablet oder Computer.", "Edit on a tablet or computer.")}</p>}
@@ -277,24 +308,7 @@ export default function WorkflowView(props: WorkflowViewProps) {
         }}
         onError={onError}
       />
-      {manage && state.draft && (
-        <ActivateDialog
-          open={activating}
-          pageId={pageId}
-          graph={live.current?.graph || state.draft.graph}
-          ws={{ ...ws, fields: new Map() }}
-          me={props.me}
-          runner={state.runner}
-          flush={live.current?.flush || (async () => {})}
-          onClose={() => setActivating(false)}
-          onDone={() => {
-            setActivating(false);
-            props.onReload();
-          }}
-          onPick={(id) => live.current?.select(id)}
-          onError={onError}
-        />
-      )}
+      {phone && manage && state.draft && renderActivation(state.draft.graph, async () => {}, NOOP)}
     </div>
   );
 }
@@ -335,7 +349,8 @@ function ReadOnlyGraph({ graph, ws, statuses, selected, onSelect, list }: { grap
 
 type EditorProps = WorkflowViewProps & {
   ws: Omit<Workspace, "fields">;
-  live: React.MutableRefObject<{ graph: WorkflowGraph; flush: () => Promise<void>; select: (id: string) => void } | null>;
+  canSave: () => boolean;
+  renderActivation: (graph: WorkflowGraph, flush: () => Promise<void>, onPick: (id: string) => void) => ReactNode;
   onActivate: () => void;
   onOpenRun: (id: string) => void;
 };
@@ -346,13 +361,19 @@ function Editor(props: EditorProps) {
   const { workflow: state, pageId, onError } = props;
   const draftState = state.draft!;
   const showError = useCallback((m: string) => onError(new Error(m)), [onError]);
-  const draft = useWorkflowDraft({ pageId, state: draftState.state, generation: draftState.generation, editable: props.editable, onReload: props.onReload, onError: showError });
+  const draft = useWorkflowDraft({ pageId, state: draftState.state, generation: draftState.generation, editable: props.editable, canSave: props.canSave, onReload: props.onReload, onError: showError });
   const { graph, change } = draft;
   const { info: databases, fields } = useDatabases(databasesOf(graph));
   const ws: Workspace = useMemo(() => ({ ...props.ws, fields }), [props.ws, fields]);
   const [selected, setSelected] = useState<string | null>(null);
   const [view, setView] = useState<"canvas" | "list">("canvas");
-  const [palette, setPalette] = useState(true);
+  const narrow = useMedia("(max-width: 1100px)");
+  const [lastNarrow, setLastNarrow] = useState(narrow);
+  const [palette, setPalette] = useState(!narrow);
+  if (lastNarrow !== narrow) {
+    setLastNarrow(narrow);
+    setPalette(!narrow);
+  }
   const [append, setAppend] = useState<{ after: string | null; edge?: string } | null>(null);
   const [connect, setConnect] = useState<string | null>(null);
   const [testing, setTesting] = useState<"test" | "dry" | null>(null);
@@ -361,23 +382,14 @@ function Editor(props: EditorProps) {
   const [aiOpen, setAiOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const testRun = useRun(testRunId, onError);
-  const narrow = useMedia("(max-width: 1100px)");
-  useEffect(() => setPalette(!narrow), [narrow]);
-  props.live.current = { graph, flush: draft.flush, select: (id) => setSelected(id) };
-
   // The check: the structure at once, the references from the server.
-  const local = useMemo(() => checkGraph(parsed(graph) as WorkflowGraph).map((i) => ({ ...i, message: issueMessage(i, locale) })), [graph, locale]);
+  const local = useMemo(() => checkGraph(parsed(graph)).map((i) => ({ ...i, message: issueMessage(i, locale) })), [graph, locale]);
   const [server, setServer] = useState<Issue[]>(draftState.issues);
-  useEffect(() => {
-    const timer = setTimeout(async () => {
-      try {
-        setServer((await api<{ issues: Issue[] }>("/api/command", { action: "workflow.validate", pageId, graph })).issues);
-      } catch {
-        setServer([]);
-      }
-    }, 1200);
-    return () => clearTimeout(timer);
+  const validate = useCallback(async (signal: AbortSignal) => {
+    const result = await api<{ issues: Issue[] }>("/api/command", { action: "workflow.validate", pageId, graph }, {}, signal);
+    return result.issues;
   }, [graph, pageId]);
+  useAbortableTask(validate, { delay: 1200, onSuccess: setServer, onError: () => setServer([]) });
   const issues = useMemo(() => {
     const seen = new Set(local.map((i) => `${i.code}:${i.nodeId || ""}:${i.edgeId || ""}`));
     return [...local, ...server.filter((i) => !seen.has(`${i.code}:${i.nodeId || ""}:${i.edgeId || ""}`) && (!i.nodeId || graph.nodes.some((n) => n.id === i.nodeId)))];
@@ -401,7 +413,7 @@ function Editor(props: EditorProps) {
     for (const c of diff?.changed || []) m.set(c.node.id, "changed");
     return m;
   }, [diff]);
-  const triggerDb = graph.nodes.find((n) => isTrigger(n.type) && typeof n.config.database === "string")?.config.database as string | undefined;
+  const triggerDb = graph.nodes.filter((n) => isTrigger(n.type)).map((n) => n.config.database).find(isConfigText);
 
   /* ---------- Edits ---------- */
   const edgeId = () => `e_${Math.random().toString(36).slice(2, 12)}`;
@@ -502,7 +514,7 @@ function Editor(props: EditorProps) {
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2.5 py-2">
         <div className="flex flex-wrap items-center gap-x-3.5 gap-y-1.5 text-md">
           {changed ? (
-            <button type="button" className="text-button aria-pressed:font-[650]" aria-pressed={showChanges} onClick={() => setShowChanges(!showChanges)}>
+            <button type="button" className="text-button aria-pressed:font-demibold" aria-pressed={showChanges} onClick={() => setShowChanges(!showChanges)}>
               {changed === 1
                 ? t(`Entwurf · 1 Änderung seit Version ${state.active!.number}`, `Draft · 1 change since version ${state.active!.number}`)
                 : t(`Entwurf · ${changed} Änderungen seit Version ${state.active!.number}`, `Draft · ${changed} changes since version ${state.active!.number}`)}
@@ -668,6 +680,7 @@ function Editor(props: EditorProps) {
       />
       <SettingsDialog open={settingsOpen} graph={graph} editable={props.editable} onChange={change} onClose={() => setSettingsOpen(false)} />
       <ConnectDialog graph={graph} nodeId={connect} onClose={() => setConnect(null)} onConnect={(port, to) => connectNodes({ node: connect!, port }, to)} onRemove={(id) => change((g) => ({ ...g, edges: g.edges.filter((e) => e.id !== id) }))} />
+      {props.renderActivation(graph, draft.flush, setSelected)}
       <TestDialog
         open={!!testing}
         mode={testing || "dry"}
@@ -718,7 +731,7 @@ function WorkflowPublish({ pageId, workspaceId }: { pageId: string; workspaceId:
 }
 
 // The workflow as a JSON file (GET /api/workflows/{id}/export): never secrets.
-async function downloadExport(pageId: string, onError: (e: unknown) => void) {
+async function downloadExport(pageId: string, onError: WorkflowErrorHandler) {
   try {
     const file = await api<{ title?: string }>(`/api/workflows/${pageId}/export`);
     const blob = new Blob([JSON.stringify(file, null, 2)], { type: "application/json" });

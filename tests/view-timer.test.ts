@@ -7,6 +7,7 @@
 // timer runs.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { rejectionStatus } from "./helpers/rejection";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -19,10 +20,10 @@ const { runningTimer } = await import("../modules/timetracking/time-tracking");
 const { viewTimerField, timerButtonShown } = await import("../modules/databases/view-timer");
 const { clockText } = await import("../modules/shared/durations");
 
-async function account(name: string) {
+async function account(name: string): Promise<Identity> {
   const uid = id();
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${name}@example.test`);
-  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" } as Identity;
+  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" };
 }
 type Result = Record<string, unknown> & { id: string };
 const owner = await account("Olga"),
@@ -31,13 +32,13 @@ const owner = await account("Olga"),
 const wid = await createWorkspace(owner.id, "Firma");
 await run("INSERT INTO members VALUES(?,?,?)", wid, editor.id, "editor");
 await run("INSERT INTO members VALUES(?,?,?)", wid, viewer.id, "viewer");
-const act = async (input: Record<string, unknown>, as = owner) => (await api.command(as, input)) as Result;
+const act = async <Input extends { action: string }>(input: Input, as = owner) => (await api.command(as, input)) as Result;
 const status = async (fn: () => unknown) => {
   try {
     await fn();
     return 200;
   } catch (e) {
-    return (e as { status?: number }).status ?? String(e);
+    return rejectionStatus(e) ?? "Missing rejection status";
   }
 };
 const team = (await act({ action: "space.create", workspaceId: wid, name: "Team" })).id;
@@ -45,9 +46,9 @@ const db = (await act({ action: "page.create", workspaceId: wid, spaceId: team, 
 const d = await api.database(db);
 const fields: Field[] = [
   ...d.fields,
-  { id: "spent", name: "Aufwand", type: "time" } as Field,
-  { id: "billable", name: "Abrechenbar", type: "time", access: { write: "owners" } } as Field,
-  { id: "note", name: "Notiz", type: "text" } as Field,
+  { id: "spent", name: "Aufwand", type: "time" },
+  { id: "billable", name: "Abrechenbar", type: "time", access: { write: "owners" } },
+  { id: "note", name: "Notiz", type: "text" },
 ];
 const views: View[] = [
   { id: "board", name: "Board", type: "board", filters: [], sorts: [] },

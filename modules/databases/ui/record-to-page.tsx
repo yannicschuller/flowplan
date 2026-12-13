@@ -5,7 +5,9 @@
 // Like "Move into database …" the dialog says first what changes: what
 // comes along, the properties (kept as a list at the top, or dropped),
 // access set on the record that ends, and relations to it.
-import { useEffect, useRef, useState } from "react";
+import { databaseError, validationError } from "./database-action";
+import { useSubscription } from "@/modules/ui/ui/effects";
+import { useEffectEvent, useRef, useState } from "react";
 import { flushOpenDocuments } from "@/modules/document-model/document-flush";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { hasPendingUploads, isPendingRow } from "@/modules/ui/offline-pending";
@@ -25,7 +27,11 @@ type Plan = {
 };
 const keyOf = (t: { spaceId: string; parentId: string | null }) => `${t.spaceId}:${t.parentId || ""}`;
 
-export function RecordToPage({
+export function RecordToPage(props: Parameters<typeof RecordToPageBody>[0]) {
+  return <RecordToPageBody key={JSON.stringify([props.pageId, props.rowId])} {...props} />;
+}
+
+function RecordToPageBody({
   pageId,
   rowId,
   onClose,
@@ -43,19 +49,29 @@ export function RecordToPage({
   const [target, setTarget] = useState("");
   const [keep, setKeep] = useState(true);
   const [busy, setBusy] = useState(false);
-  const submitting = useRef(false);
-  useEffect(() => {
-    api<Plan>(`/api/pages/${pageId}/rows/${rowId}/to-page`)
+  const submitting = useRef<AbortController | null>(null);
+  const loadPlan = useEffectEvent((controller: AbortController) => {
+    api<Plan>(`/api/pages/${pageId}/rows/${rowId}/to-page`, undefined, {}, controller.signal)
       .then((p) => {
+        if (controller.signal.aborted) return;
         setPlan(p);
         setTarget(p.target ? keyOf(p.target) : "");
       })
       .catch((e) => {
-        onError((e as Error).message);
+        if (controller.signal.aborted) return;
+        onError(databaseError(e));
         onClose();
       });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [pageId, rowId]);
+  });
+  useSubscription(() => {
+    const controller = new AbortController();
+    loadPlan(controller);
+    return () => {
+      controller.abort();
+      submitting.current?.abort();
+      submitting.current = null;
+    };
+  }, []);
   const chosen = plan?.targets.find((x) => keyOf(x) === target);
   const title = plan?.title || t("Ohne Titel", "Untitled");
   function checkReady() {
@@ -75,13 +91,17 @@ export function RecordToPage({
           onSubmit={async (e) => {
             e.preventDefault();
             if (!chosen || submitting.current) return;
-            submitting.current = true;
+            const request = new AbortController();
+            submitting.current = request;
             setBusy(true);
+            let validating = true;
             try {
               // The command copies the server document and trashes the record.
               checkReady();
               await flushOpenDocuments([pageId], rowId);
+              if (request.signal.aborted) return;
               checkReady();
+              validating = false;
               const r = await api<{ id: string }>("/api/command", {
                 action: "record.toPage",
                 pageId,
@@ -90,11 +110,12 @@ export function RecordToPage({
                 parentId: chosen.parentId,
                 keepProperties: keep,
               });
-              onMoved(r.id);
+              if (!request.signal.aborted) onMoved(r.id);
             } catch (error) {
-              submitting.current = false;
+              if (request.signal.aborted) return;
+              submitting.current = null;
               setBusy(false);
-              onError((error as Error).message);
+              onError(validating ? validationError(error) : databaseError(error));
             }
           }}
         >

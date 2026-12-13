@@ -1,5 +1,6 @@
 import { test, expect, type CDPSession, type Page } from "@playwright/test";
 import { diagramPng } from "../helpers/png";
+import { createdResult } from "../helpers/created-result";
 
 // #343: on a phone two fingers zoom the picture of an image occlusion card
 // (modules/study/ui/occlusion-zoom.ts) – not the page – without clashing
@@ -36,14 +37,14 @@ test("texts on an occlusion picture; on a phone two fingers zoom it, one finger 
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   await page.request.post("/api/auth/demo", { headers: { origin } });
-  const command = async (data: Record<string, unknown>) => {
+  const command = async <Input extends { action: string }>(data: Input) => {
     const response = await page.request.post("/api/command", { headers: { origin }, data });
     expect(response.ok(), await response.text()).toBe(true);
     return response.json();
   };
   await command({ action: "profile.onboarded" });
   const boot = await (await page.request.get("/api/bootstrap")).json();
-  const pageId = (await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title: `Zoomkarten ${Date.now()}`, kind: "database", databaseKind: "flashcards" })).id as string;
+  const pageId = createdResult(await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title: `Zoomkarten ${Date.now()}`, kind: "database", databaseKind: "flashcards" })).id;
   const row = await command({ action: "row.create", pageId, cells: { title: "Welche Region ist markiert?", back: "", type: "Bildverdeckung" } });
   const upload = await page.request.post("/api/upload", { headers: { origin }, multipart: { pageId, file: { name: "atlas.png", mimeType: "image/png", buffer: diagramPng() } } });
   const { url } = await upload.json();
@@ -74,7 +75,7 @@ test("texts on an occlusion picture; on a phone two fingers zoom it, one finger 
   if (info.project.name !== "mobile") return;
   const zoom = card.locator(".occlusion-zoom");
   const frame = card.locator(".occlusion-frame");
-  const transform = () => zoom.evaluate((el) => (el as HTMLElement).style.transform);
+  const transform = () => zoom.evaluate((el) => el.style.transform);
   const pageScale = () => page.evaluate(() => window.visualViewport?.scale ?? 1);
   const learning = focus.locator(".study-focus-count.learning b");
   const cdp = await page.context().newCDPSession(page);

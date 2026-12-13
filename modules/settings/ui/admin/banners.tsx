@@ -4,8 +4,12 @@
 // closed it or followed its link, a form with a live preview and two
 // ready-made starts (the apps, the community), and pause, show again and
 // delete for banners that already went out.
+import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
+import { BANNER_AUDIENCES, BANNER_SURFACES, BANNER_TONES } from "@/modules/shared/banner-types";
+import { isOneOf } from "@/modules/shared/is-one-of";
+import { adminRequestError } from "../admin-directory";
 import { displayDateTime } from "@/modules/shared/display-date";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { Megaphone } from "@phosphor-icons/react";
 import type { AdminBanner, Banner } from "@/modules/admin/instance-banners";
 import { DatePart } from "@/modules/ui/ui/date-part";
@@ -14,7 +18,7 @@ import { confirmAsk, confirmDanger } from "@/modules/ui/ui/confirm-dialog";
 import { api } from "@/modules/ui/ui/ui";
 import { Select } from "@/modules/ui/ui/select";
 import { SettingGroup, SettingRow } from "@/modules/settings-kit/ui/settings-ui";
-import { EmptyState, SaveState, StatusBadge, useSaveState } from "@/modules/ui/ui/form-primitives";
+import { EmptyState, SaveState, StatusBadge } from "@/modules/ui/ui/form-primitives";
 import { InstanceBanners } from "@/modules/admin/ui/instance-banners";
 
 type Draft = {
@@ -30,6 +34,10 @@ type Draft = {
   end: string;
   paused: boolean;
 };
+type BannerAction =
+  | { action: "banners.list" }
+  | { action: "banners.save"; banner: Omit<Draft, "start" | "end"> & Pick<Banner, "startsAt" | "endsAt"> }
+  | { action: "banners.reset" | "banners.delete"; id: string };
 const EMPTY: Draft = { title: "", message: "", linkUrl: "", linkLabel: "", tone: "info", audience: "all", surface: "everywhere", start: "", end: "", paused: false };
 // "2026-10-22T14:30" for datetime-local fields, in local time.
 const localInput = (ms: number | null) => (ms ? new Date(ms - new Date(ms).getTimezoneOffset() * 60_000).toISOString().slice(0, 16) : "");
@@ -41,24 +49,44 @@ export function BannersSection() {
   const [banners, setBanners] = useState<AdminBanner[] | null>(null);
   const [draft, setDraft] = useState<Draft | null>(null);
   const [error, setError] = useState("");
-  const [status, run] = useSaveState();
-  const act = async (body: Record<string, unknown>) => {
+  const [busy, setBusy] = useState(true);
+  const pending = useRef(false);
+  const act = async (body: BannerAction, confirm?: () => Promise<boolean>) => {
+    if (pending.current) return;
+    pending.current = true;
+    setBusy(true);
     setError("");
     try {
+      if (confirm && !(await confirm())) return;
       const answer = await api<{ banners: AdminBanner[] }>("/api/admin/operations", body);
       setBanners(answer.banners);
       return true;
     } catch (e) {
-      setError((e as Error).message);
+      setError(adminRequestError(e, t));
       return false;
+    } finally {
+      pending.current = false;
+      setBusy(false);
     }
   };
-  const loaded = useRef(false);
-  useEffect(() => {
-    if (loaded.current) return;
-    loaded.current = true;
-    void act({ action: "banners.list" });
-  }, []);
+  const list = useCallback(async (signal: AbortSignal) => {
+    try {
+      const answer = await api<{ banners: AdminBanner[] }>("/api/admin/operations", { action: "banners.list" }, {}, signal);
+      return answer.banners;
+    } catch (cause) {
+      throw new Error(adminRequestError(cause, t));
+    }
+  }, [t]);
+  useAbortableTask(list, {
+    onSuccess: (items) => {
+      setBanners(items);
+      setBusy(false);
+    },
+    onError: (error) => {
+      setError(error.message);
+      setBusy(false);
+    },
+  });
   const presets: { label: string; draft: Draft }[] = [
     {
       label: t("Vorlage: Apps", "Template: apps"),
@@ -94,27 +122,25 @@ export function BannersSection() {
     ) : (
       <StatusBadge tone="off">{t("Beendet", "Ended")}</StatusBadge>
     );
-  const save = (d: Draft) =>
-    run(async () => {
-      const ok = await act({
-        action: "banners.save",
-        banner: {
-          id: d.id,
-          title: d.title,
-          message: d.message,
-          linkUrl: d.linkUrl,
-          linkLabel: d.linkLabel,
-          tone: d.tone,
-          audience: d.audience,
-          surface: d.surface,
-          startsAt: fromInput(d.start),
-          endsAt: fromInput(d.end),
-          paused: d.paused,
-        },
-      });
-      if (ok) setDraft(null);
-      return ok;
+  const save = async (d: Draft) => {
+    const ok = await act({
+      action: "banners.save",
+      banner: {
+        id: d.id,
+        title: d.title,
+        message: d.message,
+        linkUrl: d.linkUrl,
+        linkLabel: d.linkLabel,
+        tone: d.tone,
+        audience: d.audience,
+        surface: d.surface,
+        startsAt: fromInput(d.start),
+        endsAt: fromInput(d.end),
+        paused: d.paused,
+      },
     });
+    if (ok) setDraft(null);
+  };
   return (
     <SettingGroup
       id="banners"
@@ -125,7 +151,7 @@ export function BannersSection() {
       )}
       actions={
         !draft && (
-          <button type="button" className="button" onClick={() => setDraft({ ...EMPTY })}>
+          <button type="button" className="button" disabled={busy} onClick={() => setDraft({ ...EMPTY })}>
             {t("Neuer Banner", "New banner")}
           </button>
         )
@@ -134,15 +160,17 @@ export function BannersSection() {
       {error && (
         <p className="admin-banner-error m-[0] p-[theme(--spacing-fixed-10)_theme(--spacing-fixed-20)] text-signal" role="alert">
           {error}
+          {!banners && !draft && <button type="button" className="button" disabled={busy} onClick={() => act({ action: "banners.list" })}>{t("Erneut versuchen", "Try again")}</button>}
         </p>
       )}
       {draft ? (
         <form
           className="admin-banner-form"
+          inert={busy}
           aria-label={t("Banner bearbeiten", "Edit banner")}
           onSubmit={(e) => {
             e.preventDefault();
-            void save(draft);
+            return save(draft);
           }}
         >
           {!draft.id && (
@@ -169,7 +197,10 @@ export function BannersSection() {
             </SettingRow>
           )}
           <SettingRow id="banner-tone" label={t("Farbe", "Colour")}>
-            <Select id="banner-tone" value={draft.tone} onChange={(e) => setDraft({ ...draft, tone: e.target.value as Draft["tone"] })}>
+            <Select id="banner-tone" value={draft.tone} onChange={(e) => {
+              const tone = e.target.value;
+              if (isOneOf(BANNER_TONES, tone)) setDraft({ ...draft, tone });
+            }}>
               <option value="info">{t("Hinweis (blau)", "Notice (blue)")}</option>
               <option value="promo">{t("Werbung (Akzent)", "Promotion (accent)")}</option>
               <option value="success">{t("Neuigkeit (grün)", "News (green)")}</option>
@@ -177,13 +208,19 @@ export function BannersSection() {
             </Select>
           </SettingRow>
           <SettingRow id="banner-audience" label={t("Wer sieht ihn", "Who sees it")}>
-            <Select id="banner-audience" value={draft.audience} onChange={(e) => setDraft({ ...draft, audience: e.target.value as Draft["audience"] })}>
+            <Select id="banner-audience" value={draft.audience} onChange={(e) => {
+              const audience = e.target.value;
+              if (isOneOf(BANNER_AUDIENCES, audience)) setDraft({ ...draft, audience });
+            }}>
               <option value="all">{t("Alle Personen", "Everyone")}</option>
               <option value="admins">{t("Nur Administratoren", "Administrators only")}</option>
             </Select>
           </SettingRow>
           <SettingRow id="banner-surface" label={t("Wo", "Where")} description={t("„Nur im Browser“ zeigt ihn nicht in der Desktop-App und den Apps – etwa für Werbung für die Apps.", "“Browser only” keeps it out of the desktop app and the apps – e.g. for promoting the apps.")}>
-            <Select id="banner-surface" value={draft.surface} onChange={(e) => setDraft({ ...draft, surface: e.target.value as Draft["surface"] })}>
+            <Select id="banner-surface" value={draft.surface} onChange={(e) => {
+              const surface = e.target.value;
+              if (isOneOf(BANNER_SURFACES, surface)) setDraft({ ...draft, surface });
+            }}>
               <option value="everywhere">{t("Überall", "Everywhere")}</option>
               <option value="browser">{t("Nur im Browser", "Browser only")}</option>
             </Select>
@@ -216,11 +253,11 @@ export function BannersSection() {
             />
           </div>
           <div className="setting-row admin-form-actions flex-wrap justify-end">
-            <SaveState status={status} />
+            {busy && <SaveState status={{ state: "saving" }} />}
             <button type="button" className="button" onClick={() => setDraft(null)}>
               {t("Abbrechen", "Cancel")}
             </button>
-            <button className="button primary" disabled={status.state === "saving"}>
+            <button className="button primary" disabled={busy}>
               {draft.id ? t("Speichern", "Save") : t("Banner veröffentlichen", "Publish banner")}
             </button>
           </div>
@@ -232,7 +269,7 @@ export function BannersSection() {
           </EmptyState>
         </div>
       ) : (
-        <ul className="admin-banner-list [display:grid] m-[0] p-[0] [list-style:none]">
+        <ul className="admin-banner-list display-grid m-[0] p-[0] [list-style:none]">
           {banners.map((b) => (
             <li key={b.id}>
               <div className="admin-banner-head flex items-start justify-between gap-fixed-12">
@@ -253,6 +290,7 @@ export function BannersSection() {
                 <button
                   type="button"
                   className="text-button"
+                  disabled={busy}
                   onClick={() =>
                     setDraft({
                       id: b.id,
@@ -275,8 +313,9 @@ export function BannersSection() {
                   <button
                     type="button"
                     className="text-button"
+                    disabled={busy}
                     onClick={() =>
-                      void act({
+                      act({
                         action: "banners.save",
                         banner: { id: b.id, title: b.title, message: b.message, linkUrl: b.linkUrl || "", linkLabel: b.linkLabel || "", tone: b.tone, audience: b.audience, surface: b.surface, startsAt: b.startsAt, endsAt: b.endsAt, paused: !b.paused },
                       })
@@ -290,10 +329,10 @@ export function BannersSection() {
                     type="button"
                     className="text-button"
                     title={t("Auch wer ihn schon geschlossen hat, sieht ihn wieder.", "Also those who closed it see it again.")}
-                    onClick={async () => {
-                      if (await confirmAsk(t(`Allen wieder anzeigen? ${b.closed} Personen haben ihn geschlossen; sie sehen ihn beim nächsten Öffnen wieder.`, `Show to everyone again? ${b.closed} people closed it; they see it again the next time they open K-Note.`), t("Wieder anzeigen", "Show again")))
-                        void act({ action: "banners.reset", id: b.id });
-                    }}
+                    disabled={busy}
+                    onClick={() => act({ action: "banners.reset", id: b.id }, () =>
+                      confirmAsk(t(`Allen wieder anzeigen? ${b.closed} Personen haben ihn geschlossen; sie sehen ihn beim nächsten Öffnen wieder.`, `Show to everyone again? ${b.closed} people closed it; they see it again the next time they open K-Note.`), t("Wieder anzeigen", "Show again"))
+                    )}
                   >
                     {t("Wieder anzeigen", "Show again")}
                   </button>
@@ -301,10 +340,10 @@ export function BannersSection() {
                 <button
                   type="button"
                   className="text-button admin-banner-delete"
-                  onClick={async () => {
-                    if (await confirmDanger(t("Banner löschen? Er verschwindet sofort für alle; die Zahlen dazu gehen mit.", "Delete the banner? It disappears for everyone right away; its numbers go with it."), t("Löschen", "Delete")))
-                      void act({ action: "banners.delete", id: b.id });
-                  }}
+                  disabled={busy}
+                  onClick={() => act({ action: "banners.delete", id: b.id }, () =>
+                    confirmDanger(t("Banner löschen? Er verschwindet sofort für alle; die Zahlen dazu gehen mit.", "Delete the banner? It disappears for everyone right away; its numbers go with it."), t("Löschen", "Delete"))
+                  )}
                 >
                   {t("Löschen", "Delete")}
                 </button>

@@ -5,7 +5,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { apiRoutes, matchApiRoute, routeMethod, type RouteModule, type RouteParams } from "../modules/platform/api-routes";
+import { apiRoutes, matchApiRoute, routeMethod, type RouteParams } from "../modules/platform/api-routes";
 
 // Captured from the previous runtime's getSortedRoutes, getRouteRegex and
 // getRouteMatcher for all handlers, optional suffixes and near misses.
@@ -48,7 +48,7 @@ test("methods keep explicit handlers, HEAD falls back to GET, OPTIONS lists Allo
   const POST = () => new Response("post");
   const HEAD = () => new Response("head");
   const OPTIONS = () => new Response("options");
-  const cases: [RouteModule, string][] = [
+  const cases: [Partial<Record<string, () => Response>>, string][] = [
     [{ GET }, "GET, HEAD, OPTIONS"],
     [{ POST }, "OPTIONS, POST"],
     [{ GET, POST }, "GET, HEAD, OPTIONS, POST"],
@@ -64,7 +64,7 @@ test("methods keep explicit handlers, HEAD falls back to GET, OPTIONS lists Allo
       const implicitOptions = method === "OPTIONS" && !handler;
       assert.equal(actual.status, handler ? 200 : implicitOptions ? 204 : 405, method);
       assert.equal(actual.headers.get("allow"), implicitOptions ? allow : null, method);
-      assert.equal(await actual.text(), typeof handler === "function" ? await handler().text() : "", method);
+      assert.equal(await actual.text(), handler ? await handler().text() : "", method);
     }
   }
 });

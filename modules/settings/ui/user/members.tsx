@@ -1,4 +1,5 @@
 "use client";
+import { z } from "zod";
 // Settings → Arbeitsbereich → Mitglieder: the people of the workspace with
 // their role and badges (guest, SSO), the invitations still open, the
 // invitation links for several people (#320) and the invitation itself in
@@ -13,8 +14,8 @@ import { Avatar, Modal } from "@/modules/ui/ui/ui";
 import { showToast } from "@/modules/ui/ui/toast";
 import { Select } from "@/modules/ui/ui/select";
 import { SettingGroup } from "@/modules/settings-kit/ui/settings-ui";
-import { EmptyState, SaveState, StatusBadge, useSaveState } from "@/modules/ui/ui/form-primitives";
-import { useUserSettings, type InviteLinkRow, type WorkspaceSettingsData } from "../user-context";
+import { EmptyState, SaveState, StatusBadge } from "@/modules/ui/ui/form-primitives";
+import { settingsError, settingsHandler, useSettingsSave, useUserSettings, type InviteLinkRow, type WorkspaceSettingsData } from "../user-context";
 import { useSsoVia } from "./sso-via";
 import { RenameSheet, useNameLockText } from "../member-rename";
 
@@ -31,13 +32,13 @@ function MemberItem({ member: m }: { member: Member }) {
   const roleName = useRoleName();
   const { boot, owner, mutate, reload, onRefresh, workspace: settings } = useUserSettings();
   const { ssoVia, ssoNotice } = useSsoVia();
-  const [status, run] = useSaveState();
+  const [status, , run] = useSettingsSave();
   // "Namen ändern …" (#975): open unless the server says why not.
   const [renaming, setRenaming] = useState(false);
   const lockText = useNameLockText();
   const lock = settings?.nameRefusals?.[m.id] ?? null;
   const via = ssoVia(m.id, "");
-  const save = (body: Record<string, unknown>) =>
+  const save = (body: { action: "member.role"; userId: string; role: string } | { action: "member.guest"; userId: string; guest: boolean }) =>
     run(async () => {
       await mutate({ workspaceId: boot.workspace.id, ...body });
       await reload();
@@ -46,10 +47,10 @@ function MemberItem({ member: m }: { member: Member }) {
   return (
     <li className="ws-item [border-top:theme(--spacing-fixed-1)_solid_var(--border)] ws-member">
       <Avatar name={m.name} userId={m.id} />
-      <div className="ws-item-text [display:grid] gap-fixed-3 min-w-[0] [font-size:var(--text-md-plus)]">
+      <div className="ws-item-text display-grid gap-fixed-3 min-w-[0] [font-size:var(--text-md-plus)]">
         <strong>
           {m.name}
-          {m.id === boot.user.id && <span className="ws-you p-[0_theme(--spacing-fixed-7)] rounded-[var(--radius-control)] [background:var(--hover)] text-secondary-text [font-size:var(--text-sm)] [font-weight:500]">{t("du", "you")}</span>}
+          {m.id === boot.user.id && <span className="ws-you p-[0_theme(--spacing-fixed-7)] rounded-control [background:var(--hover)] text-secondary-text [font-size:var(--text-sm)] [font-weight:500]">{t("du", "you")}</span>}
         </strong>
         <small className="ws-break wrap-anywhere">{m.email}</small>
         <span className="ws-badges flex flex-wrap items-center gap-fixed-6 mt-fixed-2">
@@ -75,7 +76,7 @@ function MemberItem({ member: m }: { member: Member }) {
             aria-label={t(`Rolle für ${m.name}`, `Role for ${m.name}`)}
             value={m.role}
             disabled={status.state === "saving"}
-            onChange={async (e) => {
+            onChange={settingsHandler(async (e) => {
               const select = e.target;
               const role = select.value;
               // The reset below comes back here as a change to the role the member has.
@@ -90,7 +91,7 @@ function MemberItem({ member: m }: { member: Member }) {
               }
               const changed = await save({ action: "member.role", userId: m.id, role });
               if (changed && role !== "remove" && via) showToast({ text: ssoNotice });
-            }}
+            })}
           >
             <option value="owner">{t("Eigentümer", "Owner")}</option>
             <option value="editor">{t("Bearbeiten", "Edit")}</option>
@@ -103,7 +104,7 @@ function MemberItem({ member: m }: { member: Member }) {
               className="button"
               disabled={status.state === "saving"}
               aria-label={m.guest ? t(`${m.name} zum Mitglied machen`, `Make ${m.name} a member`) : t(`${m.name} zum Gast machen`, `Make ${m.name} a guest`)}
-              onClick={() => void save({ action: "member.guest", userId: m.id, guest: !m.guest })}
+              onClick={settingsHandler(() => save({ action: "member.guest", userId: m.id, guest: !m.guest }))}
             >
               {m.guest ? t("Zum Mitglied machen", "Make member") : t("Zum Gast machen", "Make guest")}
             </button>
@@ -128,10 +129,14 @@ function MemberItem({ member: m }: { member: Member }) {
           name={m.name}
           onClose={() => setRenaming(false)}
           save={async (name) => {
-            await mutate({ workspaceId: boot.workspace.id, action: "member.changeName", userId: m.id, name });
-            showToast({ text: t(`Name geändert: ${name}`, `Name changed: ${name}`) });
-            // The member list comes with the app's data.
-            await Promise.all([reload(), onRefresh()]);
+            try {
+              await mutate({ workspaceId: boot.workspace.id, action: "member.changeName", userId: m.id, name });
+              showToast({ text: t(`Name geändert: ${name}`, `Name changed: ${name}`) });
+              // The member list comes with the app's data.
+              await Promise.all([reload(), onRefresh()]);
+            } catch (cause) {
+              throw new Error(settingsError(cause));
+            }
           }}
         />
       )}
@@ -161,11 +166,11 @@ function GroupPicker({ id, value, onChange, disabled, note }: { id: string; valu
   const groups = [...(settings?.groups || [])].sort((a, b) => a.name.localeCompare(b.name));
   if (!groups.length) return null;
   return (
-    <div className="ws-field [display:grid] gap-fixed-6 min-w-[0]" role="group" aria-labelledby={`${id}-label`}>
+    <div className="ws-field display-grid gap-fixed-6 min-w-[0]" role="group" aria-labelledby={`${id}-label`}>
       <span className="ws-field-label" id={`${id}-label`}>
         {t("Gruppen", "Groups")}
       </span>
-      <div className="ws-checks [display:grid] grid-cols-[repeat(auto-fill,_minmax(theme(--spacing-fixed-200),_1fr))] gap-[theme(--spacing-fixed-2)_theme(--spacing-fixed-16)] ws-group-picker max-h-fixed-220 overflow-y-auto">
+      <div className="ws-checks display-grid grid-cols-[repeat(auto-fill,_minmax(theme(--spacing-fixed-200),_1fr))] gap-[theme(--spacing-fixed-2)_theme(--spacing-fixed-16)] ws-group-picker max-h-fixed-220 overflow-y-auto">
         {groups.map((g) => (
           <label key={g.id} className="ws-check">
             <input
@@ -186,13 +191,14 @@ function GroupPicker({ id, value, onChange, disabled, note }: { id: string; valu
 function InviteItem({ invite: i }: { invite: Invite }) {
   const t = useT();
   const roleName = useRoleName();
-  const { boot, act, onError } = useUserSettings();
+  const { boot, act } = useUserSettings();
+  const copy = useCopyLink();
   return (
     <li className="ws-item [border-top:theme(--spacing-fixed-1)_solid_var(--border)] ws-invite">
-      <span className="ws-item-icon [display:grid] place-items-center rounded-[theme(--spacing-fixed-10)] [background:var(--surface)] text-secondary-text" aria-hidden>
+      <span className="ws-item-icon display-grid place-items-center rounded-[theme(--spacing-fixed-10)] [background:var(--surface)] text-secondary-text" aria-hidden>
         <EnvelopeSimple size={18} />
       </span>
-      <div className="ws-item-text [display:grid] gap-fixed-3 min-w-[0] [font-size:var(--text-md-plus)]">
+      <div className="ws-item-text display-grid gap-fixed-3 min-w-[0] [font-size:var(--text-md-plus)]">
         <strong className="ws-break wrap-anywhere">{i.email}</strong>
         <span className="ws-badges flex flex-wrap items-center gap-fixed-6 mt-fixed-2">
           <StatusBadge tone="warn">{t("Ausstehend", "Pending")}</StatusBadge>
@@ -214,9 +220,9 @@ function InviteItem({ invite: i }: { invite: Invite }) {
           <button
             type="button"
             className="button"
-            onClick={async () => {
+            onClick={settingsHandler(async () => {
               if (await act({ action: "invite.resend", inviteId: i.id })) showToast({ text: t(`Einladung an ${i.email} erneut gesendet.`, `Invitation sent to ${i.email} again.`) });
-            }}
+            })}
           >
             {t("Erneut senden", "Send again")}
           </button>
@@ -226,14 +232,7 @@ function InviteItem({ invite: i }: { invite: Invite }) {
             type="button"
             className="button"
             title={t("Wer den Link angemeldet öffnet, nimmt die Einladung an – gib ihn nur der eingeladenen Person.", "Whoever opens the link signed in takes the invitation – give it only to the invited person.")}
-            onClick={async () => {
-              try {
-                await navigator.clipboard.writeText(`${location.origin}/?invite=${i.token}`);
-                showToast({ text: t("Einladungslink kopiert.", "Invitation link copied.") });
-              } catch {
-                onError(`${location.origin}/?invite=${i.token}`);
-              }
-            }}
+            onClick={() => copy(`${location.origin}/?invite=${i.token}`)}
           >
             {t("Link kopieren", "Copy link")}
           </button>
@@ -243,7 +242,7 @@ function InviteItem({ invite: i }: { invite: Invite }) {
           className="icon-button ws-danger-icon"
           title={t("Einladung zurückziehen", "Withdraw invitation")}
           aria-label={t(`Einladung an ${i.email} zurückziehen`, `Withdraw the invitation to ${i.email}`)}
-          onClick={() => void act({ action: "invite.cancel", inviteId: i.id })}
+          onClick={settingsHandler(() => act({ action: "invite.cancel", inviteId: i.id }))}
         >
           <X size={18} />
         </button>
@@ -252,18 +251,13 @@ function InviteItem({ invite: i }: { invite: Invite }) {
   );
 }
 
-// Copies a link; where the clipboard is refused, the link shows as the error.
 function useCopyLink() {
   const t = useT();
   const { onError } = useUserSettings();
-  return async (url: string) => {
-    try {
-      await navigator.clipboard.writeText(url);
-      showToast({ text: t("Einladungslink kopiert.", "Invitation link copied.") });
-    } catch {
-      onError(url);
-    }
-  };
+  return settingsHandler(async (url: string) => {
+    await navigator.clipboard.writeText(url);
+    showToast({ text: t("Einladungslink kopiert.", "Invitation link copied.") });
+  }, () => onError(t("Kopieren fehlgeschlagen.", "Copying failed.")));
 }
 
 function InviteLinkItem({ link: l }: { link: InviteLinkRow }) {
@@ -274,10 +268,10 @@ function InviteLinkItem({ link: l }: { link: InviteLinkRow }) {
   const until = displayDateTime(l.expiresAt);
   return (
     <li className="ws-item [border-top:theme(--spacing-fixed-1)_solid_var(--border)] ws-invite" data-invite-link={l.id}>
-      <span className="ws-item-icon [display:grid] place-items-center rounded-[theme(--spacing-fixed-10)] [background:var(--surface)] text-secondary-text" aria-hidden>
+      <span className="ws-item-icon display-grid place-items-center rounded-[theme(--spacing-fixed-10)] [background:var(--surface)] text-secondary-text" aria-hidden>
         <LinkSimple size={18} />
       </span>
-      <div className="ws-item-text [display:grid] gap-fixed-3 min-w-[0] [font-size:var(--text-md-plus)]">
+      <div className="ws-item-text display-grid gap-fixed-3 min-w-[0] [font-size:var(--text-md-plus)]">
         <strong>{t("Einladungslink", "Invite link")}</strong>
         <span className="ws-badges flex flex-wrap items-center gap-fixed-6 mt-fixed-2">
           {l.usedUp ? <StatusBadge tone="warn">{t("Ausgeschöpft", "Used up")}</StatusBadge> : <StatusBadge tone="ok">{t("Aktiv", "Active")}</StatusBadge>}
@@ -297,7 +291,7 @@ function InviteLinkItem({ link: l }: { link: InviteLinkRow }) {
       </div>
       <div className="ws-item-controls min-w-[0]">
         {l.url && (
-          <button type="button" className="button" onClick={() => void copy(l.url!)}>
+          <button type="button" className="button" onClick={() => copy(l.url!)}>
             <Copy aria-hidden />
             {t("Kopieren", "Copy")}
           </button>
@@ -305,10 +299,10 @@ function InviteLinkItem({ link: l }: { link: InviteLinkRow }) {
         <button
           type="button"
           className="button"
-          onClick={async () => {
+          onClick={settingsHandler(async () => {
             if (!(await confirmDanger(t("Einladungslink zurückziehen? Wer ihn noch hat, kann damit nicht mehr beitreten. Wer schon beigetreten ist, bleibt Mitglied.", "Revoke the invite link? Whoever still has it can no longer join with it. People who already joined stay members."), t("Zurückziehen", "Revoke")))) return;
             if (await act({ action: "inviteLink.revoke", linkId: l.id })) showToast({ text: t("Einladungslink zurückgezogen.", "Invite link revoked.") });
-          }}
+          })}
         >
           {t("Zurückziehen", "Revoke")}
         </button>
@@ -317,6 +311,7 @@ function InviteLinkItem({ link: l }: { link: InviteLinkRow }) {
   );
 }
 
+const inviteLink = z.object({ url: z.string() });
 function InviteLinkSheet({ onClose }: { onClose: () => void }) {
   const t = useT();
   const { boot, mutate, reload, onError } = useUserSettings();
@@ -331,8 +326,8 @@ function InviteLinkSheet({ onClose }: { onClose: () => void }) {
   return (
     <Modal open sheet className="ws-sheet" title={t("Einladungslink erstellen", "Create invite link")} onClose={() => !busy && onClose()}>
       {created ? (
-        <div className="ws-form [display:grid] gap-fixed-14">
-          <div className="ws-field [display:grid] gap-fixed-6 min-w-[0]">
+        <div className="ws-form display-grid gap-fixed-14">
+          <div className="ws-field display-grid gap-fixed-6 min-w-[0]">
             <label htmlFor="invite-link-url">{t("Einladungslink", "Invite link")}</label>
             <input id="invite-link-url" readOnly value={created} onFocus={(e) => e.currentTarget.select()} />
             <small>{t("Wer den Link hat, kann beitreten, solange er gilt. Teile ihn nur mit Personen, die dazugehören sollen.", "Whoever has the link can join while it is valid. Share it only with people who should belong.")}</small>
@@ -341,7 +336,7 @@ function InviteLinkSheet({ onClose }: { onClose: () => void }) {
             <button type="button" className="button" onClick={onClose}>
               {t("Fertig", "Done")}
             </button>
-            <button type="button" className="button primary" onClick={() => void copy(created)}>
+            <button type="button" className="button primary" onClick={() => copy(created)}>
               <Copy aria-hidden />
               {t("Kopieren", "Copy")}
             </button>
@@ -349,23 +344,21 @@ function InviteLinkSheet({ onClose }: { onClose: () => void }) {
         </div>
       ) : (
         <form
-          className="ws-form [display:grid] gap-fixed-14"
-          onSubmit={async (e) => {
+          className="ws-form display-grid gap-fixed-14"
+          onSubmit={settingsHandler(async (e) => {
             e.preventDefault();
             setBusy(true);
             try {
               const limit = maxUses.trim() ? Number(maxUses) : null;
-              const result = (await mutate({ workspaceId: boot.workspace.id, action: "inviteLink.create", role, guest, expires, maxUses: limit, groupIds })) as { url: string };
-              setCreated(result.url);
+              const result = await mutate({ workspaceId: boot.workspace.id, action: "inviteLink.create", role, guest, expires, maxUses: limit, groupIds });
+              setCreated(inviteLink.parse(result).url);
               await reload();
-            } catch (error) {
-              onError((error as Error).message);
             } finally {
               setBusy(false);
             }
-          }}
+          }, onError)}
         >
-          <div className="ws-field [display:grid] gap-fixed-6 min-w-[0]">
+          <div className="ws-field display-grid gap-fixed-6 min-w-[0]">
             <label htmlFor="invite-link-role">{t("Rolle", "Role")}</label>
             <Select id="invite-link-role" value={role} onChange={(e) => setRole(e.target.value)} disabled={busy}>
               <option value="editor">{t("Bearbeiten", "Edit")}</option>
@@ -379,7 +372,7 @@ function InviteLinkSheet({ onClose }: { onClose: () => void }) {
               <small>{t("Gäste sehen nur Seiten, die mit ihnen geteilt sind.", "Guests see only pages shared with them.")}</small>
             </span>
           </label>
-          <div className="ws-field [display:grid] gap-fixed-6 min-w-[0]">
+          <div className="ws-field display-grid gap-fixed-6 min-w-[0]">
             <label htmlFor="invite-link-expires">{t("Gültig für", "Valid for")}</label>
             <Select id="invite-link-expires" value={expires} onChange={(e) => setExpires(e.target.value)} disabled={busy}>
               <option value="24h">{t("24 Stunden", "24 hours")}</option>
@@ -387,7 +380,7 @@ function InviteLinkSheet({ onClose }: { onClose: () => void }) {
               <option value="30d">{t("30 Tage", "30 days")}</option>
             </Select>
           </div>
-          <div className="ws-field [display:grid] gap-fixed-6 min-w-[0]">
+          <div className="ws-field display-grid gap-fixed-6 min-w-[0]">
             <label htmlFor="invite-link-max">{t("Höchstens so viele Beitritte", "At most this many joins")}</label>
             <input id="invite-link-max" type="number" inputMode="numeric" min={1} max={1000} placeholder={t("unbegrenzt", "unlimited")} value={maxUses} onChange={(e) => setMaxUses(e.target.value)} disabled={busy} />
             <small>{t("Leer lassen für beliebig viele, bis der Link abläuft.", "Leave empty for any number until the link expires.")}</small>
@@ -422,7 +415,7 @@ function InviteLinkSheet({ onClose }: { onClose: () => void }) {
 
 function InviteSheet({ onClose }: { onClose: () => void }) {
   const t = useT();
-  const { boot, act, onRefresh } = useUserSettings();
+  const { boot, act, onRefresh, onError } = useUserSettings();
   const [email, setEmail] = useState(""),
     [role, setRole] = useState("editor"),
     [guest, setGuest] = useState(false),
@@ -431,8 +424,8 @@ function InviteSheet({ onClose }: { onClose: () => void }) {
   return (
     <Modal open sheet className="ws-sheet" title={t("Mitglied einladen", "Invite member")} onClose={() => !busy && onClose()}>
       <form
-        className="ws-form [display:grid] gap-fixed-14"
-        onSubmit={async (e) => {
+        className="ws-form display-grid gap-fixed-14"
+        onSubmit={settingsHandler(async (e) => {
           e.preventDefault();
           setBusy(true);
           const ok = await act({ action: "member.invite", email, role, guest, groupIds });
@@ -440,16 +433,16 @@ function InviteSheet({ onClose }: { onClose: () => void }) {
           if (ok) {
             // An account with a confirmed address is a member now (#320):
             // the list of members follows.
-            void onRefresh();
+            onRefresh().catch((cause) => onError(settingsError(cause)));
             onClose();
           }
-        }}
+        })}
       >
-        <div className="ws-field [display:grid] gap-fixed-6 min-w-[0]">
+        <div className="ws-field display-grid gap-fixed-6 min-w-[0]">
           <label htmlFor="invite-email">{t("E-Mail-Adresse", "E-mail address")}</label>
           <input id="invite-email" required type="email" autoComplete="off" placeholder={t("name@unternehmen.de", "name@company.com")} value={email} onChange={(e) => setEmail(e.target.value)} disabled={busy} />
         </div>
-        <div className="ws-field [display:grid] gap-fixed-6 min-w-[0]">
+        <div className="ws-field display-grid gap-fixed-6 min-w-[0]">
           <label htmlFor="invite-role">{t("Rolle", "Role")}</label>
           <Select id="invite-role" value={role} onChange={(e) => setRole(e.target.value)} disabled={busy}>
             <option value="editor">{t("Bearbeiten", "Edit")}</option>
@@ -524,7 +517,7 @@ export default function MembersSection() {
         }
         actions={owner ? inviteButton : undefined}
       >
-        <ul className="ws-list [display:grid] m-[0] p-[0] [list-style:none]" aria-label={t("Mitglieder", "Members")}>
+        <ul className="ws-list display-grid m-[0] p-[0] [list-style:none]" aria-label={t("Mitglieder", "Members")}>
           {members.map((m) => (
             <MemberItem key={m.id} member={m} />
           ))}
@@ -533,7 +526,7 @@ export default function MembersSection() {
       {owner && (
         <SettingGroup id="invitations" title={t(`Ausstehende Einladungen · ${invites.length}`, `Pending invitations · ${invites.length}`)} description={t("Eingeladen, aber noch nicht angenommen.", "Invited, but not accepted yet.")}>
           {invites.length ? (
-            <ul className="ws-list [display:grid] m-[0] p-[0] [list-style:none]" aria-label={t("Ausstehende Einladungen", "Pending invitations")}>
+            <ul className="ws-list display-grid m-[0] p-[0] [list-style:none]" aria-label={t("Ausstehende Einladungen", "Pending invitations")}>
               {invites.map((i) => (
                 <InviteItem key={i.id} invite={i} />
               ))}
@@ -566,7 +559,7 @@ export default function MembersSection() {
           }
         >
           {links.length ? (
-            <ul className="ws-list [display:grid] m-[0] p-[0] [list-style:none]" aria-label={t("Einladungslinks", "Invite links")}>
+            <ul className="ws-list display-grid m-[0] p-[0] [list-style:none]" aria-label={t("Einladungslinks", "Invite links")}>
               {links.map((l) => (
                 <InviteLinkItem key={l.id} link={l} />
               ))}

@@ -1,6 +1,8 @@
 // Meeting notes (#199): citation numbers, echo removal, the summary as
 // tasks, the recording → transcript → summary flow against a fake Whisper
 // and a fake AI provider, retention, rights, API tokens and the MCP tool.
+import { z } from "zod";
+import { mcpResult, toolResult, type McpArguments } from "./helpers/mcp-response";
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
 import { createHash, randomBytes } from "node:crypto";
@@ -8,7 +10,7 @@ import { mkdtempSync, existsSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { createServer } from "node:http";
-import type { AddressInfo } from "node:net";
+import { tcpAddress } from "./helpers/tcp-address";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-meetings-"));
 process.env.APP_URL = "https://flowplan.example.test";
@@ -33,6 +35,7 @@ const { resolveAi } = await import("../modules/ai/resolve");
 const { webmClusters, webmHeader } = await import("../modules/transcription/webm");
 import * as Y from "yjs";
 import type { Identity } from "../modules/shared/types";
+import { tokenResult } from "./helpers/token-result";
 const { enterContentLocale, withContentLocale } = await import("../modules/platform/content-locale");
 // German texts expected: content outside of a request in German, not in the default language.
 enterContentLocale("de");
@@ -45,7 +48,7 @@ async function person(name: string): Promise<Identity> {
   return (await identityFromToken(token))!;
 }
 async function tokenFor(user: Identity, scope: "read" | "write", ai = false) {
-  const { token } = (await command(user, { action: "token.create", name: `T ${scope}${ai ? " ai" : ""}`, scope, ai })) as { token: string };
+  const { token } = tokenResult(await command(user, { action: "token.create", name: `T ${scope}${ai ? " ai" : ""}`, scope, ai }));
   return (await identityFromApiToken(`Bearer ${token}`))!;
 }
 
@@ -75,7 +78,8 @@ const whisperPrompts: string[] = [];
 const whisperLanguages: string[] = [];
 // Switches of single tests: the call track fails (`failOthers` times), the
 // "mixed" track has extra segments, live windows fail.
-const fakeWhisper = { failOthers: 0, mixedExtra: [] as { start: number; end: number; text: string }[], failLive: false };
+type WhisperState = { failOthers: number; mixedExtra: { start: number; end: number; text: string }[]; failLive: boolean };
+const fakeWhisper: WhisperState = { failOthers: 0, mixedExtra: [], failLive: false };
 // What is said in the live test's recording (seconds of the track): the
 // fake hears the part of it that its window holds – from the window's
 // first cluster to about a second after its last one, cut off there.
@@ -142,7 +146,7 @@ const whisper = createServer((req, res) => {
   });
 });
 await new Promise<void>((done) => whisper.listen(0, "127.0.0.1", done));
-process.env.WHISPER_URL = `http://127.0.0.1:${(whisper.address() as AddressInfo).port}`;
+process.env.WHISPER_URL = `http://127.0.0.1:${tcpAddress(whisper.address()).port}`;
 
 const mock = await startOllamaMock();
 after(async () => {
@@ -219,12 +223,20 @@ test("chips of stored summaries – new and the older numbered ones – are draw
     // The same segment id in another meeting block has its own time.
     meeting("00000000-0000-4000-8000-000000000002", '<p>Zweite <sup data-meeting-cite="1m0" data-n="1">①</sup></p>', '<p data-segment="1m0" data-start="5" data-end="6" data-track="me" data-session="1">Hallo</p>');
   const json = htmlJson(html);
-  const cites: Record<string, unknown>[] = [];
-  const walk = (node: { type: string; attrs?: Record<string, unknown>; content?: unknown[] }) => {
-    if (node.type === "meetingCite") cites.push(node.attrs!);
-    for (const child of (node.content || []) as (typeof node)[]) walk(child);
+  const citation = z.object({ sid: z.string(), n: z.number(), start: z.number().nullable() });
+  const documentNode = z.object({
+    type: z.string(),
+    attrs: z.json().optional(),
+    get content(): z.ZodOptional<z.ZodArray<typeof documentNode>> {
+      return z.array(documentNode).optional();
+    },
+  });
+  const cites: z.infer<typeof citation>[] = [];
+  const walk = (node: z.infer<typeof documentNode>) => {
+    if (node.type === "meetingCite") cites.push(citation.parse(node.attrs));
+    for (const child of node.content ?? []) walk(child);
   };
-  walk(json as never);
+  walk(documentNode.parse(json));
   assert.deepEqual(cites.map((c) => [c.sid, c.n, c.start]), [
     ["1m0", 37, null],
     ["1o4", 2, 3725],
@@ -238,14 +250,14 @@ test("chips of stored summaries – new and the older numbered ones – are draw
   // Read-only pages and the HTML export draw the times from the segments.
   const { labelMeetingCites } = await import("../modules/shared/meeting-cites");
   const window = new Window();
-  const root = window.document.createElement("div");
+  const root = z.custom<HTMLDivElement>((element) => element instanceof window.HTMLDivElement).parse(window.document.createElement("div"));
   root.innerHTML = stored;
-  labelMeetingCites(root as unknown as ParentNode, "Quelle");
+  labelMeetingCites(root, "Quelle");
   const chips = [...root.querySelectorAll("sup[data-meeting-cite]")];
   assert.deepEqual(chips.map((c) => c.textContent), ["08:17", "1:02:05", "(51)", "00:05"]);
   assert.equal(chips[0].getAttribute("aria-label"), "Quelle 08:17: Ich schicke das Angebot bis Freitag.");
   assert.equal(chips[2].getAttribute("aria-label"), "Quelle (51)");
-  labelMeetingCites(root as unknown as ParentNode, "Quelle");
+  labelMeetingCites(root, "Quelle");
   assert.deepEqual([...root.querySelectorAll("sup[data-meeting-cite]")].map((c) => c.textContent), ["08:17", "1:02:05", "(51)", "00:05"]);
   await window.happyDOM.close();
   // Markdown, EPUB/print (XHTML) and Jira show the same times.
@@ -430,7 +442,7 @@ test("two tracks: transcript with Ada and Andere, echo removed, summary with tas
 test("tasks of the AI summary tell their people only once a person confirms; tokens cannot confirm", async () => {
   const { pageId, meetingId } = await pageWithMeeting("Bestätigen");
   await record(ada, pageId, meetingId, ["me", "others"]);
-  const told = () => all("SELECT body FROM notifications WHERE user_id=? AND page_id=?", ben.id, pageId);
+  const told = () => all<{ body: string }>("SELECT body FROM notifications WHERE user_id=? AND page_id=?", ben.id, pageId);
   assert.deepEqual(await told(), []);
   const stored = await one<{ assigned_at: number | null }>("SELECT assigned_at FROM doc_tasks WHERE page_id=? AND assignee=?", pageId, ben.id);
   assert.equal(stored?.assigned_at ?? null, null);
@@ -454,14 +466,14 @@ test("tasks of the AI summary tell their people only once a person confirms; tok
   const result = await meetings.confirmMeetingAssignees(ada, meetingId, { notify: true });
   assert.equal(result.told, 1);
   assert.deepEqual(result.pendingAssignees, []);
-  const bodies = (await told()) as { body: string }[];
+  const bodies = await told();
   assert.equal(bodies.length, 1);
   assert.match(bodies[0].body, /^Ada hat dir eine Aufgabe in „Bestätigen“ gegeben: Angebot an den Kunden schicken/);
   // "Neu" in his My tasks from now on.
   assert.ok(Number((await one<{ assigned_at: number }>("SELECT assigned_at FROM doc_tasks WHERE page_id=? AND assignee=?", pageId, ben.id))?.assigned_at) > 0);
   // Once only.
   assert.equal((await meetings.confirmMeetingAssignees(ada, meetingId, { notify: true })).told, 0);
-  assert.equal(((await told()) as unknown[]).length, 1);
+  assert.equal((await told()).length, 1);
   // The same task in a new summary: he was told already, nothing is pending.
   await meetings.regenerateSummary(ada, meetingId, {});
   assert.deepEqual((await meetings.meetingStatus(ada, meetingId)).pendingAssignees, []);
@@ -587,11 +599,15 @@ test("API tokens: only with the AI and transcription permission, and only while 
   await assert.rejects(() => meetings.startMeetingSession(readAi, { meetingId, pageId, tracks: ["me"] }), /nur lesen/);
   assert.equal((await meetings.startMeetingSession(withAi, { meetingId, pageId, tracks: ["me"] })).session, 1);
   // The AI gate: tokens without the permission stay "api-token".
-  assert.equal(((await resolveAi(plain, "summarize", { workspaceId: wid })) as { reason?: string }).reason, "api-token");
+  const denied = await resolveAi(plain, "summarize", { workspaceId: wid });
+  assert.equal(denied.ok, false);
+  assert.equal(denied.reason, "api-token");
   assert.equal((await resolveAi(withAi, "summarize", { workspaceId: wid })).ok, true);
   await command(ada, { action: "admin.ai", settings: { tokens: false } });
   try {
-    assert.equal(((await resolveAi(withAi, "summarize", { workspaceId: wid })) as { reason?: string }).reason, "api-token");
+    const denied = await resolveAi(withAi, "summarize", { workspaceId: wid });
+    assert.equal(denied.ok, false);
+    assert.equal(denied.reason, "api-token");
     await assert.rejects(() => meetings.createMeetingFromUpload(withAi, { pageId, transcript: "Ada: Hallo" }), /ausgeschaltet/);
   } finally {
     await command(ada, { action: "admin.ai", settings: { tokens: true } });
@@ -602,9 +618,10 @@ test("API tokens: only with the AI and transcription permission, and only while 
 
 test("POST /api/meetings: a record in a meetings database with date, attendees, duration and status", async () => {
   const db = await createPage(wid, space, ada.id, "Besprechungen", "database");
-  const fields = JSON.parse((await one<{ fields: string }>("SELECT fields FROM databases WHERE page_id=?", db))!.fields);
+  const fields = z.array(z.looseObject({ id: z.string(), name: z.string(), type: z.string() })).parse(JSON.parse((await one<{ fields: string }>("SELECT fields FROM databases WHERE page_id=?", db))!.fields));
   // The default "Status" (Nicht begonnen, In Arbeit, Erledigt) stays.
-  const statusField = fields.find((f: { name: string }) => f.name === "Status");
+  const statusField = fields.find((f) => f.name === "Status");
+  assert.ok(statusField);
   fields.push({ id: "when", name: "Datum", type: "date" }, { id: "who", name: "Teilnehmende", type: "person" }, { id: "len", name: "Dauer (Minuten)", type: "number" });
   await run("UPDATE databases SET fields=? WHERE page_id=?", JSON.stringify(fields), db);
   const token = await tokenFor(ada, "write", true);
@@ -623,8 +640,8 @@ test("POST /api/meetings: a record in a meetings database with date, attendees, 
   assert.equal(status.status, "done", String(status.error));
   assert.equal(status.title, "Kundentermin");
   const row = (await one<{ cells: string }>("SELECT cells FROM rows WHERE id=?", created.rowId))!;
-  const cells = JSON.parse(row.cells);
-  assert.equal(String(cells.when).slice(0, 10), "2026-11-10");
+  const cells = z.looseObject({ when: z.string(), who: z.string(), len: z.number() }).parse(JSON.parse(row.cells));
+  assert.equal(cells.when.slice(0, 10), "2026-11-10");
   assert.equal(cells.who, ben.id);
   assert.equal(cells.len, 1);
   assert.equal(cells[statusField.id], "Erledigt");
@@ -635,7 +652,7 @@ test("POST /api/meetings: a record in a meetings database with date, attendees, 
 
 test("a person property with several people gets every attendee who is a member (#895)", async () => {
   const db = await createPage(wid, space, ada.id, "Runden", "database");
-  const fields = JSON.parse((await one<{ fields: string }>("SELECT fields FROM databases WHERE page_id=?", db))!.fields);
+  const fields = z.array(z.looseObject({ id: z.string(), name: z.string(), type: z.string() })).parse(JSON.parse((await one<{ fields: string }>("SELECT fields FROM databases WHERE page_id=?", db))!.fields));
   fields.push({ id: "who", name: "Teilnehmende", type: "person", multiPerson: true });
   await run("UPDATE databases SET fields=? WHERE page_id=?", JSON.stringify(fields), db);
   const token = await tokenFor(ada, "write", true);
@@ -647,7 +664,7 @@ test("a person property with several people gets every attendee who is a member 
     transcript: "Ada: Hallo",
   });
   await meetings.meetingJob(created.id);
-  const cells = JSON.parse((await one<{ cells: string }>("SELECT cells FROM rows WHERE id=?", created.rowId))!.cells);
+  const cells = z.object({ who: z.array(z.string()) }).parse(JSON.parse((await one<{ cells: string }>("SELECT cells FROM rows WHERE id=?", created.rowId))!.cells));
   assert.deepEqual(cells.who, [ben.id, vic.id]);
 });
 
@@ -657,20 +674,18 @@ test("MCP: create_meeting_note only for tokens with the AI permission", async ()
   assert.equal(mcpToolNames(plain).includes("create_meeting_note"), false);
   assert.ok(mcpToolNames(withAi).includes("create_meeting_note"));
   const { pageId } = await pageWithMeeting("MCP");
-  const call = async (user: Identity, args: Record<string, unknown>) =>
-    (await handleMcpMessage(user, { jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "create_meeting_note", arguments: args } })) as unknown as {
-      result: { content: { text: string }[]; isError?: boolean };
-    };
+  const call = async (user: Identity, args: McpArguments) =>
+    mcpResult(await handleMcpMessage(user, { jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "create_meeting_note", arguments: args } }), 1, toolResult);
   const refused = await call(plain, { pageId, transcript: "Ada: Hallo" });
-  assert.equal(refused.result.isError, true);
-  assert.match(refused.result.content[0].text, /AI and transcription/);
+  assert.equal(refused.isError, true);
+  assert.match(refused.content[0].text, /AI and transcription/);
   const ok = await call(withAi, {
     pageId,
     title: "Aus dem Assistenten",
     transcript: "Ada: Ben, kannst du bis Freitag das Angebot an den Kunden schicken?\nBen: Ja, mache ich.",
   });
-  assert.equal(ok.result.isError, undefined, ok.result.content[0].text);
-  const created = JSON.parse(ok.result.content[0].text) as { id: string };
+  assert.equal(ok.isError, undefined, ok.content[0].text);
+  const created = z.object({ id: z.string() }).parse(JSON.parse(ok.content[0].text));
   await meetings.meetingJob(created.id);
   const status = await meetings.meetingDetails(withAi, created.id);
   assert.equal(status.status, "done", String(status.error));
@@ -980,7 +995,7 @@ test("transcription limits (#817): live only where allowed, the longest recordin
   );
   await assert.rejects(() => meetings.finishMeetingSession(ben, meetingId, { session: started.session, parts: { me: 4 }, durationMs: 120_000 }), /höchstens 1 Minuten/);
   // The meeting block shows the reader's minutes.
-  assert.equal(((await meetings.readMeetingSettings(ben, wid)) as { transcriptionQuota?: { recordingMaxSeconds: number } }).transcriptionQuota?.recordingMaxSeconds, 60);
+  assert.equal(((await meetings.readMeetingSettings(ben, wid))).transcriptionQuota?.recordingMaxSeconds, 60);
   // Minutes used up: no new recording.
   await setUserLimits(ben.id, { transcriptionMinutes: 1 });
   await quota.settleTranscription(await quota.reserveTranscription(ben, 60, 60_000), 60);

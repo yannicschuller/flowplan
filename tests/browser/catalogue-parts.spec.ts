@@ -38,7 +38,7 @@ test("the sign-in page and a settings section load their own parts", async ({ pa
   // and was replaced would be caught.
   await page.addInitScript(() => {
     const seen = new Set<string>();
-    (window as unknown as { seenTexts: Set<string> }).seenTexts = seen;
+    Object.assign(window, { seenTexts: seen });
     new MutationObserver(() => {
       for (const el of document.querySelectorAll(".settings-detail p, .settings-detail .setting-group")) seen.add(el.textContent || "");
     }).observe(document, { subtree: true, childList: true, characterData: true });
@@ -46,7 +46,11 @@ test("the sign-in page and a settings section load their own parts", async ({ pa
   await page.goto("/#settings/account");
   await expect(page.locator("html")).toHaveAttribute("lang", "ja");
   await expect(page.getByText("コメント、メンション、メンバー一覧での、他の人から見たあなたの表示。")).toBeVisible({ timeout: 60_000 });
-  const seen = await page.evaluate(() => [...(window as unknown as { seenTexts: Set<string> }).seenTexts]);
+  const seen = await page.evaluate(() => {
+    const w: Window & { seenTexts?: Set<string> } = window;
+    if (w.seenTexts === undefined) throw new Error("Missing seenTexts");
+    return [...w.seenTexts];
+  });
   expect(seen.filter((text) => text.includes("How others see you"))).toEqual([]);
   const signedIn = catalogue(requests);
   expect(signedIn).toContain("/i18n/ja/settings.json");

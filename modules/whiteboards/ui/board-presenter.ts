@@ -4,7 +4,8 @@
 // its BroadcastChannel. Each slide is the frame drawn as SVG (modules/whiteboards/
 // whiteboard-svg.ts – escaped text only, no scripts), the notes are the
 // frame's speaker notes as escaped paragraphs.
-import { useEffect, useRef } from "react";
+import { useEffectEvent, useRef } from "react";
+import { useSubscription } from "@/modules/ui/ui/effects";
 import { presenterChannel, type Deck, type PresenterMessage } from "@/modules/ui/ui/presenter-channel";
 import { whiteboardSvg } from "@/modules/whiteboards/whiteboard-svg";
 import { frameMembers } from "@/modules/whiteboards/whiteboard-frames";
@@ -63,29 +64,33 @@ export function useBoardPresenter(options: {
 }) {
   const id = useRef("");
   const channel = useRef<BroadcastChannel | null>(null);
-  const latest = useRef(options);
-  latest.current = options;
   const startedAt = useRef(0);
-  useEffect(() => {
-    if (!options.active || typeof BroadcastChannel === "undefined") return;
-    id.current = crypto.randomUUID();
-    startedAt.current = Date.now();
-    const bc = new BroadcastChannel(presenterChannel(id.current));
-    channel.current = bc;
-    bc.onmessage = (event: MessageEvent<PresenterMessage>) => {
-      const message = event.data;
-      if (message?.type === "hello")
-        bc.postMessage({ type: "deck", deck: latest.current.deck(), index: latest.current.index, startedAt: startedAt.current } satisfies PresenterMessage);
-      else if (message?.type === "go" && Number.isInteger(message.index)) latest.current.onGo(message.index);
-    };
+  const receive = useEffectEvent((bc: BroadcastChannel, message: PresenterMessage) => {
+    if (message?.type === "hello")
+      bc.postMessage({ type: "deck", deck: options.deck(), index: options.index, startedAt: startedAt.current } satisfies PresenterMessage);
+    else if (message?.type === "go" && Number.isInteger(message.index)) options.onGo(message.index);
+  });
+  useSubscription(() => {
+    if (options.active && globalThis.BroadcastChannel !== undefined) {
+      id.current = crypto.randomUUID();
+      startedAt.current = Date.now();
+      channel.current = new BroadcastChannel(presenterChannel(id.current));
+    }
     return () => {
-      bc.postMessage({ type: "end" } satisfies PresenterMessage);
-      bc.close();
+      channel.current?.postMessage({ type: "end" } satisfies PresenterMessage);
+      channel.current?.close();
       channel.current = null;
     };
   }, [options.active]);
-  useEffect(() => {
-    if (options.active) channel.current?.postMessage({ type: "index", index: options.index } satisfies PresenterMessage);
+  useSubscription(() => {
+    const bc = channel.current;
+    if (options.active && bc) {
+      bc.onmessage = (event: MessageEvent<PresenterMessage>) => receive(bc, event.data);
+      bc.postMessage({ type: "index", index: options.index } satisfies PresenterMessage);
+    }
+    return () => {
+      if (bc) bc.onmessage = null;
+    };
   }, [options.active, options.index]);
   return () => {
     if (!id.current) return;

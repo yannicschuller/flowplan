@@ -3,6 +3,7 @@
 // (reserve, settle, release), modules/transcription/transcribe.ts (WHISPER_CONCURRENCY,
 // WHISPER_PROVIDER=mistral, WHISPER_UPLOAD_MAX_MB) and modules/transcription/audio-split.ts.
 // Every service here is a local mock; nothing goes to the network.
+import { rejectionMessage, rejectionStatus } from "./helpers/rejection";
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
@@ -10,6 +11,7 @@ import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { randomUUID } from "node:crypto";
+import { tcpAddress } from "./helpers/tcp-address";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-transcription-quota-"));
 for (const name of ["WHISPER_URL", "WHISPER_PROVIDER", "WHISPER_UPLOAD_MAX_MB", "WHISPER_CONCURRENCY", "WHISPER_DIARIZE", "WHISPER_PROMPT", "WHISPER_LANGUAGE", "TRANSCRIBE_DEFAULT_MINUTES", "TRANSCRIBE_DEFAULT_MAX_MINUTES", "TRANSCRIBE_DEFAULT_LIVE", "MEETING_LIVE_TRANSCRIPTION"])
@@ -84,7 +86,7 @@ const webm = () => new Uint8Array(Buffer.concat([0, 1, 2, 3, 4].map((i) => readF
 
 type Seen = { url: string; auth: string; fields: [string, string][]; file: Buffer };
 const seen: Seen[] = [];
-let answer: (s: Seen) => unknown = () => ({ text: "Hallo.", duration: 1, segments: [{ start: 0, end: 1, text: "Hallo." }] });
+let answer: (s: Seen) => { text: string; duration?: number; segments?: { start: number; end: number; text: string; speaker_id?: string }[] } = () => ({ text: "Hallo.", duration: 1, segments: [{ start: 0, end: 1, text: "Hallo." }] });
 let running = 0,
   most = 0,
   delay = 0;
@@ -117,7 +119,7 @@ const server = createServer((req: IncomingMessage, res: ServerResponse) => {
   });
 });
 await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
-const base = `http://127.0.0.1:${(server.address() as { port: number }).port}`;
+const base = `http://127.0.0.1:${tcpAddress(server.address()).port}`;
 after(() => server.close());
 const field = (s: Seen, name: string) => s.fields.filter(([k]) => k === name).map(([, v]) => v);
 
@@ -240,7 +242,7 @@ test("transcribe() counts the service's length against the person and refuses be
     res.end("{}");
   });
   await new Promise<void>((r) => failing.listen(0, "127.0.0.1", r));
-  process.env.WHISPER_URL = `http://127.0.0.1:${(failing.address() as { port: number }).port}`;
+  process.env.WHISPER_URL = `http://127.0.0.1:${tcpAddress(failing.address()).port}`;
   await assert.rejects(() => transcribe(new Blob([wav(10)], { type: "audio/wav" }), "d.wav", { user }));
   failing.close();
   assert.deepEqual(await quota.usedTranscriptionSeconds(user.id), { settled: 21, reserved: 0, used: 21 });
@@ -269,15 +271,15 @@ test("a length the file does not tell is not taken from the client: the most its
     const user = await person();
     const before = seen.length;
     const results = await Promise.allSettled([1, 2, 3, 4, 5].map((i) => transcribe(flac(1_000_000), `${i}.flac`, { user, durationHint: 1 })));
-    assert.deepEqual(results.map((r) => (r.status === "rejected" ? (r.reason as { status?: number }).status : "ok")), [429, 429, 429, 429, 429]);
+    assert.deepEqual(results.map((r) => (r.status === "rejected" ? rejectionStatus(r.reason) : "ok")), [429, 429, 429, 429, 429]);
     assert.equal(seen.length, before, "nothing reached the transcription service");
-    assert.match((results[0] as PromiseRejectedResult).reason.message, /^Die Länge dieser Aufnahme lässt sich nicht aus der Datei bestimmen; sie könnte bis zu 17 Minuten lang sein, dir bleiben noch 10 von 10 Minuten/);
+    assert.match(results[0].status === "rejected" ? rejectionMessage(results[0].reason) : "", /^Die Länge dieser Aufnahme lässt sich nicht aus der Datei bestimmen; sie könnte bis zu 17 Minuten lang sein, dir bleiben noch 10 von 10 Minuten/);
     assert.deepEqual(await quota.usedTranscriptionSeconds(user.id), { settled: 0, reserved: 0, used: 0 });
     // Smaller files at once: together never more than is left (200 s each, 600 s left).
     answer = () => ({ text: "Kurz.", duration: 150, segments: [] });
     const parallel = await Promise.allSettled([1, 2, 3, 4, 5].map((i) => transcribe(flac(200_000), `${i}.flac`, { user, durationHint: 1 })));
     assert.equal(parallel.filter((r) => r.status === "fulfilled").length, 3);
-    assert.ok(parallel.every((r) => r.status === "fulfilled" || (r.reason as { status?: number }).status === 429));
+    assert.ok(parallel.every((r) => r.status === "fulfilled" || rejectionStatus(r.reason) === 429));
     assert.equal(seen.length, before + 3);
     // Settled with the service's length.
     assert.deepEqual(await quota.usedTranscriptionSeconds(user.id), { settled: 450, reserved: 0, used: 450 });
@@ -343,8 +345,12 @@ test("WHISPER_CONCURRENCY: at most N requests at a time, the others wait", async
       withTranscriptionSlot(async () => {
         inside++;
         peak = Math.max(peak, inside);
-        await new Promise((r) => setTimeout(r, 20));
-        inside--;
+        const slot = Promise.withResolvers<void>();
+        setTimeout(() => {
+          inside--;
+          slot.resolve();
+        }, 20);
+        await slot.promise;
       }),
     ),
   );

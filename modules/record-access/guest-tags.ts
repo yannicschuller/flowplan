@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { eq } from "drizzle-orm";
 import { orm } from "@/modules/platform/orm";
 import { rowsTable } from "@/modules/platform/db-schema/rows";
@@ -5,7 +6,7 @@ import { isGuest } from "@/modules/workspaces/permissions";
 import { rowRoleResolver } from "./row-access";
 import { isTagField } from "@/modules/shared/tag-field";
 import { foldName } from "@/modules/shared/fold-name";
-import type { Field, Identity, Page } from "@/modules/shared/types";
+import type { Field, Identity, Page, Row } from "@/modules/shared/types";
 import { mapAsync } from "@/modules/shared/each-async";
 
 // The tags a guest may pick in a database: those used in its records the
@@ -13,13 +14,18 @@ import { mapAsync } from "@/modules/shared/each-async";
 export async function guestKnownTags(user: Identity, page: Page, field: Field) {
   const resolve = await rowRoleResolver(user, page);
   const known = new Set<string>();
+  const tag = z.string();
   for (const row of await orm
     .select({ id: rowsTable.id, cells: rowsTable.cells, access: rowsTable.access, created_by: rowsTable.created_by })
     .from(rowsTable)
     .where(eq(rowsTable.page_id, page.id))) {
     if (!resolve(row)) continue;
-    const value = (JSON.parse(row.cells) as Record<string, unknown>)[field.id];
-    if (Array.isArray(value)) for (const v of value) if (typeof v === "string") known.add(foldName(v));
+    const cells: Row["cells"] = JSON.parse(row.cells);
+    const value = cells[field.id];
+    if (Array.isArray(value)) for (const item of value) {
+      const parsed = tag.safeParse(item);
+      if (parsed.success) known.add(foldName(parsed.data));
+    }
   }
   return known;
 }

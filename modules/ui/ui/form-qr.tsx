@@ -129,7 +129,7 @@ export function QrDialog({
     <Modal sheet open={open} onClose={onClose} title={heading} className="form-qr-dialog">
       {modules ? (
         <>
-          <div className="form-qr-sheet [display:grid] justify-items-center text-center" ref={sheet}>
+          <div className="form-qr-sheet display-grid justify-items-center text-center" ref={sheet}>
             <h3 className="form-qr-title m-[0] wrap-anywhere">{title}</h3>
             <svg
               className="form-qr-code max-w-full"

@@ -44,13 +44,14 @@ import {
 } from "@/modules/shared/toolbar-layout";
 import { blockStyleShort } from "@/modules/documents/toolbar-format";
 import { toolbarGroupLabel, toolbarItemLabels, toolbarPresetLabel } from "@/modules/documents/toolbar-layout-labels";
-import { saveToolbarLayout, toolbarLayoutState, useToolbarLayoutState, type ToolbarLayoutAnswer } from "@/modules/documents/toolbar-layout-client";
+import { saveToolbarLayout, toolbarLayoutState, useToolbarLayoutState, type ToolbarLayoutAnswer, type ToolbarLayoutSave } from "@/modules/documents/toolbar-layout-client";
 import { ALIGN_PREVIEW_ICON, IMAGE_TOOL_ICONS, LIST_PREVIEW_ICON, TOOLBAR_BLOCK_ICONS, TOOLBAR_BUTTON_ICONS } from "@/modules/documents/ui/toolbar-icons";
 import { ToolbarGroupMenu } from "@/modules/documents/ui/format-menus";
 import { safeCollisionPadding } from "@/modules/ui/ui/safe-area";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { SettingRow } from "@/modules/settings-kit/ui/settings-ui";
-import { SaveState, useSaveState } from "@/modules/ui/ui/form-primitives";
+import { SaveState } from "@/modules/ui/ui/form-primitives";
+import { useSettingsSave } from "../user-context";
 
 // Rows dragged here carry their index under a type of their own.
 const DRAG_TYPE = "application/x-flowplan-toolbar-entry";
@@ -63,7 +64,7 @@ export function ToolbarLayoutEditor({
   save,
   reload,
 }: {
-  save: (layout: ToolbarLayout | null, base: ToolbarLayout) => Promise<unknown>;
+  save: (layout: ToolbarLayout | null, base: ToolbarLayout) => ReturnType<ToolbarLayoutSave["save"]>;
   reload: () => Promise<ToolbarLayoutAnswer>;
 }) {
   const t = useT();
@@ -126,7 +127,7 @@ export function ToolbarLayoutCustomizer({
   commit: (next: ToolbarLayout, reset: boolean, redo?: (fresh: ToolbarLayout, standard: ToolbarLayout) => ToolbarLayout) => Promise<void>;
 }) {
   const t = useT();
-  const [status, run] = useSaveState();
+  const [status, run] = useSettingsSave();
   const [open, setOpen] = useState(false);
   const [note, setNote] = useState("");
   const [dragging, setDragging] = useState<number | null>(null);
@@ -142,7 +143,7 @@ export function ToolbarLayoutCustomizer({
   // The layout as it then applies (dividers tidied, …), for the messages.
   const apply = (raw: ToolbarLayout, reset = false, redo?: (fresh: ToolbarLayout, standard: ToolbarLayout) => ToolbarLayout) => {
     const next = toolbarLayoutOf(raw, resetTo);
-    void run(() => commit(next, reset, redo));
+    run(() => commit(next, reset, redo));
     return next;
   };
   const move = (from: number, to: number) => {
@@ -243,7 +244,7 @@ export function ToolbarLayoutCustomizer({
       </button>
     </>
   );
-  const presets = Object.keys(TOOLBAR_GROUP_PRESETS) as ToolbarGroupPreset[];
+  const presets = Object.keys(TOOLBAR_GROUP_PRESETS).filter((key): key is ToolbarGroupPreset => Object.hasOwn(TOOLBAR_GROUP_PRESETS, key));
   const places = dividerPlaces(layout);
   const outside = blocksOutside(layout);
 
@@ -361,15 +362,16 @@ export function ToolbarLayoutCustomizer({
                 </Dropdown.Portal>
               </Dropdown.Root>
             </div>
-            <ol className="toolbar-layout-list [display:grid] m-[0] p-[0] [list-style:none] max-w-fixed-560" aria-label={t("Schaltflächen der Formatierungsleiste", "Buttons of the formatting toolbar")}>
+            <ol className="toolbar-layout-list display-grid m-[0] p-[0] [list-style:none] max-w-fixed-560" aria-label={t("Schaltflächen der Formatierungsleiste", "Buttons of the formatting toolbar")}>
               {order.map((entry, index) => {
                 const divider = entry === TOOLBAR_DIVIDER;
                 const group = isToolbarGroup(entry) ? entry : null;
+                const entryId = isToolbarGroup(entry) ? entry.join("+") : entry;
                 const name = nameOfEntry(entry);
                 const className = `toolbar-layout-item${divider ? " divider" : ""}${group ? " group" : ""}${dragging === index ? " dragging" : ""}${over === index && dragging !== null && dragging !== index ? (dragging < index ? " drop-after" : " drop-before") : ""}`;
                 return (
-                  <li key={group ? group.join("+") : divider ? `divider-${index}` : (entry as string)} className={className} data-entry={group ? group.join("+") : (entry as string)} onDragOver={onDragOver(index)} onDrop={onDrop(index)}>
-                    <span className="toolbar-layout-handle [display:grid] place-items-center w-fixed-24 h-fixed-32 text-muted-foreground cursor-grab" draggable onDragStart={onDragStart(index)} onDragEnd={endDrag} title={t("Ziehen zum Verschieben", "Drag to move")} aria-hidden>
+                  <li key={divider ? `divider-${index}` : entryId} className={className} data-entry={entryId} onDragOver={onDragOver(index)} onDrop={onDrop(index)}>
+                    <span className="toolbar-layout-handle display-grid place-items-center w-fixed-24 h-fixed-32 text-muted-foreground cursor-grab" draggable onDragStart={onDragStart(index)} onDragEnd={endDrag} title={t("Ziehen zum Verschieben", "Drag to move")} aria-hidden>
                       <DotsSixVertical size={16} />
                     </span>
                     {divider ? (
@@ -377,15 +379,15 @@ export function ToolbarLayoutCustomizer({
                         <LineVertical size={16} aria-hidden />
                         {name}
                       </span>
-                    ) : group ? (
+                    ) : isToolbarGroup(entry) ? (
                       <span className="toolbar-layout-group-label">
                         <Stack size={16} aria-hidden />
                         {name}
                       </span>
                     ) : (
-                      checkbox(entry as ToolbarItem)
+                      checkbox(entry)
                     )}
-                    <span className="ws-order-buttons inline-flex gap-[var(--action-gap)]">
+                    <span className="ws-order-buttons inline-flex gap-(--action-gap)">
                       {upDown(name, canMove(index, -1), canMove(index, 1), () => move(index, index - 1), () => move(index, index + 1))}
                       {divider ? (
                         <button
@@ -420,11 +422,11 @@ export function ToolbarLayoutCustomizer({
                       )}
                     </span>
                     {group && (
-                      <ol className="toolbar-layout-members [grid-column:2_/_-1] [display:grid] m-[0_0_theme(--spacing-fixed-4)] p-[0] [list-style:none] [border-left:theme(--spacing-fixed-2)_solid_var(--border)]" aria-label={name}>
+                      <ol className="toolbar-layout-members [grid-column:2_/_-1] display-grid m-[0_0_theme(--spacing-fixed-4)] p-[0] [list-style:none] [border-left:theme(--spacing-fixed-2)_solid_var(--border)]" aria-label={name}>
                         {group.map((item, member) => (
                           <li key={item} className="toolbar-layout-item member" data-entry={item}>
                             {checkbox(item)}
-                            <span className="ws-order-buttons inline-flex gap-[var(--action-gap)]">
+                            <span className="ws-order-buttons inline-flex gap-(--action-gap)">
                               {upDown(
                                 labels[item],
                                 member > 0,
@@ -455,7 +457,7 @@ export function ToolbarLayoutCustomizer({
             </ol>
             {/* The blocks of the "/" menu not in the bar: checked, one goes
                 to the end of the list above. */}
-            <div className="toolbar-layout-blocks [display:grid] gap-fixed-6 max-w-fixed-560" role="group" aria-labelledby={`${anchor}-blocks`}>
+            <div className="toolbar-layout-blocks display-grid gap-fixed-6 max-w-fixed-560" role="group" aria-labelledby={`${anchor}-blocks`}>
               <h4 id={`${anchor}-blocks`} className="toolbar-layout-blocks-title m-[theme(--spacing-fixed-4)_0_0] [font-size:var(--text-md)] [font-weight:600]">
                 {t("Blöcke", "Blocks")}
               </h4>
@@ -466,7 +468,7 @@ export function ToolbarLayoutCustomizer({
                 )}
               </p>
               {outside.length ? (
-                <ul className="toolbar-layout-block-list [display:grid] grid-cols-[repeat(auto-fill,_minmax(theme(--spacing-fixed-200),_1fr))] gap-[theme(--spacing-fixed-2)_theme(--spacing-fixed-12)] m-[0] p-[0] [list-style:none] [font-size:var(--text-md)]" aria-label={t("Blöcke, die nicht in der Leiste sind", "Blocks not in the bar")}>
+                <ul className="toolbar-layout-block-list display-grid grid-cols-[repeat(auto-fill,_minmax(theme(--spacing-fixed-200),_1fr))] gap-[theme(--spacing-fixed-2)_theme(--spacing-fixed-12)] m-[0] p-[0] [list-style:none] [font-size:var(--text-md)]" aria-label={t("Blöcke, die nicht in der Leiste sind", "Blocks not in the bar")}>
                   {outside.map((block) => {
                     const Icon = TOOLBAR_BLOCK_ICONS[block];
                     return (

@@ -25,12 +25,9 @@ import type { InlineThread, CommentAnchor } from "../modules/document-model/inli
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-image-comment-"));
 process.env.APP_URL = "https://flowplan.example.test";
 const win = new Window({ url: "https://flowplan.test/" });
-const g = globalThis as Record<string, unknown>;
-for (const key of ["window", "document", "navigator", "Node", "HTMLElement", "Element", "getComputedStyle", "MutationObserver", "DOMParser"]) {
-  if (!(key in g)) g[key] = key === "window" ? win : (win as unknown as Record<string, unknown>)[key];
+for (const key of ["window", "document", "navigator", "Node", "HTMLElement", "Element", "getComputedStyle", "MutationObserver", "DOMParser", "requestAnimationFrame", "cancelAnimationFrame"] as const) {
+  if (!(key in globalThis)) Object.assign(globalThis, { [key]: key === "window" ? win : win[key] });
 }
-if (!("requestAnimationFrame" in g)) g.requestAnimationFrame = (f: () => void) => setTimeout(f, 0);
-if (!("cancelAnimationFrame" in g)) g.cancelAnimationFrame = (id: ReturnType<typeof setTimeout>) => clearTimeout(id);
 after(async () => {
   await win.happyDOM.close();
 });
@@ -50,10 +47,10 @@ async function editorOf(state: Uint8Array) {
   const Collaboration = (await import("@tiptap/extension-collaboration")).default;
   const doc = new Y.Doc();
   Y.applyUpdate(doc, state);
-  const element = win.document.createElement("div");
-  win.document.body.appendChild(element);
+  const element = document.createElement("div");
+  document.body.appendChild(element);
   return new Editor({
-    element: element as unknown as HTMLElement,
+    element,
     extensions: [...documentExtensions, BlockIds, Collaboration.configure({ document: doc }), inlineCommentExtension(G)],
   });
 }
@@ -66,8 +63,11 @@ const imageAt = (doc: PMNode, src: string) => {
   assert.ok(found >= 0, `${src} is in the document`);
   return found;
 };
-const thread = (id: string, anchor: CommentAnchor) =>
-  ({ id, anchor, resolved: 0, messages: [], messageCount: 2 }) as unknown as InlineThread;
+const thread = (id: string, anchor: CommentAnchor): InlineThread => ({
+  id, anchor, resolved: 0, messages: [], messageCount: 2,
+  page_id: "p1", row_id: null, author_id: "u1", color: null, version: 1,
+  created_at: "2026-01-01 00:00:00", complete: false, canResolve: true,
+});
 // The passage of a thread is exactly the image, and the image is drawn
 // with the thread's mark and its number.
 function assertOnImage(editor: TiptapEditor, t: InlineThread, src: string) {
@@ -165,7 +165,7 @@ test("comments stored before #883 find their image again after a paragraph was a
     const binding = editorCommentBinding(editor)!;
     const pos = imageAt(editor.state.doc, src);
     const position = (p: number) => Y.relativePositionToJSON(absolutePositionToRelativePosition(p, binding.type, binding.mapping));
-    return thread(id, { generation: G, quote: commentQuote(binding.content, pos, pos + 1), positions: { anchor: position(pos), head: position(pos + 1) } } as CommentAnchor);
+    return thread(id, { generation: G, quote: commentQuote(binding.content, pos, pos + 1), positions: { anchor: position(pos), head: position(pos + 1) } });
   };
   const threads = [legacy("a", "/api/files/a"), legacy("b", "/api/files/b"), legacy("c", "/api/files/c")];
   // The bug as reported: the image alone in its column, resized.
@@ -177,7 +177,6 @@ test("comments stored before #883 find their image again after a paragraph was a
   editor.view.dispatch(editor.state.tr.setSelection(NodeSelection.create(editor.state.doc, imageAt(editor.state.doc, "/api/files/c"))));
   editor.view.dispatch(paragraphOnEnter(editor.state)!);
   editor.commands.insertContent("text");
-  const binding = editorCommentBinding(editor)!;
   // The widened passage the anchor resolves to by itself.
   const a = imageAt(editor.state.doc, "/api/files/a");
   assert.equal(commentQuote(editor.state.doc, a, a + 7), `${QUOTE_OBJECT}\ntext`);

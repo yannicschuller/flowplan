@@ -1,6 +1,7 @@
 // Quick capture: the relation properties of a target database (#821) and
 // the records behind them, only those the person may read (cut out of
 // modules/capture/capture-fields.ts, which keeps the field endpoints).
+import { isOneOf } from "@/modules/shared/is-one-of";
 import { desc, eq, sql } from "drizzle-orm";
 import { one } from "@/modules/platform/db";
 import { orm } from "@/modules/platform/orm";
@@ -13,7 +14,7 @@ import { visibleFields } from "@/modules/record-access/visible-fields";
 import { rowRoleResolver } from "@/modules/record-access/row-access";
 import { cellText } from "@/modules/shared/cell-text";
 import { norm, relationQueries, type CaptureProperty, type CaptureRecord } from "@/modules/database-model/capture-parse";
-import type { Field, Identity, Page } from "@/modules/shared/types";
+import type { Field, Identity, Page, Row } from "@/modules/shared/types";
 
 // What a small picker can set. Files need an upload, checklists and aliases
 // a list editor, sprints the database's sprint list: not offered here.
@@ -34,7 +35,7 @@ export async function capturableFields(user: Identity, page: Page) {
   const titleId = stored.fields[0]?.id;
   const out: { field: Field; target: RelationTarget | null }[] = [];
   for (const f of visible) {
-    if (f.id === titleId || unwritable.has(f.id) || f.ai || !(CAPTURE_FIELD_TYPES as readonly string[]).includes(f.type)) continue;
+    if (f.id === titleId || unwritable.has(f.id) || f.ai || !isOneOf(CAPTURE_FIELD_TYPES, f.type)) continue;
     if (f.type === "relation") {
       const target = await relationTarget(user, f);
       if (target) out.push({ field: f, target });
@@ -77,7 +78,8 @@ export async function readableRecords(user: Identity, target: RelationTarget, ke
   for (const row of rows) {
     let title = "";
     try {
-      title = cellText((JSON.parse(row.cells) as Record<string, unknown>)[target.titleId]).replace(/\s+/g, " ").trim().slice(0, 300);
+      const cells: Row["cells"] = JSON.parse(row.cells);
+      title = cellText(cells[target.titleId]).replace(/\s+/g, " ").trim().slice(0, 300);
     } catch {
       continue;
     }

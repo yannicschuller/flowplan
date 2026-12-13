@@ -1,9 +1,11 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { z } from "zod";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Identity } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-clip-"));
 const { run, id, all, one } = await import("../modules/platform/db");
 const { createWorkspace } = await import("../modules/workspaces/seed");
@@ -13,7 +15,7 @@ const { bookmarklet } = await import("../modules/capture/ui/clipper-settings");
 
 const uid = id();
 await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, "Anna", "anna@example.test");
-const anna = { id: uid, name: "Anna", email: "anna@example.test", groups: [], isAdmin: false, disabled: 0, created_at: "" } as Identity;
+const anna: Identity = { id: uid, name: "Anna", email: "anna@example.test", groups: [], isAdmin: false, disabled: 0, created_at: "" };
 const wid = await createWorkspace(anna.id, "Team");
 const space = (await bootstrap(anna, wid)).spaces[0].id;
 
@@ -99,12 +101,17 @@ test("browser bookmark files keep folders and dates", () => {
   assert.equal(items[0].added, "2023-11-14");
 });
 
+function checkReply<S extends z.ZodObject>(reply: Awaited<ReturnType<typeof command>>, schema: S): asserts reply is z.input<S> {
+  schema.parse(reply);
+}
+
 test("imports and clips land in the space's bookmarks database", async () => {
   const html = `<DL><DT><H3>Tools</H3><DL><DT><A HREF="https://example.com/a">A</A><DT><A HREF="https://example.com/a">A doppelt</A><DT><A HREF="javascript:x">X</A></DL></DL>`;
-  const imported = (await command(anna, { action: "bookmarks.import", workspaceId: wid, spaceId: space, html })) as { id: string; added: number; skipped: number };
+  const imported = await command(anna, { action: "bookmarks.import", workspaceId: wid, spaceId: space, html });
+  checkReply(imported, z.object({ id: z.string(), added: z.number(), skipped: z.number() }));
   assert.equal(imported.added, 1);
   assert.equal(imported.skipped, 2);
-  const shared = (await command(anna, {
+  const shared = await command(anna, {
     action: "page.fromShare",
     workspaceId: wid,
     spaceId: space,
@@ -113,7 +120,8 @@ test("imports and clips land in the space's bookmarks database", async () => {
     url: "https://www.news.example/story",
     as: "bookmark",
     article: "<p>Artikeltext</p><script>x</script>",
-  })) as { id: string; rowId: string };
+  });
+  checkReply(shared, z.object({ id: z.string(), rowId: z.string() }));
   assert.equal(shared.id, imported.id, "same database");
   const row = (await one<{ cells: string; content: string }>("SELECT cells,content FROM rows WHERE id=?", shared.rowId))!;
   const cells = JSON.parse(row.cells);
@@ -129,7 +137,7 @@ test("imports and clips land in the space's bookmarks database", async () => {
   );
   assert.equal((await all("SELECT 1 FROM pages WHERE title='Lesezeichen'")).length, 1);
   // As a page, the article follows the shared link.
-  const page = (await command(anna, { action: "page.fromShare", workspaceId: wid, spaceId: space, url: "https://x.example/", article: "<h2>Titel</h2><p>Text</p>" })) as { id: string };
+  const page = createdResult(await command(anna, { action: "page.fromShare", workspaceId: wid, spaceId: space, url: "https://x.example/", article: "<h2>Titel</h2><p>Text</p>" }));
   assert.match(String((await one<{ html: string }>("SELECT html FROM documents WHERE page_id=?", page.id))!.html), /<hr ?\/?><h2>Titel<\/h2>/);
 });
 

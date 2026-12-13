@@ -6,7 +6,7 @@ import type { Field } from "../modules/shared/types";
 type T = (d: string, e: string) => string;
 const de: T = (d) => d;
 const en: T = (_d, e) => e;
-const field = (type: Field["type"], extra: Partial<Field> = {}) => ({ id: "title", name: "Titel", type, ...extra }) as Field;
+const field = (type: Field["type"], extra: Partial<Field> = {}): Field => ({ id: "title", name: "Titel", type, ...extra });
 const read = (f: Field, text: string, t = de, extra: { current?: unknown; members?: { id: string; name: string; email: string }[] } = {}) =>
   parseTitleInput(f, text, { t, zone: "Europe/Berlin", ...extra });
 const value = (f: Field, text: string, extra = {}) => {

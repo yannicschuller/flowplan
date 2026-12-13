@@ -7,6 +7,7 @@
 // exercised in the browser instead.)
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { jsx } from "react/jsx-runtime";
 import { createElement, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { LocaleProvider } from "../modules/i18n/ui/i18n";
@@ -19,7 +20,7 @@ import type { Field } from "../modules/shared/types";
 const alfa: PageTag = { id: "a", name: "Alfa", color: "blue", position: 0 };
 const beta: PageTag = { id: "b", name: "Beta", color: "green", position: 1, icon: "🚀" };
 
-const inEnglish = (node: ReactNode) => renderToStaticMarkup(createElement(LocaleProvider, { locale: "en", children: node }));
+const inEnglish = (node: ReactNode) => renderToStaticMarkup(jsx(LocaleProvider, { locale: "en", children: node }));
 
 test("the chip: coloured, with its icon, removable, and a button to its view when asked", () => {
   const plain = inEnglish(createElement(TagChip, { tag: beta }));
@@ -51,7 +52,7 @@ test("the picker: lists the offered tags but not the excluded one", () => {
 });
 
 test("the tag cell: saved tags as chips (unknown grey), plus the add button – none of it when disabled", () => {
-  const field = { id: "themen", name: "Themen", type: "multiselect", tagOptions: true, options: ["Alfa"] } as Field;
+  const field: Field = { id: "themen", name: "Themen", type: "multiselect", tagOptions: true, options: ["Alfa"] };
   const render = (disabled?: boolean) =>
     inEnglish(
       createElement(

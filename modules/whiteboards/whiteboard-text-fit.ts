@@ -37,13 +37,13 @@ export const textFitOf = (item: Pick<WhiteboardItem, "textFit">): TextFit =>
 export const textPadding = (item: Pick<WhiteboardItem, "type">) => (item.type === "text" ? 2 : 10);
 // The font size chosen for the element.
 export const baseFontSize = (item: Pick<WhiteboardItem, "fontSize">) =>
-  typeof item.fontSize === "number" && Number.isFinite(item.fontSize) && item.fontSize > 0 ? item.fontSize : 16;
+  item.fontSize !== undefined && Number.isFinite(item.fontSize) && item.fontSize > 0 ? item.fontSize : 16;
 // The font size the text is shown with: a shrunk one only in "shrink" mode
 // and only when it is a valid size below the chosen one.
 export function shownFontSize(item: Pick<WhiteboardItem, "fontSize" | "textFit" | "fitSize" | "type" | "lib">) {
   const base = baseFontSize(item);
   const fit = item.fitSize;
-  if (!hasTextFit(item) || textFitOf(item) !== "shrink" || typeof fit !== "number" || !Number.isFinite(fit)) return base;
+  if (!hasTextFit(item) || textFitOf(item) !== "shrink" || fit === undefined || !Number.isFinite(fit)) return base;
   return Math.max(MIN_FONT_SIZE, Math.min(base, fit));
 }
 export const clampFontSize = (size: number) => Math.max(MIN_FONT_SIZE, Math.min(MAX_FONT_SIZE, size));

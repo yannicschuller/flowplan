@@ -1,3 +1,4 @@
+import type { Editor } from "@tiptap/core";
 import { test, expect } from "@playwright/test";
 
 // Images keep the browser's own context menu (copy, save) and can be
@@ -32,7 +33,8 @@ test("images can be right-clicked and copied", async ({ page, context }, info) =
   });
   const src = (await upload.json()).url as string;
   await page.evaluate((src) => {
-    const el = document.querySelector(".ProseMirror") as HTMLElement & { editor: { chain: () => { focus: () => { setImage: (a: object) => { run: () => void } } } } };
+    const el: (Element & { editor?: Editor }) | null = document.querySelector(".ProseMirror");
+    if (!el?.editor) throw new Error("Missing ProseMirror editor");
     el.editor.chain().focus().setImage({ src, alt: "bild.png" }).run();
   }, src);
   const image = editor.locator("img").first();

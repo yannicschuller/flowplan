@@ -3,9 +3,13 @@ import { serverMessage } from "@/modules/i18n/server-message";
 import { tr } from "@/modules/i18n/locale-tag";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { Select } from "@/modules/ui/ui/select";
-import { useEffect, useState, useCallback } from "react";
+import { useState, useCallback } from "react";
+import { z } from "zod";
+import { errorMessage } from "@/modules/platform/error-message";
+import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
+import { useLiveRef } from "@/modules/ui/ui/use-live-ref";
 import { api, Modal, PageIcon } from "@/modules/ui/ui/ui";
-import { forAllWorkspaces, isSpaceRefsRefusal } from "@/modules/shared/template-rules";
+import { forAllWorkspaces, isSpaceRefsRefusal, TEMPLATE_VISIBILITIES } from "@/modules/shared/template-rules";
 import type { ListedTemplate } from "@/modules/templates/page-templates";
 import { MetaResolveDialog, ScopeBadge } from "@/modules/documents/ui/meta-scope";
 import type { ForeignMeta, MetaPlan } from "@/modules/document-model/meta-scope";
@@ -14,10 +18,16 @@ import { PACKAGE_EXTENSION } from "@/modules/shared/marketplace-handover";
 import type { MarketplaceClientConfig } from "@/modules/shared/marketplace-client-config";
 import {
   templateCategories,
+  templateCategoryIds,
   type TemplateCategory,
 } from "@/modules/platform/template-categories";
 // A template as the server lists it (listPageTemplates).
 type Template = ListedTemplate;
+type ScopeChange = { spaceId?: string | null; spaceMeta?: string; meta?: MetaPlan };
+const templateKind = z.enum(["all", "document", "database"]);
+const templateCategory = z.enum([...templateCategoryIds, ""]);
+const categoryFilter = templateCategory.or(z.literal("all"));
+const templateVisibility = z.enum(TEMPLATE_VISIBILITIES);
 const visibilityLabels = {
   private: tr("Nur für mich", "Only me"),
   workspace: tr("Arbeitsbereich", "Workspace"),
@@ -73,7 +83,7 @@ export default function SavedTemplates({
   // Kept across refreshes of the list.
   const [scopeFilter, setScopeFilter] = useState<string>("here"),
     // A template of another space waiting for its tags and properties.
-    [resolving, setResolving] = useState<{ items: ForeignMeta[]; target: string; run: (meta: MetaPlan) => Promise<unknown> } | null>(null),
+    [resolving, setResolving] = useState<{ items: ForeignMeta[]; target: string; run: (meta: MetaPlan) => Promise<void> } | null>(null),
     [copying, setCopying] = useState<Template | null>(null),
     [copyTo, setCopyTo] = useState<string>(""),
     // The server's answer when a template for the whole workspace would
@@ -82,7 +92,7 @@ export default function SavedTemplates({
   const spaceName = (id: string | null | undefined) => spaces.find((sp) => sp.id === id)?.name ?? "";
   // What a template of another space brings into `target`; `run` gets the
   // choices (none needed: at once). Unknown (the lookup failed): reported, not run.
-  async function withDependencies(template: Template, target: string | null | undefined, run: (meta?: MetaPlan) => Promise<unknown>) {
+  async function withDependencies(template: Template, target: string | null | undefined, run: (meta?: MetaPlan) => Promise<void>) {
     if (!target || !template.space_id || template.space_id === target || template.shared) return run();
     const deps = await api<{ items: ForeignMeta[] }>("/api/command", { action: "template.dependencies", workspaceId, templateId: template.id, spaceId: target }).catch((e: Error) => {
       onError(e.message);
@@ -96,17 +106,27 @@ export default function SavedTemplates({
     [removing, setRemoving] = useState<Template | null>(null),
     [purging, setPurging] = useState<Template | null>(null),
     [emptying, setEmptying] = useState(false);
-  const refresh = useCallback(async () => {
-    setItems(await api<Template[]>(`/api/templates?workspace=${workspaceId}`));
+  const load = useCallback((signal?: AbortSignal) =>
+    api<Template[]>(`/api/templates?workspace=${workspaceId}`, undefined, {}, signal), [workspaceId]);
+  const currentWorkspace = useLiveRef(workspaceId);
+  function showItems(next: Template[]) {
+    setItems(next);
     setLoading(false);
-  }, [workspaceId]);
-  useEffect(() => {
-    void refresh().catch((e) => {
+    onCount?.(next.filter((item) => !item.deleted_at).length);
+  }
+  useAbortableTask(load, {
+    onSuccess: showItems,
+    onError: (error) => {
       setLoading(false);
-      onError((e as Error).message);
-    });
-  }, [refresh, onError]);
-  async function change(t: Template, action: string, extra: Record<string, unknown> = {}) {
+      onError(error.message);
+      if (loading) onCount?.(0);
+    },
+  });
+  async function refresh() {
+    const next = await load();
+    if (currentWorkspace.current === workspaceId) showItems(next);
+  }
+  async function change(t: Template, action: string, extra: ScopeChange = {}) {
     setBusy(true);
     try {
       await api("/api/command", {
@@ -128,8 +148,8 @@ export default function SavedTemplates({
     } catch (e) {
       // For the whole workspace without the space's tags: confirm first.
       if (isSpaceRefsRefusal(e) && !extra.spaceMeta) setSpaceRefs(e.message);
-      else onError((e as Error).message);
-      await refresh().catch(() => {});
+      else onError(errorMessage(e) ?? "");
+      await refresh().catch(() => console.warn("Could not refresh saved templates."));
     } finally {
       setBusy(false);
     }
@@ -140,15 +160,15 @@ export default function SavedTemplates({
     const before = items.find((x) => x.id === t.id);
     const next = t.space_id ?? null;
     if ((before?.space_id ?? null) === next) return change(t, "template.update");
-    const extra = { spaceId: next, ...(spaceRefs ? { spaceMeta: "remove" } : {}) };
+    const extra = { spaceId: next, ...(!!spaceRefs && { spaceMeta: "remove" }) };
     if (!next) return change(t, "template.update", extra);
-    return withDependencies({ ...t, space_id: before?.space_id ?? null }, next, (meta) => change(t, "template.update", { ...extra, ...(meta ? { meta } : {}) }));
+    return withDependencies({ ...t, space_id: before?.space_id ?? null }, next, (meta) => change(t, "template.update", { ...extra, ...(!!meta && { meta }) }));
   }
   function copyTemplate(t: Template) {
     const target = copyTo || null;
-    const extra = { spaceId: target, ...(spaceRefs ? { spaceMeta: "remove" } : {}) };
+    const extra = { spaceId: target, ...(!!spaceRefs && { spaceMeta: "remove" }) };
     if (!target) return change(t, "template.copy", extra);
-    return withDependencies(t, target, (meta) => change(t, "template.copy", { ...extra, ...(meta ? { meta } : {}) }));
+    return withDependencies(t, target, (meta) => change(t, "template.copy", { ...extra, ...(!!meta && { meta }) }));
   }
   // The content of a template (#461, modules/templates/template-drafts.ts): a draft page
   // to edit, or another page's content in its place.
@@ -167,12 +187,12 @@ export default function SavedTemplates({
         workspaceId,
         templateId: t.id,
         // A template of the whole workspace opens in the current space.
-        ...(t.space_id ? {} : { spaceId: spaceId || spaces[0]?.id }),
+        ...(!t.space_id && { spaceId: spaceId || spaces[0]?.id }),
       });
       setEditing(null);
       onOpenDraft?.(draft.id);
     } catch (e) {
-      onError((e as Error).message);
+      onError(errorMessage(e) ?? "");
     } finally {
       setBusy(false);
     }
@@ -187,15 +207,15 @@ export default function SavedTemplates({
         templateId: t.id,
         pageId: replaceWith,
         version: current.version,
-        ...(withoutSpaceMeta ? { spaceMeta: "remove" } : {}),
+        ...(withoutSpaceMeta && { spaceMeta: "remove" }),
       });
       await refresh();
       setReplacing(null);
       setReplaceRefs("");
     } catch (e) {
       if (!withoutSpaceMeta && isSpaceRefsRefusal(e)) setReplaceRefs(e.message);
-      else onError((e as Error).message);
-      await refresh().catch(() => {});
+      else onError(errorMessage(e) ?? "");
+      await refresh().catch(() => console.warn("Could not refresh saved templates."));
     } finally {
       setBusy(false);
     }
@@ -208,15 +228,11 @@ export default function SavedTemplates({
       await refresh();
       setEmptying(false);
     } catch (e) {
-      onError((e as Error).message);
+      onError(errorMessage(e) ?? "");
     } finally {
       setBusy(false);
     }
   }
-  const available = items.filter((item) => !item.deleted_at).length;
-  useEffect(() => {
-    if (!loading) onCount?.(available);
-  }, [available, loading, onCount]);
   const purgeable = items.filter((item) => item.deleted_at && item.can_manage);
   const [search, setSearch] = useState(""),
     [kind, setKind] = useState<"all" | "document" | "database">("all"),
@@ -247,7 +263,7 @@ export default function SavedTemplates({
         throw new Error(serverMessage(result.error) || t("Import fehlgeschlagen.", "Import failed."));
       await refresh();
     } catch (e) {
-      onError((e as Error).message);
+      onError(errorMessage(e) ?? "");
     } finally {
       setBusy(false);
     }
@@ -272,7 +288,7 @@ export default function SavedTemplates({
         <Select
           aria-label={t("Vorlagentyp", "Template type")}
           value={kind}
-          onChange={(e) => setKind(e.target.value as typeof kind)}
+          onChange={(e) => setKind(templateKind.parse(e.target.value))}
         >
           <option value="all">{t("Alle", "All")}</option>
           <option value="document">{t("Dokumente", "Documents")}</option>
@@ -294,7 +310,7 @@ export default function SavedTemplates({
         <Select
           aria-label={t("Vorlagenkategorie", "Template category")}
           value={category}
-          onChange={(e) => setCategory(e.target.value as typeof category)}
+          onChange={(e) => setCategory(categoryFilter.parse(e.target.value))}
         >
           <option value="all">{t("Alle Kategorien", "All categories")}</option>
           {Object.entries(templateCategories).map(([id, label]) => (
@@ -318,7 +334,7 @@ export default function SavedTemplates({
                 e.target.value = "";
                 // A marketplace package (.flowplan-template): the preview first.
                 if (file && marketplace && file.name.toLowerCase().endsWith(PACKAGE_EXTENSION)) openTemplateFile(file);
-                else if (file) void importFile(file);
+                else if (file) return importFile(file);
               }}
             />
           </label>
@@ -470,7 +486,7 @@ export default function SavedTemplates({
           <form
             onSubmit={(e) => {
               e.preventDefault();
-              void saveEdit(editing);
+              return saveEdit(editing);
             }}
           >
             <label>
@@ -491,7 +507,7 @@ export default function SavedTemplates({
                 onChange={(e) =>
                   setEditing({
                     ...editing,
-                    category: e.target.value as TemplateCategory,
+                    category: templateCategory.parse(e.target.value),
                   })
                 }
               >
@@ -510,7 +526,7 @@ export default function SavedTemplates({
                 onChange={(e) =>
                   setEditing({
                     ...editing,
-                    visibility: e.target.value as Template["visibility"],
+                    visibility: templateVisibility.parse(e.target.value),
                   })
                 }
               >
@@ -575,7 +591,7 @@ export default function SavedTemplates({
               )}
             </p>
             <div className="no-select flex flex-wrap gap-1.5 phone-sheet:w-full phone-sheet:pl-7">
-              <button type="button" className="button compact" disabled={busy || !onOpenDraft} onClick={() => void editContent(editing)}>
+              <button type="button" className="button compact" disabled={busy || !onOpenDraft} onClick={() => editContent(editing)}>
                 {t("Inhalt bearbeiten", "Edit content")}
               </button>
               <button
@@ -600,7 +616,7 @@ export default function SavedTemplates({
           <form
             onSubmit={(e) => {
               e.preventDefault();
-              void replaceContent(replacing, !!replaceRefs);
+              return replaceContent(replacing, !!replaceRefs);
             }}
           >
             <label>
@@ -643,7 +659,7 @@ export default function SavedTemplates({
           <form
             onSubmit={(e) => {
               e.preventDefault();
-              void copyTemplate(copying);
+              return copyTemplate(copying);
             }}
           >
             <label>
@@ -756,7 +772,7 @@ export default function SavedTemplates({
           <button className="button" disabled={busy} onClick={() => setEmptying(false)}>
             {t("Abbrechen", "Cancel")}
           </button>
-          <button className="button danger" disabled={busy} onClick={() => void emptyTemplates()}>
+          <button className="button danger" disabled={busy} onClick={emptyTemplates}>
             {t("Vorlagen-Papierkorb leeren", "Empty template trash")}
           </button>
         </div>

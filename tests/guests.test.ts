@@ -4,6 +4,7 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Identity } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-guests-"));
 const { run, id, one } = await import("../modules/platform/db");
 const { createWorkspace } = await import("../modules/workspaces/seed");
@@ -12,7 +13,7 @@ const { acceptInvites } = await import("../modules/auth/auth");
 const { requirePage } = await import("../modules/workspaces/permissions");
 const { searchWorkspace } = await import("../modules/search/search-index");
 
-async function account(name: string) {
+async function account(name: string): Promise<Identity> {
   const uid = id();
   await run(
     "INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)",
@@ -29,7 +30,7 @@ async function account(name: string) {
     isAdmin: false,
     disabled: 0,
     created_at: "",
-  } as Identity;
+  };
 }
 const owner = await account("guest-owner"),
   guest = await account("guest-user"),
@@ -38,10 +39,10 @@ const wid = await createWorkspace(owner.id, "Kundenprojekt");
 await run("INSERT INTO members VALUES(?,?,?)", wid, guest.id, "editor");
 await run("INSERT INTO members VALUES(?,?,?)", wid, member.id, "editor");
 const space = (await bootstrap(owner, wid)).spaces[0].id;
-const act = async (input: Record<string, unknown>, as = owner) =>
-  (await command(as, input)) as { id: string };
+const act = async <Input extends { action: string }>(input: Input, as = owner) =>
+  await command(as, input);
 const page = async (title: string, parentId?: string) =>
-  (await act({
+  createdResult(await act({
     action: "page.create",
     workspaceId: wid,
     spaceId: space,
@@ -189,8 +190,8 @@ test("guest invitations add guests without downgrading existing members", async 
     role: "viewer",
     guest: true,
   });
-  await acceptInvites(invited as never, true);
-  await acceptInvites(member as never, true);
+  await acceptInvites(invited, true);
+  await acceptInvites(member, true);
   const guestRow = async (uid: string) =>
     await one(
       "SELECT 1 FROM workspace_guests WHERE workspace_id=? AND user_id=?",

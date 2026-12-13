@@ -43,8 +43,7 @@ test("French scans are recognised with their accents", async () => {
 // tesseract-worker.mjs) loads the LSTM core, the only one the standalone
 // build ships (next.config.ts).
 test("Tesseract's worker loads the LSTM core the build ships", async () => {
-  const script = "../modules/platform/workers/tesseract-worker.mjs";
-  const { coreName } = (await import(script)) as { coreName: (lstmOnly: boolean) => Promise<string> };
+  const { coreName } = await import("../modules/platform/workers/tesseract-worker.mjs");
   const lstm: string = await coreName(true);
   assert.match(lstm, /^tesseract\.js-core\/tesseract-core(-relaxedsimd|-simd)?-lstm$/);
   assert.doesNotMatch(await coreName(false), /-lstm$/);

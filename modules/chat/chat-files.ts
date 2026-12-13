@@ -29,7 +29,6 @@ import { all, id, one, sql, transaction } from "@/modules/platform/db";
 import { orm } from "@/modules/platform/orm";
 import { chatAttachmentsTable } from "@/modules/platform/db-schema/chat-attachments";
 import { chatChannelsTable } from "@/modules/platform/db-schema/chat-channels";
-import { chatMessagesTable } from "@/modules/platform/db-schema/chat-messages";
 import { filesTable } from "@/modules/platform/db-schema/files";
 import { pendingFileDeletionsTable } from "@/modules/platform/db-schema/pending-file-deletions";
 import { chatScheduledTable } from "./db-schema/chat-scheduled";
@@ -54,7 +53,7 @@ export const CHAT_FILE_TEXTS = {
 const textTime = (ms: number) => new Date(ms).toISOString().replace("T", " ").slice(0, 19);
 
 // The conversation a file is uploaded into, with the rights for it.
-export async function chatUploadTarget(user: Identity, channelId: unknown) {
+export async function chatUploadTarget(user: Identity, channelId: Parameters<typeof uuid.parse>[0]) {
   const { channel, access } = await requireChannel(user, uuid.parse(channelId));
   if (user.apiScope === "read") throw new HttpError(403, CHAT_TEXTS.readOnly);
   await requireModuleIn("chat", channel.workspace_id);
@@ -179,7 +178,8 @@ export async function sweepChatFiles(now = Date.now(), olderThan?: number) {
             .where(and(isNotNull(s.attachments), inArray(s.channel_id, [...new Set(unsent.map((u) => u.chat_channel_id!))])))
         ).flatMap((r) => {
           try {
-            return JSON.parse(r.attachments!) as string[];
+            const ids: unknown = JSON.parse(r.attachments!);
+            return Array.isArray(ids) ? ids : [ids];
           } catch (error) {
             // Unreadable: the message cannot go either (it lapses), so its files are not kept for it.
             console.warn("Chat: unreadable attachments of a message sent later", { error });

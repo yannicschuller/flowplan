@@ -18,8 +18,9 @@ const rule = (selector: string) => {
     found[0]
       .split(";")
       .map((line) => line.split(":").map((part) => part.trim()))
-      .filter(([name, value]) => name && value),
-  ) as Record<string, string>;
+      .filter(([name, value]) => name && value)
+      .map(([name, value]): [string, string] => [name, value]),
+  );
 };
 
 const view = readFileSync("modules/screens/ui/database-view.tsx", "utf8");

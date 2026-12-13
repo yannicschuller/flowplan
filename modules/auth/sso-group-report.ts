@@ -6,24 +6,32 @@
 // whether the admin group (OIDC_ADMIN_GROUP) was among them. Groups are
 // compared exactly, as everywhere else: "/AdminGroup" (Keycloak's "Full
 // group path") is not "AdminGroup". Admin-only data.
+import { z } from "zod";
 import { desc, sql } from "drizzle-orm";
 import { orm } from "@/modules/platform/orm";
 import { ssoGroupReportsTable } from "./db-schema/sso-group-reports";
-import { adminGroup } from "./auth";
+import { adminGroup } from "@/modules/instance/admin-ids";
 import { requireAdmin } from "@/modules/workspaces/permissions";
 import type { Identity } from "@/modules/shared/types";
 
+const groupName = z.string();
+
 export const MAX_REPORTED_GROUPS = 100;
 export const MAX_GROUP_LENGTH = 200;
+
+type Claims = { readonly [claim: string]: unknown };
+function isClaimContainer(value: Claims[string]): value is Claims {
+  return z.util.isObject(value) || Array.isArray(value);
+}
 
 export const groupsClaimName = () => process.env.OIDC_GROUPS_CLAIM || "groups";
 
 // Whether the claim (a dot path, as extractGroups reads it) is in the
 // provider's claims at all – an empty list counts as present.
-export function groupsClaimMissing(claims: Record<string, unknown>): boolean {
+export function groupsClaimMissing(claims: Claims): boolean {
   const value = groupsClaimName()
     .split(".")
-    .reduce<unknown>((a, k) => (a && typeof a === "object" ? (a as Record<string, unknown>)[k] : undefined), claims);
+    .reduce<unknown>((a, k) => (isClaimContainer(a) ? a[k] : undefined), claims);
   return value === undefined || value === null;
 }
 
@@ -78,7 +86,7 @@ const reportOf = (r: Row): SsoGroupReport => {
   let groups: string[] = [];
   try {
     const parsed = JSON.parse(r.groups_json);
-    if (Array.isArray(parsed)) groups = parsed.filter((g): g is string => typeof g === "string");
+    if (Array.isArray(parsed)) groups = parsed.filter((g): g is string => groupName.safeParse(g).success);
   } catch {}
   return {
     userId: r.user_id,

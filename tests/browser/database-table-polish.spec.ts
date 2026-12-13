@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { createdResult } from "../helpers/created-result";
 
 // #606: the table's footer and headers. No "0 Einträge" above the empty
 // state, "Neue Zeile" and "Berechnen" light up only as wide as their label,
@@ -11,20 +12,20 @@ test("#606: table footer, headers and the record's content heading", async ({ pa
   test.skip(info.project.name !== "desktop", "hover and widths with a mouse");
   test.setTimeout(120_000);
   await page.request.post("/api/auth/demo", { headers: { origin } });
-  const command = async (data: Record<string, unknown>) => {
+  const command = async <Input extends { action: string }>(data: Input) => {
     const response = await page.request.post("/api/command", { headers: { origin }, data });
     expect(response.ok(), await response.text()).toBe(true);
     return response.json();
   };
   const boot = await (await page.request.get("/api/bootstrap")).json();
-  const db = (await command({
+  const db = createdResult(await command({
     action: "page.create",
     workspaceId: boot.workspace.id,
     spaceId: boot.spaces[0].id,
     title: `Tabelle 606 ${Date.now()}`,
     kind: "database",
     databaseKind: "empty",
-  })) as { id: string };
+  }));
   await page.goto(`/#page=${db.id}`);
   const skip = page.getByRole("dialog").getByRole("button", { name: "Überspringen" });
   if (await skip.waitFor({ timeout: 5000 }).then(() => true, () => false)) await skip.click();

@@ -9,10 +9,9 @@ import { id, one, run } from "@/modules/platform/db";
 import { orm } from "@/modules/platform/orm";
 import { membersTable } from "@/modules/platform/db-schema/members";
 import { notificationsTable } from "@/modules/platform/db-schema/notifications";
-import { pagesTable } from "@/modules/platform/db-schema/pages";
 import { usersTable } from "@/modules/platform/db-schema/users";
 import { workspaceGuestsTable } from "@/modules/platform/db-schema/workspace-guests";
-import { translate, type Locale } from "@/modules/i18n/i18n";
+import { translate } from "@/modules/i18n/i18n";
 import { rememberApprovalTarget } from "@/modules/notifications/notification-targets";
 import { userLocale } from "@/modules/platform/user-locale";
 import type { Page } from "@/modules/shared/types";
@@ -28,7 +27,7 @@ export async function opsNotify(userIds: (string | null | undefined)[], pageId: 
   const page = await one<Page>("SELECT * FROM pages WHERE id=?", pageId);
   if (!page) return 0;
   let sent = 0;
-  for (const uid of [...new Set(userIds.filter((u): u is string => !!u))]) {
+  for (const uid of new Set(userIds.filter((u): u is string => !!u))) {
     const m = membersTable;
     const g = workspaceGuestsTable;
     const [member] = await orm
@@ -45,7 +44,7 @@ export async function opsNotify(userIds: (string | null | undefined)[], pageId: 
       )
       .limit(1);
     if (!member) continue;
-    const tr = translate((await userLocale(uid)) as Locale);
+    const tr = translate(await userLocale(uid));
     const notificationId = id();
     // raw: the column list of the notification fields comes from notifications (NOTIFICATION_FIELDS)
     if (fields)

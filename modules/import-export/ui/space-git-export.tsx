@@ -4,8 +4,9 @@
 // the administrator switched it on and the person owns the space; the
 // access token is never sent back, only whether one is stored.
 import { formatDateTime } from "@/modules/ui/clock";
-import { useEffect, useState } from "react";
-import { serverMessage } from "@/modules/i18n/server-message";
+import { useCallback, useState } from "react";
+import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
+import { actionMessage, refusalMessage, reportActionError } from "./action-error";
 import { LOCALE_TAG } from "@/modules/i18n/locale-tag";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { Select } from "@/modules/ui/ui/select";
@@ -29,7 +30,13 @@ type Status =
       allowedHosts: string[];
     };
 
-export function SpaceGitExport({ spaceId, onError }: { spaceId: string; onError: (message: string) => void }) {
+type Props = { spaceId: string; onError: (message: string) => void };
+
+export function SpaceGitExport(props: Props) {
+  return <SpaceGitForm key={props.spaceId} {...props} />;
+}
+
+function SpaceGitForm({ spaceId, onError }: Props) {
   const t = useT();
   const [status, setStatus] = useState<Status | null>(null),
     [url, setUrl] = useState(""),
@@ -39,8 +46,10 @@ export function SpaceGitExport({ spaceId, onError }: { spaceId: string; onError:
     [frequency, setFrequency] = useState<"daily" | "weekly">("daily"),
     [history, setHistory] = useState(false),
     [busy, setBusy] = useState(false);
-  const take = (next: Status) => {
-    setStatus(next);
+  const take = (next: Status, submittedToken = "") => {
+    if (next.available && next.last?.error) {
+      setStatus({ ...next, last: { ...next.last, error: refusalMessage(next.last.error, undefined, submittedToken, next.url) } });
+    } else setStatus(next);
     if (!next.available) return;
     setUrl(next.url);
     setBranch(next.branch);
@@ -49,29 +58,22 @@ export function SpaceGitExport({ spaceId, onError }: { spaceId: string; onError:
     setHistory(next.history);
     setToken("");
   };
-  useEffect(() => {
-    let alive = true;
-    api<Status>(`/api/spaces/${spaceId}/git-export`)
-      .then((next) => alive && take(next))
-      .catch(() => alive && setStatus(null));
-    return () => {
-      alive = false;
-    };
-  }, [spaceId]);
+  const load = useCallback((signal: AbortSignal) => api<Status>(`/api/spaces/${spaceId}/git-export`, undefined, {}, signal), [spaceId]);
+  useAbortableTask(load, { onSuccess: take, onError: () => setStatus(null) });
   if (!status?.available) return null;
   const act = async (work: () => Promise<Status>) => {
     setBusy(true);
     try {
-      take(await work());
+      take(await work(), token);
     } catch (error) {
-      onError((error as Error).message);
+      onError(actionMessage(error, undefined, token, url));
     } finally {
       setBusy(false);
     }
   };
   const save = () =>
     act(() =>
-      api<Status>("/api/command", { action: "space.gitExport", spaceId, enabled: true, url: url.trim(), branch: branch.trim(), username: username.trim(), ...(token.trim() ? { token: token.trim() } : {}), frequency, history }),
+      api<Status>("/api/command", { action: "space.gitExport", spaceId, enabled: true, url: url.trim(), branch: branch.trim(), username: username.trim(), ...(!!token.trim() && { token: token.trim() }), frequency, history }),
     );
   const when = (at: number) => formatDateTime(new Date(at), LOCALE_TAG);
   const last = status.last;
@@ -88,9 +90,9 @@ export function SpaceGitExport({ spaceId, onError }: { spaceId: string; onError:
       <div
         className="space-git-fields"
         onKeyDown={(event) => {
-          if (event.key === "Enter" && (event.target as HTMLElement).tagName === "INPUT") {
+          if (event.key === "Enter" && event.target instanceof HTMLInputElement) {
             event.preventDefault();
-            if (!busy) void save();
+            if (!busy) save().catch(reportActionError);
           }
         }}
       >
@@ -126,7 +128,10 @@ export function SpaceGitExport({ spaceId, onError }: { spaceId: string; onError:
         </label>
         <label>
           {t("Häufigkeit", "Frequency")}
-          <Select value={frequency} onChange={(e) => setFrequency(e.target.value as "daily" | "weekly")} disabled={busy}>
+          <Select value={frequency} onChange={(e) => {
+            const value = e.target.value;
+            if (value === "daily" || value === "weekly") setFrequency(value);
+          }} disabled={busy}>
             <option value="daily">{t("Täglich", "Daily")}</option>
             <option value="weekly">{t("Wöchentlich", "Weekly")}</option>
           </Select>
@@ -143,7 +148,7 @@ export function SpaceGitExport({ spaceId, onError }: { spaceId: string; onError:
             : last
               ? `${t("Zuletzt", "Last")} ${when(last.at)}: ${
                   last.error
-                    ? serverMessage(last.error)
+                    ? last.error
                     : last.pushed
                       ? t(`übertragen (${last.commit?.slice(0, 7)}, ${last.files} Dateien geändert)`, `pushed (${last.commit?.slice(0, 7)}, ${last.files} files changed)`)
                       : t("keine Änderungen", "no changes")
@@ -153,19 +158,19 @@ export function SpaceGitExport({ spaceId, onError }: { spaceId: string; onError:
         </p>
       )}
       <div className="lifecycle-buttons flex gap-fixed-8">
-        <button type="button" className="button primary" disabled={busy || !url.trim() || !username.trim()} onClick={() => void save()}>
+        <button type="button" className="button primary" disabled={busy || !url.trim() || !username.trim()} onClick={save}>
           {status.configured ? t("Git-Export speichern", "Save Git export") : t("Git-Export einschalten", "Turn on Git export")}
         </button>
         {status.configured && (
           <>
-            <button type="button" className="button" disabled={busy || status.running} onClick={() => void act(() => api<Status>(`/api/spaces/${spaceId}/git-export/run`, {}))}>
+            <button type="button" className="button" disabled={busy || status.running} onClick={() => act(() => api<Status>(`/api/spaces/${spaceId}/git-export/run`, {}))}>
               {busy ? t("Läuft …", "Running …") : t("Jetzt ausführen", "Run now")}
             </button>
             <button
               type="button"
               className="button danger"
               disabled={busy}
-              onClick={() => void act(() => api<Status>("/api/command", { action: "space.gitExport", spaceId, enabled: false }))}
+              onClick={() => act(() => api<Status>("/api/command", { action: "space.gitExport", spaceId, enabled: false }))}
             >
               {t("Ausschalten", "Turn off")}
             </button>

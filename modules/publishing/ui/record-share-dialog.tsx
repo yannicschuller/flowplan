@@ -4,68 +4,101 @@
 // date), publishing on the web, and which properties visitors see. Every
 // share opens only this record (modules/publishing/record-share.ts); members get access
 // through the database and the record's permissions instead.
-import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
+import { z } from "zod";
+import { publishingError, usePublishingAction } from "./publishing-action";
+import { usePanelQuery } from "@/modules/ui/ui/query-boundary";
+import { useId, useRef, useState, type KeyboardEvent } from "react";
 import { ArrowSquareOut, CaretRight, Check, Copy, Globe, Link as LinkIcon, ListChecks } from "@phosphor-icons/react";
 import type { RecordShares } from "@/modules/publishing/record-share";
 import { useT } from "@/modules/i18n/ui/i18n";
-import { ExpiryEditor, PasswordEditor, formatExpiry } from "./link-protection";
+import { ExpiryEditor, PasswordEditor, formatExpiry, type ProtectionPatch } from "./link-protection";
 import { Hint } from "@/modules/workspaces/ui/share-hint";
-import { ShareLinks } from "./share-links";
+import { ShareLinks, type LinkCommand } from "./share-links";
 import { clientPublicBase } from "@/modules/publishing/public-pages";
 import { PublicSharingNote, usePublicSharing } from "./public-sharing-note";
 import { Modal } from "@/modules/ui/ui/ui";
 
 type Tab = "links" | "web" | "fields";
 
-export function RecordShareDialog({
-  open,
-  onClose,
-  pageId,
-  rowId,
-  title,
-  mutate,
-  onError,
-}: {
+type RecordCommand =
+  | LinkCommand
+  | { action: "record.shares" }
+  | { action: "record.share.fields"; fields: string[] | null }
+  | { action: "record.publish"; enabled: boolean; includeChildren?: boolean }
+  | ({ action: "record.publication.protect" } & ProtectionPatch);
+
+const recordShares = z.object({
+  links: z.array(z.object({
+    token: z.string(), name: z.string(), role: z.enum(["viewer", "commenter", "editor"]),
+    password: z.boolean(), expires_at: z.number().nullable(), includeChildren: z.boolean(),
+  })),
+  publication: z.object({
+    token: z.string(), password: z.boolean(), expiresAt: z.number().nullable(),
+    publishedAt: z.number(), includeChildren: z.boolean(),
+  }).nullable(),
+  subPages: z.number(),
+  fields: z.array(z.object({
+    id: z.string(), name: z.string(), type: z.string(), shown: z.boolean(), byDefault: z.boolean(),
+  })),
+  chosen: z.boolean(),
+  private: z.boolean(),
+});
+
+type RecordDialogProps<Result> = {
   open: boolean;
   onClose: () => void;
   pageId: string;
   rowId: string;
   title: string;
-  mutate: (input: Record<string, unknown>) => Promise<unknown>;
+  mutate: (input: RecordCommand & { pageId: string; rowId: string }) => Promise<Result>;
   onError: (message: string) => void;
-}) {
+};
+
+export function RecordShareDialog<Result>(props: RecordDialogProps<Result>) {
+  return <RecordPanel key={JSON.stringify([props.open, props.pageId, props.rowId])} {...props} />;
+}
+
+function RecordPanel<Result>({ open, onClose, pageId, rowId, title, mutate, onError }: RecordDialogProps<Result>) {
   const t = useT();
   const id = useId();
   const [tab, setTab] = useState<Tab>("links"),
-    [shares, setShares] = useState<RecordShares | null>(null),
+    [changed, setShares] = useState<RecordShares | null>(null),
     [copied, setCopied] = useState(false),
     [status, setStatus] = useState(""),
     [protection, setProtection] = useState<"password" | "expiry" | null>(null);
   const tabs = useRef<HTMLDivElement>(null);
   // Who may share publicly (#819): asked once per opening.
   const sharing = usePublicSharing(open);
-  const act = async (input: Record<string, unknown>) => {
+  const { busy, begin, finish } = usePublishingAction(rowId);
+  const request = async (input: RecordCommand): Promise<RecordShares> =>
+    recordShares.parse(await mutate({ ...input, pageId, rowId }));
+  const initial = usePanelQuery(["record-shares", pageId, rowId], async (signal) => {
     try {
-      const result = (await mutate({ ...input, pageId, rowId })) as RecordShares | null;
-      if (result && Array.isArray(result.links)) setShares(result);
-      return result;
-    } catch (e) {
-      onError((e as Error).message);
+      return await request({ action: "record.shares" });
+    } catch (cause) {
+      if (!signal.aborted) onError(publishingError(cause));
+      throw cause;
+    }
+  }, open);
+  const shares = changed ?? initial.data;
+  const act = async (input: RecordCommand) => {
+    if (!shares) return null;
+    const signal = begin();
+    if (!signal) return null;
+    try {
+      const result = await request(input);
+      if (signal.aborted) return null;
+      setShares(result);
+      return true;
+    } catch (cause) {
+      if (!signal.aborted) onError(publishingError(cause, shares.publication?.token ?? "", ...shares.links.map((link) => link.token), "password" in input ? input.password ?? "" : ""));
       return null;
+    } finally {
+      finish(signal);
     }
   };
-  const actRef = useRef(act);
-  actRef.current = act;
-  useEffect(() => {
-    if (!open) return;
-    setTab("links");
-    setProtection(null);
-    setStatus("");
-    setShares(null);
-    void actRef.current({ action: "record.shares" });
-  }, [open, pageId, rowId]);
   const publication = shares?.publication || null;
-  const publicUrl = publication && typeof location !== "undefined" ? `${clientPublicBase()}/share/${publication.token}` : "";
+  const publicUrl = publication && globalThis.location ? `${clientPublicBase()}/share/${publication.token}` : "";
   const list: { key: Tab; label: string; icon: React.ReactNode; count?: number; dot?: boolean }[] = [
     { key: "links", label: t("Links", "Links"), icon: <LinkIcon aria-hidden />, count: shares?.links.length ?? 0 },
     { key: "web", label: t("Web", "Web"), icon: <Globe aria-hidden />, dot: !!publication },
@@ -94,7 +127,7 @@ export function RecordShareDialog({
   const [now] = useState(() => Date.now());
   const expiresAt = publication?.expiresAt ?? null;
   const expiry = expiresAt ? (expiresAt <= now ? t("abgelaufen", "expired") : formatExpiry(expiresAt)) : t("Nie", "Never");
-  const setFields = (ids: string[] | null) => void act({ action: "record.share.fields", fields: ids });
+  const setFields = (ids: string[] | null) => act({ action: "record.share.fields", fields: ids });
   const panel = (key: Tab) => ({
     role: "tabpanel" as const,
     id: `${id}-panel-${key}`,
@@ -145,14 +178,17 @@ export function RecordShareDialog({
             >
               {x.icon}
               {x.label}
-              {x.count != null && <span className="sh-count min-w-fixed-18 p-[0_theme(--spacing-fixed-5)] rounded-[var(--radius-control)] [font-size:var(--text-xs)] leading-fixed-17 text-center [font-variant-numeric:tabular-nums]">{x.count}</span>}
+              {x.count != null && <span className="sh-count min-w-fixed-18 p-[0_theme(--spacing-fixed-5)] rounded-control [font-size:var(--text-xs)] leading-fixed-17 text-center [font-variant-numeric:tabular-nums]">{x.count}</span>}
               {x.dot && <i className="sh-tab-dot" title={t("veröffentlicht", "published")} />}
             </button>
           ))}
         </div>
 
+        {initial.isError && (
+          <button className="button" disabled={initial.isFetching} onClick={() => initial.refetch()}>{t("Erneut versuchen", "Try again")}</button>
+        )}
         <section {...panel("links")}>
-          {shares && (locked && !shares.links.length ? null : <ShareLinks pageId={pageId} rowId={rowId} links={shares.links} act={act} sharing={sharing} />)}
+          {shares && (locked && !shares.links.length ? null : <ShareLinks disabled={busy} pageId={pageId} rowId={rowId} links={shares.links} act={act} sharing={sharing} />)}
         </section>
 
         <section {...panel("web")}>
@@ -173,8 +209,8 @@ export function RecordShareDialog({
               aria-checked={!!publication}
               aria-labelledby={`${id}-publish`}
               aria-describedby={`${id}-publish-note`}
-              disabled={!shares || (locked && !publication) || (!publication && !!sharing && !sharing.allowed)}
-              onClick={() => void act({ action: "record.publish", enabled: !publication })}
+              disabled={busy || !shares || (locked && !publication) || (!publication && !!sharing && !sharing.allowed)}
+              onClick={() => act({ action: "record.publish", enabled: !publication })}
             >
               <span />
             </button>
@@ -201,9 +237,10 @@ export function RecordShareDialog({
               type="button"
               role="switch"
               className="switch"
+              disabled={busy}
               aria-checked={publication.includeChildren}
               aria-labelledby={`${id}-children`}
-              onClick={() => void act({ action: "record.publish", enabled: true, includeChildren: !publication.includeChildren })}
+              onClick={() => act({ action: "record.publish", enabled: true, includeChildren: !publication.includeChildren })}
             >
               <span />
             </button>
@@ -213,7 +250,7 @@ export function RecordShareDialog({
             <>
               <div className="sh-url flex gap-fixed-6 items-center">
                 <input readOnly aria-label={t("Öffentlicher Link", "Public link")} value={publicUrl} onFocus={(e) => e.target.select()} />
-                <button type="button" className="button compact" onClick={() => void copy(publicUrl)}>
+                <button type="button" className="button compact" onClick={() => copy(publicUrl)}>
                   {copied ? <Check aria-hidden /> : <Copy aria-hidden />}
                   {t("Kopieren", "Copy")}
                 </button>
@@ -248,12 +285,14 @@ export function RecordShareDialog({
                     <div className="sh-opt-panel" id={`${id}-${key}-panel`} hidden={protection !== key}>
                       {key === "password" ? (
                         <PasswordEditor
+                          disabled={busy}
                           label={t("öffentlichen Link", "public link")}
                           password={publication.password}
                           onSave={(patch) => act({ action: "record.publication.protect", ...patch })}
                         />
                       ) : (
                         <ExpiryEditor
+                          disabled={busy}
                           label={t("öffentlichen Link", "public link")}
                           expiresAt={expiresAt}
                           onSave={(patch) => act({ action: "record.publication.protect", ...patch })}
@@ -294,6 +333,7 @@ export function RecordShareDialog({
                   <label>
                     <input
                       type="checkbox"
+                      disabled={busy}
                       checked={f.shown}
                       onChange={() =>
                         setFields(shares.fields.filter((x) => (x.id === f.id ? !x.shown : x.shown)).map((x) => x.id))
@@ -310,13 +350,13 @@ export function RecordShareDialog({
             </ul>
           )}
           {shares?.chosen && (
-            <button type="button" className="button compact" onClick={() => setFields(null)}>
+            <button type="button" className="button compact" disabled={busy} onClick={() => setFields(null)}>
               {t("Standardauswahl wiederherstellen", "Restore the default selection")}
             </button>
           )}
         </section>
 
-        <div className="sh-footer [position:sticky] z-5 flex justify-between gap-fixed-8 [background:var(--bg)] [border-top:theme(--spacing-fixed-1)_solid_var(--border)]">
+        <div className="sh-footer position-sticky z-5 flex justify-between gap-fixed-8 [background:var(--bg)] [border-top:theme(--spacing-fixed-1)_solid_var(--border)]">
           <button type="button" className="button compact primary" onClick={onClose}>
             {t("Fertig", "Done")}
           </button>

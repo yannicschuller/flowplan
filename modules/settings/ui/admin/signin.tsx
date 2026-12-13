@@ -8,7 +8,7 @@ import { useState } from "react";
 import { MagicWand } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { SsoMappings } from "@/modules/auth/ui/sso-mappings";
-import { AdminDirectory, useDirectory } from "@/modules/settings/ui/admin-directory";
+import { AdminDirectory, adminRequestError, useDirectory } from "@/modules/settings/ui/admin-directory";
 import { SettingGroup, SettingRow } from "@/modules/settings-kit/ui/settings-ui";
 import { StatusBadge } from "@/modules/ui/ui/form-primitives";
 import { useAdminData } from "../admin-context";
@@ -360,7 +360,7 @@ export default function SigninSection() {
           <SsoWizard
             onClose={() => {
               setWizard(false);
-              void directory.reload();
+              directory.reload().catch((error) => onError(adminRequestError(error, t)));
             }}
           />
         )}

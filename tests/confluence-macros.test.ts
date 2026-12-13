@@ -16,14 +16,14 @@ const { bootstrap } = await import("../modules/api/api");
 const { writeZip } = await import("../modules/import-export/archive");
 const { importFromSource, parseImport } = await import("../modules/import-export/importers");
 const { pagePropertiesOf, reportLabel, statusHtml } = await import("../modules/import-export/importers/confluence-macros");
-const { parseHtml } = await import("../modules/import-export/importers/html");
+const { parseHtml, isElement } = await import("../modules/import-export/importers/html");
 const { enterContentLocale } = await import("../modules/platform/content-locale");
 // German texts expected: content outside of a request in German, not in the default language.
 enterContentLocale("de");
 
 const uid = id();
 await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, "Ana", "ana@example.test");
-const owner = { id: uid, name: "Ana", email: "ana@example.test", groups: [], isAdmin: false, disabled: 0, created_at: "" } as Identity;
+const owner: Identity = { id: uid, name: "Ana", email: "ana@example.test", groups: [], isAdmin: false, disabled: 0, created_at: "" };
 const wid = await createWorkspace(owner.id, "Wiki");
 const space = (await bootstrap(owner, wid)).spaces[0].id;
 
@@ -155,5 +155,5 @@ test("helpers: status colours, report labels and property tables", () => {
   assert.equal(reportLabel(() => ""), "");
   // A row of headings over a row of values.
   const doc = parseHtml("<table><tr><th>Owner</th><th>Due</th></tr><tr><td>Dana</td><td>2026-12-24</td></tr></table>");
-  assert.deepEqual(pagePropertiesOf(doc.children.filter((c) => c.type === "tag") as never), { Owner: "Dana", Due: "2026-12-24" });
+  assert.deepEqual(pagePropertiesOf(doc.children.filter(isElement).filter((c) => c.type === "tag")), { Owner: "Dana", Due: "2026-12-24" });
 });

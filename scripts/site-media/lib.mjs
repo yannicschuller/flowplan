@@ -30,7 +30,7 @@ export const PEOPLE = { mia: "en", lena: "de", alex: "en" };
 
 export async function launch() {
   return chromium.launch({
-    ...(process.env.CHROMIUM ? { executablePath: process.env.CHROMIUM } : {}),
+    ...(!!process.env.CHROMIUM && { executablePath: process.env.CHROMIUM }),
     args: ["--no-sandbox"],
   });
 }

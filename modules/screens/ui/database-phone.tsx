@@ -1,4 +1,9 @@
 "use client";
+import { useLayoutSync, useSubscription } from "@/modules/ui/ui/effects";
+import { useLiveRef } from "@/modules/ui/ui/use-live-ref";
+import { useEventListener } from "@/modules/ui/ui/browser-effects";
+import { reportDatabaseError, reportBackgroundError } from "@/modules/databases/ui/database-action";
+import type { Row } from "@/modules/shared/types";
 // Databases on phones (#992): the parts of the phone presentation of table
 // views that modules/screens/ui/database-view.tsx puts together – the cards with
 // their swipes and long press, the folding group headers, the tools as
@@ -7,7 +12,7 @@
 // swipe goes, what it changes) are pure and live in modules/database-model/database-phone.ts.
 // Desktop never renders any of this: the view asks only in the phone layout
 // (modules/ui/phone-media.ts).
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
+import { useCallback, useRef, useState, useSyncExternalStore, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import * as Dropdown from "@/modules/ui/ui/dropdown-menu";
 import {
   ArrowRight,
@@ -55,7 +60,8 @@ import {
 // ---- "Tabelle" per view on this device ----
 
 const tableListeners = new Set<() => void>();
-let tableCache: { raw: string | null; views: string[] } = { raw: null, views: [] };
+type TableCache = { raw: string | null; views: string[] };
+let tableCache: TableCache = { raw: null, views: [] };
 function readTables() {
   let raw: string | null = null;
   try {
@@ -120,14 +126,14 @@ export function usePhoneGroupFolds(databaseId: string, viewId: string, stored: F
     sessionGroupFolds.set(key, next);
     setLocal({ key, folds: next });
     const cache = appCache();
-    const kept = cache.get<Record<string, unknown>>(pageKey(databaseId));
+    const kept = cache.get<{ feedFolds?: FeedFolds }>(pageKey(databaseId));
     if (kept) {
-      const before = (kept.value.feedFolds as FeedFolds | undefined) ?? {};
+      const before = kept.value.feedFolds ?? {};
       cache.set(pageKey(databaseId), { ...kept.value, feedFolds: { ...before, [entry]: next } }, { version: kept.version, policy: kept.persist ? "persist" : "memory" });
     }
     foldQueue = foldQueue
       .then(() => api("/api/command", { action: "database.feedFolds", pageId: databaseId, viewId: entry, folds: next }))
-      .catch(() => {});
+      .catch(reportBackgroundError);
   };
   return { folded, setFolded };
 }
@@ -170,7 +176,7 @@ export function PhoneFieldsSetting({
         <input type="checkbox" checked={!own} onChange={(e) => onChange(e.target.checked ? undefined : automatic.slice(0, max))} />
         {t("Automatisch wählen", "Choose automatically")}
       </label>
-      <ul className="phone-fields-list [display:grid] grid-cols-[repeat(auto-fill,_minmax(theme(--spacing-fixed-180),_1fr))] gap-[0_theme(--spacing-fixed-12)] m-[0] p-[0] [list-style:none]">
+      <ul className="phone-fields-list display-grid grid-cols-[repeat(auto-fill,_minmax(theme(--spacing-fixed-180),_1fr))] gap-[0_theme(--spacing-fixed-12)] m-[0] p-[0] [list-style:none]">
         {fields.map((f) => {
           const on = list.includes(f.id);
           return (
@@ -269,17 +275,12 @@ export function PhoneCard({
     el.addEventListener("transitionend", done, { once: true });
     setTimeout(done, 300);
   };
-  useEffect(() => {
-    if (!revealed) return;
-    // A tap elsewhere closes the revealed actions.
-    const away = (e: PointerEvent) => {
-      if (wrap.current?.contains(e.target as Node)) return;
-      setRevealed(false);
-      settle(0);
-    };
-    document.addEventListener("pointerdown", away, true);
-    return () => document.removeEventListener("pointerdown", away, true);
-  }, [revealed]);
+  // A tap elsewhere closes the revealed actions.
+  useEventListener(revealed ? globalThis.document : null, "pointerdown", (e) => {
+    if (e.target instanceof Node && wrap.current?.contains(e.target)) return;
+    setRevealed(false);
+    settle(0);
+  }, true);
   const clear = () => {
     const g = gesture.current;
     if (g?.timer) clearTimeout(g.timer);
@@ -324,14 +325,14 @@ export function PhoneCard({
       )}
       <div
         ref={card}
-        className="phone-card relative z-1 flex items-start [box-shadow:0_theme(--spacing-fixed-1)_theme(--spacing-fixed-2)_#1723390a] [touch-action:pan-y] [user-select:none]"
+        className="phone-card relative z-1 flex items-start [box-shadow:theme(--phone-card-shadow)] [touch-action:pan-y] [user-select:none]"
         onPointerDown={(e) => {
           lastPointer.current = e.pointerType;
           // A new gesture: what the last swipe or long press swallowed is over
           // (a browser may send no click after them).
           swallowClick.current = false;
           if (e.pointerType === "mouse" || !e.isPrimary) return;
-          const start = { pointer: e.pointerId, x: e.clientX, y: e.clientY, time: e.timeStamp, axis: null, dx: 0, timer: null, pressed: false } as NonNullable<typeof gesture.current>;
+          const start: NonNullable<typeof gesture.current> = { pointer: e.pointerId, x: e.clientX, y: e.clientY, time: e.timeStamp, axis: null, dx: 0, timer: null, pressed: false };
           start.timer = setTimeout(() => {
             const g = gesture.current;
             if (!g || g.axis) return;
@@ -409,7 +410,7 @@ export function PhoneCard({
       >
         <button
           type="button"
-          className="phone-card-main flex-[1] min-w-[0] flex items-start justify-start gap-fixed-10 p-[theme(--spacing-fixed-12)_theme(--spacing-fixed-4)_theme(--spacing-fixed-12)_theme(--spacing-fixed-14)] text-left"
+          className="phone-card-main flex-1 min-w-[0] flex items-start justify-start gap-fixed-10 p-[theme(--spacing-fixed-12)_theme(--spacing-fixed-4)_theme(--spacing-fixed-12)_theme(--spacing-fixed-14)] text-left"
           aria-pressed={selecting ? selected : undefined}
           onClick={() => {
             if (swallowClick.current) {
@@ -426,7 +427,7 @@ export function PhoneCard({
           }}
         >
           {selecting && (
-            <span className={`phone-card-check flex-[none] inline-grid w-fixed-22 h-fixed-22 mt-fixed-1${selected ? " checked" : ""}`} aria-hidden="true">
+            <span className={`phone-card-check flex-none inline-grid size-fixed-22 mt-fixed-1${selected ? " checked" : ""}`} aria-hidden="true">
               {selected && <Check size={13} weight="bold" />}
             </span>
           )}
@@ -511,7 +512,7 @@ export function PhoneGroupHeader({
       <button type="button" aria-expanded={!folded} onClick={() => onFold(!folded)}>
         <CaretDown size={14} className="phone-group-caret" aria-hidden />
         <span className="phone-group-label min-w-[0] overflow-hidden text-ellipsis whitespace-nowrap">{chip ?? label}</span>
-        <span className="phone-group-count ml-auto min-w-fixed-24 p-[theme(--spacing-fixed-1)_theme(--spacing-fixed-8)] rounded-[var(--radius-control)] [background:var(--surface)] text-muted-foreground [font-size:var(--text-sm)] [font-weight:500] text-center" aria-hidden="true">
+        <span className="phone-group-count ml-auto min-w-fixed-24 p-[theme(--spacing-fixed-1)_theme(--spacing-fixed-8)] rounded-control [background:var(--surface)] text-muted-foreground [font-size:var(--text-sm)] [font-weight:500] text-center" aria-hidden="true">
           {count}
         </span>
         <span className="sr-only">{count === 1 ? t("1 Eintrag", "1 record") : t(`${count} Einträge`, `${count} records`)}</span>
@@ -527,9 +528,9 @@ export function PhoneGroupHeader({
 // (its mark scrolled away above) folds; at its own place it stays.
 function useHideOnScroll(ref: React.RefObject<HTMLElement | null>, mark: React.RefObject<HTMLElement | null>) {
   const [hidden, setHidden] = useState(false);
-  useEffect(() => {
+  useSubscription(() => {
     const el = ref.current;
-    if (!el) return;
+    if (!el) return () => {};
     const scroller: HTMLElement | Window = el.closest<HTMLElement>(".main-scroll") || window;
     const top = () => (scroller instanceof Window ? scroller.scrollY : scroller.scrollTop);
     const stuck = () => {
@@ -546,7 +547,7 @@ function useHideOnScroll(ref: React.RefObject<HTMLElement | null>, mark: React.R
     };
     scroller.addEventListener("scroll", onScroll, { passive: true });
     return () => scroller.removeEventListener("scroll", onScroll);
-  }, [ref]);
+  }, [ref, mark]);
   return hidden;
 }
 
@@ -612,15 +613,16 @@ export function PhoneTools({
   const chipRow = useRef<HTMLDivElement>(null);
   const pressChip = useLongPress((id) => onViewMenu?.(id));
   // The current view's chip in sight.
-  useEffect(() => {
-    chipRow.current?.querySelector<HTMLElement>('[aria-current="true"]')?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
+  useLayoutSync(() => {
+    const active = chipRow.current?.querySelector<HTMLElement>('[aria-current="true"]');
+    if (active && active.dataset.viewId === current) active.scrollIntoView?.({ block: "nearest", inline: "nearest" });
   }, [current]);
-  const titles: Record<Exclude<PhoneSheet, null>, string> = {
+  const titles = {
     search: t("Suchen", "Search"),
     filter: t("Filter", "Filters"),
     sort: t("Sortierung", "Sorting"),
     group: t("Gruppierung", "Grouping"),
-  };
+  } satisfies Record<Exclude<PhoneSheet, null>, string>;
   const tool = (id: Exclude<PhoneSheet, null>, icon: ReactNode, label: string, on: boolean) => (
     <button type="button" className={`phone-tool items-center justify-center gap-fixed-2 min-w-fixed-52 min-h-fixed-48 [line-height:1.2]${on ? " active" : ""}`} aria-haspopup="dialog" aria-expanded={sheet === id} onClick={() => onSheet(id)}>
       {icon}
@@ -632,7 +634,7 @@ export function PhoneTools({
     <div ref={mark} className="phone-tools-mark" aria-hidden="true" />
     <div ref={bar} className={`phone-tools${hidden ? " phone-tools-hidden" : ""}`}>
       <ScrollFade className="phone-view-chips" role="group" aria-label={t("Ansichten", "Views")}>
-        <div ref={chipRow} className="phone-view-chip-row flex gap-fixed-2 w-[max-content]">
+        <div ref={chipRow} className="phone-view-chip-row flex gap-fixed-2 w-max">
           {views.map((v) => {
             const here = v.id === current;
             const menu = here && !!onViewMenu;
@@ -664,7 +666,7 @@ export function PhoneTools({
           )}
         </div>
       </ScrollFade>
-      <div className="phone-tool-row items-center gap-[var(--action-gap)] overflow-x-auto [scrollbar-width:none] overscroll-x-contain" role="toolbar" aria-label={t("Werkzeuge der Ansicht", "View tools")}>
+      <div className="phone-tool-row items-center gap-(--action-gap) overflow-x-auto scrollbar-none overscroll-x-contain" role="toolbar" aria-label={t("Werkzeuge der Ansicht", "View tools")}>
         {tool("search", <MagnifyingGlass size={17} />, query ? t(`„${query}“`, `“${query}”`) : t("Suchen", "Search"), !!query)}
         {tool("filter", <Funnel size={17} />, t("Filter", "Filter"), active.filter)}
         {tool("sort", <SortAscending size={17} />, t("Sortieren", "Sort"), active.sort)}
@@ -686,9 +688,9 @@ export function PhoneTools({
       </div>
       {filterChips.length > 0 && (
         <ScrollFade className="phone-filter-chips" role="group" aria-label={t("Aktive Filter", "Active filters")}>
-          <div className="phone-view-chip-row flex gap-fixed-2 w-[max-content]">
+          <div className="phone-view-chip-row flex gap-fixed-2 w-max">
             {filterChips.map((chip) => (
-              <span key={chip.index} className="phone-filter-chip inline-flex items-center gap-fixed-5 min-h-fixed-32 p-[0_theme(--spacing-fixed-2)_0_theme(--spacing-fixed-10)] rounded-[var(--radius-control)] [background:var(--blue-light)] text-accent-strong [font-size:var(--text-sm-plus)] whitespace-nowrap">
+              <span key={chip.index} className="phone-filter-chip inline-flex items-center gap-fixed-5 min-h-fixed-32 p-[0_theme(--spacing-fixed-2)_0_theme(--spacing-fixed-10)] rounded-control [background:var(--blue-light)] text-accent-strong [font-size:var(--text-sm-plus)] whitespace-nowrap">
                 <Funnel size={13} aria-hidden />
                 <span>{chip.text}</span>
                 {onRemoveFilter && (
@@ -721,7 +723,7 @@ export function PhoneTools({
                 enterKeyHint="search"
               />
               {sheetBody("search")}
-              <div className="phone-sheet-footer [position:sticky] z-4 flex items-center justify-end gap-fixed-8 [border-top:theme(--spacing-fixed-1)_solid_var(--border)] [background:var(--modal-bg,_var(--bg))]">
+              <div className="phone-sheet-footer position-sticky z-4 flex items-center justify-end gap-fixed-8 [border-top:theme(--spacing-fixed-1)_solid_var(--border)] [background:var(--modal-bg,_var(--bg))]">
                 {query && (
                   <button type="button" className="button" onClick={() => onQuery("")}>
                     {t("Leeren", "Clear")}
@@ -736,7 +738,7 @@ export function PhoneTools({
             <>
               <div className="phone-sheet-body flex flex-col gap-fixed-12">{sheetBody(sheet)}</div>
               {sheet !== "filter" && (
-                <div className="phone-sheet-footer [position:sticky] z-4 flex items-center justify-end gap-fixed-8 [border-top:theme(--spacing-fixed-1)_solid_var(--border)] [background:var(--modal-bg,_var(--bg))]">
+                <div className="phone-sheet-footer position-sticky z-4 flex items-center justify-end gap-fixed-8 [border-top:theme(--spacing-fixed-1)_solid_var(--border)] [background:var(--modal-bg,_var(--bg))]">
                   {onReset?.[sheet] && active[sheet] && (
                     <button type="button" className="button" onClick={onReset[sheet]}>
                       {t("Zurücksetzen", "Reset")}
@@ -766,22 +768,19 @@ export function PhoneTools({
  * long-press menu (Android) and a right-click open the same.
  */
 export function useLongPress(onPress: (id: string, at: { x: number; y: number }) => void) {
-  const press = useRef(onPress);
-  useEffect(() => {
-    press.current = onPress;
-  });
+  const press = useLiveRef(onPress);
   const state = useRef<{ x: number; y: number; timer: ReturnType<typeof setTimeout> } | null>(null);
   const swallow = useRef(false);
   const stop = () => {
     if (state.current) clearTimeout(state.current.timer);
     state.current = null;
   };
-  useEffect(() => stop, []);
+  useSubscription(() => stop, []);
   const fire = (id: string, at: { x: number; y: number }) => {
     stop();
     swallow.current = true;
     nativeHaptic("light");
-    press.current(id, at);
+    press.current?.(id, at);
   };
   return {
     bind: (id: string) => ({
@@ -844,7 +843,7 @@ export function PhoneViewMenu({ title, items, onClose }: { title: string; items:
                   setTimeout(item.run, 0);
                 }}
               >
-                <span className="phone-row-label flex-[1] inline-flex items-center gap-fixed-12 min-w-[0]">
+                <span className="phone-row-label flex-1 inline-flex items-center gap-fixed-12 min-w-[0]">
                   {item.icon}
                   <span>{item.label}</span>
                 </span>
@@ -882,7 +881,7 @@ export function PhoneViewRename({ name, onSave, onClose }: { name: string; onSav
           onChange={(e) => setValue(e.target.value)}
           enterKeyHint="done"
         />
-        <div className="phone-sheet-footer [position:sticky] z-4 flex items-center justify-end gap-fixed-8 [border-top:theme(--spacing-fixed-1)_solid_var(--border)] [background:var(--modal-bg,_var(--bg))]">
+        <div className="phone-sheet-footer position-sticky z-4 flex items-center justify-end gap-fixed-8 [border-top:theme(--spacing-fixed-1)_solid_var(--border)] [background:var(--modal-bg,_var(--bg))]">
           <button type="button" className="button" onClick={onClose}>
             {t("Abbrechen", "Cancel")}
           </button>
@@ -903,7 +902,7 @@ export function PhoneViewRename({ name, onSave, onClose }: { name: string; onSav
  * sheet; "Speichern" closes, "Speichern & nächster" empties it for the next
  * record. Both stay at the sheet's foot, above the keyboard.
  */
-export function PhoneQuickAdd({
+export function PhoneQuickAdd<SaveResult>({
   fields,
   titleName,
   editor,
@@ -914,15 +913,15 @@ export function PhoneQuickAdd({
   titleName: string;
   // The property's own editor, as in the record; `done` closes its sheet
   // (after one choice, or "Fertig" in the date sheet).
-  editor: (fieldId: string, value: unknown, onChange: (value: unknown) => void, done: () => void) => ReactNode;
+  editor: (fieldId: string, value: Row["cells"][string], onChange: (value: Row["cells"][string]) => void, done: () => void) => ReactNode;
   // A chosen value as the row shows it (null: none yet).
-  preview: (fieldId: string, value: unknown) => ReactNode | null;
-  onSave: (title: string, values: Record<string, unknown>) => Promise<unknown>;
+  preview: (fieldId: string, value: Row["cells"][string]) => ReactNode | null;
+  onSave: (title: string, values: Row["cells"]) => Promise<SaveResult>;
 }) {
   const t = useT();
   const [open, setOpen] = useState(false);
   const [title, setTitle] = useState("");
-  const [values, setValues] = useState<Record<string, unknown>>({});
+  const [values, setValues] = useState<Row["cells"]>({});
   const [busy, setBusy] = useState(false);
   const [saved, setSaved] = useState(0);
   const [editing, setEditing] = useState<string | null>(null);
@@ -934,7 +933,10 @@ export function PhoneQuickAdd({
   const save = async (next: boolean) => {
     if (!title.trim() || busy) return;
     setBusy(true);
-    const result = await onSave(title, values).catch(() => null);
+    const result = await onSave(title, values).catch((error) => {
+      reportDatabaseError(error);
+      return null;
+    });
     setBusy(false);
     if (!result) return;
     setSaved((n) => n + 1);
@@ -947,7 +949,7 @@ export function PhoneQuickAdd({
     <>
       <button
         type="button"
-        className="phone-fab [position:fixed] right-fixed-16 bottom-[calc(max(var(--tab-bar-space,_theme(--spacing-fixed-0)),_var(--safe-bottom,_theme(--spacing-fixed-0)))_+_theme(--spacing-fixed-16))] z-40 [display:grid] place-items-center w-fixed-56 h-fixed-56"
+        className="phone-fab position-fixed right-fixed-16 bottom-[calc(max(var(--tab-bar-space,_theme(--spacing-fixed-0)),_var(--safe-bottom,_theme(--spacing-fixed-0)))_+_theme(--spacing-fixed-16))] z-40 display-grid place-items-center size-fixed-56"
         aria-label={t("Schnell hinzufügen", "Quick add")}
         onClick={() => {
           reset();
@@ -968,7 +970,7 @@ export function PhoneQuickAdd({
           <form
             onSubmit={(e) => {
               e.preventDefault();
-              void save(false);
+              save(false).catch(reportDatabaseError);
             }}
           >
             <input
@@ -988,7 +990,7 @@ export function PhoneQuickAdd({
                   const shown = values[f.id] === undefined ? null : preview(f.id, values[f.id]);
                   return (
                     <button key={f.id} type="button" className="phone-row w-full m-[0] p-[theme(--spacing-fixed-6)_theme(--spacing-fixed-14)] text-left phone-row-button" aria-haspopup="dialog" onClick={() => setEditing(f.id)}>
-                      <span className="phone-row-label flex-[1] inline-flex items-center gap-fixed-12 min-w-[0]">
+                      <span className="phone-row-label flex-1 inline-flex items-center gap-fixed-12 min-w-[0]">
                         {f.icon}
                         <span>{f.name}</span>
                       </span>
@@ -1005,8 +1007,8 @@ export function PhoneQuickAdd({
                 {saved === 1 ? t("1 Eintrag gespeichert", "1 record saved") : t(`${saved} Einträge gespeichert`, `${saved} records saved`)}
               </p>
             )}
-            <div className="phone-sheet-footer [position:sticky] z-4 flex items-center justify-end gap-fixed-8 [border-top:theme(--spacing-fixed-1)_solid_var(--border)] [background:var(--modal-bg,_var(--bg))]">
-              <button type="button" className="button" disabled={!title.trim() || busy} onClick={() => void save(true)}>
+            <div className="phone-sheet-footer position-sticky z-4 flex items-center justify-end gap-fixed-8 [border-top:theme(--spacing-fixed-1)_solid_var(--border)] [background:var(--modal-bg,_var(--bg))]">
+              <button type="button" className="button" disabled={!title.trim() || busy} onClick={() => save(true)}>
                 {t("Speichern & nächster", "Save & next")}
               </button>
               <button type="submit" className="button primary" disabled={!title.trim() || busy}>
@@ -1035,7 +1037,7 @@ export type BulkField = { kind: "status" | "person" | "date"; fieldId: string; n
  * The bar at the bottom while records are selected: status, person, date
  * (each a sheet with the property's editor), move and delete.
  */
-export function PhoneSelectBar({
+export function PhoneSelectBar<ApplyResult>({
   count,
   fields,
   editor,
@@ -1048,22 +1050,22 @@ export function PhoneSelectBar({
 }: {
   count: number;
   fields: BulkField[];
-  editor: (fieldId: string, value: unknown, onChange: (value: unknown) => void) => ReactNode;
+  editor: (fieldId: string, value: Row["cells"][string], onChange: (value: Row["cells"][string]) => void) => ReactNode;
   busy: boolean;
   tooMany: boolean;
-  onApply: (fieldId: string, value: unknown) => Promise<unknown>;
+  onApply: (fieldId: string, value: Row["cells"][string]) => Promise<ApplyResult>;
   onMove?: () => void;
   onDelete?: () => void;
   onClear: () => void;
 }) {
   const t = useT();
   const [open, setOpen] = useState<BulkField | null>(null);
-  const [value, setValue] = useState<unknown>(undefined);
+  const [value, setValue] = useState<Row["cells"][string]>(undefined);
   const icons = { status: <CheckCircle size={18} />, person: <User size={18} />, date: <CalendarBlank size={18} /> };
   const labels = { status: t("Status", "Status"), person: t("Person", "Person"), date: t("Datum", "Date") };
   return (
     <>
-      <div className="phone-select-bar [position:fixed] left-fixed-8 right-fixed-8 bottom-[calc(max(var(--tab-bar-space,_theme(--spacing-fixed-0)),_var(--safe-bottom,_theme(--spacing-fixed-0)))_+_theme(--spacing-fixed-8))] z-41 flex flex-wrap items-center gap-[theme(--spacing-fixed-2)_theme(--spacing-fixed-6)] p-fixed-6 [background:var(--raised,_var(--bg))] [box-shadow:var(--shadow)]" role="toolbar" aria-label={t("Ausgewählte Einträge", "Selected records")}>
+      <div className="phone-select-bar position-fixed left-fixed-8 right-fixed-8 bottom-[calc(max(var(--tab-bar-space,_theme(--spacing-fixed-0)),_var(--safe-bottom,_theme(--spacing-fixed-0)))_+_theme(--spacing-fixed-8))] z-41 flex flex-wrap items-center gap-[theme(--spacing-fixed-2)_theme(--spacing-fixed-6)] p-fixed-6 [background:var(--raised,_var(--bg))] shadow-raised" role="toolbar" aria-label={t("Ausgewählte Einträge", "Selected records")}>
         <button type="button" className="icon-button" aria-label={t("Auswahl aufheben", "Clear selection")} onClick={onClear}>
           <X size={18} />
         </button>
@@ -1142,7 +1144,7 @@ export function PhoneRecordPager({
 }) {
   const t = useT();
   return (
-    <nav className="phone-record-pager [grid-column:2] [grid-row:1] justify-self-center inline-flex items-center h-fixed-44 p-[0_theme(--spacing-fixed-2)] rounded-[var(--radius-control)] [background:var(--surface)] [box-shadow:inset_0_0_0_theme(--spacing-fixed-1)_color-mix(in_srgb,_var(--border)_80%,_transparent)]" aria-label={t("Einträge der Ansicht", "Records of the view")}>
+    <nav className="phone-record-pager col-2 row-1 justify-self-center inline-flex items-center h-fixed-44 p-[0_theme(--spacing-fixed-2)] rounded-control [background:var(--surface)] [box-shadow:inset_0_0_0_theme(--spacing-fixed-1)_color-mix(in_srgb,_var(--border)_80%,_transparent)]" aria-label={t("Einträge der Ansicht", "Records of the view")}>
       <button type="button" className="icon-button" disabled={!onPrevious} aria-label={t("Vorheriger Eintrag", "Previous record")} onClick={() => onPrevious?.()}>
         <CaretLeft size={18} />
       </button>
@@ -1206,7 +1208,7 @@ export function PhoneRecordMenu({
       data-action={a.id}
       onClick={() => choose(a)}
     >
-      <span className="phone-row-label flex-[1] inline-flex items-center gap-fixed-12 min-w-[0]">
+      <span className="phone-row-label flex-1 inline-flex items-center gap-fixed-12 min-w-[0]">
         {a.icon}
         <span>{a.label}</span>
       </span>
@@ -1221,7 +1223,7 @@ export function PhoneRecordMenu({
       {open && (
         <Modal sheet open title={title} onClose={() => setOpen(false)} className="phone-action-sheet">
           {quick.length > 0 && (
-            <div className="phone-action-tiles [display:grid] grid-cols-[repeat(auto-fit,_minmax(0,_1fr))] grid-flow-col gap-fixed-10 m-[0_0_theme(--spacing-fixed-14)]">
+            <div className="phone-action-tiles display-grid grid-cols-[repeat(auto-fit,_minmax(0,_1fr))] grid-flow-col gap-fixed-10 m-[0_0_theme(--spacing-fixed-14)]">
               {quick.map((a) => (
                 <button key={a.id} type="button" className="phone-action-tile flex flex-col items-center justify-center gap-fixed-6 min-h-fixed-76 p-[theme(--spacing-fixed-10)_theme(--spacing-fixed-6)] text-center" aria-pressed={a.active === undefined ? undefined : a.active} data-action={a.id} disabled={a.disabled} onClick={() => choose(a)}>
                   {a.icon}
@@ -1252,10 +1254,9 @@ export function PhoneRecordMenu({
  * code); a gesture that started up or down stays a scroll.
  */
 export function useRecordSwipe(root: HTMLElement | null, onPrevious: (() => void) | null, onNext: (() => void) | null) {
-  const handlers = useRef({ onPrevious, onNext });
-  handlers.current = { onPrevious, onNext };
-  useEffect(() => {
-    if (!root) return;
+  const handlers = useLiveRef({ onPrevious, onNext });
+  useSubscription(() => {
+    if (!root) return () => {};
     let start: { x: number; y: number; time: number; axis: "x" | "y" | null; id: number } | null = null;
     const scrollsSideways = (el: Element | null) => {
       for (let node = el; node && node !== root; node = node.parentElement) {
@@ -1268,7 +1269,7 @@ export function useRecordSwipe(root: HTMLElement | null, onPrevious: (() => void
     };
     const down = (e: PointerEvent) => {
       if (e.pointerType === "mouse" || !e.isPrimary) return;
-      const target = e.target as Element | null;
+      const target = e.target instanceof Element ? e.target : null;
       if (target?.closest("input, textarea, select, [role=slider], .phone-record-noswipe, [data-no-swipe]") || scrollsSideways(target)) return;
       if (target?.closest('[role="dialog"]') !== root.closest('[role="dialog"]')) return;
       start = { x: e.clientX, y: e.clientY, time: e.timeStamp, axis: null, id: e.pointerId };
@@ -1287,7 +1288,7 @@ export function useRecordSwipe(root: HTMLElement | null, onPrevious: (() => void
       // Text being selected is not a swipe.
       if (String(window.getSelection?.() || "").length) return;
       const outcome = swipeOutcome(dx, root.clientWidth || 360, velocity);
-      const go = outcome === "primary" ? handlers.current.onPrevious : outcome === "reveal" ? handlers.current.onNext : null;
+      const go = outcome === "primary" ? handlers.current?.onPrevious : outcome === "reveal" ? handlers.current?.onNext : null;
       if (!go) return;
       nativeHaptic("light");
       go();
@@ -1303,5 +1304,5 @@ export function useRecordSwipe(root: HTMLElement | null, onPrevious: (() => void
       root.removeEventListener("pointerup", up);
       root.removeEventListener("pointercancel", cancel);
     };
-  }, [root]);
+  }, [root, handlers]);
 }

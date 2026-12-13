@@ -3,7 +3,8 @@ import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { Identity } from "../modules/shared/types";
+import type { Identity, Row } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(
   join(tmpdir(), "flowplan-backlinks-"),
 );
@@ -12,7 +13,7 @@ const { createWorkspace } = await import("../modules/workspaces/seed");
 const { command, bootstrap, database } = await import("../modules/api/api");
 const { relationBacklinks } = await import("../modules/databases/relation-backlinks");
 
-async function account(name: string) {
+async function account(name: string): Promise<Identity> {
   const uid = id();
   await run(
     "INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)",
@@ -29,7 +30,7 @@ async function account(name: string) {
     isAdmin: false,
     disabled: 0,
     created_at: "",
-  } as Identity;
+  };
 }
 
 test("backlinks list readable records whose relations point at a record", async () => {
@@ -38,23 +39,23 @@ test("backlinks list readable records whose relations point at a record", async 
   const wid = await createWorkspace(owner.id, "Verknüpfungen");
   await run("INSERT INTO members VALUES(?,?,?)", wid, member.id, "editor");
   const team = (await bootstrap(owner, wid)).spaces[0].id;
-  const secret = (
-    (await command(owner, {
+  const secret = createdResult(
+    await command(owner, {
       action: "space.create",
       workspaceId: wid,
       name: "Privat",
       private: true,
-    })) as { id: string }
+    }),
   ).id;
   const db = async (title: string, spaceId = team) =>
-    (
-      (await command(owner, {
+    createdResult(
+      await command(owner, {
         action: "page.create",
         workspaceId: wid,
         spaceId,
         title,
         kind: "database",
-      })) as { id: string }
+      }),
     ).id;
   const projects = await db("Projekte"),
     tasks = await db("Aufgaben"),
@@ -89,12 +90,8 @@ test("backlinks list readable records whose relations point at a record", async 
       relationPage: projects,
     },
   ]);
-  const row = async (page: string, cells: Record<string, unknown>) =>
-    (
-      (await command(owner, { action: "row.create", pageId: page, cells })) as {
-        id: string;
-      }
-    ).id;
+  const row = async (page: string, cells: Row["cells"]) =>
+    createdResult(await command(owner, { action: "row.create", pageId: page, cells })).id;
   const alpha = await row(projects, { title: "Alpha" });
   await row(projects, { title: "Alpha 2", parent: [alpha] });
   await row(tasks, { title: "Entwurf", project: [alpha] });

@@ -11,6 +11,7 @@
 // incidents in security-center.tsx). Its code loads only when the card comes into
 // view (monitoring.tsx, RestartsWhenVisible): the dashboard's JavaScript
 // budget is tight.
+import { errorMessage } from "@/modules/platform/error-message";
 import { detailSubhead } from "./monitoring-subhead";
 import { monitoringCardBody } from "./monitoring-card-body";
 import { useState } from "react";
@@ -144,7 +145,7 @@ function Restart({ r, t }: { r: RestartRow; t: T }) {
     try {
       setDetail(await api<RestartDetail>(`/api/admin/monitoring?view=restart&id=${encodeURIComponent(r.id)}`));
     } catch (e) {
-      setFailed((e as Error).message);
+      setFailed(errorMessage(e) ?? "");
     }
   };
   const unexpected = r.reason !== "clean";
@@ -164,7 +165,7 @@ function Restart({ r, t }: { r: RestartRow; t: T }) {
   };
   return (
     <li className={disclosure.row} data-testid="restart-row">
-      <details className="min-w-0" onToggle={(e) => (e.currentTarget.open ? void open() : undefined)}>
+      <details className="min-w-0" onToggle={(e) => (e.currentTarget.open ? open() : undefined)}>
         <summary className={`${disclosure.summary} [&>[class^=status-]]:[justify-self:start]`}>
           <span className={disclosure.main}>
             <span className={disclosure.what}>
@@ -206,7 +207,7 @@ function Restart({ r, t }: { r: RestartRow; t: T }) {
               {detail.errorText && (
                 <>
                   <h3 className={detailSubhead}>{t("Fehler", "Error")}</h3>
-                  <pre className={`${disclosure.stack} overflow-x-auto whitespace-pre`} tabIndex={0} aria-label={t("Fehler", "Error")}>
+                  <pre className={`${disclosure.stack} overflow-x-auto whitespace-pre`} role="region" tabIndex={0} aria-label={t("Fehler", "Error")}>
                     {detail.errorText}
                   </pre>
                 </>
@@ -215,7 +216,7 @@ function Restart({ r, t }: { r: RestartRow; t: T }) {
                 (detail.logLines.length ? (
                   <>
                     <h3 className={detailSubhead}>{t(`Letzte ${detail.logLines.length} Zeilen des Logs`, `Last ${detail.logLines.length} lines of the log`)}</h3>
-                    <pre className={`${disclosure.stack} max-h-105 overflow-auto whitespace-pre`} tabIndex={0} aria-label={t("Log-Zeilen", "Log lines")} data-testid="restart-log">
+                    <pre className={`${disclosure.stack} max-h-105 overflow-auto whitespace-pre`} role="region" tabIndex={0} aria-label={t("Log-Zeilen", "Log lines")} data-testid="restart-log">
                       {detail.logLines.join("\n")}
                     </pre>
                     <div className={disclosure.actions}>

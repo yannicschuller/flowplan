@@ -5,12 +5,13 @@
 // it, nothing saved – against a provider on this machine.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { z } from "zod";
 import { createServer } from "node:http";
-import type { AddressInfo } from "node:net";
 import { createHash, randomBytes } from "node:crypto";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { tcpAddress } from "./helpers/tcp-address";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-capture-improve-"));
 process.env.APP_URL = "https://flowplan.example.test";
@@ -80,7 +81,7 @@ const server = createServer((req, res) => {
   let body = "";
   req.on("data", (c) => (body += c));
   req.on("end", () => {
-    const messages = (JSON.parse(body || "{}").messages || []) as { role: string; content: string }[];
+    const messages = z.array(z.object({ role: z.string(), content: z.string() })).parse(JSON.parse(body || "{}").messages || []);
     asked.push({ system: messages.find((m) => m.role === "system")?.content || "", user: messages.find((m) => m.role === "user")?.content || "" });
     res.writeHead(200, { "content-type": "text/event-stream" });
     res.write(`data: {"choices":[{"delta":{"content":"${reply}"}}]}\n\n`);
@@ -89,10 +90,10 @@ const server = createServer((req, res) => {
 });
 await new Promise<void>((r) => server.listen(0, "127.0.0.1", () => r()));
 server.unref();
-const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}/v1`;
+const base = `http://127.0.0.1:${tcpAddress(server.address()).port}/v1`;
 const never = new AbortController().signal;
 const original = { title: "einkauf morgen", text: "milch brot und käse" };
-const improve = (user: Identity, body: Record<string, unknown> = {}) =>
+const improve = (user: Identity, body: { locale?: string } = {}) =>
   aiWriteResponse(user, { pageId: inbox, action: "improve", text: captureImproveSource(original), locale: "de", ...body }, never);
 
 test("the writing assistant's improve for a capture: title and text in, both back, nothing saved", async () => {
@@ -159,7 +160,9 @@ test("POST /api/ai/capture/improve: the improved text with the shorthand checked
   assert.match(asked[0].system, /exactly as written/);
   // A model that "corrects" the shorthand: reported.
   reply = "Angebot schreiben morgen 15 Uhr #Kunde @Anna, hohe Priorität.";
-  assert.deepEqual(((await improveCapture(ben, { pageId: inbox, text: shorthand, today, locale: "de" })) as { lost: string[] }).lost,["#kunde", "@anna", "!hoch"]);
+  const improved = await improveCapture(ben, { pageId: inbox, text: shorthand, today, locale: "de" });
+  assert.ok("lost" in improved);
+  assert.deepEqual(improved.lost, ["#kunde", "@anna", "!hoch"]);
   assert.equal((await all("SELECT id FROM rows WHERE page_id=?", inbox)).length, rowsBefore, "nothing captured by it");
   await assert.rejects(improveCapture(ben, { pageId: inbox, text: "  ", today }), /Text eingeben/);
   // Locked for the AI, no access, the Mac's model switched off.
@@ -169,7 +172,9 @@ test("POST /api/ai/capture/improve: the improved text with the shorthand checked
   await assert.rejects(improveCapture(stranger, { pageId: inbox, text: shorthand, today }), (e: Error & { status?: number }) => e.status === 403 || e.status === 404);
   assert.equal(asked.length, 2);
   // The Mac's model: the prompt (with the rules), then its answer checked – no AI run here.
-  const { device } = (await improveCapture(ben, { pageId: inbox, text: shorthand, today, device: true })) as { device: { instructions: string; prompt: string } };
+  const result = await improveCapture(ben, { pageId: inbox, text: shorthand, today, device: true });
+  assert.ok("device" in result);
+  const { device } = result;
   assert.match(device.instructions, /exactly as written/);
   assert.match(device.prompt, /#kunde @anna !hoch/);
   assert.deepEqual(await improveCapture(ben, { pageId: inbox, text: shorthand, today, answer: "Angebot schreiben morgen 15 Uhr #kunde !hoch" }), { text: "Angebot schreiben morgen 15 Uhr #kunde !hoch", lost: ["@anna"] });

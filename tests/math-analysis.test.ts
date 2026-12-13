@@ -331,9 +331,9 @@ const close = (a: number, b: number, tol: number) => Math.abs(a - b) <= tol * (1
 // is judged (a reader that reads nothing would pass every property).
 const enough = (checked: number, runs: number) => assert.ok(checked >= runs / 4, `only ${checked} of ${runs} samples checked`);
 
-test("property: the symbolic derivative matches a numeric one at random points", () => {
+test("property: the symbolic derivative matches a numeric one at random points", async () => {
   let checked = 0;
-  check(
+  await check(
     fc.property(school, fc.double({ min: -3, max: 3, noNaN: true }), (text, x) => {
       const read = readExpression(text, "de", "x");
       if (!read) return true;
@@ -352,9 +352,9 @@ test("property: the symbolic derivative matches a numeric one at random points",
   enough(checked, 300);
 });
 
-test("property: ∫ₐᵇ f′ = f(b) − f(a), exactly or numerically", () => {
+test("property: ∫ₐᵇ f′ = f(b) − f(a), exactly or numerically", async () => {
   let checked = 0;
-  check(
+  await check(
     fc.property(school, fc.integer({ min: -3, max: 3 }), fc.integer({ min: 1, max: 3 }), (text, a, width) => {
       const read = readExpression(text, "de", "x");
       if (!read) return true;
@@ -376,9 +376,9 @@ test("property: ∫ₐᵇ f′ = f(b) − f(a), exactly or numerically", () => {
   enough(checked, 150);
 });
 
-test("property: an antiderivative differentiates back to f", () => {
+test("property: an antiderivative differentiates back to f", async () => {
   let checked = 0;
-  check(
+  await check(
     fc.property(school, fc.double({ min: -3, max: 3, noNaN: true }), (text, x) => {
       const read = readExpression(text, "de", "x");
       if (!read) return true;
@@ -395,9 +395,9 @@ test("property: an antiderivative differentiates back to f", () => {
   enough(checked, 300);
 });
 
-test("property: what is written reads back as the same function", () => {
+test("property: what is written reads back as the same function", async () => {
   let checked = 0;
-  check(
+  await check(
     fc.property(school, fc.double({ min: -3, max: 3, noNaN: true }), (text, x) => {
       const read = readExpression(text, "de", "x");
       if (!read) return true;

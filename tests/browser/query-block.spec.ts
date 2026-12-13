@@ -1,4 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
+import { createdResult } from "../helpers/created-result";
+import { bootstrapId } from "../helpers/bootstrap-result";
 
 // The query block (#808): "/Abfrage" inserts it with its settings open; a
 // filter typed as text shows the matching pages, a new matching page appears
@@ -10,15 +12,15 @@ const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
 async function setup(page: Page) {
   await page.request.post("/api/auth/demo", { headers: { origin } });
   const boot = await (await page.request.get("/api/bootstrap")).json();
-  const command = async (data: Record<string, unknown>) => {
+  const command = async <Input extends { action: string }>(data: Input) => {
     const response = await page.request.post("/api/command", { headers: { origin }, data });
     expect(response.ok(), await response.text()).toBe(true);
     return response.json();
   };
   await command({ action: "profile.onboarded" });
   const create = async (title: string) =>
-    (await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title, kind: "document" })).id as string;
-  return { workspaceId: boot.workspace.id as string, spaceId: boot.spaces[0].id as string, command, create };
+    createdResult(await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title, kind: "document" })).id;
+  return { workspaceId: bootstrapId(boot.workspace), spaceId: bootstrapId(boot.spaces[0]), command, create };
 }
 
 test("a query block from the slash menu shows matching pages, live and after a reload", async ({ page }, info) => {

@@ -14,7 +14,7 @@ export const FOLDABLE_GROUPS = ["Überfällig", "Heute", "Nächste 7 Tage", "Sp�
 export type FoldableGroup = (typeof FOLDABLE_GROUPS)[number];
 export const foldedGroupsSchema = z.array(z.enum(FOLDABLE_GROUPS)).max(FOLDABLE_GROUPS.length);
 
-export const isFoldableGroup = (name: string): name is FoldableGroup => (FOLDABLE_GROUPS as readonly string[]).includes(name);
+export const isFoldableGroup = (name: string): name is FoldableGroup => FOLDABLE_GROUPS.some((entry) => entry === name);
 
 // What a stored value (a JSON text, or a list) means: the known groups in
 // their fixed order, each once; anything else counts as none folded.

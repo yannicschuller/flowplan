@@ -53,7 +53,8 @@ test("a guest workspace's databases never reach the model when AI is off for gue
   assert.equal((await resolveAi(user, "actions", { workspaceId: client })).ok, false);
   assert.equal((await resolveAi(user, "actions", { workspaceId: own })).ok, true);
   const chats = mock.chats.length;
-  const result = (await suggestCapture(user, { text: "notiz zum testen", today: "2026-11-07" })) as { suggestion: { targetId: string | null } };
+  const result = await suggestCapture(user, { text: "notiz zum testen", today: "2026-11-07" });
+  assert.ok("suggestion" in result && result.suggestion);
   assert.equal(result.suggestion.targetId, inbox);
   const prompts = mock.chats.slice(chats).map((c) => c.prompt);
   assert.equal(prompts.length, 1);
@@ -62,7 +63,8 @@ test("a guest workspace's databases never reach the model when AI is off for gue
 });
 
 test("the on-device prompt and its check leave the guest workspace out as well", async () => {
-  const result = (await suggestCapture(user, { text: "notiz zum testen", today: "2026-11-07", device: true })) as { device: { prompt: string } };
+  const result = await suggestCapture(user, { text: "notiz zum testen", today: "2026-11-07", device: true });
+  assert.ok("device" in result && result.device);
   assert.ok(result.device.prompt.includes("AAA Inbox"));
   assert.ok(!result.device.prompt.includes("Kunde Übernahmeziele 2027"));
   const checked = await checkDeviceSuggestion(user, { answer: { targetId: guestDb, title: "x", fields: [] } });

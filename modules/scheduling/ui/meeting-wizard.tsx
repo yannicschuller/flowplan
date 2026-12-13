@@ -155,7 +155,7 @@ export function MeetingWizard({
       showToast({ text: poll ? t("Terminabstimmung verschickt.", "Poll sent.") : t("Meeting geplant.", "Meeting planned.") });
       onSaved(created.id);
     } catch (e) {
-      setFailed((e as Error).message || t("Unbekannter Fehler.", "Unknown error."));
+      setFailed(e instanceof Error && e.message.trim() ? e.message : t("Unbekannter Fehler.", "Unknown error."));
     } finally {
       setBusy(false);
     }
@@ -397,7 +397,7 @@ function ExtrasStep({ ctx, draft, change }: StepProps & { ctx: MeetingDialogCont
       <AgendaField value={draft.agenda} onChange={(agenda) => change({ agenda })} />
       <ReminderField value={draft.remind} onChange={(remind) => change({ remind })} />
       {ctx.calls && (
-        <p className="m-0 flex items-start gap-2 rounded-[0.5rem] border border-border bg-surface px-3 py-2.5 text-sm-plus leading-[1.45] text-secondary-text">
+        <p className="m-0 flex items-start gap-2 rounded-[0.5rem] border border-border bg-surface px-3 py-2.5 text-sm-plus leading-body text-secondary-text">
           <RecordIcon size={16} className="mt-0.5 flex-none" aria-hidden="true" />
           <span>
             {ctx.recording

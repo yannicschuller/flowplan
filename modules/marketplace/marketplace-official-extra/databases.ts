@@ -2,11 +2,12 @@
 // and a few neutral example records. Dates as "@+n" relative to the
 // generator's reference day, only where a view needs them.
 import { view } from "@/modules/shared/catalog-html";
+import type { ChartConfig } from "@/modules/shared/chart-schema";
 import type { View } from "@/modules/shared/types";
 import type { ExtraDatabase } from "./types";
 
-const chart = (xField: string, yField: string, aggregate: string, kind = "bar") =>
-  ({ chart: { kind, xField, yField, aggregate, dateBucket: "month", order: "label_asc", includeEmpty: false, showValues: true } }) as Partial<View>;
+const chart = (xField: string, yField: string, aggregate: ChartConfig["aggregate"], kind: ChartConfig["kind"] = "bar"): Partial<View> =>
+  ({ chart: { kind, xField, yField, aggregate, dateBucket: "month", order: "label_asc", includeEmpty: false, showValues: true } });
 
 export const extraDatabases: ExtraDatabase[] = [
   // ---------------------------------------------------------------- Projekte
@@ -41,7 +42,7 @@ export const extraDatabases: ExtraDatabase[] = [
       view("open", "Offen nach Schweregrad", "table", {
         filters: [{ field: "status", op: "none_of", value: "", values: ["Behoben", "Kein Fehler"] }],
         sorts: [{ field: "severity", direction: "asc" }],
-      } as Partial<View>),
+      }),
       view("all", "Alle", "table"),
       view("form", "Fehler melden", "form"),
     ],
@@ -83,7 +84,7 @@ export const extraDatabases: ExtraDatabase[] = [
       { id: "status", name: "Status", type: "select", options: ["Offen", "In Bearbeitung", "Eingetreten", "Geschlossen"] },
     ],
     views: [
-      view("table", "Nach Risikozahl", "table", { sorts: [{ field: "score", direction: "desc" }] } as Partial<View>),
+      view("table", "Nach Risikozahl", "table", { sorts: [{ field: "score", direction: "desc" }] }),
       view("board", "Status", "board", { groupBy: "status" }),
       view("chart", "Risiken je Kategorie", "chart", chart("category", "score", "sum")),
     ],
@@ -119,7 +120,7 @@ export const extraDatabases: ExtraDatabase[] = [
       { id: "priority", name: "Priorität", type: "select", options: ["Hoch", "Normal"] },
     ],
     views: [
-      view("open", "Offen", "table", { filters: [{ field: "status", op: "neq", value: "Erledigt" }], sorts: [{ field: "due", direction: "asc" }] } as Partial<View>),
+      view("open", "Offen", "table", { filters: [{ field: "status", op: "neq", value: "Erledigt" }], sorts: [{ field: "due", direction: "asc" }] }),
       // Not done and due today or earlier (the last ten years).
       view("overdue", "Fällig bis heute", "table", {
         filters: [
@@ -127,7 +128,7 @@ export const extraDatabases: ExtraDatabase[] = [
           { field: "due", op: "in_relative", value: "past_days", days: 3650, timeZone: "Europe/Berlin" },
         ],
         sorts: [{ field: "due", direction: "asc" }],
-      } as Partial<View>),
+      }),
       view("people", "Nach Person", "board", { groupBy: "owner" }),
       view("calendar", "Kalender", "calendar", { dateField: "due" }),
     ],
@@ -161,7 +162,7 @@ export const extraDatabases: ExtraDatabase[] = [
       { id: "aliases", name: "Synonyme", type: "aliases" },
       { id: "source", name: "Quelle", type: "url" },
     ],
-    views: [view("az", "A–Z", "table", { sorts: [{ field: "title", direction: "asc" }] } as Partial<View>), view("area", "Nach Bereich", "board", { groupBy: "area" }), view("list", "Liste", "list")],
+    views: [view("az", "A–Z", "table", { sorts: [{ field: "title", direction: "asc" }] }), view("area", "Nach Bereich", "board", { groupBy: "area" }), view("list", "Liste", "list")],
     rows: [
       { cells: { title: "Definition of Done", definition: "Gemeinsame Liste, wann eine Aufgabe wirklich fertig ist.", area: "Technik", aliases: ["DoD"] }, content: "<h2>Beispiel</h2><ul><li><p>Code geprüft</p></li><li><p>Tests grün</p></li><li><p>Dokumentation aktualisiert</p></li></ul>" },
       { cells: { title: "Service Level Agreement", definition: "Vereinbarte Qualität einer Leistung, z. B. Reaktionszeiten.", area: "Vertrieb", aliases: ["SLA"] } },
@@ -194,10 +195,10 @@ export const extraDatabases: ExtraDatabase[] = [
       { id: "fixed", name: "Fixkosten", type: "checkbox" },
     ],
     views: [
-      view("table", "Alle Buchungen", "table", { calculations: { amount: "sum" } } as Partial<View>),
-      view("month", "Nach Monat", "board", { groupBy: "month", calculations: { amount: "sum" } } as Partial<View>),
-      view("chart", "Ausgaben je Kategorie", "chart", { ...chart("category", "amount", "sum", "horizontal"), filters: [{ field: "type", op: "eq", value: "Ausgabe" }] } as Partial<View>),
-      view("fixed", "Fixkosten", "table", { filters: [{ field: "fixed", op: "checked", value: "" }], calculations: { amount: "sum" } } as Partial<View>),
+      view("table", "Alle Buchungen", "table", { calculations: { amount: "sum" } }),
+      view("month", "Nach Monat", "board", { groupBy: "month", calculations: { amount: "sum" } }),
+      view("chart", "Ausgaben je Kategorie", "chart", { ...chart("category", "amount", "sum", "horizontal"), filters: [{ field: "type", op: "eq", value: "Ausgabe" }] }),
+      view("fixed", "Fixkosten", "table", { filters: [{ field: "fixed", op: "checked", value: "" }], calculations: { amount: "sum" } }),
       view("form", "Schnell erfassen", "form"),
     ],
     rows: [
@@ -235,7 +236,7 @@ export const extraDatabases: ExtraDatabase[] = [
     ],
     views: [
       view("gallery", "Galerie", "gallery"),
-      view("quick", "Schnell (bis 30 min)", "table", { filters: [{ field: "minutes", op: "lte", value: "30" }], sorts: [{ field: "minutes", direction: "asc" }] } as Partial<View>),
+      view("quick", "Schnell (bis 30 min)", "table", { filters: [{ field: "minutes", op: "lte", value: "30" }], sorts: [{ field: "minutes", direction: "asc" }] }),
       view("course", "Nach Gang", "board", { groupBy: "course" }),
     ],
     rows: [
@@ -281,7 +282,7 @@ export const extraDatabases: ExtraDatabase[] = [
       { id: "status", name: "Status", type: "select", options: ["Aktiv", "Gekündigt", "Prüfen"] },
     ],
     views: [
-      view("active", "Aktiv", "table", { filters: [{ field: "status", op: "neq", value: "Gekündigt" }], calculations: { monthly: "sum", yearly: "sum" } } as Partial<View>),
+      view("active", "Aktiv", "table", { filters: [{ field: "status", op: "neq", value: "Gekündigt" }], calculations: { monthly: "sum", yearly: "sum" } }),
       view("calendar", "Kündigungstermine", "calendar", { dateField: "cancelBy" }),
       view("category", "Nach Kategorie", "board", { groupBy: "category" }),
     ],
@@ -321,7 +322,7 @@ export const extraDatabases: ExtraDatabase[] = [
     views: [
       view("board", "Pipeline", "board", { groupBy: "stage" }),
       view("calendar", "Nächste Schritte", "calendar", { dateField: "next" }),
-      view("table", "Alle", "table", { sorts: [{ field: "fit", direction: "desc" }] } as Partial<View>),
+      view("table", "Alle", "table", { sorts: [{ field: "fit", direction: "desc" }] }),
     ],
     rows: [
       {
@@ -362,14 +363,14 @@ export const extraDatabases: ExtraDatabase[] = [
       { id: "dpa", name: "AVV vorhanden", type: "checkbox" },
     ],
     views: [
-      view("table", "Alle", "table", { calculations: { cost: "sum" } } as Partial<View>),
+      view("table", "Alle", "table", { calculations: { cost: "sum" } }),
       view("calendar", "Vertragsenden", "calendar", { dateField: "end" }),
       view("dpa", "Fehlender AVV", "table", {
         filters: [
           { field: "personal", op: "checked", value: "" },
           { field: "dpa", op: "unchecked", value: "" },
         ],
-      } as Partial<View>),
+      }),
       view("category", "Nach Kategorie", "board", { groupBy: "category" }),
     ],
     rows: [

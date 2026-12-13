@@ -1,12 +1,13 @@
 import { test, expect, type Page } from "@playwright/test";
 import { newRecordButton } from "./database-controls";
 import { showSidebarTools } from "./sidebar-tools";
+import { createdResult } from "../helpers/created-result";
 
 // A tap before the workspace has hydrated reaches no handler (as in
 // database-drop.spec.ts): the drawer or the sidebar would stay as it was.
 async function hydrated(page: Page) {
   await expect
-    .poll(() => page.evaluate(() => (window as unknown as { __flowplanWorkspaceRenders?: number }).__flowplanWorkspaceRenders ?? -1), { timeout: 20_000 })
+    .poll(() => page.evaluate(() => (window as { __flowplanWorkspaceRenders?: number }).__flowplanWorkspaceRenders ?? -1), { timeout: 20_000 })
     .toBeGreaterThan(0);
 }
 
@@ -19,7 +20,7 @@ async function setup(page: Page, kind: string, title: string) {
     data: { action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, kind, title },
   });
   expect(response.ok()).toBe(true);
-  return { origin, host: (await response.json()) as { id: string } };
+  return { origin, host: createdResult(await response.json()) };
 }
 
 test("a right click on a page in the sidebar opens its actions", async ({ page }, info) => {
@@ -106,7 +107,7 @@ test("photos are made smaller before they are uploaded", async ({ page }) => {
     const blob = await new Promise<Blob>((r) => canvas.toBlob((b) => r(b!), "image/png"));
     const dt = new DataTransfer();
     dt.items.add(new File([blob], "foto.png", { type: "image/png" }));
-    (window as unknown as { originalSize: number }).originalSize = blob.size;
+    Object.assign(window, { originalSize: blob.size });
     document.querySelector(".ProseMirror")!.dispatchEvent(
       new ClipboardEvent("paste", { clipboardData: dt, bubbles: true, cancelable: true }),
     );
@@ -117,7 +118,11 @@ test("photos are made smaller before they are uploaded", async ({ page }) => {
   const response = await page.request.get(src!);
   expect(response.headers()["content-type"]).toBe("image/webp");
   const size = (await response.body()).length;
-  const original = await page.evaluate(() => (window as unknown as { originalSize: number }).originalSize);
+  const original = await page.evaluate(() => {
+    const w: Window & { originalSize?: number } = window;
+    if (w.originalSize === undefined) throw new Error("Missing originalSize");
+    return w.originalSize;
+  });
   expect(size).toBeLessThan(original / 2);
   const width = await image.evaluate((el: HTMLImageElement) => el.naturalWidth);
   expect(width).toBe(2560);

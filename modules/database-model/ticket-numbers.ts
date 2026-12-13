@@ -6,6 +6,8 @@
 // row_counters (modules/platform/db.ts). Numbers stay unique per database as far as this code sets
 // them; references in text (WEB-123) follow the number, so a changed number
 // points its references at whichever record has it now.
+import { isCellNumber } from "./empty-value";
+import type { CommandRunner } from "@/modules/platform/command-runner";
 import { and, eq, isNotNull, max } from "drizzle-orm";
 import { run } from "@/modules/platform/db";
 import { orm } from "@/modules/platform/orm";
@@ -16,7 +18,7 @@ import { cellText } from "@/modules/shared/cell-text";
 import { escapeInline, isFormattedText, toPlain } from "@/modules/shared/inline-markdown";
 import { assignTicketNumbers, planTicketNumbers, TICKET_MAX, type TicketPlan } from "./ticket-takeover";
 import { prefixes } from "./ticket-refs";
-import type { Field } from "@/modules/shared/types";
+import type { Field, Row } from "@/modules/shared/types";
 
 // The types whose values can become ticket numbers.
 export const TAKEOVER_TYPES: readonly string[] = ["text", "number"];
@@ -41,8 +43,8 @@ export async function raiseTicketCounter(pageId: string, atLeast: number) {
 }
 
 // "Nächste Nummer": at least the highest number + 1.
-export async function setNextTicketNumber(pageId: string, next: unknown) {
-  if (typeof next !== "number" || !Number.isInteger(next) || next < 1 || next > TICKET_MAX)
+export async function setNextTicketNumber(pageId: string, next: Parameters<CommandRunner>[1]["next"]) {
+  if (!isCellNumber(next) || !Number.isInteger(next) || next < 1 || next > TICKET_MAX)
     throw new HttpError(400, "Die nächste Nummer muss eine ganze Zahl von 1 bis 9999999 sein.");
   const { highest } = await ticketCounter(pageId);
   if (next <= highest) throw new HttpError(400, `Die nächste Nummer muss größer als ${highest} sein.`);
@@ -52,8 +54,8 @@ export async function setNextTicketNumber(pageId: string, next: unknown) {
 
 // What a value of `field` reads as for the takeover: formatted text as the
 // text people see, numbers as they are.
-const valueOf = (field: Field, fields: Field[]) => (value: unknown) =>
-  typeof value === "number" ? value : isFormattedText(field, fields) ? toPlain(cellText(value)) : cellText(value);
+const valueOf = (field: Field, fields: Field[]) => (value: Row["cells"][string]) =>
+  isCellNumber(value) ? value : isFormattedText(field, fields) ? toPlain(cellText(value)) : cellText(value);
 
 // The database's records in the order of their numbers (the first of a
 // repeated number keeps it).
@@ -63,12 +65,16 @@ const numbered = (pageId: string) =>
     .where(eq(rowsTable.page_id, pageId))
     .orderBy(rowsTable.number, rowsTable.position);
 
+function ticketCells(row: Pick<typeof rowsTable.$inferSelect, "cells">): Row["cells"] {
+  return JSON.parse(row.cells || "{}");
+}
+
 // The preview of converting `field` (still text or number) to the ticket
 // number.
 export async function conversionPreview(pageId: string, field: Field, fields: Field[]) {
   const read = valueOf(field, fields);
   const rows = await numbered(pageId);
-  return planTicketNumbers(rows.map((r) => read((JSON.parse(r.cells || "{}") as Record<string, unknown>)[field.id])));
+  return planTicketNumbers(rows.map((r) => read(ticketCells(r)[field.id])));
 }
 // The preview of imported numbers: against the numbers the records have.
 export async function importPreview(pageId: string, numbers: unknown[]) {
@@ -92,7 +98,7 @@ export async function freePrefix(workspaceId: string, pageId: string, plan: Tick
 export async function takeOverTicketNumbers(pageId: string, field: Field, fields: Field[], copy?: Field) {
   const read = valueOf(field, fields);
   const rows = await numbered(pageId);
-  const cellsOf = rows.map((r) => JSON.parse(r.cells || "{}") as Record<string, unknown>);
+  const cellsOf = rows.map(ticketCells);
   const plan = planTicketNumbers(cellsOf.map((cells) => read(cells[field.id])));
   const numbers = assignTicketNumbers(plan);
   let highest = 0;
@@ -102,7 +108,7 @@ export async function takeOverTicketNumbers(pageId: string, field: Field, fields
     const cells = cellsOf[i];
     const old = cells[field.id];
     const keep = copy && old !== undefined && old !== null && old !== "";
-    if (keep) cells[copy.id] = typeof old === "number" ? String(old) : isFormattedText(field, fields) ? old : escapeInline(cellText(old));
+    if (keep) cells[copy.id] = isCellNumber(old) ? String(old) : isFormattedText(field, fields) ? old : escapeInline(cellText(old));
     if (keep || number !== row.number)
       await orm.update(rowsTable).set(keep ? { number, cells: JSON.stringify(cells) } : { number }).where(eq(rowsTable.id, row.id));
   }

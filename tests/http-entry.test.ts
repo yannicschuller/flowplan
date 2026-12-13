@@ -153,7 +153,7 @@ test("DAV discovery and non-standard verbs work on the wire", async (t) => {
   server.listen(0, "127.0.0.1")
   await once(server, "listening")
   const address = server.address()
-  assert.ok(address && typeof address !== "string")
+  assert.ok(address instanceof Object)
   const origin = "http://127.0.0.1:" + address.port
   for (const dav of ["caldav", "carddav"]) {
     const url = origin + "/api/" + dav + "/"

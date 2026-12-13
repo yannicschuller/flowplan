@@ -10,7 +10,10 @@ import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { z } from "zod";
+import type { CommentNode } from "../modules/shared/comment-content-types";
 import type { Identity, Page } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-comment-edit-"));
 const { one, all, run, id } = await import("../modules/platform/db");
 const { createWorkspace } = await import("../modules/workspaces/seed");
@@ -33,22 +36,21 @@ const wid = await createWorkspace(owner.id, "Comment edits");
 await run("INSERT INTO members VALUES(?,?,?)", wid, editor.id, "editor");
 await run("INSERT INTO members VALUES(?,?,?)", wid, reader.id, "viewer");
 const space = (await one<{ id: string }>("SELECT id FROM spaces WHERE workspace_id=?", wid))!.id;
-const create = async (as: Identity, input: Record<string, unknown>) => ((await command(as, input)) as { id: string }).id;
+const create = async <Input extends { action: string }>(as: Identity, input: Input) => createdResult(await command(as, input)).id;
 const page = async (pageId: string) => (await one<Page>("SELECT * FROM pages WHERE id=?", pageId))!;
 const upload = async (as: Identity, pageId: string, name = "plan.pdf") => {
   const fid = id();
   await storeUpload(as, await page(pageId), { id: fid, name, mime: "application/pdf", content: Buffer.alloc(100, 7) });
   return fid;
 };
-const doc = (text: string, attrs?: Record<string, unknown>, extra: unknown[] = []) => ({
+const doc = (text: string, attrs?: { attachments: { src: string }[] }, extra: CommentNode[] = []) => ({
   type: "doc",
-  ...(attrs ? { attrs } : {}),
+  ...(!!attrs && { attrs }),
   content: [{ type: "paragraph", content: [...(text ? [{ type: "text", text }] : []), ...extra] }],
 });
 const files = (...ids: string[]) => ids.map((fid) => ({ src: `/api/files/${fid}` }));
 const mention = (who: Identity) => ({ type: "mention", attrs: { userId: who.id, label: who.name } });
-type Shown = { id: string; body: string; row_id: string | null; version?: number; edited_at?: string | null; content?: any };
-const commentsOf = async (as: Identity, pageId: string) => (await pageData(as, pageId)).comments as Shown[];
+const commentsOf = async (as: Identity, pageId: string) => (await pageData(as, pageId)).comments;
 const stored = async (cid: string) =>
   await one<{ body: string; rich_body: string | null; version: number; edited_at: string | null }>("SELECT body,rich_body,version,edited_at FROM comments WHERE id=?", cid);
 const trashed = async (fid: string) => !!(await one<{ deleted_at: string | null }>("SELECT deleted_at FROM files WHERE id=?", fid))?.deleted_at;
@@ -66,7 +68,8 @@ test("only the author may edit or delete; editors, owners and readers of someone
   assert.equal(englishMessage("Nur eigene Kommentare können geändert werden."), "Only your own comments can be changed.");
   assert.equal((await stored(cid))!.body, "Reader's note");
   // A viewer may edit their own comment (commenting needs read access only).
-  const result = (await command(reader, { action: "comment.edit", pageId: docPage, commentId: cid, version: 1, body: "Reader's better note" })) as { version: number };
+  const result = await command(reader, { action: "comment.edit", pageId: docPage, commentId: cid, version: 1, body: "Reader's better note" });
+  assert.ok(result instanceof Object && "version" in result);
   assert.equal(result.version, 2);
   // Guests' comments (shared_comments) are not page comments: not found.
   const guest = id();
@@ -77,6 +80,7 @@ test("only the author may edit or delete; editors, owners and readers of someone
 test("an edit replaces text and content, keeps body in sync, marks the comment edited and needs the current version", async () => {
   const cid = await create(owner, { action: "comment.create", pageId: docPage, body: "", content: doc("First draft") });
   const before = (await commentsOf(reader, docPage)).find((c) => c.id === cid)!;
+  assert.ok("version" in before && "edited_at" in before);
   assert.equal(before.version, 1);
   assert.equal(before.edited_at, null);
   await command(owner, { action: "comment.edit", pageId: docPage, commentId: cid, version: 1, body: "x", content: doc("Second **draft**") });
@@ -87,6 +91,7 @@ test("an edit replaces text and content, keeps body in sync, marks the comment e
   assert.ok(row.edited_at);
   const after = (await commentsOf(reader, docPage)).find((c) => c.id === cid)!;
   assert.equal(after.body, "Second **draft**");
+  assert.ok("version" in after && "edited_at" in after);
   assert.equal(after.version, 2);
   assert.ok(after.edited_at);
   // The version seen before the edit is refused – the draft stays with the client.
@@ -99,7 +104,7 @@ test("an edit replaces text and content, keeps body in sync, marks the comment e
   await command(owner, { action: "comment.edit", pageId: docPage, commentId: cid, version: 2, body: "  Plain again  " });
   assert.deepEqual({ ...(await stored(cid))!, edited_at: null }, { body: "Plain again", rich_body: null, version: 3, edited_at: null });
   // Empty is refused, as on create.
-  await assert.rejects(() => command(owner, { action: "comment.edit", pageId: docPage, commentId: cid, version: 3, body: "", content: doc("") }), (e: unknown) => (e as { issues?: { code: string }[] }).issues?.[0]?.code === "too_small");
+  await assert.rejects(() => command(owner, { action: "comment.edit", pageId: docPage, commentId: cid, version: 3, body: "", content: doc("") }), (e) => e instanceof z.ZodError && e.issues[0]?.code === "too_small");
 });
 
 test("files removed in an edit or by deleting go to the file trash unless used elsewhere; kept ones stay", async () => {
@@ -194,9 +199,9 @@ test("a private record's comments: only with access to the record; the search an
   assert.equal((await all("SELECT 1 FROM notifications WHERE user_id=? AND row_id=?", reader.id, row)).length, 0);
 });
 
-test("optimistic layers: an edit shows at once marked edited, a deletion removes the comment", () => {
+test("optimistic layers: an edit shows at once marked edited, a deletion removes the comment", async () => {
   const comment = { id: "c1", page_id: "p1", row_id: null, author_id: "u1", name: "U", body: "old", resolved: 0, created_at: "2026-01-01 00:00:00", version: 1, edited_at: null };
-  const data = { page: { id: "p1" } as Page, comments: [comment] };
+  const data = { page: { ...await page(docPage), id: "p1" }, comments: [comment] };
   const ctx = { userId: "u1", userName: "U", now: new Date("2026-11-23T10:00:00Z") };
   const edited = commandOverlay({ action: "comment.edit", pageId: "p1", commentId: "c1", version: 1, body: "new", content: doc("new") }, ctx)!.page!(data);
   assert.equal(edited.comments![0].body, "new");

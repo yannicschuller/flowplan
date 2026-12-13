@@ -23,7 +23,7 @@ function clear(el: HTMLElement) {
 // A callback ref for the grid; it cleans up when the grid goes away.
 export function useMasonry() {
   return useCallback((grid: HTMLElement | null) => {
-    if (!grid || typeof ResizeObserver === "undefined") return;
+    if (!grid || globalThis.ResizeObserver === undefined) return;
     let items: HTMLElement[] = [];
     const layout = () => {
       // Measured in the grid's own flow: its columns, the spans the

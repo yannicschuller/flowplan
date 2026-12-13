@@ -20,6 +20,7 @@
 // (boxes in the same pt coordinates). Used for search (the text is saved
 // with the ink, modules/shared/ink/recognized.ts) and for "Convert to text" on a lasso
 // selection. Safe for the server: no DOM access at import time.
+import { z } from "zod";
 import { nativeApp } from "@/modules/ui/native-app";
 import type { PageSize } from "@/modules/shared/ink/coords";
 import type { InkItem } from "@/modules/shared/ink/model";
@@ -30,7 +31,8 @@ export const INK_RECOGNIZED_EVENT = "flowplan:ink-recognized";
 export type InkRecognitionLine = { text: string; box: [number, number, number, number] };
 export type InkRecognitionResult = { id: string; text: string; lines: InkRecognitionLine[] };
 
-export const recognitionAvailable = () => typeof nativeApp()?.recognizeInk === "function";
+const recognizer = z.function();
+export const recognitionAvailable = () => recognizer.safeParse(nativeApp()?.recognizeInk).success;
 
 const r2 = (n: number) => Math.round(n * 100) / 100;
 // The request for some ink: its pen strokes (highlighter and text are not
@@ -48,21 +50,26 @@ export function recognitionRequest(id: string, size: PageSize, items: InkItem[])
 }
 
 // The app's answer, checked: text only, boxes of four finite numbers.
-export function parseRecognition(detail: unknown): InkRecognitionResult | null {
-  if (!detail || typeof detail !== "object") return null;
-  const value = detail as { id?: unknown; text?: unknown; lines?: unknown };
-  if (typeof value.id !== "string" || !value.id) return null;
+const recognitionDetail = z.custom<{ id?: unknown; text?: unknown; lines?: unknown }>((value) => z.util.isObject(value) || Array.isArray(value));
+const requestId = z.string().min(1);
+const isBox = (coords: number[]): coords is InkRecognitionLine["box"] => coords.length === 4;
+export function parseRecognition(detail: Parameters<typeof recognitionDetail.safeParse>[0]): InkRecognitionResult | null {
+  const value = recognitionDetail.safeParse(detail).data;
+  if (!value) return null;
+  const id = requestId.safeParse(value.id);
+  if (!id.success) return null;
   const lines: InkRecognitionLine[] = [];
   if (Array.isArray(value.lines))
     for (const raw of value.lines.slice(0, 500)) {
-      const line = raw as { text?: unknown; box?: unknown };
+      const line: { text?: unknown; box?: unknown } | null = raw;
       const text = cleanRecognizedText(line?.text, RECOGNIZED_LIMITS.convert);
       const box = Array.isArray(line?.box) ? line.box.slice(0, 4) : [];
-      if (!text || box.length !== 4 || !box.every((n) => typeof n === "number" && Number.isFinite(n))) continue;
-      lines.push({ text, box: box.map(r2) as [number, number, number, number] });
+      if (!text || !box.every(Number.isFinite)) continue;
+      const rounded = box.map(r2);
+      if (isBox(rounded)) lines.push({ text, box: rounded });
     }
   const text = cleanRecognizedText(value.text, RECOGNIZED_LIMITS.convert) || lines.map((l) => l.text).join("\n");
-  return { id: value.id, text, lines };
+  return { id: id.data, text, lines };
 }
 
 let counter = 0;
@@ -71,7 +78,7 @@ export const recognitionId = (purpose: string) => `${purpose}-${Date.now().toStr
 // Asks the app; null without recognition, on failure or after `timeout` ms.
 export function recognizeInk(request: InkRecognitionRequest, timeout = 20000): Promise<InkRecognitionResult | null> {
   const app = nativeApp();
-  if (typeof window === "undefined" || typeof app?.recognizeInk !== "function") return Promise.resolve(null);
+  if (!app || !recognizer.safeParse(app.recognizeInk).success) return Promise.resolve(null);
   return new Promise((resolve) => {
     const done = (result: InkRecognitionResult | null) => {
       window.removeEventListener(INK_RECOGNIZED_EVENT, listen);
@@ -79,7 +86,8 @@ export function recognizeInk(request: InkRecognitionRequest, timeout = 20000): P
       resolve(result);
     };
     const listen = (event: Event) => {
-      const result = parseRecognition((event as CustomEvent).detail);
+      if (!("detail" in event)) return;
+      const result = parseRecognition(event.detail);
       if (result?.id === request.id) done(result);
     };
     const timer = setTimeout(() => done(null), timeout);

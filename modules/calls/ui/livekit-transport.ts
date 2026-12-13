@@ -26,19 +26,23 @@ export type LiveKitOptions = {
 
 // The screen's sound is a publication of its own (ScreenShareAudio, which
 // the token allows a speaker, modules/calls/livekit.ts).
-const SLOTS = { audio: Track.Source.Microphone, camera: Track.Source.Camera, screen: Track.Source.ScreenShare, screenAudio: Track.Source.ScreenShareAudio } as const;
-type Slot = keyof typeof SLOTS;
+const SLOTS = [
+  ["audio", Track.Source.Microphone],
+  ["camera", Track.Source.Camera],
+  ["screen", Track.Source.ScreenShare],
+  ["screenAudio", Track.Source.ScreenShareAudio],
+] as const;
 
 export async function livekitTransport(options: LiveKitOptions): Promise<CallTransport> {
   const room = new Room({ adaptiveStream: false, dynacast: true, disconnectOnPageLeave: true });
   const listeners = new Set<() => void>();
   const emit = () => {
-    for (const listener of [...listeners]) listener();
+    Array.from(listeners).forEach((listener) => listener());
   };
   let speaker = false;
   let closed = false;
   let local: LocalTracks = { audio: null, camera: null, screen: null };
-  const published: Record<Slot, MediaStreamTrack | null> = { audio: null, camera: null, screen: null, screenAudio: null };
+  const published: Required<LocalTracks> = { audio: null, camera: null, screen: null, screenAudio: null };
   // Who is shown (null: nothing said yet – the first few cameras are taken).
   let visible: Set<string> | null = null;
   let large: string | null = null;
@@ -96,23 +100,23 @@ export async function livekitTransport(options: LiveKitOptions): Promise<CallTra
   // Publishes what this browser sends now (only while it may).
   async function sync() {
     if (closed || room.state !== "connected") return;
-    for (const slot of Object.keys(SLOTS) as Slot[]) {
+    for (const [slot, source] of SLOTS) {
       const want = speaker ? (local[slot] ?? null) : null;
       const have = published[slot];
       if (want === have) continue;
       if (have) {
-        await room.localParticipant.unpublishTrack(have, false).catch(() => {});
+        await room.localParticipant.unpublishTrack(have, false).catch(() => console.warn("LiveKit unpublish failed"));
         published[slot] = null;
       }
       if (want) {
         try {
           // A screen's sound is music or a video's: no pauses cut out (DTX).
-          await room.localParticipant.publishTrack(want, { source: SLOTS[slot], simulcast: slot === "camera", ...(slot === "screenAudio" ? { dtx: false } : {}) });
+          await room.localParticipant.publishTrack(want, { source, simulcast: slot === "camera", ...(slot === "screenAudio" && { dtx: false }) });
           published[slot] = want;
           if (slot === "camera") lowerCamera();
         } catch (error) {
           // Not (yet) allowed: the server's permission follows the call's state.
-          console.warn("LiveKit publish", (error as Error)?.message || error);
+          console.warn("LiveKit publish", error instanceof Error ? error.message : error);
         }
       }
     }
@@ -126,6 +130,14 @@ export async function livekitTransport(options: LiveKitOptions): Promise<CallTra
   const serverQuality = (q: ConnectionQuality): LinkQuality =>
     q === ConnectionQuality.Excellent || q === ConnectionQuality.Good ? "good" : q === ConnectionQuality.Poor || q === ConnectionQuality.Lost ? "poor" : "unknown";
 
+  const trackStats = (track: Track | undefined) => {
+    if (!track) return Promise.resolve(undefined);
+    return track.getRTCStatsReport().catch(() => {
+      console.warn("LiveKit track statistics unavailable");
+      return undefined;
+    });
+  };
+
   await connect(options.url, options.token);
 
   return {
@@ -134,7 +146,7 @@ export async function livekitTransport(options: LiveKitOptions): Promise<CallTra
     setPeers(_peers: TransportPeer[], selfSpeaker: boolean) {
       if (speaker === selfSpeaker) return;
       speaker = selfSpeaker;
-      void sync();
+      sync().catch(() => console.warn("LiveKit track synchronization failed"));
     },
     async setLocal(tracks) {
       local = { ...tracks };
@@ -162,11 +174,13 @@ export async function livekitTransport(options: LiveKitOptions): Promise<CallTra
     },
     onChange(listener) {
       listeners.add(listener);
-      return () => void listeners.delete(listener);
+      return () => {
+        listeners.delete(listener);
+      };
     },
     close() {
       closed = true;
-      void room.disconnect();
+      room.disconnect().catch(() => console.warn("LiveKit disconnect failed"));
     },
     setVisible(userIds, largeId) {
       const next = new Set(userIds);
@@ -179,12 +193,12 @@ export async function livekitTransport(options: LiveKitOptions): Promise<CallTra
       const at = Date.now();
       const out: TransportStats = { peers: {}, own: null };
       for (const p of room.remoteParticipants.values()) {
-        const reports = await Promise.all([...p.trackPublications.values()].map((pub) => (pub.isSubscribed && pub.track ? pub.track.getRTCStatsReport().catch(() => undefined) : undefined)));
+        const reports = await Promise.all([...p.trackPublications.values()].map((pub) => trackStats(pub.isSubscribed ? pub.track : undefined)));
         const sample = sampleOf(reports, at) ?? { at, packetsReceived: 0, packetsLost: 0, bytesReceived: 0, outLoss: null, rtt: null };
         out.peers[peerOfIdentity(p.identity)] = { ...sample, video: !!sample.video && receiveVideo, server: serverQuality(p.connectionQuality) };
       }
       const local = room.localParticipant;
-      const sent = await Promise.all([...local.trackPublications.values()].map((pub) => pub.track?.getRTCStatsReport().catch(() => undefined)));
+      const sent = await Promise.all([...local.trackPublications.values()].map((pub) => trackStats(pub.track)));
       const own = sampleOf(sent, at);
       out.relay = relayOf(sent);
       out.own = { ...(own ?? { at, packetsReceived: 0, packetsLost: 0, bytesReceived: 0, outLoss: null, rtt: null }), packetsReceived: 0, packetsLost: 0, bytesReceived: 0, server: serverQuality(local.connectionQuality) };
@@ -203,7 +217,7 @@ export async function livekitTransport(options: LiveKitOptions): Promise<CallTra
     },
     speaking: () => room.activeSpeakers.map((p) => peerOfIdentity(p.identity)).filter((id) => id !== options.selfId),
     async move(access) {
-      for (const slot of Object.keys(SLOTS) as Slot[]) published[slot] = null;
+      for (const [slot] of SLOTS) published[slot] = null;
       await room.disconnect();
       if (closed) return;
       await connect(access.url, access.token);

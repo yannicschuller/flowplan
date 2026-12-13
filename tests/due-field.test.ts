@@ -9,9 +9,10 @@ import { join } from "node:path";
 import type { Field, Identity } from "../modules/shared/types";
 import { doneRule, dueField, guessDueField, writableDueField, type DatabaseSettings } from "../modules/database-model/database-settings-schema";
 import { parseCapture, type CaptureProperty } from "../modules/database-model/capture-parse";
+import { createdResult } from "./helpers/created-result";
 
-const date = (id: string, name: string): Field => ({ id, name, type: "date" }) as Field;
-const select = (id: string, name: string, options: string[]): Field => ({ id, name, type: "select", options }) as Field;
+const date = (id: string, name: string): Field => ({ id, name, type: "date" });
+const select = (id: string, name: string, options: string[]): Field => ({ id, name, type: "select", options });
 const pick = (fields: Field[], settings?: DatabaseSettings) => dueField(fields, settings)?.id;
 
 test("name guesses: French, Italian, Spanish and Chinese, accents optional", () => {
@@ -40,7 +41,7 @@ test("existing guesses stay as they were", () => {
   assert.equal(pick([date("a", "Start"), date("b", "Gültig bis")]), "b");
   // Nothing named so: the first date property.
   assert.equal(pick([date("a", "Erstellt"), date("b", "Geändert")]), "a");
-  assert.equal(pick([{ id: "t", name: "Due", type: "text" } as Field]), undefined);
+  assert.equal(pick([{ id: "t", name: "Due", type: "text" }]), undefined);
   assert.equal(guessDueField([date("a", "Erstellt")]), undefined);
 });
 
@@ -49,7 +50,7 @@ test("the explicit setting wins; a deleted or changed property falls back to the
   assert.equal(pick(fields, { due: { field: "buy" } }), "buy");
   assert.equal(pick(fields, { due: { none: true } }), undefined);
   assert.equal(pick(fields, { due: { field: "gone" } }), "end");
-  assert.equal(pick([...fields, { id: "txt", name: "Text", type: "text" } as Field], { due: { field: "txt" } }), "end");
+  assert.equal(pick([...fields, { id: "txt", name: "Text", type: "text" }], { due: { field: "txt" } }), "end");
   // Where a captured date goes: only writable properties.
   assert.equal(writableDueField(fields, { due: { field: "buy" } }, [fields[1]])?.id, undefined);
   assert.equal(writableDueField(fields, undefined, [fields[1]])?.id, "end");
@@ -70,7 +71,7 @@ test("done statuses in every UI language; expired is not done", () => {
   assert.deepEqual(status(["Offen", "Erledigt", "Gelöst"]), ["Erledigt", "Gelöst"]);
   assert.deepEqual(status(["Todo", "Done", "Closed"]), ["Done", "Closed"]);
   // A French checkbox.
-  assert.equal(doneRule([{ id: "c", name: "Terminé", type: "checkbox" } as Field], undefined)?.field.id, "c");
+  assert.equal(doneRule([{ id: "c", name: "Terminé", type: "checkbox" }], undefined)?.field.id, "c");
 });
 
 test("quick capture writes into the due date the server marked", () => {
@@ -102,8 +103,8 @@ await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, 
 const me: Identity = { id: uid, name: "me", email: "me@test.invalid", groups: [], isAdmin: false, disabled: 0, created_at: "" };
 const wid = await createWorkspace(me.id, "Vouchers"),
   boot = await bootstrap(me, wid);
-const act = async (body: Record<string, unknown>): Promise<any> => await command(me, body);
-const pageId = (await act({ action: "page.create", workspaceId: wid, spaceId: boot.spaces[0].id, kind: "database", title: "Bons" })).id as string;
+const act = async <Input extends { action: string }>(body: Input): Promise<any> => await command(me, body);
+const pageId = createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: boot.spaces[0].id, kind: "database", title: "Bons" })).id;
 await act({
   action: "database.update",
   pageId,
@@ -132,7 +133,7 @@ test("My tasks, notifications and widgets use the guessed due date; closed vouch
 });
 
 test("assigned records of a database without a done state are no tasks in the widgets either (#1085)", async () => {
-  const events = (await act({ action: "page.create", workspaceId: wid, spaceId: boot.spaces[0].id, kind: "database", title: "Termine" })).id as string;
+  const events = createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: boot.spaces[0].id, kind: "database", title: "Termine" })).id;
   await act({
     action: "database.update",
     pageId: events,

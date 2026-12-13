@@ -4,6 +4,7 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Identity, Page } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-page-presence-"));
 const { id, run, one, writeGeneration, transaction } = await import("../modules/platform/db");
 const { purgePages } = await import("../modules/workspaces/workspace-lifecycle");
@@ -17,7 +18,7 @@ const { notePresence, pagePresence, PRESENT_MS } = await import("../modules/docu
 const account = async (name: string) => {
   const uid = id();
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${name}@example.test`);
-  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" } as Identity;
+  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" } satisfies Identity;
 };
 const owner = await account("presence-owner"),
   member = await account("presence-member");
@@ -25,8 +26,11 @@ const wid = await createWorkspace(owner.id, "Presence");
 await run("INSERT INTO members VALUES(?,?,?)", wid, member.id, "editor");
 const space = (await bootstrap(owner, wid)).spaces[0];
 const newPage = async (title: string) =>
-  ((await command(owner, { action: "page.create", workspaceId: wid, spaceId: space.id, title, kind: "document" })) as { id: string }).id;
-const present = (data: unknown) => (data as { present: { id: string; name: string }[] }).present;
+  createdResult(await command(owner, { action: "page.create", workspaceId: wid, spaceId: space.id, title, kind: "document" })).id;
+const present = (data: Awaited<ReturnType<typeof pageData>>) => {
+  assert.ok("present" in data);
+  return data.present;
+};
 
 test("the others on the page, without a write", async () => {
   const pageId = await newPage("Gemeinsam");

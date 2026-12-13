@@ -106,7 +106,7 @@ export function next(sql: string, i: number): number {
 // The comma-separated items of the parenthesised list at `start`, and
 // where it ends (the index of its closing parenthesis). An item is cut
 // from the original text without the whitespace and comments around it.
-export function tuple(sql: string, start: number): { items: string[]; end: number } {
+export function tuple(sql: string, start: number) {
   if (sql[start] !== "(") throw new Error(`Expected "(" at ${start}: ${sql.slice(0, 200)}`);
   const scanned = code(sql);
   const items: string[] = [];

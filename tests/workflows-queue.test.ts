@@ -3,12 +3,14 @@
 // stolen all the time (a sweeper as if instances hung) – every internal
 // effect still happens exactly once, every run ends. Successors are queued
 // idempotently, a restart brings running steps back.
+import { z } from "zod";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Identity } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-wfqueue-"));
 const { id, run, one, all, transaction } = await import("../modules/platform/db");
@@ -25,8 +27,8 @@ await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, 
 const owner: Identity = { id: uid, name: "owner", email: "owner@test.invalid", groups: [], isAdmin: false, disabled: 0, created_at: "" };
 const wid = await createWorkspace(owner.id, "Queue");
 const space = (await bootstrap(owner, wid)).spaces[0].id;
-const act = async (body: Record<string, unknown>): Promise<any> => await command(owner, body);
-const db = (await act({ action: "page.create", workspaceId: wid, spaceId: space, kind: "database", title: "Effects" })).id as string;
+const act = async <Input extends { action: string }>(body: Input): Promise<any> => await command(owner, body);
+const db = createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: space, kind: "database", title: "Effects" })).id;
 
 const graph = {
   nodes: [
@@ -39,7 +41,7 @@ const graph = {
     { id: "e_2", from: { node: "n_make00", port: "out" }, to: { node: "n_mark00", port: "in" } },
   ],
 };
-const pageId = (await act({ action: "page.create", workspaceId: wid, spaceId: space, kind: "workflow", title: "Effects" })).id as string;
+const pageId = createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: space, kind: "workflow", title: "Effects" })).id;
 await act({ action: "workflow.draft", pageId, graph });
 assert.equal((await act({ action: "workflow.activate", pageId })).ok, true);
 // Without the per-minute limit: this test makes many runs at once.
@@ -111,10 +113,10 @@ test(`four workers, stolen leases: ${RUNS} runs, every effect exactly once`, { t
   await drainWorkflows({ now: () => Date.now() + 3_600_000 });
   const runs = await all<{ status: string; n: number }>("SELECT status,COUNT(*) n FROM workflow_runs WHERE page_id=? GROUP BY status", pageId);
   assert.deepEqual(runs.map((r) => [r.status, Number(r.n)]), [["succeeded", RUNS]]);
-  const titles = (await all<{ cells: string }>("SELECT cells FROM rows WHERE page_id=?", db)).map((r) => JSON.parse(r.cells).title as string);
+  const titles = (await all<{ cells: string }>("SELECT cells FROM rows WHERE page_id=?", db)).map((r) => z.string().parse(JSON.parse(r.cells).title));
   assert.equal(titles.length, RUNS, "one record per run");
   assert.equal(new Set(titles).size, RUNS);
-  assert.ok(titles.every((t) => / done$/.test(t)));
+  assert.ok(titles.every((t) => t.endsWith(" done")));
   // Every node ran once per run (a stolen attempt rolled back).
   const steps = await all<{ node_id: string; n: number }>("SELECT s.node_id,COUNT(*) n FROM workflow_steps s JOIN workflow_runs r ON r.id=s.run_id WHERE r.page_id=? GROUP BY s.node_id ORDER BY s.node_id", pageId);
   assert.deepEqual(steps.map((s) => [s.node_id, Number(s.n)]), [["n_make00", RUNS], ["n_mark00", RUNS], ["n_trig00", RUNS]]);

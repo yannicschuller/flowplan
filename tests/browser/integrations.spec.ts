@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { createdResult } from "../helpers/created-result";
 
 test("tokens, calendar subscriptions, e-mail channel and admin backup work from the interface", async ({ page, playwright }, info) => {
   test.skip(info.project.name !== "desktop", "Settings flows are the same on mobile.");
@@ -40,7 +41,7 @@ test("tokens, calendar subscriptions, e-mail channel and admin backup work from 
     headers: { origin },
     data: { action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, kind: "database", title: `Abo ${Date.now()}` },
   });
-  const db = (await created.json()).id as string;
+  const db = createdResult(await created.json()).id;
   const row = await page.request.post("/api/command", {
     headers: { origin },
     data: { action: "row.create", pageId: db, cells: { title: "Kalendertermin", date: "2026-10-12" } },

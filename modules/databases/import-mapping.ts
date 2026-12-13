@@ -53,7 +53,10 @@ const named = (fields: readonly Field[], column: string) => {
 // name. A file without columns needs none (it imports nothing).
 export const mappingNeeded = (columns: readonly string[], fields: readonly Field[]) => columns.some((c) => !named(fields, c));
 
-const detectType = (values: string[]): NewFieldType => detectColumnType(values.map((text) => ({ text }))) as NewFieldType;
+const detectType = (values: string[]): NewFieldType => {
+  const detected = detectColumnType(values.map((text) => ({ text })));
+  return NEW_FIELD_TYPES.find((type) => type === detected) ?? "text";
+};
 
 export function proposeMapping(data: ImportRows, fields: readonly Field[], canCreate: boolean): ColumnMapping[] {
   const targets = importTargets(fields);
@@ -126,7 +129,9 @@ export function applyMapping(
   newId: () => string = () => crypto.randomUUID(),
   ticket: TicketImportChoice = {},
 ): ImportRows & { newFields: Field[]; ticket?: { fieldId: string; values: string[] } } {
-  const news = mappings.filter((m) => m.target.kind === "new");
+  const news = mappings.filter(
+    (m): m is ColumnMapping & { target: Extract<ColumnTarget, { kind: "new" }> } => m.target.kind === "new",
+  );
   const ticketMapping = mappings.find((m) => m.target.kind === "ticket");
   const ownTicket = ticketField(fields);
   // A new ticket number property and the copy of the values, after the
@@ -137,13 +142,13 @@ export function applyMapping(
     [...fields.map((f) => ({ text: f.name })), ...news.map((m) => ({ text: m.column })), ...extra.map((text) => ({ text }))],
     fields.length + news.length + extra.length,
   ).slice(fields.length);
-  const newFields: Field[] = news.map((m, i) => ({ id: newId(), name: names[i], type: (m.target as { type: NewFieldType }).type }));
+  const newFields: Field[] = news.map((m, i) => ({ id: newId(), name: names[i], type: m.target.type }));
   let ticketTarget: Field | undefined = ownTicket;
   let copy: Field | undefined;
   if (ticketMapping) {
     let at = news.length;
     if (!ownTicket) {
-      ticketTarget = { id: newId(), name: names[at++], type: "id", ...(ticket.prefix ? { prefix: ticket.prefix } : {}) };
+      ticketTarget = { id: newId(), name: names[at++], type: "id", ...(!!ticket.prefix && { prefix: ticket.prefix }) };
       newFields.push(ticketTarget);
     }
     if (ticket.copyName) {
@@ -157,7 +162,7 @@ export function applyMapping(
       const id = m.target.fieldId;
       const field = fields.find((f) => f.id === id);
       if (field) byColumn.set(m.column, field.name);
-    } else if (m.target.kind === "new") byColumn.set(m.column, newFields[news.indexOf(m)].name);
+    } else if (m.target.kind === "new") byColumn.set(m.column, newFields[news.findIndex((entry) => entry === m)].name);
   });
   const columns = [...byColumn.values(), ...(copy ? [copy.name] : [])];
   const rows = data.rows.map((row) => {
@@ -169,6 +174,6 @@ export function applyMapping(
     columns,
     rows,
     newFields,
-    ...(ticketMapping && ticketTarget ? { ticket: { fieldId: ticketTarget.id, values: data.rows.map((row) => row[ticketMapping.column] ?? "") } } : {}),
+    ...(!!ticketMapping && !!ticketTarget && { ticket: { fieldId: ticketTarget.id, values: data.rows.map((row) => row[ticketMapping.column] ?? "") } }),
   };
 }

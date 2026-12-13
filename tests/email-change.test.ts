@@ -17,7 +17,10 @@ enterContentLocale("de");
 
 // Changing the e-mail address of an account with e-mail and password (#405).
 const sent: { to: string; subject: string; text: string }[] = [];
-mail.setMailSender(async (m) => void sent.push(m));
+mail.setMailSender(async (m) => {
+  sent.push(m);
+  return undefined;
+});
 const withMail = () => {
   process.env.SMTP_HOST = "smtp.example.test";
   process.env.SMTP_FROM = "Flowplan <flowplan@example.test>";
@@ -145,7 +148,7 @@ test("the link works once within 24 hours and moves what is keyed by the address
   const entry = await one<{ actor_id: string; action: string; resource_id: string; detail: string }>("SELECT actor_id,action,resource_id,detail FROM audit WHERE action='account.email'");
   assert.deepEqual({ ...entry }, { actor_id: ben, action: "account.email", resource_id: ben, detail: "ben@example.test → ben.neu@example.test" });
   await settle();
-  const security = await mySecurity({ id: ben, email: "ben.neu@example.test", name: "Ben" } as never, undefined);
+  const security = await mySecurity({ id: ben, email: "ben.neu@example.test", name: "Ben", groups: [], isAdmin: false, disabled: 0, created_at: "" }, undefined);
   const kinds = security.activity.map((e: { kind: string }) => e.kind);
   assert.ok(kinds.includes("account.email_changed"));
   assert.ok(kinds.includes("account.email_change_requested"));

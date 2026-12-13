@@ -89,7 +89,7 @@ test("OIDC discovery, PKCE, signed ID token and nonce verification", async () =>
   });
   await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
   const address = server.address();
-  assert.ok(address && typeof address !== "string");
+  assert.ok(address instanceof Object);
   issuer = `http://127.0.0.1:${address.port}`;
   process.env.OIDC_ISSUER = issuer;
   process.env.OIDC_CLIENT_ID = "flowplan-test";
@@ -177,7 +177,7 @@ test("OIDC with an HS256-only provider (Authentik without a signing key)", async
         }),
       );
     } else if (req.url === "/token") {
-      for await (const chunk of req) void chunk;
+      for await (const _chunk of req) continue;
       const now = Math.floor(Date.now() / 1000);
       const data =
         Buffer.from(JSON.stringify({ alg, typ: "JWT" })).toString("base64url") +
@@ -192,7 +192,7 @@ test("OIDC with an HS256-only provider (Authentik without a signing key)", async
   });
   await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
   const address = server.address();
-  assert.ok(address && typeof address !== "string");
+  assert.ok(address instanceof Object);
   issuer = `http://127.0.0.1:${address.port}`;
   process.env.OIDC_ISSUER = issuer;
   process.env.OIDC_CLIENT_ID = "flowplan-test";
@@ -211,7 +211,7 @@ test("OIDC with an HS256-only provider (Authentik without a signing key)", async
     // Another algorithm than the provider announces is still refused, and
     // the log names why.
     alg = "none";
-    const error = await grant().then(() => null, (e: unknown) => e);
+    const error = await grant().then(() => null, (e: Error) => e);
     assert.ok(error);
     assert.match(oidcFailure(error), /alg|JWT/i);
     assert.doesNotMatch(oidcFailure(error), /test-only-secret|test-access/);

@@ -1,4 +1,6 @@
 "use client";
+import { documentError, useDocumentScope } from "./document-action";
+import { UnreadableFile } from "@/modules/ui/unreadable-file";
 import { postUpload } from "@/modules/ui/upload-progress";
 import { serverMessage } from "@/modules/i18n/server-message";
 import { useT } from "@/modules/i18n/ui/i18n";
@@ -14,7 +16,7 @@ const ImageCropDialog = dynamic(() => import("@/modules/files/ui/image-crop").th
 const CoverLibrary = dynamic(() => import("./cover-library").then((m) => m.CoverLibrary), { ssr: false });
 // "Mediathek" (#947): images of other pages, loaded when its tab opens.
 const MediaPickerList = dynamic(() => import("@/modules/files/ui/media-picker").then((m) => m.MediaPickerList), { ssr: false });
-import { Modal, needsConnection } from "@/modules/ui/ui/ui";
+import { ApiError, Modal, needsConnection } from "@/modules/ui/ui/ui";
 import {
   imageAccept,
   imageFileId,
@@ -60,7 +62,11 @@ function libraryEnabled() {
 // media library's file.delete (modules/files/file-trash.ts) with `unusedOnly`, so an
 // image that is in use again meanwhile stays. Never in end-to-end encrypted
 // spaces – the server cannot tell whether their files are used.
-export function CoverPicker({
+export function CoverPicker(props: Parameters<typeof CoverForm>[0]) {
+  return <CoverForm key={JSON.stringify([props.page.workspace_id, props.page.id, props.rowId])} {...props} />;
+}
+
+function CoverForm({
   page,
   images,
   onSave,
@@ -86,6 +92,7 @@ export function CoverPicker({
   removeImage?: (fileId: string) => Promise<unknown>;
 }) {
   const t = useT();
+  const active = useDocumentScope(page.id);
   const [base, setBase] = useState(() => pageAppearance(page));
   const [cover, setCover] = useState(base.cover);
   const [position, setPosition] = useState(base.coverPosition);
@@ -128,7 +135,7 @@ export function CoverPicker({
     [library, setLibrary] = useState(false);
   useEffect(() => {
     let live = true;
-    void libraryEnabled().then((enabled) => live && setLibrary(enabled));
+    libraryEnabled().then((enabled) => live && setLibrary(enabled)).catch(() => live && setLibrary(false));
     return () => {
       live = false;
     };
@@ -137,22 +144,26 @@ export function CoverPicker({
   useEffect(() => {
     if (!canRemove) return;
     const controller = new AbortController();
-    void (async () => {
+    (async () => {
       const found: Usage = new Map();
       for (let offset = 0, call = 0; call < USAGE_CALLS; call++) {
         const response = await fetch(
           `/api/media?${new URLSearchParams({ workspace: page.workspace_id, page: page.id, kind: "image", offset: String(offset) })}`,
           { signal: controller.signal, cache: "no-store" },
         );
-        if (!response.ok) return;
-        const data = (await response.json()) as { items: MediaItem[]; total: number };
+        if (controller.signal.aborted) return;
+        if (!response.ok) {
+          setUsage(new Map());
+          return;
+        }
+        const data: { items: MediaItem[]; total: number } = await response.json();
         for (const item of data.items) found.set(item.id, { unused: item.unused, canDelete: item.canDelete });
         offset += data.items.length;
         if (!data.items.length || offset >= data.total) break;
       }
       if (!controller.signal.aborted) setUsage(found);
     })().catch(() => {
-      // Offline or refused: no marks, nothing offered for removal.
+      if (!controller.signal.aborted) setUsage(new Map());
     });
     return () => controller.abort();
   }, [canRemove, page.id, page.workspace_id, usageRound]);
@@ -180,7 +191,7 @@ export function CoverPicker({
       );
       setUsageRound((n) => n + 1);
     } catch (error) {
-      setError((error as Error).message);
+      setError(documentError(error));
     } finally {
       setRemoving(false);
       setConfirm(null);
@@ -190,9 +201,10 @@ export function CoverPicker({
   // shows in this dialog, or – for a drawing – is thrown to the drawing's
   // own dialog.
   async function upload(file: File, { rethrow = false } = {}) {
+    if (!active()) return false;
     if (file.size > 10 * 1024 * 1024) {
       const message = t("Maximal 10 MB pro Bild.", "At most 10 MB per image.");
-      if (rethrow) throw new Error(message);
+      if (rethrow) throw new ApiError(message, 413);
       setError(message);
       return false;
     }
@@ -206,7 +218,9 @@ export function CoverPicker({
       const response = await postUpload(body, { headers: idempotencyHeaders() });
       const result = await response.json();
       if (!response.ok)
-        throw new Error(serverMessage(result.error) || t("Upload fehlgeschlagen.", "Upload failed."));
+        throw new ApiError(serverMessage(result?.error) || t("Upload fehlgeschlagen.", "Upload failed."), response.status);
+      if (!active()) return false;
+      if (!result?.id || !result.url) throw new ApiError(t("Upload fehlgeschlagen.", "Upload failed."), 422);
       primePlaceholder(result.url, result.placeholder);
       setUploads((prior) => [...prior, result]);
       setCover(result.url);
@@ -214,7 +228,7 @@ export function CoverPicker({
       return true;
     } catch (error) {
       if (rethrow) throw error;
-      setError((error as Error).message);
+      setError(error instanceof UnreadableFile ? error.message : documentError(error));
       return false;
     } finally {
       setBusy(false);
@@ -241,10 +255,10 @@ export function CoverPicker({
     setBusy(true);
     setError("");
     try {
-      if (await onSave({ cover: value, coverPosition: position }, base))
+      if (await onSave({ cover: value, coverPosition: position }, base) && active())
         onClose();
     } catch (error) {
-      setError((error as Error).message);
+      setError(documentError(error));
     } finally {
       setBusy(false);
     }
@@ -260,7 +274,7 @@ export function CoverPicker({
       }}
     >
       <div
-        className="cover-preview h-fixed-180 rounded-[theme(--spacing-fixed-8)] [background:var(--surface)] [display:grid] place-items-center mb-fixed-16"
+        className="cover-preview h-fixed-180 rounded-[theme(--spacing-fixed-8)] [background:var(--surface)] display-grid place-items-center mb-fixed-16"
         style={{ backgroundColor: cover.startsWith("#") ? cover : undefined }}
       >
         {chosenCredit && <CoverCreditLine credit={chosenCredit} t={t} />}
@@ -280,7 +294,7 @@ export function CoverPicker({
       </div>
       {/* Crop and turn the picture (#804); the file stays as it is. */}
       {image && (
-        <div className="cover-view-tools flex flex-wrap items-center gap-fixed-6 m-[calc(-1_*_theme(--spacing-fixed-8))_0_theme(--spacing-fixed-14)]" role="group" aria-label={t("Bild bearbeiten", "Edit image")}>
+        <div className="cover-view-tools flex flex-wrap items-center gap-fixed-6 m-[calc(-1*theme(--spacing-fixed-8))_0_theme(--spacing-fixed-14)]" role="group" aria-label={t("Bild bearbeiten", "Edit image")}>
           <button type="button" className="button" disabled={busy} onClick={() => setCropping(true)}>
             <Crop size={16} aria-hidden />
             {t("Zuschneiden", "Crop")}
@@ -323,7 +337,7 @@ export function CoverPicker({
           }}
         />
       )}
-      <div className="cover-tabs inline-flex gap-fixed-2 w-[max-content] max-w-full m-[theme(--spacing-fixed-12)_0_theme(--spacing-fixed-4)] p-fixed-3 rounded-[theme(--spacing-fixed-9)] [background:var(--hover)]" role="tablist" aria-label={t("Quelle des Covers", "Cover source")}>
+      <div className="cover-tabs inline-flex gap-fixed-2 w-max max-w-full m-[theme(--spacing-fixed-12)_0_theme(--spacing-fixed-4)] p-fixed-3 rounded-[theme(--spacing-fixed-9)] [background:var(--hover)]" role="tablist" aria-label={t("Quelle des Covers", "Cover source")}>
         {(
           [
             ["own", t("Farben & eigene Bilder", "Colours & own images")],
@@ -339,6 +353,7 @@ export function CoverPicker({
             aria-selected={tab === value}
             aria-controls={`${uploadId}-panel`}
             className={tab === value ? "cover-tab active" : "cover-tab"}
+            disabled={busy}
             onClick={() => setTab(value)}
           >
             {label}
@@ -386,7 +401,7 @@ export function CoverPicker({
         ) : (
         <>
         <h4 className="cover-group-title">{t("Farbe", "Colour")}</h4>
-        <div className="cover-colors [display:grid] grid-cols-[repeat(3,_1fr)] gap-fixed-10 mb-fixed-20">
+        <div className="cover-colors display-grid grid-cols-[repeat(3,_1fr)] gap-fixed-10 mb-fixed-20">
           {[
             "#dce7f5",
             "#cdded8",
@@ -420,14 +435,22 @@ export function CoverPicker({
               event.target.value = "";
               if (!picked || needsConnection()) return;
               setFileName(picked.name);
-              await upload(await compressImage(picked));
+              setBusy(true);
+              try {
+                const file = await compressImage(picked);
+                if (active()) await upload(file);
+              } catch {
+                setError(t("Upload fehlgeschlagen.", "Upload failed."));
+              } finally {
+                setBusy(false);
+              }
             }}
           />
           <label htmlFor={uploadId} className="button">
             <UploadSimple size={16} aria-hidden />
             {t("Coverbild hochladen", "Upload cover image")}
           </label>
-          <button type="button" className="button cover-draw-start" onClick={() => void startDrawing()}>
+          <button type="button" className="button cover-draw-start" onClick={startDrawing}>
             <PencilSimple size={16} aria-hidden />
             {redraw ? t("Zeichnung bearbeiten", "Edit drawing") : t("Zeichnen", "Draw")}
           </button>
@@ -441,7 +464,7 @@ export function CoverPicker({
         {existing.length > 0 && (
           <fieldset className="cover-images [border:0] p-[0] min-w-[0]">
             <legend className="cover-group-title">{t("Vorhandenes Bild", "Existing image")}</legend>
-            <ul className="cover-image-list [list-style:none] m-[0] p-fixed-4 [display:grid] grid-cols-[repeat(auto-fill,_minmax(theme(--spacing-fixed-128),_1fr))] gap-[theme(--spacing-fixed-12)_theme(--spacing-fixed-10)] overscroll-contain" ref={list} tabIndex={-1} aria-label={t("Vorhandene Bilder", "Existing images")}>
+            <ul className="cover-image-list [list-style:none] m-[0] p-fixed-4 display-grid grid-cols-[repeat(auto-fill,_minmax(theme(--spacing-fixed-128),_1fr))] gap-[theme(--spacing-fixed-12)_theme(--spacing-fixed-10)] overscroll-contain" ref={list} tabIndex={-1} aria-label={t("Vorhandene Bilder", "Existing images")}>
               {existing.map((item) => {
                 const selected = image && coverSrc === item.url;
                 const state = usage.get(item.id);
@@ -467,7 +490,7 @@ export function CoverPicker({
                     </button>
                     {unused && (
                       <span className="cover-image-meta flex flex-wrap items-center justify-between gap-[theme(--spacing-fixed-2)_theme(--spacing-fixed-6)]">
-                        <span id={hint} className="cover-image-unused p-[theme(--spacing-fixed-1)_theme(--spacing-fixed-7)] rounded-[var(--radius-control)] [background:var(--surface)] text-secondary-text [font-size:var(--text-sidebar)] [font-weight:400]">
+                        <span id={hint} className="cover-image-unused p-[theme(--spacing-fixed-1)_theme(--spacing-fixed-7)] rounded-control [background:var(--surface)] text-secondary-text [font-size:var(--text-sidebar)] [font-weight:400]">
                           {t("Nicht verwendet", "Not used")}
                         </span>
                         {state.canDelete && (
@@ -491,7 +514,7 @@ export function CoverPicker({
           </fieldset>
         )}
         {notice && (
-          <p className="cover-image-notice m-[calc(-1_*_theme(--spacing-fixed-8))_0_theme(--spacing-fixed-16)] text-secondary-text [font-size:var(--text-sidebar)]" role="status">
+          <p className="cover-image-notice m-[calc(-1*theme(--spacing-fixed-8))_0_theme(--spacing-fixed-16)] text-secondary-text [font-size:var(--text-sidebar)]" role="status">
             {notice}
           </p>
         )}
@@ -571,7 +594,7 @@ export function CoverPicker({
           <button className="button" disabled={removing} onClick={() => setConfirm(null)}>
             {t("Abbrechen", "Cancel")}
           </button>
-          <button className="button danger" disabled={removing} onClick={() => confirm && void remove(confirm)}>
+          <button className="button danger" disabled={removing} onClick={() => confirm && remove(confirm)}>
             {removing ? t("Bitte warten …", "Please wait …") : t("In den Papierkorb", "Move to trash")}
           </button>
         </div>

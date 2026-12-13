@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { createdResult } from "../helpers/created-result";
 
 // Issue #456: a journal's "Heute" said "Du bist offline – schreib trotzdem …"
 // while the connection worked. The journal page asks for today's page when
@@ -17,16 +18,16 @@ const offlineText = "Du bist offline";
 
 async function freshJournal(page: Page, name: string, create?: "write") {
   await page.request.post("/api/auth/demo", { headers: { origin: origin() } });
-  const command = async (data: Record<string, unknown>) => {
+  const command = async <Input extends { action: string }>(data: Input) => {
     const response = await page.request.post("/api/command", { headers: { origin: origin() }, data });
     expect(response.ok(), await response.text()).toBe(true);
     return response.json();
   };
   await command({ action: "profile.onboarded" });
   const boot = await (await page.request.get("/api/bootstrap")).json();
-  const journalId = (
+  const journalId = createdResult(
     await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title: `${name} ${Date.now()}`, kind: "journal" })
-  ).id as string;
+  ).id;
   await command({ action: "journal.settings", pageId: journalId, template: "<h3>Vorlage</h3><p></p>" });
   if (create) await command({ action: "journal.settings", pageId: journalId, options: { create } });
   const days = async () =>

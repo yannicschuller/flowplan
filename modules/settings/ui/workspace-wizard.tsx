@@ -25,7 +25,8 @@
 // invitation link is shown once more to copy. No inline styles (strict
 // CSP): the preview's accent is a custom property set from script,
 // app/workspace-wizard.css.
-import { useEffect, useId, useRef, useState, type RefObject } from "react";
+import { errorMessage } from "@/modules/platform/error-message";
+import { useCallback, useId, useRef, useState, type RefObject } from "react";
 import {
   BookOpen,
   Books,
@@ -82,10 +83,10 @@ import { AccentPicker } from "./user/look-pickers";
 import { placeTexts } from "./user/workspace-library";
 
 type T = (de: string, en: string) => string;
-type Act = (b: Record<string, unknown>) => Promise<unknown>;
+type Act = (body: { action: "workspace.create"; name: string; setup?: WorkspaceSetup }) => Promise<{ id?: string; inviteLink?: string } | null>;
 const STEPS = ["name", "purpose", "features", "spaces", "look"] as const;
 type Step = (typeof STEPS)[number];
-const PURPOSE_ICONS: Record<string, Icon> = { UsersThree, Kanban, Books, User, Square };
+const PURPOSE_ICONS = new Map<string, Icon>(Object.entries({ UsersThree, Kanban, Books, User, Square }));
 
 function stepTitle(t: T, step: Step) {
   return step === "name"
@@ -106,14 +107,14 @@ export function setupOf(draft: WorkspaceDraft, t: T): WorkspaceSetup | null {
   const spaces = draft.spaces.map((s) => s.trim()).filter(Boolean);
   return {
     purpose: draft.purpose,
-    ...(spaces.length ? { spaces } : {}),
+    ...(!!spaces.length && { spaces }),
     modulesOff: draft.off,
-    ...(draft.icon ? { icon: draft.icon } : {}),
-    ...(draft.accent ? { accent: draft.accent } : {}),
+    ...(!!draft.icon && { icon: draft.icon }),
+    ...(!!draft.accent && { accent: draft.accent }),
     library: draft.library,
     hidden: draft.hidden,
-    ...(draft.inviteLink ? { inviteLink: draft.inviteLink } : {}),
-    ...(draft.invites.length ? { invites: draft.invites } : {}),
+    ...(!!draft.inviteLink && { inviteLink: draft.inviteLink }),
+    ...(!!draft.invites.length && { invites: draft.invites }),
   };
 }
 
@@ -128,7 +129,7 @@ export function WorkspaceWizard({
   // answers null.
   act: Act;
   // Opens the new workspace (the app's switchWorkspace).
-  onCreated: (id: string) => Promise<unknown>;
+  onCreated: (id: string) => Promise<void>;
   onClose: () => void;
 }) {
   const t = useT();
@@ -169,7 +170,7 @@ export function WorkspaceWizard({
     setFailed(false);
     try {
       const setup = setupOf(draft, t);
-      const result = (await act({ action: "workspace.create", name, ...(setup ? { setup } : {}) })) as { id?: string; inviteLink?: string } | null;
+      const result = await act({ action: "workspace.create", name, ...(!!setup && { setup }) });
       if (!result?.id) {
         setFailed(true);
         return;
@@ -226,7 +227,7 @@ export function WorkspaceWizard({
       discardText={t("Den neuen Arbeitsbereich verwerfen? Was du eingestellt hast, geht verloren.", "Discard the new workspace? What you set up will be lost.")}
       discardLabel={t("Verwerfen", "Discard")}
       onSubmit={create}
-      onClose={created ? () => void finish() : onClose}
+      onClose={created ? finish : onClose}
       aside={step > 0 && <SidebarPreview draft={draft} instanceOff={instanceOff} />}
       note={
         failed && (
@@ -238,7 +239,7 @@ export function WorkspaceWizard({
           </p>
         )
       }
-      done={created ? <CreatedView link={created.link} onDone={() => void finish()} /> : undefined}
+      done={created ? <CreatedView link={created.link} onDone={finish} /> : undefined}
     />
   );
 }
@@ -255,7 +256,7 @@ function NameStep({
 }: StepProps & { field: RefObject<HTMLInputElement | null>; full: boolean; limits: Bootstrap["myLimits"]; busy: boolean }) {
   const t = useT();
   return (
-    <div className="wizard-name [display:grid] gap-fixed-10">
+    <div className="wizard-name display-grid gap-fixed-10">
       <label>
         <span className="sr-only">{t("Name", "Name")}</span>
         <input
@@ -293,19 +294,19 @@ function PurposeStep({ draft, onChoose }: { draft: WorkspaceDraft; onChoose: (p:
   const t = useT();
   const name = useId();
   return (
-    <fieldset className="wizard-purpose m-[0] p-[0] [border:0] [display:grid] gap-fixed-12">
+    <fieldset className="wizard-purpose m-[0] p-[0] [border:0] display-grid gap-fixed-12">
       <legend className="wizard-hint text-secondary-text [font-size:var(--text-sm-plus)] [line-height:1.45]">
         {t("Wofür ist der Arbeitsbereich? Die Wahl füllt die nächsten Schritte vor – du kannst alles ändern.", "What is the workspace for? Your choice fills in the next steps – you can change everything.")}
       </legend>
-      <div className="assistant-tiles [display:grid] gap-fixed-10 wizard-tiles">
+      <div className="assistant-tiles display-grid gap-fixed-10 wizard-tiles">
         {WORKSPACE_PRESETS.map((p) => {
           const on = draft.purpose === p.id;
-          const Glyph = PURPOSE_ICONS[p.tile] ?? Square;
+          const Glyph = PURPOSE_ICONS.get(p.tile) ?? Square;
           return (
             <label key={p.id} className="assistant-tile relative gap-fixed-10 wizard-tile" data-checked={on || undefined} data-purpose={p.id}>
               <input type="radio" name={name} value={p.id} checked={on} onChange={() => onChoose(p.id)} />
               <Glyph size={26} weight={on ? "fill" : "duotone"} aria-hidden />
-              <span className="wizard-tile-text [display:grid] gap-fixed-2 min-w-[0]">
+              <span className="wizard-tile-text display-grid gap-fixed-2 min-w-[0]">
                 <span>{t(p.label.de, p.label.en)}</span>
                 <small>{t(p.description.de, p.description.en)}</small>
               </span>
@@ -335,7 +336,7 @@ function FeaturesStep({
   const [asking, setAsking] = useState(false);
   const [error, setError] = useState("");
   const abort = useRef<AbortController | null>(null);
-  useEffect(() => () => abort.current?.abort(), []);
+  const attachFeatures = useCallback(() => () => abort.current?.abort(), []);
   const resolved = resolveLevels({ instanceOff, workspaceOff: draft.off });
   const ai = aiUsable(boot.ai, "assistant") && !boot.user.demo && !instanceOff.includes("ai");
   const ask = async () => {
@@ -351,13 +352,13 @@ function FeaturesStep({
       change({ off: mergeAiBlocks(draft.off, blocks) });
       setNotes(Object.fromEntries(blocks.map((b) => [b.id, [{ text: b.reason || (b.on ? t("Einschalten", "Switch on") : t("Ausschalten", "Switch off")), ai: true }]])));
     } catch (e) {
-      if (!controller.signal.aborted) setError((e as Error).message || t("Die KI-Anfrage ist fehlgeschlagen.", "The AI request failed."));
+      if (!controller.signal.aborted) setError(errorMessage(e) || t("Die KI-Anfrage ist fehlgeschlagen.", "The AI request failed."));
     } finally {
       if (abort.current === controller) setAsking(false);
     }
   };
   return (
-    <div className="wizard-features [display:grid] gap-fixed-12">
+    <div ref={attachFeatures} className="wizard-features display-grid gap-fixed-12">
       <p className="wizard-hint text-secondary-text [font-size:var(--text-sm-plus)] [line-height:1.45]">
         {t(
           "Ausgeschaltet kann niemand in diesem Arbeitsbereich etwas davon anlegen. Du kannst das jederzeit unter Einstellungen → Arbeitsbereich → Funktionen ändern.",
@@ -377,7 +378,7 @@ function FeaturesStep({
             placeholder={t("z. B. Verein mit 40 Mitgliedern, Termine und Protokolle", "e.g. a club with 40 members, dates and minutes")}
             onChange={(e) => setText(e.target.value)}
           />
-          <button type="button" className="button compact" disabled={asking || text.trim().length < 3} onClick={() => void ask()}>
+          <button type="button" className="button compact" disabled={asking || text.trim().length < 3} onClick={ask}>
             <Sparkle size={14} aria-hidden /> {asking ? t("KI überlegt …", "AI is thinking …") : t("Mit KI vorschlagen", "Suggest with AI")}
           </button>
           {error && (
@@ -406,7 +407,7 @@ function SpacesStep({ boot, draft, change }: StepProps & { boot: Bootstrap }) {
   };
   const linksOn = boot.instance?.inviteLinks !== false;
   const spaces = (
-    <section className="wizard-section [display:grid] gap-fixed-8 justify-items-start" aria-labelledby="wizard-spaces">
+    <section className="wizard-section display-grid gap-fixed-8 justify-items-start" aria-labelledby="wizard-spaces">
       <h4 id="wizard-spaces">{t("Bereiche", "Spaces")}</h4>
       <p className="wizard-hint text-secondary-text [font-size:var(--text-sm-plus)] [line-height:1.45]">{t("Bereiche gliedern den Arbeitsbereich, z. B. nach Team oder Thema. Der erste bekommt eine Willkommensseite.", "Spaces divide the workspace, e.g. by team or topic. The first one gets a welcome page.")}</p>
       <ul className="wizard-spaces">
@@ -439,14 +440,14 @@ function SpacesStep({ boot, draft, change }: StepProps & { boot: Bootstrap }) {
     </section>
   );
   const members = (
-    <section className="wizard-section [display:grid] gap-fixed-8 justify-items-start" aria-labelledby="wizard-members">
+    <section className="wizard-section display-grid gap-fixed-8 justify-items-start" aria-labelledby="wizard-members">
       <h4 id="wizard-members">{t("Mitglieder", "Members")}</h4>
       <p className="wizard-hint text-secondary-text [font-size:var(--text-sm-plus)] [line-height:1.45]">
         {preset.members
           ? t("Lade Leute gleich mit ein – oder später unter Einstellungen → Mitglieder.", "Invite people right away – or later under Settings → Members.")
           : t("Für dich allein? Dann lass das leer. Einladen kannst du jederzeit unter Einstellungen → Mitglieder.", "Just for you? Then leave this empty. You can invite people at any time under Settings → Members.")}
       </p>
-      <div className="wizard-invite [display:grid] gap-fixed-8 w-full items-center">
+      <div className="wizard-invite display-grid gap-fixed-8 w-full items-center">
         <input
           type="email"
           autoComplete="off"
@@ -461,7 +462,10 @@ function SpacesStep({ boot, draft, change }: StepProps & { boot: Bootstrap }) {
             }
           }}
         />
-        <Select aria-label={t("Rolle", "Role")} value={role} onChange={(e) => setRole(e.target.value as "editor" | "viewer")}>
+        <Select aria-label={t("Rolle", "Role")} value={role} onChange={(e) => {
+          const value = e.target.value;
+          if (value === "editor" || value === "viewer") setRole(value);
+        }}>
           <option value="editor">{t("Bearbeiten", "Edit")}</option>
           <option value="viewer">{t("Ansehen", "View||role")}</option>
         </Select>
@@ -491,7 +495,7 @@ function SpacesStep({ boot, draft, change }: StepProps & { boot: Bootstrap }) {
         </p>
       )}
       {linksOn && (
-        <div className="wizard-link [display:grid] grid-cols-[minmax(0,_1fr)_auto] items-center gap-fixed-10 w-full">
+        <div className="wizard-link display-grid grid-cols-[minmax(0,_1fr)_auto] items-center gap-fixed-10 w-full">
           <label className="checkbox-label">
             <input type="checkbox" checked={!!draft.inviteLink} onChange={(e) => change({ inviteLink: e.target.checked ? { role } : null })} />
             <span>
@@ -502,7 +506,10 @@ function SpacesStep({ boot, draft, change }: StepProps & { boot: Bootstrap }) {
             </span>
           </label>
           {draft.inviteLink && (
-            <Select aria-label={t("Rolle über den Link", "Role through the link")} value={draft.inviteLink.role} onChange={(e) => change({ inviteLink: { role: e.target.value as "editor" | "viewer" } })}>
+            <Select aria-label={t("Rolle über den Link", "Role through the link")} value={draft.inviteLink.role} onChange={(e) => {
+              const value = e.target.value;
+              if (value === "editor" || value === "viewer") change({ inviteLink: { role: value } });
+            }}>
               <option value="editor">{t("Bearbeiten", "Edit")}</option>
               <option value="viewer">{t("Ansehen", "View||role")}</option>
             </Select>
@@ -525,17 +532,17 @@ function LookStep({ draft, change }: StepProps) {
   const texts = placeTexts(t);
   return (
     <div className="wizard-look">
-      <section className="wizard-section [display:grid] gap-fixed-8 justify-items-start" aria-labelledby="wizard-look-icon">
+      <section className="wizard-section display-grid gap-fixed-8 justify-items-start" aria-labelledby="wizard-look-icon">
         <h4 id="wizard-look-icon">{t("Symbol oder Logo", "Icon or logo")}</h4>
         <WorkspaceIconPicker name={draft.name.trim() || "?"} icon={draft.icon} disabled={false} save={async (icon) => change({ icon: icon || null })} />
       </section>
-      <section className="wizard-section [display:grid] gap-fixed-8 justify-items-start" aria-labelledby="wizard-look-accent">
+      <section className="wizard-section display-grid gap-fixed-8 justify-items-start" aria-labelledby="wizard-look-accent">
         <h4 id="wizard-look-accent">{t("Akzentfarbe", "Accent colour")}</h4>
         <AccentPicker value={draft.accent} withDefault onChange={(accent) => change({ accent })} />
       </section>
-      <section className="wizard-section [display:grid] gap-fixed-8 justify-items-start" aria-labelledby="wizard-look-library">
+      <section className="wizard-section display-grid gap-fixed-8 justify-items-start" aria-labelledby="wizard-look-library">
         <h4 id="wizard-look-library">{t("Bibliothek & Seitenleiste", "Library & sidebar")}</h4>
-        <div className="wizard-switch-row [display:grid] grid-cols-[minmax(0,_1fr)_auto] items-center gap-fixed-12 w-full">
+        <div className="wizard-switch-row display-grid grid-cols-[minmax(0,_1fr)_auto] items-center gap-fixed-12 w-full">
           <span>
             {t("Als Bibliothek anzeigen", "Show as library")}
             <small>{t("Jeder Bereich erscheint als Regal mit Büchern – gut für ein Handbuch.", "Every space appears as shelves of books – good for a handbook.")}</small>
@@ -564,9 +571,7 @@ function LookStep({ draft, change }: StepProps) {
 // that show (by the blocks on and the places hidden), the spaces.
 function SidebarPreview({ draft, instanceOff }: { draft: WorkspaceDraft; instanceOff: FeatureModule[] }) {
   const t = useT();
-  const frame = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const el = frame.current;
+  const frame = useCallback((el: HTMLDivElement | null) => {
     if (!el) return;
     if (draft.accent) el.style.setProperty("--wizard-accent", draft.accent);
     else el.style.removeProperty("--wizard-accent");
@@ -586,11 +591,11 @@ function SidebarPreview({ draft, instanceOff }: { draft: WorkspaceDraft; instanc
   ];
   const spaces = draft.spaces.map((s) => s.trim()).filter(Boolean);
   return (
-    <aside className="wizard-preview [display:grid] gap-fixed-6" aria-label={t("Vorschau der Seitenleiste", "Preview of the sidebar")}>
+    <aside className="wizard-preview display-grid gap-fixed-6" aria-label={t("Vorschau der Seitenleiste", "Preview of the sidebar")}>
       <p className="wizard-preview-caption m-[0] text-muted-foreground [font-size:var(--text-xs)] [font-weight:600] [letter-spacing:0.04em] uppercase" aria-hidden>
         {t("Vorschau", "Preview")}
       </p>
-      <div className="wizard-preview-frame [display:grid] gap-fixed-2 p-[theme(--spacing-fixed-12)_theme(--spacing-fixed-10)] [background:var(--sidebar)] [font-size:var(--text-md)]" ref={frame} data-accent={draft.accent ? "" : undefined}>
+      <div className="wizard-preview-frame display-grid gap-fixed-2 p-[theme(--spacing-fixed-12)_theme(--spacing-fixed-10)] [background:var(--sidebar)] [font-size:var(--text-md)]" ref={frame} data-accent={draft.accent ? "" : undefined}>
         <div className="wizard-preview-head flex items-center gap-fixed-8 p-[theme(--spacing-fixed-2)_theme(--spacing-fixed-6)_theme(--spacing-fixed-10)] min-w-[0]">
           <WorkspaceIcon name={draft.name.trim() || "?"} icon={draft.icon} small />
           <strong>{draft.name.trim() || t("Neuer Arbeitsbereich", "New workspace")}</strong>
@@ -631,7 +636,7 @@ function CreatedView({ link, onDone }: { link: string; onDone: () => void }) {
     }
   };
   return (
-    <div className="wizard-created [display:grid] gap-fixed-12">
+    <div className="wizard-created display-grid gap-fixed-12">
       <p>
         <CheckCircle size={20} weight="fill" aria-hidden /> {t("Der Arbeitsbereich ist da.", "The workspace is ready.")}
       </p>
@@ -641,7 +646,7 @@ function CreatedView({ link, onDone }: { link: string; onDone: () => void }) {
       </label>
       <p className="wizard-hint text-secondary-text [font-size:var(--text-sm-plus)] [line-height:1.45]">{t("Wer den Link hat, kann beitreten, solange er gilt. Teile ihn nur mit Personen, die dazugehören sollen.", "Whoever has the link can join while it is valid. Share it only with people who should belong.")}</p>
       <div className="modal-actions">
-        <button type="button" className="button" onClick={() => void copy()}>
+        <button type="button" className="button" onClick={copy}>
           <Copy size={15} aria-hidden /> {t("Kopieren", "Copy")}
         </button>
         <button type="button" className="button primary" autoFocus onClick={onDone}>

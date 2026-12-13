@@ -6,8 +6,13 @@
 // role) and – once access is granted – a read-only view of the holder's
 // private spaces with the Markdown/ZIP export. Encrypted pages are
 // decrypted in this tab with the keys the holder's browser sealed for us.
+import { AuthNotice } from "./auth-action";
+import { accountMessage } from "./account-message";
 import { displayDateTime } from "@/modules/shared/display-date";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
+import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
+import { useSubscription } from "@/modules/ui/ui/effects";
+import { useLiveRef } from "@/modules/ui/ui/use-live-ref";
 import * as Y from "yjs";
 import { yDocToProsemirrorJSON } from "y-prosemirror";
 import { DownloadSimple, LockKey } from "@phosphor-icons/react";
@@ -18,7 +23,7 @@ import { SettingGroup, SettingRow } from "@/modules/settings-kit/ui/settings-ui"
 import { CONTROL, StatusBadge } from "@/modules/ui/ui/form-primitives";
 import { openEmergencyKeys, sealEmergencyKeys, useE2ee, loadIdentity } from "./e2ee-store";
 import * as e2ee from "@/modules/auth/e2ee";
-import { documentMarkdown, type JsonNode } from "@/modules/auth/e2ee-markdown";
+import { documentMarkdown } from "@/modules/auth/e2ee-markdown";
 import {
   EMERGENCY_ACCESS_DAYS,
   EMERGENCY_DEFAULT_WAIT,
@@ -43,33 +48,42 @@ export function EmergencyAccessSettings({ userId, onError }: { userId: string; o
     [busy, setBusy] = useState(false),
     [confirm, setConfirm] = useState<EmergencyHolderView | null>(null),
     [viewing, setViewing] = useState<EmergencyHolderView | null>(null);
-  const load = useCallback(async () => {
-    try {
-      setData(await api<EmergencyOverview>("/api/emergency"));
-    } catch (e) {
-      onError((e as Error).message);
-    }
-  }, [onError]);
-  useEffect(() => {
-    void load();
-    void loadIdentity(userId).catch(() => {});
-  }, [load, userId]);
+  const load = useCallback(async (signal?: AbortSignal) => {
+    const result = await api<EmergencyOverview>("/api/emergency", undefined, {}, signal);
+    if (!signal?.aborted) setData(result);
+  }, []);
+  const refresh = useCallback((signal: AbortSignal) => {
+    const failed = (cause: Error) => {
+      if (!signal.aborted) onError(accountMessage(cause));
+    };
+    load(signal).catch(failed);
+    loadIdentity(userId).catch(failed);
+  }, [load, userId, onError]);
+  useSubscription(() => {
+    const controller = new AbortController();
+    refresh(controller.signal);
+    return () => controller.abort();
+  }, [refresh]);
   // Keys my contacts still wait for: sealed while I am unlocked.
   const pending = data?.rewrap.length || 0;
-  useEffect(() => {
-    if (!pending || !e2eeState.unlocked || !data) return;
-    void sealEmergencyKeys(data.rewrap)
-      .then((n) => (n ? load() : undefined))
-      .catch((e) => onError((e as Error).message));
-  }, [pending, e2eeState.unlocked]);
-  const act = async (input: Record<string, unknown>) => {
+  const contacts = useLiveRef(data?.rewrap);
+  const seal = useCallback(async (signal: AbortSignal) => {
+    if (!pending || !e2eeState.unlocked || !contacts.current) return;
+    const count = await sealEmergencyKeys(contacts.current);
+    if (count && !signal.aborted) await load(signal);
+  }, [pending, e2eeState.unlocked, contacts, load]);
+  useAbortableTask(seal, { onError: (cause) => onError(accountMessage(cause)) });
+  type Command =
+    | { action: "emergency.designate"; email: string; waitDays: number; accessDays: number | null }
+    | { action: "emergency.deny" | "emergency.revoke" | "emergency.remove" | "emergency.accept" | "emergency.cancel" | "emergency.leave" | "emergency.request"; linkId: string };
+  const act = async (input: Command) => {
     setBusy(true);
     try {
       await api("/api/command", input);
-      await load();
+      await load().catch((cause) => onError(accountMessage(cause)));
       return true;
     } catch (e) {
-      onError((e as Error).message);
+      onError(accountMessage(e));
       return false;
     } finally {
       setBusy(false);
@@ -113,11 +127,11 @@ export function EmergencyAccessSettings({ userId, onError }: { userId: string; o
           "Only spaces you own that are private are included – no team spaces, nothing you only see through a workspace, no journals with a PIN.",
         )}
       >
-        <ul className="emergency-list [display:grid] gap-[0] m-[0] p-[0] [list-style:none]">
+        <ul className="emergency-list display-grid gap-[0] m-[0] p-[0] [list-style:none]">
           {data.mine.length === 0 && <li className="emergency-empty">{t("Noch niemand eingetragen.", "Nobody added yet.")}</li>}
           {data.mine.map((c) => (
             <li key={c.id} className="emergency-item flex flex-wrap items-center gap-[theme(--spacing-fixed-8)_theme(--spacing-fixed-12)] p-[theme(--spacing-fixed-10)_0]">
-              <span className="emergency-who [display:grid] gap-fixed-2 flex-[1_1_theme(--spacing-fixed-240)] min-w-[0]">
+              <span className="emergency-who display-grid gap-fixed-2 flex-[1_1_theme(--spacing-fixed-240)] min-w-[0]">
                 <strong>{c.contact.name}</strong>
                 <small>
                   {c.contact.email} · {t(`${c.waitDays} Tage Wartezeit`, `${c.waitDays} days waiting period`)}
@@ -139,16 +153,16 @@ export function EmergencyAccessSettings({ userId, onError }: { userId: string; o
               {contactStatus(c)}
               <span className="emergency-actions flex flex-wrap gap-fixed-6">
                 {c.status === "requested" && (
-                  <button className="button compact danger" disabled={busy} onClick={() => void act({ action: "emergency.deny", linkId: c.id })}>
+                  <button className="button compact danger" disabled={busy} onClick={() => act({ action: "emergency.deny", linkId: c.id })}>
                     {t("Ablehnen", "Deny")}
                   </button>
                 )}
                 {c.status === "granted" && (
-                  <button className="button compact danger" disabled={busy} onClick={() => void act({ action: "emergency.revoke", linkId: c.id })}>
+                  <button className="button compact danger" disabled={busy} onClick={() => act({ action: "emergency.revoke", linkId: c.id })}>
                     {t("Zugriff beenden", "End access")}
                   </button>
                 )}
-                <button className="button compact" disabled={busy} onClick={() => void act({ action: "emergency.remove", linkId: c.id })}>
+                <button className="button compact" disabled={busy} onClick={() => act({ action: "emergency.remove", linkId: c.id })}>
                   {t("Entfernen", "Remove")}
                 </button>
               </span>
@@ -196,10 +210,10 @@ export function EmergencyAccessSettings({ userId, onError }: { userId: string; o
       )}
       {data.forMe.length > 0 && (
         <SettingRow wide label={t("Ich bin Vertrauensperson für …", "I am a trusted contact for …")}>
-          <ul className="emergency-list [display:grid] gap-[0] m-[0] p-[0] [list-style:none]">
+          <ul className="emergency-list display-grid gap-[0] m-[0] p-[0] [list-style:none]">
             {data.forMe.map((h) => (
               <li key={h.id} className="emergency-item flex flex-wrap items-center gap-[theme(--spacing-fixed-8)_theme(--spacing-fixed-12)] p-[theme(--spacing-fixed-10)_0]">
-                <span className="emergency-who [display:grid] gap-fixed-2 flex-[1_1_theme(--spacing-fixed-240)] min-w-[0]">
+                <span className="emergency-who display-grid gap-fixed-2 flex-[1_1_theme(--spacing-fixed-240)] min-w-[0]">
                   <strong>{h.holder.name}</strong>
                   <small>
                     {h.holder.email} · {t(`${h.waitDays} Tage Wartezeit`, `${h.waitDays} days waiting period`)}
@@ -210,7 +224,7 @@ export function EmergencyAccessSettings({ userId, onError }: { userId: string; o
                 </span>
                 <span className="emergency-actions flex flex-wrap gap-fixed-6">
                   {h.status === "invited" && data.enabled && (
-                    <button className="button compact primary" disabled={busy} onClick={() => void act({ action: "emergency.accept", linkId: h.id })}>
+                    <button className="button compact primary" disabled={busy} onClick={() => act({ action: "emergency.accept", linkId: h.id })}>
                       {t("Annehmen", "Accept")}
                     </button>
                   )}
@@ -220,7 +234,7 @@ export function EmergencyAccessSettings({ userId, onError }: { userId: string; o
                     </button>
                   )}
                   {h.status === "requested" && (
-                    <button className="button compact" disabled={busy} onClick={() => void act({ action: "emergency.cancel", linkId: h.id })}>
+                    <button className="button compact" disabled={busy} onClick={() => act({ action: "emergency.cancel", linkId: h.id })}>
                       {t("Anfrage zurückziehen", "Withdraw request")}
                     </button>
                   )}
@@ -229,7 +243,7 @@ export function EmergencyAccessSettings({ userId, onError }: { userId: string; o
                       {t("Inhalte öffnen", "Open content")}
                     </button>
                   )}
-                  <button className="button compact" disabled={busy} onClick={() => void act({ action: "emergency.leave", linkId: h.id })}>
+                  <button className="button compact" disabled={busy} onClick={() => act({ action: "emergency.leave", linkId: h.id })}>
                     {h.status === "invited" ? t("Ablehnen", "Decline") : t("Rolle abgeben", "Give up role")}
                   </button>
                 </span>
@@ -287,31 +301,35 @@ function EmergencyViewer({ link, onClose, onError }: { link: EmergencyHolderView
     [shown, setShown] = useState<Shown | null>(null),
     [loading, setLoading] = useState(false);
   const base = `/api/emergency/${link.id}`;
-  useEffect(() => {
-    void api<EmergencyContent>(`${base}/content`)
-      .then(setContent)
-      .catch((e) => onError((e as Error).message));
-  }, [base]);
+  const loadContent = useCallback((signal: AbortSignal) => api<EmergencyContent>(`${base}/content`, undefined, {}, signal), [base]);
+  useAbortableTask(loadContent, { onSuccess: setContent, onError: (cause) => onError(accountMessage(cause)) });
   const encrypted = useMemo(() => new Set(content?.spaces.filter((s) => s.encrypted).map((s) => s.id) || []), [content]);
   // Encrypted spaces: the keys sealed for me, once I am unlocked.
-  useEffect(() => {
+  const readKeys = useCallback(async (signal: AbortSignal) => {
     if (!encrypted.size || !e2eeState.unlocked || keys) return;
-    void (async () => {
-      try {
-        const opened = await openEmergencyKeys(await api(`${base}/keys`));
-        setKeys(opened);
-        const names = new Map<string, string>();
-        for (const page of content!.pages)
-          if (page.titleCipher && opened.has(page.spaceId))
-            try {
-              names.set(page.id, await e2ee.decryptTitle((v) => opened.get(page.spaceId)!.get(v), page.id, page.titleCipher));
-            } catch {}
-        setTitles(names);
-      } catch (e) {
-        onError((e as Error).message);
-      }
-    })();
-  }, [encrypted.size, e2eeState.unlocked]);
+    const released = await api<Parameters<typeof openEmergencyKeys>[0]>(`${base}/keys`, undefined, {}, signal);
+    if (!signal.aborted) return openEmergencyKeys(released);
+  }, [encrypted.size, e2eeState.unlocked, keys, base]);
+  useAbortableTask(readKeys, {
+    onSuccess: (opened) => { if (opened) setKeys(opened); },
+    onError: (cause) => onError(accountMessage(cause)),
+  });
+  const readTitles = useCallback(async (signal: AbortSignal) => {
+    if (!keys || !content) return;
+    const names = new Map<string, string>();
+    for (const page of content.pages) {
+      if (signal.aborted) return;
+      if (page.titleCipher && keys.has(page.spaceId))
+        try {
+          names.set(page.id, await e2ee.decryptTitle((v) => keys.get(page.spaceId)!.get(v), page.id, page.titleCipher));
+        } catch {}
+    }
+    return names;
+  }, [keys, content]);
+  useAbortableTask(readTitles, {
+    onSuccess: (names) => { if (names) setTitles(names); },
+    onError: (cause) => onError(accountMessage(cause)),
+  });
   const titleOf = (page: EmergencyPage) => titles.get(page.id) || page.title || t("Ohne Titel", "Untitled");
   const open = async (page: EmergencyPage) => {
     setLoading(true);
@@ -322,7 +340,7 @@ function EmergencyViewer({ link, onClose, onError }: { link: EmergencyHolderView
         return;
       }
       const spaceKeys = keys?.get(page.spaceId);
-      if (!spaceKeys) throw new Error(t("Für diesen Bereich fehlt der Schlüssel.", "The key of this space is missing."));
+      if (!spaceKeys) throw new AuthNotice(t("Für diesen Bereich fehlt der Schlüssel.", "The key of this space is missing."));
       const doc = new Y.Doc();
       let after = 0;
       for (;;) {
@@ -331,7 +349,7 @@ function EmergencyViewer({ link, onClose, onError }: { link: EmergencyHolderView
         );
         const decrypt = async (purpose: "update" | "snapshot", version: number, data: string) => {
           const key = spaceKeys.get(version);
-          if (!key) throw new Error(t("Für diesen Bereich fehlt der Schlüssel.", "The key of this space is missing."));
+          if (!key) throw new AuthNotice(t("Für diesen Bereich fehlt der Schlüssel.", "The key of this space is missing."));
           return e2ee.decryptContent(key, e2ee.fromBase64(data), e2ee.contentContext(purpose, page.id, version));
         };
         if (log.snapshot) Y.applyUpdate(doc, await decrypt("snapshot", log.snapshot.version, log.snapshot.data));
@@ -340,9 +358,10 @@ function EmergencyViewer({ link, onClose, onError }: { link: EmergencyHolderView
         if (!log.more) break;
       }
       const title = titleOf(page);
-      setShown({ page, title, markdown: documentMarkdown(yDocToProsemirrorJSON(doc, "default") as JsonNode, title) });
+      const { content } = yDocToProsemirrorJSON(doc, "default");
+      setShown({ page, title, markdown: documentMarkdown({ type: "doc", content }, title) });
     } catch (e) {
-      onError((e as Error).message);
+      onError(accountMessage(e));
     } finally {
       setLoading(false);
     }
@@ -350,10 +369,10 @@ function EmergencyViewer({ link, onClose, onError }: { link: EmergencyHolderView
   const exportSpace = async (spaceId: string, name: string) => {
     try {
       const r = await fetch(`${base}/export?space=${spaceId}`, { cache: "no-store" });
-      if (!r.ok) throw new Error(((await r.json().catch(() => ({}))) as { error?: string }).error || t("Export fehlgeschlagen.", "Export failed."));
+      if (!r.ok) throw new AuthNotice(t("Export fehlgeschlagen.", "Export failed."));
       downloadBlob(`${exportName(name) || "flowplan"}.zip`, await r.blob());
     } catch (e) {
-      onError((e as Error).message);
+      onError(accountMessage(e));
     }
   };
   const depth = (page: EmergencyPage) => {
@@ -377,8 +396,8 @@ function EmergencyViewer({ link, onClose, onError }: { link: EmergencyHolderView
       {!content ? (
         <p role="status">{t("Wird geladen …", "Loading …")}</p>
       ) : (
-        <div className="emergency-viewer [display:grid] gap-fixed-16 min-h-fixed-320">
-          <nav className="emergency-tree [display:grid] [align-content:start] gap-fixed-14 overflow-auto max-h-[65vh]" aria-label={t("Seiten", "Pages")}>
+        <div className="emergency-viewer display-grid gap-fixed-16 min-h-fixed-320">
+          <nav className="emergency-tree display-grid [align-content:start] gap-fixed-14 overflow-auto max-h-[65vh]" aria-label={t("Seiten", "Pages")}>
             {content.spaces.length === 0 && <p>{t("Keine privaten Bereiche.", "No private spaces.")}</p>}
             {content.spaces.map((space) => (
               <section key={space.id}>
@@ -393,7 +412,7 @@ function EmergencyViewer({ link, onClose, onError }: { link: EmergencyHolderView
                     </p>
                   )
                 ) : (
-                  <button className="button compact" onClick={() => void exportSpace(space.id, space.name)}>
+                  <button className="button compact" onClick={() => exportSpace(space.id, space.name)}>
                     <DownloadSimple size={14} aria-hidden /> {t("Als ZIP exportieren", "Export as ZIP")}
                   </button>
                 )}
@@ -407,7 +426,7 @@ function EmergencyViewer({ link, onClose, onError }: { link: EmergencyHolderView
                           className={`emergency-page text-start${shown?.page.id === p.id ? " active" : ""}`}
                           aria-current={shown?.page.id === p.id ? "page" : undefined}
                           disabled={loading || (space.encrypted && !keys)}
-                          onClick={() => void open(p)}
+                          onClick={() => open(p)}
                         >
                           {titleOf(p)}
                         </button>

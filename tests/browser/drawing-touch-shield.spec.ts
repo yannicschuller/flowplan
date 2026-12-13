@@ -1,4 +1,6 @@
+import type { Editor } from "@tiptap/core";
 import { test, expect, type CDPSession, type Page } from "@playwright/test";
+import { createdResult } from "../helpers/created-result";
 
 // The touch shield of a drawing block (#311, modules/notebooks/ui/ink/touch-shield.tsx):
 // on an iPad the hand rests beside the block while the pen draws. Entered by
@@ -32,13 +34,13 @@ async function swipe(cdp: CDPSession, page: Page, x: number, from: number, to: n
 async function setup(page: Page) {
   await page.request.post("/api/auth/demo", { headers: { origin } });
   const boot = await (await page.request.get("/api/bootstrap")).json();
-  const command = async (data: Record<string, unknown>) => {
+  const command = async <Input extends { action: string }>(data: Input) => {
     const response = await page.request.post("/api/command", { headers: { origin }, data });
     if (!response.ok()) throw new Error(await response.text());
     return response.json();
   };
   await command({ action: "profile.onboarded" });
-  const id = (await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title: `Skizzen ${Date.now()}`, kind: "document" })).id as string;
+  const id = createdResult(await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title: `Skizzen ${Date.now()}`, kind: "document" })).id;
   return id;
 }
 
@@ -67,12 +69,19 @@ async function documentWithBlock(page: Page, id: string, typeWith: "touch" | "mo
   await page.keyboard.type("Zeile 0");
   // The rest at once (typing 45 lines is slow on a busy machine).
   await page.evaluate(() => {
-    const editor = (document.querySelector(".ProseMirror") as unknown as { editor: { commands: { insertContent: (content: unknown) => boolean } } }).editor;
+    const root: (Element & { editor?: Editor }) | null = document.querySelector(".ProseMirror");
+    if (!root?.editor) throw new Error("Missing ProseMirror editor");
+    const editor = root.editor;
     editor.commands.insertContent(Array.from({ length: 44 }, (_, i) => ({ type: "paragraph", content: [{ type: "text", text: `Zeile ${i + 1}` }] })));
   });
   await expect(editor.locator("p", { hasText: "Zeile 44" })).toHaveCount(1);
   await page.locator(".main-scroll").evaluate((el) => (el.scrollTop = 0));
-  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+  await page.evaluate(() => {
+    const active: (Element & { blur?(): void }) | null = document.activeElement;
+    if (active === null) return;
+    if (active.blur === undefined) throw new TypeError("Active element cannot blur");
+    return active.blur();
+  });
   return block;
 }
 
@@ -113,9 +122,14 @@ test("touches outside an active drawing block are ignored until Done", async ({ 
   const homeBox = (await home.boundingBox())!;
   const hash = await page.evaluate(() => location.hash);
   await page.evaluate(() => {
-    const w = window as unknown as { __hits: string[] };
-    w.__hits = [];
-    for (const type of ["click", "focusin"]) document.addEventListener(type, (e) => w.__hits.push(`${type}:${(e.target as Element).className}`), true);
+    const w = Object.assign(window, { __hits: new Array<string>() });
+    for (const type of ["click", "focusin"]) {
+      document.addEventListener(type, (e) => {
+        const target = e.target;
+        if (!target) throw new Error("Missing event target");
+        w.__hits.push(`${type}:${target instanceof Element ? target.className : undefined}`);
+      }, true);
+    }
   });
   await page.touchscreen.tap(homeBox.x + homeBox.width / 2, homeBox.y + homeBox.height / 2);
   const sidebar = (await page.locator(".sidebar .sidebar-scroll").boundingBox())!;
@@ -123,7 +137,11 @@ test("touches outside an active drawing block are ignored until Done", async ({ 
   await page.waitForTimeout(300);
   expect(await page.evaluate(() => location.hash)).toBe(hash);
   await expect(block).toHaveClass(/is-active/);
-  const hits = await page.evaluate(() => (window as unknown as { __hits: string[] }).__hits);
+  const hits = await page.evaluate(() => {
+    const w: Window & { __hits?: string[] } = window;
+    if (w.__hits === undefined) throw new Error("Missing __hits");
+    return w.__hits;
+  });
   expect(hits.filter((h) => !h.includes("ink-shield-panel"))).toEqual([]);
 
   // A swipe outside the block (below it, and on the sidebar) does not scroll the document.
@@ -217,12 +235,13 @@ test("touches outside an active drawing block are ignored until Done", async ({ 
 // cannot run here – these are the conditions behind them.
 const textState = (page: Page) =>
   page.evaluate(() => {
-    const active = document.activeElement as HTMLElement | null;
-    const editor = document.querySelector(".ProseMirror") as HTMLElement;
+    const active = document.activeElement;
+    const editor = document.querySelector(".ProseMirror");
+    if (!editor) throw new Error("Missing ProseMirror editor");
     const selection = window.getSelection();
     return {
       inEditor: !!active && editor.contains(active),
-      editable: !!active?.isContentEditable,
+      editable: !!active && "isContentEditable" in active && !!active.isContentEditable,
       caretInText: !!selection?.rangeCount && editor.contains(selection.anchorNode),
       editorEditable: editor.getAttribute("contenteditable"),
       inputmode: [...document.querySelectorAll("[inputmode='none']")].length,
@@ -341,9 +360,9 @@ test("a new drawing block starts drawing without a caret in the text; afterwards
   await expect(shield).toBeAttached();
   // (As a collaborator's change or undo would: not through the block's own UI.)
   await page.evaluate(() => {
-    type Node = { type: { name: string }; nodeSize: number };
-    type View = { state: { doc: { descendants: (f: (n: Node, pos: number) => void) => void }; tr: { delete: (a: number, b: number) => unknown } }; dispatch: (tr: unknown) => void };
-    const { view } = (document.querySelector(".ProseMirror") as unknown as { editor: { view: View } }).editor;
+    const root: (Element & { editor?: Editor }) | null = document.querySelector(".ProseMirror");
+    if (!root?.editor) throw new Error("Missing ProseMirror editor");
+    const { view } = root.editor;
     let found: [number, number] | null = null;
     view.state.doc.descendants((node, pos) => {
       if (node.type.name === "drawBlock") found = [pos, pos + node.nodeSize];
@@ -453,8 +472,7 @@ test("the hovering pen: controls light up, a dot shows where it draws, a pen tap
       const touch = new Touch({ identifier: 3, target: el, clientX: box.left + 5, clientY: box.top + 5 });
       Object.defineProperty(touch, "touchType", { value: "stylus" });
       const event = new TouchEvent("touchstart", { bubbles: true, cancelable: true, touches: [touch], targetTouches: [touch], changedTouches: [touch] });
-      const w = window as unknown as { __clicks: number };
-      w.__clicks = 0;
+      const w = Object.assign(window, { __clicks: 0 });
       el.addEventListener("click", () => w.__clicks++);
       el.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, cancelable: true, pointerType: "pen", buttons: 1, clientX: box.left + 5, clientY: box.top + 5 }));
       el.dispatchEvent(event);
@@ -465,7 +483,10 @@ test("the hovering pen: controls light up, a dot shows where it draws, a pen tap
   expect(await touchOn(page, ".ink-block-paper select")).toBe(false);
   await pointer(page, done, "pointerup", { pointerType: "pen", dx: 5, dy: 5 });
   await expect(block).not.toHaveClass(/is-active/);
-  expect(await page.evaluate(() => (window as unknown as { __clicks: number }).__clicks)).toBe(1);
+  expect(await page.evaluate(() => {
+    const w: Window & { __clicks?: number } = window;
+    return w.__clicks;
+  })).toBe(1);
   await expect(page.locator(".ink-shield")).toHaveCount(0);
   expect(errors).toEqual([]);
 });
@@ -515,8 +536,9 @@ test("mouse users are not shielded: a click outside leaves drawing and does its 
 // of the others (empty paragraphs left out).
 const blockOrder = (page: Page) =>
   page.evaluate(() => {
-    type Doc = { forEach: (f: (n: { type: { name: string }; textContent: string }) => void) => void };
-    const { state } = (document.querySelector(".ProseMirror") as unknown as { editor: { state: { doc: Doc } } }).editor;
+    const root: (Element & { editor?: Editor }) | null = document.querySelector(".ProseMirror");
+    if (!root?.editor) throw new Error("Missing ProseMirror editor");
+    const { state } = root.editor;
     const out: string[] = [];
     state.doc.forEach((n) => out.push(n.type.name === "drawBlock" ? "ink" : n.textContent));
     return out.filter(Boolean);
@@ -549,7 +571,12 @@ async function sandwich(page: Page, press: "tap" | "click") {
   await expect(block).not.toHaveClass(/is-active/);
   await page.keyboard.type("Unten");
   await expect.poll(() => blockOrder(page)).toEqual(["Oben", "ink", "Unten"]);
-  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+  await page.evaluate(() => {
+    const active: (Element & { blur?(): void }) | null = document.activeElement;
+    if (active === null) return;
+    if (active.blur === undefined) throw new TypeError("Active element cannot blur");
+    return active.blur();
+  });
   return { id, block };
 }
 

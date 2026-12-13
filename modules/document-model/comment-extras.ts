@@ -43,7 +43,7 @@ import {
   type CommentAttachment,
   type CommentNode,
 } from "./comment-content";
-import type { Field, Identity, Page } from "@/modules/shared/types";
+import type { Field, Identity, Page, Row } from "@/modules/shared/types";
 
 type Target = { title: string } | null;
 
@@ -86,7 +86,7 @@ export function mentionReader(user: Identity, workspaceId: string) {
         .limit(1);
       if (row) {
         if (!resolvers.has(pageId)) resolvers.set(pageId, await rowRoleResolver(user, found));
-        if (resolvers.get(pageId)!(row as never)) target = { title: await recordTitle(pageId, row.cells) };
+        if (resolvers.get(pageId)!(row)) target = { title: await recordTitle(pageId, row.cells) };
       }
     }
     targets.set(key, target);
@@ -96,12 +96,13 @@ export function mentionReader(user: Identity, workspaceId: string) {
 // A record's title: its first property everybody may read (as the search).
 async function recordTitle(pageId: string, cells: string) {
   const [stored] = await orm.select({ fields: databasesTable.fields }).from(databasesTable).where(eq(databasesTable.page_id, pageId)).limit(1);
-  const fields = (stored ? JSON.parse(stored.fields) : []) as Field[];
+  const fields: Field[] = stored ? JSON.parse(stored.fields) : [];
   const hidden = publicHiddenFieldIds(fields);
   const first = fields.find((f) => !hidden.has(f.id));
   if (!first) return "";
   try {
-    return cellText((JSON.parse(cells) as Record<string, unknown>)[first.id]).slice(0, 200);
+    const values: Row["cells"] = JSON.parse(cells);
+    return cellText(values[first.id]).slice(0, 200);
   } catch {
     return "";
   }
@@ -157,15 +158,17 @@ export async function commentContentInput(
       const target = await read(pageId, rowId);
       if (!target && !earlier.has(key))
         throw new HttpError(400, "Eine erwähnte Seite ist nicht verfügbar. Bitte entferne die Erwähnung.");
-      return { type: "pageMention", attrs: { pageId, ...(rowId ? { rowId } : {}), label: (target ? target.title : earlier.get(key)) || "" } };
+      return { type: "pageMention", attrs: { pageId, ...(!!rowId && { rowId }), label: (target ? target.title : earlier.get(key)) || "" } };
     }
     if (n.type !== "doc") return n;
-    const { attachments: _files, previews, ...rest } = n.attrs || {};
-    void _files;
-    const kept = (previews || []).filter((p) => links.has(p.url));
-    const attrs = { ...rest, ...(attachments.length ? { attachments } : {}), ...(kept.length ? { previews: kept } : {}) };
-    const { attrs: _old, ...node } = n;
-    void _old;
+    const attrs = { ...n.attrs };
+    const kept = (attrs.previews || []).filter((p) => links.has(p.url));
+    delete attrs.attachments;
+    delete attrs.previews;
+    if (attachments.length) attrs.attachments = attachments;
+    if (kept.length) attrs.previews = kept;
+    const node = { ...n };
+    delete node.attrs;
     return Object.keys(attrs).length ? { ...node, attrs } : node;
   });
   return stored;
@@ -188,7 +191,7 @@ export function commentPresenter(user: Identity, workspaceId: string) {
         const target = await read(pageId, rowId);
         return {
           type: "pageMention",
-          attrs: target ? { pageId, ...(rowId ? { rowId } : {}), label: target.title } : { pageId, ...(rowId ? { rowId } : {}), label: "", noAccess: true },
+          attrs: target ? { pageId, ...(!!rowId && { rowId }), label: target.title } : { pageId, ...(!!rowId && { rowId }), label: "", noAccess: true },
         };
       }
       if (n.type !== "doc" || !n.attrs?.attachments?.length) return n;
@@ -271,12 +274,16 @@ export async function importedContent(
     const attachments = mapSrc
       ? n.attrs.attachments.flatMap((a) => {
           const src = mapSrc(a.src);
-          return src && attachmentFileId(src) ? [{ ...a, src, missing: undefined }] : [];
+          return src && attachmentFileId(src) ? [{ ...a, src }] : [];
         })
       : n.attrs.attachments;
-    const { attachments: _old, ...rest } = n.attrs;
-    void _old;
-    const attrs = { ...rest, ...(attachments.length ? { attachments: attachments.map(({ missing: _m, ...a }) => (void _m, a)) } : {}) };
+    const attrs = { ...n.attrs };
+    delete attrs.attachments;
+    if (attachments.length) attrs.attachments = attachments.map((attachment) => {
+      const copy = { ...attachment };
+      delete copy.missing;
+      return copy;
+    });
     return Object.keys(attrs).length ? { ...n, attrs } : { type: n.type, content: n.content };
   });
 }

@@ -20,6 +20,7 @@
 // Delete removes, Esc lets go, a double-click or double-tap edits a text in
 // its own colour and size. Tab goes from marking to marking. Each change is
 // one undo step.
+import { documentError, useDocumentScope } from "./document-action";
 import { useKeyboardHints } from "@/modules/ui/keyboard-hints";
 import { Fragment, useCallback, useEffect, useId, useRef, useState } from "react";
 import {
@@ -100,35 +101,35 @@ type Gesture =
   | { kind: "pan"; id: number; from: XY; view: FrameView; moved: boolean; onImage?: boolean };
 
 // Draws the markings; `unit` is the line width of size 1 in image pixels.
-function drawShapes(ctx: CanvasRenderingContext2D, shapes: Shape[], unit: number) {
-  for (const shape of shapes) {
+function drawMarks(ctx: CanvasRenderingContext2D, marks: Shape[], unit: number) {
+  for (const mark of marks) {
     ctx.save();
-    ctx.strokeStyle = shape.color;
-    ctx.fillStyle = shape.color;
+    ctx.strokeStyle = mark.color;
+    ctx.fillStyle = mark.color;
     ctx.lineCap = "round";
     ctx.lineJoin = "round";
-    const width = shape.width * unit;
-    if (shape.type === "pen" || shape.type === "marker") {
-      if (shape.type === "marker") {
+    const width = mark.width * unit;
+    if (mark.type === "pen" || mark.type === "marker") {
+      if (mark.type === "marker") {
         ctx.globalAlpha = 0.35;
         ctx.lineWidth = width * 5;
       } else ctx.lineWidth = width;
       ctx.beginPath();
-      shape.points.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
-      if (shape.points.length === 1) ctx.lineTo(shape.points[0][0] + 0.1, shape.points[0][1]);
+      mark.points.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+      if (mark.points.length === 1) ctx.lineTo(mark.points[0][0] + 0.1, mark.points[0][1]);
       ctx.stroke();
-    } else if (shape.type === "rect" || shape.type === "ellipse") {
+    } else if (mark.type === "rect" || mark.type === "ellipse") {
       ctx.lineWidth = width;
-      const [x1, y1] = shape.from,
-        [x2, y2] = shape.to;
+      const [x1, y1] = mark.from,
+        [x2, y2] = mark.to;
       ctx.beginPath();
-      if (shape.type === "rect") ctx.rect(Math.min(x1, x2), Math.min(y1, y2), Math.abs(x2 - x1), Math.abs(y2 - y1));
+      if (mark.type === "rect") ctx.rect(Math.min(x1, x2), Math.min(y1, y2), Math.abs(x2 - x1), Math.abs(y2 - y1));
       else ctx.ellipse((x1 + x2) / 2, (y1 + y2) / 2, Math.abs(x2 - x1) / 2, Math.abs(y2 - y1) / 2, 0, 0, Math.PI * 2);
       ctx.stroke();
-    } else if (shape.type === "arrow") {
+    } else if (mark.type === "arrow") {
       ctx.lineWidth = width;
-      const [x1, y1] = shape.from,
-        [x2, y2] = shape.to;
+      const [x1, y1] = mark.from,
+        [x2, y2] = mark.to;
       const angle = Math.atan2(y2 - y1, x2 - x1);
       const head = Math.max(10 * unit, width * 4);
       ctx.beginPath();
@@ -141,15 +142,15 @@ function drawShapes(ctx: CanvasRenderingContext2D, shapes: Shape[], unit: number
       ctx.lineTo(x2 - head * Math.cos(angle + 0.45), y2 - head * Math.sin(angle + 0.45));
       ctx.closePath();
       ctx.fill();
-    } else if (shape.type === "text") {
-      const size = textSize(shape, unit);
+    } else if (mark.type === "text") {
+      const size = textSize(mark, unit);
       ctx.font = TEXT_FONT(size);
       ctx.textBaseline = "top";
       // A light outline keeps the text readable on any photo.
       ctx.lineWidth = Math.max(2, size / 8);
-      ctx.strokeStyle = shape.color === "#ffffff" ? "rgba(0,0,0,.6)" : "rgba(255,255,255,.85)";
-      ctx.strokeText(shape.text, shape.at[0], shape.at[1]);
-      ctx.fillText(shape.text, shape.at[0], shape.at[1]);
+      ctx.strokeStyle = mark.color === "#ffffff" ? "rgba(0,0,0,.6)" : "rgba(255,255,255,.85)";
+      ctx.strokeText(mark.text, mark.at[0], mark.at[1]);
+      ctx.fillText(mark.text, mark.at[0], mark.at[1]);
     }
     ctx.restore();
   }
@@ -173,7 +174,11 @@ type Drag = {
   handle: boolean;
 };
 
-export function ImageAnnotator({
+export function ImageAnnotator(props: Parameters<typeof ImageForm>[0]) {
+  return <ImageForm key={JSON.stringify([props.src, props.original])} {...props} />;
+}
+
+function ImageForm({
   src,
   original,
   annotations,
@@ -190,6 +195,7 @@ export function ImageAnnotator({
   const keyHints = useKeyboardHints();
   // Markings are drawn on the original; an image without one is its own.
   const base = original || src;
+  const currentImage = useDocumentScope(base);
   const canvas = useRef<HTMLCanvasElement>(null);
   const image = useRef<HTMLImageElement | null>(null);
   const [ready, setReady] = useState(false),
@@ -204,8 +210,8 @@ export function ImageAnnotator({
     [selected, setSelected] = useState<number | null>(null),
     [busy, setBusy] = useState(false),
     [error, setError] = useState("");
-  const shapes = history.shapes;
-  const current = selected !== null && selected < shapes.length ? selected : null;
+  const marks = history.shapes;
+  const current = selected !== null && selected < marks.length ? selected : null;
   // How the image fits the dialog, and the zoom and pan inside that frame.
   const [layout, setLayout] = useState<Layout>({ fit: 1, width: 0, height: 0 });
   const [view, setView] = useState<FrameView>(FRAME_VIEW);
@@ -317,9 +323,9 @@ export function ImageAnnotator({
     const k = pixelScale(view, layout.fit) * ratio;
     ctx.setTransform(k, 0, 0, k, view.pan.x * ratio, view.pan.y * ratio);
     ctx.drawImage(img, 0, 0);
-    const shown = editing === null ? shapes : shapes.filter((_, i) => i !== editing);
-    drawShapes(ctx, draft ? [...shown, draft] : shown, unit);
-  }, [ready, layout, view, shapes, draft, unit, editing]);
+    const shown = editing === null ? marks : marks.filter((_, i) => i !== editing);
+    drawMarks(ctx, draft ? [...shown, draft] : shown, unit);
+  }, [ready, layout, view, marks, draft, unit, editing]);
 
   const size = () => ({ width: layoutRef.current.width, height: layoutRef.current.height });
   // A point of the screen on the canvas (CSS pixels from its top left).
@@ -334,9 +340,9 @@ export function ImageAnnotator({
   const point = (event: React.PointerEvent): Point => toImage(event.clientX, event.clientY);
   // Image pixels per screen pixel now.
   const screenPixel = () => 1 / (pixelScale(viewRef.current, layoutRef.current.fit) || 1);
-  const add = (shape: Shape) => setHistory((h) => recordChange(h, [...h.shapes, shape].slice(-MAX_SHAPES)));
+  const add = (mark: Shape) => setHistory((h) => recordChange(h, [...h.shapes, mark].slice(-MAX_SHAPES)));
   // The marking under a point, as a tap or click picks it.
-  const pickAt = (p: Point, pointerType: string) => markAt(shapes, p, (pointerType === "mouse" ? PICK.mouse : PICK.touch) * screenPixel(), unit, measure);
+  const pickAt = (p: Point, pointerType: string) => markAt(marks, p, (pointerType === "mouse" ? PICK.mouse : PICK.touch) * screenPixel(), unit, measure);
 
   // Ends the text being typed: a new text is added, a text edited again
   // keeps its colour and size (only its words change; emptied, it goes).
@@ -349,17 +355,17 @@ export function ImageAnnotator({
     if (now.index !== null) {
       const index = now.index;
       setHistory((h) => {
-        const shape = h.shapes[index];
-        if (shape?.type !== "text") return h;
+        const mark = h.shapes[index];
+        if (mark?.type !== "text") return h;
         if (!text) return recordChange(h, h.shapes.filter((_, i) => i !== index));
-        return shape.text === text ? h : recordChange(h, replaced(h.shapes, index, { ...shape, text }));
+        return mark.text === text ? h : recordChange(h, replaced(h.shapes, index, { ...mark, text }));
       });
       setSelected(text ? index : null);
       return;
     }
     if (!text) return;
     add({ type: "text", color, width, at: now.at, text });
-    if (select) setSelected(Math.min(shapes.length, MAX_SHAPES - 1));
+    if (select) setSelected(Math.min(marks.length, MAX_SHAPES - 1));
   }
   // Esc while typing: a new text is dropped, an edited one stays as it was.
   function cancelText() {
@@ -368,11 +374,11 @@ export function ImageAnnotator({
     if (now?.index !== null && now?.index !== undefined) setSelected(now.index);
   }
   function editText(index: number) {
-    const shape = shapes[index];
-    if (shape?.type !== "text") return;
+    const mark = marks[index];
+    if (mark?.type !== "text") return;
     commitText();
     setSelected(index);
-    setTyping({ at: shape.at, text: shape.text, index });
+    setTyping({ at: mark.at, text: mark.text, index });
   }
   function choose(next: Tool) {
     commitText();
@@ -396,7 +402,7 @@ export function ImageAnnotator({
   function erase(points: Point[]) {
     const tolerance = 8 * screenPixel();
     setHistory((h) => {
-      const kept = h.shapes.filter((shape) => !points.some((p) => shapeHit(shape, p, tolerance + halfLine(shape, unit), unit, measure)));
+      const kept = h.shapes.filter((mark) => !points.some((p) => shapeHit(mark, p, tolerance + halfLine(mark, unit), unit, measure)));
       return kept.length === h.shapes.length ? h : { ...h, shapes: kept };
     });
   }
@@ -414,17 +420,17 @@ export function ImageAnnotator({
   // The selected marking (or a handle of its frame) follows the pointer;
   // the drag is one undo step.
   function beginDrag(kind: Drag["kind"], index: number, event: React.PointerEvent, handle: boolean) {
-    const shape = shapes[index];
-    if (!shape) return;
+    const initialMark = marks[index];
+    if (!initialMark) return;
     drag.current = {
       kind,
       pointer: event.pointerId,
       index,
       start: point(event),
       screen: local(event.clientX, event.clientY),
-      shape,
-      box: shapeBounds(shape, unit, measure),
-      before: shapes,
+      shape: initialMark,
+      box: shapeBounds(initialMark, unit, measure),
+      before: marks,
       moved: false,
       handle,
     };
@@ -459,13 +465,13 @@ export function ImageAnnotator({
     const now = Date.now(),
       last = lastTap.current;
     lastTap.current = { index, time: now };
-    if (last && last.index === index && now - last.time < DOUBLE_TAP && shapes[index]?.type === "text") {
+    if (last && last.index === index && now - last.time < DOUBLE_TAP && marks[index]?.type === "text") {
       lastTap.current = null;
       editText(index);
     }
   }
   // Does a tap or click with this tool pick the marking (or place text)?
-  const picks = (index: number | null) => index !== null && (tool === "select" || (tool === "text" && shapes[index]?.type === "text"));
+  const picks = (index: number | null) => index !== null && (tool === "select" || (tool === "text" && marks[index]?.type === "text"));
   // A finger that only pans (pen-only drawing) taps: it selects a marking
   // with the select or text tool, or places text.
   function fingerTap(event: React.PointerEvent) {
@@ -494,9 +500,9 @@ export function ImageAnnotator({
     const together = inARow && !!last && last.index === index && now - last.time < 1000;
     nudging.current = inARow ? { index, time: now } : null;
     setHistory((h) => {
-      const shape = h.shapes[index];
-      if (!shape) return h;
-      const next = replaced(h.shapes, index, change(shape));
+      const selectedMark = h.shapes[index];
+      if (!selectedMark) return h;
+      const next = replaced(h.shapes, index, change(selectedMark));
       return together ? { ...h, shapes: next } : recordChange(h, next);
     });
   }
@@ -516,18 +522,18 @@ export function ImageAnnotator({
   // A colour or line width picked while a marking is selected changes it too.
   function pickColor(next: string) {
     setColor(next);
-    if (current !== null && shapes[current].color !== next) changeSelected((shape) => ({ ...shape, color: next }));
+    if (current !== null && marks[current].color !== next) changeSelected((mark) => ({ ...mark, color: next }));
   }
   function pickWidth(next: number) {
     setWidth(next);
-    if (current === null || shapes[current].width === next) return;
-    changeSelected((shape) => {
+    if (current === null || marks[current].width === next) return;
+    changeSelected((mark) => {
       // A resized text keeps its proportion to the line width.
-      if (shape.type === "text" && shape.size) {
-        const size = Math.min(TEXT_SIZE_LIMITS.max, Math.max(TEXT_SIZE_LIMITS.min, (shape.size * (1 + next / 2)) / (1 + shape.width / 2)));
-        return { ...shape, width: next, size: Math.round(size * 100) / 100 };
+      if (mark.type === "text" && mark.size) {
+        const size = Math.min(TEXT_SIZE_LIMITS.max, Math.max(TEXT_SIZE_LIMITS.min, (mark.size * (1 + next / 2)) / (1 + mark.width / 2)));
+        return { ...mark, width: next, size: Math.round(size * 100) / 100 };
       }
-      return { ...shape, width: next };
+      return { ...mark, width: next };
     });
   }
   // Two fingers: from now on they zoom and pan.
@@ -584,7 +590,7 @@ export function ImageAnnotator({
       active.current = event.pointerId;
       activePen.current = event.pointerType === "pen";
       erasing.current = true;
-      eraseBefore.current = shapes;
+      eraseBefore.current = marks;
       erase([p]);
       return;
     }
@@ -723,7 +729,7 @@ export function ImageAnnotator({
     if (!by || event.metaKey || event.ctrlKey || event.altKey) return;
     event.preventDefault();
     event.stopPropagation();
-    changeSelected((shape) => resizedShape(shape, shapeBounds(shape, unit, measure), by.dx, by.dy, unit), true);
+    changeSelected((mark) => resizedShape(mark, shapeBounds(mark, unit, measure), by.dx, by.dy, unit), true);
   }
   // Zooming with the wheel, a trackpad and Safari's gesture events.
   useEffect(() => {
@@ -830,7 +836,7 @@ export function ImageAnnotator({
         const by = arrow(event);
         if (by) {
           event.preventDefault();
-          changeSelected((shape) => movedShape(shape, by.dx, by.dy), true);
+          changeSelected((mark) => movedShape(mark, by.dx, by.dy), true);
           return;
         }
         if (event.key === "Delete" || event.key === "Backspace") {
@@ -881,15 +887,23 @@ export function ImageAnnotator({
       out.height = img.naturalHeight;
       const ctx = out.getContext("2d")!;
       ctx.drawImage(img, 0, 0);
-      drawShapes(ctx, shapes, unit);
+      drawMarks(ctx, marks, unit);
       // Photos stay JPEG (small), everything else PNG (sharp edges).
       const type = /\.(jpe?g|webp|heic)(\?|$)/i.test(base) ? "image/jpeg" : "image/png";
       const blob = await new Promise<Blob | null>((resolve) => out.toBlob(resolve, type, 0.9));
-      if (!blob) throw new Error(t("Das Bild konnte nicht gespeichert werden.", "The image could not be saved."));
-      await onSave({ blob, shapes: shapes.length ? JSON.stringify(shapes) : "", original: base });
-      onClose();
+      if (!blob) {
+        setError(t("Das Bild konnte nicht gespeichert werden.", "The image could not be saved."));
+        return;
+      }
+      if (!currentImage()) return;
+      await onSave({ blob, shapes: marks.length ? JSON.stringify(marks) : "", original: base });
+      if (currentImage()) onClose();
     } catch (e) {
-      setError((e as Error).message);
+      if (!currentImage()) return;
+      const changed = t("Das Bild wurde inzwischen geändert. Bitte erneut öffnen.", "The image was changed in the meantime. Please open it again.");
+      const refused = t("Die Anmerkungen konnten nicht gespeichert werden.", "The annotations could not be saved.");
+      setError(e instanceof Error && (e.message === changed || e.message === refused) ? e.message : documentError(e, src, base));
+    } finally {
       setBusy(false);
     }
   }
@@ -899,9 +913,9 @@ export function ImageAnnotator({
   const scale = pixelScale(view, layout.fit);
   // Where the text being typed sits on the canvas (it follows the view), in
   // the size it is drawn in.
-  const typingShape = typing?.index !== null && typing?.index !== undefined ? shapes[typing.index] : null;
+  const editedMark = typing?.index !== null && typing?.index !== undefined ? marks[typing.index] : null;
   const typingLook =
-    typingShape?.type === "text" ? { color: typingShape.color, size: textSize(typingShape, unit) } : { color, size: textSize({ type: "text", color, width, at: [0, 0], text: "" }, unit) };
+    editedMark?.type === "text" ? { color: editedMark.color, size: textSize(editedMark, unit) } : { color, size: textSize({ type: "text", color, width, at: [0, 0], text: "" }, unit) };
   const textStyle = (at: Point): React.CSSProperties => {
     const p = imageToScreen(view, layout.fit, { x: at[0], y: at[1] });
     const fontSize = Math.max(8, typingLook.size * scale);
@@ -929,14 +943,14 @@ export function ImageAnnotator({
     ["text", t("Text", "Text"), <TextT key="t" size={18} />],
     ["eraser", t("Radierer", "Eraser"), <Eraser key="x" size={18} />],
   ];
-  const kindName = (shape: Shape) =>
-    shape.type === "text" ? t(`Text „${shape.text}“`, `Text “${shape.text}”`) : (tools.find(([id]) => id === shape.type)?.[1] ?? shape.type);
+  const kindName = (mark: Shape) =>
+    mark.type === "text" ? t(`Text „${mark.text}“`, `Text “${mark.text}”`) : (tools.find(([id]) => id === mark.type)?.[1] ?? mark.type);
   // The frame of the selected marking and its handles.
   function frame(index: number) {
-    const shape = shapes[index];
-    const box = shapeBounds(shape, unit, measure);
+    const mark = marks[index];
+    const box = shapeBounds(mark, unit, measure);
     const on = boxOnScreen(view, layout.fit, box);
-    const pad = halfLine(shape, unit) * scale + 4;
+    const pad = halfLine(mark, unit) * scale + 4;
     const w = Math.max(FRAME_MIN, on.width + pad * 2),
       h = Math.max(FRAME_MIN, on.height + pad * 2);
     const outline = { left: on.left + on.width / 2 - w / 2, top: on.top + on.height / 2 - h / 2, width: w, height: h };
@@ -947,7 +961,7 @@ export function ImageAnnotator({
     const moveRight = outline.left < MOVE_ROOM && right + MOVE_ROOM <= layout.width;
     return (
       <>
-        <div className="annotator-frame absolute [box-shadow:0_0_0_theme(--spacing-fixed-1)_rgba(255,_255,_255,_0.7)] pointer-events-none" aria-hidden="true" style={within(outline)} />
+        <div className="annotator-frame absolute [box-shadow:theme(--annotator-frame-shadow)] pointer-events-none" aria-hidden="true" style={within(outline)} />
         <button
           type="button"
           className="annotator-handle annotator-handle-move"
@@ -959,11 +973,11 @@ export function ImageAnnotator({
         >
           <ArrowsOutCardinal size={16} weight="bold" aria-hidden="true" />
         </button>
-        {resizable(shape) && (
+        {resizable(mark) && (
           <button
             type="button"
             className="annotator-handle annotator-handle-size"
-            aria-label={shape.type === "text" ? t("Textgröße ändern (Pfeiltasten)", "Resize text (arrow keys)") : t("Größe ändern (Pfeiltasten)", "Resize (arrow keys)")}
+            aria-label={mark.type === "text" ? t("Textgröße ändern (Pfeiltasten)", "Resize text (arrow keys)") : t("Größe ändern (Pfeiltasten)", "Resize (arrow keys)")}
             title={t("Größe ändern", "Resize")}
             style={{ left: clampX(right, 16), top: clampY(bottom, 16) }}
             onKeyDown={resizeKey}
@@ -992,7 +1006,7 @@ export function ImageAnnotator({
   }
   return (
     <Modal open wide title={t("Bild markieren", "Mark up image")} onClose={onClose} onEscapeKeyDown={escape}>
-      <div className="annotator">
+      <div className="annotator" inert={busy}>
         <div className="annotator-tools" role="toolbar" aria-label={t("Werkzeuge", "Tools")}>
           <div role="radiogroup" aria-label={t("Werkzeug", "Tool")}>
             {tools.map(([id, label, icon]) => (
@@ -1050,7 +1064,7 @@ export function ImageAnnotator({
               type="button"
               aria-label={t("Alle Markierungen entfernen", "Remove all markings")}
               title={t("Alle Markierungen entfernen", "Remove all markings")}
-              disabled={!shapes.length}
+              disabled={!marks.length}
               onClick={clearAll}
             >
               <Trash size={18} />
@@ -1089,7 +1103,7 @@ export function ImageAnnotator({
             </button>
           </div>
         </div>
-        <div ref={stage} className="annotator-stage [display:grid] place-items-center p-fixed-8 rounded-[theme(--spacing-fixed-10)] [background:var(--surface)] overflow-auto touch-none overscroll-contain [user-select:none]" onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp}>
+        <div ref={stage} className="annotator-stage display-grid place-items-center p-fixed-8 rounded-[theme(--spacing-fixed-10)] [background:var(--surface)] overflow-auto touch-none overscroll-contain [user-select:none]" onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp}>
           {failed ? (
             <p role="alert" className="field-error">
               {t("Das Bild konnte nicht geladen werden.", "The image could not be loaded.")}
@@ -1106,7 +1120,7 @@ export function ImageAnnotator({
                   from one to the next, focus selects it); the pointer picks
                   markings on the canvas. */}
               {layout.width > 0 &&
-                shapes.map((shape, i) =>
+                marks.map((mark, i) =>
                   i === editing ? null : (
                     <Fragment key={i}>
                       <button
@@ -1116,16 +1130,16 @@ export function ImageAnnotator({
                           else markButtons.current.delete(i);
                         }}
                         className="annotator-mark absolute p-[0] pointer-events-none"
-                        aria-label={t(`${kindName(shape)} (Markierung ${i + 1} von ${shapes.length})`, `${kindName(shape)} (marking ${i + 1} of ${shapes.length})`)}
+                        aria-label={t(`${kindName(mark)} (Markierung ${i + 1} von ${marks.length})`, `${kindName(mark)} (marking ${i + 1} of ${marks.length})`)}
                         aria-pressed={current === i}
                         aria-describedby={keysHint}
-                        style={within(boxOnScreen(view, layout.fit, shapeBounds(shape, unit, measure)))}
+                        style={within(boxOnScreen(view, layout.fit, shapeBounds(mark, unit, measure)))}
                         onFocus={() => {
                           if (current !== i) setSelected(i);
                         }}
                         onClick={() => {
                           setSelected(i);
-                          if (shape.type === "text") editText(i);
+                          if (mark.type === "text") editText(i);
                         }}
                       />
                       {current === i && frame(i)}
@@ -1166,7 +1180,7 @@ export function ImageAnnotator({
           <button type="button" className="button" onClick={onClose}>
             {t("Abbrechen", "Cancel")}
           </button>
-          <button type="button" className="button primary" disabled={!ready || busy} onClick={() => void save()}>
+          <button type="button" className="button primary" disabled={!ready || busy} onClick={save}>
             {busy ? t("Wird gespeichert …", "Saving …") : t("Speichern", "Save")}
           </button>
         </div>

@@ -45,10 +45,10 @@ export async function requireProtectedMovable(user: Identity, pageIds: string[],
   let marked = false;
   for (let i = 0; i < pageIds.length; i += 500) {
     const part = pageIds.slice(i, i + 500);
-    const spaces = (await orm.selectDistinct({ space_id: pagesTable.space_id }).from(pagesTable).where(and(inArray(pagesTable.id, part), protectedPages()))) as { space_id: string }[];
+    const spaces = await orm.selectDistinct({ space_id: pagesTable.space_id }).from(pagesTable).where(and(inArray(pagesTable.id, part), protectedPages()));
     for (const page of spaces) {
       marked = true;
-      if (!(await spaceUnlocked(user, page.space_id))) throw new HttpError(423, user.apiScope ? PROTECTED_TOKEN : PROTECTED_LOCKED);
+      if (page.space_id === null || !(await spaceUnlocked(user, page.space_id))) throw new HttpError(423, user.apiScope ? PROTECTED_TOKEN : PROTECTED_LOCKED);
     }
   }
   if (marked) await requireProtectionIn(pageIds, spaceId);

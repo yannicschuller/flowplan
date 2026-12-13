@@ -11,6 +11,7 @@ import { existsSync, mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { randomUUID } from "node:crypto";
+import { createdResult } from "./helpers/created-result";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-study-templates-"));
 const setup = await import("./helpers/workflow-setup");
@@ -38,17 +39,17 @@ const zone = "Europe/Berlin";
 const other = await user("deck-owner");
 const target = await createWorkspace(other.id, "Ziel");
 const targetSpace = (await bootstrap(other, target)).spaces[0].id;
-const queue = async (pageId: string, viewId?: string, who = owner) => await setup.act({ action: "study.queue", pageId, zone, limit: 50, ...(viewId ? { viewId } : {}) }, who);
+const queue = async (pageId: string, viewId?: string, who = owner) => await setup.act({ action: "study.queue", pageId, zone, limit: 50, ...(!!viewId && { viewId }) }, who);
 const settingsOf = async (pageId: string) => JSON.parse((await one<{ settings: string }>("SELECT settings FROM databases WHERE page_id=?", pageId))!.settings || "{}");
 const starter = async (key: string, who = owner, workspaceId = wid, spaceId = space) =>
-  (await act({ action: "page.create", workspaceId, spaceId, kind: "database", title: "", starterTemplate: key }, who)).id as string;
+  createdResult(await act({ action: "page.create", workspaceId, spaceId, kind: "database", title: "", starterTemplate: key }, who)).id;
 
 test("Lernkarten-Datenbank: one example of every card type in both languages, the picture comes with Flowplan", async () => {
   for (const catalog of [templateCatalog, templateCatalogEn]) {
     const t = catalog.flashcards;
     const settings = studySettingsSchema.parse(t.settings!.study);
     const types = (t.rows || []).map((r) => recordType(settings, r.cells));
-    for (const type of ["basic", "cloze", "typed", "choice", "occlusion"]) assert.ok(types.includes(type as never), `${t.name}: ${type}`);
+    for (const type of ["basic", "cloze", "typed", "choice", "occlusion"] as const) assert.ok(types.includes(type), `${t.name}: ${type}`);
     const pictured = t.rows!.find((r) => recordType(settings, r.cells) === "occlusion")!;
     const src = /src="([^"]+)"/.exec(pictured.content || "")![1];
     assert.ok(existsSync(join(process.cwd(), "public", src)), `${src} is in public/`);
@@ -121,7 +122,7 @@ test("a deck saved as a template, exported, packaged and applied: mapping, study
   await run("UPDATE databases SET settings=? WHERE page_id=?", JSON.stringify({ ...settings, automations: [] }), pageId);
 
   const mapping = studySettingsSchema.parse(settings.study);
-  const templateId = (await act({ action: "template.save", pageId, name: "Mein Stapel" })).id as string;
+  const templateId = createdResult(await act({ action: "template.save", pageId, name: "Mein Stapel" })).id;
   const stored = JSON.parse((await one<{ payload: string }>("SELECT payload FROM templates WHERE id=?", templateId))!.payload);
   assert.deepEqual(Object.keys(stored.database.settings), ["study"], "only the card mapping of the settings");
   assert.equal(stored.database.settings.study.choices.field, "choices");
@@ -129,7 +130,7 @@ test("a deck saved as a template, exported, packaged and applied: mapping, study
   for (const word of ["card_states", "review_log", "stability", "memory"]) assert.ok(!JSON.stringify(stored).includes(word), `no ${word}`);
 
   // Applied in the same workspace.
-  const copy = (await act({ action: "page.create", workspaceId: wid, spaceId: space, title: "Kopie", templateId })).id as string;
+  const copy = createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: space, title: "Kopie", templateId })).id;
   assert.deepEqual((await settingsOf(copy)).study, mapping);
   assert.equal((await queue(copy)).total, (await queue(pageId)).total);
   assert.equal(await one("SELECT 1 FROM card_states WHERE page_id=?", copy), undefined, "nobody's state came along");
@@ -137,7 +138,7 @@ test("a deck saved as a template, exported, packaged and applied: mapping, study
   // Exported as a file and imported in another instance's workspace.
   const exported = await exportTemplate(owner, wid, templateId);
   const imported = await importTemplate(other, target, exported.zip, "workspace", targetSpace);
-  const there = (await act({ action: "page.create", workspaceId: target, spaceId: targetSpace, title: "Importiert", templateId: imported.id }, other)).id as string;
+  const there = createdResult(await act({ action: "page.create", workspaceId: target, spaceId: targetSpace, title: "Importiert", templateId: imported.id }, other)).id;
   assert.deepEqual((await settingsOf(there)).study, mapping);
 
   // As a marketplace package: built, read back, imported, applied.
@@ -146,7 +147,7 @@ test("a deck saved as a template, exported, packaged and applied: mapping, study
   assert.equal(parsed.manifest.category, "knowledge");
   assert.deepEqual(parsed.manifest.tags, [FLASHCARD_TAG]);
   const result = await pkgs.importPackage(other, parsed, { workspaceId: target, spaceId: targetSpace });
-  const fromMarket = (await act({ action: "page.create", workspaceId: target, spaceId: targetSpace, title: "Vom Marketplace", templateId: result.templateId }, other)).id as string;
+  const fromMarket = createdResult(await act({ action: "page.create", workspaceId: target, spaceId: targetSpace, title: "Vom Marketplace", templateId: result.templateId }, other)).id;
   assert.deepEqual((await settingsOf(fromMarket)).study, mapping);
   assert.equal((await settingsOf(fromMarket)).automations, undefined);
   const q = await queue(fromMarket, undefined, other);
@@ -160,11 +161,11 @@ test("a deck saved as a template, exported, packaged and applied: mapping, study
 
 test("a mapping that no longer fits the properties is left out when applied", async () => {
   const pageId = await starter("vocabulary");
-  const templateId = (await act({ action: "template.save", pageId, name: "Kaputt" })).id as string;
+  const templateId = createdResult(await act({ action: "template.save", pageId, name: "Kaputt" })).id;
   const payload = JSON.parse((await one<{ payload: string }>("SELECT payload FROM templates WHERE id=?", templateId))!.payload);
   payload.database.settings.study.back = { field: "nope" };
   await run("UPDATE templates SET payload=? WHERE id=?", JSON.stringify(payload), templateId);
-  const copy = (await act({ action: "page.create", workspaceId: wid, spaceId: space, title: "Ohne Karten", templateId })).id as string;
+  const copy = createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: space, title: "Ohne Karten", templateId })).id;
   assert.equal((await settingsOf(copy)).study, undefined);
 });
 
@@ -174,7 +175,7 @@ test("official packages: decks carry their mapping and the tag Lernkarten in the
     const pkg = every.find((p) => p.kind === "database" && p.id === key)!;
     const parsed = await pkgs.readPackage(pkg.bytes);
     assert.ok(parsed.manifest.tags.includes(FLASHCARD_TAG), key);
-    assert.equal(parsed.manifest.category, templateCatalog[key as keyof typeof templateCatalog].category);
+    assert.equal(parsed.manifest.category, templateCatalog[key].category);
     const inner = await readZip((await readZip(pkg.bytes, { foreign: true })).get("payload/template.zip")!, { foreign: true });
     const content = JSON.parse(JSON.parse(inner.get("template.json")!.toString()).payload);
     assert.ok(content.database.settings.study, `${key}: settings.study`);

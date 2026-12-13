@@ -3,6 +3,7 @@ import { DatabaseSync } from "node:sqlite";
 import { randomUUID } from "node:crypto";
 import { join } from "node:path";
 import { mkdirSync } from "node:fs";
+import { bootstrapId } from "../helpers/bootstrap-result";
 
 // Person properties with several people (#535): with "Mehrere Personen" the
 // cell takes members as chips with ✕, found by typing (Enter, Backspace,
@@ -33,7 +34,7 @@ async function setup(page: Page, title: string) {
   const ben = member("Ben Brandt"),
     cleo = member("Cléo Martin");
   store.close();
-  const command = async (data: Record<string, unknown>) => {
+  const command = async <Input extends { action: string }>(data: Input) => {
     const response = await page.request.post("/api/command", { headers: { origin }, data });
     expect(response.ok(), await response.text()).toBe(true);
     return response.json();
@@ -57,7 +58,7 @@ async function setup(page: Page, title: string) {
   const row = await command({ action: "row.create", pageId: db.id, cells: { title: "Startseite überarbeiten", status: "Offen" } });
   await command({ action: "row.create", pageId: db.id, cells: { title: "Logo", team: [ben], status: "Offen" } });
   const cells = async () => ((await read(db.id)).rows as { id: string; cells: Record<string, unknown> }[]).find((r) => r.id === row.id)?.cells ?? {};
-  return { db, ben, cleo, me: boot.user.id as string, cells, read };
+  return { db, ben, cleo, me: bootstrapId(boot.user), cells, read };
 }
 
 test.use({ deviceScaleFactor: 2 });

@@ -85,7 +85,7 @@ const commandSchema = z
   .refine((b) => b.level !== undefined || b.seen !== undefined, "level or seen");
 
 // profile.updateNotes: the level, and/or "seen" – the dialog was closed.
-export async function setUserUpdateNotes(user: Identity, input: unknown, options: Options = {}) {
+export async function setUserUpdateNotes(user: Identity, input: Parameters<typeof commandSchema.parse>[0], options: Options = {}) {
   const b = commandSchema.parse(input);
   if (b.level) await orm.update(u).set({ update_notes: b.level }).where(eq(u.id, user.id));
   const current = options.current ?? buildInfo().version;
@@ -99,7 +99,7 @@ export async function setUserUpdateNotes(user: Identity, input: unknown, options
 // instance's default (no own value). Where the person's own setting lives,
 // so they see it and can change it again.
 export const adminUpdateNotesSchema = z.object({ userId: z.uuid(), level: updateNotesLevelSchema.nullable() });
-export async function adminSetUpdateNotes(input: unknown) {
+export async function adminSetUpdateNotes(input: Parameters<typeof adminUpdateNotesSchema.parse>[0]) {
   const b = adminUpdateNotesSchema.parse(input);
   if (!(await changes(orm.update(u).set({ update_notes: b.level }).where(and(eq(u.id, b.userId), isNull(u.demo_until))))))
     throw new HttpError(404, "Benutzer nicht gefunden.");
@@ -108,8 +108,9 @@ export async function adminSetUpdateNotes(input: unknown) {
 
 // releaseNotes.list ("Was ist neu", any time, whatever the level): the
 // latest versions up to the running one.
-export function recentReleaseNotes(input: unknown, options: Options = {}) {
-  const { limit } = z.object({ limit: z.number().int().min(1).max(20).optional() }).parse(input ?? {});
+const recentNotesSchema = z.object({ limit: z.number().int().min(1).max(20).optional() });
+export function recentReleaseNotes(input: Parameters<typeof recentNotesSchema.parse>[0], options: Options = {}) {
+  const { limit } = recentNotesSchema.parse(input ?? {});
   const current = options.current ?? buildInfo().version;
   const all = options.notes ?? loadReleaseNotes();
   // A build without a release version (development): the newest files.

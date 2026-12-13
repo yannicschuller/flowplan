@@ -6,7 +6,9 @@ import { displayDateTime } from "@/modules/shared/display-date";
 import { LOCALE_TAG } from "@/modules/i18n/locale-tag";
 import { formatTimestamp } from "@/modules/shared/format-timestamp";
 import { useT } from "@/modules/i18n/ui/i18n";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useRef, useState } from "react";
+import { useLayoutSync } from "@/modules/ui/ui/effects";
+import { useLiveRef } from "@/modules/ui/ui/use-live-ref";
 import { Microphone, Stop, Trash } from "@phosphor-icons/react";
 import { Modal } from "@/modules/ui/ui/ui";
 import type { AiAvailability } from "@/modules/ui/ui/ai-context";
@@ -15,7 +17,7 @@ import { minutesLeftText, minutesUsedUp } from "@/modules/transcription/transcri
 import { TRANSCRIBE_MAX_SECONDS } from "@/modules/shared/transcription";
 
 function pickType() {
-  if (typeof MediaRecorder === "undefined") return "";
+  if (globalThis.MediaRecorder === undefined) return "";
   return ["audio/webm;codecs=opus", "audio/webm", "audio/mp4", "audio/ogg;codecs=opus"].find((t) =>
     MediaRecorder.isTypeSupported(t),
   ) || "";
@@ -45,10 +47,10 @@ export function VoiceRecorder({
   const [seconds, setSeconds] = useState(0);
   const [error, setError] = useState("");
   const [file, setFile] = useState<File | null>(null);
-  const [url, setUrl] = useState("");
   const [toText, setToText] = useState(transcription);
   const [summary, setSummary] = useState(false);
   const [tasks, setTasks] = useState(false);
+  const session = useRef<{ requesting: boolean } | null>(null);
   const recorder = useRef<MediaRecorder | null>(null);
   const stream = useRef<MediaStream | null>(null);
   const timer = useRef<ReturnType<typeof setInterval> | null>(null);
@@ -56,38 +58,46 @@ export function VoiceRecorder({
   const { data: quota = null } = usePanelQuery(["transcription-quota", showQuota], transcriptionQuota, showQuota);
   const usedUp = transcription && minutesUsedUp(quota);
   const maxSeconds = transcription && quota ? Math.max(1, Math.min(TRANSCRIBE_MAX_SECONDS, quota.recordingMaxSeconds || TRANSCRIBE_MAX_SECONDS)) : TRANSCRIBE_MAX_SECONDS;
-  const maxRef = useRef(maxSeconds);
-  maxRef.current = maxSeconds;
+  const maxRef = useLiveRef(maxSeconds);
   const leftText = transcription && quota ? minutesLeftText(quota, t) : null;
-  const stopAll = () => {
+  const stopAll = useCallback(() => {
     if (timer.current) clearInterval(timer.current);
     timer.current = null;
     stream.current?.getTracks().forEach((t) => t.stop());
     stream.current = null;
-  };
-  useEffect(() => {
-    if (!open) {
+  }, []);
+  useLayoutSync(() => {
+    if (!open) return;
+    session.current = { requesting: false };
+    return () => {
+      session.current = null;
       // Detach the recorder before stopping it: its onstop fires
       // asynchronously, after this reset, and must not bring back the
       // recording the user discarded by closing (#759).
       const rec = recorder.current;
       recorder.current = null;
-      if (rec?.state === "recording") rec.stop();
-      stopAll();
-      setState("idle");
-      setSeconds(0);
-      setFile(null);
-      setError("");
-    }
-  }, [open]);
-  useEffect(() => () => stopAll(), []);
-  useEffect(() => {
-    if (!file) return setUrl("");
-    const next = URL.createObjectURL(file);
-    setUrl(next);
-    return () => URL.revokeObjectURL(next);
+      try {
+        if (rec?.state === "recording") rec.stop();
+      } finally {
+        stopAll();
+      }
+    };
+  }, [open, stopAll]);
+  const preview = useCallback((audio: HTMLAudioElement | null) => {
+    if (!audio || !file) return;
+    const url = URL.createObjectURL(file);
+    audio.src = url;
+    return () => URL.revokeObjectURL(url);
   }, [file]);
+  if (!open && (state !== "idle" || seconds || file || error)) {
+    setState("idle");
+    setSeconds(0);
+    setFile(null);
+    setError("");
+  }
   const start = async () => {
+    const active = session.current;
+    if (!active || active.requesting || recorder.current) return;
     setError("");
     const type = pickType();
     // Plain http (#62): browsers offer the microphone only over HTTPS.
@@ -95,10 +105,16 @@ export function VoiceRecorder({
       return setError(t("Aufnehmen braucht HTTPS – diese Instanz läuft ohne.", "Recording needs HTTPS – this instance runs without it."));
     if (!type || !navigator.mediaDevices?.getUserMedia)
       return setError(t("Dieser Browser kann nicht aufnehmen.", "This browser cannot record."));
+    active.requesting = true;
     try {
-      stream.current = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const input = await navigator.mediaDevices.getUserMedia({ audio: true });
+      if (session.current !== active) return input.getTracks().forEach((track) => track.stop());
+      stream.current = input;
     } catch {
+      if (session.current !== active) return;
       return setError(t("Kein Zugriff auf das Mikrofon. Erlaube es in den Browser-Einstellungen.", "No access to the microphone. Allow it in the browser settings."));
+    } finally {
+      active.requesting = false;
     }
     const chunks: Blob[] = [];
     // Speech at 32 kbit/s: two hours stay below 30 MB.
@@ -106,6 +122,7 @@ export function VoiceRecorder({
     rec.ondataavailable = (e) => e.data.size && chunks.push(e.data);
     rec.onstop = () => {
       if (recorder.current !== rec) return; // cancelled by closing the dialog
+      recorder.current = null;
       stopAll();
       const base = type.split(";")[0];
       const ext = base.includes("mp4") ? "m4a" : base.includes("ogg") ? "ogg" : "webm";
@@ -117,19 +134,28 @@ export function VoiceRecorder({
     rec.start(1000);
     setSeconds(0);
     setState("recording");
+    let elapsed = 0;
     timer.current = setInterval(() => {
-      setSeconds((s) => {
-        if (s + 1 >= maxRef.current) rec.stop();
-        return s + 1;
-      });
+      if (recorder.current !== rec || rec.state !== "recording") return;
+      setSeconds(++elapsed);
+      if (maxRef.current !== null && elapsed >= maxRef.current) rec.stop();
     }, 1000);
+  };
+  const startRecording = () => {
+    const active = session.current;
+    start().catch(() => {
+      if (session.current !== active) return;
+      recorder.current = null;
+      stopAll();
+      setError(t("Dieser Browser kann nicht aufnehmen.", "This browser cannot record."));
+    });
   };
   return (
     <Modal sheet open={open} onClose={onClose} title={t("Sprachnotiz", "Voice note")}>
       <div className="voice-recorder">
         {state === "recording" ? (
           <>
-            <span className="voice-live rounded-[50%] [background:#d92d20]" aria-hidden="true" />
+            <span className="voice-live rounded-[50%] [background:theme(--color-recording)]" aria-hidden="true" />
             <strong className="voice-time [font-size:var(--text-display-34)] [font-weight:650] [font-variant-numeric:tabular-nums]" aria-live="polite">{formatTimestamp(seconds)}</strong>
             <small>{t("Höchstens", "At most")}{" "}{Math.floor(maxSeconds / 60)} {t("Minuten", "minutes")}</small>
             {quota && transcription && quota.leftSeconds !== null && quota.leftSeconds < maxSeconds && seconds >= quota.leftSeconds && (
@@ -141,7 +167,7 @@ export function VoiceRecorder({
           </>
         ) : state === "done" && file ? (
           <>
-            {url && <audio controls src={url} aria-label={t("Aufnahme anhören", "Listen to the recording")} />}
+            <audio controls ref={preview} aria-label={t("Aufnahme anhören", "Listen to the recording")} />
             <small>{formatTimestamp(seconds)} · {(file.size / 1024 / 1024).toLocaleString(LOCALE_TAG, { maximumFractionDigits: 1 })} MB</small>
             {transcription ? (
               <label className="voice-option flex-row items-center gap-fixed-8 m-[0] [font-weight:400]">
@@ -190,7 +216,7 @@ export function VoiceRecorder({
           </>
         ) : (
           <>
-            <button type="button" className="voice-start" onClick={() => void start()} aria-label={t("Aufnahme starten", "Start recording")}>
+            <button type="button" className="voice-start" onClick={startRecording} aria-label={t("Aufnahme starten", "Start recording")}>
               <Microphone size={34} />
             </button>
             <small>{t("Tippen, um die Aufnahme zu starten", "Tap to start recording")}</small>

@@ -14,7 +14,7 @@ import { optionAttributes, optionsFromAttributes, previewFirst, type CodeBlockOp
 const languageOf = (element: HTMLElement) =>
   [...(element.firstElementChild?.classList || [])].find((name) => name.startsWith("language-"))?.slice("language-".length) || null;
 const option = (key: keyof CodeBlockOptions) => ({
-  default: null as unknown,
+  default: null,
   parseHTML: (element: HTMLElement) => optionsFromAttributes((name) => element.getAttribute(name), languageOf(element))[key],
   rendered: false,
 });
@@ -53,7 +53,7 @@ export const FlowCodeBlock = CodeBlock.extend({
   addInputRules() {
     const getAttributes = (match: RegExpMatchArray) => ({
       language: match[1],
-      ...(previewFirst(match[1]) ? { view: "split" } : {}),
+      ...(previewFirst(match[1]) && { view: "split" }),
     });
     return [
       textblockTypeInputRule({ find: backtickInputRegex, type: this.type, getAttributes }),
@@ -67,7 +67,7 @@ export const FlowCodeBlock = CodeBlock.extend({
         this.options.HTMLAttributes,
         HTMLAttributes,
         node.attrs.wrap ? { "data-code-wrap": "true" } : {},
-        optionAttributes(node.attrs as Partial<CodeBlockOptions>),
+        optionAttributes(node.attrs),
       ),
       [
         "code",

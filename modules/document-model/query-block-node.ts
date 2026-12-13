@@ -12,6 +12,6 @@ export const QueryBlock = Node.create({
   addAttributes() {
     return { config: { default: "" } };
   },
-  parseHTML: () => [{ tag: "div[data-query-block]", getAttrs: (element) => ({ config: (element as HTMLElement).getAttribute("data-query-block") || "" }) }],
+  parseHTML: () => [{ tag: "div[data-query-block]", getAttrs: (element) => ({ config: element.getAttribute("data-query-block") || "" }) }],
   renderHTML: ({ node, HTMLAttributes }) => ["div", { ...blockIdOf(HTMLAttributes), "data-query-block": String(node.attrs.config || ""), class: "query-block-placeholder" }],
 });

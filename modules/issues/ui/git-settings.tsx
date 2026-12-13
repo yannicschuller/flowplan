@@ -1,6 +1,7 @@
 "use client";
 import { formatDateTime } from "@/modules/ui/clock";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useState } from "react";
+import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
 import { ChatCircleText, Copy, GitBranch } from "@phosphor-icons/react";
 import { LOCALE_TAG } from "@/modules/i18n/locale-tag";
 import { serverMessage } from "@/modules/i18n/server-message";
@@ -17,32 +18,31 @@ type Config = { token: string; secret: string; createdAt: string; access?: Acces
 
 // Setting up the Git webhook of a database: address, secret and the steps
 // for GitHub, GitLab and Gitea/Forgejo.
-export function GitSettings({
-  pageId,
-  hasIds,
-  editable,
-  act,
-}: {
+type TokenChange = { remove: true } | { provider: Provider; baseUrl: string; token: string };
+type GitAction = { action: "git.setup" | "git.disable" } | ({ action: "git.token" } & TokenChange);
+type GitSettingsProps<Result> = {
   pageId: string;
   hasIds: boolean;
   editable: boolean;
-  act: (b: Record<string, unknown>) => Promise<unknown>;
-}) {
+  act: (b: GitAction) => Promise<Result>;
+};
+
+export function GitSettings<Result>(props: GitSettingsProps<Result>) {
+  return <PageGitSettings key={props.pageId} {...props} />;
+}
+
+function PageGitSettings<Result>({ pageId, hasIds, editable, act }: GitSettingsProps<Result>) {
   const t = useT();
   const [config, setConfig] = useState<Config | undefined>(undefined);
   const [busy, setBusy] = useState(false);
   const [copied, setCopied] = useState("");
   const [refused, setRefused] = useState(false);
-  const load = useCallback(
-    () =>
-      api<Config>(`/api/git-config?page=${pageId}`)
-        .then(setConfig)
-        .catch(() => setConfig(null)),
+  const request = useCallback(
+    (signal?: AbortSignal) => api<Config>(`/api/git-config?page=${pageId}`, undefined, {}, signal),
     [pageId],
   );
-  useEffect(() => {
-    void load();
-  }, [load]);
+  useAbortableTask(request, { onSuccess: setConfig, onError: () => setConfig(null) });
+  const load = () => request().then(setConfig).catch(() => setConfig(null));
   const url = config ? `${location.origin}/api/git/${config.token}` : "";
   // On a refused clipboard the field gets the focus (which selects it) and
   // a line says to copy by hand (#747).
@@ -52,7 +52,8 @@ export function GitSettings({
       setCopied(what);
       setTimeout(() => setCopied(""), 1500);
     } else {
-      (button.previousElementSibling as HTMLInputElement | null)?.focus();
+      const field = button.previousElementSibling;
+      if (field instanceof HTMLInputElement) field.focus();
       setRefused(true);
     }
   };
@@ -98,7 +99,7 @@ export function GitSettings({
             {t("Webhook-Adresse (Payload URL)", "Webhook address (payload URL)")}
             <div className="copy-field flex gap-fixed-6">
               <input readOnly value={url} onFocus={(e) => e.target.select()} />
-              <button type="button" className="button compact" onClick={(e) => void copy(e.currentTarget, url, "url")}>
+              <button type="button" className="button compact" onClick={(e) => copy(e.currentTarget, url, "url")}>
                 <Copy /> {copied === "url" ? t("Kopiert", "Copied") : t("Kopieren", "Copy")}
               </button>
             </div>
@@ -107,7 +108,7 @@ export function GitSettings({
             {t("Secret (bei GitLab: Secret token)", "Secret (GitLab: secret token)")}
             <div className="copy-field flex gap-fixed-6">
               <input readOnly value={config.secret} onFocus={(e) => e.target.select()} />
-              <button type="button" className="button compact" onClick={(e) => void copy(e.currentTarget, config.secret, "secret")}>
+              <button type="button" className="button compact" onClick={(e) => copy(e.currentTarget, config.secret, "secret")}>
                 <Copy /> {copied === "secret" ? t("Kopiert", "Copied") : t("Kopieren", "Copy")}
               </button>
             </div>
@@ -185,7 +186,7 @@ export function GitSettings({
 
 // The access token for the back-link comment on pull/merge requests (#184):
 // optional; without it nothing is written to the Git server.
-function BackLinkSettings({
+function BackLinkSettings<Result>({
   config,
   editable,
   act,
@@ -193,7 +194,7 @@ function BackLinkSettings({
 }: {
   config: NonNullable<Config>;
   editable: boolean;
-  act: (b: Record<string, unknown>) => Promise<unknown>;
+  act: GitSettingsProps<Result>["act"];
   reload: () => Promise<void>;
 }) {
   const t = useT();
@@ -210,7 +211,7 @@ function BackLinkSettings({
       : provider === "gitlab"
         ? t("GitLab: Projekt- oder persönliches Zugangstoken mit dem Bereich „api“ (Rolle mindestens Reporter).", "GitLab: project or personal access token with the scope “api” (role at least Reporter).")
         : t("Gitea / Forgejo: Zugangstoken mit „write:issue“ (und „read:repository“ für private Repositories).", "Gitea / Forgejo: access token with “write:issue” (and “read:repository” for private repositories).");
-  const run = async (body: Record<string, unknown>) => {
+  const run = async (body: TokenChange) => {
     setBusy(true);
     try {
       if (await act({ action: "git.token", ...body })) {
@@ -254,7 +255,7 @@ function BackLinkSettings({
             {access ? t("Token ersetzen", "Replace token") : t("Zugangstoken hinterlegen", "Add access token")}
           </button>
           {access && (
-            <button type="button" className="button danger" disabled={busy} onClick={() => void run({ remove: true })}>
+            <button type="button" className="button danger" disabled={busy} onClick={() => run({ remove: true })}>
               {t("Token entfernen", "Remove token")}
             </button>
           )}
@@ -281,7 +282,7 @@ function BackLinkSettings({
               type="button"
               className="button primary"
               disabled={busy || !draft.token.trim() || (forgejo && !draft.baseUrl.trim())}
-              onClick={() => void run({ provider: draft.provider, baseUrl: draft.baseUrl.trim(), token: draft.token.trim() })}
+              onClick={() => run({ provider: draft.provider, baseUrl: draft.baseUrl.trim(), token: draft.token.trim() })}
             >
               {t("Speichern", "Save")}
             </button>

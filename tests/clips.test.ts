@@ -12,6 +12,8 @@ import { createServer, type Server } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Identity } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
+import { tcpAddress } from "./helpers/tcp-address";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-clips-"));
 delete process.env.CALLS_WHISPER_URL;
@@ -28,12 +30,12 @@ const { workspaceBytes } = await import("../modules/instance/workspace-quota");
 const { setUserLimits, userBytes } = await import("../modules/admin/user-limits");
 const { localizedMessage } = await import("../modules/i18n/i18n-errors");
 
-async function account(name: string) {
+async function account(name: string): Promise<Identity> {
   const uid = id();
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${name.toLowerCase()}@example.test`);
-  return { id: uid, name, email: `${name.toLowerCase()}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" } as Identity;
+  return { id: uid, name, email: `${name.toLowerCase()}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" };
 }
-const act = async (as: Identity, input: Record<string, unknown>) => (await api.command(as, input)) as Record<string, unknown>;
+const act = async <Input extends { action: string }>(as: Identity, input: Input) => (await api.command(as, input)) as Record<string, unknown>;
 const status = async (fn: () => unknown) => {
   try {
     await fn();
@@ -69,7 +71,7 @@ async function upload(as: Identity, target: Record<string, string>, name = "Clip
 
 test("schema 187: chat_channels.voice and video_clips", () => {
   assert.ok(SCHEMA_VERSION >= 187);
-  const d = db() as unknown as import("node:sqlite").DatabaseSync;
+  const d = db();
   const columns = (table: string) => (d.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[]).map((c) => c.name);
   assert.ok(columns("chat_channels").includes("voice"));
   assert.deepEqual(columns("video_clips").sort(), ["created_at", "created_by", "file_id", "seconds", "source", "transcript", "tried_at"]);
@@ -99,12 +101,12 @@ test("the rules of a voice room: one click in, starting follows the call rule, n
 });
 
 test("a channel becomes a voice room on creation and in its settings; its call is never announced", async () => {
-  const room = (await act(ed, { action: "chat.channel.create", spaceId: team, name: "lounge", voice: true })) as { id: string };
+  const room = createdResult(await act(ed, { action: "chat.channel.create", spaceId: team, name: "lounge", voice: true }));
   const listed = async (as: Identity) => (await chat.listChannels(as, wid)).channels.find((c) => c.id === room.id)!;
   assert.equal((await listed(vera)).rules.voice, true);
   assert.deepEqual((await listed(vera)).voicePeople, []);
   // A channel admin switches it off and on; an editor who is no admin may not.
-  const other = (await act(olga, { action: "chat.channel.create", spaceId: team, name: "plaudern" })) as { id: string };
+  const other = createdResult(await act(olga, { action: "chat.channel.create", spaceId: team, name: "plaudern" }));
   assert.equal((await chat.listChannels(ed, wid)).channels.find((c) => c.id === other.id)!.rules.voice, false);
   assert.equal(await status(() => act(ed, { action: "chat.channel.update", channelId: other.id, voice: true })), 403);
   await act(olga, { action: "chat.channel.update", channelId: other.id, voice: true });
@@ -233,7 +235,7 @@ test("with a local Whisper: the transcript in the background, findable in the ch
     });
   });
   await new Promise<void>((done) => server!.listen(0, "127.0.0.1", () => done()));
-  const port = (server.address() as { port: number }).port;
+  const port = tcpAddress(server.address()).port;
   process.env.CALLS_WHISPER_URL = `http://127.0.0.1:${port}`;
   await act(olga, { action: "workspace.modules", workspaceId: wid, turnOn: ["ai"] });
   try {
@@ -250,7 +252,7 @@ test("with a local Whisper: the transcript in the background, findable in the ch
     const found = await chat.searchChat(vera, wid, "neue dashboard");
     assert.ok(found.results.some((r) => r.channelId === g.id));
     // On a page: the page's file, its transcript searchable with the page.
-    const page = (await act(ed, { action: "page.create", workspaceId: wid, spaceId: team, title: "Demo" })) as { id: string };
+    const page = createdResult(await act(ed, { action: "page.create", workspaceId: wid, spaceId: team, title: "Demo" }));
     const onPage = await upload(ed, { pageId: page.id });
     await clips.registerClip(ed, { fileId: onPage.id, seconds: 4, source: "screen" });
     await settled(onPage.id);
@@ -258,8 +260,8 @@ test("with a local Whisper: the transcript in the background, findable in the ch
     assert.equal((await one<{ status: string }>("SELECT status FROM file_texts WHERE file_id=?", onPage.id))?.status, "transcript");
     assert.ok(await one("SELECT 1 x FROM search_dirty WHERE page_id=? AND row_id=?", page.id, `f:${onPage.id}`), "the page is indexed again");
     // An encrypted space: nothing goes to the service.
-    const vault = ((await act(olga, { action: "space.create", workspaceId: wid, name: "Tresor" })) as { id: string }).id;
-    const secret = (await act(olga, { action: "page.create", workspaceId: wid, spaceId: vault, title: "Geheim" })) as { id: string };
+    const vault = createdResult(await act(olga, { action: "space.create", workspaceId: wid, name: "Tresor" })).id;
+    const secret = createdResult(await act(olga, { action: "page.create", workspaceId: wid, spaceId: vault, title: "Geheim" }));
     const encrypted = await upload(olga, { pageId: secret.id });
     await run("UPDATE spaces SET encrypted=1 WHERE id=?", vault);
     assert.equal((await clips.registerClip(olga, { fileId: encrypted.id, seconds: 4, source: "camera" })).transcript, "none");

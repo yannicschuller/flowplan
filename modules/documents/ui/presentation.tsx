@@ -9,6 +9,7 @@
 import { enterFullscreen, leaveFullscreen } from "@/modules/shared/fullscreen";
 import { prefersReducedMotion } from "@/modules/ui/motion";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useSubscription } from "@/modules/ui/ui/effects";
 import { ArrowLeft, ArrowRight, CornersOut, Moon, Notepad, Printer, Sun, X } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { ReadOnlyDocument } from "./read-only-document";
@@ -26,7 +27,7 @@ const escapeHtml = (text: string) => text.replace(/&/g, "&amp;").replace(/</g, "
 // The document's HTML as slides (in the browser: needs DOMParser).
 export function buildDeck(html: string, title: string): Deck {
   const body = new DOMParser().parseFromString(html || "", "text/html").body;
-  const elements = [...body.children] as HTMLElement[];
+  const elements = [...body.children];
   const blocks = elements.map((el) => ({
     tag: el.tagName,
     callout: el.getAttribute("data-callout"),
@@ -102,7 +103,7 @@ export function Presentation({ html, title, onClose }: { html: string; title: st
     [count],
   );
   // Full screen while the browser allows it; leaving it ends the presentation.
-  useEffect(() => {
+  useSubscription(() => {
     const el = root.current;
     let entered = false;
     const change = () => {
@@ -122,9 +123,9 @@ export function Presentation({ html, title, onClose }: { html: string; title: st
     document.documentElement.dataset.theme = dark ? "dark" : "light";
     syncThemeColor();
   }, [dark]);
-  useEffect(() => () => void applyTheme(), []);
+  useEffect(() => () => { applyTheme(); }, []);
   // Keys win over the app's own shortcuts while presenting.
-  useEffect(() => {
+  useSubscription(() => {
     const key = (e: KeyboardEvent) => {
       if (e.metaKey || e.ctrlKey || e.altKey) return;
       const at = indexRef.current;
@@ -214,11 +215,11 @@ export function Presentation({ html, title, onClose }: { html: string; title: st
       tabIndex={-1}
       onPointerMove={() => idle && setIdle(false)}
     >
-      <div className="presentation-progress flex-[none] h-fixed-4 [background:var(--border)]" aria-hidden="true">
+      <div className="presentation-progress flex-none h-fixed-4 [background:var(--border)]" aria-hidden="true">
         <span style={{ width: `${((index + 1) / count) * 100}%` }} />
       </div>
       <div
-        className="presentation-body relative flex-[1] min-h-[0]"
+        className="presentation-body relative flex-1 min-h-[0]"
         onClick={(e) => {
           if (interactive(e.target) || window.getSelection()?.toString()) return;
           const rect = e.currentTarget.getBoundingClientRect();

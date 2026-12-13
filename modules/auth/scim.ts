@@ -37,6 +37,7 @@
 //   {"linkExisting": true}} never creates an account – without an existing
 //   one with that confirmed address it is answered 404 (for services that
 //   manage what existing accounts get, not who has one).
+import { z } from "zod";
 import { createHash, randomBytes } from "node:crypto";
 import { and, asc, desc, eq, exists as exists_, inArray, isNull, lte, ne, notInArray, notLike, or, sql } from "drizzle-orm";
 import { all, audit, id, lockFor, one, transaction } from "@/modules/platform/db";
@@ -64,6 +65,9 @@ import {
   matches,
   parseFilter,
   parsePatchPath,
+  isScimObject,
+  type ScimObject as Json,
+  type ScimValue,
   type Filter,
   type PatchPath,
 } from "./scim-filter";
@@ -78,7 +82,6 @@ const MAX_COUNT = 200;
 const MAX_TOKENS = 20;
 const KEEP_REQUESTS = 200;
 
-type Json = Record<string, unknown>;
 export type ScimRequest = { method: string; path: string[]; query: URLSearchParams; authorization: string | null; body: string };
 export type ScimResult = { status: number; body?: unknown; headers?: Record<string, string> };
 
@@ -94,7 +97,7 @@ export class ScimError extends Error {
 const errorBody = (e: ScimError) => ({
   schemas: [ERROR_SCHEMA],
   status: String(e.status),
-  ...(e.scimType ? { scimType: e.scimType } : {}),
+  ...(!!e.scimType && { scimType: e.scimType }),
   detail: e.message,
 });
 
@@ -112,8 +115,9 @@ export const scimBase = () => `${appUrl().replace(/\/$/, "")}/api/scim/v2`;
 // ---- Tokens ----
 
 const hashToken = (token: string) => createHash("sha256").update(token).digest("hex");
-export async function createScimToken(createdBy: string, name: unknown) {
-  const label = typeof name === "string" && name.trim() ? name.trim().slice(0, 80) : "SCIM";
+const tokenName = z.string().trim();
+export async function createScimToken(createdBy: string, name: Parameters<typeof tokenName.safeParse>[0]) {
+  const label = tokenName.safeParse(name).data?.slice(0, 80) || "SCIM";
   const token = `fpscim_${randomBytes(32).toString("base64url")}`;
   const tokenId = id();
   // Counted and written in one go: parallel requests cannot pass the limit.
@@ -126,8 +130,10 @@ export async function createScimToken(createdBy: string, name: unknown) {
   });
   return { id: tokenId, token };
 }
-export async function revokeScimToken(actor: string, tokenId: unknown) {
-  if (typeof tokenId !== "string" || tokenId.length > 100) return;
+const tokenKey = z.string().max(100);
+export async function revokeScimToken(actor: string, raw: Parameters<typeof tokenKey.safeParse>[0]) {
+  const tokenId = tokenKey.safeParse(raw).data;
+  if (tokenId === undefined) return;
   if (await changes(orm.delete(st).where(eq(st.id, tokenId)))) await audit(actor, "scim.token.revoke", tokenId);
 }
 async function tokenFromHeader(header: string | null) {
@@ -215,7 +221,7 @@ const meta = (type: "User" | "Group", row: { id: string; version: number; create
 const USER_SELECT =
   "SELECT s.*,u.name,u.email,u.disabled FROM scim_users s JOIN users u ON u.id=s.user_id";
 
-async function renderUser(row: UserRow): Promise<Json> {
+async function renderUser(row: UserRow) {
   const groups = await orm
     .select({ id: sg.id, display_name: sg.display_name })
     .from(sm)
@@ -226,21 +232,21 @@ async function renderUser(row: UserRow): Promise<Json> {
   return {
     schemas: [USER_SCHEMA],
     id: row.id,
-    ...(row.external_id ? { externalId: row.external_id } : {}),
+    ...(!!row.external_id && { externalId: row.external_id }),
     userName: row.user_name,
     name: {
-      ...(formatted ? { formatted } : {}),
-      ...(row.given_name ? { givenName: row.given_name } : {}),
-      ...(row.family_name ? { familyName: row.family_name } : {}),
+      ...(!!formatted && { formatted }),
+      ...(!!row.given_name && { givenName: row.given_name }),
+      ...(!!row.family_name && { familyName: row.family_name }),
     },
     displayName: row.display_name || row.name,
-    ...(row.email ? { emails: [{ value: row.email, type: "work", primary: true }] } : {}),
+    ...(!!row.email && { emails: [{ value: row.email, type: "work", primary: true }] }),
     active: !row.disabled,
     groups: groups.map((g) => ({ value: g.id, display: g.display_name, $ref: `${scimBase()}/Groups/${g.id}` })),
     meta: meta("User", row),
   };
 }
-async function renderGroup(row: GroupRow, withMembers = true): Promise<Json> {
+async function renderGroup(row: GroupRow, withMembers = true) {
   const members = withMembers
     ? await orm
         .select({ id: su.id, name: u.name })
@@ -253,9 +259,9 @@ async function renderGroup(row: GroupRow, withMembers = true): Promise<Json> {
   return {
     schemas: [GROUP_SCHEMA],
     id: row.id,
-    ...(row.external_id ? { externalId: row.external_id } : {}),
+    ...(!!row.external_id && { externalId: row.external_id }),
     displayName: row.display_name,
-    ...(withMembers ? { members: members.map((m) => ({ value: m.id, display: m.name, type: "User", $ref: `${scimBase()}/Users/${m.id}` })) } : {}),
+    ...(withMembers && { members: members.map((m) => ({ value: m.id, display: m.name, type: "User", $ref: `${scimBase()}/Users/${m.id}` })) }),
     meta: meta("Group", row),
   };
 }
@@ -265,25 +271,28 @@ const groupRow = async (scimId: string) => await one<GroupRow>("SELECT * FROM sc
 
 // ---- Input ----
 
-const str = (value: unknown, field: string, max = 200) => {
+const text = z.string();
+const str = (value: ScimValue, field: string, max = 200) => {
   if (value === undefined || value === null) return null;
-  if (typeof value !== "string") throw new ScimError(400, `${field} must be a string.`, "invalidValue");
-  const v = value.trim();
+  const parsed = text.safeParse(value);
+  if (!parsed.success) throw new ScimError(400, `${field} must be a string.`, "invalidValue");
+  const v = parsed.data.trim();
   if (v.length > max) throw new ScimError(400, `${field} is too long.`, "invalidValue");
   return v || null;
 };
-const bool = (value: unknown, fallback: boolean) => {
+const bool = (value: ScimValue, fallback: boolean) => {
   if (value === undefined || value === null) return fallback;
-  if (typeof value === "boolean") return value;
+  if (value === true || value === false) return value;
   // Entra ID sends "True" and "False" as strings.
-  if (typeof value === "string" && /^(true|false)$/i.test(value)) return value.toLowerCase() === "true";
+  const raw = text.safeParse(value).data;
+  if (raw && /^(true|false)$/i.test(raw)) return raw.toLowerCase() === "true";
   throw new ScimError(400, "active must be a boolean.", "invalidValue");
 };
 // named: the request names the person (displayName, name); activeGiven:
 // it says whether the account is active.
 type UserInput = { userName: string; externalId: string | null; givenName: string | null; familyName: string | null; displayName: string | null; email: string; active: boolean; named: boolean; activeGiven: boolean; linkExisting: boolean };
-function userInput(r: unknown): UserInput {
-  if (!r || typeof r !== "object" || Array.isArray(r)) throw new ScimError(400, "A JSON object is expected.", "invalidSyntax");
+function userInput(r: ScimValue): UserInput {
+  if (!isScimObject(r)) throw new ScimError(400, "A JSON object is expected.", "invalidSyntax");
   const userName = str(getKey(r, "userName"), "userName");
   if (!userName) throw new ScimError(400, "userName is required.", "invalidValue");
   const name = getKey(r, "name");
@@ -314,8 +323,8 @@ function userInput(r: unknown): UserInput {
 }
 const flowplanName = (u: UserInput) => (u.displayName || [u.givenName, u.familyName].filter(Boolean).join(" ") || u.userName).slice(0, 80);
 type GroupInput = { displayName: string; externalId: string | null; members: string[] | null };
-function groupInput(r: unknown): GroupInput {
-  if (!r || typeof r !== "object" || Array.isArray(r)) throw new ScimError(400, "A JSON object is expected.", "invalidSyntax");
+function groupInput(r: ScimValue): GroupInput {
+  if (!isScimObject(r)) throw new ScimError(400, "A JSON object is expected.", "invalidSyntax");
   const displayName = str(getKey(r, "displayName"), "displayName");
   if (!displayName) throw new ScimError(400, "displayName is required.", "invalidValue");
   const raw = getKey(r, "members");
@@ -330,7 +339,7 @@ function groupInput(r: unknown): GroupInput {
 
 // ---- PATCH (RFC 7644 §3.5.2) ----
 
-function setKey(obj: Json, key: string, value: unknown) {
+function setKey(obj: Json, key: string, value: ScimValue) {
   const existing = Object.keys(obj).find((k) => k.toLowerCase() === key.toLowerCase());
   if (value === undefined) {
     if (existing) delete obj[existing];
@@ -340,35 +349,42 @@ function containerFor(resource: Json, segments: string[]) {
   let obj = resource;
   for (const segment of segments.slice(0, -1)) {
     let next = getKey(obj, segment);
-    if (!next || typeof next !== "object" || Array.isArray(next)) {
+    if (!isScimObject(next)) {
       next = {};
       setKey(obj, segment, next);
     }
-    obj = next as Json;
+    obj = next;
   }
   return obj;
 }
-const valueOf = (item: unknown) => (item && typeof item === "object" ? getKey(item, "value") : item);
-function sameValue(a: unknown, b: unknown) {
+const valueOf = (item: ScimValue) => (isScimObject(item) || Array.isArray(item) ? getKey(item, "value") : item);
+function sameValue(a: ScimValue, b: ScimValue) {
   const x = valueOf(a),
     y = valueOf(b);
   return x !== undefined && y !== undefined && String(x) === String(y);
 }
-function merge(target: unknown, value: unknown) {
-  if (target && typeof target === "object" && !Array.isArray(target) && value && typeof value === "object" && !Array.isArray(value)) {
-    const out = { ...(target as Json) };
-    for (const [k, v] of Object.entries(value as Json)) setKey(out, k, v);
+function merge(target: ScimValue, value: ScimValue) {
+  if (isScimObject(target) && isScimObject(value)) {
+    const out = { ...target };
+    for (const [k, v] of Object.entries(value)) setKey(out, k, v);
     return out;
   }
   return value;
 }
 // The attribute/value pairs an "eq" filter names (to create a missing value).
-function equalities(filter: Filter): Json {
-  if (filter.kind === "cmp" && filter.op === "eq" && filter.path.length === 1) return { [filter.path[0]]: filter.value };
-  if (filter.kind === "and") return { ...equalities(filter.left), ...equalities(filter.right) };
-  return {};
+function equalities(filter: Filter) {
+  const entries: [string, ScimValue][] = [];
+  function collect(part: Filter) {
+    if (part.kind === "cmp" && part.op === "eq" && part.path.length === 1) entries.push([part.path[0], part.value]);
+    if (part.kind === "and") {
+      collect(part.left);
+      collect(part.right);
+    }
+  }
+  collect(filter);
+  return Object.fromEntries(entries);
 }
-function applyAt(resource: Json, path: PatchPath, op: string, value: unknown) {
+function applyAt(resource: Json, path: PatchPath, op: string, value: ScimValue) {
   const container = containerFor(resource, path.attr);
   const key = path.attr[path.attr.length - 1];
   const current = getKey(container, key);
@@ -389,10 +405,10 @@ function applyAt(resource: Json, path: PatchPath, op: string, value: unknown) {
     return setKey(container, key, op === "add" || op === "replace" ? merge(current, value) : value);
   }
   const list = Array.isArray(current) ? [...current] : [];
-  const hit = (item: unknown) => matches(item, path.filter!);
+  const hit = (item: ScimValue) => matches(item, path.filter!);
   if (op === "remove") {
     if (path.sub) {
-      for (const item of list) if (hit(item) && item && typeof item === "object") setKey(item as Json, path.sub, undefined);
+      for (const item of list) if (hit(item) && isScimObject(item)) setKey(item, path.sub, undefined);
       return setKey(container, key, list);
     }
     return setKey(container, key, list.filter((item) => !hit(item)));
@@ -408,7 +424,7 @@ function applyAt(resource: Json, path: PatchPath, op: string, value: unknown) {
     list.map((item) => (!hit(item) ? item : path.sub ? merge(item, { [path.sub]: value }) : merge(item, value))),
   );
 }
-function applyPatch(resource: Json, body: unknown): Json {
+function applyPatch(resource: Json, body: ScimValue): Json {
   const ops = getKey(body, "Operations");
   if (!Array.isArray(ops) || !ops.length) throw new ScimError(400, "Operations are required.", "invalidSyntax");
   if (ops.length > 1000) throw new ScimError(400, "Too many operations.", "tooMany");
@@ -416,14 +432,14 @@ function applyPatch(resource: Json, body: unknown): Json {
   for (const operation of ops) {
     const op = String(getKey(operation, "op") || "").toLowerCase();
     if (!["add", "replace", "remove"].includes(op)) throw new ScimError(400, `Unknown operation ${String(getKey(operation, "op"))}.`, "invalidSyntax");
-    const rawPath = getKey(operation, "path");
+    const rawPath = text.safeParse(getKey(operation, "path")).data;
     const value = getKey(operation, "value");
     try {
-      if (typeof rawPath === "string" && rawPath.trim()) applyAt(result, parsePatchPath(rawPath), op, value);
+      if (rawPath?.trim()) applyAt(result, parsePatchPath(rawPath), op, value);
       else {
         if (op === "remove") throw new ScimError(400, "remove needs a path.", "noTarget");
-        if (!value || typeof value !== "object" || Array.isArray(value)) throw new ScimError(400, "The value must be an object.", "invalidValue");
-        for (const [k, v] of Object.entries(value as Json)) applyAt(result, { attr: attributePath(k) }, op, v);
+        if (!isScimObject(value)) throw new ScimError(400, "The value must be an object.", "invalidValue");
+        for (const [k, v] of Object.entries(value)) applyAt(result, { attr: attributePath(k) }, op, v);
       }
     } catch (e) {
       if (e instanceof ScimFilterError) throw new ScimError(400, e.message, "invalidPath");
@@ -465,7 +481,7 @@ async function uniqueUserName(userName: string, except?: string) {
     throw new ScimError(409, "userName is already in use.", "uniqueness");
 }
 
-async function createUser(body: unknown) {
+async function createUser(body: ScimValue) {
   const input = userInput(body);
   return await transaction(async () => {
     await uniqueUserName(input.userName);
@@ -597,7 +613,7 @@ async function setMembers(groupId: string, wanted: Set<string>) {
 }
 const groupMembers = async (groupId: string) => (await orm.select({ user_id: sm.user_id }).from(sm).where(eq(sm.group_id, groupId))).map((m) => m.user_id);
 
-async function createGroup(body: unknown) {
+async function createGroup(body: ScimValue) {
   const input = groupInput(body);
   return await transaction(async () => {
     await uniqueGroupName(input.displayName);
@@ -812,15 +828,15 @@ const schemas = () => [
 
 // ---- Requests ----
 
-function parseBody(body: string) {
+function parseBody(body: string): z.JSONType {
   if (!body.trim()) throw new ScimError(400, "A JSON body is expected.", "invalidSyntax");
   try {
-    return JSON.parse(body) as unknown;
+    return JSON.parse(body);
   } catch {
     throw new ScimError(400, "The body is not valid JSON.", "invalidSyntax");
   }
 }
-function patchSchema(body: unknown) {
+function patchSchema(body: ScimValue) {
   const s = getKey(body, "schemas");
   if (Array.isArray(s) && !s.includes(PATCH_SCHEMA)) throw new ScimError(400, "PATCH needs the PatchOp schema.", "invalidSyntax");
 }
@@ -857,7 +873,7 @@ async function route(req: ScimRequest): Promise<ScimResult> {
         only("GET", "POST");
         if (method === "POST") {
           const created = await createUser(parseBody(req.body));
-          return { status: 201, body: created, headers: { Location: String((created.meta as Json).location) } };
+          return { status: 201, body: created, headers: { Location: created.meta.location } };
         }
         const users = await mapAsync(await all<UserRow>(`${USER_SELECT} ORDER BY s.created_at,s.seq`), renderUser);
         return { status: 200, body: list(users, req.query) };
@@ -880,7 +896,7 @@ async function route(req: ScimRequest): Promise<ScimResult> {
         only("GET", "POST");
         if (method === "POST") {
           const created = await createGroup(parseBody(req.body));
-          return { status: 201, body: created, headers: { Location: String((created.meta as Json).location) } };
+          return { status: 201, body: created, headers: { Location: created.meta.location } };
         }
         const withMembers = !/\bmembers\b/i.test(req.query.get("excludedAttributes") || "");
         const groups = await mapAsync(await all<GroupRow>("SELECT * FROM scim_groups ORDER BY created_at,seq"), async (g) => await renderGroup(g, withMembers));
@@ -932,10 +948,10 @@ export async function handleScim(req: ScimRequest): Promise<ScimResult> {
             console.error("SCIM request failed", e);
             return new ScimError(500, "Internal error.");
           })();
-    result = { status: error.status, body: errorBody(error), ...(error.status === 401 ? { headers: { "WWW-Authenticate": 'Bearer realm="scim"' } } : {}) };
+    result = { status: error.status, body: errorBody(error), ...(error.status === 401 && { headers: { "WWW-Authenticate": 'Bearer realm="scim"' } }) };
   }
   try {
-    const detail = result.status >= 400 ? String((result.body as Json)?.detail || "") : "";
+    const detail = result.status >= 400 && z.util.isObject(result.body) ? String(result.body.detail || "") : "";
     await orm.insert(sr).values({
       at: Date.now(),
       method: req.method.toUpperCase().slice(0, 10),

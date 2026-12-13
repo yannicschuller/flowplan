@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
+import { tcpAddress } from "./helpers/tcp-address";
 
 const { transcribe, transcriptionEnabled } = await import("../modules/transcription/transcribe");
 
@@ -19,7 +20,7 @@ test("voice notes go to the configured Whisper service", async () => {
     });
   });
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
-  const { port } = server.address() as { port: number };
+  const { port } = tcpAddress(server.address());
   process.env.WHISPER_URL = `http://127.0.0.1:${port}/`;
   process.env.WHISPER_MODEL = "tiny";
   try {
@@ -76,7 +77,7 @@ async function slowWhisper(
     });
   });
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
-  process.env.WHISPER_URL = `http://127.0.0.1:${(server.address() as { port: number }).port}`;
+  process.env.WHISPER_URL = `http://127.0.0.1:${tcpAddress(server.address()).port}`;
   return {
     bodies,
     close: () =>
@@ -95,7 +96,7 @@ test("the configured limit governs the whole request, headers included, and a ti
     const started = Date.now();
     await assert.rejects(
       () => transcribe(new Blob(["audio"], { type: "audio/webm" }), "lang.webm"),
-      (e: unknown) => e instanceof TranscribeError && e.status === 504 && /nicht rechtzeitig/.test(e.message) && /TIMEOUT/.test(e.detail) && /limit 1 s/.test(e.detail),
+      (e) => e instanceof TranscribeError && e.status === 504 && /nicht rechtzeitig/.test(e.message) && /TIMEOUT/.test(e.detail) && /limit 1 s/.test(e.detail),
     );
     assert.ok(Date.now() - started < 1400);
     // A larger one: headers after 1.5 s are fine – no other limit cuts in.
@@ -115,7 +116,7 @@ test("errors keep their cause for administrators: refused connection, the servic
   process.env.WHISPER_URL = url;
   await assert.rejects(
     () => transcribe(new Blob(["audio"], { type: "audio/webm" })),
-    (e: unknown) => e instanceof TranscribeError && e.status === 502 && /nicht erreichbar/.test(e.message) && /ECONNREFUSED/.test(e.detail),
+    (e) => e instanceof TranscribeError && e.status === 502 && /nicht erreichbar/.test(e.message) && /ECONNREFUSED/.test(e.detail),
   );
   const failing = await slowWhisper(0, (res) => {
     res.statusCode = 500;
@@ -124,7 +125,7 @@ test("errors keep their cause for administrators: refused connection, the servic
   try {
     await assert.rejects(
       () => transcribe(new Blob(["audio"], { type: "audio/webm" })),
-      (e: unknown) => e instanceof TranscribeError && /\(500\)/.test(e.message) && e.detail === "HTTP 500: model not loaded",
+      (e) => e instanceof TranscribeError && /\(500\)/.test(e.message) && e.detail === "HTTP 500: model not loaded",
     );
   } finally {
     await failing.close();

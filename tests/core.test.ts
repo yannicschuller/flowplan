@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
@@ -15,6 +16,7 @@ const { htmlState, stateHtml, cleanHtml } =
   await import("../modules/document-model/document-server");
 import type { Identity, Page, Row, Field, View } from "../modules/shared/types";
 import { everyAsync } from "../modules/shared/each-async";
+import { createdResult } from "./helpers/created-result";
 const { enterContentLocale } = await import("../modules/platform/content-locale");
 // German texts expected: content outside of a request in German, not in the default language.
 enterContentLocale("de");
@@ -65,18 +67,18 @@ test("workspace and page access does not leak across users", async () => {
   );
 });
 test("private spaces and explicit grants are enforced", async () => {
-  const space = (await command(owner, {
+  const space = createdResult(await command(owner, {
     action: "space.create",
     workspaceId: wid,
     name: "Private",
     private: true,
-  })) as { id: string };
-  const p = (await command(owner, {
+  }));
+  const p = createdResult(await command(owner, {
     action: "page.create",
     workspaceId: wid,
     spaceId: space.id,
     title: "Secret",
-  })) as { id: string };
+  }));
   await assert.rejects(async () => await requirePage(editor, p.id), /Berechtigung/);
   await command(owner, {
     action: "grant.set",
@@ -131,13 +133,13 @@ test("last owner cannot be removed and trees cannot become cyclic", async () => 
       }),
     /Eigentümer/,
   );
-  const child = (await command(owner, {
+  const child = createdResult(await command(owner, {
     action: "page.create",
     workspaceId: wid,
     spaceId: page.space_id,
     parentId: page.id,
     title: "Child",
-  })) as { id: string };
+  }));
   await assert.rejects(
     async () =>
       await command(owner, {
@@ -160,11 +162,11 @@ test("trash removes publications and restores descendants", async () => {
   assert.equal((await requirePage(owner, page.id)).deleted_at, null);
 });
 test("row version guards prevent lost updates", async () => {
-  const r = (await command(editor, {
+  const r = createdResult(await command(editor, {
     action: "row.create",
     pageId: database.id,
     cells: { title: "A" },
-  })) as { id: string };
+  }));
   await command(editor, {
     action: "row.update",
     pageId: database.id,
@@ -203,7 +205,7 @@ test("filters and numeric sorting operate on formula results", () => {
     { id: "double", name: "Double", type: "formula", formula: "n * 2" },
   ];
   const rows = [1, 10, 3].map(
-    (n, i) => ({ id: String(i), cells: { n }, position: i }) as unknown as Row,
+    (n, i): Row => ({ id: String(i), page_id: "p", cells: { n }, position: i, created_at: "", updated_at: "", created_by: "", updated_by: "", version: 1 }),
   );
   const view: View = {
     id: "v",
@@ -223,19 +225,22 @@ test("Yjs merges independent edits and persists canonical HTML", async () => {
     b = new Y.Doc();
   Y.applyUpdate(a, state);
   Y.applyUpdate(b, state);
-  const textA = (a.getXmlFragment("default").get(0) as Y.XmlElement).get(
-    0,
-  ) as Y.XmlText;
-  const textB = (b.getXmlFragment("default").get(0) as Y.XmlElement).get(
-    0,
-  ) as Y.XmlText;
+  function paragraphText(doc: Y.Doc) {
+    const paragraph = doc.getXmlFragment("default").get(0);
+    assert.ok(paragraph instanceof Y.XmlElement);
+    const text = paragraph.get(0);
+    assert.ok(text instanceof Y.XmlText);
+    return text;
+  }
+  const textA = paragraphText(a);
+  const textB = paragraphText(b);
   textA.insert(0, "A ");
   textB.insert(5, " B");
   Y.applyUpdate(a, Y.encodeStateAsUpdate(b));
   Y.applyUpdate(b, Y.encodeStateAsUpdate(a));
   assert.equal(stateHtml(a), stateHtml(b));
   assert.match(stateHtml(a), /A Start B/);
-  const pd = (await pageData(owner, page.id)) as { generation: string };
+  const pd = z.object({ generation: z.string() }).parse(await pageData(owner, page.id));
   await command(owner, {
     action: "document.sync",
     pageId: page.id,
@@ -267,7 +272,7 @@ test("restoring a version rejects stale collaboration generations", async () => 
     "SELECT id FROM snapshots WHERE page_id=?",
     page.id,
   ))!;
-  const prior = (await pageData(owner, page.id)) as { generation: string };
+  const prior = z.object({ generation: z.string() }).parse(await pageData(owner, page.id));
   await command(owner, {
     action: "snapshot.restore",
     pageId: page.id,
@@ -287,12 +292,12 @@ test("restoring a version rejects stale collaboration generations", async () => 
 
 test("record documents retain rich content and enforce database permissions", async () => {
   const { rowDocumentData } = await import("../modules/document-model/row-document");
-  const r = (await command(owner, {
+  const r = createdResult(await command(owner, {
     action: "row.create",
     pageId: database.id,
     cells: { title: "Rich row" },
     templateId: null,
-  })) as { id: string };
+  }));
   const initial = await rowDocumentData(owner, database.id, r.id);
   const doc = new Y.Doc();
   Y.applyUpdate(doc, Buffer.from(initial.state, "base64"));
@@ -324,11 +329,11 @@ test("record documents retain rich content and enforce database permissions", as
     /Berechtigung/,
   );
   await assert.rejects(async () => await rowDocumentData(owner, page.id, r.id), /Datenbank/);
-  const snap = (await command(owner, {
+  const snap = createdResult(await command(owner, {
     action: "row.snapshot",
     pageId: database.id,
     rowId: r.id,
-  })) as { id: string };
+  }));
   await command(owner, {
     action: "row.snapshot.restore",
     pageId: database.id,
@@ -360,7 +365,7 @@ test("record documents retain rich content and enforce database permissions", as
 test("record templates clone properties, relations and rich documents with independent CRDT identities", async () => {
   const { rowDocumentData, replaceRowDocument } =
     await import("../modules/document-model/row-document");
-  const original = (await command(owner, {
+  const original = createdResult(await command(owner, {
     action: "row.create",
     pageId: database.id,
     templateId: null,
@@ -369,29 +374,29 @@ test("record templates clone properties, relations and rich documents with indep
       status: "In Arbeit",
       link: ["related-id"],
     },
-  })) as { id: string };
+  }));
   await replaceRowDocument(
     original.id,
     "<h2>Briefing</h2><ul><li><p>Deliverable</p></li></ul>",
     owner.id,
   );
-  const template = (await command(owner, {
+  const template = createdResult(await command(owner, {
     action: "row.template.save",
     pageId: database.id,
     rowId: original.id,
     name: "Project briefing",
-  })) as { id: string };
+  }));
   await command(owner, {
     action: "row.template.default",
     pageId: database.id,
     templateId: template.id,
     enabled: true,
   });
-  const copy = (await command(editor, {
+  const copy = createdResult(await command(editor, {
     action: "row.create",
     pageId: database.id,
     cells: { title: "New project" },
-  })) as { id: string };
+  }));
   const copied = (await one<{ cells: string }>(
     "SELECT cells FROM rows WHERE id=?",
     copy.id,
@@ -409,13 +414,13 @@ test("record templates clone properties, relations and rich documents with indep
     (await rowDocumentData(editor, database.id, copy.id)).state,
     (await rowDocumentData(owner, database.id, original.id)).state,
   );
-  const other = (await command(owner, {
+  const other = createdResult(await command(owner, {
     action: "page.create",
     workspaceId: wid,
     spaceId: page.space_id,
     title: "Other database",
     kind: "database",
-  })) as { id: string };
+  }));
   await assert.rejects(
     async () =>
       await command(owner, {
@@ -444,32 +449,32 @@ test("record templates clone properties, relations and rich documents with indep
 test("recursive page copies preserve children, rich row content and internal relations without sharing CRDT IDs", async () => {
   const { replaceRowDocument, rowDocumentData } =
     await import("../modules/document-model/row-document");
-  const root = (await command(owner, {
+  const root = createdResult(await command(owner, {
     action: "page.create",
     workspaceId: wid,
     spaceId: page.space_id,
     title: "Project wiki",
-  })) as { id: string };
-  const child = (await command(owner, {
+  }));
+  const child = createdResult(await command(owner, {
     action: "page.create",
     workspaceId: wid,
     spaceId: page.space_id,
     parentId: root.id,
     title: "Child tasks",
     kind: "database",
-  })) as { id: string };
-  const first = (await command(owner, {
+  }));
+  const first = createdResult(await command(owner, {
     action: "row.create",
     pageId: child.id,
     templateId: null,
     cells: { title: "First" },
-  })) as { id: string };
-  const second = (await command(owner, {
+  }));
+  const second = createdResult(await command(owner, {
     action: "row.create",
     pageId: child.id,
     templateId: null,
     cells: { title: "Second", relation: [first.id] },
-  })) as { id: string };
+  }));
   await replaceRowDocument(first.id, "<h2>Detailed record</h2>", owner.id);
   const raw = (await one<{ fields: string; views: string; version: number }>(
     "SELECT * FROM databases WHERE page_id=?",
@@ -497,10 +502,10 @@ test("recursive page copies preserve children, rich row content and internal rel
     htmlState(html),
     root.id,
   );
-  const clone = (await command(owner, {
+  const clone = z.object({ id: z.string(), pages: z.number() }).parse(await command(owner, {
     action: "page.duplicate",
     pageId: root.id,
-  })) as { id: string; pages: number };
+  }));
   assert.equal(clone.pages, 2);
   const copiedChild = (await one<Page>(
     "SELECT * FROM pages WHERE parent_id=?",
@@ -550,14 +555,14 @@ test("recursive page copies preserve children, rich row content and internal rel
   assert.equal(ordered.indexOf(copiedChild.id) + 1, ordered.indexOf(root.id));
 });
 test("starter templates create real content and reject mismatched page kinds atomically", async () => {
-  const created = (await command(owner, {
+  const created = createdResult(await command(owner, {
     action: "page.create",
     workspaceId: wid,
     spaceId: page.space_id,
     title: "Meeting",
     kind: "document",
     starterTemplate: "meeting",
-  })) as { id: string };
+  }));
   assert.match(
     (await one<{ html: string }>(
       "SELECT html FROM documents WHERE page_id=?",
@@ -587,13 +592,13 @@ test("publications require edit access to the full tree, publish only selected d
   const { publicPage, publicTree, publishedHtml, publicFile } =
     await import("../modules/publishing/publication");
   const create = async (title: string, parentId?: string) =>
-    (await command(owner, {
+    createdResult(await command(owner, {
       action: "page.create",
       workspaceId: wid,
       spaceId: page.space_id,
       title,
       parentId,
-    })) as { id: string };
+    }));
   const root = await create("Public wiki"),
     child = await create("Public child", root.id),
     privatePage = await create("Keep private");
@@ -771,12 +776,12 @@ test("legacy JSON import remaps page links and row relations without changing li
       },
     ],
   };
-  const result = (await command(owner, {
+  const result = z.object({ pageIds: z.record(z.string(), z.string()) }).parse(await command(owner, {
     action: "workspace.import",
     workspaceId: wid,
     spaceId: page.space_id,
     backup,
-  })) as { pageIds: Record<string, string> };
+  }));
   const document = (await one<{ html: string }>(
     "SELECT html FROM documents WHERE page_id=?",
     result.pageIds[oldPage],
@@ -808,23 +813,23 @@ test("bulk operations reject stale versions atomically, clone rich rows and rest
   const { rows, database: readDatabase } = await import("../modules/api/api");
   const { replaceRowDocument, rowDocumentData } =
     await import("../modules/document-model/row-document");
-  const table = (await command(owner, {
+  const table = createdResult(await command(owner, {
     action: "page.create",
     workspaceId: wid,
     spaceId: page.space_id,
     title: "Bulk",
     kind: "database",
-  })) as { id: string };
-  const first = (await command(owner, {
+  }));
+  const first = createdResult(await command(owner, {
     action: "row.create",
     pageId: table.id,
     cells: { title: "First", status: "Nicht begonnen" },
-  })) as { id: string };
-  const second = (await command(owner, {
+  }));
+  const second = createdResult(await command(owner, {
     action: "row.create",
     pageId: table.id,
     cells: { title: "Second", status: "Nicht begonnen" },
-  })) as { id: string };
+  }));
   await replaceRowDocument(first.id, "<h2>Preserved detail</h2>", owner.id);
   await command(owner, {
     action: "comment.create",
@@ -898,12 +903,12 @@ test("bulk operations reject stale versions atomically, clone rich rows and rest
     version: current.version,
     cells: { related: [first.id] },
   });
-  const copies = (await command(owner, {
+  const copies = z.object({ ids: z.array(z.string()) }).parse(await command(owner, {
     action: "rows.bulk",
     pageId: table.id,
     operation: "duplicate",
     rows: await ids(),
-  })) as { ids: string[] };
+  }));
   const cloneA = (await rows(table.id)).find(
       (r) => copies.ids.includes(r.id) && r.cells.title === "First",
     )!,
@@ -915,12 +920,12 @@ test("bulk operations reject stale versions atomically, clone rich rows and rest
     (await rowDocumentData(owner, table.id, cloneA.id)).html,
     /Preserved detail/,
   );
-  const deletion = (await command(owner, {
+  const deletion = z.object({ snapshotId: z.string() }).parse(await command(owner, {
     action: "rows.bulk",
     pageId: table.id,
     operation: "delete",
     rows: await ids(),
-  })) as { snapshotId: string };
+  }));
   assert.equal((await rows(table.id)).length, 0);
   await command(owner, {
     action: "snapshot.restore",
@@ -980,13 +985,13 @@ test("form configuration validates required fields, types and hidden answers on 
     await import("../modules/forms/forms");
   const { formConfigSchema, validateFormValues } =
     await import("../modules/database-model/form-settings");
-  const table = (await command(owner, {
+  const table = createdResult(await command(owner, {
     action: "page.create",
     workspaceId: wid,
     spaceId: page.space_id,
     title: "Validated form",
     kind: "database",
-  })) as { id: string };
+  }));
   const d = await readDatabase(table.id);
   const fields: Field[] = [
     ...d.fields,
@@ -1062,15 +1067,15 @@ test("saved database page templates copy records, self-relations, rich text, row
   const { replaceRowDocument, rowDocumentData } =
     await import("../modules/document-model/row-document");
   const create = async (title: string, extra = {}) =>
-    (await command(owner, {
+    await command(owner, {
       action: "page.create",
       workspaceId: wid,
       spaceId: boot.spaces[0].id,
       kind: "database",
       title,
       ...extra,
-    })) as { id: string };
-  const source = await create("Reusable project");
+    });
+  const source = createdResult(await create("Reusable project"));
   const schema = await readDatabase(source.id);
   await command(owner, {
     action: "database.update",
@@ -1087,28 +1092,28 @@ test("saved database page templates copy records, self-relations, rich text, row
     ],
     views: schema.views,
   });
-  const a = (await command(owner, {
+  const a = createdResult(await command(owner, {
     action: "row.create",
     pageId: source.id,
     cells: { title: "Kickoff", assignee: owner.id },
-  })) as { id: string };
-  const b = (await command(owner, {
+  }));
+  const b = createdResult(await command(owner, {
     action: "row.create",
     pageId: source.id,
     cells: { title: "Delivery", related: [a.id] },
-  })) as { id: string };
+  }));
   await replaceRowDocument(
     a.id,
     `<h2>Project brief</h2><p><a href="/#page=${source.id}">Project home</a></p>`,
     owner.id,
   );
   await replaceRowDocument(b.id, "<p>Delivery instructions</p>", owner.id);
-  const rowTemplate = (await command(owner, {
+  const rowTemplate = createdResult(await command(owner, {
     action: "row.template.save",
     pageId: source.id,
     rowId: b.id,
     name: "Milestone",
-  })) as { id: string };
+  }));
   await command(owner, {
     action: "row.template.default",
     pageId: source.id,
@@ -1135,7 +1140,7 @@ test("saved database page templates copy records, self-relations, rich text, row
   // The saved content is a snapshot, independent of subsequent source edits.
   await replaceRowDocument(a.id, "<p>Changed later</p>", owner.id);
   await command(owner, { action: "row.delete", pageId: source.id, rowId: b.id });
-  const copy = await create("Copied project", { templateId: saved.id });
+  const copy = createdResult(await create("Copied project", { templateId: saved.id }));
   const copiedRows = await readRows(copy.id);
   assert.equal(copiedRows.length, 2);
   const first = copiedRows.find((r) => r.cells.title === "Kickoff")!;
@@ -1153,9 +1158,7 @@ test("saved database page templates copy records, self-relations, rich text, row
     doc.generation,
     (await rowDocumentData(owner, source.id, a.id)).generation,
   );
-  const third = (await command(owner, { action: "row.create", pageId: copy.id })) as {
-    id: string;
-  };
+  const third = createdResult(await command(owner, { action: "row.create", pageId: copy.id }));
   assert.deepEqual(
     (await readRows(copy.id)).find((r) => r.id === third.id)!.cells.related,
     [first.id],
@@ -1211,13 +1214,13 @@ test("saved database page templates copy records, self-relations, rich text, row
 test("replacing a database with a saved template checks versions and restores the full prior database", async () => {
   const { database: readDatabase, rows: readRows } = await import("../modules/api/api");
   const create = async (title: string) =>
-    (await command(owner, {
+    createdResult(await command(owner, {
       action: "page.create",
       workspaceId: wid,
       spaceId: boot.spaces[0].id,
       kind: "database",
       title,
-    })) as { id: string };
+    }));
   const source = await create("Replacement source");
   await command(owner, {
     action: "row.create",
@@ -1234,11 +1237,11 @@ test("replacing a database with a saved template checks versions and restores th
     "Replacement template",
   ))!;
   const target = await create("Existing database");
-  const row = (await command(owner, {
+  const row = createdResult(await command(owner, {
     action: "row.create",
     pageId: target.id,
     cells: { title: "Original row" },
-  })) as { id: string };
+  }));
   await command(owner, {
     action: "comment.create",
     pageId: target.id,
@@ -1268,12 +1271,12 @@ test("replacing a database with a saved template checks versions and restores th
     /zwischenzeitlich/,
   );
   assert.equal((await readRows(target.id))[0].id, row.id);
-  const applied = (await command(owner, {
+  const applied = z.object({ snapshotId: z.string() }).parse(await command(owner, {
     action: "template.apply",
     pageId: target.id,
     templateId: template.id,
     version,
-  })) as { snapshotId: string };
+  }));
   assert.equal((await readRows(target.id)).length, 1);
   assert.equal((await readRows(target.id))[0].cells.title, "Replacement row");
   assert.equal(
@@ -1311,31 +1314,31 @@ test("replacing a database with a saved template checks versions and restores th
 
 test("shared page templates omit inaccessible external relations and non-member people", async () => {
   const { database: readDatabase, rows: readRows } = await import("../modules/api/api");
-  const privateSpace = (await command(owner, {
+  const privateSpace = createdResult(await command(owner, {
     action: "space.create",
     workspaceId: wid,
     name: "Template relation secrets",
     private: true,
-  })) as { id: string };
-  const secret = (await command(owner, {
+  }));
+  const secret = createdResult(await command(owner, {
     action: "page.create",
     workspaceId: wid,
     spaceId: privateSpace.id,
     title: "Private relation target",
     kind: "database",
-  })) as { id: string };
-  const secretRow = (await command(owner, {
+  }));
+  const secretRow = createdResult(await command(owner, {
     action: "row.create",
     pageId: secret.id,
     cells: { title: "Secret record" },
-  })) as { id: string };
-  const source = (await command(owner, {
+  }));
+  const source = createdResult(await command(owner, {
     action: "page.create",
     workspaceId: wid,
     spaceId: boot.spaces[0].id,
     title: "Shared relation template source",
     kind: "database",
-  })) as { id: string };
+  }));
   const schema = await readDatabase(source.id);
   await command(owner, {
     action: "database.update",
@@ -1370,13 +1373,13 @@ test("shared page templates omit inaccessible external relations and non-member 
     "SELECT id FROM templates WHERE name=?",
     "Shared restricted relations",
   ))!.id;
-  const copy = (await command(editor, {
+  const copy = createdResult(await command(editor, {
     action: "page.create",
     workspaceId: wid,
     spaceId: boot.spaces[0].id,
     title: "Member template instance",
     templateId,
-  })) as { id: string };
+  }));
   assert.equal(
     (await readDatabase(copy.id)).fields.find((f) => f.id === "external")!.relationPage,
     undefined,
@@ -1403,12 +1406,12 @@ test("shared page templates omit inaccessible external relations and non-member 
 });
 
 test("document template replacement snapshots content and rotates collaboration identity", async () => {
-  const source = (await command(owner, {
+  const source = createdResult(await command(owner, {
     action: "page.create",
     workspaceId: wid,
     spaceId: boot.spaces[0].id,
     title: "Document template source",
-  })) as { id: string };
+  }));
   await run(
     "UPDATE documents SET html=?,state=? WHERE page_id=?",
     "<h2>Reusable agenda</h2>",
@@ -1424,12 +1427,12 @@ test("document template replacement snapshots content and rotates collaboration 
     "SELECT id FROM templates WHERE name=?",
     "Document replacement template",
   ))!.id;
-  const target = (await command(owner, {
+  const target = createdResult(await command(owner, {
     action: "page.create",
     workspaceId: wid,
     spaceId: boot.spaces[0].id,
     title: "Document before replacement",
-  })) as { id: string };
+  }));
   await run(
     "UPDATE documents SET html=?,state=? WHERE page_id=?",
     "<p>Keep my old content</p>",
@@ -1440,11 +1443,11 @@ test("document template replacement snapshots content and rotates collaboration 
     "SELECT generation FROM documents WHERE page_id=?",
     target.id,
   ))!.generation;
-  const result = (await command(owner, {
+  const result = z.object({ snapshotId: z.string() }).parse(await command(owner, {
     action: "template.apply",
     pageId: target.id,
     templateId,
-  })) as { snapshotId: string };
+  }));
   const replaced = (await one<{ html: string; generation: string }>(
     "SELECT html,generation FROM documents WHERE page_id=?",
     target.id,
@@ -1495,14 +1498,14 @@ test("form file questions accept only server-attached uploads and enforce requir
 test("bulk page actions move, duplicate and trash several pages atomically", async () => {
   const space = boot.spaces[0].id;
   const create = async (title: string, parentId?: string) =>
-    (
-      (await command(owner, {
+    createdResult(
+      await command(owner, {
         action: "page.create",
         workspaceId: wid,
         spaceId: space,
         title,
         parentId,
-      })) as { id: string }
+      }),
     ).id;
   const target = await create("Bulk Ziel"),
     a = await create("Bulk A"),
@@ -1514,14 +1517,11 @@ test("bulk page actions move, duplicate and trash several pages atomically", asy
       deleted_at: string | null;
       position: number;
     }>("SELECT parent_id,deleted_at,position FROM pages WHERE id=?", pid))!;
-  const bulk = async (input: Record<string, unknown>, as = owner) =>
-    (await command(as, { action: "pages.bulk", workspaceId: wid, ...input })) as {
-      count: number;
-      created: string[];
-    };
+  const bulk = async (input: { operation: "move" | "duplicate" | "delete"; pageIds: string[]; parentId?: string }, as = owner) =>
+    command(as, { action: "pages.bulk", workspaceId: wid, ...input });
   // A selected child travels with its selected parent.
   assert.equal(
-    (await bulk({ operation: "move", pageIds: [b, a, child], parentId: target })).count,
+    z.object({ count: z.number() }).parse(await bulk({ operation: "move", pageIds: [b, a, child], parentId: target })).count,
     2,
   );
   assert.equal((await pageOf(a)).parent_id, target);
@@ -1535,7 +1535,7 @@ test("bulk page actions move, duplicate and trash several pages atomically", asy
   );
   assert.equal((await pageOf(target)).parent_id, null);
   assert.equal((await pageOf(b)).parent_id, target);
-  const { created } = await bulk({ operation: "duplicate", pageIds: [a, b] });
+  const { created } = z.object({ created: z.array(z.string()) }).parse(await bulk({ operation: "duplicate", pageIds: [a, b] }));
   assert.equal(created.length, 2);
   assert.ok(await everyAsync(created, async (pid) => (await pageOf(pid)).deleted_at === null));
   await bulk({ operation: "delete", pageIds: [a, b] });
@@ -1544,13 +1544,13 @@ test("bulk page actions move, duplicate and trash several pages atomically", asy
   );
   await assert.rejects(async () => await bulk({ operation: "delete", pageIds: [] }));
   const other = await createWorkspace(owner.id, "Bulk fremd");
-  const foreign = (
-    (await command(owner, {
+  const foreign = createdResult(
+    await command(owner, {
       action: "page.create",
       workspaceId: other,
       spaceId: (await bootstrap(owner, other)).spaces[0].id,
       title: "Fremd",
-    })) as { id: string }
+    }),
   ).id;
   await assert.rejects(
     async () => await bulk({ operation: "delete", pageIds: [target, foreign] }),
@@ -1563,25 +1563,23 @@ test("internal forms ask for people and relations; public forms never expose the
   const { getForm, saveFormSubmission } = await import("../modules/forms/forms");
   const { database: readDatabase, rows } = await import("../modules/api/api");
   const create = async (title: string) =>
-    (
-      (await command(owner, {
+    createdResult(
+      await command(owner, {
         action: "page.create",
         workspaceId: wid,
         spaceId: page.space_id,
         title,
         kind: "database",
-      })) as { id: string }
+      }),
     ).id;
   const people = await create("Formular Kontakte"),
     requests = await create("Formular Anfragen");
-  const contact = (
-    (await command(owner, {
+  const contact = createdResult(
+    await command(owner, {
       action: "row.create",
       pageId: people,
       cells: { title: "Kim" },
-    })) as {
-      id: string;
-    }
+    }),
   ).id;
   const d = await readDatabase(requests);
   await command(owner, {
@@ -1665,11 +1663,11 @@ test("internal forms ask for people and relations; public forms never expose the
 
 test("each copy of a page sits directly after its source, without ties", async () => {
   const create = async (title: string, parentId?: string) =>
-    ((await command(owner, { action: "page.create", workspaceId: wid, spaceId: page.space_id, title, parentId })) as { id: string }).id;
+    createdResult(await command(owner, { action: "page.create", workspaceId: wid, spaceId: page.space_id, title, parentId })).id;
   const parent = await create("Kopien");
   const a = await create("A", parent),
     b = await create("B", parent);
-  const dup = async (pageId: string) => ((await command(owner, { action: "page.duplicate", pageId })) as { id: string }).id;
+  const dup = async (pageId: string) => createdResult(await command(owner, { action: "page.duplicate", pageId })).id;
   const first = await dup(a),
     second = await dup(a),
     copyOfCopy = await dup(second);
@@ -1687,7 +1685,7 @@ test("pages made in the same millisecond still sit in the order they were made",
   const now = Date.now();
   t.mock.method(Date, "now", () => now);
   const create = async (title: string, parentId?: string) =>
-    ((await command(owner, { action: "page.create", workspaceId: wid, spaceId: page.space_id, title, parentId })) as { id: string }).id;
+    createdResult(await command(owner, { action: "page.create", workspaceId: wid, spaceId: page.space_id, title, parentId })).id;
   const parent = await create("Gleichzeitig");
   const made = [await create("1", parent), await create("2", parent), await create("3", parent)];
   const order = await (await import("../modules/platform/db")).all<{ id: string; position: number }>(

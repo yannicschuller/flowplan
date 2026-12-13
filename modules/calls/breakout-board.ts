@@ -23,6 +23,7 @@
 // edit (the frames are an edit of the board, saved like the board's own).
 // Who draws in a frame is the board's business: whoever may edit the board;
 // the others follow and watch.
+import { z } from "zod";
 import { HttpError } from "@/modules/platform/http-error";
 import { eq } from "drizzle-orm";
 import { orm } from "@/modules/platform/orm";
@@ -34,6 +35,7 @@ import { registeredCommandRunner } from "@/modules/platform/command-runner";
 import { boardOptions, type BreakoutBoard } from "./breakout-board-options";
 
 export { boardOf, boardOptions, type BoardOptions, type BreakoutBoard } from "./breakout-board-options";
+type BoardLocation = { workspaceId: string | null; spaceId: string | null; parentId?: string };
 export type BoardChoice = "context" | "new";
 
 export const BREAKOUT_BOARD_TEXTS = {
@@ -80,9 +82,9 @@ async function roomsBoard(user: Identity, context: { kind: string; id: string },
   const command = registeredCommandRunner();
   const { ct } = await import("@/modules/platform/content-locale");
   const title = ct("Breakout-Räume", "Breakout rooms");
-  let target: { workspaceId: string; spaceId: string; parentId?: string };
+  let target: BoardLocation;
   if (context.kind === "page") {
-    const [page] = (await orm.select({ workspace_id: pagesTable.workspace_id, space_id: pagesTable.space_id }).from(pagesTable).where(eq(pagesTable.id, context.id)).limit(1)) as { workspace_id: string; space_id: string }[];
+    const [page] = await orm.select({ workspace_id: pagesTable.workspace_id, space_id: pagesTable.space_id }).from(pagesTable).where(eq(pagesTable.id, context.id)).limit(1);
     if (!page) throw new HttpError(409, BREAKOUT_BOARD_TEXTS.noBoard);
     target = { workspaceId: page.workspace_id, spaceId: page.space_id, parentId: context.id };
   } else {
@@ -90,8 +92,8 @@ async function roomsBoard(user: Identity, context: { kind: string; id: string },
     if (!channel?.space_id) throw new HttpError(409, BREAKOUT_BOARD_TEXTS.noBoard);
     target = { workspaceId: channel.workspace_id, spaceId: channel.space_id };
   }
-  const made = (await command(user, { action: "page.create", ...target, title, kind: "whiteboard" })) as { id: string };
-  return made.id;
+  const made = await command(user, { action: "page.create", ...target, title, kind: "whiteboard" });
+  return z.object({ id: z.string() }).parse(made).id;
 }
 
 // The frames of `rooms` rooms on the board: frames of rooms open already

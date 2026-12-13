@@ -34,6 +34,8 @@ import { afterPasskey, afterPassword, completeSignIn } from "./two-factor";
 import { translate, type Locale } from "@/modules/i18n/i18n";
 import { wakeByProvider } from "./dormant-accounts";
 
+const groupName = z.string();
+
 export type OidcProfile = {
   issuer: string;
   subject: string;
@@ -129,7 +131,7 @@ export async function startPendingLink(candidateId: string, p: OidcProfile, opti
     subject: p.subject,
     email: p.email,
     name: p.name,
-    picture: typeof p.picture === "string" ? p.picture.slice(0, 2000) : null,
+    picture: z.string().safeParse(p.picture).data?.slice(0, 2000) ?? null,
     groups_json: JSON.stringify(p.groups),
     remember: options.remember ? 1 : 0,
     return_to: options.returnTo,
@@ -160,7 +162,7 @@ const profileOf = (row: PendingRow): OidcProfile => ({
   groups: (() => {
     try {
       const parsed = JSON.parse(row.groups_json);
-      return Array.isArray(parsed) ? parsed.filter((g): g is string => typeof g === "string") : [];
+      return Array.isArray(parsed) ? parsed.filter((g): g is string => groupName.safeParse(g).success) : [];
     } catch {
       return [];
     }
@@ -203,9 +205,10 @@ type Proof = { userId: string } | { twoFactor: true };
 // The proofs, with the limits and lockouts of the sign-in form (failures
 // per address and per account, the security event log). Each returns who
 // was proven, or that a code from the app follows.
-export async function provePendingPassword(row: PendingRow, input: unknown, address: string, locale: Locale): Promise<Proof> {
+const passwordProof = z.object({ password: z.string().max(200) });
+export async function provePendingPassword(row: PendingRow, input: Parameters<typeof passwordProof.parse>[0], address: string, locale: Locale): Promise<Proof> {
   const t = translate(locale);
-  const { password } = z.object({ password: z.string().max(200) }).parse(input);
+  const { password } = passwordProof.parse(input);
   const who = await pendingIdentifier(row);
   if (!who) throw new HttpError(400, t("Dieses Konto hat kein Passwort – bitte mit dem Passkey bestätigen.", "This account has no password – please confirm with its passkey."));
   const { userId } = who.kind === "local" ? await passwordLogin({ email: who.name, password }, address, locale) : await ldapPasswordLogin(who.name, password, address, locale);
@@ -217,11 +220,11 @@ export async function provePendingPassword(row: PendingRow, input: unknown, addr
   }
   return { userId };
 }
-export async function provePendingCode(row: PendingRow, input: unknown, address: string, locale: Locale): Promise<Proof> {
+export async function provePendingCode(row: PendingRow, input: Parameters<typeof completeSignIn>[1], address: string, locale: Locale): Promise<Proof> {
   if (!row.second_factor) throw new HttpError(400, translate(locale)("Bitte zuerst das Passwort eingeben.", "Please enter the password first."));
   return { userId: (await completeSignIn(row.second_factor, input, address, locale)).userId };
 }
-export async function provePendingPasskey(row: PendingRow, challengeToken: string | undefined, input: unknown, address: string, locale: Locale): Promise<Proof> {
+export async function provePendingPasskey(row: PendingRow, challengeToken: string | undefined, input: Parameters<typeof passkeyLogin>[1], address: string, locale: Locale): Promise<Proof> {
   const { userId } = await passkeyLogin(challengeToken, input, address, locale);
   if (userId !== row.user_id) return { userId };
   const next = await afterPasskey(userId, false);

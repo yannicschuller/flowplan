@@ -50,7 +50,7 @@ const fullPattern = fc
   });
 
 test("property: every preset in every language is recognised for its date and no other", () => {
-  check(
+  return check(
     fc.property(
       day.chain((date) => fc.tuple(fc.constant(date), otherDay(date))),
       locale,
@@ -71,7 +71,7 @@ test("property: every preset in every language is recognised for its date and no
 });
 
 test("property: custom patterns never throw, and unusable ones fall back to the long form", () => {
-  check(
+  return check(
     fc.property(day, locale, pattern, (date, lang, own) => {
       const title = dayTitle(date, lang, "custom", own);
       assert.equal(typeof title, "string");
@@ -90,7 +90,7 @@ test("property: custom patterns never throw, and unusable ones fall back to the 
 });
 
 test("property: patterns over the length limit or without a token are unusable", () => {
-  check(
+  return check(
     fc.property(pattern, fc.string({ minLength: MAX_DAY_TITLE_PATTERN + 1, maxLength: 120 }), (own, long) => {
       if (long.trim().length > MAX_DAY_TITLE_PATTERN) assert.equal(validDayTitlePattern(long), false);
       // Only bracketed literals: nothing of the date.
@@ -102,7 +102,7 @@ test("property: patterns over the length limit or without a token are unusable",
 });
 
 test("property: a custom pattern with year, month and day names its date and no other", () => {
-  check(
+  return check(
     fc.property(
       day.chain((date) => fc.tuple(fc.constant(date), otherDay(date))),
       locale,

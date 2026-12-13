@@ -79,7 +79,7 @@ export function splitRows(text: string, d: Delimiters): string[][] {
 }
 
 // Names a header may give a column (folded: lower case, no accents).
-const NAMES: Record<ImportRole, string[]> = {
+const NAMES = {
   front: ["vorderseite", "front", "frage", "question", "term", "begriff", "wort", "word", "text", "vorne"],
   back: ["ruckseite", "back", "antwort", "answer", "definition", "ubersetzung", "translation", "bedeutung", "meaning", "hinten"],
   hint: ["hinweis", "hint", "tipp"],
@@ -87,7 +87,7 @@ const NAMES: Record<ImportRole, string[]> = {
   tags: ["tags", "tag", "schlagworter", "labels"],
   type: ["kartentyp", "card type", "typ", "type"],
   choices: ["antwortoptionen", "optionen", "options", "choices", "distraktoren", "distractors"],
-};
+} satisfies Record<ImportRole, string[]>;
 const fold = (text: string) => foldName(text).normalize("NFD").replace(/\p{M}/gu, "").replace(/\s+/g, " ").trim();
 
 // The role a column's name stands for, by the deck's own property names
@@ -95,8 +95,9 @@ const fold = (text: string) => foldName(text).normalize("NFD").replace(/\p{M}/gu
 function roleOfName(name: string, settings: StudySettings, fields: Field[]): ImportRole | null {
   const key = fold(name);
   if (!key) return null;
-  for (const [role, id] of roleFields(settings, fields)) if (id && fold(fields.find((f) => f.id === id)?.name || "") === key) return role;
-  for (const role of Object.keys(NAMES) as ImportRole[]) if (NAMES[role].some((n) => fold(n) === key)) return role;
+  const roles = roleFields(settings, fields);
+  for (const [role, id] of roles) if (id && fold(fields.find((f) => f.id === id)?.name || "") === key) return role;
+  for (const [role] of roles) if (NAMES[role].some((n) => fold(n) === key)) return role;
   return null;
 }
 // The property each role writes to: the deck's mapping, the tags property
@@ -142,7 +143,8 @@ export function suggestMapping(columns: number, header: string[] | null, setting
 export const IMPORTABLE: ReadonlySet<string> = new Set(["text", "url", "email", "phone", "select", "multiselect", "number"]);
 
 type ImportError = { line: number; message: string };
-type ImportPlan = { records: Record<string, unknown>[]; errors: ImportError[]; duplicates: number; lines: number };
+type ImportCells = Record<string, string | number | string[]>;
+type ImportPlan = { records: ImportCells[]; errors: ImportError[]; duplicates: number; lines: number };
 // Tags of one cell: separated by commas or semicolons, else (Anki) by spaces.
 export const splitTags = (text: string) =>
   [...new Set((/[,;]/.test(text) ? text.split(/[,;]/) : text.split(/\s+/)).map((t) => t.trim()).filter(Boolean))].slice(0, 50);
@@ -153,7 +155,7 @@ export function planImport(rows: string[][], mapping: string[], header: boolean,
   const byRole = new Map(roleFields(settings, fields));
   const front = byRole.get("front"),
     back = byRole.get("back");
-  const records: Record<string, unknown>[] = [];
+  const records: ImportCells[] = [];
   const errors: ImportError[] = [];
   const seen = new Set<string>();
   let duplicates = 0;
@@ -162,7 +164,7 @@ export function planImport(rows: string[][], mapping: string[], header: boolean,
   body.forEach((row, i) => {
     const line = i + 1 + (header ? 1 : 0);
     if (!row.some((c) => c.trim())) return;
-    const cells: Record<string, unknown> = {};
+    const cells: ImportCells = {};
     let tooLong = false;
     mapping.forEach((id, column) => {
       if (!id) return;
@@ -171,8 +173,11 @@ export function planImport(rows: string[][], mapping: string[], header: boolean,
       const raw = (row[column] ?? "").trim();
       if (raw.length > MAX_IMPORT_VALUE) tooLong = true;
       if (!raw) return;
-      if (field.type === "multiselect") cells[id] = [...new Set([...((cells[id] as string[]) || []), ...splitTags(raw)])];
-      else if (field.type === "number") cells[id] = Number.isFinite(Number(raw.replace(",", "."))) ? Number(raw.replace(",", ".")) : raw;
+      if (field.type === "multiselect") {
+        const previous = cells[id] || [];
+        if (!Array.isArray(previous)) throw new TypeError("Expected a list of tags.");
+        cells[id] = [...new Set([...previous, ...splitTags(raw)])];
+      } else if (field.type === "number") cells[id] = Number.isFinite(Number(raw.replace(",", "."))) ? Number(raw.replace(",", ".")) : raw;
       else cells[id] = isFormattedText(field, fields) ? escapeInline(raw) : raw;
     });
     if (tooLong) {

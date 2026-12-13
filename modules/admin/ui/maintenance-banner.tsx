@@ -1,6 +1,7 @@
 "use client";
 import { displayDateTime } from "@/modules/shared/display-date";
-import { useEffect, useState } from "react";
+import { useState } from "react";
+import { useSubscription } from "@/modules/ui/ui/effects";
 import { Wrench, X } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { useInstanceNotices } from "./instance-notices";
@@ -27,15 +28,14 @@ export function MaintenanceBanner({ initial }: { initial: MaintenanceNotice | nu
   const [dismissed, setDismissed] = useState(false);
   // Times in the reader's time zone and language: rendered in the browser only.
   const [mounted, setMounted] = useState(false);
-  useEffect(() => setMounted(true), []);
-  useEffect(() => {
+  useSubscription(() => {
+    setMounted(true);
     setNow(Date.now());
-    if (!notice) return;
     try {
-      setDismissed(localStorage.getItem(dismissedKey(notice)) === "1");
+      if (notice) setDismissed(localStorage.getItem(dismissedKey(notice)) === "1");
     } catch {}
     // "Läuft" right when the maintenance starts, hidden right when it ends.
-    const timers = [notice.start, notice.end]
+    const timers = (notice ? [notice.start, notice.end] : [])
       .map((at) => at - Date.now())
       .filter((left) => left > 0 && left <= 2 ** 31 - 1)
       .map((left) => setTimeout(() => setNow(Date.now()), left + 500));

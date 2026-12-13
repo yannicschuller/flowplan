@@ -3,6 +3,8 @@ import { DatabaseSync } from "node:sqlite";
 import { randomBytes, randomUUID, createHash } from "node:crypto";
 import { join } from "node:path";
 import { switchOn } from "./workspace-modules";
+import { createdResult } from "../helpers/created-result";
+import { bootstrapId } from "../helpers/bootstrap-result";
 
 // The media of a call beyond microphone and camera (modules/calls/ui/
 // effects.ts, segmenter.ts, noise.ts, media.ts): the camera's background
@@ -30,11 +32,11 @@ test.afterEach(async () => {
 });
 
 // getDisplayMedia's stand-in: a drawn picture, and a tone when sound is asked for.
+type DisplayRequest = { audio?: unknown; systemAudio?: string };
 function fakeScreen() {
   // Pages without media devices (about:blank before the app) are left alone.
   if (!navigator.mediaDevices) return;
-  const w = window as unknown as { __display: unknown[] };
-  w.__display = [];
+  const w = Object.assign(window, { __display: new Array<DisplayRequest>() });
   navigator.mediaDevices.getDisplayMedia = async (options?: DisplayMediaStreamOptions) => {
     w.__display.push(JSON.parse(JSON.stringify(options ?? {})));
     const canvas = document.createElement("canvas");
@@ -73,7 +75,7 @@ async function setup(page: Page) {
   restore = await switchOn(page.request, boot.workspace.id, ["calls"]);
   const r = await page.request.post("/api/command", { data: { action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title: `Anruf ${randomUUID().slice(0, 8)}`, kind: "whiteboard" }, headers: { origin } });
   expect(r.ok(), await r.text()).toBe(true);
-  return { board: (await r.json()) as { id: string }, workspaceId: boot.workspace.id as string, dataDir };
+  return { board: createdResult(await r.json()), workspaceId: bootstrapId(boot.workspace), dataDir };
 }
 
 // A colleague with a session of her own.
@@ -98,14 +100,14 @@ async function colleague(browser: Browser, page: Page, workspaceId: string, data
 
 // What the own tile shows: the camera as it comes, or drawn (an effect).
 const ownTrack = (p: Page) =>
-  p.locator(".call-tile.me video").evaluate((el) => {
-    const track = ((el as HTMLVideoElement).srcObject as MediaStream | null)?.getVideoTracks()[0];
-    return { drawn: !!track && typeof CanvasCaptureMediaStreamTrack !== "undefined" && track instanceof CanvasCaptureMediaStreamTrack, live: track?.readyState === "live", width: (el as HTMLVideoElement).videoWidth };
+  p.locator(".call-tile.me video").evaluate((el: HTMLVideoElement) => {
+    const track = (el.srcObject as MediaStream | null)?.getVideoTracks()[0];
+    return { drawn: !!track && typeof CanvasCaptureMediaStreamTrack !== "undefined" && track instanceof CanvasCaptureMediaStreamTrack, live: track?.readyState === "live", width: el.videoWidth };
   });
 // The colour of the own picture near its top left corner.
 const corner = (p: Page) =>
-  p.locator(".call-tile.me video").evaluate((el) => {
-    const video = el as HTMLVideoElement;
+  p.locator(".call-tile.me video").evaluate((el: HTMLVideoElement) => {
+    const video = el;
     const canvas = document.createElement("canvas");
     canvas.width = video.videoWidth;
     canvas.height = video.videoHeight;
@@ -211,7 +213,7 @@ test("without the model the oval stands in, with a notice; without the canvas's 
   page.on("pageerror", (e) => errors.push(e.message));
   // Safari on iPhone: no CanvasRenderingContext2D.filter. And the model's runtime unreachable.
   await page.addInitScript(() => {
-    delete (CanvasRenderingContext2D.prototype as unknown as { filter?: string }).filter;
+    delete (CanvasRenderingContext2D.prototype as { filter?: string }).filter;
   });
   await page.route("**/calls-media/vision_wasm_internal.*", (route) => route.fulfill({ status: 404, body: "" }));
   const { board } = await setup(page);
@@ -249,20 +251,26 @@ test("screens are shared with their sound, two at once, and each side hears the 
     // "Ton teilen" is on by default: the screen is asked for with its sound.
     await panel.getByRole("button", { name: "Bildschirm teilen" }).click();
     await expect(panel.locator(".call-stage figcaption")).toContainText("Du teilst deinen Bildschirm mit Ton.");
-    const asked = (await page.evaluate(() => (window as unknown as { __display: { audio?: unknown; systemAudio?: string }[] }).__display)) ?? [];
+    const asked = (await page.evaluate(() => {
+      const w: Window & { __display?: DisplayRequest[] } = window;
+      return w.__display;
+    })) ?? [];
     expect(asked.at(-1)?.audio).toBeTruthy();
     expect(asked.at(-1)?.systemAudio).toBe("include");
     await expect(otherPanel.locator(".call-stage figcaption")).toContainText("teilt den Bildschirm mit Ton", { timeout: 30_000 });
     // Her side plays the screen's sound (no microphone is on).
     await expect
-      .poll(() => other.locator(".call-audio audio").evaluateAll((els) => els.map((el) => ((el as HTMLAudioElement).srcObject as MediaStream | null)?.getAudioTracks()[0]?.readyState ?? "none")), { timeout: 30_000 })
+      .poll(() => other.locator(".call-audio audio").evaluateAll((els: HTMLAudioElement[]) => els.map((el) => (el.srcObject as MediaStream | null)?.getAudioTracks()[0]?.readyState ?? "none")), { timeout: 30_000 })
       .toEqual(["live"]);
 
     // She shares too, without sound: two screens at once, on both sides.
     await more(otherPanel, "Geräte und Einstellungen");
     await otherPanel.getByRole("checkbox", { name: "Ton teilen" }).uncheck();
     await otherPanel.getByRole("button", { name: "Bildschirm teilen" }).click();
-    const herAsk = (await other.evaluate(() => (window as unknown as { __display: { audio?: unknown }[] }).__display)) ?? [];
+    const herAsk = (await other.evaluate(() => {
+      const w: Window & { __display?: DisplayRequest[] } = window;
+      return w.__display;
+    })) ?? [];
     expect(herAsk.at(-1)?.audio).toBeFalsy();
     await expect(otherPanel.locator(".call-stage")).toHaveCount(2, { timeout: 30_000 });
     await expect(panel.locator(".call-stage")).toHaveCount(2, { timeout: 30_000 });

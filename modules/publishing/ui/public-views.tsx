@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { requestLocale, serverT } from "@/modules/auth/i18n-server";
 import { localeTag } from "@/modules/i18n/i18n";
 import { Temporal } from "@/modules/shared/date-values";
@@ -80,6 +81,7 @@ export function publicLayout(view: View, fields: Field[], study?: StudySettings,
   return ["table", "board", "gallery", "list", "feed"].includes(view.type);
 }
 
+const calendarDate = z.string().regex(/^\d{4}-\d{2}-\d{2}/);
 type Span = { row: Row; start: string; end: string; occurrence: boolean };
 // Records and repeating occurrences whose dates touch [from, to].
 function spans(
@@ -93,15 +95,10 @@ function spans(
   if (!start) return [];
   const result: Span[] = [];
   for (const row of rows) {
-    const first = row.cells[start.id],
-      last = end ? row.cells[end.id] : undefined;
-    if (typeof first !== "string" || !/^\d{4}-\d{2}-\d{2}/.test(first))
-      continue;
-    const a = first.slice(0, 10),
-      b =
-        typeof last === "string" && /^\d{4}-\d{2}-\d{2}/.test(last)
-          ? last.slice(0, 10)
-          : a;
+    const first = calendarDate.safeParse(row.cells[start.id]).data;
+    if (!first) continue;
+    const last = end ? calendarDate.safeParse(row.cells[end.id]).data : undefined;
+    const a = first.slice(0, 10), b = last?.slice(0, 10) ?? a;
     if (b < a) continue;
     const length = Temporal.PlainDate.from(a).until(
       Temporal.PlainDate.from(b),
@@ -262,7 +259,7 @@ export async function PublicChecklist({
   const untitled = t("Ohne Titel", "Untitled");
   const item = (row: Row, ticked: boolean) => (
     <li key={row.id} className={`checklist-item flex items-center gap-fixed-2 min-h-fixed-48 [border-bottom:theme(--spacing-fixed-1)_solid_color-mix(in_srgb,_var(--border)_60%,_transparent)]${ticked ? " checklist-item-done" : ""}`}>
-      <span className="checklist-check inline-flex flex-[none] items-center justify-center w-fixed-48 h-fixed-48">
+      <span className="checklist-check inline-flex flex-none items-center justify-center w-fixed-48 h-fixed-48">
         <input type="checkbox" checked={ticked} disabled readOnly aria-label={ticked ? t("Erledigt", "Completed") : t("Offen", "Open")} />
       </span>
       <a className="checklist-title flex justify-center min-w-[0] min-h-fixed-48 p-[theme(--spacing-fixed-4)_theme(--spacing-fixed-6)] text-start" href={recordLink(row)}>
@@ -405,28 +402,28 @@ export async function PublicChart({
     );
   }
   const total = points.reduce((sum, p) => sum + Math.max(0, p.value || 0), 0);
-  let angle = 0;
-  const donut =
-    config.kind === "donut" && total
-      ? `conic-gradient(${points
-          .map((p, i) => {
-            const from = angle;
-            angle += (Math.max(0, p.value || 0) / total) * 360;
-            return `${colors[i % colors.length]} ${from}deg ${angle}deg`;
-          })
-          .join(", ")})`
-      : undefined;
+  let donut: string | undefined;
+  if (config.kind === "donut" && total) {
+    const stops: string[] = [];
+    let angle = 0;
+    for (const [i, point] of points.entries()) {
+      const from = angle;
+      angle += (Math.max(0, point.value || 0) / total) * 360;
+      stops.push(`${colors[i % colors.length]} ${from}deg ${angle}deg`);
+    }
+    donut = `conic-gradient(${stops.join(", ")})`;
+  }
   return (
     <section className="public-chart" aria-label={t(`Diagramm: ${measure}`, `Chart: ${measure}`)}>
       {donut ? (
         <div
-          className="public-donut w-fixed-180 [aspect-ratio:1] rounded-[50%] m-[0_auto_theme(--spacing-fixed-16)] [mask:radial-gradient(circle,_transparent_42%,_#000_43%)]"
+          className="public-donut w-fixed-180 aspect-[1] rounded-[50%] m-[0_auto_theme(--spacing-fixed-16)] [mask:radial-gradient(circle,_transparent_42%,_theme(--color-black)_43%)]"
           style={{ background: donut }}
           role="img"
           aria-label={measure}
         />
       ) : (
-        <div className="public-bars [display:grid] gap-fixed-6 mb-fixed-16" role="img" aria-label={measure}>
+        <div className="public-bars display-grid gap-fixed-6 mb-fixed-16" role="img" aria-label={measure}>
           {series.length > 0 && (
             <p className="public-chart-legend flex flex-wrap gap-[theme(--spacing-fixed-6)_theme(--spacing-fixed-14)] m-[0_0_theme(--spacing-fixed-10)] [font-size:var(--text-md)] text-secondary-text">
               {series.map((sr: { key: string; label: string }, i: number) => (
@@ -438,9 +435,9 @@ export async function PublicChart({
             </p>
           )}
           {series.length > 0 && points.map((p) => (
-            <div key={p.key} className="public-bar-row [display:grid] grid-cols-[minmax(theme(--spacing-fixed-80),_theme(--spacing-fixed-180))_1fr_auto] gap-fixed-10 items-center [font-size:var(--text-md)]">
+            <div key={p.key} className="public-bar-row display-grid grid-cols-[minmax(theme(--spacing-fixed-80),_theme(--spacing-fixed-180))_1fr_auto] gap-fixed-10 items-center [font-size:var(--text-md)]">
               <span className="public-bar-label">{p.label}</span>
-              <span className="public-bar-stack [display:grid] gap-fixed-3">
+              <span className="public-bar-stack display-grid gap-fixed-3">
                 {series.map((sr: { key: string; label: string }, i: number) => {
                   const v = values.get(p.key)?.get(sr.key)?.value ?? null;
                   return (
@@ -459,7 +456,7 @@ export async function PublicChart({
             </div>
           ))}
           {!series.length && points.map((p, i) => (
-            <div key={p.key} className="public-bar-row [display:grid] grid-cols-[minmax(theme(--spacing-fixed-80),_theme(--spacing-fixed-180))_1fr_auto] gap-fixed-10 items-center [font-size:var(--text-md)]">
+            <div key={p.key} className="public-bar-row display-grid grid-cols-[minmax(theme(--spacing-fixed-80),_theme(--spacing-fixed-180))_1fr_auto] gap-fixed-10 items-center [font-size:var(--text-md)]">
               <span className="public-bar-label">{p.label}</span>
               <span className="public-bar-track h-fixed-16 [background:var(--surface)] rounded-[theme(--spacing-fixed-4)] overflow-hidden">
                 <span

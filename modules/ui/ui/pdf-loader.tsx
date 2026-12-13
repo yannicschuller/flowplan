@@ -6,6 +6,7 @@
 // event the annotations send when they were saved.
 import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { ArrowsOut, CaretLeft, CaretRight, FilePdf } from "@phosphor-icons/react";
+import { useNearOnce, useResizeMeasure } from "@/modules/ui/ui/observer-effects";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { sizeText } from "@/modules/shared/size-text";
 import { canvasSize } from "@/modules/shared/ink/coords";
@@ -37,12 +38,12 @@ function pdfjs() {
   // its worker against the server's external pdfjs-dist ("can't be
   // external"), for a render that never loads them.
   if (typeof window !== "undefined")
-    library ??= import("pdfjs-dist/legacy/build/pdf.mjs").then((lib) => {
+    library ??= import("pdfjs-dist/legacy/build/pdf.mjs").then((lib): typeof import("pdfjs-dist") => {
       lib.GlobalWorkerOptions.workerPort = new Worker(
         new URL("pdfjs-dist/legacy/build/pdf.worker.min.mjs", import.meta.url),
         { type: "module" },
       );
-      return lib as unknown as typeof import("pdfjs-dist");
+      return lib;
     });
   return library ?? Promise.reject(new Error("pdf.js runs in the browser only."));
 }
@@ -160,39 +161,17 @@ export function PdfInline({ src, title }: { src: string; title: string }) {
   const name = title || "PDF";
   const box = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
-  const [near, setNear] = useState(false);
+  const near = useNearOnce(box, { rootMargin: "600px 0px", fallback: "show" });
   const [doc, setDoc] = useState<PdfDocument | null>(null);
   const [bytes, setBytes] = useState<number | null>(null);
   const [failed, setFailed] = useState(false);
   const [drawn, setDrawn] = useState(false);
   const [page, setPage] = useState(1);
   const [width, setWidth] = useState(0);
-  useEffect(() => {
-    const el = box.current;
-    if (!el) return;
-    if (typeof IntersectionObserver === "undefined") return setNear(true);
-    const observer = new IntersectionObserver(
-      (entries) => {
-        if (!entries.some((entry) => entry.isIntersecting)) return;
-        setNear(true);
-        observer.disconnect();
-      },
-      { rootMargin: "600px 0px" },
-    );
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, []);
   // The width in steps of 50 px: resizing does not redraw on every pixel.
-  useEffect(() => {
-    const el = box.current;
-    if (!el) return;
-    const measure = () => el.clientWidth && setWidth(Math.max(100, Math.ceil(el.clientWidth / 50) * 50));
-    measure();
-    if (typeof ResizeObserver === "undefined") return;
-    const observer = new ResizeObserver(measure);
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, []);
+  useResizeMeasure(box, el => {
+    if (el.clientWidth) setWidth(Math.max(100, Math.ceil(el.clientWidth / 50) * 50));
+  });
   useEffect(() => {
     if (!near) return;
     let alive = true;
@@ -253,7 +232,7 @@ export function PdfInline({ src, title }: { src: string; title: string }) {
       ) : (
         <>
           <button type="button" className="pdf-inline-page flex justify-center p-[0]" onClick={open} aria-label={t(`PDF „${name}“ öffnen`, `Open PDF “${name}”`)}>
-            <canvas ref={canvas} className="pdf-inline-canvas w-auto h-auto max-w-full max-h-[75vh] rounded-[theme(--spacing-fixed-6)] [background:#fff] [box-shadow:0_theme(--spacing-fixed-1)_theme(--spacing-fixed-3)_#0000001f]" />
+            <canvas ref={canvas} className="pdf-inline-canvas w-auto h-auto max-w-full max-h-[75vh] rounded-[theme(--spacing-fixed-6)] [background:theme(--color-white)] [box-shadow:theme(--pdf-inline-shadow)]" />
           </button>
           <div className="pdf-inline-nav flex items-center justify-center gap-fixed-10 min-h-fixed-32 text-muted-foreground [font-size:var(--text-sm)] [font-variant-numeric:tabular-nums]">
             {total > 1 && (

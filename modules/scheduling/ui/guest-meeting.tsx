@@ -17,7 +17,10 @@
 // microphone level, speaker, with or without microphone and camera; kept
 // in memory only) and one button; then a calm waiting state with the
 // place in the line; a clear message when refused or over.
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffectEvent, useRef, useState, useSyncExternalStore } from "react";
+import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
+import { useSubscription } from "@/modules/ui/ui/effects";
+import { useWindowListener } from "@/modules/ui/ui/browser-effects";
 import dynamic from "@/modules/ui/ui/lazy-view";
 import { CalendarBlank, Clock, PhoneCall, UserCircle, XCircle } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
@@ -55,6 +58,10 @@ const FACT_ICON = cn("flex-none text-muted-foreground");
 const ERROR = cn("m-0 rounded-[0.5rem] bg-danger-soft px-3 py-2 text-md text-danger meet-error");
 
 export function GuestMeeting({ token }: { token: string }) {
+  return <GuestRoom key={token} token={token} />;
+}
+
+function GuestRoom({ token }: { token: string }) {
   const t = useT();
   const [landing, setLanding] = useState<Landing | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -76,54 +83,66 @@ export function GuestMeeting({ token }: { token: string }) {
   // the link's page while it runs.
   const callShare = useGuestCallShare();
 
-  useEffect(() => {
-    ask<Landing>(`/api/meet/guest?t=${encodeURIComponent(token)}`)
-      .then((l) => {
-        setLanding(l);
-        setCallRuns(l.call);
-      })
-      .catch((e) => setError((e as Error).message));
-  }, [token]);
+  const load = useCallback((signal: AbortSignal) => ask<Landing>(`/api/meet/guest?t=${encodeURIComponent(token)}`, undefined, signal), [token]);
+  useAbortableTask(load, {
+    onSuccess: (l) => {
+      setLanding(l);
+      setCallRuns(l.call);
+    },
+    onError: (e) => setError(e.message),
+  });
 
-  const poll = useCallback(async () => {
+  const poll = useEffectEvent((signal: AbortSignal) => {
     if (!me) return;
-    try {
-      const q = new URLSearchParams({ t: token, guest: me.guest, key: me.key });
-      const s = await ask<Awaited<ReturnType<typeof guestState>>>(`/api/meet/guest/wait?${q}`);
-      setState(s.state);
-      setPosition(s.position ?? null);
-      setCallRuns(s.call);
-    } catch (e) {
-      setState((e as { status?: number }).status === 404 ? "ended" : "refused");
-      setError((e as Error).message);
-    }
-  }, [me, token]);
-  useEffect(() => {
-    if (!me) return;
-    void poll();
-    const timer = window.setInterval(() => void poll(), 3000);
-    return () => window.clearInterval(timer);
-  }, [me, poll]);
+    const q = new URLSearchParams({ t: token, guest: me.guest, key: me.key });
+    ask<Awaited<ReturnType<typeof guestState>>>(`/api/meet/guest/wait?${q}`, undefined, signal)
+      .then((s) => {
+        if (signal.aborted) return;
+        setState(s.state);
+        setPosition(s.position ?? null);
+        setCallRuns(s.call);
+      })
+      .catch((e) => {
+        if (signal.aborted) return;
+        setState(e?.status === 404 ? "ended" : "refused");
+        setError(e?.message);
+      });
+  });
+  useSubscription(() => {
+    const controller = new AbortController();
+    const tick = () => poll(controller.signal);
+    if (me) tick();
+    const timer = me ? window.setInterval(tick, 3000) : undefined;
+    return () => {
+      window.clearInterval(timer);
+      controller.abort();
+    };
+  }, [me]);
   // Let in and the call runs: join it (once per admission), with the
   // device check's choice.
-  useEffect(() => {
-    if (!me || !wantCall || joined.current || (state !== "admitted" && state !== "incall") || !callRuns) return;
+  const join = useEffectEvent(() => {
+    if (!me || joined.current) return;
     joined.current = true;
-    void joinCall({ kind: "meeting", id: me.guest }, { id: me.guest, name: me.name }, { base: "/api/meet/guest/call", extra: { t: token, guest: me.guest, key: me.key } }, undefined, { start: media });
-  }, [me, state, callRuns, token, wantCall, media]);
-  useEffect(() => {
-    if (!active && joined.current) {
-      joined.current = false;
-      setWantCall(false);
-    }
-  }, [active]);
+    joinCall({ kind: "meeting", id: me.guest }, { id: me.guest, name: me.name }, { base: "/api/meet/guest/call", extra: { t: token, guest: me.guest, key: me.key } }, undefined, { start: media })
+      .catch((e) => {
+        joined.current = false;
+        setWantCall(false);
+        setError(e?.message);
+      });
+  });
+  useSubscription(() => {
+    if (me && wantCall && (state === "admitted" || state === "incall") && callRuns) join();
+    return subscribeActiveCall(() => {
+      if (!activeCall() && joined.current) {
+        joined.current = false;
+        setWantCall(false);
+      }
+    });
+  }, [me, state, callRuns, wantCall]);
   // Leaving the page leaves the waiting room.
-  useEffect(() => {
-    if (!me) return;
-    const bye = () => navigator.sendBeacon("/api/meet/guest/leave", new Blob([JSON.stringify({ t: token, guest: me.guest, key: me.key })], { type: "application/json" }));
-    window.addEventListener("pagehide", bye);
-    return () => window.removeEventListener("pagehide", bye);
-  }, [me, token]);
+  useWindowListener("pagehide", () => {
+    if (me) navigator.sendBeacon("/api/meet/guest/leave", new Blob([JSON.stringify({ t: token, guest: me.guest, key: me.key })], { type: "application/json" }));
+  });
 
   async function knock() {
     setBusy(true);
@@ -133,7 +152,7 @@ export function GuestMeeting({ token }: { token: string }) {
       setMe(answer);
       setState("waiting");
     } catch (e) {
-      setError((e as Error).message);
+      setError(e instanceof Error ? e.message : null);
     } finally {
       setBusy(false);
     }
@@ -173,7 +192,7 @@ export function GuestMeeting({ token }: { token: string }) {
       >
         <section className={cn(MEET_CARD, sharing ? "w-full" : inCall && "w-[min(60rem,100%)]")} aria-labelledby="meet-title">
           <header className="display-grid gap-2">
-            <span className="inline-flex flex-wrap items-center gap-1.5 text-sm font-semibold tracking-[0.04em] text-muted-foreground uppercase">
+            <span className="inline-flex flex-wrap items-center gap-1.5 text-sm font-semibold tracking-label text-muted-foreground uppercase">
               <PhoneCall size={14} aria-hidden /> {landing.kind === "call" ? t("Einladung zum Anruf", "Invitation to a call") : t("Einladung zum Meeting", "Invitation to a meeting")}
               {(landing.running || callRuns) && <span className="rounded-control bg-ok-soft px-2 py-px [letter-spacing:normal] text-ok normal-case">{t("läuft", "live")}</span>}
             </span>
@@ -201,7 +220,7 @@ export function GuestMeeting({ token }: { token: string }) {
               className="meet-join display-grid min-w-0 gap-4 border-t border-t-border pt-5"
               onSubmit={(e) => {
                 e.preventDefault();
-                if (name.trim()) void knock();
+                if (name.trim()) return knock();
               }}
             >
               <label className="meet-name m-0 display-grid gap-1.5 font-semibold">

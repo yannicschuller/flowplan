@@ -5,6 +5,7 @@
 // optionally off weekends, and links that other links already imply.
 // Shared by the browser (preview while dragging) and the server
 // (modules/databases/row-schedule.ts), pure, so the tests call it directly.
+import { isCellText } from "./empty-value";
 import {
   dayKey,
   defaultTimeline,
@@ -33,9 +34,9 @@ export function timelineSettings(config: TimelineConfig | undefined) {
   return {
     shiftMode: shiftModeOf(config),
     avoidWeekends: !!config?.avoidWeekends,
-    arrowVisibility: (config?.arrowVisibility ?? "all") as ArrowVisibility,
-    arrowOverlap: (config?.arrowOverlap ?? "opaque") as ArrowOverlap,
-    arrowRouting: (config?.arrowRouting ?? "curved") as ArrowRouting,
+    arrowVisibility: config?.arrowVisibility ?? "all",
+    arrowOverlap: config?.arrowOverlap ?? "opaque",
+    arrowRouting: config?.arrowRouting ?? "curved",
   };
 }
 // Settings about to be saved: the shift mode replaces the old checkbox.
@@ -66,7 +67,7 @@ export function timelineSetup(fields: Field[], view: View, kind: "milestone" | "
   const patch: Partial<View> =
     kind === "milestone"
       ? { timeline: { ...migrateTimeline(view.timeline || defaultTimeline), milestoneField: id } }
-      : { endDateField: id, ...(start && !view.dateField ? { dateField: start.id } : {}) };
+      : { endDateField: id, ...(!!start && !view.dateField && { dateField: start.id }) };
   return { fields: [...fields, field], patch, field };
 }
 
@@ -146,7 +147,13 @@ export function planShifts({
   else if (scope === "successors") {
     allowed = new Set();
     const queue = [...changed.keys()];
-    while (queue.length) for (const next of successors.get(queue.shift()!) || []) if (!allowed.has(next)) (allowed.add(next), queue.push(next));
+    while (queue.length) {
+      for (const next of successors.get(queue.shift()!) || []) {
+        if (allowed.has(next)) continue;
+        allowed.add(next);
+        queue.push(next);
+      }
+    }
   } else allowed = new Set([...scope].filter((id) => ranges.has(id)));
   for (const id of changed.keys()) allowed.delete(id);
   // Kahn's order over the records involved: the changed ones, those in
@@ -243,7 +250,7 @@ export function planInputs(rows: Pick<Row, "id" | "cells">[], field: Field | und
     for (const row of rows) {
       const raw = row.cells[field.id];
       predecessors.set(row.id, [
-        ...new Set((Array.isArray(raw) ? raw : []).filter((v): v is string => typeof v === "string" && v !== row.id && ids.has(v))),
+        ...new Set((Array.isArray(raw) ? raw : []).filter((v): v is string => isCellText(v) && v !== row.id && ids.has(v))),
       ]);
     }
   return { ranges, predecessors };

@@ -133,7 +133,7 @@ async function englishAnkiFixture() {
   return {
     ...fixture,
     decks: fixture.decks.map((d) => ({ ...d, name: decks[d.id] ?? d.name })),
-    notes: fixture.notes.map((n) => ({ ...n, fields: fields[n.id] ?? n.fields, ...(n.tags ? { tags: n.tags.map((t) => tags[t] ?? t) } : {}) })),
+    notes: fixture.notes.map((n) => ({ ...n, fields: fields[n.id] ?? n.fields, ...(!!n.tags && { tags: n.tags.map((t) => tags[t] ?? t) }) })),
     media: { "cell.png": fixture.media!["zelle.png"], "cell.mp3": fixture.media!["zelle.mp3"], "unused.png": fixture.media!["unbenutzt.png"] },
   };
 }
@@ -1145,7 +1145,7 @@ const editorScenes: Scene[] = [
       id: `insert-${id}`,
       group: "Documents & editor",
       title: `Insert: ${title}`,
-      ...(cover ? { covers: [cover] } : {}),
+      ...(!!cover && { covers: [cover] }),
       steps: async (page, ctx) => {
         await slashInsert(page, ctx, query);
         if (name) await waitDialog(page, name);
@@ -2387,7 +2387,7 @@ const whiteboardScenes: Scene[] = [
       group: "Whiteboard",
       title,
       path: (c) => `#page=${c.ids.whiteboardId}`,
-      ...(cover ? { covers: [cover] } : {}),
+      ...(!!cover && { covers: [cover] }),
       steps: async (page) => {
         await boardInsert(page, name);
         // Stamps and emoji open a panel at the rail, the others a dialog.
@@ -2581,7 +2581,7 @@ const dialogScenes: Scene[] = [
         ["Website", "url"],
       ];
       for (const [name, type, options] of properties)
-        await ctx.command({ action: "property.save", workspaceId: ctx.ids.workspaceId, name, type, ...(options ? { options } : {}) }).catch(() => undefined);
+        await ctx.command({ action: "property.save", workspaceId: ctx.ids.workspaceId, name, type, ...(!!options && { options }) }).catch(() => undefined);
       const source = await ctx.fixture({ title: "Kickoff {{Client}}", html: "<h1>Kickoff with {{Client}}</h1><p>Deal size {{Deal size}}, stage {{Stage}}.</p>" });
       await ctx.command({
         action: "page.properties",
@@ -3628,7 +3628,7 @@ async function phoneDatabase(page: Page, ctx: SceneContext, view: Record<string,
     ["Book the photographer", "To do", "", []],
     ["Update the FAQ", "In progress", "2026-12-12", ["Web"]],
   ] as const)
-    await ctx.command({ action: "row.create", pageId: db, cells: { title, status, ...(due ? { due } : {}), tags, notes: "" } });
+    await ctx.command({ action: "row.create", pageId: db, cells: { title, status, ...(!!due && { due }), tags, notes: "" } });
   await ctx.open(`#page=${db}`);
   await page.locator(".phone-card").first().waitFor();
 }

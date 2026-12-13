@@ -20,16 +20,19 @@
 // linked site, image search, calendar server …) – counted apart from the
 // server errors, per place, service and host with count and last time.
 // Data: /api/admin/monitoring?view=upstream.
+import { monitoringLabel } from "./monitoring-parts";
+import { isOneOf } from "@/modules/shared/is-one-of";
 import { detailSubhead } from "./monitoring-subhead";
 import { monitoringCardBody } from "./monitoring-card-body";
 import { monitoringRange } from "./monitoring-toolbar";
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { ArrowClockwise, ArrowSquareOut, CheckCircle, Copy, GithubLogo, MagnifyingGlass, Trash, X } from "@phosphor-icons/react";
 import type { ErrorDetails, UpstreamFailures } from "@/modules/platform/error-details";
 import { frameText, githubSearchUrl, issueReport, publicReport, type BuildVersion, type ErrorGroupView, type ErrorOccurrence, type UpstreamFailureView } from "@/modules/platform/error-report";
 import { disclosure } from "./monitoring-disclosure";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { confirmDanger } from "@/modules/ui/ui/confirm-dialog";
+import { classifyError, describeError } from "@/modules/shared/error-kinds";
 import { api } from "@/modules/ui/ui/ui";
 import { useSettingsResource } from "../panel-resource";
 import { Sparkline } from "@/modules/ui/ui/sparkline";
@@ -42,21 +45,19 @@ import { ErrorIssueDialog, MarkReportedDialog } from "./error-issue-dialog";
 type T = (de: string, en: string) => string;
 type Range = "1h" | "24h" | "7d";
 // The range in the public report (always English, like the issue).
-const RANGE_LABEL: Record<Range, string> = { "1h": "the last hour", "24h": "the last 24 hours", "7d": "the last 7 days" };
+const RANGE_LABEL = { "1h": "the last hour", "24h": "the last 24 hours", "7d": "the last 7 days" } satisfies Record<Range, string>;
 export type ErrorSlot = { from: number; to: number };
 
 const roleName = (role: ErrorOccurrence["role"], t: T) =>
-  (
-    ({
-      admin: t("Administration", "Administrator"),
-      member: t("Mitglied", "Member"),
-      demo: t("Demo", "Demo"),
-      guest: t("Gast (Freigabe)", "Guest (shared link)"),
-      anonymous: t("nicht angemeldet", "not signed in"),
-      token: t("API-Token", "API token"),
-      mcp: "MCP",
-    }) as Record<string, string>
-  )[role] || "–";
+  monitoringLabel({
+    admin: t("Administration", "Administrator"),
+    member: t("Mitglied", "Member"),
+    demo: t("Demo", "Demo"),
+    guest: t("Gast (Freigabe)", "Guest (shared link)"),
+    anonymous: t("nicht angemeldet", "not signed in"),
+    token: t("API-Token", "API token"),
+    mcp: "MCP",
+  }, role) || "–";
 const kindName = (g: ErrorGroupView, t: T) => (g.kind === "worker" ? t("Hintergrunddienst", "Background worker") : g.kind === "job" ? t("Hintergrundauftrag", "Background job") : null);
 
 // Failures of a group inside [from, to): its buckets that overlap the slot.
@@ -69,7 +70,7 @@ function trend(g: ErrorGroupView, since: number, now: number) {
   const span = now - since;
   const steps = span <= 3_600_000 ? 12 : span <= 86_400_000 ? 24 : 28;
   const size = span / steps;
-  const values = new Array<number>(steps).fill(0);
+  const values = Array.from({ length: steps }, () => 0);
   for (const [at, n] of g.buckets) {
     const i = Math.floor((at - since) / size);
     if (i >= 0 && i < steps) values[i] += n;
@@ -84,17 +85,17 @@ export function ErrorDetailsCard({ range, refreshKey, slot, onSlot }: { range: R
   const { query, replace: setData } = useSettingsResource<ErrorDetails>(`/api/admin/monitoring?view=errors&range=${range}`, { refreshKey });
   const { refetch: load } = query;
   const data = query.isError ? undefined : query.data;
-  const failed = query.error?.message;
+  const failed = query.isError ? describeError({ kind: classifyError(query.error).kind }, t).title : "";
   const [sort, setSort] = useState<"last" | "count">("last");
   const [busy, setBusy] = useState(false);
   const clear = async () => {
-    if (!(await confirmDanger(t("Alle Fehlerdetails löschen? Die Zählung der Fehler (5xx) bleibt.", "Clear all error details? The count of errors (5xx) stays."), t("Löschen", "Delete")))) return;
-    setBusy(true);
     try {
-      setData(await api<ErrorDetails>("/api/admin/monitoring", { action: "errors.clear" }));
+      if (!(await confirmDanger(t("Alle Fehlerdetails löschen? Die Zählung der Fehler (5xx) bleibt.", "Clear all error details? The count of errors (5xx) stays."), t("Löschen", "Delete")))) return;
+      setBusy(true);
+      await setData(await api<ErrorDetails>("/api/admin/monitoring", { action: "errors.clear" }));
       onSlot(null);
-    } catch (e) {
-      onError((e as Error).message);
+    } catch (error) {
+      onError(describeError({ kind: classifyError(error).kind }, t).title);
     } finally {
       setBusy(false);
     }
@@ -118,11 +119,11 @@ export function ErrorDetailsCard({ range, refreshKey, slot, onSlot }: { range: R
           </p>
         </div>
         <div className="setting-group-actions flex flex-wrap gap-fixed-8">
-          <button type="button" className="button compact" onClick={() => void load()} aria-label={t("Neu laden", "Reload")} title={t("Neu laden", "Reload")}>
+          <button type="button" className="button compact" onClick={() => load()} aria-label={t("Neu laden", "Reload")} title={t("Neu laden", "Reload")}>
             <ArrowClockwise size={16} aria-hidden />
           </button>
           {!!data?.groups.length && (
-            <button type="button" className="button compact danger" onClick={() => void clear()} disabled={busy}>
+            <button type="button" className="button compact danger" onClick={clear} disabled={busy}>
               <Trash size={15} aria-hidden /> {t("Zurücksetzen", "Clear")}
             </button>
           )}
@@ -150,7 +151,10 @@ export function ErrorDetailsCard({ range, refreshKey, slot, onSlot }: { range: R
               )}
               <label className={monitoringRange}>
                 <span>{t("Sortieren", "Sort")}</span>
-                <select value={sort} onChange={(e) => setSort(e.target.value as "last" | "count")}>
+                <select value={sort} onChange={(e) => {
+                  const { value } = e.target;
+                  if (isOneOf(["last", "count"], value)) setSort(value);
+                }}>
                   <option value="last">{t("zuletzt aufgetreten", "last seen")}</option>
                   <option value="count">{t("Anzahl", "count")}</option>
                 </select>
@@ -178,11 +182,15 @@ export function ErrorDetailsCard({ range, refreshKey, slot, onSlot }: { range: R
 
 // "Wöchentliche Fehlerübersicht": on Mondays one notification to the
 // administrators (modules/admin/error-digest.ts).
-function DigestSwitch({ enabled, onData }: { enabled: boolean; onData: (d: ErrorDetails) => void }) {
+function DigestSwitch({ enabled, onData }: { enabled: boolean; onData: (d: ErrorDetails) => Promise<void> | undefined }) {
   const t = useT();
   const [status, run] = useSaveState();
   const [on, setOn] = useState(enabled);
-  useEffect(() => setOn(enabled), [enabled]);
+  const [previous, setPrevious] = useState(enabled);
+  if (previous !== enabled) {
+    setPrevious(enabled);
+    setOn(enabled);
+  }
   return (
     <div className="mt-3 border-t border-border pt-1">
       <SettingRow
@@ -195,15 +203,16 @@ function DigestSwitch({ enabled, onData }: { enabled: boolean; onData: (d: Error
         <SaveState status={status} />
         <Switch
           checked={on}
+          disabled={status.state === "saving"}
           label={t("Wöchentliche Fehlerübersicht", "Weekly error summary")}
           onChange={(next) => {
             setOn(next);
-            void run(async () => {
+            return run(async () => {
               try {
-                onData(await api<ErrorDetails>("/api/admin/monitoring", { action: "errors.digest", enabled: next }));
-              } catch (e) {
-                setOn(!next);
-                throw e;
+                await onData(await api<ErrorDetails>("/api/admin/monitoring", { action: "errors.digest", enabled: next }));
+              } catch {
+                setOn(enabled);
+                throw new Error(t("Nicht gespeichert", "Not saved"));
               }
             });
           }}
@@ -230,31 +239,36 @@ function ErrorGroup({
   now: number;
   build: BuildVersion;
   range: Range;
-  onData: (d: ErrorDetails) => void;
+  onData: (d: ErrorDetails) => Promise<void> | undefined;
 }) {
   const { onError } = useAdmin();
   const [copied, setCopied] = useState<"" | "report" | "stack">("");
   const [dialog, setDialog] = useState<"" | "issue" | "reported">("");
   const [busy, setBusy] = useState(false);
-  const mark = async (body: Record<string, unknown>) => {
+  type ErrorAction = { action: "errors.mute"; weeks: number } | { action: "errors.reported"; reported: boolean; issueUrl?: string };
+  const mark = async (body: ErrorAction) => {
     setBusy(true);
     try {
-      onData(await api<ErrorDetails>("/api/admin/monitoring", { ...body, signature: g.signature }));
+      await onData(await api<ErrorDetails>("/api/admin/monitoring", { ...body, signature: g.signature }));
+    } catch (error) {
+      throw new Error(describeError({ kind: classifyError(error).kind }, t).title);
     } finally {
       setBusy(false);
     }
   };
-  const act = (body: Record<string, unknown>) => void mark(body).catch((e) => onError((e as Error).message));
+  const act = (body: ErrorAction) => mark(body).catch((error: Error) => onError(error.message));
   const reported = !!g.mark?.reportedAt;
   const muted = g.mark?.mutedUntil ?? null;
-  const copy = (what: "report" | "stack", text: string) =>
-    void navigator.clipboard
-      .writeText(text)
-      .then(() => {
-        setCopied(what);
-        setTimeout(() => setCopied(""), 2000);
-      })
-      .catch(() => {});
+  const copy = async (what: "report" | "stack", text: string) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopied(what);
+      setTimeout(() => setCopied(""), 2000);
+    } catch {
+      setCopied("");
+      onError(t("Kopieren fehlgeschlagen.", "Copying failed."));
+    }
+  };
   const where = g.action ? `${g.route} · ${g.action}` : g.route;
   const kind = kindName(g, t);
   const stack = g.frames.map((f) => `at ${frameText(f)}`).join("\n");
@@ -291,7 +305,7 @@ function ErrorGroup({
           <h3 className={detailSubhead}>{t("Stelle im Code", "Place in the code")}</h3>
           {g.frames.length ? (
             <>
-              <pre className={`${disclosure.stack} overflow-x-auto whitespace-pre`} tabIndex={0} aria-label={t("Stack-Frames", "Stack frames")}>
+              <pre className={`${disclosure.stack} overflow-x-auto whitespace-pre`} role="region" tabIndex={0} aria-label={t("Stack-Frames", "Stack frames")}>
                 {stack}
               </pre>
               {!g.frames.some((f) => f.mapped) && (
@@ -380,44 +394,42 @@ function ErrorGroup({
         </div>
       </details>
       {dialog === "issue" && <ErrorIssueDialog report={publicReport(g, build, RANGE_LABEL[range])} onClose={() => setDialog("")} />}
-      {dialog === "reported" && <MarkReportedDialog onClose={() => setDialog("")} onSave={(issueUrl) => mark({ action: "errors.reported", reported: true, ...(issueUrl ? { issueUrl } : {}) })} />}
+      {dialog === "reported" && <MarkReportedDialog onClose={() => setDialog("")} onSave={(issueUrl) => mark({ action: "errors.reported", reported: true, ...(!!issueUrl && { issueUrl }) })} />}
     </li>
   );
 }
 
 // The third-party service by its key (modules/auth/auth.ts HttpError `upstream`).
 const serviceName = (service: string, t: T) =>
-  (
-    ({
-      ai: t("KI-Anbieter", "AI provider"),
-      oembed: t("Verlinkte Seite (Einbettung)", "Linked site (embed)"),
-      web: t("Website", "Website"),
-      "image-search": t("Bildsuche", "Image search"),
-      "image-library": t("Bildbibliothek", "Image library"),
-      "gif-search": t("GIF-Suche", "GIF search"),
-      calendar: t("Kalenderanbieter", "Calendar provider"),
-      "calendar-feed": t("Kalender-Abo (ICS)", "Calendar feed (ICS)"),
-      telegram: "Telegram",
-      git: t("Git-Anbieter", "Git provider"),
-      sftp: t("SFTP-Server", "SFTP server"),
-      s3: t("S3-Speicher", "S3 storage"),
-      netbox: "NetBox",
-      ldap: t("Verzeichnisdienst (LDAP)", "Directory service (LDAP)"),
-      notion: "Notion",
-      bookstack: "BookStack",
-      "instance-move": t("Quell-Instanz (Umzug)", "Source instance (move)"),
-      doi: t("DOI-Auflösung", "DOI resolver"),
-      smtp: t("Mailserver (SMTP)", "Mail server (SMTP)"),
-      transcription: t("Transkriptionsdienst", "Transcription service"),
-    }) as Record<string, string>
-  )[service] || service;
+  monitoringLabel({
+    ai: t("KI-Anbieter", "AI provider"),
+    oembed: t("Verlinkte Seite (Einbettung)", "Linked site (embed)"),
+    web: t("Website", "Website"),
+    "image-search": t("Bildsuche", "Image search"),
+    "image-library": t("Bildbibliothek", "Image library"),
+    "gif-search": t("GIF-Suche", "GIF search"),
+    calendar: t("Kalenderanbieter", "Calendar provider"),
+    "calendar-feed": t("Kalender-Abo (ICS)", "Calendar feed (ICS)"),
+    telegram: "Telegram",
+    git: t("Git-Anbieter", "Git provider"),
+    sftp: t("SFTP-Server", "SFTP server"),
+    s3: t("S3-Speicher", "S3 storage"),
+    netbox: "NetBox",
+    ldap: t("Verzeichnisdienst (LDAP)", "Directory service (LDAP)"),
+    notion: "Notion",
+    bookstack: "BookStack",
+    "instance-move": t("Quell-Instanz (Umzug)", "Source instance (move)"),
+    doi: t("DOI-Auflösung", "DOI resolver"),
+    smtp: t("Mailserver (SMTP)", "Mail server (SMTP)"),
+    transcription: t("Transkriptionsdienst", "Transcription service"),
+  }, service) || service;
 
 export function UpstreamFailuresCard({ range, refreshKey }: { range: Range; refreshKey: number }) {
   const t = useT();
   const { query } = useSettingsResource<UpstreamFailures>(`/api/admin/monitoring?view=upstream&range=${range}`, { refreshKey });
   const { refetch: load } = query;
   const data = query.isError ? undefined : query.data;
-  const failed = query.error?.message;
+  const failed = query.isError ? describeError({ kind: classifyError(query.error).kind }, t).title : "";
   const now = Date.now();
   return (
     <section className="setting-group mon-card" id="upstream" aria-labelledby="upstream-title">
@@ -432,7 +444,7 @@ export function UpstreamFailuresCard({ range, refreshKey }: { range: Range; refr
           </p>
         </div>
         <div className="setting-group-actions flex flex-wrap gap-fixed-8">
-          <button type="button" className="button compact" onClick={() => void load()} aria-label={t("Neu laden", "Reload")} title={t("Neu laden", "Reload")}>
+          <button type="button" className="button compact" onClick={() => load()} aria-label={t("Neu laden", "Reload")} title={t("Neu laden", "Reload")}>
             <ArrowClockwise size={16} aria-hidden />
           </button>
         </div>

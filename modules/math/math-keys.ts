@@ -32,7 +32,11 @@ export type MathKey = {
   metaKey?: boolean;
 };
 
-const isMath = (node: ProseMirrorNode | null | undefined, type: MathKeyAction["type"]) => node?.type.name === type;
+type MathNode<T extends MathKeyAction["type"] = MathKeyAction["type"]> = ProseMirrorNode & { type: { name: T } };
+
+function isMath<T extends MathKeyAction["type"]>(node: ProseMirrorNode | null, type: T): node is MathNode<T> {
+  return node?.type.name === type;
+}
 
 // The block right before the caret's textblock when the caret is at its
 // start (ProseMirror's own findCutBefore).
@@ -76,8 +80,8 @@ export function mathKeyAction(
   const { selection } = state;
   if (!selection.empty) return null;
   const $pos = selection.$from;
-  const open = (node: ProseMirrorNode, pos: number, caret: MathKeyAction["caret"]): MathKeyAction => ({
-    type: node.type.name as MathKeyAction["type"],
+  const open = (node: MathNode, pos: number, caret: MathKeyAction["caret"]): MathKeyAction => ({
+    type: node.type.name,
     pos,
     expression: String(node.attrs.expression ?? ""),
     caret,
@@ -86,28 +90,28 @@ export function mathKeyAction(
     after = $pos.nodeAfter;
   switch (event.key) {
     case "Backspace": {
-      if (isMath(before, "mathInline") || isMath(before, "mathBlock")) return open(before!, $pos.pos - before!.nodeSize, "end");
+      if (isMath(before, "mathInline") || isMath(before, "mathBlock")) return open(before, $pos.pos - before.nodeSize, "end");
       const block = blockBefore($pos);
       return block && isMath(block.node, "mathBlock") ? open(block.node, block.pos, "end") : null;
     }
     case "Delete": {
-      if (isMath(after, "mathInline") || isMath(after, "mathBlock")) return open(after!, $pos.pos, "start");
+      if (isMath(after, "mathInline") || isMath(after, "mathBlock")) return open(after, $pos.pos, "start");
       const block = blockAfter($pos);
       return block && isMath(block.node, "mathBlock") ? open(block.node, block.pos, "start") : null;
     }
     case "ArrowLeft":
-      return isMath(before, "mathInline") ? open(before!, $pos.pos - before!.nodeSize, "end") : null;
+      return isMath(before, "mathInline") ? open(before, $pos.pos - before.nodeSize, "end") : null;
     case "ArrowRight":
-      return isMath(after, "mathInline") ? open(after!, $pos.pos, "start") : null;
+      return isMath(after, "mathInline") ? open(after, $pos.pos, "start") : null;
     case "ArrowUp": {
       // Between blocks (a gap cursor): the block right above.
-      if (!$pos.parent.isTextblock) return isMath(before, "mathBlock") ? open(before!, $pos.pos - before!.nodeSize, "end") : null;
+      if (!$pos.parent.isTextblock) return isMath(before, "mathBlock") ? open(before, $pos.pos - before.nodeSize, "end") : null;
       if (!atLineEdge?.("up")) return null;
       const block = blockBefore($pos.doc.resolve($pos.start()));
       return block && isMath(block.node, "mathBlock") ? open(block.node, block.pos, "end") : null;
     }
     case "ArrowDown": {
-      if (!$pos.parent.isTextblock) return isMath(after, "mathBlock") ? open(after!, $pos.pos, "start") : null;
+      if (!$pos.parent.isTextblock) return isMath(after, "mathBlock") ? open(after, $pos.pos, "start") : null;
       if (!atLineEdge?.("down")) return null;
       const block = blockAfter($pos.doc.resolve($pos.end()));
       return block && isMath(block.node, "mathBlock") ? open(block.node, block.pos, "start") : null;

@@ -6,13 +6,14 @@
 // Shown only to the call's moderators, with guest links switched on; a
 // meeting's call has its meeting's link instead. The waiting room is asked
 // for every few seconds while a link exists (nothing is pushed for it).
-import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
+import { useCallback, useState, useSyncExternalStore } from "react";
 import { Copy, ShareNetwork, UserCirclePlus } from "@phosphor-icons/react";
 import type { CallGuestLinkView } from "@/modules/calls/call-guest-link";
 import { moduleShownIn } from "@/modules/instance/feature-modules";
 import { useHiddenModules } from "@/modules/feature-modules/feature-modules-client";
 import { useT } from "@/modules/i18n/ui/i18n";
-import { api } from "@/modules/ui/ui/ui";
+import { classifyError } from "@/modules/shared/error-kinds";
+import { api, errorView, showError } from "@/modules/ui/ui/ui";
 import { showToast } from "@/modules/ui/ui/toast";
 import { FIELD, hint, ONE_LINE, ROW, TOOL } from "./call-parts";
 import type { SessionView } from "./call-session";
@@ -22,72 +23,82 @@ const POLL_LINK_MS = 4000;
 const POLL_IDLE_MS = 20_000;
 
 // One shared state per call for both parts (the tools and the waiting room).
-type Entry = { link: CallGuestLinkView | null; error: string | null; listeners: Set<() => void>; timer: number | null; users: number };
+type Entry = { link: CallGuestLinkView | null; error: string | null; listeners: Set<() => void>; timer: number | null };
 const entries = new Map<string, Entry>();
 const entryOf = (callId: string) => {
   let e = entries.get(callId);
-  if (!e) entries.set(callId, (e = { link: null, error: null, listeners: new Set(), timer: null, users: 0 }));
+  if (!e) entries.set(callId, (e = { link: null, error: null, listeners: new Set(), timer: null }));
   return e;
 };
 function publish(callId: string, link: CallGuestLinkView | null, error: string | null = null) {
   const e = entryOf(callId);
   e.link = link;
   e.error = error;
-  for (const listener of [...e.listeners]) listener();
+  const listeners = [...e.listeners];
+  for (const listener of listeners) listener();
 }
-async function load(callId: string) {
-  try {
-    publish(callId, await api<CallGuestLinkView>(`/api/calls/guest-link?call=${encodeURIComponent(callId)}`));
-  } catch {
-    // Not (or no longer) moderating, the call over: nothing to show.
-    publish(callId, null);
-  }
+function load(callId: string) {
+  const entry = entries.get(callId);
+  if (!entry?.listeners.size) return;
+  const previous = entry.link;
+  api<CallGuestLinkView>(`/api/calls/guest-link?call=${encodeURIComponent(callId)}`)
+    .then((link) => {
+      if (entry.listeners.size && entry.link === previous) publish(callId, link);
+    })
+    .catch(() => {
+      if (entry.listeners.size && entry.link === previous) publish(callId, null);
+    })
+    .finally(() => {
+      if (entry.listeners.size) schedule(callId);
+    })
+    .catch(() => console.warn("Guest link refresh unavailable"));
 }
 function schedule(callId: string) {
   const e = entryOf(callId);
   if (e.timer !== null) window.clearTimeout(e.timer);
-  if (!e.users) return void (e.timer = null);
+  if (!e.listeners.size) {
+    e.timer = null;
+    return;
+  }
   e.timer = window.setTimeout(
-    () => void load(callId).then(() => schedule(callId)),
+    () => load(callId),
     e.link?.url ? POLL_LINK_MS : POLL_IDLE_MS,
   );
 }
-async function act(callId: string, path: "guest-link" | "guest-admit", body: Record<string, unknown>) {
+async function act(callId: string, path: "guest-link" | "guest-admit", body: { mode: "on" | "off"; share?: string | null } | { guest: string; allow: boolean }) {
+  const entry = entries.get(callId);
+  if (!entry?.listeners.size) return false;
   try {
-    publish(callId, await api<CallGuestLinkView>(`/api/calls/${path}`, { call: callId, ...body }));
+    const link = await api<CallGuestLinkView>(`/api/calls/${path}`, { call: callId, ...body });
+    if (!entry.listeners.size) return false;
+    publish(callId, link);
     schedule(callId);
     return true;
   } catch (e) {
-    publish(callId, entryOf(callId).link, (e as Error).message);
+    if (entry.listeners.size) publish(callId, entry.link, errorView(classifyError(e).kind).title);
     return false;
   }
 }
 
-function useGuestLink(callId: string | null, on: boolean) {
+function useGuestLink(callId: string | null) {
   const subscribe = useCallback(
     (listener: () => void) => {
       if (!callId) return () => {};
       const e = entryOf(callId);
       e.listeners.add(listener);
-      return () => void e.listeners.delete(listener);
+      if (e.listeners.size === 1) load(callId);
+      return () => {
+        e.listeners.delete(listener);
+        if (!e.listeners.size) {
+          if (e.timer !== null) window.clearTimeout(e.timer);
+          entries.delete(callId);
+        }
+      };
     },
     [callId],
   );
-  const link = useSyncExternalStore(subscribe, () => (callId ? entryOf(callId).link : null), () => null);
-  const error = useSyncExternalStore(subscribe, () => (callId ? entryOf(callId).error : null), () => null);
-  useEffect(() => {
-    if (!callId || !on) return;
-    const e = entryOf(callId);
-    e.users++;
-    void load(callId).then(() => schedule(callId));
-    return () => {
-      e.users--;
-      if (!e.users) {
-        if (e.timer !== null) window.clearTimeout(e.timer);
-        entries.delete(callId);
-      }
-    };
-  }, [callId, on]);
+  const link = useSyncExternalStore(subscribe, () => (callId ? entries.get(callId)?.link ?? null : null), () => null);
+  const error = useSyncExternalStore(subscribe, () => (callId ? entries.get(callId)?.error ?? null : null), () => null);
   return { link, error };
 }
 
@@ -103,14 +114,19 @@ export function CallGuestLinkTool({ view }: { view: SessionView }) {
   const t = useT();
   const offered = useOffered(view);
   const callId = view.call?.id ?? null;
-  const { link, error } = useGuestLink(callId, offered);
+  const { link, error } = useGuestLink(offered ? callId : null);
   const [share, setShare] = useState("");
   if (!offered || !callId || !link?.available) return null;
   const url = link.url;
   // Guests let in or in the call: a moderator sends them out here (who
   // waits shows in the banner at the top of the call).
   const inCall = link.guests.filter((g) => g.state === "incall" || g.state === "admitted");
-  const copy = () => void navigator.clipboard?.writeText(url ?? "").then(() => showToast({ text: t("Link kopiert.", "Link copied.") }));
+  const copy = () => {
+    if (!url || !navigator.clipboard) return showError("unknown");
+    navigator.clipboard.writeText(url)
+      .then(() => showToast({ text: t("Link kopiert.", "Link copied.") }))
+      .catch(() => showError("unknown"));
+  };
   return (
     <fieldset className={TOOL}>
       <legend>
@@ -119,7 +135,7 @@ export function CallGuestLinkTool({ view }: { view: SessionView }) {
       {!url ? (
         <>
           <p className={hint("subtle")}>{t("Menschen ohne Konto kommen über den Link in den Warteraum; du lässt sie herein. Gäste hören, sehen und teilen nur den Anruf. Der Link endet mit dem Anruf.", "People without an account get into the waiting room through the link; you let them in. Guests only hear, see and share in the call. The link ends with the call.")}</p>
-          <button type="button" className="button compact" onClick={() => void act(callId, "guest-link", { mode: "on" })}>
+          <button type="button" className="button compact" onClick={() => act(callId, "guest-link", { mode: "on" }).catch(() => showError("unknown"))}>
             {t("Gastlink erstellen", "Create a guest link")}
           </button>
         </>
@@ -130,12 +146,14 @@ export function CallGuestLinkTool({ view }: { view: SessionView }) {
             <button type="button" className="button compact" onClick={copy}>
               <Copy size={14} aria-hidden /> {t("Kopieren", "Copy")}
             </button>
-            {typeof navigator !== "undefined" && typeof navigator.share === "function" && (
-              <button type="button" className="button compact" onClick={() => void navigator.share({ url }).catch(() => {})}>
+            {!!globalThis.navigator?.share && (
+              <button type="button" className="button compact" onClick={() => navigator.share({ url }).catch((error) => {
+                if (error?.name !== "AbortError") showError("unknown");
+              })}>
                 <ShareNetwork size={14} aria-hidden /> {t("Teilen", "Share")}
               </button>
             )}
-            <button type="button" className="button compact" onClick={() => void act(callId, "guest-link", { mode: "off" }).then((ok) => ok && showToast({ text: t("Gastlink aufgehoben – Gäste sind nicht mehr dabei.", "Guest link withdrawn – guests are no longer in.") }))}>
+            <button type="button" className="button compact" onClick={() => act(callId, "guest-link", { mode: "off" }).then((ok) => ok && showToast({ text: t("Gastlink aufgehoben – Gäste sind nicht mehr dabei.", "Guest link withdrawn – guests are no longer in.") })).catch(() => showError("unknown"))}>
               {t("Link aufheben", "Withdraw link")}
             </button>
           </div>
@@ -144,9 +162,9 @@ export function CallGuestLinkTool({ view }: { view: SessionView }) {
             onSubmit={(e) => {
               e.preventDefault();
               const token = /([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})/i.exec(share)?.[1] ?? null;
-              void act(callId, "guest-link", { mode: "on", share: token }).then(
+              act(callId, "guest-link", { mode: "on", share: token }).then(
                 (ok) => ok && showToast({ text: token ? t("Gäste sehen diese geteilte Seite.", "Guests see this shared page.") : t("Gäste sehen keine Seite.", "Guests see no page.") }),
-              );
+              ).catch(() => showError("unknown"));
             }}
           >
             <input
@@ -166,7 +184,7 @@ export function CallGuestLinkTool({ view }: { view: SessionView }) {
               {inCall.map((g) => (
                 <li key={g.id} className="flex items-center gap-1.5 text-sm">
                   <span className={ONE_LINE}>{g.name}</span>
-                  <button type="button" className="button compact" onClick={() => void act(callId, "guest-admit", { guest: g.id, allow: false })}>
+                  <button type="button" className="button compact" onClick={() => act(callId, "guest-admit", { guest: g.id, allow: false }).catch(() => showError("unknown"))}>
                     {t("Entfernen", "Remove")}
                   </button>
                 </li>
@@ -194,7 +212,7 @@ export function useCallWaitingRoom(view: SessionView | null) {
   const meetingId = shown && view.context.kind === "meeting" ? view.context.id : null;
   const callId = shown && view.context.kind !== "meeting" ? (view.call?.id ?? null) : null;
   const meeting = useMeetingWaiting(meetingId);
-  const { link } = useGuestLink(callId, !!callId);
+  const { link } = useGuestLink(callId);
   const guests: readonly WaitingGuest[] = meetingId ? meeting.guests : (link?.guests ?? NO_GUESTS);
   const decide = useCallback(
     (guestId: string, allow: boolean) => (meetingId ? meeting.decide(guestId, allow) : callId ? act(callId, "guest-admit", { guest: guestId, allow }) : false),

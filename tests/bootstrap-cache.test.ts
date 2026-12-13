@@ -6,10 +6,12 @@
 // answer is a 304.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { z } from "zod";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Identity } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-bootstrap-cache-"));
 const { id, run, one, transaction } = await import("../modules/platform/db");
 const { bootstrap, command } = await import("../modules/api/api");
@@ -20,7 +22,7 @@ const { withReadMemo } = await import("../modules/platform/read-memo");
 async function user(name: string): Promise<Identity> {
   const uid = id();
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${name}@example.com`);
-  return { id: uid, name, email: `${name}@example.com`, groups: [], isAdmin: false, disabled: 0, created_at: "" } as Identity;
+  return { id: uid, name, email: `${name}@example.com`, groups: [], isAdmin: false, disabled: 0, created_at: "" };
 }
 const owner = await user("owner"),
   viewer = await user("viewer"),
@@ -33,8 +35,8 @@ await run("INSERT INTO members(workspace_id,user_id,role) VALUES(?,?,?)", wid, g
 await run("INSERT INTO workspace_guests(workspace_id,user_id) VALUES(?,?)", wid, guest.id);
 const privateSpace = id();
 await run("INSERT INTO spaces(id,workspace_id,name,visibility,owner_id) VALUES(?,?,?,?,?)", privateSpace, wid, "Privat", "private", owner.id);
-const page = async (extra: Record<string, unknown> = {}) =>
-  ((await command(owner, { action: "page.create", workspaceId: wid, spaceId: team, title: "Seite", ...extra })) as { id: string }).id;
+const page = async (extra: { title?: string; kind?: string; spaceId?: string; parentId?: string; parentRowId?: string } = {}) =>
+  createdResult(await command(owner, { action: "page.create", workspaceId: wid, spaceId: team, title: "Seite", ...extra })).id;
 const doc = await page({ title: "Doc" });
 const hidden = await page({ title: "Hidden", spaceId: privateSpace });
 const database = await page({ title: "Tasks", kind: "database" });
@@ -44,15 +46,26 @@ const below = await page({ title: "Below a record", parentId: database, parentRo
 
 const version = async (name: string) => (await one<{ version: number }>("SELECT version FROM cache_versions WHERE name=?", name))?.version ?? 0;
 // Whether `write` moves the named versions (and only those listed).
-async function moves(write: () => Promise<unknown>, expected: { roles: boolean; pages: boolean }, label: string) {
+async function moves<T>(write: () => Promise<T>, expected: { roles: boolean; pages: boolean }, label: string) {
   const before = { roles: await version("roles"), pages: await version(`pages:${wid}`) };
   await write();
   const after = { roles: await version("roles"), pages: await version(`pages:${wid}`) };
   assert.deepEqual({ roles: before.roles !== after.roles, pages: before.pages !== after.pages }, expected, label);
 }
+const { VersionedCache } = await import("../modules/platform/cache-versions");
+const pageList = z.object({ pages: z.array(z.object({ id: z.string(), title: z.string() })) });
+function assertPageList(value: z.JSONType): asserts value is z.infer<typeof pageList> {
+  pageList.parse(value);
+}
+const cacheNames = ["flowplanRoles", "flowplanWorkspacePages", "flowplanPageLists", "flowplanMemberLists", "flowplanReadablePages", "flowplanPageIndexes"] as const;
+const caches: typeof globalThis & Partial<Record<typeof cacheNames[number], InstanceType<typeof VersionedCache>>> = globalThis;
 const forget = () => {
-  const g = globalThis as unknown as Record<string, { clear(): void } | undefined>;
-  for (const name of ["flowplanRoles", "flowplanWorkspacePages", "flowplanPageLists", "flowplanMemberLists", "flowplanReadablePages", "flowplanPageIndexes"]) g[name]?.clear();
+  for (const name of cacheNames) {
+    const cache = caches[name];
+    if (cache == null) continue;
+    assert.ok(cache instanceof VersionedCache, name);
+    cache.clear();
+  }
 };
 const request = (tag?: string | null) => new Request("http://localhost/api/bootstrap", { headers: tag ? { "if-none-match": tag } : {} });
 // One GET as the route answers it (in a read memo, as every request).
@@ -66,7 +79,8 @@ async function check(person: Identity, label: string) {
   const fresh = JSON.parse(JSON.stringify(await bootstrap(person, wid)));
   // The whole answer, kept parts and all, as if nothing had been kept.
   assert.deepEqual(body, fresh, `${label}: kept answer = fresh answer`);
-  return { tag: response.headers.get("etag")!, ids: (body.pages as { id: string }[]).map((p) => p.id) };
+  assertPageList(body);
+  return { tag: response.headers.get("etag")!, ids: body.pages.map((p) => p.id) };
 }
 
 test("the triggers move the versions with every write that can change the list or the roles", async () => {
@@ -134,7 +148,7 @@ test("the triggers move the versions with every write that can change the list o
   await moves(() => run("INSERT INTO rows(id,page_id,cells,access) VALUES(?,?,?,?)", trashed, database, "{}", "inherit"), rolesOnly, "back from the trash (inherits)");
   await moves(() => run("DELETE FROM row_trash WHERE id=?", trashed), rolesOnly, "out of the trash");
   // Accounts: what member lists show of them.
-  const people = async (write: () => Promise<unknown>, expected: boolean, label: string) => {
+  const people = async <T>(write: () => Promise<T>, expected: boolean, label: string) => {
     const before = await version("people");
     await write();
     assert.equal((await version("people")) !== before, expected, label);
@@ -153,7 +167,7 @@ test("the triggers move the versions with every write that can change the list o
 
 test("every change of a source changes the ETag; the kept list equals a fresh one", async () => {
   let last = await check(viewer, "start");
-  const changed = async (label: string, write: () => Promise<unknown>, person = viewer) => {
+  const changed = async <T>(label: string, write: () => Promise<T>, person = viewer) => {
     await write();
     const now = await check(person, label);
     assert.notEqual(now.tag, last.tag, `${label}: new ETag`);
@@ -254,8 +268,9 @@ test("a kept page is frozen: a caller that changed it would fail instead of chan
 
 test("a saved page keeps who reads what: the list comes from the kept bits until roles move", async () => {
   const kept = () => {
-    const cache = (globalThis as unknown as { flowplanReadablePages?: { entries: Map<string, { value: unknown }> } }).flowplanReadablePages;
-    return cache?.entries.get(`${wid}:${viewer.id}:0`)?.value;
+    const cache = caches.flowplanReadablePages;
+    assert.ok(cache instanceof VersionedCache);
+    return cache["entries"].get(`${wid}:${viewer.id}:0`)?.value;
   };
   forget();
   await check(viewer, "start");
@@ -274,9 +289,10 @@ test("a saved page keeps who reads what: the list comes from the kept bits until
     const response = await get(viewer);
     const body = JSON.parse(await response.text());
     assert.equal(kept(), bits, `${label}: the same bits`);
-    const ids = (body.pages as { id: string }[]).map((p) => p.id);
+    assertPageList(body);
+    const ids = body.pages.map((p) => p.id);
     assert.ok(ids.includes(doc) && !ids.includes(hidden), label);
-    assert.equal(body.pages.find((p: { id: string }) => p.id === doc).title, "Saved", `${label}: the list itself is current`);
+    assert.equal(body.pages.find((p) => p.id === doc)!.title, "Saved", `${label}: the list itself is current`);
   }
   // A new page, a move, a grant: computed anew.
   for (const [label, write, shown] of [
@@ -287,7 +303,9 @@ test("a saved page keeps who reads what: the list comes from the kept bits until
     const before = kept();
     await write();
     const response = await get(viewer);
-    const ids = (JSON.parse(await response.text()).pages as { id: string }[]).map((p) => p.id);
+    const body = JSON.parse(await response.text());
+    assertPageList(body);
+    const ids = body.pages.map((p) => p.id);
     assert.notEqual(kept(), before, `${label}: computed anew`);
     assert.equal(ids.includes(doc), shown, label);
   }

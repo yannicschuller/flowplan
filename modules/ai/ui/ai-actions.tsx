@@ -4,7 +4,9 @@
 // server checks every action again and runs it as the person
 // (modules/ai/actions.ts). Created pages and records can be moved to the trash
 // right here; appended text and changed records have their version history.
-import { useEffect, useRef, useState } from "react";
+import { useSubscription } from "@/modules/ui/ui/effects";
+import { aiError } from "./ai-error";
+import { useCallback, useRef, useState } from "react";
 import { ArrowCounterClockwise, ArrowSquareOut, CheckSquare, FilePlus, ListChecks, Play, Sparkle, TextAlignLeft, Table, PencilSimple } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { Modal, api } from "@/modules/ui/ui/ui";
@@ -39,6 +41,7 @@ function linkHosts(markdown: string) {
 }
 
 const ICONS = { create_page: FilePlus, create_tasks: ListChecks, append_text: TextAlignLeft, create_record: Table, update_record: PencilSimple } as const;
+const isTool = (tool: string): tool is keyof typeof ICONS => Object.hasOwn(ICONS, tool);
 
 export function AiActionsPanel({
   workspaceId,
@@ -76,7 +79,8 @@ export function AiActionsPanel({
       update_record: t("Eintrag ändern", "Change record"),
     })[tool] || t("Aktion", "Action");
 
-  const propose = async () => {
+  const [undoing, setUndoing] = useState<number | null>(null);
+  const propose = useCallback(() => {
     if (!request) return;
     controller.current?.abort();
     const abort = new AbortController();
@@ -85,29 +89,29 @@ export function AiActionsPanel({
     setError("");
     setResults([]);
     setUndone(new Set());
+    setUndoing(null);
     setDatabases([]);
-    try {
-      const { actions: list, databases: read } = await proposeAiActions({ workspaceId, ...request, signal: abort.signal });
-      if (controller.current !== abort) return;
+    proposeAiActions({ workspaceId, ...request, signal: abort.signal }).then(({ actions: list, databases: read }) => {
+      if (abort.signal.aborted) return;
       setPreviews(list);
       setDatabases(read);
       setChosen(new Set(list.filter((p) => p.ok).map((p) => p.index)));
       setPhase("preview");
-    } catch (e) {
-      if ((e as Error).name === "AbortError") return;
-      setError((e as Error).message);
+    }).catch((e) => {
+      if (abort.signal.aborted) return;
+      setError(aiError(e));
       setPhase("error");
-    }
-  };
-  useEffect(() => {
-    if (request) void propose();
+    });
+  }, [request, workspaceId]);
+  useSubscription(() => {
+    propose();
     return () => controller.current?.abort();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [request]);
+  }, [propose]);
 
   const execute = async () => {
     const picked = previews.filter((p) => p.ok && p.action && chosen.has(p.index));
-    if (!picked.length) return;
+    const current = controller.current;
+    if (!picked.length || phase !== "preview" || !current || current.signal.aborted) return;
     setPhase("running");
     setError("");
     try {
@@ -115,21 +119,28 @@ export function AiActionsPanel({
         workspaceId,
         picked.map((p) => p.action),
       );
+      if (current.signal.aborted) return;
       // Results come back in the order sent: map them to the previews.
       setResults(done.map((r, i) => ({ ...r, index: picked[i].index })));
       setPhase("done");
     } catch (e) {
-      setError((e as Error).message);
+      if (current.signal.aborted) return;
+      setError(aiError(e));
       setPhase("preview");
     }
   };
   const undo = async (result: ActionResult) => {
-    if (!result.undo) return;
+    const current = controller.current;
+    if (!result.undo || undoing !== null || !current || current.signal.aborted) return;
+    setUndoing(result.index);
+    setError("");
     try {
       await api("/api/command", result.undo);
-      setUndone((set) => new Set(set).add(result.index));
+      if (!current.signal.aborted) setUndone((set) => new Set(set).add(result.index));
     } catch (e) {
-      setError((e as Error).message);
+      if (!current.signal.aborted) setError(aiError(e));
+    } finally {
+      if (!current.signal.aborted) setUndoing(null);
     }
   };
   const close = () => (phase === "done" && onFinished ? onFinished() : onClose());
@@ -162,7 +173,7 @@ export function AiActionsPanel({
           <DatabaseNotes notes={databases} />
           <ul className={cn("ai-action-list", LIST, "mx-0 my-2.5")}>
             {previews.map((p) => {
-              const Icon = ICONS[p.tool as keyof typeof ICONS] || CheckSquare;
+              const Icon = isTool(p.tool) ? ICONS[p.tool] : CheckSquare;
               return (
                 <li key={p.index} className={cn(ITEM, !p.ok && "opacity-75")}>
                   <label className="flex flex-wrap items-center gap-2">
@@ -253,7 +264,7 @@ export function AiActionsPanel({
                       (undone.has(r.index) ? (
                         <span className="muted">{t("In den Papierkorb verschoben", "Moved to the trash")}</span>
                       ) : (
-                        <button type="button" className="button compact" onClick={() => void undo(r)}>
+                        <button type="button" className="button compact" disabled={undoing !== null} onClick={() => undo(r)}>
                           <ArrowCounterClockwise size={14} /> {t("Rückgängig", "Undo")}
                         </button>
                       ))}
@@ -282,12 +293,12 @@ export function AiActionsPanel({
               {t("Abbrechen", "Cancel")}
             </button>
             {phase === "error" && (
-              <button type="button" className="button" onClick={() => void propose()}>
+              <button type="button" className="button" onClick={propose}>
                 {t("Erneut", "Retry")}
               </button>
             )}
             {(phase === "preview" || phase === "running") && previews.some((p) => p.ok) && (
-              <button type="button" className="button primary" disabled={!chosen.size || phase === "running"} onClick={() => void execute()}>
+              <button type="button" className="button primary" disabled={!chosen.size || phase === "running"} onClick={execute}>
                 <Play size={14} /> {phase === "running" ? t("Wird ausgeführt …", "Running …") : t(`Ausführen (${chosen.size})`, `Run (${chosen.size})`)}
               </button>
             )}

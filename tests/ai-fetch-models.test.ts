@@ -4,11 +4,11 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
-import type { AddressInfo } from "node:net";
 import { createHash, randomBytes } from "node:crypto";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { tcpAddress } from "./helpers/tcp-address";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-ai-models-"));
 process.env.APP_URL = "https://flowplan.example.test";
@@ -49,7 +49,7 @@ const server = createServer((req, res) => {
 });
 await new Promise<void>((r) => server.listen(0, "127.0.0.1", () => r()));
 server.unref();
-const port = (server.address() as AddressInfo).port;
+const port = tcpAddress(server.address()).port;
 const base = `http://127.0.0.1:${port}/v1`;
 const last = () => seen[seen.length - 1];
 

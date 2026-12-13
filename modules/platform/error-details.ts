@@ -41,7 +41,8 @@ import { createHash } from "node:crypto";
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { SourceMap } from "node:module";
 import { isAbsolute, relative } from "node:path";
-import { asc, count, desc, eq, gte, lt, sql } from "drizzle-orm";
+import { asc, count, desc, eq, getTableColumns, gte, lt, sql } from "drizzle-orm";
+import { z } from "zod";
 import { lockFor, transaction } from "@/modules/platform/db";
 import { orm } from "@/modules/platform/orm";
 import { errorGroupsTable } from "@/modules/platform/db-schema/error-groups";
@@ -52,7 +53,7 @@ import { buildInfo } from "@/modules/platform/build-info";
 import { instanceId } from "@/modules/platform/cluster/config";
 import { hasPeers } from "@/modules/platform/cluster/processes";
 import { requestContext, roleOf, type CallerRole } from "@/modules/platform/request-context";
-import { signatureParts, type ErrorGroupView, type ErrorKind, type ErrorOccurrence, type StackFrame, type UpstreamFailureView } from "./error-report";
+import { signatureParts, type BuildVersion, type ErrorGroupView, type ErrorKind, type ErrorOccurrence, type StackFrame, type UpstreamFailureView } from "./error-report";
 
 const MINUTE = 60_000,
   HOUR = 3_600_000,
@@ -82,7 +83,7 @@ type Pending = {
 };
 // Whether this instance is shutting down (modules/platform/cluster/runtime.ts keeps it
 // on globalThis; not imported here, it would pull in the whole cluster).
-const stopping = () => (globalThis as { flowplanRuntime?: { stopping?: boolean } }).flowplanRuntime?.stopping === true;
+const stopping = () => holder.flowplanRuntime?.stopping === true;
 
 /* ---------- Scrubbing ---------- */
 
@@ -104,8 +105,8 @@ const SCRUB: [RegExp, string][] = [
 ];
 // The message as it is kept: at most 500 characters, without anything that
 // looks like a key, a password, a token, an e-mail or an address.
-export function scrubMessage(text: unknown): string {
-  let out = redactSecrets(String(text ?? "")).replace(/\s+/g, " ").trim();
+export function scrubMessage(cause: unknown): string {
+  let out = redactSecrets(String(cause ?? "")).replace(/\s+/g, " ").trim();
   for (const [pattern, replacement] of SCRUB) out = out.replace(pattern, replacement);
   return out.length > MESSAGE_MAX ? `${out.slice(0, MESSAGE_MAX - 1)}…` : out;
 }
@@ -161,8 +162,8 @@ function sourceMapOf(file: string): SourceMap | null {
 function mapFrame(fn: string, file: string, line: number, column: number): StackFrame {
   const plain = file.replace(/^file:\/\//, "");
   if (/\.(?:c|m)?js$/.test(plain) && isAbsolute(plain)) {
-    const entry = sourceMapOf(plain)?.findEntry(line - 1, column - 1) as { originalSource?: string; originalLine?: number; originalColumn?: number; name?: string } | undefined;
-    if (entry?.originalSource && typeof entry.originalLine === "number")
+    const entry: { originalSource?: string; originalLine?: number; originalColumn?: number; name?: string } | undefined = sourceMapOf(plain)?.findEntry(line - 1, column - 1);
+    if (entry?.originalSource && isErrorNumber(entry.originalLine))
       return { fn: entry.name || fn, file: shortFile(sourcePath(entry.originalSource)), line: entry.originalLine + 1, column: (entry.originalColumn ?? 0) + 1, mapped: true };
   }
   return { fn, file: shortFile(plain), line, column, mapped: false };
@@ -195,26 +196,44 @@ export function stackFrames(stack: string | undefined): StackFrame[] {
 
 /* ---------- The error itself ---------- */
 
+type ErrorFields = {
+  name?: unknown;
+  message?: unknown;
+  stack?: unknown;
+  cause?: unknown;
+  code?: unknown;
+  errcode?: unknown;
+  errstr?: unknown;
+  status?: unknown;
+  upstream?: unknown;
+};
+const isErrorObject = (cause: unknown): cause is ErrorFields => z.util.isObject(cause) || Array.isArray(cause);
+const text = z.string();
+const isErrorText = (cause: unknown): cause is string => text.safeParse(cause).success;
+const isErrorNumber = (cause: unknown): cause is number =>
+  Number.isFinite(cause) || Number.isNaN(cause) || cause === Infinity || cause === -Infinity;
+
 // SQLite (node:sqlite: errcode/errstr) or PostgreSQL (pg: SQLSTATE, severity).
-export function databaseCode(error: unknown): string {
-  for (let e = error as Record<string, unknown> | undefined, depth = 0; e && typeof e === "object" && depth < 4; e = e.cause as Record<string, unknown> | undefined, depth++) {
-    if (typeof e.errcode === "number") return `SQLite ${e.errcode}${typeof e.errstr === "string" ? ` (${e.errstr.slice(0, 60)})` : ""}`;
-    if (typeof e.code === "string" && /^SQLITE_[A-Z_]+$/.test(e.code)) return `SQLite ${e.code}`;
-    if (typeof e.code === "string" && /^[0-9A-Z]{5}$/.test(e.code) && ("severity" in e || "routine" in e)) return `PostgreSQL ${e.code}`;
+export function databaseCode(cause: unknown): string {
+  let e = cause;
+  for (let depth = 0; depth < 4 && isErrorObject(e); depth++) {
+    if (isErrorNumber(e.errcode)) return `SQLite ${e.errcode}${isErrorText(e.errstr) ? ` (${e.errstr.slice(0, 60)})` : ""}`;
+    if (isErrorText(e.code) && /^SQLITE_[A-Z_]+$/.test(e.code)) return `SQLite ${e.code}`;
+    if (isErrorText(e.code) && /^[0-9A-Z]{5}$/.test(e.code) && ("severity" in e || "routine" in e)) return `PostgreSQL ${e.code}`;
+    e = e.cause;
   }
   return "";
 }
-function describe(error: unknown, status: number) {
-  if (error === undefined) return { name: `HTTP ${status}`, message: "", frames: [] as StackFrame[], dbCode: "" };
-  const e = error as { name?: unknown; message?: unknown; stack?: unknown; constructor?: { name?: string } };
-  const isObject = !!error && typeof error === "object";
-  const name = String((isObject && (typeof e.name === "string" && e.name !== "Error" ? e.name : e.constructor?.name)) || "Error").slice(0, 80) || "Error";
-  const message = scrubMessage(isObject ? e.message : error);
+function describe(cause: unknown, status: number) {
   let frames: StackFrame[] = [];
+  if (cause === undefined) return { name: `HTTP ${status}`, message: "", frames, dbCode: "" };
+  const object = isErrorObject(cause);
+  const name = String((object && (isErrorText(cause.name) && cause.name !== "Error" ? cause.name : cause.constructor?.name)) || "Error").slice(0, 80) || "Error";
+  const message = scrubMessage(object ? cause.message : cause);
   try {
-    frames = isObject && typeof e.stack === "string" ? stackFrames(e.stack) : [];
+    if (object && isErrorText(cause.stack)) frames = stackFrames(cause.stack);
   } catch {}
-  return { name, message, frames, dbCode: databaseCode(error) };
+  return { name, message, frames, dbCode: databaseCode(cause) };
 }
 // The build-independent signature (computed when reading, never stored in
 // error_groups): "fp-err-v1-" and 16 hex characters of a SHA-256 over the
@@ -236,9 +255,10 @@ export function fingerprintOf(route: string, action: string, name: string, frame
 /* ---------- Capture (memory only) ---------- */
 
 type PendingUpstream = { at: number; kind: ErrorKind; route: string; action: string; service: string; host: string; status: number; message: string };
-const holder = globalThis as unknown as {
+const holder: typeof globalThis & {
+  flowplanRuntime?: { stopping?: boolean };
   flowplanErrorDetails?: { pending: Pending[]; upstream?: PendingUpstream[]; timer?: ReturnType<typeof setTimeout>; writing?: Promise<void>; sweptAt?: number };
-};
+} = globalThis;
 const state = () => (holder.flowplanErrorDetails ??= { pending: [] });
 const pendingUpstream = () => (state().upstream ??= []);
 function schedule() {
@@ -246,7 +266,7 @@ function schedule() {
   if (s.timer) return;
   s.timer = setTimeout(() => {
     s.timer = undefined;
-    afterTransaction(() => flushErrorDetails().catch(() => {}));
+    afterTransaction(() => flushBestEffort());
   }, 1000);
   s.timer.unref?.();
 }
@@ -297,35 +317,43 @@ export function captureUpstream(input: UpstreamInput) {
     // The error details never disturb a request.
   }
 }
-// A failing worker or job whose error reports a third-party service.
-function upstreamOf(error: unknown): { service: string; host: string; status: number; message: string } | null {
-  const e = error as { upstream?: { service?: unknown; host?: unknown }; status?: unknown; message?: unknown } | null;
-  if (!e || typeof e !== "object" || !e.upstream || typeof e.upstream.service !== "string") return null;
-  return { service: e.upstream.service, host: typeof e.upstream.host === "string" ? e.upstream.host : "", status: typeof e.status === "number" ? e.status : 502, message: String(e.message ?? "") };
+function hasUpstreamService(cause: unknown): cause is { service: string; host?: unknown } {
+  const marker: { service?: unknown } = Object(cause);
+  return isErrorText(marker.service);
+}
+function upstreamOf(cause: unknown): { service: string; host: string; status: number; message: string } | null {
+  if (!isErrorObject(cause) || !cause.upstream || !hasUpstreamService(cause.upstream)) return null;
+  return {
+    service: cause.upstream.service,
+    host: isErrorText(cause.upstream.host) ? cause.upstream.host : "",
+    status: isErrorNumber(cause.status) ? cause.status : 502,
+    message: String(cause.message ?? ""),
+  };
 }
 // An unexpected failure a handler answered without a 5xx (an MCP tool's
 // error result): kept with the current request's id, route and role.
-export function captureHandledError(error: unknown, action?: string) {
+export function captureHandledError(cause: unknown, action?: string) {
   const context = requestContext();
-  captureError({ method: context?.method, route: context?.route || "(no request)", action: action || context?.action, status: 500, requestId: context?.id, role: context ? roleOf(context) : "", error });
+  captureError({ method: context?.method, route: context?.route || "(no request)", action: action || context?.action, status: 500, requestId: context?.id, role: context ? roleOf(context) : "", error: cause });
 }
 // A background worker reported a failure (modules/platform/worker-run-notes.ts noteWorkerRun).
 // One that reports a failing third-party service goes to the upstream
 // failures (#514).
-export function captureWorkerError(name: string, error: unknown) {
+export function captureWorkerError(name: string, cause: unknown) {
   const route = `worker ${String(name).slice(0, 60)}`;
-  const upstream = upstreamOf(error);
+  const upstream = upstreamOf(cause);
   if (upstream) return captureUpstream({ kind: "worker", route, ...upstream });
-  captureError({ kind: "worker", route, status: 500, error });
+  captureError({ kind: "worker", route, status: 500, error: cause });
 }
 // Work launched after its request failed (modules/platform/background-jobs.ts launchJob).
-export function captureJobError(kind: string, error: unknown) {
-  const status = (error as { status?: unknown })?.status;
-  if (typeof status === "number" && status < 500) return; // refused on purpose (HttpError 4xx)
+export function captureJobError(kind: string, cause: unknown) {
+  const fields: ErrorFields | undefined = cause == null ? undefined : Object(cause);
+  const status = fields?.status;
+  if (isErrorNumber(status) && status < 500) return; // refused on purpose (HttpError 4xx)
   const route = `job ${String(kind).slice(0, 60)}`;
-  const upstream = upstreamOf(error);
+  const upstream = upstreamOf(cause);
   if (upstream) return captureUpstream({ kind: "job", route, ...upstream });
-  captureError({ kind: "job", route, status: 500, error });
+  captureError({ kind: "job", route, status: 500, error: cause });
 }
 
 /* ---------- Writing ---------- */
@@ -353,7 +381,7 @@ type Row = {
 };
 const parse = <T>(text: string | null | undefined, fallback: T): T => {
   try {
-    return text ? (JSON.parse(text) as T) : fallback;
+    return text ? JSON.parse(text) : fallback;
   } catch {
     return fallback;
   }
@@ -371,12 +399,16 @@ function pruneSlots(slots: Slots, now: number): Slots {
 }
 
 type Group = Omit<Row, "frames" | "slots" | "occurrences"> & { frames: StackFrame[]; slots: Slots; occurrences: ErrorOccurrence[] };
-// Writes what is pending; resolves once that, and a write under way, is
-// stored. Readers flush first, so the list includes the last failure.
 export async function flushErrorDetails(now = Date.now()): Promise<void> {
   const s = state();
   const before = s.writing;
-  if (before) await before.catch(() => {});
+  if (before) {
+    try {
+      await before;
+    } catch {
+      // The previous batch failed. Still drain the new arrivals.
+    }
+  }
   if (!s.pending.length && !s.upstream?.length) return;
   const items = s.pending.splice(0);
   const upstream = s.upstream?.splice(0) || [];
@@ -386,6 +418,13 @@ export async function flushErrorDetails(now = Date.now()): Promise<void> {
     await work;
   } finally {
     if (s.writing === work) s.writing = undefined;
+  }
+}
+async function flushBestEffort(now?: number) {
+  try {
+    await flushErrorDetails(now);
+  } catch {
+    // Keep the stored groups readable even if the pending batch failed.
   }
 }
 async function writePending(items: Pending[], now: number) {
@@ -421,7 +460,7 @@ async function writePending(items: Pending[], now: number) {
     }
     addSlot(g.slots.f, Math.floor(item.at / FIVE) * FIVE, 1);
     addSlot(g.slots.h, Math.floor(item.at / HOUR) * HOUR, 1);
-    g.occurrences.push({ at: item.at, requestId: item.requestId, status: item.status, method: item.method, node, version: build.version, role: item.role, message: d.message, ...(item.stopping ? { stopping: true } : {}) });
+    g.occurrences.push({ at: item.at, requestId: item.requestId, status: item.status, method: item.method, node, version: build.version, role: item.role, message: d.message, ...(item.stopping && { stopping: true }) });
     groups.set(fingerprint, g);
   }
   for (const g of groups.values()) {
@@ -464,7 +503,11 @@ async function writePending(items: Pending[], now: number) {
       // Diagnostics only: a failed write loses these occurrences.
     }
   }
-  await sweepErrorDetails(now).catch(() => {});
+  try {
+    await sweepErrorDetails(now);
+  } catch {
+    // Retention can wait for the next sweep. Upstream writes must still run.
+  }
 }
 // Retention: groups not seen for 14 days go; beyond MAX_GROUPS the least
 // recent ones. At most every ten minutes (and always after clearing).
@@ -509,24 +552,38 @@ export async function clearErrorDetails() {
 /* ---------- Reading ---------- */
 
 export type ErrorRange = "1h" | "24h" | "7d";
-const RANGE_MS: Record<ErrorRange, number> = { "1h": HOUR, "24h": DAY, "7d": 7 * DAY };
-export type ErrorDetails = Awaited<ReturnType<typeof errorDetails>>;
+const RANGE_MS = { "1h": HOUR, "24h": DAY, "7d": 7 * DAY } satisfies Record<ErrorRange, number>;
+export type ErrorDetails = {
+  range: ErrorRange;
+  since: number;
+  step: number;
+  total: number;
+  groups: ErrorGroupView[];
+  keep: { -readonly [K in keyof typeof ERROR_DETAILS_KEEP]: (typeof ERROR_DETAILS_KEEP)[K] };
+  build: BuildVersion;
+  digest: { enabled: boolean } | null;
+};
 // The groups seen in the last 14 days, most recent first (at most `limit`).
-export async function errorDetails(now = Date.now(), range: ErrorRange = "24h", limit = 100) {
-  await flushErrorDetails(now).catch(() => {});
+export async function errorDetails(now = Date.now(), range: ErrorRange = "24h", limit = 100): Promise<ErrorDetails> {
+  await flushBestEffort(now);
   const since = now - RANGE_MS[range];
   const step = range === "7d" ? HOUR : FIVE;
   const kept = gte(groupsT.last_seen, now - ERROR_DETAILS_KEEP.days * DAY);
   const [counted] = await orm.select({ n: count() }).from(groupsT).where(kept);
   const total = Number(counted?.n || 0);
-  const rows: Row[] = await orm.select().from(groupsT).where(kept).orderBy(desc(groupsT.last_seen)).limit(limit);
+  const rows = await orm
+    .select({ ...getTableColumns(groupsT), kind: sql<ErrorKind>`${groupsT.kind}` })
+    .from(groupsT)
+    .where(kept)
+    .orderBy(desc(groupsT.last_seen))
+    .limit(limit);
   const groups: ErrorGroupView[] = rows.map((r) => {
     const slots = parse<Slots>(r.slots, { f: [], h: [] });
     // The hourly counts where the 5-minute ones no longer reach back.
     const list = step === FIVE ? slots.f : slots.h;
-    const buckets = list.filter(([at]) => at + step > since).map(([at, n]) => [at, n] as [number, number]);
+    const buckets = list.filter(([at]) => at + step > since).map(([at, n]): [number, number] => [at, n]);
     const frames = parse<StackFrame[]>(r.frames, []);
-    const kind = (r.kind as ErrorKind) || "request";
+    const kind = r.kind || "request";
     return {
       fingerprint: r.fingerprint,
       signature: errorSignature({ kind, route: r.route, action: r.action, name: r.name, message: r.message, frames, dbCode: r.db_code }),
@@ -548,7 +605,7 @@ export async function errorDetails(now = Date.now(), range: ErrorRange = "24h", 
     };
   });
   const build = buildInfo();
-  return { range, since, step, total, groups, keep: { ...ERROR_DETAILS_KEEP }, build: { version: build.version, commit: build.commit }, digest: null as { enabled: boolean } | null };
+  return { range, since, step, total, groups, keep: { ...ERROR_DETAILS_KEEP }, build: { version: build.version, commit: build.commit }, digest: null };
 }
 
 /* ---------- Upstream failures (#514) ---------- */
@@ -627,11 +684,11 @@ export type UpstreamFailures = Awaited<ReturnType<typeof upstreamFailures>>;
 // The failing third-party services of the last 14 days, most recent first,
 // with their count in the range.
 export async function upstreamFailures(now = Date.now(), range: ErrorRange = "24h", limit = 100) {
-  await flushErrorDetails(now).catch(() => {});
+  await flushBestEffort(now);
   const since = now - RANGE_MS[range];
   const step = range === "7d" ? HOUR : FIVE;
-  const rows: UpstreamRow[] = await orm
-    .select()
+  const rows = await orm
+    .select({ ...getTableColumns(upstreamT), kind: sql<ErrorKind>`${upstreamT.kind}` })
     .from(upstreamT)
     .where(gte(upstreamT.last_seen, now - ERROR_DETAILS_KEEP.days * DAY))
     .orderBy(desc(upstreamT.last_seen))
@@ -641,7 +698,7 @@ export async function upstreamFailures(now = Date.now(), range: ErrorRange = "24
     const list = step === FIVE ? slots.f : slots.h;
     return {
       key: r.fingerprint,
-      kind: (r.kind as ErrorKind) || "request",
+      kind: r.kind || "request",
       route: r.route,
       action: r.action,
       service: r.service,

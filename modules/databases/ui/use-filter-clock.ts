@@ -1,10 +1,11 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useSubscription } from "@/modules/ui/ui/effects";
+import { useState } from "react";
 // Relative filters must advance at midnight even offline or with an unchanged data response.
 export function useFilterClock(active: boolean) {
   const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    if (!active) return;
+  useSubscription(() => {
+    if (!active) return () => {};
     let timer: ReturnType<typeof setTimeout>;
     const tick = () => {
       clearTimeout(timer);

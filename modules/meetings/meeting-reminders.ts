@@ -25,7 +25,7 @@ import { rowDocumentsTable } from "@/modules/platform/db-schema/row-documents";
 import { rowsTable } from "@/modules/platform/db-schema/rows";
 import { usersTable } from "@/modules/platform/db-schema/users";
 import { meetingRemindersTable } from "./db-schema/meeting-reminders";
-import { MEETING_COPY, documentNode, findMeeting, storedPageDocument, type StoredDocument } from "./meeting-store";
+import { MEETING_COPY, documentNode, findMeeting, storedPageDocument } from "./meeting-store";
 import { HttpError } from "@/modules/platform/http-error";
 import { pageRole, requirePage } from "@/modules/workspaces/permissions";
 import { requireRow } from "@/modules/record-access/require-row";
@@ -102,7 +102,7 @@ const linkInput = z.object({
 });
 // The block's event picker (POST /api/meetings/{id}/event): the person who
 // links the event is reminded. Needs edit rights on the page, like the link.
-export async function linkMeetingEvent(user: Identity, meetingId: string, raw: unknown) {
+export async function linkMeetingEvent(user: Identity, meetingId: string, raw: Parameters<typeof linkInput.parse>[0]) {
   if (user.demo || user.apiScope) throw new HttpError(403, "Hier nicht verfügbar.");
   const id = z.uuid().parse(meetingId);
   const b = linkInput.parse(raw);
@@ -124,13 +124,11 @@ export async function linkMeetingEvent(user: Identity, meetingId: string, raw: u
   return { reminder: at };
 }
 
-type Due = { meeting_id: string; user_id: string; page_id: string; row_id: string | null; event_key: string; title: string; remind_at: number; disabled: number | null };
-
 // The meeting block in the stored document (page or record), or null;
 // a record without a document is not given one here.
 async function storedMeeting(pageId: string, rowId: string | null, meetingId: string) {
   const stored = rowId
-    ? ((await orm.select({ state: rowDocumentsTable.state, html: rowDocumentsTable.html }).from(rowDocumentsTable).where(eq(rowDocumentsTable.row_id, rowId)).limit(1)) as StoredDocument[])[0]
+    ? (await orm.select({ state: rowDocumentsTable.state, html: rowDocumentsTable.html }).from(rowDocumentsTable).where(eq(rowDocumentsTable.row_id, rowId)).limit(1))[0]
     : await storedPageDocument(pageId);
   return stored ? (findMeeting(documentNode(stored), meetingId)?.node ?? null) : null;
 }
@@ -138,7 +136,7 @@ async function storedMeeting(pageId: string, rowId: string | null, meetingId: st
 export async function processMeetingReminders(now = Date.now()) {
   let fired = 0;
   const r = meetingRemindersTable;
-  const due: Due[] = await orm
+  const due = await orm
     .select({
       meeting_id: r.meeting_id,
       user_id: r.user_id,
@@ -148,6 +146,9 @@ export async function processMeetingReminders(now = Date.now()) {
       title: r.title,
       remind_at: r.remind_at,
       disabled: usersTable.disabled,
+      name: usersTable.name,
+      email: usersTable.email,
+      created_at: usersTable.created_at,
     })
     .from(r)
     .innerJoin(usersTable, eq(usersTable.id, r.user_id))
@@ -163,7 +164,15 @@ export async function processMeetingReminders(now = Date.now()) {
     if (reminder.disabled) continue;
     // Raw: the whole page row, read as a Page.
     const page = await one<Page>("SELECT * FROM pages WHERE id=? AND deleted_at IS NULL", reminder.page_id);
-    const person = { id: reminder.user_id } as Identity;
+    const person: Identity = {
+      id: reminder.user_id,
+      name: reminder.name,
+      email: reminder.email,
+      created_at: reminder.created_at ?? "",
+      disabled: reminder.disabled ?? 0,
+      groups: [],
+      isAdmin: false,
+    };
     // Missing access keeps the reminder; it may fire after access returns.
     if (!page || !(await pageRole(person, page))) continue;
     if (reminder.row_id) {
@@ -200,7 +209,7 @@ export async function processMeetingReminders(now = Date.now()) {
   return fired;
 }
 
-const runtime = globalThis as typeof globalThis & { flowplanMeetingReminderTimer?: ReturnType<typeof setInterval> };
+const runtime: typeof globalThis & { flowplanMeetingReminderTimer?: ReturnType<typeof setInterval> } = globalThis;
 // One round: the reminders fired, null when it did not run – while the
 // instance moves or meetings are switched off for it (#386).
 export async function meetingReminderRound(now?: number): Promise<number | null> {
@@ -210,14 +219,16 @@ export async function meetingReminderRound(now?: number): Promise<number | null>
 export function startMeetingReminderWorker(onFired: () => void) {
   if (runtime.flowplanMeetingReminderTimer) return;
   // Cluster mode: the leader only.
-  const tick = () => leaderDuty("meeting-reminders", async () => {
-    try {
-      if (await meetingReminderRound()) onFired();
-    } catch (error) {
-      console.error("Besprechungserinnerungen fehlgeschlagen", error);
-    }
-  });
-  runtime.flowplanMeetingReminderTimer = setInterval(() => void tick(), 30_000);
+  const tick = () => {
+    leaderDuty("meeting-reminders", async () => {
+      try {
+        if (await meetingReminderRound()) onFired();
+      } catch (error) {
+        console.error("Besprechungserinnerungen fehlgeschlagen", error);
+      }
+    }).catch((error) => console.error("Besprechungserinnerungen fehlgeschlagen", error));
+  };
+  runtime.flowplanMeetingReminderTimer = setInterval(tick, 30_000);
   runtime.flowplanMeetingReminderTimer.unref();
-  void tick();
+  tick();
 }

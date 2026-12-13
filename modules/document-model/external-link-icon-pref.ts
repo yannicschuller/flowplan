@@ -16,6 +16,7 @@ export const externalLinkIconSchema = z.boolean();
 export const HIDE_EXTERNAL_LINK_ICON_CLASS = "hide-external-link-icon";
 
 // What a stored value means: only an explicit "off" turns the arrow off.
-export function externalLinkIconOf(value: unknown): boolean {
-  return !(value === false || value === 0 || value === "0");
+const storedIcon = z.transform((value) => !(value === false || value === 0 || value === "0"));
+export function externalLinkIconOf(value: z.input<typeof storedIcon>): boolean {
+  return storedIcon.parse(value);
 }

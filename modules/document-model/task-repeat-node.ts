@@ -26,5 +26,5 @@ export function nextRepeatTask(task: PMNode, today: string): PMNode | null {
   const rule = parseTaskRepeat(task.attrs.repeat);
   if (task.type.name !== "taskItem" || !rule) return null;
   const copy = fresh(task);
-  return copy.type.create({ ...copy.attrs, due: nextTaskDue(rule, task.attrs.due as string | null, today), repeat: task.attrs.repeat }, copy.content, copy.marks);
+  return copy.type.create({ ...copy.attrs, due: nextTaskDue(rule, task.attrs.due, today), repeat: task.attrs.repeat }, copy.content, copy.marks);
 }

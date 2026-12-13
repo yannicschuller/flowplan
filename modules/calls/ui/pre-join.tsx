@@ -7,9 +7,10 @@
 // says `prepare` (modules/calls/ui/call-store.ts).
 import { useState } from "react";
 import { PhoneCall } from "@phosphor-icons/react";
+import { showError } from "@/modules/ui/ui/ui";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { SidePanel } from "@/modules/settings-kit/ui/side-panel";
-import { cancelJoin, confirmJoin } from "./call-store";
+import { activeCall, cancelJoin, closeCall, confirmJoin } from "./call-store";
 import { DeviceCheck, initialJoinStart } from "./device-check";
 import type { JoinStart } from "./call-session";
 
@@ -19,7 +20,15 @@ export function PreJoinPanel({ self }: { self: { id: string; name: string } }) {
   const [busy, setBusy] = useState(false);
   const join = (start: JoinStart | null) => {
     setBusy(true);
-    void confirmJoin(start);
+    const joining = confirmJoin(start);
+    const pending = activeCall();
+    joining.catch(() => {
+      setBusy(false);
+      if (pending && !pending.session && !pending.prepare && activeCall() === pending) {
+        closeCall().catch(() => console.warn("Call cleanup failed"));
+      }
+      showError("unknown");
+    });
   };
   return (
     <SidePanel

@@ -52,7 +52,7 @@ export const ratings = [1, 2, 3, 4] as const;
 export type StudyRating = (typeof ratings)[number];
 // Memory and its states: modules/shared/study-memory.ts (the card content in
 // modules/document-model/study-content.ts shows it without importing study).
-import type { Memory, MemoryState } from "@/modules/shared/study-memory";
+import type { Memory } from "@/modules/shared/study-memory";
 export type { Memory };
 export type FsrsParams = {
   retention: number;
@@ -87,7 +87,7 @@ const capBeforeFuzz = defineMiddleware({
   handlers: {
     review(ctx, next) {
       // Wrapped in place, as ts-fsrs's own middleware does (its type is read-only).
-      const candidate = ctx.candidate as unknown as { nextInterval: (memoryState: unknown, retention: number) => number; [capped]?: true };
+      const candidate: { nextInterval: typeof ctx.candidate.nextInterval; [capped]?: true } = ctx.candidate;
       if (!candidate[capped]) {
         candidate[capped] = true;
         const inner = candidate.nextInterval;
@@ -117,7 +117,7 @@ const stepsAsBefore = defineMiddleware({
     review(ctx, next) {
       const { card, grade } = ctx.input;
       const interval = (g: Grade) => ctx.candidate.nextInterval(ctx.candidate.step(g), ctx.candidate.desiredRetention[g]);
-      let state: number, step: number, days: number;
+      let state: State, step: number, days: number;
       if (card.state === State.Review && grade !== Rating.Again) {
         const good0 = interval(Rating.Good);
         const hard = Math.min(interval(Rating.Hard), good0);
@@ -147,7 +147,7 @@ const stepsAsBefore = defineMiddleware({
       }
       ctx.scheduledDays = days;
       next();
-      ctx.result.card.state = state as typeof ctx.result.card.state;
+      ctx.result.card.state = state;
       ctx.result.card.scheduleStatus = state === State.Review ? "review" : "learning";
       ctx.result.card.learningStep = step;
       ctx.result.revlog.learningStep = card.learningStep;
@@ -169,7 +169,7 @@ type Card = ReturnType<Scheduler["newCard"]>;
 // stored personal weights are brought into after an optimisation.
 export const clipWeights = (weights: readonly number[], relearningSteps: number) => clipFSRS6Parameters([...weights], relearningSteps, true);
 
-const steps = (minutes: number[]): StepUnit[] => minutes.map((m) => `${m}m` as StepUnit);
+const steps = (minutes: number[]): StepUnit[] => minutes.map<StepUnit>((m) => `${m}m`);
 // Schedulers by their parameters: the buttons' preview asks four times in a
 // row, a replay once per review.
 const schedulers = new Map<string, Scheduler>();
@@ -218,7 +218,7 @@ function toCard(s: Scheduler, memory: Memory | null, now: number, clock: StudyCl
 function fromCard(card: Card, now: number, clock: StudyClockInput): Memory {
   const dayStart = clock.dayStart ?? DEFAULT_DAY_START;
   const vnow = virtualTime(now, clock.zone, dayStart);
-  const state = card.state === 0 ? 1 : (card.state as MemoryState);
+  const state = card.state === 0 ? 1 : card.state;
   let due: number, dueDay: string | null;
   if (state === 2) {
     dueDay = virtualDay(card.dueAt.getTime());
@@ -261,7 +261,8 @@ export function schedule(memory: Memory | null, rating: StudyRating, now: number
 }
 // All four outcomes (the buttons' intervals), as schedule gives them.
 export function preview(memory: Memory | null, now: number, params: FsrsParams, clock: StudyClockInput, cardId: string) {
-  return Object.fromEntries(ratings.map((r) => [r, schedule(memory, r, now, params, clock, cardId)])) as Record<StudyRating, Scheduled>;
+  const outcome = (rating: StudyRating) => schedule(memory, rating, now, params, clock, cardId);
+  return { 1: outcome(1), 2: outcome(2), 3: outcome(3), 4: outcome(4) } satisfies Record<StudyRating, Scheduled>;
 }
 // `due`: the due date the review logged (review_log.due) – a day load
 // balancing chose is kept by a replay (modules/study/fsrs/balance.ts keepLoggedDue).
@@ -286,7 +287,8 @@ export function retrievability(memory: Memory, now: number, clock: StudyClockInp
 // "in 10 min", "in 4 days" – the time until a scheduled card is due, in
 // the largest unit that fits (rounded), for the buttons.
 export type IntervalUnit = "now" | "minutes" | "hours" | "days" | "months" | "years";
-export function intervalOf(memory: Memory, now: number, clock: StudyClockInput): { unit: IntervalUnit; value: number } {
+type Interval = { unit: IntervalUnit; value: number };
+export function intervalOf(memory: Memory, now: number, clock: StudyClockInput): Interval {
   const dayStart = clock.dayStart ?? DEFAULT_DAY_START;
   if (memory.dueDay) {
     const days = Math.max(1, daysBetween(studyDay(now, clock.zone, dayStart), memory.dueDay));

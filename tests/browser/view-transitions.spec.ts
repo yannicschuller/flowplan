@@ -8,18 +8,26 @@ import { test, expect, type Page } from "@playwright/test";
 
 const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
 type Seen = { kind?: string; main: string; old: string[]; fresh: string[] | null; done: boolean; skipped: boolean; start: number; end?: number };
+type Sample = { pseudo: string; properties: string[]; duration: number };
+
+declare global {
+  interface Window {
+    __viewTransitionProbe: { seen: Seen[]; finished: Promise<void>[]; animations: Sample[] };
+  }
+}
 
 async function setup(page: Page) {
   await page.addInitScript(() => {
     const seen: Seen[] = [];
-    (window as unknown as { __vt: Seen[] }).__vt = seen;
+    const finished: Promise<void>[] = [];
+    window.__viewTransitionProbe = { seen, finished, animations: [] };
     const original = Document.prototype.startViewTransition;
     if (!original) return;
     const named = () =>
       [...document.querySelectorAll<HTMLElement>("*")]
         .filter((el) => el.style?.viewTransitionName)
         .map((el) => `${el.style.viewTransitionName}:${el.tagName.toLowerCase()}.${String(el.className).split(" ")[0]}`);
-    Document.prototype.startViewTransition = function (this: Document, arg?: unknown) {
+    Document.prototype.startViewTransition = function (this: Document, arg) {
       const main = document.querySelector(".split-primary > .main-scroll");
       const entry: Seen = {
         kind: document.documentElement.dataset.viewTransition,
@@ -31,43 +39,51 @@ async function setup(page: Page) {
         start: performance.now(),
       };
       seen.push(entry);
-      const update = typeof arg === "function" ? arg : (arg as { update?: () => unknown })?.update;
+      const update = arg instanceof Function ? arg : arg?.update;
       const wrapped = async () => {
         await update?.();
         entry.fresh = named();
       };
-      const transition = original.call(this, typeof arg === "object" && arg ? { ...(arg as object), update: wrapped } : wrapped);
-      transition.finished.finally(() => {
+      const transition = original.call(this, !arg || arg instanceof Function ? wrapped : { ...arg, update: wrapped });
+      finished.push(transition.finished);
+      const markEnd = () => {
         entry.done = true;
         entry.end = performance.now();
-      });
+      };
+      transition.finished.then(markEnd, markEnd);
       const skip = transition.skipTransition.bind(transition);
       transition.skipTransition = () => {
         entry.skipped = true;
         skip();
       };
       return transition;
-    } as typeof original;
+    };
   });
   await page.request.post("/api/auth/demo", { headers: { origin } });
   await page.request.post("/api/command", { headers: { origin }, data: { action: "profile.onboarded" } });
   const boot = await (await page.request.get("/api/bootstrap")).json();
-  const command = async (data: Record<string, unknown>) => {
+  const command = async <Input extends { action: string }>(data: Input) => {
     const response = await page.request.post("/api/command", { headers: { origin }, data });
     expect(response.ok(), await response.text()).toBe(true);
     return response.json();
   };
-  const newPage = (title: string, kind = "document") =>
-    command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title, kind }) as Promise<{ id: string }>;
+  const newPage = (title: string, kind = "document"): Promise<{ id: string }> =>
+    command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title, kind });
   return { command, newPage };
 }
-const seen = (page: Page) => page.evaluate(() => (window as unknown as { __vt: Seen[] }).__vt);
-const forget = (page: Page) => page.evaluate(() => ((window as unknown as { __vt: Seen[] }).__vt.length = 0));
+test.afterEach(async ({ page }) => {
+  await page.evaluate(async () => {
+    await Promise.all(window.__viewTransitionProbe.finished);
+  });
+});
+
+const seen = (page: Page) => page.evaluate(() => window.__viewTransitionProbe.seen);
+const forget = (page: Page) => page.evaluate(() => (window.__viewTransitionProbe.seen.length = 0));
 const pageTitle = (page: Page) => page.locator(".split-primary textarea.page-title");
 
 async function dismissWelcome(page: Page) {
   const welcome = page.getByRole("dialog", { name: /Willkommen bei K-Note/ });
-  if (await welcome.isVisible().catch(() => false)) await page.keyboard.press("Escape");
+  if (await welcome.isVisible()) await page.keyboard.press("Escape");
 }
 // The entry of a page in the tree (on phones in the navigation drawer).
 async function treeEntry(page: Page, title: string, mobile: boolean) {
@@ -103,17 +119,17 @@ test("opening a page from the tree: only the pane cross-fades, the title appears
   // properties their keyframes change.
   if (!mobile)
     await page.evaluate(() => {
-      const w = window as unknown as { __vtAnimations: { pseudo: string; properties: string[]; duration: number }[] };
-      w.__vtAnimations = [];
+      const { animations } = window.__viewTransitionProbe;
       const sample = () => {
         for (const a of document.getAnimations()) {
-          const effect = a.effect as KeyframeEffect | null;
-          const pseudo = effect?.pseudoElement || "";
-          if (!pseudo.startsWith("::view-transition") || w.__vtAnimations.some((s) => s.pseudo === pseudo)) continue;
+          const effect = a.effect;
+          if (!(effect instanceof KeyframeEffect)) continue;
+          const pseudo = effect.pseudoElement || "";
+          if (!pseudo.startsWith("::view-transition") || animations.some((s) => s.pseudo === pseudo)) continue;
           const properties = new Set<string>();
-          for (const frame of effect!.getKeyframes())
+          for (const frame of effect.getKeyframes())
             for (const key of Object.keys(frame)) if (!["offset", "computedOffset", "easing", "composite"].includes(key)) properties.add(key);
-          w.__vtAnimations.push({ pseudo, properties: [...properties].sort(), duration: Number(effect!.getTiming().duration) });
+          animations.push({ pseudo, properties: [...properties].sort(), duration: Number(effect.getTiming().duration) });
         }
         requestAnimationFrame(sample);
       };
@@ -139,7 +155,7 @@ test("opening a page from the tree: only the pane cross-fades, the title appears
     await expect.poll(async () => (await seen(page))[0].fresh).toEqual([]);
     await expect.poll(async () => (await seen(page))[0].done).toBe(true);
     // Only the main pane animates, by opacity, in about 100 ms.
-    const animations = await page.evaluate(() => (window as unknown as { __vtAnimations: { pseudo: string; properties: string[]; duration: number }[] }).__vtAnimations);
+    const animations = await page.evaluate(() => window.__viewTransitionProbe.animations);
     expect(animations.some((a) => a.pseudo === "::view-transition-new(fp-main)")).toBe(true);
     for (const a of animations) {
       expect(a.pseudo).toMatch(/\((fp-main|root)\)$/);

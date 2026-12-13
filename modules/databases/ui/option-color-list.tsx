@@ -9,7 +9,7 @@ import { CaretDown, Palette } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { colorLabel } from "@/modules/document-model/ui/color-label";
 import { safeCollisionPadding } from "@/modules/ui/ui/safe-area";
-import { OPTION_COLORS, autoColors, choiceChipClass, type OptionColor } from "@/modules/database-model/option-colors";
+import { OPTION_COLORS, autoColors, choiceChipClass, isOptionColor, type OptionColor } from "@/modules/database-model/option-colors";
 
 export function OptionColorList({
   options,
@@ -80,8 +80,9 @@ export function OptionColorList({
                 <Dropdown.Portal>
                   <Dropdown.Content collisionPadding={safeCollisionPadding()} className="dropdown" align="start" sideOffset={4}>
                     <Dropdown.RadioGroup value={current || ""} onValueChange={(value) => {
+                        if (!isOptionColor(value)) return;
                         setUndo(null);
-                        onChange(option, value as OptionColor);
+                        onChange(option, value);
                       }}>
                       {OPTION_COLORS.map((color) => (
                         <Dropdown.RadioItem key={color} value={color} className="dropdown-item">

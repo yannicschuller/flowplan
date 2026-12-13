@@ -76,8 +76,7 @@ export function createSqliteDb({ connection, sqliteAll, sqliteOne, sqliteRun, sq
       if (scope?.backend === "sqlite") return nested(scope, fn, connection());
       while (held()) await dbContext.sqliteDone;
       // From here to BEGIN without an await: nobody can take it in between.
-      const root = { depth: 0, backend: "sqlite", savepoints: 0 } as TxScope;
-      root.root = root;
+      const root: TxScope = { depth: 0, backend: "sqlite", savepoints: 0, get root() { return root; } };
       let release!: () => void;
       dbContext.sqliteActive = root;
       dbContext.sqliteDone = new Promise<void>((resolve) => (release = resolve));

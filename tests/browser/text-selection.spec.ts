@@ -16,7 +16,7 @@ test("the tab bar's labels cannot be selected, the editor's text can", async ({ 
       await page.request.post("/api/auth/password", { headers: { origin }, data: account });
   }
   const boot = await (await page.request.get("/api/bootstrap")).json();
-  const command = async (data: Record<string, unknown>) => {
+  const command = async <Input extends { action: string }>(data: Input) => {
     const response = await page.request.post("/api/command", { headers: { origin }, data });
     expect(response.ok(), await response.text()).toBe(true);
     return response.json();
@@ -36,7 +36,12 @@ test("the tab bar's labels cannot be selected, the editor's text can", async ({ 
   await expect(editor.locator("p", { hasText: "Kopierbarer Inhalt" })).toBeVisible();
   // Out of the editor, so the tab bar is back (it hides for the keyboard).
   await page.locator(".topbar").first().click({ position: { x: 5, y: 5 } }).catch(() => {});
-  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+  await page.evaluate(() => {
+    const active: (Element & { blur?(): void }) | null = document.activeElement;
+    if (active === null) return;
+    if (active.blur === undefined) throw new TypeError("Active element cannot blur");
+    return active.blur();
+  });
   const bar = page.locator(".mobile-tab-bar");
   await expect(bar).toBeVisible();
   expect(await bar.evaluate((el) => getComputedStyle(el).userSelect)).toBe("none");

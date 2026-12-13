@@ -9,4 +9,4 @@ export const ticketPath = (token: string) => `/ticket/${encodeURIComponent(token
 // The link people open in the browser: a public form on the public
 // address, a form for members on this one.
 export const formLink = (token: string, isPublic: boolean) =>
-  `${typeof location === "undefined" ? "" : isPublic ? clientPublicBase() : location.origin}${formPagePath(token)}`;
+  `${globalThis.location === undefined ? "" : isPublic ? clientPublicBase() : location.origin}${formPagePath(token)}`;

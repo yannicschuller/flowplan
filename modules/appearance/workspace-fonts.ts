@@ -31,7 +31,7 @@ import type { Identity } from "@/modules/shared/types";
 
 export const FONT_LIMITS = { bytes: 5 * 1024 * 1024, perWorkspace: 20, nameLength: 60 };
 export type FontFormat = ThemeFont["format"];
-const MIME: Record<FontFormat, string> = { woff2: "font/woff2", woff: "font/woff", truetype: "font/ttf", opentype: "font/otf" };
+const MIME = { woff2: "font/woff2", woff: "font/woff", truetype: "font/ttf", opentype: "font/otf" } satisfies Record<FontFormat, string>;
 export const fontMime = (format: FontFormat) => MIME[format];
 
 // ---- What a file is ----
@@ -193,7 +193,7 @@ export async function setPersonalLook(user: Identity, input: unknown, patch?: un
     const base = stored ?? (input === undefined || input === null ? null : parsePersonalLook(personalLookSchema.parse(input)));
     const accent = change.accent ?? base?.accent;
     if (!accent) throw new HttpError(400, ct("Bitte eine Akzentfarbe wählen.", "Please choose an accent colour."));
-    input = { accent, ...((change.background ?? base?.background) ? { background: change.background ?? base?.background } : {}) };
+    input = { accent, ...(!!(change.background ?? base?.background) && { background: change.background ?? base?.background }) };
   }
   if (input === null) {
     await orm

@@ -7,6 +7,7 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Identity, Space } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-space-icon-"));
 const { id, run, one, all } = await import("../modules/platform/db");
 const { command, bootstrap } = await import("../modules/api/api");
@@ -24,7 +25,7 @@ async function user(name: string): Promise<Identity> {
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${uid}@example.test`);
   return { id: uid, name, email: `${uid}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" };
 }
-const act = (actor: Identity, input: Record<string, unknown>): Promise<any> => command(actor, input);
+const act = <Input extends { action: string }>(actor: Identity, input: Input): Promise<any> => command(actor, input);
 const space = async (sid: string) => (await one<Space>("SELECT * FROM spaces WHERE id=?", sid))!;
 
 async function fixture() {
@@ -32,7 +33,7 @@ async function fixture() {
     member = await user("Member"),
     wid = await createWorkspace(owner.id, "Icons");
   await run("INSERT INTO members VALUES(?,?,?)", wid, member.id, "editor");
-  const sid = (await act(owner, { action: "space.create", workspaceId: wid, name: "Secret", private: true, icon: IMAGE })).id as string;
+  const sid = createdResult(await act(owner, { action: "space.create", workspaceId: wid, name: "Secret", private: true, icon: IMAGE })).id;
   return { owner, member, wid, sid };
 }
 
@@ -89,13 +90,13 @@ test("space.update sets, replaces and removes the image; invalid images are refu
 
 test("duplicates and archives keep the image", async () => {
   const f = await fixture();
-  const copy = (await act(f.owner, {
+  const copy = createdResult(await act(f.owner, {
     action: "space.duplicate",
     spaceId: f.sid,
     version: (await space(f.sid)).version,
     name: "Copy",
     visibility: "private",
-  })).id as string;
+  })).id;
   assert.equal((await space(copy)).icon, IMAGE);
   // The workspace image as well: archives with one used to be refused.
   await act(f.owner, { action: "workspace.update", workspaceId: f.wid, icon: IMAGE });

@@ -5,8 +5,11 @@
 // coupling to emergency access (#281) – with its state ("nächste Erinnerung
 // am …", "wird verschickt am …"), "Ich bin da" and a preview of the e-mail
 // that renders it without sending.
+import { z } from "zod/mini";
+import { accountMessage } from "./account-message";
 import { displayDateTime } from "@/modules/shared/display-date";
-import { useCallback, useEffect, useState } from "react";
+import { useSubscription } from "@/modules/ui/ui/effects";
+import { useCallback, useState } from "react";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { api, Modal } from "@/modules/ui/ui/ui";
 import { Select } from "@/modules/ui/ui/select";
@@ -38,24 +41,31 @@ export function DeadManSwitchSettings({ onError }: { onError: (message: string) 
     [draft, setDraft] = useState<Draft | null>(null),
     [busy, setBusy] = useState(false),
     [preview, setPreview] = useState<DeadmanPreview | null>(null);
-  const load = useCallback(async () => {
-    try {
-      setData(await api<DeadmanOverview>("/api/deadman"));
-    } catch (e) {
-      onError((e as Error).message);
-    }
-  }, [onError]);
-  useEffect(() => {
-    void load();
-  }, [load]);
-  const act = async (input: Record<string, unknown>) => {
+  const load = useCallback(async (signal?: AbortSignal) => {
+    const result = await api<DeadmanOverview>("/api/deadman", undefined, {}, signal);
+    if (!signal?.aborted) setData(result);
+  }, []);
+  const refresh = useCallback((signal: AbortSignal) => {
+    load(signal).catch((cause) => {
+      if (!signal.aborted) onError(accountMessage(cause));
+    });
+  }, [load, onError]);
+  useSubscription(() => {
+    const controller = new AbortController();
+    refresh(controller.signal);
+    return () => controller.abort();
+  }, [refresh]);
+  type Command =
+    | { action: "deadman.remove" | "deadman.checkin"; workspaceId: string }
+    | ({ action: "deadman.save" | "deadman.preview" } & ReturnType<typeof body>);
+  const act = async <Result,>(input: Command) => {
     setBusy(true);
     try {
-      const result = await api<unknown>("/api/command", input);
-      await load();
+      const result = await api<Result>("/api/command", input);
+      await load().catch((cause) => onError(accountMessage(cause)));
       return result ?? true;
     } catch (e) {
-      onError((e as Error).message);
+      onError(accountMessage(e));
       return null;
     } finally {
       setBusy(false);
@@ -132,14 +142,14 @@ export function DeadManSwitchSettings({ onError }: { onError: (message: string) 
           "One message per workspace, at most three. Recipients need no account; they only get your note, nothing from the workspace.",
         )}
       >
-        <ul className="emergency-list [display:grid] gap-[0] m-[0] p-[0] [list-style:none]">
+        <ul className="emergency-list display-grid gap-[0] m-[0] p-[0] [list-style:none]">
           {data.workspaces.length === 0 && <li className="emergency-empty">{t("Du bist in keinem Arbeitsbereich Mitglied.", "You are not a member of any workspace.")}</li>}
           {data.workspaces.map((w) => {
             const s = w.switch;
             const open = editing === w.workspaceId && draft;
             return (
               <li key={w.workspaceId} className="emergency-item flex flex-wrap items-center gap-[theme(--spacing-fixed-8)_theme(--spacing-fixed-12)] p-[theme(--spacing-fixed-10)_0] deadman-item">
-                <span className="emergency-who [display:grid] gap-fixed-2 flex-[1_1_theme(--spacing-fixed-240)] min-w-[0]">
+                <span className="emergency-who display-grid gap-fixed-2 flex-[1_1_theme(--spacing-fixed-240)] min-w-[0]">
                   <strong>{w.name}</strong>
                   {s && s.state !== "off" && (
                     <small>
@@ -166,7 +176,7 @@ export function DeadManSwitchSettings({ onError }: { onError: (message: string) 
                 {status(w)}
                 <span className="emergency-actions flex flex-wrap gap-fixed-6">
                   {s && s.state !== "off" && (
-                    <button className="button compact" disabled={busy} onClick={() => void act({ action: "deadman.checkin", workspaceId: w.workspaceId })}>
+                    <button className="button compact" disabled={busy} onClick={() => act({ action: "deadman.checkin", workspaceId: w.workspaceId })}>
                       {t("Ich bin da", "I'm here")}
                     </button>
                   )}
@@ -178,7 +188,7 @@ export function DeadManSwitchSettings({ onError }: { onError: (message: string) 
                 </span>
                 {open && (
                   <form
-                    className="deadman-form [display:grid] gap-fixed-12 flex-[1_1_100%] p-[theme(--spacing-fixed-12)_0_theme(--spacing-fixed-4)]"
+                    className="deadman-form display-grid gap-fixed-12 flex-[1_1_100%] p-[theme(--spacing-fixed-12)_0_theme(--spacing-fixed-4)]"
                     onSubmit={async (e) => {
                       e.preventDefault();
                       if (await act({ action: "deadman.save", ...body(w.workspaceId, draft) })) {
@@ -204,7 +214,10 @@ export function DeadManSwitchSettings({ onError }: { onError: (message: string) 
                       </label>
                       <label className="deadman-field min-w-[0]">
                         <span>{t("Als Nutzung zählt", "Counts as use")}</span>
-                        <Select className={CONTROL.md} value={draft.source} onChange={(e) => setDraft({ ...draft, source: e.target.value as DeadmanSource })}>
+                        <Select className={CONTROL.md} value={draft.source} onChange={(e) => {
+                          const source = e.target.value;
+                          if (source === "account" || source === "workspace") setDraft({ ...draft, source });
+                        }}>
                           <option value="account">{t("Jede Nutzung meines Kontos", "Any use of my account")}</option>
                           <option value="workspace">{t("Nur Nutzung dieses Arbeitsbereichs", "Only use of this workspace")}</option>
                         </Select>
@@ -255,8 +268,8 @@ export function DeadManSwitchSettings({ onError }: { onError: (message: string) 
                         type="button"
                         disabled={busy}
                         onClick={async () => {
-                          const result = await act({ action: "deadman.preview", ...body(w.workspaceId, draft) });
-                          if (result && typeof result === "object") setPreview(result as DeadmanPreview);
+                          const result = await act<DeadmanPreview>({ action: "deadman.preview", ...body(w.workspaceId, draft) });
+                          if (result !== true && (z.util.isObject(result) || Array.isArray(result))) setPreview(result);
                         }}
                       >
                         {t("Vorschau der E-Mail", "Preview the e-mail")}

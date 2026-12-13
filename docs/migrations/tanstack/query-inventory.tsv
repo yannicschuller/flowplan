@@ -1,0 +1,957 @@
+feature	file	line	fn	name	source	method	endpoint	action	trigger	owner	triage	cache	staleMs	gcMs	signal	retry	persistence
+admin	modules/admin/comms-stats.ts	255	whisperHealth	fetch	transport	GET	`${local.url}/health`		server	server	server				signal		
+admin	modules/admin/instance-move-pull.ts	329	pullInstance	tracked	wrapper	wrapper	`/api/move/database?snapshot=${encodeURIComponent(manifest.snapshot.id)}`		server	server	server						
+admin	modules/admin/instance-move-pull.ts	348	worker	tracked	wrapper	wrapper	`/api/move/file/${file.name}`		server	server	server						
+admin	modules/admin/instance-move-pull.ts	376	pullInstance	tracked	wrapper	wrapper	`/api/move/extra/${file.name}`		server	server	server						
+admin	modules/admin/setup-restore.ts	346	listS3	fetch	transport	GET	`${base}?list-type=2&prefix=${encodeURIComponent(prefix)}${token ? `&continuation-token=${encodeURIComponent(token)}` : ""}`		server	server	server						
+admin	modules/admin/setup-restore.ts	359	fromS3	fetch	transport	GET	`${base}?list-type=2&prefix=${encodeURIComponent(key("backups/"))}`		server	server	server						
+admin	modules/admin/setup-restore.ts	374	fromS3	fetch	transport	GET	`${base}/${newest.split("/").map(encodeURIComponent).join("/")}`		server	server	server						
+admin	modules/admin/setup-restore.ts	390	get	fetch	transport	GET	`${base}/${key(path).split("/").map(encodeURIComponent).join("/")}`		server	server	server						
+admin	modules/admin/storage-overview.ts	147	bucketContents	fetch	transport	GET	url			service	service				signal		
+admin	modules/admin/ui/admin-storage.tsx	40	useStorageOverview	usePanelQuery	hook	GET	["admin-storage"]			query	query	account,id,workspace,locale,resource	0	0	signal	0	none
+admin	modules/admin/ui/admin-storage.tsx	42	query	api	transport	GET	"/api/admin/storage"		query	query	query	account,id,workspace,locale,resource	0	0	signal	0	none
+admin	modules/admin/ui/ai-quota.tsx	24	useAiQuota	useQuery	hook	GET	{ queryKey, queryFn: ({ signal }) => api<QuotaStatus>("/api/ai/quota", undefined, {}, signal), enabled: active, staleTime: TTL, gcTime: TTL, retry: false, networkMode: "always", refetchOnMount: refreshOnMount ? "always" 			query	query	account,id,workspace,locale,resource	60000	60000	signal	0	none
+admin	modules/admin/ui/ai-quota.tsx	26	line 26	api	transport	GET	"/api/ai/quota"		query	query	query	account,id,workspace,locale,resource	60000	60000	signal	0	none
+admin	modules/admin/ui/encryption-settings.tsx	100	line 99	run	wrapper	wrapper	async () => { setNote(""); const r = await api<{ queued: number }>("/api/admin/encrypt-existing", {}); setNote(t(`${r.queued} Dateien werden im Hintergrund verschlüsselt hochgeladen.`, `${r.queued} files are being upload		interaction	specialized	specialized						
+admin	modules/admin/ui/encryption-settings.tsx	102	line 100	api	transport	POST	"/api/admin/encrypt-existing"		interaction	write-or-command	write-or-command						
+admin	modules/admin/ui/instance-banners.tsx	19	seen	fetch	transport	POST	"/api/banners"	dismiss	interaction	write-or-command	write-or-command						
+admin	modules/admin/ui/instance-notices.ts	151	line 150	fetch	transport	GET	"/api/maintenance"		effect	effect-read	subscription-or-realtime						
+admin	modules/admin/ui/whats-new.tsx	86	line 83	api	transport	POST	"/api/command"	releaseNotes.list	effect	write-or-command	write-or-command						
+ai	modules/ai/client.ts	44	streamAi	streamAiFrom	wrapper	wrapper	"/api/ai/run"			specialized	specialized						
+ai	modules/ai/client.ts	55	streamAiFrom	fetch	transport	POST	url		effect+interaction	write-or-command	write-or-command						
+ai	modules/ai/client.ts	136	askAi	streamAiFrom	wrapper	wrapper	"/api/ai/ask"		interaction	specialized	specialized						
+ai	modules/ai/client.ts	154	suggestPageChanges	postJson	transport	POST	"/api/ai/ask/suggest"		interaction	write-or-command	write-or-command				signal		
+ai	modules/ai/client.ts	161	resolveTitleLinks	postJson	transport	POST	"/api/ai/links/resolve"		effect+interaction	write-or-command	write-or-command				signal		
+ai	modules/ai/client.ts	211	proposeAiActions	postJson	transport	POST	"/api/ai/actions/propose"		effect+interaction	write-or-command	write-or-command				signal		
+ai	modules/ai/client.ts	216	runAiActions	postJson	transport	POST	"/api/ai/actions/run"		interaction	write-or-command	write-or-command						
+ai	modules/ai/client.ts	221	proposeAiFlashcards	postJson	transport	POST	"/api/ai/flashcards/propose"		interaction+timer	subscription	subscription				signal		
+ai	modules/ai/client.ts	225	addAiFlashcards	postJson	transport	POST	"/api/ai/flashcards/add"		interaction	write-or-command	write-or-command						
+ai	modules/ai/client.ts	247	planAi	fetch	transport	POST	"/api/ai/plan"		interaction	write-or-command	write-or-command				signal		
+ai	modules/ai/client.ts	286	runAiPlan	postJson	transport	POST	"/api/ai/plan/run"		interaction	write-or-command	write-or-command						
+ai	modules/ai/client.ts	290	undoAiPlan	postJson	transport	POST	"/api/ai/plan/undo"		interaction	write-or-command	write-or-command						
+ai	modules/ai/client.ts	301	suggestTitlesAi	postJson	transport	POST	"/api/ai/titles"		effect+interaction	write-or-command	write-or-command				signal		
+ai	modules/ai/providers.ts	307	embed	postJson	transport	POST	config			write-or-command	write-or-command				signal		
+ai	modules/ai/providers.ts	309	embed	postJson	transport	POST	config			write-or-command	write-or-command				signal		
+ai	modules/ai/providers.ts	313	embed	postJson	transport	POST	config			write-or-command	write-or-command				signal		
+ai	modules/ai/providers.ts	333	listModels	getJson	transport	GET	config		server	server	server				signal		
+ai	modules/ai/providers.ts	334	listModels	getJson	transport	GET	config		server	server	server				signal		
+ai	modules/ai/providers.ts	335	listModels	getJson	transport	GET	config		server	server	server				signal		
+ai	modules/ai/providers.ts	337	listModels	getJson	transport	GET	config		server	server	server				signal		
+ai	modules/ai/providers.ts	364	pullModel	aiFetch	wrapper	wrapper	`${base(config)}/api/pull`			service	service						
+ai	modules/ai/ui/ai-actions.tsx	129	undo	api	transport	POST	"/api/command"		interaction	write-or-command	write-or-command						
+ai	modules/ai/ui/ai-database.tsx	149	load	api	transport	GET	`/api/ai/database/status?page=${pageId}`		timer	subscription	subscription						
+ai	modules/ai/ui/ai-database.tsx	217	line 214	api	transport	POST	"/api/ai/database/queue"		interaction	write-or-command	write-or-command						
+ai	modules/ai/ui/ai-database.tsx	274	line 271	api	transport	POST	"/api/ai/database/cell"		interaction	write-or-command	write-or-command						
+ai	modules/ai/ui/ai-database.tsx	324	line 319	api	transport	POST	"/api/ai/database/queue"		interaction	write-or-command	write-or-command						
+ai	modules/ai/ui/ai-database.tsx	418	propose	api	transport	POST	"/api/ai/database/propose"		interaction	write-or-command	write-or-command						
+ai	modules/ai/ui/ai-settings.tsx	333	load	api	transport	POST	url		effect+interaction	write-or-command	write-or-command						
+ai	modules/ai/ui/ai-settings.tsx	456	line 452	api	transport	POST	url		interaction	write-or-command	write-or-command						
+ai	modules/ai/ui/ai-settings.tsx	487	load	api	transport	POST	"/api/ai/admin/models"		effect+interaction	write-or-command	write-or-command						
+ai	modules/ai/ui/ai-settings.tsx	496	pull	fetch	transport	POST	"/api/ai/admin/pull"		interaction	write-or-command	write-or-command						
+ai	modules/ai/ui/ai-settings.tsx	581	load	api	transport	GET	"/api/ai/admin"		effect+interaction	effect-read	stateful-feature						
+ai	modules/ai/ui/ai-settings.tsx	629	line 623	api	transport	POST	"/api/command"	admin.ai	interaction	write-or-command	write-or-command						
+ai	modules/ai/ui/ai-settings.tsx	869	line 866	api	transport	POST	"/api/command"	admin.aiUser	interaction	write-or-command	write-or-command						
+ai	modules/ai/ui/ai-settings.tsx	895	load	api	transport	GET	`/api/ai/settings?workspace=${boot.workspace.id}`		effect+interaction	effect-read	stateful-feature						
+ai	modules/ai/ui/ai-settings.tsx	906	command	run	wrapper	wrapper	async () => { await api("/api/command", body); await load(); void onRefresh().catch(() => {}); return true; }		interaction	interaction	interaction						
+ai	modules/ai/ui/ai-settings.tsx	907	line 906	api	transport	POST	"/api/command"		interaction	write-or-command	write-or-command						
+ai	modules/ai/ui/ai-settings.tsx	1254	line 1252	api	transport	GET	`/api/ai/block?target=${targetId}&kind=${kind}`		effect	effect-read	stateful-feature						
+ai	modules/ai/ui/ai-settings.tsx	1273	line 1270	api	transport	POST	"/api/command"	ai.block	interaction	write-or-command	write-or-command						
+ai	modules/ai/ui/ai-summary.tsx	93	line 89	streamAiFrom	wrapper	wrapper	"/api/ai/summarize"		effect+interaction	specialized	specialized						
+ai	modules/ai/ui/ai-writer.tsx	281	write	run	wrapper	wrapper	{ url: "/api/ai/write", label, body: { pageId, ...(rowId ? { rowId } : {}), action, text: source, locale, ...extra, ...(linksUsable && linkPages ? { links: true } : {}) }, device: { kind: "write", request }, }		interaction	interaction	interaction						
+ai	modules/ai/ui/ai-writer.tsx	291	line 289	run	wrapper	wrapper	{ url: "/api/ai/summarize", label: t("Sprachnotiz zusammenfassen", "Summarise voice note"), body: { pageId, ...(rowId ? { rowId } : {}), text: request.text, locale, ...(linksUsable && linkPages ? { links: true } : {}) },		effect	helper	event-command						
+app-shell	modules/app-shell/ui/command-palette.tsx	304	PaletteBody	usePanelQuery	hook	GET	["palette-decks", workspaceId, zone]			query	query	account,id,workspace,locale,resource	0	0	signal	0	none
+app-shell	modules/app-shell/ui/command-palette.tsx	307	line 306	api	transport	GET	`/api/study/due?${new URLSearchParams({ workspace: workspaceId, zone })}`		query	query	query	account,id,workspace,locale,resource	0	0	signal	0	none
+app-shell	modules/app-shell/ui/command-palette.tsx	315	PaletteBody	usePanelQuery	hook	GET	["palette-recent", workspaceId, kind, space]			query	query	account,id,workspace,locale,resource	0	0	signal	0	none
+app-shell	modules/app-shell/ui/command-palette.tsx	320	line 317	fetch	transport	GET	`/api/search/recent?${params}`		query	query	query	account,id,workspace,locale,resource	0	0	signal	0	none
+app-shell	modules/app-shell/ui/command-palette.tsx	325	PaletteBody	usePanelQuery	hook	GET	["palette-chat", workspaceId, query, kind, chatSearch]			query	query	account,id,workspace,locale,resource	0	0	signal	0	none
+app-shell	modules/app-shell/ui/command-palette.tsx	330	line 327	fetch	transport	GET	`/api/chat/search?${params}`		query	query	query	account,id,workspace,locale,resource	0	0	signal	0	none
+app-shell	modules/app-shell/ui/command-palette.tsx	337	PaletteBody	usePanelQuery	hook	GET	["palette-search", workspaceId, query, kind, space, noDays, sort, commentsHidden, zone]			query	query	account,id,workspace,locale,resource	0	0	signal	0	none
+app-shell	modules/app-shell/ui/command-palette.tsx	345	line 339	fetch	transport	GET	`/api/search?${params}`		query	query	query	account,id,workspace,locale,resource	0	0	signal	0	none
+app-shell	modules/app-shell/ui/document-list.tsx	55	loadExcerpts	fetch	transport	GET	`/api/page-excerpts?ids=${batch.map((p) => p.id).join(",")}`		effect	effect-read	page-snapshot						
+app-shell	modules/app-shell/ui/media-target-dialog.tsx	54	MediaTargetDialog	usePanelQuery	hook	GET	["media-file-fields", workspaceId, mode, targetId]			query	query	account,id,workspace,locale,resource	0	0	signal	0	none
+app-shell	modules/app-shell/ui/media-target-dialog.tsx	56	fields	api	transport	GET	`/api/pages/${targetId}/file-fields`		query	query	query	account,id,workspace,locale,resource	0	0	signal	0	none
+app-shell	modules/app-shell/ui/media-target-dialog.tsx	74	submit	api	transport	POST	"/api/command"		interaction	write-or-command	write-or-command						
+app-shell	modules/app-shell/ui/palette-preview.tsx	74	PalettePreview	usePanelQuery	hook	GET	["palette-preview", id, rowId, kind]			query	query	account,id,workspace,locale,resource	0	0	signal	0	none
+app-shell	modules/app-shell/ui/palette-preview.tsx	78	line 76	fetch	transport	GET	`/api/pages/${encodeURIComponent(id)}/preview?full=1`		query	query	query	account,id,workspace,locale,resource	0	0	signal	0	none
+app-shell	modules/app-shell/ui/prefetch.ts	65	load	fetch	transport	GET	job.url		effect+subscription+timer	subscription	subscription				signal		
+app-shell	modules/app-shell/ui/sidebar-folds-state.ts	62	flush	fetch	transport	POST	"/api/command"		effect+subscription+timer	subscription	subscription						
+app-shell	modules/app-shell/ui/sidebar-folds-state.ts	70	flush	api	transport	POST	"/api/command"		effect+subscription+timer	subscription	subscription						
+app-shell	modules/app-shell/ui/split-pane.tsx	244	reload	api	transport	GET	`/api/pages/${id}`		effect+interaction+timer	subscription	subscription						
+app-shell	modules/app-shell/ui/split-pane.tsx	296	mutate	api	transport	POST	"/api/command"		interaction	write-or-command	write-or-command						
+app-shell	modules/app-shell/ui/workspace-app.tsx	1227	line 1222	api	transport	POST	"/api/command"	template.properties	effect	write-or-command	write-or-command						
+app-shell	modules/app-shell/ui/workspace-app.tsx	1359	refresh	apiIfChanged	transport	GET	pageRequest(pid, dataRef.current)		effect+interaction+subscription+timer	subscription	subscription						
+app-shell	modules/app-shell/ui/workspace-app.tsx	1369	refresh	apiIfChanged	transport	GET	`/api/bootstrap?workspace=${currentWorkspace.current}`		effect+interaction+subscription+timer	subscription	subscription						
+app-shell	modules/app-shell/ui/workspace-app.tsx	1429	refresh	api	transport	GET	pageRequest(pid, null)		effect+interaction+subscription+timer	subscription	subscription						
+app-shell	modules/app-shell/ui/workspace-app.tsx	1430	refresh	apiIfChanged	transport	GET	pageRequest(pid, dataRef.current)		effect+interaction+subscription+timer	subscription	subscription						
+app-shell	modules/app-shell/ui/workspace-app.tsx	1750	mutate	api	transport	POST	"/api/command"		effect+interaction	write-or-command	write-or-command						
+app-shell	modules/app-shell/ui/workspace-app.tsx	1812	rollJournal	api	transport	POST	"/api/command"	journal.roll	effect+interaction+subscription+timer	subscription	subscription						
+app-shell	modules/app-shell/ui/workspace-app.tsx	1836	promise	api	transport	POST	"/api/command"	journal.roll	effect+subscription	subscription	subscription						
+app-shell	modules/app-shell/ui/workspace-app.tsx	1966	promise	api	transport	POST	"/api/command"		effect+subscription	subscription	subscription						
+app-shell	modules/app-shell/ui/workspace-app.tsx	2242	openPage	api	transport	GET	pageRequest(id, kept)		effect+interaction+subscription	subscription	subscription						
+app-shell	modules/app-shell/ui/workspace-app.tsx	2254	openPage	api	transport	GET	`/api/bootstrap?workspace=${p.page.workspace_id}`		effect+interaction+subscription	subscription	subscription						
+app-shell	modules/app-shell/ui/workspace-app.tsx	2664	line 2648	api	transport	GET	`/api/templates?workspace=${boot.workspace.id}`		effect	snapshot-or-embed	snapshot-or-embed						
+app-shell	modules/app-shell/ui/workspace-app.tsx	3584	line 3579	api	transport	GET	`/api/pages/${database.id}/file-fields`		interaction	interaction	interaction						
+app-shell	modules/app-shell/ui/workspace-app.tsx	3682	line 3678	api	transport	GET	`/api/pages/${hostId}`			helper	page-snapshot						
+app-shell	modules/app-shell/ui/workspace-app.tsx	3829	switchWorkspace	api	transport	GET	`/api/bootstrap?workspace=${id}`		effect+interaction+subscription	subscription	subscription						
+app-shell	modules/app-shell/ui/workspace-app.tsx	3979	line 3978	api	transport	POST	"/api/command"	page.moveCheck	interaction	write-or-command	write-or-command						
+app-shell	modules/app-shell/ui/workspace-app.tsx	5578	signOut	fetch	transport	POST	"/api/auth/logout"		interaction	write-or-command	write-or-command						
+app-shell	modules/app-shell/ui/workspace-app.tsx	6582	line 6580	fetch	transport	POST	"/api/auth/trial-end"		interaction	write-or-command	write-or-command						
+app-shell	modules/app-shell/ui/workspace-app.tsx	8158	line 8158	api	transport	POST	"/api/command"			write-or-command	write-or-command						
+app-shell	modules/app-shell/ui/workspace-app.tsx	8164	line 8164	api	transport	POST	"/api/command"	profile.updateNotes	interaction	write-or-command	write-or-command						
+app-shell	modules/app-shell/ui/workspace-app.tsx	8173	line 8172	api	transport	POST	"/api/command"	shortcuts.save	interaction	write-or-command	write-or-command						
+auth	modules/auth/app-sign-in.ts	56	line 55	fetch	transport	POST	"/api/auth/app-sign-in-report"			write-or-command	write-or-command						
+auth	modules/auth/ui/account-security.tsx	22	post	fetch	transport	POST	`/api/auth/${path}`		effect+interaction	write-or-command	write-or-command						
+auth	modules/auth/ui/activity-ping.tsx	26	line 25	fetch	transport	POST	"/api/activity"		effect	write-or-command	write-or-command						
+auth	modules/auth/ui/auth-screen.tsx	102	authRequest	fetch	transport	POST	`/api/auth/${path}`		interaction	write-or-command	write-or-command						
+auth	modules/auth/ui/dead-man-switch.tsx	43	load	api	transport	GET	"/api/deadman"		effect+interaction	effect-read	auth-or-grant						
+auth	modules/auth/ui/dead-man-switch.tsx	54	act	api	transport	POST	"/api/command"		interaction	write-or-command	write-or-command						
+auth	modules/auth/ui/delete-own-account.tsx	31	open	api	transport	POST	"/api/command"	account.deletePlan	interaction	write-or-command	write-or-command						
+auth	modules/auth/ui/delete-own-account.tsx	46	submit	fetch	transport	POST	"/api/auth/account-delete"		interaction	write-or-command	write-or-command						
+auth	modules/auth/ui/demo-start.tsx	18	start	fetch	transport	POST	"/api/auth/trial"		effect+interaction	write-or-command	write-or-command						
+auth	modules/auth/ui/e2ee-store.ts	90	loadIdentity	api	transport	GET	"/api/e2ee/identity"		effect+interaction	specialized	specialized						
+auth	modules/auth/ui/e2ee-store.ts	145	recover	api	transport	POST	"/api/command"	e2ee.identity.update	interaction	write-or-command	write-or-command						
+auth	modules/auth/ui/e2ee-store.ts	157	changePassphrase	api	transport	POST	"/api/command"	e2ee.identity.update	interaction	write-or-command	write-or-command						
+auth	modules/auth/ui/e2ee-store.ts	170	newRecoveryKey	api	transport	POST	"/api/command"	e2ee.identity.update	interaction	write-or-command	write-or-command						
+auth	modules/auth/ui/e2ee-store.ts	182	commit	api	transport	POST	"/api/command"	e2ee.identity.setup	interaction	write-or-command	write-or-command						
+auth	modules/auth/ui/e2ee-store.ts	189	resetIdentity	api	transport	POST	"/api/command"	e2ee.identity.reset	interaction	write-or-command	write-or-command						
+auth	modules/auth/ui/e2ee-store.ts	215	line 213	api	transport	GET	`/api/e2ee/spaces/${spaceId}`		effect+interaction+timer	subscription	subscription						
+auth	modules/auth/ui/e2ee-store.ts	248	rotateSpace	api	transport	POST	"/api/command"	e2ee.rotate	effect+interaction+timer	subscription	subscription						
+auth	modules/auth/ui/e2ee-store.ts	261	addMember	api	transport	POST	"/api/command"	e2ee.member.add	interaction	write-or-command	write-or-command						
+auth	modules/auth/ui/e2ee-store.ts	265	removeMember	api	transport	POST	"/api/command"	e2ee.member.remove	interaction	write-or-command	write-or-command						
+auth	modules/auth/ui/e2ee-store.ts	279	createEncryptedSpace	api	transport	POST	"/api/command"	space.create	interaction	write-or-command	write-or-command						
+auth	modules/auth/ui/e2ee-store.ts	376	sealEmergencyKeys	api	transport	POST	"/api/command"	emergency.keys	effect+interaction	write-or-command	write-or-command						
+auth	modules/auth/ui/e2ee-store.ts	386	line 384	api	transport	GET	"/api/emergency"		interaction	interaction	interaction						
+auth	modules/auth/ui/emergency-access.tsx	48	load	api	transport	GET	"/api/emergency"		effect+interaction	specialized	specialized						
+auth	modules/auth/ui/emergency-access.tsx	68	act	api	transport	POST	"/api/command"		interaction	write-or-command	write-or-command						
+auth	modules/auth/ui/emergency-access.tsx	291	line 290	api	transport	GET	`${base}/content`		effect	specialized	specialized						
+auth	modules/auth/ui/emergency-access.tsx	301	line 299	api	transport	GET	`${base}/keys`		effect	specialized	specialized						
+auth	modules/auth/ui/emergency-access.tsx	320	open	api	transport	GET	`${base}/pages/${page.id}`		interaction	interaction	interaction						
+auth	modules/auth/ui/emergency-access.tsx	329	open	api	transport	GET	`${base}/pages/${page.id}/log?after=${after}`		interaction	interaction	interaction						
+auth	modules/auth/ui/emergency-access.tsx	352	exportSpace	fetch	transport	GET	`${base}/export?space=${spaceId}`		interaction	specialized	specialized						
+auth	modules/auth/ui/integration-settings.tsx	150	load	api	transport	GET	"/api/tokens"		effect+interaction	effect-read	auth-or-grant						
+auth	modules/auth/ui/integration-settings.tsx	163	revoke	api	transport	POST	"/api/command"	token.revoke	interaction	write-or-command	write-or-command						
+auth	modules/auth/ui/integration-settings.tsx	238	line 234	api	transport	POST	"/api/command"	token.create	interaction	write-or-command	write-or-command						
+auth	modules/auth/ui/login.tsx	82	post	fetch	transport	POST	`/api/auth/${path}`		interaction	write-or-command	write-or-command						
+auth	modules/auth/ui/my-sessions.tsx	28	end	fetch	transport	POST	"/api/sessions/end"		interaction	write-or-command	write-or-command						
+auth	modules/auth/ui/my-sessions.tsx	43	load	api	transport	GET	"/api/sessions"		effect+interaction	effect-read	auth-or-grant						
+auth	modules/auth/ui/setup-restore.tsx	72	timer	fetch	transport	GET	ENDPOINT		timer	subscription	subscription						
+auth	modules/auth/ui/setup-restore.tsx	115	post	fetch	transport	POST	ENDPOINT		interaction	write-or-command	write-or-command						
+auth	modules/auth/ui/sign-in-methods.tsx	23	post	fetch	transport	POST	`/api/auth/${path}`		effect+interaction	write-or-command	write-or-command						
+auth	modules/auth/ui/two-factor.tsx	33	post	fetch	transport	POST	`/api/auth/${path}`		effect+interaction	write-or-command	write-or-command						
+auth	modules/auth/ui/two-factor.tsx	528	line 525	fetch	transport	POST	"/api/auth/logout"		interaction	write-or-command	write-or-command						
+auth	modules/auth/ui/unconfirmed-deletion-notice.tsx	47	line 44	api	transport	POST	"/api/command"	account.keepLink	interaction	write-or-command	write-or-command						
+calendar	modules/calendar/ui/caldav-profile.tsx	26	installProfile	api	transport	POST	"/api/calendar-profile"		interaction	write-or-command	write-or-command						
+calendar	modules/calendar/ui/caldav-profile.tsx	42	line 41	api	transport	GET	"/api/calendar-profile"		effect	effect-read	auth-or-grant						
+calendar	modules/calendar/ui/calendar-connections.tsx	25	load	api	transport	GET	"/api/calendar-sync/status"		effect+interaction+subscription	subscription	subscription						
+calendar	modules/calendar/ui/calendar-connections.tsx	42	act	api	transport	POST	path		interaction	write-or-command	write-or-command						
+calendar	modules/calendar/ui/calendar-subscribe.tsx	33	line 29	api	transport	GET	`/api/calendar-feed?page=${pageId}&view=${encodeURIComponent(viewId)}`		effect	effect-read	auth-or-grant						
+calendar	modules/calendar/ui/calendar-subscribe.tsx	44	act	api	transport	POST	"/api/command"		interaction	write-or-command	write-or-command						
+calendar	modules/calendar/ui/calendar-subscribe.tsx	126	run	api	transport	POST	"/api/command"		interaction	write-or-command	write-or-command						
+calendar	modules/calendar/ui/calendar-sync-dialog.tsx	45	load	api	transport	GET	"/api/calendar-sync/status"		effect+interaction+subscription	subscription	subscription						
+calendar	modules/calendar/ui/calendar-sync-dialog.tsx	70	line 67	api	transport	GET	`/api/calendar-sync/calendars?connection=${connectionId}`		effect	effect-read	stateful-feature						
+calendar	modules/calendar/ui/calendar-sync-dialog.tsx	113	connect	run	wrapper	wrapper	async () => { const saved = await api<{ id: string }>("/api/command", { action: "calendarSync.map", connectionId, pageId, viewId, calendarId, calendarName: calendars?.find((c) => c.id === calendarId)?.name || "", ...(mov		interaction	interaction	interaction						
+calendar	modules/calendar/ui/calendar-sync-dialog.tsx	115	line 114	api	transport	POST	"/api/command"	calendarSync.map	interaction	write-or-command	write-or-command						
+calendar	modules/calendar/ui/calendar-sync-dialog.tsx	124	line 114	api	transport	POST	"/api/calendar-sync/run"		interaction	write-or-command	write-or-command						
+calendar	modules/calendar/ui/calendar-sync-dialog.tsx	128	line 128	api	transport	POST	"/api/calendar-sync/run"		interaction	write-or-command	write-or-command						
+calendar	modules/calendar/ui/calendar-sync-dialog.tsx	128	syncNow	run	wrapper	wrapper	() => api("/api/calendar-sync/run", { id: m.id })		interaction	interaction	interaction						
+calendar	modules/calendar/ui/calendar-sync-dialog.tsx	129	line 129	api	transport	POST	"/api/command"	calendarSync.unmap	interaction	write-or-command	write-or-command						
+calendar	modules/calendar/ui/calendar-sync-dialog.tsx	129	stop	run	wrapper	wrapper	() => api("/api/command", { action: "calendarSync.unmap", id: m.id })		interaction	interaction	interaction						
+calendar	modules/calendar/ui/calendar-sync-dialog.tsx	142	connectExisting	run	wrapper	wrapper	async () => { const saved = await api<{ id: string }>("/api/command", { action: "calendarSync.map", connectionId: m.connectionId, pageId, viewId, calendarId: m.calendarId, calendarName: m.calendarName, move: true, }); aw		interaction	interaction	interaction						
+calendar	modules/calendar/ui/calendar-sync-dialog.tsx	144	line 143	api	transport	POST	"/api/command"	calendarSync.map	interaction	write-or-command	write-or-command						
+calendar	modules/calendar/ui/calendar-sync-dialog.tsx	153	line 143	api	transport	POST	"/api/calendar-sync/run"		interaction	write-or-command	write-or-command						
+calendar	modules/calendar/ui/calendar-wizard.tsx	138	line 136	api	transport	GET	"/api/calendar-sync/status"		effect	effect-read	stateful-feature						
+calendar	modules/calendar/ui/calendar-wizard.tsx	159	line 155	api	transport	GET	`/api/calendar-sync/calendars?connection=${connectionId}`		effect	effect-read	stateful-feature						
+calendar	modules/calendar/ui/calendar-wizard.tsx	202	close	api	transport	POST	"/api/command"	calendarSync.disconnect	interaction	write-or-command	write-or-command						
+calendar	modules/calendar/ui/calendar-wizard.tsx	213	testIcs	api	transport	POST	"/api/calendar-sync/ics-test"		interaction	write-or-command	write-or-command						
+calendar	modules/calendar/ui/calendar-wizard.tsx	230	connectCaldav	api	transport	POST	"/api/calendar-sync/caldav"		interaction	write-or-command	write-or-command						
+calendar	modules/calendar/ui/calendar-wizard.tsx	233	connectCaldav	api	transport	POST	"/api/command"	calendarSync.disconnect	interaction	write-or-command	write-or-command						
+calendar	modules/calendar/ui/calendar-wizard.tsx	267	submit	api	transport	POST	"/api/command"		interaction	write-or-command	write-or-command						
+calendar	modules/calendar/ui/calendar-wizard.tsx	291	submit	api	transport	POST	"/api/command"		interaction	write-or-command	write-or-command						
+calendar	modules/calendar/ui/calendar-wizard.tsx	302	submit	api	transport	POST	"/api/calendar-sync/run"		interaction	write-or-command	write-or-command						
+calendar	modules/calendar/ui/calendar-wizard.tsx	685	line 680	api	transport	GET	`/api/pages/${pageId}`		effect	effect-read	page-snapshot						
+calls	modules/calls/ui/call-button.tsx	31	load	api	transport	GET	`/api/calls/state?kind=page&id=${encodeURIComponent(pageId)}`		effect+subscription+timer	subscription	subscription						
+calls	modules/calls/ui/call-guests.tsx	40	load	api	transport	GET	`/api/calls/guest-link?call=${encodeURIComponent(callId)}`		effect+timer	subscription	subscription						
+calls	modules/calls/ui/call-guests.tsx	57	act	api	transport	POST	`/api/calls/${path}`		interaction	write-or-command	write-or-command						
+calls	modules/calls/ui/call-history-views.tsx	44	MeetingAttendance	usePanelQuery	hook	GET	["meeting-attendance", meetingId]			query	query	account,id,workspace,locale,resource	0	0	signal	0	none
+calls	modules/calls/ui/call-history-views.tsx	45	line 44	api	transport	GET	`/api/calls/attendance?meeting=${encodeURIComponent(meetingId)}`		query	query	query	account,id,workspace,locale,resource	0	0	signal	0	none
+calls	modules/calls/ui/call-history-views.tsx	110	CallLog	usePanelQuery	hook	GET	["call-log", workspaceId, channelId]			query	query	account,id,workspace,locale,resource	0	0	signal	0	none
+calls	modules/calls/ui/call-history-views.tsx	111	query	api	transport	GET	`/api/calls/call-log?workspace=${encodeURIComponent(workspaceId)}${channelId ? `&channel=${encodeURIComponent(channelId)}` : ""}`		query	query	query	account,id,workspace,locale,resource	0	0	signal	0	none
+calls	modules/calls/ui/call-history-views.tsx	151	count	api	transport	GET	`/api/calls/call-log?workspace=${encodeURIComponent(workspaceId)}`		effect+subscription	subscription	subscription						
+calls	modules/calls/ui/call-panel.tsx	645	line 642	fetch	transport	GET	`/api/chat/channel?id=${encodeURIComponent(conversation)}`		effect	effect-read	subscription-or-realtime						
+calls	modules/calls/ui/call-session.ts	211	next	api	transport	POST	`${base}/${path}`		interaction+subscription+timer	subscription	subscription						
+calls	modules/calls/ui/call-session.ts	639	join	api	transport	POST	`${base}/join`			write-or-command	write-or-command						
+calls	modules/calls/ui/call-session.ts	753	leave	api	transport	POST	`${base}/leave`			write-or-command	write-or-command						
+calls	modules/calls/ui/call-session.ts	988	line 985	api	transport	POST	`${base}/${path}`			write-or-command	write-or-command						
+calls	modules/calls/ui/call-store.ts	27	appCallToken	fetch	transport	POST	"/api/calls/app-token"		effect+interaction+subscription	subscription	subscription						
+calls	modules/calls/ui/waiting-room.tsx	66	silencedNow	api	transport	GET	"/api/chat/status"		effect	effect-read	subscription-or-realtime						
+calls	modules/calls/ui/waiting-room.tsx	119	loadMeeting	api	transport	GET	`/api/scheduling/waiting?id=${encodeURIComponent(meetingId)}`		effect+subscription+timer	subscription	subscription						
+calls	modules/calls/ui/waiting-room.tsx	127	decideMeetingGuest	api	transport	POST	"/api/command"	scheduling.guest		write-or-command	write-or-command						
+capture	modules/capture/ui/capture-target.tsx	21	line 17	api	transport	GET	`/api/capture?workspace=${workspaceId}`		effect	effect-read	stateful-feature						
+capture	modules/capture/ui/capture-target.tsx	34	rememberCaptureTarget	api	transport	POST	"/api/command"	capture.target	interaction	write-or-command	write-or-command						
+capture	modules/capture/ui/capture-target.tsx	102	line 100	run	wrapper	wrapper	async () => { await api("/api/command", { action: "capture.target", workspaceId, pageId }); setTargets({ ...targets, default: pageId }); }		interaction	interaction	interaction						
+capture	modules/capture/ui/capture-target.tsx	103	line 102	api	transport	POST	"/api/command"	capture.target	interaction	write-or-command	write-or-command						
+capture	modules/capture/ui/inbound-mail-settings.tsx	48	load	api	transport	GET	`/api/inbound-mail?workspace=${workspaceId}`		effect+interaction	effect-read	auth-or-grant						
+capture	modules/capture/ui/inbound-mail-settings.tsx	56	act	api	transport	POST	"/api/command"		interaction	write-or-command	write-or-command						
+capture	modules/capture/ui/inbox-sort.tsx	85	load	api	transport	GET	`/api/capture/sort?page=${pageId}`		effect+interaction	effect-read	stateful-feature						
+capture	modules/capture/ui/inbox-sort.tsx	114	line 110	api	transport	POST	"/api/ai/inbox/suggest"		effect	write-or-command	write-or-command						
+capture	modules/capture/ui/inbox-sort.tsx	159	run	api	transport	POST	"/api/command"		interaction	write-or-command	write-or-command						
+capture	modules/capture/ui/inbox-sort.tsx	544	save	api	transport	POST	"/api/command"	inbox.rules	interaction	write-or-command	write-or-command						
+capture	modules/capture/ui/quick-capture.tsx	294	line 292	streamAiFrom	wrapper	wrapper	"/api/ai/write"	improve		specialized	specialized						
+capture	modules/capture/ui/share-target.tsx	40	loadArticle	api	transport	POST	"/api/clip"		interaction	write-or-command	write-or-command						
+capture	modules/capture/ui/share-target.tsx	52	line 50	api	transport	GET	`/api/bootstrap${query}`		effect	specialized	specialized						
+capture	modules/capture/ui/share-target.tsx	96	line 91	api	transport	POST	"/api/command"	page.fromShare	interaction	write-or-command	write-or-command						
+capture	modules/capture/ui/start-capture.tsx	47	mutate	api	transport	POST	"/api/command"			write-or-command	write-or-command						
+chat	modules/chat/ui/call-conversation-chat.tsx	31	load	api	transport	GET	`/api/chat/messages?channel=${encodeURIComponent(channelId)}&limit=${SHOWN}`		effect+interaction+subscription	subscription	subscription						
+chat	modules/chat/ui/call-conversation-chat.tsx	54	submit	api	transport	POST	"/api/command"	chat.send	interaction	write-or-command	write-or-command						
+chat	modules/chat/ui/channel-settings.tsx	86	refresh	api	transport	GET	`/api/chat/channel?id=${channel.id}`		interaction	interaction	interaction						
+chat	modules/chat/ui/channel-settings.tsx	94	save	run	wrapper	wrapper	async () => { const answer = await api<Record<string, unknown>>("/api/command", body); await refresh(); return answer; }		interaction	interaction	interaction						
+chat	modules/chat/ui/channel-settings.tsx	95	line 94	api	transport	POST	"/api/command"		interaction	write-or-command	write-or-command						
+chat	modules/chat/ui/channel-settings.tsx	300	line 297	api	transport	POST	"/api/command"	chat.channel.delete	interaction	write-or-command	write-or-command						
+chat	modules/chat/ui/channel-settings.tsx	451	load	api	transport	GET	`/api/chat/people?channel=${channel.id}`		effect+interaction	effect-read	stateful-feature						
+chat	modules/chat/ui/channel-settings.tsx	486	line 483	api	transport	POST	"/api/command"	chat.channel.leave	interaction	write-or-command	write-or-command						
+chat	modules/chat/ui/chat-call.tsx	36	load	api	transport	GET	`/api/calls/state?kind=${kind}&id=${encodeURIComponent(channelId)}`		effect+subscription+timer	subscription	subscription						
+chat	modules/chat/ui/chat-call.tsx	82	startConversationCall	api	transport	POST	"/api/command"	chat.send	interaction	write-or-command	write-or-command						
+chat	modules/chat/ui/chat-conversation.tsx	64	line 56	api	transport	GET	`/api/chat/thread?message=${messageId}`		effect	effect-read	subscription-or-realtime						
+chat	modules/chat/ui/chat-conversation.tsx	197	markRead	api	transport	POST	"/api/command"	chat.read	effect+interaction+subscription+timer	subscription	subscription						
+chat	modules/chat/ui/chat-conversation.tsx	222	send	api	transport	POST	"/api/command"	chat.schedule	interaction+timer	subscription	subscription						
+chat	modules/chat/ui/chat-conversation.tsx	261	send	api	transport	POST	"/api/command"	chat.send	interaction+timer	subscription	subscription						
+chat	modules/chat/ui/chat-conversation.tsx	280	line 279	api	transport	POST	"/api/command"	chat.react		write-or-command	write-or-command						
+chat	modules/chat/ui/chat-conversation.tsx	290	line 288	api	transport	POST	"/api/command"	chat.edit		write-or-command	write-or-command						
+chat	modules/chat/ui/chat-conversation.tsx	303	line 300	api	transport	POST	"/api/command"	chat.delete		write-or-command	write-or-command						
+chat	modules/chat/ui/chat-conversation.tsx	312	line 311	api	transport	POST	"/api/command"	chat.toTask		write-or-command	write-or-command						
+chat	modules/chat/ui/chat-conversation.tsx	320	line 318	api	transport	POST	"/api/command"	chat.toPage		write-or-command	write-or-command						
+chat	modules/chat/ui/chat-conversation.tsx	327	line 326	api	transport	POST	"/api/command"	chat.pin		write-or-command	write-or-command						
+chat	modules/chat/ui/chat-conversation.tsx	346	loadScheduled	api	transport	GET	`/api/chat/scheduled?channel=${channelId}`		effect+interaction+timer	subscription	subscription						
+chat	modules/chat/ui/chat-conversation.tsx	353	setLevel	api	transport	POST	"/api/command"	chat.notify	interaction	write-or-command	write-or-command						
+chat	modules/chat/ui/chat-conversation.tsx	578	line 578	api	transport	POST	"/api/command"	chat.schedule.cancel	interaction	write-or-command	write-or-command						
+chat	modules/chat/ui/chat-dialogs.tsx	54	create	api	transport	POST	"/api/command"	chat.channel.create	interaction	write-or-command	write-or-command						
+chat	modules/chat/ui/chat-dialogs.tsx	151	open	api	transport	POST	"/api/command"	chat.dm.open	interaction	write-or-command	write-or-command						
+chat	modules/chat/ui/chat-dialogs.tsx	209	make	api	transport	POST	"/api/command"	chat.toTask	interaction	write-or-command	write-or-command						
+chat	modules/chat/ui/chat-dialogs.tsx	274	remind	api	transport	POST	"/api/command"	chat.remind	interaction	write-or-command	write-or-command						
+chat	modules/chat/ui/chat-dialogs.tsx	330	line 329	api	transport	GET	"/api/chat/status"		effect	effect-read	subscription-or-realtime						
+chat	modules/chat/ui/chat-dialogs.tsx	373	save	api	transport	POST	"/api/command"	chat.status	interaction	write-or-command	write-or-command						
+chat	modules/chat/ui/chat-dialogs.tsx	379	save	api	transport	POST	"/api/command"	chat.dnd	interaction	write-or-command	write-or-command						
+chat	modules/chat/ui/chat-dialogs.tsx	383	save	api	transport	POST	"/api/command"	chat.quiet	interaction	write-or-command	write-or-command						
+chat	modules/chat/ui/chat-store.ts	38	line 36	fetch	transport	GET	`/api/chat/channels?workspace=${encodeURIComponent(workspaceId)}`		interaction+timer	subscription	subscription						
+chat	modules/chat/ui/presence.tsx	56	load	fetch	transport	GET	`/api/chat/presence?workspace=${encodeURIComponent(workspaceId)}${active}`		effect+interaction+subscription+timer	specialized	specialized						
+chat	modules/chat/ui/typing.tsx	20	say	fetch	transport	POST	"/api/command"	chat.typing	effect	write-or-command	write-or-command						
+chat	modules/chat/ui/typing.tsx	52	line 48	fetch	transport	GET	`/api/chat/typing?channel=${encodeURIComponent(channelId)}`		effect	effect-read	subscription-or-realtime						
+chat	modules/chat/ui/use-conversation.ts	27	fetchPage	fetch	transport	GET	`/api/chat/messages?${new URLSearchParams({ channel: channelId, ...params })}`		effect+subscription	subscription	subscription						
+chat	modules/chat/ui/use-conversation.ts	118	load	api	transport	GET	`/api/chat/thread?message=${messageId}`		effect+subscription	subscription	subscription						
+comments	modules/comments/ui/comment-hub-reply.tsx	40	loadReplies	api	transport	GET	threadsUrl(pageId, undefined, thread.id)		interaction	interaction	interaction						
+comments	modules/comments/ui/comment-hub-reply.tsx	74	line 68	api	transport	POST	"/api/command"	thread.reply	interaction	write-or-command	write-or-command						
+comments	modules/comments/ui/comment-hub.tsx	55	load	api	transport	GET	threadsUrl(pageId)		effect+interaction	effect-read	subscription-or-realtime						
+comments	modules/comments/ui/inline-comments.tsx	191	refresh	fetch	transport	GET	threadsUrl(pageId, rowId, active)		effect+interaction	effect-read	subscription-or-realtime				signal		
+comments	modules/comments/ui/inline-comments.tsx	559	act	api	transport	POST	"/api/command"		interaction	write-or-command	write-or-command						
+contacts	modules/contacts/ui/contacts.tsx	79	downloadVCards	fetch	transport	POST	"/api/contacts"	vcard.export	interaction	write-or-command	write-or-command						
+contacts	modules/contacts/ui/contacts.tsx	229	load	api	transport	GET	`/api/contacts?view=status&page=${pageId}`		effect+interaction	effect-read	stateful-feature						
+contacts	modules/contacts/ui/contacts.tsx	244	sync	api	transport	POST	"/api/contacts"	ldap.sync	interaction	write-or-command	write-or-command						
+contacts	modules/contacts/ui/contacts.tsx	259	importFile	api	transport	POST	"/api/contacts"	vcard.import	interaction	write-or-command	write-or-command						
+contacts	modules/contacts/ui/contacts.tsx	388	line 386	api	transport	GET	`/api/contacts?view=units&page=${pageId}${depth ? `&parent=${encodeURIComponent(unit.dn)}` : ""}`		effect	effect-read	stateful-feature						
+contacts	modules/contacts/ui/contacts.tsx	463	line 462	api	transport	GET	`/api/contacts?view=units&page=${pageId}`		effect	effect-read	stateful-feature						
+contacts	modules/contacts/ui/contacts.tsx	479	timer	api	transport	GET	`/api/contacts?view=people&page=${pageId}&unit=${encodeURIComponent(unit.dn)}${query.trim() ? `&q=${encodeURIComponent(query.trim())}` : ""}`		timer	subscription	subscription						
+contacts	modules/contacts/ui/contacts.tsx	506	submit	api	transport	POST	"/api/contacts"	ldap.import	interaction	write-or-command	write-or-command						
+contacts	modules/contacts/ui/contacts.tsx	529	unsubscribe	api	transport	POST	"/api/contacts"	ldap.unsubscribe	interaction	write-or-command	write-or-command						
+contacts	modules/contacts/ui/contacts.tsx	678	run	api	transport	POST	"/api/contacts"		interaction	write-or-command	write-or-command						
+contacts	modules/contacts/ui/contacts.tsx	691	profile	api	transport	POST	"/api/contacts"	carddav.profile	interaction	write-or-command	write-or-command						
+database-model	modules/database-model/ui/collection-editor.tsx	135	timer	fetch	transport	GET	`/api/collections/preview?${new URLSearchParams({ workspace: boot.workspace.id, q: text, tz: zone() })}`		timer	subscription	subscription				signal		
+databases	modules/databases/record-context-client.ts	21	contextOf	load	wrapper	wrapper	`/api/pages/${pageId}/rows/${rowId}/context`		effect+interaction+query+timer	specialized	specialized						
+databases	modules/databases/record-context-client.ts	34	line 34	fetch	transport	GET	url		effect+interaction+query+timer	specialized	specialized						
+databases	modules/databases/ui/database-kind-picker.tsx	35	useDatabaseTemplates	usePanelQuery	hook	GET	["database-templates", workspaceId]			query	query	account,id,workspace,locale,resource	0	0	signal	0	none
+databases	modules/databases/ui/database-kind-picker.tsx	36	templates	api	transport	GET	`/api/templates?workspace=${workspaceId}`		query	query	query	account,id,workspace,locale,resource	0	0	signal	0	none
+databases	modules/databases/ui/database-sprints.tsx	401	SprintCharts	usePanelQuery	hook	GET	["sprint-charts", pageId, sprintId, version]			query	query	account,id,workspace,locale,resource	0	0	signal	0	none
+databases	modules/databases/ui/database-sprints.tsx	402	line 401	api	transport	GET	`/api/sprint-charts?page=${pageId}&sprint=${sprintId}`		query	query	query	account,id,workspace,locale,resource	0	0	signal	0	none
+databases	modules/databases/ui/feed-folds.ts	36	line 36	api	transport	POST	"/api/command"	database.feedFolds		write-or-command	write-or-command						
+databases	modules/databases/ui/linked-database.tsx	97	load	api	transport	GET	hostRow ? `/api/pages/${host}/rows/${hostRow}/linked/${block}` : `/api/pages/${host}/linked/${block}`		effect+interaction+subscription+timer	subscription	subscription						
+databases	modules/databases/ui/linked-database.tsx	143	mutate	api	transport	POST	"/api/command"	linked.command		write-or-command	write-or-command						
+databases	modules/databases/ui/page-to-record.tsx	168	line 167	api	transport	GET	`/api/pages/${pageId}/to-record`		effect	effect-read	stateful-feature						
+databases	modules/databases/ui/page-to-record.tsx	205	line 199	api	transport	POST	"/api/command"	page.toRecord	interaction	write-or-command	write-or-command						
+databases	modules/databases/ui/page-to-record.tsx	334	line 333	api	transport	POST	"/api/command"	pages.toRecordsPlan	effect	write-or-command	write-or-command						
+databases	modules/databases/ui/page-to-record.tsx	379	line 372	api	transport	POST	"/api/command"	pages.toRecords	interaction	write-or-command	write-or-command						
+databases	modules/databases/ui/record-git.tsx	13	RecordGit	usePanelQuery	hook	GET	["git-links", pageId, rowId]			query	query	account,id,workspace,locale,resource	0	0	signal	0	none
+databases	modules/databases/ui/record-git.tsx	14	line 13	api	transport	GET	`/api/git-links?page=${pageId}&row=${rowId}`		query	query	query	account,id,workspace,locale,resource	0	0	signal	0	none
+databases	modules/databases/ui/record-properties-fold.tsx	98	toggle	api	transport	POST	"/api/command"	database.collapseRecordProperties	interaction	write-or-command	write-or-command						
+databases	modules/databases/ui/record-to-page.tsx	43	line 42	api	transport	GET	`/api/pages/${pageId}/rows/${rowId}/to-page`		effect	effect-read	stateful-feature						
+databases	modules/databases/ui/record-to-page.tsx	70	line 65	api	transport	POST	"/api/command"	record.toPage	interaction	write-or-command	write-or-command						
+databases	modules/databases/ui/record-transfer.tsx	103	line 102	api	transport	GET	`/api/transfer-targets?page=${pageId}`		effect	effect-read	stateful-feature						
+databases	modules/databases/ui/related-record.tsx	119	reload	api	transport	GET	`/api/pages/${pageId}`		effect+interaction+timer	subscription	subscription						
+databases	modules/databases/ui/related-record.tsx	144	mutate	api	transport	POST	"/api/command"			write-or-command	write-or-command						
+databases	modules/databases/ui/row-document.tsx	108	refresh	api	transport	GET	`/api/pages/${pageId}/rows/${rowId}`		effect+interaction+subscription+timer	subscription	subscription						
+databases	modules/databases/ui/row-document.tsx	186	act	api	transport	POST	"/api/command"		interaction	write-or-command	write-or-command						
+databases	modules/databases/ui/row-window.ts	123	line 119	api	transport	GET	`/api/pages/${pageId}?rows=slim&rowsSince=${encodeURIComponent(before.cursor)}`		effect	specialized	specialized						
+databases	modules/databases/ui/row-window.ts	131	line 119	api	transport	GET	windowUrl(pageId, { all: true })		effect	specialized	specialized						
+databases	modules/databases/ui/row-window.ts	139	line 119	api	transport	GET	windowUrl(pageId, { view: want.viewId, query: want.query, offset, limit: Math.min(WINDOW_MAX, keep - offset) })		effect	specialized	specialized						
+databases	modules/databases/ui/row-window.ts	170	loadMore	api	transport	GET	windowUrl(pageId, { view: shown.viewId, query: shown.query, offset: loadedRef.current, limit: WINDOW_STEP })			helper	page-snapshot						
+databases	modules/databases/ui/row-window.ts	186	selectAll	api	transport	GET	windowUrl(pageId, { view: shown.viewId, query: shown.query, ids: true })			helper	page-snapshot						
+databases	modules/databases/ui/row-window.ts	197	line 191	api	transport	GET	windowUrl(pageId, { row: rowId })		effect	specialized	specialized						
+document-model	modules/document-model/ui/version-changes.tsx	40	VersionChanges	usePanelQuery	hook	GET	["version-changes", base, against, restored]			query	query	account,id,workspace,locale,resource	0	0	signal	0	none
+document-model	modules/document-model/ui/version-changes.tsx	41	comparison	api	transport	GET	`${base}${against ? `?against=${against}` : ""}`		query	query	query	account,id,workspace,locale,resource	0	0	signal	0	none
+document-model	modules/document-model/ui/version-changes.tsx	48	restore	api	transport	POST	"/api/command"	snapshot.restoreBlock		write-or-command	write-or-command						
+documents	modules/documents/copy-image.ts	21	copyImage	fetch	transport	GET	src		interaction	interaction	interaction						
+documents	modules/documents/typst-render.ts	24	line 23	fetch	transport	GET	`/typst/${name}`			service	service						
+documents	modules/documents/typst-render.ts	33	line 33	fetch	transport	GET	"/typst/compiler.wasm"			service	service						
+documents	modules/documents/typst-render.ts	37	line 37	fetch	transport	GET	"/typst/renderer.wasm"			service	service						
+documents	modules/documents/ui/citation-dialog.tsx	38	CitationDialog	usePanelQuery	hook	GET	["citations", workspaceId, revision, open]			query	query	account,id,workspace,locale,resource	0	0	signal	0	none
+documents	modules/documents/ui/citation-dialog.tsx	40	bibliography	api	transport	GET	`/api/citations?workspace=${workspaceId}`		query	query	query	account,id,workspace,locale,resource	0	0	signal	0	none
+documents	modules/documents/ui/citation-dialog.tsx	74	resolve	api	transport	POST	"/api/citations/doi"		interaction	write-or-command	write-or-command						
+documents	modules/documents/ui/citation-dialog.tsx	86	importText	api	transport	POST	"/api/command"	citation.import	interaction	write-or-command	write-or-command						
+documents	modules/documents/ui/content-manager.tsx	92	load	api	transport	GET	`/api/content?${params}`		effect+interaction	effect-read	stateful-feature						
+documents	modules/documents/ui/cover-library.tsx	61	line 56	fetch	transport	GET	`/api/image-library/search?${params}`		effect	effect-read	stateful-feature				signal		
+documents	modules/documents/ui/cover-library.tsx	88	choose	fetch	transport	POST	"/api/image-library/import"		interaction	write-or-command	write-or-command						
+documents	modules/documents/ui/cover-library.tsx	112	random	fetch	transport	GET	`/api/image-library/random?${params}`		interaction	interaction	interaction						
+documents	modules/documents/ui/cover-picker.tsx	50	libraryEnabled	fetch	transport	GET	"/api/image-library/status"		effect	effect-read	stateful-feature						
+documents	modules/documents/ui/cover-picker.tsx	143	line 140	fetch	transport	GET	`/api/media?${new URLSearchParams({ workspace: page.workspace_id, page: page.id, kind: "image", offset: String(offset) })}`		effect	effect-read	stateful-feature				signal		
+documents	modules/documents/ui/cover-picker.tsx	232	startDrawing	fetch	transport	GET	chosenItem.url		interaction	interaction	interaction						
+documents	modules/documents/ui/library-home.tsx	209	line 207	fetch	transport	GET	`/api/library?${new URLSearchParams({ workspace: workspaceId })}`		effect	effect-read	stateful-feature				signal		
+documents	modules/documents/ui/library-home.tsx	353	timer	fetch	transport	GET	`/api/library/search?${new URLSearchParams({ workspace: workspaceId, q: query, tz: Intl.DateTimeFormat().resolvedOptions().timeZone })}`		timer	subscription	subscription				signal		
+documents	modules/documents/ui/library-view.tsx	430	line 427	fetch	transport	GET	`/api/pages/${key}`		effect	snapshot-or-embed	snapshot-or-embed				signal		
+documents	modules/documents/ui/library-view.tsx	649	timer	fetch	transport	GET	`/api/search?${new URLSearchParams({ workspace: workspaceId, q: query.trim(), space: spaceId, days: "0" })}`		timer	subscription	subscription				signal		
+documents	modules/documents/ui/link-preview.tsx	131	line 100	api	transport	GET	`/api/contacts?view=card&page=${location.pageId}&row=${location.rowId}`		timer	subscription	subscription						
+documents	modules/documents/ui/link-preview.tsx	146	withBlock	api	transport	GET	`/api/pages/${location.pageId}/blocks/${encodeURIComponent(location.blockId)}${location.rowId ? `?row=${location.rowId}` : ""}`		timer	subscription	subscription						
+documents	modules/documents/ui/link-preview.tsx	166	line 100	api	transport	GET	`/api/pages/${location.pageId}/preview`		timer	subscription	subscription						
+documents	modules/documents/ui/markdown-source.tsx	62	load	api	transport	POST	"/api/command"	document.markdown	effect+interaction	write-or-command	write-or-command						
+documents	modules/documents/ui/markdown-source.tsx	100	apply	api	transport	POST	"/api/command"		interaction	write-or-command	write-or-command						
+documents	modules/documents/ui/markdown-source.tsx	108	apply	api	transport	POST	"/api/command"		interaction	write-or-command	write-or-command						
+documents	modules/documents/ui/move-page-dialog.tsx	91	line 87	api	transport	GET	`/api/bootstrap?workspace=${workspaceId}`		effect	snapshot-or-embed	snapshot-or-embed						
+documents	modules/documents/ui/move-page-dialog.tsx	139	line 134	api	transport	GET	`/api/pages/${parentDatabase.id}`		effect	snapshot-or-embed	snapshot-or-embed						
+documents	modules/documents/ui/move-page-dialog.tsx	171	submit	api	transport	POST	"/api/command"	page.moveCheck	interaction	write-or-command	write-or-command						
+documents	modules/documents/ui/page-blocks-view.tsx	86	load	api	transport	GET	`/api/page-list?${new URLSearchParams({ page: pageId, kind, config })}`		timer	subscription	subscription						
+documents	modules/documents/ui/page-embed-view.tsx	84	fetchEmbed	api	transport	GET	`/api/page-embed?${query}`		effect+interaction	snapshot-or-embed	snapshot-or-embed						
+documents	modules/documents/ui/page-embed-view.tsx	87	fetchEmbed	fetch	transport	GET	`/api/share/${encodeURIComponent(shareToken)}?pageId=${encodeURIComponent(source)}`		effect+interaction	effect-read	page-snapshot						
+documents	modules/documents/ui/page-graph.tsx	126	line 124	api	transport	GET	`/api/graph?workspace=${workspaceId}&days=${days}`		effect	effect-read	stateful-feature						
+documents	modules/documents/ui/page-properties.tsx	234	toggle	api	transport	POST	"/api/command"	page.collapseProperties	interaction	write-or-command	write-or-command						
+documents	modules/documents/ui/query-block-view.tsx	91	load	api	transport	GET	`/api/query-block?${new URLSearchParams({ page: pageId, config: configText, tz: zone(), today: localToday(), limit: String(limit) })}`		interaction+timer	subscription	subscription						
+documents	modules/documents/ui/query-block-view.tsx	139	tick	api	transport	POST	"/api/command"	task.update	interaction	write-or-command	write-or-command						
+documents	modules/documents/ui/query-block-view.tsx	140	tick	api	transport	POST	"/api/home/action"	task.complete	interaction	write-or-command	write-or-command						
+documents	modules/documents/ui/query-block-view.tsx	425	line 423	api	transport	GET	`/api/query-block/options?${new URLSearchParams({ page: pageId })}`		effect	effect-read	stateful-feature						
+documents	modules/documents/ui/read-only-document.tsx	232	line 221	fetch	transport	GET	`/api/share/${shareToken}/ink?page=${encodeURIComponent(page)}&block=${block}&height=${height}&paper=${encodeURIComponent(element.dataset.inkPaper || "")}`		effect	effect-read	page-snapshot						
+documents	modules/documents/ui/read-only-document.tsx	238	line 221	fetch	transport	GET	`/api/pages/${pageId}/ink?surface=${block}${rowId ? `&row=${encodeURIComponent(rowId)}` : ""}`		effect	effect-read	page-snapshot						
+documents	modules/documents/ui/related-pages.tsx	47	RelatedPages	usePanelQuery	hook	GET	["related", pageId, rowId]			query	query	account,id,workspace,locale,resource	0	0	signal	0	none
+documents	modules/documents/ui/related-pages.tsx	52	own	fetch	transport	GET	`/api/related?${params}`		query	query	query	account,id,workspace,locale,resource	0	0	signal	0	none
+documents	modules/documents/ui/related-pages.tsx	79	toggle	api	transport	POST	"/api/command"	database.collapseRelated	interaction	write-or-command	write-or-command						
+documents	modules/documents/ui/related-pages.tsx	164	DuplicateHint	usePanelQuery	hook	GET	["duplicate", workspaceId, text, databaseId, excludePageId, excludeRowId]			query	query	account,id,workspace,locale,resource	0	0	signal	0	none
+documents	modules/documents/ui/related-pages.tsx	175	line 166	fetch	transport	GET	`/api/related?${params}`		query	query	query	account,id,workspace,locale,resource	0	0	signal	0	none
+documents	modules/documents/ui/space-protection.tsx	27	load	api	transport	POST	"/api/command"	protection.status	effect+interaction	write-or-command	write-or-command						
+documents	modules/documents/ui/space-protection.tsx	54	save	api	transport	POST	"/api/command"	protection.set	interaction	write-or-command	write-or-command						
+documents	modules/documents/ui/subspace-overview.tsx	331	Cards	usePanelQuery	hook	GET	["space-cards", space.id, wanted, pagesKey]			query	query	account,id,workspace,locale,resource	0	0	signal	0	none
+documents	modules/documents/ui/subspace-overview.tsx	333	line 333	api	transport	GET	`/api/space-cards?${new URLSearchParams({ space: space.id, properties: wanted })}`		query	query	query	account,id,workspace,locale,resource	0	0	signal	0	none
+documents	modules/documents/ui/synced-block.tsx	49	load	fetch	transport	GET	`/api/pages/${pageId}`		effect	specialized	specialized						
+documents	modules/documents/ui/tag-view.tsx	74	line 71	api	transport	GET	`${path}?workspace=${boot.workspace.id}${selected && sameName ? "&sameName=1" : ""}`		effect	effect-read	stateful-feature						
+documents	modules/documents/ui/trash-view.tsx	87	openEmpty	api	transport	GET	`/api/trash/summary?workspace=${boot.workspace.id}`		interaction	interaction	interaction						
+documents	modules/documents/ui/trash-view.tsx	285	load	api	transport	GET	`/api/trash/rows?workspace=${workspaceId}`		effect+interaction	effect-read	stateful-feature						
+documents	modules/documents/ui/trash-view.tsx	370	load	api	transport	GET	`/api/trash/files?workspace=${workspaceId}`		effect+interaction	effect-read	stateful-feature						
+documents	modules/documents/ui/unlinked-mentions.tsx	34	own	api	transport	GET	rowId ? `/api/pages/${pageId}/rows/${rowId}/unlinked` : `/api/pages/${pageId}/unlinked`		effect+interaction	effect-read	stateful-feature						
+documents	modules/documents/ui/unlinked-mentions.tsx	73	line 70	api	transport	POST	"/api/command"	mention.link	interaction	write-or-command	write-or-command						
+documents	modules/documents/ui/unsent-rescue.ts	78	rescueStore	api	transport	POST	"/api/command"		effect	write-or-command	write-or-command						
+drawio	modules/drawio/drawio-offline.ts	26	warmDrawio	fetch	transport	GET	`${base}${DRAWIO_OFFLINE_LIST}`			specialized	specialized						
+drawio	modules/drawio/drawio-offline.ts	33	warmDrawio	fetch	transport	GET	`${base}${file}`			specialized	specialized						
+editor-kit	modules/editor-kit/collaboration-cursors.ts	289	send	fetch	transport	POST	"/api/presence"		timer	specialized	specialized				signal		
+editor-kit	modules/editor-kit/collaboration-cursors.ts	348	leave	fetch	transport	POST	"/api/presence"		subscription	specialized	specialized						
+editor-kit	modules/editor-kit/ticket-ref-plugin.ts	43	line 43	fetch	transport	GET	`/api/ticket-refs?page=${id}`			service	service						
+editor-kit	modules/editor-kit/ticket-ref-plugin.ts	55	resolve	fetch	transport	GET	`/api/ticket-ref?page=${pageId}&key=${encodeURIComponent(ticket)}`			service	service						
+editor-kit	modules/editor-kit/ui/comment-composer.tsx	440	timer	fetch	transport	GET	`/api/embed?url=${encodeURIComponent(url)}`		timer	subscription	subscription						
+editor-kit	modules/editor-kit/ui/comment-composer.tsx	501	load	fetch	transport	GET	`${path}?${query}`		timer	subscription	subscription				signal		
+editor-kit	modules/editor-kit/ui/comment-composer.tsx	508	timer	load	wrapper	wrapper	"/api/threads/mentions"		timer	subscription	subscription						
+editor-kit	modules/editor-kit/ui/comment-composer.tsx	509	timer	load	wrapper	wrapper	"/api/threads/pages"		timer	subscription	subscription						
+editor-kit	modules/editor-kit/ui/issue-links-store.tsx	49	load	fetch	transport	POST	"/api/issue-sync/preview"		timer	subscription	subscription						
+editor-kit	modules/editor-kit/ui/marketplace.tsx	223	line 220	fetch	transport	GET	`/api/marketplace/draft?${query}`		effect	effect-read	stateful-feature						
+editor-kit	modules/editor-kit/ui/marketplace.tsx	276	build	fetch	transport	POST	"/api/marketplace/package"		interaction	write-or-command	write-or-command						
+editor-kit	modules/editor-kit/ui/marketplace.tsx	772	line 767	fetch	transport	POST	"/api/marketplace/import"		effect	write-or-command	write-or-command						
+editor-kit	modules/editor-kit/ui/marketplace.tsx	809	importNow	fetch	transport	POST	"/api/marketplace/import"		interaction	write-or-command	write-or-command						
+editor-kit	modules/editor-kit/ui/mention-picker.tsx	68	linkJournalDay	api	transport	POST	"/api/command"	journal.link	interaction	write-or-command	write-or-command						
+editor-kit	modules/editor-kit/ui/mention-picker.tsx	339	timer	api	transport	GET	`/api/search?workspace=${workspaceId}&kind=row&q=${encodeURIComponent(term)}`		timer	subscription	subscription						
+editor-kit	modules/editor-kit/ui/mention-picker.tsx	374	timer	api	transport	GET	`/api/media?${new URLSearchParams({ workspace: workspaceId, q: term })}`		timer	subscription	subscription						
+editor-kit	modules/editor-kit/ui/metric-view.ts	104	refresh	fetch	transport	GET	`/api/dashboard-metric?${params}`		interaction+subscription+timer	subscription	subscription						
+editor-kit	modules/editor-kit/ui/metric-view.ts	127	renderSettings	fetch	transport	GET	`/api/dashboard-sources?page=${options.pageId}`		interaction+subscription	subscription	subscription						
+editor-kit	modules/editor-kit/ui/page-link-icons-store.tsx	68	load	fetch	transport	GET	`/api/link-targets?ids=${encodeURIComponent(keys.join(","))}`		timer	subscription	subscription						
+editor-kit	modules/editor-kit/ui/plugin-block.ts	43	pagePlugins	fetch	transport	GET	`/api/plugins?page=${encodeURIComponent(pageId)}`		effect+interaction	specialized	specialized						
+editor-kit	modules/editor-kit/ui/plugin-block.ts	52	sharedPlugin	fetch	transport	GET	`/api/share/${encodeURIComponent(token)}/plugins/${encodeURIComponent(pluginId)}`		effect+interaction	specialized	specialized						
+editor-kit	modules/editor-kit/ui/plugin-block.ts	191	line 141	fetch	transport	GET	`/api/plugins/${encodeURIComponent(plugin.id)}/query?${params}`		effect+interaction	specialized	specialized						
+editor-kit	modules/editor-kit/ui/workflow-button.ts	35	request	fetch	transport	POST	url		effect+interaction	write-or-command	write-or-command						
+editor-kit	modules/editor-kit/ui/workflow-button.ts	66	configure	request	wrapper	wrapper	`/api/workflows?workspaceId=${encodeURIComponent(workspaceId)}`		effect+interaction	helper	event-command						
+editor-kit	modules/editor-kit/ui/workflow-button.ts	89	show	request	wrapper	wrapper	`/api/workflows/${options.workflow}/start${options.hostPageId ? `?host=${options.hostPageId}` : ""}`		effect+interaction	helper	event-command						
+editor-kit	modules/editor-kit/ui/workflow-button.ts	129	line 115	request	wrapper	wrapper	"/api/command"	workflow.run	effect+interaction	helper	event-command						
+feature-modules	modules/feature-modules/ui/feature-assistant.tsx	244	line 242	fetch	transport	GET	"/api/admin"		effect	effect-read	stateful-feature						
+feature-modules	modules/feature-modules/ui/feature-suggest-client.ts	9	suggestFeaturesAi	fetch	transport	POST	"/api/ai/features"			write-or-command	write-or-command				signal		
+feature-modules	modules/feature-modules/ui/hidden-feature-hint-body.tsx	36	line 36	api	transport	POST	"/api/command"		interaction	write-or-command	write-or-command						
+files	modules/files/file-page-uploads.ts	140	line 139	sendWithProgress	wrapper	wrapper	"/api/upload"			specialized	specialized						
+files	modules/files/ui/clip-client.ts	10	registerClip	fetch	transport	POST	"/api/clips/register"			write-or-command	write-or-command						
+files	modules/files/ui/clip-player.tsx	28	load	fetch	transport	GET	`/api/clips/${encodeURIComponent(fileId)}`		effect+timer	subscription	subscription						
+files	modules/files/ui/import-client.ts	87	waitForJob	fetch	transport	GET	`/api/import/source/job?id=${encodeURIComponent(job)}`		effect+interaction	specialized	specialized						
+files	modules/files/ui/media-duplicates.tsx	59	line 57	fetch	transport	GET	`/api/media/duplicates?${new URLSearchParams({ workspace: workspaceId, kind, q: query })}`		timer	subscription	subscription				signal		
+files	modules/files/ui/media-library.tsx	221	load	fetch	transport	GET	`/api/media?${new URLSearchParams({ workspace: workspaceId, kind, usage: usage === "duplicates" ? "all" : usage, // Files uploaded into chat conversations (#951) as well. chat: "1", q: query, offset: String(offset), })}`		interaction+timer	specialized	specialized						
+files	modules/files/ui/media-picker.tsx	65	load	fetch	transport	GET	`/api/media?${new URLSearchParams({ workspace: workspaceId, kind, q: query, offset: String(offset) })}`		interaction+timer	subscription	subscription				signal		
+files	modules/files/ui/media-picker.tsx	96	choose	api	transport	POST	"/api/command"	media.use	interaction	write-or-command	write-or-command						
+files	modules/files/ui/sheet-as-database.ts	16	sheetAsDatabase	api	transport	POST	`${src}/sheet`		interaction	write-or-command	write-or-command						
+forms	modules/forms/ui/form-client.tsx	86	send	fetch	transport	POST	formApiPath(token)		interaction	write-or-command	write-or-command						
+forms	modules/forms/ui/form-client.tsx	91	send	api	transport	POST	formApiPath(token)		interaction	write-or-command	write-or-command						
+forms	modules/forms/ui/form-draft.tsx	25	line 22	fetch	transport	GET	formApiPath(token)		effect	specialized	specialized						
+forms	modules/forms/ui/form-draft.tsx	43	save	fetch	transport	PUT	formApiPath(token)			write-or-command	write-or-command						
+forms	modules/forms/ui/form-proof.tsx	73	line 72	fetch	transport	GET	formApiPath(token, "/challenge")		effect+timer	subscription	subscription						
+forms	modules/forms/ui/form-suggest-input.tsx	222	line 221	fetch	transport	GET	`${formApiPath(token, "/suggestions")}?${new URLSearchParams({ field: fieldId, q: query })}`			helper	public-session						
+forms	modules/forms/ui/ticket-client.tsx	64	line 58	fetch	transport	POST	`/api/tickets/${token}`		interaction	write-or-command	write-or-command						
+forms	modules/forms/ui/ticket-thread.tsx	34	own	api	transport	GET	`/api/ticket-thread?page=${pageId}&row=${rowId}`		effect+timer	subscription	subscription						
+forms	modules/forms/ui/ticket-thread.tsx	96	line 91	api	transport	POST	"/api/command"	ticket.reply	interaction	write-or-command	write-or-command						
+home	modules/home/ui/dashboard-view.tsx	122	save	api	transport	POST	"/api/command"	dashboard.save	interaction	write-or-command	write-or-command						
+home	modules/home/ui/dashboard-view.tsx	476	load	api	transport	GET	`/api/pages/${tile.source}`		effect+interaction	snapshot-or-embed	snapshot-or-embed						
+home	modules/home/ui/dashboard-view.tsx	507	line 506	api	transport	POST	"/api/command"			write-or-command	write-or-command						
+home	modules/home/ui/home-editor.tsx	331	save	api	transport	POST	"/api/command"	home.save	interaction	write-or-command	write-or-command						
+home	modules/home/ui/home-editor.tsx	341	reset	api	transport	POST	"/api/command"	home.reset	interaction	write-or-command	write-or-command						
+home	modules/home/ui/home-editor.tsx	352	makeTeamDefault	api	transport	POST	"/api/command"	home.default	interaction	write-or-command	write-or-command						
+home	modules/home/ui/home-editor.tsx	599	line 594	api	transport	GET	`/api/home/options?${new URLSearchParams({ workspace: workspaceId, kind, ...(pageId ? { page: pageId } : {}) })}`		effect	effect-read	stateful-feature						
+home	modules/home/ui/home.tsx	75	timer	api	transport	POST	"/api/home/data"		timer	subscription	subscription						
+home	modules/home/ui/home.tsx	113	action	api	transport	POST	"/api/home/action"			write-or-command	write-or-command						
+home	modules/home/ui/home.tsx	126	saveNote	api	transport	POST	"/api/command"	home.note		write-or-command	write-or-command						
+home	modules/home/ui/home.tsx	139	saveConfig	api	transport	POST	"/api/command"	home.config		write-or-command	write-or-command						
+home	modules/home/ui/widgets.tsx	1323	timer	api	transport	GET	`/api/home/options?${new URLSearchParams({ workspace: workspaceId, kind: "time", q })}`		timer	subscription	subscription						
+i18n	modules/i18n/catalog-parts-client.ts	35	fetchPart	fetch	transport	GET	url			service	service				signal		
+import-export	modules/import-export/git-transport.ts	32	prepareRepo	fetch	transport	GET	{ ...options, remote: "origin", ref: target.branch, singleBranch: true, tags: false }			specialized	specialized						
+import-export	modules/import-export/importers/bookstack-api.ts	224	file	fetchOne	wrapper	wrapper	`${base}/api/image-gallery/url/data?url=${encodeURIComponent(url.href)}`			specialized	specialized						
+import-export	modules/import-export/ui/export-download.ts	13	fetchExport	fetch	transport	GET	url		interaction	specialized	specialized						
+import-export	modules/import-export/ui/import-bookstack.tsx	62	post	fetch	transport	POST	"/api/import/bookstack"		interaction	specialized	specialized						
+import-export	modules/import-export/ui/import-wizard.tsx	390	post	fetch	transport	POST	`/api/import/${path}`		interaction	specialized	specialized						
+import-export	modules/import-export/ui/import-wizard.tsx	549	run	fetch	transport	POST	"/api/import/sheet-database"		interaction	specialized	specialized						
+import-export	modules/import-export/ui/import-wizard.tsx	569	run	fetch	transport	POST	"/api/import/tracker"		interaction	specialized	specialized						
+import-export	modules/import-export/ui/markdown-export-settings.tsx	81	open	api	transport	GET	"/api/admin/export-pages"		interaction	specialized	specialized						
+import-export	modules/import-export/ui/markdown-export-settings.tsx	163	line 159	api	transport	POST	"/api/admin/markdown-export"		interaction	specialized	specialized						
+import-export	modules/import-export/ui/markdown-records-import.tsx	21	send	fetch	transport	POST	`/api/pages/${pageId}/import-markdown`		effect+interaction	specialized	specialized						
+import-export	modules/import-export/ui/page-export.tsx	59	markdown	fetch	transport	POST	"/api/markdown-export"		interaction	specialized	specialized						
+import-export	modules/import-export/ui/record-export.tsx	21	downloadMarkdown	fetch	transport	POST	"/api/markdown-export"			specialized	specialized						
+import-export	modules/import-export/ui/sheet-records-import.tsx	34	readSheet	fetch	transport	POST	`/api/pages/${pageId}/import-sheet`		effect+interaction	specialized	specialized						
+import-export	modules/import-export/ui/sheet-records-import.tsx	181	sendSheet	fetch	transport	POST	"/api/import/sheet-database"		effect+interaction	specialized	specialized						
+import-export	modules/import-export/ui/sheet-to-table.tsx	113	line 110	api	transport	GET	`${src}/sheet?sheet=0`		effect	specialized	specialized						
+import-export	modules/import-export/ui/sheet-to-table.tsx	129	convert	api	transport	POST	`${src}/sheet`		interaction	specialized	specialized						
+import-export	modules/import-export/ui/space-export.tsx	44	download	fetch	transport	POST	"/api/markdown-export"		interaction	specialized	specialized						
+import-export	modules/import-export/ui/space-git-export.tsx	54	line 52	api	transport	GET	`/api/spaces/${spaceId}/git-export`		effect	specialized	specialized						
+import-export	modules/import-export/ui/space-git-export.tsx	74	line 73	api	transport	POST	"/api/command"	space.gitExport	interaction	specialized	specialized						
+import-export	modules/import-export/ui/space-git-export.tsx	161	line 161	api	transport	POST	`/api/spaces/${spaceId}/git-export/run`		interaction	specialized	specialized						
+import-export	modules/import-export/ui/space-git-export.tsx	168	line 168	api	transport	POST	"/api/command"	space.gitExport	interaction	specialized	specialized						
+issues	modules/issues/ui/git-settings.tsx	38	load	api	transport	GET	`/api/git-config?page=${pageId}`		effect+interaction	effect-read	stateful-feature						
+issues	modules/issues/ui/issue-sync-database.tsx	81	load	api	transport	GET	`/api/issue-sync?page=${page.id}`		effect+interaction	effect-read	stateful-feature						
+issues	modules/issues/ui/issue-sync-database.tsx	283	line 283	api	transport	POST	"/api/issue-sync"		interaction	write-or-command	write-or-command						
+issues	modules/issues/ui/issue-sync-database.tsx	288	line 288	api	transport	POST	"/api/command"	issueSync.unmap	interaction	write-or-command	write-or-command						
+issues	modules/issues/ui/issue-sync-database.tsx	297	line 297	api	transport	POST	"/api/command"	issueSync.map	interaction	write-or-command	write-or-command						
+issues	modules/issues/ui/issue-sync-database.tsx	314	line 314	api	transport	GET	`/api/issue-sync?page=${pageId}&row=${rowId}`		effect	effect-read	stateful-feature						
+issues	modules/issues/ui/issue-sync-settings.tsx	59	load	api	transport	GET	`/api/issue-sync?workspace=${workspaceId}`		effect+interaction	effect-read	stateful-feature						
+issues	modules/issues/ui/issue-sync-settings.tsx	89	line 87	api	transport	POST	"/api/issue-sync"		interaction	write-or-command	write-or-command						
+issues	modules/issues/ui/issue-sync-settings.tsx	94	line 93	api	transport	POST	"/api/command"	issueSync.connect	interaction	write-or-command	write-or-command						
+issues	modules/issues/ui/issue-sync-settings.tsx	102	line 101	api	transport	POST	"/api/command"	issueSync.disconnect	interaction	write-or-command	write-or-command						
+journal	modules/journal/ui/journal-ai-summary.tsx	65	run	streamAiFrom	wrapper	wrapper	"/api/ai/journal-summary"		effect+interaction	specialized	specialized						
+journal	modules/journal/ui/journal-ai-summary.tsx	105	save	api	transport	POST	"/api/command"	journal.aiSummary	interaction	write-or-command	write-or-command						
+journal	modules/journal/ui/journal-completed.tsx	44	JournalCompleted	usePanelQuery	hook	GET	["journal-completed", journalId, pageId, zone, filter]			query	query	account,id,workspace,locale,resource	0	0	signal	0	none
+journal	modules/journal/ui/journal-completed.tsx	47	line 44	api	transport	GET	`/api/journals/${pageId}/completed?${params}`		query	query	query	account,id,workspace,locale,resource	0	0	signal	0	none
+journal	modules/journal/ui/journal-completed.tsx	50	JournalCompleted	useMutation	hook	mutation	{ scope: { id: JSON.stringify(["journal.completedMine", session?.accountId, journalId]) }, mutationFn: (mine: boolean) => { if (!session) throw new Error("Session ended"); session.signal.throwIfAborted(); return api("/ap			mutation	mutation	scope:journal.completedMine,accountId,journalId	0	0	signal	0	none
+journal	modules/journal/ui/journal-completed.tsx	55	line 52	api	transport	POST	"/api/command"	journal.completedMine	mutation	mutation	mutation	scope:journal.completedMine,accountId,journalId	0	0	signal	0	none
+journal	modules/journal/ui/journal-day-bar.tsx	42	JournalDayBar	usePanelQuery	hook	GET	["journal-events", pageId, zone, options.events]			query	query	account,id,workspace,locale,resource	0	0	signal	0	none
+journal	modules/journal/ui/journal-day-bar.tsx	44	line 44	api	transport	GET	`/api/journals/${pageId}/events?zone=${encodeURIComponent(zone)}`		query	query	query	account,id,workspace,locale,resource	0	0	signal	0	none
+journal	modules/journal/ui/journal-day-bar.tsx	58	save	api	transport	POST	"/api/command"	journal.entry	interaction	write-or-command	write-or-command						
+journal	modules/journal/ui/journal-days-settings.tsx	58	find	api	transport	GET	`/api/journals/${pageId}/empty?today=${localDay()}&zone=${encodeURIComponent(localZone())}`		interaction	interaction	interaction						
+journal	modules/journal/ui/journal-days-settings.tsx	70	remove	api	transport	POST	"/api/command"	journal.removeEmpty	interaction	write-or-command	write-or-command						
+journal	modules/journal/ui/journal-parts.tsx	202	openSaved	api	transport	GET	`/api/templates?workspace=${workspaceId}`		interaction	interaction	interaction						
+journal	modules/journal/ui/journal-parts.tsx	219	line 216	api	transport	GET	`/api/journals/${pageId}/event-sources`		effect	effect-read	stateful-feature						
+journal	modules/journal/ui/journal-parts.tsx	250	save	api	transport	POST	"/api/command"	journal.settings	interaction	write-or-command	write-or-command						
+journal	modules/journal/ui/journal-parts.tsx	338	lock	api	transport	POST	"/api/command"	journal.lock	interaction	write-or-command	write-or-command						
+journal	modules/journal/ui/journal-parts.tsx	1032	summarize	api	transport	POST	"/api/command"	journal.summary	interaction	write-or-command	write-or-command						
+journal	modules/journal/ui/journal-parts.tsx	1053	line 1050	api	transport	GET	`/api/journals/${pageId}/review?from=${range.from}&to=${range.to}`		effect	effect-read	stateful-feature						
+journal	modules/journal/ui/journal-view.tsx	306	line 304	api	transport	POST	"/api/command"	journal.relock	interaction	write-or-command	write-or-command						
+journal	modules/journal/ui/journal-view.tsx	393	line 389	api	transport	POST	"/api/command"	page.restore	interaction	write-or-command	write-or-command						
+journal	modules/journal/ui/meeting-note-button.tsx	42	create	api	transport	POST	"/api/command"	meeting.note	interaction	write-or-command	write-or-command						
+marketplace	modules/marketplace/ui/plugin-settings.tsx	49	load	api	transport	GET	`/api/plugins?workspace=${workspaceId}`		effect+interaction	effect-read	stateful-feature						
+marketplace	modules/marketplace/ui/plugin-settings.tsx	58	act	api	transport	POST	"/api/command"		interaction	write-or-command	write-or-command						
+marketplace	modules/marketplace/ui/plugin-settings.tsx	68	register	api	transport	POST	"/api/plugins"		interaction	write-or-command	write-or-command						
+meetings	modules/meetings/meeting-fetch.ts	8	call	fetch	transport	dynamic	url		effect+interaction+mutation+query+timer	transport-helper	transport-helper						
+meetings	modules/meetings/meeting-recorder.ts	208	start	postJson	transport	POST	`/api/meetings/${this.options.meetingId}/start`			write-or-command	write-or-command						
+meetings	modules/meetings/meeting-recorder.ts	331	pump	call	wrapper	wrapper	`/api/meetings/${this.options.meetingId}/chunk?${params}`			service	service						
+meetings	modules/meetings/meeting-recorder.ts	378	stop	getJson	transport	GET	`/api/meetings/${this.options.meetingId}/chunks?session=${this.session}`			service	service						
+meetings	modules/meetings/meeting-recorder.ts	387	stop	postJson	transport	POST	`/api/meetings/${this.options.meetingId}/finish`			write-or-command	write-or-command						
+meetings	modules/meetings/meeting-recorder.ts	429	uploadMeetingFiles	postJson	transport	POST	`/api/meetings/${input.meetingId}/start`		interaction	write-or-command	write-or-command						
+meetings	modules/meetings/meeting-recorder.ts	447	uploadMeetingFiles	call	wrapper	wrapper	`/api/meetings/${input.meetingId}/chunk?${params}`		interaction	interaction	interaction						
+meetings	modules/meetings/meeting-recorder.ts	453	uploadMeetingFiles	postJson	transport	POST	`/api/meetings/${input.meetingId}/finish`		interaction	write-or-command	write-or-command						
+meetings	modules/meetings/meeting-settings-query.ts	11	line 11	getJson	transport	GET	`/api/meetings/settings?workspaceId=${encodeURIComponent(workspaceId)}`		query	query	query	account,id,meeting-settings,workspace,locale	0	0	signal	0	none
+meetings	modules/meetings/meeting-settings-query.ts	34	line 31	postJson	transport	POST	"/api/meetings/settings"		mutation	mutation	mutation	account,id,meeting-settings,workspace,locale	0	0	signal	0	none
+meetings	modules/meetings/ui/meeting-block.tsx	231	load	getJson	transport	GET	`/api/meetings/${meetingId}`		effect+interaction+timer	subscription	subscription						
+meetings	modules/meetings/ui/meeting-block.tsx	469	regenerate	postJson	transport	POST	`/api/meetings/${meetingId}/summarize`			write-or-command	write-or-command						
+meetings	modules/meetings/ui/meeting-block.tsx	483	confirmAssignees	postJson	transport	POST	`/api/meetings/${meetingId}/assignees`		interaction	write-or-command	write-or-command						
+meetings	modules/meetings/ui/meeting-block.tsx	491	retry	postJson	transport	POST	`/api/meetings/${meetingId}/retry`		interaction	write-or-command	write-or-command						
+meetings	modules/meetings/ui/meeting-block.tsx	503	retranscribe	postJson	transport	POST	`/api/meetings/${meetingId}/retranscribe`		interaction	write-or-command	write-or-command						
+meetings	modules/meetings/ui/meeting-block.tsx	513	retranscribe	postJson	transport	POST	`/api/meetings/${meetingId}/retranscribe`		interaction	write-or-command	write-or-command						
+meetings	modules/meetings/ui/meeting-block.tsx	522	deleteAudio	postJson	transport	POST	`/api/meetings/${meetingId}/audio/delete`			write-or-command	write-or-command						
+meetings	modules/meetings/ui/meeting-block.tsx	543	ask	streamAiFrom	wrapper	wrapper	`/api/meetings/${meetingId}/ask`		interaction	specialized	specialized						
+meetings	modules/meetings/ui/meeting-block.tsx	592	openEvents	getJson	transport	GET	`/api/meetings/events?workspaceId=${context.workspaceId}&date=${date || localDate()}&zone=${encodeURIComponent(zone)}`		interaction	interaction	interaction						
+meetings	modules/meetings/ui/meeting-block.tsx	617	chooseEvent	postJson	transport	POST	`/api/meetings/${meetingId}/event`		interaction	write-or-command	write-or-command						
+meetings	modules/meetings/ui/meeting-settings-query.ts	13	useMeetingSettings	useQuery	hook	GET	options			query	query	account,id,meeting-settings,workspace,locale	0	0		0	none
+meetings	modules/meetings/ui/meeting-settings-query.ts	15	useMeetingSettings	useMutation	hook	mutation	{ ...optionsForSave, onError: (error) => { if (!session?.signal.aborted) onError(error.message) }, }			mutation	mutation	account,id,meeting-settings,workspace,locale	0	0	signal	0	none
+mobile	modules/mobile/ui/open-in-app.tsx	78	line 66	fetch	transport	GET	"/api/app-usage"		effect	specialized	specialized						
+notebooks	modules/notebooks/ui/custom-paper.tsx	79	rename	api	transport	POST	"/api/command"	notebook.template.update	interaction	write-or-command	write-or-command						
+notebooks	modules/notebooks/ui/custom-paper.tsx	88	remove	api	transport	POST	"/api/command"	notebook.template.delete	interaction	write-or-command	write-or-command						
+notebooks	modules/notebooks/ui/ink/draw-block-editor.tsx	131	line 128	api	transport	GET	surfaceUrl(pageId, id, rowId) + (from ? `&from=${encodeURIComponent(from)}` : "")		effect	specialized	specialized						
+notebooks	modules/notebooks/ui/ink/use-surface-sync.ts	35	pageVersions	api	transport	GET	url		effect+timer	subscription	subscription						
+notebooks	modules/notebooks/ui/ink/use-surface-sync.ts	125	line 116	api	transport	POST	surfaceUrl(page, surface, live.current.rowId)		timer	subscription	subscription						
+notebooks	modules/notebooks/ui/ink/use-surface-sync.ts	143	saveSurface	api	transport	POST	live.current.urls?.surface(surface) ?? surfaceUrl(page, surface, live.current.rowId)			write-or-command	write-or-command						
+notebooks	modules/notebooks/ui/ink/use-surface-sync.ts	250	follow	api	transport	GET	live.current.urls?.surface(surface) ?? surfaceUrl(page, surface, live.current.rowId)		effect+timer	subscription	subscription						
+notebooks	modules/notebooks/ui/notebook-audio.tsx	138	load	api	transport	GET	base		effect+interaction	effect-read	subscription-or-realtime						
+notebooks	modules/notebooks/ui/notebook-audio.tsx	162	statusOf	fetch	transport	GET	`${base}?upload=${id}`		interaction+timer	specialized	specialized						
+notebooks	modules/notebooks/ui/notebook-audio.tsx	179	send	fetch	transport	POST	`${base}?${query}`		interaction+timer	subscription	subscription						
+notebooks	modules/notebooks/ui/notebook-audio.tsx	196	send	api	transport	POST	base	finish	interaction+timer	subscription	subscription						
+notebooks	modules/notebooks/ui/notebook-audio.tsx	445	discard	fetch	transport	POST	base	discard	interaction	write-or-command	write-or-command						
+notebooks	modules/notebooks/ui/notebook-audio.tsx	615	download	fetch	transport	GET	`/api/files/${recording.fileId}`		interaction	interaction	interaction						
+notebooks	modules/notebooks/ui/notebook-audio.tsx	627	rename	api	transport	POST	base	rename	interaction	write-or-command	write-or-command						
+notebooks	modules/notebooks/ui/notebook-audio.tsx	639	remove	api	transport	POST	base	delete	interaction	write-or-command	write-or-command						
+notebooks	modules/notebooks/ui/notebook-dialogs.tsx	300	line 296	api	transport	GET	`/api/pages/${pageId}/notebook?part=trash`		effect	effect-read	stateful-feature						
+notebooks	modules/notebooks/ui/notebook-media.ts	78	line 76	fetch	transport	GET	src(file)		interaction	interaction	interaction						
+notebooks	modules/notebooks/ui/notebook-media.ts	127	notebookPictures	api	transport	POST	"/api/command"	notebook.pictures	interaction	write-or-command	write-or-command						
+notebooks	modules/notebooks/ui/notebook-media.ts	128	listStickers	api	transport	POST	"/api/command"	notebook.stickers	effect+interaction	write-or-command	write-or-command						
+notebooks	modules/notebooks/ui/notebook-media.ts	129	listTemplates	api	transport	POST	"/api/command"	notebook.templates	effect+interaction	write-or-command	write-or-command						
+notebooks	modules/notebooks/ui/notebook-media.ts	135	saveSelectionAsSticker	api	transport	POST	"/api/command"	notebook.sticker.save	interaction	write-or-command	write-or-command						
+notebooks	modules/notebooks/ui/notebook-media.ts	139	savePictureAsSticker	api	transport	POST	"/api/command"	notebook.sticker.save		write-or-command	write-or-command						
+notebooks	modules/notebooks/ui/notebook-media.ts	142	insertOwnSticker	api	transport	POST	"/api/command"	notebook.sticker.insert	interaction	write-or-command	write-or-command						
+notebooks	modules/notebooks/ui/notebook-media.ts	155	createTemplate	fetch	transport	POST	"/api/notebook-library"		interaction	write-or-command	write-or-command						
+notebooks	modules/notebooks/ui/notebook-peers.ts	14	loadPeers	api	transport	GET	`/api/pages/${pageId}/notebook?part=peers`		effect	specialized	specialized						
+notebooks	modules/notebooks/ui/notebook-view.tsx	320	run	api	transport	POST	shareNotebookUrl(guest)		effect+interaction+subscription	subscription	subscription						
+notebooks	modules/notebooks/ui/notebook-view.tsx	322	run	api	transport	POST	"/api/command"		effect+interaction+subscription	subscription	subscription						
+notebooks	modules/notebooks/ui/notebook-view.tsx	423	transfer	api	transport	POST	"/api/command"	notebook.sheets.transfer	interaction	write-or-command	write-or-command						
+notebooks	modules/notebooks/ui/notebook-view.tsx	727	line 726	fetch	transport	GET	`/api/files/${file}`		interaction	interaction	interaction						
+notebooks	modules/notebooks/ui/outline-api.ts	17	addOutlineHeading	api	transport	POST	"/api/command"	notebook.outline.add		write-or-command	write-or-command						
+notebooks	modules/notebooks/ui/sticker-panel.tsx	137	rename	api	transport	POST	"/api/command"	notebook.sticker.rename	interaction	write-or-command	write-or-command						
+notebooks	modules/notebooks/ui/sticker-panel.tsx	145	remove	api	transport	POST	"/api/command"	notebook.sticker.delete	interaction	write-or-command	write-or-command						
+notebooks	modules/notebooks/ui/tape-cards.tsx	29	dataUrl	fetch	transport	GET	src			helper	media-or-ink						
+notebooks	modules/notebooks/ui/tape-cards.tsx	122	line 121	api	transport	GET	`/api/study/due?${new URLSearchParams({ workspace: workspaceId, zone: localZone() })}`		effect	effect-read	stateful-feature						
+notebooks	modules/notebooks/ui/tape-cards.tsx	141	line 133	api	transport	POST	"/api/command"	study.occlusion.create	interaction	write-or-command	write-or-command						
+notebooks	modules/notebooks/ui/use-notebook-live.ts	50	line 47	api	transport	GET	url		timer	subscription	subscription						
+notebooks	modules/notebooks/ui/use-notebook-live.ts	123	flush	fetch	transport	POST	`/api/whiteboards/${pageId}/cursor`		effect+subscription+timer	subscription	subscription						
+notifications	modules/notifications/push-relay.ts	265	sendToRelay	fetch	transport	POST	request.url			write-or-command	write-or-command				signal		
+notifications	modules/notifications/push-status.ts	116	probeJson	fetch	transport	GET	url		server	server	server				signal		
+notifications	modules/notifications/push.ts	199	sendExpoPush	fetch	transport	POST	"https://exp.host/--/api/v2/push/send"			write-or-command	write-or-command				signal		
+notifications	modules/notifications/ui/inbox.tsx	211	loadMore	api	transport	GET	`/api/notifications/inbox?before=${encodeURIComponent(last.id)}`		interaction	interaction	interaction						
+notifications	modules/notifications/ui/messenger-settings.tsx	42	act	api	transport	POST	"/api/messengers"		interaction	write-or-command	write-or-command						
+notifications	modules/notifications/ui/messenger-settings.tsx	57	test	api	transport	POST	"/api/messengers"	test	interaction	write-or-command	write-or-command						
+notifications	modules/notifications/ui/messenger-settings.tsx	269	submit	api	transport	POST	"/api/messengers"		interaction	write-or-command	write-or-command						
+notifications	modules/notifications/ui/messenger-settings.tsx	428	create	api	transport	POST	"/api/messengers"	link	interaction	write-or-command	write-or-command						
+notifications	modules/notifications/ui/messenger-settings.tsx	440	timer	api	transport	GET	"/api/messengers"		timer	subscription	subscription						
+notifications	modules/notifications/ui/page-reminder.tsx	58	load	api	transport	POST	"/api/command"	pageReminder.list	effect+interaction	write-or-command	write-or-command						
+notifications	modules/notifications/ui/page-reminder.tsx	77	save	api	transport	POST	"/api/command"	pageReminder.set	interaction	write-or-command	write-or-command						
+notifications	modules/notifications/ui/page-reminder.tsx	96	remove	api	transport	POST	"/api/command"	pageReminder.delete	interaction	write-or-command	write-or-command						
+notifications	modules/notifications/ui/push-settings.tsx	62	line 33	api	transport	GET	"/api/push"		effect	effect-read	subscription-or-realtime						
+notifications	modules/notifications/ui/push-settings.tsx	83	line 33	api	transport	GET	"/api/push"		effect	effect-read	subscription-or-realtime						
+notifications	modules/notifications/ui/push-settings.tsx	120	enable	api	transport	POST	"/api/push"	subscribe		write-or-command	write-or-command						
+notifications	modules/notifications/ui/push-settings.tsx	137	disable	api	transport	POST	"/api/push"	unsubscribe		write-or-command	write-or-command						
+notifications	modules/notifications/ui/push-test.tsx	146	send	api	transport	POST	"/api/push"	test	interaction	write-or-command	write-or-command						
+notifications	modules/notifications/ui/use-notification-sound-alerts.ts	89	look	api	transport	GET	"/api/notifications"		effect	specialized	specialized						
+notifications	modules/notifications/ui/webhook-settings.tsx	157	load	api	transport	GET	`/api/webhooks?workspace=${workspaceId}`		effect+interaction	effect-read	auth-or-grant						
+notifications	modules/notifications/ui/webhook-settings.tsx	172	sendTest	api	transport	POST	"/api/webhooks/test"		interaction	write-or-command	write-or-command						
+notifications	modules/notifications/ui/webhook-settings.tsx	387	submit	api	transport	POST	"/api/webhooks/update"		interaction	write-or-command	write-or-command						
+notifications	modules/notifications/ui/webhook-settings.tsx	394	submit	api	transport	POST	"/api/webhooks"		interaction	write-or-command	write-or-command						
+notifications	modules/notifications/ui/webhook-settings.tsx	406	remove	api	transport	POST	"/api/command"	webhook.delete	interaction	write-or-command	write-or-command						
+offline	modules/offline/ui/offline-queue.tsx	71	post	fetch	transport	POST	url		effect+interaction+subscription+timer	specialized	specialized						
+offline	modules/offline/ui/offline-queue.tsx	79	currentRows	fetch	transport	GET	`/api/pages/${pageId}`		effect+interaction+subscription+timer	specialized	specialized						
+offline	modules/offline/ui/offline-queue.tsx	358	sendUpload	fetch	transport	POST	"/api/upload"		effect+subscription+timer	specialized	specialized						
+offline	modules/offline/ui/offline-queue.tsx	393	sendPage	fetch	transport	GET	`/api/pages/${change.pageId}`		effect+subscription+timer	specialized	specialized						
+offline	modules/offline/ui/offline-queue.tsx	429	sendRowDocument	fetch	transport	GET	`/api/pages/${pageId}/rows/${rowId}`		effect+subscription+timer	specialized	specialized						
+offline	modules/offline/ui/offline.ts	59	refreshFetch	fetch	transport	GET	url		effect+interaction+subscription+timer	specialized	specialized						
+offline	modules/offline/ui/offline.ts	466	refreshNow	fetchJson	wrapper	wrapper	`/api/offline/changes?workspace=${workspaceId}${since}`		effect+interaction+subscription+timer	specialized	specialized						
+offline	modules/offline/ui/offline.ts	472	refreshNow	fetchJson	wrapper	wrapper	"/api/offline/assets"		effect+interaction+subscription+timer	specialized	specialized						
+onboarding	modules/onboarding/ui/onboarding-admin.tsx	15	AdminSetup	usePanelQuery	hook	GET	["admin-summary"]			query	query	account,id,workspace,locale,resource	0	0	signal	0	none
+onboarding	modules/onboarding/ui/onboarding-admin.tsx	16	summary	fetch	transport	GET	"/api/admin/summary"		query	query	query	account,id,workspace,locale,resource	0	0	signal	0	none
+page-locks	modules/page-locks/ui/journal-lock-screen.tsx	73	line 68	api	transport	POST	"/api/command"	journal.unlock	interaction	write-or-command	write-or-command						
+page-locks	modules/page-locks/ui/protected-lock.tsx	115	line 115	api	transport	POST	"/api/command"	protection.unlock	interaction	write-or-command	write-or-command						
+pdf	modules/pdf/ui/pdf-annotations.tsx	176	line 174	api	transport	GET	inkUrl		effect	specialized	specialized						
+pdf	modules/pdf/ui/pdf-annotations.tsx	213	recognizeSaved	api	transport	POST	inkUrl			write-or-command	write-or-command						
+pdf	modules/pdf/ui/pdf-annotations.tsx	225	save	api	transport	POST	inkUrl			write-or-command	write-or-command						
+pdf	modules/pdf/ui/pdf-annotations.tsx	264	showVersions	api	transport	GET	`${inkUrl}?versions=1`			helper	media-or-ink						
+pdf	modules/pdf/ui/pdf-annotations.tsx	273	loadVersion	api	transport	GET	`${inkUrl}?version=${version}`			helper	media-or-ink						
+pdf	modules/pdf/ui/pdf-annotations.tsx	284	downloadAnnotated	fetch	transport	GET	src			helper	media-or-ink						
+platform	modules/platform/security-recorder.ts	342	flushOtlp	fetch	transport	POST	endpoint		timer	subscription	subscription				signal		
+platform	modules/platform/storage.ts	119	s3Fetch	fetch	transport	GET	signed.url		interaction+server+subscription+timer	server	server				signal		
+platform	modules/platform/storage.ts	156	bucketFetch	fetch	transport	dynamic	url		server+timer	server	server						
+platform	modules/platform/storage.ts	361	line 326	fetch	transport	PUT	objectUrl(config, deletedName(job.key, Date.now()), DELETED_UPLOADS)		interaction+subscription+timer	subscription	subscription						
+platform	modules/platform/storage.ts	368	line 326	fetch	transport	DELETE	objectUrl(config, job.key)		interaction+subscription+timer	subscription	subscription						
+platform	modules/platform/storage.ts	410	fetchLocal	fetch	transport	GET	objectUrl(config, key)		server	server	server						
+platform	modules/platform/storage.ts	416	fetchLocal	fetch	transport	GET	objectUrl(config, key)		server	server	server						
+platform	modules/platform/storage.ts	475	putObject	fetch	transport	PUT	url		interaction+server+subscription+timer	server	server						
+platform	modules/platform/storage.ts	480	line 479	fetch	transport	POST	`${url}?uploads`		interaction+server+subscription+timer	server	server						
+platform	modules/platform/storage.ts	492	sendPart	fetch	transport	PUT	`${url}?partNumber=${number}&${query}`		interaction+server+subscription+timer	server	server						
+platform	modules/platform/storage.ts	525	line 479	fetch	transport	POST	`${url}?${query}`		interaction+server+subscription+timer	server	server						
+platform	modules/platform/storage.ts	534	line 479	fetch	transport	DELETE	`${url}?${query}`		interaction+server+subscription+timer	server	server						
+platform	modules/platform/storage.ts	652	unpublishUpload	fetch	transport	DELETE	objectUrl(config, key)		interaction	write-or-command	write-or-command						
+platform	modules/platform/storage.ts	757	confirmedInBucket	fetch	transport	HEAD	objectUrl(config, key)		timer	subscription	subscription				signal		
+platform	modules/platform/storage.ts	925	fetchTemporary	fetch	transport	GET	objectUrl(config, key)		server	server	server						
+publishing	modules/publishing/guest-cursors.ts	85	send	fetch	transport	POST	`/api/share/${scope.token}`	presence	timer	subscription	subscription						
+publishing	modules/publishing/guest-cursors.ts	146	destroy	fetch	transport	POST	`/api/share/${scope.token}`	presence		write-or-command	write-or-command						
+publishing	modules/publishing/ui/domain-wizard.tsx	98	call	api	transport	POST	url		interaction	write-or-command	write-or-command						
+publishing	modules/publishing/ui/public-calendar-grid.tsx	72	move	fetch	transport	GET	`/api/share/${token}?${query}`		interaction	interaction	interaction						
+publishing	modules/publishing/ui/public-calendar-grid.tsx	87	move	fetch	transport	POST	`/api/share/${token}`	cells	interaction	write-or-command	write-or-command						
+publishing	modules/publishing/ui/public-record-peek.tsx	62	line 58	fetch	transport	GET	open.url		effect	specialized	specialized						
+publishing	modules/publishing/ui/public-sharing-note.tsx	12	usePublicSharing	usePanelQuery	hook	GET	["public-sharing", active]			query	query	account,id,workspace,locale,resource	0	0	signal	0	none
+publishing	modules/publishing/ui/public-sharing-note.tsx	13	line 12	fetch	transport	GET	"/api/public-sharing"		query	query	query	account,id,workspace,locale,resource	0	0	signal	0	none
+publishing	modules/publishing/ui/publication-copy.tsx	31	load	fetch	transport	GET	`/api/bootstrap${workspaceId ? `?workspace=${workspaceId}` : ""}`		effect+interaction	effect-read	page-snapshot						
+publishing	modules/publishing/ui/publication-copy.tsx	82	line 77	api	transport	POST	"/api/command"	publication.copy	interaction	write-or-command	write-or-command						
+publishing	modules/publishing/ui/publication-domain.tsx	57	load	api	transport	GET	`/api/domains?page=${pageId}`		effect+interaction	effect-read	auth-or-grant						
+publishing	modules/publishing/ui/publication-domain.tsx	68	run	api	transport	POST	url		interaction	write-or-command	write-or-command						
+publishing	modules/publishing/ui/publication-domain.tsx	167	line 167	run	wrapper	wrapper	"/api/domains/verify"		interaction	interaction	interaction						
+publishing	modules/publishing/ui/publication-domain.tsx	171	line 171	run	wrapper	wrapper	"/api/command"	domain.remove	interaction	interaction	interaction						
+publishing	modules/publishing/ui/publication-domain.tsx	184	line 184	run	wrapper	wrapper	"/api/command"	domain.add	interaction	interaction	interaction						
+publishing	modules/publishing/ui/publication-domain.tsx	242	line 242	run	wrapper	wrapper	"/api/command"	publication.theme	interaction	interaction	interaction						
+publishing	modules/publishing/ui/report-form.tsx	27	submit	fetch	transport	POST	"/api/report"		interaction	write-or-command	write-or-command						
+publishing	modules/publishing/ui/share-password-form.tsx	22	submit	fetch	transport	POST	`/api/share/${encodeURIComponent(token)}/unlock`		interaction	write-or-command	write-or-command						
+publishing	modules/publishing/ui/shared-canvas.tsx	52	load	api	transport	GET	`${shareBoardUrl(guest)}?pageId=${pageId}`		interaction	interaction	interaction						
+publishing	modules/publishing/ui/shared-canvas.tsx	53	load	api	transport	GET	`${shareNotebookUrl(guest)}?pageId=${pageId}`		interaction	interaction	interaction						
+publishing	modules/publishing/ui/shared-editor.tsx	136	line 130	fetch	transport	GET	`/api/share/${presence.token}/ink?page=${encodeURIComponent(presence.pageId)}&block=${encodeURIComponent(String(node.attrs.id || ""))}&height=${Number(node.attrs.height) || 300}&paper=${encodeURIComponent(String(node.att			specialized	specialized						
+publishing	modules/publishing/ui/shared-interactions.tsx	99	upload	fetch	transport	POST	`/api/share/${token}/files`			write-or-command	write-or-command						
+publishing	modules/publishing/ui/shared-interactions.tsx	118	send	fetch	transport	POST	`/api/share/${token}`		interaction	write-or-command	write-or-command						
+publishing	modules/publishing/ui/shared-interactions.tsx	147	startEdit	fetch	transport	GET	`/api/share/${token}?${query}`		interaction	interaction	interaction						
+publishing	modules/publishing/ui/shared-live.ts	80	sync	fetch	transport	POST	`/api/share/${token}`	live	effect+timer	subscription	subscription						
+scheduling	modules/scheduling/ui/freebusy-setting.tsx	18	line 16	api	transport	GET	"/api/scheduling/settings"		effect	effect-read	auth-or-grant						
+scheduling	modules/scheduling/ui/freebusy-setting.tsx	38	line 35	api	transport	POST	"/api/command"	scheduling.freebusy	interaction	write-or-command	write-or-command						
+scheduling	modules/scheduling/ui/guest-meeting.tsx	80	line 79	ask	wrapper	wrapper	`/api/meet/guest?t=${encodeURIComponent(token)}`		effect	helper	public-session						
+scheduling	modules/scheduling/ui/guest-meeting.tsx	92	poll	ask	wrapper	wrapper	`/api/meet/guest/wait?${q}`		timer	subscription	subscription						
+scheduling	modules/scheduling/ui/guest-meeting.tsx	123	bye	sendBeacon	wrapper	wrapper	"/api/meet/guest/leave"		effect+subscription	specialized	specialized						
+scheduling	modules/scheduling/ui/guest-meeting.tsx	132	knock	ask	wrapper	wrapper	"/api/meet/guest/knock"			helper	public-session						
+scheduling	modules/scheduling/ui/invitation-answer.tsx	27	line 26	ask	wrapper	wrapper	`/api/meet/invite?t=${encodeURIComponent(token)}`		effect	helper	public-session						
+scheduling	modules/scheduling/ui/invitation-answer.tsx	33	respond	ask	wrapper	wrapper	"/api/meet/respond"		interaction	interaction	interaction						
+scheduling	modules/scheduling/ui/invitation-answer.tsx	42	vote	ask	wrapper	wrapper	"/api/meet/vote"		interaction	interaction	interaction						
+scheduling	modules/scheduling/ui/meet-page.ts	9	ask	fetch	transport	POST	url		effect+interaction+timer	subscription	subscription						
+scheduling	modules/scheduling/ui/meeting-dialog.tsx	41	save	api	transport	POST	"/api/command"	scheduling.update	interaction	write-or-command	write-or-command						
+scheduling	modules/scheduling/ui/meeting-view.tsx	77	load	api	transport	GET	`/api/scheduling/meetings?${q}`		effect+interaction+subscription+timer	subscription	subscription						
+scheduling	modules/scheduling/ui/meeting-view.tsx	278	load	api	transport	GET	`/api/scheduling/meeting?id=${encodeURIComponent(id)}`		effect+interaction+subscription+timer	subscription	subscription						
+scheduling	modules/scheduling/ui/meeting-view.tsx	304	command	api	transport	POST	"/api/command"		interaction	write-or-command	write-or-command						
+scheduling	modules/scheduling/ui/meeting-wizard.tsx	154	create	api	transport	POST	"/api/command"		interaction	write-or-command	write-or-command						
+scheduling	modules/scheduling/ui/plan-fields.tsx	232	find	api	transport	GET	`/api/scheduling/freebusy?${q}`		interaction	interaction	interaction						
+screens	modules/screens/ui/database-phone.tsx	129	line 129	api	transport	POST	"/api/command"	database.feedFolds		write-or-command	write-or-command						
+screens	modules/screens/ui/database-view.tsx	2210	line 2198	api	transport	GET	`/api/pages/${targetId}`		effect	snapshot-or-embed	snapshot-or-embed						
+screens	modules/screens/ui/database-view.tsx	8996	line 8996	api	transport	GET	`/api/pages/${pageId}/rows/${rowId}/backlinks`		effect	snapshot-or-embed	snapshot-or-embed						
+screens	modules/screens/ui/editor.tsx	702	line 685	api	transport	POST	"/api/command"	page.create		write-or-command	write-or-command						
+screens	modules/screens/ui/editor.tsx	713	line 685	api	transport	GET	`/api/pages/${created.id}`			helper	page-snapshot						
+screens	modules/screens/ui/editor.tsx	714	line 685	api	transport	POST	"/api/command"	document.sync		write-or-command	write-or-command						
+screens	modules/screens/ui/editor.tsx	797	convertTableToDatabase	api	transport	POST	"/api/command"	table.toDatabase		write-or-command	write-or-command						
+screens	modules/screens/ui/editor.tsx	945	createMentionTag	api	transport	POST	"/api/command"	tag.save		write-or-command	write-or-command						
+screens	modules/screens/ui/editor.tsx	1558	loadAuthors	fetch	transport	GET	`/api/document-authors?${params}`		effect	effect-read	stateful-feature						
+screens	modules/screens/ui/editor.tsx	1648	sync	api	transport	POST	"/api/command"		effect+interaction+subscription+timer	subscription	subscription						
+screens	modules/screens/ui/editor.tsx	1686	sync	apiIfChanged	transport	GET	rowId ? `/api/pages/${pageId}/rows/${rowId}` : `/api/pages/${pageId}`		effect+interaction+subscription+timer	subscription	subscription						
+screens	modules/screens/ui/editor.tsx	1715	sync	apiIfChanged	transport	GET	rowId ? `/api/pages/${pageId}/rows/${rowId}` : `/api/pages/${pageId}`		effect+interaction+subscription+timer	subscription	subscription						
+screens	modules/screens/ui/editor.tsx	1893	line 1883	api	transport	POST	"/api/command"		effect	write-or-command	write-or-command						
+screens	modules/screens/ui/editor.tsx	1921	persistOnLeave	fetch	transport	POST	"/api/command"		effect+subscription	subscription	subscription						
+screens	modules/screens/ui/editor.tsx	2083	importDrawing	fetch	transport	POST	"/api/whiteboards/import"		interaction	write-or-command	write-or-command						
+screens	modules/screens/ui/editor.tsx	2229	upload	sendWithProgress	wrapper	wrapper	"/api/upload"		interaction	specialized	specialized						
+screens	modules/screens/ui/editor.tsx	2893	line 2891	api	transport	POST	"/api/command"	synced.create		write-or-command	write-or-command						
+screens	modules/screens/ui/editor.tsx	2922	line 2919	api	transport	GET	`/api/synced?workspace=${host?.workspace_id || ""}`			helper	page-snapshot						
+screens	modules/screens/ui/editor.tsx	3343	blockIdAt	api	transport	POST	"/api/command"	block.ids		write-or-command	write-or-command						
+screens	modules/screens/ui/editor.tsx	3398	pickBlock	api	transport	POST	"/api/command"	block.ids		write-or-command	write-or-command						
+screens	modules/screens/ui/editor.tsx	3439	pickReference	api	transport	POST	"/api/command"	media.use	interaction	write-or-command	write-or-command						
+screens	modules/screens/ui/editor.tsx	3544	line 3533	api	transport	GET	`/api/pages/${target.pageId}/blocks/${encodeURIComponent(target.blockId)}${target.rowId ? `?row=${target.rowId}` : ""}`			helper	page-snapshot						
+screens	modules/screens/ui/editor.tsx	4514	line 4510	api	transport	POST	"/api/command"	page.create	interaction	write-or-command	write-or-command						
+screens	modules/screens/ui/editor.tsx	4593	line 4590	api	transport	GET	`/api/pages/${source.id}`		interaction	interaction	interaction						
+screens	modules/screens/ui/editor.tsx	4809	line 4802	api	transport	GET	`/api/embed?url=${encodeURIComponent(embedUrl)}`		interaction	interaction	interaction						
+screens	modules/screens/ui/editor.tsx	4967	timer	api	transport	GET	`/api/blocks?workspace=${workspaceId}&q=${encodeURIComponent(term)}&exclude=${pageId}`		timer	subscription	subscription						
+screens	modules/screens/ui/encrypted-editor.tsx	96	fetchPlain	fetch	transport	GET	`/api/files/${node.attrs.fileId}`			helper	page-snapshot						
+screens	modules/screens/ui/encrypted-editor.tsx	262	load	api	transport	GET	`/api/e2ee/pages/${pageId}/log?after=${complete.current}`		effect+timer	subscription	subscription						
+screens	modules/screens/ui/encrypted-editor.tsx	281	load	api	transport	POST	"/api/command"	e2ee.compact	effect+timer	subscription	subscription						
+screens	modules/screens/ui/encrypted-editor.tsx	308	append	api	transport	POST	"/api/command"	e2ee.append	effect+timer	subscription	subscription						
+screens	modules/screens/ui/time-report.tsx	66	load	api	transport	GET	`/api/time-reports?${query}`		effect+interaction	effect-read	stateful-feature						
+screens	modules/screens/ui/time-report.tsx	99	billing	api	transport	POST	"/api/time-reports"	billing	interaction	write-or-command	write-or-command						
+screens	modules/screens/ui/time-report.tsx	120	saveRate	api	transport	POST	"/api/time-reports"	rate	interaction	write-or-command	write-or-command						
+screens	modules/screens/ui/time-report.tsx	129	saveCurrency	api	transport	POST	"/api/time-reports"	currency	interaction	write-or-command	write-or-command						
+search	modules/search/ui/collection-view.tsx	99	line 97	api	transport	GET	resultsUrl(collectionId, 0, Math.min(want, REFRESH_MAX))		effect	effect-read	stateful-feature						
+search	modules/search/ui/collection-view.tsx	100	line 97	api	transport	GET	resultsUrl(collectionId, r.nextOffset, Math.min(want - r.items.length, REFRESH_MAX))		effect	effect-read	stateful-feature						
+search	modules/search/ui/collection-view.tsx	123	loadMore	api	transport	GET	resultsUrl(collectionId, results.nextOffset, PAGE)		interaction	interaction	interaction						
+settings	modules/settings/ui/admin-context.tsx	173	load	api	transport	GET	"/api/admin"		effect	effect-read	stateful-feature						
+settings	modules/settings/ui/admin-directory.tsx	25	useDirectory	useSettingsResource	hook	GET	"/api/admin/directory"			query	query	account,id,workspace,locale,resource	0	0		0	none
+settings	modules/settings/ui/admin-directory.tsx	32	act	api	transport	POST	"/api/admin/directory"		interaction	write-or-command	write-or-command						
+settings	modules/settings/ui/admin/ai-quotas.tsx	56	AiQuotasSection	useSettingsResource	hook	GET	`/api/ai/admin/quotas?period=${period}`			query	query	account,id,workspace,locale,resource	0	0		0	none
+settings	modules/settings/ui/admin/ai-quotas.tsx	61	save	run	wrapper	wrapper	async () => { await api("/api/command", { action: "admin.aiQuotas", ...patch }); await load(); }		interaction	interaction	interaction						
+settings	modules/settings/ui/admin/ai-quotas.tsx	62	line 61	api	transport	POST	"/api/command"	admin.aiQuotas	interaction	write-or-command	write-or-command						
+settings	modules/settings/ui/admin/ai-quotas.tsx	67	saveRule	run	wrapper	wrapper	async () => { await api("/api/command", { action: "admin.aiRule", scope, target, ...patch }); await load(); }		interaction	interaction	interaction						
+settings	modules/settings/ui/admin/ai-quotas.tsx	68	line 67	api	transport	POST	"/api/command"	admin.aiRule	interaction	write-or-command	write-or-command						
+settings	modules/settings/ui/admin/ai-rule.tsx	157	AiRulePanel	useSettingsResource	hook	GET	`/api/ai/admin/rule?scope=${scope}&target=${encodeURIComponent(target)}`			query	query	account,id,workspace,locale,resource	0	0		0	none
+settings	modules/settings/ui/admin/ai-rule.tsx	166	save	run	wrapper	wrapper	async () => { setView(await api<AiRuleView>("/api/command", { action: "admin.aiRule", scope, target, ...patch })); }		interaction	interaction	interaction						
+settings	modules/settings/ui/admin/ai-rule.tsx	167	line 166	api	transport	POST	"/api/command"	admin.aiRule	interaction	write-or-command	write-or-command						
+settings	modules/settings/ui/admin/ai-rule.tsx	173	fetchModels	api	transport	POST	"/api/ai/admin/models"		interaction	write-or-command	write-or-command						
+settings	modules/settings/ui/admin/ai-statistics.tsx	37	AiStatisticsSection	useLive	wrapper	wrapper	`/api/admin/monitoring?view=ai&days=${days}`			specialized	specialized						
+settings	modules/settings/ui/admin/banners.tsx	48	act	api	transport	POST	"/api/admin/operations"		effect+interaction	write-or-command	write-or-command						
+settings	modules/settings/ui/admin/instance-move.tsx	43	load	api	transport	GET	"/api/admin/instance-move"		effect+interaction+timer	subscription	subscription						
+settings	modules/settings/ui/admin/instance-move.tsx	57	act	api	transport	POST	"/api/admin/instance-move"		interaction	write-or-command	write-or-command						
+settings	modules/settings/ui/admin/live-panels.tsx	548	InstanceLive	useLive	wrapper	wrapper	"/api/admin/monitoring?view=live&range=24h"			specialized	specialized						
+settings	modules/settings/ui/admin/mail.tsx	122	line 119	run	wrapper	wrapper	async () => { await api("/api/admin/mail-test", { to }); setNote(t(`Test-E-Mail an ${to} gesendet.`, `Test email sent to ${to}.`)); void load(); }		interaction	interaction	interaction						
+settings	modules/settings/ui/admin/mail.tsx	123	line 122	api	transport	POST	"/api/admin/mail-test"		interaction	write-or-command	write-or-command						
+settings	modules/settings/ui/admin/maintenance.tsx	32	MaintenanceSection	useSettingsResource	hook	GET	"/api/admin/operations"			query	query	account,id,workspace,locale,resource	0	0		0	none
+settings	modules/settings/ui/admin/maintenance.tsx	86	send	run	wrapper	wrapper	async () => { const answer = await api<OpsOverview>("/api/admin/operations", { action: "maintenance.save", notice: next, }); onSaved(answer.maintenance); return true; }		interaction	interaction	interaction						
+settings	modules/settings/ui/admin/maintenance.tsx	87	line 86	api	transport	POST	"/api/admin/operations"	maintenance.save	interaction	write-or-command	write-or-command						
+settings	modules/settings/ui/admin/messengers.tsx	19	MessengersSection	useSettingsResource	hook	GET	"/api/admin/messengers"			query	query	account,id,workspace,locale,resource	0	0		0	none
+settings	modules/settings/ui/admin/messengers.tsx	30	post	api	transport	POST	"/api/admin/messengers"		interaction	write-or-command	write-or-command						
+settings	modules/settings/ui/admin/monitoring-advice.tsx	72	send	api	transport	POST	"/api/admin/monitoring"		interaction	write-or-command	write-or-command						
+settings	modules/settings/ui/admin/monitoring-comms.tsx	42	CommsCard	useLive	wrapper	wrapper	`/api/admin/monitoring?view=comms&range=${range}`			specialized	specialized						
+settings	modules/settings/ui/admin/monitoring-errors.tsx	84	ErrorDetailsCard	useSettingsResource	hook	GET	`/api/admin/monitoring?view=errors&range=${range}`			query	query	account,id,workspace,locale,resource	0	0		0	none
+settings	modules/settings/ui/admin/monitoring-errors.tsx	94	clear	api	transport	POST	"/api/admin/monitoring"	errors.clear	interaction	write-or-command	write-or-command						
+settings	modules/settings/ui/admin/monitoring-errors.tsx	201	line 199	run	wrapper	wrapper	async () => { try { onData(await api<ErrorDetails>("/api/admin/monitoring", { action: "errors.digest", enabled: next })); } catch (e) { setOn(!next); throw e; } }		interaction	interaction	interaction						
+settings	modules/settings/ui/admin/monitoring-errors.tsx	203	line 201	api	transport	POST	"/api/admin/monitoring"	errors.digest	interaction	write-or-command	write-or-command						
+settings	modules/settings/ui/admin/monitoring-errors.tsx	242	mark	api	transport	POST	"/api/admin/monitoring"		interaction	write-or-command	write-or-command						
+settings	modules/settings/ui/admin/monitoring-errors.tsx	417	UpstreamFailuresCard	useSettingsResource	hook	GET	`/api/admin/monitoring?view=upstream&range=${range}`			query	query	account,id,workspace,locale,resource	0	0		0	none
+settings	modules/settings/ui/admin/monitoring-litestream.tsx	38	act	api	transport	POST	"/api/admin/monitoring"		interaction	specialized	specialized						
+settings	modules/settings/ui/admin/monitoring-operations.tsx	30	OperationsTab	useLive	wrapper	wrapper	`/api/admin/monitoring?view=operations&range=${range}`			specialized	specialized						
+settings	modules/settings/ui/admin/monitoring-operations.tsx	386	line 384	run	wrapper	wrapper	async () => { try { await api("/api/admin/monitoring", { action: "metrics.save", enabled: on }); onChange(); } catch (e) { setEnabled(!on); throw e; } }		interaction	interaction	interaction						
+settings	modules/settings/ui/admin/monitoring-operations.tsx	388	line 386	api	transport	POST	"/api/admin/monitoring"	metrics.save	interaction	write-or-command	write-or-command						
+settings	modules/settings/ui/admin/monitoring-operations.tsx	407	line 404	api	transport	POST	"/api/admin/monitoring"	metrics.clear	interaction	write-or-command	write-or-command						
+settings	modules/settings/ui/admin/monitoring-overview.tsx	48	OverviewTab	useLive	wrapper	wrapper	"/api/admin/monitoring?view=overview"			specialized	specialized						
+settings	modules/settings/ui/admin/monitoring-overview.tsx	240	line 240	api	transport	POST	"/api/admin/backup-run"		interaction	write-or-command	write-or-command						
+settings	modules/settings/ui/admin/monitoring-overview.tsx	245	line 245	api	transport	POST	"/api/admin/monitoring"	ai.ping	interaction	write-or-command	write-or-command						
+settings	modules/settings/ui/admin/monitoring-parts.tsx	189	useOps	useSettingsResource	hook	GET	"/api/admin/operations"			query	query	account,id,workspace,locale,resource	0	0		0	none
+settings	modules/settings/ui/admin/monitoring-parts.tsx	197	send	api	transport	POST	"/api/admin/operations"			write-or-command	write-or-command						
+settings	modules/settings/ui/admin/monitoring-restarts.tsx	46	RestartsCard	useInfiniteQuery	hook	GET	{ queryKey, enabled: !!queryKey[1], initialPageParam: 0, queryFn: ({ signal, pageParam }) => { const query = new URLSearchParams({ view: "restarts", offset: String(pageParam), limit: String(pageParam ? PAGE : initialLimi			query	query	account,id,workspace,locale,resource	0	0	signal	0	none
+settings	modules/settings/ui/admin/monitoring-restarts.tsx	52	line 50	api	transport	GET	`/api/admin/monitoring?${query}`		query	query	query	account,id,workspace,locale,resource	0	0	signal	0	none
+settings	modules/settings/ui/admin/monitoring-restarts.tsx	145	open	api	transport	GET	`/api/admin/monitoring?view=restart&id=${encodeURIComponent(r.id)}`		interaction	interaction	interaction						
+settings	modules/settings/ui/admin/monitoring-security.tsx	23	SecurityTab	useLive	wrapper	wrapper	"/api/admin/monitoring?view=security"			specialized	specialized						
+settings	modules/settings/ui/admin/monitoring-usage.tsx	20	UsageTab	useLive	wrapper	wrapper	`/api/admin/monitoring?view=usage&range=${range}`			specialized	specialized						
+settings	modules/settings/ui/admin/push.tsx	52	load	api	transport	POST	"/api/admin/push"	check	effect+interaction	write-or-command	write-or-command						
+settings	modules/settings/ui/admin/push.tsx	389	line 386	api	transport	POST	"/api/admin/operations"	pushRelay.rotate	interaction	write-or-command	write-or-command						
+settings	modules/settings/ui/admin/reports.tsx	98	ReportList	useInfiniteQuery	hook	GET	{ queryKey, enabled: !!queryKey[1], initialPageParam: 0, queryFn: async ({ pageParam, signal }) => { if (!pageParam && search.q) await waitForInput(signal, 300); const params = new URLSearchParams({ ...search, offset: St			query	query	account,id,workspace,locale,resource	0	0	signal	0	none
+settings	modules/settings/ui/admin/reports.tsx	105	line 102	api	transport	GET	`${URL}?${params}`		query	query	query	account,id,workspace,locale,resource	0	0	signal	0	none
+settings	modules/settings/ui/admin/reports.tsx	239	ReportPage	useSettingsResource	hook	GET	`${URL}?report=${encodeURIComponent(id)}`			query	query	account,id,workspace,locale,resource	0	0		0	none
+settings	modules/settings/ui/admin/reports.tsx	292	decide	api	transport	POST	URL		interaction	write-or-command	write-or-command						
+settings	modules/settings/ui/admin/security-center.tsx	64	act	api	transport	POST	URL		interaction	write-or-command	write-or-command						
+settings	modules/settings/ui/admin/security-center.tsx	262	load	api	transport	GET	`${URL}?${query}`		effect+interaction+timer	subscription	subscription						
+settings	modules/settings/ui/admin/security-center.tsx	557	IncidentPage	useSettingsResource	hook	GET	`${URL}?incident=${encodeURIComponent(id)}`			query	query	account,id,workspace,locale,resource	0	0		0	none
+settings	modules/settings/ui/admin/security-center.tsx	861	load	api	transport	GET	`${URL}?${query}`		effect+interaction+timer	subscription	subscription						
+settings	modules/settings/ui/admin/sftp-backup.tsx	47	load	api	transport	GET	"/api/admin/sftp-backup"		effect+interaction	effect-read	stateful-feature						
+settings	modules/settings/ui/admin/sftp-backup.tsx	71	poll	api	transport	GET	"/api/admin/sftp-backup"		timer	subscription	subscription						
+settings	modules/settings/ui/admin/sftp-backup.tsx	102	act	api	transport	POST	"/api/admin/sftp-backup"		interaction	write-or-command	write-or-command						
+settings	modules/settings/ui/admin/sftp-backup.tsx	428	line 426	api	transport	GET	"/api/admin/sftp-backup"		effect	effect-read	stateful-feature						
+settings	modules/settings/ui/admin/storage.tsx	158	line 157	run	wrapper	wrapper	async () => { setNote(""); await api("/api/admin/backup-run", {}); setNote(t("Sicherung erstellt.", "Backup created.")); await onChange(); }		interaction	interaction	interaction						
+settings	modules/settings/ui/admin/storage.tsx	160	line 158	api	transport	POST	"/api/admin/backup-run"		interaction	write-or-command	write-or-command						
+settings	modules/settings/ui/admin/storage.tsx	330	line 327	fetch	transport	DELETE	"/api/admin/instance-backup"		interaction	write-or-command	write-or-command						
+settings	modules/settings/ui/admin/storage.tsx	368	line 362	fetch	transport	POST	`/api/admin/instance-backup?name=${encodeURIComponent(file.name)}`		interaction	write-or-command	write-or-command						
+settings	modules/settings/ui/admin/use-live.ts	23	load	api	transport	GET	asked		effect+interaction+timer	subscription	subscription						
+settings	modules/settings/ui/admin/users.tsx	710	load	fetch	transport	GET	"/api/admin/activity"		effect+interaction+timer	subscription	subscription						
+settings	modules/settings/ui/admin/workflow-limits.tsx	44	WorkflowLimits	useSettingsResource	hook	GET	"/api/admin/workflows"			query	query	account,id,workspace,locale,resource	0	0		0	none
+settings	modules/settings/ui/admin/workflow-limits.tsx	49	save	run	wrapper	wrapper	async () => { setData(await api<Answer>("/api/command", { action: "admin.workflowLimits", limits: patch })); }		interaction	interaction	interaction						
+settings	modules/settings/ui/admin/workflow-limits.tsx	50	line 49	api	transport	POST	"/api/command"	admin.workflowLimits	interaction	write-or-command	write-or-command						
+settings	modules/settings/ui/backup-target-wizard.tsx	166	call	api	transport	POST	URL_SFTP		interaction	write-or-command	write-or-command						
+settings	modules/settings/ui/backup-target-wizard.tsx	219	finish	api	transport	POST	URL_SFTP	save	interaction	write-or-command	write-or-command						
+settings	modules/settings/ui/backup-target-wizard.tsx	232	finish	api	transport	POST	"/api/command"	admin.settings	interaction	write-or-command	write-or-command						
+settings	modules/settings/ui/backup-target-wizard.tsx	242	finish	api	transport	POST	URL_SFTP	run	interaction	write-or-command	write-or-command						
+settings	modules/settings/ui/backup-target-wizard.tsx	783	poll	api	transport	GET	URL_SFTP		timer	subscription	subscription						
+settings	modules/settings/ui/diagnostics-copy.tsx	21	DiagnosticsCopy	useSettingsResource	hook	GET	"/api/diagnostics"			query	query	account,id,workspace,locale,resource	0	0		0	none
+settings	modules/settings/ui/panel-resource.ts	17	useSettingsResource	usePanelQuery	hook	GET	key			query	query	account,id,workspace,locale,resource	0	0	signal	0	none
+settings	modules/settings/ui/panel-resource.ts	21	query	api	transport	GET	url		query	query	query	account,id,workspace,locale,resource	0	0	signal	0	none
+settings	modules/settings/ui/settings.tsx	58	useAdminSummary	usePanelQuery	hook	GET	["admin-summary"]			query	query	account,id,workspace,locale,resource	0	0	signal	0	none
+settings	modules/settings/ui/settings.tsx	60	line 58	api	transport	GET	"/api/admin/summary"		query	query	query	account,id,workspace,locale,resource	0	0	signal	0	none
+settings	modules/settings/ui/space-manager.tsx	118	submit	api	transport	POST	"/api/command"		interaction	write-or-command	write-or-command						
+settings	modules/settings/ui/space-manager.tsx	134	submit	api	transport	POST	"/api/command"	space.overview	interaction	write-or-command	write-or-command						
+settings	modules/settings/ui/sso-wizard.tsx	140	loadDirectory	api	transport	GET	DIRECTORY		effect+interaction	effect-read	auth-or-grant						
+settings	modules/settings/ui/sso-wizard.tsx	157	directoryAct	api	transport	POST	DIRECTORY		interaction	write-or-command	write-or-command						
+settings	modules/settings/ui/sso-wizard.tsx	173	finish	api	transport	POST	"/api/command"	admin.ssoMapping.add	interaction	write-or-command	write-or-command						
+settings	modules/settings/ui/user-context.tsx	75	reload	api	transport	GET	`/api/settings?workspace=${boot.workspace.id}`		effect	effect-read	stateful-feature						
+settings	modules/settings/ui/user/account.tsx	37	send	fetch	transport	GET	"/api/avatars"		interaction	interaction	interaction						
+settings	modules/settings/ui/user/data.tsx	181	line 177	fetch	transport	GET	`/api/backup?workspace=${boot.workspace.id}`		interaction	interaction	interaction						
+settings	modules/settings/ui/user/data.tsx	204	line 201	api	transport	GET	`/api/export?workspace=${boot.workspace.id}`		interaction	specialized	specialized						
+settings	modules/settings/ui/user/data.tsx	253	line 248	fetch	transport	POST	`/api/backup?workspace=${boot.workspace.id}`		interaction	write-or-command	write-or-command						
+settings	modules/settings/ui/user/group-edit.tsx	82	line 81	run	wrapper	wrapper	async () => { setUsage(await api<GroupUsage>("/api/command", { action: "group.usage", groupId: group.id })); }		interaction	interaction	interaction						
+settings	modules/settings/ui/user/group-edit.tsx	83	line 82	api	transport	POST	"/api/command"	group.usage	interaction	write-or-command	write-or-command						
+settings	modules/settings/ui/user/notifications.tsx	26	NotificationsSection	useSettingsResource	hook	GET	"/api/messengers"			query	query	account,id,workspace,locale,resource	0	0		0	none
+settings	modules/settings/ui/user/security.tsx	29	SecuritySection	useSettingsResource	hook	GET	"/api/security"			query	query	account,id,workspace,locale,resource	0	0		0	none
+settings	modules/settings/ui/user/slack-import.tsx	83	discard	api	transport	POST	"/api/import/slack"	discard	interaction	write-or-command	write-or-command						
+settings	modules/settings/ui/user/slack-import.tsx	90	start	api	transport	POST	"/api/import/slack"	import	interaction	write-or-command	write-or-command						
+settings	modules/settings/ui/user/slack-import.tsx	101	start	api	transport	GET	`/api/import/source/job?id=${job}`		interaction	interaction	interaction						
+settings	modules/settings/ui/user/tags.tsx	309	line 306	api	transport	POST	"/api/command"	meta.usage	effect	write-or-command	write-or-command						
+settings	modules/settings/ui/user/workspace-features.tsx	86	line 83	api	transport	GET	`/api/chat/retention?workspace=${encodeURIComponent(workspaceId)}`		effect	effect-read	stateful-feature						
+settings	modules/settings/ui/user/workspace-look.tsx	59	line 57	api	transport	POST	"/api/command"	workspace.look	effect	write-or-command	write-or-command						
+settings	modules/settings/ui/user/workspace-look.tsx	354	upload	fetch	transport	POST	"/api/workspace-fonts"		interaction	write-or-command	write-or-command						
+settings	modules/settings/ui/user/workspace-look.tsx	357	upload	api	transport	POST	"/api/command"	workspace.look	interaction	write-or-command	write-or-command						
+study	modules/study/ui/ai-cards.tsx	86	line 84	api	transport	GET	`/api/study/due?${new URLSearchParams({ workspace: workspaceId, zone: localZone() })}`		effect	effect-read	stateful-feature						
+study	modules/study/ui/ai-cards.tsx	100	load	api	transport	GET	`/api/media?${new URLSearchParams({ workspace: workspaceId, kind: kindOf })}`		effect	effect-read	stateful-feature						
+study	modules/study/ui/card-dialogs.tsx	93	line 91	api	transport	POST	"/api/command"	study.info	effect	write-or-command	write-or-command						
+study	modules/study/ui/card-list.tsx	135	load	api	transport	POST	"/api/command"	study.cards	effect+interaction	write-or-command	write-or-command						
+study	modules/study/ui/card-list.tsx	201	run	api	transport	POST	"/api/command"	study.card	interaction	write-or-command	write-or-command						
+study	modules/study/ui/card-list.tsx	229	undo	api	transport	POST	"/api/command"	study.card.undo	interaction	write-or-command	write-or-command						
+study	modules/study/ui/custom-study.tsx	149	line 146	api	transport	POST	"/api/command"	study.custom		write-or-command	write-or-command						
+study	modules/study/ui/custom-study.tsx	180	line 175	api	transport	POST	"/api/command"	study.review		write-or-command	write-or-command						
+study	modules/study/ui/custom-study.tsx	189	line 187	api	transport	POST	"/api/command"	study.undo		write-or-command	write-or-command						
+study	modules/study/ui/database-study.tsx	165	more	api	transport	POST	"/api/command"	study.prefs	interaction	write-or-command	write-or-command						
+study	modules/study/ui/database-study.tsx	377	line 375	api	transport	POST	"/api/command"	study.prefs	interaction	write-or-command	write-or-command						
+study	modules/study/ui/focus.tsx	91	line 80	api	transport	POST	"/api/command"	study.review		write-or-command	write-or-command						
+study	modules/study/ui/focus.tsx	105	line 98	api	transport	POST	"/api/command"	study.undo		write-or-command	write-or-command						
+study	modules/study/ui/focus.tsx	109	line 108	api	transport	POST	"/api/command"	study.prefs		write-or-command	write-or-command						
+study	modules/study/ui/focus.tsx	114	line 113	api	transport	POST	"/api/command"	study.card		write-or-command	write-or-command						
+study	modules/study/ui/focus.tsx	126	line 126	api	transport	POST	"/api/command"	study.card.undo		write-or-command	write-or-command						
+study	modules/study/ui/offline.ts	59	refreshStoredDeck	fetch	transport	GET	key		effect+interaction+subscription+timer	specialized	specialized				signal		
+study	modules/study/ui/offline.ts	82	studyLoad	api	transport	GET	`/api/pages/${pageId}/study?${query}`		effect+interaction+subscription	specialized	specialized						
+study	modules/study/ui/offline.ts	106	line 97	fetch	transport	POST	"/api/command"	study.reviews	effect+interaction+subscription+timer	specialized	specialized						
+study	modules/study/ui/optimize.tsx	97	line 89	api	transport	POST	"/api/command"	study.history	effect	write-or-command	write-or-command						
+study	modules/study/ui/optimize.tsx	155	send	api	transport	POST	"/api/command"		interaction	write-or-command	write-or-command						
+study	modules/study/ui/public-practice.tsx	26	fetchCards	fetch	transport	GET	`/api/share/${encodeURIComponent(token)}?${query}`			helper	public-session						
+study	modules/study/ui/screen.tsx	42	save	api	transport	POST	"/api/command"	study.reminder	interaction+timer	subscription	subscription						
+study	modules/study/ui/screen.tsx	131	load	api	transport	GET	`/api/study/due?${new URLSearchParams({ workspace: workspaceId, zone: localZone() })}`		effect	effect-read	stateful-feature						
+study	modules/study/ui/stats.tsx	55	useStudyStats	usePanelQuery	hook	GET	["study-stats", params.toString(), version]			query	query	account,id,workspace,locale,resource	0	0	signal	0	none
+study	modules/study/ui/stats.tsx	56	line 55	api	transport	GET	`/api/study/stats?${params}`		query	query	query	account,id,workspace,locale,resource	0	0	signal	0	none
+tasks	modules/tasks/ui/my-reminders.tsx	29	load	api	transport	POST	"/api/command"	pageReminder.list	effect+interaction+subscription	subscription	subscription						
+tasks	modules/tasks/ui/my-reminders.tsx	51	remove	api	transport	POST	"/api/command"	pageReminder.delete	interaction	write-or-command	write-or-command						
+tasks	modules/tasks/ui/my-task-move-dialog.tsx	64	line 62	api	transport	POST	"/api/command"	task.moveTargets	effect	write-or-command	write-or-command						
+tasks	modules/tasks/ui/my-task-move-dialog.tsx	96	submit	api	transport	POST	"/api/command"	task.move	interaction	write-or-command	write-or-command						
+tasks	modules/tasks/ui/my-tasks-actions.ts	144	line 143	api	transport	POST	"/api/command"	task.update		write-or-command	write-or-command						
+tasks	modules/tasks/ui/my-tasks-actions.ts	161	line 161	api	transport	POST	"/api/command"	task.update		write-or-command	write-or-command						
+tasks	modules/tasks/ui/my-tasks-actions.ts	172	line 171	api	transport	POST	"/api/command"	row.update		write-or-command	write-or-command						
+tasks	modules/tasks/ui/my-tasks-actions.ts	197	line 197	api	transport	POST	"/api/home/action"	task.complete		write-or-command	write-or-command						
+tasks	modules/tasks/ui/my-tasks-actions.ts	211	line 210	api	transport	POST	"/api/command"	row.update		write-or-command	write-or-command						
+tasks	modules/tasks/ui/my-tasks-actions.ts	221	line 221	api	transport	POST	"/api/command"	row.update		write-or-command	write-or-command						
+tasks	modules/tasks/ui/my-tasks-actions.ts	232	removeTask	api	transport	POST	"/api/command"	task.delete		write-or-command	write-or-command						
+tasks	modules/tasks/ui/my-tasks-actions.ts	236	line 234	api	transport	POST	"/api/command"	task.restore		write-or-command	write-or-command						
+tasks	modules/tasks/ui/my-tasks-actions.ts	258	trashRecord	api	transport	POST	"/api/command"	row.delete		write-or-command	write-or-command						
+tasks	modules/tasks/ui/my-tasks-actions.ts	263	line 261	api	transport	POST	"/api/command"	row.trash.restore		write-or-command	write-or-command						
+tasks	modules/tasks/ui/my-tasks-actions.ts	301	line 301	api	transport	POST	"/api/command"	task.update		write-or-command	write-or-command						
+tasks	modules/tasks/ui/my-tasks-actions.ts	309	line 309	api	transport	POST	"/api/command"	row.repeat		write-or-command	write-or-command						
+tasks	modules/tasks/ui/my-tasks-add.tsx	98	useTaskTargets	usePanelQuery	hook	GET	["task-targets", workspaceId, open]			query	query	account,id,workspace,locale,resource	0	0	signal	0	none
+tasks	modules/tasks/ui/my-tasks-add.tsx	100	targets	api	transport	GET	`/api/tasks/targets?workspace=${workspaceId}`		query	query	query	account,id,workspace,locale,resource	0	0	signal	0	none
+tasks	modules/tasks/ui/my-tasks-add.tsx	173	chooseTarget	api	transport	POST	"/api/command"	task.target	interaction	write-or-command	write-or-command						
+tasks	modules/tasks/ui/my-tasks-add.tsx	248	add	api	transport	POST	"/api/command"	task.add	interaction	write-or-command	write-or-command						
+tasks	modules/tasks/ui/my-tasks-data.ts	132	received	api	transport	POST	"/api/command"	tasks.seen	effect	write-or-command	write-or-command						
+tasks	modules/tasks/ui/my-tasks-data.ts	142	loadTasks	api	transport	GET	`/api/tasks?workspace=${workspaceId}${done ? "&done=1" : ""}`		effect	effect-read	stateful-feature						
+tasks	modules/tasks/ui/my-tasks-data.ts	161	loadRecords	api	transport	GET	`/api/records?workspace=${workspaceId}&filter=${encodeURIComponent(JSON.stringify(filter))}`		timer	subscription	subscription						
+tasks	modules/tasks/ui/my-tasks-data.ts	176	loadAll	api	transport	GET	`/api/tasks/all?workspace=${workspaceId}${done ? "&done=1" : ""}&records=${wantRecords ? 1 : 0}` + `&workspaces=${chosenKey}&filter=${encodeURIComponent(JSON.stringify(filter))}`		effect	effect-read	stateful-feature						
+tasks	modules/tasks/ui/my-tasks-undo.ts	64	undoTick	api	transport	POST	"/api/command"	tasks.batch.undo		write-or-command	write-or-command						
+tasks	modules/tasks/ui/my-tasks.tsx	483	chooseUnassigned	api	transport	POST	"/api/command"	tasks.unassigned	interaction	write-or-command	write-or-command						
+tasks	modules/tasks/ui/my-tasks.tsx	505	chooseProperties	api	transport	POST	"/api/command"	tasks.properties	interaction	write-or-command	write-or-command						
+tasks	modules/tasks/ui/my-tasks.tsx	535	line 533	api	transport	POST	"/api/command"	task.move.undo	interaction	write-or-command	write-or-command						
+tasks	modules/tasks/ui/my-tasks.tsx	586	saveView	api	transport	POST	"/api/command"	recordView.save	interaction	write-or-command	write-or-command						
+tasks	modules/tasks/ui/my-tasks.tsx	596	deleteView	api	transport	POST	"/api/command"	recordView.delete	interaction	write-or-command	write-or-command						
+tasks	modules/tasks/ui/my-tasks.tsx	682	runBatch	api	transport	POST	"/api/command"	tasks.batch	interaction	write-or-command	write-or-command						
+tasks	modules/tasks/ui/my-tasks.tsx	706	line 704	api	transport	POST	"/api/command"	tasks.batch.undo	interaction	write-or-command	write-or-command						
+tasks	modules/tasks/ui/my-tasks.tsx	1279	line 1279	api	transport	POST	"/api/command"		interaction	write-or-command	write-or-command						
+tasks	modules/tasks/ui/task-bell.tsx	61	set	api	transport	POST	"/api/command"	pageReminder.set		write-or-command	write-or-command						
+tasks	modules/tasks/ui/task-bell.tsx	100	line 99	api	transport	POST	"/api/command"	pageReminder.delete		write-or-command	write-or-command						
+tasks	modules/tasks/ui/tasks-to-database.tsx	62	line 61	api	transport	GET	`/api/pages/${pageId}/tasks-to-database`		effect	effect-read	page-snapshot						
+tasks	modules/tasks/ui/tasks-to-database.tsx	77	line 74	api	transport	GET	`/api/pages/${target}`		effect	effect-read	page-snapshot						
+templates	modules/templates/ui/saved-templates.tsx	87	withDependencies	api	transport	POST	"/api/command"	template.dependencies	interaction	write-or-command	write-or-command						
+templates	modules/templates/ui/saved-templates.tsx	100	refresh	api	transport	GET	`/api/templates?workspace=${workspaceId}`		effect+interaction	effect-read	stateful-feature						
+templates	modules/templates/ui/saved-templates.tsx	112	change	api	transport	POST	"/api/command"		interaction	write-or-command	write-or-command						
+templates	modules/templates/ui/saved-templates.tsx	165	editContent	api	transport	POST	"/api/command"	template.draft	interaction	write-or-command	write-or-command						
+templates	modules/templates/ui/saved-templates.tsx	184	replaceContent	api	transport	POST	"/api/command"	template.content	interaction	write-or-command	write-or-command						
+templates	modules/templates/ui/saved-templates.tsx	207	emptyTemplates	api	transport	POST	"/api/command"	trash.empty	interaction	write-or-command	write-or-command						
+templates	modules/templates/ui/saved-templates.tsx	241	importFile	fetch	transport	POST	"/api/templates/import"		interaction	write-or-command	write-or-command						
+templates	modules/templates/ui/template-draft-bar.tsx	39	send	api	transport	POST	"/api/command"		interaction	write-or-command	write-or-command						
+timetracking	modules/timetracking/ui/record-time.tsx	44	load	api	transport	GET	`/api/time-entries?page=${pageId}&row=${row.id}&field=${encodeURIComponent(field.id)}`		effect+subscription	subscription	subscription						
+timetracking	modules/timetracking/ui/record-time.tsx	64	send	api	transport	POST	"/api/command"		interaction	write-or-command	write-or-command						
+transcription	modules/transcription/transcribe-client.ts	19	transcriptionQuota	fetch	transport	GET	"/api/transcribe/quota"		query	query	query	account,id,workspace,locale,resource	0	0	signal	0	none
+transcription	modules/transcription/transcribe-client.ts	37	transcribeRecording	fetch	transport	POST	"/api/transcribe"		interaction	write-or-command	write-or-command				signal		
+transcription	modules/transcription/transcribe-client.ts	37	transcribeRecording	transcriptResponse	wrapper	wrapper	await fetch("/api/transcribe", { method: "POST", body: form, signal })		interaction	interaction	interaction						
+transcription	modules/transcription/transcribe-client.ts	44	transcribeRecording	fetch	transport	POST	`/api/transcribe/chunk?${params}`		interaction	write-or-command	write-or-command				signal		
+transcription	modules/transcription/transcribe-client.ts	53	transcribeRecording	transcriptResponse	wrapper	wrapper	await fetch("/api/transcribe/finish", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ upload, pageId, parts, name: file.name.slice(0, 200) || "aufnahme.webm", type: (file.type ||		interaction	specialized	specialized						
+transcription	modules/transcription/transcribe-client.ts	54	transcribeRecording	fetch	transport	POST	"/api/transcribe/finish"		interaction	write-or-command	write-or-command						
+transcription	modules/transcription/ui/voice-recorder.tsx	56	VoiceRecorder	usePanelQuery	hook	GET	["transcription-quota", showQuota]			query	query	account,id,workspace,locale,resource	0	0		0	none
+ui	modules/ui/ai-request.ts	18	postJson	fetch	transport	POST	url		effect+interaction+timer	subscription	subscription				signal		
+ui	modules/ui/ai-request.ts	28	recognizeHandwritingAi	postJson	transport	POST	"/api/ai/handwriting"		interaction	write-or-command	write-or-command				signal		
+ui	modules/ui/chunked-upload-client.ts	81	uploadInParts	answer	wrapper	wrapper	`/api/uploads/${encodeURIComponent(earlier)}`			specialized	specialized						
+ui	modules/ui/chunked-upload-client.ts	90	uploadInParts	answer	wrapper	wrapper	"/api/uploads"			specialized	specialized						
+ui	modules/ui/ui/ai-model-choice.tsx	42	storeChoice	api	transport	POST	"/api/command"	ai.settings	interaction	write-or-command	write-or-command						
+ui	modules/ui/ui/image-placeholder.ts	65	flush	fetch	transport	GET	`/api/files/placeholders?ids=${batch.map(encodeURIComponent).join(",")}`		timer	subscription	subscription						
+ui	modules/ui/ui/pdf-loader.tsx	55	line 54	fetch	transport	GET	src		effect+interaction+timer	subscription	subscription						
+ui	modules/ui/ui/print-page.ts	110	line 106	fetch	transport	GET	el.href		timer	subscription	subscription						
+ui	modules/ui/ui/print-page.ts	205	printInBrowser	fetch	transport	POST	"/api/print"		timer	subscription	subscription						
+ui	modules/ui/ui/print-page.ts	244	line 238	fetch	transport	GET	url		timer	subscription	subscription						
+ui	modules/ui/ui/query-boundary.tsx	63	usePanelQuery	useQuery	hook	GET	{ queryKey, enabled: !!queryKey[1] && enabled, queryFn: ({ signal }) => read(signal), retry: false, gcTime: 0, refetchOnWindowFocus: false, refetchOnReconnect: false, networkMode: "always", }		query	query	query	account,id,workspace,locale,resource	0	0	signal	0	none
+ui	modules/ui/ui/row-timer.tsx	46	line 44	api	transport	POST	"/api/command"	time.undoStart	interaction	write-or-command	write-or-command						
+ui	modules/ui/ui/row-timer.tsx	64	refresh	api	transport	GET	"/api/time-entries/running"		effect+interaction	effect-read	subscription-or-realtime						
+ui	modules/ui/ui/row-timer.tsx	131	send	api	transport	POST	"/api/command"		interaction	write-or-command	write-or-command						
+ui	modules/ui/ui/ui.tsx	793	apiIfChanged	fetch	transport	GET	url		effect+interaction+subscription+timer	transport-helper	transport-helper						
+ui	modules/ui/ui/ui.tsx	829	api	fetch	transport	dynamic	url		effect+interaction+mutation+query+subscription+timer	transport-helper	transport-helper						
+ui	modules/ui/ui/ui.tsx	833	api	fetch	transport	dynamic	url		effect+interaction+mutation+query+subscription+timer	transport-helper	transport-helper						
+ui	modules/ui/ui/workspace-live.ts	106	open	source	wrapper	wrapper	`/api/live?workspace=${encodeURIComponent(workspaceId)}`		effect+timer	specialized	specialized						
+ui	modules/ui/upload-progress.ts	103	postUpload	inParts	wrapper	wrapper	"/api/upload"		effect+interaction	specialized	specialized						
+ui	modules/ui/upload-progress.ts	104	postUpload	fetch	transport	POST	"/api/upload"		effect+interaction	specialized	specialized				signal		
+viewers	modules/viewers/model-load.ts	18	fetchModel	fetch	transport	GET	src		effect	specialized	specialized				signal		
+viewers	modules/viewers/ui/html-viewer-dialog.tsx	60	line 58	fetch	transport	HEAD	preview		effect	specialized	specialized				signal		
+viewers	modules/viewers/ui/html-viewer-dialog.tsx	85	remember	api	transport	POST	"/api/command"	profile.htmlScripts	interaction	write-or-command	write-or-command						
+viewers	modules/viewers/ui/office-viewer-dialog.tsx	141	line 139	fetch	transport	GET	officePreviewUrl(src)		effect	specialized	specialized				signal		
+viewers	modules/viewers/ui/sheet-viewer-dialog.tsx	74	line 71	fetch	transport	GET	sheetPreviewUrl(src, sheet)		effect	specialized	specialized				signal		
+whiteboards	modules/whiteboards/ui/ai-panel.tsx	72	post	fetch	transport	POST	url		interaction	write-or-command	write-or-command				signal		
+whiteboards	modules/whiteboards/ui/ai-panel.tsx	171	line 169	post	wrapper	wrapper	"/api/ai/whiteboard/cluster"		interaction	interaction	interaction						
+whiteboards	modules/whiteboards/ui/ai-panel.tsx	201	line 199	post	wrapper	wrapper	"/api/ai/whiteboard/summarize"		interaction	interaction	interaction						
+whiteboards	modules/whiteboards/ui/ai-panel.tsx	215	line 215	post	wrapper	wrapper	"/api/ai/whiteboard/generate"		interaction	interaction	interaction						
+whiteboards	modules/whiteboards/ui/ai-panel.tsx	561	line 560	api	transport	GET	`/api/transfer-targets?page=${ctl.pageId}`		effect	effect-read	stateful-feature						
+whiteboards	modules/whiteboards/ui/ai-panel.tsx	575	line 568	api	transport	GET	`/api/pages/${target}`		effect	effect-read	page-snapshot						
+whiteboards	modules/whiteboards/ui/ai-panel.tsx	605	line 601	post	wrapper	wrapper	"/api/ai/whiteboard/split"		interaction	interaction	interaction						
+whiteboards	modules/whiteboards/ui/ai-panel.tsx	637	line 634	api	transport	POST	"/api/command"	whiteboard.toRecords	interaction	write-or-command	write-or-command						
+whiteboards	modules/whiteboards/ui/board-comment.tsx	59	line 55	fetch	transport	GET	`/api/whiteboards/${pageId}/comments?mentions=${encodeURIComponent(wanted)}`		effect	effect-read	subscription-or-realtime						
+whiteboards	modules/whiteboards/ui/board-comment.tsx	235	notify	fetch	transport	POST	`/api/whiteboards/${pageId}/comments`		interaction	write-or-command	write-or-command						
+whiteboards	modules/whiteboards/ui/board-comment.tsx	635	timer	fetch	transport	POST	`/api/whiteboards/${pageId}/comments`		timer	subscription	subscription						
+whiteboards	modules/whiteboards/ui/board-export.ts	106	line 102	fetch	transport	GET	url		interaction	specialized	specialized						
+whiteboards	modules/whiteboards/ui/card-preview.tsx	22	load	fetch	transport	GET	`/api/pages/${pageId}/preview`		effect+interaction+subscription+timer	subscription	subscription						
+whiteboards	modules/whiteboards/ui/card-preview.tsx	86	loadDocument	fetch	transport	GET	`/api/pages/${pageId}/preview?full=1`		effect+interaction+subscription+timer	subscription	subscription						
+whiteboards	modules/whiteboards/ui/embed.tsx	49	load	fetch	transport	GET	`/api/pages/${pageId}`		effect+timer	subscription	subscription						
+whiteboards	modules/whiteboards/ui/facilitation.tsx	144	load	api	transport	GET	url		effect+timer	subscription	subscription						
+whiteboards	modules/whiteboards/ui/facilitation.tsx	206	post	api	transport	POST	url		interaction	write-or-command	write-or-command						
+whiteboards	modules/whiteboards/ui/facilitation.tsx	271	tick	api	transport	POST	url		effect+timer	subscription	subscription						
+whiteboards	modules/whiteboards/ui/facilitation.tsx	301	leave	fetch	transport	POST	url		effect+subscription	subscription	subscription						
+whiteboards	modules/whiteboards/ui/facilitation.tsx	314	line 304	api	transport	POST	url		effect	write-or-command	write-or-command						
+whiteboards	modules/whiteboards/ui/facilitation.tsx	362	line 359	api	transport	GET	`/api/pages/${cardDb}`		effect	effect-read	page-snapshot						
+whiteboards	modules/whiteboards/ui/link-card.tsx	27	findBoardLink	fetch	transport	POST	`/api/whiteboards/${encodeURIComponent(pageId)}/links`		timer	subscription	subscription						
+whiteboards	modules/whiteboards/ui/media-search.tsx	31	MediaSearch	useQuery	hook	GET	{ queryKey, enabled: !!queryKey[1] && open && canSearchImages, queryFn: ({ signal }) => api<{ enabled: boolean }>("/api/images/gifs", undefined, {}, signal), staleTime: Infinity, gcTime: Infinity, retry: false, networkMo			query	query	account,id,workspace,locale,resource	Infinity	Infinity	signal	0	none
+whiteboards	modules/whiteboards/ui/media-search.tsx	34	line 34	api	transport	GET	"/api/images/gifs"		query	query	query	account,id,workspace,locale,resource	Infinity	Infinity	signal	0	none
+whiteboards	modules/whiteboards/ui/media-search.tsx	56	search	api	transport	GET	`/api/images/gifs?q=${encodeURIComponent(query.trim())}`		interaction	interaction	interaction						
+whiteboards	modules/whiteboards/ui/media-search.tsx	57	search	api	transport	GET	`/api/images/search?q=${encodeURIComponent(query.trim())}`		interaction	interaction	interaction						
+whiteboards	modules/whiteboards/ui/on-whiteboards.tsx	20	OnWhiteboards	usePanelQuery	hook	GET	["whiteboard-backlinks", pageId, rowId]			query	query	account,id,workspace,locale,resource	0	0	signal	0	none
+whiteboards	modules/whiteboards/ui/on-whiteboards.tsx	21	own	api	transport	GET	rowId ? `/api/pages/${pageId}/rows/${rowId}/whiteboards` : `/api/pages/${pageId}/whiteboards`		query	query	query	account,id,workspace,locale,resource	0	0	signal	0	none
+whiteboards	modules/whiteboards/ui/pdf-board-page.tsx	56	line 54	fetch	transport	GET	`${src}/ink`		effect	specialized	specialized						
+whiteboards	modules/whiteboards/ui/pdf-board-page.tsx	80	line 78	fetch	transport	GET	url		timer	subscription	subscription						
+whiteboards	modules/whiteboards/ui/rack-panels.tsx	444	useRackTemplates	usePanelQuery	hook	GET	["rack-templates", board.pageId, !!board.guest, revision]			query	query	account,id,workspace,locale,resource	0	0	signal	0	none
+whiteboards	modules/whiteboards/ui/rack-panels.tsx	446	line 446	api	transport	GET	`/api/whiteboards/${board.pageId}/rack-templates`		query	query	query	account,id,workspace,locale,resource	0	0	signal	0	none
+whiteboards	modules/whiteboards/ui/rack-panels.tsx	564	line 561	api	transport	POST	`/api/whiteboards/${board.pageId}/rack-templates`	delete	interaction	write-or-command	write-or-command						
+whiteboards	modules/whiteboards/ui/rack-panels.tsx	996	line 991	api	transport	POST	`/api/whiteboards/${board.pageId}/rack-templates`	save	interaction	write-or-command	write-or-command						
+whiteboards	modules/whiteboards/ui/rack-panels.tsx	1520	line 1515	api	transport	POST	`/api/whiteboards/${board.pageId}/netbox`		interaction	write-or-command	write-or-command						
+whiteboards	modules/whiteboards/ui/relation-graph.tsx	45	insertGraph	api	transport	GET	url(board, graphQuery(spec))		interaction	interaction	interaction						
+whiteboards	modules/whiteboards/ui/relation-graph.tsx	64	rerunRelationGraph	api	transport	GET	url(board, graphQuery(spec))		interaction	interaction	interaction						
+whiteboards	modules/whiteboards/ui/relation-graph.tsx	157	line 152	api	transport	GET	url(board, graphQuery(start))		effect	effect-read	stateful-feature						
+whiteboards	modules/whiteboards/ui/relation-graph.tsx	178	openDatabase	api	transport	GET	`/api/pages/${p.id}`		interaction	interaction	interaction						
+whiteboards	modules/whiteboards/ui/template-gallery.tsx	58	TemplateGallery	usePanelQuery	hook	GET	["board-templates", pageId, revision, showOwn]			query	query	account,id,workspace,locale,resource	0	0	signal	0	none
+whiteboards	modules/whiteboards/ui/template-gallery.tsx	60	templates	api	transport	GET	`/api/whiteboards/${pageId}/templates`		query	query	query	account,id,workspace,locale,resource	0	0	signal	0	none
+whiteboards	modules/whiteboards/ui/template-gallery.tsx	78	save	api	transport	POST	`/api/whiteboards/${pageId}/templates`	save	interaction	write-or-command	write-or-command						
+whiteboards	modules/whiteboards/ui/template-gallery.tsx	185	line 183	api	transport	POST	`/api/whiteboards/${pageId}/templates`	delete	interaction	write-or-command	write-or-command						
+whiteboards	modules/whiteboards/ui/timeline-item.tsx	52	load	api	transport	GET	`/api/pages/${pageId}`		effect+timer	subscription	subscription						
+whiteboards	modules/whiteboards/ui/timeline-item.tsx	153	end	api	transport	POST	"/api/command"	row.update	interaction	write-or-command	write-or-command						
+whiteboards	modules/whiteboards/ui/timeline-item.tsx	230	line 227	api	transport	GET	`/api/pages/${source.pageId}`		effect	effect-read	page-snapshot						
+whiteboards	modules/whiteboards/ui/whiteboard.tsx	559	toggleDarkCanvas	api	transport	POST	"/api/command"	profile.whiteboardCanvas		write-or-command	write-or-command						
+whiteboards	modules/whiteboards/ui/whiteboard.tsx	800	sync	api	transport	POST	guestUrl || "/api/command"		timer	subscription	subscription						
+whiteboards	modules/whiteboards/ui/whiteboard.tsx	850	leave	fetch	transport	POST	guest ? shareBoardUrl(guest) : "/api/command"		effect+subscription	subscription	subscription						
+whiteboards	modules/whiteboards/ui/whiteboard.tsx	906	flushCursor	fetch	transport	POST	guest ? shareBoardUrl(guest) : `/api/whiteboards/${pageId}/cursor`	cursor	timer	subscription	subscription						
+whiteboards	modules/whiteboards/ui/whiteboard.tsx	938	line 936	api	transport	GET	`/api/whiteboards/${pageId}/cursors`		timer	subscription	subscription						
+whiteboards	modules/whiteboards/ui/whiteboard.tsx	996	line 990	fetch	transport	POST	guest ? shareBoardUrl(guest) : `/api/whiteboards/${pageId}/cursor`	cursor	effect	write-or-command	write-or-command						
+whiteboards	modules/whiteboards/ui/whiteboard.tsx	1055	importBoardFile	fetch	transport	POST	"/api/whiteboards/import"		interaction	write-or-command	write-or-command						
+whiteboards	modules/whiteboards/ui/whiteboard.tsx	1537	load	api	transport	GET	`/api/whiteboards/${pageId}/cards?rows=${rowRefs}`		effect+timer	subscription	subscription						
+whiteboards	modules/whiteboards/ui/whiteboard.tsx	5817	line 5816	api	transport	POST	"/api/images/import"		interaction	write-or-command	write-or-command						
+whiteboards	modules/whiteboards/ui/whiteboard.tsx	5949	line 5945	api	transport	GET	`/api/pages/${p.id}`		interaction	interaction	interaction						
+workflows	modules/workflows/ui/approvals.tsx	23	load	api	transport	GET	`/api/workflows/${pageId}/approvals`		effect+timer	subscription	subscription						
+workflows	modules/workflows/ui/approvals.tsx	74	decide	api	transport	POST	"/api/command"	workflow.approve	interaction	write-or-command	write-or-command						
+workflows	modules/workflows/ui/automation-task.tsx	72	line 69	api	transport	GET	`/api/pages/${id}`		effect	snapshot-or-embed	snapshot-or-embed						
+workflows	modules/workflows/ui/config-form.tsx	1072	line 1068	api	transport	GET	`/api/workflows/${pageId}/resources`		effect	effect-read	stateful-feature						
+workflows	modules/workflows/ui/config-form.tsx	1117	load	api	transport	GET	`/api/workflows/${ctx.pageId}/credentials`		effect+interaction	effect-read	stateful-feature						
+workflows	modules/workflows/ui/config-form.tsx	1179	save	api	transport	POST	"/api/command"	workflow.credential.set	interaction	write-or-command	write-or-command						
+workflows	modules/workflows/ui/config-form.tsx	1224	line 1222	api	transport	POST	"/api/command"	workflow.credential.remove	interaction	write-or-command	write-or-command						
+workflows	modules/workflows/ui/config-form.tsx	1254	call	api	transport	POST	"/api/command"	workflow.hook	effect+interaction	write-or-command	write-or-command						
+workflows	modules/workflows/ui/config-form.tsx	1323	line 1317	api	transport	GET	`/api/templates?workspace=${workspaceId}`		effect	effect-read	stateful-feature						
+workflows	modules/workflows/ui/config-form.tsx	1357	line 1354	api	transport	GET	`/api/tags?workspaceId=${workspaceId}`		effect	effect-read	stateful-feature						
+workflows	modules/workflows/ui/database-automations.tsx	211	line 208	api	transport	POST	"/api/command"	workflow.fromRule	interaction	write-or-command	write-or-command						
+workflows	modules/workflows/ui/dialogs.tsx	98	line 95	api	transport	POST	"/api/command"	workflow.validate	effect	write-or-command	write-or-command						
+workflows	modules/workflows/ui/dialogs.tsx	207	line 204	api	transport	POST	"/api/command"	workflow.activate	interaction	write-or-command	write-or-command						
+workflows	modules/workflows/ui/dialogs.tsx	305	start	api	transport	POST	"/api/command"	workflow.test	interaction	write-or-command	write-or-command						
+workflows	modules/workflows/ui/dialogs.tsx	610	line 606	api	transport	GET	`/api/workflows/${pageId}/runs?status=open&mode=live&limit=200`		effect	effect-read	stateful-feature						
+workflows	modules/workflows/ui/dialogs.tsx	638	line 635	api	transport	POST	"/api/command"	workflow.pause	interaction	write-or-command	write-or-command						
+workflows	modules/workflows/ui/runs.tsx	49	load	api	transport	GET	`/api/workflow-runs/${runId}`		effect+timer	subscription	subscription						
+workflows	modules/workflows/ui/runs.tsx	90	load	api	transport	GET	`/api/workflows/${pageId}/runs?limit=100${q ? `&${q}` : ""}`		effect+timer	subscription	subscription						
+workflows	modules/workflows/ui/runs.tsx	199	line 197	api	transport	POST	"/api/command"	workflow.run.cancel	interaction	write-or-command	write-or-command						
+workflows	modules/workflows/ui/runs.tsx	216	line 213	api	transport	POST	"/api/command"	workflow.run.retry	interaction	write-or-command	write-or-command						
+workflows	modules/workflows/ui/start.tsx	58	readFile	api	transport	POST	"/api/command"	workflow.import	interaction	write-or-command	write-or-command						
+workflows	modules/workflows/ui/start.tsx	135	line 131	api	transport	POST	"/api/command"	workflow.import	interaction	write-or-command	write-or-command						
+workflows	modules/workflows/ui/start.tsx	363	line 359	api	transport	POST	"/api/command"	inbound.save	interaction	write-or-command	write-or-command						
+workflows	modules/workflows/ui/start.tsx	455	line 452	api	transport	POST	"/api/ai/workflow/draft"		interaction	write-or-command	write-or-command						
+workflows	modules/workflows/ui/use-databases.ts	17	load	api	transport	GET	`/api/pages/${pageId}`		effect	specialized	specialized						
+workflows	modules/workflows/ui/use-draft.ts	85	sync	api	transport	POST	"/api/command"	workflow.sync	effect+timer	subscription	subscription						
+workflows	modules/workflows/ui/use-draft.ts	117	leave	fetch	transport	POST	"/api/command"		effect+subscription	subscription	subscription						
+workflows	modules/workflows/ui/versions.tsx	60	line 58	api	transport	GET	`/api/workflows/${pageId}/versions`		effect	effect-read	stateful-feature						
+workflows	modules/workflows/ui/versions.tsx	71	line 67	api	transport	GET	`/api/workflows/${pageId}/versions/${open}`		effect	effect-read	stateful-feature						
+workflows	modules/workflows/ui/versions.tsx	126	line 123	api	transport	POST	"/api/command"	workflow.restore	interaction	write-or-command	write-or-command						
+workflows	modules/workflows/ui/workflow-view.tsx	374	timer	api	transport	POST	"/api/command"	workflow.validate	timer	subscription	subscription						
+workflows	modules/workflows/ui/workflow-view.tsx	463	discard	api	transport	POST	"/api/command"	workflow.restore	interaction	write-or-command	write-or-command						
+workflows	modules/workflows/ui/workflow-view.tsx	723	downloadExport	api	transport	GET	`/api/workflows/${pageId}/export`		interaction	specialized	specialized						
+workspaces	modules/workspaces/ui/page-people.tsx	57	line 55	api	transport	GET	`/api/pages/${pageId}/shares`		effect	effect-read	auth-or-grant						
+workspaces	modules/workspaces/ui/page-people.tsx	73	command	api	transport	POST	"/api/command"		interaction	write-or-command	write-or-command						
+workspaces	modules/workspaces/ui/space-access.tsx	25	load	api	transport	POST	"/api/command"	space.access	effect+interaction	write-or-command	write-or-command						
+workspaces	modules/workspaces/ui/space-access.tsx	32	set	api	transport	POST	"/api/command"	grant.set	interaction	write-or-command	write-or-command						
+workspaces	modules/workspaces/ui/workspace-lifecycle.tsx	43	submit	api	transport	POST	"/api/command"	workspace.${mode}	interaction	write-or-command	write-or-command						
+src	src/server.ts	14	line 11	fetch	transport	dynamic	req			service	service						

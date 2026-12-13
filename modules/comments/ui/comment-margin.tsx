@@ -33,7 +33,7 @@ const GAP = 8;
 // A card: placed by script (--card-top), shown once placed; the open one
 // lifts above the others with its thread.
 const CARD = cn(
-  "comment-margin-card invisible absolute top-0 left-0 w-full translate-y-[var(--card-top,0rem)] rounded-md border border-border bg-background text-md leading-[1.45]",
+  "comment-margin-card invisible absolute top-0 left-0 w-full translate-y-[var(--card-top,0rem)] rounded-md border border-border bg-background text-md leading-body",
   "[&[data-placed]:not([data-hidden])]:visible [&[data-placed]:not([data-hidden])]:[transition:translate_var(--motion-base,0.2s)_var(--ease-standard,ease)] motion-reduce:[&[data-placed]:not([data-hidden])]:[transition:none]",
   COMPACT_FIRST_ACTIONS,
 );

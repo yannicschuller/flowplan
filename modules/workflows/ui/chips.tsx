@@ -4,18 +4,20 @@
 // a chip opens its filters (the list of §7.2 with their arguments) and a
 // preview of the result from the last test run. Clicking the text (or Enter
 // on it) goes back to typing. One-line fields keep the text form.
-import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
+import { useId, useMemo, useState, type ReactNode } from "react";
+import { errorText } from "@/modules/platform/error-message";
+import { z } from "zod";
 import { Trash, X } from "@phosphor-icons/react";
 import { Select } from "@/modules/ui/ui/select";
 import { FILTERS, formatTemplate, parseTemplate, renderText, type FilterArg, type Placeholder, type Segment } from "@/modules/workflows/placeholders";
 import { useLocale } from "@/modules/i18n/ui/i18n";
-import { displayContext, showText, useStableT, type T } from "./model";
+import { displayContext, showText, useStableT, type T, type WorkflowLabels } from "./model";
 import type { PickerContext } from "@/modules/workflows/ui/picker-context";
 import { INLINE } from "./styles";
 
-// The arguments of each filter: kind and name [de, en].
+type FilterArgument = [kind: "text" | "number", de: string, en: string];
 // i18n-table: 2 – [kind, German, English]
-const FILTER_ARGS: Record<string, [("text" | "number"), string, string][]> = {
+const FILTER_ARGS = new Map<string, FilterArgument[]>(Object.entries({
   date: [["text", "Format (z. B. dd.MM.yyyy, kurz, lang)", "Format (e.g. yyyy-MM-dd, short, long)"]],
   add_days: [["number", "Tage", "Days"]],
   add_hours: [["number", "Stunden", "Hours"]],
@@ -30,9 +32,9 @@ const FILTER_ARGS: Record<string, [("text" | "number"), string, string][]> = {
   default: [["text", "Wert, wenn leer", "Value when empty"]],
   join: [["text", "Trenner (Standard „, “)", "Separator (default “, ”)"]],
   number: [["number", "Nachkommastellen", "Decimals"]],
-};
+} satisfies Record<string, FilterArgument[]>));
 // i18n-table: 1 – [German, English] pairs (what a filter does)
-const FILTER_TEXT: Record<string, [string, string]> = {
+const FILTER_TEXT: WorkflowLabels = {
   date: ["Datum formatieren", "Format a date"],
   add_days: ["Tage dazu", "Add days"],
   add_hours: ["Stunden dazu", "Add hours"],
@@ -73,7 +75,7 @@ export function ChipText({ value, picker, disabled, onChange, onEdit, label }: {
         className="no-select box-border min-h-16 cursor-text rounded-control border border-border bg-background px-2.25 py-1.5 text-md-plus leading-[1.75] whitespace-pre-wrap wrap-anywhere focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary"
         tabIndex={disabled ? -1 : 0}
         aria-label={t("Text bearbeiten", "Edit the text")}
-        onClick={(e) => !disabled && !(e.target as HTMLElement).closest("button, .wf-filter-pop") && onEdit()}
+        onClick={(e) => !disabled && e.target instanceof Element && !e.target.closest("button, .wf-filter-pop") && onEdit()}
         onKeyDown={(e) => {
           if (!disabled && (e.key === "Enter" || e.key === "F2") && e.target === e.currentTarget) {
             e.preventDefault();
@@ -82,7 +84,7 @@ export function ChipText({ value, picker, disabled, onChange, onEdit, label }: {
         }}
       >
         {segments.map((s, i) =>
-          typeof s === "string" ? (
+          !z.util.isObject(s) ? (
             <span key={i}>{s}</span>
           ) : (
             <span key={i} className="no-select relative">
@@ -96,10 +98,10 @@ export function ChipText({ value, picker, disabled, onChange, onEdit, label }: {
         {!segments.length && <span className="muted">{t("Leer", "Empty")}</span>}
       </div>
       {/* A chip whose text changed under an open popover may be gone: only an existing placeholder opens it. */}
-      {open !== null && segments[open] !== undefined && typeof segments[open] !== "string" && (
+      {open !== null && z.util.isObject(segments[open]) && (
         <FilterPopover
-          placeholder={segments[open] as Placeholder}
-          title={chipName(segments[open] as Placeholder)}
+          placeholder={segments[open]}
+          title={chipName(segments[open])}
           picker={picker}
           onClose={() => setOpen(null)}
           onChange={(p) => onChange(formatTemplate(segments.map((x, j) => (j === open ? p : x))))}
@@ -115,20 +117,22 @@ export function ChipText({ value, picker, disabled, onChange, onEdit, label }: {
   );
 }
 
+function focusFilter(box: HTMLDivElement | null) {
+  box?.querySelector<HTMLElement>("select, input, button")?.focus();
+}
+
 function FilterPopover({ placeholder, title, picker, onChange, onRemove, onClose, t }: { placeholder: Placeholder; title: string; picker: PickerContext; onChange: (p: Placeholder) => void; onRemove: () => void; onClose: () => void; t: T }) {
   const locale = useLocale();
   const id = useId();
-  const box = useRef<HTMLDivElement>(null);
-  useEffect(() => box.current?.querySelector<HTMLElement>("select, input, button")?.focus(), []);
   const set = (filters: Placeholder["filters"]) => onChange({ ...placeholder, filters });
   // The result with the values of the last test run, where there are some.
   const preview = useMemo(() => {
     const values = Object.fromEntries(picker.values);
     if (!Object.keys(values).length) return null;
     try {
-      return renderText(formatTemplate([placeholder]), { values: { ...values, $today: new Date().toISOString().slice(0, 10), $now: new Date().toISOString() }, timeZone: picker.graph.settings.timeZone || "UTC", locale: locale as never });
+      return renderText(formatTemplate([placeholder]), { values: { ...values, $today: new Date().toISOString().slice(0, 10), $now: new Date().toISOString() }, timeZone: picker.graph.settings.timeZone || "UTC", locale: locale });
     } catch (e) {
-      return `⚠ ${(e as Error).message}`;
+      return `⚠ ${errorText(e)}`;
     }
   }, [placeholder, picker, locale]);
   const argInput = (f: number, a: number, kind: "text" | "number", label: string, value: FilterArg | undefined): ReactNode => (
@@ -144,7 +148,7 @@ function FilterPopover({ placeholder, title, picker, onChange, onRemove, onClose
           const args = [...x.args];
           args[a] = kind === "number" ? { kind: "number", value: Number(e.target.value) || 0 } : { kind: "string", value: e.target.value };
           // Trailing empty optional arguments go.
-          while (args.length && args[args.length - 1].kind === "string" && (args[args.length - 1] as { value: string }).value === "" && args.length > 1) args.pop();
+          while (args.length && args[args.length - 1].kind === "string" && args[args.length - 1].value === "" && args.length > 1) args.pop();
           return { ...x, args };
         });
         set(filters);
@@ -156,7 +160,7 @@ function FilterPopover({ placeholder, title, picker, onChange, onRemove, onClose
       className="wf-filter-pop mt-1.5 flex cursor-default flex-col gap-2 rounded-md border border-border bg-background p-2.5 leading-[1.4] whitespace-normal shadow-raised"
       role="dialog"
       aria-label={t(`Filter von „${title}“`, `Filters of “${title}”`)}
-      ref={box}
+      ref={focusFilter}
       onKeyDown={(e) => {
         if (e.key === "Escape") {
           e.stopPropagation();
@@ -175,7 +179,7 @@ function FilterPopover({ placeholder, title, picker, onChange, onRemove, onClose
         {placeholder.filters.map((f, i) => (
           <li key={i} className="flex flex-wrap items-center gap-1.5">
             <span className="flex-[1_1_100%] text-sm-plus font-semibold">{t(FILTER_TEXT[f.name]?.[0] || f.name, FILTER_TEXT[f.name]?.[1] || f.name)}</span>
-            {(FILTER_ARGS[f.name] || []).map(([kind, de, en], a) => argInput(i, a, kind, t(de, en), f.args[a]))}
+            {(FILTER_ARGS.get(f.name) || []).map(([kind, de, en], a) => argInput(i, a, kind, t(de, en), f.args[a]))}
             <button type="button" className="icon-button" aria-label={t(`Filter ${i + 1} entfernen`, `Remove filter ${i + 1}`)} onClick={() => set(placeholder.filters.filter((_, j) => j !== i))}>
               <Trash />
             </button>
@@ -190,14 +194,14 @@ function FilterPopover({ placeholder, title, picker, onChange, onRemove, onClose
           onChange={(e) => {
             const name = e.target.value;
             if (!name) return;
-            const args: FilterArg[] = (FILTER_ARGS[name] || []).slice(0, 1).map(([kind]) => (kind === "number" ? { kind: "number", value: name === "truncate" ? 140 : name === "number" ? 2 : 1 } : { kind: "string", value: name === "date" ? "dd.MM.yyyy" : "" }));
+            const args: FilterArg[] = (FILTER_ARGS.get(name) || []).slice(0, 1).map(([kind]) => (kind === "number" ? { kind: "number", value: name === "truncate" ? 140 : name === "number" ? 2 : 1 } : { kind: "string", value: name === "date" ? "dd.MM.yyyy" : "" }));
             set([...placeholder.filters, { name, args }]);
           }}
         >
           <option value="">{t("+ Filter …", "+ Filter …")}</option>
           {Object.keys(FILTERS).map((name) => (
             <option key={name} value={name}>
-              {t(FILTER_TEXT[name][0], FILTER_TEXT[name][1])}
+              {t(FILTER_TEXT[name]?.[0] || name, FILTER_TEXT[name]?.[1] || name)}
             </option>
           ))}
         </Select>

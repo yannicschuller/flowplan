@@ -285,7 +285,7 @@ export function analyzeFile({ file, status, forkFile, baseDecls = [], tipDecls =
       continue;
     }
     const w = c.names.map(whereIs).find(Boolean);
-    if (w) items.push(item(w.category, { ...decl, to: w.to, ...(w.note ? { note: w.note } : {}), ...(w.derived ? { derived: true } : {}) }));
+    if (w) items.push(item(w.category, { ...decl, to: w.to, ...(!!w.note && { note: w.note }), ...(!!w.derived && { derived: true }) }));
     else if (c.names.some((n) => own?.has(n)) || c.kind === "removed") items.push(item("auto", decl));
     else if (!own || c.kind !== "added") items.push(item("gone", decl));
     else {
@@ -320,7 +320,7 @@ export function analyzeCssFile({ file, status, forkFile, baseRules = [], tipRule
     const rws = [...new Set((versions.length ? versions : [null]).flatMap((r) => cssRewritesOf(css, forkFile, r)))];
     if (rws.length) {
       const note = [...new Set(rws.map((r) => r.note).filter(Boolean))].join("; ");
-      return item("rewritten", { ...decl, to: [...new Set(rws.flatMap((r) => [r.to].flat()))].join(", "), ...(note ? { note } : {}) });
+      return item("rewritten", { ...decl, to: [...new Set(rws.flatMap((r) => [r.to].flat()))].join(", "), ...(!!note && { note }) });
     }
     const deleted = forkRules && c.kind === "changed" && c.key !== MODULE_SCOPE && !forkKeys.has(c.key);
     return item((forkExists && !deleted) || status === "A" || c.kind === "removed" ? "auto" : "gone", decl);
@@ -431,7 +431,7 @@ export function portList({ from, to = "upstream/main", repo = process.cwd(), imp
     // Static metadata (icons, manifests, etc.) also creates URLs in Next.
     if (!CODE.test(file) && !(status === "A" && startEntry(forkFile))) {
       const note = NOTES[file] ?? (status === "M" && !existsSync(path.join(top, forkFile)) ? "the fork deleted it" : undefined);
-      report.items.push({ category: "other", file, forkFile, status, ...(note ? { note } : {}) });
+      report.items.push({ category: "other", file, forkFile, status, ...(!!note && { note }) });
       continue;
     }
     const decls = { baseDecls: parsed.get(`b:${file}`), tipDecls: parsed.get(`t:${file}`) };

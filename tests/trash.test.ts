@@ -1,10 +1,12 @@
 import { nowText } from "../modules/platform/db-driver/dialect";
 import { test } from "node:test";
+import { z } from "zod";
 import assert from "node:assert/strict";
 import { mkdtempSync, mkdirSync, writeFileSync, existsSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Identity, Page } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-trash-"));
 const { one, all, run, id } = await import("../modules/platform/db");
 const { command, bootstrap } = await import("../modules/api/api");
@@ -29,7 +31,7 @@ async function fixture() {
   await run("INSERT INTO members VALUES(?,?,?)", wid, viewer.id, "viewer");
   const sid = (await one<{ id: string }>("SELECT id FROM spaces WHERE workspace_id=?", wid))!.id;
   const page = async (title = "Page", parentId?: string, kind = "document", actor = owner, spaceId = sid) =>
-    ((await command(actor, { action: "page.create", workspaceId: wid, spaceId, title, kind, parentId })) as { id: string }).id;
+    createdResult(await command(actor, { action: "page.create", workspaceId: wid, spaceId, title, kind, parentId })).id;
   return { owner, editor, viewer, stranger, wid, sid, page };
 }
 async function file(pageId: string, actor: Identity) {
@@ -54,7 +56,7 @@ test("page.purge deletes the trashed page with its sub-pages and everything hang
   await command(f.owner, { action: "page.snapshot", pageId: root });
   await command(f.owner, { action: "comment.create", pageId: root, body: "A comment" });
   await command(f.owner, { action: "favorite", pageId: child, value: true });
-  const row = (await command(f.owner, { action: "row.create", pageId: table, cells: { title: "Record" } })) as { id: string };
+  const row = createdResult(await command(f.owner, { action: "row.create", pageId: table, cells: { title: "Record" } }));
   await command(f.owner, { action: "comment.create", pageId: table, rowId: row.id, body: "On the record" });
   await command(f.owner, { action: "share.create", pageId: keep, name: "Keep link", role: "viewer" });
   const gone = await file(child, f.owner),
@@ -68,7 +70,8 @@ test("page.purge deletes the trashed page with its sub-pages and everything hang
   // Only from the trash.
   await assert.rejects(async () => await command(f.owner, { action: "page.purge", pageId: root }), { status: 409 });
   await command(f.owner, { action: "page.delete", pageId: root });
-  const result = (await command(f.owner, { action: "page.purge", pageId: root })) as { pages: number };
+  const result = await command(f.owner, { action: "page.purge", pageId: root });
+  assert.ok(z.util.isObject(result) && "pages" in result);
   assert.equal(result.pages, 3);
   for (const pid of [root, child, table]) assert.equal(await exists(pid), false);
   for (const [table_, column] of [
@@ -105,11 +108,11 @@ test("only who may delete the page purges it; restore works until then", async (
   await assert.rejects(async () => await command(f.viewer, { action: "page.purge", pageId: root }), { status: 403 });
   await assert.rejects(async () => await command(f.stranger, { action: "page.purge", pageId: root }), { status: 404 });
   // Read-only API token.
-  await assert.rejects(async () => await command({ ...f.owner, apiScope: "read" } as Identity, { action: "page.purge", pageId: root }), { status: 403 });
+  await assert.rejects(async () => await command({ ...f.owner, apiScope: "read" }, { action: "page.purge", pageId: root }), { status: 403 });
   await command(f.owner, { action: "page.restore", pageId: root });
   assert.equal((await one<Page>("SELECT * FROM pages WHERE id=?", child))!.deleted_at, null);
   // Private space of the owner: the editor sees nothing of it.
-  const priv = ((await command(f.owner, { action: "space.create", workspaceId: f.wid, name: "Mine", private: true })) as { id: string }).id;
+  const priv = createdResult(await command(f.owner, { action: "space.create", workspaceId: f.wid, name: "Mine", private: true })).id;
   const secret = await f.page("Secret", undefined, "document", f.owner, priv);
   await command(f.owner, { action: "page.delete", pageId: secret });
   await assert.rejects(async () => await command(f.editor, { action: "page.purge", pageId: secret }), { status: 404 });
@@ -141,20 +144,21 @@ test("trash.empty deletes only what this person may delete, records included", a
     readOnly = await f.page("Read only"),
     table = await f.page("Table", undefined, "database");
   await run("INSERT INTO grants(resource_id,user_id,group_id,role) VALUES(?,?,?,?)", readOnly, f.editor.id, "", "viewer");
-  const priv = ((await command(f.owner, { action: "space.create", workspaceId: f.wid, name: "Mine", private: true })) as { id: string }).id;
+  const priv = createdResult(await command(f.owner, { action: "space.create", workspaceId: f.wid, name: "Mine", private: true })).id;
   const secret = await f.page("Secret", undefined, "document", f.owner, priv);
-  const row = (await command(f.owner, { action: "row.create", pageId: table, cells: { title: "Gone" } })) as { id: string };
+  const row = createdResult(await command(f.owner, { action: "row.create", pageId: table, cells: { title: "Gone" } }));
   await command(f.owner, { action: "row.delete", pageId: table, rowId: row.id });
   for (const pid of [mine, readOnly, secret]) await command(f.owner, { action: "page.delete", pageId: pid });
   // A space of the editor in the trash, and one of the owner.
-  const editorSpace = ((await command(f.editor, { action: "space.create", workspaceId: f.wid, name: "Editor area" })) as { id: string }).id;
-  const ownerSpace = ((await command(f.owner, { action: "space.create", workspaceId: f.wid, name: "Owner area" })) as { id: string }).id;
+  const editorSpace = createdResult(await command(f.editor, { action: "space.create", workspaceId: f.wid, name: "Editor area" })).id;
+  const ownerSpace = createdResult(await command(f.owner, { action: "space.create", workspaceId: f.wid, name: "Owner area" })).id;
   for (const [actor, sid, name] of [[f.editor, editorSpace, "Editor area"], [f.owner, ownerSpace, "Owner area"]] as const)
     await command(actor, { action: "space.delete", spaceId: sid, version: (await one<{ version: number }>("SELECT version FROM spaces WHERE id=?", sid))!.version, confirmName: name });
 
   assert.deepEqual(await trashCounts(f.editor, f.wid), { pages: 1, spaces: 1, records: 1, files: 0 });
   await assert.rejects(async () => await command(f.viewer, { action: "trash.empty", workspaceId: f.wid }), { status: 403 });
-  const result = (await command(f.editor, { action: "trash.empty", workspaceId: f.wid })) as Record<string, number>;
+  const result = await command(f.editor, { action: "trash.empty", workspaceId: f.wid });
+  assert.ok(z.util.isObject(result) && "pages" in result && "spaces" in result && "records" in result);
   assert.deepEqual({ pages: result.pages, spaces: result.spaces, records: result.records }, { pages: 1, spaces: 1, records: 1 });
   assert.equal(await exists(mine), false);
   assert.ok(await exists(readOnly));
@@ -177,10 +181,10 @@ test("the trash is emptied automatically after the set days; 0 keeps everything"
     oldChild = await f.page("Old child", old),
     recent = await f.page("Recent"),
     table = await f.page("Table", undefined, "database");
-  const row = (await command(f.owner, { action: "row.create", pageId: table, cells: { title: "Old record" } })) as { id: string };
+  const row = createdResult(await command(f.owner, { action: "row.create", pageId: table, cells: { title: "Old record" } }));
   await command(f.owner, { action: "row.delete", pageId: table, rowId: row.id });
   for (const pid of [old, recent]) await command(f.owner, { action: "page.delete", pageId: pid });
-  const area = ((await command(f.owner, { action: "space.create", workspaceId: f.wid, name: "Old area" })) as { id: string }).id;
+  const area = createdResult(await command(f.owner, { action: "space.create", workspaceId: f.wid, name: "Old area" })).id;
   const inArea = await f.page("In area", undefined, "document", f.owner, area);
   await command(f.owner, { action: "space.delete", spaceId: area, version: (await one<{ version: number }>("SELECT version FROM spaces WHERE id=?", area))!.version, confirmName: "Old area" });
   await run("UPDATE pages SET deleted_at=? WHERE id IN (?,?,?)", nowText(Date.now() - 3_456_000_000), old, oldChild, inArea);
@@ -210,7 +214,7 @@ test("templates: deleted for good one by one, by emptying the template trash, an
   const f = await fixture();
   const source = await f.page("Source");
   const save = async (actor: Identity, name: string, visibility = "workspace") => {
-    const tid = ((await command(actor, { action: "template.save", pageId: source, name })) as { id: string }).id;
+    const tid = createdResult(await command(actor, { action: "template.save", pageId: source, name })).id;
     if (visibility !== "workspace") await run("UPDATE templates SET visibility=? WHERE id=?", visibility, tid);
     return tid;
   };
@@ -233,7 +237,8 @@ test("templates: deleted for good one by one, by emptying the template trash, an
   assert.equal(await count("SELECT * FROM template_files WHERE template_id=?", a), 0);
   // Emptying the template trash as the editor: only their own.
   await run("UPDATE templates SET deleted_at=? WHERE id=?", nowText(Date.now() - 86_400_000), old);
-  const emptied = (await command(f.editor, { action: "trash.empty", workspaceId: f.wid, scope: "templates" })) as { templates: number };
+  const emptied = await command(f.editor, { action: "trash.empty", workspaceId: f.wid, scope: "templates" });
+  assert.ok(z.util.isObject(emptied) && "templates" in emptied);
   assert.equal(emptied.templates, 2);
   assert.equal(await one("SELECT 1 FROM templates WHERE id=?", c), undefined);
   assert.ok(await one("SELECT 1 FROM templates WHERE id=?", b));

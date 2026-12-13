@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { createdResult } from "../helpers/created-result";
 
 // Legacy clients may still send clock preferences. All visible journal
 // times stay in HH:mm, even after reloading or a device clock change.
@@ -7,7 +8,7 @@ const localDay = () => {
   const d = new Date();
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 };
-async function command(page: Page, data: Record<string, unknown>) {
+async function command<Input extends { action: string }>(page: Page, data: Input) {
   const r = await page.request.post("/api/command", { headers: { origin }, data });
   expect(r.ok(), await r.text()).toBe(true);
   return r.json();
@@ -27,9 +28,9 @@ test.afterEach(async ({ page }) => {
 async function dayWithCompleted(page: Page, stamp: string) {
   const boot = await (await page.request.get("/api/bootstrap")).json();
   const where = { workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id };
-  const journal = (await command(page, { action: "page.create", ...where, title: `Journal ${stamp}`, kind: "journal" })).id as string;
+  const journal = createdResult(await command(page, { action: "page.create", ...where, title: `Journal ${stamp}`, kind: "journal" })).id;
   const { dayId } = await command(page, { action: "journal.roll", workspaceId: boot.workspace.id, pageId: journal, date: localDay() });
-  const doc = (await command(page, { action: "page.create", ...where, title: `Uhr ${stamp}`, kind: "document" })).id as string;
+  const doc = createdResult(await command(page, { action: "page.create", ...where, title: `Uhr ${stamp}`, kind: "document" })).id;
   await open(page, `page=${doc}`);
   const editor = page.getByLabel("Dokumentinhalt", { exact: true });
   await editor.click();

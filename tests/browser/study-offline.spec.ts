@@ -2,6 +2,7 @@ import { test, expect, type Page } from "@playwright/test";
 import { DatabaseSync } from "node:sqlite";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { join } from "node:path";
+import { createdResult } from "../helpers/created-result";
 
 // Flashcards phase 5 (docs/specs/flashcards.md §10.3, §10.4): a deck studied
 // without a connection – from the device's copy of the deck, the ratings
@@ -20,7 +21,7 @@ async function ownAccount(page: Page) {
   db.prepare("INSERT INTO sessions(token,user_id,groups_json,expires) VALUES(?,?,?,?)").run(createHash("sha256").update(token).digest("hex"), uid, "[]", Date.now() + 3_600_000);
   db.close();
   await page.context().addCookies([{ name: "flowplan_session", value: token, url: origin, httpOnly: true, sameSite: "Lax" }]);
-  const command = async (data: Record<string, unknown>) => {
+  const command = async <Input extends { action: string }>(data: Input) => {
     const response = await page.request.post("/api/command", { headers: { origin }, data });
     expect(response.ok(), await response.text()).toBe(true);
     return response.json();
@@ -29,8 +30,8 @@ async function ownAccount(page: Page) {
   const boot = await (await page.request.get("/api/bootstrap")).json();
   return { boot, command, uid };
 }
-async function deck(command: (d: Record<string, unknown>) => Promise<any>, boot: any, page: Page, title: string) {
-  const pageId = (await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title, kind: "database", databaseKind: "empty" })).id as string;
+async function deck(command: Awaited<ReturnType<typeof ownAccount>>["command"], boot: any, page: Page, title: string) {
+  const pageId = createdResult(await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title, kind: "database", databaseKind: "empty" })).id;
   const db = (await (await page.request.get(`/api/pages/${pageId}`)).json()).database;
   await command({
     action: "database.update",

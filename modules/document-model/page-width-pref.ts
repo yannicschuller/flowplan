@@ -13,11 +13,11 @@ export const DEFAULT_FULL_WIDTH_PAGES = false;
 export const fullWidthPagesSchema = z.boolean();
 
 // What a stored value means: only an explicit "on" turns it on.
-export function fullWidthPagesOf(value: unknown): boolean {
+export function fullWidthPagesOf(value: boolean | number | string | null | undefined): boolean {
   return value === true || value === 1 || value === "1";
 }
 
 // Whether a page shows at full width: its own switch or the person's setting.
-export function showsFullWidth(pageFullWidth: unknown, personal: boolean): boolean {
+export function showsFullWidth(pageFullWidth: boolean | number | null | undefined, personal: boolean): boolean {
   return personal || !!pageFullWidth;
 }

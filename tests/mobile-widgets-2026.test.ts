@@ -4,11 +4,14 @@
 // permission, PIN and end-to-end encryption rules of the other widgets.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { z } from "zod";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createHash, randomUUID } from "node:crypto";
-import type { Field, Identity, View } from "../modules/shared/types";
+import type { dataRequestSchema, widgetConfigs } from "../modules/mobile/mobile-widget-schema";
+import type { Field, Identity, Row, View } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-widgets-2026-"));
 delete process.env.MEETING_HOSTS;
@@ -34,32 +37,58 @@ async function account(name: string) {
     token = id();
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${name}@example.test`);
   await run("INSERT INTO sessions(token,user_id,groups_json,expires) VALUES(?,?,?,?)", token, uid, "[]", Date.now() + 3600000);
-  const user = { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" } as Identity;
+  const user: Identity = { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" };
   return { user, token };
 }
 async function phone(acc: { user: Identity; token: string }) {
   const { deviceToken } = await registerMobileDevice(acc.user, acc.token, { installationId: randomUUID(), platform: "ios" });
   return (await W.widgetUser(`Bearer ${deviceToken}`))!;
 }
-type Theme = { workspaceId: string | null; accent: string; accentDark: string; onAccent: string; onAccentDark: string };
-type Result = { id: string | null; kind: string; ok: boolean; status?: number; error?: string; data?: Record<string, any>; theme: Theme };
-async function widgets(user: Identity, list: { kind: string; config?: Record<string, unknown> }[], now = NOW) {
-  return (await withContentLocale("en", async () => await W.widgetsData(user, { today: TODAY, zone: "UTC", widgets: list }, now))).widgets as Result[];
-}
-const one_ = async (user: Identity, kind: string, config: Record<string, unknown> = {}, now = NOW) => {
-  const [result] = await widgets(user, [{ kind, config }], now);
-  assert.equal(result.ok, true, `${kind}: ${result.error}`);
-  return result.data!;
+type WidgetRequest = z.input<typeof dataRequestSchema>["widgets"][number];
+const titled = z.object({ title: z.string() });
+const replies = {
+  event: titled.extend({
+    total: z.number(),
+    items: z.array(titled.extend({
+      allDay: z.boolean(), start: z.string(), location: z.string().optional(), joinUrl: z.string().optional(),
+      calendarName: z.string(), url: z.string(),
+    })),
+  }),
+  reading: titled.extend({
+    items: z.array(titled.extend({
+      lastOpened: z.string(), progress: z.number().optional(), icon: z.string(), encrypted: z.boolean().optional(),
+    })),
+  }),
+  metric: titled.extend({
+    label: z.string(), value: z.number().nullable().optional(), formatted: z.string().optional(), series: z.array(z.number()).optional(),
+    delta: z.number().optional(), target: z.number().optional(), url: z.string(), encrypted: z.boolean().optional(),
+  }),
+  deadline: titled.extend({ due: z.string().nullable(), allDay: z.boolean(), done: z.boolean(), overdue: z.boolean() }),
 };
-const failed = async (user: Identity, kind: string, config: Record<string, unknown>) => (await widgets(user, [{ kind, config }]))[0];
+type Kind = keyof typeof replies;
+type Config<K extends Kind> = z.input<(typeof widgetConfigs)[K]>;
+function checkData<T, K extends Kind>(data: T, kind: K): asserts data is T & z.input<(typeof replies)[K]> {
+  replies[kind].parse(data);
+}
+async function widgets(user: Identity, list: WidgetRequest[], now = NOW) {
+  return (await withContentLocale("en", async () => await W.widgetsData(user, { today: TODAY, zone: "UTC", widgets: list }, now))).widgets;
+}
+const one_ = async <K extends Kind>(user: Identity, kind: K, config?: Config<K>, now = NOW) => {
+  const [result] = await widgets(user, [{ kind, config: config ?? {} }], now);
+  assert.equal(result.ok, true, `${kind}: ${result.error}`);
+  if (result.kind !== kind) throw new Error(`Expected ${kind}, received ${result.kind}`);
+  checkData(result.data, kind);
+  return result.data;
+};
+const failed = async <K extends Kind>(user: Identity, kind: K, config: Config<K>) => (await widgets(user, [{ kind, config }]))[0];
 async function makeDatabase(user: Identity, wid: string, sid: string, title: string, fields: Field[], views?: View[]) {
-  const pageId = ((await command(user, { action: "page.create", workspaceId: wid, spaceId: sid, kind: "database", title })) as { id: string }).id;
+  const pageId = createdResult(await command(user, { action: "page.create", workspaceId: wid, spaceId: sid, kind: "database", title })).id;
   const current = await database(pageId);
   await command(user, { action: "database.update", pageId, version: current.version, fields, views: views ?? current.views });
   return pageId;
 }
-const addRow = async (user: Identity, pageId: string, cells: Record<string, unknown>) => ((await command(user, { action: "row.create", pageId, cells })) as { id: string }).id;
-const bytes = (value: unknown) => Buffer.byteLength(JSON.stringify(value));
+const addRow = async (user: Identity, pageId: string, cells: Row["cells"]) => createdResult(await command(user, { action: "row.create", pageId, cells })).id;
+const bytes = (value: z.input<typeof replies.event>) => Buffer.byteLength(JSON.stringify(value));
 
 const owner = await account("w26-owner"),
   editor = await account("w26-editor"),
@@ -188,7 +217,8 @@ test("event: the next appointments with location and Join, countdown data, permi
   // The week reaches the all-day entry in five days.
   assert.ok((await one_(E, "event", { calendars, within: "week" })).total >= 4);
   // Options: the calendars with their ids for `calendars`.
-  const options = (await W.widgetOptions(E, "event")) as { calendars: { id: string }[]; within: { id: string }[] };
+  const options = await W.widgetOptions(E, "event");
+  if (options.kind !== "event") throw new Error("Missing event options");
   assert.ok(options.calendars.some((c) => c.id === `${cal}:cal`));
   assert.deepEqual(options.within.map((w) => w.id), ["today", "48h", "week"]);
   // A stranger sees nothing of it; an encrypted space nothing either.
@@ -221,7 +251,7 @@ test("reading: recently opened pages and library books with progress; PIN and E2
   assert.equal(recent.items[0].lastOpened, new Date(NOW - 1000).toISOString());
   assert.equal(recent.items[0].progress, undefined);
   // A journal behind a PIN: listed, but without title or icon.
-  const diary = ((await command(reader.user, { action: "page.create", workspaceId: rw, spaceId: rs, title: "Diary secrets", kind: "journal" })) as { id: string }).id;
+  const diary = createdResult(await command(reader.user, { action: "page.create", workspaceId: rw, spaceId: rs, title: "Diary secrets", kind: "journal" })).id;
   await command(reader.user, { action: "journal.lock", pageId: diary, pin: "482915" });
   await run("DELETE FROM journal_unlocks WHERE page_id=?", diary);
   await run("INSERT INTO page_visits(user_id,page_id,seen_at) VALUES(?,?,?)", reader.user.id, diary, NOW);
@@ -249,7 +279,8 @@ test("reading: recently opened pages and library books with progress; PIN and E2
   const sealed = await one_(R, "reading", { source: "library" });
   for (const item of sealed.items) assert.equal(item.encrypted, true);
   assert.doesNotMatch(JSON.stringify(sealed), /Handbook|Chapter/);
-  const options = (await W.widgetOptions(R, "reading")) as { sources: { id: string }[]; max: number };
+  const options = await W.widgetOptions(R, "reading");
+  if (options.kind !== "reading") throw new Error("Missing reading options");
   assert.deepEqual(options.sources.map((s) => s.id), ["recent", "library"]);
   assert.equal(options.max, 6);
 });
@@ -263,7 +294,7 @@ test("metric: one number tile of a dashboard with series and delta; permissions"
   ]);
   await addRow(owner.user, tickets, { title: "A", points: 3 });
   await addRow(owner.user, tickets, { title: "B", points: 5 });
-  const dash = ((await command(owner.user, { action: "page.create", workspaceId: wid, spaceId: sid, kind: "dashboard", title: "Overview" })) as { id: string }).id;
+  const dash = createdResult(await command(owner.user, { action: "page.create", workspaceId: wid, spaceId: sid, kind: "dashboard", title: "Overview" })).id;
   await command(owner.user, {
     action: "dashboard.save",
     pageId: dash,
@@ -273,7 +304,8 @@ test("metric: one number tile of a dashboard with series and delta; permissions"
       { id: "note", type: "text", text: "Hello" },
     ],
   });
-  const options = (await W.widgetOptions(E, "metric")) as { dashboards: { id: string; widgets: { id: string; name: string }[] }[] };
+  const options = await W.widgetOptions(E, "metric");
+  if (options.kind !== "metric") throw new Error("Missing metric options");
   const listed = options.dashboards.find((d) => d.id === dash)!;
   assert.deepEqual(listed.widgets, [{ id: "open", name: "Open tickets" }, { id: "sum", name: "Tickets" }]);
   // Yesterday's value, as the widget kept it then.
@@ -332,7 +364,8 @@ test("deadline: a record's due date, done and overdue; a document task; hidden f
   assert.equal(old.done, true);
   assert.equal(old.overdue, false);
   // Options: databases with a due date, their records (open first), my tasks.
-  const options = (await W.widgetOptions(E, "deadline", { pageId: projects })) as { databases: { id: string }[]; records: { id: string; done: boolean }[] };
+  const options = await W.widgetOptions(E, "deadline", { pageId: projects });
+  if (options.kind !== "deadline" || !options.records) throw new Error("Missing deadline options");
   assert.ok(options.databases.some((d) => d.id === projects));
   assert.equal(options.records.length, 4);
   assert.equal(options.records.at(-1)!.id, finished);
@@ -355,7 +388,7 @@ test("deadline: a record's due date, done and overdue; a document task; hidden f
   assert.equal((await one_(O, "deadline", { pageId: projects, rowId: late })).due, day(-2));
 
   // A document task, as the tasks widget names it (key + index).
-  const plan = ((await command(owner.user, { action: "page.create", workspaceId: wid, spaceId: sid, title: "Plan", kind: "document" })) as { id: string }).id;
+  const plan = createdResult(await command(owner.user, { action: "page.create", workspaceId: wid, spaceId: sid, title: "Plan", kind: "document" })).id;
   const html = `<ul data-type="taskList"><li data-type="taskItem" data-checked="false" data-due="${day(-1)}"><p>Send invoice</p></li></ul>`;
   const generation = String((await one<{ generation: string }>("SELECT generation FROM documents WHERE page_id=?", plan))!.generation);
   await command(owner.user, { action: "document.sync", workspaceId: wid, pageId: plan, generation, update: Buffer.from(htmlState(html)).toString("base64") });

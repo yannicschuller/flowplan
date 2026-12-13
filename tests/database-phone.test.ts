@@ -236,14 +236,16 @@ test("the date sheet uses two-digit hours and keeps off-grid minutes", () => {
 
 test("a condition still without a value gets no chip; valueless ones do", async () => {
   const { filterChips } = await import("../modules/database-model/database-phone");
-  const chips = filterChips({
+  const group: FilterGroup = {
     kind: "group",
     join: "and",
     rules: [
       { kind: "condition", field: "title", op: "contains", value: "" },
-      { kind: "condition", field: "status", op: "is", value: "Offen" },
+      { kind: "condition", field: "status", op: "eq", value: "Offen" },
       { kind: "condition", field: "due", op: "empty", value: "" },
     ],
-  } as never);
+  };
+  Object.assign(group.rules[1], { op: "is" });
+  const chips = filterChips(group);
   assert.deepEqual(chips.map((c) => c.index), [1, 2]);
 });

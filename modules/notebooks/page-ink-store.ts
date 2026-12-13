@@ -22,6 +22,7 @@
 // the server, a template) gets that ink as a copy to save under a new id
 // (`taken`), if this person may read the other record.
 import { and, count, desc, eq, gt, isNull, lte, ne, or, sql } from "drizzle-orm";
+import { z } from "zod";
 import { audit, lockFor, transaction, nowText } from "@/modules/platform/db";
 import { orm, changes } from "@/modules/platform/orm";
 import { filesTable } from "@/modules/platform/db-schema/files";
@@ -70,17 +71,21 @@ export type PageInkState = {
 // ('' for the page's own surfaces).
 type InkScope = { page: Page; row: string };
 const ROW = /^[0-9a-f-]{36}$/i;
-export function checkRow(row: unknown): string {
+const rowId = z.string().regex(ROW);
+const surfaceId = z.string().regex(SURFACE);
+export function checkRow(row: Parameters<typeof rowId.safeParse>[0]): string {
   if (row === undefined || row === null || row === "") return "";
-  if (typeof row !== "string" || !ROW.test(row)) throw new HttpError(400, "Ungültiger Eintrag.");
-  return row;
+  const parsed = rowId.safeParse(row);
+  if (!parsed.success) throw new HttpError(400, "Ungültiger Eintrag.");
+  return parsed.data;
 }
 
 const userName = async (userId: string | null) =>
   userId ? ((await orm.select({ name: usersTable.name }).from(usersTable).where(eq(usersTable.id, userId)).limit(1))[0]?.name ?? null) : null;
-export function checkSurface(surface: unknown): string {
-  if (typeof surface !== "string" || !SURFACE.test(surface)) throw new HttpError(400, "Ungültige Fläche.");
-  return surface;
+export function checkSurface(surface: Parameters<typeof surfaceId.safeParse>[0]): string {
+  const parsed = surfaceId.safeParse(surface);
+  if (!parsed.success) throw new HttpError(400, "Ungültige Fläche.");
+  return parsed.data;
 }
 async function inkPage(user: Identity, pageId: string): Promise<Page> {
   const page = await requirePage(user, pageId);
@@ -215,14 +220,14 @@ export async function pageInkVersions(user: Identity, pageId: string, row = ""):
 // it does not carry are kept where they were in the stored ink.
 export const KNOWN_LATER_TYPES = ["image"] as const;
 export function keepUnknownItems(ours: InkItem[], stored: InkItem[], knows: readonly string[]): InkItem[] {
-  const missing = new Set(KNOWN_LATER_TYPES.filter((type) => !knows.includes(type)));
+  const missing = new Set<InkItem["type"]>(KNOWN_LATER_TYPES.filter((type) => !knows.includes(type)));
   if (!missing.size) return ours;
   const present = new Set(ours.map((i) => i.id));
-  if (!stored.some((i) => missing.has(i.type as (typeof KNOWN_LATER_TYPES)[number]) && !present.has(i.id))) return ours;
+  if (!stored.some((i) => missing.has(i.type) && !present.has(i.id))) return ours;
   const out = ours.slice();
   const known = new Set(stored.map((i) => i.id));
   stored.forEach((item, index) => {
-    if (!missing.has(item.type as (typeof KNOWN_LATER_TYPES)[number]) || present.has(item.id)) return;
+    if (!missing.has(item.type) || present.has(item.id)) return;
     // Before the item that followed it in the stored ink, if that is still
     // there; otherwise under what the save added (new items stay on top).
     const next = stored.slice(index + 1).find((i) => present.has(i.id));
@@ -247,10 +252,13 @@ export type SavePageInkResult = {
   // The merged ink when someone saved in between.
   doc?: InkDoc;
 };
-export async function savePageInk(user: Identity, pageId: string, surface: string, input: unknown, now = Date.now(), row = ""): Promise<SavePageInkResult> {
-  const body = (input && typeof input === "object" ? input : {}) as { base?: unknown; doc?: unknown; recognized?: unknown; knows?: unknown };
+type InkInput = { base?: unknown; doc?: unknown; recognized?: unknown; knows?: unknown };
+const inkInput = z.custom<InkInput>((value) => z.util.isObject(value) || Array.isArray(value));
+const knownType = z.string();
+export async function savePageInk(user: Identity, pageId: string, surface: string, input: Parameters<typeof inkInput.safeParse>[0], now = Date.now(), row = ""): Promise<SavePageInkResult> {
+  const body = inkInput.safeParse(input).data ?? {};
   const base = Number(body.base);
-  if (!Number.isInteger(base) || base < 0 || !body.doc || typeof body.doc !== "object") throw new HttpError(400, "Ungültige Eingabe.");
+  if (!Number.isInteger(base) || base < 0 || (!z.util.isObject(body.doc) && !Array.isArray(body.doc))) throw new HttpError(400, "Ungültige Eingabe.");
   checkSurface(surface);
   const { page, row: scope } = await inkScope(user, pageId, checkRow(row), true);
   if (await isEncryptedPage(page)) throw new HttpError(409, "Für verschlüsselte Seiten nicht verfügbar.");
@@ -266,14 +274,14 @@ export type InkWriter = { id: string | null; user?: Identity; audit?: string; fi
 export async function writePageInk(
   page: Page,
   surface: string,
-  body: { base?: unknown; doc?: unknown; recognized?: unknown; knows?: unknown },
+  body: InkInput,
   writer: InkWriter,
   now = Date.now(),
   row = "",
 ): Promise<SavePageInkResult> {
-  const knows = Array.isArray(body.knows) ? body.knows.filter((k): k is string => typeof k === "string") : [];
+  const knows = Array.isArray(body.knows) ? body.knows.filter((k): k is string => knownType.safeParse(k).success) : [];
   const base = Number(body.base);
-  if (!Number.isInteger(base) || base < 0 || !body.doc || typeof body.doc !== "object") throw new HttpError(400, "Ungültige Eingabe.");
+  if (!Number.isInteger(base) || base < 0 || (!z.util.isObject(body.doc) && !Array.isArray(body.doc))) throw new HttpError(400, "Ungültige Eingabe.");
   checkSurface(surface);
   if (page.locked) throw new HttpError(409, "Seite ist gesperrt");
   await requireSurface(page, surface);
@@ -376,14 +384,15 @@ export async function writePageInk(
     await orm.update(pagesTable).set({ updated_at: nowText() }).where(eq(pagesTable.id, page.id));
     await audit(writer.audit ?? writer.id ?? "guest", writer.user ? "page.ink" : "share.ink", page.id, `${surface} (${inkItemCount(doc)})`);
     if (writer.user) await recordPageEdit(writer.user, page.id);
-    return { version, conflict, ...(merged ? { doc } : {}) };
+    return { version, conflict, ...(merged && { doc }) };
   });
 }
 
 // Text the device recognised for the state `version` of a surface; dropped
 // when the ink has changed since (a newer recognition follows).
-export async function savePageRecognized(user: Identity, pageId: string, surface: string, input: unknown, row = "") {
-  const body = (input && typeof input === "object" ? input : {}) as { version?: unknown; recognized?: unknown };
+const recognitionInput = z.custom<{ version?: unknown; recognized?: unknown }>((value) => z.util.isObject(value) || Array.isArray(value));
+export async function savePageRecognized(user: Identity, pageId: string, surface: string, input: Parameters<typeof recognitionInput.safeParse>[0], row = "") {
+  const body = recognitionInput.safeParse(input).data ?? {};
   const version = Number(body.version);
   if (!Number.isInteger(version) || version < 1) throw new HttpError(400, "Ungültige Eingabe.");
   checkSurface(surface);

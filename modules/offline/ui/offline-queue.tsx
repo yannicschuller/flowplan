@@ -1,8 +1,13 @@
 "use client";
+import { z } from "zod";
+import type { InkDoc } from "@/modules/shared/ink/model";
+import { useSubscription } from "@/modules/ui/ui/effects";
+import { observeOfflineRead } from "./offline-read";
+import { useWindowListener } from "@/modules/ui/ui/browser-effects";
 import { serverMessage } from "@/modules/i18n/server-message";
 import { tr } from "@/modules/i18n/locale-tag";
 import { useT } from "@/modules/i18n/ui/i18n";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import {
   mergeChange,
   queueKeys,
@@ -50,7 +55,10 @@ class HttpFailure extends Error {
 // again on the next flush (the change stays in the queue).
 class NotYet extends Error {}
 async function answer(response: Response, url: string) {
-  const result = await response.json().catch(() => null);
+  const result = await response.json().catch(() => {
+    console.warn("Offline response was not JSON");
+    return null;
+  });
   // No JSON: a proxy answered while the server restarts (#284) – even its
   // "404 page not found" says nothing about the change, which stays queued.
   if (result === null && !response.ok) throw new NotYet();
@@ -67,10 +75,20 @@ async function answer(response: Response, url: string) {
     throw new HttpFailure(serverMessage(result?.error) || tr("Fehler", "Error"), response.status);
   return result ?? {};
 }
-async function post(body: Record<string, unknown>, key?: string, url = "/api/command") {
+type SyncRequest =
+  | ReturnType<typeof createCommand>
+  | NonNullable<ReturnType<typeof afterCreate>>
+  | { action: "document.sync" | "whiteboard.sync" | "row.document.sync"; pageId: string; rowId?: string; generation: string; update: string }
+  | { action: "row.create"; pageId: string; rowId?: string; cells: Row["cells"]; templateId: null; createdAt?: number; timeZone?: string; documentGeneration?: string }
+  | { action: "row.update"; pageId: string; rowId: string; version: number; cells: Row["cells"] }
+  | { action: "row.delete"; pageId: string; rowId: string }
+  | { action: "capture.record"; pageId: string; rowId: string; title: string; text: string }
+  | { base: number; doc: InkDoc; knows: string[] };
+
+async function post(body: SyncRequest, key?: string, url = "/api/command") {
   const response = await fetch(url, {
     method: "POST",
-    headers: { "Content-Type": "application/json", ...(key ? { [IDEMPOTENCY_HEADER]: key } : {}) },
+    headers: { "Content-Type": "application/json", ...(!!key && { [IDEMPOTENCY_HEADER]: key }) },
     body: JSON.stringify(body),
   });
   return await answer(response, url);
@@ -78,7 +96,10 @@ async function post(body: Record<string, unknown>, key?: string, url = "/api/com
 async function currentRows(pageId: string): Promise<Row[]> {
   const response = await fetch(`/api/pages/${pageId}`, { cache: "no-store" });
   if (retryLater(response.status)) throw new NotYet();
-  const body = await response.json().catch(() => null);
+  const body = await response.json().catch(() => {
+    console.warn("Offline response was not JSON");
+    return null;
+  });
   if (body === null && !response.ok) throw new NotYet(); // a proxy's page (#284)
   if (!response.ok) throw new HttpFailure(tr("Seite fehlt.", "Page missing."), response.status);
   return body?.rows || [];
@@ -94,14 +115,14 @@ async function storedUpdate(name: string): Promise<Uint8Array | null> {
     // the open editor sends what it has in memory instead.
     const opened = await Promise.race([
       persistence.whenSynced.then(() => true),
-      (persistence as unknown as { _db: Promise<unknown> })._db.then(
+      persistence._db.then(
         () => new Promise<boolean>(() => {}),
         () => false,
       ),
     ]);
     return opened && doc.store.clients.size ? Y.encodeStateAsUpdate(doc) : null;
   } finally {
-    await persistence.destroy().catch(() => {});
+    await persistence.destroy().catch(() => console.warn("Offline document cleanup failed"));
     doc.destroy();
   }
 }
@@ -118,18 +139,28 @@ const read = <T,>(key: string): T[] => {
     return [];
   }
 };
-const offline = (e: unknown) => !(e instanceof HttpFailure);
+const offline = (cause: unknown) => !(cause instanceof HttpFailure);
+const identifier = z.string();
+type QueueCommand = {
+  action?: unknown;
+  pageId?: unknown;
+  rowId?: unknown;
+  version?: unknown;
+  cells?: Row["cells"];
+  title?: unknown;
+  text?: unknown;
+};
 
 // Waiting changes of this person on this device – record changes (see
 // modules/offline/offline-queue.ts) and pages, pictures and files made offline
 // (modules/offline/offline-create.ts) – with sending, conflicts and failed changes.
-export function useOfflineQueue({
+export function useOfflineQueue<SyncResult>({
   userId,
   onSynced,
   notify,
 }: {
   userId: string;
-  onSynced: () => Promise<unknown>;
+  onSynced: () => Promise<SyncResult>;
   // `error`: a page or file the server refused (shown as an error).
   notify: (message: string, error?: boolean) => void;
 }) {
@@ -174,7 +205,7 @@ export function useOfflineQueue({
     },
     [failedKey, publish],
   );
-  useEffect(() => {
+  useSubscription(() => {
     queueRef.current = read<QueuedChange>(key);
     failedRef.current = read<FailedChange>(failedKey);
     setQueue(queueRef.current);
@@ -186,21 +217,16 @@ export function useOfflineQueue({
       setConflicts(JSON.parse(localStorage.getItem(conflictsKey) || "[]"));
     } catch {}
     // The local copies of pictures that wait, for the editor to show.
-    let alive = true;
-    void keptUploads(userId).then((list) => {
-      if (!alive) return;
+    return observeOfflineRead(keptUploads(userId), (list) => {
       for (const kept of list) setPreview(kept.fileId, URL.createObjectURL(kept.blob));
     });
-    return () => {
-      alive = false;
-    };
   }, [key, failedKey, conflictsKey, userId, publish]);
   // Takes the list or a function of the current one, like setState: a long
   // flush must not overwrite conflicts resolved while it ran.
   const storeConflicts = useCallback(
     (next: Conflict[] | ((current: Conflict[]) => Conflict[])) => {
       setConflicts((current) => {
-        const list = typeof next === "function" ? next(current) : next;
+        const list = Array.isArray(next) ? next : next(current);
         try {
           localStorage.setItem(conflictsKey, JSON.stringify(list));
         } catch {}
@@ -211,7 +237,7 @@ export function useOfflineQueue({
   );
   // Takes a command instead of sending it; returns what the server would.
   const enqueue = useCallback(
-    (b: Record<string, unknown>, rows: Row[]) => {
+    (b: QueueCommand, rows: Row[]) => {
       const pageId = String(b.pageId),
         at = Date.now(),
         id = crypto.randomUUID(),
@@ -223,8 +249,8 @@ export function useOfflineQueue({
           id,
           kind: "create",
           pageId,
-          rowId: typeof b.rowId === "string" ? b.rowId : crypto.randomUUID(),
-          cells: (b.cells as Record<string, unknown>) || {},
+          rowId: identifier.safeParse(b.rowId).data ?? crypto.randomUUID(),
+          cells: b.cells || {},
           at,
         };
       } else if (b.action === "capture.record")
@@ -232,7 +258,7 @@ export function useOfflineQueue({
           id,
           kind: "capture",
           pageId,
-          rowId: typeof b.rowId === "string" ? b.rowId : crypto.randomUUID(),
+          rowId: identifier.safeParse(b.rowId).data ?? crypto.randomUUID(),
           title: String(b.title || ""),
           text: String(b.text || ""),
           at,
@@ -241,7 +267,7 @@ export function useOfflineQueue({
         change = { id, kind: "delete", pageId, rowId: String(b.rowId), at };
       else {
         const row = rows.find((r) => r.id === b.rowId);
-        const cells = (b.cells as Record<string, unknown>) || {};
+        const cells = b.cells || {};
         change = {
           id,
           kind: "update",
@@ -299,7 +325,7 @@ export function useOfflineQueue({
   const cleanUp = useCallback(
     (removed: QueuedChange[]) => {
       for (const c of removed) {
-        if (c.kind === "upload") void dropUpload(c.fileId);
+        if (c.kind === "upload") dropUpload(c.fileId).catch(() => console.warn("Offline upload cleanup failed"));
         if (c.kind === "create") dropStore(rowDocumentStore(userId, c.pageId, c.rowId));
         if (c.kind === "page") {
           dropStore(documentStore(userId, c.pageId));
@@ -323,7 +349,7 @@ export function useOfflineQueue({
   const discardFile = useCallback(
     (fileId: string) => {
       storeFailed(discardUpload(failedRef.current, fileId));
-      void dropUpload(fileId);
+      dropUpload(fileId).catch(() => console.warn("Offline upload cleanup failed"));
     },
     [storeFailed],
   );
@@ -391,8 +417,8 @@ export function useOfflineQueue({
         const update = await storedUpdate(name);
         if (update) {
           const response = await fetch(`/api/pages/${change.pageId}`, { cache: "no-store" });
-          const page = await answer(response, `/api/pages/${change.pageId}`);
-          const generation = (page as { whiteboard?: { generation?: string } }).whiteboard?.generation;
+          const page: { whiteboard?: { generation?: string } } = await answer(response, `/api/pages/${change.pageId}`);
+          const generation = page.whiteboard?.generation;
           if (!generation) throw new NotYet();
           await post({ action: "whiteboard.sync", pageId: change.pageId, generation, update: base64(update) });
         }
@@ -419,7 +445,10 @@ export function useOfflineQueue({
   const sendRowDocument = useCallback(
     async (pageId: string, rowId: string) => {
       const name = rowDocumentStore(userId, pageId, rowId);
-      const update = await storedUpdate(name).catch(() => null);
+      const update = await storedUpdate(name).catch(() => {
+        console.warn("Offline row document read failed");
+        return null;
+      });
       if (!update) return;
       const sync = (generation: string) => post({ action: "row.document.sync", pageId, rowId, generation, update: base64(update) });
       try {
@@ -427,7 +456,7 @@ export function useOfflineQueue({
       } catch (e) {
         if (!(e instanceof HttpFailure && e.status === 409)) throw e;
         const response = await fetch(`/api/pages/${pageId}/rows/${rowId}`, { cache: "no-store" });
-        const document = (await answer(response, `/api/pages/${pageId}/rows/${rowId}`)) as { generation?: string };
+        const document: { generation?: string } = await answer(response, `/api/pages/${pageId}/rows/${rowId}`);
         if (!document.generation) throw new NotYet();
         await sync(document.generation);
       }
@@ -566,36 +595,37 @@ export function useOfflineQueue({
       if (synced && !queueRef.current.every(waiting)) store(queueRef.current.filter(waiting));
     }
   }, [store, storeFailed, storeConflicts, notify, onSynced, sendPage, sendUpload, sendRowDocument, failById, removeById, userId]);
+  const requestFlush = useCallback(() => {
+    flush().catch(() => console.warn("Offline queue sync failed"));
+  }, [flush]);
+  useWindowListener("online", requestFlush);
   const retry = useCallback(
     (id: string) => {
       const next = retryFailed(queueRef.current, failedRef.current, id);
       storeFailed(next.failed);
       store(next.queue);
-      void flush();
+      requestFlush();
     },
-    [store, storeFailed, flush],
+    [store, storeFailed, requestFlush],
   );
-  useEffect(() => {
-    const online = () => void flush();
-    window.addEventListener("online", online);
+  useSubscription(() => {
     const timer = setInterval(() => {
-      if (queueRef.current.length) void flush();
+      if (queueRef.current.length) requestFlush();
     }, 30000);
-    void flush();
+    requestFlush();
     return () => {
-      window.removeEventListener("online", online);
       clearInterval(timer);
     };
-  }, [flush]);
+  }, [requestFlush]);
   // The editor hands files to this queue; open views ask it to send.
-  useEffect(() => {
+  useSubscription(() => {
     setUploader(addUpload);
-    setKick(() => void flush());
+    setKick(requestFlush);
     return () => {
       setUploader(null);
       setKick(null);
     };
-  }, [addUpload, flush]);
+  }, [addUpload, requestFlush]);
   const resolve = useCallback(
     async (conflict: Conflict, keepMine: boolean) => {
       if (keepMine) {
@@ -630,8 +660,8 @@ export function useOfflineQueue({
   const current = useCallback(() => ({ queue: queueRef.current, failed: failedRef.current }), []);
   return { queue, conflicts, failed, syncing, enqueue, flush, resolve, addPage, renamePage, addUpload, discard, discardFile, retry, current };
 }
-export const isQueueable = (b: Record<string, unknown>) =>
-  queueableActions.has(String(b.action)) && typeof b.pageId === "string";
+export const isQueueable = (b: QueueCommand) =>
+  queueableActions.has(String(b.action)) && identifier.safeParse(b.pageId).success;
 
 // A cell of the conflict's table: your change beside the current value.
 const CELL = "border-b border-b-border p-1.5 text-left wrap-anywhere";

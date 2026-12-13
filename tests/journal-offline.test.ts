@@ -2,6 +2,8 @@
 // device (modules/journal/journal-offline.ts), the command that creates the day once
 // online and appends the text (journal.roll with `append`), and the
 // commands that need the server (modules/offline/offline-actions.ts).
+import { z } from "zod";
+import { createdResult } from "./helpers/created-result";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
@@ -92,12 +94,12 @@ test("creating pages, spaces and imports needs the server; records stay queueabl
 async function person(name: string): Promise<Identity> {
   const uid = id();
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${name.toLowerCase()}@example.test`);
-  return { id: uid, name, email: `${name.toLowerCase()}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" } as Identity;
+  return { id: uid, name, email: `${name.toLowerCase()}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" };
 }
 const owner = await person("Mira");
 const wid = await createWorkspace(owner.id, "Offline");
 const space = (await bootstrap(owner, wid)).spaces[0].id;
-const act = async (b: Record<string, unknown>) => (await command(owner, { workspaceId: wid, ...b })) as Record<string, unknown>;
+const act = async <Input extends { action: string }>(b: Input) => await command(owner, { workspaceId: wid, ...b });
 const html = async (pageId: string) => String((await one<{ html: string }>("SELECT html FROM documents WHERE page_id=?", pageId))?.html || "");
 // The server's day (journal.roll checks the client's date against it).
 const today = new Date().toISOString().slice(0, 10);
@@ -109,10 +111,10 @@ const shift = (date: string, days: number) => {
 
 for (const create of ["auto", "write"] as const)
   test(`the text written offline goes into the new day after its template (create: ${create})`, async () => {
-    const journal = String((await act({ action: "page.create", spaceId: space, title: `Journal ${create}`, kind: "journal" })).id);
+    const journal = createdResult(await act({ action: "page.create", spaceId: space, title: `Journal ${create}`, kind: "journal" })).id;
     await act({ action: "journal.settings", pageId: journal, template: "<h3>Vorlage</h3><p></p>", options: { create } });
     const local = entry({ journalId: journal, date: today, html: "<p>Im Zug geschrieben</p>" });
-    const result = (await act(offlineEntryCommand(local, today))) as { dayId: string; changed: boolean };
+    const result = z.object({ dayId: z.string(), changed: z.boolean() }).parse(await act(offlineEntryCommand(local, today)));
     assert.equal(result.changed, true);
     const days = await all<{ id: string }>("SELECT id FROM pages WHERE parent_id=? AND journal_date=? AND deleted_at IS NULL", journal, today);
     assert.deepEqual(days.map((d) => d.id), [result.dayId]);
@@ -127,9 +129,9 @@ for (const create of ["auto", "write"] as const)
   });
 
 test("an entry written yesterday goes into yesterday's page; an empty one adds nothing", async () => {
-  const journal = String((await act({ action: "page.create", spaceId: space, title: "Gestern-Journal", kind: "journal" })).id);
+  const journal = createdResult(await act({ action: "page.create", spaceId: space, title: "Gestern-Journal", kind: "journal" })).id;
   const yesterday = shift(today, -1);
-  const result = (await act(offlineEntryCommand(entry({ journalId: journal, date: yesterday, html: "<p>Abends</p>" }), today))) as { dayId: string };
+  const result = z.object({ dayId: z.string() }).parse(await act(offlineEntryCommand(entry({ journalId: journal, date: yesterday, html: "<p>Abends</p>" }), today)));
   assert.equal((await one<{ journal_date: string }>("SELECT journal_date FROM pages WHERE id=?", result.dayId))?.journal_date, yesterday);
   assert.match(await html(result.dayId), /Abends/);
   const before = await html(result.dayId);

@@ -55,7 +55,7 @@ test("a new connected shape steps further out past what lies there; what holds t
   const pool = item({ id: "p", lib: "bpmn:pool", x: 0, y: 0, w: 1000, h: 400 });
   const arrow = item({ id: "c", type: "connector", from: { x: 0, y: 0 }, to: { x: 999, y: 999 } });
   const obstacles = connectObstacles([source, blocker, second, pool, arrow], source);
-  assert.deepEqual(obstacles.map((o) => (o as WhiteboardItem).id), ["b", "b2"], "the pool around the source and lines are no obstacles");
+  assert.deepEqual(obstacles.map((o) => "id" in o ? o.id : undefined), ["b", "b2"], "the pool around the source and lines are no obstacles");
   // Right of the blocker (430 + 60), then right of the second (540 + 60).
   assert.deepEqual(placeConnected(source, "right", { w: 160, h: 80 }, obstacles), { x: 600, y: 100, w: 160, h: 80 });
   // Upwards nothing is in the way.
@@ -88,8 +88,8 @@ test("a click on a handle: a shape of the same kind and size, connected side to 
     { type: "shape", lib: "bpmn:task", shape: "rounded", w: 160, h: 80, fill: "#e7f5ff", stroke: "#1971c2", fontSize: 16, text: "" },
   );
   const box = placeConnected(task, "right", draft, []);
-  const target = { ...draft, ...box, id: "n", z: 2 } as WhiteboardItem;
-  const connector = { ...connectingLine(task, "right", target, sideMidpoint("left")), id: "c", z: 3 } as WhiteboardItem;
+  const target: WhiteboardItem = { ...draft, ...box, id: "n", z: 2 };
+  const connector: WhiteboardItem = { ...connectingLine(task, "right", target, sideMidpoint("left")), id: "c", z: 3 };
   assert.deepEqual(connector.from?.anchor, { x: 1, y: 0.5, side: "right" });
   assert.deepEqual(connector.to?.anchor, { x: 0, y: 0.5, side: "left" });
   assert.equal(connector.route, "elbow", "BPMN connectors are elbows");
@@ -176,7 +176,9 @@ test("floating ends behave as before; old and broken anchors draw floating", () 
   near(g.b, { x: 300, y: 300 });
   // What other clients might have stored: unreadable anchors are ignored.
   for (const anchor of [null, "top", { x: "1", y: 0, side: "top" }, { x: 0.5, y: 0, side: "middle" }, { x: NaN, y: 0, side: "top" }, []]) {
-    const broken = line({ id: "a", x: 0, y: 0, anchor: anchor as never }, { id: "b", x: 0, y: 0 });
+    const from: ConnectorEnd = { id: "a", x: 0, y: 0 };
+    Reflect.set(from, "anchor", anchor);
+    const broken = line(from, { id: "b", x: 0, y: 0 });
     assert.equal(endAnchor(broken.from), null);
     assert.deepEqual(connectorGeometry(broken, map(a, b, broken)), g);
   }
@@ -193,7 +195,7 @@ test("Andocken: switching a connector between fixed and floating keeps it where 
   const items = map(a, b, c);
   assert.equal(attachMode(c, items), "floating");
   const before = connectorGeometry(c, items);
-  const fixed = { ...c, ...attachPatch(c, items, "fixed") } as WhiteboardItem;
+  const fixed: WhiteboardItem = { ...c, ...attachPatch(c, items, "fixed") };
   assert.equal(attachMode(fixed, map(a, b, fixed)), "fixed");
   const after = connectorGeometry(fixed, map(a, b, fixed));
   near(after.a, before.a, 0.1);
@@ -201,7 +203,7 @@ test("Andocken: switching a connector between fixed and floating keeps it where 
   // Now b moves: the fixed end stays on its side, a floating one would not.
   const moved = map(a, { ...b, y: 400 }, fixed);
   near(connectorGeometry(fixed, moved).b, { x: 300, y: before.b.y + 300 }, 0.1);
-  const back = { ...fixed, ...attachPatch(fixed, items, "floating") } as WhiteboardItem;
+  const back: WhiteboardItem = { ...fixed, ...attachPatch(fixed, items, "floating") };
   assert.equal(attachMode(back, items), "floating");
   assert.ok(!("anchor" in back.from!) && !("anchor" in back.to!));
   assert.deepEqual(connectorGeometry(back, items), before);

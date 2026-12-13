@@ -1,9 +1,12 @@
+import { z } from "zod";
+import type { ServerWidgetKind } from "../modules/shared/home-layout-schema";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Identity } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 
 // The personal start page: layout schema and its migration, where a layout
 // comes from (workspace, personal default, team default, built-in), and
@@ -19,10 +22,10 @@ const { homeLayout } = await import("../modules/home/home-layout");
 const { homeData, homeAction, homeOptions } = await import("../modules/home/home-widgets");
 
 const TODAY = new Date().toISOString().slice(0, 10);
-async function account(name: string, isAdmin = false) {
+async function account(name: string, isAdmin = false): Promise<Identity> {
   const uid = id();
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${name}@example.test`);
-  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin, disabled: 0, created_at: "" } as Identity;
+  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin, disabled: 0, created_at: "" };
 }
 const owner = await account("home-owner"),
   member = await account("home-member"),
@@ -33,11 +36,13 @@ await run("INSERT INTO members VALUES(?,?,?)", wid, member.id, "editor");
 const otherWid = await createWorkspace(stranger.id, "Elsewhere");
 const otherSid = (await bootstrap(stranger, otherWid)).spaces[0].id;
 const page = async (user: Identity, w: string, s: string, title: string, kind = "document") =>
-  ((await command(user, { action: "page.create", workspaceId: w, spaceId: s, title, kind })) as { id: string }).id;
-const data = async (user: Identity, widgets: { id: string; kind: string; config?: Record<string, unknown> }[], workspaceId = wid) =>
-  (await withContentLocale("en", async () => await homeData(user, { workspaceId, today: TODAY, zone: "UTC", widgets: widgets.map((w) => ({ config: {}, ...w })) }))).widgets as unknown as Result[];
-type Result = { ok: boolean; status?: number; error?: string; data?: unknown };
-const save = async (user: Identity, layout: unknown, scope = "workspace", workspaceId = wid) => (await command(user, { action: "home.save", workspaceId, scope, layout })) as Awaited<ReturnType<typeof homeLayout>>;
+  createdResult(await command(user, { action: "page.create", workspaceId: w, spaceId: s, title, kind })).id;
+const data = async (user: Identity, widgets: { id: string; kind: ServerWidgetKind; config?: { pageId?: string; filter?: string; journalId?: string; max?: number } }[], workspaceId = wid) =>
+  (await withContentLocale("en", async () => await homeData(user, { workspaceId, today: TODAY, zone: "UTC", widgets: widgets.map((w) => ({ config: {}, ...w })) }))).widgets;
+const layoutResult = z.object({ source: z.string(), fallbackSource: z.string(), layout: z.object({ widgets: z.array(z.object({ id: z.string(), kind: z.string(), config: z.looseObject({}) })) }) });
+const activity = z.object({ items: z.array(z.looseObject({ pageId: z.string(), icon: z.string() })) });
+const tasksResult = z.object({ items: z.array(z.looseObject({ text: z.string(), canEdit: z.boolean(), source: z.string(), pageId: z.string(), rowId: z.string().nullable(), index: z.number(), key: z.string() })) });
+const save = async (user: Identity, layout: ReturnType<typeof S.defaultLayout>, scope = "workspace", workspaceId = wid) => layoutResult.parse(await command(user, { action: "home.save", workspaceId, scope, layout }));
 
 test("the default layout is the start page as it was", async () => {
   const layout = S.defaultLayout();
@@ -77,7 +82,7 @@ test("parseLayout repairs and migrates instead of failing", () => {
 
 test("the strict schema refuses what the editor never sends", () => {
   const ok = S.defaultLayout();
-  const bad = (layout: unknown) => !S.layoutSchema.safeParse(layout).success;
+  const bad = (layout: typeof ok) => !S.layoutSchema.safeParse(layout).success;
   assert.ok(bad({ ...ok, widgets: [{ id: "l", kind: "links", size: "s", config: { links: [{ title: "x", url: "javascript:alert(1)" }] } }] }));
   assert.ok(bad({ ...ok, appearance: { ...ok.appearance, header: { type: "image", value: "https://evil.example/x.png", position: 50 } } }));
   assert.ok(bad({ ...ok, appearance: { ...ok.appearance, icon: "<script>" } }));
@@ -97,29 +102,29 @@ test("layouts per workspace, a personal default, a team default; reset goes back
   await assert.rejects(async () => await command(member, { action: "home.default", workspaceId: wid, layout: mine }));
   await command(owner, { action: "home.default", workspaceId: wid, layout: { ...S.defaultLayout(), widgets: [S.makeWidget("calendar", "c1"), S.makeWidget("notes", "secret", { text: "owner's note" })] } });
   assert.equal((await homeLayout(member, wid)).source, "workspace");
-  state = (await command(member, { action: "home.reset", workspaceId: wid })) as typeof state;
+  state = layoutResult.parse(await command(member, { action: "home.reset", workspaceId: wid }));
   assert.equal(state.source, "team");
   assert.deepEqual(state.layout.widgets.map((w) => w.kind), ["calendar", "notes"]);
   // Notes never travel with a team default.
-  assert.equal((state.layout.widgets[1].config as { text: string }).text, "");
+  assert.equal(z.object({ text: z.string() }).parse(state.layout.widgets[1].config).text, "");
   // The personal default wins over the team default.
   state = await save(member, mine, "personal");
   assert.equal(state.source, "personal");
   assert.equal(state.fallbackSource, "team");
   assert.equal((await homeLayout(member, wid)).source, "personal");
-  state = (await command(member, { action: "home.reset", workspaceId: wid })) as typeof state;
+  state = layoutResult.parse(await command(member, { action: "home.reset", workspaceId: wid }));
   assert.equal(state.source, "team");
   await command(owner, { action: "home.default", workspaceId: wid, layout: null });
   assert.equal((await homeLayout(member, wid)).source, "builtin");
   // Not a member: nothing to save.
-  await assert.rejects(async () => await save(stranger, mine));
+  await assert.rejects(async () => await command(stranger, { action: "home.save", workspaceId: wid, scope: "workspace", layout: mine }));
 });
 
 test("notes save on their own; the layout stays small", async () => {
   await save(owner, { ...S.defaultLayout(), widgets: [S.makeWidget("notes", "pad"), S.makeWidget("tasks", "t")] });
   await command(owner, { action: "home.note", workspaceId: wid, widgetId: "pad", text: "Buy milk" });
   const state = await homeLayout(owner, wid);
-  assert.equal((state.layout.widgets[0].config as { text: string }).text, "Buy milk");
+  assert.equal(z.object({ text: z.string() }).parse(state.layout.widgets[0].config).text, "Buy milk");
   assert.equal(state.layout.widgets[1].kind, "tasks");
   await assert.rejects(async () => await command(owner, { action: "home.note", workspaceId: wid, widgetId: "t", text: "x" }));
   await assert.rejects(async () => await command(owner, { action: "home.note", workspaceId: wid, widgetId: "pad", text: "x".repeat(S.MAX_NOTE_LENGTH + 1) }));
@@ -141,60 +146,60 @@ test("widget data stays in the workspace and follows permissions", async () => {
   });
   const [tasks] = await data(owner, [{ id: "t", kind: "tasks" }]);
   assert.equal(tasks.ok, true);
-  const items = (tasks as { data: { items: { text: string; canEdit: boolean; key: string; index: number }[] } }).data.items;
+  const items = tasksResult.parse(tasks.data).items;
   assert.equal(items[0].text, "Old task");
   assert.equal(items[0].canEdit, true);
   // A page of another workspace: not here, even when named in the layout.
   const foreign = await page(stranger, otherWid, otherSid, "Foreign");
   const [pinned] = await data(owner, [{ id: "p", kind: "pinned", config: { pageId: foreign } }]);
   assert.equal(pinned.ok, false);
-  assert.equal((pinned as { status: number }).status, 404);
+  assert.equal(pinned.status, 404);
   // Strangers get no data for a workspace they are not in.
   await assert.rejects(async () => await data(stranger, [{ id: "t", kind: "tasks" }]));
   // A private page of the owner stays out of the member's activity.
-  const privateSpace = ((await command(owner, { action: "space.create", workspaceId: wid, name: "Private", private: true })) as { id: string }).id;
+  const privateSpace = createdResult(await command(owner, { action: "space.create", workspaceId: wid, name: "Private", private: true })).id;
   const secret = await page(owner, wid, privateSpace, "Salary review");
   await command(owner, { action: "page.update", pageId: secret, patch: { title: "Salary review 2" } });
   await run("INSERT INTO page_edits(page_id,user_id,at) VALUES(?,?,?) ON CONFLICT DO NOTHING", secret, owner.id, Date.now());
-  const ownerActivity = ((await data(owner, [{ id: "a", kind: "activity" }]))[0] as { data: { items: { pageId: string }[] } }).data.items;
-  const memberActivity = ((await data(member, [{ id: "a", kind: "activity" }]))[0] as { data: { items: { pageId: string }[] } }).data.items;
+  const ownerActivity = activity.parse((await data(owner, [{ id: "a", kind: "activity" }]))[0].data).items;
+  const memberActivity = activity.parse((await data(member, [{ id: "a", kind: "activity" }]))[0].data).items;
   assert.ok(ownerActivity.some((i) => i.pageId === secret));
   assert.ok(!memberActivity.some((i) => i.pageId === secret));
   const [pinnedSecret] = await data(member, [{ id: "p", kind: "pinned", config: { pageId: secret } }]);
   assert.equal(pinnedSecret.ok, false);
   // The pinned page shows its text to who may read it.
   const [preview] = await data(member, [{ id: "p", kind: "pinned", config: { pageId: doc } }]);
-  assert.match((preview as { data: { excerpt: string } }).data.excerpt, /Intro text/);
+  assert.match(z.object({ excerpt: z.string() }).parse(preview.data).excerpt, /Intro text/);
   // Statistics of the week count only readable pages.
-  const stats = ((await data(member, [{ id: "s", kind: "stats" }]))[0] as { data: Record<string, number> }).data;
-  assert.equal(typeof stats.pagesEdited, "number");
+  const stats = z.object({ pagesEdited: z.number() }).parse((await data(member, [{ id: "s", kind: "stats" }]))[0].data);
+  assert.equal(Number.isFinite(stats.pagesEdited), true);
   // The instance status is for administrators only.
-  assert.equal(((await data(owner, [{ id: "i", kind: "instance" }]))[0] as { status: number }).status, 403);
+  assert.equal((await data(owner, [{ id: "i", kind: "instance" }]))[0].status, 403);
   // Options list only this workspace's calendars and databases.
-  assert.ok(Array.isArray(((await homeOptions(owner, { workspaceId: wid, kind: "calendar" })) as { calendars: unknown[] }).calendars));
+  assert.ok(Array.isArray(z.object({ calendars: z.array(z.json()) }).parse((await homeOptions(owner, { workspaceId: wid, kind: "calendar" }))).calendars));
   await assert.rejects(async () => await homeOptions(owner, { workspaceId: wid, kind: "database", pageId: foreign }));
 });
 
 test("ticking off a task and writing into the journal from the start page", async () => {
   const [before] = await data(owner, [{ id: "t", kind: "tasks", config: { filter: "open" } }]);
-  const task = (before as { data: { items: { source: string; pageId: string; rowId: string | null; index: number; key: string }[] } }).data.items[0];
+  const task = tasksResult.parse(before.data).items[0];
   await withContentLocale("en", () => homeAction(owner, { action: "task.complete", ...task, done: true }));
   const [after] = await data(owner, [{ id: "t", kind: "tasks", config: { filter: "open" } }]);
-  assert.equal((after as { data: { items: unknown[] } }).data.items.length, 0);
+  assert.equal(tasksResult.parse(after.data).items.length, 0);
   // Other actions are refused.
   await assert.rejects(() => homeAction(owner, { action: "capture.upload" }));
 
   const journal = await page(owner, wid, sid, "Diary", "journal");
   await homeAction(owner, { action: "journal.note", journalId: journal, today: TODAY, text: "First line\nsecond line" });
   const [entry] = await data(owner, [{ id: "j", kind: "journal", config: { journalId: journal } }]);
-  const shown = (entry as { data: { journal: { written: boolean; excerpt: string } } }).data.journal;
+  const shown = z.object({ journal: z.object({ written: z.boolean(), excerpt: z.string() }) }).parse(entry.data).journal;
   assert.equal(shown.written, true);
   assert.match(shown.excerpt, /First line/);
   // Behind a PIN: no excerpt, no writing.
   await command(owner, { action: "journal.lock", pageId: journal, pin: "482915" });
   await run("DELETE FROM journal_unlocks WHERE page_id=?", journal);
   const [locked] = await data(owner, [{ id: "j", kind: "journal", config: { journalId: journal } }]);
-  const lockedJournal = (locked as { data: { journal: Record<string, unknown> } }).data.journal;
+  const lockedJournal = z.object({ journal: z.object({ locked: z.boolean(), excerpt: z.string().optional() }) }).parse(locked.data).journal;
   assert.equal(lockedJournal.locked, true);
   assert.ok(!lockedJournal.excerpt);
   await assert.rejects(() => homeAction(owner, { action: "journal.note", journalId: journal, today: TODAY, text: "sneaky" }));
@@ -202,12 +207,12 @@ test("ticking off a task and writing into the journal from the start page", asyn
 
 test("activity: records newest first with their title, who changed them and when", async () => {
   const contacts = await page(owner, wid, sid, "Contacts", "database");
-  const fields = JSON.parse((await one<{ fields: string }>("SELECT fields FROM databases WHERE page_id=?", contacts))!.fields) as { id: string }[];
+  const fields = z.array(z.object({ id: z.string() })).parse(JSON.parse((await one<{ fields: string }>("SELECT fields FROM databases WHERE page_id=?", contacts))!.fields));
   const older = id(),
     newer = id();
   await run("INSERT INTO rows(id,page_id,cells,updated_at,updated_by) VALUES(?,?,?,?,?)", older, contacts, JSON.stringify({ [fields[0].id]: "Ada" }), "2099-01-01 10:00:00", owner.id);
   await run("INSERT INTO rows(id,page_id,cells,updated_at,updated_by) VALUES(?,?,?,?,?)", newer, contacts, JSON.stringify({ [fields[0].id]: "Grace" }), "2099-01-02 10:00:00", member.id);
-  const items = ((await data(owner, [{ id: "a", kind: "activity", config: { max: 3 } }]))[0] as { data: { items: Record<string, unknown>[] } }).data.items;
+  const items = activity.parse((await data(owner, [{ id: "a", kind: "activity", config: { max: 3 } }]))[0].data).items;
   assert.deepEqual(items.slice(0, 2), [
     { type: "record", pageId: contacts, rowId: newer, title: "Grace", page: "Contacts", icon: items[0].icon, by: "home-member", mine: false, at: Date.parse("2099-01-02T10:00:00Z") },
     { type: "record", pageId: contacts, rowId: older, title: "Ada", page: "Contacts", icon: items[1].icon, by: "home-owner", mine: true, at: Date.parse("2099-01-01T10:00:00Z") },

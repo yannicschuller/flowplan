@@ -12,7 +12,7 @@ export const blockOnly = (name: string) =>
 
 // The text colour of a status badge in Word, PDF and Jira exports (the
 // chips' text colours, app/option-colors.css).
-export const STATUS_HEX: Record<string, string> = {
+export const STATUS_HEX = {
   gray: "474c57",
   blue: "24508f",
   green: "235a39",

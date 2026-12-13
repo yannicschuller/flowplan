@@ -20,7 +20,9 @@ import { displayDate, displayTime } from "@/modules/shared/display-date";
 // the panels' /api/admin/monitoring?view=live), a trend only where a
 // history exists. Phones stack it and the list of all sections follows
 // (modules/settings/ui/nav.tsx).
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { errorMessage } from "@/modules/platform/error-message";
+import { useCallback, useMemo, useState, type ReactNode } from "react";
+import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
 import dynamic from "@/modules/ui/ui/lazy-view";
 import {
   ArrowDown,
@@ -38,7 +40,6 @@ import {
   SquaresFour,
   UsersThree,
   WarningCircle,
-  XCircle,
   type Icon,
 } from "@phosphor-icons/react";
 import type { AdminSummary } from "@/modules/admin/admin-summary";
@@ -275,7 +276,7 @@ function StartTiles({ area, list }: { area: "settings" | "admin"; list: StartTil
               ) : null}
               <CaretRight size={14} className={cn(LIVE_CARET, "flex-none")} aria-hidden />
             </span>
-            {tile.value && <span className="text-[1.375rem] leading-[1.2] font-[650] tabular-nums main-narrow:text-[1.125rem]">{tile.value}</span>}
+            {tile.value && <span className="text-[1.375rem] leading-[1.2] font-demibold tabular-nums main-narrow:text-[1.125rem]">{tile.value}</span>}
             <small className="text-sm-plus text-secondary-text">{tile.line}</small>
             {tile.badge && <StatusBadge tone={tile.tone && tile.tone !== "ok" ? tile.tone : "info"}>{tile.badge}</StatusBadge>}
             {tile.visual && (
@@ -327,20 +328,13 @@ function StartRows({ className, title, rows }: { className: string; title: strin
 // Offline use on this device (modules/ui/offline-marker.ts), loaded on demand.
 function useOfflineState(userId: string) {
   const [state, setState] = useState<"on" | "off" | "unsupported" | null>(null);
-  useEffect(() => {
-    let live = true;
-    void import("@/modules/ui/offline-marker")
-      .then(async (m) => {
-        if (!m.offlineSupported()) return "unsupported" as const;
-        const marker = await m.offlineMarker();
-        return marker?.user === userId ? ("on" as const) : ("off" as const);
-      })
-      .then((s) => live && setState(s))
-      .catch(() => live && setState(null));
-    return () => {
-      live = false;
-    };
+  const read = useCallback(async () => {
+    const m = await import("@/modules/ui/offline-marker");
+    if (!m.offlineSupported()) return "unsupported" as const;
+    const marker = await m.offlineMarker();
+    return marker?.user === userId ? ("on" as const) : ("off" as const);
   }, [userId]);
+  useAbortableTask(read, { onSuccess: setState, onError: () => setState(null) });
   return state;
 }
 
@@ -514,7 +508,7 @@ function InstanceOverview({ summary, tiles, sections }: { summary: AdminSummary 
       installMethod={summary?.general.installMethod}
       onLater={() => {
         setLaterHere(hint.latest);
-        void mutate({ action: "admin.updateLater", version: hint.latest }).catch((e) => onError((e as Error).message));
+        mutate({ action: "admin.updateLater", version: hint.latest }).catch((e) => onError(errorMessage(e) ?? ""));
       }}
     />
   ) : null;
@@ -555,7 +549,7 @@ function InstanceOverview({ summary, tiles, sections }: { summary: AdminSummary 
         t(`${num(s.users.activeNow)} gerade aktiv`, `${num(s.users.activeNow)} active now`),
       ].join(" · "),
       visual:
-        s.charts.active24h.filter((v) => typeof v === "number").length >= 2 ? (
+        s.charts.active24h.filter(Number.isFinite).length >= 2 ? (
           <Sparkline values={s.charts.active24h} label={t("Aktive Personen je Stunde, letzte 24 Stunden", "Active people per hour, last 24 hours")} height={30} />
         ) : undefined,
     },

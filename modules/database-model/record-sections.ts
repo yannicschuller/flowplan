@@ -55,7 +55,7 @@ export function recordArrangement(fields: readonly { id: string }[], layout: Lay
 // What a layout stores for an arrangement: `order` lists every property as
 // shown (the top group, then each section) – the order exports and shared
 // records follow – and `sections` the groups.
-export function arrangementLayout(a: RecordArrangement): { order: string[]; sections: RecordSection[] } {
+export function arrangementLayout(a: RecordArrangement) {
   return {
     order: [...a.top, ...a.sections.flatMap((s) => s.fields)],
     sections: a.sections.map((s) => ({ id: s.id, name: s.name, fields: [...s.fields] })),

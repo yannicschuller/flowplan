@@ -4,6 +4,7 @@
 // group, the main action and what counts as "the same" for collapsing.
 // Rows without a subtype (older ones, kinds that only carry a text) show
 // their `body` as it is (translated where the server's catalogue knows it).
+import { z } from "zod";
 import { securityDetail, securityRules, type SecurityRule } from "@/modules/i18n/security-kinds";
 import { isNotificationSubtype, notificationCategory, type NotificationCategory, type NotificationSubtype } from "@/modules/platform/notification-kinds";
 import type { Bootstrap } from "@/modules/shared/types";
@@ -31,12 +32,16 @@ export function notificationParams(n: Pick<Note, "params">): Record<string, stri
   if (!n.params) return {};
   try {
     const value = JSON.parse(n.params);
-    return value && typeof value === "object" && !Array.isArray(value)
+    return z.util.isObject(value)
       ? Object.fromEntries(Object.entries(value).map(([k, v]) => [k, String(v ?? "")]))
       : {};
   } catch {
     return {};
   }
+}
+
+function isSecurityRule(rule: string): rule is SecurityRule {
+  return rule in securityRules;
 }
 
 export function notificationLine(
@@ -150,8 +155,8 @@ export function notificationLine(
         plain: false,
       };
     case "incident": {
-      const rule = securityRules[p.rule as SecurityRule];
-      if (!rule) return plain();
+      if (!isSecurityRule(p.rule)) return plain();
+      const rule = securityRules[p.rule];
       return { category, subtype, title: t(rule.de, rule.en), detail: securityDetail(p.detail || "", t) || undefined, severity: severity ?? (rule.severity === "critical" ? "critical" : "warn"), plain: false };
     }
     // Reports of public content (modules/publishing/content-reports.ts): a new one for the

@@ -24,10 +24,11 @@ import type { Identity, Page, Space } from "@/modules/shared/types";
 
 type SampleRow = { space_id: string; page_ids: string; created_at: number };
 
+const pageId = z.string();
 const ids = (text: string): string[] => {
   try {
     const value = JSON.parse(text);
-    return Array.isArray(value) ? value.filter((v): v is string => typeof v === "string") : [];
+    return Array.isArray(value) ? value.filter((v): v is string => pageId.safeParse(v).success) : [];
   } catch {
     return [];
   }
@@ -88,8 +89,7 @@ export async function createSampleSpace(user: Identity, workspaceId: string) {
   await applyStarterTemplate(wiki, user.id, "wiki");
   const meeting = await page(ct("Besprechungsnotiz", "Meeting note"), "document", wiki);
   await applyStarterTemplate(meeting, user.id, "meetingNote");
-  const board = await page(ct("Ideen-Whiteboard", "Ideas whiteboard"), "whiteboard");
-  void board;
+  await page(ct("Ideen-Whiteboard", "Ideas whiteboard"), "whiteboard");
   await orm.insert(sampleSpacesTable).values({ space_id: sid, workspace_id: workspaceId, user_id: user.id, page_ids: JSON.stringify(made), created_at: Date.now() });
   return (await sampleSpaceOf(user, workspaceId))!;
 }
@@ -132,7 +132,7 @@ export async function removeSampleSpace(user: Identity, workspaceId: string) {
   return { removedPages: remove.length, keptPages: kept.length, spaceRemoved };
 }
 
-export async function sampleSpaceCommand(user: Identity, action: string, input: Record<string, unknown>) {
+export async function sampleSpaceCommand(user: Identity, action: string, input: { workspaceId?: unknown }) {
   if (user.demo) throw new HttpError(403, "In der Demo nicht verfügbar. Registriere dich, um das zu nutzen.");
   const workspaceId = z.uuid().parse(input.workspaceId);
   if (action === "sample.create") return await createSampleSpace(user, workspaceId);

@@ -17,10 +17,10 @@ const { enterContentLocale } = await import("../modules/platform/content-locale"
 // German texts expected: content outside of a request in German, not in the default language.
 enterContentLocale("de");
 
-async function account(name: string) {
+async function account(name: string): Promise<Identity> {
   const uid = id();
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${name}@example.test`);
-  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" } as Identity;
+  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" };
 }
 const owner = await account("importers-owner"),
   viewer = await account("importers-viewer");
@@ -32,7 +32,7 @@ const fixtures = join(import.meta.dirname, "fixtures", "import");
 const walk = (dir: string): string[] =>
   readdirSync(dir).flatMap((name) => (statSync(join(dir, name)).isDirectory() ? walk(join(dir, name)) : [join(dir, name)]));
 const zipDir = (dir: string, extra: Record<string, Buffer> = {}) =>
-  writeZip(new Map([...walk(join(fixtures, dir)).map((f) => [relative(join(fixtures, dir), f), readFileSync(f)] as [string, Buffer]), ...Object.entries(extra)]));
+  writeZip(new Map([...walk(join(fixtures, dir)).map((f): [string, Buffer] => [relative(join(fixtures, dir), f), readFileSync(f)]), ...Object.entries(extra)]));
 const pageHtml = async (pageId: string) => (await one<{ html: string }>("SELECT html FROM documents WHERE page_id=?", pageId))!.html;
 // The names of a page's tags (#70: importers set real tags).
 const tagsOf = async (pageId: string) =>
@@ -91,7 +91,7 @@ test("Evernote into a database: tags, dates and source as properties", async () 
   const result = await importFromSource(owner, wid, space, { name: "Notizbuch.enex", bytes }, { mode: "database" });
   assert.ok(result.databaseId);
   assert.equal(result.rows, 2);
-  const fields = JSON.parse((await one<{ fields: string }>("SELECT fields FROM databases WHERE page_id=?", result.databaseId))!.fields) as { id: string; type: string; options?: string[] }[];
+  const fields: { id: string; type: string; options?: string[] }[] = JSON.parse((await one<{ fields: string }>("SELECT fields FROM databases WHERE page_id=?", result.databaseId))!.fields);
   assert.deepEqual(fields.find((f) => f.id === "imp_tags")?.options?.sort(), ["listen", "privat"]);
   assert.ok(fields.some((f) => f.id === "imp_url" && f.type === "url"));
   const rows = await all<{ cells: string; created_at: string }>("SELECT cells,created_at FROM rows WHERE page_id=? ORDER BY position", result.databaseId!);

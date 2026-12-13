@@ -2,6 +2,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { runInNewContext } from "node:vm";
+import { Window } from "happy-dom";
+import { z } from "zod";
 import { appRowsKeys, offlineKind } from "../modules/offline/offline-kind";
 import { appOfflineFetch } from "../modules/offline/offline-app";
 import {
@@ -22,6 +24,13 @@ import { appCopyHolds } from "../modules/offline/offline-assets";
 import { GB } from "../modules/shared/offline-keep";
 
 const ORIGIN = "https://flowplan.example";
+
+class WorkerScope extends EventTarget {
+  location = { origin: ORIGIN };
+  offlineKind?: (request: { method: string; mode: string; headers: Pick<Headers, "get"> }, url: URL) => ReturnType<typeof offlineKind>;
+  appRows?: typeof appRowsKeys;
+  networkFirst?: (request: Pick<Request, "method" | "mode" | "url">, cache: string, key: string) => Promise<Response>;
+}
 
 // The app's side of the bridge, in memory (flowplan-app keeps it in files).
 class FakeBridge implements AppOfflineBridge {
@@ -62,9 +71,10 @@ const enable = async (bridge: FakeBridge) =>
   bridge.put("flowplan-settings", "/__flowplan-offline", await responseEntry(text(JSON.stringify({ user: "u1", since: 1 }))));
 
 test("the page asks for the same requests the service worker answers", () => {
-  const context: Record<string, unknown> = { self: { addEventListener() {}, location: { origin: ORIGIN } }, URL };
+  const context = { self: new WorkerScope(), URL };
   runInNewContext(`${readFileSync("public/sw.js", "utf8")}\nself.offlineKind = offlineKind;`, context);
-  const worker = (context.self as { offlineKind: (r: unknown, u: URL) => string | null }).offlineKind;
+  const worker = context.self.offlineKind;
+  if (!worker) throw new Error("Missing service worker request classifier");
   const cases: { method?: string; url: string; navigate?: boolean; header?: string }[] = [
     { url: "/" , navigate: true },
     { url: "/settings", navigate: true },
@@ -101,9 +111,10 @@ test("the page asks for the same requests the service worker answers", () => {
 });
 
 test("the app's page requests are kept and found under the same keys as by the service worker", () => {
-  const context: Record<string, unknown> = { self: { addEventListener() {}, location: { origin: ORIGIN } }, URL, URLSearchParams };
+  const context = { self: new WorkerScope(), URL, URLSearchParams };
   runInNewContext(`${readFileSync("public/sw.js", "utf8")}\nself.appRows = appRows;`, context);
-  const worker = (context.self as { appRows: typeof appRowsKeys }).appRows;
+  const worker = context.self.appRows;
+  if (!worker) throw new Error("Missing service worker row keys");
   const page = "/api/pages/0b7f7c56-0f3d-4f39-8d4c-8a2b9c3d4e5f";
   for (const key of [page, `${page}?rows=window`, `${page}?rows=slim&rowsSince=4.abcdefghijklmnop`, `${page}/rows/x?rows=1`, "/api/bootstrap?rows=1"]) {
     const ours = appRowsKeys(key),
@@ -147,13 +158,30 @@ test("the app's store and the browser's hold the same caches under the same keys
 
   // The browser's Cache Storage answers with Requests; the store with keys.
   const requests = new Map<string, Response>();
-  const cache = {
-    match: async (k: string) => requests.get(k),
-    put: async (k: string, r: Response) => void requests.set(k, r),
-    delete: async (k: string) => requests.delete(k),
-    keys: async () => [...requests.keys()].map((k) => new Request(ORIGIN + k)),
+  const key = (input: RequestInfo | URL) => {
+    if (input instanceof Request || input instanceof URL) throw new TypeError("Expected a cache key");
+    return input;
   };
-  const storage = { open: async () => cache, keys: async () => ["flowplan-data-v1"], delete: async () => true, match: async () => undefined } as unknown as CacheStorage;
+  const cache: Cache = {
+    match: async (k) => requests.get(key(k)),
+    put: async (k, r) => { requests.set(key(k), r); },
+    delete: async (k) => requests.delete(key(k)),
+    keys: async () => [...requests.keys()].map((k) => new Request(ORIGIN + k)),
+    matchAll: async (k) => {
+      if (k === undefined) return [...requests.values()];
+      const hit = requests.get(key(k));
+      return hit ? [hit] : [];
+    },
+    add: async () => { throw new Error("Unexpected network request"); },
+    addAll: async () => { throw new Error("Unexpected network requests"); },
+  };
+  const storage: CacheStorage = {
+    open: async () => cache,
+    keys: async () => ["flowplan-data-v1"],
+    has: async (name) => name === "flowplan-data-v1",
+    delete: async () => true,
+    match: async () => undefined,
+  };
   const browser = await browserStore(storage).open("flowplan-data-v1");
   await browser.put("/api/bootstrap?workspace=w", text("{}"));
   assert.deepEqual(await browser.keys(), ["/api/bootstrap?workspace=w"]);
@@ -163,12 +191,12 @@ test("the app's page goes to the network first, keeps what it fetched and answer
   const bridge = new FakeBridge();
   let network = true;
   const calls: string[] = [];
-  const original = (async (input: RequestInfo | URL) => {
-    const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
+  const original = async (input: RequestInfo | URL) => {
+    const url = input instanceof Request ? input.url : String(input);
     calls.push(url);
     if (!network) throw new TypeError("Load failed");
     return text(`{"from":"network","url":${JSON.stringify(url)}}`);
-  }) as typeof fetch;
+  };
   const shim = appOfflineFetch(bridge, original, ORIGIN);
   const page = `${ORIGIN}/api/pages/p1`;
 
@@ -199,9 +227,9 @@ test("the app's page goes to the network first, keeps what it fetched and answer
   assert.equal(await (await shim.fetch(`${ORIGIN}/_next/static/chunks/editor.js`)).text(), "editor()");
 
   // A cancelled request is no reason to answer from the copy.
-  const aborting = appOfflineFetch(bridge, (async () => {
+  const aborting = appOfflineFetch(bridge, async () => {
     throw new DOMException("aborted", "AbortError");
-  }) as typeof fetch, ORIGIN);
+  }, ORIGIN);
   await assert.rejects(aborting.fetch(page), /aborted/);
 
   // The stored copy of a server that is down: the copy first, no waiting.
@@ -213,19 +241,24 @@ test("the app's page goes to the network first, keeps what it fetched and answer
   assert.deepEqual(calls, []);
 });
 
-test("pictures of the copy that fail to load are shown from it", async () => {
+test("pictures of the copy that fail to load are shown from it", async (t) => {
   const bridge = new FakeBridge();
   await enable(bridge);
   await bridge.put("flowplan-data-v1", "/api/files/f1", await responseEntry(new Response(new Uint8Array([1, 2, 3]), { headers: { "content-type": "image/png" } })));
   const shim = appOfflineFetch(bridge, fetch, ORIGIN, () => "blob:flowplan/1");
+  const win = new Window({ url: ORIGIN, settings: { enableImageFileLoading: false } });
+  t.after(() => win.happyDOM.close());
+  const image = z.custom<HTMLImageElement>((node) => node instanceof win.HTMLImageElement);
   const img = (src: string) => {
-    const element = { src, currentSrc: src, removed: [] as string[], removeAttribute(name: string) { this.removed.push(name); } };
-    return element as unknown as HTMLImageElement & { removed: string[] };
+    const element = image.parse(win.document.createElement("img"));
+    element.src = src;
+    return element;
   };
   const picture = img(`${ORIGIN}/api/files/f1`);
+  const removal = t.mock.method(picture, "removeAttribute");
   assert.equal(await shim.image(picture), true);
   assert.equal(picture.src, "blob:flowplan/1");
-  assert.deepEqual(picture.removed, ["srcset"]);
+  assert.deepEqual(removal.mock.calls.map((call) => call.arguments[0]), ["srcset"]);
   // Once per picture; foreign pictures and ones the copy lacks stay.
   assert.equal(await shim.image(picture), false);
   assert.equal(await shim.image(img("https://elsewhere.example/a.png")), false);
@@ -234,10 +267,9 @@ test("pictures of the copy that fail to load are shown from it", async () => {
 
 test("the app's files are stored through the app's bridge like into Cache Storage", async () => {
   const bridge = new FakeBridge();
-  const g = globalThis as Record<string, unknown>;
-  const saved = { window: g.window, fetch: g.fetch };
-  g.window = { FlowplanApp: { offline: bridge }, isSecureContext: true, addEventListener() {}, dispatchEvent() {} };
-  g.fetch = async (path: string) => new Response(`body of ${path}`);
+  const saved = { window: globalThis.window, fetch: globalThis.fetch };
+  Object.assign(globalThis, { window: Object.assign(new EventTarget(), { FlowplanApp: { offline: bridge }, isSecureContext: true }) });
+  globalThis.fetch = async (path) => new Response(`body of ${String(path)}`);
   try {
     await bridge.put("flowplan-static-B1", "/_next/static/chunks/shared.js", await responseEntry(new Response("shared")));
     const app = await storeApp(
@@ -249,8 +281,7 @@ test("the app's files are stored through the app's bridge like into Cache Storag
     assert.equal(entryResponse((await bridge.match("flowplan-static-B2", "/_next/static/chunks/shared.js"))!).status, 200);
     assert.equal(await entryResponse((await bridge.match(null, "/_next/static/chunks/editor.js"))!).text(), "body of /_next/static/chunks/editor.js");
   } finally {
-    g.window = saved.window;
-    g.fetch = saved.fetch;
+    Object.assign(globalThis, saved);
   }
 });
 
@@ -260,23 +291,21 @@ test("the app's files are stored through the app's bridge like into Cache Storag
 // of a copy that stands still while the settings jump back.
 test("a refresh through the app's bridge, and a device without room for it", async () => {
   const bridge = new FakeBridge();
-  const g = globalThis as Record<string, unknown>;
-  const saved = { window: g.window, fetch: g.fetch };
-  g.window = { FlowplanApp: { offline: bridge }, isSecureContext: true, addEventListener() {}, dispatchEvent() {} };
+  const saved = { window: globalThis.window, fetch: globalThis.fetch };
+  Object.assign(globalThis, { window: Object.assign(new EventTarget(), { FlowplanApp: { offline: bridge }, isSecureContext: true }) });
   const space = "5a1e3c2d-0000-4000-8000-000000000001";
   const page = "5a1e3c2d-0000-4000-8000-0000000000a1";
-  const json = (value: unknown) => new Response(JSON.stringify(value), { headers: { "content-type": "application/json" } });
-  g.fetch = async (input: string) => {
+  globalThis.fetch = async (input) => {
     const path = String(input);
-    if (path.startsWith("/api/bootstrap")) return json({ user: { id: "u1" }, workspace: { id: "w1" }, spaces: [{ id: space }], pages: [{ id: page, space_id: space, parent_id: null }] });
-    if (path.startsWith("/api/offline/changes")) return json({ now: "2026-11-22T10:00:00.000Z", full: true, pages: [page], changed: [], rows: {}, study: [] });
-    if (path === "/api/offline/assets") return json({ build: "B9", version: "0.11.0", files: [{ path: "/_next/static/chunks/editor.js", size: 10 }], bytes: 10 });
-    if (path === `/api/pages/${page}`) return json({ page: { id: page }, html: "<p>Hallo</p>" });
+    if (path.startsWith("/api/bootstrap")) return Response.json({ user: { id: "u1" }, workspace: { id: "w1" }, spaces: [{ id: space }], pages: [{ id: page, space_id: space, parent_id: null }] });
+    if (path.startsWith("/api/offline/changes")) return Response.json({ now: "2026-11-22T10:00:00.000Z", full: true, pages: [page], changed: [], rows: {}, study: [] });
+    if (path === "/api/offline/assets") return Response.json({ build: "B9", version: "0.11.0", files: [{ path: "/_next/static/chunks/editor.js", size: 10 }], bytes: 10 });
+    if (path === `/api/pages/${page}`) return Response.json({ page: { id: page }, html: "<p>Hallo</p>" });
     if (path === "/") return new Response("<html></html>", { headers: { "content-type": "text/html" } });
     return new Response(`body of ${path}`);
   };
   try {
-    await bridge.put("flowplan-settings", "/__flowplan-offline", await responseEntry(json({ user: "u1", since: 1, workspace: "w1" })));
+    await bridge.put("flowplan-settings", "/__flowplan-offline", await responseEntry(Response.json({ user: "u1", since: 1, workspace: "w1" })));
     // With room: the storage per space and this build's files.
     assert.equal((await refreshOffline({ full: true })).status, "done");
     let marker = (await offlineMarker())!;
@@ -299,8 +328,7 @@ test("a refresh through the app's bridge, and a device without room for it", asy
     assert.equal(marker.budget, GB);
     assert.deepEqual(marker.keep, [{ kind: "space", id: space }]);
   } finally {
-    g.window = saved.window;
-    g.fetch = saved.fetch;
+    Object.assign(globalThis, saved);
   }
 });
 
@@ -317,13 +345,15 @@ test("the copy holds the running build only when it is complete and of that buil
 
 test("a copy the browser refuses to keep doesn't fail the answer", async () => {
   const body = "%PDF-1.4 large deck";
-  const context: Record<string, unknown> = {
-    self: { addEventListener() {}, location: { origin: ORIGIN } },
+  let refused = false;
+  const context = {
+    self: new WorkerScope(),
     URL,
-    fetch: async () => new Response(body, { headers: { "content-type": "application/pdf" } }),
+    fetch: () => fetch(`data:application/pdf,${encodeURIComponent(body)}`),
     caches: {
       open: async () => ({
         put: async () => {
+          refused = true;
           throw new Error("NetworkError: Failed to execute 'put' on 'Cache': Cache.put() encountered a network error");
         },
         match: async () => undefined,
@@ -332,8 +362,10 @@ test("a copy the browser refuses to keep doesn't fail the answer", async () => {
     },
   };
   runInNewContext(`${readFileSync("public/sw.js", "utf8")}\nself.networkFirst = networkFirst;`, context);
-  const networkFirst = (context.self as { networkFirst: (r: unknown, c: string, k: string) => Promise<Response> }).networkFirst;
-  const request = { method: "GET", mode: "cors", url: `${ORIGIN}/api/files/0b7f7c56-0f3d-4f39-8d4c-8a2b9c3d4e5f` };
+  const networkFirst = context.self.networkFirst;
+  if (!networkFirst) throw new Error("Missing service worker network handler");
+  const request = { method: "GET", mode: "cors" as const, url: `${ORIGIN}/api/files/0b7f7c56-0f3d-4f39-8d4c-8a2b9c3d4e5f` };
   const response = await networkFirst(request, "flowplan-data", "/api/files/0b7f7c56-0f3d-4f39-8d4c-8a2b9c3d4e5f");
   assert.equal(await response.text(), body);
+  assert.equal(refused, true);
 });

@@ -10,8 +10,8 @@ import { showToast } from "@/modules/ui/ui/toast";
 import { Select } from "@/modules/ui/ui/select";
 import { SsoMappings } from "@/modules/auth/ui/sso-mappings";
 import { SettingGroup, SettingRow } from "@/modules/settings-kit/ui/settings-ui";
-import { CONTROL, EmptyState, SaveState, useSaveState } from "@/modules/ui/ui/form-primitives";
-import { useUserSettings } from "../user-context";
+import { CONTROL, EmptyState, SaveState } from "@/modules/ui/ui/form-primitives";
+import { settingsHandler, useSettingsSave, useUserSettings } from "../user-context";
 import { useSsoVia } from "./sso-via";
 import { GrantRoleOptions } from "@/modules/workspaces/ui/grant-roles";
 import dynamic from "@/modules/ui/ui/lazy-view";
@@ -25,8 +25,11 @@ const GroupEdit = dynamic(() => import("./group-edit"), { ssr: false });
 function SpaceAccess({ space: s }: { space: Space }) {
   const t = useT();
   const { boot, workspace: settings, mutate, reload } = useUserSettings();
-  const [status, run] = useSaveState();
-  const save = (body: Record<string, unknown>) =>
+  const [status, run] = useSettingsSave();
+  const save = (body:
+    | { action: "space.update"; spaceId: string; name: string; version: Space["version"]; private: boolean }
+    | { action: "grant.set"; resourceId: string; groupId: string; role: string }
+  ) =>
     run(async () => {
       await mutate({ workspaceId: boot.workspace.id, ...body });
       await reload();
@@ -55,7 +58,7 @@ function SpaceAccess({ space: s }: { space: Space }) {
           className={CONTROL.md}
           aria-label={t(`Sichtbarkeit ${s.name}`, `Visibility ${s.name}`)}
           value={s.visibility}
-          onChange={(e) => void save({ action: "space.update", spaceId: s.id, name: s.name, version: s.version, private: e.target.value === "private" })}
+          onChange={(e) => save({ action: "space.update", spaceId: s.id, name: s.name, version: s.version, private: e.target.value === "private" })}
         >
           <option value="team">{t("Gesamtes Team", "Whole team")}</option>
           <option value="private">{t("Nur Berechtigte", "Only people with access")}</option>
@@ -63,7 +66,7 @@ function SpaceAccess({ space: s }: { space: Space }) {
       </SettingRow>
       {groups.map((g) => (
         <div className="setting-row ws-sub" key={g.id}>
-          <div className="setting-text [display:grid] min-w-[0]">
+          <div className="setting-text display-grid min-w-[0]">
             <label htmlFor={`grant-${s.id}-${g.id}`}>
               <Users size={15} aria-hidden /> {g.name}
             </label>
@@ -75,7 +78,7 @@ function SpaceAccess({ space: s }: { space: Space }) {
               disabled={closed && !hasGrant(g.id)}
               aria-label={t(`Rechte ${g.name} in ${s.name}`, `Permissions of ${g.name} in ${s.name}`)}
               value={settings?.grants.find((x) => x.resource_id === s.id && x.group_id === g.id)?.role || "remove"}
-              onChange={(e) => void save({ action: "grant.set", resourceId: s.id, groupId: g.id, role: e.target.value })}
+              onChange={(e) => save({ action: "grant.set", resourceId: s.id, groupId: g.id, role: e.target.value })}
             >
               <GrantRoleOptions />
             </Select>
@@ -112,10 +115,10 @@ export default function GroupsSection() {
     <>
       <SettingGroup id="groups" title={t("Gruppen", "Groups")} description={t("Fasse Mitglieder zusammen und vergebe gemeinsame Rechte für Bereiche.", "Bring members together and give them shared permissions for spaces.")}>
         <form
-          onSubmit={async (e) => {
+          onSubmit={settingsHandler(async (e) => {
             e.preventDefault();
             if (await act({ action: "group.create", name: groupName })) setGroupName("");
-          }}
+          }, onError)}
         >
           <SettingRow label={t("Neue Gruppe", "New group")} id="new-group">
             <input id="new-group" required className={CONTROL.md} value={groupName} maxLength={200} aria-label={t("Gruppenname", "Group name")} onChange={(e) => setGroupName(e.target.value)} />
@@ -133,15 +136,15 @@ export default function GroupsSection() {
           </div>
         )}
         {!!groups.length && (
-          <ul className="ws-list [display:grid] m-[0] p-[0] [list-style:none]" aria-label={t("Gruppen", "Groups")}>
+          <ul className="ws-list display-grid m-[0] p-[0] [list-style:none]" aria-label={t("Gruppen", "Groups")}>
             {groups.map((g) => {
               const members = membersOf(g.id);
               return (
                 <li className="ws-item [border-top:theme(--spacing-fixed-1)_solid_var(--border)] ws-item-inline" key={g.id}>
-                  <span className="ws-item-icon [display:grid] place-items-center rounded-[theme(--spacing-fixed-10)] [background:var(--surface)] text-secondary-text" aria-hidden>
+                  <span className="ws-item-icon display-grid place-items-center rounded-[theme(--spacing-fixed-10)] [background:var(--surface)] text-secondary-text" aria-hidden>
                     <Users size={18} />
                   </span>
-                  <div className="ws-item-text [display:grid] gap-fixed-3 min-w-[0] [font-size:var(--text-md-plus)]">
+                  <div className="ws-item-text display-grid gap-fixed-3 min-w-[0] [font-size:var(--text-md-plus)]">
                     <strong>{g.name}</strong>
                     <small>{members.length ? `${members.length === 1 ? t("1 Mitglied", "1 member") : t(`${members.length} Mitglieder`, `${members.length} members`)} · ${members.slice(0, 3).map((m) => m.name).join(", ")}${members.length > 3 ? " …" : ""}` : t("Noch keine Mitglieder", "No members yet")}</small>
                   </div>
@@ -215,17 +218,17 @@ export default function GroupsSection() {
             <input type="search" value={filter} onChange={(e) => setFilter(e.target.value)} aria-label={t("Mitglieder suchen", "Search members")} placeholder={t("Mitglieder suchen …", "Search members …")} />
           </label>
         )}
-        <ul className="ws-checklist [display:grid] m-[0] p-[0] [list-style:none]" aria-label={t("Mitglieder der Gruppe", "Members of the group")}>
+        <ul className="ws-checklist display-grid m-[0] p-[0] [list-style:none]" aria-label={t("Mitglieder der Gruppe", "Members of the group")}>
           {shown.map((m) => (
             <li key={m.id}>
               <label className="ws-check">
                 <input
                   type="checkbox"
                   checked={!!settings?.groupMembers.some((g) => g.group_id === groupId && g.user_id === m.id)}
-                  onChange={async (e) => {
+                  onChange={settingsHandler(async (e) => {
                     const changed = await act({ action: "group.member", groupId, userId: m.id, enabled: e.target.checked });
                     if (changed && groupId && ssoVia(m.id, groupId)) showToast({ text: ssoNotice });
-                  }}
+                  }, onError)}
                 />
                 <Avatar name={m.name} userId={m.id} />
                 <span>

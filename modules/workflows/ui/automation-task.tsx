@@ -4,9 +4,10 @@
 // database – text with placeholders (and a heading with them, #413; both
 // with the placeholder picker), person, due date relative to the run, and
 // for a database the properties it fills.
-import { useEffect, useState, type ReactNode } from "react";
+import { useCallback, useRef, useState, type ReactNode } from "react";
 import { Trash } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
+import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
 import { api } from "@/modules/ui/ui/ui";
 import { Select } from "@/modules/ui/ui/select";
 import { DatabaseOptions, useDatabaseGroups } from "@/modules/database-model/ui/database-picker";
@@ -64,30 +65,36 @@ export function taskLabel(a: TaskAction, databases: DatabaseRef[], t: T) {
 }
 
 // The task database's properties (and whether the person may write there).
-function useTaskSchema(id: string, t: T) {
+function useTaskSchema(id: string, t: T, onReady: (schema: TaskSchema) => void) {
   const [schema, setSchema] = useState<{ id: string; value: TaskSchema } | null>(null);
-  useEffect(() => {
-    if (!id) return;
-    let active = true;
-    api<{ database: Database; page: Page; role: string }>(`/api/pages/${id}`)
-      .then((r) => {
-        if (!active) return;
-        const problem =
-          r.page.kind !== "database"
-            ? t("Das ist keine Datenbank.", "This is not a database.")
-            : r.role === "viewer" || !r.role
-              ? t("In dieser Datenbank darfst du keine Einträge anlegen – die Regel handelt mit deinen Rechten.", "You may not create records in this database – the rule acts with your rights.")
-              : r.page.locked
-                ? t("Diese Datenbank ist gesperrt.", "This database is locked.")
-                : undefined;
-        setSchema({ id, value: { fields: r.database?.fields || [], settings: r.database?.settings, problem } });
-      })
-      .catch((e) => active && setSchema({ id, value: { fields: [], problem: serverMessage((e as Error).message) } }));
-    return () => {
-      active = false;
-    };
+  const selected = useRef("");
+  const load = useCallback(async (signal: AbortSignal) => {
+    if (!id) return null;
+    const r = await api<{ database: Database; page: Page; role: string }>(`/api/pages/${id}`, undefined, {}, signal);
+    const problem =
+      r.page.kind !== "database"
+        ? t("Das ist keine Datenbank.", "This is not a database.")
+        : r.role === "viewer" || !r.role
+          ? t("In dieser Datenbank darfst du keine Einträge anlegen – die Regel handelt mit deinen Rechten.", "You may not create records in this database – the rule acts with your rights.")
+          : r.page.locked
+            ? t("Diese Datenbank ist gesperrt.", "This database is locked.")
+            : undefined;
+    return { fields: r.database?.fields || [], settings: r.database?.settings, problem };
   }, [id, t]);
-  return schema?.id === id ? schema.value : null;
+  const current = schema?.id === id ? schema.value : null;
+  useAbortableTask(load, {
+    onStart: () => {
+      if (selected.current !== id && current && !current.problem) onReady(current);
+      selected.current = id;
+    },
+    onSuccess: (value) => {
+      if (!value) return;
+      setSchema({ id, value });
+      if (!value.problem) onReady(value);
+    },
+    onError: (error) => setSchema({ id, value: { fields: [], problem: serverMessage(error.message) } }),
+  });
+  return current;
 }
 
 export function TaskActionFields({
@@ -115,23 +122,19 @@ export function TaskActionFields({
   const intoDatabase = action.target === "database";
   // Grouped by space, twins named apart (#520).
   const databaseGroups = useDatabaseGroups(databases);
-  const schema = useTaskSchema(intoDatabase ? action.database : "", t);
+  const linksToRecord = (f: Field) => !scheduled && f.type === "relation" && f.relationPage === pageId;
+  const schema = useTaskSchema(intoDatabase ? action.database : "", t, ({ fields, settings }) => {
+    const person = action.personField || fields.find((f) => f.type === "person")?.id || "";
+    const due = action.dueField || dueField(fields, settings)?.id || "";
+    const relation = action.relation || fields.find(linksToRecord)?.id || "";
+    if (person !== action.personField || due !== action.dueField || relation !== action.relation) onChange({ ...action, personField: person, dueField: due, relation });
+  });
   const people = fields.filter((f) => f.type === "person");
   const taskFields = schema?.fields || [];
   const taskPeople = taskFields.filter((f) => f.type === "person");
   const taskDates = taskFields.filter((f) => f.type === "date");
   const choices = taskFields.filter((f) => (f.type === "select" || f.type === "multiselect") && f.options?.length);
-  const backLinks = scheduled ? [] : taskFields.filter((f) => f.type === "relation" && f.relationPage === pageId);
-  // A database just chosen: its first person, its due date and the link back.
-  useEffect(() => {
-    if (!schema || schema.problem || !intoDatabase) return;
-    const person = action.personField || taskPeople[0]?.id || "";
-    const due = action.dueField || dueField(taskFields, schema.settings)?.id || "";
-    const relation = action.relation || backLinks[0]?.id || "";
-    if (person !== action.personField || due !== action.dueField || relation !== action.relation) onChange({ ...action, personField: person, dueField: due, relation });
-    // Only when the schema arrives.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [schema]);
+  const backLinks = taskFields.filter(linksToRecord);
   return (
     <div className={cn(RULE_CREATE, "automation-task")}>
       <div className={RULE_ROW}>
@@ -140,7 +143,7 @@ export function TaskActionFields({
           aria-label={t("Wohin kommt die Aufgabe?", "Where does the task go?")}
           value={action.target}
           onChange={(e) =>
-            onChange({ ...action, target: e.target.value === "database" ? "database" : "document", ...(e.target.value === "document" ? { database: "", personField: "", dueField: "", values: {}, relation: "" } : {}) })
+            onChange({ ...action, target: e.target.value === "database" ? "database" : "document", ...(e.target.value === "document" && { database: "", personField: "", dueField: "", values: {}, relation: "" }) })
           }
         >
           <option value="document" disabled={scheduled}>

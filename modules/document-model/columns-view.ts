@@ -6,6 +6,8 @@
 // new widths become the columns' width attributes when the pointer is let
 // go, in one change. The handles are hidden while the columns are stacked
 // (narrow panes, phones) and in documents that cannot be changed.
+import { z } from "zod";
+import type { getRenderedAttributes } from "@tiptap/core";
 import type { Node as PMNode } from "@tiptap/pm/model";
 import type { EditorView, NodeView, ViewMutationRecord } from "@tiptap/pm/view";
 import { tr } from "@/modules/i18n/locale-tag";
@@ -15,11 +17,11 @@ type Props = {
   node: PMNode;
   view: EditorView;
   getPos: () => number | undefined;
-  attributesOf: (node: PMNode) => Record<string, unknown>;
+  attributesOf: (node: PMNode) => ReturnType<typeof getRenderedAttributes>;
 };
 const KEY_STEP = 5;
 
-function applyAttributes(dom: HTMLElement, attributes: Record<string, unknown>, fixed: Record<string, string>, applied: Set<string>) {
+function applyAttributes(dom: HTMLElement, attributes: ReturnType<typeof getRenderedAttributes>, fixed: Record<string, string>, applied: Set<string>) {
   const next = new Map<string, string>(Object.entries(fixed));
   for (const [name, value] of Object.entries(attributes))
     if (name !== "class" && value !== null && value !== undefined && value !== false) next.set(name, String(value));
@@ -89,9 +91,9 @@ export function columnsNodeView({ node: initial, view, getPos, attributesOf }: P
     Array.from(handles.children).forEach((el, i) => {
       const a = rects[i],
         b = rects[i + 1];
-      if (!a || !b) return;
+      if (!a || !b || !(el instanceof HTMLElement)) return;
       const middle = (Math.min(a.right, b.right) + Math.max(a.left, b.left)) / 2;
-      (el as HTMLElement).style.setProperty("--handle-left", `${Math.round(middle - box.left)}px`);
+      el.style.setProperty("--handle-left", `${Math.round(middle - box.left)}px`);
       el.setAttribute("aria-valuenow", String(Math.round(columnShares(node)[i] ?? 0)));
     });
   }
@@ -158,7 +160,7 @@ export function columnsNodeView({ node: initial, view, getPos, attributesOf }: P
     });
     return el;
   }
-  const observer = typeof ResizeObserver === "function" ? new ResizeObserver(schedule) : null;
+  const observer = z.util.getParsedType(globalThis.ResizeObserver) === "function" ? new ResizeObserver(schedule) : null;
   observer?.observe(row);
   schedule();
   return {

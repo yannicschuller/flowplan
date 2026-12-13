@@ -8,6 +8,8 @@
 // Configs come only from resolveAi (modules/ai/resolve.ts) or, for the
 // administration's tests, from the stored settings. Errors are AiError
 // (HttpError) with a German message that never contains the key.
+import { errorMessage } from "@/modules/platform/error-message";
+import { z } from "zod";
 import { AI_DEFAULTS, reasoningEffortValue, type AiProviderKind } from "@/modules/shared/features";
 import { redactSecrets } from "@/modules/platform/redact";
 import { estimateTokens, noteAiCall } from "@/modules/platform/metrics";
@@ -49,11 +51,27 @@ const MAX_EMBED_CHARS = 32_000;
 const base = (config: AiConfig) => (config.baseUrl || AI_DEFAULTS[config.kind].baseUrl).trim().replace(/\/+$/, "");
 const geminiModel = (model: string) => encodeURIComponent(model.replace(/^models\//, ""));
 
-function headers(config: AiConfig): Record<string, string> {
+type ProviderHeaders = {
+  "x-api-key"?: string;
+  "anthropic-version"?: string;
+  "x-goog-api-key"?: string;
+  authorization?: string;
+};
+function headers(config: AiConfig): ProviderHeaders {
   const key = config.apiKey?.trim();
-  if (config.kind === "anthropic") return { ...(key ? { "x-api-key": key } : {}), "anthropic-version": "2023-06-01" };
+  if (config.kind === "anthropic") return { ...(!!key && { "x-api-key": key }), "anthropic-version": "2023-06-01" };
   if (config.kind === "gemini") return key ? { "x-goog-api-key": key } : {};
   return key ? { authorization: `Bearer ${key}` } : {};
+}
+
+type ProviderValue = z.JSONType | undefined;
+const isText = (value: ProviderValue): value is string => z.util.getParsedType(value) === "string";
+const isNumber = (value: ProviderValue): value is number => z.util.getParsedType(value) === "number";
+const fields = (value: ProviderValue): Record<string, z.JSONType> => z.util.isObject(value) ? value : {};
+const first = (value: ProviderValue) => fields(Array.isArray(value) ? value[0] : fields(value)[0]);
+function providerMessage(error: ProviderValue) {
+  const message = isText(error) ? error : fields(error).message;
+  return isText(message) ? message : "";
 }
 
 // A failed response as a message without secrets.
@@ -62,9 +80,8 @@ async function failure(config: AiConfig, response: AiResponse): Promise<never> {
   try {
     const text = await response.text(64_000);
     try {
-      const data = JSON.parse(text);
-      const error = data?.error ?? data?.message ?? data?.detail;
-      detail = typeof error === "string" ? error : typeof error?.message === "string" ? error.message : "";
+      const data = fields(JSON.parse(text));
+      detail = providerMessage(data.error ?? data.message ?? data.detail);
     } catch {
       detail = /<html/i.test(text) ? "" : text;
     }
@@ -78,12 +95,12 @@ async function failure(config: AiConfig, response: AiResponse): Promise<never> {
   if (status === 404) throw new AiError(502, "Modell oder Adresse beim KI-Anbieter nicht gefunden.", base(config));
   throw new AiError(502, `Der KI-Anbieter meldet einen Fehler (HTTP ${status}).`, base(config));
 }
-function streamError(config: AiConfig, error: unknown): never {
-  const message = typeof error === "string" ? error : typeof (error as { message?: unknown })?.message === "string" ? (error as { message: string }).message : "";
+function streamError(config: AiConfig, error: ProviderValue): never {
+  const message = providerMessage(error);
   const clean = redactSecrets(message, [config.apiKey]).replace(/\s+/g, " ").trim().slice(0, 300);
   throw new AiError(502, clean ? `Der KI-Anbieter meldet: ${clean}` : AI_MESSAGES.garbled, base(config));
 }
-const parse = (config: AiConfig, text: string) => {
+const parse = (config: AiConfig, text: string): z.JSONType => {
   try {
     return JSON.parse(text);
   } catch {
@@ -94,7 +111,7 @@ const parse = (config: AiConfig, text: string) => {
 // Claude models that think on every request (adaptive thinking by default).
 const THINKING_CLAUDE = /^claude-(opus-5|sonnet-5-5|haiku-5|fable|mythos)/;
 
-function chatRequest(config: AiConfig, input: ChatInput): { url: string; body: unknown } {
+function chatRequest(config: AiConfig, input: ChatInput) {
   const maxTokens = Math.max(1, Math.min(16_384, Math.round(input.maxTokens ?? 1024)));
   const temperature = input.temperature === undefined ? undefined : Math.max(0, Math.min(config.kind === "anthropic" ? 1 : 2, input.temperature));
   const messages = input.messages.map((m) => ({ role: m.role, content: m.content }));
@@ -111,7 +128,7 @@ function chatRequest(config: AiConfig, input: ChatInput): { url: string; body: u
           model: config.model,
           stream: true,
           messages: input.system ? [{ role: "system", content: input.system }, ...withImages] : withImages,
-          options: { num_predict: maxTokens, ...(temperature === undefined ? {} : { temperature }) },
+          options: { num_predict: maxTokens, ...(temperature !== undefined && { temperature }) },
         },
       };
     }
@@ -136,8 +153,8 @@ function chatRequest(config: AiConfig, input: ChatInput): { url: string; body: u
           stream: true,
           messages: input.system ? [{ role: "system", content: input.system }, ...withImages] : withImages,
           ...(official ? { max_completion_tokens: maxTokens } : { max_tokens: maxTokens }),
-          ...(temperature === undefined ? {} : { temperature }),
-          ...(effort ? { reasoning_effort: effort } : {}),
+          ...(temperature !== undefined && { temperature }),
+          ...(!!effort && { reasoning_effort: effort }),
         },
       };
     }
@@ -159,7 +176,7 @@ function chatRequest(config: AiConfig, input: ChatInput): { url: string; body: u
           // room for it, so the answer is not cut off (only what is
           // written is billed).
           max_tokens: THINKING_CLAUDE.test(config.model) ? maxTokens + 16_000 : maxTokens,
-          ...(input.system ? { system: input.system } : {}),
+          ...(!!input.system && { system: input.system }),
           messages: withImages,
           // Current Claude models refuse sampling settings (HTTP 400), and
           // the API drops them for every model: never sent.
@@ -174,14 +191,20 @@ function chatRequest(config: AiConfig, input: ChatInput): { url: string; body: u
             role: m.role === "assistant" ? "model" : "user",
             parts: [...(pictures(m) || []).map((img) => ({ inline_data: { mime_type: img.mime, data: img.data } })), { text: m.content }],
           })),
-          ...(input.system ? { systemInstruction: { parts: [{ text: input.system }] } } : {}),
-          generationConfig: { maxOutputTokens: maxTokens, ...(temperature === undefined ? {} : { temperature }) },
+          ...(!!input.system && { systemInstruction: { parts: [{ text: input.system }] } }),
+          generationConfig: { maxOutputTokens: maxTokens, ...(temperature !== undefined && { temperature }) },
         },
       };
   }
 }
 
-const tokens = (n: unknown) => (typeof n === "number" && Number.isFinite(n) && n >= 0 ? Math.round(n) : undefined);
+const tokens = (n: ProviderValue) => (isNumber(n) && Number.isFinite(n) && n >= 0 ? Math.round(n) : undefined);
+
+function ollamaEvent(config: AiConfig, line: string) {
+  const event = parse(config, line);
+  if (event === null) throw new TypeError("Cannot read properties of null (reading 'error')");
+  return fields(event);
+}
 
 // The text pieces of one provider's stream; the token counts it reports go
 // into `usage`.
@@ -189,9 +212,10 @@ async function* pieces(config: AiConfig, body: AsyncIterable<Buffer>, usage: Tok
   if (config.kind === "ollama") {
     for await (const line of lines(body, MAX_STREAM_BYTES)) {
       if (!line.trim()) continue;
-      const data = parse(config, line);
+      const data = ollamaEvent(config, line);
       if (data.error) streamError(config, data.error);
-      if (typeof data.message?.content === "string") yield data.message.content;
+      const content = fields(data.message).content;
+      if (isText(content)) yield content;
       if (data.done) {
         usage.input = tokens(data.prompt_eval_count) ?? usage.input;
         usage.output = tokens(data.eval_count) ?? usage.output;
@@ -202,26 +226,38 @@ async function* pieces(config: AiConfig, body: AsyncIterable<Buffer>, usage: Tok
   }
   for await (const { event, data: raw } of sseEvents(body, MAX_STREAM_BYTES)) {
     if (raw === "[DONE]") return;
-    const data = parse(config, raw);
-    if (data?.error || event === "error") streamError(config, data?.error ?? data);
+    const payload = parse(config, raw);
+    const data = fields(payload);
+    if (data.error || event === "error") streamError(config, data.error ?? payload);
     if (config.kind === "openai") {
-      const text = data?.choices?.[0]?.delta?.content;
-      if (typeof text === "string") yield text;
-      if (data?.usage) {
-        usage.input = tokens(data.usage.prompt_tokens) ?? usage.input;
-        usage.output = tokens(data.usage.completion_tokens) ?? usage.output;
+      const text = fields(first(data.choices).delta).content;
+      if (isText(text)) yield text;
+      if (data.usage) {
+        const reported = fields(data.usage);
+        usage.input = tokens(reported.prompt_tokens) ?? usage.input;
+        usage.output = tokens(reported.completion_tokens) ?? usage.output;
       }
     } else if (config.kind === "anthropic") {
-      if (data?.type === "content_block_delta" && data.delta?.type === "text_delta" && typeof data.delta.text === "string") yield data.delta.text;
-      if (data?.type === "message_start") usage.input = tokens(data.message?.usage?.input_tokens) ?? usage.input;
-      if (data?.type === "message_delta") usage.output = tokens(data.usage?.output_tokens) ?? usage.output;
-      if (data?.type === "message_stop") return;
+      const delta = fields(data.delta);
+      if (data.type === "content_block_delta" && delta.type === "text_delta" && isText(delta.text)) yield delta.text;
+      if (data.type === "message_start") usage.input = tokens(fields(fields(data.message).usage).input_tokens) ?? usage.input;
+      if (data.type === "message_delta") usage.output = tokens(fields(data.usage).output_tokens) ?? usage.output;
+      if (data.type === "message_stop") return;
     } else {
-      for (const part of data?.candidates?.[0]?.content?.parts || [])
-        if (typeof part?.text === "string" && !part.thought) yield part.text;
-      if (data?.usageMetadata) {
-        usage.input = tokens(data.usageMetadata.promptTokenCount) ?? usage.input;
-        usage.output = tokens(data.usageMetadata.candidatesTokenCount) ?? usage.output;
+      const parts = fields(first(data.candidates).content).parts || [];
+      if (!Array.isArray(parts) && !isText(parts)) {
+        const kind = z.util.getParsedType(parts);
+        const description = kind === "object" ? kind : `${kind} ${String(parts)}`;
+        throw new TypeError(`${description} is not iterable (cannot read property Symbol(Symbol.iterator))`);
+      }
+      for (const item of parts) {
+        const part = fields(item);
+        if (isText(part.text) && !part.thought) yield part.text;
+      }
+      if (data.usageMetadata) {
+        const reported = fields(data.usageMetadata);
+        usage.input = tokens(reported.promptTokenCount) ?? usage.input;
+        usage.output = tokens(reported.candidatesTokenCount) ?? usage.output;
       }
     }
   }
@@ -282,12 +318,13 @@ export async function complete(config: AiConfig, input: ChatInput): Promise<stri
 async function getJson(config: AiConfig, url: string, signal?: AbortSignal) {
   const response = await aiFetch(url, { method: "GET", headers: headers(config), trusted: config.trusted, signal, headersTimeout: 30_000, idleTimeout: 30_000 });
   if (response.status < 200 || response.status >= 300) await failure(config, response);
-  return parse(config, await response.text(5_000_000));
+  return fields(parse(config, await response.text(5_000_000)));
 }
-async function postJson(config: AiConfig, url: string, body: unknown, signal?: AbortSignal) {
+type EmbeddingRequest = { model: string; input: string[] } | { requests: { model: string; content: { parts: { text: string }[] } }[] };
+async function postJson(config: AiConfig, url: string, body: EmbeddingRequest, signal?: AbortSignal) {
   const response = await aiFetch(url, { method: "POST", headers: headers(config), body: JSON.stringify(body), trusted: config.trusted, signal, headersTimeout: 120_000, idleTimeout: 120_000 });
   if (response.status < 200 || response.status >= 300) await failure(config, response);
-  return parse(config, await response.text(MAX_STREAM_BYTES));
+  return fields(parse(config, await response.text(MAX_STREAM_BYTES)));
 }
 
 // Vectors for texts, or null when the provider has none (Anthropic) or no
@@ -303,11 +340,11 @@ export async function embed(config: AiConfig, texts: string[], signal?: AbortSig
   const tokens = estimateTokens(input.reduce((sum, t) => sum + t.length, 0));
   const quota = config.trusted ? await (await import("./quota")).requireInstanceQuota({ model, tokensIn: tokens }) : null;
   try {
-    let vectors: unknown;
+    let vectors: ProviderValue;
     if (config.kind === "ollama") vectors = (await postJson(config, `${base(config)}/api/embed`, { model, input }, signal))?.embeddings;
     else if (config.kind === "openai") {
       const data = (await postJson(config, `${base(config)}/embeddings`, { model, input }, signal))?.data;
-      vectors = Array.isArray(data) ? [...data].sort((a, b) => (a?.index ?? 0) - (b?.index ?? 0)).map((d) => d?.embedding) : null;
+      vectors = Array.isArray(data) ? data.map(fields).sort((a, b) => Number(a.index ?? 0) - Number(b.index ?? 0)).map((d) => d.embedding) : null;
     } else {
       const name = model.replace(/^models\//, "");
       const data = await postJson(
@@ -316,28 +353,35 @@ export async function embed(config: AiConfig, texts: string[], signal?: AbortSig
         { requests: input.map((text) => ({ model: `models/${name}`, content: { parts: [{ text }] } })) },
         signal,
       );
-      vectors = Array.isArray(data?.embeddings) ? data.embeddings.map((e: { values?: unknown }) => e?.values) : null;
+      vectors = Array.isArray(data?.embeddings) ? data.embeddings.map((e) => fields(e).values) : null;
     }
-    if (!Array.isArray(vectors) || vectors.length !== input.length || !vectors.every((v) => Array.isArray(v) && v.every((n) => typeof n === "number")))
+    if (!Array.isArray(vectors) || vectors.length !== input.length || !vectors.every((v): v is number[] => Array.isArray(v) && v.every(isNumber)))
       throw new AiError(502, AI_MESSAGES.garbled);
     noteAiCall({ feature: "embeddings", tokensIn: tokens, tokensOut: 0, answered: true, model, source: config.trusted ? "instance" : "user" });
     if (config.trusted) await (await import("./quota")).recordQuotaUsage({ kind: "system", model, tokensIn: tokens, tokensOut: 0 });
-    return vectors as number[][];
+    return vectors;
   } finally {
     quota?.();
   }
 }
 
 export async function listModels(config: AiConfig, signal?: AbortSignal): Promise<string[]> {
-  let names: unknown[] = [];
-  if (config.kind === "ollama") names = ((await getJson(config, `${base(config)}/api/tags`, signal))?.models || []).map((m: { name?: unknown }) => m?.name);
-  else if (config.kind === "openai") names = ((await getJson(config, `${base(config)}/models`, signal))?.data || []).map((m: { id?: unknown }) => m?.id);
-  else if (config.kind === "anthropic") names = ((await getJson(config, `${base(config)}/v1/models?limit=100`, signal))?.data || []).map((m: { id?: unknown }) => m?.id);
-  else
-    names = ((await getJson(config, `${base(config)}/v1beta/models?pageSize=200`, signal))?.models || []).map((m: { name?: unknown }) =>
-      typeof m?.name === "string" ? m.name.replace(/^models\//, "") : null,
-    );
-  return [...new Set(names.filter((n): n is string => typeof n === "string" && n.length > 0 && n.length < 200))].sort().slice(0, 500);
+  const endpoint = {
+    ollama: "/api/tags",
+    openai: "/models",
+    anthropic: "/v1/models?limit=100",
+    gemini: "/v1beta/models?pageSize=200",
+  }[config.kind];
+  const data = await getJson(config, base(config) + endpoint, signal);
+  const byName = config.kind === "ollama" || config.kind === "gemini";
+  const models = (byName ? data.models : data.data) || [];
+  if (!Array.isArray(models)) throw new TypeError("((intermediate value) || []).map is not a function");
+  const names = models.map((entry) => {
+    const model = fields(entry);
+    const name = byName ? model.name : model.id;
+    return config.kind === "gemini" && isText(name) ? name.replace(/^models\//, "") : name;
+  });
+  return [...new Set(names.filter((n): n is string => isText(n) && n.length > 0 && n.length < 200))].sort().slice(0, 500);
 }
 
 // Lists the models and, with a model set, asks for a word – so address,
@@ -350,8 +394,8 @@ export async function testConnection(config: AiConfig, signal?: AbortSignal) {
     models = await listModels(config, signal);
   } catch (error) {
     // Some OpenAI-compatible servers have no model list; the reply decides.
-    if (!config.model || (error as AiError).status === 429 || /Zugang ab/.test((error as Error).message)) throw error;
-    listError = (error as Error).message;
+    listError = errorMessage(error) || AI_MESSAGES.unreachable;
+    if (!config.model || z.object({ status: z.literal(429) }).safeParse(error).success || /Zugang ab/.test(listError)) throw error;
   }
   let reply = "";
   if (config.model) reply = (await complete(config, { messages: [{ role: "user", content: "Reply with the single word: OK" }], maxTokens: 16, signal })).trim().slice(0, 100);
@@ -373,12 +417,12 @@ export async function* pullModel(config: AiConfig, model: string, signal?: Abort
   if (response.status < 200 || response.status >= 300) await failure(config, response);
   for await (const line of lines(response.body, 50_000_000)) {
     if (!line.trim()) continue;
-    const data = parse(config, line);
+    const data = ollamaEvent(config, line);
     if (data.error) streamError(config, data.error);
     yield {
       status: String(data.status || "").slice(0, 200),
-      ...(typeof data.completed === "number" ? { completed: data.completed } : {}),
-      ...(typeof data.total === "number" ? { total: data.total } : {}),
+      ...(isNumber(data.completed) && { completed: data.completed }),
+      ...(isNumber(data.total) && { total: data.total }),
     };
   }
 }

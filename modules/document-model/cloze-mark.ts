@@ -16,7 +16,7 @@ import type { Node as PMNode } from "@tiptap/pm/model";
 import type { EditorState } from "@tiptap/pm/state";
 
 export const CLOZE_MAX = 99;
-const numberOf = (value: unknown) => {
+const numberOf = (value: string | number | null | undefined) => {
   const n = Number(value);
   return Number.isInteger(n) && n >= 1 && n <= CLOZE_MAX ? n : 1;
 };

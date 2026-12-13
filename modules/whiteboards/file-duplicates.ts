@@ -23,6 +23,7 @@
 // annotated files is never merged (`blocked: "annotations"`, also refused
 // by files.merge) – a file can still be deleted by hand.
 import * as Y from "yjs";
+import { isCellText } from "@/modules/database-model/empty-value";
 import { z } from "zod";
 import { and, eq, inArray, isNotNull } from "drizzle-orm";
 import { all, audit, nowText, one, run, sql, transaction } from "@/modules/platform/db";
@@ -33,6 +34,7 @@ import { filesTable } from "@/modules/platform/db-schema/files";
 import { whiteboardPrivateTable } from "@/modules/platform/db-schema/whiteboard-private";
 import { whiteboardPrivatePartsTable } from "@/modules/platform/db-schema/whiteboard-private-parts";
 import { whiteboardsTable } from "@/modules/platform/db-schema/whiteboards";
+import type { CommandRunner } from "@/modules/platform/command-runner";
 import { HttpError } from "@/modules/platform/http-error";
 import { memberRole, pageRole, requireMember } from "@/modules/workspaces/permissions";
 import { deleteBlockedFor, mediaEntries, type MediaItem, type MediaKind } from "@/modules/files/media-library";
@@ -217,7 +219,8 @@ async function replaceIn(table: string, column: string, where: string, key: stri
     await run(`UPDATE ${table} SET ${column}=REPLACE(${column},?,?) WHERE ${where} AND ${sql.instr(column, "?")}>0`, from, to, key, from);
   } catch (error) {
     // A table of an optional feature that is missing: nothing to change.
-    if (!/no such table|does not exist/i.test(String((error as Error)?.message))) throw error;
+    const message = (z.util.isObject(error) || Array.isArray(error) || error instanceof Function) && "message" in error ? error.message : undefined;
+    if (!/no such table|does not exist/i.test(String(message))) throw error;
   }
 }
 
@@ -233,12 +236,14 @@ async function rewriteBoard(page: Page, from: string, to: string) {
     doc.transact(() => {
       doc.getMap<Y.Map<unknown>>("items").forEach((map) => {
         if (!(map instanceof Y.Map)) return;
-        for (const [key, value] of [...map.entries()]) {
+        const snapshot = [...map.entries()];
+        for (const [key, value] of snapshot) {
           if (value instanceof Y.AbstractType || value === null || value === undefined) continue;
-          const text = typeof value === "string" ? value : JSON.stringify(value);
+          const isText = isCellText(value);
+          const text = isText ? value : JSON.stringify(value);
           if (!text.includes(from)) continue;
           const next = text.split(from).join(to);
-          map.set(key, typeof value === "string" ? next : JSON.parse(next));
+          map.set(key, isText ? next : JSON.parse(next));
         }
       });
     });
@@ -300,16 +305,16 @@ export async function rewritePageFile(user: Identity, page: Page, from: string, 
 }
 
 // files.merge: see above. `fileIds` is the whole group, `keepId` one of them.
-export async function mergeFiles(user: Identity, input: Record<string, unknown>) {
+export async function mergeFiles(user: Identity, input: Parameters<CommandRunner>[1]) {
   const ids = [...new Set(z.array(uuid).min(2).max(MERGE_MAX).parse(input.fileIds))];
   const requested = input.keepId === undefined || input.keepId === null ? null : uuid.parse(input.keepId);
   if (requested && !ids.includes(requested)) throw new HttpError(400, "Die Datei, die bleiben soll, gehört nicht zur Gruppe.");
   if (ids.length < 2) throw new HttpError(400, "Zum Zusammenführen braucht es mindestens zwei Dateien.");
   const f = filesTable;
-  const files = (await orm
+  const files = await orm
     .select({ id: f.id, page_id: f.page_id, name: f.name, sha256: f.sha256, deleted_at: f.deleted_at })
     .from(f)
-    .where(inArray(f.id, ids))) as { id: string; page_id: string; name: string; sha256: string | null; deleted_at: string | null }[];
+    .where(inArray(f.id, ids));
   if (files.length !== ids.length || files.some((f) => f.deleted_at)) throw new HttpError(404, "Datei fehlt.");
   // Each one readable by this person (as GET /api/files/<id>).
   const { readableFile } = await import("@/modules/files/file-access");
@@ -344,7 +349,7 @@ export async function mergeFiles(user: Identity, input: Record<string, unknown>)
       throw new HttpError(409, "Eine dieser Dateien hat Anmerkungen – nur sie kann bleiben, sonst gingen ihre Anmerkungen verloren.");
     const others = ids.filter((fid) => fid !== keepId);
     const uses = await fileUses(workspaceId, ids);
-    const blockers = await mergeBlockers(user, workspaceId, files, uses);
+    const blockers = await mergeBlockers(user, workspaceId, files.map(({ id }) => ({ id, page_id: owners.get(id)!.id })), uses);
     if (blockers.length) throw new HttpError(403, "Du darfst nicht alle Seiten bearbeiten, die diese Dateien verwenden.");
     const keeper = owners.get(keepId)!;
     // The kept file of a protected page or a PIN journal is not shown on
@@ -372,7 +377,7 @@ export async function mergeFiles(user: Identity, input: Record<string, unknown>)
     for (const pageId of touched) if (pageId !== keeper.id) await linkFile(keepId, pageId, user.id);
     for (const fid of others) {
       const file = files.find((f) => f.id === fid)!;
-      await moveFileToTrash(user, { id: file.id, page_id: file.page_id, name: file.name });
+      await moveFileToTrash(user, { id: file.id, page_id: owners.get(file.id)!.id, name: file.name! });
     }
     await audit(user.id, "files.merged", keepId, `${others.length} files`);
     return { ok: true as const, kept: keepId, merged: others.length, pages: touched.size };

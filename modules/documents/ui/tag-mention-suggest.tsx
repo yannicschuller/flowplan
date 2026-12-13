@@ -11,7 +11,9 @@
 // key events, so on-screen keyboards work alike; keys are only taken while
 // the list shows, and Enter only once a name is typed or an entry was
 // chosen with the arrows ("#" and Enter stays a line break).
+import { documentFailed } from "./document-action";
 import { useEffect, useId, useLayoutEffect, useMemo, useState, useRef, useSyncExternalStore } from "react";
+import { useSubscription } from "@/modules/ui/ui/effects";
 import { createPortal } from "react-dom";
 import { Extension } from "@tiptap/core";
 import { Plugin, PluginKey, type EditorState } from "@tiptap/pm/state";
@@ -200,15 +202,19 @@ function TagSuggestMenu({
   const chosen = Math.min(active, Math.max(0, count - 1));
   const pick = (index: number) => {
     const tag = matches[index];
-    if (tag) return void controller.insert(tag);
+    if (tag) {
+      controller.insert(tag);
+      return;
+    }
     if (!newName || busy) return;
     const range = trigger;
     setBusy(true);
-    void create(newName)
+    create(newName)
       .then((made) => {
-        if (made) controller.insert(made, range);
+        if (made && controller.trigger === range) controller.insert(made, range);
       })
-      .finally(() => setBusy(false));
+      .finally(() => setBusy(false))
+      .catch(documentFailed);
   };
   controller.list = {
     count,
@@ -233,7 +239,7 @@ function TagSuggestMenu({
   // "/" menu, modules/ui/caret-popover.ts); placed through the element's style
   // object, no style attribute (strict CSP).
   const [, setTick] = useState(0);
-  useEffect(() => {
+  useSubscription(() => {
     const again = () => setTick((n) => n + 1);
     const vv = window.visualViewport;
     vv?.addEventListener("resize", again);

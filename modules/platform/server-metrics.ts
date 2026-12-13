@@ -32,6 +32,7 @@
 //   container's memory (cgroup memory.current – the whole container, not
 //   the process) is the same figure in each row of a host: the sums take it
 //   once per host (perMinute), and the processes' RSS apart.
+import { z } from "zod";
 import { readMetricFile, type ReadMetricFile } from "./linux-metrics-files";
 import { availableParallelism, hostname, totalmem } from "node:os";
 import { performance, type EventLoopUtilization } from "node:perf_hooks";
@@ -56,7 +57,8 @@ export const CONNECTION_BYTES_ESTIMATE = 48 * 1024;
 export const CPU_AREAS = ["api", "pages", "live", "ai", "workflows", "search", "jobs"] as const;
 export type CpuArea = (typeof CPU_AREAS)[number];
 type Charged = Record<CpuArea | "other", number>;
-const zeroCharged = (): Charged => ({ api: 0, pages: 0, live: 0, ai: 0, workflows: 0, search: 0, jobs: 0, other: 0 });
+const chargedAreas = [...CPU_AREAS, "other"] as const;
+const zeroCharged = () => ({ api: 0, pages: 0, live: 0, ai: 0, workflows: 0, search: 0, jobs: 0, other: 0 }) satisfies Charged;
 
 type Limits = { cpu: number; cpuLimited: boolean; memory: number; memoryLimited: boolean; at: number };
 type State = {
@@ -71,7 +73,7 @@ type State = {
   // The worker threads' heaps, refreshed before each sample (async).
   workerHeap?: { used: number; total: number; threads: number };
 };
-const holder = globalThis as unknown as { flowplanServerMetrics?: State };
+const holder: typeof globalThis & { flowplanServerMetrics?: State } = globalThis;
 function state(): State {
   return (holder.flowplanServerMetrics ??= {
     mark: process.cpuUsage(),
@@ -154,7 +156,7 @@ export function noteStream(delta: 1 | -1) {
 // Limits of the container from cgroup v2 (memory.max, cpu.max) or v1
 // (memory.limit_in_bytes, cpu.cfs_quota_us/cfs_period_us); null where none
 // is set. `cores` falls back to the cores of the host.
-export function cgroupLimits(read: ReadMetricFile = readMetricFile): { memory: number | null; cpu: number | null; memoryUsed: number | null } {
+export function cgroupLimits(read: ReadMetricFile = readMetricFile) {
   let memory: number | null = null,
     cpu: number | null = null,
     memoryUsed: number | null = null;
@@ -187,7 +189,7 @@ export function cgroupLimits(read: ReadMetricFile = readMetricFile): { memory: n
 // file cache (pages of files read or written, given back under pressure).
 // Without a cgroup of its own (no container) nulls: v2's memory.current
 // only exists in a cgroup namespace, and v1's root is the whole machine.
-export function cgroupMemory(read: ReadMetricFile = readMetricFile): { used: number | null; anon: number | null; file: number | null } {
+export function cgroupMemory(read: ReadMetricFile = readMetricFile) {
   const num = (v: string | null | undefined) => (v && /^\d+$/.test(v) ? Number(v) : null);
   const stat = (text: string | null, keys: string[]) => {
     for (const key of keys) {
@@ -470,8 +472,8 @@ export type ServerPoint = {
 };
 const parseAreas = (text: string): Partial<Charged> => {
   try {
-    const v = JSON.parse(text || "{}");
-    return v && typeof v === "object" ? v : {};
+    const v: Partial<Charged> = JSON.parse(text || "{}");
+    return z.util.isObject(v) || Array.isArray(v) ? v : {};
   } catch {
     return {};
   }
@@ -621,11 +623,11 @@ export async function cpuByArea(since: number): Promise<Charged> {
   const out = zeroCharged();
   for (const r of await orm.select({ areas: metricsServerTable.areas }).from(metricsServerTable).where(gte(metricsServerTable.at, since))) {
     const a = parseAreas(r.areas);
-    for (const k of Object.keys(out) as (keyof Charged)[]) out[k] += Number(a[k]) || 0;
+    for (const k of chargedAreas) out[k] += Number(a[k]) || 0;
   }
   const s = state();
   checkpoint(s);
-  for (const k of Object.keys(out) as (keyof Charged)[]) out[k] += s.charged[k];
+  for (const k of chargedAreas) out[k] += s.charged[k];
   return out;
 }
 

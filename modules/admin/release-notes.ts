@@ -4,15 +4,17 @@
 // CHANGELOG.md) and by the server for the "Neu in Flowplan" dialog. The
 // files are part of the build (next.config.ts traces them into the image), so
 // the server never asks the internet what changed.
+import { errorMessage } from "@/modules/platform/error-message";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { z } from "zod";
 import { compareVersions } from "./update-check";
-import { RELEASE_NOTE_SECTIONS, type ReleaseNoteItem, type ReleaseNotes, type UpdateNotesLevel } from "@/modules/shared/update-notes-pref";
+import { RELEASE_NOTE_SECTIONS, type ReleaseNotes, type UpdateNotesLevel } from "@/modules/shared/update-notes-pref";
 
 // "0.9.4", "1.0.0-beta.1" – what a file name may be.
 export const VERSION_PATTERN = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/;
-export const isVersion = (value: unknown): value is string => typeof value === "string" && VERSION_PATTERN.test(value);
+const versionSchema = z.string().regex(VERSION_PATTERN);
+export const isVersion = (value: Parameters<typeof versionSchema.safeParse>[0]): value is string => versionSchema.safeParse(value).success;
 const isPreRelease = (version: string) => version.includes("-");
 
 // One short line for people using Flowplan: no Markdown, no line breaks.
@@ -66,11 +68,11 @@ export function loadReleaseNotes(dir = RELEASE_NOTES_DIR): ReleaseNotes[] {
     if (!isVersion(version)) continue;
     try {
       const parsed = releaseNotesFileSchema.parse(JSON.parse(readFileSync(join(/*turbopackIgnore: true*/ dir, name), "utf8")));
-      const notes: ReleaseNotes = { version, ...(parsed.date ? { date: parsed.date } : {}) };
-      for (const s of RELEASE_NOTE_SECTIONS) if (parsed[s]?.length) notes[s] = parsed[s] as ReleaseNoteItem[];
+      const notes: ReleaseNotes = { version, ...(!!parsed.date && { date: parsed.date }) };
+      for (const s of RELEASE_NOTE_SECTIONS) if (parsed[s]?.length) notes[s] = parsed[s];
       list.push(notes);
     } catch (e) {
-      console.warn(`release-notes/${name} is not valid and is left out: ${(e as Error).message}`);
+      console.warn(`release-notes/${name} is not valid and is left out: ${errorMessage(e) || "Unknown error"}`);
     }
   }
   list.sort((a, b) => compareVersions(b.version, a.version));
@@ -100,7 +102,7 @@ export function notesBetween(all: ReleaseNotes[], seen: string | null, current: 
 export function notesForLevel(list: ReleaseNotes[], level: UpdateNotesLevel): ReleaseNotes[] {
   if (level === "never") return [];
   if (level === "all") return list;
-  return list.filter((n) => n.breaking?.length).map((n) => ({ version: n.version, ...(n.date ? { date: n.date } : {}), breaking: n.breaking }));
+  return list.filter((n) => n.breaking?.length).map((n) => ({ version: n.version, ...(!!n.date && { date: n.date }), breaking: n.breaking }));
 }
 
 // The full changelog on GitHub (the dialog's link).

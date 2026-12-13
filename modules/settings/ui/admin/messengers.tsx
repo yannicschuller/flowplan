@@ -3,31 +3,39 @@
 // which chat apps people may connect for notifications, the instance's
 // Telegram bot (token checked with getMe, stored sealed, shown as "…abcd"),
 // which server addresses people may use, and the deliveries of 24 hours.
+import { adminRequestError } from "../admin-directory";
 import { useSettingsResource } from "../panel-resource";
 import { useState, type FormEvent } from "react";
 import { messengerErrorText, messengerNames, messengerServices, TELEGRAM_API, type MessengerAdminStatus, type MessengerService } from "@/modules/notifications/messenger-services";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { api } from "@/modules/ui/ui/ui";
 import { SettingGroup, SettingRow } from "@/modules/settings-kit/ui/settings-ui";
-import { SaveState, StatusBadge, Switch, useSaveState } from "@/modules/ui/ui/form-primitives";
+import { SaveState, StatusBadge, Switch } from "@/modules/ui/ui/form-primitives";
 import { AdminLoading } from "../shell";
-import { AdminStatus, FixLink, useDocs, type StatusItem } from "./parts";
+import { useAdminSave, AdminStatus, FixLink, useDocs, type StatusItem } from "./parts";
+
+type MessengerAction =
+  | { action: "bot"; token?: string; apiUrl: string }
+  | { action: "bot.remove" }
+  | { action: "save"; services: Partial<Record<MessengerService, boolean>> }
+  | { action: "save"; allowedHosts: string[] };
 
 export default function MessengersSection() {
   const t = useT();
   const docs = useDocs();
   const { query, replace: setStatus } = useSettingsResource<MessengerAdminStatus>("/api/admin/messengers");
   const status = query.data;
-  const [saveState, run] = useSaveState();
+  const [saveState, run] = useAdminSave();
   const [token, setToken] = useState("");
   const [apiUrl, setApiUrl] = useState<string | null>(null);
-  const [botState, runBot] = useSaveState();
+  const [botState, runBot] = useAdminSave(token.trim());
   const [hosts, setHosts] = useState<string | null>(null);
-  const [hostState, runHosts] = useSaveState();
-  if (query.isError) return <p role="alert">{query.error.message}</p>;
+  const [hostState, runHosts] = useAdminSave();
+  if (query.isError) return <p role="alert">{adminRequestError(query.error, t)}</p>;
   if (!status) return <AdminLoading />;
 
-  const post = async (body: Record<string, unknown>) => setStatus(await api<MessengerAdminStatus>("/api/admin/messengers", body));
+  const busy = [botState, saveState, hostState].some((state) => state.state === "saving");
+  const post = async (body: MessengerAction) => setStatus(await api<MessengerAdminStatus>("/api/admin/messengers", body));
   const allowed = messengerServices.filter((s) => status.services[s]);
   const active = messengerServices.reduce((n, s) => n + status.targets[s].active, 0);
   const disabled = messengerServices.reduce((n, s) => n + status.targets[s].disabled, 0);
@@ -52,8 +60,9 @@ export default function MessengersSection() {
 
   const saveBot = (e: FormEvent) => {
     e.preventDefault();
-    void runBot(async () => {
-      await post({ action: "bot", ...(token.trim() ? { token: token.trim() } : {}), apiUrl: (apiUrl ?? bot.apiUrl).trim() || TELEGRAM_API });
+    if (busy) return;
+    return runBot(async () => {
+      await post({ action: "bot", ...(!!token.trim() && { token: token.trim() }), apiUrl: (apiUrl ?? bot.apiUrl).trim() || TELEGRAM_API });
       setToken("");
       setApiUrl(null);
     });
@@ -93,13 +102,13 @@ export default function MessengersSection() {
             <Switch
               label={messengerNames[service]}
               checked={status.services[service]}
-              disabled={saveState.state === "saving"}
-              onChange={(on) => void run(() => post({ action: "save", services: { [service]: on } }))}
+              disabled={busy}
+              onChange={(on) => run(() => post({ action: "save", services: { [service]: on } }))}
             />
           </SettingRow>
         ))}
         {status.servicesFromEnv && (
-          <p className="messenger-form [display:grid] gap-fixed-12 p-[theme(--spacing-fixed-14)_theme(--spacing-fixed-22)_theme(--spacing-fixed-18)] [border-top:theme(--spacing-fixed-1)_solid_var(--border)] messenger-note m-[0] [font-size:var(--text-sm-plus)]">{t("Vorgabe aus FLOWPLAN_MESSENGERS, bis hier gespeichert wird.", "Default from FLOWPLAN_MESSENGERS until saved here.")}</p>
+          <p className="messenger-form display-grid gap-fixed-12 p-[theme(--spacing-fixed-14)_theme(--spacing-fixed-22)_theme(--spacing-fixed-18)] [border-top:theme(--spacing-fixed-1)_solid_var(--border)] messenger-note m-[0] [font-size:var(--text-sm-plus)]">{t("Vorgabe aus FLOWPLAN_MESSENGERS, bis hier gespeichert wird.", "Default from FLOWPLAN_MESSENGERS until saved here.")}</p>
         )}
       </SettingGroup>
 
@@ -138,22 +147,22 @@ export default function MessengersSection() {
             <StatusBadge tone="error">{t("Fehler", "Error")}</StatusBadge>
           </SettingRow>
         )}
-        <form method="post" action="/api/auth/no-script" className="messenger-form [display:grid] gap-fixed-12 p-[theme(--spacing-fixed-14)_theme(--spacing-fixed-22)_theme(--spacing-fixed-18)] [border-top:theme(--spacing-fixed-1)_solid_var(--border)]" onSubmit={saveBot} aria-label={t("Telegram-Bot der Instanz", "Instance Telegram bot")}>
+        <form method="post" action="/api/auth/no-script" className="messenger-form display-grid gap-fixed-12 p-[theme(--spacing-fixed-14)_theme(--spacing-fixed-22)_theme(--spacing-fixed-18)] [border-top:theme(--spacing-fixed-1)_solid_var(--border)]" onSubmit={saveBot} aria-label={t("Telegram-Bot der Instanz", "Instance Telegram bot")}>
           <label>
             {t("Bot-Token", "Bot token")}
-            <input type="password" autoComplete="off" placeholder={bot.source === "stored" ? t(`leer lassen: bleibt ${bot.tokenHint}`, `leave empty: keeps ${bot.tokenHint}`) : "123456:ABC…"} value={token} onChange={(e) => setToken(e.target.value)} />
+            <input type="password" autoComplete="off" placeholder={bot.source === "stored" ? t(`leer lassen: bleibt ${bot.tokenHint}`, `leave empty: keeps ${bot.tokenHint}`) : "123456:ABC…"} readOnly={busy} value={token} onChange={(e) => setToken(e.target.value)} />
           </label>
           <label>
             {t("API-Adresse", "API address")}
-            <input type="url" placeholder={TELEGRAM_API} value={apiUrl ?? (bot.apiUrlDefault ? "" : bot.apiUrl)} onChange={(e) => setApiUrl(e.target.value)} />
+            <input type="url" placeholder={TELEGRAM_API} readOnly={busy} value={apiUrl ?? (bot.apiUrlDefault ? "" : bot.apiUrl)} onChange={(e) => setApiUrl(e.target.value)} />
             <small>{t("Leer: api.telegram.org. Sonst ein eigener Bot-API-Server oder ein Relay/Proxy (auch im eigenen Netz).", "Empty: api.telegram.org. Otherwise an own Bot API server or a relay/proxy (also in the own network).")}</small>
           </label>
           <div className="messenger-actions flex flex-wrap gap-fixed-8">
-            <button className="button primary" disabled={botState.state === "saving" || (!token.trim() && bot.source !== "stored")}>
+            <button className="button primary" disabled={busy || (!token.trim() && bot.source !== "stored")}>
               {t("Prüfen und speichern", "Check and save")}
             </button>
             {bot.source === "stored" && (
-              <button type="button" className="button" disabled={botState.state === "saving"} onClick={() => void runBot(() => post({ action: "bot.remove" }))}>
+              <button type="button" className="button" disabled={busy} onClick={() => runBot(() => post({ action: "bot.remove" }))}>
                 {t("Bot entfernen", "Remove bot")}
               </button>
             )}
@@ -180,10 +189,11 @@ export default function MessengersSection() {
           <StatusBadge tone={status.allowPrivate ? "warn" : "ok"}>{status.allowPrivate ? t("erlaubt", "allowed") : t("gesperrt", "blocked")}</StatusBadge>
         </SettingRow>
         <form
-          className="messenger-form [display:grid] gap-fixed-12 p-[theme(--spacing-fixed-14)_theme(--spacing-fixed-22)_theme(--spacing-fixed-18)] [border-top:theme(--spacing-fixed-1)_solid_var(--border)]"
+          className="messenger-form display-grid gap-fixed-12 p-[theme(--spacing-fixed-14)_theme(--spacing-fixed-22)_theme(--spacing-fixed-18)] [border-top:theme(--spacing-fixed-1)_solid_var(--border)]"
           onSubmit={(e) => {
             e.preventDefault();
-            void runHosts(async () => {
+            if (busy || hosts === null) return;
+            return runHosts(async () => {
               await post({ action: "save", allowedHosts: hostText.split(/[\s,]+/).filter(Boolean) });
               setHosts(null);
             });
@@ -191,10 +201,10 @@ export default function MessengersSection() {
         >
           <label>
             {t("Erlaubte Hosts", "Allowed hosts")}
-            <textarea className="messenger-hosts w-full min-h-fixed-90 [font-family:var(--font-mono)]" placeholder={"ntfy.example.org\n*.example.org"} value={hostText} onChange={(e) => setHosts(e.target.value)} />
+            <textarea className="messenger-hosts w-full min-h-fixed-90 [font-family:var(--font-mono)]" placeholder={"ntfy.example.org\n*.example.org"} readOnly={busy} value={hostText} onChange={(e) => setHosts(e.target.value)} />
           </label>
           <div className="messenger-actions flex flex-wrap gap-fixed-8">
-            <button className="button" disabled={hostState.state === "saving" || hosts === null}>
+            <button className="button" disabled={busy || hosts === null}>
               {t("Speichern", "Save")}
             </button>
           </div>

@@ -13,8 +13,9 @@
 // of failed changes with the reason, its content stays on the device (the
 // page still opens there, uploads can be saved), and the person tries again
 // or discards it. Pure functions here; the sending is the queue's.
+import { z } from "zod";
 import type { OfflinePageChange, OfflinePageKind, OfflineUploadChange, QueuedChange } from "./offline-queue";
-import type { Field, Page, Row, View } from "@/modules/shared/types";
+import type { Page } from "@/modules/shared/types";
 import type { CatalogTemplate } from "@/modules/document-model/template-catalog-types";
 import { databaseKinds, type DatabaseKind } from "@/modules/database-model/database-kinds";
 import { pageKindIcon } from "@/modules/shared/page-kind-icon";
@@ -24,8 +25,8 @@ import { pageKindIcon } from "@/modules/shared/page-kind-icon";
 export const OFFLINE_UPLOAD_MAX = 25 * 1024 * 1024;
 export const OFFLINE_UPLOADS_TOTAL = 200 * 1024 * 1024;
 
-const offlinePageKinds: readonly OfflinePageKind[] = ["document", "database", "whiteboard", "notebook"];
-export const isOfflinePageKind = (kind: unknown): kind is OfflinePageKind => offlinePageKinds.includes(kind as OfflinePageKind);
+const offlinePageKinds = z.enum(["document", "database", "whiteboard", "notebook"]);
+export const isOfflinePageKind = (kind: Parameters<typeof offlinePageKinds.safeParse>[0]): kind is OfflinePageKind => offlinePageKinds.safeParse(kind).success;
 
 // A change that could not be sent, kept with the server's reason. `cause`:
 // the page whose refusal took it along.
@@ -46,8 +47,9 @@ export function offlineTemplate(key: string, template: CatalogTemplate | undefin
 
 
 // What a database made offline starts as: a known kind, else a task list.
-export const offlineDatabaseKind = (kind: unknown): DatabaseKind =>
-  databaseKinds.includes(kind as DatabaseKind) ? (kind as DatabaseKind) : "tasks";
+const databaseKind = z.enum(databaseKinds);
+export const offlineDatabaseKind = (kind: Parameters<typeof databaseKind.safeParse>[0]): DatabaseKind =>
+  databaseKind.safeParse(kind).data ?? "tasks";
 
 export type NewOfflinePage = {
   id: string;
@@ -93,8 +95,12 @@ export function pageChange(input: NewOfflinePage): OfflinePageChange {
 // template gets the template from the server only when nothing was written
 // in it on the device; otherwise its content (which holds the template's
 // text) is sent as it is, so the text is not there twice.
-export function createCommand(change: OfflinePageChange, hasContent: boolean): Record<string, unknown> {
-  const body: Record<string, unknown> = {
+type CreatePageCommand = Pick<OfflinePageChange, "workspaceId" | "spaceId" | "parentId" | "title" | "pageId" | "starterTemplate" | "rowIds" | "databaseKind" | "sheetId"> & {
+  action: "page.create";
+  kind: OfflinePageKind;
+};
+export function createCommand(change: OfflinePageChange, hasContent: boolean): CreatePageCommand {
+  const body: CreatePageCommand = {
     action: "page.create",
     workspaceId: change.workspaceId,
     spaceId: change.spaceId,
@@ -111,9 +117,9 @@ export function createCommand(change: OfflinePageChange, hasContent: boolean): R
 }
 // What the page gets after page.create when the template was not applied
 // by the server (a document written on): the template's icon and width.
-export function afterCreate(change: OfflinePageChange, hasContent: boolean): Record<string, unknown> | null {
+export function afterCreate(change: OfflinePageChange, hasContent: boolean) {
   if (!(change.starterTemplate && change.pageKind === "document" && hasContent)) return null;
-  return { action: "page.update", pageId: change.pageId, patch: { icon: change.icon, ...(change.fullWidth ? { full_width: true } : {}) } };
+  return { action: "page.update" as const, pageId: change.pageId, patch: { icon: change.icon, ...(!!change.fullWidth && { full_width: true }) } };
 }
 
 // Room for an upload that waits on the device (with the failed ones, whose
@@ -190,15 +196,18 @@ export function discardUpload(failed: FailedChange[], fileId: string) {
   return failed.filter((f) => !(f.change.kind === "upload" && f.change.fileId === fileId));
 }
 // A new title or icon for a page that waits: it goes along with the create.
+const pageText = z.string();
 export function renamePending(queue: QueuedChange[], failed: FailedChange[], pageId: string, patch: { title?: unknown; icon?: unknown }) {
-  const apply = (c: QueuedChange): QueuedChange =>
-    c.kind === "page" && c.pageId === pageId && !c.created
-      ? {
-          ...c,
-          ...(typeof patch.title === "string" && patch.title.trim() ? { title: patch.title.slice(0, 500) } : {}),
-          ...(typeof patch.icon === "string" ? { icon: patch.icon.slice(0, 200) } : {}),
-        }
-      : c;
+  const apply = (c: QueuedChange): QueuedChange => {
+    if (c.kind !== "page" || c.pageId !== pageId || c.created) return c;
+    const title = pageText.safeParse(patch.title).data;
+    const icon = pageText.safeParse(patch.icon).data;
+    return {
+      ...c,
+      ...(!!title?.trim() && { title: title.slice(0, 500) }),
+      ...(icon !== undefined && { icon: icon.slice(0, 200) }),
+    };
+  };
   return { queue: queue.map(apply), failed: failed.map((f) => ({ ...f, change: apply(f.change) })) };
 }
 
@@ -246,5 +255,5 @@ export function localPageChange(queue: QueuedChange[], failed: FailedChange[], p
   const waiting = queue.find((c): c is OfflinePageChange => c.kind === "page" && c.pageId === pageId && !c.created);
   if (waiting) return { change: waiting, state: "pending" };
   const lost = failed.find((f) => f.change.kind === "page" && f.change.pageId === pageId);
-  return lost ? { change: lost.change as OfflinePageChange, state: "failed", reason: lost.reason } : null;
+  return lost?.change.kind === "page" ? { change: lost.change, state: "failed", reason: lost.reason } : null;
 }

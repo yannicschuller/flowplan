@@ -2,7 +2,10 @@
 // The state of an ink editing session shared by the ink layers of all pages
 // and the toolbar: the ink, undo/redo, tool, colours, favourites, selection
 // and clipboard. See modules/notebooks/ink/README.md.
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useEventListener } from "@/modules/ui/ui/browser-effects";
+import { useSubscription } from "@/modules/ui/ui/effects";
+import { useLiveRef } from "@/modules/ui/ui/use-live-ref";
+import { useCallback, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { copyItems, itemBounds, recolorItems, unionBox } from "@/modules/notebooks/ink/geometry";
 import { emptyHistory, record, redo as redoStep, undo as undoStep, type History } from "@/modules/notebooks/ink/history";
 import { cleanTextLook, withPage, type InkDoc, type InkItem, type InkRec } from "@/modules/shared/ink/model";
@@ -50,7 +53,7 @@ import {
   saveFavorites,
   type InkFavorite,
 } from "@/modules/notebooks/ink/favorites";
-import { forgetPen, onPencilAction, penOnlySetting, setPenOnly as storePenOnly } from "@/modules/notebooks/stylus";
+import { forgetPen, onPencilAction as subscribePencil, penOnlySetting, setPenOnly as storePenOnly } from "@/modules/notebooks/stylus";
 import { shortcutLetter } from "@/modules/ui/keymap";
 
 export type InkSelection = { page: string; ids: string[] };
@@ -69,12 +72,12 @@ export function useInkEditor(initial: InkDoc, { active = true }: { active?: bool
   const docRef = useRef(doc);
   // History lives in a ref (updates without side effects in state
   // updaters, which React may run twice); the state only re-renders.
-  const historyRef = useRef<History<InkDoc>>(emptyHistory());
-  const [history, setHistoryState] = useState<History<InkDoc>>(historyRef.current);
-  const setHistory = (next: History<InkDoc>) => {
+  const [history, setHistoryState] = useState(emptyHistory<InkDoc>);
+  const historyRef = useRef(history);
+  const setHistory = useCallback((next: History<InkDoc>) => {
     historyRef.current = next;
     setHistoryState(next);
-  };
+  }, []);
   const [saved, setSaved] = useState(initial);
   const [tool, setToolState] = useState<InkTool>("pen");
   const previousTool = useRef<InkTool>("pen");
@@ -104,25 +107,6 @@ export function useInkEditor(initial: InkDoc, { active = true }: { active?: bool
   const lastPage = useRef<string>("1");
   // The size of each page shown (InkLayer fills it in): pastes stay on the page.
   const pageSizes = useRef(new Map<string, PageSize>());
-  // Choices remembered on this device.
-  useEffect(() => {
-    const stored = loadFavorites();
-    setFavoritesState(stored);
-    const firstPen = stored.find((f) => f.type === "pen");
-    if (firstPen) setPen({ color: firstPen.color, width: firstPen.width });
-    const eraser = loadEraserSetting();
-    setEraserModeState(eraser.mode);
-    setEraserSizeState(eraser.size);
-    const textStyle = loadTextStyle();
-    if (textStyle) setText(textStyle);
-    setRecentColors(loadRecentColors());
-    setPenOnlyState(penOnlySetting() === "on");
-    setSnapState(snapSetting());
-    setPenStyleState(firstPen?.pen ?? penStyleSetting());
-    setScratchState(scratchSetting());
-    setPencilState(pencilSetting());
-  }, []);
-
   // Replaces the ink, e.g. after loading; clears undo.
   const reset = useCallback((next: InkDoc) => {
     docRef.current = next;
@@ -130,8 +114,7 @@ export function useInkEditor(initial: InkDoc, { active = true }: { active?: bool
     setSaved(next);
     setHistory(emptyHistory());
     setSelection(null);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [setHistory, setSelection]);
   // While a notebook records audio (modules/notebooks/ui/notebook-audio.tsx):
   // the mark that items new in a change get (modules/notebooks/ink/audio-sync.ts).
   const stampRef = useRef<(() => InkRec | null) | null>(null);
@@ -147,8 +130,7 @@ export function useInkEditor(initial: InkDoc, { active = true }: { active?: bool
     docRef.current = next;
     setDocState(next);
     setHistory(record(historyRef.current, before));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [setHistory]);
   const change = useCallback(
     (page: string, fn: (items: InkItem[]) => InkItem[]) => {
       const items = docRef.current.pages[page] || [];
@@ -187,7 +169,7 @@ export function useInkEditor(initial: InkDoc, { active = true }: { active?: bool
       setSelection(null);
       setPicked(null);
     }
-  }, []);
+  }, [setSelection]);
   // The style of the tool in hand (pen, highlighter or text).
   const style = tool === "highlighter" ? highlighter : tool === "text" ? text : pen;
   const palette = tool === "highlighter" ? HIGHLIGHTER_COLORS : PEN_COLORS;
@@ -196,12 +178,12 @@ export function useInkEditor(initial: InkDoc, { active = true }: { active?: bool
   const widthRange = WIDTH_RANGES[tool === "highlighter" ? "highlighter" : tool === "text" ? "text" : "pen"];
   const setStyle = (patch: StylePatch) => {
     const { color, width } = patch;
-    const plain = { ...(color !== undefined ? { color } : {}), ...(width !== undefined ? { width } : {}) };
+    const plain = { ...(color !== undefined && { color }), ...(width !== undefined && { width }) };
     if (tool === "highlighter") setHighlighter((s) => ({ ...s, ...plain }));
     else if (tool === "text") {
       const merged = { ...text, ...patch };
       // Defaults (plain, left, 1.25) are left out, as in stored text.
-      const next: Style = { color: merged.color, width: merged.width, ...(merged.font ? { font: merged.font } : {}), ...cleanTextLook(merged) };
+      const next: Style = { color: merged.color, width: merged.width, ...(!!merged.font && { font: merged.font }), ...cleanTextLook(merged) };
       setText(next);
       saveTextStyle(next);
     } else setPen((s) => ({ ...s, ...plain }));
@@ -216,8 +198,8 @@ export function useInkEditor(initial: InkDoc, { active = true }: { active?: bool
           type: tool,
           color: style.color,
           width: style.width,
-          ...(tool === "text" && style.font ? { font: style.font } : {}),
-          ...(tool === "pen" && penStyle !== "fountain" ? { pen: penStyle } : {}),
+          ...(tool === "text" && !!style.font && { font: style.font }),
+          ...(tool === "pen" && penStyle !== "fountain" && { pen: penStyle }),
         }
       : null;
   const favorite = favoriteIndex(favorites, current);
@@ -230,7 +212,7 @@ export function useInkEditor(initial: InkDoc, { active = true }: { active?: bool
     if (!f) return;
     if (f.type === "highlighter") setHighlighter({ color: f.color, width: f.width });
     else if (f.type === "text") {
-      const next = { color: f.color, width: f.width, ...(f.font ? { font: f.font } : {}) };
+      const next = { color: f.color, width: f.width, ...(!!f.font && { font: f.font }) };
       setText(next);
       saveTextStyle(next);
     } else {
@@ -283,18 +265,37 @@ export function useInkEditor(initial: InkDoc, { active = true }: { active?: bool
     setPencilSetting(value);
   };
   // Apple Pencil double-tap and squeeze (iPad app, modules/notebooks/stylus.ts).
-  const toolRef = useRef(tool);
-  toolRef.current = tool;
-  useEffect(() => {
-    if (!active) return;
-    return onPencilAction((action) => {
+  const toolRef = useLiveRef(tool);
+  const initialized = useRef(false);
+  useSubscription(() => {
+    if (!initialized.current) {
+      initialized.current = true;
+      const stored = loadFavorites();
+      setFavoritesState(stored);
+      const firstPen = stored.find((f) => f.type === "pen");
+      if (firstPen) setPen({ color: firstPen.color, width: firstPen.width });
+      const eraser = loadEraserSetting();
+      setEraserModeState(eraser.mode);
+      setEraserSizeState(eraser.size);
+      const textStyle = loadTextStyle();
+      if (textStyle) setText(textStyle);
+      setRecentColors(loadRecentColors());
+      setPenOnlyState(penOnlySetting() === "on");
+      setSnapState(snapSetting());
+      setPenStyleState(firstPen?.pen ?? penStyleSetting());
+      setScratchState(scratchSetting());
+      setPencilState(pencilSetting());
+    }
+    if (!active) return () => {};
+    return subscribePencil((action) => {
       const result = pencilResult(pencilSetting(), action);
       const now = toolRef.current;
+      if (!now) return;
       if (result === "eraser") setTool(now === "eraser" ? (previousTool.current === "eraser" ? "pen" : previousTool.current) : "eraser");
       else if (result === "previous") setTool(previousTool.current === now ? "pen" : previousTool.current);
       else if (result === "pen") setTool("pen");
     });
-  }, [active, setTool]);
+  }, [active, setTool, toolRef]);
 
   // ---- Selection ----
   const selectedItems = useCallback(() => {
@@ -497,68 +498,61 @@ function pickedKey(ed: InkEditor, event: KeyboardEvent, mod: boolean) {
   } else return false;
   return true;
 }
-export const INK_TOOL_KEYS: Record<string, InkTool> = { p: "pen", h: "highlighter", e: "eraser", l: "lasso", t: "text", k: "laser", s: "shape" };
+export const INK_TOOL_KEYS = { p: "pen", h: "highlighter", e: "eraser", l: "lasso", t: "text", k: "laser", s: "shape" } satisfies Record<string, InkTool>;
+const isToolKey = (key: string): key is keyof typeof INK_TOOL_KEYS => Object.hasOwn(INK_TOOL_KEYS, key);
 // The PDF side panel (modules/pdf/ui/pdf-panel.tsx) writes beside a notebook:
 // while it was touched last, its shortcuts act and those of the page beside
 // it wait (and the other way round).
 let panelInk = false;
-export const setPanelInkFocus = (on: boolean) => void (panelInk = on);
+export const setPanelInkFocus = (on: boolean) => {
+  panelInk = on;
+};
 export function useInkShortcuts(editor: InkEditor | null, enabled: boolean, { tools = false, panel = false }: { tools?: boolean; panel?: boolean } = {}) {
-  const ref = useRef(editor);
-  ref.current = editor;
-  const toolsRef = useRef(tools);
-  toolsRef.current = tools;
-  useEffect(() => {
-    if (!enabled) return;
-    const key = (event: KeyboardEvent) => {
-      const ed = ref.current;
-      if (!ed || panelInk !== panel) return;
-      const target = event.target as HTMLElement | null;
-      if (target?.closest?.("input, textarea, [contenteditable=true], [role=dialog]")) return;
-      const mod = event.metaKey || event.ctrlKey;
-      const k = shortcutLetter(event);
-      if (mod && k === "z") {
-        event.preventDefault();
-        if (event.shiftKey) ed.redo();
-        else ed.undo();
-      } else if (mod && k === "y") {
-        event.preventDefault();
-        ed.redo();
-      } else if (ed.picked && !ed.selection && pickedKey(ed, event, mod)) {
-        event.preventDefault();
-      } else if (ed.selection && (event.key === "Delete" || event.key === "Backspace")) {
-        event.preventDefault();
-        ed.deleteSelection();
-      } else if (mod && k === "c" && ed.selection) {
-        if (ed.copySelection()) event.preventDefault();
-      } else if (mod && k === "x" && ed.selection) {
-        if (ed.cutSelection()) event.preventDefault();
-      } else if (mod && (k === "]" || k === "[") && ed.selection) {
-        event.preventDefault();
-        ed.reorderSelection(k === "]" ? "front" : "back");
-      } else if (ed.selection && !mod && event.key.startsWith("Arrow")) {
-        event.preventDefault();
-        const step = event.shiftKey ? 10 : 1;
-        const [dx, dy] = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] }[event.key] || [0, 0];
-        ed.nudgeSelection(dx, dy);
-      } else if (mod && k === "a" && toolsRef.current) {
-        event.preventDefault();
-        ed.selectAll();
-      } else if (mod && k === "v" && ed.clipboard) {
-        event.preventDefault();
-        ed.paste();
-      } else if (mod && k === "d" && ed.selection) {
-        event.preventDefault();
-        ed.duplicateSelection();
-      } else if (event.key === "Escape" && ed.selection) {
-        event.stopPropagation();
-        ed.setSelection(null);
-      } else if (toolsRef.current && !mod && !event.altKey && !event.shiftKey && INK_TOOL_KEYS[k] && event.key.length === 1) {
-        event.preventDefault();
-        ed.setTool(INK_TOOL_KEYS[k]);
-      }
-    };
-    window.addEventListener("keydown", key, true);
-    return () => window.removeEventListener("keydown", key, true);
-  }, [enabled, panel]);
+  useEventListener(enabled ? globalThis.window : null, "keydown", (event) => {
+    const ed = editor;
+    if (!enabled || !ed || panelInk !== panel) return;
+    if (event.target instanceof Element && event.target.closest("input, textarea, [contenteditable=true], [role=dialog]")) return;
+    const mod = event.metaKey || event.ctrlKey;
+    const k = shortcutLetter(event);
+    if (mod && k === "z") {
+      event.preventDefault();
+      if (event.shiftKey) ed.redo();
+      else ed.undo();
+    } else if (mod && k === "y") {
+      event.preventDefault();
+      ed.redo();
+    } else if (ed.picked && !ed.selection && pickedKey(ed, event, mod)) {
+      event.preventDefault();
+    } else if (ed.selection && (event.key === "Delete" || event.key === "Backspace")) {
+      event.preventDefault();
+      ed.deleteSelection();
+    } else if (mod && k === "c" && ed.selection) {
+      if (ed.copySelection()) event.preventDefault();
+    } else if (mod && k === "x" && ed.selection) {
+      if (ed.cutSelection()) event.preventDefault();
+    } else if (mod && (k === "]" || k === "[") && ed.selection) {
+      event.preventDefault();
+      ed.reorderSelection(k === "]" ? "front" : "back");
+    } else if (ed.selection && !mod && event.key.startsWith("Arrow")) {
+      event.preventDefault();
+      const step = event.shiftKey ? 10 : 1;
+      const [dx, dy] = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] }[event.key] || [0, 0];
+      ed.nudgeSelection(dx, dy);
+    } else if (mod && k === "a" && tools) {
+      event.preventDefault();
+      ed.selectAll();
+    } else if (mod && k === "v" && ed.clipboard) {
+      event.preventDefault();
+      ed.paste();
+    } else if (mod && k === "d" && ed.selection) {
+      event.preventDefault();
+      ed.duplicateSelection();
+    } else if (event.key === "Escape" && ed.selection) {
+      event.stopPropagation();
+      ed.setSelection(null);
+    } else if (tools && !mod && !event.altKey && !event.shiftKey && isToolKey(k) && event.key.length === 1) {
+      event.preventDefault();
+      ed.setTool(INK_TOOL_KEYS[k]);
+    }
+  }, true);
 }

@@ -1,3 +1,4 @@
+import type { Editor } from "@tiptap/core";
 import { test, expect } from "@playwright/test";
 import { fixedToolbarTest } from "./fixed-toolbar";
 
@@ -35,11 +36,11 @@ async function imagePage(page: import("@playwright/test").Page) {
 fixedToolbarTest("the toolbar copies the selected image as PNG", async ({ page }) => {
   test.setTimeout(150_000);
   await page.addInitScript(() => {
-    (window as unknown as { __copied: string[] }).__copied = [];
-    (window as unknown as { ClipboardItem: unknown }).ClipboardItem = class { constructor(public items: Record<string, Blob>) {} };
+    const w = Object.assign(window, { __copied: new Array<string>() });
+    Object.assign(window, { ClipboardItem: class { constructor(public items: Record<string, Blob>) {} } });
     Object.defineProperty(navigator, "clipboard", {
       configurable: true,
-      value: { write: async (items: { items: Record<string, Blob> }[]) => { (window as unknown as { __copied: string[] }).__copied.push(...Object.keys(items[0].items)); }, writeText: async () => {} },
+      value: { write: async (items: { items: Record<string, Blob> }[]) => { w.__copied.push(...Object.keys(items[0].items)); }, writeText: async () => {} },
     });
   });
   const { pageId, src } = await imagePage(page);
@@ -50,7 +51,8 @@ fixedToolbarTest("the toolbar copies the selected image as PNG", async ({ page }
   // a double click to ProseMirror – which opens "Bild markieren".
   await editor.focus();
   await page.evaluate((s) => {
-    const el = document.querySelector(".ProseMirror") as HTMLElement & { editor: { chain: () => { focus: () => { setImage: (a: object) => { run: () => void } } } } };
+    const el: (Element & { editor?: Editor }) | null = document.querySelector(".ProseMirror");
+    if (!el?.editor) throw new Error("Missing ProseMirror editor");
     el.editor.chain().focus().setImage({ src: s, alt: "foto.png" }).run();
   }, src);
   const image = editor.locator("img").first();
@@ -58,7 +60,10 @@ fixedToolbarTest("the toolbar copies the selected image as PNG", async ({ page }
   await image.click();
   await page.getByRole("toolbar", { name: "Textformatierung" }).getByRole("button", { name: "Bild kopieren" }).click();
   await expect(page.getByText("Bild kopiert")).toBeVisible();
-  expect(await page.evaluate(() => (window as unknown as { __copied: string[] }).__copied)).toEqual(["image/png"]);
+  expect(await page.evaluate(() => {
+    const w: Window & { __copied?: string[] } = window;
+    return w.__copied;
+  })).toEqual(["image/png"]);
 });
 
 test("pinch-to-zoom is off in the app and stays on in the browser", async ({ page, browser }) => {

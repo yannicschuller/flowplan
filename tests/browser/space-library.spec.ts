@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { createdResult } from "../helpers/created-result";
 
 // A space as a library (#329): switched on in the space's settings, the
 // sidebar shows "Bibliothek öffnen" instead of the tree; the library lists
@@ -12,15 +13,15 @@ async function setup(page: Page, tag: string) {
   await page.request.post("/api/auth/demo", { headers: { origin } });
   await page.request.post("/api/command", { headers: { origin }, data: { action: "profile.onboarded" } });
   const boot = await (await page.request.get("/api/bootstrap")).json();
-  const command = async (data: Record<string, unknown>) => {
+  const command = async <Input extends { action: string }>(data: Input) => {
     const response = await page.request.post("/api/command", { headers: { origin }, data });
     expect(response.ok(), await response.text()).toBeTruthy();
     return await response.json();
   };
   const name = `Handbuch ${tag}`;
-  const spaceId = (await command({ action: "space.create", workspaceId: boot.workspace.id, name })).id as string;
+  const spaceId = createdResult(await command({ action: "space.create", workspaceId: boot.workspace.id, name })).id;
   const create = async (title: string, parentId?: string) =>
-    (await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId, title, ...(parentId ? { parentId } : {}) })).id as string;
+    createdResult(await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId, title, ...(!!parentId && { parentId }) })).id;
   const install = await create("Installation");
   const prepare = await create("Vorbereitung", install);
   const requirements = await create("Systemvoraussetzungen", prepare);

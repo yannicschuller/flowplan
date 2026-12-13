@@ -46,7 +46,7 @@ registerNotificationHooks({
     settings: async (pageId) => (await import("@/modules/databases/database-settings-store")).databaseSettings(pageId),
   },
   recordAccess: {
-    visibleRows: async <T extends AccessRow>(user: Parameters<typeof visibleRows>[0], page: Page, rows: T[]) => (await visibleRows(user, page, rows)) as T[],
+    visibleRows: async <T extends AccessRow>(user: Parameters<typeof visibleRows>[0], page: Page, rows: T[]) => await visibleRows(user, page, rows),
     hiddenRowIds,
     requireRow,
     mayHear: async (userId, page, rowId) => (await import("@/modules/document-model/comment-recipients")).mayHear(userId, page, rowId),

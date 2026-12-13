@@ -11,7 +11,7 @@ import { loadHost, registerHosts, registerSlots, slot, type HostLoaders } from "
 const WHERE =
   'import "@/modules/app-shell/ui/host-registration" before a host loads (it registers the host loaders and the slots; docs/architecture/modules.md, "Hosts and slots")';
 
-const holder = globalThis as unknown as { flowplanHostSlots?: unknown };
+const holder = globalThis as { flowplanHostSlots?: unknown };
 let env: string | undefined;
 beforeEach(() => {
   delete holder.flowplanHostSlots;
@@ -61,7 +61,7 @@ test("hosts: registered loaders without the slots still throw at once, before th
   assert.equal(calls.editor, 0);
 });
 
-test("hosts: loadHost returns the promise of the registered loader, which runs once per load", () => {
+test("hosts: loadHost returns the promise of the registered loader, which runs once per load", async () => {
   const { calls, promises, hosts } = loaders("a");
   registerHosts(hosts);
   registerSlots(slots("panel"));
@@ -70,12 +70,13 @@ test("hosts: loadHost returns the promise of the registered loader, which runs o
   assert.deepEqual(calls, { editor: 1, databaseView: 0 });
   const view = loadHost("databaseView");
   assert.equal(view, promises[1]);
-  loadHost("editor");
+  const second = loadHost("editor");
   assert.deepEqual(calls, { editor: 2, databaseView: 1 });
   assert.equal(slot("SidePanel"), "panel");
+  await Promise.all([first, view, second]);
 });
 
-test("registering twice: in production the first registration stays", () => {
+test("registering twice: in production the first registration stays", async () => {
   (process.env as Record<string, string>).NODE_ENV = "production";
   const a = loaders("a");
   const b = loaders("b");
@@ -83,12 +84,13 @@ test("registering twice: in production the first registration stays", () => {
   registerSlots(slots("first"));
   registerHosts(b.hosts);
   registerSlots(slots("second"));
-  loadHost("editor");
+  const editor = loadHost("editor");
   assert.deepEqual([a.calls.editor, b.calls.editor], [1, 0]);
   assert.equal(slot("SidePanel"), "first");
+  await editor;
 });
 
-test("registering twice: in development a later registration replaces the first (hot reload)", () => {
+test("registering twice: in development a later registration replaces the first (hot reload)", async () => {
   (process.env as Record<string, string>).NODE_ENV = "development";
   const a = loaders("a");
   const b = loaders("b");
@@ -96,7 +98,8 @@ test("registering twice: in development a later registration replaces the first 
   registerSlots(slots("first"));
   registerHosts(b.hosts);
   registerSlots(slots("second"));
-  loadHost("editor");
+  const editor = loadHost("editor");
   assert.deepEqual([a.calls.editor, b.calls.editor], [0, 1]);
   assert.equal(slot("SidePanel"), "second");
+  await editor;
 });

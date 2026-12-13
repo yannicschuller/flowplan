@@ -4,7 +4,7 @@
 // layout in the SVG and the PDF export.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { PDFDocument, PDFName } from "pdf-lib";
+import { PDFDict, PDFDocument, PDFName } from "pdf-lib";
 import { samplePdf } from "./helpers/pdf";
 import { cleanItem, emptyInk, parseInk, serializeInk, withPage, type InkItem, type InkStroke, type InkText } from "../modules/shared/ink/model";
 import { applyTextLook, baselineY, clampTextSize, movedTextBox, placedText, resizedTextSize, sharedTextLook, textAnchorX, textLook, textWidth, withTextLook } from "../modules/notebooks/ink/text-style";
@@ -16,6 +16,11 @@ import { transformItem, translation, setItemsWidth } from "../modules/notebooks/
 
 const text = (id: string, extra: Partial<InkText> = {}): InkText => ({ id, type: "text", color: "#1f1f1f", size: 20, x: 100, y: 100, text: "Hallo\nWelt!", ...extra });
 const pen: InkStroke = { id: "p", type: "pen", color: "#1f1f1f", width: 2, points: [0, 0, 0.5, 10, 10, 0.5] };
+
+function requireText(item: InkItem | null) {
+  assert.ok(item && item.type === "text");
+  return item;
+}
 
 test("moving and resizing the box being typed (#856)", () => {
   // Moved with the pointer, rounded as stored.
@@ -34,14 +39,14 @@ test("moving and resizing the box being typed (#856)", () => {
 });
 
 test("the look is stored, junk dropped, defaults left out", () => {
-  const item = cleanItem({ ...text("a"), font: "serif", bold: true, italic: true, underline: true, align: "center", lineHeight: 1.5, rotation: 30 }) as InkText;
+  const item = requireText(cleanItem({ ...text("a"), font: "serif", bold: true, italic: true, underline: true, align: "center", lineHeight: 1.5, rotation: 30 }));
   assert.deepEqual(item, { ...text("a"), font: "serif", bold: true, italic: true, underline: true, align: "center", lineHeight: 1.5, rotation: 30 });
   // Field order as stored (merges compare items as JSON).
   assert.deepEqual(Object.keys(item), ["id", "type", "color", "size", "x", "y", "text", "font", "bold", "italic", "underline", "align", "lineHeight", "rotation"]);
-  const junk = cleanItem({ ...text("b"), bold: "yes", italic: 1, underline: false, align: "justify", lineHeight: 1.25 }) as InkText;
+  const junk = requireText(cleanItem({ ...text("b"), bold: "yes", italic: 1, underline: false, align: "justify", lineHeight: 1.25 }));
   assert.deepEqual(junk, text("b"));
-  assert.equal((cleanItem({ ...text("c"), align: "left", lineHeight: 99 }) as InkText).lineHeight, 3);
-  assert.equal((cleanItem({ ...text("c"), lineHeight: 0.1 }) as InkText).lineHeight, 0.8);
+  assert.equal(requireText(cleanItem({ ...text("c"), align: "left", lineHeight: 99 })).lineHeight, 3);
+  assert.equal(requireText(cleanItem({ ...text("c"), lineHeight: 0.1 })).lineHeight, 0.8);
   // Through the stored JSON and back.
   const doc = withPage(emptyInk(), "1", [item]);
   assert.deepEqual(parseInk(serializeInk(doc)), doc);
@@ -51,7 +56,7 @@ test("older versions read styled text as plain text and keep the words", () => {
   const styled = { ...text("a"), bold: true, align: "right", lineHeight: 2 };
   // What a version without these fields keeps when it saves.
   const old = Object.fromEntries(Object.entries(styled).filter(([k]) => ["id", "type", "color", "size", "x", "y", "text", "font", "rotation", "rec"].includes(k)));
-  const back = cleanItem(old) as InkText;
+  const back = requireText(cleanItem(old));
   assert.equal(back.text, "Hallo\nWelt!");
   assert.deepEqual(textLook(back), { font: undefined, size: 20, color: "#1f1f1f", bold: false, italic: false, underline: false, align: "left", lineHeight: 1.25 });
 });
@@ -61,7 +66,7 @@ test("a look applies to the chosen text boxes only, unchanged lists stay the sam
   const ids = new Set(["a", "b", "p"]);
   const bold = applyTextLook(items, ids, { bold: true });
   assert.notEqual(bold, items);
-  assert.equal((bold[0] as InkText).bold, true);
+  assert.equal(requireText(bold[0]).bold, true);
   assert.equal(bold[1], items[1], "already bold: the same item");
   assert.equal(bold[2], pen, "strokes untouched");
   assert.equal(bold[3], items[3], "not chosen");
@@ -71,7 +76,7 @@ test("a look applies to the chosen text boxes only, unchanged lists stay the sam
   const plain = applyTextLook(bold, ids, { bold: false, align: "left", lineHeight: 1.25, font: undefined });
   assert.deepEqual(plain[0], text("a"));
   const all = applyTextLook(items, new Set(["a", "b", "c"]), { font: "caveat", size: 32, color: "#E03131", italic: true, underline: true, align: "right", lineHeight: 1.5 });
-  for (const item of [all[0], all[1], all[3]] as InkText[]) {
+  for (const item of [all[0], all[1], all[3]].map(requireText)) {
     assert.deepEqual(item, cleanItem(item), "stored form");
     assert.deepEqual(textLook(item), { font: "caveat", size: 32, color: "#e03131", bold: item.id === "b", italic: true, underline: true, align: "right", lineHeight: 1.5 });
   }
@@ -102,9 +107,9 @@ test("box, anchor and baselines follow the look", () => {
   assert.equal(baselineY(text("a", { lineHeight: 1.5 }), 1), 100 + 16 + 30);
   // Moving and scaling keep the look; the width presets change the size only.
   const styled = text("a", { bold: true, align: "center", lineHeight: 1.5 });
-  const moved = transformItem(styled, translation(10, 0)) as InkText;
+  const moved = requireText(transformItem(styled, translation(10, 0)));
   assert.deepEqual([moved.bold, moved.align, moved.lineHeight, moved.x], [true, "center", 1.5, 110]);
-  const sized = setItemsWidth([styled], new Set(["a"]), 2)[0] as InkText;
+  const sized = requireText(setItemsWidth([styled], new Set(["a"]), 2)[0]);
   assert.deepEqual([sized.size, sized.bold, sized.align], [20, true, "center"]);
 });
 
@@ -137,7 +142,7 @@ test("PDF: standard bold and italic cuts of each family", () => {
 });
 
 test("PDF export: fonts, centred and right-aligned lines, line height, underline", async () => {
-  const items: InkItem[] = [
+  const items: InkText[] = [
     text("c", { text: "Mitte\nund eine lange Zeile", align: "center", bold: true, font: "serif", lineHeight: 2, x: 100, y: 100 }),
     text("r", { text: "rechts\nbündig ok", align: "right", italic: true, underline: true, x: 100, y: 400 }),
     text("l", { text: "links", font: "mono", bold: true, italic: true, x: 100, y: 600 }),
@@ -145,7 +150,7 @@ test("PDF export: fonts, centred and right-aligned lines, line height, underline
   const bytes = await flattenInk(samplePdf(["Eins"]), withPage(emptyInk(), "1", items));
   const fonts = (await PDFDocument.load(bytes)).context
     .enumerateIndirectObjects()
-    .map(([, obj]) => String((obj as { get?: (k: unknown) => unknown }).get?.(PDFName.of("BaseFont")) ?? ""))
+    .map(([, obj]) => obj instanceof PDFDict ? String(obj.get(PDFName.of("BaseFont")) ?? "") : "")
     .filter(Boolean);
   for (const name of ["/Times-Bold", "/Helvetica-Oblique", "/Courier-BoldOblique"]) assert.ok(fonts.includes(name), `${name} in ${fonts.join()}`);
   const pdfjs = await import("pdfjs-dist/legacy/build/pdf.mjs");
@@ -155,13 +160,13 @@ test("PDF export: fonts, centred and right-aligned lines, line height, underline
   const run = (s: string) => runs.find((r) => r.str === s)!;
   // The page is 792 pt high: PDF y goes up.
   const [mitte, lang] = [run("Mitte"), run("und eine lange Zeile")];
-  const centre = textAnchorX(items[0] as InkText);
+  const centre = textAnchorX(items[0]);
   assert.ok(Math.abs(mitte.x + mitte.w / 2 - centre) < 0.6, `centred: ${mitte.x + mitte.w / 2} vs ${centre}`);
   assert.ok(Math.abs(lang.x + lang.w / 2 - centre) < 0.6);
   assert.ok(Math.abs(mitte.y - lang.y - 40) < 0.01, "line height 2 × 20 pt");
-  assert.ok(Math.abs(mitte.y - (792 - baselineY(items[0] as InkText, 0))) < 0.01);
+  assert.ok(Math.abs(mitte.y - (792 - baselineY(items[0], 0))) < 0.01);
   const [rechts, buendig] = [run("rechts"), run("bündig ok")];
-  const end = textAnchorX(items[1] as InkText);
+  const end = textAnchorX(items[1]);
   assert.ok(Math.abs(rechts.x + rechts.w - end) < 0.6 && Math.abs(buendig.x + buendig.w - end) < 0.6, "right-aligned");
   assert.equal(Math.round(run("links").x), 100);
   // The underline: filled bars besides the text.

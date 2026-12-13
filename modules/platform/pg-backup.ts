@@ -22,6 +22,8 @@ import { closeSync, existsSync, openSync, readSync, readdirSync, rmSync, writeFi
 import { delimiter, join, resolve } from "node:path";
 import { createInterface } from "node:readline";
 import pg from "pg";
+import { z } from "zod";
+import type { Param } from "./db-driver/types";
 import { postgresSchema, postgresSessionUrl } from "@/modules/platform/db-driver/context";
 import { ensurePostgresSchema, foreignKeySql, quoteIdent } from "@/modules/platform/db-driver/pg-ddl.mjs";
 import type { PgSchema } from "@/modules/platform/db-driver/pg-schema";
@@ -115,7 +117,7 @@ export function libpqConnection(url = postgresSessionUrl()!) {
     else if (k === "ssl" && /^(1|true|require)$/i.test(v) && !u.searchParams.has("sslmode")) params.set("sslmode", "require");
   }
   u.search = params.toString();
-  return { dbname: u.toString(), env: { ...process.env, ...(password ? { PGPASSWORD: password } : {}), PGCONNECT_TIMEOUT: process.env.PGCONNECT_TIMEOUT || "15" } };
+  return { dbname: u.toString(), env: { ...process.env, ...(!!password && { PGPASSWORD: password }), PGCONNECT_TIMEOUT: process.env.PGCONNECT_TIMEOUT || "15" } };
 }
 async function withClient<T>(fn: (client: pg.Client) => Promise<T>): Promise<T> {
   const client = new pg.Client({ connectionString: postgresSessionUrl()!, options: `-c search_path=${postgresSchema()}` });
@@ -123,7 +125,7 @@ async function withClient<T>(fn: (client: pg.Client) => Promise<T>): Promise<T> 
   try {
     return await fn(client);
   } finally {
-    await client.end().catch(() => {});
+    await client.end().catch(() => console.error("Failed to close PostgreSQL backup connection"));
   }
 }
 async function serverMajor() {
@@ -389,7 +391,7 @@ const ownTables = () => [...SCHEMA().tables, META_TABLE];
 // in it stay). Read here, dropped in the restore's transaction.
 async function emptySchemaSql(client: pg.Client, schema: string) {
   const own = (catalog: string) => `NOT EXISTS(SELECT 1 FROM pg_depend d WHERE d.classid='${catalog}'::regclass AND d.objid=o.oid AND d.deptype='e')`;
-  const q = async (sql: string) => (await client.query(sql, [schema])).rows as { name: string; kind?: string }[];
+  const q = async (sql: string) => (await client.query<{ name: string; kind?: string }>(sql, [schema])).rows;
   const rel = (kinds: string) =>
     `SELECT format('%I.%I',n.nspname,o.relname) AS name, o.relkind AS kind FROM pg_class o JOIN pg_namespace n ON n.oid=o.relnamespace WHERE n.nspname=$1 AND o.relkind IN (${kinds}) AND ${own("pg_class")}`;
   return [
@@ -411,12 +413,18 @@ const literal = (text: string) => `'${text.replace(/'/g, "''")}'`;
 // than run: it goes into the restore's transaction.
 async function schemaSql(schema: PgSchema) {
   const out: string[] = [];
-  const value = (v: unknown) => (v === null || v === undefined ? "NULL" : typeof v === "number" || typeof v === "bigint" ? String(v) : literal(String(v)));
+  const value = (v: Param | bigint | undefined) => {
+    if (v === null || v === undefined) return "NULL";
+    const kind = z.util.getParsedType(v);
+    return kind === "number" || kind === "bigint" || kind === "nan" ? String(v) : literal(String(v));
+  };
   await ensurePostgresSchema(
     {
-      exec: async (sql: string) => void out.push(`${sql.trim().replace(/;$/, "")};`),
+      exec: async (sql: string) => {
+        out.push(`${sql.trim().replace(/;$/, "")};`);
+      },
       all: async () => [],
-      run: async (sql: string, ...p: unknown[]) => {
+      run: async (sql: string, ...p: (Param | bigint)[]) => {
         let i = 0;
         out.push(`${sql.replace(/\?/g, () => value(p[i++]))};`);
       },
@@ -495,7 +503,7 @@ export type CopyState = { keep: number[] | null; fields: number; skip: boolean }
 // row whose first kept field is "\.", or one that starts with it) would end
 // the COPY early and the lines after it would run as SQL – pg_dump writes a
 // backslash in a value as "\\", so no row of a genuine dump starts so.
-export function copyLine(copy: CopyState, line: string): { end: boolean; send: string | null } {
+export function copyLine(copy: CopyState, line: string) {
   if (line === "\\.") return { end: true, send: copy.skip ? null : line };
   if (copy.skip) return { end: false, send: null };
   let send = line;
@@ -567,7 +575,7 @@ async function loadData(o: { pgRestore: string; psql: string; path: string; list
   );
   const sequences = new Map<string, bigint>();
   let copy: CopyState | null = null;
-  let refused: Error | null = null;
+  let refused: { cause: unknown } | null = null;
   try {
     for await (const line of { [Symbol.asyncIterator]: () => iterator }) {
       if (writerDone) break;
@@ -578,7 +586,7 @@ async function loadData(o: { pgRestore: string; psql: string; path: string; list
         continue;
       }
       if (SCRIPT_NOISE.some((re) => re.test(line))) {
-        if (/^SET client_encoding = /.test(line) && line !== "SET client_encoding = 'UTF8';") throw new ForeignObjectsError(`the dump is not in UTF-8 (${line})`);
+        if (line.startsWith("SET client_encoding = ") && line !== "SET client_encoding = 'UTF8';") throw new ForeignObjectsError(`the dump is not in UTF-8 (${line})`);
         continue;
       }
       const head = COPY_HEAD.exec(line);
@@ -604,7 +612,7 @@ async function loadData(o: { pgRestore: string; psql: string; path: string; list
     }
     if (copy && !writerDone) throw new ForeignObjectsError("the dump ends inside a COPY");
   } catch (error) {
-    refused = error as Error;
+    refused = { cause: error };
   } finally {
     lines.close();
   }
@@ -614,7 +622,7 @@ async function loadData(o: { pgRestore: string; psql: string; path: string; list
     reader.kill();
     reader.stdout.destroy();
     await Promise.all([readerExited, writerExited]);
-    throw refused;
+    throw refused.cause;
   }
   if (writerDone) {
     reader.kill();

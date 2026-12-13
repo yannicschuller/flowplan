@@ -10,7 +10,9 @@
 // new record. Opened from "Seitenaktionen" and by dragging a page from the
 // sidebar onto a database (then with that database chosen). Several
 // selected pages at once (#926): PagesToRecords below.
-import { useEffect, useState } from "react";
+import { databaseError, validationError } from "./database-action";
+import { useSubscription } from "@/modules/ui/ui/effects";
+import { useEffectEvent, useRef, useState } from "react";
 import { flushOpenDocuments } from "@/modules/document-model/document-flush";
 import { hasPendingUploads } from "@/modules/ui/offline-pending";
 import { serverMessage } from "@/modules/i18n/server-message";
@@ -36,6 +38,10 @@ type Plan = {
   versions: number;
   databases: ({ id: string; title: string; space: string } & Partial<FileFieldOptions>)[];
 };
+
+function fileOptions(database: Plan["databases"][number]): FileFieldOptions {
+  return { fileFields: database.fileFields ?? [], canAddFileField: !!database.canAddFileField };
+}
 
 // The value a database's options start with.
 export function initialFileField(options: FileFieldOptions | undefined): FileFieldValue {
@@ -140,7 +146,11 @@ async function flushBeforeMove(pageIds: string[], t: ReturnType<typeof useT>) {
   await flushOpenDocuments(pageIds);
 }
 
-export function PageToRecord({
+export function PageToRecord(props: Parameters<typeof PageToRecordBody>[0]) {
+  return <PageToRecordBody key={JSON.stringify([props.pageId, props.databaseId])} {...props} />;
+}
+
+function PageToRecordBody({
   pageId,
   databaseId,
   onClose,
@@ -159,23 +169,34 @@ export function PageToRecord({
   const [target, setTarget] = useState("");
   const [fileField, setFileField] = useState<FileFieldValue>(null);
   const [busy, setBusy] = useState(false);
+  const submitting = useRef<AbortController | null>(null);
   const choose = (p: Plan, id: string) => {
     setTarget(id);
     const d = p.databases.find((x) => x.id === id);
-    setFileField(d && d.fileFields ? initialFileField(d as FileFieldOptions) : null);
+    setFileField(d && d.fileFields ? initialFileField(fileOptions(d)) : null);
   };
-  useEffect(() => {
-    api<Plan>(`/api/pages/${pageId}/to-record`)
+  const loadPlan = useEffectEvent((controller: AbortController) => {
+    api<Plan>(`/api/pages/${pageId}/to-record`, undefined, {}, controller.signal)
       .then((p) => {
+        if (controller.signal.aborted) return;
         setPlan(p);
         choose(p, databaseId && p.databases.some((d) => d.id === databaseId) ? databaseId : p.databases[0]?.id || "");
       })
       .catch((e) => {
-        onError((e as Error).message);
+        if (controller.signal.aborted) return;
+        onError(databaseError(e));
         onClose();
       });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [pageId]);
+  });
+  useSubscription(() => {
+    const controller = new AbortController();
+    loadPlan(controller);
+    return () => {
+      controller.abort();
+      submitting.current?.abort();
+      submitting.current = null;
+    };
+  }, []);
   const ends = plan
     ? [
         plan.grants ? t(`${plan.grants} Seitenfreigabe(n) für Personen`, `${plan.grants} page permission(s) for people`) : "",
@@ -188,7 +209,7 @@ export function PageToRecord({
   const refused = !!plan && !!databaseId && !plan.databases.some((d) => d.id === databaseId);
   const fileBlocked = plan?.mode === "file" && !fileField;
   return (
-    <Modal open onClose={() => !busy && onClose()} title={t("In Datenbank verschieben", "Move into database")} sheet>
+    <Modal open onClose={() => !submitting.current && onClose()} title={t("In Datenbank verschieben", "Move into database")} sheet>
       {!plan ? (
         <p className="muted">{t("Wird geladen …", "Loading …")}</p>
       ) : !plan.databases.length ? (
@@ -198,20 +219,27 @@ export function PageToRecord({
           className="page-to-record"
           onSubmit={async (e) => {
             e.preventDefault();
-            if (busy) return;
+            if (!chosen || fileBlocked || submitting.current) return;
+            const request = new AbortController();
+            submitting.current = request;
             setBusy(true);
+            let validating = true;
             try {
               await flushBeforeMove([pageId], t);
+              if (request.signal.aborted) return;
+              validating = false;
               const r = await api<{ id: string; rowId: string }>("/api/command", {
                 action: "page.toRecord",
                 pageId,
                 databaseId: target,
-                ...(plan.mode === "file" && fileField ? fileField : {}),
+                ...(plan.mode === "file" && fileField),
               });
-              onMoved(r.id, r.rowId);
+              if (!request.signal.aborted) onMoved(r.id, r.rowId);
             } catch (error) {
-              onError((error as Error).message);
+              if (request.signal.aborted) return;
+              submitting.current = null;
               setBusy(false);
+              onError(validating ? validationError(error) : databaseError(error));
             }
           }}
         >
@@ -252,7 +280,7 @@ export function PageToRecord({
               ))}
             </Select>
           </label>
-          {plan.mode === "file" && chosen?.fileFields && <FileFieldPicker options={chosen as FileFieldOptions} value={fileField} onChange={setFileField} />}
+          {plan.mode === "file" && chosen?.fileFields && <FileFieldPicker options={fileOptions(chosen)} value={fileField} onChange={setFileField} />}
           {plan.mode !== "subpage" && plan.subpages > 0 && (
             <p className="muted small">
               {t(
@@ -301,7 +329,11 @@ export type PagesMoved = { id: string; records: { pageId: string; rowId: string 
 // pages, sub-pages, file pages and their Files property, pages of other
 // kinds that stay a page below a new record) and names the pages that
 // cannot go; those are skipped, the others are moved.
-export function PagesToRecords({
+export function PagesToRecords(props: Parameters<typeof PagesToRecordsBody>[0]) {
+  return <PagesToRecordsBody key={JSON.stringify([props.workspaceId, props.pageIds, props.databaseId])} {...props} />;
+}
+
+function PagesToRecordsBody({
   workspaceId,
   pageIds,
   databaseId,
@@ -325,23 +357,34 @@ export function PagesToRecords({
   const [target, setTarget] = useState("");
   const [fileField, setFileField] = useState<FileFieldValue>(null);
   const [busy, setBusy] = useState(false);
+  const submitting = useRef<AbortController | null>(null);
   const choose = (p: PagesPlan, id: string) => {
     setTarget(id);
     const d = p.databases.find((x) => x.id === id);
-    setFileField(d && d.fileFields ? initialFileField(d as FileFieldOptions) : null);
+    setFileField(d && d.fileFields ? initialFileField(fileOptions(d)) : null);
   };
-  useEffect(() => {
-    api<PagesPlan>("/api/command", { action: "pages.toRecordsPlan", workspaceId, pageIds })
+  const loadPlan = useEffectEvent((controller: AbortController) => {
+    api<PagesPlan>("/api/command", { action: "pages.toRecordsPlan", workspaceId, pageIds }, {}, controller.signal)
       .then((p) => {
+        if (controller.signal.aborted) return;
         setPlan(p);
         choose(p, databaseId && p.databases.some((d) => d.id === databaseId) ? databaseId : p.databases[0]?.id || "");
       })
       .catch((e) => {
-        onError((e as Error).message);
+        if (controller.signal.aborted) return;
+        onError(databaseError(e));
         onClose();
       });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [pageIds.join(",")]);
+  });
+  useSubscription(() => {
+    const controller = new AbortController();
+    loadPlan(controller);
+    return () => {
+      controller.abort();
+      submitting.current?.abort();
+      submitting.current = null;
+    };
+  }, []);
   const sum = (key: "subpages" | "grants" | "shareLinks") => plan?.pages.reduce((n, p) => n + p[key], 0) ?? 0;
   const of = (mode: Plan["mode"]) => plan?.pages.filter((p) => p.mode === mode).length ?? 0;
   const documents = of("document"),
@@ -361,7 +404,7 @@ export function PagesToRecords({
   const refusedTarget = !!plan && !!databaseId && !plan.databases.some((d) => d.id === databaseId);
   const count = plan?.pages.length ?? 0;
   return (
-    <Modal open onClose={() => !busy && onClose()} title={t("In Datenbank verschieben", "Move into database")} sheet>
+    <Modal open onClose={() => !submitting.current && onClose()} title={t("In Datenbank verschieben", "Move into database")} sheet>
       {!plan ? (
         <p className="muted">{t("Wird geladen …", "Loading …")}</p>
       ) : !plan.databases.length ? (
@@ -371,22 +414,29 @@ export function PagesToRecords({
           className="page-to-record"
           onSubmit={async (e) => {
             e.preventDefault();
-            if (busy) return;
+            if (!chosen || !count || submitting.current) return;
+            const request = new AbortController();
+            submitting.current = request;
             setBusy(true);
+            let validating = true;
             try {
               const selected = plan.pages.map((p) => p.id);
               await flushBeforeMove(selected, t);
+              if (request.signal.aborted) return;
+              validating = false;
               const moved = await api<PagesMoved>("/api/command", {
                 action: "pages.toRecords",
                 workspaceId,
                 pageIds: selected,
                 databaseId: target,
-                ...(files && fileField ? fileField : {}),
+                ...(!!files && fileField),
               });
-              onMoved(moved);
+              if (!request.signal.aborted) onMoved(moved);
             } catch (error) {
-              onError((error as Error).message);
+              if (request.signal.aborted) return;
+              submitting.current = null;
               setBusy(false);
+              onError(validating ? validationError(error) : databaseError(error));
             }
           }}
         >
@@ -396,7 +446,7 @@ export function PagesToRecords({
               `${count} page(s) go into the chosen database. Links to them then point to the records, and the database's default record template applies.`,
             )}
           </p>
-          <ul className="page-to-record-summary [display:grid] gap-fixed-4">
+          <ul className="page-to-record-summary display-grid gap-fixed-4">
             {documents > 0 && (
               <li>
                 {t(
@@ -451,7 +501,7 @@ export function PagesToRecords({
               ))}
             </Select>
           </label>
-          {files > 0 && chosen?.fileFields && <FileFieldPicker options={chosen as FileFieldOptions} value={fileField} onChange={setFileField} />}
+          {files > 0 && chosen?.fileFields && <FileFieldPicker options={fileOptions(chosen)} value={fileField} onChange={setFileField} />}
           {files > 0 && chosen?.fileFields && !fileField && (
             <p className="muted small">{t("Ohne Dateien-Eigenschaft werden die Datei-Seiten übersprungen.", "Without a Files property the file pages are skipped.")}</p>
           )}
@@ -464,7 +514,7 @@ export function PagesToRecords({
           {plan.refused.length > 0 && (
             <div className="page-to-record-ends m-[theme(--spacing-fixed-4)_0_theme(--spacing-fixed-12)] p-[theme(--spacing-fixed-10)_theme(--spacing-fixed-12)] [font-size:var(--text-md)]" role="note">
               <strong>{t(`${plan.refused.length} Seite(n) werden übersprungen:`, `${plan.refused.length} page(s) are skipped:`)}</strong>
-              <ul className="page-to-record-summary [display:grid] gap-fixed-4">
+              <ul className="page-to-record-summary display-grid gap-fixed-4">
                 {plan.refused.map((r) => (
                   <li key={r.id}>
                     {r.title || titleOf(r.id) || t("Ohne Titel", "Untitled")}: {serverMessage(r.reason)}

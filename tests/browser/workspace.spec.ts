@@ -1,3 +1,4 @@
+import type { Editor } from "@tiptap/core";
 import { fixedToolbarTest } from "./fixed-toolbar";
 import { test, expect, type Page } from "@playwright/test";
 import { openSidebarTool } from "./sidebar-tools";
@@ -107,7 +108,7 @@ test("public forms store submissions, search finds content and admin is protecte
   const boot = await (await request.get("/api/bootstrap")).json();
   // The development demo account administers the instance.
   expect((await request.get("/api/admin")).status()).toBe(200);
-  const command = async (body: Record<string, unknown>) => {
+  const command = async <Input extends { action: string }>(body: Input) => {
     const r = await request.post("/api/command", {
       headers: { origin },
       data: body,
@@ -170,7 +171,7 @@ test("rich record documents and reusable templates persist", async ({
   const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
   await page.request.post("/api/auth/demo", { headers: { origin } });
   const boot = await (await page.request.get("/api/bootstrap")).json();
-  const command = async (data: Record<string, unknown>) => {
+  const command = async <Input extends { action: string }>(data: Input) => {
     const r = await page.request.post("/api/command", {
       headers: { origin },
       data,
@@ -253,7 +254,7 @@ test("sidebar moves pages and browser history restores the selected page", async
   const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
   await page.request.post("/api/auth/demo", { headers: { origin } });
   const boot = await (await page.request.get("/api/bootstrap")).json();
-  const command = async (data: Record<string, unknown>) => {
+  const command = async <Input extends { action: string }>(data: Input) => {
     const r = await page.request.post("/api/command", {
       headers: { origin },
       data,
@@ -323,7 +324,7 @@ test("published subpages expose referenced media to visitors and revoke access i
   const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
   await page.request.post("/api/auth/demo", { headers: { origin } });
   const boot = await (await page.request.get("/api/bootstrap")).json();
-  const command = async (data: Record<string, unknown>) => {
+  const command = async <Input extends { action: string }>(data: Input) => {
     const r = await page.request.post("/api/command", {
       headers: { origin },
       data,
@@ -435,7 +436,7 @@ test("content archives download and restore through settings with files intact",
 }, testInfo) => {
   const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
   await page.request.post("/api/auth/demo", { headers: { origin } });
-  const command = async (data: Record<string, unknown>) => {
+  const command = async <Input extends { action: string }>(data: Input) => {
     const response = await page.request.post("/api/command", {
       headers: { origin },
       data,
@@ -530,7 +531,7 @@ test("bulk editing and per-view columns work on desktop and mobile", async ({
   const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
   await page.request.post("/api/auth/demo", { headers: { origin } });
   const boot = await (await page.request.get("/api/bootstrap")).json();
-  const command = async (data: Record<string, unknown>) => {
+  const command = async <Input extends { action: string }>(data: Input) => {
     const r = await page.request.post("/api/command", {
       headers: { origin },
       data,
@@ -682,7 +683,7 @@ test("form designer publishes required questions and custom confirmation", async
   const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
   await page.request.post("/api/auth/demo", { headers: { origin } });
   const boot = await (await page.request.get("/api/bootstrap")).json();
-  const command = async (data: Record<string, unknown>) => {
+  const command = async <Input extends { action: string }>(data: Input) => {
     const r = await page.request.post("/api/command", {
       headers: { origin },
       data,
@@ -822,7 +823,7 @@ test("saved page templates create complete independent databases from the galler
   const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
   await page.request.post("/api/auth/demo", { headers: { origin } });
   const boot = await (await page.request.get("/api/bootstrap")).json();
-  const command = async (data: Record<string, unknown>) => {
+  const command = async <Input extends { action: string }>(data: Input) => {
     const response = await page.request.post("/api/command", {
       headers: { origin },
       data,
@@ -1006,7 +1007,7 @@ test("saved template management renames, changes visibility, deletes and restore
   const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
   await page.request.post("/api/auth/demo", { headers: { origin } });
   const boot = await (await page.request.get("/api/bootstrap")).json();
-  const command = async (data: Record<string, unknown>) => {
+  const command = async <Input extends { action: string }>(data: Input) => {
     const r = await page.request.post("/api/command", {
       headers: { origin },
       data,
@@ -1082,13 +1083,10 @@ test("iOS web app metadata and push settings are available without prompting on 
 }, testInfo) => {
   const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
   await page.addInitScript(() => {
-    (
-      window as typeof window & { notificationPrompts: number }
-    ).notificationPrompts = 0;
+    const w = Object.assign(window, { notificationPrompts: 0 });
     const request = Notification.requestPermission.bind(Notification);
     Notification.requestPermission = (...args) => {
-      (window as typeof window & { notificationPrompts: number })
-        .notificationPrompts++;
+      w.notificationPrompts++;
       return request(...args);
     };
   });
@@ -1102,11 +1100,10 @@ test("iOS web app metadata and push settings are available without prompting on 
     page.getByRole("button", { name: "Push aktivieren", exact: true }),
   ).toBeEnabled();
   expect(
-    await page.evaluate(
-      () =>
-        (window as typeof window & { notificationPrompts: number })
-          .notificationPrompts,
-    ),
+    await page.evaluate(() => {
+      const w: Window & { notificationPrompts?: number } = window;
+      return w.notificationPrompts;
+    }),
   ).toBe(0);
   expect(
     await page.evaluate(
@@ -1142,7 +1139,7 @@ test("independent guest links provide read, comment and edit access with revocat
   const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
   await page.request.post("/api/auth/demo", { headers: { origin } });
   const boot = await (await page.request.get("/api/bootstrap")).json();
-  const command = async (data: Record<string, unknown>) => {
+  const command = async <Input extends { action: string }>(data: Input) => {
     const response = await page.request.post("/api/command", {
       headers: { origin },
       data,
@@ -1325,7 +1322,7 @@ test("rollup property picker, progress display and relation board groups work on
   const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
   await page.request.post("/api/auth/demo", { headers: { origin } });
   const boot = await (await page.request.get("/api/bootstrap")).json();
-  const command = async (data: Record<string, unknown>) => {
+  const command = async <Input extends { action: string }>(data: Input) => {
     const res = await page.request.post("/api/command", {
       headers: { origin },
       data,
@@ -1491,7 +1488,7 @@ test("bidirectional relations create an inverse property and synchronize both ed
   const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
   await page.request.post("/api/auth/demo", { headers: { origin } });
   const boot = await (await page.request.get("/api/bootstrap")).json();
-  const command = async (data: Record<string, unknown>) => {
+  const command = async <Input extends { action: string }>(data: Input) => {
     const result = await page.request.post("/api/command", {
       headers: { origin },
       data,
@@ -1645,7 +1642,7 @@ test("manual row order supports desktop drag, mobile actions, independent views 
   const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
   await page.request.post("/api/auth/demo", { headers: { origin } });
   const boot = await (await page.request.get("/api/bootstrap")).json();
-  const command = async (data: Record<string, unknown>) => {
+  const command = async <Input extends { action: string }>(data: Input) => {
     const response = await page.request.post("/api/command", {
       headers: { origin },
       data,
@@ -1892,7 +1889,7 @@ test("nested filters preview and persist AND/OR groups and retain drafts on conc
   const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
   await page.request.post("/api/auth/demo", { headers: { origin } });
   const boot = await (await page.request.get("/api/bootstrap")).json();
-  const command = async (data: Record<string, unknown>) => {
+  const command = async <Input extends { action: string }>(data: Input) => {
     const response = await page.request.post("/api/command", {
       headers: { origin },
       data,
@@ -2099,7 +2096,7 @@ test("chart views aggregate filtered rows, persist settings, export and open sou
   const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
   await page.request.post("/api/auth/demo", { headers: { origin } });
   const boot = await (await page.request.get("/api/bootstrap")).json();
-  const command = async (data: Record<string, unknown>) => {
+  const command = async <Input extends { action: string }>(data: Input) => {
     const response = await page.request.post("/api/command", {
       headers: { origin },
       data,
@@ -2309,7 +2306,7 @@ test("feed views show rich documents, load more entries and preserve searchable 
   const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
   await page.request.post("/api/auth/demo", { headers: { origin } });
   const boot = await (await page.request.get("/api/bootstrap")).json();
-  const command = async (data: Record<string, unknown>) => {
+  const command = async <Input extends { action: string }>(data: Input) => {
     const response = await page.request.post("/api/command", {
       headers: { origin },
       data,
@@ -2573,7 +2570,7 @@ test("relative date filters persist zones and update across midnight without rel
   const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
   await page.request.post("/api/auth/demo", { headers: { origin } });
   const boot = await (await page.request.get("/api/bootstrap")).json();
-  const command = async (data: Record<string, unknown>) => {
+  const command = async <Input extends { action: string }>(data: Input) => {
     const response = await page.request.post("/api/command", {
       headers: { origin },
       data,
@@ -2716,7 +2713,7 @@ test("grouped tables and lists collapse independently, select visible rows and m
   const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
   await page.request.post("/api/auth/demo", { headers: { origin } });
   const boot = await (await page.request.get("/api/bootstrap")).json();
-  const command = async (data: Record<string, unknown>) => {
+  const command = async <Input extends { action: string }>(data: Input) => {
     const response = await page.request.post("/api/command", {
       headers: { origin },
       data,
@@ -2965,7 +2962,7 @@ fixedToolbarTest("inline math edits in sentences, validates, supports undo and r
   const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
   await page.request.post("/api/auth/demo", { headers: { origin } });
   const boot = await (await page.request.get("/api/bootstrap")).json();
-  const command = async (data: Record<string, unknown>) => {
+  const command = async <Input extends { action: string }>(data: Input) => {
     const response = await page.request.post("/api/command", {
       headers: { origin },
       data,
@@ -3046,7 +3043,8 @@ fixedToolbarTest("inline math edits in sentences, validates, supports undo and r
   await expect
     .poll(() =>
       editor.evaluate((el) => {
-        const instance = (el as HTMLElement & { editor: any }).editor;
+        const { editor: instance }: Element & { editor?: Editor } = el;
+        if (!instance) throw new Error("Missing ProseMirror editor");
         return (
           instance.state.selection.empty && instance.state.selection.from === 1
         );
@@ -3057,7 +3055,8 @@ fixedToolbarTest("inline math edits in sentences, validates, supports undo and r
   await expect
     .poll(() =>
       editor.evaluate((el) => {
-        const instance = (el as HTMLElement & { editor: any }).editor;
+        const { editor: instance }: Element & { editor?: Editor } = el;
+        if (!instance) throw new Error("Missing ProseMirror editor");
         return (
           instance.state.selection.empty &&
           instance.state.selection.from === instance.state.doc.content.size - 1
@@ -3180,7 +3179,7 @@ test("math drafts follow moved nodes and reject concurrent expression changes wi
   const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
   await page.request.post("/api/auth/demo", { headers: { origin } });
   const boot = await (await page.request.get("/api/bootstrap")).json();
-  const command = async (data: Record<string, unknown>) => {
+  const command = async <Input extends { action: string }>(data: Input) => {
     const response = await page.request.post("/api/command", {
       headers: { origin },
       data,
@@ -3320,7 +3319,7 @@ test("page covers upload, position, publish, reject stale drafts and revoke unus
   const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
   await page.request.post("/api/auth/demo", { headers: { origin } });
   const boot = await (await page.request.get("/api/bootstrap")).json();
-  const command = async (data: Record<string, unknown>) => {
+  const command = async <Input extends { action: string }>(data: Input) => {
     const r = await page.request.post("/api/command", {
       headers: { origin },
       data,
@@ -3479,7 +3478,7 @@ test("gallery covers use document or file properties with independent size and f
   const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
   await page.request.post("/api/auth/demo", { headers: { origin } });
   const boot = await (await page.request.get("/api/bootstrap")).json();
-  const command = async (data: Record<string, unknown>) => {
+  const command = async <Input extends { action: string }>(data: Input) => {
     const r = await page.request.post("/api/command", {
       headers: { origin },
       data,

@@ -31,7 +31,7 @@ const aligned = (domain: string, from: string) => !!domain && !!from && (domain 
 
 type Result = { method: string; result: string; props: Record<string, string> };
 // The results of one Authentication-Results value: "authserv-id; method=result prop=value …; …".
-export function parseAuthResults(value: string): { authserv: string; results: Result[] } {
+export function parseAuthResults(value: string) {
   const text = value.replace(/\([^)]*\)/g, " ").replace(/\s+/g, " ").trim();
   const [authserv, ...parts] = text.split(";");
   const results: Result[] = [];

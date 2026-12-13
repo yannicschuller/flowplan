@@ -4,7 +4,8 @@
 // below – asked for again while it is being made (GET /api/clips/<id>).
 // Searchable through the page's or the chat's search.
 import "@/modules/files/ui/clips.css";
-import { useEffect, useRef, useState } from "react";
+import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
+import { useCallback, useRef, useState } from "react";
 import { CLIP_SPEEDS } from "@/modules/files/clip-media";
 import { LOCALE_TAG } from "@/modules/i18n/locale-tag";
 import type { ClipView } from "@/modules/files/clips-shared";
@@ -17,28 +18,33 @@ const POLL_FOR_MS = 30 * 60_000;
 // not readable).
 function useClip(fileId: string | null) {
   const [clip, setClip] = useState<ClipView | null>(null);
-  useEffect(() => {
+  const [previous, setPrevious] = useState(fileId);
+  if (previous !== fileId) {
+    setPrevious(fileId);
     setClip(null);
+  }
+  const poll = useCallback(async (signal: AbortSignal) => {
     if (!fileId) return;
-    let live = true;
-    let timer: number | null = null;
     const started = Date.now();
+    let timer: number | null = null;
+    signal.addEventListener("abort", () => {
+      if (timer !== null) window.clearTimeout(timer);
+    }, { once: true });
     const load = async () => {
       try {
-        const response = await fetch(`/api/clips/${encodeURIComponent(fileId)}`, { cache: "no-store", credentials: "same-origin" });
+        const response = await fetch(`/api/clips/${encodeURIComponent(fileId)}`, { cache: "no-store", credentials: "same-origin", signal });
         if (!response.ok) return;
-        const view = (await response.json()) as ClipView;
-        if (!live) return;
+        const view: ClipView = await response.json();
+        if (signal.aborted) return;
         setClip(view);
-        if (view.transcript === "pending" && Date.now() - started < POLL_FOR_MS) timer = window.setTimeout(() => void load(), POLL_MS);
-      } catch {}
+        if (view.transcript === "pending" && Date.now() - started < POLL_FOR_MS) timer = window.setTimeout(() => load().catch(console.error), POLL_MS);
+      } catch {
+        return;
+      }
     };
-    void load();
-    return () => {
-      live = false;
-      if (timer !== null) window.clearTimeout(timer);
-    };
+    await load();
   }, [fileId]);
+  useAbortableTask(poll, { onError: console.error });
   return clip;
 }
 
@@ -49,16 +55,18 @@ export function ClipPlayer({ src, name }: { src: string; name?: string }) {
   const video = useRef<HTMLVideoElement>(null);
   const [speed, setSpeed] = useState<number>(1);
   const clip = useClip(fileIdOf(src));
-  useEffect(() => {
-    if (video.current) video.current.playbackRate = speed;
-  }, [speed]);
+  const changeSpeed = (next: number) => {
+    if (speed === next) return;
+    if (video.current) video.current.playbackRate = next;
+    setSpeed(next);
+  };
   const label = (s: number) => `${s.toLocaleString(LOCALE_TAG)}×`;
   return (
     <div className="clip-player" data-clip-player="">
       <video ref={video} className="clip-video block w-full max-h-fixed-480 rounded-fixed-8 bg-black" src={src} controls playsInline preload="metadata" aria-label={name || t("Clip", "Clip")} onLoadedMetadata={(e) => (e.currentTarget.playbackRate = speed)} />
       <div className="clip-speeds flex flex-wrap gap-fixed-4" role="group" aria-label={t("Geschwindigkeit", "Speed")}>
         {CLIP_SPEEDS.map((s) => (
-          <button key={s} type="button" className={`clip-speed min-w-fixed-44 p-[theme(--spacing-fixed-2)_theme(--spacing-fixed-8)]${speed === s ? " selected" : ""}`} aria-pressed={speed === s} onClick={() => setSpeed(s)}>
+          <button key={s} type="button" className={`clip-speed min-w-fixed-44 p-[theme(--spacing-fixed-2)_theme(--spacing-fixed-8)]${speed === s ? " selected" : ""}`} aria-pressed={speed === s} onClick={() => changeSpeed(s)}>
             {label(s)}
           </button>
         ))}

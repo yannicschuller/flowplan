@@ -87,7 +87,8 @@ test("the dialog itself does not scroll: its list does, inside the rounded box",
   await signIn(page);
   const dialog = await openShortcuts(page);
   const boxes = await dialog.evaluate((el) => {
-    const body = el.querySelector(".shortcuts-body") as HTMLElement;
+    const body = el.querySelector(".shortcuts-body");
+    if (!body) throw new Error("Missing shortcuts list");
     const style = getComputedStyle(el);
     return {
       overflow: style.overflowY,

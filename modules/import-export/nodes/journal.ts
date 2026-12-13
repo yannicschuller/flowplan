@@ -12,6 +12,7 @@
 // parsed and their values put back as text nodes afterwards (page values as
 // page links), so a value never becomes markup (docs/specs/workflows.md
 // §7.4) – the same rule as "An Seite anhängen".
+import { errorMessage } from "@/modules/platform/error-message";
 import { Node as PMNode } from "@tiptap/pm/model";
 import { and, eq, isNull } from "drizzle-orm";
 import { one } from "@/modules/platform/db";
@@ -28,12 +29,12 @@ import { aiCompletedItems, completedLine, completedSection } from "@/modules/ai/
 import { completedValue } from "@/modules/workflows/nodes/journal-completed";
 import { evaluatePlaceholder, parseTemplate, valueText, type RenderScope } from "@/modules/workflows/placeholders";
 import { behindJournalPin } from "@/modules/workspaces/lock-ancestors";
-import { pageValue } from "@/modules/workflows/nodes/data";
+import { isWorkflowText, pageValue } from "@/modules/workflows/nodes/data";
 import { changeDocument, dueDay, pageLinkOf } from "@/modules/workflows/nodes/pages";
 import { dryRun, StepError, type NodeImpl, type NodeRun } from "@/modules/workflows/nodes/types";
 import { registerNodeImpls } from "@/modules/workflows/node-registry";
 
-type Json = { type: string; attrs?: Record<string, unknown>; content?: Json[]; text?: string; marks?: { type: string; attrs?: Record<string, unknown> }[] };
+type Json = { type: string; attrs?: PMNode["attrs"]; content?: Json[]; text?: string; marks?: { type: string; attrs?: PMNode["attrs"] }[] };
 export type JournalAppendConfig = {
   journal: string;
   day?: "today" | "yesterday" | "date";
@@ -55,7 +56,7 @@ export function markdownBlocks(markdown: string, scope: RenderScope): Json[] {
   let source = "";
   const parts = parseTemplate(markdown);
   parts.forEach((s, index) => {
-    if (typeof s === "string") {
+    if (isWorkflowText(s)) {
       source += s.replace(/[]/g, "");
       return;
     }
@@ -65,8 +66,8 @@ export function markdownBlocks(markdown: string, scope: RenderScope): Json[] {
     // Within a line or in a link it stays text, so a "#" or "*" in a
     // record's value is just a character there.
     const next = parts[index + 1];
-    const alone = /(^|\n)[ \t]*$/.test(source) && (next === undefined || (typeof next === "string" && /^[ \t]*(\n|$)/.test(next)));
-    if (alone && typeof value === "string") {
+    const alone = /(^|\n)[ \t]*$/.test(source) && (next === undefined || (isWorkflowText(next) && /^[ \t]*(\n|$)/.test(next)));
+    if (alone && isWorkflowText(value)) {
       // Its line breaks stay line breaks (two spaces at the end of a
       // line), as for values within a line – except in code blocks.
       let fenced = false;
@@ -77,21 +78,21 @@ export function markdownBlocks(markdown: string, scope: RenderScope): Json[] {
           return fenced || !line.trim() || /^\s*(```|~~~)/.test(line) ? line : `${line.replace(/\s+$/, "")}  `;
         })
         .join("\n");
-      source += broken.replace(/[]/g, "").replace(/[\u0000-\u0008\u000b-\u001f]/g, "");
+      source += broken.replace(/[]/g, "").replace(/[^\t\n\u0020-\uffff]/g, "");
       return;
     }
     values.push(value);
     source += `${OPEN}${values.length - 1}${CLOSE}`;
   });
-  const doc = htmlJson(markdownToHtml(source)) as Json;
-  const text = (i: number) => valueText(values[i], scope.locale, scope.timeZone).replace(/[\u0000-\u0008\u000b-\u001f]/g, "");
+  const { content } = htmlJson(markdownToHtml(source));
+  const text = (i: number) => valueText(values[i], scope.locale, scope.timeZone).replace(/[^\t\n\u0020-\uffff]/g, "");
   // Attributes (a link's address, an image's source …): the value as text,
   // URL-encoded in addresses; an address that does not start with a fixed
   // scheme loses its link.
-  const attrs = (a: Record<string, unknown> | undefined, url: boolean) =>
+  const attrs = (a: PMNode["attrs"] | undefined, url: boolean) =>
     a &&
     Object.fromEntries(
-      Object.entries(a).map(([k, v]) => [k, typeof v === "string" ? v.replace(MARKER, (_, i) => (url ? encodeURIComponent(text(Number(i))) : text(Number(i)))) : v]),
+      Object.entries(a).map(([k, v]) => [k, isWorkflowText(v) ? v.replace(MARKER, (_, i) => (url ? encodeURIComponent(text(Number(i))) : text(Number(i)))) : v]),
     );
   const marks = (list: Json["marks"]) =>
     list
@@ -108,7 +109,7 @@ export function markdownBlocks(markdown: string, scope: RenderScope): Json[] {
         const lines = code ? [t] : t.split("\n");
         lines.forEach((line, i) => {
           if (i) out.push({ type: "hardBreak" });
-          if (line) out.push({ type: "text", text: line, ...(m.length ? { marks: m } : {}) });
+          if (line) out.push({ type: "text", text: line, ...(!!m.length && { marks: m }) });
         });
       };
       let last = 0;
@@ -125,9 +126,9 @@ export function markdownBlocks(markdown: string, scope: RenderScope): Json[] {
       return out;
     }
     const content = node.content?.flatMap((child) => walk(child, code || node.type === "codeBlock"));
-    return [{ ...node, ...(node.attrs ? { attrs: attrs(node.attrs, ["image", "media", "linkCard"].includes(node.type)) } : {}), ...(content ? { content } : {}) }];
+    return [{ ...node, ...(!!node.attrs && { attrs: attrs(node.attrs, ["image", "media", "linkCard"].includes(node.type)) }), ...(!!content && { content }) }];
   };
-  const blocks = (doc.content || []).flatMap((n) => walk(n, false));
+  const blocks = Array.isArray(content) ? content.flatMap((n) => walk(n, false)) : [];
   // Nothing but empty lines (no content, or only empty values): nothing.
   return blocks.every((b) => b.type === "paragraph" && !b.content?.length) ? [] : blocks;
 }
@@ -142,7 +143,7 @@ const zonedDay = (timeZone: string) => {
 // The date of the day: today or yesterday in the workflow's time zone (as
 // $today), or a date (a placeholder on one, a moment's day in that zone).
 function targetDate(ctx: NodeRun, c: Pick<JournalAppendConfig, "day" | "date">) {
-  const today = typeof ctx.scope.values.$today === "string" && /^\d{4}-\d{2}-\d{2}$/.test(ctx.scope.values.$today) ? ctx.scope.values.$today : zonedDay(ctx.scope.timeZone || "UTC");
+  const today = isWorkflowText(ctx.scope.values.$today) && /^\d{4}-\d{2}-\d{2}$/.test(ctx.scope.values.$today) ? ctx.scope.values.$today : zonedDay(ctx.scope.timeZone || "UTC");
   const day = c.day || "today";
   if (day === "today") return { date: today, today };
   if (day === "yesterday") {
@@ -164,7 +165,7 @@ function targetDate(ctx: NodeRun, c: Pick<JournalAppendConfig, "day" | "date">) 
 // day (or the journal) again through its sources. A day not made yet reads
 // as empty text with the day's completed list. Changes nothing.
 export const journalRead: NodeImpl = async (ctx) => {
-  const c = ctx.config as Pick<JournalAppendConfig, "journal" | "day" | "date">;
+  const c = ctx.config;
   if (!ctx.runner) throw new StepError("Keine ausführende Person.", "permission");
   const runner = ctx.runner;
   // raw: whole-row reads of pages (Page), as other modules read them
@@ -192,8 +193,12 @@ export const journalRead: NodeImpl = async (ctx) => {
   };
 };
 
+function journalPlace(c: Pick<JournalAppendConfig, "place" | "heading">) {
+  return c.place === "heading" ? { at: "heading" as const, heading: c.heading || "" } : { at: "end" as const };
+}
+
 export const journalAppend: NodeImpl = async (ctx) => {
-  const c = ctx.config as JournalAppendConfig;
+  const c = ctx.config;
   if (!ctx.runner) throw new StepError("Keine ausführende Person.", "permission");
   const runner = ctx.runner;
   // raw: whole-row reads of pages (Page), as other modules read them
@@ -207,9 +212,9 @@ export const journalAppend: NodeImpl = async (ctx) => {
   if (await isEncryptedPage(journal)) throw new StepError("Das Journal liegt in einem verschlüsselten Bereich, dort kann der Server nichts schreiben.", "validation");
   const { date, today } = targetDate(ctx, c);
   if (date > today) throw new StepError("In einen künftigen Tag lässt sich noch nichts schreiben – der Tag entsteht erst, wenn er beginnt.", "validation");
-  const blocks = markdownBlocks(c.content || "", ctx.scope);
+  const blocks = markdownBlocks(isWorkflowText(c.content) ? c.content : "", ctx.scope);
   if (!blocks.length) throw new StepError("Es gibt nichts anzuhängen.", "validation");
-  const place = c.place === "heading" ? { at: "heading" as const, heading: c.heading || "" } : { at: "end" as const };
+  const place = journalPlace(c);
   const p = pagesTable;
   const [existing] = await orm
     .select({ id: p.id })
@@ -226,7 +231,7 @@ export const journalAppend: NodeImpl = async (ctx) => {
   try {
     ({ dayId, created } = await ensureJournalDay(runner, journal, date, today));
   } catch (e) {
-    throw new StepError((e as Error).message, "validation");
+    throw new StepError(errorMessage(e) ?? "", "validation");
   }
   const day = (await one<Page>("SELECT * FROM pages WHERE id=?", dayId))!;
   if (day.locked) throw new StepError("Diese Seite ist gesperrt.", "validation");

@@ -4,11 +4,12 @@
 // and the small picker of shapes where that line is let go on the empty
 // board. The logic lives in modules/whiteboards/whiteboard-connect.ts; the gestures and the
 // changes to the board in whiteboard.tsx.
-import { useLayoutEffect, type PointerEvent as ReactPointerEvent, type RefObject } from "react";
+import { type PointerEvent as ReactPointerEvent, type RefObject } from "react";
+import { useLayoutSync } from "@/modules/ui/ui/effects";
 import { Note } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { useMenuKeys } from "@/modules/ui/ui/menu-keys";
-import { anchorPoint, anchorSides, endAnchor, type AnchorSide, type ConnectorEnd, type Point, type ShapeKind, type WhiteboardItem } from "@/modules/whiteboards/whiteboard-model";
+import { anchorPoint, anchorSides, endAnchor, shapeKinds, type AnchorSide, type ConnectorEnd, type Point, type WhiteboardItem } from "@/modules/whiteboards/whiteboard-model";
 import { shapePath, sideVector } from "@/modules/whiteboards/whiteboard-geometry";
 import { libraryShapes } from "@/modules/whiteboards/whiteboard-shapes-library";
 import { sideMidpoint, type ConnectChoice } from "@/modules/whiteboards/whiteboard-connect";
@@ -18,7 +19,7 @@ import { LIB_PREVIEW, LibraryPreview } from "./library-shape";
 // area (screen pixels: at least 32 px across for fingers).
 const HANDLE_OUT = 30,
   HANDLE_HIT = 18;
-const ANGLE: Record<AnchorSide, number> = { right: 0, bottom: 90, left: 180, top: -90 };
+const ANGLE = { right: 0, bottom: 90, left: 180, top: -90 } satisfies Record<AnchorSide, number>;
 
 export function ConnectHandles({
   item,
@@ -121,9 +122,10 @@ function ChoicePreview({ choice }: { choice: ConnectChoice }) {
     const info = libraryShapes.find((s) => s.id === choice.slice(4));
     return info ? <LibraryPreview id={info.id} w={info.w} h={info.h} size={32} /> : null;
   }
+  const kind = choice.slice(6);
   return (
     <svg width={32} height={32} viewBox="-2 -2 36 28" aria-hidden="true" className={LIB_PREVIEW}>
-      <path d={shapePath(choice.slice(6) as ShapeKind, 32, 24)} fill="none" stroke="currentColor" strokeWidth={1.6} />
+      <path d={shapePath(shapeKinds.find((candidate) => candidate === kind), 32, 24)} fill="none" stroke="currentColor" strokeWidth={1.6} />
     </svg>
   );
 }
@@ -150,7 +152,7 @@ export function ConnectPicker({
   const t = useT();
   const menu = useMenuKeys<HTMLDivElement>({ open: true, close: onClose, trigger, orientation: "both" });
   // Beside the point, inside the board (CSS custom properties, no style).
-  useLayoutEffect(() => {
+  useLayoutSync(() => {
     const el = menu.ref.current;
     if (!el) return;
     const width = el.offsetWidth || 200,
@@ -161,7 +163,7 @@ export function ConnectPicker({
   return (
     <div
       ref={menu.ref}
-      className="absolute left-[var(--wb-connect-left,0.5rem)] top-[var(--wb-connect-top,0.5rem)] z-6 flex gap-0.5 p-1 rounded-md bg-background bg-position-[initial] border border-border shadow-raised"
+      className="absolute left-(--wb-connect-left,0.5rem) top-(--wb-connect-top,0.5rem) z-6 flex gap-0.5 p-1 rounded-md bg-background bg-position-[initial] border border-border shadow-raised"
       role="menu"
       aria-label={t("Verbundene Form wählen", "Choose a connected shape")}
       onKeyDown={menu.onKeyDown}

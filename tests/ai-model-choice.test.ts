@@ -36,7 +36,7 @@ const { aiRuleView } = await import("../modules/ai/admin-rule");
 const { startOllamaMock } = await import("./helpers/ai-mock");
 import type { Identity } from "../modules/shared/types";
 import type { ModelRule } from "../modules/shared/quota-shared";
-import type { LimitsImportResult } from "../modules/admin-console/limits-file";
+import { z } from "zod";
 
 async function person(name: string, groups: string[] = []): Promise<Identity> {
   const uid = id();
@@ -64,7 +64,7 @@ const PRICES = [
   { model: "opus", input: 15, output: 75 },
 ];
 await command(admin, { action: "admin.ai", settings: { enabled: true, guests: true, semanticSearch: false, prices: PRICES, provider: { kind: "ollama", baseUrl: mock.base, model: "haiku", embeddingModel: "embed" } } });
-const rule = (scope: "user" | "group" | "role", target: string, patch: Record<string, unknown>) => command(admin, { action: "admin.aiRule", scope, target, ...patch });
+const rule = (scope: "user" | "group" | "role", target: string, patch: Pick<ModelRule, "model" | "choice"> & { defaultModel?: string }) => command(admin, { action: "admin.aiRule", scope, target, ...patch });
 const clear = async () => {
   await run("DELETE FROM ai_model_rules");
   await run("DELETE FROM ai_quota_rules");
@@ -171,7 +171,8 @@ test("enforced in resolve: a forged or stale choice is ignored, the default appl
   assert.ok(forged.ok && forged.config.model === "opus" && !forged.chosen);
   // A valid choice, then the plan changes to a fixed Sonnet: stale, ignored.
   await choose(pia, "haiku");
-  assert.equal(((await resolveAi(pia, "write", { workspaceId: wid })) as { config: { model: string } }).config.model, "haiku");
+  const chosen = await resolveAi(pia, "write", { workspaceId: wid });
+  assert.equal(chosen.ok && chosen.config.model, "haiku");
   await rule("group", pro, { model: "sonnet", choice: false });
   await ask(pia);
   assert.equal(lastModel(), "sonnet");
@@ -254,6 +255,36 @@ test("schema 138: ai_model_rules.choice; the data step marks plans' 'all' rules"
   assert.equal(await choice(plus), 0, "a workspace group set by hand stays as it is");
 });
 
+function assertRawReply<T, S extends z.ZodObject>(reply: T, schema: S): asserts reply is T & z.input<S> {
+  schema.parse(reply);
+}
+
+const limitsFile = z.object({
+  version: z.number(),
+  plans: z.array(z.object({ group: z.string(), kind: z.string(), aiModels: z.string().optional(), aiDefault: z.string().optional() })),
+});
+const importReport = z.object({ errors: z.array(z.object({ path: z.string(), code: z.string() })) });
+const limitsReport = importReport.extend({
+  changes: z.array(z.discriminatedUnion("area", [
+    z.object({
+      area: z.literal("model"), target: z.string(), after: z.string().nullable(),
+      beforeChoice: z.boolean().optional(), afterChoice: z.boolean().optional(),
+      beforeSmallest: z.boolean().optional(), afterSmallest: z.boolean().optional(),
+    }),
+    z.object({ area: z.enum(["limits", "limitsRemoved", "setting", "quota"]) }),
+  ])),
+});
+async function apply(file: z.input<typeof limitsFile>, dryRun = false) {
+  const result = await command(admin, { action: "admin.limitsImport", file, dryRun });
+  assertRawReply(result, limitsReport);
+  return result;
+}
+async function exportLimits() {
+  const result = await command(admin, { action: "admin.limitsExport" });
+  assertRawReply(result, limitsFile);
+  return result;
+}
+
 test("limits file: aiModels 'all' is 'up to the most capable, your choice'; the export writes it back", async () => {
   await clear();
   const file = {
@@ -263,20 +294,20 @@ test("limits file: aiModels 'all' is 'up to the most capable, your choice'; the 
       { group: "Flowplan Plus", kind: "plan", aiModels: "sonnet" },
     ],
   };
-  const applied = (await command(admin, { action: "admin.limitsImport", file, dryRun: false })) as LimitsImportResult;
+  const applied = await apply(file, false);
   assert.deepEqual(applied.errors, []);
   assert.ok(applied.changes.some((c) => c.area === "model" && c.target === "dir:Flowplan Pro" && c.after === "opus" && c.afterChoice));
   assert.equal((await one<{ choice: number }>("SELECT choice FROM ai_model_rules WHERE target='dir:Flowplan Pro'"))?.choice, 1);
   assert.equal((await one<{ choice: number }>("SELECT choice FROM ai_model_rules WHERE target='dir:Flowplan Plus'"))?.choice, 0);
   // Idempotent.
-  const again = (await command(admin, { action: "admin.limitsImport", file, dryRun: true })) as LimitsImportResult;
+  const again = await apply(file, true);
   assert.equal(again.changes.filter((c) => c.area === "model").length, 0);
   // A fixed Opus rule differs from "all": the import marks it.
   await run("UPDATE ai_model_rules SET choice=0 WHERE target='dir:Flowplan Pro'");
-  const fix = (await command(admin, { action: "admin.limitsImport", file, dryRun: true })) as LimitsImportResult;
+  const fix = await apply(file, true);
   assert.ok(fix.changes.some((c) => c.area === "model" && c.target === "dir:Flowplan Pro" && !c.beforeChoice && c.afterChoice));
   await run("UPDATE ai_model_rules SET choice=1 WHERE target='dir:Flowplan Pro'");
-  const exported = (await command(admin, { action: "admin.limitsExport" })) as { plans: Record<string, unknown>[] };
+  const exported = await exportLimits();
   const plans = Object.fromEntries(exported.plans.map((p) => [p.group, p]));
   assert.equal(plans["Flowplan Pro"].aiModels, "all");
   assert.equal(plans["Flowplan Plus"].aiModels, "sonnet");
@@ -413,8 +444,7 @@ test("schema 139: ai_model_rules.default_model, older rules stay on the most cap
 
 test("limits file: aiDefault beside aiModels 'all' – import, idempotent, export only when 'smallest'", async () => {
   await clear();
-  const file = (aiDefault?: string) => ({ version: 1, plans: [{ group: "Flowplan Pro", kind: "plan", aiModels: "all", ...(aiDefault ? { aiDefault } : {}) }] });
-  const apply = async (f: unknown, dryRun = false) => (await command(admin, { action: "admin.limitsImport", file: f, dryRun })) as LimitsImportResult;
+  const file = (aiDefault?: string) => ({ version: 1, plans: [{ group: "Flowplan Pro", kind: "plan", aiModels: "all", ...(!!aiDefault && { aiDefault }) }] });
   const stored = async () => (await one<{ choice: number; default_model: string | null }>("SELECT choice,default_model FROM ai_model_rules WHERE target='dir:Flowplan Pro'"))!;
   let r = await apply(file("smallest"));
   assert.deepEqual(r.errors, []);
@@ -424,7 +454,7 @@ test("limits file: aiDefault beside aiModels 'all' – import, idempotent, expor
   assert.equal((await apply(file("smallest"), true)).changes.filter((c) => c.area === "model").length, 0);
   assert.equal((await apply(file(), true)).changes.filter((c) => c.area === "model").length, 0);
   // The export writes it back.
-  let exported = (await command(admin, { action: "admin.limitsExport" })) as { plans: Record<string, unknown>[] };
+  let exported = await exportLimits();
   let pro0 = exported.plans.find((p) => p.group === "Flowplan Pro")!;
   assert.equal(pro0.aiModels, "all");
   assert.equal(pro0.aiDefault, "smallest");
@@ -434,7 +464,7 @@ test("limits file: aiDefault beside aiModels 'all' – import, idempotent, expor
   r = await apply(file("largest"));
   assert.ok(r.changes.some((c) => c.area === "model" && c.beforeSmallest && !c.afterSmallest));
   assert.deepEqual(await stored(), { choice: 1, default_model: null });
-  exported = (await command(admin, { action: "admin.limitsExport" })) as { plans: Record<string, unknown>[] };
+  exported = await exportLimits();
   pro0 = exported.plans.find((p) => p.group === "Flowplan Pro")!;
   assert.equal(pro0.aiModels, "all");
   assert.equal("aiDefault" in pro0, false);
@@ -449,17 +479,20 @@ test("settings file: modelRules[].default round trip", async () => {
   await clear();
   await run("INSERT INTO ai_model_rules(scope,target,model,kind,choice,default_model,updated_at) VALUES('group','dir:Flowplan Pro','opus','ollama',1,'smallest',?)", Date.now());
   await run("INSERT INTO ai_model_rules(scope,target,model,kind,choice,updated_at) VALUES('role','admin','sonnet','ollama',1,?)", Date.now());
-  const exported = (await command(admin, { action: "admin.settingsExport" })) as { ai: { modelRules: Record<string, unknown>[] } };
+  const exported = await command(admin, { action: "admin.settingsExport" });
+  const modelRule = z.object({ group: z.string().optional(), role: z.string().optional(), model: z.string() });
+  assertRawReply(exported, z.object({ ai: z.object({ modelRules: z.array(modelRule) }) }));
   const rules = exported.ai.modelRules;
   assert.deepEqual(rules.find((r) => r.group === "Flowplan Pro"), { scope: "group", group: "Flowplan Pro", model: "opus", choice: true, default: "smallest" });
   assert.deepEqual(rules.find((r) => r.role === "admin"), { scope: "role", role: "admin", model: "sonnet", choice: true });
   // Imported elsewhere (here: after clearing) it comes back the same.
   await clear();
-  const res = (await command(admin, { action: "admin.settingsImport", file: { format: "flowplan-settings", version: 1, ai: { modelRules: rules } }, dryRun: false })) as { errors: unknown[] };
+  const res = await command(admin, { action: "admin.settingsImport", file: { format: "flowplan-settings", version: 1, ai: { modelRules: rules } }, dryRun: false });
+  assertRawReply(res, importReport);
   assert.deepEqual(res.errors, []);
   assert.equal((await one<{ default_model: string | null }>("SELECT default_model FROM ai_model_rules WHERE target='dir:Flowplan Pro'"))?.default_model, "smallest");
   assert.equal((await one<{ default_model: string | null }>("SELECT default_model FROM ai_model_rules WHERE target='admin'"))?.default_model, null);
   await assert.rejects(() => command(admin, { action: "admin.settingsImport", file: { format: "flowplan-settings", version: 1, ai: { modelRules: [{ scope: "role", role: "admin", model: "sonnet", choice: true, default: "tiny" }] } }, dryRun: true }).then((r) => {
-    if ((r as { errors: unknown[] }).errors.length) throw new Error("refused");
+    if (importReport.safeParse(r).data?.errors.length) throw new Error("refused");
   }));
 });

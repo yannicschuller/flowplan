@@ -13,6 +13,7 @@
 // copies, archives and exports, and goes to the file trash like any picture
 // on the board. When sharp is missing or a picture fails, the card simply
 // has no picture.
+import { isCellText } from "@/modules/database-model/empty-value";
 import { safeFetch } from "@/modules/platform/safe-fetch";
 import { storeUpload } from "@/modules/files/page-upload";
 import { id } from "@/modules/platform/db";
@@ -123,7 +124,7 @@ export async function storeLinkPicture(
   const picture = await fetchPicture(url, kind, options);
   if (!picture) return undefined;
   const fid = id();
-  const base = name.replace(/[\\/:*?"<>|\u0000-\u001f]+/g, " ").replace(/\s+/g, " ").trim().slice(0, 80) || "Link";
+  const base = name.replace(/[\\/:*?"<>|]|[^\u0020-\uffff]/g, " ").replace(/\s+/g, " ").trim().slice(0, 80) || "Link";
   try {
     await storeUpload(user, page, { id: fid, name: `${base}.${picture.ext}`, mime: picture.mime, content: picture.data });
   } catch {
@@ -153,8 +154,8 @@ export async function playerStillUrl(src: string, options: { allowPrivate?: bool
       allowPrivate: options.allowPrivate,
     });
     if (response.status >= 400) return undefined;
-    const thumbnail = (JSON.parse(response.body) as { thumbnail_url?: unknown }).thumbnail_url;
-    return typeof thumbnail === "string" && /^https:\/\//i.test(thumbnail) ? thumbnail : undefined;
+    const { thumbnail_url: thumbnail }: { thumbnail_url?: unknown } = JSON.parse(response.body);
+    return isCellText(thumbnail) && /^https:\/\//i.test(thumbnail) ? thumbnail : undefined;
   } catch {
     return undefined;
   }
@@ -176,7 +177,7 @@ export async function boardLinkPreview(
   if (found.kind === "player") {
     const still = await (deps.still ?? ((src: string) => playerStillUrl(src, options)))(found.src);
     const image = await storeLinkPicture(user, page, still, "picture", found.provider, options);
-    return { kind: "player", src: found.src, provider: found.provider, ...(image ? { image } : {}) };
+    return { kind: "player", src: found.src, provider: found.provider, ...(!!image && { image }) };
   }
   const [image, icon] = await Promise.all([
     storeLinkPicture(user, page, found.image || undefined, "picture", found.title || found.provider, options),
@@ -187,9 +188,9 @@ export async function boardLinkPreview(
     url: found.url,
     title: found.title,
     site: found.provider,
-    ...(found.description ? { description: found.description } : {}),
-    ...(image ? { image } : {}),
-    ...(icon ? { icon } : {}),
+    ...(!!found.description && { description: found.description }),
+    ...(!!image && { image }),
+    ...(!!icon && { icon }),
   };
 }
 

@@ -3,6 +3,9 @@
 // keeps turning meanwhile, audit entries are written by the request
 // thread, errors keep their HTTP status, and the queue, timeouts and the
 // shutdown are bounded. SQLite and PostgreSQL (DATABASE_URL).
+import { setInterval } from "node:timers/promises";
+import type { AuditEntry } from "../modules/platform/db";
+import type { PoolJobOptions } from "../modules/platform/worker-pool";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync, mkdirSync, writeFileSync } from "node:fs";
@@ -10,6 +13,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import * as Y from "yjs";
 import type { Identity } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-worker-pool-"));
 process.env.APP_URL = "https://flowplan.example.test";
 process.env.FLOWPLAN_WORKERS = "2";
@@ -34,14 +38,14 @@ const { readExportZip } = await import("./helpers/read-export-zip");
 async function person(name: string): Promise<Identity> {
   const uid = id();
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${name}@example.test`);
-  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" } as Identity;
+  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" };
 }
 const owner = await person("Autorin"),
   stranger = await person("Fremd");
 const wid = await createWorkspace(owner.id, "Werkstatt");
-const space = ((await command(owner, { action: "space.create", workspaceId: wid, name: "Handbuch" })) as { id: string }).id;
+const space = createdResult(await command(owner, { action: "space.create", workspaceId: wid, name: "Handbuch" })).id;
 const page = async (title: string, kind = "document", parentId?: string) =>
-  ((await command(owner, { action: "page.create", workspaceId: wid, spaceId: space, title, kind, parentId })) as { id: string }).id;
+  createdResult(await command(owner, { action: "page.create", workspaceId: wid, spaceId: space, title, kind, parentId })).id;
 const write = async (pageId: string, html: string) => await run("UPDATE documents SET html=?,state=? WHERE page_id=?", html, htmlState(html), pageId);
 const png = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13]), Buffer.from("IHDR"), Buffer.from([0, 0, 0, 40, 0, 0, 0, 20, 8, 6, 0, 0, 0]), Buffer.from("pixels")]);
 const fid = id();
@@ -112,22 +116,22 @@ test("every moved export gives in the worker what it gives on the request thread
   const markdownZip = { spaceId: space, format: "zip" as const, includeSubpages: true, history: true };
   const markdownFile = { pageId: root, format: "markdown" as const, includeSubpages: false };
   const record = (await all<{ id: string }>("SELECT id FROM rows WHERE page_id=? ORDER BY position LIMIT 1", table))[0].id;
-  const cases: [string, () => Promise<unknown>, (value: unknown) => Promise<unknown>][] = [
-    ["markdown zip", () => exportMarkdown(owner, markdownZip), async (r) => ({ ...(r as object), bytes: await zipText((r as { bytes: Buffer }).bytes) })],
-    ["markdown file", () => exportMarkdown(owner, markdownFile), async (r) => ({ ...(r as object), bytes: (r as { bytes: Buffer }).bytes.toString("utf8") })],
-    ["docx", () => exportDocx(owner, { pageId: root }), async (r) => ({ ...(r as object), bytes: await zipText((r as { bytes: Buffer }).bytes) })],
-    ["docx record", () => exportDocx(owner, { pageId: table, rowId: record }), async (r) => ({ ...(r as object), bytes: await zipText((r as { bytes: Buffer }).bytes) })],
-    ["epub", () => exportEpub(owner, { spaceId: space }), async (r) => ({ ...(r as object), bytes: await zipText((r as { bytes: Buffer }).bytes) })],
-    ["print", () => exportPrintHtml(owner, { pageId: root, children: true }), async (r) => ({ ...(r as object), html: stamp((r as { html: string }).html) })],
-    ["jira", () => exportJira(owner, { pageId: root }), async (r) => ({ ...(r as object), bytes: (r as { bytes: Buffer }).bytes.toString("utf8") })],
-    ["confluence", () => exportConfluence(owner, { pageId: root }), async (r) => ({ ...(r as object), bytes: (r as { bytes: Buffer }).bytes.toString("utf8") })],
-  ];
-  for (const [name, job, normalise] of cases) {
+  async function compare<T extends { bytes: Buffer } | { html: string }, R>(name: string, job: () => Promise<T>, normalise: (result: T) => R) {
     const here = await normalise(await inThread(job));
     const there = await inWorker(job);
-    for (const value of Object.values(there as object)) if (value instanceof Uint8Array) assert.ok(Buffer.isBuffer(value), `${name}: bytes come back as a Buffer`);
+    for (const value of Object.values(there)) if (value instanceof Uint8Array) assert.ok(Buffer.isBuffer(value), `${name}: bytes come back as a Buffer`);
     assert.deepEqual(await normalise(there), here, name);
   }
+  const zip = async (result: { bytes: Buffer }) => ({ ...result, bytes: await zipText(result.bytes) });
+  const text = (result: { bytes: Buffer }) => ({ ...result, bytes: result.bytes.toString("utf8") });
+  await compare("markdown zip", () => exportMarkdown(owner, markdownZip), zip);
+  await compare("markdown file", () => exportMarkdown(owner, markdownFile), text);
+  await compare("docx", () => exportDocx(owner, { pageId: root }), zip);
+  await compare("docx record", () => exportDocx(owner, { pageId: table, rowId: record }), zip);
+  await compare("epub", () => exportEpub(owner, { spaceId: space }), zip);
+  await compare("print", () => exportPrintHtml(owner, { pageId: root, children: true }), (result) => ({ ...result, html: stamp(result.html) }));
+  await compare("jira", () => exportJira(owner, { pageId: root }), text);
+  await compare("confluence", () => exportConfluence(owner, { pageId: root }), text);
   // The whiteboard that was never opened stays without a row (nothing written by the export).
   assert.equal(await one("SELECT page_id FROM whiteboards WHERE page_id=?", unopened), undefined);
 });
@@ -148,7 +152,7 @@ test("reading an import gives the same tree in the worker", async () => {
   writeFileSync(file, bytes);
   assert.deepEqual(plain(await inWorker(() => parseImportOffThread("handbuch.zip", { path: file }, "obsidian"))), here);
   // A broken file fails as on the request thread: 400.
-  await assert.rejects(inWorker(() => parseImportOffThread("kaputt.zip", Buffer.from("PK\u0003\u0004 kaputt"), "obsidian")), (e: unknown) => e instanceof HttpError && e.status === 400);
+  await assert.rejects(inWorker(() => parseImportOffThread("kaputt.zip", Buffer.from("PK\u0003\u0004 kaputt"), "obsidian")), (e) => e instanceof HttpError && e.status === 400);
 });
 
 test("the event loop keeps turning while a large export runs in a worker", async () => {
@@ -183,7 +187,7 @@ test("audit entries of a worker's job are written by the request thread, once", 
 });
 
 test("errors keep their status: no access is 403/404 as on the request thread", async () => {
-  const status = async (fn: () => Promise<unknown>) => {
+  const status = async <T>(fn: () => Promise<T>) => {
     try {
       await fn();
       return 200;
@@ -219,7 +223,16 @@ test("inside a transaction the work stays on the request thread (it sees the unc
 });
 
 const fake = new URL("./helpers/fake-worker.mjs", import.meta.url);
-const job = (what: object, here: () => Promise<unknown> = async () => "here", timeoutMs?: number) => pool.offThread("export.docx", [what], here, { timeoutMs });
+type WorkerInput =
+  | { echo: string | number; sleep?: number; audit?: AuditEntry }
+  | { sleep: number }
+  | { hang: true }
+  | { http: [number, string] }
+  | { zod: true }
+  | { exit: true }
+  | { write: true };
+const reply = z.object({ echo: z.union([z.string(), z.number(), z.null()]), bytes: z.instanceof(Buffer) });
+const job = (what: WorkerInput, here = async () => "here", timeoutMs?: number) => pool.offThread<unknown>("export.docx", [what], here, { timeoutMs });
 
 test("the queue is bounded, a job over its time ends its thread, a write runs on the request thread", async (t) => {
   await pool.resetWorkerPool(fake);
@@ -230,24 +243,24 @@ test("the queue is bounded, a job over its time ends its thread, a write runs on
   });
   // Results come back with Buffers, audit entries are written here.
   const audited = await audits("test.worker");
-  const value = (await job({ echo: "hallo", audit: [owner.id, "test.worker", root, ""] })) as { echo: string; bytes: Buffer };
+  const value = reply.parse(await job({ echo: "hallo", audit: [owner.id, "test.worker", root, ""] }));
   assert.equal(value.echo, "hallo");
   assert.ok(Buffer.isBuffer(value.bytes) && value.bytes.equals(Buffer.from([1, 2, 3])));
   assert.equal(await audits("test.worker"), audited + 1);
   // One thread: one runs, 16 wait, the next is refused with 503.
   const running = Array.from({ length: 1 + pool.QUEUE_PER_WORKER }, (_, i) => job({ sleep: 30, echo: i }));
-  await assert.rejects(job({ echo: "zu viel" }), (e: unknown) => e instanceof HttpError && e.status === 503 && e.message === pool.BUSY_MESSAGE);
-  assert.deepEqual(((await Promise.all(running)) as { echo: number }[]).map((r) => r.echo), [...Array(1 + pool.QUEUE_PER_WORKER).keys()]);
+  await assert.rejects(job({ echo: "zu viel" }), (e) => e instanceof HttpError && e.status === 503 && e.message === pool.BUSY_MESSAGE);
+  assert.deepEqual((await Promise.all(running)).map((r) => reply.parse(r).echo), [...Array(1 + pool.QUEUE_PER_WORKER).keys()]);
   // Over its time: an error (500 in the routes), the thread ends, the next job gets a new one.
   const started = pool.workerPoolState().started;
-  await assert.rejects(job({ hang: true }, undefined, 200), (e: unknown) => e instanceof Error && !(e instanceof HttpError) && e.message === pool.TIMEOUT_MESSAGE);
-  assert.equal(((await job({ echo: "weiter" })) as { echo: string }).echo, "weiter");
+  await assert.rejects(job({ hang: true }, undefined, 200), (e) => e instanceof Error && !(e instanceof HttpError) && e.message === pool.TIMEOUT_MESSAGE);
+  assert.equal(reply.parse(await job({ echo: "weiter" })).echo, "weiter");
   assert.equal(pool.workerPoolState().started, started + 1);
   // HttpError and ZodError keep their kind; a thread that ends fails its job only.
-  await assert.rejects(job({ http: [404, "Seite nicht gefunden."] }), (e: unknown) => e instanceof HttpError && e.status === 404);
-  await assert.rejects(job({ zod: true }), (e: unknown) => e instanceof z.ZodError);
-  await assert.rejects(job({ exit: true }), (e: unknown) => e instanceof Error && !(e instanceof HttpError));
-  assert.equal(((await job({ echo: "danach" })) as { echo: string }).echo, "danach");
+  await assert.rejects(job({ http: [404, "Seite nicht gefunden."] }), (e) => e instanceof HttpError && e.status === 404);
+  await assert.rejects(job({ zod: true }), (e) => e instanceof z.ZodError);
+  await assert.rejects(job({ exit: true }), (e) => e instanceof Error && !(e instanceof HttpError));
+  assert.equal(reply.parse(await job({ echo: "danach" })).echo, "danach");
   // A job that tried to write runs again on the request thread.
   assert.equal(await job({ write: true }, async () => "auf dem Anfrage-Thread"), "auf dem Anfrage-Thread");
 });
@@ -261,11 +274,12 @@ test("on shutdown waiting jobs are refused with 503, the running one may finish"
   });
   const running = job({ sleep: 150, echo: "fertig" });
   const waiting = job({ echo: "wartet" });
-  await new Promise((resolve) => setTimeout(resolve, 30));
+  assert.equal(pool.workerPoolState().busy, 1);
+  assert.equal(pool.workerPoolState().queued, 1);
   const stopped = pool.stopWorkers(Date.now() + 5000);
-  await assert.rejects(waiting, (e: unknown) => e instanceof HttpError && e.status === 503 && e.message === pool.STOPPING_MESSAGE);
-  await assert.rejects(job({ echo: "neu" }), (e: unknown) => e instanceof HttpError && e.status === 503);
-  assert.equal(((await running) as { echo: string }).echo, "fertig");
+  await assert.rejects(waiting, (e) => e instanceof HttpError && e.status === 503 && e.message === pool.STOPPING_MESSAGE);
+  await assert.rejects(job({ echo: "neu" }), (e) => e instanceof HttpError && e.status === 503);
+  assert.equal(reply.parse(await running).echo, "fertig");
   await stopped;
   assert.equal(pool.workerPoolState().threads, 0);
 });
@@ -297,7 +311,7 @@ test("ifFree: only a started, free thread; otherwise here, and a thread is start
     pool.markLoopBusy(false);
     await pool.resetWorkerPool();
   });
-  const quick = (what: object) => pool.offThread("export.docx", [what], async () => "here", { ifFree: true });
+  const quick = (what: WorkerInput) => pool.offThread<unknown>("export.docx", [what], async () => "here", { ifFree: true });
   // No thread, the loop idle: here, nothing started.
   pool.markLoopBusy(false);
   assert.equal(await quick({ echo: "a" }), "here");
@@ -308,19 +322,24 @@ test("ifFree: only a started, free thread; otherwise here, and a thread is start
   assert.equal(await quick({ echo: "c" }), "here");
   assert.equal(pool.workerPoolState().started, 1);
   // Once it is ready, the work goes there.
-  for (let i = 0; i < 100 && (await quick({ echo: "d" })) === "here"; i++) await new Promise((resolve) => setTimeout(resolve, 20));
+  if ((await quick({ echo: "d" })) === "here") {
+    let attempts = 0;
+    for await (const _ of setInterval(20)) {
+      if ((await quick({ echo: "d" })) !== "here" || ++attempts === 100) break;
+    }
+  }
   const before = pool.workerPoolState().completed;
-  assert.deepEqual(((await quick({ echo: "e" })) as unknown as { echo: string }).echo, "e");
+  assert.deepEqual(reply.parse(await quick({ echo: "e" })).echo, "e");
   assert.equal(pool.workerPoolState().completed, before + 1);
   // The thread busy with another job: here, without waiting for it.
   const long = job({ sleep: 200, echo: "lang" });
   const started = performance.now();
   assert.equal(await quick({ echo: "f" }), "here");
   assert.ok(performance.now() - started < 150);
-  assert.equal(((await long) as { echo: string }).echo, "lang");
+  assert.equal(reply.parse(await long).echo, "lang");
   // Errors keep their kind; a write runs again here, and so does work
   // whose thread ended.
-  await assert.rejects(quick({ http: [403, "Keine Berechtigung."] }), (e: unknown) => e instanceof HttpError && e.status === 403);
+  await assert.rejects(quick({ http: [403, "Keine Berechtigung."] }), (e) => e instanceof HttpError && e.status === 403);
   assert.equal(await quick({ write: true }), "here");
   assert.equal(await quick({ exit: true }), "here");
   // While stopping: here rather than 503 (no request is refused for it).
@@ -344,7 +363,7 @@ test("the search gives in a worker thread what it gives on the request thread", 
     [owner, "type:document Bericht", {}],
     [owner, "Lieferkette", { sort: "edited" }],
     [stranger, "Lieferkette", {}],
-  ] as [Identity, string, Parameters<typeof searchWorkspace>[3]][]) {
+  ] satisfies [Identity, string, Parameters<typeof searchWorkspace>[3]][]) {
     const here = await inThread(() => searchWorkspace(person, wid, query, options));
     const there = await inWorker(() => search(person, query, options));
     assert.deepEqual(there, here, `${query} ${JSON.stringify(options)}`);
@@ -370,9 +389,16 @@ test("MCP query_database gives in a worker thread what it gives on the request t
     const there = await inWorker(() => query(owner, args));
     assert.deepEqual(there, here, JSON.stringify(args));
   }
-  assert.ok(((await queryDatabase(owner, { databaseId: table, viewId: "big" })) as { total: number }).total > 0);
+  assert.ok((await queryDatabase(owner, { databaseId: table, viewId: "big" })).total > 0);
   // No access: the same error from the worker.
-  const refusal = async (fn: () => Promise<unknown>) => await fn().then(() => null, (e: unknown) => (e instanceof HttpError ? [e.status, e.message] : String(e)));
+  const refusal = async (fn: () => ReturnType<typeof queryDatabase>) => {
+    try {
+      await fn();
+      return null;
+    } catch (e) {
+      return e instanceof HttpError ? [e.status, e.message] : String(e);
+    }
+  };
   const here = await inThread(() => refusal(() => queryDatabase(stranger, { databaseId: table })));
   assert.ok(here);
   assert.deepEqual(await refusal(() => query(stranger, { databaseId: table })), here);
@@ -389,16 +415,16 @@ test("one account's jobs are capped; others, the instance and aborted requests",
     process.env.FLOWPLAN_WORKERS = "2";
     await pool.resetWorkerPool();
   });
-  const mine = (what: object, options: { owner?: string; signal?: AbortSignal } = {}) => pool.offThread<unknown>("export.docx", [what], async () => "here", options);
+  const mine = (what: WorkerInput, options: PoolJobOptions = {}) => pool.offThread<unknown>("export.docx", [what], async () => "here", options);
   const flooding = Array.from({ length: pool.MAX_PER_OWNER }, (_, i) => mine({ sleep: 150, echo: i }, { owner: stranger.id }));
-  await assert.rejects(mine({ echo: "zu viel" }, { owner: stranger.id }), (e: unknown) => e instanceof HttpError && e.status === 429 && e.message === pool.OWNER_BUSY_MESSAGE);
+  await assert.rejects(mine({ echo: "zu viel" }, { owner: stranger.id }), (e) => e instanceof HttpError && e.status === 429 && e.message === pool.OWNER_BUSY_MESSAGE);
   // Another account, and the instance's own work, are still accepted.
   const other = mine({ echo: "andere" }, { owner: owner.id });
   const instance = mine({ echo: "Instanz" });
   assert.equal(pool.workerPoolState().queued, pool.MAX_PER_OWNER + 1);
-  assert.deepEqual(((await Promise.all([...flooding, other, instance])) as { echo: unknown }[]).map((r) => r.echo), [...Array(pool.MAX_PER_OWNER).keys(), "andere", "Instanz"]);
+  assert.deepEqual((await Promise.all([...flooding, other, instance])).map((r) => reply.parse(r).echo), [...Array(pool.MAX_PER_OWNER).keys(), "andere", "Instanz"]);
   // Once done, the account may export again.
-  assert.equal(((await mine({ echo: "wieder" }, { owner: stranger.id })) as { echo: string }).echo, "wieder");
+  assert.equal(reply.parse(await mine({ echo: "wieder" }, { owner: stranger.id })).echo, "wieder");
 
   // Aborted while waiting: out of the queue (499), not run, not counted.
   const running = mine({ sleep: 150, echo: "läuft" }, { owner: owner.id });
@@ -407,17 +433,17 @@ test("one account's jobs are capped; others, the instance and aborted requests",
   assert.equal(pool.workerPoolState().queued, 1);
   const completed = pool.workerPoolState().completed;
   controller.abort();
-  await assert.rejects(waiting, (e: unknown) => e instanceof HttpError && e.status === 499);
+  await assert.rejects(waiting, (e) => e instanceof HttpError && e.status === 499);
   assert.equal(pool.workerPoolState().queued, 0);
-  await assert.rejects(mine({ echo: "x" }, { signal: controller.signal }), (e: unknown) => e instanceof HttpError && e.status === 499);
-  assert.equal(((await running) as { echo: string }).echo, "läuft");
+  await assert.rejects(mine({ echo: "x" }, { signal: controller.signal }), (e) => e instanceof HttpError && e.status === 499);
+  assert.equal(reply.parse(await running).echo, "läuft");
   assert.equal(pool.workerPoolState().completed, completed + 1);
 
   // The real exports and imports pass their owner: a flood of one person's
   // Word exports gets 429 while another person's export and the queue stay usable.
   const exports = Array.from({ length: pool.MAX_PER_OWNER }, () => mine({ sleep: 150 }, { owner: owner.id }));
-  await assert.rejects(exportDocx(owner, { pageId: root }, { owner: owner.id }), (e: unknown) => e instanceof HttpError && e.status === 429);
-  await assert.rejects(parseImportOffThread("notes.md", Buffer.from("# x"), "auto", {}, { owner: owner.id }), (e: unknown) => e instanceof HttpError && e.status === 429);
+  await assert.rejects(exportDocx(owner, { pageId: root }, { owner: owner.id }), (e) => e instanceof HttpError && e.status === 429);
+  await assert.rejects(parseImportOffThread("notes.md", Buffer.from("# x"), "auto", {}, { owner: owner.id }), (e) => e instanceof HttpError && e.status === 429);
   await Promise.all(exports);
 });
 
@@ -432,7 +458,7 @@ test("the instance's scheduled work waits out a full queue (retryWhenBusy)", asy
   );
   assert.deepEqual([value, calls], ["fertig", 3]);
   calls = 0;
-  await assert.rejects(pool.retryWhenBusy(async () => { calls++; throw new HttpError(503, pool.BUSY_MESSAGE); }, { attempts: 2, delayMs: 5 }), (e: unknown) => e instanceof HttpError && e.status === 503);
+  await assert.rejects(pool.retryWhenBusy(async () => { calls++; throw new HttpError(503, pool.BUSY_MESSAGE); }, { attempts: 2, delayMs: 5 }), (e) => e instanceof HttpError && e.status === 503);
   assert.equal(calls, 2);
   // Other errors are not retried.
   calls = 0;

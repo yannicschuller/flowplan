@@ -17,6 +17,7 @@
 //   late (modules/study/study-review.ts studyReviews).
 // Client-safe: the IndexedDB part runs in the browser only; the rest is
 // pure and tested (tests/study-offline.test.ts).
+import { z } from "zod";
 import { fsrsCardId, schedule, type FsrsParams, type Memory, type StudyRating } from "./fsrs";
 import { buildQueue, sessionOrder, type QueueCard } from "./study-queue";
 import { studyClock, studyDay } from "./study-day";
@@ -64,8 +65,10 @@ export type OfflineDeck<Card extends { rowId: string; sub: string; memory: Memor
   total: number;
   cards: Card[];
 };
-export const isOfflineDeck = (value: unknown): value is OfflineDeck =>
-  !!value && typeof value === "object" && (value as { offline?: unknown }).offline === true && (value as { configured?: unknown }).configured === true && Array.isArray((value as { cards?: unknown }).cards);
+const offlineDeck = z.custom<OfflineDeck>((value) =>
+  z.util.isObject(value) && value.offline === true && value.configured === true && Array.isArray(value.cards),
+);
+export const isOfflineDeck = (value: Parameters<typeof offlineDeck.safeParse>[0]): value is OfflineDeck => offlineDeck.safeParse(value).success;
 
 type LocalOptions = { now: number; zone: string; viewId?: string; limit: number; ahead?: boolean };
 // The deck as the server would answer study.queue, built on the device:
@@ -73,7 +76,8 @@ type LocalOptions = { now: number; zone: string; viewId?: string; limit: number;
 // order made, counts and limits of the study day now (a new day starts
 // from zero with the limits of any day), the view's records (a sub-deck)
 // and up to `limit` cards in session order.
-export function localQueue<Card extends { rowId: string; sub: string; memory: Memory | null }>(deck: OfflineDeck<Card>, pending: PendingReview[], options: LocalOptions) {
+type LocalCard = OfflineDeck["cards"][number] & { weights?: number[]; buried?: string | null };
+export function localQueue<Card extends LocalCard>(deck: OfflineDeck<Card>, pending: PendingReview[], options: LocalOptions) {
   const { now } = options;
   const dayStart = deck.dayStart;
   const today = studyClock(now, options.zone, dayStart);
@@ -83,7 +87,7 @@ export function localQueue<Card extends { rowId: string; sub: string; memory: Me
   const key = (rowId: string, sub: string) => `${rowId}\u0000${sub}`;
   const memories = new Map(deck.cards.map((c) => [key(c.rowId, c.sub), c.memory]));
   // A card of a part of the deck with weights of its own carries them (#344).
-  const weightsOf = new Map(deck.cards.map((c) => [key(c.rowId, c.sub), (c as { weights?: number[] }).weights]));
+  const weightsOf = new Map(deck.cards.map((c) => [key(c.rowId, c.sub), c.weights]));
   const mine = pending.filter((p) => p.pageId === deck.pageId && p.userId === deck.userId).sort((a, b) => a.reviewedAt - b.reviewedAt || (a.id < b.id ? -1 : 1));
   for (const p of mine) {
     const k = key(p.rowId, p.sub);
@@ -103,7 +107,7 @@ export function localQueue<Card extends { rowId: string; sub: string; memory: Me
     .filter((c) => !inView || inView.has(c.rowId))
     .map((c, position) => ({ rowId: c.rowId, sub: c.sub, position, memory: memories.get(key(c.rowId, c.sub)) ?? null }));
   // Cards buried until a study day (#811) wait while it lasts.
-  const buried = new Set(deck.cards.filter((c) => isBuried((c as { buried?: string }).buried, today.day)).map((c) => key(c.rowId, c.sub)));
+  const buried = new Set(deck.cards.filter((c) => isBuried(c.buried, today.day)).map((c) => key(c.rowId, c.sub)));
   const limits = sameDay ? deck.limits : deck.baseLimits;
   const queue = buildQueue({
     cards: buried.size ? cards.filter((c) => !buried.has(key(c.rowId, c.sub))) : cards,
@@ -115,7 +119,7 @@ export function localQueue<Card extends { rowId: string; sub: string; memory: Me
     studiedRows: studied,
     bury: { new: deck.options?.buryNew ?? deck.settings.buryNew ?? true, review: deck.options?.buryReviews ?? deck.settings.buryReviews ?? true },
     view: view?.study,
-    ...(options.ahead ? { learnAhead: Math.max(0, today.end - now) } : {}),
+    ...(options.ahead && { learnAhead: Math.max(0, today.end - now) }),
   });
   const content = new Map(deck.cards.map((c) => [key(c.rowId, c.sub), c]));
   const batch = sessionOrder(queue, view?.study?.mixNew).slice(0, options.limit);
@@ -158,7 +162,7 @@ const STORE = "reviews";
 // Fired on window when the waiting ratings changed (detail: none).
 let opening: Promise<IDBDatabase> | null = null;
 function database(): Promise<IDBDatabase> {
-  if (typeof indexedDB === "undefined") return Promise.reject(new Error("IndexedDB is not available."));
+  if (globalThis.indexedDB === undefined) return Promise.reject(new Error("IndexedDB is not available."));
   opening ??= new Promise((resolve, reject) => {
     const request = indexedDB.open(DB_NAME, 1);
     request.onupgradeneeded = () => {
@@ -180,13 +184,13 @@ function done<T>(request: IDBRequest<T>) {
   });
 }
 const changed = () => {
-  if (typeof window !== "undefined") window.dispatchEvent(new Event(STUDY_PENDING));
+  if (globalThis.window !== undefined) globalThis.window.dispatchEvent(new Event(STUDY_PENDING));
 };
 // The person's waiting ratings (all decks, or one); throws when the
 // device's store cannot be read.
 export async function storedReviews(userId: string, pageId?: string): Promise<PendingReview[]> {
   const db = await database();
-  const list = (await done(db.transaction(STORE).objectStore(STORE).index("user").getAll(userId))) as PendingReview[];
+  const list = await done<PendingReview[]>(db.transaction(STORE).objectStore(STORE).index("user").getAll(userId));
   return pageId ? list.filter((r) => r.pageId === pageId) : list;
 }
 // storedReviews, none when the store cannot be read (for counts and sends).

@@ -45,12 +45,12 @@ export const resetText = (p: QuotaPeriodState, zone: string) => {
   }
 };
 // i18n-table: 1 – [German, English] pairs
-export const PERIOD_NAMES: Record<QuotaPeriod, readonly [string, string]> = {
+export const PERIOD_NAMES = {
   day: ["Heute", "Today"],
   week: ["Diese Woche", "This week"],
   month: ["Diesen Monat", "This month"],
   year: ["Dieses Jahr", "This year"],
-};
+} as const satisfies Record<QuotaPeriod, readonly [string, string]>;
 export const periodLabel = (p: QuotaPeriodState, t: T) => {
   const name = t(PERIOD_NAMES[p.period][0], PERIOD_NAMES[p.period][1]);
   return p.level === "instance" ? t(`${name} · ganze Instanz`, `${name} · whole instance`) : name;

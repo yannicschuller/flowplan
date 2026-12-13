@@ -33,12 +33,15 @@ import { AwsClient } from "aws4fetch";
 import { createReadStream, createWriteStream, existsSync, fstatSync, mkdirSync, openSync, readdirSync, readFileSync, renameSync, rmSync, statSync, utimesSync, writeFileSync } from "node:fs";
 import { copyFile } from "node:fs/promises";
 import { randomBytes } from "node:crypto";
+import { debuglog } from "node:util";
 import { Readable } from "node:stream";
+import { ReadableStream as NodeReadableStream } from "node:stream/web";
 import { pipeline } from "node:stream/promises";
 import { resolve } from "node:path";
 import type { DatabaseSync } from "node:sqlite";
 import { and, count, eq, isNull, lte, ne, or, sql as dsql } from "drizzle-orm";
 import { state } from "./storage-state";
+import { errorMessage, errorText } from "./error-message";
 export { stopStorage } from "./storage-state";
 import { all, one, run, sql } from "@/modules/platform/db";
 import { orm } from "@/modules/platform/orm";
@@ -216,13 +219,14 @@ export async function setupStorage(d?: DatabaseSync) {
     await run("INSERT INTO storage_state(name,value) VALUES('target',?) ON CONFLICT(name) DO UPDATE SET value=excluded.value", target(config));
     rmSync(marker, { force: true });
   }
-  const current = (state.flowplanStorage = { draining: false, again: false } as NonNullable<typeof state.flowplanStorage>);
+  const current: NonNullable<typeof state.flowplanStorage> = { draining: false, again: false };
+  state.flowplanStorage = current;
   // Retries and files written outside a transaction; on PostgreSQL also
   // what a lost LISTEN connection missed (it used to poll every 0.5 s).
   current.timer = setInterval(kickStorage, 15_000);
   current.timer.unref?.();
   if (postgres)
-    void listen(channelName(QUEUE_CHANNEL), (payload) => {
+    listen(channelName(QUEUE_CHANNEL), (payload) => {
       // In cluster mode only the instance that wrote the file can upload
       // it: the others leave a "put" to it (a deletion anyone can do).
       const [op, key] = [payload.slice(0, payload.indexOf(":")), payload.slice(payload.indexOf(":") + 1)];
@@ -233,7 +237,7 @@ export async function setupStorage(d?: DatabaseSync) {
         if (state.flowplanStorage === current) current.unlisten = unlisten;
         else unlisten();
       })
-      .catch((error) => console.error("Dateispeicher: LISTEN fehlgeschlagen, nur die Abfrage alle 15 s", (error as Error).message));
+      .catch((error) => console.error("Dateispeicher: LISTEN fehlgeschlagen, nur die Abfrage alle 15 s", errorMessage(error)));
   setImmediate(kickStorage);
   // In cluster mode and with S3_LOCAL_CACHE the local folder is a cache of
   // the bucket: files come when a request needs them (ensureLocal), not all
@@ -243,7 +247,7 @@ export async function setupStorage(d?: DatabaseSync) {
   const raw = process.env.S3_LOCAL_CACHE?.trim();
   if (raw && parseCacheSize(raw) === null)
     console.error(`Dateispeicher: S3_LOCAL_CACHE="${raw.slice(0, 40)}" nicht verstanden (z. B. 2GB, 500MB) – alle Dateien bleiben lokal.`);
-  if (!localCacheMode()) setImmediate(() => void hydrate());
+  if (!localCacheMode()) setImmediate(hydrate);
   else {
     const limit = cacheLimitBytes();
     if (!clusterMode()) console.log(`Dateispeicher: lokaler Zwischenspeicher auf ${formatSize(limit)} begrenzt (S3_LOCAL_CACHE), der Bucket hält alle Dateien.`);
@@ -287,7 +291,7 @@ export function kickStorage() {
     return;
   }
   s.draining = true;
-  void drain()
+  drain()
     .catch((error) => console.error("Dateispeicher: Abgleich fehlgeschlagen", error))
     .finally(() => {
       s.draining = false;
@@ -404,7 +408,7 @@ export async function ensureLocal(key: string) {
   fetching.set(key, job);
   return await job;
 }
-const fetchingState = globalThis as unknown as { flowplanFetching?: Map<string, Promise<boolean>> };
+const fetchingState: typeof globalThis & { flowplanFetching?: Map<string, Promise<boolean>> } = globalThis;
 async function fetchLocal(config: StorageConfig, key: string, path: string) {
   try {
     let response = await aws(config).fetch(objectUrl(config, key));
@@ -423,8 +427,8 @@ async function fetchLocal(config: StorageConfig, key: string, path: string) {
     renameSync(partial, path);
     return true;
   } catch (error) {
-    if (/Schlüssel|Entschlüsseln|verschlüsselt/.test(String((error as Error)?.message)))
-      console.error(`Dateispeicher: ${key} – ${(error as Error).message}`);
+    const message = errorMessage(error);
+    if (message && /Schlüssel|Entschlüsseln|verschlüsselt/.test(message)) console.error(`Dateispeicher: ${key} – ${message}`);
     return false;
   }
 }
@@ -440,7 +444,7 @@ async function fetchLocal(config: StorageConfig, key: string, path: string) {
 export const SINGLE_PUT_BYTES = 16 * 1024 * 1024;
 export const PART_BYTES = 16 * 1024 * 1024;
 const LARGE_PUTS = 2;
-const largeSlots = globalThis as unknown as { flowplanLargePuts?: { active: number; waiting: (() => void)[] } };
+const largeSlots: typeof globalThis & { flowplanLargePuts?: { active: number; waiting: (() => void)[] } } = globalThis;
 async function withLargeSlot<T>(fn: () => Promise<T>): Promise<T> {
   const slots = (largeSlots.flowplanLargePuts ??= { active: 0, waiting: [] });
   while (slots.active >= LARGE_PUTS) await new Promise<void>((r) => slots.waiting.push(r));
@@ -483,25 +487,23 @@ export async function putObject(
     if (!uploadId) throw new Error("Multipart-Upload ohne UploadId.");
     const query = `uploadId=${encodeURIComponent(uploadId)}`;
     const etags: string[] = [];
-    const sendPart = async (body: Buffer) => {
+    const sendPart = async (body: Buffer<ArrayBuffer>) => {
       const number = etags.length + 1;
-      let last: unknown = null;
       for (let attempt = 0; attempt < 3; attempt++) {
         if (attempt) await new Promise((r) => setTimeout(r, 500 * 4 ** (attempt - 1)));
         try {
-          const response = await aws(config).fetch(`${url}?partNumber=${number}&${query}`, { method: "PUT", body: new Uint8Array(body.buffer as ArrayBuffer, body.byteOffset, body.length) });
+          const response = await aws(config).fetch(`${url}?partNumber=${number}&${query}`, { method: "PUT", body: new Uint8Array(body.buffer, body.byteOffset, body.length) });
           const etag = response.headers.get("etag");
           if (response.ok && etag) {
             etags.push(etag);
             await progress?.();
             return;
           }
-          last = new Error(`PUT part ${number} ${response.status}`);
+          throw new Error(`PUT part ${number} ${response.status}`);
         } catch (error) {
-          last = error;
+          if (attempt === 2) throw error;
         }
       }
-      throw last;
     };
     try {
       let pending: Buffer[] = sealing ? [sealing.head] : [];
@@ -518,7 +520,8 @@ export async function putObject(
           pendingSize = rest.length;
         }
       };
-      for await (const chunk of createReadStream(path, { highWaterMark: 1024 * 1024 })) await add(sealing ? sealing.update(chunk as Buffer) : (chunk as Buffer));
+      const chunks: AsyncIterable<Buffer> = createReadStream(path, { highWaterMark: 1024 * 1024 });
+      for await (const chunk of chunks) await add(sealing ? sealing.update(chunk) : chunk);
       if (sealing) await add(sealing.final());
       if (pendingSize || !etags.length) await sendPart(Buffer.concat(pending, pendingSize));
       const parts = etags.map((etag, i) => `<Part><PartNumber>${i + 1}</PartNumber><ETag>${xmlEscape(etag)}</ETag></Part>`).join("");
@@ -531,7 +534,7 @@ export async function putObject(
       const text = await done.text();
       if (!done.ok || /<Error>/.test(text)) throw new Error(`POST complete ${done.status}`);
     } catch (error) {
-      await aws(config).fetch(`${url}?${query}`, { method: "DELETE" }).catch(() => {});
+      await aws(config).fetch(`${url}?${query}`, { method: "DELETE" }).catch(() => console.error("Dateispeicher: Abbruch des Multipart-Uploads fehlgeschlagen"));
       throw error;
     }
   });
@@ -543,7 +546,9 @@ export async function putObject(
 // bucket. Nothing is left behind on a failure.
 async function settleDownload(key: string, response: Response, target: string, raw: string, checkSealed = !!state.flowplanStorage) {
   try {
-    await pipeline(Readable.fromWeb(response.body as import("node:stream/web").ReadableStream<Uint8Array>), createWriteStream(raw));
+    const body = response.body;
+    if (!(body instanceof NodeReadableStream)) throw new TypeError("Expected a web stream");
+    await pipeline(Readable.fromWeb(body), createWriteStream(raw));
     const encrypted = fileIsEncrypted(raw);
     const sealedWith = checkSealed ? await sealedKeyId(key) : undefined;
     if (sealedWith && !encrypted) throw new Error("Unverschlüsseltes Objekt anstelle eines verschlüsselten – nicht übernommen.");
@@ -601,7 +606,7 @@ export async function readUpload(key: string): Promise<Buffer | null> {
   }
 }
 
-const inflight = globalThis as unknown as { flowplanUploadsInFlight?: Set<Promise<unknown>> };
+const inflight: typeof globalThis & { flowplanUploadsInFlight?: Set<Promise<unknown>> } = globalThis;
 const uploadsInFlight = () => (inflight.flowplanUploadsInFlight ??= new Set());
 export const uploadsInFlightCount = () => uploadsInFlight().size;
 
@@ -617,7 +622,6 @@ export async function publishUpload(key: string): Promise<void> {
   const path = uploadPath(key);
   const job = (async () => {
     const keyId = currentKeyId();
-    let lastError: unknown = null;
     for (let attempt = 0; attempt < 3; attempt++) {
       if (attempt) await new Promise((r) => setTimeout(r, 250 * 4 ** (attempt - 1)));
       try {
@@ -625,16 +629,15 @@ export async function publishUpload(key: string): Promise<void> {
         await noteSealed(key, keyId);
         return;
       } catch (error) {
-        lastError = error;
+        if (attempt === 2) throw error;
       }
     }
-    throw lastError;
   })();
   uploadsInFlight().add(job);
   try {
     await job;
   } catch (error) {
-    console.error(`Dateispeicher: ${key} nicht in den Bucket geschrieben`, (error as Error)?.message || error);
+    console.error(`Dateispeicher: ${key} nicht in den Bucket geschrieben`, errorText(error));
     // HttpError is loaded here: modules/auth/auth.ts imports the database, which imports this module.
     const { HttpError } = await import("@/modules/platform/http-error");
     throw new HttpError(503, "Die Datei konnte nicht gespeichert werden (Objektspeicher nicht erreichbar). Bitte versuche es gleich noch einmal.");
@@ -675,7 +678,7 @@ export async function copyUpload(from: string, to: string): Promise<boolean> {
 
 // S3_LOCAL_CACHE: "2GB", "500MB", "1.5 GiB" … (1 GB = 1024 MB). Empty or 0:
 // no limit (0); not understood: null (then ignored, with a log line).
-const SIZE_UNITS: Record<string, number> = { b: 1, k: 1024, kb: 1024, kib: 1024, m: 1024 ** 2, mb: 1024 ** 2, mib: 1024 ** 2, g: 1024 ** 3, gb: 1024 ** 3, gib: 1024 ** 3, t: 1024 ** 4, tb: 1024 ** 4, tib: 1024 ** 4 };
+const SIZE_UNITS: Readonly<Record<string, number>> = Object.freeze({ b: 1, k: 1024, kb: 1024, kib: 1024, m: 1024 ** 2, mb: 1024 ** 2, mib: 1024 ** 2, g: 1024 ** 3, gb: 1024 ** 3, gib: 1024 ** 3, t: 1024 ** 4, tb: 1024 ** 4, tib: 1024 ** 4 });
 export function parseCacheSize(value: string | undefined): number | null {
   const text = (value ?? "").trim();
   if (!text || text === "0") return 0;
@@ -722,12 +725,12 @@ type CacheStats = {
   remoteFiles: number;
   remoteBytes: number;
 };
-const cacheState = globalThis as unknown as {
+const cacheState: typeof globalThis & {
   flowplanCacheUsed?: Map<string, number>;
   flowplanCacheStats?: CacheStats;
   flowplanCacheUnverified?: Map<string, number>;
   flowplanCacheInUse?: Map<string, number>;
-};
+} = globalThis;
 const usedStamps = () => (cacheState.flowplanCacheUsed ??= new Map());
 // Files a whole-instance copy reads right now (withUploadFile): never removed.
 const inUse = () => (cacheState.flowplanCacheInUse ??= new Map());
@@ -740,7 +743,7 @@ export function noteUse(key: string, now = Date.now()) {
 }
 export function flushUseStamps() {
   const used = usedStamps();
-  for (const [key, at] of [...used]) {
+  for (const [key, at] of used) {
     try {
       if (statSync(localPath(key)).mtimeMs < at - 1000) utimesSync(localPath(key), at / 1000, at / 1000);
     } catch {}
@@ -873,7 +876,7 @@ function schedulePrune(delay: number) {
     s.pruneSoon = undefined;
     if (state.flowplanStorage !== s || s.pruning) return;
     s.pruning = true;
-    void pruneUploadCache()
+    pruneUploadCache()
       .catch((error) => console.error("Dateispeicher: Zwischenspeicher nicht bereinigt", error))
       .finally(() => (s.pruning = false));
   }, delay);
@@ -929,7 +932,7 @@ async function fetchTemporary(key: string): Promise<string | null> {
     await settleDownload(key, response, path, `${localPath(key)}.${randomBytes(6).toString("hex")}.read`, true);
     return path;
   } catch (error) {
-    console.error(`Dateispeicher: ${key} – ${(error as Error).message}`);
+    console.error(`Dateispeicher: ${key} – ${errorMessage(error) ?? "Download fehlgeschlagen"}`);
     return null;
   }
 }
@@ -972,7 +975,7 @@ export async function openUpload(key: string): Promise<{ fd: number; size: numbe
   try {
     return opened(path);
   } catch (error) {
-    if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+    if (!(error instanceof Error && "code" in error && error.code === "ENOENT")) throw error;
   }
   if (!localCacheMode()) return (await ensureLocal(key)) ? opened(path) : null;
   const temporary = await fetchTemporary(key);
@@ -989,16 +992,18 @@ export async function openUploadStream(key: string, start = 0): Promise<Readable
   return file ? createReadStream("", { fd: file.fd, start }) : null;
 }
 
+const debugStorage = debuglog("flowplan-storage");
+
 // Shutdown (modules/platform/cluster/runtime.ts): the uploads under way finish, then the
 // due jobs of the queue this instance can do (its files) are drained – at
 // most until the deadline. What is left, another instance takes over.
 export async function flushStorage(deadline: number) {
   const wait = async (promise: Promise<unknown>) => {
     let timer: ReturnType<typeof setTimeout> | undefined;
-    await Promise.race([promise.catch(() => {}), new Promise((r) => (timer = setTimeout(r, Math.max(0, deadline - Date.now()))))]);
+    await Promise.race([Promise.allSettled([promise]), new Promise((r) => (timer = setTimeout(r, Math.max(0, deadline - Date.now()))))]);
     clearTimeout(timer);
   };
-  await wait(Promise.allSettled([...uploadsInFlight()]));
+  await wait(Promise.allSettled(uploadsInFlight()));
   // The cache's order of use, kept for the next start.
   if (localCacheMode()) flushUseStamps();
   const s = state.flowplanStorage;
@@ -1012,7 +1017,10 @@ export async function flushStorage(deadline: number) {
       .from(queueT)
       .where(lte(queueT.next_at, Date.now()))
       .then(([row]) => row)
-      .catch(() => null);
+      .catch(() => {
+        debugStorage("Unable to count pending storage jobs during shutdown");
+        return null;
+      });
     if (!due || !Number(due.n)) return;
     s.draining = true;
     await wait(

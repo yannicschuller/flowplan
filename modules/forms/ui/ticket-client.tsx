@@ -1,4 +1,5 @@
 "use client";
+import { errorMessage } from "@/modules/platform/error-message";
 import { displayDateTime } from "@/modules/shared/display-date";
 import { useState } from "react";
 import { useHydrated } from "@tanstack/react-router";
@@ -20,7 +21,7 @@ export default function TicketClient({ token, initial }: { token: string; initia
   // The server and the visitor can be in different time zones.
   const date = (at: number) => hydrated ? displayDateTime(at) : `${displayDateTime(at, "UTC")} UTC`;
   return (
-    <main className="public-page max-w-[42.5rem]">
+    <main className="public-page max-w-170">
       <a href="/" className="public-brand flex items-center gap-fixed-8 font-bold">
         K-Note
       </a>
@@ -71,7 +72,12 @@ export default function TicketClient({ token, initial }: { token: string; initia
                 headers: { "content-type": "application/json" },
                 body: JSON.stringify({ body }),
               });
-              const data: (Ticket & { error?: string }) | null = await response.json().catch(() => null);
+              let data: (Ticket & { error?: string }) | null;
+              try {
+                data = await response.json();
+              } catch {
+                data = null;
+              }
               // A stale thread can already contain the same text. Only clear
               // this draft when the response includes a new customer message.
               const previous = new Set(ticket.messages.map((m) => m.id));
@@ -87,7 +93,7 @@ export default function TicketClient({ token, initial }: { token: string; initia
               setTicket(data);
               setBody("");
             } catch (e) {
-              setError((e as Error).message);
+              setError(errorMessage(e) ?? "");
             } finally {
               setBusy(false);
             }

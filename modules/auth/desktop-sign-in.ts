@@ -6,6 +6,7 @@
 // the browser signs in as usual, confirms and hands a one-time code back to
 // the app (knote://sign-in, or flowplan://sign-in for existing clients). Only the app holding the verifier can redeem
 // it – within a minute, once.
+import { z } from "zod";
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { hash } from "./auth";
 import { and, eq, lt } from "drizzle-orm";
@@ -14,10 +15,12 @@ import { authChallengesTable } from "@/modules/auth/db-schema/auth-challenges";
 import type { Locale } from "@/modules/i18n/i18n";
 
 const LIFETIME_MS = 60_000;
-const challengePattern = /^[A-Za-z0-9_-]{43}$/;
+const desktopChallenge = z.string().regex(/^[A-Za-z0-9_-]{43}$/);
+const desktopCode = z.string().max(100);
+const desktopVerifier = z.string().max(200);
 
-export const isDesktopChallenge = (value: unknown): value is string =>
-  typeof value === "string" && challengePattern.test(value);
+export const isDesktopChallenge = (value: Parameters<typeof desktopChallenge.safeParse>[0]): value is string =>
+  desktopChallenge.safeParse(value).success;
 
 // Where the browser goes after signing in (also kept through SSO).
 export const desktopReturnPath = (challenge: string, knote = false) =>
@@ -38,21 +41,24 @@ export async function createDesktopCode(userId: string, groups: string[], challe
   return code;
 }
 
-export async function redeemDesktopCode(code: unknown, verifier: unknown) {
-  if (typeof code !== "string" || typeof verifier !== "string" || code.length > 100 || verifier.length > 200) return null;
+export async function redeemDesktopCode(code: Parameters<typeof desktopCode.safeParse>[0], verifier: Parameters<typeof desktopVerifier.safeParse>[0]) {
+  const parsedCode = desktopCode.safeParse(code);
+  if (!parsedCode.success) return null;
+  const parsedVerifier = desktopVerifier.safeParse(verifier);
+  if (!parsedVerifier.success) return null;
   const c = authChallengesTable;
   const [row] = await orm
     .select({ challenge: c.challenge, user_id: c.user_id, expires: c.expires })
     .from(c)
-    .where(and(eq(c.id, hash(code)), eq(c.kind, "desktop")))
+    .where(and(eq(c.id, hash(parsedCode.data)), eq(c.kind, "desktop")))
     .limit(1);
   if (!row) return null;
   // Single use, whatever the outcome.
-  await orm.delete(c).where(eq(c.id, hash(code)));
+  await orm.delete(c).where(eq(c.id, hash(parsedCode.data)));
   if (row.expires < Date.now()) return null;
   const { challenge, groups, authenticatedAt } = JSON.parse(row.challenge) as { challenge: string; groups: string[]; authenticatedAt?: number | null };
   const expected = Buffer.from(challenge);
-  const actual = Buffer.from(createHash("sha256").update(verifier).digest("base64url"));
+  const actual = Buffer.from(createHash("sha256").update(parsedVerifier.data).digest("base64url"));
   if (expected.length !== actual.length || !timingSafeEqual(expected, actual)) return null;
   return { userId: row.user_id as string, groups, authenticatedAt: authenticatedAt ?? null };
 }

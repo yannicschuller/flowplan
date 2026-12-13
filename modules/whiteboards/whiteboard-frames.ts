@@ -9,7 +9,7 @@ type Frame = Pick<WhiteboardItem, "id" | "type" | "x" | "y" | "w" | "h" | "prese
 export const readingOrder = <T extends Pick<WhiteboardItem, "x" | "y">>(frames: T[]) =>
   [...frames].sort((a, b) => a.y - b.y || a.x - b.x);
 
-const placed = (f: Frame) => typeof f.slide === "number" && Number.isFinite(f.slide);
+const placed = (f: Frame) => Number.isFinite(f.slide);
 // Every frame in presentation order (hidden ones too, for the panel).
 export function frameSequence<T extends Frame>(items: T[]): T[] {
   const frames = items.filter((i) => i.type === "frame");

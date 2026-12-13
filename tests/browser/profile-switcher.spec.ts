@@ -23,10 +23,10 @@ async function setUp(page: Page, bridge: Bridge) {
       localStorage.setItem("flowplan-app-promo", "1");
     } catch {}
     const calls: Calls = { switcher: [], profiles: [] };
-    (window as unknown as { __calls: Calls }).__calls = calls;
+    Object.assign(window, { __calls: calls });
     if (bridge === "none") return;
-    (window as unknown as { ReactNativeWebView: unknown }).ReactNativeWebView = { postMessage: () => {} };
-    (window as unknown as { FlowplanApp: unknown }).FlowplanApp = {
+    Object.assign(window, { ReactNativeWebView: { postMessage: () => {} } });
+    const app = {
       platform: "ios",
       version: "1.4.0",
       refresh: () => {},
@@ -34,11 +34,16 @@ async function setUp(page: Page, bridge: Bridge) {
       backState: () => {},
       openSettings: () => {},
       openProfiles: (...args: unknown[]) => void calls.profiles.push(args),
-      ...(bridge === "switcher" ? { openProfileSwitcher: (...args: unknown[]) => void calls.switcher.push(args) } : {}),
+      ...(bridge === "switcher" && { openProfileSwitcher: (...args: unknown[]) => void calls.switcher.push(args) }),
     };
+    Object.assign(window, { FlowplanApp: app });
   }, bridge);
 }
-const calls = (page: Page) => page.evaluate(() => (window as unknown as { __calls: Calls }).__calls);
+const calls = (page: Page) => page.evaluate(() => {
+  const w: Window & { __calls?: Calls } = window;
+  if (w.__calls === undefined) throw new Error("Missing __calls");
+  return w.__calls;
+});
 
 // The sidebar: on phones the drawer behind "Navigation" in the bar.
 async function showSidebar(page: Page, phone: boolean) {

@@ -1,40 +1,46 @@
 // Logic nodes (docs/specs/workflows.md §6.3): If, Set values, Stop.
+import { z } from "zod";
 import { matches } from "@/modules/database-model/database-filters";
 import { isFormattedText } from "@/modules/shared/inline-markdown";
-import type { Field, Filter } from "@/modules/shared/types";
-import type { WorkflowCondition, WorkflowConditionGroup } from "../catalog";
+import type { Field, Filter, Row } from "@/modules/shared/types";
+import { conditionGroupSchema, durationMs, switchCaseSchema, type WorkflowCondition, type WorkflowConditionGroup } from "../catalog";
 import { conditionField } from "../legacy";
 import { isEmpty, renderCompare, renderText, renderValue, type RenderScope } from "../placeholders";
 import { compareNumberText, toNumber } from "../values";
-import { databaseFields, personValue, refId } from "./data";
+import { databaseFields, isNumericCell, isWorkflowText, personValue, refId } from "./data";
 import { dryRun, FAR, StepError, type NodeImpl, type NodeRun } from "./types";
 import { and, eq, isNull } from "drizzle-orm";
 import { id } from "@/modules/platform/db";
-import { orm } from "@/modules/platform/orm";
+import { orm, param } from "@/modules/platform/orm";
 import { workflowApprovalsTable } from "@/modules/platform/db-schema/workflow-approvals";
 import { isGuest, memberRole, pageRole } from "@/modules/workspaces/permissions";
 import { Temporal } from "@/modules/shared/date-values";
-import { durationMs } from "../catalog";
 import { lower, workflowLimits } from "@/modules/platform/limits";
 import { runnerIdentity } from "../runner";
 import { opsNotify } from "../ops-notify";
 
+const template = z.string();
 const DATE = /^\d{4}-\d{2}-\d{2}/;
-function inferredType(value: unknown): Field["type"] {
-  if (typeof value === "number") return "number";
-  if (typeof value === "boolean") return "checkbox";
+function inferredType(value: Row["cells"][string]): Field["type"] {
+  if (isNumericCell(value)) return "number";
+  if (value === true || value === false) return "checkbox";
   if (Array.isArray(value)) return "multiselect";
-  if (typeof value === "string" && DATE.test(value) && Number.isFinite(Date.parse(value))) return "date";
+  if (isWorkflowText(value) && DATE.test(value) && Number.isFinite(Date.parse(value))) return "date";
   return "text";
 }
-const cellOf = (value: unknown): unknown => {
+const cellOf = (value: ReturnType<typeof renderValue>): Row["cells"][string] => {
   if (Array.isArray(value)) return value.map(cellOf);
-  if (value && typeof value === "object") {
-    const o = value as { title?: unknown; name?: unknown; id?: unknown };
-    return typeof o.title === "string" ? o.title : typeof o.name === "string" ? o.name : typeof o.id === "string" ? o.id : JSON.stringify(value);
-  }
-  return value;
+  if (!z.util.isObject(value)) return value;
+  if (isWorkflowText(value.title)) return value.title;
+  if (isWorkflowText(value.name)) return value.name;
+  if (isWorkflowText(value.id)) return value.id;
+  return JSON.stringify(value);
 };
+
+function scopeRecord(scope: RenderScope, node: string) {
+  const output = scope.values[node];
+  return z.util.isObject(output) && z.util.isObject(output.record) ? output.record : undefined;
+}
 
 // Evaluates a condition group with the operators of the database filters
 // (modules/database-model/database-filters.ts): a condition on a property of a record before
@@ -47,30 +53,33 @@ export async function evaluateConditions(group: WorkflowConditionGroup, scope: R
   const now = new Date();
   const test = async (c: WorkflowCondition): Promise<boolean> => {
     const text = (v: string | undefined) => (v === undefined ? undefined : compareNumberText(c.op, renderCompare(v, scope)));
-    const filter = {
+    const filter: Filter & { kind: "condition" } = {
       kind: "condition",
       field: "x",
       op: c.op,
       value: text(c.value) ?? "",
-      ...(c.values ? { values: c.values.map((v) => renderCompare(v, scope)) } : {}),
-      ...(c.to !== undefined ? { to: text(c.to) } : {}),
-      ...(c.timeZone || ["in_relative", "not_in_relative"].includes(c.op) ? { timeZone: c.timeZone || timeZone } : {}),
-      ...(c.days !== undefined ? { days: c.days } : {}),
-    } as Filter & { kind: "condition" };
+      ...(!!c.values && { values: c.values.map((v) => renderCompare(v, scope)) }),
+      ...(c.to !== undefined && { to: text(c.to) }),
+      ...(!!(c.timeZone || ["in_relative", "not_in_relative"].includes(c.op)) && { timeZone: c.timeZone || timeZone }),
+      ...(c.days !== undefined && { days: c.days }),
+    };
     const target = conditionField(c.left);
-    const record = target ? (scope.values[target.node] as { record?: { fields?: Record<string, unknown>; database?: { id: string } } } | undefined)?.record : undefined;
+    const record = target ? scopeRecord(scope, target.node) : undefined;
+    const database = record?.database;
     // Sample data of a dry run has no real database behind it: compared as a value.
-    if (target && typeof record?.database?.id === "string") {
-      const dbFields = fieldCache.get(record.database.id) ?? (await databaseFields(record.database.id));
-      fieldCache.set(record.database.id, dbFields);
+    if (target && z.util.isObject(database) && isWorkflowText(database.id)) {
+      const dbFields = fieldCache.get(database.id) ?? (await databaseFields(database.id));
+      fieldCache.set(database.id, dbFields);
       const field = dbFields.find((f) => f.id === target.field);
       // A deleted property: no match, as in a view.
       if (!field) return false;
-      return matches({ x: record.fields?.[target.field] }, filter, { ...field, id: "x" }, now, isFormattedText(field, dbFields));
+      const fields = record?.fields;
+      const cell = z.util.isObject(fields) ? fields[target.field] : undefined;
+      return matches({ x: cell }, filter, { ...field, id: "x" }, now, isFormattedText(field, dbFields));
     }
     let value = cellOf(renderValue(c.left, scope));
     let type = inferredType(value);
-    if (typeof value === "string" && ["gt", "gte", "lt", "lte"].includes(c.op) && toNumber(value) !== null) {
+    if (isWorkflowText(value) && ["gt", "gte", "lt", "lte"].includes(c.op) && toNumber(value) !== null) {
       value = toNumber(value);
       type = "number";
     }
@@ -96,13 +105,14 @@ export async function evaluateConditions(group: WorkflowConditionGroup, scope: R
 }
 
 export const logicIf: NodeImpl = async (ctx: NodeRun) => {
-  const matched = await evaluateConditions(ctx.config.condition as WorkflowConditionGroup, ctx.scope, ctx.scope.timeZone);
+  const matched = await evaluateConditions(conditionGroupSchema.parse(ctx.config.condition), ctx.scope, ctx.scope.timeZone);
   return { port: matched ? "true" : "false", output: { matched } };
 };
 
+const setValues = z.array(z.object({ name: z.string(), value: z.string(), type: z.string().optional() }));
 export const logicSet: NodeImpl = async (ctx) => {
-  const out: Record<string, unknown> = {};
-  for (const v of (ctx.config.values as { name: string; value: string; type: string }[]) || []) {
+  const out: Record<string, ReturnType<typeof renderValue>> = {};
+  for (const v of setValues.parse(ctx.config.values || [])) {
     const raw = renderValue(v.value, ctx.scope);
     out[v.name] =
       v.type === "text"
@@ -110,7 +120,7 @@ export const logicSet: NodeImpl = async (ctx) => {
         : v.type === "number"
           ? toNumber(raw)
           : v.type === "boolean"
-            ? typeof raw === "boolean"
+            ? raw === true || raw === false
               ? raw
               : /^(true|1|ja|yes)$/i.test(String(raw ?? "").trim())
             : v.type === "date"
@@ -137,20 +147,25 @@ export const logicStop: NodeImpl = async (ctx) => ({
 
 // The first case whose condition holds; else "default" (§6.3).
 export const logicSwitch: NodeImpl = async (ctx) => {
-  const c = ctx.config as { value: string; cases: { id: string; label: string; op: WorkflowCondition["op"]; value: string }[] };
-  for (const kase of c.cases || []) {
-    const group: WorkflowConditionGroup = { kind: "group", join: "and", rules: [{ kind: "condition", left: c.value, op: kase.op, value: kase.value }] };
+  const cases = ctx.config.cases || [];
+  if (!Array.isArray(cases)) throw new TypeError("Invalid switch cases");
+  if (!cases.length) return { port: "default", output: { case: null } };
+  const left = template.parse(ctx.config.value);
+  for (const item of cases) {
+    const kase = switchCaseSchema.parse(item);
+    const group: WorkflowConditionGroup = { kind: "group", join: "and", rules: [{ kind: "condition", left, op: kase.op, value: kase.value }] };
     if (await evaluateConditions(group, ctx.scope, ctx.scope.timeZone)) return { port: `case:${kase.id}`, output: { case: kase.label || kase.value } };
   }
   return { port: "default", output: { case: null } };
 };
 
+const loopConfig = z.object({ list: template, limit: z.number().optional() });
 // The list a loop runs over, shortened to the limit (§6.3, §8.7).
 export const logicForeach: NodeImpl = async (ctx) => {
-  const c = ctx.config as { list: string; limit: number };
-  const raw = renderValue(c.list, ctx.scope);
+  const { list, limit } = loopConfig.parse(ctx.config);
+  const raw = renderValue(list, ctx.scope);
   const items = Array.isArray(raw) ? raw : isEmpty(raw) ? [] : [raw];
-  const max = lower((await workflowLimits()).foreachMax, c.limit);
+  const max = lower((await workflowLimits()).foreachMax, limit);
   if (items.length > max) {
     const warning = `Gekürzt auf ${max} Elemente (von ${items.length}).`;
     ctx.warn(warning);
@@ -170,11 +185,19 @@ const atTime = (date: Temporal.PlainDate, time: string, zone: string) => {
   const [h, m] = time.split(":").map(Number);
   return date.toPlainDateTime({ hour: h, minute: m }).toZonedDateTime(zone).epochMilliseconds;
 };
+const waitConfig = z.object({
+  mode: z.string(),
+  amount: z.number(),
+  unit: z.string(),
+  until: template.optional(),
+  time: z.string().optional(),
+  weekdays: z.boolean().optional(),
+});
 // Where a wait ends (§6.3, §8.7): durations of days count in the
 // workflow's time zone (a day is a calendar day across daylight saving),
 // minutes and hours in real time; "until" a date (at a time of day) or a
 // moment; "next" the next time of day, on working days if asked.
-export function waitTarget(c: { mode: string; amount: number; unit: string; until?: string; time?: string; weekdays?: boolean }, value: unknown, zone: string, now = Date.now()): number {
+export function waitTarget(c: z.infer<typeof waitConfig>, value: ReturnType<typeof renderValue>, zone: string, now = Date.now()): number {
   if (c.mode === "duration") {
     if (c.unit === "days") return zoned(now, zone).add({ days: c.amount }).epochMilliseconds;
     return now + durationMs(c);
@@ -189,7 +212,7 @@ export function waitTarget(c: { mode: string; amount: number; unit: string; unti
     }
     throw new StepError("Keine nächste Uhrzeit gefunden.", "validation");
   }
-  const text = typeof value === "string" ? value.trim() : value && typeof value === "object" && typeof (value as { date?: unknown }).date === "string" ? String((value as { date: string }).date) : "";
+  const text = isWorkflowText(value) ? value.trim() : z.util.isObject(value) && isWorkflowText(value.date) ? value.date : "";
   if (/^\d{4}-\d{2}-\d{2}$/.test(text)) return atTime(Temporal.PlainDate.from(text), c.time || "00:00", zone);
   if (/^\d{4}-\d{2}-\d{2}T/.test(text)) {
     let instant: Temporal.Instant;
@@ -205,18 +228,18 @@ export function waitTarget(c: { mode: string; amount: number; unit: string; unti
 }
 
 export const logicWait: NodeImpl = async (ctx) => {
-  const resumed = ctx.resume as { $wait?: boolean; until?: number } | undefined;
-  if (resumed?.$wait && typeof resumed.until === "number") {
+  const resumed = ctx.resume;
+  if (z.util.isObject(resumed) && resumed.$wait && isNumericCell(resumed.until)) {
     if (resumed.until > Date.now()) return { wait: resumed.until, state: resumed };
     return { port: "out", output: { waitedUntil: new Date(resumed.until).toISOString() } };
   }
-  const c = ctx.config as { mode: string; amount: number; unit: string; until: string; time?: string; weekdays: boolean };
+  const c = waitConfig.parse(ctx.config);
   const now = Date.now();
-  const until = waitTarget(c, c.mode === "until" ? renderValue(c.until, ctx.scope) : null, ctx.scope.timeZone, now);
+  const until = waitTarget(c, c.mode === "until" ? renderValue(c.until ?? "", ctx.scope) : null, ctx.scope.timeZone, now);
   const maxDays = (await workflowLimits()).maxWaitDays;
   if (until - now > maxDays * 86_400_000) throw new StepError(`Länger als ${maxDays} Tage warten geht nicht.`, "validation");
   // The target already passed: on at once. Dry runs do not wait.
-  if (until <= now || dryRun(ctx)) return { port: "out", output: { waitedUntil: new Date(Math.max(until, 0)).toISOString(), ...(dryRun(ctx) && until > now ? { skipped: true } : {}) } };
+  if (until <= now || dryRun(ctx)) return { port: "out", output: { waitedUntil: new Date(Math.max(until, 0)).toISOString(), ...(dryRun(ctx) && until > now && { skipped: true }) } };
   return { wait: until, state: { $wait: true, until } };
 };
 
@@ -224,14 +247,19 @@ export const logicWait: NodeImpl = async (ctx) => {
 // "field:<id>" of the triggering record or placeholders on people – of
 // them only full members (no guests) who may see the workflow page (§8.7).
 export async function approversOf(ctx: NodeRun, entries: string[]): Promise<string[]> {
-  const trigger = ctx.scope.values[ctx.run.triggerNodeId] as { record?: { fields?: Record<string, unknown>; createdBy?: { id: string } } } | undefined;
+  const record = scopeRecord(ctx.scope, ctx.run.triggerNodeId);
   const ids: string[] = [];
   for (const entry of entries) {
-    if (entry === "@runner") ctx.runner && ids.push(ctx.runner.id);
-    else if (entry === "@actor") ctx.actor && ids.push(ctx.actor.id);
-    else if (entry === "@creator") trigger?.record?.createdBy?.id && ids.push(trigger.record.createdBy.id);
-    else if (entry.startsWith("field:")) {
-      const v = trigger?.record?.fields?.[entry.slice(6)];
+    if (entry === "@runner") {
+      if (ctx.runner) ids.push(ctx.runner.id);
+    } else if (entry === "@actor") {
+      if (ctx.actor) ids.push(ctx.actor.id);
+    } else if (entry === "@creator") {
+      const creator = record?.createdBy;
+      if (z.util.isObject(creator) && isWorkflowText(creator.id) && creator.id) ids.push(creator.id);
+    } else if (entry.startsWith("field:")) {
+      const fields = record?.fields;
+      const v = z.util.isObject(fields) ? fields[entry.slice(6)] : undefined;
       for (const x of Array.isArray(v) ? v : [v]) {
         const uid = refId(x);
         if (uid) ids.push(uid);
@@ -275,11 +303,14 @@ export async function approvalResult(a: ApprovalRow, onTimeout: string, workspac
   };
 }
 
+const approvalRecipients = z.array(z.string());
+const approvalDeadline = z.object({ amount: z.number(), unit: z.string() });
 export const logicApproval: NodeImpl = async (ctx) => {
-  const c = ctx.config as { approvers: string[]; message: string; deadline?: { amount: number; unit: string }; onTimeout: string };
-  const resumed = ctx.resume as { $wait?: boolean; approvalId?: string } | undefined;
-  if (resumed?.$wait && resumed.approvalId) {
-    let a = await approvalRow(resumed.approvalId);
+  const c = ctx.config;
+  const resumed = ctx.resume;
+  if (z.util.isObject(resumed) && resumed.$wait && resumed.approvalId) {
+    const approvalId = param(resumed.approvalId);
+    let a = isWorkflowText(approvalId) ? await approvalRow(approvalId) : undefined;
     if (!a) throw new StepError("Die Freigabe gibt es nicht mehr.", "validation");
     if (!a.decision && a.expires_at && a.expires_at <= Date.now()) {
       // The deadline passed: "timeout" – unless someone decided first.
@@ -292,19 +323,20 @@ export const logicApproval: NodeImpl = async (ctx) => {
     }
     if (!a.decision) return { wait: a.expires_at ?? FAR, state: resumed };
     if (a.decision === "cancelled") throw new StepError("Die Freigabe wurde abgebrochen.", "validation");
-    return await approvalResult(a, c.onTimeout, ctx.run.workspaceId);
+    return await approvalResult(a, c.onTimeout === "rejected" ? "rejected" : "timeout", ctx.run.workspaceId);
   }
   // Dry runs assume a decision (§10.3).
   if (dryRun(ctx)) {
     const assumed = ctx.options?.approval === "rejected" ? "rejected" : "approved";
     return { port: assumed, output: { decision: assumed, assumed: true, decidedBy: null, comment: "", decidedAt: new Date().toISOString() } };
   }
-  const approvers = await approversOf(ctx, c.approvers || []);
+  const approvers = await approversOf(ctx, approvalRecipients.parse(c.approvers || []));
   if (!approvers.length) throw new StepError("Keine gültige freigebende Person.", "validation");
   if (!ctx.stepId || !ctx.workflowPage) throw new StepError("Freigaben laufen nicht im Sofortteil.", "validation");
-  const message = renderText(c.message || "", ctx.scope).trim().slice(0, 2000);
+  const message = renderText(template.parse(c.message || ""), ctx.scope).trim().slice(0, 2000);
   const maxDays = (await workflowLimits()).maxWaitDays;
-  const expires = c.deadline ? Date.now() + Math.min(durationMs(c.deadline), maxDays * 86_400_000) : null;
+  const deadline = c.deadline ? approvalDeadline.parse(c.deadline) : null;
+  const expires = deadline ? Date.now() + Math.min(durationMs(deadline), maxDays * 86_400_000) : null;
   // A retried step asks again (its earlier approval was cancelled with the failure).
   const t = workflowApprovalsTable;
   const [existing] = await orm.select({ id: t.id }).from(t).where(eq(t.step_id, ctx.stepId)).limit(1);

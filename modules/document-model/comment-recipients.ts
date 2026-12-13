@@ -11,6 +11,7 @@
 // page and record comments: "@Name" in the text, commentTextMentions). The
 // author, disabled accounts, anyone who may not read the page or the
 // record and whoever hides comments (#794, mayHearComment) are left out.
+import { z } from "zod";
 import { and, eq, isNotNull, sql } from "drizzle-orm";
 import { one } from "@/modules/platform/db";
 import { orm } from "@/modules/platform/orm";
@@ -25,7 +26,7 @@ import { rowsTable } from "@/modules/platform/db-schema/rows";
 import { usersTable } from "@/modules/platform/db-schema/users";
 import { isGuest, pageRole } from "@/modules/workspaces/permissions";
 import { hiddenRowIds } from "@/modules/record-access/row-access";
-import type { Field, Identity, Page } from "@/modules/shared/types";
+import type { Field, Identity, Page, Row } from "@/modules/shared/types";
 import { filterAsync } from "@/modules/shared/each-async";
 import { hidesModule } from "@/modules/feature-modules/user-feature-modules";
 
@@ -51,17 +52,21 @@ export async function mayHearComment(userId: string, page: Page, rowId: string |
   return !(await hidesModule(userId, "comments")) && (await mayHear(userId, page, rowId));
 }
 
+const personId = z.string().min(1);
 async function recordPeople(page: Page, rowId: string) {
   const r = rowsTable,
     d = databasesTable;
   const [row] = await orm.select({ cells: r.cells, created_by: r.created_by }).from(r).where(and(eq(r.id, rowId), eq(r.page_id, page.id))).limit(1);
   if (!row) return [];
-  const fields = JSON.parse((await orm.select({ fields: d.fields }).from(d).where(eq(d.page_id, page.id)).limit(1))[0]?.fields || "[]") as Field[];
-  const cells = JSON.parse(row.cells || "{}") as Record<string, unknown>;
+  const fields: Field[] = JSON.parse((await orm.select({ fields: d.fields }).from(d).where(eq(d.page_id, page.id)).limit(1))[0]?.fields || "[]");
+  const cells: Row["cells"] = JSON.parse(row.cells || "{}");
   const people: string[] = row.created_by ? [row.created_by] : [];
   for (const f of fields)
     if (f.type === "person")
-      for (const value of [cells[f.id]].flat()) if (typeof value === "string" && value) people.push(value);
+      for (const value of [cells[f.id]].flat()) {
+        const id = personId.safeParse(value);
+        if (id.success) people.push(id.data);
+      }
   return people;
 }
 

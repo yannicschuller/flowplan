@@ -8,6 +8,7 @@
 // names the repository, which properties match which parts of an issue and
 // the direction (both ways, or only one). The sync acts as the person who
 // set up the connection (connector) while they still may.
+import { errorMessage } from "@/modules/platform/error-message";
 import { randomBytes } from "node:crypto";
 import { z } from "zod";
 import { and, asc, count, eq, getTableColumns, isNull, ne, sql, type SQL } from "drizzle-orm";
@@ -46,7 +47,9 @@ const C = issueConnectionsTable,
   L = issueLinksTable,
   CL = issueCommentLinksTable,
   Q = issueSyncQueueTable;
-export const firstConnection = async (where: SQL | undefined) => (await orm.select().from(C).where(where).limit(1))[0] as ConnectionRow | undefined;
+const connectionColumns = { ...getTableColumns(C), provider: sql<IssueProvider>`${C.provider}` };
+export const firstConnection = async (where: SQL | undefined): Promise<ConnectionRow | undefined> =>
+  (await orm.select(connectionColumns).from(C).where(where).limit(1))[0];
 export const mapOf = async (pageId: string) => (await orm.select().from(M).where(eq(M.page_id, pageId)).limit(1))[0];
 const deleteMappingData = async (pageId: string) => {
   await orm.delete(L).where(eq(L.page_id, pageId));
@@ -72,7 +75,7 @@ export async function saveConnectionState(connectionId: string, patch: Connectio
 }
 export const parse = <T>(raw: string | null | undefined, fallback: T): T => {
   try {
-    return raw ? (JSON.parse(raw) as T) : fallback;
+    return raw ? JSON.parse(raw) : fallback;
   } catch {
     return fallback;
   }
@@ -99,7 +102,7 @@ export async function connector(connection: ConnectionRow): Promise<Identity | n
   // Raw: read as a User (every column of users).
   const user = await one<User>("SELECT * FROM users WHERE id=? AND disabled=0", connection.created_by);
   if (!user) return null;
-  const who = { ...user, groups: [], isAdmin: false } as Identity;
+  const who: Identity = { ...user, groups: [], isAdmin: false };
   const role = await memberRole(who, connection.workspace_id);
   if (!role || await isGuest(who, connection.workspace_id)) return null;
   if (role !== "owner" && !parse<ConnectionState>(connection.state, {}).admin) return null;
@@ -133,7 +136,7 @@ export function clientFor(connection: Pick<ConnectionRow, "id" | "provider" | "b
     repo,
   };
 }
-async function saveConnection(user: Identity, workspaceId: string, raw: unknown) {
+async function saveConnection(user: Identity, workspaceId: string, raw: z.core.$loose["in"]) {
   await requireConnectionManager(user, workspaceId);
   const input = connectionInput.parse(raw);
   const endpoint = issueEndpoint(input.provider, input.baseUrl);
@@ -147,7 +150,7 @@ async function saveConnection(user: Identity, workspaceId: string, raw: unknown)
       throw new HttpError(400, "Für einen anderen Server bitte das Token erneut eingeben.");
     const token = input.token ? sealSecret(input.token, tokenAad(row.id)) : row.token;
     // A new token makes the person saving it the one the sync acts as.
-    const state = { ...parse<ConnectionState>(row.state, {}), error: null, ...(input.token ? { admin: user.isAdmin } : {}) };
+    const state = { ...parse<ConnectionState>(row.state, {}), error: null, ...(!!input.token && { admin: user.isAdmin }) };
     await orm
       .update(C)
       .set({
@@ -187,7 +190,7 @@ async function saveConnection(user: Identity, workspaceId: string, raw: unknown)
 }
 
 // "Test": one API call with the entered (or stored) token.
-export async function testIssueConnection(user: Identity, raw: unknown) {
+export async function testIssueConnection(user: Identity, raw: z.core.$loose["in"]) {
   const input = connectionInput.extend({ workspaceId: z.string().uuid() }).parse(raw);
   await requireConnectionManager(user, input.workspaceId);
   const endpoint = issueEndpoint(input.provider, input.baseUrl);
@@ -210,11 +213,11 @@ export async function testIssueConnection(user: Identity, raw: unknown) {
 // The issue sync connections in the person's workspaces – full members
 // only, never guests.
 async function memberConnections(user: Identity) {
-  const rows = (await orm
-    .select(getTableColumns(C))
+  const rows = await orm
+    .select(connectionColumns)
     .from(C)
     .innerJoin(membersTable, and(eq(membersTable.workspace_id, C.workspace_id), eq(membersTable.user_id, user.id)))
-    .orderBy(asc(C.created_at))) as ConnectionRow[];
+    .orderBy(asc(C.created_at));
   const kept: ConnectionRow[] = [];
   for (const row of rows) if (!(await isGuest(user, row.workspace_id))) kept.push(row);
   return kept;
@@ -247,7 +250,7 @@ export async function issueReadCredentials(user: Identity, provider: IssueProvid
       client = clientFor(row, repo);
     } catch (error) {
       // The server is no longer allowed, or the key of the token is missing.
-      console.warn(`Issue sync connection ${row.id} skipped for a link preview: ${(error as Error).message}`);
+      console.warn(`Issue sync connection ${row.id} skipped for a link preview: ${errorMessage(error) || "Unknown error"}`);
       continue;
     }
     found.push({ connectionId: row.id, endpoint: client.endpoint, headers: authHeaders(client) });
@@ -257,7 +260,7 @@ export async function issueReadCredentials(user: Identity, provider: IssueProvid
 
 /* ---------- Mapping ---------- */
 
-const fieldTypes: Record<string, string[]> = {
+const fieldTypes = {
   title: ["text", "url", "email", "phone"],
   body: ["text"],
   status: ["select"],
@@ -293,7 +296,7 @@ export function checkConfig(fields: Field[], config: IssueSyncConfig) {
 export const databaseFields = async (pageId: string) =>
   parse<Field[]>((await orm.select({ fields: databasesTable.fields }).from(databasesTable).where(eq(databasesTable.page_id, pageId)).limit(1))[0]?.fields, []);
 
-async function saveMapping(user: Identity, raw: unknown) {
+async function saveMapping(user: Identity, raw: z.core.$loose["in"]) {
   const input = z.object({ pageId: z.string().uuid(), connectionId: z.string().uuid(), repo: z.string().max(300).optional(), config: z.unknown() }).parse(raw);
   const page = await requirePage(user, input.pageId, true);
   if (page.kind !== "database") throw new HttpError(400, "Keine Datenbank.");
@@ -325,7 +328,7 @@ async function saveMapping(user: Identity, raw: unknown) {
         repo: sql`excluded.repo`,
         config: sql`excluded.config`,
         created_by: sql`excluded.created_by`,
-        ...(fresh ? { state: sql`excluded.state`, created_at: sql`excluded.created_at` } : {}),
+        ...(fresh && { state: sql`excluded.state`, created_at: sql`excluded.created_at` }),
       },
     });
   await audit(user.id, "issueSync.map", page.id, `${connection.provider}:${repo} ${config.direction}`);
@@ -333,7 +336,7 @@ async function saveMapping(user: Identity, raw: unknown) {
 }
 
 // issueSync.connect, .disconnect, .map, .unmap (modules/api/api.ts).
-export async function issueSyncCommand(user: Identity, action: string, b: Record<string, unknown>) {
+export async function issueSyncCommand(user: Identity, action: string, b: z.core.$loose["in"]) {
   if (user.apiScope === "read") throw new HttpError(403, "Dieses API-Token darf nur lesen.");
   if (action === "issueSync.connect") return await saveConnection(user, z.string().uuid().parse(b.workspaceId), b);
   if (action === "issueSync.disconnect") {
@@ -366,7 +369,7 @@ async function dropMapping(pageId: string) {
 const hookUrl = (token: string) => `${appUrl().replace(/\/$/, "")}/api/issue-sync/hook/${token}`;
 export async function issueSyncOverview(user: Identity, workspaceId: string) {
   if (!(await mayManage(user, workspaceId))) return { available: false as const };
-  const connections = (await orm.select().from(C).where(eq(C.workspace_id, workspaceId)).orderBy(asc(C.created_at))) as ConnectionRow[];
+  const connections = await orm.select(connectionColumns).from(C).where(eq(C.workspace_id, workspaceId)).orderBy(asc(C.created_at));
   return {
     available: true as const,
     allowedHosts: issueSyncHosts(),
@@ -376,7 +379,7 @@ export async function issueSyncOverview(user: Identity, workspaceId: string) {
         secret = openSecret(c.hook_secret, hookAad(c.id));
       } catch (error) {
         // The key is missing: the settings show no secret.
-        console.warn(`Issue sync connection ${c.id}: webhook secret unreadable: ${(error as Error).message}`);
+        console.warn(`Issue sync connection ${c.id}: webhook secret unreadable: ${errorMessage(error) || "Unknown error"}`);
       }
       const state = parse<ConnectionState>(c.state, {});
       return {
@@ -419,15 +422,15 @@ export async function issueSyncDatabase(user: Identity, pageId: string) {
     manage,
     connections: manage
       ? (await orm
-          .select({ id: C.id, provider: C.provider, base_url: C.base_url, repo: C.repo })
+          .select({ id: C.id, provider: connectionColumns.provider, base_url: C.base_url, repo: C.repo })
           .from(C)
           .where(eq(C.workspace_id, page.workspace_id))
-          .orderBy(asc(C.created_at))).map((c) => ({ id: c.id, provider: c.provider as IssueProvider, baseUrl: c.base_url, repo: c.repo }))
+          .orderBy(asc(C.created_at))).map((c) => ({ id: c.id, provider: c.provider, baseUrl: c.base_url, repo: c.repo }))
       : [],
     map: map
       ? {
           connectionId: manage ? map.connection_id : "",
-          provider: ((await orm.select({ provider: C.provider }).from(C).where(eq(C.id, map.connection_id)).limit(1))[0]?.provider || "github") as IssueProvider,
+          provider: (await orm.select({ provider: connectionColumns.provider }).from(C).where(eq(C.id, map.connection_id)).limit(1))[0]?.provider || "github",
           repo: map.repo,
           config: mapConfig(map),
           state: parse<MapState>(map.state, {}),
@@ -441,11 +444,11 @@ export async function issueLinkOf(user: Identity, pageId: string, rowId: string)
   await requirePage(user, pageId);
   await requireRow(user, pageId, rowId);
   const [link] = await orm
-    .select({ provider: L.provider, number: L.number, url: L.url })
+    .select({ provider: sql<IssueProvider>`${L.provider}`, number: L.number, url: L.url })
     .from(L)
     .where(and(eq(L.row_id, rowId), eq(L.page_id, pageId)))
     .limit(1);
-  const provider = link?.provider as IssueProvider;
+  const provider = link?.provider;
   return link ? { provider, label: `${providerName[provider]} #${link.number}`, number: link.number, url: link.url } : null;
 }
 

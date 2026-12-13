@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { createdResult } from "../helpers/created-result";
 
 // #249: a task ticked off and then reworded in the editor stays in
 // "An diesem Tag erledigt" below the journal day – with its new text. The
@@ -21,17 +22,17 @@ test("a done task reworded in the editor stays under “An diesem Tag erledigt�
   page.on("pageerror", (e) => errors.push(e.message));
   await page.request.post("/api/auth/demo", { headers: { origin } });
   const boot = await (await page.request.get("/api/bootstrap")).json();
-  const command = async (data: Record<string, unknown>) => {
+  const command = async <Input extends { action: string }>(data: Input) => {
     const response = await page.request.post("/api/command", { headers: { origin }, data });
     expect(response.ok(), await response.text()).toBe(true);
     return response.json();
   };
   const where = { workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id };
   const stamp = `${info.project.name} ${Date.now()}`;
-  const journal = (await command({ action: "page.create", ...where, title: `Journal ${stamp}`, kind: "journal" })).id as string;
+  const journal = createdResult(await command({ action: "page.create", ...where, title: `Journal ${stamp}`, kind: "journal" })).id;
   const { dayId } = await command({ action: "journal.roll", workspaceId: boot.workspace.id, pageId: journal, date: localDay() });
   // A task in another page, ticked off in the editor.
-  const doc = (await command({ action: "page.create", ...where, title: `Projekt ${stamp}`, kind: "document" })).id as string;
+  const doc = createdResult(await command({ action: "page.create", ...where, title: `Projekt ${stamp}`, kind: "document" })).id;
   await open(page, doc);
   const editor = page.getByLabel("Dokumentinhalt", { exact: true });
   await editor.click();

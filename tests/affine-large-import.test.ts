@@ -81,7 +81,7 @@ test("a background job answers with its progress, result or error – only to th
   const account = async (name: string) => {
     const uid = id();
     await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${name}@example.test`);
-    return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" } as Identity;
+    return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" } satisfies Identity;
   };
   const owner = await account("job-owner");
   const other = await account("job-other");
@@ -106,7 +106,7 @@ test("a background job answers with its progress, result or error – only to th
   await new Promise((resolve) => setTimeout(resolve, 10));
   const failed = await jobOutcome(owner, failing);
   assert.equal(failed?.status, "failed");
-  assert.equal(((failed as { error: Error }).error as Error).message, "Die AFFiNE-Datei kann nicht gelesen werden.");
+  assert.equal(((failed as { error: Error }).error).message, "Die AFFiNE-Datei kann nicht gelesen werden.");
   assert.equal(await jobOutcome(owner, id()), null, "unknown (e.g. after a restart)");
 });
 

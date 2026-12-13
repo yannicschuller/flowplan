@@ -88,8 +88,9 @@ export async function meetingAccess(user: Identity, m: MeetingRow): Promise<Acce
   if (!attendee && !moderator) return null;
   return { organizer: m.organizer_id === user.id, moderator, attendee };
 }
-export async function requireMeeting(user: Identity, meetingId: unknown, moderate = false) {
-  const id = z.uuid().parse(meetingId);
+const meetingIdInput = z.uuid();
+export async function requireMeeting(user: Identity, meetingId: Parameters<typeof meetingIdInput.parse>[0], moderate = false) {
+  const id = meetingIdInput.parse(meetingId);
   const m = await meetingRow(id);
   const access = m ? await meetingAccess(user, m) : null;
   if (!m || !access) return fail(404, TEXTS.notFound);

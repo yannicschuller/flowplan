@@ -5,12 +5,14 @@
 // and dry runs, who sees run contents, the runner losing rights, the trash,
 // limits, schedules, and that nothing happens (≤ 1 index lookup per event)
 // while no workflow is active. On SQLite and PostgreSQL.
+import { z } from "zod";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Field, Identity } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-workflows-"));
 const { id, run, one, all, transaction } = await import("../modules/platform/db");
@@ -40,10 +42,23 @@ await run("INSERT INTO members VALUES(?,?,?)", wid, editor.id, "editor");
 await run("INSERT INTO members VALUES(?,?,?)", wid, viewer.id, "viewer");
 await run("INSERT INTO members VALUES(?,?,?)", wid, guest.id, "viewer");
 await run("INSERT INTO workspace_guests(workspace_id,user_id) VALUES(?,?)", wid, guest.id);
-const act = async (body: Record<string, unknown>, who = owner): Promise<any> => await command(who, body);
-const get = async (path: string, who = owner) => {
+const act = async <Input extends { action: string }>(body: Input, who = owner): Promise<any> => await command(who, body);
+const stateSchema = z.object({
+  status: z.string(), canEdit: z.boolean(),
+  draft: z.object({ issues: z.array(z.object({ code: z.string(), level: z.string() })), graph: z.object({ nodes: z.array(z.unknown()) }) }).nullable(),
+});
+const detailSchema = z.object({
+  status: z.string(), contentsVisible: z.boolean(), runner: z.object({ id: z.string() }).nullish(),
+  timeline: z.array(z.object({ nodeId: z.string(), output: z.unknown() })),
+});
+function checked<T, S extends z.ZodType>(value: T, schema: S): asserts value is T & z.input<S> {
+  assert.ok(schema.safeParse(value).success);
+}
+const get = async <S extends z.ZodType>(path: string, schema: S, who = owner) => {
   const url = new URL(`http://x/api/${path}`);
-  return (await withReadMemo(async () => await workflowGet(who, url.pathname.slice(5).split("/"), url))) as any;
+  const result = await withReadMemo(async () => await workflowGet(who, url.pathname.slice(5).split("/"), url));
+  checked(result, schema);
+  return result;
 };
 
 const fields: Field[] = [
@@ -54,21 +69,21 @@ const fields: Field[] = [
   { id: "owner", name: "Owner", type: "person" },
   { id: "n", name: "Count", type: "number" },
 ];
-const dbId = (await act({ action: "page.create", workspaceId: wid, spaceId: space, kind: "database", title: "Tickets" })).id as string;
+const dbId = createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: space, kind: "database", title: "Tickets" })).id;
 await act({ action: "database.update", pageId: dbId, version: (await database(dbId)).version, fields, views: (await database(dbId)).views });
 const cells = async (rid: string) => JSON.parse((await one<{ cells: string }>("SELECT cells FROM rows WHERE id=?", rid))!.cells);
 const version = async (rid: string) => (await one<{ version: number }>("SELECT version FROM rows WHERE id=?", rid))!.version;
-const update = async (rid: string, patch: Record<string, unknown>, who = owner) => await act({ action: "row.update", pageId: dbId, rowId: rid, version: await version(rid), cells: patch }, who);
+const update = async (rid: string, patch: Record<string, z.JSONType>, who = owner) => await act({ action: "row.update", pageId: dbId, rowId: rid, version: await version(rid), cells: patch }, who);
 
 let seq = 0;
 const nid = () => `n_t${String(++seq).padStart(5, "0")}`;
-const node = (type: string, config: Record<string, unknown>, label?: string) => ({ id: nid(), type, typeVersion: 1, label: label || `${type.split(".").pop()} ${seq}`, note: "", position: { x: seq * 10, y: 0 }, disabled: false, config });
-const chain = (...nodes: ReturnType<typeof node>[]) => ({
+const node = (type: string, config: Record<string, z.JSONType>, label?: string) => ({ id: nid(), type, typeVersion: 1, label: label || `${type.split(".").pop()} ${seq}`, note: "", position: { x: seq * 10, y: 0 }, disabled: false, config });
+const chain = (...nodes: (ReturnType<typeof node> & { port?: string })[]) => ({
   nodes,
-  edges: nodes.slice(1).map((n, i) => ({ id: `e_${i + 1}`, from: { node: nodes[i].id, port: (nodes[i] as { port?: string }).port || "out" }, to: { node: n.id, port: "in" } })),
+  edges: nodes.slice(1).map((n, i) => ({ id: `e_${i + 1}`, from: { node: nodes[i].id, port: nodes[i].port || "out" }, to: { node: n.id, port: "in" } })),
 });
-async function workflow(title: string, graph: Record<string, unknown>, who = owner, activate = true) {
-  const pageId = (await act({ action: "page.create", workspaceId: wid, spaceId: space, kind: "workflow", title }, who)).id as string;
+async function workflow(title: string, graph: Record<string, z.JSONType>, who = owner, activate = true) {
+  const pageId = createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: space, kind: "workflow", title }, who)).id;
   const saved = await act({ action: "workflow.draft", pageId, graph }, who);
   if (activate) {
     const result = await act({ action: "workflow.activate", pageId }, who);
@@ -82,16 +97,16 @@ test("the page kind: created with a workflow and a draft; guests get 404, reader
   const { pageId } = await workflow("Empty", { nodes: [], edges: [] }, owner, false);
   assert.equal((await one<{ kind: string; icon: string }>("SELECT kind,icon FROM pages WHERE id=?", pageId))!.kind, "workflow");
   assert.equal((await one<{ status: string }>("SELECT status FROM workflows WHERE page_id=?", pageId))!.status, "draft");
-  const state = await get(`workflows/${pageId}`);
+  const state = await get(`workflows/${pageId}`, stateSchema);
   assert.equal(state.status, "draft");
   assert.equal(state.canEdit, true);
-  assert.ok(state.draft.issues.some((i: { code: string }) => i.code === "no_trigger"));
-  const read = await get(`workflows/${pageId}`, viewer);
+  assert.ok(state.draft!.issues.some((i: { code: string }) => i.code === "no_trigger"));
+  const read = await get(`workflows/${pageId}`, stateSchema, viewer);
   assert.equal(read.canEdit, false);
   assert.equal(read.draft, null);
   // Guests: not even with a grant.
-  await run("INSERT INTO grants(resource_id,user_id,role) VALUES(?,?,?)", pageId, guest.id, "editor").catch(() => {});
-  await assert.rejects(get(`workflows/${pageId}`, guest), /nicht gefunden/);
+  await run("INSERT INTO grants(resource_id,user_id,role) VALUES(?,?,?)", pageId, guest.id, "editor");
+  await assert.rejects(get(`workflows/${pageId}`, stateSchema, guest), /nicht gefunden/);
   await assert.rejects(act({ action: "workflow.draft", pageId, graph: { nodes: [], edges: [] } }, viewer), /Keine Berechtigung/);
   await assert.rejects(act({ action: "page.create", workspaceId: wid, spaceId: space, kind: "workflow", title: "x" }, guest));
   // Activating a graph with errors does nothing and says why.
@@ -99,11 +114,11 @@ test("the page kind: created with a workflow and a draft; guests get 404, reader
   assert.equal(refused.ok, false);
   assert.equal((await one<{ status: string }>("SELECT status FROM workflows WHERE page_id=?", pageId))!.status, "draft");
   // The catalogue.
-  assert.ok((await get("workflows/catalog")).nodes.length >= 25);
+  assert.ok((await get("workflows/catalog", z.object({ nodes: z.array(z.unknown()) }))).nodes.length >= 25);
 });
 
 test("the issue's example: a new sub-page is linked on the overview, never twice", async () => {
-  const overview = (await act({ action: "page.create", workspaceId: wid, spaceId: space, title: "Docker Compose Sammlung" })).id as string;
+  const overview = createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: space, title: "Docker Compose Sammlung" })).id;
   const trigger = node("trigger.page.created", { scope: { kind: "below", pageId: overview, depth: "children" }, kinds: ["document"] }, "Neue Compose-Seite");
   const append = node(
     "action.page.append",
@@ -111,7 +126,7 @@ test("the issue's example: a new sub-page is linked on the overview, never twice
     "Auf Übersicht eintragen",
   );
   const { pageId } = await workflow("Compose verlinken", chain(trigger, append));
-  const child = (await act({ action: "page.create", workspaceId: wid, spaceId: space, parentId: overview, title: "Traefik" }, editor)).id as string;
+  const child = createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: space, parentId: overview, title: "Traefik" }, editor)).id;
   // Another page elsewhere does not count.
   await act({ action: "page.create", workspaceId: wid, spaceId: space, title: "Elsewhere" });
   await drainWorkflows();
@@ -122,22 +137,27 @@ test("the issue's example: a new sub-page is linked on the overview, never twice
   // The value stays text: no markup from a value.
   assert.match(html, /&lt;b&gt;neu&lt;\/b&gt;/);
   // A second event for the same page appends nothing (“not twice”).
-  const detail = await get(`workflow-runs/${runs[0].id}`);
+  const detail = await get(`workflow-runs/${runs[0].id}`, detailSchema);
   assert.equal(detail.contentsVisible, true);
   const appendStep = detail.timeline.find((s: { nodeId: string }) => s.nodeId === append.id);
+  assert.ok(appendStep);
+  checked(appendStep.output, z.object({ appended: z.number() }));
   assert.equal(appendStep.output.appended, 1);
   await act({ action: "workflow.test", pageId, mode: "test", data: { kind: "page", pageId: child } }, owner);
   await drainWorkflows();
   const again = (await runsOf(pageId)).at(-1)!;
   assert.equal(again.mode, "test");
-  const second = await get(`workflow-runs/${again.id}`);
-  assert.equal(second.timeline.find((s: { nodeId: string }) => s.nodeId === append.id).output.appended, 0);
+  const second = await get(`workflow-runs/${again.id}`, detailSchema);
+  const repeated = second.timeline.find((s) => s.nodeId === append.id);
+  assert.ok(repeated);
+  checked(repeated.output, z.object({ appended: z.number() }));
+  assert.equal(repeated.output.appended, 0);
   assert.equal(((await one<{ html: string }>("SELECT html FROM documents WHERE page_id=?", overview))!.html.match(/#page=/g) || []).length, 1);
   // Others see the run, not its contents (§9.3).
-  const asEditor = await get(`workflow-runs/${runs[0].id}`, editor);
+  const asEditor = await get(`workflow-runs/${runs[0].id}`, detailSchema, editor);
   assert.equal(asEditor.contentsVisible, false);
   assert.ok(asEditor.timeline.every((s: { output: unknown }) => s.output === null));
-  assert.equal((await get(`workflows/${pageId}/runs`, viewer)).runs.length, 2);
+  assert.equal((await get(`workflows/${pageId}/runs`, z.object({ runs: z.array(z.unknown()) }), viewer)).runs.length, 2);
   await act({ action: "workflow.pause", pageId });
 });
 
@@ -178,8 +198,8 @@ test("a database rule opened in the canvas replaces the rule when activated – 
   const page = await one<{ title: string; parent_id: string | null; space_id: string }>("SELECT title,parent_id,space_id FROM pages WHERE id=?", created.id);
   assert.equal(page!.title, "Closed date (Workflow)");
   assert.equal(page!.space_id, space);
-  const state = await get(`workflows/${created.id}`);
-  assert.deepEqual(state.draft.issues.filter((i: { level: string }) => i.level === "error"), []);
+  const state = await get(`workflows/${created.id}`, stateSchema);
+  assert.deepEqual(state.draft!.issues.filter((i: { level: string }) => i.level === "error"), []);
   // Before activation the rule still runs.
   const a = (await act({ action: "row.create", pageId: dbId, cells: { title: "A", status: "Open" } })).id;
   await update(a, { status: "Done" });
@@ -230,7 +250,7 @@ test("pause holds open runs, activating continues them on their version; cancell
   assert.equal((await runsOf(pageId)).at(-1)!.status, "cancelled");
   assert.ok(!(await one("SELECT 1 FROM rows WHERE page_id=? AND cells LIKE '%Cancelled%'", dbId)));
   // Versions: two activated ones.
-  assert.equal((await get(`workflows/${pageId}/versions`)).versions.length, 2);
+  assert.equal((await get(`workflows/${pageId}/versions`, z.object({ versions: z.array(z.unknown()) }))).versions.length, 2);
 });
 
 test("the person it runs as loses edit rights: the workflow pauses with the reason", async () => {
@@ -241,7 +261,8 @@ test("the person it runs as loses edit rights: the workflow pauses with the reas
   await drainWorkflows();
   const [first] = await runsOf(pageId);
   assert.equal(first.status, "succeeded");
-  const out = (await get(`workflow-runs/${first.id}`, editor)).timeline.find((s: { nodeId: string }) => s.nodeId === find.id).output;
+  const out = (await get(`workflow-runs/${first.id}`, detailSchema, editor)).timeline.find((s: { nodeId: string }) => s.nodeId === find.id)!.output;
+  checked(out, z.object({ count: z.number() }));
   assert.ok(out.count >= 1);
   await run("UPDATE members SET role='viewer' WHERE workspace_id=? AND user_id=?", wid, editor.id);
   await act({ action: "row.create", pageId: dbId, cells: { title: "Two" } });
@@ -261,14 +282,17 @@ test("test and dry runs run the draft as the tester; dry runs change nothing", a
   const dry = await act({ action: "workflow.test", pageId, mode: "dry", data: { kind: "record", rowId: rid } }, editor);
   assert.equal(dry.ok, true);
   await drainWorkflows();
-  const detail = await get(`workflow-runs/${dry.runId}`, editor);
+  const detail = await get(`workflow-runs/${dry.runId}`, detailSchema, editor);
   assert.equal(detail.status, "succeeded");
-  assert.equal(detail.runner.id, editor.id);
-  assert.deepEqual(detail.timeline.find((s: { nodeId: string }) => s.nodeId === create.id).output.wouldCreate.cells, { title: "From test", owner: editor.id });
+  assert.equal(detail.runner!.id, editor.id);
+  const creation = detail.timeline.find((s) => s.nodeId === create.id);
+  assert.ok(creation);
+  checked(creation.output, z.object({ wouldCreate: z.object({ cells: z.unknown() }) }));
+  assert.deepEqual(creation.output.wouldCreate.cells, { title: "From test", owner: editor.id });
   assert.ok(!(await one("SELECT 1 FROM rows WHERE page_id=? AND cells LIKE '%From test%'", dbId)));
   const real = await act({ action: "workflow.test", pageId, mode: "test", data: { kind: "sample" } }, editor);
   await drainWorkflows();
-  assert.equal((await get(`workflow-runs/${real.runId}`, editor)).status, "succeeded");
+  assert.equal((await get(`workflow-runs/${real.runId}`, detailSchema, editor)).status, "succeeded");
   const made = await one<{ created_by: string; cells: string }>("SELECT created_by,cells FROM rows WHERE page_id=? AND cells LIKE '%From test%'", dbId);
   assert.equal(made!.created_by, editor.id);
   // A person who may not see the record cannot test with it.
@@ -308,9 +332,9 @@ test("trash pauses, restore stays paused; locked pages keep the draft", async ()
   await act({ action: "workflow.pause", pageId });
   // A duplicate copies the draft, never active.
   await act({ action: "page.update", pageId, patch: { locked: false } });
-  const copy = (await act({ action: "page.duplicate", pageId })).id as string;
+  const copy = createdResult(await act({ action: "page.duplicate", pageId })).id;
   assert.equal((await one<{ status: string }>("SELECT status FROM workflows WHERE page_id=?", copy))?.status, "draft");
-  assert.equal((await get(`workflows/${copy}`)).draft.graph.nodes.length, 2);
+  assert.equal((await get(`workflows/${copy}`, stateSchema)).draft!.graph.nodes.length, 2);
 });
 
 test("schedules fire once per slot, also when the tick runs twice; dates once per record", async () => {
@@ -405,7 +429,7 @@ test("page changes are debounced: a title trigger gets one event 10 seconds afte
 
 test("page changes: content waits 2 minutes, one run per burst and trigger, the wait is set per trigger (#829)", async () => {
   const { pageChangedEvent } = await import("../modules/workflows/hooks");
-  const flow = async (title: string, config: Record<string, unknown>) => {
+  const flow = async (title: string, config: Record<string, z.JSONType>) => {
     const trigger = node("trigger.page.changed", { scope: { kind: "workspace" }, ...config });
     const notify = node("notify.person", { to: [owner.id], message: `${title}: {{${trigger.id}.changes}}`, channels: ["inbox"] });
     return (await workflow(title, chain(trigger, notify))).pageId;
@@ -413,7 +437,7 @@ test("page changes: content waits 2 minutes, one run per burst and trigger, the 
   // The page before the workflows: creating it fires no page.changed of its
   // own into the burst (on PostgreSQL that event can arrive after the first
   // call below and make it a content burst).
-  const p = (await act({ action: "page.create", workspaceId: wid, spaceId: space, title: "Notes" })).id as string;
+  const p = createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: space, title: "Notes" })).id;
   const titles = await flow("Titles", { what: ["title"] });
   const content = await flow("Content", { what: ["content"] });
   const both = await flow("Both", { what: ["title", "content"] });
@@ -447,7 +471,7 @@ test("page changes: content waits 2 minutes, one run per burst and trigger, the 
   // Its own wait: right away (still one event per second of typing) and 5 minutes.
   const now = await flow("Now", { what: ["content"], wait: 0 });
   const slow = await flow("Slow", { what: ["title"], wait: 300 });
-  const q = (await act({ action: "page.create", workspaceId: wid, spaceId: space, title: "Quick" })).id as string;
+  const q = createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: space, title: "Quick" })).id;
   const at = Date.now();
   await pageChangedEvent(q, owner.id, ["content"]);
   await pageChangedEvent(q, owner.id, ["content"]);
@@ -476,7 +500,7 @@ test("page changes: content waits 2 minutes, one run per burst and trigger, the 
 
 test("cascades stop at the depth limit; rate limits drop events", async () => {
   // A creates a record in B's database, B one in A's: a loop across workflows.
-  const other = (await act({ action: "page.create", workspaceId: wid, spaceId: space, kind: "database", title: "Other" })).id as string;
+  const other = createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: space, kind: "database", title: "Other" })).id;
   const ta = node("trigger.record.created", { database: other });
   const ca = node("action.record.create", { database: dbId, values: { title: "ping" } });
   const tb = node("trigger.record.created", { database: dbId });
@@ -527,7 +551,7 @@ test("a lost lease cannot commit: the second worker's result counts, effects exa
 test("no active workflows: at most one index lookup per event", async () => {
   const quiet = await createWorkspace(owner.id, "Quiet");
   const qboot = await bootstrap(owner, quiet);
-  const qdb = (await act({ action: "page.create", workspaceId: quiet, spaceId: qboot.spaces[0].id, kind: "database", title: "Q" })).id as string;
+  const qdb = createdResult(await act({ action: "page.create", workspaceId: quiet, spaceId: qboot.spaces[0].id, kind: "database", title: "Q" })).id;
   const rid = (await act({ action: "row.create", pageId: qdb, cells: { title: "q" } })).id;
   const before = triggerLookups();
   const n = 20;
@@ -573,11 +597,11 @@ test("archives carry draft and versions (imported paused), never runs; exports a
   const snap = (await act({ action: "page.snapshot", pageId })).id;
   await act({ action: "workflow.draft", pageId, graph: chain(trigger) });
   await act({ action: "snapshot.restore", pageId, snapshotId: snap });
-  assert.equal((await get(`workflows/${pageId}`)).draft.graph.nodes.length, 2);
+  assert.equal((await get(`workflows/${pageId}`, stateSchema)).draft!.graph.nodes.length, 2);
   // Search finds it by its node labels; the Markdown export lists them.
   const { exportMarkdown } = await import("../modules/import-export/markdown-export");
   const md = await exportMarkdown(owner, { pageId, format: "markdown", includeSubpages: false });
-  assert.match(Buffer.from(md.bytes as Uint8Array).toString("utf8"), /- Archived set/);
+  assert.match(Buffer.from(md.bytes).toString("utf8"), /- Archived set/);
   await act({ action: "workflow.pause", pageId });
 });
 
@@ -587,12 +611,12 @@ test("a test run from the last event shows the tester only the properties their 
     { id: "status", name: "Status", type: "select", options: ["Open", "Doing", "Done"] },
     { id: "salary", name: "Salary", type: "number", access: { read: "owners" } },
   ];
-  const secretDb = (await act({ action: "page.create", workspaceId: wid, spaceId: space, kind: "database", title: "Payroll" })).id as string;
+  const secretDb = createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: space, kind: "database", title: "Payroll" })).id;
   await act({ action: "database.update", pageId: secretDb, version: (await database(secretDb)).version, fields: secretFields, views: (await database(secretDb)).views });
   const trigger = node("trigger.record.changed", { database: secretDb });
   const notify = node("notify.person", { to: ["@creator"], title: "Changed", message: "x", channels: ["inbox"] });
   const { pageId } = await workflow("Payroll watch", chain(trigger, notify));
-  const rid = (await act({ action: "row.create", pageId: secretDb, cells: { title: "Alice", status: "Open", salary: 1111 } })).id as string;
+  const rid = createdResult(await act({ action: "row.create", pageId: secretDb, cells: { title: "Alice", status: "Open", salary: 1111 } })).id;
   const v = (await one<{ version: number }>("SELECT version FROM rows WHERE id=?", rid))!.version;
   await act({ action: "row.update", pageId: secretDb, rowId: rid, version: v, cells: { status: "Doing", salary: 2222 } });
   await drainWorkflows();
@@ -611,7 +635,7 @@ test("a test run from the last event shows the tester only the properties their 
   assert.ok(out.changed.includes("status"));
   assert.equal("salary" in out.record.fields, false);
   // Not as a value anywhere (random ids may contain the digits).
-  assert.doesNotMatch(JSON.stringify(out), /[:\[,]"?(1111|2222)"?[,\]}]/);
+  assert.doesNotMatch(JSON.stringify(out), /[:,[]"?(1111|2222)"?[,\]}]/);
   await drainWorkflows();
   await act({ action: "workflow.pause", pageId });
 });

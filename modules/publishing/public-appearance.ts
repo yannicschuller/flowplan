@@ -42,16 +42,15 @@ export const PUBLIC_ICON_INLINE_CLASS = "public-icon-inline";
 
 // What a stored value means: each known field as stored, anything missing
 // or unknown from `fallback` (the creator's settings, or the default).
-export function publicAppearanceOf(stored: unknown, fallback: PublicAppearance = DEFAULT_PUBLIC_APPEARANCE): PublicAppearance {
-  let value: unknown = stored;
-  if (typeof stored === "string") {
-    try {
-      value = JSON.parse(stored);
-    } catch {
-      value = null;
-    }
+export function publicAppearanceOf(stored: string | PublicAppearanceChange | null | undefined, fallback: PublicAppearance = DEFAULT_PUBLIC_APPEARANCE): PublicAppearance {
+  const json = z.string().safeParse(stored);
+  let value: unknown;
+  try {
+    value = json.success ? JSON.parse(json.data) : stored;
+  } catch {
+    return { ...fallback };
   }
-  const v = value && typeof value === "object" && !Array.isArray(value) ? (value as Record<string, unknown>) : {};
+  const v = z.util.isObject(value) ? value : {};
   return {
     pageIcon: "pageIcon" in v ? pageIconPrefOf(v.pageIcon) : fallback.pageIcon,
     font: "font" in v ? personalFontOf(v.font) : fallback.font,

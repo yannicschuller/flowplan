@@ -4,15 +4,17 @@
 // records the tab had, is exactly what a full reload gives – for an owner
 // and for a member with private records and a property hidden from them.
 // Nothing hidden ever comes through a delta: no record, no id, no cell.
+import { z } from "zod";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Field, Identity, Row } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-row-delta-"));
 const { id, run, one } = await import("../modules/platform/db");
-const { command, bootstrap, pageData } = await import("../modules/api/api");
+const { command, bootstrap, pageData, database: readDatabase } = await import("../modules/api/api");
 const { createWorkspace } = await import("../modules/workspaces/seed");
 const { restoreTrashedRow } = await import("../modules/databases/row-trash");
 const { DELTA_MAX, parseCursor } = await import("../modules/databases/row-delta");
@@ -21,7 +23,7 @@ const { expandRows, mergeDelta, withPageRows, pageRequest } = await import("../m
 async function person(name: string): Promise<Identity> {
   const uid = id();
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${name}@example.test`);
-  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" } as unknown as Identity;
+  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" };
 }
 const owner = await person("owner"),
   mia = await person("mia"),
@@ -31,29 +33,50 @@ await run("INSERT INTO members VALUES(?,?,?)", wid, mia.id, "editor");
 await run("INSERT INTO members VALUES(?,?,?)", wid, leo.id, "editor");
 const space = (await bootstrap(owner, wid)).spaces[0].id;
 async function database(title: string) {
-  const pid = ((await command(owner, { action: "page.create", workspaceId: wid, spaceId: space, title, kind: "database" })) as { id: string }).id;
+  const pid = createdResult(await command(owner, { action: "page.create", workspaceId: wid, spaceId: space, title, kind: "database" })).id;
   const fields: Field[] = [
     { id: "title", name: "Name", type: "text" },
     { id: "amount", name: "Betrag", type: "number" },
     { id: "secret", name: "Geheim", type: "text", access: { read: "owners" } },
-  ] as Field[];
+  ];
   await run("UPDATE databases SET fields=? WHERE page_id=?", JSON.stringify(fields), pid);
   return pid;
 }
 const pid = await database("Bestellungen");
 const other = await database("Archiv");
 const version = async (rid: string) => Number((await one<{ version: number }>("SELECT version FROM rows WHERE id=?", rid))?.version);
-const create = async (who: Identity, title: string, extra: Record<string, unknown> = {}) =>
-  ((await command(who, { action: "row.create", pageId: pid, cells: { title, amount: 1, ...(who === owner ? { secret: `geheim ${title}` } : {}), ...extra } })) as { id: string }).id;
-const update = async (who: Identity, rid: string, cells: Record<string, unknown>) =>
+const create = async (who: Identity, title: string, extra: Row["cells"] = {}) =>
+  createdResult(await command(who, { action: "row.create", pageId: pid, cells: { title, amount: 1, ...(who === owner && { secret: `geheim ${title}` }), ...extra } })).id;
+const update = async (who: Identity, rid: string, cells: Row["cells"]) =>
   await command(who, { action: "row.update", pageId: pid, rowId: rid, version: await version(rid), cells });
 const setAccess = async (who: Identity, rid: string, access: string, grants: { userId?: string; role: string }[] = []) =>
   await command(who, { action: "row.access", pageId: pid, rowId: rid, access, grants });
 
-type Answer = { page: { id: string }; role: string; rows?: Row[]; rowsCursor?: string; rowsDelta?: { changed: Record<string, unknown>[]; removed: string[] }; rowsPaged?: { total: number } };
-const app = async (who: Identity, since?: string, rows: "slim" | "window" = "slim") =>
-  (await pageData(who, pid, { presence: false, rows, ...(since ? { rowsSince: since } : {}) })) as unknown as Answer;
-const api = async (who: Identity) => (await pageData(who, pid, { presence: false })) as unknown as Answer;
+type Answer = Parameters<typeof withPageRows>[0];
+const slimRecord = z.object({ id: z.string(), position: z.number(), cells: z.record(z.string(), z.json()) });
+const response = z.object({
+  rowsCursor: z.string().min(1),
+  rows: z.array(slimRecord).optional(),
+  rowsDelta: z.object({ changed: z.array(slimRecord), removed: z.array(z.string()) }).optional(),
+  rowsPaged: z.object({ total: z.int().nonnegative() }).optional(),
+}).refine((data) => (data.rows === undefined) !== (data.rowsDelta === undefined));
+
+test("a cursor alone or a malformed change is not a row answer", () => {
+  assert.throws(() => response.parse({ rowsCursor: "1.x" }), z.ZodError);
+  assert.throws(() => response.parse({ rowsCursor: "1.x", rowsDelta: { changed: [{}], removed: [] } }), z.ZodError);
+});
+
+async function app(who: Identity, since?: string, rows: "slim" | "window" = "slim"): Promise<Answer> {
+  const data = await pageData(who, pid, { presence: false, rows, ...(!!since && { rowsSince: since }) });
+  assert.ok("database" in data && data.database && data.role);
+  response.parse(data);
+  return { ...data, role: data.role };
+}
+async function api(who: Identity) {
+  const data = await pageData(who, pid, { presence: false });
+  assert.ok("database" in data && data.database && data.role && data.rows);
+  return data;
+}
 // What a tab holds: its records and cursor, refreshed as the app does.
 class Tab {
   state: Answer | null = null;
@@ -81,7 +104,8 @@ async function same(tab: Tab) {
   assert.deepEqual(strip(tab.state!.rows!), strip(full.rows!));
 }
 // No trace of a record or cell in an answer.
-const absent = (answer: unknown, ...needles: string[]) => {
+const absent = (answer: Answer | null, ...needles: string[]) => {
+  assert.ok(answer);
   const text = JSON.stringify(answer);
   for (const n of needles) assert.ok(!text.includes(n), `${n} must not be in the answer`);
 };
@@ -93,20 +117,22 @@ test("slim records put back together are the API's records", async () => {
   const slim = await app(owner);
   const full = await api(owner);
   assert.ok(slim.rowsCursor && parseCursor(slim.rowsCursor));
-  const first = slim.rows![0] as unknown as Record<string, unknown>;
+  assert.ok(slim.rows);
+  const first = slim.rows[0];
   // Repeated or empty values are not sent.
   for (const key of ["page_id", "content", "icon", "cover", "recurrence", "repeat", "access", "role", "preview", "updated_at", "updated_by"]) assert.ok(!(key in first), key);
   // A record edited by someone else keeps who and when.
-  const edited = slim.rows!.find((r) => r.id === plain) as unknown as Record<string, unknown>;
+  const edited = slim.rows.find((r) => r.id === plain);
+  assert.ok(edited);
   assert.equal(edited.updated_by, mia.id);
   assert.ok(JSON.stringify(slim.rows).length < JSON.stringify(full.rows).length * 0.75, "at least a quarter smaller");
   assert.deepEqual(
-    JSON.parse(JSON.stringify(expandRows(slim.rows as unknown as Record<string, unknown>[], pid, slim.role))),
+    JSON.parse(JSON.stringify(expandRows(slim.rows, pid, slim.role))),
     JSON.parse(JSON.stringify(full.rows)),
   );
   // The API keeps its shape: no cursor, every key.
   assert.ok(!("rowsCursor" in full));
-  assert.equal((full.rows![0] as Row).page_id, pid);
+  assert.equal((full.rows![0]).page_id, pid);
   // The app's request.
   assert.equal(pageRequest(pid, null), `/api/pages/${pid}?rows=window`);
   assert.equal(pageRequest(pid, { page: { id: pid }, rowsCursor: "5.abc" }), `/api/pages/${pid}?rows=window&rowsSince=5.abc`);
@@ -124,7 +150,7 @@ test("add, edit, delete, restore and move arrive as a delta", async () => {
   await update(owner, added, { title: "Neu, geändert", amount: 7 });
   answer = await tab.refresh();
   assert.equal(answer.rowsDelta!.changed[0].id, added);
-  assert.equal((tab.state!.rows!.find((r) => r.id === added)!.cells as { amount: number }).amount, 7);
+  assert.equal(tab.state!.rows!.find((r) => r.id === added)!.cells.amount, 7);
   await same(tab);
   // Into the trash and back.
   await command(owner, { action: "row.delete", pageId: pid, rowId: added });
@@ -223,7 +249,7 @@ test("what decides visibility changes: all records again", async () => {
   assert.ok(!answer.rows!.some((r) => r.id === secret));
   await same(tab);
   // A property hidden from Leo from now on.
-  const fields = JSON.parse((await one<{ fields: string }>("SELECT fields FROM databases WHERE page_id=?", pid))!.fields) as Field[];
+  const { fields } = await readDatabase(pid);
   await run("UPDATE databases SET fields=? WHERE page_id=?", JSON.stringify(fields.map((f) => (f.id === "amount" ? { ...f, access: { read: "owners" } } : f))), pid);
   answer = await tab.refresh(false);
   assert.ok(answer.rows!.every((r) => !("amount" in r.cells)));
@@ -254,8 +280,9 @@ test("what decides visibility changes: all records again", async () => {
   assert.ok(many.rowsDelta || many.rows);
 });
 
+const row = (rid: string, position: number): Row => ({ id: rid, page_id: pid, cells: {}, position, created_at: "x", updated_at: "x", created_by: "u", updated_by: "u", version: 1 });
+
 test("merging keeps unchanged records and the server's order", () => {
-  const row = (rid: string, position: number) => ({ id: rid, page_id: pid, cells: {}, position, created_at: "x", updated_at: "x", created_by: "u", updated_by: "u", version: 1 }) as Row;
   const rows = [row("a", 1), row("b", 2), row("c", 3)];
   const merged = mergeDelta(rows, { changed: [{ id: "b", cells: { x: 1 }, position: 2, created_at: "x", created_by: "u", version: 2 }, { id: "d", cells: {}, position: 0, created_at: "x", created_by: "u", version: 1 }], removed: ["c"] }, pid, "editor");
   assert.deepEqual(merged.map((r) => r.id), ["d", "a", "b"]);
@@ -278,7 +305,7 @@ test("above the threshold the app's answer has no records", async () => {
     assert.ok(leos < total);
     assert.equal(leos, (await api(leo)).rows!.length);
     // The tab keeps the view's window over a refresh.
-    const kept = withPageRows(answer as never, { page: { id: pid }, rows: [{ id: "w" } as Row], rowsPaged: { total: 3 }, rowsWindow: { viewId: "v", query: "", all: false, total: 3, cursor: "1.x" } } as never) as Answer & { rowsWindow?: unknown };
+    const kept = withPageRows(answer, { page: { id: pid }, rows: [row("w", 0)], rowsPaged: { total: 3 }, rowsWindow: { viewId: "v", query: "", all: false, total: 3, cursor: "1.x" } });
     assert.deepEqual(kept.rows!.map((r) => r.id), ["w"]);
     assert.ok(kept.rowsWindow);
   } finally {

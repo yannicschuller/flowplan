@@ -55,6 +55,7 @@
 // threads have their own signal to the open editors. In cluster mode
 // each instance publishes what it saw on the bus (modules/platform/cluster/bus.ts) and
 // delivers what the others saw to its own listeners.
+import { z } from "zod";
 import { onBus, publish } from "@/modules/platform/cluster/bus";
 import { hasPeers } from "@/modules/platform/cluster/processes";
 import { all, sql, writeGeneration } from "@/modules/platform/db";
@@ -85,7 +86,7 @@ type Changes = { trees: Set<string>; people: Set<string>; profiles: Set<string>;
 type BusMessage = { trees: string[]; people: string[]; profiles?: string[]; pages: string[]; chats?: string[]; versions?: Record<string, string>; notices?: boolean; calls?: string[]; rings?: CallRing[]; typing?: TypingSignal[] };
 
 const TICK_MS = 250;
-const hub = globalThis as unknown as {
+const hub: typeof globalThis & {
   flowplanWorkspaceLive?: {
     listeners: Set<Listener>;
     // Found here, to deliver (and, cluster mode: to publish).
@@ -99,7 +100,11 @@ const hub = globalThis as unknown as {
     running: Promise<void> | null;
     bus: boolean;
   };
-};
+  flowplanTypingHooks?: Set<TypingHook>;
+  flowplanCallReaders?: Map<string, CallReaders>;
+  flowplanLiveChat?: ChatModules;
+  flowplanNotificationHook?: (userId: string) => void;
+} = globalThis;
 const empty = (): Changes => ({ trees: new Set(), people: new Set(), profiles: new Set(), pages: new Set(), chats: new Set(), notices: false, calls: new Set(), rings: [], typing: [] });
 export const state = (hub.flowplanWorkspaceLive ??= {
   listeners: new Set(),
@@ -117,11 +122,11 @@ const needed = () => state.listeners.size > 0 || hasPeers();
 export function ensureTimer() {
   if (!state.bus) {
     state.bus = true;
-    onBus("workspace", (payload) => received(payload as BusMessage));
+    onBus("workspace", received);
   }
   if (state.timer || !needed()) return;
   state.timer = setInterval(() => {
-    if (!state.running) void tick();
+    if (!state.running) tick().catch((error) => console.error("Workspace live tick failed", error));
   }, TICK_MS);
   state.timer.unref?.();
 }
@@ -189,18 +194,19 @@ export function typingChanged(signals: TypingSignal[]) {
 // What other instances say of typing: modules/chat/chat-typing.ts keeps it too (its
 // GET answers on any instance).
 type TypingHook = (signal: TypingSignal) => void;
-const typingHooks = ((globalThis as { flowplanTypingHooks?: Set<TypingHook> }).flowplanTypingHooks ??= new Set());
+const typingHooks = (hub.flowplanTypingHooks ??= new Set());
 export function onRemoteTyping(hook: TypingHook) {
   typingHooks.add(hook);
 }
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const validTyping = (t: TypingSignal | null | undefined): t is TypingSignal =>
-  !!t && typeof t.chat === "string" && UUID.test(t.chat) && typeof t.user === "string" && UUID.test(t.user) && (t.thread === null || (typeof t.thread === "string" && UUID.test(t.thread)));
+const typingId = z.string().regex(UUID);
+const remoteTyping = z.object({ chat: typingId, user: typingId, thread: typingId.nullable(), at: z.unknown().optional(), stop: z.unknown().optional() });
+const remoteRing = z.object({ to: z.string(), call: z.string(), by: z.string(), context: z.string(), at: z.number(), quiet: z.boolean().optional(), stop: z.boolean().optional() });
 
 // Who may hear of a call in a context of a kind other than a page (the
 // chat's channels, #951): registered by that feature. Without one, nobody.
 type CallReaders = (user: Identity, ids: string[], workspaceId: string) => Promise<string[]>;
-const callReaders = ((globalThis as { flowplanCallReaders?: Map<string, CallReaders> }).flowplanCallReaders ??= new Map());
+const callReaders = (hub.flowplanCallReaders ??= new Map());
 export function registerCallReaders(kind: string, readers: CallReaders) {
   callReaders.set(kind, readers);
 }
@@ -210,9 +216,9 @@ export function registerCallReaders(kind: string, readers: CallReaders) {
 // there whenever deliver() has someone to deliver to.
 type ChatModules = {
   readableChats?: () => Promise<(user: Identity, workspaceId: string, channelIds: string[]) => Promise<string[]>>;
-  chatCalls?: () => Promise<unknown>;
+  chatCalls?: () => Promise<object>;
 };
-const chatModules = ((globalThis as { flowplanLiveChat?: ChatModules }).flowplanLiveChat ??= {});
+const chatModules = (hub.flowplanLiveChat ??= {});
 export function registerChatModules(modules: ChatModules) {
   Object.assign(chatModules, modules);
 }
@@ -233,23 +239,31 @@ export function instanceNoticesChanged() {
 }
 
 // Every new notification, wherever it is inserted (modules/platform/db.ts).
-(globalThis as { flowplanNotificationHook?: (userId: string) => void }).flowplanNotificationHook = (userId) => notificationsChanged([userId]);
+hub.flowplanNotificationHook = (userId) => notificationsChanged([userId]);
 
-function received(message: BusMessage) {
-  for (const w of message.trees ?? []) state.remote.trees.add(w);
-  for (const u of message.people ?? []) state.remote.people.add(u);
-  for (const u of message.profiles ?? []) state.remote.profiles.add(u);
-  for (const p of message.pages ?? []) state.remote.pages.add(p);
-  for (const c of message.chats ?? []) state.remote.chats.add(c);
-  if (message.notices === true) state.remote.notices = true;
-  for (const c of message.calls ?? []) if (typeof c === "string") state.remote.calls.add(c);
-  for (const r of message.rings ?? []) if (r && typeof r.to === "string") state.remote.rings.push(r);
-  for (const t of message.typing ?? [])
-    if (validTyping(t)) {
-      const signal: TypingSignal = { chat: t.chat, thread: t.thread, user: t.user, at: Number(t.at) || Date.now(), ...(t.stop ? { stop: true } : {}) };
-      state.remote.typing.push(signal);
-      for (const hook of typingHooks) hook(signal);
-    }
+const remoteItems = z.array(z.unknown()).default([]).catch([]);
+const remoteIds = z.array(z.string().nullable().catch(null)).default([]).catch([]);
+const remoteChanges = z.object({
+  trees: remoteIds, people: remoteIds, profiles: remoteIds, pages: remoteIds, chats: remoteIds, calls: remoteIds,
+  notices: z.boolean().optional().catch(false), rings: remoteItems, typing: remoteItems, versions: z.record(z.string(), z.string()).optional().catch(undefined),
+});
+function received(payload: Parameters<typeof remoteChanges.safeParse>[0]) {
+  const message = remoteChanges.safeParse(payload).data;
+  if (!message) return;
+  for (const part of ["trees", "people", "profiles", "pages", "chats", "calls"] as const)
+    for (const id of message[part]) if (id !== null) state.remote[part].add(id);
+  if (message.notices) state.remote.notices = true;
+  for (const item of message.rings) {
+    const ring = remoteRing.safeParse(item).data;
+    if (ring) state.remote.rings.push(ring);
+  }
+  for (const item of message.typing) {
+    const t = remoteTyping.safeParse(item).data;
+    if (!t) continue;
+    const signal: TypingSignal = { chat: t.chat, thread: t.thread, user: t.user, at: Number(t.at) || Date.now(), ...(!!t.stop && { stop: true }) };
+    state.remote.typing.push(signal);
+    for (const hook of typingHooks) hook(signal);
+  }
   // The versions the other instance saw: the next comparison here does not
   // report the same change again.
   if (message.versions && state.versions) for (const [name, version] of Object.entries(message.versions)) state.versions.set(name, version);
@@ -307,14 +321,14 @@ async function round() {
       publish("workspace", {
         trees: [...local.trees],
         people: [...local.people],
-        ...(local.profiles.size ? { profiles: [...local.profiles] } : {}),
+        ...(!!local.profiles.size && { profiles: [...local.profiles] }),
         pages: [...local.pages],
-        ...(local.chats.size ? { chats: [...local.chats] } : {}),
+        ...(!!local.chats.size && { chats: [...local.chats] }),
         versions,
-        ...(local.notices ? { notices: true } : {}),
-        ...(local.calls.size ? { calls: [...local.calls] } : {}),
-        ...(local.rings.length ? { rings: local.rings } : {}),
-        ...(local.typing.length ? { typing: local.typing } : {}),
+        ...(local.notices && { notices: true }),
+        ...(!!local.calls.size && { calls: [...local.calls] }),
+        ...(!!local.rings.length && { rings: local.rings }),
+        ...(!!local.typing.length && { typing: local.typing }),
       } satisfies BusMessage);
     const merged: Changes = {
       trees: new Set([...local.trees, ...remote.trees]),
@@ -367,12 +381,13 @@ async function deliver(changes: Changes) {
   const callKeys = [...changes.calls];
   const callPageIds = callKeys.filter((k) => k.startsWith("page:")).map((k) => k.slice(5));
   const callPages = callPageIds.length ? await all<Page>(`SELECT * FROM pages WHERE id IN ${sql.jsonValues()}`, JSON.stringify(callPageIds)) : [];
-  for (const listener of [...state.listeners]) {
+  const listeners = [...state.listeners];
+  for (const listener of listeners) {
     for (const ring of changes.rings)
       if (ring.to === listener.user.id)
         try {
           listener.send(
-            `data: ${JSON.stringify(ring.stop ? { type: "ring-stop", call: ring.call } : { type: "ring", call: ring.call, context: ring.context, by: ring.by, at: ring.at, ...(ring.quiet ? { quiet: true } : {}) })}\n\n`,
+            `data: ${JSON.stringify(ring.stop ? { type: "ring-stop", call: ring.call } : { type: "ring", call: ring.call, context: ring.context, by: ring.by, at: ring.at, ...(!!ring.quiet && { quiet: true }) })}\n\n`,
           );
         } catch {
           state.listeners.delete(listener);
@@ -390,7 +405,7 @@ async function deliver(changes: Changes) {
     for (const t of typing)
       if (t.user !== listener.user.id && readableHere.includes(t.chat))
         try {
-          listener.send(`data: ${JSON.stringify({ type: "typing", chat: t.chat, thread: t.thread, user: t.user, ...(t.stop ? { stop: true } : {}) })}\n\n`);
+          listener.send(`data: ${JSON.stringify({ type: "typing", chat: t.chat, thread: t.thread, user: t.user, ...(!!t.stop && { stop: true }) })}\n\n`);
         } catch {
           state.listeners.delete(listener);
         }
@@ -398,7 +413,7 @@ async function deliver(changes: Changes) {
     const calls = callKeys.length ? await readableCalls(listener, callKeys, callPages) : [];
     if (calls.length) parts.push("calls");
     if (!parts.length) continue;
-    const signal: LiveSignal = { type: "changed", parts, ...(readable.length ? { pages: readable } : {}), ...(chats.length ? { chats } : {}), ...(calls.length ? { calls } : {}) };
+    const signal: LiveSignal = { type: "changed", parts, ...(!!readable.length && { pages: readable }), ...(!!chats.length && { chats }), ...(!!calls.length && { calls }) };
     try {
       listener.send(`data: ${JSON.stringify(signal)}\n\n`);
     } catch {

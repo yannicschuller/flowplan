@@ -135,7 +135,7 @@ export function StorageUsage({ storage }: { storage: Awaited<ReturnType<typeof u
   const t = useT();
   const { data, busy, load } = storage;
   const refresh = (
-    <button type="button" className="button compact" onClick={() => void load()} disabled={busy}>
+    <button type="button" className="button compact" onClick={() => load()} disabled={busy}>
       <ArrowClockwise size={15} className={busy ? "spin" : undefined} aria-hidden />
       {busy ? t("Prüfe …", "Checking …") : t("Neu berechnen", "Recalculate")}
     </button>
@@ -232,7 +232,7 @@ export function StorageCounts({ data }: { data: StorageOverview }) {
         {rows.map(([label, value]) => (
           <div key={label} className="display-grid gap-0.5 py-3 px-5.5 bg-background admin-main-narrow:py-2.5 admin-main-narrow:px-4">
             <dt className="text-muted-foreground text-sm">{label}</dt>
-            <dd className="m-0 text-lg font-semibold tabular-nums">{typeof value === "number" ? number(value) : value}</dd>
+            <dd className="m-0 text-lg font-semibold tabular-nums">{value.toLocaleString(LOCALE_TAG)}</dd>
           </div>
         ))}
       </dl>

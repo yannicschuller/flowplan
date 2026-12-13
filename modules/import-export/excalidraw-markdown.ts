@@ -115,7 +115,7 @@ export type EmbeddedFile = { id: string; target: string | null; text: string };
 export const EMBEDDED_FILES_MAX = 200;
 
 // The scene's JSON and the embedded files, or a BoardImportError.
-export function readExcalidrawMarkdown(text: string): { scene: string; files: EmbeddedFile[] } {
+export function readExcalidrawMarkdown(text: string) {
   if (text.length > BOARD_IMPORT_LIMITS.bytes) fail("Die Datei ist zu groß (höchstens 20 MB).");
   const lines = text.replace(/^﻿/, "").split(/\r?\n/);
   const heading = (line: string) => /^#{1,6}\s+(.*?)\s*#*\s*$/.exec(line)?.[1].trim().toLowerCase() ?? null;

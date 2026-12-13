@@ -128,7 +128,7 @@ test("#967: own sequences are cleaned and stored per person", async () => {
   const { command, bootstrap } = await import("../modules/api/api");
   const uid = id();
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, "seq", "seq@example.test");
-  const me = { id: uid, name: "seq", email: "seq@example.test", groups: [], isAdmin: false, disabled: 0, created_at: "" } as Identity;
+  const me: Identity = { id: uid, name: "seq", email: "seq@example.test", groups: [], isAdmin: false, disabled: 0, created_at: "" };
   const wid = await createWorkspace(me.id, "Folgen");
   await command(me, { action: "shortcuts.save", set: { goTasks: ["g a"], goInbox: [] } });
   assert.deepEqual((await bootstrap(me, wid)).shortcuts, { goTasks: ["G A"], goInbox: [] });

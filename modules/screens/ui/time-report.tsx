@@ -1,7 +1,9 @@
 "use client";
+import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
+import { databaseError } from "@/modules/databases/ui/database-action";
 import { DatePart } from "@/modules/ui/ui/date-part";
 import { displayDate } from "@/modules/shared/display-date";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import { CheckCircle, DownloadSimple, Printer } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { LOCALE_TAG } from "@/modules/i18n/locale-tag";
@@ -13,6 +15,10 @@ import { defaultChart, type ChartPoint } from "@/modules/database-model/database
 import { formatDuration, hours } from "@/modules/shared/durations";
 import type { BillingState, ReportGroup, ReportPeriod, TimeReportData } from "@/modules/timetracking/time-reports";
 import { confirmAsk } from "@/modules/ui/ui/confirm-dialog";
+
+const billingStates = ["open", "billed", "unbillable"] as const satisfies readonly BillingState[];
+const periods = ["this-week", "this-month", "last-month", "custom"] as const satisfies readonly ReportPeriod[];
+const groups = ["person", "project", "record", "database", "day", "week"] as const satisfies readonly ReportGroup[];
 
 type Filters = {
   period: ReportPeriod;
@@ -26,6 +32,7 @@ type Filters = {
   group: ReportGroup;
 };
 const initial: Filters = { period: "this-month", from: "", to: "", person: "", database: "", project: "", status: "", billable: "", group: "person" };
+const defaults = new Map(Object.entries(initial));
 type Option = { id: string; name: string };
 
 // Time worked in a database or the whole workspace: filters, grouping,
@@ -60,24 +67,21 @@ export function TimeReport({ pageId, workspaceId, title }: { pageId?: string; wo
     return params.toString();
   }, [filters, scope, pageId, workspaceId]);
   const ready = filters.period !== "custom" || (!!filters.from && !!filters.to);
-  const load = useCallback(async () => {
-    if (!ready) return;
-    try {
-      const data = await api<TimeReportData>(`/api/time-reports?${query}`);
-      setReport(data);
-      setError("");
-      setSeen((s) => ({
-        people: new Map([...s.people, ...data.options.people.map((p) => [p.id, p.name] as [string, string])]),
-        databases: new Map([...s.databases, ...data.options.databases.map((p) => [p.id, p.title] as [string, string])]),
-        projects: new Map([...s.projects, ...data.options.projects.map((p) => [p.id, p.title] as [string, string])]),
-      }));
-    } catch (e) {
-      setError((e as Error).message);
-    }
-  }, [query, ready]);
-  useEffect(() => {
-    void load();
-  }, [load]);
+  const request = useCallback(
+    (signal?: AbortSignal) => ready ? api<TimeReportData>(`/api/time-reports?${query}`, undefined, {}, signal) : Promise.resolve(null),
+    [query, ready],
+  );
+  function showReport(data: TimeReportData | null) {
+    if (!data) return;
+    setReport(data);
+    setError("");
+    setSeen((s) => ({
+      people: new Map([...s.people, ...data.options.people.map((p) => [p.id, p.name] as const)]),
+      databases: new Map([...s.databases, ...data.options.databases.map((p) => [p.id, p.title] as const)]),
+      projects: new Map([...s.projects, ...data.options.projects.map((p) => [p.id, p.title] as const)]),
+    }));
+  }
+  useAbortableTask(request, { onSuccess: showReport, onError: (error) => setError(error.message) });
   const options = (map: Map<string, string>): Option[] => [...map].map(([id, name]) => ({ id, name })).sort((a, b) => a.name.localeCompare(b.name));
   const money = (n: number | null) =>
     n === null || !report ? "–" : new Intl.NumberFormat(LOCALE_TAG, { style: "currency", currency: report.currency }).format(n);
@@ -106,9 +110,9 @@ export function TimeReport({ pageId, workspaceId, title }: { pageId?: string; wo
             ? t(`${result.changed} Einträge geändert, ${result.skipped} ohne Bearbeitungsrechte übersprungen.`, `${result.changed} entries changed, ${result.skipped} skipped without edit rights.`)
             : t(`${result.changed} Einträge geändert.`, `${result.changed} entries changed.`),
         );
-      await load();
+      showReport(await request());
     } catch (e) {
-      setError((e as Error).message);
+      setError(e instanceof Error ? e.message : databaseError(e));
     } finally {
       setBusy(false);
     }
@@ -118,18 +122,18 @@ export function TimeReport({ pageId, workspaceId, title }: { pageId?: string; wo
     if (rate !== null && (!Number.isFinite(rate) || rate < 0)) return setError(t("Bitte einen gültigen Stundensatz eingeben.", "Please enter a valid hourly rate."));
     try {
       await api("/api/time-reports", { action: "rate", workspace: workspaceId, kind, targetId, rate });
-      await load();
+      showReport(await request());
     } catch (e) {
-      setError((e as Error).message);
+      setError(e instanceof Error ? e.message : databaseError(e));
     }
   }
   async function saveCurrency(currency: string) {
     if (!/^[A-Z]{3}$/.test(currency)) return setError(t("Bitte einen Währungscode wie EUR eingeben.", "Please enter a currency code such as EUR."));
     try {
       await api("/api/time-reports", { action: "currency", workspace: workspaceId, currency });
-      await load();
+      showReport(await request());
     } catch (e) {
-      setError((e as Error).message);
+      setError(e instanceof Error ? e.message : databaseError(e));
     }
   }
   const points: ChartPoint[] = (report?.groups || []).map((g) => ({ key: g.key, label: groupLabel(g.key, g.label), value: hours(g.seconds), rows: [], numericCount: 1 }));
@@ -148,17 +152,23 @@ export function TimeReport({ pageId, workspaceId, title }: { pageId?: string; wo
     <div className="time-report">
       <div className="time-report-bar mb-fixed-12" role="group" aria-label={t("Filter", "Filters")}>
         {pageId && (
-          <label className="time-report-filter [display:grid] gap-fixed-4 m-[0] [font-weight:500]">
+          <label className="time-report-filter display-grid gap-fixed-4 m-[0] [font-weight:500]">
             <span>{t("Umfang", "Scope")}</span>
-            <Select aria-label={t("Umfang", "Scope")} value={scope} onChange={(e) => setScope(e.target.value as "database" | "workspace")}>
+            <Select aria-label={t("Umfang", "Scope")} value={scope} onChange={(e) => {
+              const value = e.target.value;
+              if (value === "database" || value === "workspace") setScope(value);
+            }}>
               <option value="database">{t("Nur „{0}“", "Only “{0}”").replace("{0}", () => title)}</option>
               <option value="workspace">{t("Ganzer Arbeitsbereich", "Whole workspace")}</option>
             </Select>
           </label>
         )}
-        <label className="time-report-filter [display:grid] gap-fixed-4 m-[0] [font-weight:500]">
+        <label className="time-report-filter display-grid gap-fixed-4 m-[0] [font-weight:500]">
           <span>{t("Zeitraum", "Period")}</span>
-          <Select aria-label={t("Zeitraum", "Period")} value={filters.period} onChange={(e) => set({ period: e.target.value as Filters["period"] })}>
+          <Select aria-label={t("Zeitraum", "Period")} value={filters.period} onChange={(e) => {
+            const period = periods.find((value) => value === e.target.value);
+            if (period !== undefined) set({ period });
+          }}>
             <option value="this-week">{t("Diese Woche", "This week")}</option>
             <option value="this-month">{t("Dieser Monat", "This month")}</option>
             <option value="last-month">{t("Letzter Monat", "Last month")}</option>
@@ -167,17 +177,17 @@ export function TimeReport({ pageId, workspaceId, title }: { pageId?: string; wo
         </label>
         {filters.period === "custom" && (
           <>
-            <label className="time-report-filter [display:grid] gap-fixed-4 m-[0] [font-weight:500]">
+            <label className="time-report-filter display-grid gap-fixed-4 m-[0] [font-weight:500]">
               <span>{t("Beginn", "Start")}</span>
               <DatePart type="date" value={filters.from} onChange={(e) => set({ from: e.target.value })} />
             </label>
-            <label className="time-report-filter [display:grid] gap-fixed-4 m-[0] [font-weight:500]">
+            <label className="time-report-filter display-grid gap-fixed-4 m-[0] [font-weight:500]">
               <span>{t("Ende", "End")}</span>
               <DatePart type="date" value={filters.to} onChange={(e) => set({ to: e.target.value })} />
             </label>
           </>
         )}
-        <label className="time-report-filter [display:grid] gap-fixed-4 m-[0] [font-weight:500]">
+        <label className="time-report-filter display-grid gap-fixed-4 m-[0] [font-weight:500]">
           <span>{t("Person", "Person")}</span>
           <Select aria-label={t("Person", "Person")} value={filters.person} onChange={(e) => set({ person: e.target.value })}>
             <option value="">{t("Alle Personen", "All people")}</option>
@@ -189,7 +199,7 @@ export function TimeReport({ pageId, workspaceId, title }: { pageId?: string; wo
           </Select>
         </label>
         {scope === "workspace" && (
-          <label className="time-report-filter [display:grid] gap-fixed-4 m-[0] [font-weight:500]">
+          <label className="time-report-filter display-grid gap-fixed-4 m-[0] [font-weight:500]">
             <span>{t("Datenbank", "Database")}</span>
             <Select aria-label={t("Datenbank", "Database")} value={filters.database} onChange={(e) => set({ database: e.target.value })}>
               <option value="">{t("Alle Datenbanken", "All databases")}</option>
@@ -201,7 +211,7 @@ export function TimeReport({ pageId, workspaceId, title }: { pageId?: string; wo
             </Select>
           </label>
         )}
-        <label className="time-report-filter [display:grid] gap-fixed-4 m-[0] [font-weight:500]">
+        <label className="time-report-filter display-grid gap-fixed-4 m-[0] [font-weight:500]">
           <span>{t("Projekt", "Project")}</span>
           <Select aria-label={t("Projekt", "Project")} value={filters.project} onChange={(e) => set({ project: e.target.value })}>
             <option value="">{t("Alle Projekte", "All projects")}</option>
@@ -213,26 +223,35 @@ export function TimeReport({ pageId, workspaceId, title }: { pageId?: string; wo
             ))}
           </Select>
         </label>
-        <label className="time-report-filter [display:grid] gap-fixed-4 m-[0] [font-weight:500]">
+        <label className="time-report-filter display-grid gap-fixed-4 m-[0] [font-weight:500]">
           <span>{t("Abrechnungsstatus", "Billing status")}</span>
-          <Select aria-label={t("Abrechnungsstatus", "Billing status")} value={filters.status} onChange={(e) => set({ status: e.target.value as Filters["status"] })}>
+          <Select aria-label={t("Abrechnungsstatus", "Billing status")} value={filters.status} onChange={(e) => {
+            const status = (["", ...billingStates] as const).find((value) => value === e.target.value);
+            if (status !== undefined) set({ status });
+          }}>
             <option value="">{t("Jeder Status", "Any status")}</option>
             <option value="open">{t("offen", "open||billing")}</option>
             <option value="billed">{t("abgerechnet", "billed")}</option>
             <option value="unbillable">{t("nicht abrechenbar", "not billable")}</option>
           </Select>
         </label>
-        <label className="time-report-filter [display:grid] gap-fixed-4 m-[0] [font-weight:500]">
+        <label className="time-report-filter display-grid gap-fixed-4 m-[0] [font-weight:500]">
           <span>{t("Abrechenbar", "Billable")}</span>
-          <Select aria-label={t("Abrechenbar", "Billable")} value={filters.billable} onChange={(e) => set({ billable: e.target.value as Filters["billable"] })}>
+          <Select aria-label={t("Abrechenbar", "Billable")} value={filters.billable} onChange={(e) => {
+            const billable = (["", "yes", "no"] as const).find((value) => value === e.target.value);
+            if (billable !== undefined) set({ billable });
+          }}>
             <option value="">{t("Abrechenbar und nicht", "Billable or not")}</option>
             <option value="yes">{t("Nur abrechenbare", "Billable only")}</option>
             <option value="no">{t("Nur nicht abrechenbare", "Not billable only")}</option>
           </Select>
         </label>
-        <label className="time-report-filter [display:grid] gap-fixed-4 m-[0] [font-weight:500]">
+        <label className="time-report-filter display-grid gap-fixed-4 m-[0] [font-weight:500]">
           <span>{t("Gruppieren nach", "Group by")}</span>
-          <Select aria-label={t("Gruppieren nach", "Group by")} value={filters.group} onChange={(e) => set({ group: e.target.value as ReportGroup })}>
+          <Select aria-label={t("Gruppieren nach", "Group by")} value={filters.group} onChange={(e) => {
+            const group = groups.find((value) => value === e.target.value);
+            if (group !== undefined) set({ group });
+          }}>
             <option value="person">{t("Nach Person", "By person")}</option>
             <option value="project">{t("Nach Projekt", "By project")}</option>
             <option value="record">{t("Nach Eintrag", "By record")}</option>
@@ -241,7 +260,7 @@ export function TimeReport({ pageId, workspaceId, title }: { pageId?: string; wo
             <option value="week">{t("Nach Woche", "By week")}</option>
           </Select>
         </label>
-        {Object.entries(filters).some(([k, v]) => v !== initial[k as keyof Filters]) && (
+        {Object.entries(filters).some(([k, v]) => v !== defaults.get(k)) && (
           <button type="button" className="button compact" onClick={() => setFilters(initial)}>
             {t("Filter zurücksetzen", "Reset filters")}
           </button>
@@ -301,7 +320,7 @@ export function TimeReport({ pageId, workspaceId, title }: { pageId?: string; wo
                 disabled={busy}
                 onClick={async () => {
                   if (await confirmAsk(t("Alle offenen Einträge dieser Auswahl als abgerechnet markieren?", "Mark all open entries of this selection as billed?"), t("Als abgerechnet markieren", "Mark as billed")))
-                    void billing("billed");
+                    await billing("billed");
                 }}
               >
                 <CheckCircle aria-hidden /> {t("Als abgerechnet markieren", "Mark as billed")}
@@ -375,7 +394,7 @@ export function TimeReport({ pageId, workspaceId, title }: { pageId?: string; wo
                   </tfoot>
                 </table>
               </div>
-              <details className="time-report-entries" open={showEntries} onToggle={(e) => setShowEntries((e.target as HTMLDetailsElement).open)}>
+              <details className="time-report-entries" open={showEntries} onToggle={(e) => setShowEntries(e.currentTarget.open)}>
                 <summary>{t(`Zeiteinträge (${report.total.entries})`, `Time entries (${report.total.entries})`)}</summary>
                 {report.truncated && <p className="muted">{t("Die ersten 1000 Einträge; der Export enthält alle.", "The first 1000 entries; the export contains all.")}</p>}
                 <div className="time-report-scroll overflow-x-auto">
@@ -414,7 +433,10 @@ export function TimeReport({ pageId, workspaceId, title }: { pageId?: string; wo
                                   aria-label={t("Abrechnungsstatus", "Billing status")}
                                   value={e.billing}
                                   disabled={busy}
-                                  onChange={(event) => void billing(event.target.value as BillingState, [e.id])}
+                                  onChange={(event) => {
+                                    const state = billingStates.find((value) => value === event.target.value);
+                                    if (state) return billing(state, [e.id]);
+                                  }}
                                 >
                                   <option value="open">{statusLabel("open")}</option>
                                   <option value="billed">{statusLabel("billed")}</option>
@@ -450,10 +472,10 @@ export function TimeReport({ pageId, workspaceId, title }: { pageId?: string; wo
                   maxLength={3}
                   size={4}
                   disabled={!report.canEditRates}
-                  onBlur={(e) => e.target.value.toUpperCase() !== report.currency && void saveCurrency(e.target.value.toUpperCase())}
+                  onBlur={(e) => e.target.value.toUpperCase() !== report.currency && saveCurrency(e.target.value.toUpperCase())}
                 />
               </label>
-              <div className="time-report-rate-list [display:grid] grid-cols-[repeat(auto-fit,_minmax(theme(--spacing-fixed-240),_1fr))] gap-fixed-12">
+              <div className="time-report-rate-list display-grid grid-cols-[repeat(auto-fit,_minmax(theme(--spacing-fixed-240),_1fr))] gap-fixed-12">
                 {(
                   [
                     ["person", t("Personen", "People"), options(seen.people)],
@@ -473,7 +495,7 @@ export function TimeReport({ pageId, workspaceId, title }: { pageId?: string; wo
                             placeholder="–"
                             disabled={!report.canEditRates}
                             aria-label={t(`Stundensatz für ${o.name}`, `Hourly rate for ${o.name}`)}
-                            onBlur={(e) => e.target.value !== String(rateOf(kind, o.id) ?? "") && void saveRate(kind, o.id, e.target.value)}
+                            onBlur={(e) => e.target.value !== String(rateOf(kind, o.id) ?? "") && saveRate(kind, o.id, e.target.value)}
                           />
                           <small>{t(`${report.currency} je Std.`, `${report.currency} per h`)}</small>
                         </label>

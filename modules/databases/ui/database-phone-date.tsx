@@ -1,4 +1,5 @@
 "use client";
+import { useLayoutSync } from "@/modules/ui/ui/effects";
 // The date sheet on phones (#992): what a date property of the full-screen
 // record and of quick add opens. Quick choices as chips (Heute, Morgen,
 // Nächste Woche, Kein Datum), a month to tap a day in, a switch for the
@@ -7,8 +8,9 @@
 // rows, and "Fertig" at the sheet's foot. Every choice is saved at once;
 // the values go through modules/shared/date-values.ts like the desktop's date field
 // (modules/ui/ui/date-input.tsx). The day arithmetic is in modules/database-model/database-phone.ts.
+import { databaseError } from "./database-action";
 import { displayWeekdayDate } from "@/modules/shared/display-date";
-import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { useId, useRef, useState, type ReactNode } from "react";
 import { Bell, CaretLeft, CaretRight, Clock } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { Select } from "@/modules/ui/ui/select";
@@ -29,7 +31,7 @@ export type PhoneReminder = {
 
 const utc = (day: string) => new Date(`${day}T12:00:00Z`);
 
-export function PhoneDatePanel({
+export function PhoneDatePanel<ChangeResult>({
   name,
   value,
   allowTime = true,
@@ -43,7 +45,7 @@ export function PhoneDatePanel({
   // false: a date property without a time of day (#327).
   allowTime?: boolean;
   // The property's own clock (#327), else the person's (#986).
-  onChange: (value: string) => unknown;
+  onChange: (value: string) => ChangeResult;
   reminder?: PhoneReminder | null;
   // Further rows below the reminder (recurrence, repeating task).
   extras?: ReactNode;
@@ -58,9 +60,13 @@ export function PhoneDatePanel({
   const [error, setError] = useState("");
   const [month, setMonth] = useState(() => (draft || today).slice(0, 7));
   const last = useRef(value);
-  useEffect(() => {
+  const revision = useRef(0);
+  const sending = useRef<string | null>(null);
+  useLayoutSync(() => {
     if (value === last.current) return;
     last.current = value;
+    revision.current++;
+    sending.current = null;
     setDraft(fieldValue(value, zone));
     setChoice("reject");
   }, [value, zone]);
@@ -78,18 +84,31 @@ export function PhoneDatePanel({
     try {
       stored = draftDateValue(next, isTimed(next), occurrence, value, zone);
     } catch (e) {
+      revision.current++;
+      sending.current = null;
       if (e instanceof InvalidDateDraft) setError(t("Bitte ein gültiges Datum eingeben.", "Please enter a valid date."));
-      else setError(serverMessage((e as Error).message));
+      else setError(e instanceof Error ? serverMessage(e.message) : databaseError(e));
       return;
     }
     setError("");
     const changed = dateToSave(stored, value);
+    if (changed !== null && sending.current === changed) return;
+    const request = ++revision.current;
+    sending.current = changed;
     if (changed === null) return;
-    const result = await onChange(changed);
-    if (result === null || result === false) {
+    try {
+      const result = await onChange(changed);
+      if (request !== revision.current || (result !== null && result !== false)) return;
+    } catch (error) {
+      if (request !== revision.current) return;
       setDraft(before);
-      setError(t("Datum konnte nicht gespeichert werden. Bitte erneut versuchen.", "The date could not be saved. Please try again."));
+      setError(databaseError(error));
+      return;
+    } finally {
+      if (request === revision.current) sending.current = null;
     }
+    setDraft(before);
+    setError(t("Datum konnte nicht gespeichert werden. Bitte erneut versuchen.", "The date could not be saved. Please try again."));
   }
 
   const monthName = new Intl.DateTimeFormat(LOCALE_TAG, { month: "long", year: "numeric", timeZone: "UTC" }).format(utc(`${month}-01`));
@@ -113,7 +132,7 @@ export function PhoneDatePanel({
               className="phone-date-chip flex-[1_1_auto] min-h-fixed-40 p-[0_theme(--spacing-fixed-12)] whitespace-nowrap"
               data-choice={id}
               aria-pressed={id === "none" ? !draft : day === target}
-              onClick={() => void save(id === "none" ? "" : withDay(draft, target))}
+              onClick={() => save(id === "none" ? "" : withDay(draft, target))}
             >
               {label}
             </button>
@@ -130,7 +149,7 @@ export function PhoneDatePanel({
             <CaretRight size={18} />
           </button>
         </div>
-        <div className="phone-date-grid [display:grid] grid-cols-[repeat(7,_minmax(0,_1fr))] justify-items-center gap-y-fixed-2">
+        <div className="phone-date-grid display-grid grid-cols-7 justify-items-center gap-y-fixed-2">
           {weekdays.map((d) => (
             <span key={d} className="phone-date-weekday p-[theme(--spacing-fixed-4)_0] text-muted-foreground [font-size:var(--text-sm)] [font-weight:600]" aria-hidden="true">
               {d}
@@ -147,7 +166,7 @@ export function PhoneDatePanel({
                   aria-label={dayName(utc(d))}
                   aria-pressed={d === day}
                   aria-current={d === today ? "date" : undefined}
-                  onClick={() => void save(withDay(draft, d))}
+                  onClick={() => save(withDay(draft, d))}
                 >
                   {Number(d.slice(8))}
                 </button>
@@ -161,27 +180,28 @@ export function PhoneDatePanel({
         <div className="phone-rows flex flex-col [background:var(--bg)] overflow-hidden">
           {(allowTime || timed) && (
             <div className="phone-row w-full m-[0] p-[theme(--spacing-fixed-6)_theme(--spacing-fixed-14)] text-left">
-              <span className="phone-row-label flex-[1] inline-flex items-center gap-fixed-12 min-w-[0]">
+              <span className="phone-row-label flex-1 inline-flex items-center gap-fixed-12 min-w-[0]">
                 <Clock size={18} aria-hidden />
                 <span id={timeLabel}>{t("Uhrzeit", "Time")}</span>
               </span>
               <input
                 type="checkbox"
                 role="switch"
+                aria-checked={timed}
                 className="sd-switch"
                 aria-labelledby={timeLabel}
                 checked={timed}
                 // Without a time property (#327) only to take a time away.
                 disabled={!allowTime && !timed}
-                onChange={(e) => void save(e.target.checked ? withTime(draft, today, 9, 0) : day, "reject")}
+                onChange={(e) => save(e.target.checked ? withTime(draft, today, 9, 0) : day, "reject")}
               />
             </div>
           )}
           {timed && time && (
             <div className="phone-row w-full m-[0] p-[theme(--spacing-fixed-6)_theme(--spacing-fixed-14)] text-left phone-date-time">
-              <span className="phone-row-label flex-[1] inline-flex items-center gap-fixed-12 min-w-[0] phone-row-sub text-secondary-text [font-size:var(--text-base)]">{t("Um", "At")}</span>
+              <span className="phone-row-label flex-1 inline-flex items-center gap-fixed-12 min-w-[0] phone-row-sub text-secondary-text [font-size:var(--text-base)]">{t("Um", "At")}</span>
               <span className="phone-date-time-fields inline-flex items-center gap-fixed-6">
-                <Select aria-label={t(`${name}: Stunde`, `${name}: hour`)} value={String(time.hour)} onChange={(e) => void save(withTime(draft, today, Number(e.target.value), time.minute), "reject")}>
+                <Select aria-label={t(`${name}: Stunde`, `${name}: hour`)} value={String(time.hour)} onChange={(e) => save(withTime(draft, today, Number(e.target.value), time.minute), "reject")}>
                   {Array.from({ length: 24 }, (_, h) => (
                     <option key={h} value={h}>
                       {hourLabel(h)}
@@ -189,7 +209,7 @@ export function PhoneDatePanel({
                   ))}
                 </Select>
                 <span aria-hidden="true">:</span>
-                <Select aria-label={t(`${name}: Minute`, `${name}: minute`)} value={String(time.minute)} onChange={(e) => void save(withTime(draft, today, time.hour, Number(e.target.value)), "reject")}>
+                <Select aria-label={t(`${name}: Minute`, `${name}: minute`)} value={String(time.minute)} onChange={(e) => save(withTime(draft, today, time.hour, Number(e.target.value)), "reject")}>
                   {minuteChoices(time.minute).map((m) => (
                     <option key={m} value={m}>
                       {String(m).padStart(2, "0")}
@@ -201,8 +221,11 @@ export function PhoneDatePanel({
           )}
           {timed && (choice !== "reject" || repeatedLocalTime(draft, zone)) && (
             <div className="phone-row w-full m-[0] p-[theme(--spacing-fixed-6)_theme(--spacing-fixed-14)] text-left">
-              <span className="phone-row-label flex-[1] inline-flex items-center gap-fixed-12 min-w-[0] phone-row-sub text-secondary-text [font-size:var(--text-base)]">{t("Zeitumstellung", "Clock change")}</span>
-              <Select aria-label={t(`${name}: Zeitumstellung`, `${name}: clock change`)} value={choice} onChange={(e) => void save(draft, e.target.value as TimeChoice)}>
+              <span className="phone-row-label flex-1 inline-flex items-center gap-fixed-12 min-w-[0] phone-row-sub text-secondary-text [font-size:var(--text-base)]">{t("Zeitumstellung", "Clock change")}</span>
+              <Select aria-label={t(`${name}: Zeitumstellung`, `${name}: clock change`)} value={choice} onChange={(e) => {
+                const next = e.target.value;
+                if (next === "earlier" || next === "later" || next === "reject") return save(draft, next);
+              }}>
                 <option value="reject">{t("Doppelte Uhrzeit: nachfragen", "Repeated time: ask")}</option>
                 <option value="earlier">{t("Erstes Vorkommen", "First occurrence")}</option>
                 <option value="later">{t("Zweites Vorkommen", "Second occurrence")}</option>
@@ -211,7 +234,7 @@ export function PhoneDatePanel({
           )}
           {reminder && (
             <div className="phone-row w-full m-[0] p-[theme(--spacing-fixed-6)_theme(--spacing-fixed-14)] text-left">
-              <span className="phone-row-label flex-[1] inline-flex items-center gap-fixed-12 min-w-[0]">
+              <span className="phone-row-label flex-1 inline-flex items-center gap-fixed-12 min-w-[0]">
                 <Bell size={18} aria-hidden />
                 <span>{t("Erinnerung", "Reminder")}</span>
               </span>
@@ -234,7 +257,7 @@ export function PhoneDatePanel({
           {error}
         </p>
       )}
-      <div className="phone-sheet-footer [position:sticky] z-4 flex items-center justify-end gap-fixed-8 [border-top:theme(--spacing-fixed-1)_solid_var(--border)] [background:var(--modal-bg,_var(--bg))]">
+      <div className="phone-sheet-footer position-sticky z-4 flex items-center justify-end gap-fixed-8 [border-top:theme(--spacing-fixed-1)_solid_var(--border)] [background:var(--modal-bg,_var(--bg))]">
         <button type="button" className="button primary" onClick={onDone}>
           {t("Fertig", "Done")}
         </button>

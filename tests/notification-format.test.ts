@@ -11,6 +11,7 @@ import { join } from "node:path";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import type { Field, Identity } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-notify-format-"));
 process.env.SMTP_HOST = "smtp.example.test";
@@ -150,19 +151,19 @@ const owner = await user("Owner"),
 const wid = await createWorkspace(owner.id, "Notify");
 const space = (await bootstrap(owner, wid)).spaces[0].id;
 await run("INSERT INTO members VALUES(?,?,?)", wid, anna.id, "editor");
-const act = async (body: Record<string, unknown>, who = owner): Promise<any> => await command(who, body);
+const act = async <Input extends { action: string }>(body: Input, who = owner): Promise<any> => await command(who, body);
 const fields: Field[] = [
   { id: "title", name: "Title", type: "text" },
   { id: "status", name: "Status", type: "select", options: ["Open", "Done"] },
 ];
-const dbId = (await act({ action: "page.create", workspaceId: wid, spaceId: space, kind: "database", title: "Tickets" })).id as string;
+const dbId = createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: space, kind: "database", title: "Tickets" })).id;
 await act({ action: "database.update", pageId: dbId, version: (await database(dbId)).version, fields, views: (await database(dbId)).views });
 
 test("a workflow's formatted message: markup for the inbox and e-mail, plain body, values literal, former members text", async () => {
   const trigger = { id: "n_t00001", type: "trigger.record.created", typeVersion: 1, label: "Neu", note: "", position: { x: 0, y: 0 }, disabled: false, config: { database: dbId } };
   const message = `**Neu:** {{n_t00001.record.title}} für [@Anna]{data-mention=${anna.id}} und [@Ben]{data-mention=${ben.id}} – $\\sqrt{2}$ [Doku](https://example.org/{{n_t00001.record.title}}) [x](javascript:alert(1))`;
   const step = { id: "n_t00002", type: "notify.person", typeVersion: 1, label: "Sagen", note: "", position: { x: 10, y: 0 }, disabled: false, config: { to: [owner.id], title: "Ticket *A*", message, channels: ["inbox", "push", "email"] } };
-  const pageId = (await act({ action: "page.create", workspaceId: wid, spaceId: space, kind: "workflow", title: "Formatiert" })).id as string;
+  const pageId = createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: space, kind: "workflow", title: "Formatiert" })).id;
   await act({ action: "workflow.draft", pageId, graph: { nodes: [trigger, step], edges: [{ id: "e_1", from: { node: trigger.id, port: "out" }, to: { node: step.id, port: "in" } }] } });
   // Cleaned on save: the unsafe link keeps its label.
   const activated = await act({ action: "workflow.activate", pageId });
@@ -211,9 +212,14 @@ test("a database rule's formatted message; plain messages stay as they were", as
       ],
     },
   });
-  const settings = (await databaseSettings(dbId)) as any;
-  assert.equal(settings.automations[0].actions[0].message, `**Erledigt** von [@Anna]{data-mention=${anna.id}} x`);
-  assert.equal(settings.automations[1].actions[0].message, "50% off_sale");
+  const settings = await databaseSettings(dbId);
+  assert.ok(settings.automations);
+  const formatted = settings.automations[0].actions[0];
+  const plain = settings.automations[1].actions[0];
+  assert.equal(formatted.type, "notify");
+  assert.equal(plain.type, "notify");
+  assert.equal(formatted.message, `**Erledigt** von [@Anna]{data-mention=${anna.id}} x`);
+  assert.equal(plain.message, "50% off_sale");
   await run("DELETE FROM notifications");
   const rid = (await act({ action: "row.create", pageId: dbId, cells: { title: "T **1**", status: "Open" } })).id;
   const version = (await one<{ version: number }>("SELECT version FROM rows WHERE id=?", rid))!.version;

@@ -51,11 +51,11 @@ export type WorkflowCondition = z.infer<typeof condition>;
 export type WorkflowConditionGroup = { kind: "group"; join: "and" | "or"; rules: (WorkflowCondition | WorkflowConditionGroup)[] };
 const innerGroup = z.object({ kind: z.literal("group"), join: z.enum(["and", "or"]), rules: z.array(condition).max(50) });
 const middleGroup = z.object({ kind: z.literal("group"), join: z.enum(["and", "or"]), rules: z.array(z.union([condition, innerGroup])).max(50) });
-export const conditionGroupSchema = z.object({
+export const conditionGroupSchema: z.ZodType<WorkflowConditionGroup> = z.object({
   kind: z.literal("group").default("group"),
   join: z.enum(["and", "or"]).default("and"),
   rules: z.array(z.union([condition, middleGroup])).max(50).default([]),
-}) as unknown as z.ZodType<WorkflowConditionGroup>;
+});
 
 // Blocks a page action writes (§6.2): text with placeholders, inserted as
 // text, never as markup (§7.4).
@@ -118,15 +118,15 @@ export const RECORD_OUTPUT: OutputField[] = [
   { key: "updatedAt", label: ["Geändert am", "Updated at"], type: "datetime" },
 ];
 // i18n-table: 1 – [German, English] pairs
-const OUTPUT_LABELS: Record<string, [string, string]> = {
+const OUTPUT_LABELS = {
   record: ["Eintrag", "Record||database noun"],
   first: ["Erster", "First"],
   page: ["Seite", "Page"],
   actor: ["Ausgelöst von", "Triggered by"],
   from: ["Von", "From"],
   to: ["Nach", "To"],
-};
-const recordOut = (key = "record"): OutputField => ({ key, label: OUTPUT_LABELS[key], type: "record", children: RECORD_OUTPUT });
+} satisfies Record<string, [string, string]>;
+const recordOut = (key: keyof typeof OUTPUT_LABELS = "record"): OutputField => ({ key, label: OUTPUT_LABELS[key], type: "record", children: RECORD_OUTPUT });
 const pageOut = (key = "page", label: [string, string] = OUTPUT_LABELS.page): OutputField => ({ key, label, type: "page", children: PAGE_OUTPUT });
 const actorOut: OutputField = { key: "actor", label: OUTPUT_LABELS.actor, type: "person", children: person };
 
@@ -139,15 +139,15 @@ export type NodeSpec = {
   icon: string;
   // Can run in the immediate part, inside the writing transaction (§2).
   inline: boolean;
-  config: z.ZodType;
-  ports: (config: Record<string, unknown>) => string[];
+  config: z.ZodType<WorkflowNode["config"]>;
+  ports: (config: WorkflowNode["config"]) => string[];
   outputs: OutputField[];
   // Triggers: the event kind (workflow_events.kind, workflow_triggers.kind).
   event?: string;
 };
 
 // i18n-table: 1 – [German, English] pairs
-const NODE_TEXT: Record<string, { name: [string, string]; description: [string, string] }> = {
+const NODE_TEXT = {
   "trigger.record.created": {
     name: ["Neuer Eintrag", "New record"],
     description: ["Ein Eintrag wird in einer Datenbank angelegt.", "A record is created in a database."],
@@ -332,13 +332,13 @@ const NODE_TEXT: Record<string, { name: [string, string]; description: [string, 
     name: ["Person benachrichtigen", "Notify person"],
     description: ["Benachrichtigung in der App, per Push, E-Mail oder Chat-App.", "A notification in the app, by push, email or chat app."],
   },
-};
+} satisfies Record<string, { name: [string, string]; description: [string, string] }>;
 
 const out = () => ["out"];
-const spec = (s: Omit<NodeSpec, "name" | "description">): NodeSpec => ({ ...s, ...NODE_TEXT[s.type] });
+const spec = (s: Omit<NodeSpec, "name" | "description" | "type"> & { type: keyof typeof NODE_TEXT }): NodeSpec => ({ ...s, ...NODE_TEXT[s.type] });
 
 // i18n-table: 1 – [German, English] pairs
-const OUT: Record<string, [string, string]> = {
+const OUT = {
   via: ["Über", "Via"],
   before: ["Vorher", "Before"],
   changed: ["Geänderte Felder", "Changed fields"],
@@ -400,7 +400,7 @@ const OUT: Record<string, [string, string]> = {
   created: ["Tag neu angelegt", "Day newly created"],
   title: ["Titel", "Title"],
   titleChanged: ["Titel gesetzt", "Title set"],
-};
+} satisfies Record<string, [string, string]>;
 // A journal day's "An diesem Tag erledigt" (#273): "Title (page or database)"
 // each, as the run's person sees the list (modules/import-export/nodes/journal.ts).
 const completedOut: OutputField = { key: "completed", label: OUT.completed, type: "list", item: "text" };
@@ -415,6 +415,12 @@ export const aiFieldSchema = z.object({
 export type AiField = z.infer<typeof aiFieldSchema>;
 const aiOutputType = (t: AiField["type"]): OutputType => (t === "select" ? "text" : t);
 // A switch case: an operator of the filters and a value (§6.3).
+export function switchCaseIds(config: WorkflowNode["config"]): WorkflowNode["config"][string][] {
+  const cases = config.cases || [];
+  if (!Array.isArray(cases)) throw new TypeError("Expected an array of switch cases");
+  return cases.map((entry) => entry.id);
+}
+
 export const switchCaseSchema = z.object({ id: z.string().regex(/^[a-z0-9]{1,12}$/), label: z.string().max(60).default(""), op: z.enum(filterOperators).default("eq"), value: shortTmpl.default("") });
 const duration = z.object({ amount: z.number().int().min(1).max(100_000), unit: z.enum(["minutes", "hours", "days"]).default("hours") });
 export const durationMs = (d: { amount: number; unit: string }) => d.amount * (d.unit === "minutes" ? 60_000 : d.unit === "hours" ? 3_600_000 : 86_400_000);
@@ -425,7 +431,7 @@ export const fixedHost = (url: string) => {
   return m ? m[1].toLowerCase() : null;
 };
 // i18n-table: 1 – [German, English] pairs (output ports; also in the marketplace meta)
-export const PORT_TEXT: Record<string, [string, string]> = {
+const portLabels = {
   out: ["weiter", "next"],
   true: ["ja", "yes"],
   false: ["nein", "no"],
@@ -437,7 +443,8 @@ export const PORT_TEXT: Record<string, [string, string]> = {
   rejected: ["abgelehnt", "rejected"],
   timeout: ["Frist abgelaufen", "timed out"],
   unclear: ["unklar", "unclear"],
-};
+} satisfies Record<string, OutputField["label"]>;
+export const PORT_TEXT: typeof portLabels & Record<string, OutputField["label"]> = portLabels;
 const nameValue = z.object({ name: z.string().trim().max(200), value: shortTmpl.default("") });
 
 export const NODE_TYPES: NodeSpec[] = [
@@ -715,7 +722,7 @@ export const NODE_TYPES: NodeSpec[] = [
     icon: "Signpost",
     inline: true,
     config: z.object({ value: shortTmpl.default(""), cases: z.array(switchCaseSchema).max(20).default([]) }),
-    ports: (c) => [...((c.cases as { id: string }[] | undefined) || []).map((x) => `case:${x.id}`), "default"],
+    ports: (c) => [...switchCaseIds(c).map((id) => `case:${String(id)}`), "default"],
     outputs: [{ key: "case", label: OUT.category, type: "text" }],
   }),
   spec({
@@ -1144,8 +1151,9 @@ export const isTrigger = (type: string) => type.startsWith("trigger.");
 // The port a step goes on through when it is skipped (switched off, or an
 // error with "continue", #893): branches, loops and approvals have no
 // "out", so they go on where nothing was chosen or done.
-const SKIP_PORTS: Record<string, string> = { "logic.if": "false", "logic.switch": "default", "logic.foreach": "done", "logic.approval": "rejected" };
-export const skipPort = (type: string) => SKIP_PORTS[type] ?? "out";
+const SKIP_PORTS = { "logic.if": "false", "logic.switch": "default", "logic.foreach": "done", "logic.approval": "rejected" };
+const skipPorts: typeof SKIP_PORTS & Record<string, string | undefined> = SKIP_PORTS;
+export const skipPort = (type: string) => skipPorts[type] ?? "out";
 // Whether a node runs in the immediate part (modules/workflows/inline.ts):
 // inline-capable, and record actions only on the triggering record.
 export function runsInline(node: Pick<WorkflowNode, "type" | "config">) {
@@ -1160,7 +1168,7 @@ export const RECORD_TRIGGERS = new Set(["trigger.record.created", "trigger.recor
 // The scope a trigger is looked up by (workflow_triggers.scope_id): the
 // database of record triggers, the address of the e-mail trigger, the
 // journal of the journal trigger ('' = all), else '' (the whole workspace).
-export function triggerScope(type: string, config: Record<string, unknown>): string {
+export function triggerScope(type: string, config: WorkflowNode["config"]): string {
   if (RECORD_TRIGGERS.has(type)) return String(config.database || "");
   if (type === "trigger.mail.received") return String(config.address || "");
   if (type === "trigger.journal.day") return String(config.journal || "");

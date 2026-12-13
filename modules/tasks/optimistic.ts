@@ -24,7 +24,7 @@ export type OptimisticOptions<T> = {
   // Changes of the same thing (a record's cell, a page's title …).
   key?: string;
   // After a failed commit (and its rollback): show the server's message.
-  onError?: (error: unknown) => void;
+  onError?: (cause: unknown) => void;
 };
 
 const latest = new Map<string, number>();
@@ -91,7 +91,9 @@ export function createOverlays<S>() {
     },
     subscribe(listener: () => void) {
       listeners.add(listener);
-      return () => void listeners.delete(listener);
+      return () => {
+        listeners.delete(listener);
+      };
     },
   };
 }

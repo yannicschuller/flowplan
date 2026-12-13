@@ -1,6 +1,7 @@
 // Server metrics (modules/platform/server-metrics.ts), time per route and the detailed AI
 // statistics (modules/admin/metrics.ts, modules/ai/ai-statistics.ts).
 import { test } from "node:test";
+import type { RecommendationInput } from "../modules/admin/recommendations";
 import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -200,8 +201,8 @@ test("AI latency for the recommendations: comparable features only, p95 and coun
   let s = await sample();
   assert.equal(s.requests, 11);
   assert.ok(s.p95! >= 20_000);
-  const ai = { enabled: true, cost: [null, null] as [null, null], tokens: [0, 0] as [number, number], currency: "EUR", topFeature: null };
-  const fires = (x: { requests: number; p95: number | null }) => rule({ ai: { ...ai, ...x } } as unknown as Parameters<typeof rule>[0], { ...DEFAULT_THRESHOLDS });
+  const ai: Omit<RecommendationInput["ai"], "requests" | "p95"> = { enabled: true, cost: [null, null], tokens: [0, 0], currency: "EUR", topFeature: null };
+  const fires = (x: { requests: number; p95: number | null }) => rule({ ai: { ...ai, ...x } } as Parameters<typeof rule>[0], { ...DEFAULT_THRESHOLDS });
   assert.equal(fires(s), null);
   // 60 slow chat requests: it fires.
   for (let i = 0; i < 49; i++) call("ask", 30_000, now - 3 * DAY);

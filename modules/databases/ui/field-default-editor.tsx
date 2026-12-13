@@ -3,6 +3,7 @@
 // fixed value for text, number, select, multi-select, checkbox and date
 // properties, "Heute"/"Jetzt" for dates and "Ersteller" for people. New
 // records without a value of their own get it; existing ones stay.
+import { isCellNumber, isCellText } from "@/modules/database-model/empty-value";
 import { cleanDefault, defaultKinds, type FieldDefault } from "@/modules/database-model/field-defaults";
 import type { Field } from "@/modules/shared/types";
 import { useT } from "@/modules/i18n/ui/i18n";
@@ -48,7 +49,7 @@ export function FieldDefaultEditor({ draft, disabled, onChange }: { draft: Field
   let control: ReactNode = null;
   if (draft.type === "select")
     control = (
-      <Select aria-label={t("Standardwert", "Default value")} value={typeof value === "string" && options.includes(value) ? value : ""} disabled={disabled} onChange={(e) => set(e.target.value ? { kind: "value", value: e.target.value } : undefined)}>
+      <Select aria-label={t("Standardwert", "Default value")} value={isCellText(value) && options.includes(value) ? value : ""} disabled={disabled} onChange={(e) => set(e.target.value ? { kind: "value", value: e.target.value } : undefined)}>
         <option value="">{t("Kein Standardwert", "No default value")}</option>
         {options.map((o) => (
           <option key={o} value={o}>
@@ -87,7 +88,7 @@ export function FieldDefaultEditor({ draft, disabled, onChange }: { draft: Field
         aria-label={t("Standardwert", "Default value")}
         placeholder={t("Kein Standardwert", "No default value")}
         disabled={disabled}
-        value={typeof value === "number" ? value : ""}
+        value={isCellNumber(value) ? value : ""}
         onChange={(e) => (e.target.value === "" || !Number.isFinite(e.target.valueAsNumber) ? set(undefined) : set({ kind: "value", value: e.target.valueAsNumber }))}
       />
     );
@@ -99,7 +100,7 @@ export function FieldDefaultEditor({ draft, disabled, onChange }: { draft: Field
         aria-label={t("Standardwert", "Default value")}
         placeholder={t("Kein Standardwert", "No default value")}
         disabled={disabled}
-        value={typeof value === "string" ? value : ""}
+        value={isCellText(value) ? value : ""}
         onChange={(e) => set(e.target.value ? { kind: "value", value: e.target.value } : undefined)}
       />
     );
@@ -111,7 +112,7 @@ export function FieldDefaultEditor({ draft, disabled, onChange }: { draft: Field
           value={choice}
           disabled={disabled}
           onChange={(e) => {
-            const next = e.target.value as Choice;
+            const next = e.target.value;
             set(next === "now" ? { kind: "now" } : next === "value" ? { kind: "value", value: "" } : undefined);
           }}
         >
@@ -122,7 +123,7 @@ export function FieldDefaultEditor({ draft, disabled, onChange }: { draft: Field
         {choice === "value" && (
           <DateInput
             name="field-default-date"
-            value={typeof value === "string" ? value : ""}
+            value={isCellText(value) ? value : ""}
             disabled={disabled}
             allowTime={!draft.noTime}
             now={false}

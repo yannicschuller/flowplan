@@ -42,6 +42,7 @@
 // only one object's blocks are in memory at a time.
 import { randomUUID } from "node:crypto";
 import { posix } from "node:path";
+import { z } from "zod";
 import { HttpError } from "@/modules/platform/http-error";
 import { ct } from "@/modules/platform/content-locale";
 import { calloutIcon } from "@/modules/document-model/callout-types";
@@ -75,7 +76,7 @@ import {
 
 const JSON_SNAPSHOT = ANYTYPE_JSON_SNAPSHOT;
 const PB_SNAPSHOT = ANYTYPE_PB_SNAPSHOT;
-export const isAnytypeExport = (entries: Map<string, unknown>) => isAnytypeNames([...entries.keys()]);
+export const isAnytypeExport = <T>(entries: ReadonlyMap<string, T>) => isAnytypeNames([...entries.keys()]);
 
 export const ANYTYPE_PROTOBUF =
   "Diese Anytype-Exportdatei ist im Protobuf-Format. Bitte exportiere den Bereich in Anytype noch einmal als „Any-Block“ im Format JSON.";
@@ -87,56 +88,59 @@ export const ANYTYPE_UNREADABLE =
 
 /* ---------- the snapshot ---------- */
 
-type Json = Record<string, unknown>;
-type Mark = { range?: { from?: number; to?: number }; type?: string | number; param?: string };
-type Block = {
-  id: string;
-  childrenIds?: string[];
-  backgroundColor?: string;
-  fields?: Json | null;
-  text?: { text?: string; style?: string | number; marks?: { marks?: Mark[] }; checked?: boolean; color?: string; iconEmoji?: string };
-  file?: { name?: string; type?: string | number; mime?: string; targetObjectId?: string; hash?: string };
-  link?: { targetBlockId?: string };
-  bookmark?: { url?: string; title?: string; targetObjectId?: string };
-  div?: Json;
-  layout?: { style?: string | number };
-  latex?: { text?: string; processor?: string | number };
-  table?: Json;
-  tableRow?: { isHeader?: boolean };
-  tableColumn?: Json;
-  tableOfContents?: Json;
-  dataview?: Dataview;
-  relation?: { key?: string };
-  smartblock?: Json;
-  featuredRelations?: Json;
-  [content: string]: unknown;
-};
-type DvRelation = { key?: string; isVisible?: boolean; width?: number };
-type DvSort = { RelationKey?: string; relationKey?: string; type?: string | number };
-type DvFilter = Json;
-type DvView = { id?: string; type?: string | number; name?: string; relations?: DvRelation[]; sorts?: DvSort[]; filters?: DvFilter[]; groupRelationKey?: string; coverRelationKey?: string };
-type Dataview = { source?: string[]; views?: DvView[]; relationLinks?: { key?: string; format?: string | number }[]; TargetObjectId?: string; targetObjectId?: string; isCollection?: boolean; objectOrders?: { viewId?: string; objectIds?: string[] }[] };
-type SnapshotData = { blocks?: Block[]; details?: Json; objectTypes?: string[]; collections?: Json | null };
-type Snapshot = { sbType?: string | number; snapshot?: { data?: SnapshotData }; data?: SnapshotData };
+type SnapshotValue = z.JSONType | undefined;
+type SnapshotFields = Record<string, z.JSONType>;
+type Block = SnapshotFields & { id: string };
+type Snapshot = { sbType: SnapshotValue; data: SnapshotFields };
+type RelationValue = string | number | boolean | string[];
 
-const str = (v: unknown) => (typeof v === "string" ? v : "");
-const list = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : typeof v === "string" && v ? [v] : []);
-const num = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : typeof v === "string" && /^-?\d+(\.\d+)?$/.test(v) ? Number(v) : null);
+function ownValue<T>(table: Readonly<Record<string, T>>, key: string | number): T | undefined {
+  return Object.hasOwn(table, key) ? table[key] : undefined;
+}
+
+const isText = (v: SnapshotValue): v is string => z.util.getParsedType(v) === "string";
+const isNumber = (v: SnapshotValue): v is number => z.util.getParsedType(v) === "number";
+const fieldsOf = (v: SnapshotValue): SnapshotFields => z.util.isObject(v) ? v : {};
+function hasLength(value: SnapshotValue) {
+  return Boolean(isText(value) || Array.isArray(value) ? value.length : fieldsOf(value).length);
+}
+function repeated(value: SnapshotValue): z.JSONType[] {
+  if (value === null || value === undefined) return [];
+  if (!Array.isArray(value)) throw new TypeError("Expected an Anytype array");
+  return value;
+}
+function sequence(value: SnapshotValue) {
+  return isText(value) ? value : repeated(value || []);
+}
+function entryFields(value: z.JSONType) {
+  if (value === null) throw new TypeError("Missing Anytype entry");
+  return fieldsOf(value);
+}
+const str = (v: SnapshotValue) => isText(v) ? v : "";
+const list = (v: SnapshotValue): string[] => {
+  if (Array.isArray(v)) return v.filter(isText);
+  return isText(v) && v ? [v] : [];
+};
+const num = (v: SnapshotValue) => {
+  if (isNumber(v) && Number.isFinite(v)) return v;
+  return isText(v) && /^-?\d+(\.\d+)?$/.test(v) ? Number(v) : null;
+};
+const hasValue = (v: SnapshotValue) => v !== undefined && v !== null && v !== "" && !(Array.isArray(v) && !v.length);
 
 // The enums as jsonpb writes them (names); numbers as a fallback.
-const SB_TYPES: Record<number, string> = { 16: "Page", 17: "ProfilePage", 288: "Template", 515: "SubObject", 518: "Workspace", 521: "STRelation", 528: "STType", 529: "STRelationOption", 533: "FileObject" };
+const SB_TYPES = { 16: "Page", 17: "ProfilePage", 288: "Template", 515: "SubObject", 518: "Workspace", 521: "STRelation", 528: "STType", 529: "STRelationOption", 533: "FileObject" };
 const TEXT_STYLES = ["Paragraph", "Header1", "Header2", "Header3", "Header4", "Quote", "Code", "Title", "Checkbox", "Marked", "Numbered", "Toggle", "Description", "Callout", "ToggleHeader1", "ToggleHeader2", "ToggleHeader3"];
 const MARK_TYPES = ["Strikethrough", "Keyboard", "Italic", "Bold", "Underscored", "Link", "TextColor", "BackgroundColor", "Mention", "Emoji", "Object"];
 const VIEW_TYPES = ["Table", "List", "Gallery", "Kanban", "Calendar", "Graph"];
 const LAYOUT_STYLES = ["Row", "Column", "Div", "Header", "TableRows", "TableColumns"];
 const LATEX = ["Latex", "Mermaid", "Chart", "Youtube", "Vimeo", "Soundcloud", "GoogleMaps", "Miro", "Figma", "Twitter", "OpenStreetMap", "Reddit", "Facebook", "Instagram", "Telegram", "GithubGist", "Codepen", "Bilibili", "Excalidraw", "Kroki", "Graphviz", "Sketchfab", "Image", "Drawio", "Spotify"];
 const FILE_TYPES = ["None", "File", "Image", "Video", "Audio", "PDF"];
-const enumName = (v: unknown, names: string[], fallback = "") => (typeof v === "string" ? v : typeof v === "number" ? names[v] ?? fallback : fallback);
-const sbTypeOf = (v: unknown) => (typeof v === "string" ? v : typeof v === "number" ? SB_TYPES[v] ?? String(v) : "");
+const enumName = (v: SnapshotValue, names: string[], fallback = "") => (isText(v) ? v : isNumber(v) ? names[v] ?? fallback : fallback);
+const sbTypeOf = (v: SnapshotValue) => (isText(v) ? v : isNumber(v) ? ownValue(SB_TYPES, v) ?? String(v) : "");
 
 // Relation formats (model.RelationFormat): numbers in details.
-const FORMAT: Record<number, string> = { 0: "longtext", 1: "shorttext", 2: "number", 3: "status", 4: "date", 5: "file", 6: "checkbox", 7: "url", 8: "email", 9: "phone", 10: "emoji", 11: "tag", 100: "object" };
-const formatOf = (v: unknown) => (typeof v === "string" ? v : typeof v === "number" ? FORMAT[v] ?? "longtext" : "longtext");
+const FORMAT = { 0: "longtext", 1: "shorttext", 2: "number", 3: "status", 4: "date", 5: "file", 6: "checkbox", 7: "url", 8: "email", 9: "phone", 10: "emoji", 11: "tag", 100: "object" };
+const formatOf = (v: SnapshotValue) => (isText(v) ? v : isNumber(v) ? ownValue(FORMAT, v) ?? "longtext" : "longtext");
 // Object layouts (model.ObjectType.Layout).
 const LAYOUT = { basic: 0, profile: 1, todo: 2, set: 3, note: 9, bookmark: 11, collection: 14 } as const;
 
@@ -156,10 +160,10 @@ const INTERNAL = new Set(
     .split(" "),
 );
 // A relation's format as a page property's type.
-const PROPERTY_TYPES: Record<string, PagePropertyType> = { number: "number", checkbox: "checkbox", date: "date", url: "url", email: "email", phone: "phone", status: "select", tag: "multiselect" };
+const PROPERTY_TYPES = { number: "number", checkbox: "checkbox", date: "date", url: "url", email: "email", phone: "phone", status: "select", tag: "multiselect" } satisfies Record<string, PagePropertyType>;
 // Anytype's own relations a person sees, in case the export lacks their
 // relation object.
-const BUNDLED: Record<string, { name: string; format: string }> = {
+const BUNDLED = {
   description: { name: "Description", format: "longtext" },
   done: { name: "Done", format: "checkbox" },
   dueDate: { name: "Due date", format: "date" },
@@ -175,15 +179,15 @@ const NO_TYPE_DATABASE = new Set(
 );
 
 // Anytype's colours (modules/document-model/text-marks.ts palettes; option colours as ours).
-const TEXT_COLORS: Record<string, string> = {
+const TEXT_COLORS = {
   grey: "#8b8a92", yellow: "#d9a400", orange: "#ec6c0e", red: "#e03131", pink: "#d6336c", purple: "#8f4ad9", blue: "#1c7ed6", ice: "#1c7ed6", teal: "#2f9e44", lime: "#2f9e44",
 };
-const HIGHLIGHTS: Record<string, string> = {
+const HIGHLIGHTS = {
   grey: "#e2e1dd", yellow: "#ffec99", orange: "#ffd8a8", red: "#ffcaca", pink: "#fcc9dc", purple: "#e3d3fa", blue: "#c5e0fa", ice: "#c5e0fa", teal: "#c3eecb", lime: "#c3eecb",
 };
-const OPTION_COLORS: Record<string, string> = { grey: "gray", yellow: "yellow", orange: "orange", red: "red", pink: "pink", purple: "purple", blue: "blue", ice: "blue", teal: "teal", lime: "green" };
-export const anytypeColor = (raw: unknown) => tagColorFrom(OPTION_COLORS[str(raw).toLowerCase()] || "gray");
-const CALLOUTS: Record<string, string> = { red: "caution", orange: "warning", yellow: "warning", lime: "tip", teal: "tip", blue: "note", ice: "note", purple: "important", pink: "important" };
+const OPTION_COLORS = { grey: "gray", yellow: "yellow", orange: "orange", red: "red", pink: "pink", purple: "purple", blue: "blue", ice: "blue", teal: "teal", lime: "green" };
+export const anytypeColor = (raw: SnapshotValue) => tagColorFrom(ownValue(OPTION_COLORS, str(raw).toLowerCase()) || "gray");
+const CALLOUTS = { red: "caution", orange: "warning", yellow: "warning", lime: "tip", teal: "tip", blue: "note", ice: "note", purple: "important", pink: "important" };
 
 // A link a browser opens safely; Anytype's own links to objects
 // ("anytype://object?objectId=…") lead to their page.
@@ -201,7 +205,13 @@ function safeHref(url: string, objectLink: (id: string) => string | null): strin
 
 /* ---------- the index of all objects ---------- */
 
-type ObjectInfo = { id: string; sbType: string; path: string; details: Json; layout: number; typeId: string; dataview?: Dataview; members?: string[] };
+type ObjectInfo = { id: string; sbType: string; path: string; details: SnapshotFields; indexedDetails?: z.JSONType[]; layout: number; typeId: string; dataview?: SnapshotFields; members?: string[] };
+function relationValue(o: ObjectInfo, key: string): SnapshotValue {
+  if (!o.indexedDetails) return ownValue(o.details, key);
+  if (key === "length") return o.indexedDetails.length;
+  return Object.hasOwn(o.indexedDetails, key) ? o.indexedDetails[Number(key)] : undefined;
+}
+const detailEntries = (o: ObjectInfo) => Object.entries(o.indexedDetails ?? o.details);
 type TypeInfo = { id: string; name: string; uniqueKey: string; emoji: string; relations: string[] };
 type RelationInfo = { key: string; name: string; format: string; hidden: boolean };
 type OptionInfo = { name: string; color: string; relationKey: string };
@@ -210,26 +220,29 @@ type FileInfo = { id: string; name: string; mime: string; path: string | null };
 // The kind of object a snapshot without (or with an older) sbType holds:
 // by its folder, or a "SubObject" of the workspace (older exports: types,
 // relations and options) by its layout.
-const SB_BY_FOLDER: Record<string, string> = { objects: "Page", types: "STType", relations: "STRelation", relationsOptions: "STRelationOption", templates: "Template", filesObjects: "FileObject" };
-const SB_BY_LAYOUT: Record<number, string> = { 4: "STType", 5: "STRelation", 13: "STRelationOption" };
-function kindOf(snap: Snapshot, data: SnapshotData, path: string) {
-  const own = sbTypeOf(snap.sbType);
-  if (own === "SubObject") return SB_BY_LAYOUT[num((data.details as Json | undefined)?.layout) ?? -1] ?? own;
+const SB_BY_FOLDER = { objects: "Page", types: "STType", relations: "STRelation", relationsOptions: "STRelationOption", templates: "Template", filesObjects: "FileObject" };
+const SB_BY_LAYOUT = { 4: "STType", 5: "STRelation", 13: "STRelationOption" };
+function kindOf(snap: Snapshot, details: SnapshotFields, path: string) {
+  const kind = sbTypeOf(snap.sbType);
+  if (kind === "SubObject") return ownValue(SB_BY_LAYOUT, num(details.layout) ?? -1) ?? kind;
   // "Set" was a kind of its own before sets became pages with layout set.
-  if (own === "Set" || own === "Collection") return "Page";
-  return own || SB_BY_FOLDER[posix.basename(posix.dirname(path))] || "";
+  if (kind === "Set" || kind === "Collection") return "Page";
+  return kind || ownValue(SB_BY_FOLDER, posix.basename(posix.dirname(path))) || "";
 }
 function readSnapshot(data: ZipData): Snapshot | null {
   try {
-    const parsed = JSON.parse(zipText(data)) as unknown;
-    return parsed && typeof parsed === "object" ? (parsed as Snapshot) : null;
+    const parsed: z.JSONType = JSON.parse(zipText(data));
+    const envelope = fieldsOf(parsed);
+    const body = fieldsOf(envelope.snapshot).data ?? envelope.data;
+    if (!z.util.isObject(body) && !Array.isArray(body)) return null;
+    return { sbType: envelope.sbType, data: fieldsOf(body) };
   } catch {
     return null;
   }
 }
 // The object's own block: the one with its id, or the one no block names
 // as a child.
-function rootBlock(blocks: Block[], id: string) {
+function rootBlock<T extends SnapshotFields>(blocks: T[], id: string) {
   const byId = new Map(blocks.map((b) => [b.id, b]));
   if (byId.has(id)) return byId.get(id)!;
   const children = new Set(blocks.flatMap((b) => b.childrenIds || []));
@@ -264,14 +277,14 @@ export function parseAnytype(entries: Map<string, ZipData>, fallbackTitle: strin
     const snap = readSnapshot(entries.get(path)!);
     // pb.SnapshotWithType ({sbType, snapshot: {data}}); a bare
     // pb.ChangeSnapshot ({data}) as well.
-    const data = snap?.snapshot?.data ?? snap?.data;
-    if (!snap || !data || typeof data !== "object") {
+    if (!snap) {
       unreadable++;
       continue;
     }
-    const details = (data.details && typeof data.details === "object" ? data.details : {}) as Json;
+    const { data } = snap;
+    const details = fieldsOf(data.details);
     const id = str(details.id) || posix.basename(path).replace(/\.pb\.json$/, "");
-    const sbType = kindOf(snap, data, path);
+    const sbType = kindOf(snap, details, path);
     if (details.isDeleted === true) continue;
     switch (sbType) {
       case "STType":
@@ -317,14 +330,17 @@ export function parseAnytype(entries: Map<string, ZipData>, fallbackTitle: strin
       archived++;
       continue;
     }
-    const blocks = Array.isArray(data.blocks) ? data.blocks : [];
     const layout = num(details.resolvedLayout) ?? num(details.layout) ?? 0;
     const info: ObjectInfo = { id, sbType, path, details, layout, typeId: str(details.type) };
+    if (Array.isArray(data.details)) info.indexedDetails = data.details;
     if (sbType === "Page" && (layout === LAYOUT.set || layout === LAYOUT.collection)) {
+      const blocks = Array.isArray(data.blocks) ? data.blocks.map(entryFields) : [];
       const root = rootBlock(blocks, id);
-      const dv = blocks.find((b) => b.dataview && (root?.childrenIds || []).includes(b.id))?.dataview ?? blocks.find((b) => b.dataview)?.dataview;
-      info.dataview = dv ?? {};
-      if (layout === LAYOUT.collection) info.members = list((data.collections as Json | null | undefined)?.objects);
+      const children = root?.childrenIds;
+      const linked = (b: SnapshotFields) => isText(children) ? children.includes(String(b.id)) : repeated(children || []).includes(b.id);
+      const dv = blocks.find((b) => b.dataview && linked(b)) ?? blocks.find((b) => b.dataview);
+      info.dataview = fieldsOf(dv?.dataview);
+      if (layout === LAYOUT.collection) info.members = list(fieldsOf(data.collections).objects);
     }
     objects.set(id, info);
   }
@@ -336,10 +352,16 @@ export function parseAnytype(entries: Map<string, ZipData>, fallbackTitle: strin
   const typeByKey = new Map([...types.values()].map((t) => [t.uniqueKey, t]));
   const typeOf = (o: ObjectInfo) => types.get(o.typeId) ?? typeByKey.get(o.typeId);
   const typeKey = (t: TypeInfo | undefined) => (t?.uniqueKey || "").replace(/^ot-/, "");
-  const relation = (key: string): RelationInfo | null => relations.get(key) ?? (BUNDLED[key] ? { key, ...BUNDLED[key], hidden: false } : null);
-  const shownRelation = (key: string) => {
+  const relation = (key: z.JSONType): RelationInfo | null => {
+    const custom = isText(key) ? relations.get(key) : undefined;
+    if (custom) return custom;
+    const name = String(key);
+    const bundled = ownValue(BUNDLED, name);
+    return bundled ? { key: name, ...bundled, hidden: false } : null;
+  };
+  const shownRelation = (key: z.JSONType) => {
     const r = relation(key);
-    return r && !r.hidden && (!INTERNAL.has(key) || key === "tag") ? r : null;
+    return r && !r.hidden && (!INTERNAL.has(r.key) || r.key === "tag") ? r : null;
   };
 
   const pagesOf = [...objects.values()].filter((o) => o.sbType === "Page" && o.layout !== LAYOUT.set && o.layout !== LAYOUT.collection);
@@ -361,9 +383,12 @@ export function parseAnytype(entries: Map<string, ZipData>, fallbackTitle: strin
   type Db = { key: string; title: string; icon?: string; source: ObjectInfo | null; type: TypeInfo | null; members: string[]; claimed: Set<string> };
   const dbs: Db[] = [];
   const claimedBy = new Map<string, Db>();
-  const ordered = (dv: Dataview | undefined, ids: string[]) => {
-    const order = dv?.objectOrders?.find((o) => o.viewId === dv.views?.[0]?.id)?.objectIds || [];
-    if (!order.length) return ids;
+  const ordered = (dv: SnapshotFields | undefined, ids: string[]) => {
+    const viewId = fieldsOf(sequence(dv?.views)[0]).id;
+    const entry = repeated(dv?.objectOrders).find((o) => entryFields(o).viewId === viewId);
+    const objectIds = fieldsOf(entry).objectIds;
+    if (!hasLength(objectIds)) return ids;
+    const order = repeated(objectIds);
     const rank = new Map(order.map((id, i) => [id, i]));
     return [...ids].sort((a, b) => (rank.get(a) ?? Infinity) - (rank.get(b) ?? Infinity));
   };
@@ -384,12 +409,12 @@ export function parseAnytype(entries: Map<string, ZipData>, fallbackTitle: strin
       const typeIds = new Set(setOf.filter((id) => types.has(id) || typeByKey.has(id)));
       const relKeys = setOf.map((id) => relationKeyById.get(id)).filter((k): k is string => !!k);
       members = pagesOf
-        .filter((p) => typeIds.has(p.typeId) || relKeys.some((k) => { const v = p.details[k]; return v !== undefined && v !== null && v !== "" && !(Array.isArray(v) && !v.length); }))
+        .filter((p) => typeIds.has(p.typeId) || relKeys.some((k) => hasValue(relationValue(p, k))))
         .map((p) => p.id)
         .sort(byCreation);
       if (!setOf.length) warnings.add("Ein Anytype-Set ohne Quelle wird eine leere Datenbank.");
     }
-    const db: Db = { key: dbKey(o.id), title: titleOf(o.id), ...(str(o.details.iconEmoji) ? { icon: str(o.details.iconEmoji) } : {}), source: o, type: null, members: ordered(o.dataview, members), claimed: new Set() };
+    const db: Db = { key: dbKey(o.id), title: titleOf(o.id), ...(!!str(o.details.iconEmoji) && { icon: str(o.details.iconEmoji) }), source: o, type: null, members: ordered(o.dataview, members), claimed: new Set() };
     claim(db);
     dbs.push(db);
   }
@@ -399,7 +424,7 @@ export function parseAnytype(entries: Map<string, ZipData>, fallbackTitle: strin
     if (NO_TYPE_DATABASE.has(typeKey(type))) continue;
     const members = pagesOf.filter((p) => typeOf(p) === type && !claimedBy.has(p.id)).map((p) => p.id).sort(byCreation);
     if (!members.length) continue;
-    const db: Db = { key: `type:${type.id}`, title: (type.name || untitled).slice(0, 200), ...(type.emoji ? { icon: type.emoji } : {}), source: null, type, members, claimed: new Set() };
+    const db: Db = { key: `type:${type.id}`, title: (type.name || untitled).slice(0, 200), ...(!!type.emoji && { icon: type.emoji }), source: null, type, members, claimed: new Set() };
     claim(db);
     dbs.push(db);
   }
@@ -484,18 +509,18 @@ export function parseAnytype(entries: Map<string, ZipData>, fallbackTitle: strin
   /* ---------- relation values ---------- */
 
   const optionName = (id: string) => optionsById.get(id)?.name ?? (/^bafy[a-z0-9]{20,}$/i.test(id) ? null : id.slice(0, 200));
-  const dayOf = (v: unknown): string | null => {
+  const dayOf = (v: SnapshotValue): string | null => {
     const n = num(v);
     if (n !== null && n > 0 && n < 8.64e12) return new Date(Math.round(n * 1000 + 12 * 3600e3)).toISOString().slice(0, 10);
-    if (typeof v === "string" && !Number.isNaN(new Date(v).getTime())) return new Date(v).toISOString().slice(0, 10);
+    if (isText(v) && !Number.isNaN(new Date(v).getTime())) return new Date(v).toISOString().slice(0, 10);
     return null;
   };
-  const iso = (v: unknown) => {
+  const iso = (v: SnapshotValue) => {
     const n = num(v);
     return n !== null && n > 0 && n < 8.64e12 ? new Date(n * 1000).toISOString() : undefined;
   };
   // A value as a page property (or a text cell): null when empty.
-  function plainValue(r: RelationInfo, raw: unknown): FrontmatterValue | null {
+  function plainValue(r: RelationInfo, raw: SnapshotValue): RelationValue | null {
     switch (r.format) {
       case "number":
         return num(raw);
@@ -518,29 +543,35 @@ export function parseAnytype(entries: Map<string, ZipData>, fallbackTitle: strin
         return titles.length ? titles.join(", ").slice(0, 2000) : null;
       }
       default: {
-        const text = typeof raw === "string" ? raw : typeof raw === "number" ? String(raw) : "";
+        const text = isText(raw) ? raw : isNumber(raw) ? String(raw) : "";
         return text.trim() ? text.slice(0, 10000) : null;
       }
     }
   }
   const hints: PropertyHints = new Map();
-  const tagColors: Record<string, string> = {};
-  const optionsOf = (key: string) => {
+  const optionsOf = (key: z.JSONType) => {
     const found = [...optionsById.entries()].filter(([, o]) => o.relationKey === key);
     return { names: [...new Set(found.map(([, o]) => o.name).filter(Boolean))].slice(0, 300), colors: Object.fromEntries(found.filter(([, o]) => o.name && o.color).map(([, o]) => [o.name, anytypeColor(o.color)])) };
   };
-  for (const o of optionsById.values()) if (o.relationKey === "tag" && o.name && o.color) tagColors[o.name] = OPTION_COLORS[o.color.toLowerCase()] || "gray";
+  const tagColors = Object.fromEntries([...optionsById.values()]
+    .filter((o) => o.relationKey === "tag" && o.name && o.color)
+    .map((o) => [o.name, anytypeColor(o.color)]));
 
   /* ---------- blocks ---------- */
 
-  type Ctx = { key: string; blocks: Map<string, Block>; embed: (dv: Dataview, block: Block) => string };
+  type Ctx = { key: string; blocks: Map<string, Block>; embed: (dv: SnapshotFields, block: Block) => string };
   const note = (kind: ReportKind, detail: string) => current && report.add(kind, detail, current);
   const missingBlock = (what: string) => `<p><em>${esc(ct(`[Anytype: ${what} nicht übernommen]`, `[Anytype: ${what} not imported]`))}</em></p>`;
 
-  function inline(text: string, marks: Mark[]): string {
+  function inline(text: string, marks: z.JSONType[]): string {
     const length = text.length;
     const valid = marks
-      .map((m) => ({ type: enumName(m.type, MARK_TYPES), from: Math.max(0, Math.min(length, num(m.range?.from) ?? 0)), to: Math.max(0, Math.min(length, num(m.range?.to) ?? 0)), param: str(m.param) }))
+      .map((mark) => {
+        const m = entryFields(mark);
+        const range = fieldsOf(m.range);
+        const offset = (n: SnapshotValue) => Math.max(0, Math.min(length, num(n) ?? 0));
+        return { type: enumName(m.type, MARK_TYPES), from: offset(range.from), to: offset(range.to), param: str(m.param) };
+      })
       .filter((m) => m.to > m.from);
     const points = [...new Set([0, length, ...valid.flatMap((m) => [m.from, m.to])])].sort((a, b) => a - b);
     let html = "",
@@ -561,9 +592,9 @@ export function parseAnytype(entries: Map<string, ZipData>, fallbackTitle: strin
       if (has("Underscored")) part = `<u>${part}</u>`;
       if (has("Italic")) part = `<em>${part}</em>`;
       if (has("Bold")) part = `<strong>${part}</strong>`;
-      const color = TEXT_COLORS[(has("TextColor")?.param || "").toLowerCase()];
+      const color = ownValue(TEXT_COLORS, (has("TextColor")?.param || "").toLowerCase());
       if (color) part = `<span style="color: ${color}">${part}</span>`;
-      const background = HIGHLIGHTS[(has("BackgroundColor")?.param || "").toLowerCase()];
+      const background = ownValue(HIGHLIGHTS, (has("BackgroundColor")?.param || "").toLowerCase());
       if (background) part = `<mark style="background-color: ${background}">${part}</mark>`;
       const target = has("Mention") || has("Object");
       const link = has("Link");
@@ -579,14 +610,18 @@ export function parseAnytype(entries: Map<string, ZipData>, fallbackTitle: strin
     flush();
     return html;
   }
-  const textOf = (b: Block) => inline(str(b.text?.text), Array.isArray(b.text?.marks?.marks) ? b.text!.marks!.marks! : []);
-  const plain = (b: Block) => str(b.text?.text);
-  const styleOf = (b: Block) => enumName(b.text?.style, TEXT_STYLES, "Paragraph");
+  const textOf = (b: Block) => {
+    const text = fieldsOf(b.text);
+    const marks = fieldsOf(text.marks).marks;
+    return inline(str(text.text), Array.isArray(marks) ? marks : []);
+  };
+  const plain = (b: Block) => str(fieldsOf(b.text).text);
+  const styleOf = (b: Block) => enumName(fieldsOf(b.text).style, TEXT_STYLES, "Paragraph");
   const LIST_STYLES = new Set(["Marked", "Numbered", "Checkbox"]);
 
   function renderChildren(block: Block, ctx: Ctx, depth: number): string {
     if (depth > 40) return "";
-    const kids = (block.childrenIds || []).map((id) => ctx.blocks.get(id)).filter((b): b is Block => !!b);
+    const kids = repeated(block.childrenIds || []).map((id) => isText(id) ? ctx.blocks.get(id) : undefined).filter((b): b is Block => !!b);
     let html = "";
     for (let i = 0; i < kids.length; i++) {
       const b = kids[i];
@@ -598,7 +633,7 @@ export function parseAnytype(entries: Map<string, ZipData>, fallbackTitle: strin
         const body = items
           .map((item) => {
             const inner = `<p>${textOf(item)}</p>${renderChildren(item, ctx, depth + 1)}`;
-            return withBlockId(style === "Checkbox" ? `<li data-type="taskItem" data-checked="${item.text?.checked === true}">${inner}</li>` : `<li>${inner}</li>`, item.id);
+            return withBlockId(style === "Checkbox" ? `<li data-type="taskItem" data-checked="${fieldsOf(item.text).checked === true}">${inner}</li>` : `<li>${inner}</li>`, item.id);
           })
           .join("");
         html += style === "Checkbox" ? `<ul data-type="taskList">${body}</ul>` : style === "Numbered" ? `<ol>${body}</ol>` : `<ul>${body}</ul>`;
@@ -610,16 +645,25 @@ export function parseAnytype(entries: Map<string, ZipData>, fallbackTitle: strin
   }
 
   function renderTable(block: Block, ctx: Ctx) {
-    const [colsId, rowsId] = block.childrenIds || [];
-    const columns = (ctx.blocks.get(colsId)?.childrenIds || []).slice(0, 50);
-    const rows = (ctx.blocks.get(rowsId)?.childrenIds || []).slice(0, 500);
+    const [colsId, rowsId] = sequence(block.childrenIds);
+    const tableIds = (id: z.JSONType, limit: number) =>
+      isText(id) ? sequence(ctx.blocks.get(id)?.childrenIds).slice(0, limit) : [];
+    const columns = tableIds(colsId, 50);
+    const rows = tableIds(rowsId, 500);
     if (!columns.length || !rows.length) return "";
-    return `<table><tbody>${rows
+    const rowIds = repeated(rows);
+    const columnIds = repeated(columns);
+    return `<table><tbody>${rowIds
       .map((rowId) => {
-        const row = ctx.blocks.get(rowId);
-        const cells = new Map((row?.childrenIds || []).map((id) => [id.slice(rowId.length + 1), ctx.blocks.get(id)]));
-        const tag = row?.tableRow?.isHeader ? "th" : "td";
-        return `<tr>${columns.map((c) => { const cell = cells.get(c); return `<${tag}><p>${cell?.text ? textOf(cell) : ""}</p></${tag}>`; }).join("")}</tr>`;
+        const row = isText(rowId) ? ctx.blocks.get(rowId) : undefined;
+        const cells = new Map<string, Block | undefined>();
+        if (row) for (const id of repeated(row.childrenIds || [])) {
+          if (Array.isArray(id)) continue;
+          if (!isText(id)) throw new TypeError("Expected an Anytype cell id");
+          cells.set(id.slice(row.id.length + 1), ctx.blocks.get(id));
+        }
+        const tag = fieldsOf(row?.tableRow).isHeader ? "th" : "td";
+        return `<tr>${columnIds.map((c) => { const cell = isText(c) ? cells.get(c) : undefined; return `<${tag}><p>${cell?.text ? textOf(cell) : ""}</p></${tag}>`; }).join("")}</tr>`;
       })
       .join("")}</tbody></table>`;
   }
@@ -641,7 +685,7 @@ export function parseAnytype(entries: Map<string, ZipData>, fallbackTitle: strin
         case "Quote":
           return `<blockquote><p>${text}</p>${children()}</blockquote>`;
         case "Code": {
-          const lang = str(b.fields?.lang);
+          const lang = str(fieldsOf(b.fields).lang);
           return codeBlockHtml(plain(b), /^[\w+#.-]{1,30}$/.test(lang) ? lang : null);
         }
         case "Toggle":
@@ -650,9 +694,9 @@ export function parseAnytype(entries: Map<string, ZipData>, fallbackTitle: strin
         case "ToggleHeader3":
           return `<details><summary>${esc(plain(b).slice(0, 500) || "…")}</summary><div>${children() || "<p></p>"}</div></details>`;
         case "Callout": {
-          const emoji = str(b.text.iconEmoji);
+          const emoji = str(fieldsOf(b.text).iconEmoji);
           const symbol = calloutIcon(emoji);
-          const type = CALLOUTS[str(b.backgroundColor).toLowerCase()] || "note";
+          const type = ownValue(CALLOUTS, str(b.backgroundColor).toLowerCase()) || "note";
           const own = `${!symbol && emoji ? `${esc(emoji.slice(0, 16))} ` : ""}${text}`;
           return `<aside data-callout="${type}"${symbol ? ` data-callout-icon="${esc(symbol)}"` : ""}>${own ? `<p>${own}</p>` : ""}${children() || (own ? "" : "<p></p>")}</aside>`;
         }
@@ -661,20 +705,21 @@ export function parseAnytype(entries: Map<string, ZipData>, fallbackTitle: strin
       }
     }
     if (b.layout) {
-      const style = enumName(b.layout.style, LAYOUT_STYLES, "Row");
+      const style = enumName(fieldsOf(b.layout).style, LAYOUT_STYLES, "Row");
       return style === "Header" ? "" : children();
     }
     if (b.smartblock !== undefined || b.featuredRelations !== undefined || b.relation !== undefined) return b.smartblock !== undefined ? children() : "";
     if (b.div !== undefined) return "<hr>";
     if (b.file) {
-      const type = enumName(b.file.type, FILE_TYPES, "File");
-      const found = fileOf(str(b.file.targetObjectId) || undefined, str(b.file.name) || undefined);
-      if (!found) return str(b.file.name) ? `<p>${esc(str(b.file.name).slice(0, 200))}</p>` : "";
-      if (type === "Image" && /^image\//.test(found.mime)) return `<img src="${found.href}">`;
+      const file = fieldsOf(b.file);
+      const type = enumName(file.type, FILE_TYPES, "File");
+      const found = fileOf(str(file.targetObjectId) || undefined, str(file.name) || undefined);
+      if (!found) return str(file.name) ? `<p>${esc(str(file.name).slice(0, 200))}</p>` : "";
+      if (type === "Image" && found.mime.startsWith("image/")) return `<img src="${found.href}">`;
       return `<div data-import-file="${found.href}" data-title="${esc(found.name)}"></div>`;
     }
     if (b.link) {
-      const target = str(b.link.targetBlockId);
+      const target = str(fieldsOf(b.link).targetBlockId);
       if (fileObjects.has(target)) {
         const found = fileOf(target);
         return found ? `<div data-import-file="${found.href}" data-title="${esc(found.name)}"></div>` : "";
@@ -685,16 +730,18 @@ export function parseAnytype(entries: Map<string, ZipData>, fallbackTitle: strin
       return href ? `<p><a href="${esc(href)}">${esc(shown)}</a></p>` : objects.has(target) ? `<p>${esc(shown)}</p>` : "";
     }
     if (b.bookmark) {
-      const url = str(b.bookmark.url) || str(objects.get(str(b.bookmark.targetObjectId))?.details.source);
+      const bookmark = fieldsOf(b.bookmark);
+      const url = str(bookmark.url) || str(objects.get(str(bookmark.targetObjectId))?.details.source);
       const href = safeHref(url, objectLink);
-      const shown = (str(b.bookmark.title) || url).slice(0, 500);
+      const shown = (str(bookmark.title) || url).slice(0, 500);
       if (!href) return shown ? `<p>${esc(shown)}</p>` : "";
       note("embed", `bookmark: ${url.slice(0, 200)}`);
       return `<p><a href="${esc(href)}">${esc(shown)}</a></p>`;
     }
     if (b.latex) {
-      const processor = enumName(b.latex.processor, LATEX, "Latex");
-      const text = str(b.latex.text).trim().slice(0, 20000);
+      const latex = fieldsOf(b.latex);
+      const processor = enumName(latex.processor, LATEX, "Latex");
+      const text = str(latex.text).trim().slice(0, 20000);
       if (!text) return "";
       if (processor === "Latex") return `<div data-math="${esc(text)}"></div>`;
       if (processor === "Mermaid") return codeBlockHtml(text, "mermaid");
@@ -708,7 +755,7 @@ export function parseAnytype(entries: Map<string, ZipData>, fallbackTitle: strin
     }
     if (b.table) return renderTable(b, ctx);
     if (b.tableOfContents !== undefined) return `<div data-toc-block="3"></div>`;
-    if (b.dataview) return ctx.embed(b.dataview, b);
+    if (b.dataview) return ctx.embed(fieldsOf(b.dataview), b);
     const kind = Object.keys(b).find((k) => !["id", "childrenIds", "fields", "restrictions", "backgroundColor", "align", "verticalAlign"].includes(k)) || "block";
     if (kind === "widget" || kind === "chat") return "";
     warnings.add(`Block „${kind.slice(0, 60)}“ wird nicht übernommen.`);
@@ -720,7 +767,7 @@ export function parseAnytype(entries: Map<string, ZipData>, fallbackTitle: strin
   // (title, description, featured relations).
   function convert(o: ObjectInfo, key: string, embed: Ctx["embed"]) {
     const snap = readSnapshot(entries.get(o.path)!);
-    const blocks = ((snap?.snapshot?.data ?? snap?.data)?.blocks || []).filter((b): b is Block => !!b && typeof b === "object" && typeof (b as Block).id === "string");
+    const blocks = repeated(snap?.data.blocks || []).filter((b): b is Block => z.util.isObject(b) && isText(b.id));
     const root = rootBlock(blocks, o.id);
     current = key;
     const ctx: Ctx = { key, blocks: new Map(blocks.map((b) => [b.id, b])), embed };
@@ -736,26 +783,24 @@ export function parseAnytype(entries: Map<string, ZipData>, fallbackTitle: strin
 
   /* ---------- fields and views of the databases ---------- */
 
-  type Built = { database: ImportDatabase; fieldOfKey: Map<string, Field>; objectFields: { field: Field; key: string }[] };
+  type Built = { database: ImportDatabase; fieldOfKey: Map<z.JSONType, Field>; objectFields: { field: Field; key: string }[] };
   const built = new Map<string, Built>();
   let viewFilters = 0,
     graphViews = 0;
-  const hasValue = (v: unknown) => v !== undefined && v !== null && v !== "" && !(Array.isArray(v) && !v.length);
   function buildFields(db: Db): Built {
     const dv = db.source?.dataview;
-    const keys: string[] = [];
-    const add = (key: string | undefined) => key && key !== "name" && !keys.includes(key) && keys.push(key);
-    for (const r of dv?.views?.[0]?.relations || []) add(r.key);
-    for (const view of dv?.views || []) for (const r of view.relations || []) add(r.key);
-    for (const r of dv?.relationLinks || []) add(r.key);
+    const keys: z.JSONType[] = [];
+    const add = (key: SnapshotValue) => keys.length < 80 && key && key !== "name" && !keys.includes(key) && keys.push(key);
+    for (const view of sequence(dv?.views)) for (const r of sequence(entryFields(view).relations)) add(entryFields(r).key);
+    for (const r of sequence(dv?.relationLinks)) add(entryFields(r).key);
     for (const id of db.type?.relations || []) add(relationKeyById.get(id));
     // Relations the records have values for, as further fields.
-    for (const id of db.members) for (const [key, value] of Object.entries(objects.get(id)?.details || {})) if (hasValue(value) && shownRelation(key)) add(key);
+    for (const id of db.members) for (const [key, value] of detailEntries(objects.get(id)!)) if (hasValue(value) && shownRelation(key)) add(key);
     const fields: Field[] = [{ id: "title", name: ct("Name", "Name"), type: "text" }];
-    const fieldOfKey = new Map<string, Field>([["name", fields[0]]]);
+    const fieldOfKey = new Map<z.JSONType, Field>([["name", fields[0]]]);
     const objectFields: Built["objectFields"] = [];
     let n = 0;
-    for (const key of keys.slice(0, 80)) {
+    for (const key of keys) {
       if (key === "createdDate" || key === "lastModifiedDate") {
         const field: Field = { id: `f${++n}`, name: relation(key)!.name.slice(0, 200), type: key === "createdDate" ? "created_at" : "updated_at" };
         fields.push(field);
@@ -789,12 +834,12 @@ export function parseAnytype(entries: Map<string, ZipData>, fallbackTitle: strin
         case "status":
         case "tag": {
           const { names, colors } = optionsOf(key);
-          field = { id, name, type: r.format === "status" ? "select" : "multiselect", options: names, ...(Object.keys(colors).length ? { optionColors: colors } : {}) };
+          field = { id, name, type: r.format === "status" ? "select" : "multiselect", options: names, ...(Object.keys(colors).length > 0 && { optionColors: colors }) };
           break;
         }
         case "object":
           field = { id, name, type: "text" };
-          objectFields.push({ field, key });
+          objectFields.push({ field, key: r.key });
           break;
         case "file":
           note("property", ct(`Eigenschaft „${name}“ (Dateien) als Text`, `Property “${name}” (files) as text`));
@@ -811,22 +856,23 @@ export function parseAnytype(entries: Map<string, ZipData>, fallbackTitle: strin
   function buildViews(db: Db, b: Built): View[] {
     const views: View[] = [];
     const fieldIds = b.database.fields.map((f) => f.id);
-    for (const view of (db.source?.dataview?.views || []).slice(0, 20)) {
+    for (const raw of sequence(db.source?.dataview?.views).slice(0, 20)) {
+      const view = entryFields(raw);
       const kind = enumName(view.type, VIEW_TYPES, "Table");
       const name = (str(view.name).trim() || ct("Ansicht", "View")).slice(0, 100);
-      const fieldOf = (key: string | undefined) => (key ? b.fieldOfKey.get(key) : undefined);
-      const listed = (view.relations || []).filter((r) => fieldOf(r.key));
+      const fieldOf = (key: SnapshotValue) => key ? b.fieldOfKey.get(key) : undefined;
+      const listed = repeated(view.relations || []).map(entryFields).filter((r) => fieldOf(r.key));
       const order = ["title", ...listed.map((r) => fieldOf(r.key)!.id).filter((id) => id !== "title")];
       const fieldOrder = [...new Set([...order, ...fieldIds])];
       const visible = new Set(["title", ...listed.filter((r) => r.isVisible !== false).map((r) => fieldOf(r.key)!.id)]);
       const hiddenFields = listed.length ? fieldIds.filter((id) => !visible.has(id)) : [];
       const columnWidths = Object.fromEntries(listed.filter((r) => num(r.width)).map((r) => [fieldOf(r.key)!.id, Math.max(80, Math.min(800, Math.round(num(r.width)!)))]));
-      const sorts = (view.sorts || [])
+      const sorts = repeated(view.sorts || []).map(entryFields)
         .map((s) => ({ field: fieldOf(s.RelationKey || s.relationKey)?.id, direction: enumName(s.type, ["Asc", "Desc", "Custom"], "Asc") === "Desc" ? ("desc" as const) : ("asc" as const) }))
         .filter((s): s is { field: string; direction: "asc" | "desc" } => !!s.field);
-      if ((view.filters || []).length) viewFilters++;
+      if (hasLength(view.filters)) viewFilters++;
       const group = fieldOf(view.groupRelationKey);
-      const base = { id: randomUUID(), name, filters: [], sorts, ...(fieldOrder.length > 1 ? { fieldOrder } : {}), ...(hiddenFields.length ? { hiddenFields } : {}) };
+      const base = { id: randomUUID(), name, filters: [], sorts, ...(fieldOrder.length > 1 && { fieldOrder }), ...(!!hiddenFields.length && { hiddenFields }) };
       if (kind === "Kanban" && group && canGroupField(group) && ["select", "multiselect", "checkbox"].includes(group.type)) views.push({ ...base, type: "board", groupBy: group.id });
       else if (kind === "Calendar") {
         const date = group?.type === "date" ? group : b.database.fields.find((f) => f.type === "date");
@@ -835,7 +881,7 @@ export function parseAnytype(entries: Map<string, ZipData>, fallbackTitle: strin
       else if (kind === "List") views.push({ ...base, type: "list" });
       else {
         if (kind === "Graph") graphViews++;
-        views.push({ ...base, type: "table", ...(Object.keys(columnWidths).length ? { columnWidths } : {}) });
+        views.push({ ...base, type: "table", ...(Object.keys(columnWidths).length > 0 && { columnWidths }) });
       }
     }
     if (!views.length) views.push({ id: randomUUID(), name: ct("Tabelle", "Table"), type: "table", filters: [], sorts: [] });
@@ -852,7 +898,7 @@ export function parseAnytype(entries: Map<string, ZipData>, fallbackTitle: strin
     const b = built.get(db.key)!;
     for (const { field, key } of b.objectFields) {
       const counts = new Map<string, number>();
-      for (const id of db.members) for (const target of list(objects.get(id)?.details[key])) if (claimedBy.has(target)) counts.set(claimedBy.get(target)!.key, (counts.get(claimedBy.get(target)!.key) || 0) + 1);
+      for (const id of db.members) for (const target of list(relationValue(objects.get(id)!, key))) if (claimedBy.has(target)) counts.set(claimedBy.get(target)!.key, (counts.get(claimedBy.get(target)!.key) || 0) + 1);
       const best = [...counts].sort((x, y) => y[1] - x[1])[0]?.[0];
       if (best) {
         field.type = "relation";
@@ -863,7 +909,7 @@ export function parseAnytype(entries: Map<string, ZipData>, fallbackTitle: strin
 
   /* ---------- converting ---------- */
 
-  const embedOf = (dv: Dataview) => {
+  const embedOf = (dv: SnapshotFields) => {
     const target = str(dv.TargetObjectId) || str(dv.targetObjectId);
     const db = dbOfObject.get(target);
     if (!db) {
@@ -890,9 +936,9 @@ export function parseAnytype(entries: Map<string, ZipData>, fallbackTitle: strin
     linkFrom = null;
     links.delete(key);
     linksFrom.set(key, links);
-    const properties: Record<string, FrontmatterValue> = {};
+    const properties = new Map<string, FrontmatterValue>();
     const tags: string[] = [];
-    for (const [rk, value] of Object.entries(o.details)) {
+    for (const [rk, value] of detailEntries(o)) {
       if (!hasValue(value)) continue;
       if (rk === "tag") {
         for (const name of list(value).map(optionName)) if (name && !tags.includes(name)) tags.push(name);
@@ -902,9 +948,9 @@ export function parseAnytype(entries: Map<string, ZipData>, fallbackTitle: strin
       const r = shownRelation(rk);
       if (!r) continue;
       const v = plainValue(r, value);
-      if (v === null || r.name in properties) continue;
-      properties[r.name.slice(0, 100)] = v;
-      const type: PagePropertyType = PROPERTY_TYPES[r.format] ?? "text";
+      if (v === null || properties.has(r.name)) continue;
+      properties.set(r.name.slice(0, 100), v);
+      const type: PagePropertyType = ownValue(PROPERTY_TYPES, r.format) ?? "text";
       if (!hints.has(foldName(r.name))) hints.set(foldName(r.name), type === "select" || type === "multiselect" ? { type, options: optionsOf(rk).names } : { type });
     }
     if (str(o.details.iconImage)) iconImages++;
@@ -914,12 +960,12 @@ export function parseAnytype(entries: Map<string, ZipData>, fallbackTitle: strin
       parent: ROOT,
       title: titleOf(o.id),
       html,
-      ...(iso(o.details.createdDate) ? { created: iso(o.details.createdDate) } : {}),
-      ...(iso(o.details.lastModifiedDate) ? { updated: iso(o.details.lastModifiedDate) } : {}),
-      ...(tags.length ? { tags } : {}),
-      ...(Object.keys(properties).length ? { properties } : {}),
-      ...(str(o.details.iconEmoji) ? { icon: str(o.details.iconEmoji).slice(0, 16) } : {}),
-      ...(cover ? { cover: decodeURIComponent(cover.href.slice("fp-import://file/".length)) } : {}),
+      ...(!!iso(o.details.createdDate) && { created: iso(o.details.createdDate) }),
+      ...(!!iso(o.details.lastModifiedDate) && { updated: iso(o.details.lastModifiedDate) }),
+      ...(!!tags.length && { tags }),
+      ...(properties.size > 0 && { properties: Object.fromEntries(properties) }),
+      ...(!!str(o.details.iconEmoji) && { icon: str(o.details.iconEmoji).slice(0, 16) }),
+      ...(!!cover && { cover: decodeURIComponent(cover.href.slice("fp-import://file/".length)) }),
     };
     converted.set(o.id, page);
     pages.push(page);
@@ -933,17 +979,19 @@ export function parseAnytype(entries: Map<string, ZipData>, fallbackTitle: strin
     b.database.rows = members.map((id) => {
       const o = objects.get(id)!;
       const page = converted.get(id)!;
-      const cells: Record<string, unknown> = { title: page.title };
+      const cells: Record<string, RelationValue> = {};
+      cells.title = page.title;
       for (const [key, field] of b.fieldOfKey) {
         if (field.id === "title" || field.type === "created_at" || field.type === "updated_at") continue;
-        const raw = o.details[key];
+        const name = String(key);
+        const raw = relationValue(o, name);
         if (!hasValue(raw)) continue;
-        let value: unknown;
+        let value: RelationValue | null;
         if (field.type === "relation") value = list(raw).filter((t) => claimedBy.get(t)?.key === decodeURIComponent(field.relationPage!.slice("fp-import://page/".length))).map((t) => pageRef(objKey(t)));
         else if (field.type === "multiselect") value = list(raw).map(optionName).filter((x): x is string => !!x && (field.options || []).includes(x));
         else if (field.type === "select") value = list(raw).map(optionName).find((x) => !!x && (field.options || []).includes(x)) ?? null;
         else if (field.type === "date") value = dayOf(raw);
-        else value = plainValue(shownRelation(key) ?? { key, name: key, format: "longtext", hidden: false }, raw);
+        else value = plainValue(shownRelation(key) ?? { key: name, name, format: "longtext", hidden: false }, raw);
         if (value !== null && value !== undefined && !(Array.isArray(value) && !value.length)) cells[field.id] = value;
       }
       const own = db.claimed.has(id);
@@ -951,13 +999,13 @@ export function parseAnytype(entries: Map<string, ZipData>, fallbackTitle: strin
       return {
         cells,
         html: own ? page.html : `<p><a href="${esc(pageRef(objKey(id)))}">${esc(page.title)}</a></p>`,
-        ...(page.created ? { created: page.created } : {}),
-        ...(page.updated ? { updated: page.updated } : {}),
-        ...(own ? { key: page.key } : {}),
-        ...(page.icon ? { icon: page.icon } : {}),
+        ...(!!page.created && { created: page.created }),
+        ...(!!page.updated && { updated: page.updated }),
+        ...(own && { key: page.key }),
+        ...(!!page.icon && { icon: page.icon }),
       };
     });
-    pages.push({ key: db.key, parent: ROOT, title: db.title, html: "", kind: "database", database: b.database, ...(db.icon ? { icon: db.icon } : {}) });
+    pages.push({ key: db.key, parent: ROOT, title: db.title, html: "", kind: "database", database: b.database, ...(!!db.icon && { icon: db.icon }) });
     linksFrom.set(db.key, new Set());
   }
   // Records' pages hang below their database (not written in "pages" mode).
@@ -966,7 +1014,7 @@ export function parseAnytype(entries: Map<string, ZipData>, fallbackTitle: strin
   const templates: ImportTemplate[] = [];
   for (const o of templatesOf) {
     const html = convert(o, `tpl:${o.id}`, () => "");
-    templates.push({ key: `tpl:${o.id}`, name: titleOf(o.id), kind: "document", html, ...(str(o.details.iconEmoji) ? { icon: str(o.details.iconEmoji).slice(0, 16) } : {}) });
+    templates.push({ key: `tpl:${o.id}`, name: titleOf(o.id), kind: "document", html, ...(!!str(o.details.iconEmoji) && { icon: str(o.details.iconEmoji).slice(0, 16) }) });
   }
 
   /* ---------- the tree ---------- */
@@ -1017,9 +1065,9 @@ export function parseAnytype(entries: Map<string, ZipData>, fallbackTitle: strin
     warnings: warnings.list(),
     report,
     tagColors,
-    ...(hints.size ? { propertyTypes: hints } : {}),
-    ...(moves.size ? { linkedBelow: moves.size } : {}),
-    ...(templates.length ? { templates } : {}),
-    ...(wrap ? { wrapper: ROOT } : {}),
+    ...(!!hints.size && { propertyTypes: hints }),
+    ...(!!moves.size && { linkedBelow: moves.size }),
+    ...(!!templates.length && { templates }),
+    ...(wrap && { wrapper: ROOT }),
   };
 }

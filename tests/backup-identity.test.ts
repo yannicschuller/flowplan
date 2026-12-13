@@ -7,13 +7,14 @@
 import { onPostgres } from "./helpers/backend";
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
-import { copyFileSync, mkdtempSync } from "node:fs";
-import { createWriteStream } from "node:fs";
+import { z } from "zod";
+import { copyFileSync, createWriteStream, mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pipeline } from "node:stream/promises";
 import { DatabaseSync } from "node:sqlite";
 import type { Identity } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 
 const old = mkdtempSync(join(tmpdir(), "flowplan-backup-identity-old-"));
 process.env.FLOWPLAN_DATA_DIR = old;
@@ -36,9 +37,9 @@ after(() => {
 // metadata, and settings and state rows of every kind of value.
 const uid = id();
 await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, `local:${uid}`, "Ana Ümlaut", "ana@example.test");
-const owner = { id: uid, name: "Ana Ümlaut", email: "ana@example.test", groups: [], isAdmin: true, disabled: 0, created_at: "" } as Identity;
+const owner: Identity = { id: uid, name: "Ana Ümlaut", email: "ana@example.test", groups: [], isAdmin: true, disabled: 0, created_at: "" };
 const wid = await createWorkspace(owner.id, "Alt – ✓");
-const page = ((await command(owner, { action: "page.create", workspaceId: wid, spaceId: (await bootstrap(owner, wid)).spaces[0].id, title: "Sicherung \"quoted\" 'x' ✓" })) as { id: string }).id;
+const page = createdResult(await command(owner, { action: "page.create", workspaceId: wid, spaceId: (await bootstrap(owner, wid)).spaces[0].id, title: "Sicherung \"quoted\" 'x' ✓" })).id;
 await run("INSERT INTO files(id,page_id,name,mime,size,created_by) VALUES(?,?,?,?,?,?)", id(), page, "a b.txt", "text/plain", 3, uid);
 await run("INSERT INTO instance_settings(key,value) VALUES(?,?)", "identityProbe", JSON.stringify({ text: "ä\n\"x\"", n: 1.5, none: null }));
 
@@ -49,19 +50,21 @@ async function dump(): Promise<Record<string, string[]>> {
     : await all<{ name: string }>("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY 1");
   const out: Record<string, string[]> = {};
   for (const { name } of tables) {
-    const rows = await all<Record<string, unknown>>(`SELECT * FROM "${name.replace(/"/g, '""')}"`);
+    const rows = await all(`SELECT * FROM "${name.replace(/"/g, '""')}"`);
     out[name] = rows.map((r) => JSON.stringify(r, (_k, v) => (v instanceof Uint8Array ? `hex:${Buffer.from(v).toString("hex")}` : v))).sort();
   }
   return out;
 }
+const auditRow = z.object({ action: z.string() });
+const stateRow = z.object({ key: z.string() });
 // The rows the backup run writes after taking its copy.
 const AFTER_COPY = new Set(["scheduledBackup", "scheduledBackupRuns"]);
 // The restore records itself in the audit log of the restored instance.
 const withoutRunState = (d: Record<string, string[]>) => ({
   ...d,
-  audit: (d.audit ?? []).filter((r) => !(JSON.parse(r) as { action: string }).action.startsWith("instance.restore")),
+  audit: (d.audit ?? []).filter((r) => !auditRow.parse(JSON.parse(r)).action.startsWith("instance.restore")),
   instance_state: (d.instance_state ?? []).filter((r) => {
-    const key = (JSON.parse(r) as { key: string }).key;
+    const key = stateRow.parse(JSON.parse(r)).key;
     return !AFTER_COPY.has(key) && !/run|lock/i.test(key);
   }),
 });
@@ -116,12 +119,14 @@ test("a scheduled backup restores to the same rows; its run is stored as exact J
   if (!onPostgres) {
     const copy = new DatabaseSync(file, { readOnly: true });
     try {
-      const tables = copy.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY 1").all() as { name: string }[];
+      const tables = copy.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY 1").all();
       const copied: Record<string, string[]> = {};
-      for (const { name } of tables)
-        copied[name] = (copy.prepare(`SELECT * FROM "${name.replace(/"/g, '""')}"`).all() as Record<string, unknown>[])
+      for (const table of tables) {
+        const name = z.string().parse(table.name);
+        copied[name] = copy.prepare(`SELECT * FROM "${name.replace(/"/g, '""')}"`).all()
           .map((r) => JSON.stringify({ ...r }, (_k, v) => (v instanceof Uint8Array ? `hex:${Buffer.from(v).toString("hex")}` : v)))
           .sort();
+      }
       assert.deepEqual(withoutRunState(copied), withoutRunState(before));
     } finally {
       copy.close();

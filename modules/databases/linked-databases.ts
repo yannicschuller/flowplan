@@ -13,7 +13,7 @@ import {
 } from "./linked-views";
 import { registeredPageDataReader } from "@/modules/platform/page-data-reader";
 import { database } from "@/modules/databases/database-row";
-import { registeredCommandRunner } from "@/modules/platform/command-runner";
+import { registeredCommandRunner, type CommandRunner } from "@/modules/platform/command-runner";
 import { moveRow, validateViewRowOrders } from "./row-order-server";
 import { transformFilterGroup } from "@/modules/database-model/database-filters";
 import { ensureRowDocument } from "@/modules/document-model/row-document";
@@ -114,9 +114,8 @@ export async function linkedDatabaseData(
       hostLocked: !!context.host.locked,
       // "Relation = this record" (#649, modules/database-model/this-record.ts): the record
       // whose content holds the view, read above with the reader's rights.
-      ...(context.rowId
-        ? { thisRecord: { database: context.host.id, row: context.rowId } satisfies ThisRecord }
-        : {}),
+      ...(!!context.rowId &&
+          { thisRecord: { database: context.host.id, row: context.rowId } satisfies ThisRecord }),
       database: {
         ...source.database,
         version: context.attrs.version,
@@ -166,7 +165,7 @@ async function writeViews(context: Awaited<ReturnType<typeof open>>, views: View
 // Runs inside the command transaction. Any failed source mutation also rolls back the merged document update.
 export async function mutateLinkedDatabase(
   user: Identity,
-  input: Record<string, unknown>,
+  input: Parameters<CommandRunner>[1],
 ) {
   const hostId = z.string().uuid().parse(input.pageId),
     blockId = z.string().uuid().parse(input.blockId),
@@ -206,7 +205,7 @@ export async function mutateLinkedDatabase(
         409,
         "Die Dokumentversion wurde geändert. Bitte neu laden.",
       );
-    let result: unknown = { ok: true };
+    let result: Awaited<ReturnType<CommandRunner>> = { ok: true };
     const d = await database(context.source.id);
     if (
       ["database.update", "row.move", "row.schedule"].includes(mutation.action)
@@ -246,7 +245,8 @@ export async function mutateLinkedDatabase(
               d.fields,
             );
         } catch (error) {
-          throw new HttpError(400, (error as Error).message);
+          if (!(error instanceof Error)) throw error;
+          throw new HttpError(400, error.message);
         }
         view.filters.forEach(check);
         if (view.filterGroup) transformFilterGroup(view.filterGroup, check);

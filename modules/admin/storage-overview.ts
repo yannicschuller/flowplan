@@ -74,7 +74,7 @@ async function databaseBreakdown() {
   // dbstat missing (SQLite): the file size stays, without breakdown.
   const tables = await tableSizes();
   const groups = GROUPS.map((g) => ({ key: g.key, label: g.label, bytes: 0 }));
-  const other: { key: string; label: string; bytes: number; tables?: { table: string; bytes: number }[] } = {
+  const other = {
     key: "other",
     label: "Konten, Rechte und Verwaltung",
     bytes: 0,
@@ -91,8 +91,7 @@ async function databaseBreakdown() {
   // The catch-all group names its largest tables, so growth there can be
   // traced to the table (monitoring samples, sessions, sync state …).
   const largest = otherTables.filter((r) => r.bytes > 0).sort((a, b) => b.bytes - a.bytes).slice(0, OTHER_TABLES);
-  if (largest.length) other.tables = largest;
-  return [...groups, other].filter((g) => g.bytes > 0).sort((a, b) => b.bytes - a.bytes);
+  return [...groups, largest.length ? { ...other, tables: largest } : other].filter((g) => g.bytes > 0).sort((a, b) => b.bytes - a.bytes);
 }
 
 const MEDIA = [
@@ -108,7 +107,7 @@ const MEDIA = [
       /officedocument|msword|ms-excel|ms-powerpoint|opendocument|rtf/.test(m),
   },
 ];
-function mediaKind(mime: string) {
+function mediaKind(mime: string | null) {
   return MEDIA.find((m) => m.test(mime || ""))?.key || "other";
 }
 function emptyMedia() {
@@ -164,11 +163,12 @@ async function bucketContents() {
   return { config, prefix, objects, partial, latencyMs: Date.now() - started };
 }
 
+type BackupStorage = { objects: number; bytes: number; lastModified: string | null };
 export async function storageOverview() {
   const dir = dataDir();
-  const files = (await orm
+  const files = await orm
     .select({ id: filesTable.id, mime: filesTable.mime, size: sql<number>`coalesce(${filesTable.size}, 0)` })
-    .from(filesTable)) as { id: string; mime: string; size: number }[];
+    .from(filesTable);
   const mimeById = new Map(files.map((f) => [f.id, f.mime || ""]));
   const local = emptyMedia();
   for (const f of files) {
@@ -218,12 +218,18 @@ export async function storageOverview() {
         uploads?: { objects: number; bytes: number; byType: Awaited<ReturnType<typeof emptyMedia>> };
         missing?: number;
         orphans?: number;
-        backup?: { objects: number; bytes: number; lastModified: string | null };
+        backup?: BackupStorage;
         other?: { objects: number; bytes: number };
       } = { enabled: false };
   const status = await storageStatus();
   const config = storageConfig();
   if (config) {
+    let cache: Awaited<ReturnType<typeof uploadCacheStatus>>;
+    try {
+      cache = await uploadCacheStatus();
+    } catch {
+      cache = null;
+    }
     const base = {
       enabled: true as const,
       endpoint: (() => {
@@ -237,7 +243,7 @@ export async function storageOverview() {
       prefix: config.prefix,
       pending: status.enabled ? status.pending : 0,
       retrying: status.enabled ? status.failing : false,
-      cache: await uploadCacheStatus().catch(() => null),
+      cache,
     };
     try {
       const listing = (await bucketContents())!;
@@ -248,7 +254,7 @@ export async function storageOverview() {
         uploadBytes = 0,
         orphans = 0;
       const stored = new Set<string>();
-      const backup = { objects: 0, bytes: 0, lastModified: null as string | null },
+      const backup: BackupStorage = { objects: 0, bytes: 0, lastModified: null },
         other = { objects: 0, bytes: 0 };
       for (const object of listing.objects) {
         if (object.key.startsWith(uploadsPrefix)) {

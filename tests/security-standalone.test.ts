@@ -25,6 +25,7 @@
 // removed once the child has ended, however it ended.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { z } from "zod";
 import { spawn } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -59,9 +60,11 @@ function assertChildIsolated() {
   assert.ok(!incident.includes("safe-fetch"), "the incident case must not import the safe fetch");
 }
 
-type StandaloneResult = { incident: { rule: string; count: number } | null; ssrf: number };
+function checkResult<S extends z.ZodObject>(result: z.JSONType, schema: S): asserts result is z.JSONType & z.input<S> {
+  schema.parse(result);
+}
 
-async function runStandaloneChild(mode: "blocked" | "incident"): Promise<StandaloneResult> {
+async function runStandaloneChild<S extends z.ZodObject>(mode: "blocked" | "incident", schema: S) {
   assertChildIsolated();
   const dir = mkdtempSync(join(tmpdir(), "flowplan-security-standalone-"));
   try {
@@ -113,18 +116,20 @@ async function runStandaloneChild(mode: "blocked" | "incident"): Promise<Standal
     assert.equal(outcome.code, 0, `standalone child failed\n${out}\n${err}`);
     const line = out.split("\n").find((l) => l.startsWith("standalone-result "));
     assert.ok(line, `no result line\n${out}\n${err}`);
-    return JSON.parse(line.slice("standalone-result ".length)) as StandaloneResult;
+    const result: z.JSONType = JSON.parse(line.slice("standalone-result ".length));
+    checkResult(result, schema);
+    return result;
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
 }
 
 test("a standalone safe fetch alone notes a blocked internal fetch", { timeout: 120_000 }, async () => {
-  const result = await runStandaloneChild("blocked");
+  const result = await runStandaloneChild("blocked", z.object({ ssrf: z.number() }));
   assert.ok(result.ssrf >= 1, "the blocked internal fetch is a security event");
 });
 
 test("a standalone recorder import alone detects incidents", { timeout: 120_000 }, async () => {
-  const result = await runStandaloneChild("incident");
+  const result = await runStandaloneChild("incident", z.object({ incident: z.object({ rule: z.string(), count: z.number() }).nullable() }));
   assert.equal(result.incident?.rule, "brute_force_account");
 });

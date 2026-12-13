@@ -20,10 +20,10 @@ export async function anyProtected() {
 // The protected pages of a workspace (the marked ones) with their space.
 export async function protectedRoots(workspaceId: string) {
   // The old row type: a protected page always has a space (setPageProtected).
-  return (await orm
+  return await orm
     .select({ id: pagesTable.id, space_id: pagesTable.space_id })
     .from(pagesTable)
-    .where(and(eq(pagesTable.workspace_id, workspaceId), protectedPages()))) as { id: string; space_id: string }[];
+    .where(and(eq(pagesTable.workspace_id, workspaceId), protectedPages()));
 }
 // The pages and every page below them.
 export async function withDescendants(roots: string[]) {
@@ -55,6 +55,10 @@ export async function lockedProtectedRoots(user: Identity, workspaceId: string) 
   const open = new Map<string, boolean>();
   const out: string[] = [];
   for (const root of roots) {
+    if (root.space_id === null) {
+      out.push(root.id);
+      continue;
+    }
     if (!open.has(root.space_id)) open.set(root.space_id, await spaceUnlocked(user, root.space_id));
     if (!open.get(root.space_id)) out.push(root.id);
   }

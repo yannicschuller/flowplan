@@ -5,6 +5,7 @@
 // server (sizeLimitExceeded after that many entries).
 import { createServer, type Socket } from "node:net";
 import { ber, children, decodeFilter, readInt, readTlv, type LdapFilter } from "../../modules/auth/ldap";
+import { tcpAddress } from "./tcp-address";
 
 export type FakeEntry = { password?: string; attrs: Record<string, (string | Buffer)[]> };
 export type FakeDirectory = {
@@ -108,7 +109,7 @@ export async function startFakeLdap(entries = new Map<string, FakeEntry>()): Pro
   };
   const server = createServer(serve);
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
-  directory.url = `ldap://127.0.0.1:${(server.address() as { port: number }).port}`;
+  directory.url = `ldap://127.0.0.1:${tcpAddress(server.address()).port}`;
   directory.close = () =>
     new Promise<void>((resolve) => {
       for (const s of sockets) s.destroy();

@@ -34,6 +34,7 @@
 // Afterwards the SSO group mappings are applied again for the person (as
 // after a SCIM change). Limits, AI quotas and models read the groups per
 // request (modules/auth/person-groups.ts, no memo), so they apply at once.
+import { z } from "zod";
 import { and, desc, eq, gt, isNull, ne, notLike, sql } from "drizzle-orm";
 import { audit, id, lockFor, transaction } from "@/modules/platform/db";
 import { orm } from "@/modules/platform/orm";
@@ -67,9 +68,9 @@ export type DirectoryGroupInfo = { name: string; scim: boolean; members: Directo
 // The rules of a SCIM displayName (modules/auth/scim.ts groupInput): text without
 // leading or trailing spaces, at most 200 characters; no control
 // characters here (a name typed by hand).
-export function directoryGroupName(raw: unknown): string {
-  if (typeof raw !== "string") throw new HttpError(400, "Gruppenname fehlt.");
-  const name = raw.trim();
+const manualName = z.string().trim();
+export function directoryGroupName(raw: Parameters<typeof manualName.safeParse>[0]): string {
+  const name = manualName.safeParse(raw).data;
   if (!name) throw new HttpError(400, "Gruppenname fehlt.");
   if (name.length > MAX_DIRECTORY_NAME) throw new HttpError(400, "Der Gruppenname darf höchstens 200 Zeichen haben.");
   // eslint-disable-next-line no-control-regex
@@ -77,10 +78,11 @@ export function directoryGroupName(raw: unknown): string {
   return name;
 }
 
+const storedGroupName = z.string().min(1).max(MAX_DIRECTORY_NAME);
 const groupList = (json: string | null | undefined) => {
   try {
     const parsed = JSON.parse(json || "[]");
-    return Array.isArray(parsed) ? parsed.filter((g): g is string => typeof g === "string" && g.length > 0 && g.length <= MAX_DIRECTORY_NAME) : [];
+    return Array.isArray(parsed) ? parsed.filter((g): g is string => storedGroupName.safeParse(g).success) : [];
   } catch {
     return [];
   }
@@ -155,7 +157,7 @@ export async function directoryGroupNames(): Promise<{ names: string[]; existing
 }
 
 // The members of one directory group with where each membership comes from.
-export async function directoryGroupMembers(rawName: unknown): Promise<DirectoryGroupInfo> {
+export async function directoryGroupMembers(rawName: Parameters<typeof directoryGroupName>[0]): Promise<DirectoryGroupInfo> {
   const name = directoryGroupName(rawName);
   const scim = await scimGroup(name);
   const key = directoryKey(name);
@@ -174,8 +176,8 @@ export async function directoryGroupMembers(rawName: unknown): Promise<Directory
   return { name: scim?.display_name ?? name, scim: !!scim, members };
 }
 
-const scimGroup = async (name: string) =>
-  (await orm.select({ id: sg.id, display_name: sg.display_name }).from(sg).where(sql`lower(${sg.display_name}) = lower(${name})`).limit(1))[0] as { id: string; display_name: string } | undefined;
+const scimGroup = async (name: string): Promise<{ id: string; display_name: string } | undefined> =>
+  (await orm.select({ id: sg.id, display_name: sg.display_name }).from(sg).where(sql`lower(${sg.display_name}) = lower(${name})`).limit(1))[0];
 // A name some LDAP account or live SSO session carries.
 async function fromLdapOrSso(name: string) {
   for (const l of await orm.select({ groups_json: la.groups_json }).from(la).where(ne(la.groups_json, "[]"))) if (groupList(l.groups_json).includes(name)) return true;
@@ -184,8 +186,10 @@ async function fromLdapOrSso(name: string) {
   // Already given by hand to someone else: the same kind of group.
   return await exists(orm.select({ one: sql`1` }).from(dm).where(eq(dm.name, name)));
 }
-async function person(userId: unknown) {
-  if (typeof userId !== "string") throw new HttpError(400, "Person fehlt.");
+const personId = z.string();
+async function person(raw: Parameters<typeof personId.safeParse>[0]) {
+  const userId = personId.safeParse(raw).data;
+  if (userId === undefined) throw new HttpError(400, "Person fehlt.");
   const u = usersTable;
   const [user] = await orm
     .select({ id: u.id, name: u.name })
@@ -205,7 +209,7 @@ export type AddResult = { name: string; stored: "scim" | "manual"; created: bool
 
 // "Zu Gruppe hinzufügen": the person into the directory group `name` (see
 // the rule above for where it is stored).
-export async function addToDirectoryGroup(actorId: string, userId: unknown, rawName: unknown): Promise<AddResult> {
+export async function addToDirectoryGroup(actorId: string, userId: Parameters<typeof person>[0], rawName: Parameters<typeof directoryGroupName>[0]): Promise<AddResult> {
   const name = directoryGroupName(rawName);
   return await transaction(async () => {
     const user = await person(userId);
@@ -245,7 +249,7 @@ export type RemoveResult = { name: string; removed: ("scim" | "manual")[]; remai
 
 // "Entfernen": the person's SCIM and hand-made memberships of `name`;
 // refused when the membership comes from LDAP/SSO only.
-export async function removeFromDirectoryGroup(actorId: string, userId: unknown, rawName: unknown): Promise<RemoveResult> {
+export async function removeFromDirectoryGroup(actorId: string, userId: Parameters<typeof person>[0], rawName: Parameters<typeof directoryGroupName>[0]): Promise<RemoveResult> {
   const name = directoryGroupName(rawName);
   return await transaction(async () => {
     const user = await person(userId);

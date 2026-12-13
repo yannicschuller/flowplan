@@ -9,6 +9,7 @@
 // (modules/app-shell/ui/workspace-app.tsx openSubspace()). Loaded with the screen.
 // Only what the person sees is given (the bootstrap's spaces and pages);
 // property values come from GET /api/space-cards, for readable pages only.
+import { documentFailed } from "./document-action";
 import { usePanelQuery } from "@/modules/ui/ui/query-boundary";
 import { useMemo, useState } from "react";
 import * as Dropdown from "@/modules/ui/ui/dropdown-menu";
@@ -83,11 +84,11 @@ export default function SubspaceOverview({ space, spaces, pages, taxonomy, membe
   const depth = spaceAncestors(spaces, space).length;
   const choose = (next: Overview) => {
     setOwn(next);
-    if (canEdit && next !== stored) void act({ action: "space.overview", spaceId: space.id, overview: next }).catch(() => {});
+    if (canEdit && next !== stored) act({ action: "space.overview", spaceId: space.id, overview: next }).catch(documentFailed);
   };
   const pin = (id: string, on: boolean) => {
     const ids = pinnedIds(space.pinned).filter((x) => x !== id);
-    void act({ action: "space.overview", spaceId: space.id, pinned: on ? [...ids, id] : ids }).catch(() => {});
+    act({ action: "space.overview", spaceId: space.id, pinned: on ? [...ids, id] : ids }).catch(documentFailed);
   };
   const pinnedSet = new Set(pinned.map((p) => p.id));
   const icon = (p: Page, size = 17) => <PageIcon name={shownPageIcon(p.icon, p.kind)} size={size} />;
@@ -99,10 +100,10 @@ export default function SubspaceOverview({ space, spaces, pages, taxonomy, membe
   return (
     <div className="subspace-overview">
       <header className="subspace-head flex items-center gap-fixed-16 flex-wrap">
-        <span className="subspace-head-icon [display:grid] place-items-center w-fixed-52 h-fixed-52 [background:var(--surface)] flex-[none]" data-own={hasOwnSpaceIcon(space) ? "" : undefined} aria-hidden>
+        <span className="subspace-head-icon display-grid place-items-center w-fixed-52 h-fixed-52 [background:var(--surface)] flex-none" data-own={hasOwnSpaceIcon(space) ? "" : undefined} aria-hidden>
           <SubspaceIcon space={space} size={28} />
         </span>
-        <div className="subspace-head-text flex-[1] min-w-[0]">
+        <div className="subspace-head-text flex-1 min-w-[0]">
           <p className="subspace-eyebrow m-[0] text-muted-foreground [font-size:var(--text-xs)] [letter-spacing:0.08em] uppercase">{parent ? t(`Unterbereich in ${parent.name}`, `Sub-space in ${parent.name}`) : space.parent_id ? t("Unterbereich", "Sub-space") : t("Bereich", "Space")}</p>
           <h1>
             {space.name}
@@ -186,10 +187,10 @@ function Wiki({ pinned, children, top, pages, space, spaces, canEdit, pinnedSet,
           <h2 id={`pinned-${space.id}`}>
             <PushPin size={16} aria-hidden /> {t("Angeheftet", "Pinned")}
           </h2>
-          <ul className="subspace-pinned [display:grid] grid-cols-[repeat(auto-fill,_minmax(theme(--spacing-fixed-220),_1fr))] gap-fixed-10 m-[0] p-[0] [list-style:none]">
+          <ul className="subspace-pinned display-grid grid-cols-[repeat(auto-fill,_minmax(theme(--spacing-fixed-220),_1fr))] gap-fixed-10 m-[0] p-[0] [list-style:none]">
             {pinned.map((p) => (
               <li key={p.id}>
-                <button type="button" className="subspace-pinned-card flex items-center justify-start gap-fixed-8 flex-[1] min-w-[0] p-[theme(--spacing-fixed-12)_theme(--spacing-fixed-14)] text-left" data-open-page={p.id} onClick={() => onOpenPage(p.id)}>
+                <button type="button" className="subspace-pinned-card flex items-center justify-start gap-fixed-8 flex-1 min-w-[0] p-[theme(--spacing-fixed-12)_theme(--spacing-fixed-14)] text-left" data-open-page={p.id} onClick={() => onOpenPage(p.id)}>
                   {icon(p)}
                   <span>{title(p)}</span>
                 </button>
@@ -203,12 +204,12 @@ function Wiki({ pinned, children, top, pages, space, spaces, canEdit, pinnedSet,
           </ul>
         </section>
       )}
-      <div className="subspace-wiki [display:grid] gap-fixed-24 mt-fixed-26">
+      <div className="subspace-wiki display-grid gap-fixed-24 mt-fixed-26">
         <div className="subspace-wiki-main flex flex-col gap-fixed-14 min-w-[0]">
           {listed.length > 0 && (
             <section className="subspace-section subspace-pages" aria-labelledby={`pages-${space.id}`}>
               <h2 id={`pages-${space.id}`}>{pinned.length ? t("Weitere Seiten", "More pages") : t("Seiten", "Pages")}</h2>
-              <ul className="subspace-page-list [display:grid] grid-cols-[repeat(auto-fill,_minmax(theme(--spacing-fixed-200),_1fr))] gap-[0_theme(--spacing-fixed-16)] m-[0] p-[0] [list-style:none]">
+              <ul className="subspace-page-list display-grid grid-cols-[repeat(auto-fill,_minmax(theme(--spacing-fixed-200),_1fr))] gap-[0_theme(--spacing-fixed-16)] m-[0] p-[0] [list-style:none]">
                 {listed.map((p) => (
                   <li key={p.id}>
                     <button type="button" className="subspace-link inline-flex items-center gap-fixed-8 min-w-[0] p-[theme(--spacing-fixed-5)_0] text-left" data-open-page={p.id} onClick={() => onOpenPage(p.id)}>
@@ -336,7 +337,12 @@ function Cards({
   const values = data?.values ?? {};
   const save = (next: CardFields) => {
     setChosen(next);
-    void act({ action: "space.overview", spaceId: space.id, cards: next }).catch(() => setChosen(null));
+    act({ action: "space.overview", spaceId: space.id, cards: next }).then((result) => {
+      if (!result) setChosen((value) => value === next ? null : value);
+    }).catch((error) => {
+      setChosen((value) => value === next ? null : value);
+      documentFailed(error);
+    });
   };
   const people = (id: string) => members?.find((m) => m.id === id)?.name;
   const shownPages = top.filter((p) => filter === "all" || (filter === "documents" && p.kind === "document") || (filter === "databases" && p.kind === "database"));
@@ -362,7 +368,7 @@ function Cards({
         </div>
         {canEdit && <CardFieldsMenu fields={fields} defs={defs} onChange={save} />}
       </div>
-      <ul className="subspace-cards [display:grid] grid-cols-[repeat(auto-fill,_minmax(theme(--spacing-fixed-230),_1fr))] gap-fixed-14 m-[theme(--spacing-fixed-16)_0_0] p-[0] [list-style:none]">
+      <ul className="subspace-cards display-grid grid-cols-[repeat(auto-fill,_minmax(theme(--spacing-fixed-230),_1fr))] gap-fixed-14 m-[theme(--spacing-fixed-16)_0_0] p-[0] [list-style:none]">
         {shownPages.map((p) => {
           const tags = fields.tags ? (taxonomy?.links[p.id] ?? []).flatMap((id) => (tagsById.has(id) ? [tagsById.get(id)!] : [])) : [];
           const date = cardDate(p, fields);
@@ -378,7 +384,7 @@ function Cards({
               <button type="button" className="subspace-tile flex flex-col items-stretch justify-start gap-fixed-4 w-full h-full p-[0_0_theme(--spacing-fixed-14)] overflow-hidden text-left" data-cover={cover ? "" : undefined} data-open-page={p.id} onClick={() => onOpenPage(p.id)}>
                 {cover ? (
                   <CoverFrame className="subspace-tile-cover" cover={cover} image={!cover.startsWith("#")} position={`50% ${p.cover_position ?? 50}%`} lazy>
-                    <span className="subspace-tile-badge absolute left-fixed-12 bottom-fixed-8 [display:grid] place-items-center w-fixed-32 h-fixed-32 rounded-[var(--radius-control)] [background:var(--surface)] [box-shadow:0_theme(--spacing-fixed-1)_theme(--spacing-fixed-3)_rgb(0_0_0_/_18%)] text-secondary-text">{icon(p, 20)}</span>
+                    <span className="subspace-tile-badge absolute left-fixed-12 bottom-fixed-8 display-grid place-items-center w-fixed-32 h-fixed-32 rounded-control [background:var(--surface)] [box-shadow:theme(--subspace-badge-shadow)] text-secondary-text">{icon(p, 20)}</span>
                   </CoverFrame>
                 ) : (
                   <span className="subspace-tile-top flex items-center h-fixed-84 mb-fixed-8 p-[0_theme(--spacing-fixed-18)] [background:var(--hover)]" data-kind={p.kind}>
@@ -477,7 +483,7 @@ function CardFieldsMenu({ fields, defs, onChange }: { fields: CardFields; defs: 
               onChange({ ...fields, tags: !fields.tags });
             }}
           >
-            <span className="subspace-cards-check inline-flex w-fixed-14 flex-[none]">{fields.tags && <Check size={14} aria-hidden />}</span>
+            <span className="subspace-cards-check inline-flex w-fixed-14 flex-none">{fields.tags && <Check size={14} aria-hidden />}</span>
             {t("Tags", "Tags")}
           </Dropdown.CheckboxItem>
           <Dropdown.Separator className="dropdown-separator" />
@@ -491,7 +497,7 @@ function CardFieldsMenu({ fields, defs, onChange }: { fields: CardFields; defs: 
               ] as const
             ).map(([value, text]) => (
               <Dropdown.RadioItem key={value || "none"} value={value} className="dropdown-item" onSelect={(e) => e.preventDefault()}>
-                <span className="subspace-cards-check inline-flex w-fixed-14 flex-[none]">{fields.date === value && <Check size={14} aria-hidden />}</span>
+                <span className="subspace-cards-check inline-flex w-fixed-14 flex-none">{fields.date === value && <Check size={14} aria-hidden />}</span>
                 {text}
               </Dropdown.RadioItem>
             ))}
@@ -512,7 +518,7 @@ function CardFieldsMenu({ fields, defs, onChange }: { fields: CardFields; defs: 
                   onChange({ ...fields, properties: on ? fields.properties.filter((x) => x !== def.id) : [...fields.properties, def.id] });
                 }}
               >
-                <span className="subspace-cards-check inline-flex w-fixed-14 flex-[none]">{on && <Check size={14} aria-hidden />}</span>
+                <span className="subspace-cards-check inline-flex w-fixed-14 flex-none">{on && <Check size={14} aria-hidden />}</span>
                 {def.name}
               </Dropdown.CheckboxItem>
             );

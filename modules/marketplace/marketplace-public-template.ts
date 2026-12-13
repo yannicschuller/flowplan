@@ -24,17 +24,22 @@
 // to people, tables card_states/review_log); a deck's mapping
 // (settings.study) stays. Comments are not part of a template either.
 // Pure – the caller reads the members.
+import { z } from "zod";
+import type { WorkflowReference } from "@/modules/workflows/portable";
+import type { Row } from "@/modules/shared/types";
 import { Parser } from "htmlparser2";
 
+const isText = (value: Content[string]): value is string => Object(value) !== value && z.util.getParsedType(value) === "string";
+const isPosition = (value: Content[string]): value is number =>
+  Number.isFinite(value) || Number.isNaN(value) || value === Infinity || value === -Infinity;
 const PERSON_TYPES = new Set(["person", "created_by", "updated_by", "created_at", "updated_at"]);
 const PERSON_PROPERTY_TYPES = new Set(["person", "created_by", "updated_by"]);
-type Content = {
+type Content = z.core.$loose["in"] & {
   html?: unknown;
   database?: { fields?: { id?: unknown; type?: unknown }[] };
-  rows?: { id?: unknown; cells?: Record<string, unknown>; content?: unknown; position?: unknown }[];
-  rowTemplates?: { cells?: Record<string, unknown>; html?: unknown }[];
+  rows?: { id?: unknown; cells?: Row["cells"]; content?: unknown; position?: unknown }[];
+  rowTemplates?: { cells?: Row["cells"]; html?: unknown }[];
   meta?: { properties?: { type?: unknown }[] };
-  [key: string]: unknown;
 };
 export type People = { ids: Set<string>; emails: Set<string> };
 export type Stripped = { content: Content; cleared: number };
@@ -44,7 +49,7 @@ export const PERSON_PLACEHOLDER = "@Person";
 
 // Mentions out of a document: the whole span (its text is the person's
 // name) becomes the plain text "@Person"; comment anchors go.
-export function withoutMentions(html: string): { html: string; count: number } {
+export function withoutMentions(html: string) {
   if (!html || (!html.includes("data-mention") && !html.includes("data-comment-thread"))) return { html: html || "", count: 0 };
   const cuts: { start: number; end: number }[] = [];
   const stack: (number | null)[] = [];
@@ -108,15 +113,18 @@ export function peopleCleaner(people: People) {
       });
     return out;
   };
-  const walk = (v: unknown): unknown => {
-    if (typeof v === "string") return clean(v);
+  function walk(v: WorkflowReference): WorkflowReference;
+  function walk(v: Content): Content;
+  function walk(v: Content[string]): Content[string];
+  function walk(v: Content[string]): Content[string] {
+    if (isText(v)) return clean(v);
     if (Array.isArray(v)) {
       const out = v.map(walk);
-      return out.filter((x, i) => !(x === "" && typeof v[i] === "string" && v[i] !== ""));
+      return out.filter((x, i) => !(x === "" && isText(v[i]) && v[i] !== ""));
     }
-    if (v && typeof v === "object") return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, walk(x)]));
+    if (z.util.isObject(v)) return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, walk(x)]));
     return v;
-  };
+  }
   return { clean, walk, cleared: () => cleared };
 }
 
@@ -125,10 +133,10 @@ export function peopleCleaner(people: People) {
 export function publicTemplateContent(raw: Content, people: People): Stripped {
   let cleared = 0;
   const fields = Array.isArray(raw.database?.fields) ? raw.database!.fields! : [];
-  const personal = new Set(fields.filter((f) => typeof f?.id === "string" && PERSON_TYPES.has(String(f.type))).map((f) => f.id as string));
-  const cells = (values: Record<string, unknown> | undefined) => {
-    const out: Record<string, unknown> = {};
-    for (const [key, value] of Object.entries(values && typeof values === "object" ? values : {})) {
+  const personal = new Set(fields.flatMap((f) => isText(f?.id) && PERSON_TYPES.has(String(f.type)) ? [f.id] : []));
+  const cells = (values: Row["cells"] | undefined) => {
+    const out: Row["cells"] = {};
+    for (const [key, value] of Object.entries(z.util.isObject(values) || Array.isArray(values) ? values : {})) {
       if (personal.has(key)) {
         if (value !== "" && value !== null && !(Array.isArray(value) && !value.length)) cleared++;
         continue;
@@ -137,20 +145,20 @@ export function publicTemplateContent(raw: Content, people: People): Stripped {
     }
     return out;
   };
-  const html = (value: unknown) => {
-    const stripped = withoutMentions(typeof value === "string" ? value : "");
+  const html = (value: Content["html"]) => {
+    const stripped = withoutMentions(isText(value) ? value : "");
     cleared += stripped.count;
     return stripped.html;
   };
-  const content: Content = { ...raw };
+  const content = { ...raw };
   // A document's (or notebook's) own text.
-  if (typeof raw.html === "string") content.html = html(raw.html);
+  if (isText(raw.html)) content.html = html(raw.html);
   if (Array.isArray(raw.rows))
     content.rows = raw.rows.map((r) => ({
       id: r.id,
       cells: cells(r.cells),
       content: html(r.content),
-      position: typeof r.position === "number" ? r.position : 0,
+      position: isPosition(r.position) ? r.position : 0,
     }));
   if (Array.isArray(raw.rowTemplates)) content.rowTemplates = raw.rowTemplates.map((t) => ({ ...t, cells: cells(t.cells), html: html(t.html) }));
   if (raw.meta && Array.isArray(raw.meta.properties)) {
@@ -160,7 +168,7 @@ export function publicTemplateContent(raw: Content, people: People): Stripped {
   }
   // Ids and addresses of members anywhere else.
   const cleaner = peopleCleaner(people);
-  const out = cleaner.walk(content) as Content;
+  const out = cleaner.walk(content);
   return { content: out, cleared: cleared + cleaner.cleared() };
 }
 

@@ -2,6 +2,7 @@ import { test, expect } from "@playwright/test";
 import { randomUUID, randomBytes, createHash } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
 import { join } from "node:path";
+import { createdResult } from "../helpers/created-result";
 
 // Large uploads (POST /api/upload, up to 10 GB): the body is streamed to
 // disk (modules/files/multipart-stream.ts) instead of being read into memory, and the
@@ -22,7 +23,7 @@ test("a 50 MB upload streams to disk and comes back unchanged", async ({ browser
   const context = await browser.newContext();
   await context.addCookies([{ name: "flowplan_session", value: token, url: origin, httpOnly: true, sameSite: "Lax" }]);
   const request = context.request;
-  const command = async (data: Record<string, unknown>) => {
+  const command = async <Input extends { action: string }>(data: Input) => {
     const response = await request.post(`${origin}/api/command`, { headers: { origin }, data });
     expect(response.ok(), await response.text()).toBe(true);
     return response.json();
@@ -30,9 +31,9 @@ test("a 50 MB upload streams to disk and comes back unchanged", async ({ browser
   const saved = (db.prepare("SELECT value FROM instance_settings WHERE key='maxUploadMb'").get() as { value: string } | undefined)?.value;
   try {
     await command({ action: "admin.settings", settings: { maxUploadMb: 10240 } });
-    const workspace = (await command({ action: "workspace.create", name: `Große Dateien ${Date.now()}` })) as { id: string };
+    const workspace = createdResult(await command({ action: "workspace.create", name: `Große Dateien ${Date.now()}` }));
     const boot = await (await request.get(`${origin}/api/bootstrap?workspace=${workspace.id}`)).json();
-    const page = (await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title: "Video", kind: "document" })) as { id: string };
+    const page = createdResult(await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title: "Video", kind: "document" }));
 
     const size = 50 * 1024 * 1024;
     const buffer = randomBytes(size);

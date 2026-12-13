@@ -167,7 +167,7 @@ export async function summaryHtml(journal: Page, month: string) {
 }
 
 // Creates the summary, or names the one already there.
-export async function createMonthSummary(user: Identity, journal: Page, input: unknown) {
+export async function createMonthSummary(user: Identity, journal: Page, input: Partial<z.input<typeof summaryInput>>) {
   if (journal.kind !== "journal") throw new HttpError(400, "Diese Seite ist kein Journal.");
   const { month, again } = summaryInput.parse(input);
   const existing = await existingSummary(user, journal, month);
@@ -223,7 +223,7 @@ export async function existingAiSummary(user: Identity, journal: Page, from: str
 
 // Saves the previewed answer: a new page, the existing one named (without
 // `replace`) or its content replaced (with it).
-export async function saveAiSummary(user: Identity, journal: Page, input: unknown): Promise<{ id: string; existing: boolean; replaced?: boolean }> {
+export async function saveAiSummary(user: Identity, journal: Page, input: Partial<z.input<typeof aiSummaryInput>>): Promise<{ id: string; existing: boolean; replaced?: boolean }> {
   if (journal.kind !== "journal") throw new HttpError(400, "Diese Seite ist kein Journal.");
   const { from, to, markdown, replace } = aiSummaryInput.parse(input);
   const period = periodOf(from, to);

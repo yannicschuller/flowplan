@@ -24,13 +24,14 @@ export async function publicNotebookSheets(page: Pick<Page, "id" | "title">, tok
     // Files of the published page only (pictures, own paper, PDF pages).
     const shared = new Map<string, string | null>();
     const shareUrl = async (file: string) => {
-      if (!shared.has(file))
-        shared.set(
-          file,
-          await publicFile(token, file)
-            .then(() => `/api/share/${token}/files/${file}`)
-            .catch(() => null),
-        );
+      if (!shared.has(file)) {
+        try {
+          await publicFile(token, file);
+          shared.set(file, `/api/share/${token}/files/${file}`);
+        } catch {
+          shared.set(file, null);
+        }
+      }
       return shared.get(file)!;
     };
     for (const file of inkFiles(items)) await shareUrl(file);

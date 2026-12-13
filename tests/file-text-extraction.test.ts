@@ -4,6 +4,7 @@ import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Identity } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-ocr-"));
 const { writeZip } = await import("../modules/import-export/archive");
 const { officeText, officeKind } = await import("../modules/files/office-text");
@@ -75,7 +76,7 @@ test("the background extraction makes Office files and scans searchable", async 
     "ocr",
     "ocr@example.test",
   );
-  const owner = {
+  const owner: Identity = {
     id: uid,
     name: "ocr",
     email: "ocr@example.test",
@@ -83,15 +84,15 @@ test("the background extraction makes Office files and scans searchable", async 
     isAdmin: false,
     disabled: 0,
     created_at: "",
-  } as Identity;
+  };
   const wid = await createWorkspace(owner.id, "Scans");
-  const page = (
-    (await command(owner, {
+  const page = createdResult(
+    await command(owner, {
       action: "page.create",
       workspaceId: wid,
       spaceId: (await bootstrap(owner, wid)).spaces[0].id,
       title: "Ablage",
-    })) as { id: string }
+    }),
   ).id;
   const dir = join(process.env.FLOWPLAN_DATA_DIR!, "uploads");
   mkdirSync(dir, { recursive: true });

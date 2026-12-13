@@ -179,7 +179,7 @@ export function StepDialog({
               {steps.map((s, i) => (
                 <li key={s.id} aria-current={i === step ? "step" : undefined} data-done={i < step || undefined}>
                   <button type="button" disabled={i > reached || busy} onClick={() => go(i)}>
-                    <span className="step-dialog-number inline-flex items-center justify-center flex-[none] [font-size:var(--text-sm)] [font-variant-numeric:tabular-nums]" aria-hidden>
+                    <span className="step-dialog-number inline-flex items-center justify-center flex-none [font-size:var(--text-sm)] [font-variant-numeric:tabular-nums]" aria-hidden>
                       {i < step ? <CheckCircle size={18} weight="fill" /> : i + 1}
                     </span>
                     <span className="step-dialog-label text-ellipsis">{s.label}</span>
@@ -189,8 +189,8 @@ export function StepDialog({
               ))}
             </ol>
           </nav>
-          <div className={`step-dialog-body [display:grid] gap-fixed-24 [align-items:start]${aside ? " with-aside" : ""}`}>
-            <section className="step-dialog-step min-w-[0] [display:grid]" aria-labelledby="step-dialog-title" data-step={current.id}>
+          <div className={`step-dialog-body display-grid gap-fixed-24 [align-items:start]${aside ? " with-aside" : ""}`}>
+            <section className="step-dialog-step min-w-[0] display-grid" aria-labelledby="step-dialog-title" data-step={current.id}>
               <h3 id="step-dialog-title" tabIndex={-1} ref={heading} className="step-dialog-title">
                 <span className="step-dialog-count text-muted-foreground [font-size:var(--text-sm)] [font-weight:500]">{t(`Schritt ${step + 1} von ${steps.length}`, `Step ${step + 1} of ${steps.length}`)}</span>
                 {current.label}

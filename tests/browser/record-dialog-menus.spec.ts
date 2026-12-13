@@ -1,5 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import { randomUUID } from "node:crypto";
+import { namedBootstrapEntry } from "../helpers/bootstrap-result";
 
 // Issue #232: menus and pickers that float above the content work inside a
 // database record. A record opens in a modal dialog, which turns pointer
@@ -15,7 +16,7 @@ type Tiptap = { commands: { insertContent: (html: string) => boolean } };
 async function openRecord(page: Page, html: string) {
   await page.request.post("/api/auth/demo", { headers: { origin } });
   const boot = await (await page.request.get("/api/bootstrap")).json();
-  const command = async (data: Record<string, unknown>) => {
+  const command = async <Input extends { action: string }>(data: Input) => {
     const response = await page.request.post("/api/command", { headers: { origin }, data });
     expect(response.ok(), await response.text()).toBe(true);
     return response.json();
@@ -79,7 +80,7 @@ test("meeting block in a record: the settings menu and its Language level take c
 test("meeting block in a record: + picks a member, Escape closes only the picker (#232)", async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== "desktop", "Phones show the picker as a bottom sheet of its own.");
   const { dialog, block, boot } = await meetingInRecord(page);
-  const me = (boot.members as { id: string; name: string }[])[0].name;
+  const me = namedBootstrapEntry(boot.members[0]).name;
   // Chrome records only the microphone unless "Record all participants" (#199).
   await expect(block.locator(".meeting-mic-only-hint")).toHaveText("Nur dein Mikrofon – wähle „Alle Teilnehmenden aufnehmen“, um die anderen mit aufzunehmen.");
   const plus = block.getByRole("button", { name: "Teilnehmende hinzufügen" });

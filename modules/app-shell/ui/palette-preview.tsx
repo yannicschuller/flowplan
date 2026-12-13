@@ -104,8 +104,8 @@ export function PalettePreview({ result, onOpen }: { result: SearchResult; onOpe
   const fallback = result.snippet.split("\u0002").join("").split("\u0003").join("");
   return (
     <section className="palette-preview" aria-label={t("Vorschau", "Preview")}>
-      <div className="palette-preview-bar flex justify-end items-start min-h-[4.5rem] p-fixed-8 [background:var(--surface)]">
-        <div className="palette-preview-actions flex gap-[var(--action-gap)] p-fixed-2">
+      <div className="palette-preview-bar flex justify-end items-start min-h-18 p-fixed-8 [background:var(--surface)]">
+        <div className="palette-preview-actions flex gap-(--action-gap) p-fixed-2">
           <button type="button" className="icon-button" title={copyLabel} aria-label={copyLabel} onClick={copyLink}>
             {copy === "copied" ? <Check size={16} /> : <Link size={16} />}
           </button>

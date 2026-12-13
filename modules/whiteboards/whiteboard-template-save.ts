@@ -17,17 +17,17 @@ export function templateDrafts(list: WhiteboardItem[], all: WhiteboardItem[] = l
   const dx = -Math.round(box.x),
     dy = -Math.round(box.y);
   return chosen.map((item, index) => {
-    const draft: Record<string, unknown> = { ...item, x: item.x + dx, y: item.y + dy, z: index };
+    const draft = { ...item, x: item.x + dx, y: item.y + dy, z: index };
     for (const key of personal) if (key !== "z") delete draft[key];
     for (const end of ["from", "to"] as const) {
       const e = item[end];
       if (!e) continue;
-      if (e.id && ids.has(e.id)) draft[end] = { id: e.id, x: e.x + dx, y: e.y + dy, ...(e.port ? { port: e.port } : {}), ...(e.anchor ? { anchor: e.anchor } : {}) };
+      if (e.id && ids.has(e.id)) draft[end] = { id: e.id, x: e.x + dx, y: e.y + dy, ...(!!e.port && { port: e.port }), ...(!!e.anchor && { anchor: e.anchor }) };
       else {
         const p = connectorPoint(e, map);
         draft[end] = { x: Math.round(p.x + dx), y: Math.round(p.y + dy) };
       }
     }
-    return draft as Draft;
+    return draft;
   });
 }

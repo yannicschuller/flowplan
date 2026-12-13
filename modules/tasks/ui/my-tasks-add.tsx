@@ -13,10 +13,10 @@
 // (modules/tasks/task-draft-due.ts).
 import { usePanelQuery } from "@/modules/ui/ui/query-boundary";
 import { displayTime, displayWeekdayDate } from "@/modules/shared/display-date";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { MagnifyingGlass, Plus, Tray } from "@phosphor-icons/react";
 import { useLocale, useT } from "@/modules/i18n/ui/i18n";
-import { api, PageIcon } from "@/modules/ui/ui/ui";
+import { api, PageIcon, reportError } from "@/modules/ui/ui/ui";
 import { ChipPopover } from "@/modules/ui/ui/chip-popover";
 import { dueLabel, dueState } from "@/modules/document-model/task-due";
 import { taskRepeatText } from "@/modules/document-model/task-repeat";
@@ -95,19 +95,16 @@ function unassignedText(t: T, result: AddResult) {
 
 function useTaskTargets(workspaceId: string, open: boolean, onTarget: (target: TaskTarget) => void, onError: (message: string) => void) {
   type Targets = { databases: TargetDatabase[]; journals?: TargetDatabase[]; target: TaskTarget };
-  const targets = usePanelQuery(["task-targets", workspaceId, open], async (signal) => {
+  return usePanelQuery(["task-targets", workspaceId, open], async (signal) => {
     try {
-      return await api<Targets>(`/api/tasks/targets?workspace=${workspaceId}`, undefined, {}, signal);
+      const result = await api<Targets>(`/api/tasks/targets?workspace=${workspaceId}`, undefined, {}, signal);
+      if (open && !signal.aborted && result.target) onTarget(result.target);
+      return result;
     } catch (error) {
       if (!signal.aborted) onError(error instanceof Error ? error.message : String(error));
       throw error;
     }
   }, open);
-  const current = targets.data?.target;
-  useEffect(() => {
-    if (open && current) onTarget(current);
-  }, [open, current, onTarget]);
-  return targets;
 }
 
 export function MyTasksAdd({
@@ -176,7 +173,7 @@ export function MyTasksAdd({
       setTargetOpen(false);
       requestAnimationFrame(() => input.current?.focus());
     } catch (e) {
-      onError((e as Error).message);
+      onError(e instanceof Error ? e.message : String(e));
     } finally {
       setTargetBusy(false);
     }
@@ -252,7 +249,7 @@ export function MyTasksAdd({
         today: today(),
         // Which day is today for a journal (#803).
         zone: Intl.DateTimeFormat().resolvedOptions().timeZone,
-        ...(locale === "de" || locale === "en" || locale === "fr" ? { locale } : {}),
+        ...((locale === "de" || locale === "en" || locale === "fr") && { locale }),
       });
       setDraft("");
       const lines: string[] = [];
@@ -266,7 +263,7 @@ export function MyTasksAdd({
       setNotice(lines.join(" "));
       await onAdded(result);
     } catch (e) {
-      onError((e as Error).message);
+      onError(e instanceof Error ? e.message : String(e));
     } finally {
       setAdding(false);
       // Ready for the next one.
@@ -299,7 +296,7 @@ export function MyTasksAdd({
     const take = (choice: TargetChoice | undefined) => {
       if (!choice) return;
       if (isCurrentTarget(choice)) backToField();
-      else void chooseTarget(choice.databaseId, choice.journalId);
+      else chooseTarget(choice.databaseId, choice.journalId).catch(reportError);
     };
     return (
       <ChipPopover
@@ -356,12 +353,12 @@ export function MyTasksAdd({
           className="chip-panel chip-options my-tasks-targets [&>label[data-highlight]]:outline-2 [&>label[data-highlight]]:outline-primary [&>label[data-highlight]]:-outline-offset-2"
           disabled={targetBusy}
           // Enter on a choice does not add the half-typed task (the panel sits in the form).
-          onKeyDown={(e) => e.key === "Enter" && e.preventDefault()}
+          onKeyDown={(e) => e.key === "Enter" && e.target instanceof HTMLInputElement && e.preventDefault()}
         >
           <legend className="sr-only">{t("Neue Aufgaben landen in", "New tasks go to")}</legend>
           {!targetDatabases && (
             <label data-active={!target || target.kind === "page"}>
-              <input type="radio" name={uid("my-tasks-target")} checked={!target || target.kind === "page"} onChange={() => void chooseTarget(null)} />
+              <input type="radio" name={uid("my-tasks-target")} checked={!target || target.kind === "page"} onChange={() => chooseTarget(null).catch(reportError)} />
               <span>
                 {t("Meine Seite „Aufgaben“", "My page “Tasks”")}
                 <small>{t("Ein Dokument in deinem privaten Bereich", "A document in your private space")}</small>
@@ -383,7 +380,11 @@ export function MyTasksAdd({
               </span>
             </label>
           )}
-          {!targetDatabases ? (
+          {!targetDatabases && targets.isError ? (
+            <button type="button" className="button" disabled={targets.isFetching} onClick={() => targets.refetch().catch(reportError)}>
+              {t("Erneut versuchen", "Retry")}
+            </button>
+          ) : !targetDatabases ? (
             <p className="muted mt-1 mx-2.5 mb-1.5 text-sm">{t("Wird geladen …", "Loading …")}</p>
           ) : (
             shown.map((choice, index) => (
@@ -394,7 +395,7 @@ export function MyTasksAdd({
                   name={uid("my-tasks-target")}
                   tabIndex={-1}
                   checked={isCurrentTarget(choice)}
-                  onChange={() => void chooseTarget(choice.databaseId, choice.journalId)}
+                  onChange={() => chooseTarget(choice.databaseId, choice.journalId).catch(reportError)}
                 />
                 <span>
                   {choice.icon === null ? (
@@ -433,7 +434,7 @@ export function MyTasksAdd({
           data-typing={draft.length > 0 || undefined}
           onSubmit={(e) => {
             e.preventDefault();
-            void add();
+            add().catch(reportError);
           }}
         >
           <Plus size={16} aria-hidden="true" />
@@ -474,7 +475,7 @@ export function MyTasksAdd({
               }
               if (capture) {
                 e.preventDefault();
-                void cycleTarget(capture === "next" ? 1 : -1);
+                cycleTarget(capture === "next" ? 1 : -1).catch(reportError);
                 return;
               }
               if (e.key === "ArrowDown" && similar.length) {
@@ -535,11 +536,11 @@ export function MyTasksAdd({
               <p className="mt-0.5 mx-2 mb-1 text-sm text-muted-foreground" id="my-tasks-similar-head">
                 {t("Schon offen – ↓ zum Auswählen", "Already open – ↓ to choose")}
               </p>
-              <ul id="my-tasks-similar" role="listbox" aria-labelledby="my-tasks-similar-head" className="m-0 p-0 list-none">
+              <div id="my-tasks-similar" role="listbox" aria-labelledby="my-tasks-similar-head" className="m-0 p-0 list-none">
                 {similar.map((entry, index) => {
                   const [title, where] = searchTexts(entry);
                   return (
-                    <li
+                    <div
                       key={entry.key}
                       id={`my-tasks-similar-${index}`}
                       role="option"
@@ -552,13 +553,13 @@ export function MyTasksAdd({
                       <span className="flex-[1_1_12.5rem] min-w-0 text-foreground wrap-anywhere">{title || t("Ohne Text", "No text")}</span>
                       <span className="inline-flex items-center gap-1.25 min-w-0 text-sm text-secondary-text">
                         {entry.kind === "task" ? <PageIcon name={entry.task.icon} size={13} /> : <PageIcon name={entry.record.icon} size={13} />}
-                        <span className="max-w-[13.75rem] overflow-hidden text-ellipsis whitespace-nowrap">{where || t("Ohne Titel", "Untitled")}</span>
+                        <span className="max-w-55 overflow-hidden text-ellipsis whitespace-nowrap">{where || t("Ohne Titel", "Untitled")}</span>
                         {entry.due && <span className={`task-due task-due-${dueState(entry.due, false)} m-0`}>{dueLabel(entry.due)}</span>}
                       </span>
-                    </li>
+                    </div>
                   );
                 })}
-              </ul>
+              </div>
             </div>
           )}
         </form>

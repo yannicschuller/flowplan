@@ -9,6 +9,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Identity } from "../modules/shared/types";
 import { daysAgoText } from "../modules/platform/db-driver/dialect";
+import { createdResult } from "./helpers/created-result";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-comment-recipients-"));
 const { one, all, run, id } = await import("../modules/platform/db");
 const { createWorkspace } = await import("../modules/workspaces/seed");
@@ -37,7 +38,7 @@ const sorted = (...people: Identity[]) => people.map((p) => p.id).sort();
 
 test("a page comment in a workspace of 50 notifies only followers, the owner and earlier commenters", async () => {
   assert.equal(Number((await one<{ n: number }>("SELECT COUNT(*) n FROM members WHERE workspace_id=?", wid))!.n), 50);
-  const pageId = ((await command(creator, { action: "page.create", workspaceId: wid, spaceId: space, title: "Plan" })) as { id: string }).id;
+  const pageId = createdResult(await command(creator, { action: "page.create", workspaceId: wid, spaceId: space, title: "Plan" })).id;
   await command(follower, { action: "page.follow", pageId, follow: true });
   await command(creator, { action: "page.owner", pageId, ownerId: pageOwner.id });
   await command(earlier, { action: "comment.create", pageId, body: "First thoughts" });
@@ -64,10 +65,10 @@ test("a page comment in a workspace of 50 notifies only followers, the owner and
 });
 
 test("a record comment notifies the database's followers, the record's creator and assigned people", async () => {
-  const db = ((await command(creator, { action: "page.create", workspaceId: wid, spaceId: space, title: "Tasks", kind: "database" })) as { id: string }).id;
-  const row = ((await command(recordCreator, { action: "row.create", pageId: db, cells: { title: "Fix it", assignee: assignee.id } })) as { id: string }).id;
+  const db = createdResult(await command(creator, { action: "page.create", workspaceId: wid, spaceId: space, title: "Tasks", kind: "database" })).id;
+  const row = createdResult(await command(recordCreator, { action: "row.create", pageId: db, cells: { title: "Fix it", assignee: assignee.id } })).id;
   // A comment on another record does not make its author a participant here.
-  const other = ((await command(creator, { action: "row.create", pageId: db, cells: { title: "Other" } })) as { id: string }).id;
+  const other = createdResult(await command(creator, { action: "row.create", pageId: db, cells: { title: "Other" } })).id;
   await command(earlier, { action: "comment.create", pageId: db, rowId: other, body: "Elsewhere" });
   await run("DELETE FROM notifications");
 
@@ -86,7 +87,7 @@ test("a record comment notifies the database's followers, the record's creator a
 });
 
 test("a new text comment notifies the same people plus whom it mentions; not the workspace", async () => {
-  const pageId = ((await command(creator, { action: "page.create", workspaceId: wid, spaceId: space, title: "Spec" })) as { id: string }).id;
+  const pageId = createdResult(await command(creator, { action: "page.create", workspaceId: wid, spaceId: space, title: "Spec" })).id;
   const html = "<p>Alpha Bravo Charlie</p>";
   await run("UPDATE documents SET html=?,state=? WHERE page_id=?", html, htmlState(html), pageId);
   await command(earlier, { action: "comment.create", pageId, body: "Page comment" });

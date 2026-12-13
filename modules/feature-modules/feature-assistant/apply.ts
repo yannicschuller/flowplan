@@ -1,10 +1,12 @@
+import { catalogValues } from "../feature-block-texts";
+import { isOneOf } from "@/modules/shared/is-one-of";
 import { FEATURE_BLOCKS, withDependents, withRequirements } from "../feature-blocks";
 import { FEATURE_MODULES, type FeatureModule } from "@/modules/instance/feature-modules";
 import { resolveLevels } from "../feature-levels";
 import { normaliseAnswers, type QuestionId } from "./questions";
 import { proposeFeatures, type Proposal, type Reason } from "./rules";
 // Types only: ./setup-link.ts itself (it brings zod) loads on demand.
-import type { SetupConfig, SetupSettingKey } from "./setup-link";
+import type { SetupConfig } from "./setup-link";
 
 // Applying what the feature assistant proposes (#838): the onboarding step
 // "Was brauchst du?", Settings → Funktionen → "Assistent öffnen" and the
@@ -66,7 +68,7 @@ export function personChange(input: {
   hidden: readonly FeatureModule[];
   instanceOff?: readonly FeatureModule[];
   workspaceOff?: readonly FeatureModule[];
-}): { hidden: FeatureModule[]; newlyHidden: FeatureModule[]; shown: FeatureModule[] } {
+}) {
   const locked = new Set(lockedForPerson(input));
   const chosen = withDependents(input.chosenOff);
   const hidden = FEATURE_MODULES.filter((m) => (locked.has(m) ? input.hidden.includes(m) : chosen.includes(m)));
@@ -127,15 +129,20 @@ function worthProposing(key: ProtectiveKey, value: number | boolean, current: nu
   return next > 0 && (now === 0 || next < now);
 }
 
+type CurrentSettings = { allowSignup?: unknown; publicMinAgeDays?: unknown; publicDailyLimit?: unknown };
+function isSettingValue(value: CurrentSettings[ProtectiveKey]): value is number | boolean {
+  return value === true || value === false || Number.isFinite(value) || Number.isNaN(value) || value === Infinity || value === -Infinity;
+}
+
 // The checklist the administrator confirms: one line per setting the
 // answers propose and that would change something.
-export function protectiveChecklist(proposed: readonly ProposedSetting[], current: Partial<Record<ProtectiveKey, unknown>>): ProtectiveItem[] {
+export function protectiveChecklist(proposed: readonly ProposedSetting[], current: CurrentSettings): ProtectiveItem[] {
   const items: ProtectiveItem[] = [];
   for (const s of proposed) {
-    if (!(PROTECTIVE_KEYS as readonly string[]).includes(s.key)) continue;
-    const key = s.key as ProtectiveKey;
+    if (!isOneOf(PROTECTIVE_KEYS, s.key)) continue;
+    const key = s.key;
     const now = current[key];
-    const currentValue = typeof now === "number" || typeof now === "boolean" ? now : key === "allowSignup" ? false : 0;
+    const currentValue = isSettingValue(now) ? now : key === "allowSignup" ? false : 0;
     if (!worthProposing(key, s.value, currentValue)) continue;
     items.push({ key, value: s.value, current: currentValue, question: s.question, answer: s.answer });
   }
@@ -156,26 +163,25 @@ export function confirmedSettings(items: readonly ProtectiveItem[], confirmed: I
 // reason from the link's answers where they agree with the link, else
 // "link" (the card says "Im Link ausgeschaltet" / "… eingeschaltet").
 export type LinkReason = Reason[] | { kind: "link"; on: boolean };
-export function linkStart(config: Pick<SetupConfig, "level" | "off" | "settings" | "answers">): {
+type LinkStart = {
   off: FeatureModule[];
   target: InstanceTarget;
   settings: ProposedSetting[];
   confirmed: string[];
   reasons: Record<FeatureModule, LinkReason>;
-} {
+};
+export function linkStart(config: Pick<SetupConfig, "level" | "off" | "settings" | "answers">): LinkStart {
   const off = withDependents(config.off);
   const fromAnswers = Object.keys(config.answers).length ? proposeFeatures(config.answers) : null;
   const answersOff = fromAnswers ? proposalOff(fromAnswers) : [];
-  const reasons = Object.fromEntries(
-    FEATURE_MODULES.map((m) => {
-      const isOff = off.includes(m);
-      return [m, fromAnswers && answersOff.includes(m) === isOff ? fromAnswers.reasons[m] : { kind: "link", on: !isOff }];
-    }),
-  ) as Record<FeatureModule, LinkReason>;
+  const reasons = catalogValues(FEATURE_MODULES, (m): LinkReason => {
+    const isOff = off.includes(m);
+    return fromAnswers && answersOff.includes(m) === isOff ? fromAnswers.reasons[m] : { kind: "link", on: !isOff };
+  });
   return {
     off,
     target: config.level === "instance-off" ? "off" : "default",
-    settings: Object.entries(config.settings).map(([key, value]) => ({ key, value: value as number | boolean })),
+    settings: Object.entries(config.settings).map(([key, value]) => ({ key, value })),
     confirmed: [],
     reasons,
   };
@@ -197,7 +203,7 @@ export function exportedConfig(input: {
   const lines = new Set<string>(input.checklist.map((i) => i.key));
   const settings: SetupConfig["settings"] = {};
   for (const s of input.settings)
-    if ((PROTECTIVE_KEYS as readonly string[]).includes(s.key) && (!lines.has(s.key) || input.confirmed.includes(s.key))) settings[s.key as SetupSettingKey] = s.value;
+    if (isOneOf(PROTECTIVE_KEYS, s.key) && (!lines.has(s.key) || input.confirmed.includes(s.key))) settings[s.key] = s.value;
   return {
     level: input.target === "off" ? "instance-off" : "default-hidden",
     off: withDependents(input.off),

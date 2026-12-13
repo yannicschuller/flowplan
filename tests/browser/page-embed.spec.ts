@@ -2,6 +2,8 @@ import { test, expect, type Page } from "@playwright/test";
 import { randomUUID, randomBytes, createHash } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
 import { join } from "node:path";
+import { createdResult } from "../helpers/created-result";
+import { bootstrapId } from "../helpers/bootstrap-result";
 
 // Live embeds of pages and sections (#809): "/Seite einbetten" inserts the
 // block with its page picker open; a section of the source shows, read-only.
@@ -15,15 +17,15 @@ type Tiptap = { commands: { insertContent: (html: string) => boolean; focus: (at
 async function setup(page: Page) {
   await page.request.post("/api/auth/demo", { headers: { origin } });
   const boot = await (await page.request.get("/api/bootstrap")).json();
-  const command = async (data: Record<string, unknown>) => {
+  const command = async <Input extends { action: string }>(data: Input) => {
     const response = await page.request.post("/api/command", { headers: { origin }, data });
     expect(response.ok(), await response.text()).toBe(true);
     return response.json();
   };
   await command({ action: "profile.onboarded" });
   const create = async (title: string) =>
-    (await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title, kind: "document" })).id as string;
-  return { workspaceId: boot.workspace.id as string, command, create };
+    createdResult(await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title, kind: "document" })).id;
+  return { workspaceId: bootstrapId(boot.workspace), command, create };
 }
 // Content added at the end of the document open in `page`.
 async function append(page: Page, html: string) {
@@ -127,13 +129,13 @@ test("an embed of a page the reader may not read shows only “Kein Zugriff”",
   }
   const other = await browser.newContext();
   await other.addCookies([{ name: "flowplan_session", value: token, url: origin, httpOnly: true, sameSite: "Lax" }]);
-  const post = async (data: Record<string, unknown>) => {
+  const post = async <Input extends { action: string }>(data: Input) => {
     const response = await other.request.post(`${origin}/api/command`, { headers: { origin }, data });
     expect(response.ok(), await response.text()).toBe(true);
     return response.json();
   };
-  const space = (await post({ action: "space.create", workspaceId, name: `Privat ${info.project.name}`, private: true })).id as string;
-  const secret = (await post({ action: "page.create", workspaceId, spaceId: space, title: "Geheime Zahlen", kind: "document" })).id as string;
+  const space = createdResult(await post({ action: "space.create", workspaceId, name: `Privat ${info.project.name}`, private: true })).id;
+  const secret = createdResult(await post({ action: "page.create", workspaceId, spaceId: space, title: "Geheime Zahlen", kind: "document" })).id;
   await other.close();
 
   const host = await create(`Ohne Zugriff ${Date.now()}`);

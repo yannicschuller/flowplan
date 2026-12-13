@@ -1,11 +1,12 @@
 import { after, test } from "node:test";
 import assert from "node:assert/strict";
+import { z } from "zod";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { mkdtempSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { AddressInfo } from "node:net";
 import type { Identity } from "../modules/shared/types";
+import { tcpAddress } from "./helpers/tcp-address";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-notion-api-"));
 const { all, one, run, id } = await import("../modules/platform/db");
 const { createWorkspace } = await import("../modules/workspaces/seed");
@@ -28,22 +29,22 @@ const uuid = (n: number) => {
 };
 const bare = (n: number) => uuid(n).replaceAll("-", "");
 const PAGE_A = 0xa1, PAGE_B = 0xb1, PAGE_OUT = 0xc1, DB_TASKS = 0xd1, DB_PEOPLE = 0xd2, ROW_1 = 0xe1, ROW_2 = 0xe2, ROW_P1 = 0xf1, ROW_P2 = 0xf2, SYNC_ORIGINAL = 0x51;
-const rt = (content: string, extra: Record<string, unknown> = {}) => ({
+const rt = (content: string, extra: { link?: string; annotations?: { bold?: boolean; color?: string } } = {}) => ({
   type: "text",
-  text: { content, link: (extra.link as string) ? { url: extra.link } : null },
-  annotations: { bold: false, italic: false, strikethrough: false, underline: false, code: false, color: "default", ...((extra.annotations as object) || {}) },
+  text: { content, link: extra.link ? { url: extra.link } : null },
+  annotations: { bold: false, italic: false, strikethrough: false, underline: false, code: false, color: "default", ...extra.annotations },
   plain_text: content,
-  href: (extra.link as string) || null,
+  href: extra.link || null,
 });
-const block = (n: number, type: string, data: Record<string, unknown>, hasChildren = false) => ({ object: "block", id: uuid(n), type, has_children: hasChildren, [type]: data });
+const block = (n: number, type: string, data: Record<string, z.JSONType>, hasChildren = false) => ({ object: "block", id: uuid(n), type, has_children: hasChildren, [type]: data });
 
 // The mock's address first: file addresses in the data below use it.
-const server = createServer((req, res) => void handle(req, res));
+const server = createServer(handle);
 await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
-const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+const base = `http://127.0.0.1:${tcpAddress(server.address()).port}`;
 after(() => server.close());
 const file = (name: string) => ({ type: "file", file: { url: `${base}/files/${name}?X-Amz-Signature=abc`, expiry_time: "2026-11-14T12:00:00.000Z" } });
-const children: Record<string, unknown[]> = {
+const children = {
   [bare(PAGE_A)]: [
     block(1, "paragraph", {
       rich_text: [
@@ -103,7 +104,7 @@ const children: Record<string, unknown[]> = {
   [bare(ROW_P1)]: [],
   [bare(ROW_P2)]: [],
 };
-const pageObject = (n: number, title: string, parent: Record<string, unknown>, extra: Record<string, unknown> = {}) => ({
+const pageObject = (n: number, title: string, parent: { type: "workspace"; workspace: true } | { type: "page_id"; page_id: string }, extra: { icon?: { type: string; emoji: string }; cover?: ReturnType<typeof file> } = {}) => ({
   object: "page",
   id: uuid(n),
   created_time: "2025-03-01T10:00:00.000Z",
@@ -113,7 +114,7 @@ const pageObject = (n: number, title: string, parent: Record<string, unknown>, e
   properties: { title: { id: "title", type: "title", title: [rt(title)] } },
   ...extra,
 });
-const pages: Record<string, unknown> = {
+const pages = {
   [bare(PAGE_A)]: pageObject(PAGE_A, "Seite A", { type: "workspace", workspace: true }, { icon: { type: "emoji", emoji: "🚀" }, cover: file("cover.png") }),
   [bare(PAGE_B)]: pageObject(PAGE_B, "Seite B", { type: "page_id", page_id: uuid(PAGE_A) }),
 };
@@ -150,7 +151,7 @@ const peopleSchema = {
     Alter: { id: "ag", name: "Alter", type: "number", number: {} },
   },
 };
-const rowObject = (n: number, db: number, properties: Record<string, unknown>) => ({
+const rowObject = (n: number, db: number, properties: Record<string, z.JSONType>) => ({
   object: "page",
   id: uuid(n),
   parent: { type: "database_id", database_id: uuid(db) },
@@ -201,7 +202,7 @@ const peopleRows = [
 ];
 
 // Two results per answer: every list is paginated.
-function paginate(items: unknown[], cursor: string | null) {
+function paginate<T>(items: T[], cursor: string | null) {
   const start = cursor ? Number(cursor) : 0;
   const results = items.slice(start, start + 2);
   const next = start + 2 < items.length ? String(start + 2) : null;
@@ -212,16 +213,19 @@ let throttled = false;
 // Answers a test sets up for "METHOD /path" (path without /v1, ids with
 // dashes as the client sends them), given before the real one: `times`
 // times each (Infinity: always); `drop` cuts the connection.
-type Fault = { status?: number; data?: Record<string, unknown>; headers?: Record<string, string>; drop?: boolean; times: number };
+type Fault = { status?: number; data?: { object?: string; code: string; message?: string }; headers?: Record<string, string>; drop?: boolean; times: number };
 const faults = new Map<string, Fault[]>();
-const fault = (key: string, ...list: Fault[]) => void faults.set(key, list);
+const fault = (key: string, ...list: Fault[]) => {
+  faults.set(key, list);
+  return undefined;
+};
 async function handle(req: IncomingMessage, res: ServerResponse) {
   const url = new URL(req.url || "/", "http://x");
   let body = "";
   for await (const chunk of req) body += chunk;
   const json = body ? JSON.parse(body) : {};
-  seen.push({ method: req.method || "", path: url.pathname, auth: String(req.headers.authorization), version: String(req.headers["notion-version"]), at: Date.now(), ...(typeof json.page_size === "number" ? { size: json.page_size } : {}) });
-  const send = (status: number, data: unknown, headers: Record<string, string> = {}) => {
+  seen.push({ method: req.method || "", path: url.pathname, auth: String(req.headers.authorization), version: String(req.headers["notion-version"]), at: Date.now(), ...(z.util.getParsedType(json.page_size) === "number" && { size: json.page_size }) });
+  const send = (status: number, data: z.JSONType, headers: Record<string, string> = {}) => {
     res.writeHead(status, { "content-type": "application/json", ...headers });
     res.end(JSON.stringify(data));
   };
@@ -229,7 +233,10 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
   const next = planned?.[0];
   if (next) {
     if (--next.times <= 0) planned!.shift();
-    if (next.drop) return void res.socket?.destroy();
+    if (next.drop) {
+      res.socket?.destroy();
+      return;
+    }
     return send(next.status!, next.data || {}, next.headers);
   }
   if (url.pathname.startsWith("/files/")) {
@@ -272,12 +279,12 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
   send(404, { code: "object_not_found" });
 }
 const slept: number[] = [];
-const testOptions = { base: `${base}/v1`, minIntervalMs: 0, sleep: async (ms: number) => void slept.push(ms) };
+const testOptions = { base: `${base}/v1`, minIntervalMs: 0, sleep: async (ms: number) => { slept.push(ms); } };
 
-async function account(name: string) {
+async function account(name: string): Promise<Identity> {
   const uid = id();
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${name}@example.test`);
-  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" } as Identity;
+  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" };
 }
 const owner = await account("notion-owner");
 const wid = await createWorkspace(owner.id, "Notion API");
@@ -372,7 +379,12 @@ test("blocks, sub-pages, databases with relations and rollups, files, synced blo
   assert.doesNotMatch(html, /X-Amz-Signature|gross\.bin|127\.0\.0\.1/);
 
   // The database: property types, options with Notion's colours, cells.
-  const fields = JSON.parse((await one<{ fields: string }>("SELECT fields FROM databases WHERE page_id=?", tasks.id))!.fields) as { id: string; name: string; type: string; options?: string[]; optionColors?: Record<string, string>; relationPage?: string; relationField?: string; rollupField?: string; aggregate?: string; formula?: string }[];
+  const storedFields = z.array(z.object({
+    id: z.string(), name: z.string(), type: z.string(), optionColors: z.unknown().optional(),
+    relationPage: z.string().optional(), relationField: z.string().optional(), rollupField: z.string().optional(),
+    aggregate: z.string().optional(), formula: z.string().optional(), multiPerson: z.boolean().optional(),
+  }));
+  const fields = storedFields.parse(JSON.parse((await one<{ fields: string }>("SELECT fields FROM databases WHERE page_id=?", tasks.id))!.fields));
   const field = (name: string) => fields.find((f) => f.name === name)!;
   assert.deepEqual(fields.map((f) => [f.name, f.type]), [
     ["Name", "text"], ["Status", "select"], ["Tags", "multiselect"], ["Fällig", "date"], ["Punkte", "number"], ["Erledigt", "checkbox"], ["Link", "url"],
@@ -384,7 +396,7 @@ test("blocks, sub-pages, databases with relations and rollups, files, synced blo
   assert.equal(field("Anzahl").relationField, field("Personen").id);
   assert.equal(field("Anzahl").aggregate, "count");
   assert.equal(field("Altersschnitt").aggregate, "average");
-  const peopleFields = JSON.parse((await one<{ fields: string }>("SELECT fields FROM databases WHERE page_id=?", people.id))!.fields) as { id: string; name: string }[];
+  const peopleFields = storedFields.parse(JSON.parse((await one<{ fields: string }>("SELECT fields FROM databases WHERE page_id=?", people.id))!.fields));
   assert.equal(field("Altersschnitt").rollupField, peopleFields.find((f) => f.name === "Alter")!.id);
   assert.equal(field("Doppelt").formula, 'prop("Punkte") * 2');
   const records = await rows(tasks.id);
@@ -395,11 +407,13 @@ test("blocks, sub-pages, databases with relations and rollups, files, synced blo
   assert.equal(planen.cells[field("Fällig").id], "2026-05-01T14:30");
   assert.equal(planen.cells[field("Erledigt").id], true);
   // Both related records, also those beyond the first answer (has_more).
-  assert.deepEqual(new Set(planen.cells[field("Personen").id] as string[]), new Set(persons.map((p) => p.id)));
+  const related = planen.cells[field("Personen").id];
+  assert.ok(Array.isArray(related));
+  assert.deepEqual(new Set(related), new Set(persons.map((p) => p.id)));
   assert.equal(planen.cells[field("Länge").id], "6");
   // One person per record: a person property with one, stored as one id (#535).
   assert.equal(planen.cells[field("Zuständig").id], owner.id);
-  assert.equal((field("Zuständig") as { multiPerson?: boolean }).multiPerson, undefined);
+  assert.equal(field("Zuständig").multiPerson, undefined);
   assert.match(planen.created_at, /^2025-01-05/);
   const bauen = records.find((r) => r.cells.title === "Bauen")!;
   assert.deepEqual(bauen.cells[field("Personen").id], []);
@@ -432,15 +446,18 @@ const filesBelow = (dir: string): string[] =>
 
 test("as a background job: done with the result; the token is nowhere in the database or the data folder", async () => {
   const job = await launchJob(owner, "import", "Notion", () => importNotion(owner, wid, space, TOKEN, [{ id: bare(PAGE_B), kind: "page" }], testOptions));
-  let outcome = await jobOutcome(owner, job);
-  for (let i = 0; i < 200 && outcome?.status === "running"; i++) {
-    await new Promise((r) => setTimeout(r, 20));
-    outcome = await jobOutcome(owner, job);
-  }
+  const outcome = await new Promise<Awaited<ReturnType<typeof jobOutcome>>>((resolve, reject) => {
+    async function poll(remaining: number) {
+      const current = await jobOutcome(owner, job);
+      if (current?.status !== "running" || !remaining) return resolve(current);
+      setTimeout(() => poll(remaining - 1).catch(reject), 20);
+    }
+    poll(200).catch(reject);
+  });
   assert.equal(outcome?.status, "done");
   assert.doesNotMatch(JSON.stringify(outcome), new RegExp(TOKEN));
   // Every table, every column.
-  const tables = /^postgres/.test(process.env.DATABASE_URL || "")
+  const tables = (process.env.DATABASE_URL || "").startsWith("postgres")
     ? await all<{ name: string }>("SELECT table_name AS name FROM information_schema.tables WHERE table_schema=current_schema()")
     : await all<{ name: string }>("SELECT name FROM sqlite_master WHERE type='table'");
   for (const { name } of tables) {

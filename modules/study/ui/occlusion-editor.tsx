@@ -21,7 +21,8 @@
 //   drawn over the masks and listed: their wording can be changed or they
 //   can be removed; they are never asked.
 // Loaded on demand (modules/screens/ui/editor.tsx, lazyView).
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffectEvent, useMemo, useRef, useState } from "react";
+import { useSubscription } from "@/modules/ui/ui/effects";
 import { ArrowArcLeft, ArrowArcRight, Circle, Cursor, ExcludeSquare, Eye, Info, Plus, Polygon, Square, Trash, UniteSquare } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { Modal } from "@/modules/ui/ui/ui";
@@ -97,19 +98,17 @@ export function OcclusionEditor({ src, alt, value, onSave, onClose }: { src: str
     [status, setStatus] = useState("");
   const svg = useRef<SVGSVGElement>(null);
   const drag = useRef<Drag | null>(null);
-  const image = useRef<HTMLImageElement>(null);
   const labelling = useRef<string | null>(null);
   // When the last pointer went down in the dialog (see the label fields).
   const pointerAt = useRef(0);
 
   // The picture's size on screen, for handles that stay the same size.
-  useEffect(() => {
-    const el = image.current;
-    if (!el || typeof ResizeObserver === "undefined") return;
+  const observeImage = useCallback((el: HTMLImageElement | null) => {
+    if (!el || globalThis.ResizeObserver === undefined) return;
     const observer = new ResizeObserver(() => setShown(el.getBoundingClientRect().width));
     observer.observe(el);
     return () => observer.disconnect();
-  }, [size]);
+  }, []);
   const W = size?.w || 1000,
     H = size?.h || 1000;
   const px = shown > 0 ? W / shown : 1; // image pixels per screen pixel
@@ -208,7 +207,8 @@ export function OcclusionEditor({ src, alt, value, onSave, onClose }: { src: str
 
   function onPointerDown(event: React.PointerEvent<SVGSVGElement>) {
     if (!size || (event.pointerType === "mouse" && event.button !== 0)) return;
-    const target = event.target as Element;
+    const target = event.target;
+    if (!(target instanceof Element)) return;
     const p = point(event);
     const handle = target.closest("[data-handle]");
     const maskEl = target.closest("[data-mask]");
@@ -304,12 +304,15 @@ export function OcclusionEditor({ src, alt, value, onSave, onClose }: { src: str
   }
 
   function onKeyDown(event: React.KeyboardEvent) {
-    if ((event.target as HTMLElement).closest("input, textarea, select")) return;
+    if (event.target instanceof Element && event.target.closest("input, textarea, select")) return;
     const step = event.shiftKey ? 0.05 : 0.01;
-    const arrows: Record<string, [number, number]> = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] };
-    if (event.key in arrows && chosen.length) {
+    const arrows = new Map<string, [number, number]>([
+      ["ArrowLeft", [-step, 0]], ["ArrowRight", [step, 0]], ["ArrowUp", [0, -step]], ["ArrowDown", [0, step]],
+    ]);
+    const delta = arrows.get(event.key);
+    if (delta && chosen.length) {
       event.preventDefault();
-      const [dx, dy] = arrows[event.key];
+      const [dx, dy] = delta;
       nudge(dx, dy, event.altKey);
     } else if ((event.key === "Delete" || event.key === "Backspace") && chosen.length) {
       event.preventDefault();
@@ -324,17 +327,17 @@ export function OcclusionEditor({ src, alt, value, onSave, onClose }: { src: str
     }
   }
   // ⌘Z / Ctrl+Z anywhere in the dialog but in its fields.
-  useEffect(() => {
+  const changeHistory = useEffectEvent((forward: boolean) => forward ? redo() : undo());
+  useSubscription(() => {
     const key = (event: KeyboardEvent) => {
       if (!(event.metaKey || event.ctrlKey) || shortcutLetter(event) !== "z") return;
-      if ((event.target as HTMLElement | null)?.closest?.("input, textarea")) return;
+      if (event.target instanceof Element && event.target.closest("input, textarea")) return;
       event.preventDefault();
-      if (event.shiftKey) redo();
-      else undo();
+      changeHistory(event.shiftKey);
     };
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
-  });
+  }, []);
 
   const save = () => {
     onSave({ occlusion: occlusionAttribute({ ...occlusion, texts: texts.filter((x) => x.text.trim()) }), alt: altText.replace(/\s+/g, " ").trim().slice(0, 500) });
@@ -463,7 +466,7 @@ export function OcclusionEditor({ src, alt, value, onSave, onClose }: { src: str
             ) : (
               <div className={OCCLUSION_FRAME}>
                 <img
-                  ref={image}
+                  ref={observeImage}
                   src={src}
                   alt={altText}
                   draggable={false}
@@ -474,7 +477,7 @@ export function OcclusionEditor({ src, alt, value, onSave, onClose }: { src: str
                 {size && (
                   <svg
                     ref={svg}
-                    className={`occlusion-edit-layer ${OCCLUSION_LAYER} touch-none outline-none rounded-[0.375rem] focus-visible:[box-shadow:0_0_0_0.125rem_var(--focus-border)] ${!polygon && tool === "select" ? "cursor-default" : "cursor-crosshair"}`}
+                    className={`occlusion-edit-layer ${OCCLUSION_LAYER} touch-none outline-none rounded-[0.375rem] focus-visible:shadow-focus-ring ${!polygon && tool === "select" ? "cursor-default" : "cursor-crosshair"}`}
                     viewBox={`0 0 ${W} ${H}`}
                     preserveAspectRatio="none"
                     tabIndex={0}
@@ -513,7 +516,7 @@ export function OcclusionEditor({ src, alt, value, onSave, onClose }: { src: str
                           points={[...polygon, ...(hover ? [hover] : [])].map(([x, y]) => `${x * W},${y * H}`).join(" ")}
                         />
                         {polygon.map(([x, y], i) => (
-                          <circle key={i} className={`${i === 0 ? "fill-occlusion-asked" : "fill-white"} stroke-occlusion-asked-line [stroke-width:0.125rem] pointer-events-none`} cx={x * W} cy={y * H} r={(i === 0 ? 6 : 4) * px} vectorEffect="non-scaling-stroke" />
+                          <circle key={i} className={`${i === 0 ? "fill-occlusion-asked" : "fill-white"} stroke-occlusion-asked-line stroke-[0.125rem] pointer-events-none`} cx={x * W} cy={y * H} r={(i === 0 ? 6 : 4) * px} vectorEffect="non-scaling-stroke" />
                         ))}
                       </>
                     )}
@@ -523,7 +526,7 @@ export function OcclusionEditor({ src, alt, value, onSave, onClose }: { src: str
                         <rect
                           key={i}
                           data-handle={i}
-                          className={`occlusion-handle corner-${i} fill-white stroke-primary [stroke-width:0.125rem] ${i % 2 ? "cursor-nesw-resize" : "cursor-nwse-resize"}`}
+                          className={`occlusion-handle corner-${i} fill-white stroke-primary stroke-[0.125rem] ${i % 2 ? "cursor-nesw-resize" : "cursor-nwse-resize"}`}
                           x={x * W - handle / 2}
                           y={y * H - handle / 2}
                           width={handle}

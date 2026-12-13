@@ -7,6 +7,7 @@
 // Redis: the real one is tested with FLOWPLAN_TEST_REDIS_URL (CI's postgres job).
 import net from "node:net";
 import { encodeCommand, parseReply } from "../../modules/platform/cluster/redis";
+import { tcpAddress } from "./tcp-address";
 
 type Reply = string | number | null | Reply[] | { error: string } | { simple: string };
 function encode(value: Reply): string {
@@ -132,7 +133,7 @@ export async function startFakeRedis(port = 0) {
     socket.on("error", () => {});
   });
   await new Promise<void>((resolve) => server.listen(port, "127.0.0.1", resolve));
-  const bound = (server.address() as net.AddressInfo).port;
+  const bound = tcpAddress(server.address()).port;
   return {
     url: `redis://127.0.0.1:${bound}/0`,
     port: bound,

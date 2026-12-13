@@ -50,12 +50,12 @@ export function linkStats(prev: StatsSample | null | undefined, next: StatsSampl
   };
 }
 
-const RANK: Record<LinkQuality, number> = {
+const RANK = {
   unknown: -1,
   good: 0,
   fair: 1,
   poor: 2,
-};
+} satisfies Record<LinkQuality, number>;
 export const worse = (a: LinkQuality, b: LinkQuality): LinkQuality => (RANK[a] >= RANK[b] ? a : b);
 
 export function qualityOf(stats: LinkStats | null, sample?: Pick<StatsSample, "video" | "server"> | null): LinkQuality {
@@ -91,7 +91,9 @@ export const ADAPT_START: AdaptState = {
 };
 export type AdaptAction = "lower" | "suggest" | "restore" | null;
 
-export function adapt(state: AdaptState, own: LinkQuality, now: number): { state: AdaptState; action: AdaptAction } {
+type AdaptResult = { state: AdaptState; action: AdaptAction };
+
+export function adapt(state: AdaptState, own: LinkQuality, now: number): AdaptResult {
   const next = { ...state };
   if (own === "poor") {
     next.goodSince = null;

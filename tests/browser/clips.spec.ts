@@ -62,7 +62,7 @@ test("a clip is recorded, re-recorded and sent in the chat, and plays at 1.5×",
   await expect(video).toHaveAttribute("src", /^\/api\/files\/[0-9a-f-]{36}$/);
   await message.getByRole("button", { name: "1,5×" }).click();
   await expect(message.getByRole("button", { name: "1,5×" })).toHaveAttribute("aria-pressed", "true");
-  expect(await video.evaluate((v) => (v as HTMLVideoElement).playbackRate)).toBe(1.5);
+  expect(await video.evaluate((v: HTMLVideoElement) => v.playbackRate)).toBe(1.5);
   // No local Whisper here: no transcript, nothing pending.
   await expect(message.locator(".clip-transcript")).toHaveCount(0);
   const fileId = (await video.getAttribute("src"))!.split("/").pop();

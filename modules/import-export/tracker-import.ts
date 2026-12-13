@@ -21,7 +21,7 @@ import { createPage } from "@/modules/workspaces/seed";
 import { htmlState, escaped } from "@/modules/document-model/document-server";
 import { markdownToHtml } from "./markdown-import";
 import { ct } from "@/modules/platform/content-locale";
-import type { Field, Identity, Space, View } from "@/modules/shared/types";
+import type { Field, Identity, Row, Space, View } from "@/modules/shared/types";
 import { forEachAsync } from "@/modules/shared/each-async";
 
 const MAX_ROWS = 5000;
@@ -29,7 +29,7 @@ type Record_ = {
   key: string;
   ref?: string;
   parentRef?: string;
-  cells: Record<string, unknown>;
+  cells: Row["cells"];
   html: string;
   comments: { author: string; at: string; text: string }[];
 };
@@ -43,6 +43,7 @@ const paragraphs = (text: string) =>
     .map((p) => `<p>${escaped(p).replace(/\n/g, "<br>")}</p>`)
     .join("");
 
+const germanMonths = new Map([["mär", "mar"], ["mai", "may"], ["okt", "oct"], ["dez", "dec"]]);
 // "06/Oct/26 10:15 AM", "2026-10-06 10:15", ISO → YYYY-MM-DD
 function day(value: string) {
   const v = value.trim();
@@ -52,8 +53,8 @@ function day(value: string) {
   const jira = /^(\d{1,2})\/([A-Za-zäÄ]{3})\/(\d{2,4})/.exec(v);
   if (jira) {
     const months = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
-    const german = { mär: "mar", mai: "may", okt: "oct", dez: "dec" } as Record<string, string>;
-    const m = months.indexOf(german[jira[2].toLowerCase()] || jira[2].toLowerCase());
+    const month = jira[2].toLowerCase();
+    const m = months.indexOf(germanMonths.get(month) || month);
     if (m >= 0) {
       const year = jira[3].length === 2 ? 2000 + Number(jira[3]) : Number(jira[3]);
       return `${year}-${String(m + 1).padStart(2, "0")}-${jira[1].padStart(2, "0")}`;
@@ -71,26 +72,26 @@ export function parseJira(csv: string, title = "Jira"): Draft {
   if (!header?.includes("Summary")) throw new HttpError(400, "Das sieht nicht nach einem Jira-CSV-Export aus (Spalte „Summary“ fehlt).");
   if (lines.length > MAX_ROWS) throw new HttpError(413, `Maximal ${MAX_ROWS} Vorgänge je Import.`);
   const columns = (name: string | RegExp) =>
-    header.flatMap((h, i) => (typeof name === "string" ? h.trim() === name : name.test(h.trim())) ? [i] : []);
+    header.flatMap((h, i) => (name instanceof RegExp ? name.test(h.trim()) : h.trim() === name) ? [i] : []);
   const first = (line: string[], name: string | RegExp) => columns(name).map((i) => line[i] || "").find((v) => v.trim()) || "";
   const many = (line: string[], name: string | RegExp) => columns(name).map((i) => line[i] || "").filter((v) => v.trim());
   const pointsColumn = /^(Custom field \()?(Story Points?|Story point estimate)\)?$/i;
   const f = {
-    title: { id: "title", name: ct("Titel", "Title"), type: "text" } as Field,
-    key: { id: fieldId(), name: ct("Jira-Schlüssel", "Jira key"), type: "text" } as Field,
-    type: { id: fieldId(), name: ct("Typ", "Type"), type: "select", options: unique(lines.map((l) => first(l, "Issue Type"))) } as Field,
-    status: { id: fieldId(), name: "Status", type: "select", options: unique(lines.map((l) => first(l, "Status"))) } as Field,
-    priority: { id: fieldId(), name: ct("Priorität", "Priority"), type: "select", options: unique(lines.map((l) => first(l, "Priority"))) } as Field,
-    assignee: { id: fieldId(), name: ct("Zuständig", "Assignee"), type: "text" } as Field,
-    reporter: { id: fieldId(), name: ct("Gemeldet von", "Reporter"), type: "text" } as Field,
-    labels: { id: fieldId(), name: "Labels", type: "multiselect", options: unique(lines.flatMap((l) => many(l, "Labels"))) } as Field,
-    sprint: { id: fieldId(), name: "Sprint", type: "text" } as Field,
-    points: { id: fieldId(), name: "Story Points", type: "number" } as Field,
-    created: { id: fieldId(), name: ct("Erstellt", "Created"), type: "date" } as Field,
-    due: { id: fieldId(), name: ct("Fällig", "Due"), type: "date" } as Field,
-    resolved: { id: fieldId(), name: ct("Gelöst", "Resolved"), type: "date" } as Field,
-    parent: { id: fieldId(), name: ct("Übergeordnet", "Parent"), type: "relation", parent: true } as Field,
-  };
+    title: { id: "title", name: ct("Titel", "Title"), type: "text" },
+    key: { id: fieldId(), name: ct("Jira-Schlüssel", "Jira key"), type: "text" },
+    type: { id: fieldId(), name: ct("Typ", "Type"), type: "select", options: unique(lines.map((l) => first(l, "Issue Type"))) },
+    status: { id: fieldId(), name: "Status", type: "select", options: unique(lines.map((l) => first(l, "Status"))) },
+    priority: { id: fieldId(), name: ct("Priorität", "Priority"), type: "select", options: unique(lines.map((l) => first(l, "Priority"))) },
+    assignee: { id: fieldId(), name: ct("Zuständig", "Assignee"), type: "text" },
+    reporter: { id: fieldId(), name: ct("Gemeldet von", "Reporter"), type: "text" },
+    labels: { id: fieldId(), name: "Labels", type: "multiselect", options: unique(lines.flatMap((l) => many(l, "Labels"))) },
+    sprint: { id: fieldId(), name: "Sprint", type: "text" },
+    points: { id: fieldId(), name: "Story Points", type: "number" },
+    created: { id: fieldId(), name: ct("Erstellt", "Created"), type: "date" },
+    due: { id: fieldId(), name: ct("Fällig", "Due"), type: "date" },
+    resolved: { id: fieldId(), name: ct("Gelöst", "Resolved"), type: "date" },
+    parent: { id: fieldId(), name: ct("Übergeordnet", "Parent"), type: "relation", parent: true },
+  } satisfies Record<string, Field>;
   const has = (name: string | RegExp) => columns(name).length > 0;
   const fields = [
     f.title,
@@ -107,7 +108,7 @@ export function parseJira(csv: string, title = "Jira"): Draft {
     has("Due date") && f.due,
     has("Resolved") && f.resolved,
     (has("Parent id") || has("Parent")) && f.parent,
-  ].filter((x): x is Field => !!x);
+  ].filter((x) => x !== false);
   const records = lines.map((l): Record_ => {
     const comments = many(l, "Comment").map((c) => {
       // "06/Oct/26 10:15 AM;557058:abc;Text"
@@ -170,14 +171,14 @@ export function parseTrello(json: string): Draft {
   const members = new Map<string, string>((board.members || []).map((m: any) => [m.id, String(m.fullName || m.username || "")]));
   const labelName = (l: any) => String(l.name || l.color || "").trim();
   const f = {
-    title: { id: "title", name: ct("Titel", "Title"), type: "text" } as Field,
-    status: { id: fieldId(), name: ct("Liste", "List"), type: "select", options: unique([...lists.values()]) } as Field,
-    labels: { id: fieldId(), name: "Labels", type: "multiselect", options: unique(cards.flatMap((c: any) => (c.labels || []).map(labelName))) } as Field,
-    assignee: { id: fieldId(), name: ct("Mitglieder", "Members"), type: "text" } as Field,
-    due: { id: fieldId(), name: ct("Fällig", "Due"), type: "date" } as Field,
-    done: { id: fieldId(), name: ct("Erledigt", "Done"), type: "checkbox" } as Field,
-    checklist: { id: fieldId(), name: ct("Checkliste", "Checklist"), type: "checklist" } as Field,
-  };
+    title: { id: "title", name: ct("Titel", "Title"), type: "text" },
+    status: { id: fieldId(), name: ct("Liste", "List"), type: "select", options: unique([...lists.values()]) },
+    labels: { id: fieldId(), name: "Labels", type: "multiselect", options: unique(cards.flatMap((c: any) => (c.labels || []).map(labelName))) },
+    assignee: { id: fieldId(), name: ct("Mitglieder", "Members"), type: "text" },
+    due: { id: fieldId(), name: ct("Fällig", "Due"), type: "date" },
+    done: { id: fieldId(), name: ct("Erledigt", "Done"), type: "checkbox" },
+    checklist: { id: fieldId(), name: ct("Checkliste", "Checklist"), type: "checklist" },
+  } satisfies Record<string, Field>;
   const comments = new Map<string, Record_["comments"]>();
   for (const a of board.actions || [])
     if (a.type === "commentCard" && a.data?.card?.id)
@@ -218,7 +219,7 @@ export function parseTrello(json: string): Draft {
 
 function finish(title: string, fields: Field[], records: Record_[], status: Field, assignee: Field, parent?: Field): Draft {
   const views: View[] = [
-    { id: id(), name: ct("Alle", "All"), type: "table", filters: [], sorts: [], ...(parent && fields.includes(parent) ? { tree: true } : {}) },
+    { id: id(), name: ct("Alle", "All"), type: "table", filters: [], sorts: [], ...(!!parent && fields.includes(parent) && { tree: true }) },
   ];
   if (fields.includes(status) && status.options?.length)
     views.push({ id: id(), name: "Board", type: "board", groupBy: status.id, filters: [], sorts: [] });

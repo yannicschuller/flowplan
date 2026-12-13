@@ -1,12 +1,13 @@
+import { isCellText } from "./empty-value";
 import { recordPropertiesPlaces, type RecordOpenMode, recordSubPagesPlaces, recordLayoutSchema, type RecordLayout } from "@/modules/shared/record-layout-schema";
 export { recordOpenModes, type RecordOpenMode, recordSubPagesPlaces, recordLayoutSchema, type RecordLayout } from "@/modules/shared/record-layout-schema";
 import { cleanRecordSections } from "./record-sections";
 
-export const recordOpenLabels: Record<RecordOpenMode, string> = {
+export const recordOpenLabels = {
   center: "Mittig",
   side: "Seitenleiste",
   full: "Ganze Seite",
-};
+} satisfies Record<RecordOpenMode, string>;
 // Where the properties sit (#1070): "top" above the record's text (the
 // default, as before), "side" in a column right of it – sticky, on its own
 // scroll, collapsible per device (modules/databases/record-side-column.ts). Only where the
@@ -32,9 +33,9 @@ export function propertiesBeside(
 }
 export type RecordSubPagesPlace = (typeof recordSubPagesPlaces)[number];
 export const defaultRecordLayout: RecordLayout = recordLayoutSchema.parse({});
-export function parseRecordLayout(raw: unknown): RecordLayout {
+export function parseRecordLayout(raw: Parameters<typeof recordLayoutSchema.parse>[0]): RecordLayout {
   try {
-    const value = typeof raw === "string" ? JSON.parse(raw || "{}") : raw;
+    const value = isCellText(raw) ? JSON.parse(raw || "{}") : raw;
     return recordLayoutSchema.parse(value ?? {});
   } catch {
     return defaultRecordLayout;

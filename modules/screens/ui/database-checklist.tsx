@@ -34,7 +34,7 @@ import type { Field, Row, MemberProfile, View } from "@/modules/shared/types";
 // The lines a paste into "+ Hinzufügen" turns into records, at most this many.
 const PASTE_MAX = 50;
 
-const empty = (value: unknown) => value === null || value === undefined || value === "" || (Array.isArray(value) && value.length === 0);
+const empty = (value: Row["cells"][string]) => value === null || value === undefined || value === "" || (Array.isArray(value) && value.length === 0);
 
 export default function DatabaseChecklist({
   databaseId,
@@ -142,13 +142,13 @@ export default function DatabaseChecklist({
         data-row-id={row.id}
         {...(groupKey !== undefined ? { "data-row-group": groupKey } : {})}
       >
-        <label className="checklist-check inline-flex flex-[none] items-center justify-center w-fixed-48 h-fixed-48">
+        <label className="checklist-check inline-flex flex-none items-center justify-center size-fixed-48">
           <input
             type="checkbox"
             checked={ticked}
             disabled={!tickable || bulkBusy}
             aria-label={ticked ? t(`${title} wieder öffnen`, `Mark ${title} as open`) : t(`${title} abhaken`, `Tick off ${title}`)}
-            onChange={(e) => void tick(row, e.target.checked)}
+            onChange={(e) => tick(row, e.target.checked)}
           />
         </label>
         <button type="button" className="checklist-title flex justify-center min-w-[0] min-h-fixed-48 p-[theme(--spacing-fixed-4)_theme(--spacing-fixed-6)] text-start" onClick={() => onOpen(row.id)}>
@@ -200,12 +200,12 @@ export default function DatabaseChecklist({
         {(changeable.length > 0 || deletable.length > 0) && (
           <div className="checklist-bulk flex flex-wrap gap-fixed-6">
             {changeable.length > 0 && (
-              <button type="button" className="button compact" disabled={bulkDisabled} onClick={() => void bulk("reopen", changeable)}>
+              <button type="button" className="button compact" disabled={bulkDisabled} onClick={() => bulk("reopen", changeable)}>
                 <ArrowCounterClockwise size={14} aria-hidden /> {t("Alle wieder öffnen", "Mark all as open")}
               </button>
             )}
             {deletable.length > 0 && (
-              <button type="button" className="button compact danger" disabled={bulkDisabled} onClick={() => void bulk("delete", deletable)}>
+              <button type="button" className="button compact danger" disabled={bulkDisabled} onClick={() => bulk("delete", deletable)}>
                 <Trash size={14} aria-hidden /> {t("Erledigte löschen", "Delete completed")}
               </button>
             )}

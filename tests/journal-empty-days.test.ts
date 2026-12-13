@@ -7,12 +7,14 @@
 // trash, never away for good, and comes back when its date is opened again.
 // A day a person moved to the trash stays there. The daily run
 // (modules/journal/journal-tidy.ts) tidies journals nobody opens by the same rule.
+import { z } from "zod";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Identity, Page } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-journal-empty-days-"));
 const { id, run, one, all } = await import("../modules/platform/db");
@@ -25,14 +27,19 @@ const { tidyEmptyJournalDays, journalTidyRound, tidyCutoff, claimJournalTidy } =
 async function account(name: string): Promise<Identity> {
   const uid = id();
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${name}@test.invalid`);
-  return { id: uid, name, email: `${name}@test.invalid`, groups: [], isAdmin: false, disabled: 0, created_at: "" } as Identity;
+  return { id: uid, name, email: `${name}@test.invalid`, groups: [], isAdmin: false, disabled: 0, created_at: "" };
 }
 const lena = await account("Lena"),
   max = await account("Max");
 const wid = await createWorkspace(lena.id, "Tagebuch");
 await run("INSERT INTO members VALUES(?,?,?)", wid, max.id, "editor");
 const space = (await bootstrap(lena, wid)).spaces[0].id;
-const act = async (body: Record<string, unknown>, as = lena): Promise<any> => await command(as, { workspaceId: wid, ...body });
+const journalDays = async (jid: string) => {
+  const result = await pageData(lena, jid);
+  assert.ok("journal" in result && result.journal);
+  return result.journal.days;
+};
+const act = async <Input extends { action: string }>(body: Input, as = lena) => await command(as, { workspaceId: wid, ...body });
 const BERLIN = "Europe/Berlin";
 
 const pageOf = async (pid: string) => (await one<Page>("SELECT * FROM pages WHERE id=?", pid))!;
@@ -51,7 +58,7 @@ let n = 0;
 // A task in an ordinary page, ticked off by `as` at `iso`.
 async function tickedElsewhere(iso: string, as = lena) {
   const text = `Erledigt woanders ${++n}`;
-  const pid = (await act({ action: "page.create", spaceId: space, title: `Notizen ${n}`, kind: "document" })).id as string;
+  const pid = createdResult(await act({ action: "page.create", spaceId: space, title: `Notizen ${n}`, kind: "document" })).id;
   await sync(pid, list(item(text)), as);
   await sync(pid, list(item(text, true)), as);
   const logged = await one<{ id: string }>("SELECT id FROM task_done_log WHERE page_id=?", pid);
@@ -61,7 +68,7 @@ async function tickedElsewhere(iso: string, as = lena) {
 // A journal whose newest day `date` holds only a task carried over from the
 // day before; `keepCompleted`: "Tage mit erledigten Aufgaben behalten".
 async function journalWithCarriedDay(name: string, date: string, keepCompleted = true) {
-  const jid = (await act({ action: "page.create", spaceId: space, title: `Journal ${name}`, kind: "journal" })).id as string;
+  const jid = createdResult(await act({ action: "page.create", spaceId: space, title: `Journal ${name}`, kind: "journal" })).id;
   if (keepCompleted) await act({ action: "journal.settings", pageId: jid, options: { keepCompleted } });
   const before = shift(date, -1);
   const first = (await rollJournal(lena, await pageOf(jid), before, before)).dayId;
@@ -108,7 +115,7 @@ test("a really empty day goes to the trash (restorable), without the tasks that 
   assert.doesNotMatch(await html(day), /Offen empty/);
   assert.match(await html(next), /Offen empty/);
   // Not in the day list, in the trash of the workspace.
-  const days = ((await pageData(lena, jid)) as { journal: { days: { id: string }[] } }).journal.days;
+  const days = await journalDays(jid);
   assert.ok(!days.some((d) => d.id === day));
   assert.ok((await bootstrap(lena, wid)).pages.some((p) => p.id === day && p.deleted_at));
   // The next roll neither brings it back nor makes another one.
@@ -117,7 +124,7 @@ test("a really empty day goes to the trash (restorable), without the tasks that 
   // Restored from the trash it is a day again; its task is not doubled.
   await act({ action: "page.restore", pageId: day });
   assert.deepEqual(await datesOf(jid), ["2026-08-20", "2026-08-21", "2026-08-22 (trash)", "2026-08-23"]);
-  const after = ((await pageData(lena, jid)) as { journal: { days: { id: string }[] } }).journal.days;
+  const after = await journalDays(jid);
   assert.ok(after.some((d) => d.id === day));
   const tasks = await all("SELECT 1 FROM doc_tasks t JOIN pages p ON p.id=t.page_id WHERE p.parent_id=? AND p.deleted_at IS NULL AND t.text='Offen empty'", jid);
   assert.equal(tasks.length, 1);
@@ -129,7 +136,7 @@ test("opening the date of a day the journal put in the trash brings that day bac
   assert.ok((await pageOf(day)).deleted_at);
   // The day picker (journal.roll with `day`).
   const today = new Date().toISOString().slice(0, 10);
-  const picked = (await act({ action: "journal.roll", pageId: jid, date: today, zone: BERLIN, day: "2026-09-01" })) as { dayId: string; changed: boolean };
+  const picked = z.object({ dayId: z.string(), changed: z.boolean() }).parse(await act({ action: "journal.roll", pageId: jid, date: today, zone: BERLIN, day: "2026-09-01" }));
   assert.deepEqual([picked.dayId, picked.changed], [day, true]);
   assert.equal((await pageOf(day)).deleted_at, null);
   assert.deepEqual(await datesOf(jid), ["2026-08-31", "2026-09-01", "2026-09-02"]);
@@ -195,7 +202,7 @@ test("the day in the person's time zone; without one, in any time zone; nothing 
 // newest first, then the older ones before it (made from the template
 // only) – no new day after them, so nothing has judged them yet.
 async function madeByWorkflow(name: string, ...dates: string[]) {
-  const jid = (await act({ action: "page.create", spaceId: space, title: `Journal ${name}`, kind: "journal" })).id as string;
+  const jid = createdResult(await act({ action: "page.create", spaceId: space, title: `Journal ${name}`, kind: "journal" })).id;
   const ids: Record<string, string> = {};
   for (const date of [...dates].reverse()) ids[date] = (await ensureJournalDay(lena, await pageOf(jid), date, dates.at(-1)!)).dayId;
   return { jid, ids };

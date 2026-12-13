@@ -1,4 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
+import type { Field, View } from "../../modules/shared/types";
+import { createdResult } from "../helpers/created-result";
 
 // Database fixes of #710–#719: the title cannot be hidden, a table cell's
 // editor takes the focus and closes cleanly, the file upload in a cell is a
@@ -8,25 +10,25 @@ import { test, expect, type Page } from "@playwright/test";
 // table.
 const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
 
-async function setup(page: Page, name: string, fields: Record<string, unknown>[], views?: Record<string, unknown>[], kind?: string) {
+async function setup(page: Page, name: string, fields: Field[], views?: View[], kind?: string) {
   await page.addLocatorHandler(page.getByRole("dialog", { name: "Willkommen bei K-Note" }), (intro) =>
     intro.getByRole("button", { name: "Überspringen" }).click(),
   );
   await page.request.post("/api/auth/demo", { headers: { origin } });
   const boot = await (await page.request.get("/api/bootstrap")).json();
-  const command = async (data: Record<string, unknown>) => {
+  const command = async <Input extends { action: string }>(data: Input) => {
     const response = await page.request.post("/api/command", { headers: { origin }, data });
     expect(response.ok(), await response.text()).toBe(true);
     return response.json();
   };
-  const db = (await command({
+  const db = createdResult(await command({
     action: "page.create",
     workspaceId: boot.workspace.id,
     spaceId: boot.spaces[0].id,
     title: `${name} ${Date.now()}`,
     kind: "database",
-    ...(kind ? { databaseKind: kind } : {}),
-  })) as { id: string };
+    ...(!!kind && { databaseKind: kind }),
+  }));
   const read = async () => (await page.request.get(`/api/pages/${db.id}`)).json();
   await command({
     action: "database.update",
@@ -66,7 +68,7 @@ test("a table cell's editor takes the focus, Escape and leaving close it (#711)"
   // Left without a change: the editor closes, nothing saved.
   await row.locator("td").nth(2).click();
   await expect(amount).toBeFocused();
-  await amount.evaluate((el) => (el as HTMLInputElement).blur());
+  await amount.evaluate((el) => el.blur());
   await expect(amount).toBeHidden();
   await expect(row.locator("td").nth(2)).toHaveText("2");
 
@@ -158,7 +160,7 @@ test("an empty view shows one notice and a button for the first record (#717)", 
 
 test("the grouped table keeps its group headers in view while it scrolls sideways (#718)", async ({ page }, info) => {
   test.skip(info.project.name === "mobile", "One wide table is enough; phones pin the same way.");
-  const extra = Array.from({ length: 10 }, (_, i) => ({ id: `c${i}`, name: `Spalte ${i + 1}`, type: "text" }));
+  const extra: Field[] = Array.from({ length: 10 }, (_, i) => ({ id: `c${i}`, name: `Spalte ${i + 1}`, type: "text" }));
   const { db, command } = await setup(
     page,
     "Gruppen 718",

@@ -1,4 +1,6 @@
 "use client";
+import { useLayoutSync, useSubscription } from "@/modules/ui/ui/effects";
+import { useLiveRef } from "@/modules/ui/ui/use-live-ref";
 // The scrolling frame of a timeline (#390), shared by the database view
 // (modules/databases/ui/database-timeline.tsx) and the published one
 // (modules/publishing/ui/public-timeline.tsx): one continuous grid over the window,
@@ -6,7 +8,7 @@
 // cursor or the fingers, ‹/› by 80 % of the width, the two-row axis built
 // only for the visible part, and the remembered scroll position.
 import { DatePart } from "@/modules/ui/ui/date-part";
-import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffectEvent, useRef, useState, useSyncExternalStore } from "react";
 import { distance, midpoint, pinchFactor, wheelFactor } from "@/modules/shared/pinch-zoom";
 import { displayDate } from "@/modules/shared/display-date";
 import { readCollapsed, writeCollapsed } from "@/modules/database-model/timeline-tree";
@@ -102,8 +104,7 @@ export function useTimelineFrame({
   const saveTimer = useRef<number>(undefined);
   const scrollSave = useRef<number>(undefined);
   const pinchActive = useRef<() => boolean>(() => false);
-  const onZoomRef = useRef(onZoom);
-  onZoomRef.current = onZoom;
+  const onZoomRef = useLiveRef(onZoom);
   // Without the grid (no valid date fields: only the header and the
   // settings show) the position is kept here, so the visible range, "Gehe
   // zu", ‹ › and "Heute" still move it (#934). `attached` is the scroller
@@ -120,7 +121,7 @@ export function useTimelineFrame({
   const notify = () => {
     const el = scrollRef.current;
     // For the titles that stay in sight (.timeline-range-body in CSS).
-    (el?.firstElementChild as HTMLElement | null)?.style.setProperty("--timeline-scroll", `${el!.scrollLeft}px`);
+    if (el?.firstElementChild instanceof HTMLElement) el.firstElementChild.style.setProperty("--timeline-scroll", `${el.scrollLeft}px`);
     const left = el ? el.scrollLeft : virtualLeft.current,
       width = el ? el.clientWidth : viewport.current.width;
     if (left !== viewport.current.left || width !== viewport.current.width) viewport.current = { left, width };
@@ -128,7 +129,7 @@ export function useTimelineFrame({
   };
   // Restores the position, applies anchors and keeps the left day in place
   // when the window grows at its start or the zoom changes.
-  useLayoutEffect(() => {
+  useLayoutSync(() => {
     const el = scrollRef.current,
       before = live.current;
     live.current = { ...before, start: window_.start, end: window_.end, dayWidth, lane, ranged };
@@ -163,20 +164,20 @@ export function useTimelineFrame({
     }
     live.current.leftDay = dayAt(window_.start, scrollLeftNow(), 0, dayWidth);
     notify();
-  });
+  }, [window_, dayWidth, lane, ranged, storageId, today, scale]);
   // The width of the lanes.
-  useEffect(() => {
+  useSubscription(() => {
     const el = scroller;
-    if (!el) return;
+    if (!el) return () => {};
     const measure = () => {
-      const grid = el.firstElementChild as HTMLElement | null;
+      const grid = el.firstElementChild;
       const label = grid ? parseFloat(getComputedStyle(grid).getPropertyValue("--timeline-label")) || 200 : 200;
       const width = Math.max(40, el.clientWidth - label);
       setLane((l) => (Math.abs(l.width - width) < 1 && l.label === label ? l : { width, label }));
       notify();
     };
     measure();
-    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(measure);
+    const observer = globalThis.ResizeObserver && new ResizeObserver(measure);
     observer?.observe(el);
     return () => observer?.disconnect();
   }, [scroller]);
@@ -187,9 +188,9 @@ export function useTimelineFrame({
   }
   // Scrolling: remembers the position and, without a saved range, grows
   // the window before the edge is reached.
-  useEffect(() => {
+  useSubscription(() => {
     const el = scroller;
-    if (!el) return;
+    if (!el) return () => {};
     let frame = 0;
     const onScroll = () => {
       if (frame) return;
@@ -223,7 +224,10 @@ export function useTimelineFrame({
     window.clearTimeout(saveTimer.current);
     saveTimer.current = window.setTimeout(() => onZoomRef.current?.(settleDayWidth(value)), 600);
   }
-  useEffect(() => () => window.clearTimeout(saveTimer.current), []);
+  useSubscription(() => {
+    const zoomTimer = saveTimer;
+    return () => window.clearTimeout(zoomTimer.current);
+  }, []);
   // Zooms to `to` keeping the day at `px` (default: the middle) in place.
   function zoomTo(to: number, px = live.current.lane.width / 2, persist = true) {
     const from = live.current.dayWidth,
@@ -248,15 +252,17 @@ export function useTimelineFrame({
     // Re-render even when nothing else changes.
     setTick((n) => n + 1);
   }
+  const wheelZoom = useEffectEvent(zoomTo);
+  const savePinch = useEffectEvent(save);
   // Ctrl/⌘ + wheel (also a trackpad pinch) and two fingers zoom.
-  useEffect(() => {
+  useSubscription(() => {
     const el = scroller;
-    if (!el) return;
+    if (!el) return () => {};
     const px = (clientX: number) => Math.max(0, clientX - el.getBoundingClientRect().left - live.current.lane.label);
     const wheel = (event: WheelEvent) => {
       if (!event.ctrlKey && !event.metaKey) return;
       event.preventDefault();
-      zoomTo(live.current.dayWidth * wheelFactor(event.deltaY, event.deltaMode), px(event.clientX));
+      wheelZoom(live.current.dayWidth * wheelFactor(event.deltaY, event.deltaMode), px(event.clientX));
     };
     let pinch: { distance: number; dayWidth: number; day: number } | null = null;
     pinchActive.current = () => pinch !== null;
@@ -278,7 +284,7 @@ export function useTimelineFrame({
     };
     const end = (event: TouchEvent) => {
       if (pinch && event.touches.length < 2) {
-        save(live.current.dayWidth);
+        savePinch(live.current.dayWidth);
         pinch = null;
       }
     };
@@ -294,7 +300,6 @@ export function useTimelineFrame({
       el.removeEventListener("touchend", end);
       el.removeEventListener("touchcancel", end);
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [scroller]);
   return {
     scrollRef: (el: HTMLDivElement | null) => {
@@ -351,7 +356,7 @@ export function useViewport(frame: TimelineFrame) {
   return useSyncExternalStore(frame.subscribe, frame.viewport, () => SERVER_VIEWPORT);
 }
 // Grid lines: every day from 12 px, every week from 2 px, else none.
-export function frameStyle(frame: TimelineFrame, weekends: boolean) {
+export function frameStyle(frame: TimelineFrame, weekends: boolean): React.CSSProperties & Record<`--timeline-${string}`, string> {
   const { window: w, dayWidth } = frame;
   const width = (w.end - w.start) * dayWidth;
   const weekOffset = -((new Date(w.start * DAY).getUTCDay() + 6) % 7) * dayWidth;
@@ -362,7 +367,7 @@ export function frameStyle(frame: TimelineFrame, weekends: boolean) {
     "--timeline-line-offset": `${dayWidth >= 12 ? 0 : weekOffset}px`,
     "--timeline-week-offset": `${weekOffset}px`,
     "--timeline-weekend-color": weekends ? "color-mix(in srgb, var(--muted) 7%, transparent)" : "transparent",
-  } as React.CSSProperties;
+  };
 }
 
 function format(day: number, tag: string, options: Intl.DateTimeFormatOptions) {
@@ -394,8 +399,8 @@ function highlightDates(range: { start: number; end: number }, frame: TimelineFr
   return (
     <span className="timeline-axis-highlight" aria-hidden="true" style={{ left, width: right - left }}>
       <span className="timeline-axis-dates absolute top-fixed-4 h-fixed-15 flex justify-between flex-wrap content-end gap-fixed-2" style={{ left: Math.min(start, visibleRight - width) - left - 1, width }}>
-        <span className="timeline-axis-day rounded-[theme(--spacing-fixed-4)] [background:var(--blue)] text-[#fff] [font-size:var(--text-fixed-sm)] [font-weight:700] leading-fixed-15 whitespace-nowrap start">{format(range.start, tag, { day: "numeric", month: "short" })}</span>
-        {pair && <span className="timeline-axis-day rounded-[theme(--spacing-fixed-4)] [background:var(--blue)] text-[#fff] [font-size:var(--text-fixed-sm)] [font-weight:700] leading-fixed-15 whitespace-nowrap end">{format(range.end, tag, { day: "numeric", month: "short" })}</span>}
+        <span className="timeline-axis-day rounded-[theme(--spacing-fixed-4)] [background:var(--blue)] text-white [font-size:var(--text-fixed-sm)] [font-weight:700] leading-fixed-15 whitespace-nowrap start">{format(range.start, tag, { day: "numeric", month: "short" })}</span>
+        {pair && <span className="timeline-axis-day rounded-[theme(--spacing-fixed-4)] [background:var(--blue)] text-white [font-size:var(--text-fixed-sm)] [font-weight:700] leading-fixed-15 whitespace-nowrap end">{format(range.end, tag, { day: "numeric", month: "short" })}</span>}
       </span>
     </span>
   );
@@ -575,7 +580,8 @@ export function BarText({ name, detail }: { name: string; detail?: string }) {
 }
 // T, F, + and − while the timeline has the focus (not in fields).
 export function timelineKey(event: React.KeyboardEvent, frame: TimelineFrame) {
-  const target = event.target as HTMLElement;
+  const target = event.target;
+  if (!(target instanceof Element)) return;
   if (event.ctrlKey || event.metaKey || event.altKey || event.defaultPrevented) return;
   if (target.closest("input, select, textarea, [contenteditable='true'], .fp-select, [role='listbox'], [role='dialog']")) return;
   const key = event.key.toLowerCase();
@@ -825,38 +831,36 @@ export function useOutline({
   onFrame: () => void;
 }) {
   const [collapsed, setCollapsed] = useState<Set<string>>(() => (storageId ? readCollapsed(storage(), storageId) : new Set()));
-  const current = useRef(collapsed);
-  current.current = collapsed;
-  const entering = useRef<string[] | null>(null);
+  const current = useLiveRef(collapsed);
+  const entering = useRef<{ target: Set<string>; ids: string[] } | null>(null);
   const busyUntil = useRef(0);
-  const frameRef = useRef(onFrame);
-  frameRef.current = onFrame;
-  const follow = () => {
+  const frameRef = useLiveRef(onFrame);
+  const follow = useCallback(() => {
     const until = performance.now() + FOLD_MS + 40;
     busyUntil.current = Date.now() + FOLD_MS + 80;
     const tick = () => {
-      frameRef.current();
+      frameRef.current?.();
       if (performance.now() < until) requestAnimationFrame(tick);
     };
     requestAnimationFrame(tick);
-  };
+  }, [frameRef]);
   const commit = (next: Set<string>) => {
     setCollapsed(next);
     if (storageId) writeCollapsed(storage(), storageId, next);
   };
   function change(next: Set<string>) {
     const root = grid.current;
-    const before = lines(current.current),
+    const before = lines(current.current ?? collapsed),
       after = lines(next);
     const was = new Set(before),
       will = new Set(after);
     const gone = before.filter((id) => !will.has(id)),
       added = after.filter((id) => !was.has(id));
-    if (!root || !motion() || gone.length + added.length > 150 || typeof root.animate !== "function") {
+    if (!root || !motion() || gone.length + added.length > 150 || !(root.animate instanceof Function)) {
       commit(next);
       return;
     }
-    entering.current = added;
+    entering.current = { target: next, ids: added };
     const leaving = gone
       .map((id) => root.querySelector<HTMLElement>(`[data-line-id="${CSS.escape(id)}"]`))
       .filter((el): el is HTMLElement => !!el);
@@ -894,11 +898,12 @@ export function useOutline({
       a.oncancel = done;
     }
   }
-  useLayoutEffect(() => {
-    const ids = entering.current,
-      root = grid.current;
+  useLayoutSync(() => {
+    if (entering.current?.target !== collapsed) return;
+    const { ids } = entering.current;
+    const root = grid.current;
     entering.current = null;
-    if (!ids?.length || !root) return;
+    if (!ids.length || !root) return;
     let started = false;
     for (const id of ids) {
       const el = root.querySelector<HTMLElement>(`[data-line-id="${CSS.escape(id)}"]`);
@@ -916,11 +921,11 @@ export function useOutline({
       a.onfinish = a.oncancel = () => delete el.dataset.folding;
     }
     if (started) follow();
-  });
+  }, [grid, follow, collapsed]);
   return {
     collapsed,
     toggle: (id: string) => {
-      const next = new Set(current.current);
+      const next = new Set(current.current ?? collapsed);
       if (!next.delete(id)) next.add(id);
       change(next);
     },

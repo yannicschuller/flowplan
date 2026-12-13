@@ -19,11 +19,9 @@ process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-comment-mov
 process.env.APP_URL = "https://flowplan.example.test";
 
 const win = new Window({ url: "https://flowplan.test/" });
-const g = globalThis as Record<string, unknown>;
-for (const key of ["window", "document", "navigator", "Node", "HTMLElement", "Element", "getComputedStyle", "MutationObserver", "DOMParser"]) {
-  if (!(key in g)) g[key] = key === "window" ? win : (win as unknown as Record<string, unknown>)[key];
+for (const key of ["window", "document", "navigator", "Node", "HTMLElement", "Element", "getComputedStyle", "MutationObserver", "DOMParser", "requestAnimationFrame", "cancelAnimationFrame"] as const) {
+  if (!(key in globalThis)) Object.assign(globalThis, { [key]: key === "window" ? win : win[key] });
 }
-if (!("requestAnimationFrame" in g)) g.requestAnimationFrame = (f: () => void) => setTimeout(f, 0);
 after(async () => {
   await win.happyDOM.close();
 });
@@ -42,10 +40,10 @@ async function editorOf(html: string) {
   const Collaboration = (await import("@tiptap/extension-collaboration")).default;
   const doc = new Y.Doc();
   Y.applyUpdate(doc, htmlState(html));
-  const element = win.document.createElement("div");
-  win.document.body.appendChild(element);
+  const element = document.createElement("div");
+  document.body.appendChild(element);
   return new Editor({
-    element: element as unknown as HTMLElement,
+    element,
     extensions: [
       ...documentExtensions,
       BlockIds,
@@ -62,8 +60,11 @@ const startOf = (doc: PMNode, text: string) => {
   });
   return found;
 };
-const thread = (id: string, anchor: CommentAnchor) =>
-  ({ id, anchor, resolved: 0, messages: [], messageCount: 1 }) as unknown as InlineThread;
+const thread = (id: string, anchor: CommentAnchor): InlineThread => ({
+  id, anchor, resolved: 0, messages: [], messageCount: 1,
+  page_id: "p1", row_id: null, author_id: "u1", color: null, version: 1,
+  created_at: "2026-01-01 00:00:00", complete: false, canResolve: true,
+});
 
 test("comments keep their passage and highlight when their block moves up and down", async () => {
   const editor = await editorOf("<p>Alpha one</p><p>Bravo two</p><p>Charlie three</p>");
@@ -73,7 +74,7 @@ test("comments keep their passage and highlight when their block moves up and do
     return commentAnchor(binding(), from, from + text.length, G);
   };
   let threads = [thread("a", at("Alpha")), thread("b", at("two")), thread("c", at("Charlie three"))];
-  const quotes: Record<string, string> = { a: "Alpha", b: "two", c: "Charlie three" };
+  const quotes = new Map([["a", "Alpha"], ["b", "two"], ["c", "Charlie three"]]);
   const handed: { id: string; anchor: CommentAnchor }[] = [];
   editor.on("transaction", ({ transaction }) =>
     handed.push(...relocatedCommentAnchors(editor, transaction, G)),
@@ -93,11 +94,11 @@ test("comments keep their passage and highlight when their block moves up and do
     for (const t of threads) {
       const r = commentRange(binding(), t.anchor, G)!;
       assert.ok(r, `${t.id} resolves`);
-      assert.equal(commentQuote(editor.state.doc, r.from, r.to), quotes[t.id]);
+      assert.equal(commentQuote(editor.state.doc, r.from, r.to), quotes.get(t.id));
     }
     setCommentHighlights(editor, threads, null);
     const marks = [...editor.view.dom.querySelectorAll(".inline-comment-mark")].map((m) => m.textContent);
-    assert.deepEqual(marks.sort(), Object.values(quotes).sort());
+    assert.deepEqual(marks.sort(), [...quotes.values()].sort());
   }
   const order: string[] = [];
   editor.state.doc.forEach((n) => order.push(n.textContent));

@@ -537,13 +537,19 @@ test("forgetTabLayouts removes only the kept tab layouts of both storages", () =
       get length() { return m.size; },
       key: (i: number) => [...m.keys()][i] ?? null,
       getItem: (k: string) => m.get(k) ?? null,
-      setItem: (k: string, v: string) => void m.set(k, v),
-      removeItem: (k: string) => void m.delete(k),
+      setItem: (k: string, v: string) => {
+        m.set(k, v);
+        return undefined;
+      },
+      removeItem: (k: string) => {
+        m.delete(k);
+        return undefined;
+      },
       clear: () => m.clear(),
       keys: () => [...m.keys()],
     };
   };
-  const g = globalThis as unknown as Record<string, unknown>;
+  const g: Partial<Pick<typeof globalThis, "sessionStorage" | "localStorage">> = globalThis;
   const session = fake(), local = fake();
   g.sessionStorage = session;
   g.localStorage = local;

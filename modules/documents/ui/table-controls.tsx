@@ -16,7 +16,10 @@
 // cell with the cursor (a tap into a cell), the menu opens as a sheet.
 // Everything sits on a layer over the editor's content (positioned from the
 // table's cells), never over the block after the table.
-import { useCallback, useEffect, useLayoutEffect, useReducer, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
+import { useMediaQuery } from "@/modules/ui/ui/use-media-query";
+import { useEventListener } from "@/modules/ui/ui/browser-effects";
+import { useCallback, useLayoutEffect, useReducer, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
+import { useLayoutSync, useSubscription } from "@/modules/ui/ui/effects";
 import type { Editor } from "@tiptap/react";
 import { CellSelection, mergeCells, splitCell } from "@tiptap/pm/tables";
 import {
@@ -93,7 +96,7 @@ function measure(editor: Editor, tablePos: number, origin: DOMRect) {
   };
   const rows: { top: number; bottom: number }[] = [];
   for (let r = 0; r < map.height; r++) {
-    const tr = (element as HTMLTableElement).rows[r];
+    const tr = element.rows[r];
     const box = tr ? rel(tr.getBoundingClientRect()) : cellBox(r, 0);
     rows.push({ top: box?.top ?? 0, bottom: box?.bottom ?? 0 });
   }
@@ -145,14 +148,7 @@ export function TableControls({
   const [drag, setDrag] = useState<Drag | null>(null);
   const dragRef = useRef<Drag | null>(null);
   const [, redraw] = useReducer((n: number) => n + 1, 0);
-  const [coarse, setCoarse] = useState(false);
-  useEffect(() => {
-    const media = window.matchMedia(COARSE);
-    const sync = () => setCoarse(media.matches);
-    sync();
-    media.addEventListener("change", sync);
-    return () => media.removeEventListener("change", sync);
-  }, []);
+  const coarse = useMediaQuery(COARSE);
 
   // The cell with the cursor (or the selection's corner).
   const selectionCell = (): Target | null => {
@@ -175,52 +171,47 @@ export function TableControls({
     return null;
   };
   // Pointing at a cell (not on touch screens): its row and column.
-  useEffect(() => {
-    if (coarse) return;
+  useEventListener(coarse ? null : globalThis.document, "pointermove", (event) => {
+    if (event.pointerType === "touch" || dragRef.current || editor.isDestroyed) return;
     const view = editor.view;
-    const onMove = (event: PointerEvent) => {
-      if (event.pointerType === "touch" || dragRef.current || editor.isDestroyed) return;
-      const target = event.target as Element | null;
-      if (target && layer.current?.contains(target)) return;
-      const cell = target?.closest?.("td, th");
-      if (cell && view.dom.contains(cell)) {
-        let pos: number;
-        try {
-          pos = view.posAtDOM(cell, 0);
-        } catch {
-          return;
-        }
-        const table = tableAround(editor.state.doc, pos);
-        if (!table) return;
-        const $pos = editor.state.doc.resolve(pos);
-        for (let depth = $pos.depth; depth > 0; depth--) {
-          const role = $pos.node(depth).type.spec.tableRole;
-          if (role !== "cell" && role !== "header_cell") continue;
-          const rect = table.map.findCell($pos.before(depth) - table.start);
-          setHovered((prev) =>
-            prev && prev.tablePos === table.pos && prev.row === rect.top && prev.column === rect.left ? prev : { tablePos: table.pos, row: rect.top, column: rect.left },
-          );
-          return;
-        }
+    const target = event.target as Element | null;
+    if (target && layer.current?.contains(target)) return;
+    const cell = target?.closest?.("td, th");
+    if (cell && view.dom.contains(cell)) {
+      let pos: number;
+      try {
+        pos = view.posAtDOM(cell, 0);
+      } catch {
         return;
       }
-      // Near the table (on its handles' edges, its bars): it stays.
-      setHovered((prev) => {
-        if (!prev || !layer.current) return prev;
-        const origin = layer.current.getBoundingClientRect();
-        const grid = measure(editor, prev.tablePos, origin);
-        if (!grid) return null;
-        const x = event.clientX - origin.left,
-          y = event.clientY - origin.top;
-        const near = x >= grid.box.left - MARGIN && x <= grid.box.right + MARGIN && y >= grid.box.top - MARGIN && y <= grid.box.bottom + MARGIN;
-        return near ? prev : null;
-      });
-    };
-    document.addEventListener("pointermove", onMove, { passive: true });
-    return () => document.removeEventListener("pointermove", onMove);
-  }, [editor, coarse]);
+      const table = tableAround(editor.state.doc, pos);
+      if (!table) return;
+      const $pos = editor.state.doc.resolve(pos);
+      for (let depth = $pos.depth; depth > 0; depth--) {
+        const role = $pos.node(depth).type.spec.tableRole;
+        if (role !== "cell" && role !== "header_cell") continue;
+        const rect = table.map.findCell($pos.before(depth) - table.start);
+        setHovered((prev) =>
+          prev && prev.tablePos === table.pos && prev.row === rect.top && prev.column === rect.left ? prev : { tablePos: table.pos, row: rect.top, column: rect.left },
+        );
+        return;
+      }
+      return;
+    }
+    // Near the table (on its handles' edges, its bars): it stays.
+    setHovered((prev) => {
+      if (!prev || !layer.current) return prev;
+      const origin = layer.current.getBoundingClientRect();
+      const grid = measure(editor, prev.tablePos, origin);
+      if (!grid) return null;
+      const x = event.clientX - origin.left,
+        y = event.clientY - origin.top;
+      const near = x >= grid.box.left - MARGIN && x <= grid.box.right + MARGIN && y >= grid.box.top - MARGIN && y <= grid.box.bottom + MARGIN;
+      return near ? prev : null;
+    });
+  }, { passive: true });
   // Moves with scrolling (the page, the table's own scroll area) and the window.
-  useEffect(() => {
+  useSubscription(() => {
     let frame = 0;
     const later = () => {
       cancelAnimationFrame(frame);
@@ -283,7 +274,7 @@ export function TableControls({
   // Focus the caption as soon as the menu (or phone sheet) unmounts.
   // Returning focus to the selected cells even briefly lets typing replace them.
   const captionToEdit = useRef<number | null>(null);
-  useLayoutEffect(() => {
+  useLayoutSync(() => {
     if (menu || captionToEdit.current === null) return;
     const pos = captionToEdit.current;
     captionToEdit.current = null;
@@ -483,7 +474,7 @@ export function TableControls({
         <button
           key={`row-${table.pos}-${index}`}
           type="button"
-          className={`table-handle [display:grid] place-items-center p-[0] touch-none row${selectedLine("row", index) ? " selected" : ""}`}
+          className={`table-handle display-grid place-items-center p-[0] touch-none row${selectedLine("row", index) ? " selected" : ""}`}
           style={{ left: left - 8, top: (row.top + row.bottom) / 2 - 12 }}
           aria-label={t(`Zeile ${index + 1}`, `Row ${index + 1}`)}
           aria-haspopup="menu"
@@ -509,7 +500,7 @@ export function TableControls({
         <button
           key={`column-${table.pos}-${index}`}
           type="button"
-          className={`table-handle [display:grid] place-items-center p-[0] touch-none column${selectedLine("column", index) ? " selected" : ""}`}
+          className={`table-handle display-grid place-items-center p-[0] touch-none column${selectedLine("column", index) ? " selected" : ""}`}
           style={{ left: middle - 12, top: box.top - 8 }}
           aria-label={t(`Spalte ${index + 1}`, `Column ${index + 1}`)}
           aria-haspopup="menu"
@@ -533,10 +524,10 @@ export function TableControls({
           key={`add-row-${table.pos}`}
           type="button"
           tabIndex={-1}
-          className="table-add [display:grid] place-items-center p-[0] row"
+          className="table-add display-grid place-items-center p-[0] row"
           // Between the table and its scrollbar, never over the scrollbar
           // (the bar is taller on touch screens than the gap there).
-          style={{ left, top: box.bottom + 3, width: Math.max(0, right - left), ...(scrollbar !== null ? { maxHeight: Math.max(0, scrollbar - box.bottom - 3) } : {}) }}
+          style={{ left, top: box.bottom + 3, width: Math.max(0, right - left), ...(scrollbar !== null && { maxHeight: Math.max(0, scrollbar - box.bottom - 3) }) }}
           aria-label={t("Zeile hinzufügen", "Add row")}
           title={t("Zeile hinzufügen", "Add row")}
           onMouseDown={keep}
@@ -551,7 +542,7 @@ export function TableControls({
             key={`add-column-${table.pos}`}
             type="button"
             tabIndex={-1}
-            className="table-add [display:grid] place-items-center p-[0] column"
+            className="table-add display-grid place-items-center p-[0] column"
             style={{ left: box.right + 3, top: box.top, height: Math.max(0, box.bottom - box.top) }}
             aria-label={t("Spalte hinzufügen", "Add column")}
             title={t("Spalte hinzufügen", "Add column")}
@@ -580,7 +571,7 @@ export function TableControls({
     cellsButton = (
       <button
         type="button"
-        className="table-cells-button [display:grid] place-items-center w-fixed-24 h-fixed-22 p-[0]"
+        className="table-cells-button display-grid place-items-center w-fixed-24 h-fixed-22 p-[0]"
         style={{ left: outline.right - 14, top: outline.top - 12 }}
         aria-label={t("Zellenoptionen", "Cell options")}
         aria-haspopup="menu"

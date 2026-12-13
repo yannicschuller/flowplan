@@ -1,5 +1,6 @@
 import type { UpdateStatus } from "@/modules/shared/about-types";
 export type { UpdateStatus } from "@/modules/shared/about-types";
+import { z } from "zod";
 import { buildInfo } from "@/modules/platform/build-info";
 import { releaseChannel } from "@/modules/instance/about";
 import { and, eq, like, or, sql } from "drizzle-orm";
@@ -83,8 +84,10 @@ const debug = (message: string) => console.debug(`Flowplan update check: ${messa
 // curated sections as "### <Heading>" with "- " lines): its lines as plain
 // text – links reduced to their text, emphasis and code marks dropped. At
 // most 8 lines of 300 characters.
-export function securityLines(body: unknown): string[] {
-  if (typeof body !== "string" || !body) return [];
+const releaseText = z.string();
+export function securityLines(input: Parameters<typeof releaseText.safeParse>[0]): string[] {
+  const body = releaseText.safeParse(input).data;
+  if (!body) return [];
   const lines = body.slice(0, MAX_BODY).split(/\r?\n/);
   const start = lines.findIndex((l) => /^\s{0,3}#{1,6}\s*(security|sicherheit)\b/i.test(l));
   if (start < 0) return [];
@@ -106,13 +109,16 @@ export function securityLines(body: unknown): string[] {
   return out;
 }
 
-const text = (value: unknown, max: number) => (typeof value === "string" ? value.trim().slice(0, max) : "");
+const text = (value: Parameters<typeof releaseText.safeParse>[0], max: number) => releaseText.safeParse(value).data?.trim().slice(0, max) ?? "";
 
 // The latest release from an answer of the Releases API; null when it is
 // none (a draft, a pre-release, no version tag).
-export function releaseFrom(data: unknown): Release | null {
-  if (!data || typeof data !== "object") return null;
-  const d = data as Record<string, unknown>;
+const releaseFields = z.custom<{
+  tag_name?: unknown; draft?: unknown; prerelease?: unknown; html_url?: unknown; published_at?: unknown; name?: unknown; body?: unknown;
+}>((value) => z.util.isObject(value) || Array.isArray(value));
+export function releaseFrom(data: Parameters<typeof releaseFields.safeParse>[0]): Release | null {
+  const d = releaseFields.safeParse(data).data;
+  if (!d) return null;
   const version = text(d.tag_name, 64).replace(/^v/, "");
   const p = parse(version);
   if (!p || p.pre.length || d.draft || d.prerelease) return null;
@@ -134,8 +140,8 @@ const saveState = (key: string, value: string) => orm.update(st).set({ value }).
 const rawStored = async () => (await stateValue(STATE_KEY)) ?? null;
 function storedFrom(raw: string | null): Stored | null {
   try {
-    const v = raw ? (JSON.parse(raw) as Stored) : null;
-    return typeof v?.checkedAt === "number" ? { checkedAt: v.checkedAt, release: v.release && typeof v.release.version === "string" ? v.release : null } : null;
+    const v: Stored | null = raw ? JSON.parse(raw) : null;
+    return v && z.util.getParsedType(v.checkedAt) === "number" ? { checkedAt: v.checkedAt, release: v.release && releaseText.safeParse(v.release.version).success ? v.release : null } : null;
   } catch {
     return null;
   }
@@ -284,8 +290,9 @@ export async function laterVersion(userId: string) {
     return null;
   }
 }
-export async function putOffUpdate(userId: string, version: unknown) {
-  if (typeof version !== "string" || !parse(version)) return { ok: false };
+export async function putOffUpdate(userId: string, input: Parameters<typeof releaseText.safeParse>[0]) {
+  const version = releaseText.safeParse(input).data;
+  if (version === undefined || !parse(version)) return { ok: false };
   await orm
     .insert(st)
     .values({ key: LATER_PREFIX + userId, value: version.replace(/^v/, "") })

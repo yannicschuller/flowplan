@@ -6,6 +6,7 @@
 // (if chosen) > the workspace's > Flowplan's.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { statusOrZod } from "./helpers/rejection";
 import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -19,13 +20,13 @@ const { widgetThemes, FLOWPLAN_THEME } = await import("../modules/mobile/mobile-
 const { commandActions } = await import("../modules/api/openapi");
 const { SETTINGS_SECTIONS } = await import("../modules/settings-kit/settings-sections");
 
-async function account(name: string) {
+async function account(name: string): Promise<Identity> {
   const uid = id();
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${name}@example.test`);
-  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" } as Identity;
+  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" };
 }
 const rejects = async (fn: () => Promise<unknown>) =>
-  await assert.rejects(fn, (e: unknown) => (e as { status?: number }).status === 400 || (e as Error).name === "ZodError");
+  await assert.rejects(fn, statusOrZod(400));
 
 const workspaceLook = { theme: { accent: "#be123c", background: "sepia" as const, logoColor: "#15803d", fonts: { ui: "lora" } }, fonts: [] };
 

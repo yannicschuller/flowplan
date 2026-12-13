@@ -23,6 +23,7 @@
 //   (flowplan-app) as "flowplan:pencil" events with the action set in the
 //   system settings.
 import type { PointerEvent as ReactPointerEvent } from "react";
+import { z } from "zod";
 
 const PEN_ONLY = "flowplan-pen-only";
 // Set while pen-only drawing is on because a pen was seen (notePen), not
@@ -85,8 +86,8 @@ export const isHovering = (event: { pointerType: string; buttons: number }) => e
 export type StylusSample = { clientX: number; clientY: number; pressure: number };
 // Every point since the last event, oldest first.
 export function samples(event: ReactPointerEvent | PointerEvent): StylusSample[] {
-  const native = ("nativeEvent" in event ? event.nativeEvent : event) as PointerEvent;
-  const list = typeof native.getCoalescedEvents === "function" ? native.getCoalescedEvents() : [];
+  const native = ("nativeEvent" in event ? event.nativeEvent : event);
+  const list = z.util.getParsedType(native.getCoalescedEvents) === "function" ? native.getCoalescedEvents() : [];
   return (list.length ? list : [native]).map((e) => ({ clientX: e.clientX, clientY: e.clientY, pressure: e.pressure }));
 }
 
@@ -98,8 +99,7 @@ export type PencilAction = {
 };
 export const PENCIL_EVENT = "flowplan:pencil";
 export function onPencilAction(listener: (action: PencilAction) => void) {
-  const handle = (event: Event) => {
-    const detail = (event as CustomEvent<PencilAction>).detail;
+  const handle = ({ detail }: Event & { detail?: PencilAction }) => {
     if (detail && (detail.gesture === "tap" || detail.gesture === "squeeze")) listener(detail);
   };
   window.addEventListener(PENCIL_EVENT, handle);
@@ -121,14 +121,16 @@ let lastPen = Number.NEGATIVE_INFINITY;
 let penDown = false;
 // Where the pen was last seen (client pixels).
 let penAt: { x: number; y: number } | null = null;
+const penReading = (value: number | undefined): value is number =>
+  Number.isFinite(value) || Number.isNaN(value) || value === Infinity || value === -Infinity;
 // Any pointer event: a pen's marks the pen as near; with `buttons` it also
 // says whether the tip (or the eraser end) touches the screen – a pen held
 // still on the screen sends no events but is still drawing.
 export function notePenActivity(event: { pointerType: string; buttons?: number; clientX?: number; clientY?: number }, now = Date.now()) {
   if (event.pointerType !== "pen") return;
   lastPen = now;
-  if (typeof event.buttons === "number") penDown = (event.buttons & (1 | 32)) !== 0;
-  if (typeof event.clientX === "number" && typeof event.clientY === "number") penAt = { x: event.clientX, y: event.clientY };
+  if (penReading(event.buttons)) penDown = (event.buttons & (1 | 32)) !== 0;
+  if (penReading(event.clientX) && penReading(event.clientY)) penAt = { x: event.clientX, y: event.clientY };
 }
 // The pen touches the screen, or was seen within `within` ms.
 export const penNear = (now = Date.now(), within = PALM_MS) => (penDown && now - lastPen < PEN_DOWN_MAX) || now - lastPen < within;
@@ -215,7 +217,9 @@ export function createTwoFingerPan() {
       last = { ids, x, y };
       return moved;
     },
-    reset: () => void (last = null),
+    reset: () => {
+      last = null;
+    },
   };
 }
 
@@ -251,11 +255,15 @@ export function pushPressure(track: PressureTrack, raw: number) {
 
 // ---- Scribble ----
 
+const webkitTouch = z.custom<{ touchType?: unknown }>((value) => Object(value) === value);
 // A touch event of the Apple Pencil (WebKit's Touch.touchType "stylus").
 // Cancelling its touchstart keeps WebKit from starting Scribble, the
 // callout or a text selection under the pen.
 export const stylusTouch = (event: { touches: ArrayLike<unknown> }) =>
-  Array.from(event.touches).some((touch) => (touch as { touchType?: string }).touchType === "stylus");
+  Array.from(event.touches).some((touch) => {
+    if (touch == null) throw new TypeError("Cannot read properties of " + touch + " (reading 'touchType')");
+    return webkitTouch.safeParse(touch).data?.touchType === "stylus";
+  });
 
 // How far handwriting may run past the edges of the field it goes into.
 export const SCRIBBLE_MARGIN = 40;
@@ -267,8 +275,8 @@ export const nearBox = (x: number, y: number, box: Box | null | undefined, margi
 // open should the browser take the focus away for it (stillWriting).
 let lastWriting = Number.NEGATIVE_INFINITY;
 export function writingInField(event: { pointerType: string; clientX: number; clientY: number }, now = Date.now()) {
-  if (event.pointerType !== "pen" || typeof document === "undefined") return false;
-  const field = document.activeElement as HTMLElement | null;
+  if (event.pointerType !== "pen" || globalThis.document === undefined) return false;
+  const field = document.activeElement;
   if (!field?.matches?.("input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=button]), textarea, [contenteditable=''], [contenteditable='true']"))
     return false;
   if (!nearBox(event.clientX, event.clientY, field.getBoundingClientRect())) return false;

@@ -5,11 +5,12 @@
 // come from /api/image-library/thumb, a chosen photo is stored as a file of
 // the page with its attribution, then chosen like an upload. Loaded only
 // when the tab opens (modules/documents/ui/cover-picker.tsx).
+import { documentError, documentFailed, useDocumentScope } from "./document-action";
 import "@/modules/documents/ui/cover-library.css";
 import { useEffect, useRef, useState } from "react";
 import { CaretLeft, CaretRight, MagnifyingGlass, Shuffle } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
-import { needsConnection } from "@/modules/ui/ui/ui";
+import { ApiError, needsConnection } from "@/modules/ui/ui/ui";
 import { serverMessage } from "@/modules/i18n/server-message";
 import type { CoverCredit } from "@/modules/ui/cover-credit";
 import type { LibraryPhoto } from "@/modules/files/image-library";
@@ -18,9 +19,9 @@ import type { PlaceholderInfo } from "@/modules/files/image-placeholders";
 export type LibraryPick = { id: string; url: string; name: string; mime: string; credit: CoverCredit; placeholder?: PlaceholderInfo };
 
 async function json<T>(response: Response, fallback: string): Promise<T> {
-  const body = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(serverMessage((body as { error?: string }).error) || fallback);
-  return body as T;
+  const body = await response.json();
+  if (!response.ok) throw new ApiError(serverMessage(body?.error) || fallback, response.status);
+  return body;
 }
 
 export function CoverLibrary({
@@ -40,6 +41,7 @@ export function CoverLibrary({
   onError: (message: string) => void;
 }) {
   const t = useT();
+  const active = useDocumentScope(JSON.stringify([pageId, rowId]));
   const [query, setQuery] = useState("");
   // What the results show: the query sent and the page of results.
   const [shown, setShown] = useState({ q: "", page: 1 });
@@ -53,7 +55,7 @@ export function CoverLibrary({
   useEffect(() => {
     const controller = new AbortController();
     setLoading(true);
-    void (async () => {
+    (async () => {
       try {
         const params = new URLSearchParams({ pageId, resultPage: String(shown.page) });
         if (shown.q) params.set("q", shown.q);
@@ -61,6 +63,7 @@ export function CoverLibrary({
           await fetch(`/api/image-library/search?${params}`, { signal: controller.signal, cache: "no-store" }),
           failed,
         );
+        if (controller.signal.aborted) return;
         setPhotos(result.photos);
         setMore(result.more);
         onError("");
@@ -68,36 +71,38 @@ export function CoverLibrary({
         if (controller.signal.aborted) return;
         setPhotos([]);
         setMore(false);
-        onError((error as Error).message);
+        onError(documentError(error, shown.q));
       } finally {
         if (!controller.signal.aborted) setLoading(false);
       }
-    })();
+    })().catch(documentFailed);
     return () => controller.abort();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pageId, shown.q, shown.page]);
 
   // Downloads the photo into the page (POST /api/image-library/import).
-  async function choose(photo: Pick<LibraryPhoto, "id">) {
-    if (needsConnection()) return;
+  async function choose(photo: Pick<LibraryPhoto, "id">, fromRandom = false) {
+    if (!fromRandom && needsConnection()) return;
     setChoosing(photo.id);
-    onBusy(true);
+    if (!fromRandom) onBusy(true);
     onError("");
     try {
       const result = await json<LibraryPick>(
         await fetch("/api/image-library/import", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ pageId, ...(rowId ? { rowId } : {}), photoId: photo.id }),
+          body: JSON.stringify({ pageId, ...(!!rowId && { rowId }), photoId: photo.id }),
         }),
         failed,
       );
-      onPick(result);
+      if (active()) onPick(result);
     } catch (error) {
-      onError((error as Error).message);
+      if (active()) onError(documentError(error, query, title));
     } finally {
-      setChoosing(null);
-      onBusy(false);
+      if (active()) {
+        setChoosing(null);
+        if (!fromRandom) onBusy(false);
+      }
     }
   }
   // "Zufällig": one photo for the title (else any), taken at once.
@@ -110,10 +115,11 @@ export function CoverLibrary({
       const q = query.trim() || title;
       if (q) params.set("q", q.slice(0, 100));
       const { photo } = await json<{ photo: LibraryPhoto }>(await fetch(`/api/image-library/random?${params}`, { cache: "no-store" }), failed);
-      await choose(photo);
+      if (active()) await choose(photo, true);
     } catch (error) {
-      onError((error as Error).message);
-      onBusy(false);
+      if (active()) onError(documentError(error, query, title));
+    } finally {
+      if (active()) onBusy(false);
     }
   }
   const go = (page: number) => {
@@ -143,7 +149,7 @@ export function CoverLibrary({
           <MagnifyingGlass size={16} aria-hidden />
           {t("Suchen", "Search")}
         </button>
-        <button type="button" className="button" onClick={() => void random()} title={t("Ein Foto passend zum Titel, sonst ein zufälliges", "A photo matching the title, else a random one")}>
+        <button type="button" className="button" onClick={random} title={t("Ein Foto passend zum Titel, sonst ein zufälliges", "A photo matching the title, else a random one")}>
           <Shuffle size={16} aria-hidden />
           {t("Zufällig", "Random")}
         </button>
@@ -157,7 +163,7 @@ export function CoverLibrary({
               : t("Ausgewählte Fotos", "Curated photos")
             : t("Keine Fotos gefunden.", "No photos found.")}
       </p>
-      <ul className="cover-library-grid [list-style:none] m-[0] p-fixed-4 [display:grid] grid-cols-[repeat(auto-fill,_minmax(theme(--spacing-fixed-140),_1fr))] gap-fixed-10 max-h-fixed-320 overflow-y-auto overscroll-contain" ref={list} tabIndex={-1} aria-label={t("Fotos", "Photos")} aria-busy={loading}>
+      <ul className="cover-library-grid [list-style:none] m-[0] p-fixed-4 display-grid grid-cols-[repeat(auto-fill,_minmax(theme(--spacing-fixed-140),_1fr))] gap-fixed-10 max-h-fixed-320 overflow-y-auto overscroll-contain" ref={list} tabIndex={-1} aria-label={t("Fotos", "Photos")} aria-busy={loading}>
         {photos.map((photo) => (
           <li key={photo.id}>
             <button
@@ -165,10 +171,10 @@ export function CoverLibrary({
               className="cover-library-pick relative block w-full p-[0] overflow-hidden"
               aria-label={photo.alt ? `${photo.alt} – ${photo.credit.author}` : t(`Foto von ${photo.credit.author}`, `Photo by ${photo.credit.author}`)}
               aria-busy={choosing === photo.id}
-              onClick={() => void choose(photo)}
+              onClick={() => choose(photo)}
             >
               <img src={photo.thumbnail} alt="" loading="lazy" />
-              <span className="cover-library-author absolute left-[0] right-[0] bottom-[0] p-[theme(--spacing-fixed-2)_theme(--spacing-fixed-6)] [background:rgb(0_0_0_/_55%)] text-[#ffffff] [font-size:var(--text-sm)] text-left whitespace-nowrap overflow-hidden text-ellipsis">{photo.credit.author}</span>
+              <span className="cover-library-author absolute left-[0] right-[0] bottom-[0] p-[theme(--spacing-fixed-2)_theme(--spacing-fixed-6)] [background:theme(--color-cover-credit)] text-cover-white [font-size:var(--text-sm)] text-left whitespace-nowrap overflow-hidden text-ellipsis">{photo.credit.author}</span>
             </button>
           </li>
         ))}

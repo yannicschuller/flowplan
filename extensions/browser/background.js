@@ -8,7 +8,7 @@
 // as an event page (api.js listed before it in the manifest).
 if (typeof importScripts === "function" && typeof FlowplanApi === "undefined") importScripts("api.js");
 /* global FlowplanApi */
-const { ext, msg, collect, save, choice, savedText, toast } = FlowplanApi;
+const { ext, msg, collect, save: saveBackgroundClip, choice, savedText, toast } = FlowplanApi;
 
 // Created again on every install and update, so an update adds new entries.
 async function createMenus() {
@@ -69,7 +69,7 @@ async function highlight(tab, fallbackText) {
     }
     if (!data.html && !data.text && fallbackText) data.text = fallbackText;
     if (!data.html && !data.text) throw new Error(msg("errorNoSelection"));
-    const result = await save("highlight", data, target, { tags });
+    const result = await saveBackgroundClip("highlight", data, target, { tags });
     await busy;
     await done(tab, "highlight", result);
   } catch (error) {
@@ -84,7 +84,7 @@ async function savePage(tab) {
     const { target, tags } = await chosenTarget();
     busy = toast(tab, msg("saving"), "busy");
     const data = await collect(tab, "page");
-    const result = await save("page", data, target, { tags });
+    const result = await saveBackgroundClip("page", data, target, { tags });
     await busy;
     await done(tab, "page", result);
   } catch (error) {

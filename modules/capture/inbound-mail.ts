@@ -12,6 +12,7 @@
 // audit trail and dropped. Each address takes at most 60 mails per hour,
 // attachments count against the workspace quota and a daily budget per
 // address, and a Message-ID is stored once.
+import { errorText } from "@/modules/platform/error-message";
 import { serverError } from "@/modules/platform/request-context";
 import { pageCreatedEvent } from "@/modules/workflows/hooks";
 import { emitWorkflowEvent } from "@/modules/workflows/events";
@@ -51,7 +52,7 @@ import { ct } from "@/modules/platform/content-locale";
 import type { MimeAttachment } from "./mime-parse";
 import { fromMime, type InboundMail, type SignatureFields } from "./inbound-payload";
 import { ImapClient, type ImapOptions } from "./imap";
-import type { Field, Identity, Page } from "@/modules/shared/types";
+import type { Field, Identity, Page, Row } from "@/modules/shared/types";
 import { mapAsync } from "@/modules/shared/each-async";
 import type { MailVerdict } from "./mail-auth";
 import { leaderDuty } from "@/modules/platform/cluster/leader";
@@ -152,7 +153,7 @@ const saveSchema = z.object({
   secret: z.string().max(500).optional(),
 });
 
-export async function saveInboundAddress(user: Identity, raw: unknown) {
+export async function saveInboundAddress(user: Identity, raw: Parameters<typeof saveSchema.parse>[0]) {
   const input = saveSchema.parse(raw);
   await requireOwner(user, input.workspaceId);
   await checkTarget(user, input.workspaceId, input.pageId);
@@ -202,7 +203,7 @@ async function addressOf(addressId: string, workspaceId: string): Promise<Addres
 }
 
 const refSchema = z.object({ workspaceId: z.uuid(), id: z.uuid() });
-async function ownedAddress(user: Identity, raw: unknown) {
+async function ownedAddress(user: Identity, raw: Parameters<typeof refSchema.parse>[0]) {
   const input = refSchema.parse(raw);
   await requireOwner(user, input.workspaceId);
   const row = await addressOf(input.id, input.workspaceId);
@@ -210,19 +211,21 @@ async function ownedAddress(user: Identity, raw: unknown) {
   return row;
 }
 // A new token: the old address and webhook URL stop working at once.
-export async function rotateInboundToken(user: Identity, raw: unknown) {
+export async function rotateInboundToken(user: Identity, raw: Parameters<typeof refSchema.parse>[0]) {
   const row = await ownedAddress(user, raw);
   const token = newInboundToken();
   await orm.update(inboundAddressesTable).set({ token }).where(eq(inboundAddressesTable.id, row.id));
   await audit(user.id, "inbound.rotate", row.id);
   return { id: row.id, token };
 }
-export async function deleteInboundAddress(user: Identity, raw: unknown) {
+export async function deleteInboundAddress(user: Identity, raw: Parameters<typeof refSchema.parse>[0]) {
   const row = await ownedAddress(user, raw);
   await orm.delete(inboundAddressesTable).where(eq(inboundAddressesTable.id, row.id));
   await audit(user.id, "inbound.delete", row.id);
   return { ok: true as const };
 }
+
+const storedSenders = (json: string): string[] => JSON.parse(json);
 
 export async function listInboundAddresses(user: Identity, workspaceId: string) {
   await requireOwner(user, workspaceId);
@@ -240,7 +243,7 @@ export async function listInboundAddresses(user: Identity, workspaceId: string) 
       label: r.label,
       pageId: r.page_id,
       target: { title: r.title || "", kind: r.kind || "document", deleted: !!r.deleted_at },
-      senders: JSON.parse(r.senders) as string[],
+      senders: storedSenders(r.senders),
       signed: !!r.secret,
       token: r.token,
       webhookUrl: inboundWebhookUrl(r.token),
@@ -253,10 +256,10 @@ export async function listInboundAddresses(user: Identity, workspaceId: string) 
   };
 }
 
-export async function inboundAddressByToken(token: string) {
+export async function inboundAddressByToken(token: string): Promise<AddressRow | undefined> {
   if (!/^[a-z0-9]{32,64}$/.test(token)) return undefined;
   const [row] = await orm.select().from(inboundAddressesTable).where(eq(inboundAddressesTable.token, token)).limit(1);
-  return row as AddressRow | undefined;
+  return row;
 }
 
 /* ---------- Signatures ---------- */
@@ -328,7 +331,10 @@ export function mailBodyHtml(html: string, inlineFiles: Map<string, string>) {
         const kept: Record<string, string> = file ? { src: file, alt: attribs.alt || "" } : {};
         return { tagName, attribs: kept };
       },
-      a: (tagName, attribs) => ({ tagName, attribs: (attribs.href ? { href: attribs.href } : {}) as Record<string, string> }),
+      a: (tagName, attribs) => {
+        const kept: Record<string, string> = attribs.href ? { href: attribs.href } : {};
+        return { tagName, attribs: kept };
+      },
     },
     // allowedSchemesByTag has no relative paths; /api/files/… is added
     // after the scheme check through the transform, so filter here.
@@ -345,12 +351,12 @@ export type ReceiveResult =
 
 async function creatorIdentity(userId: string): Promise<Identity | null> {
   const [user] = await orm
-    .select({ id: usersTable.id, subject: usersTable.subject, name: usersTable.name, email: usersTable.email, disabled: usersTable.disabled })
+    .select({ id: usersTable.id, subject: usersTable.subject, name: usersTable.name, email: usersTable.email, disabled: usersTable.disabled, created_at: usersTable.created_at })
     .from(usersTable)
     .where(eq(usersTable.id, userId))
     .limit(1);
   if (!user || user.disabled) return null;
-  return { ...user, groups: [], isAdmin: false } as unknown as Identity;
+  return { ...user, disabled: user.disabled ?? 0, created_at: user.created_at ?? "", groups: [], isAdmin: false };
 }
 async function noteError(addressId: string, message: string) {
   await orm.update(inboundAddressesTable).set({ last_error: message.slice(0, 300) }).where(eq(inboundAddressesTable.id, addressId));
@@ -385,7 +391,7 @@ export async function receiveInboundMail(token: string, mail: InboundMail, now =
   if (!address) throw new HttpError(404, "E-Mail-Eingang nicht gefunden.");
   await takeRate(address.id, now);
   const from = (mail.from || "").trim().toLowerCase();
-  if (!senderAllowed(JSON.parse(address.senders) as string[], from)) {
+  if (!senderAllowed(storedSenders(address.senders), from)) {
     await audit(address.created_by, "inbound.rejected", address.id, `sender: ${from.slice(0, 254) || "?"}`);
     await noteError(address.id, `Absender abgelehnt: ${from.slice(0, 254) || "?"}`);
     return { status: "rejected", reason: "sender" };
@@ -491,7 +497,7 @@ async function storeMail(address: AddressRow, mail: InboundMail, from: string, m
   let rowId: string | undefined;
   if (database) {
     rowId = id();
-    const cells: Record<string, unknown> = { [fields[0]?.id || "title"]: title };
+    const cells: Row["cells"] = { [fields[0]?.id || "title"]: title };
     if (emailField && from) cells[emailField.id] = from;
     if (filesField && rest.length) cells[filesField.id] = rest.map((a) => a.url);
     await orm.insert(rowsTable).values({
@@ -518,7 +524,7 @@ async function storeMail(address: AddressRow, mail: InboundMail, from: string, m
   await orm.insert(inboundMessagesTable).values({ address_id: address.id, message_id: messageId, page_id: owner, row_id: rowId || null, received_at: now });
   await markReceived(address.id, now);
   await audit(address.created_by, "inbound.received", address.id, `${from} → ${rowId ? `row ${rowId}` : `page ${owner}`}`);
-  return { status: "stored", pageId: owner, ...(rowId ? { rowId } : {}), files: stored.length, skipped };
+  return { status: "stored", pageId: owner, ...(!!rowId && { rowId }), files: stored.length, skipped };
 }
 
 // Mail to a workflow (#168, docs/specs/workflows.md §9.7): nothing is
@@ -592,7 +598,7 @@ export const INBOUND_DEFER_DROPPED = "E-Mails wurden verworfen, weil diese Adres
 // Kept in memory (one mailbox, polled by the leader): the UID the last poll
 // stopped at and since when each deferred message waits. After a restart
 // the poll starts from the beginning again and the day starts anew.
-const imapState = globalThis as unknown as { flowplanInboundCursor?: number; flowplanInboundDeferred?: Map<number, number> };
+const imapState: typeof globalThis & { flowplanInboundCursor?: number; flowplanInboundDeferred?: Map<number, number> } = globalThis;
 
 // One poll: every unseen message is routed by its +token. Stored,
 // duplicate, rejected and unroutable mail is marked as seen; a full hour
@@ -643,7 +649,7 @@ export async function pollInboundMailbox(options = imapOptionsFromEnv(), now: ()
           const status = error instanceof HttpError ? error.status : serverError(error);
           if (status === 429 || status === 413) full.set(token, (await inboundAddressByToken(token))?.id || "");
           else {
-            console.error("E-Mail-Eingang fehlgeschlagen:", String((error as Error)?.message || error));
+            console.error("E-Mail-Eingang fehlgeschlagen:", errorText(error));
             deferred.delete(uid);
             await client.markSeen(uid);
             continue;
@@ -667,7 +673,7 @@ export async function pollInboundMailbox(options = imapOptionsFromEnv(), now: ()
   return { processed };
 }
 
-const runtime = globalThis as unknown as { flowplanInboundTimer?: ReturnType<typeof setInterval>; flowplanInboundBusy?: boolean };
+const runtime: typeof globalThis & { flowplanInboundTimer?: ReturnType<typeof setInterval>; flowplanInboundBusy?: boolean } = globalThis;
 export function startInboundMailWorker() {
   if (runtime.flowplanInboundTimer || !imapOptionsFromEnv()) return;
   const tick = () => leaderDuty("inbound-mail", round);
@@ -678,12 +684,12 @@ export function startInboundMailWorker() {
     try {
       await pollInboundMailbox();
     } catch (error) {
-      console.error("IMAP-Abruf fehlgeschlagen:", String((error as Error)?.message || error));
+      console.error("IMAP-Abruf fehlgeschlagen:", errorText(error));
     } finally {
       runtime.flowplanInboundBusy = false;
     }
   };
-  runtime.flowplanInboundTimer = setInterval(() => void tick(), 120_000);
+  runtime.flowplanInboundTimer = setInterval(tick, 120_000);
   runtime.flowplanInboundTimer.unref();
-  setTimeout(() => void tick(), 15_000).unref();
+  setTimeout(tick, 15_000).unref();
 }

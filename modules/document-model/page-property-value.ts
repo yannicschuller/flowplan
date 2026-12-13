@@ -5,10 +5,16 @@ import { orm } from "@/modules/platform/orm";
 import { membersTable } from "@/modules/platform/db-schema/members";
 import { validDateValue } from "@/modules/shared/date-values";
 import { foldName } from "@/modules/shared/fold-name";
-import { isComputedProperty, MAX_OPTIONS, MAX_TEXT_VALUE, type PagePropertyDef } from "./page-properties";
+import { isComputedProperty, MAX_OPTIONS, MAX_TEXT_VALUE, type PageMeta, type PagePropertyDef } from "./page-properties";
+
+type StoredPropertyValue = string | number | true | string[] | null;
+const propertyString = z.string();
+const propertyNumber = z.number();
+const propertyText = z.union([propertyString, propertyNumber, z.nan(), z.literal([Infinity, -Infinity])]);
+const propertyOptions = z.array(propertyString).max(MAX_OPTIONS);
 
 // A value for a definition as stored, or null for "no value" (removed).
-export async function parsePropertyValue(def: PagePropertyDef, value: unknown, workspaceId: string): Promise<unknown> {
+export async function parsePropertyValue(def: PagePropertyDef, value: PageMeta["values"][string], workspaceId: string): Promise<StoredPropertyValue> {
   if (isComputedProperty(def.type)) throw new HttpError(400, `${def.name}: Diese Eigenschaft wird automatisch gesetzt.`);
   if (value === null || value === undefined || value === "") return null;
   const bad = (): never => {
@@ -16,38 +22,45 @@ export async function parsePropertyValue(def: PagePropertyDef, value: unknown, w
   };
   switch (def.type) {
     case "number": {
-      const n = typeof value === "string" && value.trim() ? Number(value.replace(",", ".")) : value;
-      if (typeof n !== "number" || !Number.isFinite(n)) bad();
-      return n;
+      const text = propertyString.safeParse(value).data;
+      const number = propertyNumber.safeParse(text?.trim() ? Number(text.replace(",", ".")) : value);
+      return number.success ? number.data : bad();
     }
     case "checkbox":
-      if (typeof value !== "boolean") bad();
+      if (value !== true && value !== false) return bad();
       return value ? true : null;
     case "date":
-      if (!validDateValue(value)) bad();
+      if (!validDateValue(value)) return bad();
       return value;
     case "select": {
-      if (typeof value !== "string") bad();
-      const option = def.options.find((o) => foldName(o) === foldName(String(value)));
+      const text = propertyString.safeParse(value);
+      if (!text.success) return bad();
+      const option = def.options.find((o) => foldName(o) === foldName(text.data));
       if (!option) throw new HttpError(400, `${def.name}: Unbekannte Auswahl.`);
       return option;
     }
     case "multiselect": {
-      const list = z.array(z.string()).max(MAX_OPTIONS).safeParse(Array.isArray(value) ? value : [value]);
-      if (!list.success) bad();
-      const chosen = [...new Set(list.data!.map((v) => def.options.find((o) => foldName(o) === foldName(v)) ?? null))];
-      if (chosen.includes(null)) throw new HttpError(400, `${def.name}: Unbekannte Auswahl.`);
-      return chosen.length ? chosen : null;
+      const list = propertyOptions.safeParse(Array.isArray(value) ? value : [value]);
+      if (!list.success) return bad();
+      const chosen = new Set<string>();
+      for (const item of list.data) {
+        const option = def.options.find((o) => foldName(o) === foldName(item));
+        if (option === undefined) throw new HttpError(400, `${def.name}: Unbekannte Auswahl.`);
+        chosen.add(option);
+      }
+      return chosen.size ? [...chosen] : null;
     }
     case "person": {
-      if (typeof value !== "string") bad();
-      if (!(await orm.select({ one: q`1` }).from(membersTable).where(and(eq(membersTable.workspace_id, workspaceId), eq(membersTable.user_id, String(value)))).limit(1)).length)
+      const text = propertyString.safeParse(value);
+      if (!text.success) return bad();
+      if (!(await orm.select({ one: q`1` }).from(membersTable).where(and(eq(membersTable.workspace_id, workspaceId), eq(membersTable.user_id, text.data))).limit(1)).length)
         throw new HttpError(400, `${def.name}: Mitglied fehlt.`);
-      return value;
+      return text.data;
     }
     default: {
-      if (typeof value !== "string" && typeof value !== "number") bad();
-      const text = String(value).replace(/[\u0000-\u0008\u000b-\u001f]/g, "").trim();
+      const parsed = propertyText.safeParse(value);
+      if (!parsed.success) return bad();
+      const text = String(parsed.data).replace(/(?![\t\n\x7f])(?=\p{ASCII})\p{Cc}/gu, "").trim();
       if (text.length > MAX_TEXT_VALUE) throw new HttpError(400, `${def.name}: Höchstens 2000 Zeichen.`);
       return text || null;
     }

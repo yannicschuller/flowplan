@@ -42,6 +42,8 @@ import { removeFromWorkspace } from "@/modules/workspaces/workspace-lifecycle";
 import { securityEvent } from "./security-events";
 import type { Role } from "@/modules/shared/types";
 
+const groupName = z.string();
+
 export type SsoMapping = {
   id: string;
   workspace_id: string;
@@ -50,7 +52,7 @@ export type SsoMapping = {
   group_id: string | null;
   created_at: number;
 };
-const rank: Record<Role, number> = { viewer: 1, editor: 2, owner: 3 };
+const rank = { viewer: 1, editor: 2, owner: 3 } satisfies Record<Role, number>;
 const MAX_MAPPINGS = 100;
 
 const ss = ssoSourcesTable,
@@ -194,7 +196,7 @@ export async function syncSsoMemberships(userId: string, ssoGroups: string[]) {
 function sessionGroups(json: string) {
   try {
     const parsed = JSON.parse(json);
-    return Array.isArray(parsed) ? parsed.filter((g): g is string => typeof g === "string") : [];
+    return Array.isArray(parsed) ? parsed.filter((g): g is string => groupName.safeParse(g).success) : [];
   } catch {
     return [];
   }
@@ -224,13 +226,13 @@ export async function reapplySsoMappings(workspaceId: string) {
     .select({ at: sql`max(${x.created_at})` })
     .from(x)
     .where(and(eq(x.user_id, se.user_id), eq(x.sso, 1), gt(x.expires, Date.now())));
-  const sessions = (await orm
+  const sessions = await orm
     .select({ user_id: se.user_id, groups_json: se.groups_json })
     .from(se)
-    .where(and(eq(se.sso, 1), gt(se.expires, Date.now()), eq(se.created_at, sql`(${latest})`)))) as { user_id: string; groups_json: string }[];
+    .where(and(eq(se.sso, 1), gt(se.expires, Date.now()), eq(se.created_at, sql`(${latest})`)));
   const seen = new Set<string>();
   for (const s of sessions) {
-    if (seen.has(s.user_id)) continue;
+    if (s.user_id === null || seen.has(s.user_id)) continue;
     seen.add(s.user_id);
     await applySsoGroups(s.user_id, sessionGroups(s.groups_json), workspaceId);
   }
@@ -274,7 +276,7 @@ const mappingEvent = (actorId: string, change: string, m: { sso_group: string; r
   });
 
 // Permission checks are the caller's (workspace owner or administrator).
-export async function addSsoMapping(workspaceId: string, input: unknown, actorId: string) {
+export async function addSsoMapping(workspaceId: string, input: Parameters<typeof mappingInput.parse>[0], actorId: string) {
   const b = mappingInput.parse(input);
   if (!(await exists(orm.select({ one: sql`1` }).from(workspacesTable).where(eq(workspacesTable.id, workspaceId))))) throw new HttpError(404, "Arbeitsbereich nicht gefunden.");
   if (b.groupId && !(await groupIn(b.groupId, workspaceId)))
@@ -305,8 +307,9 @@ export async function addSsoMapping(workspaceId: string, input: unknown, actorId
   return { id: mappingId };
 }
 
-export async function deleteSsoMapping(workspaceId: string, mappingId: unknown, actorId: string) {
-  const key = z.string().max(100).parse(mappingId);
+const mappingKey = z.string().max(100);
+export async function deleteSsoMapping(workspaceId: string, mappingId: Parameters<typeof mappingKey.parse>[0], actorId: string) {
+  const key = mappingKey.parse(mappingId);
   const which = and(eq(mp.id, key), eq(mp.workspace_id, workspaceId));
   const [gone] = await orm.select(MAPPING).from(mp).where(which).limit(1);
   await orm.delete(mp).where(which);

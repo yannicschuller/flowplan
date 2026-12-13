@@ -8,6 +8,7 @@
 // Right after running, "Alles rückgängig" takes the whole plan back.
 // Keyboard: ↑/↓ move between the steps, Space ticks, ⌘/Ctrl+Enter runs.
 // Loaded only when a plan is shown (modules/ai/ui/ai-ask.tsx).
+import { aiError } from "./ai-error";
 import { useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import {
   ArrowCounterClockwise,
@@ -76,6 +77,7 @@ const ICONS = {
   set_properties: Tag,
   edit_text: PencilSimpleLine,
 } as const;
+const isTool = (tool: string): tool is keyof typeof ICONS => Object.hasOwn(ICONS, tool);
 
 export function AiPlanCard({
   workspaceId,
@@ -99,7 +101,7 @@ export function AiPlanCard({
 
   const label = (step: PlanPreview) =>
     ({
-      create_page: step.step && (step.step as { parentId?: string | null }).parentId ? t("Unterseite anlegen", "Create sub-page") : t("Seite anlegen", "Create page"),
+      create_page: step.step && step.step.parentId ? t("Unterseite anlegen", "Create sub-page") : t("Seite anlegen", "Create page"),
       create_database: t("Datenbank anlegen", "Create database"),
       create_tasks: t("Aufgaben anlegen", "Create tasks"),
       append_text: t("Text anfügen", "Append text"),
@@ -119,36 +121,42 @@ export function AiPlanCard({
     else chosen.delete(index);
     onChange({ ...plan, chosen: [...chosen].sort((a, b) => a - b) });
   };
+  const pending = useRef(false);
   const run = async () => {
-    if (!editing || !count) return;
+    if (!editing || !count || pending.current) return;
+    pending.current = true;
     const steps = plan.steps.filter((s) => selected.has(s.index) && s.step).map((s) => ({ index: s.index, step: s.step }));
     onChange({ ...plan, phase: "running", error: undefined });
     try {
       onChange({ ...plan, phase: "done", results: await runAiPlan(workspaceId, steps), error: undefined });
     } catch (e) {
-      onChange({ ...plan, phase: "preview", error: (e as Error).message });
+      onChange({ ...plan, phase: "preview", error: aiError(e) });
+    } finally {
+      pending.current = false;
     }
   };
   const undoAll = async () => {
     const undo = (plan.results || []).filter((r) => r.ok && r.undo).map((r) => ({ index: r.index, undo: r.undo! }));
-    if (!undo.length) return;
+    if (!undo.length || pending.current || plan.phase !== "done") return;
+    pending.current = true;
     onChange({ ...plan, phase: "undoing", error: undefined });
     try {
       onChange({ ...plan, phase: "undone", undone: await undoAiPlan(workspaceId, undo), error: undefined });
     } catch (e) {
-      onChange({ ...plan, phase: "done", error: (e as Error).message });
+      onChange({ ...plan, phase: "done", error: aiError(e) });
+    } finally {
+      pending.current = false;
     }
   };
   // ↑/↓ between the steps that can be ticked; ⌘/Ctrl+Enter runs.
   const keys = (e: KeyboardEvent<HTMLElement>) => {
     if (e.key === "Enter" && (e.metaKey || e.ctrlKey) && editing) {
       e.preventDefault();
-      void run();
-      return;
+      return run();
     }
     if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
     const boxes = [...(list.current?.querySelectorAll<HTMLInputElement>("input[type=checkbox]:not(:disabled)") || [])];
-    const at = boxes.indexOf(document.activeElement as HTMLInputElement);
+    const at = boxes.findIndex((box) => box === document.activeElement);
     if (at < 0) return;
     e.preventDefault();
     boxes[Math.max(0, Math.min(boxes.length - 1, at + (e.key === "ArrowDown" ? 1 : -1)))]?.focus();
@@ -192,7 +200,7 @@ export function AiPlanCard({
       </header>
       <ul className="m-0 display-grid list-none gap-1.5 p-0" ref={list}>
         {plan.steps.map((step) => {
-          const Icon = ICONS[step.tool as keyof typeof ICONS] || CheckSquare;
+          const Icon = isTool(step.tool) ? ICONS[step.tool] : CheckSquare;
           const waiting = blockedBy.get(step.index);
           const result = results.get(step.index);
           const back = undone.get(step.index);
@@ -281,7 +289,7 @@ export function AiPlanCard({
       <footer className="no-select position-sticky bottom-0 flex flex-wrap items-center gap-2 bg-background px-0 pt-1.5 pb-0.5">
         {(plan.phase === "preview" || plan.phase === "running") && plan.steps.some((s) => s.ok) && (
           <>
-            <button type="button" className="button primary compact" disabled={!count || plan.phase === "running"} onClick={() => void run()}>
+            <button type="button" className="button primary compact" disabled={!count || plan.phase === "running"} onClick={run}>
               <Play size={14} aria-hidden="true" /> {plan.phase === "running" ? t("Wird ausgeführt …", "Running …") : t(`Ausführen (${count})`, `Run (${count})`)}
             </button>
             <span className="text-xs-plus text-muted-foreground" aria-hidden="true">
@@ -295,7 +303,7 @@ export function AiPlanCard({
               {t(`${ok} von ${plan.results?.length || 0} Schritten ausgeführt.`, `${ok} of ${plan.results?.length || 0} steps run.`)}
             </span>
             {undoable && (
-              <button type="button" className="button compact" disabled={plan.phase === "undoing"} onClick={() => void undoAll()}>
+              <button type="button" className="button compact" disabled={plan.phase === "undoing"} onClick={undoAll}>
                 <ArrowCounterClockwise size={14} aria-hidden="true" /> {plan.phase === "undoing" ? t("Wird zurückgenommen …", "Undoing …") : t("Alles rückgängig", "Undo all")}
               </button>
             )}

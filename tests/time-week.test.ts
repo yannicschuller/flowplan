@@ -1,6 +1,7 @@
 // "Zeit erfasst" of the start page's "Diese Woche" (#1044): 20 h tracked,
 // 3 h added by hand on a task, and the widget showed 22,6 h – it counted
 // every entry only up to now, and time added by hand ends later today.
+import { z } from "zod";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
@@ -8,6 +9,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Temporal } from "@js-temporal/polyfill";
 import type { Identity } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-time-week-"));
 const { id, run } = await import("../modules/platform/db");
@@ -31,8 +33,8 @@ const owner = await user("tw-owner");
 const wid = await createWorkspace(owner.id, "Week");
 const space = (await bootstrap(owner, wid)).spaces[0].id;
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-const act = async (body: Record<string, unknown>): Promise<any> => await command(owner, body);
-const pageId = (await act({ action: "page.create", workspaceId: wid, spaceId: space, kind: "database", title: "Tasks" })).id as string;
+const act = async <Input extends { action: string }>(body: Input): Promise<any> => await command(owner, body);
+const pageId = createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: space, kind: "database", title: "Tasks" })).id;
 await act({
   action: "database.update",
   pageId,
@@ -43,13 +45,13 @@ await act({
   ],
   views: (await database(pageId)).views,
 });
-const task = (await act({ action: "row.create", pageId, cells: { title: "Task" } })).id as string;
+const task = createdResult(await act({ action: "row.create", pageId, cells: { title: "Task" } })).id;
 // As the record's "Nachtragen" sends it (modules/timetracking/ui/record-time.tsx).
 const add = async (minutes: number, date: string) => await act({ action: "time.add", pageId, rowId: task, fieldId: "spent", minutes, date, zone });
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-const stats = async (today: string, now: number): Promise<any> =>
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  ((await homeData(owner, { workspaceId: wid, today, zone, widgets: [{ id: "s", kind: "stats", config: {} }] }, now)).widgets[0] as any).data;
+const stats = async (today: string, now: number) => {
+  const result = await homeData(owner, { workspaceId: wid, today, zone, widgets: [{ id: "s", kind: "stats", config: {} }] }, now);
+  return z.object({ hours: z.number(), seconds: z.number() }).parse(result.widgets[0].data);
+};
 
 test("#1044: 20 h this week plus 3 h added by hand shows 23h, not 22,6 h", async () => {
   // Wednesday 9 December 2026, 11:36 in Berlin.
@@ -67,8 +69,8 @@ test("#1044: 20 h this week plus 3 h added by hand shows 23h, not 22,6 h", async
   assert.equal(after.seconds, 23 * 3600);
   assert.equal(trackedTime(after.seconds, after.hours), "23h");
   // The focus widget's "Diese Woche" shows the same sum.
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const focus = (await homeData(owner, { workspaceId: wid, today: "2026-12-09", zone, widgets: [{ id: "f", kind: "focus", config: {} }] }, now)).widgets[0] as any;
+  const result = await homeData(owner, { workspaceId: wid, today: "2026-12-09", zone, widgets: [{ id: "f", kind: "focus", config: {} }] }, now);
+  const focus = z.object({ data: z.object({ weekSeconds: z.number(), todaySeconds: z.number() }) }).parse(result.widgets[0]);
   assert.equal(focus.data.weekSeconds, 23 * 3600);
   assert.equal(focus.data.todaySeconds, 3 * 3600);
   // Just after midnight the next day, still the same week and the same sum.

@@ -59,9 +59,9 @@ export const GET = withRequestLocale(async (req: Request, { params }: Context) =
             users: (q("users") ?? "").split(",").filter(Boolean),
             from: ms.parse(q("from")),
             to: ms.parse(q("to")),
-            ...(q("duration") ? { duration: ms.parse(q("duration")) } : {}),
-            ...(q("zone") ? { timeZone: q("zone") } : {}),
-            ...(q("except") ? { except: q("except") } : {}),
+            ...(!!q("duration") && { duration: ms.parse(q("duration")) }),
+            ...(!!q("zone") && { timeZone: q("zone") }),
+            ...(!!q("except") && { except: q("except") }),
           });
         case "status": {
           // Only about someone sharing a workspace with the asker.

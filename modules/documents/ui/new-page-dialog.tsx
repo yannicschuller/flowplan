@@ -233,7 +233,7 @@ export function NewPageDialog({
           />
         </label>
         <DuplicateHint workspaceId={boot.workspace.id} title={title} onOpen={onOpenDuplicate} />
-        <div className="np-types [display:grid] w-[min(100%,_theme(--spacing-fixed-438))] self-center gap-fixed-6" role="radiogroup" aria-label={t("Art der Seite", "Kind of page")} aria-describedby="np-desc" ref={tiles} onKeyDown={arrows}>
+        <div className="np-types display-grid w-[min(100%,theme(--spacing-fixed-438))] self-center gap-fixed-6" role="radiogroup" aria-label={t("Art der Seite", "Kind of page")} aria-describedby="np-desc" ref={tiles} onKeyDown={arrows}>
           {types.map((type) => (
             <button
               key={type.id}
@@ -256,7 +256,7 @@ export function NewPageDialog({
         </p>
         {chosen === "template" && templateValues && templateValues.fields.length > 0 && <TemplatePropertyValues {...templateValues} />}
         {database && (
-          <div className="np-options [display:grid] mt-fixed-16 pt-fixed-12 [border-top:theme(--spacing-fixed-1)_solid_var(--border)]">
+          <div className="np-options display-grid mt-fixed-16 pt-fixed-12 [border-top:theme(--spacing-fixed-1)_solid_var(--border)]">
             {aiDatabase && (
               <div className="np-row">
                 <span className="np-row-label [font-weight:500]" aria-hidden="true">
@@ -299,7 +299,7 @@ export function NewPageDialog({
           </div>
         )}
         {chosen === "notebook" && (
-          <div className="np-options [display:grid] mt-fixed-16 pt-fixed-12 [border-top:theme(--spacing-fixed-1)_solid_var(--border)]">
+          <div className="np-options display-grid mt-fixed-16 pt-fixed-12 [border-top:theme(--spacing-fixed-1)_solid_var(--border)]">
             <label className="np-pdf m-[0]">
               {t("PDF als Notizbuch öffnen (optional)", "Open a PDF as the notebook (optional)")}
               <input
@@ -379,7 +379,7 @@ function TemplatePropertyValues({ fields, values, members, onChange }: TemplateV
   const t = useT();
   const titleId = useId();
   return (
-    <section className="np-options [display:grid] mt-fixed-16 pt-fixed-12 [border-top:theme(--spacing-fixed-1)_solid_var(--border)] np-props" aria-labelledby={titleId}>
+    <section className="np-options display-grid mt-fixed-16 pt-fixed-12 [border-top:theme(--spacing-fixed-1)_solid_var(--border)] np-props" aria-labelledby={titleId}>
       <h3 className="np-props-title m-[0] [font-size:var(--text-md)] [font-weight:600] text-secondary-text" id={titleId}>
         {t("Eigenschaftswerte", "Property values")}
       </h3>
@@ -409,12 +409,12 @@ function TemplatePropertyValues({ fields, values, members, onChange }: TemplateV
           // multi-select) are a group: a <label> would pass a tap on its
           // name to the first of them.
           return property.type === "date" || property.type === "multiselect" ? (
-            <div key={property.key} className="np-prop shrink-0 [display:grid] gap-x-fixed-12 m-[0] [font-weight:400]" data-type={property.type} role="group" aria-label={property.name}>
+            <div key={property.key} className="np-prop shrink-0 display-grid gap-x-fixed-12 m-[0] [font-weight:400]" data-type={property.type} role="group" aria-label={property.name}>
               {name}
               {input}
             </div>
           ) : (
-            <label key={property.key} className="np-prop shrink-0 [display:grid] gap-x-fixed-12 m-[0] [font-weight:400]" data-type={property.type}>
+            <label key={property.key} className="np-prop shrink-0 display-grid gap-x-fixed-12 m-[0] [font-weight:400]" data-type={property.type}>
               {name}
               {input}
             </label>

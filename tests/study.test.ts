@@ -1,6 +1,7 @@
 // Flashcards, the domain (docs/specs/flashcards.md §14.1 study.test.ts):
 // the card index, the queue with its limits, ratings and undo, personal
 // settings and who may do what. Runs on SQLite and PostgreSQL (test:db).
+import type { StudySettings } from "../modules/shared/study-schema";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
@@ -8,34 +9,21 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { randomUUID } from "node:crypto";
 import type { Identity } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-study-"));
-// A study day starts at 04:00 in the person's zone (modules/study/study-day.ts). A
-// learning card due in a few minutes, a sibling held back "for today" or the
-// streak belong to the next study day when the tests run just before 04:00
-// Berlin. So the whole file runs at least six hours before a study day ends:
-// close to that boundary, its clock jumps an hour past it. The clock keeps
-// running (cards keep their creation order) and never goes back, so rows the
-// database stamps with its own clock are never "from the future".
-const { studyClock } = await import("../modules/study/study-day");
-const RealDate = Date;
-const studyClockOffset = (() => {
-  const now = RealDate.now(),
-    { end } = studyClock(now, "Europe/Berlin");
-  return end - now < 6 * 3600_000 ? end + 3600_000 - now : 0;
-})();
-if (studyClockOffset) {
-  class StudyDate extends RealDate {
-    constructor(...args: ConstructorParameters<typeof RealDate> | []) {
-      if (args.length) super(...(args as ConstructorParameters<typeof RealDate>));
-      else super(RealDate.now() + studyClockOffset);
-    }
-    static override now() {
-      return RealDate.now() + studyClockOffset;
-    }
-  }
-  globalThis.Date = StudyDate as DateConstructor;
+// Within six hours of Berlin's 04:00 cutoff, use a zone where it is
+// 05:xx so learning steps and buried siblings stay on the same study day.
+// Etc/GMT reverses the offset sign. The app and database keep the same clock.
+const { DEFAULT_DAY_START, studyClock } = await import("../modules/study/study-day");
+function studyZoneAt(now: number) {
+  const berlin = "Europe/Berlin";
+  const { end } = studyClock(now, berlin);
+  if (end - now >= 6 * 3600_000) return berlin;
+  const offset = (DEFAULT_DAY_START + 1 - new Date(now).getUTCHours() + 24) % 24;
+  return `Etc/GMT-${offset}`;
 }
+const zone = studyZoneAt(Date.now());
 const { id, run, one, all } = await import("../modules/platform/db");
 const { command, database, bootstrap } = await import("../modules/api/api");
 const { createWorkspace } = await import("../modules/workspaces/seed");
@@ -55,11 +43,10 @@ const reader = await user("reader");
 const wid = await createWorkspace(owner.id, "Lernen"),
   boot = await bootstrap(owner, wid);
 await run("INSERT INTO members(workspace_id,user_id,role) VALUES(?,?,?)", wid, reader.id, "viewer");
-const as = (who: Identity) => async (body: Record<string, unknown>): Promise<any> => await command(who, body);
+const as = (who: Identity) => async <Input extends { action: string }>(body: Input): Promise<any> => await command(who, body);
 const act = as(owner);
-const zone = "Europe/Berlin";
-async function deck(title: string, settings: Record<string, unknown> = {}) {
-  const pageId = (await act({ action: "page.create", workspaceId: wid, spaceId: boot.spaces[0].id, kind: "database", title })).id as string;
+async function deck(title: string, settings: Partial<StudySettings> = {}) {
+  const pageId = createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: boot.spaces[0].id, kind: "database", title })).id;
   const db = await database(pageId);
   await act({
     action: "database.update",
@@ -80,11 +67,11 @@ async function deck(title: string, settings: Record<string, unknown> = {}) {
   await act({ action: "study.settings", pageId, settings: { version: 1, front: { field: "title" }, back: { field: "back" }, ...settings } });
   return pageId;
 }
-const card = async (pageId: string, front: string, back: string, extra: Record<string, unknown> = {}) =>
-  (await act({ action: "row.create", pageId, cells: { title: front, back, ...extra } })).id as string;
-const queue = async (who: Identity, pageId: string, more: Record<string, unknown> = {}) => await command(who, { action: "study.queue", pageId, zone, ...more }) as any;
-const rate = async (who: Identity, pageId: string, c: { rowId: string; sub: string }, rating: number, more: Record<string, unknown> = {}) =>
-  (await command(who, { action: "study.review", pageId, rowId: c.rowId, sub: c.sub, rating, id: randomUUID(), zone, ...more })) as any;
+const card = async (pageId: string, front: string, back: string, extra: { tags?: string[]; secret?: string } = {}) =>
+  createdResult(await act({ action: "row.create", pageId, cells: { title: front, back, ...extra } })).id;
+const queue = async (who: Identity, pageId: string, more: { limit?: number; viewId?: string; zone?: string; ahead?: boolean } = {}) => await as(who)({ action: "study.queue", pageId, zone, ...more });
+const rate = async (who: Identity, pageId: string, c: { rowId: string; sub: string }, rating: number, more: { id?: string; durationMs?: number; reviewedAt?: number; zone?: string } = {}) =>
+  await as(who)({ action: "study.review", pageId, rowId: c.rowId, sub: c.sub, rating, id: randomUUID(), zone, ...more });
 
 test("a deck derives cards from its records and studies them with daily limits", async () => {
   const pageId = await deck("Spanisch", { newPerDay: 2 });
@@ -169,7 +156,7 @@ test("reverse cards and siblings: one card of a record per study day", async () 
 test("the back from the record's document below its first rule", async () => {
   const pageId = await deck("Dokument", { front: { document: "above" }, back: { document: "below" } });
   const rowId = await card(pageId, "Titel", "");
-  await act({ action: "row.update", pageId, rowId, version: 1, cells: { title: "Titel" } }).catch(() => undefined);
+  await act({ action: "row.update", pageId, rowId, version: 1, cells: { title: "Titel" } });
   const html = "<p>Was ist <strong>H₂O</strong>?</p><hr><p>Wasser</p><img src=\"/api/files/x\" alt=\"Bild\">";
   const doc = await one<{ generation: string }>("SELECT generation FROM row_documents WHERE row_id=?", rowId);
   if (doc) await run("UPDATE row_documents SET html=?,state=? WHERE row_id=?", html, htmlState(html), rowId);
@@ -266,13 +253,13 @@ test("invalid mappings are refused", async () => {
 });
 
 test("the database kind and the template “Lernkarten-Datenbank” start as decks", async () => {
-  const kindId = (await act({ action: "page.create", workspaceId: wid, spaceId: boot.spaces[0].id, kind: "database", databaseKind: "flashcards", title: "Neu" })).id as string;
+  const kindId = createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: boot.spaces[0].id, kind: "database", databaseKind: "flashcards", title: "Neu" })).id;
   const fresh = await database(kindId);
   assert.equal(fresh.views.find((v: any) => v.default)?.type ?? fresh.views[0].type, "study");
   assert.deepEqual(fresh.settings?.study?.front, { field: "title" });
   await card(kindId, "uno", "eins");
   assert.equal((await queue(owner, kindId)).total, 1);
-  const templateId = (await act({ action: "page.create", workspaceId: wid, spaceId: boot.spaces[0].id, kind: "database", starterTemplate: "flashcards", title: "Vorlage" })).id as string;
+  const templateId = createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: boot.spaces[0].id, kind: "database", starterTemplate: "flashcards", title: "Vorlage" })).id;
   const q = await queue(owner, templateId);
   assert.equal(q.configured, true);
   assert.equal(q.total, 11, "six cards, multiple choice and four masks");
@@ -385,14 +372,14 @@ test("the statistics leave out new cards of others' private records", async () =
   await card(pageId, "abierto", "offen");
   await run("UPDATE rows SET access='private' WHERE id=?", mine);
   assert.equal((await queue(reader, pageId)).total, 1);
-  const stats = (await studyStats(reader, { pageId, zone })) as { states: { new: number } };
+  const stats = await studyStats(reader, { pageId, zone });
   assert.equal(stats.states.new, 1);
-  assert.equal(((await studyStats(owner, { pageId, zone })) as { states: { new: number } }).states.new, 2);
+  assert.equal((await studyStats(owner, { pageId, zone })).states.new, 2);
   // A card the reader studied, then made private by its owner: in no count.
   const [open] = (await queue(reader, pageId)).cards;
   await rate(reader, pageId, open, 3);
   await run("UPDATE rows SET access='private' WHERE id=?", open.rowId);
-  const after = (await studyStats(reader, { pageId, zone })) as { states: Record<string, number>; forecast: { due: number }[] };
+  const after = await studyStats(reader, { pageId, zone });
   assert.deepEqual(after.states, { new: 0, learning: 0, young: 0, mature: 0, suspended: 0 });
   assert.equal(after.forecast.reduce((sum, d) => sum + d.due, 0), 0);
 });
@@ -406,7 +393,7 @@ test("a rating logs its state before, day, zone, source and a time capped at a m
   const first = await rate(owner, pageId, c, 3, { durationMs: 90_000 });
   const second = await rate(owner, pageId, c, 4, { durationMs: 4_000 });
   const row = async (reviewId: string) =>
-    (await one<Record<string, unknown>>("SELECT user_id, page_id, row_id, sub, rating, state_before, day, zone, duration_ms, source, stability, due, undone_at FROM review_log WHERE id=?", reviewId))!;
+    (await one("SELECT user_id, page_id, row_id, sub, rating, state_before, day, zone, duration_ms, source, stability, due, undone_at FROM review_log WHERE id=?", reviewId))!;
   const a = await row(first.review.id);
   assert.deepEqual(
     { ...a, rating: Number(a.rating), state_before: Number(a.state_before), duration_ms: Number(a.duration_ms), stability: undefined, due: undefined },

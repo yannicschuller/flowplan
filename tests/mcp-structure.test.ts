@@ -3,6 +3,8 @@
 // sections and revisions of a record's document (update_record, #925) –
 // through the MCP handler, with the rights of the interface.
 import { test } from "node:test";
+import { z } from "zod";
+import { mcpClient, mcpJson, type McpArguments } from "./helpers/mcp-response";
 import assert from "node:assert/strict";
 import { createHash, randomBytes } from "node:crypto";
 import { mkdtempSync } from "node:fs";
@@ -18,7 +20,9 @@ const { command, database } = await import("../modules/api/api");
 const { identityFromApiToken } = await import("../modules/auth/api-tokens");
 const { handleMcpMessage, mcpToolNames } = await import("../modules/mcp/mcp");
 const { exportMarkdown } = await import("../modules/import-export/markdown-export");
-import type { Field, Identity, View } from "../modules/shared/types";
+import type { Field, Identity } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
+import { tokenResult } from "./helpers/token-result";
 const { enterContentLocale } = await import("../modules/platform/content-locale");
 // German texts expected: content outside of a request in German, not in the default language.
 enterContentLocale("de");
@@ -31,31 +35,25 @@ async function person(name: string) {
   return (await identityFromToken(token))!;
 }
 async function tokenFor(user: Identity, scope: "read" | "write") {
-  const { token } = (await command(user, { action: "token.create", name: `MCP ${scope}`, scope })) as { token: string };
+  const { token } = tokenResult(await command(user, { action: "token.create", name: `MCP ${scope}`, scope }));
   return (await identityFromApiToken(`Bearer ${token}`))!;
 }
-let seq = 0;
-async function call(user: Identity, name: string, args: Record<string, unknown>) {
-  const answer = (await handleMcpMessage(user, { jsonrpc: "2.0", id: ++seq, method: "tools/call", params: { name, arguments: args } })) as unknown as {
-    result: { content: { text: string }[]; isError?: boolean };
-  };
-  return { error: !!answer.result.isError, text: answer.result.content[0].text, parts: answer.result.content.map((c) => c.text) };
-}
+const { call, list } = mcpClient(handleMcpMessage);
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Json = any;
-const ok = async (user: Identity, name: string, args: Record<string, unknown>): Promise<Json> => {
+const ok = async (user: Identity, name: string, args: McpArguments): Promise<Json> => {
   const answer = await call(user, name, args);
-  assert.equal(answer.error, false, answer.text);
+  assert.equal(answer.error, false);
   return JSON.parse(answer.text.replace(/^\[Flowplan content[^\n]*\n<<<\S+\n/, "").replace(/\n\S+>>>$/, ""));
 };
-const refused = async (user: Identity, name: string, args: Record<string, unknown>, pattern?: RegExp) => {
+const refused = async (user: Identity, name: string, args: McpArguments, pattern?: RegExp) => {
   const answer = await call(user, name, args);
-  assert.equal(answer.error, true, `${name} should be refused: ${answer.text}`);
+  assert.equal(answer.error, true, `${name} should be refused`);
   if (pattern) assert.match(answer.text, pattern);
   return answer.text;
 };
-const views = async (db: string) => (await database(db)).views as View[];
-const fields = async (db: string) => (await database(db)).fields as Field[];
+const views = async (db: string) => (await database(db)).views;
+const fields = async (db: string) => (await database(db)).fields;
 
 const ana = await person("Ana"),
   ben = await person("Ben"),
@@ -80,11 +78,7 @@ test("the new tools are for write tokens; set_view is destructive, update_record
     assert.ok(mcpToolNames(benWrite).includes(name), name);
     assert.equal(mcpToolNames(benRead).includes(name), false, name);
   }
-  const listed = (
-    (await handleMcpMessage(benWrite, { jsonrpc: "2.0", id: ++seq, method: "tools/list" })) as unknown as {
-      result: { tools: { name: string; inputSchema: { properties: Record<string, { enum?: string[] }> }; annotations: { destructiveHint: boolean; readOnlyHint: boolean } }[] };
-    }
-  ).result.tools;
+  const listed = await list(benWrite);
   const tool = (name: string) => listed.find((t) => t.name === name)!;
   assert.equal(tool("set_view").annotations.destructiveHint, true);
   assert.equal(tool("update_record").annotations.destructiveHint, true);
@@ -97,20 +91,21 @@ test("the new tools are for write tokens; set_view is destructive, update_record
 
 test("#919: record links keep their record through read_page and update_page", async () => {
   const db = await createPage(wid, teamSpace, ana.id, "Dienste", "database");
-  const { id: record } = (await command(ana, { action: "row.create", pageId: db, cells: { title: "AdGuard Home" } })) as { id: string };
+  const { id: record } = createdResult(await command(ana, { action: "row.create", pageId: db, cells: { title: "AdGuard Home" } }));
   const markdown = `- [AdGuard Home](</#page=${db}&row=${record}>)\n- [Ganz](</#page=${db}&row=${record}&full=1>)\n- [Datenbank](</#page=${db}>)`;
   const created = await ok(benWrite, "create_page", { workspaceId: wid, spaceId: teamSpace, title: "Links", markdown });
   const read = await call(benWrite, "read_page", { pageId: created.id });
-  assert.equal(read.error, false, read.text);
-  assert.ok(read.parts[0].includes(`#page=${db}&row=${record})`) || read.parts[0].includes(`#page=${db}&row=${record}>)`), read.parts[0]);
-  assert.ok(read.parts[0].includes(`&row=${record}&full=1`), read.parts[0]);
+  assert.equal(read.error, false);
+  assert.ok(read.parts[0].includes(`#page=${db}&row=${record})`) || read.parts[0].includes(`#page=${db}&row=${record}>)`));
+  assert.ok(read.parts[0].includes(`&row=${record}&full=1`));
   // The text as read, written back: the links still name the record.
   const text = read.parts[0].replace(/^\[Flowplan content[^\n]*\n<<<\S+\n/, "").replace(/\n\S+>>>$/, "");
   await ok(benWrite, "update_page", { pageId: created.id, markdown: text });
   const html = (await one<{ html: string }>("SELECT html FROM documents WHERE page_id=?", created.id))!.html;
   assert.ok(html.includes(`page=${db}&amp;row=${record}`) || html.includes(`page=${db}&row=${record}`), html);
   const again = await call(benWrite, "read_page", { pageId: created.id });
-  assert.ok(again.parts[0].includes(`&row=${record}`), again.parts[0]);
+  assert.equal(again.error, false);
+  assert.ok(again.parts[0].includes(`&row=${record}`));
   // The plain Markdown download, too.
   const { bytes } = await exportMarkdown(ben, { pageId: created.id, format: "markdown", includeSubpages: false });
   assert.ok(bytes.toString("utf8").includes(`#page=${db}&row=${record}`));
@@ -164,7 +159,9 @@ test("#921: set_view creates a board grouped by a select property and a calendar
   assert.equal((await views(db)).find((v) => v.id === board.view.id)!.filters.length, 0);
   // read_page and query_database list the views with their settings.
   const read = await call(benWrite, "read_page", { pageId: db });
-  const facts = JSON.parse(read.parts[1]) as { views: { id: string; type: string; groupBy?: string; dateProperty?: string }[] };
+  const facts = mcpJson(read, z.object({
+    views: z.array(z.object({ id: z.string(), type: z.string(), groupBy: z.string().optional(), dateProperty: z.string().optional() })),
+  }), 1);
   assert.equal(facts.views.find((v) => v.id === board.view.id)!.groupBy, select.name);
   assert.equal(facts.views.find((v) => v.id === cal.view.id)!.dateProperty, date.name);
   const queried = await ok(benWrite, "query_database", { databaseId: db });
@@ -291,11 +288,11 @@ test("#922: create_space and update_space with the rights of the space dialogs",
 
 test("#925: update_record replaces one section of the record's document and refuses stale changes", async () => {
   const db = await createPage(wid, teamSpace, ana.id, "Notizen", "database");
-  const { id: record } = (await command(ana, { action: "row.create", pageId: db, cells: { title: "Eintrag" } })) as { id: string };
+  const { id: record } = createdResult(await command(ana, { action: "row.create", pageId: db, cells: { title: "Eintrag" } }));
   await ok(benWrite, "update_record", { databaseId: db, recordId: record, document: "# Ziele\n\nAlt\n\n# Notizen\n\nErste\n\n# Notizen\n\nZweite" });
   const read = await ok(benWrite, "get_record", { databaseId: db, recordId: record });
   assert.deepEqual(read.headings.map((h: { text: string }) => h.text), ["Ziele", "Notizen", "Notizen"]);
-  assert.equal(typeof read.documentRevision, "string");
+  assert.equal(z.util.getParsedType(read.documentRevision), "string");
   const written = await ok(benWrite, "update_record", { databaseId: db, recordId: record, document: "Neu", section: "Ziele", revision: read.documentRevision });
   assert.notEqual(written.documentRevision, read.documentRevision);
   let html = (await one<{ html: string }>("SELECT html FROM row_documents WHERE row_id=?", record))!.html;
@@ -311,7 +308,7 @@ test("#925: update_record replaces one section of the record's document and refu
   await refused(benWrite, "update_record", { databaseId: db, recordId: record, document: "x", section: "Ziele", documentMode: "append" }, /section/);
   await refused(benWrite, "update_record", { databaseId: db, recordId: record, properties: {}, revision: "x" }, /document/);
   // A record that was never opened has a revision too, and it holds.
-  const { id: fresh } = (await command(ana, { action: "row.create", pageId: db, cells: { title: "Frisch" } })) as { id: string };
+  const { id: fresh } = createdResult(await command(ana, { action: "row.create", pageId: db, cells: { title: "Frisch" } }));
   const freshRead = await ok(benWrite, "get_record", { databaseId: db, recordId: fresh });
   await ok(benWrite, "update_record", { databaseId: db, recordId: fresh, document: "# A\n\nB", revision: freshRead.documentRevision });
   // Rights: viewers, read tokens, locked databases.

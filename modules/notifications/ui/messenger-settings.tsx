@@ -5,7 +5,7 @@
 // administrators – operations alerts. Tokens are written, never read back:
 // a stored one shows as "…abcd"; an empty field keeps it.
 import { displayTime } from "@/modules/shared/display-date";
-import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
 import { ArrowSquareOut, PaperPlaneTilt, Plus, Trash } from "@phosphor-icons/react";
 import {
   messengerErrorText,
@@ -18,13 +18,21 @@ import {
   type TelegramLink,
 } from "@/modules/notifications/messenger-services";
 import { useT } from "@/modules/i18n/ui/i18n";
-import { api } from "@/modules/ui/ui/ui";
+import { useInterval } from "@/modules/ui/ui/browser-effects";
+import { useLiveRef } from "@/modules/ui/ui/use-live-ref";
+import { api, friendlyError } from "@/modules/ui/ui/ui";
 import { Select } from "@/modules/ui/ui/select";
 import { SettingGroup, SettingRow } from "@/modules/settings-kit/ui/settings-ui";
 import { StatusBadge, Switch } from "@/modules/ui/ui/form-primitives";
 
 type Note = { tone: "ok" | "error" | "info"; text: string } | null;
 type Form = { service: MessengerService; mode: "bot" | "own" } | null;
+
+function deliveryError(code: string | null | undefined, t: ReturnType<typeof useT>) {
+  return code && /^(?:auth|notfound|private|unreachable|rate_limited|server|rejected)(?::[1-5]\d\d)?$/.test(code)
+    ? messengerErrorText(code, t)
+    : friendlyError(null);
+}
 
 export function MessengerSettings({ overview, onChange }: { overview: MessengerOverview; onChange: (next: MessengerOverview) => void }) {
   const t = useT();
@@ -35,36 +43,37 @@ export function MessengerSettings({ overview, onChange }: { overview: MessengerO
   const connected = new Set(overview.targets.map((target) => target.service));
   const addable = overview.services.filter((service) => !connected.has(service));
 
-  const act = async (key: string, body: Record<string, unknown>, done?: string) => {
-    setBusy(key);
-    note(key, null);
+  const change = useLiveRef(onChange);
+  const pending = useRef(false);
+  if (form && (!overview.services.includes(form.service) || (form.mode === "bot" && !overview.bot) ||
+    overview.targets.some((target) => target.service === form.service && target.blocked))) {
+    setForm(null);
+  }
+  const disabled = !!busy || !!form;
+  const act = async (key: string, body: { action: "enable" | "remove" | "test"; id: string } | { action: "settings"; preview: boolean } | { action: "settings"; ops: boolean }) => {
+    if (pending.current) return;
+    pending.current = true;
+    const testing = body.action === "test";
+    setBusy(testing ? `test-${key}` : key);
+    note(key, testing ? { tone: "info", text: t("Wird gesendet …", "Sending …") } : null);
     try {
-      const next = await api<MessengerOverview>("/api/messengers", body);
-      onChange(next);
-      if (done) note(key, { tone: "ok", text: done });
-      return true;
-    } catch (e) {
-      note(key, { tone: "error", text: (e as Error).message });
-      return false;
+      if (testing) {
+        const answer = await api<{ ok: boolean; error?: string; overview: MessengerOverview }>("/api/messengers", body);
+        change.current?.(answer.overview);
+        note(
+          key,
+          answer.ok
+            ? { tone: "ok", text: t("Testnachricht gesendet – sieh in der App nach.", "Test message sent – check the app.") }
+            : { tone: "error", text: deliveryError(answer.error, t) },
+        );
+      } else {
+        const next = await api<MessengerOverview>("/api/messengers", body);
+        change.current?.(next);
+      }
+    } catch {
+      note(key, { tone: "error", text: friendlyError(null) });
     } finally {
-      setBusy(null);
-    }
-  };
-  const test = async (target: MessengerTarget) => {
-    setBusy(`test-${target.id}`);
-    note(target.id, { tone: "info", text: t("Wird gesendet …", "Sending …") });
-    try {
-      const answer = await api<{ ok: boolean; error?: string; overview: MessengerOverview }>("/api/messengers", { action: "test", id: target.id });
-      onChange(answer.overview);
-      note(
-        target.id,
-        answer.ok
-          ? { tone: "ok", text: t("Testnachricht gesendet – sieh in der App nach.", "Test message sent – check the app.") }
-          : { tone: "error", text: messengerErrorText(answer.error, t) },
-      );
-    } catch (e) {
-      note(target.id, { tone: "error", text: (e as Error).message });
-    } finally {
+      pending.current = false;
       setBusy(null);
     }
   };
@@ -99,7 +108,7 @@ export function MessengerSettings({ overview, onChange }: { overview: MessengerO
                 target.lastError &&
                 target.enabled && (
                   <span className="messenger-note m-0 text-sm-plus" data-tone="error">
-                    {t("Zuletzt:", "Last time:")} {messengerErrorText(target.lastError, t)}
+                    {t("Zuletzt:", "Last time:")} {deliveryError(target.lastError, t)}
                   </span>
                 )
               )}
@@ -107,31 +116,31 @@ export function MessengerSettings({ overview, onChange }: { overview: MessengerO
           }
         >
           <div className="messenger-actions flex flex-wrap gap-fixed-8">
-            {!target.enabled && (
-              <button type="button" className="button compact" disabled={!!busy} onClick={() => void act(target.id, { action: "enable", id: target.id })}>
+            {!target.enabled && !target.blocked && (
+              <button type="button" className="button compact" disabled={disabled} onClick={() => act(target.id, { action: "enable", id: target.id })}>
                 {t("Wieder einschalten", "Switch on again")}
               </button>
             )}
             <button
               type="button"
               className="button compact"
-              disabled={!!busy || target.blocked}
+              disabled={disabled || target.blocked}
               aria-busy={busy === `test-${target.id}`}
-              onClick={() => void test(target)}
+              onClick={() => act(target.id, { action: "test", id: target.id })}
             >
               <PaperPlaneTilt size={15} aria-hidden /> {t("Testnachricht senden", "Send test message")}
             </button>
             {target.mode !== "bot" && !target.blocked && (
-              <button type="button" className="button compact" disabled={!!busy} onClick={() => setForm({ service: target.service, mode: "own" })}>
+              <button type="button" className="button compact" disabled={disabled} onClick={() => setForm({ service: target.service, mode: "own" })}>
                 {t("Ändern", "Change")}
               </button>
             )}
             <button
               type="button"
               className="button compact"
-              disabled={!!busy}
+              disabled={disabled}
               aria-label={t(`${messengerNames[target.service]} trennen`, `Disconnect ${messengerNames[target.service]}`)}
-              onClick={() => void act(target.id, { action: "remove", id: target.id })}
+              onClick={() => act(target.id, { action: "remove", id: target.id })}
             >
               <Trash size={15} aria-hidden /> {t("Trennen", "Disconnect")}
             </button>
@@ -147,6 +156,7 @@ export function MessengerSettings({ overview, onChange }: { overview: MessengerO
             {addable.map((service) => (
               <button
                 key={service}
+                disabled={disabled}
                 type="button"
                 className="button compact"
                 onClick={() => setForm({ service, mode: service === "telegram" && overview.bot ? "bot" : "own" })}
@@ -169,7 +179,12 @@ export function MessengerSettings({ overview, onChange }: { overview: MessengerO
             onChange(next);
             setForm(null);
           }}
-          onLinked={onChange}
+          onLinked={(next) => {
+            const target = next.targets.find((item) => item.service === "telegram" && item.mode === "bot");
+            if (target) note(target.id, { tone: "ok", text: t("Verbunden – Telegram bekommt ab jetzt deine Benachrichtigungen.", "Connected – Telegram now gets your notifications.") });
+            onChange(next);
+            setForm(null);
+          }}
         />
       )}
       {overview.targets.length > 0 && (
@@ -194,8 +209,8 @@ export function MessengerSettings({ overview, onChange }: { overview: MessengerO
             <Switch
               label={t("Text mitschicken", "Include the text")}
               checked={overview.preview}
-              disabled={busy === "preview"}
-              onChange={(on) => void act("preview", { action: "settings", preview: on })}
+              disabled={disabled}
+              onChange={(on) => act("preview", { action: "settings", preview: on })}
             />
           </SettingRow>
           {overview.admin && (
@@ -206,11 +221,12 @@ export function MessengerSettings({ overview, onChange }: { overview: MessengerO
                 "For administrators: failed backups, full storage, errors of background workers and many failed sign-ins – at most once a day per alert. Security incidents arrive as “Security incidents of the instance” (row above).",
               )}
             >
+              {notes.ops && <span role="alert">{notes.ops.text}</span>}
               <Switch
                 label={t("Betriebswarnungen", "Operations alerts")}
                 checked={overview.ops}
-                disabled={busy === "ops"}
-                onChange={(on) => void act("ops", { action: "settings", ops: on })}
+                disabled={disabled}
+                onChange={(on) => act("ops", { action: "settings", ops: on })}
               />
             </SettingRow>
           )}
@@ -225,8 +241,8 @@ function TargetState({ target }: { target: MessengerTarget }) {
   if (target.blocked) return <StatusBadge tone="off">{t("Von der Instanz ausgeschaltet", "Switched off by the instance")}</StatusBadge>;
   if (!target.enabled)
     return (
-      <StatusBadge tone="error" title={messengerErrorText(target.disabledReason, t)}>
-        {t("Ausgeschaltet", "Switched off")}: {messengerErrorText(target.disabledReason, t)}
+      <StatusBadge tone="error" title={deliveryError(target.disabledReason, t)}>
+        {t("Ausgeschaltet", "Switched off")}: {deliveryError(target.disabledReason, t)}
       </StatusBadge>
     );
   return <StatusBadge tone="ok">{t("Aktiv", "Active")}</StatusBadge>;
@@ -254,22 +270,28 @@ function ConnectForm({
   const t = useT();
   const [fields, setFields] = useState<Fields>({ auth: "none" });
   const [error, setError] = useState("");
+  const pending = useRef(false);
+  const done = useLiveRef(onDone);
   const [saving, setSaving] = useState(false);
   const set = (key: string) => (e: { target: { value: string } }) => setFields((current) => ({ ...current, [key]: e.target.value }));
   const name = messengerNames[form.service];
   const kept = !existing?.hasSecret ? "" : existing.secretHint ? t(`leer lassen: bleibt ${existing.secretHint}`, `leave empty: keeps ${existing.secretHint}`) : t("leer lassen: bleibt gesetzt", "leave empty: keeps the stored one");
   const submit = async (e: FormEvent) => {
     e.preventDefault();
+    if (pending.current) return;
+    pending.current = true;
     setSaving(true);
     setError("");
     try {
-      const body: Record<string, unknown> = { action: "connect", service: form.service };
+      const body: Fields = {};
       for (const [key, value] of Object.entries(fields)) if (value.trim() || key === "password") body[key] = key === "password" ? value : value.trim();
       if (!body.password) delete body.password;
-      onDone(await api<MessengerOverview>("/api/messengers", body));
-    } catch (err) {
-      setError((err as Error).message);
+      const next = await api<MessengerOverview>("/api/messengers", { ...body, action: "connect", service: form.service });
+      done.current?.(next);
+    } catch {
+      setError(friendlyError(null));
     } finally {
+      pending.current = false;
       setSaving(false);
     }
   };
@@ -281,7 +303,7 @@ function ConnectForm({
       </div>
     );
   return (
-    <form method="post" action="/api/auth/no-script" className="messenger-form display-grid gap-fixed-12 pt-fixed-14 px-fixed-22 pb-fixed-18 border-t border-t-border" onSubmit={(e) => void submit(e)} aria-label={t(`${name} verbinden`, `Connect ${name}`)}>
+    <form method="post" action="/api/auth/no-script" className="messenger-form display-grid gap-fixed-12 pt-fixed-14 px-fixed-22 pb-fixed-18 border-t border-t-border" inert={saving} onSubmit={submit} aria-label={t(`${name} verbinden`, `Connect ${name}`)}>
       {form.service === "telegram" && overview.bot && <TelegramModes mode="own" bot={overview.bot.username} onMode={onMode} />}
       {form.service === "telegram" && (
         <>
@@ -418,42 +440,45 @@ function TelegramBotLink({ onLinked, onCancel }: { onLinked: (next: MessengerOve
   const [link, setLink] = useState<TelegramLink | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  const [linked, setLinked] = useState(false);
-  const linkedRef = useRef(onLinked);
-  linkedRef.current = onLinked;
-  const create = useCallback(async () => {
+  const linkedRef = useLiveRef(onLinked);
+  const creating = useRef(false);
+  const polling = useRef<TelegramLink | null>(null);
+  const current = useLiveRef(link);
+  const create = async () => {
+    if (creating.current) return;
+    creating.current = true;
     setBusy(true);
     setError("");
     try {
       setLink(await api<TelegramLink>("/api/messengers", { action: "link" }));
-    } catch (e) {
-      setError((e as Error).message);
+    } catch {
+      setError(friendlyError(null));
     } finally {
+      creating.current = false;
       setBusy(false);
     }
-  }, []);
-  useEffect(() => {
-    if (!link || linked) return;
-    const timer = setInterval(async () => {
-      if (Date.now() > link.expires) return clearInterval(timer);
-      try {
-        const next = await api<MessengerOverview>("/api/messengers");
-        // The form is only offered while no chat is bound to the bot.
-        if (next.targets.some((target) => target.service === "telegram" && target.mode === "bot")) {
-          setLinked(true);
-          clearInterval(timer);
-          linkedRef.current(next);
-        }
-      } catch {}
-    }, 3000);
-    return () => clearInterval(timer);
-  }, [link, linked]);
-  if (linked)
-    return (
-      <p className="messenger-note m-0 text-sm-plus" data-tone="ok" role="status">
-        {t("Verbunden – Telegram bekommt ab jetzt deine Benachrichtigungen.", "Connected – Telegram now gets your notifications.")}
-      </p>
-    );
+  };
+  useInterval(async () => {
+    if (!link || polling.current === link || creating.current) return;
+    if (Date.now() > link.expires) {
+      setLink(null);
+      return;
+    }
+    polling.current = link;
+    try {
+      const next = await api<MessengerOverview>("/api/messengers");
+      if (current.current !== link || creating.current) return;
+      setError("");
+      // The form is only offered while no chat is bound to the bot.
+      if (next.targets.some((target) => target.service === "telegram" && target.mode === "bot")) {
+        linkedRef.current?.(next);
+      }
+    } catch {
+      if (current.current === link && !creating.current) setError(friendlyError(null));
+    } finally {
+      if (polling.current === link) polling.current = null;
+    }
+  }, link && !busy ? 3000 : null);
   return (
     <>
       <p className="messenger-note m-0 text-sm-plus">
@@ -484,7 +509,7 @@ function TelegramBotLink({ onLinked, onCancel }: { onLinked: (next: MessengerOve
         </p>
       )}
       <div className="messenger-actions flex flex-wrap gap-fixed-8">
-        <button type="button" className="button" disabled={busy} aria-busy={busy} onClick={() => void create()}>
+        <button type="button" className="button" disabled={busy} aria-busy={busy} onClick={create}>
           {link ? t("Neuen Link erzeugen", "Create a new link") : t("Verbindungslink erzeugen", "Create a connection link")}
         </button>
         <button type="button" className="button" onClick={onCancel}>

@@ -1,10 +1,13 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import type { WhiteboardItem } from "../modules/whiteboards/whiteboard-model";
+import { z } from "zod";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import * as Y from "yjs";
 import type { Identity } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(
   join(tmpdir(), "flowplan-whiteboard-"),
 );
@@ -39,28 +42,33 @@ const owner = await user("owner"),
   boot = await bootstrap(owner, wid);
 await run("INSERT INTO members VALUES(?,?,?)", wid, reader.id, "viewer");
 const b64 = (u: Uint8Array) => Buffer.from(u).toString("base64");
-const fails = async (fn: () => unknown, status: number) =>
+const fails = async <Result>(fn: () => Promise<Result>, status: number) =>
   assert.rejects(async () => fn(), (e: any) => e.status === status);
 const create = async (title: string, kind = "whiteboard") =>
-  (
-    (await command(owner, {
+  createdResult(
+    await command(owner, {
       action: "page.create",
       workspaceId: wid,
       spaceId: boot.spaces[0].id,
       title,
       kind,
-    })) as { id: string }
+    }),
   ).id;
+const syncResponse = z.object({ state: z.string(), presence: z.array(z.object({ name: z.string() })) });
+function checkSync(result: Awaited<ReturnType<typeof command>>): asserts result is z.infer<typeof syncResponse> {
+  syncResponse.parse(result);
+}
 // A client adds items to its own copy and sends the difference.
 async function client(pageId: string, who = owner) {
-  const data = (await pageData(who, pageId)) as any;
+  const { whiteboard } = await pageData(who, pageId);
+  if (!whiteboard) throw new Error("Expected whiteboard data");
   const doc = new Y.Doc();
-  Y.applyUpdate(doc, Buffer.from(data.whiteboard.state, "base64"));
+  Y.applyUpdate(doc, Buffer.from(whiteboard.state, "base64"));
   let vector = Y.encodeStateVector(doc);
   return {
     doc,
-    generation: data.whiteboard.generation as string,
-    add(item: Record<string, unknown>) {
+    generation: whiteboard.generation,
+    add(item: Omit<WhiteboardItem, "id">) {
       const map = new Y.Map<unknown>();
       for (const [k, v] of Object.entries(item)) map.set(k, v);
       const key = crypto.randomUUID();
@@ -70,13 +78,14 @@ async function client(pageId: string, who = owner) {
     async sync(cursor?: { x: number; y: number }) {
       const update = Y.encodeStateAsUpdate(doc, vector);
       vector = Y.encodeStateVector(doc);
-      const result = (await command(who, {
+      const result = await command(who, {
         action: "whiteboard.sync",
         pageId,
         generation: this.generation,
         update: b64(update),
-        ...(cursor ? { cursor } : {}),
-      })) as { state: string; presence: { name: string }[] };
+        ...(!!cursor && { cursor }),
+      });
+      checkSync(result);
       Y.applyUpdate(doc, Buffer.from(result.state, "base64"));
       return result;
     },
@@ -143,11 +152,7 @@ test("whiteboards are copied, archived and restored with their items", async () 
   });
   await c.sync();
   // Page copies keep the board.
-  const copy = (
-    (await command(owner, { action: "page.duplicate", pageId: board })) as {
-      id: string;
-    }
-  ).id;
+  const copy = createdResult(await command(owner, { action: "page.duplicate", pageId: board })).id;
   const copied = await whiteboardSnapshotItems(
     await one<any>("SELECT * FROM pages WHERE id=?", copy),
   );
@@ -169,7 +174,9 @@ test("whiteboards are copied, archived and restored with their items", async () 
     imported.pageIds[doc],
   );
   // A saved version brings the old state back under a new generation.
-  const before = ((await pageData(owner, board)) as any).whiteboard.generation;
+  const original = await pageData(owner, board);
+  if (!original.whiteboard) throw new Error("Expected original whiteboard");
+  const before = original.whiteboard.generation;
   await run("DELETE FROM snapshots WHERE page_id=?", board);
   c.add({ type: "sticky", x: 0, y: 500, w: 200, h: 200, z: 3, text: "Später" });
   await c.sync();
@@ -182,7 +189,8 @@ test("whiteboards are copied, archived and restored with their items", async () 
     pageId: board,
     snapshotId: snapshot.id,
   });
-  const after = (await pageData(owner, board)) as any;
+  const after = await pageData(owner, board);
+  if (!after.whiteboard) throw new Error("Expected restored whiteboard");
   assert.notEqual(after.whiteboard.generation, before);
   assert.ok(
     !(await whiteboardSnapshotItems(after.page)).some((i) => i.text === "Später"),

@@ -24,20 +24,22 @@
 // (`onPlaceholder`), `handle` inserts the one picked; typing a whole
 // "{{…}}" makes a placeholder as well. Clicking a chip or a formula turns
 // it back into text to change it.
-import { useEffect, useMemo, useRef, useState, type MutableRefObject } from "react";
+import type { CommandRunner } from "@/modules/platform/command-runner";
+import { useLiveRef } from "@/modules/ui/ui/use-live-ref";
+import { useLayoutSync } from "@/modules/ui/ui/effects";
+import { reportDatabaseError } from "./database-action";
+import { useEffectEvent, useImperativeHandle, useMemo, useRef, useState, type MutableRefObject } from "react";
 import { useEditor, EditorContent, type Editor } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
-import { Extension, Mark, Node, type JSONContent } from "@tiptap/core";
+import { Extension, Mark, Node, type JSONContent, InputRule } from "@tiptap/core";
 import { Slice } from "@tiptap/pm/model";
 import { TextSelection } from "@tiptap/pm/state";
 import { Code, LinkSimple, MathOperations, Palette, TextB, TextItalic, TextStrikethrough, TextUnderline } from "@phosphor-icons/react";
-import { InputRule } from "@tiptap/core";
 import type { Node as PMNode } from "@tiptap/pm/model";
 import { NOTIFY_TEXT, parseNotify, runsTemplate, templateRuns } from "@/modules/notifications/notify-text";
-import { escapeInline, MAX_INLINE_MATH } from "@/modules/shared/inline-markdown";
+import { escapeInline, MAX_INLINE_MATH, htmlRuns, mergeRuns, parseInline, safeHref, serializeInline, type HtmlNode, type InlineOptions, type InlineRun } from "@/modules/shared/inline-markdown";
 import { renderMathInto } from "@/modules/ui/math-render-lazy";
 import { formatCombo, isMacPlatform, shortcutLetter } from "@/modules/ui/keymap";
-import { htmlRuns, mergeRuns, parseInline, safeHref, serializeInline, type HtmlNode, type InlineOptions, type InlineRun } from "@/modules/shared/inline-markdown";
 import { isTextColorId, textColorList, type TextColorId } from "@/modules/shared/text-colors";
 import { useT } from "@/modules/i18n/ui/i18n";
 
@@ -54,7 +56,7 @@ const InlineColor = Mark.create({
     {
       tag: "span[class]",
       getAttrs: (element) => {
-        const color = /(?:^|\s)text-color-([a-z]+)/.exec((element as HTMLElement).className)?.[1];
+        const color = /(?:^|\s)text-color-([a-z]+)/.exec(element.className)?.[1];
         return isTextColorId(color) ? { color } : false;
       },
     },
@@ -76,7 +78,7 @@ const InlineMention = Node.create({
   parseHTML: () => [
     {
       tag: "span[data-mention]",
-      getAttrs: (el) => ({ userId: (el as HTMLElement).getAttribute("data-mention"), label: ((el as HTMLElement).textContent || "").replace(/^@/, "") }),
+      getAttrs: (el) => ({ userId: el.getAttribute("data-mention"), label: (el.textContent || "").replace(/^@/, "") }),
     },
   ],
   renderHTML: ({ node }) => ["span", { "data-mention": node.attrs.userId || "", class: "mention" }, `@${node.attrs.label}`],
@@ -92,7 +94,7 @@ const InlineMath = Node.create({
   addAttributes() {
     return { expression: { default: "" } };
   },
-  parseHTML: () => [{ tag: "span[data-math]", getAttrs: (el) => ({ expression: (el as HTMLElement).getAttribute("data-math") || "" }) }],
+  parseHTML: () => [{ tag: "span[data-math]", getAttrs: (el) => ({ expression: el.getAttribute("data-math") || "" }) }],
   renderHTML: ({ node }) => ["span", { "data-math": node.attrs.expression, class: "math-inline" }, node.attrs.expression],
   renderText: ({ node }) => `$${node.attrs.expression}$`,
   addNodeView() {
@@ -146,7 +148,7 @@ const InlinePlaceholder = Node.create({
   addAttributes() {
     return { raw: { default: "" } };
   },
-  parseHTML: () => [{ tag: "span[data-placeholder-raw]", getAttrs: (el) => ({ raw: (el as HTMLElement).getAttribute("data-placeholder-raw") || "" }) }],
+  parseHTML: () => [{ tag: "span[data-placeholder-raw]", getAttrs: (el) => ({ raw: el.getAttribute("data-placeholder-raw") || "" }) }],
   renderHTML({ node }) {
     return ["span", { "data-placeholder-raw": node.attrs.raw, class: "wf-chip rich-text-placeholder" }, this.options.label(String(node.attrs.raw || ""))];
   },
@@ -195,7 +197,7 @@ export function runsToContent(runs: InlineRun[], raws: string[] = []): JSONConte
       run.href && { type: "link", attrs: { href: run.href } },
       run.underline && { type: "underline" },
       run.color && { type: "inlineColor", attrs: { color: run.color } },
-    ].filter(Boolean) as JSONContent["marks"];
+    ].filter((mark) => !!mark);
     const atomMarks = marks?.filter((m) => m?.type !== "code" && m?.type !== "link");
     const withMarks = atomMarks?.length ? { marks: atomMarks } : {};
     if (run.mention) {
@@ -207,12 +209,12 @@ export function runsToContent(runs: InlineRun[], raws: string[] = []): JSONConte
       continue;
     }
     if (run.slot !== undefined) {
-      content.push({ type: "placeholder", attrs: { raw: raws[run.slot] || "" }, ...(marks?.length ? { marks } : {}) });
+      content.push({ type: "placeholder", attrs: { raw: raws[run.slot] || "" }, ...(!!marks?.length && { marks }) });
       continue;
     }
     run.text.split("\n").forEach((part, i) => {
       if (i > 0) content.push({ type: "hardBreak" });
-      if (part) content.push({ type: "text", text: part, ...(marks?.length ? { marks } : {}) });
+      if (part) content.push({ type: "text", text: part, ...(!!marks?.length && { marks }) });
     });
   }
   return { type: "doc", content: [{ type: "paragraph", content }] };
@@ -254,18 +256,19 @@ export function contentToRuns(doc: JSONContent, raws: string[] = []): InlineRun[
   return mergeRuns(runs);
 }
 
+const isElement = (node: ChildNode): node is Element => node.nodeType === 1;
+
 export function domToHtmlNodes(nodes: NodeListOf<ChildNode> | ChildNode[]): HtmlNode[] {
   const out: HtmlNode[] = [];
   for (const node of Array.from(nodes)) {
     if (node.nodeType === 3) out.push({ type: "text", text: node.textContent || "" });
-    else if (node.nodeType === 1) {
-      const el = node as Element;
+    else if (isElement(node)) {
       const attrs: Record<string, string> = {};
       for (const name of ["href", "style", "class"]) {
-        const value = el.getAttribute(name);
+        const value = node.getAttribute(name);
         if (value !== null) attrs[name] = value;
       }
-      out.push({ type: "element", name: el.tagName.toLowerCase(), attrs, children: domToHtmlNodes(el.childNodes) });
+      out.push({ type: "element", name: node.tagName.toLowerCase(), attrs, children: domToHtmlNodes(node.childNodes) });
     }
   }
   return out;
@@ -311,7 +314,7 @@ export default function RichTextEditor({
   describedBy,
 }: {
   value: string;
-  onChange: (markdown: string) => void | Promise<unknown>;
+  onChange: (markdown: string) => void | ReturnType<CommandRunner>;
   commit?: "blur" | "change";
   // Enter makes a line break (the record) instead of ending the edit.
   multiline?: boolean;
@@ -336,12 +339,11 @@ export default function RichTextEditor({
   describedBy?: string;
 }) {
   const t = useT();
-  const mac = typeof navigator !== "undefined" && isMacPlatform();
+  const mac = globalThis.navigator !== undefined && isMacPlatform();
   const key = (combo: string) => formatCombo(combo, mac);
   const wrap = useRef<HTMLDivElement>(null);
   const saved = useRef(value);
   const live = useRef({ onChange, onCancel, commit, multiline });
-  live.current = { onChange, onCancel, commit, multiline };
   const [bar, setBar] = useState<{ x: number; y: number } | null>(null);
   const [link, setLink] = useState<string | null>(null);
   const [linkError, setLinkError] = useState(false);
@@ -350,7 +352,7 @@ export default function RichTextEditor({
   const [mention, setMention] = useState<{ from: number; to: number; query: string } | null>(null);
   const [choice, setChoice] = useState(0);
   const listId = useMemo(() => `rich-mentions-${Math.random().toString(36).slice(2, 9)}`, []);
-  const colorNames: Record<TextColorId, string> = {
+  const colorNames = {
     gray: t("Grau", "Grey"),
     brown: t("Braun", "Brown"),
     orange: t("Orange", "Orange"),
@@ -360,29 +362,32 @@ export default function RichTextEditor({
     purple: t("Lila", "Purple"),
     pink: t("Pink", "Pink"),
     red: t("Rot", "Red"),
-  };
+  } satisfies Record<TextColorId, string>;
   const form = formats === "form";
   const notify = formats === "notify";
   const dialect: InlineOptions = notify ? NOTIFY_TEXT : { spans: form };
   // The placeholders as written, by slot (a link's address refers to them).
-  const raws = useRef<string[]>([]);
   const parse = (markdown: string) => {
-    if (!notify) return runsToContent(parseInline(markdown, dialect));
-    if (!slots) return runsToContent(parseNotify(markdown));
+    if (!notify) return { content: runsToContent(parseInline(markdown, dialect)), raws: [] };
+    if (!slots) return { content: runsToContent(parseNotify(markdown)), raws: [] };
     const parsed = templateRuns(markdown);
-    raws.current = parsed.raws;
-    return runsToContent(parsed.runs, parsed.raws);
+    return { content: runsToContent(parsed.runs, parsed.raws), raws: parsed.raws };
   };
+  const [initial] = useState(() => parse(value));
+  const raws = useRef<string[]>(initial.raws);
+  const editorRef = useRef<Editor | null>(null);
   const linkInput = useRef<HTMLInputElement>(null);
-  const people = useRef(members);
-  people.current = members;
+  const people = useLiveRef(members);
   const shownPeople = mention
     ? members
         .filter((m) => `${m.name} ${m.email || ""}`.toLowerCase().includes(mention.query.toLowerCase()))
         .slice(0, 8)
     : [];
-  const picker = useRef({ mention, choice, shownPeople, onPlaceholder });
-  picker.current = { mention, choice, shownPeople, onPlaceholder };
+  const picker = useLiveRef({ mention, choice, shownPeople, onPlaceholder });
+  const registerField = (element: HTMLDivElement | null) => {
+    wrap.current = element;
+    if (element) live.current = { onChange, onCancel, commit, multiline };
+  };
 
   const markdownOf = (editor: Editor) => {
     if (!notify) return serializeInline(contentToRuns(editor.getJSON()));
@@ -396,15 +401,15 @@ export default function RichTextEditor({
     if (!notify) return;
     const { $from, empty } = editor.state.selection;
     const before = empty ? $from.parent.textBetween(0, $from.parentOffset, "\n", "\uFFFC") : "";
-    const at = members.length || people.current.length ? /(?:^|[\s(\[„“"'«])@([\p{L}\p{N} ._-]{0,40})$/u.exec(before) : null;
+    const at = members.length || people.current?.length ? /(?:^|[\s([„“"'«])@([\p{L}\p{N} ._-]{0,40})$/u.exec(before) : null;
     if (at) {
       setMention((m) => (m && m.query === at[1] ? m : { from: $from.pos - at[1].length - 1, to: $from.pos, query: at[1] }));
-      setChoice((c) => (picker.current.mention?.query === at[1] ? c : 0));
+      setChoice((c) => (picker.current?.mention?.query === at[1] ? c : 0));
     } else setMention(null);
-    if (typed && slots && before.endsWith("{{") && !before.endsWith("\\{{")) picker.current.onPlaceholder?.();
+    if (typed && slots && before.endsWith("{{") && !before.endsWith("\\{{")) picker.current?.onPlaceholder?.();
   };
   const pickPerson = (editor: Editor, person: MentionPerson) => {
-    const range = picker.current.mention;
+    const range = picker.current?.mention;
     if (!range) return;
     editor
       .chain()
@@ -419,11 +424,23 @@ export default function RichTextEditor({
   // Saves a change. `end`: the edit ends (Enter in a table cell) – without
   // a change the cell closes as with Escape; a blur alone leaves it open,
   // as the other cell inputs do.
+  const revision = useRef(0);
+  const save = async (markdown: string) => {
+    const request = ++revision.current;
+    const previous = saved.current;
+    saved.current = markdown;
+    try {
+      const result = await live.current.onChange(markdown);
+      if (result !== null && result !== false) return;
+    } catch (error) {
+      reportDatabaseError(error);
+    }
+    if (request === revision.current && saved.current === markdown) saved.current = previous;
+  };
   const finish = (editor: Editor, end: boolean) => {
     const markdown = markdownOf(editor);
     if (markdown !== saved.current) {
-      saved.current = markdown;
-      void live.current.onChange(markdown);
+      save(markdown).catch(reportDatabaseError);
     } else if (end) live.current.onCancel?.();
     if (end) editor.commands.blur();
   };
@@ -457,12 +474,11 @@ export default function RichTextEditor({
   // editor set its props again, which writes its selection back into the
   // page while the browser still moves it (Shift+arrows got lost).
   // Everything they use is a ref or a state setter.
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  const options = useMemo<Parameters<typeof useEditor>[0]>(() => ({
+  const [options] = useState<Parameters<typeof useEditor>[0]>(() => ({
     immediatelyRender: false,
     editable: !disabled,
     autofocus: autoFocus ? "end" : false,
-    content: parse(value),
+    content: initial.content,
     extensions: [
       SingleParagraph,
       StarterKit.configure({
@@ -502,7 +518,9 @@ export default function RichTextEditor({
               return true;
             },
             Escape: () => {
-              this.editor.commands.setContent(parse(saved.current));
+              const restored = parse(saved.current);
+              raws.current = restored.raws;
+              this.editor.commands.setContent(restored.content);
               live.current.onCancel?.();
               this.editor.commands.blur();
               return true;
@@ -517,9 +535,9 @@ export default function RichTextEditor({
         role: "textbox",
         "aria-multiline": "true",
         "aria-label": label,
-        ...(placeholder ? { "data-placeholder": placeholder } : {}),
-        ...(describedBy ? { "aria-describedby": describedBy } : {}),
-        ...(notify && members.length ? { "aria-autocomplete": "list", "aria-haspopup": "listbox" } : {}),
+        ...(!!placeholder && { "data-placeholder": placeholder }),
+        ...(!!describedBy && { "aria-describedby": describedBy }),
+        ...(notify && !!members.length && { "aria-autocomplete": "list", "aria-haspopup": "listbox" }),
       },
       // A chip or a formula turns back into its text to change it.
       handleClickOn: (view, pos, node) => {
@@ -547,7 +565,7 @@ export default function RichTextEditor({
       handleKeyDown: (_view, event) => {
         // The list of members: arrows, Enter or Tab, Escape.
         const open = picker.current;
-        if (open.mention && !event.isComposing && ["ArrowDown", "ArrowUp", "Enter", "Tab", "Escape"].includes(event.key)) {
+        if (open?.mention && !event.isComposing && ["ArrowDown", "ArrowUp", "Enter", "Tab", "Escape"].includes(event.key)) {
           const current = editorRef.current;
           if (event.key === "Escape") {
             setMention(null);
@@ -574,8 +592,7 @@ export default function RichTextEditor({
       if (live.current.commit === "change") {
         const markdown = markdownOf(editor);
         if (markdown !== saved.current) {
-          saved.current = markdown;
-          void live.current.onChange(markdown);
+          save(markdown).catch(reportDatabaseError);
         }
       }
     },
@@ -594,51 +611,53 @@ export default function RichTextEditor({
       setMention(null);
       finish(editor, false);
     },
-  }), []);
+  }));
   const editor = useEditor(options, []);
-  const editorRef = useRef<Editor | null>(null);
-  editorRef.current = editor;
 
   // A new value from outside (another person, a refresh) while not editing.
-  useEffect(() => {
+  const readContent = useEffectEvent(parse);
+  useLayoutSync(() => {
     if (!editor || editor.isFocused || value === saved.current) return;
+    revision.current++;
     saved.current = value;
-    editor.commands.setContent(parse(value));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    const next = readContent(value);
+    raws.current = next.raws;
+    editor.commands.setContent(next.content);
   }, [editor, value]);
-  useEffect(() => {
+  useLayoutSync(() => {
+    editorRef.current = editor;
     editor?.setEditable(!disabled);
-  }, [editor, disabled]);
+  }, [disabled, editor]);
   // The list of members for assistive technology.
-  useEffect(() => {
+  const activePerson = shownPeople[choice];
+  useLayoutSync(() => {
     const dom = editor?.view?.dom;
-    if (!dom || !notify) return;
+    if (!dom || !notify || !wrap.current) return;
     dom.setAttribute("aria-expanded", mention ? "true" : "false");
     if (mention) dom.setAttribute("aria-controls", listId);
     else dom.removeAttribute("aria-controls");
-    if (mention && shownPeople[choice]) dom.setAttribute("aria-activedescendant", `${listId}-${choice}`);
+    if (mention && activePerson) dom.setAttribute("aria-activedescendant", `${listId}-${choice}`);
     else dom.removeAttribute("aria-activedescendant");
-  });
-  if (handle)
-    handle.current = {
-      insertPlaceholder: (raw) => {
-        if (!editor) return;
-        const { from, to } = editor.state.selection;
-        const before = editor.state.doc.textBetween(Math.max(0, from - 2), from, "\n", "\uFFFC");
-        editor
-          .chain()
-          .focus()
-          .insertContentAt({ from: before === "{{" ? from - 2 : from, to }, [{ type: "placeholder", attrs: { raw } }])
-          .run();
-      },
-      insertText: (text) => {
-        if (!editor) return;
-        const { from } = editor.state.selection;
-        const before = editor.state.doc.textBetween(Math.max(0, from - 1), from, "\n", "\uFFFC");
-        editor.chain().focus().insertContent(`${text.startsWith("@") && before && !/\s/.test(before) ? " " : ""}${text}`).run();
-      },
-      focus: () => editor?.commands.focus(),
-    };
+  }, [editor, notify, mention, listId, activePerson, choice]);
+  useImperativeHandle(handle, () => ({
+    insertPlaceholder: (raw) => {
+      if (!editor) return;
+      const { from, to } = editor.state.selection;
+      const before = editor.state.doc.textBetween(Math.max(0, from - 2), from, "\n", "\uFFFC");
+      editor
+        .chain()
+        .focus()
+        .insertContentAt({ from: before === "{{" ? from - 2 : from, to }, [{ type: "placeholder", attrs: { raw } }])
+        .run();
+    },
+    insertText: (text) => {
+      if (!editor) return;
+      const { from } = editor.state.selection;
+      const before = editor.state.doc.textBetween(Math.max(0, from - 1), from, "\n", "\uFFFC");
+      editor.chain().focus().insertContent(`${text.startsWith("@") && before && !/\s/.test(before) ? " " : ""}${text}`).run();
+    },
+    focus: () => editor?.commands.focus(),
+  }), [editor]);
 
   const applyLink = () => {
     if (!editor) return;
@@ -680,7 +699,7 @@ export default function RichTextEditor({
   );
 
   return (
-    <div className="rich-text-field relative min-w-[0] w-full" ref={wrap}>
+    <div className="rich-text-field relative min-w-[0] w-full" ref={registerField}>
       <EditorContent editor={editor} />
       {editor && !disabled && (bar || link !== null) && (
         <div
@@ -689,7 +708,7 @@ export default function RichTextEditor({
           aria-label={t("Formatieren", "Format")}
           style={bar ? { left: bar.x, top: bar.y } : undefined}
           onMouseDown={(e) => {
-            if (!(e.target as HTMLElement).closest("input")) e.preventDefault();
+            if (!(e.target instanceof Element) || !e.target.closest("input")) e.preventDefault();
           }}
         >
           {link === null && colors ? (
@@ -732,7 +751,17 @@ export default function RichTextEditor({
               {(form || notify) && mark("underline", `${t("Unterstrichen", "Underline")} (${key("Mod+U")})`, <TextUnderline size={16} />, () => editor.chain().focus().toggleUnderline().run())}
               {mark("strike", `${t("Durchgestrichen", "Strikethrough")} (${key("Mod+Shift+X")})`, <TextStrikethrough size={16} />, () => editor.chain().focus().toggleStrike().run())}
               {mark("code", `Code (${key("Mod+E")})`, <Code size={16} />, () => editor.chain().focus().toggleCode().run())}
-              {mark("link", `Link (${key("Mod+K")})`, <LinkSimple size={16} />, () => openLink(editor))}
+              <button
+                type="button"
+                aria-pressed={editor.isActive("link")}
+                aria-label={`Link (${key("Mod+K")})`}
+                title={`Link (${key("Mod+K")})`}
+                className={editor.isActive("link") ? "active" : ""}
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => openLink(editor)}
+              >
+                <LinkSimple size={16} />
+              </button>
               {form && mark("inlineColor", t("Textfarbe", "Text colour"), <Palette size={16} />, () => setColors(true))}
               {notify &&
                 mark("mathInline", t("Als Formel", "As a formula"), <MathOperations size={16} />, () => {
@@ -779,7 +808,7 @@ export default function RichTextEditor({
                 {t("Übernehmen", "Apply")}
               </button>
               {linkError && (
-                <span className="rich-text-link-error basis-full text-[#bd4e56] [font-size:var(--text-sm)]" role="alert">
+                <span className="rich-text-link-error basis-full text-link-error [font-size:var(--text-sm)]" role="alert">
                   {t("Nur http-, https- und mailto-Links.", "Only http, https and mailto links.")}
                 </span>
               )}
@@ -788,7 +817,7 @@ export default function RichTextEditor({
         </div>
       )}
       {editor && mention && (
-        <div className="rich-text-mentions absolute z-30 left-[0] top-[calc(100%_+_theme(--spacing-fixed-4))] [display:grid] gap-fixed-2 min-w-fixed-220 max-w-[min(theme(--spacing-fixed-360),_100%)] max-h-fixed-240 overflow-y-auto p-fixed-5 [background:var(--bg)] [box-shadow:var(--shadow)]" role="listbox" id={listId} aria-label={t("Mitglieder", "Members")}>
+        <div className="rich-text-mentions absolute z-30 left-[0] top-[calc(100%+theme(--spacing-fixed-4))] display-grid gap-fixed-2 min-w-fixed-220 max-w-[min(theme(--spacing-fixed-360),100%)] max-h-fixed-240 overflow-y-auto p-fixed-5 [background:var(--bg)] shadow-raised" role="listbox" id={listId} aria-label={t("Mitglieder", "Members")}>
           {shownPeople.map((person, i) => (
             <button
               type="button"

@@ -3,8 +3,9 @@ import { keepInstanceAi } from "./instance-ai";
 import { DatabaseSync } from "node:sqlite";
 import { randomUUID, randomBytes, createHash } from "node:crypto";
 import { createServer, type Server } from "node:http";
-import type { AddressInfo } from "node:net";
 import { join } from "node:path";
+import { createdResult } from "../helpers/created-result";
+import { tcpAddress } from "../helpers/tcp-address";
 
 keepInstanceAi();
 
@@ -35,7 +36,7 @@ async function startMock(): Promise<Mock> {
     });
   });
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", () => resolve()));
-  mock.base = `http://127.0.0.1:${(server.address() as AddressInfo).port}/v1`;
+  mock.base = `http://127.0.0.1:${tcpAddress(server.address()).port}/v1`;
   mock.close = () => new Promise((resolve) => server.close(() => resolve()));
   return mock;
 }
@@ -67,7 +68,7 @@ test("quick capture: improve text with AI – preview, use or keep the original,
   const boot = await (await demo.request.get("/api/bootstrap")).json();
   const { context, page } = await person(browser, boot.workspace.id, mobile);
   page.on("pageerror", (e) => errors.push(e.message));
-  const command = async (data: Record<string, unknown>) => {
+  const command = async <Input extends { action: string }>(data: Input) => {
     const response = await page.request.post("/api/command", { headers: { origin }, data });
     expect(response.ok(), await response.text()).toBe(true);
     return response.json();
@@ -75,7 +76,7 @@ test("quick capture: improve text with AI – preview, use or keep the original,
   const mock = await startMock();
   try {
     const tag = Date.now();
-    const inbox = (await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title: `Eingang ${tag}`, kind: "database" })).id as string;
+    const inbox = createdResult(await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title: `Eingang ${tag}`, kind: "database" })).id;
     await command({ action: "capture.target", workspaceId: boot.workspace.id, pageId: inbox });
     const rows = () => {
       const db = new DatabaseSync(join(process.env.FLOWPLAN_DATA_DIR!, "flowplan.sqlite"));

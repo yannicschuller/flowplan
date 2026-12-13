@@ -25,13 +25,15 @@ import { HttpError } from "@/modules/platform/http-error";
 import { ct } from "@/modules/platform/content-locale";
 import { requireRow } from "@/modules/record-access/require-row";
 import { doneRule, dueField } from "@/modules/database-model/database-settings-schema";
-import { isClosedStatus, TASK_STATUSES, type TaskStatus } from "@/modules/document-model/task-status";
+import { isClosedStatus, TASK_STATUSES } from "@/modules/document-model/task-status";
 import { TASK_TEXT_MAX } from "@/modules/tasks/task-text-max";
 import { ISO_DAY } from "@/modules/shared/due-range";
+import type { DoneDueSettings } from "@/modules/shared/done-rule";
 import type { CommandRunner } from "@/modules/platform/command-runner";
-import type { Field, Identity } from "@/modules/shared/types";
+import type { Field, Identity, Row } from "@/modules/shared/types";
 import { mayHear } from "@/modules/document-model/comment-recipients";
 import { ASSIGN_MAX, recordAssignment } from "@/modules/tasks/my-task-assign";
+import type { RemovedTask } from "@/modules/tasks/doc-task-remove";
 import { NOT_READABLE_MESSAGE } from "@/modules/tasks/doc-tasks";
 import { isMultiPerson, ONE_PERSON_MESSAGE, personCell, personIds } from "@/modules/database-model/person-values";
 
@@ -69,12 +71,17 @@ export const tasksBatchInput = z.object({
 });
 type Item = z.infer<typeof item>;
 
+const taskStatus = z.enum(TASK_STATUSES);
+const deletedTask = z.object({ removed: z.record(z.string(), z.unknown()) });
+const moveUndo = z.object({ from: z.record(z.string(), z.unknown()), to: z.record(z.string(), z.unknown()) });
+const movedTask = z.object({ undo: moveUndo });
+
 // One step back; run in the order of the list.
 const undoStep = z.discriminatedUnion("kind", [
-  z.object({ kind: z.literal("task.update"), pageId: uuid, rowId: uuid.nullable().optional(), index: z.number().int().min(0).max(5000), text: z.string().max(TASK_TEXT_MAX), due: day.nullable().optional(), status: z.enum(TASK_STATUSES).optional(), repeat: z.string().max(60).nullable().optional(), assignees: z.array(uuid).max(ASSIGN_MAX).optional() }),
+  z.object({ kind: z.literal("task.update"), pageId: uuid, rowId: uuid.nullable().optional(), index: z.number().int().min(0).max(5000), text: z.string().max(TASK_TEXT_MAX), due: day.nullable().optional(), status: taskStatus.optional(), repeat: z.string().max(60).nullable().optional(), assignees: z.array(uuid).max(ASSIGN_MAX).optional() }),
   z.object({ kind: z.literal("task.delete"), pageId: uuid, rowId: uuid.nullable().optional(), index: z.number().int().min(0).max(5000), text: z.string().max(TASK_TEXT_MAX) }),
-  z.object({ kind: z.literal("task.restore"), pageId: uuid, rowId: uuid.nullable().optional(), removed: z.record(z.string(), z.unknown()) }),
-  z.object({ kind: z.literal("task.move.undo"), from: z.record(z.string(), z.unknown()), to: z.record(z.string(), z.unknown()) }),
+  deletedTask.extend({ kind: z.literal("task.restore"), pageId: uuid, rowId: uuid.nullable().optional() }),
+  moveUndo.extend({ kind: z.literal("task.move.undo") }),
   z.object({ kind: z.literal("row.cells"), pageId: uuid, rowId: uuid, cells: z.record(z.string(), z.unknown()) }),
   z.object({ kind: z.literal("row.restore"), rowId: uuid }),
 ]);
@@ -82,12 +89,12 @@ export type BatchUndoStep = z.infer<typeof undoStep>;
 export const tasksBatchUndoInput = z.object({ undo: z.array(undoStep).max(BATCH_MAX * 2) });
 
 // What makes an item skipped rather than failing the batch.
-const skippable = (e: unknown) => e instanceof HttpError && [400, 403, 404, 409, 423].includes(e.status);
+const skippable = (e: HttpError) => [400, 403, 404, 409, 423].includes(e.status);
 
-async function recordFields(pageId: string) {
+async function recordFields(pageId: string): Promise<{ fields: Field[]; settings: DoneDueSettings | undefined }> {
   const [raw] = await orm.select({ fields: databasesTable.fields, settings: databasesTable.settings }).from(databasesTable).where(eq(databasesTable.page_id, pageId)).limit(1);
   if (!raw) throw new HttpError(404, "Datenbank nicht gefunden.");
-  return { fields: JSON.parse(raw.fields) as Field[], settings: raw.settings ? JSON.parse(raw.settings) : undefined };
+  return { fields: JSON.parse(raw.fields), settings: raw.settings ? JSON.parse(raw.settings) : undefined };
 }
 async function stored(task: Extract<Item, { kind: "task" }>) {
   const t = docTasksTable;
@@ -99,9 +106,8 @@ async function stored(task: Extract<Item, { kind: "task" }>) {
   return row;
 }
 
-export async function runTasksBatch(user: Identity, raw: unknown, command: CommandRunner) {
+export async function runTasksBatch(user: Identity, raw: Parameters<CommandRunner>[1], command: CommandRunner) {
   const { items, op } = tasksBatchInput.parse(raw);
-  const run = (body: Record<string, unknown>) => command(user, body, true);
   // Records first (they shift nothing), then the tasks of each document from the last to the first.
   const ordered = [...items].sort((a, b) => {
     if (a.kind !== b.kind) return a.kind === "record" ? -1 : 1;
@@ -124,32 +130,34 @@ export async function runTasksBatch(user: Identity, raw: unknown, command: Comma
     const doc = original.kind === "task" ? `${original.pageId}:${original.rowId || ""}` : "";
     const entry = original.kind === "task" && takenOut.has(doc) ? { ...original, index: original.index - takenOut.get(doc)! } : original;
     try {
-      const steps = entry.kind === "task" ? await taskStep(entry, op, run) : await recordStep(user, entry, op, run);
+      const steps = entry.kind === "task" ? await taskStep(user, entry, op, command) : await recordStep(user, entry, op, command);
       if (steps === null) continue;
       undo.unshift(...steps);
       done++;
-      const removed = steps[0]?.kind === "task.move.undo" ? (steps[0].from as { removed?: { node?: unknown } }).removed?.node : undefined;
-      if (entry.kind === "task" && removed) takenOut.set(doc, (takenOut.get(doc) || 0) + countTaskItems(removed));
+      const removed = steps[0]?.kind === "task.move.undo" ? steps[0].from.removed : undefined;
+      if (entry.kind === "task" && z.util.isObject(removed) && z.util.isObject(removed.node))
+        takenOut.set(doc, (takenOut.get(doc) || 0) + countTaskItems(removed.node));
     } catch (e) {
-      if (!skippable(e)) throw e;
+      if (!(e instanceof HttpError) || !skippable(e)) throw e;
       skipped++;
-      reason ||= (e as HttpError).message;
+      reason ||= e.message;
     }
   }
-  return { done, skipped, undo, ...(reason ? { reason } : {}) };
+  return { done, skipped, undo, ...(!!reason && { reason }) };
 }
 
 // The task items in a removed node (the item, its subtasks).
-function countTaskItems(node: unknown): number {
-  if (!node || typeof node !== "object") return 0;
-  const n = node as { type?: string; content?: unknown[] };
-  return (n.type === "taskItem" ? 1 : 0) + (Array.isArray(n.content) ? n.content.reduce<number>((sum, c) => sum + countTaskItems(c), 0) : 0);
+function countTaskItems(node: RemovedTask["node"]): number {
+  let count = node.type === "taskItem" ? 1 : 0;
+  if (Array.isArray(node.content)) {
+    for (const child of node.content) if (z.util.isObject(child)) count += countTaskItems(child);
+  }
+  return count;
 }
 
 type Op = z.infer<typeof tasksBatchInput>["op"];
-type Run = (body: Record<string, unknown>) => Promise<unknown>;
 
-async function taskStep(task: Extract<Item, { kind: "task" }>, op: Op, run: Run): Promise<BatchUndoStep[] | null> {
+async function taskStep(user: Identity, task: Extract<Item, { kind: "task" }>, op: Op, command: CommandRunner): Promise<BatchUndoStep[] | null> {
   const where = { pageId: task.pageId, rowId: task.rowId || null, index: task.index, text: task.text };
   if (op.kind === "assign") {
     // Who has it now: its attribute and the mentions in its line.
@@ -160,7 +168,7 @@ async function taskStep(task: Extract<Item, { kind: "task" }>, op: Op, run: Run)
     const before = (await holders()).map((t) => t.assignee).filter((x): x is string => !!x);
     const wanted = personIds(op.people.map((x) => x.toLowerCase()));
     if (before.length === wanted.length && wanted.every((x) => before.includes(x))) return null;
-    await run({ action: "task.update", ...where, assignees: wanted });
+    await command(user, { action: "task.update", ...where, assignees: wanted }, true);
     // A mention taken out of its line changes its text: undo finds it by the new one.
     const text = (await holders())[0]?.text ?? task.text;
     return [{ kind: "task.update", ...where, text, assignees: before }];
@@ -168,29 +176,32 @@ async function taskStep(task: Extract<Item, { kind: "task" }>, op: Op, run: Run)
   if (op.kind === "due") {
     const due = task.due !== undefined ? task.due : (op.due ?? null);
     const before = await stored(task);
-    await run({ action: "task.update", ...where, due });
+    await command(user, { action: "task.update", ...where, due }, true);
     return [{ kind: "task.update", ...where, due: before?.due ?? null }];
   }
   if (op.kind === "done") {
     const before = await stored(task);
-    const status = (before?.status ?? (before && Number(before.checked) ? "done" : "open")) as TaskStatus;
+    const status = taskStatus.parse(before?.status ?? (before && Number(before.checked) ? "done" : "open"));
     if (isClosedStatus(status)) return null;
-    await run({ action: "task.update", ...where, checked: true, ...(op.today ? { today: op.today } : {}) });
-    const back: BatchUndoStep = { kind: "task.update", ...where, status, ...(before?.repeat ? { repeat: before.repeat } : {}) };
+    await command(user, { action: "task.update", ...where, checked: true, ...(!!op.today && { today: op.today }) }, true);
+    const back: BatchUndoStep = { kind: "task.update", ...where, status, ...(!!before?.repeat && { repeat: before.repeat }) };
     // A recurring task put its next occurrence right after it: that goes first.
     return before?.repeat ? [{ kind: "task.delete", ...where, index: task.index + 1 }, back] : [back];
   }
   if (op.kind === "delete") {
-    const { removed } = (await run({ action: "task.delete", ...where })) as { removed: Record<string, unknown> };
+    const { removed } = deletedTask.parse(await command(user, { action: "task.delete", ...where }, true));
     return [{ kind: "task.restore", pageId: task.pageId, rowId: task.rowId || null, removed }];
   }
-  const moved = (await run({ action: "task.move", source: { kind: "task", ...where }, targetId: op.targetId, today: op.today, zone: op.zone })) as { undo: { from: Record<string, unknown>; to: Record<string, unknown> } };
+  const moved = movedTask.parse(
+    await command(user, { action: "task.move", source: { kind: "task", ...where }, targetId: op.targetId, today: op.today, zone: op.zone }, true),
+  );
   return [{ kind: "task.move.undo", ...moved.undo }];
 }
 
-async function recordStep(user: Identity, record: Extract<Item, { kind: "record" }>, op: Op, run: Run): Promise<BatchUndoStep[] | null> {
+async function recordStep(user: Identity, record: Extract<Item, { kind: "record" }>, op: Op, command: CommandRunner): Promise<BatchUndoStep[] | null> {
   const { page, row } = await requireRow(user, record.pageId, record.rowId, true);
-  const cells = (typeof row.cells === "string" ? JSON.parse(row.cells) : row.cells) as Record<string, unknown>;
+  const encoded = z.string().safeParse(row.cells);
+  const cells: Row["cells"] = encoded.success ? JSON.parse(encoded.data) : row.cells;
   const version = Number(row.version);
   if (op.kind === "assign") {
     const { fields } = await recordFields(page.id);
@@ -211,7 +222,7 @@ async function recordStep(user: Identity, record: Extract<Item, { kind: "record"
       if (!member) throw new HttpError(400, "Die Person ist kein Mitglied dieses Arbeitsbereichs.");
       if (!(await mayHear(uid, page, row.id))) throw new HttpError(400, NOT_READABLE_MESSAGE(member.name));
     }
-    await run({ action: "row.update", pageId: page.id, rowId: row.id, version, cells: { [field.id]: personCell(field, wanted) } });
+    await command(user, { action: "row.update", pageId: page.id, rowId: row.id, version, cells: { [field.id]: personCell(field, wanted) } }, true);
     return [{ kind: "row.cells", pageId: page.id, rowId: row.id, cells: { [field.id]: cells[field.id] ?? personCell(field, []) } }];
   }
   if (op.kind === "due") {
@@ -219,7 +230,7 @@ async function recordStep(user: Identity, record: Extract<Item, { kind: "record"
     const field = dueField(fields, settings);
     if (!field) throw new HttpError(400, ct("Eigenschaft fehlt.", "Property missing."));
     const due = record.due !== undefined ? record.due : (op.due ?? null);
-    await run({ action: "row.update", pageId: page.id, rowId: row.id, version, cells: { [field.id]: due ?? "" } });
+    await command(user, { action: "row.update", pageId: page.id, rowId: row.id, version, cells: { [field.id]: due ?? "" } }, true);
     return [{ kind: "row.cells", pageId: page.id, rowId: row.id, cells: { [field.id]: cells[field.id] ?? "" } }];
   }
   if (op.kind === "done") {
@@ -228,41 +239,40 @@ async function recordStep(user: Identity, record: Extract<Item, { kind: "record"
     if (!rule) throw new HttpError(400, ct("Diese Datenbank kennt kein „Erledigt“.", "This database has no “done” state."));
     const value = rule.field.type === "checkbox" ? true : rule.values[0];
     if (cells[rule.field.id] === value || (rule.field.type !== "checkbox" && rule.values.includes(String(cells[rule.field.id] ?? "")))) return null;
-    await run({ action: "row.update", pageId: page.id, rowId: row.id, version, cells: { [rule.field.id]: value } });
+    await command(user, { action: "row.update", pageId: page.id, rowId: row.id, version, cells: { [rule.field.id]: value } }, true);
     return [{ kind: "row.cells", pageId: page.id, rowId: row.id, cells: { [rule.field.id]: cells[rule.field.id] ?? (rule.field.type === "checkbox" ? false : "") } }];
   }
   if (op.kind === "delete") {
-    await run({ action: "row.delete", pageId: page.id, rowId: row.id });
+    await command(user, { action: "row.delete", pageId: page.id, rowId: row.id }, true);
     return [{ kind: "row.restore", rowId: row.id }];
   }
-  const moved = (await run({ action: "task.move", source: { kind: "record", pageId: page.id, rowId: row.id }, targetId: op.targetId, today: op.today, zone: op.zone })) as {
-    undo: { from: Record<string, unknown>; to: Record<string, unknown> };
-  };
+  const moved = movedTask.parse(
+    await command(user, { action: "task.move", source: { kind: "record", pageId: page.id, rowId: row.id }, targetId: op.targetId, today: op.today, zone: op.zone }, true),
+  );
   return [{ kind: "task.move.undo", ...moved.undo }];
 }
 
 // "Rückgängig" for a whole batch: every step, in order.
-export async function undoTasksBatch(user: Identity, raw: unknown, command: CommandRunner) {
+export async function undoTasksBatch(user: Identity, raw: Parameters<CommandRunner>[1], command: CommandRunner) {
   const { undo } = tasksBatchUndoInput.parse(raw);
-  const run = (body: Record<string, unknown>) => command(user, body, true);
   for (const step of undo) {
     if (step.kind === "task.update") {
       const { kind: _kind, ...rest } = step;
-      await run({ action: "task.update", ...rest });
+      await command(user, { action: "task.update", ...rest }, true);
     } else if (step.kind === "task.delete") {
       const { kind: _kind, ...rest } = step;
       try {
-        await run({ action: "task.delete", ...rest });
+        await command(user, { action: "task.delete", ...rest }, true);
       } catch (e) {
         // The next occurrence was changed or removed meanwhile: it stays.
-        if (!skippable(e)) throw e;
+        if (!(e instanceof HttpError) || !skippable(e)) throw e;
       }
-    } else if (step.kind === "task.restore") await run({ action: "task.restore", pageId: step.pageId, rowId: step.rowId, removed: step.removed });
-    else if (step.kind === "task.move.undo") await run({ action: "task.move.undo", from: step.from, to: step.to });
+    } else if (step.kind === "task.restore") await command(user, { action: "task.restore", pageId: step.pageId, rowId: step.rowId, removed: step.removed }, true);
+    else if (step.kind === "task.move.undo") await command(user, { action: "task.move.undo", from: step.from, to: step.to }, true);
     else if (step.kind === "row.cells") {
       const { row } = await requireRow(user, step.pageId, step.rowId, true);
-      await run({ action: "row.update", pageId: step.pageId, rowId: step.rowId, version: Number(row.version), cells: step.cells });
-    } else await run({ action: "row.trash.restore", trashId: step.rowId });
+      await command(user, { action: "row.update", pageId: step.pageId, rowId: step.rowId, version: Number(row.version), cells: step.cells }, true);
+    } else await command(user, { action: "row.trash.restore", trashId: step.rowId }, true);
   }
   return { ok: true };
 }

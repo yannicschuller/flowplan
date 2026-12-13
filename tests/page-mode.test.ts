@@ -6,11 +6,13 @@
 // per account (users.page_mode), the space's default by who manages the
 // space (spaces.page_mode, schema 164).
 import { test } from "node:test";
+import { Window } from "happy-dom";
 import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Identity, Space } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-page-mode-"));
 const { run, id, one, SCHEMA_VERSION } = await import("../modules/platform/db");
 const { createWorkspace } = await import("../modules/workspaces/seed");
@@ -22,12 +24,12 @@ const { commandActions } = await import("../modules/api/openapi");
 const { SETTINGS_SECTIONS } = await import("../modules/settings-kit/settings-sections");
 const { exportArchive, importArchive } = await import("../modules/import-export/archive");
 
-async function account(name: string) {
+async function account(name: string): Promise<Identity> {
   const uid = id();
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${name}@example.test`);
-  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" } as Identity;
+  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" };
 }
-const act = async (who: Identity, input: Record<string, unknown>): Promise<any> => await command(who, input);
+const act = async <Input extends { action: string }>(who: Identity, input: Input): Promise<any> => await command(who, input);
 const space = async (sid: string) => (await one<Space>("SELECT * FROM spaces WHERE id=?", sid))!;
 async function rejects(promise: Promise<unknown>, status?: number) {
   await assert.rejects(promise, (e: { status?: number; name?: string }) => (status ? e.status === status : e.status === 400 || e.name === "ZodError"));
@@ -38,8 +40,8 @@ function memoryStorage(initial: Record<string, string> = {}) {
   return {
     data,
     getItem: (key: string) => data.get(key) ?? null,
-    setItem: (key: string, value: string) => void data.set(key, String(value)),
-    removeItem: (key: string) => void data.delete(key),
+    setItem: (key: string, value: string) => { data.set(key, String(value)); },
+    removeItem: (key: string) => { data.delete(key); },
   };
 }
 
@@ -89,7 +91,7 @@ test("the device's switches: read and edit, the latest 200, the old list taken o
   assert.deepEqual(readMode.loadPageModes(null), [], "no storage (private mode, server)");
 });
 
-test("in the browser: defaults from the bootstrap; pages made here open for editing", () => {
+test("in the browser: defaults from the bootstrap; pages made here open for editing", (t) => {
   const defaults = (personal: "read" | "edit", spaces: Record<string, "read" | "edit"> = {}) => ({ personal, spaces });
   client.setPageModeLocal("read");
   client.setSpacePageModes([{ id: "wiki", page_mode: "read" }, { id: "project", page_mode: "edit" }, { id: "own", page_mode: null }]);
@@ -106,9 +108,20 @@ test("in the browser: defaults from the bootstrap; pages made here open for edit
   assert.equal(client.openModeOf({ id: "row", spaceId: "wiki" }, defaults("edit", { wiki: "read" }), {}), "read");
 
   // Made in this tab (the answer of page.create / row.create): editing.
-  const store = new Map<string, string>();
-  const g = globalThis as { sessionStorage?: unknown };
-  g.sessionStorage = { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => void store.set(k, v) };
+  const tab = new Window({ url: "https://flowplan.test/" });
+  const browserGlobals = ["window", "sessionStorage"] as const;
+  for (const key of browserGlobals) {
+    const previous = Object.getOwnPropertyDescriptor(globalThis, key);
+    Object.defineProperty(globalThis, key, { configurable: true, get: () => tab[key] });
+    t.after(() => {
+      if (previous) Object.defineProperty(globalThis, key, previous);
+      else Reflect.deleteProperty(globalThis, key);
+    });
+  }
+  t.after(() => {
+    client.forgetCreated();
+    return tab.happyDOM.close();
+  });
   client.forgetCreated();
   client.noteCreated({ action: "page.create", title: "Neu" }, { id: "new" });
   client.noteCreated({ action: "row.create", pageId: "db" }, { id: "new-row" });
@@ -123,10 +136,11 @@ test("in the browser: defaults from the bootstrap; pages made here open for edit
   // A reload of the tab keeps them (sessionStorage); a new tab does not.
   client.forgetCreated();
   assert.equal(client.createdHere({ id: "new" }), true);
-  store.clear();
+  tab.sessionStorage.clear();
   client.forgetCreated();
   assert.equal(client.createdHere({ id: "new" }), false);
-  delete g.sessionStorage;
+  for (const key of browserGlobals) assert.ok(Reflect.deleteProperty(globalThis, key));
+  assert.ok(!("sessionStorage" in globalThis));
   client.forgetCreated();
   assert.equal(client.createdHere({ id: "new" }), false, "no storage: nothing remembered, nothing breaks");
   client.markCreated("x");
@@ -159,16 +173,17 @@ test("a space's default: set by who manages it, delivered, copied; rights unchan
   const wid = await createWorkspace(owner.id, "Wiki", false, false);
   await run("INSERT INTO members VALUES(?,?,?)", wid, editor.id, "editor");
   await run("INSERT INTO members VALUES(?,?,?)", wid, viewer.id, "viewer");
-  const wiki = (await act(owner, { action: "space.create", workspaceId: wid, name: "Wiki" })).id as string;
+  const wiki = createdResult(await act(owner, { action: "space.create", workspaceId: wid, name: "Wiki" })).id;
   assert.equal((await space(wiki)).page_mode, null, "a new space: as in the personal settings");
 
-  const update = async (who: Identity, extra: Record<string, unknown>) => {
+  const update = async (who: Identity, extra: { pageMode?: string; name?: string }) => {
     const s = await space(wiki);
     return await act(who, { action: "space.update", spaceId: wiki, name: s.name, version: s.version, ...extra });
   };
   await update(owner, { pageMode: "read" });
   assert.equal((await space(wiki)).page_mode, "read");
-  const delivered = (await bootstrap(editor, wid)).spaces.find((s: Space) => s.id === wiki) as Space;
+  const delivered = (await bootstrap(editor, wid)).spaces.find((s: Space) => s.id === wiki);
+  assert.ok(delivered);
   assert.equal(delivered.page_mode, "read", "every member gets the space's default with the bootstrap");
   // Saving the space without the field keeps it (an older client, the API).
   await update(owner, { name: "Wiki" });
@@ -185,10 +200,10 @@ test("a space's default: set by who manages it, delivered, copied; rights unchan
 
   // Sub-spaces start like their parent; duplicates keep the choice.
   await update(owner, { pageMode: "read" });
-  const sub = (await act(owner, { action: "space.create", workspaceId: wid, name: "Kapitel", parentId: wiki })).id as string;
+  const sub = createdResult(await act(owner, { action: "space.create", workspaceId: wid, name: "Kapitel", parentId: wiki })).id;
   assert.equal((await space(sub)).page_mode, "read");
   const s = await space(wiki);
-  const copy = (await act(owner, { action: "space.duplicate", spaceId: wiki, version: s.version, name: "Wiki 2", visibility: "team" })).id as string;
+  const copy = createdResult(await act(owner, { action: "space.duplicate", spaceId: wiki, version: s.version, name: "Wiki 2", visibility: "team" })).id;
   assert.equal((await space(copy)).page_mode, "read");
   // …and so do workspace exports brought in elsewhere.
   const dest = await createWorkspace(owner.id, "Wiki-Import", false, false);
@@ -197,7 +212,7 @@ test("a space's default: set by who manages it, delivered, copied; rights unchan
 
   // Display only: in a space that opens for reading, editors still edit
   // through the API and viewers still cannot.
-  const pageId = (await act(owner, { action: "page.create", workspaceId: wid, spaceId: wiki, title: "Start", kind: "document" })).id as string;
+  const pageId = createdResult(await act(owner, { action: "page.create", workspaceId: wid, spaceId: wiki, title: "Start", kind: "document" })).id;
   await act(editor, { action: "page.update", pageId, patch: { title: "Start (bearbeitet)" } });
   assert.equal((await one<{ title: string }>("SELECT title FROM pages WHERE id=?", pageId))?.title, "Start (bearbeitet)");
   await rejects(act(viewer, { action: "page.update", pageId, patch: { title: "Nein" } }), 403);

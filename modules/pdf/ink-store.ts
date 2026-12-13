@@ -5,6 +5,7 @@
 // the stored one still wins, and the answer says who saved in between.
 // Format and API: modules/notebooks/ink/README.md.
 import { and, desc, eq, sql } from "drizzle-orm";
+import { z } from "zod";
 import { audit, transaction } from "@/modules/platform/db";
 import { orm } from "@/modules/platform/orm";
 import { usersTable } from "@/modules/platform/db-schema/users";
@@ -18,7 +19,7 @@ import { isEncryptedPage } from "@/modules/auth/e2ee-server";
 import { hiddenFileIds } from "@/modules/databases/row-files";
 import { publicFile } from "@/modules/publishing/publication";
 import { INK_LIMITS, inkItemCount, inkText, parseInk, serializeInk, type InkDoc } from "@/modules/shared/ink/model";
-import { keepShapes } from "@/modules/notebooks/ink/merge";
+import { keepShapes as preserveStrokeGeometry } from "@/modules/notebooks/ink/merge";
 import { cleanRecognizedMap, parseRecognizedMap } from "@/modules/shared/ink/recognized";
 import type { Identity, Page } from "@/modules/shared/types";
 import { isPdfFile } from "@/modules/shared/file-url";
@@ -34,7 +35,7 @@ async function mayAnnotate(fileId: string, workspaceId: string) {
 // Versions kept per file (the oldest go first).
 export const INK_VERSIONS_KEPT = 50;
 
-type FileRow = { id: string; page_id: string; name: string; mime: string };
+type FileRow = Pick<typeof filesTable.$inferSelect, "id" | "page_id" | "name" | "mime">;
 type InkRow = { data: string; version: number; updated_by: string | null; updated_at: number; recognized: string };
 export type InkState = {
   doc: InkDoc;
@@ -51,12 +52,13 @@ async function userName(userId: string | null) {
   return userId ? ((await orm.select({ name: usersTable.name }).from(usersTable).where(eq(usersTable.id, userId)).limit(1))[0]?.name ?? null) : null;
 }
 async function readableFile(user: Identity, fileId: string): Promise<{ file: FileRow; page: Page }> {
-  const [file] = (await orm
+  const [file] = await orm
     .select({ id: filesTable.id, page_id: filesTable.page_id, name: filesTable.name, mime: filesTable.mime })
     .from(filesTable)
     .where(eq(filesTable.id, fileId))
-    .limit(1)) as FileRow[];
+    .limit(1);
   if (!file) throw new HttpError(404, "Datei fehlt.");
+  if (file.page_id === null) throw new HttpError(404, "Seite nicht gefunden.");
   const page = await requirePage(user, file.page_id);
   await requireUnlocked(user, page);
   if ((await hiddenFileIds(user, page)).has(file.id)) throw new HttpError(404, "Datei fehlt.");
@@ -64,7 +66,7 @@ async function readableFile(user: Identity, fileId: string): Promise<{ file: Fil
   return { file, page };
 }
 function requirePdf(file: Pick<FileRow, "name" | "mime">) {
-  if (!isPdfFile(file)) throw new HttpError(400, "Anmerkungen gibt es nur für PDFs.");
+  if (!isPdfFile({ name: file.name ?? "", mime: file.mime ?? "" })) throw new HttpError(400, "Anmerkungen gibt es nur für PDFs.");
 }
 // A file whose ink this person may change: not on encrypted or locked
 // pages, only with write access (read-only API tokens have none).
@@ -99,7 +101,7 @@ const stored = async (fileId: string): Promise<InkRow | undefined> =>
   (await orm.select(INK_ROW).from(fileInkTable).where(eq(fileInkTable.file_id, fileId)).limit(1))[0];
 // Recognised text of pages that still have ink: `incoming` replaces a
 // page's text, the stored text of other pages stays.
-function mergeRecognized(storedJson: string | undefined, incoming: unknown, doc: InkDoc) {
+function mergeRecognized(storedJson: string | undefined, incoming: Parameters<typeof cleanRecognizedMap>[0], doc: InkDoc) {
   const merged = { ...parseRecognizedMap(storedJson), ...cleanRecognizedMap(incoming) };
   for (const key of Object.keys(merged)) if (!doc.pages[key]?.length) delete merged[key];
   return JSON.stringify(cleanRecognizedMap(merged));
@@ -132,10 +134,11 @@ export async function publicFileInk(token: string, fileId: string): Promise<InkS
 }
 
 export type SaveInkResult = { version: number; conflict: { by: string | null; at: number; version: number } | null };
-export async function saveFileInk(user: Identity, fileId: string, input: unknown, now = Date.now()): Promise<SaveInkResult> {
-  const body = (input && typeof input === "object" ? input : {}) as { base?: unknown; doc?: unknown; recognized?: unknown };
+const inkInput = z.custom<{ base?: unknown; doc?: unknown; version?: unknown; recognized?: unknown }>((value) => z.util.isObject(value) || Array.isArray(value));
+export async function saveFileInk(user: Identity, fileId: string, input: Parameters<typeof inkInput.safeParse>[0], now = Date.now()): Promise<SaveInkResult> {
+  const body = inkInput.safeParse(input).data ?? {};
   const base = Number(body.base);
-  if (!Number.isInteger(base) || base < 0 || !body.doc || typeof body.doc !== "object") throw new HttpError(400, "Ungültige Eingabe.");
+  if (!Number.isInteger(base) || base < 0 || (!z.util.isObject(body.doc) && !Array.isArray(body.doc))) throw new HttpError(400, "Ungültige Eingabe.");
   const { file, page } = await writableFile(user, fileId);
   // PDF annotation (#836): off for the instance, no ink changes; off for
   // the workspace, no PDF gets its first annotations – existing ones stay
@@ -146,7 +149,7 @@ export async function saveFileInk(user: Identity, fileId: string, input: unknown
   return await transaction(async () => {
     const current = await stored(file.id);
     // Strokes saved back unchanged by a version without shapes keep theirs.
-    const doc = keepShapes(current ? parseInk(current.data) : null, incoming);
+    const doc = preserveStrokeGeometry(current ? parseInk(current.data) : null, incoming);
     const data = serializeInk(doc);
     if (data.length > INK_LIMITS.bytes) throw new HttpError(413, "Zu viele Anmerkungen für eine Datei.");
     const version = (current?.version ?? 0) + 1;
@@ -190,8 +193,8 @@ export async function saveFileInk(user: Identity, fileId: string, input: unknown
 
 // Text the device recognised on pages of the state `version`; dropped when
 // the ink changed since (a newer recognition follows).
-export async function saveFileRecognized(user: Identity, fileId: string, input: unknown) {
-  const body = (input && typeof input === "object" ? input : {}) as { version?: unknown; recognized?: unknown };
+export async function saveFileRecognized(user: Identity, fileId: string, input: Parameters<typeof inkInput.safeParse>[0]) {
+  const body = inkInput.safeParse(input).data ?? {};
   const version = Number(body.version);
   if (!Number.isInteger(version) || version < 1) throw new HttpError(400, "Ungültige Eingabe.");
   const { file } = await writableFile(user, fileId);

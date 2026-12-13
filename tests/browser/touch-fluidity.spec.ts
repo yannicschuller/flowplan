@@ -19,13 +19,13 @@ async function signIn(page: Page) {
   await page.request.post("/api/auth/demo", { headers: { origin } });
   await page.request.post("/api/command", { headers: { origin }, data: { action: "profile.onboarded" } });
   const boot = await (await page.request.get("/api/bootstrap")).json();
-  const command = async (data: Record<string, unknown>) => {
+  const command = async <Input extends { action: string }>(data: Input) => {
     const response = await page.request.post("/api/command", { headers: { origin }, data });
     expect(response.ok(), await response.text()).toBe(true);
     return response.json();
   };
-  const newPage = (title: string) =>
-    command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title, kind: "document" }) as Promise<{ id: string }>;
+  const newPage = (title: string): Promise<{ id: string }> =>
+    command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title, kind: "document" });
   return { command, newPage };
 }
 
@@ -33,15 +33,20 @@ async function signIn(page: Page) {
 const withApp = (page: Page) =>
   page.addInitScript(() => {
     const haptics: string[] = [];
-    (window as unknown as { __haptics: string[] }).__haptics = haptics;
-    (window as unknown as { FlowplanApp: unknown }).FlowplanApp = {
+    Object.assign(window, { __haptics: haptics });
+    const bridge = {
       platform: "ios",
       version: "1.2.0",
       refresh: () => {},
       haptic: (kind: string) => haptics.push(kind),
     };
+    Object.assign(window, { FlowplanApp: bridge });
   });
-const haptics = (page: Page) => page.evaluate(() => (window as unknown as { __haptics: string[] }).__haptics.slice());
+const haptics = (page: Page) => page.evaluate(() => {
+  const w: Window & { __haptics?: string[] } = window;
+  if (w.__haptics === undefined) throw new Error("Missing __haptics");
+  return w.__haptics.slice();
+});
 
 const touch = (cdp: CDPSession, type: "touchStart" | "touchMove" | "touchEnd" | "touchCancel", at?: Point) =>
   cdp.send("Input.dispatchTouchEvent", { type, touchPoints: at ? [{ x: at.x, y: at.y, id: 1 }] : [] });
@@ -135,7 +140,11 @@ test.describe("touch press feedback", () => {
     const seen: string[] = [];
     await page.exposeFunction("__pressSeen", (v: string) => seen.push(v));
     await page.locator(row).evaluate((el) => {
-      new MutationObserver(() => (window as unknown as { __pressSeen: (v: string) => void }).__pressSeen(el.getAttribute("data-pressing") ?? "-")).observe(el, {
+      new MutationObserver(() => {
+        const w: Window & { __pressSeen?: (v: string) => void } = window;
+        if (w.__pressSeen === undefined) throw new Error("Missing __pressSeen");
+        return w.__pressSeen(el.getAttribute("data-pressing") ?? "-");
+      }).observe(el, {
         attributes: true,
         attributeFilter: ["data-pressing"],
       });
@@ -161,9 +170,7 @@ test.describe("touch press feedback", () => {
     await page.waitForTimeout(100);
     const at = await centre(page, button);
     await page.locator(button).evaluate((el) => {
-      const w = window as unknown as { __seen: string[]; __boxes: string[] };
-      w.__seen = [];
-      w.__boxes = [];
+      const w = Object.assign(window, { __seen: new Array<string>(), __boxes: new Array<string>() });
       new MutationObserver(() => w.__seen.push(el.getAttribute("data-pressing") ?? "-")).observe(el, { attributes: true, attributeFilter: ["data-pressing"] });
       const start = performance.now();
       const sample = () => {
@@ -177,10 +184,18 @@ test.describe("touch press feedback", () => {
     await touch(cdp, "touchStart", at);
     await touch(cdp, "touchEnd");
     await cdp.detach();
-    const seen = () => page.evaluate(() => (window as unknown as { __seen: string[] }).__seen.slice());
+    const seen = () => page.evaluate(() => {
+      const w: Window & { __seen?: string[] } = window;
+      if (w.__seen === undefined) throw new Error("Missing __seen");
+      return w.__seen.slice();
+    });
     await expect.poll(seen).toEqual(["row", "-"]);
     await page.waitForTimeout(700);
-    const boxes = await page.evaluate(() => (window as unknown as { __boxes: string[] }).__boxes);
+    const boxes = await page.evaluate(() => {
+      const w: Window & { __boxes?: string[] } = window;
+      if (w.__boxes === undefined) throw new Error("Missing __boxes");
+      return w.__boxes;
+    });
     expect(boxes.length).toBeGreaterThan(5);
     expect(new Set(boxes).size).toBe(1);
   });
@@ -279,8 +294,7 @@ test("a dragged sheet fades an unfiltered scrim, not the blurred backdrop; swipe
   expect(await overlay.evaluate((el: HTMLElement) => getComputedStyle(el).backdropFilter)).toContain("blur");
   // Every opacity the blurred layer had during the drag.
   await overlay.evaluate((el: HTMLElement) => {
-    const w = window as unknown as { __overlay: string[] };
-    w.__overlay = [];
+    const w = Object.assign(window, { __overlay: new Array<string>() });
     new MutationObserver(() => w.__overlay.push(`${el.style.opacity}|${getComputedStyle(el).opacity}`)).observe(el, { attributes: true });
   });
   const handle = await centre(page, ".modal-sheet > .sheet-handle");
@@ -301,7 +315,11 @@ test("a dragged sheet fades an unfiltered scrim, not the blurred backdrop; swipe
   expect(during.blur).toContain("blur");
   expect(during.tint).toBeLessThan(1);
   expect(during.tint).toBeGreaterThan(0);
-  const opacities = await page.evaluate(() => (window as unknown as { __overlay: string[] }).__overlay);
+  const opacities = await page.evaluate(() => {
+    const w: Window & { __overlay?: string[] } = window;
+    if (w.__overlay === undefined) throw new Error("Missing __overlay");
+    return w.__overlay;
+  });
   expect(opacities.length).toBeGreaterThan(0);
   expect(opacities.every((o) => o === "|1"), opacities.join(", ")).toBe(true);
   // Back up: everything as before.
@@ -357,7 +375,12 @@ test("the tab bar slides away while typing, takes no taps meanwhile, and comes b
   });
   expect(hit).toBe(false);
   // The keyboard goes: it slides back.
-  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+  await page.evaluate(() => {
+    const active: (Element & { blur?(): void }) | null = document.activeElement;
+    if (active === null) return;
+    if (active.blur === undefined) throw new TypeError("Active element cannot blur");
+    return active.blur();
+  });
   await expect(bar).not.toHaveAttribute("data-hidden", "");
   await expect(bar).toBeVisible();
   await expect.poll(() => bar.evaluate((el: HTMLElement) => getComputedStyle(el).transform)).toBe("none");
@@ -376,12 +399,12 @@ test("without the View Transitions API the new view fades in", async ({ page }, 
   await newPage(`Fluss Zwei ${stamp}`);
   await page.goto(`/#page=${first.id}`);
   await expect(page.locator(".split-primary textarea.page-title")).toHaveValue(`Fluss Eins ${stamp}`);
-  expect(await page.evaluate(() => typeof (document as { startViewTransition?: unknown }).startViewTransition)).toBe("undefined");
+  expect(await page.evaluate(() => typeof document.startViewTransition)).toBe("undefined");
   await page.waitForTimeout(500);
   // What <html> said whenever data-view-fade appeared, with the pane's animation.
   await page.evaluate(() => {
     const seen: string[] = [];
-    (window as unknown as { __fade: string[] }).__fade = seen;
+    Object.assign(window, { __fade: seen });
     new MutationObserver(() => {
       const kind = document.documentElement.dataset.viewFade;
       if (!kind) return;
@@ -391,7 +414,10 @@ test("without the View Transitions API the new view fades in", async ({ page }, 
   });
   await page.locator(".page-nav-title", { hasText: `Fluss Zwei ${stamp}` }).first().click();
   await expect(page.locator(".split-primary textarea.page-title")).toHaveValue(`Fluss Zwei ${stamp}`);
-  await expect.poll(() => page.evaluate(() => (window as unknown as { __fade: string[] }).__fade)).toEqual(["page:fade-in"]);
+  await expect.poll(() => page.evaluate(() => {
+    const w: Window & { __fade?: string[] } = window;
+    return w.__fade;
+  })).toEqual(["page:fade-in"]);
   await expect.poll(() => page.evaluate(() => document.documentElement.dataset.viewFade ?? null)).toBeNull();
 });
 

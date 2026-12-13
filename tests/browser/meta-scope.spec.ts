@@ -1,5 +1,7 @@
 import { test, expect, type Page } from "@playwright/test";
 import { openSidebarTool } from "./sidebar-tools";
+import { createdResult } from "../helpers/created-result";
+import { namedBootstrapEntry } from "../helpers/bootstrap-result";
 
 // Tags, properties and templates of a space (#136): a tag created on a page
 // belongs to its space, a move into another space asks what becomes of it,
@@ -10,18 +12,18 @@ async function setup(page: Page, label: string) {
   const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
   await page.request.post("/api/auth/demo", { headers: { origin } });
   const boot = await (await page.request.get("/api/bootstrap")).json();
-  const command = async (data: Record<string, unknown>) => {
+  const command = async <Input extends { action: string }>(data: Input) => {
     const response = await page.request.post("/api/command", { headers: { origin }, data: { workspaceId: boot.workspace.id, ...data } });
     expect(response.ok(), await response.text()).toBe(true);
     return response.json();
   };
   await command({ action: "profile.onboarded" });
   const stamp = `${label} ${Date.now()}`;
-  const home = boot.spaces[0] as { id: string; name: string };
+  const home = namedBootstrapEntry(boot.spaces[0]);
   const other = await command({ action: "space.create", name: `Entwicklung ${stamp}` });
   const tags = async () =>
     ((await (await page.request.get(`/api/tags?workspace=${boot.workspace.id}`)).json()) as { tags: { id: string; name: string; spaceId: string | null }[] }).tags;
-  return { boot, command, stamp, home, other: { id: other.id as string, name: `Entwicklung ${stamp}` }, tags };
+  return { boot, command, stamp, home, other: { id: createdResult(other).id, name: `Entwicklung ${stamp}` }, tags };
 }
 
 test("a tag created on a page belongs to the page's space unless chosen for the workspace", async ({ page }, info) => {

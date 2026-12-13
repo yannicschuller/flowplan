@@ -7,13 +7,14 @@
 // opens it as well. Mounted once in the root layout, like the viewer of
 // Files images (modules/databases/ui/file-image-viewer.tsx); the viewer itself is
 // loaded on first use.
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useState } from "react";
+import { useSubscription } from "@/modules/ui/ui/effects";
 import { EXPAND_EVENT, expandableImage, isDocumentImage, resolveExpand, type ExpandOpen, type ExpandRequest } from "@/modules/ui/expand-items";
 import { ExpandViewer } from "@/modules/editor-kit/ui/image-viewer";
 
 export function ExpandHost() {
   const [open, setOpen] = useState<(ExpandOpen & { key: number }) | null>(null);
-  useEffect(() => {
+  useSubscription(() => {
     let count = 0;
     const show = (request: ExpandRequest) => {
       const found = resolveExpand(request);

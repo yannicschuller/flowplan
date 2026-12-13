@@ -44,7 +44,7 @@ import { ownColorProps, type OwnColorProp } from "@/modules/whiteboards/whiteboa
 import { MAX_FONT_SIZE, MIN_FONT_SIZE } from "@/modules/whiteboards/whiteboard-text-fit";
 import type { Identity, Page } from "@/modules/shared/types";
 
-export type WhiteboardTool = {
+export type WhiteboardTool<Result = unknown> = {
   name: string;
   title: string;
   description: string;
@@ -52,7 +52,7 @@ export type WhiteboardTool = {
   write: boolean;
   destructive?: boolean;
   thirdParty?: boolean;
-  run: (user: Identity, args: never) => unknown;
+  run: (user: Identity, args: never) => Result;
 };
 
 const MAX_ITEMS_PER_CALL = 500;
@@ -65,15 +65,15 @@ const clamp = (value: number, min: number, max: number) => Math.max(min, Math.mi
 
 // ---- Colours: the board's palettes by name, or #rrggbb ----
 
-const STICKY: Record<string, string> = {
+const STICKY = {
   yellow: "#fff6b6", orange: "#ffd8a8", red: "#ffc9c9", pink: "#fcc2d7", purple: "#d0bfff",
   indigo: "#bac8ff", blue: "#a5d8ff", green: "#b2f2bb", lime: "#d8f5a2", gray: "#e9ecef", grey: "#e9ecef",
 };
-const FILL: Record<string, string> = {
+const FILL = {
   transparent: "transparent", none: "transparent", white: "#ffffff", yellow: "#fff3bf", orange: "#ffe8cc", red: "#ffe3e3",
   purple: "#e5dbff", blue: "#dbe4ff", green: "#d3f9d8", gray: "#f1f3f5", grey: "#f1f3f5",
 };
-const STROKE: Record<string, string> = {
+const STROKE = {
   black: "#1f2937", red: "#e03131", orange: "#f08c00", green: "#2f9e44", blue: "#1971c2", purple: "#7048e8",
   pink: "#c2255c", gray: "#868e96", grey: "#868e96",
 };
@@ -84,7 +84,7 @@ function color(value: string | undefined, names: Record<string, string>) {
   const name = value.toLowerCase();
   if (names[name]) return names[name];
   if (/^#[0-9a-f]{6}$/i.test(value)) return name;
-  if (/^#[0-9a-f]{3}$/i.test(value)) return `#${[...name.slice(1)].map((c) => c + c).join("")}`;
+  if (/^#[0-9a-f]{3}$/i.test(value)) return `#${Array.from(name.slice(1), (c) => c + c).join("")}`;
   throw new HttpError(400, `Unbekannte Farbe: ${value.slice(0, 30)}`);
 }
 
@@ -126,6 +126,7 @@ const newItem = z.object({
 const changedItem = z.object({ id: z.string().trim().min(1).max(100), ...itemFields });
 type NewItem = z.infer<typeof newItem>;
 type ItemFields = Omit<NewItem, "type" | "ref">;
+const isText = (value: CanvasJson["nodes"][number]): value is string => !z.util.isObject(value) && z.util.getParsedType(value) === "string";
 const canvasInput = z
   .union([z.string().max(BOARD_IMPORT_LIMITS.bytes), z.object({ nodes: z.array(z.unknown()).optional(), edges: z.array(z.unknown()).optional() }).passthrough()])
   .describe("A JSON Canvas (Obsidian .canvas: nodes and edges), as JSON text or object");
@@ -136,7 +137,8 @@ export const boardSourceFields = {
 
 // ---- The board ----
 
-const bounds = (items: WhiteboardItem[]) => {
+type BoardBox = Pick<WhiteboardItem, "x" | "y" | "w" | "h"> & { type: WhiteboardItem["type"] | NewItem["type"] };
+const bounds = (items: BoardBox[]) => {
   const boxes = items.filter((i) => i.type !== "connector" && Number.isFinite(i.x) && Number.isFinite(i.y));
   if (!boxes.length) return null;
   return {
@@ -147,20 +149,20 @@ const bounds = (items: WhiteboardItem[]) => {
   };
 };
 // Where new content goes when no place is given: right of what is there.
-const freePlace = (items: WhiteboardItem[]) => {
+const freePlace = (items: BoardBox[]) => {
   const box = bounds(items);
   return box ? { x: Math.round(box.maxX + 120), y: Math.round(box.minY) } : { x: 0, y: 0 };
 };
 
 // ---- Elements from the tool's input ----
 
-const DEFAULT_SIZE: Record<string, [number, number]> = {
+const DEFAULT_SIZE = {
   sticky: [200, 200],
   text: [240, 40],
   shape: [160, 100],
   frame: [800, 600],
   linkcard: [340, 120],
-};
+} satisfies Record<Exclude<NewItem["type"], "connector">, [number, number]>;
 function styled(fields: ItemFields, type: string, base: Partial<WhiteboardItem> = {}): Partial<WhiteboardItem> {
   const out: Partial<WhiteboardItem> = {};
   const own = (prop: OwnColorProp, value: string | undefined) => {
@@ -198,20 +200,21 @@ function linkCard(fields: ItemFields): Partial<WhiteboardItem> {
 type Resolve = (at: z.infer<typeof end>) => { id?: string; x: number; y: number };
 function connectorEnds(fields: ItemFields, resolve: Resolve) {
   return {
-    ...(fields.from !== undefined ? { from: resolve(fields.from) } : {}),
-    ...(fields.to !== undefined ? { to: resolve(fields.to) } : {}),
+    ...(fields.from !== undefined && { from: resolve(fields.from) }),
+    ...(fields.to !== undefined && { to: resolve(fields.to) }),
   };
 }
 const missing = (id: string) => new HttpError(404, `Element ${id.slice(0, 100)} gibt es auf diesem Whiteboard nicht.`);
 
 // ---- Mermaid and JSON Canvas ----
 
-const DIAGRAM_ERRORS: Record<string, (detail: string) => string> = {
+const DIAGRAM_ERRORS = {
+  unknown: (detail) => `Unbekannter Diagrammtyp: ${detail || "?"}`,
   empty: () => "Kein Diagramm gefunden – der Text ist leer.",
   unsupported: (detail) => `„${detail}“ lässt sich nicht als bearbeitbares Diagramm übernehmen.`,
   "too-large": (detail) => `Der Text ist zu lang (höchstens ${detail} Zeichen).`,
   "too-many": (detail) => `Das Diagramm hat zu viele Elemente (höchstens ${detail}).`,
-};
+} satisfies Record<DiagramImportError["code"], (detail: string) => string>;
 // The elements of a Mermaid diagram or a canvas (local ids, at 0/0), and
 // what could not be taken over. Pages a canvas's file nodes name become
 // cards when the person may read a page of that title in the workspace.
@@ -223,29 +226,28 @@ export async function boardSource(user: Identity, workspaceId: string, args: { m
       return { drafts: diagram.drafts, skipped: diagram.skipped.slice(0, 50).map((s) => `${s.line}: ${s.text.slice(0, 100)}`) };
     } catch (error) {
       if (error instanceof DiagramImportError) {
-        const text = DIAGRAM_ERRORS[error.code];
-        throw new HttpError(400, text ? text(error.detail) : `Unbekannter Diagrammtyp: ${error.detail || "?"}`);
+        throw new HttpError(400, DIAGRAM_ERRORS[error.code](error.detail));
       }
       throw error;
     }
   }
   if (args.canvas === undefined) return null;
   let parsed: unknown = args.canvas;
-  if (typeof parsed === "string")
+  if (isText(parsed))
     try {
       parsed = JSON.parse(parsed.replace(/^﻿/, "") || "{}");
     } catch {
       throw new HttpError(400, "Der Canvas ist kein gültiges JSON Canvas.");
     }
-  const raw = (parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : null) as { nodes?: unknown; edges?: unknown } | null;
+  const raw = z.util.isObject(parsed) ? parsed : null;
   if (!raw || (raw.nodes !== undefined && !Array.isArray(raw.nodes)) || (raw.edges !== undefined && !Array.isArray(raw.edges)))
     throw new HttpError(400, "Der Canvas ist kein gültiges JSON Canvas.");
-  const canvas: CanvasJson = { nodes: (raw.nodes as unknown[]) || [], edges: (raw.edges as unknown[]) || [] };
+  const canvas: CanvasJson = { nodes: raw.nodes || [], edges: raw.edges || [] };
   // File nodes: a readable page whose title is the file's name.
   const names = new Set(
     canvas.nodes
-      .map((n) => (n && typeof n === "object" ? (n as { type?: unknown; file?: unknown }) : {}))
-      .filter((n) => n.type === "file" && typeof n.file === "string")
+      .filter((n): n is { type?: unknown; file?: unknown } => z.util.isObject(n) || Array.isArray(n))
+      .filter((n) => n.type === "file" && isText(n.file))
       .map((n) => fileTitle(String(n.file))),
   );
   const pages = new Map<string, string>();
@@ -264,8 +266,8 @@ const fileTitle = (target: string) => target.trim().replace(/^.*\//, "").replace
 
 // The drafts on the board, right of its content or at `at`.
 function placeOn(items: Y.Map<Y.Map<unknown>>, current: WhiteboardItem[], drafts: BoardDraft[], at?: { x?: number; y?: number }) {
-  const box = bounds(drafts as WhiteboardItem[]);
-  const target = { ...freePlace(current), ...(at?.x !== undefined ? { x: at.x } : {}), ...(at?.y !== undefined ? { y: at.y } : {}) };
+  const box = bounds(drafts);
+  const target = { ...freePlace(current), ...(at?.x !== undefined && { x: at.x }), ...(at?.y !== undefined && { y: at.y }) };
   const zs = current.map((i) => i.z || 0);
   const placed = placeDrafts(drafts, {
     dx: target.x - (box?.minX ?? 0),
@@ -281,7 +283,9 @@ function placeOn(items: Y.Map<Y.Map<unknown>>, current: WhiteboardItem[], drafts
 // page is made, placed once it exists.
 export async function fillBoard(user: Identity, pageId: string, drafts: BoardDraft[]) {
   const page = await board(user, pageId, true);
-  await changeBoard(user, page, (items, current) => void placeOn(items, current, drafts));
+  await changeBoard(user, page, (items, current) => {
+    placeOn(items, current, drafts);
+  });
 }
 
 // ---- The tools ----
@@ -300,7 +304,7 @@ async function readWhiteboard(user: Identity, args: { pageId: string }) {
   // side: the side of the element a fixed end keeps its place on (#942).
   const endOf = (e: WhiteboardItem["from"]) => {
     const side = e?.id ? endAnchor(e)?.side : undefined;
-    return e ? { ...(e.id ? { id: e.id } : {}), x: round(e.x), y: round(e.y), ...(side ? { side } : {}) } : undefined;
+    return e ? { ...(!!e.id && { id: e.id }), x: round(e.x), y: round(e.y), ...(!!side && { side }) } : undefined;
   };
   const shown = list.slice(0, MAX_LISTED).map((item) => {
     const covered = !!item.covered;
@@ -308,25 +312,25 @@ async function readWhiteboard(user: Identity, args: { pageId: string }) {
     return {
       id: item.id,
       type: item.type === "embed" && !item.src ? "linkcard" : item.type,
-      ...(item.type !== "connector" ? { x: round(item.x), y: round(item.y), w: round(item.w), h: round(item.h) } : {}),
-      ...(!covered && typeof item.text === "string" && item.text ? { text: item.text } : {}),
-      ...(covered ? { covered: true } : {}),
-      ...(item.shape ? { shape: item.shape } : {}),
-      ...(item.fill ? { color: item.fill } : {}),
-      ...(item.stroke ? { stroke: item.stroke } : {}),
-      ...(item.textColor ? { textColor: item.textColor } : {}),
-      ...(item.fontSize ? { fontSize: item.fontSize } : {}),
-      ...(item.type === "connector" ? { from: endOf(item.from), to: endOf(item.to), route: item.route || "straight", arrow, ...(item.dashed ? { dashed: true } : {}) } : {}),
-      ...(item.url ? { url: item.url } : {}),
-      ...(item.type === "embed" && item.preview?.title ? { title: item.preview.title } : {}),
-      ...(item.pageId ? { pageId: item.pageId } : {}),
-      ...(item.rowId ? { recordId: item.rowId } : {}),
-      ...(item.emoji ? { emoji: item.emoji } : {}),
-      ...(item.cells && !covered ? { cells: item.cells } : {}),
-      ...(item.tags?.length ? { tags: item.tags } : {}),
-      ...(item.messages?.length ? { comments: item.messages.length } : {}),
-      ...(item.locked ? { locked: true } : {}),
-      ...(frameOf(item) ? { frame: frameOf(item) } : {}),
+      ...(item.type !== "connector" && { x: round(item.x), y: round(item.y), w: round(item.w), h: round(item.h) }),
+      ...(!covered && isText(item.text) && !!item.text && { text: item.text }),
+      ...(covered && { covered: true }),
+      ...(!!item.shape && { shape: item.shape }),
+      ...(!!item.fill && { color: item.fill }),
+      ...(!!item.stroke && { stroke: item.stroke }),
+      ...(!!item.textColor && { textColor: item.textColor }),
+      ...(!!item.fontSize && { fontSize: item.fontSize }),
+      ...(item.type === "connector" && { from: endOf(item.from), to: endOf(item.to), route: item.route || "straight", arrow, ...(!!item.dashed && { dashed: true }) }),
+      ...(!!item.url && { url: item.url }),
+      ...(item.type === "embed" && !!item.preview?.title && { title: item.preview.title }),
+      ...(!!item.pageId && { pageId: item.pageId }),
+      ...(!!item.rowId && { recordId: item.rowId }),
+      ...(!!item.emoji && { emoji: item.emoji }),
+      ...(!!item.cells && !covered && { cells: item.cells }),
+      ...(!!item.tags?.length && { tags: item.tags }),
+      ...(!!item.messages?.length && { comments: item.messages.length }),
+      ...(!!item.locked && { locked: true }),
+      ...(!!frameOf(item) && { frame: frameOf(item) }),
     };
   });
   return {
@@ -335,7 +339,7 @@ async function readWhiteboard(user: Identity, args: { pageId: string }) {
     url: pageLink(page.id),
     count: list.length,
     items: shown,
-    ...(list.length > MAX_LISTED ? { truncated: true } : {}),
+    ...(list.length > MAX_LISTED && { truncated: true }),
   };
 }
 
@@ -346,8 +350,10 @@ async function addWhiteboardItems(user: Identity, args: { pageId: string; items?
   if (args.items === undefined) {
     const source = (await boardSource(user, page.workspace_id, args))!;
     let added: WhiteboardItem[] = [];
-    await changeBoard(user, page, (items, current) => void (added = placeOn(items, current, source.drafts, args)));
-    return { ok: true, pageId: page.id, added: added.length, ids: added.map((i) => i.id), ...(source.skipped.length ? { skipped: source.skipped } : {}), url: pageLink(page.id) };
+    await changeBoard(user, page, (items, current) => {
+      added = placeOn(items, current, source.drafts, args);
+    });
+    return { ok: true, pageId: page.id, added: added.length, ids: added.map((i) => i.id), ...(!!source.skipped.length && { skipped: source.skipped }), url: pageLink(page.id) };
   }
   const refs = new Map<string, string>();
   const added: { ref?: string; id: string; type: string }[] = [];
@@ -357,7 +363,7 @@ async function addWhiteboardItems(user: Identity, args: { pageId: string; items?
       if (refs.has(item.ref)) throw new HttpError(400, `Der ref „${item.ref.slice(0, 100)}“ kommt doppelt vor.`);
       refs.set(item.ref, id);
     }
-    added.push({ ...(item.ref ? { ref: item.ref } : {}), id, type: item.type });
+    added.push({ ...(!!item.ref && { ref: item.ref }), id, type: item.type });
   }
   await changeBoard(user, page, (map, current) => {
     const known = new Map(current.map((i) => [i.id, i]));
@@ -365,16 +371,16 @@ async function addWhiteboardItems(user: Identity, args: { pageId: string; items?
       bottom = Math.min(0, ...current.map((i) => i.z || 0));
     // Elements without a place: in rows of four right of the content
     // (with the elements of this call that have one).
-    const placed = args.items!.filter((item) => item.type !== "connector" && item.x !== undefined && item.y !== undefined);
-    const start = freePlace([
-      ...current,
-      ...placed.map((item) => ({ type: item.type, x: item.x!, y: item.y!, w: item.w ?? DEFAULT_SIZE[item.type][0], h: item.h ?? DEFAULT_SIZE[item.type][1] }) as WhiteboardItem),
-    ]);
+    const placed = args.items!.flatMap(({ type, x, y, w, h }) => {
+      if (type === "connector" || x === undefined || y === undefined) return [];
+      return [{ type, x, y, w: w ?? DEFAULT_SIZE[type][0], h: h ?? DEFAULT_SIZE[type][1] }];
+    });
+    const start = freePlace([...current, ...placed]);
     let slot = 0;
     const made = new Map<string, WhiteboardItem>();
     const boxOf = (key: string) => made.get(key) || known.get(key);
     const resolve: Resolve = (e) => {
-      if (typeof e !== "string") return { x: e.x, y: e.y };
+      if (!isText(e)) return { x: e.x, y: e.y };
       const id = refs.get(e) ?? e;
       const target = boxOf(id);
       if (!target || target.type === "connector") throw missing(e);
@@ -389,7 +395,7 @@ async function addWhiteboardItems(user: Identity, args: { pageId: string; items?
       if (type === "connector") {
         if (fields.from === undefined || fields.to === undefined) throw new HttpError(400, "Ein Verbinder braucht from und to.");
         // Placed by their ends, like the board's own connectors.
-        next = { id, type: "connector", stroke: "#1f2937", strokeWidth: 2, route: "straight", endArrow: true, ...styled(fields, type), ...connectorEnds(fields, resolve), x: 0, y: 0, w: 0, h: 0, z: ++top } as WhiteboardItem;
+        next = { id, type: "connector", stroke: "#1f2937", strokeWidth: 2, route: "straight", endArrow: true, ...styled(fields, type), ...connectorEnds(fields, resolve), x: 0, y: 0, w: 0, h: 0, z: ++top };
       } else {
         const [w, h] = [fields.w ?? DEFAULT_SIZE[type][0], fields.h ?? DEFAULT_SIZE[type][1]];
         const auto = fields.x === undefined || fields.y === undefined;
@@ -409,14 +415,14 @@ async function addWhiteboardItems(user: Identity, args: { pageId: string; items?
         next = {
           ...base,
           ...styled(fields, type, base),
-          ...(type === "linkcard" ? linkCard(fields) : {}),
+          ...(type === "linkcard" && linkCard(fields)),
           x: clamp(at.x, -COORD, COORD),
           y: clamp(at.y, -COORD, COORD),
           w,
           h,
           z: type === "frame" ? --bottom : ++top,
           author: user.id,
-        } as WhiteboardItem;
+        };
         if (type !== "sticky") delete next.author;
       }
       made.set(id, next);
@@ -432,7 +438,7 @@ async function updateWhiteboardItems(user: Identity, args: { pageId: string; ite
   await changeBoard(user, page, (map, current) => {
     const known = new Map(current.map((i) => [i.id, i]));
     const resolve: Resolve = (e) => {
-      if (typeof e !== "string") return { x: e.x, y: e.y };
+      if (!isText(e)) return { x: e.x, y: e.y };
       const target = known.get(e);
       if (!target || target.type === "connector") throw missing(e);
       return { id: e, x: target.x + target.w / 2, y: target.y + target.h / 2 };
@@ -448,8 +454,8 @@ async function updateWhiteboardItems(user: Identity, args: { pageId: string; ite
       if ((fields.url !== undefined || fields.title !== undefined) && kind !== "linkcard") throw new HttpError(400, "url und title gibt es nur bei Linkkarten.");
       const patch: Partial<WhiteboardItem> = {
         ...styled(fields, kind, item),
-        ...(kind === "linkcard" ? linkCard({ ...fields, url: fields.url ?? item.url, title: fields.title ?? item.preview?.title }) : {}),
-        ...(item.type === "connector" ? connectorEnds(fields, resolve) : {}),
+        ...(kind === "linkcard" && linkCard({ ...fields, url: fields.url ?? item.url, title: fields.title ?? item.preview?.title })),
+        ...(item.type === "connector" && connectorEnds(fields, resolve)),
       };
       // An end named again on the element it is fixed to stays fixed (#942).
       for (const side of ["from", "to"] as const) {
@@ -509,7 +515,7 @@ export const whiteboardTools: WhiteboardTool[] = [
     input: z.object({ pageId }),
     write: false,
     thirdParty: true,
-    run: readWhiteboard as WhiteboardTool["run"],
+    run: readWhiteboard,
   },
   {
     name: "add_whiteboard_items",
@@ -524,7 +530,7 @@ export const whiteboardTools: WhiteboardTool[] = [
       y: coord.optional(),
     }),
     write: true,
-    run: addWhiteboardItems as WhiteboardTool["run"],
+    run: addWhiteboardItems,
   },
   {
     name: "update_whiteboard_items",
@@ -533,7 +539,7 @@ export const whiteboardTools: WhiteboardTool[] = [
       "Changes elements of a whiteboard by their id from read_whiteboard: text, x/y, w/h, color, stroke, textColor, fontSize, bold, align, shape; connectors also from/to, arrow, route, dashed; link cards url and title. Only the fields given change; connectors bound to a moved element follow it. Locked elements are refused.",
     input: z.object({ pageId, items: z.array(changedItem).min(1).max(MAX_ITEMS_PER_CALL) }),
     write: true,
-    run: updateWhiteboardItems as WhiteboardTool["run"],
+    run: updateWhiteboardItems,
   },
   {
     name: "remove_whiteboard_items",
@@ -543,6 +549,6 @@ export const whiteboardTools: WhiteboardTool[] = [
     input: z.object({ pageId, ids: z.array(z.string().trim().min(1).max(100)).min(1).max(MAX_ITEMS_PER_CALL) }),
     write: true,
     destructive: true,
-    run: removeWhiteboardItems as WhiteboardTool["run"],
+    run: removeWhiteboardItems,
   },
-];
+] satisfies WhiteboardTool<ReturnType<typeof readWhiteboard | typeof addWhiteboardItems | typeof updateWhiteboardItems | typeof removeWhiteboardItems>>[];

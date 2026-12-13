@@ -1,11 +1,14 @@
 import type { StoredVersionContent } from "../modules/document-model/version-payload";
-import { test } from "node:test";
+import { test, type TestContext } from "node:test";
+import { execFileSync } from "node:child_process";
+import { Window } from "happy-dom";
 import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import * as Y from "yjs";
 import { updateYFragment } from "@tiptap/y-tiptap";
+import type { CommentAnchor } from "../modules/document-model/inline-comment-types";
 import type { Identity } from "../modules/shared/types";
 import {
   commentAnchor,
@@ -54,7 +57,7 @@ async function fixture() {
     wid = await createWorkspace(owner.id, "Inline tests"),
     sid = String((await one("SELECT id FROM spaces WHERE workspace_id=?", wid))!.id);
   await run("INSERT INTO members VALUES(?,?,?)", wid, viewer.id, "viewer");
-  const act = async (data: Record<string, unknown>, u = owner): Promise<any> =>
+  const act = async <Input extends { action: string }>(data: Input, u = owner): Promise<any> =>
     await command(u, data);
   const pageId = (await act({
     action: "page.create",
@@ -287,7 +290,10 @@ test("relative anchors follow insertions, reject stale drafts, and detach after 
     anchor = await f.anchor(),
     c = await f.create();
   await withCommentDocument(f.pageId, null, async (b) => {
-    const text = (b.type.get(0) as Y.XmlElement).get(0) as Y.XmlText;
+    const paragraph = b.type.get(0);
+    assert.ok(paragraph instanceof Y.XmlElement);
+    const text = paragraph.get(0);
+    assert.ok(text instanceof Y.XmlText);
     text.insert(0, "New ");
     await run(
       "UPDATE documents SET state=? WHERE page_id=?",
@@ -303,7 +309,10 @@ test("relative anchors follow insertions, reject stale drafts, and detach after 
   // Original quote still matches after insertion before the selection.
   await f.create(f.viewer, { anchor });
   await withCommentDocument(f.pageId, null, async (b) => {
-    const text = (b.type.get(0) as Y.XmlElement).get(0) as Y.XmlText;
+    const paragraph = b.type.get(0);
+    assert.ok(paragraph instanceof Y.XmlElement);
+    const text = paragraph.get(0);
+    assert.ok(text instanceof Y.XmlText);
     text.delete(10, 5);
     await run(
       "UPDATE documents SET state=? WHERE page_id=?",
@@ -506,58 +515,55 @@ test("database snapshots recover row threads after deletion with visible histori
     assert.ok(commentRange(b, thread.anchor, g)),
   );
 });
-test("comment draft storage scopes users and documents, expires stale drafts and reports quota failures", async () => {
+function draftTab(t: TestContext) {
+  const tab = new Window({ url: "https://flowplan.test/" });
+  const session = Proxy.revocable(tab, {});
+  for (const key of ["window", "document", "sessionStorage"] as const) {
+    const previous = Object.getOwnPropertyDescriptor(globalThis, key);
+    Object.defineProperty(globalThis, key, { configurable: true, get: () => session.proxy[key] });
+    t.after(() => {
+      if (previous) Object.defineProperty(globalThis, key, previous);
+      else Reflect.deleteProperty(globalThis, key);
+    });
+  }
+  t.after(() => tab.happyDOM.close());
+  return session;
+}
+test("comment draft storage scopes users and documents, expires stale drafts and reports quota failures", async (t) => {
   const { readCommentDrafts, saveCommentDrafts } =
     await import("../modules/comments/comment-drafts");
-  const previous = Object.getOwnPropertyDescriptor(
-      globalThis,
-      "sessionStorage",
-    ),
-    values = new Map<string, string>();
-  const storage = {
-    getItem: (key: string) => values.get(key) || null,
-    setItem: (key: string, value: string) => {
-      values.set(key, value);
-    },
-    removeItem: (key: string) => values.delete(key),
-  };
-  Object.defineProperty(globalThis, "sessionStorage", {
-    configurable: true,
-    value: storage,
+  const session = draftTab(t);
+  const tid = id(),
+    mid = id();
+  assert.equal(
+    saveCommentDrafts("user:doc:row", "Pending", {
+      [tid]: { id: mid, body: "Reply" },
+    }),
+    true,
+  );
+  assert.equal(readCommentDrafts("user:doc:row").replies[tid].body, "Reply");
+  assert.equal(readCommentDrafts("other:doc:row").body, "");
+  const data = JSON.parse(sessionStorage.getItem("user:doc:row")!);
+  data.time = Date.now() - 86400001;
+  sessionStorage.setItem("user:doc:row", JSON.stringify(data));
+  assert.equal(readCommentDrafts("user:doc:row").body, "");
+  sessionStorage.setItem("user:doc:row", "invalid");
+  assert.equal(readCommentDrafts("user:doc:row").body, "");
+  const quotaResult = execFileSync(process.execPath, ["--experimental-webstorage", "--import", "tsx", "--input-type=module"], {
+    encoding: "utf8",
+    input: `
+      import assert from "node:assert/strict";
+      import { saveCommentDrafts } from "./modules/comments/comment-drafts.ts";
+      sessionStorage.setItem("fill", "x".repeat(5 * 1024 * 1024 - "fill".length));
+      assert.throws(() => sessionStorage.setItem("user:doc:row", "Pending"), { name: "QuotaExceededError" });
+      process.stdout.write(JSON.stringify(saveCommentDrafts("user:doc:row", "Pending", {})));
+    `,
   });
-  try {
-    const tid = id(),
-      mid = id();
-    assert.equal(
-      saveCommentDrafts("user:doc:row", "Pending", {
-        [tid]: { id: mid, body: "Reply" },
-      }),
-      true,
-    );
-    assert.equal(readCommentDrafts("user:doc:row").replies[tid].body, "Reply");
-    assert.equal(readCommentDrafts("other:doc:row").body, "");
-    const data = JSON.parse(values.get("user:doc:row")!);
-    data.time = Date.now() - 86400001;
-    values.set("user:doc:row", JSON.stringify(data));
-    assert.equal(readCommentDrafts("user:doc:row").body, "");
-    values.set("user:doc:row", "invalid");
-    assert.equal(readCommentDrafts("user:doc:row").body, "");
-    storage.setItem = () => {
-      throw new Error("Quota");
-    };
-    assert.equal(saveCommentDrafts("user:doc:row", "Pending", {}), false);
-    Object.defineProperty(globalThis, "sessionStorage", {
-      configurable: true,
-      get() {
-        throw new Error("Storage denied");
-      },
-    });
-    assert.deepEqual(readCommentDrafts("user:doc:row").replies, {});
-    assert.equal(saveCommentDrafts("user:doc:row", "Pending", {}), false);
-  } finally {
-    if (previous) Object.defineProperty(globalThis, "sessionStorage", previous);
-    else Reflect.deleteProperty(globalThis, "sessionStorage");
-  }
+  assert.equal(JSON.parse(quotaResult), false);
+  session.revoke();
+  assert.throws(() => sessionStorage, TypeError);
+  assert.deepEqual(readCommentDrafts("user:doc:row").replies, {});
+  assert.equal(saveCommentDrafts("user:doc:row", "Pending", {}), false);
 });
 test("archived database versions remap row threads and reject foreign row references atomically", async () => {
   const f = await fixture(),
@@ -978,61 +984,44 @@ test("archives retain rich comments while imported mentions become historical an
   assert.equal((await all("SELECT id FROM pages")).length, count);
 });
 
-test("rich comment drafts preserve formatting and mentions separately for new messages and replies", async () => {
+test("rich comment drafts preserve formatting and mentions separately for new messages and replies", async (t) => {
   const { saveCommentDrafts, readCommentDrafts } =
     await import("../modules/comments/comment-drafts");
-  const previous = Object.getOwnPropertyDescriptor(
-      globalThis,
-      "sessionStorage",
-    ),
-    values = new Map<string, string>();
-  Object.defineProperty(globalThis, "sessionStorage", {
-    configurable: true,
-    value: {
-      getItem: (k: string) => values.get(k) || null,
-      setItem: (k: string, v: string) => values.set(k, v),
-      removeItem: (k: string) => values.delete(k),
+  draftTab(t);
+  const content = {
+      type: "doc",
+      content: [
+        {
+          type: "paragraph",
+          content: [
+            {
+              type: "text",
+              text: "Draft",
+              marks: [{ type: "bold" as const }],
+            },
+          ],
+        },
+      ],
     },
-  });
-  try {
-    const content = {
-        type: "doc",
-        content: [
-          {
-            type: "paragraph",
-            content: [
-              {
-                type: "text",
-                text: "Draft",
-                marks: [{ type: "bold" as const }],
-              },
-            ],
-          },
-        ],
-      },
-      tid = id();
-    assert.equal(
-      saveCommentDrafts(
-        "rich",
-        "Draft",
-        { [tid]: { id: id(), body: "Draft", content } },
-        content,
-      ),
-      true,
-    );
-    const saved = readCommentDrafts("rich");
-    assert.deepEqual(saved.content, content);
-    assert.deepEqual(saved.replies[tid].content, content);
-    const corrupt = JSON.parse(values.get("rich")!);
-    corrupt.content.content[0].content[0].marks = [
-      { type: "link", attrs: { href: "javascript:alert(1)" } },
-    ];
-    values.set("rich", JSON.stringify(corrupt));
-    assert.equal(readCommentDrafts("rich").body, "");
-  } finally {
-    if (previous) Object.defineProperty(globalThis, "sessionStorage", previous);
-    else Reflect.deleteProperty(globalThis, "sessionStorage");
-  }
+    tid = id();
+  assert.equal(
+    saveCommentDrafts(
+      "rich",
+      "Draft",
+      { [tid]: { id: id(), body: "Draft", content } },
+      content,
+    ),
+    true,
+  );
+  const saved = readCommentDrafts("rich");
+  assert.deepEqual(saved.content, content);
+  assert.deepEqual(saved.replies[tid].content, content);
+  const corrupt = JSON.parse(sessionStorage.getItem("rich")!);
+  corrupt.content.content[0].content[0].marks = [
+    { type: "link", attrs: { href: "javascript:alert(1)" } },
+  ];
+  sessionStorage.setItem("rich", JSON.stringify(corrupt));
+  assert.equal(readCommentDrafts("rich").body, "");
 });
 test("thread.reanchor moves a thread to its moved passage, only for editors, the same text and a lost anchor (#314)", async () => {
   const f = await fixture(),
@@ -1040,7 +1029,7 @@ test("thread.reanchor moves a thread to its moved passage, only for editors, the
     nested = await f.create(f.owner, {
       anchor: await withCommentDocument(f.pageId, null, (b, g) => commentAnchor(b, 24, 36, g)),
     });
-  const reanchor = async (threadId: string, anchor: unknown, u = f.owner) =>
+  const reanchor = async (threadId: string, anchor: CommentAnchor, u = f.owner) =>
     await f.act({ action: "thread.reanchor", pageId: f.pageId, threadId, anchor }, u);
   // Nothing moved yet: the thread still has its passage.
   await assert.rejects(
@@ -1059,7 +1048,7 @@ test("thread.reanchor moves a thread to its moved passage, only for editors, the
       list = b.content.child(1),
       next = b.content.type.create(null, [list, para]);
     b.doc.transact(() =>
-      updateYFragment(b.doc, b.type, next, { mapping: b.mapping, isOMark: new Map() } as never),
+      updateYFragment(b.doc, b.type, next, { mapping: b.mapping, isOMark: new Map() }),
     );
     await run(
       "UPDATE documents SET state=? WHERE page_id=?",

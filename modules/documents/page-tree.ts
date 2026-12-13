@@ -314,11 +314,10 @@ export async function duplicatePages(
           fields: JSON.stringify(
             fields.map((f) => ({
               ...f,
-              ...(f.relationPage
-                ? {
+              ...(!!f.relationPage &&
+                  {
                     relationPage: pageIds.get(f.relationPage) || f.relationPage,
-                  }
-                : {}),
+                  }),
             })),
           ),
           views: JSON.stringify(

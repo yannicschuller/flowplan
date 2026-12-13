@@ -2,7 +2,7 @@
 // the document is drawn only once the record comes into view (the
 // plain-text excerpt until then), and the fade and "Show full content" only
 // appear when the document is taller than its box.
-import { test } from "node:test";
+import { after, test } from "node:test";
 import assert from "node:assert/strict";
 import { Window } from "happy-dom";
 import { contentClipped, feedExcerpt } from "../modules/database-model/database-feed";
@@ -10,17 +10,6 @@ import { contentClipped, feedExcerpt } from "../modules/database-model/database-
 const win = new Window({ url: "https://flowplan.test/" });
 // A German page: the texts below are the German ones, not the default language.
 win.document.documentElement.lang = "de";
-Object.assign(globalThis, {
-  window: win,
-  document: win.document,
-  HTMLElement: win.HTMLElement,
-  Element: win.Element,
-  Node: win.Node,
-  Event: win.Event,
-  MouseEvent: win.MouseEvent,
-});
-(globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
-
 // Layout: the box (.feed-compact) and its content (.feed-compact-content).
 const size = { box: 240, content: 100 };
 Object.defineProperty(win.HTMLElement.prototype, "clientHeight", {
@@ -62,7 +51,27 @@ class FakeResizeObserver {
     this.entry.live = false;
   }
 }
-Object.assign(globalThis, { IntersectionObserver: FakeIntersectionObserver, ResizeObserver: FakeResizeObserver });
+const browser = {
+  window: win,
+  IntersectionObserver: FakeIntersectionObserver,
+  ResizeObserver: FakeResizeObserver,
+  document: win.document,
+  HTMLElement: win.HTMLElement,
+  Element: win.Element,
+  Node: win.Node,
+  Event: win.Event,
+  MouseEvent: win.MouseEvent,
+  IS_REACT_ACT_ENVIRONMENT: true,
+};
+for (const [name, value] of Object.entries(browser)) {
+  const previous = Object.getOwnPropertyDescriptor(globalThis, name);
+  Object.defineProperty(globalThis, name, { configurable: true, writable: true, value });
+  after(() => {
+    if (previous) Object.defineProperty(globalThis, name, previous);
+    else Reflect.deleteProperty(globalThis, name);
+  });
+}
+after(() => win.happyDOM.close());
 
 const React = await import("react");
 const { act } = React;
@@ -73,16 +82,13 @@ function setup(lazy: boolean) {
   const host = document.createElement("div");
   document.body.append(host);
   const root = createRoot(host);
-  act(() =>
-    root.render(
-      React.createElement(FeedCompact, {
-        placeholder: lazy ? React.createElement("p", { className: "feed-excerpt" }, "a: 1 b: 2") : undefined,
-        children: React.createElement("pre", { className: "doc" }, React.createElement("code", null, "a: 1\nb: 2")),
-      }),
-    ),
-  );
-  const box = () => host.querySelector(".feed-compact") as unknown as HTMLElement;
-  const button = () => host.querySelector("button.feed-expand") as unknown as HTMLButtonElement | null;
+  const props: React.ComponentProps<typeof FeedCompact> = {
+    placeholder: lazy ? React.createElement("p", { className: "feed-excerpt" }, "a: 1 b: 2") : undefined,
+    children: React.createElement("pre", { className: "doc" }, React.createElement("code", null, "a: 1\nb: 2")),
+  };
+  act(() => root.render(React.createElement(FeedCompact, props)));
+  const box = () => host.querySelector<HTMLElement>(".feed-compact")!;
+  const button = () => host.querySelector<HTMLButtonElement>("button.feed-expand");
   const resized = () => act(() => resizes.filter((r) => r.live).forEach((r) => r.callback()));
   return {
     host,

@@ -3,7 +3,8 @@
 // pdf-viewer.tsx): all pages, zoom, download, and – for who may edit the page
 // the file belongs to – writing on the PDF with the ink engine
 // (modules/notebooks/ui/ink, modules/notebooks/ink/README.md). Loaded on first use.
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useRef, useState } from "react";
+import { useSubscription } from "@/modules/ui/ui/effects";
 import {
   ArrowsOut,
   Cards,
@@ -16,6 +17,8 @@ import {
   PencilSimpleLine,
   X,
 } from "@phosphor-icons/react";
+import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
+import { useResizeMeasure } from "@/modules/ui/ui/observer-effects";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { cn } from "@/modules/ui/cn";
 import { useInkShortcuts } from "@/modules/notebooks/ui/ink/use-ink-editor";
@@ -62,7 +65,6 @@ export default function PdfViewerDialog({ src, title, page: startPage, onClose }
   const ann = usePdfAnnotations(src, title, annotating);
   const { editor, ink, save, notice, setNotice } = ann;
   const [cards, setCards] = useState(false);
-  useEffect(() => setCards(!!fileIdOf(src) && flashcardsAiAvailable()), [src]);
   useInkShortcuts(editor, annotating);
   async function finish() {
     if (editor.dirty && !(await save())) return;
@@ -83,25 +85,22 @@ export default function PdfViewerDialog({ src, title, page: startPage, onClose }
     onClose();
     openFlashcardsAi({ file: { id: fileId, name: title || "PDF", pages } });
   }
-  useEffect(() => {
-    let alive = true;
-    loadPdf(src)
-      .then((d) => alive && setDoc(d))
-      .catch(() => alive && setError(true));
-    return () => {
-      alive = false;
-    };
-  }, [src]);
+  const load = useCallback(() => loadPdf(src), [src]);
+  useAbortableTask(load, {
+    onStart: () => setCards(!!fileIdOf(src) && flashcardsAiAvailable()),
+    onSuccess: setDoc,
+    onError: () => setError(true),
+  });
   // Keys, focus in and back to the opener, the page held (#727).
   const dialog = useViewerDialog((event) => {
     if (event.defaultPrevented) return;
-    if (event.key === "Escape") void close();
+    if (event.key === "Escape") close().catch(() => console.warn("PDF viewer close failed"));
     // ⌘/Ctrl+S saves annotations being written that are not saved yet
     // (#723) – otherwise it does nothing: no empty version, no error for
     // who may not write on the PDF, and no browser "Save page" either.
     if ((event.metaKey || event.ctrlKey) && shortcutLetter(event) === "s") {
       event.preventDefault();
-      if (annotating && editor.dirty && ink?.canEdit) void save();
+      if (annotating && editor.dirty && ink?.canEdit) save().catch(() => console.warn("PDF annotation save failed"));
     }
     if ((event.metaKey || event.ctrlKey) && (event.key === "+" || event.key === "=")) {
       event.preventDefault();
@@ -115,25 +114,18 @@ export default function PdfViewerDialog({ src, title, page: startPage, onClose }
   // Pages fit the width of the pages area (at most 900 px), times the
   // zoom – measured whenever it changes (#728): with the window, and when
   // the scrollbar comes with the pages.
-  useEffect(() => {
-    const el = scroller.current;
-    if (!el) return;
-    const measure = () => setFitWidth(Math.max(120, Math.min(900, (el.clientWidth || window.innerWidth) - 32)));
-    measure();
-    const observer = new ResizeObserver(measure);
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, []);
+  useResizeMeasure(scroller, (el) => setFitWidth(Math.max(120, Math.min(900, (el.clientWidth || window.innerWidth) - 32))));
   // Pages not drawn yet take page 1's proportions (#728), so a jump to a
   // page lands on it.
   const placeholder = useFirstPageSize(doc);
   const onScroll = useCallback(() => setCurrent(currentPageOf(scroller.current)), []);
   // Opened at a page (a link to it, #392): there once the pages are laid
   // out in their proportions.
-  useEffect(() => {
-    if (!doc || placeholder === undefined || !startPage || startPage < 2) return;
-    const frame = requestAnimationFrame(() => scrollToPage(scroller.current, Math.min(startPage, doc.numPages)));
-    return () => cancelAnimationFrame(frame);
+  useSubscription(() => {
+    const frame = doc && placeholder !== undefined && startPage && startPage >= 2
+      ? requestAnimationFrame(() => scrollToPage(scroller.current, Math.min(startPage, doc.numPages)))
+      : undefined;
+    return () => { if (frame !== undefined) cancelAnimationFrame(frame); };
   }, [doc, placeholder, startPage]);
   // Two fingers (also while the pen draws, pen-only or not) and trackpads
   // zoom anchored where they pinch, and two fingers pan (use-pinch-zoom.ts).
@@ -145,7 +137,9 @@ export default function PdfViewerDialog({ src, title, page: startPage, onClose }
   // takes the page then); the contents open beside the pages.
   const outline = usePdfOutline(doc);
   const [contents, setContents] = useState(false);
-  const go = (place: PdfPlace) => doc && void scrollToPlace(scroller.current, doc, place);
+  const go = (place: PdfPlace) => {
+    if (doc) scrollToPlace(scroller.current, doc, place).catch(() => console.warn("PDF link navigation failed"));
+  };
   return (
     <div
       className="pdf-viewer position-fixed inset-0 z-(--z-viewer) flex animate-fade-in flex-col bg-pdf-backdrop pr-(--safe-right) pb-(--safe-bottom) pl-(--safe-left) focus:[outline:none] print:hidden"
@@ -171,7 +165,7 @@ export default function PdfViewerDialog({ src, title, page: startPage, onClose }
             <button
               type="button"
               className={BAR_BUTTON}
-              onClick={() => void createCards()}
+              onClick={() => { createCards().catch(() => console.warn("PDF viewer action failed")); }}
               aria-label={t("Lernkarten erstellen", "Create flashcards")}
               title={t(`Lernkarten mit KI aus Seite ${current} oder weiteren Seiten erstellen`, `Create flashcards with AI from page ${current} or more pages`)}
             >
@@ -211,17 +205,17 @@ export default function PdfViewerDialog({ src, title, page: startPage, onClose }
               aria-label={t("Mit Anmerkungen herunterladen", "Download with annotations")}
               title={t("Mit Anmerkungen herunterladen", "Download with annotations")}
               disabled={exporting}
-              onClick={() => void ann.downloadAnnotated()}
+              onClick={() => { ann.downloadAnnotated().catch(() => console.warn("PDF viewer action failed")); }}
             >
               <FileArrowDown size={18} />
             </button>
           )}
-          <button type="button" className={BAR_ICON} aria-label={t("Schließen", "Close")} title={t("Schließen", "Close")} onClick={() => void close()}>
+          <button type="button" className={BAR_ICON} aria-label={t("Schließen", "Close")} title={t("Schließen", "Close")} onClick={() => { close().catch(() => console.warn("PDF viewer action failed")); }}>
             <X size={18} />
           </button>
         </span>
       </header>
-      {annotating && <AnnotateBar ann={ann} onDone={() => void finish()} />}
+      {annotating && <AnnotateBar ann={ann} onDone={() => { finish().catch(() => console.warn("PDF viewer action failed")); }} />}
       <PdfNotice notice={notice} onDismiss={() => setNotice(null)} />
       <div className="relative flex min-h-0 flex-1">
       {contents && outline.length > 0 && (

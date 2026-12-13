@@ -11,7 +11,7 @@ import { MessengerSettings } from "@/modules/notifications/ui/messenger-settings
 import { WeeklyDigestSettings } from "@/modules/notifications/ui/weekly-digest-settings";
 import { NotificationSoundSettings } from "@/modules/notifications/ui/notification-sound-settings";
 import PushSettings from "@/modules/notifications/ui/push-settings";
-import { useUserSettings } from "../user-context";
+import { settingsError, useUserSettings } from "../user-context";
 import { NotificationPreview } from "../previews";
 import { FreeBusySetting } from "@/modules/scheduling/ui/freebusy-setting";
 import { SECTION_TABS } from "@/modules/settings/settings-tabs";
@@ -20,7 +20,15 @@ import { SettingsTabs } from "../settings-tabs";
 
 export default function NotificationsSection() {
   const t = useT();
-  const { boot, mutate } = useUserSettings();
+  const { boot, mutate, onRefresh, onError } = useUserSettings();
+  const write: (body: Parameters<typeof mutate>[0], options: { refresh: false }) => ReturnType<typeof mutate> = mutate;
+  const reload = async () => {
+    try {
+      await onRefresh();
+    } catch (cause) {
+      onError(settingsError(cause));
+    }
+  };
   // Chat apps (modules/notifications/messengers.ts): what the instance allows and what is
   // connected. Not in the demo and not with API tokens – then none.
   const { query, replace: setMessengers } = useSettingsResource<MessengerOverview>("/api/messengers", { enabled: !boot.user.demo });
@@ -48,13 +56,14 @@ export default function NotificationsSection() {
             {boot.notificationPrefs && (
               <NotificationSettings
                 prefs={boot.notificationPrefs}
+                refresh={{ snapshot: boot.notificationPrefs, reload }}
                 messenger={chatApps}
                 admin={!!boot.user.isAdmin}
                 threshold={boot.incidentThreshold}
                 // Only what changed (#945): the server keeps the rest as stored.
-                onThreshold={(threshold) => mutate({ action: "notification.prefs", kind: "incident", threshold })}
-                onReset={() => mutate({ action: "notification.reset" })}
-                onChange={(kind, change) => mutate({ action: "notification.prefs", kind, ...change })}
+                onThreshold={(threshold) => write({ action: "notification.prefs", kind: "incident", threshold }, { refresh: false })}
+                onReset={() => write({ action: "notification.reset" }, { refresh: false })}
+                onChange={(kind, change) => write({ action: "notification.prefs", kind, ...change }, { refresh: false })}
               />
             )}
           </>

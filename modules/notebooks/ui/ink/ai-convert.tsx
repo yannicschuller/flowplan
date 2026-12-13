@@ -8,7 +8,9 @@
 //   – "Neben die Handschrift": the strokes stay, the text box goes next to them,
 //   – "Kopieren": the text to the clipboard.
 // Placing it is one undo step of the ink, saved like every other change.
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
+import { z } from "zod";
+import { useCallback, useMemo, useRef, useState } from "react";
 import { ClipboardText, Sparkle, TextAa, TextColumns } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { Modal } from "@/modules/ui/ui/ui";
@@ -45,23 +47,20 @@ export function AiConvertDialog({
   const [png, setPng] = useState<{ blob: Blob; url: string } | null>(null);
   const [state, setState] = useState<State>({ step: "ready" });
   const abort = useRef<AbortController | null>(null);
-  useEffect(() => {
-    let url = "";
-    let gone = false;
-    void inkAreaPng(pens, { background: "#ffffff" })
-      .then((result) => {
-        if (gone || !result) return;
-        url = URL.createObjectURL(result.blob);
-        setPng({ blob: result.blob, url });
-      })
-      .catch(() => !gone && setState({ step: "failed", message: t("Die Auswahl konnte nicht als Bild erstellt werden.", "The selection could not be turned into a picture.") }));
-    return () => {
-      gone = true;
-      if (url) URL.revokeObjectURL(url);
+  const renderPreview = useCallback(async (signal: AbortSignal) => {
+    const result = await inkAreaPng(pens, { background: "#ffffff" });
+    if (!result || signal.aborted) return null;
+    const url = URL.createObjectURL(result.blob);
+    signal.addEventListener("abort", () => {
+      URL.revokeObjectURL(url);
       abort.current?.abort();
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, { once: true });
+    return { blob: result.blob, url };
   }, [pens]);
+  useAbortableTask(renderPreview, {
+    onSuccess: setPng,
+    onError: () => setState({ step: "failed", message: t("Die Auswahl konnte nicht als Bild erstellt werden.", "The selection could not be turned into a picture.") }),
+  });
 
   const recognize = async () => {
     if (!png) return;
@@ -75,7 +74,7 @@ export function AiConvertDialog({
       setState(text.trim() ? { step: "done", text } : { step: "failed", message: t("In der Auswahl wurde kein Text erkannt.", "No text was recognised in the selection.") });
     } catch (error) {
       if (controller.signal.aborted) return;
-      setState({ step: "failed", message: (error as Error).message || t("Die Handschrift konnte nicht erkannt werden.", "The handwriting could not be recognised.") });
+      setState({ step: "failed", message: z.object({ message: z.string() }).safeParse(error).data?.message || t("Die Handschrift konnte nicht erkannt werden.", "The handwriting could not be recognised.") });
     }
   };
 
@@ -91,7 +90,7 @@ export function AiConvertDialog({
       x: Math.round(at.x * 100) / 100,
       y: Math.round(at.y * 100) / 100,
       text: text.slice(0, INK_LIMITS.textLength),
-      ...(style.font ? { font: style.font } : {}),
+      ...(!!style.font && { font: style.font }),
       // Keeps when the handwriting was written (notebook audio).
       ...firstRec(pens),
     };
@@ -124,7 +123,7 @@ export function AiConvertDialog({
 
   return (
     <Modal sheet open onClose={onClose} title={t("Handschrift in Text umwandeln", "Convert handwriting to text")} className="ink-ai-convert">
-      {png && <img className="ink-ai-convert-preview block max-w-full max-h-fixed-180 m-[0_auto_theme(--spacing-fixed-12)] [background:#fff] object-contain" src={png.url} alt={t("Die markierte Handschrift", "The selected handwriting")} />}
+      {png && <img className="ink-ai-convert-preview block max-w-full max-h-fixed-180 m-[0_auto_theme(--spacing-fixed-12)] [background:theme(--color-white)] object-contain" src={png.url} alt={t("Die markierte Handschrift", "The selected handwriting")} />}
       {state.step === "done" ? (
         <>
           <label className="ink-ai-convert-label block mb-fixed-4 [font-weight:600]" htmlFor="ink-ai-convert-text">
@@ -142,7 +141,7 @@ export function AiConvertDialog({
             }}
           />
           <div className="modal-actions ink-ai-convert-actions">
-            <button type="button" className="button" onClick={() => void copy()}>
+            <button type="button" className="button" onClick={copy}>
               <ClipboardText size={16} /> {copied ? t("Kopiert", "Copied") : t("Kopieren", "Copy")}
             </button>
             <button type="button" className="button" disabled={!state.text.trim()} onClick={() => place("beside")}>
@@ -170,7 +169,7 @@ export function AiConvertDialog({
             <button type="button" className="button" onClick={onClose}>
               {t("Abbrechen", "Cancel")}
             </button>
-            <button type="button" className="button primary" disabled={!png || state.step === "working"} onClick={() => void recognize()}>
+            <button type="button" className="button primary" disabled={!png || state.step === "working"} onClick={recognize}>
               <Sparkle size={16} /> {state.step === "working" ? t("Wird erkannt …", "Recognising …") : t("Erkennen", "Recognise")}
             </button>
           </div>

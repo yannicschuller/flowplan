@@ -35,7 +35,7 @@ const failure = (e: unknown) => {
   // Never the error object itself: it could carry what was entered.
   if (!(e instanceof HttpError)) console.error("Wiederherstellung beim Einrichten:", (e as Error)?.message);
   return Response.json(
-    { error: e instanceof HttpError ? e.message : "Wiederherstellung fehlgeschlagen.", ...(e instanceof KeyRequired ? { needsKey: true } : {}) },
+    { error: e instanceof HttpError ? e.message : "Wiederherstellung fehlgeschlagen.", ...(e instanceof KeyRequired && { needsKey: true }) },
     { status: e instanceof HttpError ? e.status : serverError(e), headers },
   );
 };

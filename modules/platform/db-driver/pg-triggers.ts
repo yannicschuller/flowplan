@@ -15,7 +15,7 @@ import { postgresDialect } from "./dialect";
 export type PgTrigger = { name: string; table: string; sql: string };
 
 // Triggers whose body needs more than the mechanical translation.
-const OVERRIDES: Record<string, string> = {
+const OVERRIDES = {
   // SQLite also fills seq from the rowid here; Postgres' seq is an identity.
   pages_created_at: `IF NEW.created_at IS NULL THEN UPDATE pages SET created_at=${"to_char(statement_timestamp() AT TIME ZONE 'UTC','YYYY-MM-DD HH24:MI:SS')"} WHERE id=NEW.id; END IF;`,
   // SQLite: by rowid (the space just inserted). Postgres has no rowid: by id.
@@ -26,9 +26,13 @@ const OVERRIDES: Record<string, string> = {
 // writer at a time; under READ COMMITTED two transactions both delete
 // nothing and both insert (a unique violation – found by the cluster load
 // test on the offline change log). These inserts become upserts.
-const UPSERTS: Record<string, string> = {
+const UPSERTS = {
   offline_changes: "ON CONFLICT(page_id,row_id) DO UPDATE SET at=GREATEST(offline_changes.at,excluded.at)",
 };
+
+function hasStatement<T extends Record<string, string>>(statements: T, name: string): name is keyof T & string {
+  return name in statements;
+}
 
 // unixepoch()*1000 counts whole seconds; julianday('now') milliseconds.
 const NOW_MS = postgresDialect.nowMs();
@@ -80,12 +84,12 @@ export function translateTrigger(sqliteSql: string): PgTrigger {
   const event = eventRaw.replace(/\s+/g, " ").toUpperCase().replace(/^UPDATE OF /, "UPDATE OF ").replace(/ OF (.*)$/, (_m, cols: string) => ` OF ${cols.toLowerCase().split(/\s*,\s*/).join(",")}`);
   const kind = event.startsWith("INSERT") ? "INSERT" : event.startsWith("DELETE") ? "DELETE" : "UPDATE";
   const pass = timing === "AFTER" ? "NULL" : kind === "DELETE" ? "OLD" : "NEW";
-  const lines = (OVERRIDES[name] ? [OVERRIDES[name].replace(/;$/, "")] : statements(body)).map((s) => {
+  const lines = (hasStatement(OVERRIDES, name) && OVERRIDES[name] ? [OVERRIDES[name].replace(/;$/, "")] : statements(body)).map((s) => {
     const raise = /^SELECT\s+RAISE\s*\(\s*(IGNORE|ABORT|FAIL|ROLLBACK)\s*(?:,\s*'((?:[^']|'')*)')?\s*\)$/i.exec(s);
     if (raise) return raise[1].toUpperCase() === "IGNORE" ? "RETURN NULL;" : `RAISE EXCEPTION '%', '${raise[2] ?? "constraint failed"}';`;
     let out = triggerSql(s);
     const target = /^INSERT\s+INTO\s+(\w+)/i.exec(out)?.[1]?.toLowerCase();
-    if (target && UPSERTS[target] && !/\bON\s+CONFLICT\b/i.test(out)) out += ` ${UPSERTS[target]}`;
+    if (target && hasStatement(UPSERTS, target) && UPSERTS[target] && !/\bON\s+CONFLICT\b/i.test(out)) out += ` ${UPSERTS[target]}`;
     else if (/^INSERT\s+INTO\b/i.test(out) && /\bNOT\s+EXISTS\s*\(/i.test(out) && !/\bON\s+CONFLICT\b/i.test(out)) out += " ON CONFLICT DO NOTHING";
     return `${out};`;
   });

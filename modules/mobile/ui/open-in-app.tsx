@@ -6,7 +6,8 @@
 // that "Im Browser bleiben" stops. The link is the apps' own
 // flowplan://open?url=…, set from script (window.location) – no inline
 // script, no cookie; what is remembered stays in this browser.
-import { useEffect, useState } from "react";
+import { useState } from "react";
+import { useSubscription } from "@/modules/ui/ui/effects";
 import { AppWindow, X } from "@phosphor-icons/react";
 import { currentOS } from "@/modules/shared/device-os";
 import { flowplanAppHost } from "@/modules/ui/native-app";
@@ -58,39 +59,50 @@ const go = () => {
 
 type State = { offer: "banner" | "redirect"; kind: AppKind; pref: OpenInAppPref } | null;
 
+async function readUsage(): Promise<AppUsage | null> {
+  try {
+    const response = await fetch("/api/app-usage", { cache: "no-store" });
+    return response.ok ? await response.json() : null;
+  } catch {
+    return null;
+  }
+}
+
+function subscribeOffer(paused: boolean, show: (state: State) => void) {
+  if (paused) return () => {};
+  const kind = appKindFor(currentOS());
+  const pref = readPref();
+  if (!kind || !pref || flowplanAppHost()) return () => {};
+  const input = { inApp: false, kind, href: window.location.href, pref, tabDone: tabDone(), now: Date.now() };
+  const first = openInAppOffer({ ...input, usage: null });
+  if (first !== "none") {
+    show({ offer: first, kind, pref });
+    return () => {};
+  }
+  // Nothing remembered here: the instance knows whether the account
+  // signed in with the app – asked only when its answer could matter.
+  if (openInAppOffer({ ...input, usage: { mobile: true, desktop: true } }) === "none") return () => {};
+  let gone = false;
+  readUsage().then((usage) => {
+    if (gone || !usage) return;
+    const offer = openInAppOffer({ ...input, usage });
+    if (offer !== "none") show({ offer, kind, pref });
+  }).catch(console.error);
+  return () => {
+    gone = true;
+  };
+}
+
 export function OpenInApp({ paused }: { paused: boolean }) {
   const t = useT();
   const [state, setState] = useState<State>(null);
   const [cancelled, setCancelled] = useState(false);
 
-  useEffect(() => {
-    if (paused) return;
-    const kind = appKindFor(currentOS());
-    const pref = readPref();
-    if (!kind || !pref || flowplanAppHost()) return;
-    const input = { inApp: false, kind, href: window.location.href, pref, tabDone: tabDone(), now: Date.now() };
-    const first = openInAppOffer({ ...input, usage: null });
-    if (first !== "none") return setState({ offer: first, kind, pref });
-    // Nothing remembered here: the instance knows whether the account
-    // signed in with the app – asked only when its answer could matter.
-    if (openInAppOffer({ ...input, usage: { mobile: true, desktop: true } }) === "none") return;
-    let gone = false;
-    void fetch("/api/app-usage", { cache: "no-store" })
-      .then((r) => (r.ok ? (r.json() as Promise<AppUsage>) : null))
-      .then((usage) => {
-        if (gone || !usage) return;
-        const offer = openInAppOffer({ ...input, usage });
-        if (offer !== "none") setState({ offer, kind, pref });
-      })
-      .catch(() => {});
-    return () => {
-      gone = true;
-    };
-  }, [paused]);
+  useSubscription(() => subscribeOffer(paused, setState), [paused]);
 
   // "Always": after the notice, to the app – once per tab.
-  useEffect(() => {
-    if (state?.offer !== "redirect" || cancelled) return;
+  useSubscription(() => {
+    if (state?.offer !== "redirect" || cancelled) return () => {};
     const timer = window.setTimeout(() => {
       markTabDone();
       go();

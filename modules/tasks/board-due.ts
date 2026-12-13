@@ -41,9 +41,9 @@ export function columnOf(due: string | null, today = localToday()): BoardColumn 
 // The new due date for a card with `due` moved to `column`: a day, null to
 // remove it, undefined for no change (same column, or not a drop target).
 export function dropDue(column: string, due: string | null, today = localToday()): string | null | undefined {
-  if (!DROP_TARGETS.includes(column as BoardColumn)) return undefined;
+  if (!DROP_TARGETS.some((target) => target === column)) return undefined;
   if (columnOf(due, today) === column) return undefined;
-  switch (column as BoardColumn) {
+  switch (column) {
     case "Heute":
       return today;
     case "Nächste 7 Tage":

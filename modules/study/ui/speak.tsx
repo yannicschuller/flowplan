@@ -7,12 +7,13 @@
 //   the deck option – it plays by itself when the side is shown.
 // The iPhone/iPad and Android apps show this page in their WebView, which
 // has the same Web Speech API; there is no native speech bridge.
-import { useEffect, useState, type RefObject } from "react";
+import { useState, useSyncExternalStore, type RefObject } from "react";
+import { useSubscription } from "@/modules/ui/ui/effects";
 import { SpeakerHigh, SpeakerSlash, ArrowClockwise } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { pickVoice } from "@/modules/study/study-speech";
 
-const speechAvailable = () => typeof window !== "undefined" && "speechSynthesis" in window && typeof SpeechSynthesisUtterance !== "undefined";
+const speechAvailable = () => globalThis.window !== undefined && "speechSynthesis" in window && globalThis.SpeechSynthesisUtterance !== undefined;
 
 let current: SpeechSynthesisUtterance | null = null;
 const listeners = new Set<() => void>();
@@ -42,34 +43,25 @@ export function stopSpeaking() {
   notify();
 }
 
-function useSpeaking(text: string) {
-  const [speaking, setSpeaking] = useState(false);
-  useEffect(() => {
-    const update = () => setSpeaking(!!current && current.text === text);
-    listeners.add(update);
-    update();
-    return () => {
-      listeners.delete(update);
-    };
-  }, [text]);
-  return speaking;
+function subscribeSpeech(update: () => void) {
+  listeners.add(update);
+  return () => { listeners.delete(update); };
 }
 
 // The <audio> elements of a side, once its document has rendered them.
-function useAudios(holder: RefObject<HTMLElement | null>, key: string) {
+function useAudios(holder: RefObject<HTMLElement | null>) {
   const [audios, setAudios] = useState<HTMLAudioElement[]>([]);
-  useEffect(() => {
+  useSubscription(() => {
     const el = holder.current;
-    if (!el) return;
     const read = () => {
-      const list = [...el.querySelectorAll("audio")];
+      const list = el ? [...el.querySelectorAll("audio")] : [];
       setAudios((before) => (before.length === list.length && before.every((a, i) => a === list[i]) ? before : list));
     };
     read();
     const observer = new MutationObserver(read);
-    observer.observe(el, { childList: true, subtree: true });
+    if (el) observer.observe(el, { childList: true, subtree: true });
     return () => observer.disconnect();
-  }, [holder, key]);
+  }, [holder]);
   return audios;
 }
 
@@ -82,8 +74,11 @@ function playAll(audios: HTMLAudioElement[]) {
   const next = (i: number) => {
     const a = audios[i];
     if (!a) return;
-    a.onended = () => next(i + 1);
-    void a.play().catch(() => undefined);
+    const advance = () => next(i + 1);
+    a.onended = advance;
+    a.play().catch(() => {
+      if (a.onended === advance) a.onended = null;
+    });
   };
   next(0);
 }
@@ -93,27 +88,22 @@ export function SideTools({
   lang,
   holder,
   autoplayAudio,
-  showKey,
   label,
 }: {
   text: string;
   lang: string;
   holder: RefObject<HTMLElement | null>;
   autoplayAudio: boolean;
-  // Changes whenever the side is shown anew (sound plays by itself again).
-  showKey: string;
   label: string;
 }) {
   const t = useT();
-  const speaking = useSpeaking(text);
-  const audios = useAudios(holder, showKey);
-  const [canSpeak, setCanSpeak] = useState(false);
-  useEffect(() => setCanSpeak(speechAvailable()), []);
-  useEffect(() => {
+  const speaking = useSyncExternalStore(subscribeSpeech, () => current?.text === text, () => false);
+  const audios = useAudios(holder);
+  const canSpeak = speechAvailable();
+  useSubscription(() => {
     if (autoplayAudio && audios.length) playAll(audios);
     return () => audios.forEach((a) => a.pause());
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [audios, showKey]);
+  }, [audios, autoplayAudio]);
   if (!(canSpeak && text) && !audios.length) return null;
   return (
     <span className="inline-flex gap-1 float-right mt-0 mr-0 mb-1 ml-2">

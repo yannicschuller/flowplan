@@ -24,11 +24,12 @@ import { isMultiPerson } from "@/modules/database-model/person-values";
 import { localToInstant, validZone } from "@/modules/shared/date-values";
 import { norm, type CaptureMember } from "@/modules/database-model/capture-parse";
 import { capturableFields, MAX_SCANNED, readableRecords } from "./capture-relations";
-import type { Identity, Page } from "@/modules/shared/types";
+import type { Identity, Page, Row } from "@/modules/shared/types";
 
 export { CAPTURE_FIELD_TYPES, capturableFields, relationProperties } from "./capture-relations";
 const MAX_RECORDS = 20;
 export const MAX_CAPTURE_FIELDS = 30;
+const wallTime = z.string().regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/);
 
 // ---- GET /api/capture/fields ----
 
@@ -40,13 +41,13 @@ export async function captureFieldsOf(user: Identity, page: Page, members: () =>
       id: f.id,
       name: f.name,
       type: f.type,
-      ...(f.type === "select" || f.type === "multiselect" ? { options: (f.options || []).slice(0, 500) } : {}),
-      ...(f.type === "date" && f.noTime ? { noTime: true } : {}),
+      ...((f.type === "select" || f.type === "multiselect") && { options: (f.options || []).slice(0, 500) }),
+      ...(f.type === "date" && !!f.noTime && { noTime: true }),
       // The capture window shows times in 24 hours unless the property shows 12 (#867).
-      ...(f.type === "date" && f.timeFormat === "12" ? { timeFormat: "12" } : {}),
-      ...(f.type === "person" ? { multiple: isMultiPerson(f) } : {}),
-      ...(f.type === "number" ? { ...(f.format ? { format: f.format } : {}), ...(f.unit ? { unit: f.unit } : {}) } : {}),
-      ...(target ? { multiple: !f.parent, relation: { title: target.page.title || "" } } : {}),
+      ...(f.type === "date" && f.timeFormat === "12" && { timeFormat: "12" }),
+      ...(f.type === "person" && { multiple: isMultiPerson(f) }),
+      ...(f.type === "number" && { ...(!!f.format && { format: f.format }), ...(!!f.unit && { unit: f.unit }) }),
+      ...(!!target && { multiple: !f.parent, relation: { title: target.page.title || "" } }),
     })),
   );
   return {
@@ -59,7 +60,7 @@ export async function captureFieldsOf(user: Identity, page: Page, members: () =>
 // ---- GET /api/capture/records ----
 
 export const recordsQuery = z.object({ field: z.string().min(1).max(200), q: z.string().max(200).default("") });
-export async function captureRecordsOf(user: Identity, page: Page, raw: unknown) {
+export async function captureRecordsOf(user: Identity, page: Page, raw: Parameters<typeof recordsQuery.parse>[0]) {
   const input = recordsQuery.parse(raw);
   if (page.kind !== "database") throw new HttpError(400, ct("Hier gibt es keine Eigenschaften.", "There are no properties here."));
   const found = (await capturableFields(user, page)).find((x) => x.field.id === input.field && x.target);
@@ -85,8 +86,8 @@ export async function captureRecordsOf(user: Identity, page: Page, raw: unknown)
 // dates, numbers). A value that does not fit is left out and named in
 // `skipped`, the capture is saved anyway – it may have waited offline.
 // A date with a time is the capturing computer's wall time in `zone`.
-export async function captureFieldCells(user: Identity, page: Page, input: Record<string, unknown>, zone?: string | null) {
-  const cells: Record<string, unknown> = {};
+export async function captureFieldCells(user: Identity, page: Page, input: Row["cells"], zone?: string | null) {
+  const cells: Row["cells"] = {};
   const skipped: string[] = [];
   const entries = Object.entries(input).slice(0, MAX_CAPTURE_FIELDS);
   if (!entries.length || page.kind !== "database") return { cells, skipped };
@@ -101,8 +102,8 @@ export async function captureFieldCells(user: Identity, page: Page, input: Recor
     // An empty value sets nothing.
     if (value === null || value === "" || (Array.isArray(value) && !value.length)) continue;
     try {
-      const local = f.type === "date" && typeof value === "string" && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(value);
-      const cell = local ? (zone && validZone(zone) && !f.noTime ? localToInstant(value as string, zone, "earlier") : (value as string).slice(0, 10)) : value;
+      const local = f.type === "date" ? wallTime.safeParse(value).data : undefined;
+      const cell = local ? (zone && validZone(zone) && !f.noTime ? localToInstant(local, zone, "earlier") : local.slice(0, 10)) : value;
       Object.assign(cells, await validateCellPatch(user, page, fields, { [key]: cell }));
     } catch {
       // Not a value of this property for this person (or a time that

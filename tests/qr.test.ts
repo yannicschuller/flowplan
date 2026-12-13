@@ -9,7 +9,7 @@ import { QR_QUIET_ZONE, qrModules, qrPath, qrSvg } from "../modules/shared/qr";
 // Reed–Solomon syndromes and the byte-mode segment.
 
 // Level M per version: [error correction codewords per block, data codewords of each block].
-const LEVEL_M: Record<number, [number, number[]]> = {
+const LEVEL_M = {
   1: [10, [16]],
   2: [16, [28]],
   3: [26, [44]],
@@ -20,8 +20,8 @@ const LEVEL_M: Record<number, [number, number[]]> = {
   8: [22, [38, 38, 39, 39]],
   9: [22, [36, 36, 36, 37, 37]],
   10: [26, [43, 43, 43, 43, 44]],
-};
-const ALIGNMENT: Record<number, number[]> = {
+} satisfies Record<number, [number, number[]]>;
+const ALIGNMENT = {
   1: [],
   2: [6, 18],
   3: [6, 22],
@@ -32,7 +32,11 @@ const ALIGNMENT: Record<number, number[]> = {
   8: [6, 24, 42],
   9: [6, 26, 46],
   10: [6, 28, 50],
-};
+} satisfies Record<keyof typeof LEVEL_M, number[]>;
+
+function supportedVersion(version: number): version is keyof typeof LEVEL_M {
+  return Number.isInteger(version) && Object.hasOwn(LEVEL_M, version);
+}
 
 // GF(256) with the polynomial 0x11D.
 const EXP: number[] = [],
@@ -46,7 +50,7 @@ const mul = (a: number, b: number) => (a && b ? EXP[(LOG[a] + LOG[b]) % 255] : 0
 function decode(m: boolean[][]) {
   const n = m.length,
     version = (n - 17) / 4;
-  assert.ok(Number.isInteger(version) && LEVEL_M[version], `size ${n}`);
+  assert.ok(supportedVersion(version) && LEVEL_M[version], `size ${n}`);
   const dark = (x: number, y: number) => m[y][x];
 
   // Format information next to the top-left finder, with its BCH check.
@@ -118,7 +122,7 @@ function decode(m: boolean[][]) {
 
   // Blocks: data codewords interleaved, then the error correction codewords.
   const [ecc, dataLengths] = LEVEL_M[version];
-  const blocks = dataLengths.map(() => [] as number[]);
+  const blocks = dataLengths.map((): number[] => []);
   let k = 0;
   for (let i = 0; i < Math.max(...dataLengths); i++) blocks.forEach((b, j) => i < dataLengths[j] && b.push(codewords[k++]));
   for (let i = 0; i < ecc; i++) blocks.forEach((b) => b.push(codewords[k++]));
@@ -169,7 +173,7 @@ test("short and long texts, UTF-8 and several masks read back", () => {
   }
   assert.equal(decode(qrModules("y".repeat(213))).version, 10, "the largest version");
   assert.throws(() => qrModules("y".repeat(214)));
-  assert.ok(masks.size >= 4, `several masks chosen (${[...masks]})`);
+  assert.ok(masks.size >= 4, `several masks chosen (${[...masks].join(",")})`);
 });
 
 test("the SVG file: white tile with a quiet zone, the modules as one path", () => {

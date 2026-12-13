@@ -3,12 +3,14 @@
 // (API, bulk changes, board moves, share links, workflows); forms ask them
 // as required questions; a grouping by one hides the empty group while no
 // record is empty. Existing empty records stay as they are.
+import { z } from "zod";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { Field, Identity, Row } from "../modules/shared/types";
+import type { Field, Identity, Row, View } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-field-required-"));
 const { run, id } = await import("../modules/platform/db");
@@ -25,7 +27,7 @@ const { openApiDocument } = await import("../modules/api/openapi");
 
 const uid = id();
 await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, "Ada", "ada@example.test");
-const owner = { id: uid, name: "Ada", email: "ada@example.test", groups: [], isAdmin: false, disabled: 0, created_at: "" } as Identity;
+const owner: Identity = { id: uid, name: "Ada", email: "ada@example.test", groups: [], isAdmin: false, disabled: 0, created_at: "" };
 const wid = await createWorkspace(owner.id, "Pflichtfelder");
 const space = (await bootstrap(owner, wid)).spaces[0].id;
 
@@ -42,7 +44,7 @@ const withRequired: Field[] = [
   { ...plain[3], required: true },
 ];
 async function databaseWith(title: string, fields: Field[]) {
-  const pageId = ((await command(owner, { action: "page.create", workspaceId: wid, spaceId: space, title, kind: "database" })) as { id: string }).id;
+  const pageId = createdResult(await command(owner, { action: "page.create", workspaceId: wid, spaceId: space, title, kind: "database" })).id;
   await setFields(pageId, fields);
   return pageId;
 }
@@ -51,13 +53,13 @@ async function setFields(pageId: string, fields: Field[], views?: unknown[]) {
   await command(owner, { action: "database.update", pageId, version: d.version, views: views ?? d.views, fields });
 }
 const rowOf = async (pageId: string, rowId: string) => (await rows(pageId)).find((r) => r.id === rowId)!;
-const create = async (pageId: string, cells: Record<string, unknown>) =>
-  ((await command(owner, { action: "row.create", pageId, cells })) as { id: string }).id;
-const update = async (pageId: string, rowId: string, cells: Record<string, unknown>) =>
+const create = async (pageId: string, cells: Row["cells"]) =>
+  createdResult(await command(owner, { action: "row.create", pageId, cells })).id;
+const update = async (pageId: string, rowId: string, cells: Row["cells"]) =>
   command(owner, { action: "row.update", pageId, rowId, version: (await rowOf(pageId, rowId)).version, cells });
 
 test("which properties can be required, and what is stored", () => {
-  const f = (p: Partial<Field>) => ({ id: "x", name: "X", type: "text", ...p }) as Field;
+  const f = (p: Partial<Field>): Field => ({ id: "x", name: "X", type: "text", ...p });
   for (const type of ["text", "number", "date", "select", "multiselect", "url", "email", "phone", "person", "relation", "files"] as const)
     assert.ok(required.canBeRequired(f({ type })), type);
   for (const type of ["checkbox", "formula", "rollup", "created_at", "updated_at", "created_by", "updated_by", "id", "progress", "time", "sprint", "checklist", "aliases"] as const)
@@ -100,7 +102,7 @@ test("the API: schema, creation, refused clearing, bulk changes and old empty re
   const pageId = await databaseWith("Aufgaben", plain);
   const old = await create(pageId, { title: "Alt" });
   // Switching it on while records are empty is allowed; they stay empty.
-  await setFields(pageId, [...withRequired, { id: "calc", name: "Formel", type: "formula", formula: "1", required: true } as Field]);
+  await setFields(pageId, [...withRequired, { id: "calc", name: "Formel", type: "formula", formula: "1", required: true }]);
   const stored = (await database(pageId)).fields;
   assert.equal(stored.find((f) => f.id === "status")?.required, true);
   assert.equal(stored.find((f) => f.id === "calc")?.required, undefined, "a formula cannot be required");
@@ -136,8 +138,8 @@ test("the API: schema, creation, refused clearing, bulk changes and old empty re
 });
 
 test("boards and groupings: no empty group unless records still need a value", async () => {
-  const field = { ...plain[1], required: true } as Field;
-  const row = (rid: string, status?: string) => ({ id: rid, cells: status ? { status } : {} }) as unknown as Row;
+  const field: Field = { ...plain[1], required: true };
+  const row = (rid: string, status?: string): Row => ({ id: rid, page_id: "board", position: 0, created_at: "", updated_at: "", created_by: "", updated_by: "", version: 1, cells: status ? { status } : {} });
   const full = databaseGroups([row("a", "Offen"), row("b", "Erledigt")], field, {});
   assert.deepEqual(full.map((g) => g.key), ['"Offen"', '"In Arbeit"', '"Erledigt"'], "no empty column");
   const withOld = databaseGroups([row("a", "Offen"), row("b")], field, {}, [], (de) => de);
@@ -147,7 +149,7 @@ test("boards and groupings: no empty group unless records still need a value", a
   assert.deepEqual(empty.rows.map((r) => r.id), ["b"]);
   // Not required: the empty group as always.
   assert.equal(databaseGroups([row("a", "Offen")], plain[1], {}, [], (de) => de).find((g) => g.key === "empty")?.label, "Ohne Gruppe");
-  const board = { id: "v", name: "Board", type: "board", filters: [], sorts: [], groupBy: "status" } as never;
+  const board: View = { id: "v", name: "Board", type: "board", filters: [], sorts: [], groupBy: "status" };
   assert.ok(configuredGroups(withOld, board).some((g) => g.key === "empty"), "a board shows the records that need a value");
 
   // Moving a card to the empty column is refused like clearing it.
@@ -217,6 +219,8 @@ test("the CSV import gives an empty required select its first option", async () 
 });
 
 test("the API schema documents the switch", () => {
-  const property = (openApiDocument() as { components: { schemas: Record<string, { properties: Record<string, unknown> }> } }).components.schemas.Field;
+  const property = z.object({
+    components: z.object({ schemas: z.object({ Field: z.object({ properties: z.object({ required: z.json() }) }) }) }),
+  }).parse(openApiDocument()).components.schemas.Field;
   assert.ok(property.properties.required);
 });

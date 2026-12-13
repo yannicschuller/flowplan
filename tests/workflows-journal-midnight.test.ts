@@ -10,6 +10,7 @@
 // 17th on the 18th. Now tasks done that day keep it (with the journal option
 // keepCompleted on, #547), and an empty day goes to the trash. Against a
 // stub model and a mocked clock (Date only).
+import type { WorkflowNode } from "../modules/workflows/node-schema";
 import { test, after, mock as nodeMock } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
@@ -17,6 +18,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import * as Y from "yjs";
 import type { Page } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-wf-journal-midnight-"));
 process.env.FLOWPLAN_AI_REQUESTS_PER_HOUR = "100000";
@@ -56,9 +58,9 @@ const journalPage = async (jid: string) => (await one<Page>("SELECT * FROM pages
 
 let n = 0;
 async function doneElsewhere(title: string) {
-  const pageId = (await act({ action: "page.create", workspaceId: wid, spaceId: space, kind: "database", title: `Aufgaben ${++n}`, databaseKind: "empty" })).id as string;
+  const pageId = createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: space, kind: "database", title: `Aufgaben ${++n}`, databaseKind: "empty" })).id;
   await act({ action: "database.update", pageId, version: (await database(pageId)).version, fields: [{ id: "title", name: "Titel", type: "text" }, { id: "status", name: "Status", type: "select", options: ["Offen", "Erledigt"] }], views: (await database(pageId)).views });
-  const rowId = (await act({ action: "row.create", pageId, cells: { title, status: "Offen" } })).id as string;
+  const rowId = createdResult(await act({ action: "row.create", pageId, cells: { title, status: "Offen" } })).id;
   const version = (await one<{ version: number }>("SELECT version FROM rows WHERE id=?", rowId))!.version;
   await act({ action: "row.update", pageId, rowId, version, cells: { status: "Erledigt" } });
 }
@@ -74,7 +76,7 @@ const PROMPT = (readId: string) =>
 // default), the reporter's journal keeps days as a log of done work.
 async function setup(name: string, opts: { create?: "open" | "write"; ticked?: string | null; keepCompleted?: boolean } = {}) {
   clock("2026-11-16T08:00:00Z");
-  const jid = (await act({ action: "page.create", workspaceId: wid, spaceId: space, title: `Journal ${name}`, kind: "journal" })).id as string;
+  const jid = createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: space, title: `Journal ${name}`, kind: "journal" })).id;
   if (opts.keepCompleted) await act({ action: "journal.settings", pageId: jid, options: { keepCompleted: true } });
   if (opts.create === "write") await act({ action: "journal.settings", pageId: jid, options: { create: "write" } });
   const d16 = (await rollJournal(owner, await journalPage(jid), "2026-11-16", "2026-11-16", false, { write: true })).dayId;
@@ -87,12 +89,12 @@ async function setup(name: string, opts: { create?: "open" | "write"; ticked?: s
   }
   return { jid, d16, d17: rolled.draft ? null : rolled.dayId };
 }
-async function nightly(name: string, jid: string, settings?: { timeZone: string }, trigger: Record<string, unknown> = {}) {
+async function nightly(name: string, jid: string, settings?: { timeZone: string }, trigger: WorkflowNode["config"] = {}) {
   const t = node("trigger.schedule", { freq: "daily", interval: 1, time: "23:55", ...trigger }, "Zeitplan");
   const read = node("action.journal.read", { journal: jid, day: "today" }, "Journaltag lesen");
   const prompt = node("ai.prompt", { prompt: PROMPT(read.id) }, "KI: Eigene Anweisung");
   const append = node("action.journal.append", { journal: jid, day: "today", content: `{{${prompt.id}.text}}` }, "An Journaltag anhängen");
-  const graph = { ...chain(t, read, prompt, append), ...(settings ? { settings: { ...settings, triggerOnOwnChanges: false, limits: {} } } : {}) };
+  const graph = { ...chain(t, read, prompt, append), ...(!!settings && { settings: { ...settings, triggerOnOwnChanges: false, limits: {} } }) };
   const { pageId } = await workflow(`Nacht ${name}`, graph);
   await run("UPDATE workflows SET activated_at=? WHERE page_id=?", Date.parse("2026-11-17T08:00:00Z"), pageId);
   return { pageId, read, append };
@@ -121,8 +123,8 @@ async function assertDays(jid: string, expected: string[]) {
   const list = await days(jid);
   assert.deepEqual(list.map((d) => d.journal_date), expected);
   assert.ok(list.every((d) => !d.deleted_at));
-  const titles = { "2026-11-16": "Montag, 16. November 2026", "2026-11-17": "Dienstag, 17. November 2026", "2026-11-18": "Mittwoch, 18. November 2026" } as Record<string, string>;
-  for (const d of list) assert.equal(d.title, titles[d.journal_date!]);
+  const titles = new Map(Object.entries({ "2026-11-16": "Montag, 16. November 2026", "2026-11-17": "Dienstag, 17. November 2026", "2026-11-18": "Mittwoch, 18. November 2026" }));
+  for (const d of list) assert.equal(d.title, titles.get(d.journal_date!));
   return list;
 }
 
@@ -244,11 +246,11 @@ test("a workflow made in Berlin runs “täglich · 23:55” at 23:55 Berlin, be
     Y.applyUpdate(doc, (await one<{ state: Uint8Array }>("SELECT state FROM workflow_drafts WHERE page_id=?", pageId))!.state);
     return draftGraph(doc).settings;
   };
-  const pageId = (await act({ action: "page.create", workspaceId: wid, spaceId: space, kind: "workflow", title: "Nacht made", timeZone: BERLIN })).id as string;
+  const pageId = createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: space, kind: "workflow", title: "Nacht made", timeZone: BERLIN })).id;
   const settings = await zoneOf(pageId);
   assert.equal(settings.timeZone, BERLIN);
   // Not a time zone: the old default.
-  const odd = (await act({ action: "page.create", workspaceId: wid, spaceId: space, kind: "workflow", title: "Odd", timeZone: "Mars/Olympus" })).id as string;
+  const odd = createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: space, kind: "workflow", title: "Odd", timeZone: "Mars/Olympus" })).id;
   assert.equal((await zoneOf(odd)).timeZone, "UTC");
   const t = node("trigger.schedule", { freq: "daily", interval: 1, time: "23:55" }, "Zeitplan");
   const read = node("action.journal.read", { journal: jid, day: "today" }, "Journaltag lesen");

@@ -7,6 +7,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Field, Identity } from "../modules/shared/types";
 import { MAX_FIELD_OPTIONS, duplicateNewOptions, foldOption, searchOptions } from "../modules/database-model/option-search";
+import { createdResult } from "./helpers/created-result";
 
 const options = ["Offen", "In Arbeit", "Erledigt", "Café", "Arbeitsgruppe"];
 
@@ -60,8 +61,8 @@ test("database.update: a new option of another spelling is refused, a new one st
   const owner: Identity = { id: uid, name: "owner", email: "owner@example.test", groups: [], isAdmin: false, disabled: 0, created_at: "" };
   const wid = await createWorkspace(owner.id, "Options");
   const boot = await bootstrap(owner, wid);
-  const act = (body: Record<string, unknown>) => command(owner, body);
-  const pageId = ((await act({ action: "page.create", workspaceId: wid, spaceId: boot.spaces[0].id, title: "Aufgaben", kind: "database" })) as { id: string }).id;
+  const act = <Input extends { action: string }>(body: Input) => command(owner, body);
+  const pageId = createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: boot.spaces[0].id, title: "Aufgaben", kind: "database" })).id;
   const update = async (opts: string[]) => {
     const d = await database(pageId);
     const fields: Field[] = [{ id: "title", name: "Name", type: "text" }, { id: "phase", name: "Phase", type: "select", options: opts }];

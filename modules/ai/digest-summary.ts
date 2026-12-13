@@ -4,6 +4,7 @@
 // provider resolution and rate limit. The digest asks it through the
 // notification hooks (modules/notifications/notification-hooks.ts), which
 // modules/api/notification-hooks.ts fills.
+import { errorMessage } from "@/modules/platform/error-message";
 import { LANGUAGES, textLocale, type Locale } from "@/modules/i18n/i18n";
 import type { WeeklyDigest } from "@/modules/notifications/weekly-digest";
 import type { Identity } from "@/modules/shared/types";
@@ -46,7 +47,7 @@ export async function weeklyDigestSummary(user: Identity, digest: WeeklyDigest, 
     );
     return text.trim().slice(0, 3000) || null;
   } catch (error) {
-    console.error("KI-Zusammenfassung der Woche fehlgeschlagen:", (error as Error)?.message);
+    console.error("KI-Zusammenfassung der Woche fehlgeschlagen:", errorMessage(error) || "Unknown error");
     return null;
   }
 }

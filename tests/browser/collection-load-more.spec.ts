@@ -10,7 +10,7 @@ test("Mehr laden reaches every match of a large collection", async ({ page }, te
   await page.request.post("/api/auth/demo", { headers: { origin } });
   await page.request.post("/api/command", { headers: { origin }, data: { action: "profile.onboarded" } });
   const boot = await (await page.request.get("/api/bootstrap")).json();
-  const command = async (data: Record<string, unknown>) => {
+  const command = async <Input extends { action: string }>(data: Input) => {
     const res = await page.request.post("/api/command", { headers: { origin }, data });
     expect(res.ok(), await res.text()).toBe(true);
     return await res.json();

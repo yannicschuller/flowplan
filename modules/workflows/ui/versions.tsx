@@ -5,15 +5,18 @@
 // changed with their settings before and after) and can become the draft –
 // never the active version directly.
 import { displayDateTime } from "@/modules/shared/display-date";
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { ArrowCounterClockwise } from "@phosphor-icons/react";
+import type { WorkflowErrorHandler } from "./workflow-error-handler";
 import { api } from "@/modules/ui/ui/ui";
+import { usePanelQuery } from "@/modules/ui/ui/query-boundary";
+import { isConfigText } from "@/modules/workflows/node-schema";
 import { workflowGraphSchema, type WorkflowGraph } from "@/modules/workflows/graph";
-import { graphDiff, diffSize, typeName, type Person, useStableT, type T } from "./model";
+import { graphDiff, diffSize, typeName, type GraphDiff, type Person, useStableT, type T } from "./model";
 import { cn } from "@/modules/ui/cn";
 
 // A version in the list; the chosen one stays blue when hovered.
-const VERSION = cn("flex w-full flex-col gap-0.5 px-3 py-2.25 text-start text-md [background:var(--bg)] [&:hover]:[background:var(--hover)]");
+const VERSION = cn("flex w-full flex-col gap-0.5 px-3 py-2.25 text-start text-md [background:var(--bg)] hover-any:[background:var(--hover)]");
 // The +, − or ~ before a changed step.
 const MARK = cn("inline-block w-4 font-bold");
 
@@ -23,12 +26,12 @@ type Versions = {
 };
 type Entry = { id: string; kind: "version" | "draft"; at: number; who: string; title: string; note?: string };
 
-const parse = (g: unknown): WorkflowGraph => {
+const parse = (g: WorkflowGraph): WorkflowGraph => {
   const r = workflowGraphSchema.safeParse(g);
-  return r.success ? r.data : (g as WorkflowGraph);
+  return r.success ? r.data : g;
 };
-const short = (v: unknown) => {
-  const s = typeof v === "string" ? v : JSON.stringify(v ?? null);
+const short = (v: GraphDiff["changed"][number]["keys"][number]["before"]) => {
+  const s = isConfigText(v) ? v : JSON.stringify(v ?? null);
   return s.length > 120 ? `${s.slice(0, 119)}…` : s;
 };
 
@@ -47,34 +50,29 @@ export function VersionsView({
   activeId: string | null;
   canRestore: boolean;
   onRestored: () => void;
-  onError: (e: unknown) => void;
+  onError: WorkflowErrorHandler;
   renderGraph: (graph: WorkflowGraph, marks: Map<string, "added" | "changed">) => ReactNode;
 }) {
   const t = useStableT();
-  const [data, setData] = useState<Versions | null>(null);
   const [open, setOpen] = useState<string | null>(null);
-  const [graph, setGraph] = useState<WorkflowGraph | null>(null);
   const [busy, setBusy] = useState(false);
-  useEffect(() => {
-    let live = true;
-    void api<Versions>(`/api/workflows/${pageId}/versions`)
-      .then((d) => live && setData(d))
-      .catch((e) => live && onError(e));
-    return () => {
-      live = false;
-    };
-  }, [pageId, onError]);
-  useEffect(() => {
-    setGraph(null);
-    if (!open) return;
-    let live = true;
-    void api<{ graph: unknown }>(`/api/workflows/${pageId}/versions/${open}`)
-      .then((v) => live && setGraph(parse(v.graph)))
-      .catch((e) => live && onError(e));
-    return () => {
-      live = false;
-    };
-  }, [open, pageId, onError]);
+  const { data } = usePanelQuery(["workflow.versions", pageId], async (signal) => {
+    try {
+      return await api<Versions>(`/api/workflows/${pageId}/versions`, undefined, {}, signal);
+    } catch (error) {
+      if (!signal.aborted) onError(error);
+      throw error;
+    }
+  });
+  const { data: graph } = usePanelQuery(["workflow.version", pageId, open], async (signal) => {
+    try {
+      const version = await api<{ graph: WorkflowGraph }>(`/api/workflows/${pageId}/versions/${open}`, undefined, {}, signal);
+      return parse(version.graph);
+    } catch (error) {
+      if (!signal.aborted) onError(error);
+      throw error;
+    }
+  }, !!open);
   const entries = useMemo<Entry[]>(() => {
     if (!data) return [];
     const v: Entry[] = data.versions.map((x) => ({
@@ -96,7 +94,7 @@ export function VersionsView({
       <ol className="m-0 max-h-[calc(100dvh-15rem)] list-none [align-self:start] overflow-x-hidden overflow-y-auto rounded-md border border-border p-0 [&>li+li]:border-t [&>li+li]:border-t-border">
         {entries.map((e) => (
           <li key={e.id}>
-            <button type="button" className={cn(VERSION, open === e.id && "chosen [background:var(--blue-light)] [&:hover]:[background:var(--blue-light)]")} aria-pressed={open === e.id} onClick={() => setOpen(open === e.id ? null : e.id)}>
+            <button type="button" className={cn(VERSION, open === e.id && "chosen [background:var(--blue-light)] hover-any:[background:var(--blue-light)]")} aria-pressed={open === e.id} onClick={() => setOpen(open === e.id ? null : e.id)}>
               <strong>{e.title}</strong>
               <span className="muted">
                 {Number.isFinite(e.at) ? displayDateTime(e.at) : ""}

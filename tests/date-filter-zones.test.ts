@@ -14,6 +14,7 @@ import {
 import { filterCellDay } from "../modules/database-model/relative-dates";
 import { queryRows } from "../modules/database-model/database";
 import type { Field, Filter, FilterGroup, Identity, View } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 
 const LA = "America/Los_Angeles";
 const created: Field = { id: "c", name: "Created", type: "created_at" },
@@ -21,8 +22,8 @@ const created: Field = { id: "c", name: "Created", type: "created_at" },
   due: Field = { id: "d", name: "Due", type: "date" };
 // 6:00 pm Pacific on Nov 6, as SQLite stores it (UTC, no zone).
 const evening = "2026-11-07 02:00:00";
-const is = (cells: Record<string, unknown>, field: Field, f: Partial<Filter>) =>
-  matches(cells, { field: field.id, op: "eq", value: "", ...f } as Filter, field);
+const is = (cells: Record<string, string | number>, field: Field, f: Partial<Filter>) =>
+  matches(cells, { field: field.id, op: "eq", value: "", ...f }, field);
 
 test("the issue's cases: a 6 pm Pacific record belongs to Nov 6 in the condition's zone", () => {
   const cells = { c: evening };
@@ -82,7 +83,7 @@ test("conditions saved without a zone keep comparing the UTC day", () => {
 test("between on formulas and rollups compares dates when they compute dates, numbers otherwise (#888)", () => {
   for (const type of ["formula", "rollup"] as const) {
     const computed: Field = { id: "f", name: "Computed", type };
-    const between = (value: unknown, from: string, to: string, timeZone?: string) =>
+    const between = (value: string | number, from: string, to: string, timeZone?: string) =>
       is({ f: value }, computed, { op: "between", value: from, to, timeZone });
     assert.equal(between("2026-01-15", "2026-01-01", "2026-01-31"), true);
     assert.equal(between("2026-02-01", "2026-01-01", "2026-01-31"), false);
@@ -138,7 +139,7 @@ test("a saved view keeps the zone and filters stored Created times by the local 
   const owner: Identity = { id: uid, name: "owner", email: "owner@test.invalid", groups: [], isAdmin: false, disabled: 0, created_at: "" };
   const wid = await createWorkspace(owner.id, "Date zones"),
     boot = await bootstrap(owner, wid);
-  const page = (await command(owner, { action: "page.create", workspaceId: wid, spaceId: boot.spaces[0].id, title: "Intakes", kind: "database" })) as { id: string };
+  const page = createdResult(await command(owner, { action: "page.create", workspaceId: wid, spaceId: boot.spaces[0].id, title: "Intakes", kind: "database" }));
   const fields: Field[] = [{ id: "title", name: "Name", type: "text" }, created];
   const view: View = {
     id: "v",
@@ -152,7 +153,7 @@ test("a saved view keeps the zone and filters stored Created times by the local 
   const saved = (await database(page.id)).views[0];
   assert.deepEqual(saved.filterGroup, view.filterGroup);
   for (const [title, at] of [["evening", evening], ["morning after", "2026-11-07 16:00:00"], ["morning", "2026-11-06 16:00:00"]]) {
-    const { id: rid } = (await command(owner, { action: "row.create", pageId: page.id, cells: { title } })) as { id: string };
+    const { id: rid } = createdResult(await command(owner, { action: "row.create", pageId: page.id, cells: { title } }));
     await run("UPDATE rows SET created_at=? WHERE id=?", at, rid);
   }
   const all = await rows(page.id);

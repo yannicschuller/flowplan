@@ -28,7 +28,7 @@ import { pagesTable } from "@/modules/platform/db-schema/pages";
 import { database, rows as databaseRows } from "@/modules/databases/database-row";
 import { visibleFields } from "@/modules/record-access/visible-fields";
 import { visibleRows } from "@/modules/record-access/row-access";
-import type { Field, Identity, Page } from "@/modules/shared/types";
+import type { Identity, Page } from "@/modules/shared/types";
 import { aiFilter } from "./access";
 import type { DatabaseNote } from "./database-note";
 import { cellPlain, nameLookup, recordLines, SKIPPED } from "./sources";
@@ -116,12 +116,12 @@ export function namedDatabases<T extends { id: string; title: string }>(text: st
 // for the AI.
 export async function referencedDatabases(user: Identity, input: DatabaseRefInput, limit: number = DATABASE_CONTEXT_LIMITS.databases): Promise<string[]> {
   const p = pagesTable;
-  const candidates = (await orm
+  const candidates: { id: string; title: string }[] = await orm
     .select({ id: p.id, title: p.title })
     .from(p)
     .where(and(eq(p.workspace_id, input.workspaceId), eq(p.kind, "database"), isNull(p.deleted_at)))
     .orderBy(desc(p.updated_at))
-    .limit(5000)) as { id: string; title: string }[];
+    .limit(5000);
   const known = new Set(candidates.map((c) => c.id));
   const ordered: string[] = [];
   const add = (ids: (string | null | undefined)[]) => {
@@ -157,7 +157,7 @@ export async function databaseRecords(user: Identity, pageId: string, limits: { 
   if (!page || page.kind !== "database") return null;
   // Checked again here: callers may pass ids from anywhere.
   if (!(await aiFilter(user, [{ pageId }])).length) return null;
-  const fields = await visibleFields(user, page, (await database(page.id)).fields as Field[]);
+  const fields = await visibleFields(user, page, (await database(page.id)).fields);
   const titleField = fields[0];
   const visible = await visibleRows(user, page, await databaseRows(page.id));
   const readable = (await aiFilter(

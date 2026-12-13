@@ -2,7 +2,8 @@
 // A notebook on a published or shared page, read-only: sheets as SVG
 // pictures drawn on the server (paper and ink, modules/notebooks/ink-export.ts); sheets
 // with an imported PDF page draw that page here (pdf.js) under the ink.
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
+import { useResizeMeasure } from "@/modules/ui/ui/observer-effects";
 import { PdfBackground } from "./paper";
 
 export type PublicSheet = {
@@ -20,17 +21,9 @@ export type PublicSheet = {
 function PdfSheet({ sheet }: { sheet: PublicSheet }) {
   const box = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(0);
-  useEffect(() => {
-    const el = box.current;
-    if (!el) return;
-    const measure = () => setWidth(el.clientWidth);
-    measure();
-    const ro = new ResizeObserver(measure);
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, []);
+  useResizeMeasure(box, (el) => setWidth(el.clientWidth));
   return (
-    <div ref={box} className="public-notebook-sheet relative [background:#fff] [box-shadow:0_theme(--spacing-fixed-1)_theme(--spacing-fixed-3)_#0002,_0_theme(--spacing-fixed-6)_theme(--spacing-fixed-22)_#0000001a] [line-height:0]" role="img" aria-label={sheet.label} style={{ aspectRatio: `${sheet.width} / ${sheet.height}` }}>
+    <div ref={box} className="public-notebook-sheet relative [background:theme(--color-white)] [box-shadow:theme(--notebook-sheet-shadow)] [line-height:0]" role="img" aria-label={sheet.label} style={{ aspectRatio: `${sheet.width} / ${sheet.height}` }}>
       {width > 0 && sheet.background && <PdfBackground src={sheet.background.src} page={sheet.background.page} width={width} />}
       {sheet.ink && <div className="public-notebook-ink" dangerouslySetInnerHTML={{ __html: sheet.ink }} />}
     </div>
@@ -46,7 +39,7 @@ export function PublicNotebook({ sheets, label }: { sheets: PublicSheet[]; label
         ) : (
           <div
             key={sheet.id}
-            className="public-notebook-sheet relative [background:#fff] [box-shadow:0_theme(--spacing-fixed-1)_theme(--spacing-fixed-3)_#0002,_0_theme(--spacing-fixed-6)_theme(--spacing-fixed-22)_#0000001a] [line-height:0]"
+            className="public-notebook-sheet relative [background:theme(--color-white)] [box-shadow:theme(--notebook-sheet-shadow)] [line-height:0]"
             role="img"
             aria-label={sheet.label}
             style={{ aspectRatio: `${sheet.width} / ${sheet.height}` }}

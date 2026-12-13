@@ -6,4 +6,4 @@
 // (`failed`) and the view asks its own endpoint for it, as before.
 export const RECORD_CONTEXT_PARTS = ["backlinks", "unlinked", "related", "issue", "ticketThread", "whiteboards"] as const;
 export type RecordContextPart = (typeof RECORD_CONTEXT_PARTS)[number];
-export type RecordContext = Partial<Record<RecordContextPart, unknown>> & { failed: RecordContextPart[] };
+export type RecordContext<PartValue = unknown> = Partial<Record<RecordContextPart, PartValue>> & { failed: RecordContextPart[] };

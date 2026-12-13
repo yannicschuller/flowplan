@@ -18,7 +18,7 @@ import type { StudySettings } from "@/modules/shared/study-schema";
 import { ALL_DECKS, GROUP_KEY, MAX_GROUPS, decksWithWeights, groupParams, personalWeights, reviewCount, scopeFilter, storedWeights, subdeckValue, type ParamsScope } from "./study-params";
 import { MIN_REVIEWS, DEFAULT_WEIGHTS, DEFAULT_COSTS, OptimizeTimeout, clampWeights, evaluate, memoryOf as foldMemory, optimizeAsync, pause, workload, type ReviewCosts, type TrainingCard } from "./fsrs/optimize";
 import { cardKey } from "./study-queue";
-import type { Identity } from "@/modules/shared/types";
+import type { Identity, Row } from "@/modules/shared/types";
 import { deckOf, deckSettings, drainStudyCards, invisibleRows, requireDeck, rowsOf, type Deck } from "./study-deck";
 import { cardGroups, effective, zoneFor, zoneInput, type Mine } from "./study-personal";
 import { theCard } from "./study-state";
@@ -67,8 +67,8 @@ export function trainingCards(rows: HistoryRow[]): TrainingCard[] {
 export function reviewCosts(rows: Pick<HistoryRow, "rating" | "state_before" | "duration_ms">[]): ReviewCosts {
   const MIN = 20;
   const sum = { learn: 0, learnN: 0, cards: 0, recall: 0, recallN: 0, lapse: 0, lapseN: 0, relearn: 0 };
-  const first = [0, 0, 0, 0],
-    recalled = [0, 0, 0];
+  const first: ReviewCosts["first"] = [0, 0, 0, 0],
+    recalled: ReviewCosts["recalled"] = [0, 0, 0];
   for (const r of rows) {
     const state = Number(r.state_before),
       rating = Number(r.rating),
@@ -91,16 +91,20 @@ export function reviewCosts(rows: Pick<HistoryRow, "rating" | "state_before" | "
     } else sum.relearn += ms;
   }
   const seconds = (ms: number) => Math.round(ms / 100) / 10;
-  const shares = <T extends number[]>(counts: T, fallback: T) => {
+  const shares = <T extends ReviewCosts["first"] | ReviewCosts["recalled"]>(counts: T, fallback: T) => {
     const n = counts.reduce((a, b) => a + b, 0);
-    return (n >= MIN ? counts.map((x) => Math.round((x / n) * 1000) / 1000) : fallback) as T;
+    if (n >= MIN) {
+      for (let i = 0; i < counts.length; i++) counts[i] = Math.round((counts[i] / n) * 1000) / 1000;
+      return counts;
+    }
+    return fallback;
   };
   return {
     learn: sum.learnN >= MIN && sum.cards ? seconds(sum.learn / Math.max(1, Math.min(sum.cards, sum.learnN))) : DEFAULT_COSTS.learn,
     recall: sum.recallN >= MIN ? seconds(sum.recall / sum.recallN) : DEFAULT_COSTS.recall,
     forget: sum.lapseN >= MIN ? seconds((sum.lapse + sum.relearn) / sum.lapseN) : DEFAULT_COSTS.forget,
-    first: shares(first as [number, number, number, number], DEFAULT_COSTS.first),
-    recalled: shares(recalled as [number, number, number], DEFAULT_COSTS.recalled),
+    first: shares(first, DEFAULT_COSTS.first),
+    recalled: shares(recalled, DEFAULT_COSTS.recalled),
   };
 }
 const HISTORY = { row_id: reviewLogTable.row_id, sub: reviewLogTable.sub, rating: reviewLogTable.rating, state_before: reviewLogTable.state_before, day: reviewLogTable.day, duration_ms: reviewLogTable.duration_ms };
@@ -131,7 +135,7 @@ async function deckGroups(user: Identity, deck: Deck, settings: StudySettings): 
     const perRow = new Map((await cardsPerRow(deck.page.id)).map((r) => [r.row_id, Number(r.n)]));
     for (const r of await rowsOf(deck.page.id)) {
       if (!perRow.has(r.id) || invisible.has(r.id)) continue;
-      let cells: Record<string, unknown> = {};
+      let cells: Row["cells"] = {};
       try {
         cells = JSON.parse(r.cells || "{}");
       } catch {
@@ -239,7 +243,7 @@ async function historyFor(user: Identity, input: z.infer<typeof historyInput>, c
     rows = deckRows.filter((r) => member.get(cardKey(r.row_id, r.sub)) === input.group);
     reviews = rows.length;
   } else reviews = await reviewCount(user.id, scope, deck.page.id);
-  if (reviews < MIN_REVIEWS) return { ...base, reviews, cards: [] as TrainingCard[], costs: DEFAULT_COSTS, truncated: false };
+  if (reviews < MIN_REVIEWS) return { ...base, reviews, cards: Array<TrainingCard>(), costs: DEFAULT_COSTS, truncated: false };
   rows ??= await historyRows(user.id, scope, deck.page.id);
   let cards = trainingCards(rows);
   const total = cards.reduce((n, c) => n + c.r.length, 0);
@@ -259,7 +263,7 @@ async function historyFor(user: Identity, input: z.infer<typeof historyInput>, c
 // The person's own log of a deck, of a part of it or of all their decks,
 // for the optimiser in the browser: below MIN_REVIEWS ratings only the
 // count.
-export async function studyHistory(user: Identity, raw: unknown) {
+export async function studyHistory(user: Identity, raw: Parameters<typeof historyInput.parse>[0]) {
   const input = historyInput.parse(raw);
   if (!allow(`study-history:${user.id}`, 20, 60_000)) throw new HttpError(429, "Zu viele Anfragen in kurzer Zeit. Bitte später erneut versuchen.");
   return await historyFor(user, input, MAX_HISTORY_REVIEWS);
@@ -279,7 +283,7 @@ const paramsInput = z.object({
 // Stores (or resets) the person's weights for a deck, a part of it or for
 // all decks and computes the stability and difficulty of their cards there
 // again from the log (Anki does the same); due dates stay.
-export async function studyParams(user: Identity, raw: unknown) {
+export async function studyParams(user: Identity, raw: Parameters<typeof paramsInput.parse>[0]) {
   const input = paramsInput.parse(raw);
   const deck = await deckOf(user, input.pageId);
   const settings = requireDeck(deck);
@@ -292,7 +296,7 @@ type StoredFit = { before: z.infer<typeof fitInput>; after: z.infer<typeof fitIn
 async function storeParams(user: Identity, pageId: string, scope: ParamsScope, group: string | null, weights: number[] | null, reviews: number | undefined, fit: StoredFit | undefined) {
   const now = Date.now();
   const target = scope === "all" ? ALL_DECKS : pageId;
-  const value = (n: number) => ({ version: 1 as const, w: clampWeights(weights!), reviews: n, ...(fit ? { fit } : {}) });
+  const value = (n: number) => ({ version: 1 as const, w: clampWeights(weights!), reviews: n, ...(!!fit && { fit }) });
   if (group) {
     const groups = await groupParams(user.id, pageId);
     if (weights) groups.set(group, { ...value(reviews ?? 0), at: now });
@@ -323,18 +327,20 @@ async function storeParams(user: Identity, pageId: string, scope: ParamsScope, g
 // stopped after SERVER_TIME_MS.
 const SERVER_MAX_REVIEWS = 50_000;
 const SERVER_TIME_MS = 30_000;
-const running = globalThis as unknown as { flowplanOptimizing?: number };
+declare global {
+  var flowplanOptimizing: number | undefined;
+}
 const optimizeInput = historyInput.extend({
   // Store the result when it predicts better than the weights in use.
   apply: z.boolean().default(false),
   // A time budget per day for the recommended retention (minutes).
   minutesPerDay: z.number().int().min(1).max(1440).optional(),
 });
-export async function studyOptimize(user: Identity, raw: unknown) {
+export async function studyOptimize(user: Identity, raw: Parameters<typeof optimizeInput.parse>[0]) {
   const input = optimizeInput.parse(raw);
   if (!allow(`study-optimize:${user.id}`, 5, 10 * 60_000)) throw new HttpError(429, "Zu viele Anfragen in kurzer Zeit. Bitte später erneut versuchen.");
-  if ((running.flowplanOptimizing ?? 0) >= 1) throw new HttpError(503, "Gerade läuft schon eine Optimierung. Bitte versuche es gleich noch einmal.");
-  running.flowplanOptimizing = (running.flowplanOptimizing ?? 0) + 1;
+  if ((globalThis.flowplanOptimizing ?? 0) >= 1) throw new HttpError(503, "Gerade läuft schon eine Optimierung. Bitte versuche es gleich noch einmal.");
+  globalThis.flowplanOptimizing = (globalThis.flowplanOptimizing ?? 0) + 1;
   try {
     const deadline = Date.now() + SERVER_TIME_MS;
     const h = await historyFor(user, input, SERVER_MAX_REVIEWS);
@@ -368,7 +374,7 @@ export async function studyOptimize(user: Identity, raw: unknown) {
     if (error instanceof OptimizeTimeout) throw new HttpError(503, "Die Optimierung hat zu lange gedauert. Optimiere im Browser („Parameter optimieren“) oder einen kleineren Teil des Stapels.");
     throw error;
   } finally {
-    running.flowplanOptimizing = Math.max(0, (running.flowplanOptimizing ?? 1) - 1);
+    globalThis.flowplanOptimizing = Math.max(0, (globalThis.flowplanOptimizing ?? 1) - 1);
   }
 }
 // The cards of the scope get the stability and difficulty their log gives

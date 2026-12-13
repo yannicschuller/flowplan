@@ -29,15 +29,14 @@ test("a tick per change of the drop target, never twice for the same one", () =>
 });
 
 test("the haptics only reach the app's bridge, and never throw", () => {
-  const g = globalThis as Record<string, unknown>;
-  const saved = g.window;
+  const saved = globalThis.window;
   try {
     // A browser (and the desktop): nothing happens.
-    g.window = {};
+    Object.assign(globalThis, { window: {} });
     dropCommitted();
     dropTicker()("a");
     const kinds: string[] = [];
-    g.window = { FlowplanApp: { platform: "ios", version: "1", haptic: (kind: string) => kinds.push(kind) } };
+    Object.assign(globalThis, { window: { FlowplanApp: { platform: "ios", version: "1", haptic: (kind: string) => kinds.push(kind) } } });
     const tick = dropTicker();
     tick("a");
     tick("b");
@@ -45,10 +44,10 @@ test("the haptics only reach the app's bridge, and never throw", () => {
     dropCommitted();
     assert.deepEqual(kinds, ["light", "success"]);
     // An app whose bridge throws does not break the drag.
-    g.window = { FlowplanApp: { platform: "ios", version: "1", haptic: () => { throw new Error("gone"); } } };
+    Object.assign(globalThis, { window: { FlowplanApp: { platform: "ios", version: "1", haptic: () => { throw new Error("gone"); } } } });
     assert.doesNotThrow(() => dropCommitted());
   } finally {
-    g.window = saved;
+    globalThis.window = saved;
   }
 });
 

@@ -11,7 +11,7 @@ let current: WhiteboardCanvasPref = DEFAULT_WHITEBOARD_CANVAS;
 export function whiteboardCanvas(): WhiteboardCanvasPref {
   return current;
 }
-export function setWhiteboardCanvasLocal(value: unknown) {
+export function setWhiteboardCanvasLocal(value: Parameters<typeof whiteboardCanvasOf>[0]) {
   const next = whiteboardCanvasOf(value);
   if (next === current) return;
   current = next;

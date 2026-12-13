@@ -12,11 +12,11 @@ import { fileBlockDisplay } from "@/modules/files/file-blocks";
 
 export function SheetCard({ node, selected }: NodeViewProps) {
   const t = useT();
-  const { src, title } = node.attrs as { src: string; title: string };
+  const { src, title } = node.attrs;
   const name = title || "CSV";
   const kind = sheetKindOf(name);
   const icon = (
-    <span className="model-card-icon [display:grid] shrink-0 place-items-center w-fixed-48 h-fixed-48 rounded-[theme(--spacing-fixed-10)] [background:var(--blue-light)] text-primary" aria-hidden>
+    <span className="model-card-icon display-grid shrink-0 place-items-center w-fixed-48 h-fixed-48 rounded-[theme(--spacing-fixed-10)] [background:var(--blue-light)] text-primary" aria-hidden>
       {kind === "csv" ? <FileCsv size={30} weight="duotone" /> : <FileXls size={30} weight="duotone" />}
     </span>
   );

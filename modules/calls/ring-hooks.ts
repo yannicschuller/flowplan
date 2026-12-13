@@ -14,10 +14,12 @@ export type RingHook = (ring: {
   to: string[];
   quiet: string[];
 }) => void | Promise<void>;
-const runtime = globalThis as { flowplanCallRingHooks?: Set<RingHook>; flowplanCallRings?: Map<string, number> };
+const runtime: typeof globalThis & { flowplanCallRingHooks?: Set<RingHook>; flowplanCallRings?: Map<string, number> } = globalThis;
 export const ringHooks = (runtime.flowplanCallRingHooks ??= new Set());
 export const rung = (runtime.flowplanCallRings ??= new Map());
 export function registerCallRingHook(hook: RingHook) {
   ringHooks.add(hook);
-  return () => void ringHooks.delete(hook);
+  return () => {
+    ringHooks.delete(hook);
+  };
 }

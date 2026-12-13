@@ -6,7 +6,7 @@
 // waits in invite_grants until they sign in (modules/auth/auth.ts acceptInvites).
 import { z } from "zod";
 import { and, asc, eq, exists, inArray, isNull, ne, notLike, or, sql } from "drizzle-orm";
-import { id, lockMembership, one, run } from "@/modules/platform/db";
+import { id, lockMembership, run } from "@/modules/platform/db";
 import { orm } from "@/modules/platform/orm";
 import { grantsTable } from "@/modules/platform/db-schema/grants";
 import { inviteGrantsTable } from "@/modules/platform/db-schema/invite-grants";
@@ -20,17 +20,15 @@ import { workspacesTable } from "@/modules/platform/db-schema/workspaces";
 import { securityEvent } from "@/modules/platform/security-recorder";
 import { inviteToken } from "./invite-token";
 import { HttpError } from "@/modules/platform/http-error";
-import { requirePage } from "./permissions";
+import { requirePage, isGuest, rank } from "./permissions";
 import { removeFromWorkspace } from "./workspace-lifecycle";
 import { queueShareMail } from "./share-mail";
 import { limitInviter, mailAllowed } from "@/modules/platform/action-limits";
-import { isGuest } from "./permissions";
 import type { Identity, Role } from "@/modules/shared/types";
 import { NOTIFICATION_FIELDS, NOTIFICATION_FIELD_VALUES, notificationFields } from "@/modules/platform/notification-fields";
 import { canSharePage } from "./share-rights";
 export { canSharePage } from "./share-rights";
 
-const rank: Record<string, number> = { viewer: 1, editor: 2, owner: 3 };
 const found = async (query: PromiseLike<unknown[]>) => (await query).length > 0;
 // The membership of a person in a workspace, as stored.
 const memberOf = (workspaceId: string, userId: string) => and(eq(membersTable.workspace_id, workspaceId), eq(membersTable.user_id, userId));
@@ -71,30 +69,30 @@ export async function pageShares(user: Identity, pageId: string) {
   const g = grantsTable,
     w = workspaceGuestsTable;
   const people = (
-    (await orm
+    await orm
       .select({
         id: usersTable.id,
         name: usersTable.name,
         email: usersTable.email,
-        role: g.role,
+        role: sql<Role>`${g.role}`,
         guest: sql<number>`${exists(orm.select({ one: sql`1` }).from(w).where(and(eq(w.workspace_id, page.workspace_id), eq(w.user_id, usersTable.id))))}`,
       })
       .from(g)
       .innerJoin(usersTable, eq(usersTable.id, g.user_id))
       .where(and(eq(g.resource_id, page.id), eq(g.resource_kind, "page"), eq(g.workspace_id, page.workspace_id), ne(g.user_id, "")))
-      .orderBy(asc(usersTable.name))) as { id: string; name: string; email: string; role: Role; guest: number }[]
+      .orderBy(asc(usersTable.name))
   ).map((p) => ({ ...p, email: manage ? p.email : "", guest: !!p.guest }));
   const pending = manage
-    ? ((await orm
-        .select({ email: inviteGrantsTable.email, role: inviteGrantsTable.role })
+    ? await orm
+        .select({ email: inviteGrantsTable.email, role: sql<Role>`${inviteGrantsTable.role}` })
         .from(inviteGrantsTable)
         .where(eq(inviteGrantsTable.resource_id, page.id))
-        .orderBy(asc(inviteGrantsTable.email))) as { email: string; role: Role }[])
+        .orderBy(asc(inviteGrantsTable.email))
     : [];
   return { manage, people, pending, ...requests };
 }
 
-export async function sharePage(user: Identity, raw: unknown) {
+export async function sharePage(user: Identity, raw: Partial<z.input<typeof input>>) {
   const b = input.parse(raw);
   const page = await requireSharer(user, b.pageId);
   limitInviter(user.id);
@@ -116,7 +114,7 @@ export async function sharePage(user: Identity, raw: unknown) {
   if (page.kind === "workflow" && (!target || !(await isMember(page.workspace_id, target.id)) || (await isGuestOf(page.workspace_id, target.id))))
     throw new HttpError(409, "Workflow-Seiten lassen sich nur mit Mitgliedern teilen, nicht mit Gästen.");
   if (target) {
-    const [membership] = await orm.select({ role: membersTable.role }).from(membersTable).where(memberOf(page.workspace_id, target.id)).limit(1);
+    const [membership] = await orm.select({ role: sql<Role>`${membersTable.role}` }).from(membersTable).where(memberOf(page.workspace_id, target.id)).limit(1);
     const guest = await isGuestOf(page.workspace_id, target.id);
     if (!membership) {
       await orm.insert(membersTable).values({ workspace_id: page.workspace_id, user_id: target.id, role: b.role });
@@ -143,7 +141,7 @@ export async function sharePage(user: Identity, raw: unknown) {
   // No account yet: an invitation as a guest, the grant waits for sign-in.
   securityEvent("invite.created", { actorId: user.id, subject: email, detail: `guest ${b.role} page ${page.id}` });
   const inviteOf = and(eq(invitesTable.workspace_id, page.workspace_id), eq(invitesTable.email, email));
-  const [invite] = await orm.select({ guest: invitesTable.guest, role: invitesTable.role }).from(invitesTable).where(inviteOf).limit(1);
+  const [invite] = await orm.select({ guest: invitesTable.guest, role: sql<Role>`${invitesTable.role}` }).from(invitesTable).where(inviteOf).limit(1);
   if (!invite)
     await orm.insert(invitesTable).values({
       id: id(),
@@ -155,7 +153,7 @@ export async function sharePage(user: Identity, raw: unknown) {
       created_at: Date.now(),
       token: inviteToken(),
     });
-  else if (invite.guest && rank[invite.role as Role] < rank[b.role]) await orm.update(invitesTable).set({ role: b.role }).where(inviteOf);
+  else if (invite.guest && rank[invite.role] < rank[b.role]) await orm.update(invitesTable).set({ role: b.role }).where(inviteOf);
   await orm
     .insert(inviteGrantsTable)
     .values({ workspace_id: page.workspace_id, email, resource_id: page.id, role: b.role })
@@ -178,10 +176,9 @@ export async function sharePage(user: Identity, raw: unknown) {
 
 // Changes the role, or removes the person from this page. A guest without
 // any shared page left is no longer in the workspace either.
-export async function updatePageShare(user: Identity, raw: unknown) {
-  const b = z
-    .object({ pageId: z.uuid(), userId: z.uuid().optional(), email: z.email().optional(), role: z.enum(["editor", "viewer", "remove"]) })
-    .parse(raw);
+const updateInput = z.object({ pageId: z.uuid(), userId: z.uuid().optional(), email: z.email().optional(), role: z.enum(["editor", "viewer", "remove"]) });
+export async function updatePageShare(user: Identity, raw: Partial<z.input<typeof updateInput>>) {
+  const b = updateInput.parse(raw);
   const page = await requireSharer(user, b.pageId);
   await lockMembership(page.workspace_id);
   if (b.email) {

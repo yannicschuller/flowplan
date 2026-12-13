@@ -3,6 +3,7 @@
 // in the browser). Free of React and the DOM: limits, the recording format a
 // browser can write, the time marks on new items (`rec`, modules/shared/ink/model.ts)
 // and which items playback has not reached yet.
+import { z } from "zod";
 import type { InkDoc, InkItem, InkRec } from "@/modules/shared/ink/model";
 
 // Maintainer's limit: three hours per recording.
@@ -82,7 +83,7 @@ export function stampNewItems(before: InkDoc, next: InkDoc, rec: InkRec): InkDoc
     const stamped = items.map((item) => {
       if (known.has(item.id) || item.rec) return item;
       changed = true;
-      return { ...item, rec: { id: rec.id, t: Math.max(0, Math.round(rec.t)) } } as InkItem;
+      return { ...item, rec: { id: rec.id, t: Math.max(0, Math.round(rec.t)) } };
     });
     if (!changed) continue;
     pages ??= { ...next.pages };
@@ -131,10 +132,11 @@ export function formatClock(ms: number) {
 }
 
 // A default name: "Aufnahme 10.11.2026, 14:05" (the caller passes the words).
-export const cleanRecordingName = (name: unknown, fallback: string) =>
-  (typeof name === "string" ? name : "")
+const recordingName = z.string().catch("");
+export const cleanRecordingName = (name: Parameters<typeof recordingName.parse>[0], fallback: string) =>
+  recordingName.parse(name)
     .normalize("NFC")
-    .replace(/[\u0000-\u001f\u007f/\\]/g, "")
+    .replace(/[^\x20-\x7e\u0080-\uffff]|[/\\]/g, "")
     .trim()
     .slice(0, RECORDING_NAME_MAX) || fallback;
 

@@ -1,4 +1,5 @@
 "use client";
+import { isCellText } from "@/modules/database-model/empty-value";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { LOCALE_TAG } from "@/modules/i18n/locale-tag";
 import { useRef, useState } from "react";
@@ -18,9 +19,11 @@ import {
   suggestionList,
   suggestionScope,
 } from "@/modules/database-model/form-settings";
-import type { Field, Row, User } from "@/modules/shared/types";
+import type { Field, Row } from "@/modules/shared/types";
 import { cn } from "@/modules/ui/cn";
 import { FORM_CHOICE, FORM_CHOICE_INPUT, FORM_QUESTION, FORM_QUESTION_LEGEND, FORM_REQUIRED, QUESTION_DESCRIPTION } from "./survey-parts";
+const textAnswer = (value: Row["cells"][string]) => isCellText(value) ? value : "";
+
 export default function FormQuestions({
   fields,
   config,
@@ -46,8 +49,8 @@ export default function FormQuestions({
   upload?: (file: File) => Promise<string>;
   fields: Field[];
   config: FormConfig;
-  values: Record<string, unknown>;
-  onChange: (id: string, value: unknown) => void;
+  values: Row["cells"];
+  onChange: (id: string, value: Row["cells"][string]) => void;
   errors?: Record<string, string>;
   disabled?: boolean;
 }) {
@@ -81,9 +84,7 @@ export default function FormQuestions({
               rows={5}
               maxLength={10000}
               disabled={disabled}
-              value={
-                typeof values[f.id] === "string" ? (values[f.id] as string) : ""
-              }
+              value={textAnswer(values[f.id])}
               onChange={(e) => onChange(f.id, e.target.value)}
             />
           ) : questionStyle(f, config) === "buttons" ? (
@@ -143,8 +144,8 @@ export default function FormQuestions({
             <CellInput
               field={f}
               value={values[f.id]}
-              members={members as unknown as User[]}
-              related={related as unknown as Record<string, Row[]>}
+              members={members}
+              related={related}
               disabled={disabled}
               commit="change"
               upload={upload}
@@ -174,7 +175,7 @@ export function FormFiles({
   onChange,
 }: {
   name: string;
-  value: unknown;
+  value: Row["cells"][string];
   disabled: boolean;
   onChange: (files: File[]) => void;
 }) {

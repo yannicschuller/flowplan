@@ -1,4 +1,6 @@
 "use client";
+import type { CommandRunner } from "@/modules/platform/command-runner";
+import { databaseError } from "./database-action";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { Select } from "@/modules/ui/ui/select";
 import { useState } from "react";
@@ -28,7 +30,7 @@ export default function CalculationEditor({
   version: number;
   currentVersion: number;
   editable: boolean;
-  onSave: (choice: CalculationChoice | undefined) => Promise<unknown>;
+  onSave: (choice: CalculationChoice | undefined) => ReturnType<CommandRunner>;
   onClose: () => void;
 }) {
   const t = useT();
@@ -37,6 +39,7 @@ export default function CalculationEditor({
   );
   const [busy, setBusy] = useState(false),
     [error, setError] = useState("");
+  const choices: (CalculationChoice | "auto")[] = ["auto", "none", ...calculationOptions(field)];
   const result = columnSummary(
     field,
     rows,
@@ -58,7 +61,7 @@ export default function CalculationEditor({
                 t("Die Berechnung konnte nicht gespeichert werden. Deine Auswahl bleibt erhalten.", "The calculation could not be saved. Your choice is kept."),
               );
           } catch (e) {
-            setError((e as Error).message);
+            setError(databaseError(e));
           } finally {
             setBusy(false);
           }
@@ -70,11 +73,14 @@ export default function CalculationEditor({
             aria-label={t("Spaltenberechnung", "Column calculation")}
             value={choice}
             disabled={!editable || busy}
-            onChange={(e) => setChoice(e.target.value as typeof choice)}
+            onChange={(e) => {
+              const next = choices.find((option) => option === e.target.value);
+              if (next) setChoice(next);
+            }}
           >
-            {["auto", "none", ...calculationOptions(field)].map((option) => (
+            {choices.map((option) => (
               <option key={option} value={option}>
-                {t(calculationName(option as typeof choice))}
+                {t(calculationName(option))}
               </option>
             ))}
           </Select>
@@ -83,7 +89,7 @@ export default function CalculationEditor({
           {t("Gilt nur für diese Ansicht. Suche und Filter bestimmen die einbezogenen Einträge; eingeklappte Gruppen bleiben enthalten.", "Applies to this view only. Search and filters decide which records are included; collapsed groups stay included.")}
         </p>
         <div
-          className="calculation-preview [display:grid] gap-fixed-10 p-fixed-16 m-[theme(--spacing-fixed-16)_0]"
+          className="calculation-preview display-grid gap-fixed-10 p-fixed-16 m-[theme(--spacing-fixed-16)_0]"
           aria-label={t("Berechnungsvorschau", "Calculation preview")}
           role="region"
         >

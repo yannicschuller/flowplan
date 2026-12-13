@@ -4,10 +4,10 @@
 // per browser and app installation the channel and what happened – with
 // what to do when it did not arrive. Administrators also see where the
 // relay is and what this instance calls itself.
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { CheckCircle, CircleNotch, WarningCircle, Info } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
-import { api } from "@/modules/ui/ui/ui";
+import { api, friendlyError } from "@/modules/ui/ui/ui";
 import { cn } from "@/modules/ui/cn";
 import type { PushTestReport, PushTestTarget } from "@/modules/notifications/push-test";
 
@@ -79,7 +79,7 @@ export function statusText(t: Translate, target: PushTestTarget, report: PushTes
         "The push relay cannot be reached (timeout or connection refused). The instance needs outgoing HTTPS access to the relay.",
       );
     case "relay-signature": {
-      const origin = report.relay.instance || (typeof window === "undefined" ? "" : window.location.origin);
+      const origin = report.relay.instance || (globalThis.window?.location.origin ?? "");
       return t(
         `Das Relay konnte diese Instanz nicht verifizieren – ist ${origin}/.well-known/flowplan-push erreichbar?`,
         `The relay could not verify this instance – is ${origin}/.well-known/flowplan-push reachable?`,
@@ -94,7 +94,7 @@ export function statusText(t: Translate, target: PushTestTarget, report: PushTes
     case "relay-upstream":
       return t("Apple bzw. Google hat die Benachrichtigung nicht angenommen (Fehler über das Relay). Später erneut versuchen.", "Apple/Google did not accept the notification (error from the relay). Try again later.");
     case "relay-keys": {
-      const origin = report.relay.instance || (typeof window === "undefined" ? "" : window.location.origin);
+      const origin = report.relay.instance || (globalThis.window?.location.origin ?? "");
       return t(
         `Das Relay konnte die Schlüssel dieser Instanz nicht abrufen. ${origin}/.well-known/flowplan-push muss aus dem Internet erreichbar sein – nicht nur im eigenen Netz, ohne Anmeldung, Zugriffsschutz oder Bot-Prüfung davor.`,
         `The relay could not fetch this instance's keys. ${origin}/.well-known/flowplan-push must be reachable from the internet – not only on your own network, and without a login, access restriction or bot check in front of it.`,
@@ -139,15 +139,19 @@ export default function PushTest({ thisBrowser = null, actions }: { thisBrowser?
   const [busy, setBusy] = useState(false);
   const [report, setReport] = useState<PushTestReport | null>(null);
   const [error, setError] = useState("");
+  const sending = useRef(false);
   async function send() {
+    if (sending.current) return;
+    sending.current = true;
+    setReport(null);
     setBusy(true);
     setError("");
     try {
       setReport(await api<PushTestReport>("/api/push", { action: "test" }));
-    } catch (e) {
-      setReport(null);
-      setError((e as Error).message);
+    } catch {
+      setError(friendlyError(null));
     } finally {
+      sending.current = false;
       setBusy(false);
     }
   }
@@ -157,7 +161,7 @@ export default function PushTest({ thisBrowser = null, actions }: { thisBrowser?
     <div className="display-grid gap-2.5 min-w-0">
       <div className={cn(PUSH_ACTIONS, "m-0")}>
         {actions}
-        <button type="button" className="button" onClick={() => void send()} disabled={busy} aria-busy={busy} aria-describedby="push-test-hint">
+        <button type="button" className="button" onClick={send} disabled={busy} aria-busy={busy} aria-describedby="push-test-hint">
           {busy && <CircleNotch size={14} aria-hidden className="spin" />}
           {busy ? t("Wird gesendet …", "Sending …") : t("Testbenachrichtigung senden", "Send test notification")}
         </button>
@@ -196,7 +200,7 @@ export default function PushTest({ thisBrowser = null, actions }: { thisBrowser?
                       data-status={target.status}
                     >
                       {ok ? <CheckCircle size={18} weight="fill" aria-hidden className="text-ok" /> : <WarningCircle size={18} weight="fill" aria-hidden className="text-push-problem dark:text-push-problem-dark" />}
-                      <div className="display-grid gap-0.5 min-w-0 text-md leading-[1.45]">
+                      <div className="display-grid gap-0.5 min-w-0 text-md leading-body">
                         <strong>{targetName(t, target)}</strong>
                         <span className="text-muted-foreground text-sm">{channelLabel(t, target)}</span>
                         <span className="text-foreground">

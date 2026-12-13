@@ -4,6 +4,7 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Identity } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-time-reports-"));
 const { id, run, one, all } = await import("../modules/platform/db");
@@ -27,22 +28,22 @@ const wid = await createWorkspace(owner.id, "Agentur"),
   boot = await bootstrap(owner, wid);
 await run("INSERT INTO members VALUES(?,?,?)", wid, editor.id, "editor");
 await run("INSERT INTO members VALUES(?,?,?)", wid, viewer.id, "viewer");
-const act = async (body: Record<string, unknown>, who = owner): Promise<any> => await command(who, body);
-const create = async (title: string) => (await act({ action: "page.create", workspaceId: wid, spaceId: boot.spaces[0].id, kind: "database", title })).id as string;
+const act = async <Input extends { action: string }>(body: Input, who = owner): Promise<any> => await command(who, body);
+const create = async (title: string) => createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: boot.spaces[0].id, kind: "database", title })).id;
 const projects = await create("Projekte"),
   tasks = await create("Aufgaben");
 await act({ action: "database.update", pageId: projects, version: (await database(projects)).version, fields: [{ id: "title", name: "Name", type: "text" }], views: (await database(projects)).views });
-const alpha = (await act({ action: "row.create", pageId: projects, cells: { title: "Alpha" } })).id as string;
-const beta = (await act({ action: "row.create", pageId: projects, cells: { title: "Beta" } })).id as string;
+const alpha = createdResult(await act({ action: "row.create", pageId: projects, cells: { title: "Alpha" } })).id;
+const beta = createdResult(await act({ action: "row.create", pageId: projects, cells: { title: "Beta" } })).id;
 const fields = [
   { id: "title", name: "Titel", type: "text" },
   { id: "project", name: "Projekt", type: "relation", relationPage: projects },
   { id: "spent", name: "Zeit", type: "time" },
 ];
 await act({ action: "database.update", pageId: tasks, version: (await database(tasks)).version, fields, views: (await database(tasks)).views });
-const design = (await act({ action: "row.create", pageId: tasks, cells: { title: "Design", project: [alpha] } })).id as string;
-const build = (await act({ action: "row.create", pageId: tasks, cells: { title: "Bau", project: [beta] } })).id as string;
-const secret = (await act({ action: "row.create", pageId: tasks, cells: { title: "Geheim" } })).id as string;
+const design = createdResult(await act({ action: "row.create", pageId: tasks, cells: { title: "Design", project: [alpha] } })).id;
+const build = createdResult(await act({ action: "row.create", pageId: tasks, cells: { title: "Bau", project: [beta] } })).id;
+const secret = createdResult(await act({ action: "row.create", pageId: tasks, cells: { title: "Geheim" } })).id;
 await act({ action: "row.access", pageId: tasks, rowId: secret, access: "private", grants: [] });
 // The local day, as the reports group by it (not UTC: near midnight the
 // two differ wherever the clock is not on UTC).
@@ -202,6 +203,6 @@ test("entries of a removed record or an unknown person, and running ones", async
   assert.deepEqual(report.groups.map((g) => [g.key, g.seconds]), [["2019-12-30", 781]]);
   assert.equal(running.editable, false);
   // Newest first.
-  assert.deepEqual(report.entries.map((e) => e.start), [...report.entries.map((e) => e.start)].sort((a, b) => b - a));
+  assert.deepEqual(report.entries.map((e) => e.start), report.entries.map((e) => e.start).sort((a, b) => b - a));
   assert.equal((await timeReportData(owner, { page: tasks, period: "this-week", database: projects }, before)).entries.length, 0);
 });

@@ -36,7 +36,7 @@ async function openMenu(page: Page) {
 test("the workspace menu shows the person, the workspaces and the account, signing out last", async ({ page }, info) => {
   const phone = info.project.name === "mobile";
   await signIn(page);
-  const command = async (data: Record<string, unknown>) => {
+  const command = async <Input extends { action: string }>(data: Input) => {
     const response = await page.request.post("/api/command", { headers: { origin }, data });
     expect(response.ok(), await response.text()).toBe(true);
     return response.json();

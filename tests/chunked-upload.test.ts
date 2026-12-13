@@ -4,6 +4,7 @@
 // ownership – on disk and in the bucket's staging (cluster mode) – and the
 // browser's side (retries, resume, cancel) against the same functions.
 import { test } from "node:test";
+import { z } from "zod";
 import assert from "node:assert/strict";
 import { randomBytes, randomUUID } from "node:crypto";
 import { existsSync, mkdtempSync, readFileSync, readdirSync, utimesSync } from "node:fs";
@@ -144,7 +145,8 @@ test("the start checks size, fields, the number of open uploads and their bytes"
   const user = randomUUID();
   assert.equal(await status(startUpload(user, { purpose: "upload", name: "a", size: 0, type: "", fields: {} }, limits())), 400);
   assert.equal(await status(startUpload(user, { purpose: "upload", name: "a", size: 101 * MB, type: "", fields: {} }, limits())), 413);
-  assert.equal(await status(startUpload(user, { purpose: "nope" as "upload", name: "a", size: 5, type: "", fields: {} }, limits())), 400);
+  const invalidStart = JSON.parse('{"purpose":"nope","name":"a","size":5,"type":"","fields":{}}');
+  assert.equal(await status(startUpload(user, invalidStart, limits())), 400);
   assert.equal(await status(startUpload(user, { purpose: "upload", name: "a", size: 5, type: "", fields: { "../x": "1" } }, limits())), 400);
   // Part sizes stay between 1 MB and 50 MB.
   assert.equal(partBytes(), DEFAULT_PART_BYTES);
@@ -198,7 +200,7 @@ test("the start asks for room with the bytes of the person's unfinished uploads 
   };
   // As the route: only a file for the person's storage asks.
   const at = (purpose: "upload" | "import") =>
-    startUpload(user, { purpose, name: "a", size: 10 * MB, type: "", fields: {} }, { ...limits(), ...(purpose === "upload" ? { room } : {}) });
+    startUpload(user, { purpose, name: "a", size: 10 * MB, type: "", fields: {} }, { ...limits(), ...(purpose === "upload" && { room }) });
   await at("import");
   // The unfinished import is not counted; the unfinished upload is.
   await at("upload");
@@ -237,9 +239,9 @@ test("an assembled import file becomes an import upload (moved, not copied)", as
 function server(user: string, options: { failPut?: (offset: number, attempt: number) => "drop" | "error" | null } = {}) {
   const attempts = new Map<number, number>();
   const calls: string[] = [];
-  const json = (data: unknown, status = 200) => new Response(JSON.stringify(data), { status, headers: { "Content-Type": "application/json" } });
-  const fetch = (async (input: string, init: RequestInit = {}) => {
-    const url = new URL(input, "http://local");
+  const json = (data: z.JSONType, status = 200) => new Response(JSON.stringify(data), { status, headers: { "Content-Type": "application/json" } });
+  async function handleUpload(input: RequestInfo | URL, init: RequestInit = {}) {
+    const url = new URL(input instanceof Request ? input.url : String(input), "http://local");
     const method = init.method || "GET";
     calls.push(`${method} ${url.pathname}${url.search}`);
     if (init.signal?.aborted) throw new DOMException("aborted", "AbortError");
@@ -251,7 +253,8 @@ function server(user: string, options: { failPut?: (offset: number, attempt: num
       }
       if (method === "PUT") {
         const offset = Number(url.searchParams.get("offset"));
-        const blob = init.body as Blob;
+        const blob = init.body;
+        if (!(blob instanceof Blob)) throw new TypeError("Expected a file part");
         const attempt = (attempts.get(offset) ?? 0) + 1;
         attempts.set(offset, attempt);
         const fail = options.failPut?.(offset, attempt);
@@ -275,14 +278,25 @@ function server(user: string, options: { failPut?: (offset: number, attempt: num
       if (error instanceof HttpError) return json({ error: error.message }, error.status);
       throw error;
     }
-  }) as typeof globalThis.fetch;
-  return { fetch, calls };
+  }
+  return { fetch: handleUpload, calls };
 }
 const memory = () => {
   const map = new Map<string, string>();
-  return { getItem: (k: string) => map.get(k) ?? null, setItem: (k: string, v: string) => void map.set(k, v), removeItem: (k: string) => void map.delete(k), map };
+  return {
+    getItem: (k: string) => map.get(k) ?? null,
+    setItem: (k: string, v: string) => {
+      map.set(k, v);
+      return undefined;
+    },
+    removeItem: (k: string) => {
+      map.delete(k);
+      return undefined;
+    },
+    map,
+  };
 };
-(globalThis as unknown as { __flowplanChunkedUpload?: unknown }).__flowplanChunkedUpload = { partSize: MB };
+Object.assign(globalThis, { __flowplanChunkedUpload: { partSize: MB } });
 
 test("the browser sends the parts in order with progress and completes", async () => {
   const user = randomUUID();
@@ -300,7 +314,7 @@ test("the browser sends the parts in order with progress and completes", async (
     wait: async () => {},
   });
   assert.equal(response.status, 200);
-  assert.equal(((await response.json()) as { size: number }).size, data.length);
+  assert.equal(z.object({ size: z.number() }).parse(await response.json()).size, data.length);
   assert.deepEqual(seen, [0, MB, 2 * MB, data.length]);
   assert.deepEqual(calls.map((c) => c.replace(/[0-9a-f-]{36}/, "ID")), ["POST /api/uploads", "PUT /api/uploads/ID?offset=0", `PUT /api/uploads/ID?offset=${MB}`, `PUT /api/uploads/ID?offset=${2 * MB}`, "POST /api/uploads/ID/complete"]);
   // Nothing kept on the device afterwards.
@@ -312,7 +326,16 @@ test("a failed part is sent again from where the server is; a lost answer is not
   const data = randomBytes(3 * MB);
   const waits: number[] = [];
   const { fetch, calls } = server(user, { failPut: (offset, attempt) => (offset === MB && attempt === 1 ? "error" : offset === 2 * MB && attempt === 1 ? "drop" : null) });
-  const response = await uploadInParts(new File([data], "a.bin"), { purpose: "upload", fields: {}, fetch, storage: null, wait: async (ms) => void waits.push(ms) });
+  const response = await uploadInParts(new File([data], "a.bin"), {
+    purpose: "upload",
+    fields: {},
+    fetch,
+    storage: null,
+    wait: async (ms) => {
+      waits.push(ms);
+      return undefined;
+    },
+  });
   assert.equal(response.status, 200);
   assert.deepEqual(waits, [1000, 1000]);
   const puts = calls.filter((c) => c.startsWith("PUT")).map((c) => c.replace(/.*offset=/, ""));
@@ -337,15 +360,16 @@ test("after a reload the same file continues its upload; refusals are answers; c
 
   // Too large at the start: the refusal is the answer, nothing is sent.
   const refused = server(user);
-  const big = await uploadInParts(new File([randomBytes(10)], "x"), { purpose: "upload", fields: {}, fetch: (async (input: string, init?: RequestInit) => (String(input) === "/api/uploads" ? new Response(JSON.stringify({ error: "Die Datei ist zu groß" }), { status: 413 }) : refused.fetch(input, init))) as typeof fetch, storage: null });
+  const big = await uploadInParts(new File([randomBytes(10)], "x"), { purpose: "upload", fields: {}, fetch: async (input, init) => (String(input) === "/api/uploads" ? new Response(JSON.stringify({ error: "Die Datei ist zu groß" }), { status: 413 }) : refused.fetch(input, init)), storage: null });
   assert.equal(big.status, 413);
 
   // Cancelled while sending: the server drops the upload.
   const controller = new AbortController();
   const third = server(randomUUID(), { failPut: (offset) => (offset === MB ? (controller.abort(), null) : null) });
   await assert.rejects(uploadInParts(new File([data], "b"), { purpose: "upload", fields: {}, fetch: third.fetch, storage: null, signal: controller.signal, wait: async () => {} }));
-  await new Promise((r) => setTimeout(r, 50));
-  assert.ok(third.calls.some((c) => c.startsWith("DELETE")));
+  const cancelled = Promise.withResolvers<boolean>();
+  setTimeout(() => cancelled.resolve(third.calls.some((c) => c.startsWith("DELETE"))), 50);
+  assert.ok(await cancelled.promise);
 });
 
 test("a form's fields name the target, its file goes in parts", () => {

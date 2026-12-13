@@ -12,7 +12,9 @@
 // Escape closes without saving, Tab past the last control (Shift+Tab before
 // the first) saves and goes on from the cell. A click elsewhere saves and
 // closes. Enter returns focus to the row; Escape returns it to the cell.
-import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useCallback, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useLiveRef } from "@/modules/ui/ui/use-live-ref";
+import { useLayoutSync, useSubscription } from "@/modules/ui/ui/effects";
 import { createPortal } from "react-dom";
 import { listPlacement, type ListPlacement } from "@/modules/ui/ui/select";
 
@@ -40,24 +42,23 @@ export function CellPopover({
     box = useRef<HTMLDivElement>(null);
   const [place, setPlace] = useState<ListPlacement | null>(null);
   const blurTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
-  const closed = useRef(false),
-    discarded = useRef(false);
-  const latestClose = useRef(onClose);
-  latestClose.current = onClose;
-  const close = () => {
+  const closed = useRef(false);
+  const [edit] = useState(() => new AbortController());
+  const latestClose = useLiveRef(onClose);
+  const close = useCallback(() => {
     if (closed.current) return;
     closed.current = true;
-    latestClose.current();
-  };
-  useLayoutEffect(() => {
+    latestClose.current?.();
+  }, [latestClose]);
+  useLayoutSync(() => {
     // Against the whole cell, not only its text.
     const at = () => {
-      const cell = anchor.current?.closest<HTMLElement>("td") ?? anchor.current;
+      const cell = anchor.current?.closest("td") ?? anchor.current;
       if (cell) setPlace(listPlacement(cell));
     };
     at();
     const moved = (e: Event) => {
-      if (!box.current?.contains(e.target as Node)) at();
+      if (!(e.target instanceof Node) || !box.current?.contains(e.target)) at();
     };
     window.addEventListener("resize", at);
     window.addEventListener("scroll", moved, true);
@@ -70,7 +71,7 @@ export function CellPopover({
     // (a button that went away, like "Datum entfernen"). The editor saves
     // on its blur first.
     const outside = (e: PointerEvent) => {
-      const target = e.target as Node;
+      const target = e.target instanceof Node ? e.target : null;
       if (box.current?.contains(target) || cell?.contains(target) || anchor.current?.contains(target)) return;
       // The list of the clock-change choice (a styled select) is the editor's too.
       if (target instanceof Element && target.closest(".fp-select-list")) return;
@@ -85,10 +86,10 @@ export function CellPopover({
       cell?.removeEventListener("mousedown", keep);
       document.removeEventListener("pointerdown", outside, true);
     };
-  }, []);
+  }, [close]);
   // Positions through custom properties (strict CSP: no style attributes).
-  useLayoutEffect(() => {
-    const el = box.current;
+  const position = (el: HTMLDivElement | null) => {
+    box.current = el;
     if (!el || !place) return;
     el.style.setProperty("--cell-popover-top", `${place.top}px`);
     el.style.setProperty("--cell-popover-left", `${place.left}px`);
@@ -103,14 +104,14 @@ export function CellPopover({
     const visible = Math.min(window.innerWidth, document.documentElement.clientWidth, window.visualViewport?.width ?? Infinity);
     const over = Math.min(cell.left + el.offsetWidth - (visible - 8), cell.left - 8);
     if (over > 0) el.style.setProperty("--cell-popover-left", `${place.left - over}px`);
-  });
+  };
   // The editor's first field takes the focus once the popover is placed.
   const placed = !!place;
-  useEffect(() => {
+  useSubscription(() => {
     if (placed) box.current?.querySelector<HTMLElement>("input, button, select")?.focus({ preventScroll: true });
+    return () => clearTimeout(blurTimer.current);
   }, [placed]);
-  useEffect(() => () => clearTimeout(blurTimer.current), []);
-  const row = () => anchor.current?.closest<HTMLElement>("tr") ?? null;
+  const row = () => anchor.current?.closest("tr") ?? null;
   // Return to the cell so arrow keys can navigate from it.
   const toRow = () => {
     const cell = anchor.current?.closest<HTMLElement>("td[data-keyboard-cell]");
@@ -129,10 +130,10 @@ export function CellPopover({
     // page's shortcuts stay out of the editor.
     e.stopPropagation();
     if (e.nativeEvent.isComposing) return;
-    const target = e.target as HTMLElement;
+    const target = e.target;
     if (e.key === "Escape") {
       e.preventDefault();
-      discarded.current = true;
+      edit.abort();
       close();
       toRow();
     } else if (e.key === "Enter" && target instanceof HTMLInputElement) {
@@ -147,11 +148,11 @@ export function CellPopover({
     } else if (e.key === "Tab") {
       const inside = shownFocusable(box.current!);
       const edge = e.shiftKey ? inside[0] : inside.at(-1);
-      if (target !== edge) return;
+      if (!edge || target !== edge) return;
       e.preventDefault();
       const next = besideCell(e.shiftKey);
       if (next) next.focus({ preventScroll: false });
-      else target.blur();
+      else edge.blur();
       close();
     }
   };
@@ -173,21 +174,21 @@ export function CellPopover({
           // data-layer: Escape closes the popover, not a dialog around the
           // table (modules/ui/ui/layer-host.ts).
           <div
-            ref={box}
+            ref={position}
             role="dialog"
             aria-label={label}
             data-layer=""
             className={`fp-select-list cell-popover${place.up ? " up" : ""}${place.fixed ? " fixed" : ""}`}
             onKeyDown={keyDown}
-            onBlur={(e) => left(e.relatedTarget as Node | null)}
+            onBlur={(e) => left(e.relatedTarget)}
             // A press on the popover's background keeps the focus in the
             // editor; clicks stay out of the cell and row below in React's tree.
             onMouseDown={(e) => {
-              if (!(e.target as Element).closest("input, button, select, textarea, label")) e.preventDefault();
+              if (!(e.target instanceof Element) || !e.target.closest("input, button, select, textarea, label")) e.preventDefault();
             }}
             onClick={(e) => e.stopPropagation()}
           >
-            {children(() => !discarded.current)}
+            {children(() => !edit.signal.aborted)}
           </div>,
           place.host,
         )}

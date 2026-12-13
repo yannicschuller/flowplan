@@ -9,6 +9,7 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Identity } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-version-gzip-"));
 const { all, one, run, id } = await import("../modules/platform/db");
 const { createWorkspace } = await import("../modules/workspaces/seed");
@@ -23,11 +24,11 @@ await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, 
 const owner: Identity = { id: uid, name: "Owner", email: "owner@example.test", groups: [], isAdmin: false, disabled: 0, created_at: "" };
 const wid = await createWorkspace(owner.id, "Versionen");
 const space = (await bootstrap(owner, wid)).spaces[0].id;
-const act = (body: Record<string, unknown>) => command(owner, body) as Promise<Record<string, unknown>>;
-const create = async (title: string, kind = "database") => (await act({ action: "page.create", workspaceId: wid, spaceId: space, title, kind })).id as string;
+const act = <Input extends { action: string }>(body: Input) => command(owner, body);
+const create = async (title: string, kind = "database") => createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: space, title, kind })).id;
 type Stored = { id: string; html: string | null; html_gzip: Uint8Array | null; html_bytes: number | null };
 const stored = (sid: string) => one<Stored>("SELECT id,html,html_gzip,html_bytes FROM snapshots WHERE id=?", sid);
-const snapshot = async (pageId: string) => (await act({ action: "page.snapshot", pageId })).id as string;
+const snapshot = async (pageId: string) => createdResult(await act({ action: "page.snapshot", pageId })).id;
 const rowsOf = (pageId: string) => all<{ id: string; cells: string; version: number }>("SELECT id,cells,version FROM rows WHERE page_id=? ORDER BY position", pageId);
 
 test("packing and reading give back the same text, also without compression", async () => {
@@ -81,7 +82,7 @@ test("restoring a compressed version brings the records back; the comparison rea
   await act({ action: "row.update", pageId: table, rowId: first.id, version: first.version, cells: { title: "Neu" } });
   const changes = await snapshotChanges(owner, table, sid);
   assert.equal(changes.kind, "database");
-  assert.equal((changes as { changes: { rows: { changed: unknown[] } } }).changes.rows.changed.length, 1);
+  assert.equal(changes.changes.rows.changed.length, 1);
   await act({ action: "snapshot.restore", pageId: table, snapshotId: sid });
   assert.deepEqual((await rowsOf(table)).map((r) => JSON.parse(r.cells).title), ["Alt", "Bleibt"]);
 });

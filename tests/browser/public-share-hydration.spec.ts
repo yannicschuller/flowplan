@@ -6,7 +6,7 @@ async function share(owner: APIRequestContext, baseURL: string, kind: "document"
   const headers = { origin: new URL(baseURL).origin };
   await expect(await owner.post("/api/auth/demo", { headers })).toBeOK();
   const { workspace, spaces } = await (await owner.get("/api/bootstrap")).json();
-  const command = async (data: Record<string, unknown>) => {
+  const command = async <Input extends { action: string }>(data: Input) => {
     const response = await owner.post("/api/command", { headers, data });
     await expect(response).toBeOK();
     return response.json();

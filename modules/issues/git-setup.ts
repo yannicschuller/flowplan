@@ -17,6 +17,6 @@ export async function gitSetup(page: Page, action: "git.setup" | "git.disable") 
   const git = { token: randomBytes(24).toString("base64url"), secret: randomBytes(24).toString("base64url"), createdAt: new Date().toISOString() };
   // A new address and secret keep the access token of the back-links.
   const access = settings.git?.access;
-  await storeSettings(page.id, { ...settings, git: { ...sealGit(page.id, git), ...(access ? { access } : {}) } });
+  await storeSettings(page.id, { ...settings, git: { ...sealGit(page.id, git), ...(!!access && { access }) } });
   return git;
 }

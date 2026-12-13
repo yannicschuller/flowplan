@@ -3,6 +3,7 @@
 // stops the first) or add time by hand; the property holds the total in
 // seconds, the entries keep who worked when (weekly report).
 import { z } from "zod";
+import type { CommandRunner } from "@/modules/platform/command-runner";
 import { Temporal } from "@js-temporal/polyfill";
 import { and, desc, eq, getTableColumns, gte, isNotNull, lte, ne, sql } from "drizzle-orm";
 import { validZone } from "@/modules/shared/date-values";
@@ -25,9 +26,9 @@ import { cellText } from "@/modules/shared/cell-text";
 import type { Field, Identity, Page } from "@/modules/shared/types";
 import { markLiveActivity } from "@/modules/notifications/live-activity-queue";
 
-const fieldsOf = async (pageId: string) => {
+const fieldsOf = async (pageId: string): Promise<Field[]> => {
   const [db] = await orm.select({ fields: databasesTable.fields }).from(databasesTable).where(eq(databasesTable.page_id, pageId)).limit(1);
-  return JSON.parse(db?.fields || "[]") as Field[];
+  return JSON.parse(db?.fields || "[]");
 };
 // Where time added by hand goes (#1044): on the chosen day in the person's
 // time zone (the server's when none is given), from 9:00 – earlier when it
@@ -95,7 +96,7 @@ async function requireTrackingTarget(user: Identity, page: Page, rowId: string, 
   await assertTimeWritable(user, page, fieldId);
 }
 
-export async function timeCommand(user: Identity, page: Page, action: string, input: Record<string, unknown>) {
+export async function timeCommand(user: Identity, page: Page, action: string, input: Parameters<CommandRunner>[1]) {
   if (action === "time.start") {
     const { rowId, fieldId } = target.parse(input);
     await requireTrackingTarget(user, page, rowId, fieldId);

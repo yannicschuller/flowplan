@@ -6,20 +6,21 @@
 // beside them the current load (monitoring counters). The AI tokens per
 // workflow and day (#1049) also show the limit in force and go back to the
 // server's default with a button.
+import type { WorkflowLimitName, WorkflowSwitchName, WorkflowLimits as Limits } from "@/modules/platform/limits";
 import { useSettingsResource } from "../panel-resource";
 import { useId } from "react";
 import { Info } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
+import { adminRequestError } from "../admin-directory";
 import { api } from "@/modules/ui/ui/ui";
 import { LOCALE_TAG } from "@/modules/i18n/locale-tag";
 import { SettingGroup, SettingRow } from "@/modules/settings-kit/ui/settings-ui";
 import { SaveState, Switch, useSaveState } from "@/modules/ui/ui/form-primitives";
 import { NumberInput } from "./parts";
 
-type Limits = Record<string, number | boolean | string[]>;
 type Answer = {
   limits: Limits;
-  stored: Record<string, number | boolean | null | undefined>;
+  stored: Partial<Record<WorkflowLimitName, number | null> & Record<WorkflowSwitchName, boolean | null>>;
   defaults: Limits;
   monitoring: { activeWorkflows: number; runsPerMinute: number; queuedSteps: number; runningSteps: number; waitingSteps: number; failureRate: number; undispatchedEvents: number };
   // The update to 0.10.0 kept e-mail to addresses from placeholders for these.
@@ -27,7 +28,7 @@ type Answer = {
 };
 
 // i18n-table: 2 4 – [key, German, English, German help, English help, min, max, unit]
-const NUMBERS: [string, string, string, string, string, number, number, string][] = [
+const NUMBERS: [WorkflowLimitName, string, string, string, string, number, number, string][] = [
   ["runsPerMinute", "Läufe je Minute und Workflow", "Runs per minute and workflow", "Mehr Ereignisse warten; ein Workflow kann eine niedrigere Grenze setzen.", "Further events wait; a workflow can set a lower limit.", 1, 1000, ""],
   ["workspaceRunsPerMinute", "Läufe je Minute und Arbeitsbereich", "Runs per minute and workspace", "Alle Workflows eines Arbeitsbereichs zusammen.", "All workflows of a workspace together.", 1, 10000, ""],
   ["stepsPerRun", "Schritte je Lauf", "Steps per run", "Danach endet ein Lauf als Fehler.", "A run ends as failed after that.", 10, 2000, ""],
@@ -44,10 +45,16 @@ export function WorkflowLimits() {
   const { query, replace: setData } = useSettingsResource<Answer>("/api/admin/workflows");
   const data = query.data;
   const [status, run] = useSaveState();
-  if (query.isError) return <p role="alert">{query.error.message}</p>;
+  if (query.isError) return <p role="alert">{adminRequestError(query.error, t)}</p>;
   const save = (patch: Record<string, number | boolean | null>) =>
-    void run(async () => {
-      setData(await api<Answer>("/api/command", { action: "admin.workflowLimits", limits: patch }));
+    run(async () => {
+      let result: Answer | undefined;
+      try {
+        result = await api<Answer>("/api/command", { action: "admin.workflowLimits", limits: patch });
+        await setData(result);
+      } catch (error) {
+        throw new Error(adminRequestError(result ? undefined : error, t, t("Nicht gespeichert", "Not saved")));
+      }
     });
   const m = data?.monitoring;
   return (
@@ -120,7 +127,7 @@ export function WorkflowLimits() {
               key={key}
               label={t(de, en)}
               description={helpDe ? t(helpDe, helpEn) : undefined}
-              value={(data.stored[key] as number | null | undefined) ?? null}
+              value={data.stored[key] ?? null}
               placeholder={String(data.defaults[key] ?? "")}
               min={min}
               max={max}
@@ -129,7 +136,7 @@ export function WorkflowLimits() {
             />
           ))}
           <AiTokensRow
-            stored={(data.stored.aiTokensPerDay as number | null | undefined) ?? null}
+            stored={data.stored.aiTokensPerDay ?? null}
             effective={Number(data.limits.aiTokensPerDay ?? 0)}
             fallback={Number(data.defaults.aiTokensPerDay ?? 0)}
             onCommit={(v) => save({ aiTokensPerDay: v })}

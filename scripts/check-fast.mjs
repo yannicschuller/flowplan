@@ -46,7 +46,7 @@ function docsDir() {
 }
 
 const docs = docsDir();
-const env = { ...process.env, ...(docs ? { FLOWPLAN_DOCS_DIR: docs } : {}) };
+const env = { ...process.env, ...(!!docs && { FLOWPLAN_DOCS_DIR: docs }) };
 const started = Date.now();
 const steps = [
   ["guard tests", [process.execPath, "--import", "tsx", "--import", "./tests/helpers/cleanup.mjs", "--test", ...TESTS]],

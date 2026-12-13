@@ -16,6 +16,8 @@ import * as Y from "yjs";
 import type { Identity } from "../modules/shared/types";
 import { docx, odp, odt, pptx, zip } from "./helpers/office-fixtures";
 import { diagramPng } from "./helpers/png";
+import { createdResult } from "./helpers/created-result";
+import { tokenResult } from "./helpers/token-result";
 
 const dir = mkdtempSync(join(tmpdir(), "flowplan-office-preview-"));
 process.env.FLOWPLAN_DATA_DIR = dir;
@@ -41,18 +43,18 @@ const owner = await user("Owner"),
 const wid = await createWorkspace(owner.id, "Folien");
 await run("INSERT INTO members VALUES(?,?,?)", wid, viewer.id, "viewer");
 const team = (await bootstrap(owner, wid)).spaces[0].id;
-const doc = ((await command(owner, { action: "page.create", workspaceId: wid, spaceId: team, title: "Folien", kind: "document" })) as { id: string }).id;
+const doc = createdResult(await command(owner, { action: "page.create", workspaceId: wid, spaceId: team, title: "Folien", kind: "document" })).id;
 const uploads = join(dir, "uploads");
 mkdirSync(uploads, { recursive: true });
 async function file(name: string, content: string | Buffer, mime = "application/octet-stream") {
   const fid = id();
-  const bytes = typeof content === "string" ? Buffer.from(content) : content;
+  const bytes = Buffer.isBuffer(content) ? content : Buffer.from(content);
   writeFileSync(join(uploads, fid), bytes);
   await run("INSERT INTO files(id,page_id,name,mime,size,created_by) VALUES(?,?,?,?,?,?)", fid, doc, name, mime, bytes.length, owner.id);
   return fid;
 }
 const refused = async (promise: Promise<unknown>, status: number) =>
-  await assert.rejects(promise, (e: unknown) => e instanceof HttpError && e.status === status);
+  await assert.rejects(promise, (e) => e instanceof HttpError && e.status === status);
 const PNG = diagramPng(48, 32);
 const JPEG = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(64)]);
 const SVG = Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>`);
@@ -87,7 +89,7 @@ test("names, the preview's addresses, the size limit, list numbers", () => {
   assert.equal(officePreviewLimit("0"), files.OFFICE_PREVIEW_LIMIT);
   assert.equal(officePreviewLimit("3"), 3 * 1024 * 1024);
   assert.equal(officePreviewLimit("500"), 100 * 1024 * 1024);
-  const p = (text: string, level: number, list?: "bullet" | "number") => ({ type: "paragraph" as const, text, level, ...(list ? { list } : {}) });
+  const p = (text: string, level: number, list?: "bullet" | "number") => ({ type: "paragraph" as const, text, level, ...(!!list && { list }) });
   assert.deepEqual(
     files.listNumbers([p("a", 0, "number"), p("b", 1, "number"), p("c", 1, "number"), p("d", 0, "number"), p("e", 1, "number"), p("x", 0), p("f", 0, "number"), p("g", 0, "bullet"), p("h", 0, "number")]),
     [1, 1, 2, 2, 1, null, 1, null, 1],
@@ -265,8 +267,8 @@ test("broken and foreign files: 422; old formats and other files: 415", async ()
   await refused(readOffice(Buffer.from("kein zip"), "a.pptx"), 422);
   await refused(readOffice(await zip({ "hallo.txt": "x" }), "a.docx"), 422);
   await refused(readOffice(await zip({ "hallo.txt": "x" }), "a.odt"), 422);
-  await assert.rejects(readOffice(Buffer.alloc(0), "alt.ppt"), (e: unknown) => e instanceof HttpError && e.status === 415 && /97–2003/.test(e.message));
-  await assert.rejects(readOffice(Buffer.alloc(0), "alt.doc"), (e: unknown) => e instanceof HttpError && e.status === 415 && /97–2003/.test(e.message));
+  await assert.rejects(readOffice(Buffer.alloc(0), "alt.ppt"), (e) => e instanceof HttpError && e.status === 415 && /97–2003/.test(e.message));
+  await assert.rejects(readOffice(Buffer.alloc(0), "alt.doc"), (e) => e instanceof HttpError && e.status === 415 && /97–2003/.test(e.message));
   await refused(readOffice(Buffer.alloc(0), "a.txt"), 415);
 });
 
@@ -312,7 +314,7 @@ test("the routes: the download's permissions, old formats refused, the size limi
   const previous = process.env.FLOWPLAN_OFFICE_PREVIEW_MB;
   process.env.FLOWPLAN_OFFICE_PREVIEW_MB = "0.0001";
   try {
-    await assert.rejects(preview(owner, pres), (e: unknown) => e instanceof HttpError && e.status === 413 && /MB/.test(e.message));
+    await assert.rejects(preview(owner, pres), (e) => e instanceof HttpError && e.status === 413 && /MB/.test(e.message));
     await refused(image(owner, pres, "ppt/media/chart.png"), 413);
   } finally {
     if (previous === undefined) delete process.env.FLOWPLAN_OFFICE_PREVIEW_MB;
@@ -326,7 +328,7 @@ test("published pages: the preview and its pictures have the checks of the publi
   const fid = await file("veroeffentlicht.pptx", await deck());
   const unused = await file("anderes.pptx", await deck());
   await run("UPDATE documents SET html=? WHERE page_id=?", `<div data-office-file="true" data-title="veroeffentlicht.pptx" class="office-block"><a href="/api/files/${fid}">veroeffentlicht.pptx</a></div>`, doc);
-  const { token } = (await command(owner, { action: "share.create", pageId: doc, name: "Öffentlich", role: "viewer" })) as { token: string };
+  const { token } = tokenResult(await command(owner, { action: "share.create", pageId: doc, name: "Öffentlich", role: "viewer" }));
   const call = async (fileId: string) => await GET(new Request(`http://localhost/api/share/${token}/files/${fileId}/office`), { params: Promise.resolve({ token, fileId }) });
   const picture = async (fileId: string, name: string) =>
     await IMAGE(new Request(`http://localhost/api/share/${token}/files/${fileId}/office/image?name=${encodeURIComponent(name)}`), { params: Promise.resolve({ token, fileId }) });

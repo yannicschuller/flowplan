@@ -5,6 +5,7 @@
 // two instances from sending the same push, and the toggle endpoint.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { z } from "zod";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -24,6 +25,7 @@ const { flushWidgetPushes, expandWidgetMarks, WIDGET_PUSH_DEBOUNCE_MS, WIDGET_PU
 const { mySessions } = await import("../modules/auth/my-sessions");
 const route = await import("../app/api/mobile/[action]/handler");
 import type { RelayMessage, RelayResult } from "../modules/notifications/push-relay";
+import { createdResult } from "./helpers/created-result";
 
 const { registerMobileDevice, setWidgetPushToken, setDevicePush, mobileSummary } = devices;
 const RELAY = "http://localhost:9";
@@ -33,7 +35,7 @@ async function account(name: string) {
     token = id();
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${name}@example.test`);
   await run("INSERT INTO sessions(token,user_id,groups_json,expires) VALUES(?,?,?,?)", token, uid, "[]", Date.now() + 3600000);
-  const user = { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" } as Identity;
+  const user: Identity = { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" };
   return { user, token };
 }
 const relayToken = () => randomBytes(32).toString("base64url");
@@ -94,7 +96,9 @@ test("widget push registration: at registration, by its own endpoint, kept on re
   );
   const removed = await route.DELETE(new Request("http://localhost/api/mobile/widget-push", { method: "DELETE", headers: { authorization: bearer(second.deviceToken) } }), ctx("widget-push"));
   assert.equal(removed.status, 200);
-  assert.equal(((await removed.json()) as { widgetPush: boolean }).widgetPush, false);
+  const reply: z.JSONType = await removed.json();
+  if (!z.util.isObject(reply)) throw new Error("Missing widget push response");
+  assert.equal(reply.widgetPush, false);
   assert.equal(await one("SELECT 1 FROM mobile_widget_push WHERE device_id=?", await deviceOf(user.id)), undefined);
   // `widgetPush: null` at registration removes it too.
   await setWidgetPushToken(bearer(second.deviceToken), { relayToken: relayToken() });
@@ -123,7 +127,7 @@ test("changes mark cheaply; one debounced push per device, at most every 5 minut
   await registerMobileDevice(other.user, other.token, { installationId: randomUUID(), platform: "ios", widgetPush: { relayToken: otherToken } });
 
   // A change in the workspace: one mark, however many writes.
-  const db = ((await command(anna.user, { action: "page.create", workspaceId: wid, spaceId: page.space_id, kind: "database", title: "Tasks" })) as { id: string }).id;
+  const db = createdResult(await command(anna.user, { action: "page.create", workspaceId: wid, spaceId: page.space_id, kind: "database", title: "Tasks" })).id;
   for (let i = 0; i < 5; i++) await command(anna.user, { action: "row.create", pageId: db, cells: {} });
   const marks = await all<{ scope: string; key: string; at: number }>("SELECT scope,key,at FROM widget_push_dirty");
   assert.deepEqual(marks.map((m) => [m.scope, m.key]), [["w", wid]]);

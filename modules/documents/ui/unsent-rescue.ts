@@ -26,7 +26,7 @@ export const documentStoreName = (userId: string, pageId: string, rowId: string 
 // The store's mark: set with the first change that is not saved yet,
 // cleared once everything is saved. Never fails the editor.
 export function markUnsent(persistence: IndexeddbPersistence, unsent: boolean) {
-  void persistence.set(UNSENT, unsent ? 1 : 0).catch(() => {});
+  persistence.set(UNSENT, unsent ? 1 : 0).catch(() => console.warn("Document sync marker unavailable"));
 }
 
 function base64(bytes: Uint8Array) {
@@ -78,7 +78,7 @@ async function rescueStore(name: string, pageId: string, rowId: string | undefin
       const result = await api<{ outcome: "none" | "merged" | "kept" }>("/api/command", {
         action: rowId ? "row.document.rescue" : "document.rescue",
         pageId,
-        ...(rowId ? { rowId } : {}),
+        ...(!!rowId && { rowId }),
         update: base64(Y.encodeStateAsUpdate(doc)),
         device: deviceLabel(navigator.userAgent).slice(0, 100),
       });
@@ -106,8 +106,11 @@ async function rescueStore(name: string, pageId: string, rowId: string | undefin
     // the device all the same, nothing is thrown away here.
     if (!(e instanceof ApiError)) throw e;
   } finally {
-    if (done) await persistence.clearData().catch(() => {});
-    else await persistence.destroy().catch(() => {});
-    doc.destroy();
+    try {
+      if (done) await persistence.clearData();
+      else await persistence.destroy();
+    } finally {
+      doc.destroy();
+    }
   }
 }

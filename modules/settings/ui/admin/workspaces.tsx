@@ -6,10 +6,10 @@
 import { useState } from "react";
 import { MagnifyingGlass, Stack } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
-import { EmptyState, ResponsiveTable, SaveState, useSaveState } from "@/modules/ui/ui/form-primitives";
+import { EmptyState, ResponsiveTable, SaveState } from "@/modules/ui/ui/form-primitives";
 import { useAdminData, type AdminData } from "../admin-context";
 import { AdminLoading } from "../shell";
-import { AdminStatus, FixLink, NumberInput, Pager } from "./parts";
+import { useAdminSave, AdminStatus, FixLink, NumberInput, Pager } from "./parts";
 import { mb } from "./format";
 
 // From this share of its quota a workspace counts as nearly full (as the
@@ -117,9 +117,9 @@ export default function WorkspacesSection() {
               header: t("Besitzer", "Owner"),
               render: (w) =>
                 w.owners.length ? (
-                  <span className="admin-owners [display:grid] gap-fixed-4">
+                  <span className="admin-owners display-grid gap-fixed-4">
                     {w.owners.map((o) => (
-                      <span key={o.id} className="admin-owner [display:grid] min-w-[0]" title={o.email ? `${o.name} · ${o.email}` : o.name}>
+                      <span key={o.id} className="admin-owner display-grid min-w-[0]" title={o.email ? `${o.name} · ${o.email}` : o.name}>
                         <span>{o.name}</span>
                         {o.email && <span className="muted">{o.email}</span>}
                       </span>
@@ -153,7 +153,7 @@ export default function WorkspacesSection() {
               key: "usage",
               header: t("Belegung", "Usage"),
               render: (w) => (
-                <span className={`admin-usage [display:grid] gap-fixed-4 [font-variant-numeric:tabular-nums]${w.share >= NEARLY_FULL ? " full" : ""}`}>
+                <span className={`admin-usage display-grid gap-fixed-4 [font-variant-numeric:tabular-nums]${w.share >= NEARLY_FULL ? " full" : ""}`}>
                   <span>
                     {mb(w.bytes)}
                     {w.effective ? ` / ${w.effective} MB` : ""}
@@ -206,17 +206,18 @@ export default function WorkspacesSection() {
 function Quota({ row, fallback }: { row: Row; fallback: number }) {
   const t = useT();
   const { mutate, load } = useAdminData();
-  const [status, run] = useSaveState();
+  const [status, run] = useAdminSave();
   return (
     <span className="admin-quota inline-flex items-center justify-end gap-fixed-8">
       <SaveState status={status} />
       <NumberInput
         label={t(`Kontingent ${row.name}`, `Quota ${row.name}`)}
+        disabled={status.state === "saving"}
         value={row.quotaMb}
         unit="MB"
         placeholder={fallback ? t(`Standard ${fallback}`, `Default ${fallback}`) : t("unbegrenzt", "unlimited")}
         onCommit={(quotaMb) =>
-          void run(async () => {
+          run(async () => {
             await mutate({
               action: "admin.quota",
               workspaceId: row.id,

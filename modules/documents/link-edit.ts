@@ -97,7 +97,7 @@ export function applyLinkEdit(state: EditorState, target: LinkTarget, input: { t
   const type = state.schema.marks.link;
   const href = input.href.trim();
   if (!type || !href) return null;
-  const mark = type.create({ ...(target.attrs || {}), href });
+  const mark = type.create({ ...target.attrs, href });
   const tr = state.tr;
   const text = target.textEditable ? input.text || (target.from === target.to ? href : target.text) : target.text;
   if (!target.textEditable || text === target.text) {

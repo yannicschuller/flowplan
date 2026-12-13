@@ -113,11 +113,11 @@ test("the focus ring shows in dark mode (#679)", async ({ page }, info) => {
   // The dark accent at 20 %, not the light accent at 10 % (after the transition).
   await expect.poll(() => styleOf(page, "s-input", "box-shadow")).toBe("rgba(98, 174, 240, 0.2) 0px 0px 0px 3px");
   // Laid over the page, the ring differs clearly from it.
-  const ring = (await page.evaluate(() => {
+  const ring = await page.evaluate(() => {
     const [r, g, b] = [98, 174, 240];
     const bg = getComputedStyle(document.body).backgroundColor.match(/\d+/g)!.map(Number);
     return `rgb(${[r, g, b].map((c, i) => Math.round(c * 0.2 + bg[i] * 0.8)).join(", ")})`;
-  })) as string;
+  });
   const pageBg = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
   expect(contrast(ring, pageBg)).toBeGreaterThan(1.3);
 });

@@ -1,3 +1,4 @@
+import { isCellNumber, isCellText } from "./empty-value";
 import { rowOrderRanks } from "./row-order";
 import { aggregateRollup } from "./rollups";
 import type { Field, Row, View } from "@/modules/shared/types";
@@ -19,7 +20,7 @@ import { subtaskProgress } from "./subtasks";
 import { isTimestampType } from "./date-field-types";
 import { sqlTimestampToIso } from "@/modules/shared/date-values";
 // Created and edited time as ISO instants for formulas and rollups (#129).
-const asInstant = (field: Field, value: unknown) =>
+const asInstant = (field: Field, value: Row["cells"][string]) =>
   isTimestampType(field.type) ? sqlTimestampToIso(value) : value;
 // The types computedCells works out (the others are the stored value).
 const RESOLVED_TYPES = new Set<string>(["created_at", "updated_at", "created_by", "updated_by", "id", "progress", "rollup", "formula"]);
@@ -29,7 +30,7 @@ export function computedCells(
   related: Record<string, Row[]> = {},
   schemas: Record<string, Field[]> = {},
   now: Date = new Date(),
-): Record<string, unknown> {
+): Row["cells"] {
   return computedCellsDetailed(row, fields, related, schemas, now).cells;
 }
 export function computedCellsDetailed(
@@ -38,11 +39,8 @@ export function computedCellsDetailed(
   related: Record<string, Row[]> = {},
   schemas: Record<string, Field[]> = {},
   now: Date = new Date(),
-): {
-  cells: Record<string, unknown>;
-  diagnostics: Record<string, FormulaDiagnostic>;
-} {
-  const cache = new Map<string, unknown>();
+) {
+  const cache = new Map<string, Row["cells"][string]>();
   const diagnostics: Record<string, FormulaDiagnostic> = {};
   let evaluations = 0;
   function resolve(
@@ -50,21 +48,17 @@ export function computedCellsDetailed(
     properties: Field[],
     field: Field,
     trail: Set<string>,
-  ): unknown {
+  ): Row["cells"][string] {
     const key = `${record.page_id}:${record.id}:${field.id}`;
     if (cache.has(key)) return cache.get(key);
     if (trail.has(key)) return "#CYCLE";
     if (trail.size > 50 || ++evaluations > 10000) return "#LIMIT";
     const next = new Set(trail).add(key);
-    let value: unknown = Object.hasOwn(record.cells, field.id)
+    let value = Object.hasOwn(record.cells, field.id)
       ? record.cells[field.id]
       : undefined;
-    if (
-      ["created_at", "updated_at", "created_by", "updated_by"].includes(
-        field.type,
-      )
-    )
-      value = record[field.type as "created_at"];
+    if (field.type === "created_at" || field.type === "updated_at" || field.type === "created_by" || field.type === "updated_by")
+      value = record[field.type];
     if (field.type === "id") value = ticketId(field, record.number);
     if (field.type === "progress")
       value = subtaskProgress(record, field, related[record.page_id] || []);
@@ -76,10 +70,8 @@ export function computedCellsDetailed(
       else if (!Object.hasOwn(related, relation.relationPage))
         value = "#ACCESS";
       else {
-        const ids = Array.isArray(record.cells[relation.id])
-          ? (record.cells[relation.id] as string[])
-          : [];
-        const selectedIds = new Set(ids);
+        const ids = record.cells[relation.id];
+        const selectedIds = new Set<Row["cells"][string]>(Array.isArray(ids) ? ids : []);
         const linked = related[relation.relationPage].filter((r) =>
           selectedIds.has(r.id),
         );
@@ -100,7 +92,7 @@ export function computedCellsDetailed(
           );
           const error = values.find(
             (v) =>
-              typeof v === "string" &&
+              isCellText(v) &&
               /^#(CYCLE|LIMIT|ACCESS|PROPERTY|RELATION|ERROR|DIV)/.test(v),
           );
           value =
@@ -131,7 +123,7 @@ export function computedCellsDetailed(
                   end: 0,
                 });
               // Formatted text (#126) reads as plain text in formulas.
-              return isFormattedText(prop, properties) && typeof v === "string" ? toPlain(v) : v;
+              return isFormattedText(prop, properties) && isCellText(v) ? toPlain(v) : v;
             },
           });
         }
@@ -140,7 +132,7 @@ export function computedCellsDetailed(
       if (!result.ok && record.id === row.id && record.page_id === row.page_id)
         diagnostics[field.id] = result.error;
     }
-    if (typeof value === "number" && !Number.isFinite(value)) value = "#ERROR";
+    if (isCellNumber(value) && !Number.isFinite(value)) value = "#ERROR";
     cache.set(key, value);
     return value;
   }
@@ -149,16 +141,16 @@ export function computedCellsDetailed(
     // Stored values as they are (non-finite numbers aside): resolving them
     // allocated a trail and a cache entry per cell – for 70,000 records half
     // of a view's filter, sort and search time.
-    let value: unknown;
+    let value: Row["cells"][string];
     if (RESOLVED_TYPES.has(f.type)) value = resolve(row, fields, f, new Set());
     else {
       value = Object.hasOwn(row.cells, f.id) ? row.cells[f.id] : undefined;
-      if (typeof value === "number" && !Number.isFinite(value)) value = "#ERROR";
+      if (isCellNumber(value) && !Number.isFinite(value)) value = "#ERROR";
     }
     // An id that is no plain key ("__proto__") as an own property, the
     // others by assignment (defineProperty is several times slower).
     if (f.id === "__proto__") Object.defineProperty(result, f.id, { value, enumerable: true, configurable: true, writable: true });
-    else (result as Record<string, unknown>)[f.id] = value;
+    else result[f.id] = value;
   }
   return { cells: result, diagnostics };
 }
@@ -176,7 +168,7 @@ function cellLabels(
   labels: QueryLabels,
 ) {
   const formatted = new Set(fields.filter((f) => isFormattedText(f, fields)).map((f) => f.id));
-  const textOf = (id: string, v: unknown) => (formatted.has(id) ? toPlain(cellText(v)) : cellText(v));
+  const textOf = (id: string, v: Row["cells"][string]) => (formatted.has(id) ? toPlain(cellText(v)) : cellText(v));
   // People, related records and sprints by the names the table shows
   // (modules/database-model/database-groups.ts); undefined for other properties.
   const members = new Map(labels.members?.map((m) => [m.id, m.name])),
@@ -190,7 +182,7 @@ function cellLabels(
     }
     return titles.get(page)!;
   };
-  const labelOf = (id: string, v: unknown): string | undefined => {
+  const labelOf = (id: string, v: Row["cells"][string]): string | undefined => {
     const f = byId.get(id);
     const names =
       f?.type === "relation"
@@ -213,7 +205,7 @@ const collator = new Intl.Collator("de", { numeric: true });
 // The order of a view: its sorts (numbers as numbers, everything else by the
 // text the table shows), then the saved row order, then the position.
 // A value that sorts as empty: nothing, an empty text or an empty list.
-const sortsEmpty = (v: unknown) => v === null || v === undefined || v === "" || (Array.isArray(v) && v.length === 0);
+const sortsEmpty = (v: Row["cells"][string]) => v === null || v === undefined || v === "" || (Array.isArray(v) && v.length === 0);
 // `cells` are the computed cells, at least those of the sorted properties.
 // `population`: the records the comparator will see (their cells); text
 // sorts then compare collation ranks worked out once – the distinct texts
@@ -227,7 +219,7 @@ export function rowComparator(
   related: Record<string, Row[]> = {},
   schemas: Record<string, Field[]> = {},
   labels: QueryLabels = {},
-  population?: readonly { cells: Record<string, unknown> }[],
+  population?: readonly { cells: Row["cells"] }[],
   rankCache?: Map<string, WeakMap<object, number>>,
 ) {
   const ranks = rowOrderRanks(view.rowOrder);
@@ -235,7 +227,7 @@ export function rowComparator(
   const sorts = view.sorts || [];
   // The sort text of a row, once per row and sort.
   const keys = sorts.map(() => new WeakMap<object, string>());
-  const sortText = (i: number, cells: Record<string, unknown>) => {
+  const sortText = (i: number, cells: Row["cells"]) => {
     let text = keys[i].get(cells);
     if (text === undefined) {
       const id = sorts[i].field,
@@ -280,7 +272,7 @@ export function rowComparator(
     rankCache?.set(id, kept);
     return (collation[i] = local);
   };
-  const compareText = (i: number, a: Record<string, unknown>, b: Record<string, unknown>) => {
+  const compareText = (i: number, a: Row["cells"], b: Row["cells"]) => {
     const map = rankMap(i);
     const ra = map?.get(a),
       rb = map?.get(b);
@@ -299,7 +291,7 @@ export function rowComparator(
       if (ae !== be) return ae ? 1 : -1;
       if (ae) continue;
       const n =
-        typeof av === "number" && typeof bv === "number"
+        isCellNumber(av) && isCellNumber(bv)
           ? av - bv
           : compareText(i, a.cells, b.cells);
       if (n) return s.direction === "asc" ? n : -n;
@@ -343,7 +335,7 @@ export function needsRelatedRows(fields: Field[], view: Pick<View, "sorts">, que
 // and time of change are the same.
 export type QueryCache = {
   deps: unknown[];
-  computed: WeakMap<object, { source: object; version: number; updated: string; cells: Record<string, unknown> }>;
+  computed: WeakMap<object, { source: object; version: number; updated: string; cells: Row["cells"] }>;
   search: WeakMap<object, { cells: object; preview: unknown; text: string }>;
   ranks: Map<string, WeakMap<object, number>>;
 };
@@ -370,7 +362,7 @@ export function queryRows<T extends Row>(
   const q = query.toLowerCase();
   if (cache) {
     // Left out (a new {} on every call) counts as the same.
-    const empty = (o: object) => (Object.keys(o).length ? o : null);
+    const empty = (o: typeof related | typeof schemas) => (Object.keys(o).length ? o : null);
     const deps = [fields, empty(related), empty(schemas), now.getTime(), labels.members, labels.sprints];
     if (deps.length !== cache.deps.length || deps.some((d, i) => d !== cache.deps[i])) Object.assign(cache, createQueryCache(), { deps });
   }
@@ -381,7 +373,7 @@ export function queryRows<T extends Row>(
     cache?.computed.set(r, { source: r.cells, version: r.version, updated: r.updated_at, cells });
     return cells;
   };
-  const texts = (r: T, cells: Record<string, unknown>) => {
+  const texts = (r: T, cells: Row["cells"]) => {
     const parts: string[] = [];
     if (r.preview) parts.push(r.preview.text.toLowerCase());
     for (const [id, v] of Object.entries(cells)) {
@@ -391,7 +383,7 @@ export function queryRows<T extends Row>(
     }
     return parts;
   };
-  const found = (r: T, cells: Record<string, unknown>) => {
+  const found = (r: T, cells: Row["cells"]) => {
     if (q.includes(SEARCH_JOIN)) return texts(r, cells).some((text) => text.includes(q));
     const kept = cache?.search.get(r);
     if (kept && kept.cells === cells && kept.preview === r.preview) return kept.text.includes(q);

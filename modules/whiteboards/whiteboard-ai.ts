@@ -15,6 +15,7 @@
 // The server part is modules/ai/whiteboard.ts (prompts, reading the board) and
 // modules/whiteboards/whiteboard-to-records.ts (the command whiteboard.toRecords); the UI is
 // modules/whiteboards/ui/ai-panel.tsx.
+import { isCellNumber } from "@/modules/database-model/empty-value";
 import { z } from "zod";
 import { mindmapLayout } from "./whiteboard-tools";
 import type { ShapeKind, WhiteboardItem } from "./whiteboard-model";
@@ -71,7 +72,7 @@ export function assignGroups(ids: string[], answer: ClusterAnswer, rest: string)
   for (const group of answer.groups) {
     const members: string[] = [];
     for (const raw of group.notes) {
-      const key = typeof raw === "number" ? noteRef(raw - 1) : raw.toLowerCase().replace(/^#/, "").replace(/^(\d+)$/, "n$1");
+      const key = isCellNumber(raw) ? noteRef(raw - 1) : raw.toLowerCase().replace(/^#/, "").replace(/^(\d+)$/, "n$1");
       const id = byRef.get(key);
       if (id && !taken.has(id)) {
         taken.add(id);
@@ -229,13 +230,13 @@ export function mindmapStructure(root: TreeNode): GeneratedStructure {
   return { kind: "mindmap", nodes, links, dropped: total - nodes.length };
 }
 
-const FLOW_SHAPES: Record<(typeof FLOW_NODE_TYPES)[number], ShapeKind> = {
+const FLOW_NODE_KINDS = {
   start: "ellipse",
   end: "ellipse",
   step: "rounded",
   decision: "diamond",
   input: "parallelogram",
-};
+} satisfies Record<(typeof FLOW_NODE_TYPES)[number], ShapeKind>;
 export function flowchartStructure(answer: FlowchartAnswer): GeneratedStructure {
   const seen = new Set<string>();
   const nodes: BoardNode[] = [];
@@ -250,7 +251,7 @@ export function flowchartStructure(answer: FlowchartAnswer): GeneratedStructure 
     const text = clip(node.text);
     const decision = node.type === "decision";
     const w = decision ? 200 : 180;
-    nodes.push({ key: node.id, text, shape: FLOW_SHAPES[node.type], level: 0, w, h: decision ? Math.max(96, heightFor(text, w, 96)) : heightFor(text, w, 60) });
+    nodes.push({ key: node.id, text, shape: FLOW_NODE_KINDS[node.type], level: 0, w, h: decision ? Math.max(96, heightFor(text, w, 96)) : heightFor(text, w, 60) });
   }
   const keys = new Set(nodes.map((n) => n.key));
   const pairs = new Set<string>();
@@ -260,7 +261,7 @@ export function flowchartStructure(answer: FlowchartAnswer): GeneratedStructure 
     if (!keys.has(edge.from) || !keys.has(edge.to) || edge.from === edge.to || pairs.has(pair)) continue;
     if (links.length >= WB_AI_LIMITS.flowEdges) break;
     pairs.add(pair);
-    links.push({ from: edge.from, to: edge.to, ...(edge.label ? { label: clip(edge.label, 40) } : {}) });
+    links.push({ from: edge.from, to: edge.to, ...(!!edge.label && { label: clip(edge.label, 40) }) });
   }
   return { kind: "flowchart", nodes, links, dropped };
 }
@@ -345,7 +346,7 @@ export function structureItems(structure: GeneratedStructure, at: { x: number; y
       branch.set(n.key, structure.nodes.findIndex((m) => m.key === k));
     });
   }
-  const shapes = placed.map((n) => {
+  const nodeDrafts = placed.map((n) => {
     const fill =
       structure.kind === "mindmap"
         ? n.level === 0
@@ -368,11 +369,11 @@ export function structureItems(structure: GeneratedStructure, at: { x: number; y
       stroke: structure.kind === "mindmap" && n.level === 0 ? "#1971c2" : "#1f2937",
       strokeWidth: 2,
       fontSize: n.level === 0 && structure.kind === "mindmap" ? 18 : 15,
-      ...(n.level === 0 && structure.kind === "mindmap" ? { bold: true, textColor: "#ffffff" } : {}),
+      ...(n.level === 0 && structure.kind === "mindmap" && { bold: true, textColor: "#ffffff" }),
     };
     return { key: n.key, item };
   });
-  const connectors = structure.links.map((l) => ({
+  const connectors = structure.links.map<{ from: string; to: string; item: Omit<WhiteboardItem, "id" | "z"> }>((l) => ({
     from: l.from,
     to: l.to,
     item: {
@@ -385,10 +386,10 @@ export function structureItems(structure: GeneratedStructure, at: { x: number; y
       strokeWidth: 2,
       route: structure.kind === "mindmap" ? "curved" : "elbow",
       endArrow: structure.kind !== "mindmap",
-      ...(l.label ? { text: l.label } : {}),
-    } as Omit<WhiteboardItem, "id" | "z">,
+      ...(!!l.label && { text: l.label }),
+    },
   }));
-  return { shapes, connectors };
+  return { shapes: nodeDrafts, connectors };
 }
 
 // Where generated content goes: at `box` when that is free, else moved right
@@ -431,8 +432,9 @@ export const toRecordsInput = z.object({
 
 // ---- Sticky colours and select options ----
 
+interface StickyColorNames { [color: string]: readonly [string, string] }
 // i18n-table: 1 – [German, English] pairs
-export const STICKY_COLOR_NAMES: Record<string, readonly [string, string]> = {
+export const STICKY_COLOR_NAMES: StickyColorNames = {
   "#fff6b6": ["Gelb", "Yellow"],
   "#ffd8a8": ["Orange", "Orange"],
   "#ffc9c9": ["Rot", "Red"],
@@ -444,7 +446,7 @@ export const STICKY_COLOR_NAMES: Record<string, readonly [string, string]> = {
   "#d8f5a2": ["Hellgrün", "Lime"],
   "#e9ecef": ["Grau", "Grey"],
 };
-const FRENCH: Record<string, string> = {
+const FRENCH = new Map(Object.entries({
   "#fff6b6": "jaune",
   "#ffd8a8": "orange",
   "#ffc9c9": "rouge",
@@ -455,10 +457,10 @@ const FRENCH: Record<string, string> = {
   "#b2f2bb": "vert",
   "#d8f5a2": "vert clair",
   "#e9ecef": "gris",
-};
+}));
 // An existing option named like the colour (German, English or French), or "".
 export function guessOption(color: string, options: string[]) {
-  const names = [...(STICKY_COLOR_NAMES[color] || []), FRENCH[color], ...(color === "#e9ecef" ? ["Gray"] : [])].filter(Boolean).map((n) => n!.toLocaleLowerCase());
+  const names = [...(STICKY_COLOR_NAMES[color] || []), FRENCH.get(color), ...(color === "#e9ecef" ? ["Gray"] : [])].filter(Boolean).map((n) => n!.toLocaleLowerCase());
   return options.find((o) => names.includes(o.trim().toLocaleLowerCase())) || "";
 }
 // A note's text as a record: the first line is the title, the rest the

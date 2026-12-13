@@ -38,7 +38,7 @@ test("Speicher & KI: tile, page, notice at 80 % and the old addresses", async ({
 
   // The administrator: AI with a monthly quota and the link for more.
   const admin = await browser.newContext({ locale: "de-DE" });
-  const command = async (page: Page, data: Record<string, unknown>) => {
+  const command = async <Input extends { action: string }>(page: Page, data: Input) => {
     const r = await page.request.post("/api/command", { headers: { origin }, data });
     expect(r.ok(), await r.text()).toBe(true);
     return r.json();

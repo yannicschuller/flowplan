@@ -9,7 +9,7 @@ async function setup(page: Page, title: string, listTitleWidth?: number) {
   const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
   await page.request.post("/api/auth/demo", { headers: { origin } });
   const boot = await (await page.request.get("/api/bootstrap")).json();
-  const command = async (data: Record<string, unknown>) => {
+  const command = async <Input extends { action: string }>(data: Input) => {
     const response = await page.request.post("/api/command", { headers: { origin }, data });
     expect(response.ok(), await response.text()).toBe(true);
     return response.json();
@@ -24,7 +24,7 @@ async function setup(page: Page, title: string, listTitleWidth?: number) {
       { id: "title", name: "Name", type: "text" },
       { id: "note", name: "Notiz", type: "text" },
     ],
-    views: [{ id: "list", name: "Liste", type: "list", filters: [], sorts: [], ...(listTitleWidth ? { listTitleWidth } : {}) }],
+    views: [{ id: "list", name: "Liste", type: "list", filters: [], sorts: [], ...(!!listTitleWidth && { listTitleWidth }) }],
   });
   await command({ action: "row.create", pageId: db.id, cells: { title: "Kurz", note: "Erste Notiz" } });
   await command({ action: "row.create", pageId: db.id, cells: { title: "Etwas länger", note: "Zweite Notiz" } });

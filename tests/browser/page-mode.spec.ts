@@ -1,5 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import { toggleReadingMode } from "./page-top-bar";
+import { createdResult } from "../helpers/created-result";
 
 // "Seiten öffnen zum" (#938, modules/shared/page-mode.ts): documents and records open
 // for reading when the space or the person says so; the reading mode
@@ -13,7 +14,7 @@ const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
 async function setup(page: Page) {
   await page.request.post("/api/auth/demo", { headers: { origin } });
   const boot = await (await page.request.get("/api/bootstrap")).json();
-  const command = async (data: Record<string, unknown>) => {
+  const command = async <Input extends { action: string }>(data: Input) => {
     const response = await page.request.post("/api/command", { headers: { origin }, data });
     expect(response.ok(), await response.text()).toBe(true);
     return response.json();
@@ -39,15 +40,15 @@ test("a space that opens for reading; switching a page keeps the choice", async 
   page.on("pageerror", (e) => errors.push(e.message));
   const { boot, command } = await setup(page);
   const tag = `${info.project.name}${Date.now()}`;
-  const wiki = (await command({ action: "space.create", workspaceId: boot.workspace.id, name: `Wiki ${tag}` })).id as string;
+  const wiki = createdResult(await command({ action: "space.create", workspaceId: boot.workspace.id, name: `Wiki ${tag}` })).id;
   const space = async () => (await (await page.request.get("/api/bootstrap")).json()).spaces.find((s: { id: string }) => s.id === wiki);
   const setSpaceMode = async (pageMode: string) => {
     const s = await space();
     await command({ action: "space.update", spaceId: wiki, name: s.name, version: s.version, pageMode });
   };
   // Made through the API, not in this tab: the defaults count.
-  const handbook = (await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: wiki, title: `Handbuch ${tag}`, kind: "document" })).id as string;
-  const faq = (await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: wiki, title: `FAQ ${tag}`, kind: "document" })).id as string;
+  const handbook = createdResult(await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: wiki, title: `Handbuch ${tag}`, kind: "document" })).id;
+  const faq = createdResult(await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: wiki, title: `FAQ ${tag}`, kind: "document" })).id;
   await setSpaceMode("read");
   expect((await space()).page_mode).toBe("read");
 
@@ -89,11 +90,11 @@ test("records follow their database's space; a switch beats it", async ({ page }
   test.skip(info.project.name !== "desktop", "The record dialog is the same on phones; once is enough.");
   const { boot, command } = await setup(page);
   const tag = `${Date.now()}`;
-  const wiki = (await command({ action: "space.create", workspaceId: boot.workspace.id, name: `Wissen ${tag}` })).id as string;
+  const wiki = createdResult(await command({ action: "space.create", workspaceId: boot.workspace.id, name: `Wissen ${tag}` })).id;
   const s = (await (await page.request.get("/api/bootstrap")).json()).spaces.find((x: { id: string }) => x.id === wiki);
   await command({ action: "space.update", spaceId: wiki, name: s.name, version: s.version, pageMode: "read" });
-  const db = (await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: wiki, title: `Artikel ${tag}`, kind: "database" })).id as string;
-  const row = (await command({ action: "row.create", pageId: db, cells: { title: "Heizung" } })).id as string;
+  const db = createdResult(await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: wiki, title: `Artikel ${tag}`, kind: "database" })).id;
+  const row = createdResult(await command({ action: "row.create", pageId: db, cells: { title: "Heizung" } })).id;
   await page.goto(`/#page=${db}&row=${row}`);
   const record = page.getByRole("dialog", { name: "Eintrag" });
   await expect(record.getByLabel("Dokumentinhalt", { exact: true })).toHaveAttribute("contenteditable", "false", { timeout: 60_000 });
@@ -111,7 +112,7 @@ test("Settings → Appearance: open pages for reading; a page made here opens fo
   test.skip(info.project.name !== "desktop", "The settings and the new-page dialog are covered on a computer.");
   const { boot, command } = await setup(page);
   const tag = `${Date.now()}`;
-  const old = (await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title: `Alt ${tag}`, kind: "document" })).id as string;
+  const old = createdResult(await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title: `Alt ${tag}`, kind: "document" })).id;
 
   await page.goto("/#settings/appearance/page-mode");
   const group = page.getByRole("radiogroup", { name: "Seiten öffnen zum" });

@@ -16,7 +16,7 @@ import { publishUpload } from "@/modules/platform/storage";
 
 export const MAX_GUEST_UPLOAD = 10 * 1024 * 1024;
 // Guests may add pictures, PDFs and plain text; nothing that runs in a browser.
-const allowed: Record<string, string> = {
+const allowed = {
   "image/png": "png",
   "image/jpeg": "jpg",
   "image/gif": "gif",
@@ -24,6 +24,9 @@ const allowed: Record<string, string> = {
   "application/pdf": "pdf",
   "text/plain": "txt",
 };
+function extensionFor(extensions: Readonly<Partial<Record<string, string>>>, mime: string) {
+  return extensions[mime];
+}
 const signatures: [string, (b: Buffer) => boolean][] = [
   [
     "image/png",
@@ -62,7 +65,7 @@ async function limitGuestUploads(token: string, now = Date.now()) {
 export async function guestUpload(token: string, pageId: string, file: File) {
   if (file.size > MAX_GUEST_UPLOAD)
     throw new HttpError(413, "Gäste können Dateien bis 10 MB hochladen.");
-  if (!allowed[file.type])
+  if (!extensionFor(allowed, file.type))
     throw new HttpError(
       415,
       "Erlaubt sind Bilder (PNG, JPEG, GIF, WebP), PDF und Text.",
@@ -107,7 +110,7 @@ export async function guestUpload(token: string, pageId: string, file: File) {
     });
     writeFileSync(path, data, { flag: "wx" });
     await publishUpload(fid);
-    const name = sanitizeFileName(file.name, `datei.${allowed[file.type]}`);
+    const name = sanitizeFileName(file.name, `datei.${extensionFor(allowed, file.type)}`);
     await orm.insert(filesTable).values({ id: fid, page_id: page.id, name, mime: file.type, size: data.length, created_by: null });
     await orm.insert(shareUploadsTable).values({ file_id: fid, token, created_at: Date.now() });
     await audit("guest", "share.upload", page.id, name);

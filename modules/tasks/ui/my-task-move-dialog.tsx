@@ -8,10 +8,12 @@
 // whole selection from the bar of selected tasks (#971, `onChoose`).
 // #1037: "Heute (Journal)" first – today's day of a journal, made if need
 // be; offered by the server, left out here when the person hides the journal.
+import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
+import type { RemovedTask } from "@/modules/tasks/doc-task-remove";
 import "@/modules/files/ui/media-reuse.css";
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { useT } from "@/modules/i18n/ui/i18n";
-import { api, Modal } from "@/modules/ui/ui/ui";
+import { api, Modal, reportError } from "@/modules/ui/ui/ui";
 import { MoveTargetPicker, searchHoldsEscape, touchInput } from "@/modules/database-model/ui/move-target-picker";
 import { parseTargetValue, rememberMoveTarget, type MoveTarget } from "@/modules/database-model/move-targets";
 import { serverMessage } from "@/modules/i18n/server-message";
@@ -26,7 +28,10 @@ export type TaskMoveSource =
   | { kind: "record"; pageId: string; rowId: string };
 export type TaskMoveResult = {
   target: { id: string; kind: "document" | "database"; title: string };
-  undo: { from: Record<string, unknown>; to: Record<string, unknown> };
+  undo: {
+    from: { kind: "task"; pageId: string; rowId?: string | null; removed: RemovedTask } | { kind: "record"; pageId: string; rowId: string };
+    to: { kind: "task"; pageId: string; blockId: string } | { kind: "record"; pageId: string; rowId: string };
+  };
 };
 
 export function MyTaskMoveDialog({
@@ -52,52 +57,51 @@ export function MyTaskMoveDialog({
   onOpenSource?: () => void;
   // A selection (#971): the chosen destination's id, moved by the caller.
   // A journal (`journal`) means its today's day: the caller sends journalDay() along.
-  onChoose?: (targetId: string, label: string, journal: boolean) => Promise<void>;
+  onChoose?: (targetId: string, label: string, journal: boolean) => Promise<boolean>;
 }) {
   const t = useT();
   const [targets, setTargets] = useState<MoveTarget[] | null>(null);
   const [value, setValue] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  useEffect(() => {
-    let live = true;
-    api<{ targets: MoveTarget[] }>("/api/command", {
+  const loadTargets = useCallback(
+    (signal: AbortSignal) => api<{ targets: MoveTarget[] }>("/api/command", {
       action: "task.moveTargets",
       workspaceId,
       exclude: source?.kind === "task" && !source.rowId ? source.pageId : undefined,
       ...journalDay(),
-    })
-      .then((r) => {
-        if (!live) return;
-        // The journal hidden by the person: no "Heute (Journal)".
-        const list = moduleShown("journal") ? r.targets : r.targets.filter((o) => o.kind !== "journal");
-        // A record goes to a document only (database to database: "Verschieben" of the record).
-        setTargets(source?.kind === "record" ? list.map((o) => (o.kind === "database" ? { ...o, disabled: true } : o)) : list);
-      })
-      .catch((e) => live && setError(serverMessage((e as Error).message)));
-    return () => {
-      live = false;
-    };
-  }, [workspaceId, source]);
+    }, {}, signal),
+    [workspaceId, source],
+  );
+  useAbortableTask(loadTargets, {
+    onSuccess: (r) => {
+      // The journal hidden by the person: no "Heute (Journal)".
+      const list = moduleShown("journal") ? r.targets : r.targets.filter((o) => o.kind !== "journal");
+      // A record goes to a document only (database to database: "Verschieben" of the record).
+      setTargets(source?.kind === "record" ? list.map((o) => (o.kind === "database" ? { ...o, disabled: true } : o)) : list);
+    },
+    onError: (error) => setError(serverMessage(error.message)),
+  });
   const options = useMemo(() => targets || [], [targets]);
   const chosen = options.find((o) => o.value === value && !o.disabled);
   async function submit(choice = value) {
     const target = parseTargetValue(choice);
-    if (!target || (target.kind !== "page" && target.kind !== "journal") || busy) return;
+    const destination = options.find((o) => o.value === choice && !o.disabled);
+    if (!destination || !target || (target.kind !== "page" && target.kind !== "journal") || busy) return;
     const journal = target.kind === "journal";
     setBusy(true);
     setError("");
     try {
       if (onChoose || !source) {
-        await onChoose?.(target.id, options.find((o) => o.value === choice)?.label || "", journal);
-        rememberMoveTarget(workspaceId, choice);
+        if (await onChoose?.(target.id, destination.label, journal)) rememberMoveTarget(workspaceId, choice);
         return;
       }
-      const result = await api<TaskMoveResult>("/api/command", { action: "task.move", source, targetId: target.id, ...(journal ? journalDay() : {}) });
+      const result = await api<TaskMoveResult>("/api/command", { action: "task.move", source, targetId: target.id, ...(journal && journalDay()) });
       rememberMoveTarget(workspaceId, choice);
       onDone(result);
     } catch (e) {
-      setError(serverMessage((e as Error).message) || t("Das hat nicht geklappt.", "That didn't work."));
+      setError(serverMessage(e instanceof Error ? e.message : String(e)) || t("Das hat nicht geklappt.", "That didn't work."));
+    } finally {
       setBusy(false);
     }
   }
@@ -121,7 +125,7 @@ export function MyTaskMoveDialog({
           <button type="button" className="button" disabled={busy} onClick={onClose}>
             {t("Abbrechen", "Cancel")}
           </button>
-          <button type="button" className="button primary" disabled={!chosen || busy} onClick={() => void submit()}>
+          <button type="button" className="button primary" disabled={!chosen || busy} onClick={() => submit().catch(reportError)}>
             {t("Verschieben", "Move")}
           </button>
         </>
@@ -150,7 +154,7 @@ export function MyTaskMoveDialog({
           onChange={setValue}
           onConfirm={(choice) => {
             setValue(choice);
-            void submit(choice);
+            submit(choice).catch(reportError);
           }}
           workspaceId={workspaceId}
           label={t("Dokument oder Datenbank suchen", "Search document or database")}

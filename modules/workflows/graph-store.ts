@@ -37,7 +37,8 @@ export async function testOptions(runRow: Pick<RunRow, "id" | "version_id">): Pr
   if (!runRow.version_id.startsWith("test:")) return {};
   const raw = await triggerInput(runRow.id);
   try {
-    return (JSON.parse(raw || "{}").options as NodeRun["options"]) || {};
+    const input: Pick<NodeRun, "options"> = JSON.parse(raw || "{}");
+    return input.options || {};
   } catch {
     return {};
   }

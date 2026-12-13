@@ -26,7 +26,7 @@ test("underscores that could start or end emphasis are still escaped", () => {
 
 test("an italic run next to a word still round-trips", () => {
   const runs = [{ text: "apple" }, { text: "red", italic: true }, { text: "_juicy" }];
-  const md = serializeInline(runs as Parameters<typeof serializeInline>[0]);
+  const md = serializeInline(runs);
   const back = parseInline(md);
   assert.equal(back.map((r) => r.text).join(""), "applered_juicy");
   assert.ok(back.some((r) => r.text === "red" && r.italic));

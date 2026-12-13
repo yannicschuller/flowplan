@@ -11,24 +11,24 @@ const server = createServer((req, res) => {
     return;
   }
   const url = new URL(req.url, "http://localhost");
-  const cgi = spawn("git", ["http-backend"], {
-    env: {
-      ...process.env,
-      GIT_PROJECT_ROOT: repos,
-      GIT_HTTP_EXPORT_ALL: "1",
-      PATH_INFO: url.pathname,
-      QUERY_STRING: url.search.slice(1),
-      REQUEST_METHOD: req.method,
-      CONTENT_TYPE: req.headers["content-type"] || "",
-      ...(req.headers["content-length"] ? { CONTENT_LENGTH: req.headers["content-length"] } : {}),
-      REMOTE_USER: "flowplan",
-    },
-  });
+  const env = { ...process.env };
+  env.GIT_PROJECT_ROOT = repos;
+  env.GIT_HTTP_EXPORT_ALL = "1";
+  env.PATH_INFO = url.pathname;
+  env.QUERY_STRING = url.search.slice(1);
+  env.REQUEST_METHOD = req.method;
+  env.CONTENT_TYPE = req.headers["content-type"] || "";
+  if (req.headers["content-length"]) env.CONTENT_LENGTH = req.headers["content-length"];
+  env.REMOTE_USER = "flowplan";
+  const cgi = spawn("git", ["http-backend"], { env });
   req.pipe(cgi.stdin);
   let head = Buffer.alloc(0),
     started = false;
   cgi.stdout.on("data", (chunk) => {
-    if (started) return void res.write(chunk);
+    if (started) {
+      res.write(chunk);
+      return;
+    }
     head = Buffer.concat([head, chunk]);
     const end = head.indexOf("\r\n\r\n");
     if (end < 0) return;

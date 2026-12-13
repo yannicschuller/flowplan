@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { createdResult } from "../helpers/created-result";
 
 test("sidebar selects several pages for moving, duplicating and trashing and drags pages by handle", async ({
   page,
@@ -10,7 +11,7 @@ test("sidebar selects several pages for moving, duplicating and trashing and dra
   // A new account would see the introduction first.
   await page.request.post("/api/command", { headers: { origin }, data: { action: "profile.onboarded" } });
   const boot = await (await page.request.get("/api/bootstrap")).json();
-  const command = async (data: Record<string, unknown>) => {
+  const command = async <Input extends { action: string }>(data: Input) => {
     const response = await page.request.post("/api/command", {
       headers: { origin },
       data,
@@ -20,14 +21,14 @@ test("sidebar selects several pages for moving, duplicating and trashing and dra
   };
   const tag = `${testInfo.project.name}${Date.now()}`;
   const create = async (title: string) =>
-    (
+    createdResult(
       await command({
         action: "page.create",
         workspaceId: boot.workspace.id,
         spaceId: boot.spaces[0].id,
         title,
       })
-    ).id as string;
+    ).id;
   const target = await create(`Ziel ${tag}`),
     a = await create(`Alpha ${tag}`),
     b = await create(`Beta ${tag}`),

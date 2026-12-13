@@ -2,12 +2,14 @@
 // tasks or a widget (task.update), the next one is written into the
 // document and the task index at once; the short syntax of "Aufgabe
 // hinzufügen".
+import { z } from "zod";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Identity } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-task-repeat-"));
 const { run, id, one, all } = await import("../modules/platform/db");
 const { createWorkspace } = await import("../modules/workspaces/seed");
@@ -18,12 +20,12 @@ const { myTasks } = await import("../modules/tasks/doc-tasks");
 const person = async (name: string) => {
   const uid = id();
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${name}@example.test`);
-  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" } as Identity;
+  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" } satisfies Identity;
 };
 const anna = await person("Anna");
 const wid = await createWorkspace(anna.id, "Team");
 const space = (await bootstrap(anna, wid)).spaces[0].id;
-const pageId = ((await command(anna, { action: "page.create", workspaceId: wid, spaceId: space, title: "Haushalt", kind: "document" })) as { id: string }).id;
+const pageId = createdResult(await command(anna, { action: "page.create", workspaceId: wid, spaceId: space, title: "Haushalt", kind: "document" })).id;
 const sync = async (html: string) => {
   const generation = String((await one<{ generation: string }>("SELECT generation FROM documents WHERE page_id=?", pageId))!.generation);
   await run("UPDATE documents SET state=NULL,html='' WHERE page_id=?", pageId);
@@ -79,12 +81,13 @@ test("'after completion' counts from the day it is ticked off; task.update sets 
 
 test("'Aufgabe hinzufügen' reads a repeat in the text", async () => {
   const today = "2027-05-12"; // a Wednesday
-  const added = (await command(anna, { action: "task.add", workspaceId: wid, text: "Blumen gießen jeden Montag", today, locale: "de" })) as { pageId: string; task: { text: string; due: string; repeat: string } };
+  const result = z.object({ task: z.looseObject({ text: z.string(), due: z.string(), repeat: z.string() }) });
+  const added = result.parse(await command(anna, { action: "task.add", workspaceId: wid, text: "Blumen gießen jeden Montag", today, locale: "de" }));
   assert.deepEqual(added.task, { text: "Blumen gießen", due: "2027-05-17", assignee: null, repeat: "weekly/1/d=1" });
   const task = (await myTasks(anna, wid)).find((t) => t.text === "Blumen gießen")!;
   assert.equal(task.repeat, "weekly/1/d=1");
   // A date in the text wins as the first due date; "nach Erledigung" is kept.
-  const second = (await command(anna, { action: "task.add", workspaceId: wid, text: "Filter wechseln alle 2 Wochen nach Erledigung morgen", today, locale: "de" })) as { task: { text: string; due: string; repeat: string } };
+  const second = result.parse(await command(anna, { action: "task.add", workspaceId: wid, text: "Filter wechseln alle 2 Wochen nach Erledigung morgen", today, locale: "de" }));
   assert.deepEqual([second.task.text, second.task.due, second.task.repeat], ["Filter wechseln", "2027-05-13", "weekly/2/done"]);
 });
 

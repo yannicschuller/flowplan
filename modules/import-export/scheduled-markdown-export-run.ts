@@ -10,6 +10,7 @@ import { mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { eq } from "drizzle-orm";
 import { all, one } from "@/modules/platform/db";
+import { errorText } from "@/modules/platform/error-message";
 import { orm } from "@/modules/platform/orm";
 import { pagesTable } from "@/modules/platform/db-schema/pages";
 import { workspacesTable } from "@/modules/platform/db-schema/workspaces";
@@ -91,7 +92,7 @@ export async function runMarkdownExports(now = Date.now(), busy: { attempts?: nu
       // Work of the instance: no owner in the worker queue (modules/platform/worker-pool.ts,
       // #504), and tried again when the queue is full.
       const { bytes } = await retryWhenBusy(() => withContentLocale(locale, () => exportMarkdown(user, { pageId, format: "zip", includeSubpages: true, history: true })), busy);
-      const stored = seal(bytes as Buffer);
+      const stored = seal(bytes);
       if (storage) {
         const response = await bucketFetch(`exports/${name}`, {
           method: "PUT",
@@ -112,9 +113,9 @@ export async function runMarkdownExports(now = Date.now(), busy: { attempts?: nu
         for (const file of files.slice(0, Math.max(0, files.length - keep))) rmSync(resolve(folder, file));
       }
       runs.push({ pageId, name, at: now, bytes: stored.length, error: null });
-      done.push({ pageId, folder: base, bytes: bytes as Buffer });
+      done.push({ pageId, folder: base, bytes });
     } catch (error) {
-      runs.push({ pageId, name, at: now, bytes: 0, error: String((error as Error).message || error).slice(0, 300) });
+      runs.push({ pageId, name, at: now, bytes: 0, error: errorText(error).slice(0, 300) });
     }
   }
   await store("markdownExportRuns", runs);
@@ -123,7 +124,7 @@ export async function runMarkdownExports(now = Date.now(), busy: { attempts?: nu
   try {
     config_ = gitConfig();
   } catch (error) {
-    await store("gitExportRun", { at: now, commit: null, pushed: false, imported: 0, error: (error as Error).message } satisfies GitRun);
+    await store("gitExportRun", { at: now, commit: null, pushed: false, imported: 0, error: errorText(error) } satisfies GitRun);
   }
   if (config_ && user && done.length) await store("gitExportRun", await syncGit(user, done, await state<GitRun>("gitExportRun")));
   return runs;

@@ -1,4 +1,4 @@
-import { test, expect, type Page, type Browser } from "@playwright/test";
+import { test, expect, type Page } from "@playwright/test";
 import { randomUUID, randomBytes, createHash } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
 import { join } from "node:path";
@@ -104,7 +104,7 @@ test("owners reorder spaces with the menu; the order holds in settings and for o
   // Another member sees the new order without reloading (the app reloads
   // the workspace every few seconds); the editor also sees their private space.
   if (!mobile) {
-    const other = await (browser as Browser).newContext({ baseURL: origin, locale: "de-DE", viewport: { width: 1440, height: 1000 } });
+    const other = await browser.newContext({ baseURL: origin, locale: "de-DE", viewport: { width: 1440, height: 1000 } });
     const second = await other.newPage();
     await signIn(second, f.editor.token);
     await second.goto("/#home");

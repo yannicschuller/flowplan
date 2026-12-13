@@ -1,7 +1,7 @@
 // What a database made offline shows (#370), apart from the workspace
 // shell: loaded with modules/offline/ui/offline-local-data.ts when such a page opens.
 import type { OfflinePageChange } from "./offline-queue";
-import type { Field, Row, View } from "@/modules/shared/types";
+import type { Row } from "@/modules/shared/types";
 import type { CatalogTemplate } from "@/modules/document-model/template-catalog-types";
 import { resolveCatalogDates } from "@/modules/shared/catalog-dates";
 import { databaseSetup, type Translate } from "@/modules/database-model/database-setup";
@@ -14,7 +14,7 @@ export function localDatabase(
   change: OfflinePageChange,
   tr: Translate,
   template?: CatalogTemplate,
-): { fields: Field[]; views: View[]; settings?: object; recordLayout?: object; rows: Row[] } {
+): ReturnType<typeof databaseSetup> & { rows: Row[] } {
   const at = new Date(change.at).toISOString();
   if (template && change.starterTemplate) {
     const rows = (template.rows || []).map((row, i) => ({

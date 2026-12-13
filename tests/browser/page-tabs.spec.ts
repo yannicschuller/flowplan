@@ -2,6 +2,7 @@ import { test, expect, type Page } from "@playwright/test";
 import { DatabaseSync } from "node:sqlite";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { join } from "node:path";
+import { createdResult } from "../helpers/created-result";
 
 // #444: "/Seite" makes a linked sub-page (of a page and of a record) and
 // opens it with its title ready for typing; a new tab with Alt+T or the
@@ -14,7 +15,7 @@ const shots = process.env.PAGE_TABS_SHOTS;
 async function demo(page: Page) {
   await page.request.post("/api/auth/demo", { headers: { origin } });
   const boot = await (await page.request.get("/api/bootstrap")).json();
-  const command = async (data: Record<string, unknown>) => {
+  const command = async <Input extends { action: string }>(data: Input) => {
     const response = await page.request.post("/api/command", { headers: { origin }, data });
     expect(response.ok(), await response.text()).toBe(true);
     return response.json();
@@ -95,7 +96,7 @@ async function tabsUser(page: Page) {
   db.prepare("INSERT INTO sessions(token,user_id,groups_json,expires) VALUES(?,?,?,?)").run(createHash("sha256").update(token).digest("hex"), uid, "[]", Date.now() + 3_600_000);
   db.close();
   await page.context().addCookies([{ name: "flowplan_session", value: token, url: origin, httpOnly: true, sameSite: "Lax" }]);
-  const command = async (data: Record<string, unknown>) => {
+  const command = async <Input extends { action: string }>(data: Input) => {
     const response = await page.request.post("/api/command", { headers: { origin }, data });
     expect(response.ok(), await response.text()).toBe(true);
     return response.json();
@@ -103,7 +104,7 @@ async function tabsUser(page: Page) {
   await command({ action: "workspace.create", name: "Tabs" });
   const boot = await (await page.request.get("/api/bootstrap")).json();
   const create = async (title: string) =>
-    (await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title, kind: "document" })).id as string;
+    createdResult(await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title, kind: "document" })).id;
   return { a: await create("Seite A"), b: await create("Seite B"), c: await create("Seite C"), d: await create("Seite D") };
 }
 const tree = (page: Page, id: string) => page.locator(`.page-nav[data-page-id="${id}"] .page-nav-title`).first();
@@ -131,7 +132,12 @@ test("new tab with Alt+T and +, pinned tabs", async ({ page }, info) => {
   };
 
   // Alt+T with one tab: the search for the new tab; Esc leaves one tab.
-  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+  await page.evaluate(() => {
+    const active: (Element & { blur?(): void }) | null = document.activeElement;
+    if (active === null) return;
+    if (active.blur === undefined) throw new TypeError("Active element cannot blur");
+    return active.blur();
+  });
   await page.keyboard.press("Alt+t");
   await expect(search).toBeVisible();
   await expect(field).toHaveAttribute("placeholder", "Seite für den neuen Tab suchen …");

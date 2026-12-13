@@ -2,6 +2,7 @@ import { test, expect } from "@playwright/test";
 import { DatabaseSync } from "node:sqlite";
 import { randomUUID } from "node:crypto";
 import { join } from "node:path";
+import { createdResult } from "../helpers/created-result";
 
 // #756: "Gesehen von" lists the 20 latest readers and says how many more
 // there are – the trigger counts all of them.
@@ -17,7 +18,7 @@ test("the readers list says how many it leaves out", async ({ page }, info) => {
     headers: { origin },
     data: { action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title: `Leser ${info.project.name} ${Date.now()}`, kind: "document" },
   });
-  const pageId = (await created.json()).id as string;
+  const pageId = createdResult(await created.json()).id;
   const db = new DatabaseSync(join(process.env.FLOWPLAN_DATA_DIR!, "flowplan.sqlite"));
   db.exec("PRAGMA busy_timeout=5000;");
   const readers = Array.from({ length: 25 }, () => randomUUID());

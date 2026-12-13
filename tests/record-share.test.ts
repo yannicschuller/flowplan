@@ -3,12 +3,15 @@
 // records, relation targets, other records' files, the page tree, live
 // editing of other documents – and access ends with revoking, unpublishing,
 // deleting, moving or making the record private.
+import { z } from "zod";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Identity } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
+import { tokenResult } from "./helpers/token-result";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-record-share-"));
 const { id, run, one, all } = await import("../modules/platform/db");
 const { command, bootstrap } = await import("../modules/api/api");
@@ -35,15 +38,15 @@ const owner = await user("owner"),
 await run("INSERT INTO members VALUES(?,?,?)", wid, viewer.id, "viewer");
 await run("INSERT INTO members VALUES(?,?,?)", wid, editor.id, "editor");
 async function page(extra = {}) {
-  return ((await command(owner, { action: "page.create", workspaceId: wid, spaceId: boot.spaces[0].id, title: "Requirements", ...extra })) as { id: string }).id;
+  return createdResult(await command(owner, { action: "page.create", workspaceId: wid, spaceId: boot.spaces[0].id, title: "Requirements", ...extra })).id;
 }
 async function file(pageId: string, name: string) {
   const fid = id();
   await run("INSERT INTO files(id,page_id,name,mime,size,created_by) VALUES(?,?,?,?,?,?)", fid, pageId, name, "image/png", 1, owner.id);
   return fid;
 }
-async function fails(fn: () => unknown, status: number) {
-  await assert.rejects(async () => fn(), (e: any) => e.status === status);
+async function fails<T>(fn: () => Promise<T>, status: number) {
+  await assert.rejects(fn, { status });
 }
 
 // A database with a record to share, its sibling, a relation target in
@@ -106,7 +109,7 @@ async function fixture() {
   return { db, people, other, ada, hidden, record, sibling, files: { recordImage, recordCell, siblingImage, pageImage, otherImage, unused } };
 }
 async function share(pageId: string, rowId: string, role = "viewer", extra = {}, who: Identity = owner) {
-  return ((await command(who, { action: "record.share.create", pageId, rowId, role, name: role, ...extra })) as { token: string }).token;
+  return tokenResult(await command(who, { action: "record.share.create", pageId, rowId, role, name: role, ...extra })).token;
 }
 
 test("a record link opens that record and nothing else of the database", async () => {
@@ -214,7 +217,7 @@ test("live editing and presence: only the shared record, only for editors", asyn
   await fails(() => shareAccess(writer, f.other, null), 404);
   await fails(() => sharePresence(writer, { action: "presence", pageId: f.db, rowId: f.sibling, clientId: id(), text: null }), 404);
   await fails(() => mutateSharedContent(writer, { action: "live", pageId: f.db, rowId: f.sibling }), 404);
-  const live = (await mutateSharedContent(writer, { action: "live", pageId: f.db, rowId: f.record })) as { update: string };
+  const live = z.object({ update: z.string() }).parse(await mutateSharedContent(writer, { action: "live", pageId: f.db, rowId: f.record }));
   assert.ok(live.update.length > 0);
   // Uploads go to the record's database only, for editors.
   const png = new File([Buffer.from("89504e470d0a1a0a0000", "hex")], "a.png", { type: "image/png" });
@@ -231,14 +234,17 @@ test("publishing a record: read only, no guest comments, ends with unpublishing"
   const f = await fixture();
   const commenter = await share(f.db, f.record, "commenter");
   await mutateSharedContent(commenter, { action: "comment", pageId: f.db, rowId: f.record, name: "Guest", body: "Internal remark" });
-  const shares = (await command(owner, { action: "record.publish", pageId: f.db, rowId: f.record, enabled: true })) as { publication: { token: string } };
+  const publish = async () => z.object({ publication: z.object({ token: z.string() }) }).parse(
+    await command(owner, { action: "record.publish", pageId: f.db, rowId: f.record, enabled: true }),
+  );
+  const shares = await publish();
   const token = shares.publication.token;
   const data = await sharedContent(token, f.db, f.record);
   assert.equal(data.role, "viewer");
   assert.deepEqual(data.comments, []);
   await fails(() => mutateSharedContent(token, { action: "comment", pageId: f.db, rowId: f.record, name: "x", body: "y" }), 403);
   // Publishing again keeps the address.
-  const again = (await command(owner, { action: "record.publish", pageId: f.db, rowId: f.record, enabled: true })) as { publication: { token: string } };
+  const again = await publish();
   assert.equal(again.publication.token, token);
   // Search engines stay out, like for shared pages.
   const meta = await publicationMetadata(token);
@@ -322,7 +328,10 @@ test("who may share: editors of the record, not viewers, not other workspaces' r
   assert.ok(await recordScope(mine));
   // The listing is for those who may share.
   await fails(() => command(viewer, { action: "record.shares", pageId: f.db, rowId: f.record }), 403);
-  const listed = (await command(owner, { action: "record.shares", pageId: f.db, rowId: f.record })) as { links: { token: string }[]; fields: { id: string }[] };
+  const listed = z.object({
+    links: z.array(z.object({ token: z.string() })),
+    fields: z.array(z.object({ id: z.string() })),
+  }).parse(await command(owner, { action: "record.shares", pageId: f.db, rowId: f.record }));
   assert.ok(listed.links.some((l) => l.token === mine));
   assert.ok(!listed.fields.some((x) => x.id === "secret"));
 });
@@ -336,10 +345,10 @@ test("record tokens open no member API, plugins of other workspaces, or other sh
   // Not a session or API token.
   const { identityFromToken, identityFromRequest } = await import("../modules/auth/auth");
   assert.equal(await identityFromToken(token), null);
-  assert.equal(await identityFromRequest(new Request("http://localhost/api/bootstrap", { headers: { authorization: `Bearer ${token}` } })).catch(() => null), null);
+  assert.equal(await identityFromRequest(new Request("http://localhost/api/bootstrap", { headers: { authorization: `Bearer ${token}` } })), null);
   await fails(() => publicPlugin(token, id()), 404);
   // A page link of the database does not reach the record share's uploads either.
-  const dbLink = ((await command(owner, { action: "share.create", pageId: f.db, role: "viewer", name: "db" })) as { token: string }).token;
+  const dbLink = tokenResult(await command(owner, { action: "share.create", pageId: f.db, role: "viewer", name: "db" })).token;
   const png = new File([Buffer.from("89504e470d0a1a0a0000", "hex")], "a.png", { type: "image/png" });
   const fid = (await guestUpload(token, f.db, png)).url.split("/").pop()!;
   await fails(() => publicFile(dbLink, fid), 404);
@@ -352,7 +361,7 @@ test("a page publication returns no guest comments of the links", async () => {
   const f = await fixture();
   const recordLink = await share(f.db, f.record, "commenter");
   await mutateSharedContent(recordLink, { action: "comment", pageId: f.db, rowId: f.record, name: "GuestR", body: "RECORD-REMARK" });
-  const pageLink = ((await command(owner, { action: "share.create", pageId: f.db, role: "commenter", name: "db" })) as { token: string }).token;
+  const pageLink = tokenResult(await command(owner, { action: "share.create", pageId: f.db, role: "commenter", name: "db" })).token;
   await mutateSharedContent(pageLink, { action: "comment", pageId: f.db, name: "GuestP", body: "PAGE-REMARK" });
   // The links still share their comments (modules/publishing/ui/share-links.tsx).
   assert.deepEqual((await sharedContent(pageLink, f.db)).comments.map((c) => c.body), ["PAGE-REMARK"]);
@@ -373,7 +382,7 @@ test("own and administrators' overviews list record links and revoke them", asyn
   assert.equal(listed.rowId, f.record);
   assert.equal(listed.role, "editor");
   const { securityAction, securityOverview } = await import("../modules/auth/security-admin");
-  const overview = (await securityOverview()) as unknown as { links: { shares: { id: string }[] } };
+  const overview = await securityOverview();
   assert.ok(overview.links.shares.some((s) => s.id === token.slice(0, 12)));
   const admin = { ...owner, isAdmin: true };
   await securityAction(admin, { action: "share.revoke", id: token.slice(0, 12) }, new Headers());
@@ -388,8 +397,8 @@ test("relations on a record link show only titles the link's creator may read", 
     bob = await user("bob");
   await run("INSERT INTO members VALUES(?,?,?)", wid, alice.id, "editor");
   await run("INSERT INTO members VALUES(?,?,?)", wid, bob.id, "editor");
-  const privateSpace = ((await command(alice, { action: "space.create", workspaceId: wid, name: "Alice", private: true })) as { id: string }).id;
-  const salaries = ((await command(alice, { action: "page.create", workspaceId: wid, spaceId: privateSpace, title: "Salaries", kind: "database" })) as { id: string }).id;
+  const privateSpace = createdResult(await command(alice, { action: "space.create", workspaceId: wid, name: "Alice", private: true })).id;
+  const salaries = createdResult(await command(alice, { action: "page.create", workspaceId: wid, spaceId: privateSpace, title: "Salaries", kind: "database" })).id;
   const team = await page({ kind: "database", title: "Team" });
   const visible = await page({ kind: "database", title: "Contacts" });
   await run(
@@ -444,8 +453,8 @@ test("relations on a record link show only titles the link's creator may read", 
 test("a relation cell takes only records the writer may read", async () => {
   const carol = await user("carol");
   await run("INSERT INTO members VALUES(?,?,?)", wid, carol.id, "editor");
-  const privateSpace = ((await command(owner, { action: "space.create", workspaceId: wid, name: "Owner only", private: true })) as { id: string }).id;
-  const closed = ((await command(owner, { action: "page.create", workspaceId: wid, spaceId: privateSpace, title: "Closed", kind: "database" })) as { id: string }).id;
+  const privateSpace = createdResult(await command(owner, { action: "space.create", workspaceId: wid, name: "Owner only", private: true })).id;
+  const closed = createdResult(await command(owner, { action: "page.create", workspaceId: wid, spaceId: privateSpace, title: "Closed", kind: "database" })).id;
   const people = await page({ kind: "database", title: "People" });
   const team = await page({ kind: "database", title: "Team" });
   await run(
@@ -465,7 +474,7 @@ test("a relation cell takes only records the writer may read", async () => {
   await run("INSERT INTO rows(id,page_id,cells,created_by,access) VALUES(?,?,?,?,'private')", secret, people, JSON.stringify({ title: "Secret" }), owner.id);
   await run("INSERT INTO rows(id,page_id,cells,created_by) VALUES(?,?,?,?)", hidden, closed, JSON.stringify({ title: "Hidden" }), owner.id);
   await run("INSERT INTO rows(id,page_id,cells,created_by) VALUES(?,?,?,?)", record, team, JSON.stringify({ title: "Task" }), owner.id);
-  const update = async (who: Identity, cells: Record<string, unknown>) =>
+  const update = async (who: Identity, cells: { who: string[] } | { closed: string[] }) =>
     await command(who, {
       action: "row.update",
       pageId: team,

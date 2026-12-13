@@ -6,42 +6,51 @@
 // Saved at once (admin.aiRule, modules/ai/admin-rule.ts); the server decides,
 // this only shows it.
 import { useSettingsResource } from "../panel-resource";
-import { useEffect, useId, useState } from "react";
+import { useId, useState } from "react";
 import { ArrowsClockwise, Sparkle } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
+import { adminRequestError } from "../admin-directory";
 import { api } from "@/modules/ui/ui/ui";
 import { Select } from "@/modules/ui/ui/select";
 import { SaveState, useSaveState } from "@/modules/ui/ui/form-primitives";
 import { LOCALE_TAG } from "@/modules/i18n/locale-tag";
 import { upToLabel } from "@/modules/ui/ui/ai-model-choice";
 import type { AiRuleView } from "@/modules/ai/admin-rule";
-import { QUOTA_PERIODS, quotaShare, type ModelDefault, type ModelPolicy, type QuotaLimits, type QuotaPeriod, type QuotaUnit } from "@/modules/shared/quota-shared";
+import { MODEL_DEFAULTS, QUOTA_PERIODS, QUOTA_ROLES, type QuotaRole, quotaShare, type ModelDefault, type ModelPolicy, type QuotaLimits, type QuotaPeriod, type QuotaUnit } from "@/modules/shared/quota-shared";
 
 type T = (de: string, en: string) => string;
 type Scope = "user" | "group" | "role";
 
 // i18n-table: 1 – [German, English] pairs
-export const PERIOD_NAMES: Record<QuotaPeriod, readonly [string, string]> = {
+export const PERIOD_NAMES = {
   day: ["Tag", "Day"],
   week: ["Woche", "Week"],
   month: ["Monat", "Month"],
   year: ["Jahr", "Year"],
-};
+} satisfies Record<QuotaPeriod, readonly [string, string]>;
 // i18n-table: 1 – [German, English] pairs
-export const ROLE_NAMES: Record<string, readonly [string, string]> = {
+export const ROLE_NAMES = {
   admin: ["Administratoren", "Administrators"],
   guest: ["Gäste (nur Gastzugänge)", "Guests (guest access only)"],
-};
+} satisfies Record<QuotaRole, readonly [string, string]>;
+
+export function isQuotaAmount(value: number | null | undefined): value is number {
+  return Number.isFinite(value) || Number.isNaN(value) || value === Infinity || value === -Infinity;
+}
 
 // One limit: empty is none; commits on Enter or leaving the field.
 export function LimitInput({ value, unit, label, placeholder, disabled, onCommit }: { value: number | null | undefined; unit: QuotaUnit; label: string; placeholder?: string; disabled?: boolean; onCommit: (v: number | null) => void }) {
   const t = useT();
-  const [raw, setRaw] = useState(value === null || value === undefined ? "" : String(value));
-  useEffect(() => setRaw(value === null || value === undefined ? "" : String(value)), [value]);
+  const [saved, setSaved] = useState(value);
+  const [raw, setRaw] = useState(String(value ?? ""));
+  if (!Object.is(saved, value)) {
+    setSaved(value);
+    setRaw(String(value ?? ""));
+  }
   const commit = () => {
     const text = raw.trim().replace(",", ".");
     const next = text === "" ? null : Number(text);
-    if (next !== null && (!Number.isFinite(next) || next < 0)) return setRaw(value === null || value === undefined ? "" : String(value));
+    if (next !== null && (!Number.isFinite(next) || next < 0)) return setRaw(String(value ?? ""));
     if ((next ?? null) !== (value ?? null)) onCommit(next === null ? null : unit === "tokens" ? Math.round(next) : Math.round(next * 100) / 100);
   };
   return (
@@ -57,7 +66,7 @@ export function LimitInput({ value, unit, label, placeholder, disabled, onCommit
       value={raw}
       onChange={(e) => setRaw(e.target.value)}
       onBlur={commit}
-      onKeyDown={(e) => e.key === "Enter" && (e.currentTarget as HTMLInputElement).blur()}
+      onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
     />
   );
 }
@@ -84,12 +93,14 @@ export function AfterSelect({ id, value, active, options, label, className = "",
 // after_limits); once used up, AI is off until the period resets.
 export function AfterLimitField({ value, unit, currency, label, onChange }: { value: QuotaLimits | null | undefined; unit: QuotaUnit; currency: string; label: string; onChange: (limits: QuotaLimits | null) => void }) {
   const t = useT();
-  const current = QUOTA_PERIODS.find((p) => typeof value?.[p] === "number");
+  const current = QUOTA_PERIODS.find((p) => isQuotaAmount(value?.[p]));
+  const [saved, setSaved] = useState(current);
   const [period, setPeriod] = useState<QuotaPeriod>(current ?? "month");
-  useEffect(() => {
+  if (saved !== current) {
+    setSaved(current);
     if (current) setPeriod(current);
-  }, [current]);
-  const amount = current ? (value![current] as number) : null;
+  }
+  const amount = current ? value?.[current] ?? null : null;
   return (
     <span className="ai-quota-after-limit flex flex-wrap items-center gap-fixed-4 [font-size:var(--text-sm)]">
       <span className="muted">{t("höchstens", "at most")}</span>
@@ -99,7 +110,8 @@ export function AfterLimitField({ value, unit, currency, label, onChange }: { va
         aria-label={t(`${label}: Zeitraum`, `${label}: period`)}
         value={period}
         onChange={(e) => {
-          const next = e.target.value as QuotaPeriod;
+          const next = QUOTA_PERIODS.find((p) => p === e.target.value);
+          if (!next) return;
           setPeriod(next);
           if (amount !== null) onChange({ [next]: amount });
         }}
@@ -114,12 +126,12 @@ export function AfterLimitField({ value, unit, currency, label, onChange }: { va
   );
 }
 // i18n-table: 1 – [German, English] pairs
-const AFTER_PERIODS: Record<QuotaPeriod, readonly [string, string]> = {
+const AFTER_PERIODS = {
   day: ["am Tag", "a day"],
   week: ["in der Woche", "a week"],
   month: ["im Monat", "a month"],
   year: ["im Jahr", "a year"],
-};
+} satisfies Record<QuotaPeriod, readonly [string, string]>;
 
 // The default of a choice ("Bis … – frei wählbar"): what its members get
 // until they pick a model themselves. A new choice starts with the
@@ -128,7 +140,10 @@ export const defaultModelLabel = (d: ModelDefault, t: T) => (d === "smallest" ? 
 export function DefaultModelSelect({ value, label, id, className = "", onChange }: { value: ModelDefault; label: string; id?: string; className?: string; onChange: (d: ModelDefault) => void }) {
   const t = useT();
   return (
-    <Select id={id} className={className} aria-label={id ? undefined : label} value={value} onChange={(e) => onChange(e.target.value as ModelDefault)}>
+    <Select id={id} className={className} aria-label={id ? undefined : label} value={value} onChange={(e) => {
+      const next = MODEL_DEFAULTS.find((model) => model === e.target.value);
+      if (next) onChange(next);
+    }}>
       <option value="smallest">{defaultModelLabel("smallest", t)}</option>
       <option value="largest">{defaultModelLabel("largest", t)}</option>
     </Select>
@@ -145,7 +160,8 @@ export function modelSource(policy: ModelPolicy | null, t: T, groupNames: Record
   if (!policy || policy.source === "instance") return t("Standard der Instanz", "Instance default");
   if (policy.source === "user") return policy.model === policy.default ? t("Standard der Instanz (fest)", "Instance default (fixed)") : t("eigene Einstellung", "own setting");
   if (policy.source === "role") {
-    const role = ROLE_NAMES[policy.target || ""];
+    const key = QUOTA_ROLES.find((r) => r === policy.target);
+    const role = key && ROLE_NAMES[key];
     return role ? t(`Rolle ${role[0]}`, `role ${role[1]}`) : t("Rolle", "role");
   }
   const name = groupNames[policy.target || ""];
@@ -157,22 +173,28 @@ export function AiRulePanel({ scope, target, name, className = "" }: { scope: Sc
   const { query, replace: setView } = useSettingsResource<AiRuleView>(`/api/ai/admin/rule?scope=${scope}&target=${encodeURIComponent(target)}`);
   const view = query.data;
   const [modelsError, setError] = useState("");
-  const error = query.error?.message ?? modelsError;
+  const error = query.isError ? adminRequestError(query.error, t) : modelsError;
   const [fetched, setFetched] = useState<string[]>([]);
   const [fetching, setFetching] = useState(false);
   const [status, run] = useSaveState();
   const ids = { model: useId(), modelDefault: useId(), quota: useId(), after: useId() };
   const save = (patch: { model?: string | null; choice?: boolean; defaultModel?: ModelDefault; quota?: { exempt: boolean; limits: QuotaLimits; after?: string | null } | null }) =>
-    void run(async () => {
-      setView(await api<AiRuleView>("/api/command", { action: "admin.aiRule", scope, target, ...patch }));
+    run(async () => {
+      let result: AiRuleView | undefined;
+      try {
+        result = await api<AiRuleView>("/api/command", { action: "admin.aiRule", scope, target, ...patch });
+        await setView(result);
+      } catch (error) {
+        throw new Error(adminRequestError(result ? undefined : error, t, t("Nicht gespeichert", "Not saved")));
+      }
     });
   const fetchModels = async () => {
     setFetching(true);
     setError("");
     try {
       setFetched((await api<{ models: string[] }>("/api/ai/admin/models", {})).models);
-    } catch (e) {
-      setError(t("Modelle konnten nicht abgerufen werden: ", "Could not fetch the models: ") + (e as Error).message);
+    } catch (error) {
+      setError(t("Modelle konnten nicht abgerufen werden: ", "Could not fetch the models: ") + adminRequestError(error, t));
     } finally {
       setFetching(false);
     }
@@ -211,8 +233,11 @@ export function AiRulePanel({ scope, target, name, className = "" }: { scope: Sc
   const quotaValue = !quota ? "inherit" : quota.exempt ? "exempt" : "own";
   const inheritedLimits = view.quota.inherited;
   const limitsText = (limits: QuotaLimits | null | undefined) => {
-    const set = QUOTA_PERIODS.filter((p) => typeof limits?.[p] === "number");
-    return set.length ? set.map((p) => `${t(PERIOD_NAMES[p][0], PERIOD_NAMES[p][1])} ${amount(limits![p] as number)}`).join(" · ") : t("keine Grenze", "no limit");
+    const parts = QUOTA_PERIODS.flatMap((p) => {
+      const value = limits?.[p];
+      return isQuotaAmount(value) ? [`${t(PERIOD_NAMES[p][0], PERIOD_NAMES[p][1])} ${amount(value)}`] : [];
+    });
+    return parts.length ? parts.join(" · ") : t("keine Grenze", "no limit");
   };
   const inheritedText =
     scope !== "user"
@@ -225,10 +250,10 @@ export function AiRulePanel({ scope, target, name, className = "" }: { scope: Sc
             ? t(`Standard je Person: ${limitsText(inheritedLimits.limits)}`, `default per person: ${limitsText(inheritedLimits.limits)}`)
             : t("keine Grenze", "no limit");
   const setLimit = (period: QuotaPeriod, v: number | null) => {
-    const limits: QuotaLimits = { ...(quota?.limits || {}) };
+    const limits: QuotaLimits = { ...quota?.limits };
     if (v === null) delete limits[period];
     else limits[period] = v;
-    save({ quota: { exempt: false, limits, after: quota?.after ?? null } });
+    return save({ quota: { exempt: false, limits, after: quota?.after ?? null } });
   };
   return (
     <section className={`ai-rule ${className}`} aria-label={t(`KI für ${name}`, `AI for ${name}`)}>
@@ -243,7 +268,7 @@ export function AiRulePanel({ scope, target, name, className = "" }: { scope: Sc
       ) : (
         <>
           <div className="ai-rule-row flex items-center justify-between gap-fixed-14 min-h-fixed-50 p-[theme(--spacing-fixed-6)_0] [border-top:theme(--spacing-fixed-1)_solid_var(--border)]">
-            <span className="ai-rule-text [display:grid] content-center min-w-[0]">
+            <span className="ai-rule-text display-grid content-center min-w-[0]">
               <label htmlFor={ids.model}>{t("Modell", "Model")}</label>
               <small>
                 {own && !view.model.active
@@ -253,7 +278,7 @@ export function AiRulePanel({ scope, target, name, className = "" }: { scope: Sc
                     : t(`Verwendet: ${effective?.model || view.provider.model} (${modelSource(effective, t, view.groupNames)})`, `In use: ${effective?.model || view.provider.model} (${modelSource(effective, t, view.groupNames)})`)}
               </small>
             </span>
-            <span className="ai-rule-control flex flex-[none] items-center gap-fixed-4">
+            <span className="ai-rule-control flex flex-none items-center gap-fixed-4">
               <Select
                 id={ids.model}
                 className="ai-rule-select"
@@ -262,7 +287,7 @@ export function AiRulePanel({ scope, target, name, className = "" }: { scope: Sc
                   const v = e.target.value;
                   const choice = v.startsWith("c:");
                   // A new choice starts with the smallest model as the default.
-                  save({ model: v === "inherit" ? null : v === "default" ? "" : v.slice(2), choice, ...(choice && !own?.choice ? { defaultModel: "smallest" as const } : {}) });
+                  return save({ model: v === "inherit" ? null : v === "default" ? "" : v.slice(2), choice, ...(choice && !own?.choice && { defaultModel: "smallest" as const }) });
                 }}
               >
                 {scope === "user" ? (
@@ -290,38 +315,38 @@ export function AiRulePanel({ scope, target, name, className = "" }: { scope: Sc
                   </option>
                 ))}
               </Select>
-              <button type="button" className="icon-button" disabled={fetching} aria-label={t("Modelle des Anbieters abrufen", "Fetch the provider's models")} title={t("Modelle des Anbieters abrufen", "Fetch the provider's models")} onClick={() => void fetchModels()}>
+              <button type="button" className="icon-button" disabled={fetching} aria-label={t("Modelle des Anbieters abrufen", "Fetch the provider's models")} title={t("Modelle des Anbieters abrufen", "Fetch the provider's models")} onClick={fetchModels}>
                 <ArrowsClockwise size={16} aria-hidden />
               </button>
             </span>
           </div>
           {own?.choice && own.model && (
             <div className="ai-rule-row flex items-center justify-between gap-fixed-14 min-h-fixed-50 p-[theme(--spacing-fixed-6)_0] [border-top:theme(--spacing-fixed-1)_solid_var(--border)]">
-              <span className="ai-rule-text [display:grid] content-center min-w-[0]">
+              <span className="ai-rule-text display-grid content-center min-w-[0]">
                 <label htmlFor={ids.modelDefault}>{t("Standardmodell", "Default model")}</label>
                 <small>{t("Was die Mitglieder bekommen, bis sie selbst ein Modell wählen.", "What the members get until they pick a model themselves.")}</small>
               </span>
-              <span className="ai-rule-control flex flex-[none] items-center gap-fixed-4">
+              <span className="ai-rule-control flex flex-none items-center gap-fixed-4">
                 <DefaultModelSelect id={ids.modelDefault} className="ai-rule-select" label={t("Standardmodell", "Default model")} value={own.defaultModel ?? "largest"} onChange={(d) => save({ model: own.model, choice: true, defaultModel: d })} />
               </span>
             </div>
           )}
           <div className="ai-rule-row flex items-center justify-between gap-fixed-14 min-h-fixed-50 p-[theme(--spacing-fixed-6)_0] [border-top:theme(--spacing-fixed-1)_solid_var(--border)]">
-            <span className="ai-rule-text [display:grid] content-center min-w-[0]">
+            <span className="ai-rule-text display-grid content-center min-w-[0]">
               <label htmlFor={ids.quota}>{t("Kontingent", "Quota")}</label>
               <small>{quotaValue === "inherit" && scope === "user" ? inheritedText : quotaValue === "exempt" ? t("Keine persönlichen Grenzen; die Grenze der Instanz gilt weiter.", "No personal limits; the instance's ceiling still applies.") : scope === "user" ? t(`In ${unitName}; leer heißt: keine Grenze für diesen Zeitraum.`, `In ${unitName}; empty means: no limit for that period.`) : t(`Für jedes Mitglied, in ${unitName}; es gilt die höchste Grenze der Gruppen und Rollen einer Person.`, `For every member, in ${unitName}; a person gets the highest limit of their groups and roles.`)}</small>
             </span>
-            <span className="ai-rule-control flex flex-[none] items-center gap-fixed-4">
+            <span className="ai-rule-control flex flex-none items-center gap-fixed-4">
               <Select
                 id={ids.quota}
                 className="ai-rule-select"
                 value={quotaValue}
                 onChange={(e) => {
                   const v = e.target.value;
-                  if (v === "inherit") save({ quota: null });
-                  else if (v === "exempt") save({ quota: { exempt: true, limits: {} } });
+                  if (v === "inherit") return save({ quota: null });
+                  if (v === "exempt") return save({ quota: { exempt: true, limits: {} } });
                   // Own limits start from what applied so far.
-                  else save({ quota: { exempt: false, limits: (scope === "user" && !inheritedLimits?.exempt ? inheritedLimits?.limits : null) || {} } });
+                  return save({ quota: { exempt: false, limits: (scope === "user" && !inheritedLimits?.exempt ? inheritedLimits?.limits : null) || {} } });
                 }}
               >
                 <option value="inherit">{scope === "user" ? t("Geerbt", "Inherited") : t("Keine Grenze der Gruppe", "No group limit")}</option>
@@ -332,11 +357,11 @@ export function AiRulePanel({ scope, target, name, className = "" }: { scope: Sc
           </div>
           {quotaValue === "own" && (
             <div className="ai-rule-row flex items-center justify-between gap-fixed-14 min-h-fixed-50 p-[theme(--spacing-fixed-6)_0] [border-top:theme(--spacing-fixed-1)_solid_var(--border)]">
-              <span className="ai-rule-text [display:grid] content-center min-w-[0]">
+              <span className="ai-rule-text display-grid content-center min-w-[0]">
                 <label htmlFor={ids.after}>{t("Nach Erreichen des Kontingents", "Once the quota is reached")}</label>
                 <small>{t("KI aus – oder weiter mit einem anderen Modell: gezählt, aber nicht begrenzt; die Grenze der ganzen Instanz gilt weiter.", "AI off – or go on with another model: counted, but not limited; the whole instance's ceiling still applies.")}</small>
               </span>
-              <span className="ai-rule-control flex flex-[none] items-center gap-fixed-4">
+              <span className="ai-rule-control flex flex-none items-center gap-fixed-4">
                 <AfterSelect
                   id={ids.after}
                   className="ai-rule-select"
@@ -351,7 +376,7 @@ export function AiRulePanel({ scope, target, name, className = "" }: { scope: Sc
           )}
           {quotaValue === "inherit" && scope === "user" && view.quota.after && <p className="muted ai-rule-note">{t(`Danach weiter mit ${view.quota.after}.`, `Then goes on with ${view.quota.after}.`)}</p>}
           {quotaValue === "own" && (
-            <div className="ai-rule-limits [display:grid] gap-fixed-8 p-[theme(--spacing-fixed-2)_0_theme(--spacing-fixed-10)]">
+            <div className="ai-rule-limits display-grid gap-fixed-8 p-[theme(--spacing-fixed-2)_0_theme(--spacing-fixed-10)]">
               {QUOTA_PERIODS.map((p) => (
                 <label key={p}>
                   <span>{t(PERIOD_NAMES[p][0], PERIOD_NAMES[p][1])}</span>

@@ -28,7 +28,7 @@ const subtle = () => {
 };
 const encoder = new TextEncoder(),
   decoder = new TextDecoder();
-const utf8 = (text: string) => encoder.encode(text) as Uint8Array<ArrayBuffer>;
+const utf8 = (text: string) => encoder.encode(text);
 const buffer = (bytes: Uint8Array) => bytes as Uint8Array<ArrayBuffer>;
 
 export function randomBytes(length: number): Uint8Array<ArrayBuffer> {
@@ -184,7 +184,7 @@ export function x25519Supported() {
   })();
 }
 export async function generateKeyPair() {
-  const pair = (await subtle().generateKey({ name: "X25519" }, true, ["deriveBits"])) as CryptoKeyPair;
+  const pair = await subtle().generateKey({ name: "X25519" }, true, ["deriveBits"]);
   return {
     publicKey: toBase64(new Uint8Array(await subtle().exportKey("raw", pair.publicKey))),
     pkcs8: new Uint8Array(await subtle().exportKey("pkcs8", pair.privateKey)),
@@ -234,7 +234,7 @@ async function sharedKey(privateKey: CryptoKey, publicKey: CryptoKey, salt: Uint
   );
 }
 export async function sealKey(raw: Uint8Array, recipientPublicKey: string, context: string): Promise<SealedKey> {
-  const ephemeral = (await subtle().generateKey({ name: "X25519" }, true, ["deriveBits"])) as CryptoKeyPair;
+  const ephemeral = await subtle().generateKey({ name: "X25519" }, true, ["deriveBits"]);
   const salt = randomBytes(16);
   const key = await sharedKey(ephemeral.privateKey, await importPublicKey(recipientPublicKey), salt, context);
   const { iv, ct } = await seal(key, raw, context);
@@ -284,13 +284,15 @@ export async function decryptContent(key: SpaceKey, data: Uint8Array, context: s
   return open(key.key, data.subarray(1, 1 + IV_BYTES), data.subarray(1 + IV_BYTES), context);
 }
 
+type TextCipher = { v: number; d: string };
+
 // Titles: {v: key version, d: base64}, as JSON text in pages.title_cipher.
 export async function encryptTitle(key: SpaceKey, pageId: string, title: string) {
   const data = await encryptContent(key, utf8(title), contentContext("title", pageId, key.version));
-  return JSON.stringify({ v: key.version, d: toBase64(data) });
+  return JSON.stringify({ v: key.version, d: toBase64(data) } satisfies TextCipher);
 }
 export async function decryptTitle(keys: (version: number) => SpaceKey | undefined, pageId: string, cipher: string) {
-  const parsed = JSON.parse(cipher) as { v: number; d: string };
+  const parsed: TextCipher = JSON.parse(cipher);
   const key = keys(parsed.v);
   if (!key) throw new DecryptError();
   return decoder.decode(await decryptContent(key, fromBase64(parsed.d), contentContext("title", pageId, parsed.v)));
@@ -302,10 +304,10 @@ export async function decryptTitle(keys: (version: number) => SpaceKey | undefin
 // moved to another message.
 export async function encryptChat(key: SpaceKey, channelId: string, messageId: string, text: string) {
   const data = await encryptContent(key, utf8(text), contentContext("chat", `${channelId}/${messageId}`, key.version));
-  return JSON.stringify({ v: key.version, d: toBase64(data) });
+  return JSON.stringify({ v: key.version, d: toBase64(data) } satisfies TextCipher);
 }
 export async function decryptChat(keys: (version: number) => SpaceKey | undefined, channelId: string, messageId: string, cipher: string) {
-  const parsed = JSON.parse(cipher) as { v: number; d: string };
+  const parsed: TextCipher = JSON.parse(cipher);
   const key = keys(parsed.v);
   if (!key) throw new DecryptError();
   return decoder.decode(await decryptContent(key, fromBase64(parsed.d), contentContext("chat", `${channelId}/${messageId}`, parsed.v)));
@@ -315,16 +317,17 @@ export async function decryptChat(keys: (version: number) => SpaceKey | undefine
 // The header names the space key version, a random file nonce and the file
 // key sealed with the space key; the content holds name, type and bytes.
 const FILE_MAGIC = utf8("FPX1");
+type FileMetadata = { name: string; mime: string };
 type FileHeader = { v: number; n: string; k: string };
 const fileKeyContext = (pageId: string, nonce: string, version: number) => `flowplan:e2ee:file-key:v1:${pageId}:${nonce}:${version}`;
 const fileContext = (pageId: string, nonce: string) => `flowplan:e2ee:file:v1:${pageId}:${nonce}`;
 
-export async function encryptFile(key: SpaceKey, pageId: string, file: { name: string; mime: string; bytes: Uint8Array }) {
+export async function encryptFile(key: SpaceKey, pageId: string, file: FileMetadata & { bytes: Uint8Array }) {
   const nonce = toBase64(randomBytes(12));
   const fileKey = await newSpaceKey(0);
   const wrapped = await encryptContent(key, fileKey.raw, fileKeyContext(pageId, nonce, key.version));
   const header = utf8(JSON.stringify({ v: key.version, n: nonce, k: toBase64(wrapped) } satisfies FileHeader));
-  const meta = utf8(JSON.stringify({ name: file.name, mime: file.mime }));
+  const meta = utf8(JSON.stringify({ name: file.name, mime: file.mime } satisfies FileMetadata));
   const plain = new Uint8Array(4 + meta.length + file.bytes.length);
   new DataView(plain.buffer).setUint32(0, meta.length);
   plain.set(meta, 4);
@@ -345,12 +348,12 @@ export async function decryptFile(keys: (version: number) => SpaceKey | undefine
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   const headerLength = view.getUint32(FILE_MAGIC.length);
   const start = FILE_MAGIC.length + 4;
-  const header = JSON.parse(decoder.decode(bytes.subarray(start, start + headerLength))) as FileHeader;
+  const header: FileHeader = JSON.parse(decoder.decode(bytes.subarray(start, start + headerLength)));
   const key = keys(header.v);
   if (!key) throw new DecryptError();
   const raw = await decryptContent(key, fromBase64(header.k), fileKeyContext(pageId, header.n, header.v));
   const plain = await decryptContent(await spaceKeyFromRaw(0, raw), bytes.subarray(start + headerLength), fileContext(pageId, header.n));
   const metaLength = new DataView(plain.buffer, plain.byteOffset, plain.byteLength).getUint32(0);
-  const meta = JSON.parse(decoder.decode(plain.subarray(4, 4 + metaLength))) as { name: string; mime: string };
+  const meta: FileMetadata = JSON.parse(decoder.decode(plain.subarray(4, 4 + metaLength)));
   return { name: meta.name, mime: meta.mime, bytes: plain.slice(4 + metaLength) };
 }

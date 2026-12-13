@@ -18,7 +18,8 @@
 // pixels (board-export.ts), have them too – unless the element hides them
 // (`hideInk`, the button in its bar). Saving ink in the viewer shows the
 // new ink here at once (PDF_INK_EVENT).
-import { useEffect, useRef, useState } from "react";
+import { useEffectEvent, useRef, useState } from "react";
+import { useSubscription } from "@/modules/ui/ui/effects";
 import { CaretLeft, CaretRight, FilePdf, Highlighter } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { PDF_INK_EVENT, loadPdf, renderPage, type PdfDocument } from "@/modules/ui/ui/pdf-loader";
@@ -41,9 +42,9 @@ export const pdfPageCount = (src: string) => pageCounts.get(src) || 0;
 type Ink = { doc: InkDoc; version: number };
 const inks = new Map<string, Promise<Ink | null>>();
 const inkListeners = new Set<(src: string) => void>();
-if (typeof window !== "undefined")
+if (globalThis.window)
   window.addEventListener(PDF_INK_EVENT, (e) => {
-    const src = (e as CustomEvent<{ src?: string }>).detail?.src;
+    const src = e instanceof CustomEvent && e.detail?.src;
     if (!src) return;
     inks.delete(src);
     inkListeners.forEach((l) => l(src));
@@ -55,7 +56,7 @@ function loadInk(src: string): Promise<Ink | null> {
       try {
         const response = await fetch(`${src}/ink`, { credentials: "same-origin", cache: "no-store" });
         if (!response.ok) return null;
-        const data = (await response.json()) as { doc?: unknown; version?: number };
+        const data: { doc?: unknown; version?: number } = await response.json();
         const { parseInk } = await import("@/modules/shared/ink/model");
         return { doc: parseInk(data.doc), version: Number(data.version) || 0 };
       } catch {
@@ -183,9 +184,8 @@ async function drawn(doc: PdfDocument, src: string, number: number, width: numbe
 // The zoom, once it has stayed for a moment (no drawing during a pinch).
 function useSettled(value: number, delay = 250) {
   const [settled, setSettled] = useState(value);
-  useEffect(() => {
-    if (value === settled) return;
-    const timer = setTimeout(() => setSettled(value), delay);
+  useSubscription(() => {
+    const timer = value === settled ? undefined : setTimeout(() => setSettled(value), delay);
     return () => clearTimeout(timer);
   }, [value, settled, delay]);
   return settled;
@@ -194,13 +194,14 @@ function useSettled(value: number, delay = 250) {
 // Not near until the observer says so: a board opened zoomed in draws only
 // the pages on screen sharp.
 function useNearScreen(el: React.RefObject<Element | null>) {
-  const [near, setNear] = useState(() => typeof IntersectionObserver === "undefined");
-  useEffect(() => {
+  const [near, setNear] = useState(() => !globalThis.IntersectionObserver);
+  useSubscription(() => {
     const node = el.current;
-    if (!node || typeof IntersectionObserver === "undefined") return;
-    const io = new IntersectionObserver(([entry]) => setNear(entry.isIntersecting), { rootMargin: "200px" });
-    io.observe(node);
-    return () => io.disconnect();
+    const io = node && globalThis.IntersectionObserver
+      ? new IntersectionObserver(([entry]) => setNear(entry.isIntersecting), { rootMargin: "200px" })
+      : null;
+    if (node) io?.observe(node);
+    return () => io?.disconnect();
   }, [el]);
   return near;
 }
@@ -213,7 +214,6 @@ export function PdfBoardPage({ item, src, interactive }: { item: WhiteboardItem;
   const [failed, setFailed] = useState(false);
   const [aspect, setAspect] = useState(0);
   const [ink, setInk] = useState<Ink | null>(null);
-  const [inkVersion, bumpInk] = useState(0);
   const page = currentPage(item, count);
   const pages = shownPages(item, count);
   const at = pages.indexOf(page);
@@ -223,31 +223,35 @@ export function PdfBoardPage({ item, src, interactive }: { item: WhiteboardItem;
   // What is drawn now (to know whether a sharper drawing is needed).
   const shown = useRef<{ key: string; width: number } | null>(null);
 
-  useEffect(() => {
-    const listener = (changed: string) => changed === src && bumpInk((n) => n + 1);
+  useSubscription(() => {
+    let version = 0;
+    const listener = (changed: string) => {
+      if (changed !== src) return;
+      const request = ++version;
+      loadInk(src).then((loaded) => {
+        if (version === request) setInk(loaded);
+      }).catch(() => console.warn("Whiteboard PDF annotations unavailable"));
+    };
     inkListeners.add(listener);
+    listener(src);
     return () => {
+      version++;
       inkListeners.delete(listener);
     };
   }, [src]);
-  useEffect(() => {
-    let alive = true;
-    void loadInk(src).then((loaded) => alive && setInk(loaded));
-    return () => {
-      alive = false;
-    };
-  }, [src, inkVersion]);
 
   const box = { w: Math.max(1, item.w), h: Math.max(1, item.h - BAR) };
-  const dpr = typeof window === "undefined" ? 1 : window.devicePixelRatio || 1;
+  const dpr = globalThis.window?.devicePixelRatio || 1;
   // Off screen: no sharper drawing than at 100 % (the exports need one).
   const width = pdfRenderWidth({ box, pageAspect: aspect, zoom: near ? zoom : Math.min(zoom, 1), dpr });
   const items = showInk && ink ? ink.doc.pages[String(page)] || [] : null;
   const inkKey = items?.length ? `ink${ink!.version}` : "plain";
   const key = `${page}|${inkKey}`;
-  useEffect(() => {
+  const drawingInputs = useEffectEvent(() => ({ page, box, zoom, dpr, items, inkKey, aspect }));
+  useSubscription(() => {
     // Off screen with a drawing of this page already: kept as it is.
-    if (!near && shown.current?.key === key) return;
+    if (!near && shown.current?.key === key) return () => {};
+    const { page, box, zoom, dpr, items, inkKey, aspect } = drawingInputs();
     let alive = true;
     const timer = setTimeout(() => {
       loadPdf(src)
@@ -260,7 +264,7 @@ export function PdfBoardPage({ item, src, interactive }: { item: WhiteboardItem;
           const pageAspect = viewport.width / Math.max(1, viewport.height);
           if (alive) setAspect(pageAspect);
           // The width for this page's own proportions.
-          const exact = pdfRenderWidth({ box, pageAspect, zoom: near ? zoom : Math.min(zoom, 1), dpr });
+          const exact = pageAspect === aspect ? width : pdfRenderWidth({ box, pageAspect, zoom: near ? zoom : Math.min(zoom, 1), dpr });
           if (shown.current?.key === key && shown.current.width === exact) return;
           const picture = await drawn(doc, src, number, exact, items, `${inkKey}`);
           const el = canvas.current;
@@ -278,7 +282,6 @@ export function PdfBoardPage({ item, src, interactive }: { item: WhiteboardItem;
       clearTimeout(timer);
     };
     // `box` and `items` follow from the keys below.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [src, key, width, near]);
 
   const label = count > 0 && pages.length < count ? `${page} · ${at + 1}/${pages.length}` : `${page}/${count}`;

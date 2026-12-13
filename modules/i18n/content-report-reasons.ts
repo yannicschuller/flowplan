@@ -4,7 +4,7 @@
 export const REPORT_REASONS = ["illegal", "csam", "copyright", "fraud", "privacy", "spam", "other"] as const;
 export type ReportReason = (typeof REPORT_REASONS)[number];
 export const isReportReason = (value: unknown): value is ReportReason =>
-  typeof value === "string" && (REPORT_REASONS as readonly string[]).includes(value);
+  REPORT_REASONS.some((entry) => entry === value);
 
 // The reasons in words, in the order of the form's choice.
 export const REPORT_REASON_TEXTS: Record<ReportReason, { de: string; en: string }> = {

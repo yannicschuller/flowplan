@@ -1,3 +1,4 @@
+import type { Row } from "@/modules/shared/types";
 import {
   Temporal,
   instantOf,
@@ -41,7 +42,7 @@ export function reminderLabel(offset: number, timed: boolean, t: (de: string, en
   return t(`${offset / 1440} Tage vorher`, `${offset / 1440} days before`);
 }
 
-export function reminderOffsets(value: unknown) {
+export function reminderOffsets(value: Row["cells"][string]) {
   return isTimed(value) ? TIMED_OFFSETS : ALL_DAY_OFFSETS;
 }
 
@@ -49,7 +50,7 @@ export function reminderOffsets(value: unknown) {
 // cleared cell, an offset that does not fit the value kind, or a wall time
 // that does not exist in the zone.
 export function reminderTarget(
-  value: unknown,
+  value: Row["cells"][string],
   offset: number,
   zone: string,
 ): Temporal.Instant | null {

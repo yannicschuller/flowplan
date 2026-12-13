@@ -5,11 +5,12 @@
 // Export (the workspace as ZIP or JSON, a space as Markdown, PDF or EPUB),
 // Sicherungen (restoring a Flowplan archive; the instance's backups live in
 // the administration) and Papierkorb & Aufbewahrung.
+import { z } from "zod";
 import { useState, type ReactNode } from "react";
 import { ArrowRight, DownloadSimple, Storefront, UploadSimple } from "@phosphor-icons/react";
 import { serverMessage } from "@/modules/i18n/server-message";
 import { useT } from "@/modules/i18n/ui/i18n";
-import { api, download, downloadBlob } from "@/modules/ui/ui/ui";
+import { api, ApiError, download, downloadBlob } from "@/modules/ui/ui/ui";
 import { SpaceExportDialog } from "@/modules/import-export/ui/space-export";
 import dynamic from "@/modules/ui/ui/lazy-view";
 import { settingsHash } from "@/modules/settings-kit/settings-sections";
@@ -17,7 +18,7 @@ import { moduleShownIn } from "@/modules/instance/feature-modules";
 import { useHiddenModules } from "@/modules/feature-modules/feature-modules-client";
 import { importLimitLine, importLimitOf } from "@/modules/import-export/ui/import-client";
 import { SettingGroup, SettingRow } from "@/modules/settings-kit/ui/settings-ui";
-import { useUserSettings } from "../user-context";
+import { settingsError, settingsHandler, useUserSettings } from "../user-context";
 import { MarketplaceLink, TemplateFileButton } from "@/modules/editor-kit/ui/marketplace";
 import { SlackImportRow } from "./slack-import";
 const ImportWizard = dynamic(() => import("@/modules/import-export/ui/import-wizard").then((m) => ({ default: m.ImportWizard })), { ssr: false });
@@ -64,12 +65,16 @@ function FileButton({ label, busyLabel, busy, disabled, accept, multiple, inputL
 }
 
 function Stack({ children }: { children: ReactNode }) {
-  return <div className="ws-stack [display:grid] gap-fixed-6">{children}</div>;
+  return <div className="ws-stack display-grid gap-fixed-6">{children}</div>;
 }
+
+const importReport = z.object({
+  omittedSettings: z.object({ linkRules: z.number(), fonts: z.number(), theme: z.number(), printPresets: z.number() }).partial().nullish(),
+}).nullish();
 
 export default function DataSection() {
   const t = useT();
-  const { boot, mutate, onRefresh, owner } = useUserSettings();
+  const { boot, mutate, onRefresh, onError, owner } = useUserSettings();
   const canWrite = boot.workspace.role !== "viewer";
   const [archiveBusy, setArchiveBusy] = useState(false);
   const [restoreBusy, setRestoreBusy] = useState(false);
@@ -80,7 +85,7 @@ export default function DataSection() {
   const [wizard, setWizard] = useState(false);
   const [anki, setAnki] = useState<{ file: File | null; spaceId: string } | null>(null);
   // Imports go to plain spaces (not end-to-end encrypted).
-  const importSpaces = boot.spaces.filter((s) => !(s as { encrypted?: number }).encrypted && !(s as { encrypt_titles?: number }).encrypt_titles);
+  const importSpaces = boot.spaces.filter((s) => !("encrypted" in s && s.encrypted) && !("encrypt_titles" in s && s.encrypt_titles));
   const [results, setResults] = useState<Record<string, Result>>({});
   // Link rules, faces or a theme of a restored archive that did not pass
   // the settings' checks (modules/import-export/archive.ts omittedSettings).
@@ -90,7 +95,7 @@ export default function DataSection() {
     return ` ${n === 1 ? t("Eine ungültige Einstellung des Arbeitsbereichs (Link-Regel, Schrift oder Aussehen) wurde nicht übernommen.", "One invalid workspace setting (link rule, font or appearance) was not taken over.") : t(`${n} ungültige Einstellungen des Arbeitsbereichs (Link-Regeln, Schriften oder Aussehen) wurden nicht übernommen.`, `${n} invalid workspace settings (link rules, fonts or appearance) were not taken over.`)}`;
   };
   const report = (key: string, result: Result) => setResults((all) => ({ ...all, [key]: result }));
-  const fail = (key: string) => (e: unknown) => report(key, { tone: "error", text: (e as Error).message });
+  const fail = (key: string) => (text: string) => report(key, { tone: "error", text });
   return (
     <>
       <SettingGroup
@@ -157,7 +162,7 @@ export default function DataSection() {
           spaces={importSpaces}
           onClose={() => {
             setAnki(null);
-            void onRefresh();
+            onRefresh().catch((cause) => onError(settingsError(cause)));
           }}
         />
       )}
@@ -174,19 +179,17 @@ export default function DataSection() {
             <button
               className="button primary"
               disabled={archiveBusy}
-              onClick={async () => {
+              onClick={settingsHandler(async () => {
                 setArchiveBusy(true);
                 report("archive", null);
                 try {
                   const response = await fetch(`/api/backup?workspace=${boot.workspace.id}`);
-                  if (!response.ok) throw new Error(serverMessage((await response.json()).error));
+                  if (!response.ok) throw new ApiError(serverMessage((await response.json()).error), response.status);
                   downloadBlob(`flowplan-${new Date().toISOString().slice(0, 10)}.zip`, await response.blob());
-                } catch (e) {
-                  fail("archive")(e);
                 } finally {
                   setArchiveBusy(false);
                 }
-              }}
+              }, fail("archive"))}
             >
               <DownloadSimple aria-hidden />
               {archiveBusy ? t("Archiv wird verarbeitet …", "Processing archive …") : t("ZIP mit Dateien exportieren", "Export ZIP with files")}
@@ -198,15 +201,11 @@ export default function DataSection() {
           <Stack>
             <button
               className="button"
-              onClick={async () => {
+              onClick={settingsHandler(async () => {
                 report("json", null);
-                try {
-                  const data = await api(`/api/export?workspace=${boot.workspace.id}`);
-                  download("flowplan-export.json", JSON.stringify(data, null, 2), "application/json");
-                } catch (e) {
-                  fail("json")(e);
-                }
-              }}
+                const data = await api(`/api/export?workspace=${boot.workspace.id}`);
+                download("flowplan-export.json", JSON.stringify(data, null, 2), "application/json");
+              }, fail("json"))}
             >
               <DownloadSimple aria-hidden />
               {t("JSON ohne Dateien exportieren", "Export JSON without files")}
@@ -245,14 +244,17 @@ export default function DataSection() {
                 busy={restoreBusy}
                 disabled={!canWrite}
                 accept=".zip"
-                onFiles={async ([file], input) => {
+                onFiles={settingsHandler(async ([file], input) => {
                   setRestoreBusy(true);
                   report("restore", null);
                   try {
-                    if (file.size > 2 * 1024 * 1024 * 1024) throw new Error(t("ZIP darf maximal 2 GB groß sein.", "The ZIP may be at most 2 GB."));
+                    if (file.size > 2 * 1024 * 1024 * 1024) {
+                      report("restore", { tone: "error", text: t("ZIP darf maximal 2 GB groß sein.", "The ZIP may be at most 2 GB.") });
+                      return;
+                    }
                     const r = await fetch(`/api/backup?workspace=${boot.workspace.id}`, { method: "POST", headers: { "Content-Type": "application/zip" }, body: file });
                     const result = await r.json();
-                    if (!r.ok) throw new Error(serverMessage(result.error));
+                    if (!r.ok) throw new ApiError(serverMessage(result.error), r.status);
                     await onRefresh();
                     report("restore", {
                       tone: "ok",
@@ -263,28 +265,22 @@ export default function DataSection() {
                           : "") +
                         omittedNote(result.omittedSettings),
                     });
-                  } catch (e) {
-                    fail("restore")(e);
                   } finally {
                     setRestoreBusy(false);
                     input.value = "";
                   }
-                }}
+                }, fail("restore"))}
               />
               <FileButton
                 label={t("JSON-Backup auswählen", "Choose JSON backup")}
                 disabled={!canWrite}
                 accept=".json"
-                onFiles={async ([file], input) => {
+                onFiles={settingsHandler(async ([file], input) => {
                   input.value = "";
                   report("restore", null);
-                  try {
-                    const imported = (await mutate({ action: "workspace.import", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, backup: JSON.parse(await file.text()) })) as { omittedSettings?: { linkRules?: number; fonts?: number; theme?: number } } | undefined;
-                    report("restore", { tone: "ok", text: t("Backup importiert.", "Backup imported.") + omittedNote(imported?.omittedSettings) });
-                  } catch (e) {
-                    fail("restore")(e);
-                  }
-                }}
+                  const imported = importReport.parse(await mutate({ action: "workspace.import", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, backup: JSON.parse(await file.text()) }));
+                  report("restore", { tone: "ok", text: t("Backup importiert.", "Backup imported.") + omittedNote(imported?.omittedSettings ?? undefined) });
+                }, fail("restore"))}
               />
             </span>
             <Outcome result={results.restore} />

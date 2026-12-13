@@ -1,3 +1,4 @@
+import type { Editor } from "@tiptap/core";
 import { test, expect } from "@playwright/test";
 
 const lineEnd = process.platform === "darwin" ? "Meta+ArrowRight" : "End";
@@ -48,9 +49,9 @@ test("calculate in a document: hint after =, selection and fractions", async ({ 
   // block id, as the editor gives one a moment after typing (and as a
   // collaborator's edit would arrive).
   await page.evaluate(() => {
-    const { editor: e } = document.querySelector(".ProseMirror") as HTMLElement & {
-      editor: { state: { tr: { setNodeAttribute: (pos: number, name: string, value: string) => object } }; view: { dispatch: (tr: object) => void } };
-    };
+    const root: (Element & { editor?: Editor }) | null = document.querySelector(".ProseMirror");
+    if (!root?.editor) throw new Error("Missing ProseMirror editor");
+    const e = root.editor;
     e.view.dispatch(e.state.tr.setNodeAttribute(0, "blockId", "calc0001"));
   });
   await page.waitForTimeout(400);
@@ -59,9 +60,8 @@ test("calculate in a document: hint after =, selection and fractions", async ({ 
   // A fraction written as a formula counts too; the result is a formula.
   await page.keyboard.press("Enter");
   await page.evaluate(() => {
-    const el = document.querySelector(".ProseMirror") as HTMLElement & {
-      editor: { chain: () => { focus: () => { insertContent: (c: object) => { run: () => void } } } };
-    };
+    const el: (Element & { editor?: Editor }) | null = document.querySelector(".ProseMirror");
+    if (!el?.editor) throw new Error("Missing ProseMirror editor");
     el.editor.chain().focus().insertContent({ type: "mathInline", attrs: { expression: "\\frac{12}{23}" } }).run();
   });
   await page.keyboard.type(" +3,5=");

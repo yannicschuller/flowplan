@@ -33,6 +33,10 @@ export type TargetDraft = {
   username: string;
   directory: string;
 };
+export function invalidBackupFolder(folder: string) {
+  return folder.length > 500 || [...folder].some((char) => char.charCodeAt(0) < 32 || char === "\x7f" || char === "\\") || folder.split("/").includes("..");
+}
+
 export type TargetProblem = "host" | "port" | "user" | "folder" | "storagebox";
 // What is wrong with the connection fields, before saving (the server
 // checks the same once more): the host as modules/admin/sftp.ts sftpHost takes it,
@@ -45,7 +49,7 @@ export function targetProblems(draft: TargetDraft): TargetProblem[] {
   if (!Number.isInteger(draft.port) || draft.port < 1 || draft.port > 65535) problems.push("port");
   if (!draft.username.trim() || draft.username.trim().length > 200) problems.push("user");
   const folder = draft.directory.trim();
-  if (folder.length > 500 || /[\0-\x1f\x7f\\]/.test(folder) || folder.split("/").includes("..")) problems.push("folder");
+  if (invalidBackupFolder(folder)) problems.push("folder");
   return problems;
 }
 

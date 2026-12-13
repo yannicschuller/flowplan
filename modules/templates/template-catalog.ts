@@ -3,9 +3,9 @@
 // in the editor's schema; databases bring fields, views and example
 // entries. Dates in examples are relative ("@+3" = in three days) so they
 // always look current. Client-safe: plain data only.
-import type { CatalogTemplate } from "@/modules/document-model/template-catalog-types";
 export type { CatalogPage, CatalogRow, CatalogTemplate } from "@/modules/document-model/template-catalog-types";
-import type { View } from "@/modules/shared/types";
+import type { Occlusion } from "@/modules/document-model/study-occlusion";
+import type { CatalogTemplate } from "@/modules/document-model/template-catalog-types";
 import { callout, drawio, table, task, tasks, toggle, view } from "@/modules/shared/catalog-html";
 
 import { novelTemplate, serviceDeskTemplate } from "./template-catalog-linked";
@@ -25,21 +25,25 @@ export const shortcutSettings = { study: { version: 1, type: { fixed: "basic" },
 // The picture of the image occlusion example (public/examples): the inner
 // planets without labels; one mask over each planet.
 export const PLANETS_IMAGE = "/examples/inner-planets.svg";
-export const planetMasks = (names: [string, string, string, string]) => ({
+export const planetMasks = (names: [string, string, string, string]): Occlusion => ({
   v: 1,
   mode: "hide-all",
   masks: [
-    { id: "mercury", shape: "ellipse", x: 0.225, y: 0.45, w: 0.05, h: 0.1, label: names[0] },
-    { id: "venus", shape: "ellipse", x: 0.3625, y: 0.4, w: 0.1, h: 0.2, label: names[1] },
-    { id: "earth", shape: "ellipse", x: 0.5475, y: 0.395, w: 0.105, h: 0.21, label: names[2] },
-    { id: "mars", shape: "ellipse", x: 0.75, y: 0.425, w: 0.075, h: 0.15, label: names[3] },
+    { id: "mercury", "shape": "ellipse", x: 0.225, y: 0.45, w: 0.05, h: 0.1, label: names[0] },
+    { id: "venus", "shape": "ellipse", x: 0.3625, y: 0.4, w: 0.1, h: 0.2, label: names[1] },
+    { id: "earth", "shape": "ellipse", x: 0.5475, y: 0.395, w: 0.105, h: 0.21, label: names[2] },
+    { id: "mars", "shape": "ellipse", x: 0.75, y: 0.425, w: 0.075, h: 0.15, label: names[3] },
   ],
 });
 // An image with masks in a record's document (modules/document-model/study-occlusion.ts).
-export const occludedImage = (src: string, alt: string, occlusion: object) =>
+export const occludedImage = (src: string, alt: string, occlusion: Occlusion) =>
   `<img src="${src}" alt="${alt}" data-occlusion="${JSON.stringify(occlusion).replace(/&/g, "&amp;").replace(/"/g, "&quot;")}">`;
 
-export const templateCatalog: Record<string, CatalogTemplate> = {
+export interface Catalog {
+  [key: string]: CatalogTemplate;
+}
+
+export const templateCatalog: Catalog = {
   // ---------------------------------------------------------------- Projekte
   project: {
     name: "Projektplanung",
@@ -112,10 +116,10 @@ export const templateCatalog: Record<string, CatalogTemplate> = {
     ],
     views: [
       view("board", "Sprint", "board", { groupBy: "status" }),
-      view("table", "Backlog", "table", { sorts: [{ field: "points", direction: "desc" }] } as Partial<View>),
+      view("table", "Backlog", "table", { sorts: [{ field: "points", direction: "desc" }] }),
       view("chart", "Punkte je Status", "chart", {
         chart: { kind: "bar", xField: "status", yField: "points", aggregate: "sum", dateBucket: "month", order: "label_asc", includeEmpty: false, showValues: true },
-      } as Partial<View>),
+      }),
     ],
     rows: [
       { cells: { title: "Als Nutzerin möchte ich mich per SSO anmelden", status: "In Arbeit", points: 5, type: "Feature" } },
@@ -259,7 +263,7 @@ export const templateCatalog: Record<string, CatalogTemplate> = {
     ],
     views: [
       view("study", "Lernen", "study"),
-      view("lesson1", "Lernen: Lektion 1", "study", { filters: [{ field: "lesson", op: "eq", value: "Lektion 1" }] } as Partial<View>),
+      view("lesson1", "Lernen: Lektion 1", "study", { filters: [{ field: "lesson", op: "eq", value: "Lektion 1" }] }),
       view("table", "Alle Vokabeln", "table"),
     ],
     settings: vocabularySettings,
@@ -338,7 +342,7 @@ export const templateCatalog: Record<string, CatalogTemplate> = {
       { id: "owner", name: "Entschieden von", type: "person" },
       { id: "area", name: "Bereich", type: "select", options: ["Technik", "Produkt", "Organisation"] },
     ],
-    views: [view("table", "Alle Entscheidungen", "table", { sorts: [{ field: "date", direction: "desc" }] } as Partial<View>), view("board", "Nach Status", "board", { groupBy: "status" })],
+    views: [view("table", "Alle Entscheidungen", "table", { sorts: [{ field: "date", direction: "desc" }] }), view("board", "Nach Status", "board", { groupBy: "status" })],
     rows: [
       {
         cells: { title: "SQLite statt Postgres", status: "Entschieden", date: "@-30", area: "Technik" },
@@ -380,7 +384,7 @@ export const templateCatalog: Record<string, CatalogTemplate> = {
       view("table", "Alle", "table"),
       view("chart", "Fortschritt", "chart", {
         chart: { kind: "horizontal", xField: "objective", yField: "progress", aggregate: "average", dateBucket: "month", order: "label_asc", includeEmpty: false, showValues: true },
-      } as Partial<View>),
+      }),
     ],
     rows: [
       { cells: { title: "Zufriedenheit (NPS) von 30 auf 45", objective: "Kundschaft begeistern", progress: 0.6, quarter: "Q3" } },
@@ -441,10 +445,10 @@ export const templateCatalog: Record<string, CatalogTemplate> = {
       { id: "delta", name: "Abweichung", type: "formula", formula: 'prop("Ist") - prop("Plan")', format: "eur" },
     ],
     views: [
-      view("table", "Übersicht", "table", { calculations: { plan: "sum", actual: "sum", delta: "sum" } } as Partial<View>),
+      view("table", "Übersicht", "table", { calculations: { plan: "sum", actual: "sum", delta: "sum" } }),
       view("chart", "Plan und Ist", "chart", {
         chart: { kind: "bar", xField: "category", yField: "plan", aggregate: "sum", dateBucket: "month", order: "label_asc", includeEmpty: false, showValues: true, measures: [{ field: "actual", aggregate: "sum" }] },
-      } as Partial<View>),
+      }),
     ],
     rows: [
       { cells: { title: "Lizenzen", category: "Software", plan: 2400, actual: 2150 } },
@@ -505,7 +509,7 @@ export const templateCatalog: Record<string, CatalogTemplate> = {
       { id: "mood", name: "Stimmung (1–5)", type: "number" },
     ],
     views: [
-      view("table", "Tage", "table", { sorts: [{ field: "date", direction: "desc" }], calculations: { sport: "percent_checked", read: "percent_checked", water: "percent_checked", mood: "average" } } as Partial<View>),
+      view("table", "Tage", "table", { sorts: [{ field: "date", direction: "desc" }], calculations: { sport: "percent_checked", read: "percent_checked", water: "percent_checked", mood: "average" } }),
       view("calendar", "Kalender", "calendar", { dateField: "date" }),
     ],
     rows: [
@@ -547,10 +551,10 @@ export const templateCatalog: Record<string, CatalogTemplate> = {
     ],
     views: [
       view("board", "Pipeline", "board", { groupBy: "stage" }),
-      view("table", "Alle Kontakte", "table", { calculations: { value: "sum" } } as Partial<View>),
+      view("table", "Alle Kontakte", "table", { calculations: { value: "sum" } }),
       view("chart", "Wert je Phase", "chart", {
         chart: { kind: "bar", xField: "stage", yField: "value", aggregate: "sum", dateBucket: "month", order: "label_asc", includeEmpty: false, showValues: true },
-      } as Partial<View>),
+      }),
     ],
     rows: [
       { cells: { title: "Mara Klein", company: "Nordlicht GmbH", stage: "Angebot", value: 8400, email: "mara@example.com", next: "@+2" } },
@@ -603,7 +607,7 @@ export const templateCatalog: Record<string, CatalogTemplate> = {
       { id: "price", name: "Stückpreis", type: "number", format: "eur" },
       { id: "total", name: "Gesamtwert", type: "formula", formula: 'prop("Anzahl") * prop("Stückpreis")', format: "eur" },
     ],
-    views: [view("table", "Bestand", "table", { calculations: { count: "sum", total: "sum" } } as Partial<View>), view("board", "Nach Ort", "board", { groupBy: "location" })],
+    views: [view("table", "Bestand", "table", { calculations: { count: "sum", total: "sum" } }), view("board", "Nach Ort", "board", { groupBy: "location" })],
     rows: [
       { cells: { title: "Laptop", location: "Büro", condition: "Gut", count: 6, price: 1200 } },
       { cells: { title: "Monitor 27 Zoll", location: "Büro", condition: "Neu", count: 8, price: 320 } },
@@ -632,8 +636,9 @@ export const templateCatalog: Record<string, CatalogTemplate> = {
   serviceDesk: serviceDeskTemplate((de) => de),
 };
 
-export type TemplateKey = keyof typeof templateCatalog;
-export const templateKeys = Object.keys(templateCatalog) as [TemplateKey, ...TemplateKey[]];
+export type TemplateKey = keyof Catalog & string;
+const [firstKey, ...otherKeys] = Object.keys(templateCatalog);
+export const templateKeys: [TemplateKey, ...TemplateKey[]] = [firstKey, ...otherKeys];
 
 // "@+3" → date in three days (modules/shared/catalog-dates.ts).
 export { resolveCatalogDates } from "@/modules/shared/catalog-dates";

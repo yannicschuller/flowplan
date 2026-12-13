@@ -75,7 +75,7 @@ export function UsageMeter({ used, limit, label, format }: { used: number; limit
   const share = limit > 0 ? Math.min(1, used / limit) : 0;
   const level = share >= 0.95 ? "full" : share >= 0.8 ? "high" : "";
   return (
-    <div className={`usage-meter [display:grid] gap-fixed-6 min-w-[0] ${level}`}>
+    <div className={`usage-meter display-grid gap-fixed-6 min-w-[0] ${level}`}>
       <div className="usage-meter-text flex justify-between gap-fixed-12 text-secondary-text [font-size:var(--text-md)]">
         <span>{label}</span>
         <strong>{limit > 0 ? `${format(used)} / ${format(limit)}` : `${format(used)} · ∞`}</strong>
@@ -93,7 +93,7 @@ export function UsageMeter({ used, limit, label, format }: { used: number; limit
 export function SaveBar({ dirty, busy, onDiscard, saveLabel, discardLabel, message }: { dirty: boolean; busy?: boolean; onDiscard: () => void; saveLabel: string; discardLabel: string; message: string }) {
   if (!dirty) return null;
   return (
-    <div className="save-bar [position:sticky] z-20 bottom-fixed-16 flex items-center gap-fixed-10 mt-fixed-8 p-[theme(--spacing-fixed-10)_theme(--spacing-fixed-12)_theme(--spacing-fixed-10)_theme(--spacing-fixed-18)] [background:var(--bg)] [box-shadow:var(--shadow)]" role="region" aria-label={message}>
+    <div className="save-bar position-sticky z-20 bottom-fixed-16 flex items-center gap-fixed-10 mt-fixed-8 p-[theme(--spacing-fixed-10)_theme(--spacing-fixed-12)_theme(--spacing-fixed-10)_theme(--spacing-fixed-18)] [background:var(--bg)] shadow-raised" role="region" aria-label={message}>
       <span>{message}</span>
       <button type="button" className="button" onClick={onDiscard} disabled={busy}>
         {discardLabel}
@@ -169,7 +169,7 @@ export function SaveState({ status }: { status: SaveStatus }) {
 export function EmptyState({ icon, title, children, action }: { icon?: ReactNode; title: string; children?: ReactNode; action?: ReactNode }) {
   return (
     <div className="settings-empty flex items-center gap-fixed-12 text-secondary-text">
-      {icon && <span className="settings-empty-icon [display:grid] place-items-center shrink-0 w-fixed-36 h-fixed-36 rounded-[theme(--spacing-fixed-10)] [background:var(--surface)]" aria-hidden>{icon}</span>}
+      {icon && <span className="settings-empty-icon display-grid place-items-center shrink-0 w-fixed-36 h-fixed-36 rounded-[theme(--spacing-fixed-10)] [background:var(--surface)]" aria-hidden>{icon}</span>}
       <div>
         <strong>{title}</strong>
         {children && <p>{children}</p>}

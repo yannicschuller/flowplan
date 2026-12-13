@@ -40,7 +40,9 @@ test("text typed into a blank page that content from scratch replaced is kept", 
     Y.applyUpdate(editor, Y.encodeStateAsUpdate(stored));
     const typed: Uint8Array[] = [];
     editor.on("update", (u: Uint8Array) => typed.push(u));
-    (editor.getXmlFragment("default").get(0) as Y.XmlElement).insert(0, [new Y.XmlText("Getippt")]);
+    const paragraph = editor.getXmlFragment("default").get(0);
+    assert.ok(paragraph instanceof Y.XmlElement);
+    paragraph.insert(0, [new Y.XmlText("Getippt")]);
     const scratch = htmlState("<p>Neu</p>");
     // What the server notes of the replacement is nobody's writing ("who
     // wrote what" gets the update's sessions only).
@@ -87,7 +89,9 @@ test("edits of an editor that loaded the blank page merge as usual", () => {
     assert.equal(stateHtml(stored), "<p></p><p>Zweite</p>");
     // Text typed into the blank paragraph itself (an incremental update).
     updates.length = 0;
-    (fragment.get(0) as Y.XmlElement).insert(0, [new Y.XmlText("Erste")]);
+    const paragraph = fragment.get(0);
+    assert.ok(paragraph instanceof Y.XmlElement);
+    paragraph.insert(0, [new Y.XmlText("Erste")]);
     const other = blank(client);
     for (const u of [Y.encodeStateAsUpdate(stored), ...updates]) applyDocumentUpdate(other, u);
     assert.equal(stateHtml(other), "<p>Erste</p><p>Zweite</p>");

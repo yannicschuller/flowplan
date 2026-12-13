@@ -10,13 +10,10 @@ import { Info } from "@phosphor-icons/react";
 import { useLocale, useT } from "@/modules/i18n/ui/i18n";
 import { SettingGroup, SettingRow, SwitchRow } from "@/modules/settings-kit/ui/settings-ui";
 import { Select } from "@/modules/ui/ui/select";
-import { useUserSettings } from "../user-context";
-import { MEETING_LANGUAGE_NAMES, MEETING_PRESETS, MEETING_PRESET_LABELS, type MeetingLanguage, type MeetingPreset } from "@/modules/meetings/meeting-core";
+import { settingsError, settingsHandler, useUserSettings } from "../user-context";
+import { MEETING_LANGUAGE_NAMES, MEETING_PRESETS, MEETING_PRESET_LABELS, type MeetingLanguage } from "@/modules/meetings/meeting-core";
 import { MEETING_LANGUAGES } from "@/modules/shared/meeting-languages";
 import { useMeetingSettings, useMeetingTextField } from "@/modules/meetings/ui/meeting-settings-query";
-import type { MeetingSettingsAnswer } from "@/modules/meetings/meetings";
-
-type Settings = MeetingSettingsAnswer;
 
 export default function MeetingsSection() {
   const { boot } = useUserSettings();
@@ -38,7 +35,9 @@ function MeetingSettingsForm({ workspaceId }: { workspaceId: string }) {
     let names: Intl.DisplayNames | null = null;
     try {
       names = new Intl.DisplayNames([locale], { type: "language" });
-    } catch {}
+    } catch {
+      return () => "";
+    }
     return (code: MeetingLanguage) => {
       const name = names?.of(code === "zh" ? "zh-Hans" : code) || "";
       return name && name !== code ? name.charAt(0).toLocaleUpperCase(locale) + name.slice(1) : "";
@@ -47,8 +46,8 @@ function MeetingSettingsForm({ workspaceId }: { workspaceId: string }) {
   if (read.isError && !settings) {
     return (
       <p role="alert">
-        {read.error.message}{" "}
-        <button type="button" className="text-button" onClick={() => read.refetch()}>
+        {settingsError(read.error)}{" "}
+        <button type="button" className="text-button" onClick={settingsHandler(() => read.refetch(), onError)}>
           {t("Erneut versuchen", "Try again")}
         </button>
       </p>
@@ -79,7 +78,10 @@ function MeetingSettingsForm({ workspaceId }: { workspaceId: string }) {
         description={t("Womit neue Besprechungsblöcke zusammengefasst werden; jeder Block kann sie ändern.", "How new meeting blocks are summarised; each block can change it.")}
       >
         <SettingRow label={t("Standard", "Default")} id="meeting-instructions">
-          <Select id="meeting-instructions" value={settings.instructions} disabled={!owner} onChange={(e) => void save({ instructions: e.target.value as MeetingPreset })}>
+          <Select id="meeting-instructions" value={settings.instructions} disabled={!owner} onChange={(e) => {
+            const instructions = MEETING_PRESETS.find((preset) => preset === e.target.value);
+            if (instructions) save({ instructions });
+          }}>
             {MEETING_PRESETS.map((p) => (
               <option key={p} value={p}>
                 {t(MEETING_PRESET_LABELS[p][0], MEETING_PRESET_LABELS[p][1])}
@@ -126,7 +128,7 @@ function MeetingSettingsForm({ workspaceId }: { workspaceId: string }) {
                       checked={settings.languages.includes(code)}
                       disabled={!owner}
                       onChange={(e) =>
-                        void save({ languages: MEETING_LANGUAGES.filter((l) => (l === code ? e.target.checked : settings.languages.includes(l))) })
+                        save({ languages: MEETING_LANGUAGES.filter((l) => (l === code ? e.target.checked : settings.languages.includes(l))) })
                       }
                     />
                     <span lang={code}>{MEETING_LANGUAGE_NAMES[code]}</span>
@@ -166,7 +168,10 @@ function MeetingSettingsForm({ workspaceId }: { workspaceId: string }) {
         )}
       >
         <SettingRow label={t("Audio", "Audio")} id="meeting-retention">
-          <Select id="meeting-retention" value={settings.retention} disabled={!owner} onChange={(e) => void save({ retention: e.target.value as Settings["retention"] })}>
+          <Select id="meeting-retention" value={settings.retention} disabled={!owner} onChange={(e) => {
+            const retention = e.target.value;
+            if (retention === "delete" || retention === "days" || retention === "keep") save({ retention });
+          }}>
             <option value="delete">{t("Nach dem Transkript löschen", "Delete after the transcript")}</option>
             <option value="days">{t("Nach einigen Tagen löschen", "Delete after some days")}</option>
             <option value="keep">{t("Behalten", "Keep")}</option>
@@ -185,7 +190,7 @@ function MeetingSettingsForm({ workspaceId }: { workspaceId: string }) {
               onBlur={(e) => {
                 setDaysDraft(null);
                 const days = Math.max(1, Math.min(3650, Math.round(Number(e.target.value) || 30)));
-                if (days !== settings.retentionDays) void save({ retentionDays: days });
+                if (days !== settings.retentionDays) save({ retentionDays: days });
               }}
             />
           </SettingRow>
@@ -197,7 +202,7 @@ function MeetingSettingsForm({ workspaceId }: { workspaceId: string }) {
           description={t("Aufnehmen erst, nachdem bestätigt wurde, dass alle Transkribierten zugestimmt haben.", "Recording only after confirming that everyone transcribed has agreed.")}
           checked={settings.consentRequired}
           disabled={!owner}
-          onChange={(consentRequired) => void save({ consentRequired })}
+          onChange={(consentRequired) => save({ consentRequired })}
         />
         <SettingRow label={t("Hinweistext", "Notice text")} id="meeting-consent" wide>
           <textarea

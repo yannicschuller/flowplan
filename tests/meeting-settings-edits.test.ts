@@ -5,7 +5,7 @@ import type { Bootstrap } from "../modules/shared/types"
 
 async function mount(t: TestContext) {
   const win = new Window({ url: "https://flowplan.test/" })
-  Object.assign(globalThis, {
+  const globals = {
     window: win,
     document: win.document,
     HTMLElement: win.HTMLElement,
@@ -15,7 +15,11 @@ async function mount(t: TestContext) {
     Node: win.Node,
     MutationObserver: win.MutationObserver,
     IS_REACT_ACT_ENVIRONMENT: true,
-  })
+  }
+  const previous = Object.getOwnPropertyDescriptors(globalThis)
+  for (const [name, value] of Object.entries(globals)) {
+    Object.defineProperty(globalThis, name, { value, configurable: true, writable: true })
+  }
   const { act, createElement: h } = await import("react")
   const { createRoot } = await import("react-dom/client")
   const { QueryBoundary } = await import("../modules/ui/ui/query-boundary")
@@ -50,9 +54,18 @@ async function mount(t: TestContext) {
     await act(async () => root.unmount())
     document.body.replaceChildren()
     await win.happyDOM.close()
+    for (const name of Object.keys(globals)) {
+      const descriptor = previous[name]
+      if (descriptor) Object.defineProperty(globalThis, name, descriptor)
+      else Reflect.deleteProperty(globalThis, name)
+    }
   })
+  const workspace: Bootstrap["workspace"] = { id: "work", name: "Team", icon: "", role: "owner" }
   const props: Parameters<typeof UserSettingsProvider>[0] = {
-    boot: { workspace: { id: "work", role: "owner" } } as Bootstrap,
+    boot: {
+      user: { id: "member", name: "Member", email: "member@example.test", disabled: 0, created_at: "", groups: [], isAdmin: false },
+      workspace, workspaces: [workspace], pages: [], spaces: [], favorites: [], members: [], notifications: [],
+    },
     mutate: async () => {},
     onRefresh: async () => {},
     onWorkspaceExit: () => {},
@@ -71,11 +84,11 @@ async function mount(t: TestContext) {
   const edit = (input: HTMLTextAreaElement, value: string) =>
     act(async () => {
       Object.getOwnPropertyDescriptor(win.HTMLTextAreaElement.prototype, "value")!.set!.call(input, value)
-      input.dispatchEvent(new win.Event("input", { bubbles: true }) as unknown as Event)
+      input.dispatchEvent(new window.Event("input", { bubbles: true }))
     })
   const blur = (input: HTMLTextAreaElement) =>
     act(async () => {
-      input.dispatchEvent(new win.FocusEvent("focusout", { bubbles: true }) as unknown as Event)
+      input.dispatchEvent(new window.FocusEvent("focusout", { bubbles: true }))
     })
   const confirm = (patch: Partial<typeof settings>) => act(async () => first.resolve(Response.json(Object.assign(settings, patch))))
   return { act, writes, errors, confirm, settle, field, edit, blur }

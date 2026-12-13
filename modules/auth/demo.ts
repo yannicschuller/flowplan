@@ -3,6 +3,8 @@
 // (at most three hours) or with "Demo beenden"; then account, workspace and
 // files are deleted. Demo accounts cannot publish, share, invite or create
 // further workspaces, and new demos are limited per address and in total.
+import { z } from "zod";
+import type { CommandRunner } from "@/modules/platform/command-runner";
 import { createHash, randomUUID } from "node:crypto";
 import { and, eq, exists, gt, isNotNull, lt, notExists, or, sql } from "drizzle-orm";
 import { run, transaction, inSavepoint } from "@/modules/platform/db";
@@ -65,19 +67,26 @@ const BLOCKED = new Set([
   // Would serve content under a domain outside the instance.
   "domain.add",
 ]);
-export function demoAllows(action: string, input: Record<string, unknown>) {
+const isFormSettings = (value: Parameters<CommandRunner>[1]["config"]): value is Parameters<CommandRunner>[1] =>
+  z.util.isObject(value) || Array.isArray(value);
+const hasConfirmationFields = (value: Parameters<CommandRunner>[1]["confirmation"]): value is { enabled?: unknown } =>
+  Object(value) === value;
+export function demoAllows(action: string, input: Parameters<CommandRunner>[1]) {
   // AI settings (and AI itself) are not part of the demo.
   if (BLOCKED.has(action) || action.startsWith("admin.") || action.startsWith("ai.")) return false;
   // Forms can be built, not opened to the public.
-  if (action === "form.update" && input.config && typeof input.config === "object") {
-    const config = input.config as Record<string, unknown>;
+  if (action === "form.update" && input.config && isFormSettings(input.config)) {
+    const config = input.config;
     if (config.enabled === true || config.anonymous === true) return false;
   }
   if (action === "form.update" && (input.enabled === true || input.anonymous === true))
     return false;
   // Confirmation e-mails would reach addresses outside the demo.
-  const settings = (action === "form.update" ? input.config : action === "survey.save" ? input.form : null) as { confirmation?: { enabled?: unknown } } | null;
-  if (settings && typeof settings === "object" && settings.confirmation?.enabled === true) return false;
+  const settings = action === "form.update" ? input.config : action === "survey.save" ? input.form : null;
+  if (isFormSettings(settings)) {
+    const confirmation = settings.confirmation;
+    if (hasConfirmationFields(confirmation) && confirmation.enabled === true) return false;
+  }
   // Meetings (#953): no invitations to addresses outside the demo, no guest
   // links into it.
   if (action.startsWith("scheduling.") && ((Array.isArray(input.emails) && input.emails.length > 0) || input.guestLink === true || (action === "scheduling.guestLink" && input.mode !== "off"))) return false;
@@ -86,7 +95,7 @@ export function demoAllows(action: string, input: Record<string, unknown>) {
 
 let cleanupTimer: ReturnType<typeof setInterval> | undefined;
 function scheduleCleanup() {
-  const g = globalThis as unknown as { flowplanDemoCleanup?: boolean };
+  const g: typeof globalThis & { flowplanDemoCleanup?: boolean } = globalThis;
   if (g.flowplanDemoCleanup) return;
   g.flowplanDemoCleanup = true;
   cleanupTimer = setInterval(async () => {

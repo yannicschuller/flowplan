@@ -21,7 +21,7 @@ import { databaseSettings } from "@/modules/databases/database-settings-store";
 import { doneRule, isDone } from "@/modules/database-model/database-settings-schema";
 import { cellText } from "@/modules/shared/cell-text";
 import { Temporal, validZone } from "@/modules/shared/date-values";
-import type { Field, Identity, Page } from "@/modules/shared/types";
+import type { Field, Identity, Page, Row } from "@/modules/shared/types";
 
 export type CompletedRecord = {
   // A database record, a task ticked off in a document (#208), or the
@@ -48,7 +48,7 @@ export type CompletedList = {
 export const COMPLETED_LIMIT = 100;
 
 // A record the reader made done, or one a person property assigns to them.
-function isMine(user: Identity, by: string | null, fields: Field[], cells: Record<string, unknown>) {
+function isMine(user: Identity, by: string | null, fields: Field[], cells: Row["cells"]) {
   if (by && by === user.id) return true;
   return fields.some((f) => {
     if (f.type !== "person") return false;
@@ -116,7 +116,7 @@ export async function completedOn(
       pageId,
     );
     if (!page || (dayId && page.parent_id === dayId) || !(await pageRole(user, page))) continue;
-    const fields = JSON.parse(page.fields) as Field[];
+    const fields: Field[] = JSON.parse(page.fields);
     const rule = doneRule(fields, await databaseSettings(pageId));
     if (!rule) continue;
     const ids = [...times.keys()];
@@ -125,7 +125,10 @@ export async function completedOn(
         .select({ id: rowsTable.id, cells: rowsTable.cells, access: rowsTable.access, created_by: rowsTable.created_by })
         .from(rowsTable)
         .where(and(eq(rowsTable.page_id, pageId), inArray(rowsTable.id, ids)))
-    ).map((r) => ({ ...r, cells: JSON.parse(r.cells) as Record<string, unknown> }));
+    ).map((r) => {
+      const cells: Row["cells"] = JSON.parse(r.cells);
+      return { ...r, cells };
+    });
     // Hidden fields are stripped: a status the reader may not see is not done for them.
     for (const row of await visibleRows(user, page, rows)) {
       if (!isDone(rule, row.cells)) continue;

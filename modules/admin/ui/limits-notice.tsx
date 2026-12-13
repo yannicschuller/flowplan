@@ -5,7 +5,7 @@
 // oder KI?". Closed is closed – per account and device (localStorage, like
 // the maintenance banner): storage until the usage drops below the level
 // and rises again, AI until the next period.
-import { useEffect, useState } from "react";
+import { useCallback, useMemo, useSyncExternalStore } from "react";
 import { ArrowSquareOut, Gauge, X } from "@phosphor-icons/react";
 import type { Bootstrap } from "@/modules/shared/types";
 import { LOCALE_TAG } from "@/modules/i18n/locale-tag";
@@ -44,29 +44,51 @@ function writeMemory(userId: string, memory: NoticeMemory) {
   } catch {}
 }
 
+function noticeMemory(userId: string) {
+  let memory: NoticeMemory | null = null;
+  let lastKeptJson: string;
+  const listeners = new Set<() => void>();
+  return {
+    get: () => memory,
+    subscribe(listener: () => void, input: NoticeInput) {
+      listeners.add(listener);
+      if (!memory) {
+        memory = readMemory(userId);
+        lastKeptJson = JSON.stringify(memory);
+      }
+      const kept = limitNotices(input, memory).memory;
+      const next = JSON.stringify(kept);
+      if (next !== lastKeptJson && next !== JSON.stringify(memory)) writeMemory(userId, kept);
+      lastKeptJson = next;
+      return () => { listeners.delete(listener); };
+    },
+    dismiss(next: NoticeMemory) {
+      writeMemory(userId, next);
+      memory = next;
+      lastKeptJson = JSON.stringify(next);
+      for (const listener of listeners) listener();
+    },
+  };
+}
+
 export function LimitsNotice({ boot }: { boot: Bootstrap }) {
   const t = useT();
   const quota = useAiQuota(quotaPossible(boot.ai, !!boot.user.demo));
-  const [memory, setMemory] = useState<NoticeMemory | null>(null);
   const userId = boot.user.id;
+  const store = useMemo(() => noticeMemory(userId), [userId]);
   const storage = boot.myLimits ? storageSummary(boot.myLimits, t, LOCALE_TAG) : null;
   const ai = aiSummary(boot.ai, quota, t, LOCALE_TAG);
   const loading = quotaPossible(boot.ai, !!boot.user.demo) && !quota;
-  const input: NoticeInput = { storage: storage?.level || 0, ai: loading ? undefined : ai.period ? { level: ai.level, key: aiPeriodKey(ai.period) } : null };
-  const { show, memory: kept } = limitNotices(input, memory || {});
-  // Read in the browser only; what no longer applies is forgotten.
-  useEffect(() => setMemory(readMemory(userId)), [userId]);
-  const keptJson = JSON.stringify(kept);
-  useEffect(() => {
-    if (memory && keptJson !== JSON.stringify(memory)) writeMemory(userId, kept);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [keptJson, userId, memory]);
+  const periodKey = ai.period ? aiPeriodKey(ai.period) : null;
+  const input = useMemo<NoticeInput>(() => ({
+    storage: storage?.level || 0,
+    ai: loading ? undefined : periodKey === null ? null : { level: ai.level, key: periodKey },
+  }), [storage?.level, loading, periodKey, ai.level]);
+  const subscribe = useCallback((listener: () => void) => store.subscribe(listener, input), [store, input]);
+  const memory = useSyncExternalStore(subscribe, store.get, () => null);
+  const { show } = limitNotices(input, memory || {});
   if (!memory || !show.length) return null;
-  const close = (kind: NoticeKind) => {
-    const next = dismissNotice(input, memory, kind);
-    writeMemory(userId, next);
-    setMemory(next);
-  };
+  const close = (kind: NoticeKind) => store.dismiss(dismissNotice(input, memory, kind));
   const more = boot.myLimits?.moreUrl || null;
   const text = (kind: NoticeKind) => {
     if (kind === "storage")

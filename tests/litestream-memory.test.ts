@@ -55,14 +55,14 @@ test("threshold: max(512 MiB, 25 % of the container limit, else of the host)", (
   assert.deepEqual(memoryThreshold(GiB, null), { threshold: 512 * MiB, basis: "floor", total: GiB });
   assert.deepEqual(memoryThreshold(null, null), { threshold: 512 * MiB, basis: "floor", total: null });
   // From cgroup v2 and /proc/meminfo, through the restart tracker's readers.
-  const files: Record<string, string> = {
-    "/sys/fs/cgroup/memory.max": "max\n",
-    "/sys/fs/cgroup/memory.current": "1000\n",
-    "/proc/meminfo": "MemTotal:        4194304 kB\nMemAvailable:    1048576 kB\n",
-  };
-  assert.deepEqual(currentThreshold((p) => files[p] ?? null), { threshold: GiB, basis: "host", total: 4 * GiB });
-  files["/sys/fs/cgroup/memory.max"] = String(3 * GiB);
-  assert.deepEqual(currentThreshold((p) => files[p] ?? null), { threshold: 768 * MiB, basis: "container", total: 3 * GiB });
+  const files = new Map([
+    ["/sys/fs/cgroup/memory.max", "max\n"],
+    ["/sys/fs/cgroup/memory.current", "1000\n"],
+    ["/proc/meminfo", "MemTotal:        4194304 kB\nMemAvailable:    1048576 kB\n"],
+  ]);
+  assert.deepEqual(currentThreshold((p) => files.get(p) ?? null), { threshold: GiB, basis: "host", total: 4 * GiB });
+  files.set("/sys/fs/cgroup/memory.max", String(3 * GiB));
+  assert.deepEqual(currentThreshold((p) => files.get(p) ?? null), { threshold: 768 * MiB, basis: "container", total: 3 * GiB });
 });
 
 const series = (rssMiB: number[], pid = 1, start = 0): MemorySample[] => rssMiB.map((r, i) => ({ at: start + i * MIN, pid, rss: r * MiB }));

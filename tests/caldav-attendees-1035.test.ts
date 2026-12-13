@@ -11,8 +11,9 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { randomBytes } from "node:crypto";
-import type { Identity } from "../modules/shared/types";
+import type { Identity, View } from "../modules/shared/types";
 import { CalDavMock } from "./caldav-server-mock";
+import { createdResult } from "./helpers/created-result";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-caldav-attendees-"));
 process.env.APP_URL = "https://flowplan.test";
@@ -37,15 +38,15 @@ const mia = await user("mia");
 const wid = await createWorkspace(owner.id, "Einladungen"),
   boot = await bootstrap(owner, wid);
 await run("INSERT INTO members VALUES(?,?,?)", wid, mia.id, "editor");
-const act = async (body: Record<string, unknown>, who = owner): Promise<any> => await command(who, body);
+const act = async <Input extends { action: string }>(body: Input, who = owner): Promise<any> => await command(who, body);
 const cells = async (rid: string) => JSON.parse((await one<{ cells: string }>("SELECT cells FROM rows WHERE id=?", rid))!.cells);
 const version = async (rid: string) => (await one<{ version: number }>("SELECT version FROM rows WHERE id=?", rid))!.version;
 const soon = (days: number) => new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10);
 const unfold = (ics: string) => ics.replace(/\r\n[ \t]/g, "");
 const vevent = (ics: string) => unfold(ics).split("\r\n");
 
-async function invitationDatabase(title: string, eventText: Record<string, unknown> | undefined) {
-  const pageId = (await act({ action: "page.create", workspaceId: wid, spaceId: boot.spaces[0].id, kind: "database", title })).id as string;
+async function invitationDatabase(title: string, eventText: View["eventText"]) {
+  const pageId = createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: boot.spaces[0].id, kind: "database", title })).id;
   await act({
     action: "database.update",
     pageId,
@@ -66,7 +67,7 @@ async function invitationDatabase(title: string, eventText: Record<string, unkno
         calendar: { mode: "month", timeZone: "Europe/Berlin" },
         filters: [],
         sorts: [],
-        ...(eventText ? { eventText } : {}),
+        ...(!!eventText && { eventText }),
       },
     ],
   });
@@ -80,7 +81,9 @@ mock.options.addresses = ["/principals/anna", "mailto:Anna@Cal.Example", "mailto
 await mock.start();
 after(async () => await mock.stop());
 const logged: string[] = [];
-const capture = (t: import("node:test").TestContext) => t.mock.method(console, "error", (...args: unknown[]) => void logged.push(args.map(String).join(" ")));
+const capture = (t: import("node:test").TestContext) => t.mock.method(console, "error", (...args: unknown[]) => {
+  logged.push(args.map(String).join(" "));
+});
 const connected = await sync.connectCalDav(owner, { url: mock.origin, username, password });
 const fileOf = (eventId: string) => eventId.split("/").pop()!;
 const eventOf = async (rowId: string) => {
@@ -88,7 +91,7 @@ const eventOf = async (rowId: string) => {
   return { file: fileOf(item.event_id), ...mock.event("work", fileOf(item.event_id))! };
 };
 const clearCalendar = () => {
-  for (const file of [...mock.calendars.get("work")!.events.keys()]) mock.deleteEvent("work", file);
+  for (const file of mock.calendars.get("work")!.events.keys()) mock.deleteEvent("work", file);
 };
 
 test("iCalendar: LOCATION escaped, ATTENDEE and ORGANIZER with quoted CN, folded lines", () => {
@@ -311,7 +314,7 @@ test("without an address of the account: attendees without ORGANIZER and RSVP", 
     const conn = await sync.connectCalDav(other, { url: secondMock.origin, username: name, password });
     const space = (await bootstrap(owner, wid)).spaces[0].id;
     await run("INSERT INTO members VALUES(?,?,?)", wid, other.id, "editor");
-    const pageId = (await act({ action: "page.create", workspaceId: wid, spaceId: space, kind: "database", title: "Ohne Organisator" }, other)).id as string;
+    const pageId = createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: space, kind: "database", title: "Ohne Organisator" }, other)).id;
     await act({
       action: "database.update",
       pageId,

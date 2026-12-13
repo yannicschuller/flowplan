@@ -1,17 +1,21 @@
 import { roleWithGrants, type RowGrant } from "@/modules/record-access/row-access";
 import type { Identity, Page } from "@/modules/shared/types";
+import type { rowsTable } from "@/modules/platform/db-schema/rows";
+import type { commentsTable } from "@/modules/platform/db-schema/comments";
+import type { sharedCommentsTable } from "@/modules/platform/db-schema/shared-comments";
+import type { commentReactionsTable } from "@/modules/platform/db-schema/comment-reactions";
 import type { TrashedSubPages } from "./record-pages";
 
 export type Payload = {
-  row: Record<string, unknown>;
+  row: typeof rowsTable.$inferSelect;
   document: { state: string; html: string; generation: string } | null;
-  comments: Record<string, unknown>[];
+  comments: (typeof commentsTable.$inferSelect)[];
   grants?: RowGrant[];
   // Removed with the record by the foreign keys; kept so a restore is
   // lossless (entries trashed before have none).
   snapshots?: { id: string; state: string; html: string; created_by: string | null; created_at: string; kind: string }[];
-  sharedComments?: Record<string, unknown>[];
-  reactions?: Record<string, unknown>[];
+  sharedComments?: Pick<typeof sharedCommentsTable.$inferSelect, "id" | "name" | "body" | "resolved" | "created_at">[];
+  reactions?: (typeof commentReactionsTable.$inferSelect)[];
   // Its sub-pages, moved to the trash with it (#231, modules/databases/record-pages.ts).
   subPages?: TrashedSubPages;
 };
@@ -22,7 +26,7 @@ export const trashedRole = async (user: Identity, page: Page, payload: Payload) 
     {
       id: String(payload.row.id),
       access: String(payload.row.access || "inherit"),
-      created_by: (payload.row.created_by as string | null) ?? null,
+      created_by: payload.row.created_by ?? null,
     },
     payload.grants || [],
   );

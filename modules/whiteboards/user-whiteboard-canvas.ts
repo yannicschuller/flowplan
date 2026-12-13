@@ -11,7 +11,7 @@ export async function userWhiteboardCanvas(userId: string) {
   const [row] = await orm.select({ whiteboard_canvas: usersTable.whiteboard_canvas }).from(usersTable).where(eq(usersTable.id, userId)).limit(1);
   return whiteboardCanvasOf(row?.whiteboard_canvas);
 }
-export async function setUserWhiteboardCanvas(user: Identity, input: unknown) {
+export async function setUserWhiteboardCanvas(user: Identity, input: Parameters<typeof whiteboardCanvasSchema.parse>[0]) {
   const whiteboardCanvas = whiteboardCanvasSchema.parse(input);
   await orm.update(usersTable).set({ whiteboard_canvas: whiteboardCanvas }).where(eq(usersTable.id, user.id));
   return { whiteboardCanvas };

@@ -47,7 +47,7 @@ export function ViewerBar({ icon, name, format, children }: { icon: ReactNode; n
 // A row of tools under the bar; on a phone two rows rather than tools out of sight.
 export function ViewerTools({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <div className="flex items-center gap-1 py-1.5 px-3 border-b border-b-border bg-surface overflow-x-auto [scrollbar-width:none] max-sm:flex-wrap max-sm:gap-y-1.5 max-sm:px-2" role="toolbar" aria-label={label}>
+    <div className="flex items-center gap-1 py-1.5 px-3 border-b border-b-border bg-surface overflow-x-auto scrollbar-none max-sm:flex-wrap max-sm:gap-y-1.5 max-sm:px-2" role="toolbar" aria-label={label}>
       {children}
     </div>
   );

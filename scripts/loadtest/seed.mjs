@@ -58,8 +58,8 @@ async function call(path, { method = "GET", body, cookie = adminCookie } = {}) {
     method,
     headers: {
       origin,
-      ...(cookie ? { cookie } : {}),
-      ...(body ? { "content-type": "application/json" } : {}),
+      ...(!!cookie && { cookie }),
+      ...(!!body && { "content-type": "application/json" }),
     },
     body: body ? JSON.stringify(body) : undefined,
   });
@@ -192,7 +192,7 @@ if (opt.related) {
 const version = (await call(`/api/pages/${db.id}`)).database.version;
 await command({ action: "database.update", pageId: db.id, version, fields, views });
 const record = (i) => ({
-  ...(opt.related ? { project: [pick(related.project)], customer: [pick(related.customer)] } : {}),
+  ...(opt.related && { project: [pick(related.project)], customer: [pick(related.customer)] }),
   title: `${pick(WORDS)} ${pick(WORDS)} #${i}`,
   status: pick(STATUS),
   priority: pick(PRIO),

@@ -10,6 +10,7 @@
 // workspace who may read every chosen task's page (and record), who has a
 // single task now, and whether several people can be chosen.
 import { z } from "zod";
+import type { CommandRunner } from "@/modules/platform/command-runner";
 import { and, eq, exists, inArray, sql } from "drizzle-orm";
 import { orm } from "@/modules/platform/orm";
 import { databasesTable } from "@/modules/platform/db-schema/databases";
@@ -25,7 +26,7 @@ import { hiddenFieldsFor, unwritableFieldIds } from "@/modules/record-access/fie
 import { mayHear } from "@/modules/document-model/comment-recipients";
 import { isMultiPerson, personIds } from "@/modules/database-model/person-values";
 import { TASK_ASSIGNEES_MAX } from "@/modules/document-model/task-assignee";
-import type { Field, Identity, Page } from "@/modules/shared/types";
+import type { Field, Identity, Page, Row } from "@/modules/shared/types";
 
 const uuid = z.uuid();
 // At most this many people at once (a task's attribute takes 20).
@@ -52,7 +53,7 @@ export const assignableInput = z.object({ items: z.array(target.and(z.object({})
 
 export type AssignablePerson = { id: string; name: string; email: string };
 
-export async function assignablePeople(user: Identity, raw: unknown) {
+export async function assignablePeople(user: Identity, raw: Parameters<CommandRunner>[1]) {
   const { items } = assignableInput.parse(raw);
   // Each page (and record) once.
   const places = new Map<string, { page: Page; rowId: string | null }>();
@@ -64,11 +65,15 @@ export async function assignablePeople(user: Identity, raw: unknown) {
     if (item.kind === "record") {
       const { page, row } = await requireRow(user, item.pageId, item.rowId);
       const [stored] = await orm.select({ fields: databasesTable.fields }).from(databasesTable).where(eq(databasesTable.page_id, page.id)).limit(1);
-      const fields = JSON.parse(stored?.fields || "[]") as Field[];
+      const fields: Field[] = JSON.parse(stored?.fields || "[]");
       const { field } = await recordAssignment(user, page, fields);
       if (!field) throw new HttpError(400, ct("Diese Datenbank hat keine Person, die du hier setzen kannst.", "This database has no person property you can set here."));
       if (!isMultiPerson(field)) multiple = false;
-      if (items.length === 1) current = personIds((typeof row.cells === "string" ? JSON.parse(row.cells) : row.cells)?.[field.id]);
+      if (items.length === 1) {
+        const encoded = z.string().safeParse(row.cells);
+        const cells: Row["cells"] = encoded.success ? JSON.parse(encoded.data) : row.cells;
+        current = personIds(cells?.[field.id]);
+      }
       places.set(key, { page, rowId });
     } else {
       const page = places.get(key)?.page ?? (await requirePage(user, item.pageId));

@@ -39,23 +39,23 @@ import type { Identity, Page, Role, Row } from "@/modules/shared/types";
 // then, and one answer instead of a long list).
 export const DELTA_MAX = 5000;
 
-export type RowsDelta = { changed: Record<string, unknown>[]; removed: string[] };
+export type RowsDelta = { changed: Partial<Row>[]; removed: string[] };
 type Cursor = { seq: number; print: string };
 
 // The texts a slim record leaves out when empty, and the client puts back.
 export const SLIM_TEXTS = ["content", "icon", "cover", "recurrence", "repeat"] as const;
 
 // A record as the app gets it (see above).
-export function slimRow(row: Row & Record<string, unknown>, role: Role | null): Record<string, unknown> {
-  const out: Record<string, unknown> = {};
+export function slimRow<R extends Row>(row: R, role: Role | null) {
+  const out: Partial<R> = {};
   for (const key in row) {
     const value = row[key];
     if (key === "page_id" || value === undefined) continue;
     if (key === "number" && value === null) continue;
-    if (value === "" && (SLIM_TEXTS as readonly string[]).includes(key)) continue;
+    if (value === "" && SLIM_TEXTS.some((entry) => entry === key)) continue;
     if (key === "access" && value === "inherit") continue;
     if (key === "role" && value === role) continue;
-    if (key === "preview" && !(value as { hasContent?: boolean }).hasContent && (value as { html?: string }).html === EMPTY_PREVIEW_HTML) continue;
+    if (key === "preview" && row.preview !== undefined && !row.preview.hasContent && row.preview.html === EMPTY_PREVIEW_HTML) continue;
     if (key === "updated_at" && value === row.created_at) continue;
     if (key === "updated_by" && value === row.created_by) continue;
     out[key] = value;
@@ -74,7 +74,7 @@ export async function presentRows<R extends Row>(user: Identity, page: Page, rec
     // (`r` is a copy of its own already.)
     Object.assign(r, {
       preview: previews.get(r.id) ?? documentPreview(""),
-      ...(r.access !== "inherit" && (await canManageRow(user, page, r)) ? { grants: await rowGrants(r.id) } : {}),
+      ...(r.access !== "inherit" && (await canManageRow(user, page, r)) && { grants: await rowGrants(r.id) }),
     }),
   );
 }
@@ -120,7 +120,7 @@ export async function rowsDelta(user: Identity, page: Page, since: string, role?
   if (print !== from.print || from.seq > seq || from.seq < reset) return null;
   const cursor = encode({ seq, print });
   if (from.seq === seq) return { cursor, delta: { changed: [], removed: [] } };
-  const changes = await all<Row & { cells: string | null; change_id: string; change_open: number; change_creator: string | null }>(
+  const changes = await all<Omit<Row, "cells"> & { cells: string | null; change_id: string; change_open: number; change_creator: string | null }>(
     `SELECT c.row_id AS change_id,c.open_seq AS change_open,c.creator AS change_creator,r.* FROM row_changes c
      LEFT JOIN rows r ON r.id=c.row_id AND r.page_id=c.page_id WHERE c.page_id=? AND c.seq>? ORDER BY c.seq LIMIT ?`,
     page.id,
@@ -134,14 +134,14 @@ export async function rowsDelta(user: Identity, page: Page, since: string, role?
   const present: Row[] = [];
   const removed: string[] = [];
   for (const { change_id, change_open, change_creator, ...r } of changes) {
-    if (r.id) present.push({ ...r, cells: JSON.parse(r.cells || "{}") as Row["cells"] } as Row);
+    if (r.id) present.push({ ...r, cells: JSON.parse(r.cells || "{}") });
     else if (mayKnow({ change_open, change_creator })) removed.push(change_id);
   }
   const shown = await presentRows(user, page, present, { only: true });
   const visible = new Set(shown.map((r) => r.id));
   for (const c of changes)
     if (c.id && !visible.has(c.id) && mayKnow(c)) removed.push(c.id);
-  return { cursor, delta: { changed: shown.map((r) => slimRow(r as Row & Record<string, unknown>, role)), removed } };
+  return { cursor, delta: { changed: shown.map((r) => slimRow(r, role)), removed } };
 }
 
 // Above this many records (visible to the person) the app loads a
@@ -183,7 +183,7 @@ export async function appRows(
   role: Role | null,
   options: { rows: "slim" | "window"; rowsSince?: string; ownRows: boolean; hidden: Set<string> },
   load: () => Promise<Row[]>,
-): Promise<{ rows?: Record<string, unknown>[]; rowsCursor: string; rowsDelta?: RowsDelta; rowsPaged?: { total: number } }> {
+): Promise<{ rows?: Partial<Row>[]; rowsCursor: string; rowsDelta?: RowsDelta; rowsPaged?: { total: number } }> {
   if (options.rows === "window" && !options.ownRows) {
     const total = await visibleRowCount(page.id, options.hidden);
     if (total > rowsPageThreshold()) return { rows: [], rowsCursor: await rowsCursor(user, page, role), rowsPaged: { total } };
@@ -193,5 +193,5 @@ export async function appRows(
     if (found) return { rowsCursor: found.cursor, rowsDelta: found.delta };
   }
   const cursor = await rowsCursor(user, page, role);
-  return { rows: (await presentRows(user, page, await load())).map((r) => slimRow(r as Row & Record<string, unknown>, role)), rowsCursor: cursor };
+  return { rows: (await presentRows(user, page, await load())).map((r) => slimRow(r, role)), rowsCursor: cursor };
 }

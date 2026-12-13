@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { createdResult } from "../helpers/created-result";
 
 // "Aufgabe erstellen" (#380): a rule set up in the editor writes a task
 // into the record's document (it shows in "Meine Aufgaben") and another
@@ -11,7 +12,7 @@ test("rules create tasks in the record and in a task database", async ({ page },
   const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
   await page.request.post("/api/auth/demo", { headers: { origin } });
   const boot = await (await page.request.get("/api/bootstrap")).json();
-  const command = async (data: Record<string, unknown>) => {
+  const command = async <Input extends { action: string }>(data: Input) => {
     const response = await page.request.post("/api/command", { headers: { origin }, data });
     expect(response.ok(), await response.text()).toBe(true);
     return response.json();
@@ -21,7 +22,7 @@ test("rules create tasks in the record and in a task database", async ({ page },
     const db = await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title, kind: "database" });
     const first = await (await page.request.get(`/api/pages/${db.id}`)).json();
     await command({ action: "database.update", pageId: db.id, version: first.database.version, fields, views: first.database.views });
-    return db.id as string;
+    return createdResult(db).id;
   };
   const tickets = await makeDatabase(`Tickets ${stamp}`, [
     { id: "title", name: "Name", type: "text" },

@@ -13,7 +13,7 @@ import { linkHandle, type LinkTarget } from "./links";
 export const TITLE_LINK_LIMITS = { titles: 200, titleChars: 200 } as const;
 
 // Pictographs, their modifiers and joiners: "🐳 Docker" is "Docker".
-const PICTOGRAPHS = /[\p{Extended_Pictographic}\p{Emoji_Modifier}\u{FE0E}\u{FE0F}\u{200D}\u{20E3}\u{E0020}-\u{E007F}]/gu;
+const PICTOGRAPHS = /[\p{Extended_Pictographic}\p{Emoji_Modifier}\u{E0020}-\u{E007F}]|[\uFE0E-\uFE0F]|\u200D|\u20E3/gu;
 // A title as compared: Unicode-normalised, without emoji, lower case,
 // dashes and underscores as spaces, whitespace collapsed, no quotes or
 // punctuation around it.

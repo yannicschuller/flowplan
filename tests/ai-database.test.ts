@@ -1,5 +1,7 @@
 import { nowText } from "../modules/platform/db-driver/dialect";
 import { test, after } from "node:test";
+import type { AiInstanceSettings } from "../modules/ai/settings";
+import { z } from "zod";
 import assert from "node:assert/strict";
 import { createHash, randomBytes } from "node:crypto";
 import { mkdtempSync } from "node:fs";
@@ -18,7 +20,9 @@ const { identityFromApiToken } = await import("../modules/auth/api-tokens");
 const { renderAiPrompt, constrainAiValue, INVALID, normalizeProposal, promptReferences, aiInputHash } = await import("../modules/ai/database-fields");
 const { runAiCell, queueAiCells, processAiCellJobs, processAutoDirty, proposeDatabase, aiDatabaseStatus } = await import("../modules/ai/database");
 const { startOllamaMock } = await import("./helpers/ai-mock");
-import type { Field, Identity } from "../modules/shared/types";
+import type { Field, Identity, Row } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
+import { tokenResult } from "./helpers/token-result";
 const { enterContentLocale } = await import("../modules/platform/content-locale");
 // German texts expected: content outside of a request in German, not in the default language.
 enterContentLocale("de");
@@ -45,7 +49,7 @@ const space = (await one<{ id: string }>("SELECT id FROM spaces WHERE workspace_
 
 const mock = await startOllamaMock();
 after(() => mock.close());
-const setAi = async (settings: Record<string, unknown>) => await command(admin, { action: "admin.ai", settings });
+const setAi = async (settings: Partial<AiInstanceSettings>) => await command(admin, { action: "admin.ai", settings });
 
 // Books with a description, a category (AI select) and a summary (AI text).
 const books = await createPage(wid, space, admin.id, "Bücher", "database");
@@ -62,8 +66,12 @@ async function schema(user: Identity, fields: Field[]) {
   const d = await database(books);
   return await command(user, { action: "database.update", pageId: books, version: d.version, fields, views: d.views });
 }
-const row = async (cells: Record<string, unknown>, user: Identity = admin) => ((await command(user, { action: "row.create", pageId: books, cells })) as { id: string }).id;
-const cells = async (rowId: string) => JSON.parse((await one<{ cells: string }>("SELECT cells FROM rows WHERE id=?", rowId))!.cells) as Record<string, unknown>;
+const row = async (cells: Row["cells"], user: Identity = admin) => createdResult(await command(user, { action: "row.create", pageId: books, cells })).id;
+const cells = async (rowId: string): Promise<Row["cells"]> => {
+  const values = JSON.parse((await one<{ cells: string }>("SELECT cells FROM rows WHERE id=?", rowId))!.cells);
+  assert.ok(z.looseObject({}).safeParse(values).success);
+  return values;
+};
 const field = async (fid: string) => (await database(books)).fields.find((f) => f.id === fid)!;
 const context = { names: () => "", relationTitles: () => [], content: () => "Inhalt des Eintrags" };
 // The debounce and the queue on one clock. processAutoDirty queues its jobs
@@ -91,7 +99,8 @@ test("prompt templates: the content reference in every UI language", async () =>
   // Every catalogue's word for "Content" is understood; an unknown one falls back.
   const { readFileSync, readdirSync } = await import("node:fs");
   for (const file of readdirSync(join(process.cwd(), "locales")).filter((f) => f.endsWith(".json"))) {
-    const word = (JSON.parse(readFileSync(join(process.cwd(), "locales", file), "utf8")) as Record<string, string>).Content;
+    const { Content: word } = JSON.parse(readFileSync(join(process.cwd(), "locales", file), "utf8"));
+    assert.ok(z.string().optional().safeParse(word).success, file);
     if (!word) continue;
     assert.ok(CONTENT_REFERENCES.includes(word), `${file}: "${word}" missing from CONTENT_REFERENCES`);
     assert.equal(contentReferenceFor(word), word);
@@ -140,7 +149,7 @@ test("values are constrained to what the property allows", () => {
   assert.equal(constrainAiValue({ id: "u", name: "u", type: "url" }, "javascript:alert(1)"), INVALID);
   assert.equal(constrainAiValue({ id: "e", name: "e", type: "email" }, "a@b.de"), "a@b.de");
   assert.equal(constrainAiValue(base[1], { nested: true }), INVALID);
-  assert.equal((constrainAiValue(base[1], "x".repeat(10_000)) as string).length, 4000);
+  assert.equal(constrainAiValue(base[1], "x".repeat(10_000)), "x".repeat(4000));
 });
 
 test("AI properties are checked when saved; automatic updates run as the person who switches them on", async () => {
@@ -163,7 +172,7 @@ test("AI properties are checked when saved; automatic updates run as the person 
   await schema(ben, [...base, ai("Fasse {Beschreibung} in einem Satz zusammen", { ai: { prompt: "Fasse {Beschreibung} in einem Satz zusammen", auto: true, autoBy: admin.id } })]);
   assert.equal((await field("summary")).ai?.autoBy, ben.id);
   // Someone else saving other properties keeps it; changing the prompt takes it over.
-  await schema(admin, [...(await database(books)).fields.map((f) => (f.id === "author" ? { ...f, name: "Autor" } : f))]);
+  await schema(admin, (await database(books)).fields.map((f) => (f.id === "author" ? { ...f, name: "Autor" } : f)));
   assert.equal((await field("summary")).ai?.autoBy, ben.id);
   await schema(eva, (await database(books)).fields.map((f) => (f.id === "summary" ? { ...f, ai: { ...f.ai!, prompt: "Fasse {Beschreibung} kurz zusammen" } } : f)));
   assert.equal((await field("summary")).ai?.autoBy, eva.id);
@@ -228,7 +237,7 @@ test("who may compute: viewers, guests, API tokens, switched-off AI, private and
   const it = await row({ title: "Es", desc: "Ein Clown." });
   await assert.rejects(runAiCell(vic, books, "summary", it, "compute"), /Berechtigung/);
   await assert.rejects(runAiCell(gus, books, "summary", it, "compute"), /Gäste|ausgeschaltet/);
-  const { token } = (await command(ben, { action: "token.create", name: "Skript", scope: "write" })) as { token: string };
+  const { token } = tokenResult(await command(ben, { action: "token.create", name: "Skript", scope: "write" }));
   await assert.rejects(runAiCell((await identityFromApiToken(`Bearer ${token}`))!, books, "summary", it, "compute"), /API-Token/);
   await setAi({ features: { database: false } });
   await assert.rejects(runAiCell(ben, books, "summary", it, "compute"), /ausgeschaltet/);
@@ -257,7 +266,8 @@ test("Für alle ausfüllen: queued, processed in the background, private records
   while ((await aiDatabaseStatus(ben, books)).pending) await work();
   const filled = await (await import("../modules/platform/db")).all<{ cells: string }>("SELECT cells FROM rows WHERE page_id=? AND access!='private'", books);
   // Records with a description got a summary; without one there is nothing to summarize.
-  for (const r of filled.map((x) => JSON.parse(x.cells))) assert.equal(typeof r.summary === "string" && r.summary.startsWith("Zusammenfassung"), !!r.desc, JSON.stringify(r));
+  const summary = z.string().startsWith("Zusammenfassung");
+  for (const r of filled.map((x) => JSON.parse(x.cells))) assert.equal(summary.safeParse(r.summary).success, !!r.desc, JSON.stringify(r));
 });
 
 test("Mit KI ausfüllen: only empty cells of the chosen property, constrained to its options", async () => {
@@ -428,7 +438,7 @@ test("create from a description: proposed by the AI (with one retry), created on
   await assert.rejects(proposeDatabase(vic, wid, "Leseliste"), /Berechtigung/);
   // The person removes a property and confirms.
   const reviewed = { ...proposal, fields: proposal.fields.filter((f) => f.name !== "Bewertung") };
-  const created = (await command(ben, { action: "page.create", workspaceId: wid, spaceId: space, title: "Leseliste", kind: "database", aiDatabase: reviewed })) as { id: string };
+  const created = createdResult(await command(ben, { action: "page.create", workspaceId: wid, spaceId: space, title: "Leseliste", kind: "database", aiDatabase: reviewed }));
   const d = await database(created.id);
   assert.deepEqual(
     d.fields.map((f) => [f.name, f.type]),

@@ -12,7 +12,7 @@ const { db, one, sqliteCacheBytes } = await import("../modules/platform/db");
 // planner's statistics from PRAGMA optimize.
 test("the connection is tuned for WAL", { skip: sqliteOnly }, async () => {
   const d = db();
-  const pragma = (name: string) => Object.values(d.prepare(`PRAGMA ${name}`).get() as Record<string, unknown>)[0];
+  const pragma = (name: string) => Object.values(d.prepare(`PRAGMA ${name}`).get()!)[0];
   assert.equal(pragma("journal_mode"), "wal");
   assert.equal(pragma("synchronous"), 1, "NORMAL");
   assert.equal(pragma("cache_size"), -65536);

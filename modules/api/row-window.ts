@@ -58,7 +58,7 @@ export type WindowRequest = {
 export type RowWindow = {
   total: number;
   offset: number;
-  rows: Record<string, unknown>[];
+  rows: ReturnType<typeof slimRow>[];
   cursor: string;
   // With the first window: the footer's calculations over every record.
   summaries?: Record<string, ColumnSummary | null>;
@@ -83,7 +83,7 @@ async function viewQuery(user: Identity, { page, stored, role }: Awaited<ReturnT
   const guest = (await orm.select({ user_id: wg.user_id }).from(wg).where(and(eq(wg.workspace_id, page.workspace_id), eq(wg.user_id, user.id))).limit(1)).length > 0;
   const { members } = await workspaceMembers(user, page.workspace_id, guest);
   const sprints = stored.settings?.sprints;
-  const labels = { members, sprints: Array.isArray(sprints) ? (sprints as { id: string; name: string }[]) : undefined };
+  const labels = { members, sprints: Array.isArray(sprints) ? sprints : undefined };
   return { view, options: { query, role, labels } };
 }
 // Whether the footer shows a calculation for this property: its own, or
@@ -98,7 +98,7 @@ export async function windowRows(user: Identity, pageId: string, request: Window
   const { page, role, fields } = access;
   // Read before the records: a change after it comes again with the next window.
   const cursor = await rowsCursor(user, page, role);
-  const slim = (rows: Row[]) => rows.map((r) => slimRow(r as Row & Record<string, unknown>, role));
+  const slim = (rows: Row[]) => rows.map((r) => slimRow(r, role));
   if (request.row) {
     const shown = await presentRows(user, page, await storedRows(page.id, [request.row]), { only: true });
     return { total: shown.length, offset: 0, rows: slim(shown), cursor };
@@ -134,8 +134,8 @@ export async function windowRows(user: Identity, pageId: string, request: Window
 // checked again by presentRows()). Whole rows go into the API response:
 // raw, so no column is left out.
 async function storedRows(pageId: string, ids: string[]) {
-  const byId = new Map(
-    (await all<Row & { cells: string }>(`SELECT * FROM rows WHERE page_id=? AND id IN (${ids.map(() => "?").join(",")})`, pageId, ...ids)).map((r) => [r.id, { ...r, cells: JSON.parse(r.cells) as Row["cells"] }]),
+  const byId = new Map<string, Row>(
+    (await all<Omit<Row, "cells"> & { cells: string }>(`SELECT * FROM rows WHERE page_id=? AND id IN (${ids.map(() => "?").join(",")})`, pageId, ...ids)).map((r) => [r.id, { ...r, cells: JSON.parse(r.cells) }]),
   );
   return ids.flatMap((rid) => (byId.has(rid) ? [byId.get(rid)!] : []));
 }

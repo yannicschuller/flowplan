@@ -7,7 +7,8 @@ import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
-import type { AddressInfo } from "node:net";
+import { z } from "zod";
+import { tcpAddress } from "./helpers/tcp-address";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-errors-"));
 const { run, one, all } = await import("../modules/platform/db");
@@ -17,8 +18,7 @@ const { startRequestMetrics } = await import("../modules/admin/request-metrics")
 const { noteWorkerRun } = await import("../modules/platform/worker-run-notes");
 const { classifyError, describeError } = await import("../modules/shared/error-kinds");
 
-const HOUR = 3_600_000,
-  DAY = 86_400_000;
+const DAY = 86_400_000;
 const t = (de: string) => de;
 const rows = () => all<{ fingerprint: string; route: string; action: string; name: string; message: string; status: number; count: number; frames: string; occurrences: string; slots: string; db_code: string }>("SELECT * FROM error_groups ORDER BY last_seen");
 
@@ -26,9 +26,9 @@ const rows = () => all<{ fingerprint: string; route: string; action: string; nam
 // diagnostics channels, the handler answers like a route handler's catch.
 async function serve(handler: (req: IncomingMessage, res: ServerResponse) => Promise<void>) {
   startRequestMetrics();
-  const server = createServer((req, res) => void handler(req, res));
+  const server = createServer(handler);
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", () => resolve()));
-  return { origin: `http://127.0.0.1:${(server.address() as AddressInfo).port}`, close: () => server.close() };
+  return { origin: `http://127.0.0.1:${tcpAddress(server.address()).port}`, close: () => server.close() };
 }
 async function failingLookup(): Promise<never> {
   await new Promise((r) => setTimeout(r, 1));
@@ -86,7 +86,7 @@ test("a throwing route handler: captured with route pattern, name, scrubbed mess
     assert.match(g.message, /^Cannot read properties of undefined \(reading 'title'\) for \[e-mail\], Authorization: \[…\]$/);
     assert.equal(g.status, 500);
     assert.equal(g.count, 1);
-    const frames = JSON.parse(g.frames) as { fn: string; file: string; line: number }[];
+    const frames = z.array(z.looseObject({ fn: z.string(), file: z.string(), line: z.number() })).parse(JSON.parse(g.frames));
     assert.equal(frames[0].fn, "failingLookup");
     assert.equal(frames[0].file, "tests/error-details.test.ts");
     assert.ok(frames.length <= 5 && frames.every((f) => !f.file.includes("node_modules") && !f.file.startsWith("node:")));
@@ -147,7 +147,7 @@ test("grouping: one group per route, command, error name and top frame; the last
   assert.equal(groups.length, 3);
   const update = groups.find((g) => g.action === "row.update")!;
   assert.equal(update.count, 25);
-  const occurrences = JSON.parse(update.occurrences) as { requestId: string }[];
+  const occurrences = z.array(z.looseObject({ requestId: z.string() })).parse(JSON.parse(update.occurrences));
   assert.equal(occurrences.length, 20);
   assert.equal(occurrences.at(-1)!.requestId, "req24abcd");
   // Merged with what is stored: a later flush adds to the same group.
@@ -189,7 +189,8 @@ test("retention 14 days and a cap of 500 groups, the least recent go first", asy
 test("a failing write or capture never throws, and memory is bounded", async () => {
   await details.clearErrorDetails();
   // A value that is no Error, a cyclic object, an error whose stack throws.
-  const cyclic: Record<string, unknown> = {};
+  type Cyclic = { self?: Cyclic };
+  const cyclic: Cyclic = {};
   cyclic.self = cyclic;
   const nasty = new Error("x");
   Object.defineProperty(nasty, "stack", { get: () => { throw new Error("no stack"); } });
@@ -225,7 +226,7 @@ test("the database's error code, workers and MCP tools, the caller's role", asyn
   assert.equal(JSON.parse(mcp.occurrences)[0].requestId, "abcdef123456");
   assert.match(groups.find((g) => g.route === "GET /api/x")!.db_code, /^(SQLite|PostgreSQL) /);
   // Roles only, never the person.
-  const ctx = { id: "x", method: "GET", route: "GET /api/bootstrap" } as Parameters<typeof context.roleOf>[0];
+  const ctx = { id: "x", method: "GET", route: "GET /api/bootstrap" };
   context.withRequestContext(ctx, () => context.noteRequestCaller({ isAdmin: true }));
   assert.equal(context.roleOf(ctx), "admin");
   context.withRequestContext(ctx, () => context.noteRequestCaller({ isAdmin: true, apiScope: "write" }));
@@ -289,8 +290,8 @@ test("the test endpoint exists only in the browser specs' build", () => {
 const report = await import("../modules/platform/error-report");
 type Frame = import("../modules/platform/error-report").StackFrame;
 const compiled = (fn: string, file: string, line = 1, column = 4711): Frame => ({ fn, file, line, column, mapped: false });
-const baseGroup = {
-  kind: "request" as "request" | "worker" | "job",
+const baseGroup: Parameters<typeof details.errorSignature>[0] = {
+  kind: "request",
   route: "POST /api/command",
   action: "row.update",
   name: "TypeError",
@@ -390,7 +391,7 @@ test("the public report: no request ids, instance or host names, roles, address 
     inRange: 3,
     firstSeen: Date.UTC(2026, 10, 20, 8, 15),
     lastSeen: Date.UTC(2026, 10, 25, 17, 40),
-    buckets: [] as [number, number][],
+    buckets: [],
     frames: [{ fn: "loadPage", file: "modules/api/api.ts", line: 12, column: 3, mapped: true }, compiled("Zt", ".next/server/chunks/ssr/[root-of-the-server]__0a1b2c._.js")],
     occurrences: [
       { at: Date.UTC(2026, 10, 25, 17, 40), requestId: "Req123abc456", status: 500, method: "POST", node: "flowplan-node-7", version: "0.12.1", role: "admin" as const, message: "" },

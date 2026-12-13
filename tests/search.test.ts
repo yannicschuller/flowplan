@@ -4,6 +4,7 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Identity } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-search-"));
 const { one, run, id } = await import("../modules/platform/db");
 const { createWorkspace } = await import("../modules/workspaces/seed");
@@ -11,7 +12,7 @@ const { command, bootstrap, database } = await import("../modules/api/api");
 const { searchWorkspace, processSearchIndex, htmlText, MARK_START, MARK_END } =
   await import("../modules/search/search-index");
 
-async function account(name: string) {
+async function account(name: string): Promise<Identity> {
   const uid = id();
   await run(
     "INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)",
@@ -28,15 +29,15 @@ async function account(name: string) {
     isAdmin: false,
     disabled: 0,
     created_at: "",
-  } as Identity;
+  };
 }
 const owner = await account("search-owner"),
   member = await account("search-member");
 const wid = await createWorkspace(owner.id, "Suche");
 await run("INSERT INTO members VALUES(?,?,?)", wid, member.id, "editor");
 const team = (await bootstrap(owner, wid)).spaces[0];
-const act = async (input: Record<string, unknown>, as = owner) =>
-  (await command(as, input)) as { id: string };
+const act = async <Input extends { action: string }>(input: Input, as = owner) =>
+  createdResult(await command(as, input));
 const privateSpace = (await act({
   action: "space.create",
   workspaceId: wid,

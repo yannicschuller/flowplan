@@ -4,10 +4,11 @@
 // backups; space owners can push their space into a Git repository; the
 // instance-wide Git export (EXPORT_GIT_*) is deprecated.
 import { displayDateTime } from "@/modules/shared/display-date";
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { FileText, MagnifyingGlass } from "@phosphor-icons/react";
 import { serverMessage } from "@/modules/i18n/server-message";
 import { LOCALE_TAG } from "@/modules/i18n/locale-tag";
+import { actionMessage } from "./action-error";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { api } from "@/modules/ui/ui/ui";
 import { SettingGroup, SettingRow } from "@/modules/settings-kit/ui/settings-ui";
@@ -66,7 +67,7 @@ export function MarkdownExportSettings({
 }: {
   status: MarkdownExportStatus;
   spaceGit: SpaceGitOverview;
-  onChange: () => void;
+  onChange: () => void | Promise<void>;
   onError: (message: string) => void;
 }) {
   const t = useT();
@@ -76,11 +77,22 @@ export function MarkdownExportSettings({
   const [chosen, setChosen] = useState<string[]>(existing(status.pages));
   const [query, setQuery] = useState("");
   const [busy, setBusy] = useState(false);
-  useEffect(() => setChosen(existing(status.pages)), [status.pages]);
-  const open = () =>
-    api<{ pages: Choice[] }>("/api/admin/export-pages")
-      .then((r) => setChoices(r.pages))
-      .catch((e) => onError((e as Error).message));
+  const pending = useRef(false);
+  const open = async () => {
+    if (pending.current) return;
+    pending.current = true;
+    setBusy(true);
+    try {
+      const result = await api<{ pages: Choice[] }>("/api/admin/export-pages");
+      setChosen(existing(status.pages));
+      setChoices(result.pages);
+    } catch (cause) {
+      onError(actionMessage(cause));
+    } finally {
+      pending.current = false;
+      setBusy(false);
+    }
+  };
   const shown = useMemo(() => {
     const needle = query.trim().toLocaleLowerCase(LOCALE_TAG);
     return (choices || []).filter((c) => !needle || `${c.title} ${c.workspace} ${c.parent}`.toLocaleLowerCase(LOCALE_TAG).includes(needle)).slice(0, 200);
@@ -104,7 +116,7 @@ export function MarkdownExportSettings({
         actions={
           !choices &&
           status.pages.length > 0 && (
-            <button type="button" className="button" onClick={() => void open()}>
+            <button type="button" className="button" onClick={open} disabled={busy}>
               {t("Auswahl ändern", "Change selection")}
             </button>
           )
@@ -116,7 +128,7 @@ export function MarkdownExportSettings({
               const last = status.runs.find((r) => r.pageId === p.id);
               return (
                 <li key={p.id} className="setting-row">
-                  <div className="setting-text [display:grid] min-w-[0]">
+                  <div className="setting-text display-grid min-w-[0]">
                     <span className="setting-label">{p.title ?? t("(gelöscht)", "(deleted)")}</span>
                     {last && <small>{`${when(last.at)}: ${last.error ? serverMessage(last.error) : `${last.name} (${size(last.bytes)})`}`}</small>}
                   </div>
@@ -143,7 +155,7 @@ export function MarkdownExportSettings({
                 icon={<FileText size={18} />}
                 title={t("Keine Seiten gewählt", "No pages chosen")}
                 action={
-                  <button type="button" className="button" onClick={() => void open()}>
+                  <button type="button" className="button" onClick={open} disabled={busy}>
                     {t("Seiten wählen", "Choose pages")}
                   </button>
                 }
@@ -158,14 +170,17 @@ export function MarkdownExportSettings({
             className="setting-row wide markdown-export-picker"
             onSubmit={async (e) => {
               e.preventDefault();
+              if (pending.current) return;
+              pending.current = true;
               setBusy(true);
               try {
                 await api("/api/admin/markdown-export", { pageIds: chosen });
+                await onChange();
                 setChoices(null);
-                onChange();
               } catch (error) {
-                onError((error as Error).message);
+                onError(actionMessage(error));
               } finally {
+                pending.current = false;
                 setBusy(false);
               }
             }}
@@ -174,10 +189,10 @@ export function MarkdownExportSettings({
               <MagnifyingGlass size={16} aria-hidden />
               <input type="search" placeholder={t("Seite suchen …", "Search page …")} aria-label={t("Seite suchen", "Search page")} value={query} onChange={(e) => setQuery(e.target.value)} />
             </span>
-            <div className="markdown-export-choices [display:grid] gap-fixed-6 max-h-fixed-320 overflow-auto p-fixed-8">
+            <div className="markdown-export-choices display-grid gap-fixed-6 max-h-fixed-320 overflow-auto p-fixed-8">
               {shown.map((c) => (
                 <label key={c.id} className="checkbox-label">
-                  <input type="checkbox" checked={chosen.includes(c.id)} onChange={(e) => setChosen((list) => (e.target.checked ? [...list, c.id] : list.filter((x) => x !== c.id)))} />
+                  <input type="checkbox" disabled={busy} checked={chosen.includes(c.id)} onChange={(e) => setChosen((list) => (e.target.checked ? [...list, c.id] : list.filter((x) => x !== c.id)))} />
                   <span>
                     {c.title || t("Ohne Titel", "Untitled")}
                     <small>
@@ -190,7 +205,7 @@ export function MarkdownExportSettings({
             </div>
             <div className="modal-actions">
               {chosen.length > 50 && <small className="error">{t("Höchstens 50 Seiten.", "At most 50 pages.")}</small>}
-              <button type="button" className="button" onClick={() => setChoices(null)}>
+              <button type="button" className="button" onClick={() => setChoices(null)} disabled={busy}>
                 {t("Abbrechen", "Cancel")}
               </button>
               <button className="button primary" disabled={busy || chosen.length > 50}>

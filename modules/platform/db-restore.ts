@@ -8,18 +8,19 @@
 // every table is emptied and filled from the file – foreign keys and
 // triggers set aside meanwhile, identity sequences moved on. The search
 // index is rebuilt afterwards.
-import { DatabaseSync } from "node:sqlite";
+import { DatabaseSync, type SQLOutputValue } from "node:sqlite";
+import { z } from "zod";
 import { existsSync, renameSync, rmSync } from "node:fs";
 import { resolve } from "node:path";
 import { SCHEMA_VERSION, all, lockFor, migrateFile, one, run, sql, transaction, untimed } from "./db";
-import { db } from "./db-driver";
+import { db, type Param } from "./db-driver";
+import { errorMessage } from "./error-message";
 import { dumpDatabase, requireTool, restoreDump } from "@/modules/platform/pg-backup";
 import { applyPendingRestore } from "@/modules/platform/instance-restore-apply";
 import { pgSchemaJson } from "./db-driver/pg-schema-file";
 import { ensurePostgresSchema } from "./db-driver/pg-schema";
 import { foreignKeySql, quoteIdent } from "./db-driver/pg-ddl.mjs";
 
-type Param = string | number | null | Uint8Array;
 const ROWS_PER_INSERT = 200;
 
 const SQLITE_FILES = ["", "-wal", "-shm"];
@@ -36,7 +37,7 @@ export async function restorePendingIntoPostgres(load: (path: string) => Promise
       await requireTool("pg_dump");
       await requireTool("psql");
     } catch (error) {
-      console.error("Wiederherstellung wartet:", (error as Error).message);
+      console.error("Wiederherstellung wartet:", errorMessage(error));
       return null;
     }
   const previous = applyPendingRestore(dir);
@@ -103,7 +104,7 @@ export async function snapshotDatabase(path: string) {
         // whatever the size of the table (bounded memory), in key order.
         await db.exec(`DECLARE fp_snapshot NO SCROLL CURSOR FOR SELECT ${cols.map(quoteIdent).join(",")} FROM ${quoteIdent(t.name)} ORDER BY ${key.map(quoteIdent).join(",")}`);
         for (;;) {
-          const rows = await all(`FETCH ${BATCH} FROM fp_snapshot`);
+          const rows = await all<Record<string, Param>>(`FETCH ${BATCH} FROM fp_snapshot`);
           if (!rows.length) break;
           file.exec("BEGIN");
           for (const row of rows) insert.run(...cols.map((c) => value(row[c])));
@@ -119,7 +120,7 @@ export async function snapshotDatabase(path: string) {
     file.close();
   }
 }
-const value = (v: unknown) => (v === undefined ? null : Buffer.isBuffer(v) ? new Uint8Array(v) : (v as string | number | null | Uint8Array));
+const value = (v: Param | undefined) => (v === undefined ? null : Buffer.isBuffer(v) ? new Uint8Array(v) : v);
 
 // A dump's rows into the instance's schema, made anew from this version's
 // schema in the same transaction (modules/platform/pg-backup.ts restoreDump: nothing
@@ -135,7 +136,7 @@ export async function restorePgDump(path: string, previous: string) {
   try {
     await restoreDump(path, { newestVersion: SCHEMA_VERSION });
   } catch (error) {
-    console.error("Wiederherstellung fehlgeschlagen, der vorherige Stand wird zurückgeholt:", (error as Error)?.message);
+    console.error("Wiederherstellung fehlgeschlagen, der vorherige Stand wird zurückgeholt:", errorMessage(error));
     await restoreDump(before, { newestVersion: Number.MAX_SAFE_INTEGER, strict: false });
     await afterDumpRestore();
     throw error;
@@ -145,6 +146,14 @@ export async function restorePgDump(path: string, previous: string) {
 async function afterDumpRestore() {
   await ensurePostgresSchema(db, pgSchemaJson());
   await run("DELETE FROM search_state");
+}
+
+function restoreParam(value: SQLOutputValue): Param {
+  if (!isSqliteParam(value)) throw new RangeError("Unexpected bigint from SQLite in default number mode");
+  return value;
+}
+function isSqliteParam(value: SQLOutputValue): value is Exclude<SQLOutputValue, bigint> {
+  return z.util.getParsedType(value) !== "bigint";
 }
 
 export async function loadSqliteFile(path: string) {
@@ -167,18 +176,18 @@ export async function loadSqliteFile(path: string) {
       for (const name of names) await run(`ALTER TABLE ${name} DISABLE TRIGGER USER`);
       await run(`TRUNCATE ${names.join(",")}`);
       for (const t of tables) {
-        const have = new Set((file.prepare(`PRAGMA table_info("${t.name}")`).all() as { name: string }[]).map((c) => c.name)); // sqlite-only
+        const have = new Set(file.prepare(`PRAGMA table_info("${t.name}")`).all().map((c) => c.name)); // sqlite-only
         const cols = t.columns.filter((c) => have.has(c.name));
         if (!cols.length) continue;
         // Row by row from the file, a few hundred per INSERT: memory stays
         // bounded however large the backup is.
-        const insert = (part: Record<string, Param>[]) =>
+        const insert = (part: Record<string, SQLOutputValue>[]) =>
           run(
             `INSERT INTO ${quoteIdent(t.name)}(${cols.map((c) => quoteIdent(c.name)).join(",")}) OVERRIDING SYSTEM VALUE VALUES ${part.map(() => `(${cols.map(() => "?").join(",")})`).join(",")}`,
-            ...part.flatMap((row) => cols.map((c) => row[c.name] ?? null)),
+            ...part.flatMap((row) => cols.map((c) => restoreParam(row[c.name] ?? null))),
           );
-        let part: Record<string, Param>[] = [];
-        for (const row of file.prepare(`SELECT ${cols.map((c) => `"${c.name}"`).join(",")} FROM "${t.name}"`).iterate() as Iterable<Record<string, Param>>) {
+        let part: Record<string, SQLOutputValue>[] = [];
+        for (const row of file.prepare(`SELECT ${cols.map((c) => `"${c.name}"`).join(",")} FROM "${t.name}"`).iterate()) {
           part.push(row);
           if (part.length === ROWS_PER_INSERT) {
             await insert(part);

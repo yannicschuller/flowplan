@@ -9,6 +9,8 @@
 // server for everyone – the same cards at the instance's level. Its
 // "Assistent öffnen" asks the feature assistant's questions for the
 // instance (#838, modules/feature-modules/ui/feature-assistant.tsx).
+import { z } from "zod";
+import { adminRequestError } from "../admin-directory";
 import dynamic from "@/modules/ui/ui/lazy-view";
 import { useRef, useState } from "react";
 import { hiddenModulesOf, type FeatureModule } from "@/modules/instance/feature-modules";
@@ -20,10 +22,10 @@ import { useUserSettings } from "../user-context";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { confirmDanger } from "@/modules/ui/ui/confirm-dialog";
 import { SettingGroup, SettingRow } from "@/modules/settings-kit/ui/settings-ui";
-import { SaveState, useSaveState } from "@/modules/ui/ui/form-primitives";
+import { SaveState } from "@/modules/ui/ui/form-primitives";
 import { useAdmin } from "../admin-context";
 import { FeatureCards, blockLabel, useFeatureCounts } from "@/modules/feature-modules/ui/feature-cards";
-import { useInstanceSettings } from "./parts";
+import { useAdminAction, useAdminSave, useInstanceSettings } from "./parts";
 
 // The feature assistant (#838) loads when it is opened.
 const FeatureAssistantDialog = dynamic(() => import("@/modules/feature-modules/ui/feature-assistant").then((m) => m.FeatureAssistantDialog), { ssr: false });
@@ -33,23 +35,29 @@ const FeatureAssistantDialog = dynamic(() => import("@/modules/feature-modules/u
 function useModulesSetting(field: "modulesDefault" | "modulesOff", after: (next: FeatureModule[]) => void) {
   const { settings, save } = useInstanceSettings();
   const [local, setLocal] = useState<FeatureModule[] | null>(null);
-  const [status, run] = useSaveState();
+  const [status, run] = useAdminSave();
   const queue = useRef<Promise<unknown>>(Promise.resolve());
+  const confirmed = useRef<FeatureModule[] | null>(null);
   const list = local ?? hiddenModulesOf(settings?.[field]);
   const change = (next: FeatureModule[]) => {
-    const before = list;
     setLocal(next);
-    void run(async () => {
-      const done = queue.current.then(() => save({ [field]: next }));
-      queue.current = done.catch(() => undefined);
-      try {
-        await done;
+    const previousSave = queue.current;
+    const persist = async () => {
+      await previousSave;
+      return run(async () => {
+        try {
+          await save({ [field]: next });
+        } catch (error) {
+          const previous = confirmed.current;
+          setLocal((current) => current === next ? previous : current);
+          throw error;
+        }
+        confirmed.current = next;
         after(next);
-      } catch (e) {
-        setLocal(before);
-        throw e;
-      }
-    });
+      });
+    };
+    queue.current = persist();
+    return queue.current;
   };
   return { settings, list, change, status };
 }
@@ -75,7 +83,7 @@ function offForEveryone(t: (de: string, en: string) => string, module: FeatureMo
 // Switching off always asks first.
 export function InstanceModulesOff({ onAssistantApplied }: { onAssistantApplied?: () => void } = {}) {
   const t = useT();
-  const { mutate, load } = useAdmin();
+  const { mutate, load, onError } = useAdmin();
   const { boot } = useUserSettings();
   const own = useFeatureModules();
   // The feature assistant for the instance (#838).
@@ -100,7 +108,7 @@ export function InstanceModulesOff({ onAssistantApplied }: { onAssistantApplied?
           "Questions about what this instance is for and who uses it – then a proposal: switch off for everyone or hide for new accounts only, with matching protective settings. Nothing changes until you apply it.",
         )}
       >
-        <button type="button" className="button compact" onClick={() => setAssistant(true)}>
+        <button type="button" className="button compact" disabled={status.state === "saving"} onClick={() => setAssistant(true)}>
           <Sparkle size={14} aria-hidden /> {t("Assistent öffnen", "Open assistant")}
         </button>
       </SettingRow>
@@ -112,7 +120,7 @@ export function InstanceModulesOff({ onAssistantApplied }: { onAssistantApplied?
           ai={aiUsable(boot.ai, "assistant") && !own.effective.includes("ai")}
           onClose={() => setAssistant(false)}
           onApplied={() => {
-            void load();
+            load().catch((error) => onError(adminRequestError(error, t)));
             onAssistantApplied?.();
           }}
         />
@@ -126,26 +134,23 @@ export function InstanceModulesOff({ onAssistantApplied }: { onAssistantApplied?
   );
 }
 
+const bulkChange = z.object({ changed: z.number() });
+const appliedModules = bulkChange.extend({ standard: z.unknown() });
+
 // Chat (#951) is off in a workspace until its owners switch it on: here
 // for new workspaces from the start, or now in all of them.
 function ChatDefault() {
   const t = useT();
   const { mutate, onError } = useAdmin();
   const { settings, save } = useInstanceSettings();
-  const [status, run] = useSaveState();
+  const [status, run] = useAdminSave();
   const [done, setDone] = useState<number | null>(null);
-  const [busy, setBusy] = useState(false);
-  const allOn = async () => {
-    if (!(await confirmDanger(t("Chat in allen Arbeitsbereichen einschalten? Die Eigentümer können ihn danach wieder ausschalten.", "Switch chat on in all workspaces? Owners can switch it off again afterwards."), t("Einschalten", "Switch on")))) return;
-    setBusy(true);
-    try {
-      setDone(((await mutate({ action: "admin.chatOnAll" })) as { changed: number }).changed);
-    } catch (e) {
-      onError?.((e as Error).message);
-    } finally {
-      setBusy(false);
-    }
-  };
+  const [busy, runBulk] = useAdminAction(onError);
+  const allOn = () =>
+    runBulk(async () => {
+      if (!(await confirmDanger(t("Chat in allen Arbeitsbereichen einschalten? Die Eigentümer können ihn danach wieder ausschalten.", "Switch chat on in all workspaces? Owners can switch it off again afterwards."), t("Einschalten", "Switch on")))) return;
+      setDone(bulkChange.parse(await mutate({ action: "admin.chatOnAll" })).changed);
+    });
   return (
     <>
       <SettingRow
@@ -156,16 +161,16 @@ function ChatDefault() {
         <input
           type="checkbox"
           aria-label={t("Chat in neuen Arbeitsbereichen", "Chat in new workspaces")}
-          checked={!!(settings as { chatDefault?: boolean } | null)?.chatDefault}
-          disabled={!settings}
-          onChange={(e) => void run(() => save({ chatDefault: e.target.checked }))}
+          checked={!!settings?.chatDefault}
+          disabled={!settings || status.state === "saving"}
+          onChange={(e) => run(() => save({ chatDefault: e.target.checked }))}
         />
       </SettingRow>
       <SettingRow
         label={t("Chat überall einschalten", "Switch chat on everywhere")}
         description={done === null ? t("In allen bestehenden Arbeitsbereichen.", "In all existing workspaces.") : t(`Eingeschaltet in ${done} Arbeitsbereichen.`, `Switched on in ${done} workspaces.`)}
       >
-        <button type="button" className="button compact" disabled={busy} onClick={() => void allOn()}>
+        <button type="button" className="button compact" disabled={busy} onClick={allOn}>
           {t("Jetzt einschalten", "Switch on now")}
         </button>
       </SettingRow>
@@ -177,36 +182,30 @@ export function InstanceModules() {
   const t = useT();
   const { mutate, onError } = useAdmin();
   const [applied, setApplied] = useState<number | null>(null);
-  const [busy, setBusy] = useState(false);
+  const [busy, runBulk] = useAdminAction(onError);
   // An administrator without a choice of their own sees it at once.
   const { settings, list: hidden, change: save, status } = useModulesSetting("modulesDefault", (next) => setFeatureModulesStandard(next));
   const change = (next: FeatureModule[]) => {
     setApplied(null);
-    save(next);
+    return save(next);
   };
-  const applyAll = async () => {
-    if (
-      !(await confirmDanger(
-        t(
-          "Allen bestehenden Konten diese Auswahl zuweisen? Eigene Auswahlen gehen verloren; alle folgen ab jetzt dem Standard der Instanz. Jede Person kann danach wieder selbst wählen.",
-          "Apply this choice to all existing accounts? Their own choices are lost; everyone follows the instance default from now on. Everyone can choose for themselves again afterwards.",
-        ),
-        t("Zuweisen", "Apply"),
-      ))
-    )
-      return;
-    setBusy(true);
-    try {
-      const result = (await mutate({ action: "admin.modulesApplyAll" })) as { changed: number; standard: FeatureModule[] };
+  const applyAll = () =>
+    runBulk(async () => {
+      if (
+        !(await confirmDanger(
+          t(
+            "Allen bestehenden Konten diese Auswahl zuweisen? Eigene Auswahlen gehen verloren; alle folgen ab jetzt dem Standard der Instanz. Jede Person kann danach wieder selbst wählen.",
+            "Apply this choice to all existing accounts? Their own choices are lost; everyone follows the instance default from now on. Everyone can choose for themselves again afterwards.",
+          ),
+          t("Zuweisen", "Apply"),
+        ))
+      )
+        return;
+      const result = appliedModules.parse(await mutate({ action: "admin.modulesApplyAll" }));
       setApplied(result.changed);
       // The administrator's own choice went as well.
       setFeatureModulesStandard(hiddenModulesOf(result.standard), true);
-    } catch (e) {
-      onError?.((e as Error).message);
-    } finally {
-      setBusy(false);
-    }
-  };
+    });
   return (
     <SettingGroup
       id="modules-default"
@@ -216,7 +215,7 @@ export function InstanceModules() {
         "Which features new accounts see. Hidden only means: no entry in “New page”, the “/” menu, the sidebar and the quick search – existing pages stay visible and usable for everyone, permissions do not change. Everyone can change it under Settings → Features. Accounts from before this setting keep seeing everything.",
       )}
     >
-      <FeatureCards level="person" off={hidden} resolved={resolveLevels({ instanceOff: hiddenModulesOf(settings?.modulesOff), hidden })} onChange={change} disabled={!settings} />
+      <FeatureCards level="person" off={hidden} resolved={resolveLevels({ instanceOff: hiddenModulesOf(settings?.modulesOff), hidden })} onChange={change} disabled={!settings || busy} />
       <SettingRow
         label={t("Allen bestehenden Konten zuweisen", "Apply to all existing accounts")}
         description={
@@ -226,7 +225,7 @@ export function InstanceModules() {
         }
       >
         <SaveState status={status} />
-        <button type="button" className="button compact" disabled={busy || !settings} onClick={() => void applyAll()}>
+        <button type="button" className="button compact" disabled={busy || !settings || status.state === "saving"} onClick={applyAll}>
           {t("Allen zuweisen", "Apply to all")}
         </button>
       </SettingRow>

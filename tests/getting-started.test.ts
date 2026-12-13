@@ -1,3 +1,4 @@
+import { z } from "zod";
 // The checklist "Erste Schritte" after the introduction (modules/onboarding/getting-started.ts).
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -5,17 +6,22 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Identity } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-getting-started-"));
 const { run, id, one } = await import("../modules/platform/db");
 const { createWorkspace } = await import("../modules/workspaces/seed");
 const { command, bootstrap } = await import("../modules/api/api");
+function checkReply<S extends z.ZodType>(reply: Awaited<ReturnType<typeof command>>, schema: S): asserts reply is z.input<S> {
+  schema.parse(reply);
+}
+
 const { checklistView } = await import("../modules/settings-kit/getting-started-items");
 const { noteGettingStarted } = await import("../modules/onboarding/getting-started");
 
 async function person(name: string, extra: Partial<Identity> = {}): Promise<Identity> {
   const uid = id();
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${name}@example.test`);
-  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "", ...extra } as Identity;
+  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "", ...extra };
 }
 const items = (view: { items: { id: string; done: boolean }[] } | null | undefined) =>
   Object.fromEntries((view?.items || []).map((i) => [i.id, i.done]));
@@ -35,7 +41,8 @@ test("items tick from what happens, once; by hand both ways; hidden and shown ag
   const wid = await createWorkspace(ben.id, "Ben");
   const space = (await one<{ id: string }>("SELECT id FROM spaces WHERE workspace_id=?", wid))!.id;
   const started = await command(ben, { action: "gettingStarted.start", workspaceId: wid, goal: "projects", source: "notion" });
-  assert.deepEqual(items(started as never), { page: false, task: false, invite: false, app: false, search: false, import: false });
+  checkReply(started, z.object({ items: z.array(z.object({ id: z.string(), done: z.boolean() })) }));
+  assert.deepEqual(items(started), { page: false, task: false, invite: false, app: false, search: false, import: false });
   const boot = await bootstrap(ben, wid);
   assert.equal(boot.gettingStarted?.goal, "projects");
   assert.equal(boot.gettingStarted?.source, "notion");
@@ -46,11 +53,11 @@ test("items tick from what happens, once; by hand both ways; hidden and shown ag
   assert.equal(items((await bootstrap(ben, wid)).gettingStarted).page, false);
   await command(ben, { action: "page.create", workspaceId: wid, spaceId: space, title: "Erste Seite" });
   // A record in a database without anything to tick off is no task …
-  const notes = (await command(ben, { action: "page.create", workspaceId: wid, spaceId: space, title: "Notizen", kind: "database", databaseKind: "documents" })) as { id: string };
+  const notes = createdResult(await command(ben, { action: "page.create", workspaceId: wid, spaceId: space, title: "Notizen", kind: "database", databaseKind: "documents" }));
   await command(ben, { action: "row.create", workspaceId: wid, pageId: notes.id, cells: {} });
   assert.equal(items((await bootstrap(ben, wid)).gettingStarted).task, false);
   // … one in a task database is.
-  const todo = (await command(ben, { action: "page.create", workspaceId: wid, spaceId: space, title: "Aufgaben", kind: "database", databaseKind: "tasks" })) as { id: string };
+  const todo = createdResult(await command(ben, { action: "page.create", workspaceId: wid, spaceId: space, title: "Aufgaben", kind: "database", databaseKind: "tasks" }));
   await command(ben, { action: "row.create", workspaceId: wid, pageId: todo.id, cells: {} });
   await command(ben, { action: "member.invite", workspaceId: wid, email: "cleo@example.test", role: "editor" });
   let view = (await bootstrap(ben, wid)).gettingStarted;

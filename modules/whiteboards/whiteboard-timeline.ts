@@ -3,6 +3,7 @@
 // modules/whiteboards/whiteboard-diagram-model.ts); a timeline can instead show the records
 // of a database with date properties (reusing modules/database-model/database-timeline.ts).
 // Everything here is pure: layout, dragging, bound records and the SVG.
+import { isCellText } from "@/modules/database-model/empty-value";
 import { DAY, dateDay, dayKey, rowRange } from "@/modules/database-model/database-timeline";
 import { cellText } from "@/modules/shared/cell-text";
 import type { Field, Row } from "@/modules/shared/types";
@@ -182,7 +183,7 @@ export function changeBar(data: TimelineData, id: string, change: BarChange): Ti
         end = shift(end, change.days);
       } else if (change.operation === "resize-start") start = shift(start, Math.min(change.days, dateDay(end)! - dateDay(start)!));
       else end = shift(end, Math.max(change.days, dateDay(start)! - dateDay(end)!));
-      return { ...bar, start, end, ...(change.lane !== undefined && change.operation === "move" ? { lane: change.lane } : {}) };
+      return { ...bar, start, end, ...(change.lane !== undefined && change.operation === "move" && { lane: change.lane }) };
     }),
   };
 }
@@ -233,11 +234,11 @@ export function boundTimeline(source: TimelineSource, fields: Field[], rows: Row
 export function boundPatch(source: TimelineSource, bar: Pick<TimelineBar, "start" | "end">, row: Row) {
   const keep = (field: string, key: string) => {
     const previous = row.cells[field];
-    return key + (typeof previous === "string" && dateDay(previous) !== null ? previous.slice(10) : "");
+    return key + (isCellText(previous) && dateDay(previous) !== null ? previous.slice(10) : "");
   };
   return {
     [source.startField]: keep(source.startField, bar.start),
-    ...(source.endField && source.endField !== source.startField ? { [source.endField]: keep(source.endField, bar.end) } : {}),
+    ...(!!source.endField && source.endField !== source.startField && { [source.endField]: keep(source.endField, bar.end) }),
   };
 }
 

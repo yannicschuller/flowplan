@@ -3,44 +3,64 @@
 // viewer's model (#384, modules/viewers/drawing-model.ts). Only the shapes are used
 // here, so this file needs nothing of LibreDWG itself; the tests feed it
 // a database the same build produced.
-import { aciColor, emptyDrawing, mirroredOcs, mtextAnchor, plainMText, plainText, textAnchor, textUsesAlignmentPoint, type ColorRef, type Drawing, type DrawingEntity } from "./drawing-model";
+import {
+  aciColor, cadNumber as num, cadPoint as pt, emptyDrawing, isCadNumber, isCadText, mirroredOcs, mtextAnchor,
+  plainMText, plainText, textAnchor, textUsesAlignmentPoint, type CadPoint, type CadScalar, type ColorRef, type Drawing, type DrawingEntity,
+} from "./drawing-model";
 import { arcPoints, ellipsePoints, polylinePoints, splinePoints, type Pt } from "./drawing-geometry";
 
-type Raw = Record<string, unknown> & { type?: string };
+type DwgColor = { colorIndex?: CadScalar; color?: CadScalar };
+type DwgVertex = CadPoint & { bulge?: CadScalar; flag?: CadScalar };
+type DwgEdge = {
+  type?: CadScalar; start?: CadPoint; end?: CadPoint; center?: CadPoint; radius?: CadScalar;
+  isCCW?: boolean; startAngle?: CadScalar; endAngle?: CadScalar; lengthOfMinorAxis?: CadScalar;
+  degree?: CadScalar; controlPoints?: (CadPoint & { weight?: CadScalar })[]; knots?: CadScalar[]; fitDatum?: CadPoint[];
+};
+type DwgLabel = {
+  halign?: CadScalar; valign?: CadScalar; startPoint?: CadPoint; endPoint?: CadPoint;
+  alignmentPoint?: CadPoint; rotation?: CadScalar; textHeight?: CadScalar;
+};
+type DwgAttribute = DwgLabel & { text?: string };
+type Raw = DwgColor & DwgLabel & {
+  type?: string; layer?: string; isInPaperSpace?: boolean; isVisible?: boolean;
+  lineType?: CadScalar; lineTypeScale?: CadScalar; extrusionDirection?: CadPoint;
+  vertices?: DwgVertex[]; flag?: CadScalar; center?: CadPoint; radius?: CadScalar;
+  startAngle?: CadScalar; endAngle?: CadScalar; majorAxisEndPoint?: CadPoint; axisRatio?: CadScalar;
+  degree?: CadScalar; controlPoints?: CadPoint[]; knots?: CadScalar[]; weights?: number[]; fitPoints?: CadPoint[];
+  text?: string | DwgAttribute; flags?: CadScalar; direction?: CadPoint; insertionPoint?: CadPoint;
+  attachmentPoint?: CadScalar; lineSpacing?: CadScalar; name?: string; xScale?: CadScalar; yScale?: CadScalar;
+  columnCount?: CadScalar; rowCount?: CadScalar; columnSpacing?: CadScalar; rowSpacing?: CadScalar; attribs?: Raw[];
+  corner1?: CadPoint; corner2?: CadPoint; corner3?: CadPoint; corner4?: CadPoint; position?: CadPoint;
+  boundaryPaths?: { vertices?: DwgVertex[]; edges?: DwgEdge[]; boundaryPathTypeFlag?: number }[]; solidFill?: CadScalar;
+};
 type DwgDatabaseLike = {
-  header?: Record<string, unknown>;
+  header?: { INSUNITS?: CadScalar; LTSCALE?: CadScalar };
   entities?: Raw[];
   tables?: {
-    BLOCK_RECORD?: { entries?: { name?: string; basePoint?: unknown; entities?: Raw[] }[] };
+    BLOCK_RECORD?: { entries?: { name?: string; basePoint?: CadPoint; entities?: Raw[] }[] };
     LAYER?: { entries?: { name?: string; colorIndex?: number; color?: number; off?: boolean; frozen?: boolean; lineType?: string }[] };
     LTYPE?: { entries?: { name?: string; pattern?: { elementLength?: number }[] }[] };
   };
 };
 
-const num = (v: unknown, fallback = 0) => (typeof v === "number" && Number.isFinite(v) ? v : fallback);
-const pt = (v: unknown): Pt => {
-  const p = (v || {}) as { x?: unknown; y?: unknown };
-  return { x: num(p.x), y: num(p.y) };
-};
-
 // Index 256 BYLAYER, 0 BYBLOCK, 1–255 the palette. LibreDWG also fills
 // `color` for indexed colours (with white for layers), so it counts only
 // without a palette index.
-function colorOf(raw: { colorIndex?: unknown; color?: unknown } | Record<string, unknown>): ColorRef {
-  const index = typeof raw.colorIndex === "number" ? raw.colorIndex : 256;
-  const rgb = typeof raw.color === "number" ? raw.color : undefined;
+function colorOf(raw: DwgColor): ColorRef {
+  const index = isCadNumber(raw.colorIndex) ? raw.colorIndex : 256;
+  const rgb = isCadNumber(raw.color) ? raw.color : undefined;
   if (index === 0 || index === 256 || aciColor(Math.abs(index)) !== null) return { aci: index };
   return rgb !== undefined && rgb >= 0 ? { aci: 257, rgb } : { aci: 256 };
 }
 
 function hatchRings(raw: Raw): Pt[][] {
   const rings: Pt[][] = [];
-  for (const path of (raw.boundaryPaths as Raw[]) || []) {
+  for (const path of raw.boundaryPaths || []) {
     const ring: Pt[] = [];
     if (Array.isArray(path.vertices)) {
-      ring.push(...polylinePoints((path.vertices as Raw[]).map((v) => ({ ...pt(v), bulge: num(v.bulge) })), true));
+      ring.push(...polylinePoints(path.vertices.map((v) => ({ ...pt(v), bulge: num(v.bulge) })), true));
     } else
-      for (const edge of (path.edges as Raw[]) || []) {
+      for (const edge of path.edges || []) {
         const kind = num(edge.type);
         if (kind === 1) {
           if (!ring.length) ring.push(pt(edge.start));
@@ -57,9 +77,9 @@ function hatchRings(raw: Raw): Pt[][] {
           const ratio = num(edge.lengthOfMinorAxis, 1);
           ring.push(...(ccw ? ellipsePoints(pt(edge.center), pt(edge.end), ratio, start, end, true) : ellipsePoints(pt(edge.center), pt(edge.end), ratio, -start, -end, false)));
         } else if (kind === 4) {
-          const controls = ((edge.controlPoints as Raw[]) || []).map(pt);
-          const weights = ((edge.controlPoints as Raw[]) || []).map((c) => num(c.weight, 1));
-          ring.push(...splinePoints(num(edge.degree, 3), controls, ((edge.knots as number[]) || []).map((k) => num(k)), weights, ((edge.fitDatum as unknown[]) || []).map(pt)));
+          const controls = (edge.controlPoints || []).map(pt);
+          const weights = (edge.controlPoints || []).map((c) => num(c.weight, 1));
+          ring.push(...splinePoints(num(edge.degree, 3), controls, (edge.knots || []).map((k) => num(k)), weights, (edge.fitDatum || []).map(pt)));
         }
       }
     if (ring.length >= 3) rings.push(ring);
@@ -88,10 +108,10 @@ function convert(raw: Raw, skipped: Record<string, number>): DrawingEntity | Dra
   const base = {
     layer: String(raw.layer ?? "0"),
     color: colorOf(raw),
-    lineType: typeof raw.lineType === "string" && raw.lineType ? raw.lineType : undefined,
+    lineType: isCadText(raw.lineType) && raw.lineType ? raw.lineType : undefined,
     lineTypeScale: num(raw.lineTypeScale, 1) || 1,
   };
-  const mirror = mirroredOcs(raw.extrusionDirection as { z?: number });
+  const mirror = mirroredOcs(raw.extrusionDirection);
   const ocs = (p: Pt): Pt => (mirror ? { x: -p.x, y: p.y } : p);
   switch (raw.type) {
     case "LINE":
@@ -100,7 +120,7 @@ function convert(raw: Raw, skipped: Record<string, number>): DrawingEntity | Dra
     case "POLYLINE2D":
     case "POLYLINE3D": {
       const flat = raw.type !== "POLYLINE3D";
-      const vertices = ((raw.vertices as Raw[]) || [])
+      const vertices = (raw.vertices || [])
         .filter((v) => !(num(v.flag) & 16))
         .map((v) => ({ ...(flat ? ocs(pt(v)) : pt(v)), bulge: (mirror && flat ? -1 : 1) * num(v.bulge) }));
       if (vertices.length < 2) return null;
@@ -123,17 +143,19 @@ function convert(raw: Raw, skipped: Record<string, number>): DrawingEntity | Dra
         ...base,
         type: "spline",
         degree: num(raw.degree, 3),
-        controls: ((raw.controlPoints as unknown[]) || []).map(pt),
-        knots: ((raw.knots as number[]) || []).map((k) => num(k)),
-        weights: Array.isArray(raw.weights) && raw.weights.length ? (raw.weights as number[]) : undefined,
-        fit: ((raw.fitPoints as unknown[]) || []).map(pt),
+        controls: (raw.controlPoints || []).map(pt),
+        knots: (raw.knots || []).map((k) => num(k)),
+        weights: Array.isArray(raw.weights) && raw.weights.length ? raw.weights : undefined,
+        fit: (raw.fitPoints || []).map(pt),
         closed: !!(num(raw.flag) & 1),
       };
     case "TEXT":
       return textOf(base, raw, mirror);
-    case "ATTRIB":
+    case "ATTRIB": {
       if (num(raw.flags) & 1) return null;
-      return textOf(base, { ...((raw.text as Raw) || {}), text: ((raw.text as Raw) || {}).text }, mirror);
+      const label = raw.text && !isCadText(raw.text) ? raw.text : {};
+      return textOf(base, { ...label, text: label.text }, mirror);
+    }
     case "MTEXT": {
       const d = pt(raw.direction);
       const rotation = d.x || d.y ? Math.atan2(d.y, d.x) : num(raw.rotation);
@@ -164,7 +186,7 @@ function convert(raw: Raw, skipped: Record<string, number>): DrawingEntity | Dra
         rowSpacing: num(raw.rowSpacing),
       };
       // Attribute values, already where the reference shows them.
-      const attributes = ((raw.attribs as Raw[]) || []).map((a) => convert({ ...a, type: "ATTRIB" }, skipped)).filter(Boolean) as DrawingEntity[];
+      const attributes = (raw.attribs || []).map((a) => convert({ ...a, type: "ATTRIB" }, skipped)).filter((a): a is DrawingEntity => a !== null && !Array.isArray(a));
       return [insert, ...attributes];
     }
     case "DIMENSION":

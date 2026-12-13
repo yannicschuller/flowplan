@@ -12,8 +12,9 @@ test("alone in a document, a save waits for a pause in typing, at most 10 s (#51
   assert.match(source, /const SAVE_ALONE_MAX_MS = 10_000;/);
   assert.match(source, /if \(audienceOthers\(liveKey\)\) \{/);
   assert.match(source, /Math\.min\(SAVE_ALONE_PAUSE_MS, firstUnsaved\.current \+ SAVE_ALONE_MAX_MS - now\)/);
-  // The regular check does not send a waiting save early.
-  assert.match(source, /if \(!saveTimer\.current\) void sync\(\);/);
+  // The regular check only syncs when no save is waiting, and reports failures.
+  assert.match(source, /const interval = setInterval\(\(\) => \{\s*if \(!saveTimer\.current\) runAction\(sync\(\)\);\s*\},/);
+  assert.match(source, /const runAction = useCallback\(\(action: Promise<unknown>\) => \{\s*action\.catch\(actionFailed\);/);
 });
 
 test("a waiting save goes out when someone else joins (#515)", () => {

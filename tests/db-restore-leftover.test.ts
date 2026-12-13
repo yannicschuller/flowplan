@@ -33,7 +33,7 @@ function stage(dir: string, value: string) {
 const liveUser = (path: string) => {
   const f = new DatabaseSync(path, { readOnly: true });
   try {
-    return (f.prepare("SELECT name FROM users WHERE id=?").get(uid) as { name: string } | undefined)?.name;
+    return f.prepare("SELECT name FROM users WHERE id=?").get(uid)?.name;
   } finally {
     f.close();
   }

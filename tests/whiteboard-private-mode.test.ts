@@ -3,6 +3,7 @@
 // shared sync never carries them.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import type { WhiteboardItem } from "../modules/whiteboards/whiteboard-model";
 import * as Y from "yjs";
 import {
   installPrivateRouting,
@@ -22,14 +23,14 @@ function board() {
   const items = doc.getMap<Y.Map<unknown>>("items");
   installPrivateRouting(doc, items);
   const undo = new Y.UndoManager(items, { trackedOrigins: new Set([LOCAL]), captureTimeout: 0 });
-  const add = (props: Record<string, unknown>) => {
+  const add = (props: Pick<WhiteboardItem, "type" | "x" | "y" | "w" | "h" | "text">) => {
     const id = crypto.randomUUID();
     const map = new Y.Map<unknown>();
     for (const [k, v] of Object.entries(props)) map.set(k, v);
     doc.transact(() => items.set(id, map), LOCAL);
     return id;
   };
-  const set = (id: string, props: Record<string, unknown>) =>
+  const set = (id: string, props: Partial<WhiteboardItem>) =>
     doc.transact(() => {
       for (const [k, v] of Object.entries(props)) items.get(id)!.set(k, v);
     }, LOCAL);

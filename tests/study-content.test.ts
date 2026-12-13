@@ -3,7 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { deriveCards, htmlHasContent, splitCardHtml } from "../modules/study/study-content";
-import { studySettingsSchema } from "../modules/shared/study-schema";
+import { studySettingsSchema, type StudySettings } from "../modules/shared/study-schema";
 import type { Field } from "../modules/shared/types";
 
 test("splitCardHtml: above and below the first top-level rule", () => {
@@ -34,7 +34,7 @@ const fields: Field[] = [
   { id: "back", name: "Rückseite", type: "text" },
   { id: "hint", name: "Hinweis", type: "text" },
 ];
-const settings = (extra: Record<string, unknown> = {}) => studySettingsSchema.parse({ version: 1, front: { field: "title" }, back: { field: "back" }, ...extra });
+const settings = (extra: Partial<StudySettings> = {}) => studySettingsSchema.parse({ version: 1, front: { field: "title" }, back: { field: "back" }, ...extra });
 
 test("basic and reverse cards; no card without both sides", () => {
   const cards = deriveCards(settings({ reverse: true, hint: { field: "hint" } }), fields, { title: "hola", back: "hallo", hint: "" }, null);

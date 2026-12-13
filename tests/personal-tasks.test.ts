@@ -4,10 +4,12 @@
 // opened again, and tasks ticked off show below the journal day.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { z } from "zod";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Identity, Page } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-personal-tasks-"));
 const { id, run, one, all } = await import("../modules/platform/db");
@@ -25,7 +27,7 @@ enterContentLocale("de");
 async function account(name: string): Promise<Identity> {
   const uid = id();
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${name}@test.invalid`);
-  return { id: uid, name, email: `${name}@test.invalid`, groups: [], isAdmin: false, disabled: 0, created_at: "" } as Identity;
+  return { id: uid, name, email: `${name}@test.invalid`, groups: [], isAdmin: false, disabled: 0, created_at: "" };
 }
 const anna = await account("Anna"),
   ben = await account("Ben"),
@@ -37,15 +39,21 @@ await run("INSERT INTO members VALUES(?,?,?)", wid, reader.id, "viewer");
 await run("INSERT INTO members VALUES(?,?,?)", wid, guest.id, "editor");
 await run("INSERT INTO workspace_guests(workspace_id,user_id) VALUES(?,?)", wid, guest.id);
 const team = (await bootstrap(anna, wid)).spaces[0].id;
-const act = async (body: Record<string, unknown>, as = anna): Promise<any> => await command(as, body);
+const act = <Input extends { action: string }>(body: Input, as = anna) => command(as, body);
 const today = new Date().toISOString().slice(0, 10);
 const shift = (days: number) => {
   const d = new Date(`${today}T00:00:00Z`);
   d.setUTCDate(d.getUTCDate() + days);
   return d.toISOString().slice(0, 10);
 };
-const add = async (text: string, as = anna, extra: Record<string, unknown> = {}) =>
-  await act({ action: "task.add", workspaceId: wid, text, today, locale: "de", ...extra }, as);
+const addedTask = z.looseObject({
+  pageId: z.string(),
+  created: z.boolean(),
+  spaceCreated: z.boolean(),
+  task: z.looseObject({ assignee: z.string().nullable() }),
+});
+const add = async (text: string, as = anna, extra: { due?: string } = {}) =>
+  addedTask.parse(await act({ action: "task.add", workspaceId: wid, text, today, locale: "de", ...extra }, as));
 const pageOf = async (pid: string) => (await one<Page>("SELECT * FROM pages WHERE id=?", pid))!;
 const html = async (pid: string) => (await one<{ html: string }>("SELECT html FROM documents WHERE page_id=?", pid))!.html;
 
@@ -84,7 +92,7 @@ test("the first task makes a private page in a new private space, later ones reu
 });
 
 test("a private space that exists is used; a date picked wins over the text", async () => {
-  const own = (await act({ action: "space.create", workspaceId: wid, name: "Bens Ecke", private: true }, ben)).id as string;
+  const own = createdResult(await act({ action: "space.create", workspaceId: wid, name: "Bens Ecke", private: true }, ben)).id;
   const result = await add("Rechnung zahlen Freitag", ben, { due: shift(3) });
   assert.equal(result.spaceCreated, false);
   assert.equal((await pageOf(result.pageId)).space_id, own);
@@ -124,7 +132,7 @@ test("readers and guests cannot add; a deleted page is made again", async () => 
 });
 
 // Tasks written into a team document by someone.
-const doc = (await act({ action: "page.create", workspaceId: wid, spaceId: team, title: "Projekt", kind: "document" })).id as string;
+const doc = createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: team, title: "Projekt", kind: "document" })).id;
 const write = async (who: Identity, body: string) => {
   const generation = String((await one<{ generation: string }>("SELECT generation FROM documents WHERE page_id=?", doc))!.generation);
   await run("UPDATE documents SET state=NULL,html='' WHERE page_id=?", doc);
@@ -133,30 +141,33 @@ const write = async (who: Identity, body: string) => {
 const item = (text: string, checked = false) => `<li data-type="taskItem" data-checked="${checked}"><p>${text}</p></li>`;
 const mention = (u: Identity) => `<span data-mention="${u.id}" class="mention">@${u.name}</span>`;
 
-test("tasks given by others are new until My tasks is opened; saving again keeps that", async () => {
+test("tasks given by others are new until My tasks is opened; saving again keeps that", async (t) => {
+  t.mock.timers.enable({ apis: ["Date"], now: Date.now() });
   await act({ action: "tasks.seen" }, ben);
+  t.mock.timers.tick(5);
   await write(anna, `<ul data-type="taskList">${item(`Angebot prüfen ${mention(ben)}`)}${item(`Eigenes ${mention(anna)}`)}</ul>`);
-  const boot = (await bootstrap(ben, wid)) as { newTasks?: number };
+  const boot = await bootstrap(ben, wid);
   assert.equal(boot.newTasks, 1);
   assert.deepEqual((await myTasks(ben, wid)).filter((t) => t.fresh).map((t) => t.text), ["Angebot prüfen @Ben"]);
   // Anna's task to herself is not new for her.
-  assert.equal(((await bootstrap(anna, wid)) as { newTasks?: number }).newTasks, 0);
+  assert.equal((await bootstrap(anna, wid)).newTasks, 0);
   // Opening My tasks: seen.
-  await new Promise((r) => setTimeout(r, 5));
+  t.mock.timers.tick(5);
   await act({ action: "tasks.seen" }, ben);
-  assert.equal(((await bootstrap(ben, wid)) as { newTasks?: number }).newTasks, 0);
+  t.mock.timers.tick(5);
+  assert.equal((await bootstrap(ben, wid)).newTasks, 0);
   // Saving the document again (even by someone else) does not make it new again.
   await write(ben, `<ul data-type="taskList">${item(`Angebot prüfen ${mention(ben)}`)}${item(`Eigenes ${mention(anna)}`)}</ul><p>mehr</p>`);
   await write(anna, `<ul data-type="taskList">${item(`Angebot prüfen ${mention(ben)}`)}${item(`Eigenes ${mention(anna)}`)}</ul><p>noch mehr</p>`);
-  assert.equal(((await bootstrap(ben, wid)) as { newTasks?: number }).newTasks, 0);
+  assert.equal((await bootstrap(ben, wid)).newTasks, 0);
   // A task Ben writes for himself is never new; a new one from Anna is.
   await write(ben, `<ul data-type="taskList">${item(`Angebot prüfen ${mention(ben)}`)}${item(`Selbst ${mention(ben)}`)}</ul>`);
-  assert.equal(((await bootstrap(ben, wid)) as { newTasks?: number }).newTasks, 0);
+  assert.equal((await bootstrap(ben, wid)).newTasks, 0);
   await write(anna, `<ul data-type="taskList">${item(`Angebot prüfen ${mention(ben)}`)}${item(`Selbst ${mention(ben)}`)}${item(`Neu dazu ${mention(ben)}`)}</ul>`);
-  assert.equal(((await bootstrap(ben, wid)) as { newTasks?: number }).newTasks, 1);
+  assert.equal((await bootstrap(ben, wid)).newTasks, 1);
   // Done tasks are not counted.
   await write(anna, `<ul data-type="taskList">${item(`Angebot prüfen ${mention(ben)}`)}${item(`Selbst ${mention(ben)}`)}${item(`Neu dazu ${mention(ben)}`, true)}</ul>`);
-  assert.equal(((await bootstrap(ben, wid)) as { newTasks?: number }).newTasks, 0);
+  assert.equal((await bootstrap(ben, wid)).newTasks, 0);
 });
 
 test("tasks ticked off show below the journal day, the own page's included; untick takes them out", async () => {
@@ -190,7 +201,7 @@ test("tasks ticked off show below the journal day, the own page's included; unti
 test("a private space shown as a library is not used for the own page: it would open as a book", async () => {
   const ben2 = await account("Bena");
   await run("INSERT INTO members VALUES(?,?,?)", wid, ben2.id, "editor");
-  const shelf = (await act({ action: "space.create", workspaceId: wid, name: "Notizen", private: true }, ben2)).id as string;
+  const shelf = createdResult(await act({ action: "space.create", workspaceId: wid, name: "Notizen", private: true }, ben2)).id;
   await act({ action: "space.update", spaceId: shelf, name: "Notizen", private: true, library: true }, ben2);
   const first = await add("Bücher sortieren", ben2);
   assert.equal(first.created, true);

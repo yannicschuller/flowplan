@@ -42,6 +42,7 @@ import { currentTx } from "./db-driver/context";
 import type { AuditEntry } from "./db";
 import { registeredJobWorker, type JobWorkerOptions, type WorkerJobName } from "./job-worker-registry";
 import { measureNative } from "./native-memory";
+import { errorMessage } from "./error-message";
 
 const IDLE_MS = 60_000;
 export const QUEUE_PER_WORKER = 16;
@@ -66,68 +67,70 @@ export function workerCount(env: Record<string, string | undefined> = process.en
 export type SerializedError =
   // `upstream`: a failing third-party service (#514, modules/auth/auth.ts).
   | { kind: "http"; status: number; message: string; upstream?: UpstreamMark }
-  | { kind: "zod"; issues: unknown[] }
+  | { kind: "zod"; issues: z.core.$ZodIssue[] }
   | { kind: "error"; message: string; stack?: string }
   // The job tried to write (SQLite's read-only connection, PostgreSQL's
   // read-only transaction): it runs again on the request thread.
   | { kind: "write"; message: string };
 const READ_ONLY_WRITE = /attempt to write a readonly database|read-only transaction/i;
-export function serializeError(error: unknown): SerializedError {
-  if (error instanceof Error && (READ_ONLY_WRITE.test(error.message) || (error as { code?: string }).code === "25006")) return { kind: "write", message: error.message };
-  if (error instanceof HttpError) return { kind: "http", status: error.status, message: error.message, ...(error.upstream ? { upstream: error.upstream } : {}) };
-  if (error instanceof z.ZodError) return { kind: "zod", issues: JSON.parse(JSON.stringify(error.issues)) };
-  const e = error instanceof Error ? error : new Error(String(error));
+export function serializeError(cause: unknown): SerializedError {
+  if (cause instanceof Error && (READ_ONLY_WRITE.test(cause.message) || ("code" in cause && cause.code === "25006"))) return { kind: "write", message: cause.message };
+  if (cause instanceof HttpError) return { kind: "http", status: cause.status, message: cause.message, ...(!!cause.upstream && { upstream: cause.upstream }) };
+  if (cause instanceof z.ZodError) return { kind: "zod", issues: JSON.parse(JSON.stringify(cause.issues)) };
+  const e = cause instanceof Error ? cause : new Error(String(cause));
   return { kind: "error", message: e.message, stack: e.stack };
 }
 export function reviveError(error: SerializedError): Error {
   if (error.kind === "http") return new HttpError(error.status, error.message, error.upstream);
-  if (error.kind === "zod") return new z.ZodError(error.issues as z.core.$ZodIssue[]);
+  if (error.kind === "zod") return new z.ZodError(error.issues);
   const revived = new Error(error.message);
   if (error.kind === "error" && error.stack) revived.stack = error.stack;
   return revived;
 }
 // Buffers cross the thread as Uint8Arrays: back to Buffers (also in plain
 // objects, arrays and maps of the result).
-export function revive(value: unknown, depth = 0): unknown {
+type JobSuccess = { id: number; value: unknown; audits: AuditEntry[] };
+export function revive(value: JobSuccess["value"], depth = 0): JobSuccess["value"] {
   if (value instanceof Uint8Array) return Buffer.isBuffer(value) ? value : Buffer.from(value.buffer, value.byteOffset, value.byteLength);
-  if (depth > 6 || !value || typeof value !== "object") return value;
+  if (depth > 6 || !value) return value;
   if (Array.isArray(value)) {
     for (let i = 0; i < value.length; i++) value[i] = revive(value[i], depth + 1);
     return value;
   }
+  if (!z.util.isObject(value)) return value;
   if (value instanceof Map) {
     for (const [key, item] of value) value.set(key, revive(item, depth + 1));
     return value;
   }
   if (Object.getPrototypeOf(value) === Object.prototype)
-    for (const key of Object.keys(value)) (value as Record<string, unknown>)[key] = revive((value as Record<string, unknown>)[key], depth + 1);
+    for (const key of Object.keys(value)) value[key] = revive(value[key], depth + 1);
   return value;
 }
 // Large byte arrays that own their memory move instead of being copied.
-export function transferables(value: unknown, into: ArrayBuffer[] = [], depth = 0): ArrayBuffer[] {
+export function transferables(value: JobSuccess["value"], into: ArrayBuffer[] = [], depth = 0): ArrayBuffer[] {
   if (value instanceof Uint8Array) {
     if (value.byteLength >= 64 * 1024 && value.byteOffset === 0 && value.byteLength === value.buffer.byteLength && value.buffer instanceof ArrayBuffer && !into.includes(value.buffer))
       into.push(value.buffer);
     return into;
   }
-  if (depth > 6 || !value || typeof value !== "object") return into;
+  if (depth > 6 || !value || !(z.util.isObject(value) || Array.isArray(value))) return into;
   const items = Array.isArray(value) ? value : value instanceof Map ? [...value.values()] : Object.getPrototypeOf(value) === Object.prototype ? Object.values(value) : [];
   for (const item of items) transferables(item, into, depth + 1);
   return into;
 }
 
 export type JobMessage = { id: number; name: WorkerJobName; args: unknown[]; locale: string };
-export type ResultMessage = { id: number; value: unknown; audits: AuditEntry[] } | { id: number; error: SerializedError } | { ready: true };
+export type ResultMessage = JobSuccess | { id: number; error: SerializedError } | { ready: true };
 
-type Job = {
+type Job<Result = unknown> = {
   id: number;
   name: WorkerJobName;
   args: unknown[];
   locale: string;
   timeoutMs: number;
-  resolve: (value: unknown) => void;
+  resolve(value: Result): void;
   reject: (error: Error) => void;
-  here: () => Promise<unknown>;
+  here: () => Promise<Result>;
   quiet?: boolean;
   // Whose job it is (#504): counted against MAX_PER_OWNER.
   owner?: string;
@@ -145,7 +148,7 @@ type Pool = {
   started: number;
   completed: number;
 };
-const holder = globalThis as { flowplanWorkerPool?: Pool };
+const holder: typeof globalThis & { flowplanWorkerPool?: Pool } = globalThis;
 const pool = (): Pool => (holder.flowplanWorkerPool ??= { slots: new Set(), queue: [], next: 1, broken: false, stopping: false, shutdownHooked: false, started: 0, completed: 0 });
 
 function spawn(p: Pool): Slot | null {
@@ -162,7 +165,7 @@ function spawn(p: Pool): Slot | null {
     // a new option needs a key in JobWorkerOptions and there.
     worker = startWorker(options);
   } catch (error) {
-    console.error("Worker threads unavailable, running jobs on the request thread:", (error as Error)?.message);
+    console.error("Worker threads unavailable, running jobs on the request thread:", errorMessage(error));
     p.broken = true;
     return null;
   }
@@ -187,7 +190,7 @@ function spawn(p: Pool): Slot | null {
       job.here().then(job.resolve, job.reject);
     } else if ("error" in message) job.reject(reviveError(message.error));
     else
-      void (async () => {
+      (async () => {
         const { writeAudits } = await import("./db");
         await writeAudits(message.audits);
         return revive(message.value);
@@ -202,7 +205,7 @@ function spawn(p: Pool): Slot | null {
     // A thread that fails before it could load (a build without its
     // chunk): no further threads, this job and the rest run here.
     if (!slot.ready) {
-      if (!p.broken) console.error("Worker thread failed to start, running jobs on the request thread:", (error as Error)?.message);
+      if (!p.broken) console.error("Worker thread failed to start, running jobs on the request thread:", errorMessage(error));
       p.broken = true;
       if (job) job.here().then(job.resolve, job.reject);
       for (const waiting of p.queue.splice(0)) waiting.here().then(waiting.resolve, waiting.reject);
@@ -241,7 +244,7 @@ function park(p: Pool, slot: Slot) {
   slot.idle = setTimeout(() => {
     if (slot.job) return;
     p.slots.delete(slot);
-    void slot.worker.terminate().catch(() => {});
+    slot.worker.terminate().catch(() => console.error("Failed to terminate idle worker"));
   }, IDLE_MS);
   slot.idle.unref?.();
 }
@@ -257,7 +260,7 @@ function start(p: Pool, slot: Slot, job: Job) {
     slot.job = null;
     p.slots.delete(slot);
     job.reject(new Error(TIMEOUT_MESSAGE));
-    void slot.worker.terminate().catch(() => {});
+    slot.worker.terminate().catch(() => console.error("Failed to terminate worker after timeout"));
     pump(p);
   }, job.timeoutMs);
   slot.timer.unref?.();
@@ -339,15 +342,15 @@ function poolJob<T>(
     }
   if (p.stopping) return options.ifFree ? here() : Promise.reject(new HttpError(503, STOPPING_MESSAGE));
   const limit = workerCount();
-  const job = (resolve: (value: T) => void, reject: (error: Error) => void): Job => ({
+  const job = (resolve: (value: T) => void, reject: (error: Error) => void): Job<T> => ({
     id: p.next++,
     name,
     args,
     locale: contentLocale(),
     timeoutMs: options.timeoutMs ?? DEFAULT_JOB_MS,
-    resolve: resolve as (value: unknown) => void,
+    resolve,
     reject,
-    here: here as () => Promise<unknown>,
+    here: here,
     quiet: options.ifFree,
     owner: options.owner,
   });
@@ -438,7 +441,7 @@ export async function stopWorkers(deadline = Date.now()) {
     [...p.slots].map(async (slot) => {
       p.slots.delete(slot);
       if (slot.idle) clearTimeout(slot.idle);
-      await slot.worker.terminate().catch(() => {});
+      await slot.worker.terminate().catch(() => console.error("Failed to terminate worker during shutdown"));
     }),
   );
 }
@@ -446,9 +449,12 @@ export async function stopWorkers(deadline = Date.now()) {
 function hookShutdown(p: Pool) {
   if (p.shutdownHooked) return;
   p.shutdownHooked = true;
-  void import("./cluster/runtime")
+  import("./cluster/runtime")
     .then(({ onShutdownTask, SHUTDOWN_PHASE }) => onShutdownTask("workers", SHUTDOWN_PHASE.work, (deadline) => stopWorkers(deadline)))
-    .catch(() => {});
+    .catch(() => {
+      p.shutdownHooked = false;
+      console.error("Failed to register worker shutdown task");
+    });
 }
 
 // The pool's state (tests, the system view).
@@ -468,20 +474,22 @@ export function workerPoolState() {
 // The V8 heaps of the worker threads (the server metrics, once a minute):
 // part of the process's RSS but not of process.memoryUsage().heapTotal.
 // Threads that do not answer within `timeoutMs` are left out.
+const heapReader = z.function();
 export async function workerHeaps(timeoutMs = 500): Promise<{ threads: number; used: number; total: number }> {
   const slots = [...pool().slots];
   const out = { threads: 0, used: 0, total: 0 };
   if (!slots.length) return out;
   const late = () =>
     new Promise<null>((resolve) => {
-      const timer = setTimeout(() => resolve(null), timeoutMs) as unknown as { unref?: () => void };
+      const timer: { unref?: () => void } = setTimeout(() => resolve(null), timeoutMs);
       timer.unref?.();
     });
-  const stats = await Promise.all(
-    slots.map((slot) => (typeof slot.worker.getHeapStatistics === "function" ? Promise.race([slot.worker.getHeapStatistics().catch(() => null), late()]) : null)),
+  const stats = await Promise.allSettled(
+    slots.map((slot) => (heapReader.safeParse(slot.worker.getHeapStatistics).success ? Promise.race([slot.worker.getHeapStatistics(), late()]) : Promise.resolve(null))),
   );
-  for (const s of stats) {
-    if (!s) continue;
+  for (const result of stats) {
+    if (result.status === "rejected" || !result.value) continue;
+    const s = result.value;
     out.threads++;
     out.used += s.used_heap_size;
     out.total += s.total_heap_size;

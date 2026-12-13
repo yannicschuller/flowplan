@@ -13,7 +13,7 @@ const shots = process.env.OFFLINE_SHOTS;
 test("offline on an open page: one indicator, no connection toast (#332)", async ({ page, context }, info) => {
   test.setTimeout(120_000);
   await page.request.post("/api/auth/demo", { headers: { origin: origin() } });
-  const command = async (data: Record<string, unknown>) => {
+  const command = async <Input extends { action: string }>(data: Input) => {
     const response = await page.request.post("/api/command", { headers: { origin: origin() }, data });
     expect(response.ok(), await response.text()).toBe(true);
     return response.json();
@@ -34,7 +34,7 @@ test("offline on an open page: one indicator, no connection toast (#332)", async
   // Every error toast or alert that shows up, for the assertion below.
   await page.addInitScript(() => {
     const seen: string[] = [];
-    (window as unknown as { __alerts: string[] }).__alerts = seen;
+    Object.assign(window, { __alerts: seen });
     new MutationObserver(() => {
       for (const el of document.querySelectorAll(".toast-error, .error-alert[role=alert]")) {
         const text = el.textContent || "";
@@ -42,7 +42,11 @@ test("offline on an open page: one indicator, no connection toast (#332)", async
       }
     }).observe(document, { subtree: true, childList: true, characterData: true });
   });
-  const alerts = () => page.evaluate(() => (window as unknown as { __alerts: string[] }).__alerts.filter((text) => /Keine Verbindung/.test(text)));
+  const alerts = () => page.evaluate(() => {
+    const w: Window & { __alerts?: string[] } = window;
+    if (w.__alerts === undefined) throw new Error("Missing __alerts");
+    return w.__alerts.filter((text) => /Keine Verbindung/.test(text));
+  });
   const editor = page.locator(".page-content .ProseMirror").first();
   const go = (id: string) => page.evaluate((id) => (location.hash = `page=${id}`), id);
   // Both pages opened once online: this tab keeps a copy of each.

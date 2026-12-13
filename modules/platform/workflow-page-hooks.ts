@@ -14,13 +14,13 @@ export type WorkflowPageHooks = {
   copyWorkflow: (source: string, target: string, workspaceId: string, userId: string) => Promise<void>;
 };
 
-const OWNERS: { [K in keyof WorkflowPageHooks]: string } = {
+const OWNERS = {
   pageTaggedEvent: "@/modules/workflows/hooks",
   pauseWorkflow: "@/modules/workflows/run-control",
   copyWorkflow: "@/modules/workflows/store",
-};
+} satisfies { [K in keyof WorkflowPageHooks]: string };
 
-const holder = globalThis as unknown as { flowplanWorkflowPageHooks?: Partial<WorkflowPageHooks> };
+const holder: typeof globalThis & { flowplanWorkflowPageHooks?: Partial<WorkflowPageHooks> } = globalThis;
 
 export function registerWorkflowPageHook<K extends keyof WorkflowPageHooks>(name: K, hook: WorkflowPageHooks[K]): void {
   (holder.flowplanWorkflowPageHooks ??= {})[name] = hook;
@@ -40,7 +40,7 @@ export class WorkflowPageHookNotRegisteredError extends Error {
 function registered<K extends keyof WorkflowPageHooks>(name: K): WorkflowPageHooks[K] {
   const hook = holder.flowplanWorkflowPageHooks?.[name];
   if (!hook) throw new WorkflowPageHookNotRegisteredError(name);
-  return hook as WorkflowPageHooks[K];
+  return hook;
 }
 
 export const pageTaggedEvent: WorkflowPageHooks["pageTaggedEvent"] = async (...args) => await registered("pageTaggedEvent")(...args);

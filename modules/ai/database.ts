@@ -11,6 +11,8 @@
 // them (aiMayRead / aiFilter – related records too). Guests, viewers and API
 // tokens never trigger writes. Automatic updates stop (and switch off) when
 // the person who switched them on loses access.
+import { errorMessage } from "@/modules/platform/error-message";
+import { isOneOf } from "@/modules/shared/is-one-of";
 import { assertFieldsWritable, hiddenFieldsFor, stripCells } from "@/modules/record-access/field-access";
 import { z } from "zod";
 import { HttpError } from "@/modules/platform/http-error";
@@ -26,7 +28,7 @@ import { registeredCommandRunner } from "@/modules/platform/command-runner";
 import { database } from "@/modules/databases/database-row";
 import { isGuest, requireMember, requirePage } from "@/modules/workspaces/permissions";
 import { hiddenRowIds, rowRoleResolver, assertRowAccess } from "@/modules/record-access/row-access";
-import type { Field, Identity, Page, User } from "@/modules/shared/types";
+import type { Field, Identity, Page, Row, User } from "@/modules/shared/types";
 import { aiFilter, aiMayRead, AI_BLOCKED_MESSAGE } from "./access";
 import { AI_REASON_TEXT, type AiReason } from "@/modules/shared/features";
 import { aiJson } from "./json";
@@ -52,6 +54,7 @@ import {
   renderAiPrompt,
   valueInstruction,
   valueSchema,
+  type AiCellValue,
   type DatabaseProposal,
   type PromptContext,
 } from "./database-fields";
@@ -75,6 +78,7 @@ export class AiCellError extends HttpError {
     super(status, message);
   }
 }
+const withStatus = z.object({ status: z.number() });
 const INSTANCE_REASONS: AiReason[] = ["off", "feature-off", "no-provider", "key-unreadable"];
 const jobs = aiCellJobsTable;
 const cellMeta = aiCellMetaTable;
@@ -96,7 +100,7 @@ async function checkCell(user: Identity, pageId: string, fieldId: string, rowId:
   try {
     page = await requirePage(user, pageId, true);
   } catch (e) {
-    throw new AiCellError((e as HttpError).status || 403, (e as Error).message, "access");
+    throw new AiCellError(withStatus.safeParse(e).data?.status || 403, errorMessage(e) || "Unknown error", "access");
   }
   if (page.kind !== "database") throw new AiCellError(400, "Keine Datenbank.", "access");
   if (user.apiScope) throw new AiCellError(403, AI_REASON_TEXT["api-token"][0], "access");
@@ -112,7 +116,7 @@ async function checkCell(user: Identity, pageId: string, fieldId: string, rowId:
   if (!field) throw new AiCellError(404, "Eigenschaft fehlt.", "access");
   if (mode !== "fill" && !field.ai) throw new AiCellError(400, "Das ist keine KI-Eigenschaft.", "access");
   if (mode === "auto" && (!field.ai?.auto || field.ai.autoBy !== user.id)) throw new AiCellError(409, "Automatische KI-Werte sind ausgeschaltet.", "row");
-  if (mode === "fill" && !(AI_FILL_TYPES as readonly string[]).includes(field.type))
+  if (mode === "fill" && !isOneOf(AI_FILL_TYPES, field.type))
     throw new AiCellError(400, "Diese Eigenschaft lässt sich nicht mit KI ausfüllen.", "access");
   const row = await one<{ id: string; cells: string; version: number; access: string; created_by: string | null; number: number | null; created_at: string; updated_at: string; updated_by: string | null }>(
     // Raw: the whole record row, which assertRowAccess() reads.
@@ -124,13 +128,13 @@ async function checkCell(user: Identity, pageId: string, fieldId: string, rowId:
   try {
     await assertRowAccess(user, page, row, true);
   } catch (e) {
-    throw new AiCellError((e as HttpError).status, (e as Error).message, "row");
+    throw new AiCellError(withStatus.safeParse(e).data?.status || 403, errorMessage(e) || "Unknown error", "row");
   }
   if (!(await aiMayRead(user, pageId, rowId))) throw new AiCellError(403, AI_BLOCKED_MESSAGE, "row");
   try {
     await assertFieldsWritable(user, page, allFields, [field.id]);
   } catch (e) {
-    throw new AiCellError((e as HttpError).status, (e as Error).message, "access");
+    throw new AiCellError(withStatus.safeParse(e).data?.status || 403, errorMessage(e) || "Unknown error", "access");
   }
   return { page, fields, field, row: { ...row, cells: stripCells(row.cells, hidden) }, resolved };
 }
@@ -165,17 +169,21 @@ async function saveMeta(rowId: string, fieldId: string, pageId: string, values: 
     });
 }
 
-export type AiCellResult = { status: "ok" | "unchanged" | "skipped" | "cleared"; value?: unknown };
+function readCells(json: string): Row["cells"] {
+  return JSON.parse(json);
+}
+
+export type AiCellResult = { status: "ok" | "unchanged" | "skipped" | "cleared"; value?: AiCellValue };
 
 // Computes one value and writes it like an edit of this person (row.update:
 // validation, version history, automations, webhooks).
 export async function runAiCell(user: Identity, pageId: string, fieldId: string, rowId: string, mode: AiCellMode, signal?: AbortSignal): Promise<AiCellResult> {
   const { page, fields, field, row, resolved } = await checkCell(user, pageId, fieldId, rowId, mode);
-  const cells = JSON.parse(row.cells) as Record<string, unknown>;
+  const cells = readCells(row.cells);
   if (mode === "fill" && !isEmptyCell(cells[field.id])) return { status: "skipped" };
   const context = promptContext(user, page, rowId);
   let system: string, content: string, hash: string;
-  let value: unknown;
+  let value: AiCellValue = null;
   if (mode === "fill") {
     // Only what every reader of the target property may read as well:
     // the value is written there (modules/ai/database-fields.ts).
@@ -190,7 +198,6 @@ export async function runAiCell(user: Identity, pageId: string, fieldId: string,
       return { status: "unchanged" };
     if (rendered.empty) {
       // Nothing to work with: an empty value instead of an invented one.
-      value = null;
       system = content = "";
     } else {
       system = SYSTEM(field, `Du berechnest den Wert der Eigenschaft „${field.name}“ für einen Eintrag der Datenbank „${page.title}“ nach diesem Auftrag.`);
@@ -213,12 +220,9 @@ export async function runAiCell(user: Identity, pageId: string, fieldId: string,
     return { status: "skipped" };
   }
   // The record as it is now (the answer may have taken a while).
-  const [fresh] = (await orm.select({ cells: rowsTable.cells, version: rowsTable.version }).from(rowsTable).where(and(eq(rowsTable.id, rowId), eq(rowsTable.page_id, pageId))).limit(1)) as {
-    cells: string;
-    version: number;
-  }[];
+  const [fresh] = await orm.select({ cells: rowsTable.cells, version: rowsTable.version }).from(rowsTable).where(and(eq(rowsTable.id, rowId), eq(rowsTable.page_id, pageId))).limit(1);
   if (!fresh) throw new AiCellError(404, "Datensatz fehlt.", "row");
-  const current = (JSON.parse(fresh.cells) as Record<string, unknown>)[field.id];
+  const current = readCells(fresh.cells)[field.id];
   if (mode === "fill" && !isEmptyCell(current)) return { status: "skipped" };
   const next = value === null ? emptyAiCell(field) : value;
   const changed = JSON.stringify(current ?? emptyAiCell(field)) !== JSON.stringify(next);
@@ -234,7 +238,7 @@ const queueInput = z.object({
   mode: z.enum(["compute", "fill"]),
 });
 // Queues values for many records; each is checked now and again when it runs.
-export async function queueAiCells(user: Identity, raw: unknown) {
+export async function queueAiCells(user: Identity, raw: Parameters<typeof queueInput.parse>[0]) {
   const b = queueInput.parse(raw);
   const page = await requirePage(user, b.pageId, true);
   if (page.kind !== "database") throw new HttpError(400, "Keine Datenbank.");
@@ -247,7 +251,7 @@ export async function queueAiCells(user: Identity, raw: unknown) {
   if (!field || (await hiddenFieldsFor(user, page, allFields)).has(field.id)) throw new HttpError(404, "Eigenschaft fehlt.");
   await assertFieldsWritable(user, page, allFields, [field.id]);
   if (b.mode === "compute" && !field.ai) throw new HttpError(400, "Das ist keine KI-Eigenschaft.");
-  if (b.mode === "fill" && !(AI_FILL_TYPES as readonly string[]).includes(field.type)) throw new HttpError(400, "Diese Eigenschaft lässt sich nicht mit KI ausfüllen.");
+  if (b.mode === "fill" && !isOneOf(AI_FILL_TYPES, field.type)) throw new HttpError(400, "Diese Eigenschaft lässt sich nicht mit KI ausfüllen.");
   const r = rowsTable;
   const columns = { id: r.id, cells: r.cells, access: r.access, created_by: r.created_by };
   const rows = b.rowIds
@@ -259,7 +263,7 @@ export async function queueAiCells(user: Identity, raw: unknown) {
   const role = await rowRoleResolver(user, page);
   const writable = rows.filter((r) => ["editor", "owner"].includes(role(r) || ""));
   const readable = new Set((await aiFilter(user, writable.map((r) => ({ pageId: page.id, rowId: r.id })))).map((r) => r.rowId));
-  const chosen = writable.filter((r) => readable.has(r.id) && (b.mode !== "fill" || isEmptyCell((JSON.parse(r.cells) as Record<string, unknown>)[field.id])));
+  const chosen = writable.filter((r) => readable.has(r.id) && (b.mode !== "fill" || isEmptyCell(readCells(r.cells)[field.id])));
   const waiting = Number((await orm.select({ n: count() }).from(jobs).where(eq(jobs.user_id, user.id)))[0]?.n || 0);
   if (waiting + chosen.length > AI_QUEUE_LIMITS.perPerson) throw new HttpError(429, "Zu viele KI-Werte in der Warteschlange. Bitte warten, bis sie berechnet sind.");
   const now = Date.now();
@@ -291,7 +295,7 @@ export async function aiDatabaseStatus(user: Identity, pageId: string) {
 export async function disableAutoAi(pageId: string, fieldId: string, reason: string) {
   const stored = await storedFields(pageId);
   if (!stored) return;
-  const fields = JSON.parse(stored.fields) as Field[];
+  const fields: Field[] = JSON.parse(stored.fields);
   const field = fields.find((f) => f.id === fieldId);
   if (!field?.ai?.auto) return;
   const by = field.ai.autoBy || "";
@@ -323,7 +327,7 @@ export async function processAutoDirty(debounceMs = 8000, now = Date.now()) {
     const stored = await storedFields(pageId);
     // Raw: the whole page row, read as a Page for fillRelationTitlesFor().
     const dbPage = await one<Page>("SELECT * FROM pages WHERE id=?", pageId);
-    const fields = stored && dbPage ? (JSON.parse(stored.fields) as Field[]) : [];
+    const fields: Field[] = stored && dbPage ? JSON.parse(stored.fields) : [];
     for (const field of fields.filter((f) => f.ai?.auto && f.ai.autoBy)) {
       const user = await activeUser(field.ai!.autoBy!);
       if (!user) {
@@ -332,14 +336,15 @@ export async function processAutoDirty(debounceMs = 8000, now = Date.now()) {
       }
       const context: PromptContext = { names: nameLookup(), relationTitles: fillRelationTitlesFor(user, dbPage!), content: () => "" };
       for (const e of list) {
-        const [row] = (await orm
+        const [row] = await orm
           .select({ id: rowsTable.id, cells: rowsTable.cells, number: rowsTable.number, created_at: rowsTable.created_at, updated_at: rowsTable.updated_at, created_by: rowsTable.created_by, updated_by: rowsTable.updated_by })
           .from(rowsTable)
           .where(and(eq(rowsTable.id, e.row_id), eq(rowsTable.page_id, pageId)))
-          .limit(1)) as { id: string; cells: string; number: number | null; created_at: string; updated_at: string; created_by: string | null; updated_by: string | null }[];
+          .limit(1);
         if (!row) continue;
-        const cells = JSON.parse(row.cells) as Record<string, unknown>;
-        const rendered = await renderAiPrompt(field.ai!.prompt, fields, cells, row, { ...context, content: contentOf(row.id) });
+        const cells = readCells(row.cells);
+        const promptRow = { ...row, created_at: row.created_at ?? undefined, updated_at: row.updated_at ?? undefined };
+        const rendered = await renderAiPrompt(field.ai!.prompt, fields, cells, promptRow, { ...context, content: contentOf(row.id) });
         const hash = aiInputHash(field, rendered.input);
         const meta = await storedHash(row.id, field.id);
         if (meta?.input_hash === hash) continue;
@@ -381,8 +386,8 @@ export async function processAiCellJobs(limit = 12, now = Date.now()) {
       await remove();
       done++;
     } catch (error) {
-      const status = (error as HttpError).status || 500;
-      const message = String((error as Error)?.message || error);
+      const status = withStatus.safeParse(error).data?.status || 500;
+      const message = errorMessage(error) || "Unknown error";
       if (status === 429) {
         waiting.add(job.user_id);
         // A used-up AI quota (#382): the values wait until it resets.
@@ -449,7 +454,7 @@ export async function proposeDatabase(user: Identity, workspaceId: string, descr
 
 // The background job (instrumentation.ts): changed inputs, the queue and the
 // semantic index, one step every few seconds.
-const runtime = globalThis as typeof globalThis & { flowplanAiTimer?: ReturnType<typeof setInterval>; flowplanAiBusy?: boolean };
+const runtime: typeof globalThis & { flowplanAiTimer?: ReturnType<typeof setInterval>; flowplanAiBusy?: boolean } = globalThis;
 // One round; false when it did not run (busy, the instance moving, AI off).
 export async function aiWorkerRound(): Promise<boolean> {
   if (runtime.flowplanAiBusy || (await workersPaused())) return false;
@@ -466,8 +471,9 @@ export async function aiWorkerRound(): Promise<boolean> {
     await processEmbeddings();
     await noteWorkerRun("ai");
   } catch (error) {
-    await noteWorkerRun("ai", redactSecrets(String((error as Error)?.message || error)));
-    console.error("KI-Hintergrundarbeit fehlgeschlagen:", redactSecrets(String((error as Error)?.message || error)));
+    const message = redactSecrets(errorMessage(error) || z.string().safeParse(error).data || "Unknown error");
+    await noteWorkerRun("ai", message);
+    console.error("KI-Hintergrundarbeit fehlgeschlagen:", message);
   } finally {
     area();
     runtime.flowplanAiBusy = false;
@@ -478,6 +484,6 @@ export function startAiWorker() {
   if (runtime.flowplanAiTimer) return;
   // Cluster mode: the leader only (modules/platform/cluster/leader.ts).
   const tick = () => leaderDuty("ai", aiWorkerRound);
-  runtime.flowplanAiTimer = setInterval(() => void tick(), 5000);
+  runtime.flowplanAiTimer = setInterval(tick, 5000);
   runtime.flowplanAiTimer.unref();
 }

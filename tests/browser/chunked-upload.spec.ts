@@ -1,6 +1,7 @@
 import { test, expect, type Page } from "@playwright/test";
 import { createHash, randomBytes } from "node:crypto";
 import { ZipFile } from "yazl";
+import { createdResult } from "../helpers/created-result";
 
 // Uploads in parts (#862, modules/files/chunked-upload.ts, modules/files/chunked-upload-client.ts):
 // behind a proxy's body limit (Cloudflare: 100 MB) the web app sends files
@@ -14,7 +15,7 @@ const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
 
 async function smallParts(page: Page) {
   await page.addInitScript(() => {
-    (window as unknown as { __flowplanChunkedUpload: unknown }).__flowplanChunkedUpload = { threshold: 1024 * 1024, partSize: 1024 * 1024 };
+    Object.assign(window, { __flowplanChunkedUpload: { threshold: 1024 * 1024, partSize: 1024 * 1024 } });
   });
 }
 // The requests of the upload protocol, as "METHOD path?offset".
@@ -39,7 +40,7 @@ async function openDocument(page: Page, title: string) {
   await page.goto(`/#page=${created.id}`);
   const text = page.locator(".page-content .ProseMirror").first();
   await expect(text).toBeVisible({ timeout: 20_000 });
-  return { id: created.id as string, text };
+  return { id: createdResult(created).id, text };
 }
 
 async function drop(page: Page, file: { name: string; type: string; data: Buffer }) {

@@ -1,6 +1,7 @@
 import { fixedToolbarTest } from "./fixed-toolbar";
 import { test, expect, type Page } from "@playwright/test";
 import { mkdirSync } from "node:fs";
+import { createdResult } from "../helpers/created-result";
 
 // "Relation = this record" (#649): a linked view of Tasks in a project's
 // content shows that project's tasks; "+ Neu" relates the new task to the
@@ -14,7 +15,7 @@ fixedToolbarTest("linked views filtered by this record, + New and record templat
   const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
   await page.request.post("/api/auth/demo", { headers: { origin } });
   const boot = await (await page.request.get("/api/bootstrap")).json();
-  const command = async (data: Record<string, unknown>) => {
+  const command = async <Input extends { action: string }>(data: Input) => {
     const response = await page.request.post("/api/command", { headers: { origin }, data });
     expect(response.ok(), await response.text()).toBe(true);
     return response.json();
@@ -35,8 +36,8 @@ fixedToolbarTest("linked views filtered by this record, + New and record templat
     ],
     views: [{ id: "table", name: "Tabelle", type: "table", filters: [], sorts: [], hiddenFields: ["project"] }],
   });
-  const row = async (pageId: string, cells: Record<string, unknown>, extra = {}) =>
-    (await command({ action: "row.create", pageId, cells, ...extra })).id as string;
+  const row = async (pageId: string, cells: { title: string; project?: string[] }, extra: { templateId?: string } = {}) =>
+    createdResult(await command({ action: "row.create", pageId, cells, ...extra })).id;
   const alpha = await row(projects.id, { title: "Alpha" }),
     beta = await row(projects.id, { title: "Beta" });
   await row(tasks.id, { title: "Alpha design", project: [alpha] });

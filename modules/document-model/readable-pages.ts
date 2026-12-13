@@ -47,11 +47,11 @@ export const listedPage = (p: Listed & { pinLocked: boolean }) => ({
   kind: p.kind,
   space: clip(p.space_name, 40),
   workspace: clip(p.workspace_name, 40),
-  ...(p.encrypted ? { encrypted: true } : {}),
-  ...(p.pinLocked ? { locked: true } : {}),
+  ...(!!p.encrypted && { encrypted: true }),
+  ...(p.pinLocked && { locked: true }),
 });
 
-export const rank: Record<string, number> = { viewer: 1, editor: 2, owner: 3 };
+export const rank = { "": 0, viewer: 1, editor: 2, owner: 3 };
 // Where the person may capture to: databases (a record) and documents (a
 // sub page, or a task appended to the page).
 export async function captureTargetList(user: Identity) {

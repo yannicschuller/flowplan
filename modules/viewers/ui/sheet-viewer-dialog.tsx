@@ -15,7 +15,9 @@
 // file stays as it is. Offered only when the preview says the person may
 // create a page there – never on published pages (their preview route
 // does not say so).
-import { useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
+import { useLayoutSync, useSubscription } from "@/modules/ui/ui/effects";
+import { useDeferredValue, useCallback, useMemo, useRef, useState } from "react";
 import { ArrowDown, ArrowUp, Database, DownloadSimple, FileCsv, FileXls, Info, MagnifyingGlass, X } from "@phosphor-icons/react";
 import { useLocale, useT } from "@/modules/i18n/ui/i18n";
 import { useViewerDialog } from "@/modules/ui/ui/use-viewer-dialog";
@@ -45,7 +47,9 @@ const SPACER = "h-0 p-0 border-0 border-none border-current text-foreground [tr:
 
 // A column's width from its longest text among the first rows: 56–320 px.
 function widths(rows: string[][], columns: number) {
-  const out = new Array<number>(columns).fill(0);
+  const out: number[] = [];
+  out.length = columns;
+  out.fill(0);
   for (let r = 0; r < Math.min(rows.length, 400); r++)
     for (let c = 0; c < Math.min(rows[r].length, columns); c++) out[c] = Math.max(out[c], Math.min(rows[r][c].length, 48));
   return out.map((chars) => Math.round(Math.min(320, Math.max(56, chars * 7.4 + 22))));
@@ -68,23 +72,24 @@ export default function SheetViewerDialog({ src, title, onClose }: { src: string
   const [sheets, setSheets] = useState<string[]>([]);
   const [making, setMaking] = useState(false);
 
-  useEffect(() => {
-    const controller = new AbortController();
+  const loadPreview = useCallback(async (signal: AbortSignal): Promise<State> => {
     setState({ status: "loading" });
-    fetch(sheetPreviewUrl(src, sheet), { credentials: "same-origin", signal: controller.signal })
-      .then(async (response) => {
-        if (!response.ok) return setState({ status: previewProblem(response.status) });
-        const data = (await response.json()) as SheetPreview;
-        setSheets(data.sheets);
-        setSort(null);
-        setState({ status: "ready", data });
-        if (scroller.current) scroller.current.scrollTop = 0;
-      })
-      .catch(() => {
-        if (!controller.signal.aborted) setState({ status: "failed" });
-      });
-    return () => controller.abort();
+    const response = await fetch(sheetPreviewUrl(src, sheet), { credentials: "same-origin", signal });
+    if (!response.ok) return { status: previewProblem(response.status) };
+    const data: SheetPreview = await response.json();
+    return { status: "ready", data };
   }, [src, sheet]);
+  useAbortableTask(loadPreview, {
+    onSuccess(next) {
+      if (next.status === "ready") {
+        setSheets(next.data.sheets);
+        setSort(null);
+        if (scroller.current) scroller.current.scrollTop = 0;
+      }
+      setState(next);
+    },
+    onError: () => setState({ status: "failed" }),
+  });
 
   // Keys, focus in and back to the opener, the page held (#727).
   const dialog = useViewerDialog((event) => {
@@ -109,16 +114,16 @@ export default function SheetViewerDialog({ src, title, onClose }: { src: string
   const head = (first ? 2 : 1) * ROW;
   const start = Math.max(0, Math.floor((view.top - head) / ROW) - MARGIN);
   const end = Math.min(order.length, Math.ceil((view.top + view.height) / ROW) + MARGIN);
-  useLayoutEffect(() => {
+  useLayoutSync(() => {
     const el = table.current;
     if (!el) return;
     el.style.setProperty("--sheet-before", `${start * ROW}px`);
     el.style.setProperty("--sheet-after", `${Math.max(0, order.length - end) * ROW}px`);
     el.style.setProperty("--sheet-width", `${48 + colWidths.reduce((a, b) => a + b, 0)}px`);
   }, [start, end, order.length, colWidths]);
-  useEffect(() => {
+  useSubscription(() => {
     const el = scroller.current;
-    if (!el) return;
+    if (!data || !el) return () => {};
     let frame = 0;
     const measure = () => {
       cancelAnimationFrame(frame);
@@ -135,8 +140,11 @@ export default function SheetViewerDialog({ src, title, onClose }: { src: string
     };
   }, [data]);
   // Back to the top when the filter or the sort changes what is shown.
-  useEffect(() => {
-    if (scroller.current) scroller.current.scrollTop = 0;
+  const previous = useRef({ deferred, sort });
+  useLayoutSync(() => {
+    const changed = previous.current.deferred !== deferred || previous.current.sort !== sort;
+    previous.current = { deferred, sort };
+    if (changed && scroller.current) scroller.current.scrollTop = 0;
   }, [deferred, sort]);
 
   const number = (n: number) => n.toLocaleString(locale);
@@ -170,7 +178,7 @@ export default function SheetViewerDialog({ src, title, onClose }: { src: string
             disabled={making}
             aria-label={t("Als Datenbank", "As database")}
             title={t("Dieses Blatt als neue Datenbank neben der Seite anlegen – die Datei bleibt unverändert", "Create a new database from this sheet next to the page – the file stays unchanged")}
-            onClick={() => void asDatabase()}
+            onClick={asDatabase}
           >
             <Database size={18} aria-hidden />
             <span>{making ? t("Wird angelegt …", "Creating …") : t("Als Datenbank", "As database")}</span>
@@ -222,7 +230,7 @@ export default function SheetViewerDialog({ src, title, onClose }: { src: string
       )}
       <ViewerStage plain>
         {data && (
-          <div className="sheet-viewer-scroll absolute inset-0 overflow-auto overscroll-contain focus-visible:outline-2 focus-visible:outline-primary focus-visible:-outline-offset-2" ref={scroller} tabIndex={0} aria-label={t("Tabelle", "Spreadsheet")}>
+          <div className="sheet-viewer-scroll absolute inset-0 overflow-auto overscroll-contain focus-visible:outline-2 focus-visible:outline-primary focus-visible:-outline-offset-2" ref={scroller} role="region" tabIndex={0} aria-label={t("Tabelle", "Spreadsheet")}>
             {columns === 0 ? (
               <ViewerMessage>{t("Dieses Blatt ist leer.", "This sheet is empty.")}</ViewerMessage>
             ) : (

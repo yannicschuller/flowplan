@@ -55,9 +55,8 @@ export function remapViewRows(
   ];
   return views.map((v) => ({
     ...v,
-    ...(v.rowOrder ? { rowOrder: remap(v.rowOrder) } : {}),
-    ...(v.groupRowOrder
-      ? { groupRowOrder: mapGroupRowOrder(v.groupRowOrder, remap) }
-      : {}),
+    ...(!!v.rowOrder && { rowOrder: remap(v.rowOrder) }),
+    ...(!!v.groupRowOrder &&
+        { groupRowOrder: mapGroupRowOrder(v.groupRowOrder, remap) }),
   }));
 }

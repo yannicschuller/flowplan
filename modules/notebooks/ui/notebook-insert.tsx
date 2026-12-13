@@ -7,10 +7,13 @@
 // frame, ready to move, resize, turn or crop (modules/notebooks/ui/ink/ink-picture.tsx).
 import type { NotebookInsert } from "@/modules/notebooks/ui/use-notebook-insert";
 export { useNotebookInsert, type NotebookInsert } from "@/modules/notebooks/ui/use-notebook-insert";
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
+import { useEventListener } from "@/modules/ui/ui/browser-effects";
+import { useLiveRef } from "@/modules/ui/ui/use-live-ref";
+import { errorMessage } from "@/modules/platform/error-message";
 import { Camera, Image as ImageIcon, Images, Plus, Sticker } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
-import { Modal } from "@/modules/ui/ui/ui";
+import { Modal, reportError } from "@/modules/ui/ui/ui";
 import { useMenuPlacement } from "./ink/menu-placement";
 import type { InkEditor } from "./ink/use-ink-editor";
 import { notebookPictures, PICTURE_TYPES, type NotebookPicture } from "./notebook-media";
@@ -26,23 +29,15 @@ export function NotebookInsertMenu({ pageId, editor, insert, current, onError }:
   const fileInput = useRef<HTMLInputElement>(null);
   const cameraInput = useRef<HTMLInputElement>(null);
   const anchor = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (!open) return;
-    const close = (event: PointerEvent) => {
-      if (!anchor.current?.contains(event.target as Node)) setOpen(false);
-    };
-    const key = (event: KeyboardEvent) => {
-      if (event.key !== "Escape") return;
-      event.stopPropagation();
-      setOpen(false);
-    };
-    document.addEventListener("pointerdown", close, true);
-    window.addEventListener("keydown", key, true);
-    return () => {
-      document.removeEventListener("pointerdown", close, true);
-      window.removeEventListener("keydown", key, true);
-    };
-  }, [open]);
+  const activePage = useLiveRef(pageId);
+  useEventListener(open ? globalThis.document : null, "pointerdown", (event) => {
+    if (!(event.target instanceof Node) || !anchor.current?.contains(event.target)) setOpen(false);
+  }, true);
+  useEventListener(open ? globalThis.window : null, "keydown", (event) => {
+    if (event.key !== "Escape") return;
+    event.stopPropagation();
+    setOpen(false);
+  }, true);
   const choose = (input: React.RefObject<HTMLInputElement | null>) => {
     setOpen(false);
     input.current?.click();
@@ -50,15 +45,16 @@ export function NotebookInsertMenu({ pageId, editor, insert, current, onError }:
   const openPictures = async () => {
     setOpen(false);
     try {
-      setPictures(await notebookPictures(pageId));
+      const items = await notebookPictures(pageId);
+      if (activePage.current === pageId) setPictures(items);
     } catch (e) {
-      onError((e as Error).message);
+      if (activePage.current === pageId) onError(errorMessage(e) || t("Anfrage fehlgeschlagen", "Request failed"));
     }
   };
   const onFiles = (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = [...(e.target.files || [])];
     e.target.value = "";
-    if (files.length) void insert.insertFiles(files);
+    if (files.length) insert.insertFiles(files).catch((cause) => reportError(cause));
   };
   return (
     <div className="notebook-menu-anchor" ref={anchor}>
@@ -81,7 +77,7 @@ export function NotebookInsertMenu({ pageId, editor, insert, current, onError }:
           <button type="button" role="menuitem" onClick={() => choose(cameraInput)}>
             <Camera size={16} /> {t("Foto aufnehmen …", "Take photo …")}
           </button>
-          <button type="button" role="menuitem" onClick={() => void openPictures()}>
+          <button type="button" role="menuitem" onClick={openPictures}>
             <Images size={16} /> {t("Bild dieser Seite …", "Picture of this page …")}
           </button>
           <button
@@ -100,12 +96,12 @@ export function NotebookInsertMenu({ pageId, editor, insert, current, onError }:
       <input ref={cameraInput} type="file" accept="image/*" capture="environment" hidden onChange={onFiles} />
       <Modal open={!!pictures} onClose={() => setPictures(null)} title={t("Bild dieser Seite", "Picture of this page")} className="notebook-pictures-dialog" sheet>
         {pictures && !pictures.length && <p className="notebook-library-empty">{t("Diese Seite hat noch keine Bilder.", "This page has no pictures yet.")}</p>}
-        <div className="notebook-library-grid [display:grid] gap-fixed-10 mt-fixed-10">
+        <div className="notebook-library-grid display-grid gap-fixed-10 mt-fixed-10">
           {pictures?.map((picture) => (
             <button
               key={picture.id}
               type="button"
-              className="notebook-library-tile [display:grid] justify-items-center content-center gap-fixed-6 min-h-fixed-72 p-fixed-8 [line-height:1.2]"
+              className="notebook-library-tile display-grid justify-items-center content-center gap-fixed-6 min-h-fixed-72 p-fixed-8 [line-height:1.2]"
               title={picture.name}
               onClick={(e) => {
                 const img = e.currentTarget.querySelector("img");

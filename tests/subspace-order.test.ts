@@ -8,6 +8,7 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Bootstrap, Identity, Space } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-subspace-order-"));
 const { id, run, all, one, nowText } = await import("../modules/platform/db");
 const { command, bootstrap } = await import("../modules/api/api");
@@ -23,12 +24,12 @@ async function user(name: string): Promise<Identity> {
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${uid}@example.test`);
   return { id: uid, name, email: `${uid}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" };
 }
-const act = async (who: Identity, input: Record<string, unknown>): Promise<any> => await command(who, input);
+const act = async <Input extends { action: string }>(who: Identity, input: Input): Promise<any> => await command(who, input);
 const reorder = (who: Identity, parentId: string, order: string[]) => act(who, { action: "space.reorderChildren", parentId, order });
 async function rejects(promise: Promise<unknown>, status: number) {
   await assert.rejects(promise, (e: { status?: number }) => e.status === status);
 }
-const boot = async (who: Identity, wid: string) => (await bootstrap(who, wid)) as unknown as Bootstrap;
+const boot = async (who: Identity, wid: string) => await bootstrap(who, wid);
 // The sub-spaces of `parentId` as the sidebar and the overview list them.
 const shown = async (who: Identity, wid: string, parentId: string) => childSpaces((await boot(who, wid)).spaces, parentId).map((s) => s.name);
 const topLevel = async (wid: string) =>
@@ -43,7 +44,7 @@ async function fixture() {
   await run("INSERT INTO members VALUES(?,?,?)", wid, viewer.id, "viewer");
   const firma = (await one<{ id: string }>("SELECT id FROM spaces WHERE workspace_id=?", wid))!.id;
   const create = async (who: Identity, name: string, parentId?: string, priv = false) =>
-    (await act(who, { action: "space.create", workspaceId: wid, name, ...(parentId ? { parentId } : {}), private: priv })).id as string;
+    createdResult(await act(who, { action: "space.create", workspaceId: wid, name, ...(!!parentId && { parentId }), private: priv })).id;
   const other = await create(owner, "Other");
   // A, B, C inherit Firma's access; Personal has its own (only the owner).
   const a = await create(editor, "A", firma),
@@ -103,7 +104,7 @@ test("viewers, read tokens and people without access are refused; hidden and unk
   const foreignOwner = await user("Foreign");
   const foreignWid = await createWorkspace(foreignOwner.id, "Foreign", false, false);
   const foreignTop = (await one<{ id: string }>("SELECT id FROM spaces WHERE workspace_id=?", foreignWid))!.id;
-  const foreign = (await act(foreignOwner, { action: "space.create", workspaceId: foreignWid, name: "Foreign sub", parentId: foreignTop })).id as string;
+  const foreign = createdResult(await act(foreignOwner, { action: "space.create", workspaceId: foreignWid, name: "Foreign sub", parentId: foreignTop })).id;
   const trashed = await f.create(f.editor, "Trashed", f.firma);
   await run("UPDATE spaces SET deleted_at=? WHERE id=?", nowText(), trashed);
   const answers: string[] = [];
@@ -201,7 +202,14 @@ test("the pure helpers: moves among siblings, the optimistic order, the position
   assert.equal(dropSpace(order, "a", "b", "before"), null);
   // The sidebar right away: only the siblings swap places.
   const overlay = commandOverlay({ action: "space.reorderChildren", parentId: "top", order: ["c", "a", "b"] }, { userId: "u", userName: "U" })!;
-  const next = overlay.boot!({ spaces } as unknown as Bootstrap);
+  const actor: Identity = { id: "u", name: "U", email: "u@example.test", groups: [], isAdmin: false, disabled: 0, created_at: "" };
+  const workspace: Bootstrap["workspace"] = { id: "w", name: "W", icon: "", role: "owner" };
+  const next = overlay.boot!({
+    user: actor, workspace, workspaces: [workspace], pages: [], favorites: [], members: [], notifications: [],
+    spaces: spaces.map<Space>((space) => ({
+      ...space, workspace_id: workspace.id, name: space.id, icon: "", visibility: "team", owner_id: actor.id,
+    })),
+  });
   assert.deepEqual(next.spaces.map((s) => s.id), ["top", "c", "other", "a", "a1", "b", "gone"]);
   assert.deepEqual(childSpaces(next.spaces, "top").map((s) => s.id), ["c", "a", "b"]);
   // Positions among siblings: the longest run in order stays.

@@ -98,7 +98,7 @@ export function boardTitle(name: string) {
     name
       .replace(/\.(excalidraw|drawio)(\.json|\.xml|\.svg)?$/i, "")
       .replace(/\.(json|xml|svg)$/i, "")
-      .replace(/[\u0000-\u001f\u007f]/g, "")
+      .replace(/(?=\p{ASCII})\p{Cc}/gu, "")
       .trim()
       .slice(0, 200) || "Whiteboard"
   );
@@ -114,7 +114,7 @@ export async function importWhiteboardFile(
   user: Identity,
   name: string,
   bytes: Buffer,
-  raw: Record<string, unknown>,
+  raw: Parameters<typeof target.parse>[0],
 ) {
   const where = target.parse(raw);
   if ("pageId" in where) {

@@ -77,13 +77,14 @@ const SYSTEM = [
   "Personen mit ihrem Namen. Antworte nur mit JSON:",
   '{"targetId":"<id>","title":"…","fields":[{"name":"<Eigenschaft>","value":"<Wert>"}]}',
 ].join(" ");
-const value = z.union([z.string().max(300), z.array(z.string().max(300)).max(20), z.number(), z.boolean(), z.null()]);
+const suggestionText = z.string().max(300);
+const fieldValue = z.union([suggestionText, z.array(suggestionText).max(20), z.number(), z.boolean(), z.null()]);
 // The device model answers fields as a list (its schemas need named properties).
 const answerSchema = z.object({
   targetId: z.string().max(100),
   title: z.string().max(300).default(""),
   fields: z
-    .union([z.record(z.string().max(200), value), z.array(z.object({ name: z.string().max(200), value })).max(30).transform((list) => Object.fromEntries(list.map((f) => [f.name, f.value])))])
+    .union([z.record(z.string().max(200), fieldValue), z.array(z.object({ name: z.string().max(200), value: fieldValue })).max(30).transform((list) => Object.fromEntries(list.map((f) => [f.name, f.value])))])
     .default({}),
 });
 export const suggestInput = z.object({
@@ -95,13 +96,13 @@ export const suggestInput = z.object({
 });
 
 function catalogPrompt(list: Candidate[], text: string, today: string) {
-  const catalog = list.map((c) => ({ id: c.id, name: c.name, properties: c.properties.map((p) => ({ name: p.name, type: p.type, ...(p.options ? { options: p.options } : {}) })) }));
+  const catalog = list.map((c) => ({ id: c.id, name: c.name, properties: c.properties.map((p) => ({ name: p.name, type: p.type, ...(!!p.options && { options: p.options }) })) }));
   return `Heute ist ${today}.\nKatalog (JSON):\n${JSON.stringify(catalog)}\n\nNotiz:\n<notiz>\n${text}\n</notiz>`;
 }
 
 // The model's answer as checked chips: a known database, a title, and only
 // values that fit the property (an option it has, a real day, a member).
-export async function checkSuggestion(list: Candidate[], members: (workspaceId: string) => (CaptureMember[]) | Promise<CaptureMember[]>, raw: unknown) {
+export async function checkSuggestion(list: Candidate[], members: (workspaceId: string) => (CaptureMember[]) | Promise<CaptureMember[]>, raw: Parameters<typeof answerSchema.parse>[0]) {
   const answer = answerSchema.parse(raw);
   const target = list.find((c) => c.id === answer.targetId) || null;
   const title = answer.title.replace(/\s+/g, " ").trim().slice(0, 120);
@@ -110,9 +111,10 @@ export async function checkSuggestion(list: Candidate[], members: (workspaceId: 
     for (const [name, value] of Object.entries(answer.fields)) {
       const p = target.properties.find((f) => f.name.toLocaleLowerCase() === name.trim().toLocaleLowerCase() || f.id === name);
       if (!p || value === null || value === "") continue;
-      const option = (v: unknown) => p.options?.find((o) => o.toLocaleLowerCase() === String(v).trim().toLocaleLowerCase());
-      if (p.type === "date" && typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value.slice(0, 10))) {
-        const day = value.slice(0, 10);
+      const text = suggestionText.safeParse(value).data;
+      const option = (v: z.infer<typeof fieldValue>) => p.options?.find((o) => o.toLocaleLowerCase() === String(v).trim().toLocaleLowerCase());
+      if (p.type === "date" && text !== undefined && /^\d{4}-\d{2}-\d{2}$/.test(text.slice(0, 10))) {
+        const day = text.slice(0, 10);
         if (new Date(`${day}T00:00:00Z`).toISOString().slice(0, 10) === day) fields.push({ id: p.id, name: p.name, value: day, label: day });
       } else if (p.type === "select" && option(value)) fields.push({ id: p.id, name: p.name, value: option(value), label: option(value)! });
       else if (p.type === "multiselect") {
@@ -121,20 +123,20 @@ export async function checkSuggestion(list: Candidate[], members: (workspaceId: 
       } else if (p.type === "person") {
         const member = findMember(await members(target.workspaceId), String(value));
         if (member) fields.push({ id: p.id, name: p.name, value: member.id, label: member.name || member.email });
-      } else if (p.type === "url" && typeof value === "string" && /^https?:\/\/\S+$/i.test(value.trim())) fields.push({ id: p.id, name: p.name, value: value.trim(), label: value.trim() });
+      } else if (p.type === "url" && text !== undefined && /^https?:\/\/\S+$/i.test(text.trim())) fields.push({ id: p.id, name: p.name, value: text.trim(), label: text.trim() });
     }
   return { suggestion: { targetId: target?.id || null, targetName: target?.name || null, title, fields } };
 }
-const membersOf = async (workspaceId: string) =>
-  (await orm
+const membersOf = async (workspaceId: string): Promise<CaptureMember[]> =>
+  await orm
     .select({ id: usersTable.id, name: usersTable.name, email: usersTable.email })
     .from(membersTable)
     .innerJoin(usersTable, eq(usersTable.id, membersTable.user_id))
     .where(and(eq(membersTable.workspace_id, workspaceId), sql`coalesce(${usersTable.disabled}, 0) = 0`))
-    .limit(500)) as CaptureMember[];
+    .limit(500);
 
 // The server's AI answers – or, with device: true, the prompt for the Mac.
-export async function suggestCapture(user: Identity, raw: unknown, signal?: AbortSignal) {
+export async function suggestCapture(user: Identity, raw: Parameters<typeof suggestInput.parse>[0], signal?: AbortSignal) {
   const input = suggestInput.parse(raw);
   const mode = await captureSuggestMode(user);
   if (!mode) throw new HttpError(403, ct("KI ist ausgeschaltet.", "AI is switched off."));
@@ -172,8 +174,9 @@ export async function suggestCapture(user: Identity, raw: unknown, signal?: Abor
 }
 
 // The Mac's answer to the device prompt, checked like the server's.
-export async function checkDeviceSuggestion(user: Identity, raw: unknown) {
-  const input = z.object({ answer: z.unknown(), targets: z.array(z.uuid()).max(50).optional() }).parse(raw);
+const deviceSuggestionInput = z.object({ answer: z.unknown(), targets: z.array(z.uuid()).max(50).optional() });
+export async function checkDeviceSuggestion(user: Identity, raw: Parameters<typeof deviceSuggestionInput.parse>[0]) {
+  const input = deviceSuggestionInput.parse(raw);
   const mode = await captureSuggestMode(user);
   if (!mode?.device) throw new HttpError(403, ct("KI auf dem Gerät ist ausgeschaltet.", "On-device AI is switched off."));
   const list = await candidates(user, SUGGEST_LIMITS.deviceDatabases, "device", input.targets);

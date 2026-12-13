@@ -5,11 +5,11 @@
 // related records by title, uploaded files by name, sprints by name. Other
 // values stay as stored (numbers, ISO dates, true/false), so the import gives
 // them back unchanged; it looks the names up again. Client-safe and pure.
+import { isCellText } from "@/modules/database-model/empty-value";
 import { personCell } from "@/modules/database-model/person-values";
 import Papa from "papaparse";
 import { CSV_FORMULA, cellText, csvImportText, csvListSplitter } from "@/modules/shared/cell-text";
-import { validDateValue } from "@/modules/shared/date-values";
-import { sqlTimestampToIso } from "@/modules/shared/date-values";
+import { validDateValue, sqlTimestampToIso } from "@/modules/shared/date-values";
 import { isTimestampType, stripUnit } from "@/modules/database-model/field-format";
 import { fileIdOf, fileUrls } from "@/modules/database-model/file-cells";
 import { escapeInline, isFormattedText, toPlain } from "@/modules/shared/inline-markdown";
@@ -29,7 +29,7 @@ export type CsvContext = {
   unavailable: string;
 };
 
-const list = (value: unknown) => (Array.isArray(value) ? value : value === null || value === undefined || value === "" ? [] : [value]);
+const list = (value: Row["cells"][string]) => (Array.isArray(value) ? value : value === null || value === undefined || value === "" ? [] : [value]);
 
 // The columns of the view: the visible properties in view order. Boards,
 // lists, calendars and the other card views always show the title, so it
@@ -96,7 +96,7 @@ function filesSplitter(split: (text: string) => string[]) {
 // The import (parseCsvFile) guesses the delimiter, so text with one of the
 // others it tries (tab, "|", ";", the record and unit separators) is quoted:
 // unquoted, a one-column CSV of "Name;Type" came back as two columns.
-const OTHER_DELIMITERS = /[\t|;\u001e\u001f]/;
+const OTHER_DELIMITERS = ["\t", "|", ";", "\u001e", "\u001f"];
 export function databaseCsv(fields: Field[], allFields: Field[], rows: Pick<Row, "cells">[], ctx: CsvContext) {
   const people = peopleLookup(ctx),
     files = filesLookup(ctx),
@@ -116,11 +116,11 @@ export function databaseCsv(fields: Field[], allFields: Field[], rows: Pick<Row,
         return [f.id, labels(records, (ctx.related?.[target] || []).map((r) => [r.id, [recordTitle(ctx, target, r)]]), ctx.untitled)];
       }),
   );
-  const ids = (value: unknown, names: ReadonlyMap<string, string> | undefined) =>
+  const ids = (value: Row["cells"][string], names: ReadonlyMap<string, string> | undefined) =>
     list(value)
       .map((id) => names?.get(String(id)) || ctx.unavailable)
       .join(", ");
-  const cell = (field: Field, value: unknown): string => {
+  const cell = (field: Field, value: Row["cells"][string]): string => {
     // Formatted text (#126) as plain text.
     if (isFormattedText(field, allFields)) return toPlain(cellText(value));
     switch (field.type) {
@@ -149,7 +149,7 @@ export function databaseCsv(fields: Field[], allFields: Field[], rows: Pick<Row,
     },
     {
       escapeFormulae: CSV_FORMULA,
-      quotes: (value: unknown) => typeof value === "string" && OTHER_DELIMITERS.test(value),
+      quotes: (value) => isCellText(value) && OTHER_DELIMITERS.some((delimiter) => value.includes(delimiter)),
     },
   );
 }

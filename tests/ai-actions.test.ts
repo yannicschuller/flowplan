@@ -1,4 +1,5 @@
 import { test, after } from "node:test";
+import type { AiInstanceSettings } from "../modules/ai/settings";
 import assert from "node:assert/strict";
 import { createHash, randomBytes } from "node:crypto";
 import { mkdtempSync } from "node:fs";
@@ -16,6 +17,7 @@ const { command } = await import("../modules/api/api");
 const { proposeActions, runActions, previewAction, tasksHtml, ACTIONS_SYSTEM } = await import("../modules/ai/actions");
 const { startOllamaMock } = await import("./helpers/ai-mock");
 import type { Identity } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 const { enterContentLocale } = await import("../modules/platform/content-locale");
 // German texts expected: content outside of a request in German, not in the default language.
 enterContentLocale("de");
@@ -43,13 +45,13 @@ const db = await createPage(wid, space, admin.id, "Aufgaben", "database");
 const fields = JSON.parse((await one<{ fields: string }>("SELECT fields FROM databases WHERE page_id=?", db))!.fields);
 fields.push({ id: "budget", name: "Budget", type: "number", access: { write: "owners" } });
 await run("UPDATE databases SET fields=? WHERE page_id=?", JSON.stringify(fields), db);
-const existing = (await command(admin, { action: "row.create", pageId: db, cells: { title: "Angebot schreiben" } })) as { id: string };
+const existing = createdResult(await command(admin, { action: "row.create", pageId: db, cells: { title: "Angebot schreiben" } }));
 const blockedDb = await createPage(wid, space, admin.id, "Gehälter", "database");
 await command(admin, { action: "ai.block", targetId: blockedDb, kind: "page", blocked: true });
 
 const mock = await startOllamaMock();
 after(() => mock.close());
-const setAi = async (settings: Record<string, unknown>) => await command(admin, { action: "admin.ai", settings });
+const setAi = async (settings: Partial<AiInstanceSettings>) => await command(admin, { action: "admin.ai", settings });
 
 const proposal = () =>
   JSON.stringify({
@@ -107,7 +109,8 @@ test("the proposal is a checked preview; nothing is written before running", asy
   assert.equal(tasks.ok, true);
   assert.deepEqual(tasks.view.tasks, [{ text: "Angebot verschicken", assignee: "Ben", due: "2026-11-02" }, { text: "Raum buchen" }]);
   assert.equal(record.ok, true);
-  const cells = (record.action as { cells: Record<string, unknown> }).cells;
+  assert.equal(record.action?.tool, "create_record");
+  const { cells } = record.action;
   assert.deepEqual(cells, { title: "Kunden anrufen", status: "In Arbeit", assignee: ben.id, tags: ["Design"] });
   assert.equal(budget.ok, false, "field permissions apply");
   assert.match(budget.problem!, /nur für bestimmte Personen/);

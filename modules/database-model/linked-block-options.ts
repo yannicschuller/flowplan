@@ -6,9 +6,12 @@
 //   small handle on hover or focus for the options.
 // - fullWidth: the block spans the main area like a page at "Volle Breite",
 //   also on a page of normal width (not on phones).
+import type { Attrs } from "@tiptap/pm/model";
+
 export type LinkedBlockOptions = { compact: boolean; fullWidth: boolean };
 
-export function linkedBlockOptions(attrs: Record<string, unknown> | null | undefined): LinkedBlockOptions {
+type LinkedBlockAttrs = Attrs & { compact?: unknown; fullWidth?: unknown };
+export function linkedBlockOptions(attrs: LinkedBlockAttrs | null | undefined): LinkedBlockOptions {
   return { compact: attrs?.compact === true, fullWidth: attrs?.fullWidth === true };
 }
 

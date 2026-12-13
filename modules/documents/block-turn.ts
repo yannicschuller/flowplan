@@ -53,7 +53,7 @@ function textBlock(trn: Transaction, kind: TitleBlock, text: string, blockId?: u
     case "codeBlock":
       return schema.nodes.codeBlock.create({ blockId: id }, inline);
     case "mathBlock":
-      return schema.nodes.mathBlock.create({ ...(text ? { expression: text } : {}), blockId: id });
+      return schema.nodes.mathBlock.create({ ...(!!text && { expression: text }), blockId: id });
     default:
       return paragraph({ blockId: id });
   }

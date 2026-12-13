@@ -3,7 +3,7 @@
 // they share. Cut out so the transcription quota can note its settled
 // seconds here without loading the whole comms statistics (its live and
 // health reads, the call extras and the media status).
-import { sql as q, type SQL } from "drizzle-orm";
+import { sql as q } from "drizzle-orm";
 import { orm } from "@/modules/platform/orm";
 import { metricsCommsDayTable } from "@/modules/platform/db-schema/metrics-comms-day";
 import { localDay, metricsEnabled } from "@/modules/platform/metrics";
@@ -33,7 +33,7 @@ export async function add(day: string, counts: Counts) {
   await orm
     .insert(cd)
     .values({ day, ...Object.fromEntries(keys.map((k) => [k, Math.round(Number(counts[k]))])) })
-    .onConflictDoUpdate({ target: cd.day, set: Object.fromEntries(keys.map((k) => [k, q`${cd[k]} + excluded.${q.identifier(k)}`])) as Record<Counter, SQL> });
+    .onConflictDoUpdate({ target: cd.day, set: Object.fromEntries(keys.map((k) => [k, q`${cd[k]} + excluded.${q.identifier(k)}`])) });
 }
 
 // Seconds of audio a transcription service took (modules/transcription/transcription-quota.ts).

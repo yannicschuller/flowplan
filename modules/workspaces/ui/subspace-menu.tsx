@@ -57,7 +57,7 @@ export default function SubspaceMenu(props: SubspaceMenuProps) {
   return (
     <Dropdown.Root open modal={false} onOpenChange={(open) => !open && props.onClose()}>
       <Dropdown.Trigger asChild>
-        <span className="context-anchor [position:fixed] w-[0] h-[0] pointer-events-none" style={{ left: props.x, top: props.y }} aria-hidden="true" />
+        <span className="context-anchor position-fixed w-[0] h-[0] pointer-events-none" style={{ left: props.x, top: props.y }} aria-hidden="true" />
       </Dropdown.Trigger>
       <Dropdown.Portal>
         <Dropdown.Content

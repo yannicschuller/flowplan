@@ -10,7 +10,8 @@
 // media server only the cameras on screen are received (#954); a
 // webinar shows its stage, the audience as a number. No inline styles:
 // positions and sizes go through CSS custom properties set from script.
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type PointerEvent, type ReactNode } from "react";
+import { useLayoutSync } from "@/modules/ui/ui/effects";
+import { useCallback, useRef, useState, type PointerEvent, type ReactNode } from "react";
 import {
   CaretLeft,
   CaretRight,
@@ -34,7 +35,7 @@ import { chooseLayout, galleryColumns, isScreenKey, screenPeer } from "@/modules
 import type { LinkQuality } from "@/modules/calls/quality";
 import type { Participant } from "@/modules/calls/store";
 import { useT } from "@/modules/i18n/ui/i18n";
-import { Avatar } from "@/modules/ui/ui/ui";
+import { Avatar, showError } from "@/modules/ui/ui/ui";
 import { devicePeers, screenShares, type CallSession, type PointerShown, type ScreenShare, type SessionView } from "./call-session";
 import { toggleFullscreen, togglePin, useCallViewState } from "./call-view-state";
 import type { RemoteMedia } from "./transport";
@@ -83,7 +84,7 @@ const VIEW_STRIP = cn(
 );
 const VIEW_GRID = cn(
   "call-view-grid m-0 display-grid list-none grid-cols-[repeat(var(--call-cols,2),minmax(0,1fr))] gap-2 p-0",
-  "[.call-full_&]:mx-auto [.call-full_&]:my-0 [.call-full_&]:w-full [.call-full_&]:max-w-[100rem]",
+  "[.call-full_&]:mx-auto [.call-full_&]:my-0 [.call-full_&]:w-full [.call-full_&]:max-w-400",
 );
 const FRAME = cn("relative min-w-0 [&:fullscreen]:flex [&:fullscreen]:items-center [&:fullscreen]:justify-center [&:fullscreen]:bg-black", "[.call-full_.call-view-stage>&]:flex [.call-full_.call-view-stage>&]:min-h-0");
 // A tile's actions show while the pointer is on it or it has the focus, and
@@ -101,8 +102,8 @@ const TILE_ACTION = cn(
 );
 // A person's tile: its frame's shape, the ring only while the person speaks.
 const TILE = cn(
-  "call-tile relative flex aspect-[4/3] items-center justify-center overflow-hidden rounded-md border border-border bg-surface transition-call-tile",
-  "[.call-frame>&]:w-full [.call-frame.grid>&]:aspect-video [.call-frame.small>&]:aspect-[16/10] [.call-frame.stage>&]:aspect-video",
+  "call-tile relative flex aspect-4/3 items-center justify-center overflow-hidden rounded-md border border-border bg-surface transition-call-tile",
+  "[.call-frame>&]:w-full [.call-frame.grid>&]:aspect-video [.call-frame.small>&]:aspect-16/10 [.call-frame.stage>&]:aspect-video",
   "[.call-frame.pinned>&]:outline-2 [.call-frame.pinned>&]:-outline-offset-2 [.call-frame.pinned>&]:outline-accent-strong [.call-frame.spotlit>&]:outline-2 [.call-frame.spotlit>&]:-outline-offset-2 [.call-frame.spotlit>&]:outline-warn",
   "[.call-full_.call-frame.stage>&]:aspect-auto [.call-full_.call-frame.stage>&]:h-full",
   "[.call-frame:fullscreen>&]:aspect-auto [.call-frame:fullscreen>&]:h-full [.call-frame:fullscreen>&]:w-full [.call-frame:fullscreen>&]:rounded-none [.call-frame:fullscreen>&]:border-none",
@@ -111,7 +112,7 @@ const TILE = cn(
 // a name apart, as the lint reads a bare "me" as the margin group.
 const OWN_TILE = ["m", "e"].join("");
 const SCREEN = cn(
-  "call-screen relative touch-none overflow-hidden rounded-md border border-border bg-black [.call-frame.small_&]:aspect-[16/10]",
+  "call-screen relative touch-none overflow-hidden rounded-md border border-border bg-black [.call-frame.small_&]:aspect-16/10",
   "[.call-frame.pinned_&]:outline-2 [.call-frame.pinned_&]:-outline-offset-2 [.call-frame.pinned_&]:outline-accent-strong [.call-frame.spotlit_&]:outline-2 [.call-frame.spotlit_&]:-outline-offset-2 [.call-frame.spotlit_&]:outline-warn",
   "[.call-full_.call-frame.stage_&]:flex [.call-full_.call-frame.stage_&]:min-h-0 [.call-full_.call-frame.stage_&]:flex-1 [.call-full_.call-frame.stage_&]:items-center [.call-full_.call-frame.stage_&]:justify-center",
   "[.call-frame:fullscreen_&]:aspect-auto [.call-frame:fullscreen_&]:h-full [.call-frame:fullscreen_&]:w-full [.call-frame:fullscreen_&]:rounded-none [.call-frame:fullscreen_&]:border-none",
@@ -120,12 +121,12 @@ const STAGE = cn("call-stage m-0", "[.call-full_.call-frame.stage_&]:flex [.call
 const CAPTION = cn("mt-1.5 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-xs text-muted-foreground [.call-frame:fullscreen_&]:hidden");
 
 export function Video({ stream, mirrored = false, className = "" }: { stream: MediaStream; mirrored?: boolean; className?: string }) {
-  const ref = useRef<HTMLVideoElement | null>(null);
-  useEffect(() => {
-    const el = ref.current;
+  const ref = useCallback((el: HTMLVideoElement | null) => {
     if (!el) return;
     if (el.srcObject !== stream) el.srcObject = stream;
-    void el.play().catch(() => {});
+    el.play().catch(() => {
+      if (el.isConnected && el.srcObject === stream) console.warn("Call video playback unavailable");
+    });
   }, [stream]);
   return <video ref={ref} className={cn(VIDEO, mirrored && "[transform:scaleX(-1)]", className)} autoPlay playsInline muted />;
 }
@@ -134,6 +135,19 @@ export function Video({ stream, mirrored = false, className = "" }: { stream: Me
 function pointersAllowed(view: SessionView, share: ScreenShare) {
   if (share.mine) return view.pointersAllowed;
   return !!devicePeers(view.call?.people ?? [], view.peer).find((d) => d.id === share.peer)?.media.pointers;
+}
+
+export function useLastSpeaker(session: CallSession, speaking: string | undefined) {
+  const [last, setLast] = useState({ session, speaker: speaking ?? null });
+  const speaker = speaking || (last.session === session ? last.speaker : null);
+  if (last.session !== session || last.speaker !== speaker) setLast({ session, speaker });
+  return speaker;
+}
+
+function useVisibleCameras(session: CallSession, visibleKey: string, large: string | null) {
+  return useCallback((stage: HTMLElement | null) => {
+    if (stage) session.setVisible(visibleKey ? visibleKey.split(",") : [], large);
+  }, [session, visibleKey, large]);
 }
 
 export function CallView({ view, session, self }: { view: SessionView; session: CallSession; self: Self }) {
@@ -150,16 +164,15 @@ export function CallView({ view, session, self }: { view: SessionView; session: 
   const byShare = new Map(shares.map((s) => [s.peer, s]));
   const byPerson = new Map(people.map((p) => [p.id, p]));
   // The one speaking stays large until someone else speaks.
-  const lastSpeaker = useRef<string | null>(null);
   const speaking = view.speaking.find((id) => people.some((p) => p.id === id));
-  if (speaking) lastSpeaker.current = speaking;
+  const lastSpeaker = useLastSpeaker(session, speaking);
   const layout = chooseLayout({
     layout: prefs.layout,
     people: people.map((p) => p.id),
     screens: shares.map((s) => s.peer),
     pinned: prefs.pinned,
     spotlight: view.call?.spotlight ?? null,
-    speaking: lastSpeaker.current,
+    speaking: lastSpeaker,
     self: self.id,
   });
   const small = layout.stage.length ? layout.strip : layout.grid;
@@ -174,24 +187,21 @@ export function CallView({ view, session, self }: { view: SessionView; session: 
     .filter((p): p is Participant => !!p);
   const visible = shownPeople.filter((p) => (p.id !== self.id || view.added) && p.media.cam).map((p) => p.id);
   const large = layout.stage.find((k) => !isScreenKey(k)) ?? null;
-  const visibleKey = visible.join(",");
-  useEffect(() => {
-    session.setVisible(visibleKey ? visibleKey.split(",") : [], large);
-  }, [session, visibleKey, large]);
+  const showCameras = useVisibleCameras(session, visible.join(","), large);
 
   // The gallery's columns from its box.
   const grid = useRef<HTMLUListElement | null>(null);
   const count = layout.stage.length ? 0 : current.length;
-  useLayoutEffect(() => {
+  useLayoutSync(() => {
     const el = grid.current;
     if (!el) return;
     const fit = () => {
       const width = el.clientWidth;
-      const box = el.closest(".call-full") ? el.parentElement?.clientHeight || window.innerHeight : width * 1.4;
+      const box = prefs.full || el.closest(".call-full") ? el.parentElement?.clientHeight || window.innerHeight : width * 1.4;
       el.style.setProperty("--call-cols", String(galleryColumns(count, width, box)));
     };
     fit();
-    const observer = typeof ResizeObserver === "function" ? new ResizeObserver(fit) : null;
+    const observer = globalThis.ResizeObserver && new ResizeObserver(fit);
     observer?.observe(el);
     return () => observer?.disconnect();
   }, [count, prefs.full]);
@@ -235,6 +245,7 @@ export function CallView({ view, session, self }: { view: SessionView; session: 
   };
   return (
     <section
+      ref={showCameras}
       className={VIEW}
       data-layout={prefs.layout}
       data-stage={layout.stage.length ? (layout.stage.some(isScreenKey) ? "screen" : "person") : "none"}
@@ -315,7 +326,7 @@ function TileFrame({
       ref={ref}
       className={`call-frame ${size}${screen ? " screen" : ""}${pinned ? " pinned" : ""}${spotlit ? " spotlit" : ""} ${FRAME}`}
       data-tile={tileKey}
-      onDoubleClick={(e) => (e.target as Element).closest?.("button, input, label") || void toggleFullscreen(ref.current)}
+      onDoubleClick={(e) => (e.target instanceof Element && e.target.closest("button, input, label")) || toggleFullscreen(ref.current).catch(() => showError("unknown"))}
     >
       {children}
       <span className={tileActions(size === "small", pinned || spotlit)} role="group" aria-label={t(`Aktionen für ${label}`, `Actions for ${label}`)}>
@@ -336,7 +347,7 @@ function TileFrame({
             aria-pressed={spotlit}
             title={spotlit ? t("Hervorheben beenden", "End the spotlight") : t("Für alle hervorheben", "Spotlight for everyone")}
             aria-label={spotlit ? t(`Hervorheben von ${label} beenden`, `End the spotlight on ${label}`) : t(`${label} für alle hervorheben`, `Spotlight ${label} for everyone`)}
-            onClick={() => void session.spotlight(spotlit ? null : tileKey)}
+            onClick={() => session.spotlight(spotlit ? null : tileKey).catch(() => showError("unknown"))}
           >
             <Star size={14} weight={spotlit ? "fill" : "regular"} />
           </button>
@@ -346,7 +357,7 @@ function TileFrame({
           className={cn(TILE_ACTION, size === "small" && "h-5.5 w-5.5")}
           title={t("Vollbild (Doppelklick)", "Full screen (double-click)")}
           aria-label={t(`${label} im Vollbild`, `${label} in full screen`)}
-          onClick={() => void toggleFullscreen(ref.current)}
+          onClick={() => toggleFullscreen(ref.current).catch(() => showError("unknown"))}
         >
           <CornersOut size={14} />
         </button>
@@ -451,7 +462,7 @@ function ScreenTile({ view, session, share, stage }: { view: SessionView; sessio
             <>
               <span>{share.audio ? t("Du teilst deinen Bildschirm mit Ton.", "You are sharing your screen with sound.") : t("Du teilst deinen Bildschirm.", "You are sharing your screen.")}</span>
               <label className={cn(CHECK, "text-xs")}>
-                <input type="checkbox" checked={view.pointersAllowed} onChange={(e) => void session.allowPointers(e.target.checked)} /> {t("Andere dürfen zeigen", "Others may point")}
+                <input type="checkbox" checked={view.pointersAllowed} onChange={(e) => session.allowPointers(e.target.checked).catch(() => showError("unknown"))} /> {t("Andere dürfen zeigen", "Others may point")}
               </label>
             </>
           ) : allowed && view.speaker ? (
@@ -504,7 +515,7 @@ export function ScreenView({
     pan: { x: number; y: number };
   } | null>(null);
   const [zoom, setZoom] = useState({ scale: 1, x: 0, y: 0 });
-  useLayoutEffect(() => {
+  useLayoutSync(() => {
     const el = inner.current;
     if (!el) return;
     el.style.setProperty("--call-zoom", String(zoom.scale));
@@ -654,7 +665,7 @@ function PointerDot({ pointer }: { pointer: PointerShown }) {
     [pointer.x, pointer.y],
   );
   return (
-    <span ref={ref} className="call-tints pointer-events-none absolute top-[var(--call-pointer-y,50%)] left-[var(--call-pointer-x,50%)] -mt-1.75 -ml-1.75 h-3.5 w-3.5 rounded-[50%] border-2 border-call-pointer shadow-call-pointer" data-avatar-tint={(pointer.name.charCodeAt(0) || 0) % 4}>
+    <span ref={ref} className="call-tints pointer-events-none absolute top-(--call-pointer-y,50%) left-(--call-pointer-x,50%) -mt-1.75 -ml-1.75 h-3.5 w-3.5 rounded-[50%] border-2 border-call-pointer shadow-call-pointer" data-avatar-tint={(pointer.name.charCodeAt(0) || 0) % 4}>
       <span className="absolute top-3.5 left-2.5 rounded-[0.25rem] bg-call-pointer px-1.5 py-px text-2xs whitespace-nowrap text-avatar-text">{pointer.name}</span>
     </span>
   );

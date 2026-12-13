@@ -1,3 +1,4 @@
+import { z } from "zod";
 // What opening a database sends of related databases (#383,
 // modules/database-model/related-data.ts relatedForView()): every record of a directly related
 // database with its title and icon, the cells its rollups read (through
@@ -11,8 +12,10 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Field, Identity, Row } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-related-view-"));
-const { id, run } = await import("../modules/platform/db");
+const { field } = await import("../modules/databases/database-schema");
+const { id, run, one } = await import("../modules/platform/db");
 const { bootstrap, command, pageData, rows } = await import("../modules/api/api");
 const { createWorkspace } = await import("../modules/workspaces/seed");
 const { relatedData, relatedForView } = await import("../modules/database-model/related-data");
@@ -20,21 +23,25 @@ const { computedCells } = await import("../modules/database-model/database");
 
 const uid = id();
 await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, "Owner", "owner@example.com");
-const owner = { id: uid, name: "Owner", email: "owner@example.com", groups: [], isAdmin: false, disabled: 0, created_at: "" } as Identity;
+const owner: Identity = { id: uid, name: "Owner", email: "owner@example.com", groups: [], isAdmin: false, disabled: 0, created_at: "" };
 const wid = await createWorkspace(owner.id, "Related");
 const space = (await bootstrap(owner, wid)).spaces[0].id;
 async function database(title: string, fields: Field[]) {
-  const pid = ((await command(owner, { action: "page.create", workspaceId: wid, spaceId: space, title, kind: "database" })) as { id: string }).id;
+  const pid = createdResult(await command(owner, { action: "page.create", workspaceId: wid, spaceId: space, title, kind: "database" })).id;
   await run("UPDATE databases SET fields=? WHERE page_id=?", JSON.stringify(fields), pid);
   return pid;
 }
 const setFields = (pid: string, fields: Field[]) => run("UPDATE databases SET fields=? WHERE page_id=?", JSON.stringify(fields), pid);
-async function record(pid: string, cells: Record<string, unknown>, extra: { content?: string; icon?: string } = {}) {
+async function storedFields(pid: string): Promise<Field[]> {
+  const stored = await one<{ fields: string }>("SELECT fields FROM databases WHERE page_id=?", pid);
+  return z.array(field).parse(JSON.parse(stored!.fields));
+}
+async function record(pid: string, cells: Row["cells"], extra: { content?: string; icon?: string } = {}) {
   const rid = id();
   await run("INSERT INTO rows(id,page_id,cells,created_by,content,icon,number) VALUES(?,?,?,?,?,?,?)", rid, pid, JSON.stringify(cells), owner.id, extra.content || "", extra.icon || "", Math.floor(Math.random() * 1000));
   return rid;
 }
-const f = (field: Partial<Field> & { id: string; type: Field["type"] }) => ({ name: field.id, ...field }) as Field;
+const f = (field: Partial<Field> & { id: string; type: Field["type"] }): Field => ({ name: field.id, ...field });
 
 // D ← C ← B ← A (root), plus E only B relates to (no rollup reaches it).
 const D = await database("D", [f({ id: "title", type: "text" }), f({ id: "weight", type: "number" })]);
@@ -73,7 +80,7 @@ const A = await database("A", [
   f({ id: "local", type: "formula", formula: 'prop("bEstimate") + 1' }),
 ]);
 // A self relation of A.
-const fieldsA = JSON.parse(JSON.stringify([
+const fieldsA = [
   f({ id: "title", type: "text" }),
   f({ id: "toB", type: "relation", relationPage: B }),
   f({ id: "self", type: "relation", relationPage: A }),
@@ -86,7 +93,7 @@ const fieldsA = JSON.parse(JSON.stringify([
   f({ id: "bOriginal", type: "rollup", relationField: "toB", rollupField: "notes", aggregate: "show_original" }),
   f({ id: "selfCount", type: "rollup", relationField: "self", aggregate: "count" }),
   f({ id: "local", type: "formula", formula: 'prop("bEstimate") + 1' }),
-])) as Field[];
+];
 await setFields(A, fieldsA);
 const ds = [await record(D, { title: "d1", weight: 3 }), await record(D, { title: "d2", weight: 4 })];
 const es = [await record(E, { title: "e1", secret: "s" })];
@@ -111,7 +118,7 @@ async function compare(label: string) {
     assert.deepEqual(
       computedCells(row, fieldsA, view(slim), slim.relatedSchemas),
       computedCells(row, fieldsA, view(full), full.relatedSchemas),
-      `${label}: computed cells of ${row.cells.title}`,
+      `${label}: computed cells of ${String(row.cells.title)}`,
     );
   // Every record of a directly related database with title and icon.
   assert.deepEqual(slim.related[B].map((r) => [r.id, r.cells.title, r.icon]), full.related[B].map((r) => [r.id, r.cells.title, r.icon]));
@@ -134,7 +141,7 @@ test("the view computes the same values with the slim related data", async () =>
 });
 
 test("a formula with a computed prop() reads all properties; changes keep the values equal", async () => {
-  const fieldsB = (JSON.parse((await (await import("../modules/platform/db")).one<{ fields: string }>("SELECT fields FROM databases WHERE page_id=?", B))!.fields) as Field[]).map((x) =>
+  const fieldsB = (await storedFields(B)).map((x) =>
     x.id === "calc" ? { ...x, formula: 'prop("not" + "es") + prop("x")' } : x,
   );
   await setFields(B, fieldsB);
@@ -163,7 +170,7 @@ test("a formula with a computed prop() reads all properties; changes keep the va
   // A database reached only by a count rollup: its records, no cells.
   const G = await database("G", [f({ id: "title", type: "text" }), f({ id: "z", type: "number" })]);
   const g1 = await record(G, { title: "g1", z: 1 });
-  const fieldsC = JSON.parse((await (await import("../modules/platform/db")).one<{ fields: string }>("SELECT fields FROM databases WHERE page_id=?", C))!.fields) as Field[];
+  const fieldsC = await storedFields(C);
   await setFields(C, [...fieldsC, f({ id: "toG", type: "relation", relationPage: G }), f({ id: "gCount", type: "rollup", relationField: "toG", aggregate: "count" })]);
   await run("UPDATE rows SET cells=? WHERE id=?", JSON.stringify({ name: "c1", y: 5, toD: ds, toG: [g1] }), cs[0]);
   await setFields(B, fieldsB.map((x) => (x.id === "cSum" ? { ...x, rollupField: "gCount", aggregate: "sum" } : x)));
@@ -175,7 +182,8 @@ test("a formula with a computed prop() reads all properties; changes keep the va
 });
 
 test("opening the database sends the slim related data and still works for its own records", async () => {
-  const data = (await pageData(owner, A, { presence: false })) as unknown as { rows: Row[]; related: Record<string, Row[]>; relatedSchemas: Record<string, Field[]> };
+  const data = await pageData(owner, A, { presence: false });
+  if (!("rows" in data && "related" in data)) throw new Error("Expected database page data");
   assert.equal(data.rows.length, 2);
   assert.ok(data.related[B] && !data.related[E]);
   assert.deepEqual(data.related[A], []);

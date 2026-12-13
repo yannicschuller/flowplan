@@ -1,3 +1,4 @@
+import { z } from "zod/mini";
 import type { Text } from "../feature-blocks";
 
 // The questions of the feature assistant (#836, epic #835): nine for
@@ -171,12 +172,14 @@ export const askedQuestions = <Q extends Question>(questions: readonly Q[], answ
 // Unknown questions and answers are dropped (a link or an older client), as
 // are the answers to skipped questions.
 export type Answers = Partial<Record<QuestionId, string | string[]>>;
-export function normaliseAnswers(input: unknown): Partial<Record<QuestionId, string[]>> {
+const answerFields = z.custom<object>((value) => z.util.isObject(value) || Array.isArray(value));
+export function normaliseAnswers(input: Parameters<typeof answerFields.safeParse>[0]) {
   const out: Partial<Record<QuestionId, string[]>> = {};
-  if (!input || typeof input !== "object") return out;
+  const fields = answerFields.safeParse(input);
+  if (!fields.success) return out;
   for (const q of QUESTIONS) {
-    const raw = (input as Record<string, unknown>)[q.id];
-    const list = (Array.isArray(raw) ? raw : [raw]).filter((a): a is string => typeof a === "string" && !!answerOf(q.id, a));
+    const raw: unknown = Object(fields.data)[q.id];
+    const list = (Array.isArray(raw) ? raw : [raw]).filter((a): a is string => q.answers.some((answer) => answer.id === a));
     const unique = [...new Set(list)];
     if (unique.length) out[q.id] = q.multiple ? unique : unique.slice(0, 1);
   }

@@ -3,12 +3,15 @@
 // cells, the tag view and search with access rules, guests, conversions and
 // end-to-end encrypted spaces.
 import { nowText } from "../modules/platform/db-driver/dialect";
+import { z } from "zod";
+import { createdResult } from "./helpers/created-result";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { Field, Identity, Page } from "../modules/shared/types";
+import type { Field, Identity, Page, Row } from "../modules/shared/types";
+import { tokenResult } from "./helpers/token-result";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-tag-fields-"));
 const { one, run, id } = await import("../modules/platform/db");
 const { createWorkspace } = await import("../modules/workspaces/seed");
@@ -18,10 +21,10 @@ const { tagListing } = await import("../modules/documents/page-properties-server
 const { prepareTagFields, taggedRecords } = await import("../modules/databases/tag-fields");
 const { sharedContent, mutateSharedContent } = await import("../modules/publishing/shared-content");
 
-async function account(name: string) {
+async function account(name: string): Promise<Identity> {
   const uid = id();
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${name}@example.test`);
-  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" } as Identity;
+  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" };
 }
 const owner = await account("Olga"),
   editor = await account("Emil"),
@@ -33,24 +36,24 @@ await run("INSERT INTO members VALUES(?,?,?)", wid, viewer.id, "viewer");
 await run("INSERT INTO members VALUES(?,?,?)", wid, guest.id, "editor");
 await run("INSERT INTO workspace_guests(workspace_id,user_id) VALUES(?,?)", wid, guest.id);
 const team = (await bootstrap(owner, wid)).spaces[0].id;
-type Result = { id: string } & Record<string, unknown>;
-const act = async (input: Record<string, unknown>, as = owner) => (await command(as, input)) as Result;
+const act = async <Input extends { action: string }>(input: Input, as = owner) => command(as, input);
 const tagId = async (name: string) => (await one<{ id: string }>("SELECT id FROM page_tags WHERE workspace_id=? AND name=?", wid, name))?.id;
 const tagNames = async () => (await bootstrap(owner, wid)).taxonomy!.tags.map((t) => t.name);
 
-const db = (await act({ action: "page.create", workspaceId: wid, spaceId: team, title: "Projekte", kind: "database" })).id;
+const db = createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: team, title: "Projekte", kind: "database" })).id;
 const fields = async (): Promise<Field[]> => (await database(db)).fields;
 const schema = async (next: Field[], as = owner) => await act({ action: "database.update", pageId: db, version: (await database(db)).version, fields: next, views: (await database(db)).views }, as);
-const cells = async (rowId: string) => JSON.parse((await one<{ cells: string }>("SELECT cells FROM rows WHERE id=?", rowId))!.cells) as Record<string, unknown>;
-const record = async (title: string, values: Record<string, unknown> = {}, as = owner, pageId = db) =>
-  (await act({ action: "row.create", pageId, cells: { [(await database(pageId)).fields[0].id]: title, ...values } }, as)).id;
-const update = async (rowId: string, values: Record<string, unknown>, as = owner, pageId = db) =>
+const cells = async (rowId: string) => z.record(z.string(), z.json()).parse(JSON.parse((await one<{ cells: string }>("SELECT cells FROM rows WHERE id=?", rowId))!.cells));
+const createRecord = async (title: string, values: Row["cells"] = {}, as = owner, pageId = db) =>
+  act({ action: "row.create", pageId, cells: { [(await database(pageId)).fields[0].id]: title, ...values } }, as);
+const record = async (...args: Parameters<typeof createRecord>) => createdResult(await createRecord(...args)).id;
+const update = async (rowId: string, values: Row["cells"], as = owner, pageId = db) =>
   await act({ action: "row.update", pageId, rowId, version: (await one<{ version: number }>("SELECT version FROM rows WHERE id=?", rowId))!.version, cells: values }, as);
 const hits = async (query: string, as = owner) => (await searchWorkspace(as, wid, query)).map((h) => (h.rowId ? `row:${h.title}` : h.title));
 
 // An existing page tag, and a multi-select with its own options.
-const kunde = (await act({ action: "tag.save", workspaceId: wid, name: "Kunde" })).id;
-const angebotPage = (await act({ action: "page.create", workspaceId: wid, spaceId: team, title: "Angebot Seite", kind: "document" })).id;
+const kunde = createdResult(await act({ action: "tag.save", workspaceId: wid, name: "Kunde" })).id;
+const angebotPage = createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: team, title: "Angebot Seite", kind: "document" })).id;
 await act({ action: "page.properties", pageId: angebotPage, tags: [kunde] });
 await schema([...await fields(), { id: "themen", name: "Themen", type: "multiselect", options: ["kunde", "Intern"] }]);
 const alpha = await record("Alpha", { themen: ["kunde", "Intern"] });
@@ -82,7 +85,7 @@ test("values that are no tag yet create one for editors, not for viewers or gues
   assert.equal(await tagId("Gast-Tag"), undefined);
   await update(beta, { themen: ["Intern"] }, guest);
   assert.deepEqual((await cells(beta)).themen, ["Intern"]);
-  await assert.rejects(async () => await record("Gamma", { themen: ["Gast-Tag"] }, guest), /Neue Tags/);
+  await assert.rejects(async () => await createRecord("Gamma", { themen: ["Gast-Tag"] }, guest), /Neue Tags/);
   // A read token never creates.
   await assert.rejects(async () => await update(beta, { themen: ["Token"] }, { ...editor, apiScope: "read" }), /nur lesen/);
   await update(beta, { themen: ["Intern", "Neu"] });
@@ -114,16 +117,19 @@ test("renaming, merging and deleting a tag rewrites the cells", async () => {
 
 test("records with tags appear in the tag view and the search, with access rules", async () => {
   await update(beta, { themen: ["Kunde"] });
-  const listing = (await tagListing(owner, wid, kunde)) as unknown as { tags: { id: string; pages: number; records: number }[]; records: { row_id: string }[] };
+  const listing = await tagListing(owner, wid, kunde);
   assert.equal(listing.tags.find((t) => t.id === kunde)!.records, 2);
+  assert.ok(listing.records);
   assert.deepEqual(listing.records.map((r) => r.row_id).sort(), [alpha, beta].sort());
   assert.deepEqual((await hits("#Kunde")).sort(), ["Angebot Seite", "row:Alpha", "row:Beta"].sort());
   assert.ok((await hits("Alpha #Kunde")).includes("row:Alpha"));
   assert.ok(!(await hits("Alpha -#Kunde")).includes("row:Alpha"));
   // A private record of the owner stays hidden from the editor.
   await run("UPDATE rows SET access='private' WHERE id=?", beta);
+  const visible = await tagListing(editor, wid, kunde);
+  assert.ok(visible.records);
   assert.deepEqual(
-    ((await tagListing(editor, wid, kunde)) as unknown as { records: { row_id: string }[] }).records.map((r) => r.row_id),
+    visible.records.map((r) => r.row_id),
     [alpha],
   );
   assert.ok(!(await hits("#Kunde", editor)).includes("row:Beta"));
@@ -134,7 +140,7 @@ test("records with tags appear in the tag view and the search, with access rules
   assert.ok(!(await hits("#Kunde", editor)).includes("row:Alpha"));
   await schema((await fields()).map((f) => (f.id === "themen" ? { ...f, access: undefined } : f)));
   // Behind a journal PIN or in the trash: gone.
-  const journal = (await act({ action: "page.create", workspaceId: wid, spaceId: team, title: "Tagebuch", kind: "journal" })).id;
+  const journal = createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: team, title: "Tagebuch", kind: "journal" })).id;
   await run("UPDATE pages SET parent_id=? WHERE id=?", journal, db);
   await run("INSERT INTO journal_settings(page_id,lock_hash) VALUES(?,?)", journal, "pin-hash");
   assert.equal((await taggedRecords(owner, wid)).length, 0);
@@ -148,15 +154,17 @@ test("records with tags appear in the tag view and the search, with access rules
 });
 
 test("guests learn only the tags of records shared with them", async () => {
-  const secret = (await act({ action: "tag.save", workspaceId: wid, name: "Geheim" })).id;
-  const other = (await act({ action: "page.create", workspaceId: wid, spaceId: team, title: "Intern", kind: "document" })).id;
+  const secret = createdResult(await act({ action: "tag.save", workspaceId: wid, name: "Geheim" })).id;
+  const other = createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: team, title: "Intern", kind: "document" })).id;
   await act({ action: "page.properties", pageId: other, tags: [secret] });
   // The guest sees the database (grant above): its records' tags only.
   const taxonomy = (await bootstrap(guest, wid)).taxonomy!;
   assert.deepEqual(taxonomy.tags.map((t) => t.name), ["Kunde"]);
-  const data = (await pageData(guest, db)) as unknown as { database: { fields: Field[] } };
+  const data = await pageData(guest, db);
+  assert.ok("database" in data && data.database);
   assert.deepEqual(data.database.fields.find((f) => f.id === "themen")!.options, ["Kunde"]);
-  const asOwner = (await pageData(owner, db)) as unknown as { database: { fields: Field[] } };
+  const asOwner = await pageData(owner, db);
+  assert.ok("database" in asOwner && asOwner.database);
   assert.ok(asOwner.database.fields.find((f) => f.id === "themen")!.options!.includes("Geheim"));
   // A private record's tags stay unknown too.
   await update(alpha, { themen: ["Kunde", "Geheim"] });
@@ -168,7 +176,7 @@ test("guests learn only the tags of records shared with them", async () => {
 });
 
 test("share links offer only the record's own tags and create none", async () => {
-  const token = (await act({ action: "share.create", pageId: db, role: "editor", includeChildren: false, name: "Gäste" })).token as string;
+  const token = tokenResult(await act({ action: "share.create", pageId: db, role: "editor", includeChildren: false, name: "Gäste" })).token;
   const shared = await sharedContent(token, db, alpha);
   assert.deepEqual(shared.fields.find((f) => f.id === "themen")!.options, ["Kunde"]);
   assert.ok(!JSON.stringify(shared).includes("Geheim"));
@@ -181,11 +189,13 @@ test("share links offer only the record's own tags and create none", async () =>
 test("turn into page carries the record's tags; turn into record the page's", async () => {
   const gamma = await record("Gamma", { themen: ["Kunde", "Projekt"] });
   const moved = await act({ action: "record.toPage", pageId: db, rowId: gamma, spaceId: team, keepProperties: false });
-  const page = moved.id;
-  const tags = ((await pageData(owner, page)) as { properties?: { tags: string[] } }).properties!.tags;
+  const page = createdResult(moved).id;
+  const data = await pageData(owner, page);
+  assert.ok("properties" in data && data.properties);
+  const tags = data.properties.tags;
   assert.deepEqual(tags, [kunde, await tagId("Projekt")]);
   // And back: into the database's first tag-backed property.
-  const back = (await act({ action: "page.toRecord", pageId: angebotPage, databaseId: db })) as unknown as { rowId: string };
+  const back = z.object({ rowId: z.string() }).parse(await act({ action: "page.toRecord", pageId: angebotPage, databaseId: db }));
   assert.deepEqual((await cells(back.rowId)).themen, ["Kunde"]);
 });
 

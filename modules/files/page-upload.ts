@@ -59,7 +59,7 @@ export async function storeUploadFile(
     return await store(user, page, { ...file, sha256 }, null);
   } catch (error) {
     rmSync(path, { force: true });
-    await unpublishUpload(file.id).catch(() => {});
+    await unpublishUpload(file.id).catch(() => console.error("Failed to remove rolled-back upload from storage"));
     throw error;
   }
 }
@@ -88,7 +88,7 @@ async function store(
         } catch {}
         // Cluster mode: out of the bucket again (published below), e.g. when
         // a later file of the same share is refused (modules/databases/file-pages.ts).
-        void unpublishUpload(file.id).catch(() => {});
+        unpublishUpload(file.id).catch(() => console.error("Failed to remove rolled-back upload from storage"));
       });
       // Cluster mode: into the bucket before the answer (modules/platform/storage.ts).
       await publishUpload(file.id);

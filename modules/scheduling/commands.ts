@@ -3,6 +3,7 @@
 // use them. Every one belongs to the feature switch "scheduling"
 // (modules/feature-modules/instance-modules.ts COMMAND_PREFIXES); guest links check
 // "guestlinks" as well.
+import type { CommandRunner } from "@/modules/platform/command-runner";
 import { HttpError } from "@/modules/platform/http-error";
 import type { Identity } from "@/modules/shared/types";
 import "@/modules/calls/call-context";
@@ -28,7 +29,7 @@ export const isSchedulingAction = (action: string): action is SchedulingAction =
 // Changes that send mail: the queue is flushed once the command committed.
 export const MAILING_ACTIONS: readonly SchedulingAction[] = ["scheduling.create", "scheduling.update", "scheduling.cancel", "scheduling.decide"];
 
-export async function schedulingCommand(user: Identity, action: string, input: Record<string, unknown>) {
+export async function schedulingCommand(user: Identity, action: string, input: Parameters<CommandRunner>[1]) {
   if (!isSchedulingAction(action)) throw new HttpError(400, "Unbekannte Aktion.");
   // Not with a read token (modules/api/api.ts refuses those earlier); the free/busy
   // switch is the person's own.

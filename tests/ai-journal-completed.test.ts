@@ -10,6 +10,7 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Identity, Page } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-ai-journal-completed-"));
 process.env.FLOWPLAN_AI_REQUESTS_PER_HOUR = "100000";
@@ -43,14 +44,14 @@ const ben = await person("Ben");
 const wid = await createWorkspace(admin.id, "Journal");
 await run("INSERT INTO members VALUES(?,?,?)", wid, ben.id, "editor");
 const space = (await bootstrap(admin, wid)).spaces[0].id;
-const act = async (body: Record<string, unknown>, as: Identity = admin): Promise<any> => await command(as, body);
+const act = async <Input extends { action: string }>(body: Input, as: Identity = admin): Promise<any> => await command(as, body);
 
 const mock = await startOllamaMock();
 after(() => mock.close());
 await act({ action: "admin.ai", settings: { enabled: true, provider: { kind: "ollama", baseUrl: mock.base, model: "chat", embeddingModel: "" } } });
 
 async function tasksDatabase(title: string, parentId?: string) {
-  const pageId = (await act({ action: "page.create", workspaceId: wid, spaceId: space, kind: "database", title, databaseKind: "empty", ...(parentId ? { parentId } : {}) })).id as string;
+  const pageId = createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: space, kind: "database", title, databaseKind: "empty", ...(!!parentId && { parentId }) })).id;
   await act({
     action: "database.update",
     pageId,
@@ -66,7 +67,7 @@ async function tasksDatabase(title: string, parentId?: string) {
 const version = async (rid: string) => (await one<{ version: number }>("SELECT version FROM rows WHERE id=?", rid))!.version;
 // A record made done by `as` at a given moment (the log takes the time of the change).
 async function doneRecord(pageId: string, title: string, at: string, as: Identity = admin) {
-  const rowId = (await act({ action: "row.create", pageId, cells: { title, status: "Offen" } }, as)).id as string;
+  const rowId = createdResult(await act({ action: "row.create", pageId, cells: { title, status: "Offen" } }, as)).id;
   await act({ action: "row.update", pageId, rowId, version: await version(rowId), cells: { status: "Erledigt" } }, as);
   const last = (await one<{ id: string }>("SELECT id FROM row_status_log WHERE row_id=? AND done=1 ORDER BY at DESC LIMIT 1", rowId))!;
   await run("UPDATE row_status_log SET at=? WHERE id=?", Date.parse(at), last.id);
@@ -76,7 +77,7 @@ const page = async (pageId: string) => (await one<Page>("SELECT * FROM pages WHE
 
 const DATE = "2026-11-12";
 const tasks = await tasksDatabase("Aufgaben");
-const journalId = (await act({ action: "page.create", workspaceId: wid, spaceId: space, title: "Tagebuch", kind: "journal" })).id as string;
+const journalId = createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: space, title: "Tagebuch", kind: "journal" })).id;
 const { dayId } = await rollJournal(admin, await page(journalId), DATE, DATE);
 await run("UPDATE documents SET html=?,state=? WHERE page_id=?", "<p>Ein ruhiger Tag.</p>", htmlState("<p>Ein ruhiger Tag.</p>"), dayId);
 const report = await doneRecord(tasks, "Bericht schreiben", `${DATE}T09:00:00Z`);
@@ -117,7 +118,7 @@ test("another person's private record stays out; records closed to the AI too", 
 });
 
 test("journals with a PIN stay closed to the AI, even while unlocked", async () => {
-  const pinJournal = (await act({ action: "page.create", workspaceId: wid, spaceId: space, title: "Privat", kind: "journal" })).id as string;
+  const pinJournal = createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: space, title: "Privat", kind: "journal" })).id;
   const pinTasks = await tasksDatabase("PIN-Aufgaben", pinJournal);
   await doneRecord(pinTasks, "Hinter der PIN", `${DATE}T12:00:00Z`);
   const { dayId: pinDay } = await rollJournal(admin, await page(pinJournal), DATE, DATE);
@@ -144,7 +145,7 @@ test("pages that are no journal day are unchanged; a switched-off list stays out
   assert.equal((await aiPageParts(admin, await page(tasks), report, { zone: "UTC" })).completed, "");
   // The journal's own page and a day of a journal with the list switched off.
   assert.equal(await aiCompletedSection(admin, await page(journalId), { zone: "UTC" }), "");
-  const quiet = (await act({ action: "page.create", workspaceId: wid, spaceId: space, title: "Ohne Liste", kind: "journal" })).id as string;
+  const quiet = createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: space, title: "Ohne Liste", kind: "journal" })).id;
   const { dayId: quietDay } = await rollJournal(admin, await page(quiet), DATE, DATE);
   assert.notEqual(await aiCompletedSection(admin, await page(quietDay), { zone: "UTC" }), "");
   await act({ action: "journal.settings", pageId: quiet, options: { completed: false } });

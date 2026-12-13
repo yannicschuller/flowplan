@@ -21,7 +21,7 @@ const { openTasks, withoutOpenTasks } = await import("../modules/journal/journal
 
 const schema = documentSchema();
 const p = (text: string) => schema.nodes.paragraph.create(null, text ? schema.text(text) : null);
-const task = (text: string, attrs: Record<string, unknown> = {}, ...sub: Node[]) =>
+const task = (text: string, attrs: Node["attrs"] = {}, ...sub: Node[]) =>
   schema.nodes.taskItem.create({ checked: false, ...attrs }, [p(text), ...(sub.length ? [schema.nodes.taskList.create(null, sub)] : [])]);
 const tasks = (...items: Node[]) => schema.nodes.taskList.create(null, items);
 const doc = (...blocks: Node[]) => schema.nodes.doc.create(null, blocks);
@@ -62,7 +62,7 @@ test("the states and their attributes", () => {
   // An older client unticked a cancelled task, ticked one in progress: the box decides.
   assert.equal(taskStatusOf({ checked: false, status: "cancelled" }), "open");
   assert.equal(taskStatusOf({ checked: true, status: "progress" }), "done");
-  assert.deepEqual(["open", "progress", "done", "cancelled", "deferred"].map((s) => nextStatus(s as never)), ["progress", "done", "open", "open", "open"]);
+  assert.deepEqual((["open", "progress", "done", "cancelled", "deferred"] as const).map((s) => nextStatus(s)), ["progress", "done", "open", "open", "open"]);
   assert.equal(markdownSymbol({ checked: false, symbol: "?" }), "?");
   assert.equal(markdownSymbol({ checked: true, symbol: "?" }), "x");
   assert.equal(attrsOfSymbol("1"), null);

@@ -3,11 +3,13 @@
 // in a bookmarks database behind a journal PIN or a locked one (#507; the
 // same lock gap in page.fromShare and bookmarks.import).
 import { test } from "node:test";
+import { z } from "zod";
 import assert from "node:assert/strict";
+import { rejectionStatus } from "./helpers/rejection";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { Field, Identity, Page } from "../modules/shared/types";
+import type { Identity, Page } from "../modules/shared/types";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-clipper-rules-"));
 process.env.APP_URL = "https://flowplan.example.test";
 const { run, id, one } = await import("../modules/platform/db");
@@ -17,17 +19,17 @@ const { createApiToken } = await import("../modules/auth/api-tokens");
 const { clipperUser, saveClip } = await import("../modules/capture/clipper");
 const { addBookmarks } = await import("../modules/capture/web-clip");
 
-async function account(name: string) {
+async function account(name: string): Promise<Identity> {
   const uid = id();
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${name}@example.test`);
-  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" } as Identity;
+  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" };
 }
-const status = async (fn: () => Promise<unknown>) => {
+const status = async <T>(fn: () => Promise<T>) => {
   try {
     await fn();
     return 200;
   } catch (e) {
-    return (e as { status?: number }).status ?? String(e);
+    return rejectionStatus(e) ?? "Missing rejection status";
   }
 };
 const owner = await account("rules-owner"),
@@ -37,8 +39,10 @@ await run("INSERT INTO members VALUES(?,?,?)", wid, editor.id, "editor");
 const space = (await bootstrap(owner, wid)).spaces[0].id;
 const token = (await createApiToken(editor, { name: "Clip", scope: "clipper" })).token;
 const clip = await clipperUser(new Headers({ authorization: `Bearer ${token}` }));
-const fieldsOf = async (pageId: string) => JSON.parse((await one<{ fields: string }>("SELECT fields FROM databases WHERE page_id=?", pageId))!.fields) as Field[];
-const cellsOf = async (rowId: string) => JSON.parse((await one<{ cells: string }>("SELECT cells FROM rows WHERE id=?", rowId))!.cells) as Record<string, unknown>;
+const fields = z.array(z.object({ id: z.string(), name: z.string(), options: z.array(z.string()).optional() }));
+const cells = z.object({ tags: z.array(z.string()).optional(), bm_favicon: z.string().optional(), bm_tags: z.array(z.string()).optional(), bm_url: z.string().optional() });
+const fieldsOf = async (pageId: string) => fields.parse(JSON.parse((await one<{ fields: string }>("SELECT fields FROM databases WHERE page_id=?", pageId))!.fields));
+const cellsOf = async (rowId: string) => cells.parse(JSON.parse((await one<{ cells: string }>("SELECT cells FROM rows WHERE id=?", rowId))!.cells));
 const rowCount = async (pageId: string) => (await one<{ n: number }>("SELECT COUNT(*) n FROM rows WHERE page_id=?", pageId))!.n;
 const BOOKMARK_FIELDS = [
   { id: "title", name: "Name", type: "text" },
@@ -158,7 +162,7 @@ test("a hidden private highlight or bookmark of another member neither blocks no
   const hiddenThree = await saveClip(owner, { mode: "bookmark", target: { workspaceId: ws, pageId: bookmarks }, url: "https://jobs.example/three" });
   await run("UPDATE rows SET access='private' WHERE id=?", hiddenThree.rowId!);
   const html = '<DL><DT><A HREF="https://jobs.example/three">Drei</A><DT><A HREF="https://jobs.example/two">Zwei</A></DL>';
-  const imported = (await command(editor, { action: "bookmarks.import", workspaceId: ws, spaceId: home, html })) as { added: number; skipped: number };
+  const imported = z.object({ added: z.number(), skipped: z.number() }).parse(await command(editor, { action: "bookmarks.import", workspaceId: ws, spaceId: home, html }));
   // "three" is new for the editor; "two" is theirs already.
   assert.deepEqual([imported.added, imported.skipped], [1, 1]);
 });

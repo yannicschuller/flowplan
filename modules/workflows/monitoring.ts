@@ -10,7 +10,7 @@ import { workflowEventsTable } from "./db-schema/workflow-events";
 import { workflowStepsTable } from "./db-schema/workflow-steps";
 
 type Counter = "started" | "succeeded" | "failed" | "throttled" | "cascade" | "claimed" | "leaseLost" | "swept" | "dispatched" | "events";
-const holder = globalThis as { flowplanWorkflowCounters?: Record<Counter, number> & { since: number } };
+const holder: typeof globalThis & { flowplanWorkflowCounters?: Record<Counter, number> & { since: number } } = globalThis;
 const counters = () =>
   (holder.flowplanWorkflowCounters ??= { since: Date.now(), started: 0, succeeded: 0, failed: 0, throttled: 0, cascade: 0, claimed: 0, leaseLost: 0, swept: 0, dispatched: 0, events: 0 });
 export function noteWorkflow(counter: Counter, n = 1) {

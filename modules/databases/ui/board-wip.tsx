@@ -1,5 +1,6 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import { useSubscription } from "@/modules/ui/ui/effects";
+import { useEffectEvent, useRef, useState } from "react";
 import { Lock } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
 import type { View } from "@/modules/shared/types";
@@ -30,12 +31,7 @@ export function BoardWipSettings({
   // the panel closes while a field still has focus (it unmounts without a
   // blur), the pending values are saved on unmount (#131).
   const drafts = useRef(new Map<string, string>());
-  const latest = useRef({ wip, onChange });
-  useEffect(() => {
-    latest.current = { wip, onChange };
-  });
-  const commit = useRef((only?: string) => {
-    const { wip, onChange } = latest.current;
+  function commit(only?: string) {
     const all = { ...wip };
     let changed = false;
     for (const [key, value] of drafts.current) {
@@ -53,8 +49,14 @@ export function BoardWipSettings({
       }
     }
     if (changed) onChange(Object.keys(all).length ? all : undefined);
-  }).current;
-  useEffect(() => () => commit(), [commit]);
+  }
+  const commitOnClose = useEffectEvent(commit);
+  useSubscription(() => {
+    const pending = drafts.current;
+    return () => {
+      if (pending.size) commitOnClose();
+    };
+  }, []);
   // What a field shows (#720): its typed text until it is saved, then the
   // saved limit – a refused value (0, 1000) goes back, and a limit changed
   // elsewhere shows.
@@ -68,7 +70,7 @@ export function BoardWipSettings({
       <legend>{t("WIP-Limits", "WIP limits")}</legend>
       <p className="muted">{t("Höchstzahl je Spalte; leer heißt ohne Limit.", "Maximum per column; empty means no limit.")}</p>
       {columns.map((c) => (
-        <div className="board-wip-row [display:grid] grid-cols-[minmax(0,_1fr)_theme(--spacing-fixed-72)_auto] items-center gap-fixed-8" key={c.key}>
+        <div className="board-wip-row display-grid grid-cols-[minmax(0,_1fr)_theme(--spacing-fixed-72)_auto] items-center gap-fixed-8" key={c.key}>
           <span>{c.label}</span>
           <input
             type="number"

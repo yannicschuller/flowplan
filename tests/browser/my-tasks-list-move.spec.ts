@@ -4,11 +4,12 @@
 // the keyboard and on phones – tasks from documents and records alike.
 import { test, expect, type Page } from "@playwright/test";
 import { chooseSource } from "./my-tasks-filters";
+import { createdResult } from "../helpers/created-result";
 
 const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
 async function signIn(page: Page) {
   await page.request.post("/api/auth/demo", { headers: { origin } });
-  const command = async (data: Record<string, unknown>) => {
+  const command = async <Input extends { action: string }>(data: Input) => {
     const response = await page.request.post("/api/command", { headers: { origin }, data });
     expect(response.ok(), await response.text()).toBe(true);
     return response.json();
@@ -157,7 +158,7 @@ test("List: a record moves with its due date property; overdue and completed tak
   const { command, boot } = await signIn(page);
   const stamp = `${info.project.name} ${Date.now()}`;
   const today = await localToday(page);
-  const db = (await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, kind: "database", title: `Bauteile ${stamp}` })).id as string;
+  const db = createdResult(await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, kind: "database", title: `Bauteile ${stamp}` })).id;
   const schema = (await (await page.request.get(`/api/pages/${db}`)).json()).database;
   await command({
     action: "database.update",
@@ -172,7 +173,7 @@ test("List: a record moves with its due date property; overdue and completed tak
     views: schema.views,
   });
   const title = `Türen prüfen ${stamp}`;
-  const rowId = (await command({ action: "row.create", pageId: db, cells: { title, status: "Offen", who: boot.user.id, due: "2020-03-01" } })).id as string;
+  const rowId = createdResult(await command({ action: "row.create", pageId: db, cells: { title, status: "Offen", who: boot.user.id, due: "2020-03-01" } })).id;
   const other = `Treppe planen ${stamp}`;
   await command({ action: "row.create", pageId: db, cells: { title: other, status: "Offen", who: boot.user.id, due: shift(today, 3) } });
   const dueOnServer = async () => {

@@ -23,21 +23,23 @@
 import { useKeyboardHints } from "@/modules/ui/keyboard-hints";
 import { useInFlowplanApp } from "@/modules/ui/native-app";
 import { CircleHalf, Gift, Keyboard, Moon, Sun } from "@phosphor-icons/react";
-import { useEffect, useRef, useState } from "react";
+import { useEffectEvent, useRef, useState } from "react";
+import { z } from "zod";
+import { useSubscription } from "@/modules/ui/ui/effects";
 import { LANGUAGES, LOCALES, isLocale } from "@/modules/i18n/i18n";
 import { clearLocale, setLocale, useT } from "@/modules/i18n/ui/i18n";
 import { Select } from "@/modules/ui/ui/select";
 import { SECTION_TABS } from "@/modules/settings/settings-tabs";
 import { SettingsTabs } from "../settings-tabs";
 import { SettingGroup, SettingRow, SwitchRow } from "@/modules/settings-kit/ui/settings-ui";
-import { CONTROL, SaveState, Switch, useSaveState } from "@/modules/ui/ui/form-primitives";
+import { CONTROL, SaveState, Switch } from "@/modules/ui/ui/form-primitives";
 import { setLineNumbersByDefault, useLineNumbersByDefault } from "@/modules/documents/code-block-prefs";
 import { setBlockHandlesAlways, useBlockHandlesAlways } from "@/modules/documents/block-handle-prefs";
 import { saveOwnDiscoveryPanels, setOwnDiscoveryPanel, useDiscoveryPanelsState } from "@/modules/document-model/discovery-panels-prefs";
 import { setEdgeSwipePref, useEdgeSwipeChoosable, useEdgeSwipePref, useForwardSwipeHere } from "@/modules/ui/edge-swipe-pref";
-import { useUserSettings } from "../user-context";
+import { settingsHandler, useSettingsSave, useUserSettings, type UserSettingsProps } from "../user-context";
 import { setDrawioPref, useDrawioPrefs } from "@/modules/drawio/drawio-prefs";
-import { DRAWIO_UIS, type DrawioUi } from "@/modules/document-model/drawio";
+import { DRAWIO_UIS } from "@/modules/document-model/drawio";
 import type { TextMenuPref } from "@/modules/shared/text-menu-pref";
 import { setTextMenuPrefLocal, textMenuPref, useTextMenuPref } from "@/modules/documents/text-menu-pref-client";
 import type { PageIconPref } from "@/modules/shared/page-icon-pref";
@@ -48,7 +50,6 @@ import { quoteShortcut, setQuoteShortcutLocal, useQuoteShortcut } from "@/module
 import type { FormattingToolbarPref } from "@/modules/shared/toolbar-pref";
 import { formattingToolbar, setFormattingToolbarLocal, useFormattingToolbar } from "@/modules/documents/toolbar-pref-client";
 import { ToolbarLayoutEditor } from "./toolbar-layout-editor";
-import type { ToolbarLayoutAnswer } from "@/modules/documents/toolbar-layout-client";
 import { AppearancePreview } from "../previews";
 import { SidebarToolsSettings } from "./sidebar-tools-settings";
 import { PostponeSettings } from "./postpone-settings";
@@ -72,9 +73,12 @@ import { openWhatsNew, setUpdateNotesLevelLocal, updateNotesLevel, useUpdateNote
 import { PERSONAL_FONTS, personalFontOf } from "@/modules/appearance/personal-font";
 import { DEFAULT_FONTS, SYSTEM_FONT, bundledFont, bundledFontFaces, customFontId, fontStack } from "@/modules/appearance/theme-fonts";
 import type { Bootstrap } from "@/modules/shared/types";
-import type { LookChoice, PersonalLook } from "@/modules/appearance/workspace-theme";
+import { personalLookSchema, type LookChoice, type PersonalLook } from "@/modules/appearance/workspace-theme";
 import { pendingPatch, type PendingPatch } from "@/modules/shared/pending-patch";
 import { AccentPicker, BackgroundPicker, SWATCHES } from "./look-pickers";
+
+const savedLook = z.object({ personalLook: personalLookSchema.nullish() });
+const toolbarState = z.object({ toolbarLayout: z.unknown().optional(), standard: z.unknown().optional(), custom: z.boolean().optional() }).nullish();
 
 export default function AppearanceSection() {
   const t = useT();
@@ -82,25 +86,25 @@ export default function AppearanceSection() {
   // Inside the apps "automatic" follows the device, not a browser.
   const inApp = useInFlowplanApp();
   const { boot, mutate, theme, setTheme } = useUserSettings();
-  const [status, run] = useSaveState();
-  const [lookStatus, runLook] = useSaveState();
-  const [fontStatus, runFont] = useSaveState();
+  const [status, run] = useSettingsSave();
+  const [lookStatus, , runLook] = useSettingsSave();
+  const [fontStatus, runFont] = useSettingsSave();
   const lineNumbers = useLineNumbersByDefault();
   const handlesAlways = useBlockHandlesAlways();
   // The panels below pages and records (#1015): per account, else the
   // workspace's default.
   const discovery = useDiscoveryPanelsState();
-  const [discoveryStatus, runDiscovery] = useSaveState();
+  const [discoveryStatus, runDiscovery] = useSettingsSave();
   const edgeSwipe = useEdgeSwipePref();
   const edgeSwipeChoosable = useEdgeSwipeChoosable();
   const forwardSwipe = useForwardSwipeHere();
   const drawio = useDrawioPrefs();
   const textMenu = useTextMenuPref();
-  const [textMenuStatus, runTextMenu] = useSaveState();
+  const [textMenuStatus, runTextMenu] = useSettingsSave();
   const chooseTextMenu = (value: TextMenuPref) => {
     const before = textMenuPref();
     setTextMenuPrefLocal(value);
-    void runTextMenu(async () => {
+    runTextMenu(async () => {
       try {
         await mutate({ action: "profile.textMenu", textMenu: value });
       } catch (e) {
@@ -110,11 +114,11 @@ export default function AppearanceSection() {
     });
   };
   const pageIcon = usePageIconPref();
-  const [pageIconStatus, runPageIcon] = useSaveState();
+  const [pageIconStatus, runPageIcon] = useSettingsSave();
   const choosePageIcon = (value: PageIconPref) => {
     const before = pageIconPref();
     setPageIconPrefLocal(value);
-    void runPageIcon(async () => {
+    runPageIcon(async () => {
       try {
         await mutate({ action: "profile.pageIcon", pageIcon: value });
       } catch (e) {
@@ -124,11 +128,11 @@ export default function AppearanceSection() {
     });
   };
   const linkIcon = useExternalLinkIcon();
-  const [linkIconStatus, runLinkIcon] = useSaveState();
+  const [linkIconStatus, runLinkIcon] = useSettingsSave();
   const chooseLinkIcon = (on: boolean) => {
     const before = externalLinkIcon();
     setExternalLinkIconLocal(on);
-    void runLinkIcon(async () => {
+    runLinkIcon(async () => {
       try {
         await mutate({ action: "profile.externalLinkIcon", externalLinkIcon: on });
       } catch (e) {
@@ -138,11 +142,11 @@ export default function AppearanceSection() {
     });
   };
   const quoteMarker = useQuoteShortcut();
-  const [quoteStatus, runQuote] = useSaveState();
+  const [quoteStatus, runQuote] = useSettingsSave();
   const chooseQuoteMarker = (value: QuoteShortcutPref) => {
     const before = quoteShortcut();
     setQuoteShortcutLocal(value);
-    void runQuote(async () => {
+    runQuote(async () => {
       try {
         await mutate({ action: "profile.quoteShortcut", quoteShortcut: value });
       } catch (e) {
@@ -152,11 +156,11 @@ export default function AppearanceSection() {
     });
   };
   const toolbar = useFormattingToolbar();
-  const [toolbarStatus, runToolbar] = useSaveState();
+  const [toolbarStatus, runToolbar] = useSettingsSave();
   const chooseToolbar = (value: FormattingToolbarPref) => {
     const before = formattingToolbar();
     setFormattingToolbarLocal(value);
-    void runToolbar(async () => {
+    runToolbar(async () => {
       try {
         await mutate({ action: "profile.formattingToolbar", formattingToolbar: value });
       } catch (e) {
@@ -166,11 +170,11 @@ export default function AppearanceSection() {
     });
   };
   const motion = useMotionPref(boot.motion);
-  const [motionStatus, runMotion] = useSaveState();
+  const [motionStatus, runMotion] = useSettingsSave();
   const chooseMotion = (value: MotionPref) => {
     const before = motionPref();
     setMotionPrefLocal(value);
-    void runMotion(async () => {
+    runMotion(async () => {
       try {
         await mutate({ action: "profile.motion", motion: value });
       } catch (e) {
@@ -181,11 +185,11 @@ export default function AppearanceSection() {
   };
   // "Textgröße" (#857, modules/shared/text-size-pref.ts): applies at once, back on failure.
   const textSize = useTextSize(boot.textSize);
-  const [textSizeStatus, runTextSize] = useSaveState();
+  const [textSizeStatus, runTextSize] = useSettingsSave();
   const chooseTextSize = (value: TextSize) => {
     const before = textSizePref();
     setTextSizeLocal(value);
-    void runTextSize(async () => {
+    runTextSize(async () => {
       try {
         await mutate({ action: "profile.textSize", textSize: value });
       } catch (e) {
@@ -195,11 +199,11 @@ export default function AppearanceSection() {
     });
   };
   const allWide = useFullWidthPages(!!boot.fullWidthPages);
-  const [wideStatus, runWide] = useSaveState();
+  const [wideStatus, runWide] = useSettingsSave();
   const chooseWide = (on: boolean) => {
     const before = fullWidthPages();
     setFullWidthPagesLocal(on);
-    void runWide(async () => {
+    runWide(async () => {
       try {
         await mutate({ action: "profile.fullWidthPages", fullWidthPages: on });
       } catch (e) {
@@ -209,11 +213,11 @@ export default function AppearanceSection() {
     });
   };
   const margin = useCommentMargin();
-  const [marginStatus, runMargin] = useSaveState();
+  const [marginStatus, runMargin] = useSettingsSave();
   const chooseMargin = (on: boolean) => {
     const before = commentMargin();
     setCommentMarginLocal(on);
-    void runMargin(async () => {
+    runMargin(async () => {
       try {
         await mutate({ action: "profile.commentMargin", commentMargin: on });
       } catch (e) {
@@ -223,11 +227,11 @@ export default function AppearanceSection() {
     });
   };
   const strikeDone = useStrikeDoneTasks();
-  const [strikeStatus, runStrike] = useSaveState();
+  const [strikeStatus, runStrike] = useSettingsSave();
   const chooseStrike = (on: boolean) => {
     const before = strikeDoneTasks();
     setStrikeDoneTasksLocal(on);
-    void runStrike(async () => {
+    runStrike(async () => {
       try {
         await mutate({ action: "profile.strikeDoneTasks", strikeDoneTasks: on });
       } catch (e) {
@@ -237,11 +241,11 @@ export default function AppearanceSection() {
     });
   };
   const canvas = useWhiteboardCanvas();
-  const [canvasStatus, runCanvas] = useSaveState();
+  const [canvasStatus, runCanvas] = useSettingsSave();
   const chooseCanvas = (value: WhiteboardCanvasPref) => {
     const before = whiteboardCanvas();
     setWhiteboardCanvasLocal(value);
-    void runCanvas(async () => {
+    runCanvas(async () => {
       try {
         await mutate({ action: "profile.whiteboardCanvas", whiteboardCanvas: value });
       } catch (e) {
@@ -252,11 +256,11 @@ export default function AppearanceSection() {
   };
   // "Seiten öffnen" (#859, modules/database-model/page-open-pref.ts).
   const opening = usePageOpen();
-  const [openingStatus, runOpening] = useSaveState();
+  const [openingStatus, runOpening] = useSettingsSave();
   const chooseOpening = (value: PageOpenPref) => {
     const before = pageOpenNow();
     setPageOpenLocal(value);
-    void runOpening(async () => {
+    runOpening(async () => {
       try {
         await mutate({ action: "profile.pageOpen", pageOpen: value });
       } catch (e) {
@@ -267,11 +271,11 @@ export default function AppearanceSection() {
   };
   // "Seiten öffnen zum" (#938, modules/shared/page-mode.ts).
   const mode = usePageModeDefaults().personal;
-  const [modeStatus, runMode] = useSaveState();
+  const [modeStatus, runMode] = useSettingsSave();
   const chooseMode = (value: PageMode) => {
     const before = pageModeDefaults().personal;
     setPageModeLocal(value);
-    void runMode(async () => {
+    runMode(async () => {
       try {
         await mutate({ action: "profile.pageMode", pageMode: value });
       } catch (e) {
@@ -281,11 +285,11 @@ export default function AppearanceSection() {
     });
   };
   const start = useStartScreen(boot.startScreen);
-  const [startStatus, runStart] = useSaveState();
+  const [startStatus, runStart] = useSettingsSave();
   const chooseStart = (value: StartScreen) => {
     const before = startScreenNow();
     setStartScreenLocal(value);
-    void runStart(async () => {
+    runStart(async () => {
       try {
         await mutate({ action: "profile.startScreen", startScreen: value });
       } catch (e) {
@@ -295,11 +299,11 @@ export default function AppearanceSection() {
     });
   };
   const notesLevel = useUpdateNotesLevel();
-  const [notesStatus, runNotes] = useSaveState();
+  const [notesStatus, runNotes] = useSettingsSave();
   const chooseNotesLevel = (value: UpdateNotesLevel) => {
     const before = updateNotesLevel();
     setUpdateNotesLevelLocal(value);
-    void runNotes(async () => {
+    runNotes(async () => {
       try {
         await mutate({ action: "profile.updateNotes", level: value });
       } catch (e) {
@@ -438,7 +442,7 @@ export default function AppearanceSection() {
               </SettingRow>
               <ToolbarLayoutEditor
                 save={(toolbarLayout, base) => mutate({ action: "profile.toolbarLayout", toolbarLayout, base })}
-                reload={async () => (await mutate({ action: "profile.toolbarLayoutState" })) as ToolbarLayoutAnswer}
+                reload={async () => toolbarState.parse(await mutate({ action: "profile.toolbarLayoutState" }))}
               />
               <SettingRow
                 anchor="full-width-pages"
@@ -558,7 +562,7 @@ export default function AppearanceSection() {
                   name="drawio-ui"
                   aria-label={t("draw.io-Oberfläche", "draw.io interface")}
                   value={drawio.ui}
-                  onChange={(e) => setDrawioPref("ui", DRAWIO_UIS.includes(e.target.value as DrawioUi) ? (e.target.value as DrawioUi) : "kennedy")}
+                  onChange={(e) => setDrawioPref("ui", DRAWIO_UIS.find((ui) => ui === e.target.value) ?? "kennedy")}
                 >
                   <option value="kennedy">{t("Standard (Kennedy)", "Standard (Kennedy)")}</option>
                   <option value="min">{t("Minimal", "Minimal")}</option>
@@ -635,7 +639,7 @@ export default function AppearanceSection() {
                   value={boot.language ?? ""}
                   onChange={(e) => {
                     const value = isLocale(e.target.value) ? e.target.value : null;
-                    void run(async () => {
+                    run(async () => {
                       await mutate({ action: "profile.language", language: value });
                       if (value) setLocale(value);
                       else clearLocale();
@@ -726,7 +730,7 @@ export default function AppearanceSection() {
                 )}
               >
                 <SaveState status={fontStatus} />
-                <PersonalFontSelect boot={boot} onChange={(font) => void runFont(async () => await mutate({ action: "profile.font", font }))} />
+                <PersonalFontSelect boot={boot} onChange={(font) => runFont(async () => await mutate({ action: "profile.font", font }))} />
               </SettingRow>
               <SettingRow
                 anchor="text-size"
@@ -802,7 +806,7 @@ export default function AppearanceSection() {
               >
                 <SaveState status={discoveryStatus} />
                 {discovery.own && (
-                  <button type="button" className="button compact" onClick={() => void runDiscovery(() => saveOwnDiscoveryPanels(mutate, null))}>
+                  <button type="button" className="button compact" onClick={() => runDiscovery(() => saveOwnDiscoveryPanels(mutate, null))}>
                     {t("Standard", "Default")}
                   </button>
                 )}
@@ -812,21 +816,21 @@ export default function AppearanceSection() {
                 label={t("Verwandte Seiten", "Related pages")}
                 description={t("Seiten mit ähnlichem Inhalt, gemeinsamen Verweisen oder Tags.", "Pages with similar content, shared links or tags.")}
                 checked={discovery.shown.related}
-                onChange={(on) => void runDiscovery(() => setOwnDiscoveryPanel(mutate, "related", on))}
+                onChange={(on) => runDiscovery(() => setOwnDiscoveryPanel(mutate, "related", on))}
               />
               <SwitchRow
                 anchor="discovery-backlinks"
                 label={t("Verlinkt von", "Linked from")}
                 description={t("Seiten, die hierher verlinken, und bei Einträgen „Verknüpft von“.", "Pages that link here and, for records, the records and pages that link to them.")}
                 checked={discovery.shown.backlinks}
-                onChange={(on) => void runDiscovery(() => setOwnDiscoveryPanel(mutate, "backlinks", on))}
+                onChange={(on) => runDiscovery(() => setOwnDiscoveryPanel(mutate, "backlinks", on))}
               />
               <SwitchRow
                 anchor="discovery-mentions"
                 label={t("Nicht verlinkte Erwähnungen", "Unlinked mentions")}
                 description={t("Seiten, die den Titel nennen, ohne zu verlinken – mit „Verlinken“.", "Pages that mention the title without linking to it – with “Link”.")}
                 checked={discovery.shown.mentions}
-                onChange={(on) => void runDiscovery(() => setOwnDiscoveryPanel(mutate, "mentions", on))}
+                onChange={(on) => runDiscovery(() => setOwnDiscoveryPanel(mutate, "mentions", on))}
               />
               {/* Only in the app (iPhone, iPad, Android) that takes the choice:
                   in Safari the edge is always its back swipe, in browsers on
@@ -932,46 +936,52 @@ function PersonalFontSelect({ boot, onChange }: { boot: Bootstrap; onChange: (fo
 // the colours as stored, so an accent changed meanwhile in another tab or
 // app is not put back by changing the background here. What waits is sent
 // when the dialog closes or the page is left, not dropped.
-function LookChoiceRows({ boot, status, save }: { boot: Bootstrap; status: ReturnType<typeof useSaveState>[0]; save: (b: Record<string, unknown>) => Promise<unknown> }) {
+function LookChoiceRows({ boot, status, save }: { boot: Bootstrap; status: ReturnType<typeof useSettingsSave>[0]; save: UserSettingsProps["mutate"] }) {
   const t = useT();
   const choice: LookChoice = boot.lookChoice ?? (boot.plainLook ? "flowplan" : "workspace");
   const [own, setOwn] = useState<PersonalLook>(boot.personalLook ?? { accent: SWATCHES[0] });
-  const ownRef = useRef(own);
-  ownRef.current = own;
-  const saveRef = useRef(save);
-  saveRef.current = save;
-  // Saves on their way: a bootstrap loaded meanwhile may be older.
-  const sending = useRef(0);
-  const [patcher] = useState(() => {
-    const p: PendingPatch<Partial<PersonalLook>> = pendingPatch((patch) => {
-      sending.current++;
-      // `look`: the base only while no colours are stored yet.
-      void saveRef.current({ action: "profile.personalLook", patch, look: ownRef.current }).then((result) => {
-        sending.current--;
-        // The colours as merged by the server, unless more changes wait.
-        const saved = (result as { personalLook?: PersonalLook | null } | undefined)?.personalLook;
-        if (saved && !sending.current && !p.waiting()) setOwn(saved);
-      });
-    });
-    return p;
-  });
+  const queued = useRef<PendingPatch<Partial<PersonalLook>> | null>(null);
+  const [busy, setBusy] = useState(false);
+  const send = useEffectEvent((patch: Partial<PersonalLook>) => save({ action: "profile.personalLook", patch, look: own }));
   // Colours changed in another tab or app arrive with the bootstrap.
-  useEffect(() => {
-    if (boot.personalLook && !patcher.waiting() && !sending.current) setOwn(boot.personalLook);
-  }, [boot.personalLook, patcher]);
-  useEffect(() => {
+  const [previous, setPrevious] = useState(boot.personalLook);
+  if (boot.personalLook !== previous) {
+    setPrevious(boot.personalLook);
+    if (boot.personalLook && !busy) setOwn(boot.personalLook);
+  }
+  useSubscription(() => {
+    let sending = 0;
+    const patcher: PendingPatch<Partial<PersonalLook>> = pendingPatch(settingsHandler(async (patch: Partial<PersonalLook>) => {
+      sending++;
+      let result;
+      try {
+        result = await send(patch);
+      } finally {
+        sending--;
+        if (!sending && !patcher.waiting()) setBusy(false);
+      }
+      // The colours as merged by the server, unless more changes wait.
+      const saved = savedLook.safeParse(result).data?.personalLook;
+      if (saved && !sending && !patcher.waiting()) setOwn(saved);
+    }));
+    queued.current = patcher;
     const leave = () => patcher.flush();
     window.addEventListener("pagehide", leave);
     return () => {
       window.removeEventListener("pagehide", leave);
       patcher.flush();
+      queued.current = null;
     };
-  }, [patcher]);
+  }, []);
   const saveOwn = (change: Partial<PersonalLook>, wait = 0) => {
     setOwn((now) => ({ ...now, ...change }));
-    patcher.change(change, wait);
+    setBusy(true);
+    queued.current?.change(change, wait);
   };
-  const choose = (next: LookChoice) => (next === "own" ? saveOwn({}) : void save({ action: "profile.plainLook", plain: next === "flowplan" }));
+  const choose = (next: LookChoice) => {
+    if (next === "own") saveOwn({});
+    else settingsHandler(save)({ action: "profile.plainLook", plain: next === "flowplan" });
+  };
   const label = t("Darstellung in Arbeitsbereichen", "Look in workspaces");
   return (
     <>
@@ -1007,7 +1017,7 @@ function LookChoiceRows({ boot, status, save }: { boot: Bootstrap; status: Retur
           )}
           wide
         >
-          <div className="personal-look [display:grid] gap-fixed-16">
+          <div className="personal-look display-grid gap-fixed-16">
             <AccentPicker value={own.accent} background={own.background} onChange={(accent) => accent && saveOwn({ accent }, 400)} />
             <BackgroundPicker value={own.background} onChange={(background) => saveOwn({ background })} />
           </div>

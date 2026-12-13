@@ -11,6 +11,7 @@
 // A guest who knocked gets a key of their own (guestKey): an HMAC over the
 // guest's random id, checked on every request of the waiting room and the
 // call – no cookie.
+import { z } from "zod";
 import { createHash } from "node:crypto";
 import { signValue, validSignature } from "@/modules/platform/secret-box";
 import { clientAddress } from "@/modules/platform/client-address";
@@ -30,25 +31,30 @@ export function signToken(t: MeetingToken): string {
 }
 // The token's content when it is genuine, of this scope and not ended –
 // null otherwise. The caller still compares the nonce with the database.
-export function readToken(token: unknown, scope: TokenScope, now = Date.now()): MeetingToken | null {
-  if (typeof token !== "string" || token.length > 600) return null;
-  const [payload, signature, more] = token.split(".");
+const tokenText = z.string().max(600);
+const tokenId = z.string().regex(UUID);
+const tokenPayload = z.tuple([z.enum(TOKEN_SCOPES), tokenId, tokenId.nullable(), z.string().min(16).max(64), z.number()]).rest(z.unknown());
+export function readToken(token: Parameters<typeof tokenText.safeParse>[0], scope: TokenScope, now = Date.now()): MeetingToken | null {
+  const text = tokenText.safeParse(token);
+  if (!text.success) return null;
+  const [payload, signature, more] = text.data.split(".");
   if (!payload || !signature || more !== undefined) return null;
   if (!validSignature(purpose(scope), payload, signature)) return null;
   try {
-    const [s, meeting, attendee, nonce, expires] = JSON.parse(Buffer.from(payload, "base64url").toString("utf8")) as unknown[];
-    if (s !== scope || typeof meeting !== "string" || !UUID.test(meeting)) return null;
-    if (attendee !== null && (typeof attendee !== "string" || !UUID.test(attendee))) return null;
-    if (typeof nonce !== "string" || nonce.length < 16 || nonce.length > 64) return null;
-    if (typeof expires !== "number" || !(expires > now)) return null;
-    return { scope, meeting, attendee: attendee as string | null, nonce, expires };
+    const [s, meeting, attendee, nonce, expires] = tokenPayload.parse(JSON.parse(Buffer.from(payload, "base64url").toString("utf8")));
+    if (s !== scope || !(expires > now)) return null;
+    return { scope, meeting, attendee, nonce, expires };
   } catch {
     return null;
   }
 }
 
 export const guestKey = (guestId: string) => signValue("meeting-guest-key", guestId);
-export const validGuestKey = (guestId: string, key: unknown) => typeof key === "string" && validSignature("meeting-guest-key", guestId, key);
+const guestKeyText = z.string();
+export const validGuestKey = (guestId: string, key: Parameters<typeof guestKeyText.safeParse>[0]) => {
+  const parsed = guestKeyText.safeParse(key);
+  return parsed.success && validSignature("meeting-guest-key", guestId, parsed.data);
+};
 
 // The address behind a request for rate limits only: hashed with the
 // server's key, kept in memory, never stored or logged; "" when unknown.

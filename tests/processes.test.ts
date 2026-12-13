@@ -15,6 +15,7 @@ import { createServer } from "node:net";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { tcpAddress } from "./helpers/tcp-address";
 
 const supervisor = await import("../scripts/processes.mjs");
 const { processIndex, processTotal, multiProcess, primaryProcess, respawnedProcess, restoreAtThisStart } = await import("../modules/platform/cluster/processes");
@@ -96,7 +97,7 @@ const freePort = () =>
     const srv = createServer();
     srv.once("error", reject);
     srv.listen(0, "127.0.0.1", () => {
-      const { port } = srv.address() as { port: number };
+      const { port } = tcpAddress(srv.address());
       srv.close(() => resolve(port));
     });
   });

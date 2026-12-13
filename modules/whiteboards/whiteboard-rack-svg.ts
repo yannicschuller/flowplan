@@ -28,6 +28,7 @@ import {
   visibleFace,
   zeroU,
   type DeviceKind,
+  type PortType,
   type RackTotals,
   type SourceLoad,
 } from "./whiteboard-rack";
@@ -35,7 +36,7 @@ import {
 type T = (de: string, en: string) => string;
 const esc = (value: string) => String(value).replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
 const f = (n: number) => Math.round(n * 10) / 10;
-const num = (value: unknown) => (typeof value === "number" && Number.isFinite(value) ? value : 0);
+const num = (value: number) => (Number.isFinite(value) ? value : 0);
 const FONT = "system-ui,-apple-system,'Segoe UI',sans-serif";
 
 // What the drawings need to know about the whole board, worked out once
@@ -60,7 +61,7 @@ export function rackContext(items: Map<string, WhiteboardItem> | WhiteboardItem[
   return context;
 }
 
-export const deviceColors: Record<DeviceKind, string> = {
+export const deviceColors = {
   server: "#3b5bdb",
   switch: "#0c8599",
   patch: "#5c636a",
@@ -73,7 +74,7 @@ export const deviceColors: Record<DeviceKind, string> = {
   cable: "#3d4349",
   shelf: "#868e96",
   other: "#5f6b7a",
-};
+} satisfies Record<DeviceKind, string>;
 const COLOR = /^#[0-9a-f]{6}$/i;
 export const deviceColor = (item: WhiteboardItem) => (item.fill && COLOR.test(item.fill) ? item.fill : deviceColors[deviceOf(item)?.kind || "other"]);
 // Dark or light text, whichever reads better on the colour.
@@ -143,8 +144,8 @@ export function rackSvg(item: WhiteboardItem, context: RackContext, t: T) {
   return parts.join("");
 }
 
-function portShape(x: number, y: number, w: number, h: number, type: string, cable: string | undefined) {
-  const category = portCategory(type as never);
+function portGlyph(x: number, y: number, w: number, h: number, type: PortType, cable: string | undefined) {
+  const category = portCategory(type);
   const fill = cable || (category === "power" ? "#0d0f11" : category === "fibre" ? "#c3c9d0" : type === "console" || type === "usb" ? "#748ffc" : "#121417");
   const stroke = category === "fibre" ? "#6c757d" : "#8b949e";
   const rx = category === "power" ? Math.min(w, h) * 0.25 : 0.6;
@@ -214,7 +215,7 @@ export function deviceSvg(item: WhiteboardItem, items: Map<string, WhiteboardIte
       if (!box.visible) continue;
       const cable = context.ports.get(`${item.id}:${box.port.id}`);
       parts.push(
-        `<g class="wb-rack-port" data-port="${esc(box.port.id)}">${portShape(box.x - item.x, box.y - item.y, box.w, box.h, box.port.type, cable)}<title>${esc(
+        `<g class="wb-rack-port" data-port="${esc(box.port.id)}">${portGlyph(box.x - item.x, box.y - item.y, box.w, box.h, box.port.type, cable)}<title>${esc(
           [name, box.port.name, portTypeNames[box.port.type], box.port.label, box.port.ip, box.port.mac].filter(Boolean).join(" · "),
         )}</title></g>`,
       );

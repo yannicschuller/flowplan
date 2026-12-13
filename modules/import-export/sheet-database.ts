@@ -25,6 +25,7 @@
 // - "Datei hochladen …" in "Neue Seite" with the kind "Datenbank"
 //   (POST /api/import/sheet-database): a .csv, .xlsx or .numbers becomes a new
 //   database where the dialog would have made the page; nothing is kept.
+import { z } from "zod";
 import { registeredCommandRunner } from "@/modules/platform/command-runner";
 import { HttpError } from "@/modules/platform/http-error";
 import { ct } from "@/modules/platform/content-locale";
@@ -44,7 +45,7 @@ import { requirePage } from "@/modules/workspaces/permissions";
 import { sheetKindOf, type SheetPreview } from "@/modules/files/sheet-files";
 import { readSheet, readStoredSheet, sheetPreviewLimit } from "@/modules/viewers/sheet-preview";
 import { sheetDatabase } from "./sheet-records";
-import type { Identity, Page, View } from "@/modules/shared/types";
+import type { Identity, View } from "@/modules/shared/types";
 import { IMPORT_MAX_ROWS } from "@/modules/databases/import-batches";
 
 export { canMakeDatabase };
@@ -67,22 +68,26 @@ async function documentPlace(user: Identity, file: StoredFile, documentId: strin
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const bodySchema = (input: unknown) => {
-  const b = (input && typeof input === "object" ? input : {}) as { sheet?: unknown; header?: unknown; parentId?: unknown };
-  const sheet = Number(b.sheet ?? 0);
-  if (b.parentId !== undefined && b.parentId !== null && (typeof b.parentId !== "string" || !UUID.test(b.parentId)))
-    throw new HttpError(400, "Ungültige Eingabe.");
-  return {
-    sheet: Number.isInteger(sheet) && sheet >= 0 ? sheet : 0,
-    header: b.header !== false,
-    parentId: typeof b.parentId === "string" ? b.parentId.toLowerCase() : null,
-  };
-};
+const parentPageId = z.string().regex(UUID).nullish();
+const sheetIndex = z.transform((value) => {
+  const sheet = Number(value ?? 0);
+  return Number.isInteger(sheet) && sheet >= 0 ? sheet : 0;
+});
+const sheetRequest = z.custom<{ sheet?: unknown; header?: unknown; parentId?: unknown }>(
+  (value) => z.util.isObject(value) || Array.isArray(value),
+);
+const bodySchema = z.transform((input) => {
+  const b = sheetRequest.safeParse(input).data ?? {};
+  const sheet = sheetIndex.parse(b.sheet);
+  const parentId = parentPageId.safeParse(b.parentId);
+  if (!parentId.success) throw new HttpError(400, "Ungültige Eingabe.");
+  return { sheet, header: b.header !== false, parentId: parentId.data?.toLowerCase() ?? null };
+});
 
 // The shown sheet as a new database: { id, title, rows, fields, truncated,
 // view } – beside the file's page, or below the document `parentId` (#790).
-export async function sheetToDatabase(user: Identity, fileId: string, input: unknown) {
-  const { sheet, header, parentId } = bodySchema(input);
+export async function sheetToDatabase(user: Identity, fileId: string, input: z.input<typeof bodySchema>) {
+  const { sheet, header, parentId } = bodySchema.parse(input);
   const file = await readableFile(user, fileId);
   const place = parentId ? await documentPlace(user, file, parentId) : await databasePlace(user, file);
   // Read before the transaction: unpacking a workbook takes a moment.
@@ -92,8 +97,8 @@ export async function sheetToDatabase(user: Identity, fileId: string, input: unk
     {
       workspaceId: place.page.workspace_id,
       spaceId: place.page.space_id,
-      ...(place.parentId ? { parentId: place.parentId } : {}),
-      ...(place.parentRowId ? { parentRowId: place.parentRowId } : {}),
+      ...(!!place.parentId && { parentId: place.parentId }),
+      ...(!!place.parentRowId && { parentRowId: place.parentRowId }),
     },
     file.name,
     preview,
@@ -120,9 +125,8 @@ async function createSheetDatabase(
   const view: View = { id: id(), name: ct("Tabelle", "Table"), type: "table", filters: [], sorts: [] };
   return await transaction(async () => {
     // Created like any page (rights in the space, modules, the page tree).
-    const created = (
-      (await registeredCommandRunner()(user, { action: "page.create", ...place, title, kind: "database", databaseKind: "empty" }, true)) as { id: string }
-    ).id;
+    const result = await registeredCommandRunner()(user, { action: "page.create", ...place, title, kind: "database", databaseKind: "empty" }, true);
+    const { id: created } = z.object({ id: z.string() }).parse(result);
     const db = databasesTable;
     await orm
       .update(db)
@@ -158,13 +162,12 @@ export async function uploadedSheetToDatabase(
     const mb = Math.round((limit / 1024 / 1024) * 10) / 10;
     throw new HttpError(413, ct(`Die Datei ist zu groß (höchstens ${mb} MB).`, `The file is too large (at most ${mb} MB).`));
   }
-  const chosen = input.sheet === null || input.sheet === undefined || input.sheet === "" ? null : Number(input.sheet);
-  const sheet = chosen !== null && Number.isInteger(chosen) && chosen >= 0 ? chosen : 0;
-  const preview = await readSheet(await upload.bytes(), upload.name, sheet);
+  const chosen = input.sheet === null || input.sheet === undefined || input.sheet === "" ? null : sheetIndex.parse(input.sheet);
+  const preview = await readSheet(await upload.bytes(), upload.name, chosen ?? 0);
   if (chosen === null && preview.sheets.length > 1) return { sheets: preview.sheets };
   const created = await createSheetDatabase(
     user,
-    { workspaceId: place.workspaceId, spaceId: place.spaceId, ...(place.parentId ? { parentId: place.parentId } : {}) },
+    { workspaceId: place.workspaceId, spaceId: place.spaceId, ...(!!place.parentId && { parentId: place.parentId }) },
     upload.name,
     preview,
   );
@@ -174,7 +177,7 @@ export async function uploadedSheetToDatabase(
 // An .xlsx or .numbers chosen for a database's import: one sheet's cells (the first
 // unless `sheet` names another) and the names of all, for the browser to
 // map like a CSV. Nothing is kept.
-export async function importSheetCells(user: Identity, pageId: string, upload: { name: string; size: number; bytes: () => Promise<Buffer> }, sheet: unknown): Promise<SheetPreview> {
+export async function importSheetCells(user: Identity, pageId: string, upload: { name: string; size: number; bytes: () => Promise<Buffer> }, sheet: z.input<typeof sheetIndex>): Promise<SheetPreview> {
   const page = await requirePage(user, pageId, true);
   await requireUnlocked(user, page);
   if (page.kind !== "database") throw new HttpError(400, "Nur in eine Datenbank.");
@@ -188,7 +191,7 @@ export async function importSheetCells(user: Identity, pageId: string, upload: {
     const mb = Math.round((limit / 1024 / 1024) * 10) / 10;
     throw new HttpError(413, ct(`Die Datei ist zu groß (höchstens ${mb} MB).`, `The file is too large (at most ${mb} MB).`));
   }
-  const n = Number(sheet ?? 0);
+  const n = sheetIndex.parse(sheet);
   // As many rows as one import takes (it goes in batches, modules/databases/import-batches.ts).
-  return await readSheet(await upload.bytes(), upload.name, Number.isInteger(n) && n >= 0 ? n : 0, IMPORT_MAX_ROWS);
+  return await readSheet(await upload.bytes(), upload.name, n, IMPORT_MAX_ROWS);
 }

@@ -2,6 +2,8 @@ import { dirname, resolve } from "node:path"
 
 import type { Context, ESTree, Variable } from "@oxlint/plugins"
 
+import { canonicalPath } from "./canonical-path.ts"
+
 export type RemovableEffect = "unmountOnly" | "latestRef" | "asyncWork" | "navigation" | "notifyParent" | "resetOnChange" | "derivedState"
 
 type EffectFunction = ESTree.ArrowFunctionExpression | ESTree.Function
@@ -13,8 +15,8 @@ export type Identifier = Extract<ESTree.Node, { type: "Identifier" }>
 const effectHooks = new Set(["useEffect", "useLayoutEffect", "useInsertionEffect"])
 const stateHooks = new Set(["useState", "useReducer"])
 const namedEffectHooks = new Set(["useSubscription", "useLayoutSync"])
-const effectsModule = "@internal-agents/ui/hooks/effects"
-const effectsPath = /\/packages\/ui\/src\/hooks\/effects(\.tsx?)?$/
+const effectsPath = /\/(?:packages\/ui\/src\/hooks|modules\/ui\/ui)\/effects(\.tsx?)?$/
+const effectsModule = "modules/ui/ui/effects"
 const navigationCallees = new Set(["navigate", "redirect"])
 const notifyCallee = /^on[A-Z]/
 const setterCallee = /^set[A-Z]/
@@ -51,7 +53,7 @@ export function createEffectTracker(context: Context) {
   function moduleOf(source: unknown): Module | undefined {
     if (source === "react") return "react"
     if (typeof source !== "string") return undefined
-    if (source === effectsModule) return "effects"
+    if (source === "@internal-agents/ui/hooks/effects" || source === `@/${effectsModule}` || source === `@/${effectsModule}.ts`) return "effects"
     if (!source.startsWith(".")) return undefined
     return effectsPath.test(resolve(dirname(context.physicalFilename), source).replaceAll("\\", "/")) ? "effects" : undefined
   }
@@ -178,7 +180,26 @@ export function createEffectTracker(context: Context) {
   }
 
   function readBinding(node: Identifier) {
-    return reads.get(node.start)
+    const binding = reads.get(node.start)
+    if (binding?.kind === "hook" && isHookImplementation(node, binding.name)) return undefined
+    return binding
+  }
+
+  function isHookImplementation(node: Identifier, hook: string) {
+    const declaration = node.parent
+    if (declaration?.type !== "VariableDeclarator" || declaration.init !== node || declaration.id.type !== "Identifier") return false
+    const signature = declaration.id.typeAnnotation?.typeAnnotation
+    const statement = declaration.parent
+    return (
+      signature?.type === "TSFunctionType" &&
+      signature.params.length === 2 &&
+      statement?.type === "VariableDeclaration" &&
+      statement.kind === "const" &&
+      statement.parent?.type === "ExportNamedDeclaration" &&
+      ((hook === "useEffect" && declaration.id.name === "useSubscription") ||
+        (hook === "useLayoutEffect" && declaration.id.name === "useLayoutSync")) &&
+      canonicalPath(context.physicalFilename) === `${effectsModule}.ts`
+    )
   }
 
   function effectFunction(node: ESTree.CallExpression): EffectFunction | undefined {

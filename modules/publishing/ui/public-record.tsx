@@ -3,6 +3,7 @@
 // no database, no views, no other records. The path above starts at the
 // record itself; links inside its document to other pages and records are
 // removed (publishedHtml with the share's pages, none yet).
+import { z } from "zod";
 import { displayDate } from "@/modules/shared/display-date";
 import { coloredChoices } from "./option-chips";
 import { LinkFileIcon } from "@/modules/databases/ui/link-cell";
@@ -39,7 +40,7 @@ import { PublicThemeToggle } from "./public-theme-toggle";
 import { truncateTitle } from "@/modules/publishing/public-nav";
 import type { Field, Row } from "@/modules/shared/types";
 
-const empty = (value: unknown) =>
+const empty = (value: Row["cells"][string]) =>
   value === null || value === undefined || value === "" || value === false || (Array.isArray(value) && value.length === 0);
 
 // Called (not rendered as a component) inside withShareCookie(), like
@@ -66,8 +67,8 @@ export async function renderPublicRecord(scope: RecordScope) {
   const coverCredit = coverUrl ? await fileCredit(imageFileId(row.cover || "")) : null;
   const title = recordTitle(scope) || t("Ohne Titel", "Untitled");
   // Formulas see the record's public cells; visitors see only the chosen ones.
-  const base = stripCells(JSON.parse(row.cells || "{}"), publicHiddenFieldIds(scope.fields)) as Record<string, unknown>;
-  const values = computedCells({ ...(row as unknown as Row), cells: base }, scope.fields);
+  const base: Row["cells"] = stripCells(JSON.parse(row.cells || "{}"), publicHiddenFieldIds(scope.fields));
+  const values = computedCells({ ...row, cells: base }, scope.fields);
   const names = await recordReferenceNames(scope);
   const shown = scope.shown.filter((f) =>
     f.type === "relation" ? !!names.relations[f.id]?.length : ["person", "created_by", "updated_by"].includes(f.type) ? !!names.people[f.id]?.length : !empty(values[f.id]),
@@ -141,10 +142,11 @@ export async function renderPublicRecord(scope: RecordScope) {
     </>
   );
   const look = await shareAppearance(token);
-  const date = (value: number | string | null | undefined) =>
-    value
-      ? displayDate(new Date(typeof value === "number" ? value : value.replace(" ", "T") + "Z"), "UTC")
-      : "";
+  const date = (value: number | string | null | undefined) => {
+    if (!value) return "";
+    const timestamp = textCell.safeParse(value);
+    return displayDate(new Date(timestamp.success ? timestamp.data.replace(" ", "T") + "Z" : value), "UTC");
+  };
   return (
     <main className={["public-page", "public-record", page.full_width && "public-wide", ...publicAppearanceClasses(look)].filter(Boolean).join(" ")}>
       <WorkspaceThemeStyle look={await workspaceLook(page.workspace_id)} fontUrl={(id) => `/api/share/${token}/fonts/${id}`} />
@@ -169,7 +171,7 @@ export async function renderPublicRecord(scope: RecordScope) {
       )}
       {/* The path starts at the shared record (its sub-pages follow it). */}
       <nav className="public-breadcrumb" aria-label={t("Pfad", "Path")}>
-        <a href={`/share/${token}`} aria-current="page" className="public-breadcrumb-current max-w-[min(40ch,_100%)] whitespace-nowrap [vertical-align:bottom]" title={title}>
+        <a href={`/share/${token}`} aria-current="page" className="public-breadcrumb-current max-w-[min(40ch,100%)] whitespace-nowrap align-bottom" title={title}>
           {truncateTitle(title)}
         </a>
       </nav>
@@ -217,22 +219,24 @@ export async function renderPublicRecord(scope: RecordScope) {
     </main>
   );
 }
-function propertyValue(f: Field, value: unknown, fields: Field[]) {
+const textCell = z.string();
+function propertyValue(f: Field, value: Row["cells"][string], fields: Field[]) {
   const chips = coloredChoices(f, value);
   if (chips) return chips;
   // "Als Symbol" (#1079): a web address as an icon (a formula's other
   // results show nothing; a URL property's other values stay text).
   if (showsLinkIcon(f)) {
     const href = linkIconHref(f, value);
-    if (href) return <LinkFileIcon href={href} text={typeof value === "string" ? value : href} />;
+    if (href) return <LinkFileIcon href={href} text={textCell.safeParse(value).data ?? href} />;
     if (f.type === "formula") return "";
   }
   if (!isFormattedText(f, fields)) return displayText(f, value, "UTC");
-  if (typeof value !== "string" || !value.trim()) return "";
-  return <InlineText value={value} links oneLine={false} />;
+  const text = textCell.safeParse(value).data;
+  if (!text?.trim()) return "";
+  return <InlineText value={text} links oneLine={false} />;
 }
 // The record's files through the share; web links stay external.
-async function recordFiles(value: unknown, token: string, pageId: string) {
+async function recordFiles(value: Row["cells"][string], token: string, pageId: string) {
   return (
     <span className="public-relations flex flex-wrap gap-[theme(--spacing-fixed-4)_theme(--spacing-fixed-10)]">
       {await mapAsync(fileUrls(value), async (url) => {

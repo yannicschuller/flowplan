@@ -10,6 +10,7 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Identity } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-sidebar-"));
 const { one, run, id, SCHEMA_VERSION, tableNames } = await import("../modules/platform/db");
 const { createWorkspace } = await import("../modules/workspaces/seed");
@@ -17,10 +18,10 @@ const { command, bootstrap } = await import("../modules/api/api");
 const { commandActionNames, commandActions } = await import("../modules/api/openapi");
 const folds = await import("../modules/ui/sidebar-folds");
 
-async function account(name: string) {
+async function account(name: string): Promise<Identity> {
   const uid = id();
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${name}@example.test`);
-  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" } as Identity;
+  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" };
 }
 const owner = await account("Olga"),
   viewer = await account("Vera"),
@@ -28,9 +29,9 @@ const owner = await account("Olga"),
 const wid = await createWorkspace(owner.id, "Agentur");
 await run("INSERT INTO members VALUES(?,?,?)", wid, viewer.id, "viewer");
 const team = (await bootstrap(owner, wid)).spaces[0].id;
-const act = async (input: Record<string, unknown>, as = owner) => (await command(as, input)) as Record<string, unknown>;
+const act = async <Input extends { action: string }>(input: Input, as = owner) => (await command(as, input)) as Record<string, unknown>;
 const page = async (title: string, parentId?: string) =>
-  ((await act({ action: "page.create", workspaceId: wid, spaceId: team, title, kind: "document", ...(parentId ? { parentId } : {}) })) as { id: string }).id;
+  createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: team, title, kind: "document", ...(!!parentId && { parentId }) })).id;
 const save = async (changes: Record<string, boolean>, as = owner) =>
   (await act({ action: "sidebar.state", workspaceId: wid, changes }, as)) as { keys: string[]; updatedAt: number };
 const stateOf = async (as = owner) => (await bootstrap(as, wid)).sidebar;

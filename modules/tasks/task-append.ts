@@ -4,10 +4,11 @@
 // at the end of the document, or at the end of the section below a heading
 // (made at the end when there is none) – instead of starting a list of its
 // own each time. Plain functions on ProseMirror nodes, no database.
+import type { JsonNode } from "./tasks-to-database-schema";
 import type { Node as PMNode, Schema } from "@tiptap/pm/model";
 import { taskAssigneesValue } from "@/modules/document-model/task-assignee";
 
-type Json = { type: string; attrs?: Record<string, unknown>; content?: Json[]; text?: string; marks?: unknown[] };
+type Json = { type: string; attrs?: JsonNode["attrs"]; content?: Json[]; text?: string; marks?: unknown[] };
 
 // The task item: its line (text nodes, links), a person and a due date.
 // The person is the task's assignee (#998, modules/document-model/task-assignee.ts), not a
@@ -17,8 +18,8 @@ export function taskItemJson(line: Json[], options: { due?: string | null; assig
   const assignees = options.assignee ? taskAssigneesValue([options.assignee]) : null;
   return {
     type: "taskItem",
-    attrs: { checked: false, ...(options.due ? { due: options.due } : {}), ...(options.repeat ? { repeat: options.repeat } : {}), ...(assignees ? { assignees } : {}) },
-    content: [{ type: "paragraph", ...(content.length ? { content } : {}) }],
+    attrs: { checked: false, ...(!!options.due && { due: options.due }), ...(!!options.repeat && { repeat: options.repeat }), ...(!!assignees && { assignees }) },
+    content: [{ type: "paragraph", ...(!!content.length && { content }) }],
   };
 }
 

@@ -141,13 +141,13 @@ test("accepts an empty ledger and complete units", () => {
     local_checks: [sourceCheck()],
   });
   assert.deepEqual(errorsFor([covered]), []);
-});
+}).catch(failRegistration);
 
 test("accepts a complete ledger through the CLI", { skip: !HAS_SAFE_INPUT_OPEN }, () => {
   const result = runCli(JSON.stringify([unit()]));
   assert.equal(result.status, 0, cliOutput(result));
   assert.match(result.stdout, /PASS: 1 coverage units valid/);
-});
+}).catch(failRegistration);
 
 test("text preflight ignores structural characters and escapes inside strings", () => {
   const value = unit({
@@ -164,7 +164,7 @@ test("text preflight ignores structural characters and escapes inside strings", 
     const result = runCli(contents);
     assert.equal(result.status, 0, cliOutput(result));
   }
-});
+}).catch(failRegistration);
 
 test("text preflight enforces structural cardinality limits", () => {
   const depthLimit = LIMITS.nestingDepth;
@@ -190,13 +190,13 @@ test("text preflight enforces structural cardinality limits", () => {
   const arraysNeeded = Math.floor(LIMITS.preflightValues / (LIMITS.collectionItems + 1)) + 1;
   const tooManyValues = `[${Array.from({ length: arraysNeeded }, () => fullArray).join(",")}]`;
   assert.throws(() => preflightJsonText(tooManyValues), /exceeds 500000 total value limit/);
-});
+}).catch(failRegistration);
 
 test("text preflight rejects malformed structural truncation cleanly", () => {
   assert.throws(() => preflightJsonText("["), /truncated JSON structure/);
   assert.throws(() => preflightJsonText("[\"unterminated"), /unterminated JSON string/);
   assert.throws(() => preflightJsonText("[{\"field\":1]"), /mismatched JSON containers/);
-});
+}).catch(failRegistration);
 
 test("derives collision-free canonical IDs from exact UTF-8 references", () => {
   assert.equal(encodeCanonicalRef("route:POST /users"), "route%3APOST%20%2Fusers");
@@ -208,7 +208,7 @@ test("derives collision-free canonical IDs from exact UTF-8 references", () => {
   assert.throws(() => encodeCanonicalRef("e\u0301"), /invalid canonical reference/);
   assert.throws(() => encodeCanonicalRef("bad\u0000ref"), /invalid canonical reference/);
   assert.throws(() => encodeCanonicalRef("hidden\u200bref"), /invalid canonical reference/);
-});
+}).catch(failRegistration);
 
 test("rejects noncanonical, duplicate, and colliding IDs", () => {
   const wrong = unit({ coverage_id: "display-label-slug" });
@@ -220,14 +220,14 @@ test("rejects noncanonical, duplicate, and colliding IDs", () => {
   const collision = unit();
   const differentMeaning = unit({ surface: "Delete-user route" });
   assert(errorsFor([collision, differentMeaning]).some((error) => error.includes("canonical identity collision")));
-});
+}).catch(failRegistration);
 
 test("requires canonical references to be own properties", () => {
   const inherited = Object.create(unit().canonical_refs);
   const value = unit();
   value.canonical_refs = inherited;
   assert(errorsFor([value]).some((error) => error.includes("missing required field")));
-});
+}).catch(failRegistration);
 
 test("rejects aliases for one semantic tuple", () => {
   const first = unit();
@@ -235,7 +235,7 @@ test("rejects aliases for one semantic tuple", () => {
   const alias = unit({ canonical_refs: refs });
   const ledger = [first, alias].sort((left, right) => left.coverage_id.localeCompare(right.coverage_id));
   assert(errorsFor(ledger).some((error) => error.includes("semantic tuple already uses coverage ID")));
-});
+}).catch(failRegistration);
 
 test("requires lexicographic order", () => {
   const secondRefs = {
@@ -246,7 +246,7 @@ test("requires lexicographic order", () => {
   };
   assert(errorsFor([unit({ canonical_refs: secondRefs }), unit()])
     .some((error) => error.includes("sorted lexicographically")));
-});
+}).catch(failRegistration);
 
 test("validates assignment block maps", () => {
   const overlap = unit({
@@ -257,7 +257,7 @@ test("validates assignment block maps", () => {
 
   const noReason = unit({ excluded_blocks: [{ block: "AI-AND-LLM.md#Tool calls", reason: "" }] });
   assert(errorsFor([noReason]).some((error) => error.includes("reason")));
-});
+}).catch(failRegistration);
 
 test("requires owned artifacts for local checks and null artifacts for source checks", () => {
   const local = unit({
@@ -315,7 +315,7 @@ test("requires owned artifacts for local checks and null artifacts for source ch
     local_checks: [sourceCheck("hunter-1", { artifact: "agents/hunter-1/artifacts/source.txt" })],
   });
   assert(errorsFor([sourceWithArtifact]).some((error) => error.includes("source-only check must use null")));
-});
+}).catch(failRegistration);
 
 test("requires canonical lowercase filesystem-safe agent IDs", () => {
   for (const value of ["hunter-1", "verifier_2", "a0"]) assert.equal(isSafeAgentId(value), true, value);
@@ -325,7 +325,7 @@ test("requires canonical lowercase filesystem-safe agent IDs", () => {
 
   const caseAlias = unit({ status: "in_progress", agent_id: "Hunter-1" });
   assert(errorsFor([caseAlias]).some((error) => error.includes("canonical lowercase agent ID")));
-});
+}).catch(failRegistration);
 
 test("enforces state evidence", () => {
   assert(errorsFor([unit({ status: "in_progress" })]).some((error) => error.includes("unit with status \"in_progress\" requires")));
@@ -402,7 +402,7 @@ test("enforces state evidence", () => {
     unresolved: ["Unexpected unresolved claim."],
   });
   assert(errorsFor([coveredUnresolved]).some((error) => error.includes("unresolved")));
-});
+}).catch(failRegistration);
 
 test("archives prior evidence when a critic assigns a fresh owner", () => {
   const reassigned = unit({
@@ -422,7 +422,7 @@ test("archives prior evidence when a critic assigns a fresh owner", () => {
     local_checks: [sourceCheck("hunter-2", { reviewed_paths: ["src/authz.ts"] })],
   });
   assert.deepEqual(errorsFor([finalClosure]), []);
-});
+}).catch(failRegistration);
 
 test("preserves candidate provenance when reassignment must be deferred", () => {
   const candidateAttempt = archivedAttempt({
@@ -437,7 +437,7 @@ test("preserves candidate provenance when reassignment must be deferred", () => 
     unresolved: ["quick_profile_final_critic"],
   });
   assert.deepEqual(errorsFor([deferred]), []);
-});
+}).catch(failRegistration);
 
 test("rejects reassignment owner reuse and evidence mixing", () => {
   const reusedOwner = unit({
@@ -488,7 +488,7 @@ test("rejects reassignment owner reuse and evidence mixing", () => {
     agent_id: "hunter-3",
   });
   assert(errorsFor([unordered]).some((error) => error.includes("strictly increasing")));
-});
+}).catch(failRegistration);
 
 test("rejects unsafe paths and malformed fingerprints", () => {
   for (const value of [
@@ -531,7 +531,7 @@ test("rejects unsafe paths and malformed fingerprints", () => {
     local_checks: [sourceCheck("hunter-1", { invariant: "Ownership is required.", result: "No check exists." })],
     result_fingerprints: ["not stable"],
   })]).some((error) => error.includes("invalid fingerprint")));
-});
+}).catch(failRegistration);
 
 test("rejects format, default-ignorable, and invalid-scalar prose", () => {
   for (const invisible of ["\u200b", "\u034f", "\ufe0f", "\ud800"]) {
@@ -540,7 +540,7 @@ test("rejects format, default-ignorable, and invalid-scalar prose", () => {
       excluded_blocks: [{ block: "ATTACK-CLASSES.md#Access control", reason: invisible }],
     })]).some((error) => error.includes("reason")), JSON.stringify(invisible));
   }
-});
+}).catch(failRegistration);
 
 test("quotes input-derived controls in direct validation errors", () => {
   const invalidStatus = `invalid-${TERMINAL_CONTROL_PAYLOAD}`;
@@ -561,7 +561,7 @@ test("quotes input-derived controls in direct validation errors", () => {
   assert.match(output, /\\u0085/);
   assert.match(output, /\\u202e/);
   assertNoInjectedControlBytes(output);
-});
+}).catch(failRegistration);
 
 test("quotes input-derived controls in CLI validation errors", { skip: !HAS_SAFE_INPUT_OPEN }, () => {
   const value = unit({
@@ -574,7 +574,7 @@ test("quotes input-derived controls in CLI validation errors", { skip: !HAS_SAFE
   assert.match(result.stderr, /\$\[0\]\.status/);
   assert.match(result.stderr, /\\u001b/);
   assertNoInjectedControlBytes(result.stderr);
-});
+}).catch(failRegistration);
 
 test("returns a generic syntax error without parser-supplied controls", { skip: !HAS_SAFE_INPUT_OPEN }, () => {
   const malformed = Buffer.concat([
@@ -587,7 +587,7 @@ test("returns a generic syntax error without parser-supplied controls", { skip: 
   assert.equal(result.status, 1, cliOutput(result));
   assert.equal(result.stderr, "Failed to parse coverage ledger: invalid JSON syntax\n");
   assertNoInjectedControlBytes(result.stderr);
-});
+}).catch(failRegistration);
 
 test("does not reflect controls from a failed CLI input path", () => {
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), "validate-coverage-ledger-path-"));
@@ -603,7 +603,7 @@ test("does not reflect controls from a failed CLI input path", () => {
   } finally {
     fs.rmSync(directory, { recursive: true, force: true });
   }
-});
+}).catch(failRegistration);
 
 test("rejects invalid UTF-8 through the CLI", { skip: !HAS_SAFE_INPUT_OPEN }, () => {
   const encoded = Buffer.from(JSON.stringify([unit()]));
@@ -621,7 +621,7 @@ test("rejects invalid UTF-8 through the CLI", { skip: !HAS_SAFE_INPUT_OPEN }, ()
   assert.equal(result.status, 1, output);
   assert.match(output, /input is not valid UTF-8/);
   assert.doesNotMatch(output, /TypeError|stack|at validate-coverage-ledger/i);
-});
+}).catch(failRegistration);
 
 test("rejects a FIFO through the CLI without blocking", { skip: process.platform === "win32" || !HAS_SAFE_INPUT_OPEN }, () => {
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), "validate-coverage-ledger-fifo-"));
@@ -642,7 +642,7 @@ test("rejects a FIFO through the CLI without blocking", { skip: process.platform
   } finally {
     fs.rmSync(directory, { recursive: true, force: true });
   }
-});
+}).catch(failRegistration);
 
 test("rejects a symlink through the CLI", { skip: process.platform === "win32" || !HAS_SAFE_INPUT_OPEN }, () => {
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), "validate-coverage-ledger-symlink-"));
@@ -663,7 +663,7 @@ test("rejects a symlink through the CLI", { skip: process.platform === "win32" |
   } finally {
     fs.rmSync(directory, { recursive: true, force: true });
   }
-});
+}).catch(failRegistration);
 
 test("rejects deeply nested input without recursion failure", () => {
   let nested = 0;
@@ -677,7 +677,7 @@ test("rejects deeply nested input without recursion failure", () => {
   assert.equal(result.status, 1, output);
   assert.match(output, /exceeds nesting depth limit 64/);
   assert.doesNotMatch(output, /RangeError|Maximum call stack|stack|at validate-coverage-ledger/i);
-});
+}).catch(failRegistration);
 
 test("rejects multi-megabyte nesting under a constrained Node heap", { skip: !HAS_SAFE_INPUT_OPEN }, () => {
   const openContainers = "[".repeat(2000000);
@@ -696,7 +696,7 @@ test("rejects multi-megabyte nesting under a constrained Node heap", { skip: !HA
     assert.match(output, /exceeds nesting depth limit 64/);
     assert.doesNotMatch(output, /heap out of memory|allocation failed|RangeError|Maximum call stack|stack|at validate-coverage-ledger/i);
   }
-});
+}).catch(failRegistration);
 
 test("caps malformed 10000-unit validation output", () => {
   assert.equal(errorsFor(Array.from({ length: LIMITS.units }, () => null)).length, LIMITS.validationErrors);
@@ -709,7 +709,7 @@ test("caps malformed 10000-unit validation output", () => {
   assert.match(output, /output capped at 100/);
   assert(output.length < 20000, `unexpected output length ${output.length}`);
   assert.doesNotMatch(output, /RangeError|Maximum call stack|stack|at validate-coverage-ledger/i);
-});
+}).catch(failRegistration);
 
 test("rejects malformed top-level data and excessive unit counts", () => {
   assert.deepEqual(errorsFor({ units: [] }), ["$: expected a top-level array"]);
@@ -719,7 +719,7 @@ test("rejects malformed top-level data and excessive unit counts", () => {
 
   const oversizedCollection = unit({ extra: Array.from({ length: LIMITS.collectionItems + 1 }, () => null) });
   assert(errorsFor([oversizedCollection]).some((error) => error.includes("exceeds 1000 entries")));
-});
+}).catch(failRegistration);
 
 test("accepts a canonical ID derived from near-maximum multibyte references", () => {
   const canonicalRefs = {
@@ -737,4 +737,10 @@ test("accepts a canonical ID derived from near-maximum multibyte references", ()
     const result = runCli(JSON.stringify([value]));
     assert.equal(result.status, 0, cliOutput(result));
   }
-});
+}).catch(failRegistration);
+
+function failRegistration(error) {
+  queueMicrotask(() => {
+    throw error;
+  });
+}

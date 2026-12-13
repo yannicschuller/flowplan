@@ -1,6 +1,6 @@
 "use client";
 import { useHydrated } from "@tanstack/react-router";
-import { serverMessage } from "@/modules/i18n/server-message";
+import { checkShareResponse, publishingError, usePublishingAction } from "./publishing-action";
 // The password of a protected share link (modules/publishing/share-access.ts). The right
 // one sets a cookie for this link; the page then loads with its content.
 import { useState, type FormEvent } from "react";
@@ -11,12 +11,13 @@ import { PasswordInput } from "@/modules/ui/ui/password-input";
 export function SharePasswordForm({ token }: { token: string }) {
   const t = useT();
   const hydrated = useHydrated();
-  const [busy, setBusy] = useState(false),
-    [error, setError] = useState("");
+  const { busy, begin, finish } = usePublishingAction(token);
+  const [error, setError] = useState("");
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const password = String(new FormData(event.currentTarget).get("password") || "");
-    setBusy(true);
+    const signal = begin();
+    if (!signal) return;
     setError("");
     try {
       const response = await fetch(`/api/share/${encodeURIComponent(token)}/unlock`, {
@@ -24,16 +25,18 @@ export function SharePasswordForm({ token }: { token: string }) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ password }),
       });
-      const data = (await response.json().catch(() => ({}))) as { error?: string };
-      if (!response.ok) throw new Error(serverMessage(data.error) || response.statusText);
+      const data = await response.json();
+      if (signal.aborted) return;
+      checkShareResponse(response, data);
+      if (!data?.ok) throw new Error();
       location.reload();
     } catch (e) {
-      setError((e as Error).message);
-      setBusy(false);
+      if (!signal.aborted) setError(publishingError(e, token, password));
+      finish(signal);
     }
   };
   return (
-    <form method="post" action="/api/auth/no-script" className="share-password-form" onSubmit={submit}>
+    <form key={token} method="post" action="/api/auth/no-script" className="share-password-form" onSubmit={submit}>
       {error && (
         <p role="alert" className="error">
           {error}

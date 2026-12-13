@@ -14,8 +14,10 @@
 // - A batch that fails stops the import: the batches before it stay, the
 //   outcome names how many records came in and which ones failed. Cancel
 //   stops before the next batch (the one under way still completes).
+import { isCellNumber, isCellText } from "@/modules/database-model/empty-value";
+import { errorText } from "@/modules/platform/error-message";
 import { isTagField } from "@/modules/shared/tag-field";
-import type { Field } from "@/modules/shared/types";
+import type { Field, Row } from "@/modules/shared/types";
 
 // Records per rows.import call (modules/api/openapi.ts, modules/api/api.ts).
 export const IMPORT_BATCH_ROWS = 5000;
@@ -32,7 +34,7 @@ export const IMPORT_MAX_FILE_BYTES = 50 * 1024 * 1024;
 // file.
 export const IMPORT_NEW_OPTIONS_LIMIT = 100;
 
-type Cells = Record<string, unknown>;
+type Cells = Row["cells"];
 export type NewOptions = { id: string; name: string; options: string[] }[];
 export type BatchAnswer = { imported?: number; newOptions?: NewOptions } | null | undefined;
 export type ImportProgress = { done: number; total: number };
@@ -85,8 +87,9 @@ export function countNewOptions(fields: readonly Field[], records: readonly Cell
     const known = new Set((f.options || []).map(fold));
     for (const cells of records) {
       if (!(f.id in cells)) continue;
-      for (const value of Array.isArray(cells[f.id]) ? (cells[f.id] as unknown[]) : [cells[f.id]]) {
-        if (typeof value !== "string" || !value.trim()) continue;
+      const cell = cells[f.id];
+      for (const value of Array.isArray(cell) ? cell : [cell]) {
+        if (!isCellText(value) || !value.trim()) continue;
         const key = fold(value.trim().slice(0, 100));
         if (known.has(key)) continue;
         known.add(key);
@@ -135,11 +138,11 @@ export async function importInBatches({
     const first = from === 0;
     let answer: BatchAnswer;
     try {
-      answer = await send({ rows: records.slice(from, to) as Cells[], ...(first && newFields?.length ? { newFields: [...newFields] } : {}) });
+      answer = await send({ rows: records.slice(from, to), ...(first && !!newFields?.length && { newFields: [...newFields] }) });
     } catch (e) {
-      return { ...outcome, failed: { from: from + 1, to, message: (e as Error)?.message || String(e) } };
+      return { ...outcome, failed: { from: from + 1, to, message: errorText(e) } };
     }
-    outcome.imported += typeof answer?.imported === "number" ? answer.imported : to - from;
+    outcome.imported += answer && isCellNumber(answer.imported) ? answer.imported : to - from;
     mergeOptions(outcome.newOptions, answer?.newOptions);
     onProgress?.({ done: outcome.imported, total });
   }

@@ -6,9 +6,6 @@ import type {
 	INodeProperties,
 } from 'n8n-workflow';
 
-// A personal API token from Flowplan (Settings → API & AI assistants). Requests
-// act as the person who created it, with their permissions; "read" tokens
-// only read.
 export class FlowplanApi implements ICredentialType {
 	name = 'flowplanApi';
 

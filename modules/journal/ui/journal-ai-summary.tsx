@@ -6,7 +6,9 @@
 // Seite speichern" – a sub page of the journal, one per period
 // (modules/journal/journal-summary.ts saveAiSummary); asked again, the page there is
 // offered: open it, or replace its content.
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { journalError } from "./journal-error";
+import { useEffectEvent, useMemo, useRef, useState } from "react";
+import { useSubscription } from "@/modules/ui/ui/effects";
 import { ArrowSquareOut, ArrowsClockwise, Copy, FloppyDisk, Info, Sparkle, Stop, Trash } from "@phosphor-icons/react";
 import { aiLocale } from "@/modules/i18n/i18n";
 import { streamAiFrom } from "@/modules/ai/client";
@@ -37,7 +39,7 @@ export function JournalAiSummary({
   editable: boolean;
   // The period's saved AI summary, when there is one.
   existingId: string | null;
-  onSaved: (id: string) => Promise<unknown> | void;
+  onSaved: (id: string) => Promise<void> | void;
   onOpen: (id: string) => void;
   onDiscard: () => void;
 }) {
@@ -52,54 +54,65 @@ export function JournalAiSummary({
   const [saving, setSaving] = useState(false);
   const [known, setKnown] = useState(existingId);
   const [info, setInfo] = useState<{ included?: number; total?: number; parts: number; truncated: boolean }>({ parts: 1, truncated: false });
-  const run = useCallback(async () => {
+  const run = () => {
     controller.current?.abort();
     const abort = new AbortController();
     controller.current = abort;
+    streamAiFrom(
+      "/api/ai/journal-summary",
+      { journalId: pageId, from, to, locale },
+      {
+        signal: abort.signal,
+        onText: (_piece, all) => {
+          if (!abort.signal.aborted) setAnswer(all);
+        },
+        onResponse: (response) => {
+          if (abort.signal.aborted) return;
+          const number = (name: string) => {
+            const value = response.headers.get(name);
+            return value === null ? undefined : Number(value);
+          };
+          setInfo({
+            included: number("X-Flowplan-AI-Included"),
+            total: number("X-Flowplan-AI-Total"),
+            parts: number("X-Flowplan-AI-Parts") || 1,
+            truncated: response.headers.get("X-Flowplan-AI-Truncated") === "1",
+          });
+        },
+      },
+    ).then((text) => {
+      if (controller.current !== abort) return;
+      if (!abort.signal.aborted) setAnswer(text);
+      setPhase("done");
+    }).catch((e) => {
+      if (controller.current !== abort) return;
+      if (abort.signal.aborted || (e instanceof Error && e.name === "AbortError")) return setPhase("done");
+      setError(journalError(e));
+      setPhase("error");
+    });
+  };
+  const startPreview = useEffectEvent(() => {
+    if (!existingId) run();
+  });
+  useSubscription(() => {
+    // Once per period (the review gives each period its own panel).
+    startPreview();
+    return () => {
+      controller.current?.abort();
+      controller.current = null;
+    };
+  }, []);
+  const retry = () => {
     setAnswer("");
     setError("");
     setStatus("");
     setInfo({ parts: 1, truncated: false });
     setPhase("running");
-    try {
-      const text = await streamAiFrom(
-        "/api/ai/journal-summary",
-        { journalId: pageId, from, to, locale },
-        {
-          signal: abort.signal,
-          onText: (_piece, all) => setAnswer(all),
-          onResponse: (response) => {
-            const number = (name: string) => {
-              const value = response.headers.get(name);
-              return value === null ? undefined : Number(value);
-            };
-            setInfo({
-              included: number("X-Flowplan-AI-Included"),
-              total: number("X-Flowplan-AI-Total"),
-              parts: number("X-Flowplan-AI-Parts") || 1,
-              truncated: response.headers.get("X-Flowplan-AI-Truncated") === "1",
-            });
-          },
-        },
-      );
-      if (controller.current !== abort) return;
-      setAnswer(text);
-      setPhase("done");
-    } catch (e) {
-      if (controller.current !== abort) return;
-      if ((e as Error).name === "AbortError") return setPhase("done");
-      setError((e as Error).message);
-      setPhase("error");
-    }
-  }, [pageId, from, to, locale]);
-  useEffect(() => {
-    if (!existingId) void run();
-    return () => controller.current?.abort();
-    // Once per period (the review gives each period its own panel).
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+    run();
+  };
   const preview = useMemo(() => aiMarkdownToHtml(answer), [answer]);
   const save = async (replace = false) => {
+    const previewController = controller.current;
     setSaving(true);
     try {
       const result = await api<{ id: string; existing: boolean; replaced?: boolean }>("/api/command", {
@@ -108,7 +121,7 @@ export function JournalAiSummary({
         from,
         to,
         markdown: cleanAnswer(answer),
-        ...(replace ? { replace: true } : {}),
+        ...(replace && { replace: true }),
       });
       if (result.existing) {
         // Saved meanwhile (another tab, another person): open or replace.
@@ -117,15 +130,16 @@ export function JournalAiSummary({
         return;
       }
       await onSaved(result.id);
-      onOpen(result.id);
+      if (controller.current === previewController) onOpen(result.id);
     } catch (e) {
-      setStatus((e as Error).message);
+      setStatus(journalError(e));
     } finally {
       setSaving(false);
     }
   };
   const discard = () => {
     controller.current?.abort();
+    controller.current = null;
     onDiscard();
   };
   return (
@@ -147,7 +161,7 @@ export function JournalAiSummary({
                 type="button"
                 className="button compact"
                 disabled={saving}
-                onClick={() => (phase === "exists" && answer.trim() ? void save(true) : void run())}
+                onClick={() => (phase === "exists" && answer.trim() ? save(true) : retry())}
               >
                 <ArrowsClockwise size={14} /> {phase === "exists" && answer.trim() ? t("Durch diese ersetzen", "Replace with this one") : t("Neu erstellen und ersetzen", "Create again and replace")}
               </button>
@@ -192,7 +206,7 @@ export function JournalAiSummary({
             ) : (
               <>
                 {editable && answer.trim() && (
-                  <button type="button" className="button primary compact" disabled={saving} onClick={() => void save(!!known)}>
+                  <button type="button" className="button primary compact" disabled={saving} onClick={() => save(!!known)}>
                     <FloppyDisk size={14} /> {saving ? t("Wird gespeichert …", "Saving …") : known ? t("Als Seite speichern (ersetzt die bisherige)", "Save as page (replaces the previous one)") : t("Als Seite speichern", "Save as page")}
                   </button>
                 )}
@@ -200,17 +214,19 @@ export function JournalAiSummary({
                   <button
                     type="button"
                     className="button compact"
-                    onClick={() =>
-                      void navigator.clipboard
-                        ?.writeText(cleanAnswer(answer))
-                        .then(() => setStatus(t("Kopiert.", "Copied.")))
-                        .catch(() => setStatus(t("Kopieren nicht möglich.", "Copying failed.")))
-                    }
+                    onClick={async () => {
+                      try {
+                        await navigator.clipboard.writeText(cleanAnswer(answer));
+                        setStatus(t("Kopiert.", "Copied."));
+                      } catch {
+                        setStatus(t("Kopieren nicht möglich.", "Copying failed."));
+                      }
+                    }}
                   >
                     <Copy size={14} /> {t("Kopieren", "Copy")}
                   </button>
                 )}
-                <button type="button" className="button compact" onClick={() => void run()}>
+                <button type="button" className="button compact" onClick={retry}>
                   <ArrowsClockwise size={14} /> {t("Erneut", "Retry")}
                 </button>
               </>

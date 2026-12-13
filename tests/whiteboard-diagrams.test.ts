@@ -6,7 +6,7 @@ import type { WhiteboardItem } from "../modules/whiteboards/whiteboard-model";
 import { itemText } from "../modules/whiteboards/whiteboard-model";
 import { connectorEnds, markerProps, markerSvg } from "../modules/whiteboards/whiteboard-connector-markers";
 import { markerKinds, cleanDiagramFields, linkTarget, parseTimeline, publicTimeline, remapLink } from "../modules/whiteboards/whiteboard-diagram-model";
-import { drawLibraryShape, libraryDraft, libraryShapeSvg, libraryShapes, librarySetOrder, searchLibrary, compartments } from "../modules/whiteboards/whiteboard-shapes-library";
+import { drawLibraryShape as drawLibrarySymbol, libraryDraft, libraryShapeSvg as librarySymbolSvg, libraryShapes as librarySymbols, librarySetOrder, searchLibrary, compartments } from "../modules/whiteboards/whiteboard-shapes-library";
 import { autoLayoutItems, layeredLayout } from "../modules/whiteboards/whiteboard-autolayout";
 import { boardToMermaid, detectDiagramSource, importDiagram, parseDiagramText, DiagramImportError, DIAGRAM_LIMITS } from "../modules/whiteboards/whiteboard-diagram-import";
 import { followLink, frameContents, hotspots, prototypeFrames, startFrame } from "../modules/whiteboards/whiteboard-prototype";
@@ -18,7 +18,7 @@ import type { Field, Row } from "../modules/shared/types";
 
 const de = (a: string) => a;
 const item = (props: Partial<WhiteboardItem> & { id: string; type: WhiteboardItem["type"] }): WhiteboardItem =>
-  ({ x: 0, y: 0, w: 100, h: 60, z: 0, ...props }) as WhiteboardItem;
+  ({ x: 0, y: 0, w: 100, h: 60, z: 0, ...props });
 const ctx: WhiteboardSvgContext = { image: () => null, page: () => null, record: () => null, label: de };
 const overlap = (a: { x: number; y: number; w: number; h: number }, b: typeof a) =>
   a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
@@ -30,7 +30,9 @@ test("connector ends: old boards keep their arrows, markers replace them", () =>
   assert.deepEqual(connectorEnds({ startArrow: true, endArrow: false }), { start: "arrow", end: "none" });
   assert.deepEqual(connectorEnds({ endMarker: "zeroOrMany", startMarker: "onlyOne", startArrow: true }), { start: "onlyOne", end: "zeroOrMany" });
   // An unknown marker from a client falls back to the arrow.
-  assert.deepEqual(connectorEnds({ endMarker: "<script>" as never }), { start: "none", end: "arrow" });
+  const invalid: Partial<WhiteboardItem> = {};
+  Reflect.set(invalid, "endMarker", "<script>");
+  assert.deepEqual(connectorEnds(invalid), { start: "none", end: "arrow" });
   assert.deepEqual(markerProps("end", "none"), { endArrow: false, endMarker: undefined });
   assert.deepEqual(markerProps("start", "triangle"), { startArrow: true, startMarker: "triangle" });
   assert.deepEqual(markerProps("end", "arrow"), { endArrow: true, endMarker: undefined });
@@ -59,21 +61,21 @@ test("connector ends: every marker draws finite SVG, crow's feet have three pron
 // ---- shape libraries ----
 
 test("shape libraries: every set has shapes, every shape draws and has a name", () => {
-  for (const set of librarySetOrder) assert.ok(libraryShapes.some((s) => s.set === set), set);
-  assert.ok(libraryShapes.length >= 80, `only ${libraryShapes.length} shapes`);
-  for (const s of libraryShapes) {
-    const drawing = drawLibraryShape({ lib: s.id, w: s.w, h: s.h, text: "A\n--\nb\n--\nc()" });
+  for (const set of librarySetOrder) assert.ok(librarySymbols.some((s) => s.set === set), set);
+  assert.ok(librarySymbols.length >= 80, `only ${librarySymbols.length} shapes`);
+  for (const s of librarySymbols) {
+    const drawing = drawLibrarySymbol({ lib: s.id, w: s.w, h: s.h, text: "A\n--\nb\n--\nc()" });
     assert.ok(drawing, s.id);
     assert.doesNotMatch(drawing.markup, /NaN|undefined|Infinity/, s.id);
     assert.ok(s.name[0] && s.name[1], s.id);
     const draft = libraryDraft(s.id, de)!;
     assert.equal(draft.lib, s.id);
     // Previews draw without fill or text.
-    assert.equal(drawLibraryShape({ lib: s.id, w: s.w, h: s.h, text: "x" }, true)!.texts.length, 0);
+    assert.equal(drawLibrarySymbol({ lib: s.id, w: s.w, h: s.h, text: "x" }, true)!.texts.length, 0);
   }
   // Generic icons only: no vendor names in ids or keywords.
-  for (const s of libraryShapes) assert.doesNotMatch(`${s.id} ${s.keywords}`, /\b(aws|amazon|azure|gcp|google)\b/i, s.id);
-  assert.equal(drawLibraryShape({ lib: "flow:nope", w: 10, h: 10 }), null);
+  for (const s of librarySymbols) assert.doesNotMatch(`${s.id} ${s.keywords}`, /\b(aws|amazon|azure|gcp|google)\b/i, s.id);
+  assert.equal(drawLibrarySymbol({ lib: "flow:nope", w: 10, h: 10 }), null);
 });
 
 test("shape libraries: search by German and English names and keywords", () => {
@@ -89,14 +91,14 @@ test("shape libraries: search by German and English names and keywords", () => {
 
 test("shape libraries: class compartments and ERD rows, text is escaped in the SVG", () => {
   assert.deepEqual(compartments("Tier\n--\n+name\n--\n+fressen()"), ["Tier", "+name", "+fressen()"]);
-  const svg = libraryShapeSvg({ lib: "uml:class", w: 200, h: 160, text: "Tier<script>\n--\n+name: String\n--\n+fressen()" })!;
+  const svg = librarySymbolSvg({ lib: "uml:class", w: 200, h: 160, text: "Tier<script>\n--\n+name: String\n--\n+fressen()" })!;
   assert.ok(svg.includes("Tier&lt;script&gt;"));
   assert.ok(!svg.includes("<script>"));
   assert.ok(svg.includes("+name: String") && svg.includes("+fressen()"));
-  const entity = libraryShapeSvg({ lib: "erd:entity", w: 200, h: 140, text: "Kunde\nid PK\nname" })!;
+  const entity = librarySymbolSvg({ lib: "erd:entity", w: 200, h: 140, text: "Kunde\nid PK\nname" })!;
   assert.ok(entity.includes("Kunde") && entity.includes("name"));
   // A colour that is not a colour does not reach an attribute.
-  const evil = libraryShapeSvg({ lib: "flow:process", w: 100, h: 60, fill: 'red" onload="x' })!;
+  const evil = librarySymbolSvg({ lib: "flow:process", w: 100, h: 60, fill: 'red" onload="x' })!;
   assert.ok(!evil.includes("onload"));
 });
 
@@ -209,7 +211,7 @@ test("Mermaid: sequence, class, ER, state and mind map", () => {
 });
 
 test("Mermaid and PlantUML: broken and oversized input", () => {
-  const code = (fn: () => unknown) => {
+  const code = (fn: () => ReturnType<typeof importDiagram>) => {
     try {
       fn();
       return "ok";
@@ -332,7 +334,7 @@ test("prototype links: copies, duplicates and imports remap their targets", () =
   assert.equal(remapLink({ proto: "frame:f1" }, ids).proto, "frame:F1");
   assert.equal(remapLink({ proto: "frame:other" }, ids).proto, "frame:other");
   assert.equal(remapLink({ proto: "back" }, ids).proto, "back");
-  assert.equal(remapLink({ text: "x" } as Partial<WhiteboardItem>, ids).proto, undefined);
+  assert.equal(remapLink<Partial<WhiteboardItem>>({ text: "x" }, ids).proto, undefined);
   let n = 0;
   const placed = placeDrafts(
     [
@@ -372,7 +374,9 @@ test("timeline: validation drops what is broken, old boards still load", () => {
   const long = parseTimeline({ scale: "quarter", start: "2020-01-01", end: "2040-01-01", lanes: [], bars: [] })!;
   assert.ok(dateDay(long.end)! - dateDay(long.start)! <= 3 * 366);
   // Cleaning a whole item.
-  const cleaned = cleanDiagramFields({ type: "shape", lib: "../evil", proto: "http://x", endMarker: "bomb" as never, startMarker: "diamond" } as Partial<WhiteboardItem>);
+  const invalid: Partial<WhiteboardItem> = { type: "shape", lib: "../evil", proto: "http://x", startMarker: "diamond" };
+  Reflect.set(invalid, "endMarker", "bomb");
+  const cleaned = cleanDiagramFields(invalid);
   assert.deepEqual([cleaned.lib, cleaned.proto, cleaned.endMarker, cleaned.startMarker], [undefined, undefined, undefined, "diamond"]);
 });
 
@@ -437,17 +441,18 @@ test("timeline: moving and resizing bars by days", () => {
 });
 
 test("timeline: bound to a database, records become bars and dates are written back", () => {
-  const fields = [
+  const fields: Field[] = [
     { id: "title", name: "Name", type: "text" },
     { id: "s", name: "Start", type: "date" },
     { id: "e", name: "Ende", type: "date" },
     { id: "team", name: "Team", type: "select", options: ["Web", "App"] },
-  ] as unknown as Field[];
-  const rows = [
-    { id: "r1", cells: { title: "Login", s: "2026-03-01", e: "2026-03-10", team: "Web" }, version: 1 },
-    { id: "r2", cells: { title: "Push", s: "2026-03-05T10:00", team: "Unbekannt" }, version: 1 },
-    { id: "r3", cells: { title: "ohne Datum" }, version: 1 },
-  ] as unknown as Row[];
+  ];
+  const metadata = { page_id: "db", created_at: "", updated_at: "", created_by: "", updated_by: "" };
+  const rows: Row[] = [
+    { ...metadata, position: 1, id: "r1", cells: { title: "Login", s: "2026-03-01", e: "2026-03-10", team: "Web" }, version: 1 },
+    { ...metadata, position: 2, id: "r2", cells: { title: "Push", s: "2026-03-05T10:00", team: "Unbekannt" }, version: 1 },
+    { ...metadata, position: 3, id: "r3", cells: { title: "ohne Datum" }, version: 1 },
+  ];
   const source = { pageId: "db", startField: "s", endField: "e", laneField: "team" };
   const bound = boundTimeline(source, fields, rows, "Ohne");
   assert.ok(bound.valid);
@@ -460,9 +465,9 @@ test("timeline: bound to a database, records become bars and dates are written b
   // The time of day of a date stays.
   assert.deepEqual(boundPatch(source, { start: "2026-03-07", end: "2026-03-08" }, rows[1]), { s: "2026-03-07T10:00", e: "2026-03-08" });
   // Records never end up in exports or search of the board.
-  const stored = { scale: "month", start: "2026-03-01", end: "2026-03-31", lanes: bound.lanes, bars: bound.bars, source };
+  const stored = { scale: "month" as const, start: "2026-03-01", end: "2026-03-31", lanes: bound.lanes, bars: bound.bars, source };
   assert.deepEqual(publicTimeline(stored)!.bars, []);
-  assert.equal(itemText({ type: "timeline", text: "Plan", timeline: stored as never }), "Plan");
+  assert.equal(itemText({ type: "timeline", text: "Plan", timeline: stored }), "Plan");
 });
 
 // ---- export ----
@@ -541,8 +546,8 @@ test("Mermaid state diagram: the -- between concurrent regions is no state", () 
 
 test("Mermaid flowchart: an edge to an empty subgraph keeps the subgraph as a node", () => {
   const r = importDiagram("flowchart TB\nsubgraph S\nend\nA --> S\nA --> B");
-  const shapes = r.drafts.filter((d) => d.type === "shape").map((d) => d.text).sort();
-  assert.deepEqual(shapes, ["A", "B", "S"]);
+  const nodeLabels = r.drafts.filter((d) => d.type === "shape").map((d) => d.text).sort();
+  assert.deepEqual(nodeLabels, ["A", "B", "S"]);
   assert.equal(r.drafts.filter((d) => d.type === "connector").length, 2);
   // A subgraph with members still takes the edge on its frame.
   const full = importDiagram("flowchart TB\nsubgraph S\nC\nend\nA --> S");

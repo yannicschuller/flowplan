@@ -1,6 +1,7 @@
 import { test, expect } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 import { switchOn } from "./workspace-modules";
+import { createdResult } from "../helpers/created-result";
 
 // A voice room (schema 187, modules/chat/chat-rules.ts): a channel whose call is
 // always open. One click on the phone beside it in the sidebar joins –
@@ -33,7 +34,7 @@ test("a voice room is joined with one click in the sidebar and lists who is in i
   const name = `lounge-${randomUUID().slice(0, 6)}`;
   const r = await page.request.post("/api/command", { data: { action: "chat.channel.create", spaceId: boot.spaces[0].id, name, voice: true }, headers: { origin } });
   expect(r.ok(), await r.text()).toBe(true);
-  const channelId = (await r.json()).id as string;
+  const channelId = createdResult(await r.json()).id;
 
   await page.goto(`${origin}/#home`);
   const nav = page.locator("[data-chat-nav]");

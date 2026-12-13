@@ -26,7 +26,7 @@ export function tagMatches(header: string | null, tag: string) {
     .map((t) => t.trim())
     .some((t) => t === "*" || t === tag || t.replace(/^W\//, "") === tag.replace(/^W\//, ""));
 }
-export function jsonWithTag(req: Request, data: unknown, init: { headers?: Record<string, string> } = {}) {
+export function jsonWithTag<T>(req: Request, data: T, init: { headers?: Record<string, string> } = {}) {
   return jsonTextWithTag(req, JSON.stringify(data), init);
 }
 // The same for an answer serialised already (and its tag, when known).

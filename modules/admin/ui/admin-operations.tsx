@@ -18,6 +18,10 @@ const CHECK_INPUT = "flex-none size-4.5 m-0";
 const when = (ms: number | null) =>
   ms ? displayDateTime(ms) : "–";
 
+type AlertCommand =
+  | { action: "alerts.save"; url: string; events: AlertEvent[]; newSecret?: boolean }
+  | { action: "alerts.test" | "alerts.check" };
+
 export function AlertsForm({
   alerts,
   busy,
@@ -28,7 +32,7 @@ export function AlertsForm({
   alerts: OpsOverview["alerts"];
   busy: boolean;
   note: string;
-  send: (body: Record<string, unknown>) => Promise<boolean>;
+  send: (body: AlertCommand) => Promise<boolean>;
   id?: string;
 }) {
   const t = useT();
@@ -58,7 +62,7 @@ export function AlertsForm({
         className="display-grid"
         onSubmit={(e) => {
           e.preventDefault();
-          void send({ action: "alerts.save", url, events });
+          return send({ action: "alerts.save", url, events });
         }}
       >
         <SettingRow label={t("Webhook-Adresse", "Webhook address")} description={t("https:// – z. B. ein Kanal in Slack, Teams oder ntfy.", "https:// – e.g. a channel in Slack, Teams or ntfy.")} id={`${own}-url`}>
@@ -91,10 +95,10 @@ export function AlertsForm({
           </button>
           {alerts.url && (
             <>
-              <button type="button" className="button" disabled={busy} onClick={() => void send({ action: "alerts.test" })}>
+              <button type="button" className="button" disabled={busy} onClick={() => send({ action: "alerts.test" })}>
                 {t("Test senden", "Send test")}
               </button>
-              <button type="button" className="button" disabled={busy} onClick={() => void send({ action: "alerts.check" })}>
+              <button type="button" className="button" disabled={busy} onClick={() => send({ action: "alerts.check" })}>
                 {t("Jetzt prüfen", "Check now")}
               </button>
               <button
@@ -103,7 +107,7 @@ export function AlertsForm({
                 disabled={busy}
                 onClick={async () => {
                   if (await confirmAsk(t("Neuen Signaturschlüssel erzeugen? Der Empfänger braucht ihn dann ebenfalls.", "Create a new signing secret? The receiver then needs it as well."), t("Neu erzeugen", "Create")))
-                    void send({ action: "alerts.save", url, events, newSecret: true });
+                    await send({ action: "alerts.save", url, events, newSecret: true });
                 }}
               >
                 {t("Neuer Schlüssel", "New secret")}

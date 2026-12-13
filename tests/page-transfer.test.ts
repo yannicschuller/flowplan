@@ -4,6 +4,7 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Identity, Page } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-transfer-"));
 const { run, id, one, all } = await import("../modules/platform/db");
 const { createWorkspace } = await import("../modules/workspaces/seed");
@@ -12,10 +13,10 @@ const { aiMayRead, aiBlockInfo, setAiBlock, aiRules } = await import("../modules
 const { listRowTrash } = await import("../modules/databases/row-trash");
 const { myTasks } = await import("../modules/tasks/doc-tasks");
 
-async function account(name: string) {
+async function account(name: string): Promise<Identity> {
   const uid = id();
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${uid}@example.test`);
-  return { id: uid, name, email: "", disabled: 0, created_at: "", groups: [], isAdmin: false } as Identity;
+  return { id: uid, name, email: "", disabled: 0, created_at: "", groups: [], isAdmin: false };
 }
 const owner = await account("Olga"),
   colleague = await account("Carl"),
@@ -28,7 +29,7 @@ await run("INSERT INTO members VALUES(?,?,?)", to, colleague.id, "editor");
 const fromSpace = (await bootstrap(owner, from)).spaces[0].id,
   toSpace = (await bootstrap(owner, to)).spaces[0].id;
 const create = async (title: string, kind = "document", parentId?: string) =>
-  ((await command(owner, { action: "page.create", workspaceId: from, spaceId: fromSpace, title, kind, parentId })) as { id: string }).id;
+  createdResult(await command(owner, { action: "page.create", workspaceId: from, spaceId: fromSpace, title, kind, parentId })).id;
 const page = async (pid: string) => (await one<Page>("SELECT * FROM pages WHERE id=?", pid))!;
 
 test("a page moves with its sub pages; rights and favourites of the old workspace go", async () => {
@@ -119,7 +120,7 @@ test("document tasks and trashed records are listed in the new workspace", async
     owner.id,
     Date.now(),
   );
-  const rowId = ((await command(owner, { action: "row.create", pageId: orders, cells: { title: "Schrauben" } })) as { id: string }).id;
+  const rowId = createdResult(await command(owner, { action: "row.create", pageId: orders, cells: { title: "Schrauben" } })).id;
   await command(owner, { action: "row.delete", pageId: orders, rowId });
   assert.equal((await myTasks(owner, from)).length, 1);
   assert.equal((await listRowTrash(owner, from)).length, 1);
@@ -137,7 +138,7 @@ test("document tasks and trashed records are listed in the new workspace", async
 });
 
 test("moving needs write access in the target workspace", async () => {
-  const mine = ((await command(colleague, { action: "page.create", workspaceId: from, spaceId: fromSpace, title: "Carls Seite", kind: "document" })) as { id: string }).id;
+  const mine = createdResult(await command(colleague, { action: "page.create", workspaceId: from, spaceId: fromSpace, title: "Carls Seite", kind: "document" })).id;
   const foreign = await createWorkspace(stranger.id, "Fremd");
   const foreignSpace = (await bootstrap(stranger, foreign)).spaces[0].id;
   await assert.rejects(
@@ -149,7 +150,7 @@ test("moving needs write access in the target workspace", async () => {
 
 test("record rights, record favourites and today favourites of people and groups outside the new workspace go", async () => {
   const orders = await create("Aufträge", "database");
-  const rowId = ((await command(owner, { action: "row.create", pageId: orders, cells: { title: "Lieferung" } })) as { id: string }).id;
+  const rowId = createdResult(await command(owner, { action: "row.create", pageId: orders, cells: { title: "Lieferung" } })).id;
   const oldGroup = id(),
     newGroup = id();
   await run("INSERT INTO groups(id,workspace_id,name) VALUES(?,?,?)", oldGroup, from, "Team Alt 2");

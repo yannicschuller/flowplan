@@ -1,7 +1,10 @@
 // Rename and delete workspace groups, where a group is used, and who has
 // access to a space (#816, modules/workspaces/workspace-groups.ts).
+import { z } from "zod";
+import { createdResult } from "./helpers/created-result";
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { rejectionStatus } from "./helpers/rejection";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -21,13 +24,39 @@ async function user(name: string, isAdmin = false): Promise<Identity> {
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, `https://idp|${uid}`, name, `${name}@example.test`);
   return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin, disabled: 0, created_at: "" };
 }
-const act = async (who: Identity, input: Record<string, unknown>) => (await command(who, input)) as Record<string, unknown>;
-const status = async (fn: () => Promise<unknown>) => {
+const act = command;
+const groupUsage = z.object({
+  group: z.object({ id: z.string(), name: z.string(), members: z.number() }),
+  spaces: z.array(z.object({ id: z.string(), name: z.string().nullable(), role: z.string() })),
+  pages: z.array(z.object({ id: z.string(), title: z.string().nullable(), role: z.string() })),
+  sso: z.array(z.object({ ssoGroup: z.string(), scim: z.boolean() })),
+  aiQuota: z.boolean(), aiModel: z.boolean(), limits: z.boolean(),
+});
+const deletion = z.object({
+  ok: z.boolean(),
+  removed: z.object({
+    members: z.number(), spaces: z.number(), pages: z.number(), records: z.number(),
+    sso: z.number(), aiRules: z.number(), limits: z.number(),
+  }),
+});
+const access = z.object({
+  visibility: z.string(), canGrant: z.boolean(),
+  owner: z.object({ id: z.string() }).nullable(),
+  groups: z.array(z.object({ id: z.string(), role: z.string().nullable(), members: z.number() })),
+  people: z.array(z.object({ id: z.string(), role: z.string() })),
+  members: z.array(z.object({ id: z.string() })),
+});
+
+function assertRawReply<T, S extends z.ZodObject>(reply: T, schema: S): asserts reply is T & z.input<S> {
+  schema.parse(reply);
+}
+
+const status = async (fn: () => ReturnType<typeof command>) => {
   try {
     await fn();
     return 200;
   } catch (e) {
-    return (e as { status?: number }).status ?? 500;
+    return rejectionStatus(e) ?? 500;
   }
 };
 const space = async (sid: string) => (await one<Space>("SELECT * FROM spaces WHERE id=?", sid))!;
@@ -40,12 +69,12 @@ const olga = await user("olga", true),
 const wid = await createWorkspace(olga.id, "Firma");
 await run("INSERT INTO members VALUES(?,?,?)", wid, ed.id, "editor");
 await run("INSERT INTO members VALUES(?,?,?)", wid, vera.id, "viewer");
-const privateSpace = String((await act(olga, { action: "space.create", workspaceId: wid, name: "Projekt", private: true })).id);
-const otherSpace = String((await act(olga, { action: "space.create", workspaceId: wid, name: "Zweiter", private: true })).id);
-const page = String((await act(olga, { action: "page.create", workspaceId: wid, spaceId: otherSpace, title: "Geteilt" })).id);
+const privateSpace = String(createdResult(await act(olga, { action: "space.create", workspaceId: wid, name: "Projekt", private: true })).id);
+const otherSpace = String(createdResult(await act(olga, { action: "space.create", workspaceId: wid, name: "Zweiter", private: true })).id);
+const page = String(createdResult(await act(olga, { action: "page.create", workspaceId: wid, spaceId: otherSpace, title: "Geteilt" })).id);
 
 async function newGroup(name: string, members: Identity[] = []) {
-  const gid = String((await act(olga, { action: "group.create", workspaceId: wid, name })).id);
+  const gid = String(createdResult(await act(olga, { action: "group.create", workspaceId: wid, name })).id);
   for (const m of members) await act(olga, { action: "group.member", workspaceId: wid, groupId: gid, userId: m.id, enabled: true });
   return gid;
 }
@@ -101,15 +130,8 @@ test("group.usage lists where a group is used, without names of what the caller 
   await act(olga, { action: "sso.mapping.add", workspaceId: wid, ssoGroup: "Ohne SCIM", groupId: gid });
   await run("INSERT INTO scim_groups(id,display_name,external_id,version,created_at,updated_at) VALUES(?,?,NULL,1,?,?)", id(), "Flowplan Plus", Date.now(), Date.now());
   await run("INSERT INTO ai_model_rules(scope,target,model,kind,updated_at) VALUES('group',?,'haiku','',?)", gid, Date.now());
-  const usage = (await act(olga, { action: "group.usage", groupId: gid })) as unknown as {
-    group: { name: string; members: number };
-    spaces: { id: string; name: string | null; role: string }[];
-    pages: { id: string; title: string | null; role: string }[];
-    sso: { ssoGroup: string; scim: boolean }[];
-    aiQuota: boolean;
-    aiModel: boolean;
-    limits: boolean;
-  };
+  const usage = await act(olga, { action: "group.usage", groupId: gid });
+  assertRawReply(usage, groupUsage);
   assert.deepEqual(usage.group, { id: gid, name: "Nutzung", members: 1 });
   assert.deepEqual(usage.spaces, [{ id: privateSpace, name: "Projekt", role: "viewer" }]);
   assert.deepEqual(usage.pages.map((p) => [p.id, p.title, p.role]), [[page, "Geteilt", "editor"]]);
@@ -120,7 +142,8 @@ test("group.usage lists where a group is used, without names of what the caller 
   // Another owner who cannot see the private space gets no name for it.
   const otto = await user("otto");
   await run("INSERT INTO members VALUES(?,?,?)", wid, otto.id, "owner");
-  const seen = (await act(otto, { action: "group.usage", groupId: gid })) as unknown as { spaces: { name: string | null }[]; pages: { title: string | null }[] };
+  const seen = await act(otto, { action: "group.usage", groupId: gid });
+  assertRawReply(seen, groupUsage);
   assert.equal(seen.spaces[0].name, null);
   assert.equal(seen.pages[0].title, null);
   await run("DELETE FROM members WHERE workspace_id=? AND user_id=?", wid, otto.id);
@@ -129,11 +152,11 @@ test("group.usage lists where a group is used, without names of what the caller 
 test("deleting removes what the group granted and its references; other access stays", async () => {
   const gid = await newGroup("Weg", [vera, ed]),
     keep = await newGroup("Bleibt", [ed]);
-  const privateSpace = String((await act(olga, { action: "space.create", workspaceId: wid, name: "Nur Weg", private: true })).id);
+  const privateSpace = String(createdResult(await act(olga, { action: "space.create", workspaceId: wid, name: "Nur Weg", private: true })).id);
   await act(olga, { action: "grant.set", resourceId: privateSpace, groupId: gid, role: "editor" });
   await act(olga, { action: "grant.set", resourceId: privateSpace, groupId: keep, role: "viewer" });
   await act(olga, { action: "grant.set", resourceId: page, groupId: gid, role: "viewer" });
-  const database = String((await act(olga, { action: "page.create", workspaceId: wid, spaceId: otherSpace, title: "DB", kind: "database" })).id);
+  const database = String(createdResult(await act(olga, { action: "page.create", workspaceId: wid, spaceId: otherSpace, title: "DB", kind: "database" })).id);
   const row = id();
   await run("INSERT INTO rows(id,page_id,cells,position) VALUES(?,?,'{}',0)", row, database);
   await run("INSERT INTO row_grants(row_id,user_id,group_id,role) VALUES(?,?,?,?)", row, "", gid, "viewer");
@@ -143,7 +166,8 @@ test("deleting removes what the group granted and its references; other access s
   await act(olga, { action: "sso.mapping.add", workspaceId: wid, ssoGroup: "weg-idp", groupId: gid });
   await run("INSERT INTO sso_sources(workspace_id,user_id,target,sso_group) VALUES(?,?,?,?)", wid, vera.id, gid, "weg-idp");
   assert.equal(await spaceRole(vera, await space(privateSpace)), "viewer");
-  const result = (await act(olga, { action: "group.delete", groupId: gid, confirmName: "Weg" })) as { ok: boolean; removed: Record<string, number> };
+  const result = await act(olga, { action: "group.delete", groupId: gid, confirmName: "Weg" });
+  assertRawReply(result, deletion);
   assert.equal(result.ok, true);
   assert.equal(result.removed.members, 2);
   assert.equal(result.removed.spaces, 1);
@@ -162,7 +186,7 @@ test("deleting removes what the group granted and its references; other access s
     ["SELECT 1 FROM ai_quota_rules WHERE target=?", gid],
     ["SELECT 1 FROM ai_model_rules WHERE target=?", gid],
     ["SELECT 1 FROM group_limits WHERE target=?", gid],
-  ] as [string, string][])
+  ] satisfies [string, string][])
     assert.equal(await one(sql, ...args), undefined, sql);
   // Vera had the space only through the group; Ed keeps it through "Bleibt".
   assert.equal(await spaceRole(vera, await space(privateSpace)), null);
@@ -202,14 +226,8 @@ test("space.access lists groups and people; only who sees the space may grant", 
   await act(olga, { action: "grant.set", resourceId: privateSpace, groupId: gid, role: "editor" });
   await act(olga, { action: "grant.set", resourceId: privateSpace, userId: ed.id, role: "viewer" });
   assert.equal(await status(() => act(ed, { action: "space.access", spaceId: privateSpace })), 403);
-  const info = (await act(olga, { action: "space.access", spaceId: privateSpace })) as unknown as {
-    visibility: string;
-    canGrant: boolean;
-    owner: { id: string } | null;
-    groups: { id: string; role: string | null; members: number }[];
-    people: { id: string; role: string }[];
-    members: { id: string }[];
-  };
+  const info = await act(olga, { action: "space.access", spaceId: privateSpace });
+  assertRawReply(info, access);
   assert.equal(info.visibility, "private");
   // Each group's own member count (a correlated count, per group).
   assert.equal(info.groups.find((g) => g.id === gid)?.members, 1);
@@ -223,7 +241,9 @@ test("space.access lists groups and people; only who sees the space may grant", 
   // A co-owner who cannot see the private space may remove, never grant.
   const otto = await user("otto2");
   await run("INSERT INTO members VALUES(?,?,?)", wid, otto.id, "owner");
-  assert.equal(((await act(otto, { action: "space.access", spaceId: privateSpace })) as { canGrant: boolean }).canGrant, false);
+  const restricted = await act(otto, { action: "space.access", spaceId: privateSpace });
+  assertRawReply(restricted, access.pick({ canGrant: true }));
+  assert.equal(restricted.canGrant, false);
   assert.equal(await status(() => act(otto, { action: "grant.set", resourceId: privateSpace, groupId: gid, role: "viewer" })), 403);
   await act(otto, { action: "grant.set", resourceId: privateSpace, userId: ed.id, role: "remove" });
   assert.equal(await one("SELECT 1 FROM grants WHERE resource_id=? AND user_id=?", privateSpace, ed.id), undefined);

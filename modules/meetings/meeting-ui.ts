@@ -2,6 +2,7 @@
 // #229): the pickers' lists, the quiet status line after a recording, and
 // small readers of what the server (modules/meetings/meetings.ts) and the
 // recorder (modules/meetings/meeting-recorder.ts) report.
+import { z } from "zod";
 import { MEETING_TRACKS, meetingBusy, meetingProcessing, type MeetingTrack } from "./meeting-core";
 
 // ---- Attendee picker ----
@@ -50,7 +51,7 @@ type EventGroup<T> = { source: string; events: T[] };
 // appointment), each group by time – all-day ones first. Dated records of
 // other databases (sync logs, tasks) come apart as `others`. An event
 // without the `calendar` flag (an older server) counts as an appointment.
-export function groupEvents<T extends PickerEvent>(events: T[]): { calendars: EventGroup<T>[]; others: T[] } {
+export function groupEvents<T extends PickerEvent>(events: T[]) {
   const byTime = (a: T, b: T) => Number(a.timed) - Number(b.timed) || a.start.localeCompare(b.start) || a.title.localeCompare(b.title);
   const calendars: EventGroup<T>[] = [];
   const sorted = [...events].sort(byTime);
@@ -73,7 +74,6 @@ export type MeetingStatusLike = {
   sessions: { n: number; state: string; by?: string; byName?: string }[];
   audio: unknown[];
   summarizedAt?: number | null;
-  [key: string]: unknown;
 };
 type CalmState =
   | { kind: "new" }
@@ -87,7 +87,7 @@ type CalmState =
 
 // What the block shows below its header when no recording runs here: one
 // state, of which only "failed" carries a prominent action.
-export function calmState(status: MeetingStatusLike | null, o: { userId: string; transcript: boolean; summary: boolean; recordingHere: boolean }): CalmState {
+export function calmState<T extends MeetingStatusLike>(status: T | null, o: { userId: string; transcript: boolean; summary: boolean; recordingHere: boolean }): CalmState {
   if (!status || !status.sessions.length || status.status === "new") return { kind: "new" };
   if (meetingProcessing(status.status)) return { kind: "busy" };
   if (status.status === "failed") return { kind: "failed", error: status.error || "" };
@@ -119,8 +119,9 @@ export const canRetranscribe = (status: { status: string; audio?: unknown[] } | 
 // one entry per line or comma; null when the settings carry none (an older
 // server), so the block hides "Add to the glossary" instead of failing.
 export function glossaryOf(settings: { glossary?: string } | null): string[] | null {
-  if (typeof settings?.glossary !== "string") return null;
-  return settings.glossary
+  const glossary = z.string().safeParse(settings?.glossary).data;
+  if (glossary === undefined) return null;
+  return glossary
     .split(/[\n,]/)
     .map((v) => v.trim())
     .filter(Boolean);
@@ -134,15 +135,15 @@ export function withGlossaryEntry(settings: { glossary?: string }, entry: string
 // Levels per source, 0…1, from whatever the recorder reports: an object
 // ({ me: 0.4, others: 0.1 }), or a track and a level.
 export type Levels = Partial<Record<MeetingTrack, number>>;
-export function normalizeLevels(...args: unknown[]): Levels {
-  const clamp = (n: unknown) => Math.max(0, Math.min(1, Number(n) || 0));
-  const [first, second] = args;
-  if (typeof first === "string" && typeof second === "number") return { [first as MeetingTrack]: clamp(second) };
-  if (first && typeof first === "object") {
-    const out: Levels = {};
-    const source = ((first as { levels?: unknown }).levels as Record<string, unknown>) || (first as Record<string, unknown>);
+type LevelReport = Partial<Record<MeetingTrack, number | string | null>>;
+export function normalizeLevels(first?: MeetingTrack | (LevelReport & { levels?: LevelReport | null }) | null, second?: number) {
+  const clamp = (n: LevelReport[MeetingTrack]) => Math.max(0, Math.min(1, Number(n) || 0));
+  const out: Levels = {};
+  if (z.util.isObject(first)) {
+    const source = first.levels || first;
     for (const track of MEETING_TRACKS) if (track in source) out[track] = clamp(source[track]);
-    return out;
+  } else if (first != null && z.util.getParsedType(first) === "string" && (z.util.getParsedType(second) === "number" || Number.isNaN(second))) {
+    out[first] = clamp(second);
   }
-  return {};
+  return out;
 }

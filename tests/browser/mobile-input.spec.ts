@@ -11,7 +11,7 @@ const UA = {
   windows: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0.0.0 Safari/537.36",
 };
 
-async function command(page: Page, data: Record<string, unknown>) {
+async function command<Input extends { action: string }>(page: Page, data: Input) {
   const response = await page.request.post("/api/command", { headers: { origin }, data });
   expect(response.ok(), await response.text()).toBe(true);
   return response.json();
@@ -57,7 +57,12 @@ test("removing a date with a tap removes it and keeps it removed after a reload"
   expect(await date.evaluate((el) => !!el.closest("label"))).toBe(false);
   const remove = page.getByRole("button", { name: "Datum entfernen: Fällig am" });
   // The editor focuses the date when it opens; leave it as a tap would find it.
-  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+  await page.evaluate(() => {
+    const active: (Element & { blur?(): void }) | null = document.activeElement;
+    if (active === null) return;
+    if (active.blur === undefined) throw new TypeError("Active element cannot blur");
+    return active.blur();
+  });
   if (info.project.name === "mobile") await remove.tap();
   else await remove.click();
   await expect(date).toHaveValue("");
@@ -65,7 +70,12 @@ test("removing a date with a tap removes it and keeps it removed after a reload"
   expect(await date.evaluate((el) => el === document.activeElement)).toBe(false);
   await expect.poll(async () => (await read()).rows[0].cells.due ?? "", { timeout: 15000 }).toBe("");
   // Leaving the field does not bring the old date back.
-  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+  await page.evaluate(() => {
+    const active: (Element & { blur?(): void }) | null = document.activeElement;
+    if (active === null) return;
+    if (active.blur === undefined) throw new TypeError("Active element cannot blur");
+    return active.blur();
+  });
   await page.waitForTimeout(300);
   expect((await read()).rows[0].cells.due ?? "").toBe("");
 
@@ -172,7 +182,7 @@ test("no shortcut hints on a phone without a keyboard – in the browser and in 
 
   // In the app (window.FlowplanApp), too.
   await page.addInitScript(() => {
-    (window as unknown as { FlowplanApp: unknown }).FlowplanApp = { platform: "ios", version: "1.0.0" };
+    Object.assign(window, { FlowplanApp: { platform: "ios", version: "1.0.0" } });
   });
   await page.reload();
   await expect(page.locator("html")).toHaveAttribute("data-keyboard-hints", "off");

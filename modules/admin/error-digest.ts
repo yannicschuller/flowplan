@@ -229,7 +229,7 @@ export async function runErrorDigest(now = Date.now(), options: { notify?: boole
   }
   try {
     const { dispatchPush } = await import("@/modules/notifications/push");
-    void dispatchPush();
+    dispatchPush().catch(() => console.error("Push dispatch failed"));
   } catch {}
   return { items, more, sent };
 }
@@ -252,11 +252,11 @@ export async function errorDigestIfDue(now = Date.now()) {
   return await runErrorDigest(now);
 }
 
-const runtime = globalThis as unknown as { flowplanErrorDigestTimer?: ReturnType<typeof setInterval> };
+const runtime: typeof globalThis & { flowplanErrorDigestTimer?: ReturnType<typeof setInterval> } = globalThis;
 // Every ten minutes, the leader's duty (modules/platform/cluster/leader.ts).
 export function startErrorDigestWorker() {
   if (runtime.flowplanErrorDigestTimer) return;
-  const tick = () => void leaderDuty("error-digest", () => errorDigestIfDue().catch((error) => console.error("Error digest failed", error)));
+  const tick = () => leaderDuty("error-digest", () => errorDigestIfDue().catch((error) => console.error("Error digest failed", error)));
   setTimeout(tick, 180_000).unref?.();
   runtime.flowplanErrorDigestTimer = setInterval(tick, 10 * 60_000);
   runtime.flowplanErrorDigestTimer.unref?.();

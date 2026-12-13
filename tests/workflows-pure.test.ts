@@ -1,6 +1,8 @@
 // Workflows (#168, docs/specs/workflows.md §5, §7, §2): the graph format and
 // its check, placeholders with every filter, values into properties, the
 // database rules as graphs and back, the Yjs draft. No database.
+import { z } from "zod";
+import { onErrorSchema, type WorkflowNode } from "../modules/workflows/node-schema";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as Y from "yjs";
@@ -13,7 +15,7 @@ import { catalogJson, NODE_TYPES } from "../modules/workflows/catalog";
 import { automationSchema } from "../modules/database-model/database-settings-schema";
 import type { Field } from "../modules/shared/types";
 
-const node = (id: string, type: string, config: Record<string, unknown> = {}, label = id) => ({ id, type, typeVersion: 1, label, note: "", position: { x: 0, y: 0 }, disabled: false, config });
+const node = (id: string, type: string, config: WorkflowNode["config"] = {}, label = id) => ({ id, type, typeVersion: 1, label, note: "", position: { x: 0, y: 0 }, disabled: false, config });
 const edge = (id: string, from: string, to: string, port = "out") => ({ id, from: { node: from, port }, to: { node: to, port: "in" as const } });
 const graph = (nodes: ReturnType<typeof node>[], edges: ReturnType<typeof edge>[]): WorkflowGraph => parseGraph({ nodes, edges });
 const codes = (g: WorkflowGraph) => checkGraph(g).map((i) => `${i.level}:${i.code}`);
@@ -43,7 +45,8 @@ test("the graph check: triggers, ports, edges, cycles, labels, placeholders befo
   // Branches cannot be switched off.
   assert.ok(codes(graph([t, { ...ifn, disabled: true }], [edge("e_1", "n_trig01", "n_if0001")])).includes("error:disabled_branch"));
   // onError "port" adds an error output.
-  const withPort = { ...set, onError: { retry: 0, then: "port" as const } };
+  const errorAction = onErrorSchema.keyof().enum.then;
+  const withPort = { ...set, onError: { retry: 0, [errorAction]: "port" as const } };
   assert.deepEqual(codes(graph([t, withPort, a], [edge("e_1", "n_trig01", "n_set001"), edge("e_2", "n_set001", "n_aaaaaa", "error")])), []);
   assert.match(issueMessage({ level: "error", code: "duplicate_label", params: { label: "X" } }, "en"), /The label “X” occurs twice/);
   // Ids and labels follow §5.1; a newer format is refused.
@@ -52,7 +55,7 @@ test("the graph check: triggers, ports, edges, cycles, labels, placeholders befo
   assert.throws(() => parseGraph({ version: 2, nodes: [], edges: [] }), /neueren Flowplan-Version/);
 });
 
-const scope = (values: Record<string, unknown>, extra: Partial<RenderScope> = {}): RenderScope => ({ values, timeZone: "Europe/Berlin", locale: "de", ...extra });
+const scope = (values: RenderScope["values"], extra: Partial<RenderScope> = {}): RenderScope => ({ values, timeZone: "Europe/Berlin", locale: "de", ...extra });
 
 test("placeholders: grammar, escaping, whole values keep their type, text otherwise", () => {
   const s = scope({ n_abc123: { record: { title: "Traefik", fields: { f1: "2026-03-05", "Fällig am": "2026-01-02" }, tags: ["a", "b"], n: 3 } }, $today: "2026-11-08" });
@@ -194,7 +197,9 @@ test("the draft as Yjs: graph in and out, concurrent edits merge, texts are Y.Te
   assert.deepEqual(draftGraph(doc).nodes.map((n) => n.id).sort(), g.nodes.map((n) => n.id).sort());
   const notify = g.nodes.find((n) => n.type === "notify.person")!;
   const nodes = doc.getMap<Y.Map<unknown>>("nodes");
-  assert.ok((nodes.get(notify.id)!.get("config") as Y.Map<unknown>).get("message") instanceof Y.Text);
+  const config = nodes.get(notify.id)!.get("config");
+  assert.ok(config instanceof Y.Map);
+  assert.ok(config.get("message") instanceof Y.Text);
   // Two people: one renames, the other changes the message – both stay.
   const other = new Y.Doc();
   Y.applyUpdate(other, Y.encodeStateAsUpdate(doc));
@@ -218,7 +223,7 @@ test("the catalogue: every type with names, schema, ports; JSON Schema for the e
   assert.equal(json.length, NODE_TYPES.length);
   for (const n of json) {
     assert.ok(n.name[0] && n.name[1], n.type);
-    assert.equal(typeof n.config, "object");
+    assert.equal(z.util.getParsedType(n.config), "object");
   }
   assert.ok(JSON.stringify(json).length < 400_000);
 });

@@ -11,7 +11,7 @@ export function browserZone() {
 }
 export function timeZones(): string[] {
   try {
-    const list = (Intl as unknown as { supportedValuesOf?: (k: string) => string[] }).supportedValuesOf?.("timeZone");
+    const list = Intl.supportedValuesOf?.("timeZone");
     if (list?.length) return list.includes("UTC") ? list : ["UTC", ...list];
   } catch {}
   return ["UTC", "Europe/Berlin", "Europe/London", "Europe/Paris", "America/New_York", "America/Los_Angeles", "Asia/Shanghai", "Asia/Tokyo"];

@@ -248,7 +248,7 @@ test("view cube: the cube shows the face the camera looks at, upright", () => {
     const z = d.from;
     const x = cross3(d.up, z);
     const lx = Math.hypot(...x);
-    const xn = x.map((v) => v / lx) as Vec3;
+    const xn: Vec3 = [x[0] / lx, x[1] / lx, x[2] / lx];
     const y = cross3(z, xn);
     return [...xn, ...y, ...z];
   };
@@ -257,7 +257,10 @@ test("view cube: the cube shows the face the camera looks at, upright", () => {
   assert.deepEqual(cubeMatrix(rotation([0, 1, 0], "y"), "y"), [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
   // For every direction: the cube's matching point (x right, y down, z
   // front in the cube's CSS axes) faces the viewer (CSS +z).
-  const apply = (m: number[], v: Vec3): Vec3 => [0, 1, 2].map((i) => m[i] * v[0] + m[4 + i] * v[1] + m[8 + i] * v[2]) as Vec3;
+  const apply = (m: number[], v: Vec3): Vec3 => {
+    const row = (i: number) => m[i] * v[0] + m[4 + i] * v[1] + m[8 + i] * v[2];
+    return [row(0), row(1), row(2)];
+  };
   for (const up of ["y", "z"] as const)
     for (const view of [...FACE_VIEWS, "iso"] as const) {
       const key = VIEW_KEYS[view];
@@ -265,7 +268,7 @@ test("view cube: the cube shows the face the camera looks at, upright", () => {
       const local: Vec3 = [key[0], -key[2], key[1]];
       const seen = apply(m, local);
       const length = Math.hypot(...local);
-      assert.ok(near(seen, [0, 0, length], 1e-4), `${view} ${up}: ${seen}`);
+      assert.ok(near(seen, [0, 0, length], 1e-4), `${view} ${up}: ${seen.join(",")}`);
       // Top: the back edge at the top of the screen (CSS −y).
       if (view === "top") assert.ok(near(apply(m, [0, 0, -1]), [0, -1, 0], 1e-4), `top ${up}`);
       if (view === "bottom") assert.ok(near(apply(m, [0, 0, 1]), [0, -1, 0], 1e-4), `bottom ${up}`);
@@ -412,7 +415,10 @@ test("the fixtures: a binary STL cube and a STEP box OpenCascade reads", async (
   const step = stepBox(30, 20, 10);
   assert.ok(step.length < 8 * 1024, `${step.length} bytes`);
   const require = createRequire(import.meta.url);
-  const occt = await (require("occt-import-js") as () => Promise<{ ReadFile: (f: string, c: Uint8Array, p: unknown) => { success: boolean; meshes: { attributes: { position: { array: number[] } }; index: { array: number[] } }[] } }>)();
+  type Mesh = { attributes: { position: { array: number[] } }; index: { array: number[] } };
+  type Reader = { ReadFile(format: string, bytes: Uint8Array, options: { linearUnit: string }): { success: boolean; meshes: Mesh[] } };
+  const createReader: () => Promise<Reader> = require("occt-import-js");
+  const occt = await createReader();
   const result = occt.ReadFile("step", new TextEncoder().encode(step), { linearUnit: "millimeter" });
   assert.equal(result.success, true);
   assert.equal(result.meshes.length, 1);

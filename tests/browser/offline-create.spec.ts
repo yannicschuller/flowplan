@@ -1,4 +1,5 @@
 import { test, expect, type Page, type TestInfo } from "@playwright/test";
+import { createdResult } from "../helpers/created-result";
 
 // Issue #370: offline, new documents, databases (with records), whiteboards,
 // notebooks, pages from a built-in template and pictures are made on the
@@ -30,7 +31,7 @@ test("offline: pages, a database with records, a board, a notebook, a template p
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   await page.request.post("/api/auth/demo", { headers: { origin: origin() } });
-  const command = async (data: Record<string, unknown>) => {
+  const command = async <Input extends { action: string }>(data: Input) => {
     const response = await page.request.post("/api/command", { headers: { origin: origin() }, data });
     expect(response.ok(), await response.text()).toBe(true);
     return response.json();
@@ -267,7 +268,7 @@ test("offline: a page the server refuses keeps its content and its sub-pages unt
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   await page.request.post("/api/auth/demo", { headers: { origin: origin() } });
-  const command = async (data: Record<string, unknown>) => {
+  const command = async <Input extends { action: string }>(data: Input) => {
     const response = await page.request.post("/api/command", { headers: { origin: origin() }, data });
     expect(response.ok(), await response.text()).toBe(true);
     return response.json();
@@ -275,7 +276,7 @@ test("offline: a page the server refuses keeps its content and its sub-pages unt
   await command({ action: "profile.onboarded" });
   const boot = await (await page.request.get("/api/bootstrap")).json();
   const stamp = `${info.project.name} ${Date.now()}`;
-  const parent = (await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title: `Elternseite ${stamp}` })).id as string;
+  const parent = createdResult(await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title: `Elternseite ${stamp}` })).id;
   await page.goto(`/#page=${parent}`);
   const editor = page.locator(".page-content .ProseMirror").first();
   await expect(editor).toBeVisible({ timeout: 30_000 });

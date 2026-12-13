@@ -10,13 +10,13 @@ import { HttpError } from "@/modules/platform/http-error";
 import { requirePage } from "@/modules/workspaces/permissions";
 import { requireUnlocked } from "@/modules/page-locks/page-locks";
 import { fileContainers, hiddenFileIds } from "./file-containers";
-import { readableThroughLink } from "./file-link-access";
+import { readableThroughLink, type LinkedFile } from "./file-link-access";
 import type { Identity } from "@/modules/shared/types";
 
 export type StoredFile = { id: string; page_id: string; name: string; mime: string };
-type FileRow = StoredFile & { deleted_at?: string | null; chat_channel_id?: string | null; created_by?: string | null };
+type FileRow = LinkedFile & { chat_channel_id?: string | null; created_by?: string | null };
 
-export async function readableFile(user: Identity, fileId: string): Promise<StoredFile> {
+export async function readableFile(user: Identity, fileId: string): Promise<LinkedFile> {
   // Every column, as the chat check reads chat_channel_id, created_by and deleted_at.
   const [file] = (await orm.select().from(filesTable).where(eq(filesTable.id, fileId)).limit(1)) as FileRow[];
   if (!file) throw new HttpError(404, "Datei fehlt.");

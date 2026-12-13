@@ -10,7 +10,7 @@ import { escapeInline, safeHref, serializeInline, type InlineRun } from "@/modul
 
 function leafText(node: PMNode) {
   if (node.type.name === "hardBreak") return "\n";
-  const attrs = node.attrs as Record<string, unknown>;
+  const attrs: Record<string, unknown> = node.attrs;
   if (node.type.name === "mention" && attrs.label) return `@${attrs.label}`;
   for (const key of ["label", "title", "expression"])
     if (typeof attrs[key] === "string" && attrs[key]) return String(attrs[key]);
@@ -35,7 +35,7 @@ export function readCell(cell: PMNode): TableCell {
   });
   const href = !unlinked && links.size === 1 ? [...links][0] : undefined;
   const markdown = cellMarkdown(cell);
-  return { text, ...(href ? { href } : {}), ...(markdown !== escapeInline(text) ? { markdown } : {}) };
+  return { text, ...(!!href && { href }), ...(markdown !== escapeInline(text) && { markdown }) };
 }
 
 // The cell's inline formatting as inline Markdown (#126): bold, italic,

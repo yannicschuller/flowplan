@@ -16,7 +16,7 @@ import { QUESTIONS, normaliseAnswers, type QuestionId } from "./questions";
 //             Administration → Instanz → "Assistent öffnen" as well.
 // Demo accounts never see the introduction; the assistant in their
 // settings works like the other settings there.
-export function assistantSteps(input: { firstRun: boolean; isAdmin: boolean; demo: boolean; initialStep?: string }): { person: boolean; instance: boolean } {
+export function assistantSteps(input: { firstRun: boolean; isAdmin: boolean; demo: boolean; initialStep?: string }) {
   return {
     person: input.firstRun && !input.demo,
     instance: input.isAdmin && !input.demo && (input.firstRun || input.initialStep === "setup"),
@@ -26,17 +26,17 @@ export function assistantSteps(input: { firstRun: boolean; isAdmin: boolean; dem
 // The goal of "Womit möchtest du starten?" answers the first questions
 // already: "Persönlich" → personal things, "Team & Wissen" → work, as a
 // team, … Only answers not given yet are filled in.
-const GOAL_ANSWERS: Record<OnboardingGoal, Partial<Record<QuestionId, string[]>>> = {
+const GOAL_ANSWERS = {
   personal: { purpose: ["personal"], team: ["alone"] },
   team: { purpose: ["work"], team: ["team"] },
   projects: { purpose: ["work"], planning: ["projects"] },
   study: { purpose: ["study"] },
   other: {},
-};
+} satisfies Record<OnboardingGoal, Partial<Record<QuestionId, string[]>>>;
 export function seedAnswers(
   given: Partial<Record<QuestionId, string[]>>,
   from: { goal?: OnboardingGoal | null; answers?: Partial<Record<QuestionId, string[]>> },
-): Partial<Record<QuestionId, string[]>> {
+) {
   const next = { ...normaliseAnswers(from.goal ? GOAL_ANSWERS[from.goal] : {}), ...normaliseAnswers(from.answers ?? {}) };
   for (const q of QUESTIONS) if (given[q.id]?.length) next[q.id] = given[q.id];
   return next;

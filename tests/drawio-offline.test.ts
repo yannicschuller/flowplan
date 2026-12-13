@@ -7,7 +7,7 @@ import * as client from "../modules/drawio/drawio-offline";
 
 const ORIGIN = "https://example.test";
 const keyOf = (r: string | Request) => {
-  const url = new URL(typeof r === "string" ? r : r.url, ORIGIN);
+  const url = new URL(r instanceof Request ? r.url : r, ORIGIN);
   return url.pathname + url.search;
 };
 class FakeCache {
@@ -50,15 +50,24 @@ type WorkerPlan = {
   drawioCacheName(version: string): string;
 };
 
+type WorkerReply = { answer?: Promise<Response> };
+type WorkerFetchEvent = { request: Request; respondWith(response: Promise<Response>): void };
+type WorkerScope = {
+  addEventListener(type: string, listener: (event: WorkerFetchEvent) => void): void;
+  location: { origin: string };
+  drawioOffline?: WorkerPlan;
+};
+
 function worker(caches: FakeCaches, fetch: (request: Request) => Promise<Response>) {
-  const listeners: Record<string, (event: unknown) => void> = {};
-  const context: Record<string, unknown> = {
-    self: {
-      addEventListener(type: string, listener: (event: unknown) => void) {
-        listeners[type] = listener;
-      },
-      location: { origin: ORIGIN },
+  const listeners = new Map<string, (event: WorkerFetchEvent) => void>();
+  const scope: WorkerScope = {
+    addEventListener(type, listener) {
+      listeners.set(type, listener);
     },
+    location: { origin: ORIGIN },
+  };
+  const context = {
+    self: scope,
     caches,
     fetch,
     URL,
@@ -66,15 +75,18 @@ function worker(caches: FakeCaches, fetch: (request: Request) => Promise<Respons
     Response,
   };
   runInNewContext(`${readFileSync("public/sw.js", "utf8")}\nself.drawioOffline = drawioOffline;`, context);
+  assert.ok(scope.drawioOffline);
+  const onFetch = listeners.get("fetch");
+  assert.ok(onFetch);
   // A request as the browser hands it to the worker: answered or passed on.
   const request = async (path: string, mode: RequestMode | "navigate" = "cors") => {
-    let answer = null as Promise<Response> | null;
     const req = new Request(new URL(path, ORIGIN));
     Object.defineProperty(req, "mode", { value: mode });
-    listeners.fetch({ request: req, respondWith: (p: Promise<Response>) => (answer = p) });
-    return answer ? await (answer as Promise<Response>) : null;
+    const reply: WorkerReply = {};
+    onFetch({ request: req, respondWith: (response) => (reply.answer = response) });
+    return reply.answer ? await reply.answer : null;
   };
-  return { request, plan: (context.self as { drawioOffline: WorkerPlan }).drawioOffline };
+  return { request, plan: scope.drawioOffline };
 }
 
 test("worker cache names match offline settings and cleanup preserves unrelated caches", () => {

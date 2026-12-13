@@ -9,6 +9,8 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Field, Identity } from "../modules/shared/types";
+import { mcpResult, toolResult, type McpArguments } from "./helpers/mcp-response";
+import { createdResult } from "./helpers/created-result";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-takeover-"));
 const { id, run, one, all } = await import("../modules/platform/db");
@@ -30,8 +32,8 @@ const owner = await user("owner"),
 const wid = await createWorkspace(owner.id, "Migration");
 await run("INSERT INTO members VALUES(?,?,?)", wid, viewer.id, "viewer");
 const boot = await bootstrap(owner, wid);
-const act = async (body: Record<string, unknown>, who: Identity = owner): Promise<any> => await command(who, body);
-const db = async (title: string) => (await act({ action: "page.create", workspaceId: wid, spaceId: boot.spaces[0].id, kind: "database", title })).id as string;
+const act = async <Input extends { action: string }>(body: Input, who: Identity = owner): Promise<any> => await command(who, body);
+const db = async (title: string) => createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: boot.spaces[0].id, kind: "database", title })).id;
 // A database with a text property "Nr" and records with these values.
 async function withValues(title: string, values: unknown[], type: "text" | "number" = "text") {
   const pageId = await db(title);
@@ -44,10 +46,10 @@ async function withValues(title: string, values: unknown[], type: "text" | "numb
   return { pageId, ids, title: d.fields[0].id };
 }
 const numberOf = async (rowId: string) => Number((await one<{ number: number }>("SELECT number FROM rows WHERE id=?", rowId))!.number);
-const toTicket = async (pageId: string, prefix: string | undefined, takeover?: Record<string, unknown>, who: Identity = owner) => {
+const toTicket = async (pageId: string, prefix: string | undefined, takeover?: { fieldId: string; copyName?: string }, who: Identity = owner) => {
   const d = await database(pageId);
-  const fields = d.fields.map((f) => (f.id === "nr" ? ({ id: "nr", name: f.name, type: "id", ...(prefix ? { prefix } : {}) } as Field) : f));
-  return await act({ action: "database.update", pageId, version: d.version, fields, views: d.views, ...(takeover ? { ticketTakeover: takeover } : {}) }, who);
+  const fields = d.fields.map((f) => (f.id === "nr" ? ({ id: "nr", name: f.name, type: "id", ...(!!prefix && { prefix }) } satisfies Field) : f));
+  return await act({ action: "database.update", pageId, version: d.version, fields, views: d.views, ...(!!takeover && { ticketTakeover: takeover }) }, who);
 };
 
 test("values read as ticket numbers: plain, with zeros or a prefix", () => {
@@ -267,16 +269,15 @@ test("update_property (MCP): keepNumbers and nextNumber; the properties list nex
   const { pageId, ids } = await withValues("Werkzeug", ["WKZ-4", "WKZ-2"]);
   const { token } = await act({ action: "token.create", name: "MCP", scope: "write" });
   const mcpUser = (await identityFromApiToken(`Bearer ${token}`))!;
-  const call = async (name: string, args: Record<string, unknown>) => {
-    const answer = (await handleMcpMessage(mcpUser, { jsonrpc: "2.0", id: 1, method: "tools/call", params: { name, arguments: args } })) as unknown as {
-      result: { content: { text: string }[]; isError?: boolean };
-    };
-    return { error: !!answer.result.isError, text: answer.result.content[0].text };
+  const call = async (name: string, args: McpArguments) => {
+    const reply = await handleMcpMessage(mcpUser, { jsonrpc: "2.0", id: 1, method: "tools/call", params: { name, arguments: args } });
+    const result = mcpResult(reply, 1, toolResult);
+    return { error: !!result.isError, text: result.content[0].text };
   };
   const answer = await call("update_property", { databaseId: pageId, property: "Nr", type: "id", prefix: "WKZ", keepNumbers: true, nextNumber: 10 });
   assert.equal(answer.error, false, answer.text);
   assert.deepEqual(await Promise.all(ids.map(numberOf)), [4, 2]);
-  const { property, properties } = JSON.parse(answer.text) as { property: { nextNumber?: number }; properties: { name: string; type: string }[] };
+  const { property, properties }: { property: { nextNumber?: number }; properties: { name: string; type: string }[] } = JSON.parse(answer.text);
   assert.equal(property.nextNumber, 10);
   assert.ok(properties.some((f) => f.name === "Nr (old)" || f.name === "Nr (alt)"));
   // Only on the conversion of a text or number property.

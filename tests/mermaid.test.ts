@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as Y from "yjs";
@@ -17,6 +18,7 @@ import {
 } from "../modules/document-model/document-server";
 import { documentPreview } from "../modules/document-model/document-preview";
 import type { Identity } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 const source = DEFAULT_DIAGRAM + '\n  C --> D["Prüfen & abschließen"]';
 const html = `<div data-mermaid="${escaped(source)}" class="mermaid-block">${escaped(source).replaceAll("&quot;", '"')}</div>`;
 function canonical(input: string) {
@@ -97,16 +99,16 @@ const owner: Identity = {
 };
 const wid = await createWorkspace(uid, "Diagrams"),
   boot = await bootstrap(owner, wid);
-const act = async (body: Record<string, unknown>): Promise<any> => await command(owner, body);
+const act = async <Input extends { action: string }>(body: Input): Promise<any> => await command(owner, body);
 const create = async (kind = "document", extra = {}) =>
-  (await act({
+  createdResult(await act({
     action: "page.create",
     workspaceId: wid,
     spaceId: boot.spaces[0].id,
     title: "Diagram fixture",
     kind,
     ...extra,
-  })).id as string;
+  })).id;
 test("diagram sources survive copies, templates, records, archives and snapshots with guest rights enforced", async () => {
   const host = await create();
   await run(
@@ -116,7 +118,7 @@ test("diagram sources survive copies, templates, records, archives and snapshots
     host,
   );
   const check = async (page: string) =>
-    assert.equal(((await pageData(owner, page)) as any).html, html);
+    assert.equal(z.object({ html: z.string() }).parse(await pageData(owner, page)).html, html);
   await check((await act({ action: "page.duplicate", pageId: host })).id);
   await check(
     await create("document", {
@@ -135,15 +137,10 @@ test("diagram sources survive copies, templates, records, archives and snapshots
       cells: { title: "Diagram entry" },
     })).id;
   await replaceRowDocument(row, html, uid);
-  assert.equal(
-    (
-      (await pageData(
-        owner,
-        (await act({ action: "page.duplicate", pageId: database })).id,
-      )) as any
-    ).rows[0].preview.html,
-    html,
-  );
+  const duplicate = await act({ action: "page.duplicate", pageId: database });
+  const firstPreview = z.object({ preview: z.object({ html: z.string() }) });
+  const copy = z.object({ rows: z.array(firstPreview) }).parse(await pageData(owner, duplicate.id));
+  assert.equal(copy.rows[0].preview.html, html);
   const destination = await createWorkspace(uid, "Restored diagrams");
   const restored = await importArchive(
     owner,

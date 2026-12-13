@@ -8,6 +8,7 @@
 // like an image element's (a file of the board or an https address), so
 // files, shares, archives and duplicates treat it the same. Older clients
 // ignore both and draw the note as before.
+import { isOneOf } from "@/modules/shared/is-one-of";
 import { inkFontFamily, type InkFont } from "@/modules/shared/ink/fonts";
 import { safeImageSource, type WhiteboardItem } from "./whiteboard-model";
 
@@ -16,7 +17,7 @@ export type BoardFont = (typeof BOARD_FONTS)[number];
 export const FONT_TYPES = ["sticky", "text", "shape"];
 
 export const boardFont = (item: Pick<WhiteboardItem, "type" | "font">): BoardFont | null =>
-  FONT_TYPES.includes(item.type) && (BOARD_FONTS as readonly string[]).includes(item.font as string) ? (item.font as BoardFont) : null;
+  FONT_TYPES.includes(item.type) && isOneOf(BOARD_FONTS, item.font) ? item.font : null;
 // The class of the text box (app/whiteboard-board.css .wb-font-*).
 export const boardFontClass = (item: Pick<WhiteboardItem, "type" | "font">) => {
   const font = boardFont(item);

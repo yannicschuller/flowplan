@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { Node } from "@tiptap/core";
 // A handwriting block in a document ("/draw"): an ink canvas over the full
 // width with lined, blank or grid paper. The node holds only its id, height
@@ -13,16 +14,20 @@ export const DRAW_BLOCK_HEIGHTS = { min: 120, max: 2400, default: 300 };
 export const DRAW_BLOCK_PAPERS = ["blank", "lined", "grid"] as const;
 export type DrawBlockPaper = (typeof DRAW_BLOCK_PAPERS)[number];
 
-export const drawBlockHeight = (value: unknown) => {
+const heightAttribute = z.transform((value) => {
   const n = Math.round(Number(value));
   return Number.isFinite(n) ? Math.min(DRAW_BLOCK_HEIGHTS.max, Math.max(DRAW_BLOCK_HEIGHTS.min, n)) : DRAW_BLOCK_HEIGHTS.default;
-};
-export const drawBlockPaper = (value: unknown): DrawBlockPaper => (DRAW_BLOCK_PAPERS.includes(value as DrawBlockPaper) ? (value as DrawBlockPaper) : "blank");
+});
+export const drawBlockHeight = (value: z.input<typeof heightAttribute>) => heightAttribute.parse(value);
+const paperAttribute = z.enum(DRAW_BLOCK_PAPERS).catch("blank");
+export const drawBlockPaper = (value: Parameters<typeof paperAttribute.parse>[0]): DrawBlockPaper => paperAttribute.parse(value);
 const BLOCK_ID = /^[\w-]{1,40}$/;
-export const drawBlockId = (value: unknown) => (typeof value === "string" && BLOCK_ID.test(value) ? value : "");
+const idAttribute = z.string().regex(BLOCK_ID).catch("");
+export const drawBlockId = (value: Parameters<typeof idAttribute.parse>[0]) => idAttribute.parse(value);
 // "pageId/blockId" of the block a pasted copy came from.
 const FROM = /^[0-9a-f-]{36}\/[\w-]{1,40}$/i;
-export const drawBlockFrom = (value: unknown) => (typeof value === "string" && FROM.test(value) ? value : "");
+const fromAttribute = z.string().regex(FROM).catch("");
+export const drawBlockFrom = (value: Parameters<typeof fromAttribute.parse>[0]) => fromAttribute.parse(value);
 export const newDrawBlockId = () => `ink-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 10)}`;
 
 export const DrawBlock = Node.create({
@@ -47,7 +52,7 @@ export const DrawBlock = Node.create({
     {
       tag: "div[data-ink-block]",
       getAttrs: (element) => {
-        const el = element as HTMLElement;
+        const el = element;
         return {
           id: drawBlockId(el.getAttribute("data-ink-block")),
           height: drawBlockHeight(el.getAttribute("data-ink-height")),
@@ -64,8 +69,8 @@ export const DrawBlock = Node.create({
       "data-ink-block": drawBlockId(node.attrs.id),
       "data-ink-height": String(drawBlockHeight(node.attrs.height)),
       "data-ink-paper": drawBlockPaper(node.attrs.paper),
-      ...(node.attrs.page ? { "data-ink-page": String(node.attrs.page) } : {}),
-      ...(drawBlockFrom(node.attrs.from) ? { "data-ink-from": drawBlockFrom(node.attrs.from) } : {}),
+      ...(!!node.attrs.page && { "data-ink-page": String(node.attrs.page) }),
+      ...(!!drawBlockFrom(node.attrs.from) && { "data-ink-from": drawBlockFrom(node.attrs.from) }),
       class: "ink-block-placeholder",
     },
     "Handschrift",

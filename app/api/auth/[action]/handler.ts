@@ -249,7 +249,7 @@ async function handleGET(
           code_challenge_method: "S256",
           state,
           nonce,
-          ...(register ? { prompt: "create" } : {}),
+          ...(register && { prompt: "create" }),
         }),
       );
     }
@@ -777,7 +777,7 @@ async function handlePOST(
         await confirm();
         const result = await command({ ...user, stepUp: true }, { action: "journal.lock", pageId, pin: null });
         after(dispatchPush);
-        return Response.json({ ok: true, ...(result && typeof result === "object" ? result : {}) });
+        return Response.json({ ok: true, ...(!!result && typeof result === "object" && result) });
       }
       // A workspace owner removes a space's protection password nobody
       // knows any more (#950): only after confirming once more.
@@ -786,7 +786,7 @@ async function handlePOST(
         await confirm();
         const result = await command({ ...user, stepUp: true }, { action: "protection.set", spaceId, password: null });
         after(dispatchPush);
-        return Response.json({ ok: true, ...(result && typeof result === "object" ? result : {}) });
+        return Response.json({ ok: true, ...(!!result && typeof result === "object" && result) });
       }
       if (action === "email-change") {
         await confirm();
@@ -905,7 +905,7 @@ async function handlePOST(
     // Messages of our own go out; anything else stays in the log.
     if (!(e instanceof HttpError) && !(e instanceof z.ZodError)) console.error(e);
     return Response.json(
-      { error: e instanceof HttpError ? e.message : e instanceof z.ZodError ? "Ungültige Eingabe." : "Anmeldung fehlgeschlagen. Bitte erneut versuchen.", ...(e instanceof DormantSignIn ? e.answer : {}) },
+      { error: e instanceof HttpError ? e.message : e instanceof z.ZodError ? "Ungültige Eingabe." : "Anmeldung fehlgeschlagen. Bitte erneut versuchen.", ...(e instanceof DormantSignIn ? e.answer : undefined) },
       { status: e instanceof HttpError ? e.status : e instanceof z.ZodError ? 400 : serverError(e) },
     );
   }

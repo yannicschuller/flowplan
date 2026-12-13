@@ -7,6 +7,7 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Identity } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-page-cards-"));
 const { run, id } = await import("../modules/platform/db");
 const { createWorkspace } = await import("../modules/workspaces/seed");
@@ -48,10 +49,10 @@ test("the wheel scrolls a card only when selected or rested on, and while it can
   assert.equal(wheelScrollsCard({ ...base, selected: false, hoverSince: 9_000, lastPan: 9_900 }), false, "a pan goes on");
 });
 
-async function account(name: string) {
+async function account(name: string): Promise<Identity> {
   const uid = id();
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${name}@example.test`);
-  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" } as Identity;
+  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" };
 }
 
 test("the full preview: sanitized HTML for readers, nothing for others or encrypted spaces", async () => {
@@ -59,7 +60,7 @@ test("the full preview: sanitized HTML for readers, nothing for others or encryp
     stranger = await account("Sam");
   const wid = await createWorkspace(owner.id, "Firma");
   await createWorkspace(stranger.id, "Andere");
-  const act = async (input: Record<string, unknown>) => (await api.command(owner, input)) as { id: string };
+  const act = async <Input extends { action: string }>(input: Input) => createdResult(await api.command(owner, input));
   const space = (await act({ action: "space.create", workspaceId: wid, name: "Team" })).id;
   const page = (await act({ action: "page.create", workspaceId: wid, spaceId: space, title: "Plan", kind: "document" })).id;
   await run(
@@ -67,7 +68,7 @@ test("the full preview: sanitized HTML for readers, nothing for others or encryp
     '<h2>Ziele</h2><ul><li>Eins</li></ul><img src="/api/files/00000000-0000-4000-8000-000000000001" onerror="alert(1)"><script>alert(2)</script>',
     page,
   );
-  const full = (await pagePreview(owner, page, { full: true })) as { html?: string; encrypted?: boolean; excerpt: string };
+  const full = await pagePreview(owner, page, { full: true });
   assert.match(full.html || "", /<h2>Ziele<\/h2>/);
   assert.match(full.html || "", /<li>Eins<\/li>/);
   assert.match(full.html || "", /src="\/api\/files\//);
@@ -79,7 +80,7 @@ test("the full preview: sanitized HTML for readers, nothing for others or encryp
   await assert.rejects(() => pagePreview(stranger, page, { full: true }), (e: { status?: number }) => e.status === 403 || e.status === 404);
   // An end-to-end encrypted space: never its content.
   await run("UPDATE spaces SET encrypted=1 WHERE id=?", space);
-  const sealed = (await pagePreview(owner, page, { full: true })) as { html?: string; encrypted?: boolean; excerpt: string };
+  const sealed = await pagePreview(owner, page, { full: true });
   assert.equal(sealed.encrypted, true);
   assert.equal(sealed.html, "");
   assert.equal(sealed.excerpt, "");

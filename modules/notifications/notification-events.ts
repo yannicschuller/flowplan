@@ -2,6 +2,7 @@
 // for a webhook event from the database: record and page titles, property
 // names and readable values of what changed, the address in Flowplan, and
 // the due records of a workspace for the daily digest.
+import { z } from "zod";
 import { and, eq, ne } from "drizzle-orm";
 import { all, one } from "@/modules/platform/db";
 import { orm } from "@/modules/platform/orm";
@@ -15,17 +16,22 @@ import { doneRule, dueField, isDone } from "@/modules/shared/done-rule";
 import type { Notice, NoticeEvent, NoticeItem } from "./notification-templates";
 import { pageRole } from "@/modules/workspaces/permissions";
 import { journalLocked } from "@/modules/workspaces/page-lock-check";
-import type { Field, Identity, Page } from "@/modules/shared/types";
+import type { Field, Identity, Page, Row } from "@/modules/shared/types";
 import { filterAsync, mapAsync } from "@/modules/shared/each-async";
 
-type Cells = Record<string, unknown>;
+type Cells = Row["cells"];
+type NoticeData = { pageId?: unknown; rowId?: unknown; title?: unknown; text?: unknown; cells?: unknown; changed?: unknown };
+const noticeText = z.string();
+function isNoticeText(value: Cells[string]): value is string {
+  return noticeText.safeParse(value).success;
+}
 const appUrl = () => (process.env.APP_URL || "http://localhost:3000").replace(/\/$/, "");
 export const recordUrl = (pageId: string, rowId?: string | null) =>
   `${appUrl()}/#page=${pageId}${rowId ? `&row=${rowId}` : ""}`;
 
-const fieldsOf = async (pageId: string) => {
+const fieldsOf = async (pageId: string): Promise<Field[]> => {
   const [raw] = await orm.select({ fields: databasesTable.fields }).from(databasesTable).where(eq(databasesTable.page_id, pageId)).limit(1);
-  return raw ? (JSON.parse(raw.fields) as Field[]) : [];
+  return raw ? JSON.parse(raw.fields) : [];
 };
 export const titleOf = (fields: Field[], cells: Cells) => cellText(cells[fields[0]?.id || "title"]).trim();
 
@@ -50,26 +56,26 @@ async function relatedTitles(field: Field, ids: string[], reader: Identity | nul
 }
 
 // A cell as people read it: names instead of user IDs, ✓ for checkboxes.
-async function display(field: Field, value: unknown, reader?: Identity | null): Promise<string> {
+async function display(field: Field, value: Cells[string], reader?: Identity | null): Promise<string> {
   if (value === null || value === undefined || value === "") return "";
   if (field.type === "checkbox") return value === true ? "✓" : "✗";
   if (field.type === "person" || field.type === "created_by" || field.type === "updated_by") {
-    const ids = (Array.isArray(value) ? value : [value]).filter((v): v is string => typeof v === "string").slice(0, 20);
+    const ids = (Array.isArray(value) ? value : [value]).filter(isNoticeText).slice(0, 20);
     return (await mapAsync(ids, async (uid) => (await orm.select({ name: usersTable.name }).from(usersTable).where(eq(usersTable.id, uid)).limit(1))[0]?.name || "?")).join(", ");
   }
   if (field.type === "relation") {
-    const ids = (Array.isArray(value) ? value : [value]).filter((v): v is string => typeof v === "string").slice(0, 10);
+    const ids = (Array.isArray(value) ? value : [value]).filter(isNoticeText).slice(0, 10);
     return (await relatedTitles(field, ids, reader)).filter(Boolean).join(", ");
   }
-  if (typeof value === "object" && !Array.isArray(value)) return "";
+  if (z.util.isObject(value)) return "";
   return cellText(value);
 }
 
 // `reader`: the person the notice goes out for (titles of related records
 // only as far as they may read them).
-export async function buildNotice(event: NoticeEvent, data: Record<string, unknown>, actor?: string | null, reader?: Identity | null): Promise<Notice> {
-  const pageId = typeof data.pageId === "string" ? data.pageId : "";
-  const rowId = typeof data.rowId === "string" ? data.rowId : null;
+export async function buildNotice(event: NoticeEvent, data: NoticeData, actor?: string | null, reader?: Identity | null): Promise<Notice> {
+  const pageId = isNoticeText(data.pageId) ? data.pageId : "";
+  const rowId = isNoticeText(data.rowId) ? data.rowId : null;
   const p = pagesTable;
   const page = pageId ? (await orm.select({ title: p.title, parent_id: p.parent_id }).from(p).where(eq(p.id, pageId)).limit(1))[0] : undefined;
   const notice: Notice = {
@@ -80,10 +86,10 @@ export async function buildNotice(event: NoticeEvent, data: Record<string, unkno
     actor: actor || "",
     at: new Date().toISOString(),
     changes: [],
-    text: typeof data.text === "string" ? data.text : undefined,
+    text: isNoticeText(data.text) ? data.text : undefined,
   };
   if (event === "page.created") {
-    notice.title = typeof data.title === "string" ? data.title : notice.title;
+    notice.title = isNoticeText(data.title) ? data.title : notice.title;
     const parent = page?.parent_id ? (await orm.select({ title: p.title }).from(p).where(eq(p.id, page.parent_id)).limit(1))[0] : undefined;
     notice.page = parent?.title || "";
     return notice;
@@ -92,7 +98,7 @@ export async function buildNotice(event: NoticeEvent, data: Record<string, unkno
   if (!rowId) return notice;
   const fields = await fieldsOf(pageId);
   const [stored] = await orm.select({ cells: rowsTable.cells }).from(rowsTable).where(eq(rowsTable.id, rowId)).limit(1);
-  const cells = (data.cells && typeof data.cells === "object" ? data.cells : stored ? JSON.parse(stored.cells) : {}) as Cells;
+  const cells: Cells = z.util.isObject(data.cells) || Array.isArray(data.cells) ? data.cells : stored ? JSON.parse(stored.cells) : {};
   notice.title = titleOf(fields, cells);
   const shown =
     event === "row.updated"
@@ -131,9 +137,9 @@ export async function dueItems(workspaceId: string, pageId: string | null, day: 
       .from(r)
       .where(and(eq(r.page_id, page.id), ne(r.access, "private")));
     for (const row of reader ? (await notificationHooks().recordAccess.visibleRows(reader, page, stored)) : stored) {
-      const cells = JSON.parse(row.cells) as Cells;
+      const cells: Cells = JSON.parse(row.cells);
       const value = cells[due.id];
-      if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}/.test(value)) continue;
+      if (!isNoticeText(value) || !/^\d{4}-\d{2}-\d{2}/.test(value)) continue;
       const date = value.slice(0, 10);
       if (date > day || isDone(rule, cells)) continue;
       items.push({ pageId: page.id, rowId: row.id, title: titleOf(fields, cells), page: page.title, due: date, url: recordUrl(page.id, row.id), overdue: date < day });

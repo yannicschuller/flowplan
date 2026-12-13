@@ -61,7 +61,7 @@ export const SHARED_HABITS: Text[] = [
   { de: "Markdown-Kürzel wie #, - und [] funktionieren beim Tippen; „>“ macht einen aufklappbaren Block (oder ein Zitat, einstellbar).", en: "Markdown shortcuts such as #, - and [] work while typing; “>” makes a toggle (or a quote, as you choose)." },
 ];
 
-export const MIGRATION_GLOSSARY: Record<GlossaryTool, GlossaryEntry[]> = {
+export const MIGRATION_GLOSSARY = {
   notion: [
     { theirs: "Workspace", ours: T.workspace, match: "same" },
     { theirs: "Teamspace", ours: T.space, match: "same", note: { de: "Bereiche sind für ein Team oder privat.", en: "Spaces are for a team or private." } },
@@ -184,6 +184,6 @@ export const MIGRATION_GLOSSARY: Record<GlossaryTool, GlossaryEntry[]> = {
     { theirs: "Comments", ours: T.comments, match: "same", note: { de: "Kommentare aus BookStack werden nicht übernommen.", en: "Comments from BookStack are not imported." } },
     { theirs: "Recycle bin", ours: T.trash, match: "same" },
   ],
-};
+} satisfies Record<GlossaryTool, GlossaryEntry[]>;
 
 export const glossaryFor = (tool: GlossaryTool | null) => (tool ? MIGRATION_GLOSSARY[tool] : []);

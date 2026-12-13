@@ -28,19 +28,21 @@ const { enterContentLocale } = await import("../modules/platform/content-locale"
 // German texts expected: content outside of a request in German, not in the default language.
 enterContentLocale("de");
 
+const state: typeof globalThis & { flowplanSecurityReports?: number[]; flowplanSchema?: number } = globalThis;
+
 async function person(name: string, admin = false): Promise<Identity> {
   const uid = id();
   await run("INSERT INTO users(id,subject,name,email,locale) VALUES(?,?,?,?,?)", uid, uid, name, `${name.toLowerCase()}@example.test`, "de");
   if (admin)
     await run("INSERT INTO local_accounts(user_id,email,password_hash,is_admin,created_at) VALUES(?,?,?,?,?)", uid, `${name.toLowerCase()}@example.test`, "x", 1, Date.now());
-  return { id: uid, name, email: `${name.toLowerCase()}@example.test`, groups: [], isAdmin: admin, disabled: 0, created_at: "" } as Identity;
+  return { id: uid, name, email: `${name.toLowerCase()}@example.test`, groups: [], isAdmin: admin, disabled: 0, created_at: "" };
 }
 const root = await person("Root", true),
   vera = await person("Vera", true),
   ada = await person("Ada");
 const wid = await createWorkspace(ada.id, "Team");
 for (const admin of [root, vera]) await run("INSERT INTO members VALUES(?,?,?)", wid, admin.id, "editor");
-const as = (user: Identity) => async (b: Record<string, unknown>) => (await command(user, { workspaceId: wid, ...b })) as Record<string, unknown>;
+const as = (user: Identity) => async <Input extends { action: string }>(b: Input) => await command(user, { workspaceId: wid, ...b });
 
 // Chat apps through a mocked network.
 const sent: string[] = [];
@@ -98,7 +100,7 @@ beforeEach(async () => {
   await run("DELETE FROM notifications");
   await run("DELETE FROM mail_queue");
   await run("DELETE FROM notification_prefs");
-  (globalThis as { flowplanSecurityReports?: number[] }).flowplanSecurityReports = [];
+  state.flowplanSecurityReports = [];
 });
 
 test("administrators get incidents as their own kind, leading to the incident; others do not", async () => {
@@ -205,13 +207,13 @@ test("upgrading: a channel switched off for security notices stays off for incid
   await run("INSERT INTO notification_prefs(user_id,kind,inbox,push,email,messenger) VALUES(?,?,?,?,?,?)", root.id, "security", 1, 0, 1, 1);
   await run("INSERT INTO notification_prefs(user_id,kind,inbox,push,email,messenger) VALUES(?,?,?,?,?,?)", vera.id, "security", 1, 1, 0, null);
   await run("ALTER TABLE notification_prefs DROP COLUMN min_severity");
-  (globalThis as { flowplanSchema?: number }).flowplanSchema = undefined;
+  state.flowplanSchema = undefined;
   assert.deepEqual((await bootstrap(root, wid)).notificationPrefs!.incident, { inbox: true, push: false, email: true, messenger: true });
   assert.deepEqual((await bootstrap(vera, wid)).notificationPrefs!.incident, { inbox: true, push: true, email: false, messenger: true });
   assert.ok(await one("SELECT 1 FROM pragma_table_info('notification_prefs') WHERE name='min_severity'")); // sqlite-only
   // Only once: a later change of "security" does not touch incidents.
   await as(root)({ action: "notification.prefs", kind: "security", inbox: true, push: true, email: true, messenger: true });
-  (globalThis as { flowplanSchema?: number }).flowplanSchema = undefined;
+  state.flowplanSchema = undefined;
   assert.equal((await bootstrap(root, wid)).notificationPrefs!.incident.push, false);
   await incident("brute_force_account");
   const [r] = await incidentsOf(root);
@@ -221,7 +223,7 @@ test("upgrading: a channel switched off for security notices stays off for incid
 test("the inbox item leads to the incident; only in-app routes are honoured as targets", async () => {
   const incidentId = await incident("brute_force_account");
   // What the inbox gets (bootstrap) opens the incident's page.
-  const item = ((await bootstrap(root, wid)).notifications as { kind?: string | null; page_id: string | null; link?: string | null }[]).find((x) => x.kind === "incident")!;
+  const item = (await bootstrap(root, wid)).notifications.find((x) => x.kind === "incident")!;
   assert.equal(notificationUrl(item), `/#settings/instance/threats/incident/${incidentId}`);
   assert.equal(notificationUrl({ page_id: null, link: `#admin/threats/incident/${incidentId}` }), `/#admin/threats/incident/${incidentId}`);
   // The desktop app's feed and the push payload use the same target.

@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { createdResult } from "../helpers/created-result";
 
 // Another page starts at its top (#224): the pane the pages scroll in
 // (.main-scroll) kept the position of the page before whenever the new
@@ -12,7 +13,7 @@ const title = (page: Page) => page.locator(".page-title");
 test("a page opened from the sidebar, the address or back starts at its top; a block link scrolls to the block", async ({ page }, info) => {
   test.skip(info.project.name !== "desktop", "The sidebar tree is behind the menu on phones; the pane is the same.");
   await page.request.post("/api/auth/demo", { headers: { origin } });
-  const command = async (data: Record<string, unknown>) => {
+  const command = async <Input extends { action: string }>(data: Input) => {
     const response = await page.request.post("/api/command", { headers: { origin }, data });
     expect(response.ok(), await response.text()).toBe(true);
     return response.json();
@@ -26,14 +27,14 @@ test("a page opened from the sidebar, the address or back starts at its top; a b
     const generation = (await (await page.request.get(`/api/pages/${created.id}`)).json()).generation;
     const paragraphs = Array.from({ length: 80 }, (_, i) => `<p data-block-id="${name}-${i}">${name} Absatz ${i}</p>`).join("");
     await command({ action: "document.sync", pageId: created.id, generation, update: Buffer.from(htmlState(paragraphs)).toString("base64") });
-    return created.id as string;
+    return createdResult(created).id;
   };
   const a = await long("Lang");
   const b = await long("Weit");
   const table = async (name: string) => {
     const created = await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, kind: "database", title: `${name} ${stamp}` });
     for (let i = 0; i < 60; i++) await command({ action: "row.create", pageId: created.id, cells: { title: `${name} Zeile ${i}` } });
-    return created.id as string;
+    return createdResult(created).id;
   };
   const d1 = await table("Tabelle");
   const d2 = await table("Liste");

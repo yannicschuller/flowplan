@@ -229,17 +229,17 @@ function ellipseCandidate(loop: XY[], size: number): Candidate {
     w = again.w;
     h = again.h;
   }
-  const shape: InkShape = { kind: "ellipse", box: box(f.cx + e.cx, f.cy + e.cy, w, h, rot) };
+  const fittedEllipse: InkShape = { kind: "ellipse", box: box(f.cx + e.cx, f.cy + e.cy, w, h, rot) };
   const outline = Array.from({ length: 48 }, (_, i) => {
     const t = (i / 48) * Math.PI * 2;
     const c = Math.cos(rad(rot)),
       s = Math.sin(rad(rot));
     const lx = (Math.cos(t) * w) / 2,
       ly = (Math.sin(t) * h) / 2;
-    return { x: shape.box![0] + lx * c - ly * s, y: shape.box![1] + lx * s + ly * c };
+    return { x: fittedEllipse.box![0] + lx * c - ly * s, y: fittedEllipse.box![1] + lx * s + ly * c };
   });
   const error = fitError(loop, outline, size);
-  return { shape, name, error, score: error };
+  return { shape: fittedEllipse, name, error, score: error };
 }
 
 // The dominant edge direction (mod 90°) of a loop, weighted by length.
@@ -324,8 +324,8 @@ function rectCandidate(loop: XY[], size: number): Candidate {
       name = "rounded";
     }
   }
-  const shape: InkShape = { kind: "rect", box: box(cx, cy, w, h, rot), ...(radius ? { radius } : {}) };
-  return { shape, name, error, score: error };
+  const fittedRect: InkShape = { kind: "rect", box: box(cx, cy, w, h, rot), ...(!!radius && { radius }) };
+  return { shape: fittedRect, name, error, score: error };
 }
 
 // Corners of a closed loop: Douglas–Peucker on both halves (split at the
@@ -527,7 +527,7 @@ function starCandidate(loop: XY[], size: number): Candidate | null {
   const corners = loopCorners(loop, size * 0.8);
   const n = corners.length;
   const c = centroid(corners);
-  const shapeOf = (points: number, outer: number, inner: number, first: XY): InkShape => {
+  const makeStar = (points: number, outer: number, inner: number, first: XY): InkShape => {
     const rot = straighten(normDeg(deg(Math.atan2(first.y - c.y, first.x - c.x)) + 90), 360 / points, 10);
     return { kind: "star", box: box(c.x, c.y, outer * 2, outer * 2, rot % (360 / points)), n: points, inner: r2(inner) };
   };
@@ -536,7 +536,7 @@ function starCandidate(loop: XY[], size: number): Candidate | null {
     if (spreadOf(radii) > 0.25) return null;
     const outer = radii.reduce((s, r) => s + r, 0) / 5;
     const top = corners.reduce((best, p) => (p.y < best.y ? p : best));
-    return { shape: shapeOf(5, outer, 0.382, top), name: "star", error: 0, score: 0.02 };
+    return { shape: makeStar(5, outer, 0.382, top), name: "star", error: 0, score: 0.02 };
   }
   if (n < 8 || n > 24 || n % 2) return null;
   const radii = corners.map((p) => dist(p, c));
@@ -547,9 +547,9 @@ function starCandidate(loop: XY[], size: number): Candidate | null {
   const inner = innerList.reduce((s, r) => s + r, 0) / innerList.length;
   if (inner / outer > 0.8 || Math.max(...innerList) > Math.min(...outerList) * 0.95 || spreadOf(outerList) > 0.25) return null;
   const top = corners.filter((_, i) => i % 2 === offset).reduce((best, p) => (p.y < best.y ? p : best));
-  const shape = shapeOf(n / 2, outer, inner / outer, top);
+  const fittedStar = makeStar(n / 2, outer, inner / outer, top);
   const error = fitError(loop, corners, size);
-  return { shape, name: "star", error, score: error * 0.9 };
+  return { shape: fittedStar, name: "star", error, score: error * 0.9 };
 }
 
 export type RecognizeOptions = { minSize?: number };
@@ -582,25 +582,24 @@ export function recognizeShape(input: XY[], { minSize = 10 }: RecognizeOptions =
   const best = candidates[0];
   if (!best || best.error > 0.05) return null;
   const { score: _score, ...result } = best;
-  void _score;
   return result;
 }
 
 // A shape continued while the pen still rests after snapping: lines follow
 // the pen with their end, other shapes grow or shrink about their centre.
-export function followPen(shape: InkShape, start: XY, now: XY): InkShape {
-  if (shape.kind === "line" && shape.pts) {
-    const a = { x: shape.pts[0], y: shape.pts[1] };
-    const b = { x: shape.pts[2] + now.x - start.x, y: shape.pts[3] + now.y - start.y };
-    return { ...shape, pts: flat([a, snapLineEnd(a, b)]) };
+export function followPen(figure: InkShape, start: XY, now: XY): InkShape {
+  if (figure.kind === "line" && figure.pts) {
+    const a = { x: figure.pts[0], y: figure.pts[1] };
+    const b = { x: figure.pts[2] + now.x - start.x, y: figure.pts[3] + now.y - start.y };
+    return { ...figure, pts: flat([a, snapLineEnd(a, b)]) };
   }
-  const c = shape.box ? { x: shape.box[0], y: shape.box[1] } : centroid(Array.from({ length: (shape.pts?.length || 0) / 2 }, (_, i) => ({ x: shape.pts![i * 2], y: shape.pts![i * 2 + 1] })));
+  const c = figure.box ? { x: figure.box[0], y: figure.box[1] } : centroid(Array.from({ length: (figure.pts?.length || 0) / 2 }, (_, i) => ({ x: figure.pts![i * 2], y: figure.pts![i * 2 + 1] })));
   const factor = Math.max(0.1, dist(now, c) / Math.max(1, dist(start, c)));
-  if (shape.box) {
-    const [x, y, w, h, rot] = shape.box;
-    return { ...shape, box: [x, y, r2(w * factor), r2(h * factor), rot], ...(shape.radius ? { radius: r2(shape.radius * factor) } : {}) };
+  if (figure.box) {
+    const [x, y, w, h, rot] = figure.box;
+    return { ...figure, box: [x, y, r2(w * factor), r2(h * factor), rot], ...(!!figure.radius && { radius: r2(figure.radius * factor) }) };
   }
-  return { ...shape, pts: shape.pts!.map((v, i) => r2((i % 2 ? c.y : c.x) + (v - (i % 2 ? c.y : c.x)) * factor)) };
+  return { ...figure, pts: figure.pts!.map((v, i) => r2((i % 2 ? c.y : c.x) + (v - (i % 2 ? c.y : c.x)) * factor)) };
 }
 
 // ---- The shape tool: a shape dragged from one corner to the other ----

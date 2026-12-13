@@ -13,6 +13,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pipeline } from "node:stream/promises";
 import type { Identity } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(
   join(tmpdir(), "flowplan-large-archive-"),
 );
@@ -30,7 +31,7 @@ test("large archives stream through disk in both directions", async () => {
     "big",
     "big@example.test",
   );
-  const owner = {
+  const owner: Identity = {
     id: uid,
     name: "big",
     email: "big@example.test",
@@ -38,7 +39,7 @@ test("large archives stream through disk in both directions", async () => {
     isAdmin: true,
     disabled: 0,
     created_at: "",
-  } as Identity;
+  };
   const wid = await createWorkspace(owner.id, "Groß");
   await command(owner, {
     action: "admin.settings",
@@ -51,13 +52,13 @@ test("large archives stream through disk in both directions", async () => {
       allowWorkspaceCreation: true,
     },
   });
-  const page = (
-    (await command(owner, {
+  const page = createdResult(
+    await command(owner, {
       action: "page.create",
       workspaceId: wid,
       spaceId: (await bootstrap(owner, wid)).spaces[0].id,
       title: "Video",
-    })) as { id: string }
+    }),
   ).id;
   // 12 MB: above the former 10 MB per-file limit.
   const big = Buffer.alloc(12 * 1024 * 1024, 7);
@@ -77,10 +78,7 @@ test("large archives stream through disk in both directions", async () => {
   const archive = join(process.env.FLOWPLAN_DATA_DIR!, "export.zip");
   await pipeline(await exportArchiveStream(owner, wid), createWriteStream(archive));
   const target = await createWorkspace(owner.id, "Ziel");
-  const result = (await importArchive(owner, target, archive)) as {
-    files: number;
-    pageIds: Record<string, string>;
-  };
+  const result = await importArchive(owner, target, archive);
   assert.equal(result.files, 1);
   const copy = (await one<{ id: string; size: number }>(
     "SELECT id,size FROM files WHERE page_id=?",

@@ -6,6 +6,8 @@
 // - DiagramStyleControls: connector ends, "Automatisch anordnen", click
 //   links and the timeline button in the style bar,
 // - pasting and dropping diagram texts, "Als Mermaid kopieren".
+import { errorMessage } from "@/modules/platform/error-message";
+import { isOneOf } from "@/modules/shared/is-one-of";
 import { ARRANGE_ANCHOR, ARRANGE_MENU } from "./arrange-styles";
 import { useMemo, useRef, useState } from "react";
 import { useMenuKeys } from "@/modules/ui/ui/menu-keys";
@@ -43,8 +45,8 @@ export const DIAGRAM_FILE = /\.(mmd|mermaid|puml|plantuml|pu|iuml|wsd)$/i;
 
 // ---- import ----
 
-export function diagramError(e: unknown, t: T) {
-  if (!(e instanceof DiagramImportError)) return (e as Error).message;
+export function diagramError(e: Parameters<typeof errorMessage>[0], t: T) {
+  if (!(e instanceof DiagramImportError)) return errorMessage(e) ?? "";
   switch (e.code) {
     case "empty":
       return t("Kein Diagramm gefunden – der Text ist leer.", "No diagram found – the text is empty.");
@@ -76,12 +78,11 @@ export function insertDiagram(board: BoardApi, text: string, t: T, source?: Diag
   const placed = board.insertDrafts(result.drafts, at);
   board.stopCapturing();
   if (!at) board.fit(placed);
-  const shapes = placed.filter((i) => i.type !== "connector" && i.type !== "frame").length;
+  const elementCount = placed.filter((i) => i.type !== "connector" && i.type !== "frame").length;
   showToast({
-    text: t(`Diagramm übernommen: ${shapes} Elemente`, `Diagram imported: ${shapes} elements`),
-    ...(result.skipped.length
-      ? { detail: `${skippedCount(result.skipped.length, t)} – ${skippedText(result.skipped, t)}`, duration: 9000 }
-      : {}),
+    text: t(`Diagramm übernommen: ${elementCount} Elemente`, `Diagram imported: ${elementCount} elements`),
+    ...(!!result.skipped.length &&
+        { detail: `${skippedCount(result.skipped.length, t)} – ${skippedText(result.skipped, t)}`, duration: 9000 }),
   });
   return placed;
 }
@@ -145,7 +146,7 @@ function ImportDialog({ board, panel, onClose }: { board: BoardApi; panel: Extra
       return { ok: false as const, message: diagramError(e, t) };
     }
   }, [text, source, t]);
-  const kinds: Record<string, string> = {
+  const kinds = {
     flowchart: t("Flussdiagramm", "Flowchart"),
     sequence: t("Sequenzdiagramm", "Sequence diagram"),
     class: t("Klassendiagramm", "Class diagram"),
@@ -176,7 +177,10 @@ function ImportDialog({ board, panel, onClose }: { board: BoardApi; panel: Extra
         <div className="flex flex-wrap items-end gap-2.5">
           <label className={IMPORT_LABEL}>
             <span>{t("Format", "Format")}</span>
-            <Select value={source} onChange={(e) => setSource(e.target.value as DiagramSource | "")}>
+            <Select value={source} onChange={(e) => {
+              const value = e.target.value;
+              if (value === "" || value === "mermaid" || value === "plantuml") setSource(value);
+            }}>
               <option value="">{t("Automatisch erkennen", "Detect automatically")}</option>
               <option value="mermaid">Mermaid</option>
               <option value="plantuml">PlantUML</option>
@@ -224,7 +228,7 @@ function ImportDialog({ board, panel, onClose }: { board: BoardApi; panel: Extra
           />
         </div>
         <textarea
-          className="w-full min-h-55 resize-y p-2.5 rounded-control border border-border bg-surface text-foreground [font-family:var(--font-mono)] text-sm-plus max-phone:text-[1rem] [tab-size:2] box-border focus:border-ring focus:outline-2 focus:outline-primary focus:-outline-offset-1 leading-normal"
+          className="w-full min-h-55 resize-y p-2.5 rounded-control border border-border bg-surface text-foreground [font-family:var(--font-mono)] text-sm-plus max-phone:text-[1rem] tab-2 box-border focus:border-ring focus:outline-2 focus:outline-primary focus:-outline-offset-1 leading-normal"
           aria-label={t("Diagrammtext", "Diagram text")}
           spellCheck={false}
           placeholder={"flowchart TD\n  A[Start] --> B{?}\n  B -->|Ja| C[OK]"}
@@ -285,7 +289,7 @@ export function DiagramPanels({ board, panel }: { board: BoardApi; panel: Diagra
 // ---- style bar ----
 
 // i18n-table: 1 – [German, English] names of connector ends
-const markerNames: Record<MarkerKind, [string, string]> = {
+const markerNames = {
   none: ["Ohne", "None"],
   arrow: ["Pfeil", "Arrow"],
   open: ["Offener Pfeil", "Open arrow"],
@@ -301,9 +305,9 @@ const markerNames: Record<MarkerKind, [string, string]> = {
   many: ["Viele", "Many"],
   oneOrMany: ["Eins oder viele", "One or many"],
   zeroOrMany: ["Null oder viele", "Zero or many"],
-};
+} satisfies Record<MarkerKind, [string, string]>;
 // The menu goes away: the keyboard (undo, Esc) stays with the board.
-const refocus = (e: { currentTarget: Element }) => (e.currentTarget.closest(".whiteboard") as HTMLElement | null)?.focus({ preventScroll: true });
+const refocus = (e: { currentTarget: Element }) => e.currentTarget.closest<HTMLElement>(".whiteboard")?.focus({ preventScroll: true });
 export function runAutoLayout(board: BoardApi, direction: LayoutDirection, t: T) {
   const positions = autoLayoutItems(board.items, new Set(board.selection), direction);
   if (!positions) return board.onError(t("Zum Anordnen Formen auswählen, die mit Verbindungslinien verbunden sind.", "To arrange, select shapes that are joined by connectors."));
@@ -337,14 +341,20 @@ export function DiagramStyleControls({ board, selected }: { board: BoardApi; sel
       {onlyConnectors && ends && (
         <>
           <span className="wb-sep" />
-          <Select aria-label={t("Linienanfang", "Line start")} title={t("Linienanfang", "Line start")} value={ends.start} onChange={(e) => set(markerProps("start", e.target.value as MarkerKind), connectors)}>
+          <Select aria-label={t("Linienanfang", "Line start")} title={t("Linienanfang", "Line start")} value={ends.start} onChange={(e) => {
+            const value = e.target.value;
+            if (isOneOf(markerKinds, value)) set(markerProps("start", value), connectors);
+          }}>
             {markerKinds.map((k) => (
               <option key={k} value={k}>
                 {t("Anfang", "Start||line")}: {t(...markerNames[k])}
               </option>
             ))}
           </Select>
-          <Select aria-label={t("Linienende", "Line end")} title={t("Linienende", "Line end")} value={ends.end} onChange={(e) => set(markerProps("end", e.target.value as MarkerKind), connectors)}>
+          <Select aria-label={t("Linienende", "Line end")} title={t("Linienende", "Line end")} value={ends.end} onChange={(e) => {
+            const value = e.target.value;
+            if (isOneOf(markerKinds, value)) set(markerProps("end", value), connectors);
+          }}>
             {markerKinds.map((k) => (
               <option key={k} value={k}>
                 {t("Ende", "End||line")}: {t(...markerNames[k])}

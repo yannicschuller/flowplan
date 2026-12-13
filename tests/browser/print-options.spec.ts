@@ -29,12 +29,11 @@ async function openPage(page: Page, patch: Record<string, unknown> = {}) {
   }
   // Every print frame prints into a counter instead of the printer.
   await page.evaluate(() => {
-    const w = window as unknown as { __printed: number };
-    w.__printed = 0;
+    const w = Object.assign(window, { __printed: 0 });
     new MutationObserver(() => {
-      const frame = document.querySelector<HTMLIFrameElement>("iframe.print-frame");
-      if (frame?.contentWindow && !(frame as unknown as { stubbed?: boolean }).stubbed) {
-        (frame as unknown as { stubbed?: boolean }).stubbed = true;
+      const frame = document.querySelector<HTMLIFrameElement & { stubbed?: boolean }>("iframe.print-frame");
+      if (frame?.contentWindow && !frame.stubbed) {
+        frame.stubbed = true;
         frame.contentWindow.print = () => void w.__printed++;
       }
     }).observe(document.body, { childList: true });
@@ -42,7 +41,10 @@ async function openPage(page: Page, patch: Record<string, unknown> = {}) {
   });
   return pageId;
 }
-const printed = (page: Page) => page.evaluate(() => (window as unknown as { __printed: number }).__printed);
+const printed = (page: Page) => page.evaluate(() => {
+  const w: Window & { __printed?: number } = window;
+  return w.__printed;
+});
 const frame = (page: Page) => page.frameLocator("iframe.print-frame");
 
 test("the print dialog: options leave cover and icon out of the copy, page numbers and paper go into its style", async ({ page }) => {

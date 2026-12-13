@@ -19,7 +19,7 @@ import {
 
 const space = (id: string, name: string, parent_id: string | null = null, deleted_at: string | null = null) => ({ id, name, parent_id, deleted_at });
 let position = 0;
-const page = (id: string, title: string, space_id: string, parent_id: string | null = null, extra: Record<string, unknown> = {}) => ({
+const page = (id: string, title: string, space_id: string, parent_id: string | null = null, extra: { kind?: string; journal_date?: string; parent_row_id?: string; deleted_at?: string } = {}) => ({
   id,
   title,
   space_id,
@@ -139,7 +139,13 @@ test("recently used: newest first, at most five, per workspace, only what is sti
   assert.deepEqual(parseRecent("{"), []);
   assert.deepEqual(parseRecent(null), []);
   const data = new Map<string, string>();
-  const store = { getItem: (k: string) => data.get(k) ?? null, setItem: (k: string, v: string) => void data.set(k, v) };
+  const store = {
+    getItem: (k: string) => data.get(k) ?? null,
+    setItem: (k: string, v: string) => {
+      data.set(k, v);
+      return undefined;
+    },
+  };
   rememberMoveTarget("w1", "page:p2", store);
   rememberMoveTarget("w1", "space:s2", store);
   rememberMoveTarget("w2", "page:c1", store);

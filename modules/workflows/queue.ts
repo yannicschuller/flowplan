@@ -49,7 +49,7 @@ type State = {
   stopping: boolean;
   running: Set<Promise<void>>;
 };
-const holder = globalThis as { flowplanWorkflowQueue?: State };
+const holder: typeof globalThis & { flowplanWorkflowQueue?: State } = globalThis;
 const state = (): State =>
   (holder.flowplanWorkflowQueue ??= { active: 0, pumping: false, again: false, timer: null, poll: null, sweep: null, started: false, stopping: false, running: new Set() });
 
@@ -105,7 +105,7 @@ export async function sweepLeases(now = Date.now()) {
       orm
         .update(t)
         .set({ status: "queued", attempt: q`${t.attempt}+1`, due_at: now + backoff(s.attempt, true), lease_token: null, lease_until: 0, claimed_by: null })
-        .where(and(eq(t.id, s.id), eq(t.lease_token, s.lease_token as string), eq(t.status, "running"), lt(t.lease_until, now))),
+        .where(and(eq(t.id, s.id), eq(t.lease_token, q`${s.lease_token}`), eq(t.status, "running"), lt(t.lease_until, now))),
     );
   if (swept) noteWorkflow("swept", swept);
   return swept;
@@ -192,7 +192,7 @@ async function pump() {
   // Still work after MAX_ROUNDS (or woken meanwhile): a new pump later.
   if (s.again && !s.stopping) {
     s.again = false;
-    setTimeout(() => void pump(), 0).unref?.();
+    setTimeout(() => pump(), 0).unref?.();
     return;
   }
   await armTimer();
@@ -204,7 +204,10 @@ async function armTimer() {
   // raw: MIN over a UNION ALL of two tables, which the builder has no form for.
   const next = await one<{ at: number | null }>(
     "SELECT MIN(at) at FROM (SELECT MIN(due_at) at FROM workflow_steps WHERE status IN ('queued','waiting') UNION ALL SELECT MIN(due_at) at FROM workflow_events WHERE dispatched_at IS NULL) x",
-  ).catch(() => undefined);
+  ).catch(() => {
+    console.warn("Workflow timer lookup failed");
+    return undefined;
+  });
   if (s.timer) clearTimeout(s.timer);
   s.timer = null;
   if (!next?.at) return;
@@ -223,11 +226,11 @@ export function startWorkflowWorker() {
   s.poll.unref?.();
   s.sweep = setInterval(
     () =>
-      void workersPaused()
+      workersPaused()
         .then(async (paused) => {
           if (!paused && !(await moduleOff("workflows"))) await sweepLeases();
         })
-        .catch(() => {}),
+        .catch(() => console.warn("Workflow lease sweep failed")),
     Number(process.env.FLOWPLAN_WORKFLOW_SWEEP_MS) || 60_000,
   );
   s.sweep.unref?.();
@@ -248,8 +251,8 @@ function haltWorkflowWorker() {
 export async function stopWorkflowWorker(deadline = 0) {
   const s = state();
   haltWorkflowWorker();
-  if (deadline > Date.now() && s.running.size) await untilDeadline(Promise.allSettled([...s.running]), deadline - 500);
-  await releaseLeases().catch(() => {});
+  if (deadline > Date.now() && s.running.size) await untilDeadline(Promise.allSettled(s.running), deadline - 500);
+  await releaseLeases().catch(() => console.warn("Workflow lease release failed"));
 }
 
 // Tests and scripts: dispatch events and run steps until nothing is due.

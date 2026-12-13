@@ -6,7 +6,8 @@
 // Plain functions (no database, no React): the server page and the client
 // helpers (modules/publishing/ui/public-view-memory.tsx) share them.
 import { cellText } from "@/modules/shared/cell-text";
-import type { Field } from "@/modules/shared/types";
+import { z } from "zod";
+import type { Field, Row } from "@/modules/shared/types";
 
 // The query parameters that make up a view's state (the view, its month,
 // a timeline's scale or period, the part of a deck's cards), in the order
@@ -18,17 +19,17 @@ type Query = URLSearchParams | Record<string, string | string[] | undefined> | n
 
 // Ids, months ("2026-11"), scales ("week") and numbers – nothing else is
 // passed on into a link.
-const SAFE = /^[\w.:-]{1,80}$/;
+const SAFE = z.string().regex(/^[\w.:-]{1,80}$/);
 
 export function viewStateOf(query: Query): ViewState {
-  const state: ViewState = {};
-  if (!query) return state;
-  for (const key of VIEW_STATE_KEYS) {
+  if (!query) return {};
+  return VIEW_STATE_KEYS.reduce<ViewState>((state, key) => {
     const raw = query instanceof URLSearchParams ? query.get(key) : query[key];
-    const value = Array.isArray(raw) ? raw[0] : raw;
-    if (typeof value === "string" && SAFE.test(value)) state[key] = value;
-  }
-  return state;
+    if (raw == null) return state;
+    const value = SAFE.safeParse(Array.isArray(raw) ? raw[0] : raw);
+    if (value.success) state[key] = value.data;
+    return state;
+  }, {});
 }
 export function viewStateQuery(state: ViewState) {
   return VIEW_STATE_KEYS.filter((key) => state[key])
@@ -58,7 +59,7 @@ export function truncateTitle(text: string, max = 60) {
 // "Eintrag"): only when the title property – the database's first – is
 // one visitors may read (`publicIds`, modules/record-access/public-fields.ts publicFieldIds)
 // and the record has one.
-export function recordCrumb(cells: Record<string, unknown>, fields: Field[], publicIds: Set<string>, max = 60) {
+export function recordCrumb(cells: Row["cells"], fields: Field[], publicIds: Set<string>, max = 60) {
   const title = fields[0];
   if (!title || !publicIds.has(title.id)) return null;
   const text = truncateTitle(cellText(cells[title.id]), max);

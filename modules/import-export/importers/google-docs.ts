@@ -80,7 +80,11 @@ export function googleHtmlToHtml(source: string, path: string, entries: Map<stri
       const result: Awaited<ReturnType<typeof styleMarks>> = {};
       for (const name of (el.attribs.class || "").split(/\s+/)) {
         const m = marks.get(name);
-        if (m) for (const [k, v] of Object.entries(m)) if (v) result[k as keyof typeof result] = true;
+        if (!m) continue;
+        if (m.bold) result.bold = true;
+        if (m.italic) result.italic = true;
+        if (m.underline) result.underline = true;
+        if (m.strike) result.strike = true;
       }
       return result;
     },

@@ -26,7 +26,9 @@
 // copies; nothing of them reaches the server or a log. What it saves goes
 // through the admin endpoints the cards use (scim.token.create,
 // admin.ssoMapping.add), with their checks and activity log.
-import { useCallback, useEffect, useState } from "react";
+import { errorMessage } from "@/modules/platform/error-message";
+import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
+import { useCallback, useState } from "react";
 import { Buildings, Cloud, IdentificationCard, Key, Plugs, TreeStructure, UsersThree } from "@phosphor-icons/react";
 import {
   DEFAULT_ADMIN_GROUP,
@@ -123,7 +125,7 @@ function ldapHint(t: T, problem: LdapProblem) {
 
 export function SsoWizard({ onClose }: { onClose: () => void }) {
   const t = useT();
-  const { data, load } = useAdminData();
+  const { data, load, ensure } = useAdminData();
   const [initial] = useState<SsoDraft>(() => ({ ...emptySsoDraft(), adminGroup: data?.adminGroup || DEFAULT_ADMIN_GROUP, passwordSignIn: data?.localLogin ?? true }));
   const [draft, setDraft] = useState<SsoDraft>(initial);
   const [mapping, setMapping] = useState<Mapping>({ ssoGroup: "", workspaceId: data?.workspaces?.[0]?.id ?? "", role: "editor" });
@@ -135,22 +137,23 @@ export function SsoWizard({ onClose }: { onClose: () => void }) {
   const [error, setError] = useState("");
   const [failure, setFailure] = useState<string | null>(null);
   const [step, setStep] = useState(0);
-  const loadDirectory = useCallback(async () => {
+  const loadDirectory = useCallback(async (signal?: AbortSignal) => {
     try {
-      setDirectory(await api<DirectoryOverview>(DIRECTORY));
+      const next = await api<DirectoryOverview>(DIRECTORY, undefined, {}, signal);
+      if (!signal?.aborted) setDirectory(next);
     } catch (e) {
-      setError((e as Error).message);
+      if (!signal?.aborted) setError(errorMessage(e) ?? "");
     }
   }, []);
-  useEffect(() => void loadDirectory(), [loadDirectory]);
-  const appUrl = directory ? appUrlOfScim(directory.scim.baseUrl) : typeof window === "undefined" ? "" : window.location.origin;
+  useAbortableTask(loadDirectory, { onError: (e) => setError(e.message) });
+  const appUrl = directory ? appUrlOfScim(directory.scim.baseUrl) : globalThis.window?.location.origin ?? "";
   const ssoAdminSeen = !!data?.ssoGroups?.some((r) => r.hasAdminGroup);
   const dirty = JSON.stringify(draft) !== JSON.stringify(initial) || !!mapping.ssoGroup.trim() || !!scimToken;
   const change = (patch: Partial<SsoDraft>) => {
     setFailure(null);
     setDraft((d) => ({ ...d, ...patch }));
   };
-  const directoryAct = async (key: string, body: Record<string, unknown>) => {
+  const directoryAct = async (key: string, body: { action: "ldap.test" } | { action: "scim.token.create"; name: string }) => {
     setBusy(key);
     setError("");
     try {
@@ -158,7 +161,7 @@ export function SsoWizard({ onClose }: { onClose: () => void }) {
       setDirectory({ scim: result.scim, ldap: result.ldap, contacts: result.contacts, proxy: result.proxy });
       return result;
     } catch (e) {
-      setError((e as Error).message);
+      setError(errorMessage(e) ?? "");
       return null;
     } finally {
       setBusy("");
@@ -172,12 +175,12 @@ export function SsoWizard({ onClose }: { onClose: () => void }) {
       try {
         await api("/api/command", { action: "admin.ssoMapping.add", workspaceId: mapping.workspaceId, ssoGroup: mapping.ssoGroup.trim(), role: mapping.role, groupId: null });
       } catch (e) {
-        setFailure((e as Error).message);
+        setFailure(errorMessage(e) ?? "");
         return;
       } finally {
         setBusy("");
       }
-      void load();
+      ensure();
     }
     showToast({ text: t("Die Einrichtung ist abgeschlossen.", "The setup is complete.") });
     onClose();
@@ -218,11 +221,14 @@ export function SsoWizard({ onClose }: { onClose: () => void }) {
           report={[...(data?.ssoGroups ?? [])].sort((a, b) => b.at - a.at)[0] ?? null}
           busy={busy}
           error={error}
-          onLdapTest={() => void directoryAct("ldap", { action: "ldap.test" })}
+          onLdapTest={() => directoryAct("ldap", { action: "ldap.test" })}
           onReload={async () => {
             setBusy("reload");
-            await Promise.all([load(), loadDirectory()]);
-            setBusy("");
+            try {
+              await Promise.all([load(), loadDirectory()]);
+            } finally {
+              setBusy("");
+            }
           }}
         />
       ),
@@ -279,7 +285,7 @@ type StepProps = { draft: SsoDraft; change: (patch: Partial<SsoDraft>) => void }
 function KindStep({ draft, change }: StepProps) {
   const t = useT();
   return (
-    <div className="setup-step [display:grid] gap-fixed-14 min-w-[0]">
+    <div className="setup-step display-grid gap-fixed-14 min-w-[0]">
       <SetupTiles<SsoKind>
         legend={t("Wie sollen Personen hereinkommen?", "How should people come in?")}
         value={draft.kind}
@@ -316,7 +322,7 @@ function AddressStep({ draft, appUrl, scimBase }: { draft: SsoDraft; appUrl: str
   const t = useT();
   if (draft.kind === "ldap")
     return (
-      <div className="setup-step [display:grid] gap-fixed-14 min-w-[0]">
+      <div className="setup-step display-grid gap-fixed-14 min-w-[0]">
         <p className="wizard-hint text-secondary-text [font-size:var(--text-sm-plus)] [line-height:1.45]">
           {t(
             "LDAP braucht keine Rückleitungsadresse: K-Note fragt das Verzeichnis selbst. Es muss nur vom K-Note-Server aus erreichbar sein (Port 389, mit ldaps:// 636).",
@@ -327,10 +333,10 @@ function AddressStep({ draft, appUrl, scimBase }: { draft: SsoDraft; appUrl: str
     );
   if (draft.kind === "scim")
     return (
-      <div className="setup-step [display:grid] gap-fixed-14 min-w-[0]">
+      <div className="setup-step display-grid gap-fixed-14 min-w-[0]">
         <p className="wizard-hint text-secondary-text [font-size:var(--text-sm-plus)] [line-height:1.45]">{t("Trage diese Adresse beim Anbieter als SCIM-Basis-URL (Tenant-URL) ein.", "Enter this address at the provider as the SCIM base URL (tenant URL).")}</p>
         <CopyValue label={t("SCIM-Basis-URL", "SCIM base URL")} value={scimBase} />
-        <ul className="setup-list m-[0] pl-fixed-18 [display:grid] gap-fixed-5 [font-size:var(--text-sm-plus)] [line-height:1.45]">
+        <ul className="setup-list m-[0] pl-fixed-18 display-grid gap-fixed-5 [font-size:var(--text-sm-plus)] [line-height:1.45]">
           <li>{t("Entra ID: Unternehmensanwendungen → Bereitstellung → Automatisch → Mandanten-URL.", "Entra ID: Enterprise applications → Provisioning → Automatic → Tenant URL.")}</li>
           <li>{t("Okta: Anwendung → Provisioning → SCIM connector base URL, Authentifizierung „HTTP Header“.", "Okta: application → Provisioning → SCIM connector base URL, authentication “HTTP Header”.")}</li>
           <li>{t("Authentik: Provider → SCIM-Provider → URL.", "Authentik: Providers → SCIM provider → URL.")}</li>
@@ -338,7 +344,7 @@ function AddressStep({ draft, appUrl, scimBase }: { draft: SsoDraft; appUrl: str
       </div>
     );
   return (
-    <div className="setup-step [display:grid] gap-fixed-14 min-w-[0]">
+    <div className="setup-step display-grid gap-fixed-14 min-w-[0]">
       <p className="wizard-hint text-secondary-text [font-size:var(--text-sm-plus)] [line-height:1.45]">{t("Der Anbieter schickt Personen nach der Anmeldung an diese Adresse zurück. Trage sie dort genau so ein:", "The provider sends people back to this address after signing in. Enter it there exactly like this:")}</p>
       <CopyValue label={t("Callback-URL", "Callback URL")} value={callbackUrl(appUrl)} />
       <p className="wizard-hint text-secondary-text [font-size:var(--text-sm-plus)] [line-height:1.45]">{callbackWhere(t, draft.preset)}</p>
@@ -365,7 +371,7 @@ function ConnectionStep({
   const show = touched && problems.length > 0;
   if (draft.kind === "scim")
     return (
-      <div className="setup-step [display:grid] gap-fixed-14 min-w-[0]">
+      <div className="setup-step display-grid gap-fixed-14 min-w-[0]">
         <p className="wizard-hint text-secondary-text [font-size:var(--text-sm-plus)] [line-height:1.45]">
           {t(
             "Der Anbieter meldet sich mit einem Token an. Er wird nur einmal angezeigt – trag ihn gleich beim Anbieter als Bearer-Token (Geheimes Token) ein.",
@@ -377,13 +383,13 @@ function ConnectionStep({
             <CopyValue label={t("Token", "Token")} value={scimToken.token} copyLabel={t("SCIM-Token kopieren", "Copy SCIM token")} />
           </SetupNote>
         ) : (
-          <div className="setup-fields [display:grid] gap-fixed-12">
+          <div className="setup-fields display-grid gap-fixed-12">
             <label className="wide">
               {t("Name des Anbieters", "Provider's name")}
               <input value={tokenName} maxLength={80} placeholder={t("z. B. Entra ID", "e.g. Entra ID")} onChange={(e) => setTokenName(e.target.value)} />
             </label>
             <div className="setup-inline flex flex-wrap items-center gap-fixed-8">
-              <button type="button" className="button primary" disabled={!!busy || !tokenName.trim()} onClick={() => void onCreateToken(tokenName.trim())}>
+              <button type="button" className="button primary" disabled={!!busy || !tokenName.trim()} onClick={() => onCreateToken(tokenName.trim())}>
                 <Key size={16} aria-hidden /> {busy === "token" ? t("Erstellt …", "Creating …") : t("Token erstellen", "Create token")}
               </button>
             </div>
@@ -399,10 +405,10 @@ function ConnectionStep({
     </label>
   );
   return (
-    <div className="setup-step [display:grid] gap-fixed-14 min-w-[0]" onBlur={() => setTouched(true)}>
+    <div className="setup-step display-grid gap-fixed-14 min-w-[0]" onBlur={() => setTouched(true)}>
       {draft.kind === "oidc" ? (
         <>
-          <div className="setup-fields [display:grid] gap-fixed-12">
+          <div className="setup-fields display-grid gap-fixed-12">
             {preset.fields.map(field)}
             <label className="wide">
               {t("Client-ID", "Client ID")}
@@ -417,7 +423,7 @@ function ConnectionStep({
           {preset.fields.length > 0 && preset.id !== "other" && oidcIssuer(draft.preset, draft.fields) && <CopyValue label={t("Issuer", "Issuer")} value={oidcIssuer(draft.preset, draft.fields)} />}
         </>
       ) : (
-        <div className="setup-fields [display:grid] gap-fixed-12">
+        <div className="setup-fields display-grid gap-fixed-12">
           <label className="wide">
             {t("Server", "Server")}
             <input value={draft.ldapUrl} spellCheck={false} autoComplete="off" placeholder="ldaps://ldap.example.org" onChange={(e) => change({ ldapUrl: e.target.value })} />
@@ -451,7 +457,7 @@ function ConnectionStep({
         </div>
       )}
       {show && (
-        <ul className="setup-list m-[0] pl-fixed-18 [display:grid] gap-fixed-5 [font-size:var(--text-sm-plus)] [line-height:1.45] setup-field-error" role="status">
+        <ul className="setup-list m-[0] pl-fixed-18 display-grid gap-fixed-5 [font-size:var(--text-sm-plus)] [line-height:1.45] setup-field-error" role="status">
           {problems.map((p) => (
             <li key={p}>{problemText(t, p)}</li>
           ))}
@@ -485,14 +491,14 @@ function TestStep({
   const t = useT();
   const lines = ssoEnvLines(draft);
   const reload = (
-    <button type="button" className="button" disabled={!!busy} onClick={() => void onReload()}>
+    <button type="button" className="button" disabled={!!busy} onClick={onReload}>
       {busy === "reload" ? t("Lädt …", "Loading …") : t("Erneut prüfen", "Check again")}
     </button>
   );
   if (draft.kind === "scim") {
     const latest = directory?.scim.requests.find((r) => scimAfterRequest === null || r.id > scimAfterRequest);
     return (
-      <div className="setup-step [display:grid] gap-fixed-14 min-w-[0]">
+      <div className="setup-step display-grid gap-fixed-14 min-w-[0]">
         <p className="wizard-hint text-secondary-text [font-size:var(--text-sm-plus)] [line-height:1.45]">
           {t(
             "Starte beim Anbieter „Verbindung testen“ oder die Bereitstellung. Hier siehst du, ob seine Anfragen ankommen.",
@@ -521,7 +527,7 @@ function TestStep({
   }
   const env = <CopyBlock label={t("Zeilen für die Umgebung (.env)", "Lines for the environment (.env)")} shown={envText(lines, true)} copied={envText(lines, false)} copyLabel={t("Kopieren", "Copy")} />;
   const steps = (
-    <ol className="setup-list m-[0] pl-fixed-18 [display:grid] gap-fixed-5 [font-size:var(--text-sm-plus)] [line-height:1.45]">
+    <ol className="setup-list m-[0] pl-fixed-18 display-grid gap-fixed-5 [font-size:var(--text-sm-plus)] [line-height:1.45]">
       <li>{t("Trage die Zeilen in die Umgebung ein (.env oder compose.yaml).", "Add the lines to the environment (.env or compose.yaml).")}</li>
       <li>{t("Starte K-Note neu.", "Restart K-Note.")}</li>
       {draft.kind === "oidc" ? (
@@ -535,7 +541,7 @@ function TestStep({
     const ldap = directory?.ldap;
     const last = ldap?.lastTest;
     return (
-      <div className="setup-step [display:grid] gap-fixed-14 min-w-[0]">
+      <div className="setup-step display-grid gap-fixed-14 min-w-[0]">
         <p className="wizard-hint text-secondary-text [font-size:var(--text-sm-plus)] [line-height:1.45]">{t("Getestet wird, was gerade in der Umgebung steht – die Werte von eben wirken erst nach einem Neustart.", "What is in the environment right now is tested – the values from before take effect only after a restart.")}</p>
         {steps}
         {env}
@@ -567,7 +573,7 @@ function TestStep({
     );
   }
   return (
-    <div className="setup-step [display:grid] gap-fixed-14 min-w-[0]">
+    <div className="setup-step display-grid gap-fixed-14 min-w-[0]">
       <p className="wizard-hint text-secondary-text [font-size:var(--text-sm-plus)] [line-height:1.45]">{t("Die Werte wirken, sobald sie in der Umgebung stehen und K-Note neu gestartet ist. Danach zeigt dieser Schritt die letzte SSO-Anmeldung.", "The values take effect once they are in the environment and K-Note was restarted. Then this step shows the latest SSO sign-in.")}</p>
       {steps}
       {env}
@@ -608,10 +614,10 @@ function GroupsStep({
   const t = useT();
   const groups = draft.kind !== "oidc" || oidcPreset(draft.preset).groups;
   return (
-    <div className="setup-step [display:grid] gap-fixed-14 min-w-[0]">
+    <div className="setup-step display-grid gap-fixed-14 min-w-[0]">
       {draft.kind === "oidc" && <p className="wizard-hint text-secondary-text [font-size:var(--text-sm-plus)] [line-height:1.45]">{groupsWhere(t, draft.preset)}</p>}
       {draft.kind !== "scim" && groups && (
-        <div className="setup-fields [display:grid] gap-fixed-12">
+        <div className="setup-fields display-grid gap-fixed-12">
           <label>
             {t("Admin-Gruppe", "Admin group")}
             <input value={draft.adminGroup} spellCheck={false} autoComplete="off" placeholder={DEFAULT_ADMIN_GROUP} onChange={(e) => change({ adminGroup: e.target.value })} />
@@ -644,7 +650,7 @@ function GroupsStep({
             "Whoever is in the group gets the role in the workspace at every sign-in. Add more mappings later under “Map SSO groups centrally”.",
           )}
         </p>
-        <div className="setup-fields [display:grid] gap-fixed-12">
+        <div className="setup-fields display-grid gap-fixed-12">
           <label>
             {t("Gruppe beim Anbieter", "Group at the provider")}
             <input value={mapping.ssoGroup} spellCheck={false} autoComplete="off" maxLength={200} placeholder={t("z. B. team-design", "e.g. team-design")} onChange={(e) => setMapping({ ...mapping, ssoGroup: e.target.value })} />
@@ -661,7 +667,10 @@ function GroupsStep({
           </label>
           <label>
             {t("Rolle", "Role")}
-            <Select value={mapping.role} onChange={(e) => setMapping({ ...mapping, role: e.target.value as Mapping["role"] })}>
+            <Select value={mapping.role} onChange={(e) => {
+              const role = e.target.value;
+              if (role === "viewer" || role === "editor" || role === "owner") setMapping({ ...mapping, role });
+            }}>
               <option value="viewer">{t("Ansehen", "View||role")}</option>
               <option value="editor">{t("Bearbeiten", "Edit")}</option>
               <option value="owner">{t("Eigentümer", "Owner")}</option>
@@ -678,7 +687,7 @@ function SignInStep({ draft, change, ssoAdminSeen }: StepProps & { ssoAdminSeen:
   const risk = lockoutRisk(draft, ssoAdminSeen);
   if (draft.kind === "scim")
     return (
-      <div className="setup-step [display:grid] gap-fixed-14 min-w-[0]">
+      <div className="setup-step display-grid gap-fixed-14 min-w-[0]">
         <p className="wizard-hint text-secondary-text [font-size:var(--text-sm-plus)] [line-height:1.45]">
           {t(
             "SCIM legt Konten an – anmelden tun sich die Personen über SSO. Richte dafür zusätzlich OIDC ein, falls das noch fehlt (diesen Assistenten noch einmal mit „Single Sign-on“).",
@@ -688,7 +697,7 @@ function SignInStep({ draft, change, ssoAdminSeen }: StepProps & { ssoAdminSeen:
       </div>
     );
   return (
-    <div className="setup-step [display:grid] gap-fixed-14 min-w-[0]">
+    <div className="setup-step display-grid gap-fixed-14 min-w-[0]">
       <p className="wizard-hint text-secondary-text [font-size:var(--text-sm-plus)] [line-height:1.45]">{t("Auf der Anmeldeseite heißt der Knopf „Mit SSO anmelden“; einen eigenen Text gibt es dafür nicht.", "On the sign-in page the button reads “Sign in with SSO”; there is no custom text for it.")}</p>
       {draft.kind === "oidc" && (
         <>
@@ -777,7 +786,7 @@ function SummaryStep({
       : []),
   ];
   return (
-    <div className="setup-step [display:grid] gap-fixed-14 min-w-[0]">
+    <div className="setup-step display-grid gap-fixed-14 min-w-[0]">
       <SetupSummary rows={rows} />
       {lines.length > 0 && (
         <>

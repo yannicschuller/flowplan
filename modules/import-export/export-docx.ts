@@ -41,7 +41,7 @@ export type DocxSection = {
   cover?: string | null;
   // Drawing blocks and notebook sheets: their typed and recognised text
   // (the picture is not part of the Word file).
-  ink?: (attrs: Record<string, unknown>) => { text: string } | null;
+  ink?: (attrs: Node["attrs"]) => { text: string } | null;
   // The page numbers its captions (Figure 1, Table 1, Listing 1).
   captionNumbers?: boolean;
 };
@@ -74,8 +74,8 @@ const esc = (text: string) =>
     .replace(/</g, "&lt;")
     .replace(/>/g, "&gt;")
     .replace(/"/g, "&quot;")
-    .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, "");
-const CALLOUT_COLOURS: Record<string, { fill: string; line: string }> = {
+    .replace(/[^\t\n\r\u0020-\uFFFF]/g, "");
+const CALLOUT_COLOURS = {
   note: { fill: "E8F0FE", line: "1A73E8" },
   tip: { fill: "E6F4EA", line: "188038" },
   important: { fill: "F3E8FD", line: "8430CE" },
@@ -243,7 +243,7 @@ export async function buildDocx(options: DocxOptions): Promise<Buffer> {
     }
     const props: RunProps = { ...base };
     let link: string | null = null;
-    const hex = (value: unknown) => (/^#[0-9a-f]{6}$/i.test(String(value || "")) ? String(value).slice(1).toUpperCase() : null);
+    const hex = (value: string | null | undefined) => (/^#[0-9a-f]{6}$/i.test(String(value || "")) ? String(value).slice(1).toUpperCase() : null);
     for (const mark of node.marks) {
       switch (mark.type.name) {
         case "bold":
@@ -314,7 +314,7 @@ export async function buildDocx(options: DocxOptions): Promise<Buffer> {
   // Captions (modules/document-model/block-captions.ts) in Word's "Caption" style, the number
   // as a SEQ field (Word's own captions: lists of figures pick them up).
   let nextCaption = captionCounter(false, ct);
-  const SEQ: Record<CaptionKind, string> = { figure: "Figure", table: "Table", listing: "Listing" };
+  const SEQ = { figure: "Figure", table: "Table", listing: "Listing" } satisfies Record<CaptionKind, string>;
   const captionParagraph = (node: Node, block: Block, fallback = "") => {
     const text = captionText(node.attrs.caption) || fallback;
     const label = captionText(node.attrs.caption) ? nextCaption(node) : null;

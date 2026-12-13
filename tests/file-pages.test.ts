@@ -3,12 +3,14 @@
 // from the web app's upload (purpose "page") and the phone's share sheet
 // (POST /api/mobile/capture/save, place "pages").
 import { test } from "node:test";
+import { z } from "zod";
 import assert from "node:assert/strict";
 import { existsSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { randomUUID } from "node:crypto";
 import type { Identity } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 
 const dir = mkdtempSync(join(tmpdir(), "flowplan-file-pages-"));
 process.env.FLOWPLAN_DATA_DIR = dir;
@@ -30,7 +32,7 @@ async function account(name: string) {
     token = id();
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${name}@example.test`);
   await run("INSERT INTO sessions(token,user_id,groups_json,expires) VALUES(?,?,?,?)", token, uid, "[]", Date.now() + 3600000);
-  const user = { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" } as unknown as Identity;
+  const user: Identity = { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" };
   const { deviceToken } = await registerMobileDevice(user, token, { installationId: randomUUID(), platform: "ios" });
   return { user, deviceToken, device: (await widgetUser(`Bearer ${deviceToken}`))! };
 }
@@ -42,10 +44,10 @@ const wid = await createWorkspace(owner.user.id, "Files");
 const sid = (await bootstrap(owner.user, wid)).spaces[0].id;
 await run("INSERT INTO members VALUES(?,?,?)", wid, viewer.user.id, "viewer");
 await createWorkspace(stranger.user.id, "Elsewhere");
-const otherSpace = ((await command(owner.user, { action: "space.create", workspaceId: wid, name: "Other" })) as { id: string }).id;
+const otherSpace = createdResult(await command(owner.user, { action: "space.create", workspaceId: wid, name: "Other" })).id;
 const secret = id();
 await run("INSERT INTO spaces(id,workspace_id,name,owner_id,encrypted) VALUES(?,?,?,?,1)", secret, wid, "Secret", owner.user.id);
-const parent = ((await command(owner.user, { action: "page.create", workspaceId: wid, spaceId: sid, title: "Projects", kind: "document" })) as { id: string }).id;
+const parent = createdResult(await command(owner.user, { action: "page.create", workspaceId: wid, spaceId: sid, title: "Projects", kind: "document" })).id;
 const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==", "base64");
 const pdf = Buffer.from("%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n");
 const pageCount = async () => Number((await one<{ n: number }>("SELECT COUNT(*) n FROM pages WHERE workspace_id=?", wid))!.n);
@@ -152,7 +154,13 @@ test("capture/save with place pages: every file a page of its own, any file type
     { params: Promise.resolve({ action: "save" }) },
   );
   assert.equal(response.status, 200);
-  const saved = (await response.json()) as { pageId: string; url: string; title: string; files: string[]; pages: { pageId: string; title: string; url: string; file: string }[] };
+  const page = z.object({ pageId: z.string(), title: z.string(), url: z.string() });
+  const capture = page.extend({ files: z.array(z.string()), pages: z.array(page.extend({ file: z.string() })) });
+  function assertCapture(value: Awaited<ReturnType<Response["json"]>>): asserts value is z.input<typeof capture> {
+    capture.parse(value);
+  }
+  const saved = await response.json();
+  assertCapture(saved);
   assert.deepEqual(saved.pages.map((p) => p.title), ["Receipt", "Numbers"]);
   assert.equal(saved.pageId, saved.pages[0].pageId);
   assert.equal(saved.title, "Receipt");
@@ -161,7 +169,7 @@ test("capture/save with place pages: every file a page of its own, any file type
   assert.match(await html(saved.pages[0].pageId), /<img/);
   assert.match(await html(saved.pages[1].pageId), /data-sheet-file/);
   // A space is needed, files too; viewers may not.
-  const save = (user: Identity, body: Record<string, unknown>, files = [{ name: "a.png", type: "image/png", bytes: png }]) => en(() => C.saveCapture(user, body, files));
+  const save = (user: Identity, body: { place: "pages"; spaceId?: string } | { targetId: string; text: string }, files = [{ name: "a.png", type: "image/png", bytes: png }]) => en(() => C.saveCapture(user, body, files));
   await assert.rejects(save(owner.device, { place: "pages" }), (e: { status: number }) => e.status === 400);
   await assert.rejects(save(owner.device, { place: "pages", spaceId: sid }, []), (e: { status: number }) => e.status === 400);
   await assert.rejects(save(viewer.device, { place: "pages", spaceId: sid }), (e: { status: number }) => e.status === 403);

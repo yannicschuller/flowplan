@@ -40,8 +40,8 @@ function toNode(el: Element): XmlNode {
   let text = "";
   const walk = (nodes: ChildNode[]) => {
     for (const n of nodes) {
-      if (n.type === "tag" || n.type === "script" || n.type === "style") children.push(toNode(n as Element));
-      else if (n.type === "text" || n.type === "cdata") text += n.type === "cdata" ? (n.children as ChildNode[]).map((c) => ("data" in c ? c.data : "")).join("") : n.data;
+      if (n.type === "tag" || n.type === "script" || n.type === "style") children.push(toNode(n));
+      else if (n.type === "text" || n.type === "cdata") text += n.type === "cdata" ? n.children.map((c) => ("data" in c ? c.data : "")).join("") : n.data;
     }
   };
   walk(el.children);
@@ -52,7 +52,7 @@ function toNode(el: Element): XmlNode {
 export function parseXml(body: string): XmlNode | null {
   // No DTDs or entities beyond XML's own (htmlparser2 does not load any).
   const doc = parseDocument(body, { xmlMode: true, decodeEntities: true, recognizeCDATA: true });
-  const root = doc.children.find((n) => n.type === "tag") as Element | undefined;
+  const root = doc.children.find((n): n is Element => n.type === "tag");
   return root ? toNode(root) : null;
 }
 export const child = (node: XmlNode | undefined, name: string) => node?.children.find((c) => c.name === name);
@@ -66,7 +66,8 @@ export type DavEntry = {
   // The properties found (status 200).
   props: Map<string, XmlNode>;
 };
-export function parseMultistatus(body: string): { entries: DavEntry[]; syncToken: string } {
+type DavMultistatus = { entries: DavEntry[]; syncToken: string };
+export function parseMultistatus(body: string): DavMultistatus {
   const root = parseXml(body);
   if (!root || root.name !== "multistatus") return { entries: [], syncToken: "" };
   const entries = children(root, "response").map((response) => {
@@ -134,7 +135,7 @@ export class CalDavClient {
     return this.send({
       method,
       url,
-      headers: { ...(body ? { "content-type": method === "PUT" ? "text/calendar; charset=utf-8" : "application/xml; charset=utf-8" } : {}), ...headers },
+      headers: { ...(!!body && { "content-type": method === "PUT" ? "text/calendar; charset=utf-8" : "application/xml; charset=utf-8" }), ...headers },
       body,
     });
   }

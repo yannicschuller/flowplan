@@ -10,7 +10,7 @@ import type { DueRange } from "@/modules/shared/due-range";
 export type WidgetTaskFilter = "due" | "today" | "overdue" | "open";
 // "Heute fällig" before #1029 was today alone; My tasks' "Heute" keeps
 // what is overdue, as that is due by then too.
-const LEGACY: Record<WidgetTaskFilter, DueRange> = { due: "today", today: "today", overdue: "overdue", open: "any" };
+const LEGACY = { due: "today", today: "today", overdue: "overdue", open: "any" } satisfies Record<WidgetTaskFilter, DueRange>;
 
 export function widgetTaskFilters(config: { filter?: WidgetTaskFilter; mine?: MyTasksFilters }): MyTasksFilters {
   if (config.mine) return { ...config.mine };

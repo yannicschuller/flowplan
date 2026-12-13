@@ -8,6 +8,8 @@ import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Identity, Page } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
+import { tokenResult } from "./helpers/token-result";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-public-document-"));
 const { one, run, id } = await import("../modules/platform/db");
 const { createWorkspace } = await import("../modules/workspaces/seed");
@@ -17,14 +19,14 @@ const { publicDocumentHtml } = await import("../modules/publishing/public-docume
 
 const uid = id();
 await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, "Owner", "owner@example.test");
-const owner = { id: uid, name: "Owner", email: "owner@example.test", groups: [], isAdmin: false, disabled: 0, created_at: "" } as Identity;
+const owner: Identity = { id: uid, name: "Owner", email: "owner@example.test", groups: [], isAdmin: false, disabled: 0, created_at: "" };
 const wid = await createWorkspace(owner.id, "Feed");
 const space = (await one<{ id: string }>("SELECT id FROM spaces WHERE workspace_id=?", wid))!.id;
-const create = async (input: Record<string, unknown>) => ((await command(owner, { workspaceId: wid, spaceId: space, ...input })) as { id: string }).id;
+const create = async <Input extends { action: string }>(input: Input) => createdResult(await command(owner, { workspaceId: wid, spaceId: space, ...input })).id;
 const table = await create({ action: "page.create", title: "Blog", kind: "database" });
 const other = await create({ action: "page.create", title: "Über uns", kind: "document", parentId: table });
-const row = (await command(owner, { action: "row.create", pageId: table, cells: { title: "Beitrag" } })) as { id: string };
-const token = ((await command(owner, { action: "share.create", pageId: table, role: "viewer", includeChildren: true, name: "public" })) as { token: string }).token;
+const row = createdResult(await command(owner, { action: "row.create", pageId: table, cells: { title: "Beitrag" } }));
+const token = tokenResult(await command(owner, { action: "share.create", pageId: table, role: "viewer", includeChildren: true, name: "public" })).token;
 
 test("record content: disallowed block extensions keep their text, links get short addresses (#899)", async () => {
   const { pages } = await publicPage(token);
@@ -32,7 +34,7 @@ test("record content: disallowed block extensions keep their text, links get sho
   const body =
     `<p><a href="/#page=${other}">Über uns</a></p>` +
     `<div data-plugin="not-allowed" data-plugin-type="poll" data-plugin-data='{"q":"?"}'>Pizza? Ja (3)</div>`;
-  const options = { token, pages: pages as Page[], page, row: row.id, plugins: new Set<string>() };
+  const options = { token, pages: pages, page, row: row.id, plugins: new Set<string>() };
   const html = await publicDocumentHtml(body, { ...options, customHost: true });
   assert.doesNotMatch(html, /data-plugin/);
   assert.match(html, /Pizza\? Ja \(3\)/);

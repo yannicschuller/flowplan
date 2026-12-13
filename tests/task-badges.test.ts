@@ -7,6 +7,7 @@
 // read – never done ones, other people's, those of a private space, a
 // private record, a database behind a journal PIN or a database without a
 // status or checkbox.
+import { createdResult } from "./helpers/created-result";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { sqliteOnly } from "./helpers/backend";
@@ -26,16 +27,15 @@ const { BADGE_FILTERS, MY_TASKS_DEFAULTS, docTaskShown, recordsFilter } = await 
 const person = async (name: string) => {
   const uid = id();
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${name}@example.test`);
-  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" } as Identity;
+  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" } satisfies Identity;
 };
-type Result = { id: string } & Record<string, unknown>;
 const anna = await person("Anna");
 const ben = await person("Ben");
 const wid = await createWorkspace(anna.id, "Team");
 await run("INSERT INTO members VALUES(?,?,?)", wid, ben.id, "editor");
-const act = async (input: Record<string, unknown>, as = anna) => (await command(as, input)) as Result;
+const act = async <Input extends { action: string }>(input: Input, as = anna) => await command(as, input);
 const space = (await bootstrap(anna, wid)).spaces[0].id;
-const privateSpace = (await act({ action: "space.create", workspaceId: wid, name: "Privat", private: true })).id;
+const privateSpace = createdResult(await act({ action: "space.create", workspaceId: wid, name: "Privat", private: true })).id;
 
 const today = serverToday();
 const OVERDUE = "2020-01-01";
@@ -43,10 +43,10 @@ const LATER = "2099-01-01";
 const mention = (user: Identity) => `<span data-mention="${user.id}" class="mention">@${user.name}</span>`;
 const item = (text: string, due?: string, checked = false) =>
   `<li data-type="taskItem" data-checked="${checked}"${due ? ` data-due="${due}"` : ""}><p>${text}</p></li>`;
-const doc = async (spaceId: string, title: string, items: string[], extra: Record<string, unknown> = {}) =>
-  (await act({ action: "page.import", workspaceId: wid, spaceId, title, content: `<ul data-type="taskList">${items.join("")}</ul>`, format: "html", ...extra })).id;
-const taskDatabase = async (spaceId: string, title: string, extra: Record<string, unknown> = {}, done = true) => {
-  const pageId = (await act({ action: "page.create", workspaceId: wid, spaceId, kind: "database", title, databaseKind: "empty", ...extra })).id;
+const doc = async (spaceId: string, title: string, items: string[], extra: { parentId?: string } = {}) =>
+  createdResult(await act({ action: "page.import", workspaceId: wid, spaceId, title, content: `<ul data-type="taskList">${items.join("")}</ul>`, format: "html", ...extra })).id;
+const taskDatabase = async (spaceId: string, title: string, extra: { parentId?: string } = {}, done = true) => {
+  const pageId = createdResult(await act({ action: "page.create", workspaceId: wid, spaceId, kind: "database", title, databaseKind: "empty", ...extra })).id;
   await act({
     action: "database.update",
     pageId,
@@ -62,7 +62,7 @@ const taskDatabase = async (spaceId: string, title: string, extra: Record<string
   return pageId;
 };
 const record = async (pageId: string, title: string, who: string | string[], due: string | null, status = "Open") =>
-  (await act({ action: "row.create", pageId, cells: { title, status, who, ...(due ? { due } : {}) } })).id;
+  createdResult(await act({ action: "row.create", pageId, cells: { title, status, who, ...(!!due && { due }) } })).id;
 
 // Tasks from documents.
 await doc(space, "Sprint", [
@@ -97,7 +97,7 @@ await record(await taskDatabase(privateSpace, "Geheime Tasks"), "Record secret",
 // A database without a status or checkbox: its records cannot be done.
 await record(await taskDatabase(space, "Kontakte", {}, false), "Record no status", ben.id, today);
 // A database below a journal behind a PIN.
-const journal = (await act({ action: "page.create", workspaceId: wid, spaceId: space, title: "Tagebuch", kind: "journal" })).id;
+const journal = createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: space, title: "Tagebuch", kind: "journal" })).id;
 await record(await taskDatabase(space, "Journal-Tasks", { parentId: journal }), "Record pinned", ben.id, today);
 await act({ action: "journal.lock", pageId: journal, pin: "471108" });
 await act({ action: "journal.relock", pageId: journal });
@@ -110,7 +110,7 @@ const listed = async (user: Identity) => {
   const records = (await crossRecords(user, wid, recordsFilter(f, today), undefined, { properties: true })).records.map((r) => r.title);
   return [...docs, ...records].sort();
 };
-const badge = async (user: Identity) => ((await bootstrap(user, wid)) as { dueTasks: number }).dueTasks;
+const badge = async (user: Identity) => (await bootstrap(user, wid)).dueTasks;
 
 test("the badge counts the tasks and the records My tasks shows for today", async () => {
   const shown = await listed(ben);

@@ -5,6 +5,7 @@ import {
   appPasskeysInBrowser,
   appProfilesAction,
   armDesktopMarketplace,
+  type desktopApp,
   desktopOnMac,
   desktopPageLink,
   desktopPasskeySignIn,
@@ -145,7 +146,10 @@ test("the Mac app signs in with the Keychain through the browser first, its own 
   assert.match(login, /\{passkeyHandOff && desktopMac && \(\s*<p id=\{keychainNote\}/);
   assert.match(login, /const passkeyTouchId = passkeyButton && passkeyKeychain;/);
   assert.match(login, /\{passkeyTouchId && \([\s\S]{0,300}onClick=\{passkey\}[\s\S]{0,200}"Mit Touch ID dieser App"/);
-  assert.match(login, /setPasskeyFallback\(\(e as \{ status\?: number \}\)\.status === 401 \? "unknown" : "failed"\)/);
+  assert.match(
+    login,
+    /^\s*(?:if \(passkeyInApp\) setPasskeyFallback\(e instanceof Object && "status" in e && e|if \(passkeyInApp && e == null\) setPasskeyFallback\("failed"\);\s*else if \(passkeyInApp\) setPasskeyFallback\(\(e as \{ status\?: number \}\))\.status === 401 \? "unknown" : "failed"\);\s*throw e;/m,
+  );
   assert.match(login, /passkeyFallback === "unknown" && \([\s\S]{0,300}"Passkey aus dem Schlüsselbund\?"[\s\S]{0,200}\{browserPasskeyLink\}/);
   // The server's answer for an unknown passkey is the 401 this looks for.
   const auth = readFileSync(new URL("../modules/auth/local-auth.ts", import.meta.url), "utf8");
@@ -182,8 +186,8 @@ test("the publish dialog arms the desktop window right before window.open and fa
   const open = source.slice(source.indexOf("function openMarketplace()"), source.indexOf("const busy ="));
   assert.ok(open.indexOf("armDesktopMarketplace(config.origin);") < open.indexOf("window.open(submitAddress("), "armed first");
   assert.match(open, /if \(way !== "handover"\) \{/, "older desktop apps and the mobile apps: the file");
-  assert.match(open, /if \(!win\) \{\s*void handToFile\("blocked"/, "no window: the file");
-  assert.match(open, /window\.setTimeout\(\(\) => \{\s*if \(!ready\) void handToFile\("silent", pkg, false\);\s*\}, READY_MS\);/, "no \"ready\": the file");
+  assert.match(open, /if \(!win\) \{\s*handToFile\("blocked"\);\s*return;\s*\}/, "no window: the file");
+  assert.match(open, /window\.setTimeout\(\(\) => \{\s*if \(!ready\) handToFile\("silent"\);\s*\}, READY_MS\);/, "no \"ready\": the file");
 });
 
 test("inside a Flowplan app (#314): by the bridge or the user agent, not in browsers", () => {
@@ -214,8 +218,14 @@ test("\"Instanz wechseln …\": the app's own switcher, older apps' profiles, no
   // It calls exactly one function, with nothing, and a throwing bridge breaks nothing.
   const calls: string[] = [];
   const app = {
-    openProfileSwitcher: (...args: unknown[]) => void calls.push(`switcher:${args.length}`),
-    openProfiles: (...args: unknown[]) => void calls.push(`profiles:${args.length}`),
+    openProfileSwitcher: (...args: unknown[]) => {
+      calls.push(`switcher:${args.length}`);
+      return undefined;
+    },
+    openProfiles: (...args: unknown[]) => {
+      calls.push(`profiles:${args.length}`);
+      return undefined;
+    },
   };
   assert.equal(openProfileSwitcher(app), "switcher");
   assert.equal(openProfileSwitcher({ openProfiles: app.openProfiles }), "profiles");
@@ -233,7 +243,7 @@ test("\"Instanz wechseln …\": the app's own switcher, older apps' profiles, no
 
 test("the switcher sits in the workspace menu, only with the bridge; no account row below the tools (#570)", () => {
   const app = readFileSync(new URL("../modules/app-shell/ui/workspace-app.tsx", import.meta.url), "utf8");
-  assert.match(app, /\{profileSwitcher && \([\s\S]{0,300}onSelect=\{\(\) => void openProfileSwitcher\(\)\}[\s\S]{0,120}t\("Instanz wechseln …", "Switch instance…"\)/);
+  assert.match(app, /\{profileSwitcher && \([\s\S]{0,300}onSelect=\{\(\) => \{\s*openProfileSwitcher\(\);\s*\}\}[\s\S]{0,120}t\("Instanz wechseln …", "Switch instance…"\)/);
   assert.doesNotMatch(app, /className="profile"/);
 });
 
@@ -250,7 +260,8 @@ test("the desktop app opens “Passkey hinzufügen” in the default browser onl
   const mac = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0 Electron/45.0.0 Safari/537.36 FlowplanDesktop/1.3.12";
   assert.equal(desktopPasskeyLink({ addPasskeyInBrowser: async () => true }, mac), true);
   // Older desktop apps keep their way (in the window, or the note).
-  assert.equal(desktopPasskeyLink({ passkeys: "window" } as never, mac), false);
+  const olderApp: Partial<ReturnType<typeof desktopApp>> = { passkeys: "window" };
+  assert.equal(desktopPasskeyLink(olderApp, mac), false);
   assert.equal(desktopPasskeyLink(undefined, mac), false);
   // Only the desktop app's bridge counts.
   assert.equal(desktopPasskeyLink({ addPasskeyInBrowser: async () => true }, safari), false);

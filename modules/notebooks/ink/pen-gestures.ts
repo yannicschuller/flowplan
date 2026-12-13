@@ -15,7 +15,7 @@
 // covers (and itself) – conservative: enough quick turns back and forth
 // along one axis, and only strokes lying for the most part inside the
 // zigzag's band. A zigzag over nothing stays as ink.
-import type { InkItem, InkStroke } from "@/modules/shared/ink/model";
+import type { InkItem } from "@/modules/shared/ink/model";
 import type { PenStyle } from "./presets";
 
 type P = { x: number; y: number; p: number };
@@ -135,7 +135,7 @@ export function scratchedItems(items: InkItem[], points: XY[], pad: number): str
   const out: string[] = [];
   for (const item of items) {
     if (item.type !== "pen" && item.type !== "highlighter") continue;
-    const pts = (item as InkStroke).points;
+    const pts = item.points;
     let count = 0,
       all = 0;
     for (let i = 0; i + 1 < pts.length; i += 3) {

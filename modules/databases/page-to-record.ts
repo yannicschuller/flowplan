@@ -22,6 +22,7 @@
 // - a database cannot go into a database.
 // The record is made by row.create for those two (rights, the default
 // record template, defaults), in the same transaction.
+import { z } from "zod";
 import { aliasField, pageAliases } from "@/modules/shared/aliases";
 import { Transform } from "@tiptap/pm/transform";
 import type { Node as PMNode } from "@tiptap/pm/model";
@@ -36,7 +37,7 @@ import { fillTemplateCells } from "./record-template-apply";
 import { rowCreated } from "./record-hooks";
 import { autoDatabaseSnapshot } from "./database-operations";
 import { captureTargets } from "@/modules/databases/capture-targets";
-import type { Field, Identity } from "@/modules/shared/types";
+import type { Field, Identity, Page, Row } from "@/modules/shared/types";
 import { hiddenFieldsFor, readOnlyFieldIds, stripCells, unwritableFieldIds } from "@/modules/record-access/field-access";
 import { pageTagNames } from "./tag-resolve";
 import { isTagField } from "@/modules/shared/tag-field";
@@ -45,24 +46,22 @@ import { dropLiveProjectionsOfRoot } from "@/modules/document-model/shared-live"
 import { withDefaults } from "@/modules/database-model/field-defaults";
 import { moveSurfaces } from "@/modules/document-model/page-ink-surfaces";
 import { isEncryptedPage } from "@/modules/auth/e2ee-server";
-import { htmlJson } from "@/modules/document-model/document-server";
 import { fileIdOf } from "@/modules/database-model/file-cells";
-import { createFileRecord, fileFieldOptions, type FileFieldChoice } from "@/modules/databases/file-records";
+import { createFileRecord, documentBlocks, fileFieldOptions, type FileFieldChoice } from "@/modules/databases/file-records";
 import type { FileBlock } from "@/modules/files/file-blocks";
 import { registeredCommandRunner } from "@/modules/platform/command-runner";
-import type { Page } from "@/modules/shared/types";
 
 // What a page becomes: a record with its text ("document"), a record with
 // its file in a Files property ("file"), or a record above it ("subpage").
 export type ToRecordMode = "document" | "file" | "subpage";
-type Json = { type?: string; attrs?: Record<string, unknown>; content?: Json[]; marks?: Json[] };
+const linkHref = z.string();
 
 // The one file of a page made from a file: its block (a picture, a PDF or
 // another card, or a link to the file) and nothing else but empty lines.
 export function soleFileId(html: string): string | null {
   if (!html.includes("/api/files/")) return null;
   let found: string | null = null;
-  for (const node of (htmlJson(html) as Json).content ?? []) {
+  for (const node of documentBlocks(html)) {
     const ref = fileOfNode(node);
     if (ref) {
       if (found) return null;
@@ -71,7 +70,7 @@ export function soleFileId(html: string): string | null {
   }
   return found;
 }
-function fileOfNode(node: Json): string | null {
+function fileOfNode(node: FileBlock): string | null {
   if (node.type === "image" || node.type === "media") return fileIdOf(String(node.attrs?.src ?? "")) ?? null;
   if (node.type === "paragraph" && node.content?.length === 1) {
     const text = node.content[0];
@@ -84,8 +83,8 @@ function fileOfNode(node: Json): string | null {
 // it (#930): a picture, or a media card (PDF, player, 3D, HTML, table,
 // Office). A plain link is not such a block.
 export function shownFileBlock(html: string): FileBlock | null {
-  for (const node of (htmlJson(html) as Json).content ?? [])
-    if ((node.type === "image" || node.type === "media") && fileOfNode(node)) return node as FileBlock;
+  for (const node of documentBlocks(html))
+    if ((node.type === "image" || node.type === "media") && fileOfNode(node)) return node;
   return null;
 }
 async function pageFile(page: Page) {
@@ -134,11 +133,7 @@ async function withFileFields(user: Identity, databases: Databases) {
 }
 
 // The plans without the file block itself: it stays on the server.
-const withoutBlock = <T extends { block: unknown }>(plan: T): Omit<T, "block"> => {
-  const copy: Partial<T> = { ...plan };
-  delete copy.block;
-  return copy as Omit<T, "block">;
-};
+const withoutBlock = ({ block: _block, ...plan }: Awaited<ReturnType<typeof pagePlan>>) => plan;
 // What the move changes, for the confirmation.
 export async function pageToRecordPlan(user: Identity, pageId: string) {
   const plan = withoutBlock(await pagePlan(user, pageId));
@@ -161,8 +156,14 @@ export async function pagesToRecordsPlan(user: Identity, workspaceId: string, pa
       pages.push({ ...plan, id: page.id, title: page.title, kind: page.kind });
     } catch (error) {
       if (!(error instanceof HttpError) || !SKIPPABLE.includes(error.status)) throw error;
-      const readable = await requirePage(user, pageId).catch(() => null);
-      refused.push({ id: pageId, title: readable && readable.workspace_id === workspaceId ? readable.title : null, status: error.status, reason: error.message });
+      let title: string | null;
+      try {
+        const readable = await requirePage(user, pageId);
+        title = readable.workspace_id === workspaceId ? readable.title : null;
+      } catch {
+        title = null;
+      }
+      refused.push({ id: pageId, title, status: error.status, reason: error.message });
     }
   }
   const databases = (await captureTargets(user, workspaceId)).databases;
@@ -200,7 +201,7 @@ export async function pagesToRecords(user: Identity, workspaceId: string, pageId
 // The page's aliases and tags as cells of a new record: into the aliases
 // property and the first tag-backed property the person may change.
 async function metaCells(user: Identity, database: Page, fields: Field[], page: Page) {
-  const cells: Record<string, unknown> = {};
+  const cells: Row["cells"] = {};
   const unwritable = await unwritableFieldIds(user, database, fields);
   const aliasProperty = aliasField(fields);
   if (aliasProperty && !unwritable.has(aliasProperty.id) && pageAliases(page).length) cells[aliasProperty.id] = pageAliases(page);
@@ -238,7 +239,7 @@ async function endPageSharing(page: Page) {
 
 // A file page or another kind of page (#905): the record by row.create.
 async function recordFor(user: Identity, database: Page, page: Page, file: { id: string; name: string; block: FileBlock | null } | null, choice: FileFieldChoice) {
-  const fields = JSON.parse((await one<{ fields: string }>("SELECT fields FROM databases WHERE page_id=?", database.id))!.fields) as Field[];
+  const fields: Field[] = JSON.parse((await one<{ fields: string }>("SELECT fields FROM databases WHERE page_id=?", database.id))!.fields);
   const extra = await metaCells(user, database, fields, page);
   let rid: string;
   if (file) {
@@ -248,7 +249,8 @@ async function recordFor(user: Identity, database: Page, page: Page, file: { id:
   } else {
     const command = registeredCommandRunner();
     const titleId = fields[0]?.id || "title";
-    rid = ((await command(user, { action: "row.create", pageId: database.id, cells: { ...extra, [titleId]: page.title } }, true)) as { id: string }).id;
+    const created = await command(user, { action: "row.create", pageId: database.id, cells: { ...extra, [titleId]: page.title } }, true);
+    rid = z.object({ id: z.string() }).parse(created).id;
   }
   // Its icon and cover; the page's author is the record's creator.
   await run(
@@ -271,14 +273,17 @@ export function relinkDocument(doc: PMNode, href: (current: string) => string | 
   const chips: { pos: number; node: PMNode; href: string }[] = [];
   doc.descendants((node, pos) => {
     if (node.type.name === "pageLink") {
-      const next = typeof node.attrs.href === "string" ? href(node.attrs.href.trim()) : null;
+      const current = linkHref.safeParse(node.attrs.href);
+      const next = current.success ? href(current.data.trim()) : null;
       if (next !== null) chips.push({ pos, node, href: next });
       return false;
     }
     if (!node.isText) return true;
     for (const mark of node.marks) {
-      if (mark.type.name !== "link" || typeof mark.attrs.href !== "string") continue;
-      const next = href(mark.attrs.href.trim());
+      if (mark.type.name !== "link") continue;
+      const current = linkHref.safeParse(mark.attrs.href);
+      if (!current.success) continue;
+      const next = href(current.data.trim());
       if (next !== null) changes.push({ from: pos, to: pos + node.nodeSize, href: next, mark });
     }
     return false;
@@ -343,10 +348,10 @@ export async function pageToRecord(
 // template has them.
 async function documentRecord(user: Identity, database: Page, page: Page) {
   {
-    const fields = JSON.parse((await one<{ fields: string }>("SELECT fields FROM databases WHERE page_id=?", database.id))!.fields) as Field[];
+    const fields: Field[] = JSON.parse((await one<{ fields: string }>("SELECT fields FROM databases WHERE page_id=?", database.id))!.fields);
     const template = await selectedRowTemplate(database.id, undefined);
     // Only properties this person may change (modules/record-access/field-access.ts).
-    const fromTemplate: Record<string, unknown> = template ? stripCells(JSON.parse(template.cells), await unwritableFieldIds(user, database, fields)) : {};
+    const fromTemplate: Row["cells"] = template ? stripCells(JSON.parse(template.cells), await unwritableFieldIds(user, database, fields)) : {};
     const titleId = fields[0]?.id || "title";
     fromTemplate[titleId] = page.title;
     // Placeholders in the template's text properties get this record's values.
@@ -359,7 +364,8 @@ async function documentRecord(user: Identity, database: Page, page: Page) {
     const tagged = await pageTagNames(page.id);
     const tagProperty = await findAsync(fields, async (f) => isTagField(f) && !(await readOnlyFieldIds(user, database, fields)).includes(f.id) && !(await hiddenFieldsFor(user, database, fields)).has(f.id));
     if (tagProperty && tagged.length) {
-      const current = Array.isArray(cells[tagProperty.id]) ? (cells[tagProperty.id] as string[]) : [];
+      const tags = cells[tagProperty.id];
+      const current = Array.isArray(tags) ? tags : [];
       cells[tagProperty.id] = [...current, ...tagged.filter((n) => !current.some((c) => c.toLocaleLowerCase() === n.toLocaleLowerCase()))].slice(0, 100);
     }
     const doc = await one<{ state: Uint8Array | null; html: string; generation: string | null }>("SELECT state,html,generation FROM documents WHERE page_id=?", page.id);

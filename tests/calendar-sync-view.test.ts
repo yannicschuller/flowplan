@@ -6,11 +6,11 @@ import assert from "node:assert/strict";
 import type { Field, View } from "../modules/shared/types";
 import { initialSyncView, mappingState, sameCalendar, syncDialogState, type CalendarSyncMapping, type CalendarSyncStatus } from "../modules/calendar/calendar-sync-view";
 
-const fields = [
+const fields: Field[] = [
   { id: "title", name: "Name", type: "text" },
   { id: "when", name: "Wann", type: "date" },
-] as Field[];
-const view = (id: string, name: string, type = "calendar") => ({ id, name, type, filters: [], sorts: [] }) as unknown as View;
+];
+const view = (id: string, name: string, type: View["type"] = "calendar"): View => ({ id, name, type, filters: [], sorts: [] });
 const views = [view("table", "Tabelle", "table"), view("cal", "Kalender"), view("plan", "Planung")];
 const cal = "https://dav.example.org/cal/anna/projects/";
 const mapping = (over: Partial<CalendarSyncMapping> = {}): CalendarSyncMapping => ({
@@ -88,6 +88,6 @@ test("states: error with the last message, paused for a trashed database; calend
   assert.ok(sameCalendar(cal, listed));
   assert.ok(!sameCalendar(cal, `${listed}2`));
   // A view without a date is not offered.
-  const undated = [{ ...view("x", "X", "table"), dateField: "title" } as View];
+  const undated = [{ ...view("x", "X", "table"), dateField: "title" }];
   assert.deepEqual(syncDialogState({ status: status(), pageId: "p1", fields, views: undated, viewId: "", connectionId: "c1", calendarId: "" }).dated, []);
 });

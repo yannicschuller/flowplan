@@ -4,7 +4,7 @@ import { test, expect, type Page } from "@playwright/test";
 // of the own page "Aufgaben" moves to today's day of a journal – the day
 // made if need be – and the toast's "Rückgängig" puts it back.
 const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
-async function command(page: Page, data: Record<string, unknown>) {
+async function command<Input extends { action: string }>(page: Page, data: Input) {
   const r = await page.request.post("/api/command", { headers: { origin }, data });
   expect(r.ok(), await r.text()).toBe(true);
   return r.json();

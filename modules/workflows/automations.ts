@@ -18,7 +18,7 @@ import { databaseSettings } from "@/modules/databases/database-settings-store";
 import { doneRule, isDone, type DatabaseSettings } from "@/modules/database-model/database-settings-schema";
 import { createsCycle, parentField } from "@/modules/database-model/subtasks";
 import { groupKey, groupingField } from "@/modules/database-model/database-groups";
-import type { Field, Identity, Page, View } from "@/modules/shared/types";
+import type { Field, Identity, Page, Row, View } from "@/modules/shared/types";
 import { latestSlot } from "./automation-schedule";
 import { spawnNextRecord } from "@/modules/database-model/repeat-records";
 import { emitWebhook } from "@/modules/notifications/webhooks";
@@ -30,13 +30,14 @@ import { queueIssuePush } from "@/modules/database-model/issue-sync-queue";
 import { leaderDuty } from "@/modules/platform/cluster/leader";
 import { workersPaused } from "@/modules/instance/instance-read-only";
 import { reportTaskFailure, runTaskActions } from "./automation-task";
+import { isWorkflowText } from "./nodes/data";
 
-type Cells = Record<string, unknown>;
+type Cells = Row["cells"];
 
-// The stored fields of a database (JSON), undefined without one.
-async function storedFields(pageId: string) {
+// Read the stored fields of an existing database.
+async function storedFields(pageId: string): Promise<Field[]> {
   const [d] = await orm.select({ fields: databasesTable.fields }).from(databasesTable).where(eq(databasesTable.page_id, pageId)).limit(1);
-  return d;
+  return JSON.parse(d.fields);
 }
 const rowsOf = (pageId: string) => orm.select({ id: rowsTable.id, cells: rowsTable.cells }).from(rowsTable).where(eq(rowsTable.page_id, pageId));
 // Whether a rule fired for a record and key before; true the first time.
@@ -53,8 +54,8 @@ function databasesWith(trigger: string) {
     .where(and(isNull(pagesTable.deleted_at), like(d.settings, `%"${trigger}"%`)));
 }
 
-const empty = (v: unknown) => v === undefined || v === null || v === "" || (Array.isArray(v) && !v.length);
-const text = (v: unknown) => (typeof v === "boolean" ? String(v) : cellText(v));
+const empty = (v: Cells[string]) => v === undefined || v === null || v === "" || (Array.isArray(v) && !v.length);
+const text = (v: Cells[string]) => (v === true || v === false ? String(v) : cellText(v));
 const today = () => new Date().toISOString().slice(0, 10);
 
 /* ---------- Workflow ---------- */
@@ -85,12 +86,15 @@ export async function checkWorkflow(user: Identity | null | "system", page: Page
 async function checkParent(page: Page, rowId: string, fields: Field[], before: Cells, after: Cells) {
   const field = parentField(fields);
   if (!field) return;
-  const next = Array.isArray(after[field.id]) ? (after[field.id] as string[])[0] : undefined;
+  const parents = after[field.id];
+  const next = Array.isArray(parents) ? parents[0] : undefined;
   if (!next || text(before[field.id]) === text(after[field.id])) return;
   const parentOf = async (id: string) => {
     const [r] = await orm.select({ cells: rowsTable.cells }).from(rowsTable).where(and(eq(rowsTable.id, id), eq(rowsTable.page_id, page.id))).limit(1);
-    const v = r ? JSON.parse(r.cells)[field.id] : null;
-    return Array.isArray(v) && typeof v[0] === "string" ? v[0] : null;
+    if (!r) return null;
+    const cells: Cells = JSON.parse(r.cells);
+    const v = cells[field.id];
+    return Array.isArray(v) && isWorkflowText(v[0]) ? v[0] : null;
   };
   if (next === rowId || await createsCycle(rowId, next, parentOf))
     throw new HttpError(400, "Ein Eintrag kann nicht unter sich selbst oder seinen Unteraufgaben stehen.");
@@ -98,24 +102,26 @@ async function checkParent(page: Page, rowId: string, fields: Field[], before: C
 
 /* ---------- WIP limits ---------- */
 
+const groupValues = (value: Cells[string]): Cells[string][] => Array.isArray(value) ? value : [value];
+
 // A board column with a locked limit takes no further records, however the
 // record gets there (board, table, record view, automations of others).
 async function checkWipLimits(page: Page, fields: Field[], before: Cells, after: Cells) {
   const [raw] = await orm.select({ views: databasesTable.views }).from(databasesTable).where(eq(databasesTable.page_id, page.id)).limit(1);
-  const views = JSON.parse(raw?.views || "[]") as View[];
+  const views: View[] = JSON.parse(raw?.views || "[]");
   for (const view of views) {
     if (view.type !== "board" || !view.wip) continue;
     const field = groupingField(fields, view);
     if (!field || text(before[field.id]) === text(after[field.id])) continue;
-    const values = Array.isArray(after[field.id]) ? (after[field.id] as unknown[]) : [after[field.id]];
-    const old = new Set((Array.isArray(before[field.id]) ? (before[field.id] as unknown[]) : [before[field.id]]).map(groupKey));
+    const values = groupValues(after[field.id]);
+    const old = new Set(groupValues(before[field.id]).map(groupKey));
     for (const value of values) {
       const key = groupKey(value);
       const limit = view.wip[key];
       if (!limit?.lock || old.has(key)) continue;
       const count = (await orm.select({ cells: rowsTable.cells }).from(rowsTable).where(eq(rowsTable.page_id, page.id))).filter((r) => {
-        const v = JSON.parse(r.cells)[field.id];
-        return (Array.isArray(v) ? v : [v]).some((x) => groupKey(x) === key);
+        const cells: Cells = JSON.parse(r.cells);
+        return groupValues(cells[field.id]).some((x) => groupKey(x) === key);
       }).length;
       if (count > limit.max) throw new HttpError(409, `„${text(value)}“ ist voll (höchstens ${limit.max}).`);
     }
@@ -128,7 +134,7 @@ async function checkWipLimits(page: Page, fields: Field[], before: Cells, after:
 // automations. `user` is null for guests and the Git connection.
 export async function rowChanged(user: Identity | null | "system", page: Page, rowId: string, before: Cells, after: Cells, fields?: Field[]) {
   const settings = await databaseSettings(page.id);
-  const props = fields || (JSON.parse((await storedFields(page.id))!.fields) as Field[]);
+  const props = fields || (await storedFields(page.id));
   // Properties an LDAP directory keeps stay as it says (modules/contacts/contacts.ts).
   if (user !== "system") await assertContactWritable(page.id, rowId, before, after);
   await checkParent(page, rowId, props, before, after);
@@ -179,15 +185,15 @@ export async function processOverdueAutomations() {
     // raw: the whole page (SELECT *) goes to automations of other modules.
     const page = (await one<Page>("SELECT * FROM pages WHERE id=?", page_id))!;
     const settings = await databaseSettings(page_id);
-    const fields = JSON.parse((await storedFields(page_id))!.fields) as Field[];
+    const fields = await storedFields(page_id);
     const rule = doneRule(fields, settings);
     for (const a of settings.automations || []) {
       if (!a.enabled || a.trigger.type !== "overdue") continue;
       const fieldId = a.trigger.field;
       for (const raw of await rowsOf(page_id)) {
-        const cells = JSON.parse(raw.cells) as Cells;
+        const cells: Cells = JSON.parse(raw.cells);
         const due = cells[fieldId];
-        if (typeof due !== "string" || due.slice(0, 10) >= day || isDone(rule, cells)) continue;
+        if (!isWorkflowText(due) || due.slice(0, 10) >= day || isDone(rule, cells)) continue;
         const key = due.slice(0, 10);
         if (!(await firstRun(a.id, raw.id, key, Date.now()))) continue;
         const ran = await runRuleAutomations({ page, rowId: raw.id, actor: null, event: "overdue", only: a.id });
@@ -217,12 +223,12 @@ export async function processScheduledAutomations(now = Date.now()) {
       if (!slot) continue;
       // raw: the whole account (SELECT *) acts as the Identity of the rule.
       const member = await one<Identity>("SELECT * FROM users WHERE id=? AND disabled=0", a.createdBy);
-      const who = member ? ({ ...member, groups: [], isAdmin: false } as Identity) : null;
+      const who: Identity | null = member ? { ...member, groups: [], isAdmin: false } : null;
       const role = who && await pageRole(who, page);
       if (!who || !role || role === "viewer" || page.locked) continue;
       if (!(await firstRun(a.id, "@schedule", slot.key, now))) continue;
       // The rule's graph, run for its creator (modules/workflows/inline.ts).
-      const counter = { n: created, ids: [] as string[] };
+      const counter: Parameters<typeof runScheduledRule>[4] = { n: created, ids: [] };
       for (const rid of await runScheduledRule(a, page, who, slot, counter)) {
         const ran = await runRuleAutomations({ page, rowId: rid, actor: who, event: "created" });
         for (const t of ran.tasks) await runTaskActions(t);
@@ -231,7 +237,7 @@ export async function processScheduledAutomations(now = Date.now()) {
       // "Aufgabe erstellen" into a task database (modules/workflows/automation-task.ts):
       // a failure costs only this date, its creator sees why in the inbox.
       if (a.actions.some((x) => x.type === "task")) {
-        const fields = JSON.parse((await storedFields(page_id))!.fields) as Field[];
+        const fields = await storedFields(page_id);
         try {
           created += await inSavepoint(async () => await runTaskActions({ rule: a, page, fields, rowId: null, actor: who, day: slot.date, zone: a.trigger.type === "schedule" ? a.trigger.timeZone : undefined }));
         } catch (error) {
@@ -243,7 +249,7 @@ export async function processScheduledAutomations(now = Date.now()) {
   return created;
 }
 
-const runtime = globalThis as typeof globalThis & { flowplanAutomationTimer?: ReturnType<typeof setInterval> };
+const runtime: typeof globalThis & { flowplanAutomationTimer?: ReturnType<typeof setInterval> } = globalThis;
 export function startAutomationWorker(onFired: () => void) {
   if (runtime.flowplanAutomationTimer) return;
   const tick = () => leaderDuty("automations", async () => {

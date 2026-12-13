@@ -13,9 +13,9 @@ const withColors = (catalog: Record<string, CatalogTemplate>) =>
       key,
       {
         ...t,
-        ...(t.fields ? { fields: colorOptions(structuredClone(t.fields)) } : {}),
+        ...(!!t.fields && { fields: colorOptions(structuredClone(t.fields)) }),
         // The databases of a template of several pages too.
-        ...(t.pages ? { pages: t.pages.map((p) => ({ ...p, fields: colorOptions(structuredClone(p.fields)) })) } : {}),
+        ...(!!t.pages && { pages: t.pages.map((p) => ({ ...p, fields: colorOptions(structuredClone(p.fields)) })) }),
       },
     ]),
   );

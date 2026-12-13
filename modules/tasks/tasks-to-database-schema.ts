@@ -3,12 +3,14 @@
 // the browser.
 import { z } from "zod";
 
+const attributes = z.record(z.string(), z.unknown());
+
 export type JsonNode = {
   type: string;
-  attrs?: Record<string, unknown>;
+  attrs?: z.infer<typeof attributes>;
   content?: JsonNode[];
   text?: string;
-  marks?: { type: string; attrs?: Record<string, unknown> }[];
+  marks?: { type: string; attrs?: z.infer<typeof attributes> }[];
 };
 
 // At most this many tasks per document and call.
@@ -43,10 +45,10 @@ export const tasksToDatabaseInput = z.object({
 const nodeSchema: z.ZodType<JsonNode> = z.lazy(() =>
   z.object({
     type: z.string().max(100),
-    attrs: z.record(z.string(), z.unknown()).optional(),
+    attrs: attributes.optional(),
     content: z.array(nodeSchema).max(10_000).optional(),
     text: z.string().max(100_000).optional(),
-    marks: z.array(z.object({ type: z.string().max(100), attrs: z.record(z.string(), z.unknown()).optional() })).max(50).optional(),
+    marks: z.array(z.object({ type: z.string().max(100), attrs: attributes.optional() })).max(50).optional(),
   }),
 );
 const anchor = z.string().regex(/^[A-Za-z0-9_-]{1,64}$/).optional();

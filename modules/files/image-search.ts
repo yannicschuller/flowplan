@@ -49,12 +49,12 @@ export async function searchImages(query: string, page = 1): Promise<ImageResult
   if (!results.success) throw new HttpError(502, "Die Bildsuche hat nicht geantwortet.", { service: "image-search", host: "api.openverse.org" });
   return results.data.results.flatMap((raw) => {
     const r = resultSchema.safeParse(raw);
-    if (!r.success || !/^https:\/\//.test(r.data.url)) return [];
+    if (!r.success || !r.data.url.startsWith("https://")) return [];
     return [
       {
         id: r.data.id,
         title: r.data.title || "",
-        thumbnail: r.data.thumbnail && /^https:\/\//.test(r.data.thumbnail) ? r.data.thumbnail : r.data.url,
+        thumbnail: r.data.thumbnail && r.data.thumbnail.startsWith("https://") ? r.data.thumbnail : r.data.url,
         url: r.data.url,
         width: r.data.width || 0,
         height: r.data.height || 0,

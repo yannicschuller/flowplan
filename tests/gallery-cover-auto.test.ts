@@ -8,6 +8,7 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Identity, Row } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-gallery-auto-"));
 const { defaultGallery, galleryColor, galleryImage, galleryShowsCovers, gallerySchema, newGallery } = await import("../modules/database-model/database-gallery");
 const { databaseSetup, defaultViews } = await import("../modules/database-model/database-setup");
@@ -20,7 +21,8 @@ const cover = "/api/files/cover.png",
   inside = "/api/files/inside.png";
 const images = new Set([cover, inside]);
 const row = (extra: Partial<Row>): Row =>
-  ({ id: "r", cells: {}, created_at: "", created_by: "", preview: { html: "", text: "", hasContent: true, image: inside }, ...extra }) as unknown as Row;
+  ({ id: "r", page_id: "p", position: 0, version: 1, cells: {}, created_at: "", created_by: "", updated_at: "", updated_by: "",
+    preview: { html: "", text: "", hasContent: true, image: inside }, ...extra });
 const auto = { ...defaultGallery, cover: "auto" as const };
 
 test("auto: the cover picture first, else the first image in the content", () => {
@@ -75,10 +77,10 @@ test("new databases' gallery views start with auto", () => {
 test("a gallery view made through MCP starts with auto", async () => {
   const uid = id();
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, "Olga", "olga@example.test");
-  const owner = { id: uid, name: "Olga", email: "olga@example.test", groups: [], isAdmin: false, disabled: 0, created_at: "" } as Identity;
+  const owner: Identity = { id: uid, name: "Olga", email: "olga@example.test", groups: [], isAdmin: false, disabled: 0, created_at: "" };
   const wid = await createWorkspace(owner.id, "Agentur");
   const team = (await bootstrap(owner, wid)).spaces[0].id;
-  const db = ((await command(owner, { action: "page.create", workspaceId: wid, spaceId: team, title: "Fotos", kind: "database", databaseKind: "empty" })) as { id: string }).id;
+  const db = createdResult(await command(owner, { action: "page.create", workspaceId: wid, spaceId: team, title: "Fotos", kind: "database", databaseKind: "empty" })).id;
   await setView(owner, { databaseId: db, name: "Karten", type: "gallery" });
   const views = (await database(db)).views;
   assert.equal(views.find((v) => v.name === "Karten")?.gallery?.cover, "auto");

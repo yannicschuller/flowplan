@@ -255,10 +255,10 @@ export function icsOccurrences(ics: string, zone: string, window: IcsWindow, max
         : Temporal.Instant.from(`${base.start.slice(0, 16)}:00Z`).until(Temporal.Instant.from(`${base.end.slice(0, 16)}:00Z`))
       : null;
   const starts = new Map<string, Occurrence>();
-  if (base && start && startProp) {
+  if (base && start && startProp && length) {
     const from: Occurrence = start.allDay
-      ? { allDay: true, date: window.from.toZonedDateTimeISO("UTC").toPlainDate().subtract({ days: (length as Temporal.Duration).days + 1 }) }
-      : { allDay: false, instant: window.from.subtract({ milliseconds: (length as Temporal.Duration).total({ unit: "milliseconds" }) }) };
+      ? { allDay: true, date: window.from.toZonedDateTimeISO("UTC").toPlainDate().subtract({ days: length.days + 1 }) }
+      : { allDay: false, instant: window.from.subtract({ milliseconds: length.total({ unit: "milliseconds" }) }) };
     const to: Occurrence = start.allDay ? { allDay: true, date: window.to.toZonedDateTimeISO("UTC").toPlainDate() } : { allDay: false, instant: window.to };
     if (rules.length) {
       const ruleStart: RuleStart = start.allDay
@@ -275,7 +275,7 @@ export function icsOccurrences(ics: string, zone: string, window: IcsWindow, max
       const first: Occurrence = start.allDay ? { allDay: true, date: start.date } : { allDay: false, instant: start.instant };
       starts.set(ridOf(first), first);
     }
-    for (const extra of dateList(master, "RDATE", cal, zone)) if (extra.allDay === start.allDay) starts.set(ridOf(extra), extra as Occurrence);
+    for (const extra of dateList(master, "RDATE", cal, zone)) if (extra.allDay === start.allDay) starts.set(ridOf(extra), extra);
     for (const gone of dateList(master, "EXDATE", cal, zone)) starts.delete(ridOf(gone));
   }
   // Overrides replace their occurrence (and may move one into the window).
@@ -297,7 +297,7 @@ export function icsOccurrences(ics: string, zone: string, window: IcsWindow, max
     if (overrides.has(rid) || !base || !length) continue;
     let event: IcsEvent;
     if (o.allDay) event = { ...base, start: o.date.toString(), end: o.date.add(length).toString() };
-    else event = { ...base, start: minute(o.instant), end: minute(o.instant.add(length as Temporal.Duration)) };
+    else event = { ...base, start: minute(o.instant), end: minute(o.instant.add(length)) };
     if (inWindow(event)) out.push({ ...event, rid });
   }
   for (const [rid, props] of overrides) {

@@ -3,25 +3,28 @@
 // where input rules wait, and they run when the composition ends.
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
+import { z } from "zod";
 import { Window } from "happy-dom";
 
 const win = new Window({ url: "https://flowplan.test/" });
-const g = globalThis as Record<string, unknown>;
-for (const key of ["window", "document", "navigator", "Node", "HTMLElement", "Element", "getComputedStyle", "MutationObserver", "DOMParser"]) {
-  if (!(key in g)) g[key] = key === "window" ? win : (win as unknown as Record<string, unknown>)[key];
+for (const key of ["window", "document", "navigator", "Node", "HTMLElement", "Element", "getComputedStyle", "MutationObserver", "DOMParser"] as const) {
+  if (!(key in globalThis)) Object.assign(globalThis, { [key]: key === "window" ? win : win[key] });
 }
 after(async () => {
   await win.happyDOM.close();
 });
 
+const taskItem = z.object({ attrs: z.object({ checked: z.boolean() }) });
+
 async function editorWith(text: string, composing: boolean) {
   const { Editor } = await import("@tiptap/core");
   const { documentExtensions } = await import("../modules/document-model/document-schema");
-  const element = win.document.createElement("div");
-  win.document.body.appendChild(element);
-  const editor = new Editor({ element: element as unknown as HTMLElement, extensions: documentExtensions, content: "<p></p>" });
+  const element = document.createElement("div");
+  document.body.appendChild(element);
+  const editor = new Editor({ element, extensions: documentExtensions, content: "<p></p>" });
   const view = editor.view;
-  const input = (view as unknown as { input: { composing: boolean } }).input;
+  if (!("input" in view && view.input instanceof Object && "composing" in view.input)) throw new Error("Missing composition state");
+  const { input } = view;
   // As ProseMirror reads text typed into the page: handleTextInput, then
   // the plain insertion when no handler took it.
   input.composing = composing;
@@ -32,7 +35,7 @@ async function editorWith(text: string, composing: boolean) {
     // Inside the composition the rule waits.
     assert.equal(editor.getJSON().content?.[0]?.type, "paragraph");
     input.composing = false;
-    view.dom.dispatchEvent(new win.Event("compositionend") as unknown as Event);
+    view.dom.dispatchEvent(new window.Event("compositionend"));
     await new Promise((resolve) => setTimeout(resolve, 20));
   }
   const json = editor.getJSON();
@@ -44,10 +47,10 @@ test("“[] ” typed in a composition starts a task when the composition ends, 
   for (const composing of [false, true]) {
     const block = await editorWith("[] ", composing);
     assert.equal(block?.type, "taskList", `composing: ${composing}`);
-    assert.equal((block?.content?.[0] as { attrs?: { checked?: boolean } })?.attrs?.checked, false);
+    assert.equal(taskItem.parse(block?.content?.[0]).attrs.checked, false);
     const done = await editorWith("[x] ", composing);
     assert.equal(done?.type, "taskList");
-    assert.equal((done?.content?.[0] as { attrs?: { checked?: boolean } })?.attrs?.checked, true);
+    assert.equal(taskItem.parse(done?.content?.[0]).attrs.checked, true);
   }
 });
 

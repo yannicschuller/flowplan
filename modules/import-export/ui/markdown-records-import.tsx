@@ -1,8 +1,9 @@
 "use client";
 // Markdown files (one, several or a ZIP) as records of this database: first
 // a preview of what the frontmatter maps to, then the import.
-import { useEffect, useState } from "react";
-import { serverMessage } from "@/modules/i18n/server-message";
+import { useCallback, useRef, useState } from "react";
+import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
+import { actionMessage, importMessage, importResponse } from "./action-error";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { Modal } from "@/modules/ui/ui/ui";
 
@@ -14,13 +15,15 @@ type Plan = {
   existing: number;
 };
 
-async function send(pageId: string, files: File[], options: Record<string, string>) {
+async function send(pageId: string, files: File[], options: Record<string, string>, signal?: AbortSignal) {
   const body = new FormData();
   for (const file of files) body.append("file", file);
   for (const [key, value] of Object.entries(options)) body.set(key, value);
-  const response = await fetch(`/api/pages/${pageId}/import-markdown`, { method: "POST", body });
-  const result = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(serverMessage(result.error) || "Import failed.");
+  const response = await fetch(`/api/pages/${pageId}/import-markdown`, { method: "POST", body, signal });
+  const result = await importResponse(response);
+  if (options.dryRun) {
+    if (!Number.isInteger(result.records) || !Array.isArray(result.matched) || !Array.isArray(result.missing) || !Array.isArray(result.skipped)) throw new Error();
+  } else if (!Number.isInteger(result.created) || !Number.isInteger(result.updated)) throw new Error();
   return result;
 }
 
@@ -34,40 +37,35 @@ export function MarkdownRecordsImport({
   pageId: string;
   files: File[];
   onClose: () => void;
-  onDone: (created: number, updated: number) => void;
+  onDone: (created: number, updated: number) => void | Promise<void>;
   onError: (message: string) => void;
 }) {
   const t = useT();
   const [plan, setPlan] = useState<Plan | null>(null);
   const [createMissing, setCreateMissing] = useState(true);
   const [updateExisting, setUpdateExisting] = useState(true);
+  const submitting = useRef(false);
   const [busy, setBusy] = useState(false);
-  useEffect(() => {
-    let current = true;
-    send(pageId, files, { dryRun: "1" })
-      .then((result) => current && setPlan(result as Plan))
-      .catch((e) => {
-        if (!current) return;
-        onError((e as Error).message);
-        onClose();
-      });
-    return () => {
-      current = false;
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [pageId, files]);
-  const typeNames: Record<string, string> = {
-    text: t("Text", "Text"),
-    number: t("Zahl", "Number"),
-    date: t("Datum", "Date"),
-    checkbox: t("Kontrollkästchen", "Checkbox"),
-    select: t("Auswahl", "Select||property type"),
-    multiselect: t("Mehrfachauswahl", "Multi-select"),
-    url: "URL",
-    aliases: t("Aliasse", "Aliases"),
-  };
+  const preview = useCallback((signal: AbortSignal): Promise<Plan> => send(pageId, files, { dryRun: "1" }, signal), [pageId, files]);
+  useAbortableTask(preview, {
+    onSuccess: setPlan,
+    onError: (cause) => {
+      onError(importMessage(cause, null));
+      onClose();
+    },
+  });
+  const typeNames = new Map([
+    ["text", t("Text", "Text")],
+    ["number", t("Zahl", "Number")],
+    ["date", t("Datum", "Date")],
+    ["checkbox", t("Kontrollkästchen", "Checkbox")],
+    ["select", t("Auswahl", "Select||property type")],
+    ["multiselect", t("Mehrfachauswahl", "Multi-select")],
+    ["url", "URL"],
+    ["aliases", t("Aliasse", "Aliases")],
+  ]);
   return (
-    <Modal sheet open onClose={onClose} title={t("Markdown importieren", "Import Markdown")}>
+    <Modal sheet open onClose={() => { if (!submitting.current) onClose(); }} title={t("Markdown importieren", "Import Markdown")}>
       {!plan ? (
         <p className="muted">{t("Dateien werden gelesen …", "Reading files …")}</p>
       ) : (
@@ -75,17 +73,26 @@ export function MarkdownRecordsImport({
           className="markdown-import"
           onSubmit={async (e) => {
             e.preventDefault();
+            if (submitting.current) return;
+            submitting.current = true;
             setBusy(true);
+            let result;
             try {
-              const result = await send(pageId, files, {
+              result = await send(pageId, files, {
                 createMissing: createMissing ? "1" : "0",
                 updateExisting: updateExisting ? "1" : "0",
               });
-              onDone(Number(result.created) || 0, Number(result.updated) || 0);
             } catch (error) {
-              onError((error as Error).message);
-            } finally {
+              submitting.current = false;
               setBusy(false);
+              onError(importMessage(error, null));
+              return;
+            }
+            try {
+              await onDone(result.created, result.updated);
+            } catch (error) {
+              onClose();
+              onError(actionMessage(error));
             }
           }}
         >
@@ -112,7 +119,7 @@ export function MarkdownRecordsImport({
               <ul className="markdown-import-missing flex flex-wrap gap-fixed-6 m-[theme(--spacing-fixed-8)_0_theme(--spacing-fixed-12)] p-[0] [list-style:none]">
                 {plan.missing.map((m) => (
                   <li key={m.name}>
-                    {m.name} <small className="muted">{typeNames[m.type] || m.type}</small>
+                    {m.name} <small className="muted">{typeNames.get(m.type) || m.type}</small>
                   </li>
                 ))}
               </ul>
@@ -141,7 +148,7 @@ export function MarkdownRecordsImport({
             )}
           </p>
           <div className="modal-actions">
-            <button type="button" className="button" onClick={onClose}>
+            <button type="button" className="button" onClick={onClose} disabled={busy}>
               {t("Abbrechen", "Cancel")}
             </button>
             <button className="button primary" disabled={busy}>

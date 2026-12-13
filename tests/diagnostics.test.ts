@@ -25,7 +25,9 @@ const { command } = await import("../modules/api/api");
 const { identityFromApiToken } = await import("../modules/auth/api-tokens");
 const { handleMcpMessage, mcpToolNames } = await import("../modules/mcp/mcp");
 const general = await import("../app/api/[...path]/handler");
+import { mcpResult, toolList, toolResult } from "./helpers/mcp-response";
 import type { Probe } from "../modules/admin/diagnostics";
+import { tokenResult } from "./helpers/token-result";
 
 const ADMIN_ONLY = ["node", "database", "databaseVersion", "storage", "mode", "installMethod", "installMethodSource"];
 const probe = (over: Partial<Probe> = {}): Probe => ({
@@ -152,7 +154,7 @@ const memberToken = await person("Mia", []);
 const adminToken = await person("Ada", [adminGroup()]);
 async function get(token: string, path = ["diagnostics"]) {
   const req = new Request(`${APP}/api/${path.join("/")}`, { headers: { cookie: `${cookieName}=${token}` } });
-  const { value } = await inRequestScope(req, () => general.GET(req as never, { params: Promise.resolve({ path }) }));
+  const { value } = await inRequestScope(req, () => general.GET(req, { params: Promise.resolve({ path }) }));
   return value;
 }
 
@@ -169,7 +171,7 @@ test("GET /api/diagnostics: the member view for members, the instance details fo
   assert.equal(a.scope, "admin");
   assert.equal(a.node, process.version);
   // The test database: SQLite, or PostgreSQL in the CI's second run.
-  const postgres = /^postgres/.test(process.env.DATABASE_URL || "");
+  const postgres = (process.env.DATABASE_URL || "").startsWith("postgres");
   assert.equal(a.database, postgres ? "postgres" : "sqlite");
   assert.match(a.text, postgres
     ? /^K-Note 0\.12\.2 \(beta, build 28c0c38, built 2026-11-27T12:10Z, Node\.js v[\d.]+, .+, PostgreSQL( \d+)?, local disk, single instance\)$/
@@ -178,24 +180,22 @@ test("GET /api/diagnostics: the member view for members, the instance details fo
   assert.doesNotMatch(JSON.stringify(a), /example\.test/);
   // Without a session: 401.
   const req = new Request(`${APP}/api/diagnostics`);
-  const { value } = await inRequestScope(req, () => general.GET(req as never, { params: Promise.resolve({ path: ["diagnostics"] }) }));
+  const { value } = await inRequestScope(req, () => general.GET(req, { params: Promise.resolve({ path: ["diagnostics"] }) }));
   assert.equal(value.status, 401);
 });
 
 test("the MCP tool get_diagnostics: read tokens may use it and get the member view", async () => {
   const adminIdentity = (await (await import("../modules/auth/auth")).identityFromToken(adminToken))!;
   assert.equal(adminIdentity.isAdmin, true);
-  const { token } = (await command(adminIdentity, { action: "token.create", name: "MCP read", scope: "read" })) as { token: string };
+  const { token } = tokenResult(await command(adminIdentity, { action: "token.create", name: "MCP read", scope: "read" }));
   const client = (await identityFromApiToken(`Bearer ${token}`))!;
   assert.ok(mcpToolNames(client).includes("get_diagnostics"));
-  const answer = (await handleMcpMessage(client, { jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "get_diagnostics", arguments: {} } })) as unknown as {
-    result: { content: { text: string }[]; isError?: boolean };
-  };
-  assert.notEqual(answer.result.isError, true);
-  const value = JSON.parse(answer.result.content[0].text);
+  const answer = mcpResult(await handleMcpMessage(client, { jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "get_diagnostics", arguments: {} } }), 1, toolResult);
+  assert.notEqual(answer.isError, true);
+  const value = JSON.parse(answer.content[0].text);
   assert.equal(value.scope, "member", "API tokens never carry admin rights");
   assert.equal(value.text, "K-Note 0.12.2 (beta, build 28c0c38, built 2026-11-27T12:10Z)");
   for (const key of ADMIN_ONLY) assert.equal(key in value, false, key);
-  const listed = (await handleMcpMessage(client, { jsonrpc: "2.0", id: 2, method: "tools/list" })) as unknown as { result: { tools: { name: string; annotations?: { readOnlyHint?: boolean } }[] } };
-  assert.equal(listed.result.tools.find((t) => t.name === "get_diagnostics")?.annotations?.readOnlyHint, true);
+  const listed = mcpResult(await handleMcpMessage(client, { jsonrpc: "2.0", id: 2, method: "tools/list" }), 2, toolList);
+  assert.equal(listed.tools.find((t) => t.name === "get_diagnostics")?.annotations?.readOnlyHint, true);
 });

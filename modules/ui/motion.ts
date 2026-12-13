@@ -20,7 +20,7 @@ type MediaWindow = {
   matchMedia?: (query: string) => { matches: boolean };
   document?: { documentElement?: { dataset?: Record<string, string | undefined> } };
 };
-const currentWindow = () => (typeof window === "undefined" ? undefined : (window as MediaWindow));
+const currentWindow = (): MediaWindow | undefined => (typeof window === "undefined" ? undefined : window);
 
 /** How much may move (#260): the person's "Animationen" (data-motion on
  *  <html>, modules/ui/motion-pref-client.ts), turned off by the system's "reduce
@@ -172,8 +172,8 @@ export function glide(
   for (const running of el.getAnimations()) if (running.id === "fp-glide") running.cancel();
   const animation = el.animate(
     [
-      { transform: `translate(${x}px, ${y}px)`, ...(options.fade ? { opacity: 0.4 } : {}) },
-      { transform: "none", ...(options.fade ? { opacity: 1 } : {}) },
+      { transform: `translate(${x}px, ${y}px)`, ...(!!options.fade && { opacity: 0.4 }) },
+      { transform: "none", ...(!!options.fade && { opacity: 1 }) },
     ],
     { duration: options.duration ?? DURATION.slow, easing: options.easing ?? EASE_OUT },
   );
@@ -374,7 +374,7 @@ export function followCarets(root: HTMLElement, memory: Map<string, Point>) {
       { duration: 140, easing: EASE_OUT },
     );
   }
-  for (const id of [...memory.keys()]) if (!seen.has(id)) memory.delete(id);
+  for (const id of memory.keys()) if (!seen.has(id)) memory.delete(id);
 }
 
 // ---- ticking off a task ----
@@ -387,7 +387,7 @@ export function followCarets(root: HTMLElement, memory: Map<string, Point>) {
  * whole page; without motion nothing happens beyond the plain change.
  */
 export function installTaskFeedback() {
-  const doc = typeof document === "undefined" ? null : (document as Document & { fpTaskFeedback?: boolean });
+  const doc: (Document & { fpTaskFeedback?: boolean }) | null = typeof document === "undefined" ? null : document;
   if (!doc || doc.fpTaskFeedback) return;
   doc.fpTaskFeedback = true;
   doc.addEventListener(

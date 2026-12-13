@@ -14,7 +14,7 @@ import { requireRow } from "@/modules/record-access/require-row";
 import { RECORD_CONTEXT_PARTS, type RecordContext, type RecordContextPart } from "@/modules/databases/record-context";
 
 export async function recordContext(user: Identity, pageId: string, rowId: string): Promise<RecordContext> {
-  const parts: Record<RecordContextPart, () => Promise<unknown>> = {
+  const parts = {
     backlinks: async () => await recordBacklinks(user, pageId, rowId),
     unlinked: async () => {
       const page = await requirePage(user, pageId);
@@ -26,7 +26,7 @@ export async function recordContext(user: Identity, pageId: string, rowId: strin
     issue: async () => await issueLinkOf(user, pageId, rowId),
     ticketThread: async () => await teamThread(user, pageId, rowId),
     whiteboards: async () => ({ boards: await boardBacklinks(user, pageId, rowId) }),
-  };
+  } satisfies Record<RecordContextPart, () => Promise<RecordContext[RecordContextPart]>>;
   const out: RecordContext = { failed: [] };
   // One after the other: on SQLite they would not run side by side anyway.
   for (const name of RECORD_CONTEXT_PARTS)

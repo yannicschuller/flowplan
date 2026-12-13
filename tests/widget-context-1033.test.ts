@@ -4,11 +4,14 @@
 // most three tags, and the list still fits the widget's byte limit.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { z } from "zod";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { randomUUID } from "node:crypto";
-import type { Field, Identity } from "../modules/shared/types";
+import type { Field, Identity, Row } from "../modules/shared/types";
+import type { widgetConfigs } from "../modules/mobile/mobile-widget-schema";
+import { createdResult } from "./helpers/created-result";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-widget-context-"));
 const { id, one, run } = await import("../modules/platform/db");
@@ -25,33 +28,32 @@ const TODAY = "2026-12-10";
 const person = async (name: string) => {
   const uid = id();
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${name}@example.test`);
-  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" } as Identity;
+  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" } satisfies Identity;
 };
 const anna = await person("Anna");
 const ben = await person("Ben");
 const wid = await createWorkspace(anna.id, "Team");
 await run("INSERT INTO members VALUES(?,?,?)", wid, ben.id, "editor");
 const space = (await bootstrap(anna, wid)).spaces[0].id;
-type Result = { id: string } & Record<string, unknown>;
-const act = async (input: Record<string, unknown>, as = anna) => (await command(as, input)) as Result;
+const act = async <Input extends { action: string }>(input: Input, as = anna) => await command(as, input);
 const mention = (user: Identity) => `<span data-mention="${user.id}" class="mention">@${user.name}</span>`;
 const docTask = (text: string) => `<li data-type="taskItem" data-checked="false" data-due="${TODAY}"><p>${text}</p></li>`;
 
 async function makeDatabase(title: string, extra: Field[], spaceId = space) {
-  const pageId = (await act({ action: "page.create", workspaceId: wid, spaceId, kind: "database", title })).id;
+  const pageId = createdResult(await act({ action: "page.create", workspaceId: wid, spaceId, kind: "database", title })).id;
   const current = await database(pageId);
   await act({ action: "database.update", pageId, version: current.version, fields: [...current.fields, ...extra], views: current.views });
   return pageId;
 }
-const addRow = async (pageId: string, cells: Record<string, unknown>) => (await act({ action: "row.create", pageId, cells })).id;
+const addRow = async (pageId: string, cells: Row["cells"]) => createdResult(await act({ action: "row.create", pageId, cells })).id;
 const tagField: Field = { id: "labels", name: "Schlagwörter", type: "multiselect", tagOptions: true, options: [] };
 
 // "Projekte" with tags; "Aufgaben" related to it, with tags too.
 const projects = await makeDatabase("Projekte", [tagField]);
 const relaunch = await addRow(projects, { title: "Website-Relaunch", labels: ["Kunde"] });
 const secretProject = await addRow(projects, { title: "Übernahme" });
-const tasks = await makeDatabase("Aufgaben", [{ id: "project", name: "Projekt", type: "relation", relationPage: projects } as Field, tagField]);
-const texts = await addRow(tasks, { title: "Texte schreiben", assignee: ben.id, date: TODAY, project: [relaunch], labels: ["Marketing", "Web", "Dringend", "Später"] });
+const tasks = await makeDatabase("Aufgaben", [{ id: "project", name: "Projekt", type: "relation", relationPage: projects }, tagField]);
+await addRow(tasks, { title: "Texte schreiben", assignee: ben.id, date: TODAY, project: [relaunch], labels: ["Marketing", "Web", "Dringend", "Später"] });
 const talks = await addRow(tasks, { title: "Gespräche führen", assignee: ben.id, date: TODAY, project: [secretProject] });
 await run("UPDATE rows SET access='private', created_by=? WHERE id=?", anna.id, secretProject);
 
@@ -59,15 +61,22 @@ await run("UPDATE rows SET access='private', created_by=? WHERE id=?", anna.id, 
 const html = `<ul data-type="taskList">${docTask(`Bilder aussuchen ${mention(ben)}`)}</ul>`;
 await run("INSERT INTO row_documents(row_id,state,html,generation) VALUES(?,?,?,?)", relaunch, Buffer.from(htmlState(html)), html, id());
 await indexRowTasks(anna, await requirePage(anna, projects), relaunch);
-const notes = (await act({ action: "page.import", workspaceId: wid, spaceId: space, title: "Notizen", content: `<ul data-type="taskList">${docTask(`Notiz ${mention(ben)}`)}</ul>`, format: "html" })).id;
+const notes = createdResult(await act({ action: "page.import", workspaceId: wid, spaceId: space, title: "Notizen", content: `<ul data-type="taskList">${docTask(`Notiz ${mention(ben)}`)}</ul>`, format: "html" })).id;
 await act({ action: "page.properties", pageId: notes, addTags: ["Privat", "Ideen"] });
 
-type Item = { text: string; page: string; context?: { title: string; database: string }; tags?: string[] };
-const myWidget = async (user: Identity, config: Record<string, unknown> = {}) => {
+const taskList = z.object({ items: z.array(z.object({
+  text: z.string(), page: z.string(), context: z.object({ title: z.string(), database: z.string() }).optional(), tags: z.array(z.string()).optional(),
+})) });
+type Item = z.input<typeof taskList>["items"][number];
+function checkData<T, S extends z.ZodType>(value: T, schema: S): asserts value is T & z.input<S> {
+  schema.parse(value);
+}
+const myWidget = async (user: Identity, config: z.input<typeof widgetConfigs.tasks> = {}) => {
   const answer = await withContentLocale("en", async () => await W.widgetsData(user, { today: TODAY, zone: "UTC", widgets: [{ kind: "tasks", config: { max: 10, ...config } }] }));
-  const [result] = answer.widgets as { ok: boolean; error?: string; data?: { items: Item[] } }[];
+  const [result] = answer.widgets;
   assert.equal(result.ok, true, result.error);
-  return result.data!.items;
+  checkData(result.data, taskList);
+  return result.data.items;
 };
 const find = (items: Item[], text: RegExp) => items.find((i) => text.test(i.text))!;
 
@@ -100,9 +109,15 @@ test("a related record the person may not open gives no context", async () => {
   assert.deepEqual(forAnna.context, { title: "Übernahme", database: "Projekte" });
 });
 
+function storedFields(text: string) {
+  const fields: unknown = JSON.parse(text);
+  checkData(fields, z.array(z.object({ id: z.string() })));
+  return fields;
+}
+
 test("a hidden title or relation or tag property gives nothing of it", async () => {
   const stored = await one<{ fields: string }>("SELECT fields FROM databases WHERE page_id=?", projects);
-  const fields = JSON.parse(stored!.fields) as Field[];
+  const fields = storedFields(stored!.fields);
   await run(
     "UPDATE databases SET fields=? WHERE page_id=?",
     JSON.stringify([{ ...fields[0], type: "formula", formula: 'prop("Geheim")' }, ...fields.slice(1), { id: "secret", name: "Geheim", type: "text", access: { read: "owners" } }]),
@@ -116,7 +131,7 @@ test("a hidden title or relation or tag property gives nothing of it", async () 
     await run("UPDATE databases SET fields=? WHERE page_id=?", stored!.fields, projects);
   }
   const own = await one<{ fields: string }>("SELECT fields FROM databases WHERE page_id=?", tasks);
-  const hidden = (JSON.parse(own!.fields) as Field[]).map((f) => (f.id === "project" || f.id === "labels" ? { ...f, access: { read: "owners" } } : f));
+  const hidden = storedFields(own!.fields).map((f) => (f.id === "project" || f.id === "labels" ? { ...f, access: { read: "owners" } } : f));
   await run("UPDATE databases SET fields=? WHERE page_id=?", JSON.stringify(hidden), tasks);
   try {
     const item = find(await myWidget(ben), /^Texte schreiben/);
@@ -128,13 +143,13 @@ test("a hidden title or relation or tag property gives nothing of it", async () 
 });
 
 test("nothing from end-to-end encrypted spaces", async () => {
-  const vault = (await act({ action: "space.create", workspaceId: wid, name: "Tresor" })).id;
+  const vault = createdResult(await act({ action: "space.create", workspaceId: wid, name: "Tresor" })).id;
   const secrets = await makeDatabase("Geheimprojekte", [tagField], vault);
   const hidden = await addRow(secrets, { title: "Geheimsache", labels: ["Vertraulich"] });
   const linked = await addRow(tasks, { title: "Verknüpft", assignee: ben.id, date: TODAY, project: [] });
   // A relation into the encrypted space (as an older database might hold).
   const own = await one<{ fields: string }>("SELECT fields FROM databases WHERE page_id=?", tasks);
-  const fields = [...(JSON.parse(own!.fields) as Field[]), { id: "vault", name: "Geheim", type: "relation", relationPage: secrets } as Field];
+  const fields = [...storedFields(own!.fields), { id: "vault", name: "Geheim", type: "relation", relationPage: secrets } satisfies Field];
   await run("UPDATE databases SET fields=? WHERE page_id=?", JSON.stringify(fields), tasks);
   const cells = JSON.parse((await one<{ cells: string }>("SELECT cells FROM rows WHERE id=?", linked))!.cells);
   await run("UPDATE rows SET cells=? WHERE id=?", JSON.stringify({ ...cells, vault: [hidden] }), linked);

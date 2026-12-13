@@ -7,8 +7,9 @@
 // `thisRecord`, after the record has been checked like any other read).
 // Without a record – a linked view on a normal page, or a relation to
 // another database – the token stays as it is and matches no record id.
+import { isCellText } from "./empty-value";
 import { effectiveFilterGroup, transformFilterGroup } from "./database-filters";
-import type { Field, Filter, FilterGroup, FilterNode, View } from "@/modules/shared/types";
+import type { Field, Filter, FilterGroup, FilterNode, Row, View } from "@/modules/shared/types";
 
 export const THIS_RECORD = "@this-record";
 
@@ -63,9 +64,8 @@ export function resolveThisRecordGroup(
       ? {
           ...f,
           value: f.value === THIS_RECORD ? context.row : f.value,
-          ...(f.values
-            ? { values: f.values.map((v) => (v === THIS_RECORD ? context.row : v)) }
-            : {}),
+          ...(!!f.values &&
+              { values: f.values.map((v) => (v === THIS_RECORD ? context.row : v)) }),
         }
       : f,
   );
@@ -111,20 +111,20 @@ export function thisRecordCells(
   view: Pick<View, "filters" | "filterGroup">,
   fields: Field[],
   context: ThisRecord | null | undefined,
-  cells: Record<string, unknown> = {},
+  cells: Row["cells"] = {},
   readOnly: Iterable<string> = [],
-): Record<string, unknown> {
-  if (!context) return {};
+) {
+  const out: Record<string, string[]> = {};
+  if (!context) return out;
   const locked = new Set(readOnly);
   const byId = new Map(fields.map((f) => [f.id, f]));
-  const out: Record<string, unknown> = {};
   for (const f of conditions(effectiveFilterGroup(view))) {
     if (!POSITIVE.has(f.op) || !usesToken(f) || locked.has(f.field)) continue;
     if (!offersThisRecord(byId.get(f.field), context)) continue;
     const before = out[f.field] ?? cells[f.field];
     const list = Array.isArray(before)
-      ? before.filter((v): v is string => typeof v === "string")
-      : typeof before === "string" && before
+      ? before.filter(isCellText)
+      : isCellText(before) && before
         ? [before]
         : [];
     out[f.field] = list.includes(context.row) ? list : [...list, context.row];

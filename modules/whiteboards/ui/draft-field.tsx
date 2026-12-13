@@ -52,7 +52,7 @@ type Common = {
 type InputProps = Common & Omit<InputHTMLAttributes<HTMLInputElement>, "value" | "defaultValue" | "onChange">;
 type AreaProps = Common & Omit<TextareaHTMLAttributes<HTMLTextAreaElement>, "value" | "defaultValue" | "onChange">;
 
-function useField({ value, onValue, validate }: Common, onFocus?: (e: never) => void, onBlur?: (e: never) => void) {
+function useField<T extends HTMLInputElement | HTMLTextAreaElement>({ value, onValue, validate }: Common, onFocus?: (e: React.FocusEvent<T>) => void, onBlur?: (e: React.FocusEvent<T>) => void) {
   const id = useId();
   const state = useDraft(value, { keepOnBlur: (draft) => !!validate?.(draft) });
   const error = validate ? validate(state.draft) : null;
@@ -68,11 +68,11 @@ function useField({ value, onValue, validate }: Common, onFocus?: (e: never) => 
         state.setDraft(e.target.value);
         if (!validate?.(e.target.value)) onValue(e.target.value);
       },
-      onFocus: (e: never) => {
+      onFocus: (e: React.FocusEvent<T>) => {
         state.bind.onFocus();
         onFocus?.(e);
       },
-      onBlur: (e: never) => {
+      onBlur: (e: React.FocusEvent<T>) => {
         state.bind.onBlur();
         onBlur?.(e);
       },
@@ -88,7 +88,7 @@ const ErrorText = ({ id, text }: { id: string; text: string | null }) =>
   ) : null;
 
 export function DraftInput({ value, onValue, validate, hint, onFocus, onBlur, ...rest }: InputProps) {
-  const field = useField({ value, onValue, validate }, onFocus as never, onBlur as never);
+  const field = useField({ value, onValue, validate }, onFocus, onBlur);
   return (
     <>
       <input {...rest} {...field.props} />
@@ -98,7 +98,7 @@ export function DraftInput({ value, onValue, validate, hint, onFocus, onBlur, ..
   );
 }
 export function DraftTextarea({ value, onValue, validate, hint, onFocus, onBlur, ...rest }: AreaProps) {
-  const field = useField({ value, onValue, validate }, onFocus as never, onBlur as never);
+  const field = useField({ value, onValue, validate }, onFocus, onBlur);
   return (
     <>
       <textarea {...rest} {...field.props} />

@@ -19,7 +19,7 @@ export type DocumentBlock = {
   node: Node;
   label: string;
 };
-const names: Record<string, string> = {
+const names = {
   paragraph: tr("Absatz", "Paragraph"),
   heading: tr("Überschrift", "Heading"),
   bulletList: tr("Aufzählung", "Bulleted list"),
@@ -50,6 +50,9 @@ const names: Record<string, string> = {
   pageBreak: tr("Seitenumbruch", "Page break"),
   meeting: tr("Besprechung", "Meeting"),
 };
+function blockName(labels: Readonly<Record<string, string>>, name: string): string | undefined {
+  return labels[name];
+}
 // Containers without a handle of their own: a column belongs to its
 // layout, the parts of a meeting (#252) to the meeting – their blocks keep
 // their handles.
@@ -58,7 +61,7 @@ const WITHOUT_HANDLE = ["column", "tab", "meetingSummary", "meetingAgenda", "mee
 // menu (#253): a list item by its list, as the list is what one turns into.
 export function blockTypeName(node: Node, parent?: Node | null) {
   const name = ["listItem", "taskItem"].includes(node.type.name) && parent ? parent.type.name : node.type.name;
-  return names[name] || names[node.type.name] || name;
+  return blockName(names, name) || blockName(names, node.type.name) || name;
 }
 export function documentBlocks(doc: Node): DocumentBlock[] {
   const blocks: DocumentBlock[] = [];
@@ -103,7 +106,7 @@ export function documentBlocks(doc: Node): DocumentBlock[] {
           parentPos,
           index,
           node,
-          label: `${names[node.type.name] || node.type.name}${text ? " · " + text : ""}`,
+          label: `${blockName(names, node.type.name) || node.type.name}${text ? " · " + text : ""}`,
         });
       }
       if (!node.isAtom && node.type.name !== "table")
@@ -124,10 +127,9 @@ export function selectedDocumentBlock(state: EditorState) {
 export function blockRange(doc: Node, positions: number[]) {
   const blocks = documentBlocks(doc),
     unique = [...new Set(positions)].sort((a, b) => a - b);
-  const selected = unique.map((pos) => blocks.find((b) => b.pos === pos));
-  if (!selected.length || selected.some((b) => !b))
+  const found = unique.map((pos) => blocks.find((b) => b.pos === pos));
+  if (!found.length || !found.every((b) => b !== undefined))
     throw new Error("Bitte gültige Blöcke auswählen.");
-  const found = selected as DocumentBlock[];
   if (
     found.some(
       (b, i) =>
@@ -200,7 +202,7 @@ export function changeBlocks(
   if (action === "delete")
     return finish(state.tr.deleteRange(range.from, range.to), range.from);
   if (
-    typeof target !== "number" ||
+    target === undefined || !(Number.isFinite(target) || Number.isNaN(target)) ||
     target < 0 ||
     target > state.doc.content.size
   )
@@ -335,7 +337,7 @@ function fitInto(
       return undefined;
     }
     const unwrapped = Fragment.fromArray(
-      nodes.flatMap((n) => (LIST_ITEMS.includes(n.type.name) ? (n.content.content as Node[]) : [n])),
+      nodes.flatMap((n) => (LIST_ITEMS.includes(n.type.name) ? n.content.content : [n])),
     );
     if (unwrapped.size && fits(unwrapped)) return { content: unwrapped };
   } catch {}

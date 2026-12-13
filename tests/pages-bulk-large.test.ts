@@ -15,6 +15,7 @@ const { command, bootstrap } = await import("../modules/api/api");
 const { englishMessage, localizedMessage } = await import("../modules/i18n/i18n-errors");
 const { PAGES_BULK_MAX, ROWS_BULK_MAX, FILES_BULK_MAX } = await import("../modules/shared/bulk-limits");
 import type { Identity } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 
 const uid = id();
 await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, "owner", "owner@example.test");
@@ -22,7 +23,7 @@ const owner: Identity = { id: uid, name: "owner", email: "owner@example.test", d
 const wid = await createWorkspace(owner.id, "Large selection", true);
 const space = (await bootstrap(owner, wid)).spaces[0].id;
 const create = async (title: string, parentId?: string) =>
-  ((await command(owner, { action: "page.create", workspaceId: wid, spaceId: space, title, parentId })) as { id: string }).id;
+  createdResult(await command(owner, { action: "page.create", workspaceId: wid, spaceId: space, title, parentId })).id;
 const bulk = async (operation: string, pageIds: string[], extra: Record<string, unknown> = {}) =>
   (await command(owner, { action: "pages.bulk", workspaceId: wid, operation, pageIds, ...extra })) as { count: number; created: string[] };
 // Generous against a slow CI machine: before #675 moving 1000 pages took
@@ -30,7 +31,7 @@ const bulk = async (operation: string, pageIds: string[], extra: Record<string, 
 // PostgreSQL pays a round trip per statement (the CI's shared runner took
 // about 13 s to move them), so it gets more room – still far below the
 // quadratic times before the fix.
-const GUARD_MS = /^postgres/.test(process.env.DATABASE_URL || "") ? 40_000 : 10_000;
+const GUARD_MS = (process.env.DATABASE_URL || "").startsWith("postgres") ? 40_000 : 10_000;
 const timed = async <T>(label: string, f: () => Promise<T>): Promise<T> => {
   const started = performance.now();
   const value = await f();
@@ -107,8 +108,8 @@ test("more pages than the limit: a specific message, nothing changed", async () 
 });
 
 test("records and files: the limit of their bulk actions is named too", async () => {
-  const database = ((await command(owner, { action: "page.create", workspaceId: wid, spaceId: space, title: "DB", kind: "database", databaseKind: "empty" })) as { id: string }).id;
-  const other = ((await command(owner, { action: "page.create", workspaceId: wid, spaceId: space, title: "DB 2", kind: "database", databaseKind: "empty" })) as { id: string }).id;
+  const database = createdResult(await command(owner, { action: "page.create", workspaceId: wid, spaceId: space, title: "DB", kind: "database", databaseKind: "empty" })).id;
+  const other = createdResult(await command(owner, { action: "page.create", workspaceId: wid, spaceId: space, title: "DB 2", kind: "database", databaseKind: "empty" })).id;
   const rows = Array.from({ length: ROWS_BULK_MAX + 1 }, () => ({ id: randomUUID(), version: 1 }));
   await assert.rejects(async () => await command(owner, { action: "rows.bulk", pageId: database, operation: "delete", rows }), /^Error: Höchstens 500 Einträge auf einmal\.$/);
   await assert.rejects(

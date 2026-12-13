@@ -18,6 +18,8 @@ const { relatedPages, similarTitles, titleSimilarity, normalizeTitle } = await i
 const { processEmbeddings } = await import("../modules/ai/semantic");
 const { startOllamaMock } = await import("./helpers/ai-mock");
 import type { Identity } from "../modules/shared/types";
+import type { AiInstanceSettings } from "../modules/ai/settings";
+import { createdResult } from "./helpers/created-result";
 
 async function person(name: string): Promise<Identity> {
   const uid = id();
@@ -52,7 +54,7 @@ const trashed = await createPage(wid, space, admin.id, "Projektplan Alpha alt");
 await html(trashed, `<p>Alt: ${link(open)}.</p>`);
 await run("UPDATE pages SET deleted_at=? WHERE id=?", nowText(), trashed);
 const db = await createPage(wid, space, admin.id, "Aufgaben", "database");
-const row = async (title: string, tags: string[]) => ((await command(admin, { action: "row.create", pageId: db, cells: { title, tags } })) as { id: string }).id;
+const row = async (title: string, tags: string[]) => createdResult(await command(admin, { action: "row.create", pageId: db, cells: { title, tags } })).id;
 const r1 = await row("Logo entwerfen", ["Design", "Produkt"]);
 const r2 = await row("Farben wählen", ["Design"]);
 const r3 = await row("Server aufsetzen", ["Entwicklung"]);
@@ -60,7 +62,7 @@ const r4 = await row("Logo entwerfen", []);
 
 const mock = await startOllamaMock();
 after(() => mock.close());
-const setAi = async (settings: Record<string, unknown>) => await command(admin, { action: "admin.ai", settings });
+const setAi = async (settings: Partial<AiInstanceSettings>) => await command(admin, { action: "admin.ai", settings });
 
 test("without AI: links, shared links and titles – only what the person may read", async () => {
   const { items, semantic } = await relatedPages(ben, open);
@@ -164,7 +166,7 @@ test("records: a multi-select property hidden by a read rule never makes records
     ],
     views: d.views,
   });
-  const add = async (title: string, verdict: string[]) => ((await command(admin, { action: "row.create", pageId: hiddenDb, cells: { title, verdict } })) as { id: string }).id;
+  const add = async (title: string, verdict: string[]) => createdResult(await command(admin, { action: "row.create", pageId: hiddenDb, cells: { title, verdict } })).id;
   const a = await add("Quokka", ["Absage"]);
   const b = await add("Narwal", ["Absage"]);
   const tagged = (items: { rowId?: string; reasons: string[] }[]) => items.some((i) => i.rowId === b && i.reasons.includes("tags"));
@@ -173,7 +175,7 @@ test("records: a multi-select property hidden by a read rule never makes records
 });
 
 test("records: their own sub-pages are structure, not related pages", async () => {
-  const sub = ((await command(admin, { action: "page.create", workspaceId: wid, spaceId: space, parentId: db, parentRowId: r1, title: "Logo entwerfen Skizzen" })) as { id: string }).id;
+  const sub = createdResult(await command(admin, { action: "page.create", workspaceId: wid, spaceId: space, parentId: db, parentRowId: r1, title: "Logo entwerfen Skizzen" })).id;
   const loose = await createPage(wid, space, admin.id, "Logo entwerfen Ideen");
   const pages = (await relatedPages(ben, db, r1)).items.filter((i) => !i.rowId).map((i) => i.pageId);
   assert.ok(!pages.includes(sub), "not a sub-page of the record itself");

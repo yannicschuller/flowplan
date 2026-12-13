@@ -3,6 +3,7 @@
 // writes them.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { z } from "zod";
 import { existsSync, mkdtempSync, readdirSync, rmSync, truncateSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -24,6 +25,7 @@ const { parseLinkedAttributes } = await import("../modules/databases/linked-view
 const { whiteboardItems } = await import("../modules/whiteboards/whiteboard");
 const { portableMeta } = await import("../modules/documents/page-properties-server");
 const { affineFileV1, affineFileV2, list, note, page, para, sqlite, text, uid, PNG, PDF } = await import("./helpers/affine-fixture");
+import type { ABlock, DeltaOp } from "../modules/import-export/importers/affine-read";
 import type { BlockSpec, Workspace } from "./helpers/affine-fixture";
 const { readAffineFile } = await import("../modules/import-export/importers/affine-read");
 const { importZip } = await import("../modules/import-export/zip-import");
@@ -32,10 +34,10 @@ const { enterContentLocale } = await import("../modules/platform/content-locale"
 // German texts expected: content outside of a request in German, not in the default language.
 enterContentLocale("de");
 
-async function account(name: string) {
+async function account(name: string): Promise<Identity> {
   const uid = id();
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${name}@example.test`);
-  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" } as Identity;
+  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" };
 }
 const owner = await account("affine-owner");
 const wid = await createWorkspace(owner.id, "AFFiNE-Import");
@@ -203,7 +205,8 @@ test("workspace file: folders, links, tags, collections, database, files, whiteb
   const attrs = parseLinkedAttributes({ id: embedded![1], source: embedded![2], version: "1", views: embedded![3].replaceAll("&quot;", '"') });
   assert.equal(attrs.views[0].type, "table");
   const { fields, views } = (await one<{ fields: string; views: string }>("SELECT fields,views FROM databases WHERE page_id=?", db.id))!;
-  const byName = Object.fromEntries((JSON.parse(fields) as { id: string; name: string; type: string; format?: string }[]).map((f) => [f.name, f]));
+  const fieldList = z.array(z.object({ id: z.string(), name: z.string(), type: z.string(), format: z.string().optional() })).parse(JSON.parse(fields));
+  const byName = Object.fromEntries(fieldList.map((f) => [f.name, f]));
   assert.equal(byName.Aufgabe.id, "title");
   assert.equal(byName.Stunden.type, "number");
   assert.equal(byName.Status.type, "select");
@@ -213,17 +216,22 @@ test("workspace file: folders, links, tags, collections, database, files, whiteb
   assert.equal(byName.Link.type, "url");
   assert.equal(byName.Fortschritt.format, "percent");
   assert.equal(byName.Bild, undefined, "image columns are left out");
-  assert.deepEqual((JSON.parse(views) as { type: string }[]).map((v) => v.type), ["table", "board"]);
+  const viewList = z.array(z.object({
+    type: z.string(),
+    fieldOrder: z.array(z.string()).optional(),
+    hiddenFields: z.array(z.string()).optional(),
+    columnWidths: z.unknown().optional(),
+  })).parse(JSON.parse(views));
+  assert.deepEqual(viewList.map((v) => v.type), ["table", "board"]);
   // The columns in AFFiNE's order, not the order of creation (#82): the
   // view's, then the others in the database's order; hidden ones and
   // widths kept (within Flowplan's 80–800 px).
-  const viewList = JSON.parse(views) as { fieldOrder?: string[]; hiddenFields?: string[]; columnWidths?: Record<string, number> }[];
-  const named = (ids: string[] = []) => ids.map((fid) => (JSON.parse(fields) as { id: string; name: string }[]).find((f) => f.id === fid)!.name);
+  const named = (ids: string[] = []) => ids.map((fid) => fieldList.find((f) => f.id === fid)!.name);
   assert.deepEqual(named(viewList[0].fieldOrder), ["Status", "Aufgabe", "Stunden", "Notiz", "Labels", "Fällig", "Fertig", "Link", "Fortschritt"]);
   assert.deepEqual(named(viewList[0].hiddenFields), ["Stunden"]);
   assert.deepEqual(viewList[0].columnWidths, { [byName.Status.id]: 240, title: 320, [byName.Stunden.id]: 100, [byName.Notiz.id]: 800 });
   assert.deepEqual(
-    (JSON.parse(fields) as { name: string }[]).map((f) => f.name),
+    fieldList.map((f) => f.name),
     ["Aufgabe", "Status", "Stunden", "Notiz", "Labels", "Fällig", "Fertig", "Link", "Fortschritt"],
     "the title first, the others in the view's order",
   );
@@ -257,11 +265,11 @@ test("workspace file: folders, links, tags, collections, database, files, whiteb
   const items = whiteboardItems(doc);
   const types = items.map((i) => i.type);
   assert.ok(items.some((i) => i.type === "card" && i.pageId === sketch.id), "a card links back to the document");
-  for (const type of ["frame", "shape", "connector", "text", "pen", "image", "sticky"]) assert.ok(types.includes(type as never), type);
-  assert.ok(items.some((i) => i.type === "shape" && i.text === "Start <b>" && i.shape === "rounded"));
+  for (const type of ["frame", "shape", "connector", "text", "pen", "image", "sticky"] as const) assert.ok(types.includes(type), type);
+  assert.ok(items.some((i) => i.type === "shape" && i.text === "Start <b>" && i["shape"] === "rounded"));
   const bound = items.find((i) => i.type === "connector" && i.text === "weiter")!;
-  const shapeIds = new Set(items.filter((i) => i.type === "shape").map((i) => i.id));
-  assert.ok(bound.from?.id && shapeIds.has(bound.from.id) && bound.to?.id && shapeIds.has(bound.to.id), "connectors stay attached");
+  const connectorTargetIds = new Set(items.filter((i) => i.type === "shape").map((i) => i.id));
+  assert.ok(bound.from?.id && connectorTargetIds.has(bound.from.id) && bound.to?.id && connectorTargetIds.has(bound.to.id), "connectors stay attached");
   assert.equal(bound.route, "elbow");
   assert.ok(items.some((i) => i.type === "sticky" && i.text === "Nur auf dem Whiteboard"));
   assert.ok(items.filter((i) => i.groups?.length).length >= 2, "groups are kept");
@@ -316,7 +324,9 @@ test("documents are their snapshot plus later updates; version 1 files and sub-d
   const t = new Y.Text();
   added.set("prop:text", t);
   t.insert(0, "Später ergänzt");
-  (noteBlock.get("sys:children") as Y.Array<string>).push(["late"]);
+  const children = noteBlock.get("sys:children");
+  assert.ok(children instanceof Y.Array);
+  children.push(["late"]);
   const update = Y.encodeStateAsUpdate(notesDoc, before);
   // The snapshot is the state before the edit.
   entry.doc = snapshotDoc;
@@ -374,7 +384,8 @@ test("snapshot ZIP: documents, links, tags from info.json and assets", async () 
   assert.equal(result.wrapper, undefined);
   assert.deepEqual(new Set(result.rootIds), new Set([eins.id, zwei.id]));
   assert.match(await html(zwei.id), /<img src="\/api\/files\//);
-  assert.equal(({} as Record<string, unknown>).polluted, undefined);
+  const probe = {};
+  assert.equal("polluted" in probe ? probe.polluted : undefined, undefined);
 });
 
 test("hostile files: not a workspace, views instead of tables, broken and oversized documents", async () => {
@@ -670,7 +681,7 @@ test("snapshot ZIP: attachments as blocks, nested assets, tag colours; what only
   const preview = await importFromSource(owner, wid, space, { name: "alt.zip", bytes: old }, { dryRun: true });
   assert.equal(preview.files, 2, "a blob id with a slash is found in its sub-folder");
   assert.equal(preview.tags, 1);
-  assert.ok(preview.warnings.some((w) => /^Ordner, Sammlungen, Journale, Eigenschaften und Symbole von Dokumenten enthält nur die Arbeitsbereichsdatei/.test(w)));
+  assert.ok(preview.warnings.some((w) => w.startsWith("Ordner, Sammlungen, Journale, Eigenschaften und Symbole von Dokumenten enthält nur die Arbeitsbereichsdatei")));
   await importFromSource(owner, wid, space, { name: "alt.zip", bytes: old });
   const doc = await pageByTitle("Alter Snapshot");
   assert.match(await html(doc.id), /<img src="\/api\/files\//);
@@ -682,7 +693,7 @@ test("snapshot ZIP: attachments as blocks, nested assets, tag colours; what only
   // the preview says where they are.
   const current = await writeZip(new Map([["Neu-newDoc1.snapshot.json", Buffer.from(JSON.stringify(snapshotDoc("newDoc1", "Neuer Snapshot", [])))]]));
   const tree = await parseImport("neu.zip", current);
-  const warning = tree.warnings.find((w) => /^Tags, Ordner/.test(w))!;
+  const warning = tree.warnings.find((w) => w.startsWith("Tags, Ordner"))!;
   assert.ok(warning);
   assert.match(englishMessage(warning), /^Only the workspace file \(\.affine\) contains tags, folders, collections, journals, properties and icons of documents/);
 });
@@ -727,7 +738,7 @@ test("more than 500 documents; the limit is the instance's and named (#82)", asy
     assert.equal(sample.tooMany, true);
     assert.ok(sample.pages < 12, "fewer documents than the limit, but more pages");
     // The Markdown/Notion import shares the limit.
-    const md = await writeZip(new Map(Array.from({ length: 13 }, (_, i) => [`Seite ${i}.md`, Buffer.from(`# Seite ${i}`)] as [string, Buffer])));
+    const md = await writeZip(new Map(Array.from({ length: 13 }, (_, i): [string, Buffer] => [`Seite ${i}.md`, Buffer.from(`# Seite ${i}`)])));
     await assert.rejects(importZip(owner, wid, space, md), /13 Seiten; erlaubt sind höchstens 12 je Import \(FLOWPLAN_IMPORT_MAX_DOCS\)/);
   } finally {
     delete process.env.FLOWPLAN_IMPORT_MAX_DOCS;
@@ -863,7 +874,7 @@ function rowDocsWorkspace(): Workspace {
 
 test("documents made from database rows become the record's content (#82)", async () => {
   const { AText } = await import("../modules/import-export/importers/affine-read");
-  const row = (delta: { insert: string; attributes?: Record<string, unknown> }[], children: { id: string; flavour: string; props: Record<string, unknown>; children: [] }[] = []) =>
+  const row = (delta: DeltaOp[], children: ABlock[] = []) =>
     rowDocRef({ id: "r", flavour: "affine:paragraph", props: { text: new AText(delta) }, children });
   const r = (pageId: string) => ({ insert: " ", attributes: { reference: { type: "LinkedPage", pageId } } });
   assert.equal(row([{ insert: "Nur Text" }]), null);
@@ -883,7 +894,7 @@ test("documents made from database rows become the record's content (#82)", asyn
   assert.ok(!tree.pages.find((p) => p.key === "doc:rdHome")!.inRecord, "the document holding the database stays a page");
   // Since #117 below the record's database (records have no subpages).
   assert.equal(tree.pages.find((p) => p.key === "db:rdA:rdNested")!.parent, "db:rdHome:rdDb", "the document's own database goes below its record's database");
-  assert.ok(tree.warnings.some((w) => /^1 Eigenschaften von Dokumenten in Datenbankeinträgen haben keine passende Spalte/.test(w)));
+  assert.ok(tree.warnings.some((w) => w.startsWith("1 Eigenschaften von Dokumenten in Datenbankeinträgen haben keine passende Spalte")));
   assert.match(englishMessage(tree.warnings.find((w) => /Eigenschaften von Dokumenten in Datenbankeinträgen/.test(w))!), /^1 properties of documents in database records have no matching column/);
 
   const preview = await importFromSource(owner, wid, space, { name: "z.affine", bytes }, { dryRun: true });
@@ -901,8 +912,9 @@ test("documents made from database rows become the record's content (#82)", asyn
   const db = await pageByTitle("Angebote");
   type Rec = { id: string; cells: string; content: string; icon: string };
   const recs = await all<Rec>("SELECT id,cells,content,icon FROM rows WHERE page_id=? ORDER BY position", db.id);
-  const cells = recs.map((r) => JSON.parse(r.cells) as Record<string, unknown>);
-  const fields = JSON.parse((await one<{ fields: string }>("SELECT fields FROM databases WHERE page_id=?", db.id))!.fields) as { id: string; name: string; options?: string[] }[];
+  const cells = recs.map((r) => z.record(z.string(), z.json()).parse(JSON.parse(r.cells)));
+  const stored = (await one<{ fields: string }>("SELECT fields FROM databases WHERE page_id=?", db.id))!;
+  const fields = z.array(z.object({ id: z.string(), name: z.string(), options: z.array(z.string()).optional() })).parse(JSON.parse(stored.fields));
   const fid = (name: string) => fields.find((f) => f.name === name)!.id;
   const [a, b, c, d, j, s] = recs;
   // The first row: the document's content, title, icon, tags, properties.
@@ -1030,7 +1042,7 @@ test("Mermaid code arrives as a code block that shows the diagram (#95)", async 
 /* ---------- #117: documents of database rows that stayed top-level pages ---------- */
 const zRef = (pageId: string) => ({ insert: " ", attributes: { reference: { type: "LinkedPage", pageId } } });
 const zRow = (id: string, delta: Parameters<typeof text>[0]): BlockSpec => ({ id, flavour: "affine:paragraph", props: { type: "text", text: text(delta) } });
-const zDatabase = (id: string, title: string, rows: BlockSpec[], cells: Record<string, unknown> = {}): BlockSpec => ({
+const zDatabase = (id: string, title: string, rows: BlockSpec[], cells: Record<string, Record<string, { columnId: string; value: ReturnType<typeof text> }>> = {}): BlockSpec => ({
   id,
   flavour: "affine:database",
   props: { title: text(title), views: [{ id: `${id}v`, name: "Alle", mode: "table", columns: [] }], columns: [{ id: `${id}T`, type: "title", name: "Name", data: {} }], cells },
@@ -1217,7 +1229,7 @@ test("AFFiNE templates become templates of the workspace, not pages (#116)", asy
   await run("INSERT INTO members(workspace_id,user_id,role) VALUES(?,?,?)", wid, viewer.id, "viewer");
   assert.equal(await importTemplateVisibility(viewer, wid), "private");
   assert.equal(await importTemplateVisibility(owner, wid), "workspace");
-  assert.equal(await importTemplateVisibility({ ...owner, apiScope: "read" } as Identity, wid), "private");
+  assert.equal(await importTemplateVisibility({ ...owner, apiScope: "read" }, wid), "private");
   const fallback = "Die Vorlagen werden nur für dich gespeichert („Nur für mich“): Vorlagen für den Arbeitsbereich legt an, wer ihn bearbeiten darf.";
   assert.equal(englishMessage(fallback), "The templates are saved for you only (“Only me”): templates for the workspace are created by whoever may edit it.");
 
@@ -1231,7 +1243,7 @@ test("AFFiNE templates become templates of the workspace, not pages (#116)", asy
     ["Projektstart", "document", "workspace", "other"],
   ]);
   const meeting = saved.find((t) => t.name === "Besprechung")!;
-  const payload = JSON.parse(meeting.payload) as { html: string; icon: string; meta: { tags: { name: string; color?: string }[] } };
+  const payload = z.object({ html: z.string(), icon: z.string(), meta: z.object({ tags: z.array(z.unknown()) }) }).parse(JSON.parse(meeting.payload));
   assert.equal(payload.icon, "🗓️");
   assert.deepEqual(payload.meta.tags, [{ name: "Team", color: "#ff0000" }]);
   assert.match(payload.html, /Agenda/);
@@ -1239,7 +1251,8 @@ test("AFFiNE templates become templates of the workspace, not pages (#116)", asy
   const fileId = /\/api\/files\/([0-9a-f-]{36})/.exec(payload.html)![1];
   assert.equal((await one<{ n: number }>("SELECT COUNT(*) n FROM template_files WHERE template_id=? AND original_id=?", meeting.id, fileId))!.n, 1, "the image goes with the template");
   assert.equal(await one("SELECT 1 FROM files WHERE id=?", fileId), undefined, "and is no upload of a page");
-  const tasks = JSON.parse(saved.find((t) => t.name === "Aufgabenliste")!.payload) as { rows: { cells: { title: string } }[] };
+  const tasks = z.object({ rows: z.array(z.object({ cells: z.object({ title: z.string() }) })) })
+    .parse(JSON.parse(saved.find((t) => t.name === "Aufgabenliste")!.payload));
   assert.deepEqual(tasks.rows.map((r) => r.cells.title), ["Erste Aufgabe", "Zweite"]);
   assert.match(JSON.parse(saved.find((t) => t.name === "Projektstart")!.payload).html, /Ziele/);
   // Links to templates are text; the folder names the template as text.
@@ -1251,7 +1264,7 @@ test("AFFiNE templates become templates of the workspace, not pages (#116)", asy
   assert.match(await html((await pageByTitle("Sitzungen")).id), /<li>Besprechung<\/li>/);
   // Listed and used like any saved template: the icon comes along.
   const listed = (await listPageTemplates(owner, wid)).find((t) => t.id === meeting.id)!;
-  assert.equal((listed as { icon?: string }).icon, "🗓️");
+  assert.equal(listed.icon, "🗓️");
   const used = await createPage(wid, space, owner.id, "Aus Vorlage", "document");
   const { requirePage } = await import("../modules/workspaces/permissions");
   const tpl = (await one<Parameters<typeof applyPageTemplate>[2]>("SELECT * FROM templates WHERE id=?", meeting.id))!;

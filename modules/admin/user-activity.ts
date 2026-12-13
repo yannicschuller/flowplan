@@ -11,6 +11,7 @@
 // recorded per workspace (workspace_activity, at most hourly) – what the
 // inactivity message "only this workspace" (#282, modules/auth/dead-man-switch.ts)
 // counts as a sign of life.
+import { z } from "zod";
 import { and, eq, isNull, notExists, sql } from "drizzle-orm";
 import { changes, orm } from "@/modules/platform/orm";
 import { membersTable } from "@/modules/platform/db-schema/members";
@@ -61,14 +62,17 @@ export async function recordWorkspaceActivity(userId: string, workspaceId: strin
   return changed > 0;
 }
 
+const activityPing = z.custom<{ idleMs?: unknown; workspaceId?: unknown }>((value) => z.util.isObject(value) || Array.isArray(value));
+const workspaceKey = z.string().regex(UUID);
 export async function recordActivity(
   user: Identity,
-  body: unknown,
+  body: Parameters<typeof activityPing.safeParse>[0],
   now = Date.now(),
 ) {
   // Only the signed-in app, not scripts with an API token.
   if (user.apiScope) return { ok: false };
-  const idle = Number((body as { idleMs?: unknown } | null)?.idleMs);
+  const ping = activityPing.safeParse(body).data;
+  const idle = Number(ping?.idleMs);
   const activeAt =
     Number.isFinite(idle) && idle >= 0
       ? now - Math.min(idle, MAX_IDLE_MS)
@@ -79,14 +83,15 @@ export async function recordActivity(
     .update(u)
     .set({
       last_open_at: now,
-      ...(activeAt === null
-        ? {}
-        : { last_active_at: sql`case when ${u.last_active_at} is null or ${u.last_active_at} < ${activeAt} then ${activeAt} else ${u.last_active_at} end` }),
+      ...(activeAt !== null &&
+          { last_active_at: sql`case when ${u.last_active_at} is null or ${u.last_active_at} < ${activeAt} then ${activeAt} else ${u.last_active_at} end` }),
     })
     .where(eq(u.id, user.id));
-  const workspaceId = (body as { workspaceId?: unknown } | null)?.workspaceId;
-  if (activeAt !== null && now - activeAt <= WORKSPACE_USE_MS && typeof workspaceId === "string" && UUID.test(workspaceId))
-    await recordWorkspaceActivity(user.id, workspaceId, activeAt);
+  const workspaceId = ping?.workspaceId;
+  if (activeAt !== null && now - activeAt <= WORKSPACE_USE_MS) {
+    const parsed = workspaceKey.safeParse(workspaceId);
+    if (parsed.success) await recordWorkspaceActivity(user.id, parsed.data, activeAt);
+  }
   return { ok: true };
 }
 

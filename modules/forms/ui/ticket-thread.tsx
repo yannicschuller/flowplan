@@ -1,6 +1,9 @@
 "use client";
+import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
+import { useSubscription } from "@/modules/ui/ui/effects";
+import { errorMessage } from "@/modules/platform/error-message";
 import { displayDateTime } from "@/modules/shared/display-date";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useState } from "react";
 import { Copy, EnvelopeSimple } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { api } from "@/modules/ui/ui/ui";
@@ -29,19 +32,25 @@ export default function TicketThread({
     [body, setBody] = useState(""),
     [busy, setBusy] = useState(false),
     [copied, setCopied] = useState(false);
-  const load = useCallback(
-    (first = false) => {
-      const own = () => api<Thread>(`/api/ticket-thread?page=${pageId}&row=${rowId}`);
-      // The first load comes with the record view's other parts.
-      return (first ? recordPart(pageId, rowId, "ticketThread", own) : own()).then(setThread).catch(() => setThread(null));
-    },
-    [pageId, rowId],
-  );
-  useEffect(() => {
-    void load(true);
-    // Customer replies show up while the record is open.
-    const timer = setInterval(() => document.visibilityState === "visible" && void load(), 30_000);
-    return () => clearInterval(timer);
+  const load = useCallback(() => api<Thread>(`/api/ticket-thread?page=${pageId}&row=${rowId}`), [pageId, rowId]);
+  // The first load comes with the record view's other parts.
+  const initial = useCallback(() => recordPart(pageId, rowId, "ticketThread", load), [pageId, rowId, load]);
+  useAbortableTask(initial, { onSuccess: setThread, onError: () => setThread(null) });
+  // Customer replies show up while the record is open.
+  useSubscription(() => {
+    let live = true;
+    const timer = setInterval(() => {
+      if (document.visibilityState === "visible") {
+        load().then(
+          (result) => { if (live) setThread(result); },
+          () => { if (live) setThread(null); },
+        );
+      }
+    }, 30_000);
+    return () => {
+      live = false;
+      clearInterval(timer);
+    };
   }, [load]);
   if (!thread?.ticket) return null;
   const date = (at: number) =>
@@ -96,7 +105,7 @@ export default function TicketThread({
               setThread(await api<Thread>("/api/command", { action: "ticket.reply", pageId, rowId, body }));
               setBody("");
             } catch (error) {
-              onError((error as Error).message);
+              onError(errorMessage(error) ?? "");
             } finally {
               setBusy(false);
             }

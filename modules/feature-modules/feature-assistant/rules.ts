@@ -1,3 +1,4 @@
+import { catalogValues } from "../feature-block-texts";
 import { ALWAYS_ON, FEATURE_BLOCKS, featureBlock, requirementsOf, withDependents, type BlockId, type Text } from "../feature-blocks";
 import { FEATURE_MODULES, type FeatureModule } from "@/modules/instance/feature-modules";
 import { answerOf, normaliseAnswers, type QuestionId } from "./questions";
@@ -89,10 +90,10 @@ export type Proposal = {
   settings: { key: string; value: number | boolean; question: QuestionId; answer: string }[];
 };
 
-export function proposeFeatures(input: unknown): Proposal {
+export function proposeFeatures(input: Parameters<typeof normaliseAnswers>[0]): Proposal {
   const answers = normaliseAnswers(input);
   const given = RULES.filter((r) => answers[r.question]?.includes(r.answer));
-  const reasons = Object.fromEntries(FEATURE_BLOCKS.map((b) => [b.id, [] as Reason[]])) as Record<BlockId, Reason[]>;
+  const reasons = catalogValues(FEATURE_BLOCKS.map((b) => b.id), (): Reason[] => []);
   for (const id of ALWAYS_ON) reasons[id].push({ kind: "fixed" });
   const settings = SETTING_RULES.filter((r) => answers[r.question]?.includes(r.answer)).flatMap((r) =>
     Object.entries(r.settings).map(([key, value]) => ({ key, value, question: r.question, answer: r.answer })),

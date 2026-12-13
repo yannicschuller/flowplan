@@ -20,7 +20,8 @@
 // CalDAV account this wizard connected is disconnected again when it is
 // left without finishing. Saving the view's sync is calendarSync.map, then
 // a first run.
-import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
+import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
+import { useCallback, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   ArrowsClockwise,
   CalendarBlank,
@@ -55,7 +56,7 @@ import {
 import type { Field, View } from "@/modules/shared/types";
 import { cn } from "@/modules/ui/cn";
 import { useT } from "@/modules/i18n/ui/i18n";
-import { api } from "@/modules/ui/ui/ui";
+import { api, ApiError, friendlyError } from "@/modules/ui/ui/ui";
 import { Select } from "@/modules/ui/ui/select";
 import { showToast } from "@/modules/ui/ui/toast";
 import { StepDialog, type StepDialogStep } from "@/modules/ui/ui/step-dialog";
@@ -133,45 +134,45 @@ export function CalendarWizard({
   const touched = useRef(false);
   const finished = useRef(false);
 
-  useEffect(() => {
-    if (demo) return;
-    api<CalendarSyncStatus>("/api/calendar-sync/status")
-      .then((s) => {
-        setStatus(s);
-        // Opened from a database (or without a journal for an iCal link):
-        // an account first, when there is one.
-        if ((initial.pageId || !journals.length) && !touched.current) {
-          const first = s.connections[0];
-          if (first) setDraft((d) => ({ ...d, kind: "account", connectionId: first.id }));
-          else if (s.providers.some((p) => p.id === "caldav" && p.configured)) setDraft((d) => ({ ...d, kind: "caldav" }));
-        }
-      })
-      .catch((e) => setLoadError((e as Error).message));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  const readStatus = useCallback(async (signal: AbortSignal) => {
+    if (!demo) return api<CalendarSyncStatus>("/api/calendar-sync/status", undefined, {}, signal);
+  }, [demo]);
+  useAbortableTask(readStatus, {
+    onSuccess: (s) => {
+      if (!s) return;
+      setStatus(s);
+      // Opened from a database (or without a journal for an iCal link):
+      // an account first, when there is one.
+      if ((initial.pageId || !journals.length) && !touched.current) {
+        const first = s.connections[0];
+        if (first) setDraft((d) => ({ ...d, kind: "account", connectionId: first.id }));
+        else if (s.providers.some((p) => p.id === "caldav" && p.configured)) setDraft((d) => ({ ...d, kind: "caldav" }));
+      }
+    },
+    onError: (e) => setLoadError(friendlyError(e instanceof ApiError || e instanceof TypeError ? e : undefined)),
+  });
 
   // The calendars of the account chosen (a connected CalDAV account brings its own).
   const connectionId = draft.connectionId;
-  useEffect(() => {
-    if (!connectionId || draft.kind !== "account") return;
-    let gone = false;
-    setCalendars(null);
-    api<{ calendars: CalendarInfo[] }>(`/api/calendar-sync/calendars?connection=${connectionId}`)
-      .then((r) => {
-        if (gone) return;
-        setCalendars(r.calendars);
-        const pick = r.calendars.find((c) => c.primary) ?? r.calendars[0];
-        setDraft((d) => (d.calendarId ? d : { ...d, calendarId: pick?.id ?? "", calendarName: pick?.name ?? "" }));
-      })
-      .catch((e) => {
-        if (gone) return;
-        setCalendars([]);
-        setError((e as Error).message);
-      });
-    return () => {
-      gone = true;
-    };
+  const readCalendars = useCallback(async (signal: AbortSignal) => {
+    if (connectionId && draft.kind === "account")
+      return api<{ calendars: CalendarInfo[] }>(`/api/calendar-sync/calendars?connection=${connectionId}`, undefined, {}, signal);
   }, [connectionId, draft.kind]);
+  useAbortableTask(readCalendars, {
+    onStart: () => {
+      if (connectionId && draft.kind === "account") setCalendars(null);
+    },
+    onSuccess: (r) => {
+      if (!r) return;
+      setCalendars(r.calendars);
+      const pick = r.calendars.find((c) => c.primary) ?? r.calendars[0];
+      setDraft((d) => (d.calendarId || d.kind !== "account" || d.connectionId !== connectionId ? d : { ...d, calendarId: pick?.id ?? "", calendarName: pick?.name ?? "" }));
+    },
+    onError: (e) => {
+      setCalendars([]);
+      setError(friendlyError(e instanceof ApiError || e instanceof TypeError ? e : undefined));
+    },
+  });
 
   const ids = calendarSteps(draft.kind);
   const current = ids[Math.min(step, ids.length - 1)];
@@ -198,10 +199,26 @@ export function CalendarWizard({
   };
 
   // Leaving without finishing: an account connected here is disconnected again.
-  const close = async () => {
-    if (connected?.created && !finished.current) await api("/api/command", { action: "calendarSync.disconnect", connectionId: connected.id }).catch(() => {});
-    window.dispatchEvent(new Event(CALENDAR_CHANGED_EVENT));
-    onClose();
+  const disconnect = (id: string) =>
+    api("/api/command", { action: "calendarSync.disconnect", connectionId: id }).catch((e) => {
+      showToast({
+        tone: "error",
+        text: `CalDAV · ${t("Trennen", "Disconnect")}`,
+        detail: friendlyError(e instanceof ApiError || e instanceof TypeError ? e : undefined),
+      });
+    });
+  const close = () => {
+    const finish = () => {
+      window.dispatchEvent(new Event(CALENDAR_CHANGED_EVENT));
+      onClose();
+    };
+    if (connected?.created && !finished.current) {
+      setBusy(true);
+      disconnect(connected.id).then(finish).catch((e) => {
+        setBusy(false);
+        setError(friendlyError(e instanceof Error ? e : undefined));
+      });
+    } else finish();
   };
 
   const testIcs = async () => {
@@ -209,14 +226,11 @@ export function CalendarWizard({
     if (problem) return setMissing(["url"]);
     setBusy(true);
     setError("");
+    setTested(null);
     try {
       const r = await api<{ url: string; events: number }>("/api/calendar-sync/ics-test", { url });
       setTested({ url: r.url, events: r.events });
       return r;
-    } catch (e) {
-      setTested(null);
-      setError((e as Error).message);
-      return null;
     } finally {
       setBusy(false);
     }
@@ -230,14 +244,12 @@ export function CalendarWizard({
       const r = await api<{ id: string; account: string; calendars: CalendarInfo[] }>("/api/calendar-sync/caldav", caldavPayload(draft));
       const created = !status?.connections.some((c) => c.id === r.id);
       // Another account than the one connected here before: that one goes again.
-      if (connected?.created && connected.id !== r.id) await api("/api/command", { action: "calendarSync.disconnect", connectionId: connected.id }).catch(() => {});
+      if (connected?.created && connected.id !== r.id) await disconnect(connected.id);
       setConnected({ ...r, created: connected?.id === r.id ? connected.created : created });
       setCalendars(r.calendars);
       const pick = r.calendars.find((c) => c.primary) ?? r.calendars[0];
       // Accepted: the password is not kept any longer.
       setDraft((d) => ({ ...d, password: "", connectionId: r.id, calendarId: pick?.id ?? "", calendarName: pick?.name ?? "" }));
-    } catch (e) {
-      setError((e as Error).message);
     } finally {
       setBusy(false);
     }
@@ -269,7 +281,7 @@ export function CalendarWizard({
         const journal = journals.find((j) => j.id === draft.journalId)?.title || t("Journal", "Journal");
         showToast({ text: t("Kalender verbunden.", "Calendar connected.") });
         setDone(
-          <DoneView onDone={() => void close()}>
+          <DoneView onDone={close}>
             {t(
               `Die Termine (${ok.events}) erscheinen in der Tagesleiste von „${journal}“ – K-Note holt sie höchstens alle ${ICS_REFRESH_MIN} Minuten neu. Ändern oder entfernen kannst du den Link in den Journal-Einstellungen unter „Termine aus“.`,
               `The events (${ok.events}) appear in the day bar of “${journal}” – K-Note fetches them again at most every ${ICS_REFRESH_MIN} minutes. Change or remove the link in the journal settings under “Appointments from”.`,
@@ -277,7 +289,7 @@ export function CalendarWizard({
           </DoneView>,
         );
       } catch (e) {
-        setError(`${(e as Error).message} ${t("Der Link wurde nicht gespeichert.", "The link was not saved.")}`);
+        setError(`${friendlyError(e instanceof ApiError || e instanceof TypeError ? e : undefined)} ${t("Der Link wurde nicht gespeichert.", "The link was not saved.")}`);
       } finally {
         setBusy(false);
       }
@@ -292,7 +304,7 @@ export function CalendarWizard({
     } catch (e) {
       setBusy(false);
       setError(
-        `${(e as Error).message} ${connected?.created ? t("Das Konto ist verbunden, die Ansicht wird aber nicht synchronisiert.", "The account is connected, but the view is not synced.") : t("Nichts wurde geändert.", "Nothing was changed.")}`,
+        `${friendlyError(e instanceof ApiError || e instanceof TypeError ? e : undefined)} ${connected?.created ? t("Das Konto ist verbunden, die Ansicht wird aber nicht synchronisiert.", "The account is connected, but the view is not synced.") : t("Nichts wurde geändert.", "Nothing was changed.")}`,
       );
       return;
     }
@@ -301,12 +313,12 @@ export function CalendarWizard({
     try {
       await api("/api/calendar-sync/run", { id: saved.id });
     } catch (e) {
-      first = (e as Error).message;
+      first = friendlyError(e instanceof ApiError || e instanceof TypeError ? e : undefined);
     }
     setBusy(false);
     showToast({ text: t("Kalender verbunden.", "Calendar connected.") });
     setDone(
-      <DoneView onDone={() => void close()} failed={first}>
+      <DoneView onDone={close} failed={first}>
         {first
           ? t(
               `Verbunden – die erste Synchronisierung ist fehlgeschlagen. K-Note versucht es alle ${SYNC_INTERVAL_MIN} Minuten wieder; den Stand siehst du in der Datenbank unter „Kalender-Sync“.`,
@@ -325,9 +337,13 @@ export function CalendarWizard({
     kind: <KindStep tiles={tiles} draft={draft} change={change} choose={chooseKind} urlField={urlField} journals={journals} missing={missing} loading={!status && !demo && !loadError} />,
     address:
       draft.kind === "caldav" ? (
-        <CaldavStep draft={draft} change={change} busy={busy} connected={connected} onConnect={() => void connectCaldav()} missing={missing} />
+        <CaldavStep draft={draft} change={change} busy={busy} connected={connected} onConnect={() => {
+          connectCaldav().catch((e) => setError(friendlyError(e instanceof ApiError || e instanceof TypeError ? e : undefined)));
+        }} missing={missing} />
       ) : (
-        <IcsStep draft={draft} change={change} busy={busy} tested={tested} onTest={() => void testIcs()} missing={missing} />
+        <IcsStep draft={draft} change={change} busy={busy} tested={tested} onTest={() => {
+          testIcs().catch((e) => setError(friendlyError(e instanceof ApiError || e instanceof TypeError ? e : undefined)));
+        }} missing={missing} />
       ),
     signin: <SignInStep kind={draft.kind} />,
     sync: <SyncStep draft={draft} change={change} calendars={draft.kind === "caldav" ? (connected?.calendars ?? null) : calendars} status={status} />,
@@ -365,8 +381,10 @@ export function CalendarWizard({
             discardLabel: t("Trennen", "Disconnect"),
           }
         : {})}
-      onSubmit={submit}
-      onClose={() => void close()}
+      onSubmit={() => {
+        submit().catch((e) => setError(friendlyError(e instanceof ApiError || e instanceof TypeError ? e : undefined)));
+      }}
+      onClose={close}
       aside={current !== "summary" && current !== "kind" ? <Choices draft={draft} journals={journals} databases={databases} status={status} connected={connected} calendars={draft.kind === "caldav" ? (connected?.calendars ?? null) : calendars} /> : undefined}
       note={
         error || loadError ? (
@@ -565,7 +583,7 @@ function CaldavStep({ draft, change, busy, connected, onConnect, missing }: Step
           disabled={busy}
           aria-invalid={missing.includes("password") || undefined}
           placeholder={ok ? t("Gespeichert – nur zum Ändern neu eingeben", "Saved – enter again only to change it") : undefined}
-          onChange={(e) => change({ password: e.target.value, ...(ok ? {} : { connectionId: "", calendarId: "" }) })}
+          onChange={(e) => change({ password: e.target.value, ...(!ok && { connectionId: "", calendarId: "" }) })}
         />
         <small className="wizard-hint text-secondary-text text-sm-plus leading-body font-normal">
           {t(
@@ -677,25 +695,23 @@ function PlaceStep({ draft, change, journals, databases }: StepProps & { journal
   const [views, setViews] = useState<{ fields: Field[]; views: View[] } | null>(null);
   const [error, setError] = useState("");
   const pageId = draft.kind === "ics" ? "" : draft.pageId;
-  useEffect(() => {
-    if (!pageId) return;
-    let gone = false;
-    setViews(null);
-    setError("");
-    api<{ database?: { fields: Field[]; views: View[] } }>(`/api/pages/${pageId}`)
-      .then((r) => {
-        if (gone) return;
-        const d = r.database ?? { fields: [], views: [] };
-        setViews(d);
-        const dated = datedViews(d.fields, d.views);
-        if (!dated.some((v) => v.id === draft.viewId)) change({ viewId: (dated.find((v) => v.type === "calendar") ?? dated[0])?.id ?? "" });
-      })
-      .catch((e) => !gone && setError((e as Error).message));
-    return () => {
-      gone = true;
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+  const readViews = useCallback(async (signal: AbortSignal) => {
+    if (pageId) return api<{ database?: { fields: Field[]; views: View[] } }>(`/api/pages/${pageId}`, undefined, {}, signal);
   }, [pageId]);
+  useAbortableTask(readViews, {
+    onStart: () => {
+      setViews(null);
+      setError("");
+    },
+    onSuccess: (r) => {
+      if (!r) return;
+      const d = r.database ?? { fields: [], views: [] };
+      setViews(d);
+      const dated = datedViews(d.fields, d.views);
+      if (!dated.some((v) => v.id === draft.viewId)) change({ viewId: (dated.find((v) => v.type === "calendar") ?? dated[0])?.id ?? "" });
+    },
+    onError: (e) => setError(friendlyError(e instanceof ApiError || e instanceof TypeError ? e : undefined)),
+  });
   const dated = useMemo(() => (views ? datedViews(views.fields, views.views) : []), [views]);
   if (draft.kind === "ics")
     return (
@@ -778,10 +794,8 @@ function Choices({
   const ics = draft.kind === "ics";
   const connection = status?.connections.find((c) => c.id === draft.connectionId);
   const account = ics ? "" : connected && connected.id === draft.connectionId ? `CalDAV · ${connected.account}` : connection ? `${providerName(connection.provider)} · ${connection.account}` : "–";
-  let host = "–";
-  try {
-    if (ics && draft.icsUrl.trim()) host = new URL(icsAddress(draft.icsUrl).url).host;
-  } catch {}
+  const address = ics ? icsAddress(draft.icsUrl) : null;
+  const host = address && !address.problem ? new URL(address.url).host : "–";
   const calendar = calendars?.find((c) => c.id === draft.calendarId)?.name || draft.calendarName || "–";
   const rows: { key: string; icon: ReactNode; label: string; value: string }[] = ics
     ? [

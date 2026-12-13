@@ -46,7 +46,7 @@ test("plain text, search, copy and the SVG export keep the heading line", () => 
   assert.equal(rich.summaryHtml(text), "Titel\nInhalt");
   const html = rich.richTextHtml("# <b>Titel</b>\nInhalt");
   assert.equal(html, `<div style="${rich.HEADING_STYLE}">&lt;b&gt;Titel&lt;/b&gt;</div><div>Inhalt</div>`);
-  const item = { id: "a", type: "sticky", x: 0, y: 0, w: 200, h: 200, text, fontSize: 20 } as WhiteboardItem;
+  const item: WhiteboardItem = { id: "a", type: "sticky", x: 0, y: 0, w: 200, h: 200, z: 0, text, fontSize: 20 };
   const svg = whiteboardSvg([item], { image: () => null, page: () => null, record: () => null, label: (_de, en) => en }, "Board");
   assert.match(String(svg), /font-size:1\.35em;font-weight:700[^>]*>Titel</);
 });

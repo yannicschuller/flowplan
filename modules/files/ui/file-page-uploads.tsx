@@ -5,7 +5,9 @@
 // upload's progress ("37 % · 12 MB of 48 MB", as in documents, #561), a
 // cancel button, and once its page exists a button that opens it. A
 // refused file keeps its line with the reason until the panel is closed.
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useEventListener, useTimeout } from "@/modules/ui/ui/browser-effects";
+import { useLiveRef } from "@/modules/ui/ui/use-live-ref";
+import { useCallback, useMemo, useRef, useState } from "react";
 import { ArrowSquareOut, UploadSimple, X } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { endedSession, Modal } from "@/modules/ui/ui/ui";
@@ -27,11 +29,9 @@ import {
 
 // The bar's share as a custom property: no style attribute (CSP).
 function Bar({ share, label, text }: { share: number; label: string; text: string }) {
-  const ref = useRef<HTMLSpanElement>(null);
-  useEffect(() => ref.current?.style.setProperty("--upload-share", String(share)), [share]);
   return (
     <span
-      ref={ref}
+      ref={(bar) => bar?.style.setProperty("--upload-share", String(share))}
       className="upload-placeholder-bar"
       role="progressbar"
       aria-label={label}
@@ -62,54 +62,38 @@ export function useFilePageUploads({
 }) {
   const t = useT();
   const [items, setItems] = useState<FilePageUpload[]>([]);
-  const created = useRef(onCreated);
-  created.current = onCreated;
-  const recordsMade = useRef(onRecords);
-  recordsMade.current = onRecords;
-  const reported = useRef(new Set<number>());
-  const texts = useRef(t);
-  texts.current = t;
-  const uploader = useMemo<FilePageUploader>(
-    () =>
-      filePageUploads({
-        send: sendFilePage(idempotencyHeaders, (status) => endedSession("/api/upload", status)),
-        prepare: compressImage,
-        onChange: setItems,
-        onCreated: (page) => created.current(page),
-        onIdle: (done) => {
-          const made = done.filter((i) => i.state === "done" && !i.record).length;
-          const tr = texts.current;
-          setNote(made === 1 ? tr("1 Seite aus einer Datei angelegt", "1 page created from a file") : made ? tr(`${made} Seiten aus Dateien angelegt`, `${made} pages created from files`) : "");
-          const records = done.filter((i) => i.state === "done" && i.record && !reported.current.has(i.key));
-          for (const i of records) reported.current.add(i.key);
-          if (records.length) recordsMade.current?.(records.map((i) => i.record!));
-        },
-      }),
-    [],
-  );
   // A polite line for screen readers once the queue is through.
   const [note, setNote] = useState("");
+  const callbacks = useLiveRef({ onCreated, onRecords, t });
+  const [uploader] = useState<FilePageUploader>(() => {
+    const reported = new Set<number>();
+    return filePageUploads({
+      send: sendFilePage(idempotencyHeaders, (status) => endedSession("/api/upload", status)),
+      prepare: compressImage,
+      onChange: setItems,
+      onCreated: (page) => callbacks.current?.onCreated(page),
+      onIdle: (done) => {
+        const current = callbacks.current;
+        if (!current) return;
+        const made = done.filter((i) => i.state === "done" && !i.record).length;
+        const tr = current.t;
+        setNote(made === 1 ? tr("1 Seite aus einer Datei angelegt", "1 page created from a file") : made ? tr(`${made} Seiten aus Dateien angelegt`, `${made} pages created from files`) : "");
+        const records = done.filter((i) => i.state === "done" && i.record && !reported.has(i.key));
+        for (const i of records) reported.add(i.key);
+        if (records.length) current.onRecords?.(records.map((i) => i.record!));
+      },
+    });
+  });
   // Done without a refusal: the panel goes after a moment.
   const idle = items.length > 0 && !items.some((i) => i.state === "waiting" || i.state === "uploading");
   const refused = items.some((i) => i.state === "failed");
-  useEffect(() => {
-    if (!idle || refused) return;
-    const timer = setTimeout(() => uploader.clear(), 6000);
-    return () => clearTimeout(timer);
-  }, [idle, refused, uploader]);
+  useTimeout(() => uploader.clear(), idle && !refused ? 6000 : null);
   // Leaving the app while files go up: the browser asks first.
   const busy = items.some((i) => i.state === "waiting" || i.state === "uploading");
-  useEffect(() => {
-    if (!busy) return;
-    const warn = (e: BeforeUnloadEvent) => e.preventDefault();
-    window.addEventListener("beforeunload", warn);
-    return () => window.removeEventListener("beforeunload", warn);
-  }, [busy]);
+  useEventListener(busy ? globalThis.window : null, "beforeunload", (event) => event.preventDefault());
 
   const input = useRef<HTMLInputElement>(null);
   const target = useRef<(FilePagePlace & { databases?: boolean }) | null>(null);
-  const sheets = useRef(onSheets);
-  sheets.current = onSheets;
   const upload = useCallback(
     (files: File[], place: FilePagePlace) => {
       if (files.length) uploader.add(files, place);
@@ -143,8 +127,8 @@ export function useFilePageUploads({
           const place = target.current;
           if (place && files.length) {
             const { databases, ...where } = place;
-            const tables = databases && sheets.current ? files.filter((f) => /\.(csv|xlsx|numbers)$/i.test(f.name.trim())) : [];
-            if (tables.length) sheets.current!(tables, where);
+            const tables = databases && onSheets ? files.filter((f) => /\.(csv|xlsx|numbers)$/i.test(f.name.trim())) : [];
+            if (tables.length) onSheets!(tables, where);
             upload(files.filter((f) => !tables.includes(f)), where);
           }
           e.target.value = "";
@@ -186,7 +170,7 @@ export function useFilePageUploads({
               const share = item.size > 0 ? Math.min(1, item.loaded / item.size) : 0;
               const going = item.state === "waiting" || item.state === "uploading";
               return (
-                <li key={item.key} className="file-page-upload [display:grid] grid-cols-[minmax(0,_1fr)_auto_auto] items-center gap-x-fixed-8 gap-y-fixed-3 p-[theme(--spacing-fixed-4)_0]" data-state={item.state}>
+                <li key={item.key} className="file-page-upload display-grid grid-cols-[minmax(0,_1fr)_auto_auto] items-center gap-x-fixed-8 gap-y-fixed-3 p-[theme(--spacing-fixed-4)_0]" data-state={item.state}>
                   <span className="upload-placeholder-name" title={item.name}>
                     {item.name}
                   </span>
@@ -211,7 +195,7 @@ export function useFilePageUploads({
                             : ""}
                   </span>
                   {item.state === "failed" && (
-                    <span className="file-page-upload-error col-span-full text-[#cf4850] [font-size:var(--text-sm)] [line-height:1.4]" role="alert">
+                    <span className="file-page-upload-error col-span-full text-upload-error [font-size:var(--text-sm)] [line-height:1.4]" role="alert">
                       {item.error || t("Hochladen fehlgeschlagen.", "Upload failed.")}
                     </span>
                   )}

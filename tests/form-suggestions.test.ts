@@ -9,6 +9,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createHash, randomUUID } from "node:crypto";
 import type { Identity } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-form-suggest-"));
 process.env.APP_URL = "https://flowplan.example.test";
@@ -51,7 +52,7 @@ async function account(name: string) {
     cookie = randomUUID();
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${name}@example.test`);
   await run("INSERT INTO sessions(token,user_id,groups_json,expires) VALUES(?,?,?,?)", sha(cookie), uid, "[]", Date.now() + 3600_000);
-  const user = { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" } as unknown as Identity;
+  const user: Identity = { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" };
   return { user, cookie: `flowplan_session=${cookie}` };
 }
 const owner = await account("suggest-owner"),
@@ -61,11 +62,11 @@ const owner = await account("suggest-owner"),
 const wid = await createWorkspace(owner.user.id, "Familie");
 const sid = (await bootstrap(owner.user, wid)).spaces[0].id;
 for (const m of [anna, ben]) await run("INSERT INTO members VALUES(?,?,?)", wid, m.user.id, "editor");
-const act = async (body: Record<string, unknown>): Promise<any> => await command(owner.user, body);
+const act = async <Input extends { action: string }>(body: Input): Promise<any> => await command(owner.user, body);
 
 // A shopping list with a text question "Artikel" and an internal note.
 async function shoppingList(space: string, title: string) {
-  const pageId = (await act({ action: "page.create", workspaceId: wid, spaceId: space, kind: "database", title })).id as string;
+  const pageId = createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: space, kind: "database", title })).id;
   const db = await database(pageId);
   await act({
     action: "database.update",
@@ -86,18 +87,18 @@ const ask = async (token: string, who: { cookie: string } | null, q: string, fie
 const values = async (token: string, who: { cookie: string } | null, q: string, field = "item") => {
   const response = await ask(token, who, q, field);
   assert.equal(response.status, 200, await response.clone().text());
-  const body = (await response.json()) as { suggestions: string[] };
+  const body: { suggestions: string[] } = await response.json();
   assert.deepEqual(Object.keys(body), ["suggestions"]);
   return body.suggestions;
 };
-const setForm = async (pageId: string, patch: Record<string, unknown>) => await act({ action: "form.update", pageId, ...patch });
+const setForm = async (pageId: string, patch: { config?: Partial<ReturnType<typeof formConfigSchema.parse>>; internal?: boolean; anonymous?: boolean }) => await act({ action: "form.update", pageId, ...patch });
 
 await saveFormSubmission(list.pageId, anna.user, { item: "Buntstifte", note: "geheim-anna" });
 await saveFormSubmission(list.pageId, anna.user, { item: "Buntstifte" });
 await saveFormSubmission(list.pageId, ben.user, { item: "Bunte Wolle", note: "geheim-ben" });
 await saveFormSubmission(list.pageId, owner.user, { item: "Buntpapier" });
 // The owner's record is private: Anna and Ben may not read it.
-const privateRow = (await act({ action: "row.create", pageId: list.pageId, cells: { item: "Bunter Geheimtipp" } })).id as string;
+const privateRow = createdResult(await act({ action: "row.create", pageId: list.pageId, cells: { item: "Bunter Geheimtipp" } })).id;
 await act({ action: "row.access", pageId: list.pageId, rowId: privateRow, access: "private", grants: [] });
 
 test("all answers: only from records the person may read, and only the asked property", async () => {
@@ -152,7 +153,7 @@ test("a property with a read rule is no longer asked and suggests nothing", asyn
 });
 
 test("a member who may not read the database gets no values, not even their own", async () => {
-  const secret = (await act({ action: "space.create", workspaceId: wid, name: "Eltern", private: true })).id as string;
+  const secret = createdResult(await act({ action: "space.create", workspaceId: wid, name: "Eltern", private: true })).id;
   const hidden = await shoppingList(secret, "Geschenke");
   await saveFormSubmission(hidden.pageId, owner.user, { item: "Buntes Fahrrad" });
   // Ben can still send the members-only form, but cannot read its records.

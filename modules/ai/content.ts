@@ -2,6 +2,7 @@
 // server, after the AI read check (modules/ai/access.ts), never taken from the
 // browser. Pages and records come as Markdown (the Markdown export), records
 // of a database view as a compact list of their properties.
+import { z } from "zod";
 import { visibleFields } from "@/modules/record-access/visible-fields";
 import { HttpError } from "@/modules/platform/http-error";
 import { and, eq, inArray } from "drizzle-orm";
@@ -42,12 +43,12 @@ async function aiDocumentMarkdown(user: Identity, page: Page, rowId?: string | n
   await requireAiRead(user, page.id, rowId);
   const { bytes } = await exportMarkdown(user, {
     pageId: page.id,
-    ...(rowId ? { rowId } : {}),
+    ...(!!rowId && { rowId }),
     format: "markdown",
     includeSubpages: false,
     forAi: true,
   });
-  const markdown = Buffer.from(bytes as Uint8Array).toString("utf8").trim();
+  const markdown = Buffer.from(bytes).toString("utf8").trim();
   // A page's title heading goes separately (prompts name it).
   return rowId ? markdown : markdown.replace(/^# [^\n]*(?:\n|$)/, "").trim();
 }
@@ -98,7 +99,7 @@ export async function aiDatabaseText(
 ): Promise<DatabaseText> {
   await requireAiRead(user, page.id);
   if (page.kind !== "database") throw new HttpError(400, "Keine Datenbank.");
-  const fields = await visibleFields(user, page, (await database(page.id)).fields as Field[]);
+  const fields = await visibleFields(user, page, (await database(page.id)).fields);
   const visible = await visibleRows(user, page, await databaseRows(page.id));
   const byId = new Map(visible.map((row) => [row.id, row]));
   const asked: Row[] = rowIds ? [...new Set(rowIds)].flatMap((id) => byId.get(id) || []) : visible;
@@ -116,19 +117,23 @@ export async function aiDatabaseText(
   const titleField = fields[0];
   const shown = fields.filter((field, i) => i > 0 && !computedTypes.includes(field.type) && field.type !== "files" && field.type !== "sprint");
   // Titles of related records – only those the AI may read as well.
+  const relationId = z.string().min(1);
   const references: { pageId: string; rowId: string }[] = [];
   for (const row of readable.slice(0, limits.maxRecords))
     for (const field of shown)
       if (field.type === "relation" && field.relationPage)
-        for (const id of [row.cells[field.id]].flat())
-          if (typeof id === "string" && id) references.push({ pageId: field.relationPage, rowId: id });
+        for (const value of [row.cells[field.id]].flat()) {
+          const id = relationId.safeParse(value);
+          if (id.success) references.push({ pageId: field.relationPage, rowId: id.data });
+        }
   const relatedTitles = new Map<string, string>();
   for (const ref of await aiFilter(user, references.slice(0, 5000))) {
     if (relatedTitles.has(ref.rowId)) continue;
     const [target] = await orm.select({ cells: rowsTable.cells }).from(rowsTable).where(and(eq(rowsTable.id, ref.rowId), eq(rowsTable.page_id, ref.pageId))).limit(1);
     const [targetFields] = await orm.select({ fields: databasesTable.fields }).from(databasesTable).where(eq(databasesTable.page_id, ref.pageId)).limit(1);
     if (!target || !targetFields) continue;
-    const first = (JSON.parse(targetFields.fields) as Field[])[0];
+    const relatedFields: Field[] = JSON.parse(targetFields.fields);
+    const first = relatedFields[0];
     relatedTitles.set(ref.rowId, cellText(JSON.parse(target.cells)[first?.id || "title"]) || "–");
   }
   const value = (row: Row, field: Field) => {

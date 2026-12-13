@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { createdResult } from "../helpers/created-result";
 
 // The "@" dialog works from the keyboard like the slash menu and the
 // command palette: the first hit is highlighted, the arrow keys move the
@@ -11,18 +12,18 @@ test("the mention dialog is used with the arrow keys, Enter and Escape", async (
   const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
   await page.request.post("/api/auth/demo", { headers: { origin } });
   const boot = await (await page.request.get("/api/bootstrap")).json();
-  const command = async (data: Record<string, unknown>) => {
+  const command = async <Input extends { action: string }>(data: Input) => {
     const response = await page.request.post("/api/command", { headers: { origin }, data });
     expect(response.ok(), await response.text()).toBe(true);
     return response.json();
   };
   const tag = `${info.project.name}${Date.now()}`;
   const create = async (title: string, kind = "document") =>
-    (await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title, kind })).id as string;
+    createdResult(await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title, kind })).id;
   await create(`Anker ${tag} eins`);
   await create(`Anker ${tag} zwei`);
   const notes = await create(`Notizen ${tag}`, "database");
-  const row = (await command({ action: "row.create", pageId: notes, cells: { title: `Wartung ${tag}` } })).id as string;
+  const row = createdResult(await command({ action: "row.create", pageId: notes, cells: { title: `Wartung ${tag}` } })).id;
   const doc = await create(`Text ${tag}`);
 
   await page.goto(`/#page=${doc}`);
@@ -123,14 +124,14 @@ test("the highlight stays on its hit when server results arrive", async ({ page 
   const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
   await page.request.post("/api/auth/demo", { headers: { origin } });
   const boot = await (await page.request.get("/api/bootstrap")).json();
-  const command = async (data: Record<string, unknown>) => {
+  const command = async <Input extends { action: string }>(data: Input) => {
     const response = await page.request.post("/api/command", { headers: { origin }, data });
     expect(response.ok(), await response.text()).toBe(true);
     return response.json();
   };
   const tag = `${info.project.name}${Date.now()}`;
   const create = async (title: string, kind = "document") =>
-    (await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title, kind })).id as string;
+    createdResult(await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title, kind })).id;
   await create(`Anker ${tag} eins`);
   await create(`Anker ${tag} zwei`);
   const notes = await create(`Notizen ${tag}`, "database");

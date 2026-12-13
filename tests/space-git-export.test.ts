@@ -1,6 +1,7 @@
 import { test, after } from "node:test";
 import { onPostgres } from "./helpers/backend";
 import assert from "node:assert/strict";
+import { createdResult } from "./helpers/created-result";
 import { cpSync, mkdtempSync, mkdirSync, readFileSync, readdirSync, writeFileSync, existsSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -15,17 +16,17 @@ delete process.env.SPACE_GIT_ALLOWED_HOSTS;
 delete process.env.FLOWPLAN_GIT_ALLOW_HTTP;
 const { run, one, id } = await import("../modules/platform/db");
 const { createWorkspace } = await import("../modules/workspaces/seed");
-const { command, bootstrap, pageData } = await import("../modules/api/api");
+const { command, pageData } = await import("../modules/api/api");
 const { htmlState } = await import("../modules/document-model/document-server");
 const { openSecret } = await import("../modules/platform/secret-box");
 const { exportArchive, readZip } = await import("../modules/import-export/archive");
-const { deleteAccount } = await import("../modules/auth/account-deletion");
+await import("../modules/auth/account-deletion");
 const { spaceGitStatus, runSpaceGitExport, runDueSpaceGitExports, spaceGitOverview, safeGitHttp } = await import("../modules/import-export/space-git-export");
 
 async function person(name: string, admin = false): Promise<Identity> {
   const uid = id();
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${name}@example.test`);
-  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: admin, disabled: 0, created_at: "" } as Identity;
+  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: admin, disabled: 0, created_at: "" };
 }
 // Ada owns the workspace (and administers the instance), Ben is an editor
 // who owns the space "Projekte".
@@ -33,24 +34,24 @@ const ada = await person("Ada", true),
   ben = await person("Ben");
 const wid = await createWorkspace(ada.id, "Familie");
 await run("INSERT INTO members VALUES(?,?,?)", wid, ben.id, "editor");
-const as = (user: Identity) => async (b: Record<string, unknown>) => (await command(user, { workspaceId: wid, ...b })) as Record<string, unknown>;
-const projects = String((await as(ben)({ action: "space.create", name: "Projekte" })).id);
-const adaPrivate = String((await as(ada)({ action: "space.create", name: "Ada privat", private: true })).id);
+const as = (user: Identity) => async <Input extends { action: string }>(b: Input) => await command(user, { workspaceId: wid, ...b });
+const projects = createdResult(await as(ben)({ action: "space.create", name: "Projekte" })).id;
+const adaPrivate = createdResult(await as(ada)({ action: "space.create", name: "Ada privat", private: true })).id;
 const write = async (pageId: string, html: string) => await run("UPDATE documents SET html=?,state=? WHERE page_id=?", html, htmlState(html), pageId);
-const garden = String((await as(ben)({ action: "page.create", spaceId: projects, title: "Garten", kind: "document" })).id);
+const garden = createdResult(await as(ben)({ action: "page.create", spaceId: projects, title: "Garten", kind: "document" })).id;
 await write(garden, "<p>Tomaten pflanzen.</p>");
-const shed = String((await as(ben)({ action: "page.create", spaceId: projects, title: "Schuppen", kind: "document" })).id);
+const shed = createdResult(await as(ben)({ action: "page.create", spaceId: projects, title: "Schuppen", kind: "document" })).id;
 await write(shed, "<p>Dach reparieren.</p>");
-const diary = String((await as(ada)({ action: "page.create", spaceId: adaPrivate, title: "Tagebuch", kind: "document" })).id);
+const diary = createdResult(await as(ada)({ action: "page.create", spaceId: adaPrivate, title: "Tagebuch", kind: "document" })).id;
 await write(diary, "<p>NUR-FUER-ADA</p>");
 // A database in Ben's space with a private record of Ada: Ben may not read it.
-const budget = String((await as(ben)({ action: "page.create", spaceId: projects, title: "Budget", kind: "database" })).id);
-const secretRow = String((await as(ada)({ action: "row.create", pageId: budget, cells: { title: "GEHALT-ADA" } })).id);
+const budget = createdResult(await as(ben)({ action: "page.create", spaceId: projects, title: "Budget", kind: "database" })).id;
+const secretRow = createdResult(await as(ada)({ action: "row.create", pageId: budget, cells: { title: "GEHALT-ADA" } })).id;
 await as(ada)({ action: "row.access", pageId: budget, rowId: secretRow, access: "private", grants: [] });
 await as(ben)({ action: "row.create", pageId: budget, cells: { title: "Saatgut" } });
 
 const copyOf = (spaceId: string) => join(process.env.FLOWPLAN_DATA_DIR!, "git-export", "spaces", spaceId);
-const save = async (user: Identity, spaceId: string, b: Record<string, unknown>) => await as(user)({ action: "space.gitExport", spaceId, enabled: true, ...b });
+const save = async (user: Identity, spaceId: string, b: { url: string; username: string; token?: string; branch?: string; frequency?: string; history?: boolean }) => await as(user)({ action: "space.gitExport", spaceId, enabled: true, ...b });
 
 test("the Git export of spaces is off unless the administrator turns it on", async () => {
   assert.deepEqual(await spaceGitStatus(ben, projects), { available: false });
@@ -180,7 +181,9 @@ test("one commit per run, only when something changed, with what the owner may r
   assert.equal(first.last?.pushed, true);
   assert.ok(first.last!.files > 0);
   // Ben cannot read Ada's private record, so it is not exported either.
-  assert.ok(!((await pageData(ben, budget)) as { rows: { id: string }[] }).rows.some((r) => r.id === secretRow));
+  const budgetData = await pageData(ben, budget);
+  if (!("rows" in budgetData)) throw new Error("Expected budget rows");
+  assert.ok(!budgetData.rows.some((r) => r.id === secretRow));
   let dir = clone();
   const gardenDir = `Garten-${garden.slice(0, 8)}`,
     shedDir = `Schuppen-${shed.slice(0, 8)}`;
@@ -234,8 +237,8 @@ test("an attachment above 10 MB is synced, not refused like a foreign import", {
   local();
   execFileSync("git", ["init", "--bare", "-q", "-b", "main", join(repos, "big.git")]);
   execFileSync("git", ["config", "--file", join(repos, "big.git", "config"), "http.receivepack", "true"]);
-  const archive = String((await as(ben)({ action: "space.create", name: "Scans" })).id);
-  const page = String((await as(ben)({ action: "page.create", spaceId: archive, title: "Handbuch", kind: "document" })).id);
+  const archive = createdResult(await as(ben)({ action: "space.create", name: "Scans" })).id;
+  const page = createdResult(await as(ben)({ action: "page.create", spaceId: archive, title: "Handbuch", kind: "document" })).id;
   const fid = id(),
     size = 11 * 1024 * 1024;
   mkdirSync(join(process.env.FLOWPLAN_DATA_DIR!, "uploads"), { recursive: true });
@@ -288,7 +291,7 @@ test("a repository saved while a run was in progress starts from a fresh copy", 
 test("the scheduler runs spaces whose interval has passed", { skip: !hasGitHttpBackend && "git http-backend missing" }, async () => {
   local();
   const last = (await one<{ last_run: string }>("SELECT last_run FROM space_git_exports WHERE space_id=?", projects))!;
-  const at = JSON.parse(last.last_run).at as number;
+  const { at }: { at: number } = JSON.parse(last.last_run);
   assert.deepEqual(await runDueSpaceGitExports(at + 3600_000), []);
   const [result] = await runDueSpaceGitExports(at + 86400_000);
   assert.equal(result.error, null);
@@ -341,14 +344,14 @@ test("a new owner, the trash, leaving, becoming a guest or deleting the account 
   // Made a guest.
   const cleo = await person("Cleo");
   await run("INSERT INTO members VALUES(?,?,?)", wid, cleo.id, "editor");
-  const cleoSpace = String((await as(cleo)({ action: "space.create", name: "Cleo" })).id);
+  const cleoSpace = createdResult(await as(cleo)({ action: "space.create", name: "Cleo" })).id;
   await configured(cleo, cleoSpace);
   await as(ada)({ action: "member.guest", userId: cleo.id, guest: true });
   await gone(cleoSpace);
   // The account deleted.
   const dan = await person("Dan");
   await run("INSERT INTO members VALUES(?,?,?)", wid, dan.id, "editor");
-  const danSpace = String((await as(dan)({ action: "space.create", name: "Dan" })).id);
+  const danSpace = createdResult(await as(dan)({ action: "space.create", name: "Dan" })).id;
   await configured(dan, danSpace);
   await run("UPDATE users SET disabled=1 WHERE id=?", dan.id);
   await command(ada, { action: "admin.deleteUser", userId: dan.id });
@@ -358,7 +361,7 @@ test("a new owner, the trash, leaving, becoming a guest or deleting the account 
 test("a deactivated owner pauses the export instead of ending it", async () => {
   const fay = await person("Fay");
   await run("INSERT INTO members VALUES(?,?,?)", wid, fay.id, "editor");
-  const faySpace = String((await as(fay)({ action: "space.create", name: "Fay" })).id);
+  const faySpace = createdResult(await as(fay)({ action: "space.create", name: "Fay" })).id;
   await configured(fay, faySpace);
   await run("UPDATE users SET disabled=1 WHERE id=?", fay.id);
   assert.deepEqual(await runDueSpaceGitExports(), []);
@@ -366,7 +369,7 @@ test("a deactivated owner pauses the export instead of ending it", async () => {
   const row = await one<{ token: string; last_run: string }>("SELECT token,last_run FROM space_git_exports WHERE space_id=?", faySpace);
   assert.ok(row?.token);
   assert.ok(existsSync(copyOf(faySpace)), "working copy kept");
-  const last = JSON.parse(row!.last_run) as { error: string; pushed: boolean };
+  const last: { error: string; pushed: boolean } = JSON.parse(row!.last_run);
   assert.match(last.error, /deaktiviert/);
   assert.equal(last.pushed, false);
   assert.ok((await spaceGitOverview()).failing.some((f) => f.owner === "Fay" && /deaktiviert/.test(f.error)));
@@ -381,7 +384,7 @@ test("a deactivated owner pauses the export instead of ending it", async () => {
 test("an export whose owner lost the space ends at the next run", async () => {
   const eve = await person("Eve");
   await run("INSERT INTO members VALUES(?,?,?)", wid, eve.id, "editor");
-  const eveSpace = String((await as(eve)({ action: "space.create", name: "Eve" })).id);
+  const eveSpace = createdResult(await as(eve)({ action: "space.create", name: "Eve" })).id;
   await configured(eve, eveSpace);
   // Changed behind Flowplan's back, without the trigger's column.
   if (onPostgres) await run("ALTER TABLE spaces DISABLE TRIGGER space_git_owner");

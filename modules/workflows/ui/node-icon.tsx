@@ -40,11 +40,10 @@ import {
   TextAa,
   Globe,
   Circle,
-  type Icon,
 } from "@phosphor-icons/react";
 import { nodeSpec } from "@/modules/workflows/catalog";
 
-const ICONS: Record<string, Icon> = {
+const ICONS = {
   ArrowBendDownRight,
   ArrowsOutCardinal,
   At,
@@ -85,7 +84,10 @@ const ICONS: Record<string, Icon> = {
   Globe,
 };
 
+const hasIcon = (name: string): name is keyof typeof ICONS => Object.hasOwn(ICONS, name);
+
 export function NodeIcon({ type, size = 18 }: { type: string; size?: number }) {
-  const C = ICONS[nodeSpec(type)?.icon || ""] || Circle;
+  const icon = nodeSpec(type)?.icon || "";
+  const C = hasIcon(icon) ? ICONS[icon] : Circle;
   return <C size={size} className={nodeSpec(type)?.category === "trigger" ? "text-primary" : undefined} aria-hidden />;
 }

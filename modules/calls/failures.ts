@@ -18,11 +18,11 @@ export { callFailures } from "@/modules/instance/call-failures";
 import { callDevicesTable } from "./db-schema/call-devices";
 import type { Identity } from "@/modules/shared/types";
 
-const runtime = globalThis as { flowplanCallFailures?: Set<string> };
+const runtime: typeof globalThis & { flowplanCallFailures?: Set<string> } = globalThis;
 const seen = (runtime.flowplanCallFailures ??= new Set());
 // A participant's browser reports that its connection to `peer` failed.
 // False when it was counted already (the same pair in the same call).
-export async function noteCallFailure(user: Identity, callId: string, clientId: string, peer: unknown, now = Date.now()) {
+export async function noteCallFailure(user: Identity, callId: string, clientId: string, peer: string, now = Date.now()) {
   const peerId = z.uuid().parse(peer);
   // From a person's main device or one they added (modules/calls/store.ts "Devices").
   const [member] = await orm

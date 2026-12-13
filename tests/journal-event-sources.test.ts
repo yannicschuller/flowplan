@@ -7,6 +7,7 @@ import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Identity, Page } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-journal-event-sources-"));
 const { id, run, one } = await import("../modules/platform/db");
@@ -26,13 +27,13 @@ const wid = await createWorkspace(owner.id, "Termine");
 await run("INSERT INTO members VALUES(?,?,?)", wid, member.id, "editor");
 await run("INSERT INTO members VALUES(?,?,?)", wid, reader.id, "viewer");
 const space = (await bootstrap(owner, wid)).spaces[0].id;
-const act = async (body: Record<string, unknown>, as = owner): Promise<any> => await command(as, body);
-const journalId = (await act({ action: "page.create", workspaceId: wid, spaceId: space, title: "Tagebuch", kind: "journal" })).id as string;
+const act = async <Input extends { action: string }>(body: Input, as = owner): Promise<any> => await command(as, body);
+const journalId = createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: space, title: "Tagebuch", kind: "journal" })).id;
 const journal = async () => (await one<Page>("SELECT * FROM pages WHERE id=?", journalId))!;
 const DATE = "2026-10-05";
 
-async function datedDatabase(title: string, fields: unknown[], views: unknown[], cells: Record<string, unknown>, spaceId = space) {
-  const pageId = (await act({ action: "page.create", workspaceId: wid, spaceId, title, kind: "database" })).id as string;
+async function datedDatabase(title: string, fields: unknown[], views: unknown[], cells: Record<string, string>, spaceId = space) {
+  const pageId = createdResult(await act({ action: "page.create", workspaceId: wid, spaceId, title, kind: "database" })).id;
   await run("UPDATE databases SET fields=?,views=? WHERE page_id=?", JSON.stringify(fields), JSON.stringify(views), pageId);
   await run("INSERT INTO rows(id,page_id,cells,position,created_by,updated_by) VALUES(?,?,?,?,?,?)", id(), pageId, JSON.stringify(cells), 0, owner.id, owner.id);
   return pageId;
@@ -101,7 +102,7 @@ test("the chosen date property of a database with several counts", async () => {
 });
 
 test("the list names the databases with a date the person may read", async () => {
-  const secretSpace = (await act({ action: "space.create", workspaceId: wid, name: "Geheim", private: true })).id as string;
+  const secretSpace = createdResult(await act({ action: "space.create", workspaceId: wid, name: "Geheim", private: true })).id;
   const secret = await datedDatabase(
     "Geheime Termine",
     titled([{ id: "d", name: "Datum", type: "date" }]),

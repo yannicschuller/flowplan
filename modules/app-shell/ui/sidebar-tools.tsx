@@ -209,7 +209,7 @@ export function SidebarToolRow({ tools, onHide, onCustomize, onChoose }: ToolPro
           {/* The popover is transformed. Keep the fixed anchor in viewport coordinates. */}
           {createPortal(
             <Dropdown.Trigger asChild>
-              <span className="context-anchor [position:fixed] w-[0] h-[0] pointer-events-none" style={{ left: menu.x, top: menu.y }} aria-hidden="true" />
+              <span className="context-anchor position-fixed size-fixed-0 pointer-events-none" style={{ left: menu.x, top: menu.y }} aria-hidden="true" />
             </Dropdown.Trigger>,
             document.body,
           )}

@@ -21,6 +21,7 @@ import { pagesTable } from "@/modules/platform/db-schema/pages";
 import { spacesTable } from "@/modules/platform/db-schema/spaces";
 import { usersTable } from "@/modules/platform/db-schema/users";
 import { workspaceGuestsTable } from "@/modules/platform/db-schema/workspace-guests";
+import type { CommandRunner } from "@/modules/platform/command-runner";
 import { HttpError } from "@/modules/platform/http-error";
 import { memberRole, pageRole, requirePage, spaceRole } from "@/modules/workspaces/permissions";
 import { canManageSpace } from "@/modules/workspaces/space-manage";
@@ -70,13 +71,14 @@ export const sealedKey = z
   })
   .strict();
 const publicKey = b64(64).refine((value) => Buffer.from(value, "base64").length === 32, "Ungültiger Schlüssel.");
+const cipherData = z.string().regex(/^[A-Za-z0-9+/]*={0,2}$/);
 const titleCipher = z
   .string()
   .max(8000)
   .refine((value) => {
     try {
-      const parsed = JSON.parse(value) as { v?: unknown; d?: unknown };
-      return Number.isInteger(parsed.v) && typeof parsed.d === "string" && /^[A-Za-z0-9+/]*={0,2}$/.test(parsed.d) && Object.keys(parsed).length === 2;
+      const parsed: { v?: unknown; d?: unknown } = JSON.parse(value);
+      return Number.isInteger(parsed.v) && cipherData.safeParse(parsed.d).success && Object.keys(parsed).length === 2;
     } catch {
       return false;
     }
@@ -129,18 +131,23 @@ const ALLOWED = new Set([
   // Chat (#951): the name only as ciphertext (modules/chat/chat.ts createChannel).
   "chat.channel.create",
 ]);
+const commandId = z.string().max(100);
+const bulkPageId = z.string();
 const PAGE_KEYS = ["pageId", "targetId", "parentId", "resourceId", "journalId", "sourcePageId", "targetPageId", "databaseId", "rootId"];
 const SPACE_KEYS = ["spaceId", "resourceId", "targetSpaceId"];
-export async function guardEncryptedCommand(action: string, b: Record<string, unknown>) {
-  const ids = (keys: string[]) => keys.map((key) => b[key]).filter((value): value is string => typeof value === "string" && value.length <= 100);
-  const pageIds = [...ids(PAGE_KEYS), ...(Array.isArray(b.pageIds) ? b.pageIds.filter((v): v is string => typeof v === "string") : [])];
+export async function guardEncryptedCommand(action: string, b: Parameters<CommandRunner>[1]) {
+  const ids = (keys: string[]) => keys.map((key) => b[key]).filter((value): value is string => value !== undefined && commandId.safeParse(value).success);
+  const pageIds = [...ids(PAGE_KEYS), ...(Array.isArray(b.pageIds) ? b.pageIds.filter((v): v is string => bulkPageId.safeParse(v).success) : [])];
   // One read per 500 pages, not one per page (pages.bulk names up to 1000).
-  const spaceOf = new Map<string, string>();
+  const spaceOf = new Map<string, string | null>();
   const unique = [...new Set(pageIds)];
   for (let i = 0; i < unique.length; i += 500)
     for (const page of await orm.select({ id: pagesTable.id, space_id: pagesTable.space_id }).from(pagesTable).where(inArray(pagesTable.id, unique.slice(i, i + 500))))
-      spaceOf.set(page.id, page.space_id as string);
-  const touched: string[] = pageIds.flatMap((pid) => (spaceOf.has(pid) ? [spaceOf.get(pid)!] : []));
+      spaceOf.set(page.id, page.space_id);
+  const touched = pageIds.flatMap((pid) => {
+    const sid = spaceOf.get(pid);
+    return sid === undefined ? [] : [sid];
+  });
   for (const sid of ids(SPACE_KEYS))
     if ((await orm.select({ one: sql`1` }).from(spacesTable).where(eq(spacesTable.id, sid)).limit(1)).length) touched.push(sid);
   const encrypted = (await mapAsync(touched, async (sid) => await encryptedSpace(sid))).filter((s): s is SpaceFlags => !!s);
@@ -161,7 +168,7 @@ export async function guardEncryptedCommand(action: string, b: Record<string, un
     if (space.encrypt_titles && b.title !== ENCRYPTED_TITLE) throw new HttpError(409, "In diesem Bereich sind Titel verschlüsselt.");
   }
   if (action === "page.update") {
-    const patch = (b.patch ?? {}) as Record<string, unknown>;
+    const patch: { cover?: unknown; cover_position?: unknown; title?: unknown } = b.patch ?? {};
     if (patch.cover !== undefined || patch.cover_position !== undefined) throw new HttpError(409, PLAINTEXT_REFUSED);
     if (space.encrypt_titles && patch.title !== undefined && patch.title !== ENCRYPTED_TITLE)
       throw new HttpError(409, "In diesem Bereich sind Titel verschlüsselt.");
@@ -227,9 +234,11 @@ async function requireHolder(user: Identity, space: SpaceFlags) {
     throw new HttpError(403, "Dir fehlt der Schlüssel dieses Bereichs. Ein Mitglied muss dich hinzufügen.");
 }
 
+const encryptedSpaceInput = z.object({ key: sealedKey, encryptTitles: z.boolean().optional() });
+
 // Called by space.create right after the space row exists.
-export async function makeSpaceEncrypted(user: Identity, spaceId: string, input: unknown) {
-  const data = z.object({ key: sealedKey, encryptTitles: z.boolean().optional() }).parse(input);
+export async function makeSpaceEncrypted(user: Identity, spaceId: string, input: Parameters<typeof encryptedSpaceInput.parse>[0]) {
+  const data = encryptedSpaceInput.parse(input);
   await requireIdentity(user.id);
   await orm
     .update(spacesTable)
@@ -240,7 +249,7 @@ export async function makeSpaceEncrypted(user: Identity, spaceId: string, input:
 }
 
 // Called by page.create for a page of an encrypted space.
-export async function afterEncryptedPageCreate(pageId: string, input: Record<string, unknown>) {
+export async function afterEncryptedPageCreate(pageId: string, input: Parameters<CommandRunner>[1]) {
   // Raw: a whole-row read of pages.
   const page = await one<Page>("SELECT * FROM pages WHERE id=?", pageId);
   const space = await encryptedSpace(page?.space_id);
@@ -355,8 +364,9 @@ export async function encryptedLog(page: Page, space: SpaceFlags, after: number)
   };
 }
 
-function ciphertext(value: unknown) {
-  const text = b64(Math.ceil((MAX_UPDATE * 4) / 3) + 4).parse(value);
+const updateCipher = b64(Math.ceil((MAX_UPDATE * 4) / 3) + 4);
+function ciphertext(value: Parameters<typeof updateCipher.parse>[0]) {
+  const text = updateCipher.parse(value);
   const data = Buffer.from(text, "base64");
   // Format byte, IV and GCM tag at least (modules/auth/e2ee.ts encryptContent).
   if (data.length < 29 || data[0] !== 1) throw new HttpError(400, "Ungültige Eingabe.");
@@ -365,7 +375,7 @@ function ciphertext(value: unknown) {
 
 // ---- Commands ----
 
-export async function e2eeCommand(user: Identity, action: string, b: Record<string, unknown>, afterCommit: (() => void)[]): Promise<unknown> {
+export async function e2eeCommand(user: Identity, action: string, b: Parameters<CommandRunner>[1], afterCommit: (() => void)[]) {
   switch (action) {
     case "e2ee.identity.setup": {
       if (user.apiScope || user.demo) throw new HttpError(403, "Nicht erlaubt.");
@@ -503,7 +513,7 @@ export async function e2eeCommand(user: Identity, action: string, b: Record<stri
         (await orm.insert(eu).values({ page_id: page.id, key_version: version, data, created_by: user.id, created_at: Date.now() }).returning({ seq: eu.seq }))[0].seq,
       );
       await orm.update(pagesTable).set({ updated_at: nowText() }).where(eq(pagesTable.id, page.id));
-      const client = typeof b.client === "string" && b.client.length <= 100 ? b.client : undefined;
+      const client = b.client === undefined ? undefined : commandId.safeParse(b.client).data;
       const encoded = data.toString("base64");
       afterCommit.push(() => hooks.publishEncryptedUpdate(documentKey(page.id, null, E2EE_GENERATION), { seq, version, data: encoded }, client));
       return { seq };
@@ -605,7 +615,7 @@ export async function encryptedArchive(user: Identity, spaceId: string) {
         updatedAt: page.updated_at,
         snapshot: snapshot ? { upto: snapshot.upto, version: snapshot.key_version, data: toB64(snapshot.data) } : null,
         updates: (await orm.select({ seq: eu.seq, key_version: eu.key_version, data: eu.data }).from(eu).where(eq(eu.page_id, page.id)).orderBy(asc(eu.seq))).map((u) => ({ seq: u.seq, version: u.key_version, data: toB64(u.data) })),
-        files: (await orm.select({ id: filesTable.id, size: filesTable.size }).from(filesTable).where(eq(filesTable.page_id, page.id))) as { id: string; size: number }[],
+        files: await orm.select({ id: filesTable.id, size: filesTable.size }).from(filesTable).where(eq(filesTable.page_id, page.id)),
       };
     }),
   };

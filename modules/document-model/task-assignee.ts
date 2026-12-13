@@ -10,6 +10,8 @@
 // { id, name } – the name as it was when the person was picked, like a
 // mention's label, so Markdown and exports can name them without the
 // member list. Client-safe and small (it runs in the editor bundle).
+import { z } from "zod";
+
 export type TaskAssignee = { id: string; name: string };
 
 export const TASK_ASSIGNEES_MAX = 20;
@@ -17,22 +19,25 @@ const NAME_MAX = 200;
 const ID = /^[\w-]{1,64}$/;
 
 // Only well-formed values survive: up to 20 people, each once.
-export function parseTaskAssignees(raw: unknown): TaskAssignee[] {
-  let value: unknown = raw;
-  if (typeof raw === "string") {
-    if (!raw || raw.length > 20_000) return [];
-    try {
-      value = JSON.parse(raw);
-    } catch {
-      return [];
-    }
+const assigneeText = z.string();
+const assigneeList = z.transform((raw): unknown[] => {
+  if (Array.isArray(raw)) return raw;
+  const text = assigneeText.safeParse(raw);
+  if (!text.success || !text.data || text.data.length > 20_000) return [];
+  try {
+    const list: unknown = JSON.parse(text.data);
+    return Array.isArray(list) ? list : [];
+  } catch {
+    return [];
   }
-  if (!Array.isArray(value)) return [];
+});
+export function parseTaskAssignees(raw: z.input<typeof assigneeList>): TaskAssignee[] {
   const out: TaskAssignee[] = [];
-  for (const entry of value) {
-    const id = typeof entry?.id === "string" ? entry.id.toLowerCase() : "";
+  for (const entry of assigneeList.parse(raw)) {
+    if (!(z.util.isObject(entry) || Array.isArray(entry)) || !("id" in entry)) continue;
+    const id = assigneeText.safeParse(entry.id).data?.toLowerCase() ?? "";
     if (!ID.test(id) || out.some((p) => p.id === id)) continue;
-    const name = typeof entry?.name === "string" ? entry.name.replace(/\s+/g, " ").trim().slice(0, NAME_MAX) : "";
+    const name = assigneeText.safeParse("name" in entry ? entry.name : undefined).data?.replace(/\s+/g, " ").trim().slice(0, NAME_MAX) ?? "";
     out.push({ id, name });
     if (out.length >= TASK_ASSIGNEES_MAX) break;
   }
@@ -44,16 +49,16 @@ export function taskAssigneesValue(list: readonly TaskAssignee[] | null | undefi
   return clean.length ? JSON.stringify(clean) : null;
 }
 // One more person (at the end; a person already there stays where they are).
-export function withTaskAssignee(raw: unknown, person: TaskAssignee): string | null {
+export function withTaskAssignee(raw: z.input<typeof assigneeList>, person: TaskAssignee): string | null {
   const list = parseTaskAssignees(raw);
   return list.some((p) => p.id === person.id.toLowerCase()) ? taskAssigneesValue(list) : taskAssigneesValue([...list, person]);
 }
 // Without one person.
-export function withoutTaskAssignee(raw: unknown, id: string): string | null {
+export function withoutTaskAssignee(raw: z.input<typeof assigneeList>, id: string): string | null {
   return taskAssigneesValue(parseTaskAssignees(raw).filter((p) => p.id !== id.toLowerCase()));
 }
 // "@Anna @Ben" – how exports name them after a task's text ("" for nobody).
-export const taskAssigneesText = (raw: unknown) =>
+export const taskAssigneesText = (raw: z.input<typeof assigneeList>) =>
   parseTaskAssignees(raw)
     .map((p) => `@${p.name || "?"}`)
     .join(" ");

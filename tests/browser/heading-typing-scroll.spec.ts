@@ -1,3 +1,4 @@
+import type { Editor } from "@tiptap/core";
 import { test, expect, type Page } from "@playwright/test";
 
 // #789: typing a new heading on an iPhone (the app's WKWebView), the page
@@ -32,7 +33,8 @@ async function fakeIosKeyboard(page: Page) {
     });
     real.addEventListener("resize", () => target.dispatchEvent(new Event("resize")));
     Object.defineProperty(window, "visualViewport", { configurable: true, get: () => fake });
-    (window as unknown as { __keyboard: (height: number) => void }).__keyboard = (height) => {
+    const w: Window & { __keyboard?: (height: number) => void } = window;
+    w.__keyboard = (height) => {
       state.height = height ? document.documentElement.clientHeight - height : null;
       target.dispatchEvent(new Event("resize"));
       target.dispatchEvent(new Event("scroll"));
@@ -61,9 +63,8 @@ async function openLongDocument(page: Page, lines: number) {
     await expect(welcome).toBeHidden();
   }
   await page.evaluate((n) => {
-    const dom = document.querySelector(".page-layout .ProseMirror") as HTMLElement & {
-      editor: { commands: { insertContent: (html: string) => boolean } };
-    };
+    const dom: (Element & { editor?: Editor }) | null = document.querySelector(".page-layout .ProseMirror");
+    if (!dom?.editor) throw new Error("Missing ProseMirror editor");
     dom.editor.commands.insertContent(Array.from({ length: n }, (_, i) => `<p>Absatz ${i + 1} mit etwas Text</p>`).join(""));
   }, lines);
   await expect(editor.locator("p")).toHaveCount(lines);
@@ -78,9 +79,10 @@ async function openLongDocument(page: Page, lines: number) {
 // the toolbar docked on it).
 const measure = (page: Page) =>
   page.evaluate(() => {
-    const pane = document.querySelector(".main-scroll") as HTMLElement;
+    const pane = document.querySelector(".main-scroll");
+    if (!pane) throw new Error("Missing scroll pane");
     const node = window.getSelection()?.focusNode;
-    const block = node ? (node.nodeType === 1 ? (node as Element) : node.parentElement!).closest("p, h1, h2, h3") : null;
+    const block = node ? (node instanceof Element ? node : node.parentElement!).closest("p, h1, h2, h3") : null;
     const line = block?.getBoundingClientRect();
     const vv = window.visualViewport!;
     const toolbar = document.querySelector(".page-layout .editor-toolbar")?.getBoundingClientRect();
@@ -116,7 +118,11 @@ for (const variant of [
     else await middle.click();
     await expect.poll(() => page.evaluate(() => !!document.activeElement?.closest(".ProseMirror"))).toBe(true);
     if (mobile) {
-      await page.evaluate((h) => (window as unknown as { __keyboard: (h: number) => void }).__keyboard(h), KEYBOARD);
+      await page.evaluate((h) => {
+        const w: Window & { __keyboard?: (h: number) => void } = window;
+        if (w.__keyboard === undefined) throw new Error("Missing __keyboard");
+        return w.__keyboard(h);
+      }, KEYBOARD);
       await expect(page.locator(".app-shell")).toHaveClass(/keyboard-open/);
     }
     // On macOS End scrolls the pane to the bottom without moving the caret.

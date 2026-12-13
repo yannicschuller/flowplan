@@ -4,7 +4,7 @@
 import { penPolygons } from "../modules/notebooks/pen-outline";
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { PDFDocument, PDFName, degrees } from "pdf-lib";
+import { PDFDict, PDFDocument, PDFName, degrees } from "pdf-lib";
 import { samplePdf } from "./helpers/pdf";
 import {
   applyMatrix,
@@ -16,7 +16,7 @@ import {
   viewSize,
   viewToPdfMatrix,
 } from "../modules/shared/ink/coords";
-import { INK_FORMAT, INK_LIMITS, emptyInk, hasInk, inkText, parseInk, serializeInk, withPage, type InkStroke, type InkText } from "../modules/shared/ink/model";
+import { INK_FORMAT, INK_LIMITS, emptyInk, hasInk, inkText, parseInk, serializeInk, withPage, type InkItem, type InkStroke, type InkText } from "../modules/shared/ink/model";
 import {
   copyItems,
   eraseItems,
@@ -50,6 +50,16 @@ const pen = (id: string, points: [number, number, number?][], extra: Partial<Ink
 const line = (id: string, x1: number, y1: number, x2: number, y2: number, steps = 20) =>
   pen(id, Array.from({ length: steps + 1 }, (_, i): [number, number] => [x1 + ((x2 - x1) * i) / steps, y1 + ((y2 - y1) * i) / steps]));
 
+function requireText(item: InkItem | null) {
+  assert.ok(item && item.type === "text");
+  return item;
+}
+
+function requireStroke(item: InkItem) {
+  assert.ok(item.type === "pen" || item.type === "highlighter");
+  return item;
+}
+
 test("page units ↔ screen: independent of zoom", () => {
   const page = { width: 612, height: 792 };
   for (const zoom of [0.5, 1, 2.75]) {
@@ -71,7 +81,8 @@ test("page units ↔ device pixels of a canvas at zoom and device pixel ratio", 
   assert.equal(canvasSize(page, 900, 3).ratio, 2);
   assert.equal(canvasSize(page, 300, 0).scale, 0.5);
   // The same point at another zoom: same page units.
-  const a = deviceToPage(...(Object.values(pageToDevice(55.5, 70.25, page, 450, 1.5)) as [number, number]), page, 450, 1.5);
+  const { x, y } = pageToDevice(55.5, 70.25, page, 450, 1.5);
+  const a = deviceToPage(x, y, page, 450, 1.5);
   assert.deepEqual(a, { x: 55.5, y: 70.25 });
 });
 
@@ -123,13 +134,13 @@ test("stored ink: parsed strictly, serialized in page order, typed text for sear
     },
   });
   assert.deepEqual(Object.keys(doc.pages).sort(), ["10", "2"]);
-  const first = doc.pages["2"][0] as InkStroke;
+  const first = requireStroke(doc.pages["2"][0]);
   // Rounded to two decimals; the incomplete triple at the end is dropped.
   assert.deepEqual(first.points, [1.23, 2.35, 0.5, 3, 4, 0.71]);
   // An invalid colour falls back, the stroke stays.
-  assert.equal((doc.pages["2"][1] as InkStroke).color, "#1f1f1f");
+  assert.equal(doc.pages["2"][1].color, "#1f1f1f");
   assert.equal(doc.pages["2"].length, 3);
-  assert.equal((doc.pages["10"][0] as InkText).color, "#e03131");
+  assert.equal(doc.pages["10"][0].color, "#e03131");
   const json = serializeInk(doc);
   assert.ok(json.indexOf('"2"') < json.indexOf('"10"'));
   assert.deepEqual(parseInk(json), doc);
@@ -172,7 +183,7 @@ test("erasers: whole strokes, or only the part under the eraser", () => {
   // Nothing hit: the same list (no undo step).
   assert.equal(eraseItems(items, [{ x: 50, y: 25 }], 3), items);
   const cut = erasePartial(items, [{ x: 50, y: 0 }], 5);
-  const parts = cut.filter((i) => i.type === "pen" && i.points[1] === 0) as InkStroke[];
+  const parts = cut.filter((i) => i.type === "pen" && i.points[1] === 0).map(requireStroke);
   assert.equal(parts.length, 2);
   assert.equal(parts[0].id, "a");
   assert.notEqual(parts[1].id, "a");
@@ -198,15 +209,15 @@ test("lasso, move, resize, recolour and copy", () => {
   // Most of a stroke inside counts; "half" is mostly outside.
   assert.deepEqual(lassoItems(items, square), ["in"]);
   const moved = transformItems(items, new Set(["in"]), { dx: 5, dy: 7 });
-  assert.deepEqual(strokePoints(moved[0] as InkStroke)[0], { x: 15, y: 17, p: 0.5 });
+  assert.deepEqual(strokePoints(requireStroke(moved[0]))[0], { x: 15, y: 17, p: 0.5 });
   assert.equal(moved[1], items[1]);
   const scaled = transformItems(items, new Set(["in"]), { scale: 2, ox: 10, oy: 10 });
-  assert.deepEqual(strokePoints(scaled[0] as InkStroke).at(-1), { x: 70, y: 10, p: 0.5 });
-  assert.equal((scaled[0] as InkStroke).width, 4);
-  assert.equal((recolorItems(items, new Set(["out"]), "#e03131")[1] as InkStroke).color, "#e03131");
+  assert.deepEqual(strokePoints(requireStroke(scaled[0])).at(-1), { x: 70, y: 10, p: 0.5 });
+  assert.equal(requireStroke(scaled[0]).width, 4);
+  assert.equal(recolorItems(items, new Set(["out"]), "#e03131")[1].color, "#e03131");
   const copies = copyItems([items[0]], 12, 12);
   assert.notEqual(copies[0].id, "in");
-  assert.equal(strokePoints(copies[0] as InkStroke)[0].x, 22);
+  assert.equal(strokePoints(requireStroke(copies[0]))[0].x, 22);
 });
 
 test("holding the pen still snaps a stroke to a line or shape", () => {
@@ -325,7 +336,7 @@ test("text faces: optional, kept when known, older text unchanged; SVG and PDF n
       ],
     },
   });
-  const [old, hand, serif, odd] = doc.pages["1"] as InkText[];
+  const [old, hand, serif, odd] = doc.pages["1"].map(requireText);
   // Text without a face stays exactly as stored before (no new field).
   assert.deepEqual(old, { id: "old", type: "text", color: "#1f1f1f", size: 14, x: 10, y: 20, text: "Alt" });
   assert.equal(hand.font, "caveat");
@@ -342,7 +353,7 @@ test("text faces: optional, kept when known, older text unchanged; SVG and PDF n
   const bytes = await flattenInk(samplePdf(["Eins"]), withPage(emptyInk(), "1", doc.pages["1"]));
   const fonts = (await PDFDocument.load(bytes)).context
     .enumerateIndirectObjects()
-    .map(([, obj]) => String((obj as { get?: (k: unknown) => unknown }).get?.(PDFName.of("BaseFont")) ?? ""))
+    .map(([, obj]) => obj instanceof PDFDict ? String(obj.get(PDFName.of("BaseFont")) ?? "") : "")
     .filter(Boolean);
   assert.ok(fonts.includes("/Times-Roman"), fonts.join());
   assert.ok(fonts.includes("/Helvetica"), fonts.join());

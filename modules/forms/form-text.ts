@@ -24,7 +24,7 @@ export function cleanFormText(value: string): string {
 }
 
 // The text of a description without its formatting.
-export const formTextPlain = (value: unknown) => toPlain(value, FORM_TEXT);
+export const formTextPlain = (value: Parameters<typeof toPlain>[0]) => toPlain(value, FORM_TEXT);
 
 // The descriptions of a form's settings (and of its survey's questions),
 // cleaned for storing.
@@ -33,7 +33,7 @@ export function cleanFormConfigTexts(config: FormConfig): FormConfig {
     ...config,
     description: cleanFormText(config.description),
     descriptions: Object.fromEntries(Object.entries(config.descriptions).map(([k, v]) => [k, cleanFormText(v)])),
-    ...(config.survey ? { survey: cleanSurveyTexts(config.survey) } : {}),
+    ...(!!config.survey && { survey: cleanSurveyTexts(config.survey) }),
   };
 }
 

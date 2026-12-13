@@ -18,7 +18,7 @@ export function transcriptPassages(segments: TranscriptSegment[], maxChars = 600
     const joinable =
       current && last && current.speaker === segment.speaker && segment.start - last.end <= 20 && current.text.length + segment.text.length < maxChars;
     if (joinable) current.text = `${current.text} ${segment.text}`;
-    else passages.push({ start: segment.start, ...(segment.speaker ? { speaker: segment.speaker } : {}), text: segment.text });
+    else passages.push({ start: segment.start, ...(!!segment.speaker && { speaker: segment.speaker }), text: segment.text });
     last = segment;
   }
   return passages;

@@ -16,12 +16,15 @@
 // not text. Backspace or ⌘/Ctrl+Z right after a conversion brings the typed
 // text back (TipTap's undoInputRule) – also with the collaboration's undo,
 // which would otherwise take the typing of the last half second along.
-import { Extension, InputRule, type AnyExtension } from "@tiptap/core";
+import { Extension, InputRule } from "@tiptap/core";
+import { z } from "zod";
 import { Plugin, PluginKey, TextSelection } from "@tiptap/pm/state";
 import type { Node as PMNode, ResolvedPos } from "@tiptap/pm/model";
-import { dollarMathAtEnd, insideOpenDollarMath, type DollarMath } from "./math-dollars";
+import { dollarMathAtEnd, insideOpenDollarMath } from "./math-dollars";
 
-type Converted = { end: number; inline: boolean } | null;
+const formulaMatch = z.object({ expression: z.string(), display: z.boolean() });
+const conversion = z.object({ end: z.int().nonnegative(), inline: z.boolean() }).nullable();
+type Converted = z.infer<typeof conversion>;
 const mathDollarKey = new PluginKey<Converted>("mathDollars");
 
 function hasCode(doc: PMNode, from: number, to: number) {
@@ -65,7 +68,7 @@ export const MathDollars = Extension.create<MathDollarsOptions>({
           return math ? { index: math.from, text: text.slice(math.from), data: { math } } : null;
         },
         handler: ({ state, range, match }) => {
-          const math = (match.data as { math?: DollarMath } | undefined)?.math;
+          const math = formulaMatch.safeParse(match.data?.math).data;
           if (!math) return null;
           const { tr } = state;
           const $from = tr.doc.resolve(range.from);
@@ -116,7 +119,8 @@ export const MathDollars = Extension.create<MathDollarsOptions>({
       Enter: () => {
         const open = this.options.openBlock;
         const { state, view } = this.editor;
-        const { $cursor } = state.selection as TextSelection;
+        if (!(state.selection instanceof TextSelection)) return false;
+        const { $cursor } = state.selection;
         const block = state.schema.nodes.mathBlock;
         if (!open || !block || !$cursor || view.composing || !this.editor.isEditable) return false;
         if ($cursor.parent.textContent !== "$$" || $cursor.parent.childCount !== 1 || $cursor.parentOffset !== 2) return false;
@@ -135,8 +139,8 @@ export const MathDollars = Extension.create<MathDollarsOptions>({
         state: {
           init: () => null,
           apply(tr, value) {
-            const meta = tr.getMeta(mathDollarKey) as Converted | undefined;
-            if (meta !== undefined) return meta;
+            const meta = tr.getMeta(mathDollarKey);
+            if (meta !== undefined) return conversion.parse(meta);
             if (!value) return null;
             // Other plugins' follow-up steps (block ids …) keep it.
             if (tr.getMeta("appendedTransaction") && !tr.selectionSet) return tr.docChanged ? { ...value, end: tr.mapping.map(value.end) } : value;
@@ -163,10 +167,10 @@ export const MathDollars = Extension.create<MathDollarsOptions>({
 
 // Another extension's input rules (Typography: "^2" → "²", "->" → "→")
 // leave the LaTeX of a formula being typed between dollars alone.
-export function outsideDollarMath<E extends AnyExtension>(extension: E): E {
+export function outsideDollarMath<Options, Storage>(extension: Extension<Options, Storage>) {
   return extension.extend({
     addInputRules() {
-      const rules = (this.parent?.() || []) as InputRule[];
+      const rules = this.parent?.() ?? [];
       return rules.map(
         (rule) =>
           new InputRule({
@@ -180,5 +184,5 @@ export function outsideDollarMath<E extends AnyExtension>(extension: E): E {
           }),
       );
     },
-  }) as E;
+  });
 }

@@ -44,7 +44,7 @@ async function adminReason(channel: ChatChannel, space: Space | undefined, userI
   return promoted.has(userId) ? "promoted" : null;
 }
 
-export async function channelPeople(user: Identity, channelId: unknown) {
+export async function channelPeople(user: Identity, channelId: Parameters<typeof uuid.parse>[0]) {
   const { channel } = await requireChannel(user, channelId);
   // raw: the whole spaces row is the Space canManageSpace reads
   const space = channel.space_id ? await spaceRow(channel.space_id) : undefined;
@@ -77,8 +77,9 @@ export async function channelPeople(user: Identity, channelId: unknown) {
 // chat.channel.admins: channel admins promote people who may read the
 // channel, and demote promoted ones (who manages the space or created the
 // channel stays one).
-export async function setChannelAdmins(user: Identity, input: unknown) {
-  const b = z.object({ channelId: uuid, add: z.array(uuid).max(50).optional(), remove: z.array(uuid).max(50).optional() }).parse(input);
+const setChannelAdminsInput = z.object({ channelId: uuid, add: z.array(uuid).max(50).optional(), remove: z.array(uuid).max(50).optional() });
+export async function setChannelAdmins(user: Identity, input: Parameters<typeof setChannelAdminsInput.parse>[0]) {
+  const b = setChannelAdminsInput.parse(input);
   const { channel, access } = await requireChannel(user, b.channelId);
   if (channel.kind !== "channel") fail(404, CHAT_TEXTS.notFound);
   await requireModuleIn("chat", channel.workspace_id);
@@ -122,7 +123,7 @@ export const exportFileName = (title: string, format: "md" | "json", now = Date.
 // The history as this reader may see it: deleted messages left out,
 // references resolved for them (a page's title only when they may read it),
 // thread replies after their message. Markdown or JSON.
-export async function exportChannel(user: Identity, channelId: unknown, format: "md" | "json", now = Date.now()) {
+export async function exportChannel(user: Identity, channelId: Parameters<typeof uuid.parse>[0], format: "md" | "json", now = Date.now()) {
   const { channel, access } = await requireChannel(user, channelId);
   if (access.encrypted || channel.name_cipher) fail(409, CHAT_TEXTS.exportEncrypted);
   // raw: whole chat_messages rows into the export (columns the schema may lack stay), and
@@ -158,7 +159,7 @@ export async function exportChannel(user: Identity, channelId: unknown, format: 
       authorId: m.author_id,
       text: m.text ? await readableText(user, channel.workspace_id, m.text) : "",
       createdAt: iso(Number(m.created_at)),
-      ...(m.edited_at ? { editedAt: iso(Number(m.edited_at)) } : {}),
+      ...(!!m.edited_at && { editedAt: iso(Number(m.edited_at)) }),
       threadId: m.thread_id,
       alsoChannel: !!m.also_channel,
       files: files.filter((f) => f.message_id === m.id).map((f) => ({ id: f.id, name: f.name || "file", mime: f.mime || "application/octet-stream", size: Number(f.size || 0) })),
@@ -185,7 +186,7 @@ export async function exportChannel(user: Identity, channelId: unknown, format: 
     private: !!channel.private,
     topic: channel.topic,
     description: channel.description ?? null,
-    ...(channel.kind === "direct" ? { members } : {}),
+    ...(channel.kind === "direct" && { members }),
   };
   const fileName = exportFileName(title, format, now);
   if (format === "json")

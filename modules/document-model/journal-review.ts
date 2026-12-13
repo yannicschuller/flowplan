@@ -5,6 +5,7 @@
 // modules/journal/journal-extras.ts and modules/journal/journal-summary.ts,
 // which re-export or import it, so modules/ai reads them without the journal's
 // PIN, template and calendar machinery.
+import { z } from "zod";
 import * as Y from "yjs";
 import { Node as PMNode } from "@tiptap/pm/model";
 import { yDocToProsemirrorJSON } from "y-prosemirror";
@@ -114,7 +115,7 @@ export async function journalReview(journal: Page, from: string, to: string) {
     places: [...places],
     trackers: settings.trackers.map((tracker) => {
       const values = trackerValues.get(tracker.id) || [];
-      const numbers = values.map((v) => (typeof v.value === "boolean" ? (v.value ? 1 : 0) : v.value));
+      const numbers = values.map(({ value }) => value === true ? 1 : value === false ? 0 : value);
       return {
         ...tracker,
         count: values.length,
@@ -129,6 +130,7 @@ export async function journalReview(journal: Page, from: string, to: string) {
 // tasks move on to each new day (modules/journal/journal.ts), so they live on the
 // journal's latest day, marked with the day they were first written; copied
 // on instead (#469), the originals left behind are closed and not counted.
+const journalSince = z.string().catch("");
 export async function stillOpenTasks(journal: Page, from: string, to: string) {
   // Raw SQL: read as a Page.
   const latest = await one<Page>(
@@ -143,7 +145,7 @@ export async function stillOpenTasks(journal: Page, from: string, to: string) {
   const doc = PMNode.fromJSON(schema(), yDocToProsemirrorJSON(ydoc, "default"));
   ydoc.destroy();
   return openTasks(doc).flatMap((task) => {
-    const since = typeof task.attrs.journalSince === "string" && task.attrs.journalSince ? task.attrs.journalSince : latest.journal_date!;
+    const since = journalSince.parse(task.attrs.journalSince) || latest.journal_date!;
     const text = task.firstChild?.textContent.trim() || task.textContent.trim();
     return text && since <= to ? [{ text, since, dayId: latest.id, date: latest.journal_date! }] : [];
   });

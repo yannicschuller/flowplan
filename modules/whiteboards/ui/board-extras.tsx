@@ -6,9 +6,12 @@
 // embeds and PDFs, cropping pictures, the template gallery, exports and
 // the presenter view. whiteboard.tsx calls useBoardExtras() once and puts
 // its pieces where they belong (actions, style bar, world layer, overlays).
+import { useLiveRef } from "@/modules/ui/ui/use-live-ref";
+import { errorText } from "@/modules/platform/error-message";
 import type { NewItem, BoardApi } from "@/modules/whiteboards/ui/board-api";
 export type { BoardApi } from "@/modules/whiteboards/ui/board-api";
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useMemo, useRef, useState, type ReactNode } from "react";
+import { useSubscription } from "@/modules/ui/ui/effects";
 import * as Y from "yjs";
 import {
   DownloadSimple,
@@ -87,10 +90,12 @@ const store = (key: string, on: boolean) => {
 };
 const isMod = (e: { metaKey: boolean; ctrlKey: boolean }) => e.metaKey || e.ctrlKey;
 // The board's elements as its document holds them at this moment.
-function boardItemsNow(itemsMap: Y.Map<Y.Map<unknown>>): WhiteboardItem[] {
-  const list: WhiteboardItem[] = [];
+function boardItemsNow(itemsMap: Y.Map<Y.Map<unknown>>) {
+  const list: Parameters<typeof frameSequence>[0] = [];
   itemsMap.forEach((value, id) => {
-    if (value instanceof Y.Map) list.push({ ...(value.toJSON() as WhiteboardItem), id });
+    if (!(value instanceof Y.Map)) return;
+    const { type, x, y, w, h, slide, presentHidden } = value.toJSON();
+    list.push({ id, type, x, y, w, h, slide, presentHidden });
   });
   return list;
 }
@@ -98,8 +103,12 @@ function boardItemsNow(itemsMap: Y.Map<Y.Map<unknown>>): WhiteboardItem[] {
 export function useBoardExtras(api: BoardApi) {
   const t = useT();
   const { items, byId, selection, editable, presenting, slides, framesOpen, setFramesOpen } = api;
-  const ref = useRef(api);
-  ref.current = api;
+  const ref = useLiveRef(api);
+  const board = {
+    get current() {
+      return ref.current ?? api;
+    },
+  };
   const [entered, setEntered] = useState<string | null>(null),
     [minimap, setMinimap] = useState(() => stored("flowplan-board-minimap")),
     [searchOpen, setSearchOpen] = useState(false),
@@ -118,6 +127,7 @@ export function useBoardExtras(api: BoardApi) {
 
   // ---- flying to elements, element links ----
   const flyTo = useCallback((item: WhiteboardItem) => {
+    if (!ref.current) return;
     const { container, moveCamera, fitToContent, byId: map } = ref.current;
     if (item.type === "frame") {
       const rect = container.current?.getBoundingClientRect();
@@ -133,9 +143,10 @@ export function useBoardExtras(api: BoardApi) {
       if (rect) moveCamera({ zoom, x: box.x + box.w / 2 - rect.width / zoom / 2, y: box.y + box.h / 2 - rect.height / zoom / 2 });
       else fitToContent([item]);
     }
-  }, []);
+  }, [ref]);
   const jump = useCallback(
     (itemId: string) => {
+      if (!ref.current) return;
       const { folding } = ref.current;
       const item = ref.current.byId.get(itemId) ?? folding.stored(itemId);
       if (!item) {
@@ -146,46 +157,29 @@ export function useBoardExtras(api: BoardApi) {
       flyTo(folding.reveal(itemId) ? (folding.stored(itemId) ?? item) : item);
       ref.current.setSelection(new Set(selectionUnit(item, ref.current.items, null)));
     },
-    [flyTo, t],
+    [flyTo, t, ref],
   );
-  // #page=<board>&item=<element>: open zoomed to the element, also when the
-  // hash changes on the open board. The element part then leaves the
-  // address, so a reload shows the board as last seen.
-  useEffect(() => {
-    const go = () => {
-      const target = parsePageLocation(location.hash);
-      if (!target?.itemId || target.pageId !== ref.current.pageId) return;
-      const id = target.itemId;
-      history.replaceState(null, "", `${location.pathname}${location.search}#page=${target.pageId}`);
-      requestAnimationFrame(() => {
-        jump(id);
-        setFlashed(id);
-      });
-    };
-    go();
-    window.addEventListener("hashchange", go);
-    return () => window.removeEventListener("hashchange", go);
-  }, [jump]);
-  useEffect(() => {
-    if (!flashed) return;
-    const timer = setTimeout(() => setFlashed(null), 2400);
+  useSubscription(() => {
+    const timer = flashed ? setTimeout(() => setFlashed(null), 2400) : undefined;
     return () => clearTimeout(timer);
   }, [flashed]);
   const copyLink = useCallback(
     (itemId: string) => {
+      if (!ref.current) return;
       const link = elementLink(location.origin, ref.current.pageId, itemId);
-      void navigator.clipboard
+      navigator.clipboard
         ?.writeText(link)
         .then(() => showToast({ text: t("Link kopiert", "Link copied") }))
         .catch(() => showToast({ text: link }));
     },
-    [t],
+    [t, ref],
   );
 
   // ---- pointer on links and buttons inside elements ----
   function onPointerDownCapture(e: React.PointerEvent): boolean {
     if (e.button !== 0) return false;
-    const el = (e.target as Element | null)?.closest?.("[data-wb-href], [data-wb-item], [data-wb-embed], [data-wb-pdf], [data-wb-play]");
+    if (!(e.target instanceof Element)) return false;
+    const el = e.target.closest("[data-wb-href], [data-wb-item], [data-wb-embed], [data-wb-pdf], [data-wb-play]");
     if (!el) return false;
     e.stopPropagation();
     // The play button of a video in a table cell (#455).
@@ -200,7 +194,7 @@ export function useBoardExtras(api: BoardApi) {
     if (href) {
       // Web links open with their own click (new tab); element links of
       // this board fly there.
-      const target = linkTarget(href, ref.current.pageId, location.origin);
+      const target = linkTarget(href, board.current.pageId, location.origin);
       if (target?.kind === "item") {
         e.preventDefault();
         jump(target.itemId);
@@ -213,14 +207,14 @@ export function useBoardExtras(api: BoardApi) {
     const embed = el.getAttribute("data-wb-embed");
     if (embed && owner) setEmbedLoaded(owner, embed === "load");
     const pdf = el.getAttribute("data-wb-pdf");
-    const target = owner ? ref.current.byId.get(owner) : undefined;
-    if (pdf === "ink" && target && ref.current.editable) {
+    const target = owner ? board.current.byId.get(owner) : undefined;
+    if (pdf === "ink" && target && board.current.editable) {
       // The PDF's annotations on this element, on or off (#455).
-      ref.current.change(() => ref.current.setProps(owner, { hideInk: target.hideInk ? undefined : true }));
-    } else if (pdf && target && ref.current.editable) {
+      board.current.change(() => board.current.setProps(owner, { hideInk: target.hideInk ? undefined : true }));
+    } else if (pdf && target && board.current.editable) {
       // Within the pages the element shows (#455).
       const page = steppedPage(target, pdfPageCount(target.src || ""), pdf === "next" ? 1 : -1);
-      ref.current.change(() => ref.current.setProps(owner, { page }));
+      board.current.change(() => board.current.setProps(owner, { page }));
     } else if (pdf && target) {
       // Viewers page through on their own: the viewer opens.
       openPdf(target.src || "", target.text || "PDF");
@@ -244,7 +238,7 @@ export function useBoardExtras(api: BoardApi) {
     const group = unitGroup(item, entered);
     if (!group) return false;
     setEntered(group);
-    ref.current.setSelection(new Set(selectionUnit(item, ref.current.items, group)));
+    board.current.setSelection(new Set(selectionUnit(item, board.current.items, group)));
     return true;
   }
 
@@ -285,16 +279,16 @@ export function useBoardExtras(api: BoardApi) {
   function onMove(e: React.PointerEvent): boolean {
     const s = scaling.current;
     if (!s) return false;
-    const p = ref.current.toWorld(e.clientX, e.clientY);
+    const p = board.current.toWorld(e.clientX, e.clientY);
     const next = resizeBox(s.box, s.handle, p.x - s.start.x, p.y - s.start.y, true);
     const changes = scaleSelection(s.origins, s.box, next);
-    ref.current.change(() => changes.forEach(({ id, props }) => ref.current.setProps(id, props)));
+    board.current.change(() => changes.forEach(({ id, props }) => board.current.setProps(id, props)));
     return true;
   }
   function onUp(): boolean {
     if (!scaling.current) return false;
     scaling.current = null;
-    ref.current.holdUndo(false);
+    board.current.holdUndo(false);
     return true;
   }
 
@@ -314,13 +308,34 @@ export function useBoardExtras(api: BoardApi) {
   const matches = useMemo(() => (searchOpen ? searchBoard(allItems, query, ctx) : []), [searchOpen, allItems, query, ctx]);
   const current = matches.length ? matches[Math.min(hit, matches.length - 1)] : undefined;
   const lastFlown = useRef("");
-  useEffect(() => {
-    if (!current || lastFlown.current === `${query}:${current.id}`) return;
-    lastFlown.current = `${query}:${current.id}`;
-    const { folding } = ref.current;
-    const item = folding.reveal(current.id) ? folding.stored(current.id) : (ref.current.byId.get(current.id) ?? folding.stored(current.id));
-    if (item) flyTo(item);
-  }, [current, query, flyTo]);
+  // #page=<board>&item=<element>: open zoomed to the element, also when the
+  // hash changes on the open board. The element part then leaves the
+  // address, so a reload shows the board as last seen.
+  const linked = useRef<typeof jump | null>(null);
+  useSubscription(() => {
+    const go = () => {
+      const target = parsePageLocation(location.hash);
+      if (!target?.itemId || target.pageId !== ref.current?.pageId) return;
+      const id = target.itemId;
+      history.replaceState(null, "", `${location.pathname}${location.search}#page=${target.pageId}`);
+      requestAnimationFrame(() => {
+        jump(id);
+        setFlashed(id);
+      });
+    };
+    if (linked.current !== jump) {
+      linked.current = jump;
+      go();
+    }
+    if (current && ref.current && lastFlown.current !== `${query}:${current.id}`) {
+      lastFlown.current = `${query}:${current.id}`;
+      const { folding } = ref.current;
+      const item = folding.reveal(current.id) ? folding.stored(current.id) : (ref.current.byId.get(current.id) ?? folding.stored(current.id));
+      if (item) flyTo(item);
+    }
+    window.addEventListener("hashchange", go);
+    return () => window.removeEventListener("hashchange", go);
+  }, [jump, ref, current, query, flyTo]);
   const step = (delta: number) => {
     if (!matches.length) return;
     lastFlown.current = "";
@@ -331,7 +346,7 @@ export function useBoardExtras(api: BoardApi) {
     setSearchOpen(false);
     setTag("");
     lastFlown.current = "";
-    requestAnimationFrame(() => ref.current.container.current?.focus({ preventScroll: true }));
+    requestAnimationFrame(() => ref.current?.container.current?.focus({ preventScroll: true }));
   };
 
   // ---- presentation ----
@@ -343,8 +358,8 @@ export function useBoardExtras(api: BoardApi) {
   const openPresenter = useBoardPresenter({
     active: presenting !== null,
     index: presenting ?? 0,
-    deck: () => boardDeck(ref.current.title, ref.current.slides, ref.current.items, ref.current.pages, ref.current.rowCards, t),
-    onGo: (index) => ref.current.showSlide(Math.max(0, Math.min(ref.current.slides.length - 1, index))),
+    deck: () => boardDeck(api.title, api.slides, api.items, api.pages, api.rowCards, t),
+    onGo: (index) => api.showSlide(Math.max(0, Math.min(api.slides.length - 1, index))),
   });
   const present = (frameId?: string) => {
     const index = frameId ? slides.findIndex((s) => s.id === frameId) : 0;
@@ -369,13 +384,14 @@ export function useBoardExtras(api: BoardApi) {
   const applyEdit = (field: HTMLTextAreaElement, id: string, edit: Edit) => {
     field.value = edit.text.slice(0, 10000);
     field.setSelectionRange(edit.start, edit.end);
-    ref.current.change(() => ref.current.setProps(id, { text: field.value }));
+    board.current.change(() => board.current.setProps(id, { text: field.value }));
   };
   function onEditorKey(e: React.KeyboardEvent<HTMLTextAreaElement>, id: string): boolean {
     const field = e.currentTarget;
-    const item = ref.current.byId.get(id);
+    const item = board.current.byId.get(id);
     if (!item || !["sticky", "text", "shape"].includes(item.type)) return false;
-    const mark = isMod(e) && !e.altKey ? ({ b: "**", i: "*", u: "__" } as const)[shortcutLetter(e) as "b" | "i" | "u"] : undefined;
+    const letter = isMod(e) && !e.altKey ? shortcutLetter(e) : "";
+    const mark = letter === "b" ? "**" : letter === "i" ? "*" : letter === "u" ? "__" : undefined;
     if (mark) {
       e.preventDefault();
       applyEdit(field, id, toggleMark(field.value, field.selectionStart, field.selectionEnd, mark));
@@ -420,7 +436,7 @@ export function useBoardExtras(api: BoardApi) {
     });
   };
   // Sizes, symbols, typeface and a note's cover (#1084, text-style-tools.tsx).
-  const textStyle = useTextStyle({ ref, selected, editor, applyEdit });
+  const textStyle = useTextStyle({ ref: board, selected, editor, applyEdit });
   const onTextLink = (href: string) => {
     const field = editor();
     if (!field || !api.editing) return false;
@@ -522,11 +538,11 @@ export function useBoardExtras(api: BoardApi) {
         api.setSelection(new Set(ids));
       } else {
         const stored = storedPages(pages, count);
-        place({ type: "embed", src: url, text, page: pages[0] || 1, ...(stored ? { pages: stored } : {}), x: at.x - w / 2, y: at.y - h / 2, w, h });
+        place({ type: "embed", src: url, text, page: pages[0] || 1, ...(!!stored && { pages: stored }), x: at.x - w / 2, y: at.y - h / 2, w, h });
       }
       setPdfPick(null);
     } catch (e) {
-      api.onError((e as Error).message);
+      api.onError(errorText(e));
     }
   };
   const insertTemplate = (drafts: Draft[]) => {
@@ -728,6 +744,7 @@ export function useBoardExtras(api: BoardApi) {
       )}
       {exportScope && (
         <ExportDialog
+          key={exportScope.kind === "frame" ? `frame:${exportScope.id}` : exportScope.kind}
           open
           initial={exportScope}
           items={items}

@@ -10,7 +10,9 @@
 // only ticked and with ✓ are they applied (the old text stays a version).
 // Keys: Enter ✓, → skip, Del delete, E change destination, Esc close.
 // Rules ("Wenn Titel enthält … → Ziel") are edited under "Regeln".
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
+import { useDocumentListener } from "@/modules/ui/ui/browser-effects";
+import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
 import {
   ArrowCounterClockwise,
   ArrowDown,
@@ -39,7 +41,7 @@ import { Select } from "@/modules/ui/ui/select";
 import { MoveTargetPicker, searchHoldsEscape, touchInput } from "@/modules/documents/ui/move-target-picker";
 import { rememberMoveTarget, type MoveTarget } from "@/modules/database-model/move-targets";
 import { RULES_MAX, RULE_TEXT_MAX, type RuleField, type SortRule, type SortTier } from "@/modules/capture/inbox-sort-match";
-import type { SortFile, SortItem, sortQueue } from "../inbox-sort";
+import type { SortFile, SortItem, applySort, sortQueue } from "../inbox-sort";
 import { slot, type Slots } from "@/modules/ui/host-slots";
 
 type Queue = Awaited<ReturnType<typeof sortQueue>>;
@@ -56,7 +58,13 @@ const newRuleId = () => Math.random().toString(36).slice(2, 10);
 const typing = (target: EventTarget | null) =>
   target instanceof HTMLElement && (target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName) || !!target.closest(".select"));
 
-export default function InboxSort({ pageId, onClose, onChanged }: { pageId: string; onClose: () => void; onChanged: () => unknown }) {
+type InboxProps = { pageId: string; onClose: () => void; onChanged: () => Promise<void> };
+
+export default function InboxSort(props: InboxProps) {
+  return <InboxRound key={props.pageId} {...props} />;
+}
+
+function InboxRound({ pageId, onClose, onChanged }: InboxProps) {
   const t = useT();
   const [queue, setQueue] = useState<Queue | null>(null);
   const [failed, setFailed] = useState(false);
@@ -69,7 +77,10 @@ export default function InboxSort({ pageId, onClose, onChanged }: { pageId: stri
   const [picking, setPicking] = useState(false);
   const [rulesOpen, setRulesOpen] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [ai, setAi] = useState<Record<string, AiProposal>>({});
+  const pending = useRef(false);
+  const [reload, setReload] = useState(0);
+  const [keep, setKeep] = useState<string>();
+  const [loading, setLoading] = useState(true);
   // Which AI proposals are ticked to be applied with ✓.
   const [takeTitle, setTakeTitle] = useState(false);
   const [takeContent, setTakeContent] = useState(false);
@@ -79,55 +90,75 @@ export default function InboxSort({ pageId, onClose, onChanged }: { pageId: stri
   const pickerInput = useRef<HTMLInputElement>(null);
   const body = useRef<HTMLDivElement>(null);
 
-  const load = useCallback(
-    async (keep?: string) => {
-      try {
-        const next = await api<Queue>(`/api/capture/sort?page=${pageId}`);
-        setQueue(next);
-        setItems(next.items);
-        // Stays on the same item when it is still there (after saving rules).
-        setIndex(Math.max(0, keep ? next.items.findIndex((i) => i.rowId === keep) : 0));
-        setFailed(false);
-      } catch (error) {
-        setFailed(true);
-        reportError(error);
-      }
+  const load = useCallback((signal: AbortSignal) =>
+    api<Queue>(`/api/capture/sort?page=${pageId}`, undefined, {}, signal), [pageId]);
+  useAbortableTask(load, {
+    reload,
+    onSuccess: (next) => {
+      setQueue(next);
+      setItems(next.items);
+      // Stay on the same item after saving rules.
+      setIndex(Math.max(0, keep ? next.items.findIndex((i) => i.rowId === keep) : 0));
+      setLoading(false);
     },
-    [pageId],
-  );
-  useEffect(() => {
-    void load();
-  }, [load]);
+    onError: (error) => {
+      setFailed(true);
+      setLoading(false);
+      reportError(error);
+    },
+  });
+  function refresh(rowId?: string) {
+    setLoading(true);
+    setFailed(false);
+    setKeep(rowId);
+    setReload((n) => n + 1);
+  }
 
-  const item = items[index] as SortItem | undefined;
+  const item: SortItem | undefined = items[index];
   const destinations = useMemo(() => queue?.destinations || [], [queue]);
   const byValue = useMemo(() => new Map(destinations.map((d) => [d.value, d])), [destinations]);
-  const usable = (value: string | null | undefined) => !!value && !!byValue.get(value) && !byValue.get(value)!.disabled;
-  const proposal = item ? ai[item.rowId] : undefined;
-  const done = proposal?.state === "done" ? proposal : null;
+  const usable = (value: string | null | undefined) => {
+    const target = value && byValue.get(value);
+    return !!target && !target.disabled;
+  };
 
-  // The AI's suggestion for the item shown (once per item; with AI only).
-  useEffect(() => {
-    if (!queue?.ai || !item || ai[item.rowId]) return;
-    const rowId = item.rowId;
-    setAi((all) => ({ ...all, [rowId]: { state: "loading" } }));
-    api<{ suggestion: { target: string | null; title: string; content: string } }>("/api/ai/inbox/suggest", { pageId, rowId })
-      .then(({ suggestion }) => setAi((all) => ({ ...all, [rowId]: { state: "done", ...suggestion } })))
-      .catch(() => setAi((all) => ({ ...all, [rowId]: { state: "failed" } })));
-  }, [queue?.ai, item, ai, pageId]);
-  // A new item: nothing of the AI's proposal ticked, the picker closed.
-  useEffect(() => {
+  // Reuse a pending suggestion on a skipped row only for the same version.
+  const rowId = item?.rowId;
+  const itemKey = item && `${item.rowId}:${item.version}`;
+  const [shown, setShown] = useState(itemKey);
+  if (shown !== itemKey) {
+    setShown(itemKey);
     setTakeTitle(false);
     setTakeContent(false);
     setPicking(false);
-  }, [item?.rowId]);
+  }
+  const key = queue?.ai && itemKey;
+  const proposals = useRef(new Map<string, Promise<AiProposal>>());
+  const [ai, setAi] = useState<{ key: string; proposal: AiProposal } | null>(null);
+  const suggest = useCallback(async () => {
+    if (!key || !rowId) return null;
+    let request = proposals.current.get(key);
+    if (!request) {
+      request = api<{ suggestion: { target: string | null; title: string; content: string } }>("/api/ai/inbox/suggest", { pageId, rowId })
+        .then<AiProposal>(({ suggestion }) => ({ state: "done", ...suggestion }))
+        .catch<AiProposal>(() => ({ state: "failed" }));
+      proposals.current.set(key, request);
+    }
+    return { key, proposal: await request };
+  }, [key, pageId, rowId]);
+  useAbortableTask(suggest, {
+    onSuccess: setAi,
+    onError: () => { if (key) setAi({ key, proposal: { state: "failed" } }); },
+  });
+  const proposal: AiProposal | undefined = key ? (ai?.key === key ? ai.proposal : { state: "loading" }) : undefined;
+  const done = proposal?.state === "done" ? proposal : null;
 
   // The tiers (modules/capture/inbox-sort-match.ts): rule > learned > AI > used last;
   // a destination chosen by hand beats them all.
   const local = item?.suggestion && usable(item.suggestion.target) ? item.suggestion : null;
   const fromAi = done && usable(done.target) ? done.target : null;
   // "Zuletzt benutzt": a move made in this round counts at once.
-  const recent = usable(lastTarget) ? { target: lastTarget!, tier: "recent" as const } : local?.tier === "recent" ? local : null;
+  const recent = lastTarget && usable(lastTarget) ? { target: lastTarget, tier: "recent" as const } : local?.tier === "recent" ? local : null;
   const suggestion: { target: string; tier: SortTier | "manual" } | null = !item
     ? null
     : chosen[item.rowId]
@@ -138,13 +169,13 @@ export default function InboxSort({ pageId, onClose, onChanged }: { pageId: stri
           ? { target: fromAi, tier: "ai" }
           : recent;
   const target = suggestion ? byValue.get(suggestion.target) : undefined;
-  const tierLabel: Record<SortTier | "manual", string> = {
+  const tierLabel = {
     rule: t("Regel", "Rule"),
     learned: t("Wie zuletzt", "Like last time"),
     ai: t("KI", "AI"),
     recent: t("Zuletzt benutzt", "Recently used"),
     manual: t("Von dir gewählt", "Your choice"),
-  };
+  } satisfies Record<SortTier | "manual", string>;
 
   // Leaves the item: the next one (or the end of the round).
   const advance = (removed: boolean) => {
@@ -155,22 +186,31 @@ export default function InboxSort({ pageId, onClose, onChanged }: { pageId: stri
     requestAnimationFrame(() => body.current?.focus());
   };
 
-  async function run(action: Record<string, unknown>) {
-    const result = await api<Record<string, unknown>>("/api/command", action);
-    void onChanged();
+  async function run<Result = void>(action: Command) {
+    const result = await api<Result>("/api/command", action);
+    // Refresh failure must not turn an already committed move into a retry.
+    onChanged().catch(reportError);
     return result;
   }
-  async function undoPlan(action: Record<string, unknown>, result: unknown, label: string) {
-    // modules/app-shell/undo.ts knows how to take inbox.apply and row.delete back; it
-    // needs nothing of the workspace for them.
+  function undoPlan(action: Command, result: Awaited<ReturnType<typeof applySort>> | null, label: string) {
+    // inbox.apply and row.delete only use the command and result. Give the
+    // shell's undo planner an empty, read-only workspace with no account access.
     const undoFor = slot("undoFor");
-    const state = { boot: { pages: [], spaces: [] } as unknown as UndoState["boot"], data: null };
+    const state: UndoState = {
+      boot: {
+        user: { id: "", name: "", email: "", disabled: 1, created_at: "", groups: [], isAdmin: false },
+        workspace: { id: "", name: "", icon: "", role: "viewer" },
+        workspaces: [], pages: [], spaces: [], members: [], favorites: [], notifications: [],
+      },
+      data: null,
+    };
     const plan = undoFor(action, state, null, result);
     setUndo(plan ? { label, commands: plan.commands(state) } : null);
   }
 
   async function accept() {
-    if (!item || !suggestion || !target || target.disabled || busy) return;
+    if (!queue || !item || !suggestion || !target || target.disabled || pending.current || loading) return;
+    pending.current = true;
     setBusy(true);
     const action = {
       action: "inbox.apply",
@@ -178,36 +218,39 @@ export default function InboxSort({ pageId, onClose, onChanged }: { pageId: stri
       rowId: item.rowId,
       version: item.version,
       target: suggestion.target,
-      ...(done && takeTitle && done.title ? { title: done.title } : {}),
-      ...(done && takeContent && done.content ? { content: done.content } : {}),
+      ...(!!done && takeTitle && !!done.title && { title: done.title }),
+      ...(!!done && takeContent && !!done.content && { content: done.content }),
     };
     try {
-      const result = await run(action);
-      rememberMoveTarget(queue!.inbox.workspaceId, suggestion.target);
+      const result = await run<Awaited<ReturnType<typeof applySort>>>(action);
+      rememberMoveTarget(queue.inbox.workspaceId, suggestion.target);
       setLastTarget(suggestion.target);
       const name = item.title || t("Ohne Titel", "Untitled");
       setStatus(t(`„${name}“ nach „${target.label}“ verschoben`, `“${name}” moved to “${target.label}”`));
-      await undoPlan(action, result, t(`„${name}“ zurück in den Eingang`, `“${name}” back to the inbox`));
+      undoPlan(action, result, t(`„${name}“ zurück in den Eingang`, `“${name}” back to the inbox`));
       advance(true);
     } catch (error) {
       reportError(error);
     } finally {
+      pending.current = false;
       setBusy(false);
     }
   }
   async function remove() {
-    if (!item || busy) return;
+    if (!item || pending.current || loading) return;
+    pending.current = true;
     setBusy(true);
     const action = { action: "row.delete", pageId, rowId: item.rowId };
     try {
       await run(action);
       const name = item.title || t("Ohne Titel", "Untitled");
       setStatus(t(`„${name}“ in den Papierkorb gelegt`, `“${name}” moved to the trash`));
-      await undoPlan(action, null, t(`„${name}“ wiederherstellen`, `Restore “${name}”`));
+      undoPlan(action, null, t(`„${name}“ wiederherstellen`, `Restore “${name}”`));
       advance(true);
     } catch (error) {
       reportError(error);
     } finally {
+      pending.current = false;
       setBusy(false);
     }
   }
@@ -218,16 +261,18 @@ export default function InboxSort({ pageId, onClose, onChanged }: { pageId: stri
     advance(false);
   }
   async function runUndo() {
-    if (!undo || busy) return;
+    if (!undo || pending.current || loading) return;
+    pending.current = true;
     setBusy(true);
     try {
       for (const command of undo.commands) await run(command);
       setUndo(null);
       setStatus(t("Rückgängig gemacht", "Undone"));
-      await load();
+      refresh();
     } catch (error) {
       reportError(error);
     } finally {
+      pending.current = false;
       setBusy(false);
     }
   }
@@ -244,7 +289,7 @@ export default function InboxSort({ pageId, onClose, onChanged }: { pageId: stri
   }
 
   const onKeyDown = (e: KeyboardEvent) => {
-    if (e.defaultPrevented || picking || rulesOpen || typing(e.target) || e.altKey || e.ctrlKey || e.metaKey) return;
+    if (pending.current || loading || failed || e.defaultPrevented || picking || rulesOpen || typing(e.target) || e.altKey || e.ctrlKey || e.metaKey) return;
     // Wherever the focus is in the dialog – also when it fell back to the
     // page because the focused button was disabled or removed (✓ clicked,
     // "Übersprungene ansehen") – but not in another layer on top of it.
@@ -255,13 +300,13 @@ export default function InboxSort({ pageId, onClose, onChanged }: { pageId: stri
     if (e.key === "Enter" && e.target instanceof HTMLElement && e.target.closest("button, a, label")) return;
     if (e.key === "Enter") {
       e.preventDefault();
-      void accept();
+      accept().catch(reportError);
     } else if (e.key === "ArrowRight") {
       e.preventDefault();
       skip();
     } else if (e.key === "Delete") {
       e.preventDefault();
-      void remove();
+      remove().catch(reportError);
     } else if (e.key === "e" || e.key === "E") {
       e.preventDefault();
       openPicker();
@@ -270,15 +315,7 @@ export default function InboxSort({ pageId, onClose, onChanged }: { pageId: stri
   // On the document, not on the dialog's body: a key pressed right after ✓
   // was clicked (the button is disabled while busy, so the browser drops its
   // focus to the page until the next frame) would otherwise be lost.
-  const keyHandler = useRef(onKeyDown);
-  useEffect(() => {
-    keyHandler.current = onKeyDown;
-  });
-  useEffect(() => {
-    const listener = (e: KeyboardEvent) => keyHandler.current(e);
-    document.addEventListener("keydown", listener);
-    return () => document.removeEventListener("keydown", listener);
-  }, []);
+  useDocumentListener("keydown", onKeyDown);
 
   const left = items.length;
   const atEnd = !!queue && (!item || index >= items.length);
@@ -300,6 +337,7 @@ export default function InboxSort({ pageId, onClose, onChanged }: { pageId: stri
         // Escape closes the picker or the rules first, then the dialog.
         if (picking || rulesOpen) {
           e.preventDefault();
+          if (busy) return;
           setPicking(false);
           setRulesOpen(false);
           requestAnimationFrame(() => body.current?.focus());
@@ -310,14 +348,14 @@ export default function InboxSort({ pageId, onClose, onChanged }: { pageId: stri
         body.current?.focus();
       }}
     >
-      <div className="inbox-sort display-grid min-w-0 gap-3.5 [outline:none]" ref={body} tabIndex={-1} aria-busy={busy || !queue}>
+      <div className="inbox-sort display-grid min-w-0 gap-3.5 [outline:none]" ref={body} tabIndex={-1} aria-busy={busy || loading}>
         <div className="flex items-center justify-between gap-2">
           {queue && item && !atEnd && (
             <span className="muted small">
               {t(`Eintrag ${index + 1} von ${left}`, `Item ${index + 1} of ${left}`)}
             </span>
           )}
-          <button type="button" className="button compact ml-auto" aria-expanded={rulesOpen} onClick={() => setRulesOpen((o) => !o)} disabled={!queue}>
+          <button type="button" className="button compact ml-auto" aria-expanded={rulesOpen} onClick={() => setRulesOpen((o) => !o)} disabled={busy || loading || failed || !queue}>
             <SlidersHorizontal size={16} aria-hidden="true" />
             {t("Regeln", "Rules")}
           </button>
@@ -325,7 +363,7 @@ export default function InboxSort({ pageId, onClose, onChanged }: { pageId: stri
         {undo && (
           <div className="flex items-center justify-between gap-2 rounded-md bg-surface px-2.5 py-1.5 text-md">
             <span>{status}</span>
-            <button type="button" className="button compact" title={undo.label} onClick={() => void runUndo()} disabled={busy}>
+            <button type="button" className="button compact" title={undo.label} onClick={() => runUndo().catch(reportError)} disabled={busy || loading || failed || rulesOpen}>
               <ArrowCounterClockwise size={15} aria-hidden="true" />
               {t("Rückgängig", "Undo")}
             </button>
@@ -339,14 +377,21 @@ export default function InboxSort({ pageId, onClose, onChanged }: { pageId: stri
             rules={queue.rules}
             destinations={destinations}
             workspaceId={queue.inbox.workspaceId}
-            onSaved={() => void load(item?.rowId)}
+            saving={busy}
+            onSaving={setBusy}
+            onSaved={() => refresh(item?.rowId)}
             onClose={() => {
               setRulesOpen(false);
               requestAnimationFrame(() => body.current?.focus());
             }}
           />
-        ) : !queue ? (
-          <p className="muted">{failed ? t("Der Eingang konnte nicht geladen werden.", "The inbox could not be loaded.") : t("Wird geladen …", "Loading …")}</p>
+        ) : failed ? (
+          <div>
+            <p className="muted">{t("Der Eingang konnte nicht geladen werden.", "The inbox could not be loaded.")}</p>
+            <button type="button" className="button" onClick={() => refresh(keep)}>{t("Erneut versuchen", "Try again")}</button>
+          </div>
+        ) : !queue || loading ? (
+          <p className="muted">{t("Wird geladen …", "Loading …")}</p>
         ) : atEnd ? (
           <div className="display-grid justify-items-center gap-2.5 py-6 text-center">
             <Check size={28} aria-hidden="true" />
@@ -368,7 +413,7 @@ export default function InboxSort({ pageId, onClose, onChanged }: { pageId: stri
               </button>
             )}
             {queue.total > queue.items.length && left === 0 && (
-              <button type="button" className="button" onClick={() => void load()}>
+              <button type="button" className="button" onClick={() => refresh()}>
                 {t("Weitere laden", "Load more")}
               </button>
             )}
@@ -474,7 +519,7 @@ export default function InboxSort({ pageId, onClose, onChanged }: { pageId: stri
             )}
             {proposal?.state === "failed" && <p className="muted small">{t("Die KI konnte keinen Vorschlag machen.", "The AI could not make a suggestion.")}</p>}
             <div className="no-select flex flex-wrap justify-end gap-2">
-              <button type="button" className="button danger capture-narrow:min-h-11 capture-narrow:flex-[1_1_calc(50%-0.5rem)] capture-narrow:justify-center" onClick={() => void remove()} disabled={busy} aria-keyshortcuts="Delete">
+              <button type="button" className="button danger capture-narrow:min-h-11 capture-narrow:flex-[1_1_calc(50%-0.5rem)] capture-narrow:justify-center" onClick={() => remove().catch(reportError)} disabled={busy} aria-keyshortcuts="Delete">
                 <Trash size={16} aria-hidden="true" />
                 {t("Löschen", "Delete")}
               </button>
@@ -489,7 +534,7 @@ export default function InboxSort({ pageId, onClose, onChanged }: { pageId: stri
               <button
                 type="button"
                 className="button primary capture-narrow:min-h-11 capture-narrow:flex-[1_1_100%] capture-narrow:-order-1 capture-narrow:justify-center"
-                onClick={() => void accept()}
+                onClick={() => accept().catch(reportError)}
                 disabled={busy || !target || !!target.disabled}
                 aria-keyshortcuts="Enter"
               >
@@ -514,18 +559,22 @@ function SortRules({
   rules: initial,
   destinations,
   workspaceId,
+  saving,
+  onSaving,
   onSaved,
   onClose,
 }: {
   rules: SortRule[];
   destinations: MoveTarget[];
   workspaceId: string;
+  saving: boolean;
+  onSaving: (saving: boolean) => void;
   onSaved: () => void;
   onClose: () => void;
 }) {
   const t = useT();
   const [rules, setRules] = useState<SortRule[]>(initial);
-  const [saving, setSaving] = useState(false);
+  const pending = useRef(false);
   const open = destinations.filter((d) => !d.disabled);
   const firstTarget = open[0]?.value || "";
   const label = (d: MoveTarget) => [...d.path, d.label].join(" / ");
@@ -539,7 +588,9 @@ function SortRules({
     });
   const complete = rules.filter((r) => r.contains.trim() && r.target);
   async function save() {
-    setSaving(true);
+    if (pending.current) return;
+    pending.current = true;
+    onSaving(true);
     try {
       await api("/api/command", { action: "inbox.rules", workspaceId, rules: complete.map((r) => ({ ...r, contains: r.contains.trim() })) });
       onSaved();
@@ -547,7 +598,8 @@ function SortRules({
     } catch (error) {
       reportError(error);
     } finally {
-      setSaving(false);
+      pending.current = false;
+      onSaving(false);
     }
   }
   const fields: { value: RuleField; label: string }[] = [
@@ -568,7 +620,10 @@ function SortRules({
         {rules.map((rule, i) => (
           <li key={rule.id} className="flex flex-wrap items-center gap-1.5 rounded-md border border-border px-2.5 py-2">
             <span className="text-md text-muted-foreground">{t("Wenn", "If")}</span>
-            <Select aria-label={t("Worin suchen", "Where to look")} value={rule.field} onChange={(e) => update(i, { field: e.target.value as RuleField })}>
+            <Select disabled={saving} aria-label={t("Worin suchen", "Where to look")} value={rule.field} onChange={(e) => {
+              const field = fields.find((option) => option.value === e.target.value);
+              if (field) update(i, { field: field.value });
+            }}>
               {fields.map((f) => (
                 <option key={f.value} value={f.value}>
                   {f.label}
@@ -579,6 +634,7 @@ function SortRules({
             <input
               className="w-auto min-w-0 flex-[1_1_8.75rem]"
               type="text"
+              disabled={saving}
               aria-label={t("Enthält", "Contains")}
               maxLength={RULE_TEXT_MAX}
               value={rule.contains}
@@ -586,7 +642,7 @@ function SortRules({
               onChange={(e) => update(i, { contains: e.target.value })}
             />
             <span className="text-md text-muted-foreground">→</span>
-            <Select aria-label={t("Ziel", "Destination")} value={rule.target} onChange={(e) => update(i, { target: e.target.value })}>
+            <Select disabled={saving} aria-label={t("Ziel", "Destination")} value={rule.target} onChange={(e) => update(i, { target: e.target.value })}>
               {!open.some((d) => d.value === rule.target) && <option value={rule.target}>{t("Ziel nicht mehr verfügbar", "Destination no longer available")}</option>}
               {open.map((d) => (
                 <option key={d.value} value={d.value}>
@@ -595,13 +651,13 @@ function SortRules({
               ))}
             </Select>
             <span className="ml-auto inline-flex gap-0.5">
-              <button type="button" className="icon-button" aria-label={t("Nach oben", "Move up")} disabled={i === 0} onClick={() => moveRule(i, -1)}>
+              <button type="button" className="icon-button" aria-label={t("Nach oben", "Move up")} disabled={saving || i === 0} onClick={() => moveRule(i, -1)}>
                 <ArrowUp size={15} />
               </button>
-              <button type="button" className="icon-button" aria-label={t("Nach unten", "Move down")} disabled={i === rules.length - 1} onClick={() => moveRule(i, 1)}>
+              <button type="button" className="icon-button" aria-label={t("Nach unten", "Move down")} disabled={saving || i === rules.length - 1} onClick={() => moveRule(i, 1)}>
                 <ArrowDown size={15} />
               </button>
-              <button type="button" className="icon-button" aria-label={t("Regel entfernen", "Remove rule")} onClick={() => setRules((list) => list.filter((_, k) => k !== i))}>
+              <button type="button" className="icon-button" aria-label={t("Regel entfernen", "Remove rule")} disabled={saving} onClick={() => setRules((list) => list.filter((_, k) => k !== i))}>
                 <X size={15} />
               </button>
             </span>
@@ -612,16 +668,16 @@ function SortRules({
         <button
           type="button"
           className="button capture-narrow:min-h-11 capture-narrow:flex-[1_1_calc(50%-0.5rem)] capture-narrow:justify-center"
-          disabled={rules.length >= RULES_MAX || !firstTarget}
+          disabled={saving || rules.length >= RULES_MAX || !firstTarget}
           onClick={() => setRules((list) => [...list, { id: newRuleId(), field: "any", contains: "", target: firstTarget }])}
         >
           <Plus size={16} aria-hidden="true" />
           {t("Regel hinzufügen", "Add rule")}
         </button>
-        <button type="button" className="button capture-narrow:min-h-11 capture-narrow:flex-[1_1_calc(50%-0.5rem)] capture-narrow:justify-center" onClick={onClose}>
+        <button type="button" className="button capture-narrow:min-h-11 capture-narrow:flex-[1_1_calc(50%-0.5rem)] capture-narrow:justify-center" disabled={saving} onClick={onClose}>
           {t("Abbrechen", "Cancel")}
         </button>
-        <button type="button" className="button primary capture-narrow:min-h-11 capture-narrow:flex-[1_1_100%] capture-narrow:-order-1 capture-narrow:justify-center" onClick={() => void save()} disabled={saving}>
+        <button type="button" className="button primary capture-narrow:min-h-11 capture-narrow:flex-[1_1_100%] capture-narrow:-order-1 capture-narrow:justify-center" onClick={() => save().catch(reportError)} disabled={saving}>
           {t("Regeln speichern", "Save rules")}
         </button>
       </div>

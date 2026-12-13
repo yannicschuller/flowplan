@@ -4,6 +4,7 @@
 // them, stickers per person, templates per workspace with their rights,
 // quota and PDF pages, copies onto the page that outlive the template,
 // file usage, page copies and exports.
+import { z } from "zod";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
@@ -13,6 +14,7 @@ import { deflateSync } from "node:zlib";
 import { PDFDocument } from "pdf-lib";
 import type { Identity, Page } from "../modules/shared/types";
 import { samplePdf } from "./helpers/pdf";
+import { createdResult } from "./helpers/created-result";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-notebook-library-"));
 const { run, id, one, all, transaction } = await import("../modules/platform/db");
 const { notebookSheets } = await import("../modules/notebooks/notebook");
@@ -28,10 +30,10 @@ const { inkPicture } = await import("../modules/notebooks/ink-export");
 const { emptyInk, withPage } = await import("../modules/shared/ink/model");
 type InkImage = import("../modules/shared/ink/model").InkImage;
 
-async function account(name: string) {
+async function account(name: string): Promise<Identity> {
   const uid = id();
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${name}@example.test`);
-  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" } as Identity;
+  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" };
 }
 const owner = await account("lib-owner"),
   editor = await account("lib-editor"),
@@ -42,9 +44,9 @@ await run("INSERT INTO members VALUES(?,?,?)", wid, editor.id, "editor");
 await run("INSERT INTO members VALUES(?,?,?)", wid, viewer.id, "viewer");
 const team = (await bootstrap(owner, wid)).spaces[0].id;
 const create = async (title: string, kind = "notebook") =>
-  ((await command(owner, { action: "page.create", workspaceId: wid, spaceId: team, title, kind })) as { id: string }).id;
+  createdResult(await command(owner, { action: "page.create", workspaceId: wid, spaceId: team, title, kind })).id;
 const pageOf = async (pid: string) => (await one<Page>("SELECT * FROM pages WHERE id=?", pid))!;
-const sheetsOf = async (pid: string) => ((await command(owner, { action: "notebook.sheet.add", pageId: pid, count: 1 })) as { sheets: { id: string }[] }).sheets;
+const sheetsOf = async (pid: string) => (z.object({ sheets: z.array(z.object({ id: z.string() })) }).parse(await command(owner, { action: "notebook.sheet.add", pageId: pid, count: 1 }))).sheets;
 
 function png(w: number, h: number, shade = 0x80, stored = false) {
   const crc = (buf: Buffer) => {
@@ -77,8 +79,8 @@ async function attach(user: Identity, pid: string, content: Buffer, name = "bild
   return fid;
 }
 const image = (file: string, extra: Partial<InkImage> = {}): InkImage => ({ id: `i${file.slice(0, 4)}`, type: "image", file, x: 10, y: 10, w: 100, h: 50, ...extra });
-const save = async (user: Identity, pid: string, surface: string, items: unknown[], base: number, knows: string[] | null = ["image"]) =>
-  await store.savePageInk(user, pid, surface, { base, doc: withPage(emptyInk(), surface, items as never), ...(knows ? { knows } : {}) });
+const save = async (user: Identity, pid: string, surface: string, items: Parameters<typeof withPage>[2], base: number, knows: string[] | null = ["image"]) =>
+  await store.savePageInk(user, pid, surface, { base, doc: withPage(emptyInk(), surface, items), ...(!!knows && { knows }) });
 const itemsOf = async (pid: string, surface: string) => (await store.pageInkDocs(pid)).get(surface)?.doc.pages[surface] || [];
 
 const nb = await create("Heft mit Bildern");
@@ -97,14 +99,14 @@ test("sheets show pictures of the page's own files only", async () => {
 
 test("a client that does not know pictures keeps them when it saves; one that knows can delete them", async () => {
   const before = (await store.pageInkDocs(nb)).get(sheet.id)!.version;
-  const pen = { id: "pen1", type: "pen", color: "#1f1f1f", width: 1, points: [0, 0, 0.5, 5, 5, 0.5] };
+  const pen = { id: "pen1", type: "pen" as const, color: "#1f1f1f", width: 1, points: [0, 0, 0.5, 5, 5, 0.5] };
   // Older version: only the pen (it dropped the pictures it could not read).
   await save(editor, nb, sheet.id, [pen], before, null);
   assert.deepEqual((await itemsOf(nb, sheet.id)).map((i) => i.id), [image(photo).id, "st", "pen1"]);
   const now = (await store.pageInkDocs(nb)).get(sheet.id)!.version;
   await save(editor, nb, sheet.id, [pen], now);
   assert.deepEqual((await itemsOf(nb, sheet.id)).map((i) => i.id), ["pen1"]);
-  assert.deepEqual(store.keepUnknownItems([pen as never], [image(photo), pen as never], ["image"]).length, 1);
+  assert.deepEqual(store.keepUnknownItems([pen], [image(photo), pen], ["image"]).length, 1);
   // Back to the picture for the tests below.
   await save(editor, nb, sheet.id, [image(photo), pen], now + 1);
 });
@@ -119,31 +121,32 @@ test("pictures of the page for the picker: readers yes, strangers no; files in u
 });
 
 test("stickers are a person's own: from a picture or ink, inserted as a copy on the page", async () => {
-  const fromPicture = (await command(editor, { action: "notebook.sticker.save", pageId: nb, fileId: photo, name: "Foto" })) as { id: string; kind: string; width: number };
+  const fromPicture = z.object({ id: z.string(), kind: z.string(), width: z.number() }).parse(await command(editor, { action: "notebook.sticker.save", pageId: nb, fileId: photo, name: "Foto" }));
   assert.equal(fromPicture.kind, "image");
   assert.equal(fromPicture.width, 40);
   // A file of another page cannot be taken.
   await assert.rejects(command(editor, { action: "notebook.sticker.save", pageId: nb, fileId: foreign }), /Datei fehlt/);
-  const fromInk = (await command(editor, {
+  const fromInk = z.object({ kind: z.string(), items: z.array(z.object({ type: z.string(), points: z.array(z.number()) })) }).parse(await command(editor, {
     action: "notebook.sticker.save",
     pageId: nb,
     name: "Unterschrift",
     items: [{ id: "a", type: "pen", color: "#1f1f1f", width: 2, points: [100, 200, 0.5, 150, 220, 0.5] }, image(photo)],
-  })) as { kind: string; items: { type: string; points?: number[] }[] };
+  }));
   assert.equal(fromInk.kind, "ink");
   // Moved to the top left, the picture of a file left out.
   assert.deepEqual(fromInk.items.map((i) => i.type), ["pen"]);
-  assert.ok(Math.min(...fromInk.items[0].points!.filter((_, i) => i % 3 === 0)) < 2);
-  const mine = (await command(editor, { action: "notebook.stickers", pageId: nb })) as { stickers: { id: string }[] };
+  assert.ok(Math.min(...fromInk.items[0].points.filter((_, i) => i % 3 === 0)) < 2);
+  const stickers = z.object({ stickers: z.array(z.object({ id: z.string() })) });
+  const mine = stickers.parse(await command(editor, { action: "notebook.stickers", pageId: nb }));
   assert.equal(mine.stickers.length, 2);
-  assert.equal(((await command(owner, { action: "notebook.stickers", pageId: nb })) as { stickers: unknown[] }).stickers.length, 0);
+  assert.equal((stickers.parse(await command(owner, { action: "notebook.stickers", pageId: nb }))).stickers.length, 0);
   // Others can neither see, rename, delete nor insert it.
   await assert.rejects(command(owner, { action: "notebook.sticker.delete", stickerId: fromPicture.id }), /Sticker nicht gefunden/);
   await assert.rejects(library.libraryFile(owner, fromPicture.id), /Nicht gefunden/);
   assert.equal((await library.libraryFile(editor, fromPicture.id)).mime, "image/png");
   // Inserting: a copy attached to the target page, reused for the same sticker.
-  const first = (await command(editor, { action: "notebook.sticker.insert", pageId: other, stickerId: fromPicture.id })) as { kind: string; fileId: string };
-  const again = (await command(editor, { action: "notebook.sticker.insert", pageId: other, stickerId: fromPicture.id })) as { fileId: string };
+  const first = z.object({ kind: z.string(), fileId: z.string() }).parse(await command(editor, { action: "notebook.sticker.insert", pageId: other, stickerId: fromPicture.id }));
+  const again = z.object({ fileId: z.string() }).parse(await command(editor, { action: "notebook.sticker.insert", pageId: other, stickerId: fromPicture.id }));
   assert.equal(first.kind, "image");
   assert.equal(again.fileId, first.fileId);
   assert.equal((await one<{ page_id: string }>("SELECT page_id FROM files WHERE id=?", first.fileId))?.page_id, other);
@@ -155,7 +158,7 @@ test("stickers are a person's own: from a picture or ink, inserted as a copy on 
   assert.ok(await one("SELECT 1 FROM files WHERE id=?", first.fileId));
 });
 
-const newTemplate = async (user: Identity, file: { name: string; type: string; bytes: Buffer }, extra: Record<string, unknown> = {}) =>
+const newTemplate = async (user: Identity, file: { name: string; type: string; bytes: Buffer }, extra: { name?: string; fit?: string; pdfPage?: number } = {}) =>
   await transaction(async () => await library.createTemplate(user, { pageId: nb, name: extra.name ?? "", fit: extra.fit, pdfPage: extra.pdfPage, file }), user);
 
 test("paper templates: members add a picture or a PDF page; only the one who added it or an owner changes it", async () => {
@@ -174,7 +177,7 @@ test("paper templates: members add a picture or a PDF page; only the one who add
   await assert.rejects(newTemplate(editor, { name: "x.png", type: "image/png", bytes: Buffer.from("<svg/>") }), /Bild \(PNG, JPEG, WebP\) oder ein PDF/);
   await assert.rejects(newTemplate(editor, { name: "x.pdf", type: "application/pdf", bytes: Buffer.from(samplePdf(["a"])) }, { pdfPage: 3 }), /Seite hat das PDF nicht/);
   // Everyone in the workspace sees them, with who may change them.
-  const seen = (await command(viewer, { action: "notebook.templates", pageId: nb })) as { templates: { id: string; canEdit: boolean }[] };
+  const seen = z.object({ templates: z.array(z.object({ id: z.string(), canEdit: z.boolean() })) }).parse(await command(viewer, { action: "notebook.templates", pageId: nb }));
   assert.deepEqual(seen.templates.map((t) => t.canEdit), [false, false]);
   const byOwner = (await library.listTemplates(owner, nb)).map((t) => t.canEdit);
   assert.deepEqual(byOwner, [true, true]);
@@ -197,15 +200,13 @@ test("the quota holds for templates", async () => {
 
 test("a template on sheets is a copy on the page: reused, kept after the template is deleted, copied with the page", async () => {
   const [dots] = (await library.listTemplates(owner, nb)).filter((t) => t.kind === "image");
-  const answer = (await command(editor, { action: "notebook.paper", pageId: nb, paper: { image: { template: dots.id } } })) as { paper: { image?: { file: string; fit: string; template: string } } };
-  const copy = answer.paper.image!;
+  const answer = z.object({ paper: z.object({ image: z.object({ file: z.string(), fit: z.string(), template: z.string() }) }) }).parse(await command(editor, { action: "notebook.paper", pageId: nb, paper: { image: { template: dots.id } } }));
+  const copy = answer.paper.image;
   assert.equal(copy.template, dots.id);
   assert.equal(copy.fit, "tile");
   assert.equal((await one<{ page_id: string }>("SELECT page_id FROM files WHERE id=?", copy.file))?.page_id, nb);
   // A sheet of its own with the same template: the same copy.
-  const sheetAnswer = (await command(editor, { action: "notebook.sheet.paper", pageId: nb, sheetIds: [sheet.id], paper: { image: { template: dots.id, fit: "stretch" } } })) as {
-    sheets: { id: string; paper: { image?: { file: string; fit: string } } }[];
-  };
+  const sheetAnswer = z.object({ sheets: z.array(z.object({ id: z.string(), paper: z.object({ image: z.object({ file: z.string(), fit: z.string() }).optional() }) })) }).parse(await command(editor, { action: "notebook.sheet.paper", pageId: nb, sheetIds: [sheet.id], paper: { image: { template: dots.id, fit: "stretch" } } }));
   const own = sheetAnswer.sheets.find((s) => s.id === sheet.id)!.paper.image!;
   assert.equal(own.file, copy.file);
   assert.equal(own.fit, "stretch");
@@ -213,14 +214,14 @@ test("a template on sheets is a copy on the page: reused, kept after the templat
   await assert.rejects(command(editor, { action: "notebook.paper", pageId: nb, paper: { image: { file: foreign, width: 10, height: 10, fit: "stretch" } } }), /Datei fehlt/);
   assert.ok((await usedFileIds(wid, [copy.file])).has(copy.file));
   await command(owner, { action: "notebook.template.delete", templateId: dots.id });
-  const paper = (await command(owner, { action: "notebook.sheet.add", pageId: nb })) as { paper: { image?: { file: string } } };
+  const paper = z.object({ paper: z.object({ image: z.object({ file: z.string() }) }) }).parse(await command(owner, { action: "notebook.sheet.add", pageId: nb }));
   assert.equal(paper.paper.image?.file, copy.file);
   // "No own paper" on a sheet, and back to lines for the notebook.
   await command(editor, { action: "notebook.paper", pageId: nb, paper: { template: "grid", image: null } });
   // Copying the page: pictures and paper point to the copied files.
   await command(editor, { action: "notebook.paper", pageId: nb, paper: { image: { file: copy.file, width: 15, height: 15, fit: "tile" } } });
   const duplicate = await transaction(async () => await duplicatePageTree(owner, await pageOf(nb)), owner);
-  const copiedPaper = JSON.parse((await one<{ paper: string }>("SELECT paper FROM notebooks WHERE page_id=?", duplicate.id))!.paper);
+  const copiedPaper = z.object({ image: z.object({ file: z.string() }) }).parse(JSON.parse((await one<{ paper: string }>("SELECT paper FROM notebooks WHERE page_id=?", duplicate.id))!.paper));
   const copiedFiles = new Set((await all<{ id: string }>("SELECT id FROM files WHERE page_id=?", duplicate.id)).map((f) => f.id));
   assert.ok(copiedFiles.has(copiedPaper.image.file));
   const copiedSheets = await notebookSheets(duplicate.id);

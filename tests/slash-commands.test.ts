@@ -42,11 +42,11 @@ const grouped: SlashCommand[] = [
   { id: "table", group: "blocks", name: "Tabelle", description: "Zeilen und Spalten", keywords: ["table"] },
   { id: "synced", name: "Synchronisierter Block", description: "Gleich auf mehreren Seiten", keywords: ["sync"] },
 ];
-const shape = (sections: ReturnType<typeof slashSections<SlashCommand>>) =>
+const commandIdsByGroup = (sections: ReturnType<typeof slashSections<SlashCommand>>) =>
   sections.map((s) => [s.group, s.items.map((i) => i.id)]);
 
 test("without a query the menu shows recents, then the groups in order; second levels stay folded", () => {
-  assert.deepEqual(shape(slashSections(grouped, "")), [
+  assert.deepEqual(commandIdsByGroup(slashSections(grouped, "")), [
     ["ai", ["ai"]],
     ["text", ["text", "h2"]],
     ["lists", ["todo"]],
@@ -54,18 +54,18 @@ test("without a query the menu shows recents, then the groups in order; second l
     ["advanced", ["synced"]],
   ]);
   // Recents first, unknown ids skipped, second-level entries allowed.
-  assert.deepEqual(shape(slashSections(grouped, "", ["callout-warning", "gone", "h2"]))[0], [
+  assert.deepEqual(commandIdsByGroup(slashSections(grouped, "", ["callout-warning", "gone", "h2"]))[0], [
     "recent",
     ["callout-warning", "h2"],
   ]);
 });
 
 test("a query filters across the groups, second levels included, best match first", () => {
-  assert.deepEqual(shape(slashSections(grouped, "warn")), [["blocks", ["callout-warning"]]]);
-  assert.deepEqual(shape(slashSections(grouped, "h2", ["todo"])), [["text", ["h2"]]]);
+  assert.deepEqual(commandIdsByGroup(slashSections(grouped, "warn")), [["blocks", ["callout-warning"]]]);
+  assert.deepEqual(commandIdsByGroup(slashSections(grouped, "h2", ["todo"])), [["text", ["h2"]]]);
   // The group of the best match comes first, "callout" (keyword) before "Hinweis" (name).
-  assert.deepEqual(shape(slashSections(grouped, "hinweis")), [["blocks", ["callout", "callout-note"]]]);
-  assert.deepEqual(shape(slashSections(grouped, "schreiben")), [["ai", ["ai"]], ["text", ["text"]]]);
+  assert.deepEqual(commandIdsByGroup(slashSections(grouped, "hinweis")), [["blocks", ["callout", "callout-note"]]]);
+  assert.deepEqual(commandIdsByGroup(slashSections(grouped, "schreiben")), [["ai", ["ai"]], ["text", ["text"]]]);
   assert.deepEqual(slashSections(grouped, "nothing"), []);
 });
 

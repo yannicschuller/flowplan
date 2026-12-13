@@ -1,5 +1,6 @@
 import { test, expect, type Locator, type Page, type Route } from "@playwright/test";
 import { newRecordButton } from "./database-controls";
+import { createdResult } from "../helpers/created-result";
 
 // Issue #104: a new record, its title typed and right away the next fields
 // changed – on a slow connection a later change carried the record's version
@@ -18,16 +19,17 @@ async function setup(page: Page, name: string) {
   );
   // The app's 10-second reload runs when the test says so.
   await page.addInitScript(() => {
-    const polls: (() => void)[] = [];
-    (window as unknown as { __polls: typeof polls }).__polls = polls;
-    const interval = window.setInterval.bind(window);
-    window.setInterval = ((fn: TimerHandler, ms?: number, ...rest: unknown[]) => {
+    const w: Window = window;
+    const polls: Exclude<TimerHandler, string>[] = [];
+    Object.assign(window, { __polls: polls });
+    const interval = w.setInterval.bind(w);
+    w.setInterval = (fn, ms, ...rest) => {
       if (ms === 10000 && typeof fn === "function") {
-        polls.push(fn as () => void);
+        polls.push(fn);
         return 0;
       }
       return interval(fn, ms, ...rest);
-    }) as typeof window.setInterval;
+    };
   });
   await page.request.post("/api/auth/demo", { headers: { origin } });
   const boot = await (await page.request.get("/api/bootstrap")).json();
@@ -42,7 +44,7 @@ async function setup(page: Page, name: string) {
     },
   });
   expect(response.ok(), await response.text()).toBe(true);
-  return (await response.json()) as { id: string };
+  return createdResult(await response.json());
 }
 
 // Answers of the server come late: the next change is made while the
@@ -99,7 +101,11 @@ async function slowServer(page: Page, pageId: string) {
       const fetched = new Promise<void>((r) => {
         hold = { fetched: r, release: released };
       });
-      await page.evaluate(() => (window as unknown as { __polls: (() => void)[] }).__polls.forEach((poll) => poll()));
+      await page.evaluate(() => {
+        const w: Window & { __polls?: Exclude<TimerHandler, string>[] } = window;
+        if (w.__polls === undefined) throw new Error("Missing __polls");
+        return w.__polls.forEach((poll) => poll());
+      });
       await fetched;
       return release;
     },

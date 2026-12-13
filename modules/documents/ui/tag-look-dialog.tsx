@@ -5,6 +5,7 @@
 // tabs of the page icon without "Bild"). Each choice is saved at once
 // (tag.save); a chosen colour stays when the tag is renamed. Loaded when it
 // opens (lazyView): Settings → Tags and the tag view.
+import { documentFailed } from "./document-action";
 import { useState } from "react";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { Modal } from "@/modules/ui/ui/ui";
@@ -31,6 +32,8 @@ export default function TagLookDialog({
     setBusy(true);
     try {
       await save(patch);
+    } catch (error) {
+      documentFailed(error);
     } finally {
       setBusy(false);
     }
@@ -57,7 +60,7 @@ export default function TagLookDialog({
                 title={colorLabel(color, t)}
                 className={`tag-color-swatch page-tag-${color}`}
                 disabled={busy}
-                onClick={() => tag.color !== color && void change({ color })}
+                onClick={() => tag.color !== color && change({ color })}
               />
             ))}
           </div>
@@ -69,7 +72,7 @@ export default function TagLookDialog({
             current={tag.icon ?? ""}
             label={t("Art des Tag-Symbols", "Kind of tag icon")}
             onSelect={(icon) => change({ icon })}
-            onRemove={tag.icon ? () => void change({ icon: "" }) : undefined}
+            onRemove={tag.icon ? () => change({ icon: "" }) : undefined}
           />
         </div>
         <div className="modal-actions">

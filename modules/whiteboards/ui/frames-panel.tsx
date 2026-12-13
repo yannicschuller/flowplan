@@ -125,7 +125,7 @@ export function FramesPanel({
   const gripDown = (e: ReactPointerEvent, index: number) => {
     if (!editable) return;
     e.preventDefault();
-    (e.currentTarget as Element).setPointerCapture(e.pointerId);
+    e.currentTarget.setPointerCapture(e.pointerId);
     setDrag({ from: index, to: index });
   };
   const gripMove = (e: ReactPointerEvent) => {

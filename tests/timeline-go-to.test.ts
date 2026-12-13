@@ -4,12 +4,12 @@
 // window (today, say) set an anchor that only the grid's scroll position
 // applied, so the shown range stayed put; only days before the window's
 // start moved it (they grow the window).
-import { test } from "node:test";
+import { after, test } from "node:test";
 import assert from "node:assert/strict";
 import { Window } from "happy-dom";
 
 const win = new Window({ url: "https://flowplan.test/" });
-Object.assign(globalThis, {
+const browser = {
   window: win,
   document: win.document,
   HTMLElement: win.HTMLElement,
@@ -20,8 +20,17 @@ Object.assign(globalThis, {
   getComputedStyle: win.getComputedStyle.bind(win),
   requestAnimationFrame: win.requestAnimationFrame.bind(win),
   cancelAnimationFrame: win.cancelAnimationFrame.bind(win),
-});
-(globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+  IS_REACT_ACT_ENVIRONMENT: true,
+};
+for (const [name, value] of Object.entries(browser)) {
+  const previous = Object.getOwnPropertyDescriptor(globalThis, name);
+  Object.defineProperty(globalThis, name, { configurable: true, writable: true, value });
+  after(() => {
+    if (previous) Object.defineProperty(globalThis, name, previous);
+    else Reflect.deleteProperty(globalThis, name);
+  });
+}
+after(() => win.happyDOM.close());
 const React = await import("react");
 const { act } = React;
 const { createRoot } = await import("react-dom/client");
@@ -45,7 +54,7 @@ function Harness({ grid }: { grid: boolean }) {
 async function mount(grid: boolean) {
   const host = document.createElement("div");
   document.body.append(host);
-  const root = createRoot(host as unknown as Element);
+  const root = createRoot(host);
   await act(async () => root.render(React.createElement(Harness, { grid })));
   const input = host.querySelector("input")!;
   const enter = async (value: string) => {

@@ -12,7 +12,8 @@ export function scrollerOf(el: HTMLElement | null): HTMLElement {
     const { overflowY } = getComputedStyle(at);
     if ((overflowY === "auto" || overflowY === "scroll") && at.scrollHeight > at.clientHeight) return at;
   }
-  return (document.scrollingElement as HTMLElement | null) ?? document.documentElement;
+  const scrolling = document.scrollingElement;
+  return scrolling instanceof HTMLElement ? scrolling : document.documentElement;
 }
 
 let held: { el: HTMLElement; top: number } | null = null;

@@ -7,10 +7,15 @@
 // and is limited like the journal PIN.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { z } from "zod";
+import type { McpArguments } from "./helpers/mcp-response";
+import { isZodRejection, rejectionStatus } from "./helpers/rejection";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Identity } from "../modules/shared/types";
+import { tokenResult } from "./helpers/token-result";
+import { createdResult } from "./helpers/created-result";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-protected-pages-"));
 process.env.APP_URL = "https://flowplan.example.test";
 const { all, id, one, run } = await import("../modules/platform/db");
@@ -34,12 +39,15 @@ const { enterContentLocale } = await import("../modules/platform/content-locale"
 // German texts expected: content outside of a request in German, not in the default language.
 enterContentLocale("de");
 
-async function account(name: string) {
+async function account(name: string): Promise<Identity> {
   const uid = id();
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${name}@example.test`);
-  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" } as Identity;
+  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" };
 }
-type Result = { id: string } & Record<string, unknown>;
+function assertReply<S extends z.ZodObject>(result: Awaited<ReturnType<typeof api.command>>, schema: S): asserts result is z.input<S> {
+  schema.parse(result);
+}
+const protectionChange = z.object({ set: z.boolean(), unprotected: z.number() });
 const owner = await account("Olga"),
   member = await account("Max"),
   reader = await account("Rita");
@@ -47,27 +55,29 @@ const wid = await createWorkspace(owner.id, "Firma");
 await run("INSERT INTO members VALUES(?,?,?)", wid, member.id, "editor");
 await run("INSERT INTO members VALUES(?,?,?)", wid, reader.id, "viewer");
 // Each person in a browser session of their own.
-const session = (user: Identity, key = "a") => ({ ...user, unlockKey: sessionUnlockKey(`${user.id}-${key}`) }) as Identity;
+const session = (user: Identity, key = "a"): Identity => ({ ...user, unlockKey: sessionUnlockKey(`${user.id}-${key}`) });
 const olga = session(owner),
   max = session(member),
   maxPhone = session(member, "phone"),
   rita = session(reader);
-const token = (user: Identity, scope: "read" | "write" = "read") => ({ ...user, apiScope: scope }) as Identity;
-const act = async (input: Record<string, unknown>, as: Identity = olga) => (await api.command(as, input)) as Result;
-const status = async (fn: () => unknown) => {
+const token = (user: Identity, scope: "read" | "write" = "read"): Identity => ({ ...user, apiScope: scope });
+const act = <Input extends { action: string }>(input: Input, as: Identity = olga) => api.command(as, input);
+const status = async <T>(fn: () => Promise<T>) => {
   try {
     await fn();
     return 200;
   } catch (e) {
     // Invalid input (zod) answers 400 over HTTP (lib/http-error.ts).
-    return (e as { status?: number }).status ?? ((e as Error).name === "ZodError" ? 400 : String(e));
+    return rejectionStatus(e) ?? (isZodRejection(e) ? 400 : "Missing rejection status");
   }
 };
-const team = (await act({ action: "space.create", workspaceId: wid, name: "Team" })).id;
-const other = (await act({ action: "space.create", workspaceId: wid, name: "Andere" })).id;
-const create = async (input: Record<string, unknown>, as: Identity = olga) => (await act({ action: "page.create", workspaceId: wid, spaceId: team, ...input }, as)).id;
+const team = createdResult(await act({ action: "space.create", workspaceId: wid, name: "Team" })).id;
+const other = createdResult(await act({ action: "space.create", workspaceId: wid, name: "Andere" })).id;
+type PageInput = { title: string; parentId?: string; spaceId?: string; kind?: "database"; databaseKind?: "empty" };
+const create = async (input: PageInput, as: Identity = olga) =>
+  createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: team, ...input }, as)).id;
 const setHtml = async (pageId: string, html: string) => await run("UPDATE documents SET state=?,html=? WHERE page_id=?", htmlState(html), html, pageId);
-const locked = (data: unknown) => (data as { locked?: { protected?: { spaceId: string } } }).locked;
+const locked = (data: Awaited<ReturnType<typeof api.pageData>>) => "locked" in data ? data.locked : undefined;
 const clearAttempts = async () => await run("DELETE FROM login_failures WHERE key LIKE 'pin:%'");
 
 // A secret document with a sub-page, a database with a record document, a
@@ -77,7 +87,7 @@ await setHtml(secret, "<p>SECRET-BODY</p>");
 const child = await create({ title: "Unterseite", parentId: secret });
 const db = await create({ title: "Gehälter", kind: "database", parentId: secret, databaseKind: "empty" });
 const titleField = (await api.database(db)).fields[0].id;
-const rid = (await act({ action: "row.create", pageId: db, cells: { [titleField]: "Zeile Eins" } })).id;
+const rid = createdResult(await act({ action: "row.create", pageId: db, cells: { [titleField]: "Zeile Eins" } })).id;
 await run(
   "INSERT INTO row_documents(row_id,state,html,generation) VALUES(?,?,?,?) ON CONFLICT(row_id) DO UPDATE SET state=excluded.state,html=excluded.html,generation=excluded.generation",
   rid,
@@ -100,11 +110,11 @@ const open = await create({ title: "Offen" });
 await setHtml(open, `<p>Siehe <a href="#page=${secret}">Gehaltsliste</a> SECRET-NOT</p>`);
 // The protected sub-page links to the open page (a backlink there).
 await setHtml(child, `<p>SECRET-CHILD <a href="#page=${open}">Offen</a></p>`);
-const link = (await act({ action: "share.create", pageId: secret, name: "Extern", role: "viewer" })) as unknown as { token: string };
+const link = tokenResult(await act({ action: "share.create", pageId: secret, name: "Extern", role: "viewer" }));
 // A parent shared and published with its sub-pages, the secret page below it.
 const parent = await create({ title: "Handbuch" });
 await act({ action: "page.move", pageId: secret, targetId: parent, placement: "inside" });
-const parentLink = (await act({ action: "share.create", pageId: parent, name: "Alle", role: "viewer", includeChildren: true })) as unknown as { token: string };
+const parentLink = tokenResult(await act({ action: "share.create", pageId: parent, name: "Alle", role: "viewer", includeChildren: true }));
 await act({ action: "page.publish", pageId: child, enabled: true });
 
 test("the password: set by who manages the space, at least 8 characters; marking needs it", async () => {
@@ -114,6 +124,7 @@ test("the password: set by who manages the space, at least 8 characters; marking
   assert.equal(await status(() => act({ action: "protection.set", spaceId: team, password: "kurz" })), 400);
   assert.equal(await status(() => act({ action: "protection.set", spaceId: team, password: "x".repeat(201) })), 400);
   const set = await act({ action: "protection.set", spaceId: team, password: "geheim-123" });
+  assertReply(set, protectionChange);
   assert.equal(set.set, true);
   const stored = await one<{ hash: string; set_by: string }>("SELECT hash,set_by FROM space_protection WHERE space_id=?", team);
   assert.ok(stored && !stored.hash.includes("geheim") && stored.set_by === owner.id);
@@ -130,6 +141,7 @@ test("marking a page revokes its share links and publications and blocks new one
   // A reader may not mark it.
   assert.equal(await status(() => act({ action: "protection.page", pageId: secret, protected: true }, rita)), 403);
   const marked = await act({ action: "protection.page", pageId: secret, protected: true }, max);
+  assertReply(marked, z.object({ protected: z.boolean(), revoked: z.number() }));
   assert.equal(marked.protected, true);
   assert.ok(Number(marked.revoked) >= 2);
   assert.equal(await one("SELECT 1 FROM share_links WHERE token=?", link.token), undefined);
@@ -195,7 +207,7 @@ test("MCP and API tokens are refused with a clear error, never unlocked", async 
   const mcp = token(member);
   // Even while the browser session of the same person is unlocked.
   await act({ action: "protection.unlock", spaceId: team, password: "geheim-123" }, max);
-  const call = async (name: string, args: Record<string, unknown>) =>
+  const call = async (name: string, args: McpArguments) =>
     JSON.stringify(await handleMcpMessage(mcp, { jsonrpc: "2.0", id: 1, method: "tools/call", params: { name, arguments: args } }));
   for (const [name, args] of [
     ["read_page", { pageId: secret }],
@@ -232,9 +244,12 @@ test("the AI, workflows, notifications and the offline copy never get them", asy
 
 test("unlocking: per session, 15 minutes after the last opening, and the lock button", async () => {
   assert.equal(await status(() => act({ action: "protection.unlock", spaceId: team, password: "falsch-123" }, max)), 403);
-  const { until } = (await act({ action: "protection.unlock", spaceId: team, password: "geheim-123" }, max)) as unknown as { until: number };
+  const unlocked = await act({ action: "protection.unlock", spaceId: team, password: "geheim-123" }, max);
+  assertReply(unlocked, z.object({ until: z.number() }));
+  const { until } = unlocked;
   assert.ok(until > Date.now() + 14 * 60_000 && until <= Date.now() + 15 * 60_000 + 1000);
-  const data = (await api.pageData(max, secret)) as { html?: string; protection?: { spaceId: string; until: number } };
+  const data = await api.pageData(max, secret);
+  assert.ok("html" in data && "protection" in data);
   assert.match(data.html || "", /SECRET-BODY/);
   assert.equal(data.protection?.spaceId, team);
   assert.match(JSON.stringify(await rowDocumentData(max, db, rid)), /SECRET-RECORD-DOC/);
@@ -320,7 +335,7 @@ test("unmarking needs the space unlocked; a sub-page of a protected page cannot 
 
 test("duplicating and moving: only unlocked, the copy stays protected, moving needs a password there", async () => {
   await act({ action: "protection.unlock", spaceId: team, password: "neu-geheim-1" }, max);
-  const copy = (await act({ action: "page.duplicate", pageId: secret }, max)) as unknown as { id: string };
+  const copy = createdResult(await act({ action: "page.duplicate", pageId: secret }, max));
   assert.ok((await one<{ protected_at: string | null }>("SELECT protected_at FROM pages WHERE id=?", copy.id))!.protected_at);
   assert.ok(locked(await api.pageData(rita, copy.id)));
   // Into a space without a password: refused.
@@ -338,7 +353,7 @@ test("duplicating and moving: only unlocked, the copy stays protected, moving ne
 });
 
 test("the owner's reset needs a confirmation, notifies, unprotects and is logged", async () => {
-  const third = (await act({ action: "space.create", workspaceId: wid, name: "Dritter" }, max)).id;
+  const third = createdResult(await act({ action: "space.create", workspaceId: wid, name: "Dritter" }, max)).id;
   await act({ action: "protection.set", spaceId: third, password: "max-geheim-1" }, max);
   const page = await create({ title: "Max geheim", spaceId: third }, max);
   await act({ action: "protection.page", pageId: page, protected: true }, max);
@@ -347,7 +362,8 @@ test("the owner's reset needs a confirmation, notifies, unprotects and is logged
   assert.equal(await status(() => act({ action: "protection.set", spaceId: third, password: null }, olga)), 403);
   // A non-owner cannot reset without the password.
   assert.equal(await status(() => act({ action: "protection.set", spaceId: third, password: null }, rita)), 403);
-  const result = await act({ action: "protection.set", spaceId: third, password: null }, { ...olga, stepUp: true } as Identity);
+  const result = await act({ action: "protection.set", spaceId: third, password: null }, { ...olga, stepUp: true });
+  assertReply(result, protectionChange);
   assert.equal(result.unprotected, 1);
   assert.ok(!locked(await api.pageData(olga, page)));
   assert.ok(await one("SELECT 1 FROM notifications WHERE user_id=? AND kind='security' AND body LIKE ?", member.id, "%zurückgesetzt%"));
@@ -364,13 +380,14 @@ test("the owner's reset needs a confirmation, notifies, unprotects and is logged
 
 test("removing the password with the current one opens the pages again", async () => {
   await clearAttempts();
-  const fourth = (await act({ action: "space.create", workspaceId: wid, name: "Vierter" })).id;
+  const fourth = createdResult(await act({ action: "space.create", workspaceId: wid, name: "Vierter" })).id;
   await act({ action: "protection.set", spaceId: fourth, password: "vier-geheim" });
   const page = await create({ title: "Vier", spaceId: fourth });
   await act({ action: "protection.page", pageId: page, protected: true });
   assert.equal(await status(() => act({ action: "protection.set", spaceId: fourth, password: null, current: "falsch-123" })), 403);
   await clearAttempts();
   const removed = await act({ action: "protection.set", spaceId: fourth, password: null, current: "vier-geheim" });
+  assertReply(removed, protectionChange);
   assert.equal(removed.unprotected, 1);
   assert.equal(await one("SELECT 1 FROM space_protection WHERE space_id=?", fourth), undefined);
   assert.ok(!locked(await api.pageData(rita, page)));
@@ -382,7 +399,8 @@ test("passkey unlock: only with user verification, then for this session", async
   const auth = await import("../modules/auth/local-auth");
   // A software authenticator: a P-256 key stored as the person's passkey.
   const { privateKey, publicKey } = generateKeyPairSync("ec", { namedCurve: "P-256" });
-  const jwk = publicKey.export({ format: "jwk" }) as { x: string; y: string };
+  const jwk = publicKey.export({ format: "jwk" });
+  assert.ok(jwk.x && jwk.y);
   const cose = isoCBOR.encode(new Map<number, number | Uint8Array>([[1, 2], [3, -7], [-1, 1], [-2, Buffer.from(jwk.x, "base64url")], [-3, Buffer.from(jwk.y, "base64url")]]));
   const credential = randomBytes(16).toString("base64url");
   await run("INSERT INTO passkeys(id,user_id,public_key,counter,transports,name,created_at) VALUES(?,?,?,?,?,?,?)", credential, member.id, Buffer.from(cose), 0, "[]", "Touch ID", Date.now());
@@ -437,27 +455,25 @@ test("input is checked: ids, password types and sizes", async () => {
     { action: "protection.status", spaceId: 1 },
   ])
     assert.equal(await status(() => act(input, max)), 400, JSON.stringify(input));
-  const info = (await act({ action: "protection.status", spaceId: team }, max)) as unknown as { set: boolean; manage: boolean; pages: number };
+  const info = await act({ action: "protection.status", spaceId: team }, max);
+  assertReply(info, z.object({ set: z.boolean(), manage: z.boolean(), pages: z.number() }));
   assert.equal(info.set, true);
   assert.equal(info.manage, false);
   assert.ok(info.pages >= 2);
 });
 
 test("account merge and deletion know the new columns", async () => {
-  const { USER_REFERENCES, mergeAccounts } = (await import("../modules/auth/account-merge")) as unknown as {
-    USER_REFERENCES: Record<string, string>;
-    mergeAccounts?: unknown;
-  };
+  const { USER_REFERENCES, mergeAccounts } = await import("../modules/auth/account-merge");
   assert.equal(USER_REFERENCES["space_unlocks.user_id"], "drop");
   assert.equal(USER_REFERENCES["space_protection.set_by"], "move");
   // Merging: who set a password becomes the target; the source's unlocks go.
   const source = await account("Quelle"),
     target = await account("Ziel");
   await run("INSERT INTO members VALUES(?,?,?)", wid, source.id, "owner");
-  const own = (await act({ action: "space.create", workspaceId: wid, name: "Quellraum" }, session(source))).id;
+  const own = createdResult(await act({ action: "space.create", workspaceId: wid, name: "Quellraum" }, session(source))).id;
   await act({ action: "protection.set", spaceId: own, password: "quelle-123" }, session(source));
   assert.ok(await one("SELECT 1 FROM space_unlocks WHERE user_id=?", source.id));
-  await (mergeAccounts as (a: Identity, s: string, t: string) => Promise<unknown>)({ ...owner, isAdmin: true } as Identity, source.id, target.id);
+  await mergeAccounts({ ...owner, isAdmin: true }, source.id, target.id);
   assert.equal((await one<{ set_by: string }>("SELECT set_by FROM space_protection WHERE space_id=?", own))!.set_by, target.id);
   assert.equal(await one("SELECT 1 FROM space_unlocks WHERE user_id IN (?,?)", source.id, target.id), undefined);
 });

@@ -4,7 +4,7 @@ const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
 
 async function tablePage(page: Page, title: string, html: string) {
   await page.request.post("/api/auth/demo", { headers: { origin } });
-  const command = async (data: Record<string, unknown>) => {
+  const command = async <Input extends { action: string }>(data: Input) => {
     const response = await page.request.post("/api/command", { headers: { origin }, data });
     expect(response.ok(), await response.text()).toBe(true);
     return response.json();
@@ -27,9 +27,9 @@ const TABLE =
   "<tr><td><p>Bauen</p></td><td><p>Ben</p></td><td><p>Di</p></td></tr>" +
   "<tr><td><p>Prüfen</p></td><td><p>Cem</p></td><td><p>Mi</p></td></tr>" +
   "</tbody></table><p>Danach kommt Text.</p>";
-const texts = (page: Page) => page.getByLabel("Dokumentinhalt", { exact: true }).locator("table tr").evaluateAll((rows) => rows.map((r) => [...(r as HTMLTableRowElement).cells].map((c) => c.textContent?.trim()).join(" ")));
+const texts = (page: Page) => page.getByLabel("Dokumentinhalt", { exact: true }).locator("table tr").evaluateAll((rows: HTMLTableRowElement[]) => rows.map((r) => [...r.cells].map((c) => c.textContent?.trim()).join(" ")));
 const column = (page: Page) =>
-  page.getByLabel("Dokumentinhalt", { exact: true }).locator("table tr").evaluateAll((rows) => rows.map((r) => (r as HTMLTableRowElement).cells[0]?.textContent));
+  page.getByLabel("Dokumentinhalt", { exact: true }).locator("table tr").evaluateAll((rows: HTMLTableRowElement[]) => rows.map((r) => r.cells[0]?.textContent));
 
 // #240: compact rows, handles for rows and columns with menus, dragging,
 // "+" bars – and nothing over the next block.

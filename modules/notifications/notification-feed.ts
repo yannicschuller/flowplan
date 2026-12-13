@@ -23,7 +23,7 @@ import { notificationUrl } from "@/modules/ui/page-location";
 import { pageRole } from "@/modules/workspaces/permissions";
 import { notificationHooks } from "./notification-hooks";
 import { LOCKED_NOTICE, lockedNotification } from "./locked-notification";
-import type { Field, Identity, Page } from "@/modules/shared/types";
+import type { Field, Identity, Page, Row } from "@/modules/shared/types";
 import { mapAsync } from "@/modules/shared/each-async";
 
 const LIMIT = 50;
@@ -31,7 +31,10 @@ const LIMIT = 50;
 const FIRST = 20;
 
 // "2026-10-22 08:15:00" (SQLite, UTC) ↔ ISO 8601.
-const toIso = (value: string) => `${value.replace(" ", "T")}Z`;
+const toIso = (value: string | null) => {
+  if (value === null) throw new TypeError("Missing notification timestamp");
+  return `${value.replace(" ", "T")}Z`;
+};
 const toSql = (ms: number) => new Date(ms).toISOString().replace("T", " ").slice(0, 19);
 
 // `since`: server time (ISO 8601 or milliseconds, modules/offline/offline-changes.ts
@@ -39,7 +42,7 @@ const toSql = (ms: number) => new Date(ms).toISOString().replace("T", " ").slice
 // already knows by their id.
 export async function notificationFeed(user: Identity, since: number | null, options: { pushOnly?: boolean } = {}) {
   const n = notificationsTable;
-  const rows = (await orm
+  const rows = await orm
     .select({
       id: n.id,
       kind: n.kind,
@@ -62,18 +65,7 @@ export async function notificationFeed(user: Identity, since: number | null, opt
       ),
     )
     .orderBy(desc(n.created_at), desc(n.seq))
-    .limit(since === null ? FIRST : LIMIT)) as {
-    id: string;
-    kind: string | null;
-    body: string | null;
-    page_id: string | null;
-    row_id: string | null;
-    thread_id: string | null;
-    link: string | null;
-    read_at: string | null;
-    created_at: string;
-    push: number;
-  }[];
+    .limit(since === null ? FIRST : LIMIT);
   const [counted] = await orm
     .select({ n: count() })
     .from(n)
@@ -94,7 +86,7 @@ export async function notificationFeed(user: Identity, since: number | null, opt
   return {
     now: new Date().toISOString(),
     unread,
-    ...(options.pushOnly ? { quiet: await (await import("./do-not-disturb")).silencedNow(user.id, Date.now()) } : {}),
+    ...(!!options.pushOnly && { quiet: await (await import("./do-not-disturb")).silencedNow(user.id, Date.now()) }),
     notifications: await mapAsync(rows, async (n) => {
       const page = n.page_id ? (await pageOf(n.page_id)) : null;
       // Behind a journal PIN not entered: neither its text nor the record.
@@ -109,9 +101,12 @@ export async function notificationFeed(user: Identity, since: number | null, opt
       if (page && n.row_id && !hidden && !secret) {
         const d = databasesTable,
           r = rowsTable;
-        const fields = JSON.parse((await orm.select({ fields: d.fields }).from(d).where(eq(d.page_id, page.id)).limit(1))[0]?.fields || "[]") as Field[];
+        const fields: Field[] = JSON.parse((await orm.select({ fields: d.fields }).from(d).where(eq(d.page_id, page.id)).limit(1))[0]?.fields || "[]");
         const [cells] = await orm.select({ cells: r.cells }).from(r).where(and(eq(r.id, n.row_id), eq(r.page_id, page.id))).limit(1);
-        if (cells) detail = cellText((JSON.parse(cells.cells) as Record<string, unknown>)[fields[0]?.id || "title"]).trim();
+        if (cells) {
+          const values: Row["cells"] = JSON.parse(cells.cells);
+          detail = cellText(values[fields[0]?.id || "title"]).trim();
+        }
       }
       return {
         id: n.id,

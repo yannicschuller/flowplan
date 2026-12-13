@@ -4,6 +4,7 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Identity } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-icons-"));
 const { run, id, one } = await import("../modules/platform/db");
 const { createWorkspace } = await import("../modules/workspaces/seed");
@@ -18,7 +19,7 @@ await run(
   "icons",
   "icons@example.test",
 );
-const owner = {
+const owner: Identity = {
   id: uid,
   name: "icons",
   email: "icons@example.test",
@@ -26,7 +27,7 @@ const owner = {
   isAdmin: false,
   disabled: 0,
   created_at: "",
-} as Identity;
+};
 const wid = await createWorkspace(owner.id, "Symbole");
 
 test("library icons are validated and icon sizes survive copies", async () => {
@@ -37,13 +38,13 @@ test("library icons are validated and icon sizes survive copies", async () => {
     "icon:Rocket:red",
   ])
     assert.equal(pageIconSchema.safeParse(bad).success, false, bad);
-  const page = (
-    (await command(owner, {
+  const page = createdResult(
+    await command(owner, {
       action: "page.create",
       workspaceId: wid,
       spaceId: (await bootstrap(owner, wid)).spaces[0].id,
       title: "Start",
-    })) as { id: string }
+    }),
   ).id;
   await command(owner, {
     action: "page.update",
@@ -57,9 +58,7 @@ test("library icons are validated and icon sizes survive copies", async () => {
       patch: { icon_size: "huge" },
     }),
   );
-  const copy = (
-    (await command(owner, { action: "page.duplicate", pageId: page })) as { id: string }
-  ).id;
+  const copy = createdResult(await command(owner, { action: "page.duplicate", pageId: page })).id;
   assert.deepEqual(await one("SELECT icon,icon_size FROM pages WHERE id=?", copy), {
     icon: "icon:Rocket:#d44c47",
     icon_size: "large",
@@ -69,16 +68,16 @@ test("library icons are validated and icon sizes survive copies", async () => {
 // Records take the same icons as pages (#788): the icon library's symbols in
 // one of its ten colours, the legacy names stored before, emojis.
 test("record icons accept library symbols and keep legacy names", async () => {
-  const db = (
-    (await command(owner, {
+  const db = createdResult(
+    await command(owner, {
       action: "page.create",
       workspaceId: wid,
       spaceId: (await bootstrap(owner, wid)).spaces[0].id,
       title: "Einträge",
       kind: "database",
-    })) as { id: string }
+    }),
   ).id;
-  const row = ((await command(owner, { action: "row.create", pageId: db, cells: {} })) as { id: string }).id;
+  const row = createdResult(await command(owner, { action: "row.create", pageId: db, cells: {} })).id;
   const stored = async () => (await one<{ icon: string; version: number }>("SELECT icon,version FROM rows WHERE id=?", row))!;
   const setIcon = async (icon: string) =>
     await command(owner, {

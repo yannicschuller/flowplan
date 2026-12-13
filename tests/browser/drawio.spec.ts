@@ -133,7 +133,7 @@ fixedToolbarTest("draw.io diagrams: insert, show the cleaned picture, edit, undo
   await expect(block).toHaveCount(0);
   await expect.poll(async () => (await f.read()).html, { timeout: 20_000 }).not.toContain("data-drawio");
   expect(tracked).toEqual([]);
-  expect(await page.evaluate(() => (window as unknown as { pwned?: number }).pwned)).toBeUndefined();
+  expect(await page.evaluate(() => (window as { pwned?: number }).pwned)).toBeUndefined();
   expect(errors).toEqual([]);
 });
 

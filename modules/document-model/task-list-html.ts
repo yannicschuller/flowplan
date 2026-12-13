@@ -46,7 +46,7 @@ export function taskList(this: Renderer, token: Tokens.List, options: Options = 
       const tokens = item.tokens.filter((t) => t.type !== "checkbox");
       // The first paragraph is the task's text; what follows (more
       // paragraphs, nested lists) is rendered as it is.
-      const first = tokens[0] as Tokens.Text | Tokens.Paragraph | undefined;
+      const first = tokens[0];
       let head = "",
         rest: Token[] = tokens;
       if (first && (first.type === "text" || first.type === "paragraph")) {

@@ -11,7 +11,7 @@ let key = JSON.stringify(current);
 export function postponeOptions(): readonly PostponeOption[] {
   return current;
 }
-export function setPostponeOptionsLocal(value: unknown) {
+export function setPostponeOptionsLocal(value: Parameters<typeof postponeOptionsOf>[0]) {
   const next = postponeOptionsOf(value);
   const nextKey = JSON.stringify(next);
   if (nextKey === key) return;

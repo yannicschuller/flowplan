@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { createdResult } from "../helpers/created-result";
 
 // Tape in notebooks (#814, modules/notebooks/ui/sheet-tapes.tsx): stick a
 // strip with the tape tool, it is saved with the sheet, a tap (lasso in
@@ -9,13 +10,13 @@ const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
 async function setup(page: Page) {
   await page.request.post("/api/auth/demo", { headers: { origin } });
   const boot = await (await page.request.get("/api/bootstrap")).json();
-  const command = async (data: Record<string, unknown>) => {
+  const command = async <Input extends { action: string }>(data: Input) => {
     const response = await page.request.post("/api/command", { headers: { origin }, data });
     if (!response.ok()) throw new Error(await response.text());
     return response.json();
   };
   await command({ action: "profile.onboarded" });
-  const id = (await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title: `Vokabeln ${Date.now()}`, kind: "notebook" })).id as string;
+  const id = createdResult(await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title: `Vokabeln ${Date.now()}`, kind: "notebook" })).id;
   return { id };
 }
 

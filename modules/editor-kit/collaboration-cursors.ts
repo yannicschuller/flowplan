@@ -182,7 +182,7 @@ export function collaborationCursors(
               cancelAnimationFrame(layoutFrame);
               layoutFrame = requestAnimationFrame(() => {
                 // Carets of others glide to where they moved.
-                followCarets(view.dom as HTMLElement, carets);
+                followCarets(view.dom, carets);
                 for (const caret of view.dom.querySelectorAll<HTMLElement>(
                   ".collaborator-cursor",
                 )) {

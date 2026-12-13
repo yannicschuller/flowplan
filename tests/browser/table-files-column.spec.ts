@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { createdResult } from "../helpers/created-result";
 
 // #927: in a table with a Files property (e.g. after turning file pages
 // into records, #905) the Files column looked cut off on the right. A
@@ -53,20 +54,20 @@ test("#927: the Files column is not cut off on the right, with the sidebar shown
   test.setTimeout(120_000);
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.request.post("/api/auth/demo", { headers: { origin } });
-  const command = async (data: Record<string, unknown>) => {
+  const command = async <Input extends { action: string }>(data: Input) => {
     const response = await page.request.post("/api/command", { headers: { origin }, data });
     expect(response.ok(), await response.text()).toBe(true);
     return response.json();
   };
   await command({ action: "profile.onboarded" });
   const boot = await (await page.request.get("/api/bootstrap")).json();
-  const db = (await command({
+  const db = createdResult(await command({
     action: "page.create",
     workspaceId: boot.workspace.id,
     spaceId: boot.spaces[0].id,
     title: `Dateien ${Date.now()}`,
     kind: "database",
-  })) as { id: string };
+  }));
   const initial = await (await page.request.get(`/api/pages/${db.id}`)).json();
   await command({
     action: "database.update",

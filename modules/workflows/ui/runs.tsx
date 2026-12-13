@@ -5,10 +5,15 @@
 // durations and errors, and their input and output where the person may
 // see them (§9.3). Open runs can be cancelled, failed ones retried from the
 // failed node (on the run's own version).
+import { useQuery } from "@tanstack/react-query";
+import type { Locale } from "@/modules/i18n/i18n";
+import { usePanelKey, usePanelQuery, useQuerySession } from "@/modules/ui/ui/query-boundary";
+import { useDebouncedValue, useInterval } from "@/modules/ui/ui/browser-effects";
 import { displayDateTime } from "@/modules/shared/display-date";
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { ArrowClockwise, ArrowLeft, Check, Clock, MagnifyingGlass, MinusCircle, X } from "@phosphor-icons/react";
 import { useLocale } from "@/modules/i18n/ui/i18n";
+import type { WorkflowErrorHandler } from "./workflow-error-handler";
 import { api } from "@/modules/ui/ui/ui";
 import { StatusBadge, type Tone } from "@/modules/ui/ui/form-primitives";
 import { localizedMessage } from "@/modules/i18n/i18n-errors";
@@ -21,46 +26,43 @@ import { IO_HEADING, IO_PRE, STEP_ERROR } from "./styles";
 
 // A step of the timeline: a stronger edge in the colour of its result.
 const TIMELINE_ITEM = cn("rounded-[0.5rem] border border-s-3 border-border px-2.5 py-1.75 text-md");
-const RUN_ICON: Record<string, string> = {
-  succeeded: "[background:var(--wf-ok-bg)] text-wf-ok",
-  failed: "[background:var(--wf-error-bg)] text-wf-fail",
-  cancelled: "text-muted-foreground",
-};
+const RUN_ICON = new Map([
+  ["succeeded", { Icon: Check, color: "[background:var(--wf-ok-bg)] text-wf-ok" }],
+  ["failed", { Icon: X, color: "[background:var(--wf-error-bg)] text-wf-fail" }],
+  ["cancelled", { Icon: MinusCircle, color: "text-muted-foreground" }],
+]);
 
 export const runTone = (status: string): Tone => (status === "succeeded" ? "ok" : status === "failed" ? "error" : status === "cancelled" ? "off" : "info");
-const ICON: Record<string, typeof Check> = { succeeded: Check, failed: X, cancelled: MinusCircle };
 
 // The state of each node in a run: its last step.
-export function stepStatuses(steps: TimelineStep[], locale: string): Map<string, NodeStatus> {
+export function stepStatuses(steps: TimelineStep[], locale: Locale): Map<string, NodeStatus> {
   const out = new Map<string, NodeStatus>();
-  for (const s of steps) out.set(s.nodeId, { status: s.status, duration: s.startedAt && s.finishedAt ? duration(s.finishedAt - s.startedAt, locale as never) : "" });
+  for (const s of steps) out.set(s.nodeId, { status: s.status, duration: s.startedAt && s.finishedAt ? duration(s.finishedAt - s.startedAt, locale) : "" });
   return out;
 }
 
-export function useRun(runId: string | null, onError: (e: unknown) => void, again = 0) {
-  const [run, setRun] = useState<RunDetail | null>(null);
-  useEffect(() => {
-    setRun(null);
-    if (!runId) return;
-    let live = true;
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    const load = async () => {
+export function useRun(runId: string | null, onError: WorkflowErrorHandler, again = 0) {
+  const queryKey = usePanelKey(["workflow.run", runId, again]);
+  const { data } = useQuery({
+    queryKey,
+    enabled: !!queryKey[1] && !!runId,
+    queryFn: async ({ signal }) => {
       try {
-        const r = await api<RunDetail>(`/api/workflow-runs/${runId}`);
-        if (!live) return;
-        setRun(r);
-        if (OPEN_RUN.has(r.status)) timer = setTimeout(load, 700);
-      } catch (e) {
-        if (live) onError(e);
+        return await api<RunDetail>(`/api/workflow-runs/${runId}`, undefined, {}, signal);
+      } catch (error) {
+        if (!signal.aborted) onError(error);
+        throw error;
       }
-    };
-    void load();
-    return () => {
-      live = false;
-      clearTimeout(timer);
-    };
-  }, [runId, onError, again]);
-  return run;
+    },
+    refetchInterval: ({ state }) => state.status === "success" && state.data && OPEN_RUN.has(state.data.status) ? 700 : false,
+    refetchIntervalInBackground: true,
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
+    retry: false,
+    gcTime: 0,
+    networkMode: "always",
+  });
+  return data ?? null;
 }
 
 // i18n-table: 2 – [value, German, English]
@@ -72,31 +74,26 @@ const FILTERS = [
   ["test", "Tests", "Tests"],
 ] as const;
 
-export function RunList({ pageId, graph, onOpen, onError }: { pageId: string; graph: WorkflowGraph | null; onOpen: (id: string) => void; onError: (e: unknown) => void }) {
+export function RunList({ pageId, graph, onOpen, onError }: { pageId: string; graph: WorkflowGraph | null; onOpen: (id: string) => void; onError: WorkflowErrorHandler }) {
   const t = useStableT();
   const locale = useLocale();
   const [filter, setFilter] = useState("");
   const [search, setSearch] = useState("");
-  const [query, setQuery] = useState("");
-  const [runs, setRuns] = useState<RunSummary[] | null>(null);
-  // The search waits for a pause in typing.
-  useEffect(() => {
-    const timer = setTimeout(() => setQuery(search.trim()), 300);
-    return () => clearTimeout(timer);
-  }, [search]);
-  const load = useCallback(async () => {
+  const query = useDebouncedValue(search, 300).trim();
+  const session = useQuerySession();
+  const { data, refetch } = usePanelQuery(["workflow.runs", pageId, filter, query], async (signal) => {
     const q = [filter === "test" ? "mode=test" : filter ? `status=${filter}` : "", query ? `q=${encodeURIComponent(query)}` : ""].filter(Boolean).join("&");
     try {
-      setRuns((await api<{ runs: RunSummary[] }>(`/api/workflows/${pageId}/runs?limit=100${q ? `&${q}` : ""}`)).runs);
-    } catch (e) {
-      onError(e);
+      return await api<{ runs: RunSummary[] }>(`/api/workflows/${pageId}/runs?limit=100${q ? `&${q}` : ""}`, undefined, {}, signal);
+    } catch (error) {
+      if (!signal.aborted) onError(error);
+      throw error;
     }
-  }, [filter, query, pageId, onError]);
-  useEffect(() => {
-    void load();
-    const timer = setInterval(() => document.visibilityState === "visible" && void load(), 5000);
-    return () => clearInterval(timer);
-  }, [load]);
+  });
+  useInterval(() => {
+    if (document.visibilityState === "visible") return refetch({ cancelRefetch: false });
+  }, session ? 5000 : null);
+  const runs = data?.runs ?? null;
   const labels = new Map((graph?.nodes || []).map((n) => [n.id, n.label]));
   return (
     <section aria-label={t("Läufe", "Runs")}>
@@ -120,12 +117,12 @@ export function RunList({ pageId, graph, onOpen, onError }: { pageId: string; gr
       ) : (
         <ul className="wf-run-list m-0 list-none overflow-hidden rounded-md border border-border p-0 [&_li+li]:border-t [&_li+li]:border-t-border">
           {runs.map((r) => {
-            const I = ICON[r.status] || Clock;
+            const { Icon, color } = RUN_ICON.get(r.status) ?? { Icon: Clock, color: "" };
             return (
               <li key={r.id}>
-                <button type="button" className="flex w-full items-center gap-3 [background:var(--bg)] px-3.5 py-2.5 text-start wf-phone:gap-2 wf-phone:p-2.5 [&:hover]:[background:var(--hover)]" onClick={() => onOpen(r.id)}>
-                  <span className={cn("display-grid h-6 w-6 flex-none place-items-center rounded-[50%] [background:var(--surface)] text-wf-run", RUN_ICON[r.status])}>
-                    <I weight="bold" aria-hidden />
+                <button type="button" className="flex w-full items-center gap-3 [background:var(--bg)] px-3.5 py-2.5 text-start wf-phone:gap-2 wf-phone:p-2.5 hover-any:[background:var(--hover)]" onClick={() => onOpen(r.id)}>
+                  <span className={cn("display-grid size-6 flex-none place-items-center rounded-[50%] [background:var(--surface)] text-wf-run", color)}>
+                    <Icon weight="bold" aria-hidden />
                   </span>
                   <span className="flex min-w-0 flex-1 flex-col">
                     <strong>{displayDateTime(r.createdAt)}</strong>
@@ -162,7 +159,7 @@ export function RunView({
   runId: string;
   canEdit: boolean;
   onBack: () => void;
-  onError: (e: unknown) => void;
+  onError: WorkflowErrorHandler;
   onApprovals?: () => void;
   renderGraph: (graph: WorkflowGraph, statuses: Map<string, NodeStatus>, selected: string | null, onSelect: (id: string | null) => void) => ReactNode;
 }) {

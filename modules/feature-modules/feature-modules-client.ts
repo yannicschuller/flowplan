@@ -1,7 +1,8 @@
+import type { CommandRunner } from "@/modules/platform/command-runner";
 import { useMemo, useSyncExternalStore } from "react";
 import { hiddenModulesOf, moduleShownIn, sameModules, type FeatureModule, type FeatureModulesBoot } from "@/modules/instance/feature-modules";
 import { resolveLevels } from "./feature-levels";
-import { listDelta } from "@/modules/shared/list-delta";
+import { listDelta, type ListDelta } from "@/modules/shared/list-delta";
 
 // The features switched off (#378, modules/instance/feature-modules.ts) in the browser:
 // set from the bootstrap (modules/app-shell/ui/workspace-app.tsx) and by the switches
@@ -82,17 +83,27 @@ function setLocal(raw: Omit<State, "effective">) {
 // list as stored, so a change made meanwhile in another tab or app stays.
 // The server's answer – the merged list – is taken once no other save is
 // on its way.
+type ModuleChange = { action: "profile.modules" } & ({ hidden: null } | ListDelta<FeatureModule>);
+type SavedChoice = { hidden?: unknown; own?: unknown; standard?: unknown };
+function savedChoice<Result>(result: Result) {
+  if (result == null) return;
+  const reply: { modules?: unknown } = Object(result);
+  const saved = reply.modules;
+  if (!saved) return;
+  const fields: SavedChoice = Object(saved);
+  return fields;
+}
 let queue: Promise<unknown> = Promise.resolve();
-export function saveFeatureModules(mutate: (body: Record<string, unknown>) => Promise<unknown>, hidden: FeatureModule[] | null) {
+export function saveFeatureModules<Result>(mutate: (body: Parameters<CommandRunner>[1]) => Promise<Result>, hidden: FeatureModule[] | null) {
   const before = current;
   setLocal(hidden === null ? { ...current, hidden: current.standard, own: false } : { ...current, hidden: hiddenModulesOf(hidden), own: true });
-  const body = hidden === null ? { action: "profile.modules", hidden: null } : { action: "profile.modules", ...listDelta(before.hidden, current.hidden) };
+  const body: ModuleChange = hidden === null ? { action: "profile.modules", hidden: null } : { action: "profile.modules", ...listDelta(before.hidden, current.hidden) };
   pending++;
   const done = queue.then(() => mutate(body));
-  queue = done.catch(() => undefined);
+  queue = Promise.allSettled([done]);
   return done
     .then((result) => {
-      const saved = (result as { modules?: Partial<FeatureModulesBoot> } | null)?.modules;
+      const saved = savedChoice(result);
       if (pending === 1 && saved) setLocal({ ...current, hidden: hiddenModulesOf(saved.hidden), own: !!saved.own, standard: hiddenModulesOf(saved.standard) });
       return result;
     })

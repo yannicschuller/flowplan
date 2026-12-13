@@ -32,7 +32,7 @@ Object.assign(globalThis, {
     disconnect() {}
   },
 });
-(globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 const React = await import("react");
 const { act, createElement: h } = React;
 const { createRoot } = await import("react-dom/client");
@@ -75,12 +75,18 @@ async function mount(node: Node) {
 
 const key = async (el: Element, k: string, init: KeyboardEventInit = {}) => {
   const event = new KeyboardEvent("keydown", { key: k, bubbles: true, cancelable: true, ...init });
-  await act(async () => void el.dispatchEvent(event));
+  await act(async () => {
+    el.dispatchEvent(event);
+    return undefined;
+  });
   await settle();
   return event;
 };
-const click = async (el: Element) => {
-  await act(async () => void (el as HTMLElement).click());
+const click = async (el: HTMLElement) => {
+  await act(async () => {
+    el.click();
+    return undefined;
+  });
   await settle();
 };
 const menu = () => document.querySelector<HTMLElement>('[role="menu"]');
@@ -451,7 +457,10 @@ test("a submenu's onEscapeKeyDown with preventDefault() keeps the menu open (Rad
 test("Ctrl + main button on the trigger (macOS context-menu gesture) does not open the menu; a plain press does", async () => {
   const { host } = await mount(basic());
   const press = async (ctrlKey: boolean) => {
-    await act(async () => void trigger(host).dispatchEvent(new MouseEvent("mousedown", { bubbles: true, cancelable: true, button: 0, ctrlKey })));
+    await act(async () => {
+      trigger(host).dispatchEvent(new MouseEvent("mousedown", { bubbles: true, cancelable: true, button: 0, ctrlKey }));
+      return undefined;
+    });
     await settle();
   };
   await press(true);
@@ -469,14 +478,20 @@ const anchored = () =>
   );
 
 test("with the keyboard in use a menu opened by a state change focuses its first item (Radix)", async () => {
-  await act(async () => void document.dispatchEvent(new KeyboardEvent("keydown", { key: "F10", bubbles: true })));
+  await act(async () => {
+    document.dispatchEvent(new KeyboardEvent("keydown", { key: "F10", bubbles: true }));
+    return undefined;
+  });
   const { unmount } = await mount(anchored());
   assert.equal(document.activeElement, item("Kopieren"));
   await unmount();
 });
 
 test("a trigger on a span keeps its own role and tab stop; a controlled menu opens at it", async () => {
-  await act(async () => void document.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true })));
+  await act(async () => {
+    document.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
+    return undefined;
+  });
   const { unmount } = await mount(
     h(
       Dropdown.Root,

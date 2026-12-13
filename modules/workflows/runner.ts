@@ -17,8 +17,8 @@ export async function runnerIdentity(userId: string | null | undefined): Promise
   if (!userId) return null;
   // raw: the whole user row becomes the Identity other modules read.
   const user = await one<User>("SELECT * FROM users WHERE id=? AND disabled=0", userId);
-  if (!user || (user as { demo_until?: number | null }).demo_until) return null;
-  return { ...user, groups: [], isAdmin: false, workflowRun: true } as Identity;
+  if (!user || user.demo_until) return null;
+  return { ...user, groups: [], isAdmin: false, workflowRun: true };
 }
 
 // Whether the person may see the page (and record) an event is about – the

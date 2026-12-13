@@ -1,8 +1,9 @@
 "use client";
 // What a new database starts as: tasks, documents, contacts, only a title, or one of
 // the saved database templates. The last choice is remembered per device.
+import { isOneOf } from "@/modules/shared/is-one-of";
 import { usePanelQuery } from "@/modules/ui/ui/query-boundary";
-import { useEffect, useId } from "react";
+import { useId } from "react";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { api } from "@/modules/ui/ui/ui";
 import { Select } from "@/modules/ui/ui/select";
@@ -12,12 +13,16 @@ export const DATABASE_KIND_KEY = "flowplan-database-kind";
 export type DatabaseChoice = "tasks" | "documents" | "contacts" | "flashcards" | "empty" | `template:${string}`;
 type Template = { id: string; name: string; kind: string };
 
+function isDatabaseChoice(value: string): value is DatabaseChoice {
+  return isOneOf(["tasks", "documents", "contacts", "flashcards", "empty"], value) || value.startsWith("template:");
+}
+
 export function rememberedDatabaseKind(): DatabaseChoice {
   try {
     const stored = localStorage.getItem(DATABASE_KIND_KEY) || "";
     // Flashcards switched off since (#378): the default kind instead.
     if (stored === "flashcards" && !moduleShown("flashcards")) return "tasks";
-    if (["tasks", "documents", "contacts", "flashcards", "empty"].includes(stored) || stored.startsWith("template:")) return stored as DatabaseChoice;
+    if (isDatabaseChoice(stored)) return stored;
   } catch {}
   return "tasks";
 }
@@ -31,17 +36,11 @@ export function databaseChoicePayload(choice: DatabaseChoice) {
   return choice.startsWith("template:") ? { templateId: choice.slice(9) } : { databaseKind: choice };
 }
 
-function useDatabaseTemplates(workspaceId: string, value: DatabaseChoice, onChange: (choice: DatabaseChoice) => void) {
-  const templates = usePanelQuery(["database-templates", workspaceId], async (signal) => {
+function useDatabaseTemplates(workspaceId: string) {
+  return usePanelQuery(["database-templates", workspaceId], async (signal) => {
     const list = await api<Template[]>(`/api/templates?workspace=${workspaceId}`, undefined, {}, signal);
     return list.filter((template) => template.kind === "database");
   });
-  // A choice made while loading takes priority over the remembered one.
-  useEffect(() => {
-    if (templates.isPending || !value.startsWith("template:")) return;
-    if (!templates.data?.some((template) => `template:${template.id}` === value)) onChange("tasks");
-  }, [templates.isPending, templates.data, value, onChange]);
-  return templates.data ?? [];
 }
 
 export function DatabaseKindPicker({
@@ -55,7 +54,10 @@ export function DatabaseKindPicker({
 }) {
   const t = useT();
   const hiddenModules = useHiddenModules();
-  const templates = useDatabaseTemplates(workspaceId, value, onChange);
+  const query = useDatabaseTemplates(workspaceId);
+  const templates = query.data ?? [];
+  // A choice made while loading takes priority over the remembered one.
+  const missing = !query.isPending && value.startsWith("template:") && !templates.some((template) => `template:${template.id}` === value);
   const kinds = [
     { id: "tasks" as const, label: t("Aufgaben", "Tasks"), hint: t("Status, Priorität, Fälligkeit, Verantwortlich", "Status, priority, due date, assignee") },
     { id: "documents" as const, label: t("Dokumente", "Documents"), hint: t("Titel, Tags, Erstellt, Bearbeitet – Einträge öffnen als ganze Seite", "Title, tags, created, edited – records open as a full page") },
@@ -84,13 +86,17 @@ export function DatabaseKindPicker({
         {t("Art", "Kind")}
       </label>
       <Select
+        ref={missing ? (select) => {
+          if (select) onChange("tasks");
+        } : undefined}
         id={`${hintId}-select`}
         className="np-kind-select"
         aria-label={t("Art der Datenbank", "Kind of database")}
         aria-describedby={hint ? hintId : undefined}
         value={value}
         onChange={(e) => {
-          const next = e.target.value as DatabaseChoice;
+          const next = e.target.value;
+          if (!isDatabaseChoice(next)) return;
           onChange(next, templates.find((template) => `template:${template.id}` === next));
         }}
       >
@@ -110,7 +116,7 @@ export function DatabaseKindPicker({
         )}
       </Select>
       {hint && (
-        <small id={hintId} className="np-kind-hint [grid-column:2] [font-size:var(--text-sm)] [font-weight:400] text-muted-foreground">
+        <small id={hintId} className="np-kind-hint col-2 [font-size:var(--text-sm)] [font-weight:400] text-muted-foreground">
           {hint}
         </small>
       )}

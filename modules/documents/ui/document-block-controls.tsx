@@ -1,6 +1,7 @@
 "use client";
+import { documentError, documentFailed } from "./document-action";
 import { useT } from "@/modules/i18n/ui/i18n";
-import { createPortal } from "react-dom";
+import { createPortal, flushSync } from "react-dom";
 import {
   ArrowDown,
   ArrowLineDown,
@@ -57,13 +58,12 @@ import {
 } from "@phosphor-icons/react";
 import {
   useEffect,
-  useLayoutEffect,
   useRef,
   useState,
   type ReactNode,
   type PointerEvent as ReactPointerEvent,
 } from "react";
-import { flushSync } from "react-dom";
+import { useLayoutSync, useSubscription } from "@/modules/ui/ui/effects";
 import { frameBatch, touchHold } from "@/modules/ui/ui/pointer-drag";
 import { dragMemo, dropCommitted, dropTicker, sameHint } from "@/modules/ui/drag-feedback";
 import { blockToMath, blockToToggle, blocksToColumns, colorable, setBlockColors, toggleToBlock, turnIntoText, type TitleBlock } from "@/modules/documents/block-turn";
@@ -482,8 +482,7 @@ export function DocumentBlockControls({
             t("Das Dokument wurde geändert. Bitte den Block erneut ziehen.", "The document has changed. Please drag the block again."),
           );
         }
-        const explicit = tr.getMeta(BLOCK_SELECTION_META) as
-          number[] | undefined;
+        const explicit: number[] | undefined = tr.getMeta(BLOCK_SELECTION_META);
         if (explicit) remember(explicit);
         else {
           bookmarks.current = mapBlockSelection(editor, tr, bookmarks.current);
@@ -565,7 +564,7 @@ export function DocumentBlockControls({
       focusEditor();
       return true;
     } catch (e) {
-      setError(serverMessage((e as Error).message));
+      setError(e instanceof Error && e.constructor === Error && e.message ? serverMessage(e.message) : documentError(e));
       return false;
     }
   }
@@ -583,7 +582,7 @@ export function DocumentBlockControls({
       focusEditor();
       return true;
     } catch (e) {
-      setError(serverMessage((e as Error).message));
+      setError(e instanceof Error && e.constructor === Error && e.message ? serverMessage(e.message) : documentError(e));
       return false;
     }
   }
@@ -597,7 +596,7 @@ export function DocumentBlockControls({
       );
       if (target !== undefined) perform("move", target);
     } catch (e) {
-      setError(serverMessage((e as Error).message));
+      setError(e instanceof Error && e.constructor === Error && e.message ? serverMessage(e.message) : documentError(e));
     }
   }
   // Where the receiving block of a drop is on the surface (#255).
@@ -905,7 +904,7 @@ export function DocumentBlockControls({
     frame = requestAnimationFrame(scroll);
     return () => cancelAnimationFrame(frame);
   }, [editor, pointerActive]);
-  useLayoutEffect(() => {
+  useLayoutSync(() => {
     const layer = surface.current?.querySelector(".block-handle-layer");
     if (!layer) return;
     for (const block of blocks) {
@@ -930,11 +929,11 @@ export function DocumentBlockControls({
       // frame of the glide as its block in every frame. A copied current
       // time could be a frame off when the page is busy (pending starts).
       const sync = () => {
-        if (animation.startTime !== null && replay.playState !== "finished") replay.startTime = animation.startTime;
+        if (replays.get(handle)?.replay === replay && animation.startTime !== null && replay.playState !== "finished") replay.startTime = animation.startTime;
       };
       replay.currentTime = animation.currentTime;
       sync();
-      if (animation.startTime === null) void animation.ready.then(sync, () => {});
+      if (animation.startTime === null) animation.ready.then(sync).catch(() => replay.cancel());
     }
   }, [blocks]);
   const all = editor ? documentBlocks(editor.state.doc) : [];
@@ -1061,7 +1060,7 @@ export function DocumentBlockControls({
     if (event.buttons) window.addEventListener("mouseup", open, { once: true, capture: true });
     else open();
   };
-  useEffect(() => {
+  useSubscription(() => {
     const context = (event: MouseEvent) => cardMenu.current(event);
     document.addEventListener("contextmenu", context, true);
     return () => document.removeEventListener("contextmenu", context, true);
@@ -1152,7 +1151,7 @@ export function DocumentBlockControls({
     // No caret while blocks are chosen: the keys act on the blocks.
     // (The text selection itself stays: the editor keeps track of it, and
     // a later click into the text must not find it changed behind its back.)
-    if (editor.view.hasFocus()) (editor.view.dom as HTMLElement).blur();
+    if (editor.view.hasFocus()) editor.view.dom.blur();
     // Nor its highlight (#264): only the tint shows what is chosen.
     const dom = window.getSelection();
     if (dom?.rangeCount && dom.anchorNode && editor.view.dom.contains(dom.anchorNode)) dom.removeAllRanges();
@@ -1174,7 +1173,7 @@ export function DocumentBlockControls({
         // The text takes the focus now, not a frame later (TipTap's focus
         // command waits for one): keys typed right after Enter belong there,
         // not to the focus target the choice had.
-        (editor.view.dom as HTMLElement).focus({ preventScroll: true });
+        editor.view.dom.focus({ preventScroll: true });
         editor.chain().focus().setTextSelection(Math.min(first + 1, editor.state.doc.content.size)).scrollIntoView().run();
       } catch {}
     }
@@ -1279,8 +1278,15 @@ export function DocumentBlockControls({
     const data = clipboardData();
     if (!data) return;
     if (cut && !editor.isEditable) return;
-    const count = selected.current.length;
+    const before = editor.state.doc;
+    const positions = [...selected.current];
+    const count = positions.length;
     const done = () => {
+      if (editor.isDestroyed) return;
+      if (cut && (!editor.isEditable || editor.state.doc !== before || selected.current.length !== count || positions.some((pos, i) => pos !== selected.current[i]))) {
+        showToast({ text: t("Kopiert", "Copied") });
+        return;
+      }
       showToast({
         text: cut
           ? count === 1
@@ -1292,7 +1298,6 @@ export function DocumentBlockControls({
       });
       if (!cut) return;
       // The choice ends (as after ⌘X); the caret goes where they were.
-      const positions = [...selected.current];
       if (selectingRef.current) endSelection(false);
       remember(positions);
       perform("delete");
@@ -1323,14 +1328,16 @@ export function DocumentBlockControls({
     // … else the asynchronous clipboard.
     const failed = () => setError(t("Die Zwischenablage ist nicht verfügbar.", "The clipboard is not available."));
     if (typeof ClipboardItem === "undefined" || !navigator.clipboard?.write) return failed();
-    navigator.clipboard
-      .write([
+    const writeClipboard = async () => {
+      await navigator.clipboard.write([
         new ClipboardItem({
           "text/html": new Blob([data.html], { type: "text/html" }),
           "text/plain": new Blob([data.text], { type: "text/plain" }),
         }),
-      ])
-      .then(done, failed);
+      ]);
+      done();
+    };
+    writeClipboard().catch(failed);
   }
   // Tab / ⇧Tab: what the keys do in the text, for the text of all chosen
   // blocks (lists nest, paragraphs and headings indent); the same blocks
@@ -1351,7 +1358,7 @@ export function DocumentBlockControls({
     if (nested) {
       // A closed toggle opens (as with the caret in the text).
       applyBlockChange(editor, nested.into.length ? nested.tr.setMeta(toggleKey, { open: nested.into }) : nested.tr);
-      (editor.view.dom as HTMLElement).blur();
+      editor.view.dom.blur();
       keep(nested.positions);
       return;
     }
@@ -1360,7 +1367,7 @@ export function DocumentBlockControls({
     const chosen = [...selected.current];
     editor.view.dispatch(editor.state.tr.setSelection(text));
     const positions = followBlocks(editor, chosen, () => pressTab(editor.view, out));
-    (editor.view.dom as HTMLElement).blur();
+    editor.view.dom.blur();
     keep(positions.length ? positions : selected.current);
   }
   // The functions of the latest render, for the listeners below.
@@ -1508,7 +1515,6 @@ export function DocumentBlockControls({
           } catch {}
       }
     };
-    const blur = () => {};
     window.addEventListener("keydown", keydown, true);
     document.addEventListener("copy", onCopy);
     document.addEventListener("cut", onCut);
@@ -1523,7 +1529,6 @@ export function DocumentBlockControls({
       document.removeEventListener("paste", onPaste);
       document.removeEventListener("pointerdown", down, true);
       editor.off("focus", focus);
-      void blur;
     };
   }, [selecting, editor, menu]);
   // Esc in a block chooses the block; ⌘A where the whole document is
@@ -1544,7 +1549,7 @@ export function DocumentBlockControls({
           handleKeyDown(view, event) {
             if (event.key !== "Escape" || event.isComposing || event.shiftKey || selectingRef.current || pickingRef.current) return false;
             // A click just before may not have reached the editor's selection yet.
-            (view as unknown as { domObserver?: { flush?: () => void } }).domObserver?.flush?.();
+            (view as { domObserver?: { flush?: () => void } }).domObserver?.flush?.();
             const blocks = live.current.handled();
             const known = new Set(blocks.map((b) => b.pos));
             const { selection } = view.state;
@@ -1578,7 +1583,7 @@ export function DocumentBlockControls({
       // (Chromium sends its selectionchange up to a frame later): without
       // this, ⌘A right after a click chose the text of the block the caret
       // was in before.
-      (editor.view as unknown as { domObserver?: { flush?: () => void } }).domObserver?.flush?.();
+      (editor.view as { domObserver?: { flush?: () => void } }).domObserver?.flush?.();
       const { selection } = editor.state;
       const { $from, $to } = selection;
       event.preventDefault();
@@ -1827,7 +1832,7 @@ export function DocumentBlockControls({
         keywords: "page sub-page subpage unterseite",
         run: () => {
           const positions = [...selected.current];
-          void onTurnIntoPage(positions).catch((e: Error) => setError(serverMessage(e.message)));
+          onTurnIntoPage(positions).catch((e) => setError(documentError(e)));
         },
       });
     const columnsFit = (count: number) => {
@@ -2001,7 +2006,7 @@ export function DocumentBlockControls({
         keywords: "delete remove clear checked done completed tasks erledigte löschen entfernen aufgaben",
         danger: true,
         disabled: !canDeleteChecked(editor.state.doc, taskPositions),
-        run: () => void deleteChecked(taskPositions),
+        run: () => deleteChecked(taskPositions).catch(documentFailed),
       });
     }
     // Block colours (#238): text and background, for the blocks that take one.
@@ -2204,7 +2209,7 @@ export function DocumentBlockControls({
           icon: <ArrowsLeftRight />,
           label,
           checked: value === dir,
-          run: () => setDirection(turnable, (dir || null) as BlockDirection | null),
+          run: () => setDirection(turnable, dir || null),
         })),
       };
     }
@@ -2621,7 +2626,7 @@ export function DocumentBlockControls({
                       role="checkbox"
                       aria-checked={on}
                       data-block-pos={block.pos}
-                      className={`document-block-pick pointer-events-auto w-fixed-22 h-fixed-22 m-[theme(--spacing-fixed-3)_theme(--spacing-fixed-1)] p-[0] [display:grid] z-2${on ? " checked" : ""}`}
+                      className={`document-block-pick pointer-events-auto w-fixed-22 h-fixed-22 m-[theme(--spacing-fixed-3)_theme(--spacing-fixed-1)] p-[0] display-grid z-2${on ? " checked" : ""}`}
                       style={{
                         left: block.rtl ? block.right - block.indent + 2 : Math.max(0, block.left + block.indent - 25),
                         top: block.handleTop,
@@ -2736,7 +2741,7 @@ export function DocumentBlockControls({
               // it would draw below the dialog and never show.
               createPortal(<div className="block-select-band" style={band} aria-hidden="true" />, layerHost(surface.current))}
             {drop?.container && (
-              <div className="document-block-drop-container absolute m-[calc(-1_*_theme(--spacing-fixed-2))_calc(-1_*_theme(--spacing-fixed-4))] p-[theme(--spacing-fixed-2)_theme(--spacing-fixed-4)] box-content rounded-[theme(--spacing-fixed-6)] [background:var(--drop-container)] z-1 pointer-events-none" style={drop.container} aria-hidden="true" />
+              <div className="document-block-drop-container absolute m-[calc(-1*theme(--spacing-fixed-2))_calc(-1*theme(--spacing-fixed-4))] p-[theme(--spacing-fixed-2)_theme(--spacing-fixed-4)] box-content rounded-[theme(--spacing-fixed-6)] [background:var(--drop-container)] z-1 pointer-events-none" style={drop.container} aria-hidden="true" />
             )}
             {drop && (
               <div
@@ -2812,7 +2817,7 @@ export function DocumentBlockControls({
         editor?.isEditable &&
         typeof document !== "undefined" &&
         createPortal(
-          <div className="block-select-bar [position:fixed] z-70 flex items-center max-w-[calc(100vw_-_theme(--spacing-fixed-16))] [background:var(--bg)] [box-shadow:var(--shadow)]" role="toolbar" aria-label={t("Ausgewählte Blöcke", "Selected blocks")}>
+          <div className="block-select-bar position-fixed z-70 flex items-center max-w-[calc(100vw-theme(--spacing-fixed-16))] [background:var(--bg)] shadow-raised" role="toolbar" aria-label={t("Ausgewählte Blöcke", "Selected blocks")}>
             <span className="block-select-count [font-size:var(--text-sm)] text-muted-foreground whitespace-nowrap overflow-hidden text-ellipsis min-w-[0]" aria-live="polite">
               {error ||
                 (count
@@ -2821,7 +2826,7 @@ export function DocumentBlockControls({
                     : t(`${count} Blöcke`, `${count} blocks`)
                   : t("Kreise antippen zum Auswählen", "Tap the circles to select"))}
             </span>
-            <div className="block-select-actions flex gap-[var(--action-gap)]">
+            <div className="block-select-actions flex gap-(--action-gap)">
               <button type="button" className="icon-button" disabled={!up} aria-label={t("Nach oben", "Move up")} title={t("Nach oben", "Move up")} onClick={() => shift(-1)}>
                 <ArrowUp size={18} />
               </button>

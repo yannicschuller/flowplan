@@ -15,6 +15,7 @@
 // webhook's transaction has ended, one request after the other per
 // connection and at most PER_MINUTE writes a minute; a failure is logged
 // (without the token) and shown in the connection's settings.
+import { errorMessage } from "@/modules/platform/error-message";
 import { createHash } from "node:crypto";
 import { z } from "zod";
 import { and, desc, eq, sql } from "drizzle-orm";
@@ -27,13 +28,13 @@ import { afterTransaction } from "@/modules/platform/db-driver/context";
 import { appUrl } from "@/modules/platform/app-url";
 import { HttpError } from "@/modules/platform/http-error";
 import { databaseSettings, storeSettings } from "@/modules/databases/database-settings-store";
-import { journalLocked } from "@/modules/page-locks/page-locks";
+import { inPinJournal } from "@/modules/page-locks/page-locks";
 import { cellText } from "@/modules/shared/cell-text";
 import { ticketId } from "@/modules/database-model/ticket-ids";
 import { IssueRateLimit, ProviderError, issueEndpoint, providerCall, str } from "./provider-api";
 import { ISSUE_PROVIDERS, type IssueProvider } from "@/modules/shared/issue-types";
 import { openGitAccess, sealGitAccess } from "@/modules/platform/sealed-values";
-import type { Field, Identity, Page } from "@/modules/shared/types";
+import type { Field, Identity, Page, Row } from "@/modules/shared/types";
 
 const MINUTE = 60_000;
 const MAX_RECORDS = 20;
@@ -76,7 +77,7 @@ export function backLinkTarget(provider: IssueProvider, event: string, p: any): 
   } else return null;
   if (!REPO.test(target.repo) || target.repo.length > 300 || (target.provider !== "gitlab" && target.repo.split("/").length !== 2)) return null;
   if (!Number.isInteger(target.number) || target.number < 1 || target.number > 1e9) return null;
-  if (!/^https:\/\//.test(target.web) || !/^https?:\/\//.test(target.url)) return null;
+  if (!target.web.startsWith("https://") || !/^https?:\/\//.test(target.url)) return null;
   return target;
 }
 /* eslint-enable @typescript-eslint/no-explicit-any */
@@ -90,7 +91,7 @@ const accessInput = z.object({
 });
 // git.token: stores the access token for the provider and address, or
 // removes it ({ remove: true }). Never returned.
-export async function gitAccessCommand(user: Identity, page: Page, b: Record<string, unknown>) {
+export async function gitAccessCommand(user: Identity, page: Page, b: z.core.$loose["in"]) {
   const settings = await databaseSettings(page.id);
   if (!settings.git) throw new HttpError(400, "Bitte zuerst die Git-Anbindung einrichten.");
   if (b.remove === true) {
@@ -120,7 +121,7 @@ export async function gitBackLinkStatus(pageId: string) {
 
 type Job = { pageId: string; target: BackLinkTarget; rowIds: string[] };
 type Queue = { pending: Map<string, Job>; running: boolean; sent: number[]; backoffUntil: number; timer?: ReturnType<typeof setTimeout> };
-const runtime = globalThis as typeof globalThis & { flowplanGitBackLinks?: Map<string, Queue>; flowplanGitBackLinkLimit?: number };
+const runtime: typeof globalThis & { flowplanGitBackLinks?: Map<string, Queue>; flowplanGitBackLinkLimit?: number } = globalThis;
 const queues = () => (runtime.flowplanGitBackLinks ??= new Map());
 const perMinute = () => runtime.flowplanGitBackLinkLimit ?? 30;
 // Tests lower the writes per minute and connection; undefined restores 30.
@@ -159,7 +160,7 @@ function wake(pageId: string) {
   if (q.running || q.timer || !q.pending.size) return;
   q.timer = setTimeout(() => {
     q.timer = undefined;
-    void pump(pageId);
+    pump(pageId).catch((error) => console.error("Git back-link queue failed", errorMessage(error) || "Unknown error"));
   }, waitFor(q));
   // A later write must not keep a stopping server (or a test) alive.
   if (waitFor(q) > 0) q.timer.unref?.();
@@ -193,11 +194,10 @@ export const gitBackLinksWaiting = (pageId: string) => queues().get(pageId)?.pen
 
 /* ---------- The comment ---------- */
 
-const NOBODY = { id: "" } as unknown as Identity;
 // A title as plain link text: no Markdown, no mentions or references.
 function plain(text: string) {
   return text
-    .replace(/[\u0000-\u001f\u007f]+/g, " ")
+    .replace(/(?=\p{ASCII})\p{Cc}/gu, " ")
     .replace(/\s+/g, " ")
     .trim()
     .slice(0, 120)
@@ -206,12 +206,12 @@ function plain(text: string) {
 }
 async function commentBody(page: Page, rowIds: string[]) {
   const [db] = await orm.select({ fields: databasesTable.fields }).from(databasesTable).where(eq(databasesTable.page_id, page.id)).limit(1);
-  const fields = JSON.parse(db?.fields || "[]") as Field[];
+  const fields: Field[] = JSON.parse(db?.fields || "[]");
   const idField = fields.find((f) => f.type === "id" && f.prefix);
   if (!idField) return [];
   const titleField = fields.find((f) => f.type !== "id");
   // Nobody has entered a PIN: a database below a locked journal shows numbers only.
-  const locked = await journalLocked(NOBODY, page);
+  const locked = await inPinJournal(page);
   const rows: { id: string; cells: string; number: number; access: string | null }[] = [];
   for (const rowId of [...new Set(rowIds)].slice(0, MAX_RECORDS)) {
     const [row] = await orm
@@ -230,9 +230,10 @@ async function commentBody(page: Page, rowIds: string[]) {
       let title = "";
       if (!restricted)
         try {
-          title = plain(cellText((JSON.parse(row.cells) as Record<string, unknown>)[titleField?.id || "title"]));
+          const cells: Row["cells"] = JSON.parse(row.cells);
+          title = plain(cellText(cells[titleField?.id || "title"]));
         } catch (error) {
-          console.warn(`Git back-link: record ${row.id} has unreadable cells: ${(error as Error).message}`);
+          console.warn(`Git back-link: record ${row.id} has unreadable cells: ${errorMessage(error) || "Unknown error"}`);
         }
       return `[${title ? `${key} ${title}` : key}](${base}/#page=${page.id}&row=${row.id})`;
     });
@@ -309,8 +310,9 @@ async function deliver(job: Job, q: Queue) {
     }
     if (!commentId) {
       const { method, path } = paths(target);
-      const made = (await providerCall(access.provider, endpoint, token, method, path, { body })) as { id?: unknown } | null;
-      commentId = made && (typeof made.id === "number" || typeof made.id === "string") ? String(made.id).slice(0, 64) : "";
+      const made = await providerCall(access.provider, endpoint, token, method, path, { body });
+      const id = z.union([z.number(), z.string()]).safeParse(made?.id);
+      commentId = id.success ? String(id.data).slice(0, 64) : "";
       if (!/^\d+$/.test(commentId)) throw new HttpError(502, "Der Git-Anbieter hat keinen Kommentar angelegt.", { service: "git", host: endpoint.api });
     }
     await record(pageId, target.url, { commentId, hash, status: null, error: null });

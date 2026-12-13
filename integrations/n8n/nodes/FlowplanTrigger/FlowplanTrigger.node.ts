@@ -9,11 +9,9 @@ import type {
 	IWebhookFunctions,
 	IWebhookResponseData,
 } from 'n8n-workflow';
-import { NodeConnectionTypes } from 'n8n-workflow';
-import { bootstrap, flowplanCommand, flowplanRequest } from '../Flowplan/GenericFunctions';
+import { NodeConnectionTypes, NodeOperationError } from 'n8n-workflow';
+import { bootstrap, flowplanCommand, flowplanRequest, isDataList, isText, requiredText } from '../Flowplan/GenericFunctions';
 
-// Flowplan signs every delivery: X-Flowplan-Signature: sha256=<HMAC-SHA256 of
-// the raw body with the webhook's secret>.
 export function validSignature(secret: string, body: string | Buffer, header: string | undefined) {
 	if (!header || !header.startsWith('sha256=')) return false;
 	const expected = Buffer.from(createHmac('sha256', secret).update(body).digest('hex'));
@@ -21,10 +19,6 @@ export function validSignature(secret: string, body: string | Buffer, header: st
 	return expected.length === given.length && timingSafeEqual(expected, given);
 }
 
-// The trigger registers a webhook in Flowplan when the workflow is activated
-// (or listens for a test event) and removes it again afterwards. That needs a
-// write API token of a workspace owner. The secret Flowplan returns is kept
-// in the workflow's static data and checks each delivery.
 export class FlowplanTrigger implements INodeType {
 	description: INodeTypeDescription = {
 		displayName: 'Flowplan Trigger',
@@ -108,13 +102,16 @@ export class FlowplanTrigger implements INodeType {
 		default: {
 			async checkExists(this: IHookFunctions): Promise<boolean> {
 				const staticData = this.getWorkflowStaticData('node');
-				const workspaceId = this.getNodeParameter('workspaceId') as string;
+				const workspaceId = requiredText(this.getNodeParameter('workspaceId'), 'workspace ID');
 				if (!staticData.webhookId || staticData.workspaceId !== workspaceId) return false;
-				const { webhooks } = (await flowplanRequest.call(this, 'GET', '/api/webhooks', undefined, {
+				const data = await flowplanRequest.call(this, 'GET', '/api/webhooks', undefined, {
 					workspace: workspaceId,
-				})) as { webhooks: Array<{ id: string; url: string }> };
+				});
+				if (Array.isArray(data) || !isDataList(data.webhooks) ||
+					!data.webhooks.every((hook) => isText(hook.id) && isText(hook.url)))
+					throw new NodeOperationError(this.getNode(), 'Invalid Flowplan webhook list.');
 				const url = this.getNodeWebhookUrl('default');
-				if (webhooks.some((h) => h.id === staticData.webhookId && h.url === url)) return true;
+				if (data.webhooks.some((h) => h.id === staticData.webhookId && h.url === url)) return true;
 				delete staticData.webhookId;
 				delete staticData.secret;
 				delete staticData.workspaceId;
@@ -122,15 +119,20 @@ export class FlowplanTrigger implements INodeType {
 			},
 			async create(this: IHookFunctions): Promise<boolean> {
 				const staticData = this.getWorkflowStaticData('node');
-				const workspaceId = this.getNodeParameter('workspaceId') as string;
-				const databaseId = (this.getNodeParameter('databaseId', '') as string).trim();
+				const workspaceId = requiredText(this.getNodeParameter('workspaceId'), 'workspace ID');
+				const databaseId = this.getNodeParameter('databaseId', '');
+				const events = this.getNodeParameter('events');
+				if (!isText(databaseId) || !Array.isArray(events) || !events.every(isText))
+					throw new NodeOperationError(this.getNode(), 'Invalid Flowplan webhook parameters.');
 				const body: IDataObject = {
 					workspaceId,
-					url: this.getNodeWebhookUrl('default') as string,
-					events: this.getNodeParameter('events') as string[],
-					pageId: databaseId || null,
+					url: requiredText(this.getNodeWebhookUrl('default'), 'webhook URL'),
+					events,
+					pageId: databaseId.trim() || null,
 				};
-				const hook = (await flowplanRequest.call(this, 'POST', '/api/webhooks', body)) as { id: string; secret: string };
+				const hook = await flowplanRequest.call(this, 'POST', '/api/webhooks', body);
+				if (Array.isArray(hook) || !isText(hook.id) || !hook.id || !isText(hook.secret) || !hook.secret)
+					throw new NodeOperationError(this.getNode(), 'Invalid Flowplan webhook response.');
 				staticData.webhookId = hook.id;
 				staticData.secret = hook.secret;
 				staticData.workspaceId = workspaceId;
@@ -142,11 +144,11 @@ export class FlowplanTrigger implements INodeType {
 					try {
 						await flowplanCommand.call(this, {
 							action: 'webhook.delete',
-							workspaceId: (staticData.workspaceId as string) || (this.getNodeParameter('workspaceId') as string),
-							id: staticData.webhookId as string,
+							workspaceId: requiredText(staticData.workspaceId || this.getNodeParameter('workspaceId'), 'workspace ID'),
+							id: requiredText(staticData.webhookId, 'webhook ID'),
 						});
-					} catch (error) {
-						this.logger.warn(`Flowplan webhook ${String(staticData.webhookId)} could not be removed: ${(error as Error).message}`);
+					} catch {
+						this.logger.warn('Flowplan webhook could not be removed.');
 						return false;
 					}
 				}
@@ -160,12 +162,11 @@ export class FlowplanTrigger implements INodeType {
 
 	async webhook(this: IWebhookFunctions): Promise<IWebhookResponseData> {
 		const req = this.getRequestObject();
-		if (this.getNodeParameter('verifySignature', true) as boolean) {
-			const secret = this.getWorkflowStaticData('node').secret as string | undefined;
+		if (this.getNodeParameter('verifySignature', true) !== false) {
+			const secret = this.getWorkflowStaticData('node').secret;
 			const header = req.headers['x-flowplan-signature'];
-			// The signature covers the body exactly as sent; n8n keeps it.
 			const raw: string | Buffer = req.rawBody ?? JSON.stringify(req.body);
-			if (!secret || !validSignature(secret, raw, Array.isArray(header) ? header[0] : header)) {
+			if (!isText(secret) || !secret || !validSignature(secret, raw, Array.isArray(header) ? header[0] : header)) {
 				const res = this.getResponseObject();
 				res.status(401).json({ error: 'Invalid signature' });
 				return { noWebhookResponse: true };

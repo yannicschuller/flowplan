@@ -26,6 +26,8 @@
 import { mkdirSync, unlinkSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { z } from "zod";
+import type { JSONContent } from "@tiptap/core";
+import { isOneOf } from "@/modules/shared/is-one-of";
 import { Fragment, type Node as PMNode } from "@tiptap/pm/model";
 import { and, asc, eq, sql } from "drizzle-orm";
 import { all, audit, id, onTransactionRollback, transaction } from "@/modules/platform/db";
@@ -67,10 +69,10 @@ export const MAX_CAPTURE_FILES = 10;
 export const MAX_SPOTLIGHT_PAGES = 500;
 export const MAX_SPOTLIGHT_TASKS = 200;
 const IMAGE = /^image\/(png|jpeg|gif|webp|avif|heic|heif)$/;
-const rank: Record<string, number> = { viewer: 1, editor: 2, owner: 3 };
-const url = (pageId: string, rowId?: string | null) => `/${pageLocationHash({ pageId, ...(rowId ? { rowId } : {}) })}`;
-const fieldsOf = async (pageId: string) =>
-  JSON.parse((await orm.select({ fields: databasesTable.fields }).from(databasesTable).where(eq(databasesTable.page_id, pageId)).limit(1))[0]?.fields || "[]") as Field[];
+const rank = { viewer: 1, editor: 2, owner: 3 } satisfies Record<string, number>;
+const url = (pageId: string, rowId?: string | null) => `/${pageLocationHash({ pageId, ...(!!rowId && { rowId }) })}`;
+const fieldsOf = async (pageId: string): Promise<Field[]> =>
+  JSON.parse((await orm.select({ fields: databasesTable.fields }).from(databasesTable).where(eq(databasesTable.page_id, pageId)).limit(1))[0]?.fields || "[]");
 
 // ---- Targets ----
 
@@ -185,7 +187,7 @@ export const mediaHtml = (files: Prepared[]) =>
 // The same content as nodes, for appending to a stored document.
 export function contentNodes(text: string, link: string, files: Prepared[]): PMNode[] {
   const schema = rewriteSchema();
-  const nodes: Record<string, unknown>[] = paragraphs(text).map((p) => ({
+  const nodes: JSONContent[] = paragraphs(text).map((p) => ({
     type: "paragraph",
     content: p.split("\n").flatMap((line, i) => [...(i ? [{ type: "hardBreak" }] : []), ...(line ? [{ type: "text", text: line }] : [])]),
   }));
@@ -237,7 +239,8 @@ export async function storeCaptureFiles(user: Identity, prepared: Prepared[], ow
   }
 }
 
-export async function saveCapture(user: Identity, raw: unknown, files: UploadFile[] = []) {
+const capturedRecord = z.object({ rowId: z.string() });
+export async function saveCapture(user: Identity, raw: Parameters<typeof captureSaveSchema.parse>[0], files: UploadFile[] = []) {
   const input = captureSaveSchema.parse(raw);
   const writer = writerOf(user);
   if (input.place === "pages") return await saveFilePages(writer, input, files);
@@ -280,11 +283,12 @@ export async function saveCapture(user: Identity, raw: unknown, files: UploadFil
     }
     if (page.kind === "database") {
       await store(page.id);
-      const created = (await registeredCommandRunner()(
+      const result = await registeredCommandRunner()(
         writer,
         { action: "capture.record", pageId: page.id, title, text, url: link || undefined, article: mediaHtml(prepared) || undefined },
         true,
-      )) as { rowId: string };
+      );
+      const created = capturedRecord.parse(result);
       const filesField = (await visibleFields(user, page, await fieldsOf(page.id))).find((f) => f.type === "files" && !f.access?.write);
       if (filesField && prepared.length) {
         const version = (await orm.select({ version: rowsTable.version }).from(rowsTable).where(eq(rowsTable.id, created.rowId)).limit(1))[0]!.version;
@@ -435,12 +439,12 @@ export const captureParseSchema = z.object({
   locale: z.string().max(20).optional(),
   targetId: z.uuid().optional(),
 });
-const TARGET_CHIPS = new Set(["tag", "person", "priority", "relation"]);
-export async function captureParse(user: Identity, raw: unknown) {
+const TARGET_CHIPS = ["tag", "person", "priority", "relation"] as const;
+export async function captureParse(user: Identity, raw: Parameters<typeof captureParseSchema.parse>[0]) {
   const input = captureParseSchema.parse(raw);
   const lang = (input.locale || "").slice(0, 2).toLowerCase();
   const locale = lang === "de" || lang === "en" || lang === "fr" ? lang : undefined;
-  const context: { today: string; locale?: "de" | "en" | "fr" } = { today: input.today, ...(locale ? { locale } : {}) };
+  const context = { today: input.today, ...(!!locale && { locale }) } satisfies { today: string; locale?: "de" | "en" | "fr" };
   const draft = captureDraft(input.text, context);
   if (!input.targetId) return draft;
   let page: Page;
@@ -453,13 +457,15 @@ export async function captureParse(user: Identity, raw: unknown) {
   const { targetShorthand } = await import("@/modules/tasks/personal-tasks");
   const written = draftShorthandText(input.text, context);
   const parsed = await targetShorthand(writerOf(user), page, written, context);
-  const chips: CaptureDraftChip[] = parsed.chips
-    .filter((c) => c.field && TARGET_CHIPS.has(c.kind))
-    .map((c) => ({
-      kind: c.kind as "tag" | "person" | "priority" | "relation",
+  const chips: CaptureDraftChip[] = [];
+  for (const c of parsed.chips) {
+    if (!c.field || !isOneOf(TARGET_CHIPS, c.kind)) continue;
+    chips.push({
+      kind: c.kind,
       raw: c.raw.slice(0, 100),
       label: String(c.label).slice(0, 200),
-      ...(c.field!.id !== "task" && c.field!.name ? { field: c.field!.name.slice(0, 100) } : {}),
-    }));
+      ...(c.field.id !== "task" && !!c.field.name && { field: c.field.name.slice(0, 100) }),
+    });
+  }
   return { ...draft, title: parsed.title || draft.title, chips: [...draft.chips, ...chips] };
 }

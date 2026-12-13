@@ -1,4 +1,6 @@
 "use client";
+import type { Hosts } from "@/modules/ui/host-slots";
+import { useDatabaseAction } from "./database-action";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { Select } from "@/modules/ui/ui/select";
 import { useState } from "react";
@@ -7,7 +9,8 @@ import {
   recordOpenLabels,
   recordOpenModes,
   type RecordLayout,
-  type RecordOpenMode,
+  recordPropertiesPlaces,
+  recordSubPagesPlaces,
 } from "@/modules/database-model/record-layout";
 import type { Field } from "@/modules/shared/types";
 
@@ -19,21 +22,22 @@ export function RecordLayoutEditor({
 }: {
   layout: RecordLayout;
   fields: Field[];
-  save: (layout: RecordLayout) => Promise<unknown>;
+  save: (layout: RecordLayout) => ReturnType<Parameters<Hosts["databaseView"]["default"]>[0]["mutate"]>;
 }) {
   const t = useT();
-  const [draft, setDraft] = useState(layout),
-    [busy, setBusy] = useState(false);
+  const [draft, setDraft] = useState(layout);
+  const { busy, run } = useDatabaseAction();
   async function change(next: RecordLayout) {
     // The order and the sections (#646) are changed on the properties
     // themselves (modules/databases/ui/record-property-order.tsx): the current ones
     // are kept.
     const { order: _order, sections: _sections, ...rest } = next;
     next = { ...rest, ...(layout.order && { order: layout.order }), ...(layout.sections && { sections: layout.sections }) };
-    setDraft(next);
-    setBusy(true);
-    await save(next);
-    setBusy(false);
+    const result = await run(() => {
+      setDraft(next);
+      return save(next);
+    });
+    if (result === null || result === false) setDraft(draft);
   }
   return (
     <div
@@ -53,9 +57,10 @@ export function RecordLayoutEditor({
         <Select
           value={draft.open}
           disabled={busy}
-          onChange={(e) =>
-            void change({ ...draft, open: e.target.value as RecordOpenMode })
-          }
+          onChange={(e) => {
+            const open = recordOpenModes.find((item) => item === e.target.value);
+            if (open) return change({ ...draft, open });
+          }}
         >
           {recordOpenModes.map((mode) => (
             <option key={mode} value={mode}>
@@ -69,12 +74,10 @@ export function RecordLayoutEditor({
         <Select
           value={draft.properties}
           disabled={busy}
-          onChange={(e) =>
-            void change({
-              ...draft,
-              properties: e.target.value as RecordLayout["properties"],
-            })
-          }
+          onChange={(e) => {
+            const properties = recordPropertiesPlaces.find((item) => item === e.target.value);
+            if (properties) return change({ ...draft, properties });
+          }}
         >
           <option value="top">{t("Über dem Text", "Above the text")}</option>
           <option value="side">{t("Rechts neben dem Text", "Right of the text")}</option>
@@ -94,12 +97,10 @@ export function RecordLayoutEditor({
         <Select
           value={draft.subpages || "bottom"}
           disabled={busy}
-          onChange={(e) =>
-            void change({
-              ...draft,
-              subpages: e.target.value as RecordLayout["subpages"],
-            })
-          }
+          onChange={(e) => {
+            const subpages = recordSubPagesPlaces.find((item) => item === e.target.value);
+            if (subpages) return change({ ...draft, subpages });
+          }}
         >
           <option value="bottom">{t("Unter dem Inhalt", "Below the content")}</option>
           <option value="top">{t("Über dem Inhalt", "Above the content")}</option>
@@ -111,7 +112,7 @@ export function RecordLayoutEditor({
           checked={draft.hideEmpty}
           disabled={busy}
           onChange={(e) =>
-            void change({ ...draft, hideEmpty: e.target.checked })
+            change({ ...draft, hideEmpty: e.target.checked })
           }
         />
         {t("Leere Eigenschaften einklappen", "Collapse empty properties")}
@@ -123,7 +124,7 @@ export function RecordLayoutEditor({
           disabled={busy}
           onChange={(e) => {
             const { card: _card, ...rest } = draft;
-            void change(e.target.checked ? { ...rest, card: "contact" } : rest);
+            return change(e.target.checked ? { ...rest, card: "contact" } : rest);
           }}
         />
         {t("Kontaktkarte oben (Kontakte-Datenbank)", "Contact card on top (contacts database)")}
@@ -137,7 +138,7 @@ export function RecordLayoutEditor({
               checked={!draft.hidden.includes(f.id)}
               disabled={busy}
               onChange={(e) =>
-                void change({
+                change({
                   ...draft,
                   hidden: e.target.checked
                     ? draft.hidden.filter((id) => id !== f.id)

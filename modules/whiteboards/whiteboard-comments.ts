@@ -44,14 +44,14 @@ import type { WhiteboardItem, WhiteboardMessage } from "./whiteboard-model";
 // The pin's colour: orange – the colour pins always had – unless another
 // one is stored.
 export const DEFAULT_BOARD_COMMENT_COLOR: CommentColor = "orange";
-export function boardCommentColor(value: unknown): CommentColor {
-  return typeof value === "string" && (COMMENT_COLORS as readonly string[]).includes(value) ? (value as CommentColor) : DEFAULT_BOARD_COMMENT_COLOR;
+export function boardCommentColor(value: WhiteboardItem["commentColor"]): CommentColor {
+  return COMMENT_COLORS.find((entry) => entry === value) ?? DEFAULT_BOARD_COMMENT_COLOR;
 }
 // What is stored for a choice (nothing for the default).
 export const storedBoardCommentColor = (color: CommentColor) => (color === DEFAULT_BOARD_COMMENT_COLOR ? undefined : color);
 // Badge fill and number colour per palette name (strong enough for a small
 // white number; yellow takes a dark one).
-export const BOARD_COMMENT_BADGE: Record<CommentColor, { fill: string; text: string }> = {
+export const BOARD_COMMENT_BADGE = {
   gray: { fill: "#868e96", text: "#ffffff" },
   brown: { fill: "#99582a", text: "#ffffff" },
   orange: { fill: "#f08c00", text: "#ffffff" },
@@ -61,7 +61,7 @@ export const BOARD_COMMENT_BADGE: Record<CommentColor, { fill: string; text: str
   purple: { fill: "#7048e8", text: "#ffffff" },
   pink: { fill: "#d6336c", text: "#ffffff" },
   red: { fill: "#e03131", text: "#ffffff" },
-};
+} satisfies Record<CommentColor, { fill: string; text: string }>;
 export const boardCommentBadge = (item: Pick<WhiteboardItem, "commentColor">) => BOARD_COMMENT_BADGE[boardCommentColor(item.commentColor)];
 
 // The formatted content of a message, rebuilt; null when it has none or it
@@ -78,14 +78,14 @@ export function boardMessageContent(message: Pick<WhiteboardMessage, "content">)
 // What goes into the board for a new message: page mentions without their
 // title, attachments without the reader's `missing`, and the plain text
 // that goes with it.
-export function storedBoardMessage(content: CommentNode): { content: CommentNode; text: string } {
+export function storedBoardMessage(content: CommentNode) {
   const strip = (node: CommentNode): CommentNode => {
     if (node.type === "pageMention" && node.attrs?.pageId)
-      return { type: "pageMention", attrs: { pageId: node.attrs.pageId, ...(node.attrs.rowId ? { rowId: node.attrs.rowId } : {}), label: "" } };
+      return { type: "pageMention", attrs: { pageId: node.attrs.pageId, ...(!!node.attrs.rowId && { rowId: node.attrs.rowId }), label: "" } };
     const next: CommentNode = { ...node };
     if (node.content) next.content = node.content.map(strip);
     if (node.type === "doc" && node.attrs?.attachments)
-      next.attrs = { ...node.attrs, attachments: node.attrs.attachments.map(({ missing: _m, ...a }) => (void _m, a)) };
+      next.attrs = { ...node.attrs, attachments: node.attrs.attachments.map(({ missing: _m, ...a }) => a) };
     return next;
   };
   const stored = normalizeCommentContent(strip(content));
@@ -112,7 +112,7 @@ export function withMentionTitles(content: CommentNode, titles: Record<string, s
       const title = titles[key];
       return {
         ...n,
-        attrs: { ...n.attrs, label: title === undefined ? "…" : title || "", ...(title === null ? { noAccess: true } : {}) },
+        attrs: { ...n.attrs, label: title === undefined ? "…" : title || "", ...(title === null && { noAccess: true }) },
       };
     }
     return n.content ? { ...n, content: n.content.map(visit) } : n;
@@ -146,7 +146,7 @@ export const mayChangeBoardMessage = (message: Pick<WhiteboardMessage, "author" 
 // The message after its author edited it.
 export function editedBoardMessage(message: WhiteboardMessage, text: string, content: CommentNode | null, now = Date.now()): WhiteboardMessage {
   const { content: _old, ...rest } = message;
-  return { ...rest, text: text.trim().slice(0, MAX_COMMENT_TEXT), ...(content ? { content } : {}), edited: now };
+  return { ...rest, text: text.trim().slice(0, MAX_COMMENT_TEXT), ...(!!content && { content }), edited: now };
 }
 
 // What deleting a message leaves: the list without it – the first message

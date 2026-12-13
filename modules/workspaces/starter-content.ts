@@ -15,6 +15,8 @@
 // examples (modules/auth/demo.ts). If the space is gone or the copy fails, the
 // account still gets its workspace, with the built-in pages, and the
 // server log says why.
+import { z } from "zod";
+import { errorText } from "@/modules/platform/error-message";
 import { HttpError } from "@/modules/platform/http-error";
 import { and, asc, count, eq, isNull, ne } from "drizzle-orm";
 import { all, inSavepoint, one, transaction } from "@/modules/platform/db";
@@ -39,7 +41,8 @@ async function actingAs(userId: string | null | undefined): Promise<Identity | n
 }
 
 // Why a space cannot be starter content for `reader`, or null when it can.
-async function unusable(reader: Identity, space: Space | undefined): Promise<string | null> {
+type StarterProblem = "space gone" | "space end-to-end encrypted" | "space not readable by the administrator who chose it";
+async function unusable(reader: Identity, space: Space | undefined): Promise<StarterProblem | null> {
   if (!space || space.deleted_at) return "space gone";
   if (await encryptedSpace(space.id)) return "space end-to-end encrypted";
   if (!(await spaceRole(reader, space))) return "space not readable by the administrator who chose it";
@@ -68,32 +71,37 @@ export async function starterSpaceStatus(settings?: InstanceSettings) {
     starterSpace,
   );
   const reader = await actingAs(starterBy);
-  const problem = !reader ? "admin gone" : await unusable(reader, space);
+  const problem: StarterProblem | "admin gone" | null = !reader ? "admin gone" : await unusable(reader, space);
   return {
     id: starterSpace,
     name: space?.name ?? null,
     workspace: space?.workspace_name ?? null,
     pages: space ? Number((await orm.select({ n: count() }).from(pagesTable).where(and(eq(pagesTable.space_id, space.id), isNull(pagesTable.deleted_at))))[0]?.n ?? 0) : 0,
-    problem: problem as null | "admin gone" | "space gone" | "space end-to-end encrypted" | "space not readable by the administrator who chose it",
+    problem,
   };
 }
 
 // What admin.settings may store: the chooser of a space is the
 // administrator who saves it (never taken from the request), and only a
 // space they may read.
-export async function starterSettingsInput(admin: Identity, input: unknown) {
-  if (!input || typeof input !== "object") return input;
-  const next: Record<string, unknown> = { ...(input as Record<string, unknown>) };
-  delete next.starterBy;
-  if (!("starterSpace" in next)) return next;
+const starterSettings = z.transform((input) => {
+  if (!z.util.isObject(input) && !Array.isArray(input)) return input;
+  const next = { ...input };
+  if ("starterBy" in next) delete next.starterBy;
+  return next;
+});
+export async function starterSettingsInput(admin: Identity, input: z.input<typeof starterSettings>) {
+  const next = starterSettings.parse(input);
+  if (!z.util.isObject(next) || !("starterSpace" in next)) return next;
   const chosen = next.starterSpace;
   if (chosen === null || chosen === "") {
     next.starterSpace = null;
     next.starterBy = null;
     return next;
   }
-  if (typeof chosen !== "string") throw new HttpError(400, "Ungültige Eingabe.");
-  const space = await one<Space>("SELECT * FROM spaces WHERE id=?", chosen);
+  const parsed = z.string().safeParse(chosen);
+  if (!parsed.success) throw new HttpError(400, "Ungültige Eingabe.");
+  const space = await one<Space>("SELECT * FROM spaces WHERE id=?", parsed.data);
   const problem = await unusable(admin, space);
   if (problem === "space end-to-end encrypted")
     throw new HttpError(409, "Ein Ende-zu-Ende-verschlüsselter Bereich kann kein Startinhalt sein.");
@@ -132,7 +140,7 @@ export async function copyStarterContent(settings: InstanceSettings, owner: Iden
     await inSavepoint(() => duplicatePages(reader, pages, workspaceId, spaceId, undefined, owner));
     return true;
   } catch (error) {
-    console.error(`Starter content (space ${source}) not copied for account ${owner.id}, using the built-in pages:`, (error as Error).message);
+    console.error(`Starter content (space ${source}) not copied for account ${owner.id}, using the built-in pages:`, errorText(error));
     return false;
   }
 }

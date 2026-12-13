@@ -7,11 +7,13 @@ import type { Identity } from "@/modules/shared/types";
 import type { AiFeature } from "@/modules/shared/features";
 import { aiComplete, type AiRunInput, type AiRunOptions } from "./run";
 
+type JsonAnswer = z.JSONType[] | Record<string, z.JSONType>;
+
 export const AI_INVALID_JSON = "Die KI hat keine verwertbare Antwort geliefert. Bitte erneut versuchen.";
 
 // The first JSON object or array in a model's answer: code fences, text
 // around it and trailing commas are tolerated. Throws when there is none.
-export function extractJson(text: string): unknown {
+export function extractJson(text: string): JsonAnswer {
   let body = text.trim();
   const fenced = body.match(/```(?:json|JSON)?\s*([\s\S]*?)```/);
   if (fenced) body = fenced[1].trim();
@@ -24,7 +26,7 @@ export function extractJson(text: string): unknown {
     } catch {}
   throw new SyntaxError("no JSON");
 }
-function balanced(body: string, start: number): unknown {
+function balanced(body: string, start: number): JsonAnswer {
   const open = body[start],
     close = open === "{" ? "}" : "]";
   // The matching end, respecting strings.
@@ -62,7 +64,7 @@ function balanced(body: string, start: number): unknown {
 
 // Parses and validates; null when either fails (with the reason).
 export function parseJsonAnswer<T>(text: string, schema: z.ZodType<T>): { ok: true; value: T } | { ok: false; problem: string } {
-  let raw: unknown;
+  let raw: JsonAnswer;
   try {
     raw = extractJson(text);
   } catch {

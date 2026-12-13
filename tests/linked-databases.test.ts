@@ -11,6 +11,7 @@ import { htmlState, stateHtml, escaped } from "../modules/document-model/documen
 import { queryRows } from "../modules/database-model/database";
 import type { Identity, View, Field } from "../modules/shared/types";
 import { mapAsync } from "../modules/shared/each-async";
+import { createdResult } from "./helpers/created-result";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-linked-"));
 const { id, run, one, all } = await import("../modules/platform/db");
 const { command, database, rows, bootstrap, pageData } =
@@ -47,17 +48,17 @@ const wid = await createWorkspace(owner.id, "Linked views"),
   boot = await bootstrap(owner, wid);
 await run("INSERT INTO members VALUES(?,?,?)", wid, editor.id, "editor");
 await run("INSERT INTO members VALUES(?,?,?)", wid, viewer.id, "viewer");
-const act = async (body: Record<string, unknown>, actor = owner): Promise<any> =>
+const act = async <Input extends { action: string }>(body: Input, actor = owner): Promise<any> =>
   await command(actor, body);
 const create = async (kind = "document", extra = {}) =>
-  (await act({
+  createdResult(await act({
     action: "page.create",
     workspaceId: wid,
     spaceId: boot.spaces[0].id,
     kind,
     title: "Linked fixture",
     ...extra,
-  })).id as string;
+  })).id;
 const stored = async (host: string) =>
   (await one<{ html: string; state: Uint8Array; generation: string }>(
     "SELECT * FROM documents WHERE page_id=?",
@@ -66,7 +67,7 @@ const stored = async (host: string) =>
 async function block(
   source: string,
   blockId: string,
-  views?: unknown,
+  views?: View[],
 ) {
   views ??= (await database(source)).views.slice(0, 1);
   return `<div data-linked-database="${blockId}" data-linked-source="${source}" data-linked-version="1" data-linked-views="${escaped(JSON.stringify(views))}">Verknüpfte Datenbank · Zugriff im Arbeitsbereich erforderlich</div>`;
@@ -99,21 +100,21 @@ async function fixture() {
     views,
   });
   const ids = await mapAsync(["A", "B", "C"], async (title, i) => {
-    const row = (await act({
+    const row = createdResult(await act({
       action: "row.create",
       pageId: source,
       cells: { title, status: i ? "Done" : "Todo" },
-    })).id as string;
+    })).id;
     await run("UPDATE rows SET position=? WHERE id=?", i, row);
     return row;
   });
   await seed(host, `<p>Overview</p>${await block(source, a)}${await block(source, b)}<p>End</p>`);
   return { host, source, a, b, ids };
 }
-async function linked(
+async function linked<Mutation extends { action: string }>(
   host: string,
   blockId: string,
-  mutation: Record<string, unknown>,
+  mutation: Mutation,
   actor = owner,
   extra = {},
 ) {
@@ -633,11 +634,11 @@ test("deleted source fields are pruned from linked filters and gallery previews 
 test("record documents host linked views with their own configuration", async () => {
   const { source } = await fixture();
   const projects = await create("database"),
-    record = (await act({
+    record = createdResult(await act({
       action: "row.create",
       pageId: projects,
       cells: { title: "Projekt Alpha" },
-    })).id as string,
+    })).id,
     blockId = id();
   const html = `<p>Aufgaben</p>${await block(source, blockId)}`;
   await run(
@@ -656,17 +657,17 @@ test("record documents host linked views with their own configuration", async ()
   assert.equal(data.page.id, source);
   assert.equal(data.rows.length, 3);
   // The block must exist in exactly this record document.
-  const other = (await act({
+  const other = createdResult(await act({
     action: "row.create",
     pageId: projects,
     cells: { title: "Anderes" },
-  })).id as string;
+  })).id;
   await assert.rejects(
     async () => await linkedDatabaseData(owner, projects, blockId, other),
     /Einbettung fehlt/,
   );
   await assert.rejects(async () => await linkedDatabaseData(stranger, projects, blockId, record));
-  const command = async (mutation: Record<string, unknown>, actor = owner) =>
+  const command = async <Mutation extends { action: string }>(mutation: Mutation, actor = owner) =>
     await act(
       {
         action: "linked.command",

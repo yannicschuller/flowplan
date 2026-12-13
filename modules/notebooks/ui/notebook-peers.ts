@@ -2,7 +2,8 @@
 // The pages of the notebook's workspace for the pickers of the overview
 // (modules/notebooks/notebook-organize.ts notebookPeers): notebooks to copy or move
 // sheets into, pages a link may point to. Loaded once when first needed.
-import { useEffect, useState } from "react";
+import { useCallback, useState } from "react";
+import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
 import { api } from "@/modules/ui/ui/ui";
 
 export type NotebookPeer = { id: string; title: string; kind: string; icon: string | null; parentId: string | null; writable: boolean };
@@ -17,19 +18,15 @@ export function loadPeers(pageId: string) {
   return promise;
 }
 export function usePeers(pageId: string, wanted: boolean) {
-  const [peers, setPeers] = useState<NotebookPeer[] | null>(null);
-  const [error, setError] = useState("");
-  useEffect(() => {
-    if (!wanted) return;
-    let alive = true;
-    loadPeers(pageId)
-      .then((list) => alive && setPeers(list))
-      .catch((e) => alive && setError((e as Error).message));
-    return () => {
-      alive = false;
-    };
-  }, [pageId, wanted]);
-  return { peers, error };
+  const [result, setResult] = useState<{ pageId: string; peers: NotebookPeer[] | null; error: string } | null>(null);
+  const read = useCallback(() => wanted ? loadPeers(pageId) : Promise.resolve(null), [pageId, wanted]);
+  useAbortableTask(read, {
+    onSuccess: (peers) => {
+      if (peers) setResult({ pageId, peers, error: "" });
+    },
+    onError: (error) => setResult({ pageId, peers: null, error: error.message }),
+  });
+  return { peers: result?.pageId === pageId ? result.peers : null, error: result?.pageId === pageId ? result.error : "" };
 }
 // "Parent / Child" for a page in a list.
 export function peerPath(peers: NotebookPeer[], peer: NotebookPeer) {

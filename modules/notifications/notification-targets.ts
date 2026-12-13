@@ -96,7 +96,8 @@ export async function hasDoneState(pageId: string) {
   const d = databasesTable;
   const [stored] = await orm.select({ fields: d.fields, settings: d.settings }).from(d).where(eq(d.page_id, pageId)).limit(1);
   if (!stored) return false;
-  return !!doneRule(JSON.parse(stored.fields) as Field[], stored.settings ? JSON.parse(stored.settings) : undefined);
+  const fields: Field[] = JSON.parse(stored.fields);
+  return !!doneRule(fields, stored.settings ? JSON.parse(stored.settings) : undefined);
 }
 
 export type CategoryInput = { id: string; kind: string | null; page_id: string | null; row_id: string | null; thread_id: string | null; link?: string | null };

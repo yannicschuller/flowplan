@@ -1,6 +1,7 @@
 // Cloze deletions (docs/specs/flashcards.md §5.2): Anki's syntax in text,
 // the editor's mark in documents, one card per number, the card's gaps
 // hidden and the others shown, and the mark through Markdown and back.
+import type { StudySettings } from "../modules/shared/study-schema";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { clozeFilled, clozeHtml, clozeNumbers, parseClozeText } from "../modules/study/study-cloze";
@@ -63,7 +64,7 @@ const fields: Field[] = [
   { id: "back", name: "Rückseite", type: "text" },
   { id: "type", name: "Kartentyp", type: "select", options: ["Lückentext", "Eintippen", "Standard"] },
 ];
-const settings = (extra: Record<string, unknown> = {}) => studySettingsSchema.parse({ version: 1, front: { field: "title" }, back: { field: "back" }, ...extra });
+const settings = (extra: Partial<StudySettings> = {}) => studySettingsSchema.parse({ version: 1, front: { field: "title" }, back: { field: "back" }, ...extra });
 
 test("derivation: one card per cloze number; basic records with clozes become cloze cards", () => {
   const cards = deriveCards(settings({ reverse: true }), fields, { title: "{{c1::Paris}} liegt an der {{c2::Seine}}, {{c1::Frankreich}}", back: "" }, null);

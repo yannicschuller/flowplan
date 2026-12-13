@@ -25,12 +25,11 @@
 import { createHash, randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
 import { z } from "zod";
 import { Temporal } from "@js-temporal/polyfill";
-import { and, asc, eq, lt, lte, or, sql } from "drizzle-orm";
+import { and, asc, eq, getTableColumns, lt, lte, or, sql } from "drizzle-orm";
 import { all, audit, id, one, transaction, nowText } from "@/modules/platform/db";
 import { orm } from "@/modules/platform/orm";
 import { calendarSyncItemsTable } from "@/modules/platform/db-schema/calendar-sync-items";
 import { calendarSyncMappingsTable } from "@/modules/platform/db-schema/calendar-sync-mappings";
-import { databasesTable } from "@/modules/platform/db-schema/databases";
 import { groupMembersTable } from "@/modules/platform/db-schema/group-members";
 import { pagesTable } from "@/modules/platform/db-schema/pages";
 import { rowsTable } from "@/modules/platform/db-schema/rows";
@@ -198,7 +197,7 @@ export async function startCalendarConnection(user: Identity, provider: OAuthPro
   await orm.delete(calendarOauthFlowsTable).where(or(lt(calendarOauthFlowsTable.expires, Date.now()), eq(calendarOauthFlowsTable.user_id, user.id)));
   await orm.insert(calendarOauthFlowsTable).values({ id: hash(flow), user_id: user.id, provider, state, verifier, nonce, expires: Date.now() + FLOW_MS });
   const url = new URL(config.authorize);
-  const params: Record<string, string> = {
+  const params = {
     client_id: config.clientId,
     redirect_uri: redirectUri(provider),
     response_type: "code",
@@ -218,13 +217,20 @@ const same = (a: string, b: string) => {
     y = Buffer.from(b);
   return x.length === y.length && timingSafeEqual(x, y);
 };
-function claimsOf(idToken: unknown) {
-  if (typeof idToken !== "string") return null;
+type ProviderValue = z.JSONType | undefined;
+const isText = (value: ProviderValue): value is string => z.util.getParsedType(value) === "string";
+const isNumber = (value: ProviderValue): value is number => z.util.getParsedType(value) === "number";
+function providerObject(raw: string) {
   try {
-    return JSON.parse(Buffer.from(idToken.split(".")[1] || "", "base64url").toString("utf8")) as Record<string, unknown>;
+    const data: z.JSONType = JSON.parse(raw);
+    return z.util.isObject(data) ? data : null;
   } catch {
     return null;
   }
+}
+function claimsOf(idToken: ProviderValue) {
+  if (!isText(idToken)) return null;
+  return providerObject(Buffer.from(idToken.split(".")[1] || "", "base64url").toString("utf8"));
 }
 async function tokenRequest(config: ProviderConfig, form: Record<string, string>) {
   const response = await transport({
@@ -233,11 +239,7 @@ async function tokenRequest(config: ProviderConfig, form: Record<string, string>
     headers: { "content-type": "application/x-www-form-urlencoded", accept: "application/json" },
     body: new URLSearchParams({ client_id: config.clientId, client_secret: config.clientSecret, ...form }).toString(),
   });
-  let data: Record<string, unknown> = {};
-  try {
-    data = JSON.parse(response.body || "{}");
-  } catch {}
-  return { status: response.status, data };
+  return { status: response.status, data: providerObject(response.body) || {} };
 }
 
 // The answer of the provider: the flow of this browser and person, the
@@ -260,21 +262,21 @@ export async function finishCalendarConnection(user: Identity, provider: OAuthPr
     redirect_uri: redirectUri(provider),
     code_verifier: stored.verifier,
   });
-  if (token.status !== 200 || typeof token.data.access_token !== "string")
+  if (token.status !== 200 || !isText(token.data.access_token))
     throw new HttpError(502, "Der Kalenderanbieter hat die Anmeldung abgelehnt.", { service: "calendar" });
   const claims = claimsOf(token.data.id_token);
   const audience = claims?.aud;
   if (
     !claims ||
-    typeof claims.nonce !== "string" ||
+    !isText(claims.nonce) ||
     !same(claims.nonce, stored.nonce) ||
     !(audience === config.clientId || (Array.isArray(audience) && audience.includes(config.clientId))) ||
     !config.issuer(String(claims.iss || "")) ||
-    !(typeof claims.exp === "number" && claims.exp * 1000 > Date.now())
+    !(isNumber(claims.exp) && claims.exp * 1000 > Date.now())
   )
     throw new HttpError(400, "Ungültige Antwort des Kalenderanbieters.");
   const refresh = token.data.refresh_token;
-  if (typeof refresh !== "string" || !refresh)
+  if (!isText(refresh) || !refresh)
     throw new HttpError(502, "Kein Aktualisierungstoken erhalten. Bitte den Zugriff erneut erlauben.", { service: "calendar" });
   const account = String(claims.email || claims.preferred_username || claims.upn || "").slice(0, 300);
   const [existing] = await orm
@@ -289,7 +291,7 @@ export async function finishCalendarConnection(user: Identity, provider: OAuthPr
       .update(calendarConnectionsTable)
       .set({
         refresh_token: sealSecret(refresh, refreshAad(cid)),
-        access_token: sealSecret(token.data.access_token as string, accessAad(cid)),
+        access_token: sealSecret(token.data.access_token, accessAad(cid)),
         access_expires: expires,
         last_error: null,
       })
@@ -301,7 +303,7 @@ export async function finishCalendarConnection(user: Identity, provider: OAuthPr
       provider,
       account,
       refresh_token: sealSecret(refresh, refreshAad(cid)),
-      access_token: sealSecret(token.data.access_token as string, accessAad(cid)),
+      access_token: sealSecret(token.data.access_token, accessAad(cid)),
       access_expires: expires,
       created_at: Date.now(),
     });
@@ -328,20 +330,20 @@ async function accessToken(conn: ConnectionRow) {
   const answer = await tokenRequest(config, {
     grant_type: "refresh_token",
     refresh_token: refresh,
-    ...(conn.provider === "microsoft" ? { scope: config.scope } : {}),
+    ...(conn.provider === "microsoft" && { scope: config.scope }),
   });
-  if (answer.status !== 200 || typeof answer.data.access_token !== "string") {
+  if (answer.status !== 200 || !isText(answer.data.access_token)) {
     if (answer.status === 400 || answer.status === 401) {
       await orm.update(calendarConnectionsTable).set({ last_error: REVOKED }).where(eq(calendarConnectionsTable.id, conn.id));
       throw new HttpError(409, REVOKED);
     }
     throw new HttpError(502, "Der Kalenderanbieter ist gerade nicht erreichbar.", { service: "calendar" });
   }
-  const access = answer.data.access_token as string;
+  const access = answer.data.access_token;
   conn.access_token = sealSecret(access, accessAad(conn.id));
   conn.access_expires = Date.now() + Math.max(60, Number(answer.data.expires_in) || 3600) * 1000;
   // Microsoft rotates refresh tokens.
-  if (typeof answer.data.refresh_token === "string" && answer.data.refresh_token)
+  if (isText(answer.data.refresh_token) && answer.data.refresh_token)
     conn.refresh_token = sealSecret(answer.data.refresh_token, refreshAad(conn.id));
   await orm
     .update(calendarConnectionsTable)
@@ -353,8 +355,8 @@ async function accessToken(conn: ConnectionRow) {
 // One API call with the person's access token: a 401 refreshes the token
 // once; 429, 5xx and Google's rate-limit 403 wait and try again (1, 2, 4 …
 // seconds, at most four times).
-type Answer = { status: number; data: Record<string, unknown> | null };
-async function call(conn: ConnectionRow, method: CalendarRequest["method"], url: string, body?: unknown, headers: Record<string, string> = {}): Promise<Answer> {
+type Answer = { status: number; data: ReturnType<typeof providerObject> };
+async function call(conn: ConnectionRow, method: CalendarRequest["method"], url: string, body?: ReturnType<typeof toGoogle | typeof toGraph>, headers: Record<string, string> = {}): Promise<Answer> {
   let refreshed = false;
   for (let attempt = 0; ; attempt++) {
     const token = await accessToken(conn);
@@ -364,7 +366,7 @@ async function call(conn: ConnectionRow, method: CalendarRequest["method"], url:
       headers: {
         authorization: `Bearer ${token}`,
         accept: "application/json",
-        ...(body === undefined ? {} : { "content-type": "application/json" }),
+        ...(body !== undefined && { "content-type": "application/json" }),
         ...headers,
       },
       body: body === undefined ? "" : JSON.stringify(body),
@@ -382,12 +384,14 @@ async function call(conn: ConnectionRow, method: CalendarRequest["method"], url:
       await sleep(Math.min(30_000, 1000 * 2 ** attempt));
       continue;
     }
-    let data: Record<string, unknown> | null = null;
-    try {
-      data = response.body ? JSON.parse(response.body) : null;
-    } catch {}
-    return { status: response.status, data };
+    return { status: response.status, data: response.body ? providerObject(response.body) : null };
   }
+}
+const providerEventId = z.union([z.string(), z.number()]).transform(String);
+function providerItems(value: ProviderValue) {
+  if (!value) return [];
+  if (!Array.isArray(value)) throw new HttpError(502, "Der Kalenderanbieter meldet einen Fehler.", { service: "calendar" });
+  return value;
 }
 function failed(answer: Answer, what: string): never {
   console.error(`Calendar sync: ${what} failed with HTTP ${answer.status}`);
@@ -441,8 +445,8 @@ export function contentHash(c: EventContent) {
 // What of an event's location and attendees the view maps (#1035): the
 // remote event is read the same way, so both sides hash alike. `self`: the
 // calendar account's addresses, never an attendee on either side.
-export type EventShape = { location: boolean; guests: boolean; self: string[] };
-export const shapeOf = (event: EventContent): EventShape | null =>
+type SyncedFields = { location: boolean; guests: boolean; self: string[] };
+const syncedFieldsOf = (event: EventContent): SyncedFields | null =>
   event.location !== undefined || event.guests !== undefined
     ? { location: event.location !== undefined, guests: event.guests !== undefined, self: event.organizer?.self || [] }
     : null;
@@ -450,12 +454,12 @@ export const shapeOf = (event: EventContent): EventShape | null =>
 // compares them: the location as one line, the attendees as valid addresses
 // without the organizer and the account itself (servers list the organizer
 // as an attendee too), each once, at most 100. Answers (PARTSTAT) do not count.
-export function shapeRemote(event: RemoteEvent, shape: EventShape | null): RemoteEvent {
-  if (!shape || event.deleted) return event;
+function withSyncedFields(event: RemoteEvent, syncedFields: SyncedFields | null): RemoteEvent {
+  if (!syncedFields || event.deleted) return event;
   const out: RemoteEvent = { ...event };
-  if (shape.location) out.location = placeText(event.place || "");
-  if (shape.guests) {
-    const skip = new Set([...shape.self, event.organizedBy || ""].filter(Boolean));
+  if (syncedFields.location) out.location = placeText(event.place || "");
+  if (syncedFields.guests) {
+    const skip = new Set([...syncedFields.self, event.organizedBy || ""].filter(Boolean));
     const seen = new Set<string>();
     out.guests = event.attendees
       .filter((a) => validEmail(a.email) && !skip.has(a.email) && !seen.has(a.email) && !!seen.add(a.email))
@@ -464,6 +468,8 @@ export function shapeRemote(event: RemoteEvent, shape: EventShape | null): Remot
   }
   return out;
 }
+
+export { type SyncedFields as "EventShape", syncedFieldsOf as "shapeOf", withSyncedFields as "shapeRemote" };
 
 // `known`: the linked events of the mapping with their etag (CalDAV compares
 // them; the APIs with change tokens do not need them). `etag` on update and
@@ -477,8 +483,8 @@ type Adapter = {
   // conflict rule kept the record's side (CalDAV: an event whose etag differs
   // but whose content is one of these was not changed there).
   update(conn: ConnectionRow, calendarId: string, eventId: string, event: EventContent, zone: string, rowId: string, link: string, etag: string | null, synced?: string[]): Promise<RemoteEvent | null>;
-  // `shape`: how the synced versions were hashed (#1035).
-  remove(conn: ConnectionRow, calendarId: string, eventId: string, etag: string | null, zone: string, synced?: string[], shape?: EventShape | null): Promise<void>;
+  // `syncedFields`: how the synced versions were hashed (#1035).
+  remove(conn: ConnectionRow, calendarId: string, eventId: string, etag: string | null, zone: string, synced?: string[], syncedFields?: SyncedFields | null): Promise<void>;
 };
 // The event changed in the calendar while it was being written (CalDAV 412):
 // left as it is; the next run reads the change and applies the conflict rule.
@@ -490,17 +496,29 @@ const windowEnd = (now: number) => new Date(now + WINDOW_FUTURE_DAYS * DAY_MS).t
 
 /* Google Calendar API v3 */
 
-type GoogleTime = { date?: string; dateTime?: string; timeZone?: string };
-type GoogleEvent = {
-  id: string;
-  status?: string;
-  summary?: string;
-  description?: string;
-  updated?: string;
-  start?: GoogleTime;
-  end?: GoogleTime;
-  attendees?: { email?: string; displayName?: string; resource?: boolean }[];
-};
+const googleCalendar = z.object({
+  id: z.string(),
+  summary: z.string().nullish(),
+  summaryOverride: z.string().nullish(),
+  primary: z.boolean().nullish(),
+});
+const googleTime = z.object({ date: z.string().nullish(), dateTime: z.string().nullish(), timeZone: z.string().nullish() });
+const googleEvent = z.object({
+  id: providerEventId,
+  status: z.string().nullish(),
+  summary: z.string().nullish(),
+  description: z.string().nullish(),
+  updated: z.string().nullish(),
+  start: googleTime.nullish(),
+  end: googleTime.nullish(),
+  attendees: z.array(z.object({ email: z.string().nullish(), displayName: z.string().nullish(), resource: z.boolean().nullish() })).nullish(),
+});
+type GoogleEvent = z.infer<typeof googleEvent>;
+const deletedGoogleEvent = googleEvent.pick({ id: true, updated: true });
+function readGoogleEvent(item: ProviderValue) {
+  const deleted = z.util.isObject(item) && (item.status === "cancelled" || !item.start);
+  return fromGoogle((deleted ? deletedGoogleEvent : googleEvent).parse(item));
+}
 // Google descriptions are HTML when edited in its web UI; our pushes are plain
 // text that may contain "<u8>" or "<anna@example.org>". Only the tags Google
 // writes mark a description as HTML.
@@ -530,7 +548,7 @@ export function fromGoogle(item: GoogleEvent): RemoteEvent {
     start,
     end,
     description: stripFooter(html ? htmlToText(description) : description),
-    ...(html ? { plain: stripFooter(description) } : {}),
+    ...(html && { plain: stripFooter(description) }),
     attendees: (item.attendees || [])
       .filter((a) => a.email && !a.resource)
       .map((a) => ({ email: String(a.email).toLowerCase(), name: a.displayName || "" }))
@@ -555,7 +573,7 @@ const google: Adapter = {
   async calendars(conn) {
     const answer = await call(conn, "GET", `${GOOGLE}/users/me/calendarList?minAccessRole=writer&maxResults=250`);
     if (answer.status !== 200) failed(answer, "calendar list");
-    return ((answer.data?.items as { id: string; summary?: string; summaryOverride?: string; primary?: boolean }[]) || []).map((c) => ({
+    return z.array(googleCalendar).parse(answer.data?.items || []).map((c) => ({
       id: c.id,
       name: c.summaryOverride || c.summary || c.id,
       primary: !!c.primary,
@@ -572,14 +590,14 @@ const google: Adapter = {
       const answer = await call(conn, "GET", `${googleEvents(calendarId)}?${params}`);
       if (answer.status === 410 && token) throw new TokenExpired();
       if (answer.status !== 200) failed(answer, "event list");
-      for (const item of (answer.data?.items as GoogleEvent[]) || []) {
+      for (const item of providerItems(answer.data?.items)) {
         try {
-          events.push(fromGoogle(item));
+          events.push(readGoogleEvent(item));
         } catch {
           /* an event with a date this engine cannot read */
         }
       }
-      if (typeof answer.data?.nextPageToken === "string" && events.length < MAX_EVENTS) {
+      if (answer.data && isText(answer.data.nextPageToken) && events.length < MAX_EVENTS) {
         page = answer.data.nextPageToken;
         continue;
       }
@@ -590,13 +608,13 @@ const google: Adapter = {
   async create(conn, calendarId, event, zone, rowId, link) {
     const answer = await call(conn, "POST", googleEvents(calendarId), toGoogle(event, zone, rowId, link));
     if (answer.status !== 200 && answer.status !== 201) failed(answer, "create");
-    return fromGoogle(answer.data as GoogleEvent);
+    return readGoogleEvent(answer.data);
   },
   async update(conn, calendarId, eventId, event, zone, rowId, link) {
     const answer = await call(conn, "PATCH", `${googleEvents(calendarId)}/${encodeURIComponent(eventId)}`, toGoogle(event, zone, rowId, link));
     if (answer.status === 404 || answer.status === 410) return null;
     if (answer.status !== 200) failed(answer, "update");
-    return fromGoogle(answer.data as GoogleEvent);
+    return readGoogleEvent(answer.data);
   },
   async remove(conn, calendarId, eventId) {
     const answer = await call(conn, "DELETE", `${googleEvents(calendarId)}/${encodeURIComponent(eventId)}`);
@@ -606,19 +624,35 @@ const google: Adapter = {
 
 /* Microsoft Graph v1.0 */
 
-type GraphTime = { dateTime: string; timeZone?: string };
-type GraphEvent = {
-  id: string;
-  "@removed"?: unknown;
-  subject?: string;
-  body?: { contentType?: string; content?: string };
-  isAllDay?: boolean;
-  isCancelled?: boolean;
-  start?: GraphTime;
-  end?: GraphTime;
-  lastModifiedDateTime?: string;
-  attendees?: { emailAddress?: { address?: string; name?: string }; type?: string }[];
-};
+const graphCalendar = z.object({
+  id: z.string(),
+  name: z.string().nullish(),
+  canEdit: z.boolean().nullish(),
+  isDefaultCalendar: z.boolean().nullish(),
+});
+const graphTime = z.object({ dateTime: z.string(), timeZone: z.string().nullish() });
+type GraphTime = z.infer<typeof graphTime>;
+const graphEvent = z.object({
+  id: providerEventId,
+  "@removed": z.unknown().optional(),
+  subject: z.string().nullish(),
+  body: z.object({ contentType: z.string().nullish(), content: z.string().nullish() }).nullish(),
+  isAllDay: z.boolean().nullish(),
+  isCancelled: z.boolean().nullish(),
+  start: graphTime.nullish(),
+  end: graphTime.nullish(),
+  lastModifiedDateTime: z.string().nullish(),
+  attendees: z.array(z.object({
+    emailAddress: z.object({ address: z.string().nullish(), name: z.string().nullish() }).nullish(),
+    type: z.string().nullish(),
+  })).nullish(),
+});
+type GraphEvent = z.infer<typeof graphEvent>;
+const deletedGraphEvent = graphEvent.pick({ id: true, lastModifiedDateTime: true });
+function readGraphEvent(item: ProviderValue) {
+  const deleted = z.util.isObject(item) && (item["@removed"] || item.isCancelled || !item.start);
+  return fromGraph((deleted ? deletedGraphEvent : graphEvent).parse(item));
+}
 function graphInstant(time: GraphTime) {
   const local = time.dateTime.slice(0, 19);
   const zone = time.timeZone || "UTC";
@@ -668,12 +702,12 @@ function toGraph(event: EventContent, link: string) {
 const GRAPH = "https://graph.microsoft.com/v1.0";
 // Times in UTC and descriptions as text, whatever the mailbox prefers.
 const GRAPH_PREFER = { prefer: 'outlook.timezone="UTC", outlook.body-content-type="text", odata.maxpagesize=100' };
-const graphLink = (url: unknown) => typeof url === "string" && url.startsWith(`${GRAPH}/`);
+const graphLink = (url: ProviderValue) => isText(url) && url.startsWith(`${GRAPH}/`) ? url : null;
 const microsoft: Adapter = {
   async calendars(conn) {
     const answer = await call(conn, "GET", `${GRAPH}/me/calendars?$select=id,name,canEdit,isDefaultCalendar&$top=100`);
     if (answer.status !== 200) failed(answer, "calendar list");
-    return ((answer.data?.value as { id: string; name?: string; canEdit?: boolean; isDefaultCalendar?: boolean }[]) || [])
+    return z.array(graphCalendar).parse(answer.data?.value || [])
       .filter((c) => c.canEdit !== false)
       .map((c) => ({ id: c.id, name: c.name || c.id, primary: !!c.isDefaultCalendar }));
   },
@@ -681,40 +715,38 @@ const microsoft: Adapter = {
     const events: RemoteEvent[] = [];
     const now = Date.now();
     let url =
-      token && graphLink(token)
-        ? token
-        : `${GRAPH}/me/calendars/${encodeURIComponent(calendarId)}/calendarView/delta?startDateTime=${encodeURIComponent(windowStart(now))}&endDateTime=${encodeURIComponent(windowEnd(now))}`;
+      graphLink(token) ||
+      `${GRAPH}/me/calendars/${encodeURIComponent(calendarId)}/calendarView/delta?startDateTime=${encodeURIComponent(windowStart(now))}&endDateTime=${encodeURIComponent(windowEnd(now))}`;
     for (let n = 0; n < 100; n++) {
       const answer = await call(conn, "GET", url, undefined, GRAPH_PREFER);
       if (answer.status === 410 && token) throw new TokenExpired();
       if (answer.status !== 200) failed(answer, "delta");
-      for (const item of (answer.data?.value as GraphEvent[]) || []) {
+      for (const item of providerItems(answer.data?.value)) {
         try {
-          events.push(fromGraph(item));
+          events.push(readGraphEvent(item));
         } catch {
           /* an event with a date this engine cannot read */
         }
       }
-      const next = answer.data?.["@odata.nextLink"];
-      if (graphLink(next) && events.length < MAX_EVENTS) {
-        url = next as string;
+      const next = graphLink(answer.data?.["@odata.nextLink"]);
+      if (next && events.length < MAX_EVENTS) {
+        url = next;
         continue;
       }
-      const delta = answer.data?.["@odata.deltaLink"];
-      return { events, token: graphLink(delta) ? (delta as string) : token || "" };
+      return { events, token: graphLink(answer.data?.["@odata.deltaLink"]) || token || "" };
     }
     throw new HttpError(502, "Der Kalenderanbieter meldet einen Fehler.", { service: "calendar" });
   },
   async create(conn, calendarId, event, _zone, _rowId, link) {
     const answer = await call(conn, "POST", `${GRAPH}/me/calendars/${encodeURIComponent(calendarId)}/events`, toGraph(event, link), GRAPH_PREFER);
     if (answer.status !== 200 && answer.status !== 201) failed(answer, "create");
-    return fromGraph(answer.data as GraphEvent);
+    return readGraphEvent(answer.data);
   },
   async update(conn, _calendarId, eventId, event, _zone, _rowId, link) {
     const answer = await call(conn, "PATCH", `${GRAPH}/me/events/${encodeURIComponent(eventId)}`, toGraph(event, link), GRAPH_PREFER);
     if (answer.status === 404 || answer.status === 410) return null;
     if (answer.status !== 200) failed(answer, "update");
-    return fromGraph(answer.data as GraphEvent);
+    return readGraphEvent(answer.data);
   },
   async remove(conn, _calendarId, eventId) {
     const answer = await call(conn, "DELETE", `${GRAPH}/me/events/${encodeURIComponent(eventId)}`);
@@ -773,7 +805,7 @@ function davSend(credentials: { username: string; password: string }, origins: s
       } catch (error) {
         if (error instanceof HttpError) throw error;
         // The message names no credentials; it is not logged all the same.
-        if (/Interne Adressen/.test((error as Error).message)) throw new HttpError(400, "Interne Adressen sind nicht erlaubt.");
+        if (z.util.isObject(error) && /Interne Adressen/.test(String(error.message))) throw new HttpError(400, "Interne Adressen sind nicht erlaubt.");
         throw new HttpError(502, "Der Kalenderserver ist nicht erreichbar.", { service: "calendar" });
       }
       if ((response.status === 429 || response.status >= 500) && attempt < MAX_RETRIES) {
@@ -801,21 +833,21 @@ async function withDav<T>(conn: ConnectionRow, fn: (client: CalDavClient, secret
     throw await davError(error, conn.id);
   }
 }
-async function davError(error: unknown, connectionId: string | null) {
-  if (error instanceof DavAuthError) {
+async function davError(cause: unknown, connectionId: string | null) {
+  if (cause instanceof DavAuthError) {
     if (connectionId) await orm.update(calendarConnectionsTable).set({ last_error: CALDAV_REJECTED }).where(eq(calendarConnectionsTable.id, connectionId));
     return new HttpError(409, CALDAV_REJECTED);
   }
-  if (error instanceof DavChanged) return new ChangedMeanwhile();
-  if (error instanceof DavTokenInvalid) return new TokenExpired();
-  if (error instanceof DavFailed) {
-    console.error(`Calendar sync: CalDAV ${error.what} failed with HTTP ${error.status}`);
-    if (error.status === 429) return new HttpError(429, "Der Kalenderanbieter begrenzt gerade die Anfragen. Die Synchronisierung versucht es später erneut.");
-    if (error.status === 403) return new HttpError(403, "Der Kalenderserver erlaubt diese Änderung nicht.");
-    if (error.what === "discovery") return new HttpError(400, "Unter dieser Adresse wurde kein CalDAV-Kalender gefunden.");
+  if (cause instanceof DavChanged) return new ChangedMeanwhile();
+  if (cause instanceof DavTokenInvalid) return new TokenExpired();
+  if (cause instanceof DavFailed) {
+    console.error(`Calendar sync: CalDAV ${cause.what} failed with HTTP ${cause.status}`);
+    if (cause.status === 429) return new HttpError(429, "Der Kalenderanbieter begrenzt gerade die Anfragen. Die Synchronisierung versucht es später erneut.");
+    if (cause.status === 403) return new HttpError(403, "Der Kalenderserver erlaubt diese Änderung nicht.");
+    if (cause.what === "discovery") return new HttpError(400, "Unter dieser Adresse wurde kein CalDAV-Kalender gefunden.");
     return new HttpError(502, "Der Kalenderanbieter meldet einen Fehler.", { service: "calendar" });
   }
-  return error;
+  return cause;
 }
 const davTime = (iso: string) => `${iso.slice(0, 19).replace(/[-:]/g, "")}Z`;
 const goneEvent = (id: string): RemoteEvent => ({ id, deleted: true, title: "", allDay: false, start: "", end: "", description: "", attendees: [], updated: new Date(0).toISOString() });
@@ -869,11 +901,11 @@ async function unchangedSince(
   current: { ics: string; etag: string },
   synced: string[] | undefined,
   zone: string,
-  shape: EventShape | null = null,
+  syncedFields: SyncedFields | null = null,
 ) {
   if (etag && current.etag && sameVersion(url, etag, current.etag)) return true;
   const seen = davEvents(url, current.ics, current.etag, zone)?.find((e) => e.id === eventId);
-  if (seen && !seen.deleted && synced?.includes(contentHash(shapeRemote(seen, shape)))) return true;
+  if (seen && !seen.deleted && synced?.includes(contentHash(withSyncedFields(seen, syncedFields)))) return true;
   if (!etag) return false;
   const listed = (await client.multiget(calendar, [url], false)).get(url)?.etag;
   return !!listed && sameVersion(url, etag, listed);
@@ -917,7 +949,7 @@ function ridInWindow(rid: string) {
   const o = ridStart(rid);
   if (!o) return false;
   const w = davWindow(Date.now());
-  const ms = o.allDay ? Date.parse(`${o.date}T00:00:00Z`) : o.instant.epochMilliseconds;
+  const ms = o.allDay ? Date.parse(`${o.date.toString()}T00:00:00Z`) : o.instant.epochMilliseconds;
   return ms >= w.from.epochMilliseconds - DAY_MS && ms <= w.to.epochMilliseconds;
 }
 const caldav: Adapter = {
@@ -925,7 +957,7 @@ const caldav: Adapter = {
     return withDav(conn, async (client, secret) =>
       (await client.calendars(secret.home))
         .filter((c) => c.writable)
-        .map((c, i) => ({ id: c.url, name: c.name, primary: i === 0, ...(c.color ? { color: c.color } : {}) })),
+        .map((c, i) => ({ id: c.url, name: c.name, primary: i === 0, ...(!!c.color && { color: c.color }) })),
     );
   },
   async changes(conn, calendarId, token, known, zone) {
@@ -1023,8 +1055,8 @@ const caldav: Adapter = {
       // conflict rule. Only when it is really another version – some servers
       // answer a GET with another etag than their WebDAV properties name, or
       // a new one on every read (#881).
-      const shape = shapeOf(event);
-      if (etag && current.etag && !sameVersion(url, etag, current.etag) && !(await unchangedSince(client, calendar, url, eventId, etag, current, synced, zone, shape)))
+      const syncedFields = syncedFieldsOf(event);
+      if (etag && current.etag && !sameVersion(url, etag, current.etag) && !(await unchangedSince(client, calendar, url, eventId, etag, current, synced, zone, syncedFields)))
         throw new DavChanged();
       if (rid) {
         // The occurrence must still be part of the series.
@@ -1064,8 +1096,8 @@ const caldav: Adapter = {
         if (!again) return null;
         const seen = davEvents(url, again.ics, again.etag, zone)?.find((e) => e.id === eventId);
         if (!seen || seen.deleted) throw error;
-        if (contentHash(shapeRemote(seen, shape)) === contentHash(event)) return { ...event, id: eventId, deleted: false, updated: new Date().toISOString(), attendees: [], etag: again.etag };
-        if (!(await unchangedSince(client, calendar, url, eventId, etag, again, synced, zone, shape))) throw error;
+        if (contentHash(withSyncedFields(seen, syncedFields)) === contentHash(event)) return { ...event, id: eventId, deleted: false, updated: new Date().toISOString(), attendees: [], etag: again.etag };
+        if (!(await unchangedSince(client, calendar, url, eventId, etag, again, synced, zone, syncedFields))) throw error;
         try {
           saved = await client.put(url, patchIcsEvent(again.ics, { ...event, description: describe(event.description, link) }, rid, zone), {});
         } catch (retry) {
@@ -1081,7 +1113,7 @@ const caldav: Adapter = {
     });
   },
   // A single event is deleted; an occurrence of a series gets an EXDATE.
-  async remove(conn, calendarId, eventId, etag, zone, synced, shape) {
+  async remove(conn, calendarId, eventId, etag, zone, synced, syncedFields) {
     await withDav(conn, async (client, secret) => {
       const calendar = davCalendar(secret, calendarId);
       const url = canonicalUrl(resourceOf(eventId), calendar);
@@ -1091,11 +1123,15 @@ const caldav: Adapter = {
         const versions = [...new Set([opaque(etag || ""), (etag || "").trim()].filter(Boolean))];
         for (const version of versions)
           try {
-            return void (await client.remove(url, version));
+            await client.remove(url, version);
+            return;
           } catch (error) {
             if (!(error instanceof DavChanged)) throw error;
           }
-        if (!versions.length) return void (await client.remove(url));
+        if (!versions.length) {
+          await client.remove(url);
+          return;
+        }
         // Refused for every version (#968): unchanged since the last sync, it
         // goes without If-Match; changed there, it stays (the next run reads
         // it and applies the conflict rule). An event the server rewrote on
@@ -1103,12 +1139,13 @@ const caldav: Adapter = {
         // still unchanged – it stayed in the calendar for good otherwise.
         const current = await client.get(url);
         if (!current) return;
-        if (!(await unchangedSince(client, calendar, url, eventId, etag, current, synced, zone, shape))) throw new DavChanged();
-        return void (await client.remove(url));
+        if (!(await unchangedSince(client, calendar, url, eventId, etag, current, synced, zone, syncedFields))) throw new DavChanged();
+        await client.remove(url);
+        return;
       }
       const current = await client.get(url);
       if (!current) return;
-      if (etag && current.etag && !sameVersion(url, etag, current.etag) && !(await unchangedSince(client, calendar, url, eventId, etag, current, synced, zone, shape)))
+      if (etag && current.etag && !sameVersion(url, etag, current.etag) && !(await unchangedSince(client, calendar, url, eventId, etag, current, synced, zone, syncedFields)))
         throw new DavChanged();
       let saved: Awaited<ReturnType<CalDavClient["put"]>> = null;
       try {
@@ -1118,7 +1155,7 @@ const caldav: Adapter = {
         if (!(error instanceof DavChanged)) throw error;
         const again = await client.get(url);
         if (!again) return;
-        if (!(await unchangedSince(client, calendar, url, eventId, etag, again, synced, zone, shape))) throw error;
+        if (!(await unchangedSince(client, calendar, url, eventId, etag, again, synced, zone, syncedFields))) throw error;
         saved = await client.put(url, excludeIcsOccurrence(again.ics, rid, zone), {});
         if (saved) wrote(url, again.etag, saved.etag);
         return;
@@ -1137,7 +1174,7 @@ const connectInput = z.object({
 // (/.well-known/caldav, principal, home), checks that it holds a calendar
 // the account may write, and stores everything sealed. The same account
 // again (username and server) replaces the stored password.
-export async function connectCalDav(user: Identity, input: unknown) {
+export async function connectCalDav(user: Identity, input: Parameters<typeof connectInput.parse>[0]) {
   if (user.demo || user.apiScope) throw new HttpError(403, "Kalender lassen sich nur im Browser verbinden.");
   if (!caldavEnabled()) throw new HttpError(503, "Diese Kalenderverbindung ist auf dieser Instanz nicht eingerichtet.");
   const b = connectInput.parse(input);
@@ -1202,7 +1239,7 @@ async function caldavAddresses(conn: ConnectionRow): Promise<string[]> {
   } catch {
     addresses = [];
   }
-  const next: CalDavSecret = { ...secret, ...(principal ? { principal } : {}), addresses, addressesAt: Date.now() };
+  const next: CalDavSecret = { ...secret, ...(!!principal && { principal }), addresses, addressesAt: Date.now() };
   await orm.update(calendarConnectionsTable).set({ refresh_token: sealSecret(JSON.stringify(next), caldavAad(conn.id)) }).where(eq(calendarConnectionsTable.id, conn.id));
   return addresses;
 }
@@ -1214,12 +1251,14 @@ function organizerOf(secret: Pick<CalDavSecret, "username">, addresses: string[]
   return { email, name: (name || "").replace(/\s+/g, " ").trim().slice(0, 100), self: addresses };
 }
 
-const adapters: Record<CalendarSyncProvider, Adapter> = { google, microsoft, caldav };
+const adapters = { google, microsoft, caldav } satisfies Record<CalendarSyncProvider, Adapter>;
 
 /* ---------- Connections and mappings ---------- */
 
-export async function listExternalCalendars(user: Identity, connectionId: unknown) {
-  const conn = await ownConnection(user, connectionId);
+const connectionProvider = sql<CalendarSyncProvider>`${calendarConnectionsTable.provider}`;
+const connectionIdInput = z.uuid();
+export async function listExternalCalendars(user: Identity, connectionId: Parameters<typeof connectionIdInput.parse>[0]) {
+  const conn = await ownConnection(user, connectionIdInput.parse(connectionId));
   return adapters[conn.provider].calendars(conn);
 }
 // The view a mapping syncs, as the dialog and the settings name it: gone
@@ -1228,7 +1267,7 @@ async function mappedViews(pageIds: string[]) {
   const databases = new Map<string, { fields: Field[]; views: View[] }>();
   for (const pid of new Set(pageIds)) {
     const d = await databaseOf(pid);
-    if (d) databases.set(pid, { fields: JSON.parse(d.fields) as Field[], views: JSON.parse(d.views) as View[] });
+    if (d) databases.set(pid, { fields: JSON.parse(d.fields), views: JSON.parse(d.views) });
   }
   return (pageId: string, viewId: string) => {
     const d = databases.get(pageId);
@@ -1238,7 +1277,8 @@ async function mappedViews(pageIds: string[]) {
 }
 function unsyncedIn(raw: string | null): SyncResult["unsynced"] {
   try {
-    const counts = (JSON.parse(raw || "{}") as Partial<StoredToken>).unsynced || {};
+    const stored: Partial<StoredToken> = JSON.parse(raw || "{}");
+    const counts = stored.unsynced || {};
     return Object.fromEntries(Object.entries(counts).filter(([k, v]) => (k === "no-start" || k === "invalid-date") && Number.isInteger(v) && v > 0));
   } catch {
     return {};
@@ -1276,7 +1316,7 @@ export async function calendarSyncStatus(user: Identity, pageId?: string | null)
       await orm
         .select({
           id: calendarConnectionsTable.id,
-          provider: calendarConnectionsTable.provider,
+          provider: connectionProvider,
           account: calendarConnectionsTable.account,
           last_error: calendarConnectionsTable.last_error,
           created_at: calendarConnectionsTable.created_at,
@@ -1284,7 +1324,7 @@ export async function calendarSyncStatus(user: Identity, pageId?: string | null)
         .from(calendarConnectionsTable)
         .where(eq(calendarConnectionsTable.user_id, user.id))
         .orderBy(asc(calendarConnectionsTable.created_at))
-    ).map((c) => ({ id: c.id, provider: c.provider as CalendarSyncProvider, account: c.account, lastError: c.last_error, createdAt: c.created_at })),
+    ).map((c) => ({ id: c.id, provider: c.provider, account: c.account, lastError: c.last_error, createdAt: c.created_at })),
     mappings: rows.map((m) => ({
       id: m.id,
       connectionId: m.connection_id,
@@ -1358,10 +1398,14 @@ async function identityOf(userId: string): Promise<Identity | null> {
   const account = await one<Identity>("SELECT * FROM users WHERE id=? AND disabled=0 AND demo_until IS NULL", userId);
   if (!account) return null;
   const groups = (await orm.select({ group_id: groupMembersTable.group_id }).from(groupMembersTable).where(eq(groupMembersTable.user_id, userId))).map((g) => g.group_id);
-  return { ...account, groups, isAdmin: false } as Identity;
+  return { ...account, groups, isAdmin: false };
 }
 async function contextOf(mapping: MappingRow): Promise<Context> {
-  const [conn] = (await orm.select().from(calendarConnectionsTable).where(eq(calendarConnectionsTable.id, mapping.connection_id)).limit(1)) as ConnectionRow[];
+  const [conn] = await orm
+    .select({ ...getTableColumns(calendarConnectionsTable), provider: connectionProvider })
+    .from(calendarConnectionsTable)
+    .where(eq(calendarConnectionsTable.id, mapping.connection_id))
+    .limit(1);
   if (!conn) throw new HttpError(404, "Kalenderverbindung nicht gefunden.");
   const user = await identityOf(mapping.user_id);
   if (!user) throw new HttpError(403, "Keine Berechtigung für diese Seite.");
@@ -1407,8 +1451,8 @@ async function rowsOf(ctx: Context, ids?: string[]): Promise<LiveRow[]> {
         return r ? [r] : [];
       }))
     : (await all<Row & { cells: string }>("SELECT * FROM rows WHERE page_id=?", ctx.page.id));
-  const parsed = raw.map((r) => ({ ...r, cells: JSON.parse(r.cells as unknown as string) }) as Row);
-  return (await visibleRows(ctx.user, ctx.page, parsed)) as LiveRow[];
+  const parsed = raw.map((r): Row => ({ ...r, cells: JSON.parse(r.cells) }));
+  return await visibleRows(ctx.user, ctx.page, parsed);
 }
 const editable = (ctx: Context, row: LiveRow) => ctx.canWrite && (row.role === "owner" || row.role === "editor");
 // What the calendar shows of a record. With the view's event text (#844)
@@ -1428,14 +1472,14 @@ export function syncRange(
   const { start, end, invalidEnd } = scheduleFields(fields, view);
   if (!start) return null;
   const a = row.cells[start.id],
-    b = invalidEnd || !end ? undefined : row.cells[end.id];
+    b = invalidEnd || !end ? undefined : row.cells[end.id] || undefined;
   if (!a) return b ? { unsynced: "no-start" } : null;
-  if (!validDateValue(a) || (b && !validDateValue(b))) return { unsynced: "invalid-date" };
+  if (!validDateValue(a) || (b !== undefined && !validDateValue(b))) return { unsynced: "invalid-date" };
   try {
-    const day = (value: unknown) => (isTimed(value) ? instantOf(value as string, zone).toZonedDateTimeISO(zone).toPlainDate().toString() : String(value).slice(0, 10));
+    const day = (value: string) => (isTimed(value) ? instantOf(value, zone).toZonedDateTimeISO(zone).toPlainDate().toString() : value.slice(0, 10));
     if (isTimed(a) && (!b || isTimed(b))) {
-      const first = instantOf(a as string, zone);
-      const last = b ? instantOf(b as string, zone) : null;
+      const first = instantOf(a, zone);
+      const last = b ? instantOf(b, zone) : null;
       const until = last && Temporal.Instant.compare(first, last) < 0 ? last : first.add({ hours: 1 });
       return { timed: true, start: minute(first), end: minute(until) };
     }
@@ -1458,30 +1502,30 @@ export function localContent(row: Row, fields: Field[], view: View, zone: string
     start: range.start,
     end: range.end,
     description: decor ? decor.syncDescription(row, text) : text,
-    ...(extras?.location ? { location: extras.place(row) } : {}),
-    ...(extras?.attendees ? { guests: extras.guests(row) } : {}),
+    ...(!!extras?.location && { location: extras.place(row) }),
+    ...(!!extras?.attendees && { guests: extras.guests(row) }),
   };
 }
 const contentOf = (ctx: Context, row: Row): EventContent | null => {
   const local = localContent(row, ctx.fields, ctx.view, ctx.zone, ctx.decor, ctx.extras);
   return local && ctx.extras?.attendees ? { ...local, organizer: ctx.organizer } : local;
 };
-const shapeIn = (ctx: Context): EventShape | null =>
+const syncedFieldsIn = (ctx: Context): SyncedFields | null =>
   ctx.extras ? { location: ctx.extras.location, guests: ctx.extras.attendees, self: ctx.extras.self } : null;
 // The attendees stored with an item: the event's, those of Flowplan's
 // record flagged `own` (also when the event lacks them).
 function storedAttendees(raw: string | null | undefined): Attendee[] {
   try {
-    const list = JSON.parse(raw || "[]");
-    return Array.isArray(list) ? (list as Attendee[]).filter((a) => a && typeof a.email === "string") : [];
+    const list: Attendee[] = JSON.parse(raw || "[]");
+    return Array.isArray(list) ? list.filter((a) => a && isText(a.email)) : [];
   } catch {
     return [];
   }
 }
 const ownIn = (raw: string | null | undefined) => new Set(storedAttendees(raw).filter((a) => a.own).map((a) => a.email));
 function withOwn(remote: Attendee[], own: Iterable<Attendee | string>): Attendee[] {
-  const mine = new Map([...own].map((a) => (typeof a === "string" ? [a, { email: a, name: "" }] : [a.email, a])));
-  const out: Attendee[] = remote.map((a) => ({ email: a.email, name: a.name, ...(mine.has(a.email) ? { own: true } : {}) }));
+  const mine = new Map([...own].map((a) => (isText(a) ? [a, { email: a, name: "" }] : [a.email, a])));
+  const out: Attendee[] = remote.map((a) => ({ email: a.email, name: a.name, ...(mine.has(a.email) && { own: true }) }));
   const listed = new Set(out.map((a) => a.email));
   for (const a of mine.values()) if (!listed.has(a.email)) out.push({ email: a.email, name: a.name, own: true });
   return out.slice(0, 400);
@@ -1491,15 +1535,15 @@ function withOwn(remote: Attendee[], own: Iterable<Attendee | string>): Attendee
 const titleOf = (ctx: Context, event: EventContent, row?: Row) => (row && ctx.decor ? ctx.decor.stripTitle(row, event.title) : event.title);
 function patchOf(ctx: Context, event: EventContent, row?: Row) {
   const { start, end } = scheduleFields(ctx.fields, ctx.view);
-  const patch: Record<string, unknown> = { [ctx.fields[0].id]: titleOf(ctx, event, row) || ct("Termin", "Event") };
+  const patch = { [ctx.fields[0].id]: titleOf(ctx, event, row) || ct("Termin", "Event") };
   // A record of which only start or end has a time went out all-day (#965):
   // moved in the calendar, that one keeps its time of day on the new date.
   const mixed = !!(row && end && event.allDay && row.cells[start!.id] && row.cells[end.id] && isTimed(row.cells[start!.id]) !== isTimed(row.cells[end.id]));
-  const onDay = (value: unknown, date: string) => {
+  const onDay = (value: Row["cells"][string], date: string) => {
     if (!mixed || !isTimed(value)) return date;
     try {
       const day = Temporal.PlainDate.from(date);
-      return minute(instantOf(value as string, ctx.zone).toZonedDateTimeISO(ctx.zone).with({ year: day.year, month: day.month, day: day.day }).toInstant());
+      return minute(instantOf(value, ctx.zone).toZonedDateTimeISO(ctx.zone).with({ year: day.year, month: day.month, day: day.day }).toInstant());
     } catch {
       return date;
     }
@@ -1530,14 +1574,17 @@ async function saveItem(ctx: Context, rowId: string, eventId: string, hashValue:
         hash: sql`excluded.hash`,
         synced_at: sql`excluded.synced_at`,
         etag: sql`excluded.etag`,
-        ...(attendees ? { attendees: sql`excluded.attendees` } : {}),
+        ...(!!attendees && { attendees: sql`excluded.attendees` }),
       },
     });
 }
 const itemOf = (ctx: Context, rowId: string) => and(eq(calendarSyncItemsTable.mapping_id, ctx.mapping.id), eq(calendarSyncItemsTable.row_id, rowId));
 const dropItem = async (ctx: Context, rowId: string) => await orm.delete(calendarSyncItemsTable).where(itemOf(ctx, rowId));
-async function conflict(ctx: Context, rowId: string, detail: Record<string, unknown>) {
-  await audit(ctx.user.id, "calendar.sync.conflict", rowId, JSON.stringify({ mapping: ctx.mapping.id, event: detail.event, ...detail }));
+type ConflictDetail =
+  | { event: string; winner: "local"; reason: "deleted-in-calendar" }
+  | { event: string; winner: "local" | "remote"; local: string; remote: string };
+async function conflict(ctx: Context, rowId: string, detail: ConflictDetail) {
+  await audit(ctx.user.id, "calendar.sync.conflict", rowId, JSON.stringify({ mapping: ctx.mapping.id, ...detail }));
 }
 
 // A calendar change applied to the database.
@@ -1565,7 +1612,7 @@ async function applyRemote(ctx: Context, event: RemoteEvent, items: Map<string, 
     return;
   }
   // Location and attendees as Flowplan compares them (#1035).
-  event = shapeRemote(event, shapeIn(ctx));
+  event = withSyncedFields(event, syncedFieldsIn(ctx));
   const tracked = !!ctx.extras?.attendees;
   // Our own plain text that looked like HTML: read it as the text it is.
   if (event.plain !== undefined && item) {
@@ -1707,7 +1754,7 @@ async function pushLocal(ctx: Context, items: Map<string, Item>, result: SyncRes
       // The date was removed: the event goes.
       if (item) {
         budget--;
-        if (!(await meanwhile(result, () => ctx.adapter.remove(ctx.conn, ctx.mapping.calendar_id, item.event_id, item.etag, ctx.zone, unchangedVersions(item), shapeIn(ctx))))) {
+        if (!(await meanwhile(result, () => ctx.adapter.remove(ctx.conn, ctx.mapping.calendar_id, item.event_id, item.etag, ctx.zone, unchangedVersions(item), syncedFieldsIn(ctx))))) {
           refused.add(row.id);
           continue;
         }
@@ -1760,7 +1807,7 @@ async function pushLocal(ctx: Context, items: Map<string, Item>, result: SyncRes
       continue;
     }
     budget--;
-    if (!(await meanwhile(result, () => ctx.adapter.remove(ctx.conn, ctx.mapping.calendar_id, item.event_id, item.etag, ctx.zone, unchangedVersions(item), shapeIn(ctx))))) {
+    if (!(await meanwhile(result, () => ctx.adapter.remove(ctx.conn, ctx.mapping.calendar_id, item.event_id, item.etag, ctx.zone, unchangedVersions(item), syncedFieldsIn(ctx))))) {
       refused.add(item.row_id);
       continue;
     }
@@ -1787,8 +1834,9 @@ async function meanwhile(result: SyncResult, write: () => Promise<void>) {
 type StoredToken = { token: string; since: number; refused?: string[]; unsynced?: SyncResult["unsynced"] };
 function readToken(raw: string | null) {
   try {
-    const parsed = JSON.parse(raw || "") as Partial<StoredToken>;
-    if (parsed.token && parsed.since && Date.now() - parsed.since < FULL_SYNC_MS) return parsed as StoredToken;
+    const parsed: Partial<StoredToken> = JSON.parse(raw || "");
+    if (parsed.token && parsed.since && Date.now() - parsed.since < FULL_SYNC_MS)
+      return { ...parsed, token: parsed.token, since: parsed.since };
   } catch {}
   return null;
 }
@@ -1855,8 +1903,8 @@ export async function syncCalendarMapping(mappingId: string): Promise<SyncResult
         sync_token: JSON.stringify({
           token: changes.token,
           since,
-          ...(refused.size ? { refused: [...refused].slice(0, 200) } : {}),
-          ...(Object.keys(result.unsynced).length ? { unsynced: result.unsynced } : {}),
+          ...(!!refused.size && { refused: [...refused].slice(0, 200) }),
+          ...(Object.keys(result.unsynced).length > 0 && { unsynced: result.unsynced }),
         }),
         last_sync_at: Date.now(),
         last_error: stuck ? REFUSED : null,
@@ -1878,21 +1926,27 @@ export async function syncCalendarMapping(mappingId: string): Promise<SyncResult
   }
 }
 // "Jetzt synchronisieren" of the person who set the mapping up.
-export async function syncOwnMapping(user: Identity, input: unknown) {
-  const mid = z.object({ id: z.uuid() }).parse(input).id;
+const runInput = z.object({ id: z.uuid() });
+export async function syncOwnMapping(user: Identity, input: Parameters<typeof runInput.parse>[0]) {
+  const mid = runInput.parse(input).id;
   if (!(await orm.select({ one: sql`1` }).from(calendarSyncMappingsTable).where(and(eq(calendarSyncMappingsTable.id, mid), eq(calendarSyncMappingsTable.user_id, user.id))).limit(1)).length) throw new HttpError(404, "Kalenderzuordnung nicht gefunden.");
   return syncCalendarMapping(mid);
 }
 
-const runtime = globalThis as unknown as { flowplanCalendarTimer?: ReturnType<typeof setInterval>; flowplanCalendarBusy?: boolean };
+const runtime: typeof globalThis & { flowplanCalendarTimer?: ReturnType<typeof setInterval>; flowplanCalendarBusy?: boolean } = globalThis;
 export async function syncDueCalendars(now = Date.now()) {
   // Calendar sync switched off for the instance (#836): no rounds; the
   // mappings wait and sync again once it is on.
   if (runtime.flowplanCalendarBusy || (await workersPaused()) || (await moduleOff("calendar"))) return;
   runtime.flowplanCalendarBusy = true;
   try {
-    for (const m of await orm.select({ id: calendarSyncMappingsTable.id }).from(calendarSyncMappingsTable).where(lte(calendarSyncMappingsTable.next_at, now)).orderBy(asc(calendarSyncMappingsTable.next_at)).limit(50))
-      await syncCalendarMapping(m.id).catch(() => {});
+    for (const m of await orm.select({ id: calendarSyncMappingsTable.id }).from(calendarSyncMappingsTable).where(lte(calendarSyncMappingsTable.next_at, now)).orderBy(asc(calendarSyncMappingsTable.next_at)).limit(50)) {
+      try {
+        await syncCalendarMapping(m.id);
+      } catch {
+        continue;
+      }
+    }
   } finally {
     runtime.flowplanCalendarBusy = false;
   }
@@ -1903,7 +1957,7 @@ export function startCalendarSyncWorker() {
   runtime.flowplanCalendarTimer = setInterval(() => {
     // Cluster mode: the leader only (modules/platform/cluster/leader.ts).
     if (!calendarProviders.some(providerConfigured)) return;
-    void leaderDuty("calendar-sync", () => syncDueCalendars()).catch((error) => console.error("Calendar sync worker", error));
+    leaderDuty("calendar-sync", () => syncDueCalendars()).catch((error) => console.error("Calendar sync worker", error));
   }, 60_000);
   runtime.flowplanCalendarTimer.unref?.();
 }

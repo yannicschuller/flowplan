@@ -22,7 +22,8 @@
 // properties (strict CSP, app/expand-viewer.css). Images are shown from
 // their own file; a diagram is its vector picture drawn at the shown size,
 // so it stays sharp at any zoom. Nothing here changes the document.
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { useLayoutSync, useSubscription } from "@/modules/ui/ui/effects";
 import { createPortal } from "react-dom";
 import {
   ArrowSquareOut,
@@ -62,6 +63,7 @@ export const modalOf = (el: Element | null | undefined) => el?.closest?.<HTMLEle
 
 const FOCUSABLE = 'button:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])';
 const PAN_KEY = 60;
+const buttonClass = "expand-viewer-button inline-grid place-items-center min-w-fixed-32 h-fixed-32 p-[0_theme(--spacing-fixed-6)] [font-weight:600] [text-decoration:none]";
 
 function save(href: string, name: string) {
   const link = document.createElement("a");
@@ -69,8 +71,11 @@ function save(href: string, name: string) {
   link.download = name;
   link.rel = "noopener";
   document.body.append(link);
-  link.click();
-  link.remove();
+  try {
+    link.click();
+  } finally {
+    link.remove();
+  }
 }
 // A file name for an image's download: the alt text when it is one, else the address's.
 function imageFileName(item: { src: string; alt: string }) {
@@ -82,7 +87,7 @@ function imageFileName(item: { src: string; alt: string }) {
   }
 }
 // The picture for a diagram's downloads: Mermaid drawn light (#241).
-function exportUrl(item: Extract<ExpandItem, { kind: "diagram" }>) {
+async function exportUrl(item: Extract<ExpandItem, { kind: "diagram" }>) {
   if (item.exportUrl) return item.exportUrl();
   if (item.source) return import("@/modules/editor-kit/mermaid-render").then((m) => m.renderDiagram(item.source!, "light"));
   return Promise.resolve(item.url);
@@ -115,6 +120,36 @@ export default function ExpandViewer({
   // While fitted, a new stage size fits again.
   const fitted = useRef(true);
   const [copied, setCopied] = useState(false);
+  const [failure, setFailure] = useState("");
+  const slide = useRef(0);
+  const copyRequest = useRef(0);
+  function downloadDiagram(diagram: Extract<ExpandItem, { kind: "diagram" }>, format: "svg" | "png") {
+    const id = slide.current;
+    setFailure("");
+    exportUrl(diagram)
+      .then(async (url) => format === "svg" ? url : (await import("@/modules/editor-kit/diagram-tools")).diagramPng(url))
+      .then((url) => {
+        if (dialog.current && id === slide.current) save(url, `diagramm.${format}`);
+      })
+      .catch(() => {
+        if (dialog.current && id === slide.current) setFailure(t("Das hat nicht geklappt.", "That didn't work."));
+      });
+  }
+  const copySource = useCallback((source: string) => {
+    const id = ++copyRequest.current;
+    setCopied(false);
+    setFailure("");
+    const failed = () => {
+      if (dialog.current && id === copyRequest.current) setFailure(t("Kopieren fehlgeschlagen.", "Copying failed."));
+    };
+    try {
+      navigator.clipboard.writeText(source).then(() => {
+        if (dialog.current && id === copyRequest.current) setCopied(true);
+      }).catch(failed);
+    } catch {
+      failed();
+    }
+  }, [t]);
   const dragged = useRef(false);
   // Whether the press began beside the picture (with the pointer captured,
   // the click lands on the stage even on the picture).
@@ -153,15 +188,18 @@ export default function ExpandViewer({
   const go = (delta: number) => {
     const next = stepIndex(index, delta, items.length);
     if (next === index) return;
+    slide.current++;
+    copyRequest.current++;
     setIndex(next);
     setNatural(null);
     setView(null);
     setCopied(false);
+    setFailure("");
     fitted.current = true;
   };
 
   // The stage's size, now and when the window changes.
-  useLayoutEffect(() => {
+  useLayoutSync(() => {
     const element = stage.current;
     if (!element) return;
     const measure = () => setBox({ width: element.clientWidth, height: element.clientHeight });
@@ -190,7 +228,7 @@ export default function ExpandViewer({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [natural, box]);
   // Size and place, through custom properties (no style attribute).
-  useLayoutEffect(() => {
+  useLayoutSync(() => {
     const img = picture.current;
     if (!img) return;
     const ready = !!(view && natural);
@@ -268,7 +306,7 @@ export default function ExpandViewer({
       event.stopPropagation();
     }
   };
-  useEffect(() => {
+  useSubscription(() => {
     const before = document.activeElement as HTMLElement | null;
     // Back to the button or image it opened from when that can take the focus.
     const origin = from instanceof HTMLElement && from.matches(FOCUSABLE) ? from : before;
@@ -353,7 +391,7 @@ export default function ExpandViewer({
 
   const title = item.title || (item.kind === "image" ? item.alt : "") || (item.kind === "image" ? t("Bild", "Image") : t("Diagramm", "Diagram"));
   const button = (label: string, icon: React.ReactNode, action: () => void, extra: Record<string, unknown> = {}) => (
-    <button type="button" className="expand-viewer-button inline-grid place-items-center min-w-fixed-32 h-fixed-32 p-[0_theme(--spacing-fixed-6)] [font-weight:600] [text-decoration:none]" aria-label={label} title={label} onClick={action} {...extra}>
+    <button type="button" className={buttonClass} aria-label={label} title={label} onClick={action} {...extra}>
       {icon}
     </button>
   );
@@ -374,7 +412,7 @@ export default function ExpandViewer({
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="expand-viewer-panel flex min-w-[0] min-h-[0] overflow-hidden [background:var(--bg)] text-foreground [box-shadow:var(--shadow)]">
+      <div className="expand-viewer-panel flex min-w-[0] min-h-[0] overflow-hidden [background:var(--bg)] text-foreground shadow-raised">
         <div className="expand-viewer-bar flex flex-wrap items-center gap-[theme(--spacing-fixed-6)_theme(--spacing-fixed-12)] p-[theme(--spacing-fixed-8)_theme(--spacing-fixed-10)] [border-bottom:theme(--spacing-fixed-1)_solid_var(--border)]">
           <span className="expand-viewer-title min-w-[0] overflow-hidden [font-size:var(--text-base)] [font-weight:600] text-ellipsis whitespace-nowrap" title={title}>
             {title}
@@ -411,7 +449,7 @@ export default function ExpandViewer({
           <div className="expand-viewer-group flex items-center gap-fixed-2">
             {item.kind === "image" ? (
               <>
-                <a className="expand-viewer-button inline-grid place-items-center min-w-fixed-32 h-fixed-32 p-[0_theme(--spacing-fixed-6)] [font-weight:600] [text-decoration:none]" href={item.src} target="_blank" rel="noopener" aria-label={t("Original öffnen", "Open original")} title={t("Original öffnen", "Open original")}>
+                <a className={buttonClass} href={item.src} target="_blank" rel="noopener" aria-label={t("Original öffnen", "Open original")} title={t("Original öffnen", "Open original")}>
                   <ArrowSquareOut size={16} />
                 </a>
                 {button(t("Herunterladen", "Download"), <DownloadSimple size={16} />, () => save(item.src, imageFileName(item)))}
@@ -423,7 +461,7 @@ export default function ExpandViewer({
                   className="expand-viewer-button inline-grid place-items-center min-w-fixed-32 h-fixed-32 p-[0_theme(--spacing-fixed-6)] [font-weight:600] [text-decoration:none] expand-viewer-text"
                   title={t("Als SVG herunterladen", "Download SVG")}
                   aria-label={t("Als SVG herunterladen", "Download SVG")}
-                  onClick={() => void exportUrl(item).then((url) => save(url, "diagramm.svg"))}
+                  onClick={() => downloadDiagram(item, "svg")}
                 >
                   SVG
                 </button>
@@ -432,24 +470,21 @@ export default function ExpandViewer({
                   className="expand-viewer-button inline-grid place-items-center min-w-fixed-32 h-fixed-32 p-[0_theme(--spacing-fixed-6)] [font-weight:600] [text-decoration:none] expand-viewer-text"
                   title={t("Als PNG herunterladen", "Download PNG")}
                   aria-label={t("Als PNG herunterladen", "Download PNG")}
-                  onClick={() =>
-                    void exportUrl(item)
-                      .then((url) => import("@/modules/editor-kit/diagram-tools").then((m) => m.diagramPng(url)))
-                      .then((png) => save(png, "diagramm.png"))
-                  }
+                  onClick={() => downloadDiagram(item, "png")}
                 >
                   PNG
                 </button>
-                {item.source &&
-                  button(
-                    copied ? t("Kopiert", "Copied") : t("Quelltext kopieren", "Copy source"),
-                    copied ? <Check size={16} /> : <CopySimple size={16} />,
-                    () =>
-                      void navigator.clipboard?.writeText(item.source || "").then(
-                        () => setCopied(true),
-                        () => {},
-                      ),
-                  )}
+                {item.source && (
+                  <button
+                    type="button"
+                    className={buttonClass}
+                    title={copied ? t("Kopiert", "Copied") : t("Quelltext kopieren", "Copy source")}
+                    aria-label={copied ? t("Kopiert", "Copied") : t("Quelltext kopieren", "Copy source")}
+                    onClick={() => copySource(item.source || "")}
+                  >
+                    {copied ? <Check size={16} /> : <CopySimple size={16} />}
+                  </button>
+                )}
               </>
             )}
             <button ref={close} type="button" className="expand-viewer-button inline-grid place-items-center min-w-fixed-32 h-fixed-32 p-[0_theme(--spacing-fixed-6)] [font-weight:600] [text-decoration:none] image-viewer-close" aria-label={t("Schließen", "Close")} title={t("Schließen", "Close")} onClick={onClose}>
@@ -457,9 +492,10 @@ export default function ExpandViewer({
             </button>
           </div>
         </div>
+        {failure && <div role="alert">{failure}</div>}
         <div
           ref={stage}
-          className="expand-viewer-stage relative flex-[1] min-h-[0] overflow-hidden [background:var(--surface)] touch-none [user-select:none]"
+          className="expand-viewer-stage relative flex-1 min-h-[0] overflow-hidden [background:var(--surface)] touch-none [user-select:none]"
           data-kind={item.kind}
           onPointerDown={onPointerDown}
           onPointerMove={onPointerMove}
@@ -475,7 +511,7 @@ export default function ExpandViewer({
           <img
             key={item.kind === "image" ? item.src : item.url}
             ref={picture}
-            className="expand-viewer-content absolute top-[0] left-[0] w-[var(--expand-w,_auto)] max-w-[none] h-[var(--expand-h,_auto)] max-h-[none] rounded-none"
+            className="expand-viewer-content absolute top-[0] left-[0] w-[var(--expand-w,_auto)] max-w-none h-[var(--expand-h,_auto)] max-h-none rounded-none"
             data-kind={item.kind}
             src={item.kind === "image" ? item.src : item.url}
             alt={item.kind === "image" ? item.alt : title}

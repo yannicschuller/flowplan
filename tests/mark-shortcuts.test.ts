@@ -7,9 +7,8 @@ import { Window } from "happy-dom";
 import { splitClosingDelimiter, trimmedRange } from "../modules/document-model/mark-shortcuts";
 
 const win = new Window({ url: "https://flowplan.test/" });
-const g = globalThis as Record<string, unknown>;
-for (const key of ["window", "document", "navigator", "Node", "HTMLElement", "Element", "getComputedStyle", "MutationObserver", "DOMParser"]) {
-  if (!(key in g)) g[key] = key === "window" ? win : (win as unknown as Record<string, unknown>)[key];
+for (const key of ["window", "document", "navigator", "Node", "HTMLElement", "Element", "getComputedStyle", "MutationObserver", "DOMParser"] as const) {
+  if (!(key in globalThis)) Object.assign(globalThis, { [key]: key === "window" ? win : win[key] });
 }
 after(async () => {
   await win.happyDOM.close();
@@ -35,21 +34,33 @@ test("a selection is trimmed of the spaces at its ends, not of those inside", ()
 
 // The end of a composition with its committed text (happy-dom's
 // CompositionEvent takes no data).
-function compositionEnd(view: { dom: Element }, data: string) {
-  const event = new win.Event("compositionend");
+async function compositionEnd(editor: import("@tiptap/core").Editor, data: string) {
+  const event = new window.Event("compositionend");
   Object.defineProperty(event, "data", { value: data });
-  view.dom.dispatchEvent(event as unknown as Event);
+  const updated = Promise.withResolvers<void>();
+  const finish = () => updated.resolve();
+  const deadline = AbortSignal.timeout(20);
+  const timeout = () => updated.reject(deadline.reason);
+  deadline.addEventListener("abort", timeout);
+  editor.on("update", finish);
+  try {
+    editor.view.dom.dispatchEvent(event);
+    await updated.promise;
+  } finally {
+    editor.off("update", finish);
+    deadline.removeEventListener("abort", timeout);
+  }
 }
-
-type View = import("@tiptap/pm/view").EditorView & { input: { composing: boolean } };
 
 async function setup(html = "<p></p>") {
   const { Editor } = await import("@tiptap/core");
   const { documentExtensions } = await import("../modules/document-model/document-schema");
-  const element = win.document.createElement("div");
-  win.document.body.appendChild(element);
-  const editor = new Editor({ element: element as unknown as HTMLElement, extensions: documentExtensions, content: html });
-  const view = editor.view as View;
+  const element = document.createElement("div");
+  document.body.appendChild(element);
+  const editor = new Editor({ element, extensions: documentExtensions, content: html });
+  const view = editor.view;
+  if (!("input" in view && view.input instanceof Object && "composing" in view.input)) throw new Error("Missing composition state");
+  const { input } = view;
   // As ProseMirror reads text typed into the page: handleTextInput, then
   // the plain insertion when no handler took it.
   const type = (text: string) => {
@@ -58,7 +69,7 @@ async function setup(html = "<p></p>") {
     if (!view.someProp("handleTextInput", (f) => f(view, from, to, text, deflt))) view.dispatch(deflt());
   };
   const html_ = () => editor.getHTML();
-  return { editor, view, type, html: html_ };
+  return { editor, view, input, type, html: html_ };
 }
 
 test("“**damn** ” and “`code`,” typed with the space or comma in one go format the text", async () => {
@@ -87,13 +98,12 @@ test("without a rule to close, the space or comma is typed as it is", async () =
 });
 
 test("the delimiter at the end of a composition, with a comma after it, formats the text", async () => {
-  const { editor, view, type, html } = await setup();
+  const { editor, input, type, html } = await setup();
   type("said `in tone");
-  view.input.composing = true;
+  input.composing = true;
   type("`, ");
-  view.input.composing = false;
-  compositionEnd(view, "tone`, ");
-  await new Promise((resolve) => setTimeout(resolve, 20));
+  input.composing = false;
+  await compositionEnd(editor, "tone`, ");
   assert.equal(html(), "<p>said <code>in tone</code>, </p>");
   editor.destroy();
 });
@@ -122,22 +132,21 @@ test("after a rule the text typed on is not formatted, even when the keyboard lo
 });
 
 test("inside a composition the text keeps its mark until the composition ends", async () => {
-  const { editor, view, type, html } = await setup();
+  const { editor, view, input, type, html } = await setup();
   type("`tone");
   type("`");
   const end = view.state.selection.head;
-  view.input.composing = true;
+  input.composing = true;
   view.dispatch(view.state.tr.insert(end, view.state.schema.text("s", [view.state.schema.marks.code.create()])));
   assert.equal(html(), "<p><code>tones</code></p>");
-  view.input.composing = false;
-  compositionEnd(view, "tones");
-  await new Promise((resolve) => setTimeout(resolve, 20));
+  input.composing = false;
+  await compositionEnd(editor, "tones");
   assert.equal(html(), "<p><code>tone</code>s</p>");
   editor.destroy();
 });
 
 test("switched on again on purpose, the mark goes on; elsewhere in the text nothing changes", async () => {
-  const { editor, view, type, html } = await setup();
+  const { editor, type, html } = await setup();
   type("**damn*");
   type("*");
   editor.commands.toggleBold();

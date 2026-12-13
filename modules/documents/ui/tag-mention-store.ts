@@ -24,6 +24,6 @@ export function setMentionTags(tags: readonly PageTag[]) {
 export const mentionTags = () => known;
 export function subscribeMentionTags(listener: () => void) {
   listeners.add(listener);
-  return () => void listeners.delete(listener);
+  return () => { listeners.delete(listener); };
 }
 export const useMentionTags = () => useSyncExternalStore(subscribeMentionTags, mentionTags, mentionTags);

@@ -69,7 +69,7 @@ export function imageAt(items: InkItem[], p: XY, tolerance = 0): InkImage | null
 // Corners keep the proportions (Shift: free), edges stretch one side.
 export type ImageHandle = "nw" | "n" | "ne" | "e" | "se" | "s" | "sw" | "w";
 export const IMAGE_HANDLES: ImageHandle[] = ["nw", "n", "ne", "e", "se", "s", "sw", "w"];
-const SIGNS: Record<ImageHandle, [number, number]> = { nw: [-1, -1], n: [0, -1], ne: [1, -1], e: [1, 0], se: [1, 1], s: [0, 1], sw: [-1, 1], w: [-1, 0] };
+const SIGNS = { nw: [-1, -1], n: [0, -1], ne: [1, -1], e: [1, 0], se: [1, 1], s: [0, 1], sw: [-1, 1], w: [-1, 0] } satisfies Record<ImageHandle, [number, number]>;
 export const handleSigns = (handle: ImageHandle) => SIGNS[handle];
 // Where a handle sits, in the picture's own frame.
 export const handleLocal = (item: Pick<InkImage, "w" | "h">, handle: ImageHandle): XY => ({ x: (SIGNS[handle][0] * item.w) / 2, y: (SIGNS[handle][1] * item.h) / 2 });

@@ -1,8 +1,10 @@
 "use client";
+import { useSubscription } from "@/modules/ui/ui/effects";
+import { observeOfflineRead } from "./offline-read";
 import { useLocale, useT } from "@/modules/i18n/ui/i18n";
 import { ANDROID_APK_URL, APP_STORE_URL, DOWNLOAD_URL } from "@/modules/shared/app-links";
 import { friendlyError } from "@/modules/ui/ui/ui";
-import { useEffect, useId, useRef, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { CircleNotch } from "@phosphor-icons/react";
 import { ago } from "@/modules/ui/ui/format";
 import {
@@ -72,12 +74,13 @@ export function OfflineSettings({
   const waitId = useId();
   // The status line in "Offline copy" scrolled out of view (#644): a copy of
   // it stays at the top of the pane while a sync runs.
-  const statusLine = useRef<HTMLSpanElement>(null),
+  const copyStatus = useRef<HTMLSpanElement>(null),
+    setupStatus = useRef<HTMLSpanElement>(null),
     [statusHidden, setStatusHidden] = useState(false);
-  useEffect(() => {
+  useSubscription(() => {
     if (!offlineSupported()) {
       setSupported(false);
-      return;
+      return () => {};
     }
     setInApp(!!appOfflineBridge());
     const sync = () => setRefreshing(offlineRefreshing());
@@ -86,9 +89,10 @@ export function OfflineSettings({
     return () => window.removeEventListener(OFFLINE_SYNC, sync);
   }, []);
   const enabled = !!marker;
-  useEffect(() => {
-    if (enabled) void persistOffline({ ask: false }).then(setPersisted);
-  }, [enabled, marker?.lastRefresh]);
+  useSubscription(() => {
+    const cancel = marker ? observeOfflineRead(persistOffline({ ask: false }), setPersisted) : null;
+    return () => cancel?.();
+  }, [marker]);
 
   const pagesText = (n: number) => (n === 1 ? t("1 Seite", "1 page") : t(`${n} Seiten`, `${n} pages`));
   async function enable() {
@@ -131,14 +135,14 @@ export function OfflineSettings({
   }
   // A choice the device did not store (#417): said so, and the settings
   // show again what is stored – not the choice as if it had been kept.
-  function unsaved(error: unknown) {
+  function unsaved(cause: unknown) {
     setMessage(
-      isStorageRefusal(error)
+      isStorageRefusal(cause)
         ? t(
             "Die Einstellung konnte auf diesem Gerät nicht gespeichert werden – zu wenig Speicher frei. Gib etwas Speicher frei und versuche es erneut.",
             "The setting could not be saved on this device – too little storage left. Free up some space and try again.",
           )
-        : friendlyError(error),
+        : friendlyError(cause),
     );
     load();
   }
@@ -225,21 +229,25 @@ export function OfflineSettings({
       </span>
     </>
   );
+  const statusLine = enabled ? copyStatus : setupStatus;
   const syncStatus = (
     <span ref={statusLine} className={syncing ? "flex items-center gap-1.5 text-foreground empty:hidden" : "flex items-center gap-1.5 empty:hidden"} role="status" data-testid="offline-sync">
       {syncing ? syncText : message}
     </span>
   );
   // Below the sticky "back" bar on phones (53 px), at the top elsewhere.
-  useEffect(() => {
+  useSubscription(() => {
     const line = statusLine.current;
-    if (!syncing || !line || typeof IntersectionObserver === "undefined") return setStatusHidden(false);
+    if (!syncing || !line || globalThis.IntersectionObserver === undefined) {
+      setStatusHidden(false);
+      return () => {};
+    }
     const observer = new IntersectionObserver(([entry]) => setStatusHidden(!entry.isIntersecting && entry.boundingClientRect.top < (entry.rootBounds?.top ?? 53)), {
       rootMargin: "-53px 0px 0px 0px",
     });
     observer.observe(line);
     return () => observer.disconnect();
-  }, [syncing, enabled]);
+  }, [syncing, statusLine]);
   // What waits for a sync these settings run (one at a time): the budget,
   // "Also store …", "Keep offline", "Update now" and removing the copy. It
   // is disabled until then, and says why. The first note (the budget's)
@@ -264,7 +272,7 @@ export function OfflineSettings({
   const empty: SpaceUsage = { pages: 0, records: 0, files: 0 };
   const spaceRows = spaces
     .filter((sp) => !sp.deleted_at)
-    .map((sp) => ({ id: sp.id, name: sp.name, encrypted: !!(sp as { encrypted?: number }).encrypted, usage: marker?.spaces?.[sp.id] || empty }));
+    .map((sp) => ({ id: sp.id, name: sp.name, encrypted: "encrypted" in sp && !!sp.encrypted, usage: marker?.spaces?.[sp.id] || empty }));
   // The app's own files (#47): stored completely for this version or not yet.
   const appState = ({ app }: OfflineMarker) =>
     !app
@@ -311,7 +319,7 @@ export function OfflineSettings({
               label={t("Auf diesem Gerät", "On this device")}
               description={
                 // Plain http (#62): the browser allows no service worker there.
-                typeof window !== "undefined" && !window.isSecureContext
+                globalThis.window !== undefined && !window.isSecureContext
                   ? t(
                       "Die Offline-Kopie braucht HTTPS – diese Instanz läuft ohne.",
                       "The offline copy needs HTTPS – this instance runs without it.",
@@ -366,7 +374,7 @@ export function OfflineSettings({
               <StatusBadge tone={updated ? "ok" : "warn"}>
                 {t("An", "On")}
               </StatusBadge>
-              <button className="button" disabled={busy} aria-describedby={busy ? waitId : undefined} onClick={() => void update()}>
+              <button className="button" disabled={busy} aria-describedby={busy ? waitId : undefined} onClick={() => { update().catch(unsaved); }}>
                 {t("Jetzt aktualisieren", "Update now")}
               </button>
             </SettingRow>
@@ -414,7 +422,7 @@ export function OfflineSettings({
                 aria-describedby={busy ? waitId : undefined}
                 value={limit}
                 disabled={busy}
-                onChange={(e) => void budget(Number(e.currentTarget.value))}
+                onChange={(e) => { budget(Number(e.currentTarget.value)).catch(unsaved); }}
               >
                 {budgetChoices(platform).map((choice) => (
                   <option key={choice} value={choice}>
@@ -440,7 +448,7 @@ export function OfflineSettings({
               checked={!!marker.includeRecords}
               disabled={busy}
               describedBy={busy ? waitId : undefined}
-              onChange={(on) => void records(on)}
+              onChange={(on) => { records(on).catch(unsaved); }}
             />
             <SettingRow
               label={t("Offline behalten", "Keep offline")}
@@ -465,7 +473,7 @@ export function OfflineSettings({
                       : t("Seite mit ihren Unterseiten", "Page with its sub-pages")
                   }
                 >
-                  <button className="button" disabled={busy} aria-describedby={busy ? waitId : undefined} onClick={() => void keep(item, false)}>
+                  <button className="button" disabled={busy} aria-describedby={busy ? waitId : undefined} onClick={() => { keep(item, false).catch(unsaved); }}>
                     {t("Nicht mehr offline behalten", "Stop keeping offline")}
                   </button>
                 </SettingRow>
@@ -495,7 +503,7 @@ export function OfflineSettings({
                           disabled={busy}
                           describedBy={busy ? waitId : undefined}
                           label={t(`${row.name} offline behalten`, `Keep ${row.name} offline`)}
-                          onChange={(on) => void keep({ kind: "space", id: row.id }, on)}
+                          onChange={(on) => { keep({ kind: "space", id: row.id }, on).catch(unsaved); }}
                         />
                       ),
                   },

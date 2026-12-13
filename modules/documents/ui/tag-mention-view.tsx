@@ -13,7 +13,6 @@ import type { Node as PMNode } from "@tiptap/pm/model";
 import type { NodeView } from "@tiptap/pm/view";
 import { addImeGuards, androidKeyboard } from "@/modules/document-model/ime-guard";
 import { TagMention, tagOfMention } from "@/modules/document-model/tag-mention";
-import type { PageTag } from "@/modules/document-model/page-properties";
 import { TagSymbol } from "@/modules/document-model/ui/tag-symbol";
 import { tr } from "@/modules/i18n/locale-tag";
 import { tagLabel } from "@/modules/shared/tag-paths";

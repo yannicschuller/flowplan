@@ -22,8 +22,9 @@
 //
 // #1089: "Zuweisen …" (after it) gives the task or record to other people
 // (modules/tasks/ui/my-task-assign-dialog.tsx).
+import { useSubscription } from "@/modules/ui/ui/effects";
 import * as Dropdown from "@/modules/ui/ui/dropdown-menu";
-import { Fragment, useEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent, type ReactNode, type TouchEvent } from "react";
+import { Fragment, useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent, type ReactNode, type TouchEvent } from "react";
 import { ArrowSquareOut, ArrowsLeftRight, Bell, BellRinging, BellSlash, CaretRight, Check, CheckCircle, FolderSimpleDashed, PencilSimple, Repeat, Trash, UserPlus } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { safeCollisionPadding } from "@/modules/ui/ui/safe-area";
@@ -74,15 +75,10 @@ export type TaskMenuRow = {
   onPointerCancel: () => void;
   onTouchEnd: (e: TouchEvent<HTMLElement>) => void;
   onClickCapture: (e: MouseEvent<HTMLElement>) => void;
+  onMouseDown?: (e: MouseEvent<HTMLElement>) => void;
 };
 
-export function useTaskMenu(): {
-  row: (target: TaskMenuTarget) => TaskMenuRow;
-  // #1029: opened from a button ("⋯" of the start page's widget), below it.
-  openAt: (target: TaskMenuTarget, button: HTMLElement, keyboard: boolean) => void;
-  menu: ReactNode;
-  openKey: string | null;
-} {
+export function useTaskMenu() {
   const t = useT();
   // #1031: the person's postpone options, and the dialog of "Datum wählen …".
   const { choicesOf, picker } = useMoveChoices();
@@ -156,15 +152,16 @@ export function useTaskMenu(): {
   // focus, once per opening – Radix gives it to the menu itself, where a
   // first ↓ would be needed.
   const keyboardOpening = state?.keyboard ? state.id : 0;
-  useEffect(() => {
-    if (!keyboardOpening) return;
-    const frame = requestAnimationFrame(() =>
+  useSubscription(() => {
+    const frame = keyboardOpening && requestAnimationFrame(() =>
       (
         document.querySelector<HTMLElement>('.my-task-menu [role="menuitemradio"][aria-checked="true"]') ??
         document.querySelector<HTMLElement>('.my-task-menu [role^="menuitem"]')
       )?.focus(),
     );
-    return () => cancelAnimationFrame(frame);
+    return () => {
+      if (keyboardOpening) cancelAnimationFrame(frame);
+    };
   }, [keyboardOpening]);
   const close = () => setState(null);
   let menu: ReactNode = null;
@@ -180,7 +177,7 @@ export function useTaskMenu(): {
         <Dropdown.Portal>
           <Dropdown.Content
             collisionPadding={safeCollisionPadding()}
-            className="dropdown task-status-menu my-task-menu min-w-[13.75rem] max-w-[min(20rem,calc(100vw-1rem))] pointer-coarse:[&_.dropdown-item]:min-h-11"
+            className="dropdown task-status-menu my-task-menu min-w-55 max-w-[min(20rem,calc(100vw-1rem))] pointer-coarse:[&_.dropdown-item]:min-h-11"
             align="start"
             sideOffset={anchor.height ? 4 : 2}
             aria-label={t(`Aufgabe „${target.title}“`, `Task “${target.title}”`)}

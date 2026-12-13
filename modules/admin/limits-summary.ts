@@ -7,6 +7,7 @@
 // Storage: 0 MB = unlimited (modules/admin/user-limits.ts). AI: the person's quota
 // (modules/ai/quota.ts) through the instance's provider; the instance's ceiling
 // only shows where it bites. No AI on the instance: no AI figure at all.
+import { z } from "zod";
 import type { Bootstrap } from "@/modules/shared/types";
 import type { AiStatus } from "@/modules/shared/features";
 import { quotaShare, type QuotaPeriod, type QuotaPeriodState, type QuotaStatus } from "@/modules/shared/quota-shared";
@@ -75,12 +76,12 @@ export function storageSummary(limits: MyLimits, t: T, tag: string): StorageSumm
 }
 
 // i18n-table: 1 – [German, English] pairs, lower case for inside a sentence.
-const PERIOD_PHRASES: Record<QuotaPeriod, readonly [string, string]> = {
+const PERIOD_PHRASES = {
   day: ["heute", "today"],
   week: ["diese Woche", "this week"],
   month: ["diesen Monat", "this month"],
   year: ["dieses Jahr", "this year"],
-};
+} satisfies Record<QuotaPeriod, readonly [string, string]>;
 export const periodPhrase = (period: QuotaPeriod, t: T) => t(PERIOD_PHRASES[period][0], PERIOD_PHRASES[period][1]);
 
 export function quotaAmount(n: number, s: Pick<QuotaStatus, "unit" | "currency">, tag: string) {
@@ -165,7 +166,7 @@ export const aiPeriodKey = (p: Pick<QuotaPeriodState, "period" | "resetAt">) => 
 // closed until the usage drops below it (then it may come again); a higher
 // level (100 % after 80 %) shows again. AI: a closed level stays closed for
 // its period; the next period starts afresh.
-export function limitNotices(now: NoticeInput, memory: NoticeMemory): { show: NoticeKind[]; memory: NoticeMemory } {
+export function limitNotices(now: NoticeInput, memory: NoticeMemory) {
   const next: NoticeMemory = { ...memory };
   if (next.storage && now.storage < next.storage) next.storage = now.storage || undefined;
   if (!next.storage) delete next.storage;
@@ -180,13 +181,17 @@ export function dismissNotice(now: NoticeInput, memory: NoticeMemory, kind: Noti
   if (kind === "storage") return now.storage ? { ...next, storage: now.storage } : next;
   return now.ai?.level ? { ...next, ai: { key: now.ai.key, level: now.ai.level } } : next;
 }
+const rememberedLevel = z.literal([80, 100]);
+const noticeFields = z.object({
+  storage: rememberedLevel.optional().catch(undefined),
+  ai: z.object({ key: z.string(), level: rememberedLevel }).optional().catch(undefined),
+});
 export function parseNoticeMemory(raw: string | null): NoticeMemory {
   try {
-    const v = JSON.parse(raw || "{}") as NoticeMemory;
-    const level = (l: unknown): Level | undefined => (l === 80 || l === 100 ? l : undefined);
+    const v = noticeFields.parse(JSON.parse(raw || "{}"));
     const out: NoticeMemory = {};
-    if (level(v.storage)) out.storage = level(v.storage);
-    if (v.ai && typeof v.ai.key === "string" && level(v.ai.level)) out.ai = { key: v.ai.key, level: level(v.ai.level)! };
+    if (v.storage) out.storage = v.storage;
+    if (v.ai) out.ai = v.ai;
     return out;
   } catch {
     return {};

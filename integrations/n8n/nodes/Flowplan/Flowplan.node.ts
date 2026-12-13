@@ -1,4 +1,5 @@
 import type {
+	GenericValue,
 	IDataObject,
 	IExecuteFunctions,
 	ILoadOptionsFunctions,
@@ -9,34 +10,50 @@ import type {
 	JsonObject,
 } from 'n8n-workflow';
 import { NodeApiError, NodeConnectionTypes, NodeOperationError } from 'n8n-workflow';
-import { bootstrap, flowplanCommand, flowplanRequest } from './GenericFunctions';
+import {
+	bootstrap, errorDetails, flowplanCommand, flowplanRequest, isDataList, isDataObject, isJsonValue, isText, requiredText,
+} from './GenericFunctions';
 import { cellsToIds, cellsToNames, plainSnippet, writableFields, type FlowplanField } from './cells';
 
-interface Row {
+interface Row extends IDataObject {
 	id: string;
-	number?: number;
 	version: number;
-	cells: Record<string, unknown>;
-	created_at?: string;
-	updated_at?: string;
-	access?: string;
-	[key: string]: unknown;
+	cells: IDataObject;
 }
-interface PageResponse {
-	page: IDataObject & { id: string; title: string; kind: string };
-	role?: string;
-	html?: string;
-	database?: { fields: FlowplanField[]; version: number };
-	rows?: Row[];
-	locked?: unknown;
-	[key: string]: unknown;
+
+function isRow(row: IDataObject): row is Row {
+	return isText(row.id) && Number.isSafeInteger(row.version) && isDataObject(row.cells);
+}
+
+function isField(value: GenericValue): value is FlowplanField {
+	return isDataObject(value) && isText(value.id) && isText(value.name) && isText(value.type) &&
+		(value.options === undefined || (Array.isArray(value.options) && value.options.every(isText)));
+}
+
+function databaseFields(this: IExecuteFunctions | ILoadOptionsFunctions, database: GenericValue, itemIndex?: number) {
+	if (!isDataObject(database) || !Array.isArray(database.fields))
+		throw new NodeOperationError(this.getNode(), 'Invalid Flowplan database fields.', { itemIndex });
+	return database.fields.map((field) => {
+		if (!isField(field)) throw new NodeOperationError(this.getNode(), 'Invalid Flowplan database field.', { itemIndex });
+		return field;
+	});
+}
+
+async function loadPage(this: IExecuteFunctions | ILoadOptionsFunctions, pageId: string, itemIndex?: number) {
+	const data = await flowplanRequest.call(this, 'GET', `/api/pages/${encodeURIComponent(pageId)}`);
+	if (Array.isArray(data) || !isDataObject(data.page)) throw new NodeOperationError(this.getNode(), 'Invalid Flowplan page response.', { itemIndex });
+	return { data, page: data.page };
+}
+
+async function createItem(this: IExecuteFunctions, body: IDataObject) {
+	const result = await flowplanCommand.call(this, body);
+	return requiredText(result.id, 'created item ID');
 }
 
 const show = (resource: string, operation?: string[]) => ({
 	show: operation ? { resource: [resource], operation } : { resource: [resource] },
 });
 
-// A record for n8n: id and metadata, the values by property name (or id).
 function recordOutput(row: Row, fields: FlowplanField[], byName: boolean, databaseId: string): IDataObject {
 	return {
 		id: row.id,
@@ -45,31 +62,59 @@ function recordOutput(row: Row, fields: FlowplanField[], byName: boolean, databa
 		version: row.version,
 		createdAt: row.created_at ?? null,
 		updatedAt: row.updated_at ?? null,
-		properties: (byName ? cellsToNames(fields, row.cells) : row.cells) as IDataObject,
+		properties: byName ? cellsToNames(fields, row.cells) : row.cells,
 	};
 }
 
-async function loadDatabase(this: IExecuteFunctions, databaseId: string) {
-	const data = (await flowplanRequest.call(this, 'GET', `/api/pages/${encodeURIComponent(databaseId)}`)) as PageResponse;
-	if (data.page?.kind !== 'database' || !data.database)
-		throw new NodeOperationError(this.getNode(), `The page ${databaseId} is not a database.`);
-	return { page: data.page, fields: data.database.fields, rows: data.rows || [] };
+async function loadDatabase(this: IExecuteFunctions, databaseId: string, itemIndex: number) {
+	const { data, page } = await loadPage.call(this, databaseId, itemIndex);
+	if (page.kind !== 'database' || !data.database)
+		throw new NodeOperationError(this.getNode(), `The page ${databaseId} is not a database.`, { itemIndex });
+	const rows = data.rows ?? [];
+	if (!isDataList(rows) || !rows.every(isRow)) throw new NodeOperationError(this.getNode(), 'Invalid Flowplan database records.', { itemIndex });
+	return { fields: databaseFields.call(this, data.database, itemIndex), rows };
 }
 
-// Properties given as JSON or one by one ("Define Below"), by name or id.
 function recordCells(this: IExecuteFunctions, i: number, fields: FlowplanField[]) {
-	const mode = this.getNodeParameter('propertiesMode', i) as string;
+	const mode = this.getNodeParameter('propertiesMode', i);
 	if (mode === 'json') {
-		const raw = this.getNodeParameter('propertiesJson', i) as string | IDataObject;
-		const input = typeof raw === 'string' ? (JSON.parse(raw || '{}') as IDataObject) : raw;
+		const raw = this.getNodeParameter('propertiesJson', i);
+		const input: GenericValue = isText(raw) ? JSON.parse(raw || '{}') : raw;
+		if (!isDataObject(input)) throw new NodeOperationError(this.getNode(), 'Properties must be a JSON object.', { itemIndex: i });
 		return cellsToIds(fields, input);
 	}
-	const pairs = (this.getNodeParameter('properties.property', i, []) as { name: string; value: string }[]) || [];
+	const pairs: GenericValue = this.getNodeParameter('properties.property', i, []);
+	if (!isDataList(pairs)) throw new NodeOperationError(this.getNode(), 'Invalid record properties.', { itemIndex: i });
 	return cellsToIds(
 		fields,
-		Object.fromEntries(pairs.map((p) => [p.name, p.value])),
+		Object.fromEntries(pairs.map(({ name, value }): [string, GenericValue] => {
+			if (!isText(name)) throw new NodeOperationError(this.getNode(), 'Invalid property name.', { itemIndex: i });
+			return [name, value];
+		})),
 		true,
 	);
+}
+
+function executionError(this: IExecuteFunctions, cause: unknown, itemIndex: number) {
+	if (cause instanceof NodeApiError || cause instanceof NodeOperationError) return cause;
+	const details = errorDetails(cause);
+	const response = cause instanceof Error && 'response' in cause ? errorDetails(cause.response) : details?.response;
+	const message = cause instanceof Error ? cause.message : details?.message;
+	if (!isDataObject(response)) {
+		if (cause instanceof Error) return new NodeOperationError(this.getNode(), cause, { itemIndex });
+		return new NodeOperationError(this.getNode(), isText(message) ? message : 'Flowplan operation failed.', { itemIndex });
+	}
+	const body = response.body;
+	const apiError = isDataObject(body) && isText(body.error) ? body.error : undefined;
+	const http: JsonObject = {};
+	if (isJsonValue(body)) http.body = body;
+	if (isJsonValue(response.data)) http.data = response.data;
+	const error: JsonObject = { response: http };
+	if (isText(message)) error.message = message;
+	const code = details?.httpCode ?? details?.statusCode ?? details?.status ?? response.statusCode ?? response.status ?? details?.code;
+	if (isText(code) || Number.isFinite(code)) error.statusCode = String(code);
+	if (isText(details?.description)) error.description = details.description;
+	return new NodeApiError(this.getNode(), error, { itemIndex, message: apiError });
 }
 
 export class Flowplan implements INodeType {
@@ -100,7 +145,6 @@ export class Flowplan implements INodeType {
 				],
 				default: 'record',
 			},
-			// ---- Operations ----
 			{
 				displayName: 'Operation',
 				name: 'operation',
@@ -160,7 +204,6 @@ export class Flowplan implements INodeType {
 				],
 				default: 'search',
 			},
-			// ---- Workspace (pages and search) ----
 			{
 				displayName: 'Workspace Name or ID',
 				name: 'workspaceId',
@@ -172,7 +215,6 @@ export class Flowplan implements INodeType {
 					'Choose from the list, or specify an ID using an <a href="https://docs.n8n.io/code/expressions/">expression</a>',
 				displayOptions: { show: { resource: ['page', 'search'] } },
 			},
-			// ---- Page ----
 			{
 				displayName: 'Page ID',
 				name: 'pageId',
@@ -292,7 +334,6 @@ export class Flowplan implements INodeType {
 					},
 				],
 			},
-			// ---- Database record ----
 			{
 				displayName: 'Database Name or ID',
 				name: 'databaseId',
@@ -406,7 +447,6 @@ export class Flowplan implements INodeType {
 					},
 				],
 			},
-			// ---- Search ----
 			{
 				displayName: 'Query',
 				name: 'query',
@@ -441,8 +481,8 @@ export class Flowplan implements INodeType {
 				return data.workspaces.map((w) => ({ name: w.name, value: w.id }));
 			},
 			async getSpaces(this: ILoadOptionsFunctions): Promise<INodePropertyOptions[]> {
-				const workspaceId = this.getCurrentNodeParameter('workspaceId') as string;
-				if (!workspaceId) return [];
+				const workspaceId = this.getCurrentNodeParameter('workspaceId');
+				if (!isText(workspaceId) || !workspaceId) return [];
 				const data = await bootstrap.call(this, workspaceId);
 				return data.spaces.filter((s) => !s.deleted_at).map((s) => ({ name: s.name, value: s.id }));
 			},
@@ -458,10 +498,10 @@ export class Flowplan implements INodeType {
 				return options.sort((a, b) => a.name.localeCompare(b.name));
 			},
 			async getFields(this: ILoadOptionsFunctions): Promise<INodePropertyOptions[]> {
-				const databaseId = this.getCurrentNodeParameter('databaseId') as string;
-				if (!databaseId) return [];
-				const data = (await flowplanRequest.call(this, 'GET', `/api/pages/${encodeURIComponent(databaseId)}`)) as PageResponse;
-				return writableFields(data.database?.fields || []).map((f) => ({
+				const databaseId = this.getCurrentNodeParameter('databaseId');
+				if (!isText(databaseId) || !databaseId) return [];
+				const { data } = await loadPage.call(this, databaseId);
+				return writableFields(data.database ? databaseFields.call(this, data.database) : []).map((f) => ({
 					name: f.name,
 					value: f.name,
 					description: f.type,
@@ -477,12 +517,12 @@ export class Flowplan implements INodeType {
 			for (const json of Array.isArray(data) ? data : [data]) returnData.push({ json, pairedItem: { item: i } });
 		};
 		const limited = <T>(list: T[], i: number) =>
-			(this.getNodeParameter('returnAll', i, false) as boolean) ? list : list.slice(0, this.getNodeParameter('limit', i, 50) as number);
+			this.getNodeParameter('returnAll', i, false) ? list : list.slice(0, this.getNodeParameter('limit', i, 50));
 
 		for (let i = 0; i < items.length; i++) {
 			try {
-				const resource = this.getNodeParameter('resource', i) as string;
-				const operation = this.getNodeParameter('operation', i) as string;
+				const resource = this.getNodeParameter('resource', i);
+				const operation = this.getNodeParameter('operation', i);
 
 				if (resource === 'workspace' && operation === 'getAll') {
 					const data = await bootstrap.call(this);
@@ -491,8 +531,8 @@ export class Flowplan implements INodeType {
 						i,
 					);
 				} else if (resource === 'page' && operation === 'getAll') {
-					const workspaceId = this.getNodeParameter('workspaceId', i) as string;
-					const filters = this.getNodeParameter('filters', i, {}) as IDataObject;
+					const workspaceId = requiredText(this.getNodeParameter('workspaceId', i), 'workspaceId');
+					const filters = this.getNodeParameter('filters', i, {});
 					const data = await bootstrap.call(this, workspaceId);
 					const pages = data.pages.filter(
 						(p) =>
@@ -501,87 +541,86 @@ export class Flowplan implements INodeType {
 							(!filters.spaceId || p.space_id === filters.spaceId) &&
 							(!filters.parentId || p.parent_id === filters.parentId),
 					);
-					push(limited(pages, i) as IDataObject[], i);
+					push(limited(pages, i), i);
 				} else if (resource === 'page' && operation === 'get') {
-					const pageId = this.getNodeParameter('pageId', i) as string;
-					const data = (await flowplanRequest.call(this, 'GET', `/api/pages/${encodeURIComponent(pageId)}`)) as PageResponse;
-					if (!(this.getNodeParameter('simplify', i, true) as boolean)) push(data as IDataObject, i);
+					const pageId = requiredText(this.getNodeParameter('pageId', i), 'pageId');
+					const { data, page } = await loadPage.call(this, pageId, i);
+					if (!this.getNodeParameter('simplify', i, true)) push(data, i);
 					else {
-						const out: IDataObject = { ...data.page, role: data.role ?? null };
+						const out: IDataObject = { ...page, role: data.role ?? null };
 						if (data.locked) out.locked = true;
-						if (typeof data.html === 'string') out.html = data.html;
+						if (isText(data.html)) out.html = data.html;
 						if (data.database) {
-							out.properties = data.database.fields.map((f) => ({ id: f.id, name: f.name, type: f.type, options: f.options ?? null }));
+							out.properties = databaseFields.call(this, data.database, i).map((f) => ({ id: f.id, name: f.name, type: f.type, options: f.options ?? null }));
+							if (data.rows != null && !Array.isArray(data.rows)) throw new NodeOperationError(this.getNode(), 'Invalid Flowplan database records.', { itemIndex: i });
 							out.recordCount = data.rows?.length ?? 0;
 						}
 						push(out, i);
 					}
 				} else if (resource === 'page' && operation === 'create') {
-					const workspaceId = this.getNodeParameter('workspaceId', i) as string;
-					const spaceId = this.getNodeParameter('spaceId', i) as string;
-					const title = this.getNodeParameter('title', i) as string;
-					const kind = this.getNodeParameter('kind', i) as string;
-					const extra = this.getNodeParameter('additionalFields', i, {}) as IDataObject;
-					const parentId = (extra.parentId as string) || undefined;
+					const workspaceId = requiredText(this.getNodeParameter('workspaceId', i), 'workspaceId');
+					const spaceId = requiredText(this.getNodeParameter('spaceId', i), 'spaceId');
+					const title = requiredText(this.getNodeParameter('title', i), 'title');
+					const kind = requiredText(this.getNodeParameter('kind', i), 'kind');
+					const extra = this.getNodeParameter('additionalFields', i, {});
+					const parentId = extra.parentId;
 					let id: string;
 					if (extra.content) {
 						if (kind !== 'document')
 							throw new NodeOperationError(this.getNode(), 'Content can only be given for documents.', { itemIndex: i });
-						// A document with text: imported, then moved below the parent.
-						({ id } = (await flowplanCommand.call(this, {
+						id = await createItem.call(this, {
 							action: 'page.import',
 							workspaceId,
 							spaceId,
 							title,
-							content: extra.content as string,
-							format: (extra.format as string) || 'markdown',
-						})) as { id: string });
+							content: extra.content,
+							format: extra.format || 'markdown',
+						});
 						if (parentId)
 							await flowplanCommand.call(this, { action: 'page.move', pageId: id, parentId, placement: 'inside' });
-					} else
-						({ id } = (await flowplanCommand.call(this, {
-							action: 'page.create',
-							workspaceId,
-							spaceId,
-							title,
-							kind,
-							...(parentId ? { parentId } : {}),
-						})) as { id: string });
-					const created = (await flowplanRequest.call(this, 'GET', `/api/pages/${encodeURIComponent(id)}`)) as PageResponse;
-					push({ ...created.page, ...(typeof created.html === 'string' ? { html: created.html } : {}) }, i);
+					} else {
+						const body: IDataObject = { action: 'page.create', workspaceId, spaceId, title, kind };
+						if (parentId) body.parentId = parentId;
+						id = await createItem.call(this, body);
+					}
+					const { page, data } = await loadPage.call(this, id, i);
+					const out = { ...page };
+					if (isText(data.html)) out.html = data.html;
+					push(out, i);
 				} else if (resource === 'record') {
-					const databaseId = this.getNodeParameter('databaseId', i) as string;
-					const options = this.getNodeParameter('recordOptions', i, {}) as IDataObject;
+					const databaseId = requiredText(this.getNodeParameter('databaseId', i), 'databaseId');
+					const options: GenericValue = this.getNodeParameter('recordOptions', i, {});
+					if (!isDataObject(options)) throw new NodeOperationError(this.getNode(), 'Invalid record options.', { itemIndex: i });
 					const byName = options.byName !== false;
-					const { fields, rows } = await loadDatabase.call(this, databaseId);
+					const { fields, rows } = await loadDatabase.call(this, databaseId, i);
 					if (operation === 'getAll') {
 						push(limited(rows, i).map((r) => recordOutput(r, fields, byName, databaseId)), i);
 					} else if (operation === 'get') {
-						const recordId = this.getNodeParameter('recordId', i) as string;
+						const recordId = requiredText(this.getNodeParameter('recordId', i), 'recordId');
 						const row = rows.find((r) => r.id === recordId);
 						if (!row) throw new NodeOperationError(this.getNode(), `Record ${recordId} not found in this database.`, { itemIndex: i });
 						const out = recordOutput(row, fields, byName, databaseId);
 						if (options.content) {
-							const doc = (await flowplanRequest.call(
+							const doc = await flowplanRequest.call(
 								this,
 								'GET',
 								`/api/pages/${encodeURIComponent(databaseId)}/rows/${encodeURIComponent(recordId)}`,
-							)) as { html?: string };
+							);
+							if (Array.isArray(doc)) throw new NodeOperationError(this.getNode(), 'Invalid Flowplan record content.', { itemIndex: i });
 							out.html = doc.html ?? '';
 						}
 						push(out, i);
 					} else if (operation === 'create') {
 						const cells = recordCells.call(this, i, fields);
-						const { id } = (await flowplanCommand.call(this, { action: 'row.create', pageId: databaseId, cells })) as { id: string };
-						const after = await loadDatabase.call(this, databaseId);
+						const id = await createItem.call(this, { action: 'row.create', pageId: databaseId, cells });
+						const after = await loadDatabase.call(this, databaseId, i);
 						const row = after.rows.find((r) => r.id === id);
 						push(row ? recordOutput(row, fields, byName, databaseId) : { id, databaseId }, i);
 					} else if (operation === 'update') {
-						const recordId = this.getNodeParameter('recordId', i) as string;
+						const recordId = requiredText(this.getNodeParameter('recordId', i), 'recordId');
 						const row = rows.find((r) => r.id === recordId);
 						if (!row) throw new NodeOperationError(this.getNode(), `Record ${recordId} not found in this database.`, { itemIndex: i });
 						const cells = recordCells.call(this, i, fields);
-						// The version guards against overwriting a change made meanwhile.
 						await flowplanCommand.call(this, {
 							action: 'row.update',
 							pageId: databaseId,
@@ -589,38 +628,33 @@ export class Flowplan implements INodeType {
 							version: row.version,
 							cells,
 						});
-						const after = await loadDatabase.call(this, databaseId);
+						const after = await loadDatabase.call(this, databaseId, i);
 						const updated = after.rows.find((r) => r.id === recordId);
 						push(updated ? recordOutput(updated, fields, byName, databaseId) : { id: recordId, databaseId }, i);
 					}
 				} else if (resource === 'search' && operation === 'search') {
-					const workspaceId = this.getNodeParameter('workspaceId', i) as string;
-					const query = this.getNodeParameter('query', i) as string;
-					const kind = this.getNodeParameter('kind', i, 'all') as string;
-					const results = (await flowplanRequest.call(this, 'GET', '/api/search', undefined, {
+					const workspaceId = requiredText(this.getNodeParameter('workspaceId', i), 'workspaceId');
+					const query = requiredText(this.getNodeParameter('query', i), 'query');
+					const kind = requiredText(this.getNodeParameter('kind', i, 'all'), 'kind');
+					const results = await flowplanRequest.call(this, 'GET', '/api/search', undefined, {
 						workspace: workspaceId,
 						q: query,
 						kind,
-					})) as Array<IDataObject & { snippet?: string }>;
+					});
+					if (!Array.isArray(results)) throw new NodeOperationError(this.getNode(), 'Invalid Flowplan search results.', { itemIndex: i });
 					push(
 						limited(results, i).map((r) => ({ ...r, snippet: plainSnippet(String(r.snippet || '')) })),
 						i,
 					);
 				} else
 					throw new NodeOperationError(this.getNode(), `Unsupported operation "${operation}" for "${resource}".`, { itemIndex: i });
-			} catch (error) {
+			} catch (cause: unknown) {
 				if (this.continueOnFail()) {
-					returnData.push({ json: { error: (error as Error).message }, pairedItem: { item: i } });
+					const message = cause instanceof Error ? cause.message : errorDetails(cause)?.message;
+					push({ error: isText(message) ? message : 'Flowplan operation failed.' }, i);
 					continue;
 				}
-				// Errors of the Flowplan API carry { error: "…" }.
-				const response = (error as { response?: { body?: { error?: string } } }).response;
-				if (response || error instanceof NodeApiError)
-					throw new NodeApiError(this.getNode(), error as JsonObject, {
-						itemIndex: i,
-						...(response?.body?.error ? { message: response.body.error } : {}),
-					});
-				throw new NodeOperationError(this.getNode(), error as Error, { itemIndex: i });
+				throw executionError.call(this, cause, i);
 			}
 		}
 		return [returnData];

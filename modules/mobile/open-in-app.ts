@@ -20,6 +20,7 @@
 // "Im Browser bleiben" stops it). Inside the apps' own web views and the
 // desktop app nothing of it ever shows. Pure, for the tests; the banner is
 // modules/mobile/ui/open-in-app.tsx.
+import { z } from "zod";
 import type { DeviceOS } from "@/modules/shared/device-os";
 
 export type AppKind = "mobile" | "desktop";
@@ -37,16 +38,18 @@ export const CLOSED_FOR_MS = 30 * 86_400_000;
 // The notice before the automatic opening.
 export const REDIRECT_DELAY_MS = 2000;
 
+const closedTime = z.number();
 export function parsePref(raw: string | null | undefined): OpenInAppPref {
   if (!raw) return {};
   try {
-    const value = JSON.parse(raw) as unknown;
-    if (!value || typeof value !== "object" || Array.isArray(value)) return {};
-    const { used, always, closedAt } = value as Record<string, unknown>;
+    const value: unknown = JSON.parse(raw);
+    if (!z.util.isObject(value)) return {};
+    const { used, always } = value;
+    const closedAt = closedTime.safeParse(value.closedAt).data;
     return {
-      ...(used === true ? { used: true } : {}),
-      ...(always === true ? { always: true } : {}),
-      ...(typeof closedAt === "number" && Number.isFinite(closedAt) ? { closedAt } : {}),
+      ...(used === true && { used: true }),
+      ...(always === true && { always: true }),
+      ...(closedAt !== undefined && { closedAt }),
     };
   } catch {
     return {};

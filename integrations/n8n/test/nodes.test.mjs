@@ -20,14 +20,14 @@ const fields = [
 	{ id: 'f5', name: 'Key', type: 'id' },
 ];
 
-test('properties by name or id become cells by id', () => {
+await test('properties by name or id become cells by id', () => {
 	assert.deepEqual(cellsToIds(fields, { name: 'Call', f1: 'Open' }), { title: 'Call', f1: 'Open' });
 	assert.throws(() => cellsToIds(fields, { Missing: 1 }), /Unknown property "Missing"/);
 	assert.throws(() => cellsToIds(fields, { Key: 'X' }), /computed/);
 	assert.deepEqual(cellsToNames(fields, { title: 'Call', f2: 3, gone: 1 }), { Name: 'Call', Estimate: 3, gone: 1 });
 });
 
-test('text values are converted to the property type', () => {
+await test('text values are converted to the property type', () => {
 	assert.deepEqual(cellsToIds(fields, { Estimate: '2,5', Urgent: 'yes', Tags: 'a, b' }, true), {
 		f2: 2.5,
 		f3: true,
@@ -38,7 +38,7 @@ test('text values are converted to the property type', () => {
 	assert.equal(plainSnippet('\u0002Hit\u0003 here'), 'Hit here');
 });
 
-test('webhook signatures are checked like Flowplan signs them', () => {
+await test('webhook signatures are checked like Flowplan signs them', () => {
 	const body = JSON.stringify({ event: 'row.created', data: { rowId: 'x' } });
 	const sig = 'sha256=' + createHmac('sha256', 'secret').update(body).digest('hex');
 	assert.equal(validSignature('secret', body, sig), true);
@@ -48,7 +48,7 @@ test('webhook signatures are checked like Flowplan signs them', () => {
 	assert.equal(validSignature('secret', body, undefined), false);
 });
 
-test('package lists the built nodes and credentials', () => {
+await test('package lists the built nodes and credentials', () => {
 	assert.ok(pkg.keywords.includes('n8n-community-node-package'));
 	assert.equal(new Flowplan().description.name, 'flowplan');
 	assert.equal(new FlowplanTrigger().description.webhooks[0].httpMethod, 'POST');

@@ -1,11 +1,13 @@
 // SCIM 2.0 provisioning (modules/auth/scim.ts) with Okta- and Entra-style payloads
 // and the examples of RFC 7643/7644.
+import { z } from "zod";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Identity } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 const dir = mkdtempSync(join(tmpdir(), "flowplan-scim-"));
 process.env.FLOWPLAN_DATA_DIR = dir;
 process.env.APP_URL = "https://flowplan.example.com";
@@ -15,13 +17,12 @@ const { command } = await import("../modules/api/api");
 const { handleScim, createScimToken, revokeScimToken, claimProvisionedAccount, scimOverview } = await import("../modules/auth/scim");
 const { parseFilter, matches } = await import("../modules/auth/scim-filter");
 
-type Json = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 const admin = id();
 await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", admin, `local:${admin}`, "Admin", "admin@example.com");
 await run("INSERT INTO local_accounts(user_id,email,password_hash,is_admin,email_verified,created_at) VALUES(?,?,?,1,1,?)", admin, "admin@example.com", "x", Date.now());
 const { token } = await createScimToken(admin, "Okta");
 
-async function scim(method: string, path: string, body?: unknown, auth = `Bearer ${token}`) {
+async function scim(method: string, path: string, body?: z.JSONType, auth = `Bearer ${token}`) {
   const [p, q = ""] = path.split("?");
   const result = await handleScim({
     method,
@@ -30,7 +31,27 @@ async function scim(method: string, path: string, body?: unknown, auth = `Bearer
     authorization: auth,
     body: body === undefined ? "" : JSON.stringify(body),
   });
-  return { status: result.status, body: result.body as Json, headers: result.headers || {} };
+  return { status: result.status, body: result.body, headers: result.headers || {} };
+}
+const resource = z.looseObject({ id: z.string() });
+const userResource = resource.extend({
+  emails: z.array(z.object({ value: z.string() })),
+  name: z.looseObject({}),
+  meta: z.object({ resourceType: z.string() }),
+  groups: z.array(z.object({ display: z.string() })),
+});
+const groupResource = resource.extend({ members: z.array(z.object({ value: z.string() })) });
+const listResponse = z.looseObject({ Resources: z.array(resource) });
+const support = z.object({ supported: z.boolean() });
+const provider = z.object({ patch: support, bulk: support });
+const message = z.looseObject({});
+function checkBody<S extends z.ZodObject>(reply: Awaited<ReturnType<typeof scim>>, schema: S): asserts reply is typeof reply & { body: z.input<S> } {
+  schema.parse(reply.body);
+}
+async function scimWith<S extends z.ZodObject>(schema: S, ...args: Parameters<typeof scim>) {
+  const reply = await scim(...args);
+  checkBody(reply, schema);
+  return reply;
 }
 const disabled = async (userId: string) => (await one<{ disabled: number }>("SELECT disabled FROM users WHERE id=?", userId))?.disabled;
 const userIdOf = async (scimId: string) => (await one<{ user_id: string }>("SELECT user_id FROM scim_users WHERE id=?", scimId))!.user_id;
@@ -46,7 +67,7 @@ async function session(userId: string, groups: string[] = []) {
 }
 const sessions = async (userId: string) => Number((await one<{ n: number }>("SELECT COUNT(*) n FROM sessions WHERE user_id=?", userId))?.n);
 
-const okta = (userName: string, extra: Json = {}) => ({
+const okta = (userName: string, extra: Record<string, z.JSONType> = {}) => ({
   schemas: ["urn:ietf:params:scim:schemas:core:2.0:User"],
   userName,
   name: { givenName: "Barbara", familyName: "Jensen" },
@@ -61,18 +82,18 @@ const okta = (userName: string, extra: Json = {}) => ({
 });
 
 test("requests need a SCIM token; discovery describes the server", async () => {
-  const anonymous = await scim("GET", "/Users", undefined, "");
+  const anonymous = await scimWith(message, "GET", "/Users", undefined, "");
   assert.equal(anonymous.status, 401);
   assert.deepEqual(anonymous.body.schemas, ["urn:ietf:params:scim:api:messages:2.0:Error"]);
   assert.equal(anonymous.body.status, "401");
   assert.equal((await scim("GET", "/Users", undefined, "Bearer fp_notascimtokenatallxxxxxxxx")).status, 401);
-  const config = await scim("GET", "/ServiceProviderConfig");
+  const config = await scimWith(provider, "GET", "/ServiceProviderConfig");
   assert.equal(config.status, 200);
   assert.equal(config.body.patch.supported, true);
   assert.equal(config.body.bulk.supported, false);
-  assert.equal((await scim("GET", "/ResourceTypes")).body.totalResults, 2);
-  assert.equal((await scim("GET", "/ResourceTypes/User")).body.endpoint, "/Users");
-  assert.equal((await scim("GET", "/Schemas/urn:ietf:params:scim:schemas:core:2.0:Group")).body.name, "Group");
+  assert.equal((await scimWith(message, "GET", "/ResourceTypes")).body.totalResults, 2);
+  assert.equal((await scimWith(message, "GET", "/ResourceTypes/User")).body.endpoint, "/Users");
+  assert.equal((await scimWith(message, "GET", "/Schemas/urn:ietf:params:scim:schemas:core:2.0:Group")).body.name, "Group");
   assert.equal((await scim("GET", "/Nope")).status, 404);
   assert.equal((await scim("POST", "/Bulk", {})).status, 501);
 });
@@ -87,7 +108,7 @@ test("a revoked token no longer works", async () => {
 });
 
 test("Okta creates a user; it is found by filter and paginated", async () => {
-  const created = await scim("POST", "/Users", okta("bjensen@example.com"));
+  const created = await scimWith(userResource, "POST", "/Users", okta("bjensen@example.com"));
   assert.equal(created.status, 201);
   assert.equal(created.body.userName, "bjensen@example.com");
   assert.equal(created.body.active, true);
@@ -99,30 +120,30 @@ test("Okta creates a user; it is found by filter and paginated", async () => {
   assert.equal(user.subject, "scim:00u-bjensen");
   assert.equal(user.name, "Babs Jensen");
   // Okta looks a user up before creating it.
-  const found = await scim("GET", `/Users?filter=${encodeURIComponent('userName eq "BJENSEN@example.com"')}&startIndex=1&count=100`);
+  const found = await scimWith(listResponse, "GET", `/Users?filter=${encodeURIComponent('userName eq "BJENSEN@example.com"')}&startIndex=1&count=100`);
   assert.equal(found.body.totalResults, 1);
   assert.equal(found.body.Resources[0].id, created.body.id);
   assert.deepEqual(found.body.schemas, ["urn:ietf:params:scim:api:messages:2.0:ListResponse"]);
-  assert.equal((await scim("GET", `/Users?filter=${encodeURIComponent('userName eq "nobody@example.com"')}`)).body.totalResults, 0);
+  assert.equal((await scimWith(message, "GET", `/Users?filter=${encodeURIComponent('userName eq "nobody@example.com"')}`)).body.totalResults, 0);
   await scim("POST", "/Users", okta("second@example.com"));
   await scim("POST", "/Users", okta("third@example.com"));
-  const page = await scim("GET", "/Users?startIndex=2&count=1");
+  const page = await scimWith(listResponse, "GET", "/Users?startIndex=2&count=1");
   assert.equal(page.body.totalResults, 3);
   assert.equal(page.body.itemsPerPage, 1);
   assert.equal(page.body.Resources[0].userName, "second@example.com");
-  assert.equal((await scim("GET", "/Users?count=0")).body.Resources.length, 0);
+  assert.equal((await scimWith(listResponse, "GET", "/Users?count=0")).body.Resources.length, 0);
   // The same userName again: a uniqueness conflict.
-  const duplicate = await scim("POST", "/Users", okta("bjensen@example.com"));
+  const duplicate = await scimWith(message, "POST", "/Users", okta("bjensen@example.com"));
   assert.equal(duplicate.status, 409);
   assert.equal(duplicate.body.scimType, "uniqueness");
-  assert.equal((await scim("GET", `/Users?filter=${encodeURIComponent("userName eq")}`)).body.scimType, "invalidFilter");
+  assert.equal((await scimWith(message, "GET", `/Users?filter=${encodeURIComponent("userName eq")}`)).body.scimType, "invalidFilter");
 });
 
 test("an existing account with an unconfirmed address is not taken over", async () => {
   // Audit F2: provisioning must not land in an account whose address nobody vouched for.
   const squatter = id();
   await run("INSERT INTO users(id,subject,name,email,email_verified) VALUES(?,?,?,?,0)", squatter, `https://idp|${squatter}`, "Dave?", "dave@example.com");
-  const created = await scim("POST", "/Users", okta("dave@example.com", { externalId: "dave" }));
+  const created = await scimWith(resource, "POST", "/Users", okta("dave@example.com", { externalId: "dave" }));
   assert.equal(created.status, 201);
   assert.notEqual(await userIdOf(created.body.id), squatter);
 });
@@ -130,7 +151,7 @@ test("an existing account with an unconfirmed address is not taken over", async 
 test("an existing account with the same address is linked, not duplicated", async () => {
   const existing = id();
   await run("INSERT INTO users(id,subject,name,email,email_verified) VALUES(?,?,?,?,1)", existing, `https://idp|${existing}`, "Mia", "mia@example.com");
-  const created = await scim("POST", "/Users", okta("mia@example.com", { externalId: "mia" }));
+  const created = await scimWith(resource, "POST", "/Users", okta("mia@example.com", { externalId: "mia" }));
   assert.equal(created.status, 201);
   assert.equal(await userIdOf(created.body.id), existing);
   // Its OIDC subject stays.
@@ -138,10 +159,10 @@ test("an existing account with the same address is linked, not duplicated", asyn
 });
 
 test("active=false disables the account and ends its sessions (Okta and Entra style)", async () => {
-  const created = await scim("POST", "/Users", okta("off@example.com"));
+  const created = await scimWith(resource, "POST", "/Users", okta("off@example.com"));
   const userId = await userIdOf(created.body.id);
   await session(userId);
-  const okta1 = await scim("PATCH", `/Users/${created.body.id}`, {
+  const okta1 = await scimWith(resource, "PATCH", `/Users/${created.body.id}`, {
     schemas: ["urn:ietf:params:scim:api:messages:2.0:PatchOp"],
     Operations: [{ op: "replace", value: { active: false } }],
   });
@@ -149,7 +170,7 @@ test("active=false disables the account and ends its sessions (Okta and Entra st
   assert.equal(okta1.body.active, false);
   assert.equal(await disabled(userId), 1);
   assert.equal(await sessions(userId), 0);
-  const on = await scim("PATCH", `/Users/${created.body.id}`, {
+  const on = await scimWith(resource, "PATCH", `/Users/${created.body.id}`, {
     schemas: ["urn:ietf:params:scim:api:messages:2.0:PatchOp"],
     Operations: [{ op: "Replace", path: "active", value: "True" }],
   });
@@ -162,7 +183,7 @@ test("active=false disables the account and ends its sessions (Okta and Entra st
 });
 
 test("Entra ID patches: e-mail by filter, names, extension attributes", async () => {
-  const created = await scim("POST", "/Users", {
+  const created = await scimWith(resource, "POST", "/Users", {
     schemas: ["urn:ietf:params:scim:schemas:core:2.0:User", "urn:ietf:params:scim:schemas:extension:enterprise:2.0:User"],
     externalId: "ryan",
     userName: "ryan@contoso.com",
@@ -173,7 +194,7 @@ test("Entra ID patches: e-mail by filter, names, extension attributes", async ()
     "urn:ietf:params:scim:schemas:extension:enterprise:2.0:User": { department: "Sales" },
   });
   assert.equal(created.status, 201);
-  const patched = await scim("PATCH", `/Users/${created.body.id}`, {
+  const patched = await scimWith(userResource, "PATCH", `/Users/${created.body.id}`, {
     schemas: ["urn:ietf:params:scim:api:messages:2.0:PatchOp"],
     Operations: [
       { op: "Replace", path: 'emails[type eq "work"].value', value: "ryan.smith@contoso.com" },
@@ -188,7 +209,7 @@ test("Entra ID patches: e-mail by filter, names, extension attributes", async ()
   const user = (await one<{ name: string; email: string }>("SELECT name,email FROM users WHERE id=?", await userIdOf(created.body.id)))!;
   assert.deepEqual(user, { name: "Ryan Smyth", email: "ryan.smith@contoso.com" });
   // Errors in SCIM form.
-  const bad = await scim("PATCH", `/Users/${created.body.id}`, { schemas: ["urn:ietf:params:scim:api:messages:2.0:PatchOp"], Operations: [{ op: "remove" }] });
+  const bad = await scimWith(message, "PATCH", `/Users/${created.body.id}`, { schemas: ["urn:ietf:params:scim:api:messages:2.0:PatchOp"], Operations: [{ op: "remove" }] });
   assert.equal(bad.status, 400);
   assert.equal(bad.body.scimType, "noTarget");
   assert.equal((await scim("PATCH", `/Users/${created.body.id}`, { Operations: [{ op: "move", path: "x" }] })).status, 400);
@@ -196,21 +217,21 @@ test("Entra ID patches: e-mail by filter, names, extension attributes", async ()
 });
 
 test("groups follow the SSO mappings; membership changes apply at once", async () => {
-  const owner = { id: admin, name: "Admin", email: "admin@example.com", groups: [], isAdmin: true, disabled: 0, created_at: "" } as unknown as Identity;
+  const owner: Identity = { id: admin, name: "Admin", email: "admin@example.com", groups: [], isAdmin: true, disabled: 0, created_at: "" };
   const wid = await createWorkspace(admin, "Firma");
-  const sales = ((await command(owner, { action: "group.create", workspaceId: wid, name: "Sales" })) as { id: string }).id;
+  const sales = createdResult(await command(owner, { action: "group.create", workspaceId: wid, name: "Sales" })).id;
   await command(owner, { action: "sso.mapping.add", workspaceId: wid, ssoGroup: "Flowplan Sales", role: "editor", groupId: sales });
-  const a = (await scim("POST", "/Users", okta("anna@example.com"))).body;
-  const b = (await scim("POST", "/Users", okta("ben@example.com"))).body;
+  const a = (await scimWith(resource, "POST", "/Users", okta("anna@example.com"))).body;
+  const b = (await scimWith(resource, "POST", "/Users", okta("ben@example.com"))).body;
   const role = async (scimId: string) => (await one<{ role: string }>("SELECT role FROM members WHERE workspace_id=? AND user_id=?", wid, await userIdOf(scimId)))?.role ?? null;
   const inSales = async (scimId: string) => !!(await one("SELECT 1 FROM group_members WHERE group_id=? AND user_id=?", sales, await userIdOf(scimId)));
-  const group = await scim("POST", "/Groups", { schemas: ["urn:ietf:params:scim:schemas:core:2.0:Group"], displayName: "Flowplan Sales", members: [{ value: a.id }] });
+  const group = await scimWith(groupResource, "POST", "/Groups", { schemas: ["urn:ietf:params:scim:schemas:core:2.0:Group"], displayName: "Flowplan Sales", members: [{ value: a.id }] });
   assert.equal(group.status, 201);
   assert.equal(group.body.members.length, 1);
   assert.equal(await role(a.id), "editor");
   assert.ok(await inSales(a.id));
   assert.equal(await role(b.id), null);
-  assert.equal((await scim("GET", `/Users/${a.id}`)).body.groups[0].display, "Flowplan Sales");
+  assert.equal((await scimWith(userResource, "GET", `/Users/${a.id}`)).body.groups[0].display, "Flowplan Sales");
   // Okta adds a member.
   await scim("PATCH", `/Groups/${group.body.id}`, {
     schemas: ["urn:ietf:params:scim:api:messages:2.0:PatchOp"],
@@ -232,7 +253,7 @@ test("groups follow the SSO mappings; membership changes apply at once", async (
   // Filter and excluded members as Entra asks.
   await scim("PUT", `/Groups/${group.body.id}`, { displayName: "Flowplan Sales", members: [{ value: a.id }, { value: b.id }] });
   assert.equal(await role(a.id), "editor");
-  const listed = await scim("GET", `/Groups?filter=${encodeURIComponent('displayName eq "flowplan sales"')}&excludedAttributes=members`);
+  const listed = await scimWith(listResponse, "GET", `/Groups?filter=${encodeURIComponent('displayName eq "flowplan sales"')}&excludedAttributes=members`);
   assert.equal(listed.body.totalResults, 1);
   assert.equal(listed.body.Resources[0].members, undefined);
   // A rename no mapping matches removes what the mapping gave.
@@ -248,7 +269,7 @@ test("groups follow the SSO mappings; membership changes apply at once", async (
   assert.equal(await role(b.id), "editor");
   // OIDC groups of a live session stay next to the SCIM groups.
   await command(owner, { action: "sso.mapping.add", workspaceId: wid, ssoGroup: "oidc-viewers", role: "viewer" });
-  const c = (await scim("POST", "/Users", okta("carla@example.com"))).body;
+  const c = (await scimWith(resource, "POST", "/Users", okta("carla@example.com"))).body;
   await session(await userIdOf(c.id), ["oidc-viewers"]);
   await command(owner, { action: "sso.mapping.delete", workspaceId: wid, id: "none" });
   assert.equal(await role(c.id), "viewer");
@@ -260,7 +281,7 @@ test("groups follow the SSO mappings; membership changes apply at once", async (
 });
 
 test("DELETE deactivates and unlinks, never deletes", async () => {
-  const created = await scim("POST", "/Users", okta("gone@example.com"));
+  const created = await scimWith(resource, "POST", "/Users", okta("gone@example.com"));
   const userId = await userIdOf(created.body.id);
   await session(userId);
   assert.equal((await scim("DELETE", `/Users/${created.body.id}`)).status, 204);
@@ -269,13 +290,13 @@ test("DELETE deactivates and unlinks, never deletes", async () => {
   assert.equal(await sessions(userId), 0);
   assert.ok(await one("SELECT 1 FROM users WHERE id=?", userId));
   // Provisioned again: the same account comes back.
-  const again = await scim("POST", "/Users", okta("gone@example.com"));
+  const again = await scimWith(resource, "POST", "/Users", okta("gone@example.com"));
   assert.equal(await userIdOf(again.body.id), userId);
   assert.equal(await disabled(userId), 0);
 });
 
 test("the last administrator with a password is never deactivated", async () => {
-  const linked = await scim("POST", "/Users", okta("admin@example.com"));
+  const linked = await scimWith(resource, "POST", "/Users", okta("admin@example.com"));
   assert.equal(await userIdOf(linked.body.id), admin);
   const off = await scim("PATCH", `/Users/${linked.body.id}`, { Operations: [{ op: "replace", path: "active", value: false }] });
   assert.equal(off.status, 409);
@@ -286,13 +307,13 @@ test("the last administrator with a password is never deactivated", async () => 
 });
 
 test("the first OIDC sign-in claims a provisioned account", async () => {
-  const created = await scim("POST", "/Users", okta("oidc@example.com", { externalId: "sub-123" }));
+  const created = await scimWith(resource, "POST", "/Users", okta("oidc@example.com", { externalId: "sub-123" }));
   const userId = await userIdOf(created.body.id);
   await claimProvisionedAccount("https://idp|other", "other", "oidc@example.com", false);
   assert.equal((await one<{ subject: string }>("SELECT subject FROM users WHERE id=?", userId))!.subject, "scim:sub-123");
   await claimProvisionedAccount("https://idp|sub-123", "sub-123", "", false);
   assert.equal((await one<{ subject: string }>("SELECT subject FROM users WHERE id=?", userId))!.subject, "https://idp|sub-123");
-  const byMail = await scim("POST", "/Users", okta("verified@example.com", { externalId: "x-1" }));
+  const byMail = await scimWith(resource, "POST", "/Users", okta("verified@example.com", { externalId: "x-1" }));
   await claimProvisionedAccount("https://idp|y-2", "y-2", "Verified@example.com", true);
   assert.equal((await one<{ subject: string }>("SELECT subject FROM users WHERE id=?", await userIdOf(byMail.body.id)))!.subject, "https://idp|y-2");
 });
@@ -352,7 +373,7 @@ test("a new address from SCIM is not confirmed by the old address's confirmation
   // users-email/changed-without-resetting-email-verified
   const mallory = id();
   await run("INSERT INTO users(id,subject,name,email,email_verified) VALUES(?,?,?,?,1)", mallory, `https://idp|${mallory}`, "Mallory", "mallory@example.com");
-  const created = await scim("POST", "/Users", okta("mallory@example.com", { externalId: "mallory" }));
+  const created = await scimWith(resource, "POST", "/Users", okta("mallory@example.com", { externalId: "mallory" }));
   assert.equal(await userIdOf(created.body.id), mallory);
   const verified = async () => (await one<{ email: string; email_verified: number }>("SELECT email,email_verified FROM users WHERE id=?", mallory))!;
   // The same address again (case aside): the confirmation stays.

@@ -8,18 +8,17 @@ import { DOMParser as PMDOMParser } from "@tiptap/pm/model";
 import { Window } from "happy-dom";
 
 const win = new Window();
-const g = globalThis as Record<string, unknown>;
-for (const key of ["window", "document", "navigator", "Node", "HTMLElement", "Element", "getComputedStyle", "DOMParser"]) {
-  if (!(key in g)) g[key] = key === "window" ? win : (win as unknown as Record<string, unknown>)[key];
+for (const key of ["window", "document", "navigator", "Node", "HTMLElement", "Element", "getComputedStyle", "DOMParser"] as const) {
+  if (!(key in globalThis)) Object.assign(globalThis, { [key]: key === "window" ? win : win[key] });
 }
 const { documentExtensions } = await import("../modules/document-model/document-schema");
 const { alignmentAt, blockStyleAt, blockStyleShort, blockStyleShortcut, listKindAt, ALIGNMENTS, ALIGN_SHORTCUTS, BLOCK_STYLES, LIST_KINDS, LIST_SHORTCUTS } = await import("../modules/documents/toolbar-format");
 const schema = getSchema(documentExtensions);
 
 function state(html: string, text: string) {
-  const el = win.document.createElement("div");
+  const el = document.createElement("div");
   el.innerHTML = html;
-  const doc = PMDOMParser.fromSchema(schema).parse(el as unknown as HTMLElement);
+  const doc = PMDOMParser.fromSchema(schema).parse(el);
   let at = -1;
   doc.descendants((node, pos) => {
     if (at < 0 && node.isText && node.text?.includes(text)) at = pos + 1;

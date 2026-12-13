@@ -3,7 +3,8 @@
 // PDF page with the ink on top, drawn once it comes near the visible area
 // (a grid of 1000 sheets draws only what is seen), a ribbon when the sheet
 // is bookmarked and its title under it.
-import { memo, useEffect, useRef, useState } from "react";
+import { memo, useRef } from "react";
+import { useNearOnce } from "@/modules/ui/ui/observer-effects";
 import { BookmarkSimple } from "@phosphor-icons/react";
 import { InkLayer } from "./ink/ink-layer";
 import { PaperSvg, PdfBackground } from "./paper";
@@ -17,15 +18,7 @@ import type { NotebookSheet } from "@/modules/notebooks/notebook";
 // Whether the element is (nearly) in view; once seen it stays drawn.
 export function useSeen<T extends Element>(margin = "600px 0px") {
   const ref = useRef<T>(null);
-  const [seen, setSeen] = useState(false);
-  useEffect(() => {
-    const el = ref.current;
-    if (!el || seen) return;
-    if (typeof IntersectionObserver === "undefined") return setSeen(true);
-    const io = new IntersectionObserver(([entry]) => entry.isIntersecting && setSeen(true), { rootMargin: margin });
-    io.observe(el);
-    return () => io.disconnect();
-  }, [seen, margin]);
+  const seen = useNearOnce(ref, { rootMargin: margin, fallback: "show", entries: "first" });
   return [ref, seen] as const;
 }
 
@@ -68,7 +61,7 @@ export const SheetPicture = memo(function SheetPicture({
 // The ribbon of a bookmarked sheet (top right of its picture).
 export function BookmarkRibbon({ label }: { label: string }) {
   return (
-    <span className="notebook-ribbon absolute flex items-start justify-center w-fixed-20 h-fixed-26 pt-fixed-3 text-[#fff] [background:#e8590c] [clip-path:polygon(0_0,_100%_0,_100%_100%,_50%_78%,_0_100%)] pointer-events-none" title={label} aria-label={label} role="img">
+    <span className="notebook-ribbon absolute flex items-start justify-center w-fixed-20 h-fixed-26 pt-fixed-3 text-white [background:theme(--color-notebook-ribbon)] [clip-path:polygon(0_0,_100%_0,_100%_100%,_50%_78%,_0_100%)] pointer-events-none" title={label} aria-label={label} role="img">
       <BookmarkSimple size={16} weight="fill" />
     </span>
   );

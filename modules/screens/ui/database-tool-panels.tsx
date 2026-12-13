@@ -1,4 +1,6 @@
 "use client";
+import type { ComponentProps } from "react";
+import type { DatabaseSettings } from "@/modules/shared/database-settings-schema";
 // The dialogs of a database's "…" menu (modules/screens/ui/database-tools.tsx):
 // automations, status rules, the time report and the Git connection. They
 // load with the first one opened, not with every database.
@@ -11,7 +13,11 @@ import { DatabaseWorkflow } from "@/modules/databases/ui/database-workflow";
 import type { Database, Page, User } from "@/modules/shared/types";
 import type { ToolPanel } from "@/modules/screens/ui/tool-panel";
 
-export default function DatabaseToolPanels({
+type SettingsPatch = { [Key in keyof DatabaseSettings]?: DatabaseSettings[Key] | null };
+export type ToolAction = Parameters<ComponentProps<typeof GitSettings>["act"]>[0]
+  | { action: "database.settings"; settings: SettingsPatch };
+
+export default function DatabaseToolPanels<Result>({
   panel,
   setPanel,
   page,
@@ -28,13 +34,13 @@ export default function DatabaseToolPanels({
   database: Database;
   members: Pick<User, "id" | "name">[];
   editable: boolean;
-  act: (b: Record<string, unknown>) => Promise<unknown>;
+  act: (b: ToolAction) => Promise<Result>;
   templates?: { id: string; name: string; is_default?: number }[];
   databases?: { id: string; title: string }[];
 }) {
   const t = useT();
   const settings = database.settings || {};
-  const save = async (patch: Record<string, unknown>) => !!(await act({ action: "database.settings", settings: patch }));
+  const save = async (patch: SettingsPatch) => !!(await act({ action: "database.settings", settings: patch }));
   return (
     <>
       <Modal open={panel === "automations"} onClose={() => setPanel(null)} title={t(`Automationen · ${page.title}`, `Automations · ${page.title}`)} wide sheet>

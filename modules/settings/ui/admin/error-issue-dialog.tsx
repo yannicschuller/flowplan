@@ -6,8 +6,9 @@
 // new issue in a new tab. The address is built here in the browser; the
 // server never talks to GitHub. "Als gemeldet markieren" stores the fact
 // (and the issue's address, if pasted) for the weekly digest.
+import { useAdminAction } from "./parts";
 import { detailSubhead } from "./monitoring-subhead";
-import { useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { ArrowSquareOut, Copy } from "@phosphor-icons/react";
 import { githubIssue, publicReportText, type PublicErrorReport } from "@/modules/platform/error-report";
 import { issuePreviewStack } from "./monitoring-disclosure";
@@ -18,6 +19,25 @@ export function ErrorIssueDialog({ report, onClose }: { report: PublicErrorRepor
   const t = useT();
   const issue = githubIssue(report);
   const [copied, setCopied] = useState(false);
+  const [copyFailed, setCopyFailed] = useState(false);
+  const [copying, setCopying] = useState(false);
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const copyButton = useCallback(() => () => clearTimeout(timer.current), []);
+  const copy = async () => {
+    clearTimeout(timer.current);
+    setCopied(false);
+    setCopyFailed(false);
+    setCopying(true);
+    try {
+      await navigator.clipboard.writeText(publicReportText(report));
+      setCopied(true);
+      timer.current = setTimeout(() => setCopied(false), 2000);
+    } catch {
+      setCopyFailed(true);
+    } finally {
+      setCopying(false);
+    }
+  };
   const fields: [string, string][] = [
     [t("Was ist passiert?", "What happened?"), issue.fields.what],
     [t("Schritte zum Nachstellen", "Steps to reproduce"), issue.fields.steps],
@@ -35,31 +55,20 @@ export function ErrorIssueDialog({ report, onClose }: { report: PublicErrorRepor
           )}
         </p>
         <h3 className={detailSubhead}>{t("Titel", "Title")}</h3>
-        <pre className={issuePreviewStack} tabIndex={0}>
+        <pre className={issuePreviewStack} role="region" aria-label={t("Titel", "Title")} tabIndex={0}>
           {issue.title}
         </pre>
         {fields.map(([label, text]) => (
           <section key={label} aria-label={label}>
             <h3 className={detailSubhead}>{label}</h3>
-            <pre className={issuePreviewStack} tabIndex={0}>
+            <pre className={issuePreviewStack} role="region" aria-label={label} tabIndex={0}>
               {text}
             </pre>
           </section>
         ))}
+        {copyFailed && <p role="alert">{t("Kopieren fehlgeschlagen.", "Copying failed.")}</p>}
         <div className="modal-actions">
-          <button
-            type="button"
-            className="button"
-            onClick={() =>
-              void navigator.clipboard
-                .writeText(publicReportText(report))
-                .then(() => {
-                  setCopied(true);
-                  setTimeout(() => setCopied(false), 2000);
-                })
-                .catch(() => {})
-            }
-          >
+          <button type="button" className="button" ref={copyButton} disabled={copying} onClick={copy}>
             <Copy size={15} aria-hidden /> {copied ? t("Kopiert", "Copied") : t("Bericht kopieren", "Copy report")}
           </button>
           <a className="button primary" href={issue.url} target="_blank" rel="noopener noreferrer">
@@ -75,24 +84,19 @@ export function ErrorIssueDialog({ report, onClose }: { report: PublicErrorRepor
 export function MarkReportedDialog({ onClose, onSave }: { onClose: () => void; onSave: (issueUrl: string) => Promise<void> }) {
   const t = useT();
   const [url, setUrl] = useState("");
-  const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState("");
+  const [busy, run] = useAdminAction(setFailed);
   return (
     <Modal sheet open onClose={() => !busy && onClose()} title={t("Als gemeldet markieren", "Mark as reported")}>
       <form
         className="ws-form display-grid gap-fixed-14"
-        onSubmit={async (e) => {
+        onSubmit={(e) => {
           e.preventDefault();
-          setBusy(true);
-          setFailed("");
-          try {
+          return run(async () => {
+            setFailed("");
             await onSave(url.trim());
             onClose();
-          } catch (error) {
-            setFailed((error as Error).message);
-          } finally {
-            setBusy(false);
-          }
+          });
         }}
       >
         <p className="muted">

@@ -15,7 +15,7 @@ export const textMenuPrefSchema = z.enum(TEXT_MENU_PREFS);
 
 // What a stored value means: anything unknown is the default.
 export function textMenuPrefOf(value: unknown): TextMenuPref {
-  return (TEXT_MENU_PREFS as readonly unknown[]).includes(value) ? (value as TextMenuPref) : DEFAULT_TEXT_MENU_PREF;
+  return TEXT_MENU_PREFS.find((entry) => entry === value) ?? DEFAULT_TEXT_MENU_PREF;
 }
 
 // The input a selection was made with.

@@ -12,6 +12,7 @@
 // stored documents are converted when opened (modules/document-model/page-chip-upgrade.ts,
 // chipsFromLinks), and a link mark that is left (formatting inside the
 // link) works as it always did.
+import { z } from "zod";
 import { type Mark, type Node as PMNode, type NodeType } from "@tiptap/pm/model";
 import { Transform } from "@tiptap/pm/transform";
 import { parsePageLocation } from "@/modules/ui/page-location";
@@ -23,9 +24,11 @@ export const MAX_CHIP_TITLE = 500;
 // Whether a link address is one of Flowplan's page links – relative
 // ("/#page=…", "#page=…") or absolute ("https://host/#page=…") – with a
 // valid page location (page, record, block, comment, element).
-export function isPageChipHref(href: unknown): href is string {
-  if (typeof href !== "string" || href.length > 2000) return false;
-  const value = href.trim();
+const chipHref = z.string().max(2000);
+export function isPageChipHref(href: Parameters<typeof chipHref.safeParse>[0]): href is string {
+  const parsed = chipHref.safeParse(href);
+  if (!parsed.success) return false;
+  const value = parsed.data.trim();
   const at = value.indexOf("#page=");
   if (at < 0) return false;
   const before = value.slice(0, at);
@@ -132,12 +135,12 @@ const sameMarks = (a: readonly Mark[], b: readonly Mark[]) => a.length === b.len
 // data-display="card" on the <a>; everything that reads links (exports,
 // backlinks, search) reads it as before.
 export type ChipDisplay = "chip" | "card";
-export const chipDisplay = (value: unknown): ChipDisplay => (value === "card" ? "card" : "chip");
+export const chipDisplay = (value: string | null | undefined): ChipDisplay => (value === "card" ? "card" : "chip");
 
 // The JSON content of a chip, for insertContent and the like.
 export const pageChipContent = (href: string, title: string, display: ChipDisplay = "chip") => ({
   type: PAGE_CHIP,
-  attrs: { href, title: chipTitle(title) || title, ...(display === "card" ? { display } : {}) },
+  attrs: { href, title: chipTitle(title) || title, ...(display === "card" && { display }) },
 });
 
 // The page links in the ranges, with their place.

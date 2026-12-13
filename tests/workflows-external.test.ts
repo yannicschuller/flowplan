@@ -7,13 +7,19 @@
 // spoofing), e-mail (per day, outside addresses), chat (released webhooks
 // only), the journal-day trigger, and secrets in exports and copies. The
 // same on SQLite and PostgreSQL.
+import { z } from "zod";
+import { tokenResult } from "./helpers/token-result";
+import { mcpResult, toolResult, toolList, type McpArguments } from "./helpers/mcp-response";
+import type { NodeRun } from "../modules/workflows/nodes/types";
 import { test, after, mock } from "node:test";
+import { onErrorSchema } from "../modules/workflows/node-schema";
 import assert from "node:assert/strict";
 import { createServer, type IncomingMessage } from "node:http";
-import type { AddressInfo } from "node:net";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { createdResult } from "./helpers/created-result";
+import { tcpAddress } from "./helpers/tcp-address";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-wf-ext-"));
 process.env.SMTP_HOST = "smtp.test.invalid";
@@ -30,14 +36,14 @@ const S = await import("./helpers/workflow-setup");
 const { act, get, owner, editor, viewer, node, edge, chain, workflow, runsOf, stepsOf, outputOf, manual, makeDatabase, wid, space } = S;
 
 const admin = { ...owner, isAdmin: true };
-const dbId = await makeDatabase("Tickets");
+await makeDatabase("Tickets");
 const lastRun = async (pageId: string) => (await runsOf(pageId)).at(-1)!;
 const TOKEN = "tok_SECRET_9f8e7d6c5b4a";
 
 /* ---------- Two local servers (different hosts: 127.0.0.1 and localhost) ---------- */
 
 type Seen = { method: string; url: string; headers: IncomingMessage["headers"]; body: string };
-function server(handler: (req: IncomingMessage, body: string, seen: Seen[]) => { status?: number; headers?: Record<string, string>; body?: string }) {
+function server(handler: (req: IncomingMessage, body: string, seen: Seen[]) => { status?: number; headers?: Record<string, string | undefined>; body?: string }) {
   const seen: Seen[] = [];
   const s = createServer((req, res) => {
     let body = "";
@@ -51,14 +57,14 @@ function server(handler: (req: IncomingMessage, body: string, seen: Seen[]) => {
   });
   return new Promise<{ base: string; port: number; seen: Seen[]; close: () => void }>((resolve) =>
     s.listen(0, "127.0.0.1", () => {
-      const port = (s.address() as AddressInfo).port;
+      const port = tcpAddress(s.address()).port;
       resolve({ base: `http://127.0.0.1:${port}`, port, seen, close: () => s.close() });
     }),
   );
 }
 const other = await server(() => ({}));
 let flaky = 0;
-const api = await server((req): { status?: number; headers?: Record<string, string>; body?: string } => {
+const api = await server((req) => {
   if (req.url?.startsWith("/redirect")) return { status: 302, headers: { location: `http://localhost:${other.port}/landed` }, body: "" };
   if (req.url?.startsWith("/r307")) return { status: 307, headers: { location: `http://localhost:${other.port}/landed307` }, body: "" };
   if (req.url?.startsWith("/same307")) return { status: 307, headers: { location: "/kept" }, body: "" };
@@ -73,9 +79,10 @@ after(() => {
 });
 
 async function credential(host: string, kind = "bearer", secret: Record<string, string> = { token: TOKEN }) {
-  return async (pageId: string) => (await act({ action: "workflow.credential.set", pageId, name: "API", kind, host, secret })).id as string;
+  return async (pageId: string) => createdResult(await act({ action: "workflow.credential.set", pageId, name: "API", kind, host, secret })).id;
 }
-async function httpWorkflow(title: string, config: Record<string, unknown>, onError?: { retry: number; then: string }) {
+const errorAction = onErrorSchema.keyof().enum.then;
+async function httpWorkflow(title: string, config: Record<string, z.JSONType>, onError?: { retry: number; then: string }) {
   const t = node("trigger.manual", { inputs: [{ name: "id", type: "text", required: false }, { name: "n", type: "text", required: false }] }, "Start");
   const h = node("http.request", { method: "GET", ...config }, "Anfrage", onError ? { onError } : {});
   const { pageId } = await workflow(title, chain(t, h), owner, false);
@@ -142,7 +149,7 @@ test("http: a credential goes to its host only, never into run data; redirects e
 });
 
 test("http: JSON bodies typed, headers without CR/LF, retries keep the Idempotency-Key, 4xx is external, dry runs send nothing", async () => {
-  const { pageId, t, h } = await httpWorkflow("HTTP 2", { url: `${api.base}/flaky` }, { retry: 2, then: "fail" });
+  const { pageId, t, h } = await httpWorkflow("HTTP 2", { url: `${api.base}/flaky` }, { retry: 2, [errorAction]: "fail" });
   await act({
     action: "workflow.draft",
     pageId,
@@ -173,7 +180,7 @@ test("http: JSON bodies typed, headers without CR/LF, retries keep the Idempoten
   assert.equal(second.headers["x-note"], 'ahe said "hi"X-Evil: 1');
   assert.equal(second.headers["x-evil"], undefined);
   // 404: external, no retry.
-  await act({ action: "workflow.draft", pageId, graph: chain(t, { ...h, onError: { retry: 3, then: "fail" }, config: { method: "GET", url: `${api.base}/missing` } }) });
+  await act({ action: "workflow.draft", pageId, graph: chain(t, { ...h, onError: { retry: 3, [errorAction]: "fail" }, config: { method: "GET", url: `${api.base}/missing` } }) });
   await activate(pageId);
   await manual(pageId);
   await drainWorkflows();
@@ -200,11 +207,14 @@ test("http: JSON bodies typed, headers without CR/LF, retries keep the Idempoten
 test("MCP: test_workflow is an offline dry run – no GET “also in dry runs”, no e-mail, no real test run", async () => {
   const { identityFromApiToken } = await import("../modules/auth/api-tokens");
   const { handleMcpMessage } = await import("../modules/mcp/mcp");
-  const { token } = (await act({ action: "token.create", name: "MCP", scope: "write" })) as { token: string };
+  const { token } = tokenResult(await act({ action: "token.create", name: "MCP", scope: "write" }));
   const client = (await identityFromApiToken(`Bearer ${token}`))!;
   let n = 0;
-  const call = async (name: string, args: Record<string, unknown>) =>
-    (await handleMcpMessage(client, { jsonrpc: "2.0", id: ++n, method: "tools/call", params: { name, arguments: args } })) as unknown as { result: { content: { text: string }[]; isError?: boolean } };
+  const call = async (name: string, args: McpArguments) => {
+    const id = ++n;
+    const reply = await handleMcpMessage(client, { jsonrpc: "2.0", id, method: "tools/call", params: { name, arguments: args } });
+    return mcpResult(reply, id, toolResult);
+  };
   const { pageId, t, h } = await httpWorkflow("MCP dry", { url: `${api.base}/exfil?d={{$trigger.inputs.id}}`, runInDry: true });
   const mail = node("notify.email", { to: ["someone@outside.example"], subject: "S", message: "M" }, "Mail");
   await act({ action: "workflow.draft", pageId, graph: chain(t, h, mail) });
@@ -217,10 +227,10 @@ test("MCP: test_workflow is an offline dry run – no GET “also in dry runs”
   assert.ok((await outputOf(local.runId, h.id)).status);
   // … over MCP never; a real test run is refused.
   const refused = await call("test_workflow", { pageId, mode: "test" });
-  assert.equal(refused.result.isError, true);
+  assert.equal(refused.isError, true);
   const tested = await call("test_workflow", { pageId });
-  assert.equal(tested.result.isError, undefined, tested.result.content[0].text);
-  const runId = JSON.parse(tested.result.content[0].text).runId as string;
+  assert.equal(tested.isError, undefined, tested.content[0].text);
+  const runId = z.string().parse(JSON.parse(tested.content[0].text).runId);
   await drainWorkflows();
   assert.equal((await one<{ mode: string; status: string }>("SELECT mode,status FROM workflow_runs WHERE id=?", runId))!.mode, "dry");
   assert.equal(api.seen.length, calls + 1, "nothing sent over MCP");
@@ -230,12 +240,12 @@ test("MCP: test_workflow is an offline dry run – no GET “also in dry runs”
   // The command itself: offline only as a dry run.
   await assert.rejects(act({ action: "workflow.test", pageId, mode: "test", offline: true }), /Probelauf/);
   // The hints: testing and starting reach beyond Flowplan.
-  const listed = (await handleMcpMessage(client, { jsonrpc: "2.0", id: ++n, method: "tools/list" })) as unknown as { result: { tools: { name: string; annotations: { openWorldHint: boolean; readOnlyHint: boolean } }[] } };
-  const hint = (name: string) => listed.result.tools.find((x) => x.name === name)!.annotations;
+  const listed = mcpResult(await handleMcpMessage(client, { jsonrpc: "2.0", id: ++n, method: "tools/list" }), n, toolList);
+  const hint = (name: string) => listed.tools.find((x) => x.name === name)!.annotations;
   assert.equal(hint("test_workflow").openWorldHint, true);
   assert.equal(hint("run_workflow").openWorldHint, true);
   assert.equal(hint("read_page").openWorldHint, false);
-  assert.doesNotMatch(JSON.stringify(listed.result.tools.find((x) => x.name === "save_workflow_draft")), /never runs/);
+  assert.doesNotMatch(JSON.stringify(listed.tools.find((x) => x.name === "save_workflow_draft")), /never runs/);
 });
 
 test("http: a server trickling an endless answer cannot hold the step past its time limit", async () => {
@@ -246,8 +256,8 @@ test("http: a server trickling an endless answer cannot hold the step past its t
   });
   await new Promise<void>((resolve) => trickle.listen(0, "127.0.0.1", () => resolve()));
   try {
-    const port = (trickle.address() as AddressInfo).port;
-    const { pageId } = await httpWorkflow("Trickle", { url: `http://127.0.0.1:${port}/`, timeoutSeconds: 1 }, { retry: 0, then: "fail" });
+    const port = tcpAddress(trickle.address()).port;
+    const { pageId } = await httpWorkflow("Trickle", { url: `http://127.0.0.1:${port}/`, timeoutSeconds: 1 }, { retry: 0, [errorAction]: "fail" });
     await activate(pageId);
     const started = Date.now();
     await manual(pageId);
@@ -311,7 +321,7 @@ test("SSRF: internal addresses are refused on every path (literal, mapped, decim
       "https://[2002:7f00:1::]/",
       `http://127.0.0.1:${api.port}/`,
     ];
-    const nodes = targets.map((url, i) => node("http.request", { method: "GET", url, timeoutSeconds: 3 }, `Ziel ${i}`, { onError: { retry: 0, then: "continue" } }));
+    const nodes = targets.map((url, i) => node("http.request", { method: "GET", url, timeoutSeconds: 3 }, `Ziel ${i}`, { onError: { retry: 0, [errorAction]: "continue" } }));
     const graph = { nodes: [t, ...nodes], edges: nodes.map((n) => edge(t, n)) };
     const { pageId } = await workflow("SSRF", graph, owner, false);
     const before = api.seen.length;
@@ -343,7 +353,8 @@ async function hookWorkflow(mode: "signed" | "token") {
   const t = node("trigger.webhook", { mode, fields: [] }, "Webhook");
   const set = node("logic.set", { values: [{ name: "who", value: `{{${t.id}.body.name}}`, type: "text" }] }, "Lesen");
   const { pageId } = await workflow(`Hook ${mode}`, chain(t, set), owner, false);
-  const hook = (await act({ action: "workflow.hook", pageId, nodeId: t.id })).hook as { url: string; secret: string };
+  const hook = (await act({ action: "workflow.hook", pageId, nodeId: t.id })).hook;
+  assert.ok(z.object({ url: z.string(), secret: z.string() }).safeParse(hook).success);
   await activate(pageId);
   return { pageId, t, set, token: hook.url.split("/").pop()!, secret: hook.secret, url: hook.url };
 }
@@ -412,11 +423,11 @@ test("webhook, token only: chosen deliberately (warning), no signature, at most 
     try {
       statuses.push((await post(token, JSON.stringify({ name: `n${i}` }))).status);
     } catch (e) {
-      statuses.push((e as { status: number }).status);
+      assert.ok(e instanceof Error && "status" in e);
+      statuses.push(e.status);
     }
   assert.deepEqual(statuses, [...Array(9).fill(202), 429]);
   await assert.rejects(post("A".repeat(43), "{}"), /nicht gefunden/);
-  void id;
 });
 
 /* ---------- Inbound e-mail ---------- */
@@ -446,7 +457,7 @@ async function mailWorkflow(senders: "verified" | "not_failed" | "any", signing:
   const t = node("trigger.mail.received", { address: "", senders }, "Mail");
   const set = node("logic.set", { values: [{ name: "s", value: `{{${t.id}.mail.subject}}`, type: "text" }, { name: "a", value: `{{${t.id}.authenticated}}`, type: "text" }] }, "Betreff");
   const { pageId } = await workflow(`Mail ${senders}`, chain(t, set), owner, false);
-  const address = (await act({ action: "inbound.save", workspaceId: wid, pageId, senders: ["victim.example", "ok.example"], ...(signing ? { secret: "sign-key-123456" } : {}) })).id as string;
+  const address = createdResult(await act({ action: "inbound.save", workspaceId: wid, pageId, senders: ["victim.example", "ok.example"], ...(signing && { secret: "sign-key-123456" }) })).id;
   t.config.address = address;
   await act({ action: "workflow.draft", pageId, graph: chain(t, set) });
   await activate(pageId);
@@ -581,7 +592,8 @@ test("update to 0.10.0: an instance whose active workflows mail addresses from p
   await rerun();
   const answer = await adminWorkflows(admin);
   assert.equal(answer.limits.externalMailDynamic, true);
-  assert.equal((answer.stored as Record<string, unknown>).externalMailDynamic, true);
+  assert.ok("externalMailDynamic" in answer.stored);
+  assert.equal(answer.stored.externalMailDynamic, true);
   assert.ok(answer.mailMigration!.workflows.some((w) => w.pageId === pageId));
   // The administrator decides: the note goes, the decision stays.
   await act({ action: "admin.workflowLimits", limits: { externalMailDynamic: false } }, admin);
@@ -643,7 +655,17 @@ test("http: redirects – 307/308 keep the body only on the node's own origin; i
 
 test("http: only hosts written in the version's HTTP nodes – a value filled in later adds none", async () => {
   const { pinnedHosts } = await import("../modules/workflows/nodes/http");
-  const graph = { nodes: [{ type: "http.request", config: { url: "https://API.example.com:443/a/{{x}}" } }, { type: "http.request", config: { url: "https://{{host}}/b" } }, { type: "notify.email", config: {} }] } as never;
+  const fixtureNode = (id: string, type: string, config: NodeRun["config"]) => ({
+    id, type, config, typeVersion: 1, label: type, note: "", position: { x: 0, y: 0 }, disabled: false,
+  });
+  const graph: NodeRun["graph"] = {
+    format: "flowplan.workflow", version: 1, settings: { timeZone: "UTC", triggerOnOwnChanges: false, limits: {} }, edges: [],
+    nodes: [
+      fixtureNode("n_fixed01", "http.request", { url: "https://API.example.com:443/a/{{x}}" }),
+      fixtureNode("n_input01", "http.request", { url: "https://{{host}}/b" }),
+      fixtureNode("n_email01", "notify.email", {}),
+    ],
+  };
   assert.deepEqual([...pinnedHosts(graph)], ["api.example.com"]);
   // A placeholder right after the host is no fixed host: the check refuses it before it runs.
   const t = node("trigger.manual", { inputs: [{ name: "id", type: "text", required: false }] }, "Start");
@@ -652,8 +674,15 @@ test("http: only hosts written in the version's HTTP nodes – a value filled in
   assert.ok(issues.some((i) => i.code === "http_host" && i.level === "error"));
   // At run time the host must be one of the version's: a graph that names another is refused.
   const { httpRequest } = await import("../modules/workflows/nodes/http");
-  const ctx = { config: { method: "GET", url: "https://api.example.com/x", query: [], headers: [], bodyKind: "none", body: "", credential: "", timeoutSeconds: 5, failOnStatus: true, runInDry: false }, scope: { values: {} }, graph: { nodes: [{ type: "http.request", config: { url: "https://other.example/x" } }] }, run: { id: "r", pageId: "p", workspaceId: wid, mode: "live", depth: 0 }, node: { id: "n" }, iteration: "" };
-  await assert.rejects(httpRequest(ctx as never), /steht in keinem HTTP-Knoten/);
+  const config = { method: "GET", url: "https://api.example.com/x", query: [], headers: [], bodyKind: "none", body: "", credential: "", timeoutSeconds: 5, failOnStatus: true, runInDry: false };
+  const ctx: NodeRun = {
+    config, scope: { values: {}, timeZone: "UTC", locale: "de" },
+    graph: { ...graph, nodes: [fixtureNode("n_other01", "http.request", { url: "https://other.example/x" })] },
+    run: { id: "r", pageId: "p", workspaceId: wid, mode: "live", depth: 0, triggerNodeId: t.id },
+    node: fixtureNode("n", "http.request", config), iteration: "", attempt: 0,
+    runner: null, actor: null, workflowPage: null, trigger: { pageId: null, rowId: null }, warn: process.emitWarning,
+  };
+  await assert.rejects(httpRequest(ctx), /steht in keinem HTTP-Knoten/);
 });
 
 test("notify.chat: only webhooks an owner released for workflows; delivered as workflow.message", async () => {
@@ -675,7 +704,7 @@ test("notify.chat: only webhooks an owner released for workflows; delivered as w
 });
 
 test("journal day: fires when the day's page is created – never for a journal with a PIN", async () => {
-  const journal = (await act({ action: "page.create", workspaceId: wid, spaceId: space, kind: "journal", title: "Tagebuch" })).id as string;
+  const journal = createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: space, kind: "journal", title: "Tagebuch" })).id;
   const t = node("trigger.journal.day", { journal }, "Neuer Tag");
   const set = node("logic.set", { values: [{ name: "d", value: `{{${t.id}.date}}`, type: "auto" }] }, "Tag");
   const { pageId } = await workflow("Journal", chain(t, set));

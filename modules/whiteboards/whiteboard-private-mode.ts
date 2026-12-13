@@ -19,6 +19,7 @@
 // private change, which the others could not apply), and new items count as
 // private when private mode runs and they lie in its area (the whole board
 // or one frame).
+import { z } from "zod";
 import * as Y from "yjs";
 
 export const PRIVATE_LIMITS = {
@@ -35,6 +36,7 @@ type Rect = { x: number; y: number; w: number; h: number };
 // The board's "items" map (any value type).
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type ItemsMap = Y.Map<any>;
+type AnchorItem = { type?: unknown; x?: unknown; y?: unknown; w?: unknown; h?: unknown; from?: unknown; to?: unknown };
 type Routing = {
   // The tab's ordinary client id (Yjs may change it; the setter keeps it).
   shared: number;
@@ -45,47 +47,39 @@ type Routing = {
   own: Set<number>;
   items: ItemsMap;
   // Whether a new item (its properties) lies in the private area.
-  inArea: (item: Record<string, unknown>) => boolean;
+  inArea: (item: AnchorItem) => boolean;
 };
-type Internal = {
-  _map: Map<string, Y.Item>;
-  _start: Y.Item | null;
-  _item: Y.Item | null;
-  _prelimContent?: Map<string, unknown>;
-  doc: Y.Doc | null;
-};
+type Internal = Pick<Y.AbstractType<unknown>, "_map" | "_start" | "_item" | "doc">;
 const routings = new WeakMap<Y.Doc, Routing>();
 // The decision for the change being made right now (nested calls – the
 // properties of a new item – follow the outer one).
 let current: { doc: Y.Doc; private: boolean } | null = null;
 let patched = false;
 
-const internal = (type: unknown) => type as Internal;
-function insidePrivate(r: Routing, type: unknown) {
-  let item = internal(type)._item;
+function insidePrivate(r: Routing, type: Internal) {
+  let item = type._item;
   while (item) {
     if (r.own.has(item.id.client)) return true;
-    item = item.parent instanceof Y.AbstractType ? internal(item.parent)._item : null;
+    item = item.parent instanceof Y.AbstractType ? item.parent._item : null;
   }
   return false;
 }
-function listTouchesPrivate(r: Routing, type: unknown) {
-  for (let n = internal(type)._start; n; n = n.right) if (r.own.has(n.id.client)) return true;
+function listTouchesPrivate(r: Routing, type: Internal) {
+  for (let n = type._start; n; n = n.right) if (r.own.has(n.id.client)) return true;
   return false;
 }
-function mapTarget(r: Routing, type: unknown, key: string, value: unknown) {
-  const latest = internal(type)._map.get(key);
+function mapTarget<T>(r: Routing, type: Internal, key: string, value: T) {
+  const latest = type._map.get(key);
   if (type === r.items) {
     if (latest) return r.own.has(latest.id.client);
     return value instanceof Y.Map && r.inArea(prelim(value));
   }
   return insidePrivate(r, type) || (!!latest && r.own.has(latest.id.client));
 }
-const prelim = (map: Y.Map<unknown>): Record<string, unknown> =>
-  Object.fromEntries(internal(map)._prelimContent || new Map());
+const prelim = (map: Y.Map<unknown>): AnchorItem => Object.fromEntries(map["_prelimContent"] || []);
 
-function routed<T>(type: unknown, decide: (r: Routing) => boolean, run: () => T): T {
-  const doc = internal(type).doc;
+function routed<T>(type: Internal, decide: (r: Routing) => boolean, run: () => T): T {
+  const doc = type.doc;
   const r = doc ? routings.get(doc) : undefined;
   if (!doc || !r || r.client === null || current) return run();
   current = { doc, private: decide(r) };
@@ -122,22 +116,23 @@ function stackTouchesPrivate(r: Routing, doc: Y.Doc, item: StackItem) {
 function patchYjs() {
   if (patched) return;
   patched = true;
-  const map = Y.Map.prototype as unknown as { set: (key: string, value: unknown) => unknown };
+  const map = Y.Map.prototype;
   const set = map.set;
-  map.set = function (this: unknown, key: string, value: unknown) {
+  map.set = function <T>(this: Y.Map<T>, key: string, value: T) {
     return routed(this, (r) => mapTarget(r, this, key, value), () => set.call(this, key, value));
   };
-  const list = Y.Array.prototype as unknown as Record<"insert" | "push" | "unshift", (...args: unknown[]) => unknown>;
-  for (const name of ["insert", "push", "unshift"] as const) {
-    const original = list[name];
-    list[name] = function (this: unknown, ...args: unknown[]) {
+  const list = Y.Array.prototype;
+  const routeList = <Args extends [number, unknown[]] | [unknown[]]>(original: (...args: Args) => void) =>
+    function (this: Y.Array<unknown>, ...args: Args) {
       return routed(this, (r) => insidePrivate(r, this) || listTouchesPrivate(r, this), () => original.apply(this, args));
     };
-  }
-  const undo = Y.UndoManager.prototype as unknown as Record<"undo" | "redo", () => unknown>;
+  list.insert = routeList(list.insert);
+  list.push = routeList(list.push);
+  list.unshift = routeList(list.unshift);
+  const undo = Y.UndoManager.prototype;
   for (const [name, stack] of [["undo", "undoStack"], ["redo", "redoStack"]] as const) {
     const original = undo[name];
-    undo[name] = function (this: { doc: Y.Doc } & Record<typeof stack, StackItem[]>) {
+    undo[name] = function (this: Y.UndoManager) {
       const r = routings.get(this.doc);
       const top = this[stack][this[stack].length - 1];
       if (!r || r.client === null || current || !top) return original.call(this);
@@ -191,12 +186,11 @@ export function newClientId(doc: Y.Doc) {
 }
 // Where an item sits for the area check: its middle (connectors: between
 // their ends).
-export function anchor(item: Record<string, unknown>) {
-  const num = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : 0);
-  const end = (v: unknown) => (v && typeof v === "object" ? (v as { x?: unknown; y?: unknown }) : null);
-  const from = end(item.from),
-    to = end(item.to);
-  if (item.type === "connector" && from && to) return { x: (num(from.x) + num(to.x)) / 2, y: (num(from.y) + num(to.y)) / 2 };
+export function anchor(item: AnchorItem) {
+  const num = (v: AnchorItem["x"]) => (Number.isFinite(v) ? Number(v) : 0);
+  const isEnd = (v: AnchorItem["from"]): v is { x?: unknown; y?: unknown } => z.util.isObject(v) || Array.isArray(v);
+  const { from, to } = item;
+  if (item.type === "connector" && isEnd(from) && isEnd(to)) return { x: (num(from.x) + num(to.x)) / 2, y: (num(from.y) + num(to.y)) / 2 };
   return { x: num(item.x) + num(item.w) / 2, y: num(item.y) + num(item.h) / 2 };
 }
 export const inside = (r: Rect, p: { x: number; y: number }) => p.x >= r.x && p.x <= r.x + r.w && p.y >= r.y && p.y <= r.y + r.h;
@@ -225,7 +219,7 @@ export function privateItemIds(doc: Y.Doc, items: ItemsMap) {
   const own = routings.get(doc)?.own;
   const ids: string[] = [];
   if (!own?.size) return ids;
-  for (const [key, item] of internal(items)._map) if (!item.deleted && own.has(item.id.client)) ids.push(key);
+  for (const [key, item] of items._map) if (!item.deleted && own.has(item.id.client)) ids.push(key);
   return ids;
 }
 

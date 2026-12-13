@@ -4,7 +4,9 @@
 // the workspace's templates, "Add template …" from a picture or a page of
 // a PDF (a planner page, a form), renaming and deleting. Choosing one sets
 // `paper.image = { template, fit }`; the server copies it onto the page.
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useLiveRef } from "@/modules/ui/ui/use-live-ref";
+import { useCallback, useRef, useState } from "react";
+import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
 import { Check, PencilSimple, Plus, Trash } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { confirmDanger } from "@/modules/ui/ui/confirm-dialog";
@@ -43,7 +45,81 @@ function TemplatePreview({ template }: { template: TemplateEntry }) {
   return <img src={template.url} alt="" loading="lazy" />;
 }
 
-export function CustomPaperSection({
+export function useNotebookLibrary<T extends { id: string; name: string }>(
+  pageId: string, visible: boolean, list: (id: string) => Promise<T[]>, onError: (message: string) => void,
+) {
+  const t = useT();
+  const [entries, setEntries] = useState<T[] | null>(null);
+  const [revision, setRevision] = useState(0);
+  const [busy, setBusy] = useState(false);
+  const [renaming, setRenaming] = useState<{ id: string; name: string } | null>(null);
+  const loading = useRef<AbortSignal | null>(null);
+  const pending = useRef(false);
+  const report = useLiveRef(onError);
+  const load = useCallback(async (signal: AbortSignal) => {
+    if (!visible) return;
+    loading.current = signal;
+    signal.addEventListener("abort", () => {
+      if (loading.current === signal) loading.current = null;
+    }, { once: true });
+    try {
+      const items = await list(pageId);
+      if (loading.current === signal) setEntries(items);
+    } catch (cause) {
+      if (loading.current === signal) throw cause;
+    } finally {
+      if (loading.current === signal) loading.current = null;
+    }
+  }, [list, pageId, visible]);
+  useAbortableTask(load, {
+    reload: revision,
+    onError: () => report.current?.(t("Anfrage fehlgeschlagen", "Request failed")),
+  });
+
+  function refresh() {
+    loading.current = null;
+    setRevision((value) => value + 1);
+  }
+  function run(action: () => Promise<void>) {
+    if (pending.current) return;
+    pending.current = true;
+    setBusy(true);
+    action().catch(() => {
+      report.current?.(t("Anfrage fehlgeschlagen", "Request failed"));
+    }).finally(() => {
+      pending.current = false;
+      if (report.current) setBusy(false);
+    });
+  }
+  function rename<Result>(update: (id: string, name: string) => Promise<Result>) {
+    if (!renaming || pending.current) return;
+    const { id } = renaming;
+    const name = renaming.name.trim();
+    if (!name || name === entries?.find((entry) => entry.id === id)?.name) {
+      setRenaming(null);
+      return;
+    }
+    run(async () => {
+      await update(id, name);
+      if (loading.current) refresh();
+      setEntries((items) => items?.map((entry) => entry.id === id ? { ...entry, name } : entry) ?? null);
+      setRenaming(null);
+    });
+  }
+  function removeEntry(id: string) {
+    if (loading.current) refresh();
+    setEntries((items) => items?.filter((entry) => entry.id !== id) ?? null);
+    setRenaming((draft) => draft?.id === id ? null : draft);
+  }
+  return { entries, setEntries, busy, run, rename, renaming, setRenaming, removeEntry, isMounted: () => report.current !== null,
+    refresh };
+}
+
+export function CustomPaperSection(props: Parameters<typeof CustomPaperSectionBody>[0]) {
+  return <CustomPaperSectionBody key={props.pageId} {...props} />;
+}
+
+function CustomPaperSectionBody({
   pageId,
   draft,
   onChoose,
@@ -56,44 +132,21 @@ export function CustomPaperSection({
   onError: (message: string) => void;
 }) {
   const t = useT();
-  const [templates, setTemplates] = useState<TemplateEntry[] | null>(null);
   const [adding, setAdding] = useState(false);
-  const [renaming, setRenaming] = useState<{ id: string; name: string } | null>(null);
-  const load = useCallback(async () => {
-    try {
-      setTemplates(await listTemplates(pageId));
-    } catch (e) {
-      onError((e as Error).message);
-    }
-  }, [onError, pageId]);
-  useEffect(() => {
-    void load();
-  }, [load]);
+  const choice = useLiveRef({ chosen: draft.image?.template, onChoose });
+  const { entries: templates, setEntries: setTemplates, busy, run, rename, renaming, setRenaming, removeEntry, isMounted, refresh } =
+    useNotebookLibrary(pageId, true, listTemplates, onError);
   const chosen = draft.image?.template || null;
-  const rename = async () => {
-    const entry = renaming;
-    setRenaming(null);
-    const name = entry?.name.trim();
-    if (!entry || !name || name === templates?.find((x) => x.id === entry.id)?.name) return;
-    try {
-      await api("/api/command", { action: "notebook.template.update", templateId: entry.id, name });
-      await load();
-    } catch (e) {
-      onError((e as Error).message);
-    }
-  };
+  const submitName = () => rename((id, name) => api("/api/command", { action: "notebook.template.update", templateId: id, name }));
   const remove = async (template: TemplateEntry) => {
     if (!(await confirmDanger(t(`„${template.name}“ löschen? Blätter mit dieser Vorlage behalten sie.`, `Delete “${template.name}”? Sheets with this template keep it.`), t("Löschen", "Delete")))) return;
-    try {
-      await api("/api/command", { action: "notebook.template.delete", templateId: template.id });
-      if (chosen === template.id) onChoose(null);
-      await load();
-    } catch (e) {
-      onError((e as Error).message);
-    }
+    if (!isMounted()) return;
+    await api("/api/command", { action: "notebook.template.delete", templateId: template.id });
+    removeEntry(template.id);
+    if (choice.current?.chosen === template.id) choice.current.onChoose(null);
   };
   return (
-    <fieldset className="paper-dialog-section [display:grid] gap-fixed-8 min-w-[0] m-[0] p-[0] [border:0] notebook-own-paper">
+    <fieldset className="paper-dialog-section display-grid gap-fixed-8 min-w-[0] m-[0] p-[0] [border:0] notebook-own-paper">
       <legend>{t("Eigene", "Own||paper templates")}</legend>
       <div className="paper-dialog-templates gap-fixed-8">
         {templates?.map((template) => (
@@ -107,15 +160,21 @@ export function CustomPaperSection({
                 autoFocus
                 className="input"
                 aria-label={t("Name der Vorlage", "Template name")}
-                value={renaming.name}
+                readOnly={busy} value={renaming.name}
                 maxLength={120}
                 onClick={(e) => e.preventDefault()}
                 onChange={(e) => setRenaming({ ...renaming, name: e.target.value })}
                 onKeyDown={(e) => {
-                  if (e.key === "Enter") (e.preventDefault(), void rename());
-                  if (e.key === "Escape") (e.stopPropagation(), setRenaming(null));
+                  if (e.key === "Enter") {
+                    e.preventDefault();
+                    submitName();
+                  }
+                  if (e.key === "Escape") {
+                    e.stopPropagation();
+                    if (!busy) setRenaming(null);
+                  }
                 }}
-                onBlur={() => void rename()}
+                onBlur={submitName}
               />
             ) : (
               <span className="paper-dialog-tile-name">{template.name}</span>
@@ -124,11 +183,11 @@ export function CustomPaperSection({
               <Check size={11} weight="bold" />
             </span>
             {template.canEdit && (
-              <span className="notebook-own-actions flex gap-[var(--action-gap)]">
-                <button type="button" className="icon-button" aria-label={t(`${template.name} umbenennen`, `Rename ${template.name}`)} onClick={(e) => (e.preventDefault(), setRenaming({ id: template.id, name: template.name }))}>
+              <span className="notebook-own-actions flex gap-(--action-gap)">
+                <button type="button" className="icon-button" disabled={busy} aria-label={t(`${template.name} umbenennen`, `Rename ${template.name}`)} onClick={(e) => (e.preventDefault(), setRenaming({ id: template.id, name: template.name }))}>
                   <PencilSimple size={13} />
                 </button>
-                <button type="button" className="icon-button" aria-label={t(`${template.name} löschen`, `Delete ${template.name}`)} onClick={(e) => (e.preventDefault(), void remove(template))}>
+                <button type="button" className="icon-button" disabled={busy} aria-label={t(`${template.name} löschen`, `Delete ${template.name}`)} onClick={(e) => (e.preventDefault(), run(() => remove(template)))}>
                   <Trash size={13} />
                 </button>
               </span>
@@ -142,7 +201,7 @@ export function CustomPaperSection({
       </div>
       {draft.image?.template && templates?.find((tpl) => tpl.id === draft.image?.template)?.kind === "image" && (
         <div className="segmented notebook-own-fit" role="radiogroup" aria-label={t("Anordnung", "Layout||paper template")}>
-          {(["stretch", "tile"] as PaperFit[]).map((fit) => (
+          {Array.of<PaperFit>("stretch", "tile").map((fit) => (
             <label key={fit} data-active={(draft.image?.fit || "stretch") === fit}>
               <input type="radio" name="notebook-own-fit" checked={(draft.image?.fit || "stretch") === fit} onChange={() => onChoose({ ...draft.image!, fit }, templates?.find((tpl) => tpl.id === draft.image?.template))} />
               {fit === "stretch" ? t("Auf das Blatt strecken", "Stretch to the sheet") : t("Kacheln", "Tile")}
@@ -150,23 +209,23 @@ export function CustomPaperSection({
           ))}
         </div>
       )}
-      <AddTemplateDialog
-        open={adding}
+      {adding && <AddTemplateDialog
         pageId={pageId}
         onClose={() => setAdding(false)}
         onError={onError}
         onAdded={(template) => {
           setAdding(false);
           setTemplates((list) => [...(list || []), template]);
+          refresh();
           onChoose({ template: template.id, fit: template.fit }, template);
         }}
-      />
+      />}
     </fieldset>
   );
 }
 
 // A picture or a PDF page as a new template of the workspace.
-function AddTemplateDialog({ open, pageId, onClose, onAdded, onError }: { open: boolean; pageId: string; onClose: () => void; onAdded: (template: TemplateEntry) => void; onError: (message: string) => void }) {
+function AddTemplateDialog({ pageId, onClose, onAdded, onError }: { pageId: string; onClose: () => void; onAdded: (template: TemplateEntry) => void; onError: (message: string) => void }) {
   const t = useT();
   const [file, setFile] = useState<File | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
@@ -177,48 +236,51 @@ function AddTemplateDialog({ open, pageId, onClose, onAdded, onError }: { open: 
   const [busy, setBusy] = useState(false);
   const input = useRef<HTMLInputElement>(null);
   const pdf = !!file && (file.type === "application/pdf" || /\.pdf$/i.test(file.name));
-  useEffect(() => {
-    if (!open) {
-      setFile(null);
-      setPages(0);
-      setPage(1);
-      setName("");
-      setFit("stretch");
-    }
-  }, [open]);
-  useEffect(() => {
-    if (!file) return setPreview(null);
-    const url = URL.createObjectURL(file);
-    setPreview(url);
-    if (pdf)
-      loadPdf(url)
-        .then((doc) => setPages(doc.numPages))
-        .catch(() => setPages(0));
-    return () => URL.revokeObjectURL(url);
-  }, [file, pdf]);
-  const save = async () => {
+  const active = useLiveRef({ onAdded, onError });
+  const cancelled = useRef(false);
+  const saving = useRef(false);
+  function cancel() {
+    cancelled.current = true;
+    onClose();
+  }
+  const loadPreview = useCallback(async (signal: AbortSignal) => {
     if (!file) return;
+    const url = URL.createObjectURL(file);
+    signal.addEventListener("abort", () => URL.revokeObjectURL(url), { once: true });
+    setPreview(url);
+    if (pdf) return (await loadPdf(url)).numPages;
+  }, [file, pdf]);
+  useAbortableTask(loadPreview, {
+    onSuccess: (count) => { if (count !== undefined) setPages(count); },
+    onError: () => setPages(0),
+  });
+  const save = async () => {
+    if (!file || saving.current || !active.current || cancelled.current) return;
+    saving.current = true;
     setBusy(true);
     try {
       // Pictures as shown (camera orientation applied, no EXIF data).
       const upload = pdf ? file : (await preparePicture(file)).file;
-      onAdded(await createTemplate(pageId, upload, { name: name.trim() || file.name.replace(/\.[^.]+$/, ""), fit: pdf ? "stretch" : fit, pdfPage: pdf ? page : undefined }));
-    } catch (e) {
-      onError((e as Error).message);
+      if (!active.current || cancelled.current) return;
+      const template = await createTemplate(pageId, upload, { name: name.trim() || file.name.replace(/\.[^.]+$/, ""), fit: pdf ? "stretch" : fit, pdfPage: pdf ? page : undefined });
+      if (active.current && !cancelled.current) active.current.onAdded(template);
+    } catch {
+      if (active.current && !cancelled.current) active.current.onError(t("Anfrage fehlgeschlagen", "Request failed"));
     } finally {
-      setBusy(false);
+      saving.current = false;
+      if (active.current && !cancelled.current) setBusy(false);
     }
   };
   return (
-    <Modal sheet open={open} onClose={onClose} title={t("Papiervorlage hinzufügen", "Add paper template")} className="notebook-template-dialog">
-      <div className="notebook-paper-form [display:grid] gap-fixed-14">
+    <Modal sheet open onClose={cancel} title={t("Papiervorlage hinzufügen", "Add paper template")} className="notebook-template-dialog">
+      <div className="notebook-paper-form display-grid gap-fixed-14">
         <p>
           {t(
             "Ein Bild oder eine PDF-Seite (z. B. eine Planerseite) wird Papier für Blätter. Alle im Arbeitsbereich können die Vorlage nutzen; wer sie anlegt, kann sie umbenennen und löschen.",
             "A picture or a PDF page (a planner page, say) becomes paper for sheets. Everyone in the workspace can use the template; whoever adds it can rename and delete it.",
           )}
         </p>
-        <button type="button" className="button" onClick={() => input.current?.click()}>
+        <button type="button" className="button" disabled={busy} onClick={() => input.current?.click()}>
           {file ? file.name : t("Bild oder PDF wählen …", "Choose picture or PDF …")}
         </button>
         <input
@@ -229,29 +291,31 @@ function AddTemplateDialog({ open, pageId, onClose, onAdded, onError }: { open: 
           onChange={(e) => {
             const chosen = e.target.files?.[0] || null;
             e.target.value = "";
+            setPages(0);
+            setPreview(null);
             setFile(chosen);
             setPage(1);
             if (chosen && !name) setName(chosen.name.replace(/\.[^.]+$/, "").slice(0, 120));
           }}
         />
         {preview && (
-          <div className="notebook-template-chosen relative w-fixed-160 max-h-fixed-240 overflow-hidden rounded-[theme(--spacing-fixed-6)] [box-shadow:0_theme(--spacing-fixed-1)_theme(--spacing-fixed-3)_#0003]">
+          <div className="notebook-template-chosen relative w-fixed-160 max-h-fixed-240 overflow-hidden rounded-[theme(--spacing-fixed-6)] [box-shadow:theme(--notebook-template-shadow)]">
             {pdf ? <PdfBackground src={preview} page={page} width={160} eager /> : <img src={preview} alt="" />}
           </div>
         )}
         {pdf && pages > 1 && (
           <label>
             {t("Seite", "Page")}
-            <input className="input" type="number" min={1} max={pages} value={page} onChange={(e) => setPage(Math.max(1, Math.min(pages, Number(e.target.value) || 1)))} />
+            <input disabled={busy} className="input" type="number" min={1} max={pages} value={page} onChange={(e) => setPage(Math.max(1, Math.min(pages, Number(e.target.value) || 1)))} />
             <span className="notebook-insert-hint text-secondary-text [font-size:var(--text-md)]">{t(`von ${pages}`, `of ${pages}`)}</span>
           </label>
         )}
         <label>
           {t("Name", "Name")}
-          <input className="input" value={name} maxLength={120} onChange={(e) => setName(e.target.value)} />
+          <input disabled={busy} className="input" value={name} maxLength={120} onChange={(e) => setName(e.target.value)} />
         </label>
         {file && !pdf && (
-          <fieldset>
+          <fieldset disabled={busy}>
             <legend>{t("Anordnung", "Layout||paper template")}</legend>
             <label>
               <input type="radio" name="notebook-new-fit" checked={fit === "stretch"} onChange={() => setFit("stretch")} />
@@ -264,10 +328,10 @@ function AddTemplateDialog({ open, pageId, onClose, onAdded, onError }: { open: 
           </fieldset>
         )}
         <div className="modal-actions">
-          <button type="button" className="button" onClick={onClose}>
+          <button type="button" className="button" onClick={cancel}>
             {t("Abbrechen", "Cancel")}
           </button>
-          <button type="button" className="button primary" disabled={!file || busy} onClick={() => void save()}>
+          <button type="button" className="button primary" disabled={!file || busy} onClick={save}>
             {busy ? t("Wird hochgeladen …", "Uploading …") : t("Hinzufügen", "Add")}
           </button>
         </div>

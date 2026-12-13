@@ -1,6 +1,7 @@
 // Built-in templates of several linked databases below a start page
 // (modules/templates/template-catalog-linked.ts): "Roman / Buchprojekt" (#1065–#1068,
 // #1077) and "Service-Desk" (#1064).
+import { z } from "zod";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
@@ -12,7 +13,7 @@ process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-linked-tpl-
 const { run, one, all, id } = await import("../modules/platform/db");
 const { createWorkspace } = await import("../modules/workspaces/seed");
 const { identityFromToken } = await import("../modules/auth/auth");
-const { command } = await import("../modules/api/api");
+const { command, rows: databaseRows } = await import("../modules/api/api");
 const { templateCatalog } = await import("../modules/templates/template-catalog");
 const { templateCatalogEn } = await import("../modules/templates/template-catalog-en");
 const { catalogFor } = await import("../modules/templates/template-catalogs");
@@ -24,6 +25,7 @@ const { offlineTemplate } = await import("../modules/offline/offline-create");
 const { OFFICIAL_SKIPPED } = await import("../modules/marketplace/marketplace-official");
 const { templateKindLabel } = await import("../modules/platform/template-categories");
 import type { Field, Row, View } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 
 const uid = id();
 await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, "Ana", "ana@example.test");
@@ -33,19 +35,25 @@ const ana = (await identityFromToken(token))!;
 const wid = await createWorkspace(uid, "Vorlagen");
 const space = (await one<{ id: string }>("SELECT id FROM spaces WHERE workspace_id=?", wid))!.id;
 
-type Made = { start: string; html: string; pages: Map<string, { id: string; title: string; fields: Field[]; views: View[]; settings: Record<string, unknown>; rows: Row[] }> };
+const relationIds = z.array(z.string()).optional().default([]);
+test("relation cells reject malformed lists", () => {
+  assert.throws(() => relationIds.parse("r1"), z.ZodError);
+  assert.throws(() => relationIds.parse(["r1", 2]), z.ZodError);
+});
+
+type Made = { start: string; html: string; pages: Map<string, { id: string; title: string; fields: Field[]; views: View[]; settings: Parameters<typeof mentionColorField>[1]; rows: Row[] }> };
 async function make(key: "novel" | "serviceDesk", locale: "de" | "en"): Promise<Made> {
-  const { id: start } = await withContentLocale(locale, () =>
+  const { id: start } = createdResult(await withContentLocale(locale, () =>
     command(ana, { action: "page.create", workspaceId: wid, spaceId: space, title: "", kind: "document", starterTemplate: key }),
-  ) as { id: string };
+  ));
   const html = (await one<{ html: string }>("SELECT html FROM documents WHERE page_id=?", start))!.html;
-  const pages = new Map<string, { id: string; title: string; fields: Field[]; views: View[]; settings: Record<string, unknown>; rows: Row[] }>();
+  const pages: Made["pages"] = new Map();
   const children = await all<{ id: string; title: string }>("SELECT id,title FROM pages WHERE parent_id=? ORDER BY position", start);
   const spec = catalogFor(locale)[key].pages!;
   assert.deepEqual(children.map((c) => c.title), spec.map((p) => p.name), `${key}: the databases below the start page, in order`);
   for (const [i, child] of children.entries()) {
     const db = (await one<{ fields: string; views: string; settings: string | null; version: number }>("SELECT fields,views,settings,version FROM databases WHERE page_id=?", child.id))!;
-    const rows = (await all<{ id: string; cells: string }>("SELECT id,cells FROM rows WHERE page_id=? ORDER BY position", child.id)).map((r) => ({ id: r.id, cells: JSON.parse(r.cells) }) as Row);
+    const rows = await databaseRows(child.id);
     pages.set(spec[i].key, { id: child.id, title: child.title, fields: JSON.parse(db.fields), views: JSON.parse(db.views), settings: JSON.parse(db.settings || "{}"), rows });
     // The same validation as a change in the app.
     await command(ana, { action: "database.update", pageId: child.id, version: db.version, fields: JSON.parse(db.fields), views: JSON.parse(db.views) });
@@ -65,7 +73,7 @@ async function checkLinks(key: "novel" | "serviceDesk", made: Made) {
       const target = byId.get(f.relationPage!);
       assert.ok(target, `${key}.${name}.${f.id} points at a page of the template`);
       for (const row of page.rows)
-        for (const linked of (row.cells[f.id] as string[] | undefined) || []) assert.ok(target!.rows.some((r) => r.id === linked), `${key}.${name}.${f.id}: ${linked}`);
+        for (const linked of relationIds.parse(row.cells[f.id])) assert.ok(target!.rows.some((r) => r.id === linked), `${key}.${name}.${f.id}: ${linked}`);
     }
   }
   const pairs = await all<{ left_page: string; left_field: string; right_page: string; right_field: string }>(
@@ -81,11 +89,11 @@ async function checkLinks(key: "novel" | "serviceDesk", made: Made) {
     assert.ok(pairs.some((p) => p.left_page === left.id && p.left_field === af && p.right_page === right.id && p.right_field === bf), `${front} ↔ ${back}`);
     let links = 0;
     for (const row of left.rows)
-      for (const other of (row.cells[af] as string[] | undefined) || []) {
+      for (const other of relationIds.parse(row.cells[af])) {
         links++;
-        assert.ok(((right.rows.find((r) => r.id === other)!.cells[bf] as string[]) || []).includes(row.id), `${back} has ${front}`);
+        assert.ok(relationIds.parse(right.rows.find((r) => r.id === other)!.cells[bf]).includes(row.id), `${back} has ${front}`);
       }
-    const backLinks = right.rows.reduce((n, r) => n + (((r.cells[bf] as string[] | undefined) || []).length), 0);
+    const backLinks = right.rows.reduce((n, r) => n + relationIds.parse(r.cells[bf]).length, 0);
     assert.equal(backLinks, links, `${front} ↔ ${back}: the same links on both sides`);
   }
   // The start page links to the new databases, none left as "@key".
@@ -110,9 +118,9 @@ test("Roman / Buchprojekt: scenes, chapters, characters, places and sources, lin
   assert.equal(chapters.views[0].type, "list");
   // Statuses with their colours; mentions coloured by plotline, role and type (#1066).
   assert.deepEqual(scenes.fields.find((f) => f.id === "status")!.optionColors, { Idee: "gray", Entwurf: "yellow", Überarbeitung: "orange", Fertig: "green" });
-  assert.equal(mentionColorField(scenes.fields, scenes.settings as never)?.id, "plotline");
-  assert.equal(mentionColorField(characters.fields, characters.settings as never)?.id, "role");
-  assert.equal(mentionColorField(made.pages.get("places")!.fields, made.pages.get("places")!.settings as never)?.id, "type");
+  assert.equal(mentionColorField(scenes.fields, scenes.settings)?.id, "plotline");
+  assert.equal(mentionColorField(characters.fields, characters.settings)?.id, "role");
+  assert.equal(mentionColorField(made.pages.get("places")!.fields, made.pages.get("places")!.settings)?.id, "type");
   // The pattern of #1077: "Belege" from scenes and characters to the sources.
   assert.equal(scenes.fields.find((f) => f.id === "sources")!.relationPage, made.pages.get("sources")!.id);
   assert.equal(characters.fields.find((f) => f.id === "sources")!.relationPage, made.pages.get("sources")!.id);
@@ -145,8 +153,8 @@ test("Service-Desk: tickets with requester and devices, contacts as a contacts d
   assert.deepEqual([cells.email, cells.department, cells.location], [["lena@example.com"], ["Buchhaltung"], ["Berlin"]]);
   // Lena's devices, from the owner side.
   const lena = contacts.rows.find((r) => r.cells.lastName === "Hoffmann")!;
-  assert.equal((lena.cells.assets as string[]).length, 2);
-  assert.equal((lena.cells.tickets as string[]).length, 2);
+  assert.equal(relationIds.parse(lena.cells.assets).length, 2);
+  assert.equal(relationIds.parse(lena.cells.tickets).length, 2);
 });
 
 test("in English, and kept out of what needs one page", async () => {

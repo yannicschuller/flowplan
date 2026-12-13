@@ -2,6 +2,7 @@
 // <journal folder>/2026/10/2026-10-27.md – in the page and space ZIP, the
 // scheduled export and its Git repository – and come back: the Git
 // re-import finds them (new and old paths), the ZIP import makes them days.
+import { createdResult } from "./helpers/created-result";
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync, readFileSync, readdirSync, writeFileSync, existsSync, mkdirSync } from "node:fs";
@@ -32,18 +33,18 @@ enterContentLocale("de");
 async function person(name: string, admin = false): Promise<Identity> {
   const uid = id();
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${name}@example.test`);
-  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: admin, disabled: 0, created_at: "" } as Identity;
+  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: admin, disabled: 0, created_at: "" };
 }
 const admin = await person("Ada", true);
 const wid = await createWorkspace(admin.id, "Familie");
 const space = (await bootstrap(admin, wid)).spaces[0].id;
-const act = async (b: Record<string, unknown>) => (await command(admin, { workspaceId: wid, ...b })) as Record<string, unknown>;
+const act = async <Input extends { action: string }>(b: Input) => await command(admin, { workspaceId: wid, ...b });
 const page = async (pageId: string) => (await one<Page>("SELECT * FROM pages WHERE id=?", pageId))!;
 const html = async (pageId: string) => String((await one<{ html: string }>("SELECT html FROM documents WHERE page_id=?", pageId))!.html);
 const write = async (pageId: string, body: string) => await run("UPDATE documents SET html=?,state=? WHERE page_id=?", body, htmlState(body), pageId);
 const dayCount = async (journalId: string) => (await one<{ n: number }>("SELECT count(*) n FROM pages WHERE parent_id=? AND journal_date IS NOT NULL AND deleted_at IS NULL", journalId))!.n;
 
-const journal = String((await act({ action: "page.create", spaceId: space, title: "Tagebuch", kind: "journal" })).id);
+const journal = createdResult(await act({ action: "page.create", spaceId: space, title: "Tagebuch", kind: "journal" })).id;
 await write(journal, "<p>Mein Jahr.</p>");
 const days = new Map<string, string>();
 for (const [date, text] of [
@@ -58,14 +59,14 @@ for (const [date, text] of [
 // A link from one day to another stays a relative link.
 await write(days.get("2026-10-27")!, `<p>Kürbissuppe gekocht, wie <a href="/#page=${days.get("2026-10-26")}">gestern</a> geplant.</p>`);
 // A journal below another page.
-const house = String((await act({ action: "page.create", spaceId: space, title: "Haus", kind: "document" })).id);
-const logbook = String((await act({ action: "page.create", spaceId: space, title: "Baulogbuch", kind: "journal", parentId: house })).id);
+const house = createdResult(await act({ action: "page.create", spaceId: space, title: "Haus", kind: "document" })).id;
+const logbook = createdResult(await act({ action: "page.create", spaceId: space, title: "Baulogbuch", kind: "journal", parentId: house })).id;
 const logDay = (await rollJournal(admin, await page(logbook), "2026-10-20", "2026-10-20")).dayId;
 await write(logDay, "<p>Estrich gegossen.</p>");
 
 test("a journal's days are exported as <journal folder>/YYYY/MM/YYYY-MM-DD.md with their localized title", async () => {
   const files = await readExportZip(
-    (await withContentLocale("en", () => exportMarkdown(admin, { pageId: journal, format: "zip", includeSubpages: true }))).bytes as Buffer,
+    (await withContentLocale("en", () => exportMarkdown(admin, { pageId: journal, format: "zip", includeSubpages: true }))).bytes,
   );
   const names = [...files.keys()].filter((n) => n.endsWith(".md")).sort();
   assert.deepEqual(names, ["2026/09/2026-09-30.md", "2026/10/2026-10-26.md", "2026/10/2026-10-27.md", "index.md"]);
@@ -78,19 +79,19 @@ test("a journal's days are exported as <journal folder>/YYYY/MM/YYYY-MM-DD.md wi
   assert.match(files.get("README.txt")!.toString("utf8"), /<year>\/<month>\/<date>\.md/);
   // A renamed day keeps its own title.
   await run("UPDATE pages SET title='Kürbistag' WHERE id=?", days.get("2026-10-27")!);
-  const renamed = await readExportZip((await exportMarkdown(admin, { pageId: journal, format: "zip", includeSubpages: true })).bytes as Buffer);
+  const renamed = await readExportZip((await exportMarkdown(admin, { pageId: journal, format: "zip", includeSubpages: true })).bytes);
   assert.match(renamed.get("2026/10/2026-10-27.md")!.toString("utf8"), /\n# Kürbistag\n/);
   // A day titled with its ISO date ("Titel des Tages", #560) keeps that title.
   await run("UPDATE pages SET title='2026-10-27' WHERE id=?", days.get("2026-10-27")!);
   const iso = await readExportZip(
-    (await withContentLocale("en", () => exportMarkdown(admin, { pageId: journal, format: "zip", includeSubpages: true }))).bytes as Buffer,
+    (await withContentLocale("en", () => exportMarkdown(admin, { pageId: journal, format: "zip", includeSubpages: true }))).bytes,
   );
   assert.match(iso.get("2026/10/2026-10-27.md")!.toString("utf8"), /\n# 2026-10-27\n/);
   await run("UPDATE pages SET title='Dienstag, 27. Oktober 2026' WHERE id=?", days.get("2026-10-27")!);
 });
 
 test("in a space export the days sit below their journal's folder, also for a journal below another page", async () => {
-  const files = await readExportZip((await exportMarkdown(admin, { spaceId: space, format: "zip", includeSubpages: true })).bytes as Buffer);
+  const files = await readExportZip((await exportMarkdown(admin, { spaceId: space, format: "zip", includeSubpages: true })).bytes);
   const folder = exportFolder({ id: journal, title: "Tagebuch" });
   assert.ok(files.has(`${folder}/2026/10/2026-10-26.md`));
   const houseFolder = exportFolder({ id: house, title: "Haus" });
@@ -100,12 +101,12 @@ test("in a space export the days sit below their journal's folder, also for a jo
 });
 
 test("the ZIP import turns exported days into the days of a journal again", async () => {
-  const bytes = (await exportMarkdown(admin, { spaceId: space, format: "zip", includeSubpages: true })).bytes as Buffer;
+  const bytes = (await exportMarkdown(admin, { spaceId: space, format: "zip", includeSubpages: true })).bytes;
   // A second copy of one day (an old export unpacked next to it) is no second day.
   const files = await readExportZip(bytes);
   const folder = exportFolder({ id: journal, title: "Tagebuch" });
   files.set(`${folder}/2026/10/2026-10-26 (1).md`, Buffer.from("# Doppelt\n\nNicht nochmal.\n"));
-  const target = String((await act({ action: "space.create", name: "Wiederhergestellt" })).id);
+  const target = createdResult(await act({ action: "space.create", name: "Wiederhergestellt" })).id;
   const result = await importZip(admin, wid, target, await writeZip(files));
   assert.ok(result.pages > 0);
   const imported = await all<Page>("SELECT * FROM pages WHERE space_id=? AND kind='journal'", target);

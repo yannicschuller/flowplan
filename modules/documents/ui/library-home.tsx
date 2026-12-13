@@ -80,8 +80,8 @@ export default function LibraryHome({
       <LibrarySearchBox workspaceId={workspaceId} query={query} onQuery={setQuery} />
       {query.trim() ? null : shelves ? (
         <>
-          <ContinueReading pages={pages} shelfIds={shelfIds} visits={visits} workspaceId={workspaceId} clock={clock} />
-          <div className={`library-groups [display:grid] gap-fixed-28${personal.length && shared.length ? " two" : ""}`}>
+          <ContinueReading key={JSON.stringify([userId, workspaceId])} pages={pages} shelfIds={shelfIds} visits={visits} workspaceId={workspaceId} clock={clock} />
+          <div className={`library-groups display-grid gap-fixed-28${personal.length && shared.length ? " two" : ""}`}>
             {personal.length > 0 && (
               <ShelfGroup
                 title={t("Meine Regale", "My shelves")}
@@ -165,13 +165,13 @@ function Shelf({ shelf, clock, manage, workspaceOwner, onManage }: { shelf: Libr
           <SpaceIcon icon={space.icon} color={space.icon_color} />
           <h3 id={id}>{space.name}</h3>
         </a>
-        <span className="library-count flex-[none] text-muted-foreground [font-size:var(--text-sm-plus)] whitespace-nowrap">
+        <span className="library-count flex-none text-muted-foreground [font-size:var(--text-sm-plus)] whitespace-nowrap">
           {booksLabel(t, books.length)} · {pagesLabel(t, shelf.pages)}
         </span>
         {manage && <WhoCanSee space={space} workspaceOwner={workspaceOwner} onManage={onManage} />}
       </div>
       {shown.length ? (
-        <ul className="library-shelf-books [display:grid] overflow-x-auto overscroll-x-contain [scroll-snap-type:x_proximity] [scroll-padding:0_theme(--spacing-fixed-14)] [list-style:none]" aria-label={t(`Bücher in ${space.name}`, `Books in ${space.name}`)}>
+        <ul className="library-shelf-books display-grid overflow-x-auto overscroll-x-contain [scroll-snap-type:x_proximity] scroll-p-[0_theme(--spacing-fixed-14)] [list-style:none]" aria-label={t(`Bücher in ${space.name}`, `Books in ${space.name}`)}>
           {shown.map((b) => (
             <li key={b.page.id}>
               <BookCard book={b} spaceId={space.id} clock={clock} />
@@ -209,9 +209,11 @@ function ContinueReading({ pages, shelfIds, visits, workspaceId, clock }: { page
     fetch(`/api/library?${new URLSearchParams({ workspace: workspaceId })}`, { signal: controller.signal })
       .then((r) => (r.ok ? r.json() : null))
       .then((data: { continueReading?: (Omit<Reading, "seenAt"> & { visitedAt: string })[] } | null) => {
-        if (Array.isArray(data?.continueReading)) setRemote(data.continueReading.map((r) => ({ ...r, seenAt: Date.parse(r.visitedAt) })));
+        if (!controller.signal.aborted && Array.isArray(data?.continueReading)) setRemote(data.continueReading.map((r) => ({ ...r, seenAt: Date.parse(r.visitedAt) })));
       })
-      .catch(() => {});
+      .catch(() => {
+        if (!controller.signal.aborted) setRemote(null);
+      });
     return () => controller.abort();
   }, [workspaceId]);
   // Titles from the pages here (renamed since, decrypted); gone ones drop.
@@ -231,7 +233,7 @@ function ContinueReading({ pages, shelfIds, visits, workspaceId, clock }: { page
           return (
             <li key={r.book.id}>
               <a href={pageLocationHash({ pageId: page.id })} data-prefetch-page={page.id}>
-                <span className="library-reading-icon inline-flex flex-[none] items-center justify-center w-fixed-38 h-fixed-38 rounded-[theme(--spacing-fixed-9)] [background:var(--hover)] text-[length:theme(--spacing-fixed-20)]" aria-hidden>
+                <span className="library-reading-icon inline-flex flex-none items-center justify-center w-fixed-38 h-fixed-38 rounded-[theme(--spacing-fixed-9)] [background:var(--hover)] text-[length:theme(--spacing-fixed-20)]" aria-hidden>
                   <PageIcon name={shownPageIcon(book.icon, book.kind)} size={20} />
                 </span>
                 <span className="library-reading-text flex min-w-[0]">
@@ -355,7 +357,7 @@ function GroupedResults({ workspaceId, query }: { workspaceId: string; query: st
           if (!r.ok) throw new Error(String(r.status));
           return r.json();
         })
-        .then((data: Found | null) => setFound(data && Array.isArray(data.books) ? data : { query, shelves: [], books: [], chapters: [], pages: [], total: { shelves: 0, books: 0, chapters: 0, pages: 0 } }))
+        .then((data: Found | null) => !controller.signal.aborted && setFound(data && Array.isArray(data.books) ? data : { query, shelves: [], books: [], chapters: [], pages: [], total: { shelves: 0, books: 0, chapters: 0, pages: 0 } }))
         .catch(() => {
           // An abort is a newer query (or leaving); anything else failed (#735).
           if (!controller.signal.aborted) setFailed(true);
@@ -405,7 +407,7 @@ function GroupedResults({ workspaceId, query }: { workspaceId: string; query: st
                 >
                   <CaretRight size={12} className={open ? "open" : undefined} aria-hidden />
                   <span>{groupTitle(t, group)}</span>
-                  <span className="library-count flex-[none] text-muted-foreground [font-size:var(--text-sm-plus)] whitespace-nowrap">{found.total[group] > found[group].length ? `${found[group].length}+` : found[group].length}</span>
+                  <span className="library-count flex-none text-muted-foreground [font-size:var(--text-sm-plus)] whitespace-nowrap">{found.total[group] > found[group].length ? `${found[group].length}+` : found[group].length}</span>
                 </button>
               </h2>
               {open && (

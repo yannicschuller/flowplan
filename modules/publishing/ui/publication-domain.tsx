@@ -5,7 +5,9 @@
 // text. In the share dialog's "Web" tab: the domain as one row that unfolds,
 // the look folded away under "Aussehen".
 import { useT } from "@/modules/i18n/ui/i18n";
-import { useCallback, useEffect, useId, useState } from "react";
+import { publishingError, usePublishingAction } from "./publishing-action";
+import { usePanelQuery } from "@/modules/ui/ui/query-boundary";
+import { useId, useState } from "react";
 import { CaretRight, Copy, MagicWand } from "@phosphor-icons/react";
 import { api } from "@/modules/ui/ui/ui";
 import dynamic from "@/modules/ui/ui/lazy-view";
@@ -25,6 +27,10 @@ type DomainState = {
   } | null;
   theme: Theme;
 };
+type DomainRequest =
+  | { pageId: string; action?: "domain.remove" }
+  | { pageId: string; action: "domain.add"; host: string }
+  | { pageId: string; action: "publication.theme"; theme: Theme };
 const DEFAULT_ACCENT = "#3b3fd8";
 
 export function PublicationDomain({
@@ -45,37 +51,49 @@ export function PublicationDomain({
 }) {
   const t = useT();
   const id = useId();
-  const [state, setState] = useState<DomainState | null>(null),
+  const initial = usePanelQuery(["publication-domain", pageId], async (signal) => {
+    try {
+      return await api<DomainState>("/api/domains?page=" + encodeURIComponent(pageId), undefined, {}, signal);
+    } catch (cause) {
+      if (!signal.aborted) onError(publishingError(cause));
+      throw cause;
+    }
+  });
+  const { busy, begin, finish } = usePublishingAction(pageId);
+  const [updated, setState] = useState<DomainState | null>(null),
     [host, setHost] = useState(""),
-    [theme, setTheme] = useState<Theme>({}),
-    [busy, setBusy] = useState(false),
+    [draft, setTheme] = useState<Theme | null>(null),
     [open, setOpen] = useState(false),
     // "Eigene Domain einrichten …" (modules/publishing/ui/domain-wizard.tsx).
     [wizard, setWizard] = useState(false);
-  const load = useCallback(async () => {
-    try {
-      const next = await api<DomainState>(`/api/domains?page=${pageId}`);
-      setState(next);
-      setTheme(next.theme);
-    } catch (e) {
-      onError((e as Error).message);
-    }
-  }, [pageId, onError]);
-  useEffect(() => void load(), [load]);
-  const run = async (url: string, body: Record<string, unknown>) => {
-    setBusy(true);
+  const state = updated ?? initial.data;
+  if (!state) {
+    if (!initial.isError) return null;
+    return <button className="button" disabled={initial.isFetching} onClick={() => initial.refetch()}>{t("Erneut versuchen", "Try again")}</button>;
+  }
+  const theme = draft ?? state.theme;
+  const run = async (url: string, body: DomainRequest) => {
+    if (!editable) return;
+    const signal = begin();
+    if (!signal) return;
     try {
       const next = await api<DomainState>(url, body);
+      if (signal.aborted) return;
       setState(next);
-      setTheme(next.theme);
+      if (body.action === "publication.theme") setTheme((latest) => latest === draft ? null : latest);
     } catch (e) {
-      onError((e as Error).message);
+      if (!signal.aborted) onError(publishingError(e, state.domain?.record.value ?? ""));
     } finally {
-      setBusy(false);
+      finish(signal);
     }
   };
-  if (!state) return null;
-  const copy = (value: string) => void navigator.clipboard.writeText(value).catch(() => {});
+  const copy = async (value: string) => {
+    try {
+      await navigator.clipboard.writeText(value);
+    } catch {
+      onError(t("Kopieren nicht möglich.", "Copying failed."));
+    }
+  };
   const field = (key: "logo" | "favicon" | "footer", label: string, placeholder: string) => (
     <label className="publication-theme-field gap-fixed-4">
       <span>{label}</span>
@@ -92,7 +110,7 @@ export function PublicationDomain({
   const accent = theme.accent || DEFAULT_ACCENT;
   return (
     <>
-      {wizard && (
+      {wizard && editable && (
         <DomainWizard
           pageId={pageId}
           title={title || t("Ohne Titel", "Untitled")}
@@ -102,7 +120,6 @@ export function PublicationDomain({
           onClose={() => {
             setWizard(false);
             setOpen(true);
-            void load();
           }}
         />
       )}
@@ -164,11 +181,11 @@ export function PublicationDomain({
                 {editable && (
                   <div className="domain-actions">
                     {!domain.verified && (
-                      <button className="button compact primary" disabled={busy} onClick={() => void run("/api/domains/verify", { pageId })}>
+                      <button className="button compact primary" disabled={busy} onClick={() => run("/api/domains/verify", { pageId })}>
                         {busy ? t("Wird geprüft …", "Checking …") : t("Jetzt prüfen", "Check now")}
                       </button>
                     )}
-                    <button className="button compact" disabled={busy} onClick={() => void run("/api/command", { action: "domain.remove", pageId })}>
+                    <button className="button compact" disabled={busy} onClick={() => run("/api/command", { action: "domain.remove", pageId })}>
                       {t("Domain entfernen", "Remove domain")}
                     </button>
                   </div>
@@ -181,12 +198,12 @@ export function PublicationDomain({
                 <button
                   className="button compact"
                   disabled={busy || !host.trim()}
-                  onClick={() => void run("/api/command", { action: "domain.add", pageId, host: host.trim() })}
+                  onClick={() => run("/api/command", { action: "domain.add", pageId, host: host.trim() })}
                 >
                   {t("Domain hinzufügen", "Add domain")}
                 </button>
               </div>
-              <button type="button" className="button compact primary domain-wizard-open" onClick={() => setWizard(true)}>
+              <button type="button" className="button compact primary domain-wizard-open" disabled={busy} onClick={() => setWizard(true)}>
                 <MagicWand size={14} aria-hidden /> {t("Eigene Domain einrichten …", "Set up a custom domain …")}
               </button>
               </>
@@ -205,7 +222,7 @@ export function PublicationDomain({
         <div className="sh-appearance-body">
           {field("logo", t("Logo (HTTPS-Adresse oder /api/files/…)", "Logo (HTTPS address or /api/files/…)"), "https://example.org/logo.svg")}
           {field("favicon", t("Favicon", "Favicon"), "https://example.org/favicon.png")}
-          <div className="sh-grid-2 [display:grid]">
+          <div className="sh-grid-2 display-grid">
             <div className="field-group">
               <span id={`${id}-accent`}>{t("Akzentfarbe", "Accent colour")}</span>
               <span className="sh-color flex items-center gap-fixed-8 min-h-fixed-34">
@@ -239,7 +256,7 @@ export function PublicationDomain({
           </div>
           {editable && (
             <div className="sh-form-actions flex flex-wrap justify-end gap-fixed-8 mt-fixed-2">
-              <button className="button compact" disabled={busy} onClick={() => void run("/api/command", { action: "publication.theme", pageId, theme })}>
+              <button className="button compact" disabled={busy} onClick={() => run("/api/command", { action: "publication.theme", pageId, theme })}>
                 {t("Aussehen speichern", "Save appearance")}
               </button>
             </div>

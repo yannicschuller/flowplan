@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { createdResult } from "../helpers/created-result";
 
 // A date in the text (#983): "@morgen" offers tomorrow under "Datum
 // einfügen", first in the list; Enter inserts it as a date chip shown in
@@ -18,7 +19,7 @@ test("@morgen inserts a date chip that is changed in its dialog", async ({ page 
     data: { action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title: `Termine ${info.project.name}${Date.now()}` },
   });
   expect(created.ok(), await created.text()).toBe(true);
-  const doc = (await created.json()).id as string;
+  const doc = createdResult(await created.json()).id;
 
   await page.goto(`/#page=${doc}`);
   const editor = page.getByLabel("Dokumentinhalt", { exact: true });

@@ -19,7 +19,8 @@ import {
   parseRecurrence,
   type Recurrence,
 } from "@/modules/shared/recurrence";
-import type { Field, Identity } from "@/modules/shared/types";
+import type { CommandRunner } from "@/modules/platform/command-runner";
+import type { Field, Identity, Row } from "@/modules/shared/types";
 
 const input = z.object({
   pageId: z.string().uuid(),
@@ -39,7 +40,7 @@ const input = z.object({
 // series' properties, document, icon and reminders, and the series skips
 // that date. "This and following" splits the series at that date instead.
 // Both happen in the surrounding command transaction.
-export async function detachOccurrence(user: Identity, raw: unknown) {
+export async function detachOccurrence(user: Identity, raw: Parameters<CommandRunner>[1]) {
   const b = input.parse(raw);
   const { row } = await requireRow(user, b.pageId, b.rowId, true);
   if (row.version !== b.version)
@@ -49,29 +50,28 @@ export async function detachOccurrence(user: Identity, raw: unknown) {
     );
   const rule = parseRecurrence(row.recurrence);
   if (!rule) throw new HttpError(400, "Der Eintrag wiederholt sich nicht.");
-  const fields = JSON.parse(
+  const fields: Field[] = JSON.parse(
     (await orm.select({ fields: databasesTable.fields }).from(databasesTable).where(eq(databasesTable.page_id, b.pageId)).limit(1))[0]!.fields,
-  ) as Field[];
+  );
   const dateField = (fid?: string) =>
     fid ? fields.find((f) => f.id === fid && f.type === "date") : undefined;
   const start = dateField(b.startField),
     end = dateField(b.endField);
   if (!start || (b.endField && (!end || end.id === start.id)))
     throw new HttpError(400, "Ungültiges Datumsfeld.");
-  const cells = JSON.parse(String(row.cells)) as Record<string, unknown>;
-  const first = cells[start.id],
+  const cells: Row["cells"] = JSON.parse(String(row.cells));
+  const first = z.string().safeParse(cells[start.id]).data,
     zone = b.timeZone;
   if (
-    typeof first !== "string" ||
     !first ||
     !occurrenceDates(first, rule, b.date, b.date, 1, zone).includes(b.date)
   )
     throw new HttpError(409, "Diesen Termin gibt es in der Serie nicht.");
   if (b.mode === "single" && (rule.exclude?.length || 0) >= 200)
     throw new HttpError(409, "Diese Serie hat bereits 200 Ausnahmen.");
-  const copy = { ...cells, [start.id]: occurrenceValue(first, first, b.date, zone) };
-  if (end && typeof cells[end.id] === "string" && cells[end.id])
-    copy[end.id] = occurrenceValue(cells[end.id] as string, first, b.date, zone);
+  const copy: Row["cells"] = { ...cells, [start.id]: occurrenceValue(first, first, b.date, zone) };
+  const last = end && z.string().safeParse(cells[end.id]).data;
+  if (end && last) copy[end.id] = occurrenceValue(last, first, b.date, zone);
   // Splitting a series: the old one ends the day before, the new record
   // continues the rule (remaining count, later exclusions) from this date.
   let tail = "",

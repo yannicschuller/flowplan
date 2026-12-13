@@ -131,7 +131,7 @@ function countsOf(queue: StudyCard[]) {
 
 export function CustomStudyFocus({ pageId, viewId, title, choice, onClose }: { pageId: string; viewId?: string; title: string; choice: CustomStudyChoice; onClose: () => void }) {
   const t = useT();
-  const zone = useMemo(localZone, []);
+  const [zone] = useState(localZone);
   const session = useRef<{ base: CustomAnswer | null; queue: SessionQueue<StudyCard>; before: SessionQueue<StudyCard>[]; reschedule: boolean }>({ base: null, queue: sessionStart([]), before: [], reschedule: false });
   const [practice, setPractice] = useState(!reschedules(choice.mode, choice.reschedule));
   const backend = useMemo<FocusBackend>(() => {
@@ -140,7 +140,7 @@ export function CustomStudyFocus({ pageId, viewId, title, choice, onClose }: { p
       // One card at a time: the session's queue decides what comes next.
       return { ...s.base!, counts: countsOf(s.queue.queue), nextDue: null, cards: s.queue.queue.slice(0, 1) };
     };
-    const view0 = { ...(viewId ? { viewId } : {}) };
+    const view0 = viewId ? { viewId } : {};
     return {
       custom: { practice },
       load: async () => {
@@ -150,9 +150,9 @@ export function CustomStudyFocus({ pageId, viewId, title, choice, onClose }: { p
             action: "study.custom",
             pageId,
             mode: choice.mode,
-            ...(choice.mode === "forgotten" || choice.mode === "ahead" ? { days: choice.days } : {}),
+            ...((choice.mode === "forgotten" || choice.mode === "ahead") && { days: choice.days }),
             limit: choice.limit,
-            ...(choice.mode === "cram" ? { query: choice.query } : {}),
+            ...(choice.mode === "cram" && { query: choice.query }),
             reschedule: choice.reschedule,
             zone,
             ...view0,
@@ -195,12 +195,12 @@ export function CustomStudyFocus({ pageId, viewId, title, choice, onClose }: { p
     // The choice is fixed for the session.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pageId, viewId, zone, practice]);
-  const names: Record<CustomMode, string> = {
+  const names = {
     forgotten: t("Vergessene Karten", "Forgotten cards"),
     ahead: t("Vorausschauend", "Reviewing ahead"),
     preview: t("Vorschau", "Preview"),
     cram: t("Pauken", "Cram"),
-  };
+  } satisfies Record<CustomMode, string>;
   return (
     <FocusSession
       pageId={pageId}

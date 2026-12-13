@@ -9,6 +9,7 @@
 // "Space content steps"). On globalThis because bundles may hold this module
 // more than once (as in modules/platform/data-steps-registry.ts).
 import type { Identity, Page } from "@/modules/shared/types";
+import type { DuplicatePages } from "./duplicate-pages";
 
 export type SpaceContentSteps = {
   // What a new page of this kind gets next to its page row: a notebook its
@@ -20,17 +21,19 @@ export type SpaceContentSteps = {
     workflow: (pageId: string, workspaceId: string, userId: string) => Promise<void>;
   };
   // "Seite duplizieren" (modules/documents/page-tree.ts duplicatePages).
-  duplicatePages: (user: Identity, tree: Page[], workspaceId: string, spaceId: string, root: Page | undefined, owner: Identity) => Promise<unknown>;
+  duplicatePages: (user: Identity, tree: Page[], workspaceId: string, spaceId: string, root: Page | undefined, owner: Identity) => ReturnType<DuplicatePages>;
   // Tags and properties of pages that moved into `target`: mapped onto the
   // target's by name, or copied there (modules/documents/meta-scope-server.ts
   // moveForeignMeta, then applyMovePlan with the plan "auto").
   mapForeignMeta: (user: Identity, pageIds: string[], target: { workspaceId: string; spaceId: string }) => Promise<void>;
 };
 
-const holder = globalThis as unknown as { flowplanSpaceContentSteps?: SpaceContentSteps };
+declare global {
+  var flowplanSpaceContentSteps: SpaceContentSteps | undefined;
+}
 
 export function registerSpaceContentSteps(steps: SpaceContentSteps): void {
-  holder.flowplanSpaceContentSteps = steps;
+  globalThis.flowplanSpaceContentSteps = steps;
 }
 
 // The error of a missing registration, recognised by its code (not by
@@ -45,7 +48,7 @@ export class SpaceContentStepsNotRegisteredError extends Error {
 }
 
 export function spaceContentSteps(): SpaceContentSteps {
-  const steps = holder.flowplanSpaceContentSteps;
+  const steps = globalThis.flowplanSpaceContentSteps;
   if (!steps) throw new SpaceContentStepsNotRegisteredError();
   return steps;
 }

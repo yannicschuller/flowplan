@@ -13,6 +13,10 @@ export async function syncStudyReviews(userId: string) {
   // Nothing of this person left: the flag goes until the next
   // rating made offline. An unreadable store keeps it, so the next start
   // tries again.
-  const left = await storedReviews(userId).catch(() => null);
-  if (left && !left.length) setStudyPendingFlag(false);
+  try {
+    const left = await storedReviews(userId);
+    if (!left.length) setStudyPendingFlag(false);
+  } catch (error) {
+    console.warn("study: offline ratings unreadable", error);
+  }
 }

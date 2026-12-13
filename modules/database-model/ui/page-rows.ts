@@ -7,15 +7,16 @@
 // Above the threshold (`rowsPaged`) the answer has no records: the view
 // loads windows of them (modules/databases/ui/row-window.ts) and keeps them in the
 // page's data; a refresh keeps those until the view loads them anew.
+import { util } from "zod";
 import type { DocumentPreview } from "@/modules/document-model/document-preview";
 import type { Row } from "@/modules/shared/types";
 
 // What a slim record leaves out when empty (modules/databases/row-delta.ts SLIM_TEXTS).
 const TEXTS = ["content", "icon", "cover", "recurrence", "repeat"] as const;
 // documentPreview("") – shared, never changed by the views.
-const EMPTY_PREVIEW: DocumentPreview = Object.freeze({ html: "<p></p>", text: "", hasContent: false }) as DocumentPreview;
+const EMPTY_PREVIEW: DocumentPreview = Object.freeze({ html: "<p></p>", text: "", hasContent: false });
 
-export type RowsDelta = { changed: Record<string, unknown>[]; removed: string[] };
+export type RowsDelta = { changed: Partial<Row>[]; removed: string[] };
 // What the view of a large database loaded (modules/databases/ui/row-window.ts).
 export type RowWindowInfo = {
   viewId: string;
@@ -23,7 +24,7 @@ export type RowWindowInfo = {
   // Every record of the database, not a window (a view that needs them all).
   all: boolean;
   total: number;
-  summaries?: Record<string, unknown>;
+  summaries?: Row["cells"];
   cursor: string;
 };
 type AppRows = {
@@ -37,19 +38,19 @@ type AppRows = {
 };
 
 // A slim record whole again (a full one stays as it is).
-export function expandRow(raw: Record<string, unknown>, pageId: string, role: string | undefined): Row {
-  const row = raw as Row & Record<string, unknown>;
+export function expandRow(row: Partial<Row>, pageId: string, role: string | undefined): Row;
+export function expandRow(row: Omit<Partial<Row>, "role"> & { role?: string }, pageId: string, role: string | undefined) {
   if (row.page_id === undefined) row.page_id = pageId;
   for (const key of TEXTS) if (row[key] === undefined) row[key] = "";
   if (row.number === undefined) row.number = null;
   if (row.access === undefined) row.access = "inherit";
-  if (row.role === undefined && role) row.role = role as Row["role"];
+  if (row.role === undefined && role) row.role = role;
   if (row.preview === undefined) row.preview = EMPTY_PREVIEW;
   if (row.updated_at === undefined) row.updated_at = row.created_at;
   if (row.updated_by === undefined) row.updated_by = row.created_by;
   return row;
 }
-export const expandRows = (rows: readonly Record<string, unknown>[], pageId: string, role: string | undefined) => rows.map((r) => expandRow(r, pageId, role));
+export const expandRows = (rows: readonly Partial<Row>[], pageId: string, role: string | undefined) => rows.map((r) => expandRow(r, pageId, role));
 
 // The order of the server (`ORDER BY position`, the index's id after it).
 const byPosition = (a: Row, b: Row) => a.position - b.position || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
@@ -57,8 +58,10 @@ const byPosition = (a: Row, b: Row) => a.position - b.position || (a.id < b.id ?
 // The delta merged into the records the tab has: removed ones go, changed
 // ones replace theirs, new ones join – in the server's order. Records not
 // named keep their object (the views' memos stay valid).
-export function mergeDelta(rows: readonly Row[], delta: RowsDelta, pageId: string, role: string | undefined): Row[] {
-  if (!delta.changed.length && !delta.removed.length) return rows as Row[];
+export function mergeDelta(rows: Row[], delta: RowsDelta, pageId: string, role: string | undefined): Row[];
+export function mergeDelta(rows: readonly Row[], delta: RowsDelta, pageId: string, role: string | undefined): readonly Row[];
+export function mergeDelta(rows: readonly Row[], delta: RowsDelta, pageId: string, role: string | undefined) {
+  if (!delta.changed.length && !delta.removed.length) return rows;
   const gone = new Set(delta.removed);
   const changed = new Map(delta.changed.map((r) => [String(r.id), expandRow(r, pageId, role)]));
   const out: Row[] = [];
@@ -88,7 +91,7 @@ export function pageRequest(pageId: string, previous: AppRows | null | undefined
 // into the records the tab had, windows kept until the view loads anew.
 // An answer of the API's shape (no cursor) stays as it is.
 export function withPageRows<T extends AppRows>(answer: T, previous: AppRows | null | undefined): T {
-  if (!answer || typeof answer !== "object" || !answer.rowsCursor) return answer;
+  if (!answer || (!util.isObject(answer) && !Array.isArray(answer)) || !answer.rowsCursor) return answer;
   const pageId = answer.page.id;
   const same = !!previous && previous.page.id === pageId;
   if (answer.rowsPaged) {
@@ -98,11 +101,12 @@ export function withPageRows<T extends AppRows>(answer: T, previous: AppRows | n
     return { ...answer, ...kept };
   }
   if (answer.rowsDelta) {
-    const { rowsDelta, ...rest } = answer;
+    const rest = { ...answer };
+    delete rest.rowsDelta;
     // Without the records the delta belongs to (another page meanwhile):
     // nothing to merge into – the next refresh loads them all.
-    if (!same || !previous!.rows) return { ...rest, rows: [], rowsCursor: undefined } as unknown as T;
-    return { ...rest, rows: mergeDelta(previous!.rows, rowsDelta, pageId, answer.role) } as unknown as T;
+    if (!same || !previous!.rows) return { ...rest, rows: [], rowsCursor: undefined };
+    return { ...rest, rows: mergeDelta(previous!.rows, answer.rowsDelta, pageId, answer.role) };
   }
-  return { ...answer, rows: expandRows((answer.rows || []) as unknown as Record<string, unknown>[], pageId, answer.role) };
+  return { ...answer, rows: expandRows(answer.rows || [], pageId, answer.role) };
 }

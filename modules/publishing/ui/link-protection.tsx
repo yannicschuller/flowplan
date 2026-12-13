@@ -5,10 +5,14 @@
 import { DatePart } from "@/modules/ui/ui/date-part";
 import { displayDateTime } from "@/modules/shared/display-date";
 import { CalendarBlank, LockSimple } from "@phosphor-icons/react";
+import { publishingError, usePublishingAction } from "./publishing-action";
 import { useState } from "react";
 import { useT } from "@/modules/i18n/ui/i18n";
 
 export type ProtectionPatch = { password?: string | null; expiresAt?: number | null };
+
+export type ShareResult = boolean | { ok?: boolean; token?: string } | { id: string; offline: boolean } | null;
+type SaveProtection = (patch: ProtectionPatch) => Promise<ShareResult>;
 
 // "2026-11-12T14:00" in local time, as <input type="datetime-local"> wants it.
 export function localInputValue(ms: number | null | undefined) {
@@ -47,17 +51,22 @@ export function ProtectionChips({ password, expiresAt }: { password: boolean; ex
 }
 
 // Saves one change; clears the field the change came from on success.
-function useSave(onSave: (patch: ProtectionPatch) => Promise<unknown>) {
-  const [busy, setBusy] = useState(false);
-  const save = async (patch: ProtectionPatch, done: () => void) => {
-    setBusy(true);
+function useSave(onSave: SaveProtection) {
+  const { busy, begin, finish } = usePublishingAction("protection");
+  const [error, setError] = useState("");
+  const save = async (patch: ProtectionPatch, done?: () => void) => {
+    const signal = begin();
+    if (!signal) return;
+    setError("");
     try {
-      if (await onSave(patch)) done();
+      if (await onSave(patch) && !signal.aborted) done?.();
+    } catch (cause) {
+      setError(publishingError(cause, patch.password ?? ""));
     } finally {
-      setBusy(false);
+      finish(signal);
     }
   };
-  return { busy, save };
+  return { busy, save, error };
 }
 
 // Groups, no <label>s: WebKit passes taps on their buttons ("Kein Ablauf",
@@ -71,11 +80,11 @@ export function PasswordEditor({
   label: string;
   password: boolean;
   disabled?: boolean;
-  onSave: (patch: ProtectionPatch) => Promise<unknown>;
+  onSave: SaveProtection;
 }) {
   const t = useT();
   const [value, setValue] = useState("");
-  const { busy, save } = useSave(onSave);
+  const { busy, save, error } = useSave(onSave);
   const off = disabled || busy;
   return (
     <div className="field-group protection-field">
@@ -91,15 +100,16 @@ export function PasswordEditor({
           value={value}
           onChange={(e) => setValue(e.target.value)}
         />
-        <button type="button" className="button compact" disabled={off || value.length < 6} onClick={() => void save({ password: value }, () => setValue(""))}>
+        <button type="button" className="button compact" disabled={off || value.length < 6} onClick={() => save({ password: value }, () => setValue((latest) => latest === value ? "" : latest))}>
           {password ? t("Ändern", "Change") : t("Festlegen", "Set")}
         </button>
         {password && (
-          <button type="button" className="button compact" disabled={off} onClick={() => void save({ password: null }, () => setValue(""))}>
+          <button type="button" className="button compact" disabled={off} onClick={() => save({ password: null }, () => setValue((latest) => latest === value ? "" : latest))}>
             {t("Entfernen", "Remove")}
           </button>
         )}
       </span>
+      {error && <p role="alert" className="field-error">{error}</p>}
       <small className="muted">{t("Mindestens 6 Zeichen. Besucher geben es einmal pro Gerät ein.", "At least 6 characters. Visitors enter it once per device.")}</small>
     </div>
   );
@@ -114,11 +124,11 @@ export function ExpiryEditor({
   label: string;
   expiresAt: number | null;
   disabled?: boolean;
-  onSave: (patch: ProtectionPatch) => Promise<unknown>;
+  onSave: SaveProtection;
 }) {
   const t = useT();
   const [value, setValue] = useState(localInputValue(expiresAt));
-  const { busy, save } = useSave(onSave);
+  const { busy, save, error } = useSave(onSave);
   const off = disabled || busy;
   return (
     <div className="field-group protection-field">
@@ -134,16 +144,17 @@ export function ExpiryEditor({
           type="button"
           className="button compact"
           disabled={off || !value || value === localInputValue(expiresAt)}
-          onClick={() => void save({ expiresAt: fromLocalInput(value) }, () => {})}
+          onClick={() => save({ expiresAt: fromLocalInput(value) })}
         >
           {t("Speichern", "Save")}
         </button>
         {expiresAt && (
-          <button type="button" className="button compact" disabled={off} onClick={() => void save({ expiresAt: null }, () => setValue(""))}>
+          <button type="button" className="button compact" disabled={off} onClick={() => save({ expiresAt: null }, () => setValue((latest) => latest === value ? "" : latest))}>
             {t("Kein Ablauf", "No expiry")}
           </button>
         )}
       </span>
+      {error && <p role="alert" className="field-error">{error}</p>}
       <small className="muted">{t("Danach zeigt der Link nur noch „abgelaufen“ – auch für Dateien.", "Afterwards the link only shows “expired” – files included.")}</small>
     </div>
   );

@@ -9,7 +9,7 @@ import fc from "fast-check";
 import { check, nastyText } from "./helpers/properties";
 import { type CsvContext, csvImporter, databaseCsv, parseCsvFile } from "../modules/databases/database-csv";
 import { escapeInline } from "../modules/shared/inline-markdown";
-import type { Field } from "../modules/shared/types";
+import type { Field, Row } from "../modules/shared/types";
 
 const ctx: CsvContext = { untitled: "Untitled", unavailable: "Not available" };
 
@@ -36,11 +36,10 @@ const columnName = fc
   .array(fc.oneof(fc.constantFrom(...CSV_TEXT), fc.constantFrom("Name", "Notiz", "Status", "日付", "Größe")), { minLength: 1, maxLength: 4 })
   .map((parts) => parts.join("").replace(/^\ufeff+/, "") || "Name");
 
-type Table = { fields: Field[]; rows: { cells: Record<string, unknown> }[] };
 const OPTIONS = ["Night, Weekend", "Day", "a,b", "\"quoted\"", "x;y"];
 // A table: the title (plain text), other text (formatted text, #126), a
 // number and a multi-select property; unique column names.
-const table: fc.Arbitrary<Table> = fc
+const table = fc
   .tuple(fc.uniqueArray(columnName, { minLength: 4, maxLength: 4, selector: (name) => name.trim().toLowerCase() }), fc.integer({ min: 1, max: 5 }))
   .chain(([names, count]) => {
     const fields: Field[] = [
@@ -58,19 +57,19 @@ const table: fc.Arbitrary<Table> = fc
         tags: fc.uniqueArray(fc.constantFrom(...OPTIONS), { maxLength: 3 }),
       })
       // Formatted text is stored as inline Markdown.
-      .map((cells) => ({ cells: { ...cells, note: escapeInline(cells.note) } as Record<string, unknown> }));
+      .map((cells) => ({ cells: { ...cells, note: escapeInline(cells.note) } }));
     return fc.record({ fields: fc.constant(fields), rows: fc.array(row, { minLength: count, maxLength: count }) });
   });
 
 // What the import makes of the export, in the export's order.
-function roundTrip({ fields, rows }: Table, bom: boolean) {
+function roundTrip({ fields, rows }: { fields: Field[]; rows: Pick<Row, "cells">[] }, bom: boolean) {
   const csv = databaseCsv(fields, fields, rows, ctx);
   const parsed = parseCsvFile((bom ? "\ufeff" : "") + csv);
   assert.equal(parsed.unreadable, false, csv);
   return { csv, parsed, cells: parsed.rows.map(csvImporter(fields, fields, ctx)) };
 }
 test("property: a CSV export reads back as the same table", () => {
-  check(
+  return check(
     fc.property(table, fc.boolean(), (t, bom) => {
       const { csv, parsed, cells } = roundTrip(t, bom);
       assert.deepEqual(parsed.columns, t.fields.map((f) => f.name), csv);
@@ -85,7 +84,7 @@ test("property: a CSV export reads back as the same table", () => {
 // another candidate (";", tab, "|") turns up the same number of times in
 // every cell must not make it the delimiter.
 test("property: text full of semicolons, tabs or pipes does not change the delimiter", () => {
-  check(
+  return check(
     fc.property(
       fc.constantFrom(";", "\t", "|"),
       fc.integer({ min: 1, max: 3 }),

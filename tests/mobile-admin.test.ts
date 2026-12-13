@@ -4,6 +4,7 @@
 // without live numbers when the statistics are off.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { z } from "zod";
 import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -23,7 +24,7 @@ async function account(name: string, groups: string[]) {
     token = id();
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${name}@example.test`);
   await run("INSERT INTO sessions(token,user_id,groups_json,expires) VALUES(?,?,?,?)", token, uid, JSON.stringify(groups), Date.now() + 3600000);
-  const user = { id: uid, name, email: `${name}@example.test`, groups, isAdmin: groups.includes("flowplan-admins"), disabled: 0, created_at: "" } as Identity;
+  const user: Identity = { id: uid, name, email: `${name}@example.test`, groups, isAdmin: groups.includes("flowplan-admins"), disabled: 0, created_at: "" };
   const { deviceToken } = await registerMobileDevice(user, token, { installationId: randomUUID(), platform: "ios" });
   return { user, token, header: `Bearer ${deviceToken}` };
 }
@@ -58,18 +59,20 @@ test("the route refuses everyone but administrators' devices", () => {
 test("state, live numbers and storage as numbers and codes", async () => {
   await account("widget-admin-2", ["flowplan-admins"]);
   await saveMetricsSetting(true);
-  const s = await mobileAdminSummary(Date.now(), { latest: "99.0.0" } as never);
+  const s = await mobileAdminSummary(Date.now(), {
+    current: "1.0.0", latest: "99.0.0", url: "", name: "", publishedAt: null, security: [], beta: false,
+  });
   assert.ok(["ok", "notice", "problem"].includes(s.health.state));
   // No mail server in a fresh instance: a notice.
   assert.ok(s.health.notices.includes("mailOff"));
   assert.equal(s.health.state, s.health.problems.length ? "problem" : "notice");
   assert.equal(s.update, "99.0.0");
-  assert.equal(typeof s.version, "string");
+  assert.equal(z.util.getParsedType(s.version), "string");
   assert.ok(s.live);
-  assert.equal(typeof s.live.activeNow, "number");
-  assert.equal(typeof s.live.signinsToday, "number");
+  assert.equal(z.util.getParsedType(s.live.activeNow), "number");
+  assert.equal(z.util.getParsedType(s.live.signinsToday), "number");
   assert.equal(s.live.requests24h.length, 24);
-  assert.equal(typeof s.storage.bytes, "number");
+  assert.equal(z.util.getParsedType(s.storage.bytes), "number");
   // No names or addresses anywhere.
   const text = JSON.stringify(s);
   assert.doesNotMatch(text, /widget-admin|example\.test/);

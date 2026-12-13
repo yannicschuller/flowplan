@@ -7,6 +7,7 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Identity } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-publication-auto-"));
 process.env.APP_URL = "https://flowplan.example.test";
 const { id, run, one, all } = await import("../modules/platform/db");
@@ -27,7 +28,7 @@ const owner = await user("owner"),
   space = boot.spaces[0].id;
 await run("INSERT INTO members VALUES(?,?,?)", wid, colleague.id, "editor");
 const create = async (who: Identity, title: string, parentId?: string | null, extra: Record<string, unknown> = {}) =>
-  ((await command(who, { action: "page.create", workspaceId: wid, spaceId: space, title, parentId, ...extra })) as { id: string }).id;
+  createdResult(await command(who, { action: "page.create", workspaceId: wid, spaceId: space, title, parentId, ...extra })).id;
 const publish = async (pageId: string, autoChildren: boolean, includeChildren = true) =>
   await command(owner, { action: "page.publish", pageId, enabled: true, includeChildren, autoChildren });
 const token = async (pageId: string) => (await one<{ public_token: string }>("SELECT public_token FROM pages WHERE id=?", pageId))!.public_token;
@@ -86,7 +87,7 @@ test("duplicated into and restored from the trash into the published tree", asyn
   const root = await create(owner, "Doku"),
     child = await create(owner, "Kapitel", root);
   await publish(root, true);
-  const copy = ((await command(owner, { action: "page.duplicate", pageId: child })) as { id: string }).id;
+  const copy = createdResult(await command(owner, { action: "page.duplicate", pageId: child })).id;
   assert.ok((await published(root)).has(copy));
   const trashed = await create(owner, "Gelöscht", root);
   await command(owner, { action: "page.delete", pageId: trashed });

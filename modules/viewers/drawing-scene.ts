@@ -20,7 +20,7 @@ import {
   type Mat,
   type Pt,
 } from "./drawing-geometry";
-import { BYBLOCK, BYLAYER, INK, resolveColor, type ColorRef, type Drawing, type DrawingEntity, type TextAnchor } from "./drawing-model";
+import { BYLAYER, INK, resolveColor, type ColorRef, type Drawing, type DrawingEntity, type TextAnchor } from "./drawing-model";
 
 export type BatchKind = "stroke" | "fill" | "tint";
 export type Batch = {
@@ -31,11 +31,11 @@ export type Batch = {
   // Dash pattern in drawing units (empty: continuous).
   dash: number[];
   // x, y pairs relative to the scene's origin.
-  points: Float32Array;
+  points: Float32Array<ArrayBuffer>;
   // Where each polyline (or ring) starts, as a point index; a fill batch
   // groups rings into shapes with `shapes` (index into starts).
-  starts: Uint32Array;
-  shapes?: Uint32Array;
+  starts: Uint32Array<ArrayBuffer>;
+  shapes?: Uint32Array<ArrayBuffer>;
   bounds: [number, number, number, number];
 };
 export type SceneText = { layer: number; color: number; x: number; y: number; height: number; rotation: number; lines: string[]; anchor: TextAnchor; lineSpacing: number };
@@ -49,7 +49,7 @@ export type DrawingScene = {
   batches: Batch[];
   texts: SceneText[];
   // Ends, vertices and centres (x, y pairs relative to the origin).
-  snaps: Float64Array;
+  snaps: Float64Array<ArrayBuffer>;
   // [minX, minY, maxX, maxY] relative to the origin, or null when empty.
   bounds: [number, number, number, number] | null;
   entities: number;
@@ -384,8 +384,8 @@ export function buildScene(drawing: Drawing, maxPoints = MAX_POINTS): DrawingSce
 }
 
 export function sceneTransferables(scene: DrawingScene): ArrayBuffer[] {
-  const list: ArrayBuffer[] = [scene.snaps.buffer as ArrayBuffer];
-  for (const b of scene.batches) for (const a of [b.points, b.starts, b.shapes]) if (a) list.push(a.buffer as ArrayBuffer);
+  const list: ArrayBuffer[] = [scene.snaps.buffer];
+  for (const b of scene.batches) for (const a of [b.points, b.starts, b.shapes]) if (a) list.push(a.buffer);
   return list;
 }
 

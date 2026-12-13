@@ -9,6 +9,8 @@ import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Identity } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
+import { tokenResult } from "./helpers/token-result";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-publication-appearance-"));
 process.env.APP_URL = "https://flowplan.example.test";
 const { id, run, one } = await import("../modules/platform/db");
@@ -28,7 +30,7 @@ const owner = await user("owner"),
   wid = await createWorkspace(owner.id, "Looks"),
   space = (await bootstrap(owner, wid)).spaces[0].id;
 const create = async (title: string) =>
-  ((await command(owner, { action: "page.create", workspaceId: wid, spaceId: space, title })) as { id: string }).id;
+  createdResult(await command(owner, { action: "page.create", workspaceId: wid, spaceId: space, title })).id;
 const publish = (pageId: string, extra: Record<string, unknown> = {}) =>
   command(owner, { action: "page.publish", pageId, enabled: true, includeChildren: false, ...extra });
 const appearance = async (pageId: string) => (await publicationSettings(pageId)).appearance;
@@ -127,7 +129,7 @@ test("publications from before #526 use the publisher's current settings, and ke
 test("share links keep their creator's settings from when they were made", async () => {
   const e = await create("Link");
   await setMine("inline", "literata", false);
-  const { token: link } = (await command(owner, { action: "share.create", pageId: e, name: "Team", role: "viewer" })) as { token: string };
+  const { token: link } = tokenResult(await command(owner, { action: "share.create", pageId: e, name: "Team", role: "viewer" }));
   await setMine("above", null, true);
   assert.deepEqual(await shareAppearance(link), { pageIcon: "inline", font: "literata", strikeDoneTasks: false });
   // Links from before #526: the creator's current settings.

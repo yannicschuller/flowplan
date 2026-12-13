@@ -67,9 +67,10 @@ const limitsOf = (gid: string) => exists(groupLimitsTable, eq(groupLimitsTable.t
 export const MAX_GROUP_NAME = 200;
 
 // A group name: trimmed, 1–200 characters, no control characters.
-export function groupName(raw: unknown) {
-  if (typeof raw !== "string" || !raw.trim()) throw new HttpError(400, "Gruppenname fehlt.");
-  const name = raw.trim();
+const groupNameInput = z.string();
+export function groupName(raw: string | undefined) {
+  const name = groupNameInput.safeParse(raw).data?.trim();
+  if (!name) throw new HttpError(400, "Gruppenname fehlt.");
   if (name.length > MAX_GROUP_NAME) throw new HttpError(400, "Der Gruppenname darf höchstens 200 Zeichen haben.");
   // eslint-disable-next-line no-control-regex
   if (/[\u0000-\u001f\u007f]/.test(name)) throw new HttpError(400, "Der Gruppenname enthält Steuerzeichen.");
@@ -84,7 +85,7 @@ async function scimGroup(raw: string) {
 }
 
 // The workspace group a command names, its workspace locked; owners only.
-async function ownedGroup(user: Identity, raw: unknown): Promise<GroupRow> {
+async function ownedGroup(user: Identity, raw: string | undefined): Promise<GroupRow> {
   const key = z.string().min(1).max(300).parse(raw);
   const scim = await scimGroup(key);
   if (scim)
@@ -92,11 +93,11 @@ async function ownedGroup(user: Identity, raw: unknown): Promise<GroupRow> {
   if (isDirectoryKey(key))
     throw new HttpError(409, `Die Gruppe „${directoryName(key)}“ kommt aus dem Verzeichnis (LDAP oder SSO). Ändere sie dort.`);
   const gid = z.uuid().parse(key);
-  const [g] = (await orm.select({ id: groupsTable.id, workspace_id: groupsTable.workspace_id, name: groupsTable.name }).from(groupsTable).where(eq(groupsTable.id, gid)).limit(1)) as GroupRow[];
+  const [g] = await orm.select({ id: groupsTable.id, workspace_id: groupsTable.workspace_id, name: groupsTable.name }).from(groupsTable).where(eq(groupsTable.id, gid)).limit(1);
   if (!g?.workspace_id) throw new HttpError(404, "Gruppe nicht gefunden.");
   await lockMembership(g.workspace_id);
   await requireMember(user, g.workspace_id, "owner");
-  return g;
+  return { id: g.id, name: g.name, workspace_id: g.workspace_id };
 }
 
 export type GroupUsage = {
@@ -148,14 +149,14 @@ async function usageOf(user: Identity, g: GroupRow): Promise<GroupUsage> {
         .select({
           id: m.id,
           sso_group: m.sso_group,
-          role: m.role,
+          role: sql<Role | null>`${m.role}`,
           // Qualified: a bare column of a one-table select renders unqualified.
           scim: sql<number>`exists(select 1 from ${scimGroupsTable} where lower(${scimGroupsTable.display_name}) = lower(${m}.${sql.identifier("sso_group")}))`,
         })
         .from(m)
         .where(eq(m.group_id, g.id))
         .orderBy(asc(m.sso_group))
-    ).map((r) => ({ id: r.id, ssoGroup: r.sso_group, role: r.role as Role | null, scim: !!Number(r.scim) })),
+    ).map((r) => ({ id: r.id, ssoGroup: r.sso_group, role: r.role, scim: !!Number(r.scim) })),
     aiQuota: await aiQuotaOf(g.id),
     aiModel: await aiModelOf(g.id),
     limits: await limitsOf(g.id),
@@ -163,13 +164,13 @@ async function usageOf(user: Identity, g: GroupRow): Promise<GroupUsage> {
 }
 
 // group.usage: where a group is used, before deleting it. Changes nothing.
-export async function groupUsage(user: Identity, b: Record<string, unknown>) {
+export async function groupUsage(user: Identity, b: { groupId?: string }) {
   return await usageOf(user, await ownedGroup(user, b.groupId));
 }
 
 // group.rename: a new name; unique in the workspace (without case), so the
 // pickers and the limits file can tell the groups apart.
-export async function renameGroup(user: Identity, b: Record<string, unknown>) {
+export async function renameGroup(user: Identity, b: { groupId?: string; name?: string }) {
   const g = await ownedGroup(user, b.groupId);
   const name = groupName(b.name);
   if (name === g.name) return { ok: true as const, limitsFile: false };
@@ -182,7 +183,7 @@ export async function renameGroup(user: Identity, b: Record<string, unknown>) {
 }
 
 // group.delete: the group and everything it granted; answers what went.
-export async function deleteGroup(user: Identity, b: Record<string, unknown>) {
+export async function deleteGroup(user: Identity, b: { groupId?: string; confirmName?: string }) {
   const g = await ownedGroup(user, b.groupId);
   // The caller confirms the name they saw, so a renamed group is not
   // deleted by an old dialog.
@@ -226,7 +227,7 @@ export type SpaceAccessInfo = {
 
 // space.access: who has access to a space – the groups and people with a
 // grant, the owner and the visibility. Workspace owners (as grant.set).
-export async function spaceAccess(user: Identity, b: Record<string, unknown>): Promise<SpaceAccessInfo> {
+export async function spaceAccess(user: Identity, b: { spaceId?: string }): Promise<SpaceAccessInfo> {
   const s = await one<Space>("SELECT * FROM spaces WHERE id=?", z.uuid().parse(b.spaceId));
   if (!s) throw new HttpError(404, "Bereich nicht gefunden.");
   // A sub-space's own access (#818): also who manages it (as grant.set).
@@ -234,10 +235,10 @@ export async function spaceAccess(user: Identity, b: Record<string, unknown>): P
   if (s.parent_id && (await (await import("./space-manage")).canManageSpace(user, s))) await requireMember(user, s.workspace_id, "editor");
   else await requireMember(user, s.workspace_id, "owner");
   const gr = grantsTable;
-  const grants = (await orm
-    .select({ user_id: sql<string>`coalesce(${gr.user_id}, '')`, group_id: sql<string>`coalesce(${gr.group_id}, '')`, role: gr.role })
+  const grants = await orm
+    .select({ user_id: sql<string>`coalesce(${gr.user_id}, '')`, group_id: sql<string>`coalesce(${gr.group_id}, '')`, role: sql<"viewer" | "editor">`${gr.role}` })
     .from(gr)
-    .where(and(eq(gr.resource_id, s.id), eq(gr.resource_kind, "space"), eq(gr.workspace_id, s.workspace_id)))) as { user_id: string; group_id: string; role: "viewer" | "editor" }[];
+    .where(and(eq(gr.resource_id, s.id), eq(gr.resource_kind, "space"), eq(gr.workspace_id, s.workspace_id)));
   const groups = await orm
     .select({
       id: groupsTable.id,

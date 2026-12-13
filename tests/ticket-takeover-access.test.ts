@@ -1,9 +1,11 @@
+import { z } from "zod"
 import assert from "node:assert/strict"
 import { mkdtempSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { test } from "node:test"
 import type { Field, Identity } from "../modules/shared/types"
+import { createdResult } from "./helpers/created-result"
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-ticket-access-"))
 const { id, run } = await import("../modules/platform/db")
@@ -24,14 +26,14 @@ await run("INSERT INTO members VALUES(?,?,?)", workspaceId, editor.id, "editor")
 const spaceId = (await bootstrap(owner, workspaceId)).spaces[0].id
 
 async function createDatabase(title: string, field?: Field) {
-  const { id: pageId } = (await command(owner, {
+  const { id: pageId } = createdResult(await command(owner, {
     action: "page.create",
     workspaceId,
     spaceId,
     title,
     kind: "database",
     databaseKind: "empty",
-  })) as { id: string }
+  }))
   if (field) {
     const { fields, views, version } = await database(pageId)
     await command(owner, { action: "database.update", pageId, fields: [...fields, field], views, version })
@@ -45,22 +47,26 @@ test("a hidden source cannot be previewed by an editor and its copy keeps the or
   await command(owner, { action: "row.create", pageId, cells: { nr: "OLD-42" } })
   const preview = { action: "ticket.numbers", pageId, fieldId: "nr" }
   await assert.rejects(command(editor, preview), { status: 400 })
-  const result = (await command(owner, preview)) as { preview: { highest: number } }
+  const result = await command(owner, preview)
+  assert.ok(result instanceof Object && "preview" in result && result.preview instanceof Object && "highest" in result.preview)
   assert.equal(result.preview.highest, 42)
 
   // The owner makes the ticket field public to the team, keeping the original text private.
   const { fields, views, version } = await database(pageId)
-  const { copyField } = (await command(owner, {
+  const updated = await command(owner, {
     action: "database.update",
     pageId,
     version,
     views,
     fields: fields.map((f) => (f.id === "nr" ? { id: f.id, name: f.name, type: "id" } : f)),
     ticketTakeover: { fieldId: "nr", copyName: "Original" },
-  })) as { copyField: string }
+  })
+  assert.ok(updated instanceof Object && "copyField" in updated)
+  const copyField = z.string().parse(updated.copyField)
   assert.deepEqual((await database(pageId)).fields.find((f) => f.id === copyField)?.access, access)
   assert.equal((await rows(pageId))[0].cells[copyField], "OLD-42")
-  const visible = (await pageData(editor, pageId)) as { rows: { cells: Record<string, unknown> }[] }
+  const visible = await pageData(editor, pageId)
+  assert.ok("rows" in visible && visible.rows)
   assert.equal(Object.hasOwn(visible.rows[0].cells, copyField), false)
 })
 

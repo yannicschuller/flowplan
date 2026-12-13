@@ -1,9 +1,11 @@
+import { z } from "zod";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Field, Identity } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-plugins-"));
 process.env.PLUGIN_ALLOWED_ORIGINS = "https://plugins.example.org, http://insecure.example.org";
@@ -15,7 +17,6 @@ const plugins = await import("../modules/marketplace/plugins");
 const { publicPluginIds } = await import("../modules/document-model/public-plugins");
 const protocol = await import("../modules/document-model/plugin-protocol");
 const { envPluginOrigins, pluginFrameOrigins } = await import("../modules/marketplace/plugin-origins");
-const { cleanHtml } = await import("../modules/document-model/document-server");
 const { htmlState, stateHtml } = await import("../modules/document-model/document-server");
 const Y = await import("yjs");
 // HTML → stored document state → HTML, as saving a document does.
@@ -33,9 +34,9 @@ enterContentLocale("de");
 async function person(name: string): Promise<Identity> {
   const uid = id();
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${name}@example.test`);
-  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" } as Identity;
+  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" };
 }
-async function fails(fn: () => unknown, status: number) {
+async function fails<Result>(fn: () => Result, status: number) {
   await assert.rejects(async () => fn(), (error: { status?: number }) => error.status === status);
 }
 const owner = await person("plugin-owner"),
@@ -48,7 +49,7 @@ await run("INSERT INTO members VALUES(?,?,?)", wid, viewer.id, "viewer");
 const otherWorkspace = await createWorkspace(stranger.id, "Fremd");
 const space = (await one<{ id: string }>("SELECT id FROM spaces WHERE workspace_id=?", wid))!.id;
 const create = async (title: string, kind = "document", ws = wid, sp = space, who = owner) =>
-  ((await command(who, { action: "page.create", workspaceId: ws, spaceId: sp, title, kind })) as { id: string }).id;
+  createdResult(await command(who, { action: "page.create", workspaceId: ws, spaceId: sp, title, kind })).id;
 const doc = await create("Seite mit Block");
 const db = await create("Aufgaben", "database");
 const foreignDb = await create(
@@ -65,7 +66,7 @@ const served = new Map<string, { status?: number; body: unknown; url?: string }>
 plugins.setPluginFetcher(async (url) => {
   const entry = served.get(url);
   if (!entry) return { url, status: 404, body: "" };
-  return { url: entry.url || url, status: entry.status || 200, body: typeof entry.body === "string" ? entry.body : JSON.stringify(entry.body) };
+  return { url: entry.url || url, status: entry.status || 200, body: z.string().safeParse(entry.body).data ?? JSON.stringify(entry.body) };
 });
 
 test("manifests: the example is valid, broken ones are refused", () => {
@@ -74,7 +75,7 @@ test("manifests: the example is valid, broken ones are refused", () => {
   assert.deepEqual(manifest.blocks.map((b) => b.type), ["counter", "poll"]);
   assert.equal(manifest.entry, "index.html");
   assert.deepEqual(manifest.size, { height: 160, maxHeight: 600 });
-  const bad = (patch: Record<string, unknown>) => assert.throws(() => plugins.parseManifest({ ...example, ...patch }), /Manifest ist ungültig/);
+  const bad = (patch: Partial<{ version: string; name: string; blocks: { type: string; label: string }[]; entry: string; permissions: string[]; size: { height: number; maxHeight?: number } }>) => assert.throws(() => plugins.parseManifest({ ...example, ...patch }), /Manifest ist ungültig/);
   bad({ version: "eins" });
   bad({ name: "" });
   bad({ blocks: [] });
@@ -232,7 +233,7 @@ test("data caps: 64 KB of JSON, bounded heights and search text", () => {
 
 test("permission checks inside a frame", () => {
   const nonce = protocol.createNonce();
-  const message = (extra: Record<string, unknown>) => protocol.parsePluginMessage({ protocol: protocol.PROTOCOL, nonce, id: "1", ...extra }, nonce)!;
+  const message = (extra: { type: "setData"; data: number } | { type: "query"; databaseId: string }) => protocol.parsePluginMessage({ protocol: protocol.PROTOCOL, nonce, id: "1", ...extra }, nonce)!;
   const set = message({ type: "setData", data: 1 });
   const query = message({ type: "query", databaseId: db });
   const editing = { readOnly: false, public: false, permissions: ["write:block", `read:database:${db}`] };
@@ -260,8 +261,8 @@ test("query: granted databases only, with the reader's own rights", async () => 
     { id: "secret", name: "Geheim", type: "text", access: { read: "owners", write: "owners" } },
   ];
   await command(owner, { action: "database.update", pageId: db, version: (await database(db)).version, fields, views: (await database(db)).views });
-  const shared = ((await command(owner, { action: "row.create", pageId: db, cells: { title: "Offen", secret: "xyz-geheim" } })) as { id: string }).id;
-  const hidden = ((await command(owner, { action: "row.create", pageId: db, cells: { title: "Privat" } })) as { id: string }).id;
+  const shared = createdResult(await command(owner, { action: "row.create", pageId: db, cells: { title: "Offen", secret: "xyz-geheim" } })).id;
+  const hidden = createdResult(await command(owner, { action: "row.create", pageId: db, cells: { title: "Privat" } })).id;
   await command(owner, { action: "row.access", pageId: db, rowId: hidden, access: "private", grants: [] });
   const ask = async (who: Identity, databaseId = db, pid = pluginId) =>
     await plugins.queryPluginDatabase(who, { pluginId: pid, pageId: doc, databaseId });

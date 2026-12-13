@@ -12,16 +12,16 @@ import { cn } from "@/modules/ui/cn";
 import { BANNER, BANNERS, BANNER_CLOSE, BANNER_ICONS, BANNER_LINK, BANNER_TEXT, BANNER_TONES } from "./admin-parts";
 
 const ICONS = { info: Info, promo: Megaphone, success: Sparkle, warning: Warning } as const;
-const inAnApp = () => typeof window !== "undefined" && (!!nativeApp() || inDesktopApp() || "FlowplanApp" in window);
+const inAnApp = () => globalThis.window !== undefined && (!!nativeApp() || inDesktopApp() || "FlowplanApp" in window);
 const external = (href: string) => /^https?:\/\//.test(href);
 
 function seen(id: string, clicked: boolean) {
-  void fetch("/api/banners", {
+  return fetch("/api/banners", {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify({ action: "dismiss", id, clicked }),
     keepalive: true,
-  }).catch(() => {});
+  }).then((answer) => answer.ok, () => false);
 }
 
 // preview: the administration's preview – nothing is sent or remembered.
@@ -33,7 +33,7 @@ export function InstanceBanners({ initial, preview = false }: { initial: Banner[
   const close = (b: Banner, clicked: boolean) => {
     if (preview) return;
     setGone((g) => new Set(g).add(b.id));
-    seen(b.id, clicked);
+    return seen(b.id, clicked);
   };
   return (
     <div className={BANNERS}>
@@ -52,7 +52,7 @@ export function InstanceBanners({ initial, preview = false }: { initial: Banner[
                 {...(external(b.linkUrl) ? { target: "_blank", rel: "noopener noreferrer" } : {})}
                 onClick={(e) => {
                   if (preview) e.preventDefault();
-                  close(b, true);
+                  return close(b, true);
                 }}
               >
                 {b.linkLabel || t("Mehr erfahren", "Learn more")}

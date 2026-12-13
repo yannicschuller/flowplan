@@ -2,11 +2,12 @@
 // modules/tasks/ui/my-tasks.tsx, modules/tasks/ui/my-tasks-board.tsx).
 import { test, expect, type Page } from "@playwright/test";
 import { withTaskFilters } from "./my-tasks-filters";
+import { createdResult } from "../helpers/created-result";
 
 const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
 async function signIn(page: Page) {
   await page.request.post("/api/auth/demo", { headers: { origin } });
-  const command = async (data: Record<string, unknown>) => {
+  const command = async <Input extends { action: string }>(data: Input) => {
     const response = await page.request.post("/api/command", { headers: { origin }, data });
     expect(response.ok(), await response.text()).toBe(true);
     return response.json();
@@ -151,13 +152,13 @@ test("Records show their board's properties; “Eigenschaften” chooses them pe
   const { command, boot } = await signIn(page);
   const stamp = `${info.project.name} ${Date.now()}`;
   const database = async (title: string) =>
-    (await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, kind: "database", title })).id as string;
+    createdResult(await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, kind: "database", title })).id;
   const schema = async (pageId: string) => (await (await page.request.get(`/api/pages/${pageId}`)).json()).database;
   const projects = await database(`Projekte ${stamp}`);
   const projectSchema = await schema(projects);
   await command({ action: "database.update", pageId: projects, version: projectSchema.version, fields: [{ id: "title", name: "Name", type: "text" }], views: projectSchema.views });
   const project = `Apollo ${stamp}`;
-  const apollo = (await command({ action: "row.create", pageId: projects, cells: { title: project } })).id as string;
+  const apollo = createdResult(await command({ action: "row.create", pageId: projects, cells: { title: project } })).id;
   const tasks = await database(`Team-Aufgaben ${stamp}`);
   const before = await schema(tasks);
   const base = before.views[0];

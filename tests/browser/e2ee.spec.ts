@@ -3,6 +3,7 @@ import { DatabaseSync } from "node:sqlite";
 import { randomUUID, randomBytes, createHash } from "node:crypto";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { createdResult } from "../helpers/created-result";
 
 // End-to-end encrypted spaces (docs/e2ee-design.md): two people, keys set up
 // in the browser, an encrypted space, live editing – and the server's
@@ -83,7 +84,7 @@ test("two people edit an encrypted page live; the server stores ciphertext only"
     data: { action: "page.create", workspaceId: workspace, spaceId: space.id, title: "Tagebuch" },
   });
   expect(created.ok(), await created.text()).toBe(true);
-  const pageId = (await created.json()).id as string;
+  const pageId = createdResult(await created.json()).id;
   // Databases are not offered in encrypted spaces.
   const database = await alice.page.request.post(`${origin}/api/command`, {
     headers: { origin },

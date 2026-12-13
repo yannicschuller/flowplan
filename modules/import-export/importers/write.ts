@@ -3,6 +3,7 @@
 // records carry title, tags, dates, folder and source link. Checks rights,
 // the page limit and the storage quotas before anything is written; files
 // are stored only when a page refers to them.
+import { z } from "zod";
 import { tagColorFrom } from "@/modules/document-model/page-properties";
 import { colorOptions } from "@/modules/database-model/option-colors";
 import { mkdirSync, rmSync } from "node:fs";
@@ -25,7 +26,7 @@ import { isGuest, memberRole, pageRole, requireMember, spaceRole } from "@/modul
 import { createPage } from "@/modules/workspaces/seed";
 import { journalDayTitle } from "@/modules/journal/journal";
 import { journalLocked } from "@/modules/page-locks/page-locks";
-import { isEncryptedPage } from "@/modules/auth/e2ee-server";
+import { isEncryptedPage, requirePlaintextSpace } from "@/modules/auth/e2ee-server";
 import { appendHtmlToPage } from "@/modules/documents/append-html";
 import { boardState, storeBoardImages } from "@/modules/whiteboards/whiteboard-import-server";
 import { writeWhiteboard } from "@/modules/whiteboards/whiteboard";
@@ -34,19 +35,17 @@ import { cleanHtml, cleanHtmlState, htmlState } from "@/modules/document-model/d
 import { DOCUMENT_TOO_LARGE, MAX_DOCUMENT_HTML, assertDocumentFits, documentFits, importedDocumentTooLarge } from "../document-limits";
 import { preparedDocumentState } from "../document-import";
 import { withToggleIds } from "@/modules/document-model/block-ids";
-import { enforceQuota } from "@/modules/instance/workspace-quota";
+import { enforceQuota, quotaCheckpoint } from "@/modules/instance/workspace-quota";
 import { enforceUserStorage } from "@/modules/admin/user-limits";
 import { sanitizeFileName, verifiedMime } from "@/modules/files/upload-safety";
 import { storedAliases } from "@/modules/shared/aliases";
 import { applyPortableMeta, canManageScope, frontmatterMeta, memberByName } from "@/modules/documents/page-properties-server";
 import type { PropertyHints } from "../frontmatter-types";
 import { ct } from "@/modules/platform/content-locale";
-import { requirePlaintextSpace } from "@/modules/auth/e2ee-server";
 import { esc, isImage, pageRef } from "./html";
 import { MAX_IMPORT_ROWS, importFileData, importFileHead, importFileSize, maxImportPages, tooManyPages, tooManyRecords, type ImportPage, type ImportTemplate, type ImportTree } from "./types";
 import { savedDatabaseTemplateSchema } from "@/modules/databases/saved-database-template";
 import { MAX_TEMPLATE_PAYLOAD } from "@/modules/shared/template-rules";
-import { quotaCheckpoint } from "@/modules/instance/workspace-quota";
 import { pageIconSchema } from "@/modules/ui/page-appearance";
 import { documentAnchors, findAnchor, type DocumentAnchors } from "../import-anchors";
 import type { Field, Identity, Page, Space } from "@/modules/shared/types";
@@ -277,24 +276,24 @@ export async function previewImport(user: Identity, workspaceId: string, spaceId
     bytes,
     tags: new Set(pages.flatMap((p) => p.tags || [])).size,
     warnings,
-    ...(boards ? { whiteboards: boards } : {}),
-    ...(databases ? { databases } : {}),
-    ...(notebooks.length && mode === "pages" ? { notebooks: notebooks.length, sheets } : {}),
-    ...(journalDays && mode === "pages" ? { journalDays } : {}),
-    ...(tree.collections ? { collections: tree.collections } : {}),
-    ...(properties && mode === "pages" ? { properties } : {}),
-    ...(icons && mode === "pages" ? { icons } : {}),
-    ...(rowDocuments ? { rowDocuments } : {}),
-    ...(tree.linkedBelow && mode === "pages" ? { linkedBelow: tree.linkedBelow } : {}),
-    ...(tree.dailyNotes && mode === "pages" ? { dailyNotes: tree.dailyNotes } : {}),
-    ...(tree.templateNotes ? { templateNotes: tree.templateNotes } : {}),
-    ...(tree.noteEmbeds ? { noteEmbeds: tree.noteEmbeds } : {}),
-    ...(templates ? { templates, templateVisibility } : {}),
-    ...(tooMany ? { tooMany } : {}),
-    ...(tree.pdfAs ? { pdfAs: tree.pdfAs } : {}),
-    ...(tree.wrapper && mode === "pages" && tree.pages.some((p) => p.key === tree.wrapper)
-      ? { wrapper: tree.pages.find((p) => p.key === tree.wrapper)!.title }
-      : {}),
+    ...(!!boards && { whiteboards: boards }),
+    ...(!!databases && { databases }),
+    ...(!!notebooks.length && mode === "pages" && { notebooks: notebooks.length, sheets }),
+    ...(!!journalDays && mode === "pages" && { journalDays }),
+    ...(!!tree.collections && { collections: tree.collections }),
+    ...(!!properties && mode === "pages" && { properties }),
+    ...(!!icons && mode === "pages" && { icons }),
+    ...(!!rowDocuments && { rowDocuments }),
+    ...(!!tree.linkedBelow && mode === "pages" && { linkedBelow: tree.linkedBelow }),
+    ...(!!tree.dailyNotes && mode === "pages" && { dailyNotes: tree.dailyNotes }),
+    ...(!!tree.templateNotes && { templateNotes: tree.templateNotes }),
+    ...(!!tree.noteEmbeds && { noteEmbeds: tree.noteEmbeds }),
+    ...(!!templates && { templates, templateVisibility }),
+    ...(tooMany && { tooMany }),
+    ...(!!tree.pdfAs && { pdfAs: tree.pdfAs }),
+    ...(!!tree.wrapper && mode === "pages" && tree.pages.some((p) => p.key === tree.wrapper) && {
+      wrapper: tree.pages.find((p) => p.key === tree.wrapper)!.title,
+    }),
   };
 }
 
@@ -685,8 +684,8 @@ export async function writeImport(
         { id: "imp_tags", name: ct("Tags", "Tags"), type: "multiselect", options: tags },
         { id: "imp_created", name: ct("Erstellt", "Created"), type: "date" },
         { id: "imp_updated", name: ct("Geändert", "Updated"), type: "date" },
-        ...(folders.length ? [{ id: "imp_folder", name: ct("Ordner", "Folder"), type: "select", options: folders } as Field] : []),
-        ...(notes.some(({ page }) => page.url) ? [{ id: "imp_url", name: ct("Quelle", "Source"), type: "url" } as Field] : []),
+        ...(folders.length ? [{ id: "imp_folder", name: ct("Ordner", "Folder"), type: "select", options: folders } satisfies Field] : []),
+        ...(notes.some(({ page }) => page.url) ? [{ id: "imp_url", name: ct("Quelle", "Source"), type: "url" } satisfies Field] : []),
       ];
       // Frontmatter properties as further columns (#670).
       const columns = propertyColumns(notes.map(({ page }) => page), tree.propertyTypes, fields, tree.report);
@@ -710,10 +709,10 @@ export async function writeImport(
           ...columns.cells(page),
           title: page.title.slice(0, 1000),
           imp_tags: (page.tags || []).filter((t) => tags.includes(t)),
-          ...(day(page.created) ? { imp_created: day(page.created) } : {}),
-          ...(day(page.updated) ? { imp_updated: day(page.updated) } : {}),
-          ...(folder && folders.includes(folder) ? { imp_folder: folder } : {}),
-          ...(page.url && /^https?:\/\//i.test(page.url) ? { imp_url: page.url.slice(0, 2000) } : {}),
+          ...(!!day(page.created) && { imp_created: day(page.created) }),
+          ...(!!day(page.updated) && { imp_updated: day(page.updated) }),
+          ...(!!folder && folders.includes(folder) && { imp_folder: folder }),
+          ...(!!page.url && /^https?:\/\//i.test(page.url) && { imp_url: page.url.slice(0, 2000) }),
         };
         await orm.insert(rowsTable).values({
           id: rid,
@@ -782,13 +781,17 @@ export async function writeImport(
             const html = record.html ? resolveHtml(record.html) : "";
             // Relation cells name records of the import by their placeholder.
             const cells = relations.length ? { ...record.cells } : record.cells;
-            for (const f of relations)
-              if (Array.isArray(cells[f.id]))
-                cells[f.id] = (cells[f.id] as unknown[]).flatMap((value) => {
-                  if (typeof value !== "string" || !value.startsWith("fp-import://page/")) return typeof value === "string" ? [value] : [];
-                  const target = records.get(decodeKey(value.slice("fp-import://page/".length)));
-                  return target && f.relationPage && target.pageId === f.relationPage ? [target.rowId] : [];
-                });
+            for (const f of relations) {
+              const links = cells[f.id];
+              if (!Array.isArray(links)) continue;
+              cells[f.id] = links.flatMap((link) => {
+                const value = importText.safeParse(link).data;
+                if (value === undefined) return [];
+                if (!value.startsWith("fp-import://page/")) return [value];
+                const target = records.get(decodeKey(value.slice("fp-import://page/".length)));
+                return target && f.relationPage && target.pageId === f.relationPage ? [target.rowId] : [];
+              });
+            }
             await orm.insert(rowsTable).values({
               id: rid,
               page_id: pid,
@@ -869,7 +872,7 @@ export async function writeImport(
     // to the page or record it concerns – in the last transaction, which
     // also ends the run's record.
     const recordTitles = new Map(
-      tree.pages.flatMap((p) => (p.database?.rows || []).flatMap((r) => (r.key ? [[r.key, String(r.cells.title ?? "")] as [string, string]] : []))),
+      tree.pages.flatMap((p) => (p.database?.rows || []).flatMap((r) => (r.key ? [[r.key, String(r.cells.title ?? "")]] : []))),
     );
     const report = await batches.finish(() =>
       writeImportReport(user, workspaceId, spaceId, sourceName(tree.source, tree.title), tree.report, (entry) => {
@@ -881,10 +884,10 @@ export async function writeImport(
     const rootIds = databaseId
       ? [databaseId]
       : [...new Set(ordered.filter(({ page }) => !page.parent || !pageIds.has(page.parent)).map(({ page }) => pageIds.get(page.key)!))];
-    return { ...preview, warnings: [...preview.warnings, ...templateWarnings], rootIds, rows, ...(databaseId ? { databaseId } : {}), ...(report ? { report } : {}) };
-  })().catch(async (error: unknown) => {
+    return { ...preview, warnings: [...preview.warnings, ...templateWarnings], rootIds, rows, ...(!!databaseId && { databaseId }), ...(!!report && { report }) };
+  })().catch(async (cause: unknown) => {
     await batches.abort();
-    throw error;
+    throw cause;
   });
   for (const append of appends)
     try {
@@ -914,7 +917,7 @@ async function writeTemplates(
     const files = prepare(template);
     skipped += files.skipped;
     const icon = importIcon(template.icon);
-    const meta = template.tags?.length ? { meta: { tags: template.tags.map((name) => ({ name, ...(tree.tagColors?.[name] ? { color: tree.tagColors[name] } : {}) })) } } : {};
+    const meta = template.tags?.length ? { meta: { tags: template.tags.map((name) => ({ name, ...(!!tree.tagColors?.[name] && { color: tree.tagColors[name] }) })) } } : {};
     let payload: string;
     if (template.kind === "database" && template.database) {
       const parsed = savedDatabaseTemplateSchema.safeParse({
@@ -925,8 +928,8 @@ async function writeTemplates(
         warnings.push(`Vorlage „${template.name}“ konnte nicht übernommen werden.`);
         continue;
       }
-      payload = JSON.stringify({ ...parsed.data, ...(icon ? { icon } : {}), ...meta });
-    } else payload = JSON.stringify({ html: files.resolve(template.html), ...(icon ? { icon } : {}), ...meta });
+      payload = JSON.stringify({ ...parsed.data, ...(!!icon && { icon }), ...meta });
+    } else payload = JSON.stringify({ html: files.resolve(template.html), ...(!!icon && { icon }), ...meta });
     if (payload.length > MAX_TEMPLATE_PAYLOAD) {
       warnings.push(`Vorlage „${template.name}“ konnte nicht übernommen werden.`);
       continue;
@@ -960,17 +963,18 @@ export function attachmentHtml(file: { url: string; mime: string } | undefined, 
   if (!file) return `<p>${title}</p>`;
   const url = esc(file.url);
   if (file.mime === "application/pdf") return `<div data-pdf="${url}" data-title="${title}" data-display="full"><a href="${url}">${title}</a></div>`;
-  if (/^audio\//.test(file.mime)) return `<audio src="${url}" controls></audio>`;
-  if (/^video\//.test(file.mime)) return `<video src="${url}" controls></video>`;
+  if (String(file.mime).startsWith("audio/")) return `<audio src="${url}" controls></audio>`;
+  if (String(file.mime).startsWith("video/")) return `<video src="${url}" controls></video>`;
   return `<p><a href="${url}">${title}</a></p>`;
 }
 
 // A page icon from another tool: one emoji (a sequence such as a flag or a
 // family counts as one), never a link or a file.
 const EMOJI = /^(?:\p{Extended_Pictographic}|\p{Regional_Indicator}|[#*0-9]\uFE0F?\u20E3)/u;
-export function importIcon(value: unknown): string | null {
-  if (typeof value !== "string") return null;
-  const icon = value.trim();
+const importText = z.string();
+export function importIcon(value: Parameters<typeof importText.safeParse>[0]): string | null {
+  if (value == null) return null;
+  const icon = importText.safeParse(value).data?.trim();
   if (!icon || icon.length > 32 || /\s/.test(icon) || !EMOJI.test(icon)) return null;
   return pageIconSchema.safeParse(icon).success ? icon : null;
 }

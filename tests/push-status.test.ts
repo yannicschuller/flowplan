@@ -11,7 +11,9 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createECDH, generateKeyPairSync, randomBytes, randomUUID } from "node:crypto";
+import type { JSONType } from "zod";
 import type { Identity } from "../modules/shared/types";
+import { tcpAddress } from "./helpers/tcp-address";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-push-status-"));
 delete process.env.PUSH_RELAY;
@@ -28,7 +30,7 @@ type Handler = (req: IncomingMessage, res: ServerResponse) => void;
 let relayHandler: Handler = (_req, res) => json(res, 200, { status: "ok" });
 let instanceHandler: Handler = (_req, res) => json(res, 404, { error: "Not found" });
 const hits = { relay: 0, instance: 0 };
-function json(res: ServerResponse, status: number, body: unknown, headers: Record<string, string> = {}) {
+function json(res: ServerResponse, status: number, body: JSONType, headers: Record<string, string> = {}) {
   res.writeHead(status, { "Content-Type": "application/json", ...headers });
   res.end(JSON.stringify(body));
 }
@@ -39,7 +41,7 @@ async function listen(handler: () => Handler, kind: "relay" | "instance") {
     handler()(req, res);
   });
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
-  return { server, origin: `http://127.0.0.1:${(server.address() as { port: number }).port}` };
+  return { server, origin: `http://127.0.0.1:${tcpAddress(server.address()).port}` };
 }
 const relay = await listen(() => relayHandler, "relay");
 const instance = await listen(() => instanceHandler, "instance");
@@ -77,7 +79,7 @@ async function account(name: string, groups: string[] = []) {
     token = id();
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${name}@example.test`);
   await run("INSERT INTO sessions(token,user_id,groups_json,expires) VALUES(?,?,?,?)", token, uid, JSON.stringify(groups), Date.now() + 3_600_000);
-  const user = { id: uid, name, email: `${name}@example.test`, groups, isAdmin: false, disabled: 0, created_at: "" } as Identity;
+  const user: Identity = { id: uid, name, email: `${name}@example.test`, groups, isAdmin: false, disabled: 0, created_at: "" };
   return { user, token };
 }
 const serveDocument: Handler = async (req, res) => (req.url === "/.well-known/flowplan-push" ? json(res, 200, await pushIdentityDocument()) : json(res, 404, {}));
@@ -135,7 +137,8 @@ test("relay on: reachable with time and version, /.well-known fetched at APP_URL
   assert.equal(s.relay.health?.ok, true);
   assert.equal(s.relay.health?.httpStatus, 200);
   assert.equal(s.relay.health?.version, "1.4.2");
-  assert.ok(typeof s.relay.health?.ms === "number" && s.relay.health.ms >= 0);
+  const elapsed = s.relay.health?.ms;
+  assert.ok(elapsed != null && Number.isFinite(elapsed) && elapsed >= 0);
   assert.equal(s.relay.self?.ok, true);
   assert.equal(s.tone, "ok");
   assert.equal(s.relay.keys.filter((k) => k.signing).length, 1);
@@ -259,7 +262,7 @@ test("only administrators in the browser; rate limited", async () => {
   admin.user.isAdmin = true;
   const member = await account("push-status-member");
   await assert.rejects(pushStatusFor(member.user), /Administrator/);
-  await assert.rejects(pushStatusFor({ ...admin.user, apiScope: "read" } as Identity), /API-Token/);
+  await assert.rejects(pushStatusFor({ ...admin.user, apiScope: "read" }), /API-Token/);
   const ok = await pushStatusFor(admin.user);
   assert.equal(ok.relay.enabled, true);
   // Checking again at once: six a minute.
@@ -272,7 +275,8 @@ test("only administrators in the browser; rate limited", async () => {
 test("no token, key or secret in the answer", async () => {
   const { user, token } = await account("push-status-devices");
   const relayToken = randomBytes(32).toString("base64url");
-  const publicKey = generateKeyPairSync("x25519").publicKey.export({ format: "jwk" }).x as string;
+  const publicKey = generateKeyPairSync("x25519").publicKey.export({ format: "jwk" }).x;
+  assert.ok(publicKey);
   await registerMobileDevice(user, token, { installationId: randomUUID(), platform: "ios", relayToken, publicKey });
   const curve = createECDH("prime256v1");
   curve.generateKeys();

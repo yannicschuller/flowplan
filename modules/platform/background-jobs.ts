@@ -31,6 +31,7 @@ import { enterArea, shiftArea } from "./server-metrics";
 import { instanceId } from "./cluster/config";
 import { hasPeers } from "./cluster/processes";
 import { captureJobError } from "./error-details";
+import { errorText } from "./error-message";
 import { measureNative } from "./native-memory";
 
 export const jobKinds = ["import", "export", "archive", "git"] as const;
@@ -45,7 +46,7 @@ const BOOT = randomUUID();
 // process not marked for JOB_ALIVE_LIMIT counts as interrupted.
 export const JOB_ALIVE_EVERY = 15_000;
 export const JOB_ALIVE_LIMIT = 60_000;
-const alive = globalThis as unknown as { flowplanJobsAlive?: Map<string, ReturnType<typeof setInterval>> };
+const alive: typeof globalThis & { flowplanJobsAlive?: Map<string, ReturnType<typeof setInterval>> } = globalThis;
 const aliveTimers = () => (alive.flowplanJobsAlive ??= new Map());
 
 // Whether a row in state "running" no longer runs anywhere.
@@ -73,12 +74,13 @@ export async function startJob(user: Pick<Identity, "id">, kind: JobKind, label:
   });
   await sweepBackgroundJobs(now);
   const timer = setInterval(
-    () =>
-      void orm
+    () => {
+      orm
         .update(jobs)
         .set({ updated_at: Date.now() })
         .where(and(eq(jobs.id, jobId), eq(jobs.status, "running")))
-        .catch(() => {}),
+        .catch(() => console.error("Failed to refresh background job heartbeat"));
+    },
     JOB_ALIVE_EVERY,
   );
   timer.unref?.();
@@ -98,17 +100,17 @@ export async function sweepBackgroundJobs(now = Date.now()) {
 }
 
 // `outcome`: what the poll of a launched job answers (see launchJob), as JSON.
-export async function finishJob(jobId: string, error?: unknown, outcome?: string) {
+export async function finishJob(jobId: string, cause?: unknown, outcome?: string) {
   clearInterval(aliveTimers().get(jobId));
   aliveTimers().delete(jobId);
   const now = Date.now();
   await orm
     .update(jobs)
     .set({
-      status: error === undefined ? "done" : "failed",
+      status: cause === undefined ? "done" : "failed",
       // A failed job keeps the progress it had.
-      ...(error === undefined ? { progress: 1 } : {}),
-      error: error === undefined ? null : String((error as Error)?.message || error).slice(0, 300),
+      ...(cause === undefined && { progress: 1 }),
+      error: cause === undefined ? null : errorText(cause).slice(0, 300),
       updated_at: now,
       finished_at: now,
       outcome: outcome ?? null,
@@ -145,7 +147,7 @@ export async function jobProgress(share: number, step?: JobStep) {
       .where(and(eq(jobs.id, job.id), eq(jobs.status, "running")));
   };
   if (tx) {
-    void dbContext.als.exit(write).catch(() => {});
+    dbContext.als.exit(write).catch(() => console.error("Failed to record background job progress"));
     return;
   }
   try {
@@ -175,7 +177,7 @@ export async function trackJob<T>(user: Pick<Identity, "id">, kind: JobKind, lab
     return value;
   } catch (error) {
     area();
-    await finishJob(id, error);
+    await finishJob(id, error === undefined ? new Error("Job failed") : error);
     throw error;
   }
 }
@@ -194,7 +196,9 @@ export async function launchJob<T>(
   kind: JobKind,
   label: string,
   work: () => T | Promise<T>,
-  schedule: (task: () => Promise<void>) => void = (task) => void setImmediate(task),
+  schedule: (task: () => Promise<void>) => void = (task) => {
+    setImmediate(task);
+  },
 ) {
   const jobId = await startJob(user, kind, label, { launched: true });
   schedule(async () => {
@@ -204,8 +208,9 @@ export async function launchJob<T>(
       await finishJob(jobId, undefined, JSON.stringify({ value: value === undefined ? null : value }));
     } catch (error) {
       // After its request: only the error details of the monitoring see it.
-      captureJobError(kind, error);
-      await finishJob(jobId, error, JSON.stringify({ error: storedError(error) })).catch(() => {});
+      const failure = error === undefined ? new Error("Job failed") : error;
+      captureJobError(kind, failure);
+      await finishJob(jobId, failure, JSON.stringify({ error: storedError(failure) })).catch(() => console.error("Failed to record background job failure"));
     } finally {
       area();
     }
@@ -221,14 +226,14 @@ type StoredError =
   | { kind: "http"; status: number; message: string; upstream?: UpstreamMark }
   | { kind: "input"; issues: { path: (string | number)[]; message: string }[] }
   | { kind: "other"; message: string };
-export function storedError(error: unknown): StoredError {
-  if (error instanceof HttpError) return { kind: "http", status: error.status, message: error.message.slice(0, 2000), ...(error.upstream ? { upstream: error.upstream } : {}) };
-  if (error instanceof z.ZodError)
+export function storedError(cause: unknown): StoredError {
+  if (cause instanceof HttpError) return { kind: "http", status: cause.status, message: cause.message.slice(0, 2000), ...(!!cause.upstream && { upstream: cause.upstream }) };
+  if (cause instanceof z.ZodError)
     return {
       kind: "input",
-      issues: error.issues.slice(0, 50).map((i) => ({ path: i.path.filter((p): p is string | number => typeof p !== "symbol"), message: i.message.slice(0, 500) })),
+      issues: cause.issues.slice(0, 50).map((i) => ({ path: i.path.filter((p): p is string | number => z.util.getParsedType(p) !== "symbol"), message: i.message.slice(0, 500) })),
     };
-  return { kind: "other", message: String((error as Error)?.message || error).slice(0, 2000) };
+  return { kind: "other", message: errorText(cause).slice(0, 2000) };
 }
 export function restoredError(stored: StoredError | undefined): Error {
   if (stored?.kind === "http") return new HttpError(stored.status, stored.message, stored.upstream);
@@ -271,7 +276,7 @@ export async function jobOutcome(
   if (row.status === "running") {
     if (isInterrupted(row, now)) return null;
     const step = runningStep(row.outcome);
-    return { status: "running", progress: row.progress == null ? null : Math.round(row.progress * 100) / 100, ...(step ? { step } : {}) };
+    return { status: "running", progress: row.progress == null ? null : Math.round(row.progress * 100) / 100, ...(!!step && { step }) };
   }
   if (!row.outcome || (row.expires_at !== null && Number(row.expires_at) < now)) return null;
   let parsed: { value?: unknown; error?: StoredError };
@@ -287,7 +292,7 @@ export async function jobOutcome(
 function runningStep(outcome: string | null): JobStep | null {
   if (!outcome) return null;
   try {
-    const parsed = jobStepSchema.safeParse((JSON.parse(outcome) as { step?: unknown }).step);
+    const parsed = jobStepSchema.safeParse(JSON.parse(outcome).step);
     return parsed.success ? parsed.data : null;
   } catch {
     return null;
@@ -303,13 +308,13 @@ export async function trackStream<S extends NodeJS.ReadableStream>(user: Pick<Id
     return stream;
   }
   let ended = false;
-  const end = async (error?: unknown) => {
+  const end = async (cause?: unknown) => {
     if (ended) return;
     ended = true;
-    await finishJob(jobId, error);
+    await finishJob(jobId, cause);
   };
   stream.once("end", async () => await end());
-  stream.once("error", async (error) => await end(error));
+  stream.once("error", async (error) => await end(error === undefined ? new Error("Job failed") : error));
   stream.once("close", async () => await end(ended ? undefined : new Error("aborted")));
   return stream;
 }

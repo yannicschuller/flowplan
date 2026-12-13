@@ -58,7 +58,7 @@ export async function exportNavigation(workspaceId: string) {
 }
 // The import's part: an owner importing into a workspace that has none
 // yet takes it over; an unreadable value counts as left out.
-export async function importNavigation(user: Identity, workspaceId: string, input: unknown) {
+export async function importNavigation(user: Identity, workspaceId: string, input: Parameters<typeof navigationInputSchema.safeParse>[0]) {
   if (input === undefined || input === null) return { dropped: 0 };
   if ((await orm.select({ role: membersTable.role }).from(membersTable).where(and(eq(membersTable.workspace_id, workspaceId), eq(membersTable.user_id, user.id))).limit(1))[0]?.role !== "owner") return { dropped: 0 };
   const parsed = navigationInputSchema.safeParse(input);

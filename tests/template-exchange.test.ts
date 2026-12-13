@@ -4,6 +4,7 @@ import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Identity } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-tplx-"));
 const { one, all, run, id } = await import("../modules/platform/db");
 const { createWorkspace } = await import("../modules/workspaces/seed");
@@ -12,7 +13,7 @@ const { exportTemplate, importTemplate } =
   await import("../modules/templates/template-exchange");
 const { readZip, writeZip } = await import("../modules/import-export/archive");
 
-async function account(name: string) {
+async function account(name: string): Promise<Identity> {
   const uid = id();
   await run(
     "INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)",
@@ -29,15 +30,15 @@ async function account(name: string) {
     isAdmin: false,
     disabled: 0,
     created_at: "",
-  } as Identity;
+  };
 }
 const owner = await account("tpl-owner"),
   other = await account("tpl-other");
 const source = await createWorkspace(owner.id, "Quelle"),
   target = await createWorkspace(other.id, "Ziel");
 const space = (await bootstrap(owner, source)).spaces[0].id;
-const act = async (input: Record<string, unknown>, as = owner) =>
-  (await command(as, input)) as { id: string };
+const act = async <Input extends { action: string }>(input: Input, as = owner) =>
+  createdResult(await command(as, input));
 
 test("templates round-trip between instances with attachments and stay validated", async () => {
   const page = (await act({

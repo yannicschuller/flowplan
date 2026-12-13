@@ -17,7 +17,7 @@ async function json(response: Response) {
 export async function transcriptionQuota(signal?: AbortSignal): Promise<TranscriptionQuotaInfo | null> {
   try {
     const response = await fetch("/api/transcribe/quota", { cache: "no-store", signal });
-    return response.ok ? ((await response.json()) as TranscriptionQuotaInfo) : null;
+    return response.ok ? await response.json() : null;
   } catch {
     return null;
   }
@@ -54,7 +54,7 @@ export async function transcribeRecording(
     await fetch("/api/transcribe/finish", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ upload, pageId, parts, name: file.name.slice(0, 200) || "aufnahme.webm", type: (file.type || "audio/webm").split(";")[0], ...(seconds ? { seconds: Math.round(seconds) } : {}) }),
+      body: JSON.stringify({ upload, pageId, parts, name: file.name.slice(0, 200) || "aufnahme.webm", type: (file.type || "audio/webm").split(";")[0], ...(!!seconds && { seconds: Math.round(seconds) }) }),
       signal,
     }),
   );

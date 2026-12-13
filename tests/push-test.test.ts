@@ -4,18 +4,22 @@
 // token, key or push address in the answer and without an inbox entry.
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
+import { Console } from "node:console";
+import { PassThrough } from "node:stream";
 import { createServer, type Server } from "node:http";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createECDH, generateKeyPairSync, randomBytes, randomUUID } from "node:crypto";
 import type { Identity } from "../modules/shared/types";
+import { tcpAddress } from "./helpers/tcp-address";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-push-test-"));
 process.env.APP_URL = "https://app.example.test";
 
 // A relay on localhost for the whole-request errors (http only for localhost).
-let relayAnswer: { status: number; json?: unknown } = { status: 500 };
+type RelayAnswer = { status: number; json?: { error: string } | { results: { status: string }[] } };
+let relayAnswer: RelayAnswer = { status: 500 };
 const relayServer: Server = createServer((req, res) => {
   req.resume();
   req.on("end", () => {
@@ -24,7 +28,7 @@ const relayServer: Server = createServer((req, res) => {
   });
 });
 await new Promise<void>((resolve) => relayServer.listen(0, "127.0.0.1", resolve));
-const RELAY = `http://127.0.0.1:${(relayServer.address() as { port: number }).port}`;
+const RELAY = `http://127.0.0.1:${tcpAddress(relayServer.address()).port}`;
 process.env.PUSH_RELAY_URL = RELAY;
 after(() => {
   relayServer.closeAllConnections();
@@ -41,12 +45,12 @@ type RelayMessage = import("../modules/notifications/push-relay").RelayMessage;
 type RelayResult = import("../modules/notifications/push-relay").RelayResult;
 type ExpoMessage = import("../modules/notifications/push").ExpoMessage;
 
-async function account(name: string, { groups = [] as string[], agent = "", locale = "de" } = {}) {
+async function account(name: string, { groups = [], agent = "", locale = "de" }: { groups?: string[]; agent?: string; locale?: string } = {}) {
   const uid = id(),
     token = id();
   await run("INSERT INTO users(id,subject,name,email,locale) VALUES(?,?,?,?,?)", uid, uid, name, `${name}@example.test`, locale);
   await run("INSERT INTO sessions(token,user_id,groups_json,expires,agent) VALUES(?,?,?,?,?)", token, uid, JSON.stringify(groups), Date.now() + 3600000, agent);
-  const user = { id: uid, name, email: `${name}@example.test`, groups, isAdmin: false, disabled: 0, created_at: "" } as Identity;
+  const user: Identity = { id: uid, name, email: `${name}@example.test`, groups, isAdmin: false, disabled: 0, created_at: "" };
   return { user, token };
 }
 async function secondSession(user: Identity, agent: string) {
@@ -62,18 +66,22 @@ function webSubscription(host = "web.push.apple.com") {
     keys: { p256dh: curve.getPublicKey().toString("base64url"), auth: randomBytes(16).toString("base64url") },
   };
 }
-const deviceKey = () => generateKeyPairSync("x25519").publicKey.export({ format: "jwk" }).x as string;
+const deviceKey = () => {
+  const key = generateKeyPairSync("x25519").publicKey.export({ format: "jwk" }).x;
+  assert.ok(key);
+  return key;
+};
 const relayToken = () => randomBytes(32).toString("base64url");
 const expoToken = () => `ExponentPushToken[${randomUUID().replaceAll("-", "").slice(0, 22)}]`;
 const CHROME_MAC = "Mozilla/5.0 (Macintosh; Intel Mac OS X 14_0) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36";
 const FIREFOX_WIN = "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:131.0) Gecko/20100101 Firefox/131.0";
 
 // Mocked senders, recording what went out.
-type Sent = { web: { endpoint: string; payload: Record<string, unknown> }[]; expo: ExpoMessage[]; relay: RelayMessage[] };
+type Sent = { web: { endpoint: string; payload: { body: string; url: string } }[]; expo: ExpoMessage[]; relay: RelayMessage[] };
 function senders(
   answers: {
-    web?: (endpoint: string) => unknown;
-    expo?: (message: ExpoMessage) => unknown;
+    web?: (endpoint: string) => { statusCode: number } | null;
+    expo?: (message: ExpoMessage) => Error | null;
     relay?: (message: RelayMessage) => RelayResult;
   } = {},
 ) {
@@ -99,11 +107,13 @@ function senders(
 }
 async function quietly<T>(fn: () => Promise<T>) {
   const warn = console.warn;
-  console.warn = () => {};
+  const output = new PassThrough().resume();
+  console.warn = new Console(output).warn;
   try {
     return await fn();
   } finally {
     console.warn = warn;
+    output.destroy();
   }
 }
 

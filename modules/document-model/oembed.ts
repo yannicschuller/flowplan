@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { HttpError } from "@/modules/platform/http-error";
 import { embedFromUrl, embedProvider } from "./embed-providers";
 import { safeFetch } from "@/modules/platform/safe-fetch";
@@ -83,7 +84,8 @@ const httpsUrl = (value: string, base: string) => {
     return "";
   }
 };
-const clip = (value: unknown, max: number) =>
+type OEmbed = { html?: z.JSONType; title?: z.JSONType; provider_name?: z.JSONType; thumbnail_url?: z.JSONType };
+const clip = (value: z.JSONType | undefined, max: number) =>
   String(value ?? "")
     .replace(/\s+/g, " ")
     .trim()
@@ -98,7 +100,7 @@ export async function resolveEmbed(raw: string): Promise<ResolvedEmbed> {
   if (page.status >= 400)
     throw new HttpError(502, "Die Seite antwortet mit einem Fehler.", { service: "oembed", host: page.url || raw });
   const head = readHead(page.type.includes("html") ? page.body : "");
-  let oembed: Record<string, unknown> = {};
+  let oembed: OEmbed | null = null;
   const endpoint = head.oembed ? httpsUrl(head.oembed, page.url) : "";
   if (endpoint) {
     try {
@@ -107,7 +109,7 @@ export async function resolveEmbed(raw: string): Promise<ResolvedEmbed> {
     } catch {}
   }
   // A player the app knows, announced through oEmbed.
-  const player = iframeSrc(String(oembed.html || ""));
+  const player = iframeSrc(String(oembed?.html || ""));
   if (player) {
     const direct = embedProvider(player) ? player : embedFromUrl(player)?.src;
     if (direct)
@@ -123,9 +125,10 @@ export async function resolveEmbed(raw: string): Promise<ResolvedEmbed> {
 export function previewCard(
   page: string | PageHead,
   pageUrl: string,
-  oembed: Record<string, unknown> = {},
+  metadata: OEmbed | null = null,
 ): ResolvedEmbed {
-  const head = typeof page === "string" ? readHead(page) : page;
+  const oembed = metadata ?? {};
+  const head = z.util.isObject(page) ? page : readHead(page);
   const meta = (key: string) => head.meta.get(key) || "";
   const title =
     clip(oembed.title, 300) ||

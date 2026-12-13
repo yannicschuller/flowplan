@@ -96,7 +96,7 @@ export async function listBanners(user: Identity, now = Date.now()): Promise<Adm
 }
 const adminCount = async () => (await adminUserIds()).length;
 
-export async function saveBanner(user: Identity, body: unknown, now = Date.now()) {
+export async function saveBanner(user: Identity, body: Parameters<typeof input.parse>[0], now = Date.now()) {
   requireAdmin(user);
   const v = input.parse(body);
   const link = safeBannerLink(v.linkUrl);

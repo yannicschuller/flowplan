@@ -5,6 +5,7 @@
 // as the queue, the offline copy, the due counts and the CSV export see
 // them. Runs on SQLite and PostgreSQL (test:db).
 import { test } from "node:test";
+import { z } from "zod";
 import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -25,6 +26,7 @@ import {
 } from "../modules/document-model/study-occlusion";
 import { deriveCards, needsDocument } from "../modules/study/study-content";
 import { studySettingsSchema } from "../modules/shared/study-schema";
+import { createdResult } from "./helpers/created-result";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-study6-"));
 const { id, run, one } = await import("../modules/platform/db");
@@ -52,7 +54,8 @@ const masks = (mode: Occlusion["mode"] = "hide-all"): Occlusion => ({
     { id: C, shape: "polygon", x: 0, y: 0, w: 0, h: 0, points: [[0.6, 0.1], [0.9, 0.1], [0.75, 0.4]], group: G },
   ],
 });
-const img = (o: Occlusion | string, alt = "Herz") => `<img src="/api/files/0b6c5c1e-1111-4222-8333-944455556666" alt="${alt}" data-occlusion="${(typeof o === "string" ? o : JSON.stringify(o)).replace(/&/g, "&amp;").replace(/"/g, "&quot;")}">`;
+const imgJson = (json: string, alt = "Herz") => `<img src="/api/files/0b6c5c1e-1111-4222-8333-944455556666" alt="${alt}" data-occlusion="${json.replace(/&/g, "&amp;").replace(/"/g, "&quot;")}">`;
+const img = (o: Occlusion, alt?: string) => imgJson(JSON.stringify(o), alt);
 
 test("masks are cleaned: positions inside the picture, ids, shapes and limits", () => {
   const parsed = parseOcclusion(JSON.stringify(masks()))!;
@@ -115,11 +118,11 @@ test("documents keep only clean masks", () => {
   assert.doesNotMatch(cleanHtml('<p><img src="/x.png" data-occlusion="nichts"></p>'), /data-occlusion/);
 });
 
-const fields = [
+const fields: import("../modules/shared/types").Field[] = [
   { id: "title", name: "Vorderseite", type: "text" },
   { id: "back", name: "Rückseite", type: "text" },
   { id: "type", name: "Kartentyp", type: "select", options: ["Vorder-/Rückseite", "Bildverdeckung"] },
-] as never;
+];
 test("deriveCards: an occlusion record's cards, sides without the picture", () => {
   const settings = studySettingsSchema.parse({ version: 1, type: { field: "type" }, front: { field: "title" }, back: { document: "all" } });
   const doc = `<p>Notiz</p><p>${img(masks())}</p>`;
@@ -189,7 +192,7 @@ test("texts on the picture (#343): cleaned, optional, never a card", () => {
   // A text may not reuse a mask's id.
   assert.equal(parseOcclusion({ ...masks(), texts: [{ id: A, x: 0, y: 0, text: "x" }] })!.texts, undefined);
   // Kept by the document cleaning and given to the card.
-  const clean = cleanHtml(`<p>${img(withTexts as never)}</p>`);
+  const clean = cleanHtml(`<p>${imgJson(JSON.stringify(withTexts))}</p>`);
   assert.deepEqual(occludedImages(clean)[0].occlusion.texts?.map((x) => x.text), ["Aorta\nlinks"]);
   const settings = studySettingsSchema.parse({ version: 1, type: { fixed: "occlusion" }, front: { field: "title" }, back: { document: "all" } });
   const [card] = deriveCards(settings, fields, { title: "Herz" }, clean);
@@ -243,18 +246,27 @@ const setDocument = async (rowId: string, html: string) => {
 };
 
 test("the queue, a rating, a moved mask, the due counts, offline and the CSV export", async () => {
-  const pageId = ((await command(owner, { action: "page.create", workspaceId: wid, spaceId: boot.spaces[0].id, kind: "database", title: "Anatomie", databaseKind: "flashcards" })) as { id: string }).id;
+  const pageId = createdResult(await command(owner, { action: "page.create", workspaceId: wid, spaceId: boot.spaces[0].id, kind: "database", title: "Anatomie", databaseKind: "flashcards" })).id;
   const db = await database(pageId);
   assert.ok(db.fields.find((f) => f.id === "type")?.options?.includes("Bildverdeckung"), "the flashcards database offers the type");
-  const rowId = ((await command(owner, { action: "row.create", pageId, cells: { title: "Das Herz", back: "Vier Kammern", type: "Bildverdeckung" } })) as { id: string }).id;
+  const rowId = createdResult(await command(owner, { action: "row.create", pageId, cells: { title: "Das Herz", back: "Vier Kammern", type: "Bildverdeckung" } })).id;
   await command(owner, { action: "row.create", pageId, cells: { title: "hola", back: "hallo" } });
   await setDocument(rowId, `<p>${img(masks())}</p>`);
-  const q = (await command(owner, { action: "study.queue", pageId, zone, limit: 50 })) as any;
+  const side = z.looseObject({ text: z.string() });
+  const queue = z.object({
+    total: z.number(),
+    cards: z.array(z.looseObject({ kind: z.string() })),
+  });
+  const counts = z.object({ total: z.number(), states: z.object({ learning: z.number() }) });
+  const q = queue.parse(await command(owner, { action: "study.queue", pageId, zone, limit: 50 }));
   assert.equal(q.total, 3, "two occlusion cards and one basic card");
-  const occ = q.cards.filter((c: any) => c.kind === "occlusion");
+  const occ = q.cards.filter((c) => c.kind === "occlusion");
   // Siblings wait for the next day: one card of the record today.
   assert.equal(occ.length, 1);
-  const first = occ[0];
+  const first = z.object({
+    sub: z.string(), context: side, note: side, back: side,
+    occlusion: z.object({ src: z.string(), masks: z.array(z.object({ id: z.string() })), target: z.array(z.string()) }),
+  }).parse(occ[0]);
   const group = first.sub === `g:${G}`;
   assert.ok(first.sub === `o:${A}` || group);
   assert.equal(first.context.text, "Das Herz");
@@ -264,26 +276,28 @@ test("the queue, a rating, a moved mask, the due counts, offline and the CSV exp
   assert.equal(first.occlusion.masks.length, 3);
   assert.deepEqual(first.occlusion.target, group ? [B, C] : [A]);
   // studyDue counts every mask card like cloze cards.
-  const due = (await studyDue(owner, { workspaceId: wid, zone })) as any;
-  assert.equal(due.decks.find((d: any) => d.pageId === pageId).new, 3);
+  const due = await studyDue(owner, { workspaceId: wid, zone });
+  assert.equal(due.decks.find((d) => d.pageId === pageId)?.new, 3);
   await command(owner, { action: "study.review", pageId, rowId, sub: first.sub, rating: 3, id: randomUUID(), zone });
   // Masks moved and relabelled: the cards and the learning state stay.
   const moved = { ...masks(), masks: masks().masks.map((m) => ({ ...m, y: m.y + 0.05, label: m.label ? `${m.label}!` : undefined })) };
   await setDocument(rowId, `<p>${img(moved)}</p>`);
-  const after = (await command(owner, { action: "study.queue", pageId, zone, limit: 0 })) as any;
+  const after = counts.parse(await command(owner, { action: "study.queue", pageId, zone, limit: 0 }));
   assert.equal(after.total, 3);
   assert.equal(after.states.learning, 1, "the rated mask kept its state");
   // The group removed: its card rests; a new mask is a new card.
   const fewer = { ...moved, masks: [moved.masks[0], { id: randomUUID(), shape: "rect" as const, x: 0.7, y: 0.7, w: 0.1, h: 0.1 }] };
   if (group) await command(owner, { action: "study.review", pageId, rowId, sub: `o:${A}`, rating: 3, id: randomUUID(), zone, reviewedAt: Date.now() + 1000 });
   await setDocument(rowId, `<p>${img(fewer)}</p>`);
-  const changed = (await command(owner, { action: "study.queue", pageId, zone, limit: 0 })) as any;
+  const changed = counts.parse(await command(owner, { action: "study.queue", pageId, zone, limit: 0 }));
   assert.equal(changed.total, 3);
   assert.equal(changed.states.learning, 1);
   // The offline copy carries the picture and its masks; the device's queue
   // takes the cards like any other.
-  const snapshot = (await studyOffline(owner, { pageId, zone })) as any;
-  const offlineCard = snapshot.cards.find((c: any) => c.kind === "occlusion" && c.sub === `o:${A}`);
+  const snapshot = await studyOffline(owner, { pageId, zone });
+  assert.equal(snapshot.configured, true);
+  const offlineCard = snapshot.cards.find((c) => c.kind === "occlusion" && c.sub === `o:${A}`);
+  assert.ok(offlineCard?.occlusion);
   assert.equal(offlineCard.occlusion.masks.length, 2);
   const local = localQueue(snapshot, [{ id: randomUUID(), userId: owner.id, pageId, rowId, sub: `o:${A}`, rating: 1, reviewedAt: Date.now(), zone, baseReps: 1 }], { now: Date.now(), zone, limit: 50 });
   assert.equal(local.pending, 1);

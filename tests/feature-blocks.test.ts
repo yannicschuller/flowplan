@@ -29,7 +29,6 @@ import {
   switchBlock,
   withDependents,
   withRequirements,
-  type BlockId,
 } from "../modules/feature-modules/feature-blocks";
 import { FEATURE_MODULES, hiddenModulesOf, type FeatureModule } from "../modules/instance/feature-modules";
 import { cardState, offReason, resolveLevels } from "../modules/feature-modules/feature-levels";
@@ -44,7 +43,7 @@ test("the catalogue: about twenty blocks in five groups, stable ids, both langua
   assert.equal(new Set(ids).size, ids.length, "ids unique");
   // The twelve of before stay with the same ids, and every switchable block is
   // a stored id; the fixed ones are not switchable.
-  for (const id of ORIGINAL) assert.ok((FEATURE_MODULES as readonly string[]).includes(id), id);
+  for (const id of ORIGINAL) assert.ok(FEATURE_MODULES.some((module) => module === id), id);
   assert.deepEqual([...ids].filter((id) => !isFixedBlock(id)).sort(), [...FEATURE_MODULES].sort());
   assert.deepEqual([...ALWAYS_ON], ["documents", "databases", "tasks"]);
   for (const id of ALWAYS_ON) assert.ok(featureBlock(id).fixed, id);
@@ -67,7 +66,7 @@ test("the catalogue: about twenty blocks in five groups, stable ids, both langua
 test("dependencies exist, have no cycle and only point at blocks", () => {
   for (const block of FEATURE_BLOCKS) {
     for (const r of block.requires) assert.ok(isBlockId(r), `${block.id} requires ${r}`);
-    assert.ok(!requirementsOf(block.id).includes(block.id as FeatureModule), `${block.id}: no cycle`);
+    assert.ok(!requirementsOf(block.id).some((id) => id === block.id), `${block.id}: no cycle`);
   }
   // Fixed blocks never show up as a requirement to switch on.
   assert.deepEqual(requirementsOf("flashcards"), []);
@@ -120,7 +119,7 @@ test("the level matrix: instance → workspace → person, each only restricts",
   // Dependencies at every level: views off in the workspace takes calendar.
   assert.equal(offReason(r, "calendar"), "workspace");
   // Fixed blocks are always on and never locked.
-  for (const id of ALWAYS_ON as readonly BlockId[]) {
+  for (const id of ALWAYS_ON) {
     assert.equal(offReason(r, id), null);
     assert.deepEqual(cardState("person", r, id), { id, on: true, fixed: true, lockedBy: null });
   }

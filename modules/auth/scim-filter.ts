@@ -2,6 +2,8 @@
 // parser and an evaluator over the JSON resources modules/auth/scim.ts renders.
 // Attribute names are case-insensitive; string comparisons too, except for
 // "id" and "externalId" (caseExact in RFC 7643).
+import { z } from "zod";
+
 export const USER_SCHEMA = "urn:ietf:params:scim:schemas:core:2.0:User";
 export const GROUP_SCHEMA = "urn:ietf:params:scim:schemas:core:2.0:Group";
 export const ENTERPRISE_SCHEMA = "urn:ietf:params:scim:schemas:extension:enterprise:2.0:User";
@@ -143,19 +145,23 @@ export function parseFilter(input: string): Filter {
   return filter;
 }
 
-type Json = Record<string, unknown>;
+export type ScimValue = Value | ScimObject | ScimValue[] | undefined;
+export type ScimObject = { [key: string]: ScimValue };
+export function isScimObject(value: ScimValue): value is ScimObject {
+  return z.util.isObject(value);
+}
 // The value under one key, ignoring case.
-export function getKey(obj: unknown, key: string): unknown {
-  if (!obj || typeof obj !== "object" || Array.isArray(obj)) return undefined;
+export function getKey(obj: ScimValue, key: string): ScimValue {
+  if (!isScimObject(obj)) return undefined;
   const lower = key.toLowerCase();
-  for (const [k, v] of Object.entries(obj as Json)) if (k.toLowerCase() === lower) return v;
+  for (const [k, v] of Object.entries(obj)) if (k.toLowerCase() === lower) return v;
   return undefined;
 }
 // All values at a path, multi-valued attributes flattened.
-function valuesAt(resource: unknown, path: string[]): unknown[] {
-  let current: unknown[] = [resource];
+function valuesAt(resource: ScimValue, path: string[]): ScimValue[] {
+  let current: ScimValue[] = [resource];
   for (const segment of path) {
-    const nextValues: unknown[] = [];
+    const nextValues: ScimValue[] = [];
     for (const item of current) {
       const v = getKey(item, segment);
       if (Array.isArray(v)) nextValues.push(...v);
@@ -167,17 +173,23 @@ function valuesAt(resource: unknown, path: string[]): unknown[] {
 }
 
 const caseExact = (path: string[]) => ["id", "externalid"].includes(path[path.length - 1].toLowerCase()) && path.length === 1;
-function compare(actual: unknown, op: string, expected: Value, exact: boolean): boolean {
-  if (actual && typeof actual === "object") {
+function isText(value: Value | undefined): value is string {
+  return z.util.getParsedType(value) === "string";
+}
+function isNumeric(value: Value | undefined): value is number {
+  return z.util.getParsedType(value) === "number" || Number.isNaN(value);
+}
+function compare(actual: ScimValue, op: string, expected: Value, exact: boolean): boolean {
+  if (isScimObject(actual) || Array.isArray(actual)) {
     // A complex value compared directly: its "value" sub-attribute.
     return compare(getKey(actual, "value"), op, expected, exact);
   }
   if (expected === null) return op === "eq" ? actual === null || actual === undefined : op === "ne" ? actual !== null && actual !== undefined : false;
-  if (typeof expected === "boolean") {
-    const a = typeof actual === "string" ? actual.toLowerCase() === "true" : actual === true;
+  if (expected === true || expected === false) {
+    const a = isText(actual) ? actual.toLowerCase() === "true" : actual === true;
     return op === "eq" ? a === expected : op === "ne" ? a !== expected : false;
   }
-  if (typeof expected === "number" && typeof actual === "number") {
+  if (isNumeric(expected) && isNumeric(actual)) {
     switch (op) {
       case "eq": return actual === expected;
       case "ne": return actual !== expected;
@@ -209,7 +221,7 @@ function compare(actual: unknown, op: string, expected: Value, exact: boolean): 
   }
 }
 
-export function matches(resource: unknown, filter: Filter): boolean {
+export function matches(resource: ScimValue, filter: Filter): boolean {
   switch (filter.kind) {
     case "and":
       return matches(resource, filter.left) && matches(resource, filter.right);
@@ -245,5 +257,5 @@ export function parsePatchPath(raw: string): PatchPath {
   const filter = parseFilter(raw.slice(open + 1, close));
   const rest = raw.slice(close + 1).trim();
   if (rest && !/^\.[A-Za-z$][\w$-]*$/.test(rest)) throw new ScimFilterError("Invalid path");
-  return { attr, filter, ...(rest ? { sub: rest.slice(1) } : {}) };
+  return { attr, filter, ...(!!rest && { sub: rest.slice(1) }) };
 }

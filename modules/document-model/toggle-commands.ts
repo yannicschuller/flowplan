@@ -11,7 +11,7 @@ const LIST_ITEMS = ["listItem", "taskItem"];
 // A toggle with a title (plain text) and its content (an empty paragraph by
 // default). Its block id: the one given (a block it replaces), else a new
 // one – a toggle is remembered closed by its id (modules/document-model/toggle-memory.ts).
-function toggleNode(trn: Transaction, title: string, content?: Fragment | null, blockId?: unknown) {
+function toggleNode(trn: Transaction, title: string, content?: Fragment | null, blockId?: string | null) {
   const { schema } = trn.doc.type;
   const body = content?.size ? content : Fragment.from(schema.nodes.paragraph.create());
   return schema.nodes.toggle.create({ title, blockId: validBlockId(blockId) || newBlockId() }, body);
@@ -120,8 +120,11 @@ export function turnIntoToggle(trn: Transaction, pos: number): boolean {
     if (index > 0) parts = parts.addToEnd(list.type.create(list.attrs, items.slice(0, index)));
     parts = parts.addToEnd(toggle);
     if (index < items.length - 1) {
-      const attrs: Record<string, unknown> = { ...list.attrs, blockId: null };
-      if (typeof list.attrs.start === "number") attrs.start = list.attrs.start + index + 1;
+      const attrs = {
+        ...list.attrs,
+        blockId: null,
+        ...(Number.isFinite(list.attrs.start) && { start: list.attrs.start + index + 1 }),
+      };
       parts = parts.addToEnd(list.type.create(attrs, items.slice(index + 1)));
     }
     if (!canReplace(trn, listPos, listPos + list.nodeSize, parts)) return false;

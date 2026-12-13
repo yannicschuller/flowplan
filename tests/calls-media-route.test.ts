@@ -11,6 +11,7 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Identity } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-calls-route-"));
 process.env.APP_URL = "https://flowplan.example.test";
 for (const key of ["LIVEKIT_URL", "LIVEKIT_API_KEY", "LIVEKIT_API_SECRET", "LIVEKIT_API_URL", "LIVEKIT_EGRESS", "LIVEKIT_EGRESS_DIR", "CALLS_MAX_PARTICIPANTS", "CALLS_DEFAULT_MEDIA_SERVER", "FLOWPLAN_AI"]) delete process.env[key];
@@ -56,7 +57,7 @@ async function user(name: string, isAdmin = false): Promise<Identity> {
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${uid}@example.com`);
   return { id: uid, name, email: `${uid}@example.com`, groups: [], isAdmin, disabled: 0, created_at: "" };
 }
-const fails = async (fn: () => unknown, status: number, message?: string) =>
+const fails = async <Result>(fn: () => Result, status: number, message?: string) =>
   assert.rejects(async () => fn(), (e: { status?: number; message?: string }) => e.status === status && (!message || e.message === message));
 const client = () => id();
 
@@ -68,7 +69,7 @@ const mara = await user("Mara"),
 await run("INSERT INTO members VALUES(?,?,?)", wid, ben.id, "editor");
 await run("INSERT INTO members VALUES(?,?,?)", wid, ada.id, "editor");
 await setWorkspaceModules(mara, { workspaceId: wid, turnOn: ["calls"] });
-const newPage = async (title: string) => ({ kind: "page" as const, id: ((await command(mara, { action: "page.create", workspaceId: wid, spaceId: boot.spaces[0].id, title })) as { id: string }).id });
+const newPage = async (title: string) => ({ kind: "page" as const, id: createdResult(await command(mara, { action: "page.create", workspaceId: wid, spaceId: boot.spaces[0].id, title })).id });
 const settings = { defaultUserStorageMb: 0, defaultUserWorkspaces: 0, maxUploadMb: 100 };
 
 test("the limit: own value, else true wins among the groups, else the instance's default", () => {

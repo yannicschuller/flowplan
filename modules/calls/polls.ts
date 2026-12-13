@@ -40,6 +40,8 @@ export const POLL_TEXTS = {
   choice: "Wähle eine der Antworten.",
 } as const;
 
+const pollIdInput = z.uuid();
+const choicesInput = (count: number) => z.array(z.number().int().min(0).max(count - 1)).max(POLL_OPTIONS_MAX);
 export const pollInput = z.object({
   question: z.string().trim().min(1).max(POLL_QUESTION_MAX),
   options: z.array(z.string().trim().min(1).max(POLL_OPTION_MAX)).min(2).max(POLL_OPTIONS_MAX),
@@ -56,7 +58,7 @@ export const voterKey = (poll: Pick<PollRow, "id" | "anonymous">, voterId: strin
 const pollOf = async (pollId: string, callId: string): Promise<PollRow | undefined> =>
   (await orm.select().from(callPollsTable).where(and(eq(callPollsTable.id, pollId), eq(callPollsTable.call_id, callId))).limit(1))[0];
 
-export async function startPoll(user: Identity, callId: string, clientId: string, body: unknown, now = Date.now()) {
+export async function startPoll(user: Identity, callId: string, clientId: string, body: Parameters<typeof pollInput.parse>[0], now = Date.now()) {
   const b = pollInput.parse(body);
   const { row } = await requireModerator(user, callId, clientId, POLL_TEXTS.moderators);
   const [counts] = await orm
@@ -83,12 +85,12 @@ export async function startPoll(user: Identity, callId: string, clientId: string
 
 // A vote of someone in the call (`voter`: an account or a guest – the
 // caller checked they are in it). Voting again replaces the earlier vote.
-export async function castVote(row: CallRow, voter: { id: string; name: string }, pollId: unknown, choices: unknown, now = Date.now()) {
-  const poll = await pollOf(z.uuid().parse(pollId), row.id);
+export async function castVote(row: CallRow, voter: { id: string; name: string }, pollId: Parameters<typeof pollIdInput.parse>[0], choices: Parameters<ReturnType<typeof choicesInput>["parse"]>[0], now = Date.now()) {
+  const poll = await pollOf(pollIdInput.parse(pollId), row.id);
   if (!poll) throw new HttpError(404, POLL_TEXTS.gone);
   if (poll.closed) throw new HttpError(409, POLL_TEXTS.closed);
   const count = optionsOf(poll).length;
-  const picked = [...new Set(z.array(z.number().int().min(0).max(count - 1)).max(POLL_OPTIONS_MAX).parse(choices))].sort((a, b) => a - b);
+  const picked = [...new Set(choicesInput(count).parse(choices))].sort((a, b) => a - b);
   if (!picked.length || (!poll.multiple && picked.length !== 1)) throw new HttpError(400, POLL_TEXTS.choice);
   await orm
     .insert(callPollVotesTable)
@@ -100,15 +102,15 @@ export async function castVote(row: CallRow, voter: { id: string; name: string }
   await announce(row);
   return { ok: true, choices: picked };
 }
-export async function votePoll(user: Identity, callId: string, clientId: string, pollId: unknown, choices: unknown) {
+export async function votePoll(user: Identity, callId: string, clientId: string, pollId: Parameters<typeof castVote>[2], choices: Parameters<typeof castVote>[3]) {
   // Everyone in the call votes – listeners of a webinar too.
   const { row } = await participant(user, callId, clientId);
   return await castVote(row, { id: user.id, name: user.name }, pollId, choices);
 }
 
-export async function closePoll(user: Identity, callId: string, clientId: string, pollId: unknown, now = Date.now()) {
+export async function closePoll(user: Identity, callId: string, clientId: string, pollId: Parameters<typeof pollIdInput.parse>[0], now = Date.now()) {
   const { row } = await requireModerator(user, callId, clientId, POLL_TEXTS.moderators);
-  const poll = await pollOf(z.uuid().parse(pollId), callId);
+  const poll = await pollOf(pollIdInput.parse(pollId), callId);
   if (!poll) throw new HttpError(404, POLL_TEXTS.gone);
   if (!poll.closed) {
     await orm.update(callPollsTable).set({ closed: 1, closed_at: now }).where(and(eq(callPollsTable.id, poll.id), eq(callPollsTable.closed, 0)));

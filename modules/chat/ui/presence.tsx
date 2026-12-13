@@ -6,7 +6,7 @@
 // is in use (a key, a click or a scroll within the last minute) – that is
 // what makes one "online" for the others. Loaded with the chat and with the
 // people picker (modules/chat/ui/people-picker.tsx).
-import { useEffect, useSyncExternalStore } from "react";
+import { useCallback, useSyncExternalStore } from "react";
 import type { PersonPresence } from "@/modules/chat/chat-presence";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { cn } from "@/modules/ui/cn";
@@ -19,69 +19,86 @@ const ACTIVE_MS = 60_000;
 const FRESH_MS = 10_000;
 // again: asked for while a request was under way – asked once more after it,
 // as the answer on its way may predate what the asking view should show.
-type Entry = { people: Record<string, PersonPresence>; users: number; timer: number | null; loading: boolean; again: boolean; at: number };
+type Entry = { viewer?: string; people: Readonly<Record<string, PersonPresence>>; users: number; timer: number | null; loading: AbortController | null; again: boolean; at: number };
 const entries = new Map<string, Entry>();
 const listeners = new Set<() => void>();
 let revision = 0;
 const emit = () => {
   revision++;
-  for (const listener of [...listeners]) listener();
+  for (const listener of Array.from(listeners)) listener();
 };
 
 let lastInput = 0;
 let watching = false;
 function watchInput() {
-  if (watching || typeof window === "undefined") return;
+  if (watching) return;
   watching = true;
   const seen = () => (lastInput = Date.now());
   for (const name of ["keydown", "pointerdown", "wheel", "touchstart"]) window.addEventListener(name, seen, { capture: true, passive: true });
   document.addEventListener("visibilitychange", () => {
     if (document.visibilityState !== "visible") return;
     seen();
-    for (const workspaceId of entries.keys()) void load(workspaceId);
+    for (const workspaceId of entries.keys()) requestPresence(workspaceId);
   });
   seen();
 }
 
 async function load(workspaceId: string, now = false) {
   const entry = entries.get(workspaceId);
-  if (!entry || document.visibilityState === "hidden") return;
+  if (!entry?.users || document.visibilityState === "hidden") return;
   if (entry.loading) {
     if (now) entry.again = true;
     return;
   }
-  entry.loading = true;
+  const controller = new AbortController();
+  entry.loading = controller;
   try {
     const active = Date.now() - lastInput < ACTIVE_MS ? "&active=1" : "";
-    const response = await fetch(`/api/chat/presence?workspace=${encodeURIComponent(workspaceId)}${active}`, { cache: "no-store" });
+    const response = await fetch(`/api/chat/presence?workspace=${encodeURIComponent(workspaceId)}${active}`, { cache: "no-store", signal: controller.signal });
     if (response.ok) {
-      entry.people = ((await response.json()) as { people: Record<string, PersonPresence> }).people ?? {};
+      const data: { people: Record<string, PersonPresence> } = await response.json();
+      if (controller.signal.aborted) return;
+      entry.people = data.people ?? {};
       entry.at = Date.now();
       emit();
     }
-  } catch {
-    // Tried again with the next round.
+  } catch (cause) {
+    if (!controller.signal.aborted && !(cause instanceof TypeError)) console.warn("Presence refresh failed");
   } finally {
-    entry.loading = false;
-    if (entry.again) {
-      entry.again = false;
-      void load(workspaceId);
+    if (entry.loading === controller) {
+      entry.loading = null;
+      if (entry.again) {
+        entry.again = false;
+        requestPresence(workspaceId);
+      }
     }
   }
 }
 // Asked again at once (one's own status changed).
-export const refreshPresence = (workspaceId: string) => void load(workspaceId, true);
+function requestPresence(workspaceId: string, now = false) {
+  load(workspaceId, now).catch(() => console.warn("Presence refresh failed"));
+}
+export const refreshPresence = (workspaceId: string) => requestPresence(workspaceId, true);
 
 // now: the view was just opened by the person (a picker of people) and
 // shows what holds now – someone's status set a moment ago included –
 // rather than a copy that is only a few seconds old.
-function follow(workspaceId: string, now: boolean) {
+function follow(workspaceId: string, now: boolean, viewer?: string) {
   watchInput();
   let entry = entries.get(workspaceId);
-  if (!entry) entries.set(workspaceId, (entry = { people: {}, users: 0, timer: null, loading: false, again: false, at: 0 }));
+  if (!entry) entries.set(workspaceId, (entry = { people: {}, users: 0, timer: null, loading: null, again: false, at: 0 }));
+  if (viewer && entry.viewer && entry.viewer !== viewer) {
+    entry.loading?.abort();
+    entry.loading = null;
+    entry.again = false;
+    entry.people = {};
+    entry.at = 0;
+    emit();
+  }
+  if (viewer) entry.viewer = viewer;
   entry.users++;
-  if (entry.users === 1) entry.timer = window.setInterval(() => void load(workspaceId), POLL_MS);
-  if (now || Date.now() - entry.at > FRESH_MS) void load(workspaceId, now);
+  if (entry.users === 1) entry.timer = window.setInterval(() => requestPresence(workspaceId), POLL_MS);
+  if (now || Date.now() - entry.at > FRESH_MS) requestPresence(workspaceId, now);
   return () => {
     entry.users--;
     if (entry.users <= 0 && entry.timer !== null) {
@@ -90,19 +107,24 @@ function follow(workspaceId: string, now: boolean) {
     }
   };
 }
-const subscribe = (listener: () => void) => {
-  listeners.add(listener);
-  return () => void listeners.delete(listener);
-};
 const snapshot = () => revision;
 
 // The people's presence in this workspace (an empty map until loaded).
 // null: nothing to follow. `fresh`: asked anew when the view mounts (see
 // follow).
-export function usePresence(workspaceId: string | null, { fresh = false }: { fresh?: boolean } = {}): Readonly<Record<string, PersonPresence>> {
+export function usePresence(workspaceId: string | null, { fresh = false, viewer }: { fresh?: boolean; viewer?: string } = {}) {
+  const subscribe = useCallback((listener: () => void) => {
+    listeners.add(listener);
+    const stop = workspaceId ? follow(workspaceId, fresh, viewer) : undefined;
+    return () => {
+      listeners.delete(listener);
+      stop?.();
+    };
+  }, [workspaceId, fresh, viewer]);
   useSyncExternalStore(subscribe, snapshot, () => 0);
-  useEffect(() => (workspaceId ? follow(workspaceId, fresh) : undefined), [workspaceId, fresh]);
-  return (workspaceId && entries.get(workspaceId)?.people) || NONE;
+  const entry = workspaceId ? entries.get(workspaceId) : undefined;
+  if (viewer && entry?.viewer && viewer !== entry.viewer) return NONE;
+  return entry?.people ?? NONE;
 }
 const NONE: Readonly<Record<string, PersonPresence>> = {};
 

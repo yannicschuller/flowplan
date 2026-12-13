@@ -6,6 +6,8 @@
 // going to the parent, duplicating and the overview settings.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { z } from "zod";
+import { createdResult } from "./helpers/created-result";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -24,16 +26,16 @@ const { rootSpaces, spaceAncestors, spaceDescendants, subtreeHeight, parseSubspa
 async function user(name: string): Promise<Identity> {
   const uid = id();
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${name}-${uid}@example.test`);
-  return { id: uid, name, email: `${name}-${uid}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" } as Identity;
+  return { id: uid, name, email: `${name}-${uid}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" };
 }
-const act = async (who: Identity, input: Record<string, unknown>): Promise<any> => await command(who, input);
+const act = async <Input extends { action: string }>(who: Identity, input: Input): Promise<any> => await command(who, input);
 const space = async (sid: string) => (await one<Space>("SELECT * FROM spaces WHERE id=?", sid))!;
 const page = async (pid: string) => (await one<Page>("SELECT * FROM pages WHERE id=?", pid))!;
 const reads = async (who: Identity, pid: string) => !!(await pageRole(who, await page(pid)));
 async function newPage(who: Identity, wid: string, sid: string, title: string, html = "") {
-  const { id: pid } = await act(who, { action: "page.create", workspaceId: wid, spaceId: sid, title });
+  const { id: pid } = createdResult(await act(who, { action: "page.create", workspaceId: wid, spaceId: sid, title }));
   if (html) await run("UPDATE documents SET html=? WHERE page_id=?", html, pid);
-  return pid as string;
+  return pid;
 }
 async function rejects(promise: Promise<unknown>, status: number) {
   await assert.rejects(promise, (e: { status?: number }) => e.status === status);
@@ -144,7 +146,7 @@ test("a sub-space below a private space and in nested levels: at most three", as
 
 test("the sidebar, search, backlinks and the archive leave out what one may not see", async () => {
   const f = await fixture();
-  const boot = (who: Identity) => bootstrap(who, f.wid) as Promise<{ spaces: Space[]; pages: Page[] }>;
+  const boot = (who: Identity) => bootstrap(who, f.wid);
   const carol = await boot(f.carol);
   assert.ok(carol.spaces.some((s) => s.id === f.handbuch && s.parent_id === f.firma));
   assert.ok(!carol.spaces.some((s) => s.id === f.personal));
@@ -154,17 +156,23 @@ test("the sidebar, search, backlinks and the archive leave out what one may not 
   assert.ok(alice.pages.some((p) => p.id === f.salaries));
   // Search.
   assert.equal((await searchWorkspace(f.carol, f.wid, "geheimwortzebra")).length, 0);
-  assert.ok((await searchWorkspace(f.alice, f.wid, "geheimwortzebra")).some((r) => r.id === f.salaries || (r as { pageId?: string }).pageId === f.salaries));
+  assert.ok((await searchWorkspace(f.alice, f.wid, "geheimwortzebra")).some((r) => r.id === f.salaries || ("pageId" in r && r.pageId === f.salaries)));
   // Backlinks to Onboarding from the hidden page.
   const target = await page(f.onboarding);
   assert.equal((await textBacklinks(f.carol, target, undefined, 100, { scan: true })).length, 0);
   assert.equal((await textBacklinks(f.alice, target, undefined, 100, { scan: true })).length, 1);
   // The archive export.
+  const entry = z.object({ id: z.string() });
+  const archive = z.object({ spaces: z.array(entry.extend({ parent_id: z.string().nullish() })), pages: z.array(entry) });
+  function assertArchive(value: z.JSONType): asserts value is z.infer<typeof archive> {
+    archive.parse(value);
+  }
   const exported = async (who: Identity) => {
     const zip = await exportArchive(who, f.wid);
-    const entries = await readZip(zip as Buffer);
+    const entries = await readZip(zip);
     const manifest = JSON.parse(String(entries.get("flowplan.json")));
-    return manifest as { spaces: { id: string; parent_id?: string }[]; pages: { id: string }[] };
+    assertArchive(manifest);
+    return manifest;
   };
   const carolArchive = await exported(f.carol);
   assert.ok(!carolArchive.pages.some((p) => p.id === f.salaries));

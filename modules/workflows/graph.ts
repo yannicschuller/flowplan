@@ -3,11 +3,12 @@
 // limits, the For-each body). References to databases, fields, pages and
 // rights are checked on the server (modules/workflows/validate.ts).
 // Client-safe.
-import { nodeIdSchema, workflowNodeSchema, type WorkflowNode } from "@/modules/workflows/node-schema";
+import { errorMessage } from "@/modules/platform/error-message";
+import { isConfigText, nodeIdSchema, workflowNodeSchema, type WorkflowNode } from "@/modules/workflows/node-schema";
 export { nodeIdSchema, labelSchema, onErrorSchema, workflowNodeSchema, type WorkflowNode } from "@/modules/workflows/node-schema";
 import { z } from "zod";
 import { translate, type Locale } from "@/modules/i18n/i18n";
-import { fixedHost, isTrigger, nodeSpec } from "./catalog";
+import { fixedHost, isTrigger, nodeSpec, switchCaseIds } from "./catalog";
 import { parseTemplate, placeholderRoots } from "./placeholders";
 import { titlePatternProblems } from "./title-pattern";
 
@@ -57,9 +58,9 @@ export type GraphIssue = { level: "error" | "warning"; code: string; nodeId?: st
 
 // Parses a graph (throws on a malformed one); a newer format is refused
 // with a clear message (§5.3).
-export function parseGraph(input: unknown): WorkflowGraph {
-  const version = (input as { version?: unknown } | null)?.version;
-  if (typeof version === "number" && version > GRAPH_VERSION)
+export function parseGraph(input: Parameters<typeof workflowGraphSchema.parse>[0]): WorkflowGraph {
+  const version = (z.util.isObject(input) || Array.isArray(input) || input instanceof Function) && "version" in input ? input.version : undefined;
+  if (version === Infinity || (Number.isFinite(version) && Number(version) > GRAPH_VERSION))
     throw new Error("Dieser Workflow stammt aus einer neueren Flowplan-Version.");
   return workflowGraphSchema.parse(input);
 }
@@ -128,10 +129,10 @@ export function loopDepth(nodeId: string, bodies: Map<string, Set<string>>) {
 }
 
 // Every text of a node's configuration (placeholders are looked for in them).
-export function configTexts(value: unknown, out: string[] = []): string[] {
-  if (typeof value === "string") out.push(value);
+export function configTexts(value: WorkflowNode["config"][string], out: string[] = []): string[] {
+  if (isConfigText(value)) out.push(value);
   else if (Array.isArray(value)) for (const v of value) configTexts(v, out);
-  else if (value && typeof value === "object") for (const v of Object.values(value)) configTexts(v, out);
+  else if (z.util.isObject(value)) for (const v of Object.values(value)) configTexts(v, out);
   return out;
 }
 
@@ -194,17 +195,21 @@ export function checkGraph(graph: WorkflowGraph): GraphIssue[] {
   }
   // Wave 2 nodes: their own rules.
   for (const n of graph.nodes) {
-    const c = n.config as Record<string, unknown>;
+    const c = n.config;
     if (n.type === "logic.switch") {
-      const ids = ((c.cases as { id?: string }[]) || []).map((x) => x.id);
+      const ids = switchCaseIds(c);
       if (new Set(ids).size !== ids.length) err("duplicate_case", { nodeId: n.id });
     }
-    if (n.type === "http.request" && typeof c.url === "string" && !fixedHost(c.url)) err("http_host", { nodeId: n.id });
-    if (n.type === "ai.classify" && c.source !== "field" && !((c.categories as unknown[]) || []).length) err("no_categories", { nodeId: n.id });
+    if (n.type === "http.request" && isConfigText(c.url) && !fixedHost(c.url)) err("http_host", { nodeId: n.id });
+    if (n.type === "ai.classify" && c.source !== "field") {
+      const categories = c.categories;
+      const hasCategories = (Array.isArray(categories) || isConfigText(categories) || z.util.isObject(categories)) && categories.length;
+      if (!hasCategories) err("no_categories", { nodeId: n.id });
+    }
     // "KI: Titel erzeugen" (#845): the pattern, the page, a fixed language's code.
     if (n.type === "ai.title") {
       const target = c.target === "page" ? "page" : "record";
-      for (const p of titlePatternProblems(typeof c.pattern === "string" ? c.pattern : "", target)) err(p.code, { nodeId: n.id, ...(p.params ? { params: p.params } : {}) });
+      for (const p of titlePatternProblems(isConfigText(c.pattern) ? c.pattern : "", target)) err(p.code, { nodeId: n.id, ...(!!p.params && { params: p.params }) });
       if (target === "page" && !String(c.page || "").trim()) err("no_title_page", { nodeId: n.id });
       if (c.language === "fixed" && !String(c.languageCode || "").trim()) err("title_language", { nodeId: n.id });
     }
@@ -243,7 +248,7 @@ export function checkGraph(graph: WorkflowGraph): GraphIssue[] {
       try {
         parsed = parseTemplate(text);
       } catch (e) {
-        err("placeholder_syntax", { nodeId: n.id, params: { detail: String((e as Error).message).slice(0, 200) } });
+        err("placeholder_syntax", { nodeId: n.id, params: { detail: (errorMessage(e) || "Unknown error").slice(0, 200) } });
         continue;
       }
       for (const root of placeholderRoots(parsed)) {
@@ -261,7 +266,7 @@ export function checkGraph(graph: WorkflowGraph): GraphIssue[] {
 }
 
 // i18n-table: 1 – [German, English] pairs (messages of the check)
-const ISSUE_TEXT: Record<string, [string, string]> = {
+const ISSUE_TEXT = {
   too_large: ["Der Workflow ist größer als 1 MB.", "The workflow is larger than 1 MB."],
   duplicate_node: ["Eine Knoten-ID kommt doppelt vor.", "A node id occurs twice."],
   duplicate_label: ["Die Bezeichnung „{label}“ kommt doppelt vor.", "The label “{label}” occurs twice."],
@@ -324,10 +329,11 @@ const ISSUE_TEXT: Record<string, [string, string]> = {
   title_pattern_field: ["Die Eigenschaft „{field}“ aus dem Muster gibt es in der Datenbank nicht.", "The property “{field}” of the pattern does not exist in the database."],
   no_title_page: ["Die Seite wählen – meist ein Platzhalter auf die Seite eines vorigen Schritts.", "Choose the page – usually a placeholder on the page of an earlier step."],
   title_language: ["Für eine feste Sprache den Sprachcode angeben (z. B. de, en, fr).", "Give the language code for a fixed language (e.g. de, en, fr)."],
-};
+} satisfies Record<string, [string, string]>;
+const issueTexts: typeof ISSUE_TEXT & Record<string, [string, string] | undefined> = ISSUE_TEXT;
 export function issueMessage(issue: GraphIssue, locale: Locale) {
   const tr = translate(locale);
-  const pair = ISSUE_TEXT[issue.code];
+  const pair = issueTexts[issue.code];
   const text = pair ? tr(pair[0], pair[1]) : issue.code;
   return text.replace(/\{(\w+)\}/g, (_, k) => String(issue.params?.[k] ?? ""));
 }
@@ -349,13 +355,13 @@ export function graphFingerprint(graph: WorkflowGraph) {
   };
   return stableJson(strip);
 }
-export function stableJson(value: unknown): string {
+export function stableJson(value: WorkflowNode["config"][string]): string {
   if (Array.isArray(value)) return `[${value.map(stableJson).join(",")}]`;
-  if (value && typeof value === "object")
+  if (z.util.isObject(value))
     return `{${Object.keys(value)
       .sort()
-      .filter((k) => (value as Record<string, unknown>)[k] !== undefined)
-      .map((k) => `${JSON.stringify(k)}:${stableJson((value as Record<string, unknown>)[k])}`)
+      .filter((k) => value[k] !== undefined)
+      .map((k) => `${JSON.stringify(k)}:${stableJson(value[k])}`)
       .join(",")}}`;
   return JSON.stringify(value ?? null);
 }

@@ -6,7 +6,10 @@
 // uploaded to the deck's page, and study.occlusion.create adds the record
 // (modules/study/study-tape-cards.ts). The masks can be changed later with
 // "Bildverdeckung bearbeiten" in the record.
-import { useEffect, useState } from "react";
+import { useCallback, useState } from "react";
+import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
+import { useLiveRef } from "@/modules/ui/ui/use-live-ref";
+import { errorMessage } from "@/modules/platform/error-message";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { Modal, api } from "@/modules/ui/ui/ui";
 import { Select } from "@/modules/ui/ui/select";
@@ -31,7 +34,7 @@ async function dataUrl(src: string): Promise<string | null> {
     const blob = await response.blob();
     return await new Promise((resolve) => {
       const reader = new FileReader();
-      reader.onload = () => resolve(typeof reader.result === "string" ? reader.result : null);
+      reader.onload = () => resolve(reader.result instanceof ArrayBuffer ? null : reader.result);
       reader.onerror = () => resolve(null);
       reader.readAsDataURL(blob);
     });
@@ -118,14 +121,17 @@ export function TapeCardsDialog({
     [cardTitle, setCardTitle] = useState(`${title} – ${t(`Blatt ${sheetNumber}`, `Sheet ${sheetNumber}`)}`),
     [busy, setBusy] = useState(false),
     [error, setError] = useState("");
-  useEffect(() => {
-    void api<{ decks: Deck[] }>(`/api/study/due?${new URLSearchParams({ workspace: workspaceId, zone: localZone() })}`)
-      .then((answer) => {
-        setDecks(answer.decks);
-        setDeck((current) => current || answer.decks[0]?.pageId || "");
-      })
-      .catch((e: Error) => setError(e.message));
-  }, [workspaceId]);
+  const active = useLiveRef(workspaceId);
+  const loadDecks = useCallback((signal: AbortSignal) =>
+    api<{ decks: Deck[] }>(`/api/study/due?${new URLSearchParams({ workspace: workspaceId, zone: localZone() })}`, undefined, {}, signal),
+  [workspaceId]);
+  useAbortableTask(loadDecks, {
+    onSuccess: (answer) => {
+      setDecks(answer.decks);
+      setDeck((current) => current || answer.decks[0]?.pageId || "");
+    },
+    onError: (cause) => setError(cause.message),
+  });
   const masks = tapeMasks(tapes, size);
   return (
     <Modal open onClose={onClose} title={t("Lernkarten aus Klebeband", "Flashcards from tape")} sheet className="tape-cards-dialog">
@@ -137,7 +143,9 @@ export function TapeCardsDialog({
           setError("");
           try {
             const file = new File([await picture()], `${cardTitle || "tape"}.png`.replace(/[\\/:*?"<>|]+/g, " "), { type: "image/png" });
+            if (active.current !== workspaceId) return;
             const uploaded = await uploadToPage(deck, file);
+            if (active.current !== workspaceId) return;
             const answer = await api<{ deckId: string; title: string; cards: number }>("/api/command", {
               action: "study.occlusion.create",
               pageId: deck,
@@ -148,9 +156,9 @@ export function TapeCardsDialog({
               alt: cardTitle.trim(),
               timeZone: localZone(),
             });
-            onDone(answer);
+            if (active.current === workspaceId) onDone(answer);
           } catch (e) {
-            setError((e as Error).message);
+            if (active.current === workspaceId) setError(errorMessage(e) || t("Anfrage fehlgeschlagen", "Request failed"));
           } finally {
             setBusy(false);
           }

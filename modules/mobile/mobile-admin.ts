@@ -102,7 +102,8 @@ async function measureStorage(now: number) {
   };
 }
 type StorageFacts = Awaited<ReturnType<typeof measureStorage>>;
-const cache = globalThis as unknown as { flowplanMobileAdminStorage?: { value: StorageFacts | null; pending: Promise<StorageFacts> | null } };
+type StorageCache = { value: StorageFacts | null; pending: Promise<StorageFacts> | null };
+const cache: typeof globalThis & { flowplanMobileAdminStorage?: StorageCache } = globalThis;
 const storageCache = () => (cache.flowplanMobileAdminStorage ??= { value: null, pending: null });
 
 // Younger than a minute: as it is. Older: the last figures now and a new
@@ -121,7 +122,7 @@ async function storageFacts(now: number): Promise<StorageFacts> {
     });
   }
   if (c.value) {
-    c.pending.catch(() => {});
+    c.pending.catch(() => c.value);
     return c.value;
   }
   return await c.pending;
@@ -136,8 +137,9 @@ export function resetMobileAdminCache() {
 // than a day, the check runs in the background (with its own timeout) and
 // the next call shows its result.
 export async function widgetUpdate(fetcher: typeof fetch = fetch): Promise<UpdateStatus | null> {
-  updateStatus(fetcher).catch(() => null);
-  return await knownUpdate().catch(() => null);
+  const unavailable = () => null;
+  updateStatus(fetcher).catch(unavailable);
+  return await knownUpdate().catch(unavailable);
 }
 
 // Successful sign-ins since `at`.

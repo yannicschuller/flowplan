@@ -2,6 +2,7 @@
 // "/" menu as toolbar buttons (modules/shared/toolbar-layout.ts) and the instance's
 // default toolbar (instance setting toolbarLayoutDefault,
 // modules/documents/user-toolbar-layout.ts): own layout → instance default → built-in.
+import { z } from "zod";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
@@ -14,7 +15,6 @@ const { createWorkspace } = await import("../modules/workspaces/seed");
 const { command, bootstrap } = await import("../modules/api/api");
 const { saveInstanceSettings, instanceSettings } = await import("../modules/instance/instance-settings");
 const L = await import("../modules/shared/toolbar-layout");
-type Layout = import("../modules/shared/toolbar-layout").ToolbarLayout;
 
 test("blocks of the / menu: not in the default, added at the end, taken out again, groupable", () => {
   assert.ok(L.defaultToolbarLayout().order.every((e) => !L.isToolbarBlock(e)), "the default toolbar is unchanged");
@@ -51,10 +51,10 @@ test("blocks of the / menu: not in the default, added at the end, taken out agai
   assert.deepEqual(L.dividerPlaces({ order: ["bold", "|", "italic", "underline"], hidden: [] }), [2]);
 });
 
-async function account(name: string) {
+async function account(name: string): Promise<Identity> {
   const uid = id();
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${name}@example.test`);
-  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" } as Identity;
+  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" };
 }
 const storedOf = async (userId: string) => (await one<{ toolbar_layout: string | null }>("SELECT toolbar_layout FROM users WHERE id=?", userId))?.toolbar_layout ?? null;
 
@@ -81,11 +81,15 @@ test("the instance's default toolbar: for everyone without their own, reset goes
   const doraOrder = doraBoot.toolbarLayout!.order;
   assert.deepEqual(doraOrder.slice(doraOrder.indexOf("bold"), doraOrder.indexOf("bold") + 3), ["bold", "|", "italic"]);
   // Reset (null) goes back to the instance's default, not the built-in one.
-  const reset = (await command(dora, { action: "profile.toolbarLayout", toolbarLayout: null })) as { toolbarLayout: Layout; custom: boolean };
+  const reset = z.object({ toolbarLayout: L.toolbarLayoutSchema.unwrap(), custom: z.boolean() }).parse(
+    await command(dora, { action: "profile.toolbarLayout", toolbarLayout: null }),
+  );
   assert.ok(L.sameToolbarLayout(reset.toolbarLayout, stored));
   assert.equal(reset.custom, false);
   // The built-in layout chosen on purpose is a layout of one's own then.
-  const own = (await command(dora, { action: "profile.toolbarLayout", toolbarLayout: L.defaultToolbarLayout() })) as { custom: boolean };
+  const own = z.object({ custom: z.boolean() }).parse(
+    await command(dora, { action: "profile.toolbarLayout", toolbarLayout: L.defaultToolbarLayout() }),
+  );
   assert.equal(own.custom, true);
   assert.equal((await bootstrap(dora, wid)).toolbarLayoutCustom, true);
   // The instance's default saved is no layout of one's own.

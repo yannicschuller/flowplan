@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { bootstrapId } from "../helpers/bootstrap-result";
 
 // A journal as the target of "Aufgabe hinzufügen" in My tasks (#803): the
 // chip lists the journals ("<Name> · heute" when there are several); a
@@ -7,7 +8,7 @@ import { test, expect, type Page } from "@playwright/test";
 // server may sign every test in as the same person, so the test puts the
 // default back.
 const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
-async function command(page: Page, data: Record<string, unknown>) {
+async function command<Input extends { action: string }>(page: Page, data: Input) {
   const r = await page.request.post("/api/command", { headers: { origin }, data });
   expect(r.ok(), await r.text()).toBe(true);
   return r.json();
@@ -20,7 +21,7 @@ test("Aufgabe hinzufügen writes into today's journal day", async ({ page }, inf
   await page.request.post("/api/auth/demo", { headers: { origin } });
   await command(page, { action: "profile.onboarded" });
   const boot = await (await page.request.get("/api/bootstrap")).json();
-  const workspaceId = boot.workspace.id as string;
+  const workspaceId = bootstrapId(boot.workspace);
   await command(page, { action: "task.target", workspaceId, databaseId: null });
   const name = `Logbuch ${info.project.name} ${Date.now()}`;
   const journal = await command(page, { action: "page.create", workspaceId, spaceId: boot.spaces[0].id, title: name, kind: "journal" });

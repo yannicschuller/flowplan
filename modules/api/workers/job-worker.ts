@@ -41,15 +41,24 @@ const port = parentPort!;
 // A rejection nobody awaits must not end the thread (and every job with it).
 process.on("unhandledRejection", (error) => console.error("Worker thread: unhandled rejection", error));
 
-port.on("message", async (message: JobMessage) => {
+type Jobs = typeof workerJobs;
+type RequestFor<Name extends keyof Jobs> = Pick<JobMessage, "id"> & {
+  name: Name;
+  args: Parameters<Jobs[Name]>;
+  locale: Locale;
+};
+type JobHandlers = { [Name in keyof Jobs]: (...args: Parameters<Jobs[Name]>) => ReturnType<Jobs[Name]> };
+
+port.on("message", async <Name extends keyof Jobs>(message: RequestFor<Name>) => {
   let answer: ResultMessage;
   try {
     // The request thread writes between jobs: nothing remembered here
     // from an earlier job counts (modules/platform/read-memo.ts, modules/platform/kept-answers.ts).
     noteUnknownWrite();
-    const job = workerJobs[message.name] as (...args: unknown[]) => Promise<unknown>;
+    const jobs: JobHandlers = workerJobs;
+    const job = jobs[message.name];
     if (!job) throw new Error(`Unknown worker job: ${message.name}`);
-    const { value, audits } = await collectingAudits(() => withContentLocale(message.locale as Locale, () => withReadMemo(() => job(...message.args))));
+    const { value, audits } = await collectingAudits(() => withContentLocale(message.locale, () => withReadMemo(() => job(...message.args))));
     answer = { id: message.id, value, audits };
   } catch (error) {
     answer = { id: message.id, error: serializeError(error) };

@@ -1,10 +1,11 @@
 import { test, expect, type Page } from "@playwright/test";
+import { bootstrapId } from "../helpers/bootstrap-result";
 
 // Several tasks at once in My tasks (#971): Ctrl+click and Shift+click
 // select three rows, dragging one of them takes all three to "Nächste 7
 // Tage" (tomorrow), and one "Rückgängig" puts all three back to today.
 const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
-async function command(page: Page, data: Record<string, unknown>) {
+async function command<Input extends { action: string }>(page: Page, data: Input) {
   const r = await page.request.post("/api/command", { headers: { origin }, data });
   expect(r.ok(), await r.text()).toBe(true);
   return r.json();
@@ -20,7 +21,7 @@ test("Shift-select three tasks, drag them to tomorrow, undo all at once", async 
   await page.request.post("/api/auth/demo", { headers: { origin } });
   await command(page, { action: "profile.onboarded" });
   const boot = await (await page.request.get("/api/bootstrap")).json();
-  const workspaceId = boot.workspace.id as string;
+  const workspaceId = bootstrapId(boot.workspace);
   await command(page, { action: "task.target", workspaceId, databaseId: null });
   const today = new Date().toISOString().slice(0, 10);
   const stamp = `${Date.now()}`;

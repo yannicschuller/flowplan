@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { createdResult } from "../helpers/created-result";
 
 // "Symbol entfernen" in the page icon dialog (#787, modules/documents/ui/page-icon-picker.tsx):
 // a page with an icon of its own gets the button (as a record's icon dialog);
@@ -17,7 +18,7 @@ async function create(page: Page, kind: string, icon?: string) {
     data: { action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title, kind },
   });
   expect(created.ok(), await created.text()).toBe(true);
-  const id = (await created.json()).id as string;
+  const id = createdResult(await created.json()).id;
   if (icon) {
     const updated = await page.request.post("/api/command", { headers: { origin }, data: { action: "page.update", pageId: id, patch: { icon } } });
     expect(updated.ok(), await updated.text()).toBe(true);

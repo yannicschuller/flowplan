@@ -7,7 +7,7 @@
 // for this browser tab only (sessionStorage). A panel is mounted when it is
 // first shown and then stays (a half-written poll survives a look at the
 // chat). In the full view the tabs are a column beside the stage.
-import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { ChatText, HandPalm, Question, SidebarSimple, UserCirclePlus, Users, Wrench } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { cn } from "@/modules/ui/cn";
@@ -38,20 +38,22 @@ const TAB_BADGE = cn("inline-flex min-w-4.5 flex-none items-center justify-cente
 
 function readTab(): CallTab {
   try {
-    const v = sessionStorage.getItem(KEY) as CallTab | null;
-    return v && TABS.includes(v) ? v : "people";
+    const v = globalThis.window?.sessionStorage.getItem(KEY);
+    return TABS.find((tab) => tab === v) ?? "people";
   } catch {
     return "people";
   }
 }
 // The chosen tab, kept for this browser tab.
 export function useCallTab() {
-  const [tab, setTab] = useState<CallTab>(() => (typeof window === "undefined" ? "people" : readTab()));
+  const [tab, setTab] = useState(readTab);
   const choose = (next: CallTab) => {
     setTab(next);
     try {
       sessionStorage.setItem(KEY, next);
-    } catch {}
+    } catch {
+      console.warn("Call tab preference unavailable");
+    }
   };
   return [tab, choose] as const;
 }
@@ -86,9 +88,7 @@ export function CallTabs({
   const tab = shown.includes(chosen) ? chosen : "people";
   // Panels once shown stay mounted.
   const [seen, setSeen] = useState<Set<CallTab>>(() => new Set([tab]));
-  useEffect(() => {
-    setSeen((s) => (s.has(tab) ? s : new Set([...s, tab])));
-  }, [tab]);
+  if (!seen.has(tab)) setSeen(new Set([...seen, tab]));
   const waiting = waitingCount(room);
   const hands = view.right === "speak" ? raisedHands(view) : 0;
   const unread = tab === "chat" ? 0 : view.unread;
@@ -105,19 +105,19 @@ export function CallTabs({
     waiting ? (waiting === 1 ? t("1 wartet", "1 waiting") : t(`${waiting} warten`, `${waiting} waiting`)) : null,
     hands ? (hands === 1 ? t("1 Hand gehoben", "1 hand raised") : t(`${hands} Hände gehoben`, `${hands} hands raised`)) : null,
   ].filter(Boolean);
-  const label: Record<CallTab, string> = {
+  const label = {
     people: people.length ? `${t("Personen", "People")} (${people.join(", ")})` : t("Personen", "People"),
     chat: unread ? t(`Chat (${unread} neu)`, `Chat (${unread} new)`) : t("Chat", "Chat"),
     tools: t("Werkzeuge", "Tools"),
     questions: t("Fragen", "Questions"),
   };
-  const icon: Record<CallTab, ReactNode> = {
+  const icon = {
     people: <Users size={16} aria-hidden />,
     chat: <ChatText size={16} aria-hidden />,
     tools: <Wrench size={16} aria-hidden />,
     questions: <Question size={16} aria-hidden />,
   };
-  const text: Record<CallTab, string> = { people: t("Personen", "People"), chat: t("Chat", "Chat"), tools: t("Werkzeuge", "Tools"), questions: t("Fragen", "Questions") };
+  const text = { people: t("Personen", "People"), chat: t("Chat", "Chat"), tools: t("Werkzeuge", "Tools"), questions: t("Fragen", "Questions") };
   return (
     <section className={TABS_BOX} aria-label={t("Personen, Chat und Werkzeuge", "People, chat and tools")}>
       <div className="position-sticky -top-3 z-2 flex items-center gap-1 border-b border-b-border bg-background call-wide:[.call-full_&]:top-0">
@@ -166,7 +166,7 @@ export function CallTabs({
         )}
       </div>
       {shown.map((x) =>
-        seen.has(x) || x === tab ? (
+        seen.has(x) ? (
           <div key={x} role="tabpanel" id={`call-tabpanel-${x}`} aria-labelledby={`call-tab-${x}`} className={`call-tabpanel call-tabpanel-${x}`} hidden={tab !== x}>
             {x === "people" && <CallPeople view={view} session={session} room={room} />}
             {x === "chat" && chat(tab === "chat")}

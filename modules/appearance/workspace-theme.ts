@@ -166,7 +166,7 @@ const WHITE = "#ffffff";
 // Text on a colour: white or Flowplan's ink, whichever reads better. Where
 // neither reaches 4.5:1 (mid-tones), the colour's lightness moves away from
 // the ink until it does; the hue stays.
-export function readableOn(color: string): { bg: string; ink: string } {
+export function readableOn(color: string) {
   const bg = toHex(parseHex(color));
   const ink = contrast(bg, WHITE) >= contrast(bg, INK) ? WHITE : INK;
   if (contrast(bg, ink) >= MIN_CONTRAST) return { bg, ink };
@@ -244,7 +244,7 @@ export function parsePersonalLook(raw: unknown): PersonalLook | null {
   try {
     const parsed = personalLookSchema.safeParse(typeof raw === "string" ? JSON.parse(raw) : raw);
     if (!parsed.success) return null;
-    return { accent: parsed.data.accent, ...(parsed.data.background && parsed.data.background !== "standard" ? { background: parsed.data.background } : {}) };
+    return { accent: parsed.data.accent, ...(!!parsed.data.background && parsed.data.background !== "standard" && { background: parsed.data.background }) };
   } catch {
     return null;
   }
@@ -379,5 +379,5 @@ export const appFontUrl = (id: string) => `/api/workspace-fonts/${id}`;
 // (background, typefaces, the mark's own colour) stays the workspace's.
 export function withPublicationAccent(look: WorkspaceLook | null | undefined, accent: string | null | undefined): WorkspaceLook | null {
   if (!accent || !/^#[0-9a-f]{6}$/i.test(accent)) return look ?? null;
-  return { theme: { ...(look?.theme ?? {}), accent: accent.toLowerCase() }, fonts: look?.fonts ?? [] };
+  return { theme: { ...look?.theme, accent: accent.toLowerCase() }, fonts: look?.fonts ?? [] };
 }

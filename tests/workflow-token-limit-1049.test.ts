@@ -5,6 +5,7 @@
 // in force. Separate from the personal AI quotas.
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
+import type { WorkflowLimits, WorkflowLimitName } from "../modules/platform/limits";
 import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -21,8 +22,8 @@ const { startOllamaMock } = await import("./helpers/ai-mock");
 const { act, get, owner, node, chain, workflow, runsOf, manual } = await import("./helpers/workflow-setup");
 
 const admin = { ...owner, isAdmin: true };
-type View = { limits: Record<string, unknown>; stored: Record<string, unknown>; defaults: Record<string, unknown> };
-const view = async () => (await get("admin/workflows", admin)) as View;
+type View = { limits: WorkflowLimits; stored: Partial<Record<WorkflowLimitName, number | null>>; defaults: WorkflowLimits };
+const view = async (): Promise<View> => await get("admin/workflows", admin);
 const mock = await startOllamaMock();
 after(() => mock.close());
 await act({ action: "admin.ai", settings: { enabled: true, provider: { kind: "ollama", baseUrl: mock.base, model: "chat", embeddingModel: "" } } }, admin);

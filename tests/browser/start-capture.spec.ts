@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { createdResult } from "../helpers/created-result";
 
 // "Beim Öffnen auf dem Handy: Schnellerfassung" (modules/shared/start-screen.ts,
 // modules/capture/ui/start-capture.tsx): on a phone the bare address opens the
@@ -14,7 +15,7 @@ test.setTimeout(120_000);
 
 async function setup(page: Page) {
   await page.request.post("/api/auth/demo", { headers: { origin } });
-  const command = async (data: Record<string, unknown>) => {
+  const command = async <Input extends { action: string }>(data: Input) => {
     const response = await page.request.post("/api/command", { headers: { origin }, data });
     expect(response.ok(), await response.text()).toBe(true);
     return response.json();
@@ -22,7 +23,7 @@ async function setup(page: Page) {
   await command({ action: "profile.onboarded" });
   const boot = await (await page.request.get("/api/bootstrap")).json();
   const tag = Date.now();
-  const inbox = (await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title: `Eingang ${tag}`, kind: "database" })).id as string;
+  const inbox = createdResult(await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title: `Eingang ${tag}`, kind: "database" })).id;
   await command({ action: "capture.target", workspaceId: boot.workspace.id, pageId: inbox });
   const rows = async () => ((await (await page.request.get(`/api/pages/${inbox}`)).json()).rows || []) as { id: string }[];
   return { command, boot, inbox, rows, tag };
@@ -74,7 +75,7 @@ test("deep links, the setting off and a tablet open the app", async ({ page }, i
   test.skip(info.project.name !== "mobile", "phones only");
   const { command, boot } = await setup(page);
   await command({ action: "profile.startScreen", startScreen: "capture" });
-  const doc = (await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title: `Direkt ${Date.now()}`, kind: "document" })).id as string;
+  const doc = createdResult(await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title: `Direkt ${Date.now()}`, kind: "document" })).id;
 
   await page.goto(`/#page=${doc}`);
   await expect(page.locator("textarea.page-title").first()).toBeVisible({ timeout: 30_000 });

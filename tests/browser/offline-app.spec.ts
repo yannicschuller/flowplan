@@ -20,7 +20,7 @@ test("the offline copy holds every part of the app (#47)", async ({ page, contex
     await page.request.post("/api/auth/password", { headers: { origin }, data: account });
   const assets = await (await page.request.get("/api/offline/assets")).json();
   test.skip(!assets.files?.length, "Needs a production build (no client build files listed).");
-  const command = async (data: Record<string, unknown>) => {
+  const command = async <Input extends { action: string }>(data: Input) => {
     const response = await page.request.post("/api/command", { headers: { origin }, data });
     expect(response.ok(), await response.text()).toBe(true);
     return response.json();

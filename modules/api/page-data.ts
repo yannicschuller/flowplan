@@ -21,13 +21,12 @@ import { pageImages, pageFiles } from "@/modules/document-model/page-covers";
 import { appRows, presentRows } from "@/modules/databases/row-delta";
 import { formSettings } from "@/modules/forms/forms";
 import { withBlockedAnswers } from "@/modules/forms/form-protection";
-import { field, view } from "@/modules/databases/database-schema";
 import { publicationSettings } from "@/modules/publishing/publication";
 import { listShareLinks } from "@/modules/publishing/share-links";
 import { relatedForView } from "@/modules/database-model/related-data";
 import { relationPairs } from "@/modules/database-model/relation-sync";
 import { rowTemplates } from "@/modules/databases/row-documents";
-import { all, one, id } from "@/modules/platform/db";
+import { all, one } from "@/modules/platform/db";
 import { and, desc, eq, isNull } from "drizzle-orm";
 import { orm } from "@/modules/platform/orm";
 import { commentReactionsTable } from "@/modules/platform/db-schema/comment-reactions";
@@ -61,13 +60,13 @@ export async function pageData(user: Identity, pid: string, options: { presence?
   const data = await pageContent(user, pid, options);
   // Tags and property values (#70); none behind a journal PIN or for
   // encrypted pages.
-  if ((data as { locked?: unknown }).locked) return data;
+  if ("locked" in data && data.locked) return data;
   // Open behind its space's protection (#950): opening it keeps the space
   // unlocked for another 15 minutes; the page shows "Sperren".
   const protection = await openProtection(user, data.page, options.renew === true);
   // Inside a journal with a PIN: until when it stays unlocked.
   const pin = await journalUnlock(user, data.page);
-  const shielded = { ...(protection ? { protection } : {}), ...(pin ? { journalUnlock: pin } : {}) };
+  const shielded = { ...(!!protection && { protection }), ...(!!pin && { journalUnlock: pin }) };
   // Whether this person folds the properties of the records (#186), per
   // kind of device, so a record opens in the right state without a jump.
   // Likewise "Verwandte Seiten" below them (null: never chosen, folded).
@@ -85,7 +84,8 @@ export async function pageData(user: Identity, pid: string, options: { presence?
   const draft = data.page.template_draft ? { templateDraft: await templateDraftInfo(user, data.page) } : {};
   // Whether this person collapsed the bar (#83; null: the default applies),
   // so the bar opens in the right state without a jump.
-  return properties ? { ...data, ...records, ...draft, ...shielded, properties, propertiesCollapsed: await propertiesCollapsed(user, data.page.id) } : { ...data, ...records, ...draft, ...shielded };
+  const meta = properties ? { properties, propertiesCollapsed: await propertiesCollapsed(user, data.page.id) } : {};
+  return { ...data, ...records, ...draft, ...shielded, ...meta };
 }
 async function pageContent(user: Identity, pid: string, options: { presence?: boolean } & PageRowsOptions = {}) {
   const p = await requirePage(user, pid);
@@ -120,7 +120,7 @@ async function pageContent(user: Identity, pid: string, options: { presence?: bo
   if (await isEncryptedPage(p)) return { ...(await encryptedPageData(user, p)) };
   // Pages and records whose text links here.
   const backlinks = await textBacklinks(user, p);
-  const hidden = p.kind === "database" ? (await hiddenRowIds(user, p)) : new Set();
+  const hidden = p.kind === "database" ? (await hiddenRowIds(user, p)) : new Set<string>();
   // Formatted comments (#450) as this person sees them: page mentions with
   // the titles they may read, missing files marked (modules/document-model/comment-extras.ts).
   const presentComment = commentPresenter(user, p.workspace_id);
@@ -156,7 +156,7 @@ async function pageContent(user: Identity, pid: string, options: { presence?: bo
     // records are slim, a delta or a window (modules/databases/row-delta.ts).
     // (Typed as the API's answer: the app's answer only goes out as JSON.)
     const records = options.rows
-      ? ((await appRows(user, p, role, { rows: options.rows, rowsSince: options.rowsSince, ownRows, hidden: hidden as Set<string> }, () => rows(pid))) as unknown as { rows: Awaited<ReturnType<typeof presentRows<Row>>> })
+      ? ((await appRows(user, p, role, { rows: options.rows, rowsSince: options.rowsSince, ownRows, hidden }, () => rows(pid))) as unknown as { rows: Awaited<ReturnType<typeof presentRows<Row>>> })
       : { rows: await presentRows(user, p, await rows(pid)) };
     return {
       page: p,
@@ -253,10 +253,10 @@ async function pageContent(user: Identity, pid: string, options: { presence?: bo
     (await orm.select({ state: documentsTable.state, html: documentsTable.html, generation: documentsTable.generation }).from(documentsTable).where(eq(documentsTable.page_id, pid)).limit(1))[0];
   let doc = await storedDoc();
   // Page links stored as link marks become chips (#466, modules/document-model/page-chip-upgrade.ts).
-  if (doc?.state && await upgradePageChips(pid, null, doc.html as string))
+  if (doc?.state && await upgradePageChips(pid, null, doc.html))
     doc = await storedDoc();
   if (doc && !doc.state) {
-    const state = htmlState(doc.html as string);
+    const state = htmlState(doc.html ?? "");
     await orm.update(documentsTable).set({ state }).where(and(eq(documentsTable.page_id, pid), isNull(documentsTable.state)));
     doc = await storedDoc();
   }
@@ -270,8 +270,8 @@ async function pageContent(user: Identity, pid: string, options: { presence?: bo
     snapshots,
     present,
     backlinks,
-    ...(p.kind === "journal"
-      ? {
+    ...(p.kind === "journal" &&
+        {
           journal: {
             days: await journalDayDetails(p.id),
             settings: (({ icsUrl, ...rest }) =>
@@ -279,11 +279,10 @@ async function pageContent(user: Identity, pid: string, options: { presence?: bo
               await journalSettings(p.id),
             ),
           },
-        }
-      : {}),
-    ...(p.synced ? { syncedUsage: await syncedUsage(user, p) } : {}),
-    ...(p.journal_date && await journalOf(p)
-      ? {
+        }),
+    ...(!!p.synced && { syncedUsage: await syncedUsage(user, p) }),
+    ...(!!p.journal_date && !!(await journalOf(p)) &&
+        {
           journalDay: {
             journalId: p.parent_id,
             date: p.journal_date,
@@ -291,8 +290,7 @@ async function pageContent(user: Identity, pid: string, options: { presence?: bo
             options: (await journalSettings(p.parent_id!)).options,
             entry: await dayEntry(p.id),
           },
-        }
-      : {}),
+        }),
     state: doc?.state ? Buffer.from(doc.state).toString("base64") : null,
     html: doc?.html || "",
     generation: doc?.generation || "1",

@@ -63,7 +63,7 @@ import { instanceSettingsTable } from "@/modules/platform/db-schema/instance-set
 import { HttpError } from "@/modules/platform/http-error";
 import { requireAdmin } from "@/modules/workspaces/permissions";
 import type { Identity } from "@/modules/shared/types";
-import { instanceSettings, instanceSettingsSchema, saveInstanceSettings, type InstanceSettings } from "@/modules/instance/instance-settings";
+import { instanceSettings, instanceSettingsSchema, saveInstanceSettings } from "@/modules/instance/instance-settings";
 import { instanceSettingsChanged } from "@/modules/admin/instance-settings-events";
 import { feedbackSettingsInput } from "./feedback-target";
 import { toolbarLayoutSchema } from "@/modules/shared/toolbar-layout";
@@ -84,9 +84,8 @@ export const MAX_SETTINGS_FILE_CHARS = 1024 * 1024;
 const MAX_ERRORS = 200;
 const AUDIT_ACTION = "admin.settingsImport";
 
-type Obj = Record<string, unknown>;
-const isObj = (v: unknown): v is Obj => !!v && typeof v === "object" && !Array.isArray(v);
-const has = (o: Obj, k: string) => Object.hasOwn(o, k);
+const isObj = z.util.isObject;
+const has = Object.hasOwn;
 
 // ---- The file's schemas: the stores' own, strict ----
 
@@ -101,8 +100,11 @@ export type SecretPath = (typeof SECRET_PATHS)[number];
 // of a workspace, and who chose it) and the feedback form (a page of a
 // workspace, #846): "feedback" itself is in the file; "form" on an
 // instance without a chosen form is refused.
-const NOT_IN_FILE = new Set(["starterSpace", "starterBy", "feedbackForm"]);
-const AI_SETTING_KEYS = ["enabled", "provider", "access", "guests", "userProviders", "features", "semanticSearch", "device", "tokens", "prices", "currency"] as const;
+const NOT_IN_FILE = { starterSpace: true, starterBy: true, feedbackForm: true } as const;
+const AI_SETTINGS = {
+  enabled: true, provider: true, access: true, guests: true, userProviders: true, features: true,
+  semanticSearch: true, device: true, tokens: true, prices: true, currency: true,
+} as const;
 // The scopes of rules the file carries (not single accounts).
 const RULE_SCOPES = ["instance", "default", "role", "group"] as const;
 // Built on first use: the stores' modules import this one in a cycle
@@ -111,17 +113,19 @@ let schemas: ReturnType<typeof buildSchemas> | null = null;
 const fileSchemas = () => (schemas ??= buildSchemas());
 const instanceKeys = () => fileSchemas().instanceKeys;
 function buildSchemas() {
-  const instanceKeys = Object.keys(instanceSettingsSchema.shape).filter((k) => !NOT_IN_FILE.has(k)) as (keyof InstanceSettings)[];
+  const baseInstance = instanceSettingsSchema.omit(NOT_IN_FILE);
+  const instanceKeys = baseInstance.keyof().options;
+  const baseAi = aiInstanceSchema.pick(AI_SETTINGS);
+  const aiKeys = baseAi.keyof().options;
   const sftp = sftpOptionsSchema.extend({ password: secretMarker.optional(), privateKey: secretMarker.optional(), passphrase: secretMarker.optional() }).strict();
-  const instance = z
-    .object({
-      ...Object.fromEntries(instanceKeys.map((k) => [k, instanceSettingsSchema.shape[k]])),
+  const instance = baseInstance
+    .extend({
       // Read leniently in the store; in the file as strictly as they are saved.
       toolbarLayoutDefault: toolbarLayoutSchema,
       modulesDefault: hiddenModulesSchema,
       modulesOff: hiddenModulesSchema,
       workflowLimits: workflowLimitsSchema,
-      maintenance: z.object(maintenanceSchema.unwrap().shape).strict().nullable(),
+      maintenance: maintenanceSchema.unwrap().strict().nullable(),
       sftpBackup: sftp.nullable(),
     })
     .partial()
@@ -148,9 +152,8 @@ function buildSchemas() {
       default: z.enum(MODEL_DEFAULTS).optional(),
     })
     .strict();
-  const ai = z
-    .object({
-      ...Object.fromEntries(AI_SETTING_KEYS.map((k) => [k, aiInstanceSchema.shape[k]])),
+  const ai = baseAi
+    .extend({
       provider: aiProviderSchema.strict().nullable(),
       features: aiFeatureFlags.strict(),
       prices: z.array(aiPriceSchema.strict()).max(50),
@@ -161,7 +164,7 @@ function buildSchemas() {
     })
     .partial()
     .strict();
-  return { instanceKeys, instance, ai };
+  return { instanceKeys, aiKeys, instance, ai };
 }
 
 // ---- Problems with a place in the file ----
@@ -171,24 +174,23 @@ function buildSchemas() {
 export type SettingsIssue = FileIssue & { min?: number; message?: string };
 
 const pathOf = (prefix: string, parts: readonly PropertyKey[]) =>
-  parts.reduce<string>((p, k) => (typeof k === "number" ? `${p}[${k}]` : p ? `${p}.${String(k)}` : String(k)), prefix);
-const valueAt = (root: unknown, parts: readonly PropertyKey[]) => parts.reduce<unknown>((v, k) => (v && typeof v === "object" ? (v as Obj)[k as string] : undefined), root);
-function zodIssues(error: z.ZodError, raw: unknown, prefix: string, out: SettingsIssue[]) {
+  parts.reduce<string>((p, k) => (Number.isInteger(k) ? `${p}[${String(k)}]` : p ? `${p}.${String(k)}` : String(k)), prefix);
+function zodIssues(error: z.ZodError, missing: (parts: readonly PropertyKey[]) => boolean, prefix: string, out: SettingsIssue[]) {
   for (const issue of error.issues) {
     const path = pathOf(prefix, issue.path);
     if (issue.code === "unrecognized_keys") for (const key of issue.keys) out.push({ path: pathOf(path, [key]), code: "unknown_field" });
     else if (issue.code === "too_big") out.push({ path, code: issue.origin === "array" ? "too_many" : "out_of_range", max: Number(issue.maximum) });
     else if (issue.code === "too_small") out.push({ path, code: issue.origin === "string" && Number(issue.minimum) === 1 ? "required" : "too_small", min: Number(issue.minimum) });
     else if (issue.code === "invalid_value") out.push({ path, code: "invalid", allowed: issue.values.map(String) });
-    else if (issue.code === "invalid_type" && valueAt(raw, issue.path) === undefined) out.push({ path, code: "required" });
+    else if (issue.code === "invalid_type" && missing(issue.path)) out.push({ path, code: "required" });
     else out.push({ path, code: "invalid" });
   }
 }
 // What a save function refused, at the place of the file it came from.
-function refusal(error: unknown, path: string): SettingsIssue {
-  if (error instanceof z.ZodError) return { path, code: "invalid" };
-  if (error instanceof HttpError && error.status < 500) return { path, code: "rejected", message: error.message };
-  throw error;
+function refusal(cause: unknown, path: string): SettingsIssue {
+  if (cause instanceof z.ZodError) return { path, code: "invalid" };
+  if (cause instanceof HttpError && cause.status < 500) return { path, code: "rejected", message: cause.message };
+  throw cause;
 }
 
 // ---- The current settings, in the file's shape ----
@@ -200,18 +202,23 @@ const ruleKey = (r: { scope: string; role?: string; group?: string }) => `${r.sc
 // A rule of a scope the file carries: not single accounts, not workspace groups.
 const portable = (scope: string, target: string) => scope === "instance" || scope === "default" || scope === "role" || (scope === "group" && isDirectoryKey(target));
 const who = (scope: string, target: string) => (scope === "role" ? { role: target } : scope === "group" ? { group: directoryName(target) } : {});
-const onlyNumbers = (l: QuotaLimits | null | undefined) => Object.fromEntries(Object.entries(l ?? {}).filter(([, v]) => typeof v === "number")) as QuotaLimits;
+const onlyNumbers = (l: QuotaLimits | null | undefined): QuotaLimits => Object.fromEntries(Object.entries(l ?? {}).filter(([, v]) => v != null));
+
+function selectSettings<T, K extends keyof T>(source: T, keys: readonly K[]) {
+  const selected: Partial<Pick<T, K>> = {};
+  for (const k of keys) selected[k] = source[k];
+  return selected;
+}
 
 // Every value the file can carry, as it is now (null where nothing is set,
 // for comparing); the export omits unset maintenance, SFTP and time zone.
 async function currentSections() {
   const s = await instanceSettings();
-  const instance: Obj = {};
-  for (const k of instanceKeys()) instance[k] = s[k];
-  instance.workflowLimits = await storedWorkflowLimits();
-  instance.maintenance = await maintenanceNotice();
+  const base = selectSettings(s, instanceKeys());
+  const workflowLimits = await storedWorkflowLimits();
+  const maintenance = await maintenanceNotice();
   const sftp = await sftpBackupSettings();
-  instance.sftpBackup = sftp.host
+  const sftpBackup = sftp.host
     ? {
         enabled: sftp.enabled,
         host: sftp.host,
@@ -226,29 +233,31 @@ async function currentSections() {
         passphrase: { set: sftp.hasPassphrase },
       }
     : null;
+  const instance = { ...base, workflowLimits, maintenance, sftpBackup };
   const a = await instanceAiSettings();
-  const ai: Obj = {};
-  for (const k of AI_SETTING_KEYS) ai[k] = a[k];
-  ai.apiKey = { set: (await instanceKey()).source !== null };
+  const settings = selectSettings(a, fileSchemas().aiKeys);
+  const apiKey = { set: (await instanceKey()).source !== null };
   const q = await quotaSettings();
-  ai.quota = { ...q };
   const kind = a.provider?.model.trim() ? a.provider.kind : null;
-  ai.quotaRules = (await quotaRules(q.unit))
-    .filter((r) => portable(r.scope, r.target))
-    .map(
-      (r): QuotaRuleFile => ({
-        scope: r.scope as QuotaRuleFile["scope"],
-        ...who(r.scope, r.target),
-        exempt: r.exempt,
-        limits: onlyNumbers(r.limits),
-        // A model for another provider kind is inactive: not carried.
-        after: r.after && r.afterKind === kind ? r.after : null,
-        afterLimits: r.after && r.afterKind === kind && hasLimit(r.afterLimits) ? onlyNumbers(r.afterLimits) : null,
-      }),
-    );
-  ai.modelRules = (await modelRules())
-    .filter((r) => (r.scope === "role" || (r.scope === "group" && isDirectoryKey(r.target))) && r.kind === kind && r.model)
-    .map((r): ModelRuleFile => ({ scope: r.scope as "role" | "group", ...who(r.scope, r.target), model: r.model, ...(r.choice ? { choice: true } : {}), ...(r.choice && r.defaultModel === "smallest" ? { default: "smallest" as const } : {}) }));
+  const quotas: QuotaRuleFile[] = [];
+  for (const r of await quotaRules(q.unit)) {
+    if (r.scope === "user" || !portable(r.scope, r.target)) continue;
+    quotas.push({
+      scope: r.scope,
+      ...who(r.scope, r.target),
+      exempt: r.exempt,
+      limits: onlyNumbers(r.limits),
+      // A model for another provider kind is inactive: not carried.
+      after: r.after && r.afterKind === kind ? r.after : null,
+      afterLimits: r.after && r.afterKind === kind && hasLimit(r.afterLimits) ? onlyNumbers(r.afterLimits) : null,
+    });
+  }
+  const models: ModelRuleFile[] = [];
+  for (const r of await modelRules()) {
+    if (!(r.scope === "role" || (r.scope === "group" && isDirectoryKey(r.target))) || r.kind !== kind || !r.model) continue;
+    models.push({ scope: r.scope, ...who(r.scope, r.target), model: r.model, ...(!!r.choice && { choice: true }), ...(!!r.choice && r.defaultModel === "smallest" && { default: "smallest" }) });
+  }
+  const ai = { ...settings, apiKey, quota: { ...q }, quotaRules: quotas, modelRules: models };
   return { instance, ai };
 }
 
@@ -257,12 +266,10 @@ async function currentSections() {
 // admin.settingsExport: the current settings as a file of this format.
 export async function exportSettingsFile(user: Identity) {
   requireAdmin(user);
-  const { instance, ai } = await currentSections();
-  if (instance.displayTimeZone === null) delete instance.displayTimeZone;
-  if (instance.maintenance === null) delete instance.maintenance;
-  if (instance.sftpBackup === null) delete instance.sftpBackup;
-  const limits = (await exportLimitsFile(user)) as Obj;
-  delete limits._exportedAt;
+  const { instance: { maintenance, sftpBackup, ...base }, ai } = await currentSections();
+  if (base.displayTimeZone === null) delete base.displayTimeZone;
+  const instance = { ...base, ...(maintenance !== null && { maintenance }), ...(sftpBackup !== null && { sftpBackup }) };
+  const { _exportedAt, ...limits } = await exportLimitsFile(user);
   return { format: SETTINGS_FILE_FORMAT, version: SETTINGS_FILE_VERSION, _exportedAt: new Date().toISOString(), instance, ai, limits };
 }
 
@@ -272,8 +279,9 @@ export async function exportSettingsFile(user: Identity) {
 // null: not set), or one of the limits file's changes.
 export type SettingsChange = { section: "instance" | "ai"; path: string; before: unknown; after: unknown } | { section: "limits"; change: LimitsChange };
 
-const same = (a: unknown, b: unknown) => JSON.stringify(canonical(a)) === JSON.stringify(canonical(b));
-function canonical(v: unknown): unknown {
+type SettingValue = string | number | boolean | null | undefined | SettingValue[] | { [key: string]: SettingValue };
+const same = (a: SettingValue, b: SettingValue) => JSON.stringify(canonical(a)) === JSON.stringify(canonical(b));
+function canonical(v: SettingValue): SettingValue {
   if (Array.isArray(v)) return v.map(canonical);
   if (isObj(v))
     return Object.fromEntries(
@@ -285,17 +293,20 @@ function canonical(v: unknown): unknown {
   return v === undefined ? null : v;
 }
 // Lists whose entries have a name: compared entry by entry.
-const KEYED: Record<string, (entry: Obj) => string> = {
-  "ai.prices": (e) => String(e.model),
-  "ai.quotaRules": (e) => ruleKey(e as { scope: string }),
-  "ai.modelRules": (e) => ruleKey(e as { scope: string }),
-};
-function diff(section: "instance" | "ai", path: string, before: unknown, after: unknown, out: SettingsChange[]) {
+function indexedEntries(path: string, entries: SettingValue[]) {
+  const byName = new Map<string, SettingValue>();
+  for (const e of entries) {
+    if (!isObj(e)) throw new Error("Invalid settings entry");
+    const key = path === "ai.prices" ? String(e.model) : ruleKey({ scope: String(e.scope), role: String(e.role ?? ""), group: String(e.group ?? "") });
+    byName.set(key, e);
+  }
+  return byName;
+}
+function diff(section: "instance" | "ai", path: string, before: SettingValue, after: SettingValue, out: SettingsChange[]) {
   if (same(before, after)) return;
-  const keyed = KEYED[path];
-  if (keyed && Array.isArray(before) && Array.isArray(after)) {
-    const a = new Map(before.map((e) => [keyed(e as Obj), e]));
-    const b = new Map(after.map((e) => [keyed(e as Obj), e]));
+  if ((path === "ai.prices" || path === "ai.quotaRules" || path === "ai.modelRules") && Array.isArray(before) && Array.isArray(after)) {
+    const a = indexedEntries(path, before);
+    const b = indexedEntries(path, after);
     for (const k of new Set([...a.keys(), ...b.keys()])) if (!same(a.get(k), b.get(k))) out.push({ section, path: `${path}[${k}]`, before: a.get(k) ?? null, after: b.get(k) ?? null });
     return;
   }
@@ -321,21 +332,25 @@ export type SettingsImportResult = {
   secrets: SecretPath[];
 };
 
-type Parsed = { instance: Obj | null; ai: Obj | null; limits: Obj | null; secrets: Map<SecretPath, SecretMarker> };
+type InstanceFile = z.infer<ReturnType<typeof fileSchemas>["instance"]>;
+type AiFile = z.infer<ReturnType<typeof fileSchemas>["ai"]>;
+type Sections = Awaited<ReturnType<typeof currentSections>>;
+type Parsed = { instance: InstanceFile | null; ai: AiFile | null; limits: object | null; secrets: Map<SecretPath, SecretMarker> };
 
-function parseFile(file: unknown, errors: SettingsIssue[]): Parsed | null {
+function parseFile({ file }: { file?: unknown }, errors: SettingsIssue[]): Parsed | null {
   let raw = file;
-  if (typeof raw === "string") {
-    if (raw.length > MAX_SETTINGS_FILE_CHARS) {
+  const source = z.string().safeParse(file).data;
+  if (source !== undefined) {
+    if (source.length > MAX_SETTINGS_FILE_CHARS) {
       errors.push({ path: "", code: "too_large", max: MAX_SETTINGS_FILE_CHARS });
       return null;
     }
     try {
-      raw = JSON.parse(raw);
+      raw = JSON.parse(source);
     } catch (error) {
       // JSON.parse names the position, never the content.
-      const at = /position (\d+)/.exec((error as Error).message)?.[1];
-      errors.push({ path: at === undefined ? "" : `line ${(file as string).slice(0, Number(at)).split("\n").length}`, code: "invalid_json" });
+      const at = error instanceof Error ? /position (\d+)/.exec(error.message)?.[1] : undefined;
+      errors.push({ path: at === undefined ? "" : `line ${source.slice(0, Number(at)).split("\n").length}`, code: "invalid_json" });
       return null;
     }
   }
@@ -354,20 +369,25 @@ function parseFile(file: unknown, errors: SettingsIssue[]): Parsed | null {
   const out: Parsed = { instance: null, ai: null, limits: null, secrets: new Map() };
   for (const section of ["instance", "ai", "limits"] as const) {
     if (!has(raw, section)) continue;
-    if (!isObj(raw[section])) {
+    const value = raw[section];
+    if (!isObj(value)) {
       errors.push({ path: section, code: "invalid" });
       continue;
     }
     if (section === "limits") {
-      out.limits = raw.limits as Obj;
+      out.limits = value;
       continue;
     }
     // Secrets first: a value in their place is refused and never read.
-    const copy = structuredClone(raw[section]) as Obj;
+    const copy = structuredClone(value);
+    const valueAt = (parts: readonly PropertyKey[]) => parts.reduce<unknown>((v, k) => {
+      if (Array.isArray(v)) return Number.isInteger(k) ? v[Number(k)] : undefined;
+      return isObj(v) ? v[k] : undefined;
+    }, copy);
     for (const path of SECRET_PATHS) {
       const parts = path.split(".");
       if (parts[0] !== section) continue;
-      const parent = valueAt(copy, parts.slice(1, -1));
+      const parent = valueAt(parts.slice(1, -1));
       const key = parts[parts.length - 1];
       if (!isObj(parent) || !has(parent, key)) continue;
       const marker = secretMarker.safeParse(parent[key]);
@@ -377,18 +397,18 @@ function parseFile(file: unknown, errors: SettingsIssue[]): Parsed | null {
         delete parent[key];
       }
     }
-    const schema = section === "instance" ? fileSchemas().instance : fileSchemas().ai;
-    const parsed = schema.safeParse(copy);
+    const parsed = fileSchemas()[section].safeParse(copy);
     if (!parsed.success) {
-      zodIssues(parsed.error, copy, section, errors);
+      zodIssues(parsed.error, (parts) => valueAt(parts) === undefined, section, errors);
       continue;
     }
     // Only the keys the file has: defaults of the schema are not values.
-    const data = parsed.data as Obj;
-    out[section] = Object.fromEntries(Object.keys(copy).map((k) => [k, data[k]]));
+    const data = parsed.data;
+    for (const k of Object.keys(data)) if (!has(copy, k)) Reflect.deleteProperty(data, k);
+    out[section] = data;
   }
   // Rules: who they are for, once each.
-  const rules = (list: unknown, path: string, scopes: readonly string[]) => {
+  const rules = (list: AiFile["quotaRules"] | AiFile["modelRules"], path: string, scopes: readonly string[]) => {
     if (!Array.isArray(list)) return;
     const seen = new Set<string>();
     list.forEach((r: { scope: string; role?: string; group?: string }, i) => {
@@ -408,9 +428,8 @@ function parseFile(file: unknown, errors: SettingsIssue[]): Parsed | null {
 }
 
 // The steps of one import, in order; each records what it refused.
-async function applyInstance(user: Identity, file: Obj, now: Obj, errors: SettingsIssue[], notes: SettingsIssue[], missing: Set<SecretPath>, real: boolean) {
-  const settings: Obj = {};
-  for (const k of instanceKeys()) if (has(file, k) && !same(file[k], now[k])) settings[k] = file[k];
+async function applyInstance(user: Identity, file: InstanceFile, now: Sections["instance"], errors: SettingsIssue[], notes: SettingsIssue[], missing: Set<SecretPath>, real: boolean) {
+  const settings = selectSettings(file, instanceKeys().filter((k) => has(file, k) && !same(file[k], now[k])));
   if (Object.keys(settings).length) {
     const previous = await instanceSettings();
     await step(async () => {
@@ -418,11 +437,12 @@ async function applyInstance(user: Identity, file: Obj, now: Obj, errors: Settin
       if (real) await instanceSettingsChanged(user, previous, saved);
     }, "instance", errors);
   }
-  if (has(file, "workflowLimits") && !same({ ...(now.workflowLimits as Obj), ...(file.workflowLimits as Obj) }, now.workflowLimits))
+  if (has(file, "workflowLimits") && !same({ ...now.workflowLimits, ...file.workflowLimits }, now.workflowLimits))
     await step(() => saveWorkflowLimits(user.id, file.workflowLimits), "instance.workflowLimits", errors);
   if (has(file, "maintenance") && !same(file.maintenance, now.maintenance)) await step(() => saveMaintenance(user.id, file.maintenance), "instance.maintenance", errors);
   if (has(file, "sftpBackup")) {
-    const want = file.sftpBackup as (Obj & Partial<Record<"password" | "privateKey" | "passphrase", SecretMarker>>) | null;
+    const want = file.sftpBackup;
+    if (want === undefined) throw new TypeError("Invalid SFTP options");
     if (want === null) {
       if (now.sftpBackup !== null) await step(() => removeSftpBackup(user.id), "instance.sftpBackup", errors);
     } else {
@@ -442,24 +462,23 @@ async function applyInstance(user: Identity, file: Obj, now: Obj, errors: Settin
   }
 }
 
-async function applyAi(user: Identity, file: Obj, now: Obj, errors: SettingsIssue[]) {
+async function applyAi(user: Identity, file: AiFile, now: Sections["ai"], errors: SettingsIssue[]) {
   // Provider, default model, prices and switches: as Administration → KI
   // saves them (another kind or address removes the stored key).
-  const settings: Obj = {};
-  for (const k of AI_SETTING_KEYS) {
-    if (!has(file, k)) continue;
+  const settings = selectSettings(file, fileSchemas().aiKeys.filter((k) => {
+    if (!has(file, k)) return false;
     // Features given are merged into the stored ones (as the form saves them).
-    const value = k === "features" ? { ...(now.features as Obj), ...(file.features as Obj) } : file[k];
-    if (!same(value, now[k])) settings[k] = file[k];
-  }
+    const value = k === "features" ? { ...now.features, ...file.features } : file[k];
+    return !same(value, now[k]);
+  }));
   if (Object.keys(settings).length) await step(() => saveInstanceAi(user, { settings }), "ai", errors);
   const ai = await instanceAiSettings();
   const kind = ai.provider?.model.trim() ? ai.provider.kind : null;
   // The quotas' settings: as Administration → KI → Kontingente.
   const current = await quotaSettings();
-  const next: QuotaSettings = { ...current, ...((file.quota as Partial<QuotaSettings>) ?? {}) };
+  const next: QuotaSettings = { ...current, ...file.quota };
   if (next.unit === "cost" && !ai.prices.length) {
-    errors.push({ path: has((file.quota as Obj) ?? {}, "unit") ? "ai.quota.unit" : "ai.quota", code: "no_prices" });
+    errors.push({ path: has(file.quota ?? {}, "unit") ? "ai.quota.unit" : "ai.quota", code: "no_prices" });
     return;
   }
   const unitChanged = next.unit !== current.unit;
@@ -472,22 +491,24 @@ async function applyAi(user: Identity, file: Obj, now: Obj, errors: SettingsIssu
     qr = aiQuotaRulesTable;
   // Model rules first: their models count as known for "after" below.
   if (has(file, "modelRules") && !same(file.modelRules, now.modelRules)) {
-    const list = file.modelRules as ModelRuleFile[];
+    const list = file.modelRules;
+    if (!list) throw new TypeError("Invalid model rules");
     if (list.length && !kind) errors.push({ path: "ai.modelRules", code: "no_provider" });
     else {
       const keep = new Set(list.map((r) => `${r.scope}|${ruleTarget(r)}`));
       for (const r of await modelRules())
         if ((r.scope === "role" || (r.scope === "group" && isDirectoryKey(r.target))) && r.kind === kind && !keep.has(`${r.scope}|${r.target}`)) await orm.delete(mr).where(and(eq(mr.scope, r.scope), eq(mr.target, r.target)));
       const at = Date.now();
-      for (const r of list)
-        // kind is set: a non-empty list without a provider is refused above.
-        await orm
-          .insert(mr)
-          .values({ scope: r.scope, target: ruleTarget(r), model: r.model, kind: kind as string, choice: r.choice ? 1 : 0, default_model: r.choice && r.default === "smallest" ? "smallest" : null, updated_at: at })
-          .onConflictDoUpdate({
-            target: [mr.scope, mr.target],
-            set: { model: sql`excluded.model`, kind: sql`excluded.kind`, choice: sql`excluded.choice`, default_model: sql`excluded.default_model`, updated_at: sql`excluded.updated_at` },
-          });
+      if (kind) {
+        for (const r of list)
+          await orm
+            .insert(mr)
+            .values({ scope: r.scope, target: ruleTarget(r), model: r.model, kind, choice: r.choice ? 1 : 0, default_model: r.choice && r.default === "smallest" ? "smallest" : null, updated_at: at })
+            .onConflictDoUpdate({
+              target: [mr.scope, mr.target],
+              set: { model: sql`excluded.model`, kind: sql`excluded.kind`, choice: sql`excluded.choice`, default_model: sql`excluded.default_model`, updated_at: sql`excluded.updated_at` },
+            });
+      }
     }
   }
   // Quota rules: the file's replace those of its scopes. Another unit
@@ -495,7 +516,8 @@ async function applyAi(user: Identity, file: Obj, now: Obj, errors: SettingsIssu
   // administration does).
   const given = has(file, "quotaRules") && (!same(file.quotaRules, now.quotaRules) || unitChanged);
   if (!given && !unitChanged) return;
-  const list = given ? (file.quotaRules as QuotaRuleFile[]) : [];
+  const list = given ? file.quotaRules : [];
+  if (!list) throw new TypeError("Invalid quota rules");
   const rows: { scope: string; target: string; exempt: boolean; limits: QuotaLimits; after: { model: string; kind: string } | null; afterLimits: QuotaLimits }[] = [];
   for (const [i, r] of list.entries()) {
     const instanceWide = r.scope === "instance" || r.scope === "default";
@@ -540,7 +562,7 @@ async function afterOptions() {
 }
 // One save of the import in a savepoint of its own: a refusal undoes only
 // that save, so the check can go on and report the next ones.
-async function step(fn: () => Promise<unknown>, path: string, errors: SettingsIssue[]) {
+async function step<T>(fn: () => Promise<T>, path: string, errors: SettingsIssue[]) {
   try {
     await transaction(fn);
   } catch (error) {
@@ -570,7 +592,7 @@ export async function importSettingsFile(user: Identity, input: { file?: unknown
     changes: errors.length ? [] : changes,
     secrets: errors.length ? [] : SECRET_PATHS.filter((p) => missing.has(p)),
   });
-  const parsed = parseFile(input.file, errors);
+  const parsed = parseFile(input, errors);
   if (!parsed) {
     if (!dryRun) throw new HttpError(400, "Die Datei enthält Fehler – nichts wurde geändert.");
     return done(false);
@@ -586,7 +608,7 @@ export async function importSettingsFile(user: Identity, input: { file?: unknown
       const after = await currentSections();
       for (const section of ["instance", "ai"] as const) diff(section, section, before[section], after[section], changes);
       // Secrets the file has and this instance (now) lacks.
-      if (parsed.secrets.get("ai.apiKey")?.set && !(after.ai.apiKey as SecretMarker).set) missing.add("ai.apiKey");
+      if (parsed.secrets.get("ai.apiKey")?.set && !after.ai.apiKey.set) missing.add("ai.apiKey");
       // The limits file, against the AI settings just set.
       if (parsed.limits) {
         const check = await importLimitsFile(user, { file: parsed.limits, dryRun: true });

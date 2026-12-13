@@ -5,6 +5,7 @@
 // hidden Settings moves into the workspace menu.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { statusOrZod } from "./helpers/rejection";
 import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -18,13 +19,13 @@ const client = await import("../modules/ui/sidebar-tools-pref-client");
 const { commandActions } = await import("../modules/api/openapi");
 const { SETTINGS_SECTIONS } = await import("../modules/settings-kit/settings-sections");
 
-async function account(name: string) {
+async function account(name: string): Promise<Identity> {
   const uid = id();
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${name}@example.test`);
-  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" } as Identity;
+  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" };
 }
 const rejects = async (fn: () => Promise<unknown>) =>
-  await assert.rejects(fn, (e: unknown) => (e as { status?: number }).status === 400 || (e as Error).name === "ZodError");
+  await assert.rejects(fn, statusOrZod(400));
 const tools = pref.SIDEBAR_TOOL_IDS.map((id) => ({ id }));
 const ids = (list: { id: string }[]) => list.map((tool) => tool.id);
 

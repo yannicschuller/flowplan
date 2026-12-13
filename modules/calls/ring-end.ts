@@ -13,6 +13,7 @@
 // disturb, modules/chat/chat-presence.ts) never got a push and get no end either.
 // Sent in the background (best effort, no retry: the ring's own ttl is the
 // fallback); an older relay answers `invalid`, which changes nothing here.
+import { errorMessage } from "@/modules/platform/error-message";
 import { and, eq, inArray, isNull, lt, sql } from "drizzle-orm";
 import { orm } from "@/modules/platform/orm";
 import { mobileDevicesTable } from "@/modules/platform/db-schema/mobile-devices";
@@ -26,7 +27,7 @@ export type RingEndReason = "answered" | "declined" | "cancelled" | "ended";
 const KEEP_MS = 6 * 3_600_000;
 export const RING_END_TTL_S = 60;
 
-const runtime = globalThis as { flowplanRingEndSender?: RelaySender | null; flowplanRingEnds?: Set<Promise<unknown>> };
+const runtime: typeof globalThis & { flowplanRingEndSender?: RelaySender | null; flowplanRingEnds?: Set<Promise<unknown>> } = globalThis;
 const pending = (runtime.flowplanRingEnds ??= new Set());
 // Tests send to a fake relay.
 export function setRingEndSender(send: RelaySender | null) {
@@ -34,7 +35,7 @@ export function setRingEndSender(send: RelaySender | null) {
 }
 // Waits for the ends sent in the background (tests).
 export async function settleRingEnds() {
-  while (pending.size) await Promise.allSettled([...pending]);
+  while (pending.size) await Promise.allSettled(pending);
 }
 
 // Notes who a call rang (modules/calls/store.ts ringInCall). Ringing again
@@ -88,9 +89,12 @@ export async function endRings(call: { id: string; context: string }, filter: Ri
   if (reason === "ended") await orm.delete(callRingsTable).where(eq(callRingsTable.call_id, call.id));
   const pushed = rows.filter((r) => !Number(r.quiet)).map((r) => r.user_id);
   if (pushed.length) {
-    const job = sendRingEnds(call, pushed, reason, filter.exceptDevice ?? null, now).catch((error) => console.error("Ring end push failed", (error as Error)?.message));
+    const job = sendRingEnds(call, pushed, reason, filter.exceptDevice ?? null, now)
+      .catch((error) => console.error("Ring end push failed", errorMessage(error) || "Unknown error"))
+      .finally(() => {
+        pending.delete(job);
+      });
     pending.add(job);
-    void job.finally(() => pending.delete(job));
   }
   return rows.length;
 }

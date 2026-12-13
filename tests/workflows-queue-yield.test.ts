@@ -12,6 +12,7 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Identity } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-wfyield-"));
 process.env.FLOWPLAN_WORKFLOW_POLL_MS = "100";
@@ -27,7 +28,7 @@ await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, 
 const owner: Identity = { id: uid, name: "owner", email: "owner@test.invalid", groups: [], isAdmin: false, disabled: 0, created_at: "" };
 const wid = await createWorkspace(owner.id, "Yield");
 const space = (await bootstrap(owner, wid)).spaces[0].id;
-const act = async (body: Record<string, unknown>): Promise<any> => await command(owner, body);
+const act = async <Input extends { action: string }>(body: Input): Promise<any> => await command(owner, body);
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 // How often the environment's limits were read (FLOWPLAN_WORKFLOW_WORKERS
@@ -35,9 +36,9 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 let limitReads = 0;
 const env = process.env;
 process.env = new Proxy(env, {
-  get(target, key) {
+  get(target: NodeJS.ProcessEnv & Partial<Record<symbol, string>>, key) {
     if (key === "FLOWPLAN_WORKFLOW_WORKERS") limitReads++;
-    return Reflect.get(target, key);
+    return target[key];
   },
 });
 
@@ -64,7 +65,7 @@ test("cached limits: one read per window, a write outdates them", async () => {
 });
 
 test("a backlog is drained in rounds that give the event loop back", { timeout: 120_000 }, async () => {
-  const db = (await act({ action: "page.create", workspaceId: wid, spaceId: space, kind: "database", title: "Made" })).id as string;
+  const db = createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: space, kind: "database", title: "Made" })).id;
   const graph = {
     nodes: [
       { id: "n_trig00", type: "trigger.manual", label: "Start", config: { inputs: [{ name: "i", type: "text" }] } },
@@ -72,7 +73,7 @@ test("a backlog is drained in rounds that give the event loop back", { timeout: 
     ],
     edges: [{ id: "e_1", from: { node: "n_trig00", port: "out" }, to: { node: "n_make00", port: "in" } }],
   };
-  const pageId = (await act({ action: "page.create", workspaceId: wid, spaceId: space, kind: "workflow", title: "Backlog" })).id as string;
+  const pageId = createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: space, kind: "workflow", title: "Backlog" })).id;
   await act({ action: "workflow.draft", pageId, graph });
   assert.equal((await act({ action: "workflow.activate", pageId })).ok, true);
   await run("INSERT INTO instance_settings(key,value) VALUES('workflowLimits',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value", JSON.stringify({ runsPerMinute: 1000, workspaceRunsPerMinute: 10000, parallelRuns: 100 }));

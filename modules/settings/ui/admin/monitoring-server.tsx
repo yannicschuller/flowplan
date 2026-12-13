@@ -9,6 +9,7 @@
 // native memory most in the last day (#1054).
 // Data: modules/platform/server-metrics.ts and modules/platform/metrics.ts routeStats (with the
 // dashboard's answer, /api/admin/monitoring).
+import { monitoringLabel } from "./monitoring-parts";
 import { monitoringCardBody } from "./monitoring-card-body";
 import type { MonitoringServer } from "@/modules/admin-console/admin-monitoring";
 import type { CpuArea, ProcessMemory } from "@/modules/platform/server-metrics";
@@ -42,8 +43,8 @@ export function growthKindName(kind: string, t: T): string {
   return t("Aufgabe", "Task");
 }
 
-export const areaName = (area: Area, t: T) =>
-  ({
+export const areaName = (area: string, t: T) =>
+  monitoringLabel({
     api: t("API-Anfragen", "API requests"),
     pages: t("Seitenaufrufe", "Page loads"),
     live: t("Live-Synchronisation", "Live sync"),
@@ -52,7 +53,7 @@ export const areaName = (area: Area, t: T) =>
     search: t("Suchindex", "Search index"),
     jobs: t("Hintergrundaufträge", "Background jobs"),
     other: t("Sonstiges (TanStack Start, Timer, Speicherbereinigung)", "Other (TanStack Start, timers, garbage collection)"),
-  })[area];
+  } satisfies Record<Area, string>, area);
 
 function Shares({ label, items }: { label: string; items: { key: string; label: string; value: string; share: number; note?: string }[] }) {
   return (
@@ -144,7 +145,7 @@ export function serverFinding(s: MonitoringServer, t: T): string[] {
       `${live.documents === 1 ? t("1 Dokument ist", "1 document is") : t(`${num(live.documents)} Dokumente sind`, `${num(live.documents)} documents are`)} ${t("live geöffnet, mit", "open live, with")} ${live.connections === 1 ? t("1 Live-Verbindung", "1 live connection") : t(`${num(live.connections)} Live-Verbindungen`, `${num(live.connections)} live connections`)} (${t(`${num(live.streams)} offene Streams insgesamt`, `${num(live.streams)} open streams in total`)}, ≈ ${bytes(live.estimatedBytes)}).`,
     );
   const total = Object.values(s.areas).reduce((a, b) => a + b, 0);
-  const busiest = (Object.entries(s.areas) as [Area, number][]).filter(([k]) => k !== "other").sort((a, b) => b[1] - a[1])[0];
+  const busiest = Object.entries(s.areas).filter(([k]) => k !== "other").sort((a, b) => b[1] - a[1])[0];
   out.push(
     busiest && total && busiest[1]
       ? t(
@@ -217,7 +218,7 @@ export function ServerCard({ s, range }: { s: MonitoringServer; range: "1h" | "2
           .join(" · ")
       : null;
   const areaTotal = Object.values(s.areas).reduce((a, b) => a + b, 0) || 1;
-  const areas = (Object.entries(s.areas) as [Area, number][]).sort((a, b) => b[1] - a[1]);
+  const areas = Object.entries(s.areas).sort((a, b) => b[1] - a[1]);
   const disk = s.now.disk;
   return (
     <section className="setting-group mon-card" id="server" aria-labelledby="server-title">

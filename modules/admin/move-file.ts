@@ -5,11 +5,13 @@
 // source is removed afterwards.
 import { copyFileSync, renameSync, rmSync } from "node:fs";
 
+const hasCode = (cause: unknown): cause is { code: unknown } => cause != null && "code" in Object(cause);
+
 export function moveFile(from: string, to: string, rename: (a: string, b: string) => void = renameSync) {
   try {
     rename(from, to);
   } catch (error) {
-    if ((error as NodeJS.ErrnoException)?.code !== "EXDEV") throw error;
+    if (!hasCode(error) || error.code !== "EXDEV") throw error;
     const part = `${to}.${process.pid}.part`;
     try {
       copyFileSync(from, part);

@@ -128,11 +128,17 @@ export function webmInfo(b: Uint8Array) {
   return { head, duration: (lastBlockTime(b, lastCluster.offset, lastCluster.time) - head.clusters[0].time) * head.tick + 0.02 };
 }
 
+export function audioBlobPart(bytes: Uint8Array) {
+  const { buffer, byteOffset, byteLength } = bytes;
+  return buffer instanceof ArrayBuffer ? new Uint8Array(buffer, byteOffset, byteLength) : new Uint8Array(bytes);
+}
+
 // A decodable window: the header, then the window's first piece from
 // `offset` (a cluster start) and the pieces after it. `pieces[0]` is the
 // recording's first piece when `fromStart` (then it goes as it is).
 export function webmWindow(header: Uint8Array, pieces: Uint8Array[], offset: number, fromStart: boolean): Blob {
-  const parts: Uint8Array[] = fromStart && offset === header.length ? [pieces[0]] : [header, pieces[0].subarray(offset)];
-  parts.push(...pieces.slice(1));
-  return new Blob(parts as BlobPart[], { type: "audio/webm" });
+  const views = pieces.map(audioBlobPart);
+  const parts = fromStart && offset === header.length ? [views[0]] : [audioBlobPart(header), views[0].subarray(offset)];
+  parts.push(...views.slice(1));
+  return new Blob(parts, { type: "audio/webm" });
 }

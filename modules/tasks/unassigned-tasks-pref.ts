@@ -19,7 +19,7 @@ export async function userUnassignedTasks(userId: string) {
   return Number(user?.my_tasks_unassigned || 0) === 1;
 }
 // The command `tasks.unassigned`.
-export async function setUserUnassignedTasks(user: Identity, input: unknown) {
+export async function setUserUnassignedTasks(user: Identity, input: Parameters<typeof unassignedTasksSchema.parse>[0]) {
   const unassigned = unassignedTasksSchema.parse(input);
   await orm.update(usersTable).set({ my_tasks_unassigned: unassigned ? 1 : 0 }).where(eq(usersTable.id, user.id));
   return { unassigned };

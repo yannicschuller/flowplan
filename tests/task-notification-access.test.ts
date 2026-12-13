@@ -7,7 +7,8 @@ import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { Identity } from "../modules/shared/types";
+import type { Identity, Row } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-task-notice-"));
 const { run, id, all, one } = await import("../modules/platform/db");
 const { createWorkspace } = await import("../modules/workspaces/seed");
@@ -18,7 +19,7 @@ const { myTasks, processDueTasks } = await import("../modules/tasks/doc-tasks");
 const person = async (name: string) => {
   const uid = id();
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${name}@example.test`);
-  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" } as Identity;
+  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" } satisfies Identity;
 };
 const anna = await person("Anna");
 const ben = await person("Ben");
@@ -34,8 +35,8 @@ const today = (() => {
 const notices = async (user: Identity) => (await all<{ body: string }>("SELECT body FROM notifications WHERE user_id=?", user.id)).map((n) => n.body);
 
 test("a task in a page the assignee cannot open: no notice and no morning reminder", async () => {
-  const space = ((await command(anna, { action: "space.create", workspaceId: wid, name: "Privat", private: true })) as { id: string }).id;
-  const pageId = ((await command(anna, { action: "page.create", workspaceId: wid, spaceId: space, title: "Kündigungen", kind: "document" })) as { id: string }).id;
+  const space = createdResult(await command(anna, { action: "space.create", workspaceId: wid, name: "Privat", private: true })).id;
+  const pageId = createdResult(await command(anna, { action: "page.create", workspaceId: wid, spaceId: space, title: "Kündigungen", kind: "document" })).id;
   const generation = String((await one<{ generation: string }>("SELECT generation FROM documents WHERE page_id=?", pageId))!.generation);
   await run("UPDATE documents SET state=NULL,html='' WHERE page_id=?", pageId);
   const html = `<ul data-type="taskList">${task(`Ben-Kündigung vorbereiten ${mention(ben)}`, today)}</ul>`;
@@ -50,12 +51,12 @@ test("a task in a page the assignee cannot open: no notice and no morning remind
 
 test("a task in a private record: no notice and no morning reminder for a member it is hidden from", async () => {
   await run("DELETE FROM notifications");
-  const db = ((await command(anna, { action: "page.create", workspaceId: wid, spaceId: team, title: "Personal", kind: "database" })) as { id: string }).id;
-  const rowId = ((await command(anna, { action: "row.create", pageId: db, cells: { title: "Gehälter" } })) as { id: string }).id;
+  const db = createdResult(await command(anna, { action: "page.create", workspaceId: wid, spaceId: team, title: "Personal", kind: "database" })).id;
+  const rowId = createdResult(await command(anna, { action: "row.create", pageId: db, cells: { title: "Gehälter" } })).id;
   await command(anna, { action: "row.access", pageId: db, rowId, access: "private", grants: [] });
   const { ensureRowDocument } = await import("../modules/document-model/row-document");
-  const row = (await one<{ id: string; page_id: string }>("SELECT * FROM rows WHERE id=?", rowId))!;
-  const stored = await ensureRowDocument(row as never);
+  const row = (await one<Row>("SELECT * FROM rows WHERE id=?", rowId))!;
+  const stored = await ensureRowDocument(row);
   const html = `<ul data-type="taskList">${task(`Gehalt Ben auf 99999 senken ${mention(ben)}`, today)}</ul>`;
   await command(anna, { action: "row.document.sync", pageId: db, rowId, generation: stored.generation, update: Buffer.from(htmlState(html)).toString("base64") });
   // Ben may read the database but not this record.
@@ -67,7 +68,7 @@ test("a task in a private record: no notice and no morning reminder for a member
 
 test("still notified where the assignee may read the task", async () => {
   await run("DELETE FROM notifications");
-  const pageId = ((await command(anna, { action: "page.create", workspaceId: wid, spaceId: team, title: "Sprint", kind: "document" })) as { id: string }).id;
+  const pageId = createdResult(await command(anna, { action: "page.create", workspaceId: wid, spaceId: team, title: "Sprint", kind: "document" })).id;
   const generation = String((await one<{ generation: string }>("SELECT generation FROM documents WHERE page_id=?", pageId))!.generation);
   await run("UPDATE documents SET state=NULL,html='' WHERE page_id=?", pageId);
   const html = `<ul data-type="taskList">${task(`Angebot schreiben ${mention(ben)}`, today)}</ul>`;

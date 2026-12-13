@@ -9,67 +9,138 @@ import { meshTransport } from "../modules/calls/ui/mesh-transport";
 import type { MeshSignal } from "../modules/calls/ui/transport";
 
 type Sent = MeshSignal;
-class FakeSender {
-  track: unknown = null;
-  params = { encodings: [{}] as Record<string, unknown>[] };
-  async replaceTrack(track: unknown) {
+function unsupported(): never {
+  throw new Error("Unexpected WebRTC operation");
+}
+
+function track(kind: "audio" | "video"): MediaStreamTrack {
+  return Object.assign(new EventTarget(), {
+    kind, id: crypto.randomUUID(), label: kind, enabled: true, muted: false, readyState: "live" as const,
+    contentHint: "", onended: null, onmute: null, onunmute: null,
+    applyConstraints: unsupported, clone: unsupported, getCapabilities: unsupported,
+    getConstraints: unsupported, getSettings: unsupported, stop: unsupported,
+  });
+}
+
+let streams = 0;
+function stream(id = `s${++streams}`): MediaStream {
+  const tracks: MediaStreamTrack[] = [];
+  return Object.assign(new EventTarget(), {
+    id, active: true, onaddtrack: null, onremovetrack: null,
+    addTrack(t: MediaStreamTrack) { tracks.push(t); },
+    getTracks: () => [...tracks],
+    getTrackById: (key: string) => tracks.find((t) => t.id === key) ?? null,
+    getAudioTracks: () => tracks.filter((t) => t.kind === "audio"),
+    getVideoTracks: () => tracks.filter((t) => t.kind === "video"),
+    clone: unsupported, removeTrack: unsupported,
+  });
+}
+
+class FakeSender implements RTCRtpSender {
+  track: MediaStreamTrack | null = null;
+  params: RTCRtpSendParameters = { encodings: [{}], codecs: [], headerExtensions: [], rtcp: {}, transactionId: "1" };
+  dtmf = null;
+  transform = null;
+  transport = null;
+  getStats = unsupported;
+  setStreams = unsupported;
+  async replaceTrack(track: MediaStreamTrack | null) {
     this.track = track;
   }
   getParameters() {
     return this.params;
   }
-  async setParameters(p: { encodings: Record<string, unknown>[] }) {
+  async setParameters(p: RTCRtpSendParameters) {
     this.params = p;
   }
 }
-class FakeTransceiver {
+
+class FakeTransceiver implements RTCRtpTransceiver {
   sender = new FakeSender();
+  currentDirection = null;
+  mid = null;
+  setCodecPreferences = unsupported;
+  stop = unsupported;
   constructor(
     readonly kind: string,
-    public direction: string,
-    readonly streams: { id: string }[],
+    public direction: RTCRtpTransceiverDirection,
+    readonly streams: MediaStream[],
   ) {}
+  get receiver(): RTCRtpReceiver {
+    return unsupported();
+  }
 }
-class FakePC {
+
+class FakePC extends EventTarget implements RTCPeerConnection {
   static all: FakePC[] = [];
   transceivers: FakeTransceiver[] = [];
-  signalingState = "stable";
-  localDescription: { type: string; sdp: string } | null = null;
-  remoteDescription: { type: string; sdp: string } | null = null;
-  candidates: unknown[] = [];
+  signalingState: RTCSignalingState = "stable";
+  localDescription: RTCSessionDescription | null = null;
+  remoteDescription: RTCSessionDescription | null = null;
+  candidates: (RTCIceCandidateInit | null)[] = [];
   closed = false;
-  onnegotiationneeded: (() => void) | null = null;
-  onicecandidate: ((e: { candidate: null }) => void) | null = null;
-  ontrack: ((e: unknown) => void) | null = null;
-  onconnectionstatechange: (() => void) | null = null;
-  connectionState = "new";
-  constructor(readonly config: unknown) {
+  onnegotiationneeded: RTCPeerConnection["onnegotiationneeded"] = null;
+  ontrack: RTCPeerConnection["ontrack"] = null;
+  onicecandidate = null;
+  onconnectionstatechange = null;
+  connectionState: RTCPeerConnectionState = "new";
+  iceConnectionState: RTCIceConnectionState = "new";
+  iceGatheringState: RTCIceGatheringState = "new";
+  canTrickleIceCandidates = null;
+  currentLocalDescription = null;
+  currentRemoteDescription = null;
+  pendingLocalDescription = null;
+  pendingRemoteDescription = null;
+  sctp = null;
+  ondatachannel = null;
+  onicecandidateerror = null;
+  oniceconnectionstatechange = null;
+  onicegatheringstatechange = null;
+  onsignalingstatechange = null;
+  addTrack = unsupported;
+  createAnswer = unsupported;
+  createDataChannel = unsupported;
+  createOffer = unsupported;
+  getReceivers = unsupported;
+  getSenders = unsupported;
+  getStats = unsupported;
+  removeTrack = unsupported;
+  restartIce = unsupported;
+  setConfiguration = unsupported;
+  constructor(readonly config: RTCConfiguration) {
+    super();
     FakePC.all.push(this);
   }
-  addTransceiver(kind: string, init: { direction: string; streams: { id: string }[] }) {
-    const t = new FakeTransceiver(kind, init.direction, init.streams);
+  getConfiguration() {
+    return this.config;
+  }
+  getTransceivers() {
+    return this.transceivers;
+  }
+  addTransceiver(kind: string | MediaStreamTrack, init: RTCRtpTransceiverInit = {}) {
+    if (kind !== "audio" && kind !== "video") return unsupported();
+    const t = new FakeTransceiver(kind, init.direction ?? "sendrecv", init.streams ?? []);
     this.transceivers.push(t);
-    queueMicrotask(() => this.onnegotiationneeded?.());
+    queueMicrotask(() => this.onnegotiationneeded?.(new Event("negotiationneeded")));
     return t;
   }
   async setLocalDescription() {
     const type = this.signalingState === "have-remote-offer" ? "answer" : "offer";
-    this.localDescription = { type, sdp: `${type} ${this.transceivers.map((t) => t.direction).join(",")}` };
+    const sdp = `${type} ${this.transceivers.map((t) => t.direction).join(",")}`;
+    this.localDescription = { type, sdp, toJSON: () => ({ type, sdp }) };
     this.signalingState = type === "offer" ? "have-local-offer" : "stable";
   }
-  async setRemoteDescription(d: { type: string; sdp: string }) {
-    this.remoteDescription = d;
+  async setRemoteDescription(d: RTCSessionDescriptionInit) {
+    this.remoteDescription = { type: d.type, sdp: d.sdp ?? "", toJSON: () => d };
     this.signalingState = d.type === "offer" ? "have-remote-offer" : "stable";
   }
-  async addIceCandidate(c: unknown) {
+  async addIceCandidate(c: RTCIceCandidateInit | null = null) {
     this.candidates.push(c);
   }
   close() {
     this.closed = true;
   }
 }
-let streams = 0;
-const stream = () => ({ id: `s${++streams}`, addTrack() {} }) as unknown as MediaStream;
 const flush = async () => {
   for (let i = 0; i < 5; i++) await new Promise((r) => setImmediate(r));
 };
@@ -79,7 +150,7 @@ function mesh(selfId: string) {
     selfId,
     iceServers: [],
     send: (s) => sent.push(s),
-    connection: (config) => new FakePC(config) as unknown as RTCPeerConnection,
+    connection: (config) => new FakePC(config),
     stream,
   });
   return { t, sent };
@@ -118,7 +189,7 @@ test("tracks swap without renegotiating; the call's size caps the encoder", asyn
   const m = mesh("a");
   m.t.setPeers([{ id: "b", speaker: true }], true);
   await flush();
-  const mic = { kind: "audio" } as unknown as MediaStreamTrack;
+  const mic = track("audio");
   await m.t.setLocal({ audio: mic, camera: null, screen: null });
   assert.equal(FakePC.all[0].transceivers[0].sender.track, mic);
   m.t.setMode("reduced");

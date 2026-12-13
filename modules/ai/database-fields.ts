@@ -7,6 +7,8 @@
 // with `ai: { prompt, auto?, autoBy? }`. Its values are ordinary cell
 // values (filters, sorting, grouping, exports work as for any property);
 // when and with which model a value was computed is kept in ai_cell_meta.
+import { accessRuleNames } from "@/modules/shared/field-access-rules";
+import { isOneOf } from "@/modules/shared/is-one-of";
 import { colorOptions } from "@/modules/database-model/option-colors";
 import { createHash, randomBytes } from "node:crypto";
 import { z } from "zod";
@@ -21,7 +23,7 @@ import { rowsTable } from "@/modules/platform/db-schema/rows";
 import { isGuest, pageRole } from "@/modules/workspaces/permissions";
 import { readableFieldIds, type FieldViewer } from "@/modules/record-access/field-access";
 import { validDateValue } from "@/modules/shared/date-values";
-import type { Field, FieldType, Identity, Page, User, View } from "@/modules/shared/types";
+import type { Field, FieldType, Identity, Page, Row, User, View } from "@/modules/shared/types";
 import { aiFilter } from "./access";
 import { AI_REASON_TEXT } from "@/modules/shared/features";
 import { resolveAi } from "./resolve";
@@ -82,7 +84,7 @@ export async function prepareAiFields(user: Identity, page: Pick<Page, "workspac
   const aiFields = fields.filter((f) => f.ai);
   for (const f of aiFields) {
     const ai = f.ai!;
-    if (!(AI_OUTPUT_TYPES as readonly string[]).includes(f.type))
+    if (!isOneOf(AI_OUTPUT_TYPES, f.type))
       throw new HttpError(400, "KI-Eigenschaften geben Text, eine Auswahl, eine Mehrfachauswahl oder eine Zahl aus.");
     if ((f.type === "select" || f.type === "multiselect") && !f.options?.some((o) => o.trim()))
       throw new HttpError(400, "Eine KI-Auswahl braucht Optionen.");
@@ -184,16 +186,17 @@ export function fillInputFieldIds(fields: Field[], target: Field): Set<string> {
   const groups = new Set<string>();
   for (const f of fields) {
     const rule = f.access?.read;
-    if (rule && typeof rule === "object") for (const g of rule.groups) groups.add(g);
+    if (!rule || isOneOf(accessRuleNames, rule) || Object(rule) !== rule) continue;
+    for (const g of rule.groups) groups.add(g);
   }
-  let common = null as Set<string> | null;
+  let common: Set<string> | undefined;
   for (const role of ["viewer", "editor", "owner"] as const)
     for (const group of [null, ...groups]) {
       const viewer: FieldViewer = { role, groups: new Set(group ? [group] : []) };
       const readable = readableFieldIds(viewer, fields, () => false);
       if (!readable.has(target.id)) continue;
-      const before: Set<string> | null = common;
-      common = before ? new Set([...before].filter((id) => readable.has(id))) : readable;
+      if (!common) common = readable;
+      else for (const id of common) if (!readable.has(id)) common.delete(id);
     }
   return common || new Set();
 }
@@ -248,7 +251,7 @@ export function fillRelationTitlesFor(user: Identity, page: Page) {
 // "empty" check see); `task` and `data`: what the model gets – the prompt
 // with "[Wert N]" where a value goes and the values as delimited data
 // blocks after it, so a value cannot pass for the instruction.
-export async function renderAiPrompt(prompt: string, fields: Field[], cells: Record<string, unknown>, row: RowLike, context: PromptContext) {
+export async function renderAiPrompt(prompt: string, fields: Field[], cells: Row["cells"], row: RowLike, context: PromptContext) {
   let references = 0,
     filled = 0;
   const values: { name: string; value: string }[] = [];
@@ -260,10 +263,11 @@ export async function renderAiPrompt(prompt: string, fields: Field[], cells: Rec
       if (field) {
         if (!AI_REFERENCE_TYPES.includes(field.type)) return whole;
         if (!volatile && VOLATILE_REFERENCE_TYPES.includes(field.type)) return whole;
+        const cell = cells[field.id];
         value =
           field.type === "relation"
-            ? (await context.relationTitles(field, (Array.isArray(cells[field.id]) ? (cells[field.id] as unknown[]) : []).map(String))).filter(Boolean).join(", ")
-            : await cellPlain(field, cells[field.id], row, context.names);
+            ? (await context.relationTitles(field, Array.isArray(cell) ? cell.map(String) : [])).filter(Boolean).join(", ")
+            : await cellPlain(field, cell, row, context.names);
       } else if (isContentReference(name, fields)) value = await context.content();
       else return whole;
       if (collect) {
@@ -299,10 +303,16 @@ function matchOption(value: string, options: string[]) {
   const wanted = unquote(unquote(value).replace(/[.!?]+$/, ""));
   return options.find((o) => o === wanted) ?? options.find((o) => o.trim().toLowerCase() === wanted.toLowerCase());
 }
-function parseNumber(value: unknown): number | null | typeof INVALID {
-  if (typeof value === "number") return Number.isFinite(value) ? value : INVALID;
-  if (typeof value !== "string") return INVALID;
-  let s = value.trim().replace(/[\s ']/g, "");
+const cellString = z.string();
+const cellNumber = z.number();
+const cellText = z.union([cellString, cellNumber, z.nan(), z.literal([Infinity, -Infinity])]);
+const cellBoolean = z.boolean();
+function parseNumber(value: Row["cells"][string]): number | null | typeof INVALID {
+  const number = cellNumber.safeParse(value);
+  if (number.success) return number.data;
+  const text = cellString.safeParse(value);
+  if (!text.success) return INVALID;
+  let s = text.data.trim().replace(/[\s ']/g, "");
   if (!s) return null;
   // 1.234,5 → 1234.5; 1,5 → 1.5
   if (/^-?\d{1,3}(\.\d{3})+(,\d+)?$/.test(s)) s = s.replace(/\./g, "").replace(",", ".");
@@ -316,7 +326,8 @@ function parseNumber(value: unknown): number | null | typeof INVALID {
 
 // A model's value for a property, constrained to what the property allows.
 // null: no value ("nothing applies"); INVALID: not usable.
-export function constrainAiValue(field: Field, raw: unknown): unknown | null | typeof INVALID {
+export type AiCellValue = string | number | boolean | string[] | null;
+export function constrainAiValue(field: Field, raw: Row["cells"][string]): AiCellValue | typeof INVALID {
   if (raw === null || raw === undefined) return null;
   switch (field.type) {
     case "number": {
@@ -327,28 +338,32 @@ export function constrainAiValue(field: Field, raw: unknown): unknown | null | t
       return decimals === undefined ? n : Number(n.toFixed(decimals));
     }
     case "select": {
-      const value = Array.isArray(raw) ? (raw.length === 1 ? raw[0] : INVALID) : raw;
-      if (value === INVALID || typeof value !== "string") return INVALID;
-      if (!unquote(value)) return null;
-      return matchOption(value, field.options || []) ?? INVALID;
+      const value = cellString.safeParse(Array.isArray(raw) && raw.length === 1 ? raw[0] : raw);
+      if (!value.success) return INVALID;
+      if (!unquote(value.data)) return null;
+      return matchOption(value.data, field.options || []) ?? INVALID;
     }
     case "multiselect": {
-      const list = Array.isArray(raw) ? raw : typeof raw === "string" ? raw.split(/[,;\n]/) : null;
-      if (!list || list.some((v) => typeof v !== "string")) return INVALID;
-      const named = (list as string[]).map(unquote).filter(Boolean);
+      const list = Array.isArray(raw) ? raw : cellString.safeParse(raw).data?.split(/[,;\n]/);
+      if (!list || !list.every((item): item is string => cellString.safeParse(item).success)) return INVALID;
+      const named = list.map(unquote).filter(Boolean);
       const matched = [...new Set(named.map((v) => matchOption(v, field.options || [])).filter((v): v is string => !!v))];
       // Only invented options: not usable; some invented ones are dropped.
       if (named.length && !matched.length) return INVALID;
       return matched.slice(0, 100);
     }
-    case "checkbox":
-      if (typeof raw === "boolean") return raw;
-      if (typeof raw === "string" && /^(true|ja|yes|wahr|1)$/i.test(raw.trim())) return true;
-      if (typeof raw === "string" && /^(false|nein|no|falsch|0)$/i.test(raw.trim())) return false;
+    case "checkbox": {
+      const checked = cellBoolean.safeParse(raw);
+      if (checked.success) return checked.data;
+      const text = cellString.safeParse(raw).data?.trim();
+      if (text && /^(true|ja|yes|wahr|1)$/i.test(text)) return true;
+      if (text && /^(false|nein|no|falsch|0)$/i.test(text)) return false;
       return INVALID;
+    }
     case "date": {
-      if (typeof raw !== "string") return INVALID;
-      const value = raw.trim().slice(0, 10);
+      const text = cellString.safeParse(raw);
+      if (!text.success) return INVALID;
+      const value = text.data.trim().slice(0, 10);
       if (!value) return null;
       return /^\d{4}-\d{2}-\d{2}$/.test(value) && validDateValue(value) ? value : INVALID;
     }
@@ -356,8 +371,9 @@ export function constrainAiValue(field: Field, raw: unknown): unknown | null | t
     case "url":
     case "email":
     case "phone": {
-      if (typeof raw !== "string" && typeof raw !== "number") return INVALID;
-      const text = unquote(String(raw)).slice(0, AI_TEXT_MAX);
+      const value = cellText.safeParse(raw);
+      if (!value.success) return INVALID;
+      const text = unquote(String(value.data)).slice(0, AI_TEXT_MAX);
       if (!text) return null;
       if (field.type === "url" && !/^https?:\/\/[^\s]+$/i.test(text)) return INVALID;
       if (field.type === "email" && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(text)) return INVALID;
@@ -368,13 +384,13 @@ export function constrainAiValue(field: Field, raw: unknown): unknown | null | t
   return INVALID;
 }
 // The stored form of "no value".
-export function emptyAiCell(field: Field): unknown {
+export function emptyAiCell(field: Field): AiCellValue {
   if (field.type === "multiselect") return [];
   if (field.type === "number") return null;
   if (field.type === "checkbox") return false;
   return "";
 }
-export const isEmptyCell = (value: unknown) =>
+export const isEmptyCell = (value: Row["cells"][string]) =>
   value === null || value === undefined || value === "" || (Array.isArray(value) && value.length === 0);
 
 // The JSON schema the model is asked for, per property type.
@@ -417,15 +433,16 @@ export function valueSchema(field: Field) {
 }
 
 // The properties of a record as context for "Mit KI ausfüllen".
-export async function recordContext(fields: Field[], target: Field, cells: Record<string, unknown>, row: RowLike, context: PromptContext) {
+export async function recordContext(fields: Field[], target: Field, cells: Row["cells"], row: RowLike, context: PromptContext) {
   const lines = (
     await mapAsync(
       fields.filter((f) => f.id !== target.id && AI_REFERENCE_TYPES.includes(f.type)),
       async (f) => {
+        const cell = cells[f.id];
         const value =
           f.type === "relation"
-            ? (await context.relationTitles(f, (Array.isArray(cells[f.id]) ? (cells[f.id] as unknown[]) : []).map(String))).join(", ")
-            : await cellPlain(f, cells[f.id], row, context.names);
+            ? (await context.relationTitles(f, Array.isArray(cell) ? cell.map(String) : [])).join(", ")
+            : await cellPlain(f, cell, row, context.names);
         return value ? `${f.name}: ${value.slice(0, 2000)}` : "";
       },
     )
@@ -458,13 +475,13 @@ export const proposalSchema = z.object({
 export type DatabaseProposal = {
   title: string;
   fields: { name: string; type: (typeof PROPOSAL_TYPES)[number]; options?: string[] }[];
-  rows: Record<string, unknown>[];
+  rows: Record<string, NonNullable<AiCellValue>>[];
 };
 
 // Names made unique, options only where they belong (deduplicated; a
 // selection without options becomes text), a text property first (the
 // title), example values checked against their property.
-export function normalizeProposal(raw: unknown): DatabaseProposal {
+export function normalizeProposal(raw: Parameters<typeof proposalSchema.parse>[0]): DatabaseProposal {
   const parsed = proposalSchema.parse(raw);
   const names = new Set<string>();
   type ProposedField = DatabaseProposal["fields"][number];
@@ -486,11 +503,11 @@ export function normalizeProposal(raw: unknown): DatabaseProposal {
   }
   const rows = (parsed.rows || [])
     .map((row) => {
-      const cells: Record<string, unknown> = {};
+      const cells: DatabaseProposal["rows"][number] = {};
       for (const [key, value] of Object.entries(row)) {
         const field = fields.find((f) => f.name.toLowerCase() === key.trim().toLowerCase());
         if (!field || cells[field.name] !== undefined) continue;
-        const constrained = constrainAiValue({ id: field.name, ...field } as Field, value);
+        const constrained = constrainAiValue({ id: field.name, ...field }, value);
         if (constrained === INVALID || constrained === null || (Array.isArray(constrained) && !constrained.length)) continue;
         cells[field.name] = constrained;
       }
@@ -503,13 +520,13 @@ export function normalizeProposal(raw: unknown): DatabaseProposal {
 const fieldId = () => `ai_${randomBytes(5).toString("hex")}`;
 // Sets up an (empty) database page from a reviewed proposal: properties,
 // a table, a board when there is a selection, and the example records.
-export async function applyDatabaseProposal(pageId: string, userId: string, raw: unknown, labels: { all: string; board: string }) {
+export async function applyDatabaseProposal(pageId: string, userId: string, raw: Parameters<typeof normalizeProposal>[0], labels: { all: string; board: string }) {
   const proposal = normalizeProposal(raw);
   const fields: Field[] = proposal.fields.map((f, i) => ({
     id: i === 0 ? "title" : fieldId(),
     name: f.name,
     type: f.type,
-    ...(f.options ? { options: f.options } : {}),
+    ...(!!f.options && { options: f.options }),
   }));
   // The AI's options coloured in turn (#242).
   colorOptions(fields);

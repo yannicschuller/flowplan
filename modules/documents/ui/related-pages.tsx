@@ -8,9 +8,10 @@
 // Seiten · 3"): folded unless the person opened it, one choice per database
 // kept in the account (modules/document-model/page-view-prefs.ts, command
 // database.collapseRelated).
+import { documentFailed } from "./document-action";
 import { shownPageIcon } from "@/modules/document-model/page-link-icons";
 import { useId, useState } from "react";
-import { usePanelQuery, waitForInput } from "@/modules/ui/ui/query-boundary";
+import { usePanelQuery, useQuerySession, waitForInput } from "@/modules/ui/ui/query-boundary";
 import { CaretRight, Sparkle, Warning } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { api, PageIcon } from "@/modules/ui/ui/ui";
@@ -42,11 +43,12 @@ export function RelatedPages({
 }) {
   const t = useT();
   const bodyId = useId();
-  const [toggled, setToggled] = useState<boolean | null>(null);
-  const collapsed = !!fold && (toggled ?? foldChoices.get(pageId) ?? fold.choice ?? true);
+  const key = JSON.stringify([useQuerySession()?.accountId, pageId]);
+  const [toggled, setToggled] = useState<{ key: string; collapsed: boolean } | null>(null);
+  const collapsed = !!fold && ((toggled?.key === key ? toggled.collapsed : foldChoices.get(key)) ?? fold.choice ?? true);
   const { data } = usePanelQuery(["related", pageId, rowId], async (signal) => {
     type Related = { items: RelatedItem[]; semantic: boolean };
-    const params = new URLSearchParams({ page: pageId, ...(rowId ? { row: rowId } : {}) });
+    const params = new URLSearchParams({ page: pageId, ...(!!rowId && { row: rowId }) });
     const own = async (): Promise<Related | null> => {
       signal.throwIfAborted();
       const response = await fetch(`/api/related?${params}`, { cache: "no-store", signal });
@@ -68,15 +70,15 @@ export function RelatedPages({
     })[r];
   const toggle = () => {
     const next = !collapsed;
-    foldChoices.set(pageId, next);
-    setToggled(next);
+    foldChoices.set(key, next);
+    setToggled({ key, collapsed: next });
     // The kept copy of the database opens records the same way next time.
     const cache = appCache();
     const kept = cache.get<Record<string, unknown>>(pageKey(pageId));
     if (kept)
       cache.set(pageKey(pageId), { ...kept.value, recordRelatedCollapsed: next }, { version: kept.version, policy: kept.persist ? "persist" : "memory" });
     // Stored in the account; a failure (offline) keeps it for this tab.
-    void api("/api/command", { action: "database.collapseRelated", pageId, collapsed: next }).catch(() => {});
+    api("/api/command", { action: "database.collapseRelated", pageId, collapsed: next }).catch(documentFailed);
   };
   const heading = t("Verwandte Seiten", "Related pages");
   if (fold)
@@ -168,9 +170,9 @@ export function DuplicateHint({
       const params = new URLSearchParams({
         workspace: workspaceId,
         title: text,
-        ...(databaseId ? { database: databaseId } : {}),
-        ...(excludePageId ? { exclude: excludePageId } : {}),
-        ...(excludeRowId ? { excludeRow: excludeRowId } : {}),
+        ...(!!databaseId && { database: databaseId }),
+        ...(!!excludePageId && { exclude: excludePageId }),
+        ...(!!excludeRowId && { excludeRow: excludeRowId }),
       });
       const response = await fetch(`/api/related?${params}`, { cache: "no-store", signal });
       const result = response.ok ? await response.json() : null;

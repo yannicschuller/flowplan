@@ -1,10 +1,11 @@
 "use client";
+import { databaseError } from "./database-action";
 import { useThisRecord } from "./this-record-context";
 import { offersThisRecord, resolveThisRecord, THIS_RECORD, usesToken } from "@/modules/database-model/this-record";
 import { choiceChipClass, optionColor } from "@/modules/database-model/option-colors";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { Select } from "@/modules/ui/ui/select";
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import {
   isRelativeOperator,
   relativeDateNames,
@@ -39,7 +40,6 @@ import type {
   MemberProfile,
   View,
 } from "@/modules/shared/types";
-import { serverMessage } from "@/modules/i18n/server-message";
 // A fresh condition on the first property, with its first operator.
 export function newFilterCondition(fields: Field[]): Filter & { kind: "condition" } {
   const op = operatorsFor(fields[0])[0],
@@ -49,7 +49,7 @@ export function newFilterCondition(fields: Field[]): Filter & { kind: "condition
     field: fields[0].id,
     op,
     value: "",
-    ...(timeZone ? { timeZone } : {}),
+    ...(!!timeZone && { timeZone }),
   };
 }
 // Time zones for relative conditions: the browser's and UTC first.
@@ -190,7 +190,8 @@ export function FilterConditionFields({
           aria-label={t("Filterbedingung", "Filter condition")}
           value={node.op}
           onChange={(e) => {
-            const op = e.target.value as Filter["op"];
+            const op = [node.op, ...operators].find((value) => value === e.target.value);
+            if (!op) return;
             patch({
               op,
               values: multiValueOperators.has(op)
@@ -377,7 +378,7 @@ export function FilterConditionFields({
     </>
   );
 }
-export default function DatabaseFilterEditor({
+export default function DatabaseFilterEditor<SaveResult>({
   view,
   version,
   fields,
@@ -397,23 +398,18 @@ export default function DatabaseFilterEditor({
   relatedSchemas?: Record<string, Field[]>;
   members: MemberProfile[];
   editable: boolean;
-  onSave: (group: FilterGroup, version: number) => Promise<unknown>;
+  onSave: (group: FilterGroup, version: number) => Promise<SaveResult>;
   onClose: () => void;
 }) {
   const t = useT();
-  const [draft, setDraft] = useState(() => effectiveFilterGroup(view)),
-    [baseVersion, setBaseVersion] = useState(version),
-    [dirty, setDirty] = useState(false),
-    [busy, setBusy] = useState(false),
+  const [edit, setEdit] = useState<{ draft: FilterGroup; version: number } | null>(null);
+  const [busy, setBusy] = useState(false),
     [error, setError] = useState("");
   const remote = JSON.stringify(effectiveFilterGroup(view));
-  useEffect(() => {
-    if (!dirty) {
-      setDraft(JSON.parse(remote));
-      setBaseVersion(version);
-    }
-  }, [remote, version, dirty]);
-  const stale = dirty && version !== baseVersion;
+  const saved = useMemo<FilterGroup>(() => JSON.parse(remote), [remote]);
+  const draft = edit?.draft ?? saved;
+  const baseVersion = edit?.version ?? version;
+  const stale = version !== baseVersion;
   const draftValidation = filterGroupSchema.safeParse(draft);
   const count = filterCount(draft),
     nodes = filterNodeCount(draft);
@@ -452,8 +448,11 @@ export default function DatabaseFilterEditor({
         ),
       };
     }
-    setDraft((previous) => walk(previous, 0) as FilterGroup);
-    setDirty(true);
+    setEdit((previous) => {
+      const group = walk(previous?.draft ?? saved, 0);
+      if (group?.kind !== "group") return previous;
+      return { draft: group, version: previous?.version ?? version };
+    });
     setError("");
   }
   function patch(path: number[], values: Partial<Filter>) {
@@ -466,7 +465,7 @@ export default function DatabaseFilterEditor({
         key={path.join(".")}
         role="group"
         aria-label={label}
-        className="advanced-filter-condition [display:grid] gap-fixed-8 [align-items:end] m-[theme(--spacing-fixed-12)_0]"
+        className="advanced-filter-condition display-grid gap-fixed-8 [align-items:end] m-[theme(--spacing-fixed-12)_0]"
       >
         <FilterConditionFields
           node={node}
@@ -508,12 +507,10 @@ export default function DatabaseFilterEditor({
             <Select
               aria-label={t(`${label}: Verknüpfung`, `${label}: combination`)}
               value={node.join}
-              onChange={(e) =>
-                update(path, (n) => ({
-                  ...n,
-                  join: e.target.value as "and" | "or",
-                }))
-              }
+              onChange={(e) => {
+                const join = e.target.value;
+                if (join === "and" || join === "or") update(path, (n) => ({ ...n, join }));
+              }}
             >
               <option value="and">{t("UND – alle Bedingungen", "AND – all conditions")}</option>
               <option value="or">{t("ODER – mindestens eine", "OR – at least one")}</option>
@@ -606,9 +603,7 @@ export default function DatabaseFilterEditor({
             type="button"
             className="button compact"
             onClick={() => {
-              setDirty(false);
-              setDraft(JSON.parse(remote));
-              setBaseVersion(version);
+              setEdit(null);
               setError("");
             }}
           >
@@ -631,8 +626,7 @@ export default function DatabaseFilterEditor({
           className="button danger"
           disabled={!editable || busy || nodes === 1}
           onClick={() => {
-            setDraft({ kind: "group", join: "and", rules: [] });
-            setDirty(true);
+            setEdit({ draft: { kind: "group", join: "and", rules: [] }, version: baseVersion });
           }}
         >
           {t("Alle Filter entfernen", "Remove all filters")}
@@ -644,7 +638,7 @@ export default function DatabaseFilterEditor({
           <button
             type="button"
             className="button primary"
-            disabled={busy || stale || !dirty || !draftValidation.success}
+            disabled={busy || stale || !edit || !draftValidation.success}
             onClick={async () => {
               setBusy(true);
               setError("");
@@ -657,7 +651,7 @@ export default function DatabaseFilterEditor({
                     t("Filter wurden nicht gespeichert. Dein Entwurf bleibt erhalten.", "Filters were not saved. Your draft is kept."),
                   );
               } catch (e) {
-                setError(serverMessage((e as Error).message));
+                setError(databaseError(e));
               } finally {
                 setBusy(false);
               }

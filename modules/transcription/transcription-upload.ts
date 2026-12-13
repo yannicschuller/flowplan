@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { staging } from "@/modules/files/staging";
 import { releaseStaged, reserveStaged, sweepStaged } from "@/modules/files/staging-quota";
 import { HttpError } from "@/modules/platform/http-error";
@@ -10,16 +11,16 @@ export const TRANSCRIBE_CHUNK_BYTES = 5 * 1024 * 1024;
 // The chunks wait in modules/files/staging.ts (the data folder, or the bucket in
 // cluster mode, so each chunk may reach another instance): one folder per
 // upload with "meta" (who, for which page) and the chunks by index.
-type UploadMeta = { userId: string; pageId: string; at: number };
+const uploadOwner = z.object({ userId: z.string(), pageId: z.string() });
 const parts = () => staging("transcribe");
 const UPLOAD_TTL = 3 * 60 * 60_000;
 const UPLOAD_ID = /^[A-Za-z0-9_-]{1,100}$/;
-const runtime = globalThis as typeof globalThis & { flowplanTranscribeSweep?: number };
+const runtime: typeof globalThis & { flowplanTranscribeSweep?: number } = globalThis;
 
-async function readUploadMeta(uploadId: string): Promise<UploadMeta | null> {
+async function readUploadMeta(uploadId: string) {
   try {
     const meta = JSON.parse(String((await parts().get(`${uploadId}/meta`)) ?? ""));
-    return meta && typeof meta.userId === "string" && typeof meta.pageId === "string" ? meta : null;
+    return uploadOwner.safeParse(meta).data ?? null;
   } catch {
     return null;
   }
@@ -50,7 +51,7 @@ export async function storeTranscribeChunk(user: Identity, input: { uploadId: st
   await sweep();
   if (!Number.isInteger(input.index) || input.index < 0 || input.index > 999 || !UPLOAD_ID.test(input.uploadId)) throw new HttpError(400, "Ungültige Eingabe.");
   if (!bytes.length || bytes.length > TRANSCRIBE_CHUNK_BYTES) throw new HttpError(413, "Anfrage zu groß.");
-  let meta = await readUploadMeta(input.uploadId);
+  const meta = await readUploadMeta(input.uploadId);
   if (meta && (meta.userId !== user.id || meta.pageId !== input.pageId)) throw new HttpError(403, "Keine Berechtigung.");
   // Open uploads per person and the size of this one, checked and recorded
   // in one step per person (parallel chunks and other instances take
@@ -70,8 +71,8 @@ export async function storeTranscribeChunk(user: Identity, input: { uploadId: st
   });
   try {
     if (!meta) {
-      meta = { userId: user.id, pageId: input.pageId, at: Date.now() };
-      await parts().put(`${input.uploadId}/meta`, Buffer.from(JSON.stringify(meta)));
+      const owner = { userId: user.id, pageId: input.pageId, at: Date.now() };
+      await parts().put(`${input.uploadId}/meta`, Buffer.from(JSON.stringify(owner)));
     }
     await parts().put(`${input.uploadId}/${input.index}`, bytes);
   } catch (error) {
@@ -96,13 +97,13 @@ export async function finishTranscribeUpload(user: Identity, input: { uploadId: 
     const have = await uploadedParts(input.uploadId);
     if (input.parts < 1 || input.parts !== have.size || ![...Array(input.parts).keys()].every((i) => have.has(i)))
       throw new HttpError(400, "Die Aufnahme ist unvollständig.");
-    const chunks: Uint8Array[] = [];
+    const chunks: BlobPart[] = [];
     for (let i = 0; i < input.parts; i++) {
       const chunk = await parts().get(`${input.uploadId}/${i}`);
       if (!chunk) throw new HttpError(400, "Die Aufnahme ist unvollständig.");
       chunks.push(new Uint8Array(chunk));
     }
-    const audio = new Blob(chunks as BlobPart[], { type: input.type });
+    const audio = new Blob(chunks, { type: input.type });
     return await transcribe(audio, input.name, { user, durationHint: input.seconds });
   } finally {
     await parts().remove(input.uploadId);

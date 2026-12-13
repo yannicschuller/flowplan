@@ -25,9 +25,10 @@ import { weeklyDigestsTable } from "./db-schema/weekly-digests";
 import { pageRole } from "@/modules/workspaces/permissions";
 import { journalLocked } from "@/modules/workspaces/page-lock-check";
 import { notificationHooks } from "./notification-hooks";
-import { LANGUAGES, textLocale, translate, type Locale } from "@/modules/i18n/i18n";
+import { translate, type Locale } from "@/modules/i18n/i18n";
 import { userLocale } from "@/modules/platform/user-locale";
 import { mailAppUrl, mailConfig, mailEscape, mailLayout, queueMail } from "./mail";
+import type { CommandRunner } from "@/modules/platform/command-runner";
 import type { Identity, Page } from "@/modules/shared/types";
 import { filterAsync, mapAsync } from "@/modules/shared/each-async";
 
@@ -46,7 +47,7 @@ export async function weeklyDigestPrefs(user: Pick<Identity, "id">): Promise<Wee
   return { enabled: !!row?.enabled, aiSummary: !!row?.ai_summary, timeZone: row?.time_zone || "UTC" };
 }
 
-export async function setWeeklyDigest(user: Identity, input: unknown) {
+export async function setWeeklyDigest(user: Identity, input: Parameters<CommandRunner>[1]) {
   const b = z
     .object({
       enabled: z.boolean(),
@@ -78,7 +79,7 @@ export function localTime(now: number, zone: string) {
       .formatToParts(now)
       .map((p) => [p.type, p.value]),
   );
-  return { weekday: parts.weekday as string, hour: Number(parts.hour), date: `${parts.year}-${parts.month}-${parts.day}` };
+  return { weekday: parts.weekday, hour: Number(parts.hour), date: `${parts.year}-${parts.month}-${parts.day}` };
 }
 // Due on Monday from 07:00 local time, once per Monday.
 export function digestDue(now: number, zone: string, lastWeek: string | null) {
@@ -177,7 +178,7 @@ export async function weeklyDigestMail(name: string, digest: WeeklyDigest, summa
   return { subject, text, html };
 }
 
-const runtime = globalThis as typeof globalThis & { flowplanWeeklyDigestRun?: Promise<number> };
+const runtime: typeof globalThis & { flowplanWeeklyDigestRun?: Promise<number> } = globalThis;
 
 // Queues the digests that are due now; returns how many. One run at a time.
 export function queueWeeklyDigests(now = Date.now()): Promise<number> {
@@ -185,18 +186,11 @@ export function queueWeeklyDigests(now = Date.now()): Promise<number> {
     if (!mailConfig()) return 0;
     let queued = 0;
     const u = usersTable;
-    const people = (await orm
+    const people = await orm
       .select({ user_id: wd.user_id, ai_summary: wd.ai_summary, time_zone: wd.time_zone, last_week: wd.last_week, email: u.email, name: u.name })
       .from(wd)
       .innerJoin(u, eq(u.id, wd.user_id))
-      .where(and(eq(wd.enabled, 1), eq(u.disabled, 0), isNull(u.demo_until), like(u.email, "%@%")))) as {
-      user_id: string;
-      ai_summary: number;
-      time_zone: string;
-      last_week: string | null;
-      email: string;
-      name: string;
-    }[];
+      .where(and(eq(wd.enabled, 1), eq(u.disabled, 0), isNull(u.demo_until), like(u.email, "%@%")));
     for (const person of people) {
       const week = digestDue(now, person.time_zone, person.last_week);
       if (!week) continue;

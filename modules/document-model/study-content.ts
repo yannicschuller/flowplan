@@ -11,7 +11,7 @@ import { isFormattedText, toPlain } from "@/modules/shared/inline-markdown";
 import { clozeFilled, clozeNumbers } from "./study-cloze";
 import { typeOfOption, type CardType, type StudySettings } from "@/modules/shared/study-schema";
 import { occludedImages, occlusionTargets, withoutOccludedImages, type OcclusionMask, type OcclusionMode, type OcclusionText } from "./study-occlusion";
-import type { Field } from "@/modules/shared/types";
+import type { Field, Row } from "@/modules/shared/types";
 import { HANDWRITING_MARK } from "./study-handwriting";
 import type { Memory } from "@/modules/shared/study-memory";
 
@@ -70,17 +70,18 @@ type DocumentPart = "above" | "below" | "all";
 export function splitCardHtml(html: string, part: DocumentPart): string {
   if (part === "all" || !html) return html || "";
   let depth = 0;
-  let cut: { start: number; end: number } | null = null;
+  let start = -1, end = -1;
   const parser = new Parser(
     {
       onopentag(name) {
-        if (cut) return;
-        if (name === "hr" && depth === 0) cut = { start: parser.startIndex, end: parser.endIndex + 1 };
-        else if (!VOID.has(name)) depth++;
+        if (start >= 0) return;
+        if (name === "hr" && depth === 0) {
+          start = parser.startIndex;
+          end = parser.endIndex + 1;
+        } else if (!VOID.has(name)) depth++;
       },
-      onclosetag(name, implied) {
-        if (cut || VOID.has(name)) return;
-        void implied;
+      onclosetag(name) {
+        if (start >= 0 || VOID.has(name)) return;
         depth = Math.max(0, depth - 1);
       },
     },
@@ -88,9 +89,8 @@ export function splitCardHtml(html: string, part: DocumentPart): string {
   );
   parser.write(html);
   parser.end();
-  const found = cut as { start: number; end: number } | null;
-  if (!found) return part === "above" ? "" : html;
-  return (part === "above" ? html.slice(0, found.start) : html.slice(found.end)).trim();
+  if (start < 0) return part === "above" ? "" : html;
+  return (part === "above" ? html.slice(0, start) : html.slice(end)).trim();
 }
 const VOID = new Set(["area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "source", "track", "wbr"]);
 // Media and formulas count as content even without text; so does a
@@ -117,7 +117,7 @@ export function htmlHasContent(html: string) {
 }
 export const sideIsEmpty = (side: CardSide) => ("html" in side ? !htmlHasContent(side.html) : !toPlain(side.text).trim());
 
-function fieldSide(fields: Field[], cells: Record<string, unknown>, id: string): CardSide {
+function fieldSide(fields: Field[], cells: Row["cells"], id: string): CardSide {
   const field = fields.find((f) => f.id === id);
   const text = cellText(cells[id]);
   return isFormattedText(field, fields) ? { text, formatted: true } : { text };
@@ -188,7 +188,7 @@ export const sidePlain = (side: CardSide) => clozeFilled("html" in side ? htmlPl
 export const typedAnswer = (side: CardSide) => ("html" in side ? clozeFilled(htmlPlain(side.html, true, { ink: false })) : sidePlain(side)).replace(/\s+/g, " ").trim();
 
 // The card type of a record (modules/shared/study-schema.ts type).
-export function recordType(settings: StudySettings, cells: Record<string, unknown>): CardType {
+export function recordType(settings: StudySettings, cells: Row["cells"]): CardType {
   if ("fixed" in settings.type) return settings.type.fixed;
   const value = cellText(cells[settings.type.field]).trim();
   return value ? typeOfOption(value, settings.type.map) : "basic";
@@ -199,7 +199,7 @@ export const foldChoice = (text: string) => text.normalize("NFC").replace(/\s+/g
 // The wrong options of a multiple choice record's own property: a
 // multi-select's values, or text with one option per line (on a single
 // line: separated by ";" or "|").
-function ownChoices(value: unknown, correct: string): string[] {
+function ownChoices(value: Row["cells"][string], correct: string): string[] {
   let raw: string[];
   if (Array.isArray(value)) raw = value.map((v) => cellText(v));
   else {
@@ -230,7 +230,7 @@ function ownChoices(value: unknown, correct: string): string[] {
 //   record's document (wherever they are in it); the sides without those
 //   pictures are the text above the picture and after revealing, and may
 //   be empty.
-export function deriveCards(settings: StudySettings, fields: Field[], cells: Record<string, unknown>, documentHtml: string | null): DerivedCard[] {
+export function deriveCards(settings: StudySettings, fields: Field[], cells: Row["cells"], documentHtml: string | null): DerivedCard[] {
   const type = recordType(settings, cells);
   const side = (source: StudySettings["front"] | StudySettings["back"]): CardSide => {
     if ("field" in source) return fieldSide(fields, cells, source.field);
@@ -240,8 +240,8 @@ export function deriveCards(settings: StudySettings, fields: Field[], cells: Rec
   const front = side(settings.front),
     back = side(settings.back);
   const extras = {
-    ...(settings.hint ? { hint: fieldSide(fields, cells, settings.hint.field) } : {}),
-    ...(settings.extra ? { extra: fieldSide(fields, cells, settings.extra.field) } : {}),
+    ...(!!settings.hint && { hint: fieldSide(fields, cells, settings.hint.field) }),
+    ...(!!settings.extra && { extra: fieldSide(fields, cells, settings.extra.field) }),
   };
   for (const key of ["hint", "extra"] as const) if (extras[key] && sideIsEmpty(extras[key])) delete extras[key];
   const tagValue = settings.tags ? cells[settings.tags.field] : undefined;
@@ -260,7 +260,7 @@ export function deriveCards(settings: StudySettings, fields: Field[], cells: Rec
       back,
       ...extras,
       ...tagged,
-      occlusion: { src: image.src, alt: image.alt, mode: image.occlusion.mode, masks: image.occlusion.masks, ...(image.occlusion.texts ? { texts: image.occlusion.texts } : {}), target: target.masks, index: i + 1, total: targets.length },
+      occlusion: { src: image.src, alt: image.alt, mode: image.occlusion.mode, masks: image.occlusion.masks, ...(!!image.occlusion.texts && { texts: image.occlusion.texts }), target: target.masks, index: i + 1, total: targets.length },
     }));
   }
   if (type === "cloze" || type === "basic") {
@@ -281,7 +281,7 @@ export function deriveCards(settings: StudySettings, fields: Field[], cells: Rec
     const correct = sidePlain(back);
     if (!correct) return [];
     const own = settings.choices ? ownChoices(cells[settings.choices.field], correct) : [];
-    return [{ sub: "", kind: "choice", front, back, ...extras, ...tagged, ...(own.length ? { choices: own } : {}) }];
+    return [{ sub: "", kind: "choice", front, back, ...extras, ...tagged, ...(!!own.length && { choices: own }) }];
   }
   const kind = type === "typed" ? ("typed" as const) : ("basic" as const);
   if (kind === "typed" && !typedAnswer(back)) return [];
@@ -297,4 +297,4 @@ export function studyFieldIds(settings: StudySettings) {
 export const usesDocument = (settings: StudySettings) => "document" in settings.front || "document" in settings.back;
 // Whether a record's cards need its document: document sides, or an image
 // occlusion record (its pictures are in the document).
-export const needsDocument = (settings: StudySettings, cells: Record<string, unknown>) => usesDocument(settings) || recordType(settings, cells) === "occlusion";
+export const needsDocument = (settings: StudySettings, cells: Row["cells"]) => usesDocument(settings) || recordType(settings, cells) === "occlusion";

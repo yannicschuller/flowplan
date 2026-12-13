@@ -26,7 +26,8 @@ export const OFFICE_LIMITS = {
   columns: 50,
 };
 
-export type OfficeKind = "pptx" | "odp" | "docx" | "odt" | "pages" | "ppt" | "doc";
+const extensions = ["pptx", "odp", "docx", "odt", "pages", "ppt", "doc"] as const;
+export type OfficeKind = (typeof extensions)[number];
 
 // By the name only, as for spreadsheets (modules/files/sheet-files.ts): browsers send
 // differing types for Office files, and the preview reads the content.
@@ -34,8 +35,8 @@ export function officeKindOf(name: string): OfficeKind | null {
   // A Pages document that is a package (a folder on the Mac) arrives zipped
   // from Safari's upload as "Name.pages.zip" (#799); the reader takes it.
   if (isZippedPages(name)) return "pages";
-  const ext = /\.(pptx|odp|docx|odt|pages|ppt|doc)$/i.exec(name.trim())?.[1]?.toLowerCase();
-  return (ext as OfficeKind | undefined) ?? null;
+  const normalized = name.trim().toLowerCase();
+  return extensions.find((ext) => normalized.endsWith(`.${ext}`)) ?? null;
 }
 export const isZippedPages = (name: string) => /\.pages\.zip$/i.test(name.trim());
 export const isPagesName = (name: string) => /\.pages$/i.test(name.trim()) || isZippedPages(name);

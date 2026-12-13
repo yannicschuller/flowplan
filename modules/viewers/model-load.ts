@@ -23,7 +23,7 @@ export async function fetchModel(src: string, format: ModelFormat, signal: Abort
   if (!response.ok) throw fail({ kind: "download" });
   const early = modelTooLarge(format, Number(response.headers.get("content-length") || NaN));
   if (early) {
-    void response.body?.cancel().catch(() => {});
+    response.body?.cancel().catch(() => console.debug("Could not cancel oversized model download"));
     throw fail({ kind: "too-large", limitMb: early });
   }
   const buffer = await response.arrayBuffer();
@@ -61,7 +61,9 @@ export function runWorker<A>(worker: Worker, job: { buffer: ArrayBuffer }, signa
   });
 }
 
+declare const self: Pick<Worker, "postMessage">;
+
 // In the worker: the answer, its typed arrays transferred.
 export function answer<A>(message: A, transfer: ArrayBuffer[] = []) {
-  (self as unknown as { postMessage: (m: A, t: ArrayBuffer[]) => void }).postMessage(message, transfer);
+  self.postMessage(message, transfer);
 }

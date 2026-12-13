@@ -11,12 +11,14 @@
 // escaped – a value never becomes markup. Pure and client-safe; the server
 // side (values of a record, applying a template) is in
 // modules/databases/record-template-apply.ts.
+import { isCellNumber, isCellText } from "./empty-value";
+import { z } from "zod";
 import { APPLY_MODES } from "@/modules/shared/apply-modes";
 export { APPLY_MODES } from "@/modules/shared/apply-modes";
 import { cellText } from "@/modules/shared/cell-text";
 import { isTimed, localValue, validDateValue, Temporal } from "@/modules/shared/date-values";
 import { formatFieldNumber, formatNumber } from "./field-format";
-import type { Field } from "@/modules/shared/types";
+import type { Field, Row } from "@/modules/shared/types";
 
 // "{{ Name }}": up to 120 characters, no braces, angle brackets or breaks.
 const PATTERN = /\{\{\s*([^{}<>\n]{1,120}?)\s*\}\}/g;
@@ -30,7 +32,7 @@ export const TEMPLATE_UNCARRIED_TYPES = new Set(["formula", "rollup", "created_a
 
 export type Builtin = "title" | "today" | "now" | "creator" | "me" | "database" | "space";
 // Every name a built-in answers to (German, English, French, Russian).
-const BUILTIN_NAMES: Record<string, Builtin> = {
+const BUILTIN_NAMES = {
   title: "title",
   titel: "title",
   titre: "title",
@@ -65,7 +67,10 @@ const BUILTIN_NAMES: Record<string, Builtin> = {
   я: "me",
   "база данных": "database",
   раздел: "space",
-};
+} satisfies Record<string, Builtin>;
+function builtinName(name: string): name is keyof typeof BUILTIN_NAMES {
+  return name in BUILTIN_NAMES;
+}
 // The built-ins as the template editor offers them, in each language.
 export const BUILTINS: { key: Builtin; token: { de: string; en: string; fr: string; ru: string } }[] = [
   { key: "title", token: { de: "Titel", en: "Title", fr: "Titre", ru: "Название" } },
@@ -94,7 +99,7 @@ export function placeholderTarget(raw: string, fields: Field[]): PlaceholderTarg
   const name = norm(key);
   const byName = fields.find((f) => norm(f.name) === name);
   if (byName) return { field: byName };
-  const builtin = BUILTIN_NAMES[name];
+  const builtin = builtinName(name) && BUILTIN_NAMES[name];
   if (builtin) return { builtin };
   const byId = fields.find((f) => f.id === key);
   return byId ? { field: byId } : null;
@@ -148,11 +153,13 @@ export function showKey(key: string, fields: Field[]) {
   return field ? `{{${field.name}}}` : undefined;
 }
 // Text property values of a template (cells), the same way.
-export function mapTextCells(cells: Record<string, unknown>, fields: Field[], map: (text: string) => string) {
+export function mapTextCells(cells: Row["cells"], fields: Field[], map: (text: string) => string) {
   const next = { ...cells };
-  for (const f of fields)
-    if (f.type === "text" && typeof next[f.id] === "string" && (next[f.id] as string).includes("{{"))
-      next[f.id] = map(next[f.id] as string);
+  for (const f of fields) {
+    if (f.type !== "text") continue;
+    const value = next[f.id];
+    if (isCellText(value) && value.includes("{{")) next[f.id] = map(value);
+  }
   return next;
 }
 
@@ -170,8 +177,8 @@ export type PlaceholderFormat = {
 
 // A date (or date and time) in the reader's language and the property's
 // date style, without the UTC note of the table cells.
-export function placeholderDate(value: unknown, fmt: PlaceholderFormat, style = "") {
-  let v = typeof value === "string" ? value : "";
+export function placeholderDate(value: Row["cells"][string], fmt: PlaceholderFormat, style = "") {
+  let v = isCellText(value) ? value : "";
   // SQLite timestamps (created/edited): "2026-03-01 08:00:00" in UTC.
   if (/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}(:\d{2})?$/.test(v)) v = v.replace(" ", "T") + "Z";
   if (!validDateValue(v)) return cellText(value);
@@ -194,10 +201,11 @@ export function placeholderDate(value: unknown, fmt: PlaceholderFormat, style = 
   return isTimed(v) ? `${date}, ${local.slice(11, 16)}` : date;
 }
 
-const list = (value: unknown) => (Array.isArray(value) ? value : value === undefined || value === null || value === "" ? [] : [value]);
+const isCellObject = (value: Row["cells"][string]): value is { text?: unknown } => z.util.isObject(value) || Array.isArray(value);
+const list = (value: Row["cells"][string]) => (Array.isArray(value) ? value : value === undefined || value === null || value === "" ? [] : [value]);
 
 // A property value as the text a placeholder becomes; empty stays empty.
-export function placeholderValue(field: Field, value: unknown, fmt: PlaceholderFormat): string {
+export function placeholderValue(field: Field, value: Row["cells"][string], fmt: PlaceholderFormat): string {
   if (field.type === "checkbox") return value === true || value === "true" ? "✓" : "✗";
   if (value === undefined || value === null || value === "" || (Array.isArray(value) && !value.length)) return "";
   switch (field.type) {
@@ -216,7 +224,7 @@ export function placeholderValue(field: Field, value: unknown, fmt: PlaceholderF
       return placeholderDate(value, fmt, field.format || "");
     case "checklist":
       return list(value)
-        .map((item) => (item && typeof item === "object" ? String((item as { text?: string }).text || "") : String(item)))
+        .map((item) => (isCellObject(item) ? String(item.text || "") : String(item)))
         .filter(Boolean)
         .join(", ");
     case "files":
@@ -225,18 +233,18 @@ export function placeholderValue(field: Field, value: unknown, fmt: PlaceholderF
         .filter(Boolean)
         .join(", ");
     case "time":
-      return typeof value === "number" ? `${Math.round((value / 3600) * 10) / 10} h` : "";
+      return isCellNumber(value) ? `${Math.round((value / 3600) * 10) / 10} h` : "";
     default:
       break;
   }
-  if (typeof value === "number")
+  if (isCellNumber(value))
     return field.type === "number" || field.type === "formula"
       ? formatFieldNumber(value, field, field.decimals, fmt.tag)
       : field.type === "rollup"
       ? formatNumber(value, field.format, field.decimals, fmt.tag)
       : String(value);
-  if (typeof value === "boolean") return value ? "✓" : "✗";
-  if (Array.isArray(value)) return value.map((v) => (typeof v === "object" ? "" : String(v))).filter(Boolean).join(", ");
-  if (typeof value === "object") return "";
+  if (value === true || value === false) return value ? "✓" : "✗";
+  if (Array.isArray(value)) return value.map((v) => (v === null || isCellObject(v) ? "" : String(v))).filter(Boolean).join(", ");
+  if (isCellObject(value)) return "";
   return String(value);
 }

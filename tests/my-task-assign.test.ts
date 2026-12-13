@@ -5,12 +5,14 @@
 // notification – once per person newly given the task.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { z } from "zod";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import * as Y from "yjs";
 import { yDocToProsemirrorJSON } from "y-prosemirror";
 import type { Identity } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-task-assign-"));
 const { run, id, all, one } = await import("../modules/platform/db");
 const { createWorkspace } = await import("../modules/workspaces/seed");
@@ -25,7 +27,7 @@ const { localizedMessage } = await import("../modules/i18n/i18n-errors");
 const person = async (name: string) => {
   const uid = id();
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${name}@example.test`);
-  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" } as Identity;
+  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" } satisfies Identity;
 };
 const anna = await person("Anna");
 const ben = await person("Ben");
@@ -41,7 +43,7 @@ await run("INSERT INTO members(workspace_id,user_id,role) VALUES(?,?,?)", wid, d
 await run("INSERT INTO workspace_guests(workspace_id,user_id) VALUES(?,?)", wid, dora.id);
 const space = (await bootstrap(anna, wid)).spaces[0].id;
 const page = async (title: string, kind = "document") =>
-  ((await command(anna, { action: "page.create", workspaceId: wid, spaceId: space, title, kind })) as { id: string }).id;
+  createdResult(await command(anna, { action: "page.create", workspaceId: wid, spaceId: space, title, kind })).id;
 const doc = await page("Sprint");
 const sync = async (pageId: string, html: string) => {
   const generation = String((await one<{ generation: string }>("SELECT generation FROM documents WHERE page_id=?", pageId))!.generation);
@@ -53,9 +55,17 @@ const state = async (pageId: string) => (await one<{ state: Uint8Array }>("SELEC
 const mention = (u: Identity) => `<span data-mention="${u.id}" class="mention">@${u.name}</span>`;
 const LIST = `<ul data-type="taskList"><li data-type="taskItem" data-checked="false" data-due="2027-01-01"><p>Angebot</p></li><li data-type="taskItem" data-checked="false"><p>Anrufen ${mention(ben)}</p></li></ul>`;
 const assignments = async (u: Identity) => (await all<{ body: string }>("SELECT body FROM notifications WHERE user_id=? AND subtype='assignment'", u.id)).length;
-type Result = { done: number; skipped: number; reason?: string; undo: unknown[] };
+const batchResult = z.looseObject({ done: z.number(), skipped: z.number(), reason: z.string().optional(), undo: z.array(z.unknown()) });
+const assignmentOffer = z.looseObject({
+  self: z.string(),
+  people: z.array(z.looseObject({ id: z.string() })),
+  current: z.array(z.string()),
+  multiple: z.boolean(),
+  max: z.number(),
+});
 const taskItem = (index: number, text: string) => ({ kind: "task" as const, pageId: doc, rowId: null, index, text });
-const assign = (user: Identity, items: unknown[], people: string[]) => command(user, { action: "tasks.batch", items, op: { kind: "assign", people } }) as Promise<Result>;
+const assign = async (user: Identity, items: unknown[], people: string[]) =>
+  batchResult.parse(await command(user, { action: "tasks.batch", items, op: { kind: "assign", people } }));
 
 const db = await page("Backlog", "database");
 {
@@ -75,10 +85,11 @@ const db = await page("Backlog", "database");
     views,
   });
 }
-const cells = async (rowId: string) => JSON.parse((await one<{ cells: string }>("SELECT cells FROM rows WHERE id=?", rowId))!.cells) as Record<string, unknown>;
+const cells = async (rowId: string) =>
+  z.record(z.string(), z.json()).parse(JSON.parse((await one<{ cells: string }>("SELECT cells FROM rows WHERE id=?", rowId))!.cells));
 
 test("the command is documented; the menu offers it only where the task may be changed", () => {
-  assert.ok((commandActionNames as readonly string[]).includes("tasks.assignable"));
+  assert.ok(commandActionNames.includes("tasks.assignable"));
   assert.equal(assignEditable({ kind: "task" }), true);
   assert.equal(assignEditable({ kind: "task", editable: false }), false);
   assert.equal(assignEditable({ kind: "record", editable: true, assignField: "who", assignEditable: true }), true);
@@ -99,7 +110,14 @@ test("a document task: given to Ben through Yjs, Ben told once; undo gives it ba
   const server = new Y.Doc();
   Y.applyUpdate(server, await state(doc));
   Y.applyUpdate(editor, Y.encodeStateAsUpdate(server, Y.encodeStateVector(editor)));
-  assert.deepEqual(extractTasks(yDocToProsemirrorJSON(editor, "default") as never)[0].assignees, [ben.id]);
+  const merged = yDocToProsemirrorJSON(editor, "default");
+  const taskNode: z.ZodType<Parameters<typeof extractTasks>[0]> = z.lazy(() => z.looseObject({
+    type: z.string(),
+    text: z.string().optional(),
+    attrs: z.looseObject({}).optional(),
+    content: z.array(taskNode).optional(),
+  }));
+  assert.deepEqual(extractTasks(taskNode.parse(merged))[0].assignees, [ben.id]);
   assert.deepEqual((await myTasks(ben, wid)).map((t) => t.text), ["Angebot", "Anrufen @Ben"]);
   assert.equal(await assignments(ben), 2, "the mention of the list and the new task");
   // The same people again: nothing to do, nobody told again.
@@ -147,12 +165,7 @@ test("rights: only who may edit the task; only to someone who may read it", asyn
   // task.update itself refuses the same way.
   await assert.rejects(command(anna, { action: "task.update", pageId: doc, index: 0, text: "Angebot", assignees: [dora.id] }), /Dora/);
   // Whom the dialog offers: members who may read it, the person choosing first.
-  const offer = (await command(anna, { action: "tasks.assignable", items: [{ kind: "task", pageId: doc, index: 1 }] })) as {
-    self: string;
-    people: { id: string }[];
-    current: string[];
-    multiple: boolean;
-  };
+  const offer = assignmentOffer.parse(await command(anna, { action: "tasks.assignable", items: [{ kind: "task", pageId: doc, index: 1 }] }));
   assert.equal(offer.self, anna.id);
   assert.equal(offer.people[0].id, anna.id);
   assert.deepEqual(new Set(offer.people.map((p) => p.id)), new Set([anna.id, ben.id, carla.id, viewer.id]));
@@ -163,11 +176,11 @@ test("rights: only who may edit the task; only to someone who may read it", asyn
 });
 
 test("a record: its first person property – one person, replaced; undo puts the old one back", async () => {
-  const record = (await command(anna, { action: "row.create", pageId: db, cells: { title: "Rechnung", status: "Offen", who: anna.id } })) as { id: string };
+  const record = createdResult(await command(anna, { action: "row.create", pageId: db, cells: { title: "Rechnung", status: "Offen", who: anna.id } }));
   const item = { kind: "record" as const, pageId: db, rowId: record.id };
   const listed = (await crossRecords(anna, wid, { tasks: true })).records.find((r) => r.rowId === record.id)!;
   assert.deepEqual([listed.assignField, listed.assignMultiple, listed.assignEditable], ["who", false, true]);
-  const offer = (await command(anna, { action: "tasks.assignable", items: [item] })) as { current: string[]; multiple: boolean; max: number };
+  const offer = assignmentOffer.parse(await command(anna, { action: "tasks.assignable", items: [item] }));
   assert.deepEqual([offer.current, offer.multiple, offer.max], [[anna.id], false, 1]);
   const two = await assign(anna, [item], [ben.id, carla.id]);
   assert.equal(two.done, 0);
@@ -190,9 +203,9 @@ test("a record: its first person property – one person, replaced; undo puts th
 
 test("a selection: tasks and records at once, one undo for all", async () => {
   await sync(doc, LIST);
-  const record = (await command(anna, { action: "row.create", pageId: db, cells: { title: "Bericht", status: "Offen", who: anna.id } })) as { id: string };
+  const record = createdResult(await command(anna, { action: "row.create", pageId: db, cells: { title: "Bericht", status: "Offen", who: anna.id } }));
   const items = [taskItem(0, "Angebot"), taskItem(1, "Anrufen @Ben"), { kind: "record" as const, pageId: db, rowId: record.id }];
-  const offer = (await command(anna, { action: "tasks.assignable", items })) as { current: string[]; multiple: boolean };
+  const offer = assignmentOffer.parse(await command(anna, { action: "tasks.assignable", items }));
   assert.deepEqual([offer.current, offer.multiple], [[], false], "a record with one person: one for all");
   const r = await assign(anna, items, [carla.id]);
   assert.deepEqual([r.done, r.skipped], [3, 0]);
@@ -220,9 +233,9 @@ test("a record whose person property takes several: the chosen people replace th
     ],
     views,
   });
-  const record = (await command(anna, { action: "row.create", pageId: team, cells: { title: "Planung", people: [anna.id] } })) as { id: string };
+  const record = createdResult(await command(anna, { action: "row.create", pageId: team, cells: { title: "Planung", people: [anna.id] } }));
   const item = { kind: "record" as const, pageId: team, rowId: record.id };
-  const offer = (await command(anna, { action: "tasks.assignable", items: [item] })) as { multiple: boolean; max: number };
+  const offer = assignmentOffer.parse(await command(anna, { action: "tasks.assignable", items: [item] }));
   assert.deepEqual([offer.multiple, offer.max], [true, 20]);
   const r = await assign(anna, [item], [ben.id, carla.id]);
   assert.equal(r.done, 1);

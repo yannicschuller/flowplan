@@ -5,18 +5,20 @@
 // lists the conversations and Slack's people with the member each matched
 // by e-mail – changeable here, or "Ohne Konto" (shown as "Name (Slack)") –,
 // then the import runs as a background job with its progress and a summary.
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
+import { z } from "zod";
+import { useLiveRef } from "@/modules/ui/ui/use-live-ref";
 import { UploadSimple } from "@phosphor-icons/react";
 import { moduleShownIn } from "@/modules/instance/feature-modules";
 import { useHiddenModules } from "@/modules/feature-modules/feature-modules-client";
 import { serverMessage } from "@/modules/i18n/server-message";
 import type { SlackImportSummary, SlackPreview } from "@/modules/chat/chat-slack-import";
 import { useT } from "@/modules/i18n/ui/i18n";
-import { api, needsConnection } from "@/modules/ui/ui/ui";
+import { api, ApiError, needsConnection } from "@/modules/ui/ui/ui";
 import { Select } from "@/modules/ui/ui/select";
 import { SettingRow } from "@/modules/settings-kit/ui/settings-ui";
 import { CONTROL } from "@/modules/ui/ui/form-primitives";
-import { useUserSettings } from "../user-context";
+import { settingsError, useUserSettings } from "../user-context";
 
 const NONE = "";
 type Step =
@@ -27,6 +29,16 @@ type Step =
   | { kind: "done"; summary: SlackImportSummary }
   | { kind: "error"; text: string };
 
+const uploadPreview = z.object({
+  upload: z.string().min(1),
+  users: z.array(z.object({ id: z.string(), name: z.string(), bot: z.boolean(), deleted: z.boolean(), email: z.boolean(), match: z.string().nullable() })),
+  conversations: z.array(z.object({
+    id: z.string(), name: z.string(), kind: z.enum(["public", "private", "dm", "mpim"]),
+    members: z.array(z.string()), days: z.number(), archived: z.boolean(),
+  })),
+});
+const uploadFailure = z.object({ error: z.string() });
+
 function sendZip(workspaceId: string, file: File, onShare: (share: number | null) => void) {
   return new Promise<{ upload: string } & SlackPreview>((resolve, reject) => {
     const request = new XMLHttpRequest();
@@ -36,78 +48,72 @@ function sendZip(workspaceId: string, file: File, onShare: (share: number | null
     request.upload.onprogress = (e) => e.lengthComputable && onShare(e.loaded >= e.total ? null : e.loaded / e.total);
     request.upload.onload = () => onShare(null);
     request.onload = () => {
-      const data = request.response as ({ upload: string; error?: string } & SlackPreview) | null;
-      if (request.status >= 200 && request.status < 300 && data?.upload) resolve(data);
-      else reject(new Error(serverMessage(data?.error) || String(request.status)));
+      const data = request.response;
+      if (request.status >= 200 && request.status < 300 && data?.upload) {
+        const preview = uploadPreview.safeParse(data);
+        if (preview.success) resolve(preview.data);
+        else reject(preview.error);
+      } else reject(new ApiError(serverMessage(uploadFailure.safeParse(data).data?.error) || "", request.status));
     };
-    request.onerror = () => reject(new Error("network"));
+    request.onerror = () => reject(new ApiError("network", 0));
     request.send(file);
   });
 }
 
 export function SlackImportRow() {
   const t = useT();
-  const { boot, owner, onRefresh } = useUserSettings();
+  const { boot, owner, onRefresh, onError } = useUserSettings();
   const chatOn = moduleShownIn(useHiddenModules(), "chat");
   const [step, setStep] = useState<Step>({ kind: "idle" });
   const [spaceId, setSpaceId] = useState("");
   const [chosen, setChosen] = useState<Set<string>>(new Set());
   const [people, setPeople] = useState<Record<string, string>>({});
-  const alive = useRef(true);
-  useEffect(
-    () => () => {
-      alive.current = false;
-    },
-    [],
-  );
+  const alive = useLiveRef(true);
   if (!owner || !chatOn) return null;
   const workspaceId = boot.workspace.id;
   const members = boot.members.filter((m) => !m.guest);
   const target = spaceId || boot.spaces[0]?.id || "";
   const busy = step.kind === "upload" || step.kind === "running";
 
+  const fail = (cause: unknown) => {
+    if (alive.current) setStep({ kind: "error", text: cause instanceof ApiError && cause.status === 0 ? t("Die Verbindung ist abgebrochen.", "The connection was lost.") : settingsError(cause) });
+  };
   const choose = async (file: File) => {
     if (needsConnection()) return;
     setStep({ kind: "upload", share: 0 });
-    try {
-      const { upload, ...preview } = await sendZip(workspaceId, file, (share) => alive.current && setStep({ kind: "upload", share }));
-      if (!alive.current) return;
-      setChosen(new Set(preview.conversations.map((c) => c.id)));
-      setPeople(Object.fromEntries(preview.users.map((u) => [u.id, u.match ?? NONE])));
-      setStep({ kind: "preview", upload, preview });
-    } catch (e) {
-      if (alive.current) setStep({ kind: "error", text: (e as Error).message === "network" ? t("Die Verbindung ist abgebrochen.", "The connection was lost.") : (e as Error).message });
-    }
+    const { upload, ...preview } = await sendZip(workspaceId, file, (share) => alive.current && setStep({ kind: "upload", share }));
+    if (!alive.current) return;
+    setChosen(new Set(preview.conversations.map((c) => c.id)));
+    setPeople(Object.fromEntries(preview.users.map((u) => [u.id, u.match ?? NONE])));
+    setStep({ kind: "preview", upload, preview });
   };
   const discard = (upload: string) => {
-    void api("/api/import/slack", { action: "discard", upload }).catch(() => {});
+    api("/api/import/slack", { action: "discard", upload }).catch((cause) => {
+      if (alive.current) onError(settingsError(cause));
+    });
     setStep({ kind: "idle" });
   };
   const start = async (upload: string, preview: SlackPreview) => {
     setStep({ kind: "running", share: null });
-    try {
-      const users = Object.fromEntries(preview.users.map((u) => [u.id, people[u.id] || null]));
-      const { job } = await api<{ job: string }>("/api/import/slack", {
-        action: "import",
-        upload,
-        workspaceId,
-        spaceId: target,
-        users,
-        conversations: preview.conversations.filter((c) => chosen.has(c.id)).map((c) => c.id),
-      });
-      for (;;) {
-        await new Promise((done) => setTimeout(done, 1000));
-        if (!alive.current) return;
-        const state = await api<{ status: string; progress?: number | null; result?: SlackImportSummary; error?: string }>(`/api/import/source/job?id=${job}`);
-        if (state.status === "running") setStep({ kind: "running", share: state.progress ?? null });
-        else if (state.status === "done" && state.result) {
-          setStep({ kind: "done", summary: state.result });
-          await onRefresh();
-          return;
-        } else throw new Error(serverMessage(state.error) || t("Import fehlgeschlagen.", "Import failed."));
-      }
-    } catch (e) {
-      if (alive.current) setStep({ kind: "error", text: (e as Error).message });
+    const users = Object.fromEntries(preview.users.map((u) => [u.id, people[u.id] || null]));
+    const { job } = await api<{ job: string }>("/api/import/slack", {
+      action: "import",
+      upload,
+      workspaceId,
+      spaceId: target,
+      users,
+      conversations: preview.conversations.filter((c) => chosen.has(c.id)).map((c) => c.id),
+    });
+    for (;;) {
+      await new Promise((done) => setTimeout(done, 1000));
+      if (!alive.current) return;
+      const state = await api<{ status: string; progress?: number | null; result?: SlackImportSummary; code?: number; error?: string }>(`/api/import/source/job?id=${job}`);
+      if (state.status === "running") setStep({ kind: "running", share: state.progress ?? null });
+      else if (state.status === "done" && state.result) {
+        setStep({ kind: "done", summary: state.result });
+        await onRefresh().catch((cause) => onError(settingsError(cause)));
+        return;
+      } else throw new ApiError(serverMessage(state.error) || t("Import fehlgeschlagen.", "Import failed."), state.code ?? 500);
     }
   };
 
@@ -125,7 +131,7 @@ export function SlackImportRow() {
         "A Slack workspace's ZIP export becomes chat: channels become channels in the chosen space, private channels private channels, direct and group messages direct messages when everyone in them is matched. People are matched to members by e-mail address; whoever has no account shows as “Name (Slack)”. Threads, reactions, times and formatting are kept, files come as links. A second import brings in only what is new. Workspace owners only, at most 500 MB (adjustable by the operator).",
       )}
     >
-      <div className="ws-stack [display:grid] gap-fixed-6 slack-import">
+      <div className="ws-stack display-grid gap-fixed-6 slack-import">
         {(step.kind === "idle" || step.kind === "error" || step.kind === "done") && (
           <label className={`button file-label ws-file${busy ? " disabled" : ""}`}>
             <UploadSimple aria-hidden />
@@ -138,7 +144,7 @@ export function SlackImportRow() {
               onChange={(e) => {
                 const file = e.currentTarget.files?.[0];
                 e.currentTarget.value = "";
-                if (file) void choose(file);
+                if (file) choose(file).catch(fail);
               }}
             />
           </label>
@@ -157,7 +163,7 @@ export function SlackImportRow() {
         )}
         {step.kind === "preview" && (
           <>
-            <label className="slack-import-field [display:grid] gap-fixed-4">
+            <label className="slack-import-field display-grid gap-fixed-4">
               <span>{t("Zielbereich", "Target space")}</span>
               <Select className={CONTROL.md} value={target} onChange={(e) => setSpaceId(e.target.value)}>
                 {boot.spaces.map((space) => (
@@ -167,7 +173,7 @@ export function SlackImportRow() {
                 ))}
               </Select>
             </label>
-            <fieldset className="slack-import-list [display:grid] gap-fixed-4 max-h-fixed-320 overflow-auto m-[0] p-[theme(--spacing-fixed-8)_theme(--spacing-fixed-10)]">
+            <fieldset className="slack-import-list display-grid gap-fixed-4 max-h-fixed-320 overflow-auto m-[0] p-[theme(--spacing-fixed-8)_theme(--spacing-fixed-10)]">
               <legend>{t(`Unterhaltungen (${step.preview.conversations.length})`, `Conversations (${step.preview.conversations.length})`)}</legend>
               {step.preview.conversations.map((c) => (
                 <label key={c.id} className="chat-check items-start">
@@ -191,7 +197,7 @@ export function SlackImportRow() {
                 </label>
               ))}
             </fieldset>
-            <details className="slack-import-list [display:grid] gap-fixed-4 max-h-fixed-320 overflow-auto m-[0] p-[theme(--spacing-fixed-8)_theme(--spacing-fixed-10)]">
+            <details className="slack-import-list display-grid gap-fixed-4 max-h-fixed-320 overflow-auto m-[0] p-[theme(--spacing-fixed-8)_theme(--spacing-fixed-10)]">
               <summary>
                 {t(
                   `Personen zuordnen (${step.preview.users.filter((u) => people[u.id]).length} von ${step.preview.users.length} zugeordnet)`,
@@ -222,7 +228,7 @@ export function SlackImportRow() {
               </table>
             </details>
             <div className="ws-buttons flex flex-wrap gap-fixed-8">
-              <button type="button" className="button primary" disabled={!chosen.size || !target} onClick={() => void start(step.upload, step.preview)}>
+              <button type="button" className="button primary" disabled={!chosen.size || !target} onClick={() => { start(step.upload, step.preview).catch(fail); }}>
                 {t("Importieren", "Import")}
               </button>
               <button type="button" className="button" onClick={() => discard(step.upload)}>

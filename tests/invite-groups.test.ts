@@ -3,10 +3,12 @@
 // acceptInvite in modules/auth/auth.ts).
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { z } from "zod";
 import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Identity } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-invite-groups-"));
 process.env.APP_URL = "https://flowplan.example.test";
 delete process.env.FLOWPLAN_INVITE_LINKS;
@@ -20,22 +22,27 @@ const { securityWritesSettled } = await import("../modules/auth/security-events"
 const { englishMessage } = await import("../modules/i18n/i18n-errors");
 
 const { user: admin } = await auth.register({ name: "Ada", email: "ada@example.test", password: "ein-langes-passwort" }, "de");
-async function account(name: string, verified = true) {
+async function account(name: string, verified = true): Promise<Identity> {
   const uid = id();
   await run("INSERT INTO users(id,subject,name,email,email_verified) VALUES(?,?,?,?,?)", uid, `local:${uid}`, name, `${name.toLowerCase()}@example.test`, verified ? 1 : 0);
-  return { id: uid, name, email: `${name.toLowerCase()}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" } as unknown as Identity;
+  return { id: uid, name, email: `${name.toLowerCase()}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" };
 }
-const owner = { ...admin, groups: [], isAdmin: false } as unknown as Identity;
+const owner: Identity = { ...admin, groups: [], isAdmin: false };
 const wid = await createWorkspace(owner.id, "Studio");
 const otherWid = await createWorkspace(owner.id, "Anderswo");
 const editor = await account("Edda");
 await run("INSERT INTO members VALUES(?,?,?)", wid, editor.id, "editor");
-const as = (user: Identity, w = wid) => (input: Record<string, unknown>) => command(user, { workspaceId: w, ...input });
-const group = async (name: string, w = wid) => ((await as(owner, w)({ action: "group.create", name })) as { id: string }).id;
+const as = (user: Identity, w = wid) => <Input extends { action: string }>(input: Input) => command(user, { workspaceId: w, ...input });
+const group = async (name: string, w = wid) => createdResult(await as(owner, w)({ action: "group.create", name })).id;
 const design = await group("Design"),
   support = await group("Support"),
   foreign = await group("Fremd", otherWid);
-const create = (input: Record<string, unknown> = {}, user = owner) => as(user)({ action: "inviteLink.create", role: "editor", expires: "7d", ...input }) as Promise<{ id: string; url: string; groupIds: string[] }>;
+const inviteLink = z.object({ id: z.string(), url: z.string(), groupIds: z.array(z.string()) });
+function assertInviteLink(value: Awaited<ReturnType<typeof command>>): asserts value is z.infer<typeof inviteLink> {
+  inviteLink.parse(value);
+}
+const create = (input: { role?: string; expires?: string; maxUses?: number; groupIds?: string[] | string } = {}, user = owner) =>
+  as(user)({ action: "inviteLink.create", role: "editor", expires: "7d", ...input });
 const tokenOf = (url: string) => new URL(url).searchParams.get("join")!;
 const groupsOf = async (uid: string) => (await all<{ group_id: string }>("SELECT group_id FROM group_members WHERE user_id=? ORDER BY group_id", uid)).map((g) => g.group_id);
 const sorted = (...ids: string[]) => [...ids].sort();
@@ -51,11 +58,13 @@ test("schema 162: group_ids on invite_links and invites, also in the PostgreSQL 
 
 test("a link with groups: stored, answered and listed by name", async () => {
   const link = await create({ groupIds: [support, design, design] });
+  assertInviteLink(link);
   assert.deepEqual(link.groupIds, [support, design], "duplicates once, in the chosen order");
   const listed = (await links.listInviteLinks(wid)).find((l) => l.id === link.id)!;
   assert.deepEqual(listed.groups, [{ id: support, name: "Support" }, { id: design, name: "Design" }]);
   // Without groups: none, stored as NULL.
   const plain = await create({ groupIds: [] });
+  assertInviteLink(plain);
   assert.deepEqual(plain.groupIds, []);
   assert.equal((await one<{ group_ids: string | null }>("SELECT group_ids FROM invite_links WHERE id=?", plain.id))?.group_ids, null);
   assert.deepEqual((await links.listInviteLinks(wid)).find((l) => l.id === plain.id)!.groups, []);
@@ -78,6 +87,7 @@ test("choosing groups: owners only, groups of this workspace only, no directory 
 test("joining through the link adds the groups with the role; a deleted group is skipped", async () => {
   const temp = await group("Vorübergehend");
   const link = await create({ role: "viewer", groupIds: [design, temp] });
+  assertInviteLink(link);
   const bo = await account("Bo");
   assert.deepEqual(await links.acceptInviteLink(bo, tokenOf(link.url)), { status: "joined", workspaceId: wid });
   assert.equal((await one<{ role: string }>("SELECT role FROM members WHERE workspace_id=? AND user_id=?", wid, bo.id))?.role, "viewer");
@@ -99,6 +109,7 @@ test("joining through the link adds the groups with the role; a deleted group is
 
 test("a member already gets the groups without a use; revoked or expired links give none", async () => {
   const link = await create({ groupIds: [support], maxUses: 1 });
+  assertInviteLink(link);
   assert.deepEqual(await links.acceptInviteLink(editor, tokenOf(link.url)), { status: "member", workspaceId: wid });
   assert.deepEqual(await groupsOf(editor.id), [support]);
   assert.equal((await one<{ role: string }>("SELECT role FROM members WHERE workspace_id=? AND user_id=?", wid, editor.id))?.role, "editor", "the role stays");
@@ -113,18 +124,21 @@ test("a member already gets the groups without a use; revoked or expired links g
   const fay = await account("Fay");
   await run("INSERT INTO members VALUES(?,?,?)", wid, fay.id, "viewer");
   const short = await create({ expires: "24h", groupIds: [design] });
+  assertInviteLink(short);
   assert.equal((await links.acceptInviteLink(fay, tokenOf(short.url), "", Date.now() + 25 * 3_600_000)).status, "member");
   const revoked = await create({ groupIds: [design] });
+  assertInviteLink(revoked);
   await as(owner)({ action: "inviteLink.revoke", linkId: revoked.id });
   assert.equal((await links.acceptInviteLink(fay, tokenOf(revoked.url))).status, "member");
   assert.deepEqual(await groupsOf(fay.id), []);
 });
 
 test("an owner never joins a group with private content they cannot see (#473)", async () => {
-  const secret = ((await as(editor)({ action: "space.create", name: "Geheim", private: true })) as { id: string }).id;
+  const secret = createdResult(await as(editor)({ action: "space.create", name: "Geheim", private: true })).id;
   const inner = await group("Innen");
   await run("INSERT INTO grants(resource_id,user_id,group_id,role,resource_kind,workspace_id) VALUES(?,?,?,?,?,?)", secret, "", inner, "viewer", "space", wid);
   const link = await create({ groupIds: [inner, design] });
+  assertInviteLink(link);
   assert.equal((await links.acceptInviteLink(owner, tokenOf(link.url))).status, "member");
   assert.deepEqual(await groupsOf(owner.id), [design]);
   // Someone else joining gets both – the owner chose so, as with group.member.
@@ -142,7 +156,7 @@ test("e-mail invitation: the groups come with taking it; inviting again replaces
   assert.equal(stored.role, "viewer");
   // She opens the invitation's link with a new account.
   const hana = await account("Hana", false);
-  await acceptInviteToken(hana as never, stored.token);
+  await acceptInviteToken(hana, stored.token);
   assert.equal((await one<{ role: string }>("SELECT role FROM members WHERE workspace_id=? AND user_id=?", wid, hana.id))?.role, "viewer");
   assert.deepEqual(await groupsOf(hana.id), sorted(support, design));
   const audited = await all<{ detail: string }>("SELECT detail FROM audit WHERE action='group.member' AND actor_id=?", hana.id);
@@ -162,6 +176,6 @@ test("e-mail invitation: the groups come with taking it; inviting again replaces
   await as(owner)({ action: "group.delete", groupId: gone });
   const token = (await one<{ token: string }>("SELECT token FROM invites WHERE email='jo@example.test'"))!.token;
   const jo = await account("Jo", false);
-  await acceptInviteToken(jo as never, token);
+  await acceptInviteToken(jo, token);
   assert.deepEqual(await groupsOf(jo.id), [support]);
 });

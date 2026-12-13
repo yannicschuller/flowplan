@@ -48,10 +48,27 @@ export function swimlane(
 ) {
   return databaseGroups(viewRows, subfield, related).find((g) => g.key === key);
 }
+const moveInput = z
+  .object({
+    viewId: z.string().min(1),
+    version: z.number().int().positive(),
+    rowId: z.string().uuid(),
+    rowVersion: z.number().int().positive(),
+    targetId: z.string().uuid().optional(),
+    placement: z.enum(["before", "after", "start", "end"]),
+    clearSorts: z.boolean().optional(),
+    group: z
+      .object({ from: z.string().max(2000), to: z.string().max(2000) })
+      .optional(),
+    subgroup: z
+      .object({ from: z.string().max(2000), to: z.string().max(2000) })
+      .optional(),
+  });
+
 export async function moveRow(
   user: Identity,
   pageId: string,
-  input: unknown,
+  input: Parameters<typeof moveInput.parse>[0],
   context?: {
     fields: Field[];
     views: View[];
@@ -59,23 +76,7 @@ export async function moveRow(
     save: (views: View[]) => void | Promise<void>;
   },
 ) {
-  const b = z
-    .object({
-      viewId: z.string().min(1),
-      version: z.number().int().positive(),
-      rowId: z.string().uuid(),
-      rowVersion: z.number().int().positive(),
-      targetId: z.string().uuid().optional(),
-      placement: z.enum(["before", "after", "start", "end"]),
-      clearSorts: z.boolean().optional(),
-      group: z
-        .object({ from: z.string().max(2000), to: z.string().max(2000) })
-        .optional(),
-      subgroup: z
-        .object({ from: z.string().max(2000), to: z.string().max(2000) })
-        .optional(),
-    })
-    .parse(input);
+  const b = moveInput.parse(input);
   const page = await requirePage(user, pageId, true);
   if (page.locked) throw new HttpError(409, "Diese Seite ist gesperrt.");
   const d = context || await schema(pageId),
@@ -204,7 +205,7 @@ export async function moveRow(
       source = from.key;
       column = to.key;
     }
-    const patch: Record<string, unknown> = {};
+    const patch: Row["cells"] = {};
     if (from.key !== to.key)
       patch[field!.id] = groupCellValue(
         field!,

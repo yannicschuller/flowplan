@@ -21,7 +21,7 @@ test("a failed new-device notification is logged by the recorder without an unha
   await run("DELETE FROM users WHERE id=?", actorId);
   const log = t.mock.method(console, "error", () => {});
   const unhandled: unknown[] = [];
-  const onRejection = (reason: unknown) => unhandled.push(reason);
+  const onRejection: NodeJS.UnhandledRejectionListener = (reason) => unhandled.push(reason);
   process.on("unhandledRejection", onRejection);
   t.after(() => { process.off("unhandledRejection", onRejection); });
   securityEvent("login.success", { actorId, headers: new Headers({ "user-agent": "Mozilla/5.0 (iPhone) Safari/604.1" }) });

@@ -4,6 +4,7 @@
 // in, and the CSV export of the view has every record.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { z } from "zod";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -11,6 +12,7 @@ import type { Field, Identity } from "../modules/shared/types";
 import { countNewOptions, importBatches, importInBatches, mapInSlices, IMPORT_BATCH_ROWS, IMPORT_NEW_OPTIONS_LIMIT } from "../modules/databases/import-batches";
 import { csvImporter, databaseCsv, parseCsvFile } from "../modules/databases/database-csv";
 import { sqliteOnly } from "./helpers/backend";
+import { createdResult } from "./helpers/created-result";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-import-batches-"));
 const { run, id } = await import("../modules/platform/db");
@@ -19,12 +21,17 @@ const { command, bootstrap, database, rows } = await import("../modules/api/api"
 
 const uid = id();
 await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, "Batches", "batches@example.test");
-const owner = { id: uid, name: "Batches", email: "batches@example.test", groups: [], isAdmin: false, disabled: 0, created_at: "" } as Identity;
+const owner: Identity = { id: uid, name: "Batches", email: "batches@example.test", groups: [], isAdmin: false, disabled: 0, created_at: "" };
 const wid = await createWorkspace(owner.id, "Batches");
 const space = (await bootstrap(owner, wid)).spaces[0].id;
 
+const importReply = z.looseObject({
+  imported: z.number(),
+  newOptions: z.array(z.looseObject({ id: z.string(), name: z.string(), options: z.array(z.string()) })),
+});
+
 async function orders(fields: Field[]) {
-  const pageId = ((await command(owner, { action: "page.create", workspaceId: wid, spaceId: space, title: "Bestellungen", kind: "database" })) as { id: string }).id;
+  const pageId = createdResult(await command(owner, { action: "page.create", workspaceId: wid, spaceId: space, title: "Bestellungen", kind: "database" })).id;
   const d = await database(pageId);
   await command(owner, { action: "database.update", pageId, version: d.version, views: d.views, fields });
   return pageId;
@@ -103,7 +110,7 @@ test("a large file in batches: new properties once, options once, records in the
     onProgress: (p) => seen.push(p.done),
     send: async (batch) => {
       sent.push({ rows: batch.rows.length, newFields: batch.newFields?.length ?? 0 });
-      return (await command(owner, { action: "rows.import", pageId, ...batch })) as { imported: number };
+      return importReply.parse(await command(owner, { action: "rows.import", pageId, ...batch }));
     },
   });
   assert.deepEqual(sent, [
@@ -152,7 +159,7 @@ test("a batch that fails stops the import: what came in stays, the range is name
     rows: 5,
     send: async (batch) => {
       calls++;
-      return (await command(owner, { action: "rows.import", pageId, ...batch })) as { imported: number };
+      return importReply.parse(await command(owner, { action: "rows.import", pageId, ...batch }));
     },
   });
   assert.equal(calls, 2);
@@ -215,12 +222,15 @@ test("computed cells: stored values as they are, computed ones worked out", asyn
     { id: "f", name: "Doppelt", type: "formula", formula: 'prop("Betrag") * 2' },
     { id: "__proto__", name: "Seltsam", type: "text" },
   ];
-  const row = { id: "r", page_id: "p", cells: { title: "A-1", n: 21, bad: 1 }, position: 0 } as unknown as Parameters<typeof computedCells>[0];
+  const row = {
+    id: "r", page_id: "p", cells: { title: "A-1", n: 21, bad: 1 }, position: 0,
+    created_at: "", updated_at: "", created_by: "", updated_by: "", version: 1,
+  };
   const cells = computedCells(row, fields);
   assert.equal(cells.title, "A-1");
   assert.equal(cells.f, 42);
   assert.ok(Object.hasOwn(cells, "gone") && cells.gone === undefined);
   assert.ok(Object.hasOwn(cells, "__proto__") && Object.getPrototypeOf(cells) === Object.prototype);
   assert.equal(cells.bad, 1, "cells without a property stay");
-  assert.equal(computedCells({ ...row, cells: { n: Infinity } } as typeof row, fields).n, "#ERROR");
+  assert.equal(computedCells({ ...row, cells: { n: Infinity } }, fields).n, "#ERROR");
 });

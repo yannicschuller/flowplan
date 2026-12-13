@@ -7,7 +7,8 @@
 // (`profile.workspaceOrder`, modules/workspaces/user-workspace-order.ts). Holding
 // Ctrl/⌘ + Shift shows each entry's number for Ctrl/⌘ + Shift + 1 … 9
 // (modules/app-shell/ui/held-keys.tsx).
-import { useEffect, useRef, useState } from "react";
+import { useSubscription } from "@/modules/ui/ui/effects";
+import { useRef, useState } from "react";
 import * as Dropdown from "@/modules/ui/ui/dropdown-menu";
 import { ArrowsDownUp, Check, DotsSixVertical } from "@phosphor-icons/react";
 import { activeKeymap, formatCombo } from "@/modules/ui/keymap";
@@ -74,7 +75,7 @@ export function WorkspaceMenuList({
     dragRef.current = next;
     setDrag(next);
   };
-  useEffect(() => () => document.documentElement.classList.remove("workspace-dragging"), []);
+  useSubscription(() => () => document.documentElement.classList.remove("workspace-dragging"), []);
 
   const move = (id: string, next: string[], focus: boolean) => {
     if (next.every((x, i) => x === ids[i])) return;
@@ -178,7 +179,7 @@ export function WorkspaceMenuList({
           >
             {arrange && (
               <span
-                className="workspace-menu-handle [display:grid] flex-[none] place-items-center w-fixed-28 h-fixed-28 m-[calc(-1_*_theme(--spacing-fixed-6))_0_calc(-1_*_theme(--spacing-fixed-6))_calc(-1_*_theme(--spacing-fixed-6))] text-muted-foreground cursor-grab touch-none"
+                className="workspace-menu-handle display-grid flex-none place-items-center size-fixed-28 m-[calc(-1*theme(--spacing-fixed-6))_0_calc(-1*theme(--spacing-fixed-6))_calc(-1*theme(--spacing-fixed-6))] text-muted-foreground cursor-grab touch-none"
                 aria-hidden="true"
                 data-no-edge-swipe=""
                 onPointerDown={(e) => {

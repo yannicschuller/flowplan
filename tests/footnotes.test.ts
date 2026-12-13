@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { z } from "zod";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -7,6 +8,7 @@ import { Window } from "happy-dom";
 import { generateJSON } from "@tiptap/html/server";
 import { EditorState } from "@tiptap/pm/state";
 import type { Identity } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-footnotes-"));
 const { id, run } = await import("../modules/platform/db");
 const { createWorkspace } = await import("../modules/workspaces/seed");
@@ -115,9 +117,10 @@ test("Markdown footnotes from other tools: labels, continuation lines, Obsidian 
 
 test("read-only pages number the markers and list the notes at the end", () => {
   const window = new Window();
-  const root = window.document.createElement("div");
+  const element = z.custom<HTMLElement>((node) => node instanceof window.HTMLElement);
+  const root = element.parse(window.document.createElement("div"));
   root.innerHTML = canonical(page);
-  renderFootnotes(root as unknown as HTMLElement);
+  renderFootnotes(root);
   const markers = [...root.querySelectorAll("sup[data-footnote]")];
   assert.deepEqual(markers.map((m) => m.getAttribute("data-footnote-number")), ["1", "2", "3", "4"]);
   const items = [...root.querySelectorAll("section.footnotes li")];
@@ -126,12 +129,12 @@ test("read-only pages number the markers and list the notes at the end", () => {
   assert.equal(items[0].querySelector("em")?.textContent, "wörtlich");
   assert.equal(items[0].querySelector("a")?.getAttribute("href"), "https://example.test/a_b");
   // A second run does not add a second list.
-  renderFootnotes(root as unknown as HTMLElement);
+  renderFootnotes(root);
   assert.equal(root.querySelectorAll("section.footnotes").length, 1);
   // As a file of its own: numbers as text, jumps as anchors.
-  const file = window.document.createElement("div");
+  const file = element.parse(window.document.createElement("div"));
   file.innerHTML = canonical(page);
-  renderFootnotes(file as unknown as HTMLElement, { links: true });
+  renderFootnotes(file, { links: true });
   assert.equal(file.querySelector("sup a")?.getAttribute("href"), "#fn-1");
   assert.equal(file.querySelector("#fn-2 a[href='#fnref-2']")?.textContent, "↩");
 });
@@ -148,7 +151,7 @@ test("search finds the text of footnotes", async () => {
   const owner = await user("owner");
   const wid = await createWorkspace(owner.id, "Notes");
   const boot = await bootstrap(owner, wid);
-  const pageId = ((await command(owner, { action: "page.create", workspaceId: wid, spaceId: boot.spaces[0].id, kind: "document", title: "Quellen" })) as { id: string }).id;
+  const pageId = createdResult(await command(owner, { action: "page.create", workspaceId: wid, spaceId: boot.spaces[0].id, kind: "document", title: "Quellen" })).id;
   const html = '<p>Behauptung<sup data-footnote="Belegt durch Zitronenfalter-Studie"></sup></p>';
   await run("UPDATE documents SET html=?,state=? WHERE page_id=?", html, htmlState(html), pageId);
   const hits = await searchWorkspace(owner, wid, "Zitronenfalter");

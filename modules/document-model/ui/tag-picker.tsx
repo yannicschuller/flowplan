@@ -120,7 +120,7 @@ export function TagPicker({
   };
   // Focus leaving the picker (not into its list or colours) closes it.
   const leave = (e: FocusEvent<HTMLElement>) => {
-    if (!e.currentTarget.closest(".tag-picker")?.contains(e.relatedTarget as Node)) setTimeout(onClose, 120);
+    if (!e.currentTarget.closest(".tag-picker")?.contains(e.relatedTarget)) setTimeout(onClose, 120);
   };
   const list = (
     <ul className="tag-picker-list" role="listbox" id={listId} aria-label={t("Tags", "Tags")}>
@@ -193,7 +193,7 @@ export function TagPicker({
           <div className="tag-picker-pop">
             {list}
             <div className="tag-picker-colors" role="radiogroup" aria-label={t("Farbe des neuen Tags", "Colour of the new tag")}>
-              {([null, ...PAGE_TAG_COLORS] as (PageTagColor | null)[]).map((c) => (
+              {[null, ...PAGE_TAG_COLORS].map((c) => (
                 <button
                   key={c ?? "auto"}
                   type="button"

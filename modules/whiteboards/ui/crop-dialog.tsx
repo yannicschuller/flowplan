@@ -3,7 +3,7 @@
 // keeps the part shown ("crop", fractions of the whole picture) and can
 // always go back to the whole picture. Drag the frame to move it, its
 // corners to resize; arrow keys move it, with Shift they resize it.
-import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
+import { useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { Modal } from "@/modules/ui/ui/ui";
 
@@ -33,9 +33,11 @@ export function CropDialog({
   const [box, setBox] = useState<Crop>(crop || { x: 0.1, y: 0.1, w: 0.8, h: 0.8 });
   const stage = useRef<HTMLDivElement>(null);
   const drag = useRef<{ handle: string; start: { x: number; y: number }; origin: Crop } | null>(null);
-  useEffect(() => {
+  const [previous, setPrevious] = useState({ open, crop });
+  if (previous.open !== open || previous.crop !== crop) {
+    setPrevious({ open, crop });
     if (open) setBox(crop || { x: 0.1, y: 0.1, w: 0.8, h: 0.8 });
-  }, [open, crop]);
+  }
   const point = (e: ReactPointerEvent) => {
     const rect = stage.current!.getBoundingClientRect();
     return { x: (e.clientX - rect.left) / rect.width, y: (e.clientY - rect.top) / rect.height };
@@ -82,6 +84,7 @@ export function CropDialog({
         <div
           className="wb-crop-box"
           role="slider"
+          aria-valuenow={Math.round(box.w * 100)}
           tabIndex={0}
           aria-label={t("Ausschnitt – Pfeiltasten verschieben, mit Umschalt ändern sie die Größe", "Crop area – arrow keys move it, with Shift they resize it")}
           aria-valuetext={`${Math.round(box.w * 100)} × ${Math.round(box.h * 100)} %`}

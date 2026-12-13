@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { createdResult } from "../helpers/created-result";
 
 // Quick capture save failures (#751): a refused capture must surface through
 // the workspace error path, while keeping the capture sheet open with the
@@ -9,20 +10,20 @@ test.setTimeout(120_000);
 
 async function setup(page: Page) {
   await page.request.post("/api/auth/demo", { headers: { origin } });
-  const command = async (data: Record<string, unknown>) => {
+  const command = async <Input extends { action: string }>(data: Input) => {
     const response = await page.request.post("/api/command", { headers: { origin }, data });
     expect(response.ok(), await response.text()).toBe(true);
     return response.json();
   };
   const boot = await (await page.request.get("/api/bootstrap")).json();
   const tag = Date.now();
-  const inbox = (await command({
+  const inbox = createdResult(await command({
     action: "page.create",
     workspaceId: boot.workspace.id,
     spaceId: boot.spaces[0].id,
     title: `Eingang ${tag}`,
     kind: "database",
-  })).id as string;
+  })).id;
   await command({ action: "capture.target", workspaceId: boot.workspace.id, pageId: inbox });
   return { tag };
 }

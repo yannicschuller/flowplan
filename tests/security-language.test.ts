@@ -5,6 +5,7 @@
 // event kind, in English and in French, and must carry no German.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { z } from "zod";
 import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -20,7 +21,8 @@ const { englishMessage, localizedMessage } = await import("../modules/i18n/i18n-
 const { translate } = await import("../modules/i18n/i18n");
 const { registerCatalog } = await import("../modules/i18n/i18n-catalogs");
 const { notificationLine } = await import("../modules/notifications/notification-display");
-type Rule = keyof typeof securityRules;
+const rules = Object.keys(securityRules);
+if (!rules.every((rule): rule is keyof typeof securityRules => Object.hasOwn(securityRules, rule))) throw new Error("Invalid security rule");
 type Note = Parameters<typeof notificationLine>[0];
 
 registerCatalog("fr", JSON.parse(readFileSync(new URL("../locales/fr.json", import.meta.url), "utf8")));
@@ -74,7 +76,7 @@ test("names of every event kind and rule, and every playbook, in English and Fre
     noGerman(en(k.de, k.en), kind);
     noGerman(fr(k.de, k.en), `fr ${kind}`);
   }
-  for (const rule of Object.keys(securityRules) as Rule[]) {
+  for (const rule of rules) {
     const r = securityRules[rule];
     noGerman(en(r.de, r.en), rule);
     noGerman(fr(r.de, r.en), `fr ${rule}`);
@@ -90,7 +92,7 @@ test("names of every event kind and rule, and every playbook, in English and Fre
 test("an incident of every rule: its page, its notice and its inbox line in English and French", async () => {
   const probing = await probingRecorded("192.0.2.78");
   const at = Date.now();
-  for (const rule of Object.keys(securityRules) as Rule[]) {
+  for (const rule of rules) {
     const detail = rule === "probing" ? probing : rule === "injection_attempts" ? "5: page import" : "ida@example.test: 10";
     const incident = await openIncident(rule, `language:${rule}`, { at, actorId: null, network: "203.0.113.0/24", addressKey: "" }, detail);
     const page = await securityIncident(incident);
@@ -107,7 +109,10 @@ test("an incident of every rule: its page, its notice and its inbox line in Engl
     const french = localizedMessage(body, "fr");
     noGerman(french, `${rule} notice fr`);
     assert.match(french, /^Incident de sécurité|^Incident de sécurité critique|^Critical security incident/, french);
-    const note = { id: rule, body, kind: "incident", subtype: "incident", severity: r.severity, params: JSON.stringify({ rule, detail }) } as unknown as Note;
+    const note: Note = {
+      id: rule, body, kind: "incident", subtype: "incident", severity: r.severity, params: JSON.stringify({ rule, detail }),
+      row_id: null, thread_id: null, page_id: null, read_at: null, created_at: "",
+    };
     for (const t of [en, fr]) {
       const line = notificationLine(note, t);
       noGerman(`${line.title} ${line.detail ?? ""}`, `${rule} inbox`);
@@ -156,28 +161,39 @@ test("every t(German, English) of the section has English in its English half", 
   for (const file of files) {
     const source = readFileSync(new URL(`../${file}`, import.meta.url), "utf8");
     const ast = parse(source, { sourceType: "module", plugins: ["typescript", ...(file.endsWith(".tsx") ? (["jsx"] as const) : [])] });
-    const text = (node: { type: string; value?: string; quasis?: { value: { cooked: string } }[] } | undefined) =>
+    interface SyntaxNode {
+      type?: string;
+      callee?: { type: string; name?: string };
+      arguments?: SyntaxNode[];
+      elements?: (SyntaxNode | null)[];
+      value?: string;
+      quasis?: { value: { cooked: string | null } }[];
+    }
+    const text = (node: SyntaxNode | null | undefined) =>
       node?.type === "StringLiteral" ? node.value! : node?.type === "TemplateLiteral" ? node.quasis!.map((q) => q.value.cooked).join("{}") : null;
-    const walk = (node: unknown): void => {
-      if (!node || typeof node !== "object") return;
-      const n = node as { type?: string; callee?: { type: string; name?: string }; arguments?: unknown[]; properties?: { type: string; key?: { name?: string }; value?: unknown }[] };
+    const walk = (n: SyntaxNode): void => {
       if (n.type === "CallExpression" && n.callee?.type === "Identifier" && ["t", "ct", "tr"].includes(n.callee.name!) && n.arguments?.length === 2) {
-        const english = text(n.arguments[1] as never);
+        const english = text(n.arguments[1]);
         if (english !== null) {
           pairs++;
           noGerman(english, file);
         }
       }
       // [German, English] pairs of ruleReason.
-      if (n.type === "ArrayExpression") {
-        const elements = (n as unknown as { elements: unknown[] }).elements;
-        const de = text(elements[0] as never), english = text(elements[1] as never);
+      if (n.type === "ArrayExpression" && n.elements) {
+        const elements = n.elements;
+        const de = text(elements[0]), english = text(elements[1]);
         if (elements.length === 2 && de && english && /[äöüß]/.test(de)) {
           pairs++;
           noGerman(english, file);
         }
       }
-      for (const [key, value] of Object.entries(n)) if (key !== "loc") Array.isArray(value) ? value.forEach(walk) : walk(value);
+      for (const [key, value] of Object.entries(n)) {
+        if (key === "loc") continue;
+        for (const child of Array.isArray(value) ? value : [value]) {
+          if (z.util.isObject(child)) walk(child);
+        }
+      }
     };
     walk(ast.program);
   }

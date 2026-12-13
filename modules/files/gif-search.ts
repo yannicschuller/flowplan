@@ -41,10 +41,12 @@ const each = <T,>(schema: z.ZodType<T>, list: unknown[]) =>
   });
 
 // Results in the shape of the image search (modules/files/image-search.ts).
-export function parseGifResults(provider: GifProvider, body: unknown): ImageResult[] {
-  const list = z.object({ [provider === "giphy" ? "data" : "results"]: z.array(z.unknown()) }).safeParse(body);
+export function parseGifResults(provider: GifProvider, body: z.JSONType): ImageResult[] {
+  const list = provider === "giphy"
+    ? z.object({ data: z.array(z.unknown()) }).safeParse(body)
+    : z.object({ results: z.array(z.unknown()) }).safeParse(body);
   if (!list.success) throw new HttpError(502, "Die GIF-Suche hat nicht geantwortet.", { service: "gif-search", host: provider === "giphy" ? "api.giphy.com" : "tenor.googleapis.com" });
-  const entries = Object.values(list.data)[0] as unknown[];
+  const entries = "data" in list.data ? list.data.data : list.data.results;
   if (provider === "giphy") {
     return each(giphyItem, entries).flatMap((gif) => {
       const full = gif.images.downsized || gif.images.fixed_width;
@@ -92,7 +94,7 @@ export async function searchGifs(query: string): Promise<ImageResult[]> {
   if (!provider) throw new HttpError(404, "Die GIF-Suche ist auf diesem Server nicht eingerichtet.");
   const q = z.string().trim().min(2).max(100).parse(query);
   const response = await safeFetch(gifSearchUrl(provider, q), { maxBytes: 3_000_000, timeout: 8000, accept: "application/json" });
-  let body: unknown;
+  let body: z.JSONType;
   try {
     body = JSON.parse(response.data.toString("utf8"));
   } catch {

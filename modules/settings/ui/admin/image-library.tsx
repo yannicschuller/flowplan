@@ -6,16 +6,16 @@
 import { useState, type FormEvent } from "react";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { SettingGroup, SettingRow } from "@/modules/settings-kit/ui/settings-ui";
-import { SaveState, StatusBadge, useSaveState } from "@/modules/ui/ui/form-primitives";
+import { SaveState, StatusBadge } from "@/modules/ui/ui/form-primitives";
 import { useAdmin, type AdminData } from "../admin-context";
-import { FixLink, InstanceSwitch, useDocs } from "./parts";
+import { useAdminSave, FixLink, InstanceSwitch, useDocs } from "./parts";
 
 export function ImageLibrarySettings({ view }: { view: NonNullable<AdminData["imageLibrary"]> }) {
   const t = useT();
   const docs = useDocs();
   const { mutate, load } = useAdmin();
   const [key, setKey] = useState("");
-  const [status, run] = useSaveState();
+  const [status, run] = useAdminSave(key.trim());
   const send = (apiKey: string | null) =>
     run(async () => {
       await mutate({ action: "admin.imageLibrary", apiKey });
@@ -24,7 +24,7 @@ export function ImageLibrarySettings({ view }: { view: NonNullable<AdminData["im
     });
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    if (key.trim()) void send(key.trim());
+    if (key.trim() && status.state !== "saving") return send(key.trim());
   };
   return (
     <SettingGroup
@@ -59,10 +59,10 @@ export function ImageLibrarySettings({ view }: { view: NonNullable<AdminData["im
           {view.unreadable ? t("Nicht lesbar", "Not readable") : view.source ? t("Eingerichtet", "Set up") : t("Kein Schlüssel", "No key")}
         </StatusBadge>
       </SettingRow>
-      <form method="post" action="/api/auth/no-script" className="messenger-form [display:grid] gap-fixed-12 p-[theme(--spacing-fixed-14)_theme(--spacing-fixed-22)_theme(--spacing-fixed-18)] [border-top:theme(--spacing-fixed-1)_solid_var(--border)]" onSubmit={submit} aria-label={t("Pexels-API-Schlüssel", "Pexels API key")}>
+      <form method="post" action="/api/auth/no-script" className="messenger-form display-grid gap-fixed-12 p-[theme(--spacing-fixed-14)_theme(--spacing-fixed-22)_theme(--spacing-fixed-18)] [border-top:theme(--spacing-fixed-1)_solid_var(--border)]" onSubmit={submit} aria-label={t("Pexels-API-Schlüssel", "Pexels API key")}>
         <label>
           {view.source === "stored" ? t("Neuer Schlüssel", "New key") : t("Schlüssel", "Key")}
-          <input type="password" autoComplete="off" spellCheck={false} maxLength={200} value={key} onChange={(e) => setKey(e.target.value)} />
+          <input type="password" readOnly={status.state === "saving"} autoComplete="off" spellCheck={false} maxLength={200} value={key} onChange={(e) => setKey(e.target.value)} />
         </label>
         <div className="messenger-actions flex flex-wrap gap-fixed-8">
           <SaveState status={status} />
@@ -70,7 +70,7 @@ export function ImageLibrarySettings({ view }: { view: NonNullable<AdminData["im
             {t("Speichern", "Save")}
           </button>
           {view.source === "stored" && (
-            <button type="button" className="button" disabled={status.state === "saving"} onClick={() => void send(null)}>
+            <button type="button" className="button" disabled={status.state === "saving"} onClick={() => send(null)}>
               {t("Schlüssel entfernen", "Remove key")}
             </button>
           )}

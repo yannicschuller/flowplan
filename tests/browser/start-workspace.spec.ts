@@ -33,7 +33,7 @@ test("independent SSR sessions, old fragments and new workspace links", async ({
       await contexts[index].addCookies([{ name: "flowplan_session", value: token, url: origin, httpOnly: true, sameSite: "Lax" }])
       await api.get("/")
       const boot = await (await api.get("/api/bootstrap")).json()
-      const command = (data: Record<string, unknown>) => api.post("/api/command", { headers, data })
+      const command = <Input extends { action: string }>(data: Input) => api.post("/api/command", { headers, data })
       await command({ action: "profile.onboarded" })
       const doc = await command({
         action: "page.create",

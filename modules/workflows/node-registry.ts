@@ -14,7 +14,7 @@
 // module more than once (as in modules/platform/data-steps-registry.ts).
 import type { NodeImpl } from "./nodes/types";
 
-const holder = globalThis as unknown as { flowplanNodeImpls?: { impls: Record<string, NodeImpl>; external: Set<string> } };
+const holder: typeof globalThis & { flowplanNodeImpls?: { impls: Record<string, NodeImpl>; external: Set<string> } } = globalThis;
 
 // Registering adds to what is registered: the node types of features above
 // workflows (modules/import-export/nodes/journal.ts, the journal steps) register

@@ -18,6 +18,7 @@
 // background and the page follows its progress (sftpBackupStatus().run); a
 // scheduled run while one is going on is skipped. The space on the target
 // is read on "Test connection", after each run and on request.
+import { errorMessage } from "@/modules/platform/error-message";
 import { createReadStream, existsSync, readdirSync, rmSync, statSync } from "node:fs";
 import { resolve } from "node:path";
 import { pipeline } from "node:stream/promises";
@@ -101,18 +102,19 @@ type Report = (patch: Partial<SftpProgress>, now?: boolean) => void;
 const BUSY = "Eine Sicherung läuft schon.";
 
 // The two key-value tables (same columns).
+type SeenHost = { host: string; port: number; fingerprint: string; at: number };
 const KEY_VALUE = { instance_settings: instanceSettingsTable, instance_state: instanceStateTable } as const;
 async function readJson<T>(table: "instance_settings" | "instance_state", key: string): Promise<T | null> {
-  const t = KEY_VALUE[table] as typeof instanceSettingsTable;
+  const t = KEY_VALUE[table];
   const [row] = await orm.select({ value: t.value }).from(t).where(eq(t.key, key)).limit(1);
   try {
-    return row ? (JSON.parse(row.value) as T) : null;
+    return row ? JSON.parse(row.value) : null;
   } catch {
     return null;
   }
 }
-async function writeJson(table: "instance_settings" | "instance_state", key: string, value: unknown) {
-  const t = KEY_VALUE[table] as typeof instanceSettingsTable;
+async function writeJson(table: "instance_settings" | "instance_state", key: string, value: Stored | SeenHost | SftpRun | SftpSpace) {
+  const t = KEY_VALUE[table];
   await orm
     .insert(t)
     .values({ key, value: JSON.stringify(value) })
@@ -192,7 +194,7 @@ const settingsSchema = z.object({
 // The options without the secrets: what the instance settings file carries
 // (modules/admin-console/settings-file.ts) – the secrets only as whether one is set.
 export const sftpOptionsSchema = settingsSchema.omit({ password: true, privateKey: true, passphrase: true });
-export async function saveSftpBackup(actor: string, input: unknown) {
+export async function saveSftpBackup(actor: string, input: Parameters<typeof settingsSchema.safeParse>[0]) {
   const parsed = settingsSchema.safeParse(input);
   if (!parsed.success) throw new HttpError(400, "Bitte Server, Benutzer und Anmeldung des SFTP-Ziels angeben.");
   const b = parsed.data;
@@ -270,10 +272,12 @@ export async function testSftpBackup() {
 }
 
 // Confirms the host key the last test saw for this server.
-export async function trustSftpHostKey(actor: string, fingerprint: unknown) {
+const hostFingerprint = z.string();
+export async function trustSftpHostKey(actor: string, input: Parameters<typeof hostFingerprint.safeParse>[0]) {
   const s = await stored();
-  const seen = await readJson<{ host: string; port: number; fingerprint: string; at: number }>("instance_state", SEEN);
-  if (!s || typeof fingerprint !== "string" || !seen || seen.host !== s.host || seen.port !== s.port || seen.fingerprint !== fingerprint || Date.now() - seen.at > 3_600_000)
+  const seen = await readJson<SeenHost>("instance_state", SEEN);
+  const fingerprint = hostFingerprint.safeParse(input).data;
+  if (!s || fingerprint === undefined || !seen || seen.host !== s.host || seen.port !== s.port || seen.fingerprint !== fingerprint || Date.now() - seen.at > 3_600_000)
     throw new HttpError(409, "Bitte zuerst die Verbindung testen und dann den angezeigten Hostschlüssel bestätigen.");
   await writeJson("instance_settings", SETTING, { ...s, hostKey: fingerprint });
   await audit(actor, s.hostKey ? "backup.sftp.hostkey-changed" : "backup.sftp.hostkey-trusted", "", JSON.stringify({ host: s.host, port: s.port, fingerprint, previous: s.hostKey }));
@@ -303,7 +307,9 @@ async function mirrorUploads(session: SftpSession, folder: string, now: number, 
   for (const entry of await sftpList(session.sftp, remoteDir)) {
     if (UPLOAD.test(entry.filename)) theirs.add(entry.filename);
     // Left over from an interrupted run.
-    else if (/^[A-Za-z0-9_-]{1,100}\.part$/.test(entry.filename)) await sftpUnlink(session.sftp, remotePath(remoteDir, entry.filename)).catch(() => {});
+    else if (/^[A-Za-z0-9_-]{1,100}\.part$/.test(entry.filename)) {
+      await Promise.allSettled([sftpUnlink(session.sftp, remotePath(remoteDir, entry.filename))]);
+    }
   }
   // No .deleted folder yet: nothing was deleted so far.
   const trash = (await sftpList(session.sftp, trashDir).catch(() => []))
@@ -390,7 +396,7 @@ async function measure(session: SftpSession, folder: string): Promise<SftpSpace>
     const before = await readJson<SftpSpace>("instance_state", SPACE);
     result = { ...(before ?? { total: null, free: null, used: null, folder: 0 }), at: Date.now(), error: failureText(error) };
   }
-  await writeJson("instance_state", SPACE, result).catch(() => {});
+  await Promise.allSettled([writeJson("instance_state", SPACE, result)]);
   return result;
 }
 // "Refresh" next to the space: signs in with the confirmed key only.
@@ -406,7 +412,7 @@ export async function refreshSftpSpace() {
   }
 }
 
-const failureText = (error: unknown) => (error instanceof HttpError ? error.message : `SFTP: ${String((error as Error)?.message || error)}`).slice(0, 300);
+const failureText = (cause: unknown) => (cause instanceof HttpError ? cause.message || "SFTP: Unknown error" : `SFTP: ${errorMessage(cause) || "Unknown error"}`).slice(0, 300);
 
 // Sends a finished copy and records the outcome; never throws.
 async function transfer(copy: { copy: string; name: string; bytes: number }, now: number, report: Report): Promise<SftpRun> {
@@ -464,7 +470,7 @@ export async function sendToSftp(copy: { copy: string; name: string; bytes: numb
     lock = await acquireRun<SftpProgress>(RUN, progress("scheduled", "upload"), BUSY);
   } catch (error) {
     if (error instanceof RunBusyError) console.warn("SFTP backup skipped: another SFTP backup is still running.");
-    else console.error("SFTP backup not started", (error as Error)?.message);
+    else console.error("SFTP backup not started", errorMessage(error) || "Unknown error");
     return null;
   }
   let result: SftpRun | null = null;
@@ -472,7 +478,7 @@ export async function sendToSftp(copy: { copy: string; name: string; bytes: numb
     result = await transfer(copy, now, reporter(lock));
     return result;
   } finally {
-    await lock.finish(result ? result.error : "Abgebrochen.").catch(() => {});
+    await Promise.allSettled([lock.finish(result ? result.error : "Abgebrochen.")]);
   }
 }
 
@@ -494,7 +500,7 @@ export async function startSftpBackup(now = Date.now()): Promise<{ run: SftpRunS
       try {
         made = await databaseCopy(now, path);
       } catch (error) {
-        result = { at: now, name: "", bytes: 0, files: 0, removed: 0, error: String((error as Error)?.message || error).slice(0, 300) };
+        result = { at: now, name: "", bytes: 0, files: 0, removed: 0, error: (errorMessage(error) || "Unknown error").slice(0, 300) };
         await writeJson("instance_state", LAST, result);
         return result;
       }
@@ -503,18 +509,18 @@ export async function startSftpBackup(now = Date.now()): Promise<{ run: SftpRunS
     } catch (error) {
       // Whatever else went wrong (disk, database): recorded all the same.
       result = { at: now, name: "", bytes: 0, files: 0, removed: 0, error: failureText(error) };
-      await writeJson("instance_state", LAST, result).catch(() => {});
+      await Promise.allSettled([writeJson("instance_state", LAST, result)]);
       return result;
     } finally {
       try {
         if (path && existsSync(path)) rmSync(path);
       } catch {}
-      await lock.finish(result ? result.error : "Abgebrochen.").catch(() => {});
+      await Promise.allSettled([lock.finish(result ? result.error : "Abgebrochen.")]);
     }
   };
   const done = work();
   // The page may be gone by then: nothing of this may go unhandled.
-  done.catch((error) => console.error("SFTP backup failed", (error as Error)?.message));
+  done.catch((error) => console.error("SFTP backup failed", errorMessage(error) || "Unknown error"));
   return { run: { ...lock.state }, done };
 }
 // The same, waiting for the end (tests, scripts).

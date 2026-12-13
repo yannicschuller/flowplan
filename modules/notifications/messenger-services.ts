@@ -4,12 +4,12 @@
 export const messengerServices = ["telegram", "gotify", "ntfy", "matrix"] as const;
 export type MessengerService = (typeof messengerServices)[number];
 
-export const messengerNames: Record<MessengerService, string> = {
+export const messengerNames = {
   telegram: "Telegram",
   gotify: "Gotify",
   ntfy: "ntfy",
   matrix: "Matrix",
-};
+} satisfies Record<MessengerService, string>;
 
 // The public servers a service uses when nobody names another one. They
 // are never "custom" addresses, so a restriction of server addresses by
@@ -87,7 +87,7 @@ export function messengerErrorText(code: string | null | undefined, say: (de: st
   if (!code) return "";
   const [reason, status] = code.split(":");
   const http = status ? ` (HTTP ${status})` : "";
-  switch (reason as MessengerFailure) {
+  switch (reason) {
     case "auth":
       return say(`Zugangsdaten abgelehnt${http} – prüfe den Token.`, `Credentials refused${http} – check the token.`);
     case "notfound":

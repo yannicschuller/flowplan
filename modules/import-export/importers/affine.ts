@@ -41,10 +41,11 @@
 import { tagColorFrom } from "@/modules/document-model/page-properties";
 import { annotatedToInline, escapeInline } from "@/modules/shared/inline-markdown";
 import { randomUUID } from "node:crypto";
+import { z } from "zod";
 import { ct } from "@/modules/platform/content-locale";
 import { calloutIcon } from "@/modules/document-model/callout-types";
 import { codeBlockHtml, esc, fileRef, mimeOf, pageRef, withBlockId } from "./html";
-import { AText, propertyValue, type ABlock, type ADoc, type AFilter, type AWorkspace, type DeltaOp } from "./affine-read";
+import { AText, affineLookup, indexedProps, isAffineNumber, isAffineString, num, propertyValue, propsOf, str, withId, type AProps, type AValue, type ABlock, type ADoc, type AFilter, type AWorkspace, type DeltaOp } from "./affine-read";
 import { affineBoard, edgelessExtras, noteDisplay } from "./affine-board";
 import { importReport, warningList, MAX_IMPORT_DEPTH, MAX_IMPORT_ROWS, maxImportPages, type ImportDatabase, type ImportFile, type ImportPage, type ImportTemplate, type ImportTree, type ReportKind } from "./types";
 import type { FrontmatterValue } from "../frontmatter";
@@ -54,8 +55,8 @@ const ROOT = "affine:root";
 const docKey = (id: string) => `doc:${id}`;
 const boardKey = (id: string) => `board:${id}`;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
-const validDate = (value: unknown): string | undefined => {
-  if (typeof value !== "string" || !DATE.test(value)) return undefined;
+const validDate = (value: AValue): string | undefined => {
+  if (!isAffineString(value) || !DATE.test(value)) return undefined;
   const date = new Date(`${value}T00:00:00Z`);
   return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value ? value : undefined;
 };
@@ -66,12 +67,12 @@ const dayOf = (ms: number) => new Date(Math.round(ms + 12 * 3600e3)).toISOString
 
 // The document an AFFiNE app link ("https://…/workspace/<ws>/<doc>") names.
 const APP_LINK = /^https?:\/\/[^/]+\/workspace\/[^/?#]+\/([A-Za-z0-9_-]{3,100})(?:[/?#]|$)/i;
-export const affineAppDocId = (url: unknown) => (typeof url === "string" && url.length <= 4000 ? (APP_LINK.exec(url.trim())?.[1] ?? null) : null);
+export const affineAppDocId = (url: AValue) => (isAffineString(url) && url.length <= 4000 ? (APP_LINK.exec(url.trim())?.[1] ?? null) : null);
 
 // Only links a browser opens safely; AFFiNE app links to documents of the
 // import become links to their pages.
-export function safeHref(url: unknown, docLink?: (docId: string) => string | null): string | null {
-  if (typeof url !== "string" || url.length > 4000) return null;
+export function safeHref(url: AValue, docLink?: (docId: string) => string | null): string | null {
+  if (!isAffineString(url) || url.length > 4000) return null;
   const trimmed = url.trim();
   const app = affineAppDocId(trimmed);
   if (app && docLink) {
@@ -89,22 +90,22 @@ export function safeHref(url: unknown, docLink?: (docId: string) => string | nul
 // AFFiNE colour variables of texts ("var(--affine-text-highlight-
 // foreground-red)") and highlights ("var(--affine-text-highlight-red)") in
 // Flowplan's palettes (modules/document-model/text-marks.ts).
-const TEXT_COLORS: Record<string, string> = {
+const TEXT_COLORS = {
   grey: "#8b8a92", gray: "#8b8a92", brown: "#b5703c", orange: "#ec6c0e", yellow: "#d9a400", green: "#2f9e44",
   teal: "#2f9e44", blue: "#1c7ed6", purple: "#8f4ad9", magenta: "#d6336c", pink: "#d6336c", red: "#e03131",
 };
-const HIGHLIGHTS: Record<string, string> = {
+const HIGHLIGHTS = {
   grey: "#e2e1dd", gray: "#e2e1dd", brown: "#efd9c7", orange: "#ffd8a8", yellow: "#ffec99", green: "#c3eecb",
   teal: "#c3eecb", blue: "#c5e0fa", purple: "#e3d3fa", magenta: "#fcc9dc", pink: "#fcc9dc", red: "#ffcaca",
 };
-function paletteColor(value: unknown, palette: Record<string, string>) {
-  if (typeof value !== "string") return null;
+function paletteColor(value: AValue, palette: Record<string, string>) {
+  if (!isAffineString(value)) return null;
   const v = value.toLowerCase();
   if (/^#[0-9a-f]{6}$/.test(v)) return v;
   const name = Object.keys(palette).find((key) => new RegExp(`-${key}\\)?$`).test(v));
   return name ? palette[name] : null;
 }
-const CALLOUT_COLORS: Record<string, string> = { red: "caution", orange: "warning", yellow: "warning", green: "tip", teal: "tip", blue: "note", purple: "important", magenta: "important" };
+const CALLOUT_COLORS = { red: "caution", orange: "warning", yellow: "warning", green: "tip", teal: "tip", blue: "note", purple: "important", magenta: "important" };
 const dbTitle = () => ct("Datenbank", "Database");
 
 /* ---------- block links (#88) ---------- */
@@ -115,10 +116,11 @@ const dbTitle = () => ct("Datenbank", "Database");
 // Flowplan ids and turns such links into block links. Element ids name
 // shapes of the canvas: those lead to the document.
 const AFFINE_ID = /^[A-Za-z0-9_-]{1,64}$/;
-export function affineParamsAnchor(params: unknown): string | null {
-  const ids = (params as { blockIds?: unknown } | null | undefined)?.blockIds;
-  const first = Array.isArray(ids) ? ids.find((id) => typeof id === "string" && AFFINE_ID.test(id)) : null;
-  return typeof first === "string" ? first : null;
+export function affineParamsAnchor(params: AValue): string | null {
+  const ids = propsOf(params)?.blockIds;
+  if (Array.isArray(ids))
+    for (const id of ids) if (isAffineString(id) && AFFINE_ID.test(id)) return id;
+  return null;
 }
 export function affineUrlAnchor(url: string): string | null {
   try {
@@ -142,29 +144,37 @@ type Ctx = {
   isDoc: (docId: string) => boolean;
   isTemplate: (docId: string) => boolean;
   title: (docId: string) => string;
-  blob: (key: unknown, name?: string, mime?: string) => string | null;
+  blob: (key: AValue, name?: string, mime?: string) => string | null;
   // The whiteboard of the document being converted, if it gets one.
   board: string | null;
   database: (block: ABlock) => string;
+  templateDb?: ImportDatabase;
 };
 
 /* ---------- inline text ---------- */
 
-function inline(text: unknown, ctx: Ctx): string {
-  if (typeof text === "string") return esc(text).replace(/\n/g, "<br>");
+const nonBlank = (value: AValue) => isAffineString(value) && value.trim() ? value : undefined;
+function referenceOf(op: DeltaOp) {
+  const ref = propsOf(op.attributes?.reference);
+  if (!ref || !isAffineString(ref.pageId)) return null;
+  return { pageId: ref.pageId, title: nonBlank(ref.title), params: ref.params };
+}
+function inline(text: AValue, ctx: Ctx): string {
+  if (isAffineString(text)) return esc(text).replace(/\n/g, "<br>");
   if (!(text instanceof AText)) return "";
   return text.delta.map((op) => inlineOp(op, ctx)).join("");
 }
 function inlineOp(op: DeltaOp, ctx: Ctx) {
-  if (typeof op.insert !== "string") return "";
+  if (!isAffineString(op.insert)) return "";
   const a = op.attributes || {};
-  const reference = a.reference as { pageId?: unknown; title?: unknown; params?: unknown } | undefined;
-  if (reference && typeof reference.pageId === "string") {
-    const shown = typeof reference.title === "string" && reference.title.trim() ? reference.title : ctx.title(reference.pageId);
+  const reference = referenceOf(op);
+  if (reference) {
+    const shown = reference.title ?? ctx.title(reference.pageId);
     const href = withAffineAnchor(ctx.docLink(reference.pageId), affineParamsAnchor(reference.params));
     return href ? `<a href="${esc(href)}">${esc(shown)}</a>` : esc(shown);
   }
-  if (typeof a.latex === "string" && a.latex.trim()) return `<span data-math="${esc(a.latex.slice(0, 5000))}"></span>`;
+  const latex = nonBlank(a.latex);
+  if (latex) return `<span data-math="${esc(latex.slice(0, 5000))}"></span>`;
   let html = esc(op.insert).replace(/\n/g, "<br>");
   if (!html) return "";
   if (a.code) html = `<code>${html}</code>`;
@@ -189,34 +199,34 @@ function inlineOp(op: DeltaOp, ctx: Ctx) {
 }
 // Plain text of a text with references shown by their own title (an alias
 // set in AFFiNE) or their target's.
-function plainOf(text: unknown, ctx: Pick<Ctx, "title">): string {
-  if (typeof text === "string") return text;
+function plainOf(text: AValue, ctx: Pick<Ctx, "title">): string {
+  if (isAffineString(text)) return text;
   if (!(text instanceof AText)) return "";
   return text.delta
     .map((op) => {
-      const ref = op.attributes?.reference as { pageId?: unknown; title?: unknown } | undefined;
-      if (ref && typeof ref.pageId === "string") return typeof ref.title === "string" && ref.title.trim() ? ref.title : ctx.title(ref.pageId);
-      return typeof op.insert === "string" ? op.insert : "";
+      const ref = referenceOf(op);
+      if (ref) return ref.title ?? ctx.title(ref.pageId);
+      return isAffineString(op.insert) ? op.insert : "";
     })
     .join("");
 }
 // A text as inline Markdown (formatted text properties, #126): marks and
 // web links kept, references as their title.
-function markdownOf(text: unknown, ctx: Pick<Ctx, "title">): string {
-  if (typeof text === "string") return escapeInline(text);
+function markdownOf(text: AValue, ctx: Pick<Ctx, "title">): string {
+  if (isAffineString(text)) return escapeInline(text);
   if (!(text instanceof AText)) return "";
   return annotatedToInline(
     text.delta.map((op) => {
       const a = op.attributes || {};
-      const ref = a.reference as { pageId?: unknown; title?: unknown } | undefined;
-      if (ref && typeof ref.pageId === "string") return { text: typeof ref.title === "string" && ref.title.trim() ? ref.title : ctx.title(ref.pageId) };
+      const ref = referenceOf(op);
+      if (ref) return { text: ref.title ?? ctx.title(ref.pageId) };
       return {
-        text: typeof op.insert === "string" ? op.insert : "",
+        text: isAffineString(op.insert) ? op.insert : "",
         bold: !!a.bold,
         italic: !!a.italic,
         strike: !!a.strike,
         code: !!a.code,
-        link: typeof a.link === "string" ? a.link : null,
+        link: isAffineString(a.link) ? a.link : null,
       };
     }),
   );
@@ -257,7 +267,7 @@ function renderBlocks(blocks: ABlock[], ctx: Ctx, depth = 0): string {
           );
         })
         .join("");
-      const start = typeof items[0].props.order === "number" && items[0].props.order > 1 ? ` start="${Math.floor(items[0].props.order)}"` : "";
+      const start = isAffineNumber(items[0].props.order) && items[0].props.order > 1 ? ` start="${Math.floor(items[0].props.order)}"` : "";
       html += type === "todo" ? `<ul data-type="taskList">${body}</ul>` : type === "numbered" ? `<ol${start}>${body}</ol>` : `<ul>${body}</ul>`;
       continue;
     }
@@ -285,34 +295,34 @@ function renderBlock(block: ABlock, ctx: Ctx, depth: number): string {
     }
     case "affine:code": {
       // Mermaid shows its diagram, the code one click away (#95).
-      const language = typeof p.language === "string" && /^[\w+#.-]{1,30}$/.test(p.language) ? p.language : null;
+      const language = isAffineString(p.language) && /^[\w+#.-]{1,30}$/.test(p.language) ? p.language : null;
       const code = codeBlockHtml(plainOf(p.text, ctx), language);
-      const caption = typeof p.caption === "string" ? p.caption.trim().slice(0, 500) : "";
+      const caption = isAffineString(p.caption) ? p.caption.trim().slice(0, 500) : "";
       return caption ? `<figure class="block-figure">${code}<figcaption>${esc(caption)}</figcaption></figure>` : code;
     }
     case "affine:divider":
       return "<hr>";
     case "affine:callout": {
-      const icon = p.icon as { type?: unknown; unicode?: unknown } | undefined;
+      const icon = propsOf(p.icon);
       // An emoji Flowplan takes as a symbol becomes the callout's own one.
       const symbol = calloutIcon(icon?.unicode);
-      const emoji = !symbol && icon && typeof icon.unicode === "string" ? `${esc(icon.unicode.slice(0, 16))} ` : "";
+      const emoji = !symbol && icon && isAffineString(icon.unicode) ? `${esc(icon.unicode.slice(0, 16))} ` : "";
       const own = inline(p.text, ctx);
       const color = String(p.backgroundColorName || "");
-      const type = CALLOUT_COLORS[color] || "note";
+      const type = affineLookup(CALLOUT_COLORS, color) || "note";
       // The icon stays in front of the callout's own text.
       const body = (own ? `<p>${emoji}${own}</p>` : "") + children();
       return `<aside data-callout="${type}"${symbol ? ` data-callout-icon="${esc(symbol)}"` : ""}>${body || "<p></p>"}</aside>`;
     }
     case "affine:latex": {
-      const latex = typeof p.latex === "string" ? p.latex.trim().slice(0, 20000) : "";
+      const latex = isAffineString(p.latex) ? p.latex.trim().slice(0, 20000) : "";
       return latex ? `<div data-math="${esc(latex)}"></div>` : "";
     }
     case "affine:table":
       return renderTable(block, ctx);
     case "affine:image": {
       const src = ctx.blob(p.sourceId, undefined, "image");
-      const caption = typeof p.caption === "string" ? p.caption.slice(0, 500) : "";
+      const caption = str(p.caption, 500);
       if (!src) return caption ? `<p>${esc(caption)}</p>` : "";
       // The caption becomes the image's caption (modules/document-model/block-captions.ts).
       return caption ? `<figure class="block-figure"><img src="${src}"><figcaption>${esc(caption)}</figcaption></figure>` : `<img src="${src}">`;
@@ -320,16 +330,16 @@ function renderBlock(block: ABlock, ctx: Ctx, depth: number): string {
     case "affine:attachment": {
       // Written as the block an upload creates (modules/import-export/importers/write.ts
       // attachmentHtml): PDF preview, audio and video player, else a link.
-      const name = typeof p.name === "string" && p.name.trim() ? p.name.slice(0, 200) : ct("Anhang", "Attachment");
-      const href = ctx.blob(p.sourceId, name, typeof p.type === "string" ? p.type : undefined);
+      const name = nonBlank(p.name)?.slice(0, 200) ?? ct("Anhang", "Attachment");
+      const href = ctx.blob(p.sourceId, name, isAffineString(p.type) ? p.type : undefined);
       return href ? `<div data-import-file="${href}" data-title="${esc(name)}"></div>` : `<p>${esc(name)}</p>`;
     }
     case "affine:embed-linked-doc":
     case "affine:embed-synced-doc": {
-      if (typeof p.pageId !== "string") return "";
+      if (!isAffineString(p.pageId)) return "";
       if (block.flavour === "affine:embed-synced-doc") ctx.warn("Synchronisierte Dokumente werden als Link übernommen.");
       const href = withAffineAnchor(ctx.docLink(p.pageId), affineParamsAnchor(p.params));
-      const shown = typeof p.title === "string" && p.title.trim() ? p.title : ctx.title(p.pageId);
+      const shown = nonBlank(p.title) ?? ctx.title(p.pageId);
       if (block.flavour === "affine:embed-synced-doc") ctx.note("embed", ct(`Synchronisiertes Dokument „${shown}“ als Link übernommen`, `Synced document “${shown}” kept as a link`));
       return href ? `<p><a href="${esc(href)}">${esc(shown)}</a></p>` : `<p>${esc(shown)}</p>`;
     }
@@ -352,14 +362,14 @@ function renderBlock(block: ABlock, ctx: Ctx, depth: number): string {
     default: {
       // Bookmarks and embeds (YouTube, Figma, GitHub, Loom, iframes …) as links.
       const href = safeHref(p.url, ctx.docLink);
-      const shown = typeof p.title === "string" && p.title.trim() ? p.title.slice(0, 500) : typeof p.url === "string" ? p.url.slice(0, 500) : "";
+      const shown = nonBlank(p.title)?.slice(0, 500) ?? str(p.url, 500);
       if (href) {
         // Bookmarks and embeds of other sites stay links.
-        if (!href.startsWith("fp-import:")) ctx.note("embed", `${block.flavour.replace(/^affine:/, "")}: ${typeof p.url === "string" ? p.url.slice(0, 200) : shown}`);
+        if (!href.startsWith("fp-import:")) ctx.note("embed", `${block.flavour.replace(/^affine:/, "")}: ${isAffineString(p.url) ? p.url.slice(0, 200) : shown}`);
         return `<p><a href="${esc(href)}">${esc(shown)}</a></p>${children()}`;
       }
       // A link with another scheme stays as text.
-      if (typeof p.url === "string" && shown) return `<p>${esc(shown)}</p>${children()}`;
+      if (isAffineString(p.url) && shown) return `<p>${esc(shown)}</p>${children()}`;
       if (block.children.length) return children();
       ctx.warn(`Block „${block.flavour.slice(0, 60)}“ wird nicht übernommen.`);
       ctx.note("block", block.flavour.slice(0, 60));
@@ -369,17 +379,23 @@ function renderBlock(block: ABlock, ctx: Ctx, depth: number): string {
 }
 
 function renderTable(block: ABlock, ctx: Ctx) {
-  const sortByOrder = (record: unknown, idKey: string) =>
-    Object.values((record as Record<string, Record<string, unknown>>) || {})
-      .filter((r) => r && typeof r[idKey] === "string")
+  const sortByOrder = (source: AValue, idKey: "rowId" | "columnId") => {
+    const entries: { id: string; order: AValue }[] = [];
+    for (const item of Array.isArray(source) ? source : Object.values(propsOf(source) ?? {})) {
+      const entry = propsOf(item);
+      const id = entry?.[idKey];
+      if (isAffineString(id)) entries.push({ id, order: entry?.order });
+    }
+    return entries
       .sort((a, b) => (String(a.order) < String(b.order) ? -1 : String(a.order) > String(b.order) ? 1 : 0))
-      .map((r) => r[idKey] as string);
+      .map((entry) => entry.id);
+  };
   const rows = sortByOrder(block.props.rows, "rowId").slice(0, 500);
   const columns = sortByOrder(block.props.columns, "columnId").slice(0, 50);
   if (!rows.length || !columns.length) return "";
-  const cells = (block.props.cells as Record<string, { text?: unknown }>) || {};
+  const cells = propsOf(block.props.cells);
   return `<table><tbody>${rows
-    .map((r) => `<tr>${columns.map((c) => `<td><p>${inline(cells[`${r}:${c}`]?.text, ctx)}</p></td>`).join("")}</tr>`)
+    .map((r) => `<tr>${columns.map((c) => `<td><p>${inline(propsOf(cells?.[`${r}:${c}`])?.text, ctx)}</p></td>`).join("")}</tr>`)
     .join("")}</tbody></table>`;
 }
 
@@ -396,77 +412,78 @@ function renderTable(block: ABlock, ctx: Ctx) {
 // as the title's one reference (a pasted link), the same in the title
 // column's own cell (titleCell, older databases kept the title there), and
 // (convertDatabase) a row whose id is that of a document.
-export type RowDocRef = { pageId: string; card?: ABlock };
-const isDocCard = (b: ABlock) => (b.flavour === "affine:embed-linked-doc" || b.flavour === "affine:embed-synced-doc") && typeof b.props.pageId === "string";
-const isEmpty = (b: ABlock) => b.flavour === "affine:paragraph" && !b.children.length && !(b.props.text instanceof AText ? b.props.text.plain.trim() : String(b.props.text ?? "").trim());
-const opDoc = (op: DeltaOp) => {
-  const pageId = (op.attributes?.reference as { pageId?: unknown } | undefined)?.pageId;
-  return typeof pageId === "string" ? pageId : affineAppDocId(op.attributes?.link);
-};
-export function rowDocRef(row: ABlock, titleCell?: unknown): RowDocRef | null {
-  if (isDocCard(row)) return { pageId: row.props.pageId as string };
+type RowBlock = { id: string; flavour: string; props: { pageId?: unknown; text?: unknown }; children: RowBlock[] };
+export type RowDocRef<Card extends RowBlock = ABlock> = { pageId: string; card?: Card };
+const isDocCard = (b: RowBlock): b is RowBlock & { props: { pageId: string } } =>
+  (b.flavour === "affine:embed-linked-doc" || b.flavour === "affine:embed-synced-doc") && z.util.getParsedType(b.props.pageId) === "string";
+const isEmpty = (b: RowBlock) => b.flavour === "affine:paragraph" && !b.children.length && !(b.props.text instanceof AText ? b.props.text.plain.trim() : String(b.props.text ?? "").trim());
+const opDoc = (op: DeltaOp) => referenceOf(op)?.pageId ?? affineAppDocId(op.attributes?.link);
+export function rowDocRef<Card extends RowBlock>(row: Omit<RowBlock, "children"> & { children: Card[] }, titleCell?: AValue): RowDocRef<Card> | null {
+  if (isDocCard(row)) return { pageId: row.props.pageId };
   for (const text of [row.props.text, titleCell]) {
     const refs = (text instanceof AText ? text.delta : []).map(opDoc).filter((id): id is string => !!id);
     if (refs.length === 1) return { pageId: refs[0] };
     if (refs.length > 1) return null;
   }
   const content = row.children.filter((b) => !isEmpty(b));
-  return content.length === 1 && isDocCard(content[0]) ? { pageId: content[0].props.pageId as string, card: content[0] } : null;
+  return content.length === 1 && isDocCard(content[0]) ? { pageId: content[0].props.pageId, card: content[0] } : null;
 }
 
-type Column = { id: string; type: string; name: string; data: Record<string, unknown> };
-type ViewColumn = { id: string; width?: number; hide?: boolean };
-type RawView = { name?: unknown; mode?: unknown; groupBy?: { columnId?: unknown }; columns?: unknown };
-const viewColumns = (view: RawView | undefined): ViewColumn[] =>
-  (Array.isArray(view?.columns) ? view.columns : [])
-    .filter((c): c is ViewColumn => !!c && typeof c === "object" && typeof (c as { id?: unknown }).id === "string")
-    .slice(0, 200);
+type Column = AProps & { id: string; type: string };
+type ConvertedCell = string | number | boolean | string[];
+type ConvertedFieldId = `f${number}`;
+type ConvertedRow = { title: string } & Partial<Record<ConvertedFieldId, ConvertedCell>>;
+function viewColumns(view: AProps | undefined) {
+  return Array.isArray(view?.columns) ? view.columns.filter(withId).slice(0, 200) : [];
+}
 // The columns as a view of AFFiNE shows them: those the view lists in its
 // order, then the others in the order of the database
 // (data-view/src/view-presets/table/table-view-manager.ts propertiesRaw$).
-export function columnOrder(ids: string[], view: RawView | undefined) {
+export function columnOrder(ids: string[], view: AProps | undefined) {
   const known = new Set(ids);
   const ordered = viewColumns(view)
     .map((c) => c.id)
     .filter((id) => known.delete(id));
   return [...ordered, ...ids.filter((id) => known.has(id))];
 }
+function cellAt(cells: AProps | AValue[] | undefined, id: string) {
+  if (!Array.isArray(cells)) return cells?.[id];
+  const index = Number(id);
+  return String(index) === id ? cells[index] : undefined;
+}
 function convertDatabase(block: ABlock, ctx: Ctx) {
-  const rawViews = (Array.isArray(block.props.views) ? block.props.views : []).slice(0, 10) as RawView[];
+  const rawViews = (Array.isArray(block.props.views) ? block.props.views : []).slice(0, 10).map(propsOf);
   const declared: Column[] = (Array.isArray(block.props.columns) ? block.props.columns : [])
-    .filter((c): c is Column => !!c && typeof c === "object" && typeof c.id === "string" && typeof c.type === "string")
+    .filter((c): c is Column => withId(c) && isAffineString(c.type))
     .slice(0, 80);
   // Fields in the order of the first view (#82), not of creation.
   const byColumn = new Map(declared.map((c) => [c.id, c]));
   const columns = columnOrder(declared.map((c) => c.id), rawViews[0]).map((id) => byColumn.get(id)!);
-  const cells = (block.props.cells as Record<string, Record<string, { value?: unknown }>>) || {};
-  const options = (column: Column) =>
-    new Map(
-      (Array.isArray(column.data?.options) ? column.data.options : [])
-        .filter((o): o is { id: string; value: string } => !!o && typeof o.id === "string" && typeof o.value === "string")
-        .map((o) => [o.id, o.value.slice(0, 200)]),
-    );
+  const cells = indexedProps(block.props.cells);
   const fields: Field[] = [];
-  const convert = new Map<string, (value: unknown) => unknown>();
-  const fieldOf = new Map<string, string>();
+  const convert = new Map<string, (value: AValue) => ConvertedCell | null>();
+  const fieldOf = new Map<string, ConvertedFieldId>();
   // Every column that became a field (also the title and computed ones).
   const fieldIdOf = new Map<string, string>();
   const titleColumn = columns.find((c) => c.type === "title");
-  fields.push({ id: "title", name: (titleColumn?.name || ct("Titel", "Title")).slice(0, 200), type: "text" });
+  fields.push({ id: "title", name: str(titleColumn?.name, 200) || ct("Titel", "Title"), type: "text" });
   if (titleColumn) fieldIdOf.set(titleColumn.id, "title");
   let n = 0;
   for (const column of columns) {
     if (column.type === "title") continue;
-    const fid = `f${++n}`;
-    const name = (typeof column.name === "string" && column.name.trim() ? column.name : column.type).slice(0, 200);
+    const fid: ConvertedFieldId = `f${++n}`;
+    const name = (nonBlank(column.name) ?? column.type).slice(0, 200);
     switch (column.type) {
       case "number":
         fields.push({ id: fid, name, type: "number" });
-        convert.set(column.id, (v) => (typeof v === "number" && Number.isFinite(v) ? v : null));
+        convert.set(column.id, (v) => num(v) ?? null);
         break;
       case "progress":
         fields.push({ id: fid, name, type: "number", format: "percent" });
-        convert.set(column.id, (v) => (typeof v === "number" && Number.isFinite(v) ? Math.max(0, Math.min(100, v)) / 100 : null));
+        convert.set(column.id, (v) => {
+          const progress = num(v);
+          return progress === undefined ? null : Math.max(0, Math.min(100, progress)) / 100;
+        });
         break;
       case "checkbox":
         fields.push({ id: fid, name, type: "checkbox" });
@@ -474,23 +491,32 @@ function convertDatabase(block: ABlock, ctx: Ctx) {
         break;
       case "date":
         fields.push({ id: fid, name, type: "date" });
-        convert.set(column.id, (v) => (typeof v === "number" && Number.isFinite(v) ? dayOf(v) : null));
+        convert.set(column.id, (v) => {
+          const time = num(v);
+          return time === undefined ? null : dayOf(time);
+        });
         break;
       case "select":
       case "multi-select": {
-        const names = options(column);
+        const names = new Map<string, string>();
         const multi = column.type === "multi-select";
         // AFFiNE's option colours ("var(--affine-tag-blue)") as ours (#242).
-        const colors = Object.fromEntries(
-          (Array.isArray(column.data?.options) ? column.data.options : []).flatMap((o: { value?: unknown; color?: unknown }) =>
-            o && typeof o.value === "string" && typeof o.color === "string" ? [[o.value.slice(0, 200), tagColorFrom(o.color)]] : [],
-          ),
-        );
-        fields.push({ id: fid, name, type: multi ? "multiselect" : "select", options: [...new Set(names.values())].slice(0, 300), ...(Object.keys(colors).length ? { optionColors: colors } : {}) });
+        const options = propsOf(column.data)?.options;
+        const colorEntries: [string, ReturnType<typeof tagColorFrom>][] = [];
+        if (Array.isArray(options))
+          for (const item of options) {
+            const option = propsOf(item);
+            if (!option || !isAffineString(option.value)) continue;
+            const label = option.value.slice(0, 200);
+            if (isAffineString(option.id)) names.set(option.id, label);
+            if (isAffineString(option.color)) colorEntries.push([label, tagColorFrom(option.color)]);
+          }
+        const colors = Object.fromEntries(colorEntries);
+        fields.push({ id: fid, name, type: multi ? "multiselect" : "select", options: [...new Set(names.values())].slice(0, 300), ...(Object.keys(colors).length > 0 && { optionColors: colors }) });
         convert.set(column.id, (v) =>
           multi
-            ? (Array.isArray(v) ? v : []).map((id) => names.get(id)).filter(Boolean)
-            : typeof v === "string" ? names.get(v) ?? null : null,
+            ? (Array.isArray(v) ? v : []).map((id) => isAffineString(id) ? names.get(id) : undefined).filter((label): label is string => !!label)
+            : isAffineString(v) ? names.get(v) ?? null : null,
         );
         break;
       }
@@ -513,7 +539,7 @@ function convertDatabase(block: ABlock, ctx: Ctx) {
         fields.push({ id: fid, name, type: "text" });
         // Formatted text (#126): bold, italic, strike, code and links stay.
         convert.set(column.id, (v) => {
-          const text = v instanceof AText || typeof v === "string" ? markdownOf(v, ctx) : typeof v === "number" || typeof v === "boolean" ? String(v) : "";
+          const text = v instanceof AText || isAffineString(v) ? markdownOf(v, ctx) : isAffineNumber(v) || v === true || v === false ? String(v) : "";
           return text ? text.slice(0, 10000) : null;
         });
     }
@@ -522,35 +548,37 @@ function convertDatabase(block: ABlock, ctx: Ctx) {
   }
   const rowBlocks = block.children.slice(0, MAX_IMPORT_ROWS);
   if (block.children.length > MAX_IMPORT_ROWS) ctx.warn(`Maximal ${MAX_IMPORT_ROWS} Einträge je Tabelle.`);
-  const refs = rowBlocks.map(
-    (row): RowDocRef | null =>
-      rowDocRef(row, titleColumn ? cells[row.id]?.[titleColumn.id]?.value : undefined) ?? (ctx.isDoc(row.id) ? { pageId: row.id } : null),
-  );
+  const refs = rowBlocks.map((row): RowDocRef | null => {
+    const own = indexedProps(cellAt(cells, row.id));
+    const titleCell = titleColumn ? propsOf(cellAt(own, titleColumn.id))?.value : undefined;
+    return rowDocRef(row, titleCell) ?? (ctx.isDoc(row.id) ? { pageId: row.id } : null);
+  });
   const rows: ImportDatabase["rows"] = rowBlocks.map((row, i) => {
     const ref = refs[i];
     // A reference in the title reads as its document's title; a row whose
     // card names its document and that has no title of its own takes it.
     const shown = plainOf(row.props.text, ctx).trim();
     const title = shown || (ref ? ctx.title(ref.pageId) : "");
-    const out: Record<string, unknown> = { title: title.slice(0, 1000) };
-    const own = cells[row.id] || {};
+    const out: ConvertedRow = { title: title.slice(0, 1000) };
+    const own = indexedProps(cellAt(cells, row.id));
     for (const column of columns) {
       const fn = convert.get(column.id);
       if (!fn) continue;
-      const value = fn(own[column.id]?.value);
+      const value = fn(propsOf(cellAt(own, column.id))?.value);
       if (value !== null && value !== undefined && !(Array.isArray(value) && !value.length)) out[fieldOf.get(column.id)!] = value;
     }
-    const created = typeof row.props["meta:createdAt"] === "number" ? iso(row.props["meta:createdAt"] as number) : undefined;
+    const created = iso(num(row.props["meta:createdAt"]));
     // The card that names the row's document is not shown again.
     const content = ref?.card ? row.children.filter((b) => b !== ref.card) : row.children;
-    return { cells: out, html: renderBlocks(content, ctx), ...(created ? { created } : {}) };
+    return { cells: out, html: renderBlocks(content, ctx), ...(!!created && { created }) };
   });
   // Table views stay tables; kanban views become boards by their column.
   // Each keeps its column order, hidden columns and (tables) widths.
   const views: View[] = [];
   for (const view of rawViews) {
-    const name = (typeof view?.name === "string" && view.name.trim() ? view.name : ct("Tabelle", "Table")).slice(0, 100);
-    const group = typeof view?.groupBy?.columnId === "string" ? fieldOf.get(view.groupBy.columnId) : undefined;
+    const name = (nonBlank(view?.name) ?? ct("Tabelle", "Table")).slice(0, 100);
+    const columnId = propsOf(view?.groupBy)?.columnId;
+    const group = isAffineString(columnId) ? fieldOf.get(columnId) : undefined;
     const groupField = fields.find((f) => f.id === group && (f.type === "select" || f.type === "checkbox"));
     const board = view?.mode === "kanban" && !!groupField;
     const layout = viewColumns(view);
@@ -559,20 +587,22 @@ function convertDatabase(block: ABlock, ctx: Ctx) {
       .filter((id): id is string => !!id);
     const hiddenFields = layout.filter((c) => c.hide === true && fieldIdOf.has(c.id) && fieldIdOf.get(c.id) !== "title").map((c) => fieldIdOf.get(c.id)!);
     const columnWidths = Object.fromEntries(
-      layout
-        .filter((c) => fieldIdOf.has(c.id) && typeof c.width === "number" && Number.isFinite(c.width))
-        .map((c) => [fieldIdOf.get(c.id)!, Math.max(80, Math.min(800, Math.round(c.width!)))]),
+      layout.flatMap((c) => {
+        const field = fieldIdOf.get(c.id);
+        const width = num(c.width);
+        return field && width !== undefined ? [[field, Math.max(80, Math.min(800, Math.round(width)))]] : [];
+      }),
     );
     views.push({
       id: randomUUID(),
       name,
       type: board ? "board" : "table",
-      ...(board ? { groupBy: groupField!.id } : {}),
+      ...(board && { groupBy: groupField!.id }),
       filters: [],
       sorts: [],
-      ...(fieldOrder.length > 1 ? { fieldOrder } : {}),
-      ...(hiddenFields.length ? { hiddenFields } : {}),
-      ...(!board && Object.keys(columnWidths).length ? { columnWidths } : {}),
+      ...(fieldOrder.length > 1 && { fieldOrder }),
+      ...(!!hiddenFields.length && { hiddenFields }),
+      ...(!board && Object.keys(columnWidths).length > 0 && { columnWidths }),
     });
   }
   if (!views.length) views.push({ id: randomUUID(), name: ct("Tabelle", "Table"), type: "table", filters: [], sorts: [] });
@@ -581,7 +611,7 @@ function convertDatabase(block: ABlock, ctx: Ctx) {
 
 /* ---------- collections ---------- */
 
-const METHODS: Record<string, () => string> = {
+const METHODS = {
   "include-any-of": () => ct("enthält eines von", "contains any of"),
   "include-all": () => ct("enthält alle", "contains all of"),
   "not-include-any-of": () => ct("enthält keines von", "contains none of"),
@@ -598,7 +628,7 @@ const METHODS: Record<string, () => string> = {
   "starts-with": () => ct("beginnt mit", "starts with"),
   "ends-with": () => ct("endet mit", "ends with"),
 };
-const KEYS: Record<string, () => string> = {
+const KEYS = {
   tags: () => ct("Tags", "Tags"),
   createdAt: () => ct("Erstellt", "Created"),
   updatedAt: () => ct("Geändert", "Updated"),
@@ -610,9 +640,12 @@ const KEYS: Record<string, () => string> = {
   createdBy: () => ct("Erstellt von", "Created by"),
   updatedBy: () => ct("Geändert von", "Updated by"),
 };
+function translatedLabel(labels: Readonly<Record<string, () => string>>, key: string) {
+  return labels[key]?.() ?? key;
+}
 function describeFilter(filter: AFilter, ws: AWorkspace) {
-  const key = KEYS[filter.key]?.() ?? filter.key;
-  const method = METHODS[filter.method]?.() ?? filter.method;
+  const key = translatedLabel(KEYS, filter.key);
+  const method = translatedLabel(METHODS, filter.method);
   let value = filter.value ?? "";
   if (filter.key === "tags" && value)
     value = value
@@ -679,11 +712,11 @@ const sniff = (data: Buffer): string | null => {
   if (data.subarray(0, 5).toString("latin1") === "%PDF-") return "application/pdf";
   return null;
 };
-const EXT: Record<string, string> = { "image/png": "png", "image/jpeg": "jpg", "image/gif": "gif", "image/webp": "webp", "application/pdf": "pdf" };
+const EXT = { "image/png": "png", "image/jpeg": "jpg", "image/gif": "gif", "image/webp": "webp", "application/pdf": "pdf" };
 
 // AFFiNE's template flag: a boolean in db$docProperties; as text where a
 // value went through the legacy properties.
-const isTemplateFlag = (value: unknown) => value === true || value === "true";
+const isTemplateFlag = (value: AValue) => value === true || value === "true";
 // The database blocks among blocks (also nested in lists, toggles …).
 function databasesIn(blocks: ABlock[], depth = 0): ABlock[] {
   if (depth > 40) return [];
@@ -707,14 +740,14 @@ function docProperties(ws: AWorkspace, docId: string): Record<string, Frontmatte
   for (const [id, def] of ws.properties) {
     const value = propertyValue(def.type, values[`custom:${id}`]);
     if (value === undefined) continue;
-    const fallback: Record<string, () => string> = {
+    const fallback = {
       text: () => ct("Text", "Text"),
       number: () => ct("Zahl", "Number"),
       checkbox: () => ct("Kontrollkästchen", "Checkbox"),
       date: () => ct("Datum", "Date"),
       progress: () => ct("Fortschritt", "Progress"),
     };
-    const name = (def.name.trim() || fallback[def.type]?.() || def.type).slice(0, 100);
+    const name = (def.name.trim() || translatedLabel(fallback, def.type) || def.type).slice(0, 100);
     if (!(name in out)) out[name] = value;
   }
   return Object.keys(out).length ? out : undefined;
@@ -747,7 +780,7 @@ export function parseAffine(ws: AWorkspace, fallbackTitle: string, options: Affi
       files: new Map(),
       warnings: warnings.list(),
       tooMany: true,
-      ...(ws.close ? { close: ws.close } : {}),
+      ...(!!ws.close && { close: ws.close }),
     };
   }
   const byId = new Map(live.map((d) => [d.id, d]));
@@ -785,8 +818,8 @@ export function parseAffine(ws: AWorkspace, fallbackTitle: string, options: Affi
   const docLink = (id: string) => (byId.has(id) && !templateIds.has(id) ? pageRef(docKey(id)) : null);
   const files = new Map<string, ImportFile>();
   let missingFiles = 0;
-  const blob = (key: unknown, name?: string, mime?: string) => {
-    if (typeof key !== "string" || !key) return null;
+  const blob = (key: AValue, name?: string, mime?: string) => {
+    if (!isAffineString(key) || !key) return null;
     const found = ws.blobs.get(key) ?? ws.blobs.get(key.replace(/^\//, ""));
     if (!found) {
       missingFiles++;
@@ -795,7 +828,7 @@ export function parseAffine(ws: AWorkspace, fallbackTitle: string, options: Affi
     }
     if (!files.has(key)) {
       const type = sniff(found.head) || (mime && mime !== "image" ? mime : "") || found.mime || (name ? mimeOf(name) : "application/octet-stream");
-      const fileName = name || `${ct("Bild", "Image")}-${files.size + 1}.${EXT[type] || mimeOf("x").split("/")[1] || "bin"}`;
+      const fileName = name || `${ct("Bild", "Image")}-${files.size + 1}.${affineLookup(EXT, type) || mimeOf("x").split("/")[1] || "bin"}`;
       // Read when written: large workspaces never hold all files at once.
       files.set(key, { key, name: fileName, mime: type, size: found.size, read: found.read });
     }
@@ -903,7 +936,6 @@ export function parseAffine(ws: AWorkspace, fallbackTitle: string, options: Affi
     // A template that is only a database becomes a database template; other
     // databases in templates are left out (a template has no pages below it).
     const databaseTemplate = template && docRoot ? onlyDatabase(docRoot) : null;
-    let templateDb: Awaited<ReturnType<typeof convertDatabase>> | null = null;
     const ctx: Ctx = {
       ws,
       warn: (m) => warnings.add(m),
@@ -916,7 +948,7 @@ export function parseAffine(ws: AWorkspace, fallbackTitle: string, options: Affi
       board: boardFor.has(doc.id) ? pageRef(boardKey(doc.id)) : null,
       database: (block) => {
         if (template) {
-          if (block === databaseTemplate) templateDb = convertDatabase(block, ctx);
+          if (block === databaseTemplate) ctx.templateDb = convertDatabase(block, ctx);
           else warnings.add("Datenbanken in Vorlagen werden nicht übernommen.");
           return "";
         }
@@ -953,13 +985,13 @@ export function parseAffine(ws: AWorkspace, fallbackTitle: string, options: Affi
             }
     } else warnings.add("Ein Dokument ohne Inhalt wurde nur mit seinem Titel übernommen.");
     if (template) {
-      const db = templateDb as Awaited<ReturnType<typeof convertDatabase>> | null;
+      const db = ctx.templateDb;
       templates.push({
         key,
         name: title,
         kind: db ? "database" : "document",
         html: db ? "" : html,
-        ...(db ? { database: { fields: db.fields, views: db.views, rows: db.rows } } : {}),
+        ...(!!db && { database: { fields: db.fields, views: db.views, rows: db.rows } }),
         tags: [...new Set(doc.tags.map((t) => ws.tags.get(t)?.name).filter((t): t is string => !!t))],
         ...iconOf(`doc:${doc.id}`),
       });
@@ -986,11 +1018,11 @@ export function parseAffine(ws: AWorkspace, fallbackTitle: string, options: Affi
       parent,
       title,
       html,
-      ...(iso(doc.created) ? { created: iso(doc.created) } : {}),
-      ...(iso(doc.updated) ? { updated: iso(doc.updated) } : {}),
+      ...(!!iso(doc.created) && { created: iso(doc.created) }),
+      ...(!!iso(doc.updated) && { updated: iso(doc.updated) }),
       tags: [...new Set(doc.tags.map((t) => ws.tags.get(t)?.name).filter((t): t is string => !!t))],
-      ...(journalDate ? { journalDate } : {}),
-      ...(properties ? { properties } : {}),
+      ...(!!journalDate && { journalDate }),
+      ...(!!properties && { properties }),
       ...iconOf(`doc:${doc.id}`),
     });
     pages.push(...subpages);
@@ -1057,10 +1089,10 @@ export function parseAffine(ws: AWorkspace, fallbackTitle: string, options: Affi
     warnings: warnings.list(),
     report,
     collections: ws.collections.length,
-    ...(nested.documents ? { linkedBelow: nested.documents } : {}),
-    ...(templates.length ? { templates } : {}),
-    ...(wrap ? { wrapper: ROOT } : {}),
-    ...(ws.close ? { close: ws.close } : {}),
+    ...(!!nested.documents && { linkedBelow: nested.documents }),
+    ...(!!templates.length && { templates }),
+    ...(wrap && { wrapper: ROOT }),
+    ...(!!ws.close && { close: ws.close }),
     tagColors: Object.fromEntries([...ws.tags.values()].flatMap((t) => (t.color ? [[t.name, t.color]] : []))),
   };
 }
@@ -1112,12 +1144,13 @@ function attachRowDocs(
       const column = fields.find((f) => f.type === "multiselect" && TAG_COLUMN.test(f.name.trim()));
       if (column) {
         column.options = [...new Set([...(column.options || []), ...page.tags])].slice(0, 300);
-        const own = Array.isArray(row.cells[column.id]) ? (row.cells[column.id] as string[]) : [];
+        const existing = row.cells[column.id];
+        const own = Array.isArray(existing) ? existing.filter(isAffineString) : [];
         row.cells[column.id] = [...new Set([...own, ...page.tags])].filter((t) => column.options!.includes(t));
       } else lostTags++;
     }
     for (const [name, value] of Object.entries(page.properties || {})) {
-      const type = typeof value === "number" ? "number" : typeof value === "boolean" ? "checkbox" : typeof value === "string" && DATE.test(value) ? "date" : "text";
+      const type = isAffineNumber(value) ? "number" : value === true || value === false ? "checkbox" : isAffineString(value) && DATE.test(value) ? "date" : "text";
       const field = fields.find((f) => f.id !== "title" && f.name.trim().toLowerCase() === name.trim().toLowerCase() && f.type === type);
       if (!field) lostProperties++;
       else if (row.cells[field.id] === undefined) row.cells[field.id] = value;

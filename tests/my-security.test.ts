@@ -4,6 +4,7 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Identity } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-my-security-"));
 const { run, id } = await import("../modules/platform/db");
 const { createWorkspace } = await import("../modules/workspaces/seed");
@@ -18,7 +19,7 @@ const person = async (name: string, local = false) => {
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${name.toLowerCase()}@example.test`);
   if (local)
     await run("INSERT INTO local_accounts(user_id,email,password_hash,email_verified,created_at) VALUES(?,?,?,1,?)", uid, `${name.toLowerCase()}@example.test`, hashPasswordSync("ein langes Passwort 123"), Date.now());
-  return { id: uid, name, email: `${name.toLowerCase()}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" } as Identity;
+  return { id: uid, name, email: `${name.toLowerCase()}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" } satisfies Identity;
 };
 
 test("the check is tailored to the account: second factor, passkeys and failures for local accounts", async () => {
@@ -49,7 +50,7 @@ test("shared content: links, public pages and people with access to one's own pa
   const wid = await createWorkspace(cara.id, "Team");
   await run("INSERT INTO members VALUES(?,?,?)", wid, dana.id, "viewer");
   const space = (await bootstrap(cara, wid)).spaces[0].id;
-  const pageId = ((await command(cara, { action: "page.create", workspaceId: wid, spaceId: space, title: "Plan", kind: "document" })) as { id: string }).id;
+  const pageId = createdResult(await command(cara, { action: "page.create", workspaceId: wid, spaceId: space, title: "Plan", kind: "document" })).id;
   await command(cara, { action: "share.create", workspaceId: wid, pageId, name: "Team-Link", role: "editor" });
   await command(cara, { action: "page.publish", workspaceId: wid, pageId, enabled: true });
   await run("INSERT INTO grants(resource_id,user_id,group_id,role) VALUES(?,?,?,?)", pageId, dana.id, "", "editor");
@@ -74,5 +75,5 @@ test("shared content: links, public pages and people with access to one's own pa
 
 test("API tokens never read the security check", async () => {
   const eve = await person("Eve");
-  await assert.rejects(async () => await mySecurity({ ...eve, apiScope: "read" } as Identity, undefined), /API-Token/);
+  await assert.rejects(async () => await mySecurity({ ...eve, apiScope: "read" }, undefined), /API-Token/);
 });

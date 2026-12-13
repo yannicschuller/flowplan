@@ -89,7 +89,7 @@ test("a page moves into a database; records and databases export from their menu
   const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
   await page.request.post("/api/auth/demo", { headers: { origin } });
   const boot = await (await page.request.get("/api/bootstrap")).json();
-  const command = async (data: Record<string, unknown>) => {
+  const command = async <Input extends { action: string }>(data: Input) => {
     const response = await page.request.post("/api/command", { headers: { origin }, data });
     expect(response.ok(), await response.text()).toBe(true);
     return response.json();
@@ -97,7 +97,7 @@ test("a page moves into a database; records and databases export from their menu
   // A new account would see the introduction first (a fresh test server).
   await command({ action: "profile.onboarded" });
   const stamp = String(Date.now());
-  const create = (title: string, kind: string, extra: Record<string, unknown> = {}) =>
+  const create = (title: string, kind: string, extra: { databaseKind?: string } = {}) =>
     command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title, kind, ...extra });
   const database = (await create(`Wissen ${stamp}`, "database", { databaseKind: "documents" })).id;
   const guide = (await create(`Anleitung ${stamp}`, "document")).id;

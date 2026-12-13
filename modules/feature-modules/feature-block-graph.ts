@@ -189,8 +189,8 @@ export const BLOCK_CORE: readonly BlockCore[] = [
 
 const byId = new Map<string, BlockCore>(BLOCK_CORE.map((b) => [b.id, b]));
 export const blockCore = (id: BlockId): BlockCore => byId.get(id)!;
-export const isBlockId = (value: unknown): value is BlockId => typeof value === "string" && byId.has(value);
-export const isFixedBlock = (id: BlockId): id is FixedBlock => (ALWAYS_ON as readonly string[]).includes(id);
+export const isBlockId = <T>(value: T): value is T & BlockId => BLOCK_CORE.some((block) => block.id === value);
+export const isFixedBlock = (id: BlockId): id is FixedBlock => ALWAYS_ON.some((entry) => entry === id);
 const switchable = (ids: Iterable<BlockId>) => FEATURE_MODULES.filter((m) => [...ids].includes(m));
 
 // The switchable blocks a block needs, directly and through others.
@@ -208,7 +208,7 @@ export function requirementsOf(id: BlockId): FeatureModule[] {
 }
 // The switchable blocks that need this one, directly and through others.
 export function dependentsOf(id: BlockId): FeatureModule[] {
-  return FEATURE_MODULES.filter((m) => m !== id && requirementsOf(m).includes(id as FeatureModule));
+  return FEATURE_MODULES.filter((m) => m !== id && requirementsOf(m).some((required) => required === id));
 }
 // A list of switched-off blocks with everything that needs them – what is
 // off in the end at that level. In FEATURE_MODULES' order.
@@ -227,7 +227,7 @@ export function withRequirements(on: readonly FeatureModule[]): FeatureModule[] 
 // it along, on brings what it needs back. `also`: the blocks that change
 // with it – what the card names before switching ("Kalender-Abgleich
 // geht mit").
-export function switchBlock(off: readonly FeatureModule[], id: FeatureModule, on: boolean): { off: FeatureModule[]; also: FeatureModule[] } {
+export function switchBlock(off: readonly FeatureModule[], id: FeatureModule, on: boolean) {
   if (on) {
     const back = withRequirements([id]);
     const next = FEATURE_MODULES.filter((m) => off.includes(m) && !back.includes(m));

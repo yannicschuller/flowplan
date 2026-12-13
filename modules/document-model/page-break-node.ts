@@ -30,8 +30,8 @@ export const PageBreak = Node.create({
   // into the editor.
   parseHTML: () => [
     { tag: "div[data-page-break]" },
-    { tag: "div[style]", priority: 40, getAttrs: (el) => (isPageBreakStyle((el as HTMLElement).getAttribute("style")) && !(el as HTMLElement).textContent?.trim() ? null : false) },
-    { tag: "br[style]", priority: 60, getAttrs: (el) => (isPageBreakStyle((el as HTMLElement).getAttribute("style")) ? null : false) },
+    { tag: "div[style]", priority: 40, getAttrs: (el) => (isPageBreakStyle(el.getAttribute("style")) && !el.textContent?.trim() ? null : false) },
+    { tag: "br[style]", priority: 60, getAttrs: (el) => (isPageBreakStyle(el.getAttribute("style")) ? null : false) },
   ],
   // Block ids and reactions (global attributes) come along.
   renderHTML: ({ HTMLAttributes }) => ["div", mergeAttributes(HTMLAttributes, { "data-page-break": "", class: "page-break" })],

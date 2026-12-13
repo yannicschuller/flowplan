@@ -207,7 +207,7 @@ export async function monitoringLive(now = Date.now(), range: RequestRange = "24
     ai: ai ? await aiDaily(now, 14) : null,
     // What the measurements suggest (modules/admin/recommendations.ts; cached 15 min):
     // notices of the strip's state block.
-    recommendations: (await recommendations(now).catch(() => null))?.items ?? [],
+    recommendations: (await recommendations(now).catch(() => ({ items: [] })))?.items ?? [],
     slowRoutes: setting.enabled
       ? (await routeStats(now, 24, 30))
           .filter((r) => r.p95 !== null && r.requests >= 3)
@@ -217,7 +217,7 @@ export async function monitoringLive(now = Date.now(), range: RequestRange = "24
   };
 }
 
-const RANGE_HOURS: Record<RequestRange, number> = { "1h": 1, "24h": 24, "7d": 168 };
+const RANGE_HOURS = { "1h": 1, "24h": 24, "7d": 168 } satisfies Record<RequestRange, number>;
 // Administration → Überwachung → Server: CPU, memory and disk over the
 // range, what uses the memory now, the CPU per area, the routes that take
 // the most time and the work that grew native memory.
@@ -247,7 +247,7 @@ const MEDIA: [string, SQL][] = [
     sql`(${mime} = 'application/pdf' or ${mime} like 'text/%' or ${mime} like '%officedocument%' or ${mime} like '%msword%' or ${mime} like '%ms-excel%' or ${mime} like '%ms-powerpoint%' or ${mime} like '%opendocument%' or ${mime} like '%rtf%')`,
   ],
 ];
-const cache = globalThis as unknown as { flowplanMonitoringStorage?: { at: number; value: Awaited<ReturnType<typeof storageBlockUncached>> } };
+const cache: typeof globalThis & { flowplanMonitoringStorage?: { at: number; value: Awaited<ReturnType<typeof storageBlockUncached>> } } = globalThis;
 async function storageBlockUncached(now: number) {
   const metrics = await instanceMetrics();
   const byType: { key: string; bytes: number; files?: number }[] = [{ key: "database", bytes: metrics.databaseBytes }];
@@ -300,15 +300,15 @@ export async function deliveries(now = Date.now(), days = 7) {
   const keys = lastDays(now, days);
   const since = midnight(now) - (days - 1) * DAY;
   const out = new Map(keys.map((day) => [day, { day, webhooks: 0, push: 0, mail: 0 }]));
-  const add = (kind: "webhooks" | "push" | "mail", times: { at: number }[]) => {
+  const add = (kind: "webhooks" | "push" | "mail", times: { at: number | null }[]) => {
     for (const t of times) {
       const d = out.get(localDay(Number(t.at)));
       if (d) d[kind]++;
     }
   };
-  add("webhooks", (await orm.select({ at: wd.delivered_at }).from(wd).where(gte(wd.delivered_at, since))) as { at: number }[]);
-  add("push", (await orm.select({ at: pd.delivered_at }).from(pd).where(gte(pd.delivered_at, since))) as { at: number }[]);
-  add("mail", (await orm.select({ at: mq.sent_at }).from(mq).where(gte(mq.sent_at, since))) as { at: number }[]);
+  add("webhooks", await orm.select({ at: wd.delivered_at }).from(wd).where(gte(wd.delivered_at, since)));
+  add("push", await orm.select({ at: pd.delivered_at }).from(pd).where(gte(pd.delivered_at, since)));
+  add("mail", await orm.select({ at: mq.sent_at }).from(mq).where(gte(mq.sent_at, since)));
   const n = async (table: PgTable, where: SQL | undefined) => Number((await orm.select({ n: count() }).from(table).where(where))[0]?.n || 0);
   const failed =
     (await n(wd, and(isNull(wd.delivered_at), gte(wd.attempts, 6), gte(wd.created_at, since)))) +
@@ -420,14 +420,16 @@ export async function monitoringEvents(now = Date.now(), update: UpdateStatus | 
   for (const r of await orm.select({ at: re.at, reason: re.reason, instance: re.instance, error: re.error }).from(re).where(and(ne(re.reason, "clean"), gte(re.at, since))).orderBy(desc(re.at)).limit(5))
     out.push({ kind: "restart", level: r.reason === "crash" ? "error" : "warn", at: Number(r.at), subject: r.reason, detail: r.error ? r.error.split("\n")[0].slice(0, 200) : r.instance || undefined });
   const au = auditTable;
-  for (const a of (await orm
+  for (const a of await orm
     .select({ action: au.action, created_at: au.created_at, name: u.name })
     .from(au)
     .leftJoin(u, eq(u.id, au.actor_id))
     .where(and(like(au.action, "admin.%"), gte(au.created_at, new Date(since).toISOString().replace("T", " ").slice(0, 19))))
     .orderBy(desc(au.created_at))
-    .limit(10)) as { action: string; created_at: string; name: string | null }[])
+    .limit(10)) {
+    if (a.created_at === null || a.action === null) continue;
     out.push({ kind: "admin", level: "info", at: Date.parse(a.created_at.replace(" ", "T") + "Z"), subject: a.action, detail: a.name || undefined });
+  }
   return out.filter((e) => Number.isFinite(e.at)).sort((a, b) => b.at - a.at).slice(0, limit);
 }
 
@@ -435,7 +437,7 @@ export async function monitoringEvents(now = Date.now(), update: UpdateStatus | 
 
 // SQLite's CURRENT_TIMESTAMP (UTC, "YYYY-MM-DD HH:MM:SS") and back.
 const sqliteTime = (ms: number) => new Date(ms).toISOString().replace("T", " ").slice(0, 19);
-const fromSqlite = (value: unknown) => {
+const fromSqlite = (value: string | Date | null) => {
   if (value instanceof Date) return value.getTime();
   const text = String(value ?? "");
   return Date.parse(/[zZ]|[+-]\d\d:?\d\d$/.test(text) ? text.replace(" ", "T") : `${text.replace(" ", "T")}Z`);
@@ -447,7 +449,7 @@ export async function accountsGlance(now = Date.now(), days = 30) {
   const keys = lastDays(now, days);
   const since = midnight(now) - (days - 1) * DAY;
   const perDay = new Map(keys.map((day) => [day, 0]));
-  for (const r of (await orm.select({ created_at: u.created_at }).from(u).where(and(realAccounts(), gte(u.created_at, sqliteTime(since))))) as { created_at: string }[]) {
+  for (const r of await orm.select({ created_at: u.created_at }).from(u).where(and(realAccounts(), gte(u.created_at, sqliteTime(since))))) {
     const at = fromSqlite(r.created_at);
     if (!Number.isFinite(at)) continue;
     const day = localDay(at);
@@ -522,7 +524,7 @@ async function glanceUncached(now: number, statistics: boolean) {
     },
   };
 }
-const glanceCache = globalThis as unknown as { flowplanMonitoringGlance?: { at: number; statistics: boolean; value: Awaited<ReturnType<typeof glanceUncached>> } };
+const glanceCache: typeof globalThis & { flowplanMonitoringGlance?: { at: number; statistics: boolean; value: Awaited<ReturnType<typeof glanceUncached>> } } = globalThis;
 export async function monitoringGlance(now = Date.now(), statistics = true) {
   const c = glanceCache.flowplanMonitoringGlance;
   if (c && c.statistics === statistics && now - c.at < MINUTE && now >= c.at) return c.value;

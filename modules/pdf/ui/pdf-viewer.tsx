@@ -5,7 +5,8 @@
 // mounted once in the root layout and loads the viewer (pdf-viewer-dialog.tsx)
 // when a PDF is opened. PdfThumbnail draws the first page; PdfInline is a
 // PDF block at full width (#1000): one page at a time with paging.
-import { Suspense, lazy, useEffect, useRef, useState } from "react";
+import { Suspense, lazy, useEffectEvent, useState } from "react";
+import { useSubscription } from "@/modules/ui/ui/effects";
 import { createRoot, type Root } from "react-dom/client";
 import { loadView } from "@/modules/ui/ui/view-fallback";
 import { ViewerLoading } from "@/modules/ui/ui/viewer-state";
@@ -62,7 +63,8 @@ function decorate(root: ParentNode, locale: Locale) {
 // page), a link to a PDF in Flowplan, a file of the media library or a hit
 // of the search ([data-pdf-src]).
 function pdfAt(target: EventTarget | null): { src: string; title: string; element: HTMLElement } | null {
-  const el = (target as Element | null)?.closest?.<HTMLElement>(".pdf-block[data-pdf], [data-pdf-src], a[href]");
+  if (!(target instanceof Element)) return null;
+  const el = target.closest<HTMLElement>(".pdf-block[data-pdf], [data-pdf-src], a[href]");
   // A file of the media library has a menu of its own with this entry (#796).
   if (!el || el.closest("[data-own-menu]")) return null;
   if (el.matches(".pdf-block")) return fileLink.test(el.dataset.pdf || "") ? { src: el.dataset.pdf!, title: el.dataset.title || "PDF", element: el } : null;
@@ -75,14 +77,11 @@ function pdfAt(target: EventTarget | null): { src: string; title: string; elemen
 export function PdfViewerHost() {
   const t = useT();
   const locale = useLocale();
-  const localeRef = useRef(locale);
-  useEffect(() => {
-    localeRef.current = locale;
-  }, [locale]);
+  const decorateBlocks = useEffectEvent(() => decorate(document, locale));
   // "Im Seitenfenster öffnen" (#392): right-click, the context menu key or
   // a long press on a PDF – where the side panel can open (the app).
   const [menu, setMenu] = useState<{ x: number; y: number; src: string; title: string } | null>(null);
-  useEffect(() => {
+  useSubscription(() => {
     const show = (found: ReturnType<typeof pdfAt>, x: number, y: number) => {
       if (!found) return false;
       // From the keyboard there is no pointer: next to the element.
@@ -123,7 +122,7 @@ export function PdfViewerHost() {
     const click = (event: MouseEvent) => {
       const held = swallow;
       swallow = null;
-      if (!held || Date.now() - held.at > 1500 || !held.element.contains(event.target as Node)) return;
+      if (!held || Date.now() - held.at > 1500 || !(event.target instanceof Node) || !held.element.contains(event.target)) return;
       event.preventDefault();
       event.stopPropagation();
     };
@@ -145,10 +144,11 @@ export function PdfViewerHost() {
   }, []);
   // Links to PDFs in Flowplan open the viewer instead of downloading.
   // In text being edited only with ⌘/Ctrl, so clicking still places the caret.
-  useEffect(() => {
+  useSubscription(() => {
     const click = (event: MouseEvent) => {
       if (event.button !== 0 || event.defaultPrevented) return;
-      const link = (event.target as Element | null)?.closest?.("a[href]") as HTMLAnchorElement | null;
+      if (!(event.target instanceof Element)) return;
+      const link = event.target.closest<HTMLAnchorElement>("a[href]");
       if (!link) return;
       const href = link.getAttribute("href") || "";
       const block = link.closest<HTMLElement>(".pdf-block");
@@ -169,13 +169,13 @@ export function PdfViewerHost() {
       openPdf(href, title);
     };
     document.addEventListener("click", click, true);
-    decorate(document, localeRef.current);
+    decorateBlocks();
     // Only added content that brings a PDF block along (not every edit).
     const observer = new MutationObserver((records) => {
       for (const record of records)
         for (const node of record.addedNodes)
           if (node instanceof HTMLElement && (node.matches(".pdf-block") || node.querySelector(".pdf-block"))) {
-            decorate(document, localeRef.current);
+            decorateBlocks();
             return;
           }
     });
@@ -189,17 +189,19 @@ export function PdfViewerHost() {
   // The side panel: kept while it is open, with the PDF it shows (another
   // one replaces it, the same one goes to the page asked for).
   const [panel, setPanel] = useState<{ src: string; title: string; page?: number; n: number } | null>(null);
-  useEffect(() => {
+  useSubscription(() => {
     let n = 0;
     type Detail = { src: string; title: string; page?: number };
     const show = (event: Event) => {
-      const detail = (event as CustomEvent<Detail>).detail;
+      if (!(event instanceof CustomEvent)) return;
+      const detail: Detail = event.detail;
       if (!fileLink.test(detail?.src || "")) return;
       // A new viewer each time (fresh zoom, page and ink).
       setOpen({ src: detail.src, title: detail.title, page: detail.page, n: ++n });
     };
     const side = (event: Event) => {
-      const detail = (event as CustomEvent<Detail>).detail;
+      if (!(event instanceof CustomEvent)) return;
+      const detail: Detail = event.detail;
       if (!fileLink.test(detail?.src || "")) return;
       if (!pdfPanelAvailable()) return setOpen({ src: detail.src, title: detail.title, page: detail.page, n: ++n });
       setPanel({ src: detail.src, title: detail.title || "PDF", page: detail.page, n: ++n });

@@ -3,8 +3,8 @@ import { keepInstanceAi } from "./instance-ai";
 import { DatabaseSync } from "node:sqlite";
 import { randomUUID, randomBytes, createHash } from "node:crypto";
 import { createServer, type Server } from "node:http";
-import type { AddressInfo } from "node:net";
 import { join } from "node:path";
+import { tcpAddress } from "../helpers/tcp-address";
 
 keepInstanceAi();
 
@@ -39,7 +39,7 @@ async function startMock(): Promise<Mock> {
     });
   });
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", () => resolve()));
-  mock.base = `http://127.0.0.1:${(server.address() as AddressInfo).port}/v1`;
+  mock.base = `http://127.0.0.1:${tcpAddress(server.address()).port}/v1`;
   mock.close = () => new Promise((resolve) => server.close(() => resolve()));
   return mock;
 }
@@ -66,7 +66,7 @@ test("a list of all Docker Compose pages: every item a page link, no preamble", 
   const { context, page } = await person(browser, boot.workspace.id);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
-  const command = async (data: Record<string, unknown>) => {
+  const command = async <Input extends { action: string }>(data: Input) => {
     const response = await page.request.post("/api/command", { headers: { origin }, data });
     expect(response.ok(), await response.text()).toBe(true);
     return response.json();

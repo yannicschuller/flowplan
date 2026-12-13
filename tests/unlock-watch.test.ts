@@ -4,17 +4,22 @@
 // when a request about the page answers 423 or its live channel is closed
 // by the lock, and when another tab presses "Sperren" (BroadcastChannel,
 // else a storage event).
-import { test, mock } from "node:test";
+import { after, test, mock } from "node:test";
 import assert from "node:assert/strict";
+import { runInNewContext } from "node:vm";
 import { readFileSync } from "node:fs";
 import { Window } from "happy-dom";
 
 const win = new Window({ url: "https://flowplan.example.test/" });
-const g = globalThis as unknown as Record<string, unknown>;
-g.window = win;
-g.document = win.document;
-g.CustomEvent = win.CustomEvent;
-g.localStorage = win.localStorage;
+const browser = { window: win, document: win.document, CustomEvent: win.CustomEvent, localStorage: win.localStorage };
+for (const [key, value] of Object.entries(browser)) {
+  const previous = Object.getOwnPropertyDescriptor(globalThis, key);
+  Object.defineProperty(globalThis, key, { value, configurable: true, writable: true });
+  after(() => {
+    if (previous) Object.defineProperty(globalThis, key, previous);
+    else Reflect.deleteProperty(globalThis, key);
+  });
+}
 const { LOCKED_EVENT, UNLOCK_CHANNEL, announceLock, noteLocked, shieldWatch } = await import("../modules/page-locks/unlock-signal");
 const { FLUSH_LEAD_MS, RECHECK_MS, matchesLock, watchUnlock } = await import("../modules/documents/ui/unlock-watch");
 
@@ -184,14 +189,10 @@ test("Sperren in another tab: BroadcastChannel, else a storage event", async () 
 });
 
 test("without BroadcastChannel the signal goes through localStorage", () => {
-  const had = g.BroadcastChannel;
-  delete g.BroadcastChannel;
-  try {
-    announceLock(`journal:${JOURNAL}`);
-    assert.equal(JSON.parse(win.localStorage.getItem(UNLOCK_CHANNEL)!).lock, `journal:${JOURNAL}`);
-  } finally {
-    g.BroadcastChannel = had;
-  }
+  const key = `journal:${JOURNAL}`;
+  win.localStorage.removeItem(UNLOCK_CHANNEL);
+  runInNewContext(`(${announceLock.toString()})(key)`, { window: win, localStorage: win.localStorage, UNLOCK_CHANNEL, key });
+  assert.equal(JSON.parse(win.localStorage.getItem(UNLOCK_CHANNEL)!).lock, `journal:${JOURNAL}`);
 });
 
 test("shown again after the unlock ran out: checked at once", async () => {

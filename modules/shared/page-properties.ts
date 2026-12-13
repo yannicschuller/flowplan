@@ -34,7 +34,7 @@ export const PAGE_PROPERTY_TYPES = [
 ] as const;
 export type PagePropertyType = (typeof PAGE_PROPERTY_TYPES)[number];
 export const COMPUTED_PAGE_PROPERTIES: readonly PagePropertyType[] = ["created_at", "updated_at", "created_by", "updated_by"];
-export const isComputedProperty = (type: string) => (COMPUTED_PAGE_PROPERTIES as readonly string[]).includes(type);
+export const isComputedProperty = (type: string) => COMPUTED_PAGE_PROPERTIES.some((entry) => entry === type);
 
 export const MAX_TAG_NAME = 60,
   MAX_PROPERTY_NAME = 80,
@@ -220,7 +220,7 @@ export function parseSearchTokens(
       // "Health/Skin/Eczema", even without a tag "Health" itself.
       const tagIds = [...new Set([...(tagByName.get(foldName(name)) ?? []), ...tagIdsWithinName(taxonomy.tags, foldName(name))])];
       if (!tagIds.length) return match;
-      tags.push({ tagId: tagIds[0], ...(tagIds.length > 1 ? { tagIds } : {}), exclude: minus === "-" });
+      tags.push({ tagId: tagIds[0], ...(tagIds.length > 1 && { tagIds }), exclude: minus === "-" });
       tokens.push(match.trim());
       return lead1 || " ";
     }
@@ -341,7 +341,7 @@ export function isBarCollapsed(choice: boolean | null | undefined, visibleCount:
 }
 
 // The tags of the collapsed line: the first `max`, and how many more.
-export function summaryTags<T>(tags: readonly T[], max = SUMMARY_TAGS): { shown: T[]; more: number } {
+export function summaryTags<T>(tags: readonly T[], max = SUMMARY_TAGS) {
   const n = Math.max(0, Math.floor(max));
   return { shown: tags.slice(0, n), more: Math.max(0, tags.length - n) };
 }

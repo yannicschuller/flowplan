@@ -47,7 +47,7 @@ export function watchUnlock(w: UnlockWatch): () => void {
     }, Math.max(0, Math.min(ms, MAX_TIMEOUT)));
     timers.add(timer);
   };
-  const check = async () => {
+  const check = () => {
     if (stopped) return;
     // One at a time; a signal meanwhile asks once more afterwards.
     if (checking) {
@@ -55,45 +55,48 @@ export function watchUnlock(w: UnlockWatch): () => void {
       return;
     }
     checking = true;
-    try {
-      await w.check();
-    } catch {
-      // Offline or the server away: the next signal or the re-check tries again.
-    } finally {
+    const finished = () => {
       checking = false;
-    }
-    if (again && !stopped) {
-      again = false;
-      void check();
+      if (again && !stopped) {
+        again = false;
+        check();
+      }
+    };
+    try {
+      w.check().then(finished, finished);
+    } catch {
+      finished();
     }
   };
   // After the unlock ran out: checked until the page data changes (the
   // owner then stops this watch) – the device's clock may run ahead.
   const expired = () => {
-    void check();
+    check();
     later(expired, RECHECK_MS);
   };
   if (w.until !== null) {
     const left = w.until - Date.now();
-    if (left > FLUSH_LEAD_MS) later(() => void w.flush().catch(() => {}), left - FLUSH_LEAD_MS);
+    if (left > FLUSH_LEAD_MS) later(() => {
+      Promise.resolve().then(() => w.flush()).catch(check);
+    }, left - FLUSH_LEAD_MS);
     later(expired, left + 250);
   }
   const about = (detail: LockedDetail | undefined) =>
     !!detail && ((!!detail.pageId && w.ids.includes(detail.pageId)) || w.ids.some((id) => detail.url.includes(id)));
   const onLocked = (event: Event) => {
-    if (about((event as CustomEvent<LockedDetail>).detail)) void check();
+    if (about((event as CustomEvent<LockedDetail>).detail)) check();
   };
   const onMessage = (event: MessageEvent) => {
-    if (matchesLock(w.keys, (event.data as { lock?: unknown } | null)?.lock)) void check();
+    if (matchesLock(w.keys, (event.data as { lock?: unknown } | null)?.lock)) check();
   };
   const onStorage = (event: StorageEvent) => {
     if (event.key !== UNLOCK_CHANNEL || !event.newValue) return;
     try {
-      if (matchesLock(w.keys, JSON.parse(event.newValue).lock)) void check();
+      if (matchesLock(w.keys, JSON.parse(event.newValue).lock)) check();
     } catch {}
   };
   const onShown = () => {
-    if (document.visibilityState !== "hidden" && w.until !== null && Date.now() >= w.until) void check();
+    if (document.visibilityState !== "hidden" && w.until !== null && Date.now() >= w.until) check();
   };
   let channel: BroadcastChannel | null = null;
   try {

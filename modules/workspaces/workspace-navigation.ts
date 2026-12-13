@@ -1,3 +1,5 @@
+import { z } from "zod";
+import { isOneOf } from "@/modules/shared/is-one-of";
 import { WORKSPACE_PLACES, type WorkspacePlace, type WorkspaceNavigation } from "@/modules/shared/workspace-navigation-types";
 export { WORKSPACE_PLACES, type WorkspacePlace, type WorkspaceNavigation } from "@/modules/shared/workspace-navigation-types";
 import type { HomeWidgetKind } from "@/modules/shared/home-widget-kinds";
@@ -7,10 +9,9 @@ export const NO_NAVIGATION: WorkspaceNavigation = { library: false, hidden: [] }
 // tasks of one's own and no diary. The person can change it.
 export const LIBRARY_SUGGESTED_HIDDEN: readonly WorkspacePlace[] = ["tasks", "journal"];
 
-const known = new Set<string>(WORKSPACE_PLACES);
-export const isWorkspacePlace = (value: unknown): value is WorkspacePlace => typeof value === "string" && known.has(value);
+export const isWorkspacePlace = <T>(value: T): value is T & WorkspacePlace => isOneOf(WORKSPACE_PLACES, value);
 // Known places, each once, in the list's order.
-export const placesOf = (list: unknown): WorkspacePlace[] => {
+export const placesOf = (list: readonly unknown[] | null | undefined): WorkspacePlace[] => {
   if (!Array.isArray(list)) return [];
   const chosen = new Set(list.filter(isWorkspacePlace));
   return WORKSPACE_PLACES.filter((p) => chosen.has(p));
@@ -19,18 +20,21 @@ export const placesOf = (list: unknown): WorkspacePlace[] => {
 // The stored value read leniently: a JSON string or an object; anything
 // else (NULL, broken JSON) is neither. Unknown places (dropped by a later
 // version) are left out.
-export function navigationOf(value: unknown): WorkspaceNavigation {
+const storedNavigation = z.transform((value): WorkspaceNavigation => {
   let data = value;
-  if (typeof data === "string") {
+  const text = z.string().safeParse(value);
+  if (text.success) {
     try {
-      data = JSON.parse(data);
+      data = JSON.parse(text.data);
     } catch {
       return { ...NO_NAVIGATION, hidden: [] };
     }
   }
-  if (!data || typeof data !== "object" || Array.isArray(data)) return { ...NO_NAVIGATION, hidden: [] };
-  const d = data as { library?: unknown; hidden?: unknown };
-  return { library: d.library === true, hidden: placesOf(d.hidden) };
+  if (!z.util.isObject(data)) return { ...NO_NAVIGATION, hidden: [] };
+  return { library: data.library === true, hidden: Array.isArray(data.hidden) ? placesOf(data.hidden) : [] };
+});
+export function navigationOf(value: z.input<typeof storedNavigation>): WorkspaceNavigation {
+  return storedNavigation.parse(value);
 }
 export const isDefaultNavigation = (nav: WorkspaceNavigation) => !nav.library && !nav.hidden.length;
 
@@ -53,12 +57,13 @@ export const ownLibrary = (space: NavigationSpace) => !!(space.own_library ?? sp
 // Widgets of the start page that belong to a place: not offered in the
 // gallery while the place is hidden; one already placed still shows (#1005). A tasks widget only with "My tasks" as
 // its source – one over a database view stays.
-export const HOME_WIDGET_PLACE: Partial<Record<HomeWidgetKind, WorkspacePlace>> = {
+type WidgetPlaces = { [Kind in HomeWidgetKind]?: WorkspacePlace };
+export const HOME_WIDGET_PLACE: WidgetPlaces = {
   tasks: "tasks",
   journal: "journal",
   study: "study",
 };
 export function widgetPlace(widget: { kind: HomeWidgetKind; config?: unknown }): WorkspacePlace | undefined {
-  if (widget.kind === "tasks" && (widget.config as { source?: unknown } | undefined)?.source === "view") return undefined;
+  if (widget.kind === "tasks" && z.util.isObject(widget.config) && widget.config.source === "view") return undefined;
   return HOME_WIDGET_PLACE[widget.kind];
 }

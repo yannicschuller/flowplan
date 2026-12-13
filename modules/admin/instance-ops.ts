@@ -36,13 +36,6 @@ import { multiProcess, processIndex, processTable } from "@/modules/platform/clu
 import { poolStats } from "@/modules/platform/db-driver";
 import { workerPoolState } from "@/modules/platform/worker-pool";
 
-function fileSize(path: string) {
-  try {
-    return statSync(path).size;
-  } catch {
-    return 0;
-  }
-}
 // The uploads' bytes: files and the files kept with templates.
 export async function uploadBytes() {
   return (
@@ -53,7 +46,6 @@ export async function uploadBytes() {
 // shared=false (the metrics of a cluster pod that does not lead): only what
 // belongs to this process, no counts from the database.
 export async function instanceMetrics(options: { shared?: boolean } = {}) {
-  const dir = resolve(/*turbopackIgnore: true*/ process.env.FLOWPLAN_DATA_DIR || "./data");
   const shared = options.shared ?? true;
   // Not run at all when not shared.
   const count = async (table: PgTable, where?: SQL) => (shared ? await figure(orm.select({ n: countRows() }).from(table).where(where)) : 0);
@@ -132,7 +124,7 @@ export async function prometheusMetrics() {
   // of them; what is its own carries its number, the installation's figures
   // are the same from each, and the supervisor's table (flowplan_host_*)
   // covers all processes in every scrape.
-  const own: Record<string, string> = { ...(cluster ? { instance_id: instanceId() } : {}), ...(multiProcess() ? { process: String(processIndex()) } : {}) };
+  const own = { ...(cluster && { instance_id: instanceId() }), ...(multiProcess() && { process: String(processIndex()) }) };
   const m = await instanceMetrics({ shared }),
     lines: string[] = [];
   const metric = (

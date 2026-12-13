@@ -18,7 +18,7 @@ test("two people: private brainstorming, planning poker, gathering and timer mus
   page.on("pageerror", (e) => errors.push(e.message));
   await page.request.post("/api/auth/demo", { headers: { origin } });
   const boot = await (await page.request.get("/api/bootstrap")).json();
-  const command = async (data: Record<string, unknown>) => {
+  const command = async <Input extends { action: string }>(data: Input) => {
     const r = await page.request.post("/api/command", { headers: { origin }, data });
     expect(r.ok(), await r.text()).toBe(true);
     return r.json();
@@ -148,7 +148,7 @@ test("phone: the private mode banner and the estimation panel fit the screen", a
   test.skip(info.project.name !== "mobile", "Phone layout");
   await page.request.post("/api/auth/demo", { headers: { origin } });
   const boot = await (await page.request.get("/api/bootstrap")).json();
-  const post = (data: Record<string, unknown>) => page.request.post("/api/command", { headers: { origin }, data }).then((r) => r.json());
+  const post = <Input extends { action: string }>(data: Input) => page.request.post("/api/command", { headers: { origin }, data }).then((r) => r.json());
   await post({ action: "profile.onboarded" });
   const board = await post({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title: `Handy ${Date.now()}`, kind: "whiteboard" });
   const data = await (await page.request.get(`/api/pages/${board.id}`)).json();
@@ -183,7 +183,7 @@ test("phone: the private mode banner and the estimation panel fit the screen", a
 test("moderation: one setup panel at a time, panels fit, running tools in one column", async ({ page }) => {
   await page.request.post("/api/auth/demo", { headers: { origin } });
   const boot = await (await page.request.get("/api/bootstrap")).json();
-  const post = (data: Record<string, unknown>) => page.request.post("/api/command", { headers: { origin }, data }).then((r) => r.json());
+  const post = <Input extends { action: string }>(data: Input) => page.request.post("/api/command", { headers: { origin }, data }).then((r) => r.json());
   await post({ action: "profile.onboarded" });
   const board = await post({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title: `Panels ${Date.now()}`, kind: "whiteboard" });
   await page.goto(`/#page=${board.id}`);

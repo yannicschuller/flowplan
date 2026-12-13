@@ -9,7 +9,7 @@ import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { Identity } from "../modules/shared/types";
+import type { Identity, Page } from "../modules/shared/types";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-calls-breakout-board-"));
 process.env.APP_URL = "https://flowplan.example.test";
 for (const key of ["LIVEKIT_URL", "LIVEKIT_API_KEY", "LIVEKIT_API_SECRET", "LIVEKIT_API_URL", "LIVEKIT_EGRESS", "LIVEKIT_EGRESS_DIR", "CALLS_MAX_PARTICIPANTS"]) delete process.env[key];
@@ -24,7 +24,7 @@ const store = await import("../modules/calls/store");
 const media = await import("../modules/calls/media");
 const bb = await import("../modules/calls/breakout-board");
 const { breakoutFollowKey, parseBreakoutFollow } = await import("../modules/whiteboards/ui/breakout-follow");
-import type { Page } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 const { enterContentLocale } = await import("../modules/platform/content-locale");
 // German texts expected: content outside of a request in German, not in the default language.
 enterContentLocale("de");
@@ -34,7 +34,7 @@ async function user(name: string): Promise<Identity> {
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${uid}@example.com`);
   return { id: uid, name, email: `${uid}@example.com`, groups: [], isAdmin: false, disabled: 0, created_at: "" };
 }
-const fails = async (fn: () => unknown, status: number) => assert.rejects(async () => fn(), (e: { status?: number }) => e.status === status);
+const fails = async <Result>(fn: () => Result, status: number) => assert.rejects(async () => fn(), (e: { status?: number }) => e.status === status);
 
 // Mara owns the workspace; Ben edits; Cleo reads (comments on: she
 // speaks in calls, and moderates one she starts); Gus is a guest who reads one page.
@@ -50,7 +50,7 @@ await run("INSERT INTO members VALUES(?,?,?)", wid, gus.id, "viewer");
 await run("INSERT INTO workspace_guests(workspace_id,user_id) VALUES(?,?)", wid, gus.id);
 await setWorkspaceModules(mara, { workspaceId: wid, turnOn: ["calls"] });
 const newPage = async (title: string, kind: "whiteboard" | "document") => {
-  const pid = ((await command(mara, { action: "page.create", workspaceId: wid, spaceId: boot.spaces[0].id, title, kind })) as { id: string }).id;
+  const pid = createdResult(await command(mara, { action: "page.create", workspaceId: wid, spaceId: boot.spaces[0].id, title, kind })).id;
   await command(mara, { action: "grant.set", resourceId: pid, userId: gus.id, role: "viewer" });
   return { kind: "page" as const, id: pid };
 };

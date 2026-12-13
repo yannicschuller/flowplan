@@ -4,6 +4,7 @@ import { DatabaseSync } from "node:sqlite";
 import { join } from "node:path";
 import { FEATURE_BLOCKS } from "../../modules/feature-modules/feature-blocks";
 import { FEATURE_MODULES, OPT_IN_MODULES } from "../../modules/instance/feature-modules";
+import { createdResult } from "../helpers/created-result";
 
 // #836: the building blocks as cards (Settings → Funktionen), the workspace's
 // switches (Settings → Arbeitsbereich → Funktionen) and the hint on a page of
@@ -61,7 +62,7 @@ async function signedIn(browser: Browser, token: string, home = true) {
   await expect(page.getByRole("button", { name: /Neue Seite/ }).first()).toBeVisible({ timeout: LOAD });
   return { context, page };
 }
-const command = (page: Page, data: Record<string, unknown>) => page.request.post(`${origin}/api/command`, { headers: { origin }, data });
+const command = <Input extends { action: string }>(page: Page, data: Input) => page.request.post(`${origin}/api/command`, { headers: { origin }, data });
 const bootOf = async (page: Page) => await (await page.request.get(`${origin}/api/bootstrap`)).json();
 async function shot(page: Page, name: string) {
   const dir = process.env.FEATURE836_SHOTS;
@@ -95,7 +96,7 @@ test("cards: groups, always-on blocks, toggling, the warning, what goes along an
     const boot = await bootOf(page);
     const made = await command(page, { action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, kind: "database", databaseKind: "flashcards", title: "Vokabeln" });
     expect(made.ok(), await made.text()).toBe(true);
-    const board = (await (await command(page, { action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, kind: "whiteboard", title: "Tafel" })).json()) as { id: string };
+    const board = createdResult(await (await command(page, { action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, kind: "whiteboard", title: "Tafel" })).json());
 
     // 1. Five groups; the fixed blocks without a switch.
     const cards = await openSettings(page, "features", "modules");
@@ -152,7 +153,7 @@ test("workspace: the owner switches a block off – the member can't create it, 
   try {
     const boot = await bootOf(o.page);
     addMember(boot.workspace.id, member.uid);
-    const board = (await (await command(o.page, { action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, kind: "whiteboard", title: "Altes Brett" })).json()) as { id: string };
+    const board = createdResult(await (await command(o.page, { action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, kind: "whiteboard", title: "Altes Brett" })).json());
 
     // The owner: Settings → Arbeitsbereich → Funktionen.
     const switches = await openSettings(o.page, "workspacefeatures", "workspace-modules");

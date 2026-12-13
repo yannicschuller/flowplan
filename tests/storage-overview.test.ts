@@ -4,6 +4,7 @@ import { createServer } from "node:http";
 import { mkdtempSync, mkdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { tcpAddress } from "./helpers/tcp-address";
 
 // S3 stand-in that answers ListObjectsV2 with a fixed listing.
 let listing: { key: string; size: number; modified: string }[] = [];
@@ -11,14 +12,18 @@ let broken = false;
 const server = createServer((req, res) => {
   req.resume();
   req.on("end", () => {
-    if (broken) return void res.writeHead(403).end("<Error><Code>AccessDenied</Code></Error>");
+    if (broken) {
+      res.writeHead(403).end("<Error><Code>AccessDenied</Code></Error>");
+      return undefined;
+    }
     if (req.method === "GET" && req.url?.includes("list-type=2")) {
       const contents = listing
         .map((o) => `<Contents><Key>${o.key}</Key><LastModified>${o.modified}</LastModified><Size>${o.size}</Size></Contents>`)
         .join("");
-      return void res
+      res
         .writeHead(200, { "Content-Type": "application/xml" })
         .end(`<?xml version="1.0"?><ListBucketResult><IsTruncated>false</IsTruncated>${contents}</ListBucketResult>`);
+      return undefined;
     }
     res.writeHead(200).end();
   });
@@ -31,7 +36,7 @@ server.unref();
 
 const dir = mkdtempSync(join(tmpdir(), "flowplan-overview-"));
 process.env.FLOWPLAN_DATA_DIR = dir;
-process.env.S3_ENDPOINT = `http://127.0.0.1:${(server.address() as { port: number }).port}`;
+process.env.S3_ENDPOINT = `http://127.0.0.1:${tcpAddress(server.address()).port}`;
 process.env.S3_BUCKET = "bucket";
 process.env.S3_ACCESS_KEY_ID = "key";
 process.env.S3_SECRET_ACCESS_KEY = "secret";
@@ -54,8 +59,8 @@ const file = async (mime: string, size: number) => {
   return fid;
 };
 const photo = await file("image/png", 3000),
-  clip = await file("video/mp4", 9000),
-  pdf = await file("application/pdf", 500);
+  clip = await file("video/mp4", 9000);
+await file("application/pdf", 500);
 
 test("counts, local breakdown and the bucket by media type", async () => {
   listing = [
@@ -84,7 +89,6 @@ test("counts, local breakdown and the bucket by media type", async () => {
   assert.equal(o.objectStorage.orphans, 1);
   assert.equal(o.objectStorage.backup!.bytes, 40800);
   assert.equal(o.objectStorage.backup!.lastModified, "2026-09-26T12:30:00Z");
-  void pdf;
 });
 
 test("an unreachable bucket is reported with its reason", async () => {

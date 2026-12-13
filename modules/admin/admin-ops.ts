@@ -13,7 +13,6 @@ import { audit } from "@/modules/platform/db";
 import { orm } from "@/modules/platform/orm";
 import { auditTable } from "@/modules/platform/db-schema/audit";
 import { calendarSyncMappingsTable } from "@/modules/platform/db-schema/calendar-sync-mappings";
-import { instanceSettingsTable } from "@/modules/platform/db-schema/instance-settings";
 import { issueSyncMapsTable } from "@/modules/platform/db-schema/issue-sync-maps";
 import { opsEventsTable } from "@/modules/platform/db-schema/ops-events";
 import { opsWorkersTable } from "@/modules/platform/db-schema/ops-workers";
@@ -81,6 +80,9 @@ const oe = opsEventsTable,
 
 /* ---------- Refused requests ---------- */
 
+function isEventKind(kind: string, counts: Record<OpsEventKind, number>): kind is OpsEventKind {
+  return kind in counts;
+}
 export async function opsEventSummary(now = Date.now(), days = 14) {
   await flushOpsEvents();
   const count = async (kind: OpsEventKind, since: number) => await countOf(oe, and(eq(oe.kind, kind), gte(oe.at, since)));
@@ -93,14 +95,14 @@ export async function opsEventSummary(now = Date.now(), days = 14) {
     d.setDate(d.getDate() + i);
     series.set(localDay(d.getTime()), { login_failure: 0, rate_limited: 0, anonymous_refused: 0, login_success: 0 });
   }
-  for (const e of (await orm.select({ kind: oe.kind, at: oe.at }).from(oe).where(gte(oe.at, start.getTime()))) as { kind: OpsEventKind; at: number }[]) {
+  for (const e of await orm.select({ kind: oe.kind, at: oe.at }).from(oe).where(gte(oe.at, start.getTime()))) {
     const day = series.get(localDay(e.at));
-    if (day && e.kind in day) day[e.kind]++;
+    if (day && isEventKind(e.kind, day)) day[e.kind]++;
   }
   return {
     totals: Object.fromEntries(
-      await mapAsync(opsEventKinds, async (kind) => [kind, { hour: await count(kind, now - 3600_000), day: await count(kind, now - DAY), week: await count(kind, now - 7 * DAY) }]),
-    ) as Record<OpsEventKind, { hour: number; day: number; week: number }>,
+      await mapAsync(opsEventKinds, async (kind) => [kind, { hour: await count(kind, now - 3600_000), day: await count(kind, now - DAY), week: await count(kind, now - 7 * DAY) }] as const),
+    ),
     days: [...series].map(([day, counts]) => ({ day, ...counts })),
     anonymousBytesToday: await anonymousBytesToday("*", now),
   };
@@ -245,30 +247,33 @@ export const auditExportSchema = z.object({
   format: z.enum(["csv", "json"]).default("csv"),
 });
 // The activity log between two days (UTC, as stored), newest first.
-export async function auditExport(input: unknown) {
+export async function auditExport(input: Parameters<typeof auditExportSchema.parse>[0]) {
   const { from, to, format } = auditExportSchema.parse(input);
   if (from && to && from > to) throw new HttpError(400, "Das Startdatum liegt nach dem Enddatum.");
   const a = auditTable,
     u = usersTable;
-  const rows = (await orm
+  const rows = await orm
     .select({ created_at: a.created_at, name: u.name, email: u.email, action: a.action, resource_id: a.resource_id, detail: a.detail })
     .from(a)
     .leftJoin(u, eq(u.id, a.actor_id))
     .where(and(from ? gte(a.created_at, `${from} 00:00:00`) : undefined, to ? lte(a.created_at, `${to} 23:59:59`) : undefined))
     .orderBy(desc(a.created_at))
-    .limit(200000)) as { created_at: string; name: string | null; email: string | null; action: string; resource_id: string; detail: string }[];
+    .limit(200000);
   const name = `flowplan-audit-${from || "start"}-${to || localDay(Date.now())}`;
   if (format === "json")
     return {
       name: `${name}.json`,
       type: "application/json; charset=utf-8",
       body: JSON.stringify(
-        rows.map((r) => ({ at: r.created_at.replace(" ", "T") + "Z", person: r.name, email: r.email, action: r.action, resource: r.resource_id, detail: r.detail })),
+        rows.map((r) => {
+          if (r.created_at === null) throw new TypeError("Missing audit timestamp");
+          return { at: r.created_at.replace(" ", "T") + "Z", person: r.name, email: r.email, action: r.action, resource: r.resource_id, detail: r.detail };
+        }),
         null,
         1,
       ),
     };
-  const cell = (v: unknown) => {
+  const cell = (v: string | null) => {
     const text = String(v ?? "");
     // Spreadsheet programs must not run formulas from the log.
     const safe = CSV_FORMULA.test(text) ? `'${text}` : text;
@@ -294,7 +299,7 @@ const alertsSchema = z.object({
   events: z.array(z.enum(alertEvents)).max(alertEvents.length),
   newSecret: z.boolean().optional(),
 });
-export async function saveAlertSettings(actorId: string, input: unknown) {
+export async function saveAlertSettings(actorId: string, input: Parameters<typeof alertsSchema.parse>[0]) {
   const { url, events, newSecret } = alertsSchema.parse(input);
   if (!url) {
     await writeSetting(ALERTS_KEY, null);
@@ -337,7 +342,13 @@ export async function activeAlerts(
   await flushOpsEvents();
   const logins = await countOf(oe, and(eq(oe.kind, "login_failure"), gte(oe.at, now - 3600_000)));
   if (logins >= LOGIN_ALERT_THRESHOLD) result.push({ event: "login_failures", detail: String(logins) });
-  const replica = await (await import("./litestream-health")).openLitestreamIncident().catch(() => null);
+  const { openLitestreamIncident } = await import("./litestream-health");
+  let replica;
+  try {
+    replica = await openLitestreamIncident();
+  } catch {
+    replica = null;
+  }
   if (replica)
     result.push({
       event: "litestream_stuck",
@@ -349,7 +360,13 @@ export async function activeAlerts(
         .filter(Boolean)
         .join(", "),
     });
-  const restarts = await (await import("@/modules/admin/restarts/history")).openRestartIncident(now).catch(() => null);
+  const { openRestartIncident } = await import("@/modules/admin/restarts/history");
+  let restarts;
+  try {
+    restarts = await openRestartIncident(now);
+  } catch {
+    restarts = null;
+  }
   if (restarts) result.push({ event: "unexpected_restart", detail: String(restarts.restarts) });
   return result;
 }
@@ -390,11 +407,11 @@ export async function sendTestAlert(actorId: string) {
 
 /* ---------- Worker ---------- */
 
-const runtime = globalThis as unknown as { flowplanOpsTimer?: ReturnType<typeof setInterval>; flowplanOpsSwept?: number };
+const runtime: typeof globalThis & { flowplanOpsTimer?: ReturnType<typeof setInterval>; flowplanOpsSwept?: number } = globalThis;
 // What the features above admin sweep with the leader's duties (custom domains,
 // abandoned imports, print views, spam protection of forms): the list is
 // modules/api/instance-duties.ts, which instrumentation.ts passes in.
-export type OpsSweep = (now: number) => Promise<unknown>;
+export type OpsSweep = (now: number) => Promise<number | void>;
 // Every ten minutes: counters written, health alerts checked; once a day the
 // old counters go.
 export function startOpsWorker(featureSweeps: readonly OpsSweep[]) {

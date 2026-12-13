@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { namedBootstrapEntry, namedBootstrapEntries } from "../helpers/bootstrap-result";
 
 // The own order of the workspaces (#991): dragged in the workspace menu or
 // moved with Alt + ↑/↓, on phones in "Anordnen" by the handles; saved for
@@ -19,7 +20,7 @@ test.afterEach(async () => {
 
 async function setUp(page: Page, label: string) {
   await page.request.post("/api/auth/demo", { headers: { origin } });
-  const command = async (data: Record<string, unknown>) => {
+  const command = async <Input extends { action: string }>(data: Input) => {
     const response = await page.request.post("/api/command", { headers: { origin }, data });
     expect(response.ok(), await response.text()).toBe(true);
     return response.json();
@@ -31,16 +32,16 @@ async function setUp(page: Page, label: string) {
     } catch {}
   });
   const boot = await (await page.request.get("/api/bootstrap")).json();
-  const before = (boot.workspaces as { id: string }[]).map((w) => w.id);
+  const before = namedBootstrapEntries(boot.workspaces).map((w) => w.id);
   const stamp = Date.now();
-  const first = boot.workspace.name as string;
+  const first = namedBootstrapEntry(boot.workspace).name;
   const second = `Zweiter ${label} ${stamp}`;
   const third = `Dritter ${label} ${stamp}`;
   await command({ action: "workspace.create", name: second });
   await command({ action: "workspace.create", name: third });
   // The demo account may come with workspaces of its own: arrange these
   // three first, in this order.
-  const ids = async () => ((await (await page.request.get("/api/bootstrap")).json()).workspaces as { id: string; name: string }[]);
+  const ids = async () => namedBootstrapEntries((await (await page.request.get("/api/bootstrap")).json()).workspaces);
   const all = await ids();
   const id = (name: string) => all.find((w) => w.name === name)!.id;
   restore = async () => {

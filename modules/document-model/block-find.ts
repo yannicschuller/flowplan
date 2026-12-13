@@ -1,13 +1,15 @@
 // Blocks by their id in a document (#88, modules/document-model/block-ids.ts): no editor
 // needed, so a jump (modules/app-shell/jump.ts) finds a block without loading TipTap.
 // Shared by server and browser.
+import { z } from "zod";
 import type { Node } from "@tiptap/pm/model";
 
 // Generated ids are 8 lowercase letters and digits; imported ones (Obsidian
 // "^id", AFFiNE block ids …) keep this simple alphabet too.
 export const BLOCK_ID = /^[A-Za-z0-9_-]{1,64}$/;
-export const validBlockId = (value: unknown): string | null =>
-  typeof value === "string" && BLOCK_ID.test(value) ? value : null;
+const blockId = z.string().regex(BLOCK_ID);
+export const validBlockId = (value: Parameters<typeof blockId.safeParse>[0]): string | null =>
+  value == null ? null : blockId.safeParse(value).data ?? null;
 
 // The first paragraph of a list item is the item's text: the item has the id.
 const ITEMS = ["listItem", "taskItem"];

@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import type { SftpLogin } from "../modules/admin/sftp";
 import { keyPairThatParses, startSftpServer } from "./helpers/sftp-server";
 
 const dir = mkdtempSync(join(tmpdir(), "flowplan-sftp-backup-"));
@@ -21,7 +22,7 @@ const { remoteDirectory, sftpSpace } = await import("../modules/admin/sftp");
 const server = await startSftpServer(remote, { user: "backup", password: "richtig-geheim" });
 after(() => server.close());
 const admin = id();
-const settings = (extra: Record<string, unknown> = {}) => ({
+const settings = (extra: Partial<SftpLogin> & { auth?: "password" | "key"; directory?: string } = {}) => ({
   enabled: true,
   host: "127.0.0.1",
   port: server.port,
@@ -278,18 +279,19 @@ test("a run of another instance blocks; one without a heartbeat is taken over", 
   assert.equal(after.running, false);
 });
 
-test("the scheduled backup skips the SFTP target while a run is going on there", async () => {
+test("the scheduled backup skips the SFTP target while a run is going on there", async (t) => {
   const last = (await backup.sftpBackupStatus()).last;
   const files = remoteFiles();
   await foreignRun(Date.now());
   const warned: string[] = [];
-  const warn = console.warn;
-  console.warn = (...args: unknown[]) => void warned.push(args.join(" "));
+  const warn = t.mock.method(console, "warn", (...args: unknown[]) => {
+    warned.push(args.join(" "));
+  });
   try {
     const local = await runScheduledBackup(Date.UTC(2026, 10, 9, 6, 0));
     assert.equal(local.error, null, "the database backup itself is done");
   } finally {
-    console.warn = warn;
+    warn.mock.restore();
   }
   assert.ok(warned.some((w) => /SFTP backup skipped/.test(w)), "the skip is logged");
   assert.deepEqual((await backup.sftpBackupStatus()).last, last, "the SFTP target was left alone");
@@ -301,7 +303,7 @@ test("the scheduled database backup runs one at a time as well", async () => {
   const both = await Promise.allSettled([runScheduledBackup(Date.UTC(2026, 10, 9, 7, 0)), runScheduledBackup(Date.UTC(2026, 10, 9, 7, 1))]);
   const refused = both.filter((r) => r.status === "rejected");
   assert.equal(refused.length, 1);
-  assert.equal((refused[0] as PromiseRejectedResult).reason.status, 409);
+  assert.equal((refused[0]).reason.status, 409);
   assert.equal(both.filter((r) => r.status === "fulfilled").length, 1);
   // A run of another instance (cluster) blocks too, a stale one does not.
   const busy = (heartbeat: number) =>
@@ -329,13 +331,13 @@ test("the space on the target: statvfs where offered, else what the backups take
     ext_openssh_statvfs: (_: string, cb: (e: Error | undefined, info: Record<string, number>) => void) =>
       cb(undefined, { f_bsize: 4096, f_frsize: 4096, f_blocks: 1000, f_bfree: 400, f_bavail: 300 }),
   };
-  assert.deepEqual(await sftpSpace(fake as never, "."), { total: 4096_000, free: 1_228_800, used: 2_457_600 });
+  assert.deepEqual(await sftpSpace(fake, "."), { total: 4096_000, free: 1_228_800, used: 2_457_600 });
   const without = {
     ext_openssh_statvfs: () => {
       throw new Error("Server does not support this extended request");
     },
   };
-  assert.equal(await sftpSpace(without as never, "."), null);
+  assert.equal(await sftpSpace(without, "."), null);
 });
 
 test("folders on the server cannot leave the login folder by ..", async () => {

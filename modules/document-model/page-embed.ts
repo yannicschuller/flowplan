@@ -14,6 +14,8 @@
 // with their own rights (GET /api/page-embed, modules/document-model/page-embed-server.ts),
 // and shown read-only; editing happens at the source.
 
+import { z } from "zod";
+
 export const PAGE_EMBED_VERSION = 1;
 // An embed inside an embed is shown; one level further only a link.
 export const EMBED_MAX_DEPTH = 2;
@@ -25,7 +27,10 @@ export const EMBED_HEADING_MAX = 200;
 const ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const BLOCK = /^[A-Za-z0-9_-]{1,64}$/;
 
-export const isEmbedPageId = (value: unknown): value is string => typeof value === "string" && ID.test(value);
+const embedId = z.string().regex(ID);
+const embedBlock = z.string().regex(BLOCK).catch("");
+const embedHeading = z.string().catch("");
+export const isEmbedPageId = (value: Parameters<typeof embedId.safeParse>[0]): value is string => embedId.safeParse(value).success;
 export const embedAddress = (pageId: string) => `/#page=${pageId}`;
 // The page an embed's address names ("/#page=<id>", also a bare id), or "".
 export function embedPageId(value: string | null | undefined) {
@@ -34,20 +39,20 @@ export function embedPageId(value: string | null | undefined) {
   const m = /^\/?#page=([0-9a-f-]{36})$/i.exec(text);
   return m && ID.test(m[1]) ? m[1].toLowerCase() : "";
 }
-export const cleanEmbedBlock = (value: unknown) => (typeof value === "string" && BLOCK.test(value) ? value : "");
-export const cleanEmbedHeading = (value: unknown) =>
-  typeof value === "string" ? value.replace(/[\u0000-\u001f\u007f]/g, " ").replace(/\s+/g, " ").trim().slice(0, EMBED_HEADING_MAX) : "";
+export const cleanEmbedBlock = (value: Parameters<typeof embedBlock.parse>[0]) => embedBlock.parse(value);
+export const cleanEmbedHeading = (value: Parameters<typeof embedHeading.parse>[0]) =>
+  embedHeading.parse(value).replace(/(?=\p{ASCII})\p{Cc}/gu, " ").replace(/\s+/g, " ").trim().slice(0, EMBED_HEADING_MAX);
 
 // The stored attributes, cleaned (the sanitizer and the editor).
 export type PageEmbedAttrs = { pageId: string; blockId: string; heading: string };
-export function embedAttributes(attrs: PageEmbedAttrs): Record<string, string> {
+export function embedAttributes(attrs: PageEmbedAttrs) {
   const pageId = embedPageId(attrs.pageId);
   const blockId = cleanEmbedBlock(attrs.blockId);
   const heading = cleanEmbedHeading(attrs.heading);
   return {
     "data-page-embed": pageId ? embedAddress(pageId) : "",
-    ...(blockId ? { "data-embed-block": blockId } : {}),
-    ...(heading ? { "data-embed-heading": heading } : {}),
+    ...(!!blockId && { "data-embed-block": blockId }),
+    ...(!!heading && { "data-embed-heading": heading }),
     "data-embed-v": String(PAGE_EMBED_VERSION),
   };
 }
@@ -62,7 +67,7 @@ export function readEmbedElement(element: { getAttribute(name: string): string |
 // "![[Title]]", "![[Title#Heading]]" (also "![[Folder/Title#A#B|alias]]":
 // the last part of the path and the last heading) on a line of its own.
 // Block embeds (#^id) are not embeds of pages or sections.
-const SYNTAX = /^!\[\[([^\[\]\n|#^]+?)(?:#([^\[\]\n|^]*))?(?:\|[^\[\]\n]*)?\]\]$/;
+const SYNTAX = /^!\[\[([^[\]\n|#^]+?)(?:#([^[\]\n|^]*))?(?:\|[^[\]\n]*)?\]\]$/;
 export function parseEmbedSyntax(text: string): { title: string; heading: string } | null {
   const m = SYNTAX.exec(text.trim());
   if (!m) return null;
@@ -72,7 +77,7 @@ export function parseEmbedSyntax(text: string): { title: string; heading: string
 }
 // The Obsidian syntax of an embed (the Markdown export): characters a
 // note's name cannot hold become spaces.
-const wikiPart = (text: string) => text.replace(/[\[\]|#^\n]/g, " ").replace(/\s+/g, " ").trim();
+const wikiPart = (text: string) => text.replace(/[[\]|#^\n]/g, " ").replace(/\s+/g, " ").trim();
 export const embedSyntax = (title: string, heading: string) => `![[${wikiPart(title) || "Untitled"}${heading && wikiPart(heading) ? `#${wikiPart(heading)}` : ""}]]`;
 
 // The page a typed or pasted "![[Title]]" names: a document of that title,

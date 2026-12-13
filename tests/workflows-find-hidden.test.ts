@@ -13,8 +13,8 @@ const S = await import("./helpers/workflow-setup");
 const { act, editor, node, chain, workflow, runsOf, outputOf, manual, fields, makeDatabase } = S;
 
 test("find records neither filters nor sorts on a property hidden from the runner", async () => {
-  const dbFields = [...fields, { id: "secret", name: "Secret", type: "text", access: { read: "owners" } }];
-  const dbId = await makeDatabase("Salaries", dbFields as never);
+  const dbFields: typeof fields = [...fields, { id: "secret", name: "Secret", type: "text", access: { read: "owners" } }];
+  const dbId = await makeDatabase("Salaries", dbFields);
   await act({ action: "row.create", pageId: dbId, cells: { title: "First", secret: "zz-90000" } });
   await act({ action: "row.create", pageId: dbId, cells: { title: "Second", secret: "aa-10000" } });
   const t = node("trigger.manual", { inputs: [] }, "Start");

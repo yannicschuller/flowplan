@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { nowText } from "../modules/platform/db-driver/dialect";
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -6,6 +7,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import * as Y from "yjs";
 import type { Identity, Page } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-journal-"));
 const { run, id, one } = await import("../modules/platform/db");
 const { createWorkspace } = await import("../modules/workspaces/seed");
@@ -28,7 +30,7 @@ await run(
   "Jana",
   "jana@example.test",
 );
-const user = {
+const user: Identity = {
   id: uid,
   name: "Jana",
   email: "jana@example.test",
@@ -36,23 +38,25 @@ const user = {
   isAdmin: false,
   disabled: 0,
   created_at: "",
-} as Identity;
+};
 const wid = await createWorkspace(user.id, "Journal");
 const space = (await bootstrap(user, wid)).spaces[0].id;
-const journalId = (
-  (await command(user, {
+const journalId = createdResult(
+  await command(user, {
     action: "page.create",
     workspaceId: wid,
     spaceId: space,
     title: "Mein Journal",
     kind: "journal",
-  })) as { id: string }
+  }),
 ).id;
 const journal = async () => (await one<Page>("SELECT * FROM pages WHERE id=?", journalId))!;
 const roll = async (day: string) => await rollJournal(user, await journal(), day, day);
-const days = async () =>
-  ((await pageData(user, journalId)) as { journal: { days: { id: string; journal_date: string }[] } })
-    .journal.days;
+const days = async () => {
+  const result = await pageData(user, journalId);
+  assert.ok("journal" in result && result.journal);
+  return result.journal.days;
+};
 const html = async (pageId: string) =>
   String((await one<{ html: string }>("SELECT html FROM documents WHERE page_id=?", pageId))!.html);
 // Writes a document as a user would (a full Yjs state).
@@ -157,18 +161,18 @@ test("new tasks, completed carried tasks and text all count as an entry", async 
 
 test("the command rolls every journal of the workspace for today", async () => {
   const today = new Date().toISOString().slice(0, 10);
-  const result = (await command(user, {
+  const result = z.object({ changed: z.boolean() }).parse(await command(user, {
     action: "journal.roll",
     workspaceId: wid,
     date: today,
-  })) as { changed: boolean };
+  }));
   assert.equal(result.changed, true);
   assert.equal((await days())[0].journal_date, today);
-  const again = (await command(user, {
+  const again = z.object({ changed: z.boolean() }).parse(await command(user, {
     action: "journal.roll",
     workspaceId: wid,
     date: today,
-  })) as { changed: boolean };
+  }));
   assert.equal(again.changed, false);
   await assert.rejects(
     async () => await command(user, { action: "journal.roll", workspaceId: wid, date: "2026-02-30" }),
@@ -180,10 +184,10 @@ test("a deleted day is reported and can be created anew", async () => {
   const day = "2026-11-02";
   const first = (await roll(day)).dayId;
   await run("UPDATE pages SET deleted_at=? WHERE id=?", nowText(), first);
-  const again = (await rollJournal(user, await journal(), day, day)) as { dayId: string; changed: boolean; trashed?: boolean };
+  const again = await rollJournal(user, await journal(), day, day);
   assert.equal(again.trashed, true);
   assert.equal(again.dayId, first);
-  const fresh = (await rollJournal(user, await journal(), day, day, true)) as { dayId: string; changed: boolean };
+  const fresh = await rollJournal(user, await journal(), day, day, true);
   assert.equal(fresh.changed, true);
   assert.notEqual(fresh.dayId, first);
   // The deleted page stays in the trash as an ordinary page.
@@ -201,9 +205,7 @@ test("an invalid journal date is a validation error, not a crash", async () => {
 });
 
 test("Titel des Tages: new days get the ISO date; existing and renamed days keep theirs (#560)", async () => {
-  const isoId = (
-    (await command(user, { action: "page.create", workspaceId: wid, spaceId: space, title: "ISO-Journal", kind: "journal" })) as { id: string }
-  ).id;
+  const isoId = createdResult(await command(user, { action: "page.create", workspaceId: wid, spaceId: space, title: "ISO-Journal", kind: "journal" })).id;
   const rollIso = async (day: string) => (await rollJournal(user, (await one<Page>("SELECT * FROM pages WHERE id=?", isoId))!, day, day)).dayId;
   const page = async (pageId: string) => (await one<Page>("SELECT * FROM pages WHERE id=?", pageId))!;
   const setFormat = async (dayTitleFormat: string) =>
@@ -242,8 +244,8 @@ test("Titel des Tages: the presets in every language, all count as automatic (#5
     en: ["Thursday, 26 November 2026", "Thu, 26 Nov 2026", "2026-11-26", "2026-11-26 Thu", "Thu 2026-11-26"],
     de: ["Donnerstag, 26. November 2026", "Do., 26. Nov. 2026", "2026-11-26", "2026-11-26 Do.", "Do. 2026-11-26"],
   } as const;
-  for (const [locale, titles] of Object.entries(expected))
-    assert.deepEqual((["long", "short", "iso", "iso-weekday", "weekday-iso"] as const).map((format) => localTitle(date, locale as "en", format)), titles, locale);
+  for (const locale of ["en", "de"] as const)
+    assert.deepEqual((["long", "short", "iso", "iso-weekday", "weekday-iso"] as const).map((format) => localTitle(date, locale, format)), expected[locale], locale);
   // Whatever the journal's choice now: every preset in every language is
   // untouched (spaces and capitals aside), and the export writes it in its
   // language in the same form.
@@ -287,9 +289,7 @@ test("Titel des Tages: a custom pattern of tokens, recognised as the journal sto
 
 test("Titel des Tages: new presets and a custom pattern for new days, offline too (#571)", async () => {
   const { emptyJournalDays } = await import("../modules/journal/journal-days");
-  const journalId = (
-    (await command(user, { action: "page.create", workspaceId: wid, spaceId: space, title: "Muster-Journal", kind: "journal" })) as { id: string }
-  ).id;
+  const journalId = createdResult(await command(user, { action: "page.create", workspaceId: wid, spaceId: space, title: "Muster-Journal", kind: "journal" })).id;
   const journal = async () => (await one<Page>("SELECT * FROM pages WHERE id=?", journalId))!;
   const roll = async (day: string) => (await rollJournal(user, await journal(), day, day)).dayId;
   const page = async (pageId: string) => (await one<Page>("SELECT * FROM pages WHERE id=?", pageId))!;

@@ -16,6 +16,7 @@ import { join } from "node:path";
 import type { Identity } from "../modules/shared/types";
 import { LETTER, iwaChunk, iwaFile, pagesFile, pagesParts, pb, snappyLiterals, varint, zipOf } from "./helpers/pages-fixture";
 import { diagramPng } from "./helpers/png";
+import { createdResult } from "./helpers/created-result";
 
 const dir = mkdtempSync(join(tmpdir(), "flowplan-pages-"));
 process.env.FLOWPLAN_DATA_DIR = dir;
@@ -44,7 +45,7 @@ const owner = await user("Owner"),
   stranger = await user("Stranger");
 const wid = await createWorkspace(owner.id, "Pages");
 const team = (await bootstrap(owner, wid)).spaces[0].id;
-const doc = ((await command(owner, { action: "page.create", workspaceId: wid, spaceId: team, title: "Briefe", kind: "document" })) as { id: string }).id;
+const doc = createdResult(await command(owner, { action: "page.create", workspaceId: wid, spaceId: team, title: "Briefe", kind: "document" })).id;
 const uploads = join(dir, "uploads");
 mkdirSync(uploads, { recursive: true });
 async function file(name: string, bytes: Buffer) {
@@ -54,7 +55,7 @@ async function file(name: string, bytes: Buffer) {
   return fid;
 }
 const refused = async (promise: Promise<unknown>, status: number | number[], reason?: string) =>
-  await assert.rejects(promise, (e: unknown) => e instanceof HttpError && [status].flat().includes(e.status) && (!reason || (e instanceof PagesError && e.reason === reason)));
+  await assert.rejects(promise, (e) => e instanceof HttpError && [status].flat().includes(e.status) && (!reason || (e instanceof PagesError && e.reason === reason)));
 const PNG = diagramPng(40, 30);
 const JPEG = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(64)]);
 const letter = (options: Parameters<typeof pagesFile>[1] = {}) => pagesFile(LETTER, { pictures: { "skizze.png": PNG }, ...options });
@@ -180,7 +181,10 @@ test("bounds: huge declared lengths, truncated varints, nesting, objects, fields
     await refused(readPages(await withDocument(chunk(records))), 422);
   // Nesting: the storage's tables are three messages deep.
   await refused(readPages(await letter(), { ...PAGES_LIMITS, depth: 1 }), 422);
-  const guard = { limits: PAGES_LIMITS, tick() {}, clock() {}, step() {} } as unknown as Parameters<typeof fields>[4];
+  const guard = {
+    limits: PAGES_LIMITS, fields: 0, objects: 0, data: 0, steps: 0, deadline: Date.now() + PAGES_LIMITS.ms,
+    tick() {}, clock() {}, step() {},
+  } satisfies Parameters<typeof fields>[4];
   assert.throws(() => fields(Buffer.from([8, 1]), 0, 2, PAGES_LIMITS.depth + 1, guard, () => {}));
   // Objects, fields and time.
   await refused(readPages(await letter(), { ...PAGES_LIMITS, objects: 5 }), 413);
@@ -242,7 +246,7 @@ test("the Office preview's routes: content, permissions, pictures only when show
   await refused(image(owner, tricky, "Data/bild-500.png"), 415);
   // Password-protected: 415 with the reason.
   const lockedFile = await file("Geheim.pages", await letter({ extra: { ".iwpv2": Buffer.from("x") } }));
-  await assert.rejects(preview(owner, lockedFile), (e: unknown) => e instanceof HttpError && e.status === 415 && /Passwort/.test(e.message));
+  await assert.rejects(preview(owner, lockedFile), (e) => e instanceof HttpError && e.status === 415 && /Passwort/.test(e.message));
   // The search text.
   assert.equal((await pagesText(await letter(), 1000)).split("\n")[0], "Protokoll der Sitzung");
   await extractPendingFileTexts(50);

@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
@@ -6,6 +7,9 @@ import { existsSync, mkdtempSync, readdirSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { mapAsync } from "../modules/shared/each-async";
+import { createdResult } from "./helpers/created-result";
+import { tcpAddress } from "./helpers/tcp-address";
+import { tokenResult } from "./helpers/token-result";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-integrations-"));
 // The scheduled backups here are the portable SQLite copy on PostgreSQL too
@@ -46,8 +50,8 @@ views.push({ id: "cal", name: "Kalender", type: "calendar", filters: [], sorts: 
 await run("UPDATE databases SET views=? WHERE page_id=?", JSON.stringify(views), db);
 
 test("API tokens act as their owner; read tokens only read; nothing administrative", async () => {
-  const read = (await command(ana, { action: "token.create", name: "Skript", scope: "read" })) as { token: string };
-  const write = (await command(ana, { action: "token.create", name: "n8n", scope: "write" })) as { token: string; id: string };
+  const read = tokenResult(await command(ana, { action: "token.create", name: "Skript", scope: "read" }));
+  const write = z.object({ token: z.string(), id: z.string() }).parse(await command(ana, { action: "token.create", name: "n8n", scope: "write" }));
   assert.match(write.token, /^fp_/);
   assert.equal((await listApiTokens(ana)).length, 2);
   assert.equal(JSON.stringify(await listApiTokens(ana)).includes(write.token), false, "only a prefix is listed");
@@ -56,7 +60,7 @@ test("API tokens act as their owner; read tokens only read; nothing administrati
   assert.equal(writer.id, ana.id);
   assert.equal(writer.isAdmin, false);
   await assert.rejects(async () => await command(reader, { action: "row.create", pageId: db, cells: { title: "x" } }), /nur lesen/);
-  const created = (await command(writer, { action: "row.create", pageId: db, cells: { title: "Per API" } })) as { id: string };
+  const created = createdResult(await command(writer, { action: "row.create", pageId: db, cells: { title: "Per API" } }));
   assert.ok(await one("SELECT 1 FROM rows WHERE id=?", created.id));
   await assert.rejects(async () => await command(writer, { action: "admin.settings", settings: {} }), /API-Token/);
   await assert.rejects(async () => await command(writer, { action: "token.create", name: "x", scope: "write" }), /API-Token/);
@@ -70,12 +74,13 @@ test("calendar feeds list visible dated records with repeats and stop with acces
     { title: "Termin", date: "2026-10-05T09:00:00+02:00" },
     { title: "Ganztag; mit, Zeichen", date: "2026-10-07" },
     { title: "Ohne Datum" },
-  ], async (cells) => ((await command(ana, { action: "row.create", pageId: db, cells })) as { id: string }).id);
+  ], async (cells) => createdResult(await command(ana, { action: "row.create", pageId: db, cells })).id);
   await run("UPDATE rows SET recurrence=? WHERE id=?", JSON.stringify({ freq: "weekly", interval: 1, count: 4 }), rows[0]);
   // A private record of Ana stays out of Ben's feed.
-  const secret = ((await command(ana, { action: "row.create", pageId: db, cells: { title: "Privat", date: "2026-10-09" } })) as { id: string }).id;
+  const secret = createdResult(await command(ana, { action: "row.create", pageId: db, cells: { title: "Privat", date: "2026-10-09" } })).id;
   await run("UPDATE rows SET access='private' WHERE id=?", secret);
-  const { url } = (await command(ben, { action: "calendar.feed", pageId: db, viewId: "cal" })) as { url: string };
+  const feed = z.object({ url: z.string() });
+  const { url } = feed.parse(await command(ben, { action: "calendar.feed", pageId: db, viewId: "cal" }));
   const token = url.split("/").pop()!.replace(/\.ics$/, "");
   const ics = await calendarFeed(token);
   assert.match(ics, /BEGIN:VCALENDAR/);
@@ -86,7 +91,7 @@ test("calendar feeds list visible dated records with repeats and stop with acces
   assert.match(ics, /DTSTART;VALUE=DATE:20261007\r\nDTEND;VALUE=DATE:20261008/);
   assert.doesNotMatch(ics, /Ohne Datum|Privat/);
   // A new link replaces the old one; leaving the workspace ends the feed.
-  const again = (await command(ben, { action: "calendar.feed", pageId: db, viewId: "cal" })) as { url: string };
+  const again = feed.parse(await command(ben, { action: "calendar.feed", pageId: db, viewId: "cal" }));
   await assert.rejects(async () => await calendarFeed(token), /Unbekannter Kalender/);
   const token2 = again.url.split("/").pop()!.replace(/\.ics$/, "");
   await run("DELETE FROM members WHERE workspace_id=? AND user_id=?", wid, ben.id);
@@ -112,15 +117,16 @@ test("webhooks are signed, refuse internal addresses and retry failures", async 
   });
   await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
   after(() => server.close());
-  const target = `http://127.0.0.1:${(server.address() as { port: number }).port}/hook`;
+  const target = `http://127.0.0.1:${tcpAddress(server.address()).port}/hook`;
   await assert.rejects(createWebhook(ana, { workspaceId: wid, url: target, events: ["row.created"] }), /HTTPS|Interne/);
   await assert.rejects(createWebhook(ben, { workspaceId: wid, url: "https://example.com", events: ["row.created"] }), /Eigentümer/);
   process.env.FLOWPLAN_WEBHOOK_ALLOW_PRIVATE = "true";
   const hook = await createWebhook(ana, { workspaceId: wid, url: target, events: ["row.created", "row.updated"] });
-  const row = ((await command(ben, { action: "row.create", pageId: db, cells: { title: "Neu" } })) as { id: string }).id;
+  const row = createdResult(await command(ben, { action: "row.create", pageId: db, cells: { title: "Neu" } })).id;
   // The first attempt goes out right away and fails; the retry delivers.
-  await new Promise((r) => setTimeout(r, 100));
-  assert.equal(received.length, 0, "first attempt failed");
+  const firstAttempt = Promise.withResolvers<number>();
+  setTimeout(() => firstAttempt.resolve(received.length), 100);
+  assert.equal(await firstAttempt.promise, 0, "first attempt failed");
   await flushWebhooks(Date.now() + 3600_000);
   assert.equal(received.length, 1, "retried");
   const payload = JSON.parse(received[0].body);
@@ -133,7 +139,9 @@ test("webhooks are signed, refuse internal addresses and retry failures", async 
 
 test("invitations and unread notifications go out by e-mail when SMTP is set", async () => {
   const sent: { to: string; subject: string; text: string }[] = [];
-  mail.setMailSender(async (m) => void sent.push(m));
+  mail.setMailSender(async (m) => {
+    sent.push(m);
+  });
   // Without SMTP nothing is queued.
   await command(ana, { action: "member.invite", workspaceId: wid, email: "neu@example.test", role: "editor" });
   await mail.flushMailQueue();
@@ -206,8 +214,8 @@ test("scheduled backups keep the newest copies; inactive accounts are disabled",
 
 test("owners register and remove webhooks with a write API token (n8n trigger); read tokens cannot", async () => {
   const { listWebhooks } = await import("../modules/notifications/webhooks");
-  const write = (await command(ana, { action: "token.create", name: "n8n trigger", scope: "write" })) as { token: string };
-  const read = (await command(ana, { action: "token.create", name: "n8n read", scope: "read" })) as { token: string };
+  const write = tokenResult(await command(ana, { action: "token.create", name: "n8n trigger", scope: "write" }));
+  const read = tokenResult(await command(ana, { action: "token.create", name: "n8n read", scope: "read" }));
   const writer = (await identityFromApiToken(`Bearer ${write.token}`))!;
   const reader = (await identityFromApiToken(`Bearer ${read.token}`))!;
   await assert.rejects(createWebhook(reader, { workspaceId: wid, url: "https://example.com/hook", events: ["row.created"] }), /nur lesen/);

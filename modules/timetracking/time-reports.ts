@@ -31,7 +31,7 @@ import { hiddenFieldsFor, readOnlyFieldIds } from "@/modules/record-access/field
 import { cellText, CSV_FORMULA } from "@/modules/shared/cell-text";
 import { localDay, monday } from "./report-calendar";
 import { entrySeconds, hours } from "@/modules/shared/durations";
-import type { Field, Identity, Page, Role } from "@/modules/shared/types";
+import type { Field, Identity, Page, Role, Row } from "@/modules/shared/types";
 import { mapAsync } from "@/modules/shared/each-async";
 
 export const billingStates = ["open", "billed", "unbillable"] as const;
@@ -59,7 +59,7 @@ export const reportFilterSchema = z.object({
   group: z.enum(reportGroups).default("person"),
 });
 
-const rank: Record<Role, number> = { viewer: 1, editor: 2, owner: 3 };
+const rank = { viewer: 1, editor: 2, owner: 3 } satisfies Record<Role, number>;
 const midnight = (text: string) => new Date(`${text}T00:00:00`).getTime();
 
 // The days of a period (server time zone, weeks from Monday); `end` is
@@ -176,7 +176,7 @@ function contexts(user: Identity) {
     let context: PageContext | null = null;
     if (page) {
       const [db] = await orm.select({ fields: databasesTable.fields }).from(databasesTable).where(eq(databasesTable.page_id, pageId)).limit(1);
-      const fields = JSON.parse(db?.fields || "[]") as Field[];
+      const fields: Field[] = JSON.parse(db?.fields || "[]");
       // Below a journal behind a PIN not entered: like a page without access
       // (one's own entries stay, without the record).
       const role = (await journalLocked(user, page)) ? null : (await pageRole(user, page));
@@ -241,7 +241,7 @@ async function scopeOf(user: Identity, filter: z.infer<typeof reportFilterSchema
   }
   if (!filter.workspace) throw new HttpError(400, "Arbeitsbereich oder Datenbank fehlt.");
   await requireMember(user, filter.workspace);
-  return { workspaceId: filter.workspace, pageId: null as string | null };
+  return { workspaceId: filter.workspace, pageId: null };
 }
 
 // Every entry of the report a person may see, newest first.
@@ -255,7 +255,7 @@ async function reportEntries(user: Identity, filter: z.infer<typeof reportFilter
     lt(timeEntriesTable.start, range.end),
   ];
   const pageFilter = scope.pageId || filter.database;
-  if (scope.pageId && filter.database && filter.database !== scope.pageId) return { scope, range, entries: [] as ReportEntry[] };
+  if (scope.pageId && filter.database && filter.database !== scope.pageId) return { scope, range, entries: [] };
   if (pageFilter) where.push(eq(timeEntriesTable.page_id, pageFilter));
   if (filter.person) where.push(eq(timeEntriesTable.user_id, filter.person));
   if (filter.status) where.push(eq(timeEntriesTable.billing, filter.status));
@@ -280,9 +280,10 @@ async function evaluate(user: Identity, workspaceId: string, raw: RawEntry[], no
     const readable = !!context.role && !context.hiddenRows.has(e.row_id) && !!e.cells;
     const timeVisible = !!context.role && !context.hiddenFields.has(e.field_id);
     if (!mine && !(readable && timeVisible)) continue;
-    const cells = readable ? (JSON.parse(e.cells!) as Record<string, unknown>) : {};
+    const cells: Row["cells"] = readable ? JSON.parse(e.cells!) : {};
     const projectField = context.project && !context.hiddenFields.has(context.project.id) ? context.project : undefined;
-    const ids = projectField && Array.isArray(cells[projectField.id]) ? (cells[projectField.id] as unknown[]).filter((v): v is string => typeof v === "string") : [];
+    const related = projectField && cells[projectField.id];
+    const ids = Array.isArray(related) ? related.filter((v): v is string => z.util.getParsedType(v) === "string") : [];
     const projects = (await mapAsync(ids, titles)).filter((p): p is { id: string; title: string } => !!p);
     if (project && (project === "none" ? projects.length : !projects.some((p) => p.id === project))) continue;
     const seconds = entrySeconds(e.start, e.end, now);
@@ -317,7 +318,7 @@ async function evaluate(user: Identity, workspaceId: string, raw: RawEntry[], no
   return result;
 }
 
-function groupKey(e: ReportEntry, group: ReportGroup): { key: string; label: string } {
+function groupKey(e: ReportEntry, group: ReportGroup) {
   if (group === "person") return { key: e.userId, label: e.person };
   if (group === "project")
     return e.projects.length ? { key: e.projects[0].id, label: e.projects[0].title } : { key: "none", label: ct("Ohne Projekt", "No project") };
@@ -327,12 +328,12 @@ function groupKey(e: ReportEntry, group: ReportGroup): { key: string; label: str
   return { key: day, label: day };
 }
 
-export async function timeReportData(user: Identity, input: unknown, now = Date.now()) {
+export async function timeReportData(user: Identity, input: Parameters<typeof reportFilterSchema.parse>[0], now = Date.now()) {
   const filter = reportFilterSchema.parse(input);
   const { scope, range, entries } = await reportEntries(user, filter, now);
   const amounts = await seeAmounts(user, scope.workspaceId);
   const groups = new Map<string, { key: string; label: string; seconds: number; amount: number | null; entries: number }>();
-  const byStatus: Record<BillingState, number> = { open: 0, billed: 0, unbillable: 0 };
+  const byStatus = { open: 0, billed: 0, unbillable: 0 } satisfies Record<BillingState, number>;
   let seconds = 0,
     amount = 0;
   const people = new Map<string, string>(),
@@ -381,13 +382,13 @@ export type TimeReportData = Awaited<ReturnType<typeof timeReportData>>;
 
 // CSV of every entry of the report. "excel": semicolons, decimal commas and
 // a byte order mark, as German Excel opens it with a double click.
-export async function timeReportCsv(user: Identity, input: unknown, variant: "csv" | "excel" = "csv", now = Date.now()) {
+export async function timeReportCsv(user: Identity, input: Parameters<typeof reportFilterSchema.parse>[0], variant: "csv" | "excel" = "csv", now = Date.now()) {
   const filter = reportFilterSchema.parse(input);
   const { scope, range, entries } = await reportEntries(user, filter, now);
   const amounts = await seeAmounts(user, scope.workspaceId);
   const sep = variant === "excel" ? ";" : ",";
   const number = (n: number | null) => (n === null ? "" : variant === "excel" ? String(n).replace(".", ",") : String(n));
-  const cell = (v: unknown) => {
+  const cell = (v: string) => {
     const text = String(v ?? "");
     const safe = CSV_FORMULA.test(text) ? `'${text}` : text;
     return safe.includes(sep) || /["\r\n]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
@@ -444,7 +445,7 @@ const billingSchema = z.object({
   filter: reportFilterSchema.optional(),
   workspace: z.uuid().optional(),
 });
-export async function setBilling(user: Identity, input: unknown, now = Date.now()) {
+export async function setBilling(user: Identity, input: Parameters<typeof billingSchema.parse>[0], now = Date.now()) {
   if (user.apiScope === "read") throw new HttpError(403, "Dieses API-Token darf nur lesen.");
   const body = billingSchema.parse(input);
   let entries: ReportEntry[];
@@ -487,11 +488,11 @@ type RateKind = "person" | "project";
 export async function listRates(workspaceId: string) {
   return (
     await orm
-      .select({ kind: timeRatesTable.kind, target_id: timeRatesTable.target_id, rate: timeRatesTable.rate })
+      .select({ kind: sql<RateKind>`${timeRatesTable.kind}`, target_id: timeRatesTable.target_id, rate: timeRatesTable.rate })
       .from(timeRatesTable)
       .where(eq(timeRatesTable.workspace_id, workspaceId))
       .orderBy(asc(timeRatesTable.kind), asc(timeRatesTable.target_id))
-  ).map((r) => ({ kind: r.kind as RateKind, targetId: r.target_id, rate: r.rate }));
+  ).map((r) => ({ kind: r.kind, targetId: r.target_id, rate: r.rate }));
 }
 const rateSchema = z.object({
   workspace: z.uuid(),
@@ -500,7 +501,7 @@ const rateSchema = z.object({
   // Per hour in the workspace's currency; null removes the rate.
   rate: z.number().min(0).max(1_000_000).nullable(),
 });
-export async function setRate(user: Identity, input: unknown) {
+export async function setRate(user: Identity, input: Parameters<typeof rateSchema.parse>[0]) {
   const body = rateSchema.parse(input);
   if ((await requireMember(user, body.workspace, "editor")) !== "owner")
     throw new HttpError(403, "Nur Eigentümer des Arbeitsbereichs legen Stundensätze fest.");
@@ -534,8 +535,9 @@ export async function setRate(user: Identity, input: unknown) {
   await audit(user.id, "time.rate", body.targetId, JSON.stringify({ kind: body.kind, rate: body.rate }));
   return await listRates(body.workspace);
 }
-export async function setCurrency(user: Identity, input: unknown) {
-  const body = z.object({ workspace: z.uuid(), currency: z.string().trim().regex(/^[A-Z]{3}$/) }).parse(input);
+const currencySchema = z.object({ workspace: z.uuid(), currency: z.string().trim().regex(/^[A-Z]{3}$/) });
+export async function setCurrency(user: Identity, input: Parameters<typeof currencySchema.parse>[0]) {
+  const body = currencySchema.parse(input);
   if ((await requireMember(user, body.workspace, "editor")) !== "owner")
     throw new HttpError(403, "Nur Eigentümer des Arbeitsbereichs legen Stundensätze fest.");
   await orm

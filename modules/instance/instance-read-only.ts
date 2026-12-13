@@ -16,7 +16,7 @@ export async function readOnlyState(): Promise<ReadOnlyState> {
   try {
     const [row] = await orm.select({ value: instanceSettingsTable.value }).from(instanceSettingsTable).where(eq(instanceSettingsTable.key, MOVE_KEY)).limit(1);
     if (!row) return { readOnly: false, movedTo: null, redirect: false };
-    const state = JSON.parse(row.value) as { readOnlyAt?: number | null; movedTo?: string | null; redirect?: boolean };
+    const state: { readOnlyAt?: number | null; movedTo?: string | null; redirect?: boolean } = JSON.parse(row.value);
     return { readOnly: !!state.readOnlyAt || !!state.movedTo, movedTo: state.movedTo || null, redirect: !!state.movedTo && !!state.redirect };
   } catch {
     return { readOnly: false, movedTo: null, redirect: false };

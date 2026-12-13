@@ -76,7 +76,7 @@ export const captionInput = z.object({
 // One chunk of a speaker's microphone: its text to everyone in the call
 // (in the speaker's room). `speaker.id`: the account or guest id the others
 // know them by; `quota`: whose minutes it counts against.
-export async function captionChunk(row: CallRow, speaker: { id: string; name: string; room: number }, quota: { id: string; isAdmin?: boolean } | null, body: unknown, now = Date.now()) {
+export async function captionChunk(row: CallRow, speaker: { id: string; name: string; room: number }, quota: { id: string; isAdmin?: boolean } | null, body: Parameters<typeof captionInput.parse>[0], now = Date.now()) {
   const b = captionInput.parse(body);
   const state = stored(row);
   if (!state) throw new HttpError(409, CAPTION_TEXTS.off);
@@ -95,7 +95,7 @@ export async function captionChunk(row: CallRow, speaker: { id: string; name: st
   const mime = b.mime.split(";")[0];
   const result = await transcribe(new Blob([new Uint8Array(bytes)], { type: mime }), `caption.${mime.split("/")[1]}`, {
     endpoint: { url: whisper.url, model: whisper.model },
-    ...(quota ? { user: { id: quota.id, isAdmin: !!quota.isAdmin }, checkLength: false } : {}),
+    ...(!!quota && { user: { id: quota.id, isAdmin: !!quota.isAdmin }, checkLength: false }),
   });
   const text = result.text.replace(/\s+/g, " ").trim().slice(0, CAPTION_TEXT_MAX);
   if (!text) return { ok: true, text: "" };
@@ -110,7 +110,7 @@ export async function captionChunk(row: CallRow, speaker: { id: string; name: st
   } else deliver({ callId: row.id, payload });
   return { ok: true, text };
 }
-export async function memberCaption(user: Identity, callId: string, clientId: string, body: unknown) {
+export async function memberCaption(user: Identity, callId: string, clientId: string, body: Parameters<typeof captionChunk>[3]) {
   const { row, member, device } = await participant(user, callId, clientId);
   // Who speaks: their main device (an added one is muted by design).
   if (device || !member.speaker) throw new HttpError(403, CAPTION_TEXTS.notAllowed);
@@ -118,7 +118,7 @@ export async function memberCaption(user: Identity, callId: string, clientId: st
 }
 // A guest's chunk counts against who switched the captions on (a guest
 // did: who started the call).
-export async function guestCaption(row: CallRow, guest: { id: string; name: string }, body: unknown) {
+export async function guestCaption(row: CallRow, guest: { id: string; name: string }, body: Parameters<typeof captionChunk>[3]) {
   const byId = stored(row)?.byId ?? row.started_by;
   const quota = byId ? (await orm.select({ id: usersTable.id }).from(usersTable).where(and(eq(usersTable.id, byId), eq(usersTable.disabled, 0))).limit(1))[0] : undefined;
   if (!quota) throw new HttpError(409, CAPTION_TEXTS.off);

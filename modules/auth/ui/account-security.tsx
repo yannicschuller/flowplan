@@ -3,13 +3,17 @@
 // password and the passkeys of an account with e-mail and password, as rows of the settings
 // cards (modules/settings-kit/ui/settings-ui.tsx). The authenticator app is in
 // modules/auth/ui/two-factor.tsx; SSO accounts are managed by their provider.
+import { reportError } from "@/modules/ui/ui/ui";
+import { AuthNotice, authMessage, authRefusal } from "./auth-action";
 import { displayDate, displayDateTime } from "@/modules/shared/display-date";
 import { serverMessage } from "@/modules/i18n/server-message";
 import { appPasskeysInBrowser, desktopApp, desktopPasskeyLink, desktopPasskeysInBrowser, desktopPasskeysInWindow, nativeApp } from "@/modules/ui/native-app";
 import { APP_PASSKEY_WAIT_MS, appAddsPasskey, passkeyName, waitForAppPasskey, waitForDesktopPasskey, type DesktopPasskeyPoll } from "@/modules/auth/app-passkey";
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
+import { useHydrated } from "@tanstack/react-router";
+import { useRef, useState, type FormEvent } from "react";
 import { Fingerprint, Plus, Trash } from "@phosphor-icons/react";
-import { browserSupportsWebAuthn, startRegistration } from "@simplewebauthn/browser";
+import { browserSupportsWebAuthn, startRegistration, type RegistrationResponseJSON } from "@simplewebauthn/browser";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { SettingRow } from "@/modules/settings-kit/ui/settings-ui";
 import { CONTROL, SaveState, StatusBadge, useSaveState } from "@/modules/ui/ui/form-primitives";
@@ -18,15 +22,21 @@ import { StepUpDialog, post as postStep } from "./sign-in-methods";
 import type { StepUpMethods } from "@/modules/auth/step-up";
 
 type Passkey = { id: string; name: string; created_at: number; last_used_at: number | null };
-async function post<T = { ok: true; passkeys: Passkey[] }>(path: string, body?: unknown): Promise<T> {
+type AccountFields =
+  | { name: string; response?: RegistrationResponseJSON }
+  | { current: FormDataEntryValue | null; next: FormDataEntryValue | null }
+  | { token: string | null }
+  | { id: string };
+async function post<T = { ok: true; passkeys: Passkey[] }>(path: string, body?: AccountFields, signal?: AbortSignal): Promise<T> {
   const response = await fetch(`/api/auth/${path}`, {
     method: "POST",
+    signal,
     headers: { "Content-Type": "application/json" },
     body: body === undefined ? undefined : JSON.stringify(body),
   });
   const data = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(serverMessage((data as { error?: string }).error) || response.statusText);
-  return data as T;
+  if (!response.ok) throw new AuthNotice(authRefusal(response.status, serverMessage(data?.error), body));
+  return data;
 }
 
 // A short note next to a control: what just happened or what went wrong.
@@ -44,18 +54,26 @@ function Note({ text, error }: { text: string; error?: boolean }) {
 }
 
 // The display name: saved when the field is left or with Enter.
-export function ProfileNameRow({ name, onRenamed }: { name: string; onRenamed: () => unknown }) {
+export function ProfileNameRow<Refresh>({ name, onRenamed }: { name: string; onRenamed: () => Refresh }) {
   const t = useT();
   const [value, setValue] = useState(name);
   const [status, run] = useSaveState();
-  useEffect(() => setValue(name), [name]);
+  const [previousName, setPreviousName] = useState(name);
+  if (name !== previousName) {
+    setPreviousName(name);
+    setValue(name);
+  }
   const save = () => {
     const next = value.trim();
     if (!next || next === name) return;
-    void run(async () => {
-      await post("profile", { name: next });
-      await onRenamed();
-    });
+    run(async () => {
+      try {
+        await post("profile", { name: next });
+        await onRenamed();
+      } catch (cause) {
+        throw new AuthNotice(authMessage(cause));
+      }
+    }).catch((cause) => reportError(authMessage(cause)));
   };
   return (
     <SettingRow label={t("Anzeigename", "Display name")} id="profile-name" description={t("Erscheint bei Kommentaren, Erwähnungen und in der Mitgliederliste.", "Shown with comments, mentions and in the member list.")}>
@@ -100,7 +118,7 @@ export function PasswordRow() {
       setOpen(false);
       setDone(t("Passwort geändert", "Password changed"));
     } catch (e) {
-      setError((e as Error).message);
+      setError(authMessage(e));
     } finally {
       setBusy(false);
     }
@@ -159,44 +177,40 @@ export function PasswordRow() {
 }
 
 // Passkeys: how many, "add", and the list under the row.
+const loadPasskeys = (signal: AbortSignal) => post("passkeys", undefined, signal);
 export function PasskeysRow() {
   const t = useT();
   const [passkeys, setPasskeys] = useState<Passkey[] | null>(null);
-  const [supported, setSupported] = useState(true);
+  const hydrated = useHydrated();
+  const supported = !hydrated || browserSupportsWebAuthn();
   // The desktop app on macOS and Linux: its window has no authenticator, so
   // "add" would wait forever – passkeys are added in the browser there.
-  const [inBrowser, setInBrowser] = useState(false);
+  const inBrowser = hydrated && desktopPasskeysInBrowser();
   // The iPhone/iPad/Android app: its web view cannot make passkeys either.
   // "sheet": the app makes one in the system's sign-in sheet
   // (modules/auth/app-passkey.ts); older apps through the system browser.
-  const [inApp, setInApp] = useState<"sheet" | "open" | "note" | null>(null);
+  const inApp = !hydrated ? null : appAddsPasskey(nativeApp()) ? "sheet" : appPasskeysInBrowser();
   // The desktop app that opens the one-time link in the default browser
   // (modules/auth/app-passkey.ts): on a Mac the passkey goes to the iCloud Keychain.
   // With Touch ID in the window as well, "Passkey hinzufügen" offers both.
-  const [desktopLink, setDesktopLink] = useState(false),
-    [inWindow, setInWindow] = useState(false),
-    [choosing, setChoosing] = useState(false),
+  const desktopLink = hydrated && desktopPasskeyLink();
+  const inWindow = hydrated && desktopPasskeysInWindow();
+  const [choosing, setChoosing] = useState(false),
     [waitingBrowser, setWaitingBrowser] = useState(false);
   const stopWaiting = useRef(false);
   const [note, setNote] = useState<{ text: string; error?: boolean }>({ text: "" }),
     [busy, setBusy] = useState("");
-  useEffect(() => {
-    setSupported(browserSupportsWebAuthn());
-    setInBrowser(desktopPasskeysInBrowser());
-    setDesktopLink(desktopPasskeyLink());
-    setInWindow(desktopPasskeysInWindow());
-    setInApp(appAddsPasskey(nativeApp()) ? "sheet" : appPasskeysInBrowser());
-    post("passkeys")
-      .then((r) => setPasskeys(r.passkeys))
-      .catch(() => setPasskeys([]));
-  }, []);
+  useAbortableTask(loadPasskeys, {
+    onSuccess: (result) => setPasskeys(result.passkeys),
+    onError: (cause) => setNote({ text: authMessage(cause), error: true }),
+  });
   const run = async (key: string, action: () => Promise<string>) => {
     setBusy(key);
     setNote({ text: "" });
     try {
       setNote({ text: await action() });
     } catch (e) {
-      setNote({ text: (e as Error).message, error: true });
+      setNote({ text: authMessage(e), error: true });
     } finally {
       setBusy("");
     }
@@ -209,7 +223,7 @@ export function PasskeysRow() {
       try {
         response = await startRegistration({ optionsJSON: options });
       } catch {
-        throw new Error(t("Passkey wurde nicht angelegt.", "The passkey was not created."));
+        throw new AuthNotice(t("Passkey wurde nicht angelegt.", "The passkey was not created."));
       }
       const result = await post("passkey-register", { response, name: passkeyName(navigator.userAgent, navigator.maxTouchPoints) });
       setPasskeys(result.passkeys);
@@ -222,11 +236,13 @@ export function PasskeysRow() {
       const { url } = await post<{ url: string }>("passkey-app-link");
       const status = await waitForAppPasskey(window, () => nativeApp()?.addPasskey?.(url), APP_PASSKEY_WAIT_MS);
       // Whatever the answer, the list shows what is there now.
-      await post("passkeys")
-        .then((r) => setPasskeys(r.passkeys))
-        .catch(() => {});
+      try {
+        setPasskeys((await post("passkeys")).passkeys);
+      } catch (cause) {
+        if (status === "added") throw cause;
+      }
       if (status === "added") return t("Passkey angelegt", "Passkey added");
-      if (status === "failed") throw new Error(t("Passkey wurde nicht angelegt.", "The passkey was not created."));
+      if (status === "failed") throw new AuthNotice(t("Passkey wurde nicht angelegt.", "The passkey was not created."));
       return "";
     });
   // The desktop app: the link opens in the default browser; this window asks
@@ -237,7 +253,7 @@ export function PasskeysRow() {
       const known = new Set((passkeys ?? []).map((p) => p.id));
       const { url } = await post<{ url: string }>("passkey-app-link");
       const opened = await Promise.resolve(desktopApp()?.addPasskeyInBrowser?.(url)).catch(() => false);
-      if (opened !== true) throw new Error(t("Der Browser ließ sich nicht öffnen.", "The browser could not be opened."));
+      if (opened !== true) throw new AuthNotice(t("Der Browser ließ sich nicht öffnen.", "The browser could not be opened."));
       const token = new URL(url).searchParams.get("token");
       stopWaiting.current = false;
       setWaitingBrowser(true);
@@ -296,7 +312,7 @@ export function PasskeysRow() {
               )
             : supported
             ? t("Anmelden per Fingerabdruck, Gesicht oder Geräte-PIN – ohne Passwort.", "Sign in with your fingerprint, face or device PIN – no password needed.")
-            : typeof window !== "undefined" && !window.isSecureContext
+            : globalThis.window !== undefined && !window.isSecureContext
               ? // Plain http (#62): browsers offer passkeys only over HTTPS.
                 t("Passkeys brauchen HTTPS – diese Instanz läuft ohne.", "Passkeys need HTTPS – this instance runs without it.")
               : t("Dieser Browser unterstützt keine Passkeys.", "This browser does not support passkeys.")
@@ -329,18 +345,18 @@ export function PasskeysRow() {
             disabled={!!busy}
             aria-expanded={inWindow ? choosing : undefined}
             aria-controls={inWindow ? "passkey-choice" : undefined}
-            onClick={() => (inWindow ? setChoosing((open) => !open) : void addInBrowser())}
+            onClick={() => (inWindow ? setChoosing((open) => !open) : addInBrowser())}
           >
             <Plus size={16} aria-hidden /> {t("Passkey hinzufügen", "Add a passkey")}
           </button>
         )}
         {inApp === "sheet" && (
-          <button type="button" className="button" disabled={!!busy} onClick={() => void addInApp()}>
+          <button type="button" className="button" disabled={!!busy} onClick={addInApp}>
             <Plus size={16} aria-hidden /> {t("Passkey hinzufügen", "Add a passkey")}
           </button>
         )}
         {supported && !inBrowser && !inApp && !desktopLink && (
-          <button type="button" className="button" disabled={!!busy} onClick={() => void add()}>
+          <button type="button" className="button" disabled={!!busy} onClick={add}>
             <Plus size={16} aria-hidden /> {t("Passkey hinzufügen", "Add a passkey")}
           </button>
         )}
@@ -348,7 +364,7 @@ export function PasskeysRow() {
       {desktopLink && inWindow && choosing && (
         <div id="passkey-choice" className="setting-row wide account-form" role="group" aria-label={t("Wo soll der Passkey liegen?", "Where should the passkey live?")}>
           <div className="account-form-actions flex flex-wrap gap-fixed-8">
-            <button type="button" className="button primary" disabled={!!busy} onClick={() => void addInBrowser()}>
+            <button type="button" className="button primary" disabled={!!busy} onClick={addInBrowser}>
               {t("Im Schlüsselbund (iCloud)", "In the Keychain (iCloud)")}
             </button>
             <button
@@ -357,7 +373,7 @@ export function PasskeysRow() {
               disabled={!!busy}
               onClick={() => {
                 setChoosing(false);
-                void add();
+                return add();
               }}
             >
               {t("Nur in dieser App (Touch ID)", "Only in this app (Touch ID)")}
@@ -367,7 +383,7 @@ export function PasskeysRow() {
       )}
       {count > 0 && (
         <div className="setting-row wide setting-sublist">
-          <ul className="passkey-list [display:grid] gap-fixed-6 p-[0] [list-style:none]" aria-label={t("Deine Passkeys", "Your passkeys")}>
+          <ul className="passkey-list display-grid gap-fixed-6 p-[0] [list-style:none]" aria-label={t("Deine Passkeys", "Your passkeys")}>
             {passkeys!.map((p) => (
               <li key={p.id}>
                 <Fingerprint size={18} aria-hidden />
@@ -378,7 +394,7 @@ export function PasskeysRow() {
                     {p.last_used_at ? ` · ${t("zuletzt benutzt", "last used")} ${date(p.last_used_at)}` : ""}
                   </small>
                 </span>
-                <button type="button" className="icon-button" aria-label={t(`${p.name} entfernen`, `Remove ${p.name}`)} title={t("Entfernen", "Remove")} disabled={!!busy} onClick={() => void remove(p)}>
+                <button type="button" className="icon-button" aria-label={t(`${p.name} entfernen`, `Remove ${p.name}`)} title={t("Entfernen", "Remove")} disabled={!!busy} onClick={() => remove(p)}>
                   <Trash size={16} />
                 </button>
               </li>
@@ -401,15 +417,14 @@ type EmailChangeState = {
   pending: { email: string; expires: number } | null;
   confirm: StepUpMethods;
 };
+const loadEmailChange = (signal: AbortSignal) => postStep<EmailChangeState>("email-change-status", undefined, signal);
 export function EmailChangeRow() {
   const t = useT();
   const [state, setState] = useState<EmailChangeState | null>(null),
     [open, setOpen] = useState(false),
     [note, setNote] = useState<{ text: string; error?: boolean }>({ text: "" }),
     [busy, setBusy] = useState(false);
-  useEffect(() => {
-    postStep<EmailChangeState>("email-change-status").then(setState, () => setState(null));
-  }, []);
+  useAbortableTask(loadEmailChange, { onSuccess: setState, onError: () => setState(null) });
   if (!state?.available) return null;
   const until = (ms: number) => displayDateTime(ms);
   const cancel = async () => {
@@ -420,7 +435,7 @@ export function EmailChangeRow() {
       setState({ ...state, ...next });
       setNote({ text: t("Änderung abgebrochen.", "Change cancelled.") });
     } catch (e) {
-      setNote({ text: (e as Error).message, error: true });
+      setNote({ text: authMessage(e), error: true });
     } finally {
       setBusy(false);
     }
@@ -437,7 +452,7 @@ export function EmailChangeRow() {
     <SettingRow anchor="email" label={t("E-Mail-Adresse", "E-mail address")} description={description}>
       <Note text={note.text} error={note.error} />
       {state.pending && (
-        <button type="button" className="button" disabled={busy} onClick={() => void cancel()}>
+        <button type="button" className="button" disabled={busy} onClick={cancel}>
           {t("Änderung abbrechen", "Cancel change")}
         </button>
       )}

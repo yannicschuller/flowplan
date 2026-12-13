@@ -15,6 +15,7 @@ import { join } from "node:path";
 import { pipeline } from "node:stream/promises";
 import { DatabaseSync } from "node:sqlite";
 import type { Identity } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 const dir = mkdtempSync(join(tmpdir(), "flowplan-instance-backup-"));
 process.env.FLOWPLAN_DATA_DIR = dir;
 const { run, id } = await import("../modules/platform/db");
@@ -38,7 +39,7 @@ test("instance backups restore database and uploads on the next start", async ()
     "backup",
     "backup@example.test",
   );
-  const owner = {
+  const owner: Identity = {
     id: uid,
     name: "backup",
     email: "backup@example.test",
@@ -46,15 +47,15 @@ test("instance backups restore database and uploads on the next start", async ()
     isAdmin: true,
     disabled: 0,
     created_at: "",
-  } as Identity;
+  };
   const wid = await createWorkspace(owner.id, "Gesichert");
-  const page = (
-    (await command(owner, {
+  const page = createdResult(
+    await command(owner, {
       action: "page.create",
       workspaceId: wid,
       spaceId: (await bootstrap(owner, wid)).spaces[0].id,
       title: "Vor der Sicherung",
-    })) as { id: string }
+    }),
   ).id;
   mkdirSync(join(dir, "uploads"), { recursive: true });
   const fid = id();
@@ -82,11 +83,7 @@ test("instance backups restore database and uploads on the next start", async ()
   });
   try {
     assert.deepEqual(
-      {
-        ...(restored
-          .prepare("SELECT title FROM pages WHERE id=?")
-          .get(page) as object),
-      },
+      { ...restored.prepare("SELECT title FROM pages WHERE id=?").get(page) },
       { title: "Vor der Sicherung" },
     );
   } finally {

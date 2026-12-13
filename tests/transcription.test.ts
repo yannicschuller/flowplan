@@ -5,6 +5,7 @@ import { createServer } from "node:http";
 import { existsSync, mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import { tcpAddress } from "./helpers/tcp-address";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-transcription-"));
 process.env.APP_URL = "https://flowplan.example.test";
@@ -38,7 +39,11 @@ const meeting = await createPage(wid, space, admin.id, "Teamsitzung");
 
 // A Whisper service: verbose_json with segments (and speakers when asked
 // for diarization), or – in "old" mode – a server that only knows json.
-const whisper = { mode: "verbose" as "verbose" | "old", bodies: [] as string[] };
+class WhisperStub {
+  mode: "verbose" | "old" = "verbose";
+  bodies: string[] = [];
+}
+const whisper = new WhisperStub();
 const server = createServer((req, res) => {
   const chunks: Buffer[] = [];
   req.on("data", (c) => chunks.push(c));
@@ -58,16 +63,16 @@ const server = createServer((req, res) => {
         text: "Hallo zusammen. Ich übernehme das Angebot. Gut.",
         duration: 3725.4,
         segments: [
-          { start: 0, end: 2.5, text: " Hallo zusammen.", ...(diarize ? { speaker: "SPEAKER_00" } : {}) },
-          { start: 2.6, end: 5, text: "Ich übernehme das Angebot.", ...(diarize ? { speaker: "SPEAKER_01" } : {}) },
-          { start: 3700, end: 3725, text: "Gut.", ...(diarize ? { speaker: "SPEAKER_00" } : {}) },
+          { start: 0, end: 2.5, text: " Hallo zusammen.", ...(diarize && { speaker: "SPEAKER_00" }) },
+          { start: 2.6, end: 5, text: "Ich übernehme das Angebot.", ...(diarize && { speaker: "SPEAKER_01" }) },
+          { start: 3700, end: 3725, text: "Gut.", ...(diarize && { speaker: "SPEAKER_00" }) },
         ],
       }),
     );
   });
 });
 await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
-process.env.WHISPER_URL = `http://127.0.0.1:${(server.address() as { port: number }).port}`;
+process.env.WHISPER_URL = `http://127.0.0.1:${tcpAddress(server.address()).port}`;
 after(() => {
   server.close();
   delete process.env.WHISPER_URL;

@@ -28,12 +28,12 @@ async function account(browser: Browser, phone: boolean) {
   db.close();
   const context = await browser.newContext({
     locale: "de-DE",
-    ...(phone ? { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true } : {}),
+    ...(phone && { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }),
     storageState: { cookies: [], origins: [{ origin, localStorage: [{ name: "flowplan-offline-offer", value: "never" }, { name: "flowplan-app-promo", value: "1" }] }] },
   });
   await context.addCookies([{ name: "flowplan_session", value: token, url: origin, httpOnly: true, sameSite: "Lax" }]);
   const api = context.request;
-  const command = async (data: Record<string, unknown>) => {
+  const command = async <Input extends { action: string }>(data: Input) => {
     const response = await api.post(`${origin}/api/command`, { headers: { origin }, data });
     expect(response.ok(), await response.text()).toBe(true);
     return response.json();

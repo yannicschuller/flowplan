@@ -1,6 +1,7 @@
 // Page links as chips (#466): the node, the conversion of stored link
 // marks (on open, as a Yjs change), the Markdown round trip, renames,
 // the export walkers and pinned tabs.
+import { z } from "zod";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
@@ -182,10 +183,10 @@ test("keys: arrows pass a chip in one step, Backspace deletes it whole", async (
   assert.ok(!shortcuts.Backspace(), "plain text: the default");
 });
 
-async function account(name: string) {
+async function account(name: string): Promise<Identity> {
   const uid = id();
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${name}@example.test`);
-  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" } as Identity;
+  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" };
 }
 
 test("opening a stored document converts its page links once, without changing its time, text or other links", async () => {
@@ -203,9 +204,10 @@ test("opening a stored document converts its page links once, without changing i
   await run("UPDATE documents SET state=?,html=? WHERE page_id=?", state, cleanHtml(oldHtml), source);
   await run("UPDATE pages SET updated_at='2020-01-01 00:00:00' WHERE id=?", source);
 
-  const data = (await pageData(reader, source)) as { state: string | null };
+  const documentState = z.object({ state: z.string() });
+  const data = documentState.parse(await pageData(reader, source));
   const loaded = new Y.Doc();
-  Y.applyUpdate(loaded, Buffer.from(data.state!, "base64"));
+  Y.applyUpdate(loaded, Buffer.from(data.state, "base64"));
   const doc = schema.nodeFromJSON(yDocToProsemirrorJSON(loaded, "default"));
   assert.deepEqual(chipsIn(doc).map((c) => c.title), ["Plan"], "the reader gets chips");
   assert.equal(doc.textContent, "Siehe Plan und Web und gemischt");
@@ -220,8 +222,8 @@ test("opening a stored document converts its page links once, without changing i
   assert.match(stored, new RegExp(`href="/#page=${target}" data-page-link`));
   assert.equal((await one<{ updated_at: string }>("SELECT updated_at FROM pages WHERE id=?", source))!.updated_at, "2020-01-01 00:00:00");
   // Opened again: nothing more to do (the mixed link stays a link).
-  const again = (await pageData(owner, source)) as { state: string | null };
-  assert.equal(again.state, (await pageData(owner, source) as { state: string | null }).state);
+  const again = documentState.parse(await pageData(owner, source));
+  assert.equal(again.state, documentState.parse(await pageData(owner, source)).state);
   // Renames reach the chip.
   await command(owner, { action: "page.update", pageId: target, patch: { title: "Fahrplan" } });
   assert.match((await one<{ html: string }>("SELECT html FROM documents WHERE page_id=?", source))!.html, /data-page-link[^>]*>Fahrplan<\/a>/);
@@ -229,7 +231,7 @@ test("opening a stored document converts its page links once, without changing i
   const imported = await createPage(wid, space, owner.id, "Import", "document", null);
   await run("UPDATE documents SET state=NULL,html=? WHERE page_id=?", `<p><a href="/#page=${target}">Fahrplan</a></p>`, imported);
   const fresh = new Y.Doc();
-  Y.applyUpdate(fresh, Buffer.from(((await pageData(owner, imported)) as { state: string }).state, "base64"));
+  Y.applyUpdate(fresh, Buffer.from(documentState.parse(await pageData(owner, imported)).state, "base64"));
   assert.deepEqual(chipsIn(schema.nodeFromJSON(yDocToProsemirrorJSON(fresh, "default"))).map((c) => c.title), ["Fahrplan"]);
 });
 

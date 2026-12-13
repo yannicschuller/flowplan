@@ -2,7 +2,8 @@
 // The meeting block's pickers (#229 C, modules/meetings/ui/meeting-block.tsx):
 // members and guests as attendees, the day's appointments as its event.
 import { clockOptions } from "@/modules/ui/clock";
-import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { useLayoutSync } from "@/modules/ui/ui/effects";
+import { useId, useRef, useState, type ReactNode } from "react";
 import { CaretDown, CaretRight, UserPlus } from "@phosphor-icons/react";
 import { useLocale, useT } from "@/modules/i18n/ui/i18n";
 import type { MeetingAttendee } from "@/modules/meetings/meeting-core";
@@ -56,7 +57,7 @@ export function AttendeePicker({ members, taken, onPick }: { members: MemberProf
             attendee: { name: guest },
             label: (
               <>
-                <span className="inline-flex h-6 w-6 flex-none items-center justify-center rounded-[50%] border border-dashed border-border text-secondary-text" aria-hidden>
+                <span className="inline-flex size-6 flex-none items-center justify-center rounded-[50%] border border-dashed border-border text-secondary-text" aria-hidden>
                   <UserPlus size={15} />
                 </span>
                 <span className="display-grid min-w-0 flex-1 overflow-hidden text-ellipsis whitespace-nowrap">{t(`Gast „${guest}“ hinzufügen`, `Add guest “${guest}”`)}</span>
@@ -136,7 +137,7 @@ export function EventPicker({ events, dateLabel, onPick }: { events: DayEvent[] 
   const locale = useLocale();
   const [others, setOthers] = useState(false);
   const list = useRef<HTMLDivElement>(null);
-  useEffect(() => {
+  useLayoutSync(() => {
     if (events) list.current?.querySelector<HTMLElement>("[role=option], .meeting-more")?.focus({ preventScroll: true });
   }, [events]);
   if (!events) return <p className="muted mx-2 my-1.5 text-sm-plus [.modal_&]:text-md">{t("Wird geladen …", "Loading …")}</p>;
@@ -155,7 +156,7 @@ export function EventPicker({ events, dateLabel, onPick }: { events: DayEvent[] 
       onKeyDown={(e) => {
         if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
         const all = [...(list.current?.querySelectorAll<HTMLElement>("[role=option], .meeting-more") || [])];
-        const i = all.indexOf(document.activeElement as HTMLElement);
+        const i = all.findIndex((item) => item === document.activeElement);
         e.preventDefault();
         all[(i + (e.key === "ArrowDown" ? 1 : -1) + all.length) % all.length]?.focus();
       }}

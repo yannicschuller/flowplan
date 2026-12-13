@@ -7,7 +7,7 @@
 // loopback interface; credentials are whatever the test generates.
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import { createHash } from "node:crypto";
-import type { AddressInfo } from "node:net";
+import { tcpAddress } from "./helpers/tcp-address";
 
 type MockEvent = { ics: string; etag: string };
 export type MockCalendar = {
@@ -127,7 +127,7 @@ export class CalDavMock {
       });
     });
     await new Promise<void>((resolve) => this.server!.listen(0, "127.0.0.1", resolve));
-    this.origin = `http://127.0.0.1:${(this.server.address() as AddressInfo).port}`;
+    this.origin = `http://127.0.0.1:${tcpAddress(this.server.address()).port}`;
   }
   async stop() {
     await new Promise<void>((resolve) => (this.server ? this.server.close(() => resolve()) : resolve()));
@@ -142,12 +142,12 @@ export class CalDavMock {
     this.requests.push({
       method: req.method || "",
       path,
-      ifMatch: req.headers["if-match"] as string | undefined,
-      ifNoneMatch: req.headers["if-none-match"] as string | undefined,
+      ifMatch: req.headers["if-match"],
+      ifNoneMatch: req.headers["if-none-match"],
       authorized,
     });
     const send = (status: number, text = "", headers: Record<string, string> = {}) => {
-      res.writeHead(status, { ...(text.startsWith("<?xml") ? { "content-type": "application/xml; charset=utf-8" } : {}), ...headers });
+      res.writeHead(status, text.startsWith("<?xml") ? { "content-type": "application/xml; charset=utf-8", ...headers } : headers);
       res.end(text);
     };
     // The well-known address redirects before asking for credentials, as Nextcloud does.
@@ -223,7 +223,7 @@ export class CalDavMock {
       return send(207, multistatus(out));
     }
     let existing = cal.events.get(file);
-    const ifMatch = req.headers["if-match"] as string | undefined;
+    const ifMatch = req.headers["if-match"];
     if (req.method === "GET") {
       if (!existing) return send(404);
       send(200, existing.ics, { etag: this.options.getEtag ? this.options.getEtag(existing.etag) : existing.etag, "content-type": "text/calendar" });

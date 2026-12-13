@@ -7,7 +7,8 @@
 // browser and on the server.
 import { z } from "zod";
 import { newTimeRefused, validDateValue } from "@/modules/shared/date-values";
-import type { Field, FieldType } from "@/modules/shared/types";
+import { isCellNumber, isCellText } from "./empty-value";
+import type { Field, FieldType, Row } from "@/modules/shared/types";
 import { translate, type Locale } from "@/modules/i18n/i18n";
 import { conditionSchema, evaluateLogic, logicPages, type LogicItem } from "./form-logic";
 
@@ -35,7 +36,8 @@ export const surveyTypes = [
 export type SurveyType = (typeof surveyTypes)[number];
 
 // The property type that stores the answer.
-export const storageType: Record<SurveyType, FieldType> = {
+type SurveyStorage = { [K in SurveyType]: FieldType };
+export const storageType: SurveyStorage = {
   short: "text",
   long: "text",
   single: "select",
@@ -145,25 +147,25 @@ export function range(q: SurveyQuestion) {
   return { min: q.min, max: q.max, step: q.step };
 }
 
-const empty = (v: unknown) => v === undefined || v === null || v === "" || (Array.isArray(v) && !v.length);
+const empty = (v: Row["cells"][string]) => v === undefined || v === null || v === "" || (Array.isArray(v) && !v.length);
 
 // The survey's items for the shared evaluator.
 export const surveyLogicItems = (survey: Survey): LogicItem[] =>
   survey.items.map((item) => ({ id: item.id, kind: item.kind, fields: isQuestion(item) ? questionFields(item) : [], showIf: item.showIf }));
 // Which items are shown for these answers (hidden questions are not
 // required and their answers are dropped).
-export const surveyLogic = (survey: Survey, values: Record<string, unknown>) => evaluateLogic(surveyLogicItems(survey), values);
+export const surveyLogic = (survey: Survey, values: Row["cells"]) => evaluateLogic(surveyLogicItems(survey), values);
 
 // Pages: groups of items between page breaks (the first page has no break).
 // With answers, pages whose break is hidden or that show nothing are left
 // out, and `items` holds the shown items only; `key` is the id of the
 // page's break ("" for the first page).
-export function surveyPages(survey: Survey, values?: Record<string, unknown>) {
+export function surveyPages(survey: Survey, values?: Row["cells"]) {
   if (values) {
     const byId = new Map(survey.items.map((i) => [i.id, i]));
     return logicPages(surveyLogicItems(survey), surveyLogic(survey, values)).map((p) => ({
       key: p.brk?.id ?? "",
-      title: p.brk ? (byId.get(p.brk.id) as { title: string }).title : "",
+      title: p.brk ? byId.get(p.brk.id)!.title : "",
       items: p.shown.map((i) => byId.get(i.id)!),
     }));
   }
@@ -187,8 +189,8 @@ const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
 
 // Checks the answers of the questions that are shown; returns the cells to
 // store and messages per property. Files are checked by the form route.
-export function validateSurvey(survey: Survey, fields: Field[], values: Record<string, unknown>, locale: Locale = "de") {
-  const cells: Record<string, unknown> = {},
+export function validateSurvey(survey: Survey, fields: Field[], values: Row["cells"], locale: Locale = "de") {
+  const cells: Row["cells"] = {},
     errors: Record<string, string> = {};
   const say = translate(locale);
   const logic = surveyLogic(survey, values);
@@ -203,7 +205,7 @@ export function validateSurvey(survey: Survey, fields: Field[], values: Record<s
           if (q.required) errors[row.field] = `${row.label}: ${say("Bitte eine Antwort wählen.", "Please choose an answer.")}`;
           continue;
         }
-        if (typeof v !== "string" || !q.columns.includes(v)) errors[row.field] = `${row.label}: ${say("Ungültige Antwort.", "Invalid answer.")}`;
+        if (!isCellText(v) || !q.columns.includes(v)) errors[row.field] = `${row.label}: ${say("Ungültige Antwort.", "Invalid answer.")}`;
         else cells[row.field] = v;
       }
       continue;
@@ -220,14 +222,14 @@ export function validateSurvey(survey: Survey, fields: Field[], values: Record<s
     const options = field.options || [];
     if (q.type === "file") continue;
     if (["single", "dropdown", "yesno"].includes(q.type)) {
-      if (typeof v !== "string" || v.length > 300 || (!options.includes(v) && !(q.other && q.type !== "yesno" && v.trim()))) bad("Bitte eine der Antworten wählen.", "Please choose one of the answers.");
+      if (!isCellText(v) || v.length > 300 || (!options.includes(v) && !(q.other && q.type !== "yesno" && v.trim()))) bad("Bitte eine der Antworten wählen.", "Please choose one of the answers.");
       else cells[q.field] = v.trim();
     } else if (q.type === "multiple" || q.type === "ranking") {
-      if (!Array.isArray(v) || v.some((x) => typeof x !== "string" || x.length > 300)) {
+      if (!Array.isArray(v) || !v.every((x): x is string => isCellText(x) && x.length <= 300)) {
         bad("Ungültige Auswahl.", "Invalid selection.");
         continue;
       }
-      const list = [...new Set(v as string[])];
+      const list = [...new Set(v)];
       const unknown = list.filter((x) => !options.includes(x));
       if (unknown.length > (q.type === "multiple" && q.other ? 1 : 0)) bad("Ungültige Auswahl.", "Invalid selection.");
       else if (q.type === "ranking" && list.length !== options.length) bad("Bitte alle Einträge ordnen.", "Please rank all items.");
@@ -235,14 +237,14 @@ export function validateSurvey(survey: Survey, fields: Field[], values: Record<s
       else if (q.maxChoices && list.length > q.maxChoices) bad(`Bitte höchstens ${q.maxChoices} wählen.`, `Please choose at most ${q.maxChoices}.`);
       else cells[q.field] = list;
     } else if (numberTypes.has(q.type)) {
-      const n = typeof v === "number" ? v : Number(String(v).replace(",", "."));
+      const n = isCellNumber(v) ? v : Number(String(v).replace(",", "."));
       const r = range(q);
       if (!Number.isFinite(n)) bad("Bitte eine Zahl angeben.", "Please enter a number.");
       else if ((r.min !== undefined && n < r.min) || (r.max !== undefined && n > r.max)) bad(`Bitte zwischen ${r.min ?? "…"} und ${r.max ?? "…"}.`, `Please enter a value between ${r.min ?? "…"} and ${r.max ?? "…"}.`);
       else if (q.type !== "number" && q.type !== "slider" && !Number.isInteger(n)) bad("Bitte eine ganze Zahl.", "Please enter a whole number.");
       else cells[q.field] = n;
     } else {
-      if (typeof v !== "string") {
+      if (!isCellText(v)) {
         bad("Ungültige Eingabe.", "Invalid input.");
         continue;
       }
@@ -267,7 +269,8 @@ export const newItemId = () => Math.random().toString(36).slice(2, 10);
 
 // A new question of a type with sensible defaults (options in the reader's
 // language; the property is created when the survey is saved).
-export function newQuestion(type: SurveyType, locale: Locale): { question: SurveyQuestion; title: string; options?: string[] } {
+type NewQuestion = { question: SurveyQuestion; title: string; options?: string[] };
+export function newQuestion(type: SurveyType, locale: Locale): NewQuestion {
   const id = newItemId();
   const base = { kind: "question" as const, id, type, field: `new:${id}`, title: "", description: "", placeholder: "", required: false, other: false, randomize: false, minLabel: "", maxLabel: "", rows: [], columns: [] };
   const t = translate(locale);
@@ -316,7 +319,7 @@ export function newQuestion(type: SurveyType, locale: Locale): { question: Surve
           date: t("Datum", "Date"),
           time: t("Uhrzeit", "Time"),
           file: t("Datei hochladen", "Upload a file"),
-        }[type as "short"] || t("Frage", "Question"),
+        }[type] || t("Frage", "Question"),
       };
   }
 }

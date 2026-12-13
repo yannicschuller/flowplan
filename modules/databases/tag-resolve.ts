@@ -5,13 +5,12 @@
 // (modules/databases/page-to-record.ts) need them and sit below documents.
 // A new tag makes the tag-backed properties offer it at once
 // (modules/databases/tag-fields-sync.ts), which is why these live here.
-import { and, asc, count, eq, sql as q } from "drizzle-orm";
+import { and, count, eq, sql as q } from "drizzle-orm";
 import { id, lockFor, one } from "@/modules/platform/db";
 import { db } from "@/modules/platform/db-driver";
 import { HttpError } from "@/modules/platform/http-error";
 import { orm } from "@/modules/platform/orm";
 import { pagePropertyDefsTable } from "@/modules/platform/db-schema/page-property-defs";
-import { pageTagLinksTable } from "@/modules/platform/db-schema/page-tag-links";
 import { pageTagsTable } from "@/modules/platform/db-schema/page-tags";
 import { spacesTable } from "@/modules/platform/db-schema/spaces";
 import { tagAncestors, tagPath } from "@/modules/shared/tag-paths";
@@ -19,13 +18,12 @@ import { canCreateTags } from "@/modules/document-model/tag-rights";
 import { tagNamesOf } from "@/modules/document-model/page-meta-search-text";
 import { cleanTagName, inScope, MAX_TAGS, PAGE_TAG_COLORS, type PageTagColor } from "@/modules/document-model/page-properties";
 import { cleanTagIcon, newTagColor } from "@/modules/document-model/tag-look";
-import type { Identity, Page, Space } from "@/modules/shared/types";
+import type { Identity, Page } from "@/modules/shared/types";
 import { syncTagFieldOptions } from "./tag-fields-sync";
 
 // The SQL dialect of this instance (modules/platform/db-driver/dialect.ts).
 const d = () => db.dialect;
-const tg = pageTagsTable,
-  tl = pageTagLinksTable;
+const tg = pageTagsTable;
 // The next position in a workspace's list of tags or definitions.
 export const nextPosition = (table: typeof pageTagsTable | typeof pagePropertyDefsTable, workspaceId: string) =>
   q<number>`(select coalesce(max(${table.position}),0)+1 from ${table} where ${table.workspace_id} = ${workspaceId})`;

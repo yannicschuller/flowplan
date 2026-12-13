@@ -1,4 +1,5 @@
 import { test, expect, type CDPSession, type Page } from "@playwright/test";
+import { createdResult } from "../helpers/created-result";
 
 // On phones the workspace scrolls its content pane, never the document
 // (html.shell-document in app/globals.css, useShellDocument and
@@ -24,7 +25,7 @@ async function signIn(page: Page) {
     data: { action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title: `Scrollen ${Date.now()}` },
   });
   expect(response.ok(), await response.text()).toBe(true);
-  return (await response.json()).id as string;
+  return createdResult(await response.json()).id;
 }
 
 // A one-finger swipe from (x, from) to (x, to), as the touch screen sends it.
@@ -57,16 +58,23 @@ const layout = (page: Page) =>
 // Counts the swipes' touchmoves that something cancelled (seen last, on window).
 async function countCancelled(page: Page) {
   await page.evaluate(() => {
-    const w = window as unknown as { __moves: { all: number; cancelled: number } };
-    w.__moves = { all: 0, cancelled: 0 };
+    const w = Object.assign(window, { __moves: { all: 0, cancelled: 0 } });
     window.addEventListener("touchmove", (e) => {
       w.__moves.all++;
       if (e.defaultPrevented) w.__moves.cancelled++;
     });
   });
   return async () => {
-    const result = await page.evaluate(() => ({ ...(window as unknown as { __moves: { all: number; cancelled: number } }).__moves }));
-    await page.evaluate(() => Object.assign((window as unknown as { __moves: object }).__moves, { all: 0, cancelled: 0 }));
+    const result = await page.evaluate(() => {
+      const w: Window & { __moves?: { all: number; cancelled: number } } = window;
+      if (w.__moves === undefined) throw new Error("Missing __moves");
+      return ({ ...w.__moves });
+    });
+    await page.evaluate(() => {
+      const w: Window & { __moves?: { all: number; cancelled: number } } = window;
+      if (w.__moves === undefined) throw new Error("Missing __moves");
+      return Object.assign(w.__moves, { all: 0, cancelled: 0 });
+    });
     return result;
   };
 }
@@ -109,7 +117,11 @@ test("a swipe on the tab bar or the top bar moves nothing; one on the content sc
   }
   await expect(editor.locator("p", { hasText: "Zeile 45" })).toBeVisible();
   await page.evaluate(() => {
-    (document.activeElement as HTMLElement | null)?.blur();
+    const active: (Element & { blur?(): void }) | null = document.activeElement;
+    if (active !== null) {
+      if (active.blur === undefined) throw new TypeError("Active element cannot blur");
+      active.blur();
+    }
     document.querySelector(".main-scroll")!.scrollTop = 0;
   });
   await expect(bar).toBeVisible();
@@ -172,7 +184,12 @@ test("with the keyboard open the layout stays at the top, and the tab bar comes 
   expect(typing).toEqual({ documentTop: 0, windowY: 0, topbarTop: 0, mainBottom: typing.height, height: full.height - 336 });
 
   // Keyboard closed: the bar is back at the bottom edge, nothing shifted.
-  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+  await page.evaluate(() => {
+    const active: (Element & { blur?(): void }) | null = document.activeElement;
+    if (active === null) return;
+    if (active.blur === undefined) throw new TypeError("Active element cannot blur");
+    return active.blur();
+  });
   await page.setViewportSize(full);
   await expect(bar).toBeVisible();
   await expect

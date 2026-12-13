@@ -10,6 +10,7 @@
 // gzip at level 3, measured on the JSON of 70,000 order records (50.5 MB):
 // level 1 10.8 % of the size in ~120 ms, level 3 9.7 % in ~140 ms, level 6
 // 8.8 % in ~320 ms; brotli 5 7.7 % in ~620 ms. Reading back takes ~100 ms.
+import { errorMessage } from "@/modules/platform/error-message";
 import { promisify } from "node:util";
 import { gunzipSync, gzip, gzipSync } from "node:zlib";
 import { leaderDuty } from "@/modules/platform/cluster/leader";
@@ -46,11 +47,11 @@ export function versionHtml(stored: StoredVersionContent): string {
 // it and writing it back need no transaction: the write only applies while
 // the version is still uncompressed. The space they free in the SQLite
 // file is reused by later writes.
-const runtime = globalThis as typeof globalThis & {
+const runtime: typeof globalThis & {
   flowplanVersionsPacked?: boolean;
   flowplanVersionPackTimer?: ReturnType<typeof setInterval>;
   flowplanVersionPackBusy?: boolean;
-};
+} = globalThis;
 // Every ten minutes, starting two minutes after the start, until no
 // uncompressed version of a database is left.
 export function startVersionPackWorker() {
@@ -64,14 +65,14 @@ export function startVersionPackWorker() {
         clearInterval(runtime.flowplanVersionPackTimer);
       }
     } catch (error) {
-      console.error("Compressing database versions failed", (error as Error).message);
+      console.error("Compressing database versions failed", errorMessage(error));
     } finally {
       runtime.flowplanVersionPackBusy = false;
     }
   };
-  runtime.flowplanVersionPackTimer = setInterval(() => void leaderDuty("version-pack", round), 600_000);
+  runtime.flowplanVersionPackTimer = setInterval(() => leaderDuty("version-pack", round), 600_000);
   runtime.flowplanVersionPackTimer.unref();
-  setTimeout(() => void leaderDuty("version-pack", round), 120_000).unref();
+  setTimeout(() => leaderDuty("version-pack", round), 120_000).unref();
 }
 export async function packOldDatabaseVersions(budgetMs = 20_000, now = Date.now) {
   if (runtime.flowplanVersionsPacked) return 0;

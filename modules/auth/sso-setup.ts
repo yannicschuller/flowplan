@@ -138,7 +138,7 @@ export type EnvLine = { name: string; value: string; secret?: boolean };
 // defaults, besides the required ones. Empty for SCIM (nothing to set).
 export function ssoEnvLines(draft: SsoDraft): EnvLine[] {
   const lines: EnvLine[] = [];
-  const add = (name: string, value: string, secret = false) => lines.push({ name, value, ...(secret ? { secret } : {}) });
+  const add = (name: string, value: string, secret = false) => lines.push({ name, value, ...(secret && { secret }) });
   if (draft.kind === "scim") return lines;
   if (draft.kind === "oidc") {
     const preset = oidcPreset(draft.preset);

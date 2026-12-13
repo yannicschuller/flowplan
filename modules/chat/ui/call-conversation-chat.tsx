@@ -5,7 +5,10 @@
 // call keeps its own chat, in this tab only (modules/calls/ui/call-panel.tsx, which shows this through the shell's slot, modules/app-shell/ui/host-registration.ts).
 // In an end-to-end encrypted space, and while the chat is switched off,
 // the call's chat stays the ephemeral one (call-panel.tsx CallChat decides).
-import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from "react";
+import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
+import { useLayoutSync } from "@/modules/ui/ui/effects";
+import { useWindowListener } from "@/modules/ui/ui/browser-effects";
+import { useCallback, useRef, useState, type KeyboardEvent } from "react";
 import { PaperPlaneRight } from "@phosphor-icons/react";
 import type { ChannelSummary } from "@/modules/chat/chat";
 import type { ChatMessage } from "@/modules/chat/chat-client";
@@ -13,6 +16,7 @@ import { useT } from "@/modules/i18n/ui/i18n";
 import { CHAT, CHAT_FIELD, CHAT_FORM, CHAT_LINE, CHAT_LIST, CHAT_TEXT, chatName, hint } from "@/modules/calls/ui/call-parts";
 import { api, reportError } from "@/modules/ui/ui/ui";
 import { CHAT_CHANGED_EVENT } from "@/modules/ui/ui/use-workspace-signals";
+import { useComposerDraft } from "./chat-composer";
 import { ChatText, NO_REFS, type ChatRefs } from "./chat-text";
 
 const SHOWN = 40;
@@ -20,50 +24,59 @@ const NO_PEOPLE: ReadonlyMap<string, string> = new Map();
 const NO_PAGES: ReadonlyMap<string, { title: string }> = new Map();
 type Page = { channel: ChannelSummary; messages: ChatMessage[]; refs: ChatRefs };
 
-export function ConversationCallChat({ channelId, self, mayWrite }: { channelId: string; self: { id: string; name: string }; mayWrite: boolean }) {
+type CallChatProps = { channelId: string; self: { id: string; name: string }; mayWrite: boolean };
+
+export function ConversationCallChat(props: CallChatProps) {
+  return <CallMessages key={`${props.self.id}:${props.channelId}`} {...props} />;
+}
+
+function CallMessages({ channelId, self, mayWrite }: CallChatProps) {
   const t = useT();
   const [page, setPage] = useState<Page | null>(null);
-  const [text, setText] = useState("");
+  const { draft: { text, refs }, inputProps, edit, beginSend, clearSent, endSend } = useComposerDraft();
   const [busy, setBusy] = useState(false);
   const list = useRef<HTMLOListElement | null>(null);
-  const load = useCallback(async () => {
+  const lifetime = useRef<AbortSignal | null>(null);
+  const latest = useRef(0);
+  const load = useCallback(async (signal = lifetime.current) => {
+    if (!signal || signal.aborted) return;
+    lifetime.current = signal;
+    const request = ++latest.current;
     try {
-      setPage(await api<Page>(`/api/chat/messages?channel=${encodeURIComponent(channelId)}&limit=${SHOWN}`));
+      const next = await api<Page>(`/api/chat/messages?channel=${encodeURIComponent(channelId)}&limit=${SHOWN}`, undefined, {}, signal);
+      if (!signal.aborted && request === latest.current) setPage(next);
     } catch {
       // The next signal tries again.
     }
   }, [channelId]);
-  useEffect(() => {
-    void load();
-    const changed = (e: Event) => {
-      const ids = (e as CustomEvent<string[] | null>).detail;
-      if (!ids || ids.includes(channelId)) void load();
-    };
-    window.addEventListener(CHAT_CHANGED_EVENT, changed);
-    return () => window.removeEventListener(CHAT_CHANGED_EVENT, changed);
-  }, [channelId, load]);
+  useAbortableTask(load, { onError: reportError });
+  useWindowListener(CHAT_CHANGED_EVENT, (event) => {
+    const ids: string[] | null = event instanceof CustomEvent ? event.detail : null;
+    if (!ids || ids.includes(channelId)) load().catch(reportError);
+  });
   const shown = (page?.messages ?? []).filter((m) => !m.deleted && (m.text || m.attachments.length));
-  useEffect(() => {
-    list.current?.lastElementChild?.scrollIntoView({ block: "nearest" });
+  useLayoutSync(() => {
+    if (shown.length) list.current?.lastElementChild?.scrollIntoView({ block: "nearest" });
   }, [shown.length]);
   const submit = async () => {
     const line = text.trim();
-    if (!line || busy) return;
+    if (!line || busy || !beginSend()) return;
     setBusy(true);
     try {
       await api("/api/command", { action: "chat.send", channelId, messageId: crypto.randomUUID(), text: line });
-      setText("");
+      clearSent();
       await load();
     } catch (e) {
       reportError(e);
     } finally {
+      endSend();
       setBusy(false);
     }
   };
   const key = (e: KeyboardEvent<HTMLTextAreaElement>) => {
     if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
       e.preventDefault();
-      void submit();
+      submit().catch(reportError);
     }
   };
   return (
@@ -84,10 +97,10 @@ export function ConversationCallChat({ channelId, self, mayWrite }: { channelId:
           className={CHAT_FORM}
           onSubmit={(e) => {
             e.preventDefault();
-            void submit();
+            submit().catch(reportError);
           }}
         >
-          <textarea className={CHAT_FIELD} value={text} rows={1} maxLength={8000} placeholder={t("Nachricht an die Unterhaltung", "Message to the conversation")} aria-label={t("Nachricht an die Unterhaltung", "Message to the conversation")} onChange={(e) => setText(e.target.value)} onKeyDown={key} />
+          <textarea className={CHAT_FIELD} value={text} rows={1} maxLength={8000} placeholder={t("Nachricht an die Unterhaltung", "Message to the conversation")} aria-label={t("Nachricht an die Unterhaltung", "Message to the conversation")} {...inputProps} onChange={(e) => edit({ text: e.target.value, refs }, e.target.selectionStart)} onKeyDown={key} />
           <button type="submit" className="icon-button" aria-label={t("Senden", "Send")} title={t("Senden", "Send")} disabled={!text.trim() || busy}>
             <PaperPlaneRight size={18} />
           </button>

@@ -54,7 +54,7 @@ import { chatMessagesTable } from "@/modules/platform/db-schema/chat-messages";
 import { filesTable } from "@/modules/platform/db-schema/files";
 import { schedGuestsTable } from "@/modules/platform/db-schema/sched-guests";
 import { metricsCallsOpenTable } from "@/modules/platform/db-schema/metrics-calls-open";
-import { add, cd, COUNTERS, type Counter } from "./comms-counters";
+import { add, cd, type Counter } from "./comms-counters";
 import { localDay, metricsEnabled, metricsSetting } from "@/modules/platform/metrics";
 import { requireOpsAdmin } from "@/modules/workspaces/ops-admin";
 import { STALE_MS } from "@/modules/shared/call-stale";
@@ -74,24 +74,23 @@ export const firstNumber = async (rows: Promise<{ n: unknown }[]>) => Number((aw
 // Raises the day's maxima (peaks, recordings refreshed from their table).
 // Raw: sql.greatest is dialect SQL (MAX on SQLite, greatest on PostgreSQL).
 async function raise(day: string, values: Partial<Record<"peak_calls" | "peak_people" | "recordings" | "recording_bytes" | "last_relay_at", number>>) {
-  const keys = Object.keys(values).filter((k) => Number.isFinite(values[k as keyof typeof values])) as (keyof typeof values)[];
+  const entries = Object.entries(values).filter(([, value]) => Number.isFinite(value));
+  const keys = entries.map(([key]) => key);
   if (!keys.length) return;
   await run(
     `INSERT INTO metrics_comms_day(day,${keys.join(",")}) VALUES(?,${keys.map(() => "?").join(",")}) ON CONFLICT(day) DO UPDATE SET ${keys.map((k) => `${k}=${sql.greatest(`COALESCE(metrics_comms_day.${k},0)`, `excluded.${k}`)}`).join(",")}`,
     day,
-    ...keys.map((k) => Math.round(Number(values[k]))),
+    ...entries.map(([, value]) => Math.round(Number(value))),
   );
 }
 
 /* ---------- Counting ---------- */
 
-type OpenRow = { call_id: string; started_at: number; seen_at: number; peak_people: number; peak_guests: number; media_server: number | null; captions: number; ice: number; relay: number };
-
 // Counts a call that ended at `end` – once: only who removes its open row.
 // A call without one (the statistics were switched on while it ran) is
 // left out.
 export async function finishCall(callId: string, end = Date.now()) {
-  const [row] = (await orm.select().from(open).where(eq(open.call_id, callId)).limit(1)) as OpenRow[];
+  const [row] = await orm.select().from(open).where(eq(open.call_id, callId)).limit(1);
   if (!row) return false;
   if (!(await changes(orm.delete(open).where(eq(open.call_id, callId))))) return false;
   if (!metricsEnabled()) return false;
@@ -149,7 +148,7 @@ const startOfDay = (ms: number) => {
   d.setHours(0, 0, 0, 0);
   return d.getTime();
 };
-const runtime = globalThis as { flowplanCommsSwept?: number };
+const runtime: typeof globalThis & { flowplanCommsSwept?: number } = globalThis;
 
 export async function sweepComms(now = Date.now()) {
   await orm.delete(cd).where(lt(cd.day, localDay(now - COMMS_KEEP_DAYS * DAY)));
@@ -242,19 +241,23 @@ export type CommsLive = Awaited<ReturnType<typeof commsLive>>;
 // The local Whisper (CALLS_WHISPER_URL, or WHISPER_URL without a key): any
 // HTTP answer below 500 counts as reachable. At most once a minute.
 type WhisperPing = { at: number; url: string; ok: boolean; ms: number };
-const pings = globalThis as { flowplanWhisperPing?: WhisperPing };
-async function whisperHealth(now: number) {
+const pings: typeof globalThis & { flowplanWhisperPing?: WhisperPing } = globalThis;
+async function whisperHealth(now: number): Promise<{ configured: boolean; reachable: boolean | null; ms: number | null }> {
   const { localTranscriber } = await import("@/modules/shared/call-transcription");
   const local = localTranscriber();
-  if (!local) return { configured: false, reachable: null as boolean | null, ms: null as number | null };
+  if (!local) return { configured: false, reachable: null, ms: null };
   const last = pings.flowplanWhisperPing;
   if (last && last.url === local.url && now - last.at < MINUTE) return { configured: true, reachable: last.ok, ms: last.ms };
   const started = Date.now();
   let ok = false;
   try {
     const res = await fetch(`${local.url}/health`, { signal: AbortSignal.timeout(5000), redirect: "manual" });
-    ok = res.status < 500;
-    await res.body?.cancel().catch(() => {});
+    const reachable = res.status < 500;
+    const cancellation = res.body?.cancel();
+    try {
+      await cancellation;
+    } catch {}
+    ok = reachable;
   } catch {
     ok = false;
   }
@@ -272,11 +275,12 @@ export async function commsHealth(now = Date.now()) {
   const ice = iceConfig();
   const stun = ice.iceServers.flatMap((s) => s.urls).filter((u) => /^stuns?:/.test(u));
   const [lastRelay] = await orm.select({ at: max(cd.last_relay_at) }).from(cd);
+  const stunProvider = (): "none" | "google" | "own" => !stun.length ? "none" : stun.some(isGoogleStun) ? "google" : "own";
   return {
     livekit: { configured: media.configured, reachable: media.reachable, ms: media.ms, version: media.version, rooms: media.rooms, recording: media.recording },
     turn: {
       configured: ice.turn,
-      stun: (!stun.length ? "none" : stun.some(isGoogleStun) ? "google" : "own") as "none" | "google" | "own",
+      stun: stunProvider(),
       // The last connection a browser reported over a relay (null: none in a year).
       lastRelayAt: lastRelay?.at ? Number(lastRelay.at) : null,
       failed7d: await callFailures(now, 7),
@@ -372,11 +376,16 @@ function bucket(key: string, rows: DayRow[]): CommsBucket {
 export async function commsHistory(range: CommsRange, now = Date.now()) {
   const { keys, of } = bucketsOf(range, now);
   const first = range === "month" ? `${keys[0]}-01` : keys[0];
-  const rows = (await orm
-    .select({ day: cd.day, ...Object.fromEntries([...COUNTERS, "peak_calls" as const, "peak_people" as const].map((k) => [k, cd[k]])) })
+  const rows = await orm
+    .select({
+      day: cd.day, calls: cd.calls, call_seconds: cd.call_seconds, call_people: cd.call_people, call_guests: cd.call_guests,
+      calls_media_server: cd.calls_media_server, calls_captions: cd.calls_captions, calls_ice: cd.calls_ice, calls_relay: cd.calls_relay,
+      recordings: cd.recordings, recording_bytes: cd.recording_bytes, transcribed_seconds: cd.transcribed_seconds,
+      chat_messages: cd.chat_messages, active_channels: cd.active_channels, peak_calls: cd.peak_calls, peak_people: cd.peak_people,
+    })
     .from(cd)
     .where(gte(cd.day, first))
-    .orderBy(asc(cd.day))) as DayRow[];
+    .orderBy(asc(cd.day));
   const grouped = new Map<string, DayRow[]>(keys.map((k) => [k, []]));
   for (const r of rows) grouped.get(of(r.day))?.push(r);
   const since = (await orm.select({ day: min(cd.day) }).from(cd))[0]?.day ?? null;

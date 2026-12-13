@@ -3,6 +3,7 @@
 // open again, with the rule's date property moved to the next occurrence
 // and the other dates moved by as many days. The rule moves on to the
 // successor, so marking the old record done again creates nothing.
+import { isCellText } from "./empty-value";
 import { z } from "zod";
 import { and, eq, sql } from "drizzle-orm";
 import { id, nowText } from "@/modules/platform/db";
@@ -19,9 +20,9 @@ import { localDay, nextOccurrence, parseRepeat, repeatSchema, shiftDateValue } f
 import { Temporal, validDateValue } from "@/modules/shared/date-values";
 import { moveRecordReminders } from "@/modules/notifications/page-reminder-shift";
 import { doneRule, isDone, type DatabaseSettings } from "./database-settings-schema";
-import type { Field, Identity } from "@/modules/shared/types";
+import type { Field, Identity, Row } from "@/modules/shared/types";
 
-type Cells = Record<string, unknown>;
+type Cells = Row["cells"];
 // Values the server computes; a successor gets its own.
 const COMPUTED = new Set(["formula", "rollup", "created_at", "updated_at", "created_by", "updated_by", "id", "progress", "time"]);
 
@@ -32,19 +33,20 @@ const repeatInput = z.object({
   repeat: repeatSchema.nullable(),
 });
 // Command "row.repeat": sets or removes the rule of a record.
-export async function setRowRepeat(user: Identity, input: unknown) {
+export async function setRowRepeat(user: Identity, input: Parameters<typeof repeatInput.parse>[0]) {
   const b = repeatInput.parse(input);
   const { row } = await requireRow(user, b.pageId, b.rowId, true);
   if (row.version !== b.version) throw new HttpError(409, "Der Eintrag wurde inzwischen geändert. Bitte erneut versuchen.");
   let stored = "";
   if (b.repeat) {
-    const fields = JSON.parse((await orm.select({ fields: databasesTable.fields }).from(databasesTable).where(eq(databasesTable.page_id, b.pageId)).limit(1))[0]!.fields) as Field[];
+    const fields: Field[] = JSON.parse((await orm.select({ fields: databasesTable.fields }).from(databasesTable).where(eq(databasesTable.page_id, b.pageId)).limit(1))[0]!.fields);
     if (fields.find((f) => f.id === b.repeat!.field)?.type !== "date")
       throw new HttpError(400, "Die Wiederholung braucht eine Datumseigenschaft.");
     const rule = { ...b.repeat };
     // Monthly and yearly rules keep the day of the month they start on.
-    const raw = row.cells as unknown;
-    const value = ((typeof raw === "string" ? JSON.parse(raw) : raw) as Cells)[rule.field];
+    const raw: string | Cells = row.cells;
+    const cells: Cells = isCellText(raw) ? JSON.parse(raw) : raw;
+    const value = cells[rule.field];
     if (rule.freq !== "daily" && rule.freq !== "weekly" && !rule.day && validDateValue(value))
       rule.day = Temporal.PlainDate.from(localDay(value, rule.timeZone)).day;
     if (rule.freq !== "weekly") delete rule.weekdays;
@@ -84,11 +86,11 @@ export async function spawnNextRecord(
 ): Promise<string | null> {
   const done = doneRule(fields, settings);
   if (!done || isDone(done, before) || !isDone(done, after)) return null;
-  const [row] = (await orm
-    .select({ repeat: rowsTable.repeat, created_by: rowsTable.created_by, icon: rowsTable.icon, cover: rowsTable.cover, access: rowsTable.access })
+  const [row] = await orm
+    .select({ repeat: rowsTable.repeat, created_by: sql<Row["created_by"]>`${rowsTable.created_by}`, icon: rowsTable.icon, cover: rowsTable.cover, access: rowsTable.access })
     .from(rowsTable)
     .where(and(eq(rowsTable.id, rowId), eq(rowsTable.page_id, pageId)))
-    .limit(1)) as { repeat: string; created_by: string; icon: string; cover: string; access: string }[];
+    .limit(1);
   const rule = parseRepeat(row?.repeat);
   if (!row || !rule) return null;
   // Rules set before the zone was kept count in UTC, as they did.

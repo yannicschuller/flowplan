@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { createdResult } from "../helpers/created-result";
 
 // The issue's example (#168) without AI, end to end in the browser: built on
 // the canvas – "a new sub-page below the overview → append a link to it on
@@ -10,14 +11,14 @@ const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
 async function setup(page: Page, title: string) {
   await page.request.post("/api/auth/demo", { headers: { origin } });
   const boot = await (await page.request.get("/api/bootstrap")).json();
-  const command = async (data: Record<string, unknown>) => {
+  const command = async <Input extends { action: string }>(data: Input) => {
     const response = await page.request.post("/api/command", { headers: { origin }, data });
     expect(response.ok(), await response.text()).toBe(true);
     return response.json();
   };
   const where = { workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id };
-  const overview = (await command({ action: "page.create", ...where, title: `Docker Compose ${title}`, kind: "document" })).id as string;
-  const workflow = (await command({ action: "page.create", ...where, title: `Compose verlinken ${title}`, kind: "workflow" })).id as string;
+  const overview = createdResult(await command({ action: "page.create", ...where, title: `Docker Compose ${title}`, kind: "document" })).id;
+  const workflow = createdResult(await command({ action: "page.create", ...where, title: `Compose verlinken ${title}`, kind: "workflow" })).id;
   return { command, where, overview, workflow };
 }
 async function open(page: Page, id: string) {
@@ -33,7 +34,7 @@ test("the issue's example: built on the canvas, tested, activated, a new sub-pag
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   const { command, where, overview, workflow } = await setup(page, "Desktop");
-  const before = (await command({ action: "page.create", ...where, parentId: overview, title: "Portainer" })).id as string;
+  const before = createdResult(await command({ action: "page.create", ...where, parentId: overview, title: "Portainer" })).id;
   await open(page, workflow);
 
   // 1. The trigger: a new page directly below the overview.
@@ -103,7 +104,7 @@ test("the issue's example: built on the canvas, tested, activated, a new sub-pag
   await expect(page.locator(".wf-head .status-badge")).toHaveText("Aktiv");
 
   // 5. A new sub-page: its link appears on the overview.
-  const child = (await command({ action: "page.create", ...where, parentId: overview, title: "Traefik" })).id as string;
+  const child = createdResult(await command({ action: "page.create", ...where, parentId: overview, title: "Traefik" })).id;
   await expect.poll(async () => overviewHtml(page, overview), { timeout: 30_000 }).toContain(`href="/#page=${child}"`);
   // In the runs: one live run that succeeded.
   await page.getByRole("tab", { name: "Läufe" }).click();
@@ -220,7 +221,7 @@ test("a database rule opens in the canvas; once activated, the rule links to its
   test.skip(info.project.name !== "desktop", "Editing is for tablets and computers.");
   test.setTimeout(120_000);
   const { command, where } = await setup(page, "Rule");
-  const db = (await command({ action: "page.create", ...where, title: "Tickets Rule", kind: "database" })).id as string;
+  const db = createdResult(await command({ action: "page.create", ...where, title: "Tickets Rule", kind: "database" })).id;
   const rule = { id: "rule1", name: "Neue Tickets melden", enabled: true, trigger: { type: "created" }, conditions: [], actions: [{ type: "notify", to: "@creator", message: "Neu" }] };
   await command({ action: "database.settings", pageId: db, settings: { automations: [rule] } });
   await open(page, db);
@@ -340,7 +341,7 @@ test("runs: search, retry from the failed node, pause with cancelling", async ({
   test.skip(info.project.name !== "desktop", "Desktop.");
   test.setTimeout(120_000);
   const { command, workflow, where } = await setup(page, "Retry");
-  const db = (await command({ action: "page.create", ...where, title: "Retry DB", kind: "database" })).id as string;
+  const db = createdResult(await command({ action: "page.create", ...where, title: "Retry DB", kind: "database" })).id;
   const graph = {
     nodes: [
       n("n_start001", "trigger.manual", "Start", { inputs: [{ name: "row", type: "text", required: false }] }),

@@ -12,6 +12,8 @@
 // bar starts collapsed when the page shows more than four properties
 // (modules/document-model/page-properties.ts isBarCollapsed), decided when the page opens so it
 // never folds away while one is filling it in.
+import { useQuerySession } from "@/modules/ui/ui/query-boundary";
+import { documentFailed } from "./document-action";
 import { useEffect, useId, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import * as Dropdown from "@/modules/ui/ui/dropdown-menu";
 import {
@@ -152,6 +154,7 @@ export function PagePropertyBar({
   const t = useT();
   const bodyId = useId();
   const narrow = useNarrow();
+  const choiceKey = JSON.stringify([useQuerySession()?.accountId, page.id]);
   // Properties picked with "+ Eigenschaft" that have no value yet.
   const [added, setAdded] = useState<string[]>([]);
   const [tagging, setTagging] = useState(false);
@@ -188,7 +191,7 @@ export function PagePropertyBar({
   }, [fold.collapsed]);
   const ready = !!taxonomy && !!meta;
   const visibleCount = ready ? visibleProperties(taxonomy.properties, meta.values).length : 0;
-  const stored = sessionChoices.get(page.id) ?? collapsedChoice ?? null;
+  const stored = sessionChoices.get(choiceKey) ?? collapsedChoice ?? null;
   if (fold.pageId !== page.id) setFold({ pageId: page.id, collapsed: null, moved: false });
   else if (ready && (fold.collapsed === null || (!fold.moved && fold.choice !== stored)))
     setFold({ ...fold, collapsed: isBarCollapsed(stored, visibleCount), choice: stored });
@@ -204,7 +207,7 @@ export function PagePropertyBar({
   // the whole workspace.
   const addTag = async (ref: string, scope?: "workspace", color?: PageTagColor) => {
     if (scope !== "workspace" && !color) return act({ action: "page.properties", pageId: page.id, addTags: [ref] });
-    const made = (await act({ action: "tag.save", workspaceId: page.workspace_id, name: ref, spaceId: scope === "workspace" ? null : page.space_id, ...(color ? { color } : {}) })) as {
+    const made = (await act({ action: "tag.save", workspaceId: page.workspace_id, name: ref, spaceId: scope === "workspace" ? null : page.space_id, ...(!!color && { color }) })) as {
       id?: string;
     } | null;
     return made?.id ? act({ action: "page.properties", pageId: page.id, addTags: [made.id] }) : null;
@@ -220,7 +223,7 @@ export function PagePropertyBar({
   const collapsed = collapsible && fold.pageId === page.id && fold.collapsed === true;
   const toggle = () => {
     const next = !collapsed;
-    sessionChoices.set(page.id, next);
+    sessionChoices.set(choiceKey, next);
     focusAfter.current = next ? "summary" : "chevron";
     setFold({ pageId: page.id, collapsed: next, moved: true, choice: next });
     if (!next) setTagging(false);
@@ -231,7 +234,7 @@ export function PagePropertyBar({
     if (kept)
       cache.set(pageKey(page.id), { ...kept.value, propertiesCollapsed: next }, { version: kept.version, policy: kept.persist ? "persist" : "memory" });
     // Stored in the account; a failure (offline) keeps it for this tab.
-    void api("/api/command", { action: "page.collapseProperties", pageId: page.id, collapsed: next }).catch(() => {});
+    api("/api/command", { action: "page.collapseProperties", pageId: page.id, collapsed: next }).catch(documentFailed);
   };
   const summary = summaryTags(tags, narrow ? SUMMARY_TAGS_NARROW : SUMMARY_TAGS);
   const count = propertyCountLabel(shown.length, t);
@@ -275,8 +278,8 @@ export function PagePropertyBar({
           )}
         </button>
       )}
-      <div className="page-properties-body [display:grid]" id={bodyId} inert={collapsed}>
-        <div className="page-properties-inner [display:grid] gap-fixed-6 min-h-[0] min-w-[0]">
+      <div className="page-properties-body display-grid" id={bodyId} inert={collapsed}>
+        <div className="page-properties-inner display-grid gap-fixed-6 min-h-[0] min-w-[0]">
           {(tags.length > 0 || editable || collapsible) && (
             <div className="page-properties-head flex items-start gap-fixed-4 min-w-[0]">
               {collapsible && (
@@ -301,7 +304,7 @@ export function PagePropertyBar({
                       key={tag.id}
                       tag={tag}
                       onOpen={() => openTag(tag.id)}
-                      onRemove={editable ? () => void removeTag(tag.id) : undefined}
+                      onRemove={editable ? () => removeTag(tag.id).catch(documentFailed) : undefined}
                     />
                   ))}
                   {editable &&
@@ -309,7 +312,7 @@ export function PagePropertyBar({
                       <TagPicker
                         taxonomy={taxonomy}
                         exclude={meta.tags}
-                        onPick={addTag}
+                        onPick={(...args) => addTag(...args).catch(documentFailed)}
                         onClose={() => setTagging(false)}
                         spaces={spaces}
                         createScopes={{ spaceName, workspace: !!taxonomy.manage }}
@@ -369,10 +372,10 @@ export function PagePropertyBar({
                   meta={meta}
                   members={members}
                   editable={editable}
-                  onChange={(value) => setValue(def, value)}
+                  onChange={(value) => setValue(def, value).catch(documentFailed)}
                   onRemove={() => {
                     setAdded((list) => list.filter((x) => x !== def.id));
-                    if (!isEmptyValue(meta.values[def.id])) void setValue(def, null);
+                    if (!isEmptyValue(meta.values[def.id])) setValue(def, null).catch(documentFailed);
                   }}
                 />
               ))}
@@ -527,7 +530,7 @@ function PropertyTypePicker({
         onChange={(e) => setQuery(e.target.value)}
         onKeyDown={(e) => {
           // Enter takes the first type found, it does not save the dialog.
-          if (e.key !== "Enter") return;
+          if (e.key !== "Enter" || e.nativeEvent.isComposing) return;
           e.preventDefault();
           if (types[0]) onChange(types[0]);
         }}
@@ -566,7 +569,7 @@ function PropertyTypePicker({
           {t("Kein passender Typ.", "No matching type.")}
         </p>
       )}
-      <div className={`property-type-note [display:grid] justify-items-start gap-fixed-8 p-[theme(--spacing-fixed-10)_theme(--spacing-fixed-12)] rounded-[theme(--spacing-fixed-8)] [background:var(--surface)] [font-size:var(--text-sm)] [font-weight:400]${databaseOnly ? " found" : ""}`}>
+      <div className={`property-type-note display-grid justify-items-start gap-fixed-8 p-[theme(--spacing-fixed-10)_theme(--spacing-fixed-12)] rounded-[theme(--spacing-fixed-8)] [background:var(--surface)] [font-size:var(--text-sm)] [font-weight:400]${databaseOnly ? " found" : ""}`}>
         <p>
           {hint}{" "}
           <a href={`https://docs.flowplan.org/${docsLanguage(locale)}/properties-and-formulas`} target="_blank" rel="noopener noreferrer">
@@ -635,12 +638,14 @@ export function PropertyDialog({
         ...(def ? { propertyId: def.id } : { spaceId }),
         name,
         type,
-        ...(choices ? { options: options.split(/\n|,/).map((o) => o.trim()).filter(Boolean) } : {}),
+        ...(choices && { options: options.split(/\n|,/).map((o) => o.trim()).filter(Boolean) }),
       })) as { id?: string } | null;
       if (result?.id) {
         onSaved?.(result.id);
         onClose();
       }
+    } catch (error) {
+      documentFailed(error);
     } finally {
       setBusy(false);
     }
@@ -648,10 +653,10 @@ export function PropertyDialog({
   return (
     <Modal open sheet title={def ? t("Eigenschaft bearbeiten", "Edit property") : t("Neue Eigenschaft", "New property")} onClose={onClose} onCloseAutoFocus={onCloseAutoFocus}>
       <form
-        className="property-form [display:grid] gap-fixed-12"
+        className="property-form display-grid gap-fixed-12"
         onSubmit={(e) => {
           e.preventDefault();
-          void save();
+          save().catch(documentFailed);
         }}
       >
         <p className="muted">

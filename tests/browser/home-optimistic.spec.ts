@@ -22,7 +22,7 @@ async function signIn(page: Page) {
   await page.goto("/#home");
   await expect(page.locator(".workspace-switch").first()).toBeAttached({ timeout: 30_000 });
   const boot = await (await page.request.get("/api/bootstrap")).json();
-  const command = async (data: Record<string, unknown>) => {
+  const command = async <Input extends { action: string }>(data: Input) => {
     const r = await page.request.post("/api/command", { headers: { origin }, data: { workspaceId: boot.workspace.id, ...data } });
     expect(r.ok(), await r.text()).toBe(true);
     return r.json();

@@ -36,10 +36,11 @@ import { isGuest, pageRole, requireMember } from "@/modules/workspaces/permissio
 import { requireModuleIn } from "@/modules/feature-modules/workspace-modules";
 import { readZip, writeZip } from "@/modules/import-export/archive";
 import { templateCategoryIds } from "@/modules/platform/template-categories";
-import { requireTemplate } from "@/modules/templates/page-templates";
+import { requireTemplate, type PageTemplate } from "@/modules/templates/page-templates";
 import { exportTemplate, importTemplate, TEMPLATE_FORMAT } from "@/modules/templates/template-exchange";
 import { exportWorkflow, parseExport, type WorkflowExport } from "@/modules/workflows/portable";
 import { requireWorkflow } from "@/modules/workflows/store";
+import { isConfigText, type WorkflowNode } from "@/modules/workflows/node-schema";
 import { parseGraph, type WorkflowGraph } from "@/modules/workflows/graph";
 import { LINK_RULES_FORMAT, LOOK_FORMAT, MARKETPLACE_FORMAT, MARKETPLACE_KINDS, PACKAGE_LIMITS, PACKAGE_PAYLOAD_PATHS, type MarketplaceKind } from "@/modules/shared/marketplace-format";
 import { fixedHost, nodeSpec } from "@/modules/workflows/catalog";
@@ -130,7 +131,7 @@ function checkPreviews(previews: Buffer[]) {
 export type PackageSource = { kind: MarketplaceKind; workspaceId: string; id?: string | null };
 // What the publish dialog shows before building: defaults and what stays here.
 export type PackageNote = { code: "images-dropped" | "references-cleared" | "fonts" | "secrets-never" | "people-cleared" | "study-never"; count?: number };
-type Payload = { kind: MarketplaceKind; title: string; category: string; path: string; entries: [string, Buffer][]; notes: PackageNote[] };
+type Payload = { kind: MarketplaceKind | PageTemplate["kind"]; title: string; category: string; path: string; entries: [string, Buffer][]; notes: PackageNote[] };
 
 // Guests never publish; each kind checks its own permission.
 async function payloadFor(user: Identity, source: PackageSource): Promise<Payload> {
@@ -149,7 +150,7 @@ async function payloadFor(user: Identity, source: PackageSource): Promise<Payloa
       const exported = await exportTemplate(user, wid, template.id);
       const pub = await publicTemplateZip(exported.zip, wid);
       return {
-        kind: template.kind as MarketplaceKind,
+        kind: template.kind,
         title: template.name,
         category: template.category || "other",
         path,
@@ -214,7 +215,6 @@ async function payloadFor(user: Identity, source: PackageSource): Promise<Payloa
       // only (its package check, a contract with flowplan-marketplace): the
       // mark's own colour (#591) stays in this workspace.
       const { logoColor: _logo, ...theme } = look.theme;
-      void _logo;
       if (!Object.keys(theme).length) throw fail("Dieser Arbeitsbereich hat noch kein eigenes Erscheinungsbild.");
       const data = { format: LOOK_FORMAT, version: 1, theme, fonts: listed };
       return {
@@ -253,12 +253,14 @@ async function workspacePeople(workspaceId: string): Promise<People> {
 // template).
 async function publicTemplateZip(zip: Buffer, workspaceId: string) {
   const inner = await readZip(zip, { foreign: true, maxEntries: 202 });
-  const manifest = JSON.parse(inner.get("template.json")!.toString("utf8")) as { payload: string; kind: string; files?: unknown };
+  const manifest: Pick<PageTemplate, "payload" | "kind"> & { files?: unknown } = JSON.parse(inner.get("template.json")!.toString("utf8"));
   const stripped = publicTemplateContent(JSON.parse(manifest.payload), await workspacePeople(workspaceId));
   const next = { ...manifest, payload: JSON.stringify(stripped.content) };
   inner.set("template.json", Buffer.from(JSON.stringify(next)));
   const meta = templateStudyMeta(next);
-  return { zip: await writeZip(inner), cleared: stripped.cleared, study: meta ? ([[STUDY_META_PATH, studyMetaBytes(meta)]] as [string, Buffer][]) : [] };
+  const zipBytes = await writeZip(inner);
+  const study: Payload["entries"] = meta ? [[STUDY_META_PATH, studyMetaBytes(meta)]] : [];
+  return { zip: zipBytes, cleared: stripped.cleared, study };
 }
 
 // A workflow export without what identifies this instance or its people:
@@ -269,7 +271,6 @@ export function publicWorkflow(data: WorkflowExport): WorkflowExport {
     Object.entries(data.references).map(([id, ref]) => [id, ref.kind === "person" || ref.kind === "address" ? { ...ref, title: "" } : ref]),
   );
   const { source: _source, ...rest } = data;
-  void _source;
   return { ...rest, references };
 }
 
@@ -280,7 +281,8 @@ const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi;
 // so the import asks for someone or clears it, as for a person of another
 // instance; addresses and mentions of members in texts go
 // (modules/marketplace/marketplace-public-template.ts). `cleared` counts the latter.
-export function publicWorkflowExport(data: WorkflowExport, people: People): { data: WorkflowExport; cleared: number } {
+type PublishedWorkflow = { data: WorkflowExport; cleared: number };
+export function publicWorkflowExport(data: WorkflowExport, people: People): PublishedWorkflow {
   const base = publicWorkflow(data);
   const renamed = new Map<string, string>();
   for (const [id, ref] of Object.entries(base.references)) if (ref.kind === "person" || people.ids.has(id.toLowerCase())) renamed.set(id.toLowerCase(), randomUUID());
@@ -288,7 +290,7 @@ export function publicWorkflowExport(data: WorkflowExport, people: People): { da
   const cleaner = peopleCleaner(people);
   const graph = cleaner.walk(JSON.parse(rename(JSON.stringify(base.graph ?? null))));
   const references = Object.fromEntries(Object.entries(base.references).map(([id, ref]) => [renamed.get(id.toLowerCase()) ?? id, ref.kind === "person" ? { ...ref, title: "" } : cleaner.walk(ref)]));
-  return { data: { ...base, ...(typeof base.title === "string" ? { title: cleaner.clean(base.title) } : {}), graph, references: references as WorkflowExport["references"] }, cleared: cleaner.cleared() };
+  return { data: { ...base, ...(isConfigText(base.title) && { title: cleaner.clean(base.title) }), graph, references }, cleared: cleaner.cleared() };
 }
 
 export async function packageDraft(user: Identity, source: PackageSource) {
@@ -303,14 +305,14 @@ export async function packageDraft(user: Identity, source: PackageSource) {
   };
 }
 
-export async function buildPackage(user: Identity, source: PackageSource, rawMeta: unknown, previewBytes: Buffer[] = []) {
+export async function buildPackage(user: Identity, source: PackageSource, rawMeta: Parameters<typeof packageMetaSchema.parse>[0], previewBytes: Buffer[] = []) {
   const meta = packageMetaSchema.parse(rawMeta);
   if (!meta.titles.en) throw fail("Bitte einen englischen Titel angeben.");
   if (!meta.summary.de && !meta.summary.en) throw fail("Bitte eine Kurzbeschreibung angeben.");
   const title = packageTitle(meta.language, meta.titles);
   const previews = checkPreviews(previewBytes);
   const payload = await payloadFor(user, source);
-  const drop = (o: { de?: string; en?: string } | undefined) => Object.fromEntries(Object.entries(o || {}).filter(([, v]) => typeof v === "string" && v.trim()));
+  const drop = (o: { de?: string; en?: string } | undefined) => Object.fromEntries(Object.entries(o || {}).filter(([, v]) => v?.trim()));
   const description = drop(meta.description);
   const manifest = {
     format: MARKETPLACE_FORMAT,
@@ -319,7 +321,7 @@ export async function buildPackage(user: Identity, source: PackageSource, rawMet
     title,
     titles: drop(meta.titles),
     summary: drop(meta.summary),
-    ...(Object.keys(description).length ? { description } : {}),
+    ...(Object.keys(description).length > 0 && { description }),
     category: meta.category,
     tags: [...new Set(meta.tags)],
     minVersion: packageMinVersion(),
@@ -347,7 +349,7 @@ export type ParsedPayload =
   | { kind: "link-rules"; rules: z.infer<typeof autoLinkRuleSchema>[]; invalid: number };
 export type ParsedPackage = { manifest: PackageManifest; payload: ParsedPayload; previews: { type: ImageType; bytes: Buffer }[]; size: number };
 
-const parseJson = (bytes: Buffer | undefined): unknown => {
+const parseJson = (bytes: Buffer | undefined): z.JSONType => {
   if (!bytes) throw fail("Ein Teil der Vorlage fehlt im Paket.");
   if (bytes.length > PACKAGE_LIMITS.jsonBytes) throw fail("Ein Teil der Vorlage ist zu groß.", 413);
   try {
@@ -356,7 +358,11 @@ const parseJson = (bytes: Buffer | undefined): unknown => {
     throw fail("Ein Teil der Vorlage ist kein gültiges JSON.");
   }
 };
-const safeName = (name: string) => !name.startsWith("/") && !name.includes("\\") && !name.split("/").some((s) => s === ".." || s === ".") && !/[\u0000-\u001f]/.test(name);
+function safeName(name: string) {
+  if (name.startsWith("/") || name.includes("\\") || name.split("/").some((s) => s === ".." || s === ".")) return false;
+  for (const char of name) if (char.charCodeAt(0) < 32) return false;
+  return true;
+}
 
 export async function readPackage(input: Buffer): Promise<ParsedPackage> {
   if (input.length > PACKAGE_LIMITS.packageBytes) throw fail("Das Paket ist größer als 25 MB.", 413);
@@ -366,15 +372,10 @@ export async function readPackage(input: Buffer): Promise<ParsedPackage> {
   const raw = entries.get("template.json");
   if (!raw) throw fail("Keine Marketplace-Vorlage (template.json fehlt).");
   if (raw.length > PACKAGE_LIMITS.manifestBytes) throw fail("template.json ist größer als 64 KB.", 413);
-  const parsed = packageManifestSchema.safeParse(parseJson(raw));
+  const envelope = parseJson(raw);
+  const parsed = packageManifestSchema.safeParse(envelope);
   if (!parsed.success) {
-    const format = (() => {
-      try {
-        return (JSON.parse(raw.toString("utf8")) as { format?: unknown })?.format;
-      } catch {
-        return undefined;
-      }
-    })();
+    const format = z.util.isObject(envelope) ? envelope.format : undefined;
     throw fail(format === MARKETPLACE_FORMAT ? "Die Beschreibung der Vorlage (template.json) ist ungültig." : "Keine Marketplace-Vorlage (flowplan-marketplace-1).");
   }
   const manifest = parsed.data;
@@ -400,16 +401,16 @@ async function parsePayload(manifest: PackageManifest, bytes: Buffer, entries: M
     case "database": {
       const inner = await readZip(bytes, { foreign: true, maxEntries: 202, budget });
       for (const name of inner.keys()) if (!safeName(name)) throw fail("Unzulässiger Dateipfad in der Vorlage.");
-      const t = parseJson(inner.get("template.json")) as { format?: unknown; kind?: unknown; name?: unknown; payload?: unknown; files?: unknown } | null;
-      if (!t || t.format !== TEMPLATE_FORMAT) throw fail("Der Inhalt ist keine Flowplan-Vorlage (flowplan-template-1).");
+      const t = parseJson(inner.get("template.json"));
+      if (!z.util.isObject(t) || t.format !== TEMPLATE_FORMAT) throw fail("Der Inhalt ist keine Flowplan-Vorlage (flowplan-template-1).");
       if (t.kind !== manifest.kind) throw fail("Die Art der Vorlage passt nicht zum Paket.");
-      if (typeof t.name !== "string" || !t.name.trim() || typeof t.payload !== "string") throw fail("Keine gültige Flowplan-Vorlage.");
+      if (!isConfigText(t.name) || !t.name.trim() || !isConfigText(t.payload)) throw fail("Keine gültige Flowplan-Vorlage.");
       let content: { database?: { fields?: unknown[]; views?: unknown[] }; rows?: unknown[]; html?: unknown } | null = null;
       try {
         content = JSON.parse(t.payload);
       } catch {}
-      if (!content || typeof content !== "object") throw fail("Vorlageninhalt ist beschädigt.");
-      if (manifest.kind === "document" && typeof content.html !== "string") throw fail("Vorlageninhalt ist ungültig.");
+      if (!z.util.isObject(content) && !Array.isArray(content)) throw fail("Vorlageninhalt ist beschädigt.");
+      if (manifest.kind === "document" && !isConfigText(content.html)) throw fail("Vorlageninhalt ist ungültig.");
       if (manifest.kind === "database" && (!Array.isArray(content.database?.fields) || !Array.isArray(content.database?.views))) throw fail("Vorlageninhalt ist ungültig.");
       // A flashcard deck: its cards, all new for whoever takes it over.
       const deck = manifest.kind === "database" ? templateStudyMeta(t) : null;
@@ -418,8 +419,8 @@ async function parsePayload(manifest: PackageManifest, bytes: Buffer, entries: M
         zip: bytes,
         name: t.name.trim().slice(0, 200),
         files: Array.isArray(t.files) ? t.files.length : 0,
-        ...(manifest.kind === "database" ? { fields: content.database!.fields!.length, views: content.database!.views!.length, rows: Array.isArray(content.rows) ? content.rows.length : 0 } : {}),
-        ...(deck ? { cards: deck.cards } : {}),
+        ...(manifest.kind === "database" && { fields: content.database!.fields!.length, views: content.database!.views!.length, rows: Array.isArray(content.rows) ? content.rows.length : 0 }),
+        ...(!!deck && { cards: deck.cards }),
       };
     }
     case "workflow": {
@@ -432,7 +433,7 @@ async function parsePayload(manifest: PackageManifest, bytes: Buffer, entries: M
         .array(z.object({ id: z.string().max(40), kind: z.string().max(20), label: z.string().max(200), optional: z.boolean().optional() }))
         .max(50)
         .catch([])
-        .parse((raw as { gaps?: unknown } | null)?.gaps ?? []);
+        .parse(z.util.isObject(raw) ? raw.gaps ?? [] : []);
       const graph = parseGraph(data.graph);
       const open = new Set<string>();
       for (const m of JSON.stringify(graph.nodes).matchAll(/\$ask:([a-z0-9_]{1,40})/gi)) open.add(m[1]);
@@ -442,18 +443,19 @@ async function parsePayload(manifest: PackageManifest, bytes: Buffer, entries: M
       return { kind: "workflow", data: open.size ? { ...data, graph: clearTokens(graph) } : data, gaps: [...open].map((id) => gaps.find((g) => g.id === id) ?? { id, kind: "", label: id }), gapNodes };
     }
     case "whiteboard": {
-      const data = parseJson(bytes) as { format?: unknown; name?: unknown; items?: unknown } | unknown[] | null;
-      const items = Array.isArray(data) ? data : data && typeof data === "object" && Array.isArray(data.items) ? data.items : null;
+      const data = parseJson(bytes);
+      const board = z.util.isObject(data) ? data : null;
+      const items = Array.isArray(data) ? data : Array.isArray(board?.items) ? board.items : null;
       if (!items) throw fail("Die Whiteboard-Vorlage hat keine Elemente.");
-      if (!Array.isArray(data) && data && data.format !== undefined && data.format !== BOARD_TEMPLATE_FORMAT) throw fail("Keine Whiteboard-Vorlage (flowplan.whiteboard-template).");
+      if (board?.format !== undefined && board.format !== BOARD_TEMPLATE_FORMAT) throw fail("Keine Whiteboard-Vorlage (flowplan.whiteboard-template).");
       const clean = portableTemplateItems(cleanTemplateItems(items));
       if (!clean.items.length) throw fail("Die Whiteboard-Vorlage ist leer.");
-      const name = !Array.isArray(data) && data && typeof data.name === "string" && data.name.trim() ? data.name.trim().slice(0, 200) : manifest.title;
+      const name = board && isConfigText(board.name) && board.name.trim() ? board.name.trim().slice(0, 200) : manifest.title;
       return { kind: "whiteboard", name, items: clean.items, dropped: items.length - clean.items.length };
     }
     case "appearance": {
-      const data = parseJson(bytes) as { format?: unknown; theme?: unknown; fonts?: unknown } | null;
-      if (!data || typeof data !== "object") throw fail("Das Erscheinungsbild ist ungültig.");
+      const data = parseJson(bytes);
+      if (!z.util.isObject(data)) throw fail("Das Erscheinungsbild ist ungültig.");
       const themeRaw = "theme" in data ? data.theme : data;
       const theme = workspaceThemeSchema.safeParse(themeRaw);
       if (!theme.success) throw fail("Das Erscheinungsbild ist ungültig.");
@@ -480,8 +482,8 @@ async function parsePayload(manifest: PackageManifest, bytes: Buffer, entries: M
       return { kind: "appearance", theme: theme.data, fonts };
     }
     case "link-rules": {
-      const data = parseJson(bytes) as { rules?: unknown } | unknown[] | null;
-      const list = Array.isArray(data) ? data : data && typeof data === "object" && Array.isArray(data.rules) ? data.rules : null;
+      const data = parseJson(bytes);
+      const list = Array.isArray(data) ? data : z.util.isObject(data) && Array.isArray(data.rules) ? data.rules : null;
       if (!list || !list.length) throw fail("Das Paket enthält keine Linkregeln.");
       if (list.length > AUTO_LINK_LIMITS.rules) throw fail("Höchstens 50 Linkregeln.");
       const rules: z.infer<typeof autoLinkRuleSchema>[] = [];
@@ -505,18 +507,21 @@ export function clearTokens(graph: WorkflowGraph): WorkflowGraph {
     const out = s.replace(ASK, "");
     return out === "field:" ? "" : out;
   };
-  const walk = (v: unknown): unknown => {
-    if (typeof v === "string") return clean(v);
-    if (Array.isArray(v)) return v.map(walk).filter((x) => x !== "" || !v.some((y) => typeof y === "string"));
-    if (v && typeof v === "object")
+  type Config = WorkflowNode["config"];
+  function walk(v: Config): Config;
+  function walk(v: Config[string]): Config[string];
+  function walk(v: Config[string]): Config[string] {
+    if (isConfigText(v)) return clean(v);
+    if (Array.isArray(v)) return v.map(walk).filter((x) => x !== "" || !v.some(isConfigText));
+    if (z.util.isObject(v))
       return Object.fromEntries(
         Object.entries(v)
           .map(([k, x]) => [clean(k), walk(x)] as const)
           .filter(([k]) => k !== ""),
       );
     return v;
-  };
-  return { ...graph, nodes: graph.nodes.map((n) => ({ ...n, config: walk(n.config) as Record<string, unknown> })) };
+  }
+  return { ...graph, nodes: graph.nodes.map((n) => ({ ...n, config: walk(n.config) })) };
 }
 
 // ---- The preview dialog ----
@@ -525,8 +530,8 @@ export function workflowSummary(data: WorkflowExport) {
   const graph = parseGraph(data.graph);
   const hosts = new Set<string>();
   for (const n of graph.nodes) {
-    const url = (n.config as { url?: unknown }).url;
-    if (n.type === "http.request" && typeof url === "string") {
+    const url = n.config.url;
+    if (n.type === "http.request" && isConfigText(url)) {
       const host = fixedHost(url);
       if (host) hosts.add(host);
     }
@@ -570,9 +575,9 @@ export function packagePreview(pkg: ParsedPackage) {
     tags: m.tags,
     language: m.language,
     minVersion: m.minVersion,
-    license: typeof m.license === "string" ? m.license : null,
+    license: isConfigText(m.license) ? m.license : null,
     author: m.author?.name ? String(m.author.name).slice(0, 120) : null,
-    url: typeof m.marketplace?.url === "string" && /^https:\/\//i.test(m.marketplace.url) ? m.marketplace.url : null,
+    url: isConfigText(m.marketplace?.url) && /^https:\/\//i.test(m.marketplace.url) ? m.marketplace.url : null,
     previews: pkg.previews.map((x) => `data:${imageMime(x.type)};base64,${x.bytes.toString("base64")}`),
     size: pkg.size,
     creates,
@@ -593,7 +598,7 @@ export type ImportTarget = z.infer<typeof importTargetSchema>;
 // and whiteboard templates editors, a workflow (a paused draft, never
 // active) editors of the space, the look and link rules owners.
 type ImportResult = { templateId?: string; pageId?: string; unresolved?: number; gaps?: number; imported?: boolean; droppedFonts?: number; added?: number; dropped?: number };
-export async function importPackage(user: Identity, pkg: ParsedPackage, rawTarget: unknown): Promise<ImportResult & { kind: MarketplaceKind }> {
+export async function importPackage(user: Identity, pkg: ParsedPackage, rawTarget: Parameters<typeof importTargetSchema.parse>[0]): Promise<ImportResult & { kind: MarketplaceKind }> {
   const target = importTargetSchema.parse(rawTarget);
   const wid = target.workspaceId;
   await requireMember(user, wid);
@@ -613,8 +618,8 @@ export async function importPackage(user: Identity, pkg: ParsedPackage, rawTarge
       if (!target.spaceId) throw fail("Bitte einen Bereich wählen.");
       const command = registeredCommandRunner();
       const title = (p.data.title || pkg.manifest.title).trim().slice(0, 200) || "Workflow";
-      const page = (await command(user, { action: "page.create", workspaceId: wid, spaceId: target.spaceId, parentId: target.parentId ?? undefined, kind: "workflow", title })) as { id: string };
-      const imported = (await command(user, { action: "workflow.import", pageId: page.id, data: p.data })) as { unresolved: unknown[] };
+      const page = z.object({ id: z.string() }).parse(await command(user, { action: "page.create", workspaceId: wid, spaceId: target.spaceId, parentId: target.parentId ?? undefined, kind: "workflow", title }));
+      const imported = z.object({ unresolved: z.array(z.unknown()) }).parse(await command(user, { action: "workflow.import", pageId: page.id, data: p.data }));
       result = { pageId: page.id, unresolved: imported.unresolved.length, gaps: p.gaps.length };
       break;
     }

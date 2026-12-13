@@ -5,10 +5,12 @@
 // this device) –, the stronger noise suppression and whether a shared
 // screen sends its sound. What is chosen stays on this device
 // (modules/calls/ui/media.ts readCallPrefs).
-import { useEffect, useState } from "react";
+import { useCallback, useState } from "react";
+import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
 import { Trash, UploadSimple } from "@phosphor-icons/react";
 import { videoAllowed } from "@/modules/shared/limits";
 import { BACKGROUNDS, sameEffect, type Background, type VideoEffect } from "@/modules/calls/video-effects";
+import { showError } from "@/modules/ui/ui/ui";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { cn } from "@/modules/ui/cn";
 import { CHECK, hint, MEDIA_SETTINGS, SETTINGS_TITLE } from "./call-parts";
@@ -28,22 +30,17 @@ const backgroundName = (t: T, id: Background) =>
 
 // The own picture as an address for its thumbnail (a blob: URL of this tab).
 function useOwnPicture(stored: boolean) {
-  const [url, setUrl] = useState<string | null>(null);
-  useEffect(() => {
-    if (!stored) return setUrl(null);
-    let live = true;
-    let made: string | null = null;
-    void readOwnBackground().then((blob) => {
-      if (!live || !blob) return;
-      made = URL.createObjectURL(blob);
-      setUrl(made);
-    });
-    return () => {
-      live = false;
-      if (made) URL.revokeObjectURL(made);
-    };
-  }, [stored]);
-  return url;
+  const [blob, setBlob] = useState<Blob | null>(null);
+  if (!stored && blob) setBlob(null);
+  const read = useCallback(async () => stored ? readOwnBackground() : null, [stored]);
+  useAbortableTask(read, { onSuccess: setBlob, onError: () => setBlob(null) });
+  const preview = useCallback((image: HTMLImageElement | null) => {
+    if (!image || !blob) return;
+    const url = URL.createObjectURL(blob);
+    image.src = url;
+    return () => URL.revokeObjectURL(url);
+  }, [blob]);
+  return blob ? preview : null;
 }
 
 export function CallMediaSettings({ view, session }: { view: SessionView; session: CallSession }) {
@@ -52,9 +49,10 @@ export function CallMediaSettings({ view, session }: { view: SessionView; sessio
   const own = useOwnPicture(view.ownBackground);
   const option = (effect: VideoEffect, label: string, picture?: string | null) => {
     const on = sameEffect(view.effect, effect);
+    const preview = effect.kind === "image" && effect.image === "own" ? own : null;
     return (
-      <button key={label} type="button" className={cn(EFFECT, on && "border-primary shadow-call-chosen")} aria-pressed={on} title={label} disabled={!video} onClick={() => void session.setEffect(effect)}>
-        {picture ? <img className={SAMPLE} src={picture} alt="" width={64} height={36} /> : <span className={cn(SAMPLE, effect.kind === "blur" ? (effect.strength === "light" ? "bg-call-sample-light" : "bg-call-sample-strong") : "bg-call-sample")} aria-hidden />}
+      <button key={label} type="button" className={cn(EFFECT, on && "border-primary shadow-call-chosen")} aria-pressed={on} title={label} disabled={!video} onClick={() => session.setEffect(effect).catch(() => showError("unknown"))}>
+        {picture || preview ? <img className={SAMPLE} ref={preview} src={picture ?? undefined} alt="" width={64} height={36} /> : <span className={cn(SAMPLE, effect.kind === "blur" ? (effect.strength === "light" ? "bg-call-sample-light" : "bg-call-sample-strong") : "bg-call-sample")} aria-hidden />}
         <span className="overflow-hidden text-center text-ellipsis whitespace-nowrap">{label}</span>
       </button>
     );
@@ -69,7 +67,7 @@ export function CallMediaSettings({ view, session }: { view: SessionView; sessio
           {option({ kind: "blur", strength: "light" }, t("Leicht weichzeichnen", "Blur slightly"))}
           {option({ kind: "blur", strength: "strong" }, t("Stark weichzeichnen", "Blur strongly"))}
           {BACKGROUNDS.map((id) => option({ kind: "image", image: id }, backgroundName(t, id), BACKGROUND_URL(id)))}
-          {own && option({ kind: "image", image: "own" }, backgroundName(t, "own"), own)}
+          {own && option({ kind: "image", image: "own" }, backgroundName(t, "own"))}
         </div>
         <div className="flex items-center gap-1.5">
           <label className={cn("button compact m-0 cursor-pointer flex-row focus-within:outline-2 focus-within:outline-offset-1 focus-within:outline-ring", !video && "cursor-default opacity-50")}>
@@ -82,12 +80,12 @@ export function CallMediaSettings({ view, session }: { view: SessionView; sessio
               onChange={(e) => {
                 const file = e.target.files?.[0];
                 e.target.value = "";
-                if (file) void session.setOwnBackground(file);
+                if (file) session.setOwnBackground(file).catch(() => showError("unknown"));
               }}
             />
           </label>
           {view.ownBackground && (
-            <button type="button" className="icon-button" title={t("Eigenes Bild entfernen", "Remove own picture")} aria-label={t("Eigenes Bild entfernen", "Remove own picture")} onClick={() => void session.removeOwnBackground()}>
+            <button type="button" className="icon-button" title={t("Eigenes Bild entfernen", "Remove own picture")} aria-label={t("Eigenes Bild entfernen", "Remove own picture")} onClick={() => session.removeOwnBackground().catch(() => showError("unknown"))}>
               <Trash size={16} />
             </button>
           )}
@@ -107,7 +105,7 @@ export function CallMediaSettings({ view, session }: { view: SessionView; sessio
       </section>
       <section className={MEDIA_SETTINGS} aria-label={t("Ton", "Sound")} data-noise={view.noiseActive ? "on" : "off"}>
         <label className={CHECK}>
-          <input type="checkbox" checked={view.noise} onChange={() => void session.toggleNoise()} /> {t("Rauschunterdrückung (verstärkt)", "Noise suppression (enhanced)")}
+          <input type="checkbox" checked={view.noise} onChange={() => session.toggleNoise().catch(() => showError("unknown"))} /> {t("Rauschunterdrückung (verstärkt)", "Noise suppression (enhanced)")}
         </label>
         <p className={hint("subtle")}>
           {t("Zusätzlich zu der des Browsers: filtert Tippen, Lüfter und Straßenlärm stärker heraus. Läuft auf deinem Gerät.", "On top of the browser's own: filters out typing, fans and street noise more strongly. Runs on your device.")}
@@ -116,7 +114,7 @@ export function CallMediaSettings({ view, session }: { view: SessionView; sessio
         {screenSupported() && (
           <>
             <label className={CHECK}>
-              <input type="checkbox" checked={view.shareAudio} onChange={() => void session.toggleShareAudio()} /> {t("Ton teilen", "Share sound")}
+              <input type="checkbox" checked={view.shareAudio} onChange={() => session.toggleShareAudio().catch(() => showError("unknown"))} /> {t("Ton teilen", "Share sound")}
             </label>
             <p className={hint("subtle")}>
               {t("Beim Teilen eines Tabs oder Bildschirms auch dessen Ton senden – wo der Browser es kann (Chrome, Edge; den ganzen Bildschirm mit Ton unter Windows und ChromeOS).", "Send the sound of a shared tab or screen too – where the browser can (Chrome, Edge; the whole screen with sound on Windows and ChromeOS).")}

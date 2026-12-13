@@ -5,6 +5,7 @@
 // encrypted spaces, no locked pages, no record changed meanwhile –, the
 // version kept when the AI's text is taken, undo, the capped history and
 // the AI suggestion against a stub provider (tests/helpers/ai-mock.ts).
+import { z } from "zod";
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
 import { createHash, randomBytes } from "node:crypto";
@@ -26,7 +27,8 @@ const { suggestInboxSort } = await import("../modules/ai/inbox-sort");
 const { replaceRowDocument } = await import("../modules/document-model/row-document");
 const { undoFor } = await import("../modules/app-shell/undo");
 const { startOllamaMock } = await import("./helpers/ai-mock");
-import type { Bootstrap, Identity } from "../modules/shared/types";
+import type { Identity } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 
 async function person(name: string): Promise<Identity> {
   const uid = id();
@@ -45,17 +47,17 @@ const space = (await one<{ id: string }>("SELECT id FROM spaces WHERE workspace_
 const inbox = await createPage(wid, space, ada.id, "Eingang", "database");
 const finance = await createPage(wid, space, ada.id, "Finanzen", "database");
 const projects = await createPage(wid, space, ada.id, "Projekte", "document");
-const areas = ((await command(ada, { action: "space.create", workspaceId: wid, name: "Bereiche" })) as { id: string }).id;
-const secret = ((await command(admin, { action: "space.create", workspaceId: wid, name: "Geheim", private: true })) as { id: string }).id;
-const vault = ((await command(admin, { action: "space.create", workspaceId: wid, name: "Tresor" })) as { id: string }).id;
+const areas = createdResult(await command(ada, { action: "space.create", workspaceId: wid, name: "Bereiche" })).id;
+const secret = createdResult(await command(admin, { action: "space.create", workspaceId: wid, name: "Geheim", private: true })).id;
+const vault = createdResult(await command(admin, { action: "space.create", workspaceId: wid, name: "Tresor" })).id;
 await run("UPDATE spaces SET encrypted=1 WHERE id=?", vault);
 const locked = await createPage(wid, space, ada.id, "Gesperrt", "document");
 await run("UPDATE pages SET locked=1 WHERE id=?", locked);
 await command(ada, { action: "capture.target", workspaceId: wid, pageId: inbox });
 
-const capture = async (title: string, text = "") => ((await command(ada, { action: "capture.record", pageId: inbox, title, text })) as { rowId: string }).rowId;
+const capture = async (title: string, text = "") => (z.object({ rowId: z.string() }).parse(await command(ada, { action: "capture.record", pageId: inbox, title, text }))).rowId;
 const version = async (rowId: string) => Number((await one<{ version: number }>("SELECT version FROM rows WHERE id=?", rowId))!.version);
-const apply = (rowId: string, target: string, extra: Record<string, unknown> = {}) => command(ada, { action: "inbox.apply", pageId: inbox, rowId, target, ...extra });
+const apply = (rowId: string, target: string, extra: { version?: number; title?: string; content?: string } = {}) => command(ada, { action: "inbox.apply", pageId: inbox, rowId, target, ...extra });
 const refused = async (promise: Promise<unknown>, status: number) =>
   await assert.rejects(promise, (e: { status?: number }) => {
     assert.equal(e.status, status);
@@ -67,10 +69,10 @@ test("the unsorted count: the person's inbox and its records, in the bootstrap",
   assert.equal(before.pageId, inbox);
   await capture("Zähler");
   assert.equal((await captureInboxBadge(ada, wid))!.unsorted, before.unsorted + 1);
-  const boot = (await bootstrap(ada, wid)) as unknown as Bootstrap;
+  const boot = (await bootstrap(ada, wid));
   assert.deepEqual(boot.captureInbox, { pageId: inbox, unsorted: before.unsorted + 1 });
   // Ben has no inbox; a locked inbox is none either.
-  assert.equal(((await bootstrap(ben, wid)) as unknown as Bootstrap).captureInbox, null);
+  assert.equal(((await bootstrap(ben, wid))).captureInbox, null);
   await run("UPDATE pages SET locked=1 WHERE id=?", inbox);
   assert.equal(await captureInboxBadge(ada, wid), null);
   await run("UPDATE pages SET locked=0 WHERE id=?", inbox);
@@ -103,7 +105,7 @@ test("the queue: destinations without the inbox and encrypted spaces, unwritable
 
 test("applying into a database moves the record and remembers where it went; undo brings it back", async () => {
   const rowId = await capture("Rechnung Telefon", "Mobilfunk Oktober");
-  const result = (await apply(rowId, `page:${finance}`, { version: await version(rowId) })) as { kind: string; pageId: string; rowId: string; inboxId: string };
+  const result = z.object({ kind: z.string(), pageId: z.string(), rowId: z.string(), inboxId: z.string() }).parse(await apply(rowId, `page:${finance}`, { version: await version(rowId) }));
   assert.equal(result.kind, "database");
   assert.equal((await one<{ page_id: string }>("SELECT page_id FROM rows WHERE id=?", rowId))!.page_id, finance);
   const history = await sortHistory(ada.id, wid);
@@ -114,14 +116,15 @@ test("applying into a database moves the record and remembers where it went; und
   const next = await capture("Mobilfunk November");
   assert.deepEqual((await sortQueue(ada, inbox)).items.find((i) => i.rowId === next)!.suggestion, { target: `page:${finance}`, tier: "learned" });
   // Undo (modules/app-shell/undo.ts) – the same move back.
-  const plan = undoFor({ action: "inbox.apply" }, { boot: { pages: [], spaces: [] } as unknown as Bootstrap, data: null }, null, result)!;
-  for (const c of plan.commands({ boot: { pages: [], spaces: [] } as unknown as Bootstrap, data: null })) await command(ada, c);
+  const context = { boot: { ...await bootstrap(ada, wid), pages: [], spaces: [] }, data: null };
+  const plan = undoFor({ action: "inbox.apply" }, context, null, result)!;
+  for (const c of plan.commands(context)) await command(ada, c);
   assert.equal((await one<{ page_id: string }>("SELECT page_id FROM rows WHERE id=?", rowId))!.page_id, inbox);
 });
 
 test("applying to a page or a space makes it a page there and trashes the record", async () => {
   const below = await capture("Website-Relaunch Ideen", "Farben, Logo");
-  const asPage = (await apply(below, `page:${projects}`)) as { kind: string; pageId: string };
+  const asPage = z.object({ kind: z.string(), pageId: z.string() }).parse(await apply(below, `page:${projects}`));
   assert.equal(asPage.kind, "page");
   const page = (await one<{ parent_id: string; space_id: string; title: string }>("SELECT parent_id,space_id,title FROM pages WHERE id=?", asPage.pageId))!;
   assert.equal(page.parent_id, projects);
@@ -129,12 +132,13 @@ test("applying to a page or a space makes it a page there and trashes the record
   assert.equal(await one("SELECT 1 FROM rows WHERE id=?", below), undefined);
   assert.ok(await one("SELECT 1 FROM row_trash WHERE id=?", below));
   const top = await capture("Gesundheit", "Zahnarzt");
-  const asTop = (await apply(top, `space:${areas}`)) as { pageId: string };
+  const asTop = z.object({ kind: z.literal("page"), pageId: z.string(), inboxId: z.literal(inbox) }).parse(await apply(top, `space:${areas}`));
   const made = (await one<{ parent_id: string | null; space_id: string }>("SELECT parent_id,space_id FROM pages WHERE id=?", asTop.pageId))!;
   assert.deepEqual({ ...made }, { parent_id: null, space_id: areas });
   // Undo: page.toRecord into the inbox.
-  const plan = undoFor({ action: "inbox.apply" }, { boot: { pages: [], spaces: [] } as unknown as Bootstrap, data: null }, null, { ...asTop, kind: "page", inboxId: inbox })!;
-  const back = plan.commands({ boot: { pages: [], spaces: [] } as unknown as Bootstrap, data: null });
+  const context = { boot: { ...await bootstrap(ada, wid), pages: [], spaces: [] }, data: null };
+  const plan = undoFor({ action: "inbox.apply" }, context, null, asTop)!;
+  const back = plan.commands(context);
   assert.deepEqual(back, [{ action: "page.toRecord", pageId: asTop.pageId, databaseId: inbox }]);
   const before = Number((await one<{ n: number }>("SELECT COUNT(*) n FROM rows WHERE page_id=?", inbox))!.n);
   for (const c of back) await command(ada, c);
@@ -162,7 +166,7 @@ test("taking the AI's text keeps the old one as a version and the attachments", 
   const versions = async () => Number((await one<{ n: number }>("SELECT COUNT(*) n FROM row_snapshots WHERE row_id=?", rowId))!.n);
   const before = await versions();
   assert.deepEqual((await sortQueue(ada, inbox)).items.find((i) => i.rowId === rowId)!.files, [{ id: file, name: "memo.m4a", kind: "audio" }]);
-  const result = (await apply(rowId, `page:${finance}`, { title: "Einkauf und Anruf", content: "- [ ] Milch kaufen\n- [ ] Anna anrufen" })) as { titleChanged: boolean; contentChanged: boolean };
+  const result = z.object({ titleChanged: z.boolean(), contentChanged: z.boolean() }).parse(await apply(rowId, `page:${finance}`, { title: "Einkauf und Anruf", content: "- [ ] Milch kaufen\n- [ ] Anna anrufen" }));
   assert.deepEqual([result.titleChanged, result.contentChanged], [true, true]);
   assert.equal(await versions(), before + 1);
   const snapshot = (await one<{ html: string }>("SELECT html FROM row_snapshots WHERE row_id=? ORDER BY created_at DESC LIMIT 1", rowId))!.html;
@@ -171,7 +175,7 @@ test("taking the AI's text keeps the old one as a version and the attachments", 
   assert.match(html, /data-type="taskItem"/);
   assert.match(html, /Anna anrufen/);
   assert.ok(html.includes(`/api/files/${file}`), "the voice note stays");
-  const cells = JSON.parse((await one<{ cells: string }>("SELECT cells FROM rows WHERE id=?", rowId))!.cells);
+  const cells = z.record(z.string(), z.json()).parse(JSON.parse((await one<{ cells: string }>("SELECT cells FROM rows WHERE id=?", rowId))!.cells));
   assert.ok(Object.values(cells).includes("Einkauf und Anruf"));
 });
 
@@ -196,7 +200,7 @@ test("the AI suggests a destination from the list, a title and cleaned-up text �
   const mock = await startOllamaMock();
   after(() => mock.close());
   mock.answer = (request) => {
-    const catalog = JSON.parse(request.prompt.split("Ziele (JSON):\n")[1].split("\n\nEintrag:")[0]) as { key: string; path: string }[];
+    const catalog = z.array(z.object({ key: z.string(), path: z.string() })).parse(JSON.parse(request.prompt.split("Ziele (JSON):\n")[1].split("\n\nEintrag:")[0]));
     const key = catalog.find((c) => c.path.endsWith("Finanzen"))!.key;
     return JSON.stringify({ target: key, title: "Zahnarztrechnung bezahlen", content: "- [ ] Rechnung bis Freitag bezahlen" });
   };

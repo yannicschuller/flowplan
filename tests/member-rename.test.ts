@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { z } from "zod";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -18,7 +19,7 @@ enterContentLocale("de");
 // Changing someone else's display name (#975, modules/auth/member-name.ts).
 
 // An account with e-mail and password (local: true) or one from SSO.
-async function account(name: string, { local = true, admin = false } = {}) {
+async function account(name: string, { local = true, admin = false } = {}): Promise<Identity> {
   const uid = id();
   await run("INSERT INTO users(id,subject,name,email,email_verified) VALUES(?,?,?,?,1)", uid, local ? `local:${uid}` : `https://idp.example.test|${uid}`, name, `${uid}@example.test`);
   if (local)
@@ -29,7 +30,10 @@ async function account(name: string, { local = true, admin = false } = {}) {
       admin ? 1 : 0,
       Date.now(),
     );
-  return { id: uid, name, email: `${uid}@example.test`, groups: [], isAdmin: admin, disabled: 0, created_at: "" } as Identity;
+  return { id: uid, name, email: `${uid}@example.test`, groups: [], isAdmin: admin, disabled: 0, created_at: "" };
+}
+function checkName(result: Awaited<ReturnType<typeof command>>): asserts result is { name: string } {
+  z.object({ name: z.string() }).parse(result);
 }
 const nameOf = async (uid: string) => (await one<{ name: string }>("SELECT name FROM users WHERE id=?", uid))!.name;
 const refusal = async (p: Promise<unknown>, status: number, pattern: RegExp) =>
@@ -47,7 +51,8 @@ const addMember = (workspace: string, user: Identity, role = "editor") => run("I
 
 test("an administrator changes a name: written, logged with both names, the person notified", async () => {
   const anna = await account("Anna");
-  const result = (await command(admin, { action: "admin.changeName", userId: anna.id, name: "  Anna Berger  " })) as { name: string };
+  const result = await command(admin, { action: "admin.changeName", userId: anna.id, name: "  Anna Berger  " });
+  checkName(result);
   assert.equal(result.name, "Anna Berger");
   assert.equal(await nameOf(anna.id), "Anna Berger");
   const log = await one<{ actor_id: string; action: string; resource_id: string; detail: string }>("SELECT actor_id,action,resource_id,detail FROM audit WHERE action='admin.changeName' AND resource_id=?", anna.id);
@@ -63,7 +68,7 @@ test("an administrator changes a name: written, logged with both names, the pers
   assert.deepEqual(JSON.parse(n.params), { actor: "Ada Admin", old: "Anna", name: "Anna Berger" });
   // The inbox line in the reader's language.
   const en = (_de: string, english: string) => english;
-  const line = notificationLine({ ...n, id: "n", page_id: null, read_at: null, created_at: "", severity: null, excerpt: null } as never, en);
+  const line = notificationLine({ ...n, id: "n", page_id: null, read_at: null, created_at: "", severity: null, excerpt: null, row_id: null, thread_id: null }, en);
   assert.equal(line.title, "changed your name from “Anna” to “Anna Berger”");
   assert.equal(line.actor?.name, "Ada Admin");
   assert.equal(line.place, undefined);
@@ -106,7 +111,8 @@ test("a workspace owner renames a member of only their own workspaces", async ()
   // Also a member of the owner's second workspace: still only theirs.
   await addMember(wid2, carl, "viewer");
   assert.equal((await ownerRenameRefusals(owner.id, wid))[carl.id], undefined);
-  const result = (await command(owner, { action: "member.changeName", workspaceId: wid, userId: carl.id, name: "Carl Meier" })) as { name: string };
+  const result = await command(owner, { action: "member.changeName", workspaceId: wid, userId: carl.id, name: "Carl Meier" });
+  checkName(result);
   assert.equal(result.name, "Carl Meier");
   assert.equal(await nameOf(carl.id), "Carl Meier");
   const log = await one<{ actor_id: string; detail: string }>("SELECT actor_id,detail FROM audit WHERE action='member.changeName' AND resource_id=?", carl.id);

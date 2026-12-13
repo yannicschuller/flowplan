@@ -59,6 +59,6 @@ export function shortcutCardsModule() {
 // the template "Flowplan-Tastenkürzel" (modules/templates/template-rows.ts).
 import type { CatalogRow } from "./template-catalog";
 
-export const shortcutCards: { de: CatalogRow[]; en: CatalogRow[] } = ${JSON.stringify({ de, en }, null, 2)};
+export const shortcutCards = ${JSON.stringify({ de, en }, null, 2)} satisfies { de: CatalogRow[]; en: CatalogRow[] };
 `;
 }

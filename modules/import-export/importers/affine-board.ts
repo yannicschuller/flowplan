@@ -20,10 +20,12 @@
 // Colours are hex strings, palette variables ("--affine-palette-shape-
 // yellow") or {normal} / {light, dark}. Everything else is dropped and
 // counted; the document itself appears as a card linking to it.
+import { z } from "zod";
+import { isOneOf } from "@/modules/shared/is-one-of";
 import { BOARD_IMPORT_LIMITS, IMPORT_IMAGE_PREFIX, imageSignature, importText, normalise, type BoardDraft, type ImportedBoard, type ImportedImage } from "@/modules/whiteboards/whiteboard-import";
 import type { ShapeKind } from "@/modules/document-model/whiteboard-model-types";
 import { ct } from "@/modules/platform/content-locale";
-import { AText, type ABlob, type ABlock } from "./affine-read";
+import { AText, isAffineNumber, isAffineString, num, propsOf, withId, type ABlob, type ABlock, type AValue } from "./affine-read";
 
 export type BoardContext = {
   blobs: Map<string, ABlob>;
@@ -35,7 +37,7 @@ export type BoardContext = {
   plainText: (blocks: ABlock[]) => string;
 };
 
-const PALETTE: Record<string, string> = {
+const PALETTE = {
   yellow: "#ffe838",
   orange: "#ffaf38",
   tangerine: "#ff8c38",
@@ -52,32 +54,33 @@ const PALETTE: Record<string, string> = {
   white: "#ffffff",
   black: "#000000",
 };
-export function affineColor(value: unknown): string | undefined {
-  if (value && typeof value === "object") {
-    const v = value as { normal?: unknown; light?: unknown };
-    return affineColor(v.normal ?? v.light);
-  }
-  if (typeof value !== "string") return undefined;
+export function affineColor(value: AValue): string | undefined {
+  const color = propsOf(value);
+  if (color) return affineColor(color.normal ?? color.light);
+  if (!isAffineString(value)) return undefined;
   const v = value.trim().toLowerCase();
   if (v === "transparent" || v.endsWith("-transparent")) return "transparent";
   if (/^#[0-9a-f]{6}$/.test(v)) return v;
-  if (/^#[0-9a-f]{3}$/.test(v)) return `#${[...v.slice(1)].map((c) => c + c).join("")}`;
+  if (/^#[0-9a-f]{3}$/.test(v)) return `#${Array.from(v.slice(1), (c) => c + c).join("")}`;
   if (/^#[0-9a-f]{8}$/.test(v)) return v.slice(0, 7);
   // "--affine-palette-shape-yellow", "var(--affine-note-background-blue)"
-  const name = Object.keys(PALETTE).find((key) => new RegExp(`(^|[-(])${key}([-)]|$)`).test(v));
-  return name ? (v.includes("light") && name !== "white" ? lighten(PALETTE[name]) : PALETTE[name]) : undefined;
+  const entry = Object.entries(PALETTE).find(([key]) => new RegExp(`(^|[-(])${key}([-)]|$)`).test(v));
+  if (!entry) return undefined;
+  const [name, hex] = entry;
+  return v.includes("light") && name !== "white" ? lighten(hex) : hex;
 }
 const lighten = (hex: string) =>
   `#${[1, 3, 5].map((i) => Math.round(parseInt(hex.slice(i, i + 2), 16) * 0.4 + 255 * 0.6).toString(16).padStart(2, "0")).join("")}`;
 
 const LIMIT = BOARD_IMPORT_LIMITS.coordinate;
-const finite = (value: unknown, fallback = 0) =>
-  typeof value === "number" && Number.isFinite(value) ? Math.max(-LIMIT, Math.min(LIMIT, value)) : fallback;
+const finite = (value: AValue, fallback = 0) => clamp(num(value) ?? fallback, -LIMIT, LIMIT);
+const isPoint = (value: AValue): value is [number, number, ...AValue[]] =>
+  Array.isArray(value) && isAffineNumber(value[0]) && isAffineNumber(value[1]);
 const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(max, value));
 type Box = { x: number; y: number; w: number; h: number };
-export function parseXywh(value: unknown): Box | null {
-  let parts: unknown = value;
-  if (typeof value === "string") {
+export function parseXywh(value: AValue): Box | null {
+  let parts = value;
+  if (isAffineString(value)) {
     if (value.length > 200) return null;
     try {
       parts = JSON.parse(value);
@@ -85,13 +88,14 @@ export function parseXywh(value: unknown): Box | null {
       return null;
     }
   }
-  if (!Array.isArray(parts) || parts.length < 4 || !parts.slice(0, 4).every((n) => typeof n === "number" && Number.isFinite(n))) return null;
-  const [x, y, w, h] = parts as number[];
+  if (!Array.isArray(parts) || parts.length < 4) return null;
+  const x = num(parts[0]), y = num(parts[1]), w = num(parts[2]), h = num(parts[3]);
+  if (x === undefined || y === undefined || w === undefined || h === undefined) return null;
   return { x: finite(x), y: finite(y), w: clamp(Math.abs(w), 0, LIMIT), h: clamp(Math.abs(h), 0, LIMIT) };
 }
-const textOf = (value: unknown) => importText(value instanceof AText ? value.plain : typeof value === "string" ? value : "");
-const order = (value: unknown) => (typeof value === "string" ? value : "");
-const safeLink = (url: unknown) => (typeof url === "string" && /^https?:\/\/[^\s]+$/i.test(url) && url.length < 2000 ? url : undefined);
+const textOf = (value: AValue) => importText(value instanceof AText ? value.plain : isAffineString(value) ? value : "");
+const order = (value: AValue) => (isAffineString(value) ? value : "");
+const safeLink = (url: AValue) => (isAffineString(url) && /^https?:\/\/[^\s]+$/i.test(url) && url.length < 2000 ? url : undefined);
 
 export function noteDisplay(note: ABlock) {
   const mode = String(note.props.displayMode ?? "");
@@ -105,7 +109,8 @@ export function edgelessExtras(root: ABlock) {
   const notes = root.children.filter((b) => b.flavour === "affine:note");
   const main = notes.find((n) => noteDisplay(n) !== "edgeless");
   const surface = root.children.find((b) => b.flavour === "affine:surface");
-  const elements = surface?.props.elements && typeof surface.props.elements === "object" ? Object.keys(surface.props.elements as object).length : 0;
+  const raw = surface?.props.elements;
+  const elements = Array.isArray(raw) || z.util.isObject(raw) ? Object.keys(raw).length : 0;
   const onCanvas = notes.filter((n) => n !== main && noteDisplay(n) !== "doc").length;
   return elements + (surface?.children.length || 0) + onCanvas;
 }
@@ -117,8 +122,8 @@ export function affineBoard(docId: string, root: ABlock, ctx: BoardContext): Imp
   let imageBytes = 0,
     replaced = 0;
   const boxes = new Map<string, Box>();
-  const addImage = (key: unknown) => {
-    if (typeof key !== "string") return null;
+  const addImage = (key: AValue) => {
+    if (!isAffineString(key)) return null;
     if (imageIds.has(key)) return imageIds.get(key)!;
     const blob = ctx.blobs.get(key);
     if (!blob) return null;
@@ -143,7 +148,7 @@ export function affineBoard(docId: string, root: ABlock, ctx: BoardContext): Imp
       fill,
       fontSize: 14,
       order: sort,
-      ...(link ? { link } : {}),
+      ...(!!link && { link }),
     });
   const card = (id: string, box: Box, pageId: string, sort: string) =>
     drafts.push({ id, type: "card", x: box.x, y: box.y, w: clamp(box.w || 280, 200, 800), h: clamp(box.h || 120, 100, 160), pageId, fill: "#e0782c", order: sort });
@@ -179,7 +184,7 @@ export function affineBoard(docId: string, root: ABlock, ctx: BoardContext): Imp
         break;
       case "affine:image": {
         const src = addImage(block.props.sourceId);
-        if (src) drafts.push({ id: block.id, type: "image", x: box.x, y: box.y, w: Math.max(4, box.w), h: Math.max(4, box.h), src, order: sort, ...(finite(block.props.rotate) ? { rotation: finite(block.props.rotate) } : {}) });
+        if (src) drafts.push({ id: block.id, type: "image", x: box.x, y: box.y, w: Math.max(4, box.w), h: Math.max(4, box.h), src, order: sort, ...(!!finite(block.props.rotate) && { rotation: finite(block.props.rotate) }) });
         else {
           replaced++;
           sticky(block.id, box, ct("Bild (nicht übernommen)", "Image (not imported)"), "#e9ecef", sort);
@@ -191,11 +196,12 @@ export function affineBoard(docId: string, root: ABlock, ctx: BoardContext): Imp
         break;
       case "affine:embed-linked-doc":
       case "affine:embed-synced-doc": {
-        const target = typeof block.props.pageId === "string" ? ctx.pageRef(block.props.pageId) : null;
+        const pageId = isAffineString(block.props.pageId) ? block.props.pageId : undefined;
+        const target = pageId !== undefined ? ctx.pageRef(pageId) : null;
         if (target) card(block.id, box, target, sort);
         else {
           replaced++;
-          sticky(block.id, box, typeof block.props.pageId === "string" ? ctx.docTitle(block.props.pageId) : "?", "#e9ecef", sort);
+          sticky(block.id, box, pageId !== undefined ? ctx.docTitle(pageId) : "?", "#e9ecef", sort);
         }
         break;
       }
@@ -214,14 +220,15 @@ export function affineBoard(docId: string, root: ABlock, ctx: BoardContext): Imp
   }
 
   // Elements of the surface.
-  const elements = Object.values((surface?.props.elements as Record<string, Record<string, unknown>>) || {})
-    .filter((e) => e && typeof e === "object" && typeof e.id === "string")
+  const rawElements = surface?.props.elements;
+  const elements = (Array.isArray(rawElements) ? rawElements : Object.values(propsOf(rawElements) ?? {}))
+    .filter(withId)
     .slice(0, BOARD_IMPORT_LIMITS.elements);
   const groups = new Map<string, string>(); // child → group
-  const connectors: Record<string, unknown>[] = [];
+  const connectors: typeof elements = [];
   const mindmapLinks: [string, string][] = [];
   for (const e of elements) {
-    const id = e.id as string;
+    const id = e.id;
     const box = parseXywh(e.xywh);
     const sort = order(e.index);
     const rotation = finite(e.rotate);
@@ -242,14 +249,14 @@ export function affineBoard(docId: string, root: ABlock, ctx: BoardContext): Imp
           y: box.y,
           w: Math.max(1, box.w),
           h: Math.max(1, box.h),
-          ...(rotation ? { rotation } : {}),
+          ...(!!rotation && { rotation }),
           fill: e.filled === false ? "transparent" : affineColor(e.fillColor) || "transparent",
           stroke: affineColor(e.strokeColor) || "#1e1e1e",
           strokeWidth: clamp(finite(e.strokeWidth, 2), 1, 20),
-          ...(e.strokeStyle === "dash" ? { dashed: true } : {}),
+          ...(e.strokeStyle === "dash" && { dashed: true }),
           text: textOf(e.text),
           fontSize: clamp(finite(e.fontSize, 20), 6, 200),
-          ...(affineColor(e.color) ? { textColor: affineColor(e.color) } : {}),
+          ...(!!affineColor(e.color) && { textColor: affineColor(e.color) }),
           order: sort,
         });
         break;
@@ -267,20 +274,18 @@ export function affineBoard(docId: string, root: ABlock, ctx: BoardContext): Imp
           y: box.y,
           w: Math.max(20, box.w),
           h: Math.max(16, box.h),
-          ...(rotation ? { rotation } : {}),
+          ...(!!rotation && { rotation }),
           text: textOf(e.text) || " ",
           fontSize: clamp(finite(e.fontSize, 20), 6, 200),
           textColor: affineColor(e.color),
-          align: (["left", "center", "right"].includes(e.textAlign as string) ? e.textAlign : "left") as BoardDraft["align"],
+          align: isOneOf(["left", "center", "right"], e.textAlign) ? e.textAlign : "left",
           order: sort,
         });
         break;
       }
       case "brush":
       case "highlighter": {
-        const raw = (Array.isArray(e.points) ? e.points : []).filter(
-          (p): p is number[] => Array.isArray(p) && typeof p[0] === "number" && typeof p[1] === "number",
-        );
+        const raw = (Array.isArray(e.points) ? e.points : []).filter(isPoint);
         if (!box || raw.length < 2) {
           replaced++;
           break;
@@ -309,13 +314,15 @@ export function affineBoard(docId: string, root: ABlock, ctx: BoardContext): Imp
         connectors.push(e);
         break;
       case "group":
-        if (e.children && typeof e.children === "object")
-          for (const child of Object.keys(e.children as object).slice(0, 5000)) groups.set(child, id);
+        if (Array.isArray(e.children) || z.util.isObject(e.children))
+          for (const child of Object.keys(e.children).slice(0, 5000)) groups.set(child, id);
         break;
       case "mindmap":
-        if (e.children && typeof e.children === "object")
-          for (const [node, detail] of Object.entries(e.children as Record<string, { parent?: unknown }>).slice(0, 5000))
-            if (detail && typeof detail.parent === "string") mindmapLinks.push([detail.parent, node]);
+        if (Array.isArray(e.children) || z.util.isObject(e.children))
+          for (const [node, detail] of Object.entries(e.children).slice(0, 5000)) {
+            const parent = propsOf(detail)?.parent;
+            if (isAffineString(parent)) mindmapLinks.push([parent, node]);
+          }
         break;
       default:
         replaced++;
@@ -323,10 +330,11 @@ export function affineBoard(docId: string, root: ABlock, ctx: BoardContext): Imp
   }
   // Connectors last: their ends need the boxes of what they connect.
   const known = new Set(drafts.filter((d) => d.type !== "pen").map((d) => d.id));
-  const end = (raw: unknown) => {
-    const c = (raw && typeof raw === "object" ? raw : {}) as { id?: unknown; position?: unknown };
-    const pos = Array.isArray(c.position) && typeof c.position[0] === "number" && typeof c.position[1] === "number" ? (c.position as number[]) : null;
-    if (typeof c.id === "string" && known.has(c.id) && boxes.has(c.id)) {
+  const end = (raw: AValue) => {
+    const c = propsOf(raw);
+    if (!c) return null;
+    const pos = isPoint(c.position) ? c.position : null;
+    if (isAffineString(c.id) && known.has(c.id) && boxes.has(c.id)) {
       const b = boxes.get(c.id)!;
       // Bound ends keep a position relative to the element (0–1).
       const [px, py] = pos && pos[0] >= 0 && pos[0] <= 1 && pos[1] >= 0 && pos[1] <= 1 ? pos : [0.5, 0.5];
@@ -343,7 +351,7 @@ export function affineBoard(docId: string, root: ABlock, ctx: BoardContext): Imp
     }
     const label = textOf(e.text);
     drafts.push({
-      id: e.id as string,
+      id: e.id,
       type: "connector",
       x: 0,
       y: 0,
@@ -353,11 +361,11 @@ export function affineBoard(docId: string, root: ABlock, ctx: BoardContext): Imp
       to,
       stroke: affineColor(e.stroke) || "#1e1e1e",
       strokeWidth: clamp(finite(e.strokeWidth, 2), 1, 20),
-      ...(e.strokeStyle === "dash" ? { dashed: true } : {}),
+      ...(e.strokeStyle === "dash" && { dashed: true }),
       route: e.mode === 1 ? "elbow" : e.mode === 2 ? "curved" : "straight",
       endArrow: e.rearEndpointStyle !== "None",
-      ...(e.frontEndpointStyle && e.frontEndpointStyle !== "None" ? { startArrow: true } : {}),
-      ...(label ? { text: label } : {}),
+      ...(!!e.frontEndpointStyle && e.frontEndpointStyle !== "None" && { startArrow: true }),
+      ...(!!label && { text: label }),
       order: order(e.index),
     });
   }
@@ -389,7 +397,10 @@ export function affineBoard(docId: string, root: ABlock, ctx: BoardContext): Imp
   const sorted = drafts
     .slice(0, BOARD_IMPORT_LIMITS.elements)
     .sort((a, b) => (a.type === "frame" ? 0 : 1) - (b.type === "frame" ? 0 : 1) || (a.order < b.order ? -1 : a.order > b.order ? 1 : 0))
-    .map(({ order: _, ...draft }) => draft as BoardDraft);
+    .map((item): BoardDraft => {
+      const { order: _, ...draft } = item;
+      return draft;
+    });
   replaced += Math.max(0, drafts.length - BOARD_IMPORT_LIMITS.elements);
   return { format: "affine", items: normalise(sorted), images, replaced };
 }

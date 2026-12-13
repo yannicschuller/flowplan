@@ -10,13 +10,14 @@
 // one empty paragraph in its place (`placeholder`). The removed node is kept
 // with the path of child indexes it had, and restoring inserts it there
 // again, or refuses when the document no longer fits.
+import type { removedTaskSchema } from "./doc-tasks";
 import { Fragment, Node as PMNode, type Schema } from "@tiptap/pm/model";
 
 export type RemovedTask = {
   // Child indexes from the document down to the removed node.
   path: number[];
   // The removed node (a task item, or the block that held only it).
-  node: Record<string, unknown>;
+  node: ReturnType<typeof removedTaskSchema.parse>["node"];
   // The document would have been empty: an empty paragraph took its place.
   placeholder?: boolean;
 };

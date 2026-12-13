@@ -80,7 +80,7 @@ function openTotp(userId: string, sealed: string) {
   try {
     return openSecret(sealed, aad(userId));
   } catch (error) {
-    console.error("TOTP secret cannot be opened", (error as Error).message);
+    console.error("TOTP secret cannot be opened", error instanceof Error ? error.message : undefined);
     throw new HttpError(500, "Der Schlüssel für die Zwei-Faktor-Anmeldung fehlt auf dem Server. Ein Wiederherstellungscode funktioniert weiter; sonst kann die Administration sie zurücksetzen.");
   }
 }
@@ -129,17 +129,18 @@ function setupQr(secret: string, email: string, issuer: string) {
     const uri = otpauthUri(secret, email, name);
     try {
       const modules = qrModules(uri);
-      return { uri, qr: { size: modules.length, path: qrPath(modules) } as { size: number; path: string } | null };
+      return { uri, qr: { size: modules.length, path: qrPath(modules) } };
     } catch {}
   }
   return { uri: otpauthUri(secret, email, "Flowplan"), qr: null };
 }
 
+const setupCodeInput = z.object({ code: z.string().max(20) });
 // The first code from the app turns it on and hands out the recovery codes.
-export async function confirmTotpSetup(userId: string, input: unknown, locale: Locale, now = Date.now()) {
+export async function confirmTotpSetup(userId: string, input: Parameters<typeof setupCodeInput.parse>[0], locale: Locale, now = Date.now()) {
   const t = tr(locale);
   await requireLocal(userId, t);
-  const { code } = z.object({ code: z.string().max(20) }).parse(input);
+  const { code } = setupCodeInput.parse(input);
   const stored = await storedTotp(userId);
   if (!stored || stored.enabled) throw new HttpError(400, t("Bitte die Einrichtung neu beginnen.", "Please start the setup again."));
   const step = matchTotp(openTotp(userId, stored.secret), code, now);
@@ -208,9 +209,10 @@ export async function confirmSecondFactor(userId: string, code: string, address:
   await checkSecondFactor(userId, code, address, tr(locale), now);
   await orm.delete(loginFailuresTable).where(eq(loginFailuresTable.key, `totp:${userId}`));
 }
+const confirmationInput = z.object({ password: z.string().max(200).optional(), code: z.string().max(20).optional() });
 // Confirms a change with the current password or a code from the app.
-async function confirmWithPasswordOrCode(userId: string, input: unknown, address: string, t: Tr) {
-  const { password, code } = z.object({ password: z.string().max(200).optional(), code: z.string().max(20).optional() }).parse(input);
+async function confirmWithPasswordOrCode(userId: string, input: Parameters<typeof confirmationInput.parse>[0], address: string, t: Tr) {
+  const { password, code } = confirmationInput.parse(input);
   const local = await requireLocal(userId, t);
   if (code) return await checkSecondFactor(userId, code, address, t);
   const keys = [...addressKey("ip", address), `totp:${userId}`];
@@ -222,7 +224,7 @@ async function confirmWithPasswordOrCode(userId: string, input: unknown, address
   );
 }
 
-export async function disableTotp(userId: string, input: unknown, address: string, locale: Locale) {
+export async function disableTotp(userId: string, input: Parameters<typeof confirmationInput.parse>[0], address: string, locale: Locale) {
   const t = tr(locale);
   if (!(await totpEnabled(userId))) return await twoFactorStatus(userId);
   if (await twoFactorRequired(userId) && !(await hasPasskey(userId)))
@@ -232,20 +234,21 @@ export async function disableTotp(userId: string, input: unknown, address: strin
   // moment decides the incident (modules/auth/security-detect.ts), not later.
   const admin = (await adminUserIds()).includes(userId);
   await removeTotp(userId);
-  securityEvent("account.2fa_off", { actorId: userId, address, ...(admin ? { detail: "admin account", severity: "critical" as const } : {}) });
+  securityEvent("account.2fa_off", { actorId: userId, address, ...(admin && { detail: "admin account", severity: "critical" as const }) });
   return await twoFactorStatus(userId);
 }
-export async function regenerateRecoveryCodes(userId: string, input: unknown, address: string, locale: Locale) {
+export async function regenerateRecoveryCodes(userId: string, input: Parameters<typeof confirmationInput.parse>[0], address: string, locale: Locale) {
   const t = tr(locale);
   if (!(await totpEnabled(userId))) throw new HttpError(400, t("Die Zwei-Faktor-Anmeldung ist nicht eingeschaltet.", "Two-factor sign-in is not turned on."));
   await confirmWithPasswordOrCode(userId, input, address, t);
   return { recoveryCodes: await newRecoveryCodes(userId) };
 }
+const afterPasskeyInput = z.object({ enabled: z.boolean() }).passthrough();
 // Whether signing in with a passkey also asks for a code from the app.
-export async function setCodeAfterPasskey(userId: string, input: unknown, address: string, locale: Locale) {
+export async function setCodeAfterPasskey(userId: string, input: Parameters<typeof afterPasskeyInput.parse>[0], address: string, locale: Locale) {
   const t = tr(locale);
   if (!(await totpEnabled(userId))) throw new HttpError(400, t("Die Zwei-Faktor-Anmeldung ist nicht eingeschaltet.", "Two-factor sign-in is not turned on."));
-  const { enabled } = z.object({ enabled: z.boolean() }).passthrough().parse(input);
+  const { enabled } = afterPasskeyInput.parse(input);
   // Turning the extra check off weakens the account: confirm it.
   if (!enabled) await confirmWithPasswordOrCode(userId, input, address, t);
   await orm.update(userTotpTable).set({ after_passkey: enabled ? 1 : 0 }).where(eq(userTotpTable.user_id, userId));
@@ -297,18 +300,16 @@ async function readPending(token: string | undefined, now = Date.now()) {
 // the guesses is the limit per account (totp:<user id>), which reserves each
 // attempt before the code is checked (modules/auth/local-auth.ts reserveAttempt):
 // parallel requests count against each other on both databases.
-export async function completeSignIn(token: string | undefined, input: unknown, address: string, locale: Locale, now = Date.now()) {
+const signInCodeInput = z.object({ code: z.string().max(40) });
+export async function completeSignIn(token: string | undefined, input: Parameters<typeof signInCodeInput.parse>[0], address: string, locale: Locale, now = Date.now()) {
   const t = tr(locale);
   const pending = await readPending(token, now);
   if (!pending) throw new HttpError(400, t("Die Anmeldung ist abgelaufen. Bitte erneut mit Passwort anmelden.", "The sign-in has expired. Please sign in with your password again."));
-  const { code } = z.object({ code: z.string().max(40) }).parse(input);
+  const { code } = signInCodeInput.parse(input);
   // A dormant account goes on to its reactivation link (modules/auth/dormant-accounts.ts).
   const u = usersTable;
-  const [user] = (await orm.select({ disabled: u.disabled, disabled_reason: u.disabled_reason }).from(u).where(eq(u.id, pending.userId)).limit(1)) as {
-    disabled: number;
-    disabled_reason: string | null;
-  }[];
-  if (lockedOut(user)) throw new HttpError(403, t("Dieses Konto ist deaktiviert.", "This account is disabled."));
+  const [user] = await orm.select({ disabled: u.disabled, disabled_reason: u.disabled_reason }).from(u).where(eq(u.id, pending.userId)).limit(1);
+  if (lockedOut(user && { ...user, disabled: user.disabled ?? 0 })) throw new HttpError(403, t("Dieses Konto ist deaktiviert.", "This account is disabled."));
   await checkSecondFactor(pending.userId, code, address, t, now);
   await orm.delete(loginFailuresTable).where(eq(loginFailuresTable.key, `totp:${pending.userId}`));
   return { userId: pending.userId, groups: await signInGroups(pending.userId), remember: pending.remember };

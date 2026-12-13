@@ -228,7 +228,7 @@ export function BlockMenu({
   const shortcut = (item: Entry) => {
     const keys = item.shortcut ? hints.keys(item.shortcut) : "";
     return keys ? (
-      <kbd className="block-menu-shortcut flex-[none] ms-auto p-[0] [border:0] [background:none] text-muted-foreground whitespace-nowrap" aria-hidden>
+      <kbd className="block-menu-shortcut flex-none ms-auto p-[0] [border:0] [background:none] text-muted-foreground whitespace-nowrap" aria-hidden>
         {keys}
       </kbd>
     ) : null;
@@ -356,7 +356,7 @@ export function BlockMenu({
     </div>
   ) : null;
   const results = (
-    <div className="block-menu-items [display:grid]" onKeyDown={keys(0, null)}>
+    <div className="block-menu-items display-grid" onKeyDown={keys(0, null)}>
       {found.length ? (
         found.map(({ item, context }, index) => row(item, `found-${index}`, 0, context))
       ) : (
@@ -369,7 +369,7 @@ export function BlockMenu({
   const list = searching ? (
     results
   ) : (
-    <div className="block-menu-items [display:grid]" onKeyDown={keys(0, back)}>
+    <div className="block-menu-items display-grid" onKeyDown={keys(0, back)}>
       {items(current.items, view, 0)}
       {current.note && <p className="block-menu-note m-[theme(--spacing-fixed-6)_theme(--spacing-fixed-10)_theme(--spacing-fixed-4)] [font-size:var(--text-fixed-xs)] text-muted-foreground">{current.note}</p>}
     </div>
@@ -378,7 +378,7 @@ export function BlockMenu({
   const content =
     current.content && !searching ? (
       <div
-        className="block-menu-content [display:grid] gap-fixed-6 p-[theme(--spacing-fixed-4)_theme(--spacing-fixed-6)_theme(--spacing-fixed-6)]"
+        className="block-menu-content display-grid gap-fixed-6 p-[theme(--spacing-fixed-4)_theme(--spacing-fixed-6)_theme(--spacing-fixed-6)]"
         onKeyDown={(e) => {
           if (e.key !== "Escape") return;
           e.preventDefault();
@@ -516,7 +516,7 @@ function Flyout({
       tabIndex={-1}
       style={{ position: "fixed", left: place?.left ?? -9999, top: place?.top ?? 0, maxHeight: place?.maxHeight }}
     >
-      <div className="block-menu-items [display:grid]" onKeyDown={onKeyDown}>
+      <div className="block-menu-items display-grid" onKeyDown={onKeyDown}>
         {children}
       </div>
     </div>

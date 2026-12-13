@@ -4,7 +4,7 @@
 // the person may read. From the space's row in the sidebar and from
 // Settings → Data.
 import { useState } from "react";
-import { serverMessage } from "@/modules/i18n/server-message";
+import { actionMessage, checkResponse, reportActionError } from "./action-error";
 import { flushOpenDocuments } from "@/modules/document-model/document-flush";
 import { exportName } from "@/modules/shared/export-name";
 import { useT } from "@/modules/i18n/ui/i18n";
@@ -46,11 +46,11 @@ export function SpaceExportDialog({ spaces, initial, onClose }: { spaces: SpaceC
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ spaceId, format: "zip", history }),
       });
-      if (!response.ok) throw new Error(serverMessage((await response.json().catch(() => ({}))).error) || t("Export fehlgeschlagen.", "Export failed."));
+      await checkResponse(response);
       downloadBlob(`${exportName(space.name)}.zip`, await response.blob());
       onClose();
     } catch (e) {
-      setError(e instanceof Error ? e.message : t("Export fehlgeschlagen.", "Export failed."));
+      setError(actionMessage(e, t("Export fehlgeschlagen.", "Export failed.")));
     } finally {
       setBusy(false);
     }
@@ -60,7 +60,7 @@ export function SpaceExportDialog({ spaces, initial, onClose }: { spaces: SpaceC
       <form
         onSubmit={(event) => {
           event.preventDefault();
-          void download();
+          if (!busy) download().catch(reportActionError);
         }}
       >
         {spaces.length > 1 && (

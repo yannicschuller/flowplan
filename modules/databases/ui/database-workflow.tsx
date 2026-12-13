@@ -18,7 +18,7 @@ export function DatabaseWorkflow({
   fields: Field[];
   settings: DatabaseSettings;
   editable: boolean;
-  save: (patch: Record<string, unknown>) => Promise<boolean>;
+  save: (patch: { done: DatabaseSettings["done"] | null; due: DatabaseSettings["due"] | null; workflow: Workflow | null }) => Promise<boolean>;
 }) {
   const t = useT();
   const selects = fields.filter((f) => f.type === "select" && f.options?.length);
@@ -49,7 +49,7 @@ export function DatabaseWorkflow({
   };
   return (
     <form
-      className="workflow-settings [display:grid] gap-fixed-14"
+      className="workflow-settings display-grid gap-fixed-14"
       onSubmit={async (e) => {
         e.preventDefault();
         setBusy(true);

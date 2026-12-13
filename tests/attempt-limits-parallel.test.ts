@@ -7,10 +7,13 @@
 // databases (DATABASE_URL=postgres://… pnpm test runs this on PostgreSQL).
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { rejectionStatus } from "./helpers/rejection";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Identity } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
+import { tokenResult } from "./helpers/token-result";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-attempt-limits-"));
 process.env.APP_URL = "https://flowplan.example.test";
 delete process.env.FLOWPLAN_ENCRYPTION_KEY;
@@ -32,14 +35,14 @@ async function account(name: string) {
   return user;
 }
 // The status of each of `n` parallel calls.
-async function statuses(n: number, fn: (i: number) => Promise<unknown>) {
+async function statuses<T>(n: number, fn: (i: number) => Promise<T>) {
   return await Promise.all(
     Array.from({ length: n }, async (_, i) => {
       try {
         await fn(i);
         return 200;
       } catch (e) {
-        return (e as { status?: number }).status ?? 500;
+        return rejectionStatus(e) ?? 500;
       }
     }),
   );
@@ -47,7 +50,7 @@ async function statuses(n: number, fn: (i: number) => Promise<unknown>) {
 const count = (list: number[], status: number) => list.filter((s) => s === status).length;
 // Parallel wrong attempts, then more one by one until refused: never more
 // than `limit` wrong secrets are checked, and none stays reserved.
-async function limitedTo(limit: number, attempt: () => Promise<unknown>, keyPrefix: string) {
+async function limitedTo<T>(limit: number, attempt: () => Promise<T>, keyPrefix: string) {
   const burst = await statuses(PARALLEL, attempt);
   assert.equal(count(burst, 401) + count(burst, 429), PARALLEL, JSON.stringify(burst));
   assert.ok(count(burst, 401) <= limit, `at most ${limit} checked in parallel, got ${count(burst, 401)}`);
@@ -92,11 +95,11 @@ test("parallel wrong passwords for a sensitive step are limited", async () => {
 });
 
 test("parallel wrong share passwords are limited per link and address", async () => {
-  const owner = { ...(await account("olivia")), groups: [], isAdmin: false } as unknown as Identity;
+  const owner: Identity = { ...(await account("olivia")), groups: [], isAdmin: false };
   const wid = await createWorkspace(owner.id, "Teilen");
   const boot = await bootstrap(owner, wid);
-  const pageId = ((await command(owner, { action: "page.create", workspaceId: wid, spaceId: boot.spaces[0].id, title: "Geteilt" })) as { id: string }).id;
-  const token = ((await command(owner, { action: "share.create", pageId, role: "viewer", name: "Kunde", password: "geheim-123" })) as { token: string }).token;
+  const pageId = createdResult(await command(owner, { action: "page.create", workspaceId: wid, spaceId: boot.spaces[0].id, title: "Geteilt" })).id;
+  const token = tokenResult(await command(owner, { action: "share.create", pageId, role: "viewer", name: "Kunde", password: "geheim-123" })).token;
   await limitedTo(10, () => unlockShare(token, "falsch", "198.51.100.40"), `share:${token}`);
   // Another address still gets in with the right password.
   assert.ok((await unlockShare(token, "geheim-123", "198.51.100.41")).value);

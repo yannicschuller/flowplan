@@ -1,9 +1,31 @@
 import { hiddenFieldsFor, stripCells } from "@/modules/record-access/field-access";
 import { all, one, sql } from "@/modules/platform/db";
 import { hiddenRowIds } from "@/modules/record-access/row-access";
-import { trashedRole } from "./trashed-role";
+import { trashedRole, type Payload } from "./trashed-role";
 import { trashedFileIds } from "@/modules/files/file-containers";
-import type { Identity, Page } from "@/modules/shared/types";
+import { isCellText } from "@/modules/database-model/empty-value";
+import type { Identity, Page, Row } from "@/modules/shared/types";
+
+type FilePage = Pick<Page, "id" | "kind" | "workspace_id"> & Partial<Page>;
+
+function permissionPage(page: FilePage): Page {
+  return {
+    space_id: "",
+    parent_id: null,
+    created_by: "",
+    locked: 1,
+    public_token: null,
+    deleted_at: null,
+    title: "",
+    icon: "",
+    cover: "",
+    position: 0,
+    updated_at: "",
+    full_width: 0,
+    font: "",
+    ...page,
+  };
+}
 
 // Files of a page hidden from the person: in the file list, downloads,
 // search, the media library, copies and backups.
@@ -13,7 +35,7 @@ import type { Identity, Page } from "@/modules/shared/types";
 //   So do those of a hidden record that also appear in a visible one, unless
 //   the visible use is evidently not about the hidden record (see
 //   hiddenRowFileIds).
-export async function hiddenFileIds(user: Identity, page: Pick<Page, "id" | "kind" | "workspace_id"> & Partial<Page>): Promise<Set<string>> {
+export async function hiddenFileIds(user: Identity, page: FilePage): Promise<Set<string>> {
   const trashed = await trashedFileIds(page.id);
   if (page.kind !== "database") return trashed;
   const rowHidden = await hiddenRowFileIds(user, page);
@@ -42,9 +64,10 @@ const ids = (text: string) => [...text.matchAll(/\/api\/files\/([\w-]+)/g)].map(
 // someone else unrelated to the hidden record (a file of a visible record
 // that somebody also used in their private one), or when its uploader put
 // it into a record template of the database.
-export async function hiddenRowFileIds(user: Identity, page: Pick<Page, "id" | "kind" | "workspace_id"> & Partial<Page>): Promise<Set<string>> {
+export async function hiddenRowFileIds(user: Identity, page: FilePage): Promise<Set<string>> {
   if (page.kind !== "database") return new Set();
-  const hidden = await hiddenRowIds(user, page as Page);
+  const database = permissionPage(page);
+  const hidden = await hiddenRowIds(user, database);
   const inHidden = new Map<string, HiddenUse>(),
     inVisible = new Set<string>();
   const use = (file: string) => {
@@ -60,12 +83,14 @@ export async function hiddenRowFileIds(user: Identity, page: Pick<Page, "id" | "
     "SELECT row_id,audio FROM meetings WHERE page_id=? AND row_id IS NOT NULL AND audio<>'[]'",
     page.id,
   )) {
-    let audio: unknown = [];
+    let audio: { fileId?: unknown }[];
     try {
       audio = JSON.parse(m.audio);
-    } catch {}
+    } catch {
+      continue;
+    }
     const refs = (Array.isArray(audio) ? audio : [])
-      .map((a: { fileId?: unknown }) => (typeof a?.fileId === "string" ? ` /api/files/${a.fileId}` : ""))
+      .map((a) => (isCellText(a?.fileId) ? ` /api/files/${a.fileId}` : ""))
       .join("");
     if (refs) meetingFiles.set(m.row_id, `${meetingFiles.get(m.row_id) || ""}${refs}`);
   }
@@ -75,8 +100,8 @@ export async function hiddenRowFileIds(user: Identity, page: Pick<Page, "id" | "
     page.id,
     page.id,
   )) {
-    const payload = JSON.parse(trashed.payload) as Parameters<typeof trashedRole>[2];
-    if (await trashedRole(user, page as Page, payload)) continue;
+    const payload: Payload = JSON.parse(trashed.payload);
+    if (await trashedRole(user, database, payload)) continue;
     for (const id of ids(`${trashed.payload} ${meetingFiles.get(trashed.id) || ""}`)) {
       const entry = use(id);
       if (payload.row?.created_by) entry.users.add(String(payload.row.created_by));
@@ -87,7 +112,7 @@ export async function hiddenRowFileIds(user: Identity, page: Pick<Page, "id" | "
     }
   }
   // Files in properties hidden from this person (modules/record-access/field-access.ts).
-  const hiddenFields = await hiddenFieldsFor(user, page as Page);
+  const hiddenFields = await hiddenFieldsFor(user, database);
   if (!hidden.size && !inHidden.size && !hiddenFields.size) return new Set();
   const hiddenRowsOf = new Map<string, string[]>();
   // Attachments of a record's comments and text comments (#450) belong to
@@ -108,7 +133,7 @@ export async function hiddenRowFileIds(user: Identity, page: Pick<Page, "id" | "
     row.text += commentFiles.get(row.id) || "";
     let cells = row.cells;
     if (hiddenFields.size && cells.includes("/api/files/")) {
-      const parsed = JSON.parse(cells) as Record<string, unknown>;
+      const parsed: Row["cells"] = JSON.parse(cells);
       for (const key of hiddenFields) for (const id of ids(JSON.stringify(parsed[key] ?? ""))) use(id).always = true;
       cells = stripCells(cells, hiddenFields);
     }

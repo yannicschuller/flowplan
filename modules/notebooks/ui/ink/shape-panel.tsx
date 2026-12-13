@@ -4,7 +4,7 @@
 // style and fill of new shapes; the ruler, set square and compass – in the
 // shape panel and the gear's panel – and the ruler's button in the toolbar
 // row (modules/notebooks/ui/ink/ink-toolbar.tsx).
-import { useEffect, useId } from "react";
+import { useId } from "react";
 import {
   ArrowRight,
   ArrowsLeftRight,
@@ -27,12 +27,12 @@ import type { RulerMode } from "@/modules/notebooks/ink/ruler";
 import { SHAPE_TOOL_KINDS, dragShape, type ShapeToolKind } from "@/modules/notebooks/ink/shape-recognize";
 import { SHAPE_FILL_OPACITY, dashArray, shapePaths } from "@/modules/shared/ink/shapes";
 import { setShapeSettings, showRuler, useRuler, useShapeSettings, type ShapeToolSettings } from "./ink-stores";
-import { SectionHead, Segmented, SettingSwitch } from "./panel-parts";
+import { SectionHead, Segmented, SettingSwitch, swatchStyle } from "./panel-parts";
 import type { InkEditor } from "./use-ink-editor";
 
 type T = ReturnType<typeof useT>;
 
-const ICONS: Record<ShapeToolKind, React.ReactNode> = {
+const ICONS = {
   auto: <Scribble size={20} />,
   line: <LineSegment size={20} />,
   arrow: <ArrowRight size={20} />,
@@ -44,8 +44,8 @@ const ICONS: Record<ShapeToolKind, React.ReactNode> = {
   pentagon: <Pentagon size={20} />,
   hexagon: <Hexagon size={20} />,
   star: <Star size={20} />,
-};
-const kindNames = (t: T): Record<ShapeToolKind, string> => ({
+} satisfies Record<ShapeToolKind, React.ReactNode>;
+const kindNames = (t: T) => ({
   auto: t("Erkennen", "Recognise"),
   line: t("Linie", "Line"),
   arrow: t("Pfeil", "Arrow"),
@@ -57,7 +57,7 @@ const kindNames = (t: T): Record<ShapeToolKind, string> => ({
   pentagon: t("Fünfeck", "Pentagon"),
   hexagon: t("Sechseck", "Hexagon"),
   star: t("Stern", "Star"),
-});
+} satisfies Record<ShapeToolKind, string>);
 const DASHES: ShapeToolSettings["dash"][] = ["solid", "dash", "dot"];
 
 function DashIcon({ dash }: { dash: ShapeToolSettings["dash"] }) {
@@ -79,12 +79,12 @@ export function ShapePreview({ editor }: { editor: InkEditor }) {
   if (settings.kind === "auto") d = "M118 44 C 104 20, 150 6, 186 12 S 222 40, 198 50 S 130 58, 121 38";
   else {
     const line = settings.kind === "line" || settings.kind === "arrow" || settings.kind === "double";
-    const shape = line ? dragShape(settings.kind, { x: 84, y: 40 }, { x: 242, y: 22 }) : dragShape(settings.kind, { x: 128, y: 9 }, { x: 198, y: 53 });
-    ({ body: d, heads, closed } = shapePaths(shape, width));
+    const previewFigure = line ? dragShape(settings.kind, { x: 84, y: 40 }, { x: 242, y: 22 }) : dragShape(settings.kind, { x: 128, y: 9 }, { x: 198, y: 53 });
+    ({ body: d, heads, closed } = shapePaths(previewFigure, width));
   }
   const fill = closed && settings.fill ? settings.fillColor || color : "none";
   return (
-    <div className="ink-panel-preview relative flex items-center h-fixed-62 p-[0_theme(--spacing-fixed-16)] overflow-hidden rounded-[theme(--spacing-fixed-10)] [box-shadow:inset_0_0_0_theme(--spacing-fixed-1)_#0000001a] [line-height:1] whitespace-nowrap" aria-hidden="true">
+    <div className="ink-panel-preview relative flex items-center h-fixed-62 p-[0_theme(--spacing-fixed-16)] overflow-hidden rounded-[theme(--spacing-fixed-10)] [box-shadow:theme(--ink-panel-preview-shadow)] [line-height:1] whitespace-nowrap" aria-hidden="true">
       <svg viewBox="0 0 326 62" preserveAspectRatio="xMidYMid meet">
         <path
           d={d}
@@ -109,7 +109,7 @@ export function ShapeKindSection() {
   const settings = useShapeSettings();
   const names = kindNames(t);
   return (
-    <section className="ink-panel-sec [display:grid]" aria-labelledby={id}>
+    <section className="ink-panel-sec display-grid" aria-labelledby={id}>
       <SectionHead id={id} label={t("Form", "Shape")} />
       <Segmented
         label={t("Form", "Shape")}
@@ -134,7 +134,7 @@ export function ShapeLineSection() {
   const settings = useShapeSettings();
   const names = { solid: t("Durchgezogen", "Solid"), dash: t("Gestrichelt", "Dashed"), dot: t("Gepunktet", "Dotted") };
   return (
-    <section className="ink-panel-sec [display:grid]" aria-labelledby={id}>
+    <section className="ink-panel-sec display-grid" aria-labelledby={id}>
       <SectionHead id={id} label={t("Linienart", "Line style")} />
       <Segmented
         label={t("Linienart", "Line style")}
@@ -164,13 +164,13 @@ export function ShapeFillSection({ editor }: { editor: InkEditor }) {
         aria-label={label}
         title={label}
         className={`ink-swatch${value ? "" : " ink-swatch-same"}${on ? " active" : ""}`}
-        style={{ "--swatch": color } as React.CSSProperties}
+        style={swatchStyle(color)}
         onClick={() => setShapeSettings({ fillColor: value })}
       />
     );
   };
   return (
-    <section className="ink-panel-sec [display:grid] ink-panel-settings" aria-labelledby={id}>
+    <section className="ink-panel-sec display-grid ink-panel-settings" aria-labelledby={id}>
       <SectionHead id={id} label={t("Füllung", "Fill")} />
       <SettingSwitch
         title={t("Füllen", "Fill")}
@@ -216,7 +216,7 @@ export function RulerSection({ editor }: { editor: InkEditor }) {
     { value: "compass", label: t("Zirkel", "Compass"), icon: rulerIcon("compass", 17) },
   ];
   return (
-    <section className="ink-panel-sec [display:grid]" aria-labelledby={id}>
+    <section className="ink-panel-sec display-grid" aria-labelledby={id}>
       <SectionHead id={id} label={t("Messwerkzeug", "Measuring tool")} />
       <Segmented
         label={t("Messwerkzeug", "Measuring tool")}
@@ -234,12 +234,14 @@ export function RulerSection({ editor }: { editor: InkEditor }) {
 
 // The ruler's button in the toolbar row: shows the last instrument on the
 // page in view, or hides it. Which one: in the shape or gear panel.
+const attachRulerToggle = () => () => showRuler(null);
+
 export function RulerToggle({ editor }: { editor: InkEditor }) {
   const t = useT();
   const ruler = useRuler();
-  useEffect(() => () => showRuler(null), []);
   return (
     <button
+      ref={attachRulerToggle}
       type="button"
       aria-pressed={!!ruler}
       className={ruler ? "active" : ""}

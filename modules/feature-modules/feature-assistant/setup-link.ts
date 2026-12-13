@@ -1,5 +1,6 @@
+import { isOneOf } from "@/modules/shared/is-one-of";
 import { z } from "zod";
-import { FEATURE_BLOCKS, isFixedBlock, withDependents, type BlockId } from "../feature-blocks";
+import { isBlockId, isFixedBlock, withDependents, type BlockId } from "../feature-blocks";
 import { FEATURE_MODULES, isFeatureModule, type FeatureModule } from "@/modules/instance/feature-modules";
 import { resolveLevels } from "../feature-levels";
 import { QUESTIONS, type QuestionId } from "./questions";
@@ -71,7 +72,8 @@ export const SETUP_SETTINGS = {
   publicDailyLimit: { type: "integer", min: 0, max: 10_000 },
 } as const;
 export type SetupSettingKey = keyof typeof SETUP_SETTINGS;
-const SETTING_KEYS = Object.keys(SETUP_SETTINGS) as SetupSettingKey[];
+const isSettingKey = (key: string): key is SetupSettingKey => Object.hasOwn(SETUP_SETTINGS, key);
+const SETTING_KEYS = Object.keys(SETUP_SETTINGS).filter(isSettingKey);
 // Field names that name a secret: never in a link, whatever their value.
 const SECRET_NAME = /(pass(word|phrase)?|secret|token|api[-_]?key|private[-_]?key|credential|^key$|cookie|session)/i;
 
@@ -125,10 +127,10 @@ function wire(config: SetupConfig) {
   const answers = Object.fromEntries(QUESTIONS.filter((q) => config.answers[q.id]?.length).map((q) => [q.id, config.answers[q.id]]));
   return {
     level: config.level,
-    ...(off.length ? { off } : {}),
-    ...(Object.keys(settings).length ? { settings } : {}),
-    ...(Object.keys(answers).length ? { answers } : {}),
-    ...(config.source ? { source: config.source } : {}),
+    ...(!!off.length && { off }),
+    ...(Object.keys(settings).length > 0 && { settings }),
+    ...(Object.keys(answers).length > 0 && { answers }),
+    ...(!!config.source && { source: config.source }),
   };
 }
 // The code ("v1.…"). Throws when the result would be refused on reading.
@@ -154,13 +156,13 @@ export function setupCodeOf(hash: string): string | null {
 }
 
 // A field naming a secret, at any depth: its path.
-function secretField(value: unknown, path = ""): string | null {
+function secretField(value: Parameters<typeof wireSchema.safeParse>[0], path = ""): string | null {
   if (Array.isArray(value)) {
     for (const [i, v] of value.entries()) {
       const found = secretField(v, `${path}[${i}]`);
       if (found) return found;
     }
-  } else if (value && typeof value === "object")
+  } else if (z.util.isObject(value))
     for (const [k, v] of Object.entries(value)) {
       const here = path ? `${path}.${k}` : k;
       if (SECRET_NAME.test(k)) return here;
@@ -181,8 +183,9 @@ const wireSchema = z
   })
   .strict();
 
+const setupCode = z.string();
 export function decodeSetupConfig(code: string): SetupDecoded {
-  if (typeof code !== "string" || !code) return { ok: false, error: { code: "encoding" } };
+  if (!setupCode.safeParse(code).success || !code) return { ok: false, error: { code: "encoding" } };
   if (code.length > MAX_SETUP_CODE) return { ok: false, error: { code: "tooLarge", max: MAX_SETUP_CODE } };
   const version = /^v(\d{1,4})\./.exec(code)?.[1];
   if (!version) return { ok: false, error: { code: "encoding" } };
@@ -198,10 +201,15 @@ export function decodeSetupConfig(code: string): SetupDecoded {
   return checkSetupConfig(raw);
 }
 
+function validSetting(rule: (typeof SETUP_SETTINGS)[SetupSettingKey], value: Parameters<typeof wireSchema.safeParse>[0]): value is number | boolean {
+  if (rule.type === "boolean") return value === true || value === false;
+  return Number.isInteger(value) && Number(value) >= rule.min && Number(value) <= rule.max;
+}
+
 // The JSON of a link, checked (also what propose_instance_features builds
 // from its arguments, modules/feature-modules/feature-assistant/mcp-tools.ts).
-export function checkSetupConfig(raw: unknown): SetupDecoded {
-  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return { ok: false, error: { code: "invalid", field: "" } };
+export function checkSetupConfig(raw: Parameters<typeof wireSchema.safeParse>[0]): SetupDecoded {
+  if (!z.util.isObject(raw)) return { ok: false, error: { code: "invalid", field: "" } };
   const secret = secretField(raw);
   if (secret) return { ok: false, error: { code: "secret", field: secret } };
   const parsed = wireSchema.safeParse(raw);
@@ -216,21 +224,20 @@ export function checkSetupConfig(raw: unknown): SetupDecoded {
   const off = new Set<FeatureModule>();
   for (const block of input.off ?? []) {
     if (isFeatureModule(block)) off.add(block);
-    else if (FEATURE_BLOCKS.some((b) => b.id === block) && isFixedBlock(block as BlockId)) notes.push({ kind: "fixedBlock", id: block as BlockId });
+    else if (isBlockId(block) && isFixedBlock(block)) notes.push({ kind: "fixedBlock", id: block });
     else notes.push({ kind: "unknownBlock", id: block });
   }
 
   const settings: SetupConfig["settings"] = {};
   for (const [key, value] of Object.entries(input.settings ?? {})) {
-    const rule = (SETUP_SETTINGS as Record<string, (typeof SETUP_SETTINGS)[SetupSettingKey]>)[key];
-    if (!rule) {
+    if (!isSettingKey(key)) {
+      if (key in SETUP_SETTINGS) return { ok: false, error: { code: "invalid", field: `settings.${key}` } };
       notes.push({ kind: "unknownSetting", key });
       continue;
     }
-    const valid =
-      rule.type === "boolean" ? typeof value === "boolean" : typeof value === "number" && Number.isInteger(value) && value >= rule.min && value <= rule.max;
-    if (!valid) return { ok: false, error: { code: "invalid", field: `settings.${key}` } };
-    settings[key as SetupSettingKey] = value as number | boolean;
+    const rule = SETUP_SETTINGS[key];
+    if (!validSetting(rule, value)) return { ok: false, error: { code: "invalid", field: `settings.${key}` } };
+    settings[key] = value;
   }
 
   const answers: SetupConfig["answers"] = {};
@@ -248,8 +255,8 @@ export function checkSetupConfig(raw: unknown): SetupDecoded {
     if (list.length) answers[question.id] = question.multiple ? list : list.slice(0, 1);
   }
 
-  const source = (SETUP_SOURCES as readonly string[]).includes(input.source ?? "") ? (input.source as SetupSource) : undefined;
-  return { ok: true, config: { level: input.level, off: FEATURE_MODULES.filter((m) => off.has(m)), settings, answers, ...(source ? { source } : {}) }, notes };
+  const source = isOneOf(SETUP_SOURCES, input.source) ? input.source : undefined;
+  return { ok: true, config: { level: input.level, off: FEATURE_MODULES.filter((m) => off.has(m)), settings, answers, ...(!!source && { source }) }, notes };
 }
 
 // ---- What the link means for a person who is no administrator
@@ -263,7 +270,7 @@ export function checkSetupConfig(raw: unknown): SetupDecoded {
 export function personPart(
   config: Pick<SetupConfig, "level" | "off">,
   current: { hidden: readonly FeatureModule[]; instanceOff?: readonly FeatureModule[]; workspaceOff?: readonly FeatureModule[] },
-): { hidden: FeatureModule[]; newlyHidden: FeatureModule[] } {
+) {
   if (config.level !== "default-hidden") return { hidden: [...current.hidden], newlyHidden: [] };
   const wanted = resolveLevels({ instanceOff: current.instanceOff, workspaceOff: current.workspaceOff, hidden: config.off }).person;
   const hidden = FEATURE_MODULES.filter((m) => current.hidden.includes(m) || wanted.includes(m));
@@ -274,7 +281,7 @@ export function personPart(
 // modules/admin-console/settings-file.ts): only the keys the proposal sets – every other
 // setting of the instance stays as it is on import ("Prüfen" first, as for
 // every file).
-export function setupSettingsFile(config: SetupConfig): Record<string, unknown> {
+export function setupSettingsFile(config: SetupConfig) {
   const list = withDependents(config.off);
   return {
     format: "flowplan-settings",

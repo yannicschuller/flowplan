@@ -17,7 +17,7 @@ const { localizedMessage } = await import("../modules/i18n/i18n-errors");
 
 const uid = id();
 await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, "Olga", "olga@example.test");
-const owner = { id: uid, name: "Olga", email: "olga@example.test", disabled: 0, created_at: "", groups: [], isAdmin: false } as Identity;
+const owner: Identity = { id: uid, name: "Olga", email: "olga@example.test", disabled: 0, created_at: "", groups: [], isAdmin: false };
 const wid = await createWorkspace(owner.id, "Archiv");
 // A manifest of the given size (valid JSON, compresses to almost nothing).
 const manifest = (bytes: number) => Buffer.from(`{"pad":"${" ".repeat(bytes - 10)}"}`);
@@ -39,7 +39,9 @@ test("a flowplan.json between 30 and 64 MB is read, in memory and from a file", 
   const dir = mkdtempSync(join(process.env.FLOWPLAN_DATA_DIR!, "zip-"));
   writeFileSync(join(dir, "archive.zip"), zip);
   const read = await readArchiveFile(join(dir, "archive.zip"), join(dir, "spool"));
-  assert.equal((read.get("flowplan.json") as Buffer).length, 40 * 1024 * 1024);
+  const restored = read.get("flowplan.json");
+  if (!Buffer.isBuffer(restored)) throw new Error("Expected an in-memory manifest");
+  assert.equal(restored.length, 40 * 1024 * 1024);
 });
 
 test("a larger flowplan.json is refused with the limit named – import and restore", async () => {

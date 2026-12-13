@@ -18,7 +18,6 @@
 // Duplicating a record copies the record alone (as before): its sub-pages
 // can be big trees of their own and are duplicated as pages when wanted.
 import { all, one, run } from "@/modules/platform/db";
-import { requireRecordParent } from "@/modules/record-access/record-parent";
 import { rowRole } from "@/modules/record-access/row-access";
 import { cellText } from "@/modules/shared/cell-text";
 import { applyMovePlan, moveForeignMeta, trashPageTree } from "./record-hooks";
@@ -26,7 +25,7 @@ import { purgePages } from "@/modules/workspaces/page-purge";
 import { requireProtectedMovable } from "@/modules/page-locks/protected-move";
 import { claimTicketPrefix } from "@/modules/database-model/ticket-refs";
 import { filterAsync } from "@/modules/shared/each-async";
-import type { Field, Identity, Page } from "@/modules/shared/types";
+import type { Field, Identity, Page, Row } from "@/modules/shared/types";
 
 export { requireRecordParent } from "@/modules/record-access/record-parent";
 
@@ -139,7 +138,8 @@ export async function recordParents(user: Identity, pages: Page[]): Promise<Reco
     if (!row || !(await rowRole(user, database, row))) continue;
     if (!fieldsOf.has(pageId))
       fieldsOf.set(pageId, JSON.parse((await one<{ fields: string }>("SELECT fields FROM databases WHERE page_id=?", pageId))?.fields || "[]"));
-    const title = cellText((JSON.parse(row.cells) as Record<string, unknown>)[fieldsOf.get(pageId)![0]?.id || "title"]);
+    const cells: Row["cells"] = JSON.parse(row.cells);
+    const title = cellText(cells[fieldsOf.get(pageId)![0]?.id || "title"]);
     out.push({ pageId, rowId, title: title || "", icon: row.icon || "" });
   }
   return out;

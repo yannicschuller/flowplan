@@ -1,11 +1,13 @@
 // #104: a change of some properties against an older version of the record
 // still applies when exactly those properties are as the person saw them.
+import { z } from "zod";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { patchBase, patchStillApplies, sameCell } from "../modules/databases/row-patch";
+import { createdResult } from "./helpers/created-result";
 import type { Identity } from "../modules/shared/types";
 const { enterContentLocale } = await import("../modules/platform/content-locale");
 // German texts expected: content outside of a request in German, not in the default language.
@@ -54,11 +56,17 @@ test("row.update: answers with the version, applies an untouched patch, refuses 
   const owner: Identity = { id: uid, name: "Alex", email: "alex@test.invalid", groups: [], isAdmin: false, disabled: 0, created_at: "" };
   const wid = await createWorkspace(owner.id, "Quick edits");
   const boot = await bootstrap(owner, wid);
-  const act = async (body: Record<string, unknown>) => (await command(owner, body)) as Record<string, unknown>;
-  const pageId = (await act({ action: "page.create", workspaceId: wid, spaceId: boot.spaces[0].id, title: "Aufgaben", kind: "database" })).id;
-  const rowId = (await act({ action: "row.create", pageId, cells: { title: "Neue Aufgabe" } })).id;
-  type Rows = { rows: { id: string; version: number; cells: Record<string, unknown> }[] };
-  const row = async () => ((await pageData(owner, pageId as string)) as unknown as Rows).rows.find((r) => r.id === rowId)!;
+  const act = async <Input extends { action: string }>(body: Input) => command(owner, body);
+  const pageId = createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: boot.spaces[0].id, title: "Aufgaben", kind: "database" })).id;
+  const rowId = createdResult(await act({ action: "row.create", pageId, cells: { title: "Neue Aufgabe" } })).id;
+  const row = async () => {
+    const data = await pageData(owner, pageId);
+    assert.ok("rows" in data && data.rows);
+    const match = data.rows.find((r) => r.id === rowId);
+    assert.ok(match);
+    return match;
+  };
+  const versioned = z.object({ rowVersion: z.number() });
   assert.equal((await row()).version, 1);
 
   // The title: the answer says the version after it.
@@ -68,7 +76,7 @@ test("row.update: answers with the version, applies an untouched patch, refuses 
   });
   // The status, still on version 1: the title it did not touch changed.
   assert.equal(
-    (await act({ action: "row.update", pageId, rowId, version: 1, cells: { status: "In Arbeit" }, base: { status: null } })).rowVersion,
+    versioned.parse(await act({ action: "row.update", pageId, rowId, version: 1, cells: { status: "In Arbeit" }, base: { status: null } })).rowVersion,
     3,
   );
   assert.deepEqual([(await row()).cells.title, (await row()).cells.status, (await row()).version], ["test", "In Arbeit", 3]);
@@ -81,5 +89,5 @@ test("row.update: answers with the version, applies an untouched patch, refuses 
   );
   assert.equal((await row()).cells.status, "In Arbeit");
   // Other changes of the record answer with its version too.
-  assert.equal((await act({ action: "row.appearance", pageId, rowId, version: 3, icon: "Star" })).rowVersion, 4);
+  assert.equal(versioned.parse(await act({ action: "row.appearance", pageId, rowId, version: 3, icon: "Star" })).rowVersion, 4);
 });

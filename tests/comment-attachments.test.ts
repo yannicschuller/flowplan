@@ -8,7 +8,10 @@ import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { z } from "zod";
+import type { CommentNode } from "../modules/shared/comment-content-types";
 import type { Identity, Page } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-comment-attachments-"));
 const { one, all, run, id } = await import("../modules/platform/db");
 const { createWorkspace } = await import("../modules/workspaces/seed");
@@ -38,21 +41,21 @@ await run("INSERT INTO members VALUES(?,?,?)", wid, reader.id, "viewer");
 const space = (await one<{ id: string }>("SELECT id FROM spaces WHERE workspace_id=?", wid))!.id;
 const privateSpace = id();
 await run("INSERT INTO spaces(id,workspace_id,name,visibility,owner_id) VALUES(?,?,?,?,?)", privateSpace, wid, "Privat", "private", owner.id);
-const create = async (as: Identity, input: Record<string, unknown>) => ((await command(as, input)) as { id: string }).id;
+const create = async <Input extends { action: string }>(as: Identity, input: Input) => createdResult(await command(as, input)).id;
 const page = async (pageId: string) => (await one<Page>("SELECT * FROM pages WHERE id=?", pageId))!;
 const upload = async (as: Identity, pageId: string, name = "plan.pdf", mime = "application/pdf", bytes = 1234) => {
   const fid = id();
   await storeUpload(as, await page(pageId), { id: fid, name, mime, content: Buffer.alloc(bytes, 7) });
   return fid;
 };
-const doc = (text: string, attrs?: Record<string, unknown>, extra: unknown[] = []) => ({
+const doc = (text: string, attrs?: CommentNode["attrs"], extra: CommentNode[] = []) => ({
   type: "doc",
-  ...(attrs ? { attrs } : {}),
+  ...(!!attrs && { attrs }),
   content: [{ type: "paragraph", content: [...(text ? [{ type: "text", text }] : []), ...extra] }],
 });
 const files = (...ids: string[]) => ids.map((fid) => ({ src: `/api/files/${fid}`, name: "client name", mime: "text/html", size: 1 }));
 const commentsOf = async (as: Identity, pageId: string) =>
-  (await pageData(as, pageId)).comments as { id: string; body: string; row_id: string | null; content?: any }[];
+  (await pageData(as, pageId)).comments;
 
 const docPage = await create(owner, { action: "page.create", workspaceId: wid, spaceId: space, title: "Plan" });
 const secret = await create(owner, { action: "page.create", workspaceId: wid, spaceId: privateSpace, title: "Secret budget" });
@@ -67,14 +70,14 @@ test("a page comment stores its attachments with the stored file's name, type an
   const first = shown.find((c) => c.id === one1)!,
     second = shown.find((c) => c.id === two)!;
   assert.equal(first.body, "See the files");
-  assert.deepEqual(first.content.attrs.attachments, [
+  assert.deepEqual(first.content?.attrs?.attachments, [
     { src: `/api/files/${a}`, name: "plan.pdf", mime: "application/pdf", size: 2048 },
     { src: `/api/files/${b}`, name: "photo.png", mime: "image/png", size: 100 },
   ]);
   assert.equal(second.body, "");
-  assert.equal(second.content.attrs.attachments.length, 1);
+  assert.equal(second.content?.attrs?.attachments?.length, 1);
   // Neither text nor files: refused.
-  await assert.rejects(() => command(owner, { action: "comment.create", pageId: docPage, body: "", content: doc("") }), (e: unknown) => (e as { issues?: { code: string }[] }).issues?.[0]?.code === "too_small");
+  await assert.rejects(() => command(owner, { action: "comment.create", pageId: docPage, body: "", content: doc("") }), (e) => e instanceof z.ZodError && e.issues[0]?.code === "too_small");
   // At most 10.
   const many = await Promise.all(Array.from({ length: 11 }, () => upload(owner, docPage, "x.txt", "text/plain", 1)));
   await assert.rejects(() => command(owner, { action: "comment.create", pageId: docPage, body: "", content: doc("many", { attachments: files(...many) }) }), /Höchstens 10 Anhänge/);
@@ -123,9 +126,9 @@ test("page mentions: the current title for readers, “no access” without a ti
   await command(owner, { action: "page.update", pageId: target, patch: { title: "Roadmap 2027" } });
   const forOwner = (await commentsOf(owner, docPage)).find((c) => c.id === cid)!;
   const forReader = (await commentsOf(reader, docPage)).find((c) => c.id === cid)!;
-  assert.equal(forOwner.content.content[0].content[1].attrs.label, "Roadmap 2027");
-  assert.equal(forOwner.content.content[0].content[3].attrs.label, "Secret budget");
-  assert.deepEqual(forReader.content.content[0].content[3].attrs, { pageId: secret, label: "", noAccess: true });
+  assert.equal(forOwner.content?.content?.[0].content?.[1].attrs?.label, "Roadmap 2027");
+  assert.equal(forOwner.content?.content?.[0].content?.[3].attrs?.label, "Secret budget");
+  assert.deepEqual(forReader.content?.content?.[0].content?.[3].attrs, { pageId: secret, label: "", noAccess: true });
   // Neither the formatted content nor the plain text tells the reader the title.
   assert.doesNotMatch(JSON.stringify(forReader), /Secret budget/);
   assert.match(forReader.body, /@Roadmap 2027/);

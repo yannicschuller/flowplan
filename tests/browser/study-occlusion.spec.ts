@@ -1,5 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import { diagramPng } from "../helpers/png";
+import { createdResult } from "../helpers/created-result";
 
 // Flashcards phase 6 (docs/specs/flashcards.md §5.5): the mask editor of
 // image occlusion from the image tools of a record's document – drawing
@@ -24,7 +25,7 @@ async function signedIn(page: Page) {
   await page.request.post("/api/auth/demo", { headers: { origin } });
   await page.request.post("/api/command", { headers: { origin }, data: { action: "profile.onboarded" } });
   const boot = await (await page.request.get("/api/bootstrap")).json();
-  const command = async (data: Record<string, unknown>) => {
+  const command = async <Input extends { action: string }>(data: Input) => {
     const response = await page.request.post("/api/command", { headers: { origin }, data });
     expect(response.ok(), await response.text()).toBe(true);
     return response.json();
@@ -35,7 +36,7 @@ async function signedIn(page: Page) {
 // holds the diagram (with `masks`, if given).
 async function occlusionRecord(page: Page, title: string, masks?: unknown) {
   const { boot, command } = await signedIn(page);
-  const pageId = (await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title, kind: "database", databaseKind: "flashcards" })).id as string;
+  const pageId = createdResult(await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title, kind: "database", databaseKind: "flashcards" })).id;
   const row = await command({ action: "row.create", pageId, cells: { title: "Welche Region ist markiert?", back: "Atlas, Seite 12", type: "Bildverdeckung" } });
   const upload = await page.request.post("/api/upload", { headers: { origin }, multipart: { pageId, file: { name: "atlas.png", mimeType: "image/png", buffer: diagramPng() } } });
   expect(upload.ok(), await upload.text()).toBe(true);
@@ -51,7 +52,7 @@ async function occlusionRecord(page: Page, title: string, masks?: unknown) {
     update: Buffer.from(htmlState(`<p>Karte der Regionen</p><img src="${url}" alt="Karte mit fünf Regionen"${attr}>`)).toString("base64"),
   });
   const total = async () => (await command({ action: "study.queue", pageId, zone: "Europe/Berlin", limit: 0 })).total as number;
-  return { pageId, rowId: row.id as string, command, total };
+  return { pageId, rowId: createdResult(row).id, command, total };
 }
 async function openEditor(page: Page, pageId: string, rowId: string) {
   await page.goto(`/#page=${pageId}&row=${rowId}`);

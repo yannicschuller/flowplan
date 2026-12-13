@@ -7,37 +7,41 @@
 // second edit (the title, then the status) used to carry the version from
 // before the first save and was refused as a conflict.
 
+import { z } from "zod";
+import { isCellNumber, isCellText } from "@/modules/database-model/empty-value";
+import type { CommandRunner } from "@/modules/platform/command-runner";
+
+type RowCommand = Parameters<CommandRunner>[1];
+
 // Which property of a command holds the record's version: row.move and
 // row.schedule carry the database's version in `version`.
-const VERSION_KEYS: Record<string, "version" | "rowVersion"> = {
-  "row.update": "version",
-  "row.appearance": "version",
-  "row.recurrence": "version",
-  "row.repeat": "version",
-  "row.detachOccurrence": "version",
-  "row.move": "rowVersion",
-  "row.schedule": "rowVersion",
-};
-export function rowVersionKey(body: Record<string, unknown>): "version" | "rowVersion" | null {
-  const key = VERSION_KEYS[String(body.action)];
-  return key && typeof body.rowId === "string" && typeof body[key] === "number" ? key : null;
+const VERSION_KEYS = new Map<string, "version" | "rowVersion">([
+  ["row.update", "version"],
+  ["row.appearance", "version"],
+  ["row.recurrence", "version"],
+  ["row.repeat", "version"],
+  ["row.detachOccurrence", "version"],
+  ["row.move", "rowVersion"],
+  ["row.schedule", "rowVersion"],
+]);
+export function rowVersionKey(body: RowCommand): "version" | "rowVersion" | null {
+  const key = VERSION_KEYS.get(String(body.action));
+  return key && isCellText(body.rowId) && isCellNumber(body[key]) ? key : null;
 }
 
 // One task after the other per record. `fresh` tells the task that another
 // one ran before it.
 export function createRowQueue() {
-  const tails = new Map<string, Promise<unknown>>();
+  const tails = new Map<string, Promise<void>>();
   return function run<T>(rowId: string, task: (fresh: boolean) => Promise<T>): Promise<T> {
     const previous = tails.get(rowId);
     const result = previous ? previous.then(() => task(true)) : task(false);
-    const tail = result.then(
-      () => undefined,
-      () => undefined,
-    );
-    tails.set(rowId, tail);
-    void tail.then(() => {
+    const release = () => {
       if (tails.get(rowId) === tail) tails.delete(rowId);
-    });
+    };
+    const settled = () => queueMicrotask(release);
+    const tail = result.then(settled, settled);
+    tails.set(rowId, tail);
     return result;
   };
 }
@@ -45,14 +49,15 @@ export function createRowQueue() {
 // The version to send: the newest of the one the change was made on, the
 // one the shown data has and the one the server last answered with.
 export function currentVersion(sent: number, ...known: (number | undefined)[]) {
-  return known.reduce<number>((v, k) => (typeof k === "number" && k > v ? k : v), sent);
+  return known.reduce<number>((v, k) => (isCellNumber(k) && k > v ? k : v), sent);
 }
 
 // The version the server answered with, if it did (not for a change that
 // waits offline).
-export function answeredVersion(result: unknown): number | undefined {
-  const v = (result as { rowVersion?: unknown } | null)?.rowVersion;
-  return typeof v === "number" && Number.isInteger(v) ? v : undefined;
+export function answeredVersion(result: Awaited<ReturnType<CommandRunner>>): number | undefined {
+  if ((!z.util.isObject(result) && !Array.isArray(result)) || !("rowVersion" in result)) return undefined;
+  const v = result.rowVersion;
+  return isCellNumber(v) && Number.isInteger(v) ? v : undefined;
 }
 
 export function createRowChanges() {
@@ -70,29 +75,28 @@ export function createRowChanges() {
     // Sends `body` once the record's earlier changes are done, with the
     // newest version known by then. `shown` reads the version of the data
     // shown right now.
-    run<T>(body: Record<string, unknown>, shown: () => number | undefined, send: (body: Record<string, unknown>) => Promise<T>): Promise<T> {
-      const id = typeof body.rowId === "string" ? body.rowId : null;
-      if (body.action === "row.create" && id) {
-        creating.add(id);
-        return queue(id, async () => {
+    run<T>(body: RowCommand, shown: () => number | undefined, send: (body: RowCommand) => Promise<T>): Promise<T | null> {
+      const rowId = isCellText(body.rowId) ? body.rowId : null;
+      if (body.action === "row.create" && rowId) {
+        creating.add(rowId);
+        return queue(rowId, async () => {
           try {
             return await send(body);
           } catch (e) {
-            refused.add(id);
+            refused.add(rowId);
             throw e;
           } finally {
-            creating.delete(id);
+            creating.delete(rowId);
           }
         });
       }
       const key = rowVersionKey(body);
-      if (!key) {
-        if (!id || !creating.has(id)) return send(body);
-        return queue(id, async () => (refused.has(id) ? (null as T) : send(body)));
+      if (!key || rowId === null) {
+        if (!rowId || !creating.has(rowId)) return send(body);
+        return queue(rowId, async () => (refused.has(rowId) ? null : send(body)));
       }
-      const rowId = body.rowId as string;
       return queue(rowId, async () => {
-        if (refused.has(rowId)) return null as T;
+        if (refused.has(rowId)) return null;
         const seen = shown();
         let known = answered.get(rowId);
         // The shown data caught up (or someone else changed the record
@@ -102,7 +106,8 @@ export function createRowChanges() {
           answered.delete(rowId);
           known = undefined;
         }
-        const version = currentVersion(body[key] as number, seen, known);
+        const original = body[key];
+        const version = isCellNumber(original) ? currentVersion(original, seen, known) : original;
         const sent = version === body[key] ? body : { ...body, [key]: version };
         try {
           const result = await send(sent);

@@ -23,10 +23,9 @@ import {
   toFront,
   uncropImage,
 } from "../modules/notebooks/ink/image";
-import { eraseItems, erasePartial, itemBounds, lassoItems, recolorItems, transformItems } from "../modules/notebooks/ink/geometry";
+import { eraseItems, erasePartial, itemBounds, lassoItems, recolorItems, transformItems, withShape as withFigure } from "../modules/notebooks/ink/geometry";
 import { mergePage } from "../modules/notebooks/ink/merge";
 import { itemAt, reorderItems, rotation, scaling, setItemsWidth, sharedWidthStep, transformSelected } from "../modules/notebooks/ink/selection";
-import { withShape } from "../modules/notebooks/ink/geometry";
 import { eraseWith } from "../modules/notebooks/ink/eraser";
 import { inkSvg, inkSvgElements } from "../modules/notebooks/ink/svg";
 import { drawInk, imageMatrix, inkPdfContext } from "../modules/notebooks/ink/pdf-export";
@@ -71,13 +70,15 @@ test("pictures are stored strictly: a page file or a built-in sticker, crop and 
   assert.equal(cleanItem({ id: "a", type: "image", x: 1, y: 2, w: 3, h: 4 }), null);
   assert.equal(cleanItem({ id: "a", type: "image", file: "../etc/passwd", x: 1, y: 2, w: 3, h: 4 }), null);
   assert.equal(cleanItem({ id: "a", type: "image", file: FILE, x: 1, y: 2, w: "3", h: 4 }), null);
-  const full = cleanItem({ id: "b", type: "image", file: FILE, x: 0, y: 0, w: 10, h: 10, rotation: 370, crop: { x: -1, y: 0.2, w: 2, h: 0.5 }, opacity: 0.01, color: "#ff0000" }) as InkImage;
+  const full = cleanItem({ id: "b", type: "image", file: FILE, x: 0, y: 0, w: 10, h: 10, rotation: 370, crop: { x: -1, y: 0.2, w: 2, h: 0.5 }, opacity: 0.01, color: "#ff0000" });
+  assert.equal(full?.type, "image");
   assert.equal(full.rotation, 10);
   assert.deepEqual(full.crop, { x: 0, y: 0.2, w: 1, h: 0.5 });
   assert.equal(full.opacity, 0.05);
   // Only stickers keep a colour.
   assert.equal(full.color, undefined);
-  const sticker = cleanItem({ id: "c", type: "image", sticker: "heart", file: undefined, x: 0, y: 0, w: 64, h: 64, color: "#FF0000", rotation: 0, crop: { x: 0, y: 0, w: 1, h: 1 }, opacity: 1 }) as InkImage;
+  const sticker = cleanItem({ id: "c", type: "image", sticker: "heart", file: undefined, x: 0, y: 0, w: 64, h: 64, color: "#FF0000", rotation: 0, crop: { x: 0, y: 0, w: 1, h: 1 }, opacity: 1 });
+  assert.equal(sticker?.type, "image");
   assert.deepEqual(sticker, { id: "c", type: "image", x: 0, y: 0, w: 64, h: 64, sticker: "heart", color: "#ff0000" });
   assert.equal(cleanItem({ id: "d", type: "image", sticker: "<script>", x: 0, y: 0, w: 1, h: 1 }), null);
   // At most INK_LIMITS.imagesPerPage pictures per page; the ink stays.
@@ -93,7 +94,9 @@ test("picture files of a document can be listed and swapped (page copies)", () =
   const doc = withPage(emptyInk(), "s", [picture(), picture({ id: "img2", file: undefined, sticker: "star" }), { id: "t", type: "text", color: "#1f1f1f", size: 12, x: 0, y: 0, text: "x" }]);
   assert.deepEqual(inkFiles(doc), [FILE]);
   const other = "1b7c6c5e-3f43-4c1e-9a55-1d1f4f0a2b3c";
-  assert.equal((mapInkFiles(doc, () => other).pages.s[0] as InkImage).file, other);
+  const copied = mapInkFiles(doc, () => other).pages.s[0];
+  assert.equal(copied.type, "image");
+  assert.equal(copied.file, other);
   // No copy: the picture goes, stickers and ink stay.
   assert.deepEqual(mapInkFiles(doc, () => null).pages.s.map((i) => i.id), ["img2", "t"]);
 });
@@ -179,14 +182,19 @@ test("erasers leave pictures alone; the lasso takes them by their middle; moves 
     { x: 150, y: 180 },
   ];
   assert.ok(lassoItems([img], around).includes("img1"));
-  const moved = transformItems([img], new Set(["img1"]), { scale: 2, ox: 100, oy: 100, dx: 10 })[0] as InkImage;
+  const moved = transformItems([img], new Set(["img1"]), { scale: 2, ox: 100, oy: 100, dx: 10 })[0];
+  assert.equal(moved.type, "image");
   assert.deepEqual([moved.x, moved.y, moved.w, moved.h], [110, 100, 400, 200]);
   assert.deepEqual(itemBounds(moved), { x: 110, y: 100, w: 400, h: 200 });
   // Recolouring: one-colour stickers follow, pictures and multi-colour stickers keep theirs.
   const heart = picture({ id: "h", file: undefined, sticker: "heart" });
   const star = picture({ id: "st", file: undefined, sticker: "star" });
   const recoloured = recolorItems([img, heart, star], new Set(["img1", "h", "st"]), "#2f9e44");
-  assert.deepEqual(recoloured.map((i) => (i as InkImage).color), [undefined, "#2f9e44", undefined]);
+  const colors = recoloured.map((item) => {
+    assert.equal(item.type, "image");
+    return item.color;
+  });
+  assert.deepEqual(colors, [undefined, "#2f9e44", undefined]);
   assert.ok(stickerTintable("heart") && !stickerTintable("star"));
 });
 
@@ -197,21 +205,25 @@ test("the lasso's selection: a tap picks the picture, turns and scales carry it,
   assert.equal(itemAt([img, stroke], { x: 130, y: 120 }, 3), "s");
   assert.equal(itemAt([img, stroke], { x: 250, y: 170 }, 3), "img1");
   // Turned by 90° around its centre: same box, turn added.
-  const turned = transformSelected([img, stroke], new Set(["img1", "s"]), rotation(Math.PI / 2, { x: 200, y: 150 }))[0] as InkImage;
+  const turned = transformSelected([img, stroke], new Set(["img1", "s"]), rotation(Math.PI / 2, { x: 200, y: 150 }))[0];
+  assert.equal(turned.type, "image");
   assert.deepEqual([turned.x, turned.y, turned.w, turned.h, turned.rotation], [100, 100, 200, 100, 90]);
   // Scaled from the top left: the centre moves with it, sides doubled.
-  const scaled = transformSelected([img], new Set(["img1"]), scaling(2, 2, { x: 100, y: 100 }))[0] as InkImage;
+  const scaled = transformSelected([img], new Set(["img1"]), scaling(2, 2, { x: 100, y: 100 }))[0];
+  assert.equal(scaled.type, "image");
   assert.deepEqual([scaled.x, scaled.y, scaled.w, scaled.h, scaled.rotation], [100, 100, 400, 200, undefined]);
   // A turned picture stretched along x: its own sides follow (exact at 90°).
-  const stretched = transformSelected([turned], new Set(["img1"]), scaling(2, 1, { x: 200, y: 150 }))[0] as InkImage;
+  const stretched = transformSelected([turned], new Set(["img1"]), scaling(2, 1, { x: 200, y: 150 }))[0];
+  assert.equal(stretched.type, "image");
   assert.deepEqual([stretched.w, stretched.h, stretched.rotation], [200, 200, 90]);
   // Width steps skip pictures.
   assert.equal(setItemsWidth([img], new Set(["img1"]), 2)[0], img);
   assert.equal(sharedWidthStep([img, stroke]), null);
   for (const mode of ["stroke", "partial", "highlighter"] as const) assert.ok(eraseWith([img], [{ x: 200, y: 150 }], mode, 20).includes(img), mode);
   // With a shape: both turn together, the shape stays a shape; order front/back across kinds.
-  const rect = withShape({ id: "r", type: "pen", color: "#e03131", width: 2, points: [] }, { kind: "rect", box: [100, 100, 200, 100, 0] });
-  const [pic, box] = transformSelected([img, rect], new Set(["img1", "r"]), rotation(Math.PI / 2, { x: 200, y: 150 })) as [InkImage, InkItem];
+  const rect = withFigure({ id: "r", type: "pen", color: "#e03131", width: 2, points: [] }, { kind: "rect", box: [100, 100, 200, 100, 0] });
+  const [pic, box] = transformSelected([img, rect], new Set(["img1", "r"]), rotation(Math.PI / 2, { x: 200, y: 150 }));
+  assert.equal(pic.type, "image");
   assert.equal(pic.rotation, 90);
   assert.ok(box.type === "pen" && box.shape);
   assert.deepEqual(reorderItems([img, rect, stroke], new Set(["img1"]), "front").map((i) => i.id), ["r", "s", "img1"]);
@@ -224,9 +236,11 @@ test("the lasso's selection: a tap picks the picture, turns and scales carry it,
 test("concurrent saves merge pictures like strokes: moved by one, drawn on by the other", () => {
   const base = [picture()];
   const ours = [picture({ x: 300 })];
-  const theirs = [picture(), { id: "pen", type: "pen", color: "#000000", width: 1, points: [0, 0, 0.5] } as InkItem];
+  const theirs: InkItem[] = [picture(), { id: "pen", type: "pen", color: "#000000", width: 1, points: [0, 0, 0.5] }];
   const merged = mergePage(base, ours, theirs);
-  assert.equal((merged.find((i) => i.id === "img1") as InkImage).x, 300);
+  const mergedPicture = merged.find((i) => i.id === "img1");
+  assert.equal(mergedPicture?.type, "image");
+  assert.equal(mergedPicture.x, 300);
   assert.ok(merged.some((i) => i.id === "pen"));
 });
 

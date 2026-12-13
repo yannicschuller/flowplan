@@ -26,7 +26,7 @@ export type PeriodicSyncRegistration = ServiceWorkerRegistration & {
 };
 async function unregisterPeriodicSync() {
   if (!browserSupported()) return;
-  const registration = (await navigator.serviceWorker.getRegistration()) as PeriodicSyncRegistration | undefined;
+  const registration: PeriodicSyncRegistration | undefined = await navigator.serviceWorker.getRegistration();
   await registration?.periodicSync?.unregister(PERIODIC_SYNC_TAG);
 }
 

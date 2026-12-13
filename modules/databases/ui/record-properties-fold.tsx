@@ -5,7 +5,10 @@
 // Eigenschaften" – a button that opens them again. The list stays in the
 // page, shrunk to no height and inert, so nothing about the values changes,
 // the fold can glide and printing shows everything (app/page-properties.css).
-import { useEffect, useId, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { reportBackgroundError } from "./database-action";
+import type { DatabaseData } from "@/modules/database-model/database-data";
+import { useLayoutSync } from "@/modules/ui/ui/effects";
+import { useId, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { CaretRight } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { api } from "@/modules/ui/ui/ui";
@@ -17,6 +20,7 @@ import type { RecordPropertiesChoice } from "@/modules/document-model/page-view-
 // Choices made in this tab, per database and kind of device, ahead of
 // database data that may still be cached from before.
 const sessionChoices = new Map<string, boolean>();
+let saveChoice: Promise<unknown> = Promise.resolve();
 
 export function useRecordDevice(): RecordDevice {
   return useSyncExternalStore(
@@ -65,15 +69,17 @@ export function RecordPropertiesFold({
   // never animates); `choice`: the stored choice it was decided from – a
   // fresh one (the kept copy of the data may be older) decides again unless
   // the person toggled meanwhile.
-  const decide = () => !fresh && (defaultOpen && typeof stored !== "boolean" ? false : isRecordFolded(stored, count, device));
+  const decide = () => !fresh && (defaultOpen && stored !== true && stored !== false ? false : isRecordFolded(stored, count, device));
   const [fold, setFold] = useState(() => ({ rowId, device, collapsed: decide(), moved: false, choice: stored }));
   if (fold.rowId !== rowId || fold.device !== device) setFold({ rowId, device, collapsed: decide(), moved: false, choice: stored });
   else if (!fold.moved && fold.choice !== stored) setFold({ ...fold, collapsed: decide(), choice: stored });
   const summaryRef = useRef<HTMLButtonElement>(null);
   const toggleRef = useRef<HTMLButtonElement>(null);
   const focusAfter = useRef<"summary" | "toggle" | null>(null);
-  useEffect(() => {
-    const target = focusAfter.current === "summary" ? summaryRef.current : focusAfter.current === "toggle" ? toggleRef.current : null;
+  useLayoutSync(() => {
+    const target = fold.collapsed
+      ? (focusAfter.current === "summary" ? summaryRef.current : null)
+      : (focusAfter.current === "toggle" ? toggleRef.current : null);
     focusAfter.current = null;
     target?.focus();
   }, [fold.collapsed]);
@@ -85,9 +91,9 @@ export function RecordPropertiesFold({
     setFold({ rowId, device, collapsed: next, moved: true, choice: next });
     // The kept copy of the database opens records the same way next time.
     const cache = appCache();
-    const kept = cache.get<Record<string, unknown>>(pageKey(databaseId));
+    const kept = cache.get<DatabaseData>(pageKey(databaseId));
     if (kept) {
-      const before = (kept.value.recordPropertiesCollapsed as RecordPropertiesChoice | undefined) ?? { phone: null, desktop: null };
+      const before = kept.value.recordPropertiesCollapsed ?? { phone: null, desktop: null };
       cache.set(
         pageKey(databaseId),
         { ...kept.value, recordPropertiesCollapsed: { ...before, [device]: next } },
@@ -95,7 +101,9 @@ export function RecordPropertiesFold({
       );
     }
     // Stored in the account; a failure (offline) keeps it for this tab.
-    void api("/api/command", { action: "database.collapseRecordProperties", pageId: databaseId, device, collapsed: next }).catch(() => {});
+    saveChoice = saveChoice
+      .then(() => api("/api/command", { action: "database.collapseRecordProperties", pageId: databaseId, device, collapsed: next }))
+      .catch(reportBackgroundError);
   };
   const label = t("Eigenschaften", "Properties");
   // Nothing to fold (all properties empty and hidden, or none).
@@ -137,7 +145,7 @@ export function RecordPropertiesFold({
           <span className="record-properties-label [font-weight:500]">{label}</span>
         </button>
       )}
-      <div className="record-properties-body [display:grid]" id={bodyId} inert={collapsed}>
+      <div className="record-properties-body display-grid" id={bodyId} inert={collapsed}>
         <div className="record-properties-inner min-h-[0] min-w-[0]">{children}</div>
       </div>
     </div>

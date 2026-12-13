@@ -5,7 +5,8 @@ import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { Identity, Page } from "../modules/shared/types";
+import type { Identity, Page, Row } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-journal-completed-"));
 const { id, run, one } = await import("../modules/platform/db");
@@ -27,10 +28,10 @@ const owner = await account("owner"),
 const wid = await createWorkspace(owner.id, "Erledigt");
 await run("INSERT INTO members VALUES(?,?,?)", wid, member.id, "editor");
 const space = (await bootstrap(owner, wid)).spaces[0].id;
-const act = async (body: Record<string, unknown>, as = owner): Promise<any> => await command(as, body);
+const act = async <Input extends { action: string }>(body: Input, as = owner): Promise<any> => await command(as, body);
 
 async function tasksDatabase(title: string, spaceId = space, parentId?: string) {
-  const pageId = (await act({ action: "page.create", workspaceId: wid, spaceId, kind: "database", title, databaseKind: "empty", ...(parentId ? { parentId } : {}) })).id as string;
+  const pageId = createdResult(await act({ action: "page.create", workspaceId: wid, spaceId, kind: "database", title, databaseKind: "empty", ...(!!parentId && { parentId }) })).id;
   await act({
     action: "database.update",
     pageId,
@@ -45,7 +46,7 @@ async function tasksDatabase(title: string, spaceId = space, parentId?: string) 
 }
 const version = async (rid: string) => (await one<{ version: number }>("SELECT version FROM rows WHERE id=?", rid))!.version;
 const create = async (pageId: string, title: string, as = owner) =>
-  (await act({ action: "row.create", pageId, cells: { title, status: "Offen" } }, as)).id as string;
+  createdResult(await act({ action: "row.create", pageId, cells: { title, status: "Offen" } }, as)).id;
 const setStatus = async (pageId: string, rowId: string, status: string, as = owner) =>
   await act({ action: "row.update", pageId, rowId, version: await version(rowId), cells: { status } }, as);
 // The log takes the time of the change; tests move it to a given moment.
@@ -57,7 +58,7 @@ const doneAt = async (rowId: string, iso: string) => await movedLog(rowId, 1, is
 const titles = async (user: Identity, date: string, zone: string) => (await completedOn(user, wid, date, zone)).items.map((i) => i.title).sort();
 
 const tasks = await tasksDatabase("Aufgaben");
-const journalId = (await act({ action: "page.create", workspaceId: wid, spaceId: space, title: "Tagebuch", kind: "journal" })).id as string;
+const journalId = createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: space, title: "Tagebuch", kind: "journal" })).id;
 const journal = async () => (await one<Page>("SELECT * FROM pages WHERE id=?", journalId))!;
 
 test("day boundaries follow the time zone", async () => {
@@ -107,7 +108,7 @@ test("the journal day lists them; reopening removes a record, done again moves i
 
 test("a checkbox done rule counts as well; databases on the day page itself are left out", async () => {
   const { dayId } = await rollJournal(owner, await journal(), "2036-11-08", "2036-11-08");
-  const checks = (await act({ action: "page.create", workspaceId: wid, spaceId: space, kind: "database", title: "Checkliste", databaseKind: "empty" })).id as string;
+  const checks = createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: space, kind: "database", title: "Checkliste", databaseKind: "empty" })).id;
   await act({
     action: "database.update",
     pageId: checks,
@@ -118,7 +119,7 @@ test("a checkbox done rule counts as well; databases on the day page itself are 
     ],
     views: (await database(checks)).views,
   });
-  const row = (await act({ action: "row.create", pageId: checks, cells: { title: "Häkchen", ok: false } })).id as string;
+  const row = createdResult(await act({ action: "row.create", pageId: checks, cells: { title: "Häkchen", ok: false } })).id;
   await act({ action: "row.update", pageId: checks, rowId: row, version: await version(row), cells: { ok: true } });
   await doneAt(row, "2036-11-08T10:00:00Z");
   const inline = await tasksDatabase("Auf dem Tag", space, dayId);
@@ -142,13 +143,13 @@ test("only records the reader may see", async () => {
   await setStatus(tasks, mine, "Erledigt");
   await doneAt(mine, `${date}T09:00:00Z`);
   // A database in a private space.
-  const secretSpace = (await act({ action: "space.create", workspaceId: wid, name: "Geheim", private: true })).id as string;
+  const secretSpace = createdResult(await act({ action: "space.create", workspaceId: wid, name: "Geheim", private: true })).id;
   const secret = await tasksDatabase("Geheime Aufgaben", secretSpace);
   const hidden = await create(secret, "Geheim erledigt");
   await setStatus(secret, hidden, "Erledigt");
   await doneAt(hidden, `${date}T10:00:00Z`);
   // A database below a journal with a PIN.
-  const pinJournal = (await act({ action: "page.create", workspaceId: wid, spaceId: space, title: "Privat", kind: "journal" })).id as string;
+  const pinJournal = createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: space, title: "Privat", kind: "journal" })).id;
   const pinned = await tasksDatabase("PIN-Aufgaben", space, pinJournal);
   const behindPin = await create(pinned, "Hinter der PIN");
   await setStatus(pinned, behindPin, "Erledigt");
@@ -199,7 +200,7 @@ test("switched off in the journal settings, the day lists nothing", async () => 
 
 // A team database: status, two person properties and a "ready" checkbox.
 async function teamDatabase(title: string) {
-  const pageId = (await act({ action: "page.create", workspaceId: wid, spaceId: space, kind: "database", title, databaseKind: "empty" })).id as string;
+  const pageId = createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: space, kind: "database", title, databaseKind: "empty" })).id;
   await act({
     action: "database.update",
     pageId,
@@ -216,13 +217,13 @@ async function teamDatabase(title: string) {
   return pageId;
 }
 const team = await teamDatabase("Team");
-const teamRow = async (title: string, cells: Record<string, unknown> = {}, as = owner) =>
-  (await act({ action: "row.create", pageId: team, cells: { title, status: "Offen", ...cells } }, as)).id as string;
+const teamRow = async (title: string, cells: Row["cells"] = {}, as = owner) =>
+  createdResult(await act({ action: "row.create", pageId: team, cells: { title, status: "Offen", ...cells } }, as)).id;
 const logUser = async (rowId: string) =>
   (await one<{ user_id: string | null }>("SELECT user_id FROM row_status_log WHERE row_id=? ORDER BY at DESC LIMIT 1", rowId))!.user_id ?? null;
 const listed = async (user: Identity, date: string, mine: boolean) =>
   (await completedOn(user, wid, date, "UTC", { mine })).items.map((i) => i.title).sort();
-const cellsOf = async (rowId: string) => JSON.parse((await one<{ cells: string }>("SELECT cells FROM rows WHERE id=?", rowId))!.cells) as Record<string, unknown>;
+const cellsOf = async (rowId: string): Promise<Row["cells"]> => JSON.parse((await one<{ cells: string }>("SELECT cells FROM rows WHERE id=?", rowId))!.cells);
 
 test("the status log records who completed; mine: done by me or assigned to me", async () => {
   const date = "2036-11-20";

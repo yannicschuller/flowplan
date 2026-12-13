@@ -9,14 +9,15 @@
 // (the dialog passes `searchHoldsEscape` to its Modal) and then closes the
 // dialog. A click or tap chooses (onChange). The list scrolls inside the
 // dialog (app/move-target-picker.css).
-import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type Ref } from "react";
+import { useLayoutSync } from "@/modules/ui/ui/effects";
+import { useId, useMemo, useRef, useState, type KeyboardEvent, type Ref } from "react";
 import { CalendarCheck, Check, ClockCounterClockwise, FileText, FolderSimple, MagnifyingGlass, Rows, Table } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { markMatches, queryWords, readRecent, recentTargets, searchMoveTargets, type MoveTarget } from "@/modules/database-model/move-targets";
 
 // A finger is the main input: no focus on opening (no keyboard popping up).
 export const TOUCH_INPUT = "(hover: none) and (pointer: coarse)";
-export const touchInput = () => typeof window !== "undefined" && !!window.matchMedia?.(TOUCH_INPUT).matches;
+export const touchInput = () => globalThis.window !== undefined && !!window.matchMedia?.(TOUCH_INPUT).matches;
 
 // For the Modal's onEscapeKeyDown: Escape in a search with text empties
 // it (the picker does) and keeps the dialog open.
@@ -57,7 +58,7 @@ export function MoveTargetPicker({
   const t = useT();
   const id = useId();
   const [query, setQuery] = useState("");
-  const [active, setActive] = useState(-1);
+  const [highlight, setHighlight] = useState<Row>();
   const list = useRef<HTMLDivElement>(null);
   // Read once per workspace (and again when the options change, e.g. after
   // the destinations of another workspace arrived).
@@ -70,7 +71,13 @@ export function MoveTargetPicker({
     ? found.results.map((option) => ({ option, section: "results" }))
     : [...recent.map((option) => ({ option, section: "recent" as const })), ...options.map((option) => ({ option, section: "tree" as const }))];
   // Typing highlights the best match; the empty field nothing.
-  useEffect(() => setActive(searching ? found.results.findIndex((o) => !o.disabled) : -1), [searching, found]);
+  const active = highlight
+    ? rows.findIndex(({ option, section }) => section === highlight.section && option.value === highlight.option.value && !option.disabled)
+    : found.results.findIndex((option) => !option.disabled);
+  const changeQuery = (text: string) => {
+    setHighlight(undefined);
+    setQuery(text);
+  };
   const optionId = (i: number) => `${id}-o${i}`;
   // Only the list scrolls (scrollIntoView would move the dialog or the
   // page as well, on phones under the keyboard).
@@ -83,26 +90,26 @@ export function MoveTargetPicker({
     else if (top < box.scrollTop) box.scrollTop = top;
     else if (bottom > box.scrollTop + box.clientHeight) box.scrollTop = bottom - box.clientHeight;
   };
-  useEffect(() => {
-    if (active >= 0) reveal(document.getElementById(optionId(active)), false);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [active]);
+  useLayoutSync(() => {
+    if (active >= 0) reveal(document.getElementById(`${id}-o${active}`), false);
+  }, [active, id]);
   // On opening, the chosen destination in view (in the tree).
-  useEffect(() => {
-    reveal(list.current?.querySelector<HTMLElement>('[data-section="tree"][aria-selected="true"]'), true);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+  useLayoutSync(() => {
+    if (options.length) reveal(list.current?.querySelector<HTMLElement>('[data-section="tree"][aria-selected="true"]'), true);
   }, [options]);
   const move = (from: number, step: number) => {
     for (let i = from + step; i >= 0 && i < rows.length; i += step) if (!rows[i].option.disabled) return i;
     return from;
   };
   const onKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
+    if (disabled || e.nativeEvent.isComposing || e.keyCode === 229) return;
     if (e.key === "ArrowDown" || e.key === "ArrowUp") {
       e.preventDefault();
-      setActive((a) => (a < 0 && e.key === "ArrowUp" ? move(rows.length, -1) : move(a, e.key === "ArrowDown" ? 1 : -1)));
+      const from = active < 0 && e.key === "ArrowUp" ? rows.length : active;
+      setHighlight(rows[move(from, e.key === "ArrowDown" ? 1 : -1)]);
     } else if ((e.key === "Home" || e.key === "End") && e.ctrlKey) {
       e.preventDefault();
-      setActive(e.key === "Home" ? move(-1, 1) : move(rows.length, -1));
+      setHighlight(rows[e.key === "Home" ? move(-1, 1) : move(rows.length, -1)]);
     } else if (e.key === "Enter") {
       e.preventDefault();
       const row = rows[active];
@@ -111,14 +118,14 @@ export function MoveTargetPicker({
       onConfirm?.(row.option.value);
     } else if (e.key === "Escape" && query) {
       // The dialog stays open (searchHoldsEscape); the next Escape closes it.
-      setQuery("");
+      changeQuery("");
     }
   };
   const marked = (text: string) =>
     searching
       ? markMatches(text, words).map((piece, i) =>
           piece.hit ? (
-            <mark key={i} className="move-target-hit p-[0] rounded-[theme(--spacing-fixed-2)] [background:var(--mark-bg)] text-[var(--mark-fg)]">
+            <mark key={i} className="move-target-hit p-[0] rounded-[theme(--spacing-fixed-2)] [background:var(--mark-bg)] text-(--mark-fg)">
               {piece.text}
             </mark>
           ) : (
@@ -136,22 +143,22 @@ export function MoveTargetPicker({
         id={optionId(i)}
         role="option"
         aria-selected={selected}
-        aria-disabled={o.disabled || undefined}
+        aria-disabled={disabled || o.disabled || undefined}
         data-section={section}
         data-level={section === "tree" ? Math.min(o.level, LEVELS) : undefined}
         data-kind={o.kind}
         className={`move-target-option items-center gap-fixed-8 [user-select:none]${i === active ? " active" : ""}`}
         // The focus stays in the search field.
         onMouseDown={(e) => e.preventDefault()}
-        onMouseMove={() => i !== active && !o.disabled && setActive(i)}
+        onMouseMove={() => i !== active && !disabled && !o.disabled && setHighlight(row)}
         onClick={() => {
-          if (o.disabled) return;
-          setActive(i);
+          if (disabled || o.disabled) return;
+          setHighlight(row);
           onChange(o.value);
         }}
       >
         <Icon className="move-target-icon" size={16} aria-hidden="true" />
-        <span className="move-target-text [display:grid] flex-[1] min-w-[0]">
+        <span className="move-target-text display-grid flex-1 min-w-[0]">
           <span className="move-target-label">
             {marked(o.label)}
             {o.kind === "space" && <span className="move-target-hint"> · {t("Oberste Ebene", "Top level")}</span>}
@@ -182,11 +189,11 @@ export function MoveTargetPicker({
           disabled={disabled}
           value={query}
           placeholder={t("Seite oder Bereich suchen …", "Search a page or space …")}
-          onChange={(e) => setQuery(e.target.value)}
+          onChange={(e) => changeQuery(e.target.value)}
           onKeyDown={onKeyDown}
         />
       </div>
-      <div className="move-target-list relative [display:grid] [align-content:start] gap-fixed-1 overflow-y-auto overscroll-contain p-fixed-4 [background:var(--surface)]" role="listbox" id={`${id}-list`} aria-label={t("Ziele", "Destinations")} ref={list}>
+      <div className="move-target-list relative display-grid [align-content:start] gap-fixed-1 overflow-y-auto overscroll-contain p-fixed-4 [background:var(--surface)]" role="listbox" id={`${id}-list`} aria-label={t("Ziele", "Destinations")} ref={list}>
         {searching ? (
           <>
             {rows.map(option)}
@@ -204,7 +211,7 @@ export function MoveTargetPicker({
         ) : (
           <>
             {recent.length > 0 && (
-              <div role="group" aria-labelledby={`${id}-recent`} className="move-target-group [display:grid] gap-fixed-1">
+              <div role="group" aria-labelledby={`${id}-recent`} className="move-target-group display-grid gap-fixed-1">
                 <div className="move-target-heading flex items-center gap-fixed-6 p-[theme(--spacing-fixed-6)_theme(--spacing-fixed-8)_theme(--spacing-fixed-2)] [font-size:var(--text-sm)] [font-weight:600] text-muted-foreground" id={`${id}-recent`} role="presentation">
                   <ClockCounterClockwise size={14} aria-hidden="true" />
                   {t("Zuletzt benutzt", "Recently used")}
@@ -214,7 +221,7 @@ export function MoveTargetPicker({
             )}
             <div
               role="group"
-              className="move-target-group [display:grid] gap-fixed-1"
+              className="move-target-group display-grid gap-fixed-1"
               {...(recent.length > 0 ? { "aria-labelledby": `${id}-all` } : { "aria-label": t("Alle Ziele", "All destinations") })}
             >
               {recent.length > 0 && (

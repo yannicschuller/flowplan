@@ -102,57 +102,154 @@ test("the choice stored on the device is checked", () => {
 });
 
 // The mesh with stand-in connections (as in tests/calls-mesh.test.ts).
-class FakeSender {
-  track: unknown = null;
-  async replaceTrack(track: unknown) {
+function unsupported(): never {
+  throw new Error("Unexpected WebRTC operation");
+}
+
+function track(kind: "audio" | "video"): MediaStreamTrack {
+  return Object.assign(new EventTarget(), {
+    kind, id: crypto.randomUUID(), label: kind, enabled: true, muted: false, readyState: "live" as const,
+    contentHint: "", onended: null, onmute: null, onunmute: null,
+    applyConstraints: unsupported, clone: unsupported, getCapabilities: unsupported,
+    getConstraints: unsupported, getSettings: unsupported, stop: unsupported,
+  });
+}
+
+let streams = 0;
+function stream(id = `s${++streams}`): MediaStream {
+  const tracks: MediaStreamTrack[] = [];
+  return Object.assign(new EventTarget(), {
+    id, active: true, onaddtrack: null, onremovetrack: null,
+    addTrack(t: MediaStreamTrack) { tracks.push(t); },
+    getTracks: () => [...tracks],
+    getTrackById: (key: string) => tracks.find((t) => t.id === key) ?? null,
+    getAudioTracks: () => tracks.filter((t) => t.kind === "audio"),
+    getVideoTracks: () => tracks.filter((t) => t.kind === "video"),
+    clone: unsupported, removeTrack: unsupported,
+  });
+}
+
+class FakeSender implements RTCRtpSender {
+  track: MediaStreamTrack | null = null;
+  params: RTCRtpSendParameters = { encodings: [{}], codecs: [], headerExtensions: [], rtcp: {}, transactionId: "1" };
+  dtmf = null;
+  transform = null;
+  transport = null;
+  getStats = unsupported;
+  setStreams = unsupported;
+  async replaceTrack(track: MediaStreamTrack | null) {
     this.track = track;
   }
   getParameters() {
-    return { encodings: [{}] };
+    return this.params;
   }
-  async setParameters() {}
+  async setParameters(p: RTCRtpSendParameters) {
+    this.params = p;
+  }
 }
-class FakePC {
+
+class FakeTransceiver implements RTCRtpTransceiver {
+  sender = new FakeSender();
+  currentDirection = null;
+  mid = null;
+  setCodecPreferences = unsupported;
+  stop = unsupported;
+  constructor(
+    readonly kind: string,
+    public direction: RTCRtpTransceiverDirection,
+    readonly streams: MediaStream[],
+    private readonly incoming?: RTCRtpReceiver,
+  ) {}
+  get receiver(): RTCRtpReceiver {
+    return this.incoming ?? unsupported();
+  }
+}
+
+class FakePC extends EventTarget implements RTCPeerConnection {
   static all: FakePC[] = [];
-  transceivers: { kind: string; direction: string; streams: { id: string }[]; sender: FakeSender }[] = [];
-  signalingState = "stable";
-  localDescription: { type: string; sdp: string } | null = null;
-  onnegotiationneeded: (() => void) | null = null;
-  ontrack: ((e: unknown) => void) | null = null;
+  transceivers: FakeTransceiver[] = [];
+  signalingState: RTCSignalingState = "stable";
+  localDescription: RTCSessionDescription | null = null;
+  remoteDescription: RTCSessionDescription | null = null;
+  addIceCandidate = unsupported;
+  setRemoteDescription = unsupported;
+  onnegotiationneeded: RTCPeerConnection["onnegotiationneeded"] = null;
+  ontrack: RTCPeerConnection["ontrack"] = null;
   onicecandidate = null;
   onconnectionstatechange = null;
-  connectionState = "new";
-  constructor() {
+  connectionState: RTCPeerConnectionState = "new";
+  iceConnectionState: RTCIceConnectionState = "new";
+  iceGatheringState: RTCIceGatheringState = "new";
+  canTrickleIceCandidates = null;
+  currentLocalDescription = null;
+  currentRemoteDescription = null;
+  pendingLocalDescription = null;
+  pendingRemoteDescription = null;
+  sctp = null;
+  ondatachannel = null;
+  onicecandidateerror = null;
+  oniceconnectionstatechange = null;
+  onicegatheringstatechange = null;
+  onsignalingstatechange = null;
+  addTrack = unsupported;
+  createAnswer = unsupported;
+  createDataChannel = unsupported;
+  createOffer = unsupported;
+  getReceivers = unsupported;
+  getSenders = unsupported;
+  getStats = unsupported;
+  removeTrack = unsupported;
+  restartIce = unsupported;
+  setConfiguration = unsupported;
+  constructor(readonly config: RTCConfiguration) {
+    super();
     FakePC.all.push(this);
   }
-  addTransceiver(kind: string, init: { direction: string; streams: { id: string }[] }) {
-    const t = { kind, direction: init.direction, streams: init.streams, sender: new FakeSender() };
+  getConfiguration() {
+    return this.config;
+  }
+  getTransceivers() {
+    return this.transceivers;
+  }
+  addTransceiver(kind: string | MediaStreamTrack, init: RTCRtpTransceiverInit = {}) {
+    if (kind !== "audio" && kind !== "video") return unsupported();
+    const t = new FakeTransceiver(kind, init.direction ?? "sendrecv", init.streams ?? []);
     this.transceivers.push(t);
-    queueMicrotask(() => this.onnegotiationneeded?.());
+    queueMicrotask(() => this.onnegotiationneeded?.(new Event("negotiationneeded")));
     return t;
   }
   async setLocalDescription() {
-    this.localDescription = { type: "offer", sdp: "offer" };
+    this.localDescription = { type: "offer", sdp: "offer", toJSON: () => ({ type: "offer", sdp: "offer" }) };
     this.signalingState = "have-local-offer";
   }
   close() {}
+  receiveTrack(kind: "audio" | "video", source: MediaStream) {
+    const received = track(kind);
+    const receiver: RTCRtpReceiver = {
+      track: received, jitterBufferTarget: null, transform: null, transport: null,
+      getContributingSources: unsupported, getParameters: unsupported,
+      getStats: unsupported, getSynchronizationSources: unsupported,
+    };
+    const transceiver = new FakeTransceiver(kind, "recvonly", [source], receiver);
+    const event = Object.assign(new Event("track"), { track: received, streams: [source], receiver, transceiver });
+    if (!this.ontrack) throw new Error("Missing track handler");
+    this.ontrack(event);
+  }
 }
-let streams = 0;
-const stream = (id = `s${++streams}`) => ({ id, addTrack() {} }) as unknown as MediaStream;
 const flush = async () => {
   for (let i = 0; i < 5; i++) await new Promise((r) => setImmediate(r));
 };
 
 test("a screen's sound: its own slot in the screen's stream, added only once shared; the others tell it from the microphone", async () => {
   FakePC.all = [];
-  const t = meshTransport({ selfId: "a", iceServers: [], send: () => {}, connection: () => new FakePC() as unknown as RTCPeerConnection, stream });
+  const t = meshTransport({ selfId: "a", iceServers: [], send: () => {}, connection: (config) => new FakePC(config), stream });
   t.setPeers([{ id: "b", speaker: true }], true);
   await flush();
   const pc = FakePC.all[0];
   assert.equal(pc.transceivers.length, 3, "no fourth slot before a screen with sound");
-  const mic = { kind: "audio" } as unknown as MediaStreamTrack;
-  const shown = { kind: "video" } as unknown as MediaStreamTrack;
-  const sound = { kind: "audio" } as unknown as MediaStreamTrack;
+  const mic = track("audio");
+  const shown = track("video");
+  const sound = track("audio");
   await t.setLocal({ audio: mic, camera: null, screen: shown, screenAudio: sound });
   assert.deepEqual(pc.transceivers.map((x) => [x.kind, x.direction]), [["audio", "sendonly"], ["video", "sendonly"], ["video", "sendonly"], ["audio", "sendonly"]]);
   assert.equal(pc.transceivers[3].streams[0].id, t.streamIds.screen);
@@ -166,9 +263,9 @@ test("a screen's sound: its own slot in the screen's stream, added only once sha
   t.setPeers([{ id: "b", speaker: true, camStream: "cam-b", screenStream: "screen-b" }], true);
   const camB = stream("cam-b"),
     screenB = stream("screen-b");
-  pc.ontrack!({ track: { kind: "audio" }, streams: [camB] });
-  pc.ontrack!({ track: { kind: "video" }, streams: [screenB] });
-  pc.ontrack!({ track: { kind: "audio" }, streams: [screenB] });
+  pc.receiveTrack("audio", camB);
+  pc.receiveTrack("video", screenB);
+  pc.receiveTrack("audio", screenB);
   const [b] = t.remote();
   assert.equal(b.audio, camB);
   assert.equal(b.screen, screenB);
@@ -190,7 +287,15 @@ const person = (id: string, name: string, media: Partial<Participant["media"]>, 
 
 test("several screens at once: each share with its person and sound, this tab's first; at most three per room", () => {
   const own = stream("own-screen");
-  const view = {
+  const view: SessionView = {
+    status: "joined", error: null, context: { kind: "page", id: "board" }, right: "speak", speaker: true,
+    mode: "full", mic: false, cam: false, blur: false, effect: { kind: "none" }, lastEffect: blur,
+    effectPipeline: null, effectNotice: null, ownBackground: false, noise: false, noiseActive: false,
+    shareAudio: true, hand: false, preview: null, chat: [], unread: 0, reactions: [], pointers: [],
+    devices: [], choice: {}, turn: false, stalled: [], googleStun: false, moderator: false, speaking: [],
+    broadcasts: [], votes: [], added: false, sound: true, deviceChoice: null, promoted: false, handedOver: false,
+    quality: {}, ownQuality: "unknown", lowered: false, audioOnly: false, suggestAudioOnly: false,
+    talking: false, pointersAllowed: false,
     peer: "me",
     self: { id: "me", name: "Ich" },
     room: 0,
@@ -198,6 +303,10 @@ test("several screens at once: each share with its person and sound, this tab's 
     screenAudio: true,
     screenPreview: own,
     call: {
+      id: "call", context: "page:board", startedAt: 0, startedBy: "me", mode: "full", media: "mesh",
+      features: { mediaServer: false, maxPeople: 12, recording: false, breakouts: true, webinar: false },
+      boards: { context: true, create: false }, webinar: false, breakout: null, recording: null, questions: [],
+      coModerators: [], captions: null, captionsAvailable: false, polls: [], pageShare: null,
       people: [
         person("me", "Ich", { screen: true }),
         person("b", "Ben", { screen: true, screenAudio: true }),
@@ -211,7 +320,7 @@ test("several screens at once: each share with its person and sound, this tab's 
       { userId: "c", audio: null, camera: null, screen: stream("c-screen"), screenAudio: null, state: "connected" },
       { userId: "d", audio: null, camera: null, screen: stream("d-screen"), screenAudio: null, state: "connected" },
     ],
-  } as unknown as SessionView;
+  };
   const shares = screenShares(view);
   assert.deepEqual(
     shares.map((s) => [s.peer, s.name, s.mine, s.audio, s.stream.id]),
@@ -227,5 +336,5 @@ test("several screens at once: each share with its person and sound, this tab's 
   assert.equal(screensFull(2), false);
   assert.equal(screensFull(3), true);
   // A share whose stream has not arrived yet shows nothing (yet).
-  assert.equal(screenShares({ ...view, remote: [] } as SessionView).length, 1);
+  assert.equal(screenShares({ ...view, remote: [] }).length, 1);
 });

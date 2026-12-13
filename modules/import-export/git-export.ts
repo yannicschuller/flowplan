@@ -14,11 +14,12 @@
 //
 // Deprecated in favour of the Git export each space owner sets up for
 // their space (modules/import-export/space-git-export.ts, SPACE_GIT_EXPORT); keeps working.
+import { z } from "zod";
 import { mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import * as fs from "node:fs";
 import { dirname, posix, resolve } from "node:path";
 import git from "isomorphic-git";
-import { commitAndPush, prepareRepo, type GitTarget } from "./git-transport";
+import { commitAndPush, gitErrorMessage, prepareRepo, type GitTarget } from "./git-transport";
 
 export { commitAndPush, prepareRepo, type GitTarget };
 import { and, eq, isNotNull, isNull } from "drizzle-orm";
@@ -152,12 +153,12 @@ async function updateDocument(user: Identity, pageId: string, markdown: string, 
   );
   const d = documentsTable;
   // html as the raw read typed it (the column has a default, never NULL in practice).
-  const [current] = (await orm.select({ html: d.html, state: d.state }).from(d).where(eq(d.page_id, page.id)).limit(1)) as { html: string; state: Uint8Array | null }[];
+  const [current] = await orm.select({ html: d.html, state: d.state }).from(d).where(eq(d.page_id, page.id)).limit(1);
   if (!current || current.html === html) return aliasesChanged || metaChanged;
   await orm.insert(snapshotsTable).values({
     id: id(),
     page_id: page.id,
-    state: current.state || htmlState(current.html),
+    state: current.state || htmlState(current.html ?? ""),
     html: current.html,
     title: page.title,
     created_by: user.id,
@@ -181,7 +182,7 @@ export async function journalDayOf(rootId: string, inside: string, text: string)
   if (!match || match[2] !== match[5] || match[3] !== match[6]) return undefined;
   const journalId = match[1] || rootId;
   const flowplan = splitFrontmatter(text).data.flowplan;
-  const stored = flowplan && typeof flowplan === "object" && !Array.isArray(flowplan) ? String(flowplan.id || "") : "";
+  const stored = z.util.isObject(flowplan) ? String(flowplan.id || "") : "";
   const byId = /^[0-9a-f-]{36}$/.test(stored)
     ? (
         await orm
@@ -228,7 +229,7 @@ async function importChanges(user: Identity, folders: Map<string, string>, from:
         inside === "index.md" ? rootId : /^pages\/[^/]*-([0-9a-f-]{36})\.md$/.exec(inside)?.[1] || await journalDayOf(rootId, inside, text);
       if (page && await transaction(async () => await updateDocument(user, page, text, (href) => exportedLink(href, path, folders)), user)) imported++;
     } catch (error) {
-      console.error("Git import skipped", path, (error as Error).message);
+      console.error("Git import skipped", path, gitErrorMessage(error));
     }
   }
   return imported;
@@ -267,6 +268,6 @@ export async function syncGit(
     const changes = pushed.changes;
     return { at, commit, pushed: !!changes || !remote, imported, error: null };
   } catch (error) {
-    return { at, commit: last?.commit ?? null, pushed: false, imported: 0, error: String((error as Error).message || error).slice(0, 300) };
+    return { at, commit: last?.commit ?? null, pushed: false, imported: 0, error: String(gitErrorMessage(error) || error).slice(0, 300) };
   }
 }

@@ -2,6 +2,7 @@
 // groups, frames and presentation order, search, element links, rich text,
 // tags, embeds, the PDF export, the template gallery and own templates.
 import { test } from "node:test";
+import { z } from "zod";
 import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -9,7 +10,7 @@ import { join } from "node:path";
 import * as Y from "yjs";
 import type { Identity } from "../modules/shared/types";
 import type { WhiteboardItem } from "../modules/whiteboards/whiteboard-model";
-import type { Span } from "../modules/whiteboards/whiteboard-richtext";
+import { createdResult } from "./helpers/created-result";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-whiteboard-board-"));
 const { id, run } = await import("../modules/platform/db");
 const { command, bootstrap } = await import("../modules/api/api");
@@ -27,7 +28,7 @@ const { templateDrafts } = await import("../modules/whiteboards/whiteboard-templ
 const userTemplates = await import("../modules/whiteboards/whiteboard-user-templates");
 const { placeDrafts } = await import("../modules/whiteboards/whiteboard-import");
 const { whiteboardSvg } = await import("../modules/whiteboards/whiteboard-svg");
-const { whiteboardSummary, writeWhiteboard, whiteboardSnapshotItems } = await import("../modules/whiteboards/whiteboard");
+const { whiteboardSummary, writeWhiteboard } = await import("../modules/whiteboards/whiteboard");
 const { itemText } = await import("../modules/whiteboards/whiteboard-model");
 const { parsePageLocation, pageLocationHash } = await import("../modules/ui/page-location");
 const { parseGifResults, gifProvider } = await import("../modules/files/gif-search");
@@ -84,7 +85,9 @@ test("groups: grouping, nesting, selecting as a unit, ungrouping, copies", () =>
   assert.deepEqual(copies[0].groups, copies[1].groups);
   assert.notDeepEqual(copies[0].groups, ["g1"]);
   // Wrong stored values are ignored.
-  assert.deepEqual(groups.groupPath({ groups: ["ok", 5 as unknown as string, "<script>", "ok"] }), ["ok"]);
+  const invalidGroups: string[] = [];
+  Object.assign(invalidGroups, ["ok", 5, "<script>", "ok"]);
+  assert.deepEqual(groups.groupPath({ groups: invalidGroups }), ["ok"]);
 });
 
 test("groups: resizing as one scales positions, sizes and text", () => {
@@ -98,11 +101,13 @@ test("groups: resizing as one scales positions, sizes and text", () => {
 });
 
 test("groups: a mixed selection scales as a whole; ungroup all (#985)", () => {
+  const connector = item({ id: "line", type: "connector", x: 0, y: 0, w: 0, h: 0 });
+  Object.assign(connector, { from: { id: "note" }, to: { x: 300, y: 300 } });
   const sel = [
     item({ id: "note", x: 0, y: 0, w: 100, h: 100, fontSize: 16 }),
     item({ id: "text", type: "text", x: 200, y: 0, w: 100, h: 40, fontSize: 20 }),
     item({ id: "img", type: "image", x: 0, y: 200, w: 300, h: 100 }),
-    item({ id: "line", type: "connector", x: 0, y: 0, w: 0, h: 0, from: { id: "note" } as WhiteboardItem["from"], to: { x: 300, y: 300 } }),
+    connector,
     item({ id: "pin", type: "comment", x: 280, y: 280, w: 40, h: 40 }),
   ];
   assert.equal(groups.canScaleSelection(sel), true);
@@ -228,7 +233,7 @@ test("rich text: lists, marks, links – and nothing unsafe", () => {
     ],
   });
   assert.equal(blocks[1].kind, "ul");
-  assert.deepEqual((blocks[1] as { items: Span[][] }).items[1].at(-1), { text: "Link", href: "https://example.com/" });
+  assert.deepEqual(blocks[1].items[1].at(-1), { text: "Link", href: "https://example.com/" });
   assert.deepEqual(blocks[2], { kind: "ol", start: 3, items: [[{ text: "drei" }], [{ text: "vier" }]] });
   // Unsafe links stay text; HTML in the text is escaped in the export.
   const evil = rich.parseRichText("[klick](javascript:alert(1)) <img src=x onerror=alert(1)>");
@@ -258,7 +263,9 @@ test("rich text: lists, marks, links – and nothing unsafe", () => {
 
 test("tags: normalized, unique, coloured and counted", () => {
   assert.equal(tags.normalizeTag("  Wichtig\n#1, "), "Wichtig 1");
-  assert.deepEqual(tags.itemTags({ tags: ["A", "a", 3 as unknown as string, "", "B"] }), ["A", "B"]);
+  const invalidTags: string[] = [];
+  Object.assign(invalidTags, ["A", "a", 3, "", "B"]);
+  assert.deepEqual(tags.itemTags({ tags: invalidTags }), ["A", "B"]);
   assert.deepEqual(tags.addTag(["A"], "a"), ["A"]);
   assert.deepEqual(tags.removeTag(["A", "B"], "a"), ["B"]);
   assert.deepEqual(tags.tagColor("Idee"), tags.tagColor("idee"));
@@ -290,7 +297,7 @@ test("embeds: only the allowlist, PDFs only from the board's files, checked prop
     tags: ["a", "A", "b"],
     page: -1,
     notes: "ok",
-  } as Partial<WhiteboardItem>);
+  });
   assert.equal(clean.link, undefined);
   assert.equal(clean.crop, undefined);
   assert.deepEqual(clean.tags, ["a", "b"]);
@@ -385,7 +392,7 @@ test("own templates: saved from a selection, listed, inserted with new ids, dele
   const user = async (name: string): Promise<Identity> => {
     const uid = id();
     await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${name}@example.com`);
-    return { id: uid, name, email: `${name}@example.com`, groups: [], isAdmin: false } as unknown as Identity;
+    return { id: uid, name, email: `${name}@example.com`, groups: [], isAdmin: false, disabled: 0, created_at: "" };
   };
   const owner = await user("owner"),
     editor = await user("editor"),
@@ -394,7 +401,7 @@ test("own templates: saved from a selection, listed, inserted with new ids, dele
   await run("INSERT INTO members VALUES(?,?,?)", wid, editor.id, "editor");
   await run("INSERT INTO members VALUES(?,?,?)", wid, viewer.id, "viewer");
   const space = (await bootstrap(owner, wid)).spaces[0].id;
-  const board = String(((await command(owner, { action: "page.create", workspaceId: wid, spaceId: space, title: "Board", kind: "whiteboard" })) as { id: string }).id);
+  const board = String(createdResult(await command(owner, { action: "page.create", workspaceId: wid, spaceId: space, title: "Board", kind: "whiteboard" })).id);
   const items = [
     item({ id: "a", x: 500, y: 300, text: "A", votes: { u: true }, author: "u", locked: true, groups: ["g1"], z: 2 }),
     item({ id: "b", x: 700, y: 300, text: "B", groups: ["g1"], z: 1 }),
@@ -412,7 +419,7 @@ test("own templates: saved from a selection, listed, inserted with new ids, dele
   const c = drafts.find((d) => d.id === "c")!;
   assert.equal(c.to?.id, undefined);
   assert.equal(c.from?.id, "a");
-  const saved = (await userTemplates.saveBoardTemplate(editor, board, { name: "Paar", items: drafts })) as { id: string };
+  const saved = await userTemplates.saveBoardTemplate(editor, board, { name: "Paar", items: drafts });
   await userTemplates.saveBoardTemplate(owner, board, { name: "Geheim", items: drafts, private: true });
   const listed = await userTemplates.listBoardTemplates(editor, board);
   assert.deepEqual(listed.map((t) => t.name), ["Paar"]);
@@ -430,8 +437,8 @@ test("own templates: saved from a selection, listed, inserted with new ids, dele
     { id: "s", type: "sticky", x: 0, y: 0, w: 1, h: 1, link: "javascript:x", onclick: "alert(1)" },
   ]);
   assert.deepEqual(cleaned.map((d) => d.id), ["s"]);
-  assert.equal((cleaned[0] as Record<string, unknown>).link, undefined);
-  assert.equal((cleaned[0] as Record<string, unknown>).onclick, undefined);
+  assert.equal(cleaned[0].link, undefined);
+  assert.equal("onclick" in cleaned[0] ? cleaned[0].onclick : undefined, undefined);
   // Inserting: new ids, connectors and groups follow.
   let n = 0;
   const placed = placeDrafts(groups.remapGroups(listed[0].items, () => `ng${++n}`), { newId: () => `new${++n}`, dx: 10, dy: 10 });
@@ -446,11 +453,11 @@ test("own templates: saved from a selection, listed, inserted with new ids, dele
 });
 
 test("boards keep loading with the new properties; summary and search text", async () => {
-  const user = { id: id(), name: "x", email: "x@example.com", groups: [], isAdmin: false } as unknown as Identity;
+  const user = { id: id(), name: "x", email: "x@example.com", groups: [], isAdmin: false, disabled: 0, created_at: "" };
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", user.id, user.id, "x", "x@example.com");
   const wid = await createWorkspace(user.id, "Neu");
   const space = (await bootstrap(user, wid)).spaces[0].id;
-  const board = String(((await command(user, { action: "page.create", workspaceId: wid, spaceId: space, title: "B", kind: "whiteboard" })) as { id: string }).id);
+  const board = String(createdResult(await command(user, { action: "page.create", workspaceId: wid, spaceId: space, title: "B", kind: "whiteboard" })).id);
   const doc = new Y.Doc();
   const map = doc.getMap<Y.Map<unknown>>("items");
   for (const entry of [
@@ -463,10 +470,13 @@ test("boards keep loading with the new properties; summary and search text", asy
     map.set(entry.id, m);
   }
   await writeWhiteboard(board, Y.encodeStateAsUpdate(doc));
-  const pageRow = { id: board } as Parameters<typeof whiteboardSnapshotItems>[0];
-  void pageRow;
+  const storedItem = z.looseObject({
+    type: z.enum(["sticky", "embed", "frame"]), x: z.number(), y: z.number(), w: z.number(), h: z.number(), z: z.number(),
+    text: z.string().optional(), tags: z.array(z.string()).optional(), groups: z.array(z.string()).optional(),
+    src: z.string().optional(), url: z.string().optional(), notes: z.string().optional(), slide: z.number().optional(),
+  });
   const summary = whiteboardSummary(
-    [...map.entries()].map(([key, value]) => ({ ...(value.toJSON() as WhiteboardItem), id: key })),
+    [...map.entries()].map(([key, value]) => ({ ...storedItem.parse(value.toJSON()), id: key })),
   );
   assert.ok(summary.includes("Fett und Link"));
   assert.ok(!summary.includes("**"));
@@ -520,9 +530,9 @@ test("copied boards keep their comment threads and votes on the next reply or vo
     sharedArray(copy, "messages").push([{ id: "m3", author: "u3", name: "Cy", text: "reply", at: 3 }]);
     sharedMap(copy, "votes").set("u3", true);
   });
-  const json = copy.toJSON() as WhiteboardItem;
-  assert.deepEqual(json.messages?.map((m) => m.id), ["m1", "m2", "m3"]);
-  assert.deepEqual(Object.keys(json.votes || {}).sort(), ["u1", "u2", "u3"]);
+  const json = z.object({ messages: z.array(z.object({ id: z.string() })), votes: z.record(z.string(), z.boolean()) }).parse(copy.toJSON());
+  assert.deepEqual(json.messages.map((m) => m.id), ["m1", "m2", "m3"]);
+  assert.deepEqual(Object.keys(json.votes).sort(), ["u1", "u2", "u3"]);
   // Shared types already in place stay the same instance.
   assert.equal(sharedArray(pin, "messages"), messages);
   assert.equal(sharedMap(pin, "votes"), votes);

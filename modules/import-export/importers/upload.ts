@@ -19,6 +19,8 @@ import { staging, stagingInBucket } from "@/modules/files/staging";
 import { createHash, randomUUID } from "node:crypto";
 import { resolve } from "node:path";
 import { Readable } from "node:stream";
+import { ReadableStream as NodeReadableStream } from "node:stream/web";
+import { z } from "zod";
 import { pipeline } from "node:stream/promises";
 import { HttpError } from "@/modules/platform/http-error";
 import { maxUploadMbFor } from "@/modules/admin/user-limits";
@@ -77,7 +79,7 @@ export function sweepImportUploads(now = Date.now()) {
 // Streams the request body to disk, refusing more than maxBytes.
 export async function saveImportUpload(userId: string, body: ReadableStream<Uint8Array>, maxBytes: number, tooLarge: () => HttpError) {
   sweepImportUploads();
-  void sweepStagedImports().catch(() => {});
+  sweepStagedImports().catch(() => console.error("Failed to sweep staged imports"));
   const id = randomUUID();
   const dir = folderOf(userId, id);
   mkdirSync(dir, { recursive: true, mode: 0o700 });
@@ -91,7 +93,9 @@ export async function saveImportUpload(userId: string, body: ReadableStream<Uint
     },
   });
   try {
-    await pipeline(Readable.fromWeb(body.pipeThrough(limit) as never), createWriteStream(path, { flags: "wx", mode: 0o600 }));
+    const stream = body.pipeThrough(limit);
+    if (!(stream instanceof NodeReadableStream)) throw new TypeError("Expected a web stream");
+    await pipeline(Readable.fromWeb(stream), createWriteStream(path, { flags: "wx", mode: 0o600 }));
   } catch (error) {
     rmSync(dir, { recursive: true, force: true });
     throw error instanceof HttpError ? error : new HttpError(400, "Die Datei konnte nicht hochgeladen werden.");
@@ -113,7 +117,7 @@ async function keepInBucket(userId: string, id: string, dir: string, path: strin
   } catch (error) {
     rmSync(dir, { recursive: true, force: true });
     await staging("imports").remove(`${owner(userId)}-${id}`);
-    console.error("Import: Datei nicht im Bucket abgelegt", (error as Error)?.message || error);
+    console.error("Import: Datei nicht im Bucket abgelegt", (z.util.isObject(error) && error.message) || error);
     throw new HttpError(503, "Die Datei konnte nicht zwischengespeichert werden (Objektspeicher nicht erreichbar). Bitte versuche es gleich noch einmal.");
   }
 }
@@ -124,7 +128,7 @@ async function keepInBucket(userId: string, id: string, dir: string, path: strin
 // the same file system never copied), named by its id afterwards.
 export async function adoptImportUpload(userId: string, file: string) {
   sweepImportUploads();
-  void sweepStagedImports().catch(() => {});
+  sweepStagedImports().catch(() => console.error("Failed to sweep staged imports"));
   const id = randomUUID();
   const dir = folderOf(userId, id);
   mkdirSync(dir, { recursive: true, mode: 0o700 });
@@ -144,7 +148,7 @@ export function moveFile(from: string, to: string) {
   try {
     renameSync(from, to);
   } catch (error) {
-    if ((error as NodeJS.ErrnoException).code !== "EXDEV") throw error;
+    if (!z.util.isObject(error) || error.code !== "EXDEV") throw error;
     copyFileSync(from, to);
     rmSync(from, { force: true });
   }
@@ -196,8 +200,9 @@ async function stageInBucket(folder: string, path: string) {
     pendingBytes = 0;
   };
   for await (const chunk of createReadStream(path, { highWaterMark: MB })) {
-    pending.push(chunk as Buffer);
-    pendingBytes += (chunk as Buffer).length;
+    if (!Buffer.isBuffer(chunk)) throw new TypeError("Expected a binary file chunk");
+    pending.push(chunk);
+    pendingBytes += chunk.length;
     if (pendingBytes >= PART_BYTES) await flush();
   }
   await flush();
@@ -242,14 +247,16 @@ export async function importUploadFile(userId: string, uploadId: string) {
 export function discardImportUpload(userId: string, uploadId: string) {
   if (!UPLOAD_ID.test(uploadId)) return;
   rmSync(folderOf(userId, uploadId), { recursive: true, force: true });
-  if (stagingInBucket()) void staging("imports").remove(`${owner(userId)}-${uploadId}`).catch(() => {});
+  if (stagingInBucket()) staging("imports").remove(`${owner(userId)}-${uploadId}`).catch(() => console.error("Failed to remove staged import"));
 }
 // Cluster mode: the bucket's staged imports older than six hours (looked
 // at with every upload, at most every ten minutes per instance).
-const swept = globalThis as unknown as { flowplanImportSweep?: number };
+declare global {
+  var flowplanImportSweep: number | undefined;
+}
 export async function sweepStagedImports(now = Date.now()) {
-  if (!stagingInBucket() || now - (swept.flowplanImportSweep ?? 0) < 10 * 60_000) return;
-  swept.flowplanImportSweep = now;
+  if (!stagingInBucket() || now - (globalThis.flowplanImportSweep ?? 0) < 10 * 60_000) return;
+  globalThis.flowplanImportSweep = now;
   for (const folder of await staging("imports").folders("").catch(() => []))
     if (now - folder.at > KEEP_MS) await staging("imports").remove(folder.name);
 }

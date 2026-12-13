@@ -74,7 +74,7 @@ function ModelCard({ node, selected }: NodeViewProps) {
         onClick={() => openModel(src, name)}
         aria-label={drawing ? t(`Zeichnung „${name}“ öffnen`, `Open drawing “${name}”`) : t(`3D-Modell „${name}“ öffnen`, `Open 3D model “${name}”`)}
       >
-        <span className="model-card-icon [display:grid] shrink-0 place-items-center w-fixed-48 h-fixed-48 rounded-[theme(--spacing-fixed-10)] [background:var(--blue-light)] text-primary" aria-hidden>
+        <span className="model-card-icon display-grid shrink-0 place-items-center w-fixed-48 h-fixed-48 rounded-[theme(--spacing-fixed-10)] [background:var(--blue-light)] text-primary" aria-hidden>
           {drawing ? <Blueprint size={30} weight="duotone" /> : <Cube size={30} weight="duotone" />}
         </span>
         <span className="model-card-text flex flex-col gap-fixed-2 min-w-[0]">
@@ -96,7 +96,7 @@ function HtmlCard({ node, selected }: NodeViewProps) {
   return (
     <NodeViewWrapper className={`html-block${selected ? " is-selected" : ""}`} data-display={fileBlockDisplay(node.attrs.display)} data-html-file="true" data-title={title} contentEditable={false}>
       <button type="button" className="model-card html-card" onClick={() => openHtml(src, name)} aria-label={t(`Vorschau von „${name}“ öffnen`, `Open preview of “${name}”`)}>
-        <span className="model-card-icon [display:grid] shrink-0 place-items-center w-fixed-48 h-fixed-48 rounded-[theme(--spacing-fixed-10)] [background:var(--blue-light)] text-primary" aria-hidden>
+        <span className="model-card-icon display-grid shrink-0 place-items-center w-fixed-48 h-fixed-48 rounded-[theme(--spacing-fixed-10)] [background:var(--blue-light)] text-primary" aria-hidden>
           <FileHtml size={30} weight="duotone" />
         </span>
         <span className="model-card-text flex flex-col gap-fixed-2 min-w-[0]">

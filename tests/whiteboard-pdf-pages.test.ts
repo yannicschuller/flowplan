@@ -3,6 +3,7 @@
 // and the size a page is drawn at for the zoom (sharp, but within limits).
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import type { WhiteboardItem } from "../modules/whiteboards/whiteboard-model";
 import {
   currentPage,
   formatPageRanges,
@@ -56,7 +57,10 @@ test("the page buttons step within the element's pages", () => {
 
 test("pages and hidden annotations are stored properties of the board", () => {
   assert.deepEqual(boardExtras({ pages: [1, 3], hideInk: true }), { pages: [1, 3], hideInk: true });
-  assert.deepEqual(boardExtras({ pages: [0, "x"] as unknown as number[], hideInk: "yes" as unknown as boolean }), {});
+  const invalid: Partial<WhiteboardItem> = {};
+  Reflect.set(invalid, "pages", [0, "x"]);
+  Reflect.set(invalid, "hideInk", "yes");
+  assert.deepEqual(boardExtras(invalid), {});
 });
 
 test("a page is drawn for its size on the screen: zoom and pixel ratio, in steps, within limits", () => {

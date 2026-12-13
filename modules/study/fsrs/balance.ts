@@ -109,7 +109,7 @@ export function balanceMemory(
 // A replayed review whose logged due day lies in the window of the replayed
 // one: the logged day (it was balanced when the rating was made).
 export function keepLoggedDue(memory: Memory, loggedDue: number | null | undefined, zone: string, dayStart = DEFAULT_DAY_START): Memory {
-  if (memory.state !== 2 || !memory.dueDay || typeof loggedDue !== "number" || !Number.isFinite(loggedDue) || loggedDue <= 0) return memory;
+  if (memory.state !== 2 || !memory.dueDay || loggedDue == null || !Number.isFinite(loggedDue) || loggedDue <= 0) return memory;
   const logged = studyDay(loggedDue, zone, dayStart);
   if (logged === memory.dueDay) return memory;
   const reviewed = studyDay(memory.lastReview, zone, dayStart);

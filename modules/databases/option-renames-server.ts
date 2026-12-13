@@ -7,6 +7,7 @@
 // transaction, before the schema is stored.
 import { Transform } from "@tiptap/pm/transform";
 import type { Node as PMNode } from "@tiptap/pm/model";
+import { isCellText } from "@/modules/database-model/empty-value";
 import { all, nowText, one, run, sql } from "@/modules/platform/db";
 import { HttpError } from "@/modules/platform/http-error";
 import { databaseSnapshot } from "./database-snapshot";
@@ -27,14 +28,14 @@ import {
   type OptionRename,
   type RenameMaps,
 } from "./option-renames";
-import type { Field, Identity, Page, View } from "@/modules/shared/types";
+import type { Field, Identity, Page, Row, View } from "@/modules/shared/types";
 
 const choice = (f: Field | undefined) => !!f && (f.type === "select" || f.type === "multiselect") && !isTagField(f);
 
 // A rename must fit the change of the options: the old name was an option
 // and is gone, the new one is an option now (a new one, or an existing one
 // to merge into).
-function validRenames(input: unknown, before: Field[], after: Field[]): OptionRename[] {
+function validRenames(input: Parameters<typeof optionRenamesSchema.parse>[0], before: Field[], after: Field[]): OptionRename[] {
   const renames = optionRenamesSchema.parse(input ?? []);
   const seen = new Set<string>();
   for (const r of renames) {
@@ -64,7 +65,7 @@ export async function applyOptionRenames(
   before: Field[],
   after: Field[],
   views: View[],
-  input: unknown,
+  input: Parameters<typeof optionRenamesSchema.parse>[0],
 ): Promise<(() => void)[]> {
   const renames = validRenames(input, before, after);
   if (!renames.length) return [];
@@ -84,7 +85,7 @@ export async function applyOptionRenames(
   // "moving": no workflow check, automations or done handling.
   let kept = false;
   for (const row of await all<{ id: string; cells: string }>("SELECT id,cells FROM rows WHERE page_id=?", page.id)) {
-    const cells = JSON.parse(row.cells) as Record<string, unknown>;
+    const cells: Row["cells"] = JSON.parse(row.cells);
     if (!renameCells(cells, maps)) continue;
     if (!kept) {
       await databaseSnapshot(user, page);
@@ -99,21 +100,21 @@ export async function applyOptionRenames(
     );
   }
   for (const template of await all<{ id: string; cells: string }>("SELECT id,cells FROM row_templates WHERE page_id=?", page.id)) {
-    const cells = JSON.parse(template.cells) as Record<string, unknown>;
+    const cells: Row["cells"] = JSON.parse(template.cells);
     if (renameCells(cells, maps)) await run("UPDATE row_templates SET cells=? WHERE id=?", JSON.stringify(cells), template.id);
   }
   for (const draft of await all<{ user_id: string; cells: string }>("SELECT user_id,cells FROM form_drafts WHERE page_id=?", page.id)) {
-    const cells = JSON.parse(draft.cells) as Record<string, unknown>;
+    const cells: Row["cells"] = JSON.parse(draft.cells);
     if (renameCells(cells, maps))
       await run("UPDATE form_drafts SET cells=? WHERE page_id=? AND user_id=?", JSON.stringify(cells), page.id, draft.user_id);
   }
   for (const trashed of await all<{ id: string; payload: string }>("SELECT id,payload FROM row_trash WHERE page_id=?", page.id)) {
-    const payload = JSON.parse(trashed.payload) as { row?: { cells?: unknown } };
+    const payload: { row?: { cells?: string | Row["cells"] } } = JSON.parse(trashed.payload);
     if (!payload.row?.cells) continue;
-    const asText = typeof payload.row.cells === "string";
-    const cells = (asText ? JSON.parse(payload.row.cells as string) : payload.row.cells) as Record<string, unknown>;
+    const stored = payload.row.cells;
+    const cells: Row["cells"] = isCellText(stored) ? JSON.parse(stored) : stored;
     if (!renameCells(cells, maps)) continue;
-    payload.row.cells = asText ? JSON.stringify(cells) : cells;
+    payload.row.cells = isCellText(stored) ? JSON.stringify(cells) : cells;
     await run("UPDATE row_trash SET payload=? WHERE id=?", JSON.stringify(payload), trashed.id);
   }
   renameInViews(views, maps);
@@ -126,7 +127,7 @@ export async function applyOptionRenames(
   }
   const sync = await one<{ config: string }>("SELECT config FROM issue_sync_maps WHERE page_id=?", page.id);
   if (sync) {
-    const config = JSON.parse(sync.config) as { status?: { field: string; map: { value: string }[] } | null };
+    const config: { status?: { field: string; map: { value: string }[] } | null } = JSON.parse(sync.config);
     const map = config.status ? maps.get(config.status.field) : undefined;
     if (config.status && map && config.status.map.some((m) => map.has(m.value))) {
       // A merged option's mapping gives way to the target's own.
@@ -149,7 +150,7 @@ export async function applyOptionRenames(
 // see follow). Nothing else of the host changes. The block's version goes
 // up, so a linked view open elsewhere reloads before it saves its views.
 export function renameLinkedBlocks(doc: PMNode, source: string, maps: RenameMaps): PMNode | null {
-  const changes: { pos: number; attrs: Record<string, unknown> }[] = [];
+  const changes: { pos: number; attrs: PMNode["attrs"] }[] = [];
   doc.descendants((node, pos) => {
     if (node.type.name !== "linkedDatabase") return true;
     if (node.attrs.source !== source) return false;

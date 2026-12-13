@@ -3,12 +3,14 @@
 // chunked uploads with resume, limits (three hours, size, quota), rights,
 // rename/delete via the trash, copies, archives, exports, and serving the
 // audio with range requests.
+import { z } from "zod";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync, readFileSync, existsSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import type { Identity, Page } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-nb-audio-"));
 const { run, id, one } = await import("../modules/platform/db");
 const { createWorkspace } = await import("../modules/workspaces/seed");
@@ -30,10 +32,10 @@ const { enterContentLocale } = await import("../modules/platform/content-locale"
 // German texts expected: content outside of a request in German, not in the default language.
 enterContentLocale("de");
 
-async function account(name: string) {
+async function account(name: string): Promise<Identity> {
   const uid = id();
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${name}@example.test`);
-  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" } as Identity;
+  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" };
 }
 const owner = await account("au-owner"),
   editor = await account("au-editor"),
@@ -44,7 +46,7 @@ await run("INSERT INTO members VALUES(?,?,?)", wid, editor.id, "editor");
 await run("INSERT INTO members VALUES(?,?,?)", wid, viewer.id, "viewer");
 const team = (await bootstrap(owner, wid)).spaces[0].id;
 const create = async (title: string, kind = "notebook") =>
-  ((await command(owner, { action: "page.create", workspaceId: wid, spaceId: team, title, kind })) as { id: string }).id;
+  createdResult(await command(owner, { action: "page.create", workspaceId: wid, spaceId: team, title, kind })).id;
 
 // ---- A WebM file as MediaRecorder writes it ----
 const vint8 = (n: number) => {
@@ -298,8 +300,8 @@ test("limits on the server: size for the length, quota before and at the end, di
 });
 
 test("a notebook in a journal behind a PIN: recordings only once unlocked", async () => {
-  const journal = ((await command(owner, { action: "page.create", workspaceId: wid, spaceId: team, title: "Tagebuch", kind: "journal" })) as { id: string }).id;
-  const pid = ((await command(owner, { action: "page.create", workspaceId: wid, spaceId: team, title: "Heft im Journal", kind: "notebook", parentId: journal })) as { id: string }).id;
+  const journal = createdResult(await command(owner, { action: "page.create", workspaceId: wid, spaceId: team, title: "Tagebuch", kind: "journal" })).id;
+  const pid = createdResult(await command(owner, { action: "page.create", workspaceId: wid, spaceId: team, title: "Heft im Journal", kind: "notebook", parentId: journal })).id;
   assert.ok(await audio.listRecordings(owner, pid));
   await command(owner, { action: "journal.lock", pageId: journal, pin: "471108" });
   await command(owner, { action: "journal.relock", pageId: journal });
@@ -319,7 +321,8 @@ test("copies, archives and exports carry the recordings; ink keeps pointing at t
 
   // Duplicate: the copy has its own file, the same recording id.
   const page = (await one<Page>("SELECT * FROM pages WHERE id=?", pid))!;
-  const copy = ((await command(owner, { action: "page.duplicate", pageId: pid })) as { id?: string }).id ?? (await duplicatePageTree(owner, page)).id;
+  const duplicate = z.object({ id: z.string().nullish() }).parse(await command(owner, { action: "page.duplicate", pageId: pid }));
+  const copy = duplicate.id ?? (await duplicatePageTree(owner, page)).id;
   const copied = (await audio.listRecordings(owner, copy)).recordings;
   assert.equal(copied.length, 1);
   assert.equal(copied[0].id, rec);
@@ -353,7 +356,7 @@ test("a workspace archive brings notebooks back with their recordings", async ()
   const { exportArchive, importArchive } = await import("../modules/import-export/archive");
   const space = await createWorkspace(owner.id, "Archiv-Hefte");
   const spaceId = (await bootstrap(owner, space)).spaces[0].id;
-  const pid = ((await command(owner, { action: "page.create", workspaceId: space, spaceId, title: "Kurs", kind: "notebook" })) as { id: string }).id;
+  const pid = createdResult(await command(owner, { action: "page.create", workspaceId: space, spaceId, title: "Kurs", kind: "notebook" })).id;
   const rec = crypto.randomUUID();
   await audio.storeRecordingChunk(owner, pid, { recId: rec, offset: 0, type: "audio/webm" }, webm());
   await audio.finishRecording(owner, pid, { recId: rec, name: "Kurs 1", durationMs: 5000 });
@@ -368,9 +371,9 @@ test("a workspace archive brings notebooks back with their recordings", async ()
 test("marks on every kind of item; copies into another notebook and stickers drop them, deleting a sheet keeps the recording", async () => {
   // Shapes, turned text and pictures keep their mark when stored.
   const rec = { id: "r-9", t: 2500 };
-  const shape = cleanItem({ id: "sh", type: "pen", color: "#1f1f1f", width: 1.6, points: [0, 0, 0.5, 10, 10, 0.5], shape: { kind: "rect", box: [5, 5, 10, 10, 0] }, rec })!;
-  assert.equal(shape.type === "pen" && !!shape.shape, true);
-  assert.deepEqual(shape.rec, rec);
+  const recordedRect = cleanItem({ id: "sh", type: "pen", color: "#1f1f1f", width: 1.6, points: [0, 0, 0.5, 10, 10, 0.5], shape: { kind: "rect", box: [5, 5, 10, 10, 0] }, rec })!;
+  assert.equal(recordedRect.type === "pen" && !!recordedRect.shape, true);
+  assert.deepEqual(recordedRect.rec, rec);
   const turned = cleanItem({ id: "tx", type: "text", color: "#1f1f1f", size: 12, x: 1, y: 1, text: "Hi", rotation: 30, rec })!;
   assert.equal(turned.type === "text" && turned.rotation, 30);
   assert.deepEqual(turned.rec, rec);
@@ -381,9 +384,9 @@ test("marks on every kind of item; copies into another notebook and stickers dro
   const stamped = sync.stampNewItems(before, withPage(before, "s", [{ ...picture, rec: undefined }]), { id: "r-10", t: 900 });
   assert.deepEqual(stamped.pages.s[0].rec, { id: "r-10", t: 900 });
   // Helpers: dropping marks, the first mark for converted handwriting.
-  const plain = sync.withoutRec([shape, turned, picture]);
+  const plain = sync.withoutRec([recordedRect, turned, picture]);
   assert.ok(plain.every((i) => !("rec" in i)));
-  assert.deepEqual(sync.firstRec([cleanItem({ id: "x", type: "pen", color: "#1f1f1f", width: 1, points: [1, 1, 0.5] })!, shape]), { rec });
+  assert.deepEqual(sync.firstRec([cleanItem({ id: "x", type: "pen", color: "#1f1f1f", width: 1, points: [1, 1, 0.5] })!, recordedRect]), { rec });
   assert.deepEqual(sync.firstRec([]), {});
 
   // A notebook with a recording and marked ink on two sheets.
@@ -394,7 +397,7 @@ test("marks on every kind of item; copies into another notebook and stickers dro
   await command(owner, { action: "notebook.sheet.add", pageId: pid });
   const sheets = await notebookSheets(pid);
   assert.equal(sheets.length, 2);
-  for (const s of sheets) await store.writeSurface(pid, s.id, withPage(emptyInk(), s.id, [{ ...shape, id: `m-${s.id.slice(0, 4)}`, rec: { id: recId, t: 3000 } }]), "", owner.id);
+  for (const s of sheets) await store.writeSurface(pid, s.id, withPage(emptyInk(), s.id, [{ ...recordedRect, id: `m-${s.id.slice(0, 4)}`, rec: { id: recId, t: 3000 } }]), "", owner.id);
   // Copied into another notebook: the ink comes, its marks do not.
   const other = await create("Anderes");
   await command(owner, { action: "notebook.sheets.transfer", pageId: pid, targetPageId: other, sheetIds: [sheets[1].id], mode: "copy", after: null });
@@ -410,5 +413,5 @@ test("marks on every kind of item; copies into another notebook and stickers dro
   assert.equal((await audio.listRecordings(owner, pid)).recordings.length, 1);
   // A selection saved as a sticker carries no marks.
   const { stickerInk } = await import("../modules/notebooks/notebook-library");
-  assert.ok(stickerInk([shape, turned]).items.every((i) => !i.rec));
+  assert.ok(stickerInk([recordedRect, turned]).items.every((i) => !i.rec));
 });

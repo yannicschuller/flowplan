@@ -3,7 +3,7 @@
 // (issue #79): their colours, order and whether the person may create new
 // ones (modules/databases/ui/cell-input.tsx, modules/screens/ui/database-view.tsx).
 import { createContext, useContext } from "react";
-import type { PageTag, PageTagColor } from "@/modules/document-model/page-properties";
+import type { PageTag } from "@/modules/document-model/page-properties";
 import { foldName } from "@/modules/shared/fold-name";
 
 export type TagOptions = { tags: PageTag[]; createTags: boolean };
@@ -14,5 +14,5 @@ export const useTagOptions = () => useContext(TagOptionsContext);
 // created a moment ago) stay gray until the tags are loaded again.
 export function tagByName(tags: PageTag[], name: string): PageTag {
   const folded = foldName(name);
-  return tags.find((t) => foldName(t.name) === folded) ?? { id: `name:${name}`, name, color: "gray" as PageTagColor, position: 0 };
+  return tags.find((t) => foldName(t.name) === folded) ?? { id: `name:${name}`, name, color: "gray", position: 0 };
 }

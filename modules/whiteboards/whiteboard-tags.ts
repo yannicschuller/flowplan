@@ -1,6 +1,7 @@
 // Tags on stickies: short words shown as coloured chips. The colour comes
 // from the word, so the same tag looks the same on every note and for
 // everyone. The board can highlight only the notes with one tag.
+import { isCellText } from "@/modules/database-model/empty-value";
 import type { WhiteboardItem } from "./whiteboard-model";
 
 export const MAX_TAGS = 12;
@@ -18,7 +19,7 @@ export const tagPalette: [string, string][] = [
 ];
 export function normalizeTag(raw: string) {
   return String(raw ?? "")
-    .replace(/[\u0000-\u001f\u007f#,]/g, " ")
+    .replace(/[^\u0020-\u007e\u0080-\uffff]|[#,]/g, " ")
     .replace(/\s+/g, " ")
     .trim()
     .slice(0, MAX_TAG_LENGTH);
@@ -30,7 +31,7 @@ export function itemTags(item: Pick<WhiteboardItem, "tags">): string[] {
   const seen = new Set<string>();
   const out: string[] = [];
   for (const raw of item.tags) {
-    if (typeof raw !== "string") continue;
+    if (!isCellText(raw)) continue;
     const tag = normalizeTag(raw);
     if (!tag || seen.has(key(tag))) continue;
     seen.add(key(tag));

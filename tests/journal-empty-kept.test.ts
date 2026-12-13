@@ -10,6 +10,7 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Identity, Page } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-journal-empty-kept-"));
 const { id, run, one } = await import("../modules/platform/db");
@@ -21,12 +22,12 @@ const { rollJournal, openJournalDay, ensureJournalDay } = await import("../modul
 async function account(name: string): Promise<Identity> {
   const uid = id();
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${name}@test.invalid`);
-  return { id: uid, name, email: `${name}@test.invalid`, groups: [], isAdmin: false, disabled: 0, created_at: "" } as Identity;
+  return { id: uid, name, email: `${name}@test.invalid`, groups: [], isAdmin: false, disabled: 0, created_at: "" };
 }
 const lena = await account("Lena");
 const wid = await createWorkspace(lena.id, "Tagebuch");
 const space = (await bootstrap(lena, wid)).spaces[0].id;
-const act = async (body: Record<string, unknown>): Promise<any> => await command(lena, { workspaceId: wid, ...body });
+const act = async <Input extends { action: string }>(body: Input): Promise<any> => await command(lena, { workspaceId: wid, ...body });
 const BERLIN = "Europe/Berlin";
 
 const pageOf = async (pid: string) => (await one<Page>("SELECT * FROM pages WHERE id=?", pid))!;
@@ -43,7 +44,7 @@ const list = (...items: string[]) => `<ul data-type="taskList">${items.join("")}
 const roll = async (jid: string, date: string) => await rollJournal(lena, await pageOf(jid), date, date, false, { zone: BERLIN });
 let n = 0;
 async function journal(template = "") {
-  const jid = (await act({ action: "page.create", spaceId: space, title: `Journal ${++n}`, kind: "journal" })).id as string;
+  const jid = createdResult(await act({ action: "page.create", spaceId: space, title: `Journal ${++n}`, kind: "journal" })).id;
   if (template) await act({ action: "journal.settings", pageId: jid, template });
   return jid;
 }

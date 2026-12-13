@@ -6,11 +6,14 @@
 // encrypted spaces, locked pages and missing write rights refuse before
 // anything reaches the model; AI off, the budget and the workflow's rate
 // key; the outputs feed the next step; the editor's check of the settings.
+import { z } from "zod";
+import type { WorkflowNode } from "../modules/workflows/node-schema";
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { createdResult } from "./helpers/created-result";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-wf-ai-title-"));
 process.env.FLOWPLAN_AI_REQUESTS_PER_HOUR = "100000";
@@ -43,14 +46,14 @@ const answer = (title: string) => () => JSON.stringify({ titles: [title] });
 const lastChat = () => mock.chats.at(-1)!;
 const pageTitle = async (id: string) => (await one<{ title: string }>("SELECT title FROM pages WHERE id=?", id))!.title;
 async function newPage(title: string, html: string, spaceId = space) {
-  const id = (await act({ action: "page.create", workspaceId: wid, spaceId, title: title || "x" })).id as string;
+  const id = createdResult(await act({ action: "page.create", workspaceId: wid, spaceId, title: title || "x" })).id;
   await run("UPDATE documents SET html=? WHERE page_id=?", html, id);
   if (!title) await run("UPDATE pages SET title='' WHERE id=?", id);
   return id;
 }
 const BILL = "<p>Rechnung der Stadtwerke für März 2026, Betrag 84,20 Euro, fällig am 15. April. Bitte überweisen Sie den Betrag auf das angegebene Konto.</p>";
 // A manual workflow naming the page given as input "page".
-function pageFlow(config: Record<string, unknown> = {}) {
+function pageFlow(config: WorkflowNode["config"] = {}) {
   const t = node("trigger.manual", { inputs: [{ name: "page", type: "text", required: false }] }, "Start");
   const ai = node("ai.title", { target: "page", page: `{{${t.id}.inputs.page}}`, ...config }, "Titel erzeugen");
   return { t, ai, graph: chain(t, ai) };
@@ -62,7 +65,7 @@ test("a form answer gets a title from its properties; the outputs feed the next 
   const ai = node("ai.title", { target: "record" }, "Titel erzeugen");
   const set = node("logic.set", { values: [{ name: "msg", value: `{{${ai.id}.title}} | {{${ai.id}.changed}} | {{${ai.id}.before}}`, type: "text" }] }, "Weiter");
   const { pageId } = await workflow("Formular benennen", chain(t, ai, set));
-  const row = (await act({ action: "form.submit", pageId: dbId, cells: { body: "Nach dem Update kann ich mich nicht mehr anmelden, das Passwort wird abgelehnt.", category: "Bug" } }, editor)) as { id: string };
+  const row = createdResult(await act({ action: "form.submit", pageId: dbId, cells: { body: "Nach dem Update kann ich mich nicht mehr anmelden, das Passwort wird abgelehnt.", category: "Bug" } }, editor));
   await drainWorkflows();
   const r = await lastRun(pageId);
   assert.equal(r.status, "succeeded", r.error || "");
@@ -76,7 +79,7 @@ test("a form answer gets a title from its properties; the outputs feed the next 
   assert.match(chat.system, /Propose one title\. It is concise \(at most 8 words and 80 characters\)/);
   assert.match(chat.system, /Write the title in German\./);
   assert.match(chat.prompt, /Content:\n<<<(DATA-[0-9a-f]+)\nKategorie: Bug\nBody: Nach dem Update[^\n]*\n\1>>>$/);
-  assert.ok(!("tools" in (chat as object)));
+  assert.ok(!("tools" in chat));
   // Tokens of the run and of the workflow's day.
   assert.ok((await one<{ ai_tokens: number }>("SELECT ai_tokens FROM workflow_runs WHERE id=?", r.id))!.ai_tokens > 0);
   assert.ok(Number((await one<{ tokens: number }>("SELECT tokens FROM workflow_ai_usage WHERE page_id=?", pageId))?.tokens) > 0);
@@ -127,12 +130,12 @@ test("pages: empty, default and file-name titles are replaced, a real title is k
 
 test("records: the database's default name and record placeholders are default titles, a real title stays", async () => {
   mock.answer = answer("Drucker im 2. OG druckt nicht");
-  const inbox = await makeDatabase("Eingang", [{ ...fields[0], defaultValue: { kind: "value", value: "Neue Anfrage" } } as (typeof fields)[number], ...fields.slice(1)]);
+  const inbox = await makeDatabase("Eingang", [{ ...fields[0], defaultValue: { kind: "value", value: "Neue Anfrage" } }, ...fields.slice(1)]);
   const t = node("trigger.record.created", { database: inbox }, "Neuer Eintrag");
   const ai = node("ai.title", { target: "record", source: "properties", fields: ["body"] }, "Titel erzeugen");
   const { pageId } = await workflow("Eingang benennen", chain(t, ai));
   const create = async (title?: string) =>
-    ((await act({ action: "row.create", pageId: inbox, cells: { ...(title !== undefined ? { title } : {}), body: "Der Drucker im zweiten Stock druckt seit gestern nichts mehr.", category: "Frage" } }, editor)) as { id: string }).id;
+    createdResult(await act({ action: "row.create", pageId: inbox, cells: { ...(title !== undefined && { title }), body: "Der Drucker im zweiten Stock druckt seit gestern nichts mehr.", category: "Frage" } }, editor)).id;
   for (const before of [undefined, "Neue Anfrage 3", "Eintrag", "New record (2)"]) {
     const id = await create(before);
     await drainWorkflows();
@@ -158,11 +161,11 @@ test("the pattern, the maximum length, the cleaning and a fixed language", async
   const t = node("trigger.form.submitted", { database: dbId }, "Formularantwort");
   const ai = node("ai.title", { target: "record", pattern: "[{Kategorie}] …", maxLength: 40, language: "fixed", languageCode: "fr" }, "Titel erzeugen");
   const { pageId } = await workflow("Mit Muster", chain(t, ai));
-  const row = (await act({ action: "form.submit", pageId: dbId, cells: { body: "Seit dem Update geht die Anmeldung nicht mehr.", category: "Bug" } }, editor)) as { id: string };
+  const row = createdResult(await act({ action: "form.submit", pageId: dbId, cells: { body: "Seit dem Update geht die Anmeldung nicht mehr.", category: "Bug" } }, editor));
   await drainWorkflows();
   const r = await lastRun(pageId);
   assert.equal(r.status, "succeeded", r.error || "");
-  const title = (await cells(row.id)).title as string;
+  const title = z.string().parse((await cells(row.id)).title);
   assert.equal(title, "[Bug] Anmeldung nach Update nicht mehr");
   assert.ok(title.length <= 40);
   // The room the pattern leaves (40 − "[Bug] ") and the language went to the model.
@@ -172,7 +175,7 @@ test("the pattern, the maximum length, the cleaning and a fixed language", async
   mock.answer = answer("Anmeldung schlägt fehl");
   const ai2 = node("ai.title", { target: "record", pattern: `… ({{${t.id}.record.fields.category}})`, overwrite: "always" }, "Titel erzeugen");
   await redraft(pageId, chain(t, ai2));
-  const row2 = (await act({ action: "form.submit", pageId: dbId, cells: { body: "Anmeldung klappt nicht.", category: "Frage" } }, editor)) as { id: string };
+  const row2 = createdResult(await act({ action: "form.submit", pageId: dbId, cells: { body: "Anmeldung klappt nicht.", category: "Frage" } }, editor));
   await drainWorkflows();
   assert.equal((await lastRun(pageId)).status, "succeeded");
   assert.equal((await cells(row2.id)).title, "Anmeldung schlägt fehl (Frage)");
@@ -200,7 +203,7 @@ test("refused before anything reaches the model: a page closed to the AI, an enc
   assert.match(r.error || "", /für die KI gesperrt/);
   assert.equal(await pageTitle(secret), "Geheim");
   // An encrypted space (E2EE).
-  const vault = (await act({ action: "space.create", workspaceId: wid, name: "Tresor", private: true })).id as string;
+  const vault = createdResult(await act({ action: "space.create", workspaceId: wid, name: "Tresor", private: true })).id;
   const sealed = await newPage("Versiegelt", BILL, vault);
   await run("UPDATE spaces SET encrypted=1 WHERE id=?", vault);
   await manual(pageId, { page: sealed });
@@ -297,8 +300,8 @@ test("the editor's check of the settings: pattern, page, language; unknown prope
   const filled = fillTitlePattern(parts, { field: () => "Bug", placeholder: () => "7" });
   assert.equal(filled.put("Login"), "[Bug] Login (7)");
   // The structural check (in the editor) names the problems per node.
-  const graph = (config: Record<string, unknown>) => parseGraph({ nodes: [{ id: "n_trig0001", type: "trigger.manual", label: "Start", config: { inputs: [] } }, { id: "n_title001", type: "ai.title", label: "Titel", config }], edges: [{ id: "e_1", from: { node: "n_trig0001", port: "out" }, to: { node: "n_title001", port: "in" } }] });
-  const codes = (config: Record<string, unknown>) => checkGraph(graph(config)).filter((i) => i.nodeId === "n_title001").map((i) => i.code);
+  const graph = (config: WorkflowNode["config"]) => parseGraph({ nodes: [{ id: "n_trig0001", type: "trigger.manual", label: "Start", config: { inputs: [] } }, { id: "n_title001", type: "ai.title", label: "Titel", config }], edges: [{ id: "e_1", from: { node: "n_trig0001", port: "out" }, to: { node: "n_title001", port: "in" } }] });
+  const codes = (config: WorkflowNode["config"]) => checkGraph(graph(config)).filter((i) => i.nodeId === "n_title001").map((i) => i.code);
   assert.deepEqual(codes({ target: "record", pattern: "[{Kategorie}] …" }), []);
   assert.deepEqual(codes({ target: "record", pattern: "[{Kategorie}]" }), ["title_pattern_slot"]);
   assert.deepEqual(codes({ target: "page", page: "{{n_trig0001.inputs.p}}", pattern: "{Kategorie} …" }), ["title_pattern_page"]);
@@ -332,7 +335,8 @@ test("the editor's check of the settings: pattern, page, language; unknown prope
   const spec = catalogJson().find((n) => n.type === "ai.title")!;
   assert.equal(spec.category, "ai");
   assert.deepEqual(spec.name, ["KI: Titel erzeugen", "AI: Generate title"]);
-  const props = (spec.config as { properties: Record<string, { enum?: string[]; default?: unknown }> }).properties;
+  const props = spec.config.properties;
+  assert.ok(props && props.overwrite instanceof Object && props.maxLength instanceof Object);
   assert.deepEqual(props.overwrite.enum, ["default", "always"]);
   assert.equal(props.maxLength.default, TITLE_LIMITS.title);
   assert.deepEqual(spec.outputs.map((o) => o.key), ["title", "changed", "before"]);

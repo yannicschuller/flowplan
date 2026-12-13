@@ -42,7 +42,7 @@ test("survey builder, public survey and results", async ({ page, browser }, info
   const url = await link.inputValue();
 
   // Someone without an account answers.
-  const visitor = await browser.newContext({ locale: "de-DE", ...(info.project.name === "mobile" ? { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true } : {}) });
+  const visitor = await browser.newContext({ locale: "de-DE", ...(info.project.name === "mobile" && { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }) });
   const guest = await visitor.newPage();
   guest.on("pageerror", (e) => errors.push(e.message));
   await guest.goto(url);

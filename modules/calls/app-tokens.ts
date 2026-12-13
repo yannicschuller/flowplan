@@ -27,6 +27,7 @@
 // leave, the end of the call, being replaced or removed, and lost rights –
 // every request checks the rights again (modules/calls/store.ts participant).
 // Only hashes are stored (schema 177, call_app_tokens / call_answer_tickets).
+import { z } from "zod";
 import { createHash, randomBytes } from "node:crypto";
 import { sessionUnlockKey } from "@/modules/auth/auth";
 import { HttpError } from "@/modules/platform/http-error";
@@ -39,7 +40,7 @@ import { sessionsTable } from "@/modules/platform/db-schema/sessions";
 import { usersTable } from "@/modules/platform/db-schema/users";
 import { callAnswerTicketsTable } from "./db-schema/call-answer-tickets";
 import { callAppTokensTable } from "./db-schema/call-app-tokens";
-import type { Identity, User } from "@/modules/shared/types";
+import type { Identity } from "@/modules/shared/types";
 import { contextAccess, type CallContext } from "./rights";
 
 export const CALL_TOKEN_TTL_MS = 10 * 60_000;
@@ -50,7 +51,7 @@ export const ANSWER_TICKET_TTL_MS = 2 * 60_000;
 export const MAX_CALL_TOKENS = 10;
 
 const TOKEN = /^Bearer\s+(fpc_[A-Za-z0-9_-]{40})$/;
-const TICKET = /^fpa_[A-Za-z0-9_-]{40}$/;
+const ticketSchema = z.string().regex(/^fpa_[A-Za-z0-9_-]{40}$/);
 const DEVICE = /^(?:Bearer\s+)?(fpd_[A-Za-z0-9_-]{20,80})$/;
 const digest = (value: string) => createHash("sha256").update(value).digest("hex");
 const secret = (prefix: string) => `${prefix}${randomBytes(30).toString("base64url")}`;
@@ -129,8 +130,8 @@ export async function createAnswerTicket(userId: string, deviceId: string, callI
 export type AppDevice = { user: Identity; deviceId: string; sessionToken: string };
 
 // Takes a ticket (once): the call it is for, or a 410.
-async function takeTicket(device: AppDevice, ticket: unknown, now: number) {
-  if (typeof ticket !== "string" || !TICKET.test(ticket)) throw new HttpError(400, "Ungültige Eingabe.");
+async function takeTicket(device: AppDevice, ticket: string, now: number) {
+  if (!ticketSchema.safeParse(ticket).success) throw new HttpError(400, "Ungültige Eingabe.");
   const [row] = await orm
     .select({
       user_id: callAnswerTicketsTable.user_id,
@@ -151,12 +152,12 @@ async function takeTicket(device: AppDevice, ticket: unknown, now: number) {
     .where(eq(callsTable.id, row.call_id))
     .limit(1);
   if (!call) throw new HttpError(410, CALL_TOKEN_TEXTS.ticket);
-  return { callId: call.id, context: { kind: call.context_kind, id: call.context_id } as CallContext };
+  return { callId: call.id, context: { kind: call.context_kind, id: call.context_id } };
 }
 
 // POST /api/calls/answer: the ring's ticket for a call token of this
 // installation (answering from the lock screen, without the web view).
-export async function redeemAnswerTicket(device: AppDevice, ticket: unknown, now = Date.now()) {
+export async function redeemAnswerTicket(device: AppDevice, ticket: string, now = Date.now()) {
   const { callId, context } = await takeTicket(device, ticket, now);
   const user = await sessionIdentity(device.user.id, device.sessionToken, now);
   if (!user) throw new HttpError(401, "Bitte melde dich an.");
@@ -166,7 +167,7 @@ export async function redeemAnswerTicket(device: AppDevice, ticket: unknown, now
 }
 
 // POST /api/calls/decline: the ticket used up for a "no" (modules/calls/ring-end.ts).
-export async function declineTicket(device: AppDevice, ticket: unknown, now = Date.now()) {
+export async function declineTicket(device: AppDevice, ticket: string, now = Date.now()) {
   return await takeTicket(device, ticket, now);
 }
 
@@ -174,7 +175,7 @@ export async function declineTicket(device: AppDevice, ticket: unknown, now = Da
 // would have them (protected pages: the session's unlocks); never
 // administration.
 export async function sessionIdentity(userId: string, sessionToken: string, now: number): Promise<Identity | null> {
-  const [row] = (await orm
+  const [row] = await orm
     .select({
       id: usersTable.id,
       name: usersTable.name,
@@ -188,18 +189,18 @@ export async function sessionIdentity(userId: string, sessionToken: string, now:
     .from(sessionsTable)
     .innerJoin(usersTable, eq(usersTable.id, sessionsTable.user_id))
     .where(and(eq(sessionsTable.token, sessionToken), eq(sessionsTable.user_id, userId), gt(sessionsTable.expires, now), eq(usersTable.disabled, 0)))
-    .limit(1)) as (Pick<User, "id" | "name" | "email" | "disabled" | "created_at" | "avatar" | "demo_until"> & { groups_json: string })[];
+    .limit(1);
   if (!row) return null;
   let groups: string[] = [];
   try {
-    groups = JSON.parse(row.groups_json) as string[];
+    groups = z.array(z.string()).parse(JSON.parse(row.groups_json));
   } catch {}
   return {
     id: row.id,
     name: row.name,
     email: row.email,
-    disabled: row.disabled,
-    created_at: row.created_at,
+    disabled: row.disabled ?? 0,
+    created_at: row.created_at ?? "",
     avatar: row.avatar,
     demo_until: row.demo_until ?? null,
     demo: !!row.demo_until,

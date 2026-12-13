@@ -8,7 +8,8 @@
 // deleting. It replaces the "Add caption" button under the image
 // (#241) and the image buttons of the formatting toolbar, so they stay
 // reachable with the toolbar hidden (#235). The resize handles stay.
-import { useEffect, useReducer, useRef, useState } from "react";
+import { useReducer, useRef, useState } from "react";
+import { useSubscription } from "@/modules/ui/ui/effects";
 import dynamic from "@/modules/ui/ui/lazy-view";
 import type { Editor } from "@tiptap/react";
 import { NodeSelection } from "@tiptap/pm/state";
@@ -76,12 +77,12 @@ export function setImageView(editor: Editor, pos: number, view: ImageView) {
   const node = editor.state.doc.nodeAt(pos);
   if (node?.type.name !== "image") return;
   const shown = imageElement(editor, pos);
-  const img = shown?.matches("img") ? (shown as HTMLImageElement) : shown?.querySelector("img");
+  const img = shown?.matches("img") ? shown : shown?.querySelector("img");
   const box = shown?.getBoundingClientRect();
   const before = viewOf(node.attrs);
   let width = Number(node.attrs.width) || Math.round(box?.width || 0) || null;
   const quarter = (before.rotate % 180 !== 0) !== (view.rotate % 180 !== 0);
-  if (quarter && box?.height) width = Math.round(Math.min(box.height, (editor.view.dom as HTMLElement).clientWidth || box.height));
+  if (quarter && box?.height) width = Math.round(Math.min(box.height, editor.view.dom.clientWidth || box.height));
   const natural = img && img.naturalWidth > 0 ? { width: img.naturalWidth, height: img.naturalHeight } : null;
   let height: number | null = null;
   if (width && natural) height = Math.round(width / viewAspect(natural.width, natural.height, view));
@@ -140,7 +141,7 @@ export function ImageTools({
   const annotating = useRef(false);
   const [, redraw] = useReducer((n: number) => n + 1, 0);
 
-  useEffect(() => {
+  useSubscription(() => {
     // At most once a frame (#546), with the element last moved over.
     let moveFrame = 0;
     let moved: Element | null = null;
@@ -289,7 +290,7 @@ export function ImageTools({
   // Below this width crop and rotate sit in "…" (#804), so the bar fits
   // on the picture as before.
   const narrow = !!box && box.width < MARKUP_LABEL_MIN + 120;
-  const shownImg = element ? (element.matches("img") ? (element as HTMLImageElement) : element.querySelector("img")) : null;
+  const shownImg = element ? (element.matches("img") ? element : element.querySelector("img")) : null;
   const expandable = shownImg && expandableImage(shownImg);
   // With both Comment and Expand, reserve one more touch button and its
   // gap (36 + 2 px in .image-tools) before spelling out “Markieren”.

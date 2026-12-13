@@ -12,12 +12,12 @@ class TooMuch extends Error {}
 
 // The FileSystemEntry API's parts used here (webkitGetAsEntry()), so the
 // tests can hand over a tree of their own.
-export type FileEntryLike = { isFile: true; isDirectory: false; name: string; file(done: (file: File) => void, failed?: (error: unknown) => void): void };
+export type FileEntryLike = { isFile: true; isDirectory: false; name: string; file(done: (file: File) => void, failed?: ErrorCallback): void };
 export type DirectoryEntryLike = {
   isFile: false;
   isDirectory: true;
   name: string;
-  createReader(): { readEntries(done: (entries: EntryLike[]) => void, failed?: (error: unknown) => void): void };
+  createReader(): { readEntries(done: (entries: EntryLike[]) => void, failed?: ErrorCallback): void };
 };
 export type EntryLike = FileEntryLike | DirectoryEntryLike;
 
@@ -77,5 +77,9 @@ export async function zipPackage(folder: DirectoryEntryLike, limits = PACKAGE_LI
       );
     throw new UnreadableFile(folder.name);
   }
-  return new File(storedZipParts(files, { paths: true }) as BlobPart[], `${folder.name}.zip`, { type: "application/zip" });
+  const parts = storedZipParts(files, { paths: true });
+  const buffers = parts.map((part) =>
+    part.buffer instanceof ArrayBuffer && part.byteLength === part.buffer.byteLength ? part.buffer : part.slice(),
+  );
+  return new File(buffers, `${folder.name}.zip`, { type: "application/zip" });
 }

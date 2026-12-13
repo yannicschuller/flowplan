@@ -5,6 +5,7 @@
 // page. The tabs Emoji · Symbole · Bild and "Symbol entfernen" (#787) are
 // the record icon dialog's as well (modules/ui/ui/icon-choice.tsx, #788);
 // without an icon the page shows its kind's icon again.
+import { documentFailed, useDocumentScope } from "./document-action";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { Select } from "@/modules/ui/ui/select";
 import { Modal } from "@/modules/ui/ui/ui";
@@ -32,9 +33,14 @@ export function PageIconPicker({
   act: (body: Record<string, unknown>) => Promise<unknown>;
 }) {
   const t = useT();
+  const current = useDocumentScope(open && page ? page.id : "");
   const choose = async (icon: string) => {
     if (!page) return;
-    if (await act({ action: "page.update", pageId: page.id, patch: { icon } })) onClose();
+    try {
+      if (await act({ action: "page.update", pageId: page.id, patch: { icon } }) && current()) onClose();
+    } catch (error) {
+      if (current()) documentFailed(error);
+    }
   };
   return (
     <Modal open={open} sheet onClose={onClose} title={t("Seiten-Icon", "Page icon")}>
@@ -44,14 +50,14 @@ export function PageIconPicker({
           label={t("Art des Seitensymbols", "Kind of page icon")}
           onSelect={choose}
           image={{ pageId: page.id, images }}
-          onRemove={hasOwnIcon(page.icon) ? () => void choose("") : undefined}
+          onRemove={hasOwnIcon(page.icon) ? () => choose("") : undefined}
         >
           <label className="icon-size flex flex-row items-center gap-fixed-8 m-[theme(--spacing-fixed-8)_0]">
             {t("Größe", "Size")}
             <Select
               aria-label={t("Symbolgröße", "Icon size")}
               value={page.icon_size || ""}
-              onChange={(e) => void act({ action: "page.update", pageId: page.id, patch: { icon_size: e.target.value } })}
+              onChange={(e) => act({ action: "page.update", pageId: page.id, patch: { icon_size: e.target.value } }).catch(documentFailed)}
             >
               <option value="">{t("Standard", "Default")}</option>
               <option value="small">{t("Klein", "Small")}</option>

@@ -52,7 +52,7 @@ export const TextColor = Mark.create({
     {
       tag: "span[style]",
       getAttrs: (element) => {
-        const color = styleColor(element as HTMLElement);
+        const color = styleColor(element);
         return color ? { color } : false;
       },
     },

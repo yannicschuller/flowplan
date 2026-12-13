@@ -5,7 +5,9 @@
 // (#791), fit and home, wireframe, the size of the bounding box, its
 // dimension lines (#791) and measuring distances on the surface. STEP and
 // IGES load the CAD reader (WebAssembly) only now.
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
+import { useLayoutSync } from "@/modules/ui/ui/effects";
+import { useCallback, useRef, useState } from "react";
 import {
   ArrowsIn,
   BoundingBox,
@@ -47,16 +49,19 @@ const CUBE_FACES: [FaceView, CubeKey, CubeKey, CubeKey][] = [
 ];
 // Each face turned to its side of the cube, half an edge out from the middle;
 // `is-<face>` stays as a hook for the tests.
-const FACE_CLASSES: Record<FaceView, string> = {
+const FACE_CLASSES = {
   front: "is-front [transform:translateZ(calc(var(--viewcube-size)/2))]",
   back: "is-back [transform:rotateY(180deg)_translateZ(calc(var(--viewcube-size)/2))]",
   right: "is-right [transform:rotateY(90deg)_translateZ(calc(var(--viewcube-size)/2))]",
   left: "is-left [transform:rotateY(-90deg)_translateZ(calc(var(--viewcube-size)/2))]",
   top: "is-top [transform:rotateX(90deg)_translateZ(calc(var(--viewcube-size)/2))]",
   bottom: "is-bottom [transform:rotateX(-90deg)_translateZ(calc(var(--viewcube-size)/2))]",
-};
+} satisfies Record<FaceView, string>;
 const cells = (normal: CubeKey, right: CubeKey, up: CubeKey) =>
-  [1, 0, -1].flatMap((row) => [-1, 0, 1].map((column) => normal.map((n, i) => n + column * right[i] + row * up[i]) as CubeKey));
+  [1, 0, -1].flatMap((row) => [-1, 0, 1].map((column): CubeKey => {
+    const coordinate = (i: number) => normal[i] + column * right[i] + row * up[i];
+    return [coordinate(0), coordinate(1), coordinate(2)];
+  }));
 // The View menu's entries and their keys (1–6; 0 is the home view, iso).
 const MENU_VIEWS: [StandardView, string][] = [
   ["front", "1"],
@@ -86,15 +91,13 @@ export default function ModelViewerDialog({ src, title, format, onClose }: { src
   const menu = useMenuKeys<HTMLDivElement>({ open: viewMenu, close: () => setViewMenu(false), trigger: viewButton });
   const cube = useRef<HTMLDivElement>(null);
   const labels = useRef<HTMLDivElement>(null);
-  const unitRef = useRef<LengthUnit>("mm");
   const cad = isCadFormat(format);
   const name = title || MODEL_FORMAT_LABELS[format];
 
   // After each picture: the view cube turns with the camera, the labels of
   // the dimension lines go to their lines. Custom properties set from
   // script – the CSP allows no style attributes.
-  const placeOverlay = () => {
-    const scene = sceneRef.current;
+  const placeOverlay = useCallback((scene: ModelScene | null) => {
     if (!scene) return;
     cube.current?.style.setProperty("--viewcube-transform", scene.cubeTransform());
     const box = labels.current;
@@ -111,62 +114,58 @@ export default function ModelViewerDialog({ src, title, format, onClose }: { src
       element.style.setProperty("--dimension-y", `${y}px`);
       element.classList.toggle("is-hidden", label.hidden);
     }
-  };
-  const placeRef = useRef(placeOverlay);
-  useEffect(() => {
-    placeRef.current = placeOverlay;
-  });
-  useLayoutEffect(() => placeRef.current(), [info, dimensions]);
+  }, []);
+  useLayoutSync(() => {
+    if (info || dimensions) placeOverlay(sceneRef.current);
+  }, [placeOverlay, info, dimensions]);
 
-  useEffect(() => {
-    const controller = new AbortController();
-    let scene: ModelScene | null = null;
-    let observer: ResizeObserver | null = null;
-    loadModel(src, format, controller.signal)
-      .then((model) => {
-        if (controller.signal.aborted || !canvas.current || !stage.current) return;
-        unitRef.current = model.unit;
-        try {
-          scene = new ModelScene(canvas.current, model.root, model.up, {
-            onMeasurements: setMeasurements,
-            onPending: setPending,
-            onView: setView,
-            label: (distance) => formatLength(distance, unitRef.current, LOCALE_TAG),
-            onFrame: () => placeRef.current(),
-          });
-        } catch {
-          // No WebGL (switched off, or an old device).
-          setProblem({ kind: "parse" });
-          setInfo(null);
-          return;
-        }
-        sceneRef.current = scene;
-        const box = stage.current;
-        const measure = () => scene?.resize(box.clientWidth, box.clientHeight);
-        measure();
-        observer = new ResizeObserver(measure);
-        observer.observe(box);
-        scene.home(false);
-        setInfo({ size: scene.size, unit: model.unit, assumedUnit: model.assumedUnit, triangles: model.triangles });
-      })
-      .catch((error) => {
-        if (controller.signal.aborted) return;
-        setProblem(error instanceof ModelLoadError ? error.problem : { kind: "parse" });
+  const load = useCallback(async (signal: AbortSignal) => {
+    const model = await loadModel(src, format, signal);
+    if (signal.aborted || !canvas.current || !stage.current) return;
+    let scene: ModelScene;
+    try {
+      scene = new ModelScene(canvas.current, model.root, model.up, {
+        onMeasurements: setMeasurements,
+        onPending: setPending,
+        onView: setView,
+        label: (distance) => formatLength(distance, model.unit, LOCALE_TAG),
+        onFrame: () => placeOverlay(sceneRef.current),
       });
-    return () => {
-      controller.abort();
+    } catch {
+      // No WebGL (switched off, or an old device).
+      setProblem({ kind: "parse" });
+      setInfo(null);
+      return;
+    }
+    let observer: ResizeObserver | undefined;
+    signal.addEventListener("abort", () => {
       observer?.disconnect();
-      scene?.dispose();
+      scene.dispose();
       sceneRef.current = null;
+    }, { once: true });
+    sceneRef.current = scene;
+    const box = stage.current;
+    const measure = () => {
+      if (!signal.aborted) scene.resize(box.clientWidth, box.clientHeight);
     };
-  }, [src, format]);
+    measure();
+    observer = new ResizeObserver(measure);
+    observer.observe(box);
+    scene.home(false);
+    setInfo({ size: scene.size, unit: model.unit, assumedUnit: model.assumedUnit, triangles: model.triangles });
+  }, [src, format, placeOverlay]);
+  useAbortableTask(load, {
+    onError(error) {
+      setProblem(error instanceof ModelLoadError ? error.problem : { kind: "parse" });
+    },
+  });
 
   // Keys, focus in and back to the opener, the page held (#727).
   const dialog = useViewerDialog((event) => {
     if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return;
     if (event.key === "Escape") return onClose();
     const scene = sceneRef.current;
-    if (!scene || (event.target as HTMLElement | null)?.closest?.("input, textarea, [contenteditable=true]")) return;
+    if (!scene || (event.target instanceof Element && event.target.closest("input, textarea, [contenteditable=true]"))) return;
     if (event.key === "+" || event.key === "=") scene.zoom(1);
     else if (event.key === "-") scene.zoom(-1);
     else if (event.key === "0" || event.key === "Home") scene.home();

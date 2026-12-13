@@ -6,7 +6,7 @@ import type { OfflineAsset, OfflineAssets } from "./offline-assets";
 // same client allowlist as the Node adapter, including lazy chunks.
 export function buildOfflineAssets(dir: string, version: string): OfflineAssets {
   const client = join(dir, "client");
-  const manifest = JSON.parse(readFileSync(join(dir, "start-build.json"), "utf8")) as { assets: string[] };
+  const manifest: { assets: string[] } = JSON.parse(readFileSync(join(dir, "start-build.json"), "utf8"));
   const listed = manifest.assets
     .filter((file) => file.startsWith("assets/"))
     .map((file) => ({

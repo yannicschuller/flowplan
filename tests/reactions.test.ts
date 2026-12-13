@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import * as Y from "yjs";
 import type { Identity } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-reactions-"));
 const { run, id, one } = await import("../modules/platform/db");
 const { createWorkspace } = await import("../modules/workspaces/seed");
@@ -15,16 +16,14 @@ const { parseReactions, toggleReaction } = await import("../modules/document-mod
 const person = async (name: string) => {
   const uid = id();
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${name}@example.test`);
-  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" } as Identity;
+  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" } satisfies Identity;
 };
 const anna = await person("Anna");
 const ben = await person("Ben");
 const wid = await createWorkspace(anna.id, "Team");
 await run("INSERT INTO members VALUES(?,?,?)", wid, ben.id, "viewer");
 const space = (await bootstrap(anna, wid)).spaces[0].id;
-const pageId = (
-  (await command(anna, { action: "page.create", workspaceId: wid, spaceId: space, title: "Idee", kind: "document" })) as { id: string }
-).id;
+const pageId = createdResult(await command(anna, { action: "page.create", workspaceId: wid, spaceId: space, title: "Idee", kind: "document" })).id;
 
 test("comments collect emoji reactions per person", async () => {
   await command(anna, { action: "comment.create", pageId, body: "Gute Idee?" });

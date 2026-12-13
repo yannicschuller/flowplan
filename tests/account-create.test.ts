@@ -4,6 +4,7 @@
 // option and the activity log.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { z } from "zod";
 import { createHash, randomBytes } from "node:crypto";
 import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -16,6 +17,10 @@ delete process.env.SMTP_HOST;
 delete process.env.OIDC_ISSUER;
 delete process.env.FLOWPLAN_LOCAL_LOGIN;
 const { id, one, all, run } = await import("../modules/platform/db");
+function checkResult<S extends z.ZodType>(result: Awaited<ReturnType<typeof command>>, schema: S): asserts result is z.input<S> {
+  schema.parse(result);
+}
+
 const { command } = await import("../modules/api/api");
 const { identityFromToken } = await import("../modules/auth/auth");
 const { HttpError } = await import("../modules/platform/http-error");
@@ -28,7 +33,10 @@ const { enterContentLocale } = await import("../modules/platform/content-locale"
 enterContentLocale("de");
 
 const sent: { to: string; subject: string; text: string }[] = [];
-mail.setMailSender(async (m) => void sent.push(m));
+mail.setMailSender(async (m) => {
+  sent.push(m);
+  return undefined;
+});
 const withMail = () => {
   process.env.SMTP_HOST = "smtp.example.test";
   process.env.SMTP_FROM = "Flowplan <flowplan@example.test>";
@@ -51,9 +59,9 @@ async function account(name: string, admin = false) {
   const token = randomBytes(16).toString("hex");
   await run("INSERT INTO sessions(token,user_id,groups_json,expires) VALUES(?,?,?,?)", createHash("sha256").update(token).digest("hex"), uid, "[]", Date.now() + 3600_000);
   const identity = (await identityFromToken(token))!;
-  return { ...identity, isAdmin: admin } as Identity;
+  return { ...identity, isAdmin: admin };
 }
-const status = async (fn: () => Promise<unknown>) => {
+const status = async <T>(fn: () => Promise<T>) => {
   try {
     await fn();
     return 200;
@@ -62,8 +70,13 @@ const status = async (fn: () => Promise<unknown>) => {
     throw error;
   }
 };
-type Created = { userId: string; email: string; mailed: boolean; url?: string; workspaceId?: string };
-const createAccount = (by: Identity, body: Record<string, unknown>) => command(by, { action: "admin.createAccount", ...body }) as Promise<Created>;
+const accountLink = z.object({ mailed: z.boolean(), url: z.string().optional() });
+const createdAccount = accountLink.extend({ userId: z.string(), email: z.string(), workspaceId: z.string().optional() });
+const createAccount = async (by: Identity, body: { name: string; email: string; role?: string; workspace?: string | null }) => {
+  const result = await command(by, { action: "admin.createAccount", ...body });
+  checkResult(result, createdAccount);
+  return result;
+};
 
 const admin = await account("Admin", true);
 const member = await account("Member");
@@ -75,7 +88,7 @@ test("sign-ups stay closed: creating an account does not depend on them", async 
 test("only administrators create accounts – never through an API token", async () => {
   const body = { name: "Nope", email: "nope@example.test" };
   assert.equal(await status(() => createAccount(member, body)), 403);
-  assert.equal(await status(() => createAccount({ ...admin, apiScope: "write" } as Identity, body)), 403);
+  assert.equal(await status(() => createAccount({ ...admin, apiScope: "write" }, body)), 403);
   assert.equal(await status(() => command(member, { action: "admin.accountLink", userId: admin.id })), 403);
   assert.equal(await one("SELECT 1 FROM users WHERE email='nope@example.test'"), undefined);
 });
@@ -120,7 +133,8 @@ test("the link is valid for seven days; a new one replaces the previous one", as
   withoutMail();
   const created = await createAccount(admin, { name: "Late", email: "late@example.test" });
   const first = tokenOf(created.url!);
-  const again = (await command(admin, { action: "admin.accountLink", userId: created.userId })) as { mailed: boolean; url: string };
+  const again = await command(admin, { action: "admin.accountLink", userId: created.userId });
+  checkResult(again, accountLink.required());
   assert.equal(again.mailed, false);
   const second = tokenOf(again.url);
   await assert.rejects(create.acceptWelcome({ token: first, password: "a-long-password" }, "en"), /expired or was used/);
@@ -175,7 +189,8 @@ test("with e-mail the link goes out, and opening it confirms the address", async
   await mail.flushMailQueue();
   const firstLink = sent.find((m) => m.to === "bob@example.test")!.text.match(/https:\/\/\S+/)![0];
   sent.length = 0;
-  const again = (await command(admin, { action: "admin.accountLink", userId: other.userId })) as { mailed: boolean; url?: string };
+  const again = await command(admin, { action: "admin.accountLink", userId: other.userId });
+  checkResult(again, accountLink);
   assert.deepEqual([again.mailed, again.url], [true, undefined]);
   await mail.flushMailQueue();
   assert.equal(sent.filter((m) => m.to === "bob@example.test").length, 1);

@@ -65,8 +65,9 @@ test("without the app's offlineStatus (a browser, an older app) nothing is insta
   assert.equal(appOfflineReporter({}), null);
   const target = new EventTarget();
   let enabled = 0;
+  const app: NonNullable<AppOfflineDeps["app"]> & { platform: "ios" } = { platform: "ios" };
   const stop = installAppOfflineOffer({ userId: "u1", workspaceId: "w1", guest: false, demo: false }, {
-    ...deps(target, { app: { platform: "ios" } as never }),
+    ...deps(target, { app }),
     enable: async () => {
       enabled++;
       return { status: "done" };

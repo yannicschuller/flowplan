@@ -17,6 +17,7 @@ import { resolve } from "node:path";
 import { z } from "zod";
 import { and, count as countRows, desc, eq, inArray, lt, sql } from "drizzle-orm";
 import { id, inTransaction, onTransactionRollback, all } from "@/modules/platform/db";
+import type { CommandRunner } from "@/modules/platform/command-runner";
 import { orm } from "@/modules/platform/orm";
 import { filesTable } from "@/modules/platform/db-schema/files";
 import { usersTable } from "@/modules/platform/db-schema/users";
@@ -43,7 +44,6 @@ import {
   parseLinks,
   parseTapes,
   TRASH_DAYS,
-  type NotebookLink,
 } from "./notebook-organize-model";
 import {
   createNotebook,
@@ -154,8 +154,8 @@ export async function trashSheets(user: Identity, page: Page, ids: string[], now
         bookmark: !!row.bookmark,
         links: parseLinks(row.links),
         tapes: parseTapes(row.tapes),
-        ...(ink?.doc.pages[sid]?.length ? { ink: serializeInk(ink.doc) } : {}),
-        ...(ink?.recognized ? { recognized: ink.recognized } : {}),
+        ...(!!ink?.doc.pages[sid]?.length && { ink: serializeInk(ink.doc) }),
+        ...(!!ink?.recognized && { recognized: ink.recognized }),
       }),
       deleted_by: user.id,
       deleted_at: now,
@@ -257,7 +257,14 @@ export async function sheetTrash(page: Page) {
 
 // ---- Commands on one notebook ----
 
-export async function organizeCommand(user: Identity, page: Page, action: string, b: Record<string, unknown>): Promise<Record<string, unknown>> {
+export type OrganizeResult = {
+  created?: string[];
+  ink?: Awaited<ReturnType<typeof inkAnswer>>;
+  trashed?: string[];
+  entry?: string;
+  tapes?: ReturnType<typeof cleanTapes>;
+};
+export async function organizeCommand(user: Identity, page: Page, action: string, b: Parameters<CommandRunner>[1]): Promise<OrganizeResult> {
   switch (action) {
     case "notebook.sheet.meta": {
       // Title (one sheet) and bookmark (any number of sheets).
@@ -303,7 +310,7 @@ export async function organizeCommand(user: Identity, page: Page, action: string
       const y = z.number().finite().min(0).max(20000).optional().parse(b.y ?? undefined);
       const level = z.number().int().min(0).max(2).default(0).parse(b.level ?? undefined);
       const sheets = await notebookSheets(page.id);
-      const entry = { id: id(), sheet: sid, title, level, ...(y !== undefined ? { y } : {}) };
+      const entry = { id: id(), sheet: sid, title, level, ...(y !== undefined && { y }) };
       await writeOutline(page.id, outlineInsert(await notebookOutline(page.id, sheets), entry, sheets.map((s) => s.id)));
       return { entry: entry.id };
     }
@@ -410,7 +417,7 @@ async function copyFilesTo(target: Page, fileIds: string[], user: Identity) {
 // both no journal PIN still to enter and nothing encrypted. Links to sheets
 // that do not come along and contents entries stay behind (moving: they go
 // with the sheets' removal).
-export async function transferSheets(user: Identity, b: Record<string, unknown>) {
+export async function transferSheets(user: Identity, b: Parameters<CommandRunner>[1]) {
   const mode = z.enum(["copy", "move"]).parse(b.mode);
   const source = await requirePage(user, z.uuid().parse(b.pageId), mode === "move");
   await requireUnlocked(user, source);
@@ -427,7 +434,7 @@ export async function transferSheets(user: Identity, b: Record<string, unknown>)
   if (mode === "move" && (await order(source.id)).length - rows.length < 1) throw new HttpError(400, "Ein Notizbuch braucht mindestens ein Blatt.");
   await room(target.id, rows.length);
   const place = sheetPlace(b);
-  if (typeof place === "object" && !(await orm.select({ one: sql`1` }).from(notebookSheetsTable).where(sheetIn(target.id, place.after)).limit(1)).length)
+  if (place !== "start" && place !== "end" && !(await orm.select({ one: sql`1` }).from(notebookSheetsTable).where(sheetIn(target.id, place.after)).limit(1)).length)
     throw new HttpError(404, "Blatt nicht gefunden.");
   // The paper as it looks: the target's default may differ.
   const [fromPaper, toPaper] = [await notebookPaper(source.id), await notebookPaper(target.id)];
@@ -456,7 +463,7 @@ export async function transferSheets(user: Identity, b: Record<string, unknown>)
     copies.set(row.id, await insertSheet(target.id, bg && !background ? { ...own, template: "blank" } : own, background));
   }
   for (const row of rows)
-    await writeSheetMeta(copies.get(row.id)!, { title: row.title, bookmark: row.bookmark, links: remapLinks(parseLinks(row.links), copies) as NotebookLink[], tapes: parseTapes(row.tapes) });
+    await writeSheetMeta(copies.get(row.id)!, { title: row.title, bookmark: row.bookmark, links: remapLinks(parseLinks(row.links), copies), tapes: parseTapes(row.tapes) });
   // Pictures point to the copies of their files. Audio recordings stay with
   // the source notebook (moving too), so the copies lose their recording
   // marks (modules/notebooks/ink/audio-sync.ts): they show in full during playback there.

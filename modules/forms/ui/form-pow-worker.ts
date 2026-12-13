@@ -4,7 +4,7 @@
 // the nonce. Nothing else leaves or enters.
 import { solveSlice, solveTries, type PowJob, type PowResult } from "@/modules/forms/form-pow";
 
-const post = (message: PowResult) => (self as unknown as { postMessage: (m: PowResult) => void }).postMessage(message);
+const post = (message: PowResult) => self.postMessage(message);
 self.addEventListener("message", (event: MessageEvent<PowJob>) => {
   const { challenge, bits } = event.data;
   const limit = solveTries(bits);

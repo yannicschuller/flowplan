@@ -1,6 +1,7 @@
 // Absolute dates and times use one display format, retaining stored preferences for legacy clients.
 import { test, afterEach } from "node:test";
 import assert from "node:assert/strict";
+import { statusOrZod } from "./helpers/rejection";
 import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -34,10 +35,10 @@ afterEach(() => {
 });
 const noMeridiem = (text: string) => assert.doesNotMatch(text, /AM|PM/i, text);
 
-async function account(name: string) {
+async function account(name: string): Promise<Identity> {
   const uid = id();
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${name}@example.test`);
-  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" } as Identity;
+  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" };
 }
 
 test("stored values: automatic unless 24 or 12", () => {
@@ -125,7 +126,7 @@ test("each person saves their choice; it comes with the bootstrap on every devic
   await command(anna, { action: "profile.clock", clock: "12" });
   assert.equal((await bootstrap(anna, wid)).clock, "12");
   for (const bad of ["h23", 24, null, "", true])
-    await assert.rejects(() => command(anna, { action: "profile.clock", clock: bad }), (e: unknown) => (e as { status?: number }).status === 400 || (e as Error).name === "ZodError");
+    await assert.rejects(() => command(anna, { action: "profile.clock", clock: bad }), statusOrZod(400));
   assert.equal((await bootstrap(anna, wid)).clock, "12", "a rejected value changes nothing");
   assert.deepEqual(await command(anna, { action: "profile.clock", clock: "auto" }), { clock: "auto" });
   assert.equal((await one<{ clock: string | null }>("SELECT clock FROM users WHERE id=?", anna.id))?.clock, null, "automatic is stored as NULL");

@@ -3,15 +3,16 @@
 // modules/admin-console/feedback-target.ts): where the Feedback entries of the help menu, the
 // phone's "Mehr" sheet and the command palette lead – the Flowplan project
 // on GitHub, a form of this instance, or nowhere.
+import { isOneOf } from "@/modules/shared/is-one-of";
 import { useId } from "react";
 import { Warning } from "@phosphor-icons/react";
-import type { FeedbackTarget } from "@/modules/shared/feedback-types";
+import { FEEDBACK_TARGETS, type FeedbackTarget } from "@/modules/shared/feedback-types";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { Select } from "@/modules/ui/ui/select";
 import { SettingGroup, SettingRow } from "@/modules/settings-kit/ui/settings-ui";
-import { SaveState, useSaveState } from "@/modules/ui/ui/form-primitives";
+import { SaveState } from "@/modules/ui/ui/form-primitives";
 import { useAdminData } from "../admin-context";
-import { useInstanceSettings } from "./parts";
+import { useAdminSave, useInstanceSettings } from "./parts";
 
 const key = (f: { pageId: string; viewId: string }) => `${f.pageId}:${f.viewId}`;
 
@@ -19,7 +20,7 @@ export function FeedbackSettings() {
   const t = useT();
   const { data } = useAdminData();
   const { save } = useInstanceSettings();
-  const [status, run] = useSaveState();
+  const [status, run] = useAdminSave();
   const targetId = useId();
   const formId = useId();
   if (!data) return null;
@@ -46,13 +47,13 @@ export function FeedbackSettings() {
     if (target === "form" && !stored) {
       const first = choices[0];
       if (!first) return;
-      return void run(() => save({ feedback: "form", feedbackForm: { pageId: first.pageId, viewId: first.viewId } }));
+      return run(() => save({ feedback: "form", feedbackForm: { pageId: first.pageId, viewId: first.viewId } }));
     }
-    void run(() => save({ feedback: target }));
+    return run(() => save({ feedback: target }));
   };
   const chooseForm = (value: string) => {
     const choice = choices.find((c) => key(c) === value);
-    if (choice) void run(() => save({ feedbackForm: { pageId: choice.pageId, viewId: choice.viewId } }));
+    if (choice) return run(() => save({ feedbackForm: { pageId: choice.pageId, viewId: choice.viewId } }));
   };
   return (
     <SettingGroup
@@ -81,7 +82,10 @@ export function FeedbackSettings() {
         )}
       >
         <SaveState status={status} />
-        <Select id={targetId} className="control-md" value={settings.feedback} disabled={status.state === "saving"} onChange={(e) => choose(e.target.value as FeedbackTarget)}>
+        <Select id={targetId} className="control-md" value={settings.feedback} disabled={status.state === "saving"} onChange={(e) => {
+          const target = e.target.value;
+          if (isOneOf(FEEDBACK_TARGETS, target)) return choose(target);
+        }}>
           <option value="github">{t("K-Note-Projekt (GitHub)", "K-Note project (GitHub)")}</option>
           <option value="form" disabled={!stored && !choices.length}>
             {t("Formular dieser Instanz", "A form of this instance")}

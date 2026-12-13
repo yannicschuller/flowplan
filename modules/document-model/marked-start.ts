@@ -22,6 +22,6 @@ const TEXT = new RegExp(Lexer.rules.inline.gfm.text.source);
 export function inlineStart(src: string, pattern: RegExp | string, longest: number): number | undefined {
   const run = TEXT.exec(src);
   const window = run ? src.slice(0, run[0].length + longest) : src;
-  const index = typeof pattern === "string" ? window.indexOf(pattern) : window.search(pattern);
+  const index = pattern instanceof RegExp ? window.search(pattern) : window.indexOf(pattern);
   return index < 0 ? undefined : index;
 }

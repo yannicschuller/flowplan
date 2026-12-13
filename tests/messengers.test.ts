@@ -6,10 +6,12 @@
 // the server.
 import { test, beforeEach } from "node:test";
 import assert from "node:assert/strict";
+import { EventEmitter } from "node:events";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Identity } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-messengers-"));
 process.env.APP_URL = "https://flow.example.test";
@@ -19,6 +21,7 @@ delete process.env.FLOWPLAN_TELEGRAM_BOT_TOKEN;
 const { run, one, all, id } = await import("../modules/platform/db");
 const { createWorkspace } = await import("../modules/workspaces/seed");
 const { command, bootstrap } = await import("../modules/api/api");
+const { securityWritesSettled } = await import("../modules/platform/security-recorder");
 const M = await import("../modules/notifications/messengers");
 const S = await import("../modules/notifications/messenger-send");
 const ops = await import("../modules/admin/admin-ops");
@@ -33,7 +36,7 @@ async function person(name: string, admin = false): Promise<Identity> {
   await run("INSERT INTO users(id,subject,name,email,locale) VALUES(?,?,?,?,?)", uid, uid, name, `${name.toLowerCase()}@example.test`, "de");
   if (admin)
     await run("INSERT INTO local_accounts(user_id,email,password_hash,is_admin,created_at) VALUES(?,?,?,?,?)", uid, `${name.toLowerCase()}@example.test`, "x", 1, Date.now());
-  return { id: uid, name, email: `${name.toLowerCase()}@example.test`, groups: [], isAdmin: admin, disabled: 0, created_at: "" } as Identity;
+  return { id: uid, name, email: `${name.toLowerCase()}@example.test`, groups: [], isAdmin: admin, disabled: 0, created_at: "" };
 }
 const ada = await person("Ada"),
   ben = await person("Ben"),
@@ -41,7 +44,7 @@ const ada = await person("Ada"),
 const wid = await createWorkspace(ada.id, "Team");
 await run("INSERT INTO members VALUES(?,?,?)", wid, ben.id, "editor");
 const space = (await bootstrap(ada, wid)).spaces[0].id;
-const page = String(((await command(ada, { workspaceId: wid, action: "page.create", spaceId: space, title: "Plan", kind: "document" })) as Record<string, unknown>).id);
+const page = createdResult(await command(ada, { workspaceId: wid, action: "page.create", spaceId: space, title: "Plan", kind: "document" })).id;
 
 // The network: every request is recorded; `answer` decides the reply.
 let sent: Request[] = [];
@@ -66,7 +69,9 @@ const pending = async (user: Identity) =>
   await all<{ id: number }>("SELECT d.id FROM messenger_deliveries d JOIN messenger_targets t ON t.id=d.target_id WHERE t.user_id=? AND d.delivered_at IS NULL", user.id);
 const clearQueue = async () => await run("DELETE FROM messenger_deliveries");
 const flush = (at = Date.now()) => M.flushMessengerQueue(at);
-const body = (r: Request) => JSON.parse(r.body) as Record<string, unknown>;
+type TelegramMessage = { chat_id: string | number; text: string; parse_mode?: string };
+const telegramMessage = (r: Request): TelegramMessage => JSON.parse(r.body);
+const ntfyMessage = (r: Request): { topic: string; title: string; message: string; click: string; priority: number; tags: string[] } => JSON.parse(r.body);
 
 test("the chat-app column: defaults per kind, nothing queued without a connection", async () => {
   const prefs = (await bootstrap(ada, wid)).notificationPrefs!;
@@ -91,11 +96,11 @@ test("connecting: tokens are sealed, never shown, the event is recorded", async 
   await assert.rejects(M.connectMessenger(ada, { service: "gotify", server: "https://other.example.test" }), /fehlt/);
   // … while the same server keeps the stored one.
   await M.connectMessenger(ada, { service: "gotify", server: "https://gotify.example.test" });
-  await new Promise((resolve) => setTimeout(resolve, 10));
+  await securityWritesSettled();
   assert.ok(await one("SELECT 1 FROM security_events WHERE kind='account.messenger_added' AND actor_id=?", ada.id));
   assert.ok(!JSON.stringify(await all("SELECT detail FROM security_events")).includes("AppTokenSecret"));
   // API tokens never manage connections.
-  await assert.rejects(M.connectMessenger({ ...ada, apiScope: "write" } as Identity, { service: "ntfy", topic: "x" }), /API-Token/);
+  await assert.rejects(M.connectMessenger({ ...ada, apiScope: "write" }, { service: "ntfy", topic: "x" }), /API-Token/);
 });
 
 test("Gotify: title, message with link, priority, click URL in the extras", async () => {
@@ -109,11 +114,11 @@ test("Gotify: title, message with link, priority, click URL in the extras", asyn
   assert.equal(r.url, "https://gotify.example.test/message");
   assert.equal(r.method, "POST");
   assert.equal(r.headers["X-Gotify-Key"], "AppTokenSecret12345");
-  const b = body(r) as { title: string; message: string; priority: number; extras: Record<string, { click?: { url: string } }> };
+  const b: { title: string; message: string; priority: number; extras: { "client::notification": { click: { url: string } } } } = JSON.parse(r.body);
   assert.equal(b.title, "K-Note · Erwähnung");
   assert.match(b.message, /^Ben hat dich in „Plan“ erwähnt\n\nhttps:\/\/flow\.example\.test\/#page=/);
   assert.equal(b.priority, 5);
-  assert.match(b.extras["client::notification"].click!.url, new RegExp(`^https://flow\\.example\\.test/#page=${page}`));
+  assert.match(b.extras["client::notification"].click.url, new RegExp(`^https://flow\\.example\\.test/#page=${page}`));
   assert.equal((await pending(ada)).length, 0);
   assert.ok(await one("SELECT 1 FROM messenger_deliveries WHERE notification_id=? AND delivered_at IS NOT NULL", nid));
   assert.ok(!r.url.includes("AppToken"), "the token travels in a header, not in the address");
@@ -124,7 +129,7 @@ test("only a hint when the person wants it, and always in end-to-end encrypted s
   await M.setMessengerSettings(ada, { preview: false });
   await notify(ada, "mention", "Ben hat dich in „Geheimplan“ erwähnt");
   await flush();
-  let b = body(sent[0]) as { title: string; message: string };
+  let b: { title: string; message: string } = JSON.parse(sent[0].body);
   assert.equal(b.title, "K-Note");
   assert.match(b.message, /^Neue Benachrichtigung in K-Note\n\nhttps:/);
   assert.ok(!sent[0].body.includes("Geheimplan"));
@@ -138,7 +143,7 @@ test("only a hint when the person wants it, and always in end-to-end encrypted s
   sent = [];
   await notify(ada, "comment", "Ben kommentiert „Tresorinhalt“", secretPage);
   await flush();
-  b = body(sent[0]) as { title: string; message: string };
+  b = JSON.parse(sent[0].body);
   assert.equal(b.title, "K-Note");
   assert.ok(!sent[0].body.includes("Tresorinhalt"), "no content from an encrypted space");
   assert.match(b.message, new RegExp(`#page=${secretPage}`), "the link is still there");
@@ -151,7 +156,7 @@ test("ntfy: JSON publishing with topic, click, priority, tags and the access tok
   const r = sent.find((x) => x.url.startsWith("https://ntfy.sh"))!;
   assert.equal(r.url, "https://ntfy.sh/");
   assert.equal(r.headers.Authorization, "Bearer tk_abcdefghijklmnop");
-  const b = body(r) as { topic: string; title: string; message: string; click: string; priority: number; tags: string[] };
+  const b = ntfyMessage(r);
   assert.equal(b.topic, "flowplan-ben");
   assert.equal(b.title, "K-Note · Sicherheit");
   assert.equal(b.priority, 4, "security rings louder");
@@ -162,7 +167,7 @@ test("ntfy: JSON publishing with topic, click, priority, tags and the access tok
   assert.equal(basic.headers.Authorization, `Basic ${Buffer.from("ben:pw").toString("base64")}`);
   assert.equal(basic.url, "https://ntfy.example.test/");
   await M.removeMessenger(ben, { id: (await M.messengerOverview(ben)).targets[0].id });
-  await new Promise((resolve) => setTimeout(resolve, 10));
+  await securityWritesSettled();
   assert.ok(await one("SELECT 1 FROM security_events WHERE kind='account.messenger_removed' AND actor_id=?", ben.id));
 });
 
@@ -174,7 +179,7 @@ test("Matrix: PUT with a transaction id, plain body and HTML with the link", asy
   assert.equal(r.method, "PUT");
   assert.match(r.url, /^https:\/\/matrix\.example\.test\/_matrix\/client\/v3\/rooms\/!room%3Aexample\.test\/send\/m\.room\.message\/fp-\d+$/);
   assert.equal(r.headers.Authorization, "Bearer syt_matrix_token_value");
-  const b = body(r) as Record<string, string>;
+  const b: { msgtype: string; format: string; body: string; formatted_body: string } = JSON.parse(r.body);
   assert.equal(b.msgtype, "m.text");
   assert.equal(b.format, "org.matrix.custom.html");
   assert.match(b.body, /Ada kommentiert „Plan“\nhttps:\/\/flow\.example\.test\//);
@@ -203,7 +208,7 @@ test("Telegram with an own bot: sendMessage with HTML, a custom API address", as
   await flush();
   const r = sent.find((x) => x.url.includes("/bot"))!;
   assert.equal(r.url, "https://tg-relay.example.test/bot123456:ABCdefGHIjklMNOpqrSTUvwxYZ012345/sendMessage");
-  const b = body(r) as { chat_id: string; text: string; parse_mode: string };
+  const b = telegramMessage(r);
   assert.equal(b.chat_id, "42");
   assert.equal(b.parse_mode, "HTML");
   assert.match(b.text, /^<b>K-Note · Erinnerung<\/b>\n/);
@@ -312,14 +317,14 @@ test("test message: the outcome right away, with a clear reason", async () => {
   answer = () => ({ status: 200, body: '{"ok":true}' });
   const ok = await M.testMessenger(ben, { id: target.id });
   assert.equal(ok.ok, true);
-  assert.match(String(body(sent[0]).text), /Testnachricht/);
+  assert.match(telegramMessage(sent[0]).text, /Testnachricht/);
   answer = () => ({ status: 404, body: '{"ok":false}' });
   const missing = await M.testMessenger(ben, { id: target.id });
-  assert.deepEqual([missing.ok, (missing as { error: string }).error], [false, "notfound:404"]);
+  assert.deepEqual([missing.ok, missing.error], [false, "notfound:404"]);
   answer = () => {
     throw new Error("connect ECONNREFUSED");
   };
-  assert.equal(((await M.testMessenger(ben, { id: target.id })) as { error: string }).error, "unreachable");
+  assert.equal((await M.testMessenger(ben, { id: target.id })).error, "unreachable");
   const { messengerErrorText } = await import("../modules/notifications/messenger-services");
   const en = (de: string, enText: string) => enText;
   assert.match(messengerErrorText("auth:401", en), /Credentials refused \(HTTP 401\)/);
@@ -345,7 +350,7 @@ test("the instance's Telegram bot: getMe on saving, sealed, never in the answer"
   assert.ok(!JSON.stringify(await M.messengerAdminStatus()).includes("BotTokenSecretValue"));
   assert.ok(!(await one<{ value: string }>("SELECT value FROM instance_settings WHERE key='messengers'"))!.value.includes("BotTokenSecretValue"));
   assert.equal(sent[0].url, "https://tg-proxy.example.test/bot987654:BotTokenSecretValue_abcdefghij/getMe");
-  await new Promise((resolve) => setTimeout(resolve, 10));
+  await securityWritesSettled();
   assert.ok(await one("SELECT 1 FROM security_events WHERE kind='admin.messenger_bot' AND actor_id=?", root.id));
   // A refused token is not stored.
   answer = () => ({ status: 401, body: '{"ok":false}' });
@@ -381,8 +386,9 @@ test("Telegram /start <code>: binds the chat once, codes expire, wrong codes bin
   assert.deepEqual(results.map((r) => r?.status ?? null), ["invalid", "linked", null]);
   assert.equal((await one<{ value: string }>("SELECT value FROM instance_state WHERE key='telegramOffset'"))!.value, "103");
   const poll = sent.find((r) => r.url.endsWith("/getUpdates"))!;
-  assert.deepEqual(body(poll).allowed_updates, ["message"]);
-  const replies = sent.filter((r) => r.url.endsWith("/sendMessage")).map((r) => body(r) as { chat_id: number; text: string });
+  const updates: { allowed_updates: string[] } = JSON.parse(poll.body);
+  assert.deepEqual(updates.allowed_updates, ["message"]);
+  const replies = sent.filter((r) => r.url.endsWith("/sendMessage")).map(telegramMessage);
   assert.match(replies[0].text, /^Open the link from K-Note/);
   assert.match(replies[1].text, /^Verbunden/);
   const target = (await M.messengerOverview(ada)).targets.find((t) => t.service === "telegram")!;
@@ -405,7 +411,7 @@ test("Telegram /start <code>: binds the chat once, codes expire, wrong codes bin
   await clearQueue();
   await notify(ada, "share", "Ben hat „Plan“ mit dir geteilt");
   await flush();
-  const toBot = sent.find((r) => r.url.includes("/sendMessage") && body(r).chat_id === "777")!;
+  const toBot = sent.find((r) => r.url.includes("/sendMessage") && telegramMessage(r).chat_id === "777")!;
   assert.equal(toBot.url, "https://tg-proxy.example.test/bot987654:BotTokenSecretValue_abcdefghij/sendMessage");
   // A conflict (webhook set elsewhere) is reported to the administrators.
   await M.createTelegramLink(ben);
@@ -420,9 +426,11 @@ test("Telegram links: only the leader polls, and only while it leads (#897)", as
   const env = Object.fromEntries(keys.map((k) => [k, process.env[k]]));
   const send = process.send;
   // Process 2 of 2 under the supervisor: not the one that runs the duties.
+  const supervisor = new EventEmitter();
+  supervisor.on("message", () => assert.fail("Polling must not send a supervisor message"));
   const follower = () => {
     Object.assign(process.env, { FLOWPLAN_PROCESSES_TOTAL: "2", FLOWPLAN_PROCESS_INDEX: "2", FLOWPLAN_PROCESS_ROLE: "" });
-    process.send = (() => true) as typeof process.send;
+    process.send = supervisor.emit.bind(supervisor, "message");
   };
   const restore = () => {
     process.send = send;
@@ -432,11 +440,11 @@ test("Telegram links: only the leader polls, and only while it leads (#897)", as
     }
   };
   let polls = 0;
-  let onPoll = () => {};
-  answer = (r) => {
+  let onPoll: (() => Promise<void>) | undefined;
+  answer = async (r) => {
     if (r.url.endsWith("/getUpdates")) {
       polls++;
-      onPoll();
+      await onPoll?.();
     }
     return { status: 200, body: '{"ok":true,"result":[]}' };
   };
@@ -446,10 +454,10 @@ test("Telegram links: only the leader polls, and only while it leads (#897)", as
     assert.equal(polls, 0, "a follower leaves the code to the leader");
     restore();
     // The leader polls while the code waits – until it no longer leads.
-    onPoll = () => {
+    onPoll = async () => {
       if (polls === 1) follower();
       // (A guard: without the check the loop would run until the code expires.)
-      if (polls >= 3) void run("DELETE FROM telegram_links WHERE used_at IS NULL");
+      if (polls >= 3) await run("DELETE FROM telegram_links WHERE used_at IS NULL");
     };
     await M.pollTelegramLinks(0);
     assert.equal(polls, 1, "the poll stops with the lead, though the code still waits");
@@ -491,8 +499,8 @@ test("operations alerts reach administrators' chat apps; security incidents are 
   await ops.checkHealthAlerts();
   assert.equal((await all("SELECT 1 FROM messenger_deliveries")).length, 1);
   await flush();
-  const r = sent.find((x) => body(x).topic === "ops-root")!;
-  assert.equal(body(r).priority, 4);
+  const r = sent.find((x) => ntfyMessage(x).topic === "ops-root")!;
+  assert.equal(ntfyMessage(r).priority, 4);
   // Not for administrators who turned operations alerts off.
   await M.setMessengerSettings(root, { ops: false });
   assert.deepEqual(await M.opsMessengerAdmins(), []);

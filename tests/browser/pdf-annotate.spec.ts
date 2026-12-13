@@ -3,6 +3,7 @@ import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { PDFDocument } from "pdf-lib";
 import { samplePdf } from "../helpers/pdf";
+import { createdResult } from "../helpers/created-result";
 
 // Writing on a PDF in the viewer (modules/notebooks/ui/ink, modules/notebooks/ink): pen with
 // pressure, pen-only drawing (fingers scroll), saving as a version, the ink
@@ -49,7 +50,7 @@ async function finger(cdp: CDPSession, from: Point, to: Point) {
 async function pdfPage(page: Page, title: string) {
   await page.request.post("/api/auth/demo", { headers: { origin } });
   const boot = await (await page.request.get("/api/bootstrap")).json();
-  const command = async (data: Record<string, unknown>) => {
+  const command = async <Input extends { action: string }>(data: Input) => {
     const response = await page.request.post("/api/command", { headers: { origin }, data });
     if (!response.ok()) throw new Error(await response.text());
     return response.json();
@@ -70,7 +71,7 @@ async function pdfPage(page: Page, title: string) {
     generation: data.generation,
     update: htmlUpdate(`<p>Bitte unterschreiben:</p><div data-pdf="${url}" data-title="Vertrag.pdf" class="pdf-block"><a href="${url}">Vertrag.pdf</a></div>`),
   });
-  return { id: p.id as string, url: url as string };
+  return { id: createdResult(p).id, url: url as string };
 }
 async function openViewer(page: Page, pageId: string) {
   await page.goto(`/#page=${pageId}`);
@@ -306,7 +307,7 @@ test("two fingers zoom the pages smoothly around the pinch, the ink stays on the
   const area = (await viewer.locator(".pdf-viewer-pages-area").boundingBox())!;
   if (box.width > area.width - 32) expect(Math.abs(box.x + spot.x * box.width - centre.x)).toBeLessThan(4);
   else expect(Math.abs(box.x + box.width / 2 - (area.x + area.width / 2))).toBeLessThan(10);
-  expect(await page.locator(".pdf-viewer-sheets").evaluate((el) => (el as HTMLElement).style.transform)).toBe("");
+  expect(await page.locator(".pdf-viewer-sheets").evaluate((el) => el.style.transform)).toBe("");
   if (shots) await page.screenshot({ path: `${shots}/pdf-pinch-${info.project.name}-3-after.png` });
   // The ink lies where it lay on the page.
   const after = await inkOnPage();

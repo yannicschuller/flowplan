@@ -2,6 +2,7 @@
 // button and the call screen. Tiny on purpose: it is part of the workspace
 // bundle; the session, the transport and the call screen load with the
 // first call (modules/calls/ui/call-session.ts, call-panel.tsx).
+import { z } from "zod";
 import type { CallContext } from "@/modules/calls/rights";
 import { nativeApp } from "@/modules/ui/native-app";
 import { publishActiveCall, serverActiveCall, subscribeActiveCall } from "@/modules/ui/active-call";
@@ -22,6 +23,7 @@ export const callKey = (context: CallContext) => `${context.kind}:${context.id}`
 // A call token for the app (#955): POST /api/calls/app-token with this
 // page's session. null when the instance refuses (the app then falls back
 // to making the requests through the page).
+const appToken = z.object({ token: z.string(), expiresAt: z.number() });
 async function appCallToken(context: CallContext): Promise<{ token: string; expiresAt: number } | null> {
   try {
     const answer = await fetch("/api/calls/app-token", {
@@ -31,8 +33,7 @@ async function appCallToken(context: CallContext): Promise<{ token: string; expi
       body: JSON.stringify({ kind: context.kind, id: context.id }),
     });
     if (!answer.ok) return null;
-    const body = (await answer.json()) as { token?: unknown; expiresAt?: unknown };
-    return typeof body.token === "string" && typeof body.expiresAt === "number" ? { token: body.token, expiresAt: body.expiresAt } : null;
+    return appToken.safeParse(await answer.json()).data ?? null;
   } catch {
     return null;
   }
@@ -56,7 +57,7 @@ export async function joinCall(context: CallContext, self: { id: string; name: s
       // The app's own requests use a call token for this call only, never
       // the page's session (modules/calls/app-tokens.ts); an older app ignores it.
       const token = app ? await appCallToken(context) : null;
-      if (app?.join({ kind: context.kind, id: context.id, ...(token ? token : {}) })) {
+      if (app?.join({ kind: context.kind, id: context.id, ...token })) {
         if (active?.session) await active.session.leave();
         active = null;
         emit();

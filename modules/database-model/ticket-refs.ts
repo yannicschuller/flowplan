@@ -2,7 +2,7 @@
 // optional (without one the ID is the plain number, 1, 2, 3 …) and unique in
 // a workspace, and "WEB-123" resolves to its record for whoever
 // may read it (links in text, Git commits).
-import { and, eq, isNull, like, sql } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { orm } from "@/modules/platform/orm";
 import { databasesTable } from "@/modules/platform/db-schema/databases";
 import { pagesTable } from "@/modules/platform/db-schema/pages";
@@ -13,7 +13,7 @@ import { hiddenRowIds } from "@/modules/record-access/row-access";
 import { journalLocked } from "@/modules/page-locks/page-locks";
 import { cellText } from "@/modules/shared/cell-text";
 import { ticketId } from "./ticket-ids";
-import type { Field, Identity, Page } from "@/modules/shared/types";
+import type { Field, Identity, Page, Row } from "@/modules/shared/types";
 import { filterAsync } from "@/modules/shared/each-async";
 
 async function storedFields(pageId: string): Promise<{ fields: string } | undefined> {
@@ -28,7 +28,10 @@ export async function validateTicketPrefix(page: Page, fields: Field[]) {
   if (!prefix) return;
   // An unchanged prefix stays editable, even if another database shares it.
   const stored = await storedFields(page.id);
-  if (stored && (JSON.parse(stored.fields) as Field[]).some((f) => f.type === "id" && f.prefix === prefix)) return;
+  if (stored) {
+    const fields: Field[] = JSON.parse(stored.fields);
+    if (fields.some((f) => f.type === "id" && f.prefix === prefix)) return;
+  }
   for (const other of await prefixes(page.workspace_id))
     if (other.prefix === prefix && other.pageId !== page.id)
       throw new HttpError(409, `Das Präfix ${prefix} nutzt schon „${other.title}“.`);
@@ -61,17 +64,19 @@ export async function resolveTicket(user: Identity | null, workspaceId: string, 
     .where(and(eq(rowsTable.page_id, target.pageId), eq(rowsTable.number, Number(match[2]))))
     .limit(1);
   if (!row) return null;
-  let page: Page;
+  let page: Pick<Page, "id" | "title">;
   if (user) {
+    let readable: Page;
     try {
-      page = await requirePage(user, target.pageId);
+      readable = await requirePage(user, target.pageId);
     } catch {
       return null;
     }
-    if (await journalLocked(user, page) || (await hiddenRowIds(user, page)).has(row.id)) return null;
-  } else page = (await orm.select().from(pagesTable).where(eq(pagesTable.id, target.pageId)).limit(1))[0] as Page;
-  const fields = JSON.parse((await storedFields(page.id))!.fields) as Field[];
-  const cells = JSON.parse(row.cells) as Record<string, unknown>;
+    if (await journalLocked(user, readable) || (await hiddenRowIds(user, readable)).has(row.id)) return null;
+    page = readable;
+  } else page = (await orm.select().from(pagesTable).where(eq(pagesTable.id, target.pageId)).limit(1))[0];
+  const fields: Field[] = JSON.parse((await storedFields(page.id))!.fields);
+  const cells: Row["cells"] = JSON.parse(row.cells);
   const title = fields.find((f) => f.type !== "id");
   const status = fields.find((f) => f.type === "select" && /status|stand|zustand/i.test(f.name));
   return {

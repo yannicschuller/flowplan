@@ -17,7 +17,7 @@ export function SourcePicker({ value, disabled, onChange }: { value: OnboardingS
   const t = useT();
   const options: { id: OnboardingSource; name: string }[] = [...MIGRATION_SOURCES.map((s) => ({ id: s.id, name: s.name })), { id: "fresh", name: t("Neu anfangen", "Start fresh") }];
   return (
-    <div className="onboarding-sources [display:grid] gap-fixed-8 mt-fixed-14" role="radiogroup" aria-label={t("Woher kommst du?", "Where are you coming from?")}>
+    <div className="onboarding-sources display-grid gap-fixed-8 mt-fixed-14" role="radiogroup" aria-label={t("Woher kommst du?", "Where are you coming from?")}>
       {options.map((o) => (
         <label key={o.id} className="onboarding-source" data-active={value === o.id || undefined} data-fresh={o.id === "fresh" || undefined}>
           <input type="radio" name="onboarding-source" value={o.id} checked={value === o.id} disabled={disabled} onChange={() => onChange(o.id)} />
@@ -100,8 +100,7 @@ export function ImportPanel({
       onBusy(false);
     }
   };
-  const bookStackDone = async (value: unknown) => {
-    const result = value as { rootIds?: string[]; pages?: number; folders?: number; rows?: number; files?: number };
+  const bookStackDone = async (result: Awaited<ReturnType<typeof waitJob>>) => {
     await onImported({ rootIds: result.rootIds || [], pages: (result.pages || 0) + (result.folders || 0), rows: result.rows || 0, files: result.files || 0, source: source.id });
   };
   const busy = !!progress;
@@ -113,7 +112,7 @@ export function ImportPanel({
           ? t(`So holst du deine Inhalte aus ${source.name}`, `How to bring your content from ${source.name}`)
           : t(`So kommst du an deinen Export aus ${source.name}`, `How to get your export from ${source.name}`)}
       </h3>
-      <ol className="onboarding-guide-steps [display:grid] gap-fixed-6 m-[0_0_theme(--spacing-fixed-10)] pl-fixed-22 [line-height:1.5]">
+      <ol className="onboarding-guide-steps display-grid gap-fixed-6 m-[0_0_theme(--spacing-fixed-10)] pl-fixed-22 [line-height:1.5]">
         {source.steps.map((step) => (
           <li key={step.en}>{t(step.de, step.en)}</li>
         ))}
@@ -138,7 +137,7 @@ export function ImportPanel({
             onChange={(e) => {
               const file = e.target.files?.[0];
               e.target.value = "";
-              if (file) void run(file);
+              if (file) return run(file);
             }}
           />
         </div>
@@ -189,7 +188,7 @@ export function TermsTable({ source }: { source: Exclude<OnboardingSource, "fres
   const label = { same: t("gleich", "the same"), similar: t("ähnlich", "similar"), none: t("keine Entsprechung", "no counterpart") };
   return (
     <>
-      <div className="onboarding-terms-wrap max-h-[min(46vh,_theme(--spacing-fixed-420))] overflow-auto mt-fixed-12">
+      <div className="onboarding-terms-wrap max-h-[min(46vh,theme(--spacing-fixed-420))] overflow-auto mt-fixed-12">
         <table className="onboarding-terms">
           <caption className="sr-only">{t(`Begriffe aus ${tool.name} und in K-Note`, `Terms in ${tool.name} and in K-Note`)}</caption>
           <thead>
@@ -221,7 +220,7 @@ export function TermsTable({ source }: { source: Exclude<OnboardingSource, "fres
           </tbody>
         </table>
       </div>
-      <ul className="onboarding-habits [display:grid] gap-fixed-4 m-[theme(--spacing-fixed-12)_0_0] pl-fixed-20 text-secondary-text [font-size:var(--text-md)]">
+      <ul className="onboarding-habits display-grid gap-fixed-4 m-[theme(--spacing-fixed-12)_0_0] pl-fixed-20 text-secondary-text [font-size:var(--text-md)]">
         {SHARED_HABITS.map((habit) => (
           <li key={habit.en}>{t(habit.de, habit.en)}</li>
         ))}

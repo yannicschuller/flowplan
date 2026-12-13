@@ -15,9 +15,9 @@ test("print from the page menu prints a lean copy of the page", async ({ page })
   });
   const pageId = (await created.json()).id;
   await page.addInitScript(() => {
-    (window as unknown as { printed: number }).printed = 0;
+    const w = Object.assign(window, { printed: 0 });
     window.print = () => {
-      (window as unknown as { printed: number }).printed++;
+      w.printed++;
     };
   });
   await page.goto(`/#page=${pageId}`);
@@ -32,8 +32,11 @@ test("print from the page menu prints a lean copy of the page", async ({ page })
   await expect(frame.locator(".page-content")).toContainText("Ein Absatz zum Drucken.");
   await expect(frame.locator("body")).toContainText(title);
   // The app itself is not printed, and the menu is closed.
-  expect(await page.evaluate(() => (window as unknown as { printed: number }).printed)).toBe(0);
+  expect(await page.evaluate(() => {
+    const w: Window & { printed?: number } = window;
+    return w.printed;
+  })).toBe(0);
   await expect(page.getByRole("menu")).toHaveCount(0);
   // The copy has the app's styles.
-  expect(await page.locator("iframe.print-frame").evaluate((f) => (f as HTMLIFrameElement).contentDocument!.styleSheets.length)).toBeGreaterThan(0);
+  expect(await page.locator("iframe.print-frame").evaluate((f: HTMLIFrameElement) => f.contentDocument!.styleSheets.length)).toBeGreaterThan(0);
 });

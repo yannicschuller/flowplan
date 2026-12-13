@@ -65,18 +65,22 @@ async function recognise(ocr, image) {
 }
 
 let sharp = null;
+async function loadSharp() {
+  let m;
+  try {
+    m = await import("sharp");
+  } catch {
+    return null;
+  }
+  const s = m.default ?? m;
+  s.cache(false);
+  s.concurrency(1);
+  return s;
+}
 // A turned JPEG upright (Tesseract ignores the EXIF orientation); without
 // sharp, or for a picture it cannot read, as it is.
 async function upright(bytes) {
-  sharp ??= import("sharp").then(
-    (m) => {
-      const s = m.default ?? m;
-      s.cache(false);
-      s.concurrency(1);
-      return s;
-    },
-    () => null,
-  );
+  sharp ??= loadSharp();
   const s = await sharp;
   if (!s) return bytes;
   try {
@@ -105,7 +109,9 @@ async function pdf({ path, ocr, maxPages, ms }) {
 }
 
 process.on("message", async (job) => {
-  if (!job || typeof job.id !== "number") return;
+  if (!job) return;
+  const { id } = job;
+  if (!Number.isFinite(id) && !Number.isNaN(id) && id !== Infinity && id !== -Infinity) return;
   busy++;
   if (idle) clearTimeout(idle);
   let answer;

@@ -18,7 +18,8 @@ for (const action of ["move", "extend"] as const) {
     await editor.click();
 
     const { before, after } = await editor.evaluate((el, action) => {
-      const { editor } = el as HTMLElement & { editor: Editor };
+      const { editor }: Element & { editor?: Editor } = el;
+      if (!editor) throw new Error("Missing ProseMirror editor");
       // Run the zero-delay timers scheduled by this edit after the browser
       // moves the caret, but before selectionchange reaches ProseMirror.
       const timers: (() => void)[] = [];

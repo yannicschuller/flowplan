@@ -1,4 +1,5 @@
 // Update the full-text index for searches and collections, including the background drain.
+import { z } from "zod";
 import { isEncryptedPage } from "@/modules/auth/e2ee-server";
 import { underProtection } from "@/modules/workspaces/lock-ancestors";
 import { publicHiddenFieldIds } from "@/modules/record-access/field-access";
@@ -74,11 +75,11 @@ export function documentText(html: string) {
 
 // Text people see in a cell: nested strings of checklists or files, but no
 // identifiers of people or related records.
-function cellWords(value: unknown): string {
+function cellWords(value: z.JSONType | undefined): string {
   if (value === null || value === undefined || value === false) return "";
   if (Array.isArray(value)) return value.map(cellWords).join(" ");
-  if (typeof value === "object")
-    return Object.entries(value as Record<string, unknown>)
+  if (z.util.isObject(value))
+    return Object.entries(value)
       .filter(([key]) => !["id", "fileId", "url"].includes(key))
       .map(([, v]) => cellWords(v))
       .join(" ");
@@ -88,17 +89,17 @@ function cellWords(value: unknown): string {
 // The space of a page, for isEncryptedPage().
 async function spaceOf(pageId: string) {
   const [page] = await orm.select({ space_id: pagesTable.space_id }).from(pagesTable).where(eq(pagesTable.id, pageId));
-  return page as { space_id: string } | undefined;
+  return page?.space_id == null ? undefined : { space_id: page.space_id };
 }
 
 async function indexPage(pageId: string) {
   await removeEntry(pageId, "");
   const p = pagesTable;
-  const [page] = (await orm
+  const [page] = await orm
     .select({ title: p.title, aliases: p.aliases, deleted_at: p.deleted_at, kind: p.kind, html: documentsTable.html })
     .from(p)
     .leftJoin(documentsTable, eq(documentsTable.page_id, p.id))
-    .where(eq(p.id, pageId))) as { title: string; aliases: string | null; html: string | null; deleted_at: string; kind: string }[];
+    .where(eq(p.id, pageId));
   if (!page || page.deleted_at) return;
   // End-to-end encrypted pages stay out of the index (modules/auth/e2ee-server.ts).
   if (await isEncryptedPage(await spaceOf(pageId))) return;
@@ -111,20 +112,20 @@ async function indexPage(pageId: string) {
     // Handwriting: typed text and what the device recognised (notebook
     // sheets, drawing blocks still in the document).
     // Tags and property values (#70) as words of the page.
-    [documentText(page.html || ""), await pageInkSearchText(pageId, page.kind, page.html || ""), await pageMetaSearchText(pageId)].filter(Boolean).join("\n").slice(0, 400000),
+    [documentText(page.html || ""), await pageInkSearchText(pageId, page.kind ?? "", page.html || ""), await pageMetaSearchText(pageId)].filter(Boolean).join("\n").slice(0, 400000),
   );
 }
 
 async function indexRow(pageId: string, rowId: string, fields: Field[]) {
   await removeEntry(pageId, rowId);
   const r = rowsTable;
-  const [row] = (await orm
+  const [row] = await orm
     .select({ cells: r.cells, content: r.content, number: r.number, html: rowDocumentsTable.html })
     .from(r)
     .leftJoin(rowDocumentsTable, eq(rowDocumentsTable.row_id, r.id))
-    .where(and(eq(r.id, rowId), eq(r.page_id, pageId)))) as { cells: string; content: string; html: string | null; number: number | null }[];
+    .where(and(eq(r.id, rowId), eq(r.page_id, pageId)));
   if (!row) return;
-  const cells = JSON.parse(row.cells) as Record<string, unknown>;
+  const cells: Record<string, z.JSONType> = JSON.parse(row.cells);
   // One index serves everyone: properties with a read rule (and what is
   // derived from them) are not indexed (modules/record-access/field-access.ts).
   const hidden = publicHiddenFieldIds(fields);
@@ -156,7 +157,10 @@ function withAttachmentNames(entry: { title: string; body: string; rich_body: st
   if (!entry) return entry;
   let names: string[] = [];
   try {
-    names = entry.rich_body ? ((JSON.parse(entry.rich_body) as { attrs?: { attachments?: { name?: string }[] } }).attrs?.attachments || []).map((a) => String(a.name || "")) : [];
+    if (entry.rich_body) {
+      const rich: { attrs?: { attachments?: { name?: z.JSONType }[] } } = JSON.parse(entry.rich_body);
+      names = (rich.attrs?.attachments || []).map((a) => String(a.name || ""));
+    }
   } catch {}
   return { title: entry.title, body: [entry.body, ...names].filter(Boolean).join(" · ") };
 }
@@ -193,7 +197,7 @@ async function indexExtra(pageId: string, key: string) {
                 .where(and(eq(m.id, id), eq(inlineThreadsTable.page_id, pageId), eq(m.deleted, 0)))
             )[0],
           )
-        : ((
+        : (
             await orm
               .select({
                 // A file without name or type (fork): still indexed by its text, and no NULL that stops the batch.
@@ -204,7 +208,7 @@ async function indexExtra(pageId: string, key: string) {
               .leftJoin(fileTextsTable, eq(fileTextsTable.file_id, f.id))
               .leftJoin(fileInkTable, eq(fileInkTable.file_id, f.id))
               .where(and(eq(f.id, id), eq(f.page_id, pageId), isNull(f.deleted_at)))
-          )[0] as { title: string; body: string } | undefined);
+          )[0];
   if (!entry) return;
   // Handwriting on a PDF the device recognised (JSON: page → text).
   const recognized =
@@ -222,7 +226,9 @@ async function indexExtra(pageId: string, key: string) {
 // Whether a one-time step of the index ran.
 const ranOnce = async (key: string) => !!(await orm.select({ key: searchMetaTable.key }).from(searchMetaTable).where(eq(searchMetaTable.key, key))).length;
 
-const markRan = async (key: string) => void (await orm.insert(searchMetaTable).values({ key }));
+const markRan = async (key: string) => {
+  await orm.insert(searchMetaTable).values({ key });
+};
 
 // The INSERT … SELECT statements below stay raw: bulk data steps.
 export async function ensureSearchIndex() {
@@ -304,10 +310,10 @@ export async function processSearchIndex(limit = BATCH) {
   return dirty.length;
 }
 
-const runtime = globalThis as typeof globalThis & {
+const runtime: typeof globalThis & {
   flowplanSearchTimer?: ReturnType<typeof setInterval>;
   flowplanSearchDrain?: Promise<void>;
-};
+} = globalThis;
 
 // Works through the whole backlog in batches, letting other work run in
 // between. One drain at a time; a call during a drain joins it.
@@ -345,13 +351,15 @@ export async function refreshSearchIndex() {
   } finally {
     area();
   }
-  void drainSearchIndex();
+  drainSearchIndex().catch((error) => console.error("Search indexing failed", error));
 }
 
 export function startSearchWorker() {
   if (runtime.flowplanSearchTimer) return;
   // Cluster mode: the leader only (modules/platform/cluster/leader.ts).
-  const tick = () => void leaderDuty("search-index", () => drainSearchIndex());
+  const tick = () => {
+    leaderDuty("search-index", () => drainSearchIndex()).catch((error) => console.error("Search indexing failed", error));
+  };
   runtime.flowplanSearchTimer = setInterval(tick, 5000);
   runtime.flowplanSearchTimer.unref();
   tick();

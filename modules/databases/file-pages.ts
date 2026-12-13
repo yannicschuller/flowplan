@@ -45,7 +45,7 @@ const writes = (role: string | null) => role === "editor" || role === "owner";
 // encrypted in the browser), and a page of it they may edit and that is
 // not behind a journal PIN. page.create checks all of it again. `kind`:
 // the page made there (a spreadsheet as a database, modules/import-export/sheet-database.ts).
-export async function filePagePlace(user: Identity, raw: unknown, kind: "document" | "database" = "document"): Promise<FilePagePlace> {
+export async function filePagePlace(user: Identity, raw: { spaceId: unknown; parentId?: unknown }, kind: "document" | "database" = "document"): Promise<FilePagePlace> {
   const { spaceId, parentId } = filePagePlaceSchema.parse(raw);
   // Raw: read as a Space.
   const space = await one<SpaceRow>("SELECT * FROM spaces WHERE id=? AND deleted_at IS NULL", spaceId);
@@ -86,13 +86,14 @@ export async function createFilePage(
     workspace_id: place.workspaceId,
     create: async () => {
       const command = registeredCommandRunner();
-      const created = (await command(
+      const created = await command(
         user,
-        { action: "page.create", workspaceId: place.workspaceId, spaceId: place.spaceId, ...(place.parentId ? { parentId: place.parentId } : {}), title, kind: "document" },
+        { action: "page.create", workspaceId: place.workspaceId, spaceId: place.spaceId, ...(!!place.parentId && { parentId: place.parentId }), title, kind: "document" },
         true,
-      )) as { id: string };
-      await orm.update(documentsTable).set({ html, state: htmlState(html) }).where(eq(documentsTable.page_id, created.id));
-      return created.id;
+      );
+      const { id } = z.object({ id: z.string() }).parse(created);
+      await orm.update(documentsTable).set({ html, state: htmlState(html) }).where(eq(documentsTable.page_id, id));
+      return id;
     },
   };
   const pageId =

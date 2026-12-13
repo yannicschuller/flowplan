@@ -15,21 +15,6 @@ const block = (text: string, marker: string, length: number) => {
   return text.slice(at, at + length);
 };
 
-function memoryStorage() {
-  const map = new Map<string, string>();
-  return {
-    map,
-    get length() {
-      return map.size;
-    },
-    key: (i: number) => [...map.keys()][i] ?? null,
-    getItem: (k: string) => map.get(k) ?? null,
-    setItem: (k: string, v: string) => void map.set(k, v),
-    removeItem: (k: string) => void map.delete(k),
-    clear: () => map.clear(),
-  };
-}
-
 test("the central step removes the offline copy and the tab's keys of the person", () => {
   const step = source("modules/auth/ui/sign-out.ts");
   assert.match(step, /export async function clearAccountData\(\) \{\s*await disableOffline\(\)[^\n]*\n\s*clearAppCache\(\);/);
@@ -41,7 +26,16 @@ test("the central step removes the offline copy and the tab's keys of the person
 test("every sign-out on this device runs it (account menu, demo, signed-in devices, two-factor screen, account deletion)", () => {
   const app = source("modules/app-shell/ui/workspace-app.tsx");
   assert.match(block(app, "const signOut = async () => {", 200), /await clearAccountData\(\);\s*const done = await fetch\("\/api\/auth\/logout"/);
-  assert.match(block(app, "onClick={async () => {\n                await clearAccountData();", 200), /\/api\/auth\/trial-end/);
+  const endDemo = `onClick={async () => {
+    try {
+      await clearAccountData();
+      await fetch("/api/auth/trial-end", { method: "POST" });
+      location.assign("/");
+    } catch (error) {
+      notifyError(error);
+    }
+  }}`;
+  assert.ok(app.replace(/\s+/g, " ").includes(endDemo.replace(/\s+/g, " ")), "End demo must clear account data before the POST, then redirect or report the error");
   assert.match(block(source("modules/auth/ui/my-sessions.tsx"), "if (result.current) {", 200), /await clearAccountData\(\);\s*location\.reload\(\)/);
   assert.match(block(source("modules/auth/ui/two-factor.tsx"), "As every sign-out on this device", 300), /clearAccountData\(\)[\s\S]*\/api\/auth\/logout/);
   assert.match(block(source("modules/auth/ui/delete-own-account.tsx"), "Signed out: nothing of the account", 200), /await clearAccountData\(\);\s*window\.location\.replace/);
@@ -66,9 +60,11 @@ test("the server's sign-out answers carry Clear-Site-Data: \"cache\", never \"st
 });
 
 test("clearAppCache drops the Ask-AI conversation, the history titles, the visited places and the page cache, nothing else", async () => {
-  const storage = memoryStorage();
-  (globalThis as { sessionStorage?: unknown }).sessionStorage = storage;
+  const storage = sessionStorage;
+  const keys = () => Array.from({ length: storage.length }, (_, i) => storage.key(i)!);
+  const saved = new Map(keys().map((key) => [key, storage.getItem(key)!]));
   try {
+    storage.clear();
     const { clearAppCache } = await import("../modules/shared/swr-cache");
     const { ASK_STORAGE_PREFIX, HISTORY_TITLES_KEY, RECENT_PLACES_KEY, isAccountTabKey } = await import("../modules/shared/tab-storage");
     storage.setItem(`${ASK_STORAGE_PREFIX}ws-1`, JSON.stringify({ messages: [{ role: "user", text: "DUMMY-QUESTION" }] }));
@@ -77,12 +73,13 @@ test("clearAppCache drops the Ask-AI conversation, the history titles, the visit
     storage.setItem("flowplan:swr:user-a:page:p1", "{}");
     storage.setItem("flowplan-frame-tabs", "[]");
     clearAppCache();
-    assert.deepEqual([...storage.map.keys()], ["flowplan-frame-tabs"]);
+    assert.deepEqual(keys(), ["flowplan-frame-tabs"]);
     // The sign-in page clears the same keys (modules/auth/ui/login.tsx).
     assert.match(source("modules/auth/ui/login.tsx"), /isAccountTabKey\(key\)\) sessionStorage\.removeItem\(key\)/);
     assert.ok(isAccountTabKey("flowplan-ask:x") && !isAccountTabKey("flowplan-offline-queue:user-a"));
   } finally {
-    delete (globalThis as { sessionStorage?: unknown }).sessionStorage;
+    storage.clear();
+    for (const [key, value] of saved) storage.setItem(key, value);
   }
 });
 

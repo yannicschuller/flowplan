@@ -4,13 +4,14 @@
 // group is used (group.usage) and asks to confirm. Loaded when the group's
 // dialog opens.
 import { useState } from "react";
+import { z } from "zod";
 import { PencilSimple, Trash } from "@phosphor-icons/react";
 import type { GroupUsage } from "@/modules/workspaces/workspace-groups";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { api, Modal } from "@/modules/ui/ui/ui";
 import { showToast } from "@/modules/ui/ui/toast";
 import { CONTROL } from "@/modules/ui/ui/form-primitives";
-import { useUserSettings } from "../user-context";
+import { settingsHandler, useUserSettings } from "../user-context";
 
 export default function GroupEdit({ group, onDeleted }: { group: { id: string; name: string }; onDeleted: () => void }) {
   const t = useT();
@@ -19,16 +20,14 @@ export default function GroupEdit({ group, onDeleted }: { group: { id: string; n
     [busy, setBusy] = useState(false),
     [usage, setUsage] = useState<GroupUsage | null>(null);
   const changed = !!name.trim() && name.trim() !== group.name;
-  const run = async (fn: () => Promise<void>) => {
+  const run = settingsHandler(async (fn: () => Promise<void>) => {
     setBusy(true);
     try {
       await fn();
-    } catch (e) {
-      onError((e as Error).message);
     } finally {
       setBusy(false);
     }
-  };
+  }, onError);
   const role = (r: string) => (r === "editor" ? t("Bearbeiten", "Edit") : t("Ansehen", "View||role"));
   const items: string[] = [];
   if (usage) {
@@ -56,11 +55,11 @@ export default function GroupEdit({ group, onDeleted }: { group: { id: string; n
         onSubmit={(e) => {
           e.preventDefault();
           if (!changed) return;
-          void run(async () => {
-            const result = (await mutate({ workspaceId: boot.workspace.id, action: "group.rename", groupId: group.id, name: name.trim() })) as { limitsFile?: boolean } | null;
+          run(async () => {
+            const result = await mutate({ workspaceId: boot.workspace.id, action: "group.rename", groupId: group.id, name: name.trim() });
             await reload();
             showToast({
-              text: result?.limitsFile
+              text: z.util.isObject(result) && result.limitsFile
                 ? t("Gruppe umbenannt. Eine exportierte Grenzen-Datei nennt sie noch beim alten Namen – exportiere sie neu.", "Group renamed. An exported limits file still names it by its old name – export it again.")
                 : t("Gruppe umbenannt.", "Group renamed."),
             });
@@ -79,7 +78,7 @@ export default function GroupEdit({ group, onDeleted }: { group: { id: string; n
             className="button danger"
             disabled={busy}
             onClick={() =>
-              void run(async () => {
+              run(async () => {
                 setUsage(await api<GroupUsage>("/api/command", { action: "group.usage", groupId: group.id }));
               })
             }
@@ -117,7 +116,7 @@ export default function GroupEdit({ group, onDeleted }: { group: { id: string; n
             className="button danger-solid"
             disabled={busy}
             onClick={() =>
-              void run(async () => {
+              run(async () => {
                 await mutate({ workspaceId: boot.workspace.id, action: "group.delete", groupId: group.id, confirmName: group.name });
                 setUsage(null);
                 onDeleted();

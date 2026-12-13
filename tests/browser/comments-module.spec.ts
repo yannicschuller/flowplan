@@ -36,7 +36,7 @@ async function signedIn(browser: Browser, token: string, mobile: boolean) {
   await context.addCookies([{ name: "flowplan_session", value: token, url: origin, httpOnly: true, sameSite: "Lax" }]);
   return context;
 }
-async function send(page: Page, data: Record<string, unknown>) {
+async function send<Input extends { action: string }>(page: Page, data: Input) {
   const response = await page.request.post(`${origin}/api/command`, { headers: { origin }, data });
   expect(response.ok(), await response.text()).toBe(true);
   return response.json();

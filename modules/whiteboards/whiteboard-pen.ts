@@ -5,6 +5,8 @@
 // board-export.ts, modules/whiteboards/whiteboard-svg.ts) draw it alike. Highlighter
 // strokes are multiplied over what lies under them, like a marker on paper
 // (on the dark canvas they are only translucent: app/whiteboard-draw.css).
+import { z } from "zod";
+import { isCellText } from "@/modules/database-model/empty-value";
 import type { WhiteboardItem } from "./whiteboard-model";
 
 export type PenMode = "pen" | "highlighter";
@@ -28,25 +30,40 @@ export const DEFAULT_PEN: PenSettings = {
 };
 
 const HEX = /^#[0-9a-f]{6}$/i;
+const opacityInput = z.transform((value) => Number.isFinite(value) ? Number(value) : 1);
+const penInput = z.transform((raw) => {
+  const s = z.util.isObject(raw) || Array.isArray(raw) ? raw : {};
+  return {
+    mode: "mode" in s ? s.mode : undefined,
+    pen: "pen" in s ? s.pen : undefined,
+    highlighter: "highlighter" in s ? s.highlighter : undefined,
+  };
+});
+const legacyPenWidth = z.transform((value) => Number(value));
 // An opacity as stored: 0.1–1 in steps of 0.05; anything else is full.
-export function cleanOpacity(value: unknown): number {
-  if (typeof value !== "number" || !Number.isFinite(value)) return 1;
-  const stepped = Math.round(value / OPACITY_STEP) * OPACITY_STEP;
+export function cleanOpacity(value: z.input<typeof opacityInput>): number {
+  const stepped = Math.round(opacityInput.parse(value) / OPACITY_STEP) * OPACITY_STEP;
   return Math.round(Math.min(1, Math.max(MIN_OPACITY, stepped)) * 100) / 100;
 }
-function cleanStyle(raw: unknown, fallback: PenStyle, widths: readonly number[]): PenStyle {
-  const s = raw && typeof raw === "object" ? (raw as Record<string, unknown>) : {};
+function cleanStyle(raw: z.output<typeof penInput>["pen"], fallback: PenStyle, widths: readonly number[]): PenStyle {
+  const s = z.util.isObject(raw) || Array.isArray(raw) ? raw : {};
+  const color = "color" in s ? s.color : undefined;
+  const width = "width" in s ? s.width : undefined;
+  const opacity = "opacity" in s ? s.opacity : undefined;
   return {
-    color: typeof s.color === "string" && HEX.test(s.color) ? s.color.toLowerCase() : fallback.color,
-    width: widths.includes(s.width as number) ? (s.width as number) : fallback.width,
-    opacity: s.opacity === undefined ? fallback.opacity : cleanOpacity(s.opacity),
+    color: isCellText(color) && HEX.test(color) ? color.toLowerCase() : fallback.color,
+    width: widths.find((step) => step === width) ?? fallback.width,
+    opacity: opacity === undefined ? fallback.opacity : cleanOpacity(opacity),
   };
 }
-export function cleanPenSettings(raw: unknown, legacyWidth?: unknown): PenSettings {
-  const s = raw && typeof raw === "object" ? (raw as Record<string, unknown>) : {};
+export function cleanPenSettings(raw: z.input<typeof penInput>, legacyWidth?: z.input<typeof legacyPenWidth>): PenSettings {
+  const s = penInput.parse(raw);
   const pen = cleanStyle(s.pen, DEFAULT_PEN.pen, PEN_WIDTHS);
   // Earlier versions kept only the pen's width.
-  if (!s.pen && PEN_WIDTHS.includes(Number(legacyWidth) as 2)) pen.width = Number(legacyWidth);
+  if (!s.pen) {
+    const width = legacyPenWidth.parse(legacyWidth);
+    if (PEN_WIDTHS.some((w) => w === width)) pen.width = Number(legacyWidth);
+  }
   return {
     mode: s.mode === "highlighter" ? "highlighter" : "pen",
     pen,
@@ -76,14 +93,15 @@ export function strokeProps(settings: PenSettings): Pick<WhiteboardItem, "stroke
   return {
     stroke: style.color,
     strokeWidth: style.width,
-    ...(opacity < 1 ? { opacity } : {}),
-    ...(settings.mode === "highlighter" ? { highlight: true } : {}),
+    ...(opacity < 1 && { opacity }),
+    ...(settings.mode === "highlighter" && { highlight: true }),
   };
 }
 
 // How a stored stroke is drawn: its opacity (undefined: opaque) and
 // whether it is a highlighter stroke.
-export function strokeLook(item: Pick<WhiteboardItem, "opacity" | "highlight">): { opacity?: number; highlight: boolean } {
+type StrokeLook = { opacity?: number; highlight: boolean };
+export function strokeLook(item: Pick<WhiteboardItem, "opacity" | "highlight">): StrokeLook {
   const opacity = item.opacity === undefined ? 1 : cleanOpacity(item.opacity);
-  return { ...(opacity < 1 ? { opacity } : {}), highlight: item.highlight === true };
+  return { ...(opacity < 1 && { opacity }), highlight: item.highlight === true };
 }

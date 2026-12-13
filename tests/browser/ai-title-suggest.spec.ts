@@ -1,7 +1,8 @@
 import { test, expect, type Page } from "@playwright/test";
 import { keepInstanceAi } from "./instance-ai";
 import { createServer, type Server } from "node:http";
-import type { AddressInfo } from "node:net";
+import { createdResult } from "../helpers/created-result";
+import { tcpAddress } from "../helpers/tcp-address";
 
 keepInstanceAi();
 
@@ -34,7 +35,7 @@ async function startMock(): Promise<Mock> {
     });
   });
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", () => resolve()));
-  mock.base = `http://127.0.0.1:${(server.address() as AddressInfo).port}/v1`;
+  mock.base = `http://127.0.0.1:${tcpAddress(server.address()).port}/v1`;
   mock.close = () => new Promise((resolve) => server.close(() => resolve()));
   return mock;
 }
@@ -42,7 +43,7 @@ async function startMock(): Promise<Mock> {
 async function setup(page: Page, mock: Mock, title: string) {
   await page.request.post("/api/auth/demo", { headers: { origin } });
   const boot = await (await page.request.get("/api/bootstrap")).json();
-  const command = async (data: Record<string, unknown>) => {
+  const command = async <Input extends { action: string }>(data: Input) => {
     const r = await page.request.post("/api/command", { headers: { origin }, data: { workspaceId: boot.workspace.id, ...data } });
     expect(r.ok(), await r.text()).toBe(true);
     return r.json();
@@ -55,7 +56,7 @@ async function setup(page: Page, mock: Mock, title: string) {
   const generation = (await (await page.request.get(`/api/pages/${created.id}`)).json()).generation;
   const html = "<p>Rechnung Nr. 4711 der Stadtwerke Musterstadt vom 2. Dezember 2026 für Strom im November.</p>";
   await command({ action: "document.sync", pageId: created.id, generation, update: Buffer.from(htmlState(html)).toString("base64") });
-  return { pageId: created.id as string };
+  return { pageId: createdResult(created).id };
 }
 const titleOf = async (page: Page, pageId: string) => (await (await page.request.get(`/api/pages/${pageId}`)).json()).page.title as string;
 // Requests to the title endpoint, to show that the chip alone sends nothing.
@@ -173,7 +174,7 @@ test("a record: “Weitere Aktionen” suggests its title, applied to the title 
   try {
     const { pageId } = await setup(page, mock, `Belege ${Date.now()}`);
     const boot = await (await page.request.get("/api/bootstrap")).json();
-    const command = async (data: Record<string, unknown>) => {
+    const command = async <Input extends { action: string }>(data: Input) => {
       const r = await page.request.post("/api/command", { headers: { origin }, data: { workspaceId: boot.workspace.id, ...data } });
       expect(r.ok(), await r.text()).toBe(true);
       return r.json();

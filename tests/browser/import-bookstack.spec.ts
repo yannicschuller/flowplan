@@ -2,8 +2,8 @@ import { test, expect, type Browser } from "@playwright/test";
 import { DatabaseSync } from "node:sqlite";
 import { randomUUID, randomBytes, createHash } from "node:crypto";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
-import type { AddressInfo } from "node:net";
 import { join } from "node:path";
+import { tcpAddress } from "../helpers/tcp-address";
 
 // The BookStack import (#329) in Settings → Import & Export against a mock
 // BookStack on 127.0.0.1 (the test servers allow internal addresses,
@@ -59,7 +59,7 @@ async function startMock(tag: string): Promise<Mock> {
     return item ? send(res, 200, item) : send(res, 404, {});
   });
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", () => resolve()));
-  mock.base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+  mock.base = `http://127.0.0.1:${tcpAddress(server.address()).port}`;
   mock.close = () => new Promise((resolve) => server.close(() => resolve()));
   return mock;
 }

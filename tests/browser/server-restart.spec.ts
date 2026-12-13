@@ -7,7 +7,7 @@ import { test, expect, type Page } from "@playwright/test";
 const origin = () => process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
 async function fixture(page: Page, title: string, html: string) {
   await page.request.post("/api/auth/demo", { headers: { origin: origin() } });
-  const command = async (data: Record<string, unknown>) => {
+  const command = async <Input extends { action: string }>(data: Input) => {
     const response = await page.request.post("/api/command", { headers: { origin: origin() }, data });
     expect(response.ok(), await response.text()).toBe(true);
     return response.json();

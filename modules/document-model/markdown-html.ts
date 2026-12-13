@@ -32,14 +32,17 @@ export const BLOCK_MARKER = /^<!-- flowplan:block (\d{1,5})(?: [^\n]*?)? -->\s*$
 
 // GitHub alerts (> [!WARNING]) and Obsidian callouts (> [!danger] Title)
 // become callouts; Obsidian's further kinds map to the nearest of the five.
-const ALERTS: Record<string, CalloutType> = {
+const ALERTS = {
   note: "note", info: "note", todo: "note", abstract: "note", summary: "note", tldr: "note",
   question: "note", help: "note", faq: "note", example: "note", quote: "note", cite: "note",
   tip: "tip", hint: "tip", success: "tip", check: "tip", done: "tip",
   important: "important",
   warning: "warning", attention: "warning",
   caution: "caution", danger: "caution", error: "caution", bug: "caution", failure: "caution", fail: "caution", missing: "caution",
-};
+} satisfies Record<string, CalloutType>;
+function alertType(name: string, types: Readonly<Record<string, CalloutType>> = ALERTS) {
+  return types[name.toLowerCase()] ?? "note";
+}
 // A callout's own colour, written by modules/import-export/markdown.ts as
 // <!-- flowplan:callout color=green --> at its end (see the html renderer).
 const CALLOUT_MARK = /\s*<!--flowplan-callout:([a-z]+)-->\s*$/;
@@ -64,7 +67,7 @@ function alert(body: string) {
   let match = /^<p>\[!([A-Za-z]+)\][+-]?[ \t]*((?:(?!\n|<br\s*\/?>|<\/p>)[^])*)(?:\n|<br\s*\/?>)?/.exec(body);
   if (match && !balanced(match[2])) match = /^<p>\[!([A-Za-z]+)\][+-]?[ \t]*([^\n<]*)(?:\n|<br>)?/.exec(body);
   if (!match) return null;
-  const type = ALERTS[match[1].toLowerCase()] ?? "note";
+  const type = alertType(match[1]);
   const title = match[2].trim();
   let rest = ("<p>" + body.slice(match[0].length)).replace(/^<p>\s*<\/p>\s*/, "");
   let attrs = "",
@@ -127,7 +130,7 @@ const decode = (text: string) =>
 // A note's Markdown in the note's own syntax (modules/document-model/footnote-format.ts):
 // bold, italic, code and links stay, other markup goes.
 function plainNote(markdown: string) {
-  const html = new Marked({ gfm: true, async: false }).parseInline(markdown) as string;
+  const html = new Marked({ gfm: true }).parseInline(markdown, { async: false });
   return footnoteText(noteFromHtml(html, decode));
 }
 // Footnote definitions ("[^1]: Text", continued by indented lines) are taken
@@ -173,23 +176,23 @@ function footnoteDefinitions(markdown: string) {
 // below a table, "Listing: …" below a code block.
 const TABLE_CAPTION = /^(?:table)?:[ \t]+(\S[^\n]*)$/i,
   LISTING_CAPTION = /^listing:[ \t]+(\S[^\n]*)$/i;
-type Captioned = { flowplanCaption?: string };
 const captionPlain = (markdown: string) =>
-  decode((new Marked({ gfm: true, async: false }).parseInline(markdown) as string).replace(/<[^>]*>/g, "")).replace(/\s+/g, " ").trim().slice(0, 500);
-function attachCaptions(tokens: Token[]) {
+  decode(new Marked({ gfm: true }).parseInline(markdown, { async: false }).replace(/<[^>]*>/g, "")).replace(/\s+/g, " ").trim().slice(0, 500);
+function attachCaptions(tokens: Token[], captions: WeakMap<Token, string>) {
   for (let i = 0; i < tokens.length; i++) {
     const token = tokens[i];
-    if (token.type === "blockquote") attachCaptions((token as Tokens.Blockquote).tokens);
-    if (token.type === "list") for (const item of (token as Tokens.List).items) attachCaptions(item.tokens);
-    const language = token.type === "code" ? splitInfo((token as Tokens.Code).lang).language.toLowerCase() : "";
+    if (token.type === "blockquote") attachCaptions(token.tokens ?? [], captions);
+    if (token.type === "list") for (const item of token.items) attachCaptions(item.tokens, captions);
+    const language = token.type === "code" ? splitInfo(token.lang).language.toLowerCase() : "";
     const pattern = token.type === "table" ? TABLE_CAPTION : token.type === "code" && language !== "math" && language !== "mermaid" ? LISTING_CAPTION : null;
     if (!pattern) continue;
     let next = i + 1;
     while (tokens[next]?.type === "space") next++;
-    const line = tokens[next]?.type === "paragraph" ? pattern.exec((tokens[next] as Tokens.Paragraph).text.trim()) : null;
+    const following = tokens[next];
+    const line = following?.type === "paragraph" ? pattern.exec(following.text.trim()) : null;
     const caption = line && captionPlain(line[1]);
     if (!caption) continue;
-    (token as Captioned).flowplanCaption = caption;
+    captions.set(token, caption);
     tokens.splice(next, 1);
   }
   return tokens;
@@ -395,6 +398,7 @@ export function markdownToRawHtml(
     },
     renderer: (token) => `<div data-math="${escaped(String(token.expression))}">${escaped(String(token.expression))}</div>\n`,
   };
+  const captions = new WeakMap<Token, string>();
   const marked = new Marked({ gfm: true, breaks: false, async: false });
   marked.use({
     extensions: [
@@ -409,7 +413,7 @@ export function markdownToRawHtml(
       dollarMath,
       dollarMathBlock,
     ],
-    hooks: { processAllTokens: (tokens) => attachCaptions(tokens as Token[]) },
+    hooks: { processAllTokens: (tokens) => attachCaptions(tokens, captions) },
     renderer: {
       link({ href, tokens }: Tokens.Link) {
         const text = this.parser.parseInline(tokens);
@@ -429,7 +433,7 @@ export function markdownToRawHtml(
         // An empty header row is how Markdown writes a table without one
         // (modules/import-export/markdown.ts does so): the table starts with its rows.
         if (token.rows.length && token.header.every((cell) => !cell.text.trim())) html = html.replace(/<thead>[\s\S]*?<\/thead>\n?/, "");
-        const caption = (token as Captioned).flowplanCaption;
+        const caption = captions.get(token);
         return caption ? html.replace(/^<table>/, `<table><caption>${escaped(caption)}</caption>`) : html;
       },
       // Checkboxes in a table cell (#658): "[ ] …", "- [x] …" or an
@@ -479,7 +483,7 @@ export function markdownToRawHtml(
           if (!tabs.length) return "";
           const sections = tabs.map(
             (tab) =>
-              `<section data-tab="true"><h4 class="editor-tab-title">${escaped(tab.title)}</h4><div data-tab-body="true">${tab.body ? (marked.parse(tab.body) as string) : "<p></p>"}</div></section>`,
+              `<section data-tab="true"><h4 class="editor-tab-title">${escaped(tab.title)}</h4><div data-tab-body="true">${tab.body ? marked.parse(tab.body, { async: false }) : "<p></p>"}</div></section>`,
           );
           return `<div data-tabs="true">${sections.join("")}</div>\n`;
         }
@@ -497,7 +501,7 @@ export function markdownToRawHtml(
           .call(this, { ...token, lang: language ? fenceLanguage(language) : "" })
           .trim()
           .replace(/^<pre>/, `<pre${importedCodeAttributes(language, meta)}>`);
-        const caption = (token as Captioned).flowplanCaption;
+        const caption = captions.get(token);
         return caption ? `<figure class="block-figure">${code}<figcaption>${escaped(caption)}</figcaption></figure>` : code + "\n";
       },
       // Raw HTML in Markdown is shown as text, never interpreted – except
@@ -542,7 +546,7 @@ export function markdownToRawHtml(
       },
     },
   });
-  const html = (marked.parse(body) as string)
+  const html = marked.parse(body, { async: false })
     // A captioned image alone in its paragraph stands on its own.
     .replace(/<p>(<figure class="block-figure"><img [^>]*><figcaption>[^<]*<\/figcaption><\/figure>)<\/p>/g, "$1")
     // An image alone in its paragraph stands on its own too (otherwise the

@@ -89,6 +89,8 @@
 // current settings in this format; what it cannot represent is listed
 // under "_skipped". Administrators only (admin.limitsExport,
 // admin.limitsImport); API tokens never (modules/api/api.ts refuses admin.*).
+import { z } from "zod";
+import { isOneOf } from "@/modules/shared/is-one-of";
 import { MAX_RECORDING_MINUTES } from "@/modules/shared/transcription";
 import { and, count as countRows, eq, sql } from "drizzle-orm";
 import { audit, transaction } from "@/modules/platform/db";
@@ -109,7 +111,7 @@ import { directoryKey, directoryName, isDirectoryKey, MAX_DIRECTORY_NAME } from 
 import { instanceAiSettings, type AiPrice } from "@/modules/ai/settings";
 import { cleanLimits, instanceModelOptions, MODEL_NAME, quotaRules, quotaSettings } from "@/modules/ai/quota";
 import { allModel, familyModel, MODEL_FAMILIES, modelRules, type ModelFamily } from "@/modules/ai/model-policy";
-import { MODEL_DEFAULTS, QUOTA_PERIODS, type ModelDefault, type QuotaLimits, type QuotaPeriod, type QuotaUnit } from "@/modules/shared/quota-shared";
+import { MODEL_DEFAULTS, QUOTA_PERIODS, QUOTA_SCOPES, type ModelDefault, type QuotaLimits, type QuotaPeriod, type QuotaUnit } from "@/modules/shared/quota-shared";
 import { MAX_UPLOAD_MB } from "@/modules/instance/upload-limit";
 
 export const LIMITS_FILE_VERSION = 1;
@@ -128,8 +130,11 @@ const STATE_KEY = "limitsFile";
 export { allModel, familyModel, MODEL_FAMILIES };
 type Family = ModelFamily;
 
-type Obj = Record<string, unknown>;
-const isObj = (v: unknown): v is Obj => !!v && typeof v === "object" && !Array.isArray(v);
+const isObj = z.util.isObject;
+const text = z.string();
+const numeric = z.number();
+const nullableNumber = numeric.nullable();
+const optionalModel = text.nullish().catch("");
 
 // ---- What the file says ----
 
@@ -186,7 +191,7 @@ type DesiredGroup = {
   aiDefault?: ModelDefault;
   aiModel?: string | null;
   // Transcription and public sharing, by their group_limits field.
-  extra: Partial<Record<ExtraField, number | boolean | null>>;
+  extra: Pick<GroupLimits, ExtraField>;
 };
 type DesiredAi = {
   period?: QuotaPeriod;
@@ -207,20 +212,35 @@ type Desired = {
   removeMissing: boolean;
 };
 
-const has = (o: Obj, k: string) => Object.hasOwn(o, k);
-function unknownKeys(value: Obj, allowed: Set<string>, prefix: string, errors: FileIssue[]) {
-  for (const k of Object.keys(value)) if (!allowed.has(k) && !k.startsWith("_")) errors.push({ path: `${prefix}${k}`, code: "unknown_field" });
+const has = Object.hasOwn;
+function unknownKeys(keys: string[], allowed: Set<string>, prefix: string, errors: FileIssue[]) {
+  for (const k of keys) if (!allowed.has(k) && !k.startsWith("_")) errors.push({ path: `${prefix}${k}`, code: "unknown_field" });
 }
+type CountFields = {
+  storageMb?: unknown;
+  uploadMb?: unknown;
+  workspaces?: unknown;
+  transcribeMinutes?: unknown;
+  transcribeMaxMinutes?: unknown;
+  publicMinAgeDays?: unknown;
+  publicDaily?: unknown;
+  aiActions?: unknown;
+  aiTokens?: unknown;
+  aiAfterTokens?: unknown;
+  defaultActions?: unknown;
+  defaultTokens?: unknown;
+  defaultAfterTokens?: unknown;
+};
 // A whole number in a range; null when allowed; undefined when absent.
-function count(o: Obj, key: string, path: string, errors: FileIssue[], max: number, nullable = true): number | null | undefined {
+function count(o: CountFields, key: keyof CountFields, path: string, errors: FileIssue[], max: number, nullable = true): number | null | undefined {
   if (!has(o, key)) return undefined;
-  const v = o[key];
+  const v = nullableNumber.safeParse(o[key]).data;
   if (v === null) {
     if (nullable) return null;
     errors.push({ path, code: "required" });
     return undefined;
   }
-  if (typeof v !== "number" || !Number.isInteger(v)) {
+  if (v === undefined || !Number.isInteger(v)) {
     errors.push({ path, code: "invalid" });
     return undefined;
   }
@@ -230,29 +250,38 @@ function count(o: Obj, key: string, path: string, errors: FileIssue[], max: numb
   }
   return v;
 }
-function modelChoice(v: unknown, path: string, errors: FileIssue[]): ModelChoice | undefined {
+function modelChoice(v: string | null | undefined, path: string, errors: FileIssue[]): ModelChoice | undefined {
   if (v === undefined) return undefined;
   if (v === null || v === "off") return { off: true };
-  if (typeof v !== "string" || !v.trim() || v.length > 200 || !MODEL_NAME.test(v.trim())) {
+  if (!v.trim() || v.length > 200 || !MODEL_NAME.test(v.trim())) {
     errors.push({ path, code: "invalid" });
     return undefined;
   }
   const s = v.trim();
-  return (MODEL_FAMILIES as readonly string[]).includes(s.toLowerCase()) ? { family: s.toLowerCase() as Family } : { model: s };
+  const family = s.toLowerCase();
+  return isOneOf(MODEL_FAMILIES, family) ? { family } : { model: s };
 }
 
+type GroupFields = CountFields & {
+  kind?: unknown;
+  workspaceGroup?: unknown;
+  group?: unknown;
+  transcribeLive?: unknown;
+  callsMediaServer?: unknown;
+  aiAfter?: unknown;
+  aiModels?: unknown;
+  aiDefault?: unknown;
+  aiModel?: unknown;
+};
+
 // A plan or an entry of flowplan.groups. `notes`: values that were capped.
-async function parseGroup(raw: unknown, path: string, plan: boolean, errors: FileIssue[], notes: FileIssue[]): Promise<DesiredGroup | null> {
-  if (!isObj(raw)) {
-    errors.push({ path, code: "invalid" });
-    return null;
-  }
+async function parseGroup(raw: GroupFields, path: string, plan: boolean, errors: FileIssue[], notes: FileIssue[]): Promise<DesiredGroup | null> {
   const before = errors.length;
-  unknownKeys(raw, plan ? PLAN_KEYS : GROUP_KEYS, `${path}.`, errors);
+  unknownKeys(Object.keys(raw), plan ? PLAN_KEYS : GROUP_KEYS, `${path}.`, errors);
   let kind: Kind = "plan";
   if (plan || has(raw, "kind")) {
-    if (!(KINDS as readonly string[]).includes(raw.kind as string)) errors.push({ path: `${path}.kind`, code: plan && !has(raw, "kind") ? "required" : "invalid", allowed: [...KINDS] });
-    else kind = raw.kind as Kind;
+    if (!isOneOf(KINDS, raw.kind)) errors.push({ path: `${path}.kind`, code: plan && !has(raw, "kind") ? "required" : "invalid", allowed: [...KINDS] });
+    else kind = raw.kind;
   }
   // The group: a directory group by name, or (flowplan.groups only) a
   // workspace group by its workspace's and its own name.
@@ -261,24 +290,26 @@ async function parseGroup(raw: unknown, path: string, plan: boolean, errors: Fil
   if (!plan && has(raw, "workspaceGroup")) {
     const wg = raw.workspaceGroup;
     if (has(raw, "group")) errors.push({ path: `${path}.group`, code: "unknown_field" });
-    if (!isObj(wg) || typeof wg.workspace !== "string" || typeof wg.group !== "string" || !wg.workspace.trim() || !wg.group.trim()) errors.push({ path: `${path}.workspaceGroup`, code: "invalid" });
+    const workspace = isObj(wg) && text.safeParse(wg.workspace).data?.trim();
+    const group = isObj(wg) && text.safeParse(wg.group).data?.trim();
+    if (!workspace || !group) errors.push({ path: `${path}.workspaceGroup`, code: "invalid" });
     else {
-      unknownKeys(wg, new Set(["workspace", "group"]), `${path}.workspaceGroup.`, errors);
+      unknownKeys(Object.keys(wg), new Set(["workspace", "group"]), `${path}.workspaceGroup.`, errors);
       const found = await orm
         .select({ id: groupsTable.id })
         .from(groupsTable)
         .innerJoin(workspacesTable, eq(workspacesTable.id, groupsTable.workspace_id))
-        .where(and(eq(workspacesTable.name, wg.workspace.trim()), eq(groupsTable.name, wg.group.trim())))
+        .where(and(eq(workspacesTable.name, workspace), eq(groupsTable.name, group)))
         .limit(2);
       if (!found.length) errors.push({ path: `${path}.workspaceGroup`, code: "not_found" });
       else if (found.length > 1) errors.push({ path: `${path}.workspaceGroup`, code: "ambiguous" });
       else {
         target = found[0].id;
-        name = `${wg.workspace.trim()} · ${wg.group.trim()}`;
+        name = `${workspace} · ${group}`;
       }
     }
   } else {
-    const g = typeof raw.group === "string" ? raw.group.trim().replace(/\s+/g, " ") : "";
+    const g = text.safeParse(raw.group).data?.trim().replace(/\s+/g, " ") ?? "";
     if (!has(raw, "group") || raw.group === null) errors.push({ path: `${path}.group`, code: "required" });
     else if (!g || g.length > MAX_DIRECTORY_NAME) errors.push({ path: `${path}.group`, code: "invalid" });
     else {
@@ -324,11 +355,11 @@ async function parseGroup(raw: unknown, path: string, plan: boolean, errors: Fil
   const actions = count(raw, "aiActions", `${path}.aiActions`, errors, 10_000_000);
   const tokens = count(raw, "aiTokens", `${path}.aiTokens`, errors, MAX_AI_TOKENS);
   // Add-ons: no AI rule unless they bring actions or tokens.
-  const ai = kind !== "addon" || (typeof actions === "number" && actions > 0) || (typeof tokens === "number" && tokens > 0);
+  const ai = kind !== "addon" || (actions ?? 0) > 0 || (tokens ?? 0) > 0;
   if (ai) {
     if (actions !== undefined) out.aiActions = actions;
     if (tokens !== undefined) out.aiTokens = tokens;
-    const after = modelChoice(raw.aiAfter, `${path}.aiAfter`, errors);
+    const after = modelChoice(optionalModel.parse(raw.aiAfter), `${path}.aiAfter`, errors);
     if (after) out.aiAfter = after;
     const afterTokens = count(raw, "aiAfterTokens", `${path}.aiAfterTokens`, errors, MAX_AI_TOKENS);
     if (afterTokens !== undefined) out.aiAfterTokens = afterTokens;
@@ -337,33 +368,34 @@ async function parseGroup(raw: unknown, path: string, plan: boolean, errors: Fil
       else errors.push({ path: `${path}.aiModels`, code: "invalid", allowed: ["haiku", "sonnet", "all"] });
     }
     if (has(raw, "aiDefault")) {
-      if (!(MODEL_DEFAULTS as readonly unknown[]).includes(raw.aiDefault)) errors.push({ path: `${path}.aiDefault`, code: "invalid", allowed: [...MODEL_DEFAULTS] });
+      if (!isOneOf(MODEL_DEFAULTS, raw.aiDefault)) errors.push({ path: `${path}.aiDefault`, code: "invalid", allowed: [...MODEL_DEFAULTS] });
       else if (raw.aiModels !== "all" || has(raw, "aiModel")) errors.push({ path: `${path}.aiDefault`, code: "needs_choice" });
-      else out.aiDefault = raw.aiDefault as ModelDefault;
+      else out.aiDefault = raw.aiDefault;
     }
     if (has(raw, "aiModel")) {
-      const m = raw.aiModel;
+      const m = optionalModel.parse(raw.aiModel);
       if (m === null) out.aiModel = null;
-      else if (typeof m !== "string" || !m.trim() || m.length > 200 || !MODEL_NAME.test(m.trim())) errors.push({ path: `${path}.aiModel`, code: "invalid" });
+      else if (!m?.trim() || m.length > 200 || !MODEL_NAME.test(m.trim())) errors.push({ path: `${path}.aiModel`, code: "invalid" });
       else out.aiModel = m.trim();
     }
   }
   return errors.length > before ? null : out;
 }
 
-async function parseFile(file: unknown, errors: FileIssue[], notes: FileIssue[]): Promise<Desired | null> {
+async function parseFile({ file }: { file?: unknown }, errors: FileIssue[], notes: FileIssue[]): Promise<Desired | null> {
   let raw = file;
-  if (typeof raw === "string") {
-    if (raw.length > MAX_LIMITS_FILE_CHARS) {
+  const source = text.safeParse(file).data;
+  if (source !== undefined) {
+    if (source.length > MAX_LIMITS_FILE_CHARS) {
       errors.push({ path: "", code: "too_large" });
       return null;
     }
     try {
-      raw = JSON.parse(raw);
+      raw = JSON.parse(source);
     } catch (error) {
       // JSON.parse names the position, never the content.
-      const at = /position (\d+)/.exec((error as Error).message)?.[1];
-      errors.push({ path: at === undefined ? "" : `line ${(file as string).slice(0, Number(at)).split("\n").length}`, code: "invalid_json" });
+      const at = error instanceof Error ? /position (\d+)/.exec(error.message)?.[1] : undefined;
+      errors.push({ path: at === undefined ? "" : `line ${source.slice(0, Number(at)).split("\n").length}`, code: "invalid_json" });
       return null;
     }
   }
@@ -371,30 +403,36 @@ async function parseFile(file: unknown, errors: FileIssue[], notes: FileIssue[])
     errors.push({ path: "", code: "invalid" });
     return null;
   }
-  unknownKeys(raw, TOP_KEYS, "", errors);
+  unknownKeys(Object.keys(raw), TOP_KEYS, "", errors);
   if (raw.version !== LIMITS_FILE_VERSION) errors.push({ path: "version", code: has(raw, "version") ? "unsupported" : "required" });
   const desired: Desired = { groups: [], defaults: {}, ai: {}, removeMissing: false };
-  if (has(raw, "plans") && !Array.isArray(raw.plans)) errors.push({ path: "plans", code: "invalid" });
-  const plans = Array.isArray(raw.plans) ? raw.plans : [];
-  if (plans.length > MAX_PLANS) errors.push({ path: "plans", code: "too_many", max: MAX_PLANS });
-  for (const [i, p] of plans.slice(0, MAX_PLANS).entries()) {
-    const g = await parseGroup(p, `plans[${i}]`, true, errors, notes);
-    if (g) desired.groups.push(g);
-  }
+  const readGroups = async (section: { plans?: unknown; groups?: unknown }, key: "plans" | "groups") => {
+    const prefix = key === "plans" ? "plans" : "flowplan.groups";
+    const entries = section[key];
+    if (!Array.isArray(entries)) {
+      if (has(section, key)) errors.push({ path: prefix, code: "invalid" });
+      return;
+    }
+    if (entries.length > MAX_PLANS) errors.push({ path: prefix, code: "too_many", max: MAX_PLANS });
+    for (const [i, entry] of entries.slice(0, MAX_PLANS).entries()) {
+      const path = `${prefix}[${i}]`;
+      if (!isObj(entry)) {
+        errors.push({ path, code: "invalid" });
+        continue;
+      }
+      const group = await parseGroup(entry, path, key === "plans", errors, notes);
+      if (group) desired.groups.push(group);
+    }
+  };
+  await readGroups(raw, "plans");
   if (has(raw, "flowplan") && !isObj(raw.flowplan)) errors.push({ path: "flowplan", code: "invalid" });
   const fp = isObj(raw.flowplan) ? raw.flowplan : {};
-  unknownKeys(fp, FLOWPLAN_KEYS, "flowplan.", errors);
+  unknownKeys(Object.keys(fp), FLOWPLAN_KEYS, "flowplan.", errors);
   if (has(fp, "removeMissing")) {
-    if (typeof fp.removeMissing !== "boolean") errors.push({ path: "flowplan.removeMissing", code: "invalid" });
+    if (fp.removeMissing !== true && fp.removeMissing !== false) errors.push({ path: "flowplan.removeMissing", code: "invalid" });
     else desired.removeMissing = fp.removeMissing;
   }
-  if (has(fp, "groups") && !Array.isArray(fp.groups)) errors.push({ path: "flowplan.groups", code: "invalid" });
-  const extra = Array.isArray(fp.groups) ? fp.groups : [];
-  if (extra.length > MAX_PLANS) errors.push({ path: "flowplan.groups", code: "too_many", max: MAX_PLANS });
-  for (const [i, p] of extra.slice(0, MAX_PLANS).entries()) {
-    const g = await parseGroup(p, `flowplan.groups[${i}]`, false, errors, notes);
-    if (g) desired.groups.push(g);
-  }
+  await readGroups(fp, "groups");
   // A group once (directory names compared exactly, as the SSO mappings do).
   const seen = new Set<string>();
   for (const g of desired.groups) {
@@ -404,7 +442,7 @@ async function parseFile(file: unknown, errors: FileIssue[], notes: FileIssue[])
   // The instance's defaults.
   if (has(fp, "defaults") && !isObj(fp.defaults)) errors.push({ path: "flowplan.defaults", code: "invalid" });
   const d = isObj(fp.defaults) ? fp.defaults : {};
-  unknownKeys(d, DEFAULTS_KEYS, "flowplan.defaults.", errors);
+  unknownKeys(Object.keys(d), DEFAULTS_KEYS, "flowplan.defaults.", errors);
   const storage = count(d, "storageMb", "flowplan.defaults.storageMb", errors, 10_000_000);
   if (storage !== undefined) desired.defaults.storageMb = storage;
   const upload = count(d, "uploadMb", "flowplan.defaults.uploadMb", errors, 100_000_000, false);
@@ -418,16 +456,16 @@ async function parseFile(file: unknown, errors: FileIssue[], notes: FileIssue[])
   const workspaces = count(d, "workspaces", "flowplan.defaults.workspaces", errors, 10_000);
   if (workspaces !== undefined) desired.defaults.workspaces = workspaces;
   if (has(fp, "moreLimitsUrl")) {
-    const u = fp.moreLimitsUrl === null ? "" : fp.moreLimitsUrl;
-    if (typeof u !== "string" || u.trim().length > 500 || (u.trim() !== "" && !(/^https?:\/\/\S+$/i.test(u.trim()) && URL.canParse(u.trim())))) errors.push({ path: "flowplan.moreLimitsUrl", code: "invalid_url" });
+    const u = fp.moreLimitsUrl === null ? "" : text.safeParse(fp.moreLimitsUrl).data;
+    if (u === undefined || u.trim().length > 500 || (u.trim() !== "" && !(/^https?:\/\/\S+$/i.test(u.trim()) && URL.canParse(u.trim())))) errors.push({ path: "flowplan.moreLimitsUrl", code: "invalid_url" });
     else desired.moreLimitsUrl = u.trim();
   }
   // The AI quota.
   if (has(fp, "aiQuota") && !isObj(fp.aiQuota)) errors.push({ path: "flowplan.aiQuota", code: "invalid" });
   const a = isObj(fp.aiQuota) ? fp.aiQuota : {};
-  unknownKeys(a, AI_KEYS, "flowplan.aiQuota.", errors);
+  unknownKeys(Object.keys(a), AI_KEYS, "flowplan.aiQuota.", errors);
   if (has(a, "period")) {
-    if ((QUOTA_PERIODS as readonly string[]).includes(a.period as string)) desired.ai.period = a.period as QuotaPeriod;
+    if (isOneOf(QUOTA_PERIODS, a.period)) desired.ai.period = a.period;
     else errors.push({ path: "flowplan.aiQuota.period", code: "invalid", allowed: [...QUOTA_PERIODS] });
   }
   if (has(a, "unit")) {
@@ -435,20 +473,20 @@ async function parseFile(file: unknown, errors: FileIssue[], notes: FileIssue[])
     else errors.push({ path: "flowplan.aiQuota.unit", code: "invalid", allowed: ["tokens", "cost"] });
   }
   if (has(a, "tokensPerAction")) {
-    const v = a.tokensPerAction;
-    if (typeof v !== "number" || !Number.isInteger(v) || v < 1 || v > 10_000_000) errors.push({ path: "flowplan.aiQuota.tokensPerAction", code: "out_of_range", max: 10_000_000 });
+    const v = numeric.safeParse(a.tokensPerAction).data;
+    if (v === undefined || !Number.isInteger(v) || v < 1 || v > 10_000_000) errors.push({ path: "flowplan.aiQuota.tokensPerAction", code: "out_of_range", max: 10_000_000 });
     else desired.ai.tokensPerAction = v;
   }
   if (has(a, "costPerAction")) {
-    const v = a.costPerAction;
-    if (typeof v !== "number" || !Number.isFinite(v) || v <= 0 || v > 1000) errors.push({ path: "flowplan.aiQuota.costPerAction", code: "out_of_range", max: 1000 });
+    const v = numeric.safeParse(a.costPerAction).data;
+    if (v === undefined || v <= 0 || v > 1000) errors.push({ path: "flowplan.aiQuota.costPerAction", code: "out_of_range", max: 1000 });
     else desired.ai.costPerAction = v;
   }
   const defaultActions = count(a, "defaultActions", "flowplan.aiQuota.defaultActions", errors, 10_000_000);
   if (defaultActions !== undefined) desired.ai.defaultActions = defaultActions;
   const defaultTokens = count(a, "defaultTokens", "flowplan.aiQuota.defaultTokens", errors, MAX_AI_TOKENS);
   if (defaultTokens !== undefined) desired.ai.defaultTokens = defaultTokens;
-  const defaultAfter = modelChoice(a.defaultAfter, "flowplan.aiQuota.defaultAfter", errors);
+  const defaultAfter = modelChoice(optionalModel.parse(a.defaultAfter), "flowplan.aiQuota.defaultAfter", errors);
   if (defaultAfter) desired.ai.defaultAfter = defaultAfter;
   const defaultAfterTokens = count(a, "defaultAfterTokens", "flowplan.aiQuota.defaultAfterTokens", errors, MAX_AI_TOKENS);
   if (defaultAfterTokens !== undefined) desired.ai.defaultAfterTokens = defaultAfterTokens;
@@ -456,10 +494,10 @@ async function parseFile(file: unknown, errors: FileIssue[], notes: FileIssue[])
   if (caps.length > 1) for (const k of caps.slice(1)) errors.push({ path: `flowplan.aiQuota.${k}`, code: "duplicate" });
   if (caps.length) {
     const key = caps[0];
-    const v = a[key];
+    const v = nullableNumber.safeParse(a[key]).data;
     const path = `flowplan.aiQuota.${key}`;
     if (v === null) desired.ai.instanceCap = { value: null, path, key };
-    else if (typeof v !== "number" || !Number.isFinite(v) || v < 0 || v > 1e12) errors.push({ path, code: "invalid" });
+    else if (v === undefined || v < 0 || v > 1e12) errors.push({ path, code: "invalid" });
     else desired.ai.instanceCap = { value: v, path, key };
   }
   return errors.length ? null : desired;
@@ -481,14 +519,18 @@ type State = {
   conversion: { period: QuotaPeriod; tokensPerAction: number; costPerAction: number };
   names: Map<string, string>;
 };
+const storedRate = z.union([numeric, z.literal(Infinity)]);
 async function storedConversion() {
-  const out = { period: "month" as QuotaPeriod, tokensPerAction: DEFAULT_TOKENS_PER_ACTION, costPerAction: DEFAULT_COST_PER_ACTION };
+  const out: State["conversion"] = { period: "month", tokensPerAction: DEFAULT_TOKENS_PER_ACTION, costPerAction: DEFAULT_COST_PER_ACTION };
   try {
     const [row] = await settingRow(STATE_KEY);
-    const v = row ? (JSON.parse(row.value) as Obj) : {};
-    if ((QUOTA_PERIODS as readonly string[]).includes(v.period as string)) out.period = v.period as QuotaPeriod;
-    if (typeof v.tokensPerAction === "number" && v.tokensPerAction >= 1) out.tokensPerAction = v.tokensPerAction;
-    if (typeof v.costPerAction === "number" && v.costPerAction > 0) out.costPerAction = v.costPerAction;
+    const v: unknown = row && JSON.parse(row.value);
+    if (!isObj(v)) return out;
+    if (isOneOf(QUOTA_PERIODS, v.period)) out.period = v.period;
+    const tokensPerAction = storedRate.safeParse(v.tokensPerAction).data;
+    if (tokensPerAction !== undefined && tokensPerAction >= 1) out.tokensPerAction = tokensPerAction;
+    const costPerAction = storedRate.safeParse(v.costPerAction).data;
+    if (costPerAction !== undefined && costPerAction > 0) out.costPerAction = costPerAction;
   } catch {}
   return out;
 }
@@ -539,7 +581,7 @@ export type LimitsChange =
 type Plan = {
   changes: LimitsChange[];
   writes: {
-    settings: Record<string, unknown>;
+    settings: Partial<State["settings"]>;
     unit: QuotaUnit | null;
     limits: { target: string; limits: GroupLimits | null }[];
     quota: { scope: string; target: string; rule: { limits: QuotaLimits; exempt: boolean; after: string | null; afterKind: string | null; afterLimits?: QuotaLimits | null } | null }[];
@@ -552,10 +594,10 @@ const sameLimits = (a: QuotaLimits, b: QuotaLimits) => QUOTA_PERIODS.every((p) =
 // `direct`: the file gives tokens (aiTokens), so no actions are shown.
 function side(rule: QuotaState | null, period: QuotaPeriod, factor: number, unit: QuotaUnit, direct = false): QuotaSide | null {
   if (!rule) return null;
-  const limit = typeof rule.limits[period] === "number" ? (rule.limits[period] as number) : null;
+  const limit = rule.limits[period] ?? null;
   const actions = limit === null || (direct && unit === "tokens") ? null : unit === "tokens" ? Math.round(limit / factor) : Math.round((limit / factor) * 100) / 100;
-  const afterLimit = rule.after && typeof rule.afterLimits?.[period] === "number" ? (rule.afterLimits[period] as number) : null;
-  return { actions, limit, period, exempt: rule.exempt, after: rule.after, ...(afterLimit !== null ? { afterLimit } : {}), otherPeriods: QUOTA_PERIODS.some((p) => p !== period && typeof rule.limits[p] === "number") };
+  const afterLimit = rule.after ? (rule.afterLimits?.[period] ?? null) : null;
+  return { actions, limit, period, exempt: rule.exempt, after: rule.after, ...(afterLimit !== null && { afterLimit }), otherPeriods: QUOTA_PERIODS.some((p) => p !== period && rule.limits[p] != null) };
 }
 
 async function plan(desired: Desired, state: State, errors: FileIssue[], notes: FileIssue[] = []): Promise<Plan> {
@@ -577,7 +619,7 @@ async function plan(desired: Desired, state: State, errors: FileIssue[], notes: 
     return false;
   };
   // Models the file sets as model rules count as known for "Danach".
-  const options = [...new Set([...state.options, ...desired.groups.flatMap((g) => (typeof g.aiModel === "string" ? [g.aiModel] : []))])].sort((a, b) => a.localeCompare(b));
+  const options = [...new Set([...state.options, ...desired.groups.flatMap((g) => (g.aiModel == null ? [] : [g.aiModel]))])].sort((a, b) => a.localeCompare(b));
   const resolve = (choice: ModelChoice, path: string): string | null | undefined => {
     if ("off" in choice) return null;
     if (!needsProvider(path)) return undefined;
@@ -608,7 +650,7 @@ async function plan(desired: Desired, state: State, errors: FileIssue[], notes: 
   }
 
   // The instance's defaults.
-  const setting = (field: "defaultUserStorageMb" | "maxUploadMb" | "defaultUserWorkspaces" | "moreLimitsUrl", value: number | string | null | undefined) => {
+  const setting = <K extends keyof State["settings"]>(field: K, value: State["settings"][K] | undefined) => {
     if (value === undefined) return;
     const before = state.settings[field];
     // An empty default and 0 both mean unlimited.
@@ -695,26 +737,26 @@ async function plan(desired: Desired, state: State, errors: FileIssue[], notes: 
     inFile.add(g.target);
     // Limits: the stored row with the file's values.
     const current = state.limits.get(g.target) ?? null;
-    const given = (field: LimitField) => (field === "storageMb" || field === "uploadMb" || field === "workspaces" ? g[field] : g.extra[field]);
-    const touched = LIMIT_FIELDS.some((f) => given(f) !== undefined);
+    const given: GroupLimits = { storageMb: g.storageMb, uploadMb: g.uploadMb, workspaces: g.workspaces, ...g.extra };
+    const touched = LIMIT_FIELDS.some((f) => given[f] !== undefined);
     if (touched) {
-      const next: Obj = { ...(current ?? {}) };
-      for (const field of LIMIT_FIELDS) {
-        const v = given(field);
+      const next: GroupLimits = { ...current };
+      LIMIT_FIELDS.forEach(<K extends LimitField>(field: K) => {
+        const v = given[field];
         if (v === null) delete next[field];
         else if (v !== undefined) next[field] = v;
-      }
+      });
       if (g.kind === "addon") next.storageMode = "add";
       else delete next.storageMode;
       // No row yet and nothing to set: none is created.
       const empty = !LIMIT_FIELDS.some((k) => next[k] !== undefined && next[k] !== null);
-      if ((current || !empty) && JSON.stringify(normalizeGroupLimits(current ?? {})) !== JSON.stringify(normalizeGroupLimits(next as GroupLimits))) {
+      if ((current || !empty) && JSON.stringify(normalizeGroupLimits(current ?? {})) !== JSON.stringify(normalizeGroupLimits(next))) {
         for (const field of [...LIMIT_FIELDS, "storageMode"] as const) {
           const before = current?.[field] ?? null;
-          const after = (next[field] as number | string | boolean | undefined) ?? null;
+          const after = next[field] ?? null;
           if (before !== after) changes.push({ area: "limits", target: g.target, name: g.name, field, before, after });
         }
-        writes.limits.push({ target: g.target, limits: next as GroupLimits });
+        writes.limits.push({ target: g.target, limits: next });
       }
     }
     const ai = amount(g.aiActions, g.aiTokens, g.path, "aiActions", "aiTokens");
@@ -751,10 +793,10 @@ async function plan(desired: Desired, state: State, errors: FileIssue[], notes: 
           name: g.name,
           before: cur ? cur.model : null,
           after: model,
-          ...(cur?.choice ? { beforeChoice: true } : {}),
-          ...(model !== null && choice ? { afterChoice: true } : {}),
-          ...(curSmallest ? { beforeSmallest: true } : {}),
-          ...(smallest ? { afterSmallest: true } : {}),
+          ...(!!cur?.choice && { beforeChoice: true }),
+          ...(model !== null && choice && { afterChoice: true }),
+          ...(curSmallest && { beforeSmallest: true }),
+          ...(smallest && { afterSmallest: true }),
         });
         writes.models.push({ target: g.target, model, kind: state.provider?.kind ?? "", choice: model !== null && choice, smallest });
       }
@@ -776,7 +818,7 @@ async function plan(desired: Desired, state: State, errors: FileIssue[], notes: 
     }
     for (const [target, m] of state.models)
       if (isDirectoryKey(target) && !inFile.has(target)) {
-        changes.push({ area: "model", target, name: nameOf(state, target), before: m.model, after: null, ...(m.choice ? { beforeChoice: true } : {}), ...(m.choice && m.smallest ? { beforeSmallest: true } : {}) });
+        changes.push({ area: "model", target, name: nameOf(state, target), before: m.model, after: null, ...(m.choice && { beforeChoice: true }), ...(m.choice && m.smallest && { beforeSmallest: true }) });
         writes.models.push({ target, model: null, kind: m.kind });
       }
   }
@@ -784,10 +826,11 @@ async function plan(desired: Desired, state: State, errors: FileIssue[], notes: 
   if (unit !== state.unit) {
     const written = new Set(writes.quota.map((w) => `${w.scope}|${w.target}`));
     for (const [key, rule] of state.quota) {
-      if (written.has(key) || !QUOTA_PERIODS.some((p) => typeof rule.limits[p] === "number" || typeof rule.afterLimits?.[p] === "number")) continue;
+      if (written.has(key) || !QUOTA_PERIODS.some((p) => rule.limits[p] != null || rule.afterLimits?.[p] != null)) continue;
       const [scope, target] = [key.slice(0, key.indexOf("|")), key.slice(key.indexOf("|") + 1)];
+      if (!isOneOf(QUOTA_SCOPES, scope)) throw new Error("Invalid quota scope");
       const next = { ...rule, limits: {}, afterLimits: null };
-      changes.push({ area: "quota", scope: scope as "group", target, name: scope === "group" ? nameOf(state, target) : scope === "user" ? ((await orm.select({ name: usersTable.name }).from(usersTable).where(eq(usersTable.id, target)).limit(1))[0]?.name ?? target) : target, before: side(rule, conversion.period, stateFactor, state.unit), after: side(next, conversion.period, factor, unit), unit, currency: state.currency });
+      changes.push({ area: "quota", scope, target, name: scope === "group" ? nameOf(state, target) : scope === "user" ? ((await orm.select({ name: usersTable.name }).from(usersTable).where(eq(usersTable.id, target)).limit(1))[0]?.name ?? target) : target, before: side(rule, conversion.period, stateFactor, state.unit), after: side(next, conversion.period, factor, unit), unit, currency: state.currency });
       writes.quota.push({ scope, target, rule: next });
     }
   }
@@ -803,7 +846,7 @@ export async function importLimitsFile(user: Identity, input: { file?: unknown; 
   const dryRun = input.dryRun !== false;
   const errors: FileIssue[] = [];
   const notes: FileIssue[] = [];
-  const desired = await parseFile(input.file, errors, notes);
+  const desired = await parseFile(input, errors, notes);
   const state = await currentState();
   const result = desired ? await plan(desired, state, errors, notes) : null;
   const done = (applied: boolean): LimitsImportResult => ({ ok: !errors.length, dryRun, applied, errors: errors.slice(0, MAX_ERRORS), errorCount: errors.length, notes, changes: errors.length ? [] : (result?.changes ?? []) });
@@ -903,10 +946,10 @@ export async function exportLimitsFile(user: Identity) {
   // The continuation's limit as aiAfterTokens (tokens, the export's period).
   const afterLimitOf = (q: QuotaState, what: string, set: (v: number) => void) => {
     if (!q.after || !q.afterLimits) return;
-    const others = QUOTA_PERIODS.filter((p) => p !== period && typeof q.afterLimits![p] === "number");
+    const others = QUOTA_PERIODS.filter((p) => p !== period && q.afterLimits?.[p] != null);
     if (others.length) skipped.push(`${what}: limits after the quota per ${others.join(", ")} (only "${period}" is exported)`);
     const v = q.afterLimits[period];
-    if (typeof v !== "number") return;
+    if (v == null) return;
     if (state.unit === "tokens") set(v);
     else skipped.push(`${what}: limit after the quota in ${state.currency} (only tokens are exported)`);
   };
@@ -914,25 +957,34 @@ export async function exportLimitsFile(user: Identity) {
     for (const f of MODEL_FAMILIES) if (familyModel(f, state.options, state.prices) === m) return f;
     return m;
   };
+  type GroupEntry = {
+    kind: Kind;
+    aiAfter?: string;
+    aiAfterTokens?: number;
+    aiTokens?: number;
+    aiActions?: number;
+    aiModels?: DesiredGroup["aiModels"];
+    aiDefault?: ModelDefault;
+    aiModel?: string;
+  } & Partial<Record<"storageMb" | "uploadMb" | "workspaces", number>> & Partial<Record<(typeof EXTRA_LIMITS)[number]["key"], number | boolean>>;
   // A group's fields; null when the group has nothing to say.
   const groupEntry = (target: string, what: string) => {
-    const entry: Obj = {};
     const l = state.limits.get(target);
-    entry.kind = l?.storageMode === "add" ? "addon" : "plan";
-    if (l) for (const k of ["storageMb", "uploadMb", "workspaces"] as const) if (typeof l[k] === "number") entry[k] = l[k];
-    if (l) for (const { key, field } of EXTRA_LIMITS) if (typeof l[field] === "number" || typeof l[field] === "boolean") entry[key] = l[field];
+    const entry: GroupEntry = { kind: l?.storageMode === "add" ? "addon" : "plan" };
+    if (l) for (const k of ["storageMb", "uploadMb", "workspaces"] as const) if (l[k] != null) entry[k] = l[k];
+    if (l) for (const { key, field } of EXTRA_LIMITS) if (l[field] != null) entry[key] = l[field];
     const q = state.quota.get(`group|${target}`);
     if (q) {
       if (q.exempt) skipped.push(`${what}: AI quota exempt (not representable)`);
       else {
-        const others = QUOTA_PERIODS.filter((p) => p !== period && typeof q.limits[p] === "number");
+        const others = QUOTA_PERIODS.filter((p) => p !== period && q.limits[p] != null);
         if (others.length) skipped.push(`${what}: AI limits per ${others.join(", ")} (only "${period}" is exported)`);
         // Tokens directly with the unit "tokens" (aiTokens), actions with cost.
-        if (typeof q.limits[period] === "number") {
-          if (state.unit === "tokens") entry.aiTokens = q.limits[period] as number;
-          else entry.aiActions = toActions(q.limits[period] as number, what);
+        if (q.limits[period] != null) {
+          if (state.unit === "tokens") entry.aiTokens = q.limits[period];
+          else entry.aiActions = toActions(q.limits[period], what);
         }
-        if (typeof q.limits[period] === "number" || q.after) entry.aiAfter = q.after && state.provider && q.afterKind === state.provider.kind ? modelName(q.after) : "off";
+        if (q.limits[period] != null || q.after) entry.aiAfter = q.after && state.provider && q.afterKind === state.provider.kind ? modelName(q.after) : "off";
         afterLimitOf(q, what, (v) => (entry.aiAfterTokens = v));
       }
     }
@@ -958,8 +1010,8 @@ export async function exportLimitsFile(user: Identity) {
     return Object.keys(entry).length > 1 ? entry : null;
   };
   const targets = new Set<string>([...state.limits.keys(), ...[...state.quota.keys()].filter((k) => k.startsWith("group|")).map((k) => k.slice(6)), ...state.models.keys()]);
-  const plans: Obj[] = [];
-  const groups: Obj[] = [];
+  const plans: (GroupEntry & { group: string })[] = [];
+  const groups: (GroupEntry & { workspaceGroup: { workspace: string; group: string } })[] = [];
   for (const target of [...targets].sort((a, b) => nameOf(state, a).localeCompare(nameOf(state, b)))) {
     if (isDirectoryKey(target)) {
       const e = groupEntry(target, directoryName(target));
@@ -993,21 +1045,23 @@ export async function exportLimitsFile(user: Identity) {
   for (const r of await modelRules()) if (r.scope !== "group") skipped.push(`model rule ${r.scope === "role" ? `for role ${r.target}` : "for a single person"} (not part of the file)`);
   const def = state.quota.get("default|");
   const inst = state.quota.get("instance|");
-  const aiQuota: Obj = { period, unit: state.unit, ...(state.unit === "tokens" ? { tokensPerAction } : { costPerAction }) };
+  type ExportQuota = Omit<DesiredAi, "instanceCap" | "defaultAfter"> & { defaultAfter?: string }
+    & Partial<Record<NonNullable<DesiredAi["instanceCap"]>["key"], number>>;
+  const aiQuota: ExportQuota = { period, unit: state.unit, ...(state.unit === "tokens" ? { tokensPerAction } : { costPerAction }) };
   for (const [what, r] of [["default", def], ["instance ceiling", inst]] as const) {
-    const others = r ? QUOTA_PERIODS.filter((p) => p !== period && typeof r.limits[p] === "number") : [];
+    const others = r ? QUOTA_PERIODS.filter((p) => p !== period && r.limits[p] != null) : [];
     if (others.length) skipped.push(`AI ${what}: limits per ${others.join(", ")} (only "${period}" is exported)`);
   }
   if (def) {
-    if (typeof def.limits[period] === "number") {
-      if (state.unit === "tokens") aiQuota.defaultTokens = def.limits[period] as number;
-      else aiQuota.defaultActions = toActions(def.limits[period] as number, "default");
+    if (def.limits[period] != null) {
+      if (state.unit === "tokens") aiQuota.defaultTokens = def.limits[period];
+      else aiQuota.defaultActions = toActions(def.limits[period], "default");
     }
     aiQuota.defaultAfter = def.after && state.provider && def.afterKind === state.provider.kind ? modelName(def.after) : "off";
     afterLimitOf(def, "default", (v) => (aiQuota.defaultAfterTokens = v));
   }
-  if (inst && typeof inst.limits[period] === "number") {
-    const v = inst.limits[period] as number;
+  if (inst && inst.limits[period] != null) {
+    const v = inst.limits[period];
     if (state.unit === "tokens") aiQuota.instanceCapTokens = v;
     else if (state.currency === "USD") aiQuota.instanceCapUsd = v;
     else aiQuota.instanceCap = v;
@@ -1020,13 +1074,13 @@ export async function exportLimitsFile(user: Identity) {
       defaults: {
         storageMb: state.settings.defaultUserStorageMb ?? 0,
         uploadMb: state.settings.maxUploadMb,
-        ...(state.settings.defaultUserWorkspaces !== null ? { workspaces: state.settings.defaultUserWorkspaces } : {}),
+        ...(state.settings.defaultUserWorkspaces !== null && { workspaces: state.settings.defaultUserWorkspaces }),
       },
       aiQuota,
       moreLimitsUrl: state.settings.moreLimitsUrl,
       removeMissing: false,
-      ...(groups.length ? { groups } : {}),
+      ...(!!groups.length && { groups }),
     },
-    ...(skipped.length ? { _skipped: skipped } : {}),
+    ...(!!skipped.length && { _skipped: skipped }),
   };
 }

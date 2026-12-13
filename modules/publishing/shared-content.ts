@@ -131,7 +131,7 @@ async function source(token: string, pageId?: string, rowId?: string) {
       : [];
   // As stored (merged on write) and as guests see it (shown and hashed):
   // without what the field rules hide from public readers.
-  const stored: Record<string, unknown> = row
+  const stored: Row["cells"] = row
     ? JSON.parse(String(row.cells))
     : {};
   const cells = context.record ? recordCells(context.record) : stripCells(stored, publicHiddenFieldIds(fields));
@@ -174,7 +174,8 @@ export function recordWritableFields(scope: RecordScope) {
 export async function sharedContent(token: string, pageId?: string, rowId?: string) {
   const content = await sharedContentOf(token, pageId, rowId);
   if (!(await moduleOff("comments"))) return content;
-  return { ...content, role: content.role === "commenter" ? ("viewer" as const) : content.role, comments: [] as SharedComment[], commentsOff: true };
+  const comments: SharedComment[] = [];
+  return { ...content, role: content.role === "commenter" ? ("viewer" as const) : content.role, comments, commentsOff: true };
 }
 
 // Scope the one-reload draft without copying the share token into browser storage.
@@ -184,6 +185,11 @@ export async function sharedInteractionProps(token: string, pageId: string, rowI
   return { token, initial, draftScope };
 }
 
+const shareFileColumns = {
+  id: filesTable.id,
+  name: sql<string>`${filesTable.name}`,
+  mime: sql<string>`${filesTable.mime}`,
+};
 async function sharedContentOf(token: string, pageId?: string, rowId?: string) {
   const s = await source(token, pageId, rowId);
   if (s.record) return await sharedRecordContent(token, s, s.record);
@@ -194,11 +200,11 @@ async function sharedContentOf(token: string, pageId?: string, rowId?: string) {
   if (s.row)
     for (const f of fields)
       if (f.type === "relation" && f.relationPage && !related[f.relationPage]) {
-        const target = JSON.parse(
+        const target: Field[] = JSON.parse(
           String(
             (await orm.select({ fields: databasesTable.fields }).from(databasesTable).where(eq(databasesTable.page_id, f.relationPage)).limit(1))[0]?.fields || "[]",
           ),
-        ) as Field[];
+        );
         related[f.relationPage] = (
           await orm
             .select({ id: rowsTable.id, cells: rowsTable.cells })
@@ -217,9 +223,9 @@ async function sharedContentOf(token: string, pageId?: string, rowId?: string) {
       }
   const files = await flatMapAsync(
     await orm
-      .select({ id: filesTable.id, name: filesTable.name, mime: filesTable.mime })
+      .select(shareFileColumns)
       .from(filesTable)
-      .where(and(eq(filesTable.page_id, s.page.id), isNull(filesTable.deleted_at))) as { id: string; name: string; mime: string }[],
+      .where(and(eq(filesTable.page_id, s.page.id), isNull(filesTable.deleted_at))),
     async (f) => {
     const url = await shareFileUrl(token, `/api/files/${f.id}`);
     return url ? [{ url, name: f.name, mime: f.mime }] : [];
@@ -254,11 +260,11 @@ async function sharedContentOf(token: string, pageId?: string, rowId?: string) {
     // Tag-backed properties offer only the tags of this record (#79): the
     // workspace's other tags stay unknown to the link.
     fields: s.row
-      ? fields.map((f) =>
-          isTagField(f)
-            ? { ...f, options: (f.options || []).filter((o) => Array.isArray(s.cells[f.id]) && (s.cells[f.id] as unknown[]).includes(o)) }
-            : f,
-        )
+      ? fields.map((f) => {
+          if (!isTagField(f)) return f;
+          const tags = s.cells[f.id];
+          return { ...f, options: (f.options || []).filter((o) => Array.isArray(tags) && tags.includes(o)) };
+        })
       : [],
     cells: s.row
       ? Object.fromEntries(
@@ -283,13 +289,14 @@ async function sharedContentOf(token: string, pageId?: string, rowId?: string) {
 }
 async function sharedRecordContent(token: string, s: Awaited<ReturnType<typeof source>>, scope: RecordScope) {
   const fields = recordWritableFields(scope);
+  const related: Record<string, { id: string; cells: { title: string } }[]> = {};
   // Only the files this record uses (modules/publishing/record-share.ts recordFile).
   const files = await flatMapAsync([...(await recordFileIds(scope))].slice(0, 500), async (fid) => {
     const [f] = await orm
-      .select({ id: filesTable.id, name: filesTable.name, mime: filesTable.mime })
+      .select(shareFileColumns)
       .from(filesTable)
       .where(and(eq(filesTable.id, fid), eq(filesTable.page_id, scope.page.id), isNull(filesTable.deleted_at)))
-      .limit(1) as { id: string; name: string; mime: string }[];
+      .limit(1);
     const url = f ? await shareFileUrl(token, `/api/files/${f.id}`) : "";
     return f && url ? [{ url, name: f.name, mime: f.mime }] : [];
   });
@@ -312,7 +319,7 @@ async function sharedRecordContent(token: string, s: Awaited<ReturnType<typeof s
           : (s.cells[f.id] ?? null),
       ]),
     ),
-    related: {} as Record<string, { id: string; cells: { title: string } }[]>,
+    related,
     files,
     // A publication is read by anyone: guest comments stay with the links.
     comments: scope.publication
@@ -320,14 +327,15 @@ async function sharedRecordContent(token: string, s: Awaited<ReturnType<typeof s
       : await comments(and(eq(sharedCommentsTable.page_id, scope.page.id), eq(sharedCommentsTable.row_id, scope.row.id))),
   };
 }
+const cellPatch = z.record(z.string(), z.unknown());
 async function validatedCells(
-  input: unknown,
+  input: Parameters<typeof cellPatch.parse>[0],
   fields: Field[],
-  current: Record<string, unknown>,
+  current: Row["cells"],
   // `allowed`: a shared record names the properties guests may write.
   share: { token: string; pages: { id: string }[]; pageId: string; allowed?: Set<string> },
 ) {
-  const patch = z.record(z.string(), z.unknown()).parse(input);
+  const patch = cellPatch.parse(input);
   const cells = { ...current };
   for (const [key, value] of Object.entries(patch)) {
     const f = fields.find((f) => f.id === key && (share.allowed ? share.allowed.has(f.id) : guestWritable(f, share.pages, fields)));
@@ -389,14 +397,16 @@ async function validatedCells(
       try {
         cells[key] = numberCell(f, value);
       } catch (e) {
-        throw new HttpError(400, `${f.name}: ${(e as Error).message}`);
+        if (!(e instanceof Error)) throw e;
+        throw new HttpError(400, `${f.name}: ${e.message}`);
       }
     } else if (f.type === "checkbox") cells[key] = z.boolean().parse(value);
     else if (f.type === "multiselect") {
       const values = z.array(z.string()).max(100).parse(value);
       // Tag-backed: only the record's own tags (removing works, new or
       // other tags do not).
-      const allowed = isTagField(f) ? (Array.isArray(current[key]) ? (current[key] as unknown[]) : []) : f.options || [];
+      const tags = current[key];
+      const allowed = isTagField(f) ? (Array.isArray(tags) ? tags : []) : f.options || [];
       if (values.some((v) => !allowed.includes(v)))
         throw new HttpError(400, "Ungültige Auswahl.");
       cells[key] = [...new Set(values)];
@@ -538,27 +548,27 @@ export async function limitLiveChanges(token: string) {
 type Source = Awaited<ReturnType<typeof source>>;
 // A link's guest comments on a page or record, oldest first.
 const comments = async (where: ReturnType<typeof and>) =>
-  (await orm
+  await orm
     .select({
       id: sharedCommentsTable.id,
       name: sharedCommentsTable.name,
       body: sharedCommentsTable.body,
-      resolved: sharedCommentsTable.resolved,
-      created_at: sharedCommentsTable.created_at,
+      resolved: sql`${sharedCommentsTable.resolved}`.mapWith(sharedCommentsTable.resolved),
+      created_at: sql<SharedComment["created_at"]>`${sharedCommentsTable.created_at}`,
     })
     .from(sharedCommentsTable)
     .where(where)
     .orderBy(asc(sharedCommentsTable.created_at), asc(sharedCommentsTable.id))
-    .limit(500)) as SharedComment[];
+    .limit(500);
 const touchPage = async (pageId: string) => await orm.update(pagesTable).set({ updated_at: nowText() }).where(eq(pagesTable.id, pageId));
 // The page's creator hears of a guest's record or comment.
 const guestNotice = async (userId: string | null, body: string, pageId: string) =>
   await orm.insert(notificationsTable).values({ id: id(), user_id: userId, body, page_id: pageId, kind: "guest" });
 // A guest's change of a record's properties (and its document's text).
-const guestCells = async (rowId: string, cells: Record<string, unknown>, content?: string) =>
+const guestCells = async (rowId: string, cells: Row["cells"], content?: string) =>
   await orm
     .update(rowsTable)
-    .set({ cells: JSON.stringify(cells), ...(content === undefined ? {} : { content }), version: sql`${rowsTable.version} + 1`, updated_at: nowText(), updated_by: null })
+    .set({ cells: JSON.stringify(cells), ...(content !== undefined && { content }), version: sql`${rowsTable.version} + 1`, updated_at: nowText(), updated_by: null })
     .where(eq(rowsTable.id, rowId));
 const cellShare = (token: string, s: Source) => ({
   token,
@@ -569,15 +579,13 @@ const cellShare = (token: string, s: Source) => ({
 // Pages a guest's links may point to: the share's pages with its root; for a
 // shared record only the share's pages (none yet), never its database.
 const linkTargets = (s: Source) => (s.record ? s.pages : [s.root, ...s.pages.filter((p) => p.id !== s.root.id)]);
-export async function mutateSharedContent(token: string, input: unknown) {
-  const b = z
-    .object({
-      action: z.enum(["comment", "save", "create", "cells", "live"]),
-      pageId: z.string().uuid(),
-      rowId: z.string().uuid().optional(),
-    })
-    .passthrough()
-    .parse(input);
+const mutationInput = z.object({
+  action: z.enum(["comment", "save", "create", "cells", "live"]),
+  pageId: z.string().uuid(),
+  rowId: z.string().uuid().optional(),
+}).passthrough();
+export async function mutateSharedContent(token: string, input: Parameters<typeof mutationInput.parse>[0]) {
+  const b = mutationInput.parse(input);
   return await transaction(async () => {
     const s = await source(token, b.pageId, b.rowId);
     if (s.role === "viewer" || (b.action !== "comment" && s.role !== "editor"))
@@ -706,7 +714,7 @@ export async function mutateSharedContent(token: string, input: unknown) {
 async function liveSync(
   token: string,
   s: Awaited<ReturnType<typeof source>>,
-  input: Record<string, unknown>,
+  input: z.output<typeof mutationInput>,
 ) {
   if (s.page.kind !== "document" && !s.row)
     throw new HttpError(

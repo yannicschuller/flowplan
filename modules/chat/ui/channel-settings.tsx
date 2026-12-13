@@ -11,11 +11,14 @@
 // Single choices save at once with a "Gespeichert" next to the section's
 // heading; the name, topic and description save together.
 import { displayDateTime } from "@/modules/shared/display-date";
-import { useCallback, useEffect, useId, useMemo, useState } from "react";
+import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
+import { useCallback, useId, useMemo, useRef, useState } from "react";
 import dynamic from "@/modules/ui/ui/lazy-view";
 import { Archive, Bell, ClockCounterClockwise, FileText, GearSix, Hash, LinkSimple, Lock, ShieldCheck, SignOut, Trash, UsersThree, X } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
-import { Avatar, Modal, PageIcon, api, reportError } from "@/modules/ui/ui/ui";
+import { classifyError } from "@/modules/shared/error-kinds";
+import { redactSecrets } from "@/modules/platform/redact";
+import { ApiError, Avatar, Modal, PageIcon, api, friendlyError, reportError } from "@/modules/ui/ui/ui";
 import { confirmDanger } from "@/modules/ui/ui/confirm-dialog";
 import { Switch, useSaveState, type SaveStatus } from "@/modules/ui/ui/form-primitives";
 import { ChoiceCards, Segmented, SettingsDialog, SettingsFooter, SettingsGroup, SettingsNote as Note, SettingsRow as Row, SettingsSection as Section, type SettingsSectionItem } from "@/modules/settings-kit/ui/settings-dialog";
@@ -44,6 +47,21 @@ const RETENTION_CHOICES = [1, 7, 30, 90, 180, 365, 730] as const;
 
 export type SettingsSection = "general" | "members" | "rights" | "notify" | "history";
 
+function settingsFailure(cause: unknown) {
+  const { kind, detail } = classifyError(cause instanceof Error ? cause : null);
+  const refusal = cause instanceof ApiError && !cause.transient && cause.status >= 400 && cause.status < 500;
+  return refusal && detail && redactSecrets(detail) === detail ? { kind, detail } : { kind };
+}
+
+function reportSettingsFailure(cause: unknown) {
+  if (cause instanceof Error && cause.name === "AbortError") return;
+  reportError(settingsFailure(cause));
+}
+
+function runSettingsAction(action: Promise<unknown>) {
+  action.catch(reportSettingsFailure);
+}
+
 export function ChannelSettingsDialog({
   ctx,
   channel: initial,
@@ -62,11 +80,11 @@ export function ChannelSettingsDialog({
   const t = useT();
   const [channel, setChannel] = useState(initial);
   const [status, run] = useSaveState();
-  const list = useChatList(ctx.workspaceId).list;
+  const list = useChatList(ctx.workspaceId, ctx.me.id).list;
   const words = useChatWords(useMemo(() => [channel], [channel]));
   const title = conversationTitle(channel, ctx.me.id, words);
   const isChannel = channel.kind === "channel";
-  const sections = useMemo(
+  const sections = useMemo<readonly SettingsSectionItem<SettingsSection>[]>(
     () =>
       (
         [
@@ -75,8 +93,8 @@ export function ChannelSettingsDialog({
           isChannel && { id: "rights", label: t("Rechte", "Permissions"), icon: ShieldCheck },
           { id: "notify", label: t("Benachrichtigungen", "Notifications"), icon: Bell },
           { id: "history", label: t("Verlauf", "History"), icon: ClockCounterClockwise },
-        ] as const
-      ).filter(Boolean) as readonly SettingsSectionItem<SettingsSection>[],
+        ] satisfies (false | SettingsSectionItem<SettingsSection>)[]
+      ).filter((section) => section !== false),
     [isChannel, t],
   );
   const [section, setSection] = useState<SettingsSection>(firstSection && sections.some((s) => s.id === firstSection) ? firstSection : sections[0].id);
@@ -90,18 +108,22 @@ export function ChannelSettingsDialog({
   }, [channel.id, onChanged]);
   // A command that saves at once: "Speichert …", then "Gespeichert".
   const save = useCallback(
-    async (body: Record<string, unknown>) => {
+    async (body: SettingsCommand) => {
       const result = await run(async () => {
-        const answer = await api<Record<string, unknown>>("/api/command", body);
-        await refresh();
-        return answer;
+        try {
+          const answer = await api<SettingsAnswer>("/api/command", body);
+          await refresh();
+          return answer;
+        } catch (cause) {
+          throw new Error(friendlyError(settingsFailure(cause)));
+        }
       });
       if (result === undefined) return null;
       return result;
     },
     [run, refresh],
   );
-  const update = (fields: Record<string, unknown>) => save({ action: "chat.channel.update", channelId: channel.id, ...fields });
+  const update = (fields: ChannelFields) => save({ action: "chat.channel.update", channelId: channel.id, ...fields });
 
   return (
     <SettingsDialog
@@ -121,8 +143,35 @@ export function ChannelSettingsDialog({
   );
 }
 
-type Save = (body: Record<string, unknown>) => Promise<Record<string, unknown> | null>;
-type Update = (fields: Record<string, unknown>) => Promise<Record<string, unknown> | null>;
+type ChannelFields = {
+  name?: string;
+  nameCipher?: string;
+  topic?: string | null;
+  description?: string | null;
+  icon?: string | null;
+  private?: boolean;
+  archived?: boolean;
+  linkedPageId?: string | null;
+  postRule?: PostRule;
+  mentionRule?: MentionRule;
+  callRule?: CallRule;
+  threadsOnly?: boolean;
+  slowMode?: number | null;
+  retentionDays?: number | null;
+  voice?: boolean;
+};
+type NotifyFields = { level: NotifyLevel | null } | { mutedUntil: number | null };
+type MemberCommand = { action: "chat.channel.members" | "chat.channel.admins"; channelId: string } & ({ add: string[] } | { remove: string[] });
+type SettingsCommand =
+  | ({ action: "chat.channel.update"; channelId: string } & ChannelFields)
+  | ({ action: "chat.notify"; channelId: string } & NotifyFields)
+  | MemberCommand
+  | { action: "chat.channel.join"; channelId: string }
+  | { action: "chat.showTyping" | "chat.receipts"; on: boolean };
+type ChannelPeople = { people: ChannelPerson[]; more: boolean };
+type SettingsAnswer = { ok: boolean } | ChannelPeople | { notify: NotifyLevel; own: boolean; mutedUntil: number | null } | { showTyping: boolean } | { receipts: boolean };
+type Save = (body: SettingsCommand) => Promise<SettingsAnswer | null>;
+type Update = (fields: ChannelFields) => Promise<SettingsAnswer | null>;
 
 // ---- Allgemein ----
 
@@ -162,7 +211,7 @@ function GeneralSection({
     if (!dirty || (!channel.general && !name.trim())) return;
     setBusy(true);
     try {
-      const fields: Record<string, unknown> = {};
+      const fields: ChannelFields = {};
       if (!channel.general && name.trim() !== title)
         Object.assign(fields, encrypted && channel.spaceId ? { nameCipher: await encryptChat(channel.spaceId, channel.id, NAME_PART, name.trim()) } : { name: name.trim() });
       if (!encrypted) {
@@ -170,11 +219,12 @@ function GeneralSection({
         if (description.trim() !== (channel.description ?? "")) fields.description = description.trim() || null;
       }
       await update(fields);
-    } catch (e) {
-      reportError(e);
     } finally {
       setBusy(false);
     }
+  };
+  const changeIcon = async (icon: string | null) => {
+    if (await update({ icon })) setPicking(false);
   };
   return (
     <Section title={t("Allgemein", "General")} hint={t("Wie der Kanal heißt und worum es geht.", "What the channel is called and what it's about.")} status={status}>
@@ -183,7 +233,7 @@ function GeneralSection({
         title={t("Name und Beschreibung", "Name and description")}
         onSubmit={(e) => {
           e.preventDefault();
-          void submit();
+          runSettingsAction(submit());
         }}
       >
         <Row label={t("Name", "Name")} htmlFor={`${id}-name`} hint={channel.general ? t("„Allgemein“ hat jeder Bereich – sein Name bleibt.", "Every space has “General” – its name stays.") : undefined} wide>
@@ -259,7 +309,7 @@ function GeneralSection({
                   ? t("Kanal privat machen? Mitglied wird, wer ihn schon geöffnet hat; alle anderen sehen ihn nicht mehr.", "Make the channel private? Everyone who has opened it becomes a member; nobody else sees it any more.")
                   : t("Kanal öffentlich machen? Alle, die den Bereich lesen dürfen, sehen dann seinen ganzen Verlauf.", "Make the channel public? Everyone who may read the space then sees its whole history."),
                 v === "private" ? t("Privat machen", "Make private") : t("Öffentlich machen", "Make public"),
-              ).then((ok) => (ok ? update({ private: v === "private" }) : null))
+              ).then((ok) => (ok ? update({ private: v === "private" }) : null)).catch(reportSettingsFailure)
             }
           />
         </Row>
@@ -278,9 +328,9 @@ function GeneralSection({
                 type="button"
                 className="button sd-danger-button"
                 onClick={() =>
-                  void (channel.archived ? Promise.resolve(true) : confirmDanger(t("Diesen Kanal archivieren?", "Archive this channel?"), t("Archivieren", "Archive"))).then(async (ok) => {
+                  runSettingsAction((channel.archived ? Promise.resolve(true) : confirmDanger(t("Diesen Kanal archivieren?", "Archive this channel?"), t("Archivieren", "Archive"))).then(async (ok) => {
                     if (ok && (await update({ archived: !channel.archived })) && !channel.archived) onClose();
-                  })
+                  }))
                 }
               >
                 <Archive size={15} aria-hidden="true" />
@@ -294,15 +344,11 @@ function GeneralSection({
                 type="button"
                 className="button sd-danger-button"
                 onClick={() =>
-                  void confirmDanger(t("Diesen Kanal mit allen Nachrichten löschen?", "Delete this channel with all its messages?"), t("Löschen", "Delete")).then(async (ok) => {
+                  runSettingsAction(confirmDanger(t("Diesen Kanal mit allen Nachrichten löschen?", "Delete this channel with all its messages?"), t("Löschen", "Delete")).then(async (ok) => {
                     if (!ok) return;
-                    try {
-                      await api("/api/command", { action: "chat.channel.delete", channelId: channel.id });
-                      onLeft();
-                    } catch (e) {
-                      reportError(e);
-                    }
-                  })
+                    await api("/api/command", { action: "chat.channel.delete", channelId: channel.id });
+                    onLeft();
+                  }))
                 }
               >
                 <Trash size={15} aria-hidden="true" />
@@ -319,9 +365,7 @@ function GeneralSection({
               <button
                 type="button"
                 className="button compact"
-                onClick={() =>
-                  void update({ icon: null }).then(() => setPicking(false))
-                }
+                onClick={() => runSettingsAction(changeIcon(null))}
               >
                 <X size={14} aria-hidden="true" />
                 {t("Symbol entfernen", "Remove icon")}
@@ -330,9 +374,7 @@ function GeneralSection({
           )}
           <EmojiPicker
             selected={channel.icon || undefined}
-            onSelect={async (emoji) => {
-              if (await update({ icon: emoji })) setPicking(false);
-            }}
+            onSelect={(emoji) => changeIcon(emoji).catch(reportSettingsFailure)}
           />
         </Modal>
       )}
@@ -370,7 +412,7 @@ function LinkedPage({ ctx, channel, update }: { ctx: ChatContext; channel: Chann
                 {linkedTitle}
               </button>
               {channel.mayManage && (
-                <button type="button" className="icon-button" aria-label={t("Verknüpfung entfernen", "Remove link")} title={t("Verknüpfung entfernen", "Remove link")} onClick={() => void update({ linkedPageId: null })}>
+                <button type="button" className="icon-button" aria-label={t("Verknüpfung entfernen", "Remove link")} title={t("Verknüpfung entfernen", "Remove link")} onClick={() => runSettingsAction(update({ linkedPageId: null }))}>
                   <X size={14} />
                 </button>
               )}
@@ -397,25 +439,26 @@ function LinkedPage({ ctx, channel, update }: { ctx: ChatContext; channel: Chann
                 }}
               />
               {open && matches.length > 0 && (
-                <ul className="mx-0 mt-1 mb-0 list-none rounded-[0.5rem] border border-border bg-background p-1" id={`${id}-pages`} role="listbox" aria-label={t("Seiten", "Pages")}>
+                <div className="mx-0 mt-1 mb-0 list-none rounded-[0.5rem] border border-border bg-background p-1" id={`${id}-pages`} role="listbox" aria-label={t("Seiten", "Pages")}>
                   {matches.map((p) => (
-                    <li key={p.id} role="option" aria-selected={false}>
+                    <div key={p.id} role="option" aria-selected={false}>
                       <button
                         type="button"
                         className="flex w-full items-center gap-2 rounded-control [border:0] [background:none] p-2 text-left text-foreground hover:[background:var(--hover)]"
                         onClick={() =>
-                          void update({ linkedPageId: p.id }).then(() => {
+                          runSettingsAction(update({ linkedPageId: p.id }).then((saved) => {
+                            if (!saved) return;
                             setQuery("");
                             setOpen(false);
-                          })
+                          }))
                         }
                       >
                         <PageIcon name={p.icon || (p.kind === "database" ? "table" : "file")} size={16} />
                         <span>{p.title || t("Ohne Titel", "Untitled")}</span>
                       </button>
-                    </li>
+                    </div>
                   ))}
-                </ul>
+                </div>
               )}
             </div>
           )}
@@ -446,25 +489,32 @@ function MembersSection({
   const [people, setPeople] = useState<ChannelPerson[] | null>(null);
   const [more, setMore] = useState(false);
   const [adding, setAdding] = useState<string[]>([]);
-  const load = useCallback(async () => {
-    try {
-      const answer = await api<{ people: ChannelPerson[]; more: boolean }>(`/api/chat/people?channel=${channel.id}`);
-      setPeople(answer.people);
-      setMore(answer.more);
-    } catch (e) {
-      reportError(e);
-    }
+  const lifetime = useRef<AbortSignal | null>(null);
+  const latest = useRef(0);
+  const load = useCallback(async (signal = lifetime.current) => {
+    if (!signal || signal.aborted) return;
+    lifetime.current = signal;
+    const request = ++latest.current;
+    const answer = await api<ChannelPeople>(`/api/chat/people?channel=${channel.id}`, undefined, {}, signal);
+    if (signal.aborted || latest.current !== request) return;
+    setPeople(answer.people);
+    setMore(answer.more);
   }, [channel.id]);
-  useEffect(() => {
-    void load();
-  }, [load]);
+  useAbortableTask(load, { onError: reportSettingsFailure });
   const isChannel = channel.kind === "channel";
   const membersEditable = isChannel && channel.private;
   const candidates = useMemo(() => ctx.members.filter((m) => !m.guest && !(people ?? []).some((p) => p.id === m.id)), [ctx.members, people]);
-  const act = async (body: Record<string, unknown>) => {
+  const act = async (body: MemberCommand) => {
     const result = await save(body);
-    if (result) await load();
+    if (result) await load().catch(reportSettingsFailure);
     return result;
+  };
+  const join = async () => {
+    const joined = await save({ action: "chat.channel.join", channelId: channel.id });
+    const loaded = joined && await load().then(() => true, reportSettingsFailure);
+    await refresh().catch((cause) => {
+      if (loaded) reportSettingsFailure(cause);
+    });
   };
   const reason = (p: ChannelPerson) =>
     p.admin === "space"
@@ -475,20 +525,16 @@ function MembersSection({
           ? t("Kanal-Admin", "Channel admin")
           : null;
   const leave = () =>
-    void confirmDanger(
+    runSettingsAction(confirmDanger(
       channel.kind === "direct" || channel.private
         ? t("Diese Unterhaltung verlassen?", "Leave this conversation?")
         : t("Diesen Kanal verlassen? Du kannst ihm jederzeit wieder beitreten.", "Leave this channel? You can join it again at any time."),
       t("Verlassen", "Leave"),
     ).then(async (ok) => {
       if (!ok) return;
-      try {
-        await api("/api/command", { action: "chat.channel.leave", channelId: channel.id });
-        onLeft();
-      } catch (e) {
-        reportError(e);
-      }
-    });
+      await api("/api/command", { action: "chat.channel.leave", channelId: channel.id });
+      onLeft();
+    }));
   return (
     <Section
       title={t("Mitglieder", "Members")}
@@ -524,7 +570,7 @@ function MembersSection({
               </button>
             )
           ) : (
-            <button type="button" className="button primary" onClick={() => void act({ action: "chat.channel.join", channelId: channel.id }).then(() => refresh())}>
+            <button type="button" className="button primary" onClick={() => runSettingsAction(join())}>
               {t("Beitreten", "Join")}
             </button>
           )}
@@ -547,9 +593,9 @@ function MembersSection({
               className="button primary"
               disabled={!adding.length}
               onClick={() =>
-                void act({ action: "chat.channel.members", channelId: channel.id, add: adding }).then((r) => {
+                runSettingsAction(act({ action: "chat.channel.members", channelId: channel.id, add: adding }).then((r) => {
                   if (r) setAdding([]);
-                })
+                }))
               }
             >
               {adding.length > 1 ? t(`${adding.length} hinzufügen`, `Add ${adding.length}`) : t("Hinzufügen", "Add")}
@@ -587,12 +633,12 @@ function MembersSection({
                 </span>
                 <span className="no-select flex flex-wrap justify-end gap-2 at-sheet:ml-auto">
                   {isChannel && channel.mayAdmin && p.admin === null && (
-                    <button type="button" className={PERSON_BUTTON} onClick={() => void act({ action: "chat.channel.admins", channelId: channel.id, add: [p.id] })}>
+                    <button type="button" className={PERSON_BUTTON} onClick={() => runSettingsAction(act({ action: "chat.channel.admins", channelId: channel.id, add: [p.id] }))}>
                       {t("Zum Admin machen", "Make admin")}
                     </button>
                   )}
                   {isChannel && channel.mayAdmin && p.admin === "promoted" && (
-                    <button type="button" className={PERSON_BUTTON} onClick={() => void act({ action: "chat.channel.admins", channelId: channel.id, remove: [p.id] })}>
+                    <button type="button" className={PERSON_BUTTON} onClick={() => runSettingsAction(act({ action: "chat.channel.admins", channelId: channel.id, remove: [p.id] }))}>
                       {t("Admin entfernen", "Remove admin")}
                     </button>
                   )}
@@ -602,9 +648,9 @@ function MembersSection({
                       className={PERSON_BUTTON}
                       aria-label={t(`${p.name} aus dem Kanal entfernen`, `Remove ${p.name} from the channel`)}
                       onClick={() =>
-                        void confirmDanger(t(`${p.name} aus dem Kanal entfernen?`, `Remove ${p.name} from the channel?`), t("Entfernen", "Remove")).then((ok) =>
+                        runSettingsAction(confirmDanger(t(`${p.name} aus dem Kanal entfernen?`, `Remove ${p.name} from the channel?`), t("Entfernen", "Remove")).then((ok) =>
                           ok ? act({ action: "chat.channel.members", channelId: channel.id, remove: [p.id] }) : null,
-                        )
+                        ))
                       }
                     >
                       {t("Entfernen", "Remove")}
@@ -667,10 +713,10 @@ function RightsSection({ channel, status, update }: { channel: ChannelSummary; s
           label={t("Threads erzwingen", "Replies in threads only")}
           hint={t("Antworten gehen nur in Threads, nie zusätzlich in den Kanal. In Threads antworten alle, die hier schreiben dürfen – auch wenn neue Beiträge oben eingeschränkt sind.", "Replies go only into threads, never also to the channel. Everyone who may write here replies in threads – even when new posts are limited above.")}
         >
-          <Switch checked={r.threadsOnly} disabled={locked} label={t("Threads erzwingen", "Replies in threads only")} onChange={(on) => void update({ threadsOnly: on })} />
+          <Switch checked={r.threadsOnly} disabled={locked} label={t("Threads erzwingen", "Replies in threads only")} onChange={(on) => runSettingsAction(update({ threadsOnly: on }))} />
         </Row>
         <Row label={t("Langsamer Modus", "Slow mode")} htmlFor={`${id}-slow`} hint={t("Höchstens eine Nachricht pro Person in dieser Zeit. Kanal-Admins sind ausgenommen.", "At most one message per person in this time. Channel admins are exempt.")}>
-          <select id={`${id}-slow`} className="input control-md" value={r.slowMode ?? ""} disabled={locked} onChange={(e) => void update({ slowMode: e.target.value ? Number(e.target.value) : null })}>
+          <select id={`${id}-slow`} className="input control-md" value={r.slowMode ?? ""} disabled={locked} onChange={(e) => runSettingsAction(update({ slowMode: e.target.value ? Number(e.target.value) : null }))}>
             <option value="">{t("Aus", "Off")}</option>
             {[...new Set([...SLOW_MODE_CHOICES, ...(r.slowMode ? [r.slowMode] : [])])]
               .sort((a, b) => a - b)
@@ -715,7 +761,7 @@ function RightsSection({ channel, status, update }: { channel: ChannelSummary; s
           label={t("Sprachraum", "Voice room")}
           hint={t("Der Anruf des Kanals ist immer offen: Ein Klick, und du bist drin – ohne Klingeln und ohne Ankündigung. Wer drin ist, steht in der Seitenleiste unter dem Kanal. Der Chat bleibt.", "The channel's call is always open: one click and you're in – no ringing, no announcement. Who is in it shows under the channel in the sidebar. The chat stays.")}
         >
-          <Switch checked={r.voice} disabled={locked} label={t("Sprachraum", "Voice room")} onChange={(on) => void update({ voice: on })} />
+          <Switch checked={r.voice} disabled={locked} label={t("Sprachraum", "Voice room")} onChange={(on) => runSettingsAction(update({ voice: on }))} />
         </Row>
       </SettingsGroup>
     </Section>
@@ -727,7 +773,7 @@ function RightsSection({ channel, status, update }: { channel: ChannelSummary; s
 function NotifySection({ ctx, channel, status, save, showTyping }: { ctx: ChatContext; channel: ChannelSummary; status: SaveStatus; save: Save; showTyping: boolean }) {
   const t = useT();
   const id = useId();
-  const notify = (fields: Record<string, unknown>) => save({ action: "chat.notify", channelId: channel.id, ...fields });
+  const notify = (fields: NotifyFields) => save({ action: "chat.notify", channelId: channel.id, ...fields });
   const until = channel.mutedUntil ? new Date(channel.mutedUntil) : null;
   const untilText = until ? displayDateTime(until) : "";
   return (
@@ -746,7 +792,7 @@ function NotifySection({ ctx, channel, status, save, showTyping }: { ctx: ChatCo
             ]}
           />
           {channel.notifyOwn ? (
-            <button type="button" className="text-button justify-self-start" onClick={() => void notify({ level: null })}>
+            <button type="button" className="text-button justify-self-start" onClick={() => runSettingsAction(notify({ level: null }))}>
               {t("Auf Standard zurücksetzen", "Reset to default")}
             </button>
           ) : (
@@ -759,15 +805,15 @@ function NotifySection({ ctx, channel, status, save, showTyping }: { ctx: ChatCo
           hint={until ? t(`Stumm bis ${untilText}. Danach wieder wie oben eingestellt.`, `Muted until ${untilText}. Then as set above again.`) : t("Danach meldet sich die Unterhaltung wieder wie oben eingestellt.", "Afterwards the conversation notifies you as set above again.")}
         >
           {until ? (
-            <button type="button" className="button" onClick={() => void notify({ mutedUntil: null })}>
+            <button type="button" className="button" onClick={() => runSettingsAction(notify({ mutedUntil: null }))}>
               {t("Aufheben", "Unmute")}
             </button>
           ) : (
             <span className={BUTTONS}>
-              <button type="button" className="button" onClick={() => void notify({ mutedUntil: snoozeEnd("hour", new Date()) })}>
+              <button type="button" className="button" onClick={() => runSettingsAction(notify({ mutedUntil: snoozeEnd("hour", new Date()) }))}>
                 {t("1 Stunde", "1 hour")}
               </button>
-              <button type="button" className="button" onClick={() => void notify({ mutedUntil: snoozeEnd("morning", new Date()) })}>
+              <button type="button" className="button" onClick={() => runSettingsAction(notify({ mutedUntil: snoozeEnd("morning", new Date()) }))}>
                 {t("Bis morgen 8:00", "Until 8:00 tomorrow")}
               </button>
             </span>
@@ -779,12 +825,12 @@ function NotifySection({ ctx, channel, status, save, showTyping }: { ctx: ChatCo
           <Switch
             checked={showTyping}
             label={t("Anzeigen, wenn ich schreibe", "Show when I'm typing")}
-            onChange={(on) => void save({ action: "chat.showTyping", on }).then((r) => r && patchChatList(ctx.workspaceId, { showTyping: on }))}
+            onChange={(on) => runSettingsAction(save({ action: "chat.showTyping", on }).then((r) => r && patchChatList(ctx.workspaceId, { showTyping: on })))}
           />
         </Row>
         {channel.kind === "direct" && (
           <Row inline label={t("Lesebestätigungen", "Read receipts")} hint={t("Gilt für alle deine Direktnachrichten: Aus, siehst du auch nicht, was die anderen gelesen haben.", "Applies to all your direct messages: off, you also don't see what the others have read.")}>
-            <Switch checked={channel.receipts !== undefined} label={t("Lesebestätigungen", "Read receipts")} onChange={(on) => void save({ action: "chat.receipts", on })} />
+            <Switch checked={channel.receipts !== undefined} label={t("Lesebestätigungen", "Read receipts")} onChange={(on) => runSettingsAction(save({ action: "chat.receipts", on }))} />
           </Row>
         )}
       </SettingsGroup>
@@ -819,7 +865,7 @@ function HistorySection({ channel, status, update, workspaceDays }: { channel: C
               className="input control-md"
               value={channel.rules.retentionDays ?? ""}
               disabled={!channel.mayAdmin}
-              onChange={(e) => void update({ retentionDays: e.target.value ? Number(e.target.value) : null })}
+              onChange={(e) => runSettingsAction(update({ retentionDays: e.target.value ? Number(e.target.value) : null }))}
             >
               <option value="">{t("Wie der Arbeitsbereich", "As the workspace")}</option>
               {choices.map((d) => (

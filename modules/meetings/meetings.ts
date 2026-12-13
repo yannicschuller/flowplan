@@ -41,6 +41,7 @@
 // hear the audio) and a journal that is unlocked. Transcription and the AI
 // follow their own switches; API tokens need "KI und Transkription"
 // (modules/ai/token-access.ts).
+import { errorMessage } from "@/modules/platform/error-message";
 import { rm } from "node:fs/promises";
 import { renameSync, writeFileSync, mkdirSync, existsSync } from "node:fs";
 import { staging } from "@/modules/files/staging";
@@ -136,7 +137,8 @@ import {
 } from "./meeting-core";
 import { MEETING_COPY, activeMembers, documentNode, findMeeting, partOf, segmentsOf, storedPageDocument } from "./meeting-store";
 import { MEETING_LANGUAGES } from "@/modules/shared/meeting-languages";
-import type { Field, Identity, Page } from "@/modules/shared/types";
+import { isOneOf } from "@/modules/shared/is-one-of";
+import type { Field, Identity, Page, Row } from "@/modules/shared/types";
 import { publishUpload, readUpload, uploadsDir } from "@/modules/platform/storage";
 import { leaderDuty } from "@/modules/platform/cluster/leader";
 import { workersPaused } from "@/modules/instance/instance-read-only";
@@ -180,19 +182,16 @@ type WhisperHints = { prompt: string; glossary?: string; language?: MeetingLangu
 const whisperHints = (settings: Pick<MeetingSettings, "glossary" | "languages">): WhisperHints => ({
   prompt: whisperPrompt(settings.glossary),
   glossary: settings.glossary,
-  ...(settings.languages.length === 1 ? { language: settings.languages[0] } : {}),
+  ...(settings.languages.length === 1 && { language: settings.languages[0] }),
 });
 
 export async function meetingSettings(workspaceId: string): Promise<MeetingSettings> {
   const [row] = await orm.select({ meeting_settings: workspacesTable.meeting_settings }).from(workspacesTable).where(eq(workspacesTable.id, workspaceId)).limit(1);
-  let stored: unknown = {};
-  try {
-    stored = JSON.parse(row?.meeting_settings || "{}");
-  } catch {}
+  const stored = parse<z.core.util.JSONType>(row?.meeting_settings, {});
   // A language no longer offered does not throw away the other settings.
-  if (stored && typeof stored === "object" && Array.isArray((stored as { languages?: unknown }).languages))
-    stored = { ...stored, languages: (stored as { languages: unknown[] }).languages.filter(isMeetingLanguage) };
-  const parsed = meetingSettingsSchema.safeParse(stored);
+  const parsed = meetingSettingsSchema.safeParse(
+    z.util.isObject(stored) && Array.isArray(stored.languages) ? { ...stored, languages: stored.languages.filter(isMeetingLanguage) } : stored,
+  );
   return parsed.success ? parsed.data : meetingSettingsSchema.parse({});
 }
 // Members read them (the block shows the consent text); owners change them.
@@ -207,13 +206,13 @@ export async function readMeetingSettings(user: Identity, workspaceId: string) {
     // a single meeting language then only applies to the summary.
     transcriptionLanguageFixed: !!process.env.WHISPER_LANGUAGE?.trim(),
     // The reader's minutes this month and longest recording (#817).
-    ...(transcriptionEnabled() && !user.apiScope ? { transcriptionQuota: await transcriptionQuota(user) } : {}),
+    ...(transcriptionEnabled() && !user.apiScope && { transcriptionQuota: await transcriptionQuota(user) }),
   };
 }
-export async function saveMeetingSettings(user: Identity, workspaceId: string, input: unknown) {
+export async function saveMeetingSettings(user: Identity, workspaceId: string, input: Parameters<typeof meetingSettingsSchema.parse>[0]) {
   if (user.apiScope) throw new HttpError(403, "Mit einem API-Token nicht erlaubt.");
   await requireMember(user, workspaceId, "owner");
-  const next = meetingSettingsSchema.parse({ ...(await meetingSettings(workspaceId)), ...((input && typeof input === "object" ? input : {}) as object) });
+  const next = meetingSettingsSchema.parse({ ...(await meetingSettings(workspaceId)), ...((z.util.isObject(input) || Array.isArray(input)) && input) });
   await orm.update(workspacesTable).set({ meeting_settings: JSON.stringify(next) }).where(eq(workspacesTable.id, workspaceId));
   await audit(user.id, "workspace.meetings", workspaceId, JSON.stringify({ retention: next.retention, days: next.retentionDays, consent: next.consentRequired, languages: next.languages }));
   return await readMeetingSettings(user, workspaceId);
@@ -267,7 +266,7 @@ type MeetingRow = {
 };
 const parse = <T>(text: string | null | undefined, fallback: T): T => {
   try {
-    return text ? (JSON.parse(text) as T) : fallback;
+    return text ? JSON.parse(text) : fallback;
   } catch {
     return fallback;
   }
@@ -280,10 +279,11 @@ const setMeeting = async (meetingId: string, values: Partial<typeof meetingsTabl
 };
 // Raw: the whole page row, read as a Page.
 const pageOf = async (pageId: string) => (await one<Page>("SELECT * FROM pages WHERE id=?", pageId))!;
-const filesOf = async (audio: KeptAudio[]) =>
-  (audio.length
-    ? await orm.select({ id: filesTable.id, page_id: filesTable.page_id }).from(filesTable).where(inArray(filesTable.id, audio.map((f) => f.fileId)))
-    : []) as { id: string; page_id: string }[];
+const filesOf = async (audio: KeptAudio[], meetingPageId: string) => {
+  if (!audio.length) return [];
+  const files = await orm.select({ id: filesTable.id, page_id: filesTable.page_id }).from(filesTable).where(inArray(filesTable.id, audio.map((f) => f.fileId)));
+  return files.map(({ id, page_id }) => ({ id, page_id: page_id ?? meetingPageId }));
+};
 
 const trackSchema = z.enum(MEETING_TRACKS);
 const PROCESSING = "Die Besprechung wird gerade verarbeitet.";
@@ -320,9 +320,9 @@ async function requireMeetingCaller(user: Identity) {
 async function storedDocument(pageId: string, rowId: string | null) {
   if (rowId) {
     // Raw: the whole record row, which ensureRowDocument takes.
-    const row = await one<{ id: string; page_id: string }>("SELECT * FROM rows WHERE id=? AND page_id=?", rowId, pageId);
+    const row = await one<Row>("SELECT * FROM rows WHERE id=? AND page_id=?", rowId, pageId);
     if (!row) throw new HttpError(404, "Datensatz nicht gefunden.");
-    return await ensureRowDocument(row as never);
+    return await ensureRowDocument(row);
   }
   const stored = await storedPageDocument(pageId);
   if (!stored) throw new HttpError(404, "Dokument nicht gefunden.");
@@ -454,7 +454,11 @@ type MeetingDetails = Awaited<ReturnType<typeof meetingStatus>> & {
 export type MeetingStatusAnswer = Awaited<ReturnType<typeof meetingStatusOrNew>>;
 export type MeetingSettingsAnswer = Awaited<ReturnType<typeof readMeetingSettings>>;
 // The status with the summary (Markdown), agenda and transcript.
-export const meetingDetails = async (user: Identity, meetingId: string) => (await meetingStatus(user, meetingId, { content: true })) as MeetingDetails;
+export async function meetingDetails(user: Identity, meetingId: string): Promise<MeetingDetails> {
+  const details = await meetingStatus(user, meetingId, { content: true });
+  if (!("transcript" in details)) throw new Error("Meeting content missing");
+  return details;
+}
 
 // ---- Recording ----
 
@@ -470,7 +474,7 @@ const startInput = z.object({
 });
 // A new recording session ("continue later" starts another one; its times
 // continue after the earlier ones).
-export async function startMeetingSession(user: Identity, input: unknown, kind: "audio" | "text" = "audio") {
+export async function startMeetingSession(user: Identity, input: Parameters<typeof startInput.parse>[0], kind: "audio" | "text" = "audio") {
   await requireMeetingCaller(user);
   const b = startInput.parse(input);
   if (kind === "audio" && !transcriptionEnabled()) throw new HttpError(501, NO_TRANSCRIPTION);
@@ -509,8 +513,8 @@ export async function startMeetingSession(user: Identity, input: unknown, kind: 
       at: Date.now(),
       kind,
       state: "recording",
-      ...(live ? { live: true } : {}),
-      ...(limitMs !== undefined ? { limitMs } : {}),
+      ...(live && { live: true }),
+      ...(limitMs !== undefined && { limitMs }),
     };
     sessions.push(session);
     await setMeeting(row.id, {
@@ -519,7 +523,7 @@ export async function startMeetingSession(user: Identity, input: unknown, kind: 
       error: null,
       error_detail: null,
       // Without consent now, the earlier one stays.
-      ...(b.consent ? { consent_by: user.id, consent_at: Date.now() } : {}),
+      ...(!!b.consent && { consent_by: user.id, consent_at: Date.now() }),
       updated_at: Date.now(),
     });
     if (b.consent) await audit(user.id, "meeting.consent", page.id, row.id);
@@ -542,7 +546,7 @@ const readState = async (path: string) => {
   try {
     return await readStaged(path);
   } catch (error) {
-    console.error("Besprechung: Zwischenablage nicht lesbar", path, (error as Error)?.message);
+    console.error("Besprechung: Zwischenablage nicht lesbar", path, errorMessage(error) || "Unknown error");
     return "";
   }
 };
@@ -617,7 +621,7 @@ const finishInput = z.object({
   language: meetingLanguageSchema.optional(),
 });
 // The session is complete: transcription and summary run in the background.
-export async function finishMeetingSession(user: Identity, meetingId: string, input: unknown) {
+export async function finishMeetingSession(user: Identity, meetingId: string, input: Parameters<typeof finishInput.parse>[0]) {
   await requireMeetingCaller(user);
   const b = finishInput.parse(input);
   const { row } = await meetingFor(user, meetingId, true);
@@ -667,12 +671,12 @@ const languageOfLocale = (): MeetingLanguage => meetingLanguage(textLocale(conte
 
 // ---- Processing ----
 
-const runtime = globalThis as typeof globalThis & { flowplanMeetingJobs?: Map<string, Promise<void>> };
+const runtime: typeof globalThis & { flowplanMeetingJobs?: Map<string, Promise<void>> } = globalThis;
 const running = () => (runtime.flowplanMeetingJobs ??= new Map());
 function launchProcessing(user: Identity, meetingId: string, language: MeetingLanguage) {
   if (running().has(meetingId)) return;
   const job = processMeeting(user, meetingId, language)
-    .catch((error) => console.error("Besprechung konnte nicht verarbeitet werden:", (error as Error)?.message))
+    .catch((error) => console.error("Besprechung konnte nicht verarbeitet werden:", errorMessage(error) || "Unknown error"))
     .finally(() => running().delete(meetingId));
   running().set(meetingId, job);
 }
@@ -683,12 +687,12 @@ async function setStatus(meetingId: string, status: string, error: string | null
   await setMeeting(meetingId, { status, error: error ? error.slice(0, 500) : null, error_detail: detail ? detail.slice(0, 1000) : null, updated_at: Date.now() });
 }
 // The message people see and the detail administrators see.
-function failure(error: unknown, fallback: string) {
-  const e = error as Error & { code?: string; cause?: { code?: string } };
+function failure(error: Parameters<typeof errorMessage>[0], fallback: string) {
   if (error instanceof TranscribeError) return { message: error.message, detail: error.detail };
   if (error instanceof HttpError) return { message: error.message, detail: null };
-  const code = e?.code || e?.cause?.code;
-  return { message: fallback, detail: `${code ? `${code}: ` : ""}${e?.message || String(error)}` };
+  const withCode = z.object({ code: z.string() });
+  const code = withCode.safeParse(error).data?.code || z.object({ cause: withCode }).safeParse(error).data?.cause.code;
+  return { message: fallback, detail: `${code ? `${code}: ` : ""}${errorMessage(error) || "Unknown error"}` };
 }
 async function saveSession(meetingId: string, n: number, change: (s: MeetingSession) => void) {
   await transaction(async () => {
@@ -747,13 +751,13 @@ async function trackAudio(row: MeetingRow, session: MeetingSession, track: Meeti
     if (!data) throw new HttpError(409, NO_AUDIO);
     return new Blob([new Uint8Array(data)], { type: kept.mime });
   }
-  const parts: Uint8Array[] = [];
+  const parts: BlobPart[] = [];
   for (let i = 0; i < (session.parts[track] || 0); i++) {
     const piece = await staged().get(`${trackDir(row.id, session.n, track)}/${i}`);
     if (!piece) throw new HttpError(409, "Die Aufnahme ist unvollständig.");
     parts.push(new Uint8Array(piece));
   }
-  return new Blob(parts as BlobPart[], { type: session.mime });
+  return new Blob(parts, { type: session.mime });
 }
 
 // ---- Transcribing while recording ----
@@ -778,7 +782,7 @@ type LiveState = {
 };
 const liveFile = (meetingId: string, n: number, track: MeetingTrack) => `${stagingDir(meetingId, n)}/${track}.live.json`;
 const transcriptFile = (meetingId: string, n: number, track: MeetingTrack) => `${stagingDir(meetingId, n)}/${track}.transcript.json`;
-const liveRuntime = globalThis as typeof globalThis & { flowplanMeetingLive?: Map<string, { job: Promise<void>; again: boolean }> };
+const liveRuntime: typeof globalThis & { flowplanMeetingLive?: Map<string, { job: Promise<void>; again: boolean }> } = globalThis;
 const liveJobs = () => (liveRuntime.flowplanMeetingLive ??= new Map());
 
 // One live job per track at a time; pieces that arrive meanwhile make it
@@ -794,7 +798,7 @@ function scheduleLive(user: Identity, meetingId: string, n: number, track: Meeti
   entry.job = (async () => {
     do {
       entry.again = false;
-      await liveStep(user, meetingId, n, track, false, hints).catch((error) => console.error("Besprechung: Live-Transkription fehlgeschlagen", (error as Error)?.message));
+      await liveStep(user, meetingId, n, track, false, hints).catch((error) => console.error("Besprechung: Live-Transkription fehlgeschlagen", errorMessage(error) || "Unknown error"));
     } while (entry.again);
   })().finally(() => liveJobs().delete(key));
   liveJobs().set(key, entry);
@@ -888,7 +892,7 @@ async function liveStep(user: Identity, meetingId: string, n: number, track: Mee
   } catch (error) {
     state.errors++;
     // A service that fails again and again: the whole track at the end.
-    if (state.errors >= 3) state.failed = (error as TranscribeError).detail || (error as Error).message;
+    if (state.errors >= 3) state.failed = (error instanceof TranscribeError && error.detail) || errorMessage(error) || "Unknown error";
     await save();
     if (final) throw error;
     return state;
@@ -911,7 +915,7 @@ async function trackTranscript(actor: Identity, row: MeetingRow, session: Meetin
     try {
       result = { segments: (await liveStep(actor, row.id, session.n, track, true, hints)).segments };
     } catch (error) {
-      console.error("Besprechung: Live-Transkription unvollständig, die ganze Spur wird transkribiert", (error as Error)?.message);
+      console.error("Besprechung: Live-Transkription unvollständig, die ganze Spur wird transkribiert", errorMessage(error) || "Unknown error");
     }
   }
   if (!result) {
@@ -932,7 +936,7 @@ async function trackTranscript(actor: Identity, row: MeetingRow, session: Meetin
         : transcript.text
           ? [{ start: 0, end: transcript.duration ?? session.durationMs / 1000, text: transcript.text }]
           : [],
-      ...(transcript.duration !== undefined ? { duration: transcript.duration } : {}),
+      ...(transcript.duration !== undefined && { duration: transcript.duration }),
     };
   }
   await staged().put(transcriptFile(row.id, session.n, track), Buffer.from(JSON.stringify(result)));
@@ -946,7 +950,7 @@ function sessionSegments(
   session: Pick<MeetingSession, "n" | "offsetMs" | "tracks" | "byName">,
   results: Partial<Record<MeetingTrack, TranscriptSegment[]>>,
   language: MeetingLanguage,
-): { segments: MeetingSegment[]; echoes: number } {
+) {
   const split = session.tracks.includes("me") && session.tracks.includes("others");
   const offset = session.offsetMs / 1000;
   let me = markHallucinations(results.me || []);
@@ -977,7 +981,7 @@ function sessionSegments(
         speaker: speakerLabel(track, s.speaker, numbers, { me: session.byName, language, split }),
         track,
         session: session.n,
-        ...(s.hallucination ? { hallucination: true } : {}),
+        ...(!!s.hallucination && { hallucination: true }),
         hash: segmentHash(s.text),
       }),
     );
@@ -1108,7 +1112,7 @@ async function keepOrDropAudio(actor: Identity, row: MeetingRow, session: Meetin
             try {
               renameSync(final, part);
             } catch (error) {
-              console.error("Besprechung: Audio konnte nach dem Rollback nicht zurückbenannt werden", row.id, fid, (error as Error)?.message);
+              console.error("Besprechung: Audio konnte nach dem Rollback nicht zurückbenannt werden", row.id, fid, errorMessage(error) || "Unknown error");
             }
           });
           // Cluster mode: into the bucket before it counts (modules/platform/storage.ts).
@@ -1119,7 +1123,7 @@ async function keepOrDropAudio(actor: Identity, row: MeetingRow, session: Meetin
         kept.push({ session: session.n, track, fileId: fid, mime: session.mime });
       } catch (error) {
         // No room (or the file could not be stored): the transcript stays, the audio goes.
-        if (!(error instanceof HttpError)) console.error("Besprechung: Audio konnte nicht behalten werden", row.id, session.n, track, (error as Error)?.message);
+        if (!(error instanceof HttpError)) console.error("Besprechung: Audio konnte nicht behalten werden", row.id, session.n, track, errorMessage(error) || "Unknown error");
         if (existsSync(part)) await rm(part, { force: true });
       }
     }
@@ -1138,7 +1142,7 @@ async function keepOrDropAudio(actor: Identity, row: MeetingRow, session: Meetin
     const left = await staged()
       .walk(row.id)
       .catch((error) => {
-        console.error("Besprechung: Zwischenablage nicht lesbar", row.id, (error as Error)?.message);
+        console.error("Besprechung: Zwischenablage nicht lesbar", row.id, errorMessage(error) || "Unknown error");
         return [1];
       });
     if (!left.length) await staged().remove(row.id);
@@ -1228,7 +1232,7 @@ async function writeSummary(actor: Identity, row: MeetingRow, options: { languag
 // ---- Telling the people the summary gave a task to ----
 
 type SummaryTask = ReturnType<typeof extractTasks>[number];
-const summaryTasks = (content: unknown[]) => extractTasks({ type: "doc", content: content as never });
+const summaryTasks = (content: Parameters<typeof extractTasks>[0]["content"]) => extractTasks({ type: "doc", content });
 // The stored task of the meeting's document given to `uid`.
 const sameTask = (row: MeetingRow, uid: string, task: SummaryTask) =>
   and(
@@ -1252,7 +1256,7 @@ async function untoldAssignees(actor: Identity, row: MeetingRow, tasks: SummaryT
   }
   return out;
 }
-const pendingIds = (row: MeetingRow) => parse<unknown[]>(row.assignees_pending, []).filter((v): v is string => typeof v === "string");
+const pendingIds = (row: MeetingRow) => parse<z.core.util.JSONType[]>(row.assignees_pending, []).filter((v): v is string => z.util.getParsedType(v) === "string");
 async function pendingAssignees(row: MeetingRow) {
   const ids = pendingIds(row);
   if (!ids.length) return [];
@@ -1266,7 +1270,7 @@ const assigneesInput = z.object({ notify: z.boolean() });
 // gave a task to – those whose task is still open in the summary as it is
 // now, who may still read the page and were not told since. `notify`
 // false: nobody is told, the offer goes away.
-export async function confirmMeetingAssignees(user: Identity, meetingId: string, input: unknown) {
+export async function confirmMeetingAssignees(user: Identity, meetingId: string, input: Parameters<typeof assigneesInput.parse>[0]) {
   if (user.apiScope) throw new HttpError(403, "Das kann nur eine Person in Flowplan bestätigen.");
   const b = assigneesInput.parse(input ?? {});
   const { row, page } = await meetingFor(user, meetingId, true);
@@ -1309,7 +1313,7 @@ const regenerateInput = z.object({
   language: meetingLanguageSchema.optional(),
 });
 // The summary again (other instructions), without transcribing again.
-export async function regenerateSummary(user: Identity, meetingId: string, input: unknown) {
+export async function regenerateSummary(user: Identity, meetingId: string, input: Parameters<typeof regenerateInput.parse>[0]) {
   await requireMeetingCaller(user);
   const b = regenerateInput.parse(input ?? {});
   const { row } = await meetingFor(user, meetingId, true);
@@ -1336,7 +1340,7 @@ const retranscribeInput = z.object({
   dryRun: z.boolean().optional(),
   language: meetingLanguageSchema.optional(),
 });
-export async function retranscribeMeeting(user: Identity, meetingId: string, input: unknown) {
+export async function retranscribeMeeting(user: Identity, meetingId: string, input: Parameters<typeof retranscribeInput.parse>[0]) {
   await requireMeetingCaller(user);
   const b = retranscribeInput.parse(input ?? {});
   const { row, page } = await meetingFor(user, meetingId, true);
@@ -1377,7 +1381,7 @@ const askInput = z.object({
   question: z.string().trim().min(1).max(2000),
   history: z.array(z.object({ role: z.enum(["user", "assistant"]), content: z.string().max(20_000) })).max(20).default([]),
 });
-export async function askMeeting(user: Identity, meetingId: string, input: unknown, signal: AbortSignal) {
+export async function askMeeting(user: Identity, meetingId: string, input: Parameters<typeof askInput.parse>[0], signal: AbortSignal) {
   await requireMeetingCaller(user);
   const b = askInput.parse(input);
   const { row, page } = await meetingFor(user, meetingId, false);
@@ -1423,15 +1427,15 @@ async function fillRecordProperties(actor: Identity, row: MeetingRow) {
   const fields: Field[] = (await readableDatabase(actor, page, await database(page.id))).fields;
   const writable = new Set((await writableFields(actor, page)).map((f) => f.id));
   const usable = fields.filter((f) => writable.has(f.id));
-  const cells = parse<Record<string, unknown>>(record.cells, {});
-  const empty = (value: unknown) => value === undefined || value === null || value === "" || (Array.isArray(value) && !value.length);
-  const patch: Record<string, unknown> = {};
+  const cells = parse<Row["cells"]>(record.cells, {});
+  const empty = (value: Row["cells"][string]) => value === undefined || value === null || value === "" || (Array.isArray(value) && !value.length);
+  const patch: Record<string, string | number | string[]> = {};
   const date = String(found.node.attrs.date || "") || new Date(Number(row.created_at)).toISOString().slice(0, 10);
   const dateField = usable.find((f) => f.type === "date" && NAMES.date.test(f.name.trim())) || usable.find((f) => f.type === "date");
   if (dateField && empty(cells[dateField.id])) patch[dateField.id] = date;
   const people = meetingAttendees(found.node.attrs.attendees)
     .map((a) => a.id)
-    .filter((v): v is string => typeof v === "string" && !!v);
+    .filter((v): v is string => z.util.getParsedType(v) === "string" && !!v);
   const attendeeField = usable.find((f) => f.type === "person" && NAMES.attendees.test(f.name));
   // The attendees who are members: all of them with "Mehrere Personen"
   // (#895), else the first one.
@@ -1452,7 +1456,7 @@ async function fillRecordProperties(actor: Identity, row: MeetingRow) {
   if (statusField && doneOption) patch[statusField.id] = doneOption;
   if (!Object.keys(patch).length) return;
   // Each property on its own: one that does not take the value is left out.
-  const valid: Record<string, unknown> = {};
+  const valid: Row["cells"] = {};
   for (const [key, value] of Object.entries(patch))
     try {
       Object.assign(valid, await validateCellPatch(actor, page, fields, { [key]: value }));
@@ -1465,7 +1469,7 @@ async function fillRecordProperties(actor: Identity, row: MeetingRow) {
 }
 // After the transcript: a failure here leaves the meeting's status as it is.
 const fillRecordLogged = (actor: Identity, row: MeetingRow) =>
-  fillRecordProperties(actor, row).catch((failed) => console.error("Besprechung: Eigenschaften des Eintrags nicht gefüllt", row.id, (failed as Error)?.message));
+  fillRecordProperties(actor, row).catch((failed) => console.error("Besprechung: Eigenschaften des Eintrags nicht gefüllt", row.id, errorMessage(failed) || "Unknown error"));
 
 // ---- Audio retention ----
 
@@ -1474,7 +1478,7 @@ export async function sweepMeetingAudio(now = Date.now()) {
   const due: MeetingRow[] = await orm.select().from(meetingsTable).where(and(isNotNull(meetingsTable.audio_until), lte(meetingsTable.audio_until, now)));
   for (const row of due) {
     const files = audioOf(row);
-    const existing = await filesOf(files);
+    const existing = await filesOf(files, row.page_id);
     await transaction(async () => {
       await purgeFiles(existing);
       await setMeeting(row.id, { audio: "[]", audio_until: null, updated_at: now });
@@ -1484,7 +1488,7 @@ export async function sweepMeetingAudio(now = Date.now()) {
   const folders = await staged()
     .folders("")
     .catch((error) => {
-      console.error("Besprechung: Zwischenablage nicht lesbar", (error as Error)?.message);
+      console.error("Besprechung: Zwischenablage nicht lesbar", errorMessage(error) || "Unknown error");
       return [];
     });
   for (const folder of folders)
@@ -1499,7 +1503,7 @@ export async function sweepMeetingAudio(now = Date.now()) {
 export async function deleteMeetingAudio(user: Identity, meetingId: string) {
   const { row } = await meetingFor(user, meetingId, true);
   const files = audioOf(row);
-  const existing = await filesOf(files);
+  const existing = await filesOf(files, row.page_id);
   await transaction(async () => {
     await purgeFiles(existing);
     await setMeeting(row.id, { audio: "[]", audio_until: null, updated_at: Date.now() });
@@ -1512,7 +1516,7 @@ export async function deleteMeetingAudio(user: Identity, meetingId: string) {
 // and not while the instance is read-only for a move or restore (#896).
 // Returns the first round (tests).
 export function startMeetingWorker() {
-  const timers = globalThis as typeof globalThis & { flowplanMeetingTimer?: ReturnType<typeof setInterval> };
+  const timers: typeof globalThis & { flowplanMeetingTimer?: ReturnType<typeof setInterval> } = globalThis;
   if (timers.flowplanMeetingTimer) return;
   const tick = async () => {
     try {
@@ -1524,7 +1528,7 @@ export function startMeetingWorker() {
       console.error("Besprechungsaudio konnte nicht aufgeräumt werden", error);
     }
   };
-  timers.flowplanMeetingTimer = setInterval(() => void tick(), 60 * 60_000);
+  timers.flowplanMeetingTimer = setInterval(tick, 60 * 60_000);
   timers.flowplanMeetingTimer.unref();
   return tick();
 }
@@ -1553,7 +1557,7 @@ export type MeetingUpload = {
 export async function createMeetingFromUpload(user: Identity, input: MeetingUpload) {
   await requireMeetingCaller(user);
   if (user.apiScope === "read") throw new HttpError(403, "Dieses API-Token darf nur lesen.");
-  const tracks = (Object.keys(input.audio || {}) as MeetingTrack[]).filter((t) => input.audio?.[t]);
+  const tracks = Object.keys(input.audio || {}).filter((t): t is MeetingTrack => isOneOf(MEETING_TRACKS, t) && !!input.audio?.[t]);
   const text = input.transcript?.trim() || "";
   if (!tracks.length && !text) throw new HttpError(400, "Keine Aufnahme.");
   if (tracks.length && text) throw new HttpError(400, "Entweder Audio oder ein Transkript.");
@@ -1598,12 +1602,14 @@ export async function createMeetingFromUpload(user: Identity, input: MeetingUplo
     if (await isEncryptedPage(pageOrDb)) throw new HttpError(409, "Besprechungsnotizen sind in verschlüsselten Bereichen nicht verfügbar.");
     const fields = (await database(pageOrDb.id)).fields;
     const titleField = fields[0];
-    const created = (await registeredCommandRunner()(user, { action: "row.create", pageId: pageOrDb.id, cells: titleField ? { [titleField.id]: title } : {} })) as { id: string };
-    rowId = created.id;
+    const created = await registeredCommandRunner()(user, { action: "row.create", pageId: pageOrDb.id, cells: titleField ? { [titleField.id]: title } : {} });
+    rowId = z.object({ id: z.string() }).parse(created).id;
     pageId = pageOrDb.id;
-    const blockNode = rewriteSchema().nodeFromJSON((htmlJson(html) as { content: Record<string, unknown>[] }).content[0]);
+    const blockNode = rewriteSchema().nodeFromJSON(htmlJson(html)).child(0);
     // Raw: the whole record row, which ensureRowDocument takes.
-    await ensureRowDocument((await one("SELECT * FROM rows WHERE id=?", rowId)) as never);
+    const record = await one<Row>("SELECT * FROM rows WHERE id=?", rowId);
+    if (!record) throw new HttpError(404, "Datensatz nicht gefunden.");
+    await ensureRowDocument(record);
     await transaction(async () => {
       const changed = await rewriteDocument(pageId, rowId, user.id, (doc) => {
         const empty = doc.childCount === 1 && doc.firstChild!.type.name === "paragraph" && !doc.firstChild!.content.size;

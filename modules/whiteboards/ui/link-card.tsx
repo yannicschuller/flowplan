@@ -9,6 +9,7 @@
 // older version, is not shown. The title is a link (new tab, the system
 // browser in the apps); a double click opens it too. Table cells with a
 // lone address show the same preview, small (TableCellContent).
+import { z } from "zod";
 import { BOARD_LINK } from "./rich-styles";
 import { useState } from "react";
 import { Play } from "@phosphor-icons/react";
@@ -22,6 +23,7 @@ import type { WhiteboardItem } from "@/modules/whiteboards/whiteboard-model";
 // announced through oEmbed) with its still picture, or a page's preview;
 // null when it has none (or may not be asked: guests, the demo).
 export type FoundLink = { kind: "player"; src: string; provider: string; image?: string } | { kind: "page"; preview: LinkPreview } | null;
+const playerPreview = z.object({ kind: z.literal("player"), src: z.string(), provider: z.string(), image: z.unknown() });
 export async function findBoardLink(pageId: string, url: string): Promise<FoundLink> {
   try {
     const response = await fetch(`/api/whiteboards/${encodeURIComponent(pageId)}/links`, {
@@ -31,9 +33,12 @@ export async function findBoardLink(pageId: string, url: string): Promise<FoundL
       cache: "no-store",
     });
     if (!response.ok) return null;
-    const data = (await response.json()) as Record<string, unknown>;
-    if (data.kind === "player" && typeof data.src === "string" && typeof data.provider === "string")
-      return { kind: "player", src: data.src, provider: data.provider, ...(isPreviewPicture(data.image) ? { image: data.image } : {}) };
+    const data: { kind?: unknown; title?: unknown; site?: unknown; description?: unknown; image?: unknown; icon?: unknown } = await response.json();
+    const player = playerPreview.safeParse(data);
+    if (player.success) {
+      const { src, provider, image } = player.data;
+      return { kind: "player", src, provider, ...(isPreviewPicture(image) && { image }) };
+    }
     if (data.kind !== "card") return null;
     const parsed = linkPreviewSchema.safeParse({
       title: data.title,
@@ -54,9 +59,11 @@ export function hostPreview(url: string): LinkPreview {
 }
 // A stored preview that still names a picture of another site (older
 // versions): shown without it, fetched anew by someone who may edit.
-export const remotePictures = (preview: unknown) => {
-  if (!preview || typeof preview !== "object") return false;
-  const { image, icon } = preview as { image?: unknown; icon?: unknown };
+const storedPictures = z.object({ image: z.unknown().optional(), icon: z.unknown().optional() });
+export const remotePictures = (preview: Parameters<typeof storedPictures.safeParse>[0]) => {
+  const pictures = storedPictures.safeParse(preview);
+  if (!pictures.success) return false;
+  const { image, icon } = pictures.data;
   return (!!image && !isPreviewPicture(image)) || (!!icon && !isPreviewPicture(icon));
 };
 

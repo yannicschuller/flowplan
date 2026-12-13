@@ -3,12 +3,15 @@
 // yesterday's or a given day of a journal – at the end or below a heading –
 // the day made with the journal's template (and carried tasks) when it is
 // missing; as the person it runs as, journals behind a PIN refused.
+import { z } from "zod";
+import type { WorkflowNode } from "../modules/workflows/node-schema";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Identity, Page } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-workflow-journal-"));
 const { id, run, one, all } = await import("../modules/platform/db");
@@ -26,21 +29,34 @@ const { pageRole } = await import("../modules/workspaces/permissions");
 async function user(name: string): Promise<Identity> {
   const uid = id();
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${name}@test.invalid`);
-  return { id: uid, name, email: `${name}@test.invalid`, groups: [], isAdmin: false, disabled: 0, created_at: "" } as Identity;
+  return { id: uid, name, email: `${name}@test.invalid`, groups: [], isAdmin: false, disabled: 0, created_at: "" };
 }
 const owner = await user("Olga"),
   editor = await user("Emil");
 const wid = await createWorkspace(owner.id, "Flows");
 const space = (await bootstrap(owner, wid)).spaces[0].id;
 await run("INSERT INTO members VALUES(?,?,?)", wid, editor.id, "editor");
-const act = async (body: Record<string, unknown>, who = owner): Promise<any> => await command(who, body);
+const act = async <Input extends { action: string }>(body: Input, who = owner): Promise<any> => await command(who, body);
+function checked<T, S extends z.ZodType>(value: T, schema: S): asserts value is T & z.input<S> {
+  schema.parse(value);
+}
+const detail = z.object({ timeline: z.array(z.object({ nodeId: z.string(), output: z.unknown() })) });
+const stepOutput = z.object({
+  wouldAppend: z.object({ date: z.string(), newDay: z.boolean() }).optional(),
+  day: z.object({ id: z.string() }).nullable(),
+  journal: z.object({ id: z.string() }),
+  date: z.string(),
+  created: z.boolean().optional(),
+});
 const get = async (path: string, who = owner) => {
   const url = new URL(`http://x/api/${path}`);
-  return (await withReadMemo(async () => await workflowGet(who, url.pathname.slice(5).split("/"), url))) as any;
+  const result = await withReadMemo(async () => await workflowGet(who, url.pathname.slice(5).split("/"), url));
+  checked(result, detail);
+  return result;
 };
 let seq = 0;
 const nid = () => `n_j${String(++seq).padStart(5, "0")}`;
-const node = (type: string, config: Record<string, unknown>, label?: string) => ({ id: nid(), type, typeVersion: 1, label: label || `${type.split(".").pop()} ${seq}`, note: "", position: { x: seq * 10, y: 0 }, disabled: false, config });
+const node = (type: string, config: WorkflowNode["config"], label?: string) => ({ id: nid(), type, typeVersion: 1, label: label || `${type.split(".").pop()} ${seq}`, note: "", position: { x: seq * 10, y: 0 }, disabled: false, config });
 // A far-east time zone: its day is often not the UTC day – "today" must be the workflow's.
 const ZONE = "Pacific/Kiritimati";
 const chain = (...nodes: ReturnType<typeof node>[]) => ({
@@ -48,18 +64,24 @@ const chain = (...nodes: ReturnType<typeof node>[]) => ({
   nodes,
   edges: nodes.slice(1).map((n, i) => ({ id: `e_${i + 1}`, from: { node: nodes[i].id, port: "out" }, to: { node: n.id, port: "in" } })),
 });
-async function workflow(title: string, graph: Record<string, unknown>, who = owner, activate = true) {
-  const pageId = (await act({ action: "page.create", workspaceId: wid, spaceId: space, kind: "workflow", title }, who)).id as string;
-  const saved = await act({ action: "workflow.draft", pageId, graph }, who);
+async function workflow(title: string, graph: ReturnType<typeof chain>, who = owner, activate = true) {
+  const pageId = createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: space, kind: "workflow", title }, who)).id;
+  const saved: unknown = await act({ action: "workflow.draft", pageId, graph }, who);
   if (activate) {
     const result = await act({ action: "workflow.activate", pageId }, who);
     assert.equal(result.ok, true, JSON.stringify(result.issues));
   }
-  return { pageId, issues: saved.issues as { code: string; level: string }[] };
+  checked(saved, z.object({ issues: z.array(z.object({ code: z.string(), level: z.string() })) }));
+  return { pageId, issues: saved.issues };
 }
 const lastRun = async (pageId: string) =>
   (await all<{ id: string; status: string; error: string | null }>("SELECT id,status,error FROM workflow_runs WHERE page_id=? ORDER BY created_at,seq", pageId)).at(-1)!;
-const step = async (runId: string, nodeId: string, who = owner) => (await get(`workflow-runs/${runId}`, who)).timeline.find((s: { nodeId: string }) => s.nodeId === nodeId);
+const step = async (runId: string, nodeId: string, who = owner) => {
+  const found = (await get(`workflow-runs/${runId}`, who)).timeline.find((s) => s.nodeId === nodeId);
+  assert.ok(found);
+  checked(found, z.object({ output: stepOutput }));
+  return found;
+};
 const html = async (pid: string) => (await one<{ html: string }>("SELECT html FROM documents WHERE page_id=?", pid))!.html;
 const write = async (pid: string, body: string) => await run("UPDATE documents SET state=?,html=? WHERE page_id=?", htmlState(body), body, pid);
 const manual = () => node("trigger.manual", { inputs: [{ name: "Was", type: "text", required: false }, { name: "Wann", type: "date", required: false }] });
@@ -70,12 +92,12 @@ const zoned = (offset = 0) => {
   return d.toISOString().slice(0, 10);
 };
 const newJournal = async (title: string, template = "") => {
-  const jid = (await act({ action: "page.create", workspaceId: wid, spaceId: space, title, kind: "journal" })).id as string;
+  const jid = createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: space, title, kind: "journal" })).id;
   if (template) await act({ action: "journal.settings", pageId: jid, template });
   return jid;
 };
 const dayOf = async (jid: string, date: string) => await one<Page>("SELECT * FROM pages WHERE parent_id=? AND journal_date=? AND deleted_at IS NULL", jid, date);
-const runIt = async (pageId: string, inputs: Record<string, unknown> = {}, who = owner) => {
+const runIt = async (pageId: string, inputs: Record<string, z.JSONType> = {}, who = owner) => {
   await act({ action: "workflow.run", pageId, inputs }, who);
   await drainWorkflows();
   return await lastRun(pageId);
@@ -97,7 +119,7 @@ test("the catalogue, the AI builder and the API list the node; the check finds w
   // A new node (the form's start) is incomplete, not invalid.
   assert.ok(spec.config.safeParse({ journal: "", content: "" }).success);
   assert.ok(!spec.config.safeParse({ journal: "", content: "", day: "tomorrow" }).success);
-  const doc = (await act({ action: "page.create", workspaceId: wid, spaceId: space, title: "Kein Journal", kind: "document" })).id as string;
+  const doc = createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: space, title: "Kein Journal", kind: "document" })).id;
   const empty = await workflow("Leer", chain(manual(), node("action.journal.append", { journal: "", day: "date", date: "", content: " " })), owner, false);
   assert.deepEqual(empty.issues.map((i) => i.code).sort(), ["no_journal", "no_journal_content", "no_journal_date"]);
   const wrong = await workflow("Falsch", chain(manual(), node("action.journal.append", { journal: doc, content: "x", place: "heading", heading: "" })), owner, false);
@@ -124,6 +146,7 @@ test("today's day is made like opening it (template, carried tasks below the cho
   const dry = await act({ action: "workflow.test", pageId, mode: "dry", data: { kind: "custom", output: { inputs: { Was: "A" } } } });
   await drainWorkflows();
   const dryStep = await step(dry.runId, append.id);
+  assert.ok(dryStep.output.wouldAppend);
   assert.deepEqual({ date: dryStep.output.wouldAppend.date, newDay: dryStep.output.wouldAppend.newDay }, { date: zoned(), newDay: true });
   assert.equal(await dayOf(jid, zoned()), undefined);
   // Live: the value holds Markdown, which stays text.
@@ -136,6 +159,7 @@ test("today's day is made like opening it (template, carried tasks below the cho
   assert.match(body, /<strong>\*eins\* &lt;b&gt;x&lt;\/b&gt;<\/strong>/, "the author's bold applies, the value is text");
   assert.doesNotMatch(await html(before), /Offen/, "the open task moved over");
   const out = (await step(live.id, append.id)).output;
+  assert.ok(out.day);
   assert.deepEqual({ day: out.day.id, date: out.date, journal: out.journal.id, created: out.created }, { day: day.id, date: zoned(), journal: jid, created: true });
   // A second run joins the section, after the first.
   const again = await runIt(pageId, { Was: "zwei" });

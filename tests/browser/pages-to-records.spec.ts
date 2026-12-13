@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { createdResult } from "../helpers/created-result";
 
 // Several selected pages dragged onto a database in the sidebar (#926):
 // all of them go, after one confirmation that sums up what changes, and
@@ -7,7 +8,7 @@ test.beforeEach(({}, info) => test.skip(info.project.name !== "desktop", "Draggi
 
 async function hydrated(page: Page) {
   await expect
-    .poll(() => page.evaluate(() => (window as unknown as { __flowplanWorkspaceRenders?: number }).__flowplanWorkspaceRenders ?? -1), { timeout: 20_000 })
+    .poll(() => page.evaluate(() => (window as { __flowplanWorkspaceRenders?: number }).__flowplanWorkspaceRenders ?? -1), { timeout: 20_000 })
     .toBeGreaterThan(0);
 }
 
@@ -17,15 +18,15 @@ test("two selected pages dragged onto a database become two records", async ({ p
   const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
   await page.request.post("/api/auth/demo", { headers: { origin } });
   const boot = await (await page.request.get("/api/bootstrap")).json();
-  const command = async (data: Record<string, unknown>) => {
+  const command = async <Input extends { action: string }>(data: Input) => {
     const response = await page.request.post("/api/command", { headers: { origin }, data });
     expect(response.ok(), await response.text()).toBe(true);
     return response.json();
   };
   await command({ action: "profile.onboarded" });
   const stamp = String(Date.now());
-  const create = async (title: string, kind: string, extra: Record<string, unknown> = {}) =>
-    (await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title, kind, ...extra })).id as string;
+  const create = async (title: string, kind: string, extra: { databaseKind?: string } = {}) =>
+    createdResult(await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title, kind, ...extra })).id;
   const database = await create(`Sammlung ${stamp}`, "database", { databaseKind: "documents" });
   const first = await create(`Erste ${stamp}`, "document");
   const second = await create(`Zweite ${stamp}`, "document");

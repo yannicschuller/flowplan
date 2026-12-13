@@ -5,7 +5,8 @@
 // modules/chat/ui/channel-settings.tsx.
 import { DatePart } from "@/modules/ui/ui/date-part";
 import { displayDateTime } from "@/modules/shared/display-date";
-import { useEffect, useMemo, useState } from "react";
+import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
+import { useMemo, useState } from "react";
 import { UsersThree } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { Modal, api, reportError } from "@/modules/ui/ui/ui";
@@ -57,8 +58,8 @@ export function NewChannelDialog({ ctx, onClose }: { ctx: ChatContext; onClose: 
         spaceId,
         ...(encrypted ? { nameCipher: await encryptChat(spaceId, channelId, NAME_PART, name.trim()) } : { name: name.trim(), topic: topic.trim() || undefined }),
         private: priv,
-        ...(voice ? { voice: true } : {}),
-        ...(priv ? { members } : {}),
+        ...(voice && { voice: true }),
+        ...(priv && { members }),
       });
       await loadChatList(ctx.workspaceId);
       onClose();
@@ -75,7 +76,7 @@ export function NewChannelDialog({ ctx, onClose }: { ctx: ChatContext; onClose: 
         className="flex flex-col gap-3"
         onSubmit={(e) => {
           e.preventDefault();
-          void create();
+          create().catch(reportError);
         }}
       >
         <label className={FORM_LABEL}>
@@ -134,7 +135,7 @@ export function NewDirectDialog({ ctx, onClose }: { ctx: ChatContext; onClose: (
   const t = useT();
   const [people, setPeople] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
-  const { list } = useChatList(ctx.workspaceId);
+  const { list } = useChatList(ctx.workspaceId, ctx.me.id);
   // A conversation with exactly these people already: opened, not started.
   const existing = useMemo(() => {
     if (!people.length) return undefined;
@@ -187,7 +188,7 @@ export function NewDirectDialog({ ctx, onClose }: { ctx: ChatContext; onClose: (
         <button type="button" className="button" onClick={onClose}>
           {t("Abbrechen", "Cancel")}
         </button>
-        <button type="button" className={PRIMARY} disabled={busy || !people.length} onClick={() => void open()}>
+        <button type="button" className={PRIMARY} disabled={busy || !people.length} onClick={open}>
           {existing ? t("Unterhaltung öffnen", "Open conversation") : t("Unterhaltung starten", "Start conversation")}
         </button>
       </div>
@@ -239,7 +240,7 @@ export function MessageToDialog({ ctx, message, kind, spaceId, onClose }: { ctx:
         <button type="button" className="button" onClick={onClose}>
           {t("Abbrechen", "Cancel")}
         </button>
-        <button type="button" className={PRIMARY} disabled={busy || !target} onClick={() => void make()}>
+        <button type="button" className={PRIMARY} disabled={busy || !target} onClick={make}>
           {t("Anlegen", "Create")}
         </button>
       </div>
@@ -284,7 +285,7 @@ export function RemindDialog({ message, onClose }: { message: ChatMessage; onClo
     <Modal open onClose={onClose} title={t("Später erinnern", "Remind me later")} sheet>
       <div className="display-grid gap-2">
         {choices.map((c) => (
-          <button key={c.label} type="button" className="button" disabled={busy} onClick={() => void remind(c.at)}>
+          <button key={c.label} type="button" className="button" disabled={busy} onClick={() => remind(c.at)}>
             {c.label}
           </button>
         ))}
@@ -315,7 +316,17 @@ const minutesOf = (value: string) => {
   const [h, m] = value.split(":").map(Number);
   return Number.isFinite(h) && Number.isFinite(m) ? h * 60 + m : null;
 };
-export function StatusDialog({ workspaceId, onClose }: { workspaceId: string; onClose: () => void }) {
+function loadStatus(signal: AbortSignal) {
+  return api<OwnStatus>("/api/chat/status", undefined, {}, signal);
+}
+
+type StatusProps = { workspaceId: string; onClose: () => void };
+
+export function StatusDialog(props: StatusProps) {
+  return <WorkspaceStatus key={props.workspaceId} {...props} />;
+}
+
+function WorkspaceStatus({ workspaceId, onClose }: StatusProps) {
   const t = useT();
   const [own, setOwn] = useState<OwnStatus | null>(null);
   const [emoji, setEmoji] = useState("");
@@ -326,22 +337,21 @@ export function StatusDialog({ workspaceId, onClose }: { workspaceId: string; on
   const [quietFrom, setQuietFrom] = useState("22:00");
   const [quietTo, setQuietTo] = useState("07:00");
   const [busy, setBusy] = useState(false);
-  useEffect(() => {
-    void api<OwnStatus>("/api/chat/status")
-      .then((s) => {
-        setOwn(s);
-        setEmoji(s.emoji ?? "");
-        setText(s.text ?? "");
-        setEnds(s.expiresAt ? "keep" : "never");
-        setDnd(s.dndUntil ? "keep" : "off");
-        setQuietOn(!!s.quiet);
-        if (s.quiet) {
-          setQuietFrom(clock(s.quiet.from));
-          setQuietTo(clock(s.quiet.to));
-        }
-      })
-      .catch(reportError);
-  }, []);
+  useAbortableTask(loadStatus, {
+    onSuccess(s) {
+      setOwn(s);
+      setEmoji(s.emoji ?? "");
+      setText(s.text ?? "");
+      setEnds(s.expiresAt ? "keep" : "never");
+      setDnd(s.dndUntil ? "keep" : "off");
+      setQuietOn(!!s.quiet);
+      if (s.quiet) {
+        setQuietFrom(clock(s.quiet.from));
+        setQuietTo(clock(s.quiet.to));
+      }
+    },
+    onError: reportError,
+  });
   const until = (choice: string): number | null => {
     const now = new Date();
     if (choice === "30m") return now.getTime() + 30 * 60_000;
@@ -374,7 +384,7 @@ export function StatusDialog({ workspaceId, onClose }: { workspaceId: string; on
         action: "chat.status",
         emoji: emoji.trim() || null,
         text: text.trim() || null,
-        ...(cleared ? {} : ends === "keep" ? (own?.expiresAt ? { expiresAt: own.expiresAt } : {}) : { expiresAt: until(ends) }),
+        ...(!cleared && (ends === "keep" ? (own?.expiresAt ? { expiresAt: own.expiresAt } : {}) : { expiresAt: until(ends) })),
       });
       if (dnd !== "keep") await api("/api/command", { action: "chat.dnd", until: dnd === "off" ? null : until(dnd) });
       const from = minutesOf(quietFrom),
@@ -480,7 +490,7 @@ export function StatusDialog({ workspaceId, onClose }: { workspaceId: string; on
           <button type="button" className="button" onClick={onClose}>
             {t("Abbrechen", "Cancel")}
           </button>
-          <button type="button" className={PRIMARY} disabled={busy || !own} onClick={() => void save()}>
+          <button type="button" className={PRIMARY} disabled={busy || !own} onClick={save}>
             {t("Speichern", "Save")}
           </button>
         </div>

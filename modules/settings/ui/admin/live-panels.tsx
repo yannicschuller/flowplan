@@ -12,7 +12,7 @@
 // (/api/admin/monitoring?view=live, modules/admin-console/admin-monitoring.ts monitoringStart;
 // the slower facts are cached a minute on the server).
 import { displayDate, displayWeekdayDate } from "@/modules/shared/display-date";
-import { useEffect, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import {
   CaretDown,
   CaretRight,
@@ -76,7 +76,7 @@ const last = <V,>(values: (V | null)[]) => {
   for (let i = values.length - 1; i >= 0; i--) if (values[i] !== null && values[i] !== undefined) return values[i];
   return null;
 };
-const known = (values: (number | null)[]) => values.filter((v) => typeof v === "number").length;
+const known = (values: (number | null)[]) => values.filter((v) => Number.isFinite(v) || Number.isNaN(v) || v === Infinity || v === -Infinity).length;
 const featureName = (id: string, t: T) => {
   if (id === "embeddings") return t("Suchindex (Embeddings)", "Search index (embeddings)");
   const f = AI_FEATURES.find((x) => x.id === id);
@@ -546,8 +546,7 @@ export function instanceState(problems: StripItem[], notices: StripItem[], loade
 export function InstanceLive({ problems, notices: tileNotices, version, uptimeSeconds, loaded }: { problems: StripItem[]; notices: StripItem[]; version?: string; uptimeSeconds?: number; loaded: boolean }) {
   const t = useT();
   const live = useLive<MonitoringStart>("/api/admin/monitoring?view=live&range=24h");
-  const [expanded, setExpanded] = useState(false);
-  useEffect(() => setExpanded(storedExpanded()), []);
+  const [expanded, setExpanded] = useState(storedExpanded);
   const toggle = () => {
     const next = !expanded;
     setExpanded(next);
@@ -616,7 +615,7 @@ export function InstanceLive({ problems, notices: tileNotices, version, uptimeSe
                 </h3>
                 {panel.value !== undefined && (
                   <p className="m-0 flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
-                    <strong className="text-[1.375rem] font-[650] leading-[1.2] text-foreground tabular-nums">{panel.value}</strong> <span className="text-sm-plus text-secondary-text">{panel.unit}</span>
+                    <strong className="text-[1.375rem] font-demibold leading-[1.2] text-foreground tabular-nums">{panel.value}</strong> <span className="text-sm-plus text-secondary-text">{panel.unit}</span>
                   </p>
                 )}
                 {panel.line && <p className="m-0 text-sm-plus text-secondary-text">{panel.line}</p>}

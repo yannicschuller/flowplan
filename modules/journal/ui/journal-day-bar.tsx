@@ -1,6 +1,8 @@
 "use client";
+import { isCellNumber } from "@/modules/database-model/empty-value";
+import { journalError } from "./journal-error";
 import { usePanelQuery } from "@/modules/ui/ui/query-boundary";
-import { useCallback, useEffect, useState } from "react";
+import { useRef, useState } from "react";
 import { CalendarBlank, Crosshair, MapPin } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { LOCALE_TAG, tr } from "@/modules/i18n/locale-tag";
@@ -11,6 +13,8 @@ import { moodFaces } from "../journal-trackers";
 import type { Tracker, EntryData, DayEvent } from "../journal-extras";
 
 const moodNames = [tr("Schlecht", "Bad"), tr("Mäßig", "Poor"), "Okay", tr("Gut", "Good"), tr("Großartig", "Great")];
+
+type EntryPatch = Partial<Omit<EntryData, "values">> & { values?: Record<string, number | boolean | null> };
 
 export function JournalDayBar({
   pageId,
@@ -33,11 +37,23 @@ export function JournalDayBar({
   onError: (message: string) => void;
 }) {
   const t = useT();
-  const [values, setValues] = useState(entry.values);
-  const [place, setPlace] = useState(entry.place);
-  const [coords, setCoords] = useState(
-    entry.lat !== null && entry.lon !== null ? { lat: entry.lat, lon: entry.lon } : null,
-  );
+  const queue = useRef<Promise<void> | null>(null);
+  const [pending, setPending] = useState<EntryPatch[]>([]);
+  const [saved, setSaved] = useState({ source: entry, data: entry });
+  const [draft, setDraft] = useState<{ place: string } | null>(null);
+  if (saved.source !== entry) setSaved({ source: entry, data: entry });
+  const values = { ...saved.data.values };
+  let coords = saved.data.lat !== null && saved.data.lon !== null ? { lat: saved.data.lat, lon: saved.data.lon } : null;
+  for (const patch of pending) {
+    for (const [id, value] of Object.entries(patch.values || {})) {
+      if (value === null) delete values[id];
+      else values[id] = value;
+    }
+    if (patch.lat !== undefined && patch.lon !== undefined) {
+      coords = patch.lat !== null && patch.lon !== null ? { lat: patch.lat, lon: patch.lon } : null;
+    }
+  }
+  const place = draft?.place ?? saved.data.place;
   const zone = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
   const { data } = usePanelQuery(
     ["journal-events", pageId, zone, options.events],
@@ -46,29 +62,22 @@ export function JournalDayBar({
   );
   const events = data?.events;
   const calendarError = data?.calendarError;
-  useEffect(() => {
-    setValues(entry.values);
-    setPlace(entry.place);
-    setCoords(entry.lat !== null && entry.lon !== null ? { lat: entry.lat, lon: entry.lon } : null);
-  }, [entry]);
-  const save = useCallback(
-    async (patch: Partial<Omit<EntryData, "values">> & { values?: Record<string, number | boolean | null> }) => {
+  const save = (patch: EntryPatch) => {
+    setPending((list) => [...list, patch]);
+    queue.current = (queue.current ?? Promise.resolve()).then(async () => {
       try {
         if (ensure && !(await ensure())) return;
-        await api("/api/command", { action: "journal.entry", pageId, entry: patch });
-      } catch (e) {
-        onError(e instanceof Error ? e.message : tr("Das hat nicht geklappt.", "That did not work."));
+        const data = await api<EntryData>("/api/command", { action: "journal.entry", pageId, entry: patch });
+        setSaved((last) => ({ ...last, data }));
+        if (patch.place !== undefined) setDraft((latest) => (latest === patch ? null : latest));
+      } catch (cause) {
+        onError(journalError(cause));
+      } finally {
+        setPending((list) => list.filter((item) => item !== patch));
       }
-    },
-    [pageId, onError, ensure],
-  );
-  const setValue = (id: string, value: number | boolean | null) => {
-    const next = { ...values };
-    if (value === null) delete next[id];
-    else next[id] = value;
-    setValues(next);
-    void save({ values: { [id]: value } });
+    });
   };
+  const setValue = (id: string, value: number | boolean | null) => save({ values: { [id]: value } });
   const locate = () => {
     if (!navigator.geolocation) return onError(t("Standort wird nicht unterstützt.", "Location is not supported."));
     navigator.geolocation.getCurrentPosition(
@@ -77,8 +86,7 @@ export function JournalDayBar({
           lat: Math.round(position.coords.latitude * 1e5) / 1e5,
           lon: Math.round(position.coords.longitude * 1e5) / 1e5,
         };
-        setCoords(next);
-        void save(next);
+        save(next);
       },
       () => onError(t("Standort nicht verfügbar.", "Location not available.")),
       { timeout: 10_000, maximumAge: 300_000 },
@@ -89,7 +97,7 @@ export function JournalDayBar({
   // Nothing switched on and no appointments: no bar at all.
   if (!trackers.length && !options.place && !(events?.length || calendarError)) return null;
   return (
-    <div className="journal-daybar [display:grid] grid-cols-[minmax(0,_1fr)] gap-fixed-10 m-[theme(--spacing-fixed-4)_0_theme(--spacing-fixed-18)] p-[theme(--spacing-fixed-12)_theme(--spacing-fixed-14)] [background:var(--surface)]">
+    <div className="journal-daybar display-grid grid-cols-[minmax(0,_1fr)] gap-fixed-10 m-[theme(--spacing-fixed-4)_0_theme(--spacing-fixed-18)] p-[theme(--spacing-fixed-12)_theme(--spacing-fixed-14)] [background:var(--surface)]">
       {trackers.length > 0 && (
         <div className="journal-daybar-trackers flex flex-wrap gap-[theme(--spacing-fixed-10)_theme(--spacing-fixed-18)] items-center">
           {trackers.map((tracker) => {
@@ -127,6 +135,7 @@ export function JournalDayBar({
                   <span>{tracker.name}</span>
                 </label>
               );
+            const numeric = isCellNumber(value) ? value : null;
             return (
               <label className="journal-daybar-tracker number" key={tracker.id}>
                 <span>{tracker.name}</span>
@@ -135,13 +144,13 @@ export function JournalDayBar({
                   inputMode="decimal"
                   step="any"
                   disabled={!editable}
-                  defaultValue={typeof value === "number" ? value : ""}
+                  defaultValue={numeric ?? ""}
                   key={`${tracker.id}-${String(value)}`}
                   onBlur={(e) => {
                     const raw = e.target.value.trim();
                     const next = raw === "" ? null : Number(raw.replace(",", "."));
                     if (next !== null && !Number.isFinite(next)) return;
-                    if (next === (typeof value === "number" ? value : null)) return;
+                    if (next === numeric) return;
                     setValue(tracker.id, next);
                   }}
                 />
@@ -160,8 +169,12 @@ export function JournalDayBar({
           value={place}
           maxLength={120}
           disabled={!editable}
-          onChange={(e) => setPlace(e.target.value)}
-          onBlur={() => place !== entry.place && void save({ place })}
+          onChange={(e) => setDraft({ place: e.target.value })}
+          onBlur={() => {
+            if (!draft || pending.includes(draft)) return;
+            if (draft.place === saved.data.place && !pending.some((item) => item.place !== undefined)) setDraft(null);
+            else save(draft);
+          }}
         />
         {coords ? (
           <>
@@ -176,10 +189,7 @@ export function JournalDayBar({
               <button
                 type="button"
                 className="text-button"
-                onClick={() => {
-                  setCoords(null);
-                  void save({ lat: null, lon: null });
-                }}
+                onClick={() => save({ lat: null, lon: null })}
               >
                 {t("Standort entfernen", "Remove location")}
               </button>

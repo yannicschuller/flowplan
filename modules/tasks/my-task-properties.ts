@@ -18,6 +18,7 @@
 // not behind a journal PIN still to be entered, with its title readable;
 // related records they may not see are left out, not named.
 import { z } from "zod";
+import type { CommandRunner } from "@/modules/platform/command-runner";
 import { and, eq, inArray, sql } from "drizzle-orm";
 import { orm } from "@/modules/platform/orm";
 import { databasesTable } from "@/modules/platform/db-schema/databases";
@@ -60,6 +61,8 @@ export const MY_TASK_PROPERTY_TYPES: readonly FieldType[] = [
 ];
 // At most this many properties per database (chosen or from the board).
 export const MY_TASK_PROPERTIES_MAX = 12;
+
+const isText = (value: Row["cells"][string]): value is string => z.util.getParsedType(value) === "string";
 
 // What the client needs of a property to show its value.
 export type TaskPropertyField = Pick<Field, "id" | "name" | "type" | "format" | "timeFormat" | "decimals" | "unit">;
@@ -134,7 +137,7 @@ export async function chosenProperties(userId: string, databaseIds: readonly str
       .where(and(eq(t.user_id, userId), inArray(t.database_id, chunk)))) {
       try {
         const list = JSON.parse(row.fields);
-        out.set(row.database_id, Array.isArray(list) ? list.filter((x): x is string => typeof x === "string") : []);
+        out.set(row.database_id, Array.isArray(list) ? list.filter(isText) : []);
       } catch {
         out.set(row.database_id, []);
       }
@@ -182,7 +185,7 @@ export function rawValues(
   shown: Field[],
   settings: DatabaseSettings | undefined,
   tagColor: (name: string) => OptionColor | null,
-): RawValues {
+) {
   const out: RawValues = {};
   for (const f of shown) {
     const v =
@@ -195,10 +198,10 @@ export function rawValues(
         .map((text) => ({ text, color: isTagField(f) ? tagColor(text) : (optionColor(f, text) ?? null) }));
       if (values.length) out[f.id] = { kind: "options", values };
     } else if (f.type === "relation") {
-      const ids = (Array.isArray(v) ? v : [v]).filter((x): x is string => typeof x === "string" && !!x);
+      const ids = (Array.isArray(v) ? v : [v]).filter((x): x is string => isText(x) && !!x);
       if (ids.length && f.relationPage) out[f.id] = { kind: "relationIds", pageId: f.relationPage, ids };
     } else if (f.type === "created_by" || f.type === "updated_by") {
-      if (typeof v === "string") out[f.id] = { kind: "personIds", ids: [v] };
+      if (isText(v)) out[f.id] = { kind: "personIds", ids: [v] };
     } else if (f.type === "checkbox") out[f.id] = { kind: "checkbox", value: true };
     else if (f.type === "number") {
       const n = Number(v);
@@ -220,7 +223,7 @@ export function tagColors(workspaceId: string) {
   return async (spaceId: string | null) => {
     const key = spaceId || "";
     if (!cache.has(key))
-      cache.set(key, new Map((await contextTags(workspaceId, spaceId)).map((tag) => [tag.name.toLowerCase(), tag.color as OptionColor])));
+      cache.set(key, new Map((await contextTags(workspaceId, spaceId)).map((tag) => [tag.name.toLowerCase(), tag.color])));
     const colors = cache.get(key)!;
     return (name: string) => colors.get(name.toLowerCase()) ?? "gray";
   };
@@ -262,7 +265,7 @@ export async function resolveValues(
     if (page.workspace_id !== workspaceId || page.kind !== "database" || (await journalLocked(user, page))) continue;
     const [raw] = await orm.select({ fields: databasesTable.fields }).from(databasesTable).where(eq(databasesTable.page_id, pageId)).limit(1);
     if (!raw) continue;
-    const fields = JSON.parse(raw.fields) as Field[];
+    const fields: Field[] = JSON.parse(raw.fields);
     const title = fields[0];
     const hidden = await hiddenFieldsFor(user, page, fields);
     const list = [...rowIds];
@@ -280,7 +283,8 @@ export async function resolveValues(
         let text = "";
         if (title && !hidden.has(title.id))
           try {
-            text = cellText((JSON.parse(r.cells) as Record<string, unknown>)[title.id]);
+            const cells: Row["cells"] = JSON.parse(r.cells);
+            text = cellText(cells[title.id]);
           } catch {}
         titles.set(`${pageId}:${r.id}`, { title: text.slice(0, 200), icon: r.icon || "" });
       }
@@ -312,7 +316,7 @@ export const taskPropertiesSchema = z.object({
   fields: z.array(z.string().min(1).max(100)).max(100).nullable(),
 });
 
-export async function setTaskProperties(user: Identity, input: unknown) {
+export async function setTaskProperties(user: Identity, input: Parameters<CommandRunner>[1]) {
   const b = taskPropertiesSchema.parse(input);
   const page = await requirePage(user, b.databaseId);
   if (page.kind !== "database") throw new HttpError(400, "Keine Datenbank.");
@@ -321,7 +325,7 @@ export async function setTaskProperties(user: Identity, input: unknown) {
     return { databaseId: page.id, fields: null };
   }
   const [raw] = await orm.select({ fields: databasesTable.fields }).from(databasesTable).where(eq(databasesTable.page_id, page.id)).limit(1);
-  const fields = JSON.parse(raw?.fields || "[]") as Field[];
+  const fields: Field[] = JSON.parse(raw?.fields || "[]");
   const hidden = await hiddenFieldsFor(user, page, fields);
   // Only properties the person may read and My tasks can show (not the
   // status and due date it reads).

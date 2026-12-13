@@ -170,7 +170,7 @@ export function aiInsertTransaction(
   }
   if (!tr.docChanged) return null;
   // Where the answer landed, for the short highlight (aiInsertedPlugin).
-  tr.setMeta(insertedKey, { from: Math.min(tr.mapping.map(start, -1), end), to: end });
+  tr.setMeta(insertedKey, { from: Math.min(tr.mapping.map(start, -1), end), to: end } satisfies InsertedMeta);
   tr.setSelection(Selection.near(tr.doc.resolve(Math.min(end, tr.doc.content.size)), -1));
   return tr.scrollIntoView();
 }
@@ -216,6 +216,7 @@ export function selectionText(doc: ProseMirrorNode, from: number, to: number) {
 // The inserted blocks light up briefly (a soft accent background fading
 // out, app/globals.css .ai-inserted) so the eye finds them. Decorations only:
 // nothing is stored in the document, collaborators and undo see nothing.
+type InsertedMeta = { from: number; to: number } | "clear";
 const insertedKey = new PluginKey<DecorationSet>("flowplanAiInserted");
 export const AI_INSERTED_MS = 1200;
 function insertedDecorations(doc: ProseMirrorNode, from: number, to: number) {
@@ -236,7 +237,7 @@ export const aiInsertedPlugin = new Plugin<DecorationSet>({
   state: {
     init: () => DecorationSet.empty,
     apply(tr, value) {
-      const meta = tr.getMeta(insertedKey) as { from: number; to: number } | "clear" | undefined;
+      const meta: InsertedMeta | undefined = tr.getMeta(insertedKey);
       if (meta === "clear") return DecorationSet.empty;
       if (meta) return insertedDecorations(tr.doc, meta.from, Math.min(meta.to, tr.doc.content.size));
       return value === DecorationSet.empty ? value : value.map(tr.mapping, tr.doc);

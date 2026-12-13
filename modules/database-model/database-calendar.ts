@@ -1,3 +1,4 @@
+import { isCellText } from "./empty-value";
 import type { CalendarConfig } from "@/modules/shared/calendar-schema";
 export { calendarSchema, type CalendarConfig } from "@/modules/shared/calendar-schema";
 import { z } from "zod";
@@ -126,7 +127,7 @@ export function calendarPatch(
       throw new Error(
         "Für einen Zeitraum ein separates Enddatumsfeld auswählen.",
       );
-    const cells = { [start.id]: a, ...(end ? { [end.id]: b } : {}) };
+    const cells = { [start.id]: a, ...(!!end && { [end.id]: b }) };
     if (!calendarRange({ cells }, fields, view, zone))
       throw new Error(
         "Beginn und Ende müssen beide ganztägig oder mit Uhrzeit sein. Das Ende muss nach dem Beginn liegen.",
@@ -274,7 +275,7 @@ export function calendarClock(
   at: string | Temporal.Instant,
   zone: string,
 ) {
-  const time = (typeof at === "string" ? Temporal.Instant.from(at) : at).toZonedDateTimeISO(zone).toPlainTime();
+  const time = (isCellText(at) ? Temporal.Instant.from(at) : at).toZonedDateTimeISO(zone).toPlainTime();
   const minutes = String(time.minute).padStart(2, "0");
   return `${String(time.hour).padStart(2, "0")}:${minutes}`;
 }

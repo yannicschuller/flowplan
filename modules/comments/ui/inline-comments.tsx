@@ -3,8 +3,8 @@ import { useKeyboardHints } from "@/modules/ui/keyboard-hints";
 import { serverMessage } from "@/modules/i18n/server-message";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { Select } from "@/modules/ui/ui/select";
-import { commentReady, type CommentNode } from "@/modules/document-model/comment-content";
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { commentReady, plainCommentContent } from "@/modules/document-model/comment-content";
+import { useCallback, useEffect, useEffectEvent, useRef, useState, useSyncExternalStore, type ComponentProps } from "react";
 import dynamic from "@/modules/ui/ui/lazy-view";
 import type { Editor } from "@tiptap/core";
 import type { Transaction } from "@tiptap/pm/state";
@@ -57,108 +57,147 @@ const CommentPreview = dynamic(() => loadView(() => import("./comment-preview"))
 const PREVIEW_DELAY = 300,
   PREVIEW_GRACE = 150;
 
-// Whether the page has room for the margin beside its text (#387): the
-// page layout's width without side panels (the page comments, the AI
-// summary), measured again when the window or a panel changes. Never in a
-// dialog (a record opened as a dialog) – there the panel stays.
-// The thread the address links to, when it is one of this page or record.
 function linkedThreadId(pageId: string, rowId: string | undefined) {
   const target = parsePageLocation(location.hash);
   return target?.pageId === pageId && (target.rowId || undefined) === rowId ? target.threadId || null : null;
 }
 
 function useMarginRoom(editor: Editor | null) {
-  const [room, setRoom] = useState(false);
-  useLayoutEffect(() => {
-    const dom = editor && !editor.isDestroyed ? editor.view.dom : null;
-    const layout = dom?.closest<HTMLElement>(".page-layout");
-    if (!dom || !layout || dom.closest(".modal") || typeof ResizeObserver === "undefined") {
-      setRoom(false);
-      return;
-    }
-    const measure = () => {
-      let width = layout.clientWidth;
-      for (const child of layout.children) if (!child.contains(dom)) width -= (child as HTMLElement).offsetWidth;
-      setRoom(width >= COMMENT_MARGIN_MIN_ROOM);
-    };
-    measure();
+  const dom = editor && !editor.isDestroyed ? editor.view.dom : null;
+  const pageLayout = useCallback(() => {
+    if (!dom || dom.closest(".modal") || !globalThis.ResizeObserver) return null;
+    return dom.closest<HTMLElement>(".page-layout");
+  }, [dom]);
+  const subscribe = useCallback((measure: () => void) => {
+    const layout = pageLayout();
+    if (!layout) return () => {};
     const resized = new ResizeObserver(measure);
     resized.observe(layout);
-    // A side panel opening or closing beside the page.
     const panels = new MutationObserver(measure);
     panels.observe(layout, { childList: true });
     return () => {
       resized.disconnect();
       panels.disconnect();
     };
-  }, [editor]);
-  return room;
+  }, [pageLayout]);
+  return useSyncExternalStore(subscribe, () => {
+    const layout = pageLayout();
+    if (!layout || !dom) return false;
+    let width = layout.clientWidth;
+    for (const child of layout.children)
+      if (child instanceof HTMLElement && !child.contains(dom)) width -= child.offsetWidth;
+    return width >= COMMENT_MARGIN_MIN_ROOM;
+  }, () => false);
 }
 
-export function InlineComments({
-  editor,
-  pageId,
-  rowId,
-  generation,
-  userId,
-  onMove,
-  onMargin,
-}: {
+function unchangedText(a: Pick<ThreadReply, "body" | "content">, b: Pick<ThreadReply, "body" | "content">) {
+  return a.body === b.body && (a.content === b.content ||
+    JSON.stringify(a.content ?? plainCommentContent(a.body)) === JSON.stringify(b.content ?? plainCommentContent(b.body)));
+}
+
+function watchActiveThread(
+  pageId: string,
+  rowId: string | undefined,
+  active: string | null,
+  loadError: string,
+  receive: (threads: InlineThread[]) => void,
+  fail: (message: string) => void,
+) {
+  let inflight: AbortController | undefined;
+  async function refresh(force = true) {
+    if (inflight && !force) return;
+    inflight?.abort();
+    const controller = new AbortController();
+    inflight = controller;
+    const timeout = setTimeout(() => controller.abort(), 8000);
+    try {
+      const response = await fetch(threadsUrl(pageId, rowId, active), {
+        cache: "no-store", signal: controller.signal,
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(serverMessage(data.error) || loadError);
+      if (!controller.signal.aborted) receive(data);
+    } catch (error) {
+      if (!controller.signal.aborted) fail(error instanceof Error ? error.message : loadError);
+    } finally {
+      clearTimeout(timeout);
+      if (inflight === controller) inflight = undefined;
+    }
+  }
+  function request(force = true) {
+    refresh(force).catch(() => fail(loadError));
+  }
+  const stop = watchThreads(pageId, rowId, request);
+  request();
+  return {
+    active,
+    refresh,
+    request,
+    stop() {
+      stop();
+      inflight?.abort();
+    },
+  };
+}
+
+type InlineCommentsProps = {
   editor: Editor | null;
   pageId: string;
   rowId?: string;
   generation: string;
   userId: string;
   onMove: (id: string, anchor: CommentAnchor) => void;
-  // Whether the margin with open text comments is shown beside the text
-  // (the editor makes room for it and the table of contents gives way).
   onMargin?: (shown: boolean) => void;
-}) {
+};
+
+export function InlineComments(props: InlineCommentsProps) {
+  const draftKey = commentDraftKey(props.userId, props.pageId, props.rowId);
+  return <DocumentComments key={draftKey} {...props} draftKey={draftKey} />;
+}
+
+function DocumentComments({
+  editor, pageId, rowId, generation, userId, onMove, onMargin, draftKey,
+}: InlineCommentsProps & { draftKey: string }) {
   const t = useT();
   const keyHints = useKeyboardHints();
   const panel = useRef<HTMLElement | null>(null);
   const linkedThread = useRef<string | null>(null);
-  const scrolledThread = useRef<string | null>(null);
-  // A highlight clicked while the panel is used: the panel's thread comes
-  // into view (it opens below the document, often out of sight).
-  const panelReveal = useRef<string | null>(null);
+  const [pendingLink, setPendingLink] = useState<string | null>(null);
+  const [scrollTarget, setScrollTarget] = useState<
+    { kind: "popover"; id: string } | { kind: "panel" | "highlight" } | null
+  >(null);
   const [reveal, setReveal] = useState<{ id: string; n: number } | null>(null);
-  const [loadedActive, setLoadedActive] = useState<string | null | undefined>(
-    undefined,
-  );
-  const draftKey = commentDraftKey(userId, pageId, rowId);
-  const [stored] = useState(() => readCommentDrafts(draftKey));
+  const [loadedActive, setLoadedActive] = useState<string | null>();
+  const feed = useRef<ReturnType<typeof watchActiveThread> | null>(null);
+  const [drafts, setDrafts] = useState(() => readCommentDrafts(draftKey));
+  const latestDrafts = useRef(drafts);
+  const { body, content: bodyContent = null, replies: replyDrafts } = drafts;
+  const [draftStorageFailed, setDraftStorageFailed] = useState(false);
+  function saveDrafts(next: typeof drafts) {
+    if (!feed.current) return;
+    latestDrafts.current = next;
+    setDrafts(next);
+    setDraftStorageFailed(!saveCommentDrafts(draftKey, next.body, next.replies, next.content));
+  }
+  function saveReply(id: string, reply: ThreadReply) {
+    const current = latestDrafts.current;
+    saveDrafts({ ...current, replies: { ...current.replies, [id]: reply } });
+  }
   const [threads, setThreads] = useState<InlineThread[]>([]),
     [active, setActive] = useState<string | null>(null),
     [open, setOpen] = useState(false),
     [filter, setFilter] = useState("open");
-  const [draft, setDraft] = useState<{
-      anchor: CommentAnchor;
-      threadId: string;
-      messageId: string;
-      color?: CommentColor;
-      // Started with "New" in the panel: the form stays there (no margin).
-      inPanel?: boolean;
-    } | null>(null),
-    [body, setBody] = useState(stored.body);
-  const [bodyContent, setBodyContent] = useState<CommentNode | null>(stored.content || null);
-  const [replyDrafts, setReplyDrafts] = useState<Record<string, ThreadReply>>(stored.replies);
-  const [draftStorageFailed, setDraftStorageFailed] = useState(false);
-  useEffect(() => {
-    setDraftStorageFailed(
-      !saveCommentDrafts(draftKey, body, replyDrafts, bodyContent),
-    );
-  }, [draftKey, body, replyDrafts, bodyContent]);
-  function setReply(value: string, content?: CommentNode | null) {
-    if (active)
-      setReplyDrafts((prev) => ({
-        ...prev,
-        [active]: {
-          id: prev[active]?.id || crypto.randomUUID(),
-          body: value,
-          content,
-        },
-      }));
+  const [draft, updateDraft] = useState<{
+    anchor: CommentAnchor;
+    threadId: string;
+    messageId: string;
+    color?: CommentColor;
+    inPanel?: boolean;
+  } | null>(null);
+  const latestDraft = useRef(draft);
+  function setDraft(next: typeof draft) {
+    latestDraft.current = next;
+    updateDraft(next);
   }
   const [editing, setEditing] = useState<ThreadEditing | null>(null),
     [reaction, setReaction] = useState<string | null>(null),
@@ -166,7 +205,7 @@ export function InlineComments({
   const [busy, setBusy] = useState(false),
     [error, setError] = useState(""),
     [hint, setHint] = useState(false),
-    [revision, setRevision] = useState(0);
+    [, setRevision] = useState(0);
   // Text comments in the margin (#387): the person's setting and the room.
   const marginPref = useCommentMargin();
   const room = useMarginRoom(editor);
@@ -178,74 +217,45 @@ export function InlineComments({
   const [floating, setFloating] = useState(false);
   // The hover preview (#450): the thread and the hovered highlight's box.
   const [preview, setPreview] = useState<{ id: string; box: Box } | null>(null);
-  const mounted = useRef(true),
-    inflight = useRef<AbortController | null>(null);
-  const refresh = useCallback(
-    async (force = false) => {
-      if (inflight.current && !force) return;
-      inflight.current?.abort();
-      const controller = new AbortController();
-      inflight.current = controller;
-      const timeout = setTimeout(() => controller.abort(), 8000);
-      try {
-        const response = await fetch(
-          threadsUrl(pageId, rowId, active),
-          { cache: "no-store", signal: controller.signal },
-        );
-        const data = await response.json();
-        if (!response.ok)
-          throw new Error(
-            serverMessage(data.error) || t("Kommentare konnten nicht geladen werden.", "Comments could not be loaded."),
-          );
-        if (mounted.current && inflight.current === controller) {
-          setThreads(data);
-          setLoadedActive(active);
-        }
-      } catch (e) {
-        if (
-          mounted.current &&
-          inflight.current === controller &&
-          !controller.signal.aborted
-        ) {
-          setThreads([]);
-          setError((e as Error).message);
-        }
-      } finally {
-        clearTimeout(timeout);
-        if (inflight.current === controller) inflight.current = null;
-      }
-    },
-    [pageId, rowId, active],
-  );
+  const loadError = t("Kommentare konnten nicht geladen werden.", "Comments could not be loaded.");
   useEffect(() => {
-    mounted.current = true;
-    void refresh(true);
-    const stop = watchThreads(pageId, rowId, (signalled) => void refresh(signalled));
+    const subscription = watchActiveThread(
+      pageId, rowId, active, loadError,
+      (data) => {
+        setThreads(data);
+        setLoadedActive(active);
+      },
+      (message) => {
+        setThreads([]);
+        setError(message);
+      },
+    );
+    feed.current = subscription;
     return () => {
-      mounted.current = false;
-      inflight.current?.abort();
-      stop();
+      feed.current = null;
+      subscription.stop();
     };
-  }, [refresh, pageId, rowId]);
+  }, [pageId, rowId, active, loadError]);
   // The passages: in the margin the active one (or the new comment's
   // passage) is highlighted more strongly while its card is open; in the
   // panel while the panel shows its thread.
   useEffect(() => {
     if (!editor) return;
-    if ((marginMode || popoverMode) && draft)
-      setCommentHighlights(
-        editor,
-        [...threads, { id: draft.threadId, anchor: draft.anchor, resolved: 0, color: draft.color || null, messageCount: 0 } as InlineThread],
-        draft.threadId,
-      );
-    else setCommentHighlights(editor, threads, marginMode || open || (popoverMode && floating) ? active : null);
-  }, [editor, threads, active, open, marginMode, popoverMode, floating, draft]);
+    if ((marginMode || popoverMode) && draft) {
+      const pending: InlineThread = {
+        id: draft.threadId, anchor: draft.anchor, resolved: 0, color: draft.color || null,
+        page_id: pageId, row_id: rowId ?? null, author_id: userId, version: 0, created_at: "",
+        messages: [], messageCount: 0, complete: false, canResolve: false,
+      };
+      setCommentHighlights(editor, [...threads, pending], draft.threadId);
+    } else setCommentHighlights(editor, threads, marginMode || open || (popoverMode && floating) ? active : null);
+  }, [editor, threads, active, open, marginMode, popoverMode, floating, draft, pageId, rowId, userId]);
   useEffect(() => {
-    const navigate = () => {
+    const readLink = () => {
       const threadId = linkedThreadId(pageId, rowId);
       if (threadId) {
         linkedThread.current = threadId;
-        scrolledThread.current = null;
+        setPendingLink(threadId);
         setActive(threadId);
         setFloating(false);
         setOpen(true);
@@ -254,13 +264,14 @@ export function InlineComments({
         setError("");
       } else if (linkedThread.current) {
         linkedThread.current = null;
+        setPendingLink(null);
         setOpen(false);
         setActive(null);
       }
     };
-    navigate();
-    window.addEventListener("hashchange", navigate);
-    return () => window.removeEventListener("hashchange", navigate);
+    readLink();
+    window.addEventListener("hashchange", readLink);
+    return () => window.removeEventListener("hashchange", readLink);
   }, [pageId, rowId]);
   function range(t: { anchor: CommentAnchor }) {
     const binding = editor && editorCommentBinding(editor);
@@ -299,51 +310,45 @@ export function InlineComments({
     return !!range(draft);
   })();
   const draftInPanel = !!draft && !marginDraft && !popoverDraft;
-  useEffect(() => {
-    if (draftInPanel) setOpen(true);
-  }, [draftInPanel]);
+  if (draftInPanel && !open) setOpen(true);
   const marginShown = marginThreads.length > 0 || !!marginDraft;
-  const onMarginRef = useRef(onMargin);
-  onMarginRef.current = onMargin;
-  useEffect(() => {
-    onMarginRef.current?.(marginShown);
-  }, [marginShown]);
-  useEffect(() => () => onMarginRef.current?.(false), []);
-  const marginIds = marginThreads.map((thread) => thread.id).join(",");
-  // A link to a thread (notifications, "Copy comment link"): its card in
-  // the margin, or the panel scrolled to it.
-  useEffect(() => {
-    if (
-      !active ||
-      linkedThread.current !== active ||
-      loadedActive !== active ||
-      scrolledThread.current === active
-    )
-      return;
-    if (marginMode && marginIds.split(",").includes(active)) {
-      scrolledThread.current = active;
-      setOpen(false);
-      revealCard(active);
-    } else if (popoverMode && popoverable(active)) {
-      // No room for the margin: the thread opens at its passage.
-      scrolledThread.current = active;
-      setOpen(false);
-      setFloating(true);
-      const mark = editor?.view.dom.querySelector<HTMLElement>(commentMarkSelector(active));
-      mark?.scrollIntoView({ block: "center", behavior: prefersReducedMotion() ? "auto" : "smooth" });
-    } else if (!open) setOpen(true);
-    else if (panel.current) {
-      panel.current.scrollIntoView({ block: "start" });
-      scrolledThread.current = active;
+  const reportMargin = useCallback(() => {
+    onMargin?.(marginShown);
+    if (marginShown) return () => onMargin?.(false);
+  }, [marginShown, onMargin]);
+
+  if (pendingLink) {
+    if (pendingLink !== active) setPendingLink(null);
+    else if (loadedActive === active) {
+      setPendingLink(null);
+      if (inMargin(active)) {
+        setOpen(false);
+        revealCard(active);
+      } else {
+        const popover = popoverMode && popoverable(active);
+        setOpen(!popover);
+        setFloating(popover);
+        setScrollTarget(popover ? { kind: "popover", id: active } : { kind: "panel" });
+      }
     }
-  }, [open, active, loadedActive, marginMode, marginIds, popoverMode, threads]);
+  }
+  const scrollToMark = useEffectEvent((id: string) => {
+    if (!editor || editor.isDestroyed) return;
+    const mark = editor.view.dom.querySelector<HTMLElement>(commentMarkSelector(id));
+    mark?.scrollIntoView({ block: "center", behavior: prefersReducedMotion() ? "auto" : "smooth" });
+  });
   useEffect(() => {
-    if (!open || !active || panelReveal.current !== active || !panel.current) return;
-    panelReveal.current = null;
-    const box = panel.current.getBoundingClientRect();
-    if (box.top < 0 || box.top > window.innerHeight - 160)
-      panel.current.scrollIntoView({ block: "start", behavior: prefersReducedMotion() ? "auto" : "smooth" });
-  }, [open, active]);
+    if (!scrollTarget) return;
+    if (scrollTarget.kind === "popover") {
+      scrollToMark(scrollTarget.id);
+    } else if (scrollTarget.kind === "panel") {
+      panel.current?.scrollIntoView({ block: "start" });
+    } else if (panel.current) {
+      const box = panel.current.getBoundingClientRect();
+      if (box.top < 0 || box.top > window.innerHeight - 160)
+        panel.current.scrollIntoView({ block: "start", behavior: prefersReducedMotion() ? "auto" : "smooth" });
+    }
+  }, [scrollTarget]);
   // The X and the panel button close the whole panel: list, thread and
   // new comment (its text stays as a draft, modules/comments/comment-drafts.ts).
   function close() {
@@ -397,7 +402,7 @@ export function InlineComments({
       setError("");
     } catch (e) {
       // The anchor is checked in the browser, with the server's German texts.
-      setError(serverMessage((e as Error).message));
+      setError(serverMessage(e instanceof Error ? e.message : String(e)));
       setOpen(true);
     }
   }
@@ -430,14 +435,11 @@ export function InlineComments({
     );
     for (const m of moved) onMove(m.id, m.anchor);
     // The editor also carries pending moves on retries and when leaving.
-    void flushOpenDocuments().then(() => refresh(true), () => {});
+    flushOpenDocuments().then(() => feed.current?.refresh()).catch((error) => {
+      setError(error instanceof Error ? error.message : String(error));
+    });
   }
-  const relocateRef = useRef(relocate);
-  relocateRef.current = relocate;
-  const beginRef = useRef(begin);
-  beginRef.current = begin;
-  const showRef = useRef((id: string) => void id);
-  showRef.current = (id: string) => {
+  function showThread(id: string) {
     if (draft && id === draft.threadId) return;
     setActive(id);
     setDraft(null);
@@ -457,36 +459,21 @@ export function InlineComments({
     }
     setFloating(false);
     setOpen(true);
-    panelReveal.current = id;
-  };
-  useEffect(() => {
-    if (!editor) return;
-    const create = () => beginRef.current(true),
-      show = (event: Event) => showRef.current((event as CustomEvent<string>).detail),
-      update = ({ transaction }: { transaction: Transaction }) => {
-        setRevision((n) => n + 1);
-        relocateRef.current(transaction);
-      };
-    const dom = editor.view.dom;
-    dom.addEventListener(COMMENT_CREATE_EVENT, create);
-    dom.addEventListener(COMMENT_OPEN_EVENT, show);
-    editor.on("transaction", update);
-    return () => {
-      dom.removeEventListener(COMMENT_CREATE_EVENT, create);
-      dom.removeEventListener(COMMENT_OPEN_EVENT, show);
-      editor.off("transaction", update);
-    };
-  }, [editor]);
-  // The hover preview (#450): a mouse resting on a highlight for a moment
-  // shows its thread's preview below it; moving on to the preview keeps it,
-  // leaving both (or scrolling, typing, Escape) closes it. Not for the
-  // thread that is open already, and not for touch.
-  const previewState = useRef({ active, floating, marginMode, draftId: draft?.threadId });
-  previewState.current = { active, floating, marginMode, draftId: draft?.threadId };
+    setScrollTarget({ kind: "highlight" });
+  }
+  const create = useEffectEvent(() => begin(true));
+  const show = useEffectEvent((event: Event) => {
+    if (event instanceof CustomEvent && event.detail) showThread(event.detail);
+  });
+  const update = useEffectEvent(({ transaction }: { transaction: Transaction }) => {
+    setRevision((n) => n + 1);
+    relocate(transaction);
+  });
+  const shownOpen = useEffectEvent((id: string) =>
+    id === draft?.threadId || (id === active && (marginMode || floating)));
+  const previewId = useEffectEvent(() => preview?.id);
   const previewTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const previewOver = useRef(false);
-  const previewRef = useRef(preview);
-  previewRef.current = preview;
   const hidePreview = useCallback((delay = 0) => {
     clearTimeout(previewTimer.current);
     if (!delay) {
@@ -498,23 +485,21 @@ export function InlineComments({
     }, delay);
   }, []);
   useEffect(() => {
-    if (!editor) return;
+    if (!editor || editor.isDestroyed) return;
     const dom = editor.view.dom;
-    const shownOpen = (id: string) => {
-      const now = previewState.current;
-      return id === now.draftId || (id === now.active && (now.marginMode || now.floating));
-    };
+    const commentMark = (target: EventTarget | null) =>
+      target instanceof Element ? target.closest<HTMLElement>("[data-comment-thread]") : null;
     const over = (event: PointerEvent) => {
       if (event.pointerType !== "mouse") return;
-      const mark = (event.target as Element | null)?.closest?.<HTMLElement>("[data-comment-thread]");
+      const mark = commentMark(event.target);
       const id = mark?.dataset.commentThread;
       if (!mark || !id || shownOpen(id)) return;
-      if (previewRef.current?.id === id) {
+      if (previewId() === id) {
         clearTimeout(previewTimer.current);
         return;
       }
       clearTimeout(previewTimer.current);
-      const wait = previewRef.current ? 0 : PREVIEW_DELAY;
+      const wait = previewId() ? 0 : PREVIEW_DELAY;
       previewTimer.current = setTimeout(() => {
         if (!mark.isConnected || shownOpen(id)) return;
         const r = mark.getBoundingClientRect();
@@ -523,19 +508,22 @@ export function InlineComments({
     };
     const out = (event: PointerEvent) => {
       if (event.pointerType !== "mouse") return;
-      const from = (event.target as Element | null)?.closest?.<HTMLElement>("[data-comment-thread]");
+      const from = commentMark(event.target);
       if (!from) return;
-      const to = (event.relatedTarget as Element | null)?.closest?.<HTMLElement>("[data-comment-thread]");
+      const to = commentMark(event.relatedTarget);
       // Within the same passage (its lines and pieces): nothing changes.
       if (to?.dataset.commentThread === from.dataset.commentThread) return;
-      hidePreview(previewRef.current ? PREVIEW_GRACE : 0);
+      hidePreview(previewId() ? PREVIEW_GRACE : 0);
     };
     const gone = () => hidePreview();
     const key = (event: KeyboardEvent) => {
-      if (!previewRef.current) return;
+      if (!previewId()) return;
       if (event.key === "Escape") event.preventDefault();
       hidePreview();
     };
+    dom.addEventListener(COMMENT_CREATE_EVENT, create);
+    dom.addEventListener(COMMENT_OPEN_EVENT, show);
+    editor.on("transaction", update);
     dom.addEventListener("pointerover", over);
     dom.addEventListener("pointerout", out);
     window.addEventListener("scroll", gone, true);
@@ -543,6 +531,9 @@ export function InlineComments({
     document.addEventListener("keydown", key, true);
     return () => {
       clearTimeout(previewTimer.current);
+      dom.removeEventListener(COMMENT_CREATE_EVENT, create);
+      dom.removeEventListener(COMMENT_OPEN_EVENT, show);
+      editor.off("transaction", update);
       dom.removeEventListener("pointerover", over);
       dom.removeEventListener("pointerout", out);
       window.removeEventListener("scroll", gone, true);
@@ -552,7 +543,7 @@ export function InlineComments({
   }, [editor, hidePreview]);
   const previewThread = preview ? threads.find((t) => t.id === preview.id) : undefined;
   const thread = threads.find((t) => t.id === active);
-  async function act(action: string, data: Record<string, unknown>) {
+  const act: ComponentProps<typeof InlineCommentThread>["act"] = async (action, data) => {
     setBusy(true);
     setError("");
     try {
@@ -563,16 +554,16 @@ export function InlineComments({
         threadId: active,
         ...data,
       });
-      await refresh(true);
+      await feed.current?.refresh();
       return true;
     } catch (e) {
-      setError((e as Error).message);
-      void refresh(true);
+      setError(e instanceof Error ? e.message : String(e));
+      feed.current?.request();
       return false;
     } finally {
       setBusy(false);
     }
-  }
+  };
   // From the panel's list: a thread with a card in the margin opens there.
   function navigate(id: string) {
     setActive(id);
@@ -607,15 +598,23 @@ export function InlineComments({
           content: bodyContent,
         })
       ) {
+        if (!feed.current) return;
+        const current = latestDrafts.current;
+        const selected = latestDraft.current;
+        // Passages share the unsent text, but only the submitted passage should open.
+        const unchanged = unchangedText(current, drafts);
+        if (unchanged) saveDrafts({ ...current, body: "", content: null });
+        if (selected?.threadId !== draft.threadId) return;
+        if (!unchanged) {
+          setDraft({ ...selected, threadId: crypto.randomUUID(), messageId: crypto.randomUUID() });
+          return;
+        }
         setActive(draft.threadId);
-        // Written in the popover: the thread goes on there.
         setFloating(popoverDraft);
         setDraft(null);
-        setBody("");
-        setBodyContent(null);
       }
     } catch (err) {
-      setError((err as Error).message);
+      setError(err instanceof Error ? err.message : String(err));
     } finally {
       setBusy(false);
     }
@@ -637,12 +636,12 @@ export function InlineComments({
         busy={busy}
         compact={compact}
         color={draft.color || DEFAULT_COMMENT_COLOR}
-        onColor={(color) => setDraft((d) => (d ? { ...d, color } : d))}
+        onColor={(color) => setDraft({ ...draft, color })}
         onChange={(text, content) => {
-          setBody(text);
-          setBodyContent(content);
+          if (latestDraft.current?.threadId === draft.threadId)
+            saveDrafts({ ...latestDrafts.current, body: text, content });
         }}
-        onSubmit={() => void submitDraft()}
+        onSubmit={submitDraft}
         onCancel={() => setDraft(null)}
       />
     );
@@ -657,7 +656,7 @@ export function InlineComments({
         const ok = await act(action, data);
         // A resolved thread leaves the margin and the popover; its card
         // closes.
-        if (ok && compact && action === "thread.resolve" && data.resolved) {
+        if (ok && compact && action === "thread.resolve" && data.resolved && feed.current?.active === shown.id) {
           setActive(null);
           setFloating(false);
         }
@@ -666,13 +665,16 @@ export function InlineComments({
       editing={editing}
       setEditing={setEditing}
       reply={replyDrafts[shown.id]}
-      onReply={setReply}
-      onReplySent={() =>
-        setReplyDrafts((prev) => ({
-          ...prev,
-          [shown.id]: { id: crypto.randomUUID(), body: "" },
-        }))
-      }
+      onReply={(value, content) => {
+        const id = latestDrafts.current.replies[shown.id]?.id || crypto.randomUUID();
+        saveReply(shown.id, { id, body: value, content });
+      }}
+      onReplySent={() => {
+        const current = latestDrafts.current.replies[shown.id];
+        if (!current || current.id !== replyDrafts[shown.id]?.id) return;
+        const next = unchangedText(current, replyDrafts[shown.id]) ? { body: "" } : current;
+        saveReply(shown.id, { ...next, id: crypto.randomUUID() });
+      }}
       onReact={setReaction}
       onDelete={setDeleting}
       onError={setError}
@@ -694,13 +696,11 @@ export function InlineComments({
   const popoverThread = popoverMode && floating && thread && popoverable(thread.id) ? thread : undefined;
   const panelThread = thread && !inMargin(thread.id) && !popoverThread ? thread : undefined;
   const marginActive = inMargin(active);
-  // revision updates the availability of anchors when remote text changes.
-  void revision;
   return (
     <>
       {/* One button, one panel (#314): the threads, and "New" in the
           panel for a comment on the selection. */}
-      <div className="inline-comment-tools my-4">
+      <div ref={reportMargin} className="inline-comment-tools my-4">
         <button
           className="button compact"
           aria-expanded={open}
@@ -713,7 +713,8 @@ export function InlineComments({
       {open && (
         <section
           ref={panel}
-          className="inline-comment-panel max-w-175 scroll-mt-18 rounded-md border border-border bg-surface p-4.5 phone-sheet:p-3"
+          className="inline-comment-panel max-w-175 scroll-mt-18 rounded-md border
+            border-border bg-surface p-4.5 phone-sheet:p-3"
           aria-label={t("Textkommentare", "Text comments")}
         >
           <header className="flex items-center justify-between">
@@ -739,7 +740,11 @@ export function InlineComments({
             </span>
           </header>
           {hint && (
-            <p className="inline-comment-hint mx-0 mt-0 mb-3 rounded-[0.5rem] bg-hover px-3 py-2 text-secondary-text" role="status">
+            <p
+              className="inline-comment-hint mx-0 mt-0 mb-3 rounded-[0.5rem]
+                bg-hover px-3 py-2 text-secondary-text"
+              role="status"
+            >
               {t("Markiere zuerst im Text die Stelle oder den Block, den du kommentieren willst, und klicke dann auf „Neu“.", "First select the passage or block you want to comment on, then click “New”.")}
             </p>
           )}
@@ -782,7 +787,7 @@ export function InlineComments({
                 )
                 .map((thread) => (
                   <button
-                    className="inline-thread-link block w-full border-t border-t-border p-3 text-left"
+                    className="inline-thread-link block w-full border-t border-t-border p-3 text-start"
                     key={thread.id}
                     aria-current={thread.id === active ? "true" : undefined}
                     onClick={() => navigate(thread.id)}
@@ -888,7 +893,7 @@ export function InlineComments({
           }}
           onOpen={() => {
             previewOver.current = false;
-            showRef.current(previewThread.id);
+            showThread(previewThread.id);
           }}
         />
       )}

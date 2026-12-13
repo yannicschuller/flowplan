@@ -1,4 +1,5 @@
-import { and, asc, eq, isNull } from "drizzle-orm";
+import { z } from "zod";
+import { and, asc, eq, isNull, sql } from "drizzle-orm";
 import { orm } from "@/modules/platform/orm";
 import { templateFilesTable } from "@/modules/platform/db-schema/template-files";
 import { templatesTable } from "@/modules/platform/db-schema/templates";
@@ -7,7 +8,7 @@ import { cleanHtml } from "@/modules/document-model/document-server";
 import { mapTemplateFiles, templateFileId } from "./template-files";
 import { templateCategories } from "@/modules/platform/template-categories";
 import { catalogFor } from "./template-catalogs";
-import type { Field } from "@/modules/shared/types";
+import type { Field, Row } from "@/modules/shared/types";
 
 // Templates admins published for everyone, including visitors without an
 // account. Only the stored template content is shown, with its own files.
@@ -19,40 +20,46 @@ type PublicTemplate = {
 };
 // A published template that is not in the trash.
 const published = () => and(eq(templatesTable.visibility, "public"), isNull(templatesTable.deleted_at));
-const LISTED = { id: templatesTable.id, name: templatesTable.name, kind: templatesTable.kind, category: templatesTable.category };
+const LISTED = {
+  id: templatesTable.id,
+  name: sql<PublicTemplate["name"]>`${templatesTable.name}`,
+  kind: sql<PublicTemplate["kind"]>`${templatesTable.kind}`,
+  category: templatesTable.category,
+};
+const categoryLabels: Readonly<Record<string, string>> = templateCategories;
+const publicHtml = z.string();
+type PublicContent = {
+  html?: string;
+  database?: { fields: Field[] };
+  rows?: Pick<Row, "cells">[];
+};
 export async function publicTemplates(category?: string) {
   // The old row type: name and kind are set on every template.
-  return (await orm
+  return await orm
     .select(LISTED)
     .from(templatesTable)
     .where(and(published(), category ? eq(templatesTable.category, category) : undefined))
-    .orderBy(asc(templatesTable.name))) as PublicTemplate[];
+    .orderBy(asc(templatesTable.name));
 }
 export async function publicTemplate(id: string) {
-  const [template] = (await orm
-    .select({ ...LISTED, payload: templatesTable.payload })
+  const [template] = await orm
+    .select({ ...LISTED, payload: sql<string>`${templatesTable.payload}` })
     .from(templatesTable)
     .where(and(eq(templatesTable.id, id), published()))
-    .limit(1)) as (PublicTemplate & { payload: string })[];
+    .limit(1);
   if (!template) throw new HttpError(404, "Vorlage nicht gefunden.");
   // Files of the template are served from the template, never from pages.
-  const payload = JSON.parse(
+  const payload: PublicContent = JSON.parse(
     mapTemplateFiles(template.payload, (url) => {
       const fid = templateFileId(url);
       return fid ? `/api/public-templates/${template.id}/files/${fid}` : url;
     }),
-  ) as {
-    html?: string;
-    database?: { fields: Field[] };
-    rows?: { cells: Record<string, unknown> }[];
-  };
+  );
+  const html = publicHtml.safeParse(payload.html);
   return {
     ...template,
-    categoryLabel:
-      templateCategories[
-        template.category as keyof typeof templateCategories
-      ] || "",
-    html: typeof payload.html === "string" ? cleanHtml(payload.html) : "",
+    categoryLabel: categoryLabels[template.category] || "",
+    html: html.success ? cleanHtml(html.data) : "",
     fields: payload.database?.fields || [],
     rows: (payload.rows || []).slice(0, 100),
   };

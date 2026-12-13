@@ -22,11 +22,11 @@ import { shareLinksTable } from "@/modules/platform/db-schema/share-links";
 import { usersTable } from "@/modules/platform/db-schema/users";
 import { documentSchema } from "@/modules/document-model/document-schema";
 import { isContinuedTask, taskStatusOf } from "@/modules/document-model/task-status";
-import { ct } from "@/modules/platform/content-locale";
 import { failuresSince } from "@/modules/auth/login-failures";
 import { htmlState, stateHtml } from "@/modules/document-model/document-server";
 import { HttpError } from "@/modules/platform/http-error";
 import { isGuest, memberRole, pageRole } from "@/modules/workspaces/permissions";
+import { isCellText } from "@/modules/database-model/empty-value";
 import { calendarRange } from "@/modules/database-model/database-calendar";
 import { visibleRows } from "@/modules/record-access/row-access";
 import { cellText } from "@/modules/shared/cell-text";
@@ -186,7 +186,7 @@ export function contentLines(doc: PMNode, date: string, daily: Set<string> = new
   const visit = (node: PMNode) => {
     if (node.type.name === "taskItem") {
       const text = readableText(node.textContent);
-      const carried = typeof node.attrs.journalSince === "string" && node.attrs.journalSince < date;
+      const carried = isCellText(node.attrs.journalSince) && node.attrs.journalSince < date;
       const open = !node.attrs.checked;
       if ((open || isContinuedTask(node.attrs)) && carried) return;
       const atoms = atomsIn(node);
@@ -282,7 +282,7 @@ export async function hasEntryData(dayId: string) {
   const entry = await dayEntry(dayId);
   return !!(Object.keys(entry.values).length || entry.place || entry.lat !== null);
 }
-export async function saveDayEntry(journal: Page, day: Page, input: unknown) {
+export async function saveDayEntry(journal: Page, day: Page, input: Parameters<typeof entrySchema.parse>[0]) {
   const patch = entrySchema.parse(input);
   const current = await dayEntry(day.id);
   const trackers = new Map((await journalSettings(journal.id)).trackers.map((t) => [t.id, t]));
@@ -294,9 +294,10 @@ export async function saveDayEntry(journal: Page, day: Page, input: unknown) {
       delete values[key];
       continue;
     }
-    if (tracker.kind === "check" ? typeof value !== "boolean" : typeof value !== "number")
+    const checked = value === true || value === false;
+    if ((tracker.kind === "check") !== checked)
       throw new HttpError(400, `Ungültiger Wert für „${tracker.name}“.`);
-    if ((tracker.kind === "mood" || tracker.kind === "scale") && ![1, 2, 3, 4, 5].includes(value as number))
+    if (!checked && (tracker.kind === "mood" || tracker.kind === "scale") && ![1, 2, 3, 4, 5].includes(value))
       throw new HttpError(400, `„${tracker.name}“ geht von 1 bis 5.`);
     values[key] = value;
   }
@@ -569,10 +570,10 @@ function covers(range: { timed: boolean; start: string; end: string; startMs: nu
 // without an end.
 export function eventSchedule(fields: Field[], views: View[], chosen?: string) {
   const calendar = views.some((v) => v.type === "calendar");
-  const base =
+  const base: Pick<View, "id" | "name" | "type" | "dateField" | "endDateField"> =
     views.find((v) => v.type === "calendar") ||
     views.find((v) => v.type === "timeline") ||
-    ({ id: "", type: "table", name: "" } as unknown as View);
+    { id: "", type: "table", name: "" };
   const usual = base.dateField
     ? fields.find((f) => f.id === base.dateField && f.type === "date")
     : fields.find((f) => f.type === "date");
@@ -580,7 +581,7 @@ export function eventSchedule(fields: Field[], views: View[], chosen?: string) {
   const start = picked || usual;
   const own = !!start && start === usual;
   const end = own && base.endDateField ? fields.find((f) => f.id === base.endDateField) : undefined;
-  const view = { ...base, dateField: start?.id, endDateField: own ? base.endDateField : undefined } as View;
+  const view = { ...base, dateField: start?.id, endDateField: own ? base.endDateField : undefined };
   return { calendar, view, start, end, usual };
 }
 // The sources a journal's appointments leave out, and the chosen date
@@ -603,14 +604,14 @@ export async function databaseEvents(user: Identity, workspaceId: string, date: 
   )).filter((page) => !off.has(page.id));
   for (const page of pages) {
     if (!(await pageRole(user, page)) || await journalLocked(user, page)) continue;
-    const fields = JSON.parse(page.fields) as Field[];
-    const views = JSON.parse(page.views) as View[];
+    const fields: Field[] = JSON.parse(page.fields);
+    const views: View[] = JSON.parse(page.views);
     const { calendar, view, start, end } = eventSchedule(fields, views, choice.dates?.[page.id]);
     if (!start) continue;
     const path = (id: string) => id.replace(/"/g, "");
     // A generous prefilter in SQL; the exact check follows below.
     // Raw SQL: read as a Row, with the dialect's JSON path (sql.jsonKey).
-    const candidates = (await all<Row & { cells: string; recurrence: string | null }>(
+    const candidates = (await all<Omit<Row, "cells" | "recurrence"> & { cells: string; recurrence: string | null }>(
       `SELECT * FROM rows WHERE page_id=? AND (
         (recurrence IS NOT NULL AND recurrence!='') OR
         substr(${sql.jsonKey("cells")},1,10) BETWEEN ? AND ? OR
@@ -625,10 +626,14 @@ export async function databaseEvents(user: Identity, workspaceId: string, date: 
       shift(date, 1),
       path(end?.id || start.id),
       shift(date, -1),
-    )).map((r) => ({ ...r, cells: JSON.parse(r.cells as unknown as string) }) as Row & { recurrence: string | null });
+    )).map((r) => {
+      const cells: Row["cells"] = JSON.parse(r.cells);
+      return { ...r, cells };
+    });
+    const schedule: View = { filters: [], sorts: [], ...view };
     const title = fields[0];
     for (const row of await visibleRows(user, page, candidates)) {
-      const range = calendarRange(row, fields, view, zone);
+      const range = calendarRange(row, fields, schedule, zone);
       if (!range) continue;
       let hit = covers(range, date, zone);
       const rule = parseRecurrence(row.recurrence);
@@ -682,8 +687,8 @@ export async function journalEventSources(user: Identity, journal: Page) {
     let fields: Field[];
     let views: View[];
     try {
-      fields = JSON.parse(page.fields) as Field[];
-      views = JSON.parse(page.views) as View[];
+      fields = JSON.parse(page.fields);
+      views = JSON.parse(page.views);
     } catch {
       continue;
     }
@@ -843,8 +848,8 @@ export function icsEventsOn(events: IcsEvent[], date: string, zone: string): Day
         timed: event.timed,
         source: "Kalender",
         calendar: true,
-        ...(event.uid ? { uid: event.uid } : {}),
-        ...(event.attendees.length ? { attendees: event.attendees } : {}),
+        ...(!!event.uid && { uid: event.uid }),
+        ...(!!event.attendees.length && { attendees: event.attendees }),
       });
   }
   return out.slice(0, 100);
@@ -874,7 +879,7 @@ export async function calendarEvents(journalId: string, date: string, zone: stri
 // journal's day bar would, and says how many events it holds – nothing is
 // stored but the cache the day bar reads. Each test asks a server of the
 // person's choice: not for the demo, at most 30 an hour.
-export async function testIcsCalendar(user: Identity, input: unknown, fetcher: typeof safeFetch = safeFetch) {
+export async function testIcsCalendar(user: Identity, input: { url: z.input<typeof icsUrlSchema> }, fetcher: typeof safeFetch = safeFetch) {
   if (user.demo || user.apiScope) throw new HttpError(403, "Kalender lassen sich nur im Browser verbinden.");
   const raw = z.object({ url: icsUrlSchema }).parse(input).url;
   if (!raw) throw new HttpError(400, "Gib die Adresse des Kalenders ein.");

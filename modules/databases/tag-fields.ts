@@ -16,6 +16,7 @@
 //   journal PIN, trash).
 // - Guests learn only the tags used in records shared with them.
 // - End-to-end encrypted spaces have no tags: the option is refused there.
+import { isCellNumber, isCellText } from "@/modules/database-model/empty-value";
 import { all, one, run, nowText } from "@/modules/platform/db";
 import { HttpError } from "@/modules/platform/http-error";
 import { isEncryptedPage } from "@/modules/auth/e2ee-server";
@@ -35,7 +36,7 @@ import { contextTags } from "@/modules/document-model/page-meta-read";
 import { cleanTagName, MAX_OPTIONS } from "@/modules/document-model/page-properties";
 import { isTagField } from "@/modules/shared/tag-field";
 import { foldName } from "@/modules/shared/fold-name";
-import type { Field, Identity, Page } from "@/modules/shared/types";
+import type { Field, Identity, Page, Row } from "@/modules/shared/types";
 import { flatMapAsync } from "@/modules/shared/each-async";
 import { tagPath } from "@/modules/shared/tag-paths";
 
@@ -55,12 +56,12 @@ const NEW_TAG_REFUSED = "Neue Tags legen nur Mitglieder mit Bearbeitungsrechten 
 export async function tagValues(
   user: Identity | null,
   page: Pick<Page, "workspace_id" | "space_id">,
-  values: unknown,
+  values: Row["cells"][string],
   options: { strict: boolean; known?: Set<string> },
 ): Promise<string[]> {
   const workspaceId = page.workspace_id;
   const list = (Array.isArray(values) ? values : values === null || values === undefined || values === "" ? [] : [values]).filter(
-    (v): v is string | number => typeof v === "string" || typeof v === "number",
+    (v): v is string | number => isCellText(v) || isCellNumber(v),
   );
   // The tags of the database's context; new ones belong to its space (#136).
   const tags = new Map((await contextTags(workspaceId, page.space_id)).map((t) => [foldName(t.name), t.name]));
@@ -99,13 +100,13 @@ export async function tagValues(
 }
 
 // A cell of a tag-backed property as stored (validateCellPatch).
-export async function tagCell(user: Identity, page: Page, field: Field, value: unknown): Promise<string[]> {
+export async function tagCell(user: Identity, page: Page, field: Field, value: Row["cells"][string]): Promise<string[]> {
   const known = (await isGuest(user, page.workspace_id)) ? (await guestKnownTags(user, page, field)) : undefined;
   return await tagValues(user, page, value, { strict: true, known });
 }
 
 // The tag-backed cells of new records (row.create, rows.import, imports).
-export async function tagCells<T extends Record<string, unknown>>(
+export async function tagCells<T extends Row["cells"]>(
   user: Identity | null,
   page: Page,
   fields: Field[],
@@ -144,7 +145,7 @@ export async function prepareTagFields(user: Identity, page: Page, fields: Field
     // Values of the records: under the tags' names (new ones created).
     if (old)
       for (const row of await all<{ id: string; cells: string }>("SELECT id,cells FROM rows WHERE page_id=?", page.id)) {
-        const cells = JSON.parse(row.cells) as Record<string, unknown>;
+        const cells: Row["cells"] = JSON.parse(row.cells);
         const value = cells[f.id];
         if (value === undefined || value === null || value === "") continue;
         const next = await tagValues(user, page, value, { strict: true });
@@ -166,8 +167,9 @@ export async function prepareTagFields(user: Identity, page: Page, fields: Field
       // Back to an own list: the tags in use first, then the others offered.
       const used = new Set<string>();
       for (const row of await all<{ cells: string }>("SELECT cells FROM rows WHERE page_id=?", page.id)) {
-        const value = (JSON.parse(row.cells) as Record<string, unknown>)[f.id];
-        for (const v of Array.isArray(value) ? value : [value]) if (typeof v === "string") used.add(foldName(v));
+        const cells: Row["cells"] = JSON.parse(row.cells);
+        const value = cells[f.id];
+        for (const v of Array.isArray(value) ? value : [value]) if (isCellText(v)) used.add(foldName(v));
       }
       const ordered = [...names.filter((n) => used.has(foldName(n))), ...names.filter((n) => !used.has(foldName(n)))];
       f.options = ordered.slice(0, TAG_FIELD_LIMIT);
@@ -185,7 +187,7 @@ export async function reconcileTagFields(user: Identity | null, pageId: string) 
   const db = await one<{ fields: string }>("SELECT fields FROM databases WHERE page_id=?", pageId);
   const page = await one<Page>("SELECT * FROM pages WHERE id=?", pageId);
   if (!db || !page) return;
-  const fields = JSON.parse(db.fields) as Field[];
+  const fields: Field[] = JSON.parse(db.fields);
   if (!fields.some(isTagField)) return;
   if (await isEncryptedPage(page)) {
     await run("UPDATE databases SET fields=? WHERE page_id=?", JSON.stringify(fields.map(({ tagOptions: _drop, ...f }) => f)), pageId);
@@ -194,13 +196,13 @@ export async function reconcileTagFields(user: Identity | null, pageId: string) 
   const mayCreate = !user || (await canCreateTags(user, page.workspace_id, page.space_id) && !(await isGuest(user, page.workspace_id)));
   const tags = new Map((await contextTags(page.workspace_id, page.space_id)).map((t) => [foldName(t.name), t.name]));
   for (const row of await all<{ id: string; cells: string }>("SELECT id,cells FROM rows WHERE page_id=?", pageId)) {
-    const cells = JSON.parse(row.cells) as Record<string, unknown>;
+    const cells: Row["cells"] = JSON.parse(row.cells);
     let changed = false;
     for (const f of fields.filter(isTagField)) {
       const value = cells[f.id];
       if (!Array.isArray(value) || !value.length) continue;
       const next = await flatMapAsync(value, async (v) => {
-        if (typeof v !== "string") return [];
+        if (!isCellText(v)) return [];
         const known = tags.get(foldName(v));
         if (known) return [known];
         const name = cleanTagName(v);

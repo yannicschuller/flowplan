@@ -4,10 +4,12 @@
 // them; nested tasks, rights, field defaults and undo.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { z } from "zod";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Field, Identity } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-tasks-to-database-"));
 const { run, one, all, id } = await import("../modules/platform/db");
@@ -24,7 +26,7 @@ enterContentLocale("de");
 const person = async (name: string) => {
   const uid = id();
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${name}@example.test`);
-  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" } as Identity;
+  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" } satisfies Identity;
 };
 const anna = await person("Anna");
 const ben = await person("Ben");
@@ -34,8 +36,8 @@ await run("INSERT INTO members VALUES(?,?,?)", wid, ben.id, "editor");
 await run("INSERT INTO members VALUES(?,?,?)", wid, viewer.id, "viewer");
 const space = (await bootstrap(anna, wid)).spaces[0].id;
 
-const create = async (title: string, kind: string, extra: Record<string, unknown> = {}) =>
-  ((await command(anna, { action: "page.create", workspaceId: wid, spaceId: space, title, kind, ...extra })) as { id: string }).id;
+const create = async (title: string, kind: string, extra: { databaseKind?: "tasks" } = {}) =>
+  createdResult(await command(anna, { action: "page.create", workspaceId: wid, spaceId: space, title, kind, ...extra })).id;
 const writeDoc = async (pageId: string, html: string) => {
   const generation = String((await one<{ generation: string }>("SELECT generation FROM documents WHERE page_id=?", pageId))!.generation);
   await run("UPDATE documents SET state=NULL,html='' WHERE page_id=?", pageId);
@@ -45,7 +47,7 @@ const docHtml = async (pageId: string) => String((await one<{ html: string }>("S
 const records = async (db: string) =>
   (await all<{ id: string; cells: string; content: string | null }>("SELECT id,cells,content FROM rows WHERE page_id=? ORDER BY position", db)).map((r) => ({
     id: r.id,
-    cells: JSON.parse(r.cells) as Record<string, unknown>,
+    cells: z.record(z.string(), z.json()).parse(JSON.parse(r.cells)),
     content: r.content || "",
   }));
 const mention = (user: Identity) => `<span data-mention="${user.id}" class="mention">@${user.name}</span>`;
@@ -57,11 +59,11 @@ const list = (...items: string[]) => `<ul data-type="taskList">${items.join("")}
 // Erledigt, Fällig am, Verantwortlich) with a parent property and a default.
 const taskDatabase = async (title: string) => {
   const db = await create(title, "database", { databaseKind: "tasks" });
-  const fields = (await database(db)).fields as Field[];
+  const fields = (await database(db)).fields;
   const next: Field[] = [
-    ...fields.map((f) => (f.id === "priority" ? { ...f, defaultValue: { kind: "value", value: "Mittel" } } : f)),
+    ...fields.map((f): Field => (f.id === "priority" ? { ...f, defaultValue: { kind: "value", value: "Mittel" } } : f)),
     { id: "parent", name: "Übergeordnet", type: "relation", relationPage: db, parent: true },
-  ] as Field[];
+  ];
   await run("UPDATE databases SET fields=?,version=version+1 WHERE page_id=?", JSON.stringify(next), db);
   return db;
 };
@@ -150,6 +152,18 @@ test("the document's lists: replaced by links or removed, and put back", () => {
   assert.equal(kept.content![2].content![0].type, "paragraph");
 });
 
+const transferResult = z.looseObject({
+  databaseId: z.string(),
+  rowIds: z.array(z.string()),
+  done: z.number(),
+  document: z.string(),
+  restore: z.array(z.unknown()),
+});
+
+function assertTransferred(result: Awaited<ReturnType<typeof command>>): asserts result is z.infer<typeof transferResult> {
+  transferResult.parse(result);
+}
+
 test("tasks become records with status, due date and person; the document links them; undo", async () => {
   const doc = await create("Sprint", "document");
   const db = await taskDatabase("Aufgaben");
@@ -162,7 +176,7 @@ test("tasks become records with status, due date and person; the document links 
   assert.deepEqual([plan.tasks, plan.done, plan.due, plan.assigned, plan.nested], [3, 1, 1, 1, 1]);
   assert.ok(plan.databases.some((d) => d.id === db));
 
-  const result = (await command(anna, {
+  const result = await command(anna, {
     action: "page.tasksToDatabase",
     pageId: doc,
     databaseId: db,
@@ -173,7 +187,8 @@ test("tasks become records with status, due date and person; the document links 
     personField: "assignee",
     parentField: "parent",
     document: "link",
-  })) as { databaseId: string; rowIds: string[]; done: number; document: string; restore: unknown[] };
+  });
+  assertTransferred(result);
   assert.equal(result.rowIds.length, 3);
   assert.equal(result.done, 1);
   const rows = await records(db);
@@ -197,9 +212,10 @@ test("tasks become records with status, due date and person; the document links 
   assert.equal((await myTasks(ben, wid)).filter((t) => t.pageId === doc).length, 0, "no longer a document task");
 
   // Undo (as the toast builds it): the tasks are back, the records in the trash.
-  const plan2 = undoFor({ action: "page.tasksToDatabase", pageId: doc, databaseId: db, document: "link" }, { boot: { pages: [] } as never, data: null }, null, result);
+  const state = { boot: { ...await bootstrap(anna, wid), pages: [] }, data: null };
+  const plan2 = undoFor({ action: "page.tasksToDatabase", pageId: doc, databaseId: db, document: "link" }, state, null, result);
   assert.ok(plan2);
-  for (const c of plan2!.commands({ boot: { pages: [] } as never, data: null })) await command(anna, c);
+  for (const c of plan2!.commands(state)) await command(anna, c);
   assert.equal((await records(db)).length, 0);
   const restored = await docHtml(doc);
   assert.equal((restored.match(/data-type="taskItem"/g) || []).length, 4);
@@ -212,19 +228,21 @@ test("tasks become records with status, due date and person; the document links 
 test("remove or keep the tasks; flat without a parent property; a checkbox for done", async () => {
   const doc = await create("Liste", "document");
   const db = await create("Erledigungen", "database", { databaseKind: "tasks" });
-  const fields = (await database(db)).fields as Field[];
+  const fields = (await database(db)).fields;
   await run("UPDATE databases SET fields=? WHERE page_id=?", JSON.stringify([...fields, { id: "ok", name: "Erledigt", type: "checkbox" }]), db);
   await writeDoc(doc, `<p>Oben</p>${list(done("A", list(task("A1"))), task("B"))}`);
 
-  const kept = (await command(anna, { action: "page.tasksToDatabase", pageId: doc, databaseId: db, statusField: "ok", document: "keep" })) as { rowIds: string[]; restore: unknown[] };
+  const kept = await command(anna, { action: "page.tasksToDatabase", pageId: doc, databaseId: db, statusField: "ok", document: "keep" });
+  assertTransferred(kept);
   assert.equal(kept.rowIds.length, 3);
   assert.deepEqual(kept.restore, []);
   const rows = await records(db);
   assert.deepEqual(rows.map((r) => [r.cells.title, r.cells.ok, r.cells.parent]), [["A", true, undefined], ["A1", false, undefined], ["B", false, undefined]]);
-  assert.equal((rows[0].cells.status as string | undefined) ?? "", "", "the status property is not touched");
+  assert.equal(rows[0].cells.status ?? "", "", "the status property is not touched");
   assert.equal(((await docHtml(doc)).match(/data-type="taskItem"/g) || []).length, 3, "kept as they are");
 
-  const removed = (await command(anna, { action: "page.tasksToDatabase", pageId: doc, databaseId: db, document: "remove" })) as { rowIds: string[] };
+  const removed = await command(anna, { action: "page.tasksToDatabase", pageId: doc, databaseId: db, document: "remove" });
+  assertTransferred(removed);
   assert.equal(removed.rowIds.length, 3);
   const html = await docHtml(doc);
   assert.doesNotMatch(html, /taskItem|taskList/);
@@ -255,7 +273,7 @@ test("rights: edit the document and add records to the database; values checked"
   assert.equal((await records(db)).length, 0);
   assert.match(await docHtml(doc), /data-type="taskItem"/);
   // Undo removes only records its person created.
-  const theirs = ((await command(ben, { action: "row.create", pageId: db, cells: { title: "Bens" } })) as { id: string }).id;
+  const theirs = createdResult(await command(ben, { action: "row.create", pageId: db, cells: { title: "Bens" } })).id;
   await command(anna, { action: "page.tasksToDatabase.undo", pageId: doc, databaseId: db, rowIds: [theirs] });
   assert.equal((await records(db)).length, 1);
 });

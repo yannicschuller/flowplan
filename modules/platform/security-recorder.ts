@@ -59,12 +59,14 @@ export type SecurityInput = {
 type Context = { address: string; agent: string; country: string };
 const NONE: Context = { address: "", agent: "", country: "" };
 
-const state = globalThis as unknown as {
+const state: typeof globalThis & {
   flowplanSecurityPepper?: string;
+  flowplanSecurityWrites?: Set<Promise<void>>;
+  flowplanSecurityQueue?: { tail: Promise<boolean | void> };
   flowplanSecurityCounts?: Map<string, number>;
   flowplanSecurityOtlp?: { queue: object[]; timer: ReturnType<typeof setTimeout> | null; failed: boolean };
   flowplanSecurityBlocks?: { at: number; addresses: Set<string>; networks: Set<string> };
-};
+} = globalThis;
 
 /* ---------- Addresses: network and keyed hash ---------- */
 
@@ -78,7 +80,8 @@ async function pepper() {
     await orm.insert(is).values({ key: "securityPepper", value: JSON.stringify(randomBytes(32).toString("hex")) }).onConflictDoNothing();
     value = await read();
   }
-  return (state.flowplanSecurityPepper = JSON.parse(value || '""') as string);
+  const stored: string = JSON.parse(value || '""');
+  return (state.flowplanSecurityPepper = stored);
 }
 const keyed = async (purpose: string, value: string) =>
   createHmac("sha256", await pepper()).update(`${purpose}:${value}`).digest("hex").slice(0, 32);
@@ -145,36 +148,36 @@ export function requestContext(h: Headers): Context {
 // asynchronous transaction (modules/platform/db-driver) may still be open then: the
 // write waits until it has ended (afterTransaction).
 // Writes under way (their database round trips), for securityWritesSettled().
-const writing = ((globalThis as { flowplanSecurityWrites?: Set<Promise<unknown>> }).flowplanSecurityWrites ??= new Set());
+const writing = (state.flowplanSecurityWrites ??= new Set());
 // One write after the other in a process: the detection of an event
 // (modules/auth/security-detect.ts) counts the events before it and opens or counts
 // an incident (select, then insert or update). Written concurrently, as on
 // Postgres where every write waits for the network, an event's detection
 // saw later events too (the tenth failure counted twice) and two writes
 // could both open the same incident.
-const queue = ((globalThis as { flowplanSecurityQueue?: { tail: Promise<unknown> } }).flowplanSecurityQueue ??= { tail: Promise.resolve() });
-function tracked(start: () => Promise<unknown>) {
+const queue = (state.flowplanSecurityQueue ??= { tail: Promise.resolve() });
+function tracked(start: () => Promise<void>) {
   const work = queue.tail.then(start, start);
-  queue.tail = work.catch(() => {});
   writing.add(work);
-  void work.finally(() => writing.delete(work)).catch(() => {});
+  const settled = () => writing.delete(work);
+  queue.tail = work.then(settled, settled);
   return work;
 }
 // Resolves once the security events recorded so far are written (tests,
 // shutdown): those queued for after a transaction start a turn later.
 export async function securityWritesSettled() {
   await new Promise((resolve) => setTimeout(resolve, 0));
-  while (writing.size) await Promise.allSettled([...writing]);
+  while (writing.size) await Promise.allSettled(writing);
 }
 export function securityEvent(kind: SecurityKind, input: SecurityInput = {}) {
   const at = input.at ?? Date.now();
   const later = (context: Context) => queueMicrotask(() => afterTransaction(() => tracked(() => write(kind, { ...input, at }, context))));
-  if (input.headers) return later({ ...requestContext(input.headers), ...(input.address !== undefined ? { address: input.address } : {}) });
+  if (input.headers) return later({ ...requestContext(input.headers), ...(input.address !== undefined && { address: input.address }) });
   if (input.address !== undefined) return later({ ...NONE, address: input.address });
   // Inside a request: its address and device; elsewhere (workers, tests) none.
   let pending: Promise<Headers> | null = null;
   try {
-    pending = Promise.resolve(requestHeaders() as unknown as Promise<Headers>);
+    pending = Promise.resolve(requestHeaders());
   } catch {}
   if (!pending) return later(NONE);
   pending.then(
@@ -187,8 +190,9 @@ export function securityEvent(kind: SecurityKind, input: SecurityInput = {}) {
 // modules/auth/security-events.ts when that facade loads. Without a
 // registration (this recorder imported on its own) an event is written,
 // logged and counted exactly as before, and no rule looks at it.
-let detector: ((event: SecurityEvent) => Promise<unknown>) | undefined;
-export function setSecurityDetector(fn: (event: SecurityEvent) => Promise<unknown>) {
+type SecurityDetector<Result> = (event: SecurityEvent) => Promise<Result>;
+let detector: SecurityDetector<unknown> | undefined;
+export function setSecurityDetector<Result>(fn: SecurityDetector<Result>) {
   detector = fn;
 }
 
@@ -268,13 +272,13 @@ export function securityLogRecord(event: Omit<SecurityEvent, "id">, address: str
     logger: "flowplan.security",
     event: event.kind,
     severity: event.severity,
-    ...(mode === "on" && address ? { ip: address } : {}),
-    ...(event.network ? { network: event.network } : {}),
-    ...(event.actorId ? { user: event.actorId } : {}),
-    ...(event.subject ? { subject: event.subject } : {}),
-    ...(event.country ? { country: event.country } : {}),
-    ...(event.device ? { device: event.device } : {}),
-    ...(event.detail ? { detail: event.detail } : {}),
+    ...(mode === "on" && !!address && { ip: address }),
+    ...(!!event.network && { network: event.network }),
+    ...(!!event.actorId && { user: event.actorId }),
+    ...(!!event.subject && { subject: event.subject }),
+    ...(!!event.country && { country: event.country }),
+    ...(!!event.device && { device: event.device }),
+    ...(!!event.detail && { detail: event.detail }),
   };
 }
 function logLine(event: Omit<SecurityEvent, "id">, address: string) {
@@ -322,7 +326,7 @@ function exportOtlp(event: Omit<SecurityEvent, "id">, address: string) {
   const otlp = (state.flowplanSecurityOtlp ??= { queue: [], timer: null, failed: false });
   if (otlp.queue.length < 5000) otlp.queue.push(otlpRecord(event, address));
   if (otlp.timer) return;
-  otlp.timer = setTimeout(() => void flushOtlp(endpoint), 2000);
+  otlp.timer = setTimeout(flushOtlp, 2000, endpoint);
   otlp.timer.unref?.();
 }
 async function flushOtlp(endpoint: string) {
@@ -430,7 +434,7 @@ export async function sweepSecurityEvents(now = Date.now()) {
 // Entries of the activity log that matter for security, as events.
 const ADMIN_SETTINGS = /^(ldap\.(enable|disable)|scim\.token\.(create|revoke)|admin\.(ops\.alerts|ops\.maintenance|push\.rotate|ai|metrics\.clear)|instance\.(backup|restore\.staged)|plugin\.(register|update|delete)|domain\.(add|remove)|e2ee\.identity\.reset|admin\.emergency|admin\.deadman|inbound\.rotate|contacts\.ldap\.(config|import|unsubscribe))$/;
 const EXPORTS = /(\.export|^instance\.backup)$/;
-const EMERGENCY_KINDS: Record<string, SecurityKind> = {
+const EMERGENCY_KINDS: Readonly<Record<string, SecurityKind>> = Object.freeze({
   designate: "emergency.designated",
   accept: "emergency.accepted",
   remove: "emergency.removed",
@@ -444,8 +448,8 @@ const EMERGENCY_KINDS: Record<string, SecurityKind> = {
   expire: "emergency.expired",
   view: "emergency.viewed",
   export: "emergency.exported",
-};
-const DEADMAN_KINDS: Record<string, SecurityKind> = {
+});
+const DEADMAN_KINDS: Readonly<Record<string, SecurityKind>> = Object.freeze({
   arm: "deadman.armed",
   disarm: "deadman.disarmed",
   change: "deadman.changed",
@@ -454,7 +458,7 @@ const DEADMAN_KINDS: Record<string, SecurityKind> = {
   fire: "deadman.fired",
   checkin: "deadman.checkin",
   rearm: "deadman.rearmed",
-};
+});
 export function auditToSecurity(actor: string, action: string, resource: string, detail: string): [SecurityKind, SecurityInput] | null {
   if (action === "account.delete") return ["account.deleted", { actorId: actor, detail: resource }];
   if (action === "admin.deleteUser") return ["admin.user", { actorId: actor, detail: `deleted ${resource}` }];

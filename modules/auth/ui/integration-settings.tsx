@@ -2,10 +2,13 @@
 // Settings → API & KI-Assistenten: personal API tokens (modules/auth/api-tokens.ts)
 // and how AI assistants connect over MCP (modules/mcp/mcp.ts). The workspace's
 // webhooks have their own section (modules/notifications/ui/webhook-settings.tsx).
+import { accountMessage } from "./account-message";
 import { displayDateTime } from "@/modules/shared/display-date";
+import { copyToClipboard } from "@/modules/ui/ui/clipboard-fallback";
 import { useT } from "@/modules/i18n/ui/i18n";
-import { LOCALE_TAG, tr } from "@/modules/i18n/locale-tag";
-import { useCallback, useEffect, useState } from "react";
+import { tr } from "@/modules/i18n/locale-tag";
+import { useSubscription } from "@/modules/ui/ui/effects";
+import { useCallback, useState } from "react";
 import { Copy, Key, Trash } from "@phosphor-icons/react";
 import { api } from "@/modules/ui/ui/ui";
 import { Select } from "@/modules/ui/ui/select";
@@ -52,12 +55,15 @@ function mcpConfig(client: McpClient, url: string, token: string) {
     2,
   );
 }
-function McpSettings({ origin, token }: { origin: string; token: string }) {
+function McpSettings({ origin, token, onError }: { origin: string; token: string; onError: (message: string) => void }) {
   const t = useT();
   const [client, setClient] = useState<McpClient>("claude-code");
+  const copy = async (text: string) => {
+    if (!(await copyToClipboard(text))) onError(t("Kopieren fehlgeschlagen.", "Copying failed."));
+  };
   const url = `${origin}/api/mcp`;
   const config = mcpConfig(client, url, token || "fp_…");
-  const hints: Record<McpClient, string> = {
+  const hints = {
     "claude-code": t("Im Terminal ausführen. Mit --scope user gilt die Verbindung in allen Projekten.", "Run in a terminal. With --scope user the connection works in all projects."),
     "claude-desktop": t(
       "In Claude Desktop unter Einstellungen → Entwickler → Konfiguration bearbeiten in claude_desktop_config.json eintragen und Claude neu starten (benötigt Node.js).",
@@ -71,7 +77,7 @@ function McpSettings({ origin, token }: { origin: string; token: string }) {
       "Für Cursor, VS Code, Windsurf und andere Clients mit Streamable HTTP und eigenen Kopfzeilen.",
       "For Cursor, VS Code, Windsurf and other clients with Streamable HTTP and custom headers.",
     ),
-  };
+  } satisfies Record<McpClient, string>;
   return (
     <SettingGroup
       id="mcp"
@@ -85,12 +91,12 @@ function McpSettings({ origin, token }: { origin: string; token: string }) {
         <code className="api-code p-[theme(--spacing-fixed-6)_theme(--spacing-fixed-10)] rounded-[theme(--spacing-fixed-8)] [background:var(--hover)] [font-family:var(--font-mono)] [font-size:var(--text-md)] wrap-anywhere" aria-label={t("MCP-Adresse", "MCP address")}>
           {url}
         </code>
-        <button className="button" onClick={() => void navigator.clipboard.writeText(url).catch(() => {})}>
+        <button className="button" onClick={() => copy(url)}>
           <Copy size={14} aria-hidden /> {t("Kopieren", "Copy")}
         </button>
       </SettingRow>
       <div className="setting-row wide">
-        <div className="setting-text [display:grid] min-w-[0]">
+        <div className="setting-text display-grid min-w-[0]">
           <span className="setting-label" id="mcp-client-label">
             {t("Client", "Client")}
           </span>
@@ -104,7 +110,7 @@ function McpSettings({ origin, token }: { origin: string; token: string }) {
                 ["claude-desktop", "Claude Desktop"],
                 ["chatgpt", "ChatGPT"],
                 ["other", t("Andere", "Other")],
-              ] as [McpClient, string][]
+              ] satisfies [McpClient, string][]
             ).map(([id, label]) => (
               <button key={id} role="tab" type="button" aria-selected={client === id} data-active={client === id} onClick={() => setClient(id)}>
                 {label}
@@ -115,7 +121,7 @@ function McpSettings({ origin, token }: { origin: string; token: string }) {
             {config}
           </pre>
           <div className="api-row-actions flex flex-wrap gap-fixed-8">
-            <button className="button" onClick={() => void navigator.clipboard.writeText(config).catch(() => {})}>
+            <button className="button" onClick={() => copy(config)}>
               <Copy size={14} aria-hidden /> {t("Konfiguration kopieren", "Copy configuration")}
             </button>
           </div>
@@ -145,23 +151,29 @@ export function IntegrationSettings({ onError }: { onError: (message: string) =>
     [marketplaceCheck, setMarketplaceCheck] = useState(false),
     [fresh, setFresh] = useState<{ label: string; value: string } | null>(null),
     [busy, setBusy] = useState(false);
-  const load = useCallback(async () => {
-    try {
-      setTokens(await api<Token[]>("/api/tokens"));
-    } catch (e) {
-      onError((e as Error).message);
-    }
-  }, [onError]);
-  useEffect(() => void load(), [load]);
-  const origin = typeof location === "undefined" ? "" : location.origin;
-  const scopes: Record<Token["scope"], { label: string; tone: Tone }> = {
+  const load = useCallback(async (signal?: AbortSignal) => {
+    const result = await api<Token[]>("/api/tokens", undefined, {}, signal);
+    if (!signal?.aborted) setTokens(result);
+  }, []);
+  const refresh = useCallback((signal: AbortSignal) => {
+    load(signal).catch((cause) => {
+      if (!signal.aborted) onError(accountMessage(cause));
+    });
+  }, [load, onError]);
+  useSubscription(() => {
+    const controller = new AbortController();
+    refresh(controller.signal);
+    return () => controller.abort();
+  }, [refresh]);
+  const origin = globalThis.location?.origin ?? "";
+  const scopes = {
     read: { label: t("Nur lesen", "Read only"), tone: "info" },
     write: { label: t("Lesen und schreiben", "Read and write"), tone: "warn" },
     clipper: { label: t("Nur Browser-Erweiterung", "Browser extension only"), tone: "off" },
-  };
+  } satisfies Record<Token["scope"], { label: string; tone: Tone }>;
   const revoke = async (token: Token) => {
-    await api("/api/command", { action: "token.revoke", id: token.id }).catch((e) => onError((e as Error).message));
-    await load();
+    await api("/api/command", { action: "token.revoke", id: token.id }).catch((e) => onError(accountMessage(e)));
+    await load().catch((cause) => onError(accountMessage(cause)));
   };
   return (
     <>
@@ -197,7 +209,7 @@ export function IntegrationSettings({ onError }: { onError: (message: string) =>
                     header: t("Name", "Name"),
                     primary: true,
                     render: (token) => (
-                      <span className="api-token-name [display:grid] gap-fixed-2 min-w-[0]">
+                      <span className="api-token-name display-grid gap-fixed-2 min-w-[0]">
                         <strong>{token.name}</strong>
                         <code>{token.prefix}…</code>
                       </span>
@@ -218,7 +230,7 @@ export function IntegrationSettings({ onError }: { onError: (message: string) =>
                     header: t("Aktionen", "Actions"),
                     align: "end",
                     render: (token) => (
-                      <button className="icon-button" aria-label={t(`Token ${token.name} widerrufen`, `Revoke token ${token.name}`)} title={t("Widerrufen", "Revoke")} onClick={() => void revoke(token)}>
+                      <button className="icon-button" aria-label={t(`Token ${token.name} widerrufen`, `Revoke token ${token.name}`)} title={t("Widerrufen", "Revoke")} onClick={() => revoke(token)}>
                         <Trash size={16} />
                       </button>
                     ),
@@ -242,7 +254,7 @@ export function IntegrationSettings({ onError }: { onError: (message: string) =>
               setMarketplaceCheck(false);
               await load();
             } catch (error) {
-              onError((error as Error).message);
+              onError(accountMessage(error));
             } finally {
               setBusy(false);
             }
@@ -254,7 +266,10 @@ export function IntegrationSettings({ onError }: { onError: (message: string) =>
           </label>
           <label>
             {t("Rechte", "Permissions")}
-            <Select className={CONTROL.md} value={scope} onChange={(e) => setScope(e.target.value as "read" | "write" | "clipper")} aria-label={t("Rechte des Tokens", "Token permissions")}>
+            <Select className={CONTROL.md} value={scope} onChange={(e) => {
+              const value = e.target.value;
+              if (value === "read" || value === "write" || value === "clipper") setScope(value);
+            }} aria-label={t("Rechte des Tokens", "Token permissions")}>
               <option value="read">{t("Nur lesen", "Read only")}</option>
               <option value="write">{t("Lesen und schreiben", "Read and write")}</option>
               <option value="clipper">{t("Nur Browser-Erweiterung (Web-Clipper)", "Browser extension only (web clipper)")}</option>
@@ -276,7 +291,7 @@ export function IntegrationSettings({ onError }: { onError: (message: string) =>
           {t("Beispiel:", "Example:")} <code>curl -H &quot;Authorization: Bearer fp_…&quot; {origin}/api/bootstrap</code>
         </p>
       </SettingGroup>
-      <McpSettings origin={origin} token={fresh?.value.startsWith("fp_") ? fresh.value : ""} />
+      <McpSettings onError={onError} origin={origin} token={fresh?.value.startsWith("fp_") ? fresh.value : ""} />
     </>
   );
 }

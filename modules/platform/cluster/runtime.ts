@@ -25,10 +25,11 @@ import { startHeartbeat, stopHeartbeat } from "./instances";
 import { closeSession } from "./pg-session";
 import { releaseSingleInstance, singleInstanceGuarded, startSingleInstanceGuard } from "./single-instance";
 import { noteStopSignal } from "../restarts/tracker";
+import { errorMessage } from "../error-message";
 
 // Phases of the shutdown tasks; tasks of one phase run side by side.
 export const SHUTDOWN_PHASE = { http: 0, work: 10, files: 20, release: 30, close: 40 } as const;
-type Task = { name: string; phase: number; run: (deadline: number) => Promise<unknown> };
+type Task<Result = unknown> = { name: string; phase: number; run: (deadline: number) => Promise<Result> };
 type State = {
   started: boolean;
   stopping: boolean;
@@ -39,7 +40,7 @@ type State = {
   finish?: Promise<void>;
   deadline: number;
 };
-const holder = globalThis as unknown as { flowplanRuntime?: State };
+const holder: typeof globalThis & { flowplanRuntime?: State } = globalThis;
 const state = (): State => (holder.flowplanRuntime ??= { started: false, stopping: false, stoppingSince: null, closers: new Set(), tasks: new Map(), deadline: 0 });
 
 export const shuttingDown = () => state().stopping;
@@ -65,7 +66,7 @@ export function onShutdown(close: () => void) {
 // the deadline (epoch ms) and should stop waiting by then; it is not
 // awaited beyond it. A task registered again under the same name replaces
 // the earlier one.
-export function onShutdownTask(name: string, phase: number, run: (deadline: number) => Promise<unknown>) {
+export function onShutdownTask<Result>(name: string, phase: number, run: Task<Result>["run"]) {
   state().tasks.set(name, { name, phase, run });
 }
 
@@ -102,7 +103,7 @@ export async function startInstance(options: { drainServer?: (deadline: number) 
   try {
     cluster = requireClusterConfig();
   } catch (error) {
-    console.error(String((error as Error).message));
+    console.error(errorMessage(error) ?? "Cluster configuration check failed");
     process.exit(1);
   }
   // The standalone HTTP server drains before the work and file phases.
@@ -111,7 +112,13 @@ export async function startInstance(options: { drainServer?: (deadline: number) 
     process.once(signal, () => {
       // The exit marker "clean" for the restart history (modules/platform/restarts/tracker.ts).
       noteStopSignal(signal);
-      void stopInstance(signal).then(() => process.exit(code));
+      stopInstance(signal).then(
+        () => process.exit(code),
+        () => {
+          console.error("Graceful shutdown failed");
+          process.exit(code);
+        },
+      );
     });
   if (!cluster) {
     // Several processes on this host (FLOWPLAN_PROCESSES): the bus between
@@ -161,7 +168,8 @@ export function stopInstance(reason = "stop"): Promise<void> {
     s.deadline = Date.now() + budget;
     console.log(`Stopping (${reason}): closing live streams${clusterMode() ? ", leaving the cluster" : ""}`);
     stopDuties();
-    for (const close of [...s.closers])
+    const closers = [...s.closers];
+    for (const close of closers)
       try {
         close();
       } catch {}

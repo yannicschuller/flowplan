@@ -8,6 +8,8 @@
 //
 // Client-safe: data and pure functions. The texts are the builder's
 // language (t); what a workflow writes is never translated later (§13).
+import { z } from "zod";
+import { ERROR_ACTION_KEY, isConfigText } from "./node-schema";
 import type { Field, FieldType } from "@/modules/shared/types";
 import { layeredLayout } from "@/modules/whiteboards/whiteboard-autolayout";
 import { GRAPH_FORMAT, GRAPH_VERSION, type WorkflowEdge, type WorkflowGraph, type WorkflowNode } from "./graph";
@@ -29,7 +31,7 @@ export type Gap = {
   // toggle: its default.
   value?: unknown;
 };
-export type GapAnswers = Record<string, unknown>;
+export type GapAnswers = Record<Gap["id"], Gap["value"]>;
 export type TemplateContext = {
   t: T;
   timeZone: string;
@@ -50,8 +52,9 @@ export type TemplateId = (typeof TEMPLATE_IDS)[number];
 
 /* ---------- Building blocks ---------- */
 
-const str = (v: unknown) => (typeof v === "string" ? v : "");
-const node = (id: string, type: string, label: string, config: Record<string, unknown>, extra: Partial<WorkflowNode> = {}): WorkflowNode => ({
+const hasRoutes = (value: Gap["value"]): value is Readonly<GapAnswers> => z.util.isObject(value) || Array.isArray(value);
+const str = (v: Gap["value"]) => (isConfigText(v) ? v : "");
+const node = (id: string, type: string, label: string, config: WorkflowNode["config"], extra: Partial<WorkflowNode> = {}): WorkflowNode => ({
   id,
   type,
   typeVersion: 1,
@@ -90,7 +93,7 @@ function finish(nodes: WorkflowNode[], edges: WorkflowEdge[], timeZone: string, 
     seen.add(id);
     return { ...e, id };
   });
-  return layoutGraph({ format: GRAPH_FORMAT, version: GRAPH_VERSION, settings: { timeZone, triggerOnOwnChanges: false, limits: {}, ...(untrustedTargets ? { untrustedTargets: true } : {}) }, nodes, edges: unique });
+  return layoutGraph({ format: GRAPH_FORMAT, version: GRAPH_VERSION, settings: { timeZone, triggerOnOwnChanges: false, limits: {}, ...(untrustedTargets && { untrustedTargets: true }) }, nodes, edges: unique });
 }
 const fieldsOf = (ctx: TemplateContext, answers: GapAnswers, gap: string) => ctx.fields(str(answers[gap])) || [];
 
@@ -117,7 +120,7 @@ export function workflowTemplates(t: T): WorkflowTemplate[] {
         const nodes = [
           node("n_trigger", "trigger.page.created", t("Neue Unterseite", "New sub-page"), { scope: { kind: "below", pageId: overview, depth: "children" }, kinds: ["document"] }),
           ...(ai
-            ? [node("n_summary", "ai.summarize", t("Kurzbeschreibung", "Short description"), { text: "{{n_trigger.page.title}}: {{n_trigger.page.text}}", length: "sentence", language: "auto" }, { onError: { retry: 1, then: "port" } })]
+            ? [node("n_summary", "ai.summarize", t("Kurzbeschreibung", "Short description"), { text: "{{n_trigger.page.title}}: {{n_trigger.page.text}}", length: "sentence", language: "auto" }, { onError: { retry: 1, [ERROR_ACTION_KEY]: "port" } })]
             : []),
           node("n_append", "action.page.append", t("Auf Übersicht eintragen", "Add to the overview"), {
             page: overview,
@@ -193,7 +196,7 @@ export function workflowTemplates(t: T): WorkflowTemplate[] {
         const assignee = str(a.assignee);
         const lead = str(a.lead);
         const options = fieldsOf(ctx, a, "database").find((f) => f.id === category)?.options || [];
-        const routing = (a.routing && typeof a.routing === "object" ? a.routing : {}) as Record<string, string>;
+        const routing = hasRoutes(a.routing) ? a.routing : {};
         const routes = options.filter((o) => routing[o]).slice(0, 20);
         const nodes: WorkflowNode[] = [
           node("n_trigger", "trigger.form.submitted", t("Formularantwort", "Form answer"), { database: db }),
@@ -230,7 +233,7 @@ export function workflowTemplates(t: T): WorkflowTemplate[] {
             const up = `n_assign${i + 1}`,
               tell = `n_notify${i + 1}`;
             nodes.push(
-              node(up, "action.record.update", t(`Zuweisen ${label}`, `Assign ${label}`), { record: "", values: { [category]: o, ...(assignee ? { [assignee]: person } : {}) } }),
+              node(up, "action.record.update", t(`Zuweisen ${label}`, `Assign ${label}`), { record: "", values: { [category]: o, ...(!!assignee && { [assignee]: person }) } }),
               node(tell, "notify.person", t(`Benachrichtigen ${label}`, `Notify ${label}`), {
                 to: [person],
                 title: t("Neue Anfrage: {{n_trigger.record.title}}", "New request: {{n_trigger.record.title}}"),
@@ -270,7 +273,7 @@ export function workflowTemplates(t: T): WorkflowTemplate[] {
             filter: { kind: "group", join: "and", rules: [{ kind: "condition", left: str(a.doneDate), op: "in_relative", value: "this_week", timeZone: ctx.timeZone }] },
             limit: 100,
           }),
-          node("n_summary", "ai.summarize", t("Zusammenfassung", "Summary"), { text: '{{n_records.records | join: "\n"}}', length: "bullets", language: "workflow" }, { onError: { retry: 1, then: "continue" } }),
+          node("n_summary", "ai.summarize", t("Zusammenfassung", "Summary"), { text: '{{n_records.records | join: "\n"}}', length: "bullets", language: "workflow" }, { onError: { retry: 1, [ERROR_ACTION_KEY]: "continue" } }),
           node("n_report", "action.page.create", t("Berichtsseite anlegen", "Create the report page"), {
             parent: str(a.parent),
             title: t('Wochenbericht {{$today | date: "dd.MM.yyyy"}}', 'Weekly report {{$today | date: "yyyy-MM-dd"}}'),
@@ -320,13 +323,13 @@ export function workflowTemplates(t: T): WorkflowTemplate[] {
                 { name: "urgent", type: "boolean", description: t("Ist es dringend?", "Is it urgent?") },
               ],
             },
-            { onError: { retry: 1, then: "continue" } },
+            { onError: { retry: 1, [ERROR_ACTION_KEY]: "continue" } },
           ),
           node("n_create", "action.record.create", t("Ticket anlegen", "Create the ticket"), {
             database: db,
             values: {
               [title]: '{{n_extract.fields.title | default: n_trigger.mail.subject}}',
-              ...(description ? { [description]: "{{n_extract.fields.summary}}\n\n{{n_trigger.mail.from}}" } : {}),
+              ...(!!description && { [description]: "{{n_extract.fields.summary}}\n\n{{n_trigger.mail.from}}" }),
             },
             template: "",
           }),
@@ -335,7 +338,7 @@ export function workflowTemplates(t: T): WorkflowTemplate[] {
             subject: t("Eingegangen: {{n_trigger.mail.subject}}", "Received: {{n_trigger.mail.subject}}"),
             message: t("Danke, wir haben deine Nachricht erhalten und kümmern uns darum.", "Thank you, we have received your message and will take care of it."),
           // The ticket stands even when the confirmation cannot go out.
-          }, { onError: { retry: 1, then: "continue" } }),
+          }, { onError: { retry: 1, [ERROR_ACTION_KEY]: "continue" } }),
         ];
         // The confirmation goes to the sender: the setting is on (a warning when activating).
         return finish(nodes, [link("n_trigger", "n_extract"), link("n_extract", "n_create"), link("n_create", "n_confirm")], ctx.timeZone, true);
@@ -367,7 +370,7 @@ export function workflowTemplates(t: T): WorkflowTemplate[] {
           }),
           node("n_create", "action.record.create", t("Eintrag anlegen", "Create the record"), {
             database: db,
-            values: { [title]: "{{n_trigger.body.title | required}}", ...(description ? { [description]: "{{n_trigger.body.description}}" } : {}) },
+            values: { [title]: "{{n_trigger.body.title | required}}", ...(!!description && { [description]: "{{n_trigger.body.description}}" }) },
             template: "",
           }),
         ];
@@ -400,13 +403,15 @@ export const gapDatabase = (gaps: Gap[], gap: Gap, answers: GapAnswers): string 
 // inside strings like "field:$ask:g1" and as keys of `values`).
 const TOKEN = /\$ask:([a-z0-9_]{1,40})/g;
 export function fillTokens(graph: WorkflowGraph, answers: GapAnswers): WorkflowGraph {
-  const replace = (s: string) => s.replace(TOKEN, (m, gap: string) => (typeof answers[gap] === "string" && answers[gap] ? (answers[gap] as string) : m));
-  const walk = (v: unknown): unknown => {
-    if (typeof v === "string") return replace(v);
+  const replace = (s: string) => s.replace(TOKEN, (m, gap: string) => (isConfigText(answers[gap]) && answers[gap] ? answers[gap] : m));
+  const entries = (config: WorkflowNode["config"]): WorkflowNode["config"] =>
+    Object.fromEntries(Object.entries(config).map(([k, x]) => [replace(k), walk(x)]));
+  const walk = (v: WorkflowNode["config"][string]): WorkflowNode["config"][string] => {
+    if (isConfigText(v)) return replace(v);
     if (Array.isArray(v)) return v.map(walk);
-    if (v && typeof v === "object") return Object.fromEntries(Object.entries(v).map(([k, x]) => [replace(k), walk(x)]));
+    if (z.util.isObject(v)) return entries(v);
     return v;
   };
-  return { ...graph, nodes: graph.nodes.map((n) => ({ ...n, config: walk(n.config) as Record<string, unknown> })) };
+  return { ...graph, nodes: graph.nodes.map((n) => ({ ...n, config: entries(n.config) })) };
 }
 export const hasTokens = (graph: WorkflowGraph) => /\$ask:[a-z0-9_]/.test(JSON.stringify(graph.nodes));

@@ -14,12 +14,15 @@
 // demand from the deck's "Meine Einstellungen" (modules/study/ui/database-
 // study.tsx), never with the app shell.
 import { displayDate } from "@/modules/shared/display-date";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useRef, useState } from "react";
+import { usePanelQuery } from "@/modules/ui/ui/query-boundary";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { Modal, api } from "@/modules/ui/ui/ui";
 import { DialogFooter, SettingsDisclosure } from "@/modules/settings-kit/ui/settings-dialog";
 import { Select } from "@/modules/ui/ui/select";
 import { ChartTable, LineChart } from "@/modules/ui/ui/charts";
+import { isOneOf } from "@/modules/shared/is-one-of";
+import { cardTypes } from "@/modules/shared/study-schema";
 import type { StudyFit, StudyModel, StudyOverview } from "./focus-core";
 import { formatNumber } from "@/modules/database-model/field-format";
 import type { ReviewCosts, SimDeck, TrainingCard, WorkloadPoint } from "@/modules/study/fsrs/optimize";
@@ -72,13 +75,20 @@ export default function StudyOptimize({
   const t = useT();
   const [scope, setScope] = useState<Scope>("deck");
   const [group, setGroup] = useState("");
-  const [groups, setGroups] = useState<Group[]>([]);
-  const [history, setHistory] = useState<History | null>(null);
+  const [deckGroups, setDeckGroups] = useState<Group[]>([]);
+  const zone = localZone();
+  const target: { scope: "deck" | "all"; group?: string } = scope === "group" ? { scope: "deck", group } : { scope };
+  const { data: history, error: loadError } = usePanelQuery(["study-history", pageId, target, zone], (signal) =>
+    api<History>("/api/command", { action: "study.history", pageId, ...target, zone }, {}, signal),
+    open && (scope !== "group" || !!group),
+  );
+  const groups = history?.scope === "deck" ? history.groups : deckGroups;
   const [result, setResult] = useState<Result | null>(null);
   const [work, setWork] = useState<{ retention: number; curve: WorkloadPoint[] } | null>(null);
   const [budget, setBudget] = useState("");
   const [progress, setProgress] = useState<number | null>(null);
-  const [error, setError] = useState("");
+  const [actionError, setError] = useState("");
+  const error = actionError || loadError?.message;
   const [busy, setBusy] = useState(false);
   const worker = useRef<Worker | null>(null);
   const stop = () => {
@@ -86,27 +96,20 @@ export default function StudyOptimize({
     worker.current = null;
     setProgress(null);
   };
-  useEffect(() => {
-    if (!open) return;
-    let live = true;
-    setHistory(null);
+  const releaseWorker = useCallback(() => () => {
+    worker.current?.terminate();
+    worker.current = null;
+  }, []);
+  const chooseScope = (next: Scope, part = group) => {
+    if (next === scope && part === group) return;
+    stop();
     setResult(null);
     setWork(null);
     setError("");
-    if (scope === "group" && !group) return;
-    api<History>("/api/command", { action: "study.history", pageId, scope: scope === "all" ? "all" : "deck", ...(scope === "group" ? { group } : {}), zone: localZone() })
-      .then((h) => {
-        if (!live) return;
-        setHistory(h);
-        if (h.scope === "deck") setGroups(h.groups);
-      })
-      .catch((e) => live && setError((e as Error).message));
-    return () => {
-      live = false;
-      stop();
-    };
-  }, [open, pageId, scope, group]);
-  useEffect(() => () => stop(), []);
+    setDeckGroups(groups);
+    setGroup(next === "group" ? part || groups[0]?.key || "" : part);
+    setScope(next);
+  };
 
   const minutes = (() => {
     const n = Math.round(Number(budget));
@@ -120,6 +123,7 @@ export default function StudyOptimize({
     const w = new Worker(new URL("./optimize-worker.ts", import.meta.url), { type: "module" });
     worker.current = w;
     w.onmessage = (event: MessageEvent<OptimizeMessage>) => {
+      if (worker.current !== w) return;
       const m = event.data;
       if (m.type === "progress") setProgress(m.value);
       else {
@@ -129,6 +133,7 @@ export default function StudyOptimize({
       }
     };
     w.onerror = () => {
+      if (worker.current !== w) return;
       stop();
       setError(t("Die Berechnung ist fehlgeschlagen.", "The calculation failed."));
     };
@@ -149,44 +154,50 @@ export default function StudyOptimize({
     if (!history || !result) return;
     start({ kind: "workload", weights: result.weights, costs: history.costs, maxInterval: history.maxInterval, deck: simDeck(history) }, (m) => m.type === "workload" && setWork({ retention: m.retention, curve: m.curve }));
   };
-  const send = async (body: Record<string, unknown>, notice: string) => {
+  type Command =
+    | { action: "study.prefs"; retention: number }
+    | (typeof target & { action: "study.params" } & ({ weights: null } | { weights: number[]; reviews: number; fit: { before: StudyFit; after: StudyFit } }));
+  const send = async (body: Command, notice: string) => {
     setBusy(true);
     try {
       const overview = await api<Ready>("/api/command", { pageId, zone: localZone(), ...body });
       onApplied(overview, notice);
     } catch (e) {
-      setError((e as Error).message);
+      setError(e instanceof Error ? e.message : String(e));
     } finally {
       setBusy(false);
     }
   };
-  const target = scope === "group" ? { scope: "deck", group } : { scope };
   const apply = () =>
     result &&
     history &&
-    void send(
+    send(
       { action: "study.params", ...target, weights: result.weights, reviews: history.reviews, fit: { before: result.fits.current ?? result.fits.defaults, after: result.fits.fitted } },
       t("Deine optimierten Parameter gelten ab jetzt.", "Your optimised parameters apply from now on."),
     );
   const reset = () =>
-    void send(
+    send(
       { action: "study.params", ...target, weights: null },
       scope === "group" ? t("Dieser Teil nutzt wieder die Parameter des Stapels.", "This part uses the deck's parameters again.") : t("Wieder die Standardparameter von FSRS-6.", "FSRS-6's default parameters again."),
     );
   const applyRetention = (retention: number) =>
-    void send({ action: "study.prefs", retention }, t(`Behaltensrate ${Math.round(retention * 100)} % übernommen.`, `Retention ${Math.round(retention * 100)} % applied.`));
+    send({ action: "study.prefs", retention }, t(`Behaltensrate ${Math.round(retention * 100)} % übernommen.`, `Retention ${Math.round(retention * 100)} % applied.`));
 
   const date = (at: number | null) => (at ? displayDate(at) : "");
   const decimal = (n: number, digits: number) => formatNumber(n, "", digits);
   const percent = (n: number) => `${formatNumber(n * 100, "", 1)} %`;
-  const typeNames: Record<string, string> = {
+  const typeNames = {
     basic: t("Vorder-/Rückseite", "Front/back"),
     cloze: t("Lückentext", "Cloze"),
     typed: t("Antwort eintippen", "Type the answer"),
     choice: t("Multiple Choice", "Multiple choice"),
     occlusion: t("Bildverdeckung", "Image occlusion"),
   };
-  const groupName = (g: Group) => (g.kind === "subdeck" ? t(`Unterstapel „${g.value}“`, `Sub-deck “${g.value}”`) : t(`Kartentyp ${typeNames[g.value] || g.value}`, `Card type ${typeNames[g.value] || g.value}`));
+  const groupName = (g: Group) => {
+    if (g.kind === "subdeck") return t(`Unterstapel „${g.value}“`, `Sub-deck “${g.value}”`);
+    const name = isOneOf(cardTypes, g.value) ? typeNames[g.value] : g.value;
+    return t(`Kartentyp ${name}`, `Card type ${name}`);
+  };
   const enough = !!history && history.reviews >= history.minimum;
   const fits = result?.fits;
   const baseline = fits ? (fits.current ?? fits.defaults) : null;
@@ -203,11 +214,9 @@ export default function StudyOptimize({
   const now = history ? Math.round(history.retention * 100) : null;
   const pointAt = (p: number | null) => (work && p !== null ? work.curve.find((x) => Math.round(x.retention * 100) === p) : undefined);
   const chosen = pointAt(recommended);
-  const scopes: [Scope, string][] = [
-    ["deck", t("Dieser Stapel", "This deck")],
-    ...(groups.length ? ([["group", t("Teil des Stapels", "Part of the deck")]] as [Scope, string][]) : []),
-    ["all", t("Alle meine Stapel", "All my decks")],
-  ];
+  const scopes: [Scope, string][] = [["deck", t("Dieser Stapel", "This deck")]];
+  if (groups.length) scopes.push(["group", t("Teil des Stapels", "Part of the deck")]);
+  scopes.push(["all", t("Alle meine Stapel", "All my decks")]);
   return (
     <Modal open={open} onClose={onClose} title={t("Parameter optimieren", "Optimise parameters")} className="study-optimize" sheet>
       <p className="muted">
@@ -216,7 +225,7 @@ export default function StudyOptimize({
           "K-Note fits the memory model (FSRS) to your own ratings. The calculation runs in your browser; only the 21 parameters are stored.",
         )}
       </p>
-      <div className="segmented max-w-full flex-wrap" role="group" aria-label={t("Wertungen", "Ratings")}>
+      <div ref={releaseWorker} className="segmented max-w-full flex-wrap" role="group" aria-label={t("Wertungen", "Ratings")}>
         {scopes.map(([key, label]) => (
           <button
             key={key}
@@ -224,19 +233,16 @@ export default function StudyOptimize({
             aria-pressed={scope === key}
             className={scope === key ? `selected ${SCOPE_BUTTON}` : SCOPE_BUTTON}
             disabled={progress !== null}
-            onClick={() => {
-              if (key === "group" && !group) setGroup(groups[0]?.key || "");
-              setScope(key);
-            }}
+            onClick={() => chooseScope(key)}
           >
             {label}
           </button>
         ))}
       </div>
       {scope === "group" && (
-        <label className="mx-0 mt-2.5 mb-0 max-w-[22.5rem]">
+        <label className="mx-0 mt-2.5 mb-0 max-w-90">
           {t("Teil", "Part")}
-          <Select value={group} disabled={progress !== null} onChange={(e) => setGroup(e.target.value)}>
+          <Select value={group} disabled={progress !== null} onChange={(e) => chooseScope("group", e.target.value)}>
             {groups.map((g) => (
               <option key={g.key} value={g.key}>
                 {groupName(g)} ({g.cards === 1 ? t("1 Karte", "1 card") : t(`${formatNumber(g.cards)} Karten`, `${formatNumber(g.cards)} cards`)})

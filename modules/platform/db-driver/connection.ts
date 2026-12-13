@@ -2,9 +2,10 @@ import { AsyncLocalStorage } from "node:async_hooks";
 import { currentTx, dbContext, postgresSchema, postgresUrl, readerThread } from "./context";
 import { isDataStepsNotRegistered } from "../data-steps-provider";
 import { createPostgresDb, postgresConnectionOptions, postgresPrepare, postgresTimeouts } from "./postgres";
-import type { Db } from "./types";
+import type { Db, Row } from "./types";
+import { driverError } from "./dialect";
 
-const holder = globalThis as unknown as { flowplanAsyncDb?: Db; flowplanDbEpoch?: number };
+const holder: typeof globalThis & { flowplanAsyncDb?: Db; flowplanDbEpoch?: number } = globalThis;
 export function getDatabase(createSqliteDb: () => Db): Db {
   if (holder.flowplanAsyncDb) return holder.flowplanAsyncDb;
   const url = postgresUrl();
@@ -47,10 +48,18 @@ const applicationName = () => `flowplan${process.env.FLOWPLAN_INSTANCE_ID ? `:${
 // fail every query on that database handle instead; the handle does not try
 // the opening again (closeDatabase() drops it, the next one opens anew).
 export type OpeningState = { state: "pending" | "running" | "done" | "failed"; error?: string; since?: number };
-const opening = globalThis as unknown as { flowplanOpening?: OpeningState };
+const opening: typeof globalThis & { flowplanOpening?: OpeningState } = globalThis;
 export const openingState = (): OpeningState => opening.flowplanOpening ?? { state: "pending" };
 const OPENING_RETRY_MS = 2000;
 const OPENING_RETRY_MAX_MS = 60_000;
+export async function waitForProbe(probe: Promise<Row | undefined>) {
+  try {
+    await probe;
+  } catch {
+    return;
+  }
+}
+
 function opened(inner: Db): Db {
   const store = new AsyncLocalStorage<boolean>();
   let ready: Promise<void> | null = null;
@@ -85,14 +94,14 @@ function opened(inner: Db): Db {
       } catch (error) {
         unregistered = isDataStepsNotRegistered(error);
         if (!unregistered) console.error("Database: opening steps failed", error);
-        opening.flowplanOpening = { state: "failed", error: String((error as Error)?.message || error).slice(0, 300), since: Date.now() };
+        opening.flowplanOpening = { state: "failed", error: String(driverError(error)?.message || error).slice(0, 300), since: Date.now() };
         if (unregistered) throw error;
         const delay = Math.min(OPENING_RETRY_MAX_MS, OPENING_RETRY_MS * 2 ** failures++);
         retryAt = Date.now() + delay;
         // Also without traffic: a query of its own starts the retry (it
         // fails or succeeds like any other; the opening reports itself),
         // outside this opening's context, which the gate lets through.
-        setTimeout(() => store.exit(() => void gate(() => inner.one("SELECT 1")).catch(() => {})), delay).unref?.();
+        setTimeout(() => store.exit(() => waitForProbe(gate(() => inner.one("SELECT 1")))), delay).unref?.();
       } finally {
         if (!unregistered) done = true;
       }
@@ -118,7 +127,7 @@ function opened(inner: Db): Db {
       closed = true;
       return inner.close();
     },
-  } as Db;
+  };
 }
 // Ends the Postgres pool (scripts, tests); SQLite stays open.
 // Counts the closings: values kept for the database open before
@@ -134,7 +143,7 @@ export async function closeDatabase() {
 // The Postgres pool of this process, for the system view and the heartbeat
 // (null on SQLite or before the first use).
 export function poolStats(): { size: number; total: number; idle: number; waiting: number } | null {
-  const current = holder.flowplanAsyncDb as (Db & { pool?: { totalCount: number; idleCount: number; waitingCount: number } }) | undefined;
+  const current: (Db & { pool?: { totalCount: number; idleCount: number; waitingCount: number } }) | undefined = holder.flowplanAsyncDb;
   const pool = current?.pool;
   if (!pool) return null;
   return { size: poolSize(), total: pool.totalCount, idle: pool.idleCount, waiting: pool.waitingCount };

@@ -8,9 +8,10 @@ import { LinkSimple, Plus, Trash } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { SettingGroup } from "@/modules/settings-kit/ui/settings-ui";
 import { EmptyState, SaveBar, Switch } from "@/modules/ui/ui/form-primitives";
-import { useUserSettings } from "../user-context";
+import { settingsHandler, useUserSettings } from "../user-context";
 import { PublishButton } from "@/modules/editor-kit/ui/marketplace";
-import { AUTO_LINK_LIMITS, compileRules, findAutoLinks, ruleProblems, type AutoLinkProblem } from "@/modules/editor-kit/auto-link";
+import { z } from "zod";
+import { AUTO_LINK_LIMITS, autoLinkRuleSchema, compileRules, findAutoLinks, ruleProblems, type AutoLinkProblem } from "@/modules/editor-kit/auto-link";
 import type { AutoLinkRule } from "@/modules/shared/types";
 
 type Say = (de: string, en: string) => string;
@@ -39,6 +40,7 @@ function problemText(problem: AutoLinkProblem, t: Say) {
   }
 }
 
+const savedRules = z.object({ rules: z.array(autoLinkRuleSchema.required()) });
 const newRule = (): AutoLinkRule => ({ id: crypto.randomUUID(), name: "", pattern: "", template: "https://", enabled: true });
 const same = (a: AutoLinkRule[], b: AutoLinkRule[]) => JSON.stringify(a) === JSON.stringify(b);
 
@@ -54,30 +56,28 @@ export default function LinkRulesSection() {
   const problems = useMemo(() => draft.map((r) => ruleProblems(r)), [draft]);
   const valid = problems.every((p) => !p.length);
   const update = (index: number, change: Partial<AutoLinkRule>) => setDraft((list) => list.map((r, i) => (i === index ? { ...r, ...change } : r)));
-  const save = async () => {
+  const save = settingsHandler(async () => {
     setBusy(true);
     try {
-      const result = (await mutate({ action: "workspace.linkRules", workspaceId: boot.workspace.id, rules: draft })) as { rules: AutoLinkRule[] };
+      const result = savedRules.parse(await mutate({ action: "workspace.linkRules", workspaceId: boot.workspace.id, rules: draft }));
       setDraft(result.rules);
       setBase(result.rules);
-    } catch (e) {
-      onError((e as Error).message);
     } finally {
       setBusy(false);
     }
-  };
+  }, onError);
   // The tester uses the rules as they are being edited (enabled and valid).
   const compiled = useMemo(() => compileRules(draft), [draft]);
   const matches = useMemo(() => findAutoLinks(sample.slice(0, 4000), compiled), [sample, compiled]);
   const preview = useMemo(() => {
-    const parts: (string | { text: string; href: string })[] = [];
+    const parts: { text: string; href?: string }[] = [];
     let at = 0;
     for (const m of matches) {
-      if (m.from > at) parts.push(sample.slice(at, m.from));
+      if (m.from > at) parts.push({ text: sample.slice(at, m.from) });
       parts.push({ text: m.text, href: m.href });
       at = m.to;
     }
-    if (at < sample.length) parts.push(sample.slice(at, 4000));
+    if (at < sample.length) parts.push({ text: sample.slice(at, 4000) });
     return parts;
   }, [matches, sample]);
   return (
@@ -85,7 +85,7 @@ export default function LinkRulesSection() {
       onSubmit={(e) => {
         e.preventDefault();
         if (!owner || !dirty) return;
-        if (valid) void save();
+        if (valid) save();
         else onError(t("Bitte zuerst die markierten Regeln korrigieren.", "Please fix the marked rules first."));
       }}
     >
@@ -121,7 +121,7 @@ export default function LinkRulesSection() {
           </div>
         )}
         {draft.map((rule, index) => (
-          <fieldset key={rule.id} className="link-rule [display:grid] gap-fixed-10 m-[0] min-w-[0]" disabled={!owner}>
+          <fieldset key={rule.id} className="link-rule display-grid gap-fixed-10 m-[0] min-w-[0]" disabled={!owner}>
             <legend className="sr-only">{rule.name || t(`Regel ${index + 1}`, `Rule ${index + 1}`)}</legend>
             <div className="link-rule-head flex items-center gap-fixed-10">
               <input
@@ -138,11 +138,11 @@ export default function LinkRulesSection() {
                 </button>
               )}
             </div>
-            <label className="link-rule-field [display:grid] gap-fixed-4 m-[0] min-w-[0]">
+            <label className="link-rule-field display-grid gap-fixed-4 m-[0] min-w-[0]">
               <span>{t("Muster (regulärer Ausdruck)", "Pattern (regular expression)")}</span>
               <input className="mono" spellCheck={false} autoCapitalize="off" autoCorrect="off" maxLength={AUTO_LINK_LIMITS.pattern} placeholder="\bABC-\d+\b" value={rule.pattern} onChange={(e) => update(index, { pattern: e.target.value })} />
             </label>
-            <label className="link-rule-field [display:grid] gap-fixed-4 m-[0] min-w-[0]">
+            <label className="link-rule-field display-grid gap-fixed-4 m-[0] min-w-[0]">
               <span>{t("Link-Vorlage", "Link template")}</span>
               <input
                 className="mono"
@@ -183,11 +183,11 @@ export default function LinkRulesSection() {
               onChange={(e) => setSample(e.target.value)}
             />
             {sample && (
-              <div className="link-rule-preview [display:grid] gap-fixed-6 min-w-[0] wrap-anywhere" aria-live="polite">
+              <div className="link-rule-preview display-grid gap-fixed-6 min-w-[0] wrap-anywhere" aria-live="polite">
                 <p>
                   {preview.map((part, i) =>
-                    typeof part === "string" ? (
-                      <span key={i}>{part}</span>
+                    part.href === undefined ? (
+                      <span key={i}>{part.text}</span>
                     ) : (
                       <a key={i} href={part.href} target="_blank" rel="noopener noreferrer">
                         {part.text}

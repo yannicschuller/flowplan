@@ -2,6 +2,7 @@
 // interface languages, the icon values, chosen colours that stay, imports,
 // archives, the backfill of existing tags (data step tag-colors-166) and
 // the chip's icon.
+import { createdResult } from "./helpers/created-result";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
@@ -20,10 +21,10 @@ const { exportArchive, importArchive } = await import("../modules/import-export/
 const { dataSteps, TAG_COLORS_STEP } = await import("../modules/api/data-steps");
 const { TagSymbol } = await import("../modules/document-model/ui/tag-symbol");
 
-async function account(name: string) {
+async function account(name: string): Promise<Identity> {
   const uid = id();
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${name}@example.test`);
-  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" } as Identity;
+  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" };
 }
 const owner = await account("Olga"),
   editor = await account("Emil"),
@@ -32,11 +33,10 @@ const wid = await createWorkspace(owner.id, "Farben");
 await run("INSERT INTO members VALUES(?,?,?)", wid, editor.id, "editor");
 await run("INSERT INTO members VALUES(?,?,?)", wid, viewer.id, "viewer");
 const team = (await bootstrap(owner, wid)).spaces[0].id;
-type Result = { id: string } & Record<string, unknown>;
-const act = async (input: Record<string, unknown>, as = owner) => (await command(as, input)) as Result;
+const act = async <Input extends { action: string }>(input: Input, as = owner) => await command(as, input);
 type Row = { id: string; name: string; color: string; color_auto: number; icon: string | null };
 const tag = async (name: string, workspace = wid) => (await one<Row>("SELECT id,name,color,color_auto,icon FROM page_tags WHERE workspace_id=? AND name=?", workspace, name))!;
-const page = async (title: string) => (await act({ action: "page.create", workspaceId: wid, spaceId: team, title, kind: "document" })).id;
+const page = async (title: string) => createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: team, title, kind: "document" })).id;
 
 test("colour names: languages, case, accents and modifiers", () => {
   const cases: [string, string | null][] = [
@@ -124,7 +124,7 @@ test("tags named like a colour get it; a chosen colour stays", async () => {
   assert.equal((await tag("grün")).color, "green");
   assert.notEqual((await tag("Projekt")).color, "gray");
   // Created with a colour: chosen, even against the name.
-  const red = (await act({ action: "tag.save", workspaceId: wid, name: "Gelb", color: "red" })).id;
+  const red = createdResult(await act({ action: "tag.save", workspaceId: wid, name: "Gelb", color: "red" })).id;
   assert.deepEqual([(await tag("Gelb")).color, (await tag("Gelb")).color_auto], ["red", 0]);
   // Renamed with the automatic colour: the new name's colour.
   const projekt = (await tag("Projekt")).id;
@@ -141,7 +141,7 @@ test("tags named like a colour get it; a chosen colour stays", async () => {
 });
 
 test("icons through tag.save: the same rights as editing tags", async () => {
-  const made = (await act({ action: "tag.save", workspaceId: wid, name: "Rakete", spaceId: team, icon: "🚀" }, editor)).id;
+  const made = createdResult(await act({ action: "tag.save", workspaceId: wid, name: "Rakete", spaceId: team, icon: "🚀" }, editor)).id;
   assert.equal((await tag("Rakete")).icon, "🚀");
   // Changing a tag: owners (and the space's managers), not editors or viewers.
   await assert.rejects(async () => await act({ action: "tag.save", workspaceId: wid, tagId: made, name: "Rakete", icon: "icon:Star" }, editor), /Eigentümer|Berechtigung/);
@@ -158,11 +158,11 @@ test("icons through tag.save: the same rights as editing tags", async () => {
   assert.equal((await tag("Rakete")).icon, null);
   assert.equal((await bootstrap(owner, wid)).taxonomy!.tags.find((t) => t.id === made)!.icon, undefined);
   // Read-only API tokens may not.
-  await assert.rejects(async () => await act({ action: "tag.save", workspaceId: wid, tagId: made, name: "Rakete", icon: "🚀" }, { ...owner, apiScope: "read" } as Identity), /nur lesen/);
+  await assert.rejects(async () => await act({ action: "tag.save", workspaceId: wid, tagId: made, name: "Rakete", icon: "🚀" }, { ...owner, apiScope: "read" }), /nur lesen/);
 });
 
 test("imports: a tag named like a colour gets it unless the source chose one", async () => {
-  const space = (await act({ action: "space.create", workspaceId: wid, name: "Import" })).id;
+  const space = createdResult(await act({ action: "space.create", workspaceId: wid, name: "Import" })).id;
   await writeImport(owner, wid, space, {
     source: "obsidian",
     title: "Vault",
@@ -186,7 +186,7 @@ test("archives keep icons and whether a colour was chosen", async () => {
   await act({ action: "tag.save", workspaceId: wid, tagId: (await tag("Rot")).id, name: "Rot", icon: "icon:Heart" });
   const bytes = await exportArchive(owner, wid);
   const target = await createWorkspace(owner.id, "Kopie");
-  await importArchive(owner, target, Buffer.isBuffer(bytes) ? bytes : Buffer.from(bytes as Uint8Array));
+  await importArchive(owner, target, Buffer.isBuffer(bytes) ? bytes : Buffer.from(bytes));
   const rot = await tag("Rot", target);
   assert.deepEqual([rot.color, rot.color_auto, rot.icon], ["teal", 0, "icon:Heart"]);
   const purple = await tag("Purple", target);

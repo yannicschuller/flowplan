@@ -192,7 +192,7 @@ export function layoutRelationGraph(graph: Pick<RelationGraph, "nodes" | "edges"
   const sizes = new Map<string, number>();
   for (const n of graph.nodes) sizes.set(find(n.key), (sizes.get(find(n.key)) || 0) + 1);
   const positions = layeredLayout(
-    graph.nodes.map((n) => ({ id: n.key, w: size.w, h: size.h, layer: n.layer, ...(sizes.get(find(n.key))! > 1 ? { group: find(n.key) } : {}) })),
+    graph.nodes.map((n) => ({ id: n.key, w: size.w, h: size.h, layer: n.layer, ...(sizes.get(find(n.key))! > 1 && { group: find(n.key) }) })),
     graph.edges.map((e) => ({ from: e.from, to: e.to })),
     { direction: layout, rankGap: layout === "TB" ? 90 : 120, nodeGap: 40 },
   );
@@ -216,7 +216,7 @@ function connectorDraft(id: string, edge: GraphEdge, a: { id: string; x: number;
     strokeWidth: 2,
     route: edge.role === "beside" ? "straight" : "elbow",
     ...(edge.role === "beside" ? { dashed: true, ...markerProps("end", "none") } : markerProps("end", "arrow")),
-    ...(label ? { text: label } : {}),
+    ...(!!label && { text: label }),
   };
 }
 const edgeColor = (spec: RelationGraphSpec, edge: GraphEdge) => {

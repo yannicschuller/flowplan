@@ -19,7 +19,7 @@ export type WorkerJobName = keyof WorkerJobs & string;
 export type JobWorkerOptions = Required<Pick<WorkerOptions, "env" | "workerData" | "name">>;
 export type StartJobWorker = (options: JobWorkerOptions) => Worker;
 
-const holder = globalThis as unknown as { flowplanJobWorker?: StartJobWorker };
+const holder: typeof globalThis & { flowplanJobWorker?: StartJobWorker } = globalThis;
 
 export function registerJobWorker(start: StartJobWorker): void {
   holder.flowplanJobWorker = start;

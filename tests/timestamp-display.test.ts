@@ -8,6 +8,7 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Field, Identity } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-timestamps-"));
 process.env.APP_URL = "https://flowplan.example.test";
 const { displayText, formatTimestamp, formatFieldDate } = await import("../modules/database-model/field-format");
@@ -53,7 +54,7 @@ test("exports write created and edited time as ISO 8601 instants", async () => {
   const owner = await user("Exporter"),
     wid = await createWorkspace(owner.id, "Timestamps"),
     space = (await one<{ id: string }>("SELECT id FROM spaces WHERE workspace_id=?", wid))!;
-  const table = ((await command(owner, { action: "page.create", workspaceId: wid, spaceId: space.id, title: "Records", kind: "database" })) as { id: string }).id;
+  const table = createdResult(await command(owner, { action: "page.create", workspaceId: wid, spaceId: space.id, title: "Records", kind: "database" })).id;
   const schema = await database(table);
   await command(owner, {
     action: "database.update",
@@ -62,7 +63,7 @@ test("exports write created and edited time as ISO 8601 instants", async () => {
     fields: [schema.fields[0], created, edited],
     views: schema.views,
   });
-  const row = (await command(owner, { action: "row.create", pageId: table, cells: { title: "Task" } })) as { id: string };
+  const row = createdResult(await command(owner, { action: "row.create", pageId: table, cells: { title: "Task" } }));
   await run("UPDATE rows SET created_at='2026-11-05 17:39:02',updated_at='2026-11-06 08:00:00' WHERE id=?", row.id);
   const zip = await readExportZip((await exportMarkdown(owner, { pageId: table, format: "zip", includeSubpages: false })).bytes);
   const csv = zip.get(`tables/${table}.csv`)!.toString();

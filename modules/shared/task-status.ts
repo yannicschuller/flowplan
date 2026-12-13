@@ -25,7 +25,7 @@ export const STATUS_SYMBOL: Record<TaskStatus, string> = { open: " ", progress: 
 type Attrs = { checked?: unknown; status?: unknown; symbol?: unknown } | null | undefined;
 
 export const isStoredStatus = (value: unknown): value is StoredStatus =>
-  typeof value === "string" && (STORED_STATUSES as readonly string[]).includes(value);
+  STORED_STATUSES.some((entry) => entry === value);
 // The symbols kept as they are: letters and the marks of Obsidian's themes
 // and the Tasks plugin. Not digits ("- [1] Source" is a reference list) and
 // not brackets.
@@ -40,7 +40,7 @@ export function taskStatusOf(attrs: Attrs): TaskStatus {
 }
 // The unknown symbol a task shows (only while it is open).
 export const taskSymbolOf = (attrs: Attrs): string | null =>
-  taskStatusOf(attrs) === "open" && isTaskSymbol(attrs?.symbol) ? (attrs!.symbol as string) : null;
+  taskStatusOf(attrs) === "open" && isTaskSymbol(attrs?.symbol) ? attrs!.symbol : null;
 // The attributes that give a task this state (an unknown symbol goes).
 export function statusAttrs(status: TaskStatus): { checked: boolean; status: StoredStatus | null; symbol: null } {
   return {
@@ -77,8 +77,8 @@ export function statusHtmlAttrs(attrs: Attrs) {
   const status = taskStatusOf(attrs);
   const symbol = taskSymbolOf(attrs);
   return {
-    ...(isStoredStatus(status) ? { "data-status": status } : {}),
-    ...(symbol ? { "data-symbol": symbol } : {}),
+    ...(isStoredStatus(status) && { "data-status": status }),
+    ...(!!symbol && { "data-symbol": symbol }),
   };
 }
 // The same as an attribute string: ` data-status="progress"`.
@@ -131,13 +131,13 @@ export const continuedOn = (attrs: ContinuedAttrs): string | null =>
 export const CONTINUED_SHOWN = ["open", "progress", "deferred", "cancelled"] as const;
 type ContinuedShown = (typeof CONTINUED_SHOWN)[number];
 export const isContinuedShown = (value: unknown): value is ContinuedShown =>
-  typeof value === "string" && (CONTINUED_SHOWN as readonly string[]).includes(value);
+  CONTINUED_SHOWN.some((entry) => entry === value);
 // What the task shows: its state, or the one a continued task keeps. A task
 // continued before #536 (no `journalWas`) shows as cancelled here and keeps
 // its carried-over look in the editor (isLegacyContinued).
 export function shownStatusOf(attrs: ContinuedAttrs): TaskStatus {
   const status = taskStatusOf(attrs);
-  if (status === "cancelled" && continuedOn(attrs) && isContinuedShown(attrs?.journalWas)) return attrs!.journalWas as ContinuedShown;
+  if (status === "cancelled" && continuedOn(attrs) && isContinuedShown(attrs?.journalWas)) return attrs!.journalWas;
   return status;
 }
 // Continued before #536: its first state is not known.
@@ -147,7 +147,7 @@ export const isLegacyContinued = (attrs: ContinuedAttrs) => isContinuedTask(attr
 export function taskStatusAttrs(attrs: ContinuedAttrs, status: TaskStatus) {
   if (!continuedOn(attrs)) return statusAttrs(status);
   if (status === "done") return { ...statusAttrs("done"), journalWas: null };
-  return { ...statusAttrs("cancelled"), journalWas: status as ContinuedShown };
+  return { ...statusAttrs("cancelled"), journalWas: status };
 }
 // The attributes of a continued task as an ordinary one again (the state
 // menu's "Nicht mehr als weitergeführt markieren"): the state it shows, open

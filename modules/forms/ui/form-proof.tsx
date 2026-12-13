@@ -1,4 +1,5 @@
 "use client";
+import { useSubscription } from "@/modules/ui/ui/effects";
 // The browser's part of the spam protection of anonymous forms (#847,
 // modules/forms/form-protection.ts): fetch a challenge when the form opens, solve it
 // in a Web Worker (modules/forms/ui/form-pow-worker.ts) while the person fills in
@@ -6,7 +7,7 @@
 // minutes, so a form left open gets a fresh one in the background; the
 // older one is kept until the fresh one is solved and old enough. Plus the
 // honeypot: a field people never see or reach.
-import { useCallback, useEffect, useRef } from "react";
+import { useCallback, useRef } from "react";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { solveSlice, solveTries, type PowJob, type PowResult } from "@/modules/forms/form-pow";
 import type { issueChallenge } from "@/modules/forms/form-protection";
@@ -36,7 +37,7 @@ function solve(challenge: string, bits: number): Promise<string> {
       };
       step();
     });
-  if (typeof Worker === "undefined") return onPage();
+  if (globalThis.Worker === undefined) return onPage();
   return new Promise<string>((resolve, reject) => {
     let worker: Worker;
     try {
@@ -70,39 +71,41 @@ export function useFormProof(token: string, enabled: boolean) {
   const fetchOne = useCallback((): Promise<Solved | null> => {
     if (pending.current) return pending.current;
     const run = (async () => {
-      const response = await fetch(formApiPath(token, "/challenge"), { cache: "no-store" });
-      if (!response.ok) return null;
-      const issued = (await response.json()) as Issued;
-      if (!issued.challenge) {
-        needed.current = false;
+      try {
+        const response = await fetch(formApiPath(token, "/challenge"), { cache: "no-store" });
+        if (!response.ok) return null;
+        const issued: Issued = await response.json();
+        if (!issued.challenge) {
+          needed.current = false;
+          return null;
+        }
+        const at = Date.now();
+        const nonce = await solve(issued.challenge, issued.difficulty);
+        const entry: Solved = {
+          challenge: issued.challenge,
+          nonce,
+          at,
+          until: at + issued.expiresIn - MARGIN_MS,
+          minDelay: issued.minDelay,
+        };
+        // The newest last; at most two kept.
+        solved.current = [...solved.current.filter((s) => s.until > Date.now()), entry].slice(-2);
+        return entry;
+      } catch {
         return null;
       }
-      const at = Date.now();
-      const nonce = await solve(issued.challenge, issued.difficulty);
-      const entry: Solved = {
-        challenge: issued.challenge,
-        nonce,
-        at,
-        until: at + issued.expiresIn - MARGIN_MS,
-        minDelay: issued.minDelay,
-      };
-      // The newest last; at most two kept.
-      solved.current = [...solved.current.filter((s) => s.until > Date.now()), entry].slice(-2);
-      return entry;
-    })()
-      .catch(() => null)
-      .finally(() => {
-        pending.current = null;
-      });
+    })().finally(() => {
+      pending.current = null;
+    });
     pending.current = run;
     return run;
   }, [token]);
 
-  useEffect(() => {
+  useSubscription(() => {
     needed.current = enabled;
-    if (!enabled) return;
-    void fetchOne();
-    const timer = setInterval(() => void fetchOne(), REFRESH_MS);
+    const refresh = () => { fetchOne().catch(console.error); };
+    if (enabled) refresh();
+    const timer = enabled ? setInterval(refresh, REFRESH_MS) : undefined;
     return () => clearInterval(timer);
   }, [enabled, fetchOne]);
 
@@ -126,7 +129,7 @@ export function useFormProof(token: string, enabled: boolean) {
     (used: FormProof | null) => {
       if (!used) return;
       solved.current = solved.current.filter((s) => s.challenge !== used.challenge);
-      if (enabled) void fetchOne();
+      if (enabled) fetchOne().catch(console.error);
     },
     [enabled, fetchOne],
   );
@@ -138,7 +141,7 @@ export function useFormProof(token: string, enabled: boolean) {
 export function FormHoneypot({ inputRef }: { inputRef: React.RefObject<HTMLInputElement | null> }) {
   const t = useT();
   return (
-    <div className="form-hp absolute top-auto -left-2500 h-px w-px overflow-hidden" aria-hidden="true">
+    <div className="form-hp absolute top-auto -left-2500 size-px overflow-hidden" aria-hidden="true">
       <label>
         {t("Website (bitte leer lassen)", "Website (please leave empty)")}
         <input ref={inputRef} type="text" name="website" tabIndex={-1} autoComplete="off" defaultValue="" />

@@ -7,7 +7,7 @@
 // thresholds and a switch per rule. The landing page's strip shows the same
 // recommendations as notices.
 import { monitoringCardBody } from "./monitoring-card-body";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { ArrowSquareOut, Lightbulb } from "@phosphor-icons/react";
 import type { Recommendations } from "@/modules/admin-console/recommendations-data";
 import { DEFAULT_THRESHOLDS, RECOMMENDATION_IDS, THRESHOLD_LIMITS, type RecommendationId, type Thresholds } from "@/modules/admin/recommendations";
@@ -19,7 +19,7 @@ import { dateTime } from "./monitoring-format";
 
 type T = (de: string, en: string) => string;
 
-const RULE_NAMES: Record<RecommendationId, [string, string]> = {
+const RULE_NAMES = {
   "scale-up": ["Mehr Leistung einplanen", "Plan for more capacity"],
   "over-provisioned": ["Limits zu großzügig", "Limits too generous"],
   disk: ["Speicherplatz", "Disk space"],
@@ -38,10 +38,10 @@ const RULE_NAMES: Record<RecommendationId, [string, string]> = {
   "memory-growth": ["Speicher wächst (Leck?)", "Memory grows (leak?)"],
   "error-jump": ["Fehlerquote springt", "Error rate jumps"],
   restarts: ["Neustarts", "Restarts"],
-};
+} satisfies Record<RecommendationId, [string, string]>;
 // Shares are edited in %, the rest as they are.
 const SHARES = new Set<keyof Thresholds>(["cpuHigh", "memHigh", "cpuLow", "memLow", "diskUsed", "aiFeatureShare", "memGrowth"]);
-const THRESHOLD_NAMES: Record<keyof Thresholds, [string, string]> = {
+const THRESHOLD_NAMES = {
   cpuHigh: ["CPU hoch ab (% des Limits)", "CPU high from (% of the limit)"],
   memHigh: ["RAM hoch ab (% des Limits)", "RAM high from (% of the limit)"],
   highDays: ["… an so vielen von 7 Tagen", "… on this many of 7 days"],
@@ -60,13 +60,21 @@ const THRESHOLD_NAMES: Record<keyof Thresholds, [string, string]> = {
   memGrowth: ["RAM-Zuwachs ohne mehr Personen ab (%)", "Memory growth without more people from (%)"],
   errorJump: ["Fehlerquote gesprungen ab (Faktor)", "Error rate jumped from (factor)"],
   restarts: ["Neustarts in 7 Tagen ab", "Restarts in 7 days from"],
-};
+} satisfies Record<keyof Thresholds, [string, string]>;
+
+type RecommendationAction =
+  | { action: "recommendation.hide" | "recommendation.snooze" | "recommendation.restore"; id: RecommendationId }
+  | { action: "recommendations.settings"; thresholds: Partial<Thresholds>; off: RecommendationId[] };
+
+function isThreshold(key: string): key is keyof Thresholds {
+  return Object.hasOwn(DEFAULT_THRESHOLDS, key);
+}
 
 export function Recommendations({ data, onChange }: { data: Recommendations; onChange: () => void }) {
   const t = useT();
   const [busy, setBusy] = useState(false);
   const [copied, setCopied] = useState<string | null>(null);
-  const send = async (body: Record<string, unknown>) => {
+  const send = async (body: RecommendationAction) => {
     setBusy(true);
     try {
       await api("/api/admin/monitoring", body);
@@ -104,10 +112,10 @@ export function Recommendations({ data, onChange }: { data: Recommendations; onC
                   </a>
                 </p>
                 <div className="mt-1.5 flex flex-wrap gap-1.5">
-                  <button type="button" className="button compact" disabled={busy} onClick={() => void send({ action: "recommendation.hide", id: r.id })}>
+                  <button type="button" className="button compact" disabled={busy} onClick={() => send({ action: "recommendation.hide", id: r.id })}>
                     {t("Ausblenden", "Hide")}
                   </button>
-                  <button type="button" className="button compact" disabled={busy} onClick={() => void send({ action: "recommendation.snooze", id: r.id })}>
+                  <button type="button" className="button compact" disabled={busy} onClick={() => send({ action: "recommendation.snooze", id: r.id })}>
                     {t("Erinnere mich in 30 Tagen", "Remind me in 30 days")}
                   </button>
                   {r.debug && (
@@ -139,7 +147,7 @@ export function Recommendations({ data, onChange }: { data: Recommendations; onC
                     {t(q.title[0], q.title[1])}
                     {q.until && <small className="muted"> · {t(`bis ${dateTime(q.until)}`, `until ${dateTime(q.until)}`)}</small>}
                   </span>
-                  <button type="button" className="button compact" disabled={busy} onClick={() => void send({ action: "recommendation.restore", id: q.id })}>
+                  <button type="button" className="button compact" disabled={busy} onClick={() => send({ action: "recommendation.restore", id: q.id })}>
                     {t("Wieder anzeigen", "Show again")}
                   </button>
                 </li>
@@ -153,10 +161,14 @@ export function Recommendations({ data, onChange }: { data: Recommendations; onC
   );
 }
 
-function AdviceSettings({ data, busy, send, t }: { data: Recommendations; busy: boolean; send: (body: Record<string, unknown>) => Promise<void>; t: T }) {
+function AdviceSettings({ data, busy, send, t }: { data: Recommendations; busy: boolean; send: (body: RecommendationAction) => Promise<void>; t: T }) {
   const [draft, setDraft] = useState<Record<string, string>>({});
   const [off, setOff] = useState<RecommendationId[]>(data.off);
-  useEffect(() => setOff(data.off), [data.off]);
+  const [previous, setPrevious] = useState(data.off);
+  if (previous !== data.off) {
+    setPrevious(data.off);
+    setOff(data.off);
+  }
   const shown = (k: keyof Thresholds) => (SHARES.has(k) ? String(Math.round(data.thresholds[k] * 1000) / 10) : String(data.thresholds[k]));
   const dirty = Object.keys(draft).length > 0 || JSON.stringify([...off].sort()) !== JSON.stringify([...data.off].sort());
   return (
@@ -167,7 +179,7 @@ function AdviceSettings({ data, busy, send, t }: { data: Recommendations; busy: 
           e.preventDefault();
           const thresholds = Object.fromEntries(
             Object.entries(draft)
-              .map(([k, v]) => [k, Number(v.replace(",", ".")) / (SHARES.has(k as keyof Thresholds) ? 100 : 1)] as const)
+              .map(([k, v]) => [k, Number(v.replace(",", ".")) / (isThreshold(k) && SHARES.has(k) ? 100 : 1)] as const)
               .filter(([, v]) => Number.isFinite(v)),
           );
           await send({ action: "recommendations.settings", thresholds, off });
@@ -188,7 +200,7 @@ function AdviceSettings({ data, busy, send, t }: { data: Recommendations; busy: 
         <fieldset className="m-0 mt-2.5 min-w-0 border-0 p-0">
           <legend className="mb-1 font-semibold">{t("Schwellen", "Thresholds")}</legend>
           <div className="display-grid grid-cols-[repeat(auto-fill,minmax(min(100%,13.75rem),1fr))] gap-x-4.5 gap-y-2.5">
-            {(Object.keys(DEFAULT_THRESHOLDS) as (keyof Thresholds)[]).map((k) => {
+            {Object.keys(DEFAULT_THRESHOLDS).filter(isThreshold).map((k) => {
               const [min, max] = THRESHOLD_LIMITS[k];
               const scale = SHARES.has(k) ? 100 : 1;
               return (
@@ -219,7 +231,7 @@ function AdviceSettings({ data, busy, send, t }: { data: Recommendations; busy: 
             disabled={busy}
             onClick={() => {
               setDraft({});
-              void send({ action: "recommendations.settings", thresholds: { ...DEFAULT_THRESHOLDS }, off: [] });
+              return send({ action: "recommendations.settings", thresholds: { ...DEFAULT_THRESHOLDS }, off: [] });
             }}
           >
             {t("Standardwerte", "Defaults")}

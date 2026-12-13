@@ -6,21 +6,25 @@
 // overwritten. A property changed meanwhile stays a conflict.
 // Shared by the server (modules/api/api.ts) and the browser; no Node APIs here.
 
-const empty = (v: unknown) =>
+import { z } from "zod";
+import type { Row } from "@/modules/shared/types";
+import type { CommandRunner } from "@/modules/platform/command-runner";
+
+const empty = (v: Row["cells"][string]) =>
   v === undefined || v === null || v === "" || (Array.isArray(v) && v.length === 0);
 
 // Key order does not matter for objects (date ranges and similar values).
-function canonical(v: unknown): unknown {
+function canonical(v: Row["cells"][string]): Row["cells"][string] {
   if (Array.isArray(v)) return v.map(canonical);
-  if (v && typeof v === "object")
+  if (z.util.isObject(v))
     return Object.fromEntries(
-      Object.keys(v as Record<string, unknown>)
+      Object.keys(v)
         .sort()
-        .map((k) => [k, canonical((v as Record<string, unknown>)[k])]),
+        .map((k) => [k, canonical(v[k])]),
     );
   return v;
 }
-export function sameCell(a: unknown, b: unknown) {
+export function sameCell(a: Row["cells"][string], b: Row["cells"][string]) {
   if (empty(a) && empty(b)) return true;
   return JSON.stringify(canonical(a)) === JSON.stringify(canonical(b));
 }
@@ -28,17 +32,16 @@ export function sameCell(a: unknown, b: unknown) {
 // True when every changed property still has the value the change was made
 // on. Without a base for each of them it is a conflict.
 export function patchStillApplies(
-  stored: Record<string, unknown>,
-  base: unknown,
-  patch: Record<string, unknown>,
+  stored: Row["cells"],
+  base: Parameters<CommandRunner>[1]["base"],
+  patch: Row["cells"],
 ) {
-  if (!base || typeof base !== "object" || Array.isArray(base)) return false;
-  const seen = base as Record<string, unknown>;
+  if (!z.util.isObject(base)) return false;
   const keys = Object.keys(patch);
-  return keys.length > 0 && keys.every((k) => Object.hasOwn(seen, k) && sameCell(stored[k], seen[k]));
+  return keys.length > 0 && keys.every((k) => Object.hasOwn(base, k) && sameCell(stored[k], base[k]));
 }
 
 // The base of a change: the values of its properties as the person saw them.
-export function patchBase(cells: Record<string, unknown> | undefined, patch: Record<string, unknown>) {
+export function patchBase(cells: Row["cells"] | undefined, patch: Row["cells"]) {
   return Object.fromEntries(Object.keys(patch).map((k) => [k, cells?.[k] ?? null]));
 }

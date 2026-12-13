@@ -23,12 +23,14 @@
 // No learning state (memory, due dates, reviews) and nothing about people:
 // the deck's numbers and the content of a few cards. Package text, not
 // interface text.
+import { z } from "zod";
+import type { OcclusionMask, OcclusionPoint } from "@/modules/document-model/study-occlusion";
 import { Parser } from "htmlparser2";
 import { clozeHtml, parseClozeText } from "@/modules/study/study-cloze";
 import { deriveCards, sideIsEmpty, sidePlain, type CardSide, type DerivedCard } from "@/modules/study/study-content";
 import { cardTypes, fittingStudySettings, type CardType } from "@/modules/shared/study-schema";
 import { toPlain } from "@/modules/shared/inline-markdown";
-import type { Field } from "@/modules/shared/types";
+import type { Field, Row } from "@/modules/shared/types";
 
 export const STUDY_META_FORMAT = "flowplan.study-meta";
 export const STUDY_META_VERSION = 1;
@@ -36,7 +38,7 @@ export const STUDY_META_PATH = "payload/study-meta.json";
 export const STUDY_META_LIMITS = { samples: 5, runs: 40, run: 500, side: 1200, choices: 5, choice: 200, masks: 100, points: 64, label: 200, alt: 200, bytes: 64 * 1024 } as const;
 
 export type StudyRun = { text: string; gap?: true };
-export type StudyMetaMask = { shape: "rect" | "ellipse" | "polygon"; x: number; y: number; w: number; h: number; points?: [number, number][]; label?: string; asked?: true };
+export type StudyMetaMask = Pick<OcclusionMask, "shape" | "x" | "y" | "w" | "h" | "points" | "label"> & { asked?: true };
 export type StudySample = { type: CardType; front: StudyRun[]; back: StudyRun[]; choices?: string[]; image?: { file: string; alt: string }; masks?: StudyMetaMask[] };
 export type StudyMeta = {
   format: typeof STUDY_META_FORMAT;
@@ -51,10 +53,11 @@ export type StudyMeta = {
 // The content of a database template (flowplan-template-1's payload).
 export type DeckContent = {
   database?: { fields?: Field[]; settings?: { study?: unknown } };
-  rows?: { cells?: Record<string, unknown>; content?: string }[];
+  rows?: { cells?: Row["cells"]; content?: string }[];
 };
 export type TemplateFile = { id: string; mime: string };
 
+const isText = (value: Row["cells"][string]): value is string => Object(value) !== value && z.util.getParsedType(value) === "string";
 const IMAGE_MIMES = new Set(["image/png", "image/jpeg", "image/webp"]);
 const fileId = (src: string) => /^\/api\/files\/([0-9a-f-]{36})(?:[?#].*)?$/i.exec(src)?.[1]?.toLowerCase() ?? null;
 const round = (n: number) => Math.round(n * 10000) / 10000;
@@ -162,14 +165,14 @@ function sample(card: DerivedCard, others: string[], files: Map<string, string>)
     if (id && mime && IMAGE_MIMES.has(mime)) out.image = { file: id, alt: clip(o.alt || "", STUDY_META_LIMITS.alt) };
     const asked = new Set(o.target);
     out.masks = o.masks.slice(0, STUDY_META_LIMITS.masks).map((m) => ({
-      shape: m.shape,
+      "shape": m["shape"],
       x: round(m.x),
       y: round(m.y),
       w: round(m.w),
       h: round(m.h),
-      ...(m.shape === "polygon" && m.points ? { points: m.points.slice(0, STUDY_META_LIMITS.points).map(([x, y]) => [round(x), round(y)] as [number, number]) } : {}),
-      ...(m.label ? { label: clip(m.label, STUDY_META_LIMITS.label) } : {}),
-      ...(asked.has(m.id) ? { asked: true as const } : {}),
+      ...(m["shape"] === "polygon" && !!m.points && { points: m.points.slice(0, STUDY_META_LIMITS.points).map<OcclusionPoint>(([x, y]) => [round(x), round(y)]) }),
+      ...(!!m.label && { label: clip(m.label, STUDY_META_LIMITS.label) }),
+      ...(asked.has(m.id) && { asked: true as const }),
     }));
   }
   return out;
@@ -185,7 +188,7 @@ export function studyMeta(content: DeckContent, files: TemplateFile[] = []): Stu
   const rows = Array.isArray(content.rows) ? content.rows : [];
   const cards = rows.map((r) => {
     try {
-      return deriveCards(settings, fields, r.cells && typeof r.cells === "object" ? r.cells : {}, typeof r.content === "string" ? r.content : null);
+      return deriveCards(settings, fields, z.util.isObject(r.cells) || Array.isArray(r.cells) ? r.cells : {}, isText(r.content) ? r.content : null);
     } catch {
       return [];
     }
@@ -236,16 +239,16 @@ export function studyMetaBytes(meta: StudyMeta): Buffer {
 
 // From a flowplan-template-1 manifest (template.json of payload/template.zip).
 export function templateStudyMeta(manifest: { kind?: unknown; payload?: unknown; files?: unknown }): StudyMeta | null {
-  if (manifest.kind !== "database" || typeof manifest.payload !== "string") return null;
+  if (manifest.kind !== "database" || !isText(manifest.payload)) return null;
   let content: DeckContent;
   try {
-    content = JSON.parse(manifest.payload) as DeckContent;
+    content = JSON.parse(manifest.payload);
   } catch {
     return null;
   }
-  if (!content || typeof content !== "object") return null;
+  if (!z.util.isObject(content) && !Array.isArray(content)) return null;
   const files = Array.isArray(manifest.files)
-    ? (manifest.files as { id?: unknown; mime?: unknown }[]).flatMap((f) => (typeof f?.id === "string" && typeof f.mime === "string" ? [{ id: f.id, mime: f.mime }] : []))
+    ? manifest.files.flatMap((file) => isText(file?.id) && isText(file.mime) ? [{ id: file.id, mime: file.mime }] : [])
     : [];
   return studyMeta(content, files);
 }

@@ -491,7 +491,7 @@ export const groupName = (name: unknown, fallback: string) => {
   const clean = typeof name === "string" ? name.replace(/\s+/g, " ").trim().slice(0, MAX_GROUP_NAME) : "";
   return clean || fallback;
 };
-export const isGroupColor = (value: unknown): value is GroupColor => typeof value === "string" && (GROUP_COLORS as readonly string[]).includes(value);
+export const isGroupColor = (value: unknown): value is GroupColor => GROUP_COLORS.some((entry) => entry === value);
 
 // A new group of one tab (where it stands); not for pinned tabs.
 export function createGroup(layout: Layout, frame: number, tabId: string, group: { name: string; color?: GroupColor; id?: string }): Layout {
@@ -626,7 +626,7 @@ export function serialize(layout: Layout): StoredLayout {
   return {
     v: 1,
     focused: layout.focused,
-    ...(layout.frames.length > 1 ? { split: splitOf(layout) } : {}),
+    ...(layout.frames.length > 1 && { split: splitOf(layout) }),
     frames: layout.frames.map((f) => {
       const groups = f.groups ?? [];
       const at = (id: string | undefined) => (id ? groups.findIndex((g) => g.id === id) : -1);
@@ -635,10 +635,10 @@ export function serialize(layout: Layout): StoredLayout {
         tabs: f.tabs.map((t) => ({
           stack: t.stack,
           index: t.index,
-          ...(t.pinned ? { pinned: true as const } : {}),
-          ...(at(t.group) >= 0 ? { group: at(t.group) } : {}),
+          ...(!!t.pinned && { pinned: true as const }),
+          ...(at(t.group) >= 0 && { group: at(t.group) }),
         })),
-        ...(groups.length ? { groups: groups.map((g): StoredGroup => ({ name: g.name, color: g.color, ...(g.collapsed ? { collapsed: true as const } : {}) })) } : {}),
+        ...(!!groups.length && { groups: groups.map((g): StoredGroup => ({ name: g.name, color: g.color, ...(!!g.collapsed && { collapsed: true as const }) })) }),
       };
     }),
   };
@@ -674,7 +674,7 @@ export function restore(value: unknown, valid: (place: string) => boolean, legac
         id: newGroupId(),
         name: groupName(stored.name, "…"),
         color: isGroupColor(stored.color) ? stored.color : "gray",
-        ...(stored.collapsed === true ? { collapsed: true } : {}),
+        ...(stored.collapsed === true && { collapsed: true }),
       };
     });
     const tabs: Tab[] = [];
@@ -704,8 +704,8 @@ export function restore(value: unknown, valid: (place: string) => boolean, legac
         id: newTabId(),
         stack,
         index: Math.max(0, index),
-        ...(extra.pinned === true ? { pinned: true } : {}),
-        ...(group ? { group: group.id } : {}),
+        ...(extra.pinned === true && { pinned: true }),
+        ...(!!group && { group: group.id }),
       };
       tabs.push(tab);
       if (j === raw.active) active = tab.id;

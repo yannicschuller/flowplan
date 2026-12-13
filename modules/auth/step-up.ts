@@ -7,6 +7,7 @@
 // passkey or app) confirms by a sign-in within the last ten minutes.
 // With OIDC_LINKED_SSO_ONLY the password of a linked account no longer
 // counts here either; passkeys and codes do.
+import type { readJsonLimited } from "@/modules/platform/request-body";
 import { z } from "zod";
 import { eq, sql } from "drizzle-orm";
 import { orm } from "@/modules/platform/orm";
@@ -57,13 +58,17 @@ const stepSchema = z.object({
   passkey: z.unknown().optional(),
 });
 
+function hasStepFields(input: Awaited<ReturnType<typeof readJsonLimited>>): input is { confirm?: unknown } {
+  return z.util.isObject(input) || Array.isArray(input);
+}
+
 export async function confirmStep(
   userId: string,
-  input: unknown,
+  input: Parameters<typeof hasStepFields>[0],
   context: { address: string; locale: Locale; passkeyToken?: string; sessionStart: number | null },
 ) {
   const t = translate(context.locale);
-  const step = stepSchema.parse((input && typeof input === "object" ? (input as { confirm?: unknown }).confirm : undefined) ?? {});
+  const step = stepSchema.parse((hasStepFields(input) ? input.confirm : undefined) ?? {});
   const methods = await stepUpMethods(userId, context.sessionStart);
   const keys = [...addressKey("ip", context.address), `totp:${userId}`];
   if (step.code && methods.code) return await confirmSecondFactor(userId, step.code, context.address, context.locale);

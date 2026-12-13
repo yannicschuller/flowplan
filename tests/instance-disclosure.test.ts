@@ -4,6 +4,7 @@
 // unless the metrics token or an administrator asks, no X-Powered-By.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { z } from "zod";
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -35,9 +36,16 @@ const apiToken = (await createApiToken(member.identity, { name: "docs", scope: "
 
 const request = (path: string, headers: Record<string, string> = {}) => new Request(`https://flowplan.example.test${path}`, { headers });
 const openapi = (headers?: Record<string, string>) => openapiRoute.GET(request("/api/openapi.json", headers));
+const healthBody = z.object({ service: z.string(), status: z.string(), checks: z.object({}).optional(), objectStorage: z.string().optional() });
+const apiDocument = z.object({ openapi: z.string(), info: z.object({ version: z.string() }), paths: z.record(z.string(), z.object({})) });
+function checkedBody<S extends z.ZodObject>(body: z.JSONType, schema: S): asserts body is z.JSONType & z.input<S> {
+  schema.parse(body);
+}
 const health = async (headers?: Record<string, string>) => {
   const response = await healthRoute.GET(request("/api/health", headers));
-  return { status: response.status, body: (await response.json()) as Record<string, unknown> };
+  const body: z.JSONType = await response.json();
+  checkedBody(body, healthBody);
+  return { status: response.status, body };
 };
 
 test("visitors only learn the major version", () => {
@@ -56,18 +64,21 @@ test("/api/openapi.json needs a session or an API token by default", async () =>
   assert.equal(anonymous.status, 401);
   assert.equal(anonymous.headers.get("WWW-Authenticate"), "Bearer");
   assert.equal(anonymous.headers.get("Access-Control-Allow-Origin"), null);
-  const body = (await anonymous.json()) as Record<string, unknown>;
+  const body: z.JSONType = await anonymous.json();
+  checkedBody(body, z.object({ error: z.string() }));
   assert.deepEqual(Object.keys(body), ["error"]);
   assert.ok(!JSON.stringify(body).includes("0.6"));
   // A cookie that is not a session, and a made-up token, change nothing.
   assert.equal((await openapi({ cookie: `${cookieName}=nope` })).status, 401);
   assert.equal((await openapi({ authorization: "Bearer fp_madeupmadeupmadeupmadeup" })).status, 401);
 
-  for (const headers of [{ cookie: member.cookie }, { authorization: `Bearer ${apiToken}` }] as Record<string, string>[]) {
+  const credentials: Record<string, string>[] = [{ cookie: member.cookie }, { authorization: `Bearer ${apiToken}` }];
+  for (const headers of credentials) {
     const response = await openapi(headers);
     assert.equal(response.status, 200);
     assert.equal(response.headers.get("Cache-Control"), "private, no-store");
-    const doc = (await response.json()) as { openapi: string; info: { version: string }; paths: Record<string, unknown> };
+    const doc: z.JSONType = await response.json();
+    checkedBody(doc, apiDocument);
     assert.equal(doc.openapi, "3.1.0");
     assert.equal(doc.info.version, "0.6.0");
     assert.ok(doc.paths["/api/command"]);
@@ -81,10 +92,13 @@ test("FLOWPLAN_PUBLIC_API_DOCS=true keeps the description public, without the ex
     assert.equal(response.status, 200);
     assert.equal(response.headers.get("Access-Control-Allow-Origin"), "*");
     const text = await response.text();
-    assert.equal((JSON.parse(text) as { info: { version: string } }).info.version, "0.x");
+    const doc: z.JSONType = JSON.parse(text);
+    checkedBody(doc, apiDocument);
+    assert.equal(doc.info.version, "0.x");
     assert.ok(!text.includes("0.6.0"));
     // Signed in, the exact version is still there.
-    const signedIn = (await (await openapi({ cookie: member.cookie })).json()) as { info: { version: string } };
+    const signedIn: z.JSONType = await (await openapi({ cookie: member.cookie })).json();
+    checkedBody(signedIn, apiDocument);
     assert.equal(signedIn.info.version, "0.6.0");
   } finally {
     delete process.env.FLOWPLAN_PUBLIC_API_DOCS;

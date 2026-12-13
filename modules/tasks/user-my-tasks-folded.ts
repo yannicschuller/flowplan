@@ -11,7 +11,7 @@ export async function userFoldedGroups(userId: string) {
   return foldedGroupsOf(user?.my_tasks_folded);
 }
 // The command `tasks.folded`: the whole list (each group once, in order).
-export async function setUserFoldedGroups(user: Identity, input: unknown) {
+export async function setUserFoldedGroups(user: Identity, input: Parameters<typeof foldedGroupsSchema.parse>[0]) {
   const folded = foldedGroupsOf(foldedGroupsSchema.parse(input));
   await orm.update(usersTable).set({ my_tasks_folded: folded.length ? JSON.stringify(folded) : null }).where(eq(usersTable.id, user.id));
   return { folded };

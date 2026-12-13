@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
 import { join } from "node:path";
 import { mkdirSync } from "node:fs";
+import { createdResult } from "../helpers/created-result";
 
 // Formatted notification messages (#330): a database rule's message gets
 // bold, a link, a mention of a member and a formula in the small editor;
@@ -58,7 +59,7 @@ test("a rule's message with bold, a link, a mention and a formula shows formatte
   const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
   await page.request.post("/api/auth/demo", { headers: { origin } });
   const boot = await (await page.request.get("/api/bootstrap")).json();
-  const command = async (data: Record<string, unknown>) => {
+  const command = async <Input extends { action: string }>(data: Input) => {
     const response = await page.request.post("/api/command", { headers: { origin }, data });
     expect(response.ok(), await response.text()).toBe(true);
     return response.json();
@@ -153,13 +154,13 @@ test("a workflow's message: placeholders as chips, the picker, and values that s
   const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
   await page.request.post("/api/auth/demo", { headers: { origin } });
   const boot = await (await page.request.get("/api/bootstrap")).json();
-  const command = async (data: Record<string, unknown>) => {
+  const command = async <Input extends { action: string }>(data: Input) => {
     const response = await page.request.post("/api/command", { headers: { origin }, data });
     expect(response.ok(), await response.text()).toBe(true);
     return response.json();
   };
   const node = (id: string, type: string, label: string, config: Record<string, unknown>, x = 0) => ({ id, type, typeVersion: 1, label, note: "", position: { x, y: 0 }, disabled: false, config });
-  const workflow = (await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title: `Formatiert melden ${Date.now()}`, kind: "workflow" })).id as string;
+  const workflow = createdResult(await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title: `Formatiert melden ${Date.now()}`, kind: "workflow" })).id;
   await command({
     action: "workflow.draft",
     pageId: workflow,

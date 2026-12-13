@@ -1,3 +1,4 @@
+import { errorMessage } from "@/modules/platform/error-message";
 import { readFileSync } from "node:fs";
 import { rootCertificates } from "node:tls";
 import { certificateProblem, hostnameProblem, tlsIdentity, tlsServername, tlsVerifyOff } from "@/modules/platform/tls-trust";
@@ -74,13 +75,13 @@ export function tlsCaOf(value: string | undefined) {
 // ics: an iCalendar invitation (#953, modules/calls/ics.ts) sent as the
 // message's text/calendar part with its METHOD (REQUEST, CANCEL).
 type Message = { to: string; subject: string; text: string; html: string; from?: string | { name: string; address: string }; icalEvent?: { method: string; content: string } };
-type Sender = (message: Message) => Promise<unknown>;
-const runtime = globalThis as unknown as {
+type Sender = (message: Message) => Promise<void>;
+const runtime: typeof globalThis & {
   flowplanMailTransport?: Transporter;
   flowplanMailRun?: Promise<void>;
   flowplanMailTimer?: ReturnType<typeof setInterval>;
   flowplanMailSender?: Sender;
-};
+} = globalThis;
 
 // The connection to the SMTP server – also used by the move check
 // (modules/admin/instance-move.ts). An own CA (SMTP_TLS_CA) is trusted in addition to
@@ -98,7 +99,7 @@ export function smtpOptions(config: MailConfig, timeouts = { connection: 10_000,
     socketTimeout: timeouts.socket,
     tls: {
       // Node's `ca` replaces the trusted CAs: the system's stay in the list.
-      ...(config.tlsCa ? { ca: [...rootCertificates, config.tlsCa] } : {}),
+      ...(!!config.tlsCa && { ca: [...rootCertificates, config.tlsCa] }),
       ...tlsIdentity(config.host, config.tlsServername, config.tlsRejectUnauthorized),
     },
   };
@@ -344,11 +345,11 @@ export async function queueNotificationDigests(now = Date.now()) {
   const cutoff = new Date(now - DIGEST_DELAY_MS).toISOString().replace("T", " ").slice(0, 19);
   const n = notificationsTable,
     u = usersTable;
-  const pending = (await orm
+  const pending = await orm
     .select({
       id: n.id,
-      user_id: n.user_id,
-      body: n.body,
+      user_id: u.id,
+      body: sql<string>`${n.body}`,
       markup: n.markup,
       page_id: n.page_id,
       row_id: n.row_id,
@@ -373,19 +374,7 @@ export async function queueNotificationDigests(now = Date.now()) {
       ),
     )
     .orderBy(asc(n.created_at))
-    .limit(2000)) as {
-    id: string;
-    user_id: string;
-    body: string;
-    markup: string | null;
-    page_id: string | null;
-    row_id: string | null;
-    thread_id: string | null;
-    link: string | null;
-    kind: string | null;
-    email: string;
-    name: string;
-  }[];
+    .limit(2000);
   const byUser = new Map<string, typeof pending>();
   for (const n of pending) byUser.set(n.user_id, [...(byUser.get(n.user_id) || []), n]);
   const url = appUrl();
@@ -459,15 +448,15 @@ export async function flushMailQueue(now = Date.now()) {
         subject: mail.subject,
         text: mail.text,
         html: mail.html,
-        ...(mail.from_name ? { from: { name: mail.from_name, address: senderAddress(config) } } : {}),
-        ...(mail.ics ? { icalEvent: { method: /^METHOD:(\w+)/m.exec(mail.ics)?.[1] ?? "REQUEST", content: mail.ics } } : {}),
+        ...(!!mail.from_name && { from: { name: mail.from_name, address: senderAddress(config) } }),
+        ...(!!mail.ics && { icalEvent: { method: /^METHOD:(\w+)/m.exec(mail.ics)?.[1] ?? "REQUEST", content: mail.ics } }),
       });
       await orm.update(q).set({ sent_at: Date.now(), error: null }).where(eq(q.id, mail.id));
     } catch (error) {
       const attempts = mail.attempts + 1;
       await orm
         .update(q)
-        .set({ attempts, next_at: Date.now() + Math.min(6 * 3600_000, 60_000 * 2 ** attempts), error: String((error as Error).message || error).slice(0, 500) })
+        .set({ attempts, next_at: Date.now() + Math.min(6 * 3600_000, 60_000 * 2 ** attempts), error: (errorMessage(error) || "Unknown error").slice(0, 500) })
         .where(eq(q.id, mail.id));
     }
   }
@@ -501,7 +490,7 @@ export function startMailWorker(queueWeeklyDigests: () => Promise<number>) {
       await queueWeeklyDigests()
         .catch((error) => console.error("Wöchentliche Zusammenfassung fehlgeschlagen", error));
     });
-    void dispatchMail();
+    await dispatchMail();
   }, 60_000);
   runtime.flowplanMailTimer.unref?.();
 }
@@ -571,7 +560,7 @@ export async function sendTestMail(to: string) {
       ]),
     });
   } catch (error) {
-    const message = (error as Error).message;
+    const message = errorMessage(error) || "Unknown error";
     const hint = smtpHint(message);
     throw new HttpError(502, ct(`Senden fehlgeschlagen: ${message}${hint}`, `Sending failed: ${message}${hint}`), { service: "smtp", host: config.host });
   }

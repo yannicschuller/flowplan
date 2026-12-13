@@ -111,9 +111,9 @@ function elbowSide(end: ConnectorEnd | undefined, items: Map<string, WhiteboardI
   const self = connectorPoint(end, items);
   const dx = other.x - self.x,
     dy = other.y - self.y;
-  const shaped = target && target.type !== "connector";
-  const rx = shaped ? Math.max(1, target.w / 2) : 1,
-    ry = shaped ? Math.max(1, target.h / 2) : 1;
+  const hasBounds = target && target.type !== "connector";
+  const rx = hasBounds ? Math.max(1, target.w / 2) : 1,
+    ry = hasBounds ? Math.max(1, target.h / 2) : 1;
   return Math.abs(dx) / rx >= Math.abs(dy) / ry ? { x: Math.sign(dx) || 1, y: 0 } : { x: 0, y: Math.sign(dy) || 1 };
 }
 // Where an attached end sits on the side it leaves through: the outline
@@ -376,10 +376,11 @@ export function connectorLabelLines(text: string, width: number = CONNECTOR_LABE
 // in: centred on the middle of the route, as high as its lines plus the
 // pill's room. The pill itself is as small as its text and centred in the
 // box (CSS), so a generous estimate costs nothing.
+type ConnectorLabelBox = { x: number; y: number; w: number; h: number; cx: number; cy: number };
 export function connectorLabelBox(
   geometry: { a: Point; b: Point; d: string },
   text: string,
-): { x: number; y: number; w: number; h: number; cx: number; cy: number } {
+): ConnectorLabelBox {
   const mid = pathMidpoint(geometry.d) ?? { x: (geometry.a.x + geometry.b.x) / 2, y: (geometry.a.y + geometry.b.y) / 2 };
   const w = CONNECTOR_LABEL.width;
   const h = Math.max(

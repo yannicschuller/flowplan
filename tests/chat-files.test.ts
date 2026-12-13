@@ -5,12 +5,15 @@
 // conversation, the retention, unsent ones after a day), counted against the
 // workspace's quota, refused in encrypted spaces, exported with the
 // channels, and taken along by an account merge.
+import { z } from "zod";
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { isZodRejection, rejectionStatus } from "./helpers/rejection";
 import { existsSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Identity } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-chat-files-"));
 const { id, one, run, transaction } = await import("../modules/platform/db");
@@ -25,18 +28,18 @@ const { workspaceBytes } = await import("../modules/instance/workspace-quota");
 const { uploadPath } = await import("../modules/platform/storage");
 const { localizedMessage } = await import("../modules/i18n/i18n-errors");
 
-async function account(name: string, admin = false) {
+async function account(name: string, admin = false): Promise<Identity> {
   const uid = id();
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${name.toLowerCase()}@example.test`);
-  return { id: uid, name, email: `${name.toLowerCase()}@example.test`, groups: [], isAdmin: admin, disabled: 0, created_at: "" } as Identity;
+  return { id: uid, name, email: `${name.toLowerCase()}@example.test`, groups: [], isAdmin: admin, disabled: 0, created_at: "" };
 }
-const act = async (as: Identity, input: Record<string, unknown>) => (await api.command(as, input)) as Record<string, unknown>;
-const status = async (fn: () => unknown) => {
+const act = async <Input extends { action: string }>(as: Identity, input: Input) => await api.command(as, input);
+const status = async <T>(fn: () => T) => {
   try {
     await fn();
     return 200;
   } catch (e) {
-    return (e as { status?: number }).status ?? ((e as Error).name === "ZodError" ? 400 : String(e));
+    return rejectionStatus(e) ?? (isZodRejection(e) ? 400 : "Missing rejection status");
   }
 };
 const olga = await account("Olga"),
@@ -63,10 +66,14 @@ async function upload(as: Identity, channelId: string, name = "notiz.txt", conte
   const path = join(process.env.FLOWPLAN_DATA_DIR!, `incoming-${++counter}`);
   writeFileSync(path, content);
   const head = Buffer.from(content).subarray(0, 64);
-  return (await acceptUpload(as, fields({ purpose: "chat", channelId }), { name, type: "text/plain", path, size: content.length, head })) as { id: string; url: string; name: string };
+  return await acceptUpload(as, fields({ purpose: "chat", channelId }), { name, type: "text/plain", path, size: content.length, head });
 }
-const sendWith = async (as: Identity, channelId: string, text: string, attachments: string[]) =>
-  ((await act(as, { action: "chat.send", channelId, text, attachments })) as unknown as { message: { id: string; attachments: { id: string }[] } }).message;
+const sentMessage = z.object({ message: z.object({ id: z.string(), attachments: z.array(z.object({ id: z.string() })) }) });
+const sendWith = async (as: Identity, channelId: string, text: string, attachments: string[]) => {
+  const result = sentMessage.safeParse(await act(as, { action: "chat.send", channelId, text, attachments }));
+  assert.ok(result.success);
+  return result.data.message;
+};
 
 test("an upload into a conversation: no page, readable only by its uploader until sent, then by the conversation's readers", async () => {
   const g = await general(ed);
@@ -88,7 +95,7 @@ test("an upload into a conversation: no page, readable only by its uploader unti
   assert.equal(await status(() => readableFile(out, file.id)), 404);
   assert.equal(await status(() => sendWith(ed, g.id, "Nochmal", [file.id])), 400);
   // A private channel's file: its members only.
-  const secret = (await act(ed, { action: "chat.channel.create", spaceId: team, name: "geheim", private: true })) as { id: string };
+  const secret = createdResult(await act(ed, { action: "chat.channel.create", spaceId: team, name: "geheim", private: true }));
   const hidden = await upload(ed, secret.id, "geheim.txt");
   await sendWith(ed, secret.id, "psst", [hidden.id]);
   assert.equal(await status(() => readableFile(vera, hidden.id)), 404);
@@ -99,14 +106,14 @@ test("uploads: only who may post, never in an encrypted space, an archived conve
   const g = await general(ed);
   assert.equal(await status(() => upload(out, g.id)), 404);
   assert.equal(await status(() => upload(gus, g.id)), 404);
-  assert.equal(await status(() => upload({ ...ed, apiScope: "read" } as Identity, g.id)), 403);
-  const vault = ((await act(olga, { action: "space.create", workspaceId: wid, name: "Tresor" })) as { id: string }).id;
+  assert.equal(await status(() => upload({ ...ed, apiScope: "read" }, g.id)), 403);
+  const vault = createdResult(await act(olga, { action: "space.create", workspaceId: wid, name: "Tresor" })).id;
   await run("UPDATE spaces SET encrypted=1 WHERE id=?", vault);
   const locked = await general(ed, vault);
   assert.equal(await status(() => upload(ed, locked.id)), 409);
   assert.equal(await status(() => checkUploadStart(ed, fields({ purpose: "chat", channelId: locked.id }), { size: 10, type: "text/plain" })), 409);
   assert.notEqual(localizedMessage(files.CHAT_FILE_TEXTS.encrypted, "en"), files.CHAT_FILE_TEXTS.encrypted);
-  const old = (await act(ed, { action: "chat.channel.create", spaceId: team, name: "alt" })) as { id: string };
+  const old = createdResult(await act(ed, { action: "chat.channel.create", spaceId: team, name: "alt" }));
   await act(ed, { action: "chat.channel.update", channelId: old.id, archived: true });
   assert.equal(await status(() => upload(ed, old.id)), 409);
 });
@@ -132,7 +139,7 @@ test("the media library lists sent chat files for who may read the conversation"
   // Not in the pickers that put files on pages.
   assert.equal((await mediaLibrary(vera, wid, {})).items.some((i) => i.id === file.id), false);
   // Not for an outsider of the private channel.
-  const secret = (await act(ed, { action: "chat.channel.create", spaceId: team, name: "intern", private: true })) as { id: string };
+  const secret = createdResult(await act(ed, { action: "chat.channel.create", spaceId: team, name: "intern", private: true }));
   const hidden = await upload(ed, secret.id, "intern.txt");
   await sendWith(ed, secret.id, "x", [hidden.id]);
   assert.equal((await mediaLibrary(vera, wid, { chat: true })).items.some((i) => i.id === hidden.id), false);
@@ -149,7 +156,7 @@ test("a chat file goes with its message, its conversation, or unsent after a day
   await transaction(async () => {});
   assert.equal(existsSync(uploadPath(file.id)), false);
   // A conversation deleted takes its files.
-  const temp = (await act(ed, { action: "chat.channel.create", spaceId: team, name: "temp" })) as { id: string };
+  const temp = createdResult(await act(ed, { action: "chat.channel.create", spaceId: team, name: "temp" }));
   const inTemp = await upload(ed, temp.id);
   await sendWith(ed, temp.id, "x", [inTemp.id]);
   await act(olga, { action: "chat.channel.delete", channelId: temp.id });
@@ -193,7 +200,7 @@ test("the archive carries the chat files of the exported channels", async () => 
   const g = await general(ed);
   const file = await upload(ed, g.id, "export.txt", "Exportiert");
   await sendWith(ed, g.id, "fürs Archiv", [file.id]);
-  const dm = (await act(ed, { action: "chat.dm.open", workspaceId: wid, userIds: [vera.id] })) as { id: string };
+  const dm = createdResult(await act(ed, { action: "chat.dm.open", workspaceId: wid, userIds: [vera.id] }));
   const personal = await upload(ed, dm.id, "privat.txt", "Privat");
   await sendWith(ed, dm.id, "nur für dich", [personal.id]);
   const zip = await exportArchive(vera, wid);

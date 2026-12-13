@@ -1,4 +1,5 @@
 import { test, expect, type CDPSession, type Page } from "@playwright/test";
+import { createdResult } from "../helpers/created-result";
 
 // #916: typing with Gboard right after a page chip repeated the chip's
 // title in the text ("GlossaryGlossaryGlossary…"). Android's keyboards read
@@ -21,7 +22,7 @@ test.use({ userAgent: android });
 // Gboard as far as the protocol can play it.
 function gboard(page: Page, cdp: CDPSession) {
   const key = (type: "rawKeyDown" | "keyUp", commands?: string[]) =>
-    cdp.send("Input.dispatchKeyEvent", { type, key: "Unidentified", code: "", windowsVirtualKeyCode: 229, nativeVirtualKeyCode: 229, ...(commands ? { commands } : {}) });
+    cdp.send("Input.dispatchKeyEvent", { type, key: "Unidentified", code: "", windowsVirtualKeyCode: 229, nativeVirtualKeyCode: 229, ...(!!commands && { commands }) });
   return {
     // The keyboard's word at the caret: the letters right before it in the
     // editor's text (offsets as the browser counts them for the keyboard).
@@ -29,7 +30,7 @@ function gboard(page: Page, cdp: CDPSession) {
       page.evaluate(() => {
         const sel = getSelection()!;
         const at = sel.focusNode!;
-        const root = (at.nodeType === 1 ? (at as Element) : at.parentElement)!.closest(".ProseMirror")!;
+        const root = (at instanceof Element ? at : at.parentElement)!.closest(".ProseMirror")!;
         const range = document.createRange();
         range.setStart(root, 0);
         range.setEnd(sel.focusNode!, sel.focusOffset);
@@ -49,7 +50,7 @@ function gboard(page: Page, cdp: CDPSession) {
           text: composed,
           selectionStart: composed.length,
           selectionEnd: composed.length,
-          ...(first && before.word ? { replacementStart: before.end - before.word.length, replacementEnd: before.end } : {}),
+          ...(first && !!before.word && { replacementStart: before.end - before.word.length, replacementEnd: before.end }),
         });
         await key("keyUp");
         first = false;
@@ -86,7 +87,7 @@ test("Gboard after a page chip types the word once; Backspace stays in the line"
       data: { action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title, kind: "document" },
     });
     expect(created.ok(), await created.text()).toBe(true);
-    return (await created.json()).id as string;
+    return createdResult(await created.json()).id;
   };
   const glossary = await create("Glossary");
   const host = await create(`Tagebuch ${Date.now()}`);
@@ -119,7 +120,8 @@ test("Gboard after a page chip types the word once; Backspace stays in the line"
       .locator("p")
       .nth(index)
       .evaluate((p) => {
-        const copy = p.cloneNode(true) as HTMLElement;
+        const copy = p.cloneNode(true);
+        if (!(copy instanceof Element)) throw new Error("Missing paragraph clone");
         copy.querySelectorAll("a[data-page-link]").forEach((a) => a.replaceWith("[chip]"));
         return (copy.textContent || "").replace(/​/g, "");
       });

@@ -16,7 +16,9 @@
 // - useStudyPending: the count for "N Wertungen warten auf Verbindung",
 //   and the sending once the connection is back (every 30 s while some
 //   wait, and on "online").
-import { useEffect, useState } from "react";
+import type { Ready, StudyCard, StudyOverview } from "./focus-core";
+import { useLiveRef } from "@/modules/ui/ui/use-live-ref";
+import { useMemo, useSyncExternalStore } from "react";
 import { api, deviceOffline, isTransient } from "@/modules/ui/ui/ui";
 import { DATA_CACHE, offlineStore } from "@/modules/ui/offline-store";
 import { studyUrl } from "@/modules/offline/offline-plan";
@@ -35,12 +37,14 @@ import {
   type PendingReview,
 } from "@/modules/study/study-offline";
 
-async function storedDeck(pageId: string): Promise<OfflineDeck | null> {
+type StoredDeck = OfflineDeck<StudyCard> & Pick<Ready, "prefs" | "deckDefaults" | "options" | "settings">;
+
+async function storedDeck(pageId: string): Promise<StoredDeck | null> {
   try {
     const store = offlineStore();
     if (!store) return null;
     const answer = await (await store.open(DATA_CACHE)).match(studyUrl(pageId));
-    const value = answer ? await answer.json() : null;
+    const value: StoredDeck | null = answer ? await answer.json() : null;
     return isOfflineDeck(value) ? value : null;
   } catch {
     return null;
@@ -64,24 +68,25 @@ export async function refreshStoredDeck(pageId: string) {
 }
 
 export class NotOffline extends Error {}
-type Load = { viewId?: string; limit: number; ahead?: boolean; zone: string; userId?: string };
+type Load = { viewId?: string; limit: number; ahead?: boolean; zone: string; userId?: string; signal?: AbortSignal };
 // The deck like GET /api/pages/{id}/study, from the server or the device.
-export async function studyLoad<T>(pageId: string, options: Load): Promise<T> {
+export async function studyLoad(pageId: string, options: Load): Promise<StudyOverview> {
   const local = async () => {
     const deck = await storedDeck(pageId);
     if (!deck) throw new NotOffline();
     const pending = await pendingReviews(deck.userId, pageId);
-    return localQueue(deck, pending, { now: Date.now(), zone: options.zone, viewId: options.viewId, limit: options.limit, ahead: options.ahead }) as T;
+    const batch = localQueue(deck, pending, { now: Date.now(), zone: options.zone, viewId: options.viewId, limit: options.limit, ahead: options.ahead });
+    return { ...batch, settings: deck.settings, options: deck.options, prefs: deck.prefs, deckDefaults: deck.deckDefaults };
   };
   if (deviceOffline()) return await local();
-  if (options.userId && (await pendingReviews(options.userId, pageId)).length) await flushStudyReviews(options.userId).catch(() => undefined);
+  if (options.userId && (await pendingReviews(options.userId, pageId)).length) await flushStudyReviews(options.userId).catch((error) => console.warn("study: could not send offline ratings", error));
   const query = new URLSearchParams({ zone: options.zone, limit: String(options.limit) });
   if (options.viewId) query.set("view", options.viewId);
   if (options.ahead) query.set("ahead", "1");
   try {
-    return await api<T>(`/api/pages/${pageId}/study?${query}`);
+    return await api<StudyOverview>(`/api/pages/${pageId}/study?${query}`, undefined, {}, options.signal);
   } catch (error) {
-    if (!isTransient(error)) throw error;
+    if (options.signal?.aborted || !isTransient(error)) throw error;
     return await local();
   }
 }
@@ -112,7 +117,12 @@ export function flushStudyReviews(userId: string): Promise<number> {
         } catch {
           break;
         }
-        const answer = (await response.json().catch(() => null)) as { results?: { id: string }[] } | null;
+        let answer: { results?: { id: string }[] } | null;
+        try {
+          answer = await response.json();
+        } catch {
+          break;
+        }
         // No connection, a busy server, signed out: the ratings wait. Only a
         // refusal of the batch itself (400: it does not fit the schema)
         // would never change – those go.
@@ -134,34 +144,45 @@ export function flushStudyReviews(userId: string): Promise<number> {
 
 // The waiting ratings of the person (of one deck, or all), kept current;
 // `sync`: also send them once the connection is back.
-export function useStudyPending(userId: string | undefined, pageId?: string, sync = false) {
-  const [count, setCount] = useState(0);
-  useEffect(() => {
-    if (!userId) return;
-    let live = true;
-    const update = async () => {
-      const list = await pendingReviews(userId, pageId);
-      if (live) setCount(list.length);
-      return list.length;
+export function useStudyPending(userId: string | undefined, pageId?: string, sync = false, onDecrease?: () => void) {
+  const decreased = useLiveRef(onDecrease);
+  const store = useMemo(() => {
+    let count = 0;
+    const subscribe = (notify: () => void) => {
+      let live = true;
+      const update = async () => {
+        if (!userId) return 0;
+        const list = await pendingReviews(userId, pageId);
+        if (!live) return 0;
+        if (list.length < count) decreased.current?.();
+        if (count !== list.length) {
+          count = list.length;
+          notify();
+        }
+        return count;
+      };
+      const send = async () => {
+        if (userId && (await update()) && sync) {
+          await flushStudyReviews(userId).catch((error) => console.warn("study: could not send offline ratings", error));
+          await update();
+        }
+      };
+      const report = (error: Error) => console.warn("study: could not sync ratings", error);
+      const changed = () => update().catch(report);
+      const online = () => { send().catch(report); };
+      const target = userId ? window : null;
+      online();
+      target?.addEventListener(STUDY_PENDING, changed);
+      target?.addEventListener("online", online);
+      const timer = userId && sync ? setInterval(online, 30_000) : null;
+      return () => {
+        live = false;
+        target?.removeEventListener(STUDY_PENDING, changed);
+        target?.removeEventListener("online", online);
+        if (timer) clearInterval(timer);
+      };
     };
-    const send = async () => {
-      if ((await update()) && sync) {
-        await flushStudyReviews(userId).catch(() => undefined);
-        await update();
-      }
-    };
-    void send();
-    const changed = () => void update();
-    const online = () => void send();
-    window.addEventListener(STUDY_PENDING, changed);
-    window.addEventListener("online", online);
-    const timer = sync ? setInterval(() => void send(), 30_000) : null;
-    return () => {
-      live = false;
-      window.removeEventListener(STUDY_PENDING, changed);
-      window.removeEventListener("online", online);
-      if (timer) clearInterval(timer);
-    };
-  }, [userId, pageId, sync]);
-  return count;
+    return { subscribe, getSnapshot: () => count };
+  }, [userId, pageId, sync, decreased]);
+  return useSyncExternalStore(store.subscribe, store.getSnapshot, () => 0);
 }

@@ -6,6 +6,7 @@
 // settings transport behind it); access imports the block back and
 // re-exports it for its other callers. The scope is read through
 // ./user-settings.ts here.
+import { z } from "zod";
 import { and, eq, inArray, isNotNull } from "drizzle-orm";
 import { HttpError } from "@/modules/platform/http-error";
 import { one } from "@/modules/platform/db";
@@ -24,10 +25,11 @@ import { filterAsync } from "@/modules/shared/each-async";
 import { userAiSettings } from "@/modules/instance/ai-user-settings";
 
 export type AiTarget = { pageId: string; rowId?: string | null };
-type PageLite = { id: string; workspace_id: string; space_id: string; parent_id: string | null; deleted_at: string | null; kind: string };
+type PageLite = Pick<typeof pagesTable.$inferSelect, "id" | "workspace_id" | "space_id" | "parent_id" | "deleted_at" | "kind">;
 const p = pagesTable;
 const PAGE_LITE = { id: p.id, workspace_id: p.workspace_id, space_id: p.space_id, parent_id: p.parent_id, deleted_at: p.deleted_at, kind: p.kind };
 const ar = aiAccessRulesTable;
+export const aiRuleMode = z.enum(["include", "exclude"]);
 
 export const AI_BLOCKED_MESSAGE = "Diese Seite ist für die KI gesperrt.";
 
@@ -44,7 +46,7 @@ class AccessContext {
     private user: Identity,
     // On-device AI: end-to-end encrypted spaces are readable.
     private device: boolean,
-    private rules: Map<string, "include" | "exclude">,
+    private rules: Map<string, z.infer<typeof aiRuleMode>>,
     // Every block by its target, whatever workspace the row names: a block
     // follows a page that moves to another workspace.
     private blocks: Awaited<ReturnType<typeof allAiBlocks>>,
@@ -53,7 +55,7 @@ class AccessContext {
   // Read from the database once (a constructor cannot await).
   static async create(user: Identity, device = false) {
     const rules = new Map(
-      (await orm.select({ target_id: ar.target_id, mode: ar.mode }).from(ar).where(eq(ar.user_id, user.id))).map((r) => [r.target_id, r.mode as "include" | "exclude"]),
+      (await orm.select({ target_id: ar.target_id, mode: ar.mode }).from(ar).where(eq(ar.user_id, user.id))).map((r) => [r.target_id, aiRuleMode.parse(r.mode)]),
     );
     return new AccessContext(user, device, rules, await allAiBlocks(), (await userAiSettings(user.id)).scope);
   }
@@ -62,7 +64,7 @@ class AccessContext {
   private async workspace(id: string, known?: readonly PageLite[]) {
     let entry = this.workspaces.get(id);
     if (entry) return entry;
-    for (const page of known ?? ((await orm.select(PAGE_LITE).from(p).where(eq(p.workspace_id, id))) as PageLite[])) this.pages.set(page.id, page);
+    for (const page of known ?? (await orm.select(PAGE_LITE).from(p).where(eq(p.workspace_id, id)))) this.pages.set(page.id, page);
     entry = {
       spaces: new Map(
         (await orm.select({ id: spacesTable.id, deleted_at: spacesTable.deleted_at, encrypted: spacesTable.encrypted }).from(spacesTable).where(eq(spacesTable.workspace_id, id))).map((s) => [
@@ -86,8 +88,8 @@ class AccessContext {
   }
   async page(id: string): Promise<PageLite | null> {
     if (!this.pages.has(id)) {
-      const [page] = (await orm.select(PAGE_LITE).from(p).where(eq(p.id, id)).limit(1)) as PageLite[];
-      if (page) await this.workspace(page.workspace_id);
+      const [page] = await orm.select(PAGE_LITE).from(p).where(eq(p.id, id)).limit(1);
+      if (page?.workspace_id != null) await this.workspace(page.workspace_id);
       if (!this.pages.has(id)) this.pages.set(id, page || null);
     }
     return this.pages.get(id) || null;
@@ -112,6 +114,7 @@ class AccessContext {
   async pageVerdict(id: string): Promise<"missing" | "hidden" | "trash" | "pin" | "blocked" | "excluded" | null> {
     const page = await this.page(id);
     if (!page) return "missing";
+    if (page.workspace_id === null || page.space_id === null) return "trash";
     const ws = await this.workspace(page.workspace_id);
     const space = ws.spaces.get(page.space_id);
     if (page.deleted_at || !space || space.deleted) return "trash";
@@ -165,7 +168,7 @@ class AccessContext {
         .select({ id: rowsTable.id, access: rowsTable.access, created_by: rowsTable.created_by })
         .from(rowsTable)
         .where(and(eq(rowsTable.page_id, pageId), inArray(rowsTable.id, chunk))))
-        if (resolve(row as never)) ok.add(row.id);
+        if (resolve(row)) ok.add(row.id);
     }
     return ok;
   }

@@ -20,7 +20,7 @@ const parse = (value: string) => Date.parse(/[zZ]|[+-]\d\d:\d\d$/.test(value) ? 
 
 export default function AuditSection() {
   const t = useT();
-  const unconfirmedLabels: Record<string, string> = {
+  const unconfirmedLabels = {
     "admin.markUnconfirmed": t("Zur Löschung vorgemerkt (E-Mail unbestätigt)", "Marked for deletion (e-mail unconfirmed)"),
     "user.unconfirmedMarked": t("Automatisch zur Löschung vorgemerkt (E-Mail unbestätigt)", "Automatically marked for deletion (e-mail unconfirmed)"),
     "admin.cancelUnconfirmedDeletion": t("Vorgemerkte Löschung abgebrochen", "Pending deletion cancelled"),
@@ -30,12 +30,13 @@ export default function AuditSection() {
     "admin.changeName": t("Name geändert (Administration)", "Name changed (administrators)"),
     "member.changeName": t("Name geändert (Eigentümer des Arbeitsbereichs)", "Name changed (workspace owner)"),
   };
+  const hasLabel = (action: string): action is keyof typeof unconfirmedLabels => action in unconfirmedLabels;
   const { data } = useAdminData();
   const [query, setQuery] = useState(""),
     [person, setPerson] = useState(""),
     [kind, setKind] = useState(""),
     [limit, setLimit] = useState(PAGE);
-  const entries = data?.audit ?? [];
+  const entries = useMemo(() => data?.audit ?? [], [data?.audit]);
   const people = useMemo(() => [...new Set(entries.map((a) => a.name || ""))].sort((a, b) => a.localeCompare(b)), [entries]);
   // "page.update" → "page": the kinds of change that occur.
   const kinds = useMemo(() => [...new Set(entries.map((a) => a.action.split(".")[0]))].sort(), [entries]);
@@ -128,7 +129,7 @@ export default function AuditSection() {
                   <span className="admin-break wrap-anywhere [word-break:break-word]">
                     {t("Konto angelegt", "Account created")}: {a.detail} <code>{a.action}</code>
                   </span>
-                ) : unconfirmedLabels[a.action] ? (
+                ) : hasLabel(a.action) && unconfirmedLabels[a.action] ? (
                   // Accounts with an unconfirmed address (#436): each step with its account.
                   <span className="admin-break wrap-anywhere [word-break:break-word]">
                     {unconfirmedLabels[a.action]}

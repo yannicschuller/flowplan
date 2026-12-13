@@ -8,6 +8,7 @@
 // always exactly three pen/highlighter entries that followed colour and
 // width changes) become the first favourites once; that key is left as it
 // was, so an older version of the app still finds its three pens.
+import { z } from "zod";
 import { isInkFont, type InkFont } from "@/modules/shared/ink/fonts";
 import { DEFAULT_PRESETS, clampWidth, isPenStyle, loadPresets } from "./presets";
 
@@ -22,21 +23,30 @@ const KEY = "flowplan-ink-favorites";
 const LEGACY_KEY = "flowplan-ink-presets";
 const COLOR = /^#[0-9a-f]{6}$/i;
 
-export function cleanFavorite(raw: unknown): InkFavorite | null {
-  if (!raw || typeof raw !== "object") return null;
-  const value = raw as Record<string, unknown>;
+const storedFavorite = z.custom<{ type?: unknown; color?: unknown; width?: unknown; pen?: unknown; font?: unknown }>(
+  (value) => z.util.isObject(value) || Array.isArray(value),
+);
+const favoriteColor = z.string().regex(COLOR);
+const favoriteWidth = z.number();
+export function cleanFavorite(raw: Parameters<typeof storedFavorite.safeParse>[0]): InkFavorite | null {
+  const value = storedFavorite.safeParse(raw).data;
+  if (!value) return null;
   const type = value.type;
   if (type !== "pen" && type !== "highlighter" && type !== "text") return null;
-  if (typeof value.color !== "string" || !COLOR.test(value.color)) return null;
-  if (typeof value.width !== "number" || !Number.isFinite(value.width)) return null;
-  const width = clampWidth(type, value.width);
+  const color = favoriteColor.safeParse(value.color);
+  if (!color.success) return null;
+  const size = favoriteWidth.safeParse(value.width);
+  if (!size.success) return null;
+  const width = clampWidth(type, size.data);
   const pen = type === "pen" && isPenStyle(value.pen) && value.pen !== "fountain" ? value.pen : undefined;
-  return { type, color: value.color.toLowerCase(), width, ...(type === "text" && isInkFont(value.font) ? { font: value.font } : {}), ...(pen ? { pen } : {}) };
+  return { type, color: color.data.toLowerCase(), width, ...(type === "text" && isInkFont(value.font) && { font: value.font }), ...(!!pen && { pen }) };
 }
-export function cleanFavorites(raw: unknown): InkFavorite[] {
-  if (!Array.isArray(raw)) return [];
+const storedFavorites = z.custom<unknown[]>(Array.isArray);
+export function cleanFavorites(raw: Parameters<typeof storedFavorites.safeParse>[0]): InkFavorite[] {
+  const list = storedFavorites.safeParse(raw).data;
+  if (!list) return [];
   const out: InkFavorite[] = [];
-  for (const item of raw) {
+  for (const item of list) {
     const fav = cleanFavorite(item);
     if (fav && !out.some((f) => sameFavorite(f, fav))) out.push(fav);
     if (out.length === MAX_FAVORITES) break;

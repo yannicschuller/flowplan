@@ -4,6 +4,7 @@
 // (IndexedDB, also in the iPhone/iPad and Android app's web view), the
 // handwriting of a notebook made offline (localStorage) and the names of
 // the IndexedDB stores the editor and the whiteboard keep their content in.
+import { z } from "zod";
 import type { InkItem } from "@/modules/shared/ink/model";
 
 const DB = "flowplan-offline-uploads";
@@ -13,7 +14,7 @@ type Stored = { fileId: string; userId: string; blob: Blob; name: string; type: 
 function open(): Promise<IDBDatabase | null> {
   return new Promise((done) => {
     try {
-      if (typeof indexedDB === "undefined") return done(null);
+      if (globalThis.indexedDB === undefined) return done(null);
       const request = indexedDB.open(DB, 1);
       request.onupgradeneeded = () => {
         if (!request.result.objectStoreNames.contains(STORE)) request.result.createObjectStore(STORE, { keyPath: "fileId" });
@@ -51,13 +52,13 @@ export async function keepUpload(userId: string, fileId: string, file: Blob, nam
   return done !== null;
 }
 export async function keptUpload(fileId: string): Promise<Stored | null> {
-  return await run<Stored>("readonly", (store) => store.get(fileId) as IDBRequest<Stored>);
+  return await run<Stored>("readonly", (store) => store.get(fileId));
 }
 export async function dropUpload(fileId: string) {
   await run("readwrite", (store) => store.delete(fileId));
 }
 export async function keptUploads(userId: string): Promise<Stored[]> {
-  const all = (await run<Stored[]>("readonly", (store) => store.getAll() as IDBRequest<Stored[]>)) || [];
+  const all = (await run<Stored[]>("readonly", (store) => store.getAll())) || [];
   return all.filter((s) => s.userId === userId);
 }
 
@@ -78,8 +79,8 @@ export const boardStore = (userId: string, pageId: string) => `flowplan:${userId
 const inkKey = (pageId: string) => `flowplan:offline-ink:${pageId}`;
 export function keptInk(pageId: string): Record<string, InkItem[]> {
   try {
-    const value = JSON.parse(localStorage.getItem(inkKey(pageId)) || "{}");
-    return value && typeof value === "object" && !Array.isArray(value) ? value : {};
+    const value: Record<string, InkItem[]> | null = JSON.parse(localStorage.getItem(inkKey(pageId)) || "{}");
+    return z.util.isObject(value) ? value : {};
   } catch {
     return {};
   }

@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
+import { expandRow } from "../modules/database-model/ui/page-rows";
 import type { Field, Row, View } from "../modules/shared/types";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-public-timeline-"));
 const { publicTimelineData } = await import("../modules/publishing/public-timeline");
@@ -18,7 +19,7 @@ const fields: Field[] = [
   { id: "owner", name: "Zuständig", type: "person" },
 ];
 const row = (id: string, start: string, end: string, deps: string[] = []): Row =>
-  ({ id, cells: { title: id, start, end, deps }, version: 1, position: 0 }) as unknown as Row;
+  expandRow({ id, cells: { title: id, start, end, deps }, version: 1, position: 0 }, "plan", undefined);
 const view: View = {
   id: "timeline",
   name: "Zeitplan",
@@ -85,8 +86,8 @@ test("the published timeline keeps every record in order with the view's window,
 
 test("no dependencies when the relation is read-restricted or not a self-relation", () => {
   const records = [row("A", "2026-11-02", "2026-11-05"), row("B", "2026-11-06", "2026-11-09", ["A"])];
-  const restricted = fields.map((f) =>
-    f.id === "deps" ? ({ ...f, access: { read: "editors" } } as unknown as Field) : f,
+  const restricted = fields.map((f): Field =>
+    f.id === "deps" ? { ...f, access: { read: "editors" } } : f,
   );
   assert.deepEqual(publicTimelineData("plan", records, restricted, view).links, []);
   assert.deepEqual(publicTimelineData("other", records, fields, view).links, []);

@@ -3,9 +3,12 @@
 // setup with the recovery key, the unlock dialog, the members of a space and
 // the key settings. The page gate in front of the encrypted editor and the
 // title field are in modules/screens/ui/encrypted-page.tsx.
-import { useEffect, useMemo, useState } from "react";
+import { AuthNotice } from "./auth-action";
+import { accountMessage } from "./account-message";
+import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
+import { useCallback, useMemo, useState } from "react";
 import { LockKey, LockKeyOpen, Printer, DownloadSimple, Warning } from "@phosphor-icons/react";
-import { Modal, download } from "@/modules/ui/ui/ui";
+import { Modal, download, reportError } from "@/modules/ui/ui/ui";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { SettingGroup, SettingRow } from "@/modules/settings-kit/ui/settings-ui";
 import { CONTROL, StatusBadge } from "@/modules/ui/ui/form-primitives";
@@ -62,7 +65,9 @@ export function E2eeSetupDialog({ open, onClose, onDone }: { open: boolean; onCl
     [error, setError] = useState(""),
     [prepared, setPrepared] = useState<Awaited<ReturnType<typeof prepareIdentity>> | null>(null),
     [kept, setKept] = useState(false);
-  useEffect(() => {
+  const [wasOpen, setWasOpen] = useState(open);
+  if (open !== wasOpen) {
+    setWasOpen(open);
     if (!open) {
       setPassphrase("");
       setRepeat("");
@@ -70,7 +75,7 @@ export function E2eeSetupDialog({ open, onClose, onDone }: { open: boolean; onCl
       setKept(false);
       setError("");
     }
-  }, [open]);
+  }
   const print = (key: string) => {
     const win = window.open("", "_blank", "noopener=no,width=640,height=480");
     if (!win) return;
@@ -96,7 +101,7 @@ export function E2eeSetupDialog({ open, onClose, onDone }: { open: boolean; onCl
             try {
               setPrepared(await prepareIdentity(passphrase));
             } catch (err) {
-              setError((err as Error).message);
+              setError(accountMessage(err));
             } finally {
               setBusy(false);
             }
@@ -163,7 +168,7 @@ export function E2eeSetupDialog({ open, onClose, onDone }: { open: boolean; onCl
                 onClose();
                 onDone?.();
               } catch (err) {
-                setError((err as Error).message);
+                setError(accountMessage(err));
               } finally {
                 setBusy(false);
               }
@@ -186,14 +191,16 @@ export function E2eeUnlockDialog({ open, onClose, onDone }: { open: boolean; onC
     [recovery, setRecovery] = useState(""),
     [busy, setBusy] = useState(false),
     [error, setError] = useState("");
-  useEffect(() => {
+  const [wasOpen, setWasOpen] = useState(open);
+  if (open !== wasOpen) {
+    setWasOpen(open);
     if (!open) {
       setPassphrase("");
       setRecovery("");
       setError("");
       setMode("passphrase");
     }
-  }, [open]);
+  }
   return (
     <Modal sheet open={open} onClose={onClose} title={t("Verschlüsselte Bereiche entsperren", "Unlock encrypted spaces")}>
       <form
@@ -208,13 +215,13 @@ export function E2eeUnlockDialog({ open, onClose, onDone }: { open: boolean; onC
             if (mode === "passphrase") await unlock(passphrase);
             else {
               if (passphrase.length < MIN_PASSPHRASE)
-                throw new Error(t(`Die Passphrase braucht mindestens ${MIN_PASSPHRASE} Zeichen.`, `The passphrase needs at least ${MIN_PASSPHRASE} characters.`));
+                throw new AuthNotice(t(`Die Passphrase braucht mindestens ${MIN_PASSPHRASE} Zeichen.`, `The passphrase needs at least ${MIN_PASSPHRASE} characters.`));
               await recover(recovery, passphrase);
             }
             onClose();
             onDone?.();
           } catch (err) {
-            setError((err as Error).message);
+            setError(accountMessage(err));
           } finally {
             setBusy(false);
           }
@@ -261,33 +268,36 @@ export type TitledPage = Page & { title_cipher?: string | null };
 export function useDecryptedTitles<P extends TitledPage>(pages: P[], spaces: (Space & { encrypt_titles?: number })[]): P[] {
   const state = useE2ee();
   const encrypted = useMemo(() => pages.filter((p) => p.title_cipher), [pages]);
-  useEffect(() => {
+  const readTitles = useCallback(async (signal: AbortSignal) => {
     if (!state.unlocked || !encrypted.length) return;
-    let alive = true;
-    void (async () => {
-      for (const sid of new Set(encrypted.map((p) => p.space_id)))
-        if (!openedSpace(sid) && spaces.some((s) => s.id === sid)) await openSpace(sid).catch(() => null);
-      if (alive) await decryptTitles(encrypted);
-    })();
-    return () => {
-      alive = false;
-    };
+    for (const sid of new Set(encrypted.map((p) => p.space_id))) {
+      if (signal.aborted) return;
+      if (!openedSpace(sid) && spaces.some((s) => s.id === sid)) {
+        try {
+          await openSpace(sid);
+        } catch {
+          continue;
+        }
+      }
+    }
+    if (!signal.aborted) await decryptTitles(encrypted);
   }, [state.unlocked, encrypted, spaces]);
+  useAbortableTask(readTitles, { onError: (cause) => reportError(accountMessage(cause)) });
   return useMemo(
     () =>
-      encrypted.length
+      state.unlocked && encrypted.length
         ? pages.map((p) => {
             const title = decryptedTitle(p.id, p.title_cipher);
             return title === undefined ? p : { ...p, title };
           })
         : pages,
     // The revision changes when titles were decrypted or the keys locked.
-    [pages, encrypted, state.revision],
+    [pages, encrypted, state],
   );
 }
 // ---- Members and keys of a space ----
 
-export function EncryptedSpaceMembers({ spaceId, userId, open, onClose, onChanged }: { spaceId: string; userId: string; open: boolean; onClose: () => void; onChanged?: () => void }) {
+export function EncryptedSpaceMembers({ spaceId, userId, open, onClose, onChanged }: { spaceId: string; userId: string; open: boolean; onClose: () => void; onChanged?: () => void | Promise<void> }) {
   const t = useT();
   const state = useE2ee();
   const [info, setInfo] = useState<SpaceInfo | null>(null),
@@ -295,22 +305,24 @@ export function EncryptedSpaceMembers({ spaceId, userId, open, onClose, onChange
     [busy, setBusy] = useState(false),
     [role, setRole] = useState<"editor" | "viewer">("editor"),
     [unlocking, setUnlocking] = useState(false);
-  useEffect(() => {
+  const loadMembers = useCallback(async () => {
     if (!open || !state.unlocked) return;
-    void loadIdentity(userId);
-    openSpace(spaceId, true)
-      .then((space) => setInfo(space?.info || null))
-      .catch((e) => setError((e as Error).message));
-  }, [open, state.unlocked, spaceId]);
-  const run = async (task: () => Promise<unknown>) => {
+    const [, space] = await Promise.all([loadIdentity(userId), openSpace(spaceId, true)]);
+    return space?.info || null;
+  }, [open, state.unlocked, spaceId, userId]);
+  useAbortableTask(loadMembers, {
+    onSuccess: (next) => { if (next !== undefined) setInfo(next); },
+    onError: (cause) => setError(accountMessage(cause)),
+  });
+  const run = async (task: () => Promise<void>) => {
     setBusy(true);
     setError("");
     try {
       await task();
       setInfo(openedSpace(spaceId)?.info || null);
-      onChanged?.();
+      await onChanged?.();
     } catch (e) {
-      setError((e as Error).message);
+      setError(accountMessage(e));
     } finally {
       setBusy(false);
     }
@@ -361,7 +373,10 @@ export function EncryptedSpaceMembers({ spaceId, userId, open, onClose, onChange
                 <>
                   <label>
                     {t("Rolle", "Role")}
-                    <Select className={CONTROL.sm} value={role} onChange={(e) => setRole(e.target.value as "editor" | "viewer")}>
+                    <Select className={CONTROL.sm} value={role} onChange={(e) => {
+                      const value = e.target.value;
+                      if (value === "editor" || value === "viewer") setRole(value);
+                    }}>
                       <option value="editor">{t("Bearbeiten", "Edit")}</option>
                       <option value="viewer">{t("Ansehen", "View||role")}</option>
                     </Select>
@@ -417,9 +432,8 @@ export function E2eeKeySettings({ userId, onError }: { userId: string; onError: 
     [recoveryKey, setRecoveryKey] = useState(""),
     [busy, setBusy] = useState(false),
     [message, setMessage] = useState("");
-  useEffect(() => {
-    void loadIdentity(userId).catch((e) => onError((e as Error).message));
-  }, [userId]);
+  const load = useCallback(() => loadIdentity(userId), [userId]);
+  useAbortableTask(load, { onError: (cause) => onError(accountMessage(cause)) });
   const close = () => {
     setDialog(null);
     setCurrent("");
@@ -431,7 +445,7 @@ export function E2eeKeySettings({ userId, onError }: { userId: string; onError: 
     try {
       await task();
     } catch (e) {
-      onError((e as Error).message);
+      onError(accountMessage(e));
     } finally {
       setBusy(false);
     }
@@ -463,7 +477,7 @@ export function E2eeKeySettings({ userId, onError }: { userId: string; onError: 
           <SettingRow label={t("Status", "Status")} description={state.unlocked ? t("In diesem Tab entsperrt.", "Unlocked in this tab.") : t("Zum Lesen verschlüsselter Bereiche entsperren.", "Unlock to read encrypted spaces.")}>
             {state.unlocked ? <StatusBadge tone="ok">{t("Entsperrt", "Unlocked")}</StatusBadge> : <StatusBadge tone="info">{t("Gesperrt", "Locked")}</StatusBadge>}
             {state.unlocked ? (
-              <button className="button" onClick={() => void lockSoon()}>
+              <button className="button" onClick={() => lockSoon().catch((cause) => onError(accountMessage(cause)))}>
                 <LockKey size={16} aria-hidden /> {t("Jetzt sperren", "Lock now")}
               </button>
             ) : (
@@ -508,7 +522,7 @@ export function E2eeKeySettings({ userId, onError }: { userId: string; onError: 
           onSubmit={(e) => {
             e.preventDefault();
             if (next.length < MIN_PASSPHRASE) return onError(t(`Die Passphrase braucht mindestens ${MIN_PASSPHRASE} Zeichen.`, `The passphrase needs at least ${MIN_PASSPHRASE} characters.`));
-            void act(async () => {
+            return act(async () => {
               await changePassphrase(current, next);
               setMessage(t("Die Passphrase wurde geändert.", "The passphrase was changed."));
               close();
@@ -546,7 +560,7 @@ export function E2eeKeySettings({ userId, onError }: { userId: string; onError: 
             className="e2ee-form flex flex-col gap-fixed-12"
             onSubmit={(e) => {
               e.preventDefault();
-              void act(async () => setRecoveryKey(await newRecoveryKey(current)));
+              return act(async () => setRecoveryKey(await newRecoveryKey(current)));
             }}
           >
             <label>
@@ -599,7 +613,7 @@ export function E2eeResetRow({ onError }: { onError: (message: string) => void }
                 await resetIdentity();
                 setOpen(false);
               } catch (e) {
-                onError((e as Error).message);
+                onError(accountMessage(e));
               } finally {
                 setBusy(false);
               }

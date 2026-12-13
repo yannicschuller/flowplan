@@ -5,60 +5,52 @@
 // from Flowplan's own origin (app/occt) only when the first STEP or IGES
 // file is opened. glTF/GLB and 3MF are read on the page (their loaders need
 // the DOM for textures and XML); see load.ts.
+import type { Occt } from "occt-import-js";
+import type { BufferGeometry, Mesh, Object3D } from "three";
+import { errorText } from "@/modules/platform/error-message";
 import { transferables, type MeshData, type ParseJob, type ParseResult } from "./mesh-data";
 import { answer } from "@/modules/viewers/model-load";
-
-type OcctMesh = {
-  name?: string;
-  color?: [number, number, number];
-  attributes: { position: { array: ArrayLike<number> }; normal?: { array: ArrayLike<number> } };
-  index?: { array: ArrayLike<number> };
-};
-type Occt = { ReadFile: (format: string, content: Uint8Array, params: unknown) => { success: boolean; meshes: OcctMesh[] } };
 
 let occt: Promise<Occt> | null = null;
 function cadReader(wasmUrl: string) {
   occt ??= import("occt-import-js")
     .then((module) => {
-      const create = ((module as { default?: unknown }).default ?? module) as (options: object) => Promise<Occt>;
+      const create = module.default ?? module;
       return create({ locateFile: (name: string) => (name.endsWith(".wasm") ? wasmUrl : name) });
     })
     .catch((error) => {
       occt = null;
-      throw Object.assign(new Error(String((error as Error)?.message || error)), { reader: true });
+      throw Object.assign(new Error(errorText(error)), { reader: true });
     });
   return occt;
+}
+
+function meshData(geometry: BufferGeometry, name: string): MeshData {
+  const position = geometry.getAttribute("position").array;
+  const normal = geometry.getAttribute("normal")?.array;
+  const color = geometry.getAttribute("color")?.array;
+  if (!(position instanceof Float32Array) || (normal && !(normal instanceof Float32Array)) || (color && !(color instanceof Float32Array))) {
+    throw new Error("Expected floating-point mesh attributes.");
+  }
+  return { name, position, normal, color };
+}
+
+function isMesh(child: Object3D): child is Mesh {
+  return "isMesh" in child && !!child.isMesh;
 }
 
 async function parse(job: ParseJob): Promise<MeshData[]> {
   if (job.format === "stl") {
     const { STLLoader } = await import("three/examples/jsm/loaders/STLLoader.js");
     const geometry = new STLLoader().parse(job.buffer);
-    const color = geometry.getAttribute("color");
-    return [
-      {
-        name: "",
-        position: geometry.getAttribute("position").array as Float32Array,
-        normal: geometry.getAttribute("normal")?.array as Float32Array | undefined,
-        color: color ? (color.array as Float32Array) : undefined,
-      },
-    ];
+    return [meshData(geometry, "")];
   }
   if (job.format === "obj") {
     const { OBJLoader } = await import("three/examples/jsm/loaders/OBJLoader.js");
     const group = new OBJLoader().parse(new TextDecoder().decode(job.buffer));
     const meshes: MeshData[] = [];
     group.traverse((child) => {
-      const mesh = child as import("three").Mesh;
-      if (!mesh.isMesh) return;
-      const geometry = mesh.geometry;
-      const color = geometry.getAttribute("color");
-      meshes.push({
-        name: mesh.name || "",
-        position: geometry.getAttribute("position").array as Float32Array,
-        normal: geometry.getAttribute("normal")?.array as Float32Array | undefined,
-        color: color ? (color.array as Float32Array) : undefined,
-      });
+      if (isMesh(child)) meshes.push(meshData(child.geometry, child.name || ""));
     });
     return meshes;
   }
@@ -89,6 +81,6 @@ self.addEventListener("message", (event: MessageEvent<ParseJob>) => {
       if (!filled.length) answer<ParseResult>({ ok: false, error: "empty", message: "No surfaces." });
       else answer<ParseResult>({ ok: true, meshes: filled }, transferables(filled));
     },
-    (error) => answer<ParseResult>({ ok: false, error: (error as { reader?: boolean })?.reader ? "reader" : "parse", message: String((error as Error)?.message || error) }),
+    (error) => answer<ParseResult>({ ok: false, error: error instanceof Error && "reader" in error && error.reader ? "reader" : "parse", message: errorText(error) }),
   );
 });

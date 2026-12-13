@@ -48,7 +48,10 @@ function apply(doc: Y.Doc, change: Edit) {
   const blocks = textBlocks(fragment);
   if (change.kind === "block") {
     const block = new Y.XmlElement(change.heading ? "heading" : "paragraph");
-    if (change.heading) block.setAttribute("level", 2 as unknown as string);
+    if (change.heading) {
+      const heading: Y.XmlElement<{ level: number }> = block;
+      heading.setAttribute("level", 2);
+    }
     fragment.insert(change.at % (fragment.length + 1), [block]);
     block.insert(0, [new Y.XmlText(change.text)]);
     return;
@@ -79,7 +82,7 @@ function edited(base: Uint8Array, sessions: { edits: Edit[]; seen: number }[]) {
     doc.clientID = 1000 + i;
     for (const update of (updates[i - 1] || []).slice(0, seen)) Y.applyUpdate(doc, update);
     const own: Uint8Array[] = [];
-    doc.on("update", (update: Uint8Array, origin: unknown) => {
+    doc.on("update", (update: Uint8Array, origin) => {
       if (origin !== "remote") own.push(update);
     });
     for (const change of edits) doc.transact(() => apply(doc, change));
@@ -89,7 +92,7 @@ function edited(base: Uint8Array, sessions: { edits: Edit[]; seen: number }[]) {
   return updates.flat();
 }
 // The server's copy: the stored state and every update, in this order.
-function merged(base: Uint8Array, updates: Uint8Array[], merge: (doc: Y.Doc, update: Uint8Array) => unknown = applyDocumentUpdate) {
+function merged(base: Uint8Array, updates: Uint8Array[], merge: (doc: Y.Doc, update: Uint8Array) => void = applyDocumentUpdate) {
   const doc = load(base);
   doc.clientID = 1;
   for (const update of updates) merge(doc, update);
@@ -104,7 +107,7 @@ function merged(base: Uint8Array, updates: Uint8Array[], merge: (doc: Y.Doc, upd
 // can depend on the order – see the test below. Here documents and edits
 // carry none.
 test("property: editors' updates merged in any order give the same document", () => {
-  check(
+  return check(
     fc.property(
       documentHtml({ marks: false }),
       fc.array(session, { minLength: 1, maxLength: 3 }),
@@ -142,7 +145,13 @@ test("upstream: formatted text merges the same in any order", { todo: "Yjs 13.6.
   text.insert(0, "ab");
   text.insert(2, "cd", { link: { href: "https://example.test/" } });
   const base = Y.encodeStateAsUpdate(doc);
-  const textOf = (d: Y.Doc) => (d.getXmlFragment("default").get(0) as Y.XmlElement).get(0) as Y.XmlText;
+  const textOf = (d: Y.Doc) => {
+    const block = d.getXmlFragment("default").get(0);
+    assert.ok(block instanceof Y.XmlElement);
+    const child = block.get(0);
+    assert.ok(child instanceof Y.XmlText);
+    return child;
+  };
   const updates: Uint8Array[] = [];
   const editor = (clientID: number, edit: (t: Y.XmlText) => void) => {
     const d = load(base);
@@ -171,7 +180,7 @@ test("upstream: formatted text merges the same in any order", { todo: "Yjs 13.6.
 // below the content, as Yjs orders the paragraph and the content by their
 // client ids, the same in both orders.
 test("property: text typed into a blank page survives content written from scratch, in any order", () => {
-  check(
+  return check(
     fc.property(
       fc.integer({ min: 2, max: 2 ** 31 }),
       fc.integer({ min: 2, max: 2 ** 31 }),
@@ -191,7 +200,8 @@ test("property: text typed into a blank page survives content written from scrat
         const typed: Uint8Array[] = [];
         editor.on("update", (update: Uint8Array) => typed.push(update));
         // Typed key by key, as an editor writes each keystroke.
-        const paragraph = editor.getXmlFragment("default").get(0) as Y.XmlElement;
+        const paragraph = editor.getXmlFragment("default").get(0);
+        assert.ok(paragraph instanceof Y.XmlElement);
         const t = new Y.XmlText();
         paragraph.insert(0, [t]);
         for (const char of text) t.insert(t.length, char);
@@ -227,7 +237,7 @@ test("property: text typed into a blank page survives content written from scrat
 });
 
 test("property: HTML to the stored document and back is stable", () => {
-  check(
+  return check(
     fc.property(documentHtml(), (html) => {
       const once = stateHtml(load(htmlState(html)));
       assert.equal(stateHtml(load(htmlState(once))), once);

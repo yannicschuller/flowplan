@@ -42,7 +42,7 @@ function verticalScroller(el: HTMLElement) {
     if (/(auto|scroll)/.test(style.overflowY) && p.scrollHeight > p.clientHeight)
       return p;
   }
-  return document.scrollingElement as HTMLElement | null;
+  return document.scrollingElement;
 }
 
 export function startBoardCardDrag(options: {
@@ -118,9 +118,12 @@ export function startBoardCardDrag(options: {
   preview.className = "board-drag-preview";
   preview.setAttribute("aria-hidden", "true");
   preview.style.width = `${sourceBox.right - sourceBox.left}px`;
-  const face = (wrap.querySelector(".record-card") || wrap).cloneNode(
-    true,
-  ) as HTMLElement;
+  const clone = (wrap.querySelector(".record-card") || wrap).cloneNode(true);
+  if (!(clone instanceof HTMLElement)) {
+    delete board.dataset.cardDragging;
+    return null;
+  }
+  const face = clone;
   face.removeAttribute("id");
   face.querySelectorAll("[id]").forEach((n) => n.removeAttribute("id"));
   options.decorate?.(face);

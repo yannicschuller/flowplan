@@ -17,13 +17,18 @@ process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-toggle-nest
 process.env.APP_URL = "https://flowplan.example.test";
 
 const win = new Window({ url: "https://flowplan.test/" });
-const g = globalThis as Record<string, unknown>;
-for (const key of ["window", "document", "navigator", "Node", "HTMLElement", "Element", "getComputedStyle", "MutationObserver", "DOMParser", "KeyboardEvent"]) {
-  if (!(key in g)) g[key] = key === "window" ? win : (win as unknown as Record<string, unknown>)[key];
+const installed: string[] = [];
+for (const key of ["window", "document", "navigator", "Node", "HTMLElement", "Element", "getComputedStyle", "MutationObserver", "DOMParser", "KeyboardEvent"] as const) {
+  if (key in globalThis) continue;
+  Object.assign(globalThis, { [key]: key === "window" ? win : win[key] });
+  installed.push(key);
 }
-if (!("requestAnimationFrame" in g)) g.requestAnimationFrame = (f: () => void) => setTimeout(f, 0);
 after(async () => {
-  await win.happyDOM.close();
+  try {
+    await win.happyDOM.close();
+  } finally {
+    for (const key of installed) Reflect.deleteProperty(globalThis, key);
+  }
 });
 
 const { documentExtensions, documentSchema } = await import("../modules/document-model/document-schema");
@@ -33,7 +38,7 @@ const { htmlToMarkdown } = await import("../modules/import-export/markdown");
 const { markdownToHtml } = await import("../modules/import-export/markdown-import");
 
 const schema = documentSchema();
-const p = (text: string, attrs: Record<string, unknown> | null = null) => schema.nodes.paragraph.create(attrs, text ? schema.text(text) : undefined);
+const p = (text: string, attrs: { indent: number } | null = null) => schema.nodes.paragraph.create(attrs, text ? schema.text(text) : undefined);
 const toggle = (title: string, ...content: PMNode[]) => schema.nodes.toggle.create({ title, blockId: null }, content.length ? content : [p("")]);
 const list = (name: "bulletList" | "orderedList", ...texts: string[]) =>
   schema.nodes[name].create(null, texts.map((t) => schema.nodes.listItem.create(null, p(t))));
@@ -254,12 +259,13 @@ async function editorWith(html: string) {
   const { Editor } = await import("@tiptap/core");
   const element = win.document.createElement("div");
   win.document.body.appendChild(element);
-  return new Editor({ element: element as unknown as HTMLElement, extensions: documentExtensions, content: html });
+  assert.ok(element instanceof HTMLElement);
+  return new Editor({ element, extensions: documentExtensions, content: html });
 }
 // A key as the browser sends it (keyboardShortcut() would keep only the
 // steps of the change, not where the caret went).
 const key = (editor: { view: import("@tiptap/pm/view").EditorView }, shift = false) =>
-  editor.view.someProp("handleKeyDown", (f) => f(editor.view, new win.KeyboardEvent("keydown", { key: "Tab", shiftKey: shift }) as unknown as KeyboardEvent));
+  editor.view.someProp("handleKeyDown", (f) => f(editor.view, new window.KeyboardEvent("keydown", { key: "Tab", shiftKey: shift })));
 
 test("in the editor: Tab after a toggle nests, elsewhere it indents; list items inside a toggle still sink", async () => {
   const editor = await editorWith("<details><summary>A</summary><div><p>in</p></div></details><p>next</p><p>other</p>");
@@ -299,6 +305,7 @@ test("nested toggles through Markdown and HTML", () => {
   assert.equal((md.match(/<details>/g) || []).length, 2);
   const back = markdownToHtml(md);
   const dom = new win.DOMParser().parseFromString(`<body>${back}</body>`, "text/html");
-  const doc = PMParser.fromSchema(schema).parse(dom.body as unknown as globalThis.Node);
+  assert.ok(dom.body instanceof Node);
+  const doc = PMParser.fromSchema(schema).parse(dom.body);
   assert.equal(outline(doc), "T(Outer)[a, T(Inner)[b]]");
 });

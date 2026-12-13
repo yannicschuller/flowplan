@@ -21,9 +21,9 @@ const { cardDate, cardFieldsOf, DEFAULT_CARD_FIELDS, hasOwnSpaceIcon, wikiLists 
 async function user(name: string): Promise<Identity> {
   const uid = id();
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${name}-${uid}@example.test`);
-  return { id: uid, name, email: `${name}-${uid}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" } as Identity;
+  return { id: uid, name, email: `${name}-${uid}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" };
 }
-const act = async (who: Identity, input: Record<string, unknown>): Promise<any> => await command(who, input);
+const act = async <Input extends { action: string }>(who: Identity, input: Input): Promise<any> => await command(who, input);
 const space = async (sid: string) => (await one<Space>("SELECT * FROM spaces WHERE id=?", sid))!;
 async function rejects(promise: Promise<unknown>, status: number) {
   await assert.rejects(promise, (e: { status?: number }) => e.status === status);

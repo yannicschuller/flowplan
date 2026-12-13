@@ -10,7 +10,9 @@
 // and the import then uses the kept upload with the mapping chosen here.
 // Optionally the person's own learning state comes along (Anki's review log
 // replayed through FSRS, for them only; suspended cards stay suspended).
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { useId, useRef, useState } from "react";
+import { z } from "zod";
+import { isOneOf } from "@/modules/shared/is-one-of";
 import { FileArrowUp, Warning } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { Modal, needsConnection, offlineNotice } from "@/modules/ui/ui/ui";
@@ -19,12 +21,29 @@ import { Select } from "@/modules/ui/ui/select";
 import { sendImport, waitForJob, warningText } from "@/modules/files/ui/import-client";
 import { browserZone } from "@/modules/shared/date-values";
 import { parseClozeText } from "@/modules/study/study-cloze";
-import { ANKI_MAX_DATABASES, ANKI_ROLES, type AnkiCardType, type AnkiPreview, type AnkiRole, type NotetypeMapping } from "@/modules/study/anki-mapping";
+import { ANKI_MAX_DATABASES, ANKI_ROLES, type AnkiPreview, type AnkiRole, type NotetypeMapping } from "@/modules/study/anki-mapping";
 import type { Space } from "@/modules/shared/types";
 import { IMPORT_BODY, IMPORT_COLUMN, IMPORT_ERRORS, IMPORT_ERRORS_LINE, IMPORT_ERRORS_LIST, IMPORT_FILE, IMPORT_MAPPING, IMPORT_MAPPING_LABEL, IMPORT_SAMPLE } from "./import-parts";
 
-type Preview = { warnings: string[]; files: number; bytes: number; upload?: string; anki: AnkiPreview };
-type Outcome = { rootIds: string[]; rows: number; reviews?: number; report?: { pageId: string; total: number }; decks?: number };
+const cardTypes = ["basic", "typed", "cloze", "occlusion"] as const;
+const ankiPreview = z.object({
+  format: z.enum(["anki2", "anki21", "anki21b"]),
+  notes: z.number(), cards: z.number(), reviews: z.number(), suspended: z.number(), suspendedNew: z.number(), databases: z.number(),
+  media: z.object({ files: z.number(), bytes: z.number(), missing: z.number(), skipped: z.number() }),
+  decks: z.array(z.object({ name: z.string(), notes: z.number(), subdecks: z.array(z.string()), rich: z.boolean(), reverse: z.boolean() })),
+  notetypes: z.array(z.object({
+    id: z.string(), name: z.string(), notes: z.number(),
+    kind: z.enum(["basic", "reversed", "optional", "typed", "cloze", "occlusion", "custom"]),
+    fields: z.array(z.object({ name: z.string(), sample: z.string() })),
+    mapping: z.object({ type: z.enum(cardTypes), reverse: z.boolean(), roles: z.array(z.enum(ANKI_ROLES)) }),
+    samples: z.array(z.object({ front: z.string(), back: z.string() })),
+  })),
+}) satisfies z.ZodType<AnkiPreview>;
+const importJob = z.object({ job: z.string() });
+const previewResult = z.object({ warnings: z.array(z.string()), upload: z.string().optional(), anki: ankiPreview });
+const importResult = z.object({ rootIds: z.array(z.string()), rows: z.number(), reviews: z.number().optional(), report: z.object({ pageId: z.string(), total: z.number() }).optional() });
+type Preview = z.infer<typeof previewResult>;
+type Outcome = z.infer<typeof importResult> & { decks: number };
 
 // Sizes as the media library shows them: KB below a megabyte (a no-break
 // space before the unit, so "KB" never stands alone on a phone).
@@ -95,22 +114,13 @@ export function StudyAnkiImport({
     [done, setDone] = useState<Outcome | null>(null);
   const upload = useRef<string | undefined>(undefined);
   const discard = () => {
-    if (upload.current) void sendImport(new URLSearchParams({ upload: upload.current, discard: "1" }), null, () => {}).catch(() => {});
+    if (upload.current) {
+      sendImport(new URLSearchParams({ upload: upload.current, discard: "1" }), null, () => {}).catch((error) => {
+        console.warn("study: could not discard Anki upload", error);
+      });
+    }
     upload.current = undefined;
   };
-  useEffect(() => {
-    if (!open) return;
-    setFile(null);
-    setPreview(null);
-    setMapping({});
-    setState(false);
-    setSubdecks("property");
-    setError("");
-    setDone(null);
-    setSpace(spaceId || spaces[0]?.id || "");
-    if (initialFile) void check(initialFile);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open]);
   const close = () => {
     if (!done) discard();
     onClose();
@@ -121,7 +131,8 @@ export function StudyAnkiImport({
     query.set("background", "1");
     setProgress(body ? { phase: "upload", share: 0 } : { phase: "work", share: null });
     try {
-      const { job } = (await sendImport(query, body, (share) => setProgress(share >= 1 ? { phase: "work", share: null } : { phase: "upload", share }))) as { job: string };
+      const response = await sendImport(query, body, (share) => setProgress(share >= 1 ? { phase: "work", share: null } : { phase: "upload", share }));
+      const { job } = importJob.parse(response);
       setProgress({ phase: "work", share: null });
       return await waitForJob(job, (share) => setProgress({ phase: "work", share }));
     } finally {
@@ -134,13 +145,20 @@ export function StudyAnkiImport({
     setPreview(null);
     setError("");
     try {
-      const result = (await run(new URLSearchParams({ workspaceId, spaceId: space, source: "anki", name: chosen.name, dryRun: "1" }), chosen)) as Preview;
+      const result = previewResult.parse(await run(new URLSearchParams({ workspaceId, spaceId: space, source: "anki", name: chosen.name, dryRun: "1" }), chosen));
       upload.current = result.upload;
       setPreview(result);
       setMapping(Object.fromEntries(result.anki.notetypes.map((n) => [n.id, n.mapping])));
     } catch (e) {
-      setError((e as Error).message === "network" ? t("Keine Verbindung zum Server.", "No connection to the server.") : (e as Error).message);
+      const message = e instanceof Error ? e.message : String(e);
+      setError(message === "network" ? t("Keine Verbindung zum Server.", "No connection to the server.") : message);
     }
+  };
+  const checked = useRef<File | null>(null);
+  const checkInitial = (input: HTMLInputElement | null) => {
+    if (!input || !open || !initialFile || checked.current === initialFile) return;
+    checked.current = initialFile;
+    check(initialFile).catch((error) => setError(error instanceof Error ? error.message : String(error)));
   };
   const start = async () => {
     if (!preview || !file) return;
@@ -148,22 +166,23 @@ export function StudyAnkiImport({
     try {
       const query = new URLSearchParams({ workspaceId, spaceId: space, source: "anki", name: file.name, anki: JSON.stringify({ notetypes: mapping, state, subdecks: separate ? "databases" : "property" }), zone: browserZone() });
       if (upload.current) query.set("upload", upload.current);
-      const result = (await run(query, upload.current ? null : file)) as Outcome;
+      const result = importResult.parse(await run(query, upload.current ? null : file));
       upload.current = undefined;
-      setDone({ ...result, decks: separate ? anki!.databases : anki!.decks.length });
+      setDone({ ...result, decks: separate ? preview.anki.databases : preview.anki.decks.length });
     } catch (e) {
-      setError((e as Error).message === "network" ? t("Keine Verbindung zum Server.", "No connection to the server.") : (e as Error).message);
+      const message = e instanceof Error ? e.message : String(e);
+      setError(message === "network" ? t("Keine Verbindung zum Server.", "No connection to the server.") : message);
     }
   };
   const busy = !!progress;
-  const roleNames: Record<AnkiRole, string> = {
+  const roleNames = {
     front: t("Vorderseite", "Front"),
     back: t("Rückseite", "Back"),
     hint: t("Hinweis", "Hint"),
     extra: t("Zusatz (nach dem Aufdecken)", "Extra (after revealing)"),
     skip: t("— nicht übernehmen —", "— skip —"),
-  };
-  const kindNames: Record<string, string> = {
+  } satisfies Record<AnkiRole, string>;
+  const kindNames = {
     basic: t("Vorder-/Rückseite", "Front/back"),
     reversed: t("mit Rückwärtskarte", "with reverse card"),
     optional: t("Rückwärtskarte optional", "optional reverse card"),
@@ -171,11 +190,11 @@ export function StudyAnkiImport({
     cloze: t("Lückentext", "Cloze"),
     occlusion: t("Bildverdeckung", "Image occlusion"),
     custom: t("eigener Notiztyp", "own note type"),
-  };
+  } satisfies Record<string, string>;
   // Counts with their singular ("1 Notiz", not "1 Notizen").
   const notes = (n: number) => (n === 1 ? t("1 Notiz", "1 note") : t(`${n} Notizen`, `${n} notes`));
   const anki = preview?.anki;
-  const cards = useMemo(() => anki?.decks.reduce((n, d) => n + d.notes, 0) || 0, [anki]);
+  const cards = anki?.decks.reduce((n, d) => n + d.notes, 0) || 0;
   const hasSubdecks = !!anki?.decks.some((d) => d.subdecks.length);
   const tooMany = !!anki && anki.databases > ANKI_MAX_DATABASES;
   const separate = hasSubdecks && !tooMany && subdecks === "databases";
@@ -188,9 +207,9 @@ export function StudyAnkiImport({
             <p className="mx-0 mt-0 mb-2">
               {done.rows === 1
                 ? t("1 Notiz importiert.", "1 note imported.")
-                : (done.decks ?? done.rootIds.length) === 1
+                : done.decks === 1
                   ? t(`${done.rows} Notizen in einen Stapel importiert.`, `${done.rows} notes imported into one deck.`)
-                  : t(`${done.rows} Notizen in ${done.decks ?? done.rootIds.length} Stapeln importiert.`, `${done.rows} notes imported into ${done.decks ?? done.rootIds.length} decks.`)}
+                  : t(`${done.rows} Notizen in ${done.decks} Stapeln importiert.`, `${done.rows} notes imported into ${done.decks} decks.`)}
               {done.reviews !== undefined && ` ${t(`${done.reviews} Wiederholungen als dein Lernstand übernommen.`, `${done.reviews} reviews taken over as your learning state.`)}`}
             </p>
             {done.report && onOpenPage && (
@@ -226,6 +245,7 @@ export function StudyAnkiImport({
                 <label className={`button compact ${IMPORT_FILE}${busy ? " disabled" : ""}${file ? "" : " primary"}`}>
                   <FileArrowUp aria-hidden /> {file ? t("Andere Datei wählen …", "Choose another file …") : t("Anki-Datei wählen …", "Choose an Anki file …")}
                   <input
+                    ref={checkInitial}
                     type="file"
                     accept=".apkg,.colpkg"
                     className="sr-only"
@@ -234,7 +254,7 @@ export function StudyAnkiImport({
                     onChange={(e) => {
                       const chosen = e.target.files?.[0];
                       e.target.value = "";
-                      if (chosen) void check(chosen);
+                      if (chosen) return check(chosen);
                     }}
                   />
                 </label>
@@ -331,7 +351,7 @@ export function StudyAnkiImport({
                   }
                 >
                   <SettingsRow label={t("Kartentyp", "Card type")}>
-                    <Select value={m.type} onChange={(e) => set({ type: e.target.value as AnkiCardType })} aria-label={t(`Kartentyp für ${nt.name}`, `Card type for ${nt.name}`)}>
+                    <Select value={m.type} onChange={(e) => { if (isOneOf(cardTypes, e.target.value)) set({ type: e.target.value }); }} aria-label={t(`Kartentyp für ${nt.name}`, `Card type for ${nt.name}`)}>
                       <option value="basic">{t("Vorder-/Rückseite", "Front/back")}</option>
                       <option value="typed">{t("Antwort eintippen", "Type the answer")}</option>
                       <option value="cloze">{t("Lückentext", "Cloze")}</option>
@@ -354,7 +374,10 @@ export function StudyAnkiImport({
                           <Select
                             value={m.roles[i] || "skip"}
                             aria-label={t(`Ziel für ${f.name}`, `Target for ${f.name}`)}
-                            onChange={(e) => set({ roles: nt.fields.map((_, j) => (j === i ? (e.target.value as AnkiRole) : m.roles[j] || "skip")) })}
+                            onChange={(e) => {
+                              const role = e.target.value;
+                              if (isOneOf(ANKI_ROLES, role)) set({ roles: nt.fields.map((_, j) => (j === i ? role : m.roles[j] || "skip")) });
+                            }}
                           >
                             {ANKI_ROLES.map((role) => (
                               <option key={role} value={role}>
@@ -462,7 +485,7 @@ export function StudyAnkiImport({
             {/* Only once there is something to import: before, the file
                 button is the main action; an empty package is explained. */}
             {anki && cards > 0 && (
-              <button type="button" className="button primary" disabled={busy} onClick={() => void start()}>
+              <button type="button" className="button primary" disabled={busy} onClick={start}>
                 {busy && preview
                   ? t("Importiere …", "Importing …")
                   : deckCount === 1

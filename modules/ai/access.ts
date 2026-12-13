@@ -33,7 +33,7 @@ import { canManageSpace } from "@/modules/workspaces/space-manage";
 import type { Identity, Page, Space } from "@/modules/shared/types";
 import { assertSettingsCaller } from "./settings";
 import { mapAsync } from "@/modules/shared/each-async";
-import { allAiBlocks } from "./access-read";
+import { aiRuleMode, allAiBlocks } from "./access-read";
 
 export {
   AI_BLOCKED_MESSAGE,
@@ -53,15 +53,16 @@ const ar = aiAccessRulesTable;
 // ---- The person's rules ----
 
 const MAX_RULES = 500;
-const ruleInput = z.object({ targetId: z.string().min(1).max(100), mode: z.enum(["include", "exclude"]).nullable() });
-export async function setAiRule(user: Identity, raw: unknown) {
+const ruleKind = z.enum(["workspace", "space", "page"]);
+const ruleInput = z.object({ targetId: z.string().min(1).max(100), mode: aiRuleMode.nullable() });
+export async function setAiRule(user: Identity, raw: Parameters<typeof ruleInput.parse>[0]) {
   assertSettingsCaller(user);
   const b = ruleInput.parse(raw);
   if (b.mode === null) {
     await orm.delete(ar).where(and(eq(ar.user_id, user.id), eq(ar.target_id, b.targetId)));
     return { rules: await aiRules(user) };
   }
-  let kind: "workspace" | "space" | "page", workspaceId: string;
+  let kind: z.infer<typeof ruleKind>, workspaceId: string;
   // Raw: the whole space row, read as a Space for spaceRole().
   const space = await one<Space>("SELECT * FROM spaces WHERE id=?", b.targetId);
   if ((await orm.select({ one: sql`1` }).from(workspacesTable).where(eq(workspacesTable.id, b.targetId)).limit(1)).length) {
@@ -93,7 +94,7 @@ export async function setAiRule(user: Identity, raw: unknown) {
 
 // The person's rules with names, for the settings – a name only where the
 // person can still open the target (left a private space: no name).
-async function ruleTitle(user: Identity, kind: "workspace" | "space" | "page", targetId: string) {
+async function ruleTitle(user: Identity, kind: z.infer<typeof ruleKind>, targetId: string) {
   if (kind === "workspace") {
     if (!(await memberRole(user, targetId))) return "";
     return (await orm.select({ name: workspacesTable.name }).from(workspacesTable).where(eq(workspacesTable.id, targetId)).limit(1))[0]?.name || "";
@@ -108,18 +109,21 @@ async function ruleTitle(user: Identity, kind: "workspace" | "space" | "page", t
   return page && await pageRole(user, page) ? page.title : "";
 }
 export async function aiRules(user: Identity, workspaceId?: string) {
-  const rows = (await orm
+  const rows = await orm
     .select({ target_id: ar.target_id, kind: ar.kind, workspace_id: ar.workspace_id, mode: ar.mode })
     .from(ar)
     .where(and(eq(ar.user_id, user.id), workspaceId ? eq(ar.workspace_id, workspaceId) : undefined))
-    .orderBy(asc(ar.kind), asc(ar.target_id))) as { target_id: string; kind: "workspace" | "space" | "page"; workspace_id: string; mode: "include" | "exclude" }[];
-  return await mapAsync(rows, async (r) => ({
-    targetId: r.target_id,
-    kind: r.kind,
-    workspaceId: r.workspace_id,
-    mode: r.mode,
-    title: await ruleTitle(user, r.kind, r.target_id),
-  }));
+    .orderBy(asc(ar.kind), asc(ar.target_id));
+  return await mapAsync(rows, async (r) => {
+    const kind = ruleKind.parse(r.kind);
+    return {
+      targetId: r.target_id,
+      kind,
+      workspaceId: r.workspace_id,
+      mode: aiRuleMode.parse(r.mode),
+      title: await ruleTitle(user, kind, r.target_id),
+    };
+  });
 }
 
 // ---- "Für KI gesperrt" (managers of a page or space, for everyone) ----
@@ -130,12 +134,12 @@ async function managedTarget(user: Identity, targetId: string, kind: "page" | "s
     // Raw: the whole space row, read as a Space for canManageSpace().
     const space = await one<Space>("SELECT * FROM spaces WHERE id=?", targetId);
     if (!space || !(await memberRole(user, space.workspace_id))) throw new HttpError(404, "Bereich nicht gefunden.");
-    return { workspaceId: space.workspace_id, spaceId: space.id, canManage: !user.apiScope && await canManageSpace(user, space), page: null as Page | null };
+    return { workspaceId: space.workspace_id, spaceId: space.id, canManage: !user.apiScope && await canManageSpace(user, space), page: null };
   }
   const page = await requirePage(user, targetId);
   return { workspaceId: page.workspace_id, spaceId: page.space_id, canManage: await canSharePage(user, page), page };
 }
-export async function setAiBlock(user: Identity, raw: unknown) {
+export async function setAiBlock(user: Identity, raw: Parameters<typeof blockInput.parse>[0]) {
   assertSettingsCaller(user);
   const b = blockInput.parse(raw);
   const target = await managedTarget(user, b.targetId, b.kind);

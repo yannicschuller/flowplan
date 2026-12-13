@@ -10,6 +10,7 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Field, Identity, Row, View } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-formatted-"));
 const { all, one, run, id } = await import("../modules/platform/db");
 const { versionHtml } = await import("../modules/document-model/version-payload");
@@ -27,15 +28,15 @@ const { escapeFormattedCells, FORMATTED_TEXT_MIGRATION } = await import("../modu
 const { parseImport } = await import("../modules/import-export/importers");
 const { affineFileV2, note, page, para, text } = await import("./helpers/affine-fixture");
 
-async function account(name: string) {
+async function account(name: string): Promise<Identity> {
   const uid = id();
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${name}@example.test`);
-  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" } as Identity;
+  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" };
 }
 const owner = await account("Olga");
 const wid = await createWorkspace(owner.id, "Formatiert");
 const space = (await bootstrap(owner, wid)).spaces[0].id;
-const act = async (input: Record<string, unknown>) => (await command(owner, input)) as Record<string, unknown>;
+const act = async <Input extends { action: string }>(input: Input) => command(owner, input);
 
 const FIELDS: Field[] = [
   { id: "title", name: "Name", type: "text" },
@@ -45,8 +46,8 @@ const FIELDS: Field[] = [
   { id: "f", name: "Formel", type: "formula", formula: 'prop("Notiz") + "!"' },
 ];
 async function newDatabase(title: string, fields: Field[] = FIELDS) {
-  const pageId = ((await act({ action: "page.create", workspaceId: wid, spaceId: space, title, kind: "database", databaseKind: "empty" })) as { id: string }).id;
-  const views: View[] = [{ id: "v", name: "Tabelle", type: "table", filters: [], sorts: [] } as unknown as View];
+  const pageId = createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: space, title, kind: "database", databaseKind: "empty" })).id;
+  const views: View[] = [{ id: "v", name: "Tabelle", type: "table", filters: [], sorts: [] }];
   await run("UPDATE databases SET fields=?,views=? WHERE page_id=?", JSON.stringify(fields), JSON.stringify(views), pageId);
   return pageId;
 }
@@ -55,7 +56,7 @@ const cellsOf = async (pageId: string) => (await all<{ cells: string }>("SELECT 
 test("schema 90: existing text values are escaped once, titles and other types stay", async () => {
   const pageId = await newDatabase("Alt");
   // Values as they were stored before #126 (plain strings).
-  const insert = async (cells: Record<string, unknown>, position: number) => {
+  const insert = async (cells: { title: string; notes: string; kind?: string; n?: number }, position: number) => {
     const rid = id();
     await run("INSERT INTO rows(id,page_id,cells,position) VALUES(?,?,?,?)", rid, pageId, JSON.stringify(cells), position);
     return rid;
@@ -106,13 +107,13 @@ test("search, filters, sorting, groups, copying and formulas read plain text", a
   await act({ action: "row.create", pageId, cells: { title: "Zwei", notes: "[Anleitung](https://docs.test/a) zum ~~Lesen~~", n: 2 } });
   await act({ action: "row.create", pageId, cells: { title: "Drei", notes: "\\*sternchen\\*", n: 3 } });
   const all = await rows(pageId);
-  const view = (patch: Partial<View>) => ({ id: "v", name: "T", type: "table", filters: [], sorts: [], ...patch }) as unknown as View;
+  const view = (patch: Partial<View>): View => ({ id: "v", name: "T", type: "table", filters: [], sorts: [], ...patch });
   const names = (list: Row[]) => list.map((r) => r.cells.title);
   // "Wichtig: bitte" spans the formatting.
   assert.deepEqual(names(queryRows(all, FIELDS, view({}), "wichtig: bitte heute")), ["Eins"]);
-  assert.deepEqual(names(queryRows(all, FIELDS, view({ filters: [{ field: "notes", op: "contains", value: "Anleitung zum" }] } as Partial<View>))), ["Zwei"]);
-  assert.deepEqual(names(queryRows(all, FIELDS, view({ filters: [{ field: "notes", op: "starts_with", value: "*stern" }] } as Partial<View>))), ["Drei"]);
-  assert.deepEqual(names(queryRows(all, FIELDS, view({ filters: [{ field: "notes", op: "eq", value: "*sternchen*" }] } as Partial<View>))), ["Drei"]);
+  assert.deepEqual(names(queryRows(all, FIELDS, view({ filters: [{ field: "notes", op: "contains", value: "Anleitung zum" }] }))), ["Zwei"]);
+  assert.deepEqual(names(queryRows(all, FIELDS, view({ filters: [{ field: "notes", op: "starts_with", value: "*stern" }] }))), ["Drei"]);
+  assert.deepEqual(names(queryRows(all, FIELDS, view({ filters: [{ field: "notes", op: "eq", value: "*sternchen*" }] }))), ["Drei"]);
   // Sorted by what people read: "*sternchen*" < "Anleitung" < "Wichtig".
   assert.deepEqual(names(queryRows(all, FIELDS, view({ sorts: [{ field: "notes", direction: "asc" }] }))), ["Drei", "Zwei", "Eins"]);
   const groups = databaseGroups(all, FIELDS[1], {});
@@ -123,12 +124,12 @@ test("search, filters, sorting, groups, copying and formulas read plain text", a
   assert.equal(computedCells(all[1], FIELDS).f, "Anleitung zum Lesen!");
   // The workspace search finds the words, not the Markdown.
   const hits = await searchWorkspace(owner, wid, "Anleitung zum Lesen");
-  assert.ok(hits.some((h) => (h as { rowId?: string }).rowId === all[1].id || JSON.stringify(h).includes(all[1].id)));
+  assert.ok(hits.some((h) => h.rowId === all[1].id || JSON.stringify(h).includes(all[1].id)));
 });
 
 test("the API writes and reads inline Markdown as given", async () => {
   const pageId = await newDatabase("API");
-  const created = (await act({ action: "row.create", pageId, cells: { title: "**Titel**", notes: "Zeile 1\n**fett** [x](https://x.test)" } })) as { id: string };
+  const created = createdResult(await act({ action: "row.create", pageId, cells: { title: "**Titel**", notes: "Zeile 1\n**fett** [x](https://x.test)" } }));
   const row = (await rows(pageId)).find((r) => r.id === created.id)!;
   assert.equal(row.cells.notes, "Zeile 1\n**fett** [x](https://x.test)");
   assert.equal(row.cells.title, "**Titel**");
@@ -208,7 +209,7 @@ test("AFFiNE rich text cells keep bold, italic, strike, code and links", async (
     children: [{ id: "fRow", flavour: "affine:paragraph", props: { type: "text", text: text("Zeile") } }],
   };
   const ws = { id: "fmtWs", name: "Formatiert", docs: [{ id: "fmtDoc", title: "Seite", doc: page("fmtDoc", "Seite", [note([para("Tabelle:"), database])]) }] };
-  const tree = await parseImport("Formatiert.affine", affineFileV2(ws as never));
+  const tree = await parseImport("Formatiert.affine", affineFileV2(ws));
   const db = tree.pages.find((p) => p.kind === "database")!.database!;
   const notes = db.fields.find((f) => f.name === "Notiz")!;
   assert.equal(db.rows[0].cells[notes.id], "Lies **das** und [_hier_](https://affine.test/x) \\*nicht\\* ~~alt~~ `npm i` böse");

@@ -8,6 +8,7 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Identity } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-archive-large-"));
 const { one, all, run, id, sql } = await import("../modules/platform/db");
 const { createWorkspace } = await import("../modules/workspaces/seed");
@@ -25,7 +26,7 @@ const owner = await user("Owner"),
   wid = await createWorkspace(owner.id, "Large"),
   space = (await one<{ id: string }>("SELECT id FROM spaces WHERE workspace_id=?", wid))!.id;
 // The default database has title, status, priority, date, assignee and tags.
-const table = ((await command(owner, { action: "page.create", workspaceId: wid, spaceId: space, title: "Tasks", kind: "database" })) as { id: string }).id;
+const table = createdResult(await command(owner, { action: "page.create", workspaceId: wid, spaceId: space, title: "Tasks", kind: "database" })).id;
 {
   const db = await database(table);
   await command(owner, {

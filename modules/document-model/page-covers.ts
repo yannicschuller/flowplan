@@ -1,3 +1,4 @@
+import { isOneOf } from "@/modules/shared/is-one-of";
 import { and, desc, eq, inArray, isNull, or, sql } from "drizzle-orm";
 import { orm } from "@/modules/platform/orm";
 import { filesTable } from "@/modules/platform/db-schema/files";
@@ -17,7 +18,8 @@ import {
 // lies behind a lock this page does not (a protected page, a PIN journal –
 // linked before it was marked): not listed, their names included (#950).
 // They are not served here either (modules/files/file-links.ts readableThroughLink).
-async function withoutShielded<T extends { id: string; page_id: string }>(pageId: string, files: T[]) {
+async function withoutShielded<T extends { id: string; page_id: string | null }>(pageId: string, rows: T[]) {
+  const files = rows.filter((file): file is T & { page_id: string } => !!file.page_id);
   const others = new Set(files.filter((f) => f.page_id !== pageId).map((f) => f.page_id));
   if (!others.size) return files;
   // Loaded when needed: modules/page-locks/page-locks.ts reaches auth and with it much of modules/.
@@ -32,32 +34,30 @@ const f = filesTable,
 // The page's own files and those used here from the media library. The
 // subquery names file_links in full: it refers to no column of files.
 const pageFilesOf = (pageId: string) => or(eq(f.page_id, pageId), inArray(f.id, orm.select({ file_id: l.file_id }).from(l).where(eq(l.page_id, pageId))));
-// The columns as the raw read typed them (files.name and .mime are never NULL for uploads).
-type PageFileRow<T> = { id: string; page_id: string; name: string; mime: string } & T;
 export async function pageImages(pageId: string): Promise<PageImage[]> {
   return (
     await withoutShielded(
       pageId,
       // With the files used here from the media library (#947, modules/files/file-links.ts).
-      (await orm
+      await orm
         .select({ id: f.id, page_id: f.page_id, name: f.name, mime: f.mime, provider: c.provider, author: c.author, author_url: c.author_url, source_url: c.source_url })
         .from(f)
         .leftJoin(c, eq(c.file_id, f.id))
         .where(and(pageFilesOf(pageId), isNull(f.deleted_at)))
-        .orderBy(desc(f.created_at), desc(f.seq))) as PageFileRow<{ provider: string | null; author: string | null; author_url: string | null; source_url: string | null }>[],
+        .orderBy(desc(f.created_at), desc(f.seq)),
     )
   )
     .filter((file) =>
-      imageMimes.includes(file.mime as (typeof imageMimes)[number]),
+      isOneOf(imageMimes, file.mime),
     )
     .map((file) => {
       // A picture from the image library (#831) carries its attribution.
       const credit = creditOf(file);
       return {
         id: file.id,
-        name: file.name,
+        name: file.name ?? "",
         url: `/api/files/${file.id}`,
-        ...(credit ? { credit } : {}),
+        ...(!!credit && { credit }),
       };
     });
 }
@@ -67,16 +67,16 @@ export async function pageFiles(pageId: string, hidden: Set<string> = new Set())
   return (
     await withoutShielded(
       pageId,
-      (await orm
+      await orm
         .select({ id: f.id, page_id: f.page_id, name: f.name, mime: f.mime, size: f.size })
         .from(f)
         .where(and(pageFilesOf(pageId), isNull(f.deleted_at)))
         .orderBy(desc(f.created_at), desc(f.seq))
-        .limit(5000)) as PageFileRow<{ size: number }>[],
+        .limit(5000),
     )
   )
     .filter((file) => !hidden.has(file.id))
-    .map(({ page_id: _owner, ...file }) => ({ ...file, url: `/api/files/${file.id}` }));
+    .map(({ id, name, mime, size }) => ({ id, name: name ?? "", mime: mime ?? "", size: size ?? 0, url: `/api/files/${id}` }));
 }
 export async function validateCover(
   pageId: string,
@@ -85,17 +85,17 @@ export async function validateCover(
 ) {
   const fid = imageFileId(value);
   if (!fid) return;
-  const [file] = (await orm
+  const [file] = await orm
     .select({ page_id: f.page_id, mime: f.mime })
     .from(f)
     .where(and(eq(f.id, fid), isNull(f.deleted_at)))
-    .limit(1)) as { page_id: string; mime: string }[];
+    .limit(1);
   // An image of the page, or one of another page used here from the media
   // library (#947, modules/files/file-links.ts).
   if (
-    !file ||
+    !file?.page_id ||
     (file.page_id !== pageId && !(await orm.select({ one: sql`1` }).from(l).where(and(eq(l.file_id, fid), eq(l.page_id, pageId))).limit(1)).length) ||
-    !imageMimes.includes(file.mime as (typeof imageMimes)[number])
+    !isOneOf(imageMimes, file.mime)
   )
     throw new HttpError(400, message);
 }
@@ -105,7 +105,7 @@ export const validateIcon = async (pageId: string, value: string) =>
     value,
     "Bitte ein Bild dieser Seite als Seitensymbol verwenden.",
   );
-export async function applyAppearance(pageId: string, input: unknown) {
+export async function applyAppearance(pageId: string, input: PageAppearance) {
   const value = appearanceSchema.parse(input);
   await validateCover(pageId, value.cover);
   await orm.update(pagesTable).set({ cover: value.cover, cover_position: value.coverPosition }).where(eq(pagesTable.id, pageId));

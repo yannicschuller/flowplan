@@ -4,13 +4,14 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Identity } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-media-"));
 const { run, id } = await import("../modules/platform/db");
 const { createWorkspace } = await import("../modules/workspaces/seed");
 const { command, bootstrap } = await import("../modules/api/api");
 const { mediaLibrary, MEDIA_PAGE } = await import("../modules/files/media-library");
 
-async function account(name: string) {
+async function account(name: string): Promise<Identity> {
   const uid = id();
   await run(
     "INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)",
@@ -27,24 +28,24 @@ async function account(name: string) {
     isAdmin: false,
     disabled: 0,
     created_at: "",
-  } as Identity;
+  };
 }
 const owner = await account("media-owner"),
   member = await account("media-member"),
   stranger = await account("media-stranger");
 const wid = await createWorkspace(owner.id, "Medien");
 await run("INSERT INTO members VALUES(?,?,?)", wid, member.id, "viewer");
-const act = async (input: Record<string, unknown>) =>
-  (await command(owner, input)) as { id: string };
+const act = async <Input extends { action: string }>(input: Input) =>
+  await command(owner, input);
 const team = (await bootstrap(owner, wid)).spaces[0].id;
-const privateSpace = (await act({
+const privateSpace = createdResult(await act({
   action: "space.create",
   workspaceId: wid,
   name: "Privat",
   private: true,
 })).id;
 const page = async (title: string, spaceId = team) =>
-  (await act({ action: "page.create", workspaceId: wid, spaceId, title })).id;
+  createdResult(await act({ action: "page.create", workspaceId: wid, spaceId, title })).id;
 const file = async (pageId: string, name: string, mime: string, size = 2048) =>
   await run(
     "INSERT INTO files(id,page_id,name,mime,size,created_by) VALUES(?,?,?,?,?,?)",

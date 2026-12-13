@@ -3,8 +3,9 @@
 // preview and a search, and the workspace's own templates – saved from the
 // whole board or the selection, for everyone in the workspace or only for
 // oneself (modules/whiteboards/whiteboard-user-templates.ts).
+import { errorMessage } from "@/modules/platform/error-message";
 import { usePanelQuery } from "@/modules/ui/ui/query-boundary";
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { MagnifyingGlass, Storefront, Trash } from "@phosphor-icons/react";
 import { PublishDialog, useMarketplace } from "@/modules/editor-kit/ui/marketplace";
 import { useT } from "@/modules/i18n/ui/i18n";
@@ -15,8 +16,9 @@ import { templateDrafts } from "@/modules/whiteboards/whiteboard-template-save";
 import type { WhiteboardItem } from "@/modules/whiteboards/whiteboard-model";
 
 type Own = { id: string; name: string; private: boolean; author: string; items: Draft[]; canDelete: boolean; workspaceId?: string; canPublish?: boolean };
-const preview = (drafts: Draft[]) => drafts.map((d, i) => ({ ...d, z: d.z ?? i }) as WhiteboardItem);
+const preview = (drafts: Draft[]) => drafts.map((d, i): WhiteboardItem => ({ ...d, z: d.z ?? i }));
 
+const NO_TEMPLATES: Own[] = [];
 export function TemplateGallery({
   open,
   tab: initialTab,
@@ -46,14 +48,17 @@ export function TemplateGallery({
     [category, setCategory] = useState<GalleryCategory | "">(""),
     [revision, setRevision] = useState(0),
     [name, setName] = useState(""),
-    [scope, setScope] = useState<"selection" | "board">("board"),
+    [scope, setScope] = useState<"selection" | "board">(open && selection.size ? "selection" : "board"),
     [mine, setMine] = useState(false),
     [busy, setBusy] = useState(false);
-  useEffect(() => {
-    if (!open) return;
-    setTab(initialTab);
-    setScope(selection.size ? "selection" : "board");
-  }, [open, initialTab, selection.size]);
+  const [previous, setPrevious] = useState({ open, initialTab, size: selection.size });
+  if (open !== previous.open || initialTab !== previous.initialTab || selection.size !== previous.size) {
+    setPrevious({ open, initialTab, size: selection.size });
+    if (open) {
+      setTab(initialTab);
+      setScope(selection.size ? "selection" : "board");
+    }
+  }
   const showOwn = open && tab !== "gallery";
   const templates = usePanelQuery(["board-templates", pageId, revision, showOwn], async (signal) => {
     try {
@@ -63,7 +68,7 @@ export function TemplateGallery({
       throw error;
     }
   }, showOwn);
-  const own = templates.isLoading ? null : templates.data?.templates ?? [];
+  const own = templates.isLoading ? null : templates.data?.templates ?? NO_TEMPLATES;
   const found = findTemplates(query, t, category);
   const ownShown = useMemo(() => {
     const words = query.trim().toLocaleLowerCase("de");
@@ -80,7 +85,7 @@ export function TemplateGallery({
       setRevision((n) => n + 1);
       setTab("own");
     } catch (e) {
-      onError((e as Error).message);
+      onError(errorMessage(e) ?? "");
     } finally {
       setBusy(false);
     }
@@ -185,7 +190,7 @@ export function TemplateGallery({
                         await api(`/api/whiteboards/${pageId}/templates`, { action: "delete", templateId: template.id });
                         setRevision((n) => n + 1);
                       } catch (e) {
-                        onError((e as Error).message);
+                        onError(errorMessage(e) ?? "");
                       }
                     }}
                   >
@@ -201,7 +206,7 @@ export function TemplateGallery({
           className="wb-template-save"
           onSubmit={(e) => {
             e.preventDefault();
-            if (name.trim()) void save();
+            if (name.trim()) return save();
           }}
         >
           <label>

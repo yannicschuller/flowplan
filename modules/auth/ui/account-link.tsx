@@ -3,6 +3,7 @@
 // (app/reactivate, modules/auth/dormant-accounts.ts): the reactivation link after a
 // sign-in, and "Konto behalten" before a deletion. Nothing happens before
 // the button.
+import { authMessage } from "./auth-action";
 import { useState } from "react";
 import { SpinnerGap } from "@phosphor-icons/react";
 import { AuthScreen, authRequest, type AuthFrame } from "./auth-screen";
@@ -20,7 +21,7 @@ export default function AccountLink({ token, keep, ...frame }: AuthFrame & { tok
       await authRequest(t, "reactivate", { token });
       setDone(true);
     } catch (e) {
-      setMessage((e as Error).message);
+      setMessage(authMessage(e));
     } finally {
       setBusy(false);
     }
@@ -58,7 +59,7 @@ export default function AccountLink({ token, keep, ...frame }: AuthFrame & { tok
               {message}
             </div>
           )}
-          <button type="button" className="button primary wide" disabled={busy} onClick={() => void go()}>
+          <button type="button" className="button primary wide" disabled={busy} onClick={go}>
             {busy ? <SpinnerGap className="spin" aria-hidden /> : null}
             {keep ? t("Konto behalten", "Keep account") : t("Konto reaktivieren", "Reactivate account")}
           </button>

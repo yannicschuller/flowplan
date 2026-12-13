@@ -1,33 +1,19 @@
 import { readFileSync } from "node:fs"
 import { defineConfig } from "oxlint"
-import { OXLINTRC, parseJsonc, TAILWIND_CSS } from "./scripts/modules/tailwind-converted.mjs"
+import { OXLINTRC, parseJsonc } from "./scripts/modules/tailwind-converted.mjs"
 
 const base = parseJsonc(readFileSync(new URL(OXLINTRC, import.meta.url), "utf8"))
 
 export default defineConfig({
   ...base,
   plugins: [...base.plugins, "import", "jsx-a11y", "promise"],
-  jsPlugins: [...base.jsPlugins, { name: "anti-slop", specifier: "./tools/oxlint/anti-slop/index.ts" }, "oxlint-tailwindcss"],
-  settings: {
-    ...base.settings,
-    tailwindcss: { entryPoint: TAILWIND_CSS, exclude: { variablePatterns: ["^styles?$"] } },
-  },
   categories: { ...base.categories, correctness: "error" },
-  ignorePatterns: [
-    ...base.ignorePatterns,
-    ".claude/**",
-    "tools/oxlint/anti-slop/**",
-    "modules/*/db-schema/**",
-    "modules/ui/cn-tables.ts",
-    "modules/workflows/node-icon-paths.ts",
-    "sdk/typescript/flowplan.ts",
-  ],
   rules: {
     ...base.rules,
     "import/no-cycle": "warn",
     "import/no-duplicates": "error",
     "react/purity": "warn",
-    "react/exhaustive-deps": "error",
+    "react/exhaustive-deps": ["error", { additionalHooks: "^(useSubscription|useLayoutSync)$" }],
     "jsx-a11y/alt-text": "error",
     "jsx-a11y/aria-props": "error",
     "jsx-a11y/aria-role": "error",
@@ -54,7 +40,6 @@ export default defineConfig({
     "anti-slop/no-removable-effect": "error",
     "anti-slop/no-void": "error",
     "anti-slop/no-empty-catch-handler": "error",
-    "anti-slop/no-comments": "off",
     "anti-slop/no-fixed-sleep": "error",
     "anti-slop/paced-sleep": "warn",
     "anti-slop/no-flake-masking": "error",
@@ -79,45 +64,26 @@ export default defineConfig({
     "anti-slop/require-safety-comment-for-type-assertion": "error",
     "anti-slop/stable-log-message": "error",
     "anti-slop/no-month-day-format": "error",
+    "tailwindcss/no-duplicate-classes": "error",
+    "tailwindcss/no-conflicting-classes": "error",
+    "tailwindcss/no-deprecated-classes": "error",
+    "tailwindcss/no-unnecessary-whitespace": "error",
+    "tailwindcss/no-dark-without-light": "warn",
+    "tailwindcss/no-contradicting-variants": "warn",
+    "tailwindcss/enforce-canonical": "warn",
+    "tailwindcss/enforce-sort-order": "warn",
+    "tailwindcss/enforce-shorthand": "warn",
+    "tailwindcss/enforce-consistent-important-position": "error",
+    "tailwindcss/enforce-negative-arbitrary-values": "error",
+    "tailwindcss/enforce-consistent-variable-syntax": "error",
+    "tailwindcss/consistent-variant-order": "error",
+    "tailwindcss/no-hardcoded-colors": "error",
+    "tailwindcss/no-unnecessary-arbitrary-value": "error",
+    "tailwindcss/prefer-scale-token": "error",
+    "tailwindcss/prefer-theme-tokens": "error",
   },
   overrides: [
     ...base.overrides,
-    {
-      files: base.overrides.filter((override) => override.rules?.["shadcn/no-unknown-classes"]).flatMap((override) => override.files),
-      rules: {
-        "tailwindcss/no-duplicate-classes": "error",
-        "tailwindcss/no-conflicting-classes": "error",
-        "tailwindcss/no-deprecated-classes": "error",
-        "tailwindcss/no-unnecessary-whitespace": "error",
-        "tailwindcss/no-dark-without-light": "warn",
-        "tailwindcss/no-contradicting-variants": "warn",
-        "tailwindcss/enforce-canonical": "warn",
-        "tailwindcss/enforce-sort-order": "warn",
-        "tailwindcss/enforce-shorthand": "warn",
-        "tailwindcss/enforce-consistent-important-position": "error",
-        "tailwindcss/enforce-negative-arbitrary-values": "error",
-        "tailwindcss/enforce-consistent-variable-syntax": "error",
-        "tailwindcss/consistent-variant-order": "error",
-        "tailwindcss/no-restricted-classes": "warn",
-        "tailwindcss/no-hardcoded-colors": "error",
-        "tailwindcss/no-unnecessary-arbitrary-value": "error",
-        "tailwindcss/prefer-scale-token": "error",
-        "tailwindcss/prefer-theme-tokens": "error",
-      },
-    },
-    {
-      files: ["tests/**", "**/__tests__/**", "**/*.test.ts", "**/*.test.tsx"],
-      rules: {
-        "anti-slop/effect-hooks-only": "off",
-        "anti-slop/no-removable-effect": "off",
-        "anti-slop/stable-log-message": "off",
-        "anti-slop/no-month-day-format": "off",
-      },
-    },
-    {
-      files: ["tests/browser/**/*.spec.ts", "tests/visual/**/*.spec.ts"],
-      rules: { "anti-slop/test-file-names": "off" },
-    },
     {
       files: ["tests/**/*.test.ts"],
       rules: {

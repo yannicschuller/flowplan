@@ -1130,7 +1130,7 @@ export function parseSettingsHash(hash: string): ParsedSettingsHash | null {
     section,
     anchor: a,
     redirected: redirected || moved,
-    ...(tail && section && a ? { tail } : {}),
+    ...(!!tail && !!section && !!a && { tail }),
   });
   if (!raw) return route(null, null, false);
   const moved = anchor ? LEGACY_ANCHORS[area][`${raw}/${anchor}`] : undefined;

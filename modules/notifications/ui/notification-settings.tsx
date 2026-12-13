@@ -6,7 +6,7 @@
 // with labelled switches on phones. Administrators also get the incidents of
 // the instance (kind "incident") with the severity they start from.
 import { useT } from "@/modules/i18n/ui/i18n";
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import {
   incidentThresholds,
   kindsFor,
@@ -14,6 +14,7 @@ import {
   inboxFreeKinds,
   notificationKinds,
   type IncidentThreshold,
+  type NotificationChannel,
   type NotificationChannels,
   type NotificationKind,
   type NotificationPrefs,
@@ -21,6 +22,7 @@ import {
 import { securityRules } from "@/modules/i18n/security-kinds";
 import { SettingGroup } from "@/modules/settings-kit/ui/settings-ui";
 import { SaveState, Switch, useSaveState } from "@/modules/ui/ui/form-primitives";
+import { ApiError, friendlyError } from "@/modules/ui/ui/ui";
 import { cn } from "@/modules/ui/cn";
 
 // The matrix (Tailwind, unit U4+): a row per kind, a column per channel; at
@@ -31,7 +33,7 @@ const ROW = "display-grid items-center gap-x-3 gap-y-2 px-5.5 py-3 border-t bord
 const COLUMNS = { 3: "grid-cols-[minmax(0,1fr)_repeat(3,6rem)]", 4: "grid-cols-[minmax(0,1fr)_repeat(4,5.25rem)]" } as const;
 
 // i18n-table: 1 – what each kind is about
-const kindHints: Record<NotificationKind, [string, string]> = {
+const kindHints = {
   mention: ["Jemand erwähnt dich mit @ oder weist dir eine Aufgabe zu.", "Someone @mentions you or assigns you a task."],
   share: ["Eine Seite oder ein Arbeitsbereich wurde mit dir geteilt.", "A page or workspace was shared with you."],
   share_request: [
@@ -86,7 +88,7 @@ const kindHints: Record<NotificationKind, [string, string]> = {
     "Direktnachrichten, Antworten in deinen Threads und Kanäle, die du auf „Alle Nachrichten“ gestellt hast. Erwähnungen im Chat zählen zu den Erwähnungen.",
     "Direct messages, replies in your threads and channels you set to “All messages”. Mentions in the chat count as mentions.",
   ],
-};
+} satisfies Record<NotificationKind, [string, string]>;
 
 // The severities the rules use (modules/i18n/security-kinds.ts): "from warning on"
 // only makes sense once a rule reports less than a warning.
@@ -96,8 +98,38 @@ const offeredThresholds = incidentThresholds.filter(
 
 type Channels = NotificationChannels;
 
+export function useNotificationSaves(refresh?: () => Promise<void>) {
+  const [status, run] = useSaveState();
+  const queue = useRef(Promise.resolve());
+  const pending = useRef(0);
+  const failures = useRef(new Map<string, string>());
+  const [saving, setSaving] = useState(false);
+  const enqueue = <T,>(key: string, send: () => Promise<T>) => {
+    if (!pending.current) failures.current.clear();
+    pending.current++;
+    setSaving(true);
+    queue.current = queue.current.then(async () => {
+      await run(async () => {
+        try {
+          await send();
+          if (refresh) await refresh();
+          if (key === "reset") failures.current.clear();
+          else failures.current.delete(key);
+        } catch (error) {
+          failures.current.set(key, friendlyError(error instanceof ApiError && error.status >= 400 && error.status < 500 ? error : null));
+        }
+        const first = failures.current.values().next();
+        if (!first.done) throw new Error(first.value);
+      });
+      if (--pending.current === 0) setSaving(false);
+    });
+  };
+  return { status: saving ? { state: "saving" as const } : status, enqueue, saving };
+}
+
 export function NotificationSettings({
   prefs,
+  refresh,
   onChange,
   onReset,
   messenger = false,
@@ -106,6 +138,7 @@ export function NotificationSettings({
   onThreshold,
 }: {
   prefs: NotificationPrefs;
+  refresh?: { snapshot: NotificationPrefs; reload: () => Promise<void> };
   // Administrators: the incidents of the instance and their threshold.
   admin?: boolean;
   threshold?: IncidentThreshold;
@@ -120,45 +153,56 @@ export function NotificationSettings({
   onChange: (kind: NotificationKind, change: Partial<Channels>) => Promise<unknown>;
 }) {
   const t = useT();
-  const [status, run] = useSaveState();
-  // Switches react at once; the saved state arrives with the next refresh.
-  // While someone is clicking, an answer to an earlier click must not undo
-  // later ones: the saved state is taken over only after a quiet moment.
-  const [local, setLocal] = useState(prefs);
-  const lastChange = useRef(0);
-  useEffect(() => {
-    if (Date.now() - lastChange.current > 3000) setLocal(prefs);
-  }, [prefs]);
-  // Saves go out one after the other, so a later click always wins.
-  const queue = useRef<Promise<unknown>>(Promise.resolve());
-  const change = (kind: NotificationKind, value: Channels, sent: Partial<Channels>) => {
-    lastChange.current = Date.now();
-    setLocal((current) => ({ ...current, [kind]: value }));
-    const next = queue.current.catch(() => {}).then(() => onChange(kind, sent));
-    queue.current = next;
-    void run(() => next);
+  const { status, enqueue, saving } = useNotificationSaves(refresh?.reload);
+  const [draft, setDraft] = useState(prefs);
+  const [draftThreshold, setDraftThreshold] = useState(threshold);
+  type SavedChannel = { kind: NotificationKind; channel: NotificationChannel; value: boolean };
+  const [saved, setSaved] = useState<SavedChannel[]>([]);
+  const [savedThreshold, setSavedThreshold] = useState<IncidentThreshold>();
+  const [snapshot, setSnapshot] = useState(refresh?.snapshot);
+  const refreshed = snapshot !== refresh?.snapshot;
+  if (refreshed) setSnapshot(refresh?.snapshot);
+  const waiting = refreshed ? [] : saved.filter(({ kind, channel, value }) => prefs[kind][channel] !== value);
+  if (waiting.length !== saved.length) setSaved(waiting);
+  if (refreshed || savedThreshold === threshold) setSavedThreshold(undefined);
+  const acknowledged = { ...prefs };
+  for (const { kind, channel, value } of waiting) acknowledged[kind] = { ...acknowledged[kind], [channel]: value };
+  const local = saving ? draft : acknowledged;
+  const localThreshold = saving ? draftThreshold : savedThreshold ?? threshold;
+  const change = (kind: NotificationKind, channel: NotificationChannel, on: boolean) => {
+    const disableAll = channel === "inbox" && !on && !inboxFreeKinds.includes(kind);
+    const value = disableAll
+      ? { inbox: false, push: false, email: false, messenger: false }
+      : { ...local[kind], [channel]: on };
+    setDraft({ ...local, [kind]: value });
+    setDraftThreshold(localThreshold);
+    enqueue(kind + "." + channel, async () => {
+      await onChange(kind, { [channel]: on });
+      const changedChannels = disableAll ? allChannels.map((item) => item.key) : [channel];
+      setSaved((prior) => [
+        ...prior.filter((item) => item.kind !== kind || !changedChannels.includes(item.channel)),
+        ...changedChannels.map((key) => ({ kind, channel: key, value: value[key] })),
+      ]);
+    });
   };
-  const [localThreshold, setLocalThreshold] = useState(threshold);
-  useEffect(() => {
-    if (Date.now() - lastChange.current > 3000) setLocalThreshold(threshold);
-  }, [threshold]);
   const changeThreshold = (value: IncidentThreshold) => {
     if (!onThreshold) return;
-    lastChange.current = Date.now();
-    setLocalThreshold(value);
-    const next = queue.current.catch(() => {}).then(() => onThreshold(value));
-    queue.current = next;
-    void run(() => next);
+    setDraft(local);
+    setDraftThreshold(value);
+    enqueue("threshold", async () => {
+      await onThreshold(value);
+      setSavedThreshold(value);
+    });
   };
   const kinds = kindsFor(admin);
   const shown = (["inbox", "push", "email", ...(messenger ? (["messenger"] as const) : [])] as const);
   const changed =
     kinds.some((kind) => shown.some((channel) => local[kind][channel] !== notificationDefaults[kind][channel])) || (admin && localThreshold !== "all");
-  const thresholdNames: Record<IncidentThreshold, string> = {
+  const thresholdNames = {
     all: t("Alle Vorfälle", "All incidents"),
     warn: t("Ab Warnung", "From warnings on"),
     critical: t("Nur kritische", "Critical only"),
-  };
+  } satisfies Record<IncidentThreshold, string>;
   const allChannels = [
     { key: "inbox", name: t("Posteingang", "Inbox"), label: (kind: NotificationKind) => t(`${notificationKinds[kind]} im Posteingang`, `${t(notificationKinds[kind])} in the inbox`) },
     { key: "push", name: t("Push", "Push"), label: (kind: NotificationKind) => t(`${notificationKinds[kind]} als Push`, `${t(notificationKinds[kind])} as push`) },
@@ -182,10 +226,13 @@ export function NotificationSettings({
               type="button"
               className="button"
               onClick={() => {
-                lastChange.current = 0;
-                setLocal(notificationDefaults);
-                setLocalThreshold("all");
-                void run(onReset);
+                setDraft(notificationDefaults);
+                setDraftThreshold("all");
+                enqueue("reset", async () => {
+                  await onReset();
+                  setSaved(kinds.flatMap((kind) => allChannels.map(({ key }) => ({ kind, channel: key, value: notificationDefaults[kind][key] }))));
+                  setSavedThreshold("all");
+                });
               }}
             >
               {t("Auf Standard zurücksetzen", "Reset to defaults")}
@@ -243,15 +290,7 @@ export function NotificationSettings({
                   label={c.label(kind)}
                   checked={local[kind][c.key]}
                   disabled={c.key !== "inbox" && !local[kind].inbox && !inboxFreeKinds.includes(kind)}
-                  onChange={(on) =>
-                    change(
-                      kind,
-                      c.key === "inbox" && !inboxFreeKinds.includes(kind)
-                        ? { inbox: on, push: on && local[kind].push, email: on && local[kind].email, messenger: on && local[kind].messenger }
-                        : { ...local[kind], [c.key]: on },
-                      { [c.key]: on },
-                    )
-                  }
+                  onChange={(on) => change(kind, c.key, on)}
                 />
               </label>
             ))}

@@ -7,17 +7,19 @@
 // blurs itself (the camera's own "backgroundBlur" – Windows Studio Effects,
 // macOS, some Chromebooks) that is used for a blur; everything else is drawn
 // in the page (modules/calls/ui/effects.ts, modules/calls/video-effects.ts).
+import { z } from "zod";
 import type { DeviceChoice, Device } from "@/modules/document-model/call-session-types";
 export type { DeviceChoice, Device } from "@/modules/document-model/call-session-types";
 import { CAMERA_QUALITY, SCREEN_QUALITY, type CallMode } from "@/modules/shared/limits";
 import { NO_EFFECT, parseEffect, type VideoEffect } from "@/modules/calls/video-effects";
 
 const CHOICE_KEY = "flowplan-call-devices";
+const deviceId = z.string().max(299).optional().catch(undefined);
+const storedDevices = z.object({ audioinput: deviceId, videoinput: deviceId, audiooutput: deviceId });
 export function readDeviceChoice(): DeviceChoice {
   try {
-    const value = JSON.parse(localStorage.getItem(CHOICE_KEY) || "{}") as Record<string, unknown>;
-    const pick = (k: string) => (typeof value[k] === "string" && (value[k] as string).length < 300 ? (value[k] as string) : undefined);
-    return { audioinput: pick("audioinput"), videoinput: pick("videoinput"), audiooutput: pick("audiooutput") };
+    const { audioinput, videoinput, audiooutput } = storedDevices.parse(JSON.parse(localStorage.getItem(CHOICE_KEY) || "{}"));
+    return { audioinput, videoinput, audiooutput };
   } catch {
     return {};
   }
@@ -34,24 +36,24 @@ export async function listDevices(): Promise<Device[]> {
   return all
     .filter((d) => d.kind === "audioinput" || d.kind === "videoinput" || d.kind === "audiooutput")
     .filter((d) => d.deviceId)
-    .map((d, i) => ({ id: d.deviceId, kind: d.kind as Device["kind"], label: d.label || `${d.kind} ${i + 1}` }));
+    .map((d, i) => ({ id: d.deviceId, kind: d.kind, label: d.label || `${d.kind} ${i + 1}` }));
 }
 
 export function mediaSupported() {
-  return typeof RTCPeerConnection !== "undefined" && !!navigator.mediaDevices?.getUserMedia;
+  return globalThis.RTCPeerConnection !== undefined && !!globalThis.navigator?.mediaDevices?.getUserMedia;
 }
-export const screenSupported = () => typeof navigator !== "undefined" && typeof navigator.mediaDevices?.getDisplayMedia === "function";
+export const screenSupported = () => z.util.getParsedType(globalThis.navigator?.mediaDevices?.getDisplayMedia) === "function";
 
 export async function microphone(deviceId?: string): Promise<MediaStreamTrack> {
   const stream = await navigator.mediaDevices.getUserMedia({
-    audio: { ...(deviceId ? { deviceId: { exact: deviceId } } : {}), echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+    audio: { ...(!!deviceId && { deviceId: { exact: deviceId } }), echoCancellation: true, noiseSuppression: true, autoGainControl: true },
   });
   return stream.getAudioTracks()[0];
 }
 export async function camera(mode: CallMode, deviceId?: string): Promise<MediaStreamTrack> {
   const q = CAMERA_QUALITY[mode] ?? CAMERA_QUALITY.reduced!;
   const stream = await navigator.mediaDevices.getUserMedia({
-    video: { ...(deviceId ? { deviceId: { exact: deviceId } } : {}), width: { ideal: q.width }, height: { ideal: q.height }, frameRate: { ideal: q.frameRate, max: q.frameRate } },
+    video: { ...(!!deviceId && { deviceId: { exact: deviceId } }), width: { ideal: q.width }, height: { ideal: q.height }, frameRate: { ideal: q.frameRate, max: q.frameRate } },
   });
   return stream.getVideoTracks()[0];
 }
@@ -65,13 +67,13 @@ export async function screen(mode: CallMode, audio = false): Promise<ScreenCaptu
   const video = { width: { ideal: q.width }, height: { ideal: q.height }, frameRate: { ideal: q.frameRate, max: q.frameRate } };
   // The call's own sound stays out where the browser can (restrictOwnAudio,
   // Chromium), else the others would hear themselves.
-  const sound = { echoCancellation: false, noiseSuppression: false, autoGainControl: false, suppressLocalAudioPlayback: false, restrictOwnAudio: true } as MediaTrackConstraints;
-  const withAudio = { video, audio: sound, systemAudio: "include" } as DisplayMediaStreamOptions;
+  const sound = { echoCancellation: false, noiseSuppression: false, autoGainControl: false, suppressLocalAudioPlayback: false, restrictOwnAudio: true };
+  const withAudio = { video, audio: sound, systemAudio: "include" } as const;
   let stream: MediaStream;
   try {
     stream = await navigator.mediaDevices.getDisplayMedia(audio ? withAudio : { video, audio: false });
   } catch (e) {
-    const name = (e as Error)?.name;
+    const name = z.object({ name: z.string() }).safeParse(e).data?.name;
     if (!audio || name === "NotAllowedError" || name === "AbortError" || name === "NotReadableError") throw e;
     stream = await navigator.mediaDevices.getDisplayMedia({ video, audio: false });
   }
@@ -93,10 +95,12 @@ export async function fitCamera(track: MediaStreamTrack, mode: CallMode) {
 
 // The platform's own blur, when the camera offers it.
 export async function nativeBlur(track: MediaStreamTrack, on: boolean): Promise<boolean> {
-  const capabilities = (track.getCapabilities?.() ?? {}) as { backgroundBlur?: boolean[] };
+  const capabilities = track.getCapabilities?.();
+  if (!capabilities || !("backgroundBlur" in capabilities)) return false;
   if (!Array.isArray(capabilities.backgroundBlur) || !capabilities.backgroundBlur.includes(on)) return false;
   try {
-    await track.applyConstraints({ backgroundBlur: on } as MediaTrackConstraints);
+    const constraints: MediaTrackConstraints & { backgroundBlur: boolean } = { backgroundBlur: on };
+    await track.applyConstraints(constraints);
     return true;
   } catch {
     return false;
@@ -105,13 +109,12 @@ export async function nativeBlur(track: MediaStreamTrack, on: boolean): Promise<
 
 // Where remote audio plays (a chosen speaker, where the browser can).
 export async function playOn(element: HTMLMediaElement, deviceId: string | undefined) {
-  const sink = element as HTMLMediaElement & { setSinkId?: (id: string) => Promise<void> };
-  if (!deviceId || typeof sink.setSinkId !== "function") return;
+  if (!deviceId || z.util.getParsedType(element.setSinkId) !== "function") return;
   try {
-    await sink.setSinkId(deviceId);
+    await element.setSinkId(deviceId);
   } catch {}
 }
-export const outputSelectable = () => typeof HTMLMediaElement !== "undefined" && "setSinkId" in HTMLMediaElement.prototype;
+export const outputSelectable = () => globalThis.HTMLMediaElement !== undefined && "setSinkId" in HTMLMediaElement.prototype;
 
 // This device's settings for calls: the camera's effect, the stronger noise
 // suppression (off by default) and whether a shared screen sends its sound
@@ -119,10 +122,11 @@ export const outputSelectable = () => typeof HTMLMediaElement !== "undefined" &&
 // defaults.
 export type CallPrefs = { effect: VideoEffect; noise: boolean; shareAudio: boolean };
 const PREFS_KEY = "flowplan-call-prefs";
+const storedPrefs = z.object({ effect: z.unknown().optional(), noise: z.boolean().catch(false), shareAudio: z.boolean().catch(true) });
 export function readCallPrefs(): CallPrefs {
   try {
-    const value = JSON.parse(localStorage.getItem(PREFS_KEY) || "{}") as Record<string, unknown>;
-    return { effect: parseEffect(value.effect), noise: value.noise === true, shareAudio: value.shareAudio !== false };
+    const value = storedPrefs.parse(JSON.parse(localStorage.getItem(PREFS_KEY) || "{}"));
+    return { effect: parseEffect(value.effect), noise: value.noise, shareAudio: value.shareAudio };
   } catch {
     return { effect: NO_EFFECT, noise: false, shareAudio: true };
   }
@@ -145,12 +149,12 @@ function backgroundsDb(): Promise<IDBDatabase> {
     open.onerror = () => reject(open.error);
   });
 }
-async function backgroundStore<T>(mode: IDBTransactionMode, act: (store: IDBObjectStore) => IDBRequest): Promise<T> {
+async function backgroundStore<T>(mode: IDBTransactionMode, act: (store: IDBObjectStore) => IDBRequest<T>): Promise<T> {
   const db = await backgroundsDb();
   try {
     return await new Promise<T>((resolve, reject) => {
       const request = act(db.transaction(STORE, mode).objectStore(STORE));
-      request.onsuccess = () => resolve(request.result as T);
+      request.onsuccess = () => resolve(request.result);
       request.onerror = () => reject(request.error);
     });
   } finally {

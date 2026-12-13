@@ -5,6 +5,7 @@
 // the board at the pin, which lights up.
 import { test, expect, type Page } from "@playwright/test";
 import * as Y from "yjs";
+import { createdResult } from "../helpers/created-result";
 
 const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
 const shots = process.env.BOARD_PINS_SHOTS || "test-results/board-pins";
@@ -13,13 +14,13 @@ const b64 = (u: Uint8Array) => Buffer.from(u).toString("base64");
 async function setup(page: Page) {
   await page.request.post("/api/auth/demo", { headers: { origin } });
   const boot = await (await page.request.get("/api/bootstrap")).json();
-  const command = async (data: Record<string, unknown>) => {
+  const command = async <Input extends { action: string }>(data: Input) => {
     const r = await page.request.post("/api/command", { headers: { origin }, data });
     expect(r.ok(), await r.text()).toBe(true);
     return r.json();
   };
   // page.create answers with the id only; the title is the one sent.
-  const create = async (title: string, kind: string) => ({ ...((await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title, kind })) as { id: string }), title });
+  const create = async (title: string, kind: string) => ({ ...createdResult(await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title, kind })), title });
   return { command, create };
 }
 

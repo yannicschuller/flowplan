@@ -4,6 +4,7 @@
 // widget data refresh keep working, and changes work again once unfrozen.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { z } from "zod";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -27,16 +28,16 @@ const uid = id(),
   session = id();
 await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, "phone", "phone@example.test");
 await run("INSERT INTO sessions(token,user_id,groups_json,expires) VALUES(?,?,?,?)", session, uid, "[]", Date.now() + 3600000);
-const user = { id: uid, name: "phone", email: "phone@example.test", groups: [], isAdmin: false, disabled: 0, created_at: "" } as unknown as Identity;
+const user: Identity = { id: uid, name: "phone", email: "phone@example.test", groups: [], isAdmin: false, disabled: 0, created_at: "" };
 const { deviceToken } = await registerMobileDevice(user, session, { installationId: randomUUID(), platform: "ios" });
 const wid = await createWorkspace(uid, "Phone");
 await bootstrap(user, wid);
 const authorization = `Bearer ${deviceToken}`;
 const ctx = (action: string) => ({ params: Promise.resolve({ action }) });
-const post = (path: string, body: unknown) =>
+const post = (path: string, body: z.JSONType) =>
   new Request(`http://localhost/api/mobile/${path}`, { method: "POST", headers: { authorization, "accept-language": "en" }, body: JSON.stringify(body) });
 const get = (path: string) => new Request(`http://localhost/api/mobile/${path}`, { headers: { authorization } });
-const freeze = (state: Record<string, unknown> | null) =>
+const freeze = (state: { readOnlyAt: number; movedTo?: string } | null) =>
   state
     ? run("INSERT INTO instance_settings(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value", MOVE_KEY, JSON.stringify(state))
     : run("DELETE FROM instance_settings WHERE key=?", MOVE_KEY);
@@ -56,7 +57,9 @@ test("device-token changes are refused with 423 while the instance is frozen or 
     ];
     for (const response of refused) {
       assert.equal(response.status, 423, response.url);
-      assert.match(((await response.json()) as { error: string }).error, /read-only|moved to|schreibgeschützt|umgezogen/);
+      const reply: z.JSONType = await response.json();
+      if (!z.util.isObject(reply)) throw new Error("Missing read-only response");
+      assert.match(z.string().parse(reply.error), /read-only|moved to|schreibgeschützt|umgezogen/);
     }
     assert.equal(await pageCount(), pages, "nothing was saved");
     // Reads and the widget data refresh (a read sent with a body) still work.

@@ -54,6 +54,8 @@ import {
 import { leaderDuty } from "@/modules/platform/cluster/leader";
 import { workersPaused } from "@/modules/instance/instance-read-only";
 
+const groupName = z.string();
+
 type LdapAccount = { user_id: string; dn: string; username: string; groups_json: string; is_admin: number; locked: number; synced_at: number | null };
 
 const l = ldapAccountsTable;
@@ -69,24 +71,28 @@ export async function ldapGroups(userId: string): Promise<string[]> {
   const [row] = await orm.select({ groups_json: l.groups_json }).from(l).where(eq(l.user_id, userId)).limit(1);
   try {
     const parsed = row ? JSON.parse(row.groups_json) : [];
-    return Array.isArray(parsed) ? parsed.filter((g): g is string => typeof g === "string") : [];
+    return Array.isArray(parsed) ? parsed.filter((g): g is string => groupName.safeParse(g).success) : [];
   } catch {
     return [];
   }
 }
 
-async function status(key: string, value: unknown) {
+type DirectoryStatus = {
+  "ldap.sync": LdapSyncResult;
+  "ldap.test": Awaited<ReturnType<typeof ldapTest>> & { at: number };
+};
+async function status<K extends keyof DirectoryStatus>(key: K, value: DirectoryStatus[K]) {
   const d = directoryStatusTable;
   await orm
     .insert(d)
     .values({ key, value: JSON.stringify(value), updated_at: Date.now() })
     .onConflictDoUpdate({ target: d.key, set: { value: sql`excluded.value`, updated_at: sql`excluded.updated_at` } });
 }
-async function readStatus<T>(key: string): Promise<T | null> {
+async function readStatus<K extends keyof DirectoryStatus>(key: K): Promise<DirectoryStatus[K] | null> {
   const d = directoryStatusTable;
   const [row] = await orm.select({ value: d.value }).from(d).where(eq(d.key, key)).limit(1);
   try {
-    return row ? (JSON.parse(row.value) as T) : null;
+    return row ? JSON.parse(row.value) : null;
   } catch {
     return null;
   }
@@ -230,9 +236,10 @@ export async function ldapPasswordLogin(identifier: string, password: string, ad
 }
 
 // The password form: local accounts first, the directory for everyone else.
-export async function directoryPasswordLogin(input: unknown, address: string, locale: Locale) {
+const directoryLogin = z.object({ email: z.string().trim().max(256), password: z.string().max(200) });
+export async function directoryPasswordLogin(input: Parameters<typeof directoryLogin.parse>[0], address: string, locale: Locale) {
   if (!ldapConfigured()) return passwordLogin(input, address, locale);
-  const { email, password } = z.object({ email: z.string().trim().max(256), password: z.string().max(200) }).parse(input);
+  const { email, password } = directoryLogin.parse(input);
   if (localLoginEnabled() && await localAccountWith(email)) return passwordLogin(input, address, locale);
   return ldapPasswordLogin(email, password, address, locale);
 }
@@ -259,11 +266,11 @@ export type LdapSyncResult = { at: number; ok: boolean; accounts: number; update
 export async function syncLdapAccounts(now = Date.now()): Promise<LdapSyncResult> {
   const config = ldapConfig();
   if (!config) return { at: now, ok: false, accounts: 0, updated: 0, disabled: 0, enabled: 0, error: "LDAP is not configured" };
-  const accounts = (await orm
+  const accounts = await orm
     .select({ ...accountColumns, disabled: usersTable.disabled })
     .from(l)
     .innerJoin(usersTable, eq(usersTable.id, l.user_id))
-    .orderBy(asc(l.created_at))) as (LdapAccount & { disabled: number })[];
+    .orderBy(asc(l.created_at));
   const result: LdapSyncResult = { at: now, ok: true, accounts: accounts.length, updated: 0, disabled: 0, enabled: 0 };
   try {
     const entries = accounts.length ? await ldapReadEntries(accounts.map((a) => a.dn), config) : new Map<string, LdapEntry | null>();
@@ -329,22 +336,23 @@ export async function ldapStatus() {
     tlsServername: tlsServername("LDAP") || "",
     tlsUnverified: unverifiedTls().includes("LDAP"),
     accounts: Number((await orm.select({ n: countRows() }).from(l))[0]?.n || 0),
-    lastSync: await readStatus<LdapSyncResult>("ldap.sync"),
-    lastTest: await readStatus<{ ok: boolean; ms: number; error: string; at: number }>("ldap.test"),
+    lastSync: await readStatus("ldap.sync"),
+    lastTest: await readStatus("ldap.test"),
   };
 }
 export type LdapStatus = Awaited<ReturnType<typeof ldapStatus>>;
 
-const runtime = globalThis as unknown as { flowplanLdapTimer?: ReturnType<typeof setInterval> };
+const runtime: typeof globalThis & { flowplanLdapTimer?: ReturnType<typeof setInterval> } = globalThis;
 export function startLdapSyncWorker() {
   if (runtime.flowplanLdapTimer || !ldapConfigured()) return;
   // A broken LDAP_USER_FILTER shows in the log at start (#793).
   checkUserFilter();
   // Cluster mode: the leader only (modules/platform/cluster/leader.ts).
-  const tick = () =>
-    void leaderDuty("ldap-accounts", async () => {
+  const tick = () => {
+    leaderDuty("ldap-accounts", async () => {
       if (!(await workersPaused())) await syncLdapAccounts();
     }).catch((error) => console.error("LDAP sync failed", error instanceof Error ? error.message : error));
+  };
   setTimeout(tick, 60_000).unref?.();
   runtime.flowplanLdapTimer = setInterval(tick, 3600_000);
   runtime.flowplanLdapTimer.unref?.();

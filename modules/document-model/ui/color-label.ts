@@ -3,7 +3,7 @@
 import type { PageTagColor } from "@/modules/document-model/page-properties";
 
 export function colorLabel(color: PageTagColor, t: (de: string, en: string) => string) {
-  const labels: Record<PageTagColor, string> = {
+  const labels = {
     gray: t("Grau", "Gray"),
     blue: t("Blau", "Blue"),
     green: t("Grün", "Green"),
@@ -13,6 +13,6 @@ export function colorLabel(color: PageTagColor, t: (de: string, en: string) => s
     purple: t("Lila", "Purple"),
     pink: t("Rosa", "Pink"),
     teal: t("Türkis", "Teal"),
-  };
+  } satisfies Record<PageTagColor, string>;
   return labels[color];
 }

@@ -51,7 +51,7 @@ function gboard(page: Page, cdp: CDPSession) {
         const sel = getSelection()!;
         const node = sel.focusNode!;
         const offset = sel.focusOffset;
-        const root = (node.nodeType === 1 ? (node as Element) : node.parentElement)!.closest(".ProseMirror")!;
+        const root = (node instanceof Element ? node : node.parentElement)!.closest(".ProseMirror")!;
         sel.setBaseAndExtent(root, 0, node, offset);
         const text = sel.toString();
         sel.collapse(node, offset);

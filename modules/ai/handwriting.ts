@@ -85,7 +85,7 @@ export function cleanHandwriting(answer: string) {
   return cleanRecognizedText(text, HANDWRITING_LIMITS.text);
 }
 
-export async function recognizeHandwriting(user: Identity, raw: unknown, signal?: AbortSignal) {
+export async function recognizeHandwriting(user: Identity, raw: Parameters<typeof input.parse>[0], signal?: AbortSignal) {
   const b = input.parse(raw);
   const page = await requirePage(user, b.pageId, true);
   if (page.locked) throw new HttpError(409, "Diese Seite ist gesperrt.");

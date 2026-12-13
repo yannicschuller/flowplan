@@ -7,7 +7,9 @@
 // #settings/instance/<section> one of the instance; the old #admin/… lead
 // there (modules/settings-kit/settings-sections.ts). docs/settings-architecture.md
 import { usePanelQuery } from "@/modules/ui/ui/query-boundary";
-import { useCallback, useEffect, useMemo, useRef } from "react";
+import { useCallback, useMemo, useRef } from "react";
+import { useLayoutSync } from "@/modules/ui/ui/effects";
+import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
 import { ArrowCounterClockwise } from "@phosphor-icons/react";
 import type { AdminSummary } from "@/modules/admin/admin-summary";
 import { settingsHash, type GroupMeta, type Text } from "@/modules/settings-kit/settings-sections";
@@ -16,6 +18,7 @@ import { setOwnSettingsLevel, useSettingsLevel } from "@/modules/settings-kit/se
 import { LOCALE_TAG } from "@/modules/i18n/locale-tag";
 import { quotaPossible } from "@/modules/admin/limits-summary";
 import { useT } from "@/modules/i18n/ui/i18n";
+import { errorMessage } from "@/modules/platform/error-message";
 import { api } from "@/modules/ui/ui/ui";
 import { useAiQuota } from "@/modules/admin/ui/ai-quota";
 import { SettingsDetail, useSettingsRoute, type TileSummary } from "./shell";
@@ -64,10 +67,12 @@ function useAdminSummary(enabled: boolean, onHome: boolean, onError: (message: s
     }
   }, enabled);
   const wasHome = useRef(onHome);
-  useEffect(() => {
-    if (enabled && onHome && !wasHome.current) refetch().catch((error) => onError(error instanceof Error ? error.message : String(error)));
+  const refreshHome = useCallback(async () => {
+    const entered = onHome && !wasHome.current;
     wasHome.current = onHome;
-  }, [enabled, onHome, refetch, onError]);
+    if (enabled && entered) await refetch();
+  }, [enabled, onHome, refetch]);
+  useAbortableTask(refreshHome, { onError: (error) => onError(error.message) });
   return { summary: enabled && !isError ? data ?? null : null, load: refetch };
 }
 
@@ -75,7 +80,7 @@ function useAdminSummary(enabled: boolean, onHome: boolean, onError: (message: s
 // (/api/admin) and the summary.
 function AdminRefresh({ onSummary }: { onSummary: () => void }) {
   const t = useT();
-  const { data, load } = useAdmin();
+  const { data, ensure } = useAdmin();
   return (
     // A compact icon button in the page's header (design review): on
     // phones it stood alone, large, above the content.
@@ -85,7 +90,7 @@ function AdminRefresh({ onSummary }: { onSummary: () => void }) {
       aria-label={t("Aktualisieren", "Refresh")}
       title={t("Aktualisieren", "Refresh")}
       onClick={() => {
-        if (data) void load();
+        if (data) ensure();
         onSummary();
       }}
     >
@@ -101,7 +106,12 @@ function SettingsScreen(props: UserSettingsProps) {
   const admin = !!boot.user.isAdmin;
   // The settings level (#294, modules/settings-kit/settings-level.ts): what the sidebar shows.
   const level = useSettingsLevel();
-  const levelProp = { value: level, onChange: (next: typeof level) => void setOwnSettingsLevel(props.mutate, next).catch((e) => props.onError((e as Error).message)) };
+  const levelProp = {
+    value: level,
+    onChange: (next: typeof level) => {
+      setOwnSettingsLevel(props.mutate, next).catch((e) => props.onError(errorMessage(e) ?? ""));
+    },
+  };
   // Speicher & KI: the AI ring and the sidebar's line.
   const quota = useAiQuota(quotaPossible(boot.ai, !!boot.user.demo));
   const route = useSettingsRoute();
@@ -113,11 +123,11 @@ function SettingsScreen(props: UserSettingsProps) {
   // #settings/instance: the instance's overview (the sidebar's "Übersicht"
   // under "Instanz", #832).
   const atInstance = onHome && route.area === "admin" && admin;
-  useEffect(() => {
-    if (refused) history.replaceState(history.state, "", `${location.pathname}${location.search}${settingsHash({ area: "settings" })}`);
+  useLayoutSync(() => {
+    if (refused) window.history.replaceState(window.history.state, "", `${location.pathname}${location.search}${settingsHash({ area: "settings" })}`);
   }, [refused]);
-  const userSummaries = userTiles(boot, props.theme, t, quota, LOCALE_TAG);
-  const adminSummaries = useMemo(() => (summary ? adminTiles(summary, t) : {}), [summary, t]);
+  const userSummaries: Record<string, TileSummary> = userTiles(boot, props.theme, t, quota, LOCALE_TAG);
+  const adminSummaries = useMemo<Record<string, TileSummary>>(() => (summary ? adminTiles(summary, t) : {}), [summary, t]);
   const summaryOf = useCallback((s: SectionDef) => (s.area === "admin" ? adminSummaries[s.id] : userSummaries[s.id]), [adminSummaries, userSummaries]);
   const listed = useMemo(() => {
     const own = USER.filter((s) => sectionVisible(s, level));
@@ -128,9 +138,9 @@ function SettingsScreen(props: UserSettingsProps) {
   const groupName = (g: GroupMeta) => (g.id === "workspace" && g.area === "settings" ? t(`Arbeitsbereich „${boot.workspace.name}“`, `Workspace “${boot.workspace.name}”`) : tx(g.title));
   const root = useRef<HTMLDivElement>(null);
   // A new page starts at the top (the app scrolls an inner container).
-  useEffect(() => {
+  useLayoutSync(() => {
     if (!route.anchor) root.current?.scrollIntoView({ block: "start" });
-  }, [route.area, route.section, route.anchor]);
+  }, [route]);
   const group = found ? groups.find((g) => g.id === found.group && g.area === found.area) : undefined;
   const crumb = group ? (found?.area === "admin" ? t(`Instanz › ${tx(group.title)}`, `Instance › ${tx(group.title)}`) : groupName(group)) : "";
   return (
@@ -157,7 +167,7 @@ function SettingsScreen(props: UserSettingsProps) {
               anchor={route.anchor}
               level={found.area === "settings" ? levelProp : undefined}
               describePlace={props.describePlace}
-              detailActions={found.area === "admin" && !OWN_REFRESH.has(found.id) ? <AdminRefresh onSummary={() => void loadSummary()} /> : undefined}
+              detailActions={found.area === "admin" && !OWN_REFRESH.has(found.id) ? <AdminRefresh onSummary={() => { loadSummary().catch((e) => props.onError(errorMessage(e) ?? "")); }} /> : undefined}
             />
           ) : (
             <SettingsStart

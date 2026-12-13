@@ -1,4 +1,6 @@
 "use client";
+import { documentError, documentFailed } from "./document-action";
+import { ApiError } from "@/modules/ui/ui/ui";
 import { serverMessage } from "@/modules/i18n/server-message";
 // A synced block inside a document: the content of its synced page, edited
 // right here with its own live editor. Changes show up on every page that
@@ -40,7 +42,8 @@ function SyncedView({ node, deleteNode, extension, editor, selected }: NodeViewP
   const t = useT();
   const context = (extension.options as { context: () => SyncedContext }).context();
   const pageId = String(node.attrs.pageId || "");
-  const [data, setData] = useState<Loaded | null>(null);
+  const [loaded, setData] = useState<{ value: Loaded; userId: string } | null>(null);
+  const data = loaded?.userId === context.userId && loaded.value.page.id === pageId ? loaded.value : null;
   const [error, setError] = useState("");
   useEffect(() => {
     let alive = true;
@@ -49,26 +52,27 @@ function SyncedView({ node, deleteNode, extension, editor, selected }: NodeViewP
         const response = await fetch(`/api/pages/${pageId}`, { cache: "no-store" });
         const body = await response.json();
         if (!response.ok)
-          throw new Error(
+          throw new ApiError(
             response.status === 404
               ? t("Dieser synchronisierte Block wurde gelöscht.", "This synced block was deleted.")
               : response.status === 403
                 ? t("Du hast keinen Zugriff auf diesen synchronisierten Block.", "You have no access to this synced block.")
                 : serverMessage(body.error) || t("Nicht verfügbar", "Not available"),
+            response.status,
           );
         if (alive) {
-          setData(body);
+          setData({ value: body, userId: context.userId });
           setError("");
         }
       } catch (e) {
-        if (alive) setError((e as Error).message);
+        if (alive) setError(documentError(e));
       }
     };
-    void load();
+    load().catch(documentFailed);
     return () => {
       alive = false;
     };
-  }, [pageId]);
+  }, [pageId, context.userId]);
   const others = Math.max(0, (data?.syncedUsage?.count || 1) - 1);
   // Live: reading mode switches the host editor without drawing this again.
   const hostEditable = useEditorEditable(editor);

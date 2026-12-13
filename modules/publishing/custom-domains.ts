@@ -26,6 +26,7 @@ import type { Identity } from "@/modules/shared/types";
 
 export const VERIFY_PREFIX = "_flowplan-verify";
 const uuid = z.uuid();
+type DomainInput = { pageId?: string; host?: string; theme?: PublicationTheme };
 
 export function appHost() {
   try {
@@ -38,7 +39,7 @@ const LABEL = /^(?!-)[a-z0-9-]{1,63}(?<!-)$/;
 // A host name as typed (with or without https:// and path) in its stored
 // form, or an error: no IP addresses, no ports, no local names, not the
 // instance's own host.
-export function normalizeHost(raw: unknown) {
+export function normalizeHost(raw: string | undefined) {
   let text = z.string().trim().min(1).max(300).parse(raw).toLowerCase();
   if (text.includes("://")) {
     try {
@@ -111,7 +112,7 @@ export async function publicationTheme(pageId: string): Promise<PublicationTheme
     return {};
   }
 }
-export async function savePublicationTheme(user: Identity, input: Record<string, unknown>) {
+export async function savePublicationTheme(user: Identity, input: DomainInput) {
   const page = await requirePage(user, uuid.parse(input.pageId), true);
   await requirePublished(page.id);
   const theme = publicationThemeSchema.parse(input.theme ?? {});
@@ -181,7 +182,7 @@ export async function domainSettings(user: Identity, pageId: string) {
     theme: await publicationTheme(page.id),
   };
 }
-export async function addDomain(user: Identity, input: Record<string, unknown>) {
+export async function addDomain(user: Identity, input: DomainInput) {
   await requireEnabled();
   const page = await requirePage(user, uuid.parse(input.pageId), true);
   if (user.demo) throw new HttpError(403, "In der Demo nicht verfügbar. Registriere dich, um das zu nutzen.");
@@ -206,7 +207,7 @@ export async function addDomain(user: Identity, input: Record<string, unknown>) 
   }
   return await domainSettings(user, page.id);
 }
-export async function removeDomain(user: Identity, input: Record<string, unknown>) {
+export async function removeDomain(user: Identity, input: DomainInput) {
   const page = await requirePage(user, uuid.parse(input.pageId), true);
   const row = await domainOf(page.id);
   if (row) {
@@ -218,7 +219,7 @@ export async function removeDomain(user: Identity, input: Record<string, unknown
 
 // Checks the TXT record. A domain once verified stays verified until it is
 // removed; failed checks only note the reason.
-export async function verifyDomain(user: Identity, input: Record<string, unknown>) {
+export async function verifyDomain(user: Identity, input: DomainInput) {
   await requireEnabled();
   const pageId = uuid.parse(input.pageId);
   await requirePage(user, pageId, true);
@@ -229,7 +230,7 @@ export async function verifyDomain(user: Identity, input: Record<string, unknown
   try {
     if ((await txtRecords(`${VERIFY_PREFIX}.${row.host}`)).some((value) => value.trim() === row.token)) method = "dns";
   } catch (error) {
-    reason = `DNS: ${(error as Error).message}`;
+    reason = `DNS: ${String(z.util.isObject(error) ? error.message : undefined)}`;
   }
   // Rights and the row may have changed while the checks ran.
   await requirePage(user, pageId, true);
@@ -275,7 +276,7 @@ export async function hostState(rawHost: string): Promise<HostState> {
   return { status: "verified", token: row.public_token };
 }
 // Caddy's on-demand TLS asks before it requests a certificate.
-export async function domainAllowed(rawHost: unknown) {
+export async function domainAllowed(rawHost: string) {
   try {
     return (await hostState(normalizeHost(rawHost))).status === "verified";
   } catch {

@@ -6,7 +6,7 @@ import { test, expect, type Locator, type Page } from "@playwright/test";
 // A test server may sign every test in as the same person, so the test puts
 // the default back.
 const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
-async function command(page: Page, data: Record<string, unknown>) {
+async function command<Input extends { action: string }>(page: Page, data: Input) {
   const r = await page.request.post("/api/command", { headers: { origin }, data });
   expect(r.ok(), await r.text()).toBe(true);
   return r.json();

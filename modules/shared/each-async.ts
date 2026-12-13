@@ -77,7 +77,7 @@ export async function replaceAsync(
   const parts: string[] = [];
   let last = 0;
   for (const m of text.matchAll(pattern)) {
-    parts.push(text.slice(last, m.index), await fn(m[0], ...(m.slice(1) as string[])));
+    parts.push(text.slice(last, m.index), await fn(m[0], ...m.slice(1)));
     last = m.index + m[0].length;
   }
   parts.push(text.slice(last));

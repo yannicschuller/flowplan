@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { createdResult } from "../helpers/created-result";
 
 // A chart for someone who may only read (#850): no "Diagramm
 // konfigurieren" on the database's chart view nor on a dashboard's chart
@@ -12,7 +13,7 @@ test("a reader sees no “Configure chart”, but keeps the CSV", async ({ page 
   page.on("pageerror", (e) => errors.push(e.message));
   await page.request.post("/api/auth/demo", { headers: { origin } });
   const boot = await (await page.request.get("/api/bootstrap")).json();
-  const command = async (data: Record<string, unknown>) => {
+  const command = async <Input extends { action: string }>(data: Input) => {
     const response = await page.request.post("/api/command", { headers: { origin }, data });
     expect(response.ok(), await response.text()).toBe(true);
     return response.json();
@@ -20,7 +21,7 @@ test("a reader sees no “Configure chart”, but keeps the CSV", async ({ page 
   await command({ action: "profile.onboarded", workspaceId: boot.workspace.id });
   const where = { workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id };
   const tag = `${info.project.name} ${Date.now()}`;
-  const db = (await command({ action: "page.create", ...where, title: `Tickets ${tag}`, kind: "database" })).id as string;
+  const db = createdResult(await command({ action: "page.create", ...where, title: `Tickets ${tag}`, kind: "database" })).id;
   const version = (await (await page.request.get(`/api/pages/${db}`)).json()).database.version;
   await command({
     action: "database.update",
@@ -33,7 +34,7 @@ test("a reader sees no “Configure chart”, but keeps the CSV", async ({ page 
     views: [{ id: "chart", name: "Auswertung", type: "chart", filters: [], sorts: [], chart: { kind: "bar", xField: "status", aggregate: "count", dateBucket: "month", order: "label_asc", includeEmpty: false, showValues: true } }],
   });
   for (const [title, status] of [["A", "Offen"], ["B", "Erledigt"]]) await command({ action: "row.create", pageId: db, cells: { title, status } });
-  const dashboard = (await command({ action: "page.create", ...where, title: `Übersicht ${tag}`, kind: "dashboard" })).id as string;
+  const dashboard = createdResult(await command({ action: "page.create", ...where, title: `Übersicht ${tag}`, kind: "dashboard" })).id;
   await command({ action: "dashboard.save", pageId: dashboard, tiles: [{ id: "chart", type: "chart", size: "full", source: db, view: "chart", kind: "bar", xField: "status", aggregate: "count" }] });
 
   // With edit rights the database's chart offers it.

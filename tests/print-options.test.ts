@@ -3,13 +3,16 @@
 // permissions, the bootstrap and the archive round trip.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { z } from "zod";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Window } from "happy-dom";
 import type { Identity } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-print-options-"));
 process.env.APP_URL = "https://flowplan.example.test";
+const { HttpError } = await import("../modules/platform/http-error");
 const { run, id, one } = await import("../modules/platform/db");
 const { createWorkspace } = await import("../modules/workspaces/seed");
 const { command, bootstrap } = await import("../modules/api/api");
@@ -19,10 +22,10 @@ const { exportPrintHtml } = await import("../modules/import-export/export-pdf");
 const { workspacePrintPresets, userPrintSettings } = await import("../modules/import-export/print-settings");
 const P = await import("../modules/shared/print-options");
 
-async function account(name: string) {
+async function account(name: string): Promise<Identity> {
   const uid = id();
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${name}@example.test`);
-  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" } as unknown as Identity;
+  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" };
 }
 const owner = await account("druck-owner"),
   member = await account("druck-member"),
@@ -54,13 +57,14 @@ test("options: stored values are read key by key, unknown values become the defa
 });
 
 test("options: cover, icon, tags and properties leave the copy of a page or record", () => {
-  const doc = new Window().document;
+  const win = new Window();
+  const doc = win.document;
   const page = () => {
     doc.body.innerHTML =
       '<article class="page-content"><div class="page-cover">C<button class="cover-change">Cover ändern</button></div><div class="document-header"><button class="large-page-icon">I</button><div class="page-title">T</div></div>' +
       '<section class="page-properties"><div class="page-properties-tags">#tag</div><dl class="page-properties-list">Status</dl></section><div class="document-editor"><p>Text</p></div>' +
       '<div class="row-detail"><div class="row-cover">RC</div><h2><span class="row-title-icon">RI</span>Eintrag</h2><div class="row-properties">Felder</div></div></article>';
-    return doc.querySelector(".page-content")! as unknown as Element;
+    return z.custom<Element>((node) => node instanceof win.Element).parse(doc.querySelector(".page-content"));
   };
   let copy = page();
   P.applyPrintOptions(copy, P.DEFAULT_PRINT_OPTIONS);
@@ -110,8 +114,8 @@ test("options: the style sheet sets paper, page numbers, title size, typefaces a
 });
 
 test("the combined print view follows the options", async () => {
-  const root = ((await command(owner, { action: "page.create", workspaceId: wid, spaceId: space.id, title: "Handbuch" })) as { id: string }).id;
-  const child = ((await command(owner, { action: "page.create", workspaceId: wid, spaceId: space.id, title: "Kapitel", parentId: root })) as { id: string }).id;
+  const root = createdResult(await command(owner, { action: "page.create", workspaceId: wid, spaceId: space.id, title: "Handbuch" })).id;
+  const child = createdResult(await command(owner, { action: "page.create", workspaceId: wid, spaceId: space.id, title: "Kapitel", parentId: root })).id;
   const html = '<p>Siehe <a href="https://example.org/x">Quelle</a></p>';
   await run("UPDATE documents SET html=?,state=? WHERE page_id=?", html, htmlState(html), child);
   const before = (await exportPrintHtml(owner, { pageId: root, children: true })).html;
@@ -131,7 +135,8 @@ test("the combined print view follows the options", async () => {
 
 test("presets: everyone keeps their own; only owners change the workspace's, guests never", async () => {
   // Personal: the last choice and the own list.
-  const saved = (await command(member, { action: "profile.print", options: CLEAN, presets: [{ id: "mine-1", name: " Intern ", options: { cover: false } }] })) as { last: unknown; presets: { name: string; options: { cover: boolean; tags: boolean } }[] };
+  const personal = z.object({ last: z.unknown(), presets: z.array(z.object({ name: z.string(), options: z.object({ cover: z.boolean(), tags: z.boolean() }) })) });
+  const saved = personal.parse(await command(member, { action: "profile.print", options: CLEAN, presets: [{ id: "mine-1", name: " Intern ", options: { cover: false } }] }));
   assert.deepEqual(saved.last, CLEAN);
   assert.equal(saved.presets[0].name, "Intern");
   assert.equal(saved.presets[0].options.cover, false);
@@ -149,20 +154,21 @@ test("presets: everyone keeps their own; only owners change the workspace's, gue
     { id: "intern", name: "Intern", options: P.DEFAULT_PRINT_OPTIONS },
     { id: "extern", name: "Sauber für extern", options: CLEAN },
   ];
-  const result = (await command(owner, { action: "workspace.printPresets", workspaceId: wid, presets, defaultId: "extern" })) as { presets: unknown[]; defaultId: string };
+  const workspace = z.object({ presets: z.array(z.unknown()), defaultId: z.string().nullable() });
+  const result = workspace.parse(await command(owner, { action: "workspace.printPresets", workspaceId: wid, presets, defaultId: "extern" }));
   assert.equal(result.presets.length, 2);
   assert.equal(result.defaultId, "extern");
   await assert.rejects(command(member, { action: "workspace.printPresets", workspaceId: wid, presets: [] }), { status: 403 });
   await assert.rejects(command(guest, { action: "workspace.printPresets", workspaceId: wid, presets: [] }), { status: 403 });
   assert.equal((await workspacePrintPresets(wid)).presets.length, 2);
   // A default that is not in the list is none.
-  const none = (await command(owner, { action: "workspace.printPresets", workspaceId: wid, presets, defaultId: "gone" })) as { defaultId: string | null };
+  const none = workspace.parse(await command(owner, { action: "workspace.printPresets", workspaceId: wid, presets, defaultId: "gone" }));
   assert.equal(none.defaultId, null);
   await command(owner, { action: "workspace.printPresets", workspaceId: wid, presets, defaultId: "extern" });
 
   // Delivered to members and guests in the bootstrap.
   for (const person of [member, guest]) {
-    const boot = (await bootstrap(person, wid)) as { printPresets: { presets: { name: string }[]; defaultId: string }; print: { presets: unknown[] } };
+    const boot = await bootstrap(person, wid);
     assert.deepEqual(boot.printPresets.presets.map((p) => p.name), ["Intern", "Sauber für extern"]);
     assert.equal(boot.printPresets.defaultId, "extern");
     assert.ok(Array.isArray(boot.print.presets));
@@ -188,12 +194,16 @@ test("archive round trip: the workspace's presets and its default come along, ch
   const other = await createWorkspace(restorer.id, "JSON-Ziel");
   const otherSpace = (await one<{ id: string }>("SELECT id FROM spaces WHERE workspace_id=?", other))!;
   const backup = { format: "flowplan-1", workspace: { ...json, printPresets: { ...json.printPresets, presets: [...json.printPresets.presets, { id: "bad", name: "", options: {} }] } }, pages: [] };
-  const imported = (await command(restorer, { action: "workspace.import", workspaceId: other, spaceId: otherSpace.id, backup })) as { omittedSettings: { printPresets: number } };
+  const imported = z.object({ omittedSettings: z.object({ printPresets: z.number() }) }).parse(await command(restorer, { action: "workspace.import", workspaceId: other, spaceId: otherSpace.id, backup }));
   assert.equal(imported.omittedSettings.printPresets, 1);
   assert.equal((await workspacePrintPresets(other)).presets.length, 2);
   // Not an owner of the target: nothing is taken over.
   const foreign = await createWorkspace(owner.id, "Fremd");
   await run("INSERT INTO members VALUES(?,?,?)", foreign, restorer.id, "editor");
-  const notOwner = await importArchive(restorer, foreign, zip).catch(() => null);
-  if (notOwner) assert.equal((await workspacePrintPresets(foreign)).presets.length, 0);
+  try {
+    await importArchive(restorer, foreign, zip);
+  } catch (error) {
+    if (!(error instanceof HttpError && error.status === 403)) throw error;
+  }
+  assert.equal((await workspacePrintPresets(foreign)).presets.length, 0);
 });

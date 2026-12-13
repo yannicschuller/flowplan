@@ -4,14 +4,16 @@
 // a target, allowed senders and an optional signing key, copy the webhook
 // URL (or the IMAP address), rotate the token and remove them.
 import { displayDateTime } from "@/modules/shared/display-date";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useRef, useState } from "react";
+import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
+import { useLiveRef } from "@/modules/ui/ui/use-live-ref";
 import { ArrowsClockwise, Copy, EnvelopeSimple, Plus, Trash } from "@phosphor-icons/react";
 import { tr } from "@/modules/i18n/locale-tag";
 import { serverMessage } from "@/modules/i18n/server-message";
 import type { Page } from "@/modules/shared/types";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { confirmDanger } from "@/modules/ui/ui/confirm-dialog";
-import { api } from "@/modules/ui/ui/ui";
+import { api, friendlyError } from "@/modules/ui/ui/ui";
 import { Select } from "@/modules/ui/ui/select";
 import { SettingGroup } from "@/modules/settings-kit/ui/settings-ui";
 import { EmptyState, StatusBadge } from "@/modules/ui/ui/form-primitives";
@@ -33,9 +35,17 @@ type Listing = { imap: boolean; domain: string; addresses: Address[] };
 
 const when = (ms: number | null) =>
   ms ? displayDateTime(new Date(ms)) : tr("noch nie", "never yet");
-const copy = (text: string) => void navigator.clipboard.writeText(text).catch(() => {});
 
-export function InboundMailSettings({ workspaceId, pages, onError }: { workspaceId: string; pages: Page[]; onError: (message: string) => void }) {
+type InboundProps = { workspaceId: string; pages: Page[]; onError: (message: string) => void };
+type InboundAction =
+  | { action: "inbound.save"; pageId: string; label: string; senders: string[]; secret?: string }
+  | { action: "inbound.rotate" | "inbound.delete"; id: string };
+
+export function InboundMailSettings(props: InboundProps) {
+  return <WorkspaceAddresses key={props.workspaceId} {...props} />;
+}
+
+function WorkspaceAddresses({ workspaceId, pages, onError }: InboundProps) {
   const t = useT();
   const [data, setData] = useState<Listing | null>(null);
   const [pageId, setPageId] = useState("");
@@ -43,52 +53,82 @@ export function InboundMailSettings({ workspaceId, pages, onError }: { workspace
   const [senders, setSenders] = useState("");
   const [secret, setSecret] = useState("");
   const [busy, setBusy] = useState(false);
-  const targets = pages.filter((p) => !p.deleted_at && !p.synced && !p.journal_date && (p.kind === "document" || p.kind === "database" || p.kind === "workflow"));
-  const load = useCallback(async () => {
-    setData(await api<Listing>(`/api/inbound-mail?workspace=${workspaceId}`));
-  }, [workspaceId]);
-  useEffect(() => {
-    void load().catch((e) => onError((e as Error).message));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [load]);
-  const act = async (body: Record<string, unknown>) => {
+  const [adding, setAdding] = useState(false);
+  const [reload, setReload] = useState(0);
+  const [failed, setFailed] = useState(false);
+  const pending = useRef(false);
+  const liveError = useLiveRef(onError);
+  const targets = pages.filter((p) => p.workspace_id === workspaceId && !p.deleted_at && !p.synced && !p.journal_date && (p.kind === "document" || p.kind === "database" || p.kind === "workflow"));
+  const canCreate = !!data && targets.some((p) => p.id === pageId) && !!senders.trim();
+  const load = useCallback((signal: AbortSignal) =>
+    api<Listing>(`/api/inbound-mail?workspace=${workspaceId}`, undefined, {}, signal), [workspaceId]);
+  useAbortableTask(load, {
+    reload,
+    onSuccess: (next) => {
+      setData(next);
+      setBusy(false);
+      pending.current = false;
+    },
+    onError: (error) => {
+      setFailed(true);
+      setBusy(false);
+      pending.current = false;
+      onError(friendlyError(error));
+    },
+  });
+  function refresh() {
+    setData(null);
+    setFailed(false);
+    setReload((n) => n + 1);
+  }
+  async function act(body: InboundAction) {
+    if (!liveError.current || pending.current || !data) return;
+    pending.current = true;
+    setBusy(true);
     try {
       await api("/api/command", { workspaceId, ...body });
-      await load();
-      return true;
-    } catch (e) {
-      onError((e as Error).message);
-      return false;
+      if (!liveError.current) return;
+      if (body.action === "inbound.save") {
+        setLabel("");
+        setSenders("");
+        setSecret("");
+        setAdding(false);
+      }
+      refresh();
+    } catch (error) {
+      pending.current = false;
+      setBusy(false);
+      liveError.current?.(friendlyError(error));
     }
-  };
-  const [adding, setAdding] = useState(false);
+  }
+  async function copy(text: string) {
+    try {
+      await navigator.clipboard.writeText(text);
+    } catch {
+      liveError.current?.(friendlyError(null));
+    }
+  }
+  const unexpectedError = () => liveError.current?.(friendlyError(null));
   const form = (
     <form
       method="post"
       action="/api/auth/no-script"
       className="ws-form display-grid gap-fixed-14"
-      onSubmit={async (e) => {
+      onSubmit={(e) => {
         e.preventDefault();
-        setBusy(true);
-        const ok = await act({
+        if (!canCreate) return;
+        act({
           action: "inbound.save",
           pageId,
           label: label.trim(),
           senders: senders.split(/[\s,;]+/).filter(Boolean),
-          ...(secret.trim() ? { secret: secret.trim() } : {}),
-        });
-        setBusy(false);
-        if (ok) {
-          setLabel("");
-          setSenders("");
-          setSecret("");
-          setAdding(false);
-        }
+          ...(!!secret.trim() && { secret: secret.trim() }),
+        }).catch(unexpectedError);
       }}
     >
       <div className="ws-field display-grid gap-fixed-6 min-w-0">
         <label htmlFor="inbound-target">{t("Ziel der E-Mails", "Target of the e-mails")}</label>
-        <Select id="inbound-target" required value={pageId} onChange={(e) => setPageId(e.target.value)}>
+        <Select id="inbound-target" disabled={busy} required value={pageId} onChange={(e) => setPageId(e.target.value)}>
           <option value="">{t("Ziel wählen …", "Choose a target …")}</option>
           {targets.map((p) => (
             <option key={p.id} value={p.id}>
@@ -100,23 +140,23 @@ export function InboundMailSettings({ workspaceId, pages, onError }: { workspace
       </div>
       <div className="ws-field display-grid gap-fixed-6 min-w-0">
         <label htmlFor="inbound-label">{t("Bezeichnung (optional)", "Label (optional)")}</label>
-        <input id="inbound-label" value={label} onChange={(e) => setLabel(e.target.value)} maxLength={100} />
+        <input disabled={busy} id="inbound-label" value={label} onChange={(e) => setLabel(e.target.value)} maxLength={100} />
       </div>
       <div className="ws-field display-grid gap-fixed-6 min-w-0">
         <label htmlFor="inbound-senders">{t("Erlaubte Absender", "Allowed senders")}</label>
-        <input id="inbound-senders" required value={senders} onChange={(e) => setSenders(e.target.value)} placeholder="firma.de, ada@example.org" aria-describedby="inbound-senders-hint" />
+        <input disabled={busy} id="inbound-senders" required value={senders} onChange={(e) => setSenders(e.target.value)} placeholder="firma.de, ada@example.org" aria-describedby="inbound-senders-hint" />
         <small id="inbound-senders-hint">{t("Adressen oder Domains, durch Komma getrennt.", "Addresses or domains, separated by commas.")}</small>
       </div>
       <div className="ws-field display-grid gap-fixed-6 min-w-0">
         <label htmlFor="inbound-secret">{t("Signaturschlüssel (optional)", "Signing key (optional)")}</label>
-        <input id="inbound-secret" value={secret} onChange={(e) => setSecret(e.target.value)} type="password" autoComplete="off" aria-describedby="inbound-secret-hint" />
+        <input disabled={busy} id="inbound-secret" value={secret} onChange={(e) => setSecret(e.target.value)} type="password" autoComplete="off" aria-describedby="inbound-secret-hint" />
         <small id="inbound-secret-hint">{t("Für die HMAC-Prüfung des Webhooks.", "For the HMAC check of the webhook.")}</small>
       </div>
       <div className="ws-form-actions">
         <button type="button" className="button" onClick={() => setAdding(false)} disabled={busy}>
           {t("Abbrechen", "Cancel")}
         </button>
-        <button className="button primary" disabled={busy || !pageId || !senders.trim()}>
+        <button className="button primary" disabled={busy || !canCreate}>
           {t("Adresse anlegen", "Create address")}
         </button>
       </div>
@@ -138,6 +178,7 @@ export function InboundMailSettings({ workspaceId, pages, onError }: { workspace
         ) : undefined
       }
     >
+      {failed && <button type="button" className="button" onClick={refresh}>{t("Erneut versuchen", "Try again")}</button>}
       {adding && <div className="setting-row wide">{form}</div>}
       {data && !data.addresses.length && !adding && (
         <div className="setting-row wide">
@@ -182,7 +223,7 @@ export function InboundMailSettings({ workspaceId, pages, onError }: { workspace
                   </small>
                 </div>
                 <span className="ws-item-controls min-w-0">
-                  <button type="button" className="icon-button" title={t("Adresse kopieren", "Copy address")} aria-label={t("Adresse kopieren", "Copy address")} onClick={() => copy(address)}>
+                  <button type="button" className="icon-button" title={t("Adresse kopieren", "Copy address")} aria-label={t("Adresse kopieren", "Copy address")} disabled={busy} onClick={() => copy(address).catch(unexpectedError)}>
                     <Copy size={18} />
                   </button>
                   <button
@@ -190,9 +231,11 @@ export function InboundMailSettings({ workspaceId, pages, onError }: { workspace
                     className="icon-button"
                     title={t("Neues Token erzeugen", "Generate a new token")}
                     aria-label={t("Neues Token erzeugen", "Generate a new token")}
-                    onClick={async () => {
-                      if (await confirmDanger(t("Die bisherige Adresse funktioniert danach nicht mehr. Fortfahren?", "The current address stops working. Continue?"), t("Neu erzeugen", "Regenerate")))
-                        void act({ action: "inbound.rotate", id: a.id });
+                    disabled={busy}
+                    onClick={() => {
+                      confirmDanger(t("Die bisherige Adresse funktioniert danach nicht mehr. Fortfahren?", "The current address stops working. Continue?"), t("Neu erzeugen", "Regenerate"))
+                        .then((ok) => { if (ok) return act({ action: "inbound.rotate", id: a.id }); })
+                        .catch(unexpectedError);
                     }}
                   >
                     <ArrowsClockwise size={18} />
@@ -202,8 +245,11 @@ export function InboundMailSettings({ workspaceId, pages, onError }: { workspace
                     className="icon-button ws-danger-icon"
                     title={t("Löschen", "Delete")}
                     aria-label={t("E-Mail-Eingang löschen", "Delete inbound address")}
-                    onClick={async () => {
-                      if (await confirmDanger(t("Diesen E-Mail-Eingang löschen?", "Delete this inbound address?"), t("Löschen", "Delete"))) void act({ action: "inbound.delete", id: a.id });
+                    disabled={busy}
+                    onClick={() => {
+                      confirmDanger(t("Diesen E-Mail-Eingang löschen?", "Delete this inbound address?"), t("Löschen", "Delete"))
+                        .then((ok) => { if (ok) return act({ action: "inbound.delete", id: a.id }); })
+                        .catch(unexpectedError);
                     }}
                   >
                     <Trash size={18} />

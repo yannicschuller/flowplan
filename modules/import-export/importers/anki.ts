@@ -29,6 +29,8 @@
 import { IN_MEMORY_FILE_MB } from "@/modules/instance/upload-limit";
 import { readFileSync, statSync } from "node:fs";
 import sanitize from "sanitize-html";
+import { z } from "zod";
+import { gradeSchema } from "ts-fsrs";
 import { eq } from "drizzle-orm";
 import { id } from "@/modules/platform/db";
 import { orm } from "@/modules/platform/orm";
@@ -262,7 +264,13 @@ const withMasks = (html: string, occlusion: Occlusion) => html.replace(/<img\b/i
 
 // What each role of a note gathers: its fields' HTML, in field order.
 function sides(note: AnkiNote, mapping: NotetypeMapping) {
-  const out: Record<AnkiRole, string[]> = { front: [], back: [], hint: [], extra: [], skip: [] };
+  const out = {
+    front: new Array<string>(),
+    back: new Array<string>(),
+    hint: new Array<string>(),
+    extra: new Array<string>(),
+    skip: new Array<string>(),
+  } satisfies Record<AnkiRole, string[]>;
   note.fields.forEach((value, i) => {
     const role = mapping.roles[i] || "skip";
     if (value.trim()) out[role].push(value);
@@ -413,32 +421,32 @@ export function planAnki(pkg: AnkiPackage, options: AnkiOptions, title: string, 
     const subdecks = [...group.subdecks].sort().slice(0, 1000);
     const fields: Field[] = [
       { id: "title", name: ct("Vorderseite", "Front"), type: "text" },
-      ...(!richBack ? [{ id: "back", name: ct("Rückseite", "Back"), type: "text" } as Field] : []),
-      ...(hints ? [{ id: "hint", name: ct("Hinweis", "Hint"), type: "text" } as Field] : []),
-      ...(extras ? [{ id: "extra", name: ct("Zusatz", "Extra"), type: "text" } as Field] : []),
+      ...(!richBack ? [{ id: "back", name: ct("Rückseite", "Back"), type: "text" } satisfies Field] : []),
+      ...(hints ? [{ id: "hint", name: ct("Hinweis", "Hint"), type: "text" } satisfies Field] : []),
+      ...(extras ? [{ id: "extra", name: ct("Zusatz", "Extra"), type: "text" } satisfies Field] : []),
       { id: "tags", name: "Tags", type: "multiselect", options: tagOptions },
       { id: "type", name: ct("Kartentyp", "Card type"), type: "select", options: TYPE_OPTIONS() },
-      ...(subdecks.length ? [{ id: "deck", name: ct("Deck", "Deck"), type: "select", options: subdecks } as Field] : []),
+      ...(subdecks.length ? [{ id: "deck", name: ct("Deck", "Deck"), type: "select", options: subdecks } satisfies Field] : []),
     ];
     const views: View[] = [
-      { id: "study", name: ct("Lernen", "Study"), type: "study", filters: [], sorts: [], default: true } as View,
-      { id: "table", name: ct("Alle Karten", "All cards"), type: "table", filters: [], sorts: [] } as View,
+      { id: "study", name: ct("Lernen", "Study"), type: "study", filters: [], sorts: [], default: true },
+      { id: "table", name: ct("Alle Karten", "All cards"), type: "table", filters: [], sorts: [] },
     ];
     const study = studySettingsSchema.parse({
       version: 1,
       type: { field: "type" },
       front: richFront ? { document: "above" } : { field: "title" },
       back: richBack ? { document: richFront ? "below" : "all" } : { field: "back" },
-      ...(hints ? { hint: { field: "hint" } } : {}),
-      ...(extras ? { extra: { field: "extra" } } : {}),
+      ...(hints && { hint: { field: "hint" } }),
+      ...(extras && { extra: { field: "extra" } }),
       tags: { field: "tags" },
       // The sub-decks: values of "Deck", each may get weights of its own.
-      ...(subdecks.length ? { subdeck: { field: "deck" } } : {}),
+      ...(!!subdecks.length && { subdeck: { field: "deck" } }),
       reverse,
     });
     const records = roleSides.map(({ note, mapping, sides: s, occlusion }) => {
       const rowId = id();
-      rows.set(note.id, { rowId, deck: deckIndex, mapping, ...(occlusion?.occlusion ? { occlusion: occlusion.numbers } : {}) });
+      rows.set(note.id, { rowId, deck: deckIndex, mapping, ...(!!occlusion?.occlusion && { occlusion: occlusion.numbers }) });
       if (mapping.kind === "occlusion" && mapping.type !== "occlusion") report.add("block", "Bildverdeckung: als Vorder-/Rückseite mit dem Bild übernommen (ohne Masken).", key);
       const front = join(s.front),
         back = join(s.back);
@@ -456,15 +464,15 @@ export function planAnki(pkg: AnkiPackage, options: AnkiOptions, title: string, 
             : backHtml
           : "";
       const deck = separate ? "" : (paths.get(note.id) || []).slice(1).join("::").slice(0, 100);
-      const cells: Record<string, unknown> = {
+      const cells = {
         // A picture without header is named by its file.
         title: (ankiPlain(front) || (masks ? mediaName(FIRST_IMAGE.exec(front + back)?.[1] || "") : "")).slice(0, 1000),
-        ...(!richBack ? { back: ankiText(back) } : {}),
-        ...(hints && s.hint.length ? { hint: ankiText(join(s.hint)) } : {}),
-        ...(extras && s.extra.length ? { extra: ankiText(join(s.extra)) } : {}),
+        ...(!richBack && { back: ankiText(back) }),
+        ...(hints && !!s.hint.length && { hint: ankiText(join(s.hint)) }),
+        ...(extras && !!s.extra.length && { extra: ankiText(join(s.extra)) }),
         tags: note.tags.filter((t) => known.has(t)),
         type: typeOption(mapping.type),
-        ...(deck && subdecks.includes(deck) ? { deck } : {}),
+        ...(!!deck && subdecks.includes(deck) && { deck }),
       };
       return { id: rowId, cells, html };
     });
@@ -531,15 +539,16 @@ export function planAnki(pkg: AnkiPackage, options: AnkiOptions, title: string, 
 // ---- the import ----
 
 export type AnkiImportOptions = { dryRun?: boolean; anki?: unknown; zone?: string };
-const parseOptions = (raw: unknown): AnkiOptions => {
-  if (typeof raw === "string" && raw.trim()) {
+const parseOptions = ({ anki: raw }: AnkiImportOptions): AnkiOptions => {
+  const json = z.string().safeParse(raw).data;
+  if (json?.trim()) {
     try {
-      raw = JSON.parse(raw);
+      raw = JSON.parse(json);
     } catch {
       throw new HttpError(400, "Ungültige Zuordnung.");
     }
   }
-  return ankiOptionsSchema.parse(raw && typeof raw === "object" ? raw : {});
+  return ankiOptionsSchema.parse(z.util.isObject(raw) || Array.isArray(raw) ? raw : {});
 };
 
 export async function importAnki(
@@ -550,7 +559,7 @@ export async function importAnki(
   options: AnkiImportOptions = {},
 ): Promise<(ImportPreview | ImportResult) & { anki: AnkiPreview; reviews?: number }> {
   await requireSpace(user, workspaceId, spaceId);
-  const opts = parseOptions(options.anki);
+  const opts = parseOptions(options);
   if (!("bytes" in file) && statSync(file.path).size > ARCHIVE_LIMIT) throw new HttpError(413, "Anki-Pakete dürfen höchstens 100 MB groß sein.");
   const bytes = "bytes" in file ? file.bytes : readFileSync(file.path);
   const pkg = await readAnkiPackage(bytes);
@@ -567,7 +576,7 @@ export async function importAnki(
     await jobProgress(0.85);
     reviews = await replayAnki(user, pkg, plan, studyZone(options.zone));
   }
-  return { ...result, anki: plan.preview, ...(opts.state ? { reviews } : {}) };
+  return { ...result, anki: plan.preview, ...(opts.state && { reviews }) };
 }
 
 // The cards of a note as Flowplan's: Basic's first template is the card,
@@ -581,7 +590,8 @@ export function cardSub(mapping: Pick<Mapped, "type">, ord: number, occlusion?: 
 // FSRS memory Anki stored with the card (≥ 23.10).
 function ankiMemory(data: string) {
   try {
-    const parsed = JSON.parse(data || "{}") as { s?: unknown; d?: unknown };
+    const parsed: z.JSONType = JSON.parse(data || "{}");
+    if (!z.util.isObject(parsed)) return undefined;
     const s = Number(parsed.s),
       d = Number(parsed.d);
     return Number.isFinite(s) && s > 0 && Number.isFinite(d) && d >= 1 && d <= 10 ? { stability: s, difficulty: d } : undefined;
@@ -591,9 +601,16 @@ function ankiMemory(data: string) {
 }
 async function replayAnki(user: Identity, pkg: AnkiPackage, plan: AnkiPlan, zone: string) {
   const byCard = new Map<string, { at: number; rating: 1 | 2 | 3 | 4 }[]>();
-  for (const r of pkg.reviews)
-    if (r.ease >= 1 && r.ease <= 4 && r.type >= 0 && r.type <= 3 && Number.isFinite(r.at) && r.at > 0)
-      pushTo(byCard, r.cid, { at: r.at, rating: r.ease as 1 | 2 | 3 | 4 });
+  for (const { ease, type, at, cid } of pkg.reviews) {
+    if (!(ease >= 1 && ease <= 4 && type >= 0 && type <= 3 && Number.isFinite(at) && at > 0)) continue;
+    if (ease === 1 || ease === 2 || ease === 3 || ease === 4) pushTo(byCard, cid, { at, rating: ease });
+    else pushTo(byCard, cid, {
+      at,
+      get rating() {
+        return gradeSchema.parse(ease);
+      },
+    });
+  }
   const perRow = new Map<string, { rowId: string; sub: string; reviews: { at: number; rating: 1 | 2 | 3 | 4 }[]; suspended: boolean; memory?: { stability: number; difficulty: number } }[]>();
   for (const card of pkg.cards) {
     const row = plan.rows.get(card.nid);
@@ -612,7 +629,8 @@ async function replayAnki(user: Identity, pkg: AnkiPackage, plan: AnkiPlan, zone
   for (const rowIds of decks.values()) {
     const [page] = await orm.select({ page_id: rowsTable.page_id }).from(rowsTable).where(eq(rowsTable.id, rowIds[0])).limit(1);
     if (!page) continue;
-    total += await importStudyHistory(user, page.page_id as string, rowIds.flatMap((r) => perRow.get(r) || []), zone);
+    if (page.page_id === null) throw new HttpError(404, "Seite nicht gefunden.");
+    total += await importStudyHistory(user, page.page_id, rowIds.flatMap((r) => perRow.get(r) || []), zone);
   }
   return total;
 }

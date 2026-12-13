@@ -10,7 +10,7 @@ let known = false;
 export function fullWidthPages(): boolean {
   return current;
 }
-export function setFullWidthPagesLocal(value: unknown) {
+export function setFullWidthPagesLocal(value: Parameters<typeof fullWidthPagesOf>[0]) {
   const next = fullWidthPagesOf(value);
   const changed = next !== current || !known;
   known = true;

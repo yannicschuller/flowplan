@@ -1,6 +1,7 @@
 // Checks for everything that is uploaded (members, guests, forms): sizes the
 // server can rely on, file names without path or control characters, a
 // type that matches the content, and photos without their location.
+import { isOneOf } from "@/modules/shared/is-one-of";
 import { closeSync, createReadStream, createWriteStream, fstatSync, openSync, readSync, renameSync, rmSync } from "node:fs";
 import { pipeline } from "node:stream/promises";
 import { HttpError } from "@/modules/platform/http-error";
@@ -58,8 +59,8 @@ export const RECORDING_MIMES = ["audio/webm", "audio/ogg", "audio/mp4"] as const
 export type RecordingMime = (typeof RECORDING_MIMES)[number];
 export function recordingMime(claimed: string, head: Buffer): RecordingMime | null {
   const base = (claimed || "").toLowerCase().split(";")[0].trim();
-  if (!(RECORDING_MIMES as readonly string[]).includes(base)) return null;
-  return verifiedMime(base, head) === base ? (base as RecordingMime) : null;
+  if (!isOneOf(RECORDING_MIMES, base)) return null;
+  return verifiedMime(base, head) === base ? base : null;
 }
 
 /* ---------- Location in photos ---------- */
@@ -215,11 +216,11 @@ function clearGps(segment: Buffer, tiff: number) {
     const gps = tiff + u32(entry + 8);
     if (gps + 2 > segment.length) return;
     const count = u16(gps);
-    const sizes: Record<number, number> = { 1: 1, 2: 1, 3: 2, 4: 4, 5: 8, 7: 1, 9: 4, 10: 8 };
+    const sizes = new Map([[1, 1], [2, 1], [3, 2], [4, 4], [5, 8], [7, 1], [9, 4], [10, 8]]);
     for (let k = 0; k < count; k++) {
       const field = gps + 2 + k * 12;
       if (field + 12 > segment.length) break;
-      const bytes = (sizes[u16(field + 2)] || 1) * u32(field + 4);
+      const bytes = (sizes.get(u16(field + 2)) ?? 1) * u32(field + 4);
       // Values longer than four bytes live elsewhere: zero them too.
       if (bytes > 4) {
         const at = tiff + u32(field + 8);

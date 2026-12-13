@@ -25,7 +25,7 @@ import { rowsTable } from "@/modules/platform/db-schema/rows";
 import { usersTable } from "@/modules/platform/db-schema/users";
 import { calendarRange } from "@/modules/database-model/database-calendar";
 import { personIds } from "@/modules/database-model/person-values";
-import type { Field, Identity, View } from "@/modules/shared/types";
+import type { Field, Identity, Row, View } from "@/modules/shared/types";
 import { fullMember, timeOf, type MeetingRow } from "@/modules/calls/meetings";
 import { occurrenceStarts, validZone } from "@/modules/shared/time";
 import { MAX_DURATION_MIN, MIN_DURATION_MIN } from "@/modules/calls/meeting-rules";
@@ -38,7 +38,7 @@ export const FREEBUSY_MAX_PEOPLE = 30;
 // Overlapping and touching blocks as one, sorted, clipped to [from, to).
 export function mergeBlocks(blocks: Block[], from: number, to: number): Block[] {
   const sorted = blocks
-    .map(([s, e]) => [Math.max(s, from), Math.min(e, to)] as Block)
+    .map<Block>(([s, e]) => [Math.max(s, from), Math.min(e, to)])
     .filter(([s, e]) => e > s)
     .sort((a, b) => a[0] - b[0]);
   const out: Block[] = [];
@@ -93,23 +93,51 @@ async function meetingBlocks(userId: string, from: number, to: number, except?: 
   return out;
 }
 
-type Db = { page_id: string; fields: string; views: string };
+const calendarEntries = z.array(z.unknown());
+const calendarField = z.object({
+  id: z.string(),
+  name: z.string().catch(""),
+  type: z.enum(["date", "person"]),
+});
+function calendarFields(json: string) {
+  const fields: Field[] = [];
+  for (const entry of calendarEntries.parse(JSON.parse(json))) {
+    const field = calendarField.safeParse(entry);
+    if (field.success) fields.push(field.data);
+  }
+  return fields;
+}
+
+const dateFieldId = z.preprocess((id) => id || undefined, z.string().optional());
+const calendarColumns = z.object({
+  id: z.string().catch(""),
+  name: z.string().catch(""),
+  dateField: dateFieldId,
+  endDateField: dateFieldId,
+});
+function calendarView(json: string, viewId?: string): View | undefined {
+  for (const view of calendarEntries.parse(JSON.parse(json))) {
+    if (!z.util.isObject(view) || (viewId === undefined ? view.type !== "calendar" : view.id !== viewId)) continue;
+    const columns = calendarColumns.safeParse(view);
+    if (!columns.success) return;
+    return { ...columns.data, type: "calendar", filters: [], sorts: [] };
+  }
+}
 // Timed records of a database view in the window (all-day ones are dates,
 // not busy hours; they are left out).
-async function rowBlocks(db: Db, view: View, from: number, to: number, keep: (cells: Record<string, unknown>, fields: Field[]) => boolean): Promise<Block[]> {
-  const fields = JSON.parse(db.fields) as Field[];
+async function rowBlocks(pageId: string, fields: Field[], view: View, from: number, to: number, keep: (cells: Row["cells"]) => boolean): Promise<Block[]> {
   const out: Block[] = [];
-  const rows = await orm.select({ id: rowsTable.id, cells: rowsTable.cells }).from(rowsTable).where(eq(rowsTable.page_id, db.page_id)).limit(5000);
+  const rows = await orm.select({ id: rowsTable.id, cells: rowsTable.cells }).from(rowsTable).where(eq(rowsTable.page_id, pageId)).limit(5000);
   for (const r of rows) {
-    let cells: Record<string, unknown>;
+    let cells: Row["cells"];
     try {
       cells = JSON.parse(r.cells);
     } catch {
-      console.error("Free/busy: a record's cells are no JSON, left out", { database: db.page_id, row: r.id });
+      console.error("Free/busy: a record's cells are no JSON, left out", { database: pageId, row: r.id });
       continue;
     }
-    if (!keep(cells, fields)) continue;
-    const range = calendarRange({ cells } as { cells: Record<string, unknown> }, fields, view, "UTC");
+    if (!keep(cells)) continue;
+    const range = calendarRange({ cells }, fields, view, "UTC");
     if (!range || !range.timed || range.endMs <= from || range.startMs >= to) continue;
     out.push([range.startMs, range.endMs]);
   }
@@ -121,8 +149,8 @@ async function connectedBlocks(userId: string, from: number, to: number): Promis
   const d = databasesTable;
   for (const map of await orm.select({ page_id: c.page_id, view_id: c.view_id }).from(c).where(eq(c.user_id, userId)).limit(20)) {
     const [db] = await orm.select({ page_id: d.page_id, fields: d.fields, views: d.views }).from(d).where(eq(d.page_id, map.page_id)).limit(1);
-    const view = db && (JSON.parse(db.views) as View[]).find((v) => v.id === map.view_id);
-    if (db && view) out.push(...(await rowBlocks(db, view, from, to, () => true)));
+    const view = db && calendarView(db.views, map.view_id);
+    if (db && view) out.push(...(await rowBlocks(db.page_id, calendarFields(db.fields), view, from, to, () => true)));
   }
   return out;
 }
@@ -137,11 +165,12 @@ async function assignedBlocks(userId: string, workspaceId: string, from: number,
     .where(and(eq(p.workspace_id, workspaceId), isNull(p.deleted_at), like(d.views, '%"calendar"%')))
     .limit(50);
   for (const db of dbs) {
-    const view = (JSON.parse(db.views) as View[]).find((v) => v.type === "calendar");
+    const view = calendarView(db.views);
     if (!view) continue;
-    const people = (JSON.parse(db.fields) as Field[]).filter((f) => f.type === "person");
+    const fields = calendarFields(db.fields);
+    const people = fields.filter((f) => f.type === "person");
     if (!people.length) continue;
-    out.push(...(await rowBlocks(db, view, from, to, (cells) => people.some((f) => personIds(cells[f.id]).includes(userId)))));
+    out.push(...(await rowBlocks(db.page_id, fields, view, from, to, (cells) => people.some((f) => personIds(cells[f.id]).includes(userId)))));
   }
   return out;
 }
@@ -163,11 +192,11 @@ const freeBusyQuery = z
   })
   .refine((q) => q.to > q.from && q.to - q.from <= FREEBUSY_MAX_DAYS * DAY, "Zeitraum zu groß.");
 
-export async function freeBusy(user: Identity, input: unknown) {
+export async function freeBusy(user: Identity, input: Parameters<typeof freeBusyQuery.parse>[0]) {
   const q = freeBusyQuery.parse(input);
   if (!(await fullMember(user, q.workspaceId))) throw new HttpError(403, "Keine Berechtigung für diesen Arbeitsbereich.");
   const people: { id: string; name: string; shared: boolean; busy: Block[] }[] = [];
-  for (const id of [...new Set(q.users)]) {
+  for (const id of new Set(q.users)) {
     const u = usersTable;
     const m = membersTable;
     const [person] = await orm

@@ -22,15 +22,15 @@ enterContentLocale("de");
 // types named by the icons of the database's table.
 const FIXTURE = new URL("./fixtures/import/notion-relations/", import.meta.url).pathname;
 function fixtureFiles(dir = FIXTURE): [string, Buffer][] {
-  return readdirSync(dir).flatMap((name) => {
+  return readdirSync(dir).flatMap<[string, Buffer]>((name) => {
     const path = join(dir, name);
-    return statSync(path).isDirectory() ? fixtureFiles(path) : [[relative(FIXTURE, path), readFileSync(path)] as [string, Buffer]];
+    return statSync(path).isDirectory() ? fixtureFiles(path) : [[relative(FIXTURE, path), readFileSync(path)]];
   });
 }
-async function account(name: string) {
+async function account(name: string): Promise<Identity> {
   const uid = id();
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${name.toLowerCase()}-${uid.slice(0, 6)}@example.test`);
-  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" } as Identity;
+  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" };
 }
 
 test("cells and types: relations, dates with time and ranges, formatted numbers, formulas", () => {
@@ -92,7 +92,7 @@ test("a Notion export: property types, relations across databases, rollups and f
     tasks = await pageOf("Aufgaben"),
     start = await pageOf("Start");
   type F = { id: string; name: string; type: string; relationPage?: string; options?: string[]; optionColors?: Record<string, string> };
-  const fieldsOf = async (pid: string) => JSON.parse((await one<{ fields: string }>("SELECT fields FROM databases WHERE page_id=?", pid))!.fields) as F[];
+  const fieldsOf = async (pid: string): Promise<F[]> => JSON.parse((await one<{ fields: string }>("SELECT fields FROM databases WHERE page_id=?", pid))!.fields);
   const projectFields = await fieldsOf(projects),
     taskFields = await fieldsOf(tasks);
   const field = (fields: F[], name: string) => fields.find((f) => f.name === name)!;
@@ -188,7 +188,7 @@ test("Notion's Markdown export: relations by the records' .md paths, a missing i
   const pageOf = async (title: string) => (await one<{ id: string }>("SELECT id FROM pages WHERE workspace_id=? AND title=? AND deleted_at IS NULL", wid, title))!.id;
   const people = await pageOf("Leute"),
     customers = await pageOf("Kunden");
-  const fields = JSON.parse((await one<{ fields: string }>("SELECT fields FROM databases WHERE page_id=?", people))!.fields) as { id: string; name: string; type: string; relationPage?: string }[];
+  const fields: { id: string; name: string; type: string; relationPage?: string }[] = JSON.parse((await one<{ fields: string }>("SELECT fields FROM databases WHERE page_id=?", people))!.fields);
   const kunde = fields.find((f) => f.name === "Kunde")!;
   assert.equal(kunde.type, "relation");
   assert.equal(kunde.relationPage, customers);

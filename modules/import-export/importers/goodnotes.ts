@@ -80,7 +80,7 @@ type PdfjsPage = { getViewport(options: { scale: number }): { width: number; hei
 export async function pdfSheetSizes(data: Buffer, max = MAX_PDF_SHEETS): Promise<{ sizes: { width: number; height: number }[]; total: number } | null> {
   if (!isPdf(data)) return null;
   const pdfjs = await import("pdfjs-dist/legacy/build/pdf.mjs");
-  const task = pdfjs.getDocument({
+  const options = {
     data: new Uint8Array(data),
     disableFontFace: true,
     useSystemFonts: false,
@@ -88,13 +88,14 @@ export async function pdfSheetSizes(data: Buffer, max = MAX_PDF_SHEETS): Promise
     enableXfa: false,
     isEvalSupported: false,
     verbosity: 0,
-  } as Parameters<typeof pdfjs.getDocument>[0]);
+  };
+  const task = pdfjs.getDocument(options);
   let timer: ReturnType<typeof setTimeout> | undefined;
   const measure = async () => {
     const doc = await task.promise;
     const sizes: { width: number; height: number }[] = [];
     for (let n = 1; n <= Math.min(doc.numPages, max); n++) {
-      const page = (await doc.getPage(n)) as unknown as PdfjsPage;
+      const page: PdfjsPage = await doc.getPage(n);
       const { width, height } = page.getViewport({ scale: 1 });
       sizes.push({ width: Math.round(width * 100) / 100, height: Math.round(height * 100) / 100 });
       page.cleanup();
@@ -112,7 +113,7 @@ export async function pdfSheetSizes(data: Buffer, max = MAX_PDF_SHEETS): Promise
     return null;
   } finally {
     clearTimeout(timer);
-    await task.destroy().catch(() => {});
+    await Promise.allSettled([task.destroy()]);
   }
 }
 

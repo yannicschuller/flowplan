@@ -5,11 +5,13 @@
 // the document untouched), a record's title through row.update.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { rejectionMessage, statusOrZod } from "./helpers/rejection";
 import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Node as PMNode } from "@tiptap/pm/model";
 import type { Identity } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-my-tasks-fold-edit-"));
 const { run, id, one } = await import("../modules/platform/db");
 const { createWorkspace } = await import("../modules/workspaces/seed");
@@ -28,12 +30,10 @@ const read = (path: string) => readFileSync(new URL(`../${path}`, import.meta.ur
 const person = async (name: string) => {
   const uid = id();
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${name}@example.test`);
-  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" } as Identity;
+  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" } satisfies Identity;
 };
-const rejects = async (fn: () => Promise<unknown>, status: number | RegExp) =>
-  await assert.rejects(fn, (e: unknown) =>
-    status instanceof RegExp ? status.test((e as Error).message) : (e as { status?: number }).status === status || (status === 400 && (e as Error).name === "ZodError"),
-  );
+const rejects = async <T>(fn: () => Promise<T>, status: number | RegExp) =>
+  await assert.rejects(fn, status instanceof RegExp ? (cause) => status.test(rejectionMessage(cause)) : statusOrZod(status));
 
 /* ---------- #961: folded groups ---------- */
 
@@ -55,7 +55,7 @@ test("the browser's copy: a fold shows at once, a refusal puts only that group b
   await client.foldGroup("Erledigt", true, async (body) => sent.push(body));
   assert.deepEqual(client.foldedGroups(), ["Heute", "Erledigt"]);
   assert.deepEqual(sent, [{ action: "tasks.folded", folded: ["Heute", "Erledigt"] }]);
-  let error: unknown = null;
+  let errorMessage = "";
   let during: readonly string[] = [];
   await client.foldGroup(
     "Später",
@@ -64,11 +64,13 @@ test("the browser's copy: a fold shows at once, a refusal puts only that group b
       during = client.foldedGroups();
       throw new Error("nope");
     },
-    (e) => (error = e),
+    (error) => {
+      errorMessage = rejectionMessage(error);
+    },
   );
   assert.deepEqual(during, ["Heute", "Später", "Erledigt"], "optimistic");
   assert.deepEqual(client.foldedGroups(), ["Heute", "Erledigt"], "rolled back");
-  assert.equal((error as Error).message, "nope");
+  assert.equal(errorMessage, "nope");
   client.setFoldedGroupsLocal(undefined);
   assert.deepEqual(client.foldedGroups(), []);
 });
@@ -100,12 +102,12 @@ test("the list's headers are buttons with aria-expanded; folded rows are hidden,
 /* ---------- #962: editing a task's line ---------- */
 
 const schema = documentSchema();
-type J = Record<string, unknown>;
-const para = (...content: J[]) => PMNode.fromJSON(schema, { type: "paragraph", content });
-const text = (t: string, marks?: J[]): J => (marks ? { type: "text", text: t, marks } : { type: "text", text: t });
-const at = (label: string): J => ({ type: "mention", attrs: { userId: "u1", label } });
+type InlineNode = ReturnType<typeof text> | ReturnType<typeof at>;
+const para = (...content: InlineNode[]) => PMNode.fromJSON(schema, { type: "paragraph", content });
+const text = (t: string, marks?: { type: string }[]) => (marks ? { type: "text", text: t, marks } : { type: "text", text: t });
+const at = (label: string) => ({ type: "mention", attrs: { userId: "u1", label } });
 const bold = [{ type: "bold" }];
-const json = (...content: J[]) => JSON.parse(JSON.stringify(para(...content).toJSON().content));
+const json = (...content: InlineNode[]) => JSON.parse(JSON.stringify(para(...content).toJSON().content));
 const got = (node: PMNode | null) => JSON.parse(JSON.stringify(node!.toJSON().content));
 
 test("editTaskLine replaces only what changed: marks and mentions stay", () => {
@@ -148,7 +150,7 @@ const ben = await person("Ben");
 const wid = await createWorkspace(anna.id, "Team");
 await run("INSERT INTO members(workspace_id,user_id,role) VALUES(?,?,?)", wid, ben.id, "viewer");
 const space = (await bootstrap(anna, wid)).spaces[0].id;
-const pageId = ((await command(anna, { action: "page.create", workspaceId: wid, spaceId: space, title: "Haushalt", kind: "document" })) as { id: string }).id;
+const pageId = createdResult(await command(anna, { action: "page.create", workspaceId: wid, spaceId: space, title: "Haushalt", kind: "document" })).id;
 const sync = async (html: string) => {
   const generation = String((await one<{ generation: string }>("SELECT generation FROM documents WHERE page_id=?", pageId))!.generation);
   await run("UPDATE documents SET state=NULL,html='' WHERE page_id=?", pageId);
@@ -192,7 +194,7 @@ test("task.update newText: read-only people, locked pages, stale or empty text a
 });
 
 test("records: the title property and whether it may be written; row.update changes it", async () => {
-  const db = ((await command(anna, { action: "page.create", workspaceId: wid, spaceId: space, title: "Aufgaben", kind: "database" })) as { id: string }).id;
+  const db = createdResult(await command(anna, { action: "page.create", workspaceId: wid, spaceId: space, title: "Aufgaben", kind: "database" })).id;
   const version = Number((await one<{ version: number }>("SELECT version FROM databases WHERE page_id=?", db))!.version);
   const views = JSON.parse(String((await one<{ views: string }>("SELECT views FROM databases WHERE page_id=?", db))!.views));
   await command(anna, {

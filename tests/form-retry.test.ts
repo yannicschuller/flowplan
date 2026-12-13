@@ -8,6 +8,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import type { Identity } from "../modules/shared/types";
 import { solvedProof } from "./helpers/form-proof";
+import { createdResult } from "./helpers/created-result";
 
 const origin = "https://forms.example.test";
 process.env.APP_URL = origin;
@@ -30,10 +31,10 @@ const viewer = await account("viewer");
 const workspaceId = await createWorkspace(owner.user.id, "Forms");
 const spaceId = (await bootstrap(owner.user, workspaceId)).spaces[0].id;
 await run("INSERT INTO members VALUES(?,?,?)", workspaceId, viewer.user.id, "viewer");
-const act = (body: Record<string, unknown>) => command(owner.user, body);
+const act = <Input extends { action: string }>(body: Input) => command(owner.user, body);
 
 async function form(anonymous = false) {
-  const { id: pageId } = await act({ action: "page.create", workspaceId, spaceId, kind: "database", databaseKind: "empty", title: "Feedback" }) as { id: string };
+  const { id: pageId } = createdResult(await act({ action: "page.create", workspaceId, spaceId, kind: "database", databaseKind: "empty", title: "Feedback" }));
   const db = await database(pageId);
   await act({ action: "database.update", pageId, version: db.version, fields: [...db.fields, { id: "att", name: "Attachment", type: "files" }], views: db.views });
   await act({ action: "form.update", pageId, enabled: true, internal: !anonymous, anonymous, config: { portal: anonymous } });

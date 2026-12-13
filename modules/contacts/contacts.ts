@@ -39,7 +39,7 @@ const F = CONTACT_FIELDS;
 // A text the server or the browser writes in the reader's language, in
 // every language it can have been written in (German, the source, and the
 // offered ones).
-const inEveryLanguage = (de: string, en: string) => [...new Set((["de", ...LOCALES] as Locale[]).map((locale) => translate(locale)(de, en)))];
+const inEveryLanguage = (de: string, en: string) => [...new Set((["de", ...LOCALES] satisfies Locale[]).map((locale) => translate(locale)(de, en)))];
 // Tags the LDAP sync sets on records whose entry left the directory (the
 // pair is also written in modules/contacts/contacts-ldap.ts and ui/contacts.tsx).
 export const missingTags = () => inEveryLanguage("Nicht mehr im Verzeichnis", "No longer in directory");
@@ -60,10 +60,10 @@ export async function requireContactsPage(user: Identity, pageId: string) {
   await requireContactsDatabase(page.id);
   return page;
 }
-export async function contactFields(pageId: string) {
+export async function contactFields(pageId: string): Promise<Field[]> {
   const [row] = await orm.select({ fields: databasesTable.fields }).from(databasesTable).where(eq(databasesTable.page_id, pageId)).limit(1);
   if (!row) throw new HttpError(404, "Datenbank nicht gefunden.");
-  return JSON.parse(row.fields) as Field[];
+  return JSON.parse(row.fields);
 }
 
 // Names, company and the like are formatted text (#126): read as plain
@@ -174,7 +174,7 @@ export async function ensureOptions(pageId: string, fieldId: string, values: str
 export function contactToCells(contact: VCardContact, fields: Field[]): Cells {
   const has = new Set(fields.map((f) => f.id));
   const cells: Cells = {};
-  const set = (key: string, value: unknown) => {
+  const set = (key: string, value: string | string[] | undefined) => {
     if (has.has(key) && value !== "" && value !== undefined && !(Array.isArray(value) && !value.length)) cells[key] = value;
   };
   const name = [contact.firstName, contact.lastName].filter(Boolean).join(" ");

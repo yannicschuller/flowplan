@@ -10,7 +10,7 @@ test("published databases: theme button, back to the view, record title in the p
   const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
   await page.request.post("/api/auth/demo", { headers: { origin } });
   const boot = await (await page.request.get("/api/bootstrap")).json();
-  const command = async (data: Record<string, unknown>) => {
+  const command = async <Input extends { action: string }>(data: Input) => {
     const response = await page.request.post("/api/command", { headers: { origin }, data });
     expect(response.ok(), await response.text()).toBe(true);
     return response.json();
@@ -39,7 +39,7 @@ test("published databases: theme button, back to the view, record title in the p
     ],
   });
   for (let i = 1; i <= 60; i++)
-    await command({ action: "row.create", pageId: p.id, cells: { title: `Eintrag ${String(i).padStart(2, "0")}`, ...(i <= 5 ? { start: `${month}-0${i}` } : {}) } });
+    await command({ action: "row.create", pageId: p.id, cells: { title: `Eintrag ${String(i).padStart(2, "0")}`, ...(i <= 5 && { start: `${month}-0${i}` }) } });
   const long = "Umsetzung mit einem sehr langen Titel, der im Pfad abgeschnitten wird und trotzdem ganz lesbar bleibt";
   await command({ action: "row.create", pageId: p.id, cells: { title: long, start: `${month}-12` } });
   await command({ action: "page.publish", pageId: p.id, enabled: true });

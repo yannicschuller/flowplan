@@ -5,7 +5,9 @@
 // next entry, to today and to any day of a month. The logic lives in
 // modules/shared/journal-nav.ts.
 import { displayWeekdayDate } from "@/modules/shared/display-date";
-import { useEffect, useMemo, useRef, useState, type HTMLAttributes, type KeyboardEvent, type ReactNode } from "react";
+import { useDocumentListener } from "@/modules/ui/ui/browser-effects";
+import { useLayoutSync } from "@/modules/ui/ui/effects";
+import { useMemo, useRef, useState, type HTMLAttributes, type KeyboardEvent, type ReactNode } from "react";
 import { CalendarBlank, CaretDown, CaretLeft, CaretRight, CalendarCheck } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { Collapse } from "@/modules/ui/ui/motion";
@@ -76,6 +78,7 @@ export function JournalTreeItem({
   children?: ReactNode;
 }) {
   const t = useT();
+  const style: React.CSSProperties & { "--sidebar-tree-level": number } = { "--sidebar-tree-level": level };
   const folder = open !== undefined && !!onToggle;
   const activate = () => (onOpen ? onOpen() : folder ? onToggle!(!open) : onActivate?.());
   const name =
@@ -101,7 +104,7 @@ export function JournalTreeItem({
             activate,
           })
         }
-        style={{ "--sidebar-tree-level": level } as React.CSSProperties}
+        style={style}
         {...rowProps}
       >
         {folder ? (
@@ -120,7 +123,7 @@ export function JournalTreeItem({
         <button className="page-nav-title" tabIndex={-1} onClick={activate}>
           {icon}
           <span className="page-nav-label">{label}</span>
-          {count !== undefined && <span className="nav-count flex-[none] pr-fixed-8 text-muted-foreground [font-size:var(--text-fixed-xs-plus)] [font-variant-numeric:tabular-nums]" aria-hidden="true">{count.toLocaleString(LOCALE_TAG)}</span>}
+          {count !== undefined && <span className="nav-count flex-none pr-fixed-8 text-muted-foreground [font-size:var(--text-fixed-xs-plus)] [font-variant-numeric:tabular-nums]" aria-hidden="true">{count.toLocaleString(LOCALE_TAG)}</span>}
           {badge}
         </button>
         {tools}
@@ -233,6 +236,8 @@ export function JournalDayNav({
   );
 }
 
+const daySteps = new Map([["ArrowLeft", -1], ["ArrowRight", 1], ["ArrowUp", -7], ["ArrowDown", 7]]);
+
 // A month as a grid: days with an entry can be chosen, with `onCreate` also
 // today and earlier days without one (#288). Arrow keys move by
 // a day or a week (across months), Page Up/Down by a month, Escape closes.
@@ -259,25 +264,20 @@ function MonthPicker({
   const count = grid.flat().filter((d) => d && byDate.has(d)).length;
   const root = useRef<HTMLDivElement>(null);
   const moved = useRef(false);
-  useEffect(() => {
+  useLayoutSync(() => {
     // The focused day follows the arrow keys; at first the open day.
     root.current?.querySelector<HTMLElement>(`[data-date="${focus}"]`)?.focus({ preventScroll: !moved.current });
   }, [focus]);
-  useEffect(() => {
-    const outside = (e: PointerEvent) => {
-      const target = e.target as HTMLElement;
-      if (!root.current?.contains(target) && !target.closest(".journal-daynav-month")) onClose();
-    };
-    document.addEventListener("pointerdown", outside);
-    return () => document.removeEventListener("pointerdown", outside);
-  }, [onClose]);
+  useDocumentListener("pointerdown", ({ target }) => {
+    if (target instanceof Element && !root.current?.contains(target) && !target.closest(".journal-daynav-month")) onClose();
+  });
   const go = (next: string) => {
     moved.current = true;
     setFocus(next);
   };
   const key = (e: KeyboardEvent<HTMLDivElement>) => {
-    const step: Record<string, number> = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 };
-    if (e.key in step) go(shiftDate(focus, step[e.key]));
+    const step = daySteps.get(e.key);
+    if (step !== undefined) go(shiftDate(focus, step));
     else if (e.key === "PageUp" || e.key === "PageDown") {
       const target = shiftMonth(month, e.key === "PageUp" ? -1 : 1);
       const last = Number(new Date(Date.UTC(Number(target.slice(0, 4)), Number(target.slice(5, 7)), 0)).getUTCDate());
@@ -293,7 +293,7 @@ function MonthPicker({
   return (
     <div
       ref={root}
-      className="journal-month-picker absolute z-30 top-[calc(100%_+_theme(--spacing-fixed-6))] left-[50%] [translate:-50%_0] w-[min(theme(--spacing-fixed-300),_calc(100vw_-_theme(--spacing-fixed-32)))] p-fixed-10 [background:var(--bg)] [box-shadow:var(--shadow)]"
+      className="journal-month-picker absolute z-30 top-[calc(100%+theme(--spacing-fixed-6))] left-[50%] [translate:-50%_0] w-[min(theme(--spacing-fixed-300),calc(100vw-theme(--spacing-fixed-32)))] p-fixed-10 [background:var(--bg)] shadow-raised"
       role="dialog"
       aria-modal="false"
       aria-label={t("Tag im Journal wählen", "Choose a day in the journal")}

@@ -1,9 +1,9 @@
 import { rollupAggregates, type RollupAggregate } from "@/modules/shared/rollup-aggregates";
 export { rollupAggregates, type RollupAggregate } from "@/modules/shared/rollup-aggregates";
 import { isDateFieldType } from "./date-field-types";
-import { isEmptyValue } from "./empty-value";
-import type { Field } from "@/modules/shared/types";
-export const aggregateNames: Record<RollupAggregate, string> = {
+import { isCellNumber, isCellText, isEmptyValue } from "./empty-value";
+import type { Field, Row } from "@/modules/shared/types";
+export const aggregateNames = {
   count: "Verknüpfte Einträge zählen",
   show_original: "Originalwerte anzeigen",
   show_unique: "Eindeutige Werte anzeigen",
@@ -26,7 +26,7 @@ export const aggregateNames: Record<RollupAggregate, string> = {
   earliest_date: "Frühestes Datum",
   latest_date: "Spätestes Datum",
   date_range: "Zeitraum in Tagen",
-};
+} satisfies Record<RollupAggregate, string>;
 export const numericAggregates = new Set<RollupAggregate>([
   "sum",
   "average",
@@ -61,11 +61,11 @@ export function allowedAggregates(field?: Field): RollupAggregate[] {
       (dateAggregates.has(a) && isDateFieldType(field.type)),
   );
 }
-export const emptyRollupValue = (v: unknown) => isEmptyValue(v);
+export const emptyRollupValue = (v: Row["cells"][string]) => isEmptyValue(v);
 export function aggregateRollup(
-  values: unknown[],
+  values: Row["cells"][string][],
   aggregate: RollupAggregate,
-): unknown {
+) {
   const filled = values.filter((v) => !emptyRollupValue(v));
   const flat = filled.flat();
   const unique = [...new Map(flat.map((v) => [JSON.stringify(v), v])).values()];
@@ -101,8 +101,8 @@ export function aggregateRollup(
     case "latest_date":
     case "date_range": {
       const dates = filled
-        .filter((v) => typeof v === "string")
-        .map((v) => ({ value: v as string, time: Date.parse(v as string) }))
+        .filter(isCellText)
+        .map((v) => ({ value: v, time: Date.parse(v) }))
         .filter((d) => Number.isFinite(d.time))
         .sort((a, b) => a.time - b.time);
       if (!dates.length) return null;
@@ -116,7 +116,7 @@ export function aggregateRollup(
       const nums = filled
         .filter(
           (v) =>
-            typeof v === "number" || (typeof v === "string" && v.trim() !== ""),
+            isCellNumber(v) || (isCellText(v) && v.trim() !== ""),
         )
         .map(Number)
         .filter(Number.isFinite)

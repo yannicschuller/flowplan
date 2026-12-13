@@ -11,7 +11,8 @@
 // addresses of single cards (…/errors, …/server, …/chat-calls …) open their
 // tab and scroll to the card (monitoring-tabs.ts). The maintenance notice
 // has its own section (#settings/instance/maintenance).
-import { useEffect, useRef, useState, type KeyboardEvent } from "react";
+import { useRef, useState, type KeyboardEvent } from "react";
+import { useLayoutSync, useSubscription } from "@/modules/ui/ui/effects";
 import dynamic from "@/modules/ui/ui/lazy-view";
 import { parseSettingsHash, settingsHash } from "@/modules/settings-kit/settings-sections";
 import { useT } from "@/modules/i18n/ui/i18n";
@@ -28,14 +29,14 @@ const OperationsTab = dynamic(() => import("./monitoring-operations"), { ssr: fa
 
 // The anchor of the address while it is this section.
 const anchorNow = () => {
-  const parsed = typeof location === "undefined" ? null : parseSettingsHash(location.hash);
+  const parsed = globalThis.location === undefined ? null : parseSettingsHash(globalThis.location.hash);
   return parsed?.area === "admin" && parsed.section === "monitoring" ? (parsed.anchor ?? null) : null;
 };
 
 export default function MonitoringSection() {
   const t = useT();
   const [anchor, setAnchor] = useState<string | null>(anchorNow);
-  useEffect(() => {
+  useSubscription(() => {
     const follow = () => {
       const parsed = parseSettingsHash(location.hash);
       if (parsed?.area === "admin" && parsed.section === "monitoring") setAnchor(parsed.anchor ?? null);
@@ -65,30 +66,32 @@ export default function MonitoringSection() {
   // A time slot picked in the error chart (Nutzung): the error details
   // (Fehler & Sicherheit) show only it.
   const [slot, setSlot] = useState<ErrorSlot | null>(null);
-  useEffect(() => setSlot(null), [range]);
+  const changeRange = (next: Range) => {
+    if (range !== next) setSlot(null);
+    setRange(next);
+  };
 
   // A card's address: scroll to it once its tab has drawn it (the settings
   // shell tries only a few seconds, a tab's code and data may take longer).
-  useEffect(() => {
-    if (!card) return;
+  useSubscription(() => {
     let tries = 0;
-    let timer: ReturnType<typeof setTimeout>;
-    const find = () => {
-      const target = document.getElementById(card);
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const find = (id: string) => {
+      const target = document.getElementById(id);
       if (target) target.scrollIntoView({ block: "start" });
-      else if (tries++ < 60) timer = setTimeout(find, 200);
+      else if (tries++ < 60) timer = setTimeout(() => find(id), 200);
     };
-    timer = setTimeout(find, 0);
+    if (card) timer = setTimeout(() => find(card), 0);
     return () => clearTimeout(timer);
-  }, [card, tab]);
+  }, [card]);
 
-  const names: Record<MonitoringTab, string> = {
+  const names = {
     overview: t("Übersicht", "Overview"),
     usage: t("Nutzung", "Usage||monitoring"),
     security: t("Fehler & Sicherheit", "Errors & security"),
     comms: t("Chat & Anrufe", "Chat & calls"),
     operations: t("Betrieb", "Operations"),
-  };
+  } satisfies Record<MonitoringTab, string>;
   const open = (next: MonitoringTab) => {
     const hash = settingsHash({ area: "admin", section: "monitoring", anchor: next });
     if (location.hash !== hash) location.hash = hash;
@@ -102,16 +105,16 @@ export default function MonitoringSection() {
         {tab === "usage" && (
           <UsageTab
             range={range}
-            onRange={setRange}
+            onRange={changeRange}
             onPickErrors={(from, to) => {
               setSlot({ from, to });
               location.hash = settingsHash({ area: "admin", section: "monitoring", anchor: "errors" });
             }}
           />
         )}
-        {tab === "security" && <SecurityTab range={range} onRange={setRange} slot={slot} onSlot={setSlot} />}
+        {tab === "security" && <SecurityTab range={range} onRange={changeRange} slot={slot} onSlot={setSlot} />}
         {tab === "comms" && <CommsCard />}
-        {tab === "operations" && <OperationsTab range={range} onRange={setRange} />}
+        {tab === "operations" && <OperationsTab range={range} onRange={changeRange} />}
       </div>
     </div>
   );
@@ -130,7 +133,7 @@ function TabBar({ tab, names, onOpen }: { tab: MonitoringTab; names: Record<Moni
   const refs = useRef<Partial<Record<MonitoringTab, HTMLButtonElement | null>>>({});
   const list = useRef<HTMLDivElement>(null);
   // The chosen tab inside the row (narrow screens), without moving the page.
-  useEffect(() => {
+  useLayoutSync(() => {
     const row = list.current,
       button = refs.current[tab];
     if (!row || !button || row.scrollWidth <= row.clientWidth) return;

@@ -9,7 +9,7 @@ import { issueSyncQueueTable } from "./db-schema/issue-sync-queue";
 import type { IssueSyncConfig } from "./issue-sync-config";
 
 type QueueState = { quiet: number; onQueued?: (pageId: string) => void };
-const runtime = globalThis as typeof globalThis & { flowplanIssueQueue?: QueueState };
+const runtime: typeof globalThis & { flowplanIssueQueue?: QueueState } = globalThis;
 const state = (runtime.flowplanIssueQueue ??= { quiet: 0 });
 
 export async function quietly<T>(fn: () => T): Promise<T> {
@@ -32,9 +32,10 @@ export async function queueIssuePush(pageId: string, rowId: string) {
     .limit(1);
   if (!map) return;
   try {
-    if ((JSON.parse(map.config) as Partial<Pick<IssueSyncConfig, "direction">>).direction === "pull") return;
+    const config: Partial<Pick<IssueSyncConfig, "direction">> = JSON.parse(map.config);
+    if (config.direction === "pull") return;
   } catch (error) {
-    console.warn(`Issue sync: the mapping of ${pageId} is unreadable, record ${rowId} not queued: ${(error as Error).message}`);
+    console.warn(`Issue sync: the mapping of ${pageId} is unreadable, record ${rowId} not queued: ${error instanceof Error ? error.message : String(error)}`);
     return;
   }
   await orm

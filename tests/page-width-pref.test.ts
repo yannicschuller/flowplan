@@ -4,10 +4,12 @@
 // own "Volle Breite" stays as stored.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { statusOrZod } from "./helpers/rejection";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Identity } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-page-width-"));
 const { run, id, one } = await import("../modules/platform/db");
 const { createWorkspace } = await import("../modules/workspaces/seed");
@@ -15,13 +17,13 @@ const { command, bootstrap } = await import("../modules/api/api");
 const pref = { ...(await import("../modules/document-model/page-width-pref")), ...(await import("../modules/document-model/page-width-pref-client")) };
 const { commandActions } = await import("../modules/api/openapi");
 
-async function account(name: string) {
+async function account(name: string): Promise<Identity> {
   const uid = id();
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${name}@example.test`);
-  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" } as Identity;
+  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" };
 }
-const rejects = async (fn: () => Promise<unknown>) =>
-  await assert.rejects(fn, (e: unknown) => (e as { status?: number }).status === 400 || (e as Error).name === "ZodError");
+const rejects = async <T>(fn: () => Promise<T>) =>
+  await assert.rejects(fn, statusOrZod(400));
 
 test("off by default; only an explicit on counts; the page's own switch still applies", () => {
   assert.equal(pref.DEFAULT_FULL_WIDTH_PAGES, false);
@@ -49,7 +51,7 @@ test("each person saves the choice; pages stay as stored; values are validated",
   const boot = await bootstrap(anna, wid);
   assert.equal(boot.fullWidthPages, false, "never chosen: the default");
   assert.equal((await one<{ full_width_pages: number | null }>("SELECT full_width_pages FROM users WHERE id=?", anna.id))?.full_width_pages, null);
-  const page = (await command(anna, { action: "page.create", workspaceId: wid, spaceId: boot.spaces[0].id, title: "Notizen", kind: "document" })) as { id: string };
+  const page = createdResult(await command(anna, { action: "page.create", workspaceId: wid, spaceId: boot.spaces[0].id, title: "Notizen", kind: "document" }));
   assert.deepEqual(await command(anna, { action: "profile.fullWidthPages", fullWidthPages: true }), { fullWidthPages: true });
   assert.equal((await bootstrap(anna, wid)).fullWidthPages, true);
   assert.equal((await bootstrap(ben, wid)).fullWidthPages, false, "only for that person");

@@ -43,7 +43,7 @@ import { HttpError } from "@/modules/platform/http-error";
 import { allow } from "@/modules/platform/action-limits";
 import { cellText } from "@/modules/shared/cell-text";
 import { contentLocale, ct } from "@/modules/platform/content-locale";
-import { doneRule, dueField, isDone, type DatabaseSettings } from "@/modules/database-model/database-settings-schema";
+import { doneRule, doneSchema, dueField, isDone, type DatabaseSettings } from "@/modules/database-model/database-settings-schema";
 import { scheduleFields } from "@/modules/database-model/database-timeline";
 import { validZone } from "@/modules/shared/date-values";
 import { openTasksEverywhere, taskKey } from "@/modules/tasks/doc-tasks";
@@ -69,6 +69,7 @@ import { scheduledBackupStatus } from "@/modules/admin/scheduled-backup";
 import { stopRunning } from "@/modules/timetracking/time-tracking";
 import { transcriptionEnabled } from "@/modules/transcription/transcribe";
 import { identityFromDeviceToken } from "./device-session";
+import type { WidgetTaskDetails } from "./widget-task-context";
 import { widgetThemes } from "./mobile-widget-theme";
 import type { Field, Identity, Page, Row, View } from "@/modules/shared/types";
 import {
@@ -83,7 +84,7 @@ import {
 import { filterAsync, flatMapAsync, mapAsync } from "@/modules/shared/each-async";
 import { clip, pageAccess, spaceInfo, untitled, type Access } from "./widget-page-access";
 import { captureTargetList, listedPage, rank, readablePages, workspaceIds } from "@/modules/document-model/readable-pages";
-import { url, parse, shift, type Context, databaseOf, requireAccess, status, headingOf, loadView, rowTitle, calendarSourceList, type WidgetEvent, zonedDay, sourceEvents, chosenSources } from "./widget-data";
+import { url, parse, shift, type Context, isWidgetNumber, databaseOf, requireAccess, status, headingOf, loadView, rowTitle, calendarSourceList, type WidgetEvent, zonedDay, sourceEvents, chosenSources } from "./widget-data";
 export { url, parse, shift, type Context, requireAccess, status, headingOf, rowTitle, calendarSourceList, type WidgetEvent, zonedDay, sourceEvents, chosenSources } from "./widget-data";
 
 export { clip, pageAccess, spaceInfo, untitled, type Access };
@@ -128,6 +129,18 @@ export function widgetContext(user: Identity, today?: string, zone?: string, now
   return { user, today: today || localToday(tz), zone: tz, now };
 }
 
+type StoredRow = typeof rowsTable.$inferSelect;
+const cellMap = z.custom<Row["cells"]>(z.util.isObject);
+function storedCells(text: string) {
+  return cellMap.safeParse(parse<unknown>(text, {})).data ?? {};
+}
+const decodedRow = (row: StoredRow) => ({ ...row, cells: storedCells(row.cells) });
+
+function visibleRowTitle(fields: Field[], shown: Field[], cells: Row["cells"]) {
+  const first = fields[0];
+  return (first && shown.includes(first) && clip(cellText(cells[first.id]))) || untitled();
+}
+
 async function cellsOf(rowId: string, pageId: string) {
   const [row] = await orm.select({ cells: rowsTable.cells }).from(rowsTable).where(and(eq(rowsTable.id, rowId), eq(rowsTable.page_id, pageId))).limit(1);
   return row;
@@ -141,7 +154,8 @@ async function personName(id: string) {
   if (names.size > 2000) names.clear();
   return names.get(id) || "";
 }
-export async function valueText(field: Field, value: unknown): Promise<string> {
+const widgetText = z.string();
+export async function valueText(field: Field, value: Row["cells"][string]): Promise<string> {
   if (value === null || value === undefined || value === "") return "";
   switch (field.type) {
     case "person":
@@ -151,20 +165,20 @@ export async function valueText(field: Field, value: unknown): Promise<string> {
     case "checkbox":
       return value === true ? "✓" : "";
     case "number":
-      return typeof value === "number" ? formatFieldNumber(value, field) : cellText(value);
+      return isWidgetNumber(value) ? formatFieldNumber(value, field) : cellText(value);
     case "time":
-      return typeof value === "number" ? `${Math.round((value / 3600) * 10) / 10} h` : "";
+      return isWidgetNumber(value) ? `${Math.round((value / 3600) * 10) / 10} h` : "";
     case "relation":
     case "files":
     case "checklist":
       return Array.isArray(value) && value.length ? String(value.length) : "";
     case "date":
-      return typeof value === "string" ? value.slice(0, 16).replace("T", " ") : "";
+      return widgetText.safeParse(value).data?.slice(0, 16).replace("T", " ") ?? "";
     // Formatted text (#126; the title never comes here): plain, one line.
     case "text":
       return toPlain(cellText(value)).replace(/\s*\n\s*/g, " ");
     default:
-      return typeof value === "object" && !Array.isArray(value) ? "" : cellText(value);
+      return z.util.isObject(value) ? "" : cellText(value);
   }
 }
 
@@ -173,12 +187,12 @@ const KEEP_WHOLE = new Set(["url", "id", "pageId", "rowId", "fieldId", "viewId",
 // Makes an answer fit: the longest list loses its last entries, then texts
 // get shorter, until the JSON is at most MAX_WIDGET_BYTES (the start page of
 // the web app, modules/home/home-widgets.ts, allows more).
-export function capped<T extends Record<string, unknown>>(data: T, limit = MAX_WIDGET_BYTES): T & { truncated?: true } {
-  const size = (value: unknown) => Buffer.byteLength(JSON.stringify(value));
+export function capped<T extends { title: string }>(data: T, limit = MAX_WIDGET_BYTES): T & { truncated?: true } {
+  const size = (value: T | unknown[]) => Buffer.byteLength(JSON.stringify(value));
   if (size(data) <= limit) return data;
-  const copy = structuredClone(data) as Record<string, unknown>;
+  const copy: T & { truncated?: true } = structuredClone(data);
   const lists = () =>
-    Object.entries(copy)
+    Object.entries<unknown>(copy)
       .filter((e): e is [string, unknown[]] => Array.isArray(e[1]) && e[1].length > 0)
       .sort((a, b) => size(b[1]) - size(a[1]));
   let guard = 0;
@@ -188,22 +202,23 @@ export function capped<T extends Record<string, unknown>>(data: T, limit = MAX_W
     longest[1].pop();
     copy.truncated = true;
   }
-  const shorten = (node: unknown, max: number): unknown => {
-    if (typeof node === "string") return node.length > max ? `${node.slice(0, max - 1)}…` : node;
+  const shorten = <Value>(node: Value, max: number): Value | string | object => {
+    const text = widgetText.safeParse(node);
+    if (text.success) return text.data.length > max ? `${text.data.slice(0, max - 1)}…` : text.data;
     if (Array.isArray(node)) return node.map((v) => shorten(v, max));
-    if (node && typeof node === "object") return Object.fromEntries(Object.entries(node).map(([k, v]) => [k, KEEP_WHOLE.has(k) ? v : shorten(v, max)]));
+    if (z.util.isObject(node)) return Object.fromEntries(Object.entries(node).map(([k, v]) => [k, KEEP_WHOLE.has(k) ? v : shorten(v, max)]));
     return node;
   };
   for (const max of [60, 40, 24, 12]) {
     if (size(copy) <= limit) break;
-    Object.assign(copy, shorten(copy, max) as object);
+    Object.assign(copy, shorten(copy, max));
     copy.truncated = true;
   }
   while (size(copy) > limit && lists()[0]) {
     lists()[0][1].pop();
     copy.truncated = true;
   }
-  return copy as T;
+  return copy;
 }
 
 // ---- 1. Quick capture ----
@@ -242,6 +257,7 @@ export type WidgetTask = {
   url: string;
   canEdit: boolean;
 };
+const taskDate = z.string().regex(/^\d{4}-\d{2}-\d{2}/);
 const dueFilter = (filter: "today" | "overdue" | "open", today: string) => (due: string | null) =>
   filter === "open" ? true : filter === "today" ? due === today : !!due && due < today;
 
@@ -297,21 +313,19 @@ export async function myRecordTasks(user: Identity, keep: (due: string | null) =
         user,
         page,
         // Raw: whole record rows, read as Rows for visibleRows().
-        (await all<Row & { cells: string }>("SELECT * FROM rows WHERE page_id=? AND cells LIKE ? ORDER BY position LIMIT 2000", page.id, like)).map(
-          (r) => ({ ...r, cells: parse<Record<string, unknown>>(r.cells as unknown as string, {}) }) as Row,
-        ),
+        (await all<StoredRow>("SELECT * FROM rows WHERE page_id=? AND cells LIKE ? ORDER BY position LIMIT 2000", page.id, like)).map(decodedRow),
       );
       for (const [position, row] of rows.entries()) {
         if (!assignedTo(people, row.cells, user.id)) continue;
         if (ruleVisible && isDone(rule, row.cells)) continue;
         const value = due ? row.cells[due.id] : null;
-        const date = typeof value === "string" && /^\d{4}-\d{2}-\d{2}/.test(value) ? value.slice(0, 10) : null;
+        const date = taskDate.safeParse(value).data?.slice(0, 10) ?? null;
         if (!keep(date)) continue;
         out.push({
           source: "row",
           pageId: page.id,
           rowId: row.id,
-          text: rowTitle({ fields, shown }, row),
+          text: visibleRowTitle(fields, shown, row.cells),
           due: date,
           done: false,
           page: database,
@@ -326,6 +340,8 @@ export async function myRecordTasks(user: Identity, keep: (due: string | null) =
   }
   return out;
 }
+
+const taskSettings = z.object({ done: doneSchema.optional() });
 
 async function tasksData(ctx: Context, config: WidgetConfig<"tasks">) {
   const { user, today } = ctx;
@@ -404,14 +420,14 @@ async function tasksData(ctx: Context, config: WidgetConfig<"tasks">) {
     if (access.locked || access.encrypted) return { title: heading, ...status(access), items: [], total: 0 };
     const loaded = await loadView(user, access.page, config.viewId);
     if (config.viewId) heading = clip(`${access.page.title || untitled()} · ${loaded.view.name}`, 40);
-    const rule = doneRule(loaded.fields, loaded.settings as never);
+    const rule = doneRule(loaded.fields, taskSettings.safeParse(loaded.settings).data);
     const ruleVisible = !!rule && loaded.shown.includes(rule.field);
     const { start } = scheduleFields(loaded.shown, loaded.view);
     const priority = priorityField(loaded.shown);
     for (const [position, row] of loaded.rows.entries()) {
       if (ruleVisible && isDone(rule, row.cells)) continue;
       const raw = start ? row.cells[start.id] : null;
-      const due = typeof raw === "string" && /^\d{4}-\d{2}-\d{2}/.test(raw) ? raw.slice(0, 10) : null;
+      const due = taskDate.safeParse(raw).data?.slice(0, 10) ?? null;
       if (!keep(due)) continue;
       items.push({
         source: "row",
@@ -436,7 +452,9 @@ async function tasksData(ctx: Context, config: WidgetConfig<"tasks">) {
   const overdue = sorted.filter((t) => !!t.due && t.due.slice(0, 10) < today).length;
   const sent = sorted.slice(0, config.max);
   if (!config.details) return { title: heading, total: sorted.length, overdue, items: sent };
-  return fitDetails({ title: heading, total: sorted.length, overdue, items: await withDetails(user, sent) });
+  const data = { title: heading, total: sorted.length, overdue, items: await withDetails(user, sent) };
+  fitDetails(data);
+  return data;
 }
 
 // "Tags und Relationen zeigen" (#1033, modules/mobile/widget-task-context.ts): each
@@ -448,13 +466,13 @@ async function withDetails<T extends WidgetTask>(user: Identity, items: T[]) {
 }
 // A list too long with them keeps every task: from the last task up, a
 // task loses its tags, then its context, before capped() would drop tasks.
-export function fitDetails<T extends { items: (WidgetTask & { context?: unknown; tags?: unknown })[] }>(data: T, limit = LIST_WIDGET_BYTES): T {
+export function fitDetails(data: { title?: string; total?: number; overdue?: number; items: (WidgetTask & WidgetTaskDetails)[] }, limit = LIST_WIDGET_BYTES) {
   const size = () => Buffer.byteLength(JSON.stringify(data));
   for (let i = data.items.length - 1; i >= 0 && size() > limit; i--)
     for (const key of ["tags", "context"] as const)
       if (size() > limit && key in data.items[i]) {
         const { [key]: _gone, ...rest } = data.items[i];
-        data.items[i] = rest as T["items"][number];
+        data.items[i] = rest;
       }
   return data;
 }
@@ -467,7 +485,13 @@ async function calendarData(ctx: Context, config: WidgetConfig<"calendar">) {
   const days = Array.from({ length }, (_, i) => shift(ctx.today, i));
   const events = await flatMapAsync(await chosenSources(ctx.user, config.sources), async (s) => await sourceEvents(ctx.user, s, days, ctx.zone, s.label));
   const seen = new Set<string>();
-  const items: Record<string, unknown>[] = events
+  type CalendarItem = Pick<WidgetEvent, "title" | "timed" | "calendar" | "url"> & {
+    type: "event" | "task";
+    day: string | null;
+    start: string | null;
+    end: string | null;
+  };
+  const items = events
     .filter((e) => {
       const key = `${e.rowId}:${e.day}:${e.start}`;
       if (seen.has(key)) return false;
@@ -475,7 +499,7 @@ async function calendarData(ctx: Context, config: WidgetConfig<"calendar">) {
       return true;
     })
     .sort(sortEvents)
-    .map((e) => ({ type: "event", title: e.title, day: e.day, start: e.start, end: e.end, timed: e.timed, calendar: e.calendar, url: e.url }));
+    .map<CalendarItem>((e) => ({ type: "event", title: e.title, day: e.day, start: e.start, end: e.end, timed: e.timed, calendar: e.calendar, url: e.url }));
   if (config.tasks) {
     const last = days[days.length - 1];
     for (const t of (await openTasksEverywhere(ctx.user)).filter((t) => t.due && t.due >= ctx.today && t.due <= last && (t.assigned || t.journal || t.due)))
@@ -548,7 +572,7 @@ async function meetingData(ctx: Context, config: WidgetConfig<"meeting">) {
 async function pinnedData(ctx: Context, config: WidgetConfig<"pinned">) {
   const { user } = ctx;
   if (config.mode === "favorites") {
-    const items: Record<string, unknown>[] = [];
+    const items = [];
     for (const f of await orm.select({ page_id: favoritesTable.page_id }).from(favoritesTable).where(eq(favoritesTable.user_id, user.id)).orderBy(asc(favoritesTable.seq))) {
       const access = await pageAccess(user, f.page_id);
       if (!access) continue;
@@ -567,8 +591,8 @@ async function pinnedData(ctx: Context, config: WidgetConfig<"pinned">) {
       const shown = await visibleFields(user, access.page, fields);
       const row = await cellsOf(f.row_id, access.page.id);
       if (!row) continue;
-      const title = fields[0] && shown.includes(fields[0]) ? clip(cellText(parse<Record<string, unknown>>(row.cells, {})[fields[0].id])) : "";
-      items.push({ id: f.row_id, kind: "record", title: title || untitled(), detail: clip(access.page.title || untitled(), DETAIL), url: url(access.page.id, f.row_id) });
+      const title = visibleRowTitle(fields, shown, storedCells(row.cells));
+      items.push({ id: f.row_id, kind: "record", title, detail: clip(access.page.title || untitled(), DETAIL), url: url(access.page.id, f.row_id) });
       if (items.length >= MAX_ITEMS * 2) break;
     }
     return { title: ct("Favoriten", "Favorites"), total: items.length, items: items.slice(0, config.max) };
@@ -576,7 +600,7 @@ async function pinnedData(ctx: Context, config: WidgetConfig<"pinned">) {
   if (config.mode === "recent") {
     // Last opened first; pages behind a PIN or end-to-end encrypted are left
     // out (their titles are not shown outside the app).
-    const items: Record<string, unknown>[] = [];
+    const items = [];
     const pv = pageVisitsTable;
     for (const v of await orm.select({ page_id: pv.page_id }).from(pv).where(eq(pv.user_id, user.id)).orderBy(desc(pv.seen_at)).limit(100)) {
       const access = await pageAccess(user, v.page_id);
@@ -637,7 +661,7 @@ function aggregate(values: number[], how: "count" | "sum" | "average", rows: num
   const sum = values.reduce((a, b) => a + b, 0);
   return how === "sum" ? sum : sum / values.length;
 }
-const numberOf = (v: unknown) => (typeof v === "number" ? v : typeof v === "string" && v.trim() !== "" ? Number(v) : NaN);
+const numericCell = z.union([z.number(), z.string().trim().min(1).transform(Number)]).catch(NaN);
 
 async function counterData(ctx: Context, config: WidgetConfig<"counter">) {
   const access = await requireAccess(ctx.user, config.pageId);
@@ -656,7 +680,7 @@ async function counterData(ctx: Context, config: WidgetConfig<"counter">) {
     return (v === null || v === undefined ? "" : String(v)) === config.groupValue;
   };
   const rows = loaded.rows.filter(inGroup);
-  const numbers = (list: Row[]) => (field ? list.map((r) => numberOf(r.cells[field.id])).filter((n) => Number.isFinite(n)) : []);
+  const numbers = (list: Row[]) => (field ? list.map((r) => numericCell.parse(r.cells[field.id])).filter((n) => Number.isFinite(n)) : []);
   const value = aggregate(numbers(rows), config.aggregate, rows.length);
   const format = (v: number | null) =>
     v === null
@@ -692,12 +716,12 @@ async function counterData(ctx: Context, config: WidgetConfig<"counter">) {
       config.aggregate === "count"
         ? ct("Einträge", "Records")
         : `${config.aggregate === "sum" ? ct("Summe", "Sum") : ct("Durchschnitt", "Average")} ${clip(field!.name, 30)}`,
-    ...(group && config.groupValue !== undefined ? { group: clip(`${group.name}: ${config.groupValue || "–"}`, 40) } : {}),
+    ...(!!group && config.groupValue !== undefined && { group: clip(`${group.name}: ${config.groupValue || "–"}`, 40) }),
     value,
     formatted: format(value),
     records: rows.length,
     url: url(access.page.id),
-    ...(history ? { history } : {}),
+    ...(!!history && { history }),
   };
 }
 
@@ -721,22 +745,22 @@ export async function habitDay(user: Identity, page: Page, date: string) {
   const shown = await visibleFields(user, page, fields);
   const dateField = shown.find((f) => f.type === "date");
   const checks = shown.filter((f) => f.type === "checkbox").slice(0, 8);
-  if (!dateField) return { fields, shown, dateField, checks, row: null as (Row & { role?: string }) | null };
+  if (!dateField) return { fields, shown, dateField, checks, row: null };
   // Raw: whole record rows with sql.jsonKey(), read as Rows for visibleRows().
-  const candidates = (await all<Row & { cells: string }>(
+  const candidates = (await all<StoredRow>(
     `SELECT * FROM rows WHERE page_id=? AND substr(${sql.jsonKey("cells")},1,10)=? ORDER BY created_at LIMIT 20`,
     page.id,
     dateField.id.replace(/"/g, ""),
     date,
-  )).map((r) => ({ ...r, cells: parse<Record<string, unknown>>(r.cells as unknown as string, {}) }) as Row);
-  const row = (await visibleRows(user, page, candidates))[0] || null;
+  )).map(decodedRow);
+  const row = (await visibleRows(user, page, candidates)).at(0) ?? null;
   return { fields, shown, dateField, checks, row };
 }
 const writtenOn = async (dayPage: Page, date: string) => {
   const [doc] = await orm.select({ state: documentsTable.state, html: documentsTable.html }).from(documentsTable).where(eq(documentsTable.page_id, dayPage.id)).limit(1);
   let own = false;
   if (doc)
-    rewriteStoredDocument(doc.state, doc.html as string, (node) => {
+    rewriteStoredDocument(doc.state, doc.html ?? "", (node) => {
       own = hasOwnEntry(node, date);
       return null;
     });
@@ -748,7 +772,7 @@ async function journalData(ctx: Context, config: WidgetConfig<"journal">) {
   const chosen = config.journalId
     ? journals.find((j) => j.id === config.journalId)
     : journals.find((j) => j.created_by === user.id) || journals[0];
-  let journal: Record<string, unknown> | null = null;
+  let journal = null;
   if (config.journalId && !chosen) throw new HttpError(404, ct("Seite nicht gefunden.", "Page not found."));
   if (chosen) {
     const access = await requireAccess(user, chosen.id);
@@ -774,7 +798,7 @@ async function journalData(ctx: Context, config: WidgetConfig<"journal">) {
       journal = {
         id: chosen.id,
         name: access.encrypted ? "" : clip(chosen.title || untitled(), 40),
-        ...(access.encrypted ? { encrypted: true } : {}),
+        ...(access.encrypted && { encrypted: true }),
         written,
         streak,
         today: todayPage ? url(todayPage.id) : url(chosen.id),
@@ -783,7 +807,7 @@ async function journalData(ctx: Context, config: WidgetConfig<"journal">) {
       };
     }
   }
-  let habits: Record<string, unknown> | null = null;
+  let habits = null;
   if (config.habitsId) {
     const access = await requireAccess(user, config.habitsId);
     if (access.locked || access.encrypted) habits = { id: access.page.id, ...status(access) };
@@ -796,7 +820,7 @@ async function journalData(ctx: Context, config: WidgetConfig<"journal">) {
         done,
         total: checks.length,
         items: checks.map((f) => ({ fieldId: f.id, name: clip(f.name, 30), done: row?.cells[f.id] === true })),
-        canWrite: rank[(row?.role as string) || access.role] >= 2 && !access.page.locked,
+        canWrite: rank[row?.role || access.role] >= 2 && !access.page.locked,
         url: row ? url(access.page.id, row.id) : url(access.page.id),
       };
     }
@@ -833,8 +857,8 @@ async function timerView(user: Identity, pageId: string, rowId: string, fieldId:
   if (!shown.some((f) => f.id === fieldId && f.type === "time")) return null;
   const row = await cellsOf(rowId, pageId);
   if (!row) return null;
-  const title = fields[0] && shown.includes(fields[0]) ? clip(cellText(parse<Record<string, unknown>>(row.cells, {})[fields[0].id])) : "";
-  return { title: title || untitled(), database: clip(access.page.title || untitled(), 40), url: url(pageId, rowId), canWrite: rank[access.role] >= 2 };
+  const title = visibleRowTitle(fields, shown, storedCells(row.cells));
+  return { title, database: clip(access.page.title || untitled(), 40), url: url(pageId, rowId), canWrite: rank[access.role] >= 2 };
 }
 export async function runningTimer(user: Identity) {
   const [entry] = await orm
@@ -911,15 +935,15 @@ async function mentionsData(ctx: Context, config: WidgetConfig<"mentions">) {
   const { user } = ctx;
   const n = notificationsTable;
   const mentions = and(eq(n.user_id, user.id), eq(n.kind, "mention"));
-  const rows = (await orm
+  const rows = await orm
     .select({ id: n.id, body: n.body, page_id: n.page_id, row_id: n.row_id, thread_id: n.thread_id, read_at: n.read_at, created_at: n.created_at })
     .from(n)
     .where(config.unreadOnly ? and(mentions, isNull(n.read_at)) : mentions)
     .orderBy(desc(n.created_at), desc(n.seq))
-    .limit(100)) as { id: string; body: string | null; page_id: string | null; row_id: string | null; thread_id: string | null; read_at: string | null; created_at: string }[];
+    .limit(100);
   const unread = await orm.select({ body: n.body }).from(n).where(and(mentions, isNull(n.read_at))).limit(1000);
   const locale = contentLocale();
-  const items: Record<string, unknown>[] = [];
+  const items = [];
   for (const n of rows) {
     const type = ASSIGNMENT.test(n.body || "") ? "assignment" : "mention";
     if (config.show !== "all" && `${type}s` !== config.show) continue;
@@ -927,6 +951,7 @@ async function mentionsData(ctx: Context, config: WidgetConfig<"mentions">) {
     // Like the inbox: gone or hidden pages and records lead nowhere.
     if (!access || (n.row_id && (await hiddenRowIds(user, access.page)).has(n.row_id))) continue;
     const secret = access.locked || access.encrypted;
+    if (n.created_at === null) throw new TypeError("Missing notification timestamp");
     items.push({
       id: n.id,
       type,
@@ -935,10 +960,10 @@ async function mentionsData(ctx: Context, config: WidgetConfig<"mentions">) {
           ? ct("Neue Aufgabe in einer geschützten Seite", "New task in a protected page")
           : ct("Erwähnung in einer geschützten Seite", "Mention in a protected page")
         : clip(localizedMessage(n.body || "", locale), 160),
-      ...(secret ? status(access) : {}),
+      ...(secret && status(access)),
       read: !!n.read_at,
       createdAt: `${n.created_at.replace(" ", "T")}Z`,
-      url: `/${pageLocationHash({ pageId: access.page.id, ...(n.row_id ? { rowId: n.row_id } : {}), ...(n.thread_id ? { threadId: n.thread_id } : {}) })}`,
+      url: `/${pageLocationHash({ pageId: access.page.id, ...(!!n.row_id && { rowId: n.row_id }), ...(!!n.thread_id && { threadId: n.thread_id }) })}`,
     });
     if (items.length >= config.max) break;
   }
@@ -965,7 +990,7 @@ async function formsData(ctx: Context, config: WidgetConfig<"forms">) {
   const heading = headingOf(access);
   if (access.locked || access.encrypted) return { title: heading, ...status(access) };
   if (access.page.kind !== "database") throw new HttpError(400, ct("Keine Datenbank.", "Not a database."));
-  const since = config.since === undefined ? ctx.now - 86_400_000 : typeof config.since === "number" ? config.since : Date.parse(config.since);
+  const since = config.since === undefined ? ctx.now - 86_400_000 : isWidgetNumber(config.since) ? config.since : Date.parse(config.since);
   const sinceSql = new Date(since).toISOString().replace("T", " ").slice(0, 19);
   const fields = parse<Field[]>((await databaseOf(access.page.id))?.fields, []);
   const shown = await visibleFields(ctx.user, access.page, fields);
@@ -973,7 +998,7 @@ async function formsData(ctx: Context, config: WidgetConfig<"forms">) {
   const rows = await visibleRows(
     ctx.user,
     access.page,
-    await all<Row & { cells: string }>("SELECT * FROM rows WHERE page_id=? ORDER BY created_at DESC, number DESC LIMIT 2000", access.page.id),
+    await all<StoredRow>("SELECT * FROM rows WHERE page_id=? ORDER BY created_at DESC, number DESC LIMIT 2000", access.page.id),
   );
   const fresh = rows.filter((r) => String(r.created_at) >= sinceSql);
   return {
@@ -983,7 +1008,7 @@ async function formsData(ctx: Context, config: WidgetConfig<"forms">) {
     since: new Date(since).toISOString(),
     url: url(access.page.id),
     items: rows.slice(0, config.max).map((r) => {
-      const cells = parse<Record<string, unknown>>(r.cells as unknown as string, {});
+      const cells = storedCells(r.cells);
       return {
         id: r.id,
         title: (fields[0] && shown.includes(fields[0]) ? clip(cellText(cells[fields[0].id])) : "") || untitled(),
@@ -1109,7 +1134,7 @@ async function studyData(ctx: Context, config: WidgetConfig<"study">) {
 
 // ---- Data of many widgets at once ----
 
-const builders: { [K in WidgetKind]: (ctx: Context, config: WidgetConfig<K>) => Promise<Record<string, unknown>> } = {
+const builders = {
   capture: captureData,
   tasks: tasksData,
   calendar: calendarData,
@@ -1129,16 +1154,22 @@ const builders: { [K in WidgetKind]: (ctx: Context, config: WidgetConfig<K>) => 
   reading: async (ctx, config) => (await import("./mobile-widget-kinds")).readingData(ctx, config),
   metric: async (ctx, config) => (await import("./mobile-widget-kinds")).metricData(ctx, config),
   deadline: async (ctx, config) => (await import("./mobile-widget-kinds")).deadlineData(ctx, config),
-};
-export async function widgetData<K extends WidgetKind>(ctx: Context, kind: K, config: unknown, limit = kind === "tasks" || kind === "pinned" ? LIST_WIDGET_BYTES : MAX_WIDGET_BYTES) {
-  const parsed = widgetConfigs[kind].parse(config ?? {}) as WidgetConfig<K>;
-  return capped(await builders[kind](ctx, parsed), limit);
+} satisfies { [K in WidgetKind]: (ctx: Context, config: WidgetConfig<K>) => Promise<{ title: string }> };
+
+type WidgetResults = { [K in WidgetKind]: Awaited<ReturnType<(typeof builders)[K]>> };
+type WidgetBuilders = { [K in WidgetKind]: (ctx: Context, config: WidgetConfig<K>) => Promise<WidgetResults[K]> };
+const build: WidgetBuilders = builders;
+const configs: { [K in WidgetKind]: z.ZodType<WidgetConfig<K>> } = widgetConfigs;
+
+export async function widgetData<K extends WidgetKind>(ctx: Context, kind: K, config: Parameters<(typeof configs)[K]["parse"]>[0], limit = kind === "tasks" || kind === "pinned" ? LIST_WIDGET_BYTES : MAX_WIDGET_BYTES) {
+  const parsed = configs[kind].parse(config ?? {});
+  return capped(await build[kind](ctx, parsed), limit);
 }
 
 // Each widget answers on its own: one that fails (a page gone, no access)
 // does not take the others with it. Every answer carries the colours of the
 // workspace its content belongs to (modules/mobile/mobile-widget-theme.ts).
-export async function widgetsData(user: Identity, input: unknown, now = Date.now()) {
+export async function widgetsData(user: Identity, input: Parameters<typeof dataRequestSchema.parse>[0], now = Date.now()) {
   const request = dataRequestSchema.parse(input);
   const ctx = widgetContext(user, request.today, request.zone, now);
   const locale = contentLocale();
@@ -1161,11 +1192,11 @@ export async function widgetsData(user: Identity, input: unknown, now = Date.now
           theme,
           status,
           error:
-            status === 500
-              ? ct("Fehler", "Error")
+            error instanceof HttpError && status !== 500
+              ? localizedMessage(error.message, locale)
               : error instanceof z.ZodError
                 ? ct("Ungültige Einstellung.", "Invalid setting.")
-                : localizedMessage((error as Error).message, locale),
+                : ct("Fehler", "Error"),
         };
       }
     }),

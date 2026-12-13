@@ -11,13 +11,13 @@ async function setup(page: Page) {
   await page.request.post("/api/auth/demo", { headers: { origin } });
   await page.request.post("/api/command", { headers: { origin }, data: { action: "profile.onboarded" } });
   const boot = await (await page.request.get("/api/bootstrap")).json();
-  const command = async (data: Record<string, unknown>) => {
+  const command = async <Input extends { action: string }>(data: Input) => {
     const response = await page.request.post("/api/command", { headers: { origin }, data });
     expect(response.ok(), await response.text()).toBe(true);
     return response.json();
   };
-  const newPage = (title: string) =>
-    command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title, kind: "document" }) as Promise<{ id: string }>;
+  const newPage = (title: string): Promise<{ id: string }> =>
+    command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title, kind: "document" });
   return { command, newPage };
 }
 async function dismissWelcome(page: Page) {
@@ -52,8 +52,7 @@ test("all pages at full width for this person, without a jump; the page's switch
   // On: every width the column ever had, from its first frame on.
   await command({ action: "profile.fullWidthPages", fullWidthPages: true });
   await page.addInitScript(() => {
-    const w = window as unknown as { __widths: number[] };
-    w.__widths = [];
+    const w = Object.assign(window, { __widths: new Array<number>() });
     const sample = () => {
       const el = document.querySelector(".split-primary textarea.page-title");
       if (el) w.__widths.push(Math.round(el.getBoundingClientRect().width));
@@ -67,7 +66,11 @@ test("all pages at full width for this person, without a jump; the page's switch
   await page.waitForTimeout(800);
   const wide = (await title.boundingBox())!.width;
   expect(wide).toBeGreaterThan(narrow + 200);
-  const widths = await page.evaluate(() => (window as unknown as { __widths: number[] }).__widths);
+  const widths = await page.evaluate(() => {
+    const w: Window & { __widths?: number[] } = window;
+    if (w.__widths === undefined) throw new Error("Missing __widths");
+    return w.__widths;
+  });
   expect(widths.length).toBeGreaterThan(0);
   expect(widths.filter((w) => Math.abs(w - wide) > 2), "the column never showed narrow first").toEqual([]);
 

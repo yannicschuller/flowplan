@@ -28,7 +28,7 @@ export const focusInput = z.object({
 
 // The device behind "Authorization: Bearer fpd_…" (the token itself is
 // checked by identityFromDeviceToken before).
-async function deviceOf(authorization: string | null) {
+async function deviceOf(authorization: string | null): Promise<{ id: string; user_id: string } | null | undefined> {
   const token = authorization?.match(/^Bearer\s+(fpd_[A-Za-z0-9_-]{20,80})$/)?.[1];
   if (!token) return null;
   const d = mobileDevicesTable;
@@ -37,10 +37,10 @@ async function deviceOf(authorization: string | null) {
     .from(d)
     .where(eq(d.token_hash, createHash("sha256").update(token).digest("hex")))
     .limit(1);
-  return device as { id: string; user_id: string } | undefined;
+  return device;
 }
 
-export async function setDeviceFocus(user: Identity, authorization: string | null, input: unknown, now = Date.now()) {
+export async function setDeviceFocus(user: Identity, authorization: string | null, input: z.input<typeof focusInput>, now = Date.now()) {
   const b = focusInput.parse(input);
   const device = await deviceOf(authorization);
   if (!device || device.user_id !== user.id) throw new HttpError(401, "Bitte melde dich an.");

@@ -79,6 +79,7 @@ import {
   type Mapping,
   type SyncResult,
 } from "./contacts-ldap-settings";
+import type { ContactCells } from "@/modules/record-access/contact-writable";
 import type { Field, Identity } from "@/modules/shared/types";
 import { leaderDuty } from "@/modules/platform/cluster/leader";
 import { workersPaused } from "@/modules/instance/instance-read-only";
@@ -171,9 +172,9 @@ function parseMapping(raw: string | null | undefined, allowed: string[], pageId:
   const ok = new Set(allowed.map((a) => a.toLowerCase()));
   return Object.fromEntries(
     Object.entries(parsed.data)
-      .map(([key, names]) => [key, (names || []).filter((name) => ok.has(name.toLowerCase()))])
+      .map(([key, names]) => [key, (names || []).filter((name) => ok.has(name.toLowerCase()))] as const)
       .filter(([, names]) => names.length),
-  ) as Mapping;
+  );
 }
 const allowedAttributes = async () => (await contactsLdapSettings()).allowedAttributes;
 // A mapping from the request: every attribute must be on the allow-list.
@@ -187,12 +188,15 @@ const mappedAttributes = (mapping: Mapping) => [...new Set(Object.values(mapping
 const searchAttributes = (mapping: Mapping) => [...mappedAttributes(mapping), "cn", "givenName", "sn", ...UUID_ATTRIBUTES, ...PHOTO_ATTRIBUTES];
 const BINARY = ["objectGUID", ...PHOTO_ATTRIBUTES];
 
+const isContactKey = (key: string): key is ContactKey => Object.hasOwn(CONTACT_FIELDS, key);
+
 // The properties a directory entry sets (only those the database has).
 function entryCells(entry: LdapEntry, mapping: Mapping, fields: Field[]) {
   const has = new Set(fields.map((f) => f.id));
   const titleField = fields[0]?.id || CONTACT_FIELDS.title;
   const cells: Record<string, string> = {};
-  for (const [key, names] of Object.entries(mapping) as [ContactKey, string[]][]) {
+  for (const [key, names] of Object.entries(mapping)) {
+    if (!isContactKey(key)) continue;
     const fieldId = key === "title" ? titleField : CONTACT_FIELDS[key];
     if (!has.has(fieldId)) continue;
     let value = "";
@@ -206,12 +210,12 @@ function entryCells(entry: LdapEntry, mapping: Mapping, fields: Field[]) {
   if (has.has(titleField) && !cells[titleField])
     cells[titleField] = [first(entry, "givenName"), first(entry, "sn")].filter(Boolean).join(" ") || first(entry, "cn") || firstRdnValue(entry.dn) || "";
   // Directory values are plain text (formatted text properties, #126).
-  return escapeFormattedCells(cells, fields).cells as Record<string, string>;
+  return escapeFormattedCells(cells, fields).cells;
 }
 // The properties the directory keeps for a database (read-only there).
 function syncedFieldIds(mapping: Mapping, fields: Field[]) {
   const has = new Set(fields.map((f) => f.id));
-  const ids = Object.keys(mapping).map((key) => (key === "title" ? fields[0]?.id : CONTACT_FIELDS[key as ContactKey]));
+  const ids = Object.keys(mapping).filter(isContactKey).map((key) => (key === "title" ? fields[0]?.id : CONTACT_FIELDS[key]));
   return [...new Set([fields[0]?.id, ...ids])].filter((x): x is string => !!x && has.has(x));
 }
 
@@ -347,7 +351,7 @@ export async function listPeople(user: Identity, pageId: string, unit?: string, 
 }
 function parseOus(raw: string | null | undefined, pageId: string): string[] {
   const parsed = parseStored(raw, `the units of ${pageId}`);
-  return Array.isArray(parsed) ? parsed.filter((x): x is string => typeof x === "string").slice(0, MAX_OUS) : [];
+  return Array.isArray(parsed) ? parsed.filter((x): x is string => z.util.getParsedType(x) === "string").slice(0, MAX_OUS) : [];
 }
 
 /* ---------- Import and sync ---------- */
@@ -360,7 +364,7 @@ const importSchema = z.object({
   mapping: mappingSchema.optional(),
 });
 // Imports chosen entries and subscribes whole units, then syncs at once.
-export async function importContacts(user: Identity, pageId: string, input: unknown) {
+export async function importContacts(user: Identity, pageId: string, input: Parameters<typeof importSchema.parse>[0]) {
   const { page, config } = await directoryContext(user, pageId);
   const b = importSchema.parse(input);
   if (b.mapping) await requireAllowedMapping(b.mapping);
@@ -413,7 +417,7 @@ export async function contactsSourceStatus(pageId: string, user?: Identity) {
   return {
     available: !!(await contactsLdapConfig()),
     // Whether this person may use the directory here (directoryAccess).
-    ...(user ? { allowed: !!page && await directoryAccess(user, page.workspace_id!) } : {}),
+    ...(!!user && { allowed: !!page && await directoryAccess(user, page.workspace_id!) }),
     connected: !!source,
     units: parseOus(source?.ous, pageId),
     mapping: parseMapping(source?.mapping, allowed, pageId),
@@ -434,7 +438,7 @@ async function subscriberEntitled(userId: string | null, pageId: string, workspa
   // Raw: SELECT * read as an Identity.
   const account = await one<{ id: string; name: string; email: string; disabled: number; created_at: string }>("SELECT * FROM users WHERE id=? AND disabled=0", userId);
   if (!account) return false;
-  const person = { ...account, groups: [], isAdmin: (await adminUserIds()).includes(account.id) } as unknown as Identity;
+  const person: Identity = { ...account, groups: [], isAdmin: (await adminUserIds()).includes(account.id) };
   try {
     await requirePage(person, pageId, true);
   } catch (e) {
@@ -543,13 +547,14 @@ export async function syncContactsSource(
       for (const { link, match } of plan) {
         const [row] = await orm.select({ cells: rowsTable.cells, icon: rowsTable.icon }).from(rowsTable).where(eq(rowsTable.id, link.row_id)).limit(1);
         if (!row) continue;
-        const cells = JSON.parse(row.cells) as Record<string, unknown>;
+        const cells: ContactCells = JSON.parse(row.cells);
         if (!match) {
           if (link.missing_at) continue;
           await orm.update(contactLdapLinksTable).set({ missing_at: now, synced_at: now }).where(eq(contactLdapLinksTable.row_id, link.row_id));
           if (tags) {
             await ensureOptions(pageId, tags.id, [missingTag]);
-            const list = Array.isArray(cells[tags.id]) ? (cells[tags.id] as string[]) : [];
+            const current = cells[tags.id];
+            const list = Array.isArray(current) ? current : [];
             if (!list.includes(missingTag)) await writeCells(link.row_id, { ...cells, [tags.id]: [...list, missingTag] }, author);
           }
           result.missing++;
@@ -557,12 +562,15 @@ export async function syncContactsSource(
         }
         const values = entryCells(match.entry, mapping, fields);
         const hash = createHash("sha256").update(JSON.stringify(values)).digest("hex");
-        let next: Record<string, unknown> = { ...cells };
+        let next = { ...cells };
         for (const [key, value] of Object.entries(values)) {
           if (value) next[key] = value;
           else delete next[key];
         }
-        if (tags && Array.isArray(next[tags.id])) next[tags.id] = (next[tags.id] as string[]).filter((t) => !missing.includes(t));
+        if (tags) {
+          const current = next[tags.id];
+          if (Array.isArray(current)) next[tags.id] = current.filter((t) => !missing.includes(t));
+        }
         if (link.missing_at) result.back++;
         if (JSON.stringify(next) !== JSON.stringify(cells)) {
           await writeCells(link.row_id, next, author);
@@ -613,7 +621,7 @@ export async function syncContactsSource(
   await orm.update(contactLdapSourcesTable).set({ last_sync_at: now, last_result: JSON.stringify(result) }).where(eq(contactLdapSourcesTable.page_id, pageId));
   return result;
 }
-async function writeCells(rowId: string, cells: Record<string, unknown>, author: string | null) {
+async function writeCells(rowId: string, cells: ContactCells, author: string | null) {
   await orm
     .update(rowsTable)
     .set({ cells: JSON.stringify(cells), updated_at: nowText(), updated_by: author, version: dsql`${rowsTable.version} + 1` })
@@ -656,7 +664,7 @@ export async function syncAllContactSources(now = Date.now()) {
   }
   return results;
 }
-const runtime = globalThis as unknown as { flowplanContactsLdapTimer?: ReturnType<typeof setInterval> };
+const runtime: typeof globalThis & { flowplanContactsLdapTimer?: ReturnType<typeof setInterval> } = globalThis;
 export function startContactsSyncWorker() {
   if (runtime.flowplanContactsLdapTimer || !process.env.LDAP_URL?.trim()) return;
   const sync = () => syncAllContactSources().catch((error) => console.error("LDAP contacts sync failed", error instanceof Error ? error.message : error));

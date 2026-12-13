@@ -24,10 +24,9 @@ test("print on iPhone prints a lean copy in the page right away", async ({ page 
     data: { action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title, kind: "document" },
   });
   const pageId = (await created.json()).id;
-  type Printed = { at: number; copying: boolean; text: string }[];
+  type Printed = { at: number; copying: boolean; text: string };
   await page.addInitScript(() => {
-    const w = window as unknown as { printed: Printed };
-    w.printed = [];
+    const w = Object.assign(window, { printed: new Array<Printed>() });
     window.print = () => {
       w.printed.push({
         at: performance.now(),
@@ -47,8 +46,16 @@ test("print on iPhone prints a lean copy in the page right away", async ({ page 
   await print.waitFor();
   const tapped = await page.evaluate(() => performance.now());
   await print.click();
-  await expect.poll(() => page.evaluate(() => (window as unknown as { printed: Printed }).printed.length)).toBe(1);
-  const [printed] = await page.evaluate(() => (window as unknown as { printed: Printed }).printed);
+  await expect.poll(() => page.evaluate(() => {
+    const w: Window & { printed?: Printed[] } = window;
+    if (w.printed === undefined) throw new Error("Missing printed");
+    return w.printed.length;
+  })).toBe(1);
+  const [printed] = await page.evaluate(() => {
+    const w: Window & { printed?: Printed[] } = window;
+    if (w.printed === undefined) throw new Error("Missing printed");
+    return w.printed;
+  });
   // Printed while the tap still counts (Safari forwards it for about a second).
   expect(printed.at - tapped).toBeLessThan(1000);
   expect(printed.copying).toBe(true);
@@ -75,7 +82,7 @@ test("print in the home screen app hands a print view to the browser", async ({ 
   const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
   await page.request.post("/api/auth/demo", { headers: { origin } });
   const boot = await (await page.request.get("/api/bootstrap")).json();
-  const command = async (data: Record<string, unknown>) =>
+  const command = async <Input extends { action: string }>(data: Input) =>
     (await page.request.post("/api/command", { headers: { origin }, data })).json();
   const title = `Druck App ${Date.now()}`;
   const { id: pageId } = await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title, kind: "document" });
@@ -93,8 +100,7 @@ test("print in the home screen app hands a print view to the browser", async ({ 
   });
   await page.addInitScript(() => {
     Object.defineProperty(navigator, "standalone", { value: true });
-    const w = window as unknown as { printed: number };
-    w.printed = 0;
+    const w = Object.assign(window, { printed: 0 });
     window.print = () => {
       w.printed++;
     };
@@ -110,7 +116,10 @@ test("print in the home screen app hands a print view to the browser", async ({ 
   await page.screenshot({ path: "test-results/print/handoff.png" });
   await expect(dialog.getByRole("link", { name: "In Safari öffnen" })).toHaveCount(origin.startsWith("https:") ? 1 : 0);
   // The app does not try to print itself.
-  expect(await page.evaluate(() => (window as unknown as { printed: number }).printed)).toBe(0);
+  expect(await page.evaluate(() => {
+    const w: Window & { printed?: number } = window;
+    return w.printed;
+  })).toBe(0);
   const href = (await open.getAttribute("href"))!;
   expect(href).toMatch(/\/api\/print\/[\w-]{32}$/);
   // The browser: no session.
@@ -118,8 +127,7 @@ test("print in the home screen app hands a print view to the browser", async ({ 
   try {
     const view = await safari.newPage();
     await view.addInitScript(() => {
-      const w = window as unknown as { printed: number };
-      w.printed = 0;
+      const w = Object.assign(window, { printed: 0 });
       window.print = () => {
         w.printed++;
       };
@@ -134,7 +142,10 @@ test("print in the home screen app hands a print view to the browser", async ({ 
     await expect.poll(() => image.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBe(2);
     await view.screenshot({ path: "test-results/print/view.png" });
     await view.getByRole("button", { name: "Drucken / PDF" }).click();
-    expect(await view.evaluate(() => (window as unknown as { printed: number }).printed)).toBe(1);
+    expect(await view.evaluate(() => {
+      const w: Window & { printed?: number } = window;
+      return w.printed;
+    })).toBe(1);
     await view.emulateMedia({ media: "print" });
     await expect(view.locator(".print-view-bar")).toBeHidden();
     await view.screenshot({ path: "test-results/print/view-print.png" });

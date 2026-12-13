@@ -11,11 +11,14 @@
 //     keyboard shortcuts;
 //   - the keyboard shortcuts themselves (modules/calls/shortcuts.ts).
 // Phones turned sideways show the call in the full view by themselves.
-import { useEffect, useRef } from "react";
+import { useRef } from "react";
+import { useSubscription } from "@/modules/ui/ui/effects";
+import { useLiveRef } from "@/modules/ui/ui/use-live-ref";
 import { ArrowsIn, ArrowsOut, CornersIn, CornersOut, PictureInPicture, SquaresFour, UserSquare, WifiLow, X } from "@phosphor-icons/react";
 import { formatCombo, isMacPlatform, matchAction } from "@/modules/ui/keymap";
 import { desktopApp } from "@/modules/ui/native-app";
 import { callKeyAction, CALL_SHORTCUTS, focusContext } from "@/modules/calls/shortcuts";
+import { showError } from "@/modules/ui/ui/ui";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { cn } from "@/modules/ui/cn";
 import { CHECK, hint, MEDIA_SETTINGS, SETTINGS_TITLE } from "./call-parts";
@@ -48,8 +51,8 @@ export function CallViewActions() {
         {gallery ? <UserSquare size={18} /> : <SquaresFour size={18} />}
       </button>
       {prefs.full && fullscreenSupported() && (
-        <button type="button" className="icon-button" title={t("Vollbild (F)", "Full screen (F)")} aria-label={t("Vollbild", "Full screen")} onClick={() => void toggleFullscreen(panelElement())}>
-          {typeof document !== "undefined" && document.fullscreenElement ? <CornersIn size={18} /> : <CornersOut size={18} />}
+        <button type="button" className="icon-button" title={t("Vollbild (F)", "Full screen (F)")} aria-label={t("Vollbild", "Full screen")} onClick={() => toggleFullscreen(panelElement()).catch(() => showError("unknown"))}>
+          {globalThis.document?.fullscreenElement ? <CornersIn size={18} /> : <CornersOut size={18} />}
         </button>
       )}
       <button
@@ -69,7 +72,7 @@ export function CallViewActions() {
           aria-pressed={pip.open}
           title={t("Bild im Bild", "Picture-in-picture")}
           aria-label={t("Bild im Bild", "Picture-in-picture")}
-          onClick={() => void (pip.open ? pip.close() : pip.start())}
+          onClick={() => pip.open ? pip.close() : pip.start().catch(() => showError("unknown"))}
         >
           <PictureInPicture size={18} />
         </button>
@@ -82,13 +85,8 @@ export function CallViewActions() {
 // the call over the workspace.
 export function useCallFullView(joined: boolean) {
   const prefs = useCallViewState();
-  // A new call (or none) starts docked and unpinned.
-  useEffect(() => {
-    if (!joined) return;
-    return () => resetCallView();
-  }, [joined]);
-  useEffect(() => {
-    if (!prefs.full) return;
+  useSubscription(() => {
+    if (!prefs.full) return () => {};
     const key = (e: KeyboardEvent) => {
       if (e.key !== "Escape" || e.defaultPrevented || e.isComposing || document.fullscreenElement) return;
       if ([...document.querySelectorAll(OWN_ESCAPE)].some((el) => el.getClientRects().length > 0)) return;
@@ -106,10 +104,11 @@ export function useCallFullView(joined: boolean) {
   }, [prefs.full]);
   // Sideways on a phone: the full view by itself (and back when upright).
   const auto = useRef(false);
-  useEffect(() => {
-    if (!joined || typeof window.matchMedia !== "function") return;
-    const media = window.matchMedia(LANDSCAPE_PHONE);
+  useSubscription(() => {
+    if (!joined) return () => {};
+    const media = window.matchMedia?.(LANDSCAPE_PHONE);
     const apply = () => {
+      if (!media) return;
       if (media.matches && !callViewState().full) {
         auto.current = true;
         setCallFull(true);
@@ -119,8 +118,12 @@ export function useCallFullView(joined: boolean) {
       }
     };
     apply();
-    media.addEventListener?.("change", apply);
-    return () => media.removeEventListener?.("change", apply);
+    media?.addEventListener?.("change", apply);
+    return () => {
+      media?.removeEventListener?.("change", apply);
+      auto.current = false;
+      resetCallView();
+    };
   }, [joined]);
   return prefs.full;
 }
@@ -131,16 +134,15 @@ export function useCallFullView(joined: boolean) {
 // app also its global shortcut for the microphone (flowplan-desktop
 // call-mute.js).
 export function useCallKeys(session: CallSession | null, view: SessionView | null) {
-  const latest = useRef({ session, view });
-  latest.current = { session, view };
+  const latest = useLiveRef(view);
   const joined = view?.status === "joined" && !!session;
-  useEffect(() => {
-    if (!joined) return;
+  useSubscription(() => {
+    if (!joined) return () => {};
     const mac = isMacPlatform();
     let talking = false;
     const down = (e: KeyboardEvent) => {
-      const { session: s, view: v } = latest.current;
-      if (!s || !v || e.defaultPrevented || e.isComposing) return;
+      const v = latest.current;
+      if (v?.status !== "joined" || e.defaultPrevented || e.isComposing) return;
       const where = focusContext(e.target);
       const action = callKeyAction(e, {
         mac,
@@ -155,31 +157,31 @@ export function useCallKeys(session: CallSession | null, view: SessionView | nul
         e.preventDefault();
         if (e.repeat || talking) return;
         talking = true;
-        void s.talk(true);
+        session.talk(true).catch(() => showError("unknown"));
         return;
       }
       e.preventDefault();
       if (e.repeat) return;
-      if (action === "mic" && v.speaker) void s.toggleMic();
-      else if (action === "cam" && v.speaker) void s.toggleCam();
-      else if (action === "fullscreen") void toggleFullscreen(panelElement());
+      if (action === "mic" && v.speaker) session.toggleMic().catch(() => showError("unknown"));
+      else if (action === "cam" && v.speaker) session.toggleCam().catch(() => showError("unknown"));
+      else if (action === "fullscreen") toggleFullscreen(panelElement()).catch(() => showError("unknown"));
     };
     const up = (e: KeyboardEvent) => {
       if (!talking || (e.key !== " " && e.code !== "Space")) return;
       talking = false;
-      void latest.current.session?.talk(false);
+      session.talk(false).catch(() => showError("unknown"));
     };
     // Focus left the window while Space was held: stop talking.
     const blur = () => {
       if (!talking) return;
       talking = false;
-      void latest.current.session?.talk(false);
+      session.talk(false).catch(() => showError("unknown"));
     };
     // The desktop app's global shortcut ("Stummschalten im Anruf"), from
     // any app in front – active only while this call runs.
     const muteFromApp = () => {
-      const { session: s, view: v } = latest.current;
-      if (s && v?.speaker) void s.toggleMic();
+      const v = latest.current;
+      if (v?.status === "joined" && v.speaker) session.toggleMic().catch(() => showError("unknown"));
     };
     window.addEventListener("keydown", down);
     window.addEventListener("keyup", up);
@@ -188,18 +190,22 @@ export function useCallKeys(session: CallSession | null, view: SessionView | nul
     const app = desktopApp();
     try {
       app?.callActive?.(true);
-    } catch {}
+    } catch {
+      console.warn("Desktop call shortcut unavailable");
+    }
     return () => {
       try {
         app?.callActive?.(false);
-      } catch {}
+      } catch {
+        console.warn("Desktop call shortcut could not be released");
+      }
       window.removeEventListener("flowplan:call-mute", muteFromApp);
       window.removeEventListener("keydown", down);
       window.removeEventListener("keyup", up);
       window.removeEventListener("blur", blur);
-      if (talking) void latest.current.session?.talk(false);
+      if (talking) session.talk(false).catch(() => showError("unknown"));
     };
-  }, [joined]);
+  }, [joined, session, latest]);
 }
 
 // The network's notice and push to talk, over the controls.
@@ -217,7 +223,7 @@ export function CallNetworkNotice({ view, session }: { view: SessionView; sessio
         <p>
           <WifiLow size={16} aria-hidden /> {t("Nur Ton: Video wird weder gesendet noch empfangen.", "Audio only: no video is sent or received.")}
         </p>
-        <button type="button" className="button compact" onClick={() => void session.setAudioOnly(false)}>
+        <button type="button" className="button compact" onClick={() => session.setAudioOnly(false).catch(() => showError("unknown"))}>
           {t("Video wieder an", "Video back on")}
         </button>
       </div>
@@ -233,7 +239,7 @@ export function CallNetworkNotice({ view, session }: { view: SessionView; sessio
           )}
         </p>
         <span className="no-select flex items-center gap-1">
-          <button type="button" className="button compact primary" onClick={() => void session.setAudioOnly(true)}>
+          <button type="button" className="button compact primary" onClick={() => session.setAudioOnly(true).catch(() => showError("unknown"))}>
             {t("Nur Ton", "Audio only")}
           </button>
           <button type="button" className="icon-button" title={t("Nein danke", "No thanks")} aria-label={t("Nein danke", "No thanks")} onClick={() => session.dismissAudioOnly()}>
@@ -255,12 +261,12 @@ export function CallNetworkNotice({ view, session }: { view: SessionView; sessio
 export function CallViewSettings({ view, session }: { view: SessionView; session: CallSession }) {
   const t = useT();
   const prefs = useCallViewState();
-  const mac = typeof navigator !== "undefined" && isMacPlatform();
+  const mac = !!globalThis.navigator && isMacPlatform();
   return (
     <section className={MEDIA_SETTINGS} aria-label={t("Ansicht und Verbindung", "View and connection")}>
       <p className={SETTINGS_TITLE}>{t("Ansicht und Verbindung", "View and connection")}</p>
       <label className={CHECK}>
-        <input type="checkbox" checked={view.audioOnly} onChange={(e) => void session.setAudioOnly(e.target.checked)} /> {t("Nur Ton", "Audio only")}
+        <input type="checkbox" checked={view.audioOnly} onChange={(e) => session.setAudioOnly(e.target.checked).catch(() => showError("unknown"))} /> {t("Nur Ton", "Audio only")}
       </label>
       <p className={hint("subtle")}>{t("Kein Video senden oder empfangen – für eine schwache Verbindung.", "Send and receive no video – for a weak connection.")}</p>
       {pipSupported() && (

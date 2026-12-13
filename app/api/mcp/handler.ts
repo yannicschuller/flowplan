@@ -33,7 +33,7 @@ const reply = (status: number, body?: unknown, headers: Record<string, string> =
   new Response(body === undefined ? null : JSON.stringify(body), {
     status,
     headers: {
-      ...(body === undefined ? {} : { "Content-Type": "application/json" }),
+      ...(body !== undefined && { "Content-Type": "application/json" }),
       "Cache-Control": "no-store",
       ...headers,
     },

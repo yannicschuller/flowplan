@@ -5,6 +5,7 @@
 // answers. SQLite: not applicable.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { z } from "zod";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -14,10 +15,19 @@ const { onPostgres } = await import("./helpers/backend");
 const { toVector, fromVector } = await import("../modules/ai/semantic");
 const store = await import("../modules/platform/vector-store");
 
-const withVector = onPostgres && !!(await one("SELECT 1 FROM pg_available_extensions WHERE name='vector'").catch(() => null));
-const skip = !onPostgres ? "PostgreSQL only" : !withVector ? "pgvector is not installed on this server" : false;
+async function vectorSkipReason() {
+  if (!onPostgres) return "PostgreSQL only";
+  try {
+    const available = await one("SELECT 1 FROM pg_available_extensions WHERE name='vector'");
+    return available ? false : "pgvector is not installed on this server";
+  } catch {
+    return "Unable to check pgvector availability in pg_available_extensions";
+  }
+}
+const skip = await vectorSkipReason();
 
 const DIM = 64;
+const embedding = z.array(z.number()).length(DIM);
 const vector = (seed: number) => toVector(Array.from({ length: DIM }, (_, i) => Math.sin(seed * 12.9898 + i * 78.233)));
 const workspaces = [id(), id()];
 async function insert(n: number, from = 0) {
@@ -64,7 +74,7 @@ test("the trigger copies every vector; the database finds what the scan finds", 
   // The bytes decode exactly (pgvector holds float4, as the bytes do).
   const stored = await one<{ embedding: string }>("SELECT embedding::text embedding FROM ai_embedding_vectors WHERE chunk=7");
   // (Its text is the shortest form of each float4.)
-  assert.deepEqual((JSON.parse(stored!.embedding) as number[]).map(Math.fround), Array.from(fromVector(vector(7))));
+  assert.deepEqual(embedding.parse(JSON.parse(stored!.embedding)).map(Math.fround), Array.from(fromVector(vector(7))));
   const query = fromVector(vector(4242));
   for (const limit of [1, 10, 40]) {
     const found = await store.nearestVectors(workspaces[0], "embed", query, limit);
@@ -89,7 +99,7 @@ test("deletes, re-embedded chunks and moved workspaces follow", { skip }, async 
   await run("UPDATE ai_embeddings SET vector=?,hash='changed' WHERE chunk=10", vector(99999));
   const changed = await one<{ hash: string; embedding: string }>("SELECT hash,embedding::text embedding FROM ai_embedding_vectors WHERE chunk=10");
   assert.equal(changed!.hash, "changed");
-  assert.deepEqual((JSON.parse(changed!.embedding) as number[]).map(Math.fround), Array.from(fromVector(vector(99999))));
+  assert.deepEqual(embedding.parse(JSON.parse(changed!.embedding)).map(Math.fround), Array.from(fromVector(vector(99999))));
   // A page moved to another workspace (modules/documents/page-transfer.ts) is found there.
   await run("UPDATE ai_embeddings SET workspace_id=? WHERE page_id='p0'", workspaces[1]);
   const query = fromVector(vector(0));

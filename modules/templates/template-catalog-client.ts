@@ -8,9 +8,9 @@
 import type { Locale } from "@/modules/i18n/i18n";
 import { tr } from "@/modules/i18n/locale-tag";
 import { STALE_CHUNK_EVENT } from "@/modules/platform/stale-copy";
-import type { CatalogTemplate } from "./template-catalog";
+import type { Catalog } from "./template-catalog";
 
-export type Catalog = Record<string, CatalogTemplate>;
+export type { Catalog } from "./template-catalog";
 
 const loaded = new Map<Locale, Catalog>();
 const pending = new Map<Locale, Promise<Catalog>>();
@@ -19,7 +19,7 @@ const pending = new Map<Locale, Promise<Catalog>>();
 // template was chosen (which needs the catalog) can read it right away.
 export const loadedCatalog = (locale: Locale): Catalog | undefined => loaded.get(locale);
 
-const online = () => typeof navigator === "undefined" || navigator.onLine !== false;
+const online = () => globalThis.navigator === undefined || navigator.onLine !== false;
 const load = () => import("./template-catalogs");
 
 // As modules/ui/ui/view-fallback.tsx's loadView: online, a failed import is

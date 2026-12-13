@@ -4,12 +4,14 @@
 // page, change the time or note (modules/notifications/ui/page-reminder.tsx) or delete
 // one. Only shown when there are some. One whose task is done (#1025) is
 // muted and its time struck through: it waits and does not go out.
+import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
+import { useWindowListener } from "@/modules/ui/ui/browser-effects";
 import { displayTime, displayWeekdayDate } from "@/modules/shared/display-date";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useState } from "react";
 import { BellRinging, PencilSimple, Trash } from "@phosphor-icons/react";
 import { useLocale, useT } from "@/modules/i18n/ui/i18n";
 import { localeTag } from "@/modules/i18n/i18n";
-import { PageIcon, api } from "@/modules/ui/ui/ui";
+import { PageIcon, api, reportError } from "@/modules/ui/ui/ui";
 import { PAGE_REMINDERS_CHANGED, openPageReminder } from "@/modules/notifications/ui/page-reminder-open";
 import { pausedText } from "./task-bell";
 import type { PageReminder } from "@/modules/notifications/page-reminders";
@@ -24,19 +26,20 @@ function when(at: string, tag: string) {
 // loaded again whenever one is set or changed anywhere.
 export function usePageReminders(workspaceId: string | null) {
   const [reminders, setReminders] = useState<PageReminder[]>([]);
-  const load = useCallback(
-    () =>
-      void api<{ reminders: PageReminder[] }>("/api/command", { action: "pageReminder.list", ...(workspaceId === null ? {} : { workspaceId }) })
-        .then((r) => setReminders(r.reminders))
-        // Without them the section and the bells show none; the rest of My tasks works.
-        .catch((e) => console.warn("pageReminder.list failed", (e as Error).message)),
-    [workspaceId],
-  );
-  useEffect(() => {
-    load();
-    window.addEventListener(PAGE_REMINDERS_CHANGED, load);
-    return () => window.removeEventListener(PAGE_REMINDERS_CHANGED, load);
-  }, [load]);
+  const read = useCallback(async (signal?: AbortSignal) => {
+    try {
+      const r = await api<{ reminders: PageReminder[] }>("/api/command", { action: "pageReminder.list", ...(workspaceId !== null && { workspaceId }) }, {}, signal);
+      if (!signal?.aborted) setReminders(r.reminders);
+    } catch (e) {
+      // Without them the section and the bells show none; the rest of My tasks works.
+      if (!signal?.aborted) console.warn("pageReminder.list failed", e instanceof Error ? e.message : String(e));
+    }
+  }, [workspaceId]);
+  useAbortableTask(read, { onError: reportError });
+  const load = useCallback(() => {
+    read().catch(reportError);
+  }, [read]);
+  useWindowListener(PAGE_REMINDERS_CHANGED, load);
   return { reminders, setReminders, load };
 }
 
@@ -50,13 +53,13 @@ export function MyReminders({ workspaceId, onOpen, onError }: { workspaceId: str
     try {
       await api("/api/command", { action: "pageReminder.delete", id });
     } catch (e) {
-      onError((e as Error).message);
+      onError(e instanceof Error ? e.message : String(e));
       load();
     }
   };
   return (
-    <section className="my-reminders mt-1 mx-0 mb-[1.125rem] py-2.5 px-3 border border-border rounded-[0.75rem] bg-surface" aria-labelledby="my-reminders-title">
-      <h2 id="my-reminders-title" className="flex items-center gap-1.5 mt-0 mx-0 mb-1.5 text-base font-[650]">
+    <section className="my-reminders mt-1 mx-0 mb-4.5 py-2.5 px-3 border border-border rounded-[0.75rem] bg-surface" aria-labelledby="my-reminders-title">
+      <h2 id="my-reminders-title" className="flex items-center gap-1.5 mt-0 mx-0 mb-1.5 text-base font-demibold">
         <BellRinging size={15} aria-hidden />
         {t("Meine Erinnerungen", "My reminders")}
         <span className="muted"> {reminders.length}</span>
@@ -91,7 +94,7 @@ export function MyReminders({ workspaceId, onOpen, onError }: { workspaceId: str
                 className="icon-button"
                 aria-label={t(`Erinnerung an ${r.title || "Ohne Titel"} löschen`, `Delete reminder of ${r.title || "Untitled"}`)}
                 title={t("Löschen", "Delete")}
-                onClick={() => void remove(r.id)}
+                onClick={() => remove(r.id).catch(reportError)}
               >
                 <Trash size={14} />
               </button>

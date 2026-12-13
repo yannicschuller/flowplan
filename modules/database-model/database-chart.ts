@@ -1,3 +1,4 @@
+import { isCellNumber, isCellText } from "./empty-value";
 import type { ChartConfig } from "@/modules/shared/chart-schema";
 export { chartSchema, type ChartConfig } from "@/modules/shared/chart-schema";
 import { isDateFieldType } from "./date-field-types";
@@ -81,13 +82,13 @@ export const chartPalettes = {
     "#d7e4f7",
   ],
 } as const;
-export const chartPaletteNames: Record<keyof typeof chartPalettes, string> = {
+export const chartPaletteNames = {
   default: "Standard",
   warm: "Warm",
   cool: "Kühl",
   pastel: "Pastell",
   mono: "Einfarbig (Blau)",
-};
+} satisfies Record<keyof typeof chartPalettes, string>;
 export const chartKinds = {
   bar: "Säulen",
   horizontal: "Balken",
@@ -168,7 +169,7 @@ export type ChartPoint = {
 };
 
 function dateKey(
-  value: unknown,
+  value: Row["cells"][string],
   bucket: ChartConfig["dateBucket"],
 ): string | null {
   const raw = cellText(value).slice(0, 10);
@@ -185,9 +186,8 @@ function dateKey(
     date.setUTCDate(date.getUTCDate() - ((date.getUTCDay() + 6) % 7));
   return date.toISOString().slice(0, 10);
 }
-function numeric(value: unknown): number | null {
-  if (typeof value !== "number" && typeof value !== "string") return null;
-  if (typeof value === "string" && !value.trim()) return null;
+function numeric(value: Row["cells"][string]): number | null {
+  if (!isCellNumber(value) && (!isCellText(value) || !value.trim())) return null;
   const n = Number(value);
   return Number.isFinite(n) ? n : null;
 }
@@ -213,7 +213,7 @@ function chartGroups(
     for (let value of values) {
       if (chartDateField(field)) value = dateKey(value, config.dateBucket);
       if (
-        typeof value === "string" &&
+        isCellText(value) &&
         /^#(?:ACCESS|CYCLE|ERROR|REF|VALUE|DIV)/.test(value)
       )
         value = null;
@@ -329,7 +329,7 @@ export function measureLabel(aggregate: ChartConfig["aggregate"], fieldId: strin
 function measureSeries(points: ChartPoint[], fields: Field[], config: ChartConfig) {
   const measures = [
     { aggregate: config.aggregate, field: config.yField },
-    ...(config.measures || []).map((m) => ({ aggregate: m.aggregate, field: m.field as string | undefined })),
+    ...(config.measures || []).map((m) => ({ aggregate: m.aggregate, field: m.field })),
   ];
   const series = measures.map((m, i) => ({ key: `m${i}`, label: measureLabel(m.aggregate, m.field, fields) }));
   const values = new Map<string, Map<string, SeriesValue>>();
@@ -351,13 +351,13 @@ export function chartSeries(
   config: ChartConfig,
   related: Record<string, Row[]> = {},
   members: Pick<User, "id" | "name">[] = [],
-) {
+): ReturnType<typeof measureSeries> {
   if (config.measures?.length && !chartConfigError(config, fields))
     return measureSeries(points, fields, config);
   const field = fields.find((f) => f.id === config.seriesField);
   if (!field || chartConfigError(config, fields))
     return {
-      series: [] as ChartSeries[],
+      series: [],
       values: new Map<string, Map<string, SeriesValue>>(),
     };
   const all = [
@@ -416,13 +416,14 @@ export function chartSeries(
 // target value; multi-value cells give one flow per combination. Equal
 // values in both properties are one node, so flows can be chained.
 export type ChartFlow = { source: string; target: string; value: number; rows: Row[] };
+type ChartFlowResult = { flows: ChartFlow[]; graph: FlowGraph & { dropped: number } };
 export function chartFlows(
   rows: Row[],
   fields: Field[],
   config: ChartConfig,
   related: Record<string, Row[]> = {},
   members: Pick<User, "id" | "name">[] = [],
-): { flows: ChartFlow[]; graph: FlowGraph & { dropped: number } } {
+): ChartFlowResult {
   const empty = { flows: [], graph: flowGraph([]) };
   if (config.kind !== "flow" || chartConfigError(config, fields)) return empty;
   const labels = (fieldId: string | undefined) => {
@@ -461,12 +462,12 @@ export function chartCsvRows(
   values: Map<string, Map<string, SeriesValue>>,
   { withSeries, measured }: { withSeries: boolean; measured: boolean },
   t: (de: string, en: string) => string,
-): Record<string, unknown>[] {
+): Record<string, string | number | null>[] {
   return points.map((p) => ({
     [t("Gruppe", "Group")]: p.label,
-    ...(withSeries ? Object.fromEntries(series.map((x) => [x.label, values.get(p.key)?.get(x.key)?.value ?? null])) : {}),
+    ...(withSeries && Object.fromEntries(series.map((x) => [x.label, values.get(p.key)?.get(x.key)?.value ?? null]))),
     // With further values the main value is already a column.
-    ...(measured ? {} : { [withSeries ? t("Gesamt", "Total") : t("Wert", "Value")]: p.value }),
+    ...(!measured && { [withSeries ? t("Gesamt", "Total") : t("Wert", "Value")]: p.value }),
     [t("Einträge", "Records")]: p.rows.length,
   }));
 }

@@ -7,6 +7,7 @@
 import { Fragment, Node as PMNode } from "@tiptap/pm/model";
 import { z } from "zod";
 import { transaction } from "@/modules/platform/db";
+import type { CommandRunner } from "@/modules/platform/command-runner";
 import { HttpError } from "@/modules/platform/http-error";
 import { createFileRecord, fileFieldChoiceSchema } from "./file-records";
 import { fileAnswer, linkReadableFile, linkTarget } from "@/modules/files/file-links";
@@ -19,7 +20,7 @@ const uuid = z.string().uuid();
 
 // media.toRecord: a record of the database with the file in its Files
 // property (chosen, the only one, or a new one with createFileField).
-export async function mediaToRecord(user: Identity, input: Record<string, unknown>) {
+export async function mediaToRecord(user: Identity, input: Parameters<CommandRunner>[1]) {
   const target = await linkTarget(user, input.pageId);
   if (target.kind !== "database") throw new HttpError(400, "Einträge gibt es nur in Datenbanken.");
   const choice = fileFieldChoiceSchema.parse({ fileField: input.fileField ?? null, createFileField: input.createFileField === true });
@@ -32,13 +33,12 @@ export async function mediaToRecord(user: Identity, input: Record<string, unknow
 
 // media.toPage: the file's block appended to a page's document, or to a
 // record's (rowId).
-export async function mediaToPage(user: Identity, input: Record<string, unknown>) {
+export async function mediaToPage(user: Identity, input: Parameters<CommandRunner>[1]) {
   const target = await linkTarget(user, input.pageId);
   const rowId = input.rowId ? uuid.parse(input.rowId) : null;
   if (rowId) await requireRow(user, target.id, rowId, true);
   else if (target.kind !== "document") throw new HttpError(400, "In diese Seite lassen sich keine Blöcke einfügen.");
-  let publish: (() => void) | null = null;
-  const answer = await transaction(async () => {
+  const { answer, publish } = await transaction(async () => {
     const file = await linkReadableFile(user, input.fileId, target);
     const answer = fileAnswer(file);
     const block = fileBlock({ url: answer.url, name: answer.name, type: answer.mime });
@@ -52,9 +52,8 @@ export async function mediaToPage(user: Identity, input: Record<string, unknown>
       children.splice(at, 0, node);
       return doc.copy(Fragment.from(children));
     });
-    publish = change?.publish ?? null;
-    return { ...answer, pageId: target.id, ...(rowId ? { rowId } : {}) };
+    return { answer: { ...answer, pageId: target.id, ...(!!rowId && { rowId }) }, publish: change?.publish };
   }, user);
-  (publish as (() => void) | null)?.();
+  publish?.();
   return answer;
 }

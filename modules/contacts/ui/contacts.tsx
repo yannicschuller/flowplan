@@ -23,15 +23,17 @@ import {
   TreeStructure,
   UploadSimple,
 } from "@phosphor-icons/react";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useContext, useId, useMemo, useRef, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { usePanelKey, usePanelQuery, useQuerySession, waitForInput, WorkspaceQueryScope } from "@/modules/ui/ui/query-boundary";
 import { serverMessage } from "@/modules/i18n/server-message";
 import { exportName } from "@/modules/shared/export-name";
-import { LOCALE_TAG } from "@/modules/i18n/locale-tag";
+import { LOCALE_TAG, tr } from "@/modules/i18n/locale-tag";
 import { qrModules, qrPath } from "@/modules/shared/qr";
 import { nativeApp } from "@/modules/ui/native-app";
 import type { Field, Row } from "@/modules/shared/types";
 import { useT } from "@/modules/i18n/ui/i18n";
-import { api, downloadBlob, Modal } from "@/modules/ui/ui/ui";
+import { api, ApiError, downloadBlob, friendlyError, Modal } from "@/modules/ui/ui/ui";
 import { safeCollisionPadding } from "@/modules/ui/ui/safe-area";
 import { showToast } from "@/modules/ui/ui/toast";
 import { canInstallProfile } from "@/modules/calendar/ui/caldav-profile";
@@ -72,16 +74,20 @@ const PANE = "min-w-0 max-h-[min(52vh,28.75rem)] overflow-auto p-2 border border
 // A line under a menu item (the directory's rule, the last sync).
 const HINT = "dropdown-hint block max-w-65 text-xs text-muted-foreground whitespace-normal";
 
-const text = (value: unknown) => (value === null || value === undefined ? "" : Array.isArray(value) ? value.join(", ") : String(value)).trim();
+const text = (value: Row["cells"][string]) => (value === null || value === undefined ? "" : Array.isArray(value) ? value.join(", ") : String(value)).trim();
 const telHref = (value: string) => `tel:${value.replace(/[^\d+]/g, "")}`;
 
 async function downloadVCards(pageId: string, title: string, rowIds?: string[]) {
   const response = await fetch("/api/contacts", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ action: "vcard.export", pageId, ...(rowIds ? { rowIds } : {}) }),
+    body: JSON.stringify({ action: "vcard.export", pageId, ...(!!rowIds && { rowIds }) }),
   });
-  if (!response.ok) throw new Error(serverMessage((await response.json().catch(() => ({}))).error) || "Export failed.");
+  if (!response.ok) {
+    const fallback = tr("Export fehlgeschlagen.", "Export failed.");
+    const data = await response.json().catch(() => ({ error: fallback }));
+    throw new ApiError(serverMessage(data?.error) || fallback, response.status);
+  }
   downloadBlob(`${exportName(title)}.vcf`, await response.blob());
 }
 
@@ -177,7 +183,9 @@ export function ContactCard({
         className="icon-button -mt-1.5 -mr-2 mb-0 ml-0 at-sheet:absolute at-sheet:top-2.5 at-sheet:right-2.5 at-sheet:m-0"
         title={t("Als vCard herunterladen", "Download as vCard")}
         aria-label={t("Als vCard herunterladen", "Download as vCard")}
-        onClick={() => void downloadVCards(pageId, name || "Kontakt", [row.id]).catch((e) => onError((e as Error).message))}
+        onClick={() => {
+          downloadVCards(pageId, name || "Kontakt", [row.id]).catch((e) => onError(friendlyError(e instanceof Error ? e : undefined)));
+        }}
       >
         <DownloadSimple size={17} />
       </button>
@@ -204,50 +212,54 @@ const syncSummary = (r: SyncResult, t: Awaited<ReturnType<typeof useT>>) =>
     : t(`${formatDateTime(new Date(r.at), LOCALE_TAG)} · Fehler: ${r.error || ""}`, `${formatDateTime(new Date(r.at), LOCALE_TAG)} · Error: ${r.error || ""}`);
 
 // The "Kontakte" menu of the database toolbar.
-export function ContactsMenu({
-  pageId,
-  title,
-  editable,
-  selected,
-  onChanged,
-  onError,
-}: {
+type ContactsMenuProps = {
   pageId: string;
   title: string;
   editable: boolean;
   selected: string[];
   onChanged: () => Promise<unknown>;
   onError: (message: string) => void;
-}) {
+};
+
+export function ContactsMenu(props: ContactsMenuProps) {
+  const account = useQuerySession()?.accountId;
+  const workspace = useContext(WorkspaceQueryScope);
+  return <PageContactsMenu key={JSON.stringify([account, workspace, props.pageId])} {...props} />;
+}
+
+function PageContactsMenu({ pageId, title, editable, selected, onChanged, onError }: ContactsMenuProps) {
   const t = useT();
-  const [status, setStatus] = useState<Status | null>(null);
+  const client = useQueryClient();
+  const session = useQuerySession();
+  const key = ["contacts.status", pageId, useId()];
+  const queryKey = usePanelKey(key);
+  const { data: status } = usePanelQuery(key, async (signal) => {
+    try {
+      return await api<Status>(`/api/contacts?view=status&page=${pageId}`, undefined, {}, signal);
+    } catch (e) {
+      if (!signal.aborted) console.error("Contacts status", e instanceof ApiError ? e.status : "unavailable");
+      return null;
+    }
+  });
+  const refreshStatus = async (next?: Partial<Status>) => {
+    if (!session || session.signal.aborted) return;
+    await client.cancelQueries({ queryKey, exact: true });
+    if (session.signal.aborted) return;
+    const previous = client.getQueryData<Status | null>(queryKey);
+    if (next && previous) client.setQueryData(queryKey, { ...previous, ...next });
+    else await client.refetchQueries({ queryKey, exact: true, type: "active" });
+  };
   const [dialog, setDialog] = useState<"ldap" | "carddav" | null>(null);
   const [busy, setBusy] = useState(false);
   const file = useRef<HTMLInputElement>(null);
-  const load = useCallback(
-    () =>
-      api<Status>(`/api/contacts?view=status&page=${pageId}`)
-        .then(setStatus)
-        .catch((e) => {
-          // The menu then offers no LDAP items; the request's error is logged.
-          setStatus(null);
-          console.error("Contacts status", e instanceof Error ? e.message : e);
-        }),
-    [pageId],
-  );
-  useEffect(() => {
-    void load();
-  }, [load]);
   const sync = async () => {
     setBusy(true);
     try {
       const r = await api<{ result: SyncResult; status: Status }>("/api/contacts", { action: "ldap.sync", pageId });
-      setStatus((s) => (s ? { ...s, ...r.status } : s));
+      await refreshStatus(r.status);
       if (r.result.ok) showToast({ text: t("Abgleich fertig", "Sync finished"), detail: syncSummary(r.result, t), tone: "info" });
       else onError(syncSummary(r.result, t));
       await onChanged();
-    } catch (e) {
-      onError((e as Error).message);
     } finally {
       setBusy(false);
     }
@@ -263,8 +275,6 @@ export function ContactsMenu({
         tone: "info",
       });
       await onChanged();
-    } catch (e) {
-      onError((e as Error).message);
     } finally {
       setBusy(false);
       if (file.current) file.current.value = "";
@@ -277,10 +287,14 @@ export function ContactsMenu({
     "Nur für Administratoren, Konten mit LDAP-Anmeldung und Mitglieder, die in einen Arbeitsbereich eingeladen wurden – nicht für Gäste.",
     "Only for administrators, accounts that sign in with LDAP and members invited to a workspace – not for guests.",
   );
-  const exportAll = (rowIds?: string[]) => void downloadVCards(pageId, title || "Kontakte", rowIds).catch((e) => onError((e as Error).message));
+  const exportAll = (rowIds?: string[]) => {
+    downloadVCards(pageId, title || "Kontakte", rowIds).catch((e) => onError(friendlyError(e instanceof Error ? e : undefined)));
+  };
   return (
     <>
-      <Dropdown.Root onOpenChange={(open) => open && void load()}>
+      <Dropdown.Root onOpenChange={(open) => {
+        if (open) return refreshStatus();
+      }}>
         <Dropdown.Trigger asChild>
           <button title={t("Kontakte: Import, Export, Abgleich", "Contacts: import, export, sync")} aria-label={t("Kontakte", "Contacts")} aria-busy={busy || undefined}>
             <AddressBook size={17} />
@@ -298,7 +312,9 @@ export function ContactsMenu({
               </Dropdown.Item>
             )}
             {editable && status?.connected && (
-              <Dropdown.Item className="dropdown-item" disabled={busy || !status.available || !directory} onSelect={() => void sync()}>
+              <Dropdown.Item className="dropdown-item" disabled={busy || !status.available || !directory} onSelect={() => {
+                sync().catch((e) => onError(friendlyError(e instanceof Error ? e : undefined)));
+              }}>
                 <ArrowsClockwise />
                 <span>
                   {t("Jetzt abgleichen", "Sync now")}
@@ -338,7 +354,7 @@ export function ContactsMenu({
         hidden
         onChange={(e) => {
           const chosen = e.target.files?.[0];
-          if (chosen) void importFile(chosen);
+          if (chosen) importFile(chosen).catch((e) => onError(friendlyError(e instanceof Error ? e : undefined)));
         }}
       />
       {dialog === "ldap" && status && directory && (
@@ -347,13 +363,13 @@ export function ContactsMenu({
           status={status}
           onClose={() => setDialog(null)}
           onImported={async (next) => {
-            setStatus((s) => (s ? { ...s, ...next } : s));
+            await refreshStatus(next);
             await onChanged();
           }}
           onError={onError}
         />
       )}
-      {dialog === "carddav" && <CardDavDialog pageId={pageId} active={!!status?.carddav} onClose={() => setDialog(null)} onChange={(on) => setStatus((s) => (s ? { ...s, carddav: on } : s))} />}
+      {dialog === "carddav" && <CardDavDialog pageId={pageId} active={!!status?.carddav} onClose={() => setDialog(null)} onChange={(on) => refreshStatus({ carddav: on })} />}
     </>
   );
 }
@@ -381,14 +397,12 @@ function UnitNode({
 }) {
   const t = useT();
   const [open, setOpen] = useState(depth === 0);
-  const [children, setChildren] = useState<Unit[] | null>(initial);
-  const [error, setError] = useState("");
-  useEffect(() => {
-    if (!open || children) return;
-    api<{ units: Unit[] }>(`/api/contacts?view=units&page=${pageId}${depth ? `&parent=${encodeURIComponent(unit.dn)}` : ""}`)
-      .then((r) => setChildren(r.units))
-      .catch((e) => setError((e as Error).message));
-  }, [open, children, pageId, unit.dn, depth]);
+  const listing = usePanelQuery(["contacts.children", pageId, useId(), unit.dn], (signal) =>
+    api<{ units: Unit[] }>(`/api/contacts?view=units&page=${pageId}&parent=${encodeURIComponent(unit.dn)}`, undefined, {}, signal),
+    open && !initial,
+  );
+  const children = initial ?? (listing.isError ? undefined : listing.data?.units);
+  const error = listing.isError && friendlyError(listing.error);
   const following = subscribed.some((s) => s.toLowerCase() === unit.dn.toLowerCase());
   return (
     <li role="treeitem" aria-expanded={open} aria-selected={chosen === unit.dn}>
@@ -415,7 +429,7 @@ function UnitNode({
   );
 }
 
-const MAPPING_KEYS: [ContactKey, string, string][] = [
+const MAPPING_KEYS = [
   ["title", "Name", "Name"],
   ["firstName", "Vorname", "First name"],
   ["lastName", "Nachname", "Last name"],
@@ -429,7 +443,7 @@ const MAPPING_KEYS: [ContactKey, string, string][] = [
   ["city", "Ort", "City"],
   ["country", "Land", "Country"],
   ["birthday", "Geburtstag", "Birthday"],
-];
+] satisfies [ContactKey, string, string][];
 
 function LdapImportDialog({
   pageId,
@@ -445,60 +459,44 @@ function LdapImportDialog({
   onError: (message: string) => void;
 }) {
   const t = useT();
-  const [root, setRoot] = useState<Unit | null>(null);
-  const [rootUnits, setRootUnits] = useState<Unit[] | null>(null);
-  const [unit, setUnit] = useState<Unit | null>(null);
-  const [people, setPeople] = useState<Person[] | null>(null);
-  const [truncated, setTruncated] = useState(false);
+  const instance = useId();
+  const [chosen, setChosen] = useState<Unit | null>(null);
   const [query, setQuery] = useState("");
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const [whole, setWhole] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
+  const [submitError, setSubmitError] = useState("");
   const [units, setUnits] = useState(status.units);
   const [mapping, setMapping] = useState<Partial<Record<ContactKey, string>>>(() =>
     Object.fromEntries(MAPPING_KEYS.map(([key]) => [key, (status.mapping[key] || status.defaultMapping[key] || []).join(", ")])),
   );
-  useEffect(() => {
-    api<{ base: string; units: Unit[] }>(`/api/contacts?view=units&page=${pageId}`)
-      .then((r) => {
-        const base = { dn: r.base, name: r.base.split(",")[0].replace(/^[^=]+=/, "") || r.base, description: "" };
-        setRootUnits(r.units);
-        setRoot(base);
-        setUnit(base);
-      })
-      .catch((e) => setError((e as Error).message));
-  }, [pageId]);
-  // The people of the chosen unit, or a search below it.
-  useEffect(() => {
-    if (!unit) return;
-    let current = true;
-    setPeople(null);
-    const timer = setTimeout(
-      () =>
-        api<{ people: Person[]; truncated: boolean }>(
-          `/api/contacts?view=people&page=${pageId}&unit=${encodeURIComponent(unit.dn)}${query.trim() ? `&q=${encodeURIComponent(query.trim())}` : ""}`,
-        )
-          .then((r) => {
-            if (!current) return;
-            setPeople(r.people);
-            setTruncated(r.truncated);
-          })
-          .catch((e) => current && setError((e as Error).message)),
-      query ? 300 : 0,
+  const directory = usePanelQuery(["contacts.units", pageId, instance], async (signal) => {
+    const { base, units } = await api<{ base: string; units: Unit[] }>(`/api/contacts?view=units&page=${pageId}`, undefined, {}, signal);
+    const root = { dn: base, name: base.split(",")[0].replace(/^[^=]+=/, "") || base, description: "" };
+    return { root, units };
+  });
+  const root = directory.data?.root;
+  const unit = chosen ?? root;
+  const choose = (next: Unit) => {
+    if (next.dn !== unit?.dn) setWhole(false);
+    setChosen(next);
+  };
+  const dn = unit?.dn ?? "";
+  const listing = usePanelQuery(["contacts.people", pageId, instance, dn, query], async (signal) => {
+    if (query) await waitForInput(signal, 300);
+    return api<{ people: Person[]; truncated: boolean }>(
+      `/api/contacts?view=people&page=${pageId}&unit=${encodeURIComponent(dn)}${query.trim() ? `&q=${encodeURIComponent(query.trim())}` : ""}`,
+      undefined, {}, signal,
     );
-    return () => {
-      current = false;
-      clearTimeout(timer);
-    };
-  }, [unit, query, pageId]);
-  useEffect(() => setWhole(false), [unit]);
+  }, !!unit);
+  const { people, truncated } = listing.isSuccess && !listing.isFetching ? listing.data : {};
+  const error = submitError || (directory.isError && friendlyError(directory.error)) || (listing.isError && friendlyError(listing.error));
   const selectable = useMemo(() => (people || []).filter((p) => !p.imported), [people]);
   const allPicked = selectable.length > 0 && selectable.every((p) => picked.has(p.dn));
   const count = picked.size;
   const submit = async () => {
     setBusy(true);
-    setError("");
+    setSubmitError("");
     try {
       const custom = Object.fromEntries(
         Object.entries(mapping).map(([key, value]) => [key, value.split(/[\s,]+/).map((v) => v.trim()).filter(Boolean)]),
@@ -518,20 +516,14 @@ function LdapImportDialog({
       });
       await onImported(r.status);
       onClose();
-    } catch (e) {
-      setError((e as Error).message);
     } finally {
       setBusy(false);
     }
   };
   const unsubscribe = async (dn: string) => {
-    try {
-      const r = await api<{ status: Status }>("/api/contacts", { action: "ldap.unsubscribe", pageId, unit: dn });
-      setUnits(r.status.units);
-      await onImported(r.status);
-    } catch (e) {
-      onError((e as Error).message);
-    }
+    const r = await api<{ status: Status }>("/api/contacts", { action: "ldap.unsubscribe", pageId, unit: dn });
+    setUnits(r.status.units);
+    await onImported(r.status);
   };
   return (
     <Modal sheet open wide title={t("Kontakte aus LDAP importieren", "Import contacts from LDAP")} onClose={onClose}>
@@ -548,7 +540,9 @@ function LdapImportDialog({
             {units.map((dn) => (
               <li key={dn} className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
                 <code className="wrap-anywhere">{dn}</code>
-                <button type="button" className="text-button" onClick={() => void unsubscribe(dn)}>
+                <button type="button" className="text-button" onClick={() => {
+                  unsubscribe(dn).catch((e) => onError(friendlyError(e instanceof Error ? e : undefined)));
+                }}>
                   {t("Nicht mehr folgen", "Stop following")}
                 </button>
               </li>
@@ -560,7 +554,7 @@ function LdapImportDialog({
         <nav className={cn(PANE, "ldap-narrow:max-h-[30vh]")} aria-label={t("Organisationseinheiten", "Organizational units")}>
           {root ? (
             <ul role="tree" className="m-0 list-none p-0">
-              <UnitNode unit={root} pageId={pageId} depth={0} chosen={unit?.dn || ""} subscribed={units} onChoose={setUnit} initial={rootUnits} />
+              <UnitNode unit={root} pageId={pageId} depth={0} chosen={unit?.dn || ""} subscribed={units} onChoose={choose} initial={directory.data?.units} />
             </ul>
           ) : (
             !error && <p className="muted small">{t("Verzeichnis wird gelesen …", "Reading the directory …")}</p>
@@ -652,7 +646,9 @@ function LdapImportDialog({
         <button type="button" className="button" onClick={onClose}>
           {t("Abbrechen", "Cancel")}
         </button>
-        <button type="button" className="button primary" disabled={busy || (!count && !whole)} onClick={() => void submit()}>
+        <button type="button" className="button primary" disabled={busy || (!count && !whole)} onClick={() => {
+          submit().catch((e) => setSubmitError(friendlyError(e instanceof Error ? e : undefined)));
+        }}>
           {busy
             ? t("Wird übernommen …", "Importing …")
             : whole
@@ -665,7 +661,7 @@ function LdapImportDialog({
 }
 
 // Read-only address book over CardDAV, like CalDAV for calendars.
-function CardDavDialog({ pageId, active, onClose, onChange }: { pageId: string; active: boolean; onClose: () => void; onChange: (on: boolean) => void }) {
+function CardDavDialog({ pageId, active, onClose, onChange }: { pageId: string; active: boolean; onClose: () => void; onChange: (on: boolean) => Promise<void> }) {
   const t = useT();
   const [access, setAccess] = useState<{ server: string; addressBook: string; username: string; password: string } | null>(null);
   const [link, setLink] = useState("");
@@ -677,9 +673,7 @@ function CardDavDialog({ pageId, active, onClose, onChange }: { pageId: string; 
     try {
       const r = await api<{ server: string; addressBook: string; username: string; password: string }>("/api/contacts", { action, pageId });
       setAccess(action === "carddav.create" ? r : null);
-      onChange(action === "carddav.create");
-    } catch (e) {
-      setError((e as Error).message);
+      await onChange(action === "carddav.create");
     } finally {
       setBusy(false);
     }
@@ -693,9 +687,7 @@ function CardDavDialog({ pageId, active, onClose, onChange }: { pageId: string; 
       if (app?.openInBrowser) app.openInBrowser(url);
       else if (canInstallProfile()) location.assign(url);
       else setLink(url);
-      onChange(true);
-    } catch (e) {
-      setError((e as Error).message);
+      await onChange(true);
     } finally {
       setBusy(false);
     }
@@ -709,12 +701,18 @@ function CardDavDialog({ pageId, active, onClose, onChange }: { pageId: string; 
       return null;
     }
   }, [link]);
+  const copy = async (value: string) => {
+    setError("");
+    await navigator.clipboard.writeText(value);
+  };
   const field = (label: string, value: string) => (
     <label className="display-grid gap-1 text-[0.8125rem]">
       {label}
       <span className="copy-field flex gap-fixed-6">
         <input readOnly value={value} onFocus={(e) => e.currentTarget.select()} />
-        <button type="button" className="button compact" onClick={() => void navigator.clipboard.writeText(value).catch(() => setError(t("Kopieren nicht möglich.", "Copying is not possible.")))}>
+        <button type="button" className="button compact" onClick={() => {
+          copy(value).catch(() => setError(t("Kopieren nicht möglich.", "Copying is not possible.")));
+        }}>
           <Copy size={14} /> {t("Kopieren", "Copy")}
         </button>
       </span>
@@ -744,15 +742,21 @@ function CardDavDialog({ pageId, active, onClose, onChange }: { pageId: string; 
           </>
         ) : (
           <div className="calendar-subscribe-actions flex flex-wrap gap-fixed-8">
-            <button className="button" disabled={busy} onClick={() => void run("carddav.create")}>
+            <button className="button" disabled={busy} onClick={() => {
+              run("carddav.create").catch((e) => setError(friendlyError(e instanceof ApiError || e instanceof TypeError ? e : undefined)));
+            }}>
               {active ? t("Neues Passwort erzeugen", "Create new password") : t("Zugang einrichten", "Set up access")}
             </button>
             {active && (
-              <button className="button" disabled={busy} onClick={() => void run("carddav.revoke")}>
+              <button className="button" disabled={busy} onClick={() => {
+                run("carddav.revoke").catch((e) => setError(friendlyError(e instanceof ApiError || e instanceof TypeError ? e : undefined)));
+              }}>
                 {t("Zugang beenden", "End access")}
               </button>
             )}
-            <button className="button" disabled={busy} onClick={() => void profile()}>
+            <button className="button" disabled={busy} onClick={() => {
+              profile().catch((e) => setError(friendlyError(e instanceof ApiError || e instanceof TypeError ? e : undefined)));
+            }}>
               {t("Auf iPhone, iPad oder Mac einrichten", "Set up on iPhone, iPad or Mac")}
             </button>
           </div>

@@ -4,8 +4,10 @@
 // versions (immutable), activating and pausing with the check, test and
 // manual runs, the run list and run details, "open in canvas" for a
 // database rule and the rule's replacement when the workflow is activated.
+import { errorMessage } from "@/modules/platform/error-message";
 import * as Y from "yjs";
 import { z } from "zod";
+import type { CommandRunner } from "@/modules/platform/command-runner";
 import { and, asc, count, desc, eq, gt, isNull, ne, sql } from "drizzle-orm";
 import { all, audit, id, nowText, one } from "@/modules/platform/db";
 import { orm } from "@/modules/platform/orm";
@@ -32,7 +34,7 @@ import { contentLocale } from "@/modules/platform/content-locale";
 import { AI_TYPES, isTrigger, nodeSpec, runsInline, triggerScope } from "./catalog";
 import { requireTokenAi, tokenAiAllowed } from "@/modules/ai/token-access";
 import { instanceAiSettings } from "@/modules/ai/settings";
-import { issueMessage, outgoing, parseGraph, type GraphIssue, type WorkflowGraph } from "./graph";
+import { issueMessage, outgoing, parseGraph, type GraphIssue, type WorkflowGraph, type WorkflowNode } from "./graph";
 import { draftGraph, graphSummary, writeGraph } from "./draft";
 import { createWorkflowRecord, hashGraph } from "./workflow-record";
 import { hasWorkflowRecord } from "./workflow-exists";
@@ -135,7 +137,7 @@ const syncInput = z.object({
   cursor: z.object({ x: z.number().finite(), y: z.number().finite() }).nullable().optional(),
 });
 // workflow.sync: the Yjs exchange of the draft (like whiteboard.sync).
-export async function syncDraft(user: Identity, raw: unknown) {
+export async function syncDraft(user: Identity, raw: Parameters<CommandRunner>[1]) {
   const b = syncInput.parse(raw);
   const page = await requireWorkflow(user, b.pageId, !!b.update);
   const s = await storedDraft(page, !!b.update);
@@ -179,7 +181,7 @@ export async function syncDraft(user: Identity, raw: unknown) {
 
 // workflow.draft: replaces the draft by a graph (as changes on the Yjs
 // document, so it merges with what others are typing); answers the check.
-export async function replaceDraft(user: Identity, raw: unknown) {
+export async function replaceDraft(user: Identity, raw: Parameters<CommandRunner>[1]) {
   const b = z.object({ pageId: uuid, graph: z.unknown() }).parse(raw);
   const page = await requireWorkflow(user, b.pageId, true);
   if (page.locked) throw new HttpError(409, "Diese Seite ist gesperrt.");
@@ -187,7 +189,7 @@ export async function replaceDraft(user: Identity, raw: unknown) {
   try {
     graph = cleanNotifyGraph(parseGraph(b.graph));
   } catch (error) {
-    throw new HttpError(400, error instanceof z.ZodError ? "Ungültiger Workflow." : (error as Error).message);
+    throw new HttpError(400, error instanceof z.ZodError ? "Ungültiger Workflow." : errorMessage(error) || "Ungültiger Workflow.");
   }
   const s = await storedDraft(page, true);
   const doc = new Y.Doc();
@@ -230,7 +232,7 @@ async function writeTriggers(page: Page, versionId: string, graph: WorkflowGraph
     if (!isTrigger(n.type) || n.disabled) continue;
     const spec = nodeSpec(n.type);
     if (!spec?.event) continue;
-    const c = n.config as Record<string, unknown>;
+    const c = n.config;
     const scope = triggerScope(n.type, c);
     // An immediate part: the trigger leads straight to a node that runs inline.
     const inline = spec.inline && outgoing(graph, n.id, "out").some((e) => {
@@ -261,7 +263,7 @@ async function writeTriggers(page: Page, versionId: string, graph: WorkflowGraph
 // activating runs it from now on (E4); runs held by a pause continue on
 // their own version. A rule this workflow extends is replaced in the same
 // transaction – never both, never neither (§2).
-export async function activateWorkflow(user: Identity, raw: unknown) {
+export async function activateWorkflow(user: Identity, raw: Parameters<CommandRunner>[1]) {
   const b = z.object({ pageId: uuid, note: z.string().trim().max(500).default("") }).parse(raw);
   const page = await requireWorkflow(user, b.pageId, true);
   const limits = await workflowLimits();
@@ -270,7 +272,7 @@ export async function activateWorkflow(user: Identity, raw: unknown) {
   if (role !== "editor" && role !== "owner") throw new HttpError(403, "Keine Berechtigung für diese Seite.");
   // Messages of notifications are cleaned once more (#330).
   const graph = cleanNotifyGraph(await draftOf(page));
-  const runner = { ...user, isAdmin: false, groups: [], apiScope: undefined } as Identity;
+  const runner: Identity = { ...user, isAdmin: false, groups: [], apiScope: undefined };
   const found = await checked(user, page, graph, runner);
   const issues = [...found, ...(await tokenAiIssues(user, graph)).filter((i) => !found.some((f) => f.code === i.code && f.nodeId === i.nodeId))];
   // Not activated: the answer says why (no error, nothing written).
@@ -327,13 +329,16 @@ export async function activateWorkflow(user: Identity, raw: unknown) {
   await writeTriggers(page, versionId!, graph);
   await resumeRuns(page.id);
   // A database rule extended into this workflow: replaced now.
-  const settings = JSON.parse(wf.settings || "{}") as { replaces?: { database: string; rule: string } };
-  if (settings.replaces) {
+  const settings: unknown = JSON.parse(wf.settings || "{}");
+  if (settings === null) throw new TypeError("Invalid workflow settings");
+  if (z.util.isObject(settings) && settings.replaces) {
+    const replacement = z.object({ database: z.string(), rule: z.string() }).safeParse(settings.replaces);
+    if (!replacement.success) throw new TypeError("Invalid rule replacement");
     // raw: the whole page row (Page) of the database.
-    const db = await one<Page>("SELECT * FROM pages WHERE id=?", settings.replaces.database);
+    const db = await one<Page>("SELECT * FROM pages WHERE id=?", replacement.data.database);
     if (db) {
       const current = await databaseSettings(db.id);
-      const rules = (current.automations || []).map((a) => (a.id === settings.replaces!.rule ? { ...a, enabled: false, workflow: page.id } : a));
+      const rules = (current.automations || []).map((a) => (a.id === replacement.data.rule ? { ...a, enabled: false, workflow: page.id } : a));
       await storeSettings(db.id, { ...current, automations: rules });
     }
   }
@@ -347,7 +352,7 @@ export async function activateWorkflow(user: Identity, raw: unknown) {
 
 // Pauses a workflow: no new runs (its triggers leave the lookup table),
 // open runs are held – or cancelled when asked (§8.11).
-export async function pauseCommand(user: Identity, raw: unknown) {
+export async function pauseCommand(user: Identity, raw: Parameters<CommandRunner>[1]) {
   const b = z.object({ pageId: uuid, cancelRuns: z.boolean().default(false), reason: z.string().trim().max(300).default("") }).parse(raw);
   const page = await requireWorkflow(user, b.pageId, true);
   await pauseWorkflow(page.id, { status: "paused", reason: b.reason, by: user.id, cancelRuns: b.cancelRuns });
@@ -506,7 +511,7 @@ export async function workflowVersion(user: Identity, pageId: string, versionId:
 }
 // workflow.restore: a version or a draft snapshot becomes the draft – never
 // the active version directly.
-export async function restoreVersion(user: Identity, raw: unknown) {
+export async function restoreVersion(user: Identity, raw: Parameters<CommandRunner>[1]) {
   const b = z.object({ pageId: uuid, versionId: uuid }).parse(raw);
   const { graph } = await workflowVersion(user, b.pageId, b.versionId);
   return await replaceDraft(user, { pageId: b.pageId, graph });
@@ -566,9 +571,15 @@ export async function listRuns(user: Identity, pageId: string, query: { status?:
     })),
   };
 }
+export function approvalIds(raw: string) {
+  const ids = z.array(z.string()).safeParse(JSON.parse(raw));
+  if (!ids.success) throw new TypeError("Invalid stored approvers");
+  return ids.data;
+}
+
 export async function runDetail(user: Identity, runId: string) {
   // raw: the whole run row (RunRow) goes to graphOf and into the answer.
-  const r = await one<RunRow & { created_at: number; started_at: number | null; finished_at: number | null; failed_node_id: string | null; ai_tokens: number }>("SELECT * FROM workflow_runs WHERE id=?", uuid.parse(runId));
+  const r = await one<RunRow & { created_at: number; started_at: number | null; finished_at: number | null; failed_node_id: string | null; error_kind: string | null; ai_tokens: number }>("SELECT * FROM workflow_runs WHERE id=?", uuid.parse(runId));
   if (!r) throw new HttpError(404, "Lauf nicht gefunden.");
   const page = await requireWorkflow(user, r.page_id);
   const contents = seesContents(user, r);
@@ -601,7 +612,7 @@ export async function runDetail(user: Identity, runId: string) {
     // raw: the whole page row (Page) goes to pageRole.
     origin: origin ? { runId: r.origin_run_id, pageId: origin.page_id, title: (await pageRole(user, (await one<Page>("SELECT * FROM pages WHERE id=?", origin.page_id))!)) ? origin.title : null } : null,
     error: r.error,
-    errorKind: (r as { error_kind?: string | null }).error_kind ?? null,
+    errorKind: r.error_kind ?? null,
     failedNodeId: r.failed_node_id,
     steps: r.steps,
     aiTokens: r.ai_tokens,
@@ -610,7 +621,7 @@ export async function runDetail(user: Identity, runId: string) {
         .select({ id: ap.id, step_id: ap.step_id, decision: ap.decision, approvers: ap.approvers, expires_at: ap.expires_at, decided_by: ap.decided_by })
         .from(ap)
         .where(eq(ap.run_id, r.id))
-    ).map((a) => ({ id: a.id, stepId: a.step_id, decision: a.decision, expiresAt: a.expires_at, canDecide: !a.decision && (JSON.parse(a.approvers) as string[]).includes(user.id) })),
+    ).map((a) => ({ id: a.id, stepId: a.step_id, decision: a.decision, expiresAt: a.expires_at, canDecide: !a.decision && approvalIds(a.approvers).includes(user.id) })),
     createdAt: r.created_at,
     startedAt: r.started_at,
     finishedAt: r.finished_at,
@@ -633,7 +644,7 @@ export async function runDetail(user: Identity, runId: string) {
     })),
   };
 }
-export async function cancelRunCommand(user: Identity, raw: unknown) {
+export async function cancelRunCommand(user: Identity, raw: Parameters<CommandRunner>[1]) {
   const b = z.object({ runId: uuid }).parse(raw);
   const [r] = await orm.select({ id: workflowRunsTable.id, page_id: workflowRunsTable.page_id }).from(workflowRunsTable).where(eq(workflowRunsTable.id, b.runId)).limit(1);
   if (!r) throw new HttpError(404, "Lauf nicht gefunden.");
@@ -644,6 +655,12 @@ export async function cancelRunCommand(user: Identity, raw: unknown) {
 }
 
 /* ---------- Test runs, manual runs ---------- */
+
+const pageReference = z.object({ id: z.string() });
+const eventReferences = z.object({
+  record: pageReference.extend({ database: pageReference.nullish() }).nullish(),
+  page: pageReference.nullish(),
+});
 
 const testInput = z.object({
   pageId: uuid,
@@ -668,7 +685,7 @@ const testInput = z.object({
 });
 // workflow.test: a test run (real effects, as the tester) or a dry run of
 // the draft. Test runs run as the person testing, never as the runner (§9.2).
-export async function startTestRun(user: Identity, raw: unknown) {
+export async function startTestRun(user: Identity, raw: Parameters<CommandRunner>[1]) {
   const b = testInput.parse(raw);
   if (b.offline && b.mode !== "dry") throw new HttpError(400, "Offline nur als Probelauf.");
   const page = await requireWorkflow(user, b.pageId, true);
@@ -683,15 +700,17 @@ export async function startTestRun(user: Identity, raw: unknown) {
   const node = graph.nodes.find((n) => (b.nodeId ? n.id === b.nodeId : isTrigger(n.type)));
   if (!node || !isTrigger(node.type)) throw new HttpError(400, "Kein Auslöser.");
   const spec = nodeSpec(node.type)!;
-  const tester = { ...user, isAdmin: false, groups: [] } as Identity;
-  let triggerValue: unknown;
+  const tester: Identity = { ...user, isAdmin: false, groups: [] };
+  let triggerValue: ReturnType<typeof sampleOutput>;
   const d = b.data;
   if (d.kind === "custom") triggerValue = d.output;
   else if (d.kind === "sample") {
-    triggerValue = sampleOutput(spec.outputs as never);
+    triggerValue = sampleOutput(spec.outputs);
     // The webhook's expected fields (for the picker) fill the sample body.
-    if (node.type === "trigger.webhook")
-      (triggerValue as { body: Record<string, unknown> }).body = Object.fromEntries(((node.config.fields as { name: string; type: string }[]) || []).map((f) => [f.name, f.type === "number" ? 1 : f.type === "boolean" ? true : "…"]));
+    if (node.type === "trigger.webhook") {
+      const fields = z.array(z.object({ name: z.string(), type: z.string().optional() })).parse(node.config.fields || []);
+      triggerValue.body = Object.fromEntries(fields.map((f) => [f.name, f.type === "number" ? 1 : f.type === "boolean" ? true : "…"]));
+    }
   }
   else if (d.kind === "record") {
     const [row] = await orm.select({ id: rowsTable.id, page_id: rowsTable.page_id }).from(rowsTable).where(eq(rowsTable.id, d.rowId)).limit(1);
@@ -703,13 +722,18 @@ export async function startTestRun(user: Identity, raw: unknown) {
   } else {
     // The last real event – only when the tester may see what it is about.
     const wf = await workflowRow(page.id);
-    const last = (JSON.parse(wf.last_events || "{}") as Record<string, { output?: { record?: { id: string; database?: { id: string } }; page?: { id: string } } }>)[node.id];
-    const output = last?.output;
-    if (!output) throw new HttpError(404, "Noch kein echtes Ereignis.");
-    const pageRef = output.record?.database?.id ?? output.page?.id;
-    if (pageRef && !(await mayObserve(tester, pageRef, output.record?.id))) throw new HttpError(404, "Noch kein echtes Ereignis.");
+    const events: unknown = JSON.parse(wf.last_events || "{}");
+    if (events === null) throw new TypeError("Invalid workflow events");
+    const last = z.util.isObject(events) ? events[node.id] : undefined;
+    const output = z.util.isObject(last) ? last.output : undefined;
+    if (!z.util.isObject(output)) throw new HttpError(404, "Noch kein echtes Ereignis.");
+    const refs = eventReferences.safeParse(output);
+    if (!refs.success) throw new HttpError(404, "Noch kein echtes Ereignis.");
+    const { record, page: eventPage } = refs.data;
+    const pageRef = record?.database?.id ?? eventPage?.id;
+    if (pageRef && !(await mayObserve(tester, pageRef, record?.id))) throw new HttpError(404, "Noch kein echtes Ereignis.");
     // Built for the runner: rebuilt for the tester, without what their read rules hide.
-    triggerValue = await outputFor(node.type, output as Record<string, unknown>, tester, node.config, { timeZone: graph.settings.timeZone });
+    triggerValue = await outputFor(node.type, output, tester, node.config, { timeZone: graph.settings.timeZone });
   }
   const runId = await createRun({
     workflow: { page_id: page.id, workspace_id: page.workspace_id, runner_id: user.id },
@@ -721,7 +745,7 @@ export async function startTestRun(user: Identity, raw: unknown) {
     mode: b.mode,
     runnerId: user.id,
     testGraph: graph,
-    testOptions: { approval: b.assume, ...(b.offline ? { offline: true } : {}) },
+    testOptions: { approval: b.assume, ...(b.offline && { offline: true }) },
   });
   wakeAfterCommit();
   return { ok: true, runId, issues };
@@ -754,10 +778,16 @@ async function startRights(user: Identity, pageId: string, host?: string) {
       : undefined;
   const graph = v ? parseGraph(JSON.parse(v.graph)) : null;
   const nodes = (graph?.nodes || []).filter((n) => n.type === "trigger.manual" && !n.disabled);
-  const may = (node: { config: Record<string, unknown> }) =>
+  const may = (node: WorkflowNode) =>
     user.apiScope !== "read" && (node.config.who === "members" ? true : !viaHost && (role === "editor" || role === "owner"));
   return { page, wf, role, viaHost, nodes, may, graph };
 }
+function manualInputs(node: WorkflowNode) {
+  const fields = z.array(z.looseObject({ name: z.string(), type: z.string().optional(), required: z.boolean().optional() })).safeParse(node.config.inputs || []);
+  if (!fields.success) throw new TypeError("Invalid manual trigger inputs");
+  return fields.data;
+}
+
 // GET /api/workflows/{id}/start?host=: what the button on a page shows.
 export async function manualStartInfo(user: Identity, pageId: string, host?: string) {
   const r = await startRights(user, pageId, host);
@@ -768,7 +798,7 @@ export async function manualStartInfo(user: Identity, pageId: string, host?: str
     title: r.role ? r.page.title : null,
     status: r.wf.status,
     nodeId: node?.id ?? null,
-    inputs: node ? ((node.config.inputs as { name: string; type: string; required: boolean }[]) || []) : [],
+    inputs: node ? manualInputs(node) : [],
     may: !!node && r.may(node),
     canEdit: r.role === "editor" || r.role === "owner",
   };
@@ -776,7 +806,7 @@ export async function manualStartInfo(user: Identity, pageId: string, host?: str
 
 // workflow.run: starts a workflow with a manual trigger (§6.1, §10.8).
 // `test`/`dry` run the draft as the starter (editors only).
-export async function startManualRun(user: Identity, raw: unknown) {
+export async function startManualRun(user: Identity, raw: Parameters<CommandRunner>[1]) {
   const b = z
     .object({
       pageId: uuid,
@@ -804,8 +834,8 @@ export async function startManualRun(user: Identity, raw: unknown) {
   // A token without the AI permission starts no AI nodes (#482).
   if (user.apiScope && r.graph?.nodes.some((n) => AI_TYPES.has(n.type) && !n.disabled)) await requireTokenAi(user);
   // Inputs: the trigger's fields, required ones present.
-  const inputs: Record<string, unknown> = {};
-  for (const field of (node.config.inputs as { name: string; type: string; required: boolean }[]) || []) {
+  const inputs: Record<string, string | number | boolean> = {};
+  for (const field of manualInputs(node)) {
     const value = b.inputs[field.name];
     if (field.required && (value === undefined || value === null || value === "")) throw new HttpError(400, `„${field.name}“ fehlt.`);
     if (value !== undefined) inputs[field.name] = field.type === "number" ? Number(value) : field.type === "boolean" ? value === true || value === "true" : String(value).slice(0, 10_000);
@@ -826,7 +856,7 @@ export async function startManualRun(user: Identity, raw: unknown) {
 // "Open in canvas and extend" (§2): a workflow page next to the database
 // with the rule as draft; the rule stays active until the workflow is
 // activated, then it is replaced (activateWorkflow).
-export async function workflowFromRule(user: Identity, raw: unknown) {
+export async function workflowFromRule(user: Identity, raw: Parameters<CommandRunner>[1]) {
   const b = z.object({ pageId: uuid, automationId: z.string().min(1).max(60), timeZone: z.string().max(100).optional() }).parse(raw);
   const db = await requirePage(user, b.pageId, true);
   if (db.kind !== "database") throw new HttpError(400, "Keine Datenbank.");
@@ -842,7 +872,7 @@ export async function workflowFromRule(user: Identity, raw: unknown) {
   if (rule.trigger.type !== "schedule" && b.timeZone) graph.settings.timeZone = b.timeZone;
   // Readable labels for the nodes (the rules' graphs use short English ones).
   const names: Record<string, [string, string]> = {};
-  for (const n of graph.nodes) names[n.id] = (nodeSpec(n.type)?.name ?? [n.label, n.label]) as [string, string];
+  for (const n of graph.nodes) names[n.id] = (nodeSpec(n.type)?.name ?? [n.label, n.label]);
   const used = new Map<string, number>();
   const de = !contentLocale().startsWith("en");
   for (const n of graph.nodes) {
@@ -852,7 +882,7 @@ export async function workflowFromRule(user: Identity, raw: unknown) {
     n.label = k > 1 ? `${base} ${k}` : base;
   }
   const title = `${rule.name || (de ? "Regel" : "Rule")} (Workflow)`.slice(0, 200);
-  const pageId = await createPage(db.workspace_id, db.space_id, user.id, title, "workflow" as never, db.parent_id);
+  const pageId = await createPage(db.workspace_id, db.space_id, user.id, title, "workflow", db.parent_id);
   await createWorkflowRecord(pageId, db.workspace_id, user.id, graph);
   await orm
     .update(workflowsTable)

@@ -1,4 +1,6 @@
 import { test, expect } from "@playwright/test";
+import { createdResult } from "../helpers/created-result";
+import { namedBootstrapEntry } from "../helpers/bootstrap-result";
 
 // A branch of the page tree focused in the sidebar (#318): the tree shows
 // one page as its root with "←", the path and "×" above; kept on this
@@ -12,16 +14,15 @@ test("sidebar focuses a branch of the page tree, goes up, keeps it over a reload
   await page.request.post("/api/auth/demo", { headers: { origin } });
   await page.request.post("/api/command", { headers: { origin }, data: { action: "profile.onboarded" } });
   const boot = await (await page.request.get("/api/bootstrap")).json();
-  const spaceId = boot.spaces[0].id as string;
-  const spaceName = boot.spaces[0].name as string;
-  const command = async (data: Record<string, unknown>) => {
+  const { id: spaceId, name: spaceName } = namedBootstrapEntry(boot.spaces[0]);
+  const command = async <Input extends { action: string }>(data: Input) => {
     const response = await page.request.post("/api/command", { headers: { origin }, data });
     expect(response.ok(), await response.text()).toBe(true);
     return response.json();
   };
   const tag = `${testInfo.project.name}${Date.now()}`;
   const create = async (title: string, parentId?: string) =>
-    (await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId, title, ...(parentId ? { parentId } : {}) })).id as string;
+    createdResult(await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId, title, ...(!!parentId && { parentId }) })).id;
   const top = await create(`Projekte ${tag}`);
   const branch = await create(`Garten ${tag}`, top);
   const leaf = await create(`Beete ${tag}`, branch);

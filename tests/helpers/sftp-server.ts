@@ -5,8 +5,8 @@
 import { closeSync, fstatSync, mkdirSync, openSync, readdirSync, readSync, renameSync, rmdirSync, statSync, unlinkSync, writeSync, existsSync } from "node:fs";
 import { resolve, sep } from "node:path";
 import { timingSafeEqual } from "node:crypto";
-import type { AddressInfo } from "node:net";
 import ssh2 from "ssh2";
+import { tcpAddress } from "./tcp-address";
 
 const { Server, utils } = ssh2;
 const { STATUS_CODE, OPEN_MODE } = utils.sftp;
@@ -195,7 +195,7 @@ export async function startSftpServer(root: string, options: { user: string; pas
     });
   });
   await new Promise<void>((done) => server.listen(0, "127.0.0.1", () => done()));
-  const port = (server.address() as AddressInfo).port;
+  const port = tcpAddress(server.address()).port;
   const parsed = utils.parseKey(hostKey);
   if (parsed instanceof Error || Array.isArray(parsed)) throw new Error("host key");
   const { createHash } = await import("node:crypto");

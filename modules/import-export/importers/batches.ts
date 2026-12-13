@@ -27,6 +27,7 @@
 import { randomUUID } from "node:crypto";
 import { eq, inArray, like, or } from "drizzle-orm";
 import { all, transaction } from "@/modules/platform/db";
+import { errorMessage } from "@/modules/platform/error-message";
 import { orm } from "@/modules/platform/orm";
 import { instanceStateTable } from "@/modules/platform/db-schema/instance-state";
 import { pagesTable } from "@/modules/platform/db-schema/pages";
@@ -77,19 +78,20 @@ export function importRun(user: Identity, workspaceId: string) {
       // Outside the transaction's async context.
       heartbeat = dbContext.als.exit(() =>
         setInterval(
-          () =>
-            void orm
+          () => {
+            orm
               .update(state)
               .set({ value: JSON.stringify({ ...header, at: Date.now() }) })
               .where(eq(state.key, key))
-              .catch(() => {}),
+              .catch(() => console.error("Import heartbeat failed", runId));
+          },
           HEARTBEAT_MS,
         ),
       );
       heartbeat.unref?.();
     }
     if (!pages.length && !templates.length) return;
-    const created: Created = { ...(pages.length ? { pages } : {}), ...(templates.length ? { templates } : {}) };
+    const created: Created = { ...(!!pages.length && { pages }), ...(!!templates.length && { templates }) };
     await orm.insert(state).values({ key: `${key}:${++batch}`, value: JSON.stringify(created) });
   };
   // One transaction: `work`, then the record of what it created.
@@ -141,7 +143,11 @@ export function importRun(user: Identity, workspaceId: string) {
     // `fn` for every item, in transactions of about BATCH_MS each; `done`
     // runs after each commit with the number of items written so far (the
     // job's progress: written apart from a transaction, it shows).
-    async each<T>(items: readonly T[], fn: (item: T, index: number) => Promise<unknown>, done?: (count: number) => unknown) {
+    async each<T, WriteResult extends Promise<unknown> = Promise<unknown>, Progress = unknown>(
+      items: readonly T[],
+      fn: (item: T, index: number) => WriteResult,
+      done?: (count: number) => Progress,
+    ) {
       let i = 0;
       while (i < items.length) {
         const start = performance.now();
@@ -151,13 +157,18 @@ export function importRun(user: Identity, workspaceId: string) {
             i++;
           } while (i < items.length && performance.now() - start < BATCH_MS);
         });
-        await done?.(i);
+        await Promise.resolve(done?.(i));
       }
     },
     // The same with work that needs no database (converting a document,
     // its editor state) done outside: `prepare` for items for about
     // BATCH_MS, then `write` for them in one transaction.
-    async prepared<T, P>(items: readonly T[], prepare: (item: T, index: number) => P | Promise<P>, write: (prepared: P, item: T, index: number) => Promise<unknown>, done?: (count: number) => unknown) {
+    async prepared<T, P, WriteResult extends Promise<unknown> = Promise<unknown>, Progress = unknown>(
+      items: readonly T[],
+      prepare: (item: T, index: number) => P | Promise<P>,
+      write: (prepared: P, item: T, index: number) => WriteResult,
+      done?: (count: number) => Progress,
+    ) {
       let i = 0;
       while (i < items.length) {
         const start = performance.now();
@@ -169,7 +180,7 @@ export function importRun(user: Identity, workspaceId: string) {
         await inTransaction(async () => {
           for (const [value, item, index] of batch) await write(value, item, index);
         });
-        await done?.(i);
+        await Promise.resolve(done?.(i));
       }
     },
     // The last transaction of a successful import: `work`, and the record
@@ -192,7 +203,7 @@ export function importRun(user: Identity, workspaceId: string) {
         await purgeCreated(workspaceId, committed, user);
         await deleteRecord(key);
       } catch (error) {
-        console.error("Import cleanup failed; the sweep retries", (error as Error)?.message || error);
+        console.error("Import cleanup failed; the sweep retries", errorMessage(error) || error);
       }
     },
   };
@@ -203,7 +214,7 @@ export function importRun(user: Identity, workspaceId: string) {
 }
 
 // Deletes pages and templates an import made, in short transactions.
-async function purgeCreated(workspaceId: string, created: Created, actor?: Pick<Identity, "id">) {
+async function purgeCreated(workspaceId: string, created: Created, actor?: Identity) {
   const { purgePages } = await import("@/modules/workspaces/workspace-lifecycle");
   const ids = [...new Set(created.pages || [])];
   for (let i = 0; i < ids.length; i += PURGE_PAGES) {
@@ -212,7 +223,7 @@ async function purgeCreated(workspaceId: string, created: Created, actor?: Pick<
       // Raw: whole rows as Pages for purgePages() (workspaces).
       const pages = await all<Page>(`SELECT * FROM pages WHERE id IN (${chunk.map(() => "?").join(",")})`, ...chunk);
       if (pages.length) await purgePages(workspaceId, pages);
-    }, actor as Identity | undefined);
+    }, actor);
     await pause(BATCH_MS / 2);
   }
   const templates = [...new Set(created.templates || [])];

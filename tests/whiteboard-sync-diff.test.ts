@@ -4,11 +4,13 @@
 // except the browser that wrote it.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { z } from "zod";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import * as Y from "yjs";
 import type { Identity } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-wbdiff-"));
 const { id, run } = await import("../modules/platform/db");
 const { command, bootstrap, pageData } = await import("../modules/api/api");
@@ -21,12 +23,13 @@ const owner: Identity = { id: uid, name: "owner", email: "owner@test.invalid", g
 const wid = await createWorkspace(owner.id, "Boards");
 const space = (await bootstrap(owner, wid)).spaces[0].id;
 const b64 = (u: Uint8Array) => Buffer.from(u).toString("base64");
-const pageId = ((await command(owner, { action: "page.create", workspaceId: wid, spaceId: space, title: "Board", kind: "whiteboard" })) as { id: string }).id;
+const pageId = createdResult(await command(owner, { action: "page.create", workspaceId: wid, spaceId: space, title: "Board", kind: "whiteboard" })).id;
 
 async function client() {
-  const data = (await pageData(owner, pageId)) as { whiteboard: { state: string; generation: string } };
+  const { whiteboard } = await pageData(owner, pageId);
+  if (!whiteboard) throw new Error("Expected whiteboard data");
   const doc = new Y.Doc();
-  Y.applyUpdate(doc, Buffer.from(data.whiteboard.state, "base64"));
+  Y.applyUpdate(doc, Buffer.from(whiteboard.state, "base64"));
   let sent = Y.encodeStateVector(doc);
   const tag = crypto.randomUUID();
   return {
@@ -44,13 +47,13 @@ async function client() {
       const vector = Y.encodeStateVector(doc);
       const update = Y.encodeStateAsUpdate(doc, sent);
       sent = vector;
-      const result = (await command(owner, {
+      const result = z.object({ state: z.string() }).parse(await command(owner, {
         action: "whiteboard.sync",
         pageId,
-        generation: data.whiteboard.generation,
+        generation: whiteboard.generation,
         update: b64(update),
-        ...(withVector ? { vector: b64(vector), client: tag } : {}),
-      })) as { state: string };
+        ...(withVector && { vector: b64(vector), client: tag }),
+      }));
       const bytes = Buffer.from(result.state, "base64");
       Y.applyUpdate(doc, bytes, "remote");
       return bytes.length;

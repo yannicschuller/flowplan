@@ -22,10 +22,9 @@ const outline = (page: Page) =>
       for (const child of el.children) {
         if (child.matches("ul[data-type='taskList']")) walk(child, level);
         else if (child.matches("li[data-checked]")) {
-          const li = child as HTMLElement;
-          const own = li.querySelector(":scope > div > p")?.textContent || "";
-          out.push(`${"  ".repeat(level)}[${li.dataset.checked === "true" ? "x" : " "}] ${own}`);
-          for (const sub of li.querySelectorAll(":scope > div > ul[data-type='taskList']")) walk(sub, level + 1);
+          const own = child.querySelector(":scope > div > p")?.textContent || "";
+          out.push(`${"  ".repeat(level)}[${child.getAttribute("data-checked") === "true" ? "x" : " "}] ${own}`);
+          for (const sub of child.querySelectorAll(":scope > div > ul[data-type='taskList']")) walk(sub, level + 1);
         } else if (child.matches("h1, h2, h3, p") && child.textContent) out.push(child.textContent);
       }
     };
@@ -48,7 +47,7 @@ async function move(page: Page, text: string, direction: "up" | "down", mobile: 
 
 async function openDay(page: Page, html: string, title: string) {
   await page.request.post("/api/auth/demo", { headers: { origin } });
-  const command = async (data: Record<string, unknown>) => {
+  const command = async <Input extends { action: string }>(data: Input) => {
     const response = await page.request.post("/api/command", { headers: { origin }, data });
     expect(response.ok(), await response.text()).toBe(true);
     return response.json();

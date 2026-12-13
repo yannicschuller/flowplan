@@ -11,6 +11,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { randomBytes } from "node:crypto";
 import type { Identity } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 
 const dir = mkdtempSync(join(tmpdir(), "flowplan-pg-backup-"));
 process.env.FLOWPLAN_DATA_DIR = dir;
@@ -30,11 +31,11 @@ const { unseal, parseKey } = await import("../modules/platform/encryption");
 
 const uid = id();
 await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, `local:${uid}`, "Bea", "bea@example.test");
-const owner = { id: uid, name: "Bea", email: "bea@example.test", groups: [], isAdmin: true, disabled: 0, created_at: "" } as Identity;
+const owner: Identity = { id: uid, name: "Bea", email: "bea@example.test", groups: [], isAdmin: true, disabled: 0, created_at: "" };
 const wid = await createWorkspace(owner.id, "Gesichert");
 const space = (await bootstrap(owner, wid)).spaces[0].id;
 const page = async (title: string, html: string) => {
-  const pid = ((await command(owner, { action: "page.create", workspaceId: wid, spaceId: space, title })) as { id: string }).id;
+  const pid = createdResult(await command(owner, { action: "page.create", workspaceId: wid, spaceId: space, title })).id;
   await run("INSERT INTO documents(page_id,html) VALUES(?,?) ON CONFLICT(page_id) DO UPDATE SET html=excluded.html", pid, html);
   return pid;
 };

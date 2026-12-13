@@ -1,4 +1,5 @@
 import * as Y from "yjs";
+import { isCellText } from "@/modules/database-model/empty-value";
 import { z } from "zod";
 import { and, eq, gt, ne, sql } from "drizzle-orm";
 import { id, nowText } from "@/modules/platform/db";
@@ -16,7 +17,7 @@ import { retitleMentions, summaryHtml } from "./whiteboard-richtext";
 import { notificationFields } from "@/modules/platform/notification-fields";
 import { requireUnlocked } from "@/modules/page-locks/page-locks";
 import { escaped } from "@/modules/document-model/document-server";
-import { itemText, type WhiteboardItem } from "./whiteboard-model";
+import { itemText, type WhiteboardItem, type WhiteboardMessage } from "./whiteboard-model";
 import { applyRackLayout } from "./whiteboard-rack";
 import type { Identity, Page } from "@/modules/shared/types";
 // Private mode: private writers' changes stay out of the shared board.
@@ -33,7 +34,7 @@ type Stored = { state: Uint8Array; generation: string };
 // write has committed – asked before, they would read the old state. `from`
 // names the browser that wrote, which needs no signal.
 export function boardChanged(pageId: string, from?: string) {
-  afterTransaction(() => signalBoard(pageId, { type: "changed", ...(from ? { from } : {}) }));
+  afterTransaction(() => signalBoard(pageId, { type: "changed", ...(!!from && { from }) }));
 }
 // What a client is missing: with its state vector only the difference
 // (and the delete set), without one – older clients – the whole state.
@@ -48,9 +49,10 @@ export function missingFor(doc: Y.Doc, vector?: string) {
 }
 export function whiteboardItems(doc: Y.Doc): WhiteboardItem[] {
   const items: WhiteboardItem[] = [];
-  doc.getMap<Y.Map<unknown>>("items").forEach((value, key) => {
+  type StoredItem = { toJSON(): Omit<WhiteboardItem, "id"> } & Y.Map<unknown>;
+  doc.getMap<StoredItem>("items").forEach((value, key) => {
     if (value instanceof Y.Map)
-      items.push({ ...(value.toJSON() as WhiteboardItem), id: key });
+      items.push({ ...value.toJSON(), id: key });
   });
   // Racks give devices their place (modules/whiteboards/whiteboard-rack.ts).
   return applyRackLayout(items.sort((a, b) => (a.z || 0) - (b.z || 0)));
@@ -62,7 +64,7 @@ export function whiteboardSummary(items: WhiteboardItem[]) {
     .map((item) => {
       // Mentions (#567) stay links here: backlinks, the graph, renames and
       // notifications read them from documents.html as in documents.
-      if (typeof item.text === "string" && MENTION_IN_TEXT.test(item.text)) {
+      if (isCellText(item.text) && MENTION_IN_TEXT.test(item.text)) {
         const rest = itemText({ ...item, text: undefined });
         const text = summaryHtml(item.text);
         return text || rest ? `<p>${text}${text && rest ? " " : ""}${escaped(rest.slice(0, 2000))}</p>` : "";
@@ -115,7 +117,7 @@ export async function retitleBoardMentions(page: Page, target: { pageId: string;
       doc.getMap<Y.Map<unknown>>("items").forEach((map) => {
         if (!(map instanceof Y.Map)) return;
         const text = map.get("text");
-        if (typeof text !== "string") return;
+        if (!isCellText(text)) return;
         const next = retitleMentions(text, target, before, after);
         if (next !== null) map.set("text", next);
       });
@@ -201,7 +203,7 @@ const syncInput = z.object({
     .nullable()
     .optional(),
 });
-export async function syncWhiteboard(user: Identity, raw: unknown) {
+export async function syncWhiteboard(user: Identity, raw: Partial<z.input<typeof syncInput>>) {
   const b = syncInput.parse(raw);
   const page = await requirePage(user, b.pageId, !!b.update);
   if (page.kind !== "whiteboard") throw new HttpError(400, "Kein Whiteboard.");
@@ -285,10 +287,12 @@ export async function copyWhiteboard(
 // Properties that hold file addresses inside them: the pictures of link
 // cards and table previews (#455) and the attachments of comment messages.
 const REWRITTEN = new Set(["preview", "links", "messages"]);
-function rewriteJson(value: unknown, rewrite: (value: string) => string): unknown {
-  if (typeof value === "string") return rewrite(value);
+type BoardValue = WhiteboardItem[keyof WhiteboardItem] | WhiteboardMessage | null | bigint | Uint8Array | BoardValue[] | { [key: string]: BoardValue };
+const isBoardObject = (value: BoardValue): value is { [key: string]: BoardValue } => z.util.isObject(value);
+function rewriteJson(value: BoardValue, rewrite: (value: string) => string): BoardValue {
+  if (isCellText(value)) return rewrite(value);
   if (Array.isArray(value)) return value.map((v) => rewriteJson(v, rewrite));
-  if (value && typeof value === "object") return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, rewriteJson(v, rewrite)]));
+  if (isBoardObject(value)) return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, rewriteJson(v, rewrite)]));
   return value;
 }
 // Stores a board for a new page from another board's state (copies,
@@ -312,13 +316,13 @@ export async function writeWhiteboard(
         if (key !== "id")
           map.set(
             key,
-            key === "pageId" && typeof value === "string"
+            key === "pageId" && isCellText(value)
               ? pageIds?.get(value) || value
-              : key === "rowId" && typeof value === "string"
+              : key === "rowId" && isCellText(value)
                 ? rowIds?.get(value) || value
-                : key === "src" && typeof value === "string"
+                : key === "src" && isCellText(value)
                   ? rewrite(value)
-                  : REWRITTEN.has(key) && value && typeof value === "object"
+                  : REWRITTEN.has(key) && (z.util.isObject(value) || Array.isArray(value))
                     ? rewriteJson(value, rewrite)
                     : value,
           );

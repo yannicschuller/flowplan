@@ -1,7 +1,8 @@
 "use client";
 import { DatePart } from "@/modules/ui/ui/date-part";
 import { displayDate } from "@/modules/shared/display-date";
-import { useCallback, useEffect, useState } from "react";
+import { useState } from "react";
+import { useSubscription } from "@/modules/ui/ui/effects";
 import { Play, Stop, Trash, Timer } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { api } from "@/modules/ui/ui/ui";
@@ -12,6 +13,10 @@ import type { recordTime } from "../time-tracking";
 import type { Field, Row } from "@/modules/shared/types";
 
 type Data = Awaited<ReturnType<typeof recordTime>>;
+type TimeAction =
+  | { action: "time.start" | "time.stop" }
+  | { action: "time.add"; minutes: number; date: string; note: string; zone: string }
+  | { action: "time.delete"; entryId: string };
 
 export function RecordTime({
   pageId,
@@ -39,26 +44,22 @@ export function RecordTime({
   const [busy, setBusy] = useState(false);
   // An empty date is today, local, at the time of adding (#720).
   const [manual, setManual] = useState({ minutes: "", date: "", note: "" });
-  const load = useCallback(
-    () =>
+  useSubscription(() => {
+    const reload = () => {
       api<Data>(`/api/time-entries?page=${pageId}&row=${row.id}&field=${encodeURIComponent(field.id)}`)
         .then(setData)
-        .catch(() => setData(null)),
-    [pageId, row.id, field.id],
-  );
-  useEffect(() => void load(), [load]);
-  // Started or stopped elsewhere in this tab (a view's ▶️/⏹️, #963).
-  useEffect(() => {
-    const reload = () => void load();
+        .catch(() => setData(null));
+    };
+    reload();
+    // Started or stopped elsewhere in this tab (a view's ▶️/⏹️, #963).
     window.addEventListener(TIMER_CHANGED, reload);
     return () => window.removeEventListener(TIMER_CHANGED, reload);
-  }, [load]);
-  useEffect(() => {
-    if (!data?.running) return;
-    const timer = setInterval(() => setNow(Date.now()), 1000);
+  }, [pageId, row.id, field.id]);
+  useSubscription(() => {
+    const timer = data?.running ? setInterval(() => setNow(Date.now()), 1000) : undefined;
     return () => clearInterval(timer);
   }, [data?.running]);
-  const send = async (body: Record<string, unknown>) => {
+  const send = async (body: TimeAction) => {
     setBusy(true);
     try {
       const result = await api<Data & { entryId?: string }>("/api/command", { pageId, rowId: row.id, fieldId: field.id, ...body });
@@ -91,11 +92,11 @@ export function RecordTime({
         )}
         {editable &&
           (data.running ? (
-            <button className="button compact danger" disabled={busy} onClick={() => void send({ action: "time.stop" })}>
+            <button className="button compact danger" disabled={busy} onClick={() => send({ action: "time.stop" })}>
               <Stop weight="fill" /> {t("Stopp", "Stop")} <span className="record-time-clock [font-family:var(--font-mono)] [font-variant-numeric:tabular-nums]">{clockText(running)}</span>
             </button>
           ) : (
-            <button className="button compact primary" disabled={busy} onClick={() => void send({ action: "time.start" })}>
+            <button className="button compact primary" disabled={busy} onClick={() => send({ action: "time.start" })}>
               <Play weight="fill" /> {t("Start", "Start||action")}
             </button>
           ))}
@@ -117,7 +118,7 @@ export function RecordTime({
             e.preventDefault();
             const value = parseMinutes(manual.minutes);
             if (!value || value < 1 || value > 24 * 60) return onError(t("Bitte Minuten, h:mm oder z. B. 1,5h eingeben.", "Please enter minutes, h:mm or e.g. 1.5h."));
-            void send({ action: "time.add", minutes: value, date: timeEntryDay(manual.date), note: manual.note, zone: localZone() }).then(() =>
+            return send({ action: "time.add", minutes: value, date: timeEntryDay(manual.date), note: manual.note, zone: localZone() }).then(() =>
               setManual({ ...manual, minutes: "", note: "" }),
             );
           }}
@@ -137,7 +138,7 @@ export function RecordTime({
         </form>
       )}
       {data.entries.length > 0 && (
-        <ul className="record-time-entries [display:grid] m-[0] p-[0] [list-style:none] [font-size:var(--text-md)]">
+        <ul className="record-time-entries display-grid m-[0] p-[0] [list-style:none] [font-size:var(--text-md)]">
           {data.entries.map((e) => (
             <li key={e.id}>
               <span>{day(e.start)}</span>
@@ -145,7 +146,7 @@ export function RecordTime({
               <span className="muted">{e.note}</span>
               <strong>{e.end === null ? t("läuft", "running") : formatDuration(e.seconds)}</strong>
               {editable && e.mine && e.end !== null && (
-                <button className="icon-button" aria-label={t("Zeiteintrag löschen", "Delete time entry")} disabled={busy} onClick={() => void send({ action: "time.delete", entryId: e.id })}>
+                <button className="icon-button" aria-label={t("Zeiteintrag löschen", "Delete time entry")} disabled={busy} onClick={() => send({ action: "time.delete", entryId: e.id })}>
                   <Trash />
                 </button>
               )}

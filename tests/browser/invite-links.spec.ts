@@ -2,6 +2,7 @@ import { test, expect, type Browser } from "@playwright/test";
 import { randomUUID, randomBytes, createHash } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
 import { join } from "node:path";
+import { bootstrapId } from "../helpers/bootstrap-result";
 
 // Invitation links for several people (#320): the owner creates a link in
 // Settings → Mitglieder, a second browser signs up through it while sign-ups
@@ -35,7 +36,7 @@ test("an invite link lets a new person sign up and join until it is revoked", as
     await o.page.goto(`${origin}/#home`);
     await expect(o.page.locator(".workspace-switch").first()).toBeAttached({ timeout: 30_000 });
     const boot = await (await o.page.request.get("/api/bootstrap")).json();
-    const wid = boot.workspace.id as string;
+    const wid = bootstrapId(boot.workspace);
     const name = `Linkteam ${Date.now()}`;
     expect((await o.page.request.post("/api/command", { headers: { origin }, data: { action: "workspace.update", workspaceId: wid, name } })).ok()).toBe(true);
 

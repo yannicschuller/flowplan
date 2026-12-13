@@ -9,6 +9,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import * as Y from "yjs";
 import type { Identity } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-document-rescue-"));
 const { id, run, one, all } = await import("../modules/platform/db");
@@ -24,13 +25,14 @@ await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, 
 const owner: Identity = { id: uid, name: "Owner", email: "owner@test.invalid", groups: [], isAdmin: false, disabled: 0, created_at: "" };
 const wid = await createWorkspace(owner.id, "Rescue"),
   boot = await bootstrap(owner, wid);
-const act = async (body: Record<string, unknown>): Promise<any> => await command(owner, body);
+const act = async <Input extends { action: string }>(body: Input): Promise<any> => await command(owner, body);
 const b64 = (u: Uint8Array) => Buffer.from(u).toString("base64");
 
 // An editor on a device: the document as the server gave it, changed and
 // saved through document.sync like the browser does.
 async function device(pageId: string) {
-  const data = (await pageData(owner, pageId)) as { state: string; generation: string };
+  const data = await pageData(owner, pageId);
+  assert.ok("state" in data && data.state != null && "generation" in data);
   const doc = new Y.Doc();
   Y.applyUpdate(doc, Buffer.from(data.state, "base64"));
   return {
@@ -44,14 +46,14 @@ async function device(pageId: string) {
 const stored = async (pageId: string) => (await one<{ html: string; generation: string }>("SELECT html,generation FROM documents WHERE page_id=?", pageId))!;
 const versions = async (pageId: string) =>
   await all<{ html: string; title: string; kind: string }>("SELECT html,title,kind FROM snapshots WHERE page_id=? ORDER BY created_at DESC,seq DESC", pageId);
-const newPage = async (title: string) => (await act({ action: "page.create", workspaceId: wid, spaceId: boot.spaces[0].id, kind: "document", title })).id as string;
+const newPage = async (title: string) => createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: boot.spaces[0].id, kind: "document", title })).id;
 
 test("restoring a version keeps the current state as a version first, unless the latest version holds it", async () => {
   const pageId = await newPage("Restore keeps");
   const a = await device(pageId);
   a.write("<p>Erste Fassung</p>");
   await a.save();
-  const first = (await act({ action: "page.snapshot", pageId })).id as string;
+  const first = createdResult(await act({ action: "page.snapshot", pageId })).id;
   const b = await device(pageId);
   b.write("<p>Erste Fassung</p><p>Gerade getippt</p>");
   await b.save();
@@ -74,7 +76,7 @@ test("unsent changes of the old generation merge into the restored document", as
   const a = await device(pageId);
   a.write("<p>Alt</p><p>Mitte</p>");
   await a.save();
-  const version = (await act({ action: "page.snapshot", pageId })).id as string;
+  const version = createdResult(await act({ action: "page.snapshot", pageId })).id;
   // Device A goes offline and writes a paragraph …
   const offline = await device(pageId);
   offline.write("<p>Alt</p><p>Mitte</p><p>Offline geschrieben</p>");
@@ -152,8 +154,8 @@ test("text typed into a block the replacement removed is not merged away but kep
 });
 
 test("a record's document: restored and template-applied with its lineage, unsent changes merge", async () => {
-  const db = (await act({ action: "page.create", workspaceId: wid, spaceId: boot.spaces[0].id, kind: "database", title: "Records" })) as { id: string };
-  const rowId = (await act({ action: "row.create", pageId: db.id, cells: {} })).id as string;
+  const db = createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: boot.spaces[0].id, kind: "database", title: "Records" }));
+  const rowId = createdResult(await act({ action: "row.create", pageId: db.id, cells: {} })).id;
   const open = async () => {
     const data = await rowDocumentData(owner, db.id, rowId);
     const doc = new Y.Doc();
@@ -163,7 +165,7 @@ test("a record's document: restored and template-applied with its lineage, unsen
   const first = await open();
   applyHtml(first.doc, "<p>Notiz</p>");
   await act({ action: "row.document.sync", pageId: db.id, rowId, generation: first.generation, update: b64(Y.encodeStateAsUpdate(first.doc)) });
-  const version = (await act({ action: "row.snapshot", pageId: db.id, rowId })).id as string;
+  const version = createdResult(await act({ action: "row.snapshot", pageId: db.id, rowId })).id;
   const offline = await open();
   applyHtml(offline.doc, "<p>Notiz</p><p>Offline</p>");
   const other = await open();

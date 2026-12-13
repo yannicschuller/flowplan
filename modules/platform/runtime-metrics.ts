@@ -23,7 +23,7 @@ type State = {
   sqlSeconds: number;
   sqlMax: number;
 };
-const holder = globalThis as unknown as { flowplanRuntimeMetrics?: State };
+const holder: typeof globalThis & { flowplanRuntimeMetrics?: State } = globalThis;
 
 export const runtimeMetricsOn = process.env.FLOWPLAN_METRICS_LOOP === "1";
 const RESOLUTION_MS = 10;

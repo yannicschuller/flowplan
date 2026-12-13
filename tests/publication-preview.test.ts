@@ -8,6 +8,7 @@ import { randomUUID } from "node:crypto";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Identity } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-publication-preview-"));
 process.env.APP_URL = "https://flowplan.example.test";
 const { id, run, one } = await import("../modules/platform/db");
@@ -25,7 +26,7 @@ const owner = await user("owner"),
   wid = await createWorkspace(owner.id, "Previews"),
   space = (await bootstrap(owner, wid)).spaces[0].id;
 const create = async (title: string) =>
-  ((await command(owner, { action: "page.create", workspaceId: wid, spaceId: space, title })) as { id: string }).id;
+  createdResult(await command(owner, { action: "page.create", workspaceId: wid, spaceId: space, title })).id;
 const publish = async (pageId: string) => {
   await command(owner, { action: "page.publish", pageId, enabled: true, includeChildren: false });
   return String((await one<{ public_token: string }>("SELECT public_token FROM pages WHERE id=?", pageId))?.public_token);

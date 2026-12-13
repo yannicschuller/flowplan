@@ -2,6 +2,7 @@ import { test, expect, type Page } from "@playwright/test";
 import { DatabaseSync } from "node:sqlite";
 import { randomBytes, randomUUID, createHash } from "node:crypto";
 import { join } from "node:path";
+import { bootstrapId } from "../helpers/bootstrap-result";
 
 // #796: under Darstellung & Sprache each person chooses their own accent
 // colour and background ("Eigene"), which replace the workspace's look just
@@ -9,7 +10,7 @@ import { join } from "node:path";
 // member keeps the workspace's look. A test server may sign every test in
 // as the same person, so the test puts the defaults back.
 const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
-async function command(page: Page, data: Record<string, unknown>) {
+async function command<Input extends { action: string }>(page: Page, data: Input) {
   const r = await page.request.post("/api/command", { headers: { origin }, data });
   expect(r.ok(), await r.text()).toBe(true);
   return r.json();
@@ -29,7 +30,7 @@ test("a personal accent and background replace the workspace's look for one pers
   await page.request.post("/api/auth/demo", { headers: { origin } });
   await command(page, { action: "profile.onboarded" });
   const boot = await (await page.request.get("/api/bootstrap")).json();
-  const workspaceId = boot.workspace.id as string;
+  const workspaceId = bootstrapId(boot.workspace);
   await command(page, { action: "workspace.theme", workspaceId, theme: { accent: "#be123c", background: "sepia" } });
   const workspaceBlue = derivePalette("#be123c", "light", "sepia").blue;
   const ownBlue = derivePalette("#0e7490", "light", "cool").blue;

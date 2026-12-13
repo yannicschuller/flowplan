@@ -2,13 +2,14 @@
 // Journal settings → "Tage" (#49): when today's page is created
 // (automatically or on the first write) and "Leere Tage entfernen" with a
 // preview of what would go to the trash (modules/journal/journal-days.ts).
+import { journalError } from "./journal-error";
 import { displayWeekdayDate } from "@/modules/shared/display-date";
-import { useState } from "react";
+import { useId, useState, type ComponentProps } from "react";
 import { Broom, Trash } from "@phosphor-icons/react";
 import { LOCALE_TAG } from "@/modules/i18n/locale-tag";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { api, showNotice } from "@/modules/ui/ui/ui";
-import { ChoiceCards, SettingsBlock, SettingsGroup, SettingsToggle } from "@/modules/settings-kit/ui/settings-dialog";
+import { ChoiceCards, SettingsBlock, SettingsGroup, SettingsRow, type SettingsToggle } from "@/modules/settings-kit/ui/settings-dialog";
 
 // The person's own date (a new day starts at local midnight).
 function localDay(date = new Date()) {
@@ -25,6 +26,28 @@ function localZone() {
 }
 type EmptyDay = { id: string; date: string; title: string };
 const longDate = (date: Date) => displayWeekdayDate(date, LOCALE_TAG, "short", "UTC");
+
+type JournalSwitchProps = Pick<ComponentProps<typeof SettingsToggle>, "label" | "hint" | "checked" | "disabled" | "onChange">;
+
+export function JournalSwitch({ label, hint, checked, disabled, onChange }: JournalSwitchProps) {
+  const id = useId();
+  const hintId = hint ? `${id}-hint` : undefined;
+  return (
+    <SettingsRow label={label} hint={hint} htmlFor={id} hintId={hintId} inline>
+      <input
+        id={id}
+        type="checkbox"
+        role="switch"
+        className="sd-switch"
+        checked={checked}
+        aria-checked={checked}
+        aria-describedby={hintId}
+        disabled={disabled}
+        onChange={(event) => onChange(event.target.checked)}
+      />
+    </SettingsRow>
+  );
+}
 
 export function JournalDaysPanel({
   pageId,
@@ -44,7 +67,7 @@ export function JournalDaysPanel({
   onKeepCompleted: (value: boolean) => void;
   busy: boolean;
   onMode: (mode: "auto" | "write") => void;
-  onChanged: () => Promise<unknown> | void;
+  onChanged: () => Promise<void> | void;
   // Failures only; confirmations go to showNotice().
   onError: (message: string) => void;
 }) {
@@ -59,7 +82,7 @@ export function JournalDaysPanel({
       setPreview(days);
       setChosen(new Set(days.map((d) => d.id)));
     } catch (e) {
-      onError((e as Error).message);
+      onError(journalError(e));
     } finally {
       setWorking(false);
     }
@@ -82,7 +105,7 @@ export function JournalDaysPanel({
       setPreview(null);
       await onChanged();
     } catch (e) {
-      onError((e as Error).message);
+      onError(journalError(e));
     } finally {
       setWorking(false);
     }
@@ -118,8 +141,7 @@ export function JournalDaysPanel({
             options={choices.map(([value, label, hint]) => ({ value, title: label, hint }))}
           />
         </SettingsBlock>
-        <SettingsToggle
-          role="switch"
+        <JournalSwitch
           label={t("Tage mit erledigten Aufgaben behalten", "Keep days with completed tasks")}
           hint={t(
             "Ein Tag, unter dem nur „An diesem Tag erledigt“ etwas zeigt, bleibt dann als Protokoll stehen – sonst zählt er als leer.",
@@ -140,7 +162,7 @@ export function JournalDaysPanel({
           </small>
           {preview === null ? (
             <div>
-              <button type="button" className="button" disabled={working} onClick={() => void find()}>
+              <button type="button" className="button" disabled={working} onClick={find}>
                 <Broom size={16} /> {t("Leere Tage suchen", "Find empty days")}
               </button>
             </div>
@@ -177,7 +199,7 @@ export function JournalDaysPanel({
                 <button type="button" className="button" disabled={working} onClick={() => setPreview(null)}>
                   {t("Abbrechen", "Cancel")}
                 </button>
-                <button type="button" className="button danger-solid" disabled={working || !chosen.size} onClick={() => void remove()}>
+                <button type="button" className="button danger-solid" disabled={working || !chosen.size} onClick={remove}>
                   <Trash size={16} />
                   {chosen.size === 1 ? t("1 Tag in den Papierkorb", "Move 1 day to the trash") : t(`${chosen.size} Tage in den Papierkorb`, `Move ${chosen.size} days to the trash`)}
                 </button>

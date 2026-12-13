@@ -3,6 +3,7 @@
 // of modules/offline/offline-queue.ts queueKeys), and the cache keys are read
 // alike everywhere (modules/shared/offline-keys.ts).
 import { test } from "node:test";
+import { Storage } from "happy-dom";
 import assert from "node:assert/strict";
 import { setOfflineRecords } from "../modules/offline/ui/offline";
 import { queueKeys } from "../modules/offline/offline-queue";
@@ -46,7 +47,8 @@ const id = (n: number) => `5a1e3c2d-0000-4000-8000-${String(n).padStart(12, "0")
 test("switching record contents off keeps the records and files that changes on this device name", async () => {
   const [page, made, r1, r2, r3, r4, r5, f1, f2] = [1, 2, 11, 12, 13, 14, 15, 21, 22].map(id);
   const keys = queueKeys("u1");
-  const storage = new Map<string, string>([
+  const storage = new Storage();
+  for (const [key, value] of [
     [keys.queue, JSON.stringify([
       { id: "c1", kind: "update", pageId: page, rowId: r1, version: 1, cells: {}, base: {}, at: 1 },
       { id: "c2", kind: "page", pageId: made, workspaceId: "w1", spaceId: "s1", parentId: null, pageKind: "database", title: "", icon: "", at: 1 },
@@ -54,17 +56,17 @@ test("switching record contents off keeps the records and files that changes on 
     ])],
     [keys.failed, JSON.stringify([{ change: { id: "c4", kind: "delete", pageId: page, rowId: r2, at: 1 }, reason: "", at: 1 }])],
     [keys.conflicts, JSON.stringify([{ change: { id: "c5", kind: "update", pageId: page, rowId: r3, version: 1, cells: {}, base: {}, at: 1 }, current: null, fields: [] }])],
-  ]);
+  ]) storage.setItem(key, value);
   const bridge = new MemoryBridge();
-  const g = globalThis as Record<string, unknown>;
-  const saved = { window: g.window, localStorage: g.localStorage };
-  g.window = { FlowplanApp: { offline: bridge }, isSecureContext: true, addEventListener() {}, dispatchEvent() {} };
-  g.localStorage = { getItem: (key: string) => storage.get(key) ?? null };
+  const savedWindow = globalThis.window;
+  const savedStorage = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
+  const window = Object.assign(new EventTarget(), { FlowplanApp: { offline: bridge }, isSecureContext: true });
+  Object.assign(globalThis, { window });
+  Object.defineProperty(globalThis, "localStorage", { value: storage, configurable: true, writable: true });
   try {
-    const json = (value: unknown) => new Response(JSON.stringify(value), { headers: { "content-type": "application/json" } });
-    await bridge.put(SETTINGS_CACHE, OFFLINE_MARKER, await responseEntry(json({ user: "u1", since: 1, workspace: "w1", includeRecords: true })));
+    await bridge.put(SETTINGS_CACHE, OFFLINE_MARKER, await responseEntry(Response.json({ user: "u1", since: 1, workspace: "w1", includeRecords: true })));
     const stored = [`/api/pages/${page}`, ...[r1, r2, r3, r4].map((r) => `/api/pages/${page}/rows/${r}`), `/api/pages/${made}/rows/${r5}`, `/api/files/${f1}`, `/api/files/${f2}`];
-    for (const key of stored) await bridge.put(DATA_CACHE, key, await responseEntry(json({})));
+    for (const key of stored) await bridge.put(DATA_CACHE, key, await responseEntry(Response.json({})));
 
     await setOfflineRecords(false);
 
@@ -73,8 +75,8 @@ test("switching record contents off keeps the records and files that changes on 
       stored.filter((key) => !key.endsWith(r4) && !key.endsWith(f2)),
     );
   } finally {
-    g.window = saved.window;
-    g.localStorage = saved.localStorage;
+    Object.assign(globalThis, { window: savedWindow });
+    Object.defineProperty(globalThis, "localStorage", savedStorage ?? { value: undefined, configurable: true, writable: true });
   }
 });
 

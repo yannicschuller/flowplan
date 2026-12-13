@@ -1,4 +1,5 @@
 "use client";
+import type { Hosts } from "@/modules/ui/host-slots";
 import { useState } from "react";
 import { Plus, TreeStructure } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
@@ -25,7 +26,7 @@ export function RecordSubtasks({
   database: Database;
   parent: Field;
   editable: boolean;
-  act: (b: Record<string, unknown>) => Promise<unknown>;
+  act: Parameters<Hosts["databaseView"]["default"]>[0]["mutate"];
 }) {
   const t = useT();
   const [title, setTitle] = useState("");
@@ -35,7 +36,10 @@ export function RecordSubtasks({
   // A title of another type than text (#529) reads as in the table.
   const titleOf = (r: Row) => titleDisplayText(titleField, r.cells[titleField.id]) || t("Ohne Titel", "Untitled");
   const rule = doneRule(database.fields, database.settings);
-  const parentOf = (r: Row) => (Array.isArray(r.cells[parent.id]) ? (r.cells[parent.id] as string[])[0] : undefined);
+  const parentOf = (r: Row) => {
+    const ids = r.cells[parent.id];
+    return Array.isArray(ids) ? ids[0] : undefined;
+  };
   const children = rows.filter((r) => parentOf(r) === row.id);
   const above = rows.find((r) => r.id === parentOf(row));
   const finished = children.filter((c) => isDone(rule, c.cells)).length;
@@ -100,7 +104,7 @@ export function RecordSubtasks({
             <Plus />
           </button>
           {error && (
-            <span className="cell-required-error block [font-size:var(--text-sm)] text-[var(--required-missing)] whitespace-normal" role="alert">
+            <span className="cell-required-error block [font-size:var(--text-sm)] text-(--required-missing) whitespace-normal" role="alert">
               {error}
             </span>
           )}

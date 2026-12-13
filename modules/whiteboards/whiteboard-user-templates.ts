@@ -13,7 +13,7 @@ import { whiteboardTemplatesTable } from "./db-schema/whiteboard-templates";
 import { HttpError } from "@/modules/platform/http-error";
 import { isGuest, requireMember, requirePage } from "@/modules/workspaces/permissions";
 import type { LinkPreview } from "./whiteboard-tables";
-import { safeImageSource, whiteboardItemTypes, shapeKinds, type WhiteboardItem } from "./whiteboard-model";
+import { safeImageSource, whiteboardItemTypes, shapeKinds } from "./whiteboard-model";
 import { boardEmbed, cropSchema, withValidExtras } from "./whiteboard-embeds";
 import { BOARD_FONTS } from "./whiteboard-text-style";
 import { cleanRackFields, type CableData, type DeviceData, type RackData } from "./whiteboard-rack";
@@ -98,17 +98,18 @@ export type TemplateDraft = z.infer<typeof templateDraftSchema>;
 
 // Drafts as stored: valid, ordered by depth, pictures and embeds only from
 // allowed sources, newer properties checked (modules/whiteboards/whiteboard-embeds.ts).
-export function cleanTemplateItems(raw: unknown): TemplateDraft[] {
-  const list = z.array(z.unknown()).max(MAX_TEMPLATE_ITEMS).parse(raw);
+const templateItems = z.array(z.unknown()).max(MAX_TEMPLATE_ITEMS);
+export function cleanTemplateItems(raw: Parameters<typeof templateItems.parse>[0]): TemplateDraft[] {
+  const list = templateItems.parse(raw);
   const out: TemplateDraft[] = [];
   for (const entry of list) {
     const parsed = templateDraftSchema.safeParse(entry);
     if (!parsed.success) continue;
-    const item = cleanRackFields(withValidExtras(parsed.data as Partial<WhiteboardItem>)) as TemplateDraft;
+    const item = cleanRackFields(withValidExtras(parsed.data));
     if (item.type === "image" && !safeImageSource(item.src)) continue;
     // A sticky note's cover (#1084) only from where images may come.
     if (item.type === "sticky" && item.src !== undefined && !safeImageSource(item.src)) delete item.src;
-    if (item.type === "embed" && !boardEmbed(item as WhiteboardItem)) continue;
+    if (item.type === "embed" && !boardEmbed(item)) continue;
     out.push(item);
   }
   if (!out.length) throw new HttpError(400, "Die Vorlage ist leer.");
@@ -126,12 +127,12 @@ const templateIn = async (templateId: string, workspaceId: string): Promise<Row 
       .where(and(eq(whiteboardTemplatesTable.id, templateId), eq(whiteboardTemplatesTable.workspace_id, workspaceId)))
       .limit(1)
   )[0];
-async function boardPage(user: Identity, pageId: unknown, write = false) {
+async function boardPage(user: Identity, pageId: string, write = false) {
   const page = await requirePage(user, z.uuid().parse(pageId), write);
   if (page.kind !== "whiteboard") throw new HttpError(400, "Kein Whiteboard.");
   return page;
 }
-export async function listBoardTemplates(user: Identity, pageId: unknown) {
+export async function listBoardTemplates(user: Identity, pageId: string) {
   const page = await boardPage(user, pageId);
   const role = await requireMember(user, page.workspace_id);
   const guest = await isGuest(user, page.workspace_id);
@@ -163,12 +164,13 @@ export async function listBoardTemplates(user: Identity, pageId: unknown) {
     canPublish: !guest && role !== "viewer" && (row.created_by === user.id || role === "owner"),
   }));
 }
+type TemplateRequest = { action: "save" | "delete"; templateId?: unknown };
 const saveInput = z.object({
   name: z.string().trim().min(1).max(200),
   items: z.array(z.unknown()).min(1).max(MAX_TEMPLATE_ITEMS),
   private: z.boolean().optional(),
 });
-export async function saveBoardTemplate(user: Identity, pageId: unknown, raw: unknown) {
+export async function saveBoardTemplate(user: Identity, pageId: string, raw: z.input<typeof saveInput> | TemplateRequest) {
   const page = await boardPage(user, pageId, true);
   await requireMember(user, page.workspace_id, "editor");
   const input = saveInput.parse(raw);
@@ -216,7 +218,7 @@ export function portableTemplateItems(items: TemplateDraft[]) {
     delete copy.pageId;
     delete copy.rowId;
     // Pictures of link cards and table previews are files here (#455).
-    const textOnly = ({ image: _image, icon: _icon, ...rest }: LinkPreview): LinkPreview => (void _image, void _icon, rest);
+    const textOnly = ({ image: _image, icon: _icon, ...rest }: LinkPreview): LinkPreview => rest;
     if (copy.preview) copy.preview = textOnly(copy.preview);
     if (copy.links) copy.links = Object.fromEntries(Object.entries(copy.links).map(([url, preview]) => [url, textOnly(preview)]));
     out.push(copy);
@@ -225,7 +227,7 @@ export function portableTemplateItems(items: TemplateDraft[]) {
 }
 // An own template of the workspace for publishing: its creator or an owner,
 // never a guest.
-export async function exportBoardTemplate(user: Identity, workspaceId: string, templateId: unknown) {
+export async function exportBoardTemplate(user: Identity, workspaceId: string, templateId: string | null | undefined) {
   const role = await requireMember(user, workspaceId, "editor");
   if (await isGuest(user, workspaceId)) throw new HttpError(403, "Gäste dürfen keine Vorlagen veröffentlichen.");
   const row = await templateIn(z.uuid().parse(templateId), workspaceId);
@@ -258,7 +260,7 @@ export async function importBoardTemplate(user: Identity, workspaceId: string, i
   });
   return { id: templateId, items: items.length };
 }
-export async function deleteBoardTemplate(user: Identity, pageId: unknown, templateId: unknown) {
+export async function deleteBoardTemplate(user: Identity, pageId: string, templateId: TemplateRequest["templateId"]) {
   const page = await boardPage(user, pageId);
   const role = await requireMember(user, page.workspace_id, "editor");
   const row = await templateIn(z.uuid().parse(templateId), page.workspace_id);

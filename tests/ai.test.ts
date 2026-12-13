@@ -1,13 +1,14 @@
 import { test } from "node:test";
 import { onPostgres } from "./helpers/backend";
+import type { AiInstanceSettings } from "../modules/ai/settings";
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
-import type { AddressInfo } from "node:net";
 import { createHash, randomBytes } from "node:crypto";
 import { existsSync, mkdtempSync, readFileSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { Readable } from "node:stream";
+import { buffer } from "node:stream/consumers";
+import { tcpAddress } from "./helpers/tcp-address";
 
 const dataDir = mkdtempSync(join(tmpdir(), "flowplan-ai-"));
 process.env.FLOWPLAN_DATA_DIR = dataDir;
@@ -29,6 +30,7 @@ const { exportArchive } = await import("../modules/import-export/archive");
 const { exportMarkdown } = await import("../modules/import-export/markdown-export");
 const { readExportZip } = await import("./helpers/read-export-zip");
 import type { Identity } from "../modules/shared/types";
+import { tokenResult } from "./helpers/token-result";
 
 const ADMIN_KEY = "sk-admin-0123456789-SECRET-abcd";
 const USER_KEY = "sk-user-9876543210-PRIVATE-wxyz";
@@ -71,15 +73,14 @@ const server = createServer((req, res) => {
   });
 });
 await new Promise<void>((r) => server.listen(0, "127.0.0.1", () => r()));
-const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}/v1`;
+const base = `http://127.0.0.1:${tcpAddress(server.address()).port}/v1`;
 // Not closed in an after() hook: node:test may run a top-level hook while
 // the file still awaits between tests, and later tests would find the
 // server gone. unref() lets the process end without it.
 server.unref();
 
 const ask = { messages: [{ role: "user" as const, content: "Hallo?" }] };
-const setAi = async (settings: Record<string, unknown>, extra: Record<string, unknown> = {}) => await command(admin, { action: "admin.ai", settings, ...extra });
-const json = (value: unknown) => JSON.stringify(value);
+const setAi = async (settings: Partial<AiInstanceSettings>, extra: { apiKey?: string } = {}) => await command(admin, { action: "admin.ai", settings, ...extra });
 
 test("AI is off by default and nothing resolves", async () => {
   assert.equal((await instanceAiSettings()).enabled, false);
@@ -90,7 +91,7 @@ test("AI is off by default and nothing resolves", async () => {
 
 test("the admin sets up a provider; the key is sealed and never returned", async () => {
   const view = await setAi({ enabled: true, provider: { kind: "openai", baseUrl: base, model: "m1", embeddingModel: "" } }, { apiKey: ADMIN_KEY });
-  assert.ok(!json(view).includes(ADMIN_KEY));
+  assert.ok(!JSON.stringify(view).includes(ADMIN_KEY));
   assert.equal((await adminAiView()).key.stored, true);
   assert.equal((await adminAiView()).key.hint, "abcd");
   const row = (await one<{ key_cipher: string; config: string }>("SELECT key_cipher,config FROM ai_instance"))!;
@@ -102,8 +103,8 @@ test("the admin sets up a provider; the key is sealed and never returned", async
   assert.ok(resolved.ok && resolved.source === "instance" && resolved.config.apiKey === ADMIN_KEY && resolved.config.trusted);
   for (const user of [admin, ben]) {
     const boot = await bootstrap(user, wid);
-    assert.ok(!json(boot).includes(ADMIN_KEY), "bootstrap");
-    assert.ok(!json(boot).includes(base), "no full provider address in the bootstrap");
+    assert.ok(!JSON.stringify(boot).includes(ADMIN_KEY), "bootstrap");
+    assert.ok(!JSON.stringify(boot).includes(base), "no full provider address in the bootstrap");
     assert.equal(boot.ai?.provider?.local, true);
     assert.equal(boot.ai?.features.write.ok, true);
   }
@@ -138,14 +139,14 @@ test("own providers: only when allowed, only public https, key bound to the pers
     await assert.rejects(async () => await command(ben, { action: "ai.provider", provider: { ...provider, baseUrl: url }, apiKey: USER_KEY }), /https|Interne/, url);
   await command(ben, { action: "ai.provider", provider, apiKey: USER_KEY });
   assert.deepEqual(await userKeyInfo(ben.id), { stored: true, hint: "wxyz", unreadable: false });
-  assert.ok(!json(await userAiSettings(ben.id)).includes(USER_KEY));
+  assert.ok(!JSON.stringify(await userAiSettings(ben.id)).includes(USER_KEY));
   // The instance stays the default; the person can choose their own.
   let resolved = await resolveAi(ben, "write", { workspaceId: wid });
   assert.ok(resolved.ok && resolved.source === "instance");
   await command(ben, { action: "ai.settings", source: "user" });
   resolved = await resolveAi(ben, "write", { workspaceId: wid });
   assert.ok(resolved.ok && resolved.source === "user" && resolved.config.apiKey === USER_KEY && !resolved.config.trusted);
-  assert.ok(!json(await bootstrap(ben, wid)).includes(USER_KEY));
+  assert.ok(!JSON.stringify(await bootstrap(ben, wid)).includes(USER_KEY));
   // Copied into another person's row, the sealed key does not open.
   const cipher = (await one<{ key_cipher: string }>("SELECT key_cipher FROM ai_user_settings WHERE user_id=?", ben.id))!.key_cipher;
   await run("INSERT INTO ai_user_settings(user_id,config,key_cipher,key_hint) VALUES(?,?,?,?)", admin.id, JSON.stringify({ provider, source: "user" }), cipher, "wxyz");
@@ -172,7 +173,7 @@ test("own providers: only when allowed, only public https, key bound to the pers
 });
 
 test("API tokens and demo accounts neither change AI settings nor use AI", async () => {
-  const { token } = (await command(ben, { action: "token.create", name: "Skript", scope: "write" })) as { token: string };
+  const { token } = tokenResult(await command(ben, { action: "token.create", name: "Skript", scope: "write" }));
   const viaToken = (await identityFromApiToken(`Bearer ${token}`))!;
   for (const action of [
     { action: "ai.settings", enabled: false },
@@ -257,9 +258,7 @@ test("no plaintext key in the instance backup, workspace export or Markdown expo
   await command(ben, { action: "ai.provider", provider: null });
   await setAi({ userProviders: true });
   await command(ben, { action: "ai.provider", provider: { kind: "anthropic", baseUrl: "https://api.anthropic.com", model: "claude-sonnet-5-5", embeddingModel: "" }, apiKey: USER_KEY });
-  const chunks: Buffer[] = [];
-  for await (const chunk of (await instanceBackupStream()) as Readable) chunks.push(chunk as Buffer);
-  const backup = await readExportZip(Buffer.concat(chunks));
+  const backup = await readExportZip(await buffer(await instanceBackupStream()));
   assert.ok(backup.has("flowplan.sqlite"));
   assert.ok(![...backup.keys()].some((name) => name.includes("secrets")), "secrets.key is not in the backup");
   for (const [name, bytes] of backup) {
@@ -270,7 +269,8 @@ test("no plaintext key in the instance backup, workspace export or Markdown expo
   const archive = await readExportZip(await exportArchive(admin, wid));
   for (const [name, bytes] of archive) assert.ok(!bytes.includes(ADMIN_KEY) && !bytes.includes(USER_KEY) && !bytes.includes("fps1:"), name);
   const markdown = await exportMarkdown(admin, { pageId: page, format: "zip", includeSubpages: true, history: true });
-  const text = Buffer.from(markdown.bytes as Uint8Array).toString("latin1");
+  assert.ok(markdown.bytes instanceof Uint8Array);
+  const text = Buffer.from(markdown.bytes).toString("latin1");
   assert.ok(!text.includes(ADMIN_KEY) && !text.includes(USER_KEY));
 });
 

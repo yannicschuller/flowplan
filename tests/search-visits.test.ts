@@ -7,6 +7,7 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Identity, Page } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-search-visits-"));
 const { all, one, run, id } = await import("../modules/platform/db");
 const { createWorkspace } = await import("../modules/workspaces/seed");
@@ -17,19 +18,19 @@ const { visitPage } = await import("../modules/documents/page-activity");
 const { groupByDay, hitPath } = await import("../modules/search/search-palette");
 const { refreshSearchStats } = await import("../modules/platform/search-store");
 
-async function account(name: string) {
+async function account(name: string): Promise<Identity> {
   const uid = id();
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${name}@example.test`);
-  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" } as Identity;
+  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" };
 }
 const owner = await account("visits-owner"),
   member = await account("visits-member");
 const wid = await createWorkspace(owner.id, "Besuche");
 await run("INSERT INTO members VALUES(?,?,?)", wid, member.id, "editor");
 const team = (await bootstrap(owner, wid)).spaces[0];
-const act = async (input: Record<string, unknown>, as = owner) => (await command(as, input)) as { id: string };
+const act = async <Input extends { action: string }>(input: Input, as = owner) => createdResult(await command(as, input));
 const page = async (title: string, html = "", parentId?: string, spaceId = team.id) => {
-  const pid = (await act({ action: "page.create", workspaceId: wid, spaceId, title, kind: "document", ...(parentId ? { parentId } : {}) })).id;
+  const pid = (await act({ action: "page.create", workspaceId: wid, spaceId, title, kind: "document", ...(!!parentId && { parentId }) })).id;
   if (html) await run("INSERT INTO documents(page_id,html) VALUES(?,?) ON CONFLICT(page_id) DO UPDATE SET html=excluded.html", pid, html);
   return pid;
 };
@@ -138,7 +139,7 @@ test("recently visited: newest first, only readable pages, not through API token
   for (let i = 1; i < recent.length; i++) assert.ok(recent[i - 1].visitedAt >= recent[i].visitedAt);
   assert.ok((await recentlyVisited(member, wid, { kind: "row" })).every((r) => r.kind === "row"));
   // Integrations do not leave visits.
-  const token = { ...member, apiScope: "read" } as Identity;
+  const token: Identity = { ...member, apiScope: "read" };
   await recordSearchVisit(token, exact, "", now + 120_000);
   assert.notEqual((await recentlyVisited(member, wid))[0].id, exact);
 });

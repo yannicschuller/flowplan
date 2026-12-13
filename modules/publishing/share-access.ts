@@ -100,9 +100,10 @@ export function checkShareProtection(token: string, p: Protection, now = Date.no
     throw new HttpError(401, "Dieser Link ist mit einem Passwort geschützt.");
 }
 
+const unlockPassword = z.string();
 // The right password: the value of the unlock cookie and how long it lasts
 // (never beyond the link's end).
-export async function unlockShare(token: string, password: unknown, address: string, now = Date.now()) {
+export async function unlockShare(token: string, password: Parameters<typeof unlockPassword.safeParse>[0], address: string, now = Date.now()) {
   const key = `share:${token}:${address}`.slice(0, 300);
   await pruneLoginFailures(now - FAILURE_WINDOW, now);
   // Reserved before the password is checked, so that parallel guesses
@@ -111,7 +112,7 @@ export async function unlockShare(token: string, password: unknown, address: str
   if (!attempt) throw new HttpError(429, "Zu viele Versuche. Bitte in 15 Minuten erneut versuchen.");
   try {
     const p = await shareProtection(token);
-    const text = typeof password === "string" ? password.slice(0, 200) : "";
+    const text = unlockPassword.safeParse(password).data?.slice(0, 200) ?? "";
     // The same work whether the link exists and has a password or not.
     const ok = await verifyPassword(text, p?.password_hash || DUMMY_HASH);
     if (!p) throw new HttpError(404, "Link nicht gefunden.");
@@ -143,7 +144,7 @@ export const protectionInput = z.object({
   password: z.string().max(200).nullable().optional(),
   expiresAt: z.number().int().nullable().optional(),
 });
-export function protectionChanges(input: unknown, now = Date.now()) {
+export function protectionChanges(input: Parameters<typeof protectionInput.parse>[0], now = Date.now()) {
   const b = protectionInput.parse(input);
   const changes: Partial<Protection> = {};
   if (b.password !== undefined) {

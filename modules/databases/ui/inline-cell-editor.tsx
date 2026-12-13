@@ -6,7 +6,9 @@
 // search on a touch screen), Escape closes it, and leaving it closes it –
 // with a change the editor saved on its blur first, without one nothing is
 // saved and the cell shows its value again instead of an editor stuck open.
-import { createContext, useContext, useEffect, useRef, type MouseEvent, type ReactNode } from "react";
+import { useLiveRef } from "@/modules/ui/ui/use-live-ref";
+import { useSubscription } from "@/modules/ui/ui/effects";
+import { createContext, useContext, useRef, type MouseEvent, type ReactNode } from "react";
 import { escapeForLayer } from "@/modules/ui/ui/layer-host";
 
 // What takes the focus first: a field to type into, else any control.
@@ -32,9 +34,8 @@ export function InlineCellEditor({
 }) {
   const box = useRef<HTMLSpanElement>(null);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
-  const latestClose = useRef(onClose);
-  latestClose.current = onClose;
-  useEffect(() => {
+  const latestClose = useLiveRef(onClose);
+  useSubscription(() => {
     const el = box.current;
     // A field marked data-no-autofocus (an option search on a touch screen,
     // #625: the keyboard would cover its list) waits for a tap.
@@ -61,11 +62,11 @@ export function InlineCellEditor({
         e.preventDefault();
         e.stopPropagation();
         const cell = box.current?.closest<HTMLElement>("td[data-keyboard-cell]");
-        latestClose.current();
+        onClose();
         if (cell) requestAnimationFrame(() => cell.isConnected && cell.focus({ preventScroll: true }));
       }}
       onBlur={(e) => {
-        const to = e.relatedTarget as Node | null;
+        const to = e.relatedTarget;
         if (to && !outside(to)) return;
         clearTimeout(timer.current);
         // After a moment: the focus may come back (a tap on the editor's
@@ -74,7 +75,7 @@ export function InlineCellEditor({
           const active = document.activeElement;
           if (!box.current || box.current.contains(active)) return;
           if (active && active !== document.body && !outside(active)) return;
-          latestClose.current();
+          latestClose.current?.();
         }, 120);
       }}
     >

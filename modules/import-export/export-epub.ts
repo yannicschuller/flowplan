@@ -156,7 +156,9 @@ export function buildEpub(options: EpubOptions): Promise<Buffer> {
     zip.outputStream.on("data", (chunk: Buffer) => {
       total += chunk.length;
       if (total > EPUB_LIMIT) {
-        (zip.outputStream as Readable).destroy(new HttpError(413, "E-Book überschreitet 100 MB."));
+        const error = new HttpError(413, "E-Book überschreitet 100 MB.");
+        if (zip.outputStream instanceof Readable) zip.outputStream.destroy(error);
+        else reject(error);
         return;
       }
       chunks.push(chunk);
@@ -202,7 +204,7 @@ export function epubChapters(content: ExportContent) {
     } else
       body += documentXhtml(entry.html, {
         url,
-        image: (raw) => picture(raw) || (/^https:\/\//.test(raw) ? raw : null),
+        image: (raw) => picture(raw) || (raw.startsWith("https://") ? raw : null),
         // draw.io diagrams: their picture as a file of the book.
         svg: (svg) => {
           const path = `images/drawio-${createHash("sha256").update(svg).digest("hex").slice(0, 16)}.svg`;

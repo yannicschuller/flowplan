@@ -67,34 +67,39 @@ export async function rowDocumentData(user: Identity, pageId: string, rowId: str
     state: Buffer.from(d.state).toString("base64"),
     html: d.html,
     generation: d.generation,
-    snapshots: (await orm
+    snapshots: await orm
       .select({ id: rowSnapshotsTable.id, created_at: rowSnapshotsTable.created_at, kind: rowSnapshotsTable.kind })
       .from(rowSnapshotsTable)
       .where(eq(rowSnapshotsTable.row_id, rowId))
       .orderBy(desc(rowSnapshotsTable.created_at), desc(rowSnapshotsTable.seq))
-      .limit(50)) as { id: string; created_at: string; kind: string }[],
+      .limit(50),
   };
 }
+const versionString = z.string();
+const encodedUpdate = z.string().max(8_000_000);
+const snapshotUuid = z.string().uuid();
+
 export async function syncRowDocument(
   user: Identity,
   pageId: string,
   rowId: string,
-  generation: unknown,
-  update: unknown,
-  revision?: unknown,
+  generation: Parameters<typeof versionString.safeParse>[0],
+  update: Parameters<typeof encodedUpdate.parse>[0],
+  revision?: Parameters<typeof versionString.safeParse>[0],
 ) {
   const { row, page } = await requireRow(user, pageId, rowId, true);
   const previous = await ensureRowDocument(row, true);
-  if (previous.generation !== generation)
+  if (previous.generation !== versionString.safeParse(generation).data)
     throw new HttpError(
       409,
       "Eine neue Dokumentversion ist verfügbar. Die Seite wird neu geladen.",
     );
   // Writes without an editor (MCP update_record, #925): based on the
   // revision they read, checked under the lock.
-  if (typeof revision === "string" && revision !== documentRevision(previous))
+  const expected = versionString.safeParse(revision);
+  if (expected.success && expected.data !== documentRevision(previous))
     throw new HttpError(409, "Die Seite wurde inzwischen geändert. Bitte neu lesen und erneut versuchen.");
-  const encoded = z.string().max(8_000_000).parse(update);
+  const encoded = encodedUpdate.parse(update);
   const doc = new Y.Doc();
   try {
     Y.applyUpdate(doc, previous.state);
@@ -150,10 +155,10 @@ export async function restoreRow(
   user: Identity,
   pageId: string,
   rowId: string,
-  snapshotId: unknown,
+  snapshotId: Parameters<typeof snapshotUuid.parse>[0],
 ) {
   await requireRow(user, pageId, rowId, true);
-  const sid = z.string().uuid().parse(snapshotId);
+  const sid = snapshotUuid.parse(snapshotId);
   const [s] = await orm
     .select({ html: rowSnapshotsTable.html })
     .from(rowSnapshotsTable)
@@ -184,5 +189,5 @@ export async function replaceRowDocument(
     });
   await orm.update(rowsTable).set({ content: safe, updated_at: nowText(), updated_by: userId }).where(eq(rowsTable.id, rowId));
   const [owner] = await orm.select({ page_id: rowsTable.page_id }).from(rowsTable).where(eq(rowsTable.id, rowId)).limit(1);
-  if (owner) documentChanged(owner.page_id as string, rowId);
+  if (owner?.page_id != null) documentChanged(owner.page_id, rowId);
 }

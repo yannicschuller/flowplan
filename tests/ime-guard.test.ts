@@ -9,13 +9,12 @@ import { Window } from "happy-dom";
 
 const ANDROID = "Mozilla/5.0 (Linux; Android 15; 24072PX77G) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0.0.0 Mobile Safari/537.36";
 const win = new Window({ url: "https://flowplan.test/", settings: { navigator: { userAgent: ANDROID } } });
-const g = globalThis as Record<string, unknown>;
-for (const key of ["window", "document", "navigator", "Node", "HTMLElement", "Element", "getComputedStyle", "MutationObserver", "DOMParser"]) {
-  if (!(key in g) || key === "navigator") {
+for (const key of ["window", "document", "navigator", "Node", "HTMLElement", "Element", "getComputedStyle", "MutationObserver", "DOMParser"] as const) {
+  if (!(key in globalThis) || key === "navigator") {
     try {
-      g[key] = key === "window" ? win : (win as unknown as Record<string, unknown>)[key];
+      Object.assign(globalThis, { [key]: key === "window" ? win : win[key] });
     } catch {
-      Object.defineProperty(g, key, { value: (win as unknown as Record<string, unknown>)[key], configurable: true });
+      Object.defineProperty(globalThis, key, { value: win[key], configurable: true });
     }
   }
 }
@@ -33,14 +32,14 @@ test("Android is told apart by its user agent (browser and app web view)", async
 
 test("the guards go at both ends once, and come off the text again", async () => {
   const { addImeGuards, withoutImeGuards, IME_GUARD } = await import("../modules/document-model/ime-guard");
-  const a = win.document.createElement("a") as unknown as HTMLElement;
+  const a = document.createElement("a");
   a.append("Glossary");
   addImeGuards(a);
   addImeGuards(a);
   assert.equal(a.textContent, `${IME_GUARD}Glossary${IME_GUARD}`);
   assert.equal(a.childNodes.length, 3);
   assert.equal(withoutImeGuards(a.textContent!), "Glossary");
-  const empty = win.document.createElement("span") as unknown as HTMLElement;
+  const empty = document.createElement("span");
   addImeGuards(empty);
   assert.equal(empty.childNodes.length, 2);
 });
@@ -49,10 +48,10 @@ test("a guarded chip, mention and badge read back as the same nodes", async () =
   const { chipFromElement } = await import("../modules/document-model/page-chip");
   const page = "0b6c3f6e-3c1d-4d7e-9a43-6d2b8f1e2a10";
   const chip = (text: string) => {
-    const a = win.document.createElement("a");
+    const a = document.createElement("a");
     a.setAttribute("href", `/#page=${page}`);
     a.textContent = text;
-    return chipFromElement(a as unknown as Parameters<typeof chipFromElement>[0]);
+    return chipFromElement(a);
   };
   assert.deepEqual(chip("​Glossary​"), { href: `/#page=${page}`, title: "Glossary" });
   assert.deepEqual(chip("Glossary"), { href: `/#page=${page}`, title: "Glossary" });
@@ -63,10 +62,10 @@ test("a guarded chip, mention and badge read back as the same nodes", async () =
   const { DOMParser: PMDOMParser } = await import("@tiptap/pm/model");
   const { documentExtensions } = await import("../modules/document-model/document-schema");
   const schema = getSchema(documentExtensions);
-  const html = win.document.createElement("div");
+  const html = document.createElement("div");
   html.innerHTML = `<p><span data-mention="u1" class="mention">​@Ada​</span> <span data-status-badge="green">​Fertig​</span></p>`;
-  const doc = PMDOMParser.fromSchema(schema).parse(html as unknown as HTMLElement);
-  const nodes: Record<string, unknown>[] = [];
+  const doc = PMDOMParser.fromSchema(schema).parse(html);
+  const nodes: { type: string }[] = [];
   doc.descendants((node) => {
     if (node.type.name === "mention" || node.type.name === "statusBadge") nodes.push({ type: node.type.name, ...node.attrs });
   });
@@ -80,10 +79,10 @@ test("on Android the editor draws mentions and badges with the guards; their HTM
   const { Editor } = await import("@tiptap/core");
   const { documentExtensions } = await import("../modules/document-model/document-schema");
   const { ImeGuards, IME_GUARD } = await import("../modules/document-model/ime-guard");
-  const element = win.document.createElement("div");
-  win.document.body.appendChild(element);
+  const element = document.createElement("div");
+  document.body.appendChild(element);
   const content = `<p>Hallo <span data-mention="u1" class="mention">@Ada</span> <span data-status-badge="green">Fertig</span></p>`;
-  const editor = new Editor({ element: element as unknown as HTMLElement, extensions: [...documentExtensions, ImeGuards], content });
+  const editor = new Editor({ element, extensions: [...documentExtensions, ImeGuards], content });
   const mention = element.querySelector("span[data-mention]")!;
   const badge = element.querySelector("span[data-status-badge]")!;
   assert.equal(mention.textContent, `${IME_GUARD}@Ada${IME_GUARD}`);

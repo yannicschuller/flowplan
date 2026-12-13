@@ -5,7 +5,9 @@
 // buttons (limited to those pages) or as one element per page, side by
 // side. The PDF is read on this device; nothing is uploaded before "Add".
 // Thumbnails are drawn only when they scroll into view (large PDFs).
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
+import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
+import { useNearOnce } from "@/modules/ui/ui/observer-effects";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { Modal } from "@/modules/ui/ui/ui";
 import { loadPdfFile, renderPage, type PdfDocument } from "@/modules/ui/ui/pdf-loader";
@@ -18,21 +20,16 @@ export type PdfPagesChoice = { pages: number[]; separate: boolean; doc: PdfDocum
 function Thumbnail({ doc, number, checked, onToggle }: { doc: PdfDocument; number: number; checked: boolean; onToggle: () => void }) {
   const t = useT();
   const canvas = useRef<HTMLCanvasElement>(null);
-  const [near, setNear] = useState(number <= 12);
-  useEffect(() => {
-    const el = canvas.current;
-    if (!el || near || typeof IntersectionObserver === "undefined") return;
-    const io = new IntersectionObserver(([entry]) => entry.isIntersecting && setNear(true), { rootMargin: "300px 0px" });
-    io.observe(el);
-    return () => io.disconnect();
-  }, [near]);
-  useEffect(() => {
-    if (!near || !canvas.current) return;
-    void renderPage(doc, number, canvas.current, 110).catch(() => {});
+  const near = useNearOnce(canvas, {
+    rootMargin: "300px 0px", initiallyNear: number <= 12, fallback: "skip", entries: "first",
+  });
+  const draw = useCallback(async () => {
+    if (near && canvas.current) await renderPage(doc, number, canvas.current, 110);
   }, [doc, number, near]);
+  useAbortableTask(draw, { onError: () => console.warn("Whiteboard PDF thumbnail unavailable") });
   return (
     <label className={`wb-pdf-pick-page display-grid cursor-pointer justify-items-center gap-1 rounded-[0.5rem] border-2 border-solid p-1 ${checked ? "border-primary bg-hover" : "border-transparent"}`}>
-      <canvas className="w-[6.875rem] min-h-15 bg-white ring-1 ring-border" ref={canvas} aria-hidden="true" />
+      <canvas className="w-27.5 min-h-15 bg-white ring-1 ring-border" ref={canvas} aria-hidden="true" />
       <span className="flex items-center gap-1 text-sm tabular-nums">
         <input type="checkbox" checked={checked} onChange={onToggle} aria-label={t(`Seite ${number}`, `Page ${number}`)} />
         {number}
@@ -62,32 +59,26 @@ export function PdfPagesDialog({
   // Handed over with "Add" (the board keeps it for the uploaded file);
   // otherwise freed on closing.
   const handed = useRef(false);
-  useEffect(() => {
-    if (!doc) return;
-    return () => {
-      if (!handed.current) void doc.loadingTask.destroy();
+  const load = useCallback(async (signal: AbortSignal) => {
+    const loaded = await loadPdfFile(file);
+    const release = () => {
+      loaded.loadingTask.destroy().catch(() => console.warn("Whiteboard PDF cleanup failed"));
     };
-  }, [doc]);
-  useEffect(() => {
-    let alive = true;
-    loadPdfFile(file)
-      .then((loaded) => {
-        if (!alive) return;
-        setDoc(loaded);
-        const all = Array.from({ length: loaded.numPages }, (_, i) => i + 1);
-        setPicked(new Set(all));
-        setRanges(formatPageRanges(all));
-      })
-      .catch(() => {
-        if (!alive) return;
-        onError(t("Die PDF-Datei lässt sich nicht lesen.", "The PDF file cannot be read."));
-        onClose();
-      });
-    return () => {
-      alive = false;
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    if (signal.aborted) return release();
+    signal.addEventListener("abort", () => {
+      if (!handed.current) release();
+    }, { once: true });
+    setDoc(loaded);
+    const all = Array.from({ length: loaded.numPages }, (_, i) => i + 1);
+    setPicked(new Set(all));
+    setRanges(formatPageRanges(all));
   }, [file]);
+  useAbortableTask(load, {
+    onError: () => {
+      onError(t("Die PDF-Datei lässt sich nicht lesen.", "The PDF file cannot be read."));
+      onClose();
+    },
+  });
   const count = doc?.numPages || 0;
   const numbers = useMemo(() => Array.from({ length: count }, (_, i) => i + 1), [count]);
   const choose = (pages: Iterable<number>) => {

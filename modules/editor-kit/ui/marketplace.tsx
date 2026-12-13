@@ -20,7 +20,8 @@ import { useLocale, useT } from "@/modules/i18n/ui/i18n";
 import { Modal } from "@/modules/ui/ui/ui";
 import { Select } from "@/modules/ui/ui/select";
 import { showToast } from "@/modules/ui/ui/toast";
-import { serverMessage } from "@/modules/i18n/server-message";
+import { checkEditorResponse, editorFailure } from "./editor-refusal";
+import { useLayoutSync } from "@/modules/ui/ui/effects";
 import { templateCategoryLabels, templateCategoryIds } from "@/modules/platform/template-categories";
 import {
   MAX_PACKAGE_BYTES,
@@ -128,20 +129,20 @@ const languages = (t: T) => [
   ["multi", t("Mehrsprachig", "Multilingual")],
 ];
 
-async function readError(response: Response, t: T) {
-  const body = (await response.json().catch(() => null)) as { error?: string } | null;
-  return serverMessage(body?.error) || t("Das hat nicht geklappt.", "That didn't work.");
-}
-function saveFile(name: string, bytes: ArrayBuffer) {
-  // The mobile apps' web view cannot download: the app's share sheet.
-  void nativeSaveFile(name, new Blob([bytes], { type: "application/zip" })).then((done) => done || downloadFile(name, bytes));
+async function saveFile(name: string, bytes: ArrayBuffer, signal: AbortSignal) {
+  if (signal.aborted) return;
+  const saved = await nativeSaveFile(name, new Blob([bytes], { type: "application/zip" }));
+  if (!saved && !signal.aborted) downloadFile(name, bytes);
 }
 function downloadFile(name: string, bytes: ArrayBuffer) {
   const a = document.createElement("a");
   a.href = URL.createObjectURL(new Blob([bytes], { type: "application/zip" }));
   a.download = name;
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  try {
+    a.click();
+  } finally {
+    setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  }
 }
 
 /* ---------- Publishing ---------- */
@@ -190,6 +191,10 @@ const defaultSummary = (kind: string, title: string) => {
 };
 
 export function PublishDialog({ config, source, onClose }: { config: MarketplaceClientConfig; source: PublishSource; onClose: () => void }) {
+  return <PublishForm key={JSON.stringify([source.kind, source.workspaceId, source.id, config.origin])} config={config} source={source} onClose={onClose} />;
+}
+
+function PublishForm({ config, source, onClose }: { config: MarketplaceClientConfig; source: PublishSource; onClose: () => void }) {
   const t = useT();
   const locale = useLocale();
   const [draft, setDraft] = useState<Draft | null>(null),
@@ -205,7 +210,13 @@ export function PublishDialog({ config, source, onClose }: { config: Marketplace
     [pictureError, setPictureError] = useState(""),
     [sending, setSending] = useState<Sending>({ step: "idle" });
   const stop = useRef<() => void>(() => {});
-  useEffect(() => () => stop.current(), []);
+  const downloadController = useRef<AbortController | null>(null);
+  const [downloading, setDownloading] = useState(false);
+  const [downloadError, setDownloadError] = useState("");
+  useLayoutSync(() => () => {
+    stop.current();
+    downloadController.current?.abort();
+  }, []);
   // Blob URLs of the pictures: a removed one is revoked in removePicture, the
   // rest only on unmount – never those still shown (#760).
   const shownPictures = useRef<Picture[]>([]);
@@ -219,9 +230,12 @@ export function PublishDialog({ config, source, onClose }: { config: Marketplace
   }
   useEffect(() => {
     let live = true;
-    const query = new URLSearchParams({ kind: source.kind, workspace: source.workspaceId, ...(source.id ? { id: source.id } : {}) });
+    const query = new URLSearchParams({ kind: source.kind, workspace: source.workspaceId, ...(!!source.id && { id: source.id }) });
     fetch(`/api/marketplace/draft?${query}`)
-      .then(async (r) => (r.ok ? ((await r.json()) as Draft) : Promise.reject(new Error(await readError(r, t)))))
+      .then(async (r): Promise<Draft> => {
+        await checkEditorResponse(r);
+        return await r.json();
+      })
       .then((d) => {
         if (!live) return;
         setDraft(d);
@@ -236,7 +250,7 @@ export function PublishDialog({ config, source, onClose }: { config: Marketplace
         setSummaryEn(s.en.slice(0, PACKAGE_LIMITS.summary));
         setCategory(templateCategoryIds.includes(d.category as never) ? d.category : "other");
       })
-      .catch((e: Error) => live && setLoadError(e.message));
+      .catch((e) => live && setLoadError(editorFailure(e, t("Das hat nicht geklappt.", "That didn't work."))));
     return () => {
       live = false;
     };
@@ -274,88 +288,106 @@ export function PublishDialog({ config, source, onClose }: { config: Marketplace
     body.set("meta", JSON.stringify(meta()));
     for (const p of pictures) body.append("preview", p.file);
     const response = await fetch("/api/marketplace/package", { method: "POST", body, headers: { "Idempotency-Key": crypto.randomUUID() } });
-    if (!response.ok) throw new Error(await readError(response, t));
+    await checkEditorResponse(response);
     return { name: packageFileName(title.trim()), bytes: await response.arrayBuffer() };
   }
   const valid = !!titleEn.trim() && !!(summaryDe.trim() || summaryEn.trim()) && !!draft;
 
-  async function download() {
+  function beginPublish() {
+    setDownloadError("");
+    stop.current();
+    const controller = new AbortController();
+    stop.current = () => controller.abort();
     setSending({ step: "building" });
-    try {
-      const pkg = await build();
-      saveFile(pkg.name, pkg.bytes);
-      setSending({ step: "idle" });
-    } catch (e) {
-      setSending({ step: "error", message: (e as Error).message });
-    }
+    return controller.signal;
   }
-  // The package as a file and the submit page to upload it: older desktop
-  // apps and the mobile apps open other sites in the system browser, where
-  // the page has no opener; also when the browser blocked the window or the
-  // marketplace did not say "ready" in time.
-  async function handToFile(reason: FileReason, pkg: Promise<{ name: string; bytes: ArrayBuffer }>, openPage: boolean) {
-    try {
-      const { name, bytes } = await pkg;
-      saveFile(name, bytes);
-      setSending((s) => (s.step === "sent" ? s : { step: "file", reason }));
-      if (openPage) window.open(uploadAddress(config.origin, location.origin), "_blank", "noopener");
-    } catch (e) {
-      setSending({ step: "error", message: (e as Error).message });
-    }
+  function download() {
+    downloadController.current?.abort();
+    const controller = new AbortController();
+    downloadController.current = controller;
+    const { signal } = controller;
+    setDownloading(true);
+    setDownloadError("");
+    if (sending.step === "error") setSending({ step: "idle" });
+    build()
+      .then(({ name, bytes }) => saveFile(name, bytes, signal))
+      .catch((error) => {
+        if (!signal.aborted) setDownloadError(editorFailure(error));
+      })
+      .finally(() => {
+        if (!signal.aborted) setDownloading(false);
+      });
   }
   // Opened in the click (popup blockers), with its opener: the submit page
   // says "ready" to us and gets the package – only from and to the
   // configured origin and only that window. The desktop app opens it in a
   // window of its own when armed right before (modules/ui/native-app.ts).
   function openMarketplace() {
-    stop.current();
+    const signal = beginPublish();
     const way = marketplacePublishWay();
-    if (way !== "handover") {
-      setSending({ step: "building" });
-      void handToFile(way === "app-file" ? "app" : "desktop", build(), way === "desktop-file");
-      return;
+    let win: Window | null = null;
+    if (way === "handover") {
+      armDesktopMarketplace(config.origin);
+      try {
+        win = window.open(submitAddress(config.origin, location.origin), "_blank");
+      } catch {
+        win = null;
+      }
     }
-    armDesktopMarketplace(config.origin);
-    const win = window.open(submitAddress(config.origin, location.origin), "_blank");
-    setSending({ step: "building" });
     const pkg = build();
-    if (!win) {
-      void handToFile("blocked", pkg, false);
+    const failed = (cause: unknown) => {
+      if (!signal.aborted) setSending({ step: "error", message: editorFailure(cause) });
+    };
+    let ready = false;
+    function handToFile(reason: FileReason) {
+      pkg.then(async ({ name, bytes }) => {
+        if (signal.aborted || ready) return;
+        await saveFile(name, bytes, signal);
+        if (signal.aborted || ready) return;
+        if (reason === "desktop") window.open(uploadAddress(config.origin, location.origin), "_blank", "noopener");
+        setSending({ step: "file", reason });
+      }).catch((error) => {
+        if (!ready) failed(error);
+      });
+    }
+    if (way !== "handover") {
+      handToFile(way === "app-file" ? "app" : "desktop");
       return;
     }
-    pkg.then(() => setSending((s) => (s.step === "building" ? { step: "waiting" } : s))).catch((e: Error) => {
-      setSending({ step: "error", message: e.message });
-      cleanup();
-    });
-    let ready = false;
-    // A copy each time: the submit page may load again (signing in there).
-    const onMessage = async (event: MessageEvent) => {
-      if (!trustedSource(event, config.origin, win) || !isSubmitReady(event.data)) return;
+    if (!win) {
+      handToFile("blocked");
+      return;
+    }
+    const target = win;
+    const onMessage = (event: MessageEvent) => {
+      if (!trustedSource(event, config.origin, target) || !isSubmitReady(event.data)) return;
       ready = true;
       window.clearTimeout(timer);
-      try {
-        const { name, bytes } = await pkg;
+      pkg.then(({ name, bytes }) => {
+        if (signal.aborted) return;
         const copy = bytes.slice(0);
-        win.postMessage(packageMessage(name, copy), config.origin, [copy]);
+        target.postMessage(packageMessage(name, copy), config.origin, [copy]);
         setSending({ step: "sent" });
-      } catch {}
+      }).catch(failed);
     };
-    // The submit page says "ready" as soon as it has loaded; without it
-    // (no opener there after all) the file – still listening, in case it
-    // comes late.
     const timer = window.setTimeout(() => {
-      if (!ready) void handToFile("silent", pkg, false);
+      if (!ready) handToFile("silent");
     }, READY_MS);
     const cleanup = () => {
       window.removeEventListener("message", onMessage);
       window.clearTimeout(timer);
     };
     window.addEventListener("message", onMessage);
-    // Kept listening while the dialog is open (signing in on the marketplace reloads it).
-    stop.current = cleanup;
+    signal.addEventListener("abort", cleanup, { once: true });
+    pkg.then(() => {
+      if (!signal.aborted && !ready) setSending({ step: "waiting" });
+    }).catch((error) => {
+      cleanup();
+      failed(error);
+    });
   }
 
-  const busy = sending.step === "building";
+  const busy = downloading || sending.step === "building";
   const host = new URL(config.origin).host;
   const note = (n: { code: string; count?: number }) =>
     n.code === "images-dropped"
@@ -446,7 +478,7 @@ export function PublishDialog({ config, source, onClose }: { config: Marketplace
               {pictures.map((p, i) => (
                 <figure key={p.url} className="relative m-0 w-24 h-16 border border-border rounded-[0.5rem] overflow-hidden bg-surface">
                   <img className="w-full h-full object-cover block" src={p.url} alt={t(`Vorschaubild ${i + 1}`, `Preview picture ${i + 1}`)} />
-                  <button type="button" className="icon-button absolute top-0.5 right-0.5 w-6 h-6 [background:var(--bg)] rounded-control" aria-label={t(`Vorschaubild ${i + 1} entfernen`, `Remove preview picture ${i + 1}`)} onClick={() => removePicture(p)}>
+                  <button type="button" className="icon-button absolute top-0.5 right-0.5 size-6 [background:var(--bg)] rounded-control" aria-label={t(`Vorschaubild ${i + 1} entfernen`, `Remove preview picture ${i + 1}`)} onClick={() => removePicture(p)}>
                     <X aria-hidden />
                   </button>
                 </figure>
@@ -503,13 +535,14 @@ export function PublishDialog({ config, source, onClose }: { config: Marketplace
               </a>
             </p>
           )}
+          {downloadError && <p className={ERROR} role="alert">{downloadError}</p>}
           {sending.step === "error" && (
             <p className={ERROR} role="alert">
               {sending.message}
             </p>
           )}
           <div className="modal-actions flex-wrap max-sm:[&>.button]:flex-[1_1_100%] max-sm:[&>.button]:justify-center">
-            <button type="button" className="button" disabled={!valid || busy} onClick={() => void download()}>
+            <button type="button" className="button" disabled={!valid || busy} onClick={download}>
               <DownloadSimple aria-hidden /> {t("Als Datei herunterladen", "Download as a file")}
             </button>
             <button type="submit" className="button primary" disabled={!valid || busy}>
@@ -544,11 +577,12 @@ function idb<T>(mode: IDBTransactionMode, run: (store: IDBObjectStore) => IDBReq
             open.result.close();
             resolve(request ? request.result : undefined);
           };
-          tx.onerror = () => {
+          tx.onabort = tx.onerror = () => {
             open.result.close();
             resolve(undefined);
           };
         } catch {
+          open.result.close();
           resolve(undefined);
         }
       };
@@ -560,7 +594,7 @@ function idb<T>(mode: IDBTransactionMode, run: (store: IDBObjectStore) => IDBReq
 const savePending = (p: Pending) => idb("readwrite", (s) => s.put(p, PENDING_KEY));
 const clearPending = () => idb("readwrite", (s) => s.delete(PENDING_KEY));
 async function loadPending() {
-  const p = (await idb<Pending>("readonly", (s) => s.get(PENDING_KEY))) as Pending | undefined;
+  const p = await idb<Pending>("readonly", (s) => s.get(PENDING_KEY));
   if (!p || !(p.bytes instanceof ArrayBuffer) || Date.now() - p.at > PENDING_MS) return null;
   return p;
 }
@@ -632,9 +666,11 @@ type ReceiverProps = {
 
 export function MarketplaceReceiver({ config, boot, onSwitchWorkspace, onImported }: ReceiverProps) {
   const t = useT();
-  const [pending, setPending] = useState<Pending | null>(null),
+  const [selected, setSelected] = useState<{ item: Pending; id: number } | null>(null),
     [received, setReceived] = useState<string | null>(null),
     [rejected, setRejected] = useState("");
+  const pending = selected?.item;
+  const selection = useRef(0);
   const signedIn = !!boot;
   const origin = config?.origin ?? null;
   const guest = !!boot?.workspace.guest;
@@ -646,23 +682,35 @@ export function MarketplaceReceiver({ config, boot, onSwitchWorkspace, onImporte
   // #marketplace-import: ready to the opener, the template from it.
   useEffect(() => {
     if (!config || !isImportHash(location.hash)) return;
-    const opener = window.opener as Window | null;
+    const opener: Window | null = window.opener;
     if (!opener) return;
     let done = false;
-    const onMessage = async (event: MessageEvent) => {
-      if (done || !trustedSource(event, config.origin, window.opener)) return;
+    let active = true;
+    const onMessage = (event: MessageEvent) => {
+      if (done || !trustedSource(event, config.origin, opener)) return;
       const message = parseTemplateMessage(event.data);
       if (!message) return;
       done = true;
-      if (!(await checksumMatches(message))) {
-        setRejected(t("Die empfangene Vorlage stimmt nicht mit ihrer Prüfsumme überein – nicht übernommen.", "The template received does not match its checksum – not taken over."));
-        return;
-      }
-      const entry: Pending = { bytes: message.bytes, name: `${message.slug || "vorlage"}.flowplan-template`, at: Date.now(), title: message.title, kind: message.kind, author: message.author };
-      await savePending(entry);
-      window.history.replaceState(null, "", `${location.pathname}${location.search}${signedIn ? "#home" : ""}`);
-      setReceived(message.title || "");
-      setPending(entry);
+      const current = ++selection.current;
+      checksumMatches(message).then(async (matches) => {
+        if (!active || current !== selection.current) return;
+        if (!matches) {
+          setRejected(t("Die empfangene Vorlage stimmt nicht mit ihrer Prüfsumme überein – nicht übernommen.", "The template received does not match its checksum – not taken over."));
+          return;
+        }
+        const entry: Pending = { bytes: message.bytes, name: `${message.slug || "vorlage"}.flowplan-template`, at: Date.now(), title: message.title, kind: message.kind, author: message.author };
+        const saved = await savePending(entry);
+        if (!active || current !== selection.current) return;
+        if (!signedIn && !saved) {
+          setRejected(t("Das hat nicht geklappt.", "That didn't work."));
+          return;
+        }
+        window.history.replaceState(null, "", `${location.pathname}${location.search}${signedIn ? "#home" : ""}`);
+        setReceived(message.title || "");
+        setSelected({ item: entry, id: current });
+      }).catch((error) => {
+        if (active && current === selection.current) setRejected(editorFailure(error));
+      });
     };
     window.addEventListener("message", onMessage);
     // Said a few times: the marketplace may still be getting ready.
@@ -671,11 +719,14 @@ export function MarketplaceReceiver({ config, boot, onSwitchWorkspace, onImporte
       if (done || tries++ > 5) return;
       try {
         opener.postMessage(instanceReady(config.version), config.origin);
-      } catch {}
+      } catch (error) {
+        if (tries > 5) setRejected(editorFailure(error));
+      }
     };
     say();
     const timer = window.setInterval(say, 1500);
     return () => {
+      active = false;
       window.removeEventListener("message", onMessage);
       window.clearInterval(timer);
     };
@@ -685,23 +736,39 @@ export function MarketplaceReceiver({ config, boot, onSwitchWorkspace, onImporte
   // Signed in: a template that waited for it.
   useEffect(() => {
     if (!config || !signedIn) return;
-    void loadPending().then((p) => p && setPending((now) => now ?? p));
+    let active = true;
+    const current = selection.current;
+    loadPending().then((p) => {
+      if (active && current === selection.current && p) setSelected((now) => now ?? { item: p, id: current });
+    }).catch((error) => {
+      if (active && current === selection.current) setRejected(editorFailure(error));
+    });
+    return () => { active = false; };
   }, [config, signedIn]);
 
   // A file from "Vorlage aus Datei importieren".
   useEffect(() => {
     if (!config) return;
-    const onFile = async (event: Event) => {
+    let active = true;
+    const onFile = (event: Event) => {
       const file = (event as CustomEvent<File>).detail;
       if (!(file instanceof File)) return;
       if (file.size > MAX_PACKAGE_BYTES) {
         showToast({ text: t("Die Vorlage darf höchstens 25 MB groß sein.", "The template may be 25 MB at most."), tone: "error" });
         return;
       }
-      setPending({ bytes: await file.arrayBuffer(), name: file.name, at: Date.now() });
+      const current = ++selection.current;
+      file.arrayBuffer().then((bytes) => {
+        if (active && current === selection.current) setSelected({ item: { bytes, name: file.name, at: Date.now() }, id: current });
+      }).catch((error) => {
+        if (active && current === selection.current) setRejected(editorFailure(error));
+      });
     };
     window.addEventListener(FILE_EVENT, onFile);
-    return () => window.removeEventListener(FILE_EVENT, onFile);
+    return () => {
+      active = false;
+      window.removeEventListener(FILE_EVENT, onFile);
+    };
   }, [config, t]);
 
   if (!config) return null;
@@ -726,13 +793,20 @@ export function MarketplaceReceiver({ config, boot, onSwitchWorkspace, onImporte
       )}
       {pending && boot && (
         <ImportDialog
+          key={selected.id}
           pending={pending}
           boot={boot}
           onSwitchWorkspace={onSwitchWorkspace}
           onClose={async (imported) => {
             await clearPending();
-            setPending(null);
-            if (imported) await onImported?.(imported);
+            setSelected((current) => current === selected ? null : current);
+            if (imported) {
+              try {
+                await onImported?.(imported);
+              } catch (error) {
+                showToast({ text: editorFailure(error), tone: "error" });
+              }
+            }
           }}
         />
       )}
@@ -770,9 +844,12 @@ function ImportDialog({
     body.set("file", file());
     body.set("preview", "1");
     fetch("/api/marketplace/import", { method: "POST", body, headers: { "Idempotency-Key": crypto.randomUUID() } })
-      .then(async (r) => (r.ok ? ((await r.json()) as Preview) : Promise.reject(new Error(await readError(r, t)))))
-      .then((p) => live && setPreview(p))
-      .catch((e: Error) => live && setError(e.message));
+      .then(async (r): Promise<Preview> => {
+        await checkEditorResponse(r);
+        return await r.json();
+      })
+      .then((result) => live && setPreview(result))
+      .catch((e) => live && setError(editorFailure(e)));
     return () => {
       live = false;
     };
@@ -795,11 +872,21 @@ function ImportDialog({
   }, [ws.id, needsSpace]);
   const parents = boot.pages.filter((p) => p.space_id === spaceId && !p.deleted_at && MARKETPLACE_TARGET_PAGE_KINDS.has(p.kind));
 
-  async function importNow() {
-    if (!preview) return;
+  function run(action: () => Promise<void> | void) {
+    if (busy) return;
     setBusy(true);
     setError("");
-    try {
+    async function complete() {
+      await action();
+    }
+    complete().catch((error) => setError(editorFailure(error))).finally(() => setBusy(false));
+  }
+  function discard() {
+    run(() => onClose());
+  }
+  function importNow() {
+    if (!preview) return;
+    run(async () => {
       const body = new FormData();
       body.set("file", file());
       body.set("workspaceId", ws.id);
@@ -807,8 +894,8 @@ function ImportDialog({
       if (kind === "workflow" && parentId) body.set("parentId", parentId);
       if (mine) body.set("private", "true");
       const response = await fetch("/api/marketplace/import", { method: "POST", body, headers: { "Idempotency-Key": crypto.randomUUID() } });
-      if (!response.ok) throw new Error(await readError(response, t));
-      const result = (await response.json()) as { kind: string; pageId?: string; unresolved?: number; added?: number; dropped?: number };
+      await checkEditorResponse(response);
+      const result: { kind: string; pageId?: string; unresolved?: number; added?: number; dropped?: number } = await response.json();
       showToast({
         text:
           result.kind === "workflow"
@@ -821,11 +908,7 @@ function ImportDialog({
         tone: "info",
       });
       await onClose({ kind: result.kind, pageId: result.pageId });
-    } catch (e) {
-      setError((e as Error).message);
-    } finally {
-      setBusy(false);
-    }
+    });
   }
 
   const summary = preview ? (locale === "de" ? preview.summary.de || preview.summary.en : preview.summary.en || preview.summary.de) : "";
@@ -851,14 +934,14 @@ function ImportDialog({
   // The node's kind in the reader's language (the server sends both).
   const nodeName = (n: { type: string; name: [string, string] | null }) => (n.name ? (locale === "de" ? n.name[0] : n.name[1]) : n.type);
   return (
-    <Modal open onClose={() => !busy && void onClose()} title={t("Vorlage übernehmen", "Take over template")} subtitle={preview ? kindLabel(preview.kind, t) : undefined} sheet wide>
+    <Modal open onClose={discard} title={t("Vorlage übernehmen", "Take over template")} subtitle={preview ? kindLabel(preview.kind, t) : undefined} sheet wide>
       {error && !preview ? (
         <>
           <p className={ERROR} role="alert">
             {error}
           </p>
           <div className="modal-actions">
-            <button type="button" className="button" onClick={() => void onClose()}>
+            <button type="button" className="button" onClick={discard}>
               {t("Verwerfen", "Discard")}
             </button>
           </div>
@@ -894,7 +977,7 @@ function ImportDialog({
             {preview.kind === "whiteboard" && !!c?.dropped && <p className={`muted ${CREATES_TEXT}`}>{t(`${c.dropped} Elemente werden nicht übernommen (Bilder ohne https-Adresse, Datensatzkarten).`, `${c.dropped} elements are left out (pictures without an https address, record cards).`)}</p>}
             {preview.kind === "appearance" && (
               <p className={`${CREATES_TEXT} flex items-center gap-2 flex-wrap`}>
-                {c?.accent && <span className="w-4.5 h-4.5 rounded-[50%] border border-border" style={{ background: c.accent }} aria-hidden />}
+                {c?.accent && <span className="size-4.5 rounded-[50%] border border-border" style={{ background: c.accent }} aria-hidden />}
                 {c?.accent ? t(`Akzentfarbe ${c.accent}`, `Accent colour ${c.accent}`) : t("K-Notes Akzentfarbe", "K-Note's accent colour")}
                 {c?.fonts?.length ? ` · ${t(`Schriften: ${c.fonts.join(", ")}`, `Typefaces: ${c.fonts.join(", ")}`)}` : ""}
               </p>
@@ -935,7 +1018,7 @@ function ImportDialog({
             <h4 className={HEADING}>{t("Wohin", "Where to")}</h4>
             <label className={FIELD}>
               {t("Arbeitsbereich", "Workspace")}
-              <Select value={ws.id} disabled={busy || !onSwitchWorkspace} onChange={(e) => void onSwitchWorkspace?.(e.target.value)}>
+              <Select value={ws.id} disabled={busy || !onSwitchWorkspace} onChange={(e) => run(async () => { await onSwitchWorkspace?.(e.target.value); })}>
                 {/* Only where the import may go (as MovePageDialog, #767); the
                     open workspace stays listed so the select shows it, with
                     the note below. */}
@@ -992,10 +1075,10 @@ function ImportDialog({
             </p>
           )}
           <div className="modal-actions">
-            <button type="button" className="button" disabled={busy} onClick={() => void onClose()}>
+            <button type="button" className="button" disabled={busy} onClick={discard}>
               {t("Verwerfen", "Discard")}
             </button>
-            <button type="button" className="button primary" disabled={busy || !allowedHere || (needsSpace && !spaceId)} onClick={() => void importNow()}>
+            <button type="button" className="button primary" disabled={busy || !allowedHere || (needsSpace && !spaceId)} onClick={importNow}>
               {busy ? t("Wird übernommen …", "Taking over …") : t("Übernehmen", "Take over")}
             </button>
           </div>

@@ -62,7 +62,7 @@ test("each tab gets only its parts, with the field names of the whole answer", a
 
   const operations = (await monitoringViewFor(admin, "operations", Date.now(), "7d"))!;
   assert.ok("server" in operations && operations.server.series.range === "7d");
-  assert.deepEqual(Object.keys((operations as { queues: object }).queues).sort(), ["aiFields", "aiIndex", "mail", "push", "s3", "search", "webhooksGivenUp", "webhooksRetrying"]);
+  assert.deepEqual(Object.keys(operations.queues).sort(), ["aiFields", "aiIndex", "mail", "push", "s3", "search", "webhooksGivenUp", "webhooksRetrying"]);
 });
 
 test("the tab views carry numbers and states – no e-mail addresses, sessions or addresses", async () => {

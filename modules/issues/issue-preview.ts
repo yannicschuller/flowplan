@@ -22,8 +22,10 @@
 // per address and per set of credentials the person may use, so nobody sees
 // what another's token read. Each person may cause at most 60 lookups a
 // minute; the rest answer "rate_limited" until then.
+import { z } from "zod";
+import { errorMessage } from "@/modules/platform/error-message";
 import { allow } from "@/modules/platform/action-limits";
-import { baseHeaders, issueEndpoint, issueRateLimited, issueSyncHosts, issueTransport, type Endpoint } from "./provider-api";
+import { baseHeaders, str as providerString, issueEndpoint, issueRateLimited, issueSyncHosts, issueTransport, type Endpoint } from "./provider-api";
 import { issueReadCredentials, issueServersOf, type IssueReadCredential } from "./issue-connections";
 import { MAX_PREVIEW_URLS, type IssuePreview, type IssuePreviewResult, type IssueLabel, type IssueProvider } from "@/modules/shared/issue-types";
 import { parseIssueUrl, type IssueLinkKind, type IssueLinkRef } from "@/modules/shared/issue-link-url";
@@ -80,17 +82,18 @@ export function plainExcerpt(markdown: string, max = EXCERPT) {
 /* ---------- The providers' answers ---------- */
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
-const str = (v: unknown, max = 300) => (typeof v === "string" ? v.slice(0, max) : "");
-const color = (v: unknown) => {
-  const m = /^#?([0-9a-f]{6})$/i.exec(typeof v === "string" ? v.trim() : "");
+type PreviewField = z.util.JSONType | undefined;
+const str = (v: PreviewField, max = 300) => providerString(v).slice(0, max);
+const color = (v: PreviewField) => {
+  const m = /^#?([0-9a-f]{6})$/i.exec(providerString(v).trim());
   return m ? `#${m[1].toLowerCase()}` : "";
 };
-const labelsOf = (raw: unknown): IssueLabel[] =>
+const labelsOf = (raw: PreviewField): IssueLabel[] =>
   (Array.isArray(raw) ? raw : [])
-    .map((l: any) => (typeof l === "string" ? { name: str(l, 60), color: "" } : { name: str(l?.name, 60), color: color(l?.color) }))
+    .map((label) => z.util.isObject(label) ? { name: str(label.name, 60), color: color(label.color) } : { name: str(label, 60), color: "" })
     .filter((l) => l.name)
     .slice(0, 12);
-const date = (v: unknown) => {
+const date = (v: PreviewField) => {
   const ms = Date.parse(str(v, 40));
   return Number.isFinite(ms) ? new Date(ms).toISOString() : "";
 };
@@ -167,9 +170,9 @@ async function attempt(endpoint: Endpoint, path: string, headers: Record<string,
     if (response.status === 401 || response.status === 403 || response.status === 404 || response.status === 410) return { kind: "refused" };
     if (response.status < 200 || response.status >= 300) return { kind: "failed" };
     const data = JSON.parse(response.body || "null");
-    return data && typeof data === "object" && !Array.isArray(data) ? { kind: "ok", data } : { kind: "failed" };
+    return z.util.isObject(data) ? { kind: "ok", data } : { kind: "failed" };
   } catch (error) {
-    console.warn(`Issue preview: ${new URL(endpoint.api).host} did not answer: ${(error as Error).message}`);
+    console.warn(`Issue preview: ${new URL(endpoint.api).host} did not answer: ${errorMessage(error) || "Unknown error"}`);
     return { kind: "failed" };
   }
 }
@@ -225,7 +228,7 @@ async function lookup(plan: Plan, ref: IssueLinkRef): Promise<IssuePreviewResult
 /* ---------- Cache ---------- */
 
 type Kept = { at: number; ttl: number; result: IssuePreviewResult };
-const runtime = globalThis as typeof globalThis & { flowplanIssuePreviews?: Map<string, Kept>; flowplanIssuePreviewsRunning?: Map<string, Promise<IssuePreviewResult>> };
+const runtime: typeof globalThis & { flowplanIssuePreviews?: Map<string, Kept>; flowplanIssuePreviewsRunning?: Map<string, Promise<IssuePreviewResult>> } = globalThis;
 const cache = () => (runtime.flowplanIssuePreviews ??= new Map());
 const running = () => (runtime.flowplanIssuePreviewsRunning ??= new Map());
 // Tests start over.
@@ -278,7 +281,8 @@ export async function issuePreviews(user: Identity, urls: readonly string[]): Pr
           return result;
         });
         running().set(key, job);
-        job.finally(() => running().delete(key)).catch(() => {});
+        const release = () => running().delete(key);
+        job.then(release, release);
       }
       out[raw] = { ...(await job), url: raw };
     }),

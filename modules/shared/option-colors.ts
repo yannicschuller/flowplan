@@ -19,7 +19,7 @@ export type OptionColor = PageTagColor;
 export const AUTO_COLORS: readonly OptionColor[] = PAGE_TAG_COLORS.filter((c) => c !== "gray");
 
 export const isOptionColor = (value: unknown): value is OptionColor =>
-  typeof value === "string" && (OPTION_COLORS as readonly string[]).includes(value);
+  OPTION_COLORS.some((entry) => entry === value);
 // A select or multi-select with options of its own (tag-backed ones show
 // the tags' colours, modules/databases/tag-fields.ts).
 export const hasOwnOptions = (f: Pick<Field, "type" | "tagOptions"> | undefined) =>

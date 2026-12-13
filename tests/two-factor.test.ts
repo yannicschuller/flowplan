@@ -116,7 +116,7 @@ test("signing in needs the second step; codes and recovery codes count once", as
   const { secret, recoveryCodes } = await enable(ben.id);
   const first = await signIn("ben", "10.1.0.1");
   assert.ok("pending" in first, "the password alone is not a session");
-  const pending = (first as { pending: string }).pending;
+  const pending = (first).pending;
   await assert.rejects(async () => await tf.completeSignIn(pending, { code: "000000" }, "10.1.0.1", "de", T0 + STEP), /stimmt nicht/);
   const later = T0 + 2 * STEP;
   const done = await tf.completeSignIn(pending, { code: totp.totpCode(secret, later) }, "10.1.0.1", "de", later);

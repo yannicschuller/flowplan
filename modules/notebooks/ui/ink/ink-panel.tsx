@@ -10,18 +10,18 @@
 // clearing the page. Shapes: a preview, the kind, width, line style, colour,
 // fill and the ruler (modules/notebooks/ui/ink/shape-panel.tsx). Lasso and laser
 // (gear only): the ruler and the input settings.
-import { useCallback, useEffect, useId, useRef, useState } from "react";
+import { useCallback, useId, useRef, useState } from "react";
 import { ArrowDown, ArrowUp, CaretRight, Check, PencilSimpleLine, Plus, Trash, X } from "@phosphor-icons/react";
 import { useLocale, useT } from "@/modules/i18n/ui/i18n";
 import { Select } from "@/modules/ui/ui/select";
-import { HIGHLIGHTER_OPACITY, clampWidth, type InkTool, type PencilSetting, type PenStyle } from "@/modules/notebooks/ink/presets";
+import { HIGHLIGHTER_OPACITY, clampWidth, type InkTool, type PenStyle } from "@/modules/notebooks/ink/presets";
 import { INK_FONTS, INK_FONT_NAMES, inkFontFamily, type InkFont } from "@/modules/shared/ink/fonts";
 import { ERASER_SIZE, type EraserMode } from "@/modules/notebooks/ink/eraser";
 import { MAX_FAVORITES, favoriteMark, type InkFavorite } from "@/modules/notebooks/ink/favorites";
 import type { InkEditor } from "./use-ink-editor";
 import { placeMenu } from "./menu-placement";
 import { ColorPicker } from "./color-picker";
-import { InkSlider, SectionHead, Segmented, SettingSwitch } from "./panel-parts";
+import { InkSlider, SectionHead, Segmented, SettingSwitch, swatchStyle } from "./panel-parts";
 import { RulerSection, ShapeFillSection, ShapeKindSection, ShapeLineSection, ShapePreview } from "./shape-panel";
 import { AlignControls, LookToggles } from "./text-style-bar";
 import { LINE_HEIGHT } from "@/modules/shared/ink/model";
@@ -53,7 +53,8 @@ export function FavoriteMark({ fav }: { fav: InkFavorite }) {
         A
       </span>
     );
-  return <span className={`ink-preset-mark block w-fixed-20 h-[var(--mark)] [background:var(--swatch)] [box-shadow:inset_0_0_0_theme(--spacing-fixed-1)_#0002] ${fav.type}`} style={{ "--swatch": fav.color, "--mark": `${favoriteMark(fav)}px` } as React.CSSProperties} />;
+  const style: React.CSSProperties & { "--swatch": string; "--mark": string } = { ...swatchStyle(fav.color), "--mark": `${favoriteMark(fav)}px` };
+  return <span className={`ink-preset-mark block w-fixed-20 h-(--mark) [background:var(--swatch)] [box-shadow:theme(--ink-swatch-inset-shadow)] ${fav.type}`} style={style} />;
 }
 export function FavoriteChips({ editor, className = "ink-preset" }: { editor: InkEditor; className?: string }) {
   const t = useT();
@@ -92,7 +93,7 @@ function Preview({ editor }: { editor: InkEditor }) {
   const t = useT();
   const { color, width, font } = editor.style;
   return (
-    <div className="ink-panel-preview relative flex items-center h-fixed-62 p-[0_theme(--spacing-fixed-16)] overflow-hidden rounded-[theme(--spacing-fixed-10)] [box-shadow:inset_0_0_0_theme(--spacing-fixed-1)_#0000001a] [line-height:1] whitespace-nowrap" aria-hidden="true">
+    <div className="ink-panel-preview relative flex items-center h-fixed-62 p-[0_theme(--spacing-fixed-16)] overflow-hidden rounded-[theme(--spacing-fixed-10)] [box-shadow:theme(--ink-panel-preview-shadow)] [line-height:1] whitespace-nowrap" aria-hidden="true">
       {editor.tool === "text" ? (
         <span
           style={{
@@ -127,13 +128,13 @@ function Preview({ editor }: { editor: InkEditor }) {
 function PenStyleSection({ editor }: { editor: InkEditor }) {
   const t = useT();
   const id = useId();
-  const notes: Record<PenStyle, string> = {
+  const notes = {
     fountain: t("Die Strichbreite folgt dem Druck des Stifts.", "The line width follows the pen's pressure."),
     ball: t("Immer gleich breit, ohne Druck.", "Always the same width, no pressure."),
     brush: t("Stark druckabhängig, die Enden laufen spitz aus.", "Strongly pressure-sensitive, the ends taper."),
-  };
+  } satisfies Record<PenStyle, string>;
   return (
-    <section className="ink-panel-sec [display:grid]" aria-labelledby={id}>
+    <section className="ink-panel-sec display-grid" aria-labelledby={id}>
       <SectionHead id={id} label={t("Stiftart", "Pen type")} />
       <Segmented
         label={t("Stiftart", "Pen type")}
@@ -164,7 +165,7 @@ function WidthSection({ editor }: { editor: InkEditor }) {
     : [t("Fein", "Fine||pen width"), t("Mittel", "Medium"), t("Breit", "Bold||pen width")];
   const id = useId();
   return (
-    <section className="ink-panel-sec [display:grid]" aria-labelledby={id}>
+    <section className="ink-panel-sec display-grid" aria-labelledby={id}>
       <SectionHead id={id} label={label} value={shown} />
       <Segmented
         label={label}
@@ -200,18 +201,18 @@ function WidthSection({ editor }: { editor: InkEditor }) {
 function FontSection({ editor }: { editor: InkEditor }) {
   const t = useT();
   const id = useId();
-  const kinds: Record<InkFont, string> = {
+  const kinds = {
     sans: t("Serifenlos", "Sans serif"),
     serif: t("Serif", "Serif"),
     mono: t("Monospace", "Monospace"),
     caveat: t("Handschrift", "Handwriting"),
     patrick: t("Handschrift", "Handwriting"),
-  };
+  } satisfies Record<InkFont, string>;
   return (
-    <section className="ink-panel-sec [display:grid]" aria-labelledby={id}>
+    <section className="ink-panel-sec display-grid" aria-labelledby={id}>
       <SectionHead id={id} label={t("Schrift", "Font")} />
-      <div className="ink-panel-fonts [display:grid] gap-fixed-4" role="radiogroup" aria-labelledby={id}>
-        {([undefined, ...INK_FONTS] as (InkFont | undefined)[]).map((font) => {
+      <div className="ink-panel-fonts display-grid gap-fixed-4" role="radiogroup" aria-labelledby={id}>
+        {[undefined, ...INK_FONTS].map((font) => {
           const on = (editor.style.font || undefined) === font;
           return (
             <button key={font || "default"} type="button" role="radio" aria-checked={on} className={on ? "active" : ""} onClick={() => editor.setStyle({ font })}>
@@ -235,7 +236,7 @@ function TextLookSection({ editor }: { editor: InkEditor }) {
   const s = editor.style;
   const look = { bold: !!s.bold, italic: !!s.italic, underline: !!s.underline, align: s.align || ("left" as const), lineHeight: s.lineHeight ?? LINE_HEIGHT.default };
   return (
-    <section className="ink-panel-sec [display:grid] ink-panel-text-look" aria-labelledby={id}>
+    <section className="ink-panel-sec display-grid ink-panel-text-look" aria-labelledby={id}>
       <SectionHead id={id} label={t("Stil", "Style")} />
       <div className="ink-panel-text-toggles flex gap-fixed-6" role="group" aria-labelledby={id}>
         <LookToggles look={look} onChange={editor.setStyle} />
@@ -284,12 +285,12 @@ function ColorSection({ editor }: { editor: InkEditor }) {
       aria-label={label}
       title={c}
       className={`ink-swatch${color === c ? " active" : ""}`}
-      style={{ "--swatch": c } as React.CSSProperties}
+      style={swatchStyle(c)}
       onClick={() => editor.setStyle({ color: c })}
     />
   );
   return (
-    <section className="ink-panel-sec [display:grid]" aria-labelledby={id}>
+    <section className="ink-panel-sec display-grid" aria-labelledby={id}>
       <SectionHead id={id} label={t("Farbe", "Colour")} value={color.toUpperCase()} />
       <div className="ink-panel-swatches flex flex-wrap items-center gap-fixed-8">
         <div role="radiogroup" aria-labelledby={id} className="ink-panel-swatches flex flex-wrap items-center gap-fixed-8">
@@ -340,7 +341,7 @@ function InputSection({ editor, folded }: { editor: InkEditor; folded: boolean }
   const id = useId();
   if (!open)
     return (
-      <section className="ink-panel-sec [display:grid] ink-panel-more-sec">
+      <section className="ink-panel-sec display-grid ink-panel-more-sec">
         <button type="button" className="ink-panel-more" aria-expanded={false} onClick={() => setOpen(true)}>
           <span>{t("Eingabe-Einstellungen", "Input settings")}</span>
           <CaretRight size={14} aria-hidden="true" />
@@ -348,7 +349,7 @@ function InputSection({ editor, folded }: { editor: InkEditor; folded: boolean }
       </section>
     );
   return (
-    <section className="ink-panel-sec [display:grid] ink-panel-settings" aria-labelledby={id}>
+    <section className="ink-panel-sec display-grid ink-panel-settings" aria-labelledby={id}>
       <SectionHead id={id} label={t("Eingabe", "Input")} />
       <SettingSwitch
         title={t("Nur mit dem Stift zeichnen", "Draw with the pen only")}
@@ -374,12 +375,15 @@ function InputSection({ editor, folded }: { editor: InkEditor; folded: boolean }
         checked={editor.scratch}
         onChange={editor.setScratch}
       />
-      <div className="ink-panel-setting [display:grid] grid-cols-[minmax(0,_1fr)_auto] items-center gap-[theme(--spacing-fixed-2)_theme(--spacing-fixed-14)] p-[theme(--spacing-fixed-10)_theme(--spacing-fixed-16)]">
+      <div className="ink-panel-setting display-grid grid-cols-[minmax(0,_1fr)_auto] items-center gap-[theme(--spacing-fixed-2)_theme(--spacing-fixed-14)] p-[theme(--spacing-fixed-10)_theme(--spacing-fixed-16)]">
         <span className="ink-panel-setting-title [font-weight:500] [line-height:1.35]" id={`${id}-pencil`}>
           {t("Apple Pencil doppelt tippen", "Apple Pencil double-tap")}
         </span>
-        <span className="ink-panel-setting-desc [grid-column:1] [font-size:var(--text-md)] [line-height:1.4]">{t("Was Doppeltippen oder Drücken am Pencil auslöst.", "What a double-tap or squeeze on the Pencil does.")}</span>
-        <Select className="ink-panel-select" aria-labelledby={`${id}-pencil`} value={editor.pencil} onChange={(e) => editor.setPencil(e.target.value as PencilSetting)}>
+        <span className="ink-panel-setting-desc col-1 [font-size:var(--text-md)] [line-height:1.4]">{t("Was Doppeltippen oder Drücken am Pencil auslöst.", "What a double-tap or squeeze on the Pencil does.")}</span>
+        <Select className="ink-panel-select" aria-labelledby={`${id}-pencil`} value={editor.pencil} onChange={(e) => {
+          const setting = e.target.value;
+          if (setting === "system" || setting === "eraser" || setting === "previous" || setting === "off") editor.setPencil(setting);
+        }}>
           <option value="system">{t("Wie iPad", "As on iPad")}</option>
           <option value="eraser">{t("Radierer", "Eraser")}</option>
           <option value="previous">{t("Letztes Werkzeug", "Last tool")}</option>
@@ -394,15 +398,15 @@ function EraserSection({ editor, page }: { editor: InkEditor; page: string }) {
   const t = useT();
   const id = useId();
   const [confirm, setConfirm] = useState(false);
-  const notes: Record<EraserMode, string> = {
+  const notes = {
     stroke: t("Ein Strich verschwindet ganz, sobald der Radierer ihn berührt.", "A stroke goes as a whole as soon as the eraser touches it."),
     partial: t("Nur was unter dem Radierer liegt, verschwindet; Striche werden geteilt.", "Only what is under the eraser goes; strokes are split."),
     highlighter: t("Entfernt nur Textmarker-Striche, die Schrift darunter bleibt.", "Removes highlighter strokes only; the writing under them stays."),
-  };
+  } satisfies Record<EraserMode, string>;
   const empty = !editor.doc.pages[page]?.length;
   return (
     <>
-      <section className="ink-panel-sec [display:grid]" aria-labelledby={id}>
+      <section className="ink-panel-sec display-grid" aria-labelledby={id}>
         <SectionHead id={id} label={t("Radieren", "Erase")} />
         <Segmented
           label={t("Art des Radierers", "Eraser kind")}
@@ -418,7 +422,7 @@ function EraserSection({ editor, page }: { editor: InkEditor; page: string }) {
         <p className="ink-panel-note m-[0] [font-size:var(--text-md)] [line-height:1.4]">{notes[editor.eraserMode]}</p>
       </section>
       {editor.eraserMode === "partial" && (
-        <section className="ink-panel-sec [display:grid]" aria-labelledby={`${id}-size`}>
+        <section className="ink-panel-sec display-grid" aria-labelledby={`${id}-size`}>
           <SectionHead id={`${id}-size`} label={t("Größe", "Size")} value={`${editor.eraserSize} px`} />
           <InkSlider
             label={t("Größe des Radierers", "Eraser size")}
@@ -434,7 +438,7 @@ function EraserSection({ editor, page }: { editor: InkEditor; page: string }) {
           />
         </section>
       )}
-      <section className="ink-panel-sec [display:grid]">
+      <section className="ink-panel-sec display-grid">
         {confirm ? (
           <div className="ink-panel-confirm" role="group" aria-label={t("Seite leeren", "Clear page")}>
             <p>{t("Alles auf dieser Seite löschen? Rückgängig bleibt möglich.", "Delete everything on this page? You can still undo it.")}</p>
@@ -470,16 +474,16 @@ function FavoritesEditor({ editor, onDone }: { editor: InkEditor; onDone: () => 
   const number = useNumber();
   const list = editor.favorites;
   return (
-    <section className="ink-panel-sec [display:grid]">
-      <ul className="ink-panel-favs [display:grid] gap-fixed-4 m-[0] p-[0] [list-style:none]" aria-label={t("Lieblingsstifte", "Favourite pens")}>
+    <section className="ink-panel-sec display-grid">
+      <ul className="ink-panel-favs display-grid gap-fixed-4 m-[0] p-[0] [list-style:none]" aria-label={t("Lieblingsstifte", "Favourite pens")}>
         {list.map((fav, i) => {
           const label = favoriteLabel(t, fav, number);
           return (
             <li key={`${i}-${fav.type}-${fav.color}-${fav.width}-${fav.font || ""}`}>
-              <span className="ink-panel-fav-chip [display:grid] flex-[none] place-items-center w-fixed-40 h-fixed-30 mr-fixed-6 rounded-[var(--radius-control)] [background:#f6f4ef] [box-shadow:inset_0_0_0_theme(--spacing-fixed-1)_#0002]" aria-hidden="true">
+              <span className="ink-panel-fav-chip display-grid flex-none place-items-center w-fixed-40 h-fixed-30 mr-fixed-6 rounded-control [background:theme(--color-ink-favorite-paper)] [box-shadow:theme(--ink-swatch-inset-shadow)]" aria-hidden="true">
                 <FavoriteMark fav={fav} />
               </span>
-              <span className="ink-panel-fav-label flex-[1] min-w-[0] overflow-hidden [font-size:var(--text-md)] whitespace-nowrap text-ellipsis">{label}</span>
+              <span className="ink-panel-fav-label flex-1 min-w-[0] overflow-hidden [font-size:var(--text-md)] whitespace-nowrap text-ellipsis">{label}</span>
               <button type="button" aria-label={t(`${label} nach vorne`, `Move ${label} up`)} disabled={i === 0} onClick={() => editor.moveFavorite(i, i - 1)}>
                 <ArrowUp size={16} />
               </button>
@@ -511,8 +515,9 @@ export function InkPanel({ editor, page, fromGear, align, onClose }: { editor: I
   const tool = editor.tool;
   const styled = STYLED.includes(tool);
   // The shape tool draws with the pen's colour and width, but has no favourites.
-  const shape = tool === "shape";
-  const [editing, setEditing] = useState(false);
+  const drawingFigures = tool === "shape";
+  const [editingTool, setEditingTool] = useState<InkTool | null>(null);
+  const editing = editingTool === tool;
   const panel = useRef<HTMLDivElement | null>(null);
   // Placed under its button (menu-placement.ts) and again whenever its
   // content changes size (a folded section opened, the eraser kind).
@@ -529,7 +534,7 @@ export function InkPanel({ editor, page, fromGear, align, onClose }: { editor: I
         cancelAnimationFrame(frame);
         frame = requestAnimationFrame(() => placeMenu(el, align));
       };
-      const ro = typeof ResizeObserver !== "undefined" && inner ? new ResizeObserver(() => place()) : null;
+      const ro = globalThis.ResizeObserver !== undefined && inner ? new ResizeObserver(() => place()) : null;
       if (ro && inner) ro.observe(inner);
       window.addEventListener("resize", place);
       window.addEventListener("scroll", place, true);
@@ -542,8 +547,8 @@ export function InkPanel({ editor, page, fromGear, align, onClose }: { editor: I
     },
     [align],
   );
-  useEffect(() => setEditing(false), [tool]);
-  const title = fromGear && !styled && !shape && tool !== "eraser" ? t("Stifteinstellungen", "Pen settings") : toolName(t, tool);
+  if (editingTool !== null && !editing) setEditingTool(null);
+  const title = fromGear && !styled && !drawingFigures && tool !== "eraser" ? t("Stifteinstellungen", "Pen settings") : toolName(t, tool);
   return (
     <div
       ref={ref}
@@ -576,7 +581,7 @@ export function InkPanel({ editor, page, fromGear, align, onClose }: { editor: I
                 <Plus size={14} weight="bold" />
               </button>
               {editor.favorites.length > 0 && (
-                <button type="button" className="ink-panel-fav-edit" aria-label={t("Lieblingsstifte bearbeiten", "Edit favourite pens")} title={t("Lieblingsstifte bearbeiten", "Edit favourite pens")} onClick={() => setEditing(true)}>
+                <button type="button" className="ink-panel-fav-edit" aria-label={t("Lieblingsstifte bearbeiten", "Edit favourite pens")} title={t("Lieblingsstifte bearbeiten", "Edit favourite pens")} onClick={() => setEditingTool(tool)}>
                   <PencilSimpleLine size={15} />
                 </button>
               )}
@@ -587,23 +592,23 @@ export function InkPanel({ editor, page, fromGear, align, onClose }: { editor: I
           </button>
         </header>
         {editing ? (
-          <FavoritesEditor editor={editor} onDone={() => setEditing(false)} />
+          <FavoritesEditor editor={editor} onDone={() => setEditingTool(null)} />
         ) : (
           <>
-            {(styled || shape) && (
-              <div className="ink-panel-sec [display:grid] ink-panel-preview-sec">{shape ? <ShapePreview editor={editor} /> : <Preview editor={editor} />}</div>
+            {(styled || drawingFigures) && (
+              <div className="ink-panel-sec display-grid ink-panel-preview-sec">{drawingFigures ? <ShapePreview editor={editor} /> : <Preview editor={editor} />}</div>
             )}
-            {shape && <ShapeKindSection />}
+            {drawingFigures && <ShapeKindSection />}
             {tool === "pen" && <PenStyleSection editor={editor} />}
-            {(styled || shape) && <WidthSection editor={editor} />}
-            {shape && <ShapeLineSection />}
+            {(styled || drawingFigures) && <WidthSection editor={editor} />}
+            {drawingFigures && <ShapeLineSection />}
             {tool === "text" && <FontSection editor={editor} />}
             {tool === "text" && <TextLookSection editor={editor} />}
-            {(styled || shape) && <ColorSection editor={editor} />}
-            {shape && <ShapeFillSection editor={editor} />}
+            {(styled || drawingFigures) && <ColorSection editor={editor} />}
+            {drawingFigures && <ShapeFillSection editor={editor} />}
             {tool === "eraser" && <EraserSection editor={editor} page={page} />}
-            {(shape || fromGear) && <RulerSection editor={editor} />}
-            <InputSection key={tool} editor={editor} folded={!fromGear && (tool === "text" || tool === "eraser" || shape)} />
+            {(drawingFigures || fromGear) && <RulerSection editor={editor} />}
+            <InputSection key={tool} editor={editor} folded={!fromGear && (tool === "text" || tool === "eraser" || drawingFigures)} />
           </>
         )}
       </div>

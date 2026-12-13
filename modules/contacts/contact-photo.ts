@@ -1,6 +1,7 @@
 // A contact's photo: a small JPEG or PNG stored as a file of the database
 // and shown as the record's symbol (/api/files/<id>). The vCard import and
 // the LDAP sync store it, the vCard export reads it.
+import { isOneOf } from "@/modules/shared/is-one-of";
 import { existsSync, mkdirSync, readFileSync, statSync, unlinkSync, writeFileSync } from "node:fs";
 import { and, eq } from "drizzle-orm";
 import { id, onTransactionRollback } from "@/modules/platform/db";
@@ -34,7 +35,7 @@ export async function rowPhoto(pageId: string, icon: string | null | undefined):
     .from(filesTable)
     .where(and(eq(filesTable.id, fid), eq(filesTable.page_id, pageId)))
     .limit(1);
-  if (!file?.mime || !(PHOTO_TYPES as readonly string[]).includes(file.mime) || (file.size ?? 0) > MAX_PHOTO) return null;
+  if (!file?.mime || !isOneOf(PHOTO_TYPES, file.mime) || (file.size ?? 0) > MAX_PHOTO) return null;
   const path = await uploadSource(fid);
   try {
     if (!existsSync(path) || statSync(path).size > MAX_PHOTO) return null;

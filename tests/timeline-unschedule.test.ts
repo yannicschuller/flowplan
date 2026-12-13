@@ -11,6 +11,7 @@ import { tmpdir } from "node:os";
 import { schedulePatch } from "../modules/database-model/database-timeline";
 import { undoFor, type UndoState } from "../modules/app-shell/undo";
 import type { Bootstrap, Field, Identity, Page, Row, View } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-unschedule-"));
 const { id, run } = await import("../modules/platform/db");
 const { command, database, rows, bootstrap, pageData } = await import("../modules/api/api");
@@ -26,6 +27,8 @@ const owner = await user(),
   viewer = await user(),
   wid = await createWorkspace(owner.id, "Unschedule tests"),
   sid = (await bootstrap(owner, wid)).spaces[0].id;
+const workspace: Bootstrap["workspace"] = { id: wid, name: "Unschedule tests", icon: "", role: "owner" };
+const boot: Bootstrap = { user: owner, workspace, workspaces: [workspace], pages: [], spaces: [], favorites: [], members: [], notifications: [] };
 await run("INSERT INTO members VALUES(?,?,?)", wid, editor.id, "editor");
 await run("INSERT INTO members VALUES(?,?,?)", wid, viewer.id, "viewer");
 
@@ -51,9 +54,9 @@ test("clearing empties both properties of a range, or the single date, and nothi
 });
 
 async function fixture(extraFields: Field[] = fields) {
-  const pid = (await command(owner, { action: "page.create", workspaceId: wid, spaceId: sid, title: "Unschedule", kind: "database" }) as { id: string }).id;
+  const pid = createdResult(await command(owner, { action: "page.create", workspaceId: wid, spaceId: sid, title: "Unschedule", kind: "database" })).id;
   await command(owner, { action: "database.update", pageId: pid, version: 1, fields: extraFields, views: [timeline, calendar, single] });
-  const add = async (cells: Record<string, unknown>) => (await command(owner, { action: "row.create", pageId: pid, cells }) as { id: string }).id;
+  const add = async (cells: Row["cells"]) => createdResult(await command(owner, { action: "row.create", pageId: pid, cells })).id;
   const current = async (rid: string) => (await rows(pid)).find((r) => r.id === rid)!;
   const clear = async (rid: string, viewId = "t", actor = owner) =>
     await command(actor, {
@@ -68,7 +71,9 @@ async function fixture(extraFields: Field[] = fields) {
   // What the workspace keeps for "Rückgängig": the page as it was shown.
   const state = async (): Promise<UndoState> => {
     const data = await pageData(owner, pid);
-    return { boot: { pages: [], spaces: [] } as unknown as Bootstrap, data: data as unknown as UndoState["data"] };
+    assert.ok("database" in data && data.database && data.rows);
+    assert.deepEqual(data.comments, []);
+    return { boot, data: { ...data, comments: data.comments } };
   };
   return { pid, add, current, clear, state };
 }
@@ -150,10 +155,18 @@ test("Rückgängig restores the exact previous values, and only while nobody cha
 });
 
 test("no undo when nothing was scheduled or the view has no dates", () => {
-  const row = (cells: Record<string, unknown>) => ({ id: "r", page_id: "db", cells, version: 3 }) as Row;
-  const state = (cells: Record<string, unknown>, views: View[] = [timeline]): UndoState => ({
-    boot: { pages: [], spaces: [] } as unknown as Bootstrap,
-    data: { page: { id: "db" } as Page, database: { page_id: "db", version: 2, fields, views }, rows: [row(cells)] },
+  const page: Page = {
+    id: "db", workspace_id: wid, space_id: sid, parent_id: null, title: "", icon: "", cover: "",
+    kind: "database", position: 0, deleted_at: null, created_by: owner.id, updated_at: "",
+    locked: 0, public_token: null, full_width: 0, font: "",
+  };
+  const row = (cells: Row["cells"]): Row => ({
+    id: "r", page_id: page.id, cells, version: 3, position: 0,
+    created_at: "", updated_at: "", created_by: owner.id, updated_by: owner.id,
+  });
+  const state = (cells: Row["cells"], views: View[] = [timeline]): UndoState => ({
+    boot,
+    data: { page, database: { page_id: "db", version: 2, fields, views }, rows: [row(cells)] },
   });
   const sent = { action: "row.schedule", pageId: "db", viewId: "t", rowId: "r", change: { operation: "clear" } };
   assert.equal(undoFor(sent, state({ title: "X", start: "", end: "" }), null, { ok: true }), null);
@@ -161,7 +174,7 @@ test("no undo when nothing was scheduled or the view has no dates", () => {
   // Untitled; the version to restore on is the one after the clear.
   const plan = undoFor(sent, state({ start: "2026-01-01" }), null, { ok: true })!;
   assert.equal(plan.message, "Termin von „Ohne Titel“ entfernt");
-  assert.deepEqual(plan.commands({ boot: { pages: [], spaces: [] } as unknown as Bootstrap, data: null }), [
+  assert.deepEqual(plan.commands({ boot, data: null }), [
     { action: "timeline.restore", pageId: "db", viewId: "t", rows: [{ rowId: "r", rowVersion: 4, start: "2026-01-01", end: null }] },
   ]);
 });

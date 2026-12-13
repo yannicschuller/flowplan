@@ -3,7 +3,8 @@
 // browser extension, the default capture database and importing the
 // bookmarks file browsers export.
 import { useT } from "@/modules/i18n/ui/i18n";
-import { useEffect, useRef, useState } from "react";
+import { useHydrated } from "@tanstack/react-router";
+import { useState } from "react";
 import { BookmarkSimple, Key, PuzzlePiece, UploadSimple } from "@phosphor-icons/react";
 
 // The extension in the Chrome Web Store (also for Edge, Brave and Opera).
@@ -35,18 +36,13 @@ export function ClipperSettings({
   onImport: (spaceId: string, html: string) => Promise<string>;
 }) {
   const t = useT();
-  const [origin, setOrigin] = useState("");
+  const origin = useHydrated() ? location.origin : "";
   const [space, setSpace] = useState(spaces[0]?.id || "");
   const [result, setResult] = useState<{ text: string; error?: boolean } | null>(null),
     [busy, setBusy] = useState(false);
-  const link = useRef<HTMLAnchorElement>(null);
-  useEffect(() => setOrigin(location.origin), []);
   // React refuses javascript: links in markup; the bookmarklet is exactly
   // that, so its address is set directly (it only runs when dragged into
   // the bookmarks bar and clicked there).
-  useEffect(() => {
-    if (origin) link.current?.setAttribute("href", bookmarklet(origin));
-  }, [origin]);
   return (
     <div className="clipper-settings">
       <SettingGroup
@@ -59,7 +55,14 @@ export function ClipperSettings({
       >
         <SettingRow label={t("Lesezeichen-Knopf", "Bookmark button")} description={t("Zieh den Knopf in die Lesezeichenleiste deines Browsers; ein Klick darauf speichert die Seite.", "Drag the button to your browser's bookmarks bar; a click on it saves the page.")}>
           {origin && (
-            <a ref={link} className="button bookmarklet w-fit cursor-grab border-dashed" onClick={(e) => e.preventDefault()} draggable title={t("In die Lesezeichenleiste ziehen", "Drag to the bookmarks bar")}>
+            <a
+              href={origin}
+              ref={(link) => { link?.setAttribute("href", bookmarklet(origin)); }}
+              className="button bookmarklet w-fit cursor-grab border-dashed"
+              onClick={(e) => e.preventDefault()}
+              draggable
+              title={t("In die Lesezeichenleiste ziehen", "Drag to the bookmarks bar")}
+            >
               <BookmarkSimple aria-hidden /> {t("In K-Note speichern", "Save to K-Note")}
             </a>
           )}
@@ -103,22 +106,13 @@ export function ClipperSettings({
               {result.text}
             </span>
           )}
-          <label
-            className={cn("button file-label", (!canWrite || busy) && "disabled")}
-            tabIndex={canWrite ? 0 : -1}
-            onKeyDown={(e) => {
-              if (e.key === "Enter" || e.key === " ") {
-                e.preventDefault();
-                e.currentTarget.querySelector("input")?.click();
-              }
-            }}
-          >
+          <label className={cn("button file-label relative focus-within:shadow-field-focus", (!canWrite || busy) && "disabled")}>
             <UploadSimple aria-hidden />
             {t("Lesezeichen-Datei wählen", "Choose bookmarks file")}
             <input
               type="file"
               accept=".html,.htm"
-              hidden
+              className="absolute size-px opacity-0"
               disabled={!canWrite || !space || busy}
               onChange={async (e) => {
                 const file = e.target.files?.[0];
@@ -129,7 +123,7 @@ export function ClipperSettings({
                 try {
                   setResult({ text: await onImport(space, await file.text()) });
                 } catch (err) {
-                  setResult({ text: (err as Error).message, error: true });
+                  setResult({ text: err instanceof Object && "message" in err ? String(err.message) : String(err), error: true });
                 } finally {
                   setBusy(false);
                 }

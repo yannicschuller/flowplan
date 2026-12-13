@@ -5,6 +5,7 @@
 // (closed to the device too) and end-to-end encrypted spaces (open to the
 // device only). The settings take only the known modes.
 import { test } from "node:test";
+import type { AiInstanceSettings } from "../modules/ai/settings";
 import assert from "node:assert/strict";
 import { createHash, randomBytes } from "node:crypto";
 import { mkdtempSync } from "node:fs";
@@ -23,6 +24,7 @@ const { identityFromApiToken } = await import("../modules/auth/api-tokens");
 const { aiStatus, deviceGate, resolveAi } = await import("../modules/ai/resolve");
 const { instanceAiSettings, userAiSettings } = await import("../modules/ai/settings");
 import type { Identity } from "../modules/shared/types";
+import { tokenResult } from "./helpers/token-result";
 
 async function person(name: string): Promise<Identity> {
   const uid = id();
@@ -45,7 +47,7 @@ const page = await createPage(wid, space, admin.id, "Notizen");
 const closed = await createPage(wid, space, admin.id, "Gesperrt");
 const sealed = await createPage(wid, secretSpace, admin.id, "Verschlüsselt");
 const visible = [page, closed, sealed].map((pageId) => ({ id: pageId }));
-const setAi = async (settings: Record<string, unknown>) => await command(admin, { action: "admin.ai", settings });
+const setAi = async (settings: Partial<AiInstanceSettings>) => await command(admin, { action: "admin.ai", settings });
 const device = async (user: Identity) => (await aiStatus(user, wid, visible)).device;
 
 test("without any provider and with the server's AI off, the light features may run on the device", async () => {
@@ -126,7 +128,7 @@ test("each person switches it off, or wants it only without server AI", async ()
 });
 
 test("never with an API token; in the demo with the defaults (nothing reaches the server)", async () => {
-  const { token } = (await command(ben, { action: "token.create", name: "Skript", scope: "write" })) as { token: string };
+  const { token } = tokenResult(await command(ben, { action: "token.create", name: "Skript", scope: "write" }));
   const viaToken = (await identityFromApiToken(`Bearer ${token}`))!;
   assert.equal(await device(viaToken), null);
   const demo = { ...(await person("Demo")), demo: true };

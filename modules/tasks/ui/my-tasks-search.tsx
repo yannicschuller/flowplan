@@ -2,7 +2,8 @@
 // "Suchen …" of My tasks (#865): narrows the list and the board, kept only
 // while My tasks is open; "/" goes to it, Esc empties it, and on phones it
 // is a button that opens the field. The words: modules/tasks/task-search.ts.
-import { useEffect, useRef, useState } from "react";
+import { useDocumentListener } from "@/modules/ui/ui/browser-effects";
+import { useRef, useState } from "react";
 import { MagnifyingGlass, X } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
 
@@ -14,20 +15,16 @@ export function useTaskSearch(phone: boolean, compact = false) {
   const searchInput = useRef<HTMLInputElement>(null);
   const searchToggle = useRef<HTMLButtonElement>(null);
   // "/" goes to the search – unless someone is typing or a dialog is open.
-  useEffect(() => {
+  useDocumentListener("keydown", (e) => {
     if (compact) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key !== "/" || e.metaKey || e.ctrlKey || e.altKey || e.defaultPrevented) return;
-      const el = e.target instanceof HTMLElement ? e.target : null;
-      if (el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName) || el.closest('[role="dialog"], [role="menu"]'))) return;
-      if (document.querySelector('[role="dialog"][aria-modal="true"]')) return;
-      e.preventDefault();
-      setSearchOpen(true);
-      requestAnimationFrame(() => searchInput.current?.focus());
-    };
-    document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
-  }, [compact]);
+    if (e.key !== "/" || e.metaKey || e.ctrlKey || e.altKey || e.defaultPrevented) return;
+    const el = e.target instanceof HTMLElement ? e.target : null;
+    if (el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName) || el.closest('[role="dialog"], [role="menu"]'))) return;
+    if (document.querySelector('[role="dialog"][aria-modal="true"]')) return;
+    e.preventDefault();
+    setSearchOpen(true);
+    requestAnimationFrame(() => searchInput.current?.focus());
+  });
   const searching = search.trim() !== "";
   // Empties the search; `focus`: back into the field (or to the phone's
   // button, which stays when the field closes).
@@ -57,9 +54,9 @@ export function useTaskSearch(phone: boolean, compact = false) {
       // A tap beside the input still goes to it.
       <div
         role="search"
-        className={`my-tasks-search inline-flex flex-row items-center gap-1.5 w-[13.75rem] h-9 m-0 py-0 pr-1.5 pl-3 border rounded-control bg-background font-normal focus-within:border-primary focus-within:shadow-field-glow tasks-touch:h-11 tasks-touch:pr-0 phone-sheet:flex-[1_1_100%] phone-sheet:w-auto ${searching ? "border-primary text-primary" : "border-border text-muted-foreground"}`}
+        className={`my-tasks-search inline-flex flex-row items-center gap-1.5 w-55 h-9 m-0 py-0 pr-1.5 pl-3 border rounded-control bg-background font-normal focus-within:border-primary focus-within:shadow-field-glow tasks-touch:h-11 tasks-touch:pr-0 phone-sheet:flex-[1_1_100%] phone-sheet:w-auto ${searching ? "border-primary text-primary" : "border-border text-muted-foreground"}`}
         onMouseDown={(e) => {
-          if (e.target !== searchInput.current && !(e.target as Element).closest("button")) {
+          if (e.target !== searchInput.current && !(e.target instanceof Element && e.target.closest("button"))) {
             e.preventDefault();
             searchInput.current?.focus();
           }

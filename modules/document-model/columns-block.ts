@@ -111,7 +111,7 @@ export function columnsTidyPlugin() {
     appendTransaction(transactions, _old, state) {
       const own = transactions.filter((t) => {
         if (!t.docChanged || t.getMeta(columnsTidyKey)) return false;
-        const sync = t.getMeta(ySyncPluginKey) as { isChangeOrigin?: boolean } | undefined;
+        const sync: { isChangeOrigin?: boolean } | undefined = t.getMeta(ySyncPluginKey);
         return !sync?.isChangeOrigin;
       });
       if (!own.length) return null;

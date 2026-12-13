@@ -1,8 +1,9 @@
 import { Temporal } from "@js-temporal/polyfill";
+import { z } from "zod";
 import { cellText } from "@/modules/shared/cell-text";
 import { validDateValue, validZone, hasOffset, isTimed } from "@/modules/shared/date-values";
 import { formulaFunctionByName } from "./formula-catalog";
-import type { Field } from "@/modules/shared/types";
+import type { Field, Row } from "@/modules/shared/types";
 
 export type FormulaCode =
   | "#ERROR"
@@ -46,7 +47,32 @@ export const FORMULA_MAX_LENGTH = 2000;
 const MAX_TEXT = 20000,
   MAX_LIST = 1000;
 const cache = new Map<string, Compiled>();
-const precedence: Record<string, number> = {
+type FormulaValue =
+  | string
+  | number
+  | boolean
+  | null
+  | undefined
+  | FormulaValue[]
+  | Row["cells"];
+
+function isText(value: Row["cells"][string]): value is string {
+  return Object(value) !== value && z.util.getParsedType(value) === "string";
+}
+
+function isNumber(value: Row["cells"][string]): value is number {
+  return Number.isFinite(value) || Number.isNaN(value) || value === Infinity || value === -Infinity;
+}
+
+function isContainer(value: Row["cells"][string]): value is Row["cells"] | unknown[] {
+  return z.util.isObject(value) || z.util.getParsedType(value) === "array";
+}
+
+function ownValue<T>(table: Readonly<Record<string, T>>, key: string): T | undefined {
+  return Object.hasOwn(table, key) ? table[key] : undefined;
+}
+
+const precedence = {
   "||": 1,
   "&&": 2,
   "==": 3,
@@ -68,9 +94,9 @@ function fail(
 ): never {
   throw new FormulaFault({ ...span, message, code });
 }
-function diagnostic(error: unknown): FormulaDiagnostic {
-  return error instanceof FormulaFault
-    ? error.diagnostic
+function diagnostic(cause: unknown): FormulaDiagnostic {
+  return cause instanceof FormulaFault
+    ? cause.diagnostic
     : {
         code: "#ERROR",
         message: "Die Formel konnte nicht ausgewertet werden.",
@@ -103,7 +129,7 @@ function tokenize(source: string): Token[] {
           continue;
         }
         const escaped = source[at++];
-        const escapes: Record<string, string> = {
+        const escapes = {
           n: "\n",
           r: "\r",
           t: "\t",
@@ -123,12 +149,15 @@ function tokenize(source: string): Token[] {
             });
           value += String.fromCharCode(parseInt(hex, 16));
           at += 4;
-        } else if (Object.hasOwn(escapes, escaped)) value += escapes[escaped];
-        else
-          fail("Unbekannte Escape-Sequenz im Text.", {
-            start: at - 2,
-            end: at,
-          });
+        } else {
+          const decoded = ownValue(escapes, escaped);
+          if (decoded === undefined)
+            fail("Unbekannte Escape-Sequenz im Text.", {
+              start: at - 2,
+              end: at,
+            });
+          value += decoded;
+        }
       }
       if (!closed)
         fail("Das schließende Anführungszeichen fehlt.", { start, end: at });
@@ -312,9 +341,12 @@ export function compileFormula(source: string): Compiled {
             end: token.end,
           };
       } else fail("Hier wird ein Wert oder eine Eigenschaft erwartet.", token);
-      while (peek().kind === "symbol" && (precedence[peek().text] || 0) > min) {
-        const op = tokens[at++];
-        const right = expression(precedence[op.text], depth + 1);
+      while (peek().kind === "symbol") {
+        const op = peek();
+        const rank = ownValue(precedence, op.text);
+        if (rank === undefined || rank <= min) break;
+        at++;
+        const right = expression(rank, depth + 1);
         left = {
           kind: "binary",
           op: op.text,
@@ -388,7 +420,7 @@ export function formulaReferences(source: string) {
     if (node.kind === "call") {
       if (node.name === "prop") {
         const arg = node.args[0];
-        if (arg?.kind === "literal" && typeof arg.value === "string")
+        if (arg?.kind === "literal" && isText(arg.value))
           names.add(arg.value);
         else dynamic = true;
       }
@@ -444,17 +476,9 @@ export function rewriteFormulaReferences(
     edits: { start: number; end: number; text: string }[] = [];
   while (pending.length) {
     const node = pending.pop()!;
-    const literal =
-      node.kind === "call" &&
-      node.name === "prop" &&
-      node.args[0]?.kind === "literal" &&
-      typeof node.args[0].value === "string"
-        ? node.args[0]
-        : undefined;
-    const name =
-      node.kind === "property"
-        ? node.name
-        : (literal?.value as string | undefined);
+    const arg = node.kind === "call" && node.name === "prop" ? node.args[0] : undefined;
+    const literal = arg?.kind === "literal" && isText(arg.value) ? arg.value : undefined;
+    const name = node.kind === "property" ? node.name : literal;
     if (name !== undefined) {
       const field =
         fields.find((f) => f.id === name) ||
@@ -464,17 +488,18 @@ export function rewriteFormulaReferences(
           fields.filter((f) => f.name === field.name).length === 1 &&
           !fields.some((f) => f.id === field.name && f.id !== field.id);
         const target = mode === "store" || !readable ? field.id : field.name;
-        const span = literal || node;
+        const span = arg || node;
         edits.push({
           start: span.start,
           end: span.end,
-          text: literal
-            ? JSON.stringify(target)
-            : `prop(${JSON.stringify(target)})`,
+          text:
+            literal !== undefined
+              ? JSON.stringify(target)
+              : `prop(${JSON.stringify(target)})`,
         });
       }
     }
-    if (node.kind === "call" && !literal) pending.push(...node.args);
+    if (node.kind === "call" && literal === undefined) pending.push(...node.args);
     if (node.kind === "binary") pending.push(node.left, node.right);
     if (node.kind === "unary") pending.push(node.child);
   }
@@ -482,44 +507,45 @@ export function rewriteFormulaReferences(
     source = source.slice(0, edit.start) + edit.text + source.slice(edit.end);
   return source;
 }
-export function isFormulaError(value: unknown): value is FormulaCode {
+export function isFormulaError(value: Row["cells"][string]): value is FormulaCode {
   return (
-    typeof value === "string" &&
-    [
-      "#ERROR",
-      "#DIV/0",
-      "#LIMIT",
-      "#PROPERTY",
-      "#CYCLE",
-      "#ACCESS",
-      "#RELATION",
-    ].includes(value)
+    value === "#ERROR" ||
+    value === "#DIV/0" ||
+    value === "#LIMIT" ||
+    value === "#PROPERTY" ||
+    value === "#CYCLE" ||
+    value === "#ACCESS" ||
+    value === "#RELATION"
   );
 }
 
 export function evaluateFormula(
   source: string,
-  cells: Record<string, unknown>,
+  cells: Row["cells"],
   options: FormulaOptions = {},
 ): FormulaResult {
   const compiled = compileFormula(source);
   if (!compiled.ok) return compiled;
   let evaluations = 0;
   const now = options.now || new Date();
-  function guard(value: unknown, node: Span): unknown {
+  function guard<T>(value: T, node: Span): T & FormulaValue {
     let entries = 0,
       characters = 0;
     const seen = new Set<object>();
-    function check(v: unknown, depth: number) {
+    function check<U>(v: U, depth: number): asserts v is U & FormulaValue {
       if (++entries > 10000 || depth > 30)
         fail(
           "Der berechnete Wert ist zu groß oder zu tief verschachtelt.",
           node,
           "#LIMIT",
         );
-      if (typeof v === "number" && !Number.isFinite(v))
-        fail("Das Ergebnis ist keine endliche Zahl.", node);
-      if (typeof v === "string") {
+      if (v === null || v === undefined || v === true || v === false) return;
+      if (isNumber(v)) {
+        if (!Number.isFinite(v))
+          fail("Das Ergebnis ist keine endliche Zahl.", node);
+        return;
+      }
+      if (isText(v)) {
         characters += v.length;
         if (characters > MAX_TEXT)
           fail(
@@ -527,8 +553,9 @@ export function evaluateFormula(
             node,
             "#LIMIT",
           );
+        return;
       }
-      if (v && typeof v === "object") {
+      if (isContainer(v)) {
         if (seen.has(v))
           fail("Zyklische Werte werden nicht unterstützt.", node, "#LIMIT");
         seen.add(v);
@@ -541,27 +568,21 @@ export function evaluateFormula(
           );
         for (const item of values) check(item, depth + 1);
         seen.delete(v);
-      } else if (
-        !["undefined", "boolean", "number", "string", "object"].includes(
-          typeof v,
-        )
-      )
-        fail("Dieser Werttyp wird nicht unterstützt.", node);
+      } else fail("Dieser Werttyp wird nicht unterstützt.", node);
     }
     check(value, 0);
     return value;
   }
-  function text(value: unknown, node: Span): string {
+  function text(value: FormulaValue, node: Span): string {
     const result = cellText(guard(value, node));
-    guard(result, node);
-    return result;
+    return guard(result, node);
   }
-  function num(value: unknown, node: Span): number {
-    if (typeof value === "number" && Number.isFinite(value)) return value;
+  function num(value: FormulaValue, node: Span): number {
+    if (isNumber(value) && Number.isFinite(value)) return value;
     if (value === null || value === undefined || value === "") return 0;
-    if (typeof value === "boolean") return value ? 1 : 0;
+    if (value === true || value === false) return value ? 1 : 0;
     if (
-      typeof value === "string" &&
+      isText(value) &&
       /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/i.test(value.trim())
     ) {
       const number = Number(value);
@@ -569,7 +590,7 @@ export function evaluateFormula(
     }
     fail("Hier wird eine endliche Zahl oder numerischer Text erwartet.", node);
   }
-  function integer(value: unknown, node: Span): number {
+  function integer(value: FormulaValue, node: Span): number {
     const result = num(value, node);
     if (!Number.isSafeInteger(result))
       fail(
@@ -578,14 +599,13 @@ export function evaluateFormula(
       );
     return result;
   }
-  function array(value: unknown, node: Span): unknown[] {
+  function array(value: FormulaValue, node: Span): FormulaValue[] {
     if (!Array.isArray(value)) fail("Hier wird eine Liste erwartet.", node);
-    guard(value, node);
-    return value;
+    return guard(value, node);
   }
-  function zone(value: unknown, node: Span): string {
+  function zone(value: FormulaValue, node: Span): string {
     if (value === undefined) return "UTC";
-    if (typeof value !== "string" || !validZone(value))
+    if (!isText(value) || !validZone(value))
       fail(
         "Bitte eine gültige IANA-Zeitzone angeben, zum Beispiel Europe/Berlin.",
         node,
@@ -595,10 +615,10 @@ export function evaluateFormula(
   // An empty date (an unset property) gives an empty result instead of an
   // error, so formulas over optional dates stay blank. Callers still check
   // their other arguments, and any non-empty date, first.
-  function blank(value: unknown) {
+  function blank(value: FormulaValue) {
     return value === null || value === undefined || value === "";
   }
-  function date(value: unknown, node: Span): string {
+  function date(value: FormulaValue, node: Span): string {
     if (!validDateValue(value))
       fail(
         "Hier wird ein gültiges ISO-Datum oder ein ISO-Zeitpunkt erwartet.",
@@ -606,7 +626,7 @@ export function evaluateFormula(
       );
     return value;
   }
-  function instant(value: unknown, node: Span) {
+  function instant(value: FormulaValue, node: Span) {
     const valueDate = date(value, node);
     return Temporal.Instant.from(
       isTimed(valueDate)
@@ -616,34 +636,30 @@ export function evaluateFormula(
         : `${valueDate}T00:00:00Z`,
     );
   }
-  function zoned(value: unknown, timeZone: unknown, node: Span) {
+  function zoned(value: FormulaValue, timeZone: FormulaValue, node: Span) {
     const valueDate = date(value, node),
       name = zone(timeZone, node);
     return isTimed(valueDate)
       ? instant(valueDate, node).toZonedDateTimeISO(name)
       : Temporal.PlainDate.from(valueDate).toZonedDateTime(name);
   }
-  function unit(
-    value: unknown,
-    node: Span,
-  ): "years" | "months" | "weeks" | "days" | "hours" | "minutes" | "seconds" {
+  function unit(value: FormulaValue, node: Span) {
     const name = text(value, node).toLowerCase().replace(/s$/, "") + "s";
-    if (
-      ![
-        "years",
-        "months",
-        "weeks",
-        "days",
-        "hours",
-        "minutes",
-        "seconds",
-      ].includes(name)
-    )
-      fail(
-        "Unbekannte Datumseinheit. Erlaubt: years, months, weeks, days, hours, minutes, seconds.",
-        node,
-      );
-    return name as Awaited<ReturnType<typeof unit>>;
+    switch (name) {
+      case "years":
+      case "months":
+      case "weeks":
+      case "days":
+      case "hours":
+      case "minutes":
+      case "seconds":
+        return name;
+      default:
+        fail(
+          "Unbekannte Datumseinheit. Erlaubt: years, months, weeks, days, hours, minutes, seconds.",
+          node,
+        );
+    }
   }
   function property(name: string, node: Span) {
     if (!Object.hasOwn(cells, name))
@@ -655,11 +671,11 @@ export function evaluateFormula(
       throw e;
     }
   }
-  function evaluate(node: Node, depth = 0): unknown {
+  function evaluate(node: Node, depth = 0): FormulaValue {
     if (++evaluations > 10000 || depth > 100)
       fail("Die Berechnungsgrenze wurde erreicht.", node, "#LIMIT");
     const read = (child: Node) => evaluate(child, depth + 1);
-    if (node.kind === "literal") return node.value;
+    if (node.kind === "literal") return guard(node.value, node);
     if (node.kind === "property") return property(node.name, node);
     if (node.kind === "unary") {
       const value = read(node.child);
@@ -674,11 +690,11 @@ export function evaluateFormula(
       if (node.op === "&&") return !!left && !!read(node.right);
       if (node.op === "||") return !!left || !!read(node.right);
       const right = read(node.right);
-      let value: unknown;
+      let value: FormulaValue;
       switch (node.op) {
         case "+":
           value =
-            typeof left === "string" || typeof right === "string"
+            isText(left) || isText(right)
               ? text(left, node) + text(right, node)
               : num(left, node) + num(right, node);
           break;
@@ -745,10 +761,10 @@ export function evaluateFormula(
     const number = (index: number) =>
       num(args[index], node.args[index] || node);
     const str = (index: number) => text(args[index], node.args[index] || node);
-    let value: unknown;
+    let value: FormulaValue;
     switch (node.name) {
       case "prop":
-        if (typeof a !== "string")
+        if (!isText(a))
           fail(
             "prop erwartet einen Eigenschaftsnamen oder eine ID als Text.",
             node,
@@ -918,7 +934,7 @@ export function evaluateFormula(
       }
       case "sort":
         value = [...array(a, node)].sort((x, y) =>
-          typeof x === "number" && typeof y === "number"
+          isNumber(x) && isNumber(y)
             ? x - y
             : text(x, node).localeCompare(text(y, node), "de"),
         );
@@ -952,7 +968,7 @@ export function evaluateFormula(
           break;
         }
         const z = zoned(a, args[2], node);
-        const parts: Record<string, string> = {
+        const parts = {
           YYYY: String(z.year).padStart(4, "0"),
           MM: String(z.month).padStart(2, "0"),
           DD: String(z.day).padStart(2, "0"),
@@ -962,7 +978,7 @@ export function evaluateFormula(
         };
         value = pattern.replace(
           /YYYY|MM|DD|HH|mm|ss/g,
-          (token) => parts[token],
+          (token) => ownValue(parts, token) ?? token,
         );
         break;
       }
@@ -1068,9 +1084,9 @@ export function evaluateFormula(
 }
 export function formula(
   expression: string,
-  cells: Record<string, unknown>,
+  cells: Row["cells"],
   options?: FormulaOptions,
-): unknown {
+) {
   const result = evaluateFormula(expression, cells, options);
   return result.ok ? result.value : result.error.code;
 }

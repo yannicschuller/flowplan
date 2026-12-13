@@ -1,19 +1,30 @@
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { after, test } from "node:test";
 import { copyImage } from "../modules/documents/copy-image";
 
-type G = Record<string, unknown>;
-const g = globalThis as unknown as G;
+const initial = ["fetch", "ClipboardItem", "navigator"].map((key) => ({
+  key, descriptor: Object.getOwnPropertyDescriptor(globalThis, key),
+}));
+after(() => {
+  for (const { key, descriptor } of initial) {
+    if (descriptor) Object.defineProperty(globalThis, key, descriptor);
+    else Reflect.deleteProperty(globalThis, key);
+  }
+});
 
-function setup(opts: { write?: () => Promise<void>; canShare?: boolean; type?: string }) {
+function setup(opts: { write?: () => Promise<void>; canShare?: boolean; type?: string; missing?: boolean }) {
   const calls = { write: 0, share: 0 };
-  g.fetch = async () => new Response(new Blob(["x"], { type: opts.type || "image/png" }));
-  g.ClipboardItem = class { constructor(public items: unknown) {} };
-  Object.defineProperty(globalThis, "navigator", { configurable: true, value: {
-    clipboard: { write: async () => { calls.write++; await opts.write?.(); } },
-    canShare: () => !!opts.canShare,
-    share: async () => { calls.share++; },
-  } });
+  const browser = {
+    fetch: async () => opts.missing ? new Response("no", { status: 404 }) : new Response(new Blob(["x"], { type: opts.type || "image/png" })),
+    ClipboardItem: class { constructor(public items: ConstructorParameters<typeof ClipboardItem>[0]) {} },
+    navigator: {
+      clipboard: { write: async () => { calls.write++; await opts.write?.(); } },
+      canShare: () => !!opts.canShare,
+      share: async () => { calls.share++; },
+    },
+  };
+  for (const [key, value] of Object.entries(browser))
+    Object.defineProperty(globalThis, key, { configurable: true, writable: key !== "navigator", value });
   return calls;
 }
 
@@ -35,7 +46,6 @@ test("without both the device is reported as unsupported", async () => {
 });
 
 test("a failed download is an error", async () => {
-  setup({});
-  g.fetch = async () => new Response("no", { status: 404 });
+  setup({ missing: true });
   await assert.rejects(copyImage("/uploads/missing.png"));
 });

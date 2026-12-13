@@ -3,6 +3,11 @@
 // on which, and the quick guess whether an input is plainly a question.
 // No server imports: modules/ai/ui/ai-plan.tsx and modules/ai/client.ts use it.
 
+import { z } from "zod";
+import type { Row } from "@/modules/shared/types";
+import type { PageMeta } from "@/modules/shared/page-properties";
+import type { PlanStep } from "./plan-step-schema";
+
 export const PLAN_LIMITS = {
   steps: 30,
   // Reading rounds before the plan (search, read a page, list pages, read a database).
@@ -39,7 +44,8 @@ export type PlanTool = (typeof PLAN_TOOLS)[number];
 // A local reference: "$page1" names a page (database, record) a step
 // creates; later steps use it in place of an id.
 export const REF_PATTERN = /^\$[A-Za-z][A-Za-z0-9_]{0,30}$/;
-export const isRef = (value: unknown): value is string => typeof value === "string" && REF_PATTERN.test(value);
+export const planRef = z.string().regex(REF_PATTERN);
+export const isRef = (value: Parameters<typeof planRef.safeParse>[0]): value is string => planRef.safeParse(value).success;
 
 // What the browser shows for one step. `step` is the checked, normalised
 // step (ids resolved) that comes back with "Ausführen" – and is checked
@@ -49,7 +55,7 @@ export const isRef = (value: unknown): value is string => typeof value === "stri
 export type PlanPreview = {
   index: number;
   tool: string;
-  step: Record<string, unknown> | null;
+  step: (Partial<PlanStep> & { parentId?: string | null }) | null;
   ok: boolean;
   problem?: string;
   needs: number[];
@@ -82,10 +88,10 @@ export type PlanUndo =
   | { kind: "trash_row"; pageId: string; rowId: string }
   | { kind: "rename"; pageId: string; title: string }
   | { kind: "move"; pageId: string; spaceId: string; parentId: string | null; afterId: string | null }
-  | { kind: "properties"; pageId: string; tags: string[]; values: Record<string, unknown> }
+  | { kind: "properties"; pageId: string; tags: string[]; values: PageMeta["values"] }
   | { kind: "remove_blocks"; pageId: string; blockIds: string[] }
   | { kind: "withdraw"; pageId: string; suggestionIds: string[] }
-  | { kind: "cells"; pageId: string; rowId: string; cells: Record<string, unknown> };
+  | { kind: "cells"; pageId: string; rowId: string; cells: Row["cells"] };
 
 export type PlanStepResult = {
   index: number;

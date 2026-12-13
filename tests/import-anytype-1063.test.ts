@@ -5,6 +5,7 @@
 // files in files/). No network.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import type { JSONType } from "zod";
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -22,10 +23,10 @@ const { listPageTemplates } = await import("../modules/templates/page-templates"
 
 /* ---------- the fixture: snapshots as anytype-heart exports them ---------- */
 
-type Block = Record<string, unknown> & { id: string; childrenIds?: string[] };
+type Block = Record<string, JSONType> & { id: string; childrenIds?: string[] };
 type Mark = { from: number; to: number; type: string; param?: string };
 const restrictions = { read: false, edit: false, remove: false, drag: false, dropOn: false };
-const block = (id: string, content: Record<string, unknown>, childrenIds: string[] = []): Block => ({
+const block = (id: string, content: Record<string, JSONType>, childrenIds: string[] = []): Block => ({
   id,
   fields: null,
   restrictions,
@@ -35,7 +36,7 @@ const block = (id: string, content: Record<string, unknown>, childrenIds: string
   verticalAlign: "VerticalAlignTop",
   ...content,
 });
-const text = (id: string, value: string, style = "Paragraph", options: { marks?: Mark[]; checked?: boolean; iconEmoji?: string; children?: string[]; bg?: string; fields?: Record<string, unknown> } = {}) => ({
+const text = (id: string, value: string, style = "Paragraph", options: { marks?: Mark[]; checked?: boolean; iconEmoji?: string; children?: string[]; bg?: string; fields?: Record<string, JSONType> } = {}) => ({
   ...block(
     id,
     {
@@ -51,8 +52,8 @@ const text = (id: string, value: string, style = "Paragraph", options: { marks?:
     },
     options.children || [],
   ),
-  ...(options.bg ? { backgroundColor: options.bg } : {}),
-  ...(options.fields ? { fields: options.fields } : {}),
+  ...(!!options.bg && { backgroundColor: options.bg }),
+  ...(!!options.fields && { fields: options.fields }),
 });
 // An object's blocks: its own block holds the header (title, description,
 // featured relations) and the content.
@@ -66,7 +67,7 @@ function objectBlocks(objectId: string, content: Block[], top: string[]) {
     ...content,
   ];
 }
-const snapshot = (sbType: string, details: Record<string, unknown>, blocks: Block[] = [], extra: Record<string, unknown> = {}) =>
+const snapshot = (sbType: string, details: Record<string, JSONType>, blocks: Block[] = [], extra: Record<string, JSONType> = {}) =>
   Buffer.from(
     JSON.stringify(
       { sbType, snapshot: { data: { blocks, details, objectTypes: extra.objectTypes ?? [], collections: extra.collections ?? null, relationLinks: [], key: "", originalCreatedTimestamp: "0", fileInfo: null } } },
@@ -84,7 +85,7 @@ function sampleExport(top = "Anytype.20261211.101010.42/") {
   const files = new Map<string, Buffer>();
   const put = (path: string, data: Buffer) => files.set(top + path, data);
   // Types, relations, options.
-  const type = (id: string, name: string, uniqueKey: string, extra: Record<string, unknown> = {}) =>
+  const type = (id: string, name: string, uniqueKey: string, extra: Record<string, JSONType> = {}) =>
     put(`types/${id}.pb.json`, snapshot("STType", { id, name, uniqueKey, recommendedLayout: 0, ...extra }));
   type(T.page, "Page", "ot-page");
   type(T.note, "Note", "ot-note");
@@ -93,7 +94,7 @@ function sampleExport(top = "Anytype.20261211.101010.42/") {
   type(T.person, "Person", "ot-human", { iconEmoji: "🧑" });
   type(T.set, "Set", "ot-set");
   type(T.coll, "Collection", "ot-collection");
-  const relation = (id: string, relationKey: string, name: string, relationFormat: number, extra: Record<string, unknown> = {}) =>
+  const relation = (id: string, relationKey: string, name: string, relationFormat: number, extra: Record<string, JSONType> = {}) =>
     put(`relations/${id}.pb.json`, snapshot("STRelation", { id, relationKey, name, relationFormat, uniqueKey: `rel-${relationKey}`, ...extra }));
   relation(R.status, "status", "Status", 3);
   relation(R.tag, "tag", "Tag", 11);
@@ -169,7 +170,7 @@ function sampleExport(top = "Anytype.20261211.101010.42/") {
     text("evil", "<img src=x onerror=alert(1)>", "Paragraph"),
   ];
   const top1 = ["h1", "p1", "c1", "c2", "n1", "q1", "code", "call", "div1", "tog", "tbl", "img", "pdf", "gone", "lnk", "bm", "math", "mer", "row", "dv", "odd", "evil"];
-  const page = (oid: string, details: Record<string, unknown>, blocks: Block[] = [], topIds: string[] = []) =>
+  const page = (oid: string, details: Record<string, JSONType>, blocks: Block[] = [], topIds: string[] = []) =>
     put(`objects/${oid}.pb.json`, snapshot("Page", { id: oid, createdDate: created, lastModifiedDate: created + 60, layout: 0, ...details }, objectBlocks(oid, blocks, topIds), { objectTypes: ["ot-page"] }));
   page(plan, { name: "Projektplan", type: T.page, iconEmoji: "🚀", tag: ["optImportant", "optIdea"], description: "Worum es geht", internalThing: "x", coverId: "bafyfileimg", coverType: 1 }, content, top1);
   page("bafynotes", { name: "Notizen", type: T.page, createdDate: created + 3600 }, [text("np", "Zurück zum Plan", "Paragraph", { marks: [{ from: 10, to: 18, type: "Mention", param: plan }] })], ["np"]);
@@ -180,7 +181,7 @@ function sampleExport(top = "Anytype.20261211.101010.42/") {
   page("bafytask2", { name: "Putzen", type: T.task, layout: 2, status: ["optDone"], done: true }, [], []);
   page("bafybook", { name: "Buch A", type: T.book, "6a1author": ["bafyada"], "6a1pages": 320 }, [text("b1", "Gelesen im Urlaub", "Paragraph")], ["b1"]);
   page("bafyada", { name: "Ada", type: T.person }, [], []);
-  const views = [
+  const views: JSONType[] = [
     {
       id: "v1",
       type: "Table",
@@ -223,10 +224,10 @@ function sampleExport(top = "Anytype.20261211.101010.42/") {
   return files;
 }
 
-async function account(name: string) {
+async function account(name: string): Promise<Identity> {
   const uid = id();
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${name}@example.test`);
-  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" } as Identity;
+  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" };
 }
 const owner = await account("anytype-owner");
 const wid = await createWorkspace(owner.id, "Anytype-Import");
@@ -359,14 +360,14 @@ test("Anytype space: pages with their blocks, properties and links; sets, collec
 
   // The set: its fields, views and records.
   const db = (await one<{ fields: string; views: string }>("SELECT fields,views FROM databases WHERE page_id=?", tasks.id))!;
-  const fields = JSON.parse(db.fields) as Fields;
+  const fields: Fields = JSON.parse(db.fields);
   const byName = Object.fromEntries(fields.map((f) => [f.name, f]));
   assert.equal(byName.Status.type, "select");
   assert.deepEqual(byName.Status.options, ["Offen", "Erledigt"]);
   assert.deepEqual(byName.Status.optionColors, { Offen: "blue", Erledigt: "green" });
   assert.equal(byName["Due date"].type, "date");
   assert.equal(byName.Done.type, "checkbox");
-  const views = JSON.parse(db.views) as { name: string; type: string; groupBy?: string; dateField?: string; sorts: { field: string; direction: string }[]; hiddenFields?: string[]; columnWidths?: Record<string, number> }[];
+  const views: { name: string; type: string; groupBy?: string; dateField?: string; sorts: { field: string; direction: string }[]; hiddenFields?: string[]; columnWidths?: Record<string, number> }[] = JSON.parse(db.views);
   assert.deepEqual(views.map((v) => [v.name, v.type]), [["Alle", "table"], ["Board", "board"], ["Kalender", "calendar"], ["Galerie", "gallery"]]);
   assert.deepEqual(views[0].sorts, [{ field: byName["Due date"].id, direction: "desc" }]);
   assert.ok(views[0].hiddenFields?.includes(byName.Done.id));
@@ -374,7 +375,7 @@ test("Anytype space: pages with their blocks, properties and links; sets, collec
   assert.equal(views[1].groupBy, byName.Status.id);
   assert.equal(views[2].dateField, byName["Due date"].id);
   const rows = await all<{ id: string; cells: string; content: string; icon: string }>("SELECT id,cells,content,icon FROM rows WHERE page_id=? ORDER BY position", tasks.id);
-  const cells = rows.map((r) => JSON.parse(r.cells) as Record<string, unknown>);
+  const cells = rows.map((r): Record<string, JSONType> => JSON.parse(r.cells));
   assert.deepEqual(cells.map((c) => c.title), ["Einkaufen", "Putzen"]);
   assert.equal(cells[0][byName.Status.id], "Offen");
   assert.equal(cells[1][byName.Status.id], "Erledigt", "a status as a list of one option");
@@ -386,12 +387,13 @@ test("Anytype space: pages with their blocks, properties and links; sets, collec
 
   // The collection: its object, a relation to the type database.
   const coll = (await one<{ fields: string; views: string }>("SELECT fields,views FROM databases WHERE page_id=?", reading.id))!;
-  const collFields = JSON.parse(coll.fields) as Fields;
+  const collFields: Fields = JSON.parse(coll.fields);
   const author = collFields.find((f) => f.name === "Autor")!;
   assert.equal(author.type, "relation");
   assert.equal(author.relationPage, people.id);
   assert.equal(collFields.find((f) => f.name === "Seiten")?.type, "number");
-  assert.equal((JSON.parse(coll.views) as { type: string }[])[0].type, "list");
+  const collectionViews: { type: string }[] = JSON.parse(coll.views);
+  assert.equal(collectionViews[0].type, "list");
   const book = (await all<{ cells: string; content: string }>("SELECT cells,content FROM rows WHERE page_id=?", reading.id));
   assert.equal(book.length, 1, "objects missing from the export are left out");
   const ada = (await one<{ id: string }>("SELECT id FROM rows WHERE page_id=?", people.id))!;

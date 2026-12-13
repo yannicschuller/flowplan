@@ -6,12 +6,15 @@
 // converted in a worker thread.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { z } from "zod";
+import { rejectionMessage, rejectionStatus } from "./helpers/rejection";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Window } from "happy-dom";
 import { DOMParser as SchemaParser } from "@tiptap/pm/model";
 import type { Identity } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-document-limits-"));
 const { all, one, run, id } = await import("../modules/platform/db");
 const { createWorkspace } = await import("../modules/workspaces/seed");
@@ -27,10 +30,17 @@ const Y = await import("yjs");
 async function editor() {
   const uid = id();
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, `t:${uid}`, "Editor", `${uid}@example.test`);
-  const user = { id: uid, name: "Editor", email: `${uid}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" } as unknown as Identity;
+  const user: Identity = { id: uid, name: "Editor", email: `${uid}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" };
   const workspaceId = await createWorkspace(user.id, "W");
   const spaceId = (await bootstrap(user, workspaceId)).spaces[0].id;
   return { user, workspaceId, spaceId };
+}
+async function conversionOutcome<T>(conversion: Promise<T>) {
+  try {
+    return { value: await conversion };
+  } catch (error) {
+    return { error };
+  }
 }
 // The longest stretch the event loop did not turn while `work` ran.
 async function longestGap<T>(work: () => Promise<T>) {
@@ -42,10 +52,7 @@ async function longestGap<T>(work: () => Promise<T>) {
     last = now;
   }, 5);
   try {
-    const outcome = await work().then(
-      (value): { value?: T; error?: unknown } => ({ value }),
-      (error: unknown): { value?: T; error?: unknown } => ({ error }),
-    );
+    const outcome = await conversionOutcome(work());
     return { gap: Math.max(gap, performance.now() - last), ...outcome };
   } finally {
     clearInterval(timer);
@@ -53,15 +60,18 @@ async function longestGap<T>(work: () => Promise<T>) {
 }
 const pageCount = async (spaceId: string) => Number((await one<{ n: number }>("SELECT COUNT(*) n FROM pages WHERE space_id=?", spaceId))!.n);
 
-test("htmlJson gives what ProseMirror gives on a fresh DOM, also for long lists a parse rule changes", () => {
+test("htmlJson gives what ProseMirror gives on a fresh DOM, also for long lists a parse rule changes", async () => {
   const schema = documentSchema();
-  const reference = (html: string) => {
+  const reference = async (html: string) => {
     const window = new Window();
     const body = window.document.createElement("body");
     body.innerHTML = html;
-    const json = SchemaParser.fromSchema(schema).parse(body as unknown as globalThis.Node).toJSON();
-    void window.happyDOM.close();
-    return json;
+    try {
+      const node = z.custom<Node>((value) => value instanceof window.Node).parse(body);
+      return SchemaParser.fromSchema(schema).parse(node).toJSON();
+    } finally {
+      await window.happyDOM.close();
+    }
   };
   const items = Array.from({ length: 150 }, (_, i) =>
     // Directly nested lists (ProseMirror moves them into the item above),
@@ -76,9 +86,9 @@ test("htmlJson gives what ProseMirror gives on a fresh DOM, also for long lists 
     `<table><tbody>${Array.from({ length: 80 }, (_, i) => `<tr><td><p>${i}</p></td><td><p>x</p></td></tr>`).join("")}</tbody></table>`,
     `<blockquote>${"<p>q</p>".repeat(100)}</blockquote>`,
   ];
-  for (const html of samples) assert.deepEqual(htmlJson(cleanHtml(html)), reference(cleanHtml(html)));
+  for (const html of samples) assert.deepEqual(htmlJson(cleanHtml(html)), await reference(cleanHtml(html)));
   // The shared DOM is used again: the next call is not disturbed by the last.
-  assert.deepEqual(htmlJson("<p>a</p><p>b</p>"), reference("<p>a</p><p>b</p>"));
+  assert.deepEqual(htmlJson("<p>a</p><p>b</p>"), await reference("<p>a</p><p>b</p>"));
 });
 
 test("the limits count elements in one pass", () => {
@@ -95,8 +105,8 @@ test("page.import of 60,000 paragraphs is refused without holding the event loop
   const before = await pageCount(spaceId);
   const content = "w\n\n".repeat(60_000);
   const { gap, error } = await longestGap(() => command(user, { action: "page.import", workspaceId, spaceId, title: "Huge", format: "markdown", content }));
-  assert.equal((error as { status?: number })?.status, 413, String(error));
-  assert.equal((error as Error).message, DOCUMENT_TOO_LARGE);
+  assert.equal(rejectionStatus(error), 413);
+  assert.equal(rejectionMessage(error), DOCUMENT_TOO_LARGE);
   assert.ok(gap < 250, `event loop held for ${gap.toFixed(0)} ms`);
   assert.equal(await pageCount(spaceId), before);
   // As text and as HTML alike.
@@ -109,8 +119,8 @@ test("page.import of a long real text still works (converted off the request thr
   const { user, workspaceId, spaceId } = await editor();
   const content = `---\ntags: [book]\n---\n# Chapter\n\n${Array.from({ length: 3000 }, (_, i) => `Paragraph ${i} with **bold** text.`).join("\n\n")}\n\n- [ ] a task\n`;
   const { gap, value, error } = await longestGap(() => command(user, { action: "page.import", workspaceId, spaceId, title: "Book", format: "markdown", content }));
-  assert.equal(error, undefined, String(error));
-  const pageId = (value as { id: string }).id;
+  assert.ok(error === undefined, "Unexpected conversion failure");
+  const pageId = createdResult(value).id;
   assert.ok(gap < 1000, `event loop held for ${gap.toFixed(0)} ms`);
   const doc = await one<{ html: string; state: Uint8Array }>("SELECT html,state FROM documents WHERE page_id=?", pageId);
   assert.match(doc!.html, /<h1>Chapter<\/h1>/);
@@ -121,7 +131,7 @@ test("page.import of a long real text still works (converted off the request thr
   assert.match(html, /Paragraph 2999 with <strong>bold<\/strong> text\./);
   assert.equal(html.match(/<p>Paragraph \d+/g)?.length, 3000);
   // A short one stays on the request thread, as before.
-  const short = (await command(user, { action: "page.import", workspaceId, spaceId, title: "Short", format: "text", content: "one\ntwo" })) as { id: string };
+  const short = createdResult(await command(user, { action: "page.import", workspaceId, spaceId, title: "Short", format: "text", content: "one\ntwo" }));
   assert.equal((await one<{ html: string }>("SELECT html FROM documents WHERE page_id=?", short.id))!.html, "<p>one</p><p>two</p>");
 });
 
@@ -141,9 +151,9 @@ test("an import whose note embeds a file 50,000 times is refused without holding
   const bytes = await vault(`start ${"w ![[a.pdf]] ".repeat(50_000)}\n`);
   assert.ok(bytes.length < 4000, "a few kilobytes of ZIP");
   const { gap, error } = await longestGap(() => importFromSource(user, workspaceId, spaceId, { name: "V.zip", bytes }));
-  assert.equal((error as { status?: number })?.status, 413, String(error));
-  assert.match((error as Error).message, /^„A“ ist zu umfangreich für eine Seite/);
-  assert.match(english((error as Error).message), /^“A” is too large for one page/);
+  assert.equal(rejectionStatus(error), 413);
+  assert.match(rejectionMessage(error), /^„A“ ist zu umfangreich für eine Seite/);
+  assert.match(english(rejectionMessage(error)), /^“A” is too large for one page/);
   assert.ok(gap < 250, `event loop held for ${gap.toFixed(0)} ms`);
   assert.equal(await pageCount(spaceId), before);
 });
@@ -152,9 +162,10 @@ test("an import of a note with many embeds within the limits keeps the event loo
   const { user, workspaceId, spaceId } = await editor();
   const bytes = await vault(`start ${"w ![[a.pdf]] ".repeat(3000)}\n\n${"para\n\n".repeat(3000)}`);
   const { gap, value, error } = await longestGap(() => importFromSource(user, workspaceId, spaceId, { name: "V.zip", bytes }));
-  assert.equal(error, undefined, String(error));
+  assert.ok(error === undefined, "Unexpected conversion failure");
   assert.ok(gap < 1000, `event loop held for ${gap.toFixed(0)} ms`);
-  const pageId = (value as { rootIds: string[] }).rootIds[0];
+  assert.ok(value);
+  const pageId = value.rootIds[0];
   const rows = await all<{ html: string }>("SELECT html FROM documents WHERE page_id=?", pageId);
   // Each embed splits its paragraph: closed before the PDF block, opened after.
   const html = rows[0].html;

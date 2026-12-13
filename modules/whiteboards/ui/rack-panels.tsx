@@ -5,7 +5,9 @@
 // are ordinary board elements (modules/whiteboards/whiteboard-rack.ts), so everything here
 // is a normal, undoable board edit that collaborators see live.
 import { usePanelQuery } from "@/modules/ui/ui/query-boundary";
-import { useEffect, useId, useMemo, useRef, useState, useSyncExternalStore, type DragEvent, type ReactNode } from "react";
+import { useId, useMemo, useRef, useState, useSyncExternalStore, type DragEvent, type ReactNode } from "react";
+import { useEventListener } from "@/modules/ui/ui/browser-effects";
+import { useSubscription } from "@/modules/ui/ui/effects";
 import { ArrowsDownUp, DownloadSimple, HardDrives, MagnifyingGlass, Plugs, Printer, Trash, UploadSimple, X, Warning, Plus, CloudArrowDown, FloppyDisk } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { confirmDanger, promptText } from "@/modules/ui/ui/confirm-dialog";
@@ -16,6 +18,7 @@ import { printDocument } from "@/modules/ui/ui/print-page";
 import { saveFile, exportFileName } from "./board-export";
 import type { BoardApi } from "./board-context";
 import type { Point, WhiteboardItem } from "@/modules/whiteboards/whiteboard-model";
+import { errorText } from "@/modules/platform/error-message";
 import { serverMessage } from "@/modules/i18n/server-message";
 import {
   RACK_HEADER,
@@ -74,6 +77,7 @@ import {
   type RackPort,
 } from "@/modules/whiteboards/whiteboard-rack";
 import { deviceItem, deviceKindNames, libraryGroups, rackItem, rackPresets, searchTemplates, templateDevice, type DeviceTemplate } from "@/modules/whiteboards/whiteboard-rack-library";
+import type { netboxToRacks } from "@/modules/whiteboards/whiteboard-rack-netbox";
 import { deviceSvg, rackContext } from "@/modules/whiteboards/whiteboard-rack-svg";
 import { DraftInput, DraftTextarea, useDraft } from "./draft-field";
 import { IMPORT_ACTIONS, IMPORT_ERROR, LIB_CLOSE, LIB_FRAME, LIB_HEAD, LIB_HEADING, LIB_SEARCH, LIB_SEARCH_INPUT, libNote, libResults } from "./shape-library";
@@ -130,7 +134,7 @@ export function placeDevice(board: BoardApi, device: DeviceData, name: string, t
   const draft = deviceItem(device, name, { x: 0, y: 0 }, options.fill);
   let props: Partial<WhiteboardItem>;
   if (options.at) {
-    const probe = { ...draft, id: "", z: 0, x: options.at.x - draft.w / 2, y: options.at.y - draft.h / 2 } as WhiteboardItem;
+    const probe: WhiteboardItem = { ...draft, id: "", z: 0, x: options.at.x - draft.w / 2, y: options.at.y - draft.h / 2 };
     props = { x: probe.x, y: probe.y, ...snapDevice(board.items, probe, probe.x, probe.y) };
   } else {
     const rack = targetRack(board);
@@ -145,7 +149,8 @@ export function placeDevice(board: BoardApi, device: DeviceData, name: string, t
   let id = "";
   board.stopCapturing();
   board.transact(() => {
-    const clean = Object.fromEntries(Object.entries({ ...draft, ...props }).filter(([, v]) => v !== undefined)) as typeof draft;
+    const clean = { ...draft, ...props };
+    for (const [key, value] of Object.entries(clean)) if (value === undefined) Reflect.deleteProperty(clean, key);
     id = board.add(clean);
   });
   board.stopCapturing();
@@ -158,14 +163,14 @@ export function dropRackItem(board: BoardApi, e: DragEvent, at: Point, t: T) {
   if (!raw) return false;
   e.preventDefault();
   try {
-    const payload = JSON.parse(raw) as DragPayload;
+    const payload: DragPayload = JSON.parse(raw);
     if ("rack" in payload) placeRack(board, Math.max(1, Math.min(RACK_MAX_U, Number(payload.rack) || 42)), t, at);
     else placeDevice(board, payload.device, payload.name, t, { at, fill: payload.fill });
   } catch {}
   return true;
 }
 // Puts imported racks (a JSON file or NetBox) on the board.
-export function insertRacks(board: BoardApi, data: unknown, t: T) {
+export function insertRacks(board: BoardApi, data: string | ReturnType<typeof netboxToRacks>, t: T) {
   try {
     const drafts = settleCableEnds(parseRacksJson(data));
     board.stopCapturing();
@@ -188,7 +193,7 @@ export function insertRacks(board: BoardApi, data: unknown, t: T) {
           ? t("Das ist keine Rack-Datei aus K-Note.", "This is not a rack file from K-Note.")
           : code === "empty"
             ? t("Die Datei enthält keine Racks oder Geräte.", "The file contains no racks or devices.")
-            : (error as Error).message,
+            : errorText(error),
     );
   }
 }
@@ -229,7 +234,7 @@ function DevicePreview({ device, fill, name, t }: { device: DeviceData; fill?: s
   const markup = useMemo(() => {
     const front = device.ports.some((p) => p.face === "front");
     const shown: DeviceData = { ...device, mount: undefined, height: device.mount === "left" || device.mount === "right" ? 1 : Math.min(device.height, 2), ports: front ? device.ports.filter((p) => p.face === "front") : device.ports.map((p) => ({ ...p, face: "front" })) };
-    const [item] = applyRackLayout([{ ...deviceItem(shown, name, { x: 0, y: 0 }, fill), id: "preview", z: 0 } as WhiteboardItem]);
+    const [item] = applyRackLayout([{ ...deviceItem(shown, name, { x: 0, y: 0 }, fill), id: "preview", z: 0 }]);
     return { svg: deviceSvg(item, new Map([[item.id, item]]), rackContext([item]), t), w: item.w, h: item.h };
   }, [device, fill, name, t]);
   return (
@@ -347,7 +352,7 @@ function RoleField({ roles, onChange, t }: { roles: string[]; onChange: (roles: 
           </span>
         ))}
         <input
-          className="flex-[1_1_5.625rem] w-auto min-w-[5.625rem] py-0.5 px-1 border-0 border-none border-current rounded-control [background:transparent] text-foreground font-wb-field outline-none focus-visible:-outline-offset-1"
+          className="flex-[1_1_5.625rem] w-auto min-w-22.5 py-0.5 px-1 border-0 border-none border-current rounded-control [background:transparent] text-foreground font-wb-field outline-none focus-visible:-outline-offset-1"
           type="text"
           aria-labelledby={`${id}-label`}
           aria-describedby={open && suggestions.length ? `${id}-list` : undefined}
@@ -435,12 +440,7 @@ const LIB_ACTION = "button inline-flex items-center gap-1.25 text-sm py-1.25 px-
 type OwnTemplate = { id: string; name: string; device: DeviceData; fill?: string; canDelete: boolean };
 function useRackTemplates(board: BoardApi) {
   const [revision, setRevision] = useState(0);
-  useEffect(() => {
-    if (board.guest) return;
-    const reload = () => setRevision((n) => n + 1);
-    window.addEventListener("flowplan-rack-templates", reload);
-    return () => window.removeEventListener("flowplan-rack-templates", reload);
-  }, [board.guest]);
+  useEventListener(board.guest ? null : globalThis.window, "flowplan-rack-templates", () => setRevision((n) => n + 1));
   const { data } = usePanelQuery(
     ["rack-templates", board.pageId, !!board.guest, revision],
     (signal) => api<{ templates: OwnTemplate[] }>(`/api/whiteboards/${board.pageId}/rack-templates`, undefined, {}, signal),
@@ -564,7 +564,7 @@ export function RackLibrary({ board, onClose, title }: { board: BoardApi; onClos
                           await api(`/api/whiteboards/${board.pageId}/rack-templates`, { action: "delete", templateId: o.id });
                           window.dispatchEvent(new Event("flowplan-rack-templates"));
                         } catch (error) {
-                          board.onError(serverMessage((error as Error).message));
+                          board.onError(serverMessage(errorText(error)));
                         }
                       }}
                     >
@@ -667,7 +667,7 @@ export function RackInspector({ board, sheet, onClose, beside }: { board: BoardA
   const t = useT();
   const item = rackSelection(board);
   const [hiddenFor, setHiddenFor] = useState<string | null>(null);
-  useEffect(() => {
+  useSubscription(() => {
     const show = () => setHiddenFor(null);
     window.addEventListener("flowplan-rack-details", show);
     return () => window.removeEventListener("flowplan-rack-details", show);
@@ -720,13 +720,18 @@ const TOTAL_TERM = "text-xs text-muted-foreground";
 const TOTAL_VALUE = "m-0 font-semibold tabular-nums";
 const DEVICE_BUTTON = "display-grid grid-cols-[2.75rem_1fr_auto] gap-2 items-baseline w-full py-1.5 px-2 text-left text-foreground text-sm-plus hover-any:bg-hover";
 const CLASH = "after:content-['_!'] after:text-wb-rack-clash after:font-bold";
+function selectOption<const T extends string | number>(options: readonly T[], value: string, apply: (option: T) => void) {
+  const selected = options.find((option) => String(option) === value);
+  if (selected !== undefined) apply(selected);
+}
+
 function RackForm({ board, item, t }: { board: BoardApi; item: WhiteboardItem; t: T }) {
   const rack = rackOf(item)!;
   const set = useSetter(board, item);
   const ro = !board.editable || !!item.locked;
   const setRack = (patch: Partial<RackData>) => {
     const next = { ...rack, ...patch };
-    for (const key of Object.keys(next) as (keyof RackData)[]) if (next[key] === undefined) delete next[key];
+    for (const [key, value] of Object.entries(next)) if (value === undefined) Reflect.deleteProperty(next, key);
     set({ rack: next });
   };
   const totals = rackTotals(board.items).get(item.id);
@@ -746,7 +751,7 @@ function RackForm({ board, item, t }: { board: BoardApi; item: WhiteboardItem; t
         <NumberField label={t("Höhe", "Height")} suffix={t("HE", "U")} min={1} max={RACK_MAX_U} value={rack.u} onChange={(u) => u && setRack({ u: Math.round(u) })} />
         <label className={FIELD}>
           <span className={FIELD_LABEL}>{t("Breite", "Width")}</span>
-          <Select value={String(rack.width)} onChange={(e) => setRack({ width: Number(e.target.value) as RackData["width"] })}>
+          <Select value={String(rack.width)} onChange={(e) => selectOption(rackWidths, e.target.value, (value) => setRack({ width: value }))}>
             {rackWidths.map((w) => (
               <option key={w} value={w}>
                 {w}″
@@ -827,7 +832,7 @@ function DeviceForm({ board, item, t }: { board: BoardApi; item: WhiteboardItem;
     // quick successive edits of several fields.
     const live = board.live(item.id);
     const next = { ...((live && deviceOf({ ...live, type: "device" })) || device), ...patch };
-    for (const key of Object.keys(next) as (keyof DeviceData)[]) if (next[key] === undefined) delete next[key];
+    for (const [key, value] of Object.entries(next)) if (value === undefined) Reflect.deleteProperty(next, key);
     set({ device: next });
   };
   const rack = item.rackId ? board.byId.get(item.rackId) : undefined;
@@ -847,7 +852,7 @@ function DeviceForm({ board, item, t }: { board: BoardApi; item: WhiteboardItem;
       <div className={FIELD_ROW}>
         <label className={FIELD}>
           <span className={FIELD_LABEL}>{t("Art", "Kind")}</span>
-          <Select value={device.kind} onChange={(e) => setDevice({ kind: e.target.value as DeviceData["kind"] })}>
+          <Select value={device.kind} onChange={(e) => selectOption(deviceKinds, e.target.value, (value) => setDevice({ kind: value }))}>
             {deviceKinds.map((k) => (
               <option key={k} value={k}>
                 {kindName(k, t)}
@@ -889,7 +894,7 @@ function DeviceForm({ board, item, t }: { board: BoardApi; item: WhiteboardItem;
           />
           <label className={FIELD}>
             <span className={FIELD_LABEL}>{t("Einbau", "Mounting")}</span>
-            <Select value={device.mount || "rack"} onChange={(e) => setDevice({ mount: e.target.value === "rack" ? undefined : (e.target.value as DeviceData["mount"]) })}>
+            <Select value={device.mount || "rack"} onChange={(e) => selectOption(["rack", "left", "right"], e.target.value, (value) => setDevice({ mount: value === "rack" ? undefined : value }))}>
               <option value="rack">{t("In den Schienen", "In the rails")}</option>
               <option value="left">{t("0 HE links", "0U left")}</option>
               <option value="right">{t("0 HE rechts", "0U right")}</option>
@@ -900,7 +905,7 @@ function DeviceForm({ board, item, t }: { board: BoardApi; item: WhiteboardItem;
       {!zero && (
         <label className={FIELD}>
           <span className={FIELD_LABEL}>{t("Tiefe", "Depth")}</span>
-          <Select value={device.depth || "full"} onChange={(e) => setDevice({ depth: e.target.value === "full" ? undefined : (e.target.value as DeviceData["depth"]) })}>
+          <Select value={device.depth || "full"} onChange={(e) => selectOption(["full", "front", "rear"], e.target.value, (value) => setDevice({ depth: value === "full" ? undefined : value }))}>
             <option value="full">{t("Volle Tiefe", "Full depth")}</option>
             <option value="front">{t("Halbe Tiefe, vorne", "Half depth, front")}</option>
             <option value="rear">{t("Halbe Tiefe, hinten", "Half depth, rear")}</option>
@@ -952,7 +957,7 @@ function DeviceForm({ board, item, t }: { board: BoardApi; item: WhiteboardItem;
             <NumberField label={t("Anzahl", "Count")} min={1} max={96} value={adding.count} onChange={(count) => count && setAdding({ ...adding, count: Math.round(count) })} />
             <label className={FIELD}>
               <span className={FIELD_LABEL}>{t("Typ", "Type")}</span>
-              <Select value={adding.type} onChange={(e) => setAdding({ ...adding, type: e.target.value as PortType })}>
+              <Select value={adding.type} onChange={(e) => selectOption(portTypes, e.target.value, (value) => setAdding({ ...adding, type: value }))}>
                 {portTypes.map((p) => (
                   <option key={p} value={p}>
                     {portTypeNames[p]}
@@ -964,7 +969,7 @@ function DeviceForm({ board, item, t }: { board: BoardApi; item: WhiteboardItem;
           <div className={FIELD_ROW}>
             <label className={FIELD}>
               <span className={FIELD_LABEL}>{t("Seite", "Side")}</span>
-              <Select value={adding.face} onChange={(e) => setAdding({ ...adding, face: e.target.value as "front" | "rear" })}>
+              <Select value={adding.face} onChange={(e) => selectOption(["front", "rear"], e.target.value, (value) => setAdding({ ...adding, face: value }))}>
                 <option value="front">{t("Vorne", "Front")}</option>
                 <option value="rear">{t("Hinten", "Rear")}</option>
               </Select>
@@ -993,11 +998,11 @@ function DeviceForm({ board, item, t }: { board: BoardApi; item: WhiteboardItem;
             if (!name) return;
             setSaving(true);
             try {
-              await api(`/api/whiteboards/${board.pageId}/rack-templates`, { action: "save", name: name.trim(), device, ...(item.fill && /^#[0-9a-f]{6}$/i.test(item.fill) ? { fill: item.fill } : {}) });
+              await api(`/api/whiteboards/${board.pageId}/rack-templates`, { action: "save", name: name.trim(), device, ...(!!item.fill && /^#[0-9a-f]{6}$/i.test(item.fill) && { fill: item.fill }) });
               window.dispatchEvent(new Event("flowplan-rack-templates"));
               showToast({ text: t("In der Gerätebibliothek gespeichert", "Saved to the device library") });
             } catch (error) {
-              board.onError(serverMessage((error as Error).message));
+              board.onError(serverMessage(errorText(error)));
             } finally {
               setSaving(false);
             }
@@ -1016,9 +1021,11 @@ function PortList({ board, item, device, setDevice, focus, t }: { board: BoardAp
   const cables = useMemo(() => new Map(resolveCables(board.items, board.byId).map((c) => [c.item.id, c])), [board.items, board.byId]);
   const [connecting, setConnecting] = useState<string | null>(null);
   const list = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (!focus) return;
-    list.current?.querySelector(`[data-port-row="${CSS.escape(focus)}"]`)?.scrollIntoView({ block: "nearest" });
+  useSubscription(() => {
+    const row = focus ? list.current?.querySelector(`[data-port-row="${CSS.escape(focus)}"]`) : null;
+    row?.setAttribute("aria-current", "true");
+    row?.scrollIntoView({ block: "nearest" });
+    return () => row?.removeAttribute("aria-current");
   }, [focus]);
   const setPort = (id: string, patch: Partial<RackPort>) => {
     const live = board.live(item.id);
@@ -1027,7 +1034,7 @@ function PortList({ board, item, device, setDevice, focus, t }: { board: BoardAp
       ports: ports.map((p) => {
         if (p.id !== id) return p;
         const next = { ...p, ...patch };
-        for (const key of Object.keys(next) as (keyof RackPort)[]) if (next[key] === undefined || next[key] === "") if (key === "label" || key === "vlan" || key === "mac" || key === "ip") delete next[key];
+        for (const key of ["label", "vlan", "mac", "ip"] as const) if (next[key] === undefined || next[key] === "") delete next[key];
         // Only network interfaces have a MAC and an IP address.
         if (!nicPort(next.type)) {
           delete next.mac;
@@ -1043,7 +1050,7 @@ function PortList({ board, item, device, setDevice, focus, t }: { board: BoardAp
       <span className={FIELD_LABEL}>
         {t("Ports", "Ports")} ({device.ports.length})
       </span>
-      <div className="flex flex-col gap-0.5 max-h-[21.25rem] overflow-y-auto border border-border rounded-[0.5rem] p-1" ref={list} role="list">
+      <div className="flex flex-col gap-0.5 max-h-85 overflow-y-auto border border-border rounded-[0.5rem] p-1" ref={list} role="list">
         {device.ports.map((port) => {
           const ids = connections.get(`${item.id}:${port.id}`) || [];
           const cable = ids[0] ? cables.get(ids[0]) : undefined;
@@ -1053,14 +1060,14 @@ function PortList({ board, item, device, setDevice, focus, t }: { board: BoardAp
               <div className="display-grid grid-cols-[0.625rem_minmax(0,1fr)_5.25rem_4.625rem_auto] wb-narrow:grid-cols-[0.625rem_minmax(0,1fr)_4.75rem_4.375rem_auto] gap-1 items-center [&_select]:text-sm [&_select]:min-w-0">
                 <span className={portDot(portCategory(port.type))} style={cable ? { background: cableStyle(cable.cable).color } : undefined} aria-hidden="true" />
                 <DraftInput className={PORT_INPUT} aria-label={t("Portname", "Port name")} value={port.name} maxLength={40} onValue={(name) => setPort(port.id, { name: name || port.id })} />
-                <Select aria-label={t("Porttyp", "Port type")} value={port.type} onChange={(e) => setPort(port.id, { type: e.target.value as PortType })}>
+                <Select aria-label={t("Porttyp", "Port type")} value={port.type} onChange={(e) => selectOption(portTypes, e.target.value, (value) => setPort(port.id, { type: value }))}>
                   {portTypes.map((p) => (
                     <option key={p} value={p}>
                       {portTypeNames[p]}
                     </option>
                   ))}
                 </Select>
-                <Select aria-label={t("Seite", "Side")} value={port.face} onChange={(e) => setPort(port.id, { face: e.target.value as "front" | "rear" })}>
+                <Select aria-label={t("Seite", "Side")} value={port.face} onChange={(e) => selectOption(["front", "rear"], e.target.value, (value) => setPort(port.id, { face: value }))}>
                   <option value="front">{t("Vorne", "Front")}</option>
                   <option value="rear">{t("Hinten", "Rear")}</option>
                 </Select>
@@ -1208,8 +1215,8 @@ function CableForm({ board, item, t }: { board: BoardApi; item: WhiteboardItem; 
   const ro = !board.editable || !!item.locked;
   const setCable = (patch: Partial<CableData>) => {
     const next = { ...cable, ...patch };
-    for (const key of Object.keys(next) as (keyof CableData)[]) if (next[key] === undefined || next[key] === "") delete next[key];
-    set({ cable: next as CableData });
+    for (const [key, value] of Object.entries(next)) if (value === undefined || value === "") Reflect.deleteProperty(next, key);
+    set({ cable: next });
   };
   const resolved = resolveCables([item, ...board.items.filter((i) => i.type === "device")])[0];
   const issues = cableIssues(board.items);
@@ -1246,7 +1253,7 @@ function CableForm({ board, item, t }: { board: BoardApi; item: WhiteboardItem; 
       <Warnings list={doubled ? [t("Auf einem der Ports steckt noch ein anderes Kabel.", "Another cable is plugged into one of the ports.")] : []} />
       <label className={FIELD}>
         <span className={FIELD_LABEL}>{t("Kabeltyp", "Cable type")}</span>
-        <Select value={cable.type} onChange={(e) => setCable({ type: e.target.value as CableData["type"] })}>
+        <Select value={cable.type} onChange={(e) => selectOption(cableTypes, e.target.value, (value) => setCable({ type: value }))}>
           {cableTypes.map((c) => (
             <option key={c} value={c}>
               {c === "power" ? t("Strom", "Power") : c === "other" ? t("Sonstiges", "Other") : cableTypeNames[c]}
@@ -1281,7 +1288,7 @@ export function RackStyleControls({ board, selected }: { board: BoardApi; select
       <span className="wb-sep" />
       {onlyCables && (
         <>
-          <Select aria-label={t("Kabeltyp", "Cable type")} title={t("Kabeltyp", "Cable type")} value={cables[0].cable?.type || "other"} onChange={(e) => setAll(cables, (c) => ({ cable: { ...(c.cable || {}), type: e.target.value as CableData["type"] } }))}>
+          <Select aria-label={t("Kabeltyp", "Cable type")} title={t("Kabeltyp", "Cable type")} value={cables[0].cable?.type || "other"} onChange={(e) => selectOption(cableTypes, e.target.value, (value) => setAll(cables, (c) => ({ cable: { ...c.cable, type: value } })))}>
             {cableTypes.map((c) => (
               <option key={c} value={c}>
                 {c === "power" ? t("Strom", "Power") : c === "other" ? t("Sonstiges", "Other") : cableTypeNames[c]}
@@ -1383,14 +1390,14 @@ export function PortsAndCables({ board, onClose, title, tab: initial = "ports" }
           <MagnifyingGlass size={16} aria-hidden="true" />
           <input type="search" className={LIB_SEARCH_INPUT} aria-label={t("Filtern", "Filter")} placeholder={t("Gerät, Port, VLAN, IP, MAC, Beschriftung …", "Device, port, VLAN, IP, MAC, label …")} value={query} onChange={(e) => setQuery(e.target.value)} />
         </div>
-        <Select aria-label={t("Kategorie", "Category")} value={category} onChange={(e) => setCategory(e.target.value as PortCategory | "")}>
+        <Select aria-label={t("Kategorie", "Category")} value={category} onChange={(e) => selectOption(["", "network", "fibre", "power"], e.target.value, setCategory)}>
           <option value="">{t("Alle Kategorien", "All categories")}</option>
           <option value="network">{t("Netzwerk", "Network")}</option>
           <option value="fibre">{t("Glasfaser", "Fibre")}</option>
           <option value="power">{t("Strom", "Power")}</option>
         </Select>
         {tab === "ports" && (
-          <Select aria-label={t("Belegung", "Assignment")} value={state} onChange={(e) => setState(e.target.value as "" | "connected" | "free")}>
+          <Select aria-label={t("Belegung", "Assignment")} value={state} onChange={(e) => selectOption(["", "connected", "free"], e.target.value, setState)}>
             <option value="">{t("Alle Ports", "All ports")}</option>
             <option value="connected">{t("Verbunden", "Connected")}</option>
             <option value="free">{t("Frei", "Free")}</option>
@@ -1492,9 +1499,9 @@ const NETBOX_LABEL = "flex flex-col gap-1";
 export function NetboxDialog({ board, onClose }: { board: BoardApi; onClose: () => void }) {
   const workspaceKey = board.pageId;
   const t = useT();
-  const saved = (() => {
+  const saved = ((): { url: string; token?: string; site?: string } | null => {
     try {
-      return JSON.parse(localStorage.getItem(NETBOX_KEY(workspaceKey)) || "null") as { url: string; token?: string; site?: string } | null;
+      return JSON.parse(localStorage.getItem(NETBOX_KEY(workspaceKey)) || "null");
     } catch {
       return null;
     }
@@ -1517,7 +1524,7 @@ export function NetboxDialog({ board, onClose }: { board: BoardApi; onClose: () 
           setBusy(true);
           setError("");
           try {
-            const data = await api(`/api/whiteboards/${board.pageId}/netbox`, { url, token, ...(site.trim() ? { site: site.trim() } : {}), ...(racks.trim() ? { racks: racks.trim() } : {}) });
+            const data = await api<ReturnType<typeof netboxToRacks>>(`/api/whiteboards/${board.pageId}/netbox`, { url, token, ...(!!site.trim() && { site: site.trim() }), ...(!!racks.trim() && { racks: racks.trim() }) });
             try {
               if (remember) localStorage.setItem(NETBOX_KEY(workspaceKey), JSON.stringify({ url, token, site }));
               else localStorage.removeItem(NETBOX_KEY(workspaceKey));
@@ -1525,7 +1532,7 @@ export function NetboxDialog({ board, onClose }: { board: BoardApi; onClose: () 
             insertRacks(board, data, t);
             onClose();
           } catch (err) {
-            setError(serverMessage((err as Error).message));
+            setError(serverMessage(errorText(err)));
           } finally {
             setBusy(false);
           }

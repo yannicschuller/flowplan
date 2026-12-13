@@ -28,7 +28,7 @@ const { englishMessage } = await import("../modules/i18n/i18n-errors");
 
 const uid = id();
 await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, "pdf-owner", "pdf-owner@example.test");
-const owner = { id: uid, name: "pdf-owner", email: "pdf-owner@example.test", groups: [], isAdmin: false, disabled: 0, created_at: "" } as Identity;
+const owner: Identity = { id: uid, name: "pdf-owner", email: "pdf-owner@example.test", groups: [], isAdmin: false, disabled: 0, created_at: "" };
 const wid = await createWorkspace(owner.id, "PDF");
 const space = (await bootstrap(owner, wid)).spaces[0].id;
 
@@ -141,7 +141,7 @@ test("a ZIP of PDFs: one file page per PDF, folders as parent pages, natural ord
 test("GoodNotes chosen keeps notebooks without the question", async () => {
   const bytes = await writeZip(new Map([["a.pdf", await pdf(1)], ["b.pdf", await pdf(1)]]));
   for (const pdfAs of [undefined, "file", "notebook"] as const) {
-    const preview = await importFromSource(owner, wid, space, { name: "Hefte.zip", bytes }, { dryRun: true, source: "goodnotes", ...(pdfAs ? { pdfAs } : {}) });
+    const preview = await importFromSource(owner, wid, space, { name: "Hefte.zip", bytes }, { dryRun: true, source: "goodnotes", ...(!!pdfAs && { pdfAs }) });
     assert.equal(preview.pdfAs, undefined);
     assert.equal(preview.notebooks, 2);
   }

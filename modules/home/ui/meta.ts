@@ -31,7 +31,8 @@ import type { HomeWidgetKind } from "@/modules/shared/home-widget-kinds";
 
 type Text = { de: string; en: string };
 export type WidgetGroup = "overview" | "plan" | "write" | "tools";
-export const widgetMeta: Record<HomeWidgetKind, { icon: Icon; name: Text; description: Text; group: WidgetGroup; adminOnly?: true; single?: true }> = {
+type WidgetMeta = { icon: Icon; name: Text; description: Text; group: WidgetGroup; adminOnly?: true; single?: true };
+export const widgetMeta = {
   greeting: {
     icon: HandWaving,
     name: { de: "Begrüßung", en: "Greeting" },
@@ -166,19 +167,19 @@ export const widgetMeta: Record<HomeWidgetKind, { icon: Icon; name: Text; descri
     description: { de: "Seiten, die du erstellt und bearbeitet hast – pro Woche, Monat oder Jahr. Nur für dich sichtbar.", en: "Pages you created and edited – per week, month or year. Visible only to you." },
     group: "overview",
   },
-};
-export const groupNames: Record<WidgetGroup, Text> = {
+} satisfies Record<HomeWidgetKind, WidgetMeta>;
+export const groupNames = {
   overview: { de: "Überblick", en: "Overview" },
   plan: { de: "Planen", en: "Plan" },
   write: { de: "Schreiben & erfassen", en: "Write & capture" },
   tools: { de: "Werkzeuge", en: "Tools" },
-};
+} satisfies Record<WidgetGroup, Text>;
 export const viewedName: Text = { de: "Zuletzt angesehen", en: "Recently viewed" };
 
 type T = (de: string, en: string) => string;
 // The heading a widget shows: its own title, else the kind's name.
 export function widgetName(widget: HomeWidget, t: T) {
-  const own = (widget.config as { title?: string }).title?.trim();
+  const own = widget.config.title?.trim();
   if (own) return own;
   if (widget.kind === "recent" && widget.config.mode === "viewed") return t(viewedName.de, viewedName.en);
   const name = widgetMeta[widget.kind].name;

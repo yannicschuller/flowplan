@@ -1,3 +1,4 @@
+import { z } from "zod";
 // A list view's title width (#932): view.listTitleWidth – validated by the
 // view schema, stored with the view through database.update, read back by
 // everyone who sees the database, removed again by "automatic", and
@@ -8,6 +9,7 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Identity, View } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-list-title-"));
 const { run, id } = await import("../modules/platform/db");
@@ -76,21 +78,22 @@ test("a drag starts at the titles' edge on screen, also when they are shorter th
 });
 
 test("the width is stored with its view, seen by everyone, and removed by automatic", async () => {
-  const pageId = ((await command(owner, { action: "page.create", workspaceId: wid, spaceId: space, title: "Reading list", kind: "database" })) as { id: string }).id;
+  const pageId = createdResult(await command(owner, { action: "page.create", workspaceId: wid, spaceId: space, title: "Reading list", kind: "database" })).id;
   const before = await database(pageId);
   const list: View = { ...base, id: id() };
-  const save = async (views: View[]) =>
+  const save = async (views: (Omit<View, "listTitleWidth"> & { listTitleWidth?: View["listTitleWidth"] | string })[]) =>
     await command(owner, { action: "database.update", pageId, version: (await database(pageId)).version, fields: before.fields, views });
   await save([...before.views, list]);
   assert.equal((await database(pageId)).views.find((v) => v.id === list.id)?.listTitleWidth, undefined, "automatic by default");
-  const withWidth = async (width: unknown) =>
-    (await database(pageId)).views.map((v) => (v.id === list.id ? { ...v, listTitleWidth: width as number } : v));
+  const withWidth = async (width: number | string | undefined) =>
+    (await database(pageId)).views.map((v) => (v.id === list.id ? { ...v, listTitleWidth: width } : v));
   await save(await withWidth(320));
   assert.equal((await database(pageId)).views.find((v) => v.id === list.id)?.listTitleWidth, 320);
   // Other views keep theirs.
   for (const v of (await database(pageId)).views.filter((v) => v.id !== list.id)) assert.equal(v.listTitleWidth, undefined, v.name);
   // A viewer sees the list as it was saved, and cannot change it.
-  const seen = (await pageData(viewer, pageId)) as { database: { views: View[] } };
+  const seen = await pageData(viewer, pageId);
+  if (!("database" in seen) || !seen.database) throw new Error("Expected database page");
   assert.equal(seen.database.views.find((v) => v.id === list.id)?.listTitleWidth, 320);
   await assert.rejects(
     async () =>
@@ -106,7 +109,10 @@ test("the width is stored with its view, seen by everyone, and removed by automa
 });
 
 test("the API document describes listTitleWidth on View", () => {
-  const doc = openApiDocument() as { components: { schemas: { View: { properties: Record<string, { type?: string; minimum?: number; maximum?: number }> } } } };
+  const properties = z.object({ listTitleWidth: z.object({ type: z.string(), minimum: z.number(), maximum: z.number() }) });
+  const doc = z.object({
+    components: z.object({ schemas: z.object({ View: z.object({ properties }) }) }),
+  }).parse(openApiDocument());
   const property = doc.components.schemas.View.properties.listTitleWidth;
   assert.equal(property?.type, "integer");
   assert.equal(property?.minimum, LIST_TITLE_MIN);

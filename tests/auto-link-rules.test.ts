@@ -3,6 +3,7 @@
 // gets them in the bootstrap, invalid rules are refused.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { statusOrZod } from "./helpers/rejection";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -13,10 +14,10 @@ const { createWorkspace } = await import("../modules/workspaces/seed");
 const { command, bootstrap } = await import("../modules/api/api");
 const { commandActionNames } = await import("../modules/api/openapi");
 
-async function account(name: string, extra: Partial<Identity> = {}) {
+async function account(name: string, extra: Partial<Identity> = {}): Promise<Identity> {
   const uid = id();
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${name}@example.test`);
-  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "", ...extra } as Identity;
+  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "", ...extra };
 }
 const owner = await account("links-owner"),
   editor = await account("links-editor"),
@@ -28,7 +29,7 @@ await run("INSERT INTO members VALUES(?,?,?)", wid, editor.id, "editor");
 await run("INSERT INTO members VALUES(?,?,?)", wid, guest.id, "viewer");
 await run("INSERT INTO workspace_guests(workspace_id,user_id) VALUES(?,?)", wid, guest.id);
 const rejects = async (fn: () => Promise<unknown>, status: number) =>
-  await assert.rejects(fn, (e: unknown) => (e as { status?: number }).status === status || (status === 400 && (e as Error).name === "ZodError"));
+  await assert.rejects(fn, statusOrZod(status));
 
 const JIRA = { name: "Jira", pattern: "\\bABC-\\d+\\b", template: "https://jira.example/browse/{match}", enabled: true };
 const ISSUES = { pattern: "#(\\d+)", template: "https://github.com/acme/app/issues/$1", enabled: false };

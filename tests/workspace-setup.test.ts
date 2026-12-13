@@ -10,11 +10,13 @@
 //     as before; the creation limit and the input are checked first.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { z } from "zod";
 import { createHash, randomBytes } from "node:crypto";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Identity } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-workspace-setup-"));
 process.env.APP_URL = "https://flowplan.example.test";
@@ -32,13 +34,17 @@ const { saveInstanceSettings } = await import("../modules/instance/instance-sett
 const de = (d: string) => d;
 const en = (_d: string, e: string) => e;
 
+const workspaceCreated = z.object({ id: z.string(), inviteLink: z.string().optional() });
+function assertWorkspaceCreated(value: Awaited<ReturnType<typeof command>>): asserts value is z.infer<typeof workspaceCreated> {
+  workspaceCreated.parse(value);
+}
 async function account(name: string, admin = false) {
   const uid = id();
   await run("INSERT INTO users(id,subject,name,email,email_verified) VALUES(?,?,?,?,1)", uid, `local:${uid}`, name, `${name.toLowerCase()}@example.test`);
   const token = randomBytes(16).toString("hex");
   await run("INSERT INTO sessions(token,user_id,groups_json,expires) VALUES(?,?,?,?)", createHash("sha256").update(token).digest("hex"), uid, "[]", Date.now() + 3600_000);
   const identity = (await identityFromToken(token))!;
-  return { ...identity, isAdmin: admin } as Identity;
+  return { ...identity, isAdmin: admin };
 }
 const workspacesOf = async (user: Identity) => (await all<{ workspace_id: string }>("SELECT workspace_id FROM members WHERE user_id=?", user.id)).map((r) => r.workspace_id);
 
@@ -63,7 +69,7 @@ test("every purpose has a preset; Leer is what a name alone creates", () => {
     assert.ok(p.label.de && p.label.en && p.description.de && p.description.en, p.id);
     if (p.id !== "empty") assert.ok(!presets.isPlainDraft(draft, de), p.id);
     // Valid input for the server.
-    assert.ok(workspaceSetupSchema.safeParse({ purpose: p.id, spaces: draft.spaces, modulesOff: draft.off, ...(draft.icon ? { icon: draft.icon } : {}), ...(draft.accent ? { accent: draft.accent } : {}), library: draft.library, hidden: draft.hidden }).success, p.id);
+    assert.ok(workspaceSetupSchema.safeParse({ purpose: p.id, spaces: draft.spaces, modulesOff: draft.off, ...(!!draft.icon && { icon: draft.icon }), ...(!!draft.accent && { accent: draft.accent }), library: draft.library, hidden: draft.hidden }).success, p.id);
   }
   assert.deepEqual(presets.presetDraft("team", en).spaces, ["General", "Projects", "Meetings"]);
 });
@@ -126,7 +132,8 @@ test("the steps of a setup", () => {
     ["space.update", "space.create", "workspace.modules", "workspace.update", "workspace.theme", "inviteLink.create", "member.invite", "member.invite"],
   );
   assert.deepEqual(steps[0].body, { action: "space.update", spaceId: s, name: "Allgemein" });
-  const modules = steps[2].body as { turnOff: string[]; turnOn: string[] };
+  const modules = steps[2].body;
+  assert.ok(Array.isArray(modules.turnOff) && Array.isArray(modules.turnOn));
   // Off with what needs it; every other block on, chat and calls included.
   assert.deepEqual(modules.turnOff, ["views", "calendar"]);
   assert.equal(modules.turnOff.length + modules.turnOn.length, FEATURE_MODULES.length);
@@ -151,7 +158,7 @@ test("the steps of a setup", () => {
 
 test("workspace.create with a setup applies everything in one go", async () => {
   const anna = await account("Anna");
-  const result = (await command(anna, {
+  const result = await command(anna, {
     action: "workspace.create",
     name: "Design-Team",
     setup: {
@@ -165,7 +172,8 @@ test("workspace.create with a setup applies everything in one go", async () => {
       inviteLink: { role: "editor" },
       invites: [{ email: "bea@example.test", role: "viewer" }],
     },
-  })) as { id: string; inviteLink?: string };
+  });
+  assertWorkspaceCreated(result);
   const wid = result.id;
   assert.match(result.inviteLink ?? "", /^https:\/\/flowplan\.example\.test\/.+/);
   const ws = (await one<{ name: string; icon: string; theme: string; navigation: string }>("SELECT name,icon,theme,navigation FROM workspaces WHERE id=?", wid))!;
@@ -213,12 +221,13 @@ test("a failing step leaves nothing behind", async () => {
 
 test("a name alone stays as before; limits and switches still apply", async () => {
   const cleo = await account("Cleo");
-  const { id: wid } = (await command(cleo, { action: "workspace.create", name: "Nur Name" })) as { id: string };
+  const { id: wid } = createdResult(await command(cleo, { action: "workspace.create", name: "Nur Name" }));
   assert.deepEqual((await all<{ name: string }>("SELECT name FROM spaces WHERE workspace_id=?", wid)).map((s) => s.name), ["Teamspace"]);
   assert.deepEqual((await storedWorkspaceModules(wid)).off, [...OPT_IN_MODULES]);
   assert.equal((await one<{ theme: string | null; navigation: string | null }>("SELECT theme,navigation FROM workspaces WHERE id=?", wid))?.theme ?? null, null);
   // `setup: null` is a name alone too.
-  const plain = (await command(cleo, { action: "workspace.create", name: "Auch nur Name", setup: null })) as { id: string; inviteLink?: string };
+  const plain = await command(cleo, { action: "workspace.create", name: "Auch nur Name", setup: null });
+  assertWorkspaceCreated(plain);
   assert.equal(plain.inviteLink, undefined);
   // Workspace creation closed for non-admins: refused with a setup as well.
   await saveInstanceSettings({ allowWorkspaceCreation: false });
@@ -228,12 +237,12 @@ test("a name alone stays as before; limits and switches still apply", async () =
     await saveInstanceSettings({ allowWorkspaceCreation: true });
   }
   // Invitation links switched off for the instance: the setup fails as a whole.
-  await saveInstanceSettings({ inviteLinks: false } as Record<string, unknown>);
+  await saveInstanceSettings({ inviteLinks: false });
   try {
     const count = (await workspacesOf(cleo)).length;
     await assert.rejects(command(cleo, { action: "workspace.create", name: "Mit Link", setup: { inviteLink: { role: "editor" } } }));
     assert.equal((await workspacesOf(cleo)).length, count);
   } finally {
-    await saveInstanceSettings({ inviteLinks: true } as Record<string, unknown>);
+    await saveInstanceSettings({ inviteLinks: true });
   }
 });

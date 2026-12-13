@@ -16,6 +16,7 @@ const { aiMayRead, aiFilter, aiReadablePages, requireAiRead, aiPageAccess } = aw
 const { aiStatus } = await import("../modules/ai/resolve");
 import type { Identity } from "../modules/shared/types";
 import { filterAsync } from "../modules/shared/each-async";
+import { createdResult } from "./helpers/created-result";
 
 async function person(name: string): Promise<Identity> {
   const uid = id();
@@ -38,8 +39,8 @@ const C = await createPage(wid, space, owner.id, "C", "document", B);
 const D = await createPage(wid, space, owner.id, "D", "database", A);
 const E = await createPage(wid, space, owner.id, "E");
 const F = await createPage(wid, space2, owner.id, "F");
-const visible = (await command(eve, { action: "row.create", pageId: D, cells: { title: "offen" } })) as { id: string };
-const secret = (await command(owner, { action: "row.create", pageId: D, cells: { title: "privat" } })) as { id: string };
+const visible = createdResult(await command(eve, { action: "row.create", pageId: D, cells: { title: "offen" } }));
+const secret = createdResult(await command(owner, { action: "row.create", pageId: D, cells: { title: "privat" } }));
 await run("UPDATE rows SET access='private' WHERE id=?", secret.id);
 const all = [A, B, C, D, E, F];
 const readable = async (user: Identity) => await filterAsync(all, async (p) => await aiMayRead(user, p));

@@ -18,7 +18,7 @@ import type { Identity } from "../modules/shared/types";
 const person = async (name: string) => {
   const uid = id();
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${name}@example.test`);
-  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" } as Identity;
+  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" } satisfies Identity;
 };
 const onDefaults = await person("Ada");
 const quiet = await person("Quinn"); // reminders: push and e-mail off
@@ -100,13 +100,13 @@ test("schema 197: task_reminders gets row_id in its key – once, keeping the ro
   migrateTaskRemindersRow(d);
   migrateTaskRemindersRow(d);
   assert.deepEqual(
-    (d.prepare("PRAGMA table_info(task_reminders)").all() as { name: string; pk: number }[]).filter((c) => c.pk).map((c) => c.name),
+    d.prepare("PRAGMA table_info(task_reminders)").all().filter((c) => c.pk).map((c) => c.name),
     ["user_id", "page_id", "row_id", "text", "due"],
   );
-  assert.deepEqual({ ...(d.prepare("SELECT * FROM task_reminders").get() as object) }, { user_id: "u", page_id: "p", row_id: "", text: "Review", due: "2026-12-10" });
+  assert.deepEqual({ ...d.prepare("SELECT * FROM task_reminders").get() }, { user_id: "u", page_id: "p", row_id: "", text: "Review", due: "2026-12-10" });
   // Two records, same text, same day: two rows.
   d.prepare("INSERT INTO task_reminders VALUES(?,?,?,?,?)").run("u", "p", "r1", "Review", "2026-12-10");
   d.prepare("INSERT INTO task_reminders VALUES(?,?,?,?,?)").run("u", "p", "r2", "Review", "2026-12-10");
-  assert.equal((d.prepare("SELECT COUNT(*) n FROM task_reminders").get() as { n: number }).n, 3);
+  assert.equal(d.prepare("SELECT COUNT(*) n FROM task_reminders").get()?.n, 3);
   d.close();
 });

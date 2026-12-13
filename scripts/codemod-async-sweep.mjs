@@ -280,7 +280,7 @@ const ARRAY_HELPERS = {
 };
 const TEST_FUNCTIONS = new Set(["test", "it", "describe", "suite", "before", "after", "beforeEach", "afterEach", "todo", "skip", "only"]);
 const helperImports = new Map(); // file → Set(helper)
-const seenTargets = new Set([...targets.keys()]);
+const seenTargets = new Set(targets.keys());
 const handledCalls = new Set();
 
 function becomeAsync(fn) {
@@ -468,7 +468,7 @@ function resultFlowsFromCallback(host, fn) {
 }
 
 // Seeds written by hand may still lack their `async` (and Promise<…>).
-for (const fn of [...queue]) makeAsync(fn);
+for (const fn of queue) makeAsync(fn);
 // --factory <file>:<name>: functions that return an async function (now)
 // whose callers keep it in a variable.
 for (const spec of opt("--factory")) {

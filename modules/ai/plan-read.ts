@@ -26,6 +26,7 @@
 // cannot address anything it was not shown, and the steps it proposes are
 // checked again as the person before anyone sees them (modules/ai/plan.ts) and
 // once more when they run. Nothing is written in this phase.
+import { errorMessage } from "@/modules/platform/error-message";
 import { z } from "zod";
 import { HttpError } from "@/modules/platform/http-error";
 import { limitAi } from "@/modules/platform/action-limits";
@@ -36,7 +37,7 @@ import { visibleFields } from "@/modules/record-access/visible-fields";
 import { visibleRows } from "@/modules/record-access/row-access";
 import { contextProperties, contextTags, pageMeta } from "@/modules/document-model/page-meta-read";
 import { propertyText } from "@/modules/document-model/page-properties";
-import type { Field, Identity, Page, Space } from "@/modules/shared/types";
+import type { Identity, Page, Space } from "@/modules/shared/types";
 import { aiFilter } from "./access";
 import { questionTerms } from "./chunks";
 import { textCandidates } from "./ask";
@@ -125,6 +126,7 @@ const finalSchema = z.discriminatedUnion("kind", [
 
 // ---- Handles ----
 
+const handleText = z.string();
 type RecordRef = { pageId: string; rowId: string; title: string };
 class Handles {
   private byHandle = new Map<string, string>();
@@ -158,13 +160,14 @@ class Handles {
     this.byId.set(id, handle);
     return handle;
   }
-  id(handle: unknown, prefix: "s" | "p") {
-    return typeof handle === "string" && handle.startsWith(prefix) ? this.byHandle.get(handle.trim()) : undefined;
+  id(raw: Parameters<typeof handleText.safeParse>[0], prefix: "s" | "p") {
+    const handle = handleText.safeParse(raw).data;
+    return handle?.startsWith(prefix) ? this.byHandle.get(handle.trim()) : undefined;
   }
 }
 
 const quote = (text: string) => `„${text.replace(/[\n\r„“"]/g, " ").slice(0, 200)}“`;
-const KIND: Record<string, string> = { document: "document", database: "database", whiteboard: "whiteboard", journal: "journal", dashboard: "dashboard", notebook: "notebook", workflow: "workflow" };
+const KIND = { document: "document", database: "database", whiteboard: "whiteboard", journal: "journal", dashboard: "dashboard", notebook: "notebook", workflow: "workflow" } satisfies Record<string, string>;
 
 // ---- The read tools ----
 
@@ -270,7 +273,7 @@ async function metaLines(page: Page) {
 async function readDatabase(ctx: ReadContext, handle?: string) {
   const page = await readablePage(ctx, ctx.handles.id(handle, "p"));
   if (!page || page.kind !== "database") return "(unbekannte oder nicht lesbare Datenbank)";
-  const fields = await visibleFields(ctx.user, page, (await database(page.id)).fields as Field[]);
+  const fields = await visibleFields(ctx.user, page, (await database(page.id)).fields);
   const lines = [await pageLine(ctx, page), "Properties:"];
   for (const f of fields.slice(0, 40)) {
     let extra = f.options?.length ? ` options: ${f.options.slice(0, 20).join(", ")}` : "";
@@ -291,7 +294,11 @@ async function readDatabase(ctx: ReadContext, handle?: string) {
     const title = recordTitle(fields, cells);
     const values = (await recordLines(fields, cells, { ...row, number: row.number ?? null }, names)).map((v) => v.replace(/\s+/g, " ").slice(0, 200));
     const relations: string[] = [];
-    for (const f of fields.filter((f) => f.type === "relation" && Array.isArray(cells[f.id]))) relations.push(`${f.name}: ${(cells[f.id] as unknown[]).length} linked`);
+    for (const f of fields) {
+      if (f.type !== "relation") continue;
+      const links = cells[f.id];
+      if (Array.isArray(links)) relations.push(`${f.name}: ${links.length} linked`);
+    }
     const line = `- ${ctx.handles.record(page.id, row.id, title)} ${quote(title)}${values.length ? ` | ${values.join(" | ")}` : ""}${relations.length ? ` | ${relations.join(" | ")}` : ""}`;
     if (size + line.length > ctx.limit || shown >= 60) break;
     lines.push(line);
@@ -328,15 +335,29 @@ async function runCall(ctx: ReadContext, call: z.infer<typeof readCall>) {
 
 // ---- The model's steps → steps with ids ----
 
-const rec = (v: unknown) => (v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : {});
+const modelStep = z.looseObject({
+  tool: z.string().catch(""),
+  ref: handleText.optional().catch(undefined),
+  heading: z.string().nullable().catch(null),
+});
+const modelEdit = z.object({ op: z.unknown().optional(), block: z.unknown().optional(), text: z.string().catch("") });
+const unresolved = (value: Parameters<typeof handleText.safeParse>[0]) => `unknown:${String(value).slice(0, 40)}`;
+const localRef = (value: Parameters<typeof handleText.safeParse>[0]) => {
+  const text = handleText.safeParse(value).data;
+  return text?.startsWith("$") ? text : null;
+};
 // Handles and $refs of one model step → the step modules/ai/plan.ts checks.
 // Unknown handles stay as they are and fail the check there.
-export function toStep(raw: unknown, handles: Handles, recordRefs: Map<string, string>): unknown {
-  const s = rec(raw);
-  const page = (v: unknown) => (typeof v === "string" && v.startsWith("$") ? v : (handles.id(v, "p") ?? (v == null ? v : `unknown:${String(v).slice(0, 40)}`)));
-  const space = (v: unknown) => handles.id(v, "s") ?? (v == null ? v : `unknown:${String(v).slice(0, 40)}`);
-  const record = (v: unknown) => (typeof v === "string" && v.startsWith("r") ? handles.records.get(v) : undefined);
-  const ref = typeof s.ref === "string" ? s.ref : undefined;
+export function toStep(raw: Parameters<typeof modelStep.safeParse>[0], handles: Handles, recordRefs: Map<string, string>) {
+  const s = modelStep.safeParse(raw).data;
+  if (!s) return { tool: "" };
+  const page = (v: Parameters<Handles["id"]>[0]) => localRef(v) ?? handles.id(v, "p") ?? (v == null ? v : unresolved(v));
+  const space = (v: Parameters<Handles["id"]>[0]) => handles.id(v, "s") ?? (v == null ? v : unresolved(v));
+  const record = (v: Parameters<typeof handleText.safeParse>[0]) => {
+    const handle = handleText.safeParse(v).data;
+    return handle?.startsWith("r") ? handles.records.get(handle) : undefined;
+  };
+  const { ref } = s;
   switch (s.tool) {
     case "create_page":
       return { tool: s.tool, ref, spaceId: space(s.space), parentId: s.parent ? page(s.parent) : null, title: s.title, markdown: s.markdown ?? "" };
@@ -348,7 +369,7 @@ export function toStep(raw: unknown, handles: Handles, recordRefs: Map<string, s
       return { tool: s.tool, pageId: page(s.page), markdown: s.markdown };
     case "create_record": {
       const databaseId = page(s.database);
-      if (ref && typeof databaseId === "string") recordRefs.set(ref, databaseId);
+      if (ref && databaseId != null) recordRefs.set(ref, databaseId);
       return { tool: s.tool, ref, databaseId, cells: s.cells };
     }
     case "update_record": {
@@ -357,18 +378,18 @@ export function toStep(raw: unknown, handles: Handles, recordRefs: Map<string, s
     }
     case "insert_link": {
       const r = record(s.to);
-      const toRef = typeof s.to === "string" && s.to.startsWith("$") ? s.to : null;
+      const toRef = localRef(s.to);
       const target = r
         ? { targetPageId: r.pageId, targetRowId: r.rowId }
         : toRef && recordRefs.has(toRef)
           ? { targetPageId: recordRefs.get(toRef), targetRowId: toRef }
           : { targetPageId: page(s.to), targetRowId: null };
-      return { tool: s.tool, pageId: page(s.page), ...target, heading: typeof s.heading === "string" ? s.heading : null };
+      return { tool: s.tool, pageId: page(s.page), ...target, heading: s.heading };
     }
     case "set_relation": {
       const r = record(s.record);
-      const own = typeof s.record === "string" && s.record.startsWith("$") ? s.record : null;
-      const targets = (Array.isArray(s.to) ? s.to : [s.to]).map((t) => (typeof t === "string" && t.startsWith("$") ? t : record(t)?.rowId ?? `unknown:${String(t).slice(0, 40)}`));
+      const own = localRef(s.record);
+      const targets = (Array.isArray(s.to) ? s.to : [s.to]).map((t) => (localRef(t) ?? record(t)?.rowId ?? unresolved(t)));
       return { tool: s.tool, databaseId: r?.pageId ?? (own ? recordRefs.get(own) : undefined), recordId: r?.rowId ?? own, field: s.property, targets };
     }
     case "rename_page":
@@ -379,16 +400,20 @@ export function toStep(raw: unknown, handles: Handles, recordRefs: Map<string, s
       return { tool: s.tool, pageId: page(s.page), addTags: s.add_tags ?? [], removeTags: s.remove_tags ?? [], values: s.values ?? {} };
     case "edit_text": {
       const pageId = page(s.page);
-      const blocks = typeof pageId === "string" ? handles.blocks.get(pageId) : undefined;
+      const blocks = pageId == null ? undefined : handles.blocks.get(pageId);
       const edits = (Array.isArray(s.edits) ? s.edits : []).map((e) => {
-        const edit = rec(e);
-        return { op: edit.op, handle: edit.block, content: typeof edit.text === "string" ? edit.text : "" };
+        const edit = modelEdit.safeParse(e).data;
+        return { op: edit?.op, handle: edit?.block, content: edit?.text ?? "" };
       });
-      const snapshots = edits.map((e) => (typeof e.handle === "string" ? blocks?.get(e.handle) : undefined)).filter((b): b is BlockSnapshot => !!b);
+      const snapshots = edits.flatMap((edit) => {
+        const handle = handleText.safeParse(edit.handle).data;
+        const block = handle === undefined ? undefined : blocks?.get(handle);
+        return block ? [block] : [];
+      });
       return { tool: s.tool, pageId, edits, snapshots: [...new Map(snapshots.map((b) => [b.handle, b])).values()] };
     }
     default:
-      return { tool: typeof s.tool === "string" ? s.tool.slice(0, 40) : "" };
+      return { tool: s.tool.slice(0, 40) };
   }
 }
 
@@ -499,8 +524,8 @@ export async function planInstruction(
         read,
         tokens,
         rounds: round,
-        ...(stopped && stopped !== "rounds" ? { stopped } : {}),
-        ...(quotaLow && stopped !== "quota" ? { quotaLow: true } : {}),
+        ...(!!stopped && stopped !== "rounds" && { stopped }),
+        ...(quotaLow && stopped !== "quota" && { quotaLow: true }),
       };
     }
     // Read calls: checked, at most a few, each result within its budget.
@@ -535,7 +560,7 @@ export async function planInstruction(
 
 // The planning stream for the browser (NDJSON, one PlanEvent per line).
 // Errors before the stream starts answer with a status like other routes.
-export async function planResponse(user: Identity, raw: unknown, signal: AbortSignal): Promise<Response> {
+export async function planResponse(user: Identity, raw: Parameters<typeof planInput.parse>[0], signal: AbortSignal): Promise<Response> {
   const input = planInput.parse(raw);
   await requireMember(user, input.workspaceId);
   await requireAi(user, "actions", { workspaceId: input.workspaceId });
@@ -551,7 +576,7 @@ export async function planResponse(user: Identity, raw: unknown, signal: AbortSi
         const outcome = await planInstruction(user, input, { signal, onEvent: send });
         send({ type: "outcome", outcome });
       } catch (error) {
-        if (!(error instanceof HttpError)) console.error("KI-Plan:", (error as Error)?.message);
+        if (!(error instanceof HttpError)) console.error("KI-Plan:", errorMessage(error) || "Unknown error");
         send({ type: "error", error: error instanceof HttpError ? error.message : "Die KI-Anfrage ist fehlgeschlagen." });
       } finally {
         try {

@@ -5,8 +5,9 @@
 // load, nothing is stored in the day; hidden while there is nothing.
 // "Alle / Nur meine" in the header: the server filters (mine=1), and the
 // choice is the reader's per journal on all devices (journal.completedMine).
+import { useDocumentListener, useWindowListener } from "@/modules/ui/ui/browser-effects";
 import { usePanelQuery, useQuerySession } from "@/modules/ui/ui/query-boundary";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useMutation, type UseQueryResult } from "@tanstack/react-query";
 import { Cards, CheckCircle, CheckSquare } from "@phosphor-icons/react";
 import { LOCALE_TAG } from "@/modules/i18n/locale-tag";
@@ -21,17 +22,11 @@ type Completed = { kind?: "record" | "task" | "study"; pageId: string; rowId: st
 type List = { items: Completed[]; more: number; mine: boolean; all: number };
 
 function useCompletedRefresh(refetch: UseQueryResult<List>["refetch"]) {
-  useEffect(() => {
-    const onFocus = () => {
-      if (document.visibilityState === "visible") return refetch({ cancelRefetch: false });
-    };
-    window.addEventListener("focus", onFocus);
-    document.addEventListener("visibilitychange", onFocus);
-    return () => {
-      window.removeEventListener("focus", onFocus);
-      document.removeEventListener("visibilitychange", onFocus);
-    };
-  }, [refetch]);
+  const onFocus = () => {
+    if (document.visibilityState === "visible") return refetch({ cancelRefetch: false });
+  };
+  useWindowListener("focus", onFocus);
+  useDocumentListener("visibilitychange", onFocus);
 }
 
 export function JournalCompleted({ pageId, journalId }: { pageId: string; journalId: string }) {

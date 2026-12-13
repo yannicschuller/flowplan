@@ -20,7 +20,7 @@ import { clozeHtml } from "./study-cloze";
 import type { StudySettings } from "@/modules/shared/study-schema";
 import { isBuried } from "./study-actions";
 import { groupOf, optimizerNote, subdeckValue } from "./study-params";
-import type { Identity, Page, View } from "@/modules/shared/types";
+import type { Identity, Page, Row, View } from "@/modules/shared/types";
 import { withInkPictures } from "@/modules/notebooks/ink-pictures";
 import { mapAsync } from "@/modules/shared/each-async";
 import { cardsOfRows, deckOf, drainStudyCards, rowsOf, studyable, type Deck, type StudyableCard } from "./study-deck";
@@ -115,14 +115,14 @@ function choiceOptions(card: DerivedCard, rowId: string, candidates: Candidate[]
 }
 // Also for the cards of a public link (modules/publishing/shared-study.ts).
 export function present(card: DerivedCard, c: Pick<QueueCard, "rowId" | "sub" | "memory">, candidates: Candidate[]): ShownCard {
-  const base = { rowId: c.rowId, sub: c.sub, kind: card.kind, memory: c.memory, ...(card.hint ? { hint: clean(card.hint) } : {}), ...(card.extra ? { extra: clean(card.extra) } : {}) };
+  const base = { rowId: c.rowId, sub: c.sub, kind: card.kind, memory: c.memory, ...(!!card.hint && { hint: clean(card.hint) }), ...(!!card.extra && { extra: clean(card.extra) }) };
   if (card.cloze) {
     const { n, on } = card.cloze;
     const side = on === "front" ? card.front : card.back,
       other = on === "front" ? card.back : card.front;
     const view = (reveal: boolean): ShownSide => ("html" in side ? { html: cleanHtml(clozeHtml(side.html, n, reveal)) } : { ...side, cloze: { n, reveal } });
     const rest = sideIsEmpty(other) ? undefined : clean(other);
-    return { ...base, front: view(false), back: view(true), ...(rest ? (on === "back" ? { context: rest } : { note: rest }) : {}) };
+    return { ...base, front: view(false), back: view(true), ...(!!rest && (on === "back" ? { context: rest } : { note: rest })) };
   }
   if (card.occlusion) {
     // The picture is the card; the record's sides come with it – the front
@@ -134,8 +134,8 @@ export function present(card: DerivedCard, c: Pick<QueueCard, "rowId" | "sub" | 
       ...base,
       front: { text: "" },
       back: { text: labels.join(" · ") },
-      ...(sideIsEmpty(card.front) ? {} : { context: clean(card.front) }),
-      ...(sideIsEmpty(card.back) ? {} : { note: clean(card.back) }),
+      ...(!sideIsEmpty(card.front) && { context: clean(card.front) }),
+      ...(!sideIsEmpty(card.back) && { note: clean(card.back) }),
       occlusion: card.occlusion,
     };
   }
@@ -150,7 +150,8 @@ export function present(card: DerivedCard, c: Pick<QueueCard, "rowId" | "sub" | 
 }
 // `groups`: the person's weights of parts of the deck – a card in one
 // carries its weights (the buttons' intervals, the offline copy).
-export async function contentOf(deck: Deck, settings: StudySettings, cards: QueueCard[], pool: QueueCard[], day: string, groups?: ReadonlyMap<string, number[]>): Promise<ShownCard[]> {
+type SessionCard = QueueCard & Partial<Pick<StudyableCard, "flag" | "leech">>;
+export async function contentOf(deck: Deck, settings: StudySettings, cards: SessionCard[], pool: QueueCard[], day: string, groups?: ReadonlyMap<string, number[]>): Promise<ShownCard[]> {
   const rows = await rowsOf(deck.page.id, [...new Set(cards.map((c) => c.rowId))]);
   const cellsOf = new Map(rows.map((r) => [r.id, r.cells]));
   const derived = await cardsOfRows(settings, deck.fields, rows);
@@ -163,10 +164,9 @@ export async function contentOf(deck: Deck, settings: StudySettings, cards: Queu
     const card = derived.get(c.rowId)?.find((d) => d.sub === c.sub);
     if (!card) return [];
     // The person's flag and leech mark (#811) come with the card.
-    const marks = c as Partial<StudyableCard>;
-    const shown: ShownCard = { ...present(card, c, candidates), ...(marks.flag ? { flag: marks.flag } : {}), ...(marks.leech ? { leech: true } : {}) };
+    const shown: ShownCard = { ...present(card, c, candidates), ...(!!c.flag && { flag: c.flag }), ...(c.leech && { leech: true }) };
     if (!groups?.size) return [shown];
-    let cells: Record<string, unknown> = {};
+    let cells: Row["cells"] = {};
     try {
       cells = JSON.parse(cellsOf.get(c.rowId) || "{}");
     } catch (error) {
@@ -188,7 +188,7 @@ const queueInput = z.object({
 });
 // The deck's state for the person: counts, limits, settings and the next
 // cards with their content (up to 50; 0 for the overview only).
-export async function studyQueue(user: Identity, raw: unknown) {
+export async function studyQueue(user: Identity, raw: Parameters<typeof queueInput.parse>[0]) {
   const input = queueInput.parse(raw);
   allowSessionRead(user);
   return await queueOf(user, input);
@@ -221,7 +221,7 @@ async function queueOf(user: Identity, input: z.infer<typeof queueInput>) {
     studiedRows,
     bury: { new: mine.options.buryNew, review: mine.options.buryReviews },
     view,
-    ...(input.ahead ? { learnAhead: Math.max(0, today.end - now) } : {}),
+    ...(input.ahead && { learnAhead: Math.max(0, today.end - now) }),
   });
   const batch = sessionOrder(queue, view?.mixNew).slice(0, input.limit ?? MAX_BATCH);
   const states = { new: 0, learning: 0, review: 0, suspended: 0, buried: 0 };
@@ -238,7 +238,7 @@ async function queueOf(user: Identity, input: z.infer<typeof queueInput>) {
     params: mine.params,
     model: mine.model,
     // The overview only: the note "Parameter optimieren" (§23).
-    ...(input.limit === 0 ? { optimizer: await optimizerNote(user.id, deck.page.id, mine.model, now) } : {}),
+    ...(input.limit === 0 && { optimizer: await optimizerNote(user.id, deck.page.id, mine.model, now) }),
     limits: mine.limits,
     prefs: mine.prefs,
     deckDefaults: mine.deck,
@@ -253,7 +253,7 @@ async function queueOf(user: Identity, input: z.infer<typeof queueInput>) {
     tomorrow: cards.filter((c) => c.memory && c.memory.due >= today.end && c.memory.due < today.end + 86_400_000).length,
     cards: batch.length ? await contentOf(deck, settings, batch, cards, today.day, mine.groups) : [],
     // A session's batch with nothing left: the summary shows the streak.
-    ...(input.limit !== 0 && !batch.length ? { streak: await studyStreak(user, deck.page.workspace_id, today.day) } : {}),
+    ...(input.limit !== 0 && !batch.length && { streak: await studyStreak(user, deck.page.workspace_id, today.day) }),
   };
 }
 
@@ -270,7 +270,7 @@ const offlineInput = z.object({ pageId: uuid, zone: zoneInput });
 // of any other day), the parameters, and per study view with filters the
 // records it selects. The device builds its queue from it with the same
 // functions (modules/study/study-queue.ts, modules/study/fsrs – modules/study/study-offline.ts).
-export async function studyOffline(user: Identity, raw: unknown) {
+export async function studyOffline(user: Identity, raw: Parameters<typeof offlineInput.parse>[0]) {
   const input = offlineInput.parse(raw);
   allowSessionRead(user);
   const deck = await deckOf(user, input.pageId);
@@ -288,8 +288,8 @@ export async function studyOffline(user: Identity, raw: unknown) {
   for (const view of deck.views.filter((v) => v.type === "study")) {
     const group = effectiveFilterGroup(view);
     views[view.id] = {
-      ...(view.study ? { study: view.study } : {}),
-      ...(group && filterCount(group) > 0 ? { rows: [...new Set((await studyable(user, deck, settings, view.id)).cards.map((c) => c.rowId))] } : {}),
+      ...(!!view.study && { study: view.study }),
+      ...(!!group && filterCount(group) > 0 && { rows: [...new Set((await studyable(user, deck, settings, view.id)).cards.map((c) => c.rowId))] }),
     };
   }
   const kept = [...cards]

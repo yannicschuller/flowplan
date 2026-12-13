@@ -22,7 +22,7 @@ export const SAVE_STATUSES = [
 ] as const;
 export type SaveStatus = (typeof SAVE_STATUSES)[number];
 export const isSaveStatus = (value: unknown): value is SaveStatus =>
-  typeof value === "string" && (SAVE_STATUSES as readonly string[]).includes(value);
+  SAVE_STATUSES.some((entry) => entry === value);
 
 type T = (de: string, en: string) => string;
 export function saveStatusLabel(status: SaveStatus, t: T): string {

@@ -6,7 +6,7 @@ import { test, expect, type Page } from "@playwright/test";
 async function fixture(page: Page, title: string) {
   const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
   await page.request.post("/api/auth/demo", { headers: { origin } });
-  const command = async (data: Record<string, unknown>) => {
+  const command = async <Input extends { action: string }>(data: Input) => {
     const response = await page.request.post("/api/command", { headers: { origin }, data });
     expect(response.ok(), await response.text()).toBe(true);
     return response.json();
@@ -34,7 +34,7 @@ test("toggles collapse and expand in edit mode, keep their content and their tit
   await page.goto(`/#page=${f.host.id}`);
   const editor = page.getByLabel("Dokumentinhalt", { exact: true });
   const details = editor.locator("details");
-  const isOpen = () => details.evaluate((d) => (d as HTMLDetailsElement).open);
+  const isOpen = () => details.evaluate((d: HTMLDetailsElement) => d.open);
   const arrow = details.locator(".toggle-arrow");
   await expect(editor.getByText("Geheim", { exact: true })).toBeVisible({ timeout: 20_000 });
   expect(await isOpen()).toBe(true);

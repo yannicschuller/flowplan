@@ -1,5 +1,8 @@
 "use client";
-import { useEffect, useMemo, useState } from "react";
+import type { Hosts } from "@/modules/ui/host-slots";
+import { databaseError, useDatabaseAction, useLatestRequest } from "./database-action";
+import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
+import { useCallback, useId, useMemo, useState } from "react";
 import { BellRinging, CalendarX, Copy, ArrowsLeftRight, CopySimple, NotePencil, QrCode, SquaresFour, Trash } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { Modal, PageIcon, api } from "@/modules/ui/ui/ui";
@@ -75,7 +78,11 @@ export function RecordMenu({
 }
 
 // Choosing the database to copy or move records into.
-export function TransferDialog({
+export function TransferDialog(props: Parameters<typeof TransferDialogBody>[0]) {
+  return <TransferDialogBody key={JSON.stringify([props.pageId, props.rowIds])} {...props} />;
+}
+
+function TransferDialogBody({
   pageId,
   rowIds,
   initialMode,
@@ -88,7 +95,7 @@ export function TransferDialog({
   rowIds: string[];
   initialMode: "copy" | "move";
   canMove: boolean;
-  act: (b: Record<string, unknown>) => Promise<unknown>;
+  act: Parameters<Hosts["databaseView"]["default"]>[0]["mutate"];
   onDone: (message: string, targetId: string) => void;
   onClose: () => void;
 }) {
@@ -97,16 +104,21 @@ export function TransferDialog({
   const [target, setTarget] = useState("");
   const [query, setQuery] = useState("");
   const [mode, setMode] = useState(canMove ? initialMode : "copy");
+  if (!canMove && mode === "move") setMode("copy");
   const [addMissing, setAddMissing] = useState(true);
-  const [busy, setBusy] = useState(false);
-  useEffect(() => {
-    void api<Target[]>(`/api/transfer-targets?page=${pageId}`)
-      .then((list) => {
-        setTargets(list);
-        if (list.length === 1) setTarget(list[0].id);
-      })
-      .catch(() => setTargets([]));
-  }, [pageId]);
+  const { busy, run } = useDatabaseAction();
+  const start = useLatestRequest(pageId);
+  const [error, setError] = useState("");
+  const descriptionId = useId();
+  const loadTargets = useCallback((signal: AbortSignal) => api<Target[]>(`/api/transfer-targets?page=${pageId}`, undefined, {}, signal), [pageId]);
+  useAbortableTask(loadTargets, {
+    onSuccess: (list) => {
+      setError("");
+      setTargets(list);
+      setTarget(list.length === 1 ? list[0].id : "");
+    },
+    onError: (cause) => setError(databaseError(cause)),
+  });
   // Sorted by space, then title; twins named apart (#520).
   const entries = useDatabaseEntries(targets || NONE);
   const icons = useMemo(() => new Map((targets || []).map((x) => [x.id, x.icon])), [targets]);
@@ -116,35 +128,34 @@ export function TransferDialog({
   // All or nothing on the server, up to ROWS_BULK_MAX records (#675).
   const tooMany = n > ROWS_BULK_MAX;
   return (
-    <Modal sheet open onClose={onClose} title={n > 1 ? (mode === "move" ? t(`${n} Einträge verschieben`, `Move ${n} records`) : t(`${n} Einträge kopieren`, `Copy ${n} records`)) : mode === "move" ? t("Eintrag verschieben", "Move record") : t("Eintrag kopieren", "Copy record")}>
+    <Modal sheet open onClose={() => !busy && onClose()} title={n > 1 ? (mode === "move" ? t(`${n} Einträge verschieben`, `Move ${n} records`) : t(`${n} Einträge kopieren`, `Copy ${n} records`)) : mode === "move" ? t("Eintrag verschieben", "Move record") : t("Eintrag kopieren", "Copy record")}>
       <form
         className="transfer-dialog"
         onSubmit={async (e) => {
           e.preventDefault();
-          if (!target || tooMany) return;
-          setBusy(true);
-          try {
-            const result = (await act({ action: "rows.transfer", rowIds, targetPageId: target, mode, addMissing })) as { count: number; created: string[] } | null;
-            if (!result) return;
+          if (!target || tooMany || (mode === "move" && !canMove)) return;
+          await run(async () => {
+            const current = start();
+            const result = await act({ action: "rows.transfer", rowIds, targetPageId: target, mode, addMissing });
+            if (!result || !current()) return;
             const name = entries.find((x) => x.id === target)?.fullLabel || "";
-            const what = result.count === 1 ? t("1 Eintrag", "1 record") : t(`${result.count} Einträge`, `${result.count} records`);
+            const count = result instanceof Object && "count" in result ? result.count : undefined;
+            const what = count === 1 ? t("1 Eintrag", "1 record") : t(`${String(count)} Einträge`, `${String(count)} records`);
             onDone(
               mode === "move" ? t(`${what} nach „${name}“ verschoben.`, `${what} moved to “${name}”.`) : t(`${what} nach „${name}“ kopiert.`, `${what} copied to “${name}”.`),
               target,
             );
-          } finally {
-            setBusy(false);
-          }
+          });
         }}
       >
         {canMove && (
           <div className="segmented" role="radiogroup" aria-label={t("Art", "Kind")}>
             <label data-active={mode === "copy"}>
-              <input type="radio" name="transfer-mode" checked={mode === "copy"} onChange={() => setMode("copy")} />
+              <input disabled={busy} type="radio" name="transfer-mode" checked={mode === "copy"} onChange={() => setMode("copy")} />
               {t("Kopieren", "Copy")}
             </label>
             <label data-active={mode === "move"}>
-              <input type="radio" name="transfer-mode" checked={mode === "move"} onChange={() => setMode("move")} />
+              <input disabled={busy} type="radio" name="transfer-mode" checked={mode === "move"} onChange={() => setMode("move")} />
               {t("Verschieben", "Move")}
             </label>
           </div>
@@ -158,25 +169,25 @@ export function TransferDialog({
           <input type="search" aria-label={t("Datenbank suchen", "Search database")} placeholder={t("Datenbank suchen …", "Search database …")} value={query} onChange={(e) => setQuery(e.target.value)} />
         )}
         <div className="transfer-targets" role="radiogroup" aria-label={t("Ziel-Datenbank", "Target database")}>
-          {!targets ? (
+          {error ? <p role="alert">{error}</p> : !targets ? (
             <p className="muted">{t("Wird geladen …", "Loading …")}</p>
           ) : !targets.length ? (
             <p className="muted">{t("Es gibt keine andere Datenbank, in die du schreiben darfst.", "There is no other database you may write to.")}</p>
           ) : (
             shown.map((x) => (
               <label key={x.id} className="transfer-target" data-active={target === x.id}>
-                <input type="radio" name="transfer-target" aria-description={x.space || undefined} checked={target === x.id} onChange={() => setTarget(x.id)} />
+                <input disabled={busy} type="radio" name="transfer-target" aria-describedby={x.space ? descriptionId + x.id : undefined} checked={target === x.id} onChange={() => setTarget(x.id)} />
                 <PageIcon name={icons.get(x.id) || ""} size={16} />
-                <span className="transfer-target-name [display:grid] min-w-[0]">
+                <span className="transfer-target-name display-grid min-w-[0]">
                   <span>{x.label}</span>
-                  {x.space && <small aria-hidden="true">{x.space}</small>}
+                  {x.space && <small id={descriptionId + x.id} aria-hidden="true">{x.space}</small>}
                 </span>
               </label>
             ))
           )}
         </div>
         <label className="checkbox-label">
-          <input type="checkbox" checked={addMissing} onChange={(e) => setAddMissing(e.target.checked)} />
+          <input type="checkbox" disabled={busy} checked={addMissing} onChange={(e) => setAddMissing(e.target.checked)} />
           {t("Fehlende Eigenschaften im Ziel anlegen", "Create missing properties in the target")}
         </label>
         <p className="muted small">
@@ -188,10 +199,10 @@ export function TransferDialog({
           </p>
         )}
         <div className="modal-actions">
-          <button type="button" className="button" onClick={onClose}>
+          <button type="button" className="button" disabled={busy} onClick={onClose}>
             {t("Abbrechen", "Cancel")}
           </button>
-          <button className="button primary" disabled={busy || !target || tooMany}>
+          <button className="button primary" disabled={busy || !target || tooMany || (mode === "move" && !canMove)}>
             {busy ? t("Wird übertragen …", "Transferring …") : mode === "move" ? t("Verschieben", "Move") : t("Kopieren", "Copy")}
           </button>
         </div>

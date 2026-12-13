@@ -2,7 +2,8 @@
 // "In der Terminsuche zeigen" (#953, Settings → Benachrichtigungen, while
 // meetings are on): whether others who plan a meeting see when this person
 // is busy – only busy blocks, never titles (modules/scheduling/freebusy.ts).
-import { useEffect, useState } from "react";
+import { useCallback, useState } from "react";
+import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
 import { moduleShownIn } from "@/modules/instance/feature-modules";
 import { useHiddenModules } from "@/modules/feature-modules/feature-modules-client";
 import { useT } from "@/modules/i18n/ui/i18n";
@@ -13,15 +14,17 @@ export function FreeBusySetting() {
   const t = useT();
   const shown = moduleShownIn(useHiddenModules(), "scheduling");
   const [off, setOff] = useState<boolean | null>(null);
-  useEffect(() => {
+  const load = useCallback(async (signal: AbortSignal) => {
     if (!shown) return;
-    api<{ freebusyOff: boolean }>("/api/scheduling/settings")
-      .then((s) => setOff(s.freebusyOff))
-      .catch((e: unknown) => {
-        console.error("The free/busy setting could not be loaded", e);
-        setOff(null);
-      });
+    const settings = await api<{ freebusyOff: boolean }>("/api/scheduling/settings", undefined, {}, signal);
+    if (!signal.aborted) setOff(settings.freebusyOff);
   }, [shown]);
+  useAbortableTask(load, {
+    onError: () => {
+      console.error("The free/busy setting could not be loaded");
+      setOff(null);
+    },
+  });
   if (!shown || off === null) return null;
   return (
     <SettingGroup id="freebusy" title={t("Meetings", "Meetings")}>

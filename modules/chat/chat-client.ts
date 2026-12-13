@@ -190,7 +190,7 @@ export function refsOfText(text: string): RefPart[] {
 // The people a text mentions and whether it mentions @channel: what the
 // server stores of a message, and for an encrypted message, whose text the
 // server cannot read, what the browser sends along.
-export function mentionsOf(text: string): { people: string[]; channel: boolean } {
+export function mentionsOf(text: string) {
   const refs = refsOfText(text);
   const people = new Set(refs.flatMap((r) => (r.kind === "user" ? [r.id] : [])));
   return { people: [...people].slice(0, CHAT_LIMITS.mentions), channel: refs.some((r) => r.kind === "channel") };
@@ -201,7 +201,7 @@ export function mentionsOf(text: string): { people: string[]; channel: boolean }
 // Markdown rule touches, and is put back when the text is drawn.
 const OPEN = "",
   CLOSE = "";
-export function protectTokens(text: string): { text: string; tokens: TokenPart[] } {
+export function protectTokens(text: string) {
   const tokens: TokenPart[] = [];
   const out = replaceTokens(text.replace(/[]/g, ""), (part) => {
     tokens.push(part);
@@ -249,7 +249,7 @@ export function toComposer(
   text: string,
   refs: { users: Record<string, string | null>; pages: Record<string, { title: string } | null> },
   words: { untitled: string },
-): { text: string; refs: ComposerRef[] } {
+) {
   const out: ComposerRef[] = [];
   const shown = text.replace(TOKEN, (token: string, user?: string, page?: string) => {
     if (user) {
@@ -281,15 +281,15 @@ export function triggerAt(text: string, caret: number): Trigger | null {
   const before = text.slice(0, caret);
   const match = /(^|[\s(])([@#])([^\s@#<>]{1,40}(?: [^\s@#<>]{0,40})?|)$/u.exec(before);
   if (!match) return null;
-  return { kind: match[2] as "@" | "#", query: match[3], start: match.index + match[1].length };
+  return { kind: match[2] === "@" ? "@" : "#", query: match[3], start: match.index + match[1].length };
 }
 // The text with the picked label in place of the trigger and what was typed.
-export function applyChoice(text: string, trigger: Trigger, caret: number, label: string): { text: string; caret: number } {
+export function applyChoice(text: string, trigger: Trigger, caret: number, label: string) {
   const insert = `${label} `;
   return { text: text.slice(0, trigger.start) + insert + text.slice(caret), caret: trigger.start + insert.length };
 }
 // Bold, italic and code around the selection (or an empty pair at the caret).
-export function wrapSelection(text: string, start: number, end: number, marker: string): { text: string; start: number; end: number } {
+export function wrapSelection(text: string, start: number, end: number, marker: string) {
   const selected = text.slice(start, end);
   if (selected.startsWith(marker) && selected.endsWith(marker) && selected.length >= 2 * marker.length) {
     const inner = selected.slice(marker.length, selected.length - marker.length);

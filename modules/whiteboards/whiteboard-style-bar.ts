@@ -22,7 +22,7 @@ export function placeStyleBar(
   board: { w: number; h: number },
   avoid: ScreenRect,
   focus?: ScreenRect | null,
-): { left: number; top: number } {
+) {
   const above = (r: ScreenRect) => r.top - GAP - bar.h;
   const below = (r: ScreenRect) => r.bottom + GAP;
   const fit = (r: ScreenRect) =>

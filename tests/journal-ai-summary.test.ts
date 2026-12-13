@@ -4,6 +4,8 @@
 // saving the preview as a page – once per period, then open or replace.
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
+import { z } from "zod";
+import { hasStatus } from "./helpers/rejection";
 import { createHash, randomBytes } from "node:crypto";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -23,7 +25,9 @@ const { journalSummaryPrompt } = await import("../modules/ai/prompts");
 const { aiJournalSummaryResponse } = await import("../modules/ai/journal-summary");
 const { existingAiSummary } = await import("../modules/journal/journal-summary");
 const { startOllamaMock } = await import("./helpers/ai-mock");
+import type { journalSummaryInput } from "../modules/ai/journal-summary";
 import type { Identity, Page } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 const { enterContentLocale } = await import("../modules/platform/content-locale");
 // German texts expected: content outside of a request in German, not in the default language.
 enterContentLocale("de");
@@ -43,7 +47,7 @@ const wid = await createWorkspace(jana.id, "Journal");
 await run("INSERT INTO members VALUES(?,?,?)", wid, vera.id, "viewer");
 const space = (await bootstrap(jana, wid)).spaces[0].id;
 const page = async (title: string, kind: string) =>
-  ((await command(jana, { action: "page.create", workspaceId: wid, spaceId: space, title, kind })) as { id: string }).id;
+  createdResult(await command(jana, { action: "page.create", workspaceId: wid, spaceId: space, title, kind })).id;
 const journalId = await page("Mein Journal", "journal");
 const journal = async () => (await one<Page>("SELECT * FROM pages WHERE id=?", journalId))!;
 const write = async (pageId: string, html: string) => await run("UPDATE documents SET state=NULL,html=? WHERE page_id=?", html, pageId);
@@ -66,9 +70,8 @@ after(() => mock.close());
 mock.answer = () => "## Highlights & achievements\n- Moved\n## Chronological overview\nTuesday: packed.\n## Open items & follow-ups\n- Strom ummelden";
 const never = new AbortController().signal;
 const week = { from: "2026-09-28", to: "2026-10-04" };
-const summarize = (user: Identity, body: Record<string, unknown> = {}) =>
+const summarize = (user: Identity, body: Partial<z.input<typeof journalSummaryInput>> = {}) =>
   aiJournalSummaryResponse(user, { journalId, ...week, locale: "en", ...body }, never);
-const status = (e: unknown) => (e as { status?: number }).status;
 
 test("the periods of the review: a week of seven days or a whole month", () => {
   assert.deepEqual(reviewPeriod("2026-09-28", "2026-10-04"), { kind: "week", key: "2026-09-28" });
@@ -159,7 +162,7 @@ test("refused: other periods, an empty period, not a journal, no access, the fea
   await assert.rejects(summarize(jana, { from: "2026-08-03", to: "2026-08-09" }), /keine Einträge/);
   const doc = await page("Notizen", "document");
   await assert.rejects(summarize(jana, { journalId: doc }), /kein Journal/);
-  await assert.rejects(summarize(stranger), (e) => status(e) === 403 || status(e) === 404);
+  await assert.rejects(summarize(stranger), (e) => hasStatus(e, 403) || hasStatus(e, 404));
   await command(jana, { action: "ai.settings", features: { summarize: false } });
   await assert.rejects(summarize(jana), /in deinen Einstellungen ausgeschaltet/);
   await command(jana, { action: "ai.settings", features: { summarize: true } });
@@ -173,11 +176,16 @@ test("refused: other periods, an empty period, not a journal, no access, the fea
 });
 
 test("saving the preview: a sub page of the journal, once per period; asked again open or replace", async () => {
-  const save = async (body: Record<string, unknown>, as = jana) =>
-    (await command(as, { action: "journal.aiSummary", pageId: journalId, ...week, ...body })) as { id: string; existing: boolean; replaced?: boolean };
+  const save = (body: Partial<typeof week> & { markdown: string; replace?: boolean }, as = jana) =>
+    command(as, { action: "journal.aiSummary", pageId: journalId, ...week, ...body });
+  const savedSummary = z.object({ id: z.string(), existing: z.boolean(), replaced: z.boolean().optional() });
+  function assertSaved(result: Awaited<ReturnType<typeof save>>): asserts result is z.input<typeof savedSummary> {
+    savedSummary.parse(result);
+  }
   const markdown = "## Highlights & achievements\n- Umgezogen ![x](https://evil.example/p.png)\n## Chronological overview\nDienstag: <script>alert(1)</script>\n## Open items & follow-ups\n- Strom ummelden";
   assert.equal(await existingAiSummary(jana, await journal(), week.from, week.to), null);
   const created = await save({ markdown });
+  assertSaved(created);
   assert.equal(created.existing, false);
   const saved = (await one<Page>("SELECT * FROM pages WHERE id=?", created.id))!;
   assert.equal(saved.parent_id, journalId);
@@ -214,6 +222,7 @@ test("saving the preview: a sub page of the journal, once per period; asked agai
 
   // The month: a page of its own.
   const month = await save({ from: "2026-09-01", to: "2026-09-30", markdown: "## M\n- Monat" });
+  assertSaved(month);
   assert.notEqual(month.id, created.id);
   assert.match((await one<Page>("SELECT * FROM pages WHERE id=?", month.id))!.title, /^KI-Zusammenfassung September 2026$/);
   assert.equal(await existingAiSummary(jana, await journal(), "2026-09-01", "2026-09-30"), month.id);
@@ -221,21 +230,23 @@ test("saving the preview: a sub page of the journal, once per period; asked agai
   // Refused: other periods, an empty answer, readers.
   await assert.rejects(save({ to: "2026-10-05", markdown: "x" }), /Nur eine Woche oder ein ganzer Monat/);
   await assert.rejects(save({ markdown: "  " }));
-  await assert.rejects(save({ markdown: "x" }, vera), (e) => status(e) === 403);
+  await assert.rejects(save({ markdown: "x" }, vera), (e) => hasStatus(e, 403));
   // In the trash: a new one may be made.
   await command(jana, { action: "page.delete", pageId: created.id });
   assert.equal(await existingAiSummary(jana, await journal(), week.from, week.to), null);
-  assert.equal((await save({ markdown: "## Neu" })).existing, false);
+  const recreated = await save({ markdown: "## Neu" });
+  assertSaved(recreated);
+  assert.equal(recreated.existing, false);
 });
 
 test("a journal with a PIN: no AI call, locked or unlocked", async () => {
   mock.chats.length = 0;
   await command(jana, { action: "journal.lock", pageId: journalId, pin: "471108" });
   await command(jana, { action: "journal.relock", pageId: journalId });
-  await assert.rejects(summarize(jana), (e) => status(e) === 423);
+  await assert.rejects(summarize(jana), (e) => hasStatus(e, 423));
   await assert.rejects(
     command(jana, { action: "journal.aiSummary", pageId: journalId, ...week, markdown: "x", replace: true }),
-    (e) => status(e) === 423,
+    (e) => hasStatus(e, 423),
   );
   await command(jana, { action: "journal.unlock", pageId: journalId, pin: "471108" });
   await assert.rejects(summarize(jana), /für die KI gesperrt/);

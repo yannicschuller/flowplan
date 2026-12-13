@@ -2,6 +2,7 @@ import { test, expect, type Page } from "@playwright/test";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
 import { join } from "node:path";
+import { createdResult } from "../helpers/created-result";
 
 // #764: "Dein Papierkorb ist leer." waits for the deleted records and files.
 // It used to show on first paint for a trash holding only records or only
@@ -34,7 +35,7 @@ async function ownWorkspace(page: Page) {
   });
   const response = await page.request.post("/api/command", { headers: { origin }, data: { action: "workspace.create", name: "Papierkorb" } });
   expect(response.ok(), await response.text()).toBe(true);
-  const workspace = (await response.json()).id as string;
+  const workspace = createdResult(await response.json()).id;
   const boot = await (await page.request.get(`/api/bootstrap?workspace=${workspace}`)).json();
   // Nothing deleted in it: only the records and files below decide.
   expect(boot.pages.filter((p: { deleted_at?: string | null }) => p.deleted_at)).toEqual([]);
@@ -62,7 +63,7 @@ test("the empty trash notice does not flash before records and files load", asyn
   page.on("pageerror", (e) => errors.push(e.message));
   // Notes whether the notice ever appeared.
   await page.addInitScript(() => {
-    const w = window as unknown as { emptySeen?: boolean };
+    const w: Window & { emptySeen?: boolean } = window;
     new MutationObserver(() => {
       if (document.querySelector(".empty-state")?.textContent?.includes("Dein Papierkorb ist leer.")) w.emptySeen = true;
     }).observe(document, { childList: true, subtree: true, characterData: true });
@@ -74,7 +75,10 @@ test("the empty trash notice does not flash before records and files load", asyn
   await open(page, [record]);
   await expect(page.getByRole("region", { name: "Gelöschte Einträge" })).toContainText("Gelöschter Eintrag", { timeout: 10_000 });
   await page.waitForTimeout(300);
-  expect(await page.evaluate(() => (window as unknown as { emptySeen?: boolean }).emptySeen ?? false)).toBe(false);
+  expect(await page.evaluate(() => {
+    const w: Window & { emptySeen?: boolean } = window;
+    return w.emptySeen ?? false;
+  })).toBe(false);
   await expect(page.getByText("Dein Papierkorb ist leer.")).toHaveCount(0);
 
   // Nothing at all: the notice comes, once both have answered.

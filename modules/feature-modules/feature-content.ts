@@ -34,7 +34,7 @@ import { timeEntriesTable } from "@/modules/platform/db-schema/time-entries";
 import { HttpError } from "@/modules/platform/http-error";
 import { requireAdmin, requireMember } from "@/modules/workspaces/permissions";
 import { FEATURE_MODULES, PAGE_KIND_MODULE, VIEW_MODULE, type FeatureModule } from "@/modules/instance/feature-modules";
-import type { Identity, PageKind } from "@/modules/shared/types";
+import type { Identity } from "@/modules/shared/types";
 
 export const featureCountsInput = z.object({ scope: z.enum(["me", "workspace", "instance"]), workspaceId: z.uuid().optional() });
 export type FeatureCounts = Partial<Record<FeatureModule, number>>;
@@ -54,6 +54,8 @@ const authored = (s: Scope, author: PgColumn, workspace: PgColumn = pagesTable.w
 const total = async (rows: PromiseLike<{ n: number }[]>) => Number((await rows)[0]?.n || 0);
 const onPage = (column: PgColumn) => eq(pagesTable.id, column);
 
+const pageModules: Partial<Record<string, FeatureModule>> = PAGE_KIND_MODULE;
+const viewModules: Partial<Record<string, FeatureModule>> = VIEW_MODULE;
 export async function countFeatureContent(s: Scope): Promise<FeatureCounts> {
   const out: FeatureCounts = {};
   const where = pageFilter(s);
@@ -65,7 +67,7 @@ export async function countFeatureContent(s: Scope): Promise<FeatureCounts> {
     .where(and(live, isNull(pagesTable.journal_date), where))
     .groupBy(pagesTable.kind);
   for (const k of kinds) {
-    const module = PAGE_KIND_MODULE[k.kind as PageKind];
+    const module = k.kind === null ? undefined : pageModules[k.kind];
     if (module) out[module] = (out[module] || 0) + Number(k.n);
   }
   // Databases with a view of a block's type, once per database and block.
@@ -77,9 +79,11 @@ export async function countFeatureContent(s: Scope): Promise<FeatureCounts> {
   for (const d of dbs) {
     let types: string[] = [];
     try {
-      types = (JSON.parse(d.views) as { type: string }[]).map((v) => v.type);
+      const views: unknown = JSON.parse(d.views);
+      if (!Array.isArray(views)) continue;
+      types = views.map((v) => v.type);
     } catch {}
-    for (const module of new Set(types.map((t) => VIEW_MODULE[t as keyof typeof VIEW_MODULE]).filter(Boolean) as FeatureModule[])) out[module] = (out[module] || 0) + 1;
+    for (const module of new Set(types.map((t) => viewModules[t]).filter((m) => m !== undefined))) out[module] = (out[module] || 0) + 1;
   }
   const n = { n: count() };
   out.comments =
@@ -120,10 +124,10 @@ export async function countFeatureContent(s: Scope): Promise<FeatureCounts> {
       .where(and(isNull(chatMessagesTable.deleted_at), authored(s, chatMessagesTable.author_id, chatChannelsTable.workspace_id))),
   );
   out.marketplace = await total(orm.select(n).from(pluginsTable).where(authored(s, pluginsTable.created_by, pluginsTable.workspace_id)));
-  return Object.fromEntries(FEATURE_MODULES.filter((m) => out[m] !== undefined).map((m) => [m, out[m]!])) as FeatureCounts;
+  return Object.fromEntries(FEATURE_MODULES.filter((m) => out[m] !== undefined).map((m) => [m, out[m]!]));
 }
 
-export async function featureContentCounts(user: Identity, input: unknown): Promise<{ counts: FeatureCounts }> {
+export async function featureContentCounts(user: Identity, input: Parameters<typeof featureCountsInput.parse>[0]): Promise<{ counts: FeatureCounts }> {
   const b = featureCountsInput.parse(input);
   if (b.scope === "instance") {
     // Like admin.*: never with an API token.

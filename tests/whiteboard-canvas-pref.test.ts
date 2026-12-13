@@ -4,10 +4,12 @@
 // validated and delivered with the bootstrap; boards' colours stay as stored.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { statusOrZod } from "./helpers/rejection";
 import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Identity } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-wb-canvas-"));
 const { run, id, one } = await import("../modules/platform/db");
 const { createWorkspace } = await import("../modules/workspaces/seed");
@@ -16,13 +18,13 @@ const pref = { ...(await import("../modules/shared/whiteboard-canvas-pref")), ..
 const { commandActions } = await import("../modules/api/openapi");
 const { SETTINGS_SECTIONS } = await import("../modules/settings-kit/settings-sections");
 
-async function account(name: string) {
+async function account(name: string): Promise<Identity> {
   const uid = id();
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${name}@example.test`);
-  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" } as Identity;
+  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" };
 }
-const rejects = async (fn: () => Promise<unknown>) =>
-  await assert.rejects(fn, (e: unknown) => (e as { status?: number }).status === 400 || (e as Error).name === "ZodError");
+const rejects = async <Result>(fn: () => Promise<Result>) =>
+  await assert.rejects(fn, statusOrZod(400));
 
 test("follows the colour scheme by default; only an explicit “light” keeps it light", () => {
   assert.equal(pref.DEFAULT_WHITEBOARD_CANVAS, "theme");
@@ -50,7 +52,7 @@ test("each person saves the choice; the board itself is unchanged; values are va
   const boot = await bootstrap(anna, wid);
   assert.equal(boot.whiteboardCanvas, "theme", "never chosen: the default");
   assert.equal((await one<{ whiteboard_canvas: string | null }>("SELECT whiteboard_canvas FROM users WHERE id=?", anna.id))?.whiteboard_canvas, null);
-  const board = (await command(anna, { action: "page.create", workspaceId: wid, spaceId: boot.spaces[0].id, title: "Board", kind: "whiteboard" })) as { id: string };
+  const board = createdResult(await command(anna, { action: "page.create", workspaceId: wid, spaceId: boot.spaces[0].id, title: "Board", kind: "whiteboard" }));
   const before = await one<{ updated_at: unknown }>("SELECT updated_at FROM pages WHERE id=?", board.id);
 
   assert.deepEqual(await command(anna, { action: "profile.whiteboardCanvas", whiteboardCanvas: "light" }), { whiteboardCanvas: "light" });

@@ -4,7 +4,8 @@ export type { PageRef } from "@/modules/whiteboards/ui/page-reference";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { pressureOutline } from "@/modules/whiteboards/whiteboard-tools";
 import { LibraryIcon } from "@/modules/ui/ui/library-icons";
-import { Suspense, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { Suspense, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { useSubscription } from "@/modules/ui/ui/effects";
 import { placeholderKey, usePlaceholder } from "@/modules/files/ui/image-placeholder";
 import { safeImageSource, type WhiteboardItem } from "@/modules/whiteboards/whiteboard-model";
 import { connectorGeometry, connectorLabelBox, contentBounds, shapePath } from "@/modules/whiteboards/whiteboard-geometry";
@@ -69,14 +70,12 @@ function TextBox({
   // Text that does not fit is never cut silently (#1017): it starts at the
   // top and a mark at the bottom edge shows that more follows. Measured
   // after every render, like the board lays out the text (CSS).
-  const box = useRef<HTMLDivElement>(null);
   const [cut, setCut] = useState(false);
-  useLayoutEffect(() => {
-    const el = box.current;
+  const measure = (el: HTMLDivElement | null) => {
     if (!el) return;
     const over = el.scrollHeight > el.clientHeight + 1;
     if (over !== cut) setCut(over);
-  });
+  };
   const fit = hasTextFit(item) ? textFitOf(item) : null;
   const w = Math.max(1, item.w),
     h = Math.max(1, item.h - top);
@@ -86,7 +85,7 @@ function TextBox({
     <>
       <foreignObject x={0} y={top} width={w} height={h}>
         <div
-          ref={box}
+          ref={measure}
           className={`wb-text${boardFontClass(item)}${cut ? " wb-text-cut" : ""}`}
           data-fit={fit && fit !== "fixed" ? fit : undefined}
           data-text-cut={cut ? "" : undefined}
@@ -167,6 +166,8 @@ function rowCardValue(prop: RowCardProp) {
   if (prop.raw === undefined || !prop.format) return prop.value;
   return displayText(prop.format, prop.raw).slice(0, 60) || prop.value;
 }
+type CellStyle = CSSProperties & Record<`--wb-cell-${string}`, string>;
+
 function ShapeBody({
   item,
   items,
@@ -530,6 +531,17 @@ function ShapeBody({
     }
     case "table": {
       const { cells, cols } = tableShape(item);
+      const gridStyle: CellStyle = {
+        gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`,
+        gridTemplateRows: `repeat(${cells.length}, minmax(0, 1fr))`,
+        fontSize: item.fontSize || 14,
+        // Cell text, header and grid lines follow the board's
+        // display colours like every other item (dark mode).
+        "--wb-cell-text": colors.text("#1f2937", colors.fill("#ffffff")),
+        "--wb-cell-head": colors.fill("#f1f3f5"),
+        "--wb-cell-head-text": colors.text("#1f2937", colors.fill("#f1f3f5")),
+        "--wb-cell-line": colors.line("#dee2e6"),
+      };
       return (
         <g transform={transform}>
           <rect
@@ -543,39 +555,23 @@ function ShapeBody({
             width={Math.max(1, item.w)}
             height={Math.max(1, item.h)}
           >
-            <div
-              className="wb-table-grid"
-              style={
-                {
-                  gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`,
-                  gridTemplateRows: `repeat(${cells.length}, minmax(0, 1fr))`,
-                  fontSize: item.fontSize || 14,
-                  // Cell text, header and grid lines follow the board's
-                  // display colours like every other item (dark mode).
-                  "--wb-cell-text": colors.text("#1f2937", colors.fill("#ffffff")),
-                  "--wb-cell-head": colors.fill("#f1f3f5"),
-                  "--wb-cell-head-text": colors.text("#1f2937", colors.fill("#f1f3f5")),
-                  "--wb-cell-line": colors.line("#dee2e6"),
-                } as CSSProperties
-              }
-            >
+            <div className="wb-table-grid" style={gridStyle}>
               {cells.flatMap((row, r) =>
                 Array.from({ length: cols }, (_, c) => {
                   // Colours of whole rows and columns (#455).
                   const fill = cellFill(item, r, c);
+                  const fillStyle: CellStyle | undefined = fill
+                    ? {
+                        "--wb-cell-fill": colors.fill(fill),
+                        "--wb-cell-fill-text": colors.text("#1f2937", colors.fill(fill)),
+                      }
+                    : undefined;
                   return (
                     <div
                       key={`${r}:${c}`}
                       className={`wb-cell${isHeadCell(item, r, c) ? " head" : ""}${fill ? " filled" : ""}`}
                       data-cell={`${r}:${c}`}
-                      style={
-                        fill
-                          ? ({
-                              "--wb-cell-fill": colors.fill(fill),
-                              "--wb-cell-fill-text": colors.text("#1f2937", colors.fill(fill)),
-                            } as CSSProperties)
-                          : undefined
-                      }
+                      style={fillStyle}
                     >
                       <TableCellContent text={row[c] || ""} links={item.links} />
                     </div>
@@ -809,13 +805,17 @@ export function WhiteboardStatic({
 function BoardImage({ src, w, h, fit = "xMidYMid meet" }: { src: string; w: number; h: number; fit?: string }) {
   const entry = usePlaceholder(src);
   const [state, setState] = useState<{ src: string; phase: "loaded" | "instant" | "settled" } | null>(null);
-  const mounted = useRef(0);
-  useEffect(() => {
-    mounted.current = performance.now();
+  const mounted = useRef<{ src: string; at: number } | null>(null);
+  useSubscription(() => {
+    mounted.current = { src, at: performance.now() };
+    return () => {
+      if (mounted.current?.src === src) mounted.current = null;
+    };
   }, [src]);
-  useEffect(() => {
-    if (state?.src !== src || state.phase !== "loaded") return;
-    const timer = setTimeout(() => setState({ src, phase: "settled" }), 340);
+  useSubscription(() => {
+    const timer = state?.src === src && state.phase === "loaded"
+      ? setTimeout(() => setState({ src, phase: "settled" }), 340)
+      : undefined;
     return () => clearTimeout(timer);
   }, [state, src]);
   const phase = state?.src === src ? state.phase : null;
@@ -831,7 +831,7 @@ function BoardImage({ src, w, h, fit = "xMidYMid meet" }: { src: string; w: numb
         height={h}
         preserveAspectRatio={fit}
         className={fades ? `fp-fade${phase ? " is-loaded" : ""}${phase === "instant" ? " fp-instant" : ""}` : undefined}
-        onLoad={() => setState({ src, phase: performance.now() - mounted.current < 60 ? "instant" : "loaded" })}
+        onLoad={() => setState({ src, phase: performance.now() - (mounted.current?.at ?? 0) < 60 ? "instant" : "loaded" })}
         onError={() => setState({ src, phase: "settled" })}
       />
     </>

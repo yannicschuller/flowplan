@@ -47,7 +47,7 @@ import { contentLocale } from "@/modules/platform/content-locale";
 import { translate, type Locale } from "@/modules/i18n/i18n";
 import { userLocale } from "@/modules/platform/user-locale";
 import { recurrenceSchema, recurrenceText, type Recurrence } from "@/modules/shared/recurrence";
-import type { Identity, Space } from "@/modules/shared/types";
+import type { Field, Identity, Space, View } from "@/modules/shared/types";
 import { buildIcs, type IcsAttendee } from "./ics";
 import { isOccurrence, localToMs, msToLocal, nextOccurrence, occurrenceStarts, runningAt, seriesEndMs, validLocal, validZone, type MeetingTime } from "@/modules/shared/time";
 import { signToken } from "./tokens";
@@ -108,7 +108,7 @@ function icsFor(m: MeetingRow, to: IcsAttendee, change: Change, organizer: strin
     organizer: { name: organizer || "K-Note", email: config ? senderAddress(config) : "flowplan@localhost" },
     attendees: [to],
     stamp: Date.now(),
-    ...(change.occurrence !== undefined ? { occurrence: change.occurrence } : {}),
+    ...(change.occurrence !== undefined && { occurrence: change.occurrence }),
   });
 }
 const partstat = (r: Response): IcsAttendee["partstat"] => (r === "accepted" ? "ACCEPTED" : r === "declined" ? "DECLINED" : r === "tentative" ? "TENTATIVE" : "NEEDS-ACTION");
@@ -283,7 +283,7 @@ async function insertAttendees(meetingId: string, people: { id: string; name: st
 }
 const startsAndEnds = (t: MeetingTime) => ({ starts_at: localToMs(t.start_local, t.time_zone), ends_at: seriesEndMs(t) });
 
-export async function createMeeting(user: Identity, input: unknown, now = Date.now()) {
+export async function createMeeting(user: Identity, input: Parameters<typeof createInput.parse>[0], now = Date.now()) {
   const b = createInput.parse(input);
   if (user.apiScope === "read") fail(403, "Dieses API-Token darf nur lesen.");
   if (!(await fullMember(user, b.workspaceId))) fail(403, "Keine Berechtigung für diesen Arbeitsbereich.");
@@ -332,7 +332,7 @@ export async function createMeeting(user: Identity, input: unknown, now = Date.n
   }
   let m = (await meetingRow(id))!;
   if (b.spaceId) await createMinutes(user, m);
-  if (b.calendar) await calendarRecord(user, m, b.calendar).catch(() => null);
+  if (b.calendar) await calendarRecord(user, m, b.calendar).catch(() => console.error("Failed to create the meeting calendar record"));
   if (b.guestLink || emails.length) {
     const { enableGuestLink } = await import("./guests");
     if (!(await moduleOffIn("guestlinks", b.workspaceId)) && !(await moduleOffIn("calls", b.workspaceId))) await enableGuestLink(user, (await meetingRow(id))!, now);
@@ -354,12 +354,13 @@ async function calendarRecord(user: Identity, m: MeetingRow, calendar: { pageId:
     .limit(1);
   if (!db) return null;
   const { scheduleFields } = await import("@/modules/database-model/database-timeline");
-  const fieldsList = JSON.parse(db.fields) as import("@/modules/shared/types").Field[];
-  const view = (JSON.parse(db.views) as import("@/modules/shared/types").View[]).find((v) => v.id === calendar.viewId);
+  const fieldsList: Field[] = JSON.parse(db.fields);
+  const views: View[] = JSON.parse(db.views);
+  const view = views.find((v) => v.id === calendar.viewId);
   if (!view) return null;
   const { start, end } = scheduleFields(fieldsList, view);
   if (!start) return null;
-  const cells: Record<string, unknown> = { [fieldsList[0]?.id || "title"]: m.title, [start.id]: new Date(m.starts_at).toISOString() };
+  const cells = { [fieldsList[0]?.id || "title"]: m.title, [start.id]: new Date(m.starts_at).toISOString() };
   if (end) cells[end.id] = new Date(m.starts_at + m.duration_min * 60_000).toISOString();
   const command = registeredCommandRunner();
   const rowId = newId();
@@ -373,12 +374,13 @@ async function moveCalendarRecord(user: Identity, m: MeetingRow) {
   const [db] = await orm.select({ fields: databasesTable.fields, views: databasesTable.views }).from(databasesTable).where(eq(databasesTable.page_id, m.db_page_id)).limit(1);
   if (!row || !db) return;
   const { scheduleFields } = await import("@/modules/database-model/database-timeline");
-  const fieldsList = JSON.parse(db.fields) as import("@/modules/shared/types").Field[];
-  const view = (JSON.parse(db.views) as import("@/modules/shared/types").View[]).find((v) => v.type === "calendar");
+  const fieldsList: Field[] = JSON.parse(db.fields);
+  const views: View[] = JSON.parse(db.views);
+  const view = views.find((v) => v.type === "calendar");
   if (!view) return;
   const { start, end } = scheduleFields(fieldsList, view);
   if (!start) return;
-  const cells: Record<string, unknown> = { [fieldsList[0]?.id || "title"]: m.title, [start.id]: new Date(m.starts_at).toISOString() };
+  const cells = { [fieldsList[0]?.id || "title"]: m.title, [start.id]: new Date(m.starts_at).toISOString() };
   if (end) cells[end.id] = new Date(m.starts_at + m.duration_min * 60_000).toISOString();
   const command = registeredCommandRunner();
   try {
@@ -386,7 +388,7 @@ async function moveCalendarRecord(user: Identity, m: MeetingRow) {
   } catch {}
 }
 
-export async function updateMeeting(user: Identity, input: unknown, now = Date.now()) {
+export async function updateMeeting(user: Identity, input: Parameters<typeof updateInput.parse>[0], now = Date.now()) {
   const b = updateInput.parse(input);
   const { m } = await requireMeeting(user, b.meetingId, true);
   await requireModuleIn("scheduling", m.workspace_id);
@@ -448,7 +450,7 @@ export const cancelInput = z.object({ meetingId: uuid, occurrence: z.number().in
 // The whole meeting (CANCEL to everyone, then it is deleted with its
 // invited addresses), or one occurrence of a series (skipped in the rule,
 // CANCEL with its RECURRENCE-ID). Minutes pages stay.
-export async function cancelMeeting(user: Identity, input: unknown, now = Date.now()) {
+export async function cancelMeeting(user: Identity, input: Parameters<typeof cancelInput.parse>[0], now = Date.now()) {
   const b = cancelInput.parse(input);
   const { m } = await requireMeeting(user, b.meetingId, true);
   if (b.occurrence !== undefined) {
@@ -490,7 +492,7 @@ export async function cancelMeeting(user: Identity, input: unknown, now = Date.n
 }
 
 export const respondInput = z.object({ meetingId: uuid, response: z.enum(["accepted", "declined", "tentative"]) });
-export async function respondMeeting(user: Identity, input: unknown, now = Date.now()) {
+export async function respondMeeting(user: Identity, input: Parameters<typeof respondInput.parse>[0], now = Date.now()) {
   const b = respondInput.parse(input);
   const { m, access } = await requireMeeting(user, b.meetingId);
   if (!access.attendee) fail(403, TEXTS.notInvited);
@@ -504,7 +506,7 @@ export async function respondByToken(meeting: MeetingRow, attendee: AttendeeRow,
 
 // The opened minutes page of an occurrence (made when missing).
 export const minutesInput = z.object({ meetingId: uuid, occurrence: z.number().int().positive().optional() });
-export async function openMinutes(user: Identity, input: unknown) {
+export async function openMinutes(user: Identity, input: Parameters<typeof minutesInput.parse>[0]) {
   const b = minutesInput.parse(input);
   const { m } = await requireMeeting(user, b.meetingId);
   if (!ruleOf(m)) return { pageId: m.page_id };
@@ -516,7 +518,7 @@ export async function openMinutes(user: Identity, input: unknown) {
 // Action items of a minutes page (its open tasks) as records of a database
 // the person may add to – each task once (sched_actions).
 export const actionsInput = z.object({ meetingId: uuid, pageId: uuid, databaseId: uuid });
-export async function takeActionItems(user: Identity, input: unknown) {
+export async function takeActionItems(user: Identity, input: Parameters<typeof actionsInput.parse>[0]) {
   const b = actionsInput.parse(input);
   const { m } = await requireMeeting(user, b.meetingId);
   const own =
@@ -539,7 +541,8 @@ export async function takeActionItems(user: Identity, input: unknown) {
     if (!text) continue;
     const key = taskKey(text);
     if ((await orm.select({ x: sql`1` }).from(schedActionsTable).where(and(eq(schedActionsTable.page_id, b.pageId), eq(schedActionsTable.task_key, key))).limit(1))[0]) continue;
-    const record = (await command(user, { action: "capture.record", pageId: b.databaseId, title: text.slice(0, 300), article: `<p><a href="/${meetingHash(m.id)}">${esc(m.title)}</a></p>` }, true)) as { rowId: string };
+    const captured = await command(user, { action: "capture.record", pageId: b.databaseId, title: text.slice(0, 300), article: `<p><a href="/${meetingHash(m.id)}">${esc(m.title)}</a></p>` }, true);
+    const record = z.object({ rowId: z.string() }).parse(captured);
     await orm
       .insert(schedActionsTable)
       .values({ meeting_id: m.id, page_id: b.pageId, task_key: key, record_page: b.databaseId, row_id: record.rowId, created_by: user.id, created_at: Date.now() })
@@ -551,7 +554,7 @@ export async function takeActionItems(user: Identity, input: unknown) {
 
 // "Nicht in die Terminsuche" (Settings → Profile): busy times stay private.
 export const freeBusyInput = z.object({ off: z.boolean() });
-export async function setFreeBusyOff(user: Identity, input: unknown) {
+export async function setFreeBusyOff(user: Identity, input: Parameters<typeof freeBusyInput.parse>[0]) {
   const b = freeBusyInput.parse(input);
   await orm.update(usersTable).set({ freebusy_off: b.off ? 1 : 0 }).where(eq(usersTable.id, user.id));
   return { off: b.off };
@@ -606,7 +609,7 @@ export async function meetingView(user: Identity, m: MeetingRow, now = Date.now(
       .orderBy(asc(schedPollSlotsTable.position), asc(schedPollSlotsTable.starts_at));
     poll = [];
     for (const s of slots) {
-      const votes = await orm.select({ vote: schedPollVotesTable.vote, attendee_id: schedPollVotesTable.attendee_id }).from(schedPollVotesTable).where(eq(schedPollVotesTable.slot_id, s.id));
+      const votes = await orm.select({ vote: sql<Vote>`${schedPollVotesTable.vote}`, attendee_id: schedPollVotesTable.attendee_id }).from(schedPollVotesTable).where(eq(schedPollVotesTable.slot_id, s.id));
       poll.push({
         id: s.id,
         start: s.start_local,
@@ -614,7 +617,7 @@ export async function meetingView(user: Identity, m: MeetingRow, now = Date.now(
         yes: votes.filter((v) => v.vote === "yes").length,
         maybe: votes.filter((v) => v.vote === "maybe").length,
         no: votes.filter((v) => v.vote === "no").length,
-        mine: access.attendee ? ((votes.find((v) => v.attendee_id === access.attendee!.id)?.vote as Vote | undefined) ?? null) : null,
+        mine: access.attendee ? (votes.find((v) => v.attendee_id === access.attendee!.id)?.vote ?? null) : null,
       });
     }
   }
@@ -637,7 +640,7 @@ export async function meetingView(user: Identity, m: MeetingRow, now = Date.now(
       id: a.id,
       userId: a.user_id,
       name: a.name || (a.user_id ? "" : access.moderator ? (a.email ?? "") : ""),
-      ...(access.moderator && a.email ? { email: a.email } : {}),
+      ...(access.moderator && !!a.email && { email: a.email }),
       response: a.response,
       external: !a.user_id,
     })),
@@ -662,7 +665,7 @@ export type MeetingListItem = { id: string; title: string; start: number; end: n
 // The meetings this person sees (organiser, invited or moderator) in a
 // workspace, one item per occurrence in [from, to) – and the polls.
 export const listInput = z.object({ workspaceId: uuid, from: z.number().int(), to: z.number().int() }).refine((b) => b.to > b.from && b.to - b.from <= 400 * DAY, "Zeitraum zu groß.");
-export async function listMeetings(user: Identity, input: unknown) {
+export async function listMeetings(user: Identity, input: Parameters<typeof listInput.parse>[0]) {
   const b = listInput.parse(input);
   if (!(await fullMember(user, b.workspaceId))) fail(403, "Keine Berechtigung für diesen Arbeitsbereich.");
   const rows = await all<MeetingRow>(

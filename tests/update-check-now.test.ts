@@ -1,10 +1,13 @@
 import { test, beforeEach, after } from "node:test";
 import assert from "node:assert/strict";
+import { z } from "zod";
 import { createServer, type IncomingHttpHeaders } from "node:http";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Identity } from "../modules/shared/types";
+import { rejectionStatus } from "./helpers/rejection";
+import { tcpAddress } from "./helpers/tcp-address";
 
 // "Jetzt prüfen" (modules/admin/update-check.ts checkUpdateNow, the command
 // admin.updateCheck) against a local mock of GitHub's Releases API – never
@@ -16,7 +19,7 @@ const { updateHowTo, DOCKER_UPDATE_COMMAND, HELM_UPDATE_COMMAND } = await import
 const { saveInstanceSettings } = await import("../modules/instance/instance-settings");
 const { command } = await import("../modules/api/api");
 
-let reply: { status: number; body: string } = { status: 404, body: "{}" };
+let reply = { status: 404, body: "{}" };
 const requests: { url: string; headers: IncomingHttpHeaders }[] = [];
 const server = createServer((req, res) => {
   requests.push({ url: req.url || "", headers: req.headers });
@@ -24,7 +27,7 @@ const server = createServer((req, res) => {
   res.end(reply.body);
 });
 await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
-const MOCK = `http://127.0.0.1:${(server.address() as { port: number }).port}/repos/yannicschuller/flowplan/releases/latest`;
+const MOCK = `http://127.0.0.1:${tcpAddress(server.address()).port}/repos/yannicschuller/flowplan/releases/latest`;
 after(() => server.close());
 
 const release = (tag: string) => ({
@@ -32,10 +35,10 @@ const release = (tag: string) => ({
   body: JSON.stringify({ tag_name: tag, name: tag, html_url: `https://github.com/yannicschuller/flowplan/releases/tag/${tag}`, published_at: "2026-12-01T10:00:00Z", body: "### New\n\n- A new block." }),
 });
 
-async function account(name: string, isAdmin: boolean) {
+async function account(name: string, isAdmin: boolean): Promise<Identity> {
   const uid = id();
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${name}@example.test`);
-  return { id: uid, name, email: `${name}@example.test`, groups: isAdmin ? ["flowplan-admins"] : [], isAdmin, disabled: 0, created_at: "" } as Identity;
+  return { id: uid, name, email: `${name}@example.test`, groups: isAdmin ? ["flowplan-admins"] : [], isAdmin, disabled: 0, created_at: "" };
 }
 const admin = await account("check-now-admin", true);
 const person = await account("check-now-person", false);
@@ -102,7 +105,8 @@ test("two clicks at once (or two replicas) ask once", async () => {
   reply = release("v0.13.3");
   const results = await Promise.allSettled([checkUpdateNow(fetch, T0), checkUpdateNow(fetch, T0)]);
   assert.deepEqual(results.map((r) => r.status).sort(), ["fulfilled", "rejected"]);
-  assert.equal(((results.find((r) => r.status === "rejected") as PromiseRejectedResult).reason as { status: number }).status, 429);
+  const refused = results.find((r) => r.status === "rejected");
+  assert.equal(rejectionStatus(refused?.reason), 429);
   assert.equal(requests.length, 1);
 });
 
@@ -154,11 +158,16 @@ test("admin.updateCheck: administrators only, with their own Später", async () 
   reply = release("v0.13.3");
   await assert.rejects(command(person, { action: "admin.updateCheck" }), { status: 403 });
   assert.equal(requests.length, 0);
-  const result = (await command(admin, { action: "admin.updateCheck" })) as { update: { latest: string; later: boolean } | null; checkedAt: number; reached: boolean };
+  const check = z.object({
+    update: z.object({ latest: z.string(), later: z.boolean() }),
+    checkedAt: z.number(),
+    reached: z.boolean(),
+  });
+  const result = check.parse(await command(admin, { action: "admin.updateCheck" }));
   assert.equal(result.reached, true);
   assert.equal(result.update?.latest, "0.13.3");
   assert.equal(result.update?.later, false);
-  assert.equal(typeof result.checkedAt, "number");
+  assert.equal(Number.isFinite(result.checkedAt), true);
   assert.equal(requests.length, 1);
   // Right again: the minute is not over.
   await command(admin, { action: "admin.updateLater", version: "0.13.3" });
@@ -168,7 +177,7 @@ test("admin.updateCheck: administrators only, with their own Später", async () 
   // Portable (SQLite and PostgreSQL): the JSON is changed here, not in SQL.
   const stored = await one<{ value: string }>("SELECT value FROM instance_state WHERE key='updateCheck'");
   await run("UPDATE instance_state SET value=? WHERE key='updateCheck'", JSON.stringify({ ...JSON.parse(stored!.value), checkedAt: Date.now() - CHECK_NOW_MS - 1 }));
-  assert.equal(((await command(admin, { action: "admin.updateCheck" })) as { update: { later: boolean } }).update.later, true);
+  assert.equal(check.parse(await command(admin, { action: "admin.updateCheck" })).update.later, true);
   assert.equal(requests.length, 2);
 });
 

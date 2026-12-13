@@ -3,11 +3,13 @@
 // page switch and the AFFiNE import.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { z } from "zod";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import * as Y from "yjs";
 import type { Identity } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-captions-"));
 process.env.APP_URL = "https://flowplan.example.test";
 const { generateHTML, generateJSON } = await import("@tiptap/html/server");
@@ -33,7 +35,22 @@ const { enterContentLocale } = await import("../modules/platform/content-locale"
 // German texts expected: content outside of a request in German, not in the default language.
 enterContentLocale("de");
 
-const nodes = (html: string) => generateJSON(cleanHtml(html), documentExtensions).content as { type: string; attrs?: Record<string, unknown> }[];
+const captionNodes = z.array(z.object({
+  type: z.string(),
+  attrs: z.object({
+    caption: z.string().nullish(),
+    alt: z.string().nullish(),
+    language: z.string().nullish(),
+  }).optional(),
+}));
+const nodes = (html: string) => {
+  const { content } = generateJSON(cleanHtml(html), documentExtensions);
+  assertCaptionNodes(content);
+  return content;
+};
+function assertCaptionNodes(content: ReturnType<typeof generateJSON>["content"]): asserts content is z.input<typeof captionNodes> {
+  captionNodes.parse(content);
+}
 const roundTrip = (html: string) => generateHTML(generateJSON(cleanHtml(html), documentExtensions), documentExtensions);
 const doc = (html: string) => documentSchema().nodeFromJSON(generateJSON(cleanHtml(html), documentExtensions));
 const markdown = (html: string) => htmlToMarkdown(html, { url: (url) => url, linked: () => null });
@@ -112,7 +129,9 @@ test("numbering: per kind in document order, only blocks with a caption, in the 
   assert.deepEqual(labels, ["Figure 1", "Table 1", "Figure 2", "Listing 1", "Table 2"]);
   const off = captionCounter(false, en);
   let any = false;
-  tree.descendants((node) => void (off(node) && (any = true)));
+  tree.descendants((node) => {
+    if (off(node)) any = true;
+  });
   assert.equal(any, false, "without numbering no labels");
 });
 
@@ -182,20 +201,20 @@ test("XHTML (PDF, EPUB): figure, figcaption and table caption, numbered when the
 async function person(name: string): Promise<Identity> {
   const uid = id();
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${name}@example.test`);
-  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" } as Identity;
+  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" };
 }
 
 test("the page switch: stored, copied, exported to Word, print and Markdown", async () => {
   const owner = await person("Beschrifterin");
   const wid = await createWorkspace(owner.id, "Beschriftungen");
-  const space = ((await command(owner, { action: "space.create", workspaceId: wid, name: "Doku" })) as { id: string }).id;
-  const pageId = ((await command(owner, { action: "page.create", workspaceId: wid, spaceId: space, title: "Bericht", kind: "document" })) as { id: string }).id;
+  const space = createdResult(await command(owner, { action: "space.create", workspaceId: wid, name: "Doku" })).id;
+  const pageId = createdResult(await command(owner, { action: "page.create", workspaceId: wid, spaceId: space, title: "Bericht", kind: "document" })).id;
   await run("UPDATE documents SET html=?,state=? WHERE page_id=?", STORED, htmlState(STORED), pageId);
   const flag = async (pid: string) => (await one<{ caption_numbers: number }>("SELECT caption_numbers FROM pages WHERE id=?", pid))!.caption_numbers;
   assert.equal(await flag(pageId), 0, "off by default");
   await command(owner, { action: "page.update", pageId, patch: { caption_numbers: true } });
   assert.equal(await flag(pageId), 1);
-  const copy = ((await command(owner, { action: "page.duplicate", pageId })) as { id: string }).id;
+  const copy = createdResult(await command(owner, { action: "page.duplicate", pageId })).id;
   assert.equal(await flag(copy), 1, "a copy numbers too");
 
   const word = (await readExportZip((await exportDocx(owner, { pageId })).bytes)).get("word/document.xml")!.toString("utf8");

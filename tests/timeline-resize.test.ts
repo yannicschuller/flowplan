@@ -2,17 +2,17 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { clampScheduleDays, NEW_TIMELINE, rowRange, schedulePatch, timelineSchema } from "../modules/database-model/database-timeline";
 import { clipRange, milestoneDay, RESIZE_MIN_WIDTH, SCALE_DAY_WIDTH } from "../modules/database-model/timeline-scale";
-import type { Field, View } from "../modules/shared/types";
+import type { Field, View, Row } from "../modules/shared/types";
 
-const fields = [
+const fields: Field[] = [
   { id: "start", name: "Beginn", type: "date" },
   { id: "end", name: "Ende", type: "date" },
-] as Field[];
-const view = { id: "t", name: "Timeline", type: "timeline", filters: [], sorts: [], dateField: "start", endDateField: "end" } as unknown as View;
+];
+const view: View = { id: "t", name: "Timeline", type: "timeline", filters: [], sorts: [], dateField: "start", endDateField: "end" };
 const [start, end] = fields;
 
 // A drag's days applied to a record, as the timeline does it.
-function resize(cells: Record<string, unknown>, operation: "resize-start" | "resize-end", dragged: number) {
+function resize(cells: Row["cells"], operation: "resize-start" | "resize-end", dragged: number) {
   const days = clampScheduleDays(rowRange({ cells }, start, end), operation, dragged);
   return schedulePatch({ cells }, fields, view, { operation, days });
 }
@@ -95,6 +95,6 @@ test("one-day records as bars: a bar one day wide with handles, its end dragged 
   // Moving it leaves an empty end empty.
   assert.deepEqual(schedulePatch({ cells: { start: "2026-09-22", end: "" } }, fields, view, { operation: "move", days: 3 }), { start: "2026-09-25", end: "" });
   // Without an end property there is nowhere to store a range.
-  const noEnd = { ...view, endDateField: undefined } as unknown as View;
+  const noEnd: View = { ...view, endDateField: undefined };
   assert.throws(() => schedulePatch({ cells: { start: "2026-09-22" } }, fields, noEnd, { operation: "resize-end", days: 1 }));
 });

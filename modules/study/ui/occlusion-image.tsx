@@ -4,7 +4,7 @@
 // (./occlusion-editor.tsx). A module of its own, so the editor (loaded on
 // demand) does not pull in the other card parts.
 import { cn } from "@/modules/ui/cn";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { useT } from "@/modules/i18n/ui/i18n";
 import type { OcclusionCard } from "@/modules/study/study-content";
 import type { OcclusionMask, OcclusionText } from "@/modules/document-model/study-occlusion";
@@ -47,26 +47,24 @@ export function OcclusionImage({ occlusion, reveal, zoom }: { occlusion: Occlusi
   // The picture's proportions, for texts that keep their shape (the layer
   // is 1000 units high: browsers draw tiny font sizes badly).
   const [ratio, setRatio] = useState<number | null>(null);
-  const image = useRef<HTMLImageElement>(null);
-  const measure = () => {
-    const el = image.current;
-    if (el?.naturalWidth && el.naturalHeight) setRatio(el.naturalWidth / el.naturalHeight);
-  };
   // A picture from the cache may be there before React listens for "load".
-  useEffect(measure, [occlusion.src]);
-  useOcclusionZoom(frame, content, zoom, `${occlusion.src}|${occlusion.target.join(",")}`);
+  const measure = useCallback((image: HTMLImageElement | null) => {
+    if (image) setRatio(image.naturalWidth && image.naturalHeight ? image.naturalWidth / image.naturalHeight : null);
+  }, []);
+  useOcclusionZoom(frame, content, zoom);
   const texts = occlusion.texts || [];
   return (
     <figure className={`occlusion-card mx-auto my-0 max-w-full ${reveal ? "revealed" : ""}`}>
       <div className={`${OCCLUSION_FRAME}${zoom ? " overflow-hidden rounded-[0.375rem] touch-none data-zoomed:cursor-move data-zoomed:outline data-zoomed:outline-border" : ""}`} ref={frame}>
         <div className="occlusion-zoom relative origin-top-left [&.is-settling]:[transition:transform_160ms_ease-out] [[data-motion=off]_&.is-settling]:[transition:none]" ref={content}>
           <img
-            ref={image}
+            key={occlusion.src}
+            ref={measure}
             src={occlusion.src}
             alt=""
             draggable={false}
             className={`${OCCLUSION_IMAGE} max-h-[min(58vh,40rem)]`}
-            onLoad={measure}
+            onLoad={(event) => measure(event.currentTarget)}
           />
           <svg className={OCCLUSION_LAYER} viewBox="0 0 1 1" preserveAspectRatio="none" aria-hidden focusable="false">
             {occlusion.masks.map((mask) => {

@@ -19,10 +19,13 @@
 // While captions are on, the browser sends short chunks of its own
 // microphone (only when something was said) to the own server; nothing is
 // kept here either. No inline styles (Tailwind utilities, ./call-parts.ts).
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useRef, useState, useSyncExternalStore } from "react";
 import { Check, ClosedCaptioning, Microphone, ShareFat, Stop, VideoCamera, X } from "@phosphor-icons/react";
-import { POLL_OPTION_MAX, POLL_OPTIONS_MAX, POLL_QUESTION_MAX, type PageShareRole } from "@/modules/calls/feature-rules";
+import { PAGE_SHARE_ROLES, POLL_OPTION_MAX, POLL_OPTIONS_MAX, POLL_QUESTION_MAX, type PageShareRole } from "@/modules/calls/feature-rules";
 import { pageLocationHash } from "@/modules/ui/page-location";
+import { classifyError } from "@/modules/shared/error-kinds";
+import { errorView, showError } from "@/modules/ui/ui/ui";
+import { useSubscription } from "@/modules/ui/ui/effects";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { activeCall, serverActiveCall, subscribeActiveCall } from "./call-store";
 import type { CallSession, SessionView } from "./call-session";
@@ -55,7 +58,9 @@ function readFlag(key: string, fallback: boolean) {
 function writeFlag(key: string, on: boolean) {
   try {
     localStorage.setItem(key, on ? "1" : "0");
-  } catch {}
+  } catch {
+    console.warn("Call preference could not be saved");
+  }
 }
 
 export function roleText(t: T, role: PageShareRole) {
@@ -64,25 +69,25 @@ export function roleText(t: T, role: PageShareRole) {
 
 // ---- What everyone sees ----
 
+function subscribeFeatures(session: CallSession, setCaptions: (update: (lines: Caption[]) => Caption[]) => void, setAsk: (ask: Ask) => void) {
+  return session.onEvent((data) => {
+    if (data.type === "caption") {
+      const line: Caption = { id: Math.random().toString(36).slice(2), from: String(data.from), name: String(data.name || ""), text: String(data.text || ""), at: Date.now() };
+      setCaptions((list) => [...list.filter((c) => c.at > line.at - CAPTION_SHOW_MS), line].slice(-CAPTION_LINES));
+    } else if (data.type === "ask" && (data.what === "mic" || data.what === "cam")) setAsk({ what: data.what, by: String(data.by || ""), at: Date.now() });
+  });
+}
+
 export function CallFeatures({ view, session }: { view: SessionView; session: CallSession }) {
   const t = useT();
   const [captions, setCaptions] = useState<Caption[]>([]);
   const [ask, setAsk] = useState<Ask | null>(null);
   const [hidden, setHidden] = useState(() => readFlag(HIDDEN_KEY, false));
   const call = view.call;
-  useEffect(
-    () =>
-      session.onEvent((data) => {
-        if (data.type === "caption") {
-          const line: Caption = { id: Math.random().toString(36).slice(2), from: String(data.from), name: String(data.name || ""), text: String(data.text || ""), at: Date.now() };
-          setCaptions((list) => [...list.filter((c) => c.at > Date.now() - CAPTION_SHOW_MS), line].slice(-CAPTION_LINES));
-        } else if (data.type === "ask" && (data.what === "mic" || data.what === "cam")) setAsk({ what: data.what, by: String(data.by || ""), at: Date.now() });
-      }),
-    [session],
-  );
+  useSubscription(() => subscribeFeatures(session, setCaptions, setAsk), [session]);
   // Old lines fade out.
-  useEffect(() => {
-    if (!captions.length) return;
+  useSubscription(() => {
+    if (!captions.length) return () => {};
     const timer = window.setTimeout(() => setCaptions((list) => list.filter((c) => c.at > Date.now() - CAPTION_SHOW_MS)), CAPTION_SHOW_MS);
     return () => window.clearTimeout(timer);
   }, [captions]);
@@ -119,7 +124,7 @@ export function CallFeatures({ view, session }: { view: SessionView; session: Ca
           ))}
         </ol>
       )}
-      {ask && !answered && (
+      {ask && !answered && view.speaker && (
         <section className={cn(BOX, "border-ring")} role="alert" aria-label={ask.what === "mic" ? t("Bitte Mikrofon einschalten", "Please switch on your microphone") : t("Bitte Kamera einschalten", "Please switch on your camera")}>
           <p>
             {ask.what === "mic" ? <Microphone size={16} aria-hidden /> : <VideoCamera size={16} aria-hidden />}{" "}
@@ -132,8 +137,8 @@ export function CallFeatures({ view, session }: { view: SessionView; session: Ca
               onClick={() => {
                 const what = ask.what;
                 setAsk(null);
-                if (what === "mic" && !view.mic) void session.toggleMic();
-                if (what === "cam" && !view.cam) void session.toggleCam();
+                if (view.speaker && what === "mic" && !view.mic) session.toggleMic().catch(() => showError("unknown"));
+                if (view.speaker && what === "cam" && !view.cam) session.toggleCam().catch(() => showError("unknown"));
               }}
             >
               <Check size={14} aria-hidden /> {t("Einschalten", "Switch on")}
@@ -154,74 +159,92 @@ export function CallFeatures({ view, session }: { view: SessionView; session: Ca
 // captions are on, this device's microphone (it speaks for its person)
 // goes to the captions.
 export function CaptionSender({ view, session }: { view: SessionView; session: CallSession }) {
-  useCaptionRecorder(session, view.status === "joined" && !!view.call?.captions && view.mic && view.speaker && !view.added);
+  const active = view.status === "joined" && !!view.call?.captions && view.mic && view.speaker && !view.added;
+  useSubscription(() => {
+    if (!active || !globalThis.MediaRecorder) return () => {};
+    return startCaptionRecorder(session);
+  }, [session, active]);
   return null;
 }
 
 // While captions are on and the microphone runs: short chunks with speech
 // in them go to the own server (the others get the text).
-function useCaptionRecorder(session: CallSession, active: boolean) {
-  useEffect(() => {
-    if (!active || typeof MediaRecorder === "undefined") return;
-    let stopped = false;
-    let context: AudioContext | null = null;
-    const mime = ["audio/webm;codecs=opus", "audio/ogg;codecs=opus", "audio/webm", "audio/mp4"].find((m) => MediaRecorder.isTypeSupported?.(m)) ?? "";
-    const wait = (ms: number) => new Promise((resolve) => window.setTimeout(resolve, ms));
-    async function loop() {
-      while (!stopped) {
-        const track = session.micTrack();
-        if (!track || track.readyState !== "live") {
-          await wait(1000);
+function startCaptionRecorder(session: CallSession) {
+  let stopped = false;
+  let context: AudioContext | null = null;
+  let recording: MediaRecorder | null = null;
+  let warned = false;
+  const captionFailed = () => {
+    if (!warned && !stopped) console.warn("Call captions unavailable");
+    warned = true;
+  };
+  const mime = ["audio/webm;codecs=opus", "audio/ogg;codecs=opus", "audio/webm", "audio/mp4"].find((m) => MediaRecorder.isTypeSupported?.(m)) ?? "";
+  const wait = (ms: number) => new Promise((resolve) => window.setTimeout(resolve, ms));
+  async function loop() {
+    while (!stopped) {
+      const track = session.micTrack();
+      if (!track || track.readyState !== "live") {
+        await wait(1000);
+        continue;
+      }
+      const stream = new MediaStream([track]);
+      // Was anything said? A level above the room's hum for a moment.
+      let analyser: AnalyserNode | null = null;
+      try {
+        context ??= new AudioContext();
+        const source = context.createMediaStreamSource(stream);
+        analyser = context.createAnalyser();
+        analyser.fftSize = 1024;
+        source.connect(analyser);
+      } catch {
+        analyser = null;
+      }
+      const chunks: Blob[] = [];
+      const recorder = new MediaRecorder(stream, { ...(!!mime && { mimeType: mime }), audioBitsPerSecond: 24_000 });
+      recording = recorder;
+      recorder.ondataavailable = (e) => e.data.size && chunks.push(e.data);
+      const done = new Promise((resolve) => (recorder.onstop = resolve));
+      recorder.start();
+      let loud = 0;
+      const samples = new Float32Array(1024);
+      for (let elapsed = 0; elapsed < CHUNK_MS && !stopped; elapsed += 100) {
+        await wait(100);
+        if (stopped) return;
+        if (!analyser) {
+          loud++;
           continue;
         }
-        const stream = new MediaStream([track]);
-        // Was anything said? A level above the room's hum for a moment.
-        let analyser: AnalyserNode | null = null;
-        try {
-          context ??= new AudioContext();
-          const source = context.createMediaStreamSource(stream);
-          analyser = context.createAnalyser();
-          analyser.fftSize = 1024;
-          source.connect(analyser);
-        } catch {}
-        const chunks: Blob[] = [];
-        let recorder: MediaRecorder;
-        try {
-          recorder = new MediaRecorder(stream, { ...(mime ? { mimeType: mime } : {}), audioBitsPerSecond: 24_000 });
-        } catch {
-          return;
-        }
-        recorder.ondataavailable = (e) => e.data.size && chunks.push(e.data);
-        const done = new Promise((resolve) => (recorder.onstop = resolve));
-        recorder.start();
-        let loud = 0;
-        const samples = new Float32Array(1024);
-        for (let elapsed = 0; elapsed < CHUNK_MS && !stopped; elapsed += 100) {
-          await wait(100);
-          if (!analyser) {
-            loud++;
-            continue;
-          }
-          analyser.getFloatTimeDomainData(samples);
-          let sum = 0;
-          for (const s of samples) sum += s * s;
-          if (Math.sqrt(sum / samples.length) > 0.02) loud++;
-        }
-        if (recorder.state !== "inactive") recorder.stop();
-        await done;
-        if (stopped || loud < 3) continue;
-        const blob = new Blob(chunks, { type: recorder.mimeType || mime || "audio/webm" });
-        if (!blob.size || blob.size > 24 * 1024) continue;
-        const audio = await toBase64(blob);
-        void session.request("caption", { audio, mime: (recorder.mimeType || mime || "audio/webm").replace(/\s+/g, "") }).catch(() => {});
+        analyser.getFloatTimeDomainData(samples);
+        let sum = 0;
+        for (const s of samples) sum += s * s;
+        if (Math.sqrt(sum / samples.length) > 0.02) loud++;
       }
+      if (recorder.state !== "inactive") recorder.stop();
+      await done;
+      recording = null;
+      if (stopped || loud < 3) continue;
+      const blob = new Blob(chunks, { type: recorder.mimeType || mime || "audio/webm" });
+      if (!blob.size || blob.size > 24 * 1024) continue;
+      const audio = await toBase64(blob);
+      if (stopped || track.readyState !== "live" || session.micTrack() !== track) continue;
+      const current = session.snapshot();
+      if (!current.call?.captions || !current.speaker || !current.mic || current.added) continue;
+      session.request("caption", { audio, mime: (recorder.mimeType || mime || "audio/webm").replace(/\s+/g, "") }).catch(captionFailed);
     }
-    void loop();
-    return () => {
-      stopped = true;
-      void context?.close().catch(() => {});
-    };
-  }, [session, active]);
+  }
+  const stopRecording = () => {
+    if (recording && recording.state !== "inactive") recording.stop();
+    context?.close().catch(() => console.warn("Caption audio cleanup failed"));
+    context = null;
+  };
+  loop().catch(() => {
+    captionFailed();
+    stopRecording();
+  });
+  return () => {
+    stopped = true;
+    stopRecording();
+  };
 }
 async function toBase64(blob: Blob) {
   const bytes = new Uint8Array(await blob.arrayBuffer());
@@ -254,10 +277,10 @@ function Polls({ view, session }: { view: SessionView; session: CallSession }) {
               e.preventDefault();
               if (!choice.length) return;
               setError(null);
-              void session
+              session
                 .request<{ choices: number[] }>("poll-vote", { poll: p.id, choices: choice })
                 .then((r) => setMine((m) => ({ ...m, [p.id]: r.choices })))
-                .catch((err) => setError((err as Error).message));
+                .catch((err) => setError(errorView(classifyError(err).kind).title));
             }}
           >
             <p className="m-0 flex flex-col gap-0.5 wrap-anywhere">
@@ -302,7 +325,7 @@ function Polls({ view, session }: { view: SessionView; session: CallSession }) {
                 </button>
               )}
               {!p.closed && view.moderator && !session.guest && (
-                <button type="button" className="button compact" onClick={() => void session.request("poll-close", { poll: p.id }).catch((err) => setError((err as Error).message))}>
+                <button type="button" className="button compact" onClick={() => session.request("poll-close", { poll: p.id }).catch((err) => setError(errorView(classifyError(err).kind).title))}>
                   <Stop size={14} aria-hidden /> {t("Umfrage beenden", "End poll")}
                 </button>
               )}
@@ -335,8 +358,8 @@ function SharedPage({ view, session }: { view: SessionView; session: CallSession
   const open = useCallback(() => {
     if (share) location.hash = pageLocationHash({ pageId: share.pageId });
   }, [share]);
-  useEffect(() => {
-    if (!key || session.guest || !follow || opened.current === key) return;
+  const followShare = useCallback((banner: HTMLElement | null) => {
+    if (!banner || !key || session.guest || !follow || opened.current === key) return;
     opened.current = key;
     open();
   }, [key, follow, open, session.guest]);
@@ -344,7 +367,7 @@ function SharedPage({ view, session }: { view: SessionView; session: CallSession
   const mayStop = !session.guest && (share.byId === view.self.id || view.moderator);
   const title = share.title || t("Ohne Titel", "Untitled");
   return (
-    <section className={cn(BANNER, "call-share-banner [&>p:first-child]:flex-[1_1_100%]")} role="status" aria-label={t("Freigegebene Seite", "Shared page")}>
+    <section ref={followShare} className={cn(BANNER, "call-share-banner [&>p:first-child]:flex-[1_1_100%]")} role="status" aria-label={t("Freigegebene Seite", "Shared page")}>
       <p>
         <ShareFat size={16} aria-hidden /> {t(`${share.by ?? "Jemand"} teilt „${title}“`, `${share.by ?? "Someone"} shares “${title}”`)}
         <span className={SUBTLE}> · {roleText(t, share.role)}</span>
@@ -368,7 +391,7 @@ function SharedPage({ view, session }: { view: SessionView; session: CallSession
             {t("Folge mir", "Follow me")}
           </label>
           {mayStop && (
-            <button type="button" className="button compact" onClick={() => void session.request("page-share-stop", {}).catch(() => {})}>
+            <button type="button" className="button compact" onClick={() => session.request("page-share-stop", {}).catch((error) => showError(classifyError(error).kind))}>
               <X size={14} aria-hidden /> {t("Freigabe beenden", "Stop sharing")}
             </button>
           )}
@@ -386,11 +409,15 @@ export function CallFeatureTools({ view, session }: { view: SessionView; session
   const call = view.call;
   const [error, setError] = useState<string | null>(null);
   if (!call) return null;
-  const run = (path: string, body: Record<string, unknown>) =>
-    session
-      .request(path, body)
-      .then(() => setError(null))
-      .catch((e) => setError((e as Error).message));
+  const run: RunFeature = (path, body, onSuccess, onSettled) => {
+    session.request(path, body)
+      .then(() => {
+        setError(null);
+        onSuccess?.();
+      })
+      .finally(onSettled)
+      .catch((e) => setError(errorView(classifyError(e).kind).title));
+  };
   return (
     <section className={cn(TOOLS, "call-feature-tools")} aria-label={t("Untertitel, Umfragen und Freigaben", "Captions, polls and sharing")}>
       <fieldset className={TOOL} disabled={!call.captionsAvailable && !call.captions}>
@@ -398,7 +425,7 @@ export function CallFeatureTools({ view, session }: { view: SessionView; session
           <ClosedCaptioning size={14} aria-hidden /> {t("Untertitel", "Captions")}
         </legend>
         <label className={CHECK}>
-          <input type="checkbox" checked={!!call.captions} onChange={(e) => void run("captions", { on: e.target.checked })} /> {t("Live-Untertitel für alle", "Live captions for everyone")}
+          <input type="checkbox" checked={!!call.captions} onChange={(e) => run("captions", { on: e.target.checked })} /> {t("Live-Untertitel für alle", "Live captions for everyone")}
         </label>
         <p className={hint("subtle")}>
           {call.captionsAvailable
@@ -417,25 +444,30 @@ export function CallFeatureTools({ view, session }: { view: SessionView; session
   );
 }
 
-function PollForm({ run }: { run: (path: string, body: Record<string, unknown>) => Promise<void> }) {
+type FeatureInput = { on: boolean } | { question: string; options: string[]; multiple: boolean; anonymous: boolean } | { page: string; role: PageShareRole };
+type RunFeature = (path: "captions" | "poll" | "page-share", body: FeatureInput, onSuccess?: () => void, onSettled?: () => void) => void;
+
+function PollForm({ run }: { run: RunFeature }) {
   const t = useT();
   const [question, setQuestion] = useState("");
   const [options, setOptions] = useState(["", ""]);
   const [multiple, setMultiple] = useState(false);
   const [anonymous, setAnonymous] = useState(false);
+  const [sending, setSending] = useState(false);
   const filled = options.map((o) => o.trim()).filter(Boolean);
   return (
-    <fieldset className={TOOL}>
+    <fieldset className={TOOL} disabled={sending}>
       <legend>{t("Umfrage", "Poll")}</legend>
       <form
         className="call-poll-form flex flex-col gap-1.5"
         onSubmit={(e) => {
           e.preventDefault();
-          if (!question.trim() || filled.length < 2) return;
-          void run("poll", { question: question.trim(), options: filled, multiple, anonymous }).then(() => {
+          if (sending || !question.trim() || filled.length < 2) return;
+          setSending(true);
+          run("poll", { question: question.trim(), options: filled, multiple, anonymous }, () => {
             setQuestion("");
             setOptions(["", ""]);
-          });
+          }, () => setSending(false));
         }}
       >
         <input type="text" className={FIELD} value={question} maxLength={POLL_QUESTION_MAX} placeholder={t("Frage", "Question")} aria-label={t("Frage", "Question")} onChange={(e) => setQuestion(e.target.value)} />
@@ -471,18 +503,18 @@ function PollForm({ run }: { run: (path: string, body: Record<string, unknown>) 
   );
 }
 
-function ShareForm({ session, run }: { session: CallSession; run: (path: string, body: Record<string, unknown>) => Promise<void> }) {
+function ShareForm({ session, run }: { session: CallSession; run: RunFeature }) {
   const t = useT();
   const [q, setQ] = useState("");
   const [pages, setPages] = useState<Candidate[] | null>(null);
   const [page, setPage] = useState("");
   const [role, setRole] = useState<PageShareRole>("viewer");
-  useEffect(() => {
+  useSubscription(() => {
     let live = true;
     const current = /[#&]page=([0-9a-f-]{36})/.exec(location.hash)?.[1];
     const timer = window.setTimeout(() => {
-      void session
-        .request<{ pages: Candidate[] }>("share-pages", { q, ...(current ? { current } : {}) })
+      session
+        .request<{ pages: Candidate[] }>("share-pages", { q, ...(!!current && { current }) })
         .then((r) => {
           if (!live) return;
           setPages(r.pages);
@@ -491,7 +523,11 @@ function ShareForm({ session, run }: { session: CallSession; run: (path: string,
           if (q.trim()) setPage(r.pages.find((x) => !x.current)?.id ?? r.pages[0]?.id ?? "");
           else setPage((p) => (p && r.pages.some((x) => x.id === p) ? p : (r.pages[0]?.id ?? "")));
         })
-        .catch(() => live && setPages([]));
+        .catch(() => {
+          if (!live) return;
+          setPages([]);
+          setPage("");
+        });
     }, 250);
     return () => {
       live = false;
@@ -517,13 +553,13 @@ function ShareForm({ session, run }: { session: CallSession; run: (path: string,
       </label>
       <label className={DEVICE}>
         <span>{t("Recht für alle im Anruf", "Right for everyone in the call")}</span>
-        <select className={DEVICE_SELECT} value={role} onChange={(e) => setRole(e.target.value as PageShareRole)}>
+        <select className={DEVICE_SELECT} value={role} onChange={(e) => setRole(PAGE_SHARE_ROLES.find((item) => item === e.target.value) ?? "viewer")}>
           <option value="viewer">{roleText(t, "viewer")}</option>
           <option value="commenter">{roleText(t, "commenter")}</option>
           <option value="editor">{roleText(t, "editor")}</option>
         </select>
       </label>
-      <button type="button" className="button compact" disabled={!page} onClick={() => void run("page-share", { page, role })}>
+      <button type="button" className="button compact" disabled={!page} onClick={() => run("page-share", { page, role })}>
         <ShareFat size={14} aria-hidden /> {t("Freigeben", "Share")}
       </button>
       <p className={hint("subtle")}>{t("Alle im Anruf – auch Gäste – bekommen dieses Recht, solange sie im Anruf sind und die Freigabe läuft. Die Seite öffnet sich bei allen neben dem Anruf.", "Everyone in the call – guests too – gets this right while they are in the call and the share runs. The page opens beside the call for everyone.")}</p>
@@ -540,32 +576,44 @@ const RENEW_MS = 10 * 60_000;
 export function useGuestCallShare(): string | null {
   const active = useSyncExternalStore(subscribeActiveCall, activeCall, serverActiveCall);
   const session = active?.session ?? null;
-  const key = useSyncExternalStore(
+  const share = useSyncExternalStore(
     session ? session.subscribe : quiet,
     () => {
-      const v = session?.snapshot();
-      const s = v?.status === "joined" ? v.call?.pageShare : null;
-      return s?.token ? `${s.token}:${s.rev}` : "";
+      const view = session?.snapshot();
+      if (view?.status !== "joined" || !view.call?.people.some((person) => person.id === view.self.id)) return null;
+      return view.call.pageShare;
     },
-    () => "",
+    () => null,
   );
-  const [ready, setReady] = useState<string | null>(null);
-  useEffect(() => {
-    if (!key || !session?.guest) return;
-    const token = key.split(":")[0];
-    let live = true;
-    const unlock = () =>
+  const { token, rev } = share ?? {};
+  const [ready, setReady] = useState<{ session: CallSession; token: string } | null>(null);
+  useSubscription(() => {
+    if (!token || rev === undefined || !session?.guest) return () => {};
+    let latest = 0;
+    const unlock = () => {
+      const request = ++latest;
       session
-        .request<{ token: string }>("share-open", {})
-        .then(() => live && setReady(token))
-        .catch(() => live && setReady(null));
-    void unlock();
-    const timer = window.setInterval(() => void unlock(), RENEW_MS);
+        .request<{ token: string; rev: number }>("share-open", {})
+        .then((opened) => {
+          if (request !== latest) return;
+          if (opened.token === token && opened.rev > rev) return;
+          setReady(opened.token === token && opened.rev === rev ? { session, token } : null);
+        })
+        .catch(() => {
+          if (request === latest) setReady(null);
+        });
+    };
+    unlock();
+    const timer = window.setInterval(unlock, RENEW_MS);
     return () => {
-      live = false;
+      latest++;
       window.clearInterval(timer);
     };
-  }, [key, session]);
+  }, [session, token, rev]);
   // The share ended (or another page): nothing until its unlock is set.
-  return key && ready && key.startsWith(`${ready}:`) ? ready : null;
+  if (ready && (ready.session !== session || ready.token !== token)) {
+    setReady(null);
+    return null;
+  }
+  return ready?.token ?? null;
 }

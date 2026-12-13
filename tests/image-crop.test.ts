@@ -9,6 +9,7 @@ import { join } from "node:path";
 import sharp from "sharp";
 import * as Y from "yjs";
 import type { Identity } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-image-crop-"));
 process.env.APP_URL = "https://flowplan.example.test";
 const {
@@ -55,7 +56,7 @@ async function quadrants(format: "png" | "jpeg" = "png", orientation?: number) {
   const raw = Buffer.alloc(40 * 20 * 3);
   for (let y = 0; y < 20; y++)
     for (let x = 0; x < 40; x++) {
-      const c = QUADRANTS[`${y < 10 ? "t" : "b"}${x < 20 ? "l" : "r"}` as Colour];
+      const c = QUADRANTS[`${y < 10 ? "t" : "b"}${x < 20 ? "l" : "r"}`];
       raw.set(c, (y * 40 + x) * 3);
     }
   const image = sharp(raw, { raw: { width: 40, height: 20, channels: 3 } });
@@ -66,7 +67,8 @@ async function quadrants(format: "png" | "jpeg" = "png", orientation?: number) {
 function colourOf(rgb: ArrayLike<number>): Colour {
   let best: Colour = "tl",
     distance = Infinity;
-  for (const [name, c] of Object.entries(QUADRANTS) as [Colour, readonly number[]][]) {
+  for (const name of ["tl", "tr", "bl", "br"] as const) {
+    const c = QUADRANTS[name];
     const d = (rgb[0] - c[0]) ** 2 + (rgb[1] - c[1]) ** 2 + (rgb[2] - c[2]) ** 2;
     if (d < distance) [best, distance] = [name, d];
   }
@@ -99,7 +101,7 @@ function cssColourAt(view: ImageView, width: number, height: number, u: number, 
   const ix = lx / (p.w * bw) + 0.5,
     iy = ly / (p.h * bh) + 0.5;
   assert.ok(ix > -0.01 && ix < 1.01 && iy > -0.01 && iy < 1.01, `inside the picture: ${ix}, ${iy}`);
-  return `${iy < 0.5 ? "t" : "b"}${ix < 0.5 ? "l" : "r"}` as Colour;
+  return `${iy < 0.5 ? "t" : "b"}${ix < 0.5 ? "l" : "r"}`;
 }
 
 test("image attributes: only valid crops, turns and mirrorings are stored, and they survive Yjs", () => {
@@ -230,12 +232,12 @@ test("EXIF orientation: exports, OCR and placeholders read phone photos upright"
 async function person(name: string): Promise<Identity> {
   const uid = id();
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${name}@example.test`);
-  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" } as Identity;
+  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" };
 }
 const owner = await person("Fotografin");
 const wid = await createWorkspace(owner.id, "Bilder");
-const space = ((await command(owner, { action: "space.create", workspaceId: wid, name: "Alben" })) as { id: string }).id;
-const pageId = ((await command(owner, { action: "page.create", workspaceId: wid, spaceId: space, title: "Urlaub", kind: "document" })) as { id: string }).id;
+const space = createdResult(await command(owner, { action: "space.create", workspaceId: wid, name: "Alben" })).id;
+const pageId = createdResult(await command(owner, { action: "page.create", workspaceId: wid, spaceId: space, title: "Urlaub", kind: "document" })).id;
 const png = await quadrants();
 const fid = id();
 mkdirSync(join(process.env.FLOWPLAN_DATA_DIR!, "uploads"), { recursive: true });

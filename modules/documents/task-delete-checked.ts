@@ -152,7 +152,7 @@ export function deleteCheckedTasks(state: EditorState, positions: number[]): Tra
 type T = (de: string, en: string) => string;
 
 // The question before (confirmDanger), with the count, and its button.
-export function deleteCheckedQuestion(t: T, { removed, moved }: CheckedRemoval): { text: string; confirm: string } {
+export function deleteCheckedQuestion(t: T, { removed, moved }: CheckedRemoval) {
   const what =
     removed === 1
       ? t("1 erledigte Aufgabe löschen?", "Delete 1 checked item?")

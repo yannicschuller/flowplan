@@ -5,10 +5,12 @@
 // are read and sealed once by schema 92).
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { z } from "zod";
 import { createHash, createHmac, randomBytes } from "node:crypto";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { createdResult } from "./helpers/created-result";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-webhook-access-"));
 process.env.APP_URL = "https://flowplan.example.test";
@@ -59,7 +61,7 @@ const bodies = async (hookId: string) => (await all<{ body: string }>("SELECT bo
 
 test("an owner's webhook gets nothing from another member's private space, but the team space", async () => {
   const hook = await createWebhook(owner, { workspaceId: wid, url: "http://127.0.0.1:9/hook", events });
-  const row = ((await command(ben, { action: "row.create", pageId: secretDb, cells: { title: "SECRET-ROW salary 123456" } })) as { id: string }).id;
+  const row = createdResult(await command(ben, { action: "row.create", pageId: secretDb, cells: { title: "SECRET-ROW salary 123456" } })).id;
   const version = (await one<{ version: number }>("SELECT version FROM rows WHERE id=?", row))!.version;
   await command(ben, { action: "row.update", pageId: secretDb, rowId: row, version, cells: { title: "SECRET-ROW changed" } });
   await command(ben, { action: "page.create", workspaceId: wid, spaceId: benSpace, title: "SECRET-PAGE" });
@@ -68,7 +70,7 @@ test("an owner's webhook gets nothing from another member's private space, but t
 
   await command(ben, { action: "row.create", pageId: teamDb, cells: { title: "Team row" } });
   await command(ben, { action: "page.create", workspaceId: wid, spaceId: team, title: "Team page" });
-  const sent = (await bodies(hook.id)).map((b) => JSON.parse(b) as { event: string });
+  const sent: { event: string }[] = (await bodies(hook.id)).map((b) => JSON.parse(b));
   assert.deepEqual(sent.map((b) => b.event).sort(), ["page.created", "row.created"]);
   assert.ok(!(await bodies(hook.id)).some((b) => b.includes("SECRET")));
 });
@@ -100,7 +102,8 @@ test("the digest of due records leaves out databases the owner cannot read", asy
   const hook = await createWebhook(owner, { workspaceId: wid, url: "http://127.0.0.1:9/digest", events: ["digest.due"], config: { digestTime: "00:00", timeZone: "UTC" } });
   assert.ok((await processDigests()) >= 1);
   const [body] = await bodies(hook.id);
-  const titles = (JSON.parse(body) as { data: { items: { title: string }[] } }).data.items.map((i) => i.title);
+  const digest: { data: { items: { title: string }[] } } = JSON.parse(body);
+  const titles = digest.data.items.map((i) => i.title);
   assert.ok(titles.includes("Team due"));
   assert.ok(!titles.includes("SECRET-DUE"));
 });
@@ -145,7 +148,7 @@ test("schema 92 seals plain secrets from before once; until then they are read a
   assert.deepEqual(await receiveGitWebhook(gitToken, new Headers({ "x-github-event": "ping", "x-hub-signature-256": signature }), body), { ok: true, linked: 0, closed: 0 });
   await assert.rejects(async () => await receiveGitWebhook("x".repeat(32), new Headers({ "x-github-event": "ping", "x-hub-signature-256": signature }), body), /Nicht gefunden/);
   // A new connection is sealed right away.
-  const fresh = (await command(owner, { action: "git.setup", pageId: teamDb })) as { token: string; secret: string };
+  const fresh = z.object({ token: z.string(), secret: z.string() }).parse(await command(owner, { action: "git.setup", pageId: teamDb }));
   const after = (await one<{ settings: string }>("SELECT settings FROM databases WHERE page_id=?", teamDb))!.settings;
   assert.ok(!after.includes(fresh.token) && !after.includes(fresh.secret));
   await assert.rejects(async () => await receiveGitWebhook(gitToken, new Headers({ "x-github-event": "ping", "x-hub-signature-256": signature }), body), /Nicht gefunden/, "the old address ends");
@@ -213,8 +216,8 @@ test("a stored Matrix or Slack token never goes to a new address or format witho
 
 test("chat notices show titles of related records only when the webhook's owner may read them", async () => {
   const hook = await createWebhook(owner, { workspaceId: wid, url: "http://127.0.0.1:9/chat", events: ["row.created"], format: "discord" });
-  const secretRow = ((await command(ben, { action: "row.create", pageId: secretDb, cells: { title: "SECRET-REL-TITLE" } })) as { id: string }).id;
-  const teamRow = ((await command(ben, { action: "row.create", pageId: teamDb, cells: { title: "Team-Ziel" } })) as { id: string }).id;
+  const secretRow = createdResult(await command(ben, { action: "row.create", pageId: secretDb, cells: { title: "SECRET-REL-TITLE" } })).id;
+  const teamRow = createdResult(await command(ben, { action: "row.create", pageId: teamDb, cells: { title: "Team-Ziel" } })).id;
   const linking = await createPage(wid, team, ben.id, "Verknüpfungen", "database");
   await command(ben, {
     action: "database.update",
@@ -231,7 +234,7 @@ test("chat notices show titles of related records only when the webhook's owner 
   await command(ben, { action: "row.create", pageId: linking, cells: { title: "Team-Eintrag", secret: [secretRow], goal: [teamRow] } });
   const sent = await bodies(hook.id);
   assert.equal(sent.length, 1);
-  const notice = (JSON.parse(sent[0]) as { notice: { changes: { name: string; value: string }[] } }).notice;
+  const { notice }: { notice: { changes: { name: string; value: string }[] } } = JSON.parse(sent[0]);
   assert.ok(!sent[0].includes("SECRET-REL-TITLE"), sent[0]);
   assert.equal(notice.changes.find((c) => c.name === "Ziel")?.value, "Team-Ziel");
   // A team record related by id from another database is not shown either.

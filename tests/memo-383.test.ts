@@ -4,6 +4,7 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Identity, Page } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-memo-383-"));
 const { id, run, one } = await import("../modules/platform/db");
 const { createWorkspace } = await import("../modules/workspaces/seed");
@@ -17,7 +18,7 @@ const { rowRoleResolver } = await import("../modules/record-access/row-access");
 const account = async (name: string) => {
   const uid = id();
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${name}@example.test`);
-  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" } as Identity;
+  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" } satisfies Identity;
 };
 const owner = await account("m383-owner"),
   member = await account("m383-member");
@@ -44,8 +45,8 @@ test("encryptedSpace is remembered within a request until the next write", async
 });
 
 test("record grants are read once per database and request, again after a write", async () => {
-  const pageId = ((await command(owner, { action: "page.create", workspaceId: wid, spaceId: space.id, title: "Akten", kind: "database" })) as { id: string }).id;
-  const rowId = ((await command(owner, { action: "row.create", pageId, cells: { title: "Privat" } })) as { id: string }).id;
+  const pageId = createdResult(await command(owner, { action: "page.create", workspaceId: wid, spaceId: space.id, title: "Akten", kind: "database" })).id;
+  const rowId = createdResult(await command(owner, { action: "row.create", pageId, cells: { title: "Privat" } })).id;
   await run("UPDATE rows SET access='private' WHERE id=?", rowId);
   const page = (await one<Page>("SELECT * FROM pages WHERE id=?", pageId))!;
   const record = (await one<{ id: string; access: string; created_by: string }>("SELECT id,access,created_by FROM rows WHERE id=?", rowId))!;

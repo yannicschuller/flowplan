@@ -10,7 +10,9 @@
 // board is viewed. Previews of older versions that still name a picture of
 // another site, and players and video cells without a still picture, are
 // fetched anew once when someone who may edit opens the board.
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useState } from "react";
+import { useSubscription } from "@/modules/ui/ui/effects";
+import { useLiveRef } from "@/modules/ui/ui/use-live-ref";
 import { PlayerDialog } from "./player-dialog";
 import { findBoardLink, hostPreview, remotePictures, type FoundLink } from "./link-card";
 import { boardEmbed, embedForUrl, linkPreviewSchema, webUrl, type PlayerEmbed } from "@/modules/whiteboards/whiteboard-embeds";
@@ -35,42 +37,46 @@ const lookup = (pageId: string, url: string) => {
 const STILLS = /^https:\/\/(www\.youtube-nocookie\.com|player\.vimeo\.com)\//;
 // What a table keeps for an address the server found.
 const kept = (link: FoundLink): LinkPreview | null =>
-  !link ? null : link.kind === "page" ? link.preview : { title: link.provider, site: link.provider, ...(link.image ? { image: link.image } : {}) };
+  !link ? null : link.kind === "page" ? link.preview : { title: link.provider, site: link.provider, ...(!!link.image && { image: link.image }) };
 // Changes nobody undoes (they follow from an edit): synced, not in the
 // undo history (whiteboard.tsx tracks only its own origin).
 const PREVIEW = "link-preview";
+const previewFailed = () => console.warn("Whiteboard link preview unavailable");
 
 export function useBoardLinks(
   api: Pick<BoardApi, "pageId" | "editable" | "guest" | "items" | "itemsMap" | "change" | "setProps" | "addItem" | "setSelection" | "center" | "svg" | "view">,
   addEmbed: (embed: PlayerEmbed, url: string) => void,
 ) {
-  const ref = useRef(api);
-  ref.current = api;
+  const ref = useLiveRef(api);
   const [playing, setPlaying] = useState<string | null>(null);
-  const store = (id: string, props: Partial<WhiteboardItem>) => {
-    const map = ref.current.itemsMap;
-    map.doc?.transact(() => ref.current.setProps(id, props), PREVIEW);
-  };
+  const store = useCallback((id: string, props: Partial<WhiteboardItem>) => {
+    const board = ref.current;
+    board?.itemsMap.doc?.transact(() => board.setProps(id, props), PREVIEW);
+  }, [ref]);
 
   // A link card for a page: placed at once with the host as its title, the
   // preview filled in when the server has one. An address the server finds
   // a player for (oEmbed of the allowlist) becomes that player.
-  const addLink = (raw: string, at = ref.current.center()) => {
+  const addLink = (raw: string, at = ref.current?.center()) => {
+    const board = ref.current;
+    if (!board || !at) return false;
     const url = webUrl(raw);
     if (!url) return false;
-    const rect = ref.current.svg.current?.getBoundingClientRect();
-    const scale = rect?.width ? Math.min(1, (rect.width * 0.85) / ref.current.view.zoom / 340) : 1;
+    const rect = board.svg.current?.getBoundingClientRect();
+    const scale = rect?.width ? Math.min(1, (rect.width * 0.85) / board.view.zoom / 340) : 1;
     const w = Math.round(340 * scale),
       h = Math.round(120 * scale);
     let id = "";
-    ref.current.change(() => {
-      id = ref.current.addItem({ type: "embed", url, preview: hostPreview(url), x: at.x - w / 2, y: at.y - h / 2, w, h });
+    board.change(() => {
+      id = board.addItem({ type: "embed", url, preview: hostPreview(url), x: at.x - w / 2, y: at.y - h / 2, w, h });
     });
-    ref.current.setSelection(new Set([id]));
-    if (!/^https:/.test(url) || ref.current.guest) return true;
-    void lookup(ref.current.pageId, url).then((link) => {
+    board.setSelection(new Set([id]));
+    if (!url.startsWith("https:") || board.guest) return true;
+    const { itemsMap, pageId } = board;
+    lookup(pageId, url).then((link) => {
+      if (ref.current?.itemsMap !== itemsMap || !ref.current.editable || ref.current.guest) return;
       const item = ref.current.itemsMap.get(id);
-      if (!item || !link) return;
+      if (!item || !link || item.get("url") !== url) return;
       if (link.kind === "player")
         store(id, { src: link.src, text: link.provider, preview: kept(link)!, h: Math.round((w * 300) / 480) });
       else {
@@ -78,12 +84,12 @@ export function useBoardLinks(
         const tall = link.preview.image ? Math.round(w * 0.78) : h;
         store(id, { preview: link.preview, h: Math.max(Number(item.get("h")) || h, tall) });
       }
-    });
+    }).catch(previewFailed);
     return true;
   };
   // Pasting a lone address (whiteboard.tsx onPaste).
   const pasteLink = (text: string) => {
-    if (!ref.current.editable) return false;
+    if (!ref.current?.editable) return false;
     const url = soleUrl(text);
     if (!url) return false;
     const embed = embedForUrl(url);
@@ -106,51 +112,55 @@ export function useBoardLinks(
   // fetched as files of the board.
   const { items, guest } = api;
   const editable = api.editable && !guest;
-  useEffect(() => {
-    if (!editable) return;
-    const timer = setTimeout(() => {
-      const pageId = ref.current.pageId;
-      const now = (id: string) => ref.current.itemsMap.get(id)?.toJSON() as WhiteboardItem | undefined;
-      for (const item of ref.current.items) {
+  useSubscription(() => {
+    const timer = editable ? setTimeout(() => {
+      const board = ref.current;
+      if (!board || !board.editable || board.guest || board.items !== items) return;
+      const { pageId, itemsMap } = board;
+      const now = (id: string): Pick<WhiteboardItem, "cells" | "links" | "url" | "preview" | "src"> | undefined => {
+        if (ref.current?.itemsMap !== itemsMap || !ref.current.editable || ref.current.guest) return;
+        return itemsMap.get(id)?.toJSON();
+      };
+      for (const item of items) {
         if (item.locked) continue;
         if (item.type === "table") {
           const links = keptLinks(item);
           if (Object.keys(links || {}).length !== Object.keys(item.links || {}).length) store(item.id, { links });
           for (const url of tablePageLinks(item)) {
             const entry = links?.[url];
-            if ((entry && !remotePictures(entry)) || !/^https:/.test(url)) continue;
-            void lookup(pageId, url).then((link) => {
+            if ((entry && !remotePictures(entry)) || !url.startsWith("https:")) continue;
+            lookup(pageId, url).then((link) => {
               const table = now(item.id);
               const value = kept(link);
               if (!value || !table || !tablePageLinks(table).includes(url)) return;
               const before = table.links?.[url];
               if (before && !remotePictures(before)) return;
-              store(item.id, { links: { ...(keptLinks(table) || {}), [url]: value } });
-            });
+              store(item.id, { links: { ...keptLinks(table), [url]: value } });
+            }).catch(previewFailed);
           }
           continue;
         }
         const embed = boardEmbed(item);
         // A link card of an older version with pictures of the other site.
-        if (embed?.kind === "link" && remotePictures(item.preview) && /^https:/.test(embed.url))
-          void lookup(pageId, embed.url).then((link) => {
+        if (embed?.kind === "link" && remotePictures(item.preview) && embed.url.startsWith("https:"))
+          lookup(pageId, embed.url).then((link) => {
             const card = now(item.id);
-            if (!card || !remotePictures(card.preview)) return;
+            if (!card || card.url !== item.url || !remotePictures(card.preview)) return;
             // Without a new preview the text stays, the pictures go.
             const text = linkPreviewSchema.safeParse(card.preview);
             store(item.id, { preview: link?.kind === "page" ? link.preview : text.success ? text.data : hostPreview(embed.url) });
-          });
+          }).catch(previewFailed);
         // A player of YouTube or Vimeo without its still picture (exports).
         if (embed?.kind === "player" && !item.preview && STILLS.test(embed.src) && embedFromUrl(embed.src))
-          void lookup(pageId, embed.src).then((link) => {
+          lookup(pageId, embed.src).then((link) => {
             const player = now(item.id);
             if (!player || player.preview || player.src !== embed.src || link?.kind !== "player") return;
             store(item.id, { preview: kept(link)! });
-          });
+          }).catch(previewFailed);
       }
-    }, 1200);
+    }, 1200) : undefined;
     return () => clearTimeout(timer);
-  }, [items, editable]);
+  }, [items, editable, ref, store]);
 
   return {
     addLink,

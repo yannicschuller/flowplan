@@ -7,11 +7,14 @@
 // them, from the device), and video clips recorded right here (modules/calls/clips.ts,
 // modules/files/ui/clip-recorder.tsx). Used for new messages, replies and edits.
 import { DatePart } from "@/modules/ui/ui/date-part";
-import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useDocumentListener } from "@/modules/ui/ui/browser-effects";
+import { useLayoutSync } from "@/modules/ui/ui/effects";
+import { useCallback, useId, useMemo, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import dynamic from "@/modules/ui/ui/lazy-view";
 import { At, Clock, Code, FilmStrip, Hash, Paperclip, PaperPlaneRight, TextB, TextItalic, VideoCamera, X } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
-import { PageIcon } from "@/modules/ui/ui/ui";
+import { PageIcon, reportError } from "@/modules/ui/ui/ui";
 import { applyChoice, CHAT_LIMITS, matchPeople, refsIn, toTokens, triggerAt, wrapSelection, type ComposerRef, type Trigger } from "@/modules/chat/chat-client";
 import type { MediaPick } from "@/modules/files/ui/media-picker";
 import type { PersonPresence } from "@/modules/chat/chat-presence";
@@ -30,34 +33,11 @@ const ClipRecorder = dynamic(() => import("@/modules/files/ui/clip-recorder").th
 export type ComposerPage = { id: string; title: string; icon: string; kind: string };
 type Option = { key: string; label: string; token: string; icon: React.ReactNode; hint?: string };
 
-export function ChatComposer({
-  label,
-  placeholder,
-  initial,
-  people,
-  channelMention,
-  pages,
-  workspaceId,
-  attach,
-  upload,
-  disabled,
-  onSend,
-  onCancel,
-  extra,
-  submitLabel,
-  autoFocus,
-  draftKey,
-  schedule,
-  allowEmpty,
-  presence,
-  tools = "all",
-  onTyping,
-  clips,
-  place = "conversation",
-}: {
+type Draft = { text: string; refs: ComposerRef[] };
+type ComposerProps = {
   label: string;
   placeholder: string;
-  initial?: { text: string; refs: ComposerRef[] };
+  initial?: Draft;
   people: readonly { id: string; name: string }[];
   channelMention: boolean;
   pages: readonly ComposerPage[];
@@ -89,10 +69,138 @@ export function ChatComposer({
   // `upload`) and attached as a clip.
   clips?: boolean;
   place?: ComposerPlace;
-}) {
+};
+
+export function useComposerDraft(initial?: Draft, draftKey?: string) {
+  const [draft, setDraft] = useState<Draft>(() => {
+    const saved = draftKey ? drafts.get(draftKey) : undefined;
+    return { text: initial?.text ?? saved?.text ?? "", refs: initial?.refs ?? saved?.refs ?? [] };
+  });
+  const field = useRef<HTMLTextAreaElement>(null);
+  const composing = useRef(false);
+  const pending = useRef<{ prefix: string; latest: Draft; before?: number; deferred?: () => void } | null>(null);
+  const onCompositionEnd = useCallback(() => {
+    composing.current = false;
+    pending.current?.deferred?.();
+  }, []);
+  const bindField = useCallback((node: HTMLTextAreaElement | null) => {
+    field.current = node;
+    if (!node) onCompositionEnd();
+  }, [onCompositionEnd]);
+  useLayoutSync(() => {
+    if (field.current && draftKey) drafts.set(draftKey, draft);
+  }, [draftKey, draft]);
+  // Where the caret goes once the text changed by a choice, an insert or a
+  // wrap is in the field: right after React writes it, before the next key
+  // (a frame later, keys typed meanwhile would land behind the caret).
+  const [caret, setCaret] = useState<{ start: number; end: number; focus?: boolean } | null>(null);
+  useLayoutSync(() => {
+    const el = field.current;
+    if (!el || !caret) return;
+    if (caret.focus !== false) el.focus();
+    el.setSelectionRange(caret.start, caret.end);
+  }, [caret]);
+
+  useDocumentListener("beforeinput", (event) => {
+    const el = field.current;
+    if (el && event.target === el && pending.current) pending.current.before = el.selectionStart;
+  }, true);
+  const onInput = (event: React.InputEvent<HTMLTextAreaElement>) => {
+    const sent = pending.current;
+    if (!sent) return;
+    const start = sent.before ?? event.currentTarget.selectionStart - (event.nativeEvent.data?.length ?? 0);
+    sent.before = undefined;
+    if (start < sent.prefix.length) pending.current = null;
+  };
+  const edit = (next: Draft, start: number) => {
+    const sent = pending.current;
+    if (sent) {
+      if (start < sent.prefix.length || !next.text.startsWith(sent.prefix)) pending.current = null;
+      else sent.latest = next;
+    }
+    setDraft(next);
+  };
+  const beginSend = () => {
+    if (composing.current || pending.current) return false;
+    pending.current = { prefix: draft.text, latest: draft };
+    return true;
+  };
+  const clearSent = (adjustTrigger?: (offset: number) => void) => {
+    const sent = pending.current;
+    if (!sent) return;
+    const apply = () => {
+      pending.current = null;
+      const el = field.current;
+      const value = sent.deferred && el ? el.value : sent.latest.text;
+      if (!value.startsWith(sent.prefix)) return;
+      const offset = sent.prefix.length;
+      const text = value.slice(offset);
+      const next = { text, refs: refsIn(text, sent.latest.refs) };
+      if (draftKey && drafts.get(draftKey) === sent.latest) {
+        if (text) drafts.set(draftKey, next);
+        else drafts.delete(draftKey);
+      }
+      if (!el) {
+        setDraft(next);
+        return;
+      }
+      flushSync(() => {
+        if (text) setCaret({
+          start: Math.max(0, el.selectionStart - offset),
+          end: Math.max(0, el.selectionEnd - offset),
+          focus: false,
+        });
+        setDraft(next);
+        adjustTrigger?.(offset);
+      });
+    };
+    if (composing.current) sent.deferred = apply;
+    else apply();
+  };
+  const endSend = () => {
+    if (!pending.current?.deferred) pending.current = null;
+  };
+  const inputProps = {
+    ref: bindField,
+    onInput,
+    onCompositionStart: () => { composing.current = true; },
+    onCompositionEnd,
+  };
+  return { draft, field, inputProps, composing, setCaret, edit, beginSend, clearSent, endSend };
+}
+
+export function ChatComposer(props: ComposerProps) {
+  return <DraftComposer key={props.draftKey} {...props} />;
+}
+
+function DraftComposer({
+  label,
+  placeholder,
+  initial,
+  people,
+  channelMention,
+  pages,
+  workspaceId,
+  attach,
+  upload,
+  disabled,
+  onSend,
+  onCancel,
+  extra,
+  submitLabel,
+  autoFocus,
+  draftKey,
+  schedule,
+  allowEmpty,
+  presence,
+  tools = "all",
+  onTyping,
+  clips,
+  place = "conversation",
+}: ComposerProps) {
   const t = useT();
-  const [text, setText] = useState(initial?.text ?? (draftKey ? (drafts.get(draftKey) ?? "") : ""));
-  const [refs, setRefs] = useState<ComposerRef[]>(initial?.refs ?? (draftKey ? (draftRefs.get(draftKey) ?? []) : []));
+  const { draft, field, inputProps, composing, setCaret, edit, beginSend, clearSent, endSend } = useComposerDraft(initial, draftKey);
+  const { text, refs } = draft;
   const [files, setFiles] = useState<MediaPick[]>([]);
   const [trigger, setTrigger] = useState<Trigger | null>(null);
   const [active, setActive] = useState(0);
@@ -103,29 +211,11 @@ export function ChatComposer({
   const [busy, setBusy] = useState(false);
   // "Später senden": the chosen time (local, datetime-local) while open.
   const [later, setLater] = useState<string | null>(null);
-  const field = useRef<HTMLTextAreaElement>(null);
   const deviceInput = useRef<HTMLInputElement>(null);
-  // Where the caret goes once the text changed by a choice, an insert or a
-  // wrap is in the field: right after React writes it, before the next key
-  // (a frame later, keys typed meanwhile would land behind the caret).
-  const caret = useRef<{ start: number; end: number } | null>(null);
-  useLayoutEffect(() => {
-    const el = field.current,
-      want = caret.current;
-    if (!el || !want) return;
-    caret.current = null;
-    el.focus();
-    el.setSelectionRange(want.start, want.end);
-  });
   const listId = useId();
-  useEffect(() => {
-    if (!draftKey) return;
-    drafts.set(draftKey, text);
-    draftRefs.set(draftKey, refs);
-  }, [draftKey, text, refs]);
-  useEffect(() => {
+  useLayoutSync(() => {
     if (autoFocus) field.current?.focus();
-  }, [autoFocus]);
+  }, [autoFocus, field]);
 
   const options = useMemo<Option[]>(() => {
     if (!trigger) return [];
@@ -160,10 +250,9 @@ export function ChatComposer({
     const el = field.current;
     if (!el || !trigger) return;
     const next = applyChoice(text, trigger, el.selectionStart, option.label);
-    setText(next.text);
-    setRefs((r) => [...r.filter((x) => x.label !== option.label), { label: option.label, token: option.token }]);
+    edit({ text: next.text, refs: [...refs.filter((x) => x.label !== option.label), { label: option.label, token: option.token }] }, trigger.start);
     setTrigger(null);
-    caret.current = { start: next.caret, end: next.caret };
+    setCaret({ start: next.caret, end: next.caret });
   };
   const insert = (what: string) => {
     const el = field.current;
@@ -172,38 +261,36 @@ export function ChatComposer({
     const before = at > 0 && !/\s/.test(text[at - 1]) ? " " : "";
     const value = `${text.slice(0, at)}${before}${what}${text.slice(el.selectionEnd)}`;
     const end = at + before.length + what.length;
-    setText(value);
-    caret.current = { start: end, end };
+    edit({ text: value, refs }, at);
+    setCaret({ start: end, end });
     look(value, end);
   };
   const wrap = (marker: string) => {
     const el = field.current;
     if (!el) return;
     const next = wrapSelection(text, el.selectionStart, el.selectionEnd, marker);
-    setText(next.text);
-    caret.current = { start: next.start, end: next.end };
+    edit({ text: next.text, refs }, el.selectionStart);
+    setCaret({ start: next.start, end: next.end });
   };
   const send = async () => {
     const body = toTokens(text.trim(), refsIn(text, refs));
-    if ((!body && !files.length && !allowEmpty) || busy || disabled) return;
+    if ((!body && !files.length && !allowEmpty) || busy || disabled || !beginSend()) return;
     setBusy(true);
-    onTyping?.(false);
     try {
+      onTyping?.(false);
       const at = later ? new Date(later).getTime() : NaN;
       if (later !== null && schedule && !(at > Date.now())) return;
       if (await (later !== null && schedule ? schedule(body, files, at) : onSend(body, files))) {
         setLater(null);
-        setText("");
-        setRefs([]);
+        clearSent((offset) => {
+          setTrigger((current) => current && current.start >= offset ? { ...current, start: current.start - offset } : null);
+        });
         setFiles([]);
-        if (draftKey) {
-          drafts.delete(draftKey);
-          draftRefs.delete(draftKey);
-        }
       }
     } finally {
+      endSend();
       setBusy(false);
-      field.current?.focus();
+      if (!composing.current) field.current?.focus();
     }
   };
   const fromDevice = async (list: FileList | null) => {
@@ -215,7 +302,6 @@ export function ChatComposer({
         setFiles((f) => [...f, picked].slice(0, CHAT_LIMITS.attachments));
       }
     } catch (e) {
-      const { reportError } = await import("@/modules/ui/ui/ui");
       reportError(e);
     } finally {
       setBusy(false);
@@ -249,7 +335,7 @@ export function ChatComposer({
             "block max-h-[40vh] min-h-10 w-full resize-none [border:0] [background:transparent] px-3 pt-2.5 pb-1 font-inherit text-foreground outline-none field-sizing-content focus:shadow-off",
             place === "call" && "min-h-9.5 px-2.75 py-2",
           )}
-          ref={field}
+          {...inputProps}
           rows={1}
           value={text}
           disabled={disabled}
@@ -262,7 +348,7 @@ export function ChatComposer({
           aria-activedescendant={open ? `${listId}-${active}` : undefined}
           maxLength={CHAT_LIMITS.text}
           onChange={(e) => {
-            setText(e.target.value);
+            edit({ text: e.target.value, refs }, e.target.selectionStart);
             look(e.target.value, e.target.selectionStart);
             onTyping?.(!!e.target.value.trim());
           }}
@@ -272,7 +358,7 @@ export function ChatComposer({
             onTyping?.(false);
           }}
           onKeyDown={(e) => {
-            if (e.nativeEvent.isComposing) return;
+            if (e.nativeEvent.isComposing || composing.current) return;
             if (open) {
               if (e.key === "ArrowDown" || e.key === "ArrowUp") {
                 e.preventDefault();
@@ -304,19 +390,19 @@ export function ChatComposer({
             }
             if (e.key === "Enter" && !e.shiftKey) {
               e.preventDefault();
-              void send();
+              send().catch(reportError);
             }
           }}
         />
         {open && (
-          <ul
+          <div
             className={cn(
               "absolute bottom-full left-2 z-5 mx-0 mt-0 mb-1 max-h-65 max-w-[calc(100%-1rem)] min-w-60 list-none overflow-auto rounded-md border border-border bg-popover p-1 shadow-raised",
               place === "call" && "top-full bottom-auto mt-1 mb-0",
             )}
            id={listId} role="listbox" aria-label={trigger?.kind === "@" ? t("Personen", "People") : t("Seiten", "Pages")}>
             {options.map((o, i) => (
-              <li
+              <div
                 key={o.key}
                 id={`${listId}-${i}`}
                 role="option"
@@ -333,9 +419,9 @@ export function ChatComposer({
                 </span>
                 <span className="min-w-0 flex-1 truncate">{o.label}</span>
                 {o.hint && <span className="text-xs text-muted-foreground">{o.hint}</span>}
-              </li>
+              </div>
             ))}
-          </ul>
+          </div>
         )}
       </div>
       <div className={cn("flex flex-wrap items-center gap-1.5 px-1.5 pt-0.5 pb-1.5", place === "call" && "gap-2 px-0 pt-3 pb-0")}>
@@ -371,7 +457,7 @@ export function ChatComposer({
               <VideoCamera size={16} />
             </button>
           )}
-          {upload && <input ref={deviceInput} type="file" multiple hidden onChange={(e) => void fromDevice(e.target.files).finally(() => (e.target.value = ""))} />}
+          {upload && <input ref={deviceInput} type="file" multiple hidden onChange={(e) => fromDevice(e.target.files).finally(() => (e.target.value = ""))} />}
         </span>
         {extra}
         {schedule && later !== null && (
@@ -401,7 +487,7 @@ export function ChatComposer({
               {t("Abbrechen", "Cancel")}
             </button>
           )}
-          <button type="button" className="button primary compact" disabled={disabled || busy || (!text.trim() && !files.length && !allowEmpty)} onClick={() => void send()} aria-label={submitLabel ?? t("Senden", "Send")}>
+          <button type="button" className="button primary compact" disabled={disabled || busy || (!text.trim() && !files.length && !allowEmpty)} onClick={() => send().catch(reportError)} aria-label={submitLabel ?? t("Senden", "Send")}>
             {submitLabel ?? <PaperPlaneRight size={16} />}
           </button>
         </span>
@@ -420,7 +506,6 @@ export function ChatComposer({
               setRecording(false);
               requestAnimationFrame(() => field.current?.focus());
             } catch (e) {
-              const { reportError } = await import("@/modules/ui/ui/ui");
               reportError(e);
             }
           }}
@@ -450,5 +535,4 @@ function localInput(ms: number) {
   return `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}T${two(d.getHours())}:${two(d.getMinutes())}`;
 }
 // Unsent texts of this tab, per conversation (and thread).
-const drafts = new Map<string, string>();
-const draftRefs = new Map<string, ComposerRef[]>();
+const drafts = new Map<string, Draft>();

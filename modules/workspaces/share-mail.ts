@@ -9,7 +9,7 @@
 export type ShareMailInput = { userId: string; inviter: string; pageId: string; page: string; workspace: string };
 export type ShareMailQueuer = (input: ShareMailInput) => Promise<boolean>;
 
-const holder = globalThis as unknown as { flowplanShareMail?: { queue: ShareMailQueuer } };
+const holder: typeof globalThis & { flowplanShareMail?: { queue: ShareMailQueuer } } = globalThis;
 
 export function registerShareMail(queue: ShareMailQueuer): void {
   holder.flowplanShareMail = { queue };

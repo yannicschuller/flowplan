@@ -4,21 +4,29 @@
 // Inside a modal record the viewer is rendered in that dialog, so it takes
 // clicks and Escape closes it, not the record; a click beside the image
 // closes it too.
-import { test } from "node:test";
+import { after, test } from "node:test";
 import assert from "node:assert/strict";
 import { Window } from "happy-dom";
 
 const win = new Window({ url: "https://flowplan.test/#page=p1&row=r1" });
-Object.assign(globalThis, {
+const browser = {
   window: win,
+  IS_REACT_ACT_ENVIRONMENT: true,
   document: win.document,
   HTMLElement: win.HTMLElement,
   Element: win.Element,
   Node: win.Node,
   MouseEvent: win.MouseEvent,
   KeyboardEvent: win.KeyboardEvent,
-});
-(globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+};
+for (const [key, value] of Object.entries(browser)) {
+  const previous = Object.getOwnPropertyDescriptor(globalThis, key);
+  Object.defineProperty(globalThis, key, { configurable: true, writable: true, enumerable: true, value });
+  after(() => {
+    if (previous) Object.defineProperty(globalThis, key, previous);
+    else Reflect.deleteProperty(globalThis, key);
+  });
+}
 const React = await import("react");
 const { act } = React;
 const { createRoot } = await import("react-dom/client");
@@ -57,7 +65,7 @@ test("which clicks open the viewer", () => {
   editable.setAttribute("contenteditable", "true");
   editable.append(link(FILE, "foto.png"));
   document.body.append(editable);
-  assert.ok(fileImageAt({ ...plain, target: editable.firstChild as Element }) === null);
+  assert.ok(fileImageAt({ ...plain, target: editable.firstChild }) === null);
   for (const extra of [{ metaKey: true }, { ctrlKey: true }, { shiftKey: true }, { button: 1 }, { defaultPrevented: true }])
     assert.ok(fileImageAt({ ...plain, ...extra, target: marked }) === null, JSON.stringify(extra));
   document.body.replaceChildren();
@@ -78,7 +86,7 @@ test("in a modal record: the viewer opens in it, Escape and a click beside it cl
   let recordClosed = false;
   const recordKey = (event: KeyboardEvent) => {
     if (event.key !== "Escape") return;
-    if ((event.target as Element).closest?.("[data-layer]") && record.contains(event.target as Node)) return event.preventDefault();
+    if (event.target instanceof Element && event.target.closest("[data-layer]") && record.contains(event.target)) return event.preventDefault();
     recordClosed = true;
   };
   document.addEventListener("keydown", recordKey, true);
@@ -95,35 +103,61 @@ test("in a modal record: the viewer opens in it, Escape and a click beside it cl
   // A click on a link focuses it (a dispatched event does not).
   a.focus();
   let event!: MouseEvent;
-  await act(async () => void (event = click(a)));
+  await act(async () => {
+    event = click(a);
+  });
   assert.equal(event.defaultPrevented, true, "no tab, no navigation");
   assert.ok(viewer(), "the viewer is open");
   assert.ok(viewer()!.parentElement === record, "rendered in the record (clickable under its modal layer)");
   assert.equal(viewer()!.querySelector("img")!.getAttribute("src"), FILE);
   assert.ok(document.activeElement === viewer()!.querySelector(".image-viewer-close"), "the close button has the focus");
-  await act(async () => void document.activeElement!.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true })));
+  await act(async () => {
+    document.activeElement!.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+    return undefined;
+  });
   assert.ok(viewer() === null, "Escape closes the viewer");
   assert.equal(recordClosed, false, "and not the record");
   assert.ok(document.activeElement === a, "the focus is back on the link");
 
   // A click beside the image closes it; a click on the image does not.
-  await act(async () => void click(a));
-  await act(async () => void click(viewer()!.querySelector("img")!));
+  await act(async () => {
+    click(a);
+    return undefined;
+  });
+  await act(async () => {
+    click(viewer()!.querySelector("img")!);
+    return undefined;
+  });
   assert.ok(viewer(), "a click on the image keeps it");
-  await act(async () => void click(viewer()!));
+  await act(async () => {
+    click(viewer()!);
+    return undefined;
+  });
   assert.ok(viewer() === null, "a click beside it closes it");
 
   // The close button.
-  await act(async () => void click(a));
-  await act(async () => void click(viewer()!.querySelector(".image-viewer-close")!));
+  await act(async () => {
+    click(a);
+    return undefined;
+  });
+  await act(async () => {
+    click(viewer()!.querySelector(".image-viewer-close")!);
+    return undefined;
+  });
   assert.ok(viewer() === null, "the close button closes it");
   assert.equal(win.location.href, href, "Flowplan stayed where it was");
 
   // Outside a modal: in <body>.
   const loose = link(FILE, "bild.gif");
-  await act(async () => void click(loose));
+  await act(async () => {
+    click(loose);
+    return undefined;
+  });
   assert.ok(viewer()!.parentElement === document.body, "in <body>");
-  await act(async () => void document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true })));
+  await act(async () => {
+    document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+    return undefined;
+  });
   assert.ok(viewer() === null, "closed");
 
   document.removeEventListener("keydown", recordKey, true);

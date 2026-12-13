@@ -8,6 +8,8 @@
 // table (`links`, by address; pictures as files of the board,
 // modules/whiteboards/link-pictures.ts) so every viewer and the exports see it without
 // loading anything from another site.
+import { z } from "zod";
+import { isCellText } from "@/modules/database-model/empty-value";
 import type { LinkPreview } from "@/modules/document-model/whiteboard-model-types";
 export type { LinkPreview } from "@/modules/document-model/whiteboard-model-types";
 import { safeHref } from "./whiteboard-links";
@@ -28,23 +30,26 @@ export function tableShape(item: Pick<WhiteboardItem, "cells">) {
 }
 export const isHeadCell = (item: TableLike, r: number, c: number) =>
   (r === 0 && item.header !== false) || (c === 0 && !!item.headerCol);
-const fillAt = (list: unknown, i: number) => {
+const fillList = z.transform((list): readonly unknown[] => Array.isArray(list) ? list : []);
+const fillAt = (list: readonly unknown[] | undefined, i: number) => {
   const value = Array.isArray(list) ? list[i] : undefined;
-  return typeof value === "string" && TABLE_FILL.test(value) ? value.toLowerCase() : null;
+  return isCellText(value) && TABLE_FILL.test(value) ? value.toLowerCase() : null;
 };
 // The background of a cell: its row's colour, else its column's, else none.
 export const cellFill = (item: TableLike, r: number, c: number) => fillAt(item.rowFills, r) ?? fillAt(item.colFills, c);
 
 // The list with one entry set ("" or "transparent" clears it), trailing
 // empty entries cut off; undefined when nothing is left.
-export function setFill(list: unknown, index: number, color: string, length: number): string[] | undefined {
-  const next = Array.from({ length: Math.max(0, length) }, (_, i) => fillAt(list, i) ?? "");
+export function setFill(list: z.input<typeof fillList>, index: number, color: string, length: number): string[] | undefined {
+  const fills = fillList.parse(list);
+  const next = Array.from({ length: Math.max(0, length) }, (_, i) => fillAt(fills, i) ?? "");
   if (index >= 0 && index < next.length) next[index] = TABLE_FILL.test(color) ? color.toLowerCase() : "";
   return trimFills(next, length);
 }
 // After rows or columns were added or removed.
-export function trimFills(list: unknown, length: number): string[] | undefined {
-  const next = Array.from({ length: Math.max(0, length) }, (_, i) => fillAt(list, i) ?? "");
+export function trimFills(list: z.input<typeof fillList>, length: number): string[] | undefined {
+  const fills = fillList.parse(list);
+  const next = Array.from({ length: Math.max(0, length) }, (_, i) => fillAt(fills, i) ?? "");
   while (next.length && !next[next.length - 1]) next.pop();
   return next.length ? next : undefined;
 }
@@ -93,7 +98,7 @@ export type CellLink =
 // A picture that is a file of the board (modules/whiteboards/whiteboard-embeds.ts
 // previewPicture; not imported – that module imports this one).
 const OWN_PICTURE = /^\/api\/(files\/[\w-]+|share\/[\w-]+\/files\/[\w-]+)$/;
-const isPreviewPicture = (value: unknown): value is string => typeof value === "string" && value.length <= 300 && OWN_PICTURE.test(value);
+const isPreviewPicture = (value: LinkPreview["image"]): value is string => isCellText(value) && value.length <= 300 && OWN_PICTURE.test(value);
 // The still picture of a player is kept like a page's preview (its
 // `image`), once someone who may edit the board added the address.
 export function cellLink(text: string, links?: Record<string, LinkPreview>): CellLink | null {
@@ -102,7 +107,7 @@ export function cellLink(text: string, links?: Record<string, LinkPreview>): Cel
   const player = embedFromUrl(url);
   if (player) {
     const still = links?.[url]?.image;
-    return { kind: "player", url, provider: player.provider, ...(isPreviewPicture(still) ? { thumbnail: still } : {}) };
+    return { kind: "player", url, provider: player.provider, ...(isPreviewPicture(still) && { thumbnail: still }) };
   }
   return { kind: "page", url, preview: links?.[url] };
 }
@@ -111,7 +116,7 @@ export function tablePageLinks(item: Pick<WhiteboardItem, "cells">): string[] {
   const out = new Set<string>();
   for (const row of item.cells || [])
     for (const text of row || []) {
-      const url = typeof text === "string" ? soleUrl(text) : null;
+      const url = isCellText(text) ? soleUrl(text) : null;
       if (url) out.add(url);
     }
   return [...out].slice(0, MAX_TABLE_LINKS);
@@ -133,7 +138,7 @@ export function tableOwnColors(
   colFills: string[] | undefined,
   palette: readonly string[],
 ): string[] | undefined {
-  const lower = (v: unknown) => (typeof v === "string" ? v.toLowerCase() : "");
+  const lower = (v: string | undefined) => (isCellText(v) ? v.toLowerCase() : "");
   const fills = new Set([...(rowFills || []), ...(colFills || [])].map(lower).filter((c) => TABLE_FILL.test(c)));
   const used = new Set([lower(item.fill), lower(item.stroke), lower(item.textColor), ...fills]);
   const before = (Array.isArray(item.ownColors) ? item.ownColors : []).map(lower).filter((c) => TABLE_FILL.test(c) && used.has(c));

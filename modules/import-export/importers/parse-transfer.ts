@@ -31,7 +31,7 @@ function portable(tree: ImportTree): PortableTree {
         "zip" in file && file.zip ? { key: file.key, name: file.name, mime: file.mime, zip: file.zip } : { key: file.key, name: file.name, mime: file.mime, data: importFileData(file) },
       ]),
     ),
-    ...(report ? { report: { entries: report.entries, counts: report.counts } } : {}),
+    ...(!!report && { report: { entries: report.entries, counts: report.counts } }),
   };
 }
 function revived(tree: PortableTree): ImportTree {
@@ -43,15 +43,15 @@ function revived(tree: PortableTree): ImportTree {
   if (report) {
     rebuilt = importReport();
     for (const entry of report.entries) rebuilt.add(entry.kind, entry.detail, entry.page, entry.row);
-    for (const kind of Object.keys(rebuilt.counts) as ReportKind[]) delete rebuilt.counts[kind];
+    for (const kind of Object.keys(rebuilt.counts)) Reflect.deleteProperty(rebuilt.counts, kind);
     Object.assign(rebuilt.counts, report.counts);
   }
-  return { ...rest, files, ...(rebuilt ? { report: rebuilt } : {}) };
+  return { ...rest, files, ...(!!rebuilt && { report: rebuilt }) };
 }
 
 // The worker's job: the tree of an upload in memory or in a file.
 export async function parseImportData(name: string, input: Uint8Array | { path: string }, chosen?: ImportSource | "auto", affine: ParseOptions = {}): Promise<PortableTree> {
-  const source = input instanceof Uint8Array && !Buffer.isBuffer(input) ? Buffer.from(input.buffer, input.byteOffset, input.byteLength) : (input as Buffer | { path: string });
+  const source = input instanceof Uint8Array && !Buffer.isBuffer(input) ? Buffer.from(input.buffer, input.byteOffset, input.byteLength) : input;
   const tree = await parseImport(name, source, chosen, affine);
   try {
     return portable(tree);

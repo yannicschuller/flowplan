@@ -7,9 +7,10 @@
 // several (a task in a document, a record whose person property has
 // "Mehrere Personen"), else one – picking another then replaces them.
 // Nothing is saved before "Zuweisen".
-import { Suspense, useEffect, useState, type ComponentProps } from "react";
+import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
+import { Suspense, useCallback, useState, type ComponentProps } from "react";
 import { useT } from "@/modules/i18n/ui/i18n";
-import { api, Modal } from "@/modules/ui/ui/ui";
+import { api, Modal, reportError } from "@/modules/ui/ui/ui";
 import { slot, type Slots } from "@/modules/ui/host-slots";
 
 export type AssignItem =
@@ -34,26 +35,23 @@ export function MyTaskAssignDialog({
   onSave: (people: string[], names: string[], self: string) => Promise<boolean>;
 }) {
   const t = useT();
-  const PeoplePicker = slot("PeoplePicker");
+  const [PeoplePicker] = useState(() => slot("PeoplePicker"));
   const [data, setData] = useState<Assignable | null>(null);
   const [error, setError] = useState("");
   const [chosen, setChosen] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
-  useEffect(() => {
-    let live = true;
-    api<Assignable>("/api/command", { action: "tasks.assignable", items })
-      .then((r) => {
-        if (!live) return;
-        setData(r);
-        setChosen(r.current.filter((id) => r.people.some((p) => p.id === id)));
-      })
-      .catch((e) => live && setError((e as Error).message));
-    return () => {
-      live = false;
-    };
-    // Loaded once per opening.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  const [openingItems] = useState(items);
+  const loadPeople = useCallback(
+    (signal: AbortSignal) => api<Assignable>("/api/command", { action: "tasks.assignable", items: openingItems }, {}, signal),
+    [openingItems],
+  );
+  useAbortableTask(loadPeople, {
+    onSuccess: (r) => {
+      setData(r);
+      setChosen(r.current.filter((id) => r.people.some((p) => p.id === id)));
+    },
+    onError: (error) => setError(error.message),
+  });
   const current = data?.current ?? [];
   const changed = !!data && (chosen.length !== current.length || chosen.some((id) => !current.includes(id)));
   const save = async (people: string[]) => {
@@ -78,7 +76,7 @@ export function MyTaskAssignDialog({
         className="display-grid gap-3"
         onSubmit={(e) => {
           e.preventDefault();
-          if (changed) void save(chosen);
+          if (changed) save(chosen).catch(reportError);
         }}
       >
         {error ? (
@@ -109,7 +107,7 @@ export function MyTaskAssignDialog({
         <div className="modal-actions">
           {/* Nobody: for one task that has someone, or a selection. */}
           {data && (single ? current.length > 0 : true) && (
-            <button type="button" className="button mr-auto" disabled={busy} onClick={() => void save([])}>
+            <button type="button" className="button mr-auto" disabled={busy} onClick={() => save([]).catch(reportError)}>
               {t("Zuweisung entfernen", "Remove assignee")}
             </button>
           )}

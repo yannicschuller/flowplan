@@ -13,6 +13,7 @@ import { lzCompressToBase64 } from "./helpers/lz-string";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-excalidraw-md-"));
 const { all, one, run, id } = await import("../modules/platform/db");
 const { createWorkspace } = await import("../modules/workspaces/seed");
+const { requirePage } = await import("../modules/workspaces/permissions");
 const { bootstrap } = await import("../modules/api/api");
 const { writeZip } = await import("../modules/import-export/archive");
 const { importFromSource } = await import("../modules/import-export/importers");
@@ -160,33 +161,33 @@ test("Obsidian: drawings become whiteboards with their pictures; links lead to t
   assert.match(start.html, /fp-import:\/\/page\/Broken\.excalidraw\.md/);
   assert.doesNotMatch(start.html, /data-page-embed|Excalidraw Data/, "an embedded drawing stays a link, its text is not inserted");
   const details = tree.report!.entries.map((e) => `${e.kind} ${e.page} ${e.detail}`);
-  assert.ok(details.some((d) => /^other Broken\.excalidraw\.md Zeichnung nicht lesbar, als Seite übernommen: Die komprimierte Zeichnung ist beschädigt\./.test(d)), details.join("\n"));
-  assert.ok(details.some((d) => /^file Sketches\/Sketch\.excalidraw\.md Bild „gone\.png“ der Zeichnung nicht gefunden/.test(d)), details.join("\n"));
-  assert.ok(details.some((d) => /^block Sketches\/Sketch\.excalidraw\.md 1 Elemente der Zeichnung als Notiz/.test(d)), details.join("\n"));
+  assert.ok(details.some((d) => d.startsWith("other Broken.excalidraw.md Zeichnung nicht lesbar, als Seite übernommen: Die komprimierte Zeichnung ist beschädigt.")), details.join("\n"));
+  assert.ok(details.some((d) => d.startsWith("file Sketches/Sketch.excalidraw.md Bild „gone.png“ der Zeichnung nicht gefunden")), details.join("\n"));
+  assert.ok(details.some((d) => d.startsWith("block Sketches/Sketch.excalidraw.md 1 Elemente der Zeichnung als Notiz")), details.join("\n"));
   assert.ok(!details.some((d) => / Plan\.excalidraw\.md /.test(d)), "nothing to report about the readable drawing");
 });
 
-async function account(name: string) {
+async function account(name: string): Promise<Identity> {
   const uid = id();
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${name}@example.test`);
-  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" } as Identity;
+  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" };
 }
 type PageRow = { id: string; title: string; kind: string };
-const check = async (wid: string, label: string) => {
+const check = async (owner: Identity, wid: string, label: string) => {
   const pages = await all<PageRow>("SELECT id,title,kind FROM pages WHERE workspace_id=? AND deleted_at IS NULL", wid);
   const plan = pages.find((p) => p.title === "Plan")!;
   const sketch = pages.find((p) => p.title === "Sketch")!;
   assert.equal(plan?.kind, "whiteboard", `${label}: the plain drawing is a whiteboard`);
   assert.equal(sketch?.kind, "whiteboard", `${label}: the compressed drawing is a whiteboard`);
-  const items = await whiteboardSnapshotItems({ id: plan.id } as never);
-  assert.ok(items.some((i) => i.type === "image" && /^\/api\/files\//.test(i.src || "")), `${label}: the picture is stored`);
+  const items = await whiteboardSnapshotItems(await requirePage(owner, plan.id));
+  assert.ok(items.some((i) => i.type === "image" && (i.src || "").startsWith("/api/files/")), `${label}: the picture is stored`);
   assert.ok(items.some((i) => i.text === "Plan"), `${label}: the text came along`);
-  const broken = pages.find((p) => /^Broken/.test(p.title))!;
+  const broken = pages.find((p) => p.title.startsWith("Broken"))!;
   assert.equal(broken?.kind, "document", `${label}: the broken drawing stays a page`);
   const html = (await one<{ html: string }>("SELECT html FROM documents WHERE page_id=?", pages.find((p) => p.title === "Start")!.id))!.html;
   assert.match(html, new RegExp(`#page=${plan.id}`), `${label}: the link leads to the whiteboard`);
   assert.match(html, new RegExp(`#page=${sketch.id}`), `${label}: the link leads to the whiteboard`);
-  const report = pages.find((p) => /^Importbericht/.test(p.title))!;
+  const report = pages.find((p) => p.title.startsWith("Importbericht"))!;
   const reportHtml = (await one<{ html: string }>("SELECT html FROM documents WHERE page_id=?", report.id))!.html;
   assert.match(reportHtml, /Zeichnung nicht lesbar, als Seite übernommen/, `${label}: the broken drawing is reported`);
   assert.match(reportHtml, /gone\.png/, `${label}: the missing picture is reported`);
@@ -198,7 +199,7 @@ test("a zipped Obsidian vault with drawings imports them as whiteboards", async 
   const space = (await bootstrap(owner, wid)).spaces[0].id;
   const bytes = await writeZip(files());
   await importFromSource(owner, wid, space, { name: "Vault.zip", bytes }, { source: "obsidian" });
-  await check(wid, "Obsidian");
+  await check(owner, wid, "Obsidian");
 });
 
 test("the ZIP/Markdown import recognises the plugin's drawings too", async () => {
@@ -209,5 +210,5 @@ test("the ZIP/Markdown import recognises the plugin's drawings too", async () =>
   entries.delete(".obsidian/app.json");
   entries.set("Start.md", Buffer.from("# Start\n\nSee [Plan](Plan.excalidraw) and [Sketch](Sketches/Sketch.excalidraw.md).\n"));
   await importZip(owner, wid, space, await writeZip(entries));
-  await check(wid, "ZIP");
+  await check(owner, wid, "ZIP");
 });

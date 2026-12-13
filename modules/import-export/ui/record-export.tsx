@@ -7,7 +7,7 @@ import * as Dropdown from "@/modules/ui/ui/dropdown-menu";
 import { BellRinging, DotsThree, DownloadSimple, FileCsv, FileDoc, FileText, FileZip, NotePencil, Printer, QrCode, Sparkle, SquaresFour } from "@phosphor-icons/react";
 import { openPageReminder } from "@/modules/notifications/ui/page-reminder-open";
 import { Fragment, useState, type ReactNode } from "react";
-import { serverMessage } from "@/modules/i18n/server-message";
+import { actionMessage, checkResponse } from "./action-error";
 import { flushOpenDocuments } from "@/modules/document-model/document-flush";
 import { exportName } from "@/modules/shared/export-name";
 import { useT } from "@/modules/i18n/ui/i18n";
@@ -21,9 +21,9 @@ export async function downloadMarkdown(pageId: string, title: string, format: "m
   const response = await fetch("/api/markdown-export", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ pageId, format, includeSubpages: false, ...(rowId ? { rowId } : {}) }),
+    body: JSON.stringify({ pageId, format, includeSubpages: false, ...(!!rowId && { rowId }) }),
   });
-  if (!response.ok) throw new Error(serverMessage((await response.json().catch(() => ({}))).error) || "Export failed.");
+  await checkResponse(response);
   downloadBlob(`${exportName(title)}.${format === "zip" ? "zip" : "md"}`, await response.blob());
 }
 
@@ -44,12 +44,14 @@ export function DatabaseExportMenu({
 }) {
   const t = useT();
   const [busy, setBusy] = useState(false);
-  const run = (format: "markdown" | "zip") => () => void downloadMarkdown(pageId, title, format).catch((e) => onError((e as Error).message));
+  const run = (format: "markdown" | "zip") => () => {
+    downloadMarkdown(pageId, title, format).catch((e) => onError(actionMessage(e)));
+  };
   // Word takes a moment for a large database: the entry says so meanwhile.
   const word = () => {
     setBusy(true);
-    void downloadExport(docxUrl(pageId), `${exportName(title)}.docx`)
-      .catch((e) => onError((e as Error).message))
+    downloadExport(docxUrl(pageId), `${exportName(title)}.docx`)
+      .catch((e) => onError(actionMessage(e)))
       .finally(() => setBusy(false));
   };
   return (
@@ -114,12 +116,13 @@ export type RecordMenuItem = { id: string; icon: ReactNode; label: string; run: 
 export function useRecordExportItems({ pageId, rowId, title, printRoot, onError, onToPage, onApplyTemplate, onQr, onSuggestTitle }: RecordExportProps) {
   const t = useT();
   const [busy, setBusy] = useState(false);
-  const run = (format: "markdown" | "zip") => () =>
-    void downloadMarkdown(pageId, title, format, rowId).catch((e) => onError((e as Error).message));
+  const run = (format: "markdown" | "zip") => () => {
+    downloadMarkdown(pageId, title, format, rowId).catch((e) => onError(actionMessage(e)));
+  };
   const word = () => {
     setBusy(true);
-    void downloadExport(docxUrl(pageId, rowId), `${exportName(title)}.docx`)
-      .catch((e) => onError((e as Error).message))
+    downloadExport(docxUrl(pageId, rowId), `${exportName(title)}.docx`)
+      .catch((e) => onError(actionMessage(e)))
       .finally(() => setBusy(false));
   };
   const items: RecordMenuItem[] = [

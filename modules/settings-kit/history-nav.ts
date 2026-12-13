@@ -364,7 +364,7 @@ export function rememberTitle(step: string, value: StepTitle) {
   try {
     const all = JSON.parse(sessionStorage.getItem(TITLES_KEY) || "{}") as Record<string, StepTitle>;
     delete all[step];
-    all[step] = { title: value.title.slice(0, 200), ...(value.icon ? { icon: value.icon.slice(0, 200) } : {}) };
+    all[step] = { title: value.title.slice(0, 200), ...(!!value.icon && { icon: value.icon.slice(0, 200) }) };
     const keys = Object.keys(all);
     for (const key of keys.slice(0, Math.max(0, keys.length - 200))) delete all[key];
     sessionStorage.setItem(TITLES_KEY, JSON.stringify(all));

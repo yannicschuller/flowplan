@@ -7,11 +7,13 @@
 // apps send, through the route.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { z } from "zod";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { randomUUID } from "node:crypto";
 import type { Field, Identity, View } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-widget-ids-"));
 const { id, run } = await import("../modules/platform/db");
@@ -27,14 +29,14 @@ const uid = id(),
   session = id();
 await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, "saskia", "saskia@example.test");
 await run("INSERT INTO sessions(token,user_id,groups_json,expires) VALUES(?,?,?,?)", session, uid, "[]", Date.now() + 3600000);
-const user = { id: uid, name: "saskia", email: "saskia@example.test", groups: [], isAdmin: false, disabled: 0, created_at: "" } as Identity;
+const user: Identity = { id: uid, name: "saskia", email: "saskia@example.test", groups: [], isAdmin: false, disabled: 0, created_at: "" };
 const wid = await createWorkspace(uid, "Mein Tag");
 const sid = (await bootstrap(user, wid)).spaces[0].id;
 const { deviceToken } = await registerMobileDevice(user, session, { installationId: randomUUID(), platform: "ios" });
 const device = (await W.widgetUser(`Bearer ${deviceToken}`))!;
 
 async function makeDatabase(title: string, fields: Field[], views?: (current: View[]) => View[]) {
-  const pageId = ((await command(user, { action: "page.create", workspaceId: wid, spaceId: sid, kind: "database", title })) as { id: string }).id;
+  const pageId = createdResult(await command(user, { action: "page.create", workspaceId: wid, spaceId: sid, kind: "database", title })).id;
   const current = await database(pageId);
   await command(user, { action: "database.update", pageId, version: current.version, fields, views: views ? views(current.views) : current.views });
   return pageId;
@@ -45,7 +47,7 @@ const tasks = await makeDatabase(
     { id: "title", name: "Titel", type: "text" },
     { id: "due", name: "Fällig", type: "date" },
   ],
-  (views) => [...views, { id: randomUUID(), name: "Kalender", type: "calendar", filters: [], sorts: [], dateField: "due" } as View],
+  (views) => [...views, { id: randomUUID(), name: "Kalender", type: "calendar", filters: [], sorts: [], dateField: "due" }],
 );
 const appointments = await makeDatabase(
   "Termine",
@@ -53,7 +55,7 @@ const appointments = await makeDatabase(
     { id: "title", name: "Titel", type: "text" },
     { id: "when", name: "Wann", type: "date" },
   ],
-  (views) => [...views, { id: randomUUID(), name: "Kalender", type: "calendar", filters: [], sorts: [], dateField: "when" } as View],
+  (views) => [...views, { id: randomUUID(), name: "Kalender", type: "calendar", filters: [], sorts: [], dateField: "when" }],
 );
 await command(user, { action: "row.create", pageId: appointments, cells: { title: "Zahnarzt", when: TODAY } });
 const habits = await makeDatabase("Gewohnheiten", [
@@ -61,19 +63,29 @@ const habits = await makeDatabase("Gewohnheiten", [
   { id: "day", name: "Tag", type: "date" },
   { id: "sport", name: "Sport", type: "checkbox" },
 ]);
-const journal = ((await command(user, { action: "page.create", workspaceId: wid, spaceId: sid, kind: "journal", title: "Tagebuch" })) as { id: string }).id;
+const journal = createdResult(await command(user, { action: "page.create", workspaceId: wid, spaceId: sid, kind: "journal", title: "Tagebuch" })).id;
 
 // The settings key as the apps build it: iOS JSONSerialization with
 // .sortedKeys, Android configKey (sorted keys, JSON.stringify).
-const sorted = (value: unknown): unknown =>
+type Settings = Record<string, z.JSONType>;
+type Widget = { kind: string; config: Settings };
+const sorted = (value: z.JSONType): z.JSONType =>
   Array.isArray(value)
     ? value.map(sorted)
-    : value && typeof value === "object"
-      ? Object.fromEntries(Object.keys(value).sort().map((k) => [k, sorted((value as Record<string, unknown>)[k])]))
+    : z.util.isObject(value)
+      ? Object.fromEntries(Object.keys(value).sort().map((k) => [k, sorted(value[k])]))
       : value;
-const appKey = (kind: string, config: Record<string, unknown>) => `${kind}:${JSON.stringify(sorted(config))}`;
+const appKey = (kind: string, config: Settings) => `${kind}:${JSON.stringify(sorted(config))}`;
 
-async function post(widgets: { kind: string; config: Record<string, unknown> }[]) {
+const widgetReply = z.object({
+  widgets: z.array(z.object({ id: z.string(), kind: z.string(), ok: z.boolean(), data: z.object({}).optional() })).optional(),
+  error: z.string().optional(),
+});
+function checkReply<S extends z.ZodObject>(reply: Awaited<ReturnType<Response["json"]>>, schema: S): asserts reply is z.input<S> {
+  schema.parse(reply);
+}
+
+async function post(widgets: Widget[]) {
   const body = { today: TODAY, zone: "Europe/Berlin", lang: "de", widgets: widgets.map((w) => ({ id: appKey(w.kind, w.config), ...w })) };
   const response = await route.POST(
     new Request("http://localhost/api/mobile/widgets/data?lang=de", {
@@ -83,18 +95,21 @@ async function post(widgets: { kind: string; config: Record<string, unknown> }[]
     }),
     { params: Promise.resolve({ action: "data" }) },
   );
-  return { status: response.status, body: (await response.json()) as { widgets?: { id: string; kind: string; ok: boolean; status?: number; data?: Record<string, any> }[]; error?: string }, ids: body.widgets.map((w) => w.id) };
+  const reply = await response.json();
+  checkReply(reply, widgetReply);
+  return { status: response.status, body: reply, ids: body.widgets.map((w) => w.id) };
 }
 
 test("My day with chosen calendars and a habit database: 200, every answer under the id the app sent", async () => {
   const calendars = await W.calendarSourceList(device);
   const sources = calendars.filter((c) => c.pageId === tasks || c.pageId === appointments).map((c) => ({ pageId: c.pageId, viewId: c.viewId }));
   assert.equal(sources.length, 2);
-  const options = (await W.widgetOptions(device, "journal")) as { habits: { id: string }[] };
+  const options = await W.widgetOptions(device, "journal");
+  if (options.kind !== "journal") throw new Error("Missing journal options");
   assert.ok(options.habits.some((h) => h.id === habits));
   // FPMyDayConfiguration: the calendar answer, with the tasks and the
   // journal (habits) answers in the same request.
-  const myDay = [
+  const myDay: Widget[] = [
     { kind: "calendar", config: { sources, range: "today", tasks: false, max: 10 } },
     { kind: "tasks", config: { source: "mine", filter: "open", max: 10 } },
     { kind: "journal", config: { habitsId: habits } },
@@ -108,11 +123,15 @@ test("My day with chosen calendars and a habit database: 200, every answer under
   for (const w of body.widgets!) assert.equal(w.ok, true, `${w.kind}: ${JSON.stringify(w)}`);
   const [calendar, , habitsOnly, both] = body.widgets!;
   // Decodable as the widget reads it (FPJSON): items with type, title, day.
-  assert.ok((calendar.data!.items as { type: string; title: string; day: string }[]).some((i) => i.type === "event" && i.title === "Zahnarzt" && i.day === TODAY));
-  assert.equal(habitsOnly.data!.habits.id, habits);
-  assert.deepEqual(habitsOnly.data!.habits.items, [{ fieldId: "sport", name: "Sport", done: false }]);
-  assert.equal(both.data!.journal.id, journal);
-  assert.equal(both.data!.habits.id, habits);
+  checkReply(calendar.data, z.object({ items: z.array(z.object({ type: z.string(), title: z.string(), day: z.string() })) }));
+  const habitsData = z.object({ habits: z.object({ id: z.string(), items: z.array(z.unknown()) }) });
+  checkReply(habitsOnly.data, habitsData);
+  checkReply(both.data, habitsData.extend({ journal: z.object({ id: z.string() }) }));
+  assert.ok(calendar.data.items.some((i) => i.type === "event" && i.title === "Zahnarzt" && i.day === TODAY));
+  assert.equal(habitsOnly.data.habits.id, habits);
+  assert.deepEqual(habitsOnly.data.habits.items, [{ fieldId: "sport", name: "Sport", done: false }]);
+  assert.equal(both.data.journal.id, journal);
+  assert.equal(both.data.habits.id, habits);
 });
 
 test("the next appointment widget with chosen calendars ('<pageId>:<viewId>') too", async () => {

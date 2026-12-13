@@ -8,10 +8,9 @@ import { pageAppend, pageCreate, pageMove, pageTag, taskCreate } from "./pages";
 import { recordCreate, recordFind, recordTemplate, recordUpdate } from "./records";
 import { aiClassify, aiExtract, aiPrompt, aiSummarize, aiTitle } from "./ai";
 import { httpRequest } from "./http";
-import type { NodeImpl } from "./types";
 import { registerNodeImpls } from "../node-registry";
 
-export const NODE_IMPLS: Record<string, NodeImpl> = {
+export const NODE_IMPLS: Parameters<typeof registerNodeImpls>[0] = {
   "logic.if": logicIf,
   "logic.set": logicSet,
   "logic.stop": logicStop,

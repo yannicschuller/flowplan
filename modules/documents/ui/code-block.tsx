@@ -63,7 +63,7 @@ function CodeView({ node, editor, updateAttributes, getPos }: NodeViewProps) {
   // applied by itself.
   const [suggestion, setSuggestion] = useState<string | null>(null);
   const language = String(node.attrs.language || "plaintext");
-  const attrs = node.attrs as Partial<CodeBlockOptions>;
+  const attrs: Partial<CodeBlockOptions> = node.attrs;
   const editable = useEditorEditable(editor);
   const plain = isPlainLanguage(language);
   const text = node.textContent;
@@ -131,7 +131,7 @@ function CodeView({ node, editor, updateAttributes, getPos }: NodeViewProps) {
   const wrapper = useRef<HTMLDivElement>(null);
   const [atEnd, setAtEnd] = useState(false);
   useLayoutEffect(() => {
-    const pre = wrapper.current?.querySelector<HTMLElement>("pre");
+    const pre = wrapper.current?.querySelector("pre");
     if (!pre || !collapsed) return;
     const check = () => setAtEnd(pre.scrollTop + pre.clientHeight >= pre.scrollHeight - 4);
     check();
@@ -161,7 +161,7 @@ function CodeView({ node, editor, updateAttributes, getPos }: NodeViewProps) {
           <CodeLanguagePicker value={language} disabled={!editable} onChange={setLanguage} />
         </span>
         {suggestion && plain && editable && (
-          <span className="code-language-suggestion inline-flex items-center rounded-[var(--radius-control)] [background:var(--blue-light)]">
+          <span className="code-language-suggestion inline-flex items-center rounded-control [background:var(--blue-light)]">
             <button type="button" onClick={() => setLanguage(suggestion)}>
               {t(`Sieht aus wie ${languageLabel(suggestion)} – übernehmen?`, `Looks like ${languageLabel(suggestion)} – set?`)}
             </button>

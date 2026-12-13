@@ -15,27 +15,27 @@
 // name a page by its exact title stay no plain text either: once the answer
 // is complete they are resolved against the pages the person may read
 // (modules/ai/title-links.ts, #134).
+import { aiError } from "./ai-error";
 import { AiQuotaNote } from "@/modules/admin/ui/ai-quota";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffectEvent, useMemo, useRef, useState } from "react";
+import { useLayoutSync, useSubscription } from "@/modules/ui/ui/effects";
 import type { Editor } from "@tiptap/react";
 import { DOMParser as ProseMirrorDOMParser, type Schema } from "@tiptap/pm/model";
 import { ArrowBendDownLeft, ArrowClockwise, ArrowsClockwise, Check, Link as LinkIcon, PaperPlaneRight, Sparkle, Stop, X } from "@phosphor-icons/react";
 import { aiLocale } from "@/modules/i18n/i18n";
-import { streamAiFrom } from "@/modules/ai/client";
+import { streamAiFrom, aiPageReadable, aiUsable, resolveTitleLinks } from "@/modules/ai/client";
 import { aiInsertTransaction, aiMarkdownToHtml, selectionText, type AiInsertMode } from "@/modules/ai/insert";
 import { decodeLinkTargets, linkedTargets, LINKS_HEADER, LINKS_STORAGE_KEY, type LinkTarget } from "@/modules/ai/links";
-import { defaultTranslateTarget, WRITE_ACTIONS, WRITE_LANGUAGES, WRITE_TONES, type WriteAction, type WriteLanguage, type WriteTone } from "@/modules/ai/prompts";
+import { defaultTranslateTarget, WRITE_ACTIONS, WRITE_LANGUAGES, WRITE_TONES, type WriteAction, type WriteLanguage, type WriteRequest } from "@/modules/ai/prompts";
 import { aiTarget, setAiTarget } from "@/modules/editor-kit/target";
 import { useLocale, useT } from "@/modules/i18n/ui/i18n";
 import { AiProviderFooter, DeviceAiChip, useAi, useAiRoute } from "@/modules/ui/ui/ai-context";
 import { DatabaseNotes } from "./ai-database-notes";
 import { DATABASES_HEADER, decodeDatabaseNotes, type DatabaseNote } from "@/modules/ai/database-note";
 import { AiActionsPanel, type AiActionsRequest } from "./ai-actions";
-import { aiPageReadable, aiUsable, resolveTitleLinks } from "@/modules/ai/client";
 import { applyTitleLinks, listTitleCandidates } from "@/modules/ai/title-links";
 import { DeviceAiError, deviceErrorText, deviceSummary, deviceSummaryFits, runOnDevice, runRouted } from "@/modules/ai/device";
 import { DEVICE_LIMITS, deviceWriteFits, deviceWritePrompt } from "@/modules/ai/device-prompts";
-import type { WriteRequest } from "@/modules/ai/prompts";
 import { Select } from "@/modules/ui/ui/select";
 import { LIST_TURNS, listTurnTransaction, type ListKind } from "@/modules/ai/list-turn";
 import { cn } from "@/modules/ui/cn";
@@ -64,10 +64,18 @@ export type AiWriterRequest =
   | { kind: "transcript"; from: number; to: number; text: string };
 
 // The same request for the server (url, body) and for the device.
-type Job = { url: string; body: Record<string, unknown>; label: string; device: { kind: "write"; request: WriteRequest } | { kind: "summary"; text: string } };
+type WriteOptions = Pick<WriteRequest, "text" | "instruction" | "tone" | "language"> & { context?: boolean };
+type Job = {
+  url: string;
+  body: WriteOptions & { pageId: string; rowId?: string; locale: WriteRequest["locale"]; links?: boolean; action?: WriteAction };
+  label: string;
+  device: { kind: "write"; request: WriteRequest } | { kind: "summary"; text: string };
+};
 
 // The remembered choice whether to link existing pages (default: yes).
+let unsavedLinkChoice: boolean | undefined;
 function storedLinkChoice() {
+  if (unsavedLinkChoice !== undefined) return unsavedLinkChoice;
   try {
     return localStorage.getItem(LINKS_STORAGE_KEY) !== "off";
   } catch {
@@ -77,7 +85,11 @@ function storedLinkChoice() {
 function storeLinkChoice(on: boolean) {
   try {
     localStorage.setItem(LINKS_STORAGE_KEY, on ? "on" : "off");
-  } catch {}
+  } catch {
+    unsavedLinkChoice = on;
+    return;
+  }
+  unsavedLinkChoice = undefined;
 }
 
 // The answer's HTML as editor blocks, parsed in a document of its own (no
@@ -135,8 +147,6 @@ export function AiWriter({
   // Where it runs: on this device (Apple) or on the server.
   const writeRoute = useAiRoute("write", pageId, { encrypted });
   const summaryRoute = useAiRoute("summarize", pageId, { encrypted });
-  const routes = useRef({ write: writeRoute, summary: summaryRoute });
-  routes.current = { write: writeRoute, summary: summaryRoute };
   const [ranOn, setRanOn] = useState<"device" | "server" | null>(null);
   const [actions, setActions] = useState<AiActionsRequest | null>(null);
   // Linking existing pages: the person's choice, where the feature is usable
@@ -149,7 +159,7 @@ export function AiWriter({
   const [databases, setDatabases] = useState<DatabaseNote[]>([]);
 
   // Mark the text in the editor while the panel is open.
-  useEffect(() => {
+  useSubscription(() => {
     setAiTarget(editor.view, { from: request.from, to: request.to });
     return () => {
       controller.current?.abort();
@@ -174,7 +184,7 @@ export function AiWriter({
     if (below >= 260 || below >= start.top - 16) setPlace({ left, top: end.bottom + 8, maxHeight: Math.max(160, below) });
     else setPlace({ left, bottom: window.innerHeight - start.top + 8, maxHeight: Math.max(160, start.top - 16) });
   }, [editor, request]);
-  useEffect(() => {
+  useSubscription(() => {
     position();
     const update = () => position();
     window.addEventListener("scroll", update, true);
@@ -188,7 +198,7 @@ export function AiWriter({
   }, [editor, position]);
 
   const run = useCallback(
-    async (next: Job) => {
+    (next: Job) => {
       controller.current?.abort();
       const abort = new AbortController();
       controller.current = abort;
@@ -200,48 +210,48 @@ export function AiWriter({
       setDatabases([]);
       setPhase("running");
       const onText = (all: string) => {
-        if (controller.current === abort) setAnswer(all);
+        if (!abort.signal.aborted) setAnswer(all);
       };
       // The pages the server offered (only on the server route).
       let offered: LinkTarget[] = [];
       let onServer = false;
-      try {
-        const route = next.device.kind === "summary" ? routes.current.summary : routes.current.write;
-        const { result: text } = await runRouted(route, {
-          // No page links on the device: finding candidates means searching
-          // the workspace on the server with the text, which the device route
-          // promises keeps on this device (and in encrypted spaces the server
-          // cannot search at all) – and the model's context (about 4 000
-          // tokens, DEVICE_LIMITS) has no room for a list of pages next to
-          // the text and the answer. So the device writes without links.
-          device: async () => {
-            setRanOn("device");
-            const work = next.device;
-            if (work.kind === "summary") {
-              if (!deviceSummaryFits(work.text)) throw new DeviceAiError("context-too-long");
-              return (await deviceSummary(work.text, { locale, signal: abort.signal })).markdown;
-            }
-            if (!deviceWriteFits(work.request)) throw new DeviceAiError("context-too-long");
-            return String(await runOnDevice(deviceWritePrompt(work.request), { signal: abort.signal, onText }));
-          },
-          server: () => {
-            onServer = true;
-            setRanOn("server");
-            setAnswer("");
-            return streamAiFrom(next.url, next.body, {
-              signal: abort.signal,
-              onText: (_piece, all) => onText(all),
-              // The pages offered to the model, by handle (only those become links).
-              onResponse: (response) => {
-                if (controller.current !== abort) return;
-                offered = decodeLinkTargets(response.headers.get(LINKS_HEADER));
-                setTargets(offered);
-                setDatabases(decodeDatabaseNotes(response.headers.get(DATABASES_HEADER)));
-              },
-            });
-          },
-        });
-        if (controller.current !== abort) return;
+      const route = next.device.kind === "summary" ? summaryRoute : writeRoute;
+      runRouted(route, {
+        // No page links on the device: finding candidates means searching
+        // the workspace on the server with the text, which the device route
+        // promises keeps on this device (and in encrypted spaces the server
+        // cannot search at all) – and the model's context (about 4 000
+        // tokens, DEVICE_LIMITS) has no room for a list of pages next to
+        // the text and the answer. So the device writes without links.
+        device: async () => {
+          setRanOn("device");
+          const work = next.device;
+          if (work.kind === "summary") {
+            if (!deviceSummaryFits(work.text)) throw new DeviceAiError("context-too-long");
+            return (await deviceSummary(work.text, { locale, signal: abort.signal })).markdown;
+          }
+          if (!deviceWriteFits(work.request)) throw new DeviceAiError("context-too-long");
+          return String(await runOnDevice(deviceWritePrompt(work.request), { signal: abort.signal, onText }));
+        },
+        server: () => {
+          abort.signal.throwIfAborted();
+          onServer = true;
+          setRanOn("server");
+          setAnswer("");
+          return streamAiFrom(next.url, next.body, {
+            signal: abort.signal,
+            onText: (_piece, all) => onText(all),
+            // The pages offered to the model, by handle (only those become links).
+            onResponse: (response) => {
+              if (abort.signal.aborted) return;
+              offered = decodeLinkTargets(response.headers.get(LINKS_HEADER));
+              setTargets(offered);
+              setDatabases(decodeDatabaseNotes(response.headers.get(DATABASES_HEADER)));
+            },
+          });
+        },
+      }).then(async ({ result: text }) => {
+        abort.signal.throwIfAborted();
         let final = text;
         // Titles in list items that stayed plain text: linked when exactly
         // one page the person may read has that title.
@@ -249,24 +259,24 @@ export function AiWriter({
         if (titles.length)
           try {
             const linked = applyTitleLinks(text, await resolveTitleLinks(pageId, titles, abort.signal), offered);
-            if (controller.current !== abort) return;
+            abort.signal.throwIfAborted();
             final = linked.markdown;
             setTargets(linked.targets);
           } catch {
             // Linking is extra: the answer stays as it is.
-            if (controller.current !== abort) return;
+            abort.signal.throwIfAborted();
           }
         setAnswer(final);
         setPhase(final.trim() ? "done" : "error");
         if (!text.trim()) setError(t("Die KI hat nichts geantwortet.", "The AI did not answer anything."));
-      } catch (e) {
+      }).catch((e) => {
         if (controller.current !== abort) return;
-        if ((e as Error).name === "AbortError") return setPhase("done");
-        setError(e instanceof DeviceAiError ? deviceErrorText(e, t) : (e as Error).message);
+        if (abort.signal.aborted || (e instanceof Error && e.name === "AbortError")) return setPhase("done");
+        setError(e instanceof DeviceAiError ? deviceErrorText(e, t) : aiError(e));
         setPhase("error");
-      }
+      });
     },
-    [t, locale, pageId],
+    [t, locale, pageId, summaryRoute, writeRoute],
   );
   // The page as context of the free prompt on the device: from the open
   // editor, cut to what the model takes.
@@ -274,47 +284,44 @@ export function AiWriter({
     const markdown = selectionText(editor.state.doc, 0, editor.state.doc.content.size);
     return markdown.length > DEVICE_LIMITS.contextChars ? markdown.slice(0, DEVICE_LIMITS.contextChars) + "\n\n[…]" : markdown;
   };
-  const write = (action: WriteAction, extra: Partial<Omit<WriteRequest, "action" | "locale">> & { context?: boolean } = {}, label = "") => {
+  const write = (action: WriteAction, extra: WriteOptions = {}, label = "") => {
     const { context: withPage, ...choices } = extra;
     const request: WriteRequest = { action, text: source, locale, ...choices };
     if (withPage && action === "prompt") request.page = { title: "", markdown: pageContext() };
-    void run({
+    run({
       url: "/api/ai/write",
       label,
-      body: { pageId, ...(rowId ? { rowId } : {}), action, text: source, locale, ...extra, ...(linksUsable && linkPages ? { links: true } : {}) },
+      body: { pageId, ...(!!rowId && { rowId }), action, text: source, locale, ...extra, ...(linksUsable && linkPages && { links: true }) },
       device: { kind: "write", request },
     });
   };
   // The voice note's summary starts right away.
-  useEffect(() => {
-    if (request.kind === "transcript")
-      void run({
-        url: "/api/ai/summarize",
-        label: t("Sprachnotiz zusammenfassen", "Summarise voice note"),
-        body: { pageId, ...(rowId ? { rowId } : {}), text: request.text, locale, ...(linksUsable && linkPages ? { links: true } : {}) },
-        device: { kind: "summary", text: request.text },
-      });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  const summarize = useEffectEvent((text: string) => {
+    run({
+      url: "/api/ai/summarize",
+      label: t("Sprachnotiz zusammenfassen", "Summarise voice note"),
+      body: { pageId, ...(!!rowId && { rowId }), text, locale, ...(linksUsable && linkPages && { links: true }) },
+      device: { kind: "summary", text },
+    });
+  });
+  useSubscription(() => {
+    if (request.kind === "transcript") summarize(request.text);
+    return () => controller.current?.abort();
+  }, [request]);
   // The prompt takes the focus once the panel is placed (hidden until then,
   // and a hidden field cannot be focused) – once per return to "choose", so
   // later repositioning (scrolling) leaves the focus alone.
-  const wantsFocus = useRef(false);
-  useEffect(() => {
-    if (phase === "choose") wantsFocus.current = true;
-  }, [phase]);
-  useEffect(() => {
-    if (phase !== "choose" || !place || !wantsFocus.current) return;
-    wantsFocus.current = false;
-    input.current?.focus();
-  }, [phase, place]);
+  const placed = !!place;
+  useLayoutSync(() => {
+    if (phase === "choose" && placed) input.current?.focus();
+  }, [phase, placed]);
 
   const close = useCallback(() => {
     controller.current?.abort();
     onClose();
     if (!editor.isDestroyed) editor.commands.focus();
   }, [editor, onClose]);
-  useEffect(() => {
+  useSubscription(() => {
     const key = (event: KeyboardEvent) => {
       if (event.key !== "Escape" || actions) return;
       event.preventDefault();
@@ -379,7 +386,7 @@ export function AiWriter({
       aria-label={t("KI-Schreibassistent", "AI writing assistant")}
       onMouseDown={(event) => {
         // Buttons keep the editor's state; fields take the focus.
-        if (!(event.target as HTMLElement).closest("input, textarea, select, .fp-select")) event.preventDefault();
+        if (!(event.target instanceof Element) || !event.target.closest("input, textarea, select, .fp-select")) event.preventDefault();
       }}
     >
       {writeRoute.primary !== "device" && <AiQuotaNote />}
@@ -394,7 +401,7 @@ export function AiWriter({
           >
             <Sparkle size={17} weight="fill" aria-hidden className="mt-1.75 shrink-0 text-primary" />
             <textarea
-              className="min-w-0 flex-1 resize-none border-0 border-none border-current bg-transparent bg-position-[0_0] px-0 py-1.25 text-md-plus leading-[1.45] text-foreground [outline:none]"
+              className="min-w-0 flex-1 resize-none border-0 border-none border-current bg-transparent bg-position-[0_0] px-0 py-1.25 text-md-plus leading-body text-foreground [outline:none]"
               ref={input}
               rows={request.kind === "prompt" ? 2 : 1}
               value={instruction}
@@ -442,7 +449,7 @@ export function AiWriter({
                     {toneOpen && (
                       <div className={CHIPS} role="group" aria-label={t("Ton", "Tone")}>
                         {WRITE_TONES.map(([tone, toneDe, toneEn]) => (
-                          <button key={tone} type="button" className="chip" onClick={() => write("tone", { tone: tone as WriteTone }, `${t(de, en)}: ${t(toneDe, toneEn)}`)}>
+                          <button key={tone} type="button" className="chip" onClick={() => write("tone", { tone }, `${t(de, en)}: ${t(toneDe, toneEn)}`)}>
                             {t(toneDe, toneEn)}
                           </button>
                         ))}
@@ -455,7 +462,10 @@ export function AiWriter({
                       <strong className={ACTION_NAME}>{t(de, en)}</strong>
                       <small className={ACTION_HINT}>{t(hintDe, hintEn)}</small>
                     </button>
-                    <Select aria-label={t("Zielsprache", "Target language")} value={language} onChange={(event) => setLanguage(event.target.value as WriteLanguage)}>
+                    <Select aria-label={t("Zielsprache", "Target language")} value={language} onChange={(event) => {
+                      const option = WRITE_LANGUAGES.find(([code]) => code === event.target.value);
+                      if (option) setLanguage(option[0]);
+                    }}>
                       {WRITE_LANGUAGES.map(([code, nameDe, nameEn]) => (
                         <option key={code} value={code}>
                           {t(nameDe, nameEn)}
@@ -541,7 +551,7 @@ export function AiWriter({
                   </button>
                 )}
                 {job && (
-                  <button type="button" className="button compact" onClick={() => void run(job)}>
+                  <button type="button" className="button compact" onClick={() => run(job)}>
                     <ArrowClockwise size={14} /> {t("Erneut", "Retry")}
                   </button>
                 )}

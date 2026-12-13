@@ -12,7 +12,8 @@ import { CircleNotch, Crown, Devices, Ear, HandPalm, Microphone, MicrophoneSlash
 import type { Participant } from "@/modules/calls/store";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { cn } from "@/modules/ui/cn";
-import { Avatar } from "@/modules/ui/ui/ui";
+import { classifyError } from "@/modules/shared/error-kinds";
+import { Avatar, errorView, showError } from "@/modules/ui/ui/ui";
 import { badge, hint, ROW } from "./call-parts";
 import type { CallSession, SessionView } from "./call-session";
 import { CallWaitingGuests, type useCallWaitingRoom } from "./call-guests";
@@ -32,11 +33,12 @@ export function CallPeople({ view, session, room }: { view: SessionView; session
   const [error, setError] = useState<string | null>(null);
   const call = view.call;
   if (!call) return null;
-  const run = (path: string, body: Record<string, unknown>) =>
+  const run = (path: "ask" | "co-moderator", body: { user: string; what: "mic" | "cam" } | { user: string; on: boolean }) => {
     session
       .request(path, body)
       .then(() => setError(null))
-      .catch((e) => setError((e as Error).message));
+      .catch((e) => setError(errorView(classifyError(e).kind).title));
+  };
   // Who may let a raised hand speak: whoever may speak; a webinar's stage is the moderators' business.
   const mayLet = view.right === "speak" && !(call.webinar && !view.moderator);
   const self = view.self.id;
@@ -49,10 +51,10 @@ export function CallPeople({ view, session, room }: { view: SessionView; session
       <CallWaitingGuests room={room} />
       {view.moderator && (
         <div className={ROW}>
-          <button type="button" className="button compact" onClick={() => void session.muteAll()}>
+          <button type="button" className="button compact" onClick={() => session.muteAll().catch(() => showError("unknown"))}>
             <SpeakerSlash size={14} aria-hidden /> {t("Alle stummschalten", "Mute everyone")}
           </button>
-          <button type="button" className="button compact" onClick={() => void session.lowerHands()}>
+          <button type="button" className="button compact" onClick={() => session.lowerHands().catch(() => showError("unknown"))}>
             {t("Alle Hände senken", "Lower all hands")}
           </button>
         </div>
@@ -118,22 +120,22 @@ export function CallPeople({ view, session, room }: { view: SessionView; session
               {!me && view.moderator && (
                 <span className="no-select inline-flex items-center [&_.icon-button]:h-7 [&_.icon-button]:w-7">
                   {moderate && p.speaker && !p.media.mic && (
-                    <button type="button" className="icon-button" title={t(`${p.name} bitten, das Mikrofon einzuschalten`, `Ask ${p.name} to switch on the microphone`)} aria-label={t(`${p.name} bitten, das Mikrofon einzuschalten`, `Ask ${p.name} to switch on the microphone`)} onClick={() => void run("ask", { user: p.id, what: "mic" })}>
+                    <button type="button" className="icon-button" title={t(`${p.name} bitten, das Mikrofon einzuschalten`, `Ask ${p.name} to switch on the microphone`)} aria-label={t(`${p.name} bitten, das Mikrofon einzuschalten`, `Ask ${p.name} to switch on the microphone`)} onClick={() => run("ask", { user: p.id, what: "mic" })}>
                       <Microphone size={16} />
                     </button>
                   )}
                   {moderate && p.speaker && !p.media.cam && (
-                    <button type="button" className="icon-button" title={t(`${p.name} bitten, die Kamera einzuschalten`, `Ask ${p.name} to switch on the camera`)} aria-label={t(`${p.name} bitten, die Kamera einzuschalten`, `Ask ${p.name} to switch on the camera`)} onClick={() => void run("ask", { user: p.id, what: "cam" })}>
+                    <button type="button" className="icon-button" title={t(`${p.name} bitten, die Kamera einzuschalten`, `Ask ${p.name} to switch on the camera`)} aria-label={t(`${p.name} bitten, die Kamera einzuschalten`, `Ask ${p.name} to switch on the camera`)} onClick={() => run("ask", { user: p.id, what: "cam" })}>
                       <VideoCamera size={16} />
                     </button>
                   )}
                   {moderate && !p.guest && p.speaker && (co || !p.moderator) && (
-                    <button type="button" className="icon-button" aria-pressed={co} title={co ? t(`Co-Moderation von ${p.name} beenden`, `End ${p.name}'s co-moderation`) : t(`${p.name} zur Co-Moderation machen`, `Make ${p.name} a co-moderator`)} aria-label={co ? t(`Co-Moderation von ${p.name} beenden`, `End ${p.name}'s co-moderation`) : t(`${p.name} zur Co-Moderation machen`, `Make ${p.name} a co-moderator`)} onClick={() => void run("co-moderator", { user: p.id, on: !co })}>
+                    <button type="button" className="icon-button" aria-pressed={co} title={co ? t(`Co-Moderation von ${p.name} beenden`, `End ${p.name}'s co-moderation`) : t(`${p.name} zur Co-Moderation machen`, `Make ${p.name} a co-moderator`)} aria-label={co ? t(`Co-Moderation von ${p.name} beenden`, `End ${p.name}'s co-moderation`) : t(`${p.name} zur Co-Moderation machen`, `Make ${p.name} a co-moderator`)} onClick={() => run("co-moderator", { user: p.id, on: !co })}>
                       <Crown size={16} weight={co ? "fill" : "regular"} />
                     </button>
                   )}
                   {view.moderator && (
-                    <button type="button" className="icon-button" title={t(`${p.name} entfernen`, `Remove ${p.name}`)} aria-label={t(`${p.name} entfernen`, `Remove ${p.name}`)} onClick={() => void session.remove(p.id)}>
+                    <button type="button" className="icon-button" title={t(`${p.name} entfernen`, `Remove ${p.name}`)} aria-label={t(`${p.name} entfernen`, `Remove ${p.name}`)} onClick={() => session.remove(p.id).catch(() => showError("unknown"))}>
                       <UserMinus size={16} />
                     </button>
                   )}
@@ -142,12 +144,12 @@ export function CallPeople({ view, session, room }: { view: SessionView; session
               {(let_ || (view.moderator && call.breakout)) && (
                 <span className="col-[2/-1] flex flex-wrap items-center gap-1.5">
                   {let_ === "let" && (
-                    <button type="button" className="button compact" onClick={() => void session.allow(p.id, true)}>
+                    <button type="button" className="button compact" onClick={() => session.allow(p.id, true).catch(() => showError("unknown"))}>
                       {call.webinar ? t("Auf die Bühne holen", "Bring on stage") : t("Sprechen lassen", "Let speak")}
                     </button>
                   )}
                   {let_ === "back" && (
-                    <button type="button" className="button compact" onClick={() => void session.allow(p.id, false)}>
+                    <button type="button" className="button compact" onClick={() => session.allow(p.id, false).catch(() => showError("unknown"))}>
                       {t("Wieder zuhören lassen", "Back to listening")}
                     </button>
                   )}

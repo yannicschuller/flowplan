@@ -16,9 +16,10 @@ const IDLE_MS = 60_000;
 const JOB_MS = 120_000;
 
 type Job = { id: number; kind: "text" | "scan"; data: Uint8Array; maxPages?: number };
-type Pending = { resolve: (value: unknown) => void; reject: (error: Error) => void; timer: ReturnType<typeof setTimeout> };
+type PdfResult = string | Uint8Array[];
+type Pending = { resolve: (value: PdfResult) => void; reject: (error: Error) => void; timer: ReturnType<typeof setTimeout> };
 type Pool = { worker: Worker | null; pending: Map<number, Pending>; next: number; idle: ReturnType<typeof setTimeout> | null; broken: boolean };
-const holder = globalThis as { flowplanPdfPool?: Pool };
+const holder: typeof globalThis & { flowplanPdfPool?: Pool } = globalThis;
 const pool = (): Pool => (holder.flowplanPdfPool ??= { worker: null, pending: new Map(), next: 1, idle: null, broken: false });
 
 // The worker scripts are plain JavaScript next to the sources (copied into
@@ -37,7 +38,7 @@ function stop(p: Pool) {
   p.worker = null;
   if (p.idle) clearTimeout(p.idle);
   p.idle = null;
-  void worker?.terminate().catch(() => {});
+  worker?.terminate().catch(() => console.error("Failed to stop the PDF worker."));
 }
 function started(p: Pool): Worker | null {
   if (p.worker) return p.worker;
@@ -46,7 +47,7 @@ function started(p: Pool): Worker | null {
   try {
     const worker = new Worker(script);
     worker.unref();
-    worker.on("message", (message: { id: number; value?: unknown; error?: string }) => {
+    worker.on("message", (message: { id: number; value: PdfResult; error?: undefined } | { id: number; error: string }) => {
       const job = p.pending.get(message.id);
       if (!job) return;
       p.pending.delete(message.id);
@@ -74,14 +75,16 @@ function started(p: Pool): Worker | null {
     return null;
   }
 }
-async function inWorker<T>(job: Omit<Job, "id">, here: () => Promise<T>): Promise<T> {
+function inWorker(job: { kind: "text"; data: Uint8Array }, here: () => Promise<string>): Promise<string>;
+function inWorker(job: { kind: "scan"; data: Uint8Array; maxPages: number }, here: () => Promise<Uint8Array[]>): Promise<Uint8Array[]>;
+async function inWorker(job: Omit<Job, "id">, here: () => Promise<PdfResult>): Promise<PdfResult> {
   const p = pool();
   const worker = started(p);
   if (!worker) return await here();
   if (p.idle) clearTimeout(p.idle);
   p.idle = null;
   const id = p.next++;
-  return await new Promise<T>((resolve, reject) => {
+  return await new Promise<PdfResult>((resolve, reject) => {
     const timer = setTimeout(() => {
       // Over its time: the worker goes with it (and its other jobs fail, as a timeout would).
       p.pending.delete(id);
@@ -90,12 +93,12 @@ async function inWorker<T>(job: Omit<Job, "id">, here: () => Promise<T>): Promis
       failAll(p, new Error("Zeitüberschreitung beim Lesen der PDF-Datei."));
     }, JOB_MS);
     timer.unref?.();
-    p.pending.set(id, { resolve: resolve as (value: unknown) => void, reject, timer });
+    p.pending.set(id, { resolve, reject, timer });
     worker.postMessage({ ...job, id });
   });
 }
 type Core = { pdfText: (data: Uint8Array) => Promise<string>; pdfScanImages: (data: Uint8Array, maxPages?: number) => Promise<Buffer[]> };
-const core = async () => (await import(/* @vite-ignore */ pathToFileURL(join(workerDir(), "pdf-core.mjs")).href)) as Core;
+const core = async (): Promise<Core> => await import(/* @vite-ignore */ pathToFileURL(join(workerDir(), "pdf-core.mjs")).href);
 
 // The visible text layer of a PDF (no OCR), capped for the index.
 export async function pdfText(data: Uint8Array): Promise<string> {
@@ -103,7 +106,7 @@ export async function pdfText(data: Uint8Array): Promise<string> {
 }
 // Images of PDF pages without a text layer (scans), as PNG for OCR.
 export async function pdfScanImages(data: Uint8Array, maxPages = 20): Promise<Buffer[]> {
-  const images = await inWorker<Uint8Array[]>({ kind: "scan", data, maxPages }, async () => (await core()).pdfScanImages(data, maxPages));
+  const images = await inWorker({ kind: "scan", data, maxPages }, async () => (await core()).pdfScanImages(data, maxPages));
   return images.map((image) => (Buffer.isBuffer(image) ? image : Buffer.from(image.buffer, image.byteOffset, image.byteLength)));
 }
 // Tests: how many jobs wait and whether a worker runs.

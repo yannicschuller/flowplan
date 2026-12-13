@@ -10,7 +10,10 @@
 // Follow mode (use-notebook-live.ts): while someone presents, the others
 // who have the notebook open get "Folgen" – the same view, showing the
 // presenter's sheet and pointer live. Readers follow too.
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffectEvent, useMemo, useRef, useState } from "react";
+import { useWindowListener } from "@/modules/ui/ui/browser-effects";
+import { useLiveRef } from "@/modules/ui/ui/use-live-ref";
+import { useSubscription } from "@/modules/ui/ui/effects";
 import { createPortal } from "react-dom";
 import { CaretLeft, CaretRight, CursorClick, Hand, HighlighterCircle, X } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
@@ -34,8 +37,9 @@ export const LASER_MS = 700;
 export const MARKER_MS = 3000;
 
 // Trails and fading strokes of one pointer (own or the presenter's).
-function usePointerInk() {
-  const [, setTick] = useState(0);
+function usePointerInk(sheetId: string | undefined, announceSheet?: (id: string) => void) {
+  const announce = useEffectEvent((id: string) => announceSheet?.(id));
+  const [visible, setVisible] = useState<{ laser: TrailPoint[]; strokes: Stroke[] }>({ laser: [], strokes: [] });
   const laser = useRef<TrailPoint[]>([]);
   const strokes = useRef<Stroke[]>([]);
   const frame = useRef(0);
@@ -45,34 +49,36 @@ function usePointerInk() {
       const now = Date.now();
       laser.current = laser.current.filter((p) => now - p.t < LASER_MS);
       strokes.current = strokes.current.filter((s) => s.ended === null || now - s.ended < MARKER_MS);
-      setTick((n) => n + 1);
+      setVisible({ laser: laser.current, strokes: strokes.current });
       if (laser.current.length || strokes.current.length) frame.current = requestAnimationFrame(tick);
     };
     frame.current = requestAnimationFrame(tick);
   }, []);
-  useEffect(() => () => cancelAnimationFrame(frame.current), []);
+  useSubscription(() => {
+    if (sheetId !== undefined) announce(sheetId);
+    laser.current = [];
+    strokes.current = [];
+    animate();
+    return () => cancelAnimationFrame(frame.current);
+  }, [animate, sheetId]);
   const point = useCallback(
     (p: LivePoint | null) => {
       const now = Date.now();
       const open = strokes.current.find((s) => s.ended === null);
-      if (!p || !p.mark) {
-        if (open) open.ended = now;
-      }
       if (p?.laser) laser.current = [...laser.current, { x: p.x, y: p.y, t: now }].slice(-60);
-      if (p?.mark) {
-        if (open) open.points.push({ x: p.x, y: p.y, t: now });
-        else strokes.current.push({ points: [{ x: p.x, y: p.y, t: now }], ended: null });
+      if (open) {
+        const next = p?.mark
+          ? { points: [...open.points, { x: p.x, y: p.y, t: now }], ended: null }
+          : { ...open, ended: now };
+        strokes.current = strokes.current.map((stroke) => stroke === open ? next : stroke);
+      } else if (p?.mark) {
+        strokes.current = [...strokes.current, { points: [{ x: p.x, y: p.y, t: now }], ended: null }];
       }
       animate();
     },
     [animate],
   );
-  const clear = useCallback(() => {
-    laser.current = [];
-    strokes.current = [];
-    animate();
-  }, [animate]);
-  return { laser: laser.current, strokes: strokes.current, point, clear };
+  return { ...visible, point };
 }
 
 function PointerLayer({ size, laser, strokes, scale }: { size: PageSize; laser: TrailPoint[]; strokes: Stroke[]; scale: number }) {
@@ -99,12 +105,41 @@ function PointerLayer({ size, laser, strokes, scale }: { size: PageSize; laser: 
       ))}
       {head && now - head.t < LASER_MS && (
         <>
-          <circle className="notebook-laser-glow fill-[#ff2d2d] opacity-[0.28]" cx={head.x} cy={head.y} r={unit * 14} />
-          <circle className="notebook-laser-dot fill-[#ff3b3b]" cx={head.x} cy={head.y} r={unit * 5} />
+          <circle className="notebook-laser-glow fill-laser-glow opacity-[0.28]" cx={head.x} cy={head.y} r={unit * 14} />
+          <circle className="notebook-laser-dot fill-laser-dot" cx={head.x} cy={head.y} r={unit * 5} />
         </>
       )}
     </svg>
   );
+}
+
+// Escape ends the presentation only after the browser entered full screen.
+// A late grant after closing must be released too.
+function subscribeFullscreen(el: HTMLDivElement | null, close: () => void) {
+  let entered = false;
+  let gone = false;
+  const change = () => {
+    const now = fullscreenElement();
+    if (el && now === el) entered = true;
+    else if (entered && !now) {
+      entered = false;
+      close();
+    }
+  };
+  document.addEventListener("fullscreenchange", change);
+  document.addEventListener("webkitfullscreenchange", change);
+  requestFullscreen(el).then((granted) => {
+    if (!granted) return;
+    // Closed while the browser was still asking: leave again.
+    if (gone) return exitAnyFullscreen();
+    if (fullscreenElement() === el) entered = true;
+  }).catch(() => console.warn("Notebook fullscreen request failed"));
+  return () => {
+    gone = true;
+    document.removeEventListener("fullscreenchange", change);
+    document.removeEventListener("webkitfullscreenchange", change);
+    exitAnyFullscreen();
+  };
 }
 
 export function NotebookPresentation({
@@ -145,58 +180,25 @@ export function NotebookPresentation({
   const [tool, setTool] = useState<Tool>("laser");
   const [since] = useState(() => Date.now());
   const presenting = usePresenting(pageId, follow ? null : sheet ? { sheet: sheet.id, since } : null);
-  const ink = usePointerInk();
-  const sheetRef = useRef(sheet?.id);
-  sheetRef.current = sheet?.id;
-  useEffect(() => {
-    if (sheet && !follow) onSheet?.(sheet.id);
-    ink.clear();
-  }, [sheet?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  const sheetId = sheet?.id;
+  const sheetRef = useLiveRef(sheetId);
+  const ink = usePointerInk(sheetId, follow ? undefined : onSheet);
+  const presenter = follow?.userId;
+  const { point } = ink;
 
   // The presenter's pointer, while following.
-  useEffect(() => {
-    if (!follow) return;
-    return onPoint((p) => {
-      if (p.userId !== follow.userId || p.sheet !== sheetRef.current) return;
-      ink.point(p.point);
+  const subscribe = onPoint;
+  useSubscription(() => {
+    if (presenter === undefined) return () => undefined;
+    return subscribe((p) => {
+      if (p.userId === presenter && p.sheet === sheetRef.current) point(p.point);
     });
-  }, [follow?.userId, onPoint]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [point, presenter, sheetRef, subscribe]);
 
   // ---- Full screen ----
-  // Through modules/shared/fullscreen.ts like the whiteboard (#533). Presenting ends
-  // with the browser's own Escape only after full screen was really granted
-  // (#730): the request is awaited, a refusal keeps the presentation in the
-  // window, and fullscreenchange tells what is full screen – not the call.
-  useEffect(() => {
-    const el = root.current;
-    let entered = false;
-    let gone = false;
-    const change = () => {
-      const now = fullscreenElement();
-      if (el && now === el) entered = true;
-      else if (entered && !now) {
-        entered = false;
-        onCloseRef.current();
-      }
-    };
-    document.addEventListener("fullscreenchange", change);
-    document.addEventListener("webkitfullscreenchange", change);
-    void requestFullscreen(el).then((granted) => {
-      if (!granted) return;
-      // Closed while the browser was still asking: leave again.
-      if (gone) return exitAnyFullscreen();
-      if (fullscreenElement() === el) entered = true;
-    });
-    return () => {
-      gone = true;
-      document.removeEventListener("fullscreenchange", change);
-      document.removeEventListener("webkitfullscreenchange", change);
-      exitAnyFullscreen();
-    };
-  }, []);
-  const close = useCallback(() => onClose(sheetRef.current || start), [onClose, start]);
-  const onCloseRef = useRef(close);
-  onCloseRef.current = close;
+  const close = () => onClose(sheetId || start);
+  const closeFullscreen = useEffectEvent(close);
+  useSubscription(() => subscribeFullscreen(root.current, closeFullscreen), []);
 
   // ---- Moving through the sheets ----
   const go = useCallback(
@@ -206,35 +208,49 @@ export function NotebookPresentation({
     },
     [follow, sheets.length],
   );
-  useEffect(() => {
-    const key = (event: KeyboardEvent) => {
-      if ((event.target as HTMLElement | null)?.closest?.("input, textarea, [contenteditable=true]")) return;
-      const k = shortcutLetter(event);
-      if (k === "Escape") {
-        event.preventDefault();
-        event.stopPropagation();
-        close();
-      } else if (["ArrowRight", "ArrowDown", "PageDown", " ", "Enter"].includes(k)) {
-        event.preventDefault();
-        go(1);
-      } else if (["ArrowLeft", "ArrowUp", "PageUp", "Backspace"].includes(k)) {
-        event.preventDefault();
-        go(-1);
-      } else if (k === "Home" || k === "End") {
-        event.preventDefault();
-        go(k === "Home" ? "first" : "last");
-      } else if (!follow && !event.metaKey && !event.ctrlKey && !event.altKey && (k === "l" || k === "m" || k === "h")) {
-        setTool(k === "l" ? "laser" : k === "m" ? "marker" : "hand");
-      } else return;
-      wake();
+  // ---- Controls that hide while nothing happens ----
+  const [awake, setAwake] = useState(true);
+  const sleep = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const scheduleSleep = useCallback(() => {
+    if (sleep.current) clearTimeout(sleep.current);
+    sleep.current = setTimeout(() => setAwake(false), 2600);
+  }, []);
+  const wake = () => {
+    setAwake(true);
+    scheduleSleep();
+  };
+  useSubscription(() => {
+    scheduleSleep();
+    return () => {
+      if (sleep.current) clearTimeout(sleep.current);
     };
-    window.addEventListener("keydown", key, true);
-    return () => window.removeEventListener("keydown", key, true);
-  });
+  }, [scheduleSleep]);
+
+  useWindowListener("keydown", (event) => {
+    if (event.target instanceof Element && event.target.closest("input, textarea, [contenteditable=true]")) return;
+    const k = shortcutLetter(event);
+    if (k === "Escape") {
+      event.preventDefault();
+      event.stopPropagation();
+      close();
+    } else if (["ArrowRight", "ArrowDown", "PageDown", " ", "Enter"].includes(k)) {
+      event.preventDefault();
+      go(1);
+    } else if (["ArrowLeft", "ArrowUp", "PageUp", "Backspace"].includes(k)) {
+      event.preventDefault();
+      go(-1);
+    } else if (k === "Home" || k === "End") {
+      event.preventDefault();
+      go(k === "Home" ? "first" : "last");
+    } else if (!follow && !event.metaKey && !event.ctrlKey && !event.altKey && (k === "l" || k === "m" || k === "h")) {
+      setTool(k === "l" ? "laser" : k === "m" ? "marker" : "hand");
+    } else return;
+    wake();
+  }, true);
 
   // ---- The sheet, fit into the screen ----
   const [screen, setScreen] = useState({ width: 1024, height: 768 });
-  useEffect(() => {
+  useSubscription(() => {
     const measure = () => setScreen({ width: window.innerWidth, height: window.innerHeight });
     measure();
     window.addEventListener("resize", measure);
@@ -247,21 +263,6 @@ export function NotebookPresentation({
   const width = Math.max(1, Math.floor(size.width * scale));
   const height = Math.max(1, Math.floor(size.height * scale));
 
-  // ---- Controls that hide while nothing happens ----
-  const [awake, setAwake] = useState(true);
-  const sleep = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const wake = useCallback(() => {
-    setAwake(true);
-    if (sleep.current) clearTimeout(sleep.current);
-    sleep.current = setTimeout(() => setAwake(false), 2600);
-  }, []);
-  useEffect(() => {
-    wake();
-    return () => {
-      if (sleep.current) clearTimeout(sleep.current);
-    };
-  }, [wake]);
-
   // ---- Pointer: laser, marker, swipe ----
   const surface = useRef<HTMLDivElement>(null);
   const gesture = useRef<{ pointer: number; x: number; y: number; type: string; drawing: boolean } | null>(null);
@@ -272,7 +273,7 @@ export function NotebookPresentation({
   };
   const down = (event: React.PointerEvent) => {
     wake();
-    if (follow || (event.target as Element).closest(".notebook-links a, .notebook-links button")) return;
+    if (follow || (event.target instanceof Element && event.target.closest(".notebook-links a, .notebook-links button"))) return;
     if (event.pointerType === "mouse" && event.button !== 0) return;
     const drawing = tool !== "hand";
     gesture.current = { pointer: event.pointerId, x: event.clientX, y: event.clientY, type: event.pointerType, drawing };
@@ -291,7 +292,7 @@ export function NotebookPresentation({
       return;
     }
     if (!g || g.pointer !== event.pointerId || !g.drawing) return;
-    const events = (event.nativeEvent as PointerEvent).getCoalescedEvents?.() || [event.nativeEvent];
+    const events = event.nativeEvent.getCoalescedEvents?.() || [event.nativeEvent];
     for (const e of events.slice(-4)) {
       const p = clientToPage(e.clientX, e.clientY, surface.current!.getBoundingClientRect(), size);
       emit({ ...p, laser: tool === "laser", mark: tool === "marker" });
@@ -325,7 +326,7 @@ export function NotebookPresentation({
     } else onFollowLink(target);
   };
 
-  if (typeof document === "undefined" || !sheet) return null;
+  if (globalThis.document === undefined || !sheet) return null;
   const dark = !sheet.background && look?.paper.color === "dark";
   return createPortal(
     <div
@@ -357,7 +358,7 @@ export function NotebookPresentation({
         <PointerLayer size={size} laser={ink.laser} strokes={ink.strokes} scale={scale} />
         <SheetLinks links={sheet.links || []} size={size} editable={false} areas={tool === "hand" || !!follow} sheetName={sheetName} onFollow={followLink} />
       </div>
-      <div className="notebook-presentation-bar [position:fixed] left-[50%] bottom-[max(theme(--spacing-fixed-16),_var(--safe-bottom,_theme(--spacing-fixed-0)))] flex items-center gap-fixed-4 p-fixed-6 rounded-[theme(--spacing-fixed-14)] [background:#222228ee] [box-shadow:0_theme(--spacing-fixed-6)_theme(--spacing-fixed-24)_#0006]" role="toolbar" aria-label={t("Präsentation", "Presentation")} onPointerDown={wake}>
+      <div className="notebook-presentation-bar position-fixed left-[50%] bottom-[max(theme(--spacing-fixed-16),_var(--safe-bottom,_theme(--spacing-fixed-0)))] flex items-center gap-fixed-4 p-fixed-6 rounded-[theme(--spacing-fixed-14)] [background:theme(--color-notebook-presentation-bar)] [box-shadow:theme(--notebook-presentation-bar-shadow)]" role="toolbar" aria-label={t("Präsentation", "Presentation")} onPointerDown={wake}>
         {follow ? (
           <span className="notebook-presentation-follow p-[0_theme(--spacing-fixed-10)] whitespace-nowrap [font-size:var(--text-base)] [font-weight:600]" role="status">
             {t(`Du folgst ${follow.name}`, `You follow ${follow.name}`)}
@@ -367,7 +368,7 @@ export function NotebookPresentation({
             <button type="button" aria-label={t("Vorheriges Blatt", "Previous sheet")} title={t("Vorheriges Blatt", "Previous sheet")} disabled={shownIndex === 0} onClick={() => go(-1)}>
               <CaretLeft size={20} />
             </button>
-            <div role="radiogroup" aria-label={t("Zeiger", "Pointer")} className="notebook-presentation-tools flex gap-[var(--action-gap)] p-[0_theme(--spacing-fixed-4)] [border-inline:theme(--spacing-fixed-1)_solid_#ffffff22]">
+            <div role="radiogroup" aria-label={t("Zeiger", "Pointer")} className="notebook-presentation-tools flex gap-(--action-gap) p-[0_theme(--spacing-fixed-4)] [border-inline:theme(--spacing-fixed-1)_solid_theme(--color-notebook-presentation-divider)]">
               <button type="button" role="radio" aria-checked={tool === "laser"} className={tool === "laser" ? "active" : ""} title={t("Laserpointer (L)", "Laser pointer (L)")} aria-label={t("Laserpointer", "Laser pointer")} onClick={() => setTool("laser")}>
                 <CursorClick size={19} />
               </button>

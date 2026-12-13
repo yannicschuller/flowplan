@@ -8,15 +8,16 @@
 // the tab is left during the call (the browser's "enterpictureinpicture"
 // media session action – Chrome allows it for calls) unless switched off
 // in the call's settings ("Bild im Bild, wenn du den Tab wechselst").
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { useCallback, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Microphone, MicrophoneSlash, PhoneDisconnect, VideoCamera, VideoCameraSlash } from "@phosphor-icons/react";
 import { videoAllowed } from "@/modules/shared/limits";
 import { useT } from "@/modules/i18n/ui/i18n";
-import { Avatar } from "@/modules/ui/ui/ui";
+import { useSubscription } from "@/modules/ui/ui/effects";
+import { Avatar, showError } from "@/modules/ui/ui/ui";
 import { closeCall } from "./call-store";
 import { screenShares, type CallSession, type SessionView } from "./call-session";
-import { Video } from "./call-stage";
+import { useLastSpeaker, Video } from "./call-stage";
 import { control } from "./call-parts";
 import { useCallViewState } from "./call-view-state";
 
@@ -24,8 +25,16 @@ type DocumentPip = {
   requestWindow(options?: { width?: number; height?: number }): Promise<Window>;
   window: Window | null;
 };
-const documentPip = (): DocumentPip | null => (typeof window !== "undefined" ? ((window as unknown as { documentPictureInPicture?: DocumentPip }).documentPictureInPicture ?? null) : null);
-const videoPip = () => typeof document !== "undefined" && !!document.pictureInPictureEnabled;
+declare global {
+  interface MediaSession {
+    setActionHandler(action: "enterpictureinpicture", handler: (() => void) | null): void;
+  }
+}
+function documentPip() {
+  const browser: Window & { documentPictureInPicture?: DocumentPip } = globalThis.window;
+  return browser?.documentPictureInPicture ?? null;
+}
+const videoPip = () => !!globalThis.document?.pictureInPictureEnabled;
 export const pipSupported = () => !!documentPip() || videoPip();
 
 // Who the small window shows: a shared screen, else who speaks (the last
@@ -72,11 +81,10 @@ export function pipSubject(
 // stylesheets; the theme's attributes on its root element).
 function copyStyles(target: Window) {
   const doc = target.document;
-  for (const attr of [...document.documentElement.attributes]) if (attr.name !== "style") doc.documentElement.setAttribute(attr.name, attr.value);
-  for (const node of [...document.querySelectorAll('link[rel="stylesheet"], style')]) {
-    const copy = node.cloneNode(true) as HTMLElement & { nonce?: string };
-    const nonce = (node as HTMLElement & { nonce?: string }).nonce;
-    if (nonce) copy.nonce = nonce;
+  for (const attr of document.documentElement.attributes) if (attr.name !== "style") doc.documentElement.setAttribute(attr.name, attr.value);
+  for (const node of document.querySelectorAll('link[rel="stylesheet"], style')) {
+    const copy = node.cloneNode(true);
+    if (node instanceof HTMLElement && copy instanceof HTMLElement && node.nonce) copy.nonce = node.nonce;
     doc.head.appendChild(copy);
   }
   doc.body.classList.add("m-0", "bg-black");
@@ -90,16 +98,23 @@ type PipControls = {
   start: () => Promise<void>;
   close: () => void;
 };
-let controls: PipControls = {
+const idle: PipControls = {
   supported: false,
   open: false,
   start: async () => {},
   close: () => {},
 };
+let controls = idle;
 const pipListeners = new Set<() => void>();
+function notifyPip() {
+  const listeners = [...pipListeners];
+  for (const listener of listeners) listener();
+}
 const subscribePip = (listener: () => void) => {
   pipListeners.add(listener);
-  return () => void pipListeners.delete(listener);
+  return () => {
+    pipListeners.delete(listener);
+  };
 };
 export const usePipControls = () =>
   useSyncExternalStore(
@@ -111,35 +126,66 @@ export const usePipControls = () =>
 export function CallPip({ view, session }: { view: SessionView; session: CallSession }) {
   const pip = useCallPip(view, session);
   const { supported, open, start, close } = pip;
-  useEffect(() => {
-    controls = { supported, open, start, close };
-    for (const listener of [...pipListeners]) listener();
+  useSubscription(() => {
+    const next = { supported, open, start, close };
+    controls = next;
+    notifyPip();
+    return () => {
+      if (controls !== next) return;
+      controls = idle;
+      notifyPip();
+    };
   }, [supported, open, start, close]);
   return <>{pip.portal}</>;
 }
 
 function useCallPip(view: SessionView, session: CallSession): PipControls & { portal: ReactNode } {
   const prefs = useCallViewState();
-  const [win, setWin] = useState<Window | null>(null);
-  const [videoOpen, setVideoOpen] = useState(false);
-  const lastSpeaker = useRef<string | null>(null);
-  if (view.speaking[0]) lastSpeaker.current = view.speaking[0];
+  const [windowPip, setWindowPip] = useState<{ session: CallSession; win: Window } | null>(null);
+  const [videoSession, setVideoSession] = useState<CallSession | null>(null);
+  const win = windowPip?.session === session ? windowPip.win : null;
+  const owner = useRef<{ session: CallSession; win?: Window; video?: HTMLVideoElement } | null>(null);
+  useSubscription(() => {
+    owner.current = { session };
+    return () => {
+      const active = owner.current;
+      if (active?.session !== session) return;
+      owner.current = null;
+      setWindowPip(null);
+      setVideoSession(null);
+      active.win?.close();
+      if (active.video && document.pictureInPictureElement === active.video) {
+        document.exitPictureInPicture().catch(() => console.warn("Call picture-in-picture cleanup failed"));
+      }
+    };
+  }, [session]);
+  const lastSpeaker = useLastSpeaker(session, view.speaking[0]);
   const supported = pipSupported();
   const start = useCallback(async () => {
+    const active = owner.current;
+    if (active?.session !== session) return;
     const doc = documentPip();
     if (doc) {
       if (doc.window) return;
       try {
         const opened = await doc.requestWindow({ width: 360, height: 270 });
+        if (active !== owner.current) return opened.close();
+        active.win = opened;
         copyStyles(opened);
-        opened.addEventListener("pagehide", () => setWin(null), { once: true });
-        setWin(opened);
+        opened.addEventListener("pagehide", () => {
+          if (active === owner.current && active.win === opened) {
+            active.win = undefined;
+            setWindowPip(null);
+          }
+        }, { once: true });
+        setWindowPip({ session, win: opened });
         return;
       } catch {
-        // Not allowed now (no click): the video's picture-in-picture below.
+        active.win?.close();
+        active.win = undefined;
       }
     }
-    if (!videoPip()) return;
+    if (owner.current !== active || !videoPip()) return;
     // The video of who speaks, as the call screen shows it.
     const el =
       document.querySelector<HTMLVideoElement>(".side-panel-call .call-view-stage video") ??
@@ -148,36 +194,56 @@ function useCallPip(view: SessionView, session: CallSession): PipControls & { po
     if (!el) return;
     try {
       await el.requestPictureInPicture();
-      setVideoOpen(true);
-      el.addEventListener("leavepictureinpicture", () => setVideoOpen(false), {
-        once: true,
-      });
-    } catch {}
-  }, []);
-  const close = useCallback(() => {
-    win?.close();
-    setWin(null);
-    if (document.pictureInPictureElement) void document.exitPictureInPicture().catch(() => {});
-    setVideoOpen(false);
-  }, [win]);
-  // By itself when the tab is left (where the browser offers it for calls).
-  useEffect(() => {
-    if (!prefs.autoPip || !supported || typeof navigator === "undefined" || !navigator.mediaSession) return;
-    try {
-      navigator.mediaSession.setActionHandler("enterpictureinpicture" as MediaSessionAction, () => void start());
+      if (active !== owner.current) {
+        if (document.pictureInPictureElement === el) await document.exitPictureInPicture();
+        return;
+      }
+      active.video = el;
+      setVideoSession(session);
+      el.addEventListener("leavepictureinpicture", () => {
+        if (active === owner.current && active.video === el) {
+          active.video = undefined;
+          setVideoSession(null);
+        }
+      }, { once: true });
     } catch {
-      return;
+      console.warn("Call picture-in-picture unavailable");
+    }
+  }, [session]);
+  const close = useCallback(() => {
+    const active = owner.current;
+    if (active?.session !== session) return;
+    active.win?.close();
+    active.win = undefined;
+    setWindowPip(null);
+    const video = active.video;
+    if (video && document.pictureInPictureElement === video) {
+      document.exitPictureInPicture().catch(() => {
+        if (active === owner.current && active.video === video) setVideoSession(document.pictureInPictureElement === video ? session : null);
+        console.warn("Call picture-in-picture could not be closed");
+      });
+    }
+    setVideoSession(null);
+  }, [session]);
+  // By itself when the tab is left (where the browser offers it for calls).
+  useSubscription(() => {
+    const media = globalThis.navigator?.mediaSession;
+    if (!prefs.autoPip || !supported || !media) return () => {};
+    try {
+      media.setActionHandler("enterpictureinpicture", () => start().catch(() => showError("unknown")));
+    } catch {
+      return () => {};
     }
     return () => {
       try {
-        navigator.mediaSession.setActionHandler("enterpictureinpicture" as MediaSessionAction, null);
-      } catch {}
+        media.setActionHandler("enterpictureinpicture", null);
+      } catch {
+        console.warn("Automatic picture-in-picture could not be disabled");
+      }
     };
   }, [prefs.autoPip, supported, start]);
-  // The call ended (or this screen closed): the small window goes too.
-  useEffect(() => () => win?.close(), [win]);
-  const portal = win ? createPortal(<PipContent view={view} session={session} lastSpeaker={lastSpeaker.current} />, win.document.body) : null;
-  return { supported, open: !!win || videoOpen, start, close, portal };
+  const portal = win ? createPortal(<PipContent view={view} session={session} lastSpeaker={lastSpeaker} />, win.document.body) : null;
+  return { supported, open: !!win || videoSession === session, start, close, portal };
 }
 
 function PipContent({ view, session, lastSpeaker }: { view: SessionView; session: CallSession; lastSpeaker: string | null }) {
@@ -199,7 +265,7 @@ function PipContent({ view, session, lastSpeaker }: { view: SessionView; session
               aria-pressed={view.mic}
               title={view.mic ? t("Stummschalten", "Mute") : t("Mikrofon an", "Unmute")}
               aria-label={view.mic ? t("Stummschalten", "Mute") : t("Mikrofon an", "Unmute")}
-              onClick={() => void session.toggleMic()}
+              onClick={() => session.toggleMic().catch(() => showError("unknown"))}
             >
               {view.mic ? <Microphone size={18} /> : <MicrophoneSlash size={18} />}
             </button>
@@ -210,13 +276,13 @@ function PipContent({ view, session, lastSpeaker }: { view: SessionView; session
               disabled={!video && !view.audioOnly}
               title={view.cam ? t("Kamera aus", "Camera off") : t("Kamera an", "Camera on")}
               aria-label={view.cam ? t("Kamera aus", "Camera off") : t("Kamera an", "Camera on")}
-              onClick={() => void session.toggleCam()}
+              onClick={() => session.toggleCam().catch(() => showError("unknown"))}
             >
               {view.cam ? <VideoCamera size={18} /> : <VideoCameraSlash size={18} />}
             </button>
           </>
         )}
-        <button type="button" className={control({ leave: true, small: true })} title={t("Auflegen", "Leave")} aria-label={t("Auflegen", "Leave")} onClick={() => void closeCall()}>
+        <button type="button" className={control({ leave: true, small: true })} title={t("Auflegen", "Leave")} aria-label={t("Auflegen", "Leave")} onClick={() => closeCall().catch(() => showError("unknown"))}>
           <PhoneDisconnect size={18} />
         </button>
       </div>

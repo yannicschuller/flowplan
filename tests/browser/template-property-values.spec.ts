@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { createdResult } from "../helpers/created-result";
 
 // #653 follow-up: with a saved page template chosen in the "New page"
 // dialog, its page properties appear under "Eigenschaftswerte", each with
@@ -11,16 +12,16 @@ const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
 async function setup(page: Page) {
   await page.request.post("/api/auth/demo", { headers: { origin } });
   const boot = await (await page.request.get("/api/bootstrap")).json();
-  const command = async (data: Record<string, unknown>) => {
+  const command = async <Input extends { action: string }>(data: Input) => {
     const response = await page.request.post("/api/command", { headers: { origin }, data });
     expect(response.ok(), await response.text()).toBe(true);
     return response.json();
   };
   const created: string[] = [];
   const property = async (name: string, type: string, options?: string[]) => {
-    const { id } = await command({ action: "property.save", workspaceId: boot.workspace.id, name, type, ...(options ? { options } : {}) });
+    const { id } = createdResult(await command({ action: "property.save", workspaceId: boot.workspace.id, name, type, ...(!!options && { options }) }));
     created.push(id);
-    return id as string;
+    return id;
   };
   const cleanup = async () => {
     for (const propertyId of created) await command({ action: "property.delete", workspaceId: boot.workspace.id, propertyId });
@@ -28,13 +29,13 @@ async function setup(page: Page) {
   return { boot, command, property, cleanup };
 }
 
-async function templateWith(page: Page, s: Awaited<ReturnType<typeof setup>>, name: string, html: string, values: Record<string, unknown>) {
+async function templateWith(page: Page, s: Awaited<ReturnType<typeof setup>>, name: string, html: string, values: Record<string, string | number>) {
   const { htmlState } = await import("../../modules/document-model/document-server");
-  const source = (await s.command({ action: "page.create", workspaceId: s.boot.workspace.id, spaceId: s.boot.spaces[0].id, title: name })).id as string;
+  const source = createdResult(await s.command({ action: "page.create", workspaceId: s.boot.workspace.id, spaceId: s.boot.spaces[0].id, title: name })).id;
   const generation = (await (await page.request.get(`/api/pages/${source}`)).json()).generation;
   await s.command({ action: "document.sync", pageId: source, generation, update: Buffer.from(htmlState(html)).toString("base64") });
   await s.command({ action: "page.properties", pageId: source, values });
-  return (await s.command({ action: "template.save", pageId: source, name })).id as string;
+  return createdResult(await s.command({ action: "template.save", pageId: source, name })).id;
 }
 
 test("a template's properties are filled in the New page dialog and fill its placeholders", async ({ page }, info) => {
@@ -121,7 +122,7 @@ test("many properties scroll inside the section; a template without properties s
     // One date among them: its buttons below the field make its row taller.
     for (const [i, n] of names.entries()) await s.property(n, i === 2 ? "date" : "text");
     const many = await templateWith(page, s, `Viele ${stamp}`, "<p>Viele</p>", Object.fromEntries(names.map((n, i) => [n, i === 2 ? "2026-12-01" : "x"])));
-    const none = (await s.command({ action: "template.save", pageId: (await s.command({ action: "page.create", workspaceId: s.boot.workspace.id, spaceId: s.boot.spaces[0].id, title: `Leer ${stamp}` })).id, name: `Leer ${stamp}` })).id as string;
+    const none = createdResult(await s.command({ action: "template.save", pageId: (await s.command({ action: "page.create", workspaceId: s.boot.workspace.id, spaceId: s.boot.spaces[0].id, title: `Leer ${stamp}` })).id, name: `Leer ${stamp}` })).id;
 
     await page.goto(`/?useTemplate=${many}#home`);
     const dialog = page.getByRole("dialog", { name: "Neue Seite" });

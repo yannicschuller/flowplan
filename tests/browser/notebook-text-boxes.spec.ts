@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { createdResult } from "../helpers/created-result";
 
 // Text boxes on notebook sheets (#856): what was typed is there again after
 // leaving the notebook and coming back (the kept copy of the page is
@@ -11,14 +12,14 @@ const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
 async function setup(page: Page) {
   await page.request.post("/api/auth/demo", { headers: { origin } });
   const boot = await (await page.request.get("/api/bootstrap")).json();
-  const command = async (data: Record<string, unknown>) => {
+  const command = async <Input extends { action: string }>(data: Input) => {
     const response = await page.request.post("/api/command", { headers: { origin }, data });
     if (!response.ok()) throw new Error(await response.text());
     return response.json();
   };
   await command({ action: "profile.onboarded" });
   const create = async (title: string, kind: string) =>
-    (await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title, kind })).id as string;
+    createdResult(await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title, kind })).id;
   return { create };
 }
 const sheetText = (page: Page) => page.locator(".notebook-sheet .ink-strokes text");

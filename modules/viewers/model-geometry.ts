@@ -54,7 +54,7 @@ export function formatBox(size: readonly number[], unit: string, locale = "en") 
 export type FaceView = "front" | "back" | "left" | "right" | "top" | "bottom";
 export type StandardView = FaceView | "iso";
 export type CubeKey = [number, number, number];
-export const VIEW_KEYS: Record<StandardView, CubeKey> = {
+export const VIEW_KEYS = {
   front: [0, 1, 0],
   back: [0, -1, 0],
   left: [-1, 0, 0],
@@ -62,12 +62,13 @@ export const VIEW_KEYS: Record<StandardView, CubeKey> = {
   top: [0, 0, 1],
   bottom: [0, 0, -1],
   iso: [1, 1, 1],
-};
+} satisfies Record<StandardView, CubeKey>;
 export const FACE_VIEWS: FaceView[] = ["front", "back", "left", "right", "top", "bottom"];
 
 const dot = (v: Vec3, w: Vec3) => v[0] * w[0] + v[1] * w[1] + v[2] * w[2];
+const vector = (coordinate: (i: number) => number): Vec3 => [coordinate(0), coordinate(1), coordinate(2)];
 // +0 turns −0 into 0 (the tests compare exactly).
-const combine = (a: Vec3, b: Vec3, c: Vec3, k: Vec3): Vec3 => [0, 1, 2].map((i) => k[0] * a[i] + k[1] * b[i] + k[2] * c[i] + 0) as Vec3;
+const combine = (a: Vec3, b: Vec3, c: Vec3, k: Vec3): Vec3 => vector((i) => k[0] * a[i] + k[1] * b[i] + k[2] * c[i] + 0);
 
 // The model's right, front (where the camera of the front view stands) and
 // up in its own axes. Z-up (CAD, STL, 3MF, STEP): the front looks along +Y
@@ -85,10 +86,11 @@ const fromModel = (up: Up, r: number, f: number, u: number) => {
 // view cube. Up on the screen is the model's up, except straight from
 // above (the back at the top of the screen, as when tilting the front view
 // down) and straight from below (the front at the top).
-export function cubeDirection(key: CubeKey, up: Up): { from: Vec3; up: Vec3 } {
+export function cubeDirection(key: CubeKey, up: Up) {
   const axes = modelAxes(up);
-  const from = normalize(fromModel(up, key[0], key[1], key[2])).map((v) => v + 0) as Vec3;
-  if (key[0] === 0 && key[1] === 0) return { from, up: axes.front.map((v) => (key[2] > 0 ? -v : v) + 0) as Vec3 };
+  const direction = normalize(fromModel(up, key[0], key[1], key[2]));
+  const from = vector((i) => direction[i] + 0);
+  if (key[0] === 0 && key[1] === 0) return { from, up: vector((i) => (key[2] > 0 ? -axes.front[i] : axes.front[i]) + 0) };
   return { from, up: axes.up };
 }
 // Where the camera looks from for a standard view (the faces and iso).
@@ -98,8 +100,7 @@ export function viewDirection(view: StandardView, up: Up): { from: Vec3; up: Vec
 // The name of a cube direction: a standard view, or its faces joined
 // ("front-right", "back-left-bottom").
 export function cubeViewName(key: CubeKey): string {
-  const named = (Object.keys(VIEW_KEYS) as StandardView[]).find((v) => VIEW_KEYS[v].every((c, i) => c === key[i]));
-  if (named) return named;
+  for (const [name, direction] of Object.entries(VIEW_KEYS)) if (direction.every((c, i) => c === key[i])) return name;
   const parts = [key[1] > 0 ? "front" : key[1] < 0 ? "back" : "", key[0] > 0 ? "right" : key[0] < 0 ? "left" : "", key[2] > 0 ? "top" : key[2] < 0 ? "bottom" : ""];
   return parts.filter(Boolean).join("-");
 }
@@ -112,7 +113,7 @@ export function cubeViewName(key: CubeKey): string {
 export function cubeMatrix(rows: number[], up: Up): number[] {
   const axes = modelAxes(up);
   // The cube's x, y and z in the model: right, down, front.
-  const columns: Vec3[] = [axes.right, axes.up.map((v) => -v) as Vec3, axes.front];
+  const columns: Vec3[] = [axes.right, vector((i) => -axes.up[i]), axes.front];
   const out: number[] = [];
   for (const column of columns) {
     for (let i = 0; i < 3; i++) {
@@ -200,13 +201,13 @@ export function dimensionLines(min: Vec3, max: Vec3, up: Up, side: DimensionSide
   for (const [axis, along, start, end, out, sign] of specs) {
     const value = size[along];
     if (!(value > 0)) continue;
-    const shift = (p: Vec3, by: number) => p.map((v, i) => (i === out ? v + sign * by : v)) as Vec3;
+    const shift = (p: Vec3, by: number) => vector((i) => (i === out ? p[i] + sign * by : p[i]));
     const a = shift(start, gap),
       b = shift(end, gap);
     const head = Math.min(largest * 0.05, value / 4);
     const wing = head * 0.35;
     const direction = end[along] >= start[along] ? 1 : -1;
-    const arrow = (p: Vec3, way: number, side: number) => p.map((v, i) => v + (i === along ? way * head : 0) + (i === out ? side * wing : 0)) as Vec3;
+    const arrow = (p: Vec3, way: number, side: number) => vector((i) => p[i] + (i === along ? way * head : 0) + (i === out ? side * wing : 0));
     const segments: [Vec3, Vec3][] = [
       // The extension lines, from the box to a little past the line.
       [start, shift(start, gap + over)],
@@ -223,7 +224,7 @@ export function dimensionLines(min: Vec3, max: Vec3, up: Up, side: DimensionSide
       value,
       from: world(a),
       to: world(b),
-      label: world(a.map((v, i) => (v + b[i]) / 2) as Vec3),
+      label: world(vector((i) => (a[i] + b[i]) / 2)),
       segments: segments.map(([p, q]) => [world(p), world(q)]),
     });
   }

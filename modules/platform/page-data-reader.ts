@@ -17,7 +17,7 @@ export type PageRowsOptions = { rows?: "slim" | "window"; rowsSince?: string };
 // Filled in by modules/api/page-data.ts: `read: typeof pageData`.
 export interface PageDataSlot {}
 
-const holder = globalThis as unknown as { flowplanPageDataReader?: { read: PageDataSlot["read"] } };
+const holder: typeof globalThis & { flowplanPageDataReader?: { read: PageDataSlot["read"] } } = globalThis;
 
 export function registerPageDataReader(read: PageDataSlot["read"]): void {
   holder.flowplanPageDataReader = { read };

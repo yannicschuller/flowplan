@@ -195,8 +195,9 @@ export async function publishPage(
   let look: PublicAppearance | null = null;
   if (enabled) {
     look = kept ? await storedPublicAppearance(kept.appearance, kept.published_by) : await userPublicAppearance(user.id);
-    for (const [key, value] of Object.entries(appearance || {}))
-      if (value !== undefined) (look as Record<string, unknown>)[key] = value;
+    if (appearance?.pageIcon !== undefined) look.pageIcon = appearance.pageIcon;
+    if (appearance?.font !== undefined) look.font = appearance.font;
+    if (appearance?.strikeDoneTasks !== undefined) look.strikeDoneTasks = appearance.strikeDoneTasks;
   }
   await orm.delete(publicationPagesTable).where(eq(publicationPagesTable.root_id, page.id));
   await orm.delete(publicationsTable).where(eq(publicationsTable.page_id, page.id));
@@ -503,15 +504,22 @@ export async function publicBoardItem<T extends Pick<WhiteboardItem, "src" | "pr
   for (const value of [item.src, ...previewPictures(item)]) {
     const file = /^\/api\/files\/([\w-]+)$/.exec(value || "");
     if (!file || shown.has(value!)) continue;
-    shown.set(value!, await publicFile(token, file[1]).then(() => `/api/share/${token}/files/${file[1]}`, () => undefined));
+    try {
+      await publicFile(token, file[1]);
+      shown.set(value!, `/api/share/${token}/files/${file[1]}`);
+    } catch {
+      shown.set(value!, undefined);
+    }
   }
   const out = { ...item };
   if (item.src) out.src = shown.has(item.src) ? shown.get(item.src) : item.src;
   // Previews show only files of the board, as on share links (modules/publishing/share-canvas.ts).
   const picture = (value: string) => shown.get(value);
-  if (item.preview) out.preview = mapPreviewPictures(item.preview, picture) as T["preview"];
-  if (item.links) out.links = mapLinkPictures(item.links, picture) as T["links"];
-  return out;
+  return {
+    ...out,
+    ...(item.preview && { preview: mapPreviewPictures(item.preview, picture) }),
+    ...(item.links && { links: mapLinkPictures(item.links, picture) }),
+  };
 }
 // The published pages with the icons links to them show (#96): uploaded
 // pictures through the share's own file address, or none when the picture

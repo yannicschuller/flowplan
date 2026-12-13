@@ -25,6 +25,8 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import { createHash, randomUUID } from "node:crypto";
 import { and, eq, gt, isNull, lte, or, sql } from "drizzle-orm";
+import { z } from "zod";
+import type { CommandRunner } from "./command-runner";
 import { changes, orm } from "./orm";
 import { apiTokensTable } from "./db-schema/api-tokens";
 import { idempotencyKeysTable } from "./db-schema/idempotency-keys";
@@ -68,8 +70,8 @@ const secretActions = new Set([
 ]);
 // Property names in an answer that make it a secret one.
 const SECRET_NAME = /(token|secret|password|passphrase|recoverycodes?|privatekey|apikey)$/i;
-export function containsSecret(value: unknown, depth = 0): boolean {
-  if (!value || typeof value !== "object" || depth > 6) return false;
+export function containsSecret(value: Awaited<ReturnType<CommandRunner>>, depth = 0): boolean {
+  if (!value || depth > 6 || !(z.util.isObject(value) || Array.isArray(value))) return false;
   if (Array.isArray(value)) return value.some((item) => containsSecret(item, depth + 1));
   return Object.entries(value).some(([name, item]) => (SECRET_NAME.test(name) && item != null && item !== "") || containsSecret(item, depth + 1));
 }
@@ -120,6 +122,11 @@ export async function idempotencyPrincipal(req: Request): Promise<Principal | nu
   return null;
 }
 
+function cancelClone(reader: ReadableStreamDefaultReader<Uint8Array>) {
+  const release = () => reader.releaseLock();
+  reader.cancel().then(release, release);
+}
+
 // The request as hashed: method, path with its query (without the display
 // language) and the body. Multipart bodies hash with their boundary
 // replaced – a client builds a new one for every attempt.
@@ -135,7 +142,7 @@ async function requestHash(req: Request, max = BUFFERED_HASH_BODY): Promise<stri
       size += value.byteLength;
       if (size > max) {
         // Not awaited: a tee's cancel settles only once both branches are done.
-        void reader.cancel().catch(() => undefined);
+        cancelClone(reader);
         throw new HttpError(413, "Anfrage zu groß.");
       }
       chunks.push(value);
@@ -170,7 +177,10 @@ export function streamedHash(req: Request) {
   let carry: Buffer = Buffer.alloc(0);
   let complete = false;
   const update = (chunk: Uint8Array) => {
-    if (!needle) return void inner.update(chunk);
+    if (!needle) {
+      inner.update(chunk);
+      return;
+    }
     const data = carry.length ? Buffer.concat([carry, chunk]) : Buffer.from(chunk);
     let from = 0;
     for (let at = data.indexOf(needle, from); at !== -1; at = data.indexOf(needle, from)) {
@@ -285,7 +295,8 @@ export async function claimFormReceipt(token: string, userId: string | null, key
 
 // What is kept of an answer: the body when it is JSON, small enough and
 // free of secrets; otherwise only the status ('secret' / 'large').
-function storedForm(status: number, body: string | null, secret: boolean): { stored: string; response: string | null } {
+type StoredResponse = { stored: "secret" | "large"; response: null } | { stored: "body"; response: string };
+function storedForm(status: number, body: string | null, secret: boolean): StoredResponse {
   if (secret) return { stored: "secret", response: null };
   if (body === null || Buffer.byteLength(body) > MAX_STORED_RESPONSE) return { stored: "large", response: null };
   return { stored: "body", response: body };
@@ -327,7 +338,7 @@ async function responseText(response: Response): Promise<string | null> {
     if (done) break;
     size += value.byteLength;
     if (size > MAX_STORED_RESPONSE) {
-      void reader.cancel().catch(() => undefined);
+      cancelClone(reader);
       return null;
     }
     chunks.push(value);
@@ -336,7 +347,7 @@ async function responseText(response: Response): Promise<string | null> {
 }
 
 // The reservation inside an action's transaction (command(…, hook)).
-export type TransactionHook = { begin(action: string): Promise<void>; end(result: unknown, action: string): Promise<void> };
+export type TransactionHook = { begin(action: string): Promise<void>; end(result: Awaited<ReturnType<CommandRunner>>, action: string): Promise<void> };
 type Context = {
   principal: Principal;
   key: string;
@@ -421,7 +432,8 @@ export function withIdempotency<A extends unknown[]>(
       if (row) return answerFor(req, row, row.request_hash, extra);
     }
     const hashing = streamedHash(req);
-    const hashed = new Request(req, { body: req.body!.pipeThrough(hashing.through), duplex: "half" } as RequestInit);
+    const init = { body: req.body!.pipeThrough(hashing.through), duplex: "half" } satisfies RequestInit & { duplex: "half" };
+    const hashed = new Request(req, init);
     const ctx: Context = { principal, key, hash: pending, now, atomic: false };
     const release = async () => await orm.delete(idempotencyKeysTable).where(and(keyOf(principal.scope, key), eq(idempotencyKeysTable.status, "processing")));
     // A refusal before the body was read (an upload above the person's
@@ -432,15 +444,14 @@ export function withIdempotency<A extends unknown[]>(
     // whole body – stood still for a minute or more before the refusal
     // appeared (or a proxy gave up first).
     const dropBody = () => {
-      if (hashed.bodyUsed || !hashed.body) return;
-      void (async () => {
-        try {
-          const reader = hashed.body!.getReader();
-          while (!(await reader.read()).done);
-        } catch {
-          // The sender went away: nothing left to take in.
-        }
-      })();
+      if (hashed.bodyUsed || !hashed.body || hashed.body.locked) return;
+      const reader = hashed.body.getReader();
+      const drain = async () => {
+        while (!(await reader.read()).done);
+      };
+      // The sender went away: nothing left to take in.
+      const releaseReader = () => reader.releaseLock();
+      drain().then(releaseReader, releaseReader);
     };
     let response: Response;
     try {

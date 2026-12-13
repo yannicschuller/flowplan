@@ -5,9 +5,12 @@
 // Each of these is confirmed once more (modules/auth/step-up.ts) in a small dialog:
 // the password, a code from the authenticator app or a passkey, whatever the
 // account has; without any of them a sign-in within the last ten minutes.
+import { AuthNotice, authAction, authRefusal } from "./auth-action";
+import { accountMessage } from "./account-message";
 import { displayDate } from "@/modules/shared/display-date";
 import { serverMessage } from "@/modules/i18n/server-message";
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useSubscription } from "@/modules/ui/ui/effects";
+import { useCallback, useState, type FormEvent } from "react";
 import { Fingerprint, IdentificationCard, Key, LinkSimple, Plus, SpinnerGap, Trash } from "@phosphor-icons/react";
 import { browserSupportsWebAuthn, startAuthentication } from "@simplewebauthn/browser";
 import type { SignInOverview } from "@/modules/auth/identities";
@@ -19,15 +22,19 @@ import { CONTROL, StatusBadge } from "@/modules/ui/ui/form-primitives";
 import { PasswordInput } from "@/modules/ui/ui/password-input";
 
 export type Overview = SignInOverview & { confirm: StepUpMethods };
-export async function post<T = Overview>(path: string, body?: unknown): Promise<T> {
+type StepFields =
+  | { confirm: Confirm; email?: string; next?: string; identityId?: string; spaceId?: string; pageId?: string }
+  | { spaceId: string; passkey: Confirm["passkey"] };
+export async function post<T = Overview>(path: string, body?: StepFields, signal?: AbortSignal): Promise<T> {
   const response = await fetch(`/api/auth/${path}`, {
     method: "POST",
+    signal,
     headers: { "Content-Type": "application/json" },
     body: body === undefined ? undefined : JSON.stringify(body),
   });
   const data = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(serverMessage((data as { error?: string }).error) || response.statusText);
-  return data as T;
+  if (!response.ok) throw new AuthNotice(authRefusal(response.status, serverMessage(data?.error), body));
+  return data;
 }
 export type Confirm = { password?: string; code?: string; passkey?: unknown };
 // What a confirmed step does, with the confirmation it got.
@@ -43,14 +50,20 @@ export type Pending = {
   run: (confirm: Confirm, extra: { next?: string; email?: string }) => Promise<string | void>;
 };
 
-export function SignInMethods({ onChanged }: { onChanged?: () => unknown }) {
+export function SignInMethods<Refresh>({ onChanged }: { onChanged?: () => Refresh }) {
   const t = useT();
   const [data, setData] = useState<Overview | null>(null),
     [note, setNote] = useState<{ text: string; error?: boolean }>({ text: "" }),
     [pending, setPending] = useState<Pending | null>(null);
-  const load = useCallback(() => post("sign-in-methods").then(setData, () => setData(null)), []);
-  useEffect(() => {
-    void load();
+  const load = useCallback((signal: AbortSignal) => {
+    post("sign-in-methods", undefined, signal).then(
+      (result) => { if (!signal.aborted) setData(result); },
+      () => { if (!signal.aborted) setData(null); },
+    );
+  }, []);
+  useSubscription(() => {
+    const controller = new AbortController();
+    load(controller.signal);
     // Back from the provider after "Connect SSO" (?ssoLink=ok or the reason).
     const params = new URLSearchParams(window.location.search);
     const result = params.get("ssoLink");
@@ -60,13 +73,14 @@ export function SignInMethods({ onChanged }: { onChanged?: () => unknown }) {
       const query = params.toString();
       window.history.replaceState(null, "", `${window.location.pathname}${query ? `?${query}` : ""}${window.location.hash}`);
     }
+    return () => controller.abort();
   }, [load, t]);
   if (!data) return null;
   const date = (ms: number) => displayDate(ms);
   const others = (data.password ? 1 : 0) + (data.ldap ? 1 : 0);
+  const refresh = authAction(async () => onChanged?.(), (message) => setNote({ text: message, error: true }));
   const done = (result: Overview & { ok?: boolean }, text: string) => {
     setData(result);
-    void onChanged?.();
     return text;
   };
   const connect = () =>
@@ -181,7 +195,7 @@ export function SignInMethods({ onChanged }: { onChanged?: () => unknown }) {
       </SettingRow>
       {data.list.length > 0 && (
         <div className="setting-row wide setting-sublist">
-          <ul className="passkey-list [display:grid] gap-fixed-6 p-[0] [list-style:none] identity-list" aria-label={t("Verbundene SSO-Konten", "Connected SSO identities")}>
+          <ul className="passkey-list display-grid gap-fixed-6 p-[0] [list-style:none] identity-list" aria-label={t("Verbundene SSO-Konten", "Connected SSO identities")}>
             {data.list.map((identity) => {
               const last = data.identities <= 1 && others === 0;
               return (
@@ -218,6 +232,7 @@ export function SignInMethods({ onChanged }: { onChanged?: () => unknown }) {
           onDone={(text) => {
             setPending(null);
             if (text) setNote({ text });
+            refresh();
           }}
         />
       )}
@@ -231,7 +246,7 @@ export function StepUpDialog({ pending, methods, onClose, onDone }: { pending: P
   const [busy, setBusy] = useState(""),
     [error, setError] = useState(""),
     [useCode, setUseCode] = useState(!methods.password && methods.code);
-  const passkeys = methods.passkey && typeof window !== "undefined" && browserSupportsWebAuthn();
+  const passkeys = methods.passkey && globalThis.window !== undefined && browserSupportsWebAuthn();
   const go = async (key: string, confirm: () => Promise<Confirm>, form?: HTMLFormElement) => {
     setBusy(key);
     setError("");
@@ -240,13 +255,13 @@ export function StepUpDialog({ pending, methods, onClose, onDone }: { pending: P
       if (pending.newPassword && form) {
         const data = new FormData(form);
         next = String(data.get("next") || "");
-        if (next !== String(data.get("repeat") || "")) throw new Error(t("Die beiden Passwörter sind nicht gleich.", "The two passwords differ."));
+        if (next !== String(data.get("repeat") || "")) throw new AuthNotice(t("Die beiden Passwörter sind nicht gleich.", "The two passwords differ."));
       }
       if (pending.newEmail && form) email = String(new FormData(form).get("email") || "").trim();
       const text = await pending.run(await confirm(), { next, email });
       if (text) onDone(text);
     } catch (e) {
-      setError((e as Error).message);
+      setError(accountMessage(e));
       setBusy("");
     }
   };
@@ -254,7 +269,7 @@ export function StepUpDialog({ pending, methods, onClose, onDone }: { pending: P
     event.preventDefault();
     const form = event.currentTarget;
     const data = new FormData(form);
-    void go(
+    return go(
       "form",
       async () => (methods.password && !useCode ? { password: String(data.get("password") || "") } : methods.code && useCode ? { code: String(data.get("code") || "") } : {}),
       form,
@@ -266,7 +281,7 @@ export function StepUpDialog({ pending, methods, onClose, onDone }: { pending: P
       try {
         return { passkey: await startAuthentication({ optionsJSON: options }) };
       } catch {
-        throw new Error(t("Der Passkey wurde nicht bestätigt.", "The passkey was not confirmed."));
+        throw new AuthNotice(t("Der Passkey wurde nicht bestätigt.", "The passkey was not confirmed."));
       }
     });
   const asks = (methods.password && !useCode) || (methods.code && useCode);
@@ -292,7 +307,7 @@ export function StepUpDialog({ pending, methods, onClose, onDone }: { pending: P
             </label>
           </>
         )}
-        <fieldset className="step-up-confirm [display:grid] gap-fixed-10 min-w-[0] m-[0] p-fixed-12">
+        <fieldset className="step-up-confirm display-grid gap-fixed-10 min-w-[0] m-[0] p-fixed-12">
           <legend>{t("Zur Sicherheit bestätigen", "Confirm for security")}</legend>
           {methods.password && !useCode && (
             <label>
@@ -331,7 +346,7 @@ export function StepUpDialog({ pending, methods, onClose, onDone }: { pending: P
             </button>
           )}
           {passkeys && (
-            <button type="button" className={`button${asks || methods.recentOk ? "" : pending.danger ? " danger-solid" : " primary"}`} disabled={!!busy} onClick={() => void (pending.newPassword || pending.newEmail ? passkeyWithForm() : passkey())}>
+            <button type="button" className={`button${asks || methods.recentOk ? "" : pending.danger ? " danger-solid" : " primary"}`} disabled={!!busy} onClick={() => (pending.newPassword || pending.newEmail ? passkeyWithForm() : passkey())}>
               {busy === "passkey" ? <SpinnerGap className="spin" aria-hidden /> : <Fingerprint size={16} aria-hidden />} {t("Mit Passkey bestätigen", "Confirm with passkey")}
             </button>
           )}
@@ -346,14 +361,14 @@ export function StepUpDialog({ pending, methods, onClose, onDone }: { pending: P
   function passkeyWithForm() {
     const form = document.querySelector<HTMLFormElement>(".step-up-form");
     if (form && !form.reportValidity()) return;
-    void go(
+    return go(
       "passkey",
       async () => {
         const options = await post<Parameters<typeof startAuthentication>[0]["optionsJSON"]>("confirm-passkey-options");
         try {
           return { passkey: await startAuthentication({ optionsJSON: options }) };
         } catch {
-          throw new Error(t("Der Passkey wurde nicht bestätigt.", "The passkey was not confirmed."));
+          throw new AuthNotice(t("Der Passkey wurde nicht bestätigt.", "The passkey was not confirmed."));
         }
       },
       form || undefined,

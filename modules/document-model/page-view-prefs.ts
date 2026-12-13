@@ -54,11 +54,13 @@ const input = z.object({ pageId: z.string().uuid(), collapsed: z.boolean().nulla
 
 // The command `page.collapseProperties`: { pageId, collapsed } – null
 // forgets the choice (the default applies again).
-export async function setPropertiesCollapsed(user: Identity, body: unknown): Promise<{ collapsed: boolean | null }> {
+export async function setPropertiesCollapsed(user: Identity, body: Parameters<typeof input.parse>[0]): Promise<{ collapsed: boolean | null }> {
   const b = input.parse(body);
   const page = await requirePage(user, b.pageId);
-  if (b.collapsed === null) await orm.delete(v).where(prefsOf(user.id, page.id));
-  else
+  if (b.collapsed === null) {
+    await orm.update(v).set({ properties_collapsed: null, updated_at: Date.now() }).where(prefsOf(user.id, page.id));
+    await dropEmptyPrefs(user.id, page.id);
+  } else
     await orm
       .insert(v)
       .values({ user_id: user.id, page_id: page.id, properties_collapsed: b.collapsed ? 1 : 0, updated_at: Date.now() })
@@ -71,7 +73,7 @@ export async function setPropertiesCollapsed(user: Identity, body: unknown): Pro
 
 // The person's choices for the records of a database (null: none yet).
 export type RecordPropertiesChoice = { phone: boolean | null; desktop: boolean | null };
-const bool = (value: unknown) => (value === null || value === undefined ? null : Number(value) === 1);
+const bool = (value: number | null | undefined) => (value === null || value === undefined ? null : Number(value) === 1);
 export async function recordPropertiesCollapsed(user: Pick<Identity, "id">, databaseId: string): Promise<RecordPropertiesChoice> {
   const [row] = await orm
     .select({ record_properties_phone: v.record_properties_phone, record_properties_desktop: v.record_properties_desktop })
@@ -86,7 +88,7 @@ const recordInput = z.object({ pageId: z.string().uuid(), device: z.enum(["phone
 // The command `database.collapseRecordProperties`: { pageId (the database),
 // device ("phone" | "desktop"), collapsed } – null forgets the choice for
 // that kind of device. Like the bar: anyone who may open the database.
-export async function setRecordPropertiesCollapsed(user: Identity, body: unknown): Promise<{ device: "phone" | "desktop"; collapsed: boolean | null }> {
+export async function setRecordPropertiesCollapsed(user: Identity, body: Parameters<typeof recordInput.parse>[0]): Promise<{ device: "phone" | "desktop"; collapsed: boolean | null }> {
   const b = recordInput.parse(body);
   const page = await requirePage(user, b.pageId);
   if (!(await isDatabase(page.id))) throw new HttpError(400, "Keine Datenbank.");
@@ -116,7 +118,7 @@ const relatedInput = z.object({ pageId: z.string().uuid(), collapsed: z.boolean(
 // The command `database.collapseRelated`: { pageId (the database),
 // collapsed } – null forgets the choice. Like the properties: anyone who
 // may open the database.
-export async function setRecordRelatedCollapsed(user: Identity, body: unknown): Promise<{ collapsed: boolean | null }> {
+export async function setRecordRelatedCollapsed(user: Identity, body: Parameters<typeof relatedInput.parse>[0]): Promise<{ collapsed: boolean | null }> {
   const b = relatedInput.parse(body);
   const page = await requirePage(user, b.pageId);
   if (!(await isDatabase(page.id))) throw new HttpError(400, "Keine Datenbank.");

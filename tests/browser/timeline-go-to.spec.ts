@@ -17,7 +17,7 @@ async function fixture(page: Page, name: string, dates: boolean) {
   const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
   await page.request.post("/api/auth/demo", { headers: { origin } });
   const boot = await (await page.request.get("/api/bootstrap")).json();
-  const command = async (data: Record<string, unknown>) => {
+  const command = async <Input extends { action: string }>(data: Input) => {
     const r = await page.request.post("/api/command", { headers: { origin }, data });
     expect(r.ok(), await r.text()).toBe(true);
     return r.json();
@@ -45,7 +45,7 @@ async function fixture(page: Page, name: string, dates: boolean) {
         type: "timeline",
         filters: [],
         sorts: [],
-        ...(dates ? { dateField: "start", endDateField: "end" } : {}),
+        ...(dates && { dateField: "start", endDateField: "end" }),
         timeline: { scale: "day", showWeekends: true },
       },
     ],

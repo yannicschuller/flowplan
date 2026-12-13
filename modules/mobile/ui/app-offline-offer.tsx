@@ -3,21 +3,21 @@
 // the page reports where it stands and, when the app asks, stores the copy
 // like Settings → Offline & devices – with its progress and outcome as a
 // short notice here, since the settings are not open.
-import { useEffect, useState } from "react";
+import { useState } from "react";
+import { useSubscription } from "@/modules/ui/ui/effects";
 import { nativeApp } from "@/modules/ui/native-app";
 import { installAppOfflineOffer } from "@/modules/mobile/app-offline-offer";
 import type { AppOfflineResult } from "@/modules/shared/native-app-types";
-import { offlineStore } from "@/modules/ui/offline-store";
+import { offlineStore, OFFLINE_CHANGED } from "@/modules/ui/offline-store";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { enableOffline } from "@/modules/offline/ui/offline";
-import { OFFLINE_CHANGED } from "@/modules/ui/offline-store";
 import { offlineMarker, offlineSupported } from "@/modules/ui/offline-marker";
 
 export function useAppOfflineOffer(userId: string, workspaceId: string, guest: boolean, demo: boolean) {
   const t = useT();
   const [progress, setProgress] = useState<[number, number] | null>(null);
   const [outcome, setOutcome] = useState<{ result: AppOfflineResult; pages?: number } | null>(null);
-  useEffect(() => {
+  useSubscription(() => {
     let hide: ReturnType<typeof setTimeout> | undefined;
     const stop = installAppOfflineOffer(
       { userId, workspaceId, guest, demo },

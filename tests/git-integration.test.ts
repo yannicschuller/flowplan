@@ -1,10 +1,12 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import type { JSONType } from "zod";
 import { createHmac } from "node:crypto";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Identity } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-git-"));
 const { id, run, one, transaction } = await import("../modules/platform/db");
@@ -22,8 +24,8 @@ const owner = await user("owner"),
 const wid = await createWorkspace(owner.id, "Dev"),
   boot = await bootstrap(owner, wid);
 await run("INSERT INTO members VALUES(?,?,?)", wid, viewer.id, "viewer");
-const act = async (body: Record<string, unknown>): Promise<any> => await command(owner, body);
-const pageId = (await act({ action: "page.create", workspaceId: wid, spaceId: boot.spaces[0].id, kind: "database", title: "Web" })).id as string;
+const act = async <Input extends { action: string }>(body: Input): Promise<any> => await command(owner, body);
+const pageId = createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: boot.spaces[0].id, kind: "database", title: "Web" })).id;
 await act({
   action: "database.update",
   pageId,
@@ -39,11 +41,11 @@ const a = (await act({ action: "row.create", pageId, cells: { title: "Login", st
 const b = (await act({ action: "row.create", pageId, cells: { title: "Logout", status: "Open" } })).id;
 const { token, secret } = await act({ action: "git.setup", pageId });
 const status = async (rid: string) => JSON.parse((await one<{ cells: string }>("SELECT cells FROM rows WHERE id=?", rid))!.cells).status;
-const send = async (headers: Record<string, string>, payload: unknown) => {
+const send = async (headers: Record<string, string>, payload: JSONType) => {
   const body = JSON.stringify(payload);
   return await transaction(async () => await receiveGitWebhook(token, new Headers(headers), body));
 };
-const sign = (body: unknown) => createHmac("sha256", secret).update(JSON.stringify(body)).digest("hex");
+const sign = (body: JSONType) => createHmac("sha256", secret).update(JSON.stringify(body)).digest("hex");
 
 test("the secret stays with editors", async () => {
   assert.equal((await database(pageId)).settings!.git!.secret, "");

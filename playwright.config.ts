@@ -82,7 +82,7 @@ export default defineConfig({
     locale: "de-DE",
     extraHTTPHeaders: { "Accept-Language": "de-DE,de;q=0.9" },
     screenshot: "only-on-failure",
-    ...(executablePath ? { launchOptions: { executablePath } } : {}),
+    ...(!!executablePath && { launchOptions: { executablePath } }),
   },
   projects: [
     { name: "desktop", use: { viewport: { width: 1440, height: 1000 } } },

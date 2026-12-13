@@ -74,6 +74,8 @@
    room's edge. */
 .modal {
   --modal-pad: --spacing(5);
+  --modal-pad-left: var(--modal-pad);
+  --modal-pad-right: var(--modal-pad);
   --modal-edge: 0rem;
   --modal-pad-top: calc(var(--modal-pad) - var(--modal-edge));
   --modal-pad-bottom: calc(var(--modal-pad) - var(--modal-edge));
@@ -90,9 +92,7 @@
   border-radius: 0.75rem;
   background: var(--modal-bg);
   border: 1px solid var(--border);
-  padding: var(--modal-pad);
-  padding-top: var(--modal-pad-top);
-  padding-bottom: var(--modal-pad-bottom);
+  padding: var(--modal-pad-top) var(--modal-pad-right) var(--modal-pad-bottom) var(--modal-pad-left);
   box-shadow: var(--shadow);
   animation: modal-in var(--motion-base) var(--ease-standard) backwards;
   outline: none;
@@ -137,7 +137,11 @@
    scrolled (data-stuck, modules/ui/ui/ui.tsx). Menus, popovers and the outline
    in a dialog have higher z-indices and stay above it. */
 .modal-heading {
-  --modal-heading-cover: -5rem 0 0 var(--modal-bg), 5rem 0 0 var(--modal-bg);
+  /* Stop at the padding edge even when a sticky layer paints outside
+     its scroll box. Safe-area insets are physical in both LTR and RTL. */
+  --modal-heading-left: calc(-1 * var(--modal-pad-left));
+  --modal-heading-cover: var(--modal-heading-left) 0 0 var(--modal-bg), var(--modal-pad-right) 0 0 var(--modal-bg);
+  --modal-heading-line: transparent;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -154,9 +158,9 @@
   background: var(--modal-bg);
   box-shadow:
     var(--modal-heading-cover),
-    0 0.0625rem 0 transparent,
-    -5rem 0.0625rem 0 transparent,
-    5rem 0.0625rem 0 transparent;
+    0 0.0625rem 0 var(--modal-heading-line),
+    var(--modal-heading-left) 0.0625rem 0 var(--modal-heading-line),
+    var(--modal-pad-right) 0.0625rem 0 var(--modal-heading-line);
   transition: box-shadow 0.15s ease;
   @variant motion-reduce {
     transition: none;
@@ -165,12 +169,13 @@
 /* WebKit (Safari, the iPad and Mac apps) places a sticky heading with a
    negative offset against the scroll area below the dialog's top padding,
    so scrolled content showed through that strip above the heading. A cover
-   as tall as the top padding closes it; Chromium clips it away. Bottom
+   as tall as the top padding closes it only while scrolled, leaving
+   the rounded corners clear at rest. Chromium clips it away. Bottom
    sheets have no top padding (the grab handle sits there), so it is 0.
    It stays as wide as the heading and covers the side padding with
    shadows: a wider box would widen the dialog's scroll area, so the
    dialog scrolled sideways. */
-.modal-heading::before {
+.modal-heading[data-stuck]::before {
   content: "";
   position: absolute;
   left: 0;
@@ -182,11 +187,7 @@
   pointer-events: none;
 }
 .modal-heading[data-stuck] {
-  box-shadow:
-    var(--modal-heading-cover),
-    0 0.0625rem 0 var(--border),
-    -5rem 0.0625rem 0 var(--border),
-    5rem 0.0625rem 0 var(--border);
+  --modal-heading-line: var(--border);
 }
 /* Leaves the dialog's view as soon as the content scrolls. */
 .modal-scroll-sentinel {
@@ -274,6 +275,13 @@
 }
 /* Full pages and side panels reach the edges with their background and
    pad their content instead, clear of the notch and the home indicator. */
+.modal.modal-full,
+.modal.modal-side {
+  --modal-pad-left: calc(var(--modal-pad) + var(--safe-left));
+  --modal-pad-right: calc(var(--modal-pad) + var(--safe-right));
+  --modal-pad-top: calc(var(--modal-pad) + var(--safe-top));
+  padding: var(--modal-pad-top) var(--modal-pad-right) calc(var(--modal-pad) + var(--safe-bottom)) var(--modal-pad-left);
+}
 .modal.modal-full {
   width: min(--spacing(275), 100vw);
   max-width: 100vw;
@@ -283,9 +291,6 @@
   margin: 0 auto;
   border-radius: 0;
   animation: fade-in var(--motion-base) ease both;
-  --modal-pad-top: calc(var(--modal-pad) + var(--safe-top));
-  padding: var(--modal-pad-top) calc(var(--modal-pad) + var(--safe-right)) calc(var(--modal-pad) + var(--safe-bottom))
-    calc(var(--modal-pad) + var(--safe-left));
 }
 /* Phones: a little less room around the dialog and its content. After
    .modal-wide: on a phone a wide dialog is as wide as any. */
@@ -308,9 +313,6 @@
   margin: 0;
   border-radius: 0;
   animation: side-in var(--motion-slow) var(--ease-standard) backwards;
-  --modal-pad-top: calc(var(--modal-pad) + var(--safe-top));
-  padding: var(--modal-pad-top) calc(var(--modal-pad) + var(--safe-right)) calc(var(--modal-pad) + var(--safe-bottom))
-    calc(var(--modal-pad) + var(--safe-left));
 }
 /* Record header: how it opens, favorite, permissions and layout as quiet
    icon buttons next to the close button. Phones: the actions get a row of

@@ -78,7 +78,8 @@ export async function purgePages(workspaceId: string, pages: Page[], whole = fal
     .innerJoin(pagesTable, eq(pagesTable.id, databasesTable.page_id))
     .where(eq(pagesTable.workspace_id, workspaceId))) {
     if (ids.has(db.page_id)) continue;
-    const fields = (JSON.parse(db.fields) as Field[]).filter(
+    const stored: Field[] = JSON.parse(db.fields);
+    const fields = stored.filter(
       (field) => field.type === "relation" && ids.has(field.relationPage || ""),
     );
     if (!fields.length) continue;

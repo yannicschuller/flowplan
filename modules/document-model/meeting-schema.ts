@@ -68,7 +68,7 @@ export const Meeting = Node.create({
       tag: "div[data-meeting]",
       priority: 1000,
       contentElement: ".meeting-parts",
-      getAttrs: (el) => (MEETING_ID.test((el as HTMLElement).getAttribute("data-meeting") || "") ? null : false),
+      getAttrs: (el) => (MEETING_ID.test(el.getAttribute("data-meeting") || "") ? null : false),
     },
   ],
   renderHTML: ({ node }) => [
@@ -81,10 +81,10 @@ export const Meeting = Node.create({
       "data-meeting-event": node.attrs.event,
       "data-meeting-start": node.attrs.eventStart,
       // Its block id (modules/document-model/block-ids.ts): links and the reminder open it.
-      ...(validBlockId(node.attrs.blockId) ? { "data-block-id": node.attrs.blockId } : {}),
+      ...(!!validBlockId(node.attrs.blockId) && { "data-block-id": node.attrs.blockId }),
       "data-meeting-instructions": node.attrs.instructions,
       "data-meeting-prompt": node.attrs.prompt,
-      ...(node.attrs.language ? { "data-meeting-language": node.attrs.language } : {}),
+      ...(!!node.attrs.language && { "data-meeting-language": node.attrs.language }),
       class: "meeting-block",
     },
     ["p", { class: "meeting-title" }, String(node.attrs.title || "")],
@@ -139,9 +139,9 @@ export const MeetingSegmentNode = Node.create({
       "data-speaker": node.attrs.speaker,
       "data-track": node.attrs.track,
       "data-session": String(node.attrs.session),
-      ...(node.attrs.hallucination ? { "data-hallucination": "1" } : {}),
-      ...(node.attrs.edited ? { "data-edited": "1" } : {}),
-      ...(node.attrs.hash ? { "data-hash": String(node.attrs.hash) } : {}),
+      ...(!!node.attrs.hallucination && { "data-hallucination": "1" }),
+      ...(!!node.attrs.edited && { "data-edited": "1" }),
+      ...(!!node.attrs.hash && { "data-hash": String(node.attrs.hash) }),
       // Shown before the text (CSS), so exports read "03:21 · Ada".
       "data-label": `${formatTimestamp(Number(node.attrs.start) || 0)}${node.attrs.speaker ? ` · ${node.attrs.speaker}` : ""}`,
       class: "meeting-segment",
@@ -178,7 +178,7 @@ export const MeetingCite = Node.create({
     {
       "data-meeting-cite": node.attrs.sid,
       "data-n": String(node.attrs.n),
-      ...(node.attrs.start !== null && node.attrs.start !== undefined ? { "data-cite-start": String(node.attrs.start) } : {}),
+      ...(node.attrs.start !== null && node.attrs.start !== undefined && { "data-cite-start": String(node.attrs.start) }),
       class: "meeting-cite",
     },
     citeLabel(node.attrs),

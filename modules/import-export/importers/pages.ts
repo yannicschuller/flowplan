@@ -11,7 +11,7 @@ import { ct } from "@/modules/platform/content-locale";
 import { PagesError, readPages, type PagesFailure } from "@/modules/files/pages-reader";
 import { zipParts } from "@/modules/viewers/ooxml-zip";
 import { esc, fileRef, nestedList, type ListItem } from "./html";
-import type { ImportFile } from "./types";
+import { importLookup, type ImportFile } from "./types";
 
 // One picture, all of a document's pictures together.
 const IMAGE_BYTES = 20 * 1024 * 1024;
@@ -22,7 +22,7 @@ const imageErrors = {
   tooLarge: () => new HttpError(413, ct("Die Datei konnte nicht gelesen werden.", "The file could not be read.")),
   unreadable: () => new HttpError(422, ct("Die Datei konnte nicht gelesen werden.", "The file could not be read.")),
 };
-const EXT: Record<string, string> = { "image/png": "png", "image/jpeg": "jpg", "image/gif": "gif", "image/webp": "webp" };
+const EXT = { "image/png": "png", "image/jpeg": "jpg", "image/gif": "gif", "image/webp": "webp" };
 
 // Why a Pages file in an import was not taken (German, translated by
 // modules/i18n/i18n-errors.ts).
@@ -36,7 +36,7 @@ export const pagesSkipped = (name: string, reason: PagesFailure | null) =>
       : reason === "too-large"
         ? `${name}: Pages-Datei ist entpackt zu groß.`
         : `${name}: Pages-Datei konnte nicht gelesen werden.`;
-export const pagesFailure = (error: unknown): PagesFailure | null => (error instanceof PagesError ? error.reason : null);
+export const pagesFailure = (cause: unknown): PagesFailure | null => (cause instanceof PagesError ? cause.reason : null);
 
 const paragraph = (text: string) => esc(text).replace(/\n/g, "<br>");
 
@@ -47,9 +47,11 @@ export async function pagesToHtml(bytes: Buffer, key: string, name: string) {
   // The pictures the text shows, read only now.
   const wanted = new Set(read.blocks.flatMap((b) => (b.type === "image" ? [b.image] : [])));
   const images = wanted.size
-    ? await zipParts(bytes, (name) => (wanted.has(name) ? { max: IMAGE_BYTES } : null), { left: IMAGES_BYTES }, imageErrors).catch(() => null)
+    ? await zipParts(bytes, (name) => (wanted.has(name) ? { max: IMAGE_BYTES } : null), { left: IMAGES_BYTES }, imageErrors).catch(() => {
+        warnings.push(`${name}: Bilder des Pages-Dokuments konnten nicht gelesen werden.`);
+        return null;
+      })
     : new Map();
-  if (wanted.size && !images) warnings.push(`${name}: Bilder des Pages-Dokuments konnten nicht gelesen werden.`);
   let html = "";
   let list: ListItem[] = [];
   const flush = () => {
@@ -73,7 +75,7 @@ export async function pagesToHtml(bytes: Buffer, key: string, name: string) {
       const data = images?.get(block.image)?.data;
       const mime = data && sniffImage(data);
       if (!data || !mime) continue;
-      const fileKey = `${key}/image-${++n}.${EXT[mime]}`;
+      const fileKey = `${key}/image-${++n}.${importLookup(EXT, mime)}`;
       files.set(fileKey, { key: fileKey, name: block.image.slice(block.image.lastIndexOf("/") + 1), mime, data });
       html += `<p><img src="${fileRef(fileKey)}" alt=""></p>`;
     }

@@ -9,31 +9,37 @@
 //   const dropped = takeDropped(event.dataTransfer); // in the event, at once
 //   if (!dropped.length) return false;
 //   const { files, errors } = await resolveDropped(dropped);
-import type { DirectoryEntryLike, EntryLike } from "./package-zip";
+import type { DirectoryEntryLike } from "./package-zip";
 import { isPackageName } from "@/modules/ui/unreadable-file";
 import { tr } from "@/modules/i18n/locale-tag";
 
 export type Dropped = Array<{ file: File } | { folder: DirectoryEntryLike }>;
 
-type ItemLike = { kind: string; getAsFile(): File | null; webkitGetAsEntry?: () => unknown };
-type TransferLike = { items?: ArrayLike<ItemLike> | null; files?: ArrayLike<File> | null };
+type ItemLike<Entry> = { kind: string; getAsFile(): File | null; webkitGetAsEntry?: () => Entry };
+type TransferLike<Entry> = { items?: ArrayLike<ItemLike<Entry>> | null; files?: ArrayLike<File> | null };
+
+function isDirectory<Entry>(entry: Entry): entry is Entry & DirectoryEntryLike {
+  if (entry == null) return false;
+  const flags: { isDirectory?: unknown } = Object(entry);
+  return Boolean(flags.isDirectory);
+}
 
 // What was dropped, in order: files, and folders as their entries. Must run
 // while the event is handled – the browser empties the DataTransfer after.
-export function takeDropped(data: TransferLike | null | undefined): Dropped {
+export function takeDropped<Entry>(data: TransferLike<Entry> | null | undefined): Dropped {
   if (!data) return [];
   const files = Array.from(data.files ?? []);
   const items = Array.from(data.items ?? []).filter((item) => item.kind === "file");
   // Without entries (no items, or not one per file): the files as they are.
   if (!items.length || items.length !== files.length) return files.map((file) => ({ file }));
   return items.map((item, i) => {
-    let entry: EntryLike | null = null;
+    let entry: Entry | null = null;
     try {
-      entry = (item.webkitGetAsEntry?.() as EntryLike | null | undefined) ?? null;
+      entry = item.webkitGetAsEntry?.() ?? null;
     } catch {
       entry = null;
     }
-    if (entry?.isDirectory) return { folder: entry };
+    if (isDirectory(entry)) return { folder: entry };
     return { file: item.getAsFile() ?? files[i] };
   });
 }
@@ -75,4 +81,4 @@ export async function resolveDropped(dropped: Dropped): Promise<{ files: File[];
 }
 
 // Both in one: for handlers that need nothing in between.
-export const droppedFiles = (data: TransferLike | null | undefined) => resolveDropped(takeDropped(data));
+export const droppedFiles = <Entry>(data: TransferLike<Entry> | null | undefined) => resolveDropped(takeDropped(data));

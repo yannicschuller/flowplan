@@ -180,7 +180,7 @@ export default function DateInput({
       // this hint in it on touch screens (app/globals.css, .date-input).
       data-placeholder={draft || disabled ? undefined : t("Datum wählen", "Pick a date")}
       onBlur={(e) => {
-        if (!e.currentTarget.contains(e.relatedTarget as Node | null))
+        if (!e.currentTarget.contains(e.relatedTarget))
           void save();
       }}
     >
@@ -221,7 +221,7 @@ export default function DateInput({
           {offerNow && allowTime && (
             <button
               type="button"
-              className="date-clear self-start w-[fit-content] date-now"
+              className="date-clear self-start w-fit date-now"
               aria-label={t(`Jetzt: ${name}`, `Now: ${name}`)}
               title={t("Heutiges Datum und aktuelle Uhrzeit einsetzen", "Fill in today's date and the current time")}
               onClick={(e) => {
@@ -236,7 +236,7 @@ export default function DateInput({
           {draft && (
             <button
               type="button"
-              className="date-clear self-start w-[fit-content]"
+              className="date-clear self-start w-fit"
               // The accessible name starts with the visible text (WCAG 2.5.3).
               aria-label={t(`Datum entfernen: ${name}`, `Remove date: ${name}`)}
               title={t("Datum entfernen", "Remove date")}
@@ -257,7 +257,7 @@ export default function DateInput({
           {(allowTime || timed || isTimed(value)) && (
             <button
               type="button"
-              className={`date-clear self-start w-[fit-content] date-time-toggle gap-fixed-3${timed ? "" : " date-time-add"}`}
+              className={`date-clear self-start w-fit date-time-toggle gap-fixed-3${timed ? "" : " date-time-add"}`}
               aria-label={
                 timed
                   ? t(`Uhrzeit entfernen: ${name}`, `Remove time: ${name}`)

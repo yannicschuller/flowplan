@@ -1,6 +1,7 @@
 // The facts behind the administration's tiles (modules/admin/admin-summary.ts).
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { z } from "zod";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -63,7 +64,7 @@ test("services, monitoring and the activity of the last day", async () => {
   assert.equal(s.push.health, null);
   assert.equal(s.push.tone, "info");
   assert.equal(s.signin.oidc, false);
-  assert.equal(typeof s.general.version, "string");
+  assert.equal(z.string().safeParse(s.general.version).success, true);
   assert.equal(s.general.update, null);
   assert.equal((await adminSummary(Date.now(), { current: "0.1.0", latest: "9.9.9", url: "", name: "", publishedAt: null, security: [], beta: false })).general.update, "9.9.9");
   // The start page's stacked bar (#532): the two parts add up.
@@ -77,7 +78,7 @@ test("services, monitoring and the activity of the last day", async () => {
 test("limits, extensions and the maintenance notice", async () => {
   const { saveMaintenance } = await import("../modules/admin/admin-ops");
   const s = await adminSummary();
-  assert.equal(typeof s.limits.uploadMb, "number");
+  assert.equal(z.union([z.number(), z.nan(), z.literal([Infinity, -Infinity])]).safeParse(s.limits.uploadMb).success, true);
   assert.ok(s.limits.exceptions >= 1);
   assert.equal(s.extensions.plugins, 0);
   assert.equal(s.extensions.domains, 0);
@@ -91,7 +92,7 @@ test("limits, extensions and the maintenance notice", async () => {
 });
 
 test("a failed Markdown export only counts while the export is on (#73)", async () => {
-  const set = async (key: string, value: unknown) =>
+  const set = async (key: string, value: { userId: string; pageIds: string[] } | { pageId: string; name: string; at: number; bytes: number; error: string | null }[]) =>
     await run("INSERT INTO instance_state(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value", key, JSON.stringify(value));
   const page = id();
   await set("markdownExportRuns", [{ pageId: page, name: "x.zip", at: Date.now(), bytes: 0, error: "push refused" }]);

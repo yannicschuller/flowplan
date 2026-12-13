@@ -16,13 +16,34 @@ process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-toggle-shor
 process.env.APP_URL = "https://flowplan.example.test";
 
 const win = new Window({ url: "https://flowplan.test/" });
-const g = globalThis as Record<string, unknown>;
-for (const key of ["window", "document", "navigator", "Node", "HTMLElement", "Element", "getComputedStyle", "MutationObserver", "DOMParser"]) {
-  if (!(key in g)) g[key] = key === "window" ? win : (win as unknown as Record<string, unknown>)[key];
+const globals = {
+  window: win,
+  document: win.document,
+  navigator: win.navigator,
+  Node: win.Node,
+  HTMLElement: win.HTMLElement,
+  Element: win.Element,
+  getComputedStyle: win.getComputedStyle.bind(win),
+  MutationObserver: win.MutationObserver,
+  DOMParser: win.DOMParser,
+  requestAnimationFrame: win.requestAnimationFrame.bind(win),
+  localStorage: win.localStorage,
+};
+const previous = new Map<string, PropertyDescriptor | undefined>();
+for (const [name, value] of Object.entries(globals)) {
+  if (name !== "localStorage" && name in globalThis) continue;
+  previous.set(name, Object.getOwnPropertyDescriptor(globalThis, name));
+  Object.defineProperty(globalThis, name, { value, configurable: true, writable: true });
 }
-if (!("requestAnimationFrame" in g)) g.requestAnimationFrame = (f: () => void) => setTimeout(f, 0);
 after(async () => {
-  await win.happyDOM.close();
+  try {
+    await win.happyDOM.close();
+  } finally {
+    for (const [name, descriptor] of previous) {
+      if (descriptor) Object.defineProperty(globalThis, name, descriptor);
+      else Reflect.deleteProperty(globalThis, name);
+    }
+  }
 });
 
 const { documentExtensions, documentSchema } = await import("../modules/document-model/document-schema");
@@ -36,7 +57,6 @@ const { htmlToMarkdown } = await import("../modules/import-export/markdown");
 const { markdownToHtml } = await import("../modules/import-export/markdown-import");
 
 const schema = documentSchema();
-type Json = { type?: string; attrs?: Record<string, unknown>; content?: Json[]; text?: string };
 
 // An editor as in the app: the document's extensions with the quote node
 // and its typing shortcuts in place of StarterKit's.
@@ -50,7 +70,8 @@ async function typed(content: string, text: string, creates: "toggle" | "quote" 
     ShortcutBlockquote.configure({ creates: () => creates }),
     ...documentExtensions.slice(1),
   ];
-  const editor = new Editor({ element: element as unknown as HTMLElement, extensions, content });
+  assert.ok(element instanceof HTMLElement);
+  const editor = new Editor({ element, extensions, content });
   const view = editor.view;
   if (at !== undefined) view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, at)));
   // Key by key, as ProseMirror reads typed text.
@@ -59,7 +80,7 @@ async function typed(content: string, text: string, creates: "toggle" | "quote" 
     const handled = view.someProp("handleTextInput", (f) => f(view, from, from, ch, () => view.state.tr.insertText(ch, from, from)));
     if (!handled) view.dispatch(view.state.tr.insertText(ch, from, from));
   }
-  const json = editor.getJSON() as Json;
+  const json = editor.getJSON();
   const selection = view.state.selection.from;
   const focusTitle = toggleKey.getState(view.state)?.focusTitle ?? null;
   editor.destroy();
@@ -112,6 +133,7 @@ test("'> ' in the first line of a list item stays text, as before (neither a tog
   for (const creates of ["toggle", "quote"] as const) {
     const { json } = await typed("<ul><li><p></p></li></ul>", "> ", creates, 3);
     const item = json.content?.[0]?.content?.[0];
+    assert.ok(item && "content" in item, creates);
     assert.equal(item?.content?.[0]?.type, "paragraph", creates);
     assert.equal(item?.content?.[0]?.content?.[0]?.text, "> ", creates);
   }
@@ -177,7 +199,9 @@ test("⌫ at the start of a title: the toggle becomes a paragraph with the title
   // Inside a toggle's content too, on the same level.
   const nested = docState(toggle("Außen", "outer123", p("Vor"), toggle("Innen", "inner123", p("Tief"))));
   let inner = -1;
-  nested.doc.descendants((node, pos) => void (node.attrs.blockId === "inner123" && (inner = pos)));
+  nested.doc.descendants((node, pos) => {
+    if (node.attrs.blockId === "inner123") inner = pos;
+  });
   const out = titleToParagraph(nested, inner, "Innen")!;
   const outer = out.doc.child(0);
   assert.equal(outer.type.name, "toggle");
@@ -261,18 +285,9 @@ test("an empty title stays empty through the stored HTML and Markdown", () => {
 
 // ---- Remembered closed toggles ----
 
-function memoryStorage() {
-  const data = new Map<string, string>();
-  return {
-    data,
-    getItem: (k: string) => data.get(k) ?? null,
-    setItem: (k: string, v: string) => void data.set(k, v),
-    removeItem: (k: string) => void data.delete(k),
-  };
-}
-
-test("closed toggles are stored by block id per person and document, bounded", () => {
-  const storage = memoryStorage();
+test("closed toggles are stored by block id per person and document, bounded", (t) => {
+  const storage = win.localStorage;
+  t.after(() => storage.removeItem(TOGGLE_STORAGE_KEY));
   const key = toggleDocumentKey("user1", "page1");
   assert.equal(key, "user1:page1");
   assert.equal(toggleDocumentKey("user1", "db", "row"), "user1:db/row");
@@ -282,11 +297,11 @@ test("closed toggles are stored by block id per person and document, bounded", (
   writeClosedToggles(storage, key, Array.from({ length: MAX_CLOSED_TOGGLES + 50 }, (_, i) => `id${i}`));
   assert.equal(readClosedToggles(storage, key).length, MAX_CLOSED_TOGGLES);
   for (let i = 0; i < MAX_TOGGLE_DOCUMENTS + 20; i++) writeClosedToggles(storage, `u:p${i}`, ["x"], i + 10);
-  assert.equal(Object.keys(JSON.parse(storage.data.get(TOGGLE_STORAGE_KEY)!)).length, MAX_TOGGLE_DOCUMENTS);
+  assert.equal(Object.keys(JSON.parse(storage.getItem(TOGGLE_STORAGE_KEY)!)).length, MAX_TOGGLE_DOCUMENTS);
   assert.deepEqual(readClosedToggles(storage, "u:p0"), [], "the oldest documents go first");
   writeClosedToggles(storage, "u:p0", []);
   // Broken or blocked storage: nothing remembered, nothing thrown.
-  storage.data.set(TOGGLE_STORAGE_KEY, "{not json");
+  storage.setItem(TOGGLE_STORAGE_KEY, "{not json");
   assert.deepEqual(readClosedToggles(storage, key), []);
   const blocked = { getItem: () => { throw new Error("blocked"); }, setItem: () => { throw new Error("full"); }, removeItem: () => {} };
   assert.deepEqual(readClosedToggles(blocked, key), []);
@@ -295,10 +310,7 @@ test("closed toggles are stored by block id per person and document, bounded", (
 });
 
 test("the plugin starts with the remembered toggles closed, also when the document arrives later", () => {
-  const storage = memoryStorage();
-  const g2 = globalThis as unknown as { localStorage?: unknown };
-  const before = g2.localStorage;
-  g2.localStorage = storage;
+  const storage = win.localStorage;
   try {
     writeClosedToggles(storage, "u:p", ["tog12345"]);
     // The editor starts empty; Yjs brings the content.
@@ -313,7 +325,7 @@ test("the plugin starts with the remembered toggles closed, also when the docume
     const plain = EditorState.create({ schema, doc: content, plugins: [toggleBlocksPlugin()] });
     assert.equal(isToggleClosed(plain, 7), false);
   } finally {
-    g2.localStorage = before;
+    storage.removeItem(TOGGLE_STORAGE_KEY);
   }
 });
 

@@ -10,8 +10,9 @@ import { z } from "zod";
 import { eq } from "drizzle-orm";
 import { orm } from "@/modules/platform/orm";
 import { aiUserSettingsTable } from "@/modules/platform/db-schema/ai-user-settings";
-import { AI_FEATURE_IDS, AI_PROVIDER_KINDS, DEVICE_AI_MODES, REASONING_EFFORT_MAX, withFeatureDefaults, type AiFeature } from "@/modules/shared/features";
+import { AI_PROVIDER_KINDS, DEVICE_AI_MODES, REASONING_EFFORT_MAX, withFeatureDefaults, type AiFeature } from "@/modules/shared/features";
 
+export type StoredAiConfig = { features?: object | null };
 export type Row = { config: string; key_cipher: string | null; key_hint: string };
 
 export const aiProviderSchema = z.object({
@@ -31,7 +32,21 @@ export const aiProviderSchema = z.object({
 });
 export type AiProviderSettings = z.infer<typeof aiProviderSchema>;
 
-export const aiFeatureFlags = z.object(Object.fromEntries(AI_FEATURE_IDS.map((id) => [id, z.boolean().optional()])) as Record<AiFeature, z.ZodOptional<z.ZodBoolean>>);
+const featureFlag = z.boolean().optional();
+export const aiFeatureFlags = z.object({
+  write: featureFlag,
+  summarize: featureFlag,
+  titles: featureFlag,
+  links: featureFlag,
+  ask: featureFlag,
+  database: featureFlag,
+  actions: featureFlag,
+  whiteboard: featureFlag,
+  handwriting: featureFlag,
+  flashcards: featureFlag,
+  workflows: featureFlag,
+  assistant: featureFlag,
+} satisfies Record<AiFeature, typeof featureFlag>);
 
 export const userSchema = z.object({
   enabled: z.boolean(),
@@ -50,7 +65,7 @@ export type AiUserSettings = z.infer<typeof userSchema>;
 
 const defaultUser = (): AiUserSettings => ({
   enabled: true,
-  features: {} as Record<AiFeature, boolean>,
+  features: {},
   source: "instance",
   scope: "all",
   provider: null,
@@ -62,10 +77,10 @@ const us = aiUserSettingsTable;
 export const userRow = async (userId: string): Promise<UserRow | undefined> =>
   (await orm.select({ user_id: us.user_id, config: us.config, key_cipher: us.key_cipher, key_hint: us.key_hint }).from(us).where(eq(us.user_id, userId)).limit(1))[0];
 export async function userAiSettings(userId: string): Promise<AiUserSettings> {
-  let stored: Record<string, unknown> = {};
+  let stored: StoredAiConfig = {};
   try {
     stored = JSON.parse((await userRow(userId))?.config || "{}");
   } catch {}
-  const parsed = userSchema.safeParse({ ...defaultUser(), ...stored, features: withFeatureDefaults({ ...((stored.features as object) || {}) }, stored.features as object | undefined) });
+  const parsed = userSchema.safeParse({ ...defaultUser(), ...stored, features: withFeatureDefaults({ ...stored.features }, stored.features) });
   return parsed.success ? parsed.data : defaultUser();
 }

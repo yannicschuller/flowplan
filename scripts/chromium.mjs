@@ -19,7 +19,7 @@ export async function launchChromium({ env, args } = {}) {
   let last;
   for (const executablePath of chromiumCandidates()) {
     try {
-      return { browser: await chromium.launch({ executablePath, headless: true, env, ...(args ? { args } : {}) }), executablePath };
+      return { browser: await chromium.launch({ executablePath, headless: true, env, ...(!!args && { args }) }), executablePath };
     } catch (error) {
       last = error;
     }

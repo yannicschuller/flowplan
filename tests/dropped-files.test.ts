@@ -24,7 +24,7 @@ type Tree = { [name: string]: Uint8Array | Tree };
 function dir(name: string, tree: Tree, batch = 2): DirectoryEntryLike {
   const entries: EntryLike[] = Object.entries(tree).map(([child, value]) =>
     value instanceof Uint8Array
-      ? { isFile: true, isDirectory: false, name: child, file: (done: (f: File) => void) => done(new File([value as BlobPart], child)) }
+      ? { isFile: true, isDirectory: false, name: child, file: (done: (f: File) => void) => done(new File([new Uint8Array(value)], child)) }
       : dir(child, value, batch),
   );
   return {
@@ -49,7 +49,11 @@ function treeOf(entries: Record<string, Uint8Array>) {
   for (const [path, data] of Object.entries(entries)) {
     const parts = path.split("/");
     let node = root;
-    for (const part of parts.slice(0, -1)) node = (node[part] ??= {}) as Tree;
+    for (const part of parts.slice(0, -1)) {
+      const child: Tree | Uint8Array = node[part] ??= {};
+      if (child instanceof Uint8Array) throw new Error(`File used as directory: ${part}`);
+      node = child;
+    }
     node[parts.at(-1)!] = data;
   }
   return root;
@@ -116,7 +120,7 @@ test("the zipped package is read by the server's Pages reader like Safari's", as
   const PNG = Buffer.from("89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4890000000d4944415478da63f8ffff3f0005fe02fea7d6a5140000000049454e44ae426082", "hex");
   const { iwa, files } = pagesParts(LETTER, { pictures: { "skizze.png": PNG } });
   // A Pages 5 package: its parts in Index.zip.
-  const entries: Record<string, Uint8Array> = { "Index.zip": await zipOf(iwa, { compress: false }), ...files, "Metadata/Properties.plist": bytes("bplist00") };
+  const entries = { "Index.zip": await zipOf(iwa, { compress: false }), ...files, "Metadata/Properties.plist": bytes("bplist00") };
   const zipped = await zipPackage(dir("Brief.pages", treeOf(entries), 3));
   const content = await readPages(Buffer.from(await zipped.arrayBuffer()));
   assert.deepEqual(content.blocks.slice(0, 3), [
@@ -146,7 +150,7 @@ test("takeDropped keeps files and folders apart, in order; resolveDropped zips p
   const note = new File([bytes("text")], "notiz.txt");
   const folderAsFile = unreadable("Fotos");
   const packageAsFile = unreadable("Bericht.pages");
-  const item = (file: File, entry: unknown) => ({ kind: "file", getAsFile: () => file, webkitGetAsEntry: () => entry });
+  const item = (file: File, entry: DirectoryEntryLike | { isFile: true; isDirectory: false; name: string }) => ({ kind: "file", getAsFile: () => file, webkitGetAsEntry: () => entry });
   const pkg = dir("Bericht.pages", { Index: { "Document.iwa": bytes("doc") } });
   const photos = dir("Fotos", { "a.jpg": bytes("a") });
   const data = {
@@ -193,37 +197,63 @@ test("a file that cannot be read is named, never a lost connection", async () =>
 
 test("uploads: an unreadable file fails as UnreadableFile – with progress, without, in parts", async () => {
   // XMLHttpRequest fails as without a connection (what Chromium does).
-  class Failing {
-    upload = { onprogress: null };
-    onerror: (() => void) | null = null;
+  class RequestEvents extends EventTarget implements XMLHttpRequestEventTarget {
+    onabort = null;
+    onerror: XMLHttpRequest["onerror"] = null;
+    onload = null;
+    onprogress: XMLHttpRequest["onprogress"] = null;
+    ontimeout = null;
+    onloadstart = null;
+    onloadend = null;
+  }
+  class Failing extends RequestEvents implements XMLHttpRequest {
+    static readonly UNSENT = 0;
+    static readonly OPENED = 1;
+    static readonly HEADERS_RECEIVED = 2;
+    static readonly LOADING = 3;
+    static readonly DONE = 4;
+    readonly UNSENT = Failing.UNSENT;
+    readonly OPENED = Failing.OPENED;
+    readonly HEADERS_RECEIVED = Failing.HEADERS_RECEIVED;
+    readonly LOADING = Failing.LOADING;
+    readonly DONE = Failing.DONE;
+    upload = new RequestEvents();
+    onreadystatechange = null;
+    readyState = 0;
+    response = null;
+    responseText = "";
+    responseType: XMLHttpRequestResponseType = "";
+    responseURL = "";
+    responseXML = null;
+    status = 0;
+    statusText = "";
+    timeout = 0;
+    withCredentials = false;
+    getAllResponseHeaders() { return ""; }
+    getResponseHeader() { return null; }
+    overrideMimeType() {}
     open() {}
     setRequestHeader() {}
     send() {
-      setTimeout(() => this.onerror?.(), 0);
+      setTimeout(() => this.onerror?.(Object.assign(new Event("error"), { loaded: 0, total: 0, lengthComputable: false })), 0);
     }
     abort() {}
   }
   const form = new FormData();
   form.set("pageId", "p1");
   form.set("file", unreadable("Bericht.pages"));
-  const sent = sendWithProgress("/api/upload", form, { Request: Failing as unknown as typeof XMLHttpRequest });
+  const sent = sendWithProgress("/api/upload", form, { Request: Failing });
   await assert.rejects(sent.done, (e: Error) => e instanceof UnreadableFile && e.fileName === "Bericht.pages");
   // A readable file and no connection: still the TypeError.
   const fine = new FormData();
   fine.set("file", new File([bytes("ok")], "ok.txt"));
-  await assert.rejects(sendWithProgress("/api/upload", fine, { Request: Failing as unknown as typeof XMLHttpRequest }).done, TypeError);
+  await assert.rejects(sendWithProgress("/api/upload", fine, { Request: Failing }).done, TypeError);
 
-  const realFetch = globalThis.fetch;
-  globalThis.fetch = (() => Promise.reject(new TypeError("Failed to fetch"))) as typeof fetch;
-  try {
-    await assert.rejects(postUpload(form), (e: Error) => e instanceof UnreadableFile);
-    await assert.rejects(postUpload(fine), TypeError);
-  } finally {
-    globalThis.fetch = realFetch;
-  }
+  await assert.rejects(postUpload(form), (e: Error) => e instanceof UnreadableFile);
+  await assert.rejects(postUpload(fine), TypeError);
   let calls = 0;
   await assert.rejects(
-    uploadInParts(unreadable("Gross.pages", 100), { purpose: "upload", fields: {}, storage: null, fetch: (async () => (calls++, new Response("{}"))) as typeof fetch }),
+    uploadInParts(unreadable("Gross.pages", 100), { purpose: "upload", fields: {}, storage: null, fetch: async () => (calls++, new Response("{}")) }),
     (e: Error) => e instanceof UnreadableFile,
   );
   assert.equal(calls, 0, "nothing sent");

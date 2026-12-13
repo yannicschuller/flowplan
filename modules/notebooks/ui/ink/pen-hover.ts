@@ -21,7 +21,7 @@ export function trackPenHover(root: HTMLElement) {
   };
   const move = (event: PointerEvent) => {
     if (!isHovering(event)) return set(null);
-    const control = (event.target as Element | null)?.closest?.(CONTROL);
+    const control = event.target instanceof Element ? event.target.closest(CONTROL) : null;
     set(control && root.contains(control) ? control : null);
   };
   const clear = () => set(null);
@@ -52,11 +52,11 @@ export function penTapsWithoutScribble(root: HTMLElement, passes?: (target: Elem
   let cancelled = false;
   const touch = (event: TouchEvent) => {
     if (!event.cancelable || !stylusTouch(event)) return;
-    const target = event.target as Element | null;
-    if (passes && target?.closest && passes(target)) return;
+    const target = event.target instanceof Element ? event.target : null;
+    if (target && passes?.(target)) return;
     // Only fields inside `root` count: a drawing block lies in the
     // document's editor, which is contenteditable as a whole.
-    const field = (event.target as Element | null)?.closest?.(FIELD);
+    const field = target?.closest(FIELD);
     if (field && root.contains(field)) return;
     event.preventDefault();
     cancelled = true;
@@ -64,12 +64,12 @@ export function penTapsWithoutScribble(root: HTMLElement, passes?: (target: Elem
   const down = (event: PointerEvent) => {
     if (event.pointerType !== "pen") return;
     cancelled = false;
-    pressed = (event.target as Element | null)?.closest?.<HTMLElement>("button") ?? null;
+    pressed = event.target instanceof Element ? event.target.closest("button") : null;
   };
   const up = (event: PointerEvent) => {
     if (event.pointerType !== "pen") return;
-    const button = (event.target as Element | null)?.closest?.<HTMLElement>("button") ?? null;
-    const tap = cancelled && !!button && button === pressed && root.contains(button) && !(button as HTMLButtonElement).disabled;
+    const button = event.target instanceof Element ? event.target.closest("button") : null;
+    const tap = cancelled && !!button && button === pressed && root.contains(button) && !button.disabled;
     pressed = null;
     cancelled = false;
     if (!tap) return;
@@ -80,7 +80,7 @@ export function penTapsWithoutScribble(root: HTMLElement, passes?: (target: Elem
     };
     window.addEventListener("click", swallow, true);
     setTimeout(() => window.removeEventListener("click", swallow, true), 500);
-    button!.click();
+    button.click();
   };
   root.addEventListener("touchstart", touch, { passive: false });
   root.addEventListener("pointerdown", down, true);

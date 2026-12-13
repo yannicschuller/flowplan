@@ -4,6 +4,7 @@
 // modules/viewers/drawing-dwg.ts). LibreDWG is not bundled: its files are served from
 // Flowplan's own origin (app/libredwg) and imported only when the first
 // DWG file is opened. Both end in the scene of modules/viewers/drawing-scene.ts.
+import { errorText } from "@/modules/platform/error-message";
 import { buildScene, sceneTransferables } from "@/modules/viewers/drawing-scene";
 import { decodeDxf, isBinaryDxf, readDxf } from "@/modules/viewers/drawing-dxf";
 import { readDwgDatabase } from "@/modules/viewers/drawing-dwg";
@@ -14,7 +15,7 @@ import { answer } from "@/modules/viewers/model-load";
 type LibreDwg = {
   FS: { writeFile(name: string, data: Uint8Array): void; unlink(name: string): void };
   dwg_read_file(name: string): { error: number; data: number } | null;
-  convert(data: number): unknown;
+  convert(data: number): Parameters<typeof readDwgDatabase>[0];
   dwg_free(data: number): void;
 };
 class Failure extends Error {
@@ -32,7 +33,7 @@ function dwgReader(url: string) {
     .then((module: { LibreDwg: { create(path?: string): Promise<LibreDwg> } }) => module.LibreDwg.create())
     .catch((error) => {
       reader = null;
-      throw new Failure("reader", String((error as Error)?.message || error));
+      throw new Failure("reader", errorText(error));
     });
   return reader;
 }
@@ -51,7 +52,7 @@ async function readDwg(job: DrawingJob): Promise<Drawing> {
   } catch (error) {
     // A crash inside WebAssembly leaves the module unusable.
     reader = null;
-    throw new Failure(/memory/i.test(String(error)) ? "memory" : "dwg", String((error as Error)?.message || error));
+    throw new Failure(/memory/i.test(String(error)) ? "memory" : "dwg", errorText(error));
   } finally {
     try {
       lib.FS.unlink(name);
@@ -64,10 +65,10 @@ async function readDwg(job: DrawingJob): Promise<Drawing> {
     throw new Failure(result && result.error & 8192 ? "memory" : "dwg", `LibreDWG error ${result?.error}`);
   }
   try {
-    return readDwgDatabase(lib.convert(result.data) as Parameters<typeof readDwgDatabase>[0]);
+    return readDwgDatabase(lib.convert(result.data));
   } catch (error) {
     reader = null;
-    throw new Failure("dwg", String((error as Error)?.message || error));
+    throw new Failure("dwg", errorText(error));
   } finally {
     try {
       lib.dwg_free(result.data);
@@ -81,7 +82,7 @@ async function read(job: DrawingJob): Promise<Drawing> {
   try {
     return readDxf(decodeDxf(job.buffer));
   } catch (error) {
-    throw new Failure(error instanceof RangeError ? "memory" : "parse", String((error as Error)?.message || error));
+    throw new Failure(error instanceof RangeError ? "memory" : "parse", errorText(error));
   }
 }
 
@@ -92,5 +93,5 @@ self.addEventListener("message", (event: MessageEvent<DrawingJob>) => {
       if (!scene.bounds) answer<DrawingResult>({ ok: false, error: "empty", message: "Nothing to draw." });
       else answer<DrawingResult>({ ok: true, scene }, sceneTransferables(scene));
     })
-    .catch((error) => answer<DrawingResult>({ ok: false, error: error instanceof Failure ? error.kind : "parse", message: String((error as Error)?.message || error) }));
+    .catch((error) => answer<DrawingResult>({ ok: false, error: error instanceof Failure ? error.kind : "parse", message: errorText(error) }));
 });

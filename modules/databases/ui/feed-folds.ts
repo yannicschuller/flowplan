@@ -3,6 +3,7 @@
 // modules/database-model/feed-folds.ts): taken from the database's page data, changed at once
 // here, then stored in the account (command `database.feedFolds`). A
 // failure (offline) keeps the change for this tab.
+import { reportBackgroundError } from "./database-action";
 import { useState } from "react";
 import { api } from "@/modules/ui/ui/ui";
 import { appCache, pageKey } from "@/modules/shared/swr-cache";
@@ -16,16 +17,16 @@ let queue: Promise<unknown> = Promise.resolve();
 
 export function useFeedFolds(databaseId: string, viewId: string, stored: FeedViewFolds | undefined) {
   const key = `${databaseId}:${viewId}`;
-  const [local, setLocal] = useState<FeedViewFolds | null>(null);
-  const folds = local ?? sessionFolds.get(key) ?? feedViewFoldsOf(stored);
+  const [local, setLocal] = useState<{ key: string; folds: FeedViewFolds } | null>(null);
+  const folds = local?.key === key ? local.folds : sessionFolds.get(key) ?? feedViewFoldsOf(stored);
   const change = (next: FeedViewFolds) => {
     sessionFolds.set(key, next);
-    setLocal(next);
+    setLocal({ key, folds: next });
     // The kept copy of the database opens the feed the same way next time.
     const cache = appCache();
-    const kept = cache.get<Record<string, unknown>>(pageKey(databaseId));
+    const kept = cache.get<{ feedFolds?: FeedFolds }>(pageKey(databaseId));
     if (kept) {
-      const before = (kept.value.feedFolds as FeedFolds | undefined) ?? {};
+      const before = kept.value.feedFolds ?? {};
       cache.set(
         pageKey(databaseId),
         { ...kept.value, feedFolds: { ...before, [viewId]: next } },
@@ -34,7 +35,7 @@ export function useFeedFolds(databaseId: string, viewId: string, stored: FeedVie
     }
     queue = queue
       .then(() => api("/api/command", { action: "database.feedFolds", pageId: databaseId, viewId, folds: next }))
-      .catch(() => {});
+      .catch(reportBackgroundError);
   };
   return [folds, change] as const;
 }

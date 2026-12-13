@@ -8,9 +8,12 @@
 // and – for whole documents on screen – every 30 s and when the window
 // comes back (others' edits), cheaply: the server answers 304 while the
 // document is unchanged.
-import { useEffect, useState } from "react";
+import { z } from "zod";
+import { useState } from "react";
+import { useSubscription } from "@/modules/ui/ui/effects";
 import { PAGE_SAVED_EVENT } from "@/modules/document-model/page-saved";
 
+const previewText = z.string();
 type Preview = { excerpt: string; at: number };
 const cache = new Map<string, Preview>();
 const pending = new Map<string, Promise<Preview | null>>();
@@ -22,13 +25,18 @@ function load(pageId: string) {
     request = fetch(`/api/pages/${pageId}/preview`, { cache: "no-store", credentials: "same-origin" })
       .then(async (response) => {
         if (!response.ok) return null;
-        const data = (await response.json()) as { excerpt?: unknown };
-        const preview = { excerpt: typeof data.excerpt === "string" ? data.excerpt : "", at: Date.now() };
-        cache.set(pageId, preview);
+        const data: { excerpt?: unknown } = await response.json();
+        const preview = { excerpt: previewText.safeParse(data.excerpt).data ?? "", at: Date.now() };
+        if (pending.get(pageId) === request) cache.set(pageId, preview);
         return preview;
       })
-      .catch(() => null)
-      .finally(() => pending.delete(pageId));
+      .catch(() => {
+        console.warn("Whiteboard excerpt unavailable");
+        return null;
+      })
+      .finally(() => {
+        if (pending.get(pageId) === request) pending.delete(pageId);
+      });
     pending.set(pageId, request);
   }
   return request;
@@ -37,32 +45,43 @@ function load(pageId: string) {
 const listeners = new Set<(pageId: string) => void>();
 let listening = false;
 function onSaved(listener: (pageId: string) => void) {
-  if (!listening && typeof window !== "undefined") {
+  if (!listening && globalThis.window !== undefined) {
     listening = true;
     window.addEventListener(PAGE_SAVED_EVENT, (event) => {
-      const pageId = (event as CustomEvent<string>).detail;
-      if (typeof pageId !== "string") return;
+      const pageId = previewText.safeParse("detail" in event ? event.detail : undefined).data;
+      if (pageId === undefined) return;
       cache.delete(pageId);
+      pending.delete(pageId);
+      docRequests.delete(pageId);
       docs.forEach((_, key) => key === pageId && docs.set(key, { ...docs.get(key)!, at: 0 }));
       listeners.forEach((listener) => listener(pageId));
     });
   }
   listeners.add(listener);
-  return () => void listeners.delete(listener);
+  return () => {
+    listeners.delete(listener);
+  };
+}
+
+function watchExcerpt(pageId: string, show: (value: Preview) => void) {
+  let alive = true;
+  const fetchIt = () => {
+    load(pageId).then((preview) => {
+      if (alive && preview && cache.get(pageId) === preview) show(preview);
+    }).catch(() => console.warn("Whiteboard excerpt unavailable"));
+  };
+  fetchIt();
+  const stop = onSaved((saved) => saved === pageId && fetchIt());
+  return () => {
+    alive = false;
+    stop();
+  };
 }
 
 export function CardExcerpt({ pageId }: { pageId: string }) {
-  const [text, setText] = useState(() => cache.get(pageId)?.excerpt || "");
-  useEffect(() => {
-    let alive = true;
-    const fetchIt = () => void load(pageId).then((preview) => alive && preview && setText(preview.excerpt));
-    fetchIt();
-    const stop = onSaved((saved) => saved === pageId && fetchIt());
-    return () => {
-      alive = false;
-      stop();
-    };
-  }, [pageId]);
+  const [shown, setShown] = useState(() => ({ pageId, text: cache.get(pageId)?.excerpt || "" }));
+  const text = shown.pageId === pageId ? shown.text : cache.get(pageId)?.excerpt;
+  useSubscription(() => watchExcerpt(pageId, (preview) => setShown({ pageId, text: preview.excerpt })), [pageId]);
   return text ? <span className="wb-card-excerpt">{text}</span> : null;
 }
 
@@ -91,51 +110,62 @@ function loadDocument(pageId: string, force = false): Promise<KeptDocument> {
       .then(async (response): Promise<KeptDocument> => {
         if (response.status === 304 && known) return { ...known, at: Date.now() };
         if (!response.ok) return { doc: { state: "denied" }, tag: null, at: Date.now() };
-        const data = (await response.json()) as { html?: unknown; encrypted?: unknown; locked?: unknown };
+        const data: { html?: unknown; encrypted?: unknown; locked?: unknown } = await response.json();
         const doc: CardDocument = data.encrypted
           ? { state: "encrypted" }
           : data.locked
             ? { state: "locked" }
-            : { state: "ready", html: typeof data.html === "string" ? data.html : "" };
+            : { state: "ready", html: previewText.safeParse(data.html).data ?? "" };
         return { doc, tag: response.headers.get("ETag"), at: Date.now() };
       })
       // Offline or the server away: what was shown stays.
-      .catch(() => known ?? { doc: { state: "denied" } as CardDocument, tag: null, at: Date.now() })
+      .catch((): KeptDocument => known ?? { doc: { state: "denied" }, tag: null, at: Date.now() })
       .then((kept) => {
+        if (docRequests.get(pageId) !== request) return kept;
         docs.delete(pageId);
         docs.set(pageId, kept);
         for (const key of docs.keys()) if (docs.size > KEPT_DOCUMENTS) docs.delete(key);
         return kept;
       })
-      .finally(() => docRequests.delete(pageId));
+      .finally(() => {
+        if (docRequests.get(pageId) === request) docRequests.delete(pageId);
+      });
     docRequests.set(pageId, request);
   }
   return request;
 }
+function watchDocument(pageId: string, show: (value: KeptDocument) => void) {
+  let alive = true;
+  let latest = 0;
+  const fetchIt = (force = false) => {
+    const version = ++latest;
+    loadDocument(pageId, force).then((kept) => {
+      if (!alive || version !== latest) return;
+      show(kept);
+    }).catch(() => console.warn("Whiteboard document preview unavailable"));
+  };
+  fetchIt();
+  const stop = onSaved((saved) => saved === pageId && fetchIt(true));
+  const timer = setInterval(() => document.visibilityState === "visible" && fetchIt(true), 30_000);
+  const back = () => document.visibilityState === "visible" && fetchIt(true);
+  window.addEventListener("focus", back);
+  document.addEventListener("visibilitychange", back);
+  return () => {
+    alive = false;
+    stop();
+    clearInterval(timer);
+    window.removeEventListener("focus", back);
+    document.removeEventListener("visibilitychange", back);
+  };
+}
+
 // The document of a page card while it is shown large; refreshed as above.
 export function useCardDocument(pageId: string): CardDocument {
-  const [doc, setDoc] = useState<CardDocument>(() => docs.get(pageId)?.doc ?? { state: "loading" });
-  useEffect(() => {
-    let alive = true;
-    const fetchIt = (force = false) =>
-      void loadDocument(pageId, force).then((kept) => {
-        if (alive) setDoc((before) => (sameDocument(before, kept.doc) ? before : kept.doc));
-      });
-    fetchIt();
-    const stop = onSaved((saved) => saved === pageId && fetchIt(true));
-    const timer = setInterval(() => document.visibilityState === "visible" && fetchIt(true), 30_000);
-    const back = () => document.visibilityState === "visible" && fetchIt(true);
-    window.addEventListener("focus", back);
-    document.addEventListener("visibilitychange", back);
-    return () => {
-      alive = false;
-      stop();
-      clearInterval(timer);
-      window.removeEventListener("focus", back);
-      document.removeEventListener("visibilitychange", back);
-    };
-  }, [pageId]);
-  return doc;
+  const [shown, setShown] = useState(() => ({ pageId, doc: docs.get(pageId)?.doc }));
+  useSubscription(() => watchDocument(pageId, (kept) => {
+    setShown((before) => before.pageId === pageId && before.doc && sameDocument(before.doc, kept.doc) ? before : { pageId, doc: kept.doc });
+  }), [pageId]);
+  return (shown.pageId === pageId ? shown.doc : docs.get(pageId)?.doc) ?? { state: "loading" };
 }
 const sameDocument = (a: CardDocument, b: CardDocument) =>
-  a.state === b.state && (a.state !== "ready" || a.html === (b as { html: string }).html);
+  a.state === b.state && (a.state !== "ready" || (b.state === "ready" && a.html === b.html));

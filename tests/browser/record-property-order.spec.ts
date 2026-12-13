@@ -17,7 +17,7 @@ test("record properties are reordered for everyone, apart from the table's colum
   await page.request.post("/api/auth/demo", { headers: { origin } });
   await page.request.post("/api/command", { headers: { origin }, data: { action: "profile.onboarded" } });
   const boot = await (await page.request.get("/api/bootstrap")).json();
-  const command = async (data: Record<string, unknown>) => {
+  const command = async <Input extends { action: string }>(data: Input) => {
     const response = await page.request.post("/api/command", { headers: { origin }, data });
     expect(response.ok(), await response.text()).toBe(true);
     return response.json();
@@ -88,8 +88,8 @@ test("record properties are reordered for everyone, apart from the table's colum
     await handle(entry, "Status").dragTo(entry.locator('.row-property-sortable[data-property="due"]'), { targetPosition: { x: 60, y: 4 } });
     await expect.poll(() => labels(page)).toEqual(["Status", "Fällig", "Notiz"]);
   }
-  const expected = mobile ? ["Fällig", "Notiz", "Status"] : ["Status", "Fällig", "Notiz"];
-  const ids = { Status: "status", Notiz: "note", Fällig: "due" } as Record<string, string>;
+  const expected: (keyof typeof ids)[] = mobile ? ["Fällig", "Notiz", "Status"] : ["Status", "Fällig", "Notiz"];
+  const ids = { Status: "status", Notiz: "note", Fällig: "due" };
   await expect.poll(async () => (await read()).database.recordLayout.order).toEqual(expected.map((name) => ids[name]));
 
   // Kept after reloading; the table's columns and the views are untouched.

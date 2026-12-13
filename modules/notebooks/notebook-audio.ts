@@ -82,7 +82,8 @@ const staged = () => staging("notebook-audio");
 const chunkName = (offset: number) => `c${String(offset).padStart(12, "0")}`;
 // Where a finished upload is put together before it becomes a file.
 const assembledPath = (recId: string) => resolve(dataDir(), "tmp", "notebook-audio-assembled", recId);
-type StagingMeta = { userId: string; pageId: string; mime: string; at: number };
+const stagingMeta = z.looseObject({ userId: z.string(), pageId: z.string(), mime: z.string(), at: z.unknown().optional() });
+type StagingMeta = z.infer<typeof stagingMeta>;
 
 // ---- Pages and rights ----
 
@@ -132,7 +133,7 @@ const recordingRows = (pageId: string, recId?: string) =>
       duration_ms: notebookRecordingsTable.duration_ms,
       created_by: notebookRecordingsTable.created_by,
       created_at: notebookRecordingsTable.created_at,
-      mime: filesTable.mime,
+      mime: sql<NotebookRecording["mime"]>`${filesTable.mime}`,
       size: filesTable.size,
       by_name: usersTable.name,
     })
@@ -152,7 +153,7 @@ const toRecording = (r: RecordingRow): NotebookRecording => ({
   fileId: r.file_id,
   name: r.name,
   // A recording's file always has its type.
-  mime: r.mime as string,
+  mime: r.mime,
   size: Number(r.size) || 0,
   durationMs: Number(r.duration_ms) || 0,
   createdAt: Number(r.created_at) || 0,
@@ -185,11 +186,11 @@ export async function listRecordings(user: Identity, pageId: string) {
 // ---- Staging (chunked upload) ----
 
 // Chunks of one upload take turns (a retry may overlap the request it repeats).
-const runtime = globalThis as typeof globalThis & { flowplanRecordingQueues?: Map<string, Promise<unknown>>; flowplanRecordingSweep?: number };
+const runtime: typeof globalThis & { flowplanRecordingQueues?: Map<string, Promise<unknown>>; flowplanRecordingSweep?: number } = globalThis;
 async function serial<T>(key: string, fn: () => Promise<T>): Promise<T> {
   const queues = (runtime.flowplanRecordingQueues ??= new Map());
   const before = queues.get(key) || Promise.resolve();
-  const next = before.catch(() => {}).then(fn);
+  const next = Promise.allSettled([before]).then(() => fn());
   queues.set(key, next);
   try {
     return await next;
@@ -199,8 +200,8 @@ async function serial<T>(key: string, fn: () => Promise<T>): Promise<T> {
 }
 async function readMeta(recId: string): Promise<StagingMeta | null> {
   try {
-    const meta = JSON.parse(String((await staged().get(`${recId}/meta.json`)) ?? ""));
-    return meta && typeof meta.userId === "string" && typeof meta.pageId === "string" && typeof meta.mime === "string" ? meta : null;
+    const meta = stagingMeta.safeParse(JSON.parse(String((await staged().get(`${recId}/meta.json`)) ?? "")));
+    return meta.success ? meta.data : null;
   } catch {
     return null;
   }
@@ -228,7 +229,7 @@ export async function sweepRecordingUploads(now = Date.now(), force = false) {
   runtime.flowplanRecordingSweep = now;
   for (const folder of await staged().folders("").catch(() => [])) {
     const meta = await readMeta(folder.name);
-    const at = Math.max(meta?.at ?? 0, folder.at);
+    const at = Math.max(Number(meta?.at ?? 0), folder.at);
     if (now - at > STAGING_TTL_MS) {
       await staged().remove(folder.name);
       await releaseStaged("notebook-audio", folder.name);
@@ -365,7 +366,7 @@ async function assemble(recId: string, size: number) {
   return path;
 }
 
-export async function finishRecording(user: Identity, pageId: string, input: unknown) {
+export async function finishRecording(user: Identity, pageId: string, input: Parameters<typeof finishSchema.parse>[0]) {
   const page = await notebookPage(user, pageId, true);
   const b = finishSchema.parse(input);
   return await serial(b.recId, async () => {
@@ -433,10 +434,10 @@ export async function finishRecording(user: Identity, pageId: string, input: unk
       } finally {
         // Refused (quota): the staged upload stays, so it can be finished
         // once there is room.
-        await unlink(part).catch(() => {});
+        await Promise.allSettled([unlink(part)]);
       }
     } finally {
-      await rm(source, { force: true }).catch(() => {});
+      await Promise.allSettled([rm(source, { force: true })]);
     }
     await staged().remove(b.recId);
     await releaseStaged("notebook-audio", b.recId);
@@ -446,7 +447,7 @@ export async function finishRecording(user: Identity, pageId: string, input: unk
 
 // ---- Rename, delete ----
 
-export async function renameRecording(user: Identity, pageId: string, recId: string, rawName: unknown) {
+export async function renameRecording(user: Identity, pageId: string, recId: string, rawName: Parameters<typeof cleanRecordingName>[0]) {
   const page = await notebookPage(user, pageId, true);
   const recording = await recordingOf(page.id, RECORDING_ID.parse(recId));
   if (!recording) throw new HttpError(404, "Aufnahme nicht gefunden.");
@@ -483,11 +484,12 @@ export async function deleteRecording(user: Identity, pageId: string, recId: str
 
 // The hook for a transcription (not used yet): JSON of modules/transcription/transcribe.ts's
 // Transcript, shown nowhere until a client reads it.
-export async function saveRecordingTranscript(pageId: string, recId: string, transcript: unknown) {
+const storedTranscript = z.transform((value) => JSON.stringify(value) ?? null);
+export async function saveRecordingTranscript(pageId: string, recId: string, transcript: z.input<typeof storedTranscript>) {
   await orm
     .update(notebookRecordingsTable)
     // JSON.stringify(undefined) is undefined, which Drizzle drops ("No values to set"); the raw update stored NULL.
-    .set({ transcript: JSON.stringify(transcript) ?? null })
+    .set({ transcript: storedTranscript.parse(transcript) })
     .where(and(eq(notebookRecordingsTable.page_id, pageId), eq(notebookRecordingsTable.id, recId)));
 }
 

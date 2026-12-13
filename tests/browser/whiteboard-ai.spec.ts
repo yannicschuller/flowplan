@@ -4,9 +4,9 @@ import { keepInstanceAi } from "./instance-ai";
 import { DatabaseSync } from "node:sqlite";
 import { randomUUID, randomBytes, createHash } from "node:crypto";
 import { createServer, type Server } from "node:http";
-import type { AddressInfo } from "node:net";
 import { join } from "node:path";
 import * as Y from "yjs";
+import { tcpAddress } from "../helpers/tcp-address";
 
 keepInstanceAi();
 
@@ -65,13 +65,13 @@ async function startMock(): Promise<Mock> {
     });
   });
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", () => resolve()));
-  mock.base = `http://127.0.0.1:${(server.address() as AddressInfo).port}/v1`;
+  mock.base = `http://127.0.0.1:${tcpAddress(server.address()).port}/v1`;
   mock.close = () => new Promise((resolve) => server.close(() => resolve()));
   return mock;
 }
 
 async function commander(page: Page) {
-  return async (data: Record<string, unknown>) => {
+  return async <Input extends { action: string }>(data: Input) => {
     const r = await page.request.post("/api/command", { headers: { origin }, data });
     expect(r.ok(), await r.text()).toBe(true);
     return r.json();
@@ -97,7 +97,7 @@ async function person(browser: import("@playwright/test").Browser, workspaceId: 
     locale: "de-DE",
     extraHTTPHeaders: { "Accept-Language": "de-DE,de;q=0.9" },
     colorScheme: options.dark ? "dark" : "light",
-    ...(options.mobile ? { isMobile: true, hasTouch: true } : {}),
+    ...(options.mobile && { isMobile: true, hasTouch: true }),
   });
   await context.addCookies([{ name: "flowplan_session", value: token, url: origin, httpOnly: true, sameSite: "Lax" }]);
   return { context, page: await context.newPage(), uid };
@@ -118,7 +118,7 @@ const notes = [
   ["Retro öfter machen", "#fff6b6"],
 ] as const;
 // The board's notes, written like an edit from the browser.
-async function seedBoard(command: (data: Record<string, unknown>) => Promise<{ state: string }>, page: Page, boardId: string, author: string) {
+async function seedBoard(command: Awaited<ReturnType<typeof commander>>, page: Page, boardId: string, author: string) {
   const data = await (await page.request.get(`/api/pages/${boardId}`)).json();
   const doc = new Y.Doc();
   Y.applyUpdate(doc, Buffer.from(data.whiteboard.state, "base64"));

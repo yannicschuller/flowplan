@@ -12,7 +12,12 @@
 // strips over the handwriting, tapped to reveal; their sheet can become
 // image occlusion flashcards (tape-cards.tsx).
 import { postUpload } from "@/modules/ui/upload-progress";
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
+import { useLayoutSync, useSubscription } from "@/modules/ui/ui/effects";
+import { useEventListener, useWindowListener } from "@/modules/ui/ui/browser-effects";
+import { useResizeMeasure } from "@/modules/ui/ui/observer-effects";
+import { useLiveRef } from "@/modules/ui/ui/use-live-ref";
+import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
 import dynamic from "@/modules/ui/ui/lazy-view";
 import {
   ArrowDown,
@@ -59,7 +64,7 @@ import { PaperDialog, type PaperScope } from "./paper-dialog";
 import { takeNotebookImport } from "./pending-import";
 import { loadPdf, openPdfPanel } from "@/modules/ui/ui/pdf-loader";
 import { SheetPdfLinks } from "@/modules/ui/ui/pdf-links";
-import { pdfOutline, pdfPageSheet, type PdfDocLike, type PdfPlace } from "@/modules/shared/pdf-links";
+import { pdfOutline, pdfPageSheet, type PdfPlace } from "@/modules/shared/pdf-links";
 import { useKeyboardHints } from "@/modules/ui/keyboard-hints";
 import { emptyInk, parseInk, type InkDoc } from "@/modules/shared/ink/model";
 import { recognitionAvailable } from "@/modules/notebooks/ink/recognition";
@@ -73,15 +78,15 @@ import {
   type Paper,
   type PaperOverride,
 } from "@/modules/shared/notebook-paper";
-import type { NotebookPayload, NotebookSheet } from "@/modules/notebooks/notebook";
+import type { NotebookPayload, NotebookSheet, NotebookAttachment } from "@/modules/notebooks/notebook";
 import { idempotencyHeaders } from "@/modules/platform/idempotency-key";
 import { Select } from "@/modules/ui/ui/select";
 import { stepZoom } from "@/modules/shared/pinch-zoom";
 import { usePinchZoom } from "./use-pinch-zoom";
 import { useNotebookAudio } from "./notebook-audio";
 import { NotebookInsertMenu, useNotebookInsert } from "./notebook-insert";
-import { browserImageLoader, savePictureAsSticker, saveSelectionAsSticker } from "./notebook-media";
-import { CustomPaperSection, PaperImageLayer } from "./custom-paper";
+import { browserImageLoader, savePictureAsSticker, saveSelectionAsSticker, uploadToPage } from "./notebook-media";
+import { PaperImageLayer } from "./custom-paper";
 import { NotebookOverview, type OverviewActions } from "./notebook-overview";
 import { BookmarkRibbon, SheetPicture } from "./sheet-thumb";
 import { SheetLinks } from "./sheet-links";
@@ -92,9 +97,7 @@ const TapeCardsDialog = dynamic(() => import("./tape-cards").then((m) => m.TapeC
 import { NotebookPresentation } from "./notebook-presentation";
 import { useNotebookLive } from "./use-notebook-live";
 import { NotebookAttachments, SheetSources } from "./notebook-attachments";
-import { uploadToPage } from "./notebook-media";
 import { clipFileName, pdfFileId, registerClipTarget, trackClipTarget, type PdfClip } from "@/modules/ui/pdf-clip";
-import type { NotebookAttachment } from "@/modules/notebooks/notebook";
 import { addOutlineHeading, NOTEBOOK_STRUCTURE_EVENT, type NotebookStructureEvent } from "./outline-api";
 import { TAPE_COLORS, type NotebookLink, type NotebookLinkTarget, type NotebookTape, type OutlineEntry, type TapeColor } from "@/modules/notebooks/notebook-organize-model";
 import { shortcutLetter } from "@/modules/ui/keymap";
@@ -109,6 +112,9 @@ type CommandAnswer = {
   ink?: Record<string, { doc: InkDoc; version: number }>;
   attachments?: NotebookAttachment[];
 };
+function isSheetUpdate(answer: NotebookStructureEvent["detail"]["answer"]): answer is CommandAnswer {
+  return answer instanceof Object && "sheets" in answer;
+}
 // Where new sheets go (modules/notebooks/notebook.ts sheetPlace): before the first sheet,
 // after a sheet, or at the end (after: null).
 type Place = { at: "start" } | { after: string | null };
@@ -117,18 +123,9 @@ type Place = { at: "start" } | { after: string | null };
 const ZOOMS = { min: 0.5, max: 3, step: 0.25 };
 const GUEST_COMMANDS = new Set(["notebook.sheet.add", "notebook.sheet.duplicate", "notebook.sheet.delete", "notebook.sheet.move"]);
 const THUMBS_KEY = "flowplan-notebook-thumbs";
-const fileName = (title: string) => (title || "Notebook").replace(/[\\/:*?"<>|\u0000-\u001f]+/g, " ").trim().slice(0, 120) || "Notebook";
+const fileName = (title: string) => (title || "Notebook").replace(/(?:[\\/:*?"<>|]|(?=\p{ASCII})\p{Cc})+/gu, " ").trim().slice(0, 120) || "Notebook";
 
-export default function NotebookView({
-  pageId,
-  userId = "",
-  title,
-  notebook,
-  editable,
-  onError,
-  guest,
-  workspaceId,
-}: {
+type NotebookProps = {
   pageId: string;
   // The signed-in member (none for a guest of an edit link).
   userId?: string;
@@ -143,16 +140,50 @@ export default function NotebookView({
   // The notebook's workspace: its flashcard decks for "Lernkarten aus
   // Klebeband" (#814).
   workspaceId?: string;
-}) {
+};
+
+export default function NotebookView(props: NotebookProps) {
+  const { pageId, userId = "", workspaceId, guest } = props;
+  const owner = JSON.stringify([userId, guest?.token, guest?.clientId]);
+  const next = { owner, pageId, workspaceId, guest };
+  const [session, setSession] = useState(next);
+  const sessionKey = JSON.stringify([session.pageId, session.workspaceId, session.owner]);
+  const changingOwner = session.owner !== owner;
+  if (!changingOwner && (session.pageId !== pageId || session.workspaceId !== workspaceId)) setSession(next);
+  return (
+    <NotebookSession
+      key={sessionKey}
+      sessionKey={sessionKey}
+      {...props}
+      pageId={session.pageId}
+      guest={changingOwner ? session.guest : guest}
+      switchAccount={changingOwner ? () => setSession(next) : undefined}
+    />
+  );
+}
+
+function NotebookSession({
+  pageId,
+  userId = "",
+  title,
+  notebook,
+  editable,
+  onError,
+  guest,
+  workspaceId,
+  sessionKey,
+  switchAccount,
+}: NotebookProps & { sessionKey: string; switchAccount?: () => void }) {
   const t = useT();
   const keyHints = useKeyboardHints();
   // The menus of the bar open under their button, those of the overview
   // from the left edge of theirs; all stay inside the window.
   const placeMenu = useMenuPlacement();
   const placeStartMenu = useMenuPlacement("start");
-  const canEdit = editable && notebook.canEdit;
+  const canEdit = !switchAccount && editable && notebook.canEdit;
   // What only members have.
   const member = !guest;
+  const active = useLiveRef({ canEdit, onError });
   const fileUrl = useMemo(() => (guest ? (file: string) => shareFileUrl(guest, file) : fileSrc), [guest]);
   const guestUrls = useMemo(
     () =>
@@ -165,36 +196,37 @@ export default function NotebookView({
     [guest, pageId],
   );
   const [paper, setPaper] = useState<Paper>(notebook.paper);
-  const [sheets, setSheets] = useState<NotebookSheet[]>(() =>
+  const [savedSheets, setSheets] = useState<NotebookSheet[]>(() =>
     notebook.sheets.map(({ id, position, paper: own, background, title, bookmark, links, tapes }) => ({ id, position, paper: own, background, title, bookmark, links, tapes })),
   );
-  const [outline, setOutline] = useState<OutlineEntry[]>(notebook.outline || []);
+  const [savedOutline, setOutline] = useState<OutlineEntry[]>(notebook.outline || []);
+  type Preview = { sheets?: (list: NotebookSheet[]) => NotebookSheet[]; outline?: OutlineEntry[] };
+  const [previews, setPreviews] = useState<Preview[]>([]);
+  const sheets = useMemo(() => previews.reduce((list, edit) => edit.sheets?.(list) ?? list, savedSheets), [previews, savedSheets]);
+  const outline = previews.findLast((edit) => edit.outline)?.outline ?? savedOutline;
   // PDFs kept whole beside the sheets (#392), opened in the side panel.
   const [attachments, setAttachments] = useState<NotebookAttachment[]>(notebook.attachments || []);
   // Recognised handwriting as loaded (search in the overview).
   const recognized = useMemo(() => Object.fromEntries(notebook.sheets.flatMap((s) => (s.recognized ? [[s.id, s.recognized]] : []))), [notebook.sheets]);
-  const initial = useMemo(() => {
+  const [initial] = useState(() => {
     const doc = emptyInk();
     for (const sheet of notebook.sheets) {
       const items = parseInk(sheet.ink).pages[sheet.id];
       if (items?.length) doc.pages[sheet.id] = items;
     }
     return doc;
-    // The ink as the page was opened; later changes come through the editor.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  });
   const editor = useInkEditor(initial, { active: canEdit });
   useInkShortcuts(editor, canEdit, { tools: true });
   const sizes = useMemo(() => new Map(sheets.map((s) => [s.id, sheetSize(effectivePaper(paper, s.paper), s.background)])), [sheets, paper]);
-  const sizesRef = useRef(sizes);
-  sizesRef.current = sizes;
+  const sizesRef = useLiveRef(sizes);
   const [notice, setNotice] = useState<{ text: string; error?: boolean; action?: { label: string; run: () => void } } | null>(null);
   const sync = useSurfaceSync({
     pageId,
     editor,
     canEdit,
     urls: guestUrls,
-    sizeOf: (surface) => sizesRef.current.get(surface) || null,
+    sizeOf: (surface) => sizesRef.current?.get(surface) || null,
     onConflict: (by) =>
       setNotice({
         text: by
@@ -202,45 +234,39 @@ export default function NotebookView({
           : t("Jemand hat auf diesem Blatt gleichzeitig geschrieben; beides ist erhalten.", "Someone wrote on this sheet at the same time; both are kept."),
       }),
   });
-  const primed = useRef(false);
-  if (!primed.current) {
-    primed.current = true;
-    for (const sheet of notebook.sheets) sync.prime(sheet.id, sheet.version, initial.pages[sheet.id]);
-  }
+  const { prime, adopt: adoptInk, suspendInk, resumeInk } = sync;
+  const loaded = useRef<NotebookPayload | null>(null);
   // The page opened from its kept copy (modules/shared/swr-cache.ts) gets the fresh
   // data a moment later: newer ink of a sheet is taken over, merged with
   // what was written since (#856) – not only at the next poll.
-  const loaded = useRef(notebook);
-  const adoptInk = sync.adopt;
-  useEffect(() => {
-    if (loaded.current === notebook) return;
+  useLayoutSync(() => {
+    if (switchAccount) {
+      suspendInk(sessionKey);
+      loaded.current = null;
+      switchAccount();
+      return;
+    }
+    if (!loaded.current) {
+      for (const sheet of notebook.sheets) prime(sheet.id, sheet.version, initial.pages[sheet.id]);
+    } else if (loaded.current !== notebook) {
+      for (const sheet of notebook.sheets) adoptInk(sheet.id, sheet.version, parseInk(sheet.ink).pages[sheet.id]);
+    }
     loaded.current = notebook;
-    for (const sheet of notebook.sheets) adoptInk(sheet.id, sheet.version, parseInk(sheet.ink).pages[sheet.id]);
-  }, [notebook, adoptInk]);
-  const [canRecognize, setCanRecognize] = useState(false);
-  useEffect(() => setCanRecognize(recognitionAvailable()), []);
+    if (canEdit) resumeInk(sessionKey);
+  }, [notebook, initial, prime, adoptInk, switchAccount, canEdit, suspendInk, resumeInk, sessionKey]);
+  const [canRecognize] = useState(recognitionAvailable);
 
   // ---- Layout, zoom, current sheet ----
   const scroller = useRef<HTMLDivElement>(null);
   // Audio recordings, synced to the ink (notebook-audio.tsx).
-  const audio = useNotebookAudio({ pageId, userId, editor, canEdit: canEdit && member, scroller, onError, off: !member });
+  const audio = useNotebookAudio({ pageId, userId, editor, canEdit: canEdit && member, scroller, onError, off: !member || !!switchAccount });
   const [fit, setFit] = useState(760);
   const [zoom, setZoom] = useState(1);
-  useEffect(() => {
-    const el = scroller.current;
-    if (!el) return;
-    const measure = () => setFit(Math.max(220, Math.min(980, el.clientWidth - 40)));
-    measure();
-    const ro = new ResizeObserver(measure);
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, []);
+  useResizeMeasure(scroller, (el) => setFit(Math.max(220, Math.min(980, el.clientWidth - 40))));
   const width = Math.round(fit * zoom);
   const [current, setCurrent] = useState(sheets[0]?.id || "");
-  const currentRef = useRef(current);
-  currentRef.current = current;
-  const sheetsRef = useRef(sheets);
-  sheetsRef.current = sheets;
+  const currentRef = useLiveRef(current);
+  const sheetsRef = useLiveRef(sheets);
   const onScroll = useCallback(() => {
     const el = scroller.current;
     if (!el) return;
@@ -253,19 +279,19 @@ export default function NotebookView({
   const show = useCallback((sheetId: string, focus = false, y = 0) => {
     const el = scroller.current?.querySelector<HTMLElement>(`.notebook-sheet[data-sheet="${sheetId}"]`);
     if (!el || !scroller.current) return;
-    const size = sizesRef.current.get(sheetId);
+    const size = sizesRef.current?.get(sheetId);
     const offset = y > 0 && size ? (y * el.clientWidth) / size.width - 40 : 0;
     scroller.current.scrollTo({ top: el.offsetTop - 12 + Math.max(0, offset), behavior: "auto" });
     setCurrent(sheetId);
     if (focus) el.focus({ preventScroll: true });
-  }, []);
+  }, [sizesRef]);
   // A sheet the command just made (added, copied, restored, imported): shown
   // once it is rendered. An animation frame after the answer is not enough –
   // the render of the new sheets is scheduled on its own and can come after
   // that frame, and the view would then stay where it was.
   const [showNew, setShowNew] = useState<string | null>(null);
-  useLayoutEffect(() => {
-    if (!showNew || !sheets.some((s) => s.id === showNew)) return;
+  useLayoutSync(() => {
+    if (!scroller.current || !showNew || !sheets.some((s) => s.id === showNew)) return;
     show(showNew);
     setShowNew(null);
   }, [sheets, showNew, show]);
@@ -276,22 +302,23 @@ export default function NotebookView({
   usePinchZoom({ scroller, content: sheetsBox, sheetSelector: ".notebook-sheet", zoom, setZoom, limits: ZOOMS });
 
   // ---- Thumbnails ----
-  const [thumbs, setThumbs] = useState(false);
-  useEffect(() => {
+  const [thumbs, setThumbs] = useState(() => {
+    if (!globalThis.window) return false;
     try {
       const stored = localStorage.getItem(THUMBS_KEY);
-      setThumbs(stored ? stored === "1" : window.innerWidth >= 1100);
+      return stored ? stored === "1" : window.innerWidth >= 1100;
     } catch {
-      setThumbs(window.innerWidth >= 1100);
+      return window.innerWidth >= 1100;
     }
-  }, []);
-  const toggleThumbs = () =>
-    setThumbs((on) => {
-      try {
-        localStorage.setItem(THUMBS_KEY, on ? "0" : "1");
-      } catch {}
-      return !on;
-    });
+  });
+  const toggleThumbs = () => {
+    setThumbs(!thumbs);
+    try {
+      localStorage.setItem(THUMBS_KEY, thumbs ? "0" : "1");
+    } catch {
+      console.warn("Notebook thumbnail preference was not saved");
+    }
+  };
 
   // ---- Commands ----
   const [busy, setBusy] = useState("");
@@ -310,25 +337,41 @@ export default function NotebookView({
     },
     [editor, sync],
   );
+  const reportFailure = useCallback((cause: Error) => {
+    if (cause?.name !== "AbortError") active.current?.onError(cause?.message || t("Anfrage fehlgeschlagen", "Request failed"));
+  }, [active, t]);
+  const flushInk = useCallback(async () => {
+    try {
+      if (await sync.flush()) return !!active.current?.canEdit;
+      active.current?.onError(t("Nicht gespeichert", "Not saved"));
+    } catch (cause) {
+      reportFailure(cause instanceof Error ? cause : new Error());
+    }
+    return false;
+  }, [sync, active, reportFailure, t]);
   const run = useCallback(
-    async (body: Record<string, unknown>) => {
+    async <Command extends { action: string },>(body: Command, preview?: Preview) => {
+      if (!active.current?.canEdit) return null;
+      if (preview) setPreviews((pending) => [...pending, preview]);
       try {
         // Guests: the sheet commands of the link (modules/publishing/share-canvas.ts).
-        const { action, ...rest } = body as { action: string } & Record<string, unknown>;
+        const { action, ...rest } = body;
         const answer = guest
           ? GUEST_COMMANDS.has(action)
             ? await api<CommandAnswer>(shareNotebookUrl(guest), { pageId, op: action.replace(/^notebook\./, ""), ...rest })
             : null
           : await api<CommandAnswer>("/api/command", { pageId, ...body });
-        if (!answer) return null;
+        if (!answer || !active.current) return null;
         apply(answer);
         return answer;
       } catch (e) {
-        onError((e as Error).message);
+        reportFailure(e instanceof Error ? e : new Error());
         return null;
+      } finally {
+        if (preview) setPreviews((pending) => pending.filter((edit) => edit !== preview));
       }
     },
-    [apply, onError, pageId, guest],
+    [active, apply, reportFailure, pageId, guest],
   );
   const addSheet = useCallback(
     async (after: string | null, place: Place = { after }) => {
@@ -340,7 +383,7 @@ export default function NotebookView({
   );
   const duplicate = async (sheetId: string) => {
     // The copy is made from what is saved.
-    await sync.flush();
+    if (!(await flushInk())) return;
     const answer = await run({ action: "notebook.sheet.duplicate", sheetId });
     const created = answer?.created?.[0];
     if (created) setShowNew(created);
@@ -358,7 +401,7 @@ export default function NotebookView({
   );
   const remove = async (ids: string[]) => {
     if (!ids.length) return;
-    await sync.flush();
+    if (!(await flushInk())) return;
     const index = sheets.findIndex((s) => s.id === ids[0]);
     const answer = await run(ids.length === 1 ? { action: "notebook.sheet.delete", sheetId: ids[0] } : { action: "notebook.sheets.delete", sheetIds: ids });
     if (!answer) return;
@@ -367,19 +410,32 @@ export default function NotebookView({
       editor.applyRemote(sid, []);
     }
     const next = answer.sheets[Math.min(Math.max(0, index), answer.sheets.length - 1)];
-    if (next && ids.includes(currentRef.current)) setCurrent(next.id);
+    if (next && ids.includes(currentRef.current ?? "")) setCurrent(next.id);
     const trashed = answer.trashed || [];
+    let restoring = false;
+    const undo = () => {
+      if (restoring) return;
+      restoring = true;
+      restore(trashed).then((restored) => {
+        restoring = false;
+        if (restored) setNotice((current) => current?.action?.run === undo ? null : current);
+      }).catch((cause) => {
+        restoring = false;
+        reportFailure(cause);
+      });
+    };
     setNotice({
       text: ids.length === 1 ? t("Blatt gelöscht.", "Sheet deleted.") : t(`${ids.length} Blätter gelöscht.`, `${ids.length} sheets deleted.`),
-      action: trashed.length && member ? { label: t("Rückgängig", "Undo"), run: () => (setNotice(null), void restore(trashed)) } : undefined,
+      action: trashed.length && member ? { label: t("Rückgängig", "Undo"), run: undo } : undefined,
     });
   };
   const moveOrder = async (order: string[]) => {
-    if (order.join() === sheetsRef.current.map((s) => s.id).join()) return;
+    if (order.join() === sheetsRef.current?.map((s) => s.id).join()) return;
     // At once on the screen; the server confirms.
-    const byId = new Map(sheetsRef.current.map((s) => [s.id, s]));
-    setSheets(order.map((sid) => byId.get(sid)!));
-    await run({ action: "notebook.sheet.move", order });
+    const positions = new Map(order.map((id, index) => [id, index]));
+    await run({ action: "notebook.sheet.move", order }, {
+      sheets: (list) => [...list].sort((a, b) => (positions.get(a.id) ?? order.length) - (positions.get(b.id) ?? order.length)),
+    });
   };
   const move = async (sheetId: string, to: number) =>
     await moveOrder(
@@ -391,17 +447,17 @@ export default function NotebookView({
     );
   const bookmark = async (ids: string[], on: boolean) => {
     // At once on the screen; the server confirms.
-    setSheets((list) => list.map((s) => (ids.includes(s.id) ? { ...s, bookmark: on || undefined } : s)));
-    await run({ action: "notebook.sheet.meta", sheetIds: ids, bookmark: on });
+    await run({ action: "notebook.sheet.meta", sheetIds: ids, bookmark: on }, {
+      sheets: (list) => list.map((s) => (ids.includes(s.id) ? { ...s, bookmark: on || undefined } : s)),
+    });
   };
   const duplicateMany = async (ids: string[]) => {
-    await sync.flush();
+    if (!(await flushInk())) return;
     const answer = await run(ids.length === 1 ? { action: "notebook.sheet.duplicate", sheetId: ids[0] } : { action: "notebook.sheets.duplicate", sheetIds: ids });
     if ((answer?.created?.length || 0) > 1) setNotice({ text: t(`${answer!.created!.length} Blätter dupliziert.`, `${answer!.created!.length} sheets duplicated.`) });
   };
   const saveOutline = async (next: OutlineEntry[]) => {
-    setOutline(next);
-    await run({ action: "notebook.outline", outline: next });
+    await run({ action: "notebook.outline", outline: next }, { outline: next });
   };
   // A sheet's title, or a sheet marked as a chapter of the contents.
   const [titleFor, setTitleFor] = useState<{ kind: "rename" | "chapter"; sheet: string } | null>(null);
@@ -418,7 +474,7 @@ export default function NotebookView({
     const ids = transferring || [];
     setTransferring(null);
     if (!ids.length) return;
-    await sync.flush();
+    if (!(await flushInk())) return;
     try {
       const answer = await api<CommandAnswer & { target: { id: string; title: string }; copied: number }>("/api/command", {
         action: "notebook.sheets.transfer",
@@ -428,13 +484,14 @@ export default function NotebookView({
         mode,
         ...(place === "start" ? { at: "start" } : { after: null }),
       });
+      if (!active.current) return;
       if (mode === "move")
         for (const sid of ids) {
           sync.forget(sid);
           editor.applyRemote(sid, []);
         }
       apply(answer);
-      if (mode === "move" && ids.includes(currentRef.current) && answer.sheets[0]) setCurrent(answer.sheets[0].id);
+      if (mode === "move" && ids.includes(currentRef.current ?? "") && answer.sheets[0]) setCurrent(answer.sheets[0].id);
       const name = answer.target.title || t("Ohne Titel", "Untitled");
       setNotice({
         text:
@@ -448,7 +505,7 @@ export default function NotebookView({
         action: { label: t("Öffnen", "Open"), run: () => (window.location.hash = `page=${answer.target.id}`) },
       });
     } catch (e) {
-      onError((e as Error).message);
+      reportFailure(e instanceof Error ? e : new Error());
     }
   };
   // Tape (#814): the tool, its colour, the strips revealed (this viewer's
@@ -458,8 +515,9 @@ export default function NotebookView({
     [revealed, setRevealed] = useState<ReadonlySet<string>>(new Set()),
     [tapeCards, setTapeCards] = useState<string | null>(null);
   const saveTapes = async (sheetId: string, tapes: NotebookTape[]) => {
-    setSheets((list) => list.map((s) => (s.id === sheetId ? { ...s, tapes: tapes.length ? tapes : undefined } : s)));
-    await run({ action: "notebook.sheet.tapes", sheetId, tapes });
+    await run({ action: "notebook.sheet.tapes", sheetId, tapes }, {
+      sheets: (list) => list.map((s) => (s.id === sheetId ? { ...s, tapes: tapes.length ? tapes : undefined } : s)),
+    });
   };
   const toggleTape = (id: string) =>
     setRevealed((open) => {
@@ -470,28 +528,24 @@ export default function NotebookView({
     });
   const hasTapes = sheets.some((s) => s.tapes?.length);
   const revealAll = (on: boolean) => setRevealed(on ? new Set(sheets.flatMap((s) => (s.tapes || []).map((tape) => tape.id))) : new Set());
-  useEffect(() => {
-    if (!taping) return;
-    const key = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && !(e.target as HTMLElement | null)?.closest?.("input, textarea, [contenteditable='true'], [role='dialog']")) setTaping(false);
-    };
-    window.addEventListener("keydown", key);
-    return () => window.removeEventListener("keydown", key);
-  }, [taping]);
+  useEventListener(taping ? globalThis.window : null, "keydown", (e) => {
+    if (e.key === "Escape" && !(e.target instanceof Element && e.target.closest("input, textarea, [contenteditable='true'], [role='dialog']"))) setTaping(false);
+  });
   // Links on a sheet.
   const [linking, setLinking] = useState<{ sheet: string; link: NotebookLink | null } | null>(null);
   const saveLinks = async (sheetId: string, links: NotebookLink[]) => {
-    setSheets((list) => list.map((s) => (s.id === sheetId ? { ...s, links: links.length ? links : undefined } : s)));
-    await run({ action: "notebook.sheet.links", sheetId, links });
+    await run({ action: "notebook.sheet.links", sheetId, links }, {
+      sheets: (list) => list.map((s) => (s.id === sheetId ? { ...s, links: links.length ? links : undefined } : s)),
+    });
   };
   const saveLink = async (value: { label: string; target: NotebookLinkTarget; area: boolean }) => {
     const at = linking;
     setLinking(null);
     if (!at) return;
-    const list = sheetsRef.current.find((s) => s.id === at.sheet)?.links || [];
-    const size = sizesRef.current.get(at.sheet) || { width: 595, height: 842 };
+    const list = sheets.find((s) => s.id === at.sheet)?.links || [];
+    const size = sizesRef.current?.get(at.sheet) || { width: 595, height: 842 };
     const link: NotebookLink = at.link
-      ? { ...at.link, target: value.target, ...(value.label ? { label: value.label } : {}) }
+      ? { ...at.link, target: value.target, ...(!!value.label && { label: value.label }) }
       : {
           id: Math.random().toString(36).slice(2, 12),
           // A new one below the others, near the top left.
@@ -499,7 +553,7 @@ export default function NotebookView({
           y: Math.min(size.height - 80, 48 + list.length * 44),
           w: value.area ? 220 : 160,
           h: value.area ? 90 : 28,
-          ...(value.label ? { label: value.label } : {}),
+          ...(!!value.label && { label: value.label }),
           target: value.target,
         };
     if (!value.label) delete link.label;
@@ -514,32 +568,29 @@ export default function NotebookView({
   // A link on a PDF page (#813): to the sheet made from the page it names
   // (modules/shared/pdf-links.ts pdfPageSheet), at the height it names.
   const followPdf = (file: string, place: PdfPlace) => {
-    const target = pdfPageSheet(sheetsRef.current, file, place.page);
+    const target = pdfPageSheet(sheets, file, place.page);
     if (target) show(target, true, place.y || 0);
   };
   const sheetName = useCallback(
     (sid: string) => {
-      const i = sheetsRef.current.findIndex((s) => s.id === sid);
-      const sheet = sheetsRef.current[i];
+      const i = sheets.findIndex((s) => s.id === sid);
+      const sheet = sheets[i];
       return sheet?.title || t(`Blatt ${i + 1}`, `Sheet ${i + 1}`);
     },
-    [t],
+    [sheets, t],
   );
   const [trashOpen, setTrashOpen] = useState(false);
   // The lasso's "Als Überschrift ins Inhaltsverzeichnis" (selected text).
-  const outlineFromSelection = (sheetId: string, title: string, y: number) =>
-    void addOutlineHeading(pageId, { sheetId, title, y })
+  const outlineFromSelection = (sheetId: string, title: string, y: number) => {
+    addOutlineHeading(pageId, { sheetId, title, y })
       .then(() => setNotice({ text: t(`„${title}“ steht jetzt im Inhaltsverzeichnis.`, `“${title}” is now in the contents.`) }))
-      .catch((e) => onError((e as Error).message));
+      .catch(reportFailure);
+  };
   // Other parts of the notebook (the lasso: a heading for the contents).
-  useEffect(() => {
-    const take = (event: Event) => {
-      const detail = (event as NotebookStructureEvent).detail;
-      if (detail?.pageId === pageId && detail.answer && typeof detail.answer === "object" && "sheets" in detail.answer) apply(detail.answer as CommandAnswer);
-    };
-    window.addEventListener(NOTEBOOK_STRUCTURE_EVENT, take);
-    return () => window.removeEventListener(NOTEBOOK_STRUCTURE_EVENT, take);
-  }, [apply, pageId]);
+  useWindowListener(NOTEBOOK_STRUCTURE_EVENT, (event: Event & { detail?: NotebookStructureEvent["detail"] }) => {
+    const { detail } = event;
+    if (detail?.pageId === pageId && isSheetUpdate(detail.answer)) apply(detail.answer);
+  });
 
   // ---- Paper dialog ----
   // The sheets the dialog is for (one, or a selection in the overview).
@@ -587,7 +638,7 @@ export default function NotebookView({
       const answer = await run({ action: "notebook.attach", fileId: uploaded.id });
       if (answer) openPdfPanel(fileUrl(uploaded.id), file.name);
     } catch (e) {
-      onError((e as Error).message || t("Das PDF konnte nicht hochgeladen werden.", "The PDF could not be uploaded."));
+      if (!(e instanceof Error && e.name === "AbortError")) active.current?.onError(e instanceof Error && e.message || t("Das PDF konnte nicht hochgeladen werden.", "The PDF could not be uploaded."));
     } finally {
       setBusy("");
     }
@@ -596,6 +647,7 @@ export default function NotebookView({
     async (file: File, place: Place = { after: currentRef.current || null }) => {
       // Full notebooks take no more sheets: said before anything is uploaded.
       const list = sheetsRef.current;
+      if (!list || guest || !active.current?.canEdit) return;
       const fresh = list.length === 1 && !list[0].background && !editor.docRef.current.pages[list[0].id]?.length;
       const room = Math.min(MAX_IMPORT_PAGES, MAX_SHEETS - list.length + (fresh ? 1 : 0));
       if (file.type !== "application/pdf" && !/\.pdf$/i.test(file.name)) {
@@ -609,94 +661,99 @@ export default function NotebookView({
       if (needsConnection()) return;
       setBusy(t("PDF wird hochgeladen …", "Uploading PDF …"));
       try {
-        await sync.flush();
+        if (!(await flushInk())) return;
         const form = new FormData();
         form.append("pageId", pageId);
         form.append("file", file);
         const response = await postUpload(form, { headers: idempotencyHeaders() });
         const uploaded = await response.json();
+        if (!active.current?.canEdit) return;
         if (!response.ok) throw new Error(uploaded.error || t("Das PDF konnte nicht hochgeladen werden.", "The PDF could not be uploaded."));
         if (uploaded.mime !== "application/pdf") throw new Error(t("Bitte ein PDF wählen.", "Please choose a PDF."));
         const doc = await loadPdf(uploaded.url);
         const count = Math.min(doc.numPages, room);
         const pages: PageSize[] = [];
         for (let i = 1; i <= count; i++) {
+          if (!active.current?.canEdit) return;
           if (i === 1 || i % 10 === 0) setBusy(t(`Seiten werden gelesen … ${i} von ${count}`, `Reading pages … ${i} of ${count}`));
           const viewport = (await doc.getPage(i)).getViewport({ scale: 1 });
           pages.push({ width: viewport.width, height: viewport.height });
         }
         // The PDF's outline joins the notebook's contents (#813).
-        const outline = (await pdfOutline(doc as unknown as PdfDocLike).catch(() => [])).filter((item) => item.page <= count);
+        const outline = (await pdfOutline(doc).catch((cause) => {
+          if (cause?.name === "AbortError") throw cause;
+          active.current?.onError(t("Das Inhaltsverzeichnis konnte nicht gelesen werden.", "The table of contents could not be read."));
+          return [];
+        })).filter((item) => item.page <= count);
         setBusy(t("Blätter werden angelegt …", "Adding sheets …"));
-        const answer = await run({ action: "notebook.import", fileId: uploaded.id, pages, ...place, replaceEmpty: true, ...(outline.length ? { outline } : {}) });
+        const answer = await run({ action: "notebook.import", fileId: uploaded.id, pages, ...place, replaceEmpty: true, ...(!!outline.length && { outline }) });
         if (answer && doc.numPages > count)
           setNotice({ text: t(`Nur die ersten ${count} von ${doc.numPages} Seiten wurden übernommen.`, `Only the first ${count} of ${doc.numPages} pages were taken over.`) });
         const first = answer?.created?.[0];
         if (first) setShowNew(first);
       } catch (e) {
-        onError((e as Error).message || t("Das PDF konnte nicht importiert werden.", "The PDF could not be imported."));
+        if (!(e instanceof Error && e.name === "AbortError")) active.current?.onError(e instanceof Error && e.message || t("Das PDF konnte nicht importiert werden.", "The PDF could not be imported."));
       } finally {
         setBusy("");
       }
     },
-    [editor, onError, pageId, run, show, sync, t],
+    [active, currentRef, editor, guest, onError, pageId, run, sheetsRef, flushInk, t],
   );
   // Pictures and stickers: insert menu, paste, drop (notebook-insert.tsx);
   // a PDF among dropped files is imported as sheets.
   const insert = useNotebookInsert({
     pageId,
     editor,
-    sizeOf: (sheetId) => sizesRef.current.get(sheetId),
-    current: () => currentRef.current,
+    sizeOf: (sheetId) => sizesRef.current?.get(sheetId),
+    current: () => currentRef.current ?? "",
     canEdit,
     onError,
     onBusy: setBusy,
-    onPdf: (file) => void importPdf(file),
-    onClip: canEdit && !guest ? (clip, sheetId, at) => void insertClip(clip, sheetId, at) : undefined,
+    onPdf: (file) => { importPdf(file).catch(reportFailure); },
+    onClip: canEdit && !guest ? (clip, sheetId, at) => { insertClip(clip, sheetId, at).catch(reportFailure); } : undefined,
     refuse: guest ? t("Hochladen ist für Gäste nicht möglich.", "Uploading is not available to guests.") : undefined,
   });
   // "Insert PDF": the dialog asks how – as sheets (where: after the
   // current sheet first) or as an attachment.
   const insertPdf = () => {
-    const list = sheetsRef.current;
-    const at = list.findIndex((s) => s.id === currentRef.current);
+    const at = sheets.findIndex((s) => s.id === current);
     setPdfMode("sheets");
-    setInserting(at < 0 || at === list.length - 1 ? "end" : `after:${list[at].id}`);
+    setInserting(at < 0 || at === sheets.length - 1 ? "end" : `after:${sheets[at].id}`);
   };
   // A region of a PDF from the side panel (#392): a picture of the page on
   // the sheet, its caption leading back to the PDF page.
+  const insertRef = useLiveRef(insert);
   const insertClip = useCallback(
     async (clip: PdfClip, sheetId = currentRef.current, at: { x: number; y: number } | null = null) => {
-      if (!sheetId || guest) return false;
+      if (!sheetId || guest || !active.current?.canEdit) return false;
       setBusy(t("Bild wird hochgeladen …", "Uploading picture …"));
       try {
         const uploaded = await uploadToPage(pageId, new File([clip.blob], clipFileName(clip.title, clip.page), { type: "image/png" }));
         const pdf = pdfFileId(clip.src);
+        if (!insertRef.current || !active.current?.canEdit || !sizesRef.current?.has(sheetId)) return false;
         insertRef.current.place(
           sheetId,
-          { file: uploaded.id, ...(pdf ? { source: { file: pdf, page: clip.page, title: clip.title } } : {}) },
+          { file: uploaded.id, ...(!!pdf && { source: { file: pdf, page: clip.page, title: clip.title } }) },
           clip.points,
           at,
           0.8,
         );
         return true;
       } catch (e) {
-        onError((e as Error).message || t("Das Bild konnte nicht hochgeladen werden.", "The picture could not be uploaded."));
+        if (!(e instanceof Error && e.name === "AbortError")) active.current?.onError(e instanceof Error && e.message || t("Das Bild konnte nicht hochgeladen werden.", "The picture could not be uploaded."));
         return false;
       } finally {
         setBusy("");
       }
     },
-    [guest, onError, pageId, t],
+    [active, currentRef, guest, insertRef, pageId, sizesRef, t],
   );
   const placeOf = (choice: string): Place => (choice === "start" ? { at: "start" } : choice.startsWith("after:") ? { after: choice.slice(6) } : { after: null });
-  const insertRef = useRef(insert);
-  insertRef.current = insert;
   // "Einfügen" in the PDF side panel lands here while this notebook was
   // worked in last (modules/ui/pdf-clip.ts).
-  useEffect(() => {
+  useSubscription(() => {
     const el = scroller.current;
-    if (!canEdit || guest || !el) return;
+    if (!canEdit || guest || !el) return () => {};
     const id = `notebook:${pageId}`;
     const off = registerClipTarget({ id, element: () => scroller.current, insert: (clip) => insertClip(clip) });
     const untrack = trackClipTarget(id, el);
@@ -706,17 +763,20 @@ export default function NotebookView({
     };
   }, [canEdit, guest, insertClip, pageId]);
   // "New notebook from PDF".
-  useEffect(() => {
-    if (!canEdit) return;
+  const pdfImporter = useLiveRef(importPdf);
+  const importPending = useCallback(async () => {
+    if (!canEdit || guest) return;
     const file = takeNotebookImport(pageId);
-    if (file) void importPdf(file);
-  }, [canEdit, importPdf, pageId]);
+    if (file) await pdfImporter.current?.(file);
+  }, [canEdit, guest, pdfImporter, pageId]);
+  useAbortableTask(importPending, { onError: reportFailure });
   // All sheets, or those chosen in the overview.
   const exportPdf = async (only?: string[]) => {
     setBusy(t("PDF wird erstellt …", "Creating PDF …"));
     try {
       if (canEdit) await sync.flush();
       const { notebookPdf, notebookPdfSheets } = await import("@/modules/notebooks/ink/notebook-pdf");
+      if (!active.current) return;
       const doc = editor.docRef.current;
       const bytes = await notebookPdf(
         notebookPdfSheets(
@@ -729,9 +789,10 @@ export default function NotebookView({
         },
         { title, loadImage: browserImageLoader((file) => `/api/files/${file}`) },
       );
-      downloadBlob(`${fileName(title)}.pdf`, new Blob([bytes as BlobPart], { type: "application/pdf" }));
-    } catch {
-      onError(t("Das PDF konnte nicht erstellt werden.", "The PDF could not be created."));
+      if (!active.current) return;
+      downloadBlob(`${fileName(title)}.pdf`, new Blob([bytes.slice()], { type: "application/pdf" }));
+    } catch (e) {
+      if (!(e instanceof Error && e.name === "AbortError")) active.current?.onError(t("Das PDF konnte nicht erstellt werden.", "The PDF could not be created."));
     } finally {
       setBusy("");
     }
@@ -739,33 +800,33 @@ export default function NotebookView({
 
   // ---- Convert to text ----
   const convert = async (sheetId: string) => {
-    const size = sizesRef.current.get(sheetId);
+    const size = sizesRef.current?.get(sheetId);
     if (!size) return;
     setBusy(t("Handschrift wird erkannt …", "Recognising handwriting …"));
-    const result = await convertSelection(editor, size);
-    setBusy("");
-    if (result === "empty") setNotice({ text: t("In der Auswahl wurde kein Text erkannt.", "No text was recognised in the selection.") });
-    if (result === "failed") setNotice({ text: t("Die Handschrift konnte nicht erkannt werden.", "The handwriting could not be recognised."), error: true });
+    try {
+      const result = await convertSelection(editor, size);
+      if (result === "empty") setNotice({ text: t("In der Auswahl wurde kein Text erkannt.", "No text was recognised in the selection.") });
+      if (result === "failed") setNotice({ text: t("Die Handschrift konnte nicht erkannt werden.", "The handwriting could not be recognised."), error: true });
+    } finally {
+      setBusy("");
+    }
   };
 
   // ---- Page overview, presenting, following ----
   const [overview, setOverview] = useState<"pages" | "outline" | null>(null);
-  const live = useNotebookLive(pageId, member);
+  const live = useNotebookLive(pageId, member && !switchAccount);
   // Presenting (follow: null) or following someone (their user id).
-  const [presentation, setPresentation] = useState<{ follow: string | null } | null>(null);
+  const [presentation, setPresentation] = useState<{ follow: string | null; name?: string } | null>(null);
   const presenter = live.presenters[0] || null;
   const followed = presentation?.follow ? live.presenters.find((p) => p.userId === presentation.follow) || null : null;
   // The presenter stopped: following ends with a word.
-  const wasFollowing = useRef<string | null>(null);
-  useEffect(() => {
-    if (presentation?.follow && followed) wasFollowing.current = followed.name;
-    if (presentation?.follow && !followed && wasFollowing.current) {
-      const name = wasFollowing.current;
-      wasFollowing.current = null;
-      setPresentation(null);
-      setNotice({ text: t(`${name} präsentiert nicht mehr.`, `${name} stopped presenting.`) });
-    }
-  }, [presentation, followed, t]);
+  if (presentation?.follow && followed && presentation.name !== followed.name) {
+    setPresentation({ ...presentation, name: followed.name });
+  } else if (presentation?.follow && !followed && presentation.name) {
+    const name = presentation.name;
+    setPresentation(null);
+    setNotice({ text: t(`${name} präsentiert nicht mehr.`, `${name} stopped presenting.`) });
+  }
   const overviewActions: OverviewActions = {
     show: (sid, y) => requestAnimationFrame(() => show(sid, true, y)),
     move: moveOrder,
@@ -780,39 +841,33 @@ export default function NotebookView({
   };
 
   // ---- Keys ----
-  useEffect(() => {
-    const key = (event: KeyboardEvent) => {
-      if (event.defaultPrevented) return;
-      const target = event.target as HTMLElement | null;
-      if (target?.closest?.("input, textarea, select, [contenteditable=true], [role=dialog]")) return;
-      const mod = event.metaKey || event.ctrlKey;
-      const list = sheetsRef.current;
-      const index = Math.max(0, list.findIndex((s) => s.id === currentRef.current));
-      if (mod && (event.key === "+" || event.key === "=")) {
-        event.preventDefault();
-        zoomStep(1);
-      } else if (mod && event.key === "-") {
-        event.preventDefault();
-        zoomStep(-1);
-      } else if (mod && shortcutLetter(event) === "0") {
-        event.preventDefault();
-        setZoom(1);
-      } else if (mod && shortcutLetter(event) === "s") {
-        event.preventDefault();
-        void sync.flush();
-      } else if (mod && event.shiftKey && event.key === "Enter" && canEdit) {
-        event.preventDefault();
-        void addSheet(currentRef.current || null);
-      } else if (event.altKey && !mod && (event.key === "ArrowDown" || event.key === "ArrowUp")) {
-        const next = list[index + (event.key === "ArrowDown" ? 1 : -1)];
-        if (!next) return;
-        event.preventDefault();
-        show(next.id, true);
-      }
-    };
-    window.addEventListener("keydown", key);
-    return () => window.removeEventListener("keydown", key);
-  }, [addSheet, canEdit, show, sync, zoomStep]);
+  useWindowListener("keydown", (event) => {
+    if (event.defaultPrevented) return;
+    if (event.target instanceof Element && event.target.closest("input, textarea, select, [contenteditable=true], [role=dialog]")) return;
+    const mod = event.metaKey || event.ctrlKey;
+    const index = Math.max(0, sheets.findIndex((s) => s.id === current));
+    if (mod && (event.key === "+" || event.key === "=")) {
+      event.preventDefault();
+      zoomStep(1);
+    } else if (mod && event.key === "-") {
+      event.preventDefault();
+      zoomStep(-1);
+    } else if (mod && shortcutLetter(event) === "0") {
+      event.preventDefault();
+      setZoom(1);
+    } else if (mod && shortcutLetter(event) === "s") {
+      event.preventDefault();
+      flushInk().catch(reportFailure);
+    } else if (mod && event.shiftKey && event.key === "Enter" && canEdit) {
+      event.preventDefault();
+      addSheet(current || null).catch(reportFailure);
+    } else if (event.altKey && !mod && (event.key === "ArrowDown" || event.key === "ArrowUp")) {
+      const next = sheets[index + (event.key === "ArrowDown" ? 1 : -1)];
+      if (!next) return;
+      event.preventDefault();
+      show(next.id, true);
+    }
+  });
 
   // ---- Rendering ----
   const layouts = useMemo(
@@ -847,28 +902,19 @@ export default function NotebookView({
   const [menu, setMenu] = useState<string | null>(null);
   const [dragging, setDragging] = useState<string | null>(null);
   const [dropAt, setDropAt] = useState<number | null>(null);
-  useEffect(() => {
-    if (!menu) return;
-    const close = (event: PointerEvent) => {
-      if (!(event.target as Element | null)?.closest?.(".notebook-menu-anchor")) setMenu(null);
-    };
-    const escape = (event: KeyboardEvent) => {
-      if (event.key !== "Escape") return;
-      event.stopPropagation();
-      setMenu(null);
-    };
-    document.addEventListener("pointerdown", close, true);
-    window.addEventListener("keydown", escape, true);
-    return () => {
-      document.removeEventListener("pointerdown", close, true);
-      window.removeEventListener("keydown", escape, true);
-    };
-  }, [menu]);
+  useEventListener(menu ? globalThis.document : null, "pointerdown", (event) => {
+    if (!(event.target instanceof Element && event.target.closest(".notebook-menu-anchor"))) setMenu(null);
+  }, true);
+  useEventListener(menu ? globalThis.window : null, "keydown", (event) => {
+    if (event.key !== "Escape") return;
+    event.stopPropagation();
+    setMenu(null);
+  }, true);
 
   const sheetMenu = (sheet: NotebookSheet, index: number, close: () => void = () => setMenu(null)) => (
     <div ref={placeStartMenu} className="ink-menu notebook-menu" role="menu" aria-label={t(`Blatt ${index + 1}`, `Sheet ${index + 1}`)}>
       {member && (<>
-      <button type="button" role="menuitem" onClick={() => (close(), void bookmark([sheet.id], !sheet.bookmark))}>
+      <button type="button" role="menuitem" onClick={() => { close(); bookmark([sheet.id], !sheet.bookmark).catch(reportFailure); }}>
         <BookmarkSimple size={16} weight={sheet.bookmark ? "fill" : "regular"} /> {sheet.bookmark ? t("Lesezeichen entfernen", "Remove bookmark") : t("Als Lesezeichen", "Bookmark")}
       </button>
       <button type="button" role="menuitem" onClick={() => (close(), setTitleFor({ kind: "rename", sheet: sheet.id }))}>
@@ -881,7 +927,7 @@ export default function NotebookView({
         <LinkSimple size={16} /> {t("Link einfügen …", "Insert link …")}
       </button>
       </>)}
-      <button type="button" role="menuitem" onClick={() => (close(), void addSheet(sheet.id))}>
+      <button type="button" role="menuitem" onClick={() => { close(); addSheet(sheet.id).catch(reportFailure); }}>
         <Plus size={16} /> {t("Neues Blatt danach", "New sheet after")}
       </button>
       {member && (<>
@@ -892,7 +938,7 @@ export default function NotebookView({
         <FilePdf size={16} /> {t("PDF danach einfügen …", "Insert PDF after …")}
       </button>
       </>)}
-      <button type="button" role="menuitem" onClick={() => (close(), void duplicate(sheet.id))}>
+      <button type="button" role="menuitem" onClick={() => { close(); duplicate(sheet.id).catch(reportFailure); }}>
         <CopySimple size={16} /> {t("Duplizieren", "Duplicate")}
       </button>
       {!sheet.background && member && (
@@ -905,24 +951,25 @@ export default function NotebookView({
           <FolderSimple size={16} /> {t("In anderes Notizbuch …", "To another notebook …")}
         </button>
       )}
-      <button type="button" role="menuitem" disabled={index === 0} onClick={() => (close(), void move(sheet.id, index - 1))}>
+      <button type="button" role="menuitem" disabled={index === 0} onClick={() => { close(); move(sheet.id, index - 1).catch(reportFailure); }}>
         <ArrowUp size={16} /> {t("Nach oben", "Move up")}
       </button>
-      <button type="button" role="menuitem" disabled={index === sheets.length - 1} onClick={() => (close(), void move(sheet.id, index + 1))}>
+      <button type="button" role="menuitem" disabled={index === sheets.length - 1} onClick={() => { close(); move(sheet.id, index + 1).catch(reportFailure); }}>
         <ArrowDown size={16} /> {t("Nach unten", "Move down")}
       </button>
-      <button type="button" role="menuitem" className="danger" disabled={sheets.length <= 1} onClick={() => (close(), void remove([sheet.id]))}>
+      <button type="button" role="menuitem" className="danger" disabled={sheets.length <= 1} onClick={() => { close(); remove([sheet.id]).catch(reportFailure); }}>
         <Trash size={16} /> {t("Löschen", "Delete")}
       </button>
     </div>
   );
 
+  if (switchAccount) return null;
   return (
     <FileSrcContext.Provider value={fileUrl}>
     <div className={`notebook-view${thumbs ? " with-thumbs" : ""}`}>
       <div className="notebook-bar flex flex-wrap items-center [border-bottom:theme(--spacing-fixed-1)_solid_var(--border)] [background:var(--bg)]">
         {canEdit && <InkToolbar editor={editor} toolKeys page={current} label={t("Schreibwerkzeuge", "Writing tools")} />}
-        <div className="notebook-controls flex flex-wrap items-center gap-[var(--action-gap)] p-[theme(--spacing-fixed-6)_theme(--spacing-fixed-10)] ml-auto" role="toolbar" aria-label={t("Notizbuch", "Notebook")}>
+        <div className="notebook-controls flex flex-wrap items-center gap-(--action-gap) p-[theme(--spacing-fixed-6)_theme(--spacing-fixed-10)] ml-auto" role="toolbar" aria-label={t("Notizbuch", "Notebook")}>
           <button
             type="button"
             className={`icon-button${thumbs ? " active" : ""}`}
@@ -980,13 +1027,13 @@ export default function NotebookView({
               </button>
               {menu === "add" && (
                 <div ref={placeMenu} className="ink-menu notebook-menu" role="menu" aria-label={t("Blatt hinzufügen", "Add sheet")}>
-                  <button type="button" role="menuitem" onClick={() => (setMenu(null), void addSheet(current || null))}>
+                  <button type="button" role="menuitem" onClick={() => { setMenu(null); addSheet(current || null).catch(reportFailure); }}>
                     {t("Nach dem aktuellen Blatt", "After the current sheet")}
                   </button>
-                  <button type="button" role="menuitem" onClick={() => (setMenu(null), void addSheet(null))}>
+                  <button type="button" role="menuitem" onClick={() => { setMenu(null); addSheet(null).catch(reportFailure); }}>
                     {t("Am Ende", "At the end")}
                   </button>
-                  <button type="button" role="menuitem" onClick={() => (setMenu(null), void addSheet(null, { at: "start" }))}>
+                  <button type="button" role="menuitem" onClick={() => { setMenu(null); addSheet(null, { at: "start" }).catch(reportFailure); }}>
                     {t("Vor dem ersten Blatt", "Before the first sheet")}
                   </button>
                   {member && (
@@ -998,7 +1045,7 @@ export default function NotebookView({
               )}
             </div>
           )}
-          {canEdit && member && <NotebookInsertMenu pageId={pageId} editor={editor} insert={insert} current={() => currentRef.current} onError={onError} />}
+          {canEdit && member && <NotebookInsertMenu pageId={pageId} editor={editor} insert={insert} current={() => currentRef.current ?? ""} onError={onError} />}
           {canEdit && member && sheets.find((s) => s.id === current && !s.background) && (
             <button type="button" className="icon-button" aria-label={t("Papier ändern", "Change paper")} title={t("Papier ändern", "Change paper")} onClick={() => openPaper(current)}>
               <Rows size={18} />
@@ -1037,7 +1084,7 @@ export default function NotebookView({
                   </button>
                 )}
                 {member && (
-                  <button type="button" role="menuitem" onClick={() => (setMenu(null), void exportPdf())}>
+                  <button type="button" role="menuitem" onClick={() => { setMenu(null); exportPdf().catch(reportFailure); }}>
                     <FileArrowDown size={16} /> {t("Als PDF exportieren", "Export as PDF")}
                   </button>
                 )}
@@ -1085,8 +1132,8 @@ export default function NotebookView({
             onChange={(e) => {
               const file = e.target.files?.[0];
               e.target.value = "";
-              if (file && pdfAttach.current) void attachPdf(file);
-              else if (file) void importPdf(file, pdfPlace.current);
+              if (file && pdfAttach.current) attachPdf(file).catch(reportFailure);
+              else if (file) importPdf(file, pdfPlace.current).catch(reportFailure);
             }}
           />
         </div>
@@ -1122,7 +1169,7 @@ export default function NotebookView({
           attachments={attachments}
           fileUrl={fileUrl}
           canEdit={canEdit}
-          onDetach={(fileId) => void run({ action: "notebook.detach", fileId })}
+          onDetach={(fileId) => { run({ action: "notebook.detach", fileId }).catch(reportFailure); }}
         />
       )}
       {taping && canEdit && member && (
@@ -1187,12 +1234,12 @@ export default function NotebookView({
                       setDropAt(null);
                       if (!moving || at === null) return;
                       const from = sheets.findIndex((s) => s.id === moving);
-                      void move(moving, at > from ? at - 1 : at);
+                      move(moving, at > from ? at - 1 : at).catch(reportFailure);
                     }}
                   >
                     <button
                       type="button"
-                      className="notebook-thumb-open [display:grid] justify-items-center gap-fixed-4 w-full p-fixed-6"
+                      className="notebook-thumb-open display-grid justify-items-center gap-fixed-4 w-full p-fixed-6"
                       aria-current={sheet.id === current ? "page" : undefined}
                       aria-label={t(`Blatt ${index + 1}`, `Sheet ${index + 1}`) + (sheet.title ? `: ${sheet.title}` : "")}
                       title={
@@ -1210,7 +1257,7 @@ export default function NotebookView({
                         if (!canEdit || !e.altKey || (e.key !== "ArrowUp" && e.key !== "ArrowDown")) return;
                         e.preventDefault();
                         e.stopPropagation();
-                        void move(sheet.id, index + (e.key === "ArrowUp" ? -1 : 1));
+                        move(sheet.id, index + (e.key === "ArrowUp" ? -1 : 1)).catch(reportFailure);
                       }}
                     >
                       <span className="notebook-thumb-frame relative block">
@@ -1249,7 +1296,7 @@ export default function NotebookView({
               })}
             </ol>
             {canEdit && (
-              <button type="button" className="notebook-thumb-add flex items-center justify-center gap-fixed-6 w-full mt-fixed-14 p-fixed-8" onClick={() => void addSheet(null)}>
+              <button type="button" className="notebook-thumb-add flex items-center justify-center gap-fixed-6 w-full mt-fixed-14 p-fixed-8" onClick={() => { addSheet(null).catch(reportFailure); }}>
                 <Plus size={16} /> {t("Blatt am Ende", "Sheet at the end")}
               </button>
             )}
@@ -1272,7 +1319,7 @@ export default function NotebookView({
             onClose={() => setOverview(null)}
           />
         )}
-        <div className="notebook-scroll relative flex-[1] min-w-[0] overflow-auto overscroll-contain [touch-action:pan-x_pan-y]" ref={scroller} onScroll={onScroll} {...insert.dropProps}>
+        <div className="notebook-scroll relative flex-1 min-w-[0] overflow-auto overscroll-contain [touch-action:pan-x_pan-y]" ref={scroller} onScroll={onScroll} {...insert.dropProps}>
           <div className="notebook-sheets" ref={sheetsBox} style={{ width }}>
             {sheets.map((sheet, index) => {
               const size = sizes.get(sheet.id)!;
@@ -1303,22 +1350,24 @@ export default function NotebookView({
                     playback={audio.playback}
                     onImageAction={
                       canEdit && member
-                        ? (_action, item) =>
-                            item.file &&
-                            void savePictureAsSticker(item.file, pageId, title || t("Bild", "Picture"))
+                        ? (_action, item) => {
+                            if (!item.file) return;
+                            savePictureAsSticker(item.file, pageId, title || t("Bild", "Picture"))
                               .then(() => setNotice({ text: t("Als Sticker gespeichert – zu finden unter Einfügen › Sticker › Meine Sticker.", "Saved as a sticker – find it under Insert › Stickers › My stickers.") }))
-                              .catch((e: Error) => onError(e.message))
+                              .catch(reportFailure);
+                          }
                         : undefined
                     }
                     onSaveSticker={
                       canEdit && member
-                        ? (items) =>
-                            void saveSelectionAsSticker(items, pageId, t("Auswahl", "Selection"))
+                        ? (items) => {
+                            saveSelectionAsSticker(items, pageId, t("Auswahl", "Selection"))
                               .then(() => setNotice({ text: t("Als Sticker gespeichert – zu finden unter Einfügen › Sticker › Meine Sticker.", "Saved as a sticker – find it under Insert › Stickers › My stickers.") }))
-                              .catch((e: Error) => onError(e.message))
+                              .catch(reportFailure);
+                          }
                         : undefined
                     }
-                    onConvert={canEdit && member && canRecognize ? () => void convert(sheet.id) : undefined}
+                    onConvert={canEdit && member && canRecognize ? () => { convert(sheet.id).catch(reportFailure); } : undefined}
                     aiPageId={canEdit && member ? pageId : undefined}
                     onOutline={canEdit && member ? (title, y) => outlineFromSelection(sheet.id, title, y) : undefined}
                     label={t(`Handschrift auf Blatt ${index + 1}`, `Handwriting on sheet ${index + 1}`)}
@@ -1347,7 +1396,7 @@ export default function NotebookView({
                       color={tapeColor}
                       sheetNumber={index + 1}
                       onToggle={toggleTape}
-                      onChange={canEdit && member ? (tapes) => void saveTapes(sheet.id, tapes) : undefined}
+                      onChange={canEdit && member ? (tapes) => { saveTapes(sheet.id, tapes).catch(reportFailure); } : undefined}
                     />
                   )}
                   {sheet.links && (
@@ -1358,7 +1407,7 @@ export default function NotebookView({
                       areas={!canEdit || !member || editor.tool === "lasso" || editor.tool === "laser"}
                       sheetName={sheetName}
                       onFollow={followLink}
-                      onChange={(links) => void saveLinks(sheet.id, links)}
+                      onChange={(links) => { saveLinks(sheet.id, links).catch(reportFailure); }}
                       onEdit={(link) => setLinking({ sheet: sheet.id, link })}
                     />
                   )}
@@ -1366,7 +1415,7 @@ export default function NotebookView({
               );
             })}
             {canEdit && (
-              <button type="button" className="notebook-add-end flex items-center gap-fixed-8 m-[theme(--spacing-fixed-4)_0_theme(--spacing-fixed-30)] p-[theme(--spacing-fixed-10)_theme(--spacing-fixed-18)]" onClick={() => void addSheet(null)}>
+              <button type="button" className="notebook-add-end flex items-center gap-fixed-8 m-[theme(--spacing-fixed-4)_0_theme(--spacing-fixed-30)] p-[theme(--spacing-fixed-10)_theme(--spacing-fixed-18)]" onClick={() => { addSheet(null).catch(reportFailure); }}>
                 <Plus size={18} /> {t("Blatt hinzufügen", "Add sheet")}
               </button>
             )}
@@ -1382,11 +1431,11 @@ export default function NotebookView({
         pageId={pageId}
         onError={onError}
         onClose={() => setPaperFor(null)}
-        onApply={(draft, scope) => void savePaper(draft, scope)}
+        onApply={(draft, scope) => { savePaper(draft, scope).catch(reportFailure); }}
       />
       <Modal sheet open={!!inserting} onClose={() => setInserting(null)} title={t("PDF einfügen", "Insert PDF")} className="notebook-insert-dialog">
-        <div className="notebook-paper-form [display:grid] gap-fixed-14">
-          <fieldset className="notebook-insert-mode [display:grid] gap-fixed-8 m-[0_0_theme(--spacing-fixed-14)] p-[0] [border:0]">
+        <div className="notebook-paper-form display-grid gap-fixed-14">
+          <fieldset className="notebook-insert-mode display-grid gap-fixed-8 m-[0_0_theme(--spacing-fixed-14)] p-[0] [border:0]">
             <legend className="sr-only">{t("Wie das PDF ins Notizbuch kommt", "How the PDF goes into the notebook")}</legend>
             <label>
               <input type="radio" name="notebook-pdf-mode" checked={pdfMode === "sheets"} onChange={() => setPdfMode("sheets")} />
@@ -1465,7 +1514,7 @@ export default function NotebookView({
         initial={titleFor ? sheets.find((s) => s.id === titleFor.sheet)?.title || "" : ""}
         submit={titleFor?.kind === "chapter" ? t("Hinzufügen", "Add") : t("Speichern", "Save")}
         onClose={() => setTitleFor(null)}
-        onSave={(value) => void saveTitle(value)}
+        onSave={(value) => { saveTitle(value).catch(reportFailure); }}
       />
       <TransferDialog
         open={!!transferring}
@@ -1473,7 +1522,7 @@ export default function NotebookView({
         count={transferring?.length || 0}
         canMove={!!transferring && transferring.length < sheets.length}
         onClose={() => setTransferring(null)}
-        onTransfer={(target, mode, place) => void transfer(target, mode, place)}
+        onTransfer={(target, mode, place) => { transfer(target, mode, place).catch(reportFailure); }}
       />
       <LinkDialog
         open={!!linking}
@@ -1482,13 +1531,13 @@ export default function NotebookView({
         sheetId={linking?.sheet || ""}
         link={linking?.link || null}
         onClose={() => setLinking(null)}
-        onSave={(value) => void saveLink(value)}
+        onSave={(value) => { saveLink(value).catch(reportFailure); }}
         onDelete={
           linking?.link
             ? () => {
                 const at = linking;
                 setLinking(null);
-                if (at?.link) void saveLinks(at.sheet, (sheets.find((s) => s.id === at.sheet)?.links || []).filter((l) => l.id !== at.link!.id));
+                if (at?.link) saveLinks(at.sheet, (sheets.find((s) => s.id === at.sheet)?.links || []).filter((l) => l.id !== at.link!.id)).catch(reportFailure);
               }
             : undefined
         }

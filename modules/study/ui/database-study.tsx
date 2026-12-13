@@ -1,4 +1,3 @@
-import { displayDate } from "@/modules/shared/display-date";
 "use client";
 // The view "Lernen" of a database (docs/specs/flashcards.md §2.4): the deck's
 // overview for the person – what is left today (new · learning · due), the
@@ -17,7 +16,12 @@ import { displayDate } from "@/modules/shared/display-date";
 // forgotten cards, reviewing ahead, previewing, cramming
 // (modules/study/ui/custom-study.tsx).
 import { clockOptions } from "@/modules/ui/clock";
-import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
+import { useCallback, useId, useMemo, useState } from "react";
+import { isOneOf } from "@/modules/shared/is-one-of";
+import { useSubscription } from "@/modules/ui/ui/effects";
+import { useQueryClient } from "@tanstack/react-query";
+import { usePanelKey, usePanelQuery } from "@/modules/ui/ui/query-boundary";
+import { displayDate } from "@/modules/shared/display-date";
 import dynamic from "@/modules/ui/ui/lazy-view";
 import * as Dropdown from "@/modules/ui/ui/dropdown-menu";
 import { Brain, CalendarCheck, ChartBar, ChatCircleText, Cards, CaretDown, Rows, DownloadSimple, GearSix, Lightning, ListBullets, Play, SlidersHorizontal, Sparkle, UploadSimple } from "@phosphor-icons/react";
@@ -29,16 +33,16 @@ import { SettingsBlock, SettingsDialog, SettingsFooter, SettingsGroup, SettingsR
 import { useAiAvailability } from "@/modules/ui/ui/ai-context";
 import { safeCollisionPadding } from "@/modules/ui/ui/safe-area";
 import { StudyFocus } from "./focus";
-import type { StudyOverview } from "./focus-core";
+import type { Ready, StudyOverview } from "./focus-core";
 import { NotOffline, studyLoad, useStudyPending } from "./offline";
 import { StudyPendingNote } from "./pending";
 import { tr } from "@/modules/i18n/locale-tag";
 import { formatNumber } from "@/modules/database-model/field-format";
-import { StudyImport } from "./import";
+import { StudyImport, type ImportRows } from "./import";
 import { StudyStatsPanel } from "./stats";
 import { deriveCards, needsDocument } from "@/modules/study/study-content";
 import { filterCount, effectiveFilterGroup } from "@/modules/database-model/database-filters";
-import { DECK_OPTION_KEYS, STUDY_FIELD_TYPES, cardTypes, deckOptions, suggestStudySettings, studySettingsSchema, typeOfOption, type CardType, type DeckOptions, type StudySettings } from "@/modules/shared/study-schema";
+import { DECK_OPTION_KEYS, STUDY_FIELD_TYPES, cardTypes, deckOptions, suggestStudySettings, studySettingsSchema, typedCompareSchema, type studyPrefsInput, typeOfOption, type CardType, type DeckOptions, type StudySettings } from "@/modules/shared/study-schema";
 import type { Database, Page, Row, View } from "@/modules/shared/types";
 import { openFlashcardsAi } from "@/modules/ui/ui/flashcards-ai";
 import { localZone } from "@/modules/ui/ui/format";
@@ -71,16 +75,16 @@ const NUMBER = "w-[6.875rem]";
 
 // From the server, or offline from the device's copy of the deck
 // (modules/study/ui/offline.ts).
-async function loadStudy(pageId: string, viewId: string | undefined, limit: number, userId?: string) {
+async function loadStudy(pageId: string, viewId: string, zone: string, signal: AbortSignal, userId?: string) {
   try {
-    return await studyLoad<StudyOverview>(pageId, { viewId, limit, zone: localZone(), userId });
+    return await studyLoad(pageId, { viewId, limit: 0, zone, userId, signal });
   } catch (error) {
     if (error instanceof NotOffline) throw new Error(tr("Dieser Stapel ist auf diesem Gerät nicht offline verfügbar.", "This deck is not available offline on this device."));
     throw error;
   }
 }
 
-export default function DatabaseStudy({
+export default function DatabaseStudy<Result>({
   page,
   database,
   view,
@@ -96,7 +100,7 @@ export default function DatabaseStudy({
   view: View;
   rows: Row[];
   editable: boolean;
-  act: (b: Record<string, unknown>) => Promise<unknown>;
+  act: (command: ImportRows | { action: "study.settings"; settings: StudySettings }) => Promise<Result>;
   onOpenRow?: (rowId: string) => void;
   // Opened by a link that starts the session (#340): once the deck is there.
   startSession?: boolean;
@@ -106,10 +110,12 @@ export default function DatabaseStudy({
   const mapping = database.settings?.study;
   // "Mit KI erstellen" (modules/study/ui/ai-cards.tsx, opened by workspace-app).
   const aiCards = useAiAvailability("flashcards", null);
-  const [overview, setOverview] = useState<StudyOverview | null>(null),
-    [error, setError] = useState(""),
-    [setup, setSetup] = useState(false),
-    [prefs, setPrefs] = useState(false),
+  // A new study view of a database without a mapping opens the setup.
+  const needsSetup = !mapping && editable;
+  const [autoSetup, setAutoSetup] = useState(needsSetup);
+  const [setup, setSetup] = useState(needsSetup),
+    [prefs, setPrefs] = useState<Ready | null>(null),
+    [commandError, setError] = useState(""),
     [optimizing, setOptimizing] = useState(false),
     [session, setSession] = useState(false),
     [importing, setImporting] = useState(false),
@@ -119,57 +125,60 @@ export default function DatabaseStudy({
     [custom, setCustom] = useState<import("./custom-study").CustomStudyChoice | null>(null),
     [statsVersion, setStatsVersion] = useState(0),
     [notice, setNotice] = useState("");
-  // Ratings made offline that wait on this device (modules/study/ui/offline.ts).
-  const userRef = useRef<string | undefined>(undefined);
-  const pending = useStudyPending(overview?.userId, page.id);
-  const reload = useCallback(async () => {
-    try {
-      const next = await loadStudy(page.id, view.id, 0, userRef.current);
-      userRef.current = next.userId ?? userRef.current;
-      setOverview(next);
-      setError("");
-    } catch (e) {
-      setError((e as Error).message);
-    }
-  }, [page.id, view.id]);
-  // Sent meanwhile: the counts again.
-  const sentRef = useRef(pending);
-  useEffect(() => {
-    if (sentRef.current > pending) void reload();
-    sentRef.current = pending;
-  }, [pending, reload]);
-  const mappingKey = JSON.stringify(mapping || null);
-  const filterKey = JSON.stringify(effectiveFilterGroup(view));
-  useEffect(() => {
-    void reload();
-  }, [reload, mappingKey, filterKey, database.version]);
+  if (autoSetup !== needsSetup) {
+    setAutoSetup(needsSetup);
+    if (needsSetup) setSetup(true);
+  }
+
+  const client = useQueryClient();
+  const zone = localZone();
+  const key = ["study-overview", page.id, view.id, zone, mapping, effectiveFilterGroup(view), database.version];
+  const queryKey = usePanelKey(key);
+  const { data: overview, error: loadError, refetch } = usePanelQuery(key, (signal) =>
+    loadStudy(page.id, view.id, zone, signal, queryKey[1]),
+  );
+  const error = commandError || loadError?.message;
+  const prefsOverview = prefs && (overview?.configured ? overview : prefs);
+  const own = prefsOverview?.prefs;
+  const setOverview = (next: StudyOverview) => {
+    if (!client.getQueryState(queryKey)) return;
+    const canceled = client.cancelQueries({ queryKey, exact: true });
+    client.setQueryData(queryKey, next);
+    setError("");
+    return canceled;
+  };
+  const reload = () => {
+    setError("");
+    return refetch();
+  };
+  // Ratings made offline that wait on this device. Once sent, refresh the counts.
+  const pending = useStudyPending(queryKey[1], page.id, false, reload);
   // Cards added elsewhere (the AI dialog, modules/study/ui/ai-cards.tsx).
-  useEffect(() => {
+  useSubscription(() => {
     const changed = (event: Event) => {
-      if ((event as CustomEvent<string>).detail === page.id) void reload();
+      if (event instanceof CustomEvent && event.detail === page.id) {
+        setError("");
+        return refetch();
+      }
     };
     window.addEventListener("flowplan:study-changed", changed);
     return () => window.removeEventListener("flowplan:study-changed", changed);
-  }, [reload, page.id]);
-  useEffect(() => {
-    if (!startSession || !overview) return;
+  }, [refetch, page.id]);
+  const openSession = useCallback((node: HTMLDivElement | null) => {
+    if (!node || !startSession || !overview) return;
     if (overview.configured && overview.total > 0) setSession(true);
     onSessionStarted?.();
   }, [startSession, overview, onSessionStarted]);
-  // A new study view of a database without a mapping opens the setup.
-  useEffect(() => {
-    if (!mapping && editable) setSetup(true);
-  }, [mapping, editable]);
   const more = async (b: { new?: number; review?: number }) => {
     try {
-      setOverview(await api<StudyOverview>("/api/command", { action: "study.prefs", pageId: page.id, zone: localZone(), more: b }));
+      await setOverview(await api<StudyOverview>("/api/command", { action: "study.prefs", pageId: page.id, zone: localZone(), more: b }));
     } catch (e) {
-      setError((e as Error).message);
+      setError(e instanceof Error ? e.message : String(e));
     }
   };
-  const setupDialog = (
+  const setupDialog = setup && editable && (
     <StudySetup
-      open={setup}
+      key={JSON.stringify([mapping, database.fields])}
       onClose={() => setSetup(false)}
       database={database}
       rows={rows}
@@ -184,7 +193,7 @@ export default function DatabaseStudy({
   );
   if (!mapping || (overview && !overview.configured))
     return (
-      <div className={`${OVERVIEW} items-center text-center mx-auto mt-10 mb-0 max-w-130 text-muted-foreground`}>
+      <div ref={openSession} className={`${OVERVIEW} items-center text-center mx-auto mt-10 mb-0 max-w-130 text-muted-foreground`}>
         <Cards size={32} aria-hidden />
         <h3 className="text-foreground m-0">{t("Lernkarten aus dieser Datenbank", "Flashcards from this database")}</h3>
         <p className="muted">
@@ -207,7 +216,7 @@ export default function DatabaseStudy({
   const left = counts ? counts.new + counts.learning + counts.review : 0;
   const filters = filterCount(effectiveFilterGroup(view));
   return (
-    <div className={`${OVERVIEW} max-w-[47.5rem]`}>
+    <div ref={openSession} className={`${OVERVIEW} max-w-190`}>
       <section className="study-today" aria-labelledby={`study-today-${view.id}`}>
         <h3 id={`study-today-${view.id}`} className="mx-0 mt-0 mb-2.5 text-lg">{t("Heute", "Today")}</h3>
         {error && <p className="study-error" role="alert">{error}</p>}
@@ -238,10 +247,10 @@ export default function DatabaseStudy({
             </Dropdown.Trigger>
             <Dropdown.Portal>
               <Dropdown.Content collisionPadding={safeCollisionPadding()} className="dropdown" align="start" sideOffset={4}>
-                <Dropdown.Item className="dropdown-item" onSelect={() => void more({ new: 10 })}>
+                <Dropdown.Item className="dropdown-item" onSelect={() => more({ new: 10 })}>
                   <span>{t("+10 neue Karten", "+10 new cards")}</span>
                 </Dropdown.Item>
-                <Dropdown.Item className="dropdown-item" onSelect={() => void more({ review: 50 })}>
+                <Dropdown.Item className="dropdown-item" onSelect={() => more({ review: 50 })}>
                   <span>{t("+50 Wiederholungen", "+50 reviews")}</span>
                 </Dropdown.Item>
               </Dropdown.Content>
@@ -299,7 +308,7 @@ export default function DatabaseStudy({
             <button className="button compact" onClick={() => !needsConnection() && setCardList(true)}>
               <ListBullets aria-hidden /> {t("Kartenliste", "Card list")}
             </button>
-            <button className="button compact" onClick={() => setPrefs(true)}>
+            <button className="button compact" onClick={() => setPrefs(overview)}>
               <SlidersHorizontal aria-hidden /> {t("Meine Einstellungen", "My settings")}
             </button>
             {editable && (
@@ -352,9 +361,8 @@ export default function DatabaseStudy({
           <StudyStatsPanel pageId={page.id} version={statsVersion} />
         </section>
       )}
-      {mapping && editable && (
+      {mapping && editable && importing && (
         <StudyImport
-          open={importing}
           onClose={() => setImporting(false)}
           database={database}
           settings={mapping}
@@ -362,27 +370,27 @@ export default function DatabaseStudy({
           onDone={(count) => {
             setImporting(false);
             setNotice(count === 1 ? t("1 Eintrag importiert.", "1 record imported.") : t(`${count} Einträge importiert.`, `${count} records imported.`));
-            void reload();
+            return reload();
           }}
         />
       )}
       {setupDialog}
-      {overview?.configured && (
+      {prefsOverview && own && (
         <StudyPrefs
-          open={prefs}
-          onClose={() => setPrefs(false)}
-          overview={overview}
+          onClose={() => setPrefs(null)}
+          overview={prefsOverview}
+          key={JSON.stringify([own.newPerDay, own.reviewsPerDay, own.retention, own.options])}
           onSave={async (b) => {
             try {
-              setOverview(await api<StudyOverview>("/api/command", { action: "study.prefs", pageId: page.id, zone: localZone(), ...b }));
-              setPrefs(false);
+              await setOverview(await api<StudyOverview>("/api/command", { action: "study.prefs", pageId: page.id, zone: localZone(), ...b }));
+              setPrefs(null);
             } catch (e) {
-              setError((e as Error).message);
+              setError(e instanceof Error ? e.message : String(e));
             }
           }}
           onOptimize={() => {
             if (needsConnection()) return;
-            setPrefs(false);
+            setPrefs(null);
             setOptimizing(true);
           }}
         />
@@ -393,10 +401,11 @@ export default function DatabaseStudy({
           onClose={() => setOptimizing(false)}
           pageId={page.id}
           onApplied={(next, message) => {
-            setOverview(next);
+            const updated = setOverview(next);
             setOptimizing(false);
             setNotice(message);
             setStatsVersion((v) => v + 1);
+            return updated;
           }}
         />
       )}
@@ -406,8 +415,9 @@ export default function DatabaseStudy({
           viewId={view.id}
           onClose={() => setCardList(false)}
           onChanged={(next) => {
-            setOverview(next);
+            const updated = setOverview(next);
             setStatsVersion((v) => v + 1);
+            return updated;
           }}
           onEdit={
             onOpenRow
@@ -437,7 +447,7 @@ export default function DatabaseStudy({
           onClose={() => {
             setCustom(null);
             setStatsVersion((v) => v + 1);
-            void reload();
+            return reload();
           }}
         />
       )}
@@ -449,15 +459,16 @@ export default function DatabaseStudy({
           onClose={() => {
             setSession(false);
             setStatsVersion((v) => v + 1);
-            void reload();
+            return reload();
           }}
           onEdit={
             onOpenRow
               ? (rowId) => {
                   setSession(false);
                   setStatsVersion((v) => v + 1);
-                  void reload();
+                  const updated = reload();
                   onOpenRow(rowId);
+                  return updated;
                 }
               : undefined
           }
@@ -467,14 +478,14 @@ export default function DatabaseStudy({
   );
 }
 
-type SideChoice = string;
 const sideValue = (side: StudySettings["front"] | StudySettings["back"]) => ("field" in side ? `field:${side.field}` : `document:${side.document}`);
-const sideOf = (value: SideChoice) => (value.startsWith("field:") ? { field: value.slice(6) } : { document: value.slice(9) });
+const frontOf = (value: string): StudySettings["front"] => value.startsWith("field:") ? { field: value.slice(6) } : { document: "above" };
+const backOf = (value: string): StudySettings["back"] => value.startsWith("field:") ? { field: value.slice(6) } : { document: value === "document:below" ? "below" : "all" };
 
 type SetupSection = "fields" | "type" | "answers" | "limits" | "options";
 // "Karten einrichten" (§2.2): front and back from properties or the record's
 // document, hint and extra, the reverse card and the deck's defaults.
-function StudySetup({ open, onClose, database, rows, onSave }: { open: boolean; onClose: () => void; database: Database; rows: Row[]; onSave: (settings: StudySettings) => Promise<void> }) {
+function StudySetup({ onClose, database, rows, onSave }: { onClose: () => void; database: Database; rows: Row[]; onSave: (settings: StudySettings) => Promise<void> }) {
   const t = useT();
   // The cloze shortcut only where it can be pressed, written for this system.
   const keyHints = useKeyboardHints();
@@ -485,12 +496,6 @@ function StudySetup({ open, onClose, database, rows, onSave }: { open: boolean; 
   const [optionsValid, setOptionsValid] = useState(true);
   const [section, setSection] = useState<SetupSection>("fields");
   const formId = useId();
-  useEffect(() => {
-    if (open) setDraft(database.settings?.study || suggestStudySettings(database.fields));
-  }, [open, database.settings?.study, database.fields]);
-  useEffect(() => {
-    if (open) setSection("fields");
-  }, [open]);
   const same = sideValue(draft.front) === sideValue(draft.back);
   // The preview counts cards of properties; document sides are counted by
   // the server (the documents are not loaded here).
@@ -542,7 +547,6 @@ function StudySetup({ open, onClose, database, rows, onSave }: { open: boolean; 
   const hintLabel = t("Hinweis (vor dem Aufdecken)", "Hint (before revealing)"),
     extraLabel = t("Zusatz (nach dem Aufdecken)", "Extra (after revealing)"),
     choicesLabel = t("Antwortoptionen (Multiple Choice)", "Answer options (multiple choice)");
-  if (!open) return null;
   return (
     <SettingsDialog
       title={t("Karten einrichten", "Set up cards")}
@@ -602,7 +606,7 @@ function StudySetup({ open, onClose, database, rows, onSave }: { open: boolean; 
           )}
           <SettingsGroup title={t("Karte", "Card")}>
             <SettingsRow label={t("Vorderseite", "Front")}>
-              <Select aria-label={t("Vorderseite", "Front")} value={sideValue(draft.front)} onChange={(e) => setDraft({ ...draft, front: sideOf(e.target.value) as StudySettings["front"] })}>
+              <Select aria-label={t("Vorderseite", "Front")} value={sideValue(draft.front)} onChange={(e) => setDraft({ ...draft, front: frontOf(e.target.value) })}>
                 {fields.map((f) => (
                   <option key={f.id} value={`field:${f.id}`}>
                     {f.name}
@@ -612,7 +616,7 @@ function StudySetup({ open, onClose, database, rows, onSave }: { open: boolean; 
               </Select>
             </SettingsRow>
             <SettingsRow label={t("Rückseite", "Back")}>
-              <Select aria-label={t("Rückseite", "Back")} value={sideValue(draft.back)} onChange={(e) => setDraft({ ...draft, back: sideOf(e.target.value) as StudySettings["back"] })}>
+              <Select aria-label={t("Rückseite", "Back")} value={sideValue(draft.back)} onChange={(e) => setDraft({ ...draft, back: backOf(e.target.value) })}>
                 {fields.map((f) => (
                   <option key={f.id} value={`field:${f.id}`}>
                     {f.name}
@@ -675,7 +679,7 @@ function StudySetup({ open, onClose, database, rows, onSave }: { open: boolean; 
                 key={key}
                 label={label}
                 checked={draft.typedCompare?.[key] ?? key !== "ignoreAccents"}
-                onChange={(checked) => setDraft({ ...draft, typedCompare: { ...studySettingsSchema.shape.typedCompare.parse(draft.typedCompare), [key]: checked } })}
+                onChange={(checked) => setDraft({ ...draft, typedCompare: { ...typedCompareSchema.parse(draft.typedCompare ?? {}), [key]: checked } })}
               />
             ))}
           </SettingsGroup>
@@ -753,13 +757,13 @@ function StudySetup({ open, onClose, database, rows, onSave }: { open: boolean; 
 // its options mapped to types (suggested by their names).
 function CardTypeSetting({ draft, setDraft, database }: { draft: StudySettings; setDraft: (s: StudySettings) => void; database: Database }) {
   const t = useT();
-  const names: Record<CardType, string> = {
+  const names = {
     basic: t("Vorder-/Rückseite", "Front/back"),
     cloze: t("Lückentext", "Cloze"),
     typed: t("Antwort eintippen", "Type the answer"),
     choice: t("Multiple Choice", "Multiple choice"),
     occlusion: t("Bildverdeckung", "Image occlusion"),
-  };
+  } satisfies Record<CardType, string>;
   const selects = database.fields.filter((f) => f.type === "select");
   const fromField = "field" in draft.type ? draft.type : null;
   const field = fromField ? selects.find((f) => f.id === fromField.field) : undefined;
@@ -773,7 +777,8 @@ function CardTypeSetting({ draft, setDraft, database }: { draft: StudySettings; 
           value={fromField ? `field:${fromField.field}` : draft.type && "fixed" in draft.type ? draft.type.fixed : "basic"}
           onChange={(e) => {
             const value = e.target.value;
-            setDraft({ ...draft, type: value.startsWith("field:") ? { field: value.slice(6) } : { fixed: value as CardType } });
+            if (value.startsWith("field:")) setDraft({ ...draft, type: { field: value.slice(6) } });
+            else if (isOneOf(cardTypes, value)) setDraft({ ...draft, type: { fixed: value } });
           }}
         >
           {shown.map((c) => (
@@ -797,7 +802,10 @@ function CardTypeSetting({ draft, setDraft, database }: { draft: StudySettings; 
                 <Select
                   aria-label={t(`Kartentyp für „${option}“`, `Card type for “${option}”`)}
                   value={typeOfOption(option, fromField.map)}
-                  onChange={(e) => setDraft({ ...draft, type: { field: fromField.field, map: { ...(fromField.map || {}), [option]: e.target.value as CardType } } })}
+                  onChange={(e) => {
+                    const value = e.target.value;
+                    if (isOneOf(cardTypes, value)) setDraft({ ...draft, type: { field: fromField.field, map: { ...fromField.map, [option]: value } } });
+                  }}
                 >
                   {shown.map((c) => (
                     <option key={c} value={c}>
@@ -837,16 +845,14 @@ function CardTypeSetting({ draft, setDraft, database }: { draft: StudySettings; 
 // "Meine Einstellungen": the person's own limits and retention for this
 // deck; empty keeps the deck's.
 function StudyPrefs({
-  open,
   onClose,
   overview,
   onSave,
   onOptimize,
 }: {
-  open: boolean;
   onClose: () => void;
-  overview: Extract<StudyOverview, { configured: true }>;
-  onSave: (b: { newPerDay: number | null; reviewsPerDay: number | null; retention: number | null; options: Record<string, unknown> }) => Promise<void>;
+  overview: Ready;
+  onSave: (b: Required<ReturnType<typeof studyPrefsInput.parse>>) => Promise<void>;
   onOptimize: () => void;
 }) {
   const t = useT();
@@ -855,36 +861,28 @@ function StudyPrefs({
   const modelDate = model?.at ? displayDate(model.at) : "";
   const own = overview.prefs,
     deck = overview.deckDefaults;
-  const [draft, setDraft] = useState({ newPerDay: "", reviewsPerDay: "", retention: "" });
+  const [draft, setDraft] = useState(() => ({
+    newPerDay: own.newPerDay === null ? "" : String(own.newPerDay),
+    reviewsPerDay: own.reviewsPerDay === null ? "" : String(own.reviewsPerDay),
+    retention: own.retention === null ? "" : String(Math.round(own.retention * 100)),
+  }));
   // Own deck options (#811): a missing key keeps the deck's.
-  const [options, setOptions] = useState<Partial<DeckOptions>>({}),
-    [optionsValid, setOptionsValid] = useState(true);
-  const ownOptionsKey = JSON.stringify(own.options ?? {});
-  useEffect(() => {
-    if (open)
-      setDraft({
-        newPerDay: own.newPerDay === null ? "" : String(own.newPerDay),
-        reviewsPerDay: own.reviewsPerDay === null ? "" : String(own.reviewsPerDay),
-        retention: own.retention === null ? "" : String(Math.round(own.retention * 100)),
-      });
-    if (open) {
-      setOptions(JSON.parse(ownOptionsKey));
-      setOptionsValid(true);
-    }
-  }, [open, own.newPerDay, own.reviewsPerDay, own.retention, ownOptionsKey]);
+  const [options, setOptions] = useState<Partial<DeckOptions>>(own.options ?? {}),
+    [optionsValid, setOptionsValid] = useState(true),
+    [reset, setReset] = useState(0);
   const parsed = (value: string, min: number, max: number) => {
     if (!value.trim()) return null;
     const n = Math.round(Number(value));
     return Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : null;
   };
   return (
-    <Modal open={open} onClose={onClose} title={t("Meine Einstellungen", "My settings")} sheet>
+    <Modal open onClose={onClose} title={t("Meine Einstellungen", "My settings")} sheet>
       <form
         onSubmit={(e) => {
           e.preventDefault();
           if (!optionsValid) return;
           const retention = parsed(draft.retention, 70, 99);
-          void onSave({
+          return onSave({
             newPerDay: parsed(draft.newPerDay, 0, 9999),
             reviewsPerDay: parsed(draft.reviewsPerDay, 0, 99999),
             retention: retention === null ? null : retention / 100,
@@ -911,8 +909,9 @@ function StudyPrefs({
             "A higher retention means reviewing more often and forgetting less. 90 % suits most people.",
           )}
         </p>
-        {open && deck.options && (
+        {deck.options && (
           <DeckOptionsFields
+            key={reset}
             value={options}
             defaults={deck.options}
             onChange={(value, valid) => {
@@ -953,6 +952,7 @@ function StudyPrefs({
             onClick={() => {
               setDraft({ newPerDay: "", reviewsPerDay: "", retention: "" });
               setOptions({});
+              setReset((n) => n + 1);
               setOptionsValid(true);
             }}
           >

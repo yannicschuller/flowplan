@@ -39,14 +39,14 @@ import { requirePlaintextSpace } from "@/modules/auth/e2ee-server";
 import { spaceColorSchema } from "@/modules/workspaces/space-appearance";
 import type { Field, Filter, FilterGroup, FilterNode, Identity, Page, Space, View } from "@/modules/shared/types";
 
-export type StructureTool = {
+export type StructureTool<Result = unknown> = {
   name: string;
   title: string;
   description: string;
   input: z.ZodObject;
   write: boolean;
   destructive?: boolean;
-  run: (user: Identity, args: never) => unknown;
+  run: (user: Identity, args: never) => Result;
 };
 
 // ---- Views ----
@@ -56,7 +56,7 @@ export type StructureTool = {
 export const VIEW_LAYOUTS = ["table", "board", "calendar", "gallery", "list", "timeline", "form", "chart", "feed", "checklist"] as const;
 const MAX_VIEWS = 30;
 // Settings that only one layout uses.
-const LAYOUT_SETTINGS: Record<string, readonly View["type"][]> = {
+const LAYOUT_SETTINGS = {
   calendar: ["calendar"],
   timeline: ["timeline"],
   gallery: ["gallery"],
@@ -66,15 +66,38 @@ const LAYOUT_SETTINGS: Record<string, readonly View["type"][]> = {
   tree: ["table"],
   wrapCells: ["table"],
   tintColumns: ["board"],
-};
+} satisfies Partial<Record<keyof SettingsIn, View["type"][]>>;
+function hasLayoutRestriction(key: string): key is keyof typeof LAYOUT_SETTINGS {
+  return Object.hasOwn(LAYOUT_SETTINGS, key);
+}
 // Property references inside the layouts' settings (shown by name, given by
 // name or ID).
-const REFERENCES: Record<string, { one: string[]; many: string[] }> = {
+const REFERENCES = {
   timeline: { one: ["milestoneField", "dependencyField", "hierarchyField", "colorField"], many: ["labelFields"] },
   chart: { one: ["xField", "yField", "seriesField", "targetField"], many: [] },
   gallery: { one: ["fieldId"], many: [] },
   checklist: { one: [], many: ["meta"] },
-};
+} as const;
+type Layout = keyof typeof REFERENCES;
+type ReferenceKeys = (typeof REFERENCES)[Layout];
+type FieldReferences = Partial<Record<ReferenceKeys["one"][number], string>>
+  & Partial<Record<ReferenceKeys["many"][number], string[]>>
+  & Pick<NonNullable<View["chart"]>, "measures">;
+
+function mapReferences<Config extends FieldReferences>(config: Config, kind: Layout, resolve: (key: string) => string) {
+  const out = { ...config };
+  for (const key of REFERENCES[kind].one) {
+    const value = out[key];
+    if (value !== undefined && z.util.getParsedType(value) === "string") out[key] = resolve(value);
+  }
+  for (const key of REFERENCES[kind].many) {
+    const values = out[key];
+    if (Array.isArray(values)) out[key] = values.map((id) => resolve(id));
+  }
+  if (kind === "chart" && Array.isArray(out.measures))
+    out.measures = out.measures.map((m) => ({ ...m, field: resolve(m.field) }));
+  return out;
+}
 
 const property = z.string().min(1).max(500);
 const condition = z.object({
@@ -175,14 +198,15 @@ export function viewInfo(view: View, fields: Field[]) {
     return {
       property: name(f.field),
       op: f.op,
-      ...(f.value !== "" ? { value: f.value } : {}),
-      ...(f.values?.length ? { values: f.values } : {}),
-      ...(f.to ? { to: f.to } : {}),
-      ...(f.days !== undefined ? { days: f.days } : {}),
-      ...(f.timeZone ? { timeZone: f.timeZone } : {}),
+      ...(f.value !== "" && { value: f.value }),
+      ...(!!f.values?.length && { values: f.values }),
+      ...(!!f.to && { to: f.to }),
+      ...(f.days !== undefined && { days: f.days }),
+      ...(!!f.timeZone && { timeZone: f.timeZone }),
     };
   };
-  const groupOut = (g: FilterGroup): unknown => ({
+  type Group = { join: FilterGroup["join"]; rules: (Group | NonNullable<ReturnType<typeof conditionOut>>)[] };
+  const groupOut = (g: FilterGroup): Group => ({
     join: g.join,
     rules: g.rules.flatMap((r) => {
       const out = r.kind === "group" ? groupOut(r) : conditionOut(r);
@@ -199,45 +223,37 @@ export function viewInfo(view: View, fields: Field[]) {
   const at = (id: string) => (order.includes(id) ? order.indexOf(id) : 999);
   const hiddenInView = new Set((view.hiddenFields || []).filter((id) => id !== fields[0]?.id));
   const visible = [...fields].sort((a, b) => at(a.id) - at(b.id)).filter((f) => !hiddenInView.has(f.id)).map((f) => f.name);
-  const named = (config: Record<string, unknown> | undefined, kind: string) => {
-    if (!config) return undefined;
-    const out: Record<string, unknown> = { ...config };
-    for (const key of REFERENCES[kind]?.one ?? []) if (typeof out[key] === "string") out[key] = name(out[key] as string) ?? "(hidden)";
-    for (const key of REFERENCES[kind]?.many ?? [])
-      if (Array.isArray(out[key])) out[key] = (out[key] as string[]).map((id) => name(id) ?? "(hidden)");
-    if (kind === "chart" && Array.isArray(out.measures))
-      out.measures = (out.measures as { field: string; aggregate: string }[]).map((m) => ({ ...m, field: name(m.field) ?? "(hidden)" }));
-    return out;
-  };
+  const named = <Config extends FieldReferences>(config: Config, kind: Layout) =>
+    mapReferences(config, kind, (id) => name(id) ?? "(hidden)");
   const extra = {
-    ...(view.tree ? { tree: true } : {}),
-    ...(view.wrapCells ? { wrapCells: true } : {}),
-    ...(view.type === "board" && view.tintColumns === false ? { tintColumns: false } : {}),
-    ...(view.recordOpen ? { recordOpen: view.recordOpen } : {}),
-    ...(view.sidePanel ? { sidePanel: view.sidePanel } : {}),
-    ...(view.groupSettings ? { hideEmptyGroups: view.groupSettings.hideEmpty, groupSort: view.groupSettings.sort } : {}),
-    ...(view.calendar ? { calendar: view.calendar } : {}),
-    ...(view.timeline ? { timeline: named(view.timeline, "timeline") } : {}),
-    ...(view.gallery ? { gallery: named(view.gallery, "gallery") } : {}),
-    ...(view.chart ? { chart: named(view.chart, "chart") } : {}),
-    ...(view.feed ? { feed: view.feed } : {}),
-    ...(view.checklist ? { checklist: named(view.checklist, "checklist") } : {}),
+    ...(!!view.tree && { tree: true }),
+    ...(!!view.wrapCells && { wrapCells: true }),
+    ...(view.type === "board" && view.tintColumns === false && { tintColumns: false }),
+    ...(!!view.recordOpen && { recordOpen: view.recordOpen }),
+    ...(!!view.sidePanel && { sidePanel: view.sidePanel }),
+    ...(!!view.groupSettings && { hideEmptyGroups: view.groupSettings.hideEmpty, groupSort: view.groupSettings.sort }),
+    ...(!!view.calendar && { calendar: view.calendar }),
+    ...(!!view.timeline && { timeline: named(view.timeline, "timeline") }),
+    ...(!!view.gallery && { gallery: named(view.gallery, "gallery") }),
+    ...(!!view.chart && { chart: named(view.chart, "chart") }),
+    ...(!!view.feed && { feed: view.feed }),
+    ...(!!view.checklist && { checklist: named(view.checklist, "checklist") }),
   };
   return {
     id: view.id,
     name: view.name,
     type: view.type,
-    ...(view.default ? { default: true } : {}),
-    ...(view.groupBy ? { groupBy: name(view.groupBy) ?? "(hidden)" } : {}),
-    ...(view.subGroupBy ? { subGroupBy: name(view.subGroupBy) ?? "(hidden)" } : {}),
-    ...(view.dateField ? { dateProperty: name(view.dateField) ?? "(hidden)" } : {}),
-    ...(view.endDateField ? { endDateProperty: name(view.endDateField) ?? "(hidden)" } : {}),
-    ...(filters.length ? { filters } : {}),
-    ...(filterGroup ? { filterGroup } : {}),
-    ...(hidden ? { hiddenConditions: hidden } : {}),
-    ...(sorts.length ? { sorts } : {}),
+    ...(!!view.default && { default: true }),
+    ...(!!view.groupBy && { groupBy: name(view.groupBy) ?? "(hidden)" }),
+    ...(!!view.subGroupBy && { subGroupBy: name(view.subGroupBy) ?? "(hidden)" }),
+    ...(!!view.dateField && { dateProperty: name(view.dateField) ?? "(hidden)" }),
+    ...(!!view.endDateField && { endDateProperty: name(view.endDateField) ?? "(hidden)" }),
+    ...(!!filters.length && { filters }),
+    ...(!!filterGroup && { filterGroup }),
+    ...(!!hidden && { hiddenConditions: hidden }),
+    ...(!!sorts.length && { sorts }),
     properties: visible,
-    ...(Object.keys(extra).length ? { settings: extra } : {}),
+    ...(Object.keys(extra).length > 0 && { settings: extra }),
   };
 }
 
@@ -269,9 +285,9 @@ function filterFrom(input: ConditionIn, ctx: Context): Filter {
     field: field.id,
     op: input.op,
     value: person(value),
-    ...(input.values ? { values: input.values.map(person) } : {}),
-    ...(input.to !== undefined ? { to: input.to } : {}),
-    ...(input.days !== undefined ? { days: input.days } : {}),
+    ...(!!input.values && { values: input.values.map(person) }),
+    ...(input.to !== undefined && { to: input.to }),
+    ...(input.days !== undefined && { days: input.days }),
     ...(relative ? { timeZone: input.timeZone || "UTC" } : input.timeZone ? { timeZone: input.timeZone } : {}),
   };
 }
@@ -279,7 +295,7 @@ function groupFrom(input: GroupIn, ctx: Context): FilterGroup {
   return {
     kind: "group",
     join: input.join,
-    rules: input.rules.map((r): FilterNode => ("rules" in r ? groupFrom(r as GroupIn, ctx) : { kind: "condition", ...filterFrom(r as ConditionIn, ctx) })),
+    rules: input.rules.map((r): FilterNode => ("rules" in r ? groupFrom(r, ctx) : { kind: "condition", ...filterFrom(r, ctx) })),
   };
 }
 
@@ -309,17 +325,13 @@ function hiddenConditions(view: View | undefined, stored: Field[], readable: Set
 
 function assertLayoutSettings(type: View["type"], input: SettingsIn | undefined) {
   for (const [key, value] of Object.entries(input ?? {})) {
-    const layouts = LAYOUT_SETTINGS[key];
+    const layouts: readonly View["type"][] | undefined = hasLayoutRestriction(key) ? LAYOUT_SETTINGS[key] : undefined;
     if (value !== undefined && layouts && !layouts.includes(type))
       throw new HttpError(400, `Die Einstellung „${key}“ passt nicht zur Darstellung „${type}“ (nur ${layouts.join(", ")}).`);
   }
 }
-function resolveReferences(config: Record<string, unknown>, kind: string, fields: Field[]) {
-  for (const key of REFERENCES[kind]?.one ?? []) if (typeof config[key] === "string") config[key] = findProperty(fields, config[key] as string).id;
-  for (const key of REFERENCES[kind]?.many ?? []) if (Array.isArray(config[key])) config[key] = (config[key] as string[]).map((k) => findProperty(fields, k).id);
-  if (kind === "chart" && Array.isArray(config.measures))
-    config.measures = (config.measures as { field: string; aggregate: string }[]).map((m) => ({ ...m, field: findProperty(fields, m.field).id }));
-  return config;
+function resolveReferences<Config extends FieldReferences>(config: Config, kind: Layout, fields: Field[]) {
+  return mapReferences(config, kind, (key) => findProperty(fields, key).id);
 }
 const dateProperties = (fields: Field[]) => fields.filter((f) => f.type === "date");
 
@@ -331,7 +343,7 @@ function changedView(args: SetViewArgs, old: View | undefined, ctx: Context, sto
   assertLayoutSettings(type, args.settings);
   const next: View = old
     ? structuredClone(old)
-    : { id: randomUUID(), name: args.name ?? type, type, filters: [], sorts: [], ...(type === "timeline" ? { timeline: NEW_TIMELINE } : {}), ...(type === "gallery" ? { gallery: newGallery } : {}) };
+    : { id: randomUUID(), name: args.name ?? type, type, filters: [], sorts: [], ...(type === "timeline" && { timeline: NEW_TIMELINE }), ...(type === "gallery" && { gallery: newGallery }) };
   if (args.name !== undefined) next.name = args.name;
   if (old && args.type !== undefined && args.type !== old.type) {
     next.type = args.type;
@@ -428,23 +440,23 @@ function changedView(args: SetViewArgs, old: View | undefined, ctx: Context, sto
     if (s.sidePanel !== undefined) next.sidePanel = s.sidePanel;
     if (s.hideEmptyGroups !== undefined || s.groupSort !== undefined) {
       const base = next.groupSettings ?? { hideEmpty: next.type !== "board", sort: "manual" as const, collapsed: [] };
-      next.groupSettings = { ...base, ...(s.hideEmptyGroups !== undefined ? { hideEmpty: s.hideEmptyGroups } : {}), ...(s.groupSort ? { sort: s.groupSort } : {}) };
+      next.groupSettings = { ...base, ...(s.hideEmptyGroups !== undefined && { hideEmpty: s.hideEmptyGroups }), ...(!!s.groupSort && { sort: s.groupSort }) };
     }
     if (s.calendar) next.calendar = { mode: "month", timeZone: "UTC", ...next.calendar, ...s.calendar };
-    if (s.timeline) next.timeline = { ...NEW_TIMELINE, ...next.timeline, ...resolveReferences({ ...s.timeline }, "timeline", fields) };
+    if (s.timeline) next.timeline = { ...NEW_TIMELINE, ...next.timeline, ...resolveReferences(s.timeline, "timeline", fields) };
     if (s.gallery) {
-      const given = resolveReferences({ ...s.gallery }, "gallery", fields) as Partial<NonNullable<View["gallery"]>>;
+      const given: Partial<NonNullable<View["gallery"]>> = resolveReferences(s.gallery, "gallery", fields);
       if (given.fieldId && !fields.some((f) => f.id === given.fieldId && f.type === "files"))
         throw new HttpError(400, `Das Titelbild kommt aus einer Dateieigenschaft. Möglich: ${fields.filter((f) => f.type === "files").map((f) => f.name).join(", ") || "–"}.`);
-      next.gallery = { ...defaultGallery, ...next.gallery, ...(given.fieldId && !given.cover ? { cover: "field" as const } : {}), ...given };
+      next.gallery = { ...defaultGallery, ...next.gallery, ...(!!given.fieldId && !given.cover && { cover: "field" as const }), ...given };
     }
     if (s.chart) {
-      next.chart = { ...defaultChart(fields), ...next.chart, ...resolveReferences({ ...s.chart }, "chart", fields) };
+      next.chart = { ...defaultChart(fields), ...next.chart, ...resolveReferences(s.chart, "chart", fields) };
       const problem = chartConfigError(next.chart, fields);
       if (problem) throw new HttpError(400, problem);
     }
     if (s.feed) next.feed = { ...defaultFeed, ...next.feed, ...s.feed };
-    if (s.checklist) next.checklist = { ...next.checklist, ...(resolveReferences({ ...s.checklist }, "checklist", fields) as NonNullable<View["checklist"]>) };
+    if (s.checklist) next.checklist = { ...next.checklist, ...resolveReferences(s.checklist, "checklist", fields) };
   }
   // A checklist ticks the database's done property (#1050): only for task
   // databases, grouped by a select property or not at all.
@@ -469,7 +481,7 @@ export async function setView(user: Identity, args: SetViewArgs) {
   const fields = (await readableDatabase(user, page, stored)).fields;
   const ctx: Context = { fields, members: await people(page.workspace_id), settings: await databaseSettings(page.id) };
   const old = args.view !== undefined ? findView(stored.views, args.view) : undefined;
-  const answer = async (extra: Record<string, unknown>) => {
+  const answer = async (extra: { view: ReturnType<typeof viewInfo> } | { deleted: Pick<View, "id" | "name" | "type"> }) => {
     const now = await database(page.id);
     return { ok: true, databaseId: page.id, ...extra, views: now.views.map((v) => viewInfo(v, fields)) };
   };
@@ -536,7 +548,7 @@ async function spaceAnswer(user: Identity, spaceId: string) {
     workspaceId: s.workspace_id,
     name: s.name,
     icon: s.icon,
-    ...(s.icon_color && s.icon_color !== "none" ? { iconColor: s.icon_color } : {}),
+    ...(!!s.icon_color && s.icon_color !== "none" && { iconColor: s.icon_color }),
     library: !!s.library,
     private: s.visibility === "private",
     parentId: s.parent_id ?? null,
@@ -546,19 +558,19 @@ async function spaceAnswer(user: Identity, spaceId: string) {
 
 export async function createSpace(user: Identity, args: z.infer<typeof createSpaceInput>) {
   const id = await transaction(async () => {
-    const { id } = (await registeredCommandRunner()(
+    const { id } = z.object({ id: z.string() }).parse(await registeredCommandRunner()(
       user,
       {
         action: "space.create",
         workspaceId: args.workspaceId,
         name: args.name,
-        ...(args.icon ? { icon: args.icon } : {}),
-        ...(args.iconColor ? { iconColor: args.iconColor } : {}),
-        ...(args.parentId ? { parentId: args.parentId } : {}),
+        ...(!!args.icon && { icon: args.icon }),
+        ...(!!args.iconColor && { iconColor: args.iconColor }),
+        ...(!!args.parentId && { parentId: args.parentId }),
         private: !!args.private,
       },
       true,
-    )) as { id: string };
+    ));
     // "Als Bibliothek anzeigen" is a setting of the space, as in its dialog.
     if (args.library) {
       // Raw: the whole space row, read as a Space.
@@ -584,9 +596,9 @@ export async function updateSpace(user: Identity, args: z.infer<typeof updateSpa
     name: args.name ?? s.name,
     // What the dialog sends along unchanged: who sees the space.
     private: s.visibility === "private",
-    ...(args.icon !== undefined ? { icon: args.icon } : {}),
-    ...(args.iconColor !== undefined ? { iconColor: args.iconColor } : {}),
-    ...(args.library !== undefined ? { library: args.library } : {}),
+    ...(args.icon !== undefined && { icon: args.icon }),
+    ...(args.iconColor !== undefined && { iconColor: args.iconColor }),
+    ...(args.library !== undefined && { library: args.library }),
     version: s.version,
   });
   return await spaceAnswer(user, s.id);
@@ -604,7 +616,7 @@ export const structureTools: StructureTool[] = [
     write: true,
     // Replaces filters and sorts, deletes views.
     destructive: true,
-    run: setView as StructureTool["run"],
+    run: setView,
   },
   {
     name: "create_space",
@@ -613,7 +625,7 @@ export const structureTools: StructureTool[] = [
       "Creates a space in a workspace, like \"New space\" in Flowplan: name, icon (emoji), shown as a library or not, for the team or private, optionally inside another space (a sub-space, at most three levels). Needs editor rights in the workspace (not as a guest) and, for a sub-space, edit rights in the parent space. Encrypted spaces are created in Flowplan. Answers the new space's ID for create_page.",
     input: createSpaceInput,
     write: true,
-    run: createSpace as StructureTool["run"],
+    run: createSpace,
   },
   {
     name: "update_space",
@@ -622,6 +634,6 @@ export const structureTools: StructureTool[] = [
       "Changes a space's name, icon or library setting, like its settings in Flowplan. Who sees it stays as it is. Needs the right to manage the space (its owners and the workspace's owners); not for encrypted spaces.",
     input: updateSpaceInput,
     write: true,
-    run: updateSpace as StructureTool["run"],
+    run: updateSpace,
   },
-];
+] satisfies StructureTool<ReturnType<typeof setView | typeof createSpace | typeof updateSpace>>[];

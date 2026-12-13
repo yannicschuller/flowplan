@@ -5,9 +5,13 @@
 // record's dates (the server checks the permissions, as everywhere). The
 // records are never stored in the board: everyone sees only what they may
 // read in the database.
+import { errorMessage } from "@/modules/platform/error-message";
+import { isOneOf } from "@/modules/shared/is-one-of";
 import { DatePart } from "@/modules/ui/ui/date-part";
-import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
+import { useCallback, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { Plus, Trash } from "@phosphor-icons/react";
+import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
+import { useSubscription } from "@/modules/ui/ui/effects";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { Modal, api } from "@/modules/ui/ui/ui";
 import { Select } from "@/modules/ui/ui/select";
@@ -40,34 +44,50 @@ import { serverMessage } from "@/modules/i18n/server-message";
 type Bound = { fields: Field[]; rows: Row[]; readOnly: Set<string>; canEdit: boolean };
 // The records of a bound timeline, refreshed while the board is visible.
 function useBoundRecords(pageId: string | undefined) {
-  const [data, setData] = useState<Bound | null>(null);
-  const [error, setError] = useState("");
-  const [tick, setTick] = useState(0);
-  useEffect(() => {
-    if (!pageId) return;
+  const [result, setResult] = useState<{ pageId?: string; data: Bound | null; error: string }>();
+  const reload = useRef<(() => void) | null>(null);
+  useSubscription(() => {
     let alive = true;
+    let issued = 0, applied = 0;
     const load = async () => {
+      const request = ++issued;
       try {
         // Loading ahead does not count as visiting the database.
         const page = await api<{ role?: string; database?: { fields: Field[] }; rows?: Row[]; readOnlyFields?: string[] }>(`/api/pages/${pageId}`, undefined, {
           "X-Flowplan-Prefetch": "1",
         });
-        if (!alive) return;
+        if (!alive || request < applied) return;
+        applied = request;
         if (!page.database) throw new Error("not a database");
-        setData({ fields: page.database.fields, rows: page.rows || [], readOnly: new Set(page.readOnlyFields || []), canEdit: page.role !== "viewer" && page.role !== "commenter" });
-        setError("");
+        const data = { fields: page.database.fields, rows: page.rows || [], readOnly: new Set(page.readOnlyFields || []), canEdit: page.role !== "viewer" && page.role !== "commenter" };
+        setResult({ pageId, data, error: "" });
       } catch (e) {
-        if (alive) setError(serverMessage((e as Error).message));
+        if (!alive || request < applied) return;
+        applied = request;
+        const error = serverMessage(errorMessage(e) ?? "");
+        setResult((before) => ({ pageId, data: before && before.pageId === pageId ? before.data : null, error }));
       }
     };
-    void load();
-    const timer = setInterval(() => document.visibilityState === "visible" && void load(), 20_000);
+    const refresh = () => {
+      load().catch(() => console.warn("Whiteboard timeline refresh failed"));
+    };
+    let timer: ReturnType<typeof setInterval> | undefined;
+    if (pageId) {
+      reload.current = () => {
+        applied = issued + 1;
+        refresh();
+      };
+      refresh();
+      timer = setInterval(() => document.visibilityState === "visible" && refresh(), 20_000);
+    }
     return () => {
       alive = false;
+      reload.current = null;
       clearInterval(timer);
     };
-  }, [pageId, tick]);
-  return { data, error, reload: () => setTick((n) => n + 1) };
+  }, [pageId]);
+  const current = result?.pageId === pageId ? result : null;
+  return { data: current?.data ?? null, error: current?.error ?? "", reload: () => reload.current?.() };
 }
 
 type Drag = { bar: string; operation: BarChange["operation"]; x: number; y: number; barY: number; days: number; lane?: string; pointer: number };
@@ -83,7 +103,10 @@ export function TimelineItemView({ item, transform }: { item: WhiteboardItem; tr
     if (!stored || !source || !bound.data) return null;
     return boundTimeline(source, bound.data.fields, bound.data.rows, t("Ohne", "None"));
   }, [stored, source, bound.data, t]);
-  const data: TimelineData | null = !stored ? null : !source ? stored : { ...stored, lanes: live?.valid ? live.lanes : [], bars: live?.valid ? live.bars : [] };
+  const data = useMemo<TimelineData | null>(() => {
+    if (!stored || !source) return stored;
+    return { ...stored, lanes: live?.valid ? live.lanes : [], bars: live?.valid ? live.bars : [] };
+  }, [stored, source, live]);
   const [drag, setDrag] = useState<Drag | null>(null);
   const dragRef = useRef<Drag | null>(null);
   const today = todayKey();
@@ -112,7 +135,7 @@ export function TimelineItemView({ item, transform }: { item: WhiteboardItem; tr
     if (!editable || e.button !== 0) return;
     e.stopPropagation();
     e.preventDefault();
-    (e.currentTarget as Element).setPointerCapture(e.pointerId);
+    e.currentTarget.setPointerCapture(e.pointerId);
     const next: Drag = { bar: bar.id, operation, x: e.clientX, y: e.clientY, barY: bar.y + bar.h / 2, days: 0, pointer: e.pointerId };
     dragRef.current = next;
     setDrag(next);
@@ -147,12 +170,12 @@ export function TimelineItemView({ item, transform }: { item: WhiteboardItem; tr
     const row = bound.data?.rows.find((r) => r.id === d.bar);
     const bar = changeBar(data, d.bar, change).bars.find((b) => b.id === d.bar);
     if (!row || !bar) return setDrag(null);
-    const cells: Record<string, unknown> = boundPatch(source, bar, row);
+    const cells = boundPatch(source, bar, row);
     if (d.lane !== undefined && source.laneField) cells[source.laneField] = d.lane.startsWith("o:") ? d.lane.slice(2) : "";
     try {
       await api("/api/command", { action: "row.update", pageId: source.pageId, rowId: row.id, version: row.version, cells });
     } catch (error) {
-      board.onError((error as Error).message);
+      board.onError(errorMessage(error) ?? "");
     } finally {
       bound.reload();
       setDrag(null);
@@ -222,20 +245,16 @@ export function TimelineEditor({ id, onClose }: { id: string; onClose: () => voi
   const board = useBoard();
   const item = board?.byId.get(id);
   const data = useMemo(() => parseTimeline(item?.timeline), [item?.timeline]);
-  const [fields, setFields] = useState<Field[] | null>(null);
+  const [loaded, setLoaded] = useState<{ pageId: string; fields: Field[] }>();
   const source = data?.source;
-  useEffect(() => {
-    if (!source?.pageId) return setFields(null);
-    let alive = true;
-    api<{ database?: { fields: Field[] } }>(`/api/pages/${source.pageId}`, undefined, { "X-Flowplan-Prefetch": "1" })
-      .then((page) => alive && setFields(page.database?.fields || []))
-      .catch((e) => {
-        if (alive) board?.onError((e as Error).message);
-      });
-    return () => {
-      alive = false;
-    };
+  const fields = loaded && loaded.pageId === source?.pageId ? loaded.fields : null;
+  const loadFields = useCallback(async (signal: AbortSignal) => {
+    const pageId = source?.pageId;
+    if (!board || !pageId) return;
+    const page = await api<{ database?: { fields: Field[] } }>(`/api/pages/${pageId}`, undefined, { "X-Flowplan-Prefetch": "1" }, signal);
+    if (!signal.aborted) setLoaded({ pageId, fields: page.database?.fields || [] });
   }, [source?.pageId, board]);
+  useAbortableTask(loadFields, { onError: (error) => board?.onError(error.message) });
   if (!board || !item || !data)
     return (
       <Modal sheet open onClose={onClose} title={t("Zeitleiste bearbeiten", "Edit timeline")}>
@@ -245,12 +264,13 @@ export function TimelineEditor({ id, onClose }: { id: string; onClose: () => voi
   // Edits apply to the timeline as it is now, so quick edits in a row
   // never undo each other.
   const current = () => parseTimeline(board.live(id)?.timeline) || data;
-  const save = (next: Partial<TimelineData> | ((now: TimelineData) => Partial<TimelineData>), props: Partial<WhiteboardItem> = {}) => {
+  const update = (next: (now: TimelineData) => Partial<TimelineData>, props: Partial<WhiteboardItem> = {}) => {
     const now = current();
-    board.transact(() => board.setProps(id, { ...props, timeline: { ...now, ...(typeof next === "function" ? next(now) : next) } }));
+    board.transact(() => board.setProps(id, { ...props, timeline: { ...now, ...next(now) } }));
   };
+  const save = (patch: Partial<TimelineData>) => update(() => patch);
   const setBar = (bar: TimelineBar, patch: Partial<TimelineBar>) =>
-    save((now) => ({
+    update((now) => ({
       bars: now.bars.map((b) => {
         if (b.id !== bar.id) return b;
         const next = { ...b, ...patch };
@@ -271,7 +291,10 @@ export function TimelineEditor({ id, onClose }: { id: string; onClose: () => voi
           </label>
           <label className={EDITOR_LABEL}>
             {t("Zeitskala", "Time scale")}
-            <Select value={data.scale} onChange={(e) => save({ scale: e.target.value as TimelineData["scale"] })}>
+            <Select value={data.scale} onChange={(e) => {
+              const scale = e.target.value;
+              if (isOneOf(timelineScales, scale)) save({ scale });
+            }}>
               {timelineScales.map((s) => (
                 <option key={s} value={s}>
                   {s === "week" ? t("Wochen", "Weeks") : s === "month" ? t("Monate", "Months") : t("Quartale", "Quarters")}
@@ -301,7 +324,7 @@ export function TimelineEditor({ id, onClose }: { id: string; onClose: () => voi
               onChange={(e) => {
                 const pageId = e.target.value;
                 if (!pageId) save({ source: undefined });
-                else save({ source: { pageId, startField: "" } as never });
+                else save({ source: { pageId, startField: "" } });
               }}
             >
               <option value="">{t("Eigene Balken auf dem Board", "Own bars on the board")}</option>
@@ -373,14 +396,14 @@ export function TimelineEditor({ id, onClose }: { id: string; onClose: () => voi
                       className={`${EDITOR_INPUT} flex-1`}
                       aria-label={t("Name der Spur", "Lane name")}
                       value={lane.name}
-                      onValue={(name) => save((now) => ({ lanes: now.lanes.map((l) => (l.id === lane.id ? { ...l, name: name.slice(0, 120) } : l)) }))}
+                      onValue={(name) => update((now) => ({ lanes: now.lanes.map((l) => (l.id === lane.id ? { ...l, name: name.slice(0, 120) } : l)) }))}
                     />
                     <button
                       type="button"
                       className={ROW_BUTTON}
                       aria-label={t("Spur löschen", "Delete lane")}
                       disabled={data.lanes.length <= 1}
-                      onClick={() => save((now) => ({ lanes: now.lanes.filter((l) => l.id !== lane.id), bars: now.bars.filter((b) => b.lane !== lane.id) }))}
+                      onClick={() => update((now) => ({ lanes: now.lanes.filter((l) => l.id !== lane.id), bars: now.bars.filter((b) => b.lane !== lane.id) }))}
                     >
                       <Trash size={14} />
                     </button>
@@ -390,7 +413,7 @@ export function TimelineEditor({ id, onClose }: { id: string; onClose: () => voi
                   type="button"
                   className={`text-button ${ADD_BUTTON}`}
                   disabled={data.lanes.length >= 40}
-                  onClick={() => save((now) => ({ lanes: [...now.lanes, { id: newId("l", now.lanes), name: t(`Spur ${now.lanes.length + 1}`, `Lane ${now.lanes.length + 1}`) }] }))}
+                  onClick={() => update((now) => ({ lanes: [...now.lanes, { id: newId("l", now.lanes), name: t(`Spur ${now.lanes.length + 1}`, `Lane ${now.lanes.length + 1}`) }] }))}
                 >
                   <Plus size={14} /> {t("Spur hinzufügen", "Add lane")}
                 </button>
@@ -422,7 +445,7 @@ export function TimelineEditor({ id, onClose }: { id: string; onClose: () => voi
                         />
                       ))}
                     </span>
-                    <button type="button" className={ROW_BUTTON} aria-label={t("Balken löschen", "Delete bar")} onClick={() => save((now) => ({ bars: now.bars.filter((b) => b.id !== bar.id) }))}>
+                    <button type="button" className={ROW_BUTTON} aria-label={t("Balken löschen", "Delete bar")} onClick={() => update((now) => ({ bars: now.bars.filter((b) => b.id !== bar.id) }))}>
                       <Trash size={14} />
                     </button>
                   </div>
@@ -432,7 +455,7 @@ export function TimelineEditor({ id, onClose }: { id: string; onClose: () => voi
                   className={`text-button ${ADD_BUTTON}`}
                   disabled={data.bars.length >= 400}
                   onClick={() =>
-                    save((now) => ({
+                    update((now) => ({
                       bars: [
                         ...now.bars,
                         { id: newId("b", now.bars), lane: now.lanes[0]?.id || "", title: t("Neuer Balken", "New bar"), start: now.start, end: now.end < addDays(now.start, 13) ? now.end : addDays(now.start, 13), color: barColors[now.bars.length % barColors.length] },

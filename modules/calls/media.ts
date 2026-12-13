@@ -125,7 +125,7 @@ export async function setWebinar(user: Identity, callId: string, clientId: strin
     if (level === m.speaker) continue;
     await orm
       .update(callMembersTable)
-      .set({ speaker: level, ...(level ? {} : { media: null }) })
+      .set({ speaker: level, ...(!level && { media: null }) })
       .where(memberOf(callId, m.user_id));
     if (!level) await orm.update(callDevicesTable).set({ media: null }).where(and(eq(callDevicesTable.call_id, callId), eq(callDevicesTable.user_id, m.user_id)));
     if ((level > 0) !== (m.speaker > 0))
@@ -138,11 +138,17 @@ export async function setWebinar(user: Identity, callId: string, clientId: strin
 }
 // Another person's access, as if they asked (no session).
 function asPerson(user: Identity, person: { id: string; name: string; email: string | null }): Identity {
-  return { ...user, id: person.id, name: person.name, email: person.email ?? "", groups: [], isAdmin: false, apiScope: undefined, unlockKey: undefined, stepUp: undefined } as Identity;
+  return { ...user, id: person.id, name: person.name, email: person.email ?? "", groups: [], isAdmin: false, apiScope: undefined, unlockKey: undefined, stepUp: undefined };
 }
 
-export async function askQuestion(user: Identity, callId: string, clientId: string, text: unknown, now = Date.now()) {
-  const body = z.string().trim().min(1).max(QUESTION_MAX).parse(text);
+const questionText = z.string().trim().min(1).max(QUESTION_MAX);
+const questionIdInput = z.uuid();
+const roomTarget = z.uuid();
+const roomNumber = z.number().int().min(0);
+const broadcastText = z.string().trim().min(1).max(BREAKOUT_MESSAGE_MAX);
+
+export async function askQuestion(user: Identity, callId: string, clientId: string, text: Parameters<typeof questionText.parse>[0], now = Date.now()) {
+  const body = questionText.parse(text);
   const { row } = await participant(user, callId, clientId);
   if (!row.webinar) throw new HttpError(409, MEDIA_TEXTS.notWebinar);
   const [open] = await orm.select({ n: sql<number>`count(*)` }).from(callQuestionsTable).where(eq(callQuestionsTable.call_id, callId));
@@ -152,8 +158,8 @@ export async function askQuestion(user: Identity, callId: string, clientId: stri
   await announce(row);
   return { id: qid };
 }
-async function question(callId: string, questionId: unknown) {
-  const qid = z.uuid().parse(questionId);
+async function question(callId: string, questionId: Parameters<typeof questionIdInput.parse>[0]) {
+  const qid = questionIdInput.parse(questionId);
   const [q] = await orm
     .select({ id: callQuestionsTable.id, user_id: callQuestionsTable.user_id })
     .from(callQuestionsTable)
@@ -162,7 +168,7 @@ async function question(callId: string, questionId: unknown) {
   if (!q) throw new HttpError(404, MEDIA_TEXTS.questionGone);
   return q;
 }
-export async function voteQuestion(user: Identity, callId: string, clientId: string, questionId: unknown, vote: boolean) {
+export async function voteQuestion(user: Identity, callId: string, clientId: string, questionId: Parameters<typeof question>[1], vote: boolean) {
   const { row } = await participant(user, callId, clientId);
   const q = await question(callId, questionId);
   if (vote) await orm.insert(callQuestionVotesTable).values({ question_id: q.id, user_id: user.id }).onConflictDoNothing();
@@ -170,14 +176,14 @@ export async function voteQuestion(user: Identity, callId: string, clientId: str
   await announce(row);
   return { ok: true };
 }
-export async function answerQuestion(user: Identity, callId: string, clientId: string, questionId: unknown, answered: boolean) {
+export async function answerQuestion(user: Identity, callId: string, clientId: string, questionId: Parameters<typeof question>[1], answered: boolean) {
   const { row } = await requireModerator(user, callId, clientId, MEDIA_TEXTS.moderators);
   const q = await question(callId, questionId);
   await orm.update(callQuestionsTable).set({ answered: answered ? 1 : 0 }).where(eq(callQuestionsTable.id, q.id));
   await announce(row);
   return { ok: true };
 }
-export async function removeQuestion(user: Identity, callId: string, clientId: string, questionId: unknown) {
+export async function removeQuestion(user: Identity, callId: string, clientId: string, questionId: Parameters<typeof question>[1]) {
   const { row, member, right } = await participant(user, callId, clientId);
   const q = await question(callId, questionId);
   if (!mayRemoveQuestion({ moderator: canModerate(member.moderator, right), author: q.user_id === user.id })) throw new HttpError(403, MEDIA_TEXTS.moderators);
@@ -200,7 +206,7 @@ export const breakoutSchema = z.object({
   board: z.enum(["context", "new"]).optional(),
 });
 // Opens breakout rooms (or reassigns while open).
-export async function openBreakouts(user: Identity, callId: string, clientId: string, body: unknown, now = Date.now(), random = Math.random) {
+export async function openBreakouts(user: Identity, callId: string, clientId: string, body: Parameters<typeof breakoutSchema.parse>[0], now = Date.now(), random = Math.random) {
   const b = breakoutSchema.parse(body);
   const { row } = await requireModerator(user, callId, clientId, MEDIA_TEXTS.moderators);
   const people = await orm
@@ -220,7 +226,7 @@ export async function openBreakouts(user: Identity, callId: string, clientId: st
   const current = breakoutOf(row)?.board ?? null;
   const choice = b.board ?? (current ? (current.pageId === row.context_id ? "context" : "new") : null);
   const board = choice ? await prepareBreakoutBoard(user, contextOf(row), choice, b.rooms, current) : null;
-  const breakout: Breakout = { rooms: b.rooms, endsAt: breakoutEndsAt(now, b.minutes), message: b.message || null, at: now, ...(board ? { board } : {}) };
+  const breakout: Breakout = { rooms: b.rooms, endsAt: breakoutEndsAt(now, b.minutes), message: b.message || null, at: now, ...(!!board && { board }) };
   await orm.update(callsTable).set({ breakout: JSON.stringify(breakout) }).where(eq(callsTable.id, callId));
   for (const p of people) {
     const room = assignment.get(p.user_id) ?? 0;
@@ -238,12 +244,12 @@ export async function openBreakouts(user: Identity, callId: string, clientId: st
   return { ok: true, rooms: b.rooms };
 }
 // A moderator moves one person (themselves too) into another room.
-export async function moveToRoom(user: Identity, callId: string, clientId: string, targetId: unknown, room: unknown) {
+export async function moveToRoom(user: Identity, callId: string, clientId: string, targetId: Parameters<typeof roomTarget.parse>[0], room: Parameters<typeof roomNumber.parse>[0]) {
   const { row } = await requireModerator(user, callId, clientId, MEDIA_TEXTS.moderators);
   const b = breakoutOf(row);
   if (!b) throw new HttpError(409, MEDIA_TEXTS.noBreakouts);
-  const target = z.uuid().parse(targetId);
-  const to = z.number().int().min(0).max(b.rooms).parse(room);
+  const target = roomTarget.parse(targetId);
+  const to = roomNumber.max(b.rooms).parse(room);
   const gone = await changes(orm.update(callMembersTable).set({ room: to, media: null }).where(and(memberOf(callId, target), ne(callMembersTable.room, to))));
   if (!gone && !(await orm.select({ x: sql`1` }).from(callMembersTable).where(memberOf(callId, target)).limit(1))[0]) throw new HttpError(409, MEDIA_TEXTS.notInCall);
   if (gone) await orm.update(callDevicesTable).set({ media: null }).where(and(eq(callDevicesTable.call_id, callId), eq(callDevicesTable.user_id, target)));
@@ -251,8 +257,8 @@ export async function moveToRoom(user: Identity, callId: string, clientId: strin
   return { ok: true };
 }
 // A message to everyone in every room.
-export async function broadcast(user: Identity, callId: string, clientId: string, text: unknown, now = Date.now()) {
-  const message = z.string().trim().min(1).max(BREAKOUT_MESSAGE_MAX).parse(text);
+export async function broadcast(user: Identity, callId: string, clientId: string, text: Parameters<typeof broadcastText.parse>[0], now = Date.now()) {
+  const message = broadcastText.parse(text);
   await requireModerator(user, callId, clientId, MEDIA_TEXTS.moderators);
   deliver({ callId, payload: { type: "broadcast", text: message, name: user.name.slice(0, 200), at: now } });
   return { ok: true };

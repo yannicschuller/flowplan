@@ -1,18 +1,19 @@
 "use client";
 // Leaving and deleting a workspace: the danger zone at the end of
 // Settings → Allgemein (workspace), with a confirmation by the name.
+import { errorText } from "@/modules/platform/error-message";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { Select } from "@/modules/ui/ui/select";
 import { useState } from "react";
 import type { Bootstrap } from "@/modules/shared/types";
 import { api, Modal } from "@/modules/ui/ui/ui";
 import { DangerZone, SettingRow } from "@/modules/settings-kit/ui/settings-ui";
-export function WorkspaceLifecycle({
+export function WorkspaceLifecycle<Result>({
   boot,
   onExit,
 }: {
   boot: Bootstrap;
-  onExit: (id: string | null) => Promise<unknown> | void;
+  onExit: (id: string | null) => Promise<Result> | void;
 }) {
   const t = useT();
   const [mode, setMode] = useState<"delete" | "leave" | null>(null),
@@ -52,7 +53,7 @@ export function WorkspaceLifecycle({
       await onExit(result.nextWorkspaceId);
       setMode(null);
     } catch (error) {
-      setError((error as Error).message);
+      setError(errorText(error));
     } finally {
       setBusy(false);
     }
@@ -98,9 +99,9 @@ export function WorkspaceLifecycle({
           }}
         >
           <form
-            onSubmit={(event) => {
+            onSubmit={async (event) => {
               event.preventDefault();
-              void submit();
+              await submit();
             }}
           >
             <p>

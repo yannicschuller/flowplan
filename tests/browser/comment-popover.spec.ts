@@ -1,3 +1,4 @@
+import type { Editor } from "@tiptap/core";
 import { test, expect, type Page, type Browser } from "@playwright/test";
 import { DatabaseSync } from "node:sqlite";
 import { randomUUID, randomBytes, createHash } from "node:crypto";
@@ -25,7 +26,7 @@ async function fixture(page: Page, browser: Browser) {
     throw new Error("Use isolated inline-comment data.");
   await page.request.post("/api/auth/demo", { headers: { origin } });
   const boot = await (await page.request.get("/api/bootstrap")).json();
-  const command = async (data: Record<string, unknown>) => {
+  const command = async <Input extends { action: string }>(data: Input) => {
     const r = await page.request.post("/api/command", { headers: { origin }, data });
     expect(r.ok(), await r.text()).toBe(true);
     return r.json();
@@ -82,10 +83,12 @@ async function open(page: Page, hash: string) {
 
 async function selectWord(page: Page, word: string) {
   await page.locator(".tiptap.document-editor").evaluate((el, word) => {
-    const editor = (el as HTMLElement & { editor: any }).editor;
+    const { editor }: Element & { editor?: Editor } = el;
+    if (!editor) throw new Error("Missing ProseMirror editor");
     let at = -1;
-    editor.state.doc.descendants((node: any, pos: number) => {
+    editor.state.doc.descendants((node, pos) => {
       if (at >= 0 || !node.isText) return;
+      if (node.text === undefined) throw new Error("Missing text in text node");
       const i = node.text.indexOf(word);
       if (i >= 0) at = pos + i;
     });
@@ -144,7 +147,7 @@ test.describe("comments beside their passage (#450)", () => {
     // The count: 1 comment, drawn after the passage by CSS.
     await expect(page.locator(".tiptap .inline-comment-count")).toHaveAttribute("data-comment-count", "1");
     expect(await afterContent(page, "Bravo")).toBe('"1"');
-    expect(await page.locator(".tiptap").evaluate((el) => (el as HTMLElement).innerText.includes("Bravo1"))).toBe(false);
+    expect(await page.locator(".tiptap").evaluate((el: HTMLElement) => el.innerText.includes("Bravo1"))).toBe(false);
 
     // A reply in the popover; the count follows.
     const reply = popover(page).getByRole("textbox", { name: "Antwort", exact: true });

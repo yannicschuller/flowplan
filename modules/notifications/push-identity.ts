@@ -28,17 +28,21 @@ const KEY_ROW = { kid: k.kid, public_key: k.public_key, private_key: k.private_k
 // Not retired at `now`.
 const live = (now: number) => or(isNull(k.retire_at), gt(k.retire_at, now));
 // The key that signs at `now`: the newest active one.
-const signingAt = async (now: number) =>
+const signingAt = async (now: number): Promise<KeyRow | undefined> =>
   (await orm
     .select(KEY_ROW)
     .from(k)
     .where(and(lte(k.active_from, now), live(now)))
     .orderBy(desc(k.active_from), desc(k.created_at))
-    .limit(1))[0] as KeyRow | undefined;
+    .limit(1))[0];
 
 const aad = (kid: string) => `push-identity:${kid}`;
 // The raw 32-byte public key from a KeyObject.
-const rawPublic = (key: KeyObject) => Buffer.from(key.export({ format: "jwk" }).x as string, "base64url");
+const rawPublic = (key: KeyObject) => {
+  const { x } = key.export({ format: "jwk" });
+  if (!x) throw new Error("Missing Ed25519 public key");
+  return Buffer.from(x, "base64url");
+};
 // Key id: the first 96 bits of the public key's SHA-256, base64url.
 export const keyId = (publicKey: Buffer) => createHash("sha256").update(publicKey).digest().subarray(0, 12).toString("base64url");
 

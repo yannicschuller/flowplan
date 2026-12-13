@@ -122,7 +122,7 @@ test("limits file: check, apply, the member sees the plan's limits", async ({ br
     db.prepare("DELETE FROM ai_quota_rules").run();
     for (const row of savedRules) {
       const cols = Object.keys(row);
-      db.prepare(`INSERT INTO ai_quota_rules(${cols.join(",")}) VALUES(${cols.map(() => "?").join(",")})`).run(...(Object.values(row) as (string | number | null)[]));
+      db.prepare(`INSERT INTO ai_quota_rules(${cols.join(",")}) VALUES(${cols.map(() => "?").join(",")})`).run(...Object.values(row));
     }
     db.prepare(`DELETE FROM instance_settings WHERE key IN (${keys.map(() => "?").join(",")})`).run(...keys);
     for (const s of savedSettings) db.prepare("INSERT INTO instance_settings(key,value) VALUES(?,?)").run(s.key, s.value);

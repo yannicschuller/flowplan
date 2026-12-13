@@ -314,7 +314,7 @@ export class DrawingCanvas {
 
   private paths(item: Prepared) {
     if (item.paths.length) return item.paths;
-    const { points, starts, shapes, kind } = item.batch;
+    const { points, starts, shapes: firstRings, kind } = item.batch;
     const ring = (path: Path2D, k: number) => {
       const from = starts[k],
         to = k + 1 < starts.length ? starts[k + 1] : points.length / 2;
@@ -322,15 +322,15 @@ export class DrawingCanvas {
       for (let i = from + 1; i < to; i++) path.lineTo(points[i * 2], points[i * 2 + 1]);
       if (kind !== "stroke") path.closePath();
     };
-    if (kind === "stroke" || !shapes) {
+    if (kind === "stroke" || !firstRings) {
       const path = new Path2D();
       for (let k = 0; k < starts.length; k++) ring(path, k);
       item.paths = [path];
     } else
-      for (let s = 0; s < shapes.length; s++) {
+      for (let s = 0; s < firstRings.length; s++) {
         const path = new Path2D();
-        const end = s + 1 < shapes.length ? shapes[s + 1] : starts.length;
-        for (let k = shapes[s]; k < end; k++) ring(path, k);
+        const end = s + 1 < firstRings.length ? firstRings[s + 1] : starts.length;
+        for (let k = firstRings[s]; k < end; k++) ring(path, k);
         item.paths.push(path);
       }
     return item.paths;
@@ -409,10 +409,10 @@ export class DrawingCanvas {
   private key = (event: KeyboardEvent) => {
     if (event.metaKey || event.ctrlKey || event.altKey) return;
     const step = Math.min(this.width, this.height) * 0.15;
-    const moves: Record<string, [number, number]> = { ArrowLeft: [step, 0], ArrowRight: [-step, 0], ArrowUp: [0, step], ArrowDown: [0, -step] };
-    const move = moves[event.key];
-    if (!move) return;
+    const dx = event.key === "ArrowLeft" ? step : event.key === "ArrowRight" ? -step : 0;
+    const dy = event.key === "ArrowUp" ? step : event.key === "ArrowDown" ? -step : 0;
+    if (!dx && !dy) return;
     event.preventDefault();
-    this.pan(move[0], move[1]);
+    this.pan(dx, dy);
   };
 }

@@ -5,13 +5,16 @@
 // Only Temporal (modules/shared/date-values.ts) – never Date#getDate() – so the result
 // is the same on a server in UTC, in any other TZ, and in the browser.
 // Client-safe.
+import { z } from "zod";
 import { Temporal, validZone } from "@/modules/shared/date-values";
 
 export const DEFAULT_DAY_START = 4;
 
 // A zone that works: the given one, else the fallback, else UTC.
-export function studyZone(zone: unknown, fallback?: string | null) {
-  if (typeof zone === "string" && validZone(zone)) return zone;
+const zoneName = z.string();
+export function studyZone(zone: Parameters<typeof zoneName.safeParse>[0], fallback?: string | null) {
+  const name = zoneName.safeParse(zone);
+  if (name.success && validZone(name.data)) return name.data;
   if (fallback && validZone(fallback)) return fallback;
   return "UTC";
 }

@@ -15,6 +15,8 @@
 // The gallery without a pin, a spotlight or a screen has no stage: every
 // person in an even grid.
 
+import { z } from "zod";
+
 export type CallLayout = "speaker" | "gallery";
 export const CALL_LAYOUTS: readonly CallLayout[] = ["speaker", "gallery"];
 
@@ -100,8 +102,9 @@ export const DEFAULT_VIEW_PREFS: CallViewPrefs = {
   layout: "speaker",
   autoPip: true,
 };
-export function parseViewPrefs(value: unknown): CallViewPrefs {
-  const v = value && typeof value === "object" ? (value as Record<string, unknown>) : {};
+const storedPrefs = z.custom<{ layout?: unknown; autoPip?: unknown }>((value) => z.util.isObject(value) || Array.isArray(value));
+export function parseViewPrefs(value: Parameters<typeof storedPrefs.safeParse>[0]): CallViewPrefs {
+  const v = storedPrefs.safeParse(value).data ?? {};
   return {
     layout: v.layout === "gallery" ? "gallery" : "speaker",
     autoPip: v.autoPip !== false,

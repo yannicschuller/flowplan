@@ -4,6 +4,7 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Identity } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-sprints-"));
 const { id, run, one } = await import("../modules/platform/db");
@@ -19,8 +20,8 @@ async function user(name: string): Promise<Identity> {
 const owner = await user("owner");
 const wid = await createWorkspace(owner.id, "Scrum"),
   boot = await bootstrap(owner, wid);
-const act = async (body: Record<string, unknown>): Promise<any> => await command(owner, body);
-const pageId = (await act({ action: "page.create", workspaceId: wid, spaceId: boot.spaces[0].id, kind: "database", title: "Backlog" })).id as string;
+const act = async <Input extends { action: string }>(body: Input): Promise<any> => await command(owner, body);
+const pageId = createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: boot.spaces[0].id, kind: "database", title: "Backlog" })).id;
 await act({
   action: "database.update",
   pageId,
@@ -89,7 +90,7 @@ test("a sprint is renamed and rescheduled; deleting it moves its records back to
 });
 
 test("sprint actions on a page that is not a database answer 400", async () => {
-  const docId = (await act({ action: "page.create", workspaceId: wid, spaceId: boot.spaces[0].id, kind: "document", title: "Notes" })).id as string;
+  const docId = createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: boot.spaces[0].id, kind: "document", title: "Notes" })).id;
   for (const action of ["sprint.create", "sprint.setup"])
     await assert.rejects(async () => await act({ action, pageId: docId }), (e: { status?: number }) => e.status === 400);
 });

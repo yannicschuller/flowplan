@@ -8,6 +8,7 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Identity } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-search-parity-"));
 const { run, id, one } = await import("../modules/platform/db");
 const { onPostgres } = await import("./helpers/backend");
@@ -18,12 +19,12 @@ const { searchStoreInfo, refreshSearchStats } = await import("../modules/platfor
 
 const uid = id();
 await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, "Parity", "parity@example.test");
-const me = { id: uid, name: "Parity", email: "parity@example.test", groups: [], isAdmin: false, disabled: 0, created_at: "" } as Identity;
+const me: Identity = { id: uid, name: "Parity", email: "parity@example.test", groups: [], isAdmin: false, disabled: 0, created_at: "" };
 const wid = await createWorkspace(me.id, "Parität");
 const space = (await bootstrap(me, wid)).spaces[0].id;
 const pages = new Map<string, string>();
 async function page(title: string, html: string) {
-  const pid = ((await command(me, { action: "page.create", workspaceId: wid, spaceId: space, title, kind: "document" })) as { id: string }).id;
+  const pid = createdResult(await command(me, { action: "page.create", workspaceId: wid, spaceId: space, title, kind: "document" })).id;
   await run("INSERT INTO documents(page_id,html) VALUES(?,?) ON CONFLICT(page_id) DO UPDATE SET html=excluded.html", pid, html);
   pages.set(pid, title);
   return pid;

@@ -33,7 +33,7 @@ const fields: Field[] = [
   { id: "qty", name: "Quantity", type: "text" },
   { id: "tags", name: "Tags", type: "multiselect", options: ["a", "b"] },
 ];
-const row = (id: string, cells: Record<string, unknown>, extra: Partial<Row> = {}): Row => ({
+const row = (id: string, cells: Row["cells"], extra: Partial<Row> = {}): Row => ({
   id,
   page_id: "db",
   cells: { title: id, ...cells },
@@ -119,9 +119,9 @@ test("the settings live in the view: defaults, schema, at most three small prope
   assert.deepEqual(checklistConfig(view({ checklist: { meta: ["qty"] } })), { meta: ["qty"], completed: "group" });
   assert.equal(viewSchema.safeParse(view({ groupBy: "aisle", checklist: { meta: ["qty", "aisle"], completed: "end" } })).success, true);
   assert.equal(viewSchema.safeParse(view({ checklist: { meta: ["a", "b", "c", "d"] } })).success, false);
-  assert.equal(viewSchema.safeParse(view({ checklist: { completed: "middle" as "end" } })).success, false);
+  assert.equal(viewSchema.safeParse({ ...view(), checklist: { completed: "middle" } }).success, false);
   // The view type everywhere view types are listed: MCP set_view and feedback areas.
-  assert.ok((VIEW_LAYOUTS as readonly string[]).includes("checklist"));
+  assert.ok(VIEW_LAYOUTS.includes("checklist"));
   assert.equal(setViewInput.safeParse({ databaseId: "8f1d5a52-6b0e-4a39-9d4c-3c2a1f0b7e11", type: "checklist", groupBy: "Aisle", settings: { checklist: { meta: ["Quantity"], completed: "end" } } }).success, true);
   assert.equal(feedbackArea({ screen: "page", pageKind: "database", viewType: "checklist" }), "database (checklist view)");
 });
@@ -181,13 +181,16 @@ test("bulk actions on done records: rows.bulk online, one queued change each off
   // A status: "Mark all as open" sets its first open option.
   const status: Field[] = [{ id: "title", name: "Task", type: "text" }, { id: "status", name: "Status", type: "select", options: ["Open", "Done"] }];
   const statusRule = checklistRule(status)!;
-  assert.deepEqual((checklistBulkCommands("reopen", [row("x", { status: "Done" })], statusRule, online)[0] as { cells: unknown }).cells, { status: "Open" });
+  assert.deepEqual(checklistBulkCommands("reopen", [row("x", { status: "Done" })], statusRule, online)[0].cells, { status: "Open" });
   // Viewers get nothing; a read-only done property still lets records be deleted, not reopened.
   assert.deepEqual(checklistBulkCommands("delete", done, rule, { editable: false, online: true }), []);
   assert.deepEqual(checklistBulkCommands("reopen", done, rule, { editable: true, online: true, readOnlyFields: ["done"] }), []);
   assert.equal(checklistBulkCommands("delete", done, rule, { editable: true, online: true, readOnlyFields: ["done"] }).length, 1);
   // Large lists in batches the server takes at once.
   const many = Array.from({ length: ROWS_BULK_MAX + 3 }, (_, i) => row(`r${i}`, { done: true }));
-  const batches = checklistBulkCommands("delete", many, rule, online) as { rows: unknown[] }[];
-  assert.deepEqual(batches.map((b) => b.rows.length), [ROWS_BULK_MAX, 3]);
+  const batches = checklistBulkCommands("delete", many, rule, online);
+  assert.deepEqual(batches.map((b) => {
+    assert.ok(Array.isArray(b.rows));
+    return b.rows.length;
+  }), [ROWS_BULK_MAX, 3]);
 });

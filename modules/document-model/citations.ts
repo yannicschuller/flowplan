@@ -2,6 +2,8 @@
 // Pandoc share), read from BibTeX or CSL-JSON, cited inline as
 // "(Müller 2021)" and listed in an APA-like bibliography. Client-safe; no
 // CSL engine – a small, predictable style.
+import { z } from "zod";
+
 export type CslName = { family?: string; given?: string; literal?: string };
 export type CslItem = {
   id: string;
@@ -29,17 +31,19 @@ export const CITATION_LIMITS = { text: 5_000_000, items: 5000, field: 2000, name
 
 /* ---------- cleaning ---------- */
 
-const clean = (value: unknown, max = CITATION_LIMITS.field) =>
-  typeof value === "string" || typeof value === "number"
-    ? String(value)
-        .replace(/[\u0000-\u001f\u007f​-‏‪-‮⁦-⁩]/g, " ")
-        .replace(/<[^>]*>/g, "")
-        .replace(/\s+/g, " ")
-        .trim()
-        .slice(0, max)
-    : "";
+const fieldText = z.transform((value) => {
+  if (value == null || z.util.isObject(value)) return "";
+  const kind = z.util.getParsedType(value);
+  if (kind !== "string" && kind !== "number" && kind !== "nan") return "";
+  return String(value)
+    .replace(/(?=\p{ASCII})\p{Cc}|[\u200b-\u200f\u202a-\u202e\u2066-\u2069]/gu, " ")
+    .replace(/<[^>]*>/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+});
+const clean = (value: z.input<typeof fieldText>, max = CITATION_LIMITS.field) => fieldText.parse(value).slice(0, max);
 // Citation keys as Pandoc reads them after "@".
-export function citationKey(value: unknown) {
+export function citationKey(value: z.input<typeof fieldText>) {
   return clean(value, 200)
     .normalize("NFKD")
     .replace(/[̀-ͯ]/g, "")
@@ -47,7 +51,7 @@ export function citationKey(value: unknown) {
     .replace(/^[^A-Za-z0-9_]+/, "")
     .slice(0, 100);
 }
-export function normalizeDoi(input: unknown): string | null {
+export function normalizeDoi(input: z.input<typeof fieldText>): string | null {
   const text = clean(input, 400)
     .replace(/^(?:https?:\/\/)?(?:dx\.)?doi\.org\//i, "")
     .replace(/^doi:\s*/i, "")
@@ -55,13 +59,12 @@ export function normalizeDoi(input: unknown): string | null {
   const match = /^(10\.\d{4,9}\/[^\s"<>]+)$/.exec(text);
   return match && match[1].length <= 200 ? match[1].replace(/[.,;]+$/, "") : null;
 }
-const names = (value: unknown): CslName[] | undefined => {
+const names = z.transform((value): CslName[] | undefined => {
   if (!Array.isArray(value)) return undefined;
   const list = value
     .slice(0, CITATION_LIMITS.names)
-    .map((n) => {
-      if (!n || typeof n !== "object") return null;
-      const o = n as Record<string, unknown>;
+    .map((o) => {
+      if (!z.util.isObject(o)) return null;
       const name: CslName = {};
       if (clean(o.family, 200)) name.family = clean(o.family, 200);
       if (clean(o.given, 200)) name.given = clean(o.given, 200);
@@ -70,16 +73,18 @@ const names = (value: unknown): CslName[] | undefined => {
     })
     .filter((n): n is CslName => !!n);
   return list.length ? list : undefined;
-};
+}).parse;
 // A CSL-JSON item with only known fields, plain text, bounded; null when it
 // has neither a title nor authors.
-export function sanitizeItem(raw: unknown, fallbackKey = ""): CslItem | null {
-  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
-  const o = raw as Record<string, unknown>;
+const cslFields = z.transform((raw) => z.util.isObject(raw) ? raw : null);
+export function sanitizeItem(raw: z.input<typeof cslFields>, fallbackKey = ""): CslItem | null {
+  const o = cslFields.parse(raw);
+  if (!o) return null;
   const id = citationKey(o["citation-key"] ?? o.id ?? fallbackKey);
   const item: CslItem = { id };
   for (const field of ["type", "title", "container-title", "collection-title", "publisher", "publisher-place", "volume", "issue", "page", "edition", "genre", "ISBN"] as const) {
-    const value = clean(Array.isArray(o[field]) ? (o[field] as unknown[])[0] : o[field]);
+    const entry = o[field];
+    const value = clean(Array.isArray(entry) ? entry[0] : entry);
     if (value) item[field] = value;
   }
   const doi = normalizeDoi(o.DOI ?? o.doi);
@@ -90,9 +95,10 @@ export function sanitizeItem(raw: unknown, fallbackKey = ""): CslItem | null {
     editor = names(o.editor);
   if (author) item.author = author;
   if (editor) item.editor = editor;
-  const issued = (o.issued ?? o.date) as { "date-parts"?: unknown; literal?: unknown; raw?: unknown } | undefined;
-  if (issued && typeof issued === "object") {
-    const parts = Array.isArray(issued["date-parts"]) ? (issued["date-parts"] as unknown[])[0] : undefined;
+  const issued = o.issued ?? o.date;
+  if (z.util.isObject(issued)) {
+    const dates = issued["date-parts"];
+    const parts = Array.isArray(dates) ? dates[0] : undefined;
     const numbers = Array.isArray(parts) ? parts.slice(0, 3).map(Number).filter((n) => Number.isInteger(n) && Math.abs(n) < 10000) : [];
     if (numbers.length) item.issued = { "date-parts": [numbers] };
     else if (clean(issued.literal ?? issued.raw, 100)) item.issued = { literal: clean(issued.literal ?? issued.raw, 100) };
@@ -137,7 +143,8 @@ export async function uniqueKey(key: string, taken: (key: string) => boolean | P
 
 /* ---------- BibTeX ---------- */
 
-const COMBINING: Record<string, string> = {
+const bibLookup = (table: Readonly<Record<string, string>>, key: string) => table[key];
+const COMBINING = {
   '"': "̈",
   "'": "́",
   "`": "̀",
@@ -152,7 +159,7 @@ const COMBINING: Record<string, string> = {
   k: "̨",
   r: "̊",
 };
-const SYMBOLS: Record<string, string> = {
+const SYMBOLS = {
   ss: "ß",
   o: "ø",
   O: "Ø",
@@ -177,10 +184,10 @@ const SYMBOLS: Record<string, string> = {
 // LaTeX in BibTeX values as plain Unicode text.
 export function latexText(value: string) {
   let text = value
-    .replace(/\\([cvuHkr])\s*\{\s*(\\?[A-Za-z])\s*\}/g, (_, mark, ch) => ch.replace(/^\\/, "") + COMBINING[mark])
-    .replace(/\\([cvuHkr])\s+([A-Za-z])/g, (_, mark, ch) => ch + COMBINING[mark])
-    .replace(/\{?\\(["'`^~=.])\s*\{?\s*\\?([A-Za-z])\s*\}?\}?/g, (_, mark, ch) => (ch === "i" ? "i" : ch) + COMBINING[mark])
-    .replace(/\\(ss|o|O|ae|AE|oe|OE|aa|AA|l|L|i|textendash|textemdash|textquoteright|textquoteleft|euro|S|TeX|LaTeX)(?![A-Za-z])\s*(\{\})?/g, (_, name) => SYMBOLS[name])
+    .replace(/\\([cvuHkr])\s*\{\s*(\\?[A-Za-z])\s*\}/g, (_, mark, ch) => ch.replace(/^\\/, "") + bibLookup(COMBINING, mark))
+    .replace(/\\([cvuHkr])\s+([A-Za-z])/g, (_, mark, ch) => ch + bibLookup(COMBINING, mark))
+    .replace(/\{?\\(["'`^~=.])\s*\{?\s*\\?([A-Za-z])\s*\}?\}?/g, (_, mark, ch) => (ch === "i" ? "i" : ch) + bibLookup(COMBINING, mark))
+    .replace(/\\(ss|o|O|ae|AE|oe|OE|aa|AA|l|L|i|textendash|textemdash|textquoteright|textquoteleft|euro|S|TeX|LaTeX)(?![A-Za-z])\s*(\{\})?/g, (_, name) => bibLookup(SYMBOLS, name))
     .replace(/\\([&%$#_{}])/g, "$1")
     .replace(/\\(?:emph|textit|textbf|textsc|textrm|textsf|texttt|mkbibquote|enquote|url|mathrm)\s*\{/g, "{")
     .replace(/---/g, "—")
@@ -191,7 +198,7 @@ export function latexText(value: string) {
   text = text.normalize("NFC");
   return clean(text);
 }
-const BIB_TYPES: Record<string, string> = {
+const BIB_TYPES = {
   article: "article-journal",
   book: "book",
   booklet: "book",
@@ -245,7 +252,7 @@ export function bibtexNames(value: string): CslName[] {
       const parts = splitTop(raw, /,/y);
       if (parts.length >= 2) {
         const given = latexText(parts[parts.length - 1]);
-        return { family: latexText(parts[0]), ...(given ? { given } : {}) };
+        return { family: latexText(parts[0]), ...(!!given && { given }) };
       }
       const words = splitTop(raw, /\s+/y);
       if (words.length === 1) return { family: latexText(words[0]) };
@@ -354,7 +361,7 @@ export function readBibtex(source: string): BibEntry[] {
         continue;
       }
       space();
-      const keyEnd = source.slice(i, i + 300).search(/[,\s}\)]/);
+      const keyEnd = source.slice(i, i + 300).search(/[,\s})]/);
       const key = keyEnd < 0 ? "" : source.slice(i, i + keyEnd);
       i += Math.max(0, keyEnd);
       const fields: Record<string, string> = {};
@@ -398,9 +405,9 @@ export function parseBibtex(source: string): CslItem[] {
   return readBibtex(source)
     .map((entry) => {
       const f = entry.fields,
-        type = BIB_TYPES[entry.type] || "document";
+        type = bibLookup(BIB_TYPES, entry.type) || "document";
       const container = f.journaltitle || f.journal || f.booktitle;
-      const raw: Record<string, unknown> = {
+      const raw = {
         id: entry.key,
         type,
         title: f.title && latexText(f.title),
@@ -419,18 +426,18 @@ export function parseBibtex(source: string): CslItem[] {
         author: f.author ? bibtexNames(f.author) : undefined,
         editor: f.editor ? bibtexNames(f.editor) : undefined,
         issued: bibDate(f),
-      };
+      } satisfies CslItem;
       return sanitizeItem(raw);
     })
     .filter((item): item is CslItem => !!item);
 }
 export function parseCslJson(source: string): CslItem[] {
   if (source.length > CITATION_LIMITS.text) throw new Error("Die Datei ist zu groß.");
-  const data = JSON.parse(source);
-  const list = Array.isArray(data) ? data : Array.isArray(data?.items) ? data.items : [data];
+  const data: z.JSONType = JSON.parse(source);
+  const list = Array.isArray(data) ? data : z.util.isObject(data) && Array.isArray(data.items) ? data.items : [data];
   return list
     .slice(0, CITATION_LIMITS.items)
-    .map((raw: unknown) => sanitizeItem(raw))
+    .map((raw) => sanitizeItem(raw))
     .filter((item: CslItem | null): item is CslItem => !!item);
 }
 // BibTeX/BibLaTeX or CSL-JSON (Zotero's "Better BibTeX", "CSL JSON").
@@ -542,10 +549,12 @@ export function sortReferences(items: CslItem[]) {
   );
 }
 // The item stored in a citation's attribute, or null.
-export function parseItemAttribute(value: unknown): CslItem | null {
-  if (typeof value !== "string" || !value || value.length > 50000) return null;
+const citationAttribute = z.preprocess((value) => value ?? "", z.string().max(50000).catch(""));
+export function parseItemAttribute(value: z.input<typeof citationAttribute>): CslItem | null {
+  const text = citationAttribute.parse(value);
+  if (!text) return null;
   try {
-    return sanitizeItem(JSON.parse(value));
+    return sanitizeItem(JSON.parse(text));
   } catch {
     return null;
   }
@@ -562,7 +571,7 @@ export function citedWorks(citations: { key: string; item: string }[]) {
 // "[@mueller2021]" or "[@mueller2021, p. 12]" (Pandoc).
 export function pandocCitation(key: string, locator = "") {
   const safe = /^[A-Za-z0-9_][A-Za-z0-9_:.#$%&+?<>~/-]*$/.test(key) && !/[:.#$%&+?<>~/-]$/.test(key) ? `@${key}` : `@{${key.replace(/[{}]/g, "")}}`;
-  const where = clean(locator, 100).replace(/[\[\]]/g, "");
+  const where = clean(locator, 100).replace(/[[\]]/g, "");
   return `[${safe}${where ? `, ${/^\d/.test(where) ? "p. " : ""}${where}` : ""}]`;
 }
 

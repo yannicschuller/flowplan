@@ -1,10 +1,10 @@
 import { test, expect, type Page } from "@playwright/test";
 import { randomUUID, randomBytes, createHash } from "node:crypto";
 import { createServer, type Server } from "node:http";
-import type { AddressInfo } from "node:net";
 import { DatabaseSync } from "node:sqlite";
 import { join } from "node:path";
 import { keepInstanceAi } from "./instance-ai";
+import { tcpAddress } from "../helpers/tcp-address";
 
 keepInstanceAi();
 
@@ -45,7 +45,7 @@ async function startMock(): Promise<Mock> {
     });
   });
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", () => resolve()));
-  mock.base = `http://127.0.0.1:${(server.address() as AddressInfo).port}/v1`;
+  mock.base = `http://127.0.0.1:${tcpAddress(server.address()).port}/v1`;
   mock.close = () => new Promise((resolve) => server.close(() => resolve()));
   return mock;
 }
@@ -76,7 +76,7 @@ test("an administrator gives one person Opus while the instance runs on Haiku", 
   db.prepare("INSERT INTO sessions(token,user_id,groups_json,expires) VALUES(?,?,?,?)").run(createHash("sha256").update(token).digest("hex"), uid, "[]", Date.now() + 600000);
 
   await page.request.post("/api/auth/demo", { headers: { origin } });
-  const command = async (data: Record<string, unknown>, request = page.request) => {
+  const command = async <Input extends { action: string }>(data: Input, request = page.request) => {
     const r = await request.post("/api/command", { headers: { origin }, data });
     expect(r.ok(), await r.text()).toBe(true);
     return r.json();
@@ -96,7 +96,7 @@ test("an administrator gives one person Opus while the instance runs on Haiku", 
     },
   });
   await command({ action: "ai.settings", enabled: true });
-  const context = await browser.newContext({ ...(phone ? { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true } : {}), locale: "de-DE" });
+  const context = await browser.newContext({ ...(phone && { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }), locale: "de-DE" });
   await context.addCookies([{ name: "flowplan_session", value: token, url: origin, httpOnly: true, sameSite: "Lax" }]);
   const person = await context.newPage();
   try {

@@ -14,6 +14,7 @@ import type { Identity } from "../modules/shared/types";
 import { onPostgres } from "./helpers/backend";
 import { startFakeS3 } from "./helpers/fake-s3";
 import { fakeProc } from "./helpers/fake-proc";
+import { tcpAddress } from "./helpers/tcp-address";
 
 const s3 = await startFakeS3();
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-litestream-health-"));
@@ -228,7 +229,7 @@ test("the real listing: one bounded page of <prefix>/db/0000/ with LastModified"
   // Detected through the bucket.
   replicatingFor(60 * MIN);
   assert.equal((await health.checkLitestreamReplica()).state, "stuck");
-  for (const key of [...s3.objects.keys()]) if (key.includes("/db/")) s3.objects.delete(key);
+  for (const key of s3.objects.keys()) if (key.includes("/db/")) s3.objects.delete(key);
 });
 
 test("the alert goes out once per incident (webhook and chat apps), not with the daily health alerts", sqlite, async () => {
@@ -247,7 +248,7 @@ test("the alert goes out once per incident (webhook and chat apps), not with the
   const { saveAlertSettings, alertSettingsForAdmin } = await import("../modules/admin/admin-ops");
   const admin = await account("alert-admin", true);
   try {
-    await saveAlertSettings(admin.id, { url: `http://127.0.0.1:${(hook.address() as { port: number }).port}/hook`, events: ["litestream_stuck"] });
+    await saveAlertSettings(admin.id, { url: `http://127.0.0.1:${tcpAddress(hook.address()).port}/hook`, events: ["litestream_stuck"] });
     replicatingFor(60 * MIN);
     await health.checkLitestreamReplica(Date.now(), listing(2 * 60 * MIN));
     await health.checkLitestreamReplica(Date.now() + 15 * MIN, listing(2 * 60 * MIN));
@@ -306,8 +307,16 @@ test("the button: administrators only, a backup and the marker, audited; cancel;
   await health.litestreamAdminAction(admin, "litestream.rebuild");
   const restart = await health.litestreamAdminAction(admin, "litestream.restart", { kill });
   assert.equal(restart.restarting, true);
-  await new Promise((r) => setTimeout(r, 700));
-  assert.equal(killed, 1, "the process ends after the answer");
+  await new Promise<void>((resolve, reject) => {
+    setTimeout(() => {
+      try {
+        assert.equal(killed, 1, "the process ends after the answer");
+        resolve();
+      } catch (error) {
+        reject(error);
+      }
+    }, 700);
+  });
   assert.ok((await auditActions()).includes("admin.litestream.restart"));
   await assert.rejects(health.litestreamAdminAction(member, "litestream.restart", { kill }), /Administrator/);
   assert.equal(killed, 1);

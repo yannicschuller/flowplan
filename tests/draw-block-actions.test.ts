@@ -63,7 +63,13 @@ test("nothing happens for a position that is not a drawing block", () => {
 
 test("the height tip is taken once per device; failing storage shows none", () => {
   const values = new Map<string, string>();
-  const storage = { getItem: (k: string) => values.get(k) ?? null, setItem: (k: string, v: string) => void values.set(k, v) };
+  const storage = {
+    getItem: (k: string) => values.get(k) ?? null,
+    setItem: (k: string, v: string) => {
+      values.set(k, v);
+      return undefined;
+    },
+  };
   assert.equal(takeHeightTip(() => storage), true);
   assert.equal(values.get(HEIGHT_TIP_KEY), "1");
   assert.equal(takeHeightTip(() => storage), false);

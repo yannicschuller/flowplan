@@ -88,7 +88,7 @@ const abortError = () => new DOMException("The operation was aborted.", "AbortEr
 // ---- The bridge ----
 
 type Host = { FlowplanApp?: { ai?: unknown } | null; FlowplanDesktop?: { ai?: unknown } | null };
-const browserHost = (): Host | undefined => (typeof window === "undefined" ? undefined : (window as unknown as Host));
+const browserHost = (): Host | undefined => (typeof window === "undefined" ? undefined : (window as Host));
 
 // The app's bridge, or null in a browser (or an app without it).
 export function deviceBridge(host: Host | undefined = browserHost()): DeviceAiBridge | null {
@@ -111,8 +111,8 @@ function normalize(raw: unknown): DeviceAvailability {
   if (!raw || typeof raw !== "object") return { available: false, reason: "error" };
   const r = raw as { available?: unknown; reason?: unknown; languages?: unknown };
   const languages = Array.isArray(r.languages) ? r.languages.filter((l): l is string => typeof l === "string").slice(0, 100) : undefined;
-  if (r.available === true) return { available: true, ...(languages ? { languages } : {}) };
-  return { available: false, reason: REASONS.includes(r.reason as DeviceUnavailableReason) ? (r.reason as DeviceUnavailableReason) : "error", ...(languages ? { languages } : {}) };
+  if (r.available === true) return { available: true, ...(!!languages && { languages }) };
+  return { available: false, reason: REASONS.includes(r.reason as DeviceUnavailableReason) ? (r.reason as DeviceUnavailableReason) : "error", ...(!!languages && { languages }) };
 }
 
 // Whether the model speaks the interface's language (without a list: yes).

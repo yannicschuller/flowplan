@@ -7,7 +7,7 @@ import { requirePage } from "@/modules/workspaces/permissions";
 import { requireRow } from "@/modules/record-access/require-row";
 import { unwritableFieldIds } from "@/modules/record-access/field-access";
 import { ensureRowDocument } from "@/modules/document-model/row-document";
-import type { Identity, Field } from "@/modules/shared/types";
+import type { Identity, Field, Row } from "@/modules/shared/types";
 import { mapHtmlPlaceholders, mapPlaceholders, mapTextCells, storeKey } from "@/modules/database-model/record-placeholders";
 export async function rowTemplates(pageId: string) {
   return await all<{ id: string; name: string; is_default: number }>(
@@ -15,15 +15,18 @@ export async function rowTemplates(pageId: string) {
     pageId,
   );
 }
+const templateKey = z.string().uuid();
+const templateName = z.string().trim().min(1).max(200);
+
 export async function selectedRowTemplate(
   pageId: string,
-  templateId: unknown,
+  templateId: Parameters<typeof templateKey.parse>[0],
 ): Promise<RowTemplate | undefined> {
   if (templateId === null) return undefined;
   const template = templateId
     ? (await one<RowTemplate>(
         "SELECT * FROM row_templates WHERE id=? AND page_id=?",
-        z.string().uuid().parse(templateId),
+        templateKey.parse(templateId),
         pageId,
       ))
     : (await one<RowTemplate>(
@@ -38,8 +41,8 @@ export async function saveRowTemplate(
   user: Identity,
   pageId: string,
   rowId: string,
-  name: unknown,
-  replaceId?: unknown,
+  name: Parameters<typeof templateName.parse>[0],
+  replaceId?: Parameters<typeof templateKey.parse>[0],
 ) {
   const { page, row } = await requireRow(user, pageId, rowId, true),
     d = await ensureRowDocument(row);
@@ -47,8 +50,8 @@ export async function saveRowTemplate(
     "SELECT fields FROM databases WHERE page_id=?",
     pageId,
   ))!;
-  const fields = JSON.parse(raw.fields) as Field[];
-  const cells = JSON.parse(String(row.cells));
+  const fields: Field[] = JSON.parse(raw.fields);
+  const cells: Row["cells"] = JSON.parse(String(row.cells));
   for (const f of fields)
     if (
       [
@@ -74,14 +77,14 @@ export async function saveRowTemplate(
   const store = (key: string) => storeKey(key, fields);
   const html = mapHtmlPlaceholders(d.html, store);
   const stored = mapTextCells(cells, fields, (text) => mapPlaceholders(text, store));
-  const title = z.string().trim().min(1).max(200).parse(name);
+  const title = templateName.parse(name);
   // An edited template replaces the one it came from (same id: default
   // template and automations keep pointing at it).
   if (replaceId) {
     const old = await selectedRowTemplate(pageId, replaceId);
     if (!old) throw new HttpError(404, "Datensatzvorlage nicht gefunden.");
     // Values of the old template this person may not change stay as they were.
-    const previous = JSON.parse(old.cells) as Record<string, unknown>;
+    const previous: Row["cells"] = JSON.parse(old.cells);
     for (const key of unwritable) if (key in previous) stored[key] = previous[key];
     await run(
       "UPDATE row_templates SET name=?,cells=?,html=? WHERE id=?",
@@ -107,7 +110,7 @@ export async function saveRowTemplate(
 export async function manageRowTemplate(
   user: Identity,
   pageId: string,
-  templateId: unknown,
+  templateId: Parameters<typeof templateKey.parse>[0],
   operation: "default" | "delete",
   enabled = false,
 ) {

@@ -45,10 +45,9 @@ export function resolveLevels({ instanceOff = [], workspaceOff = [], hidden = []
 // (null: on). Fixed blocks are always on.
 export function offReason(resolved: ResolvedLevels, id: BlockId): FeatureLevel | null {
   if (isFixedBlock(id)) return null;
-  const m = id as FeatureModule;
-  if (resolved.instance.includes(m)) return "instance";
-  if (resolved.workspace.includes(m)) return "workspace";
-  if (resolved.person.includes(m)) return "person";
+  if (resolved.instance.includes(id)) return "instance";
+  if (resolved.workspace.includes(id)) return "workspace";
+  if (resolved.person.includes(id)) return "person";
   return null;
 }
 
@@ -61,6 +60,6 @@ export function cardState(level: FeatureLevel, resolved: ResolvedLevels, id: Blo
   const fixed = !!blockCore(id).fixed;
   const reason = offReason(resolved, id);
   const above: FeatureLevel[] = level === "person" ? ["instance", "workspace"] : level === "workspace" ? ["instance"] : [];
-  const lockedBy = reason && above.includes(reason) ? (reason as Exclude<FeatureLevel, "person">) : null;
+  const lockedBy = reason && reason !== "person" && above.includes(reason) ? reason : null;
   return { id, on: !fixed ? reason === null : true, fixed, lockedBy };
 }

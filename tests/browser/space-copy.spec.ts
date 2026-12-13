@@ -17,7 +17,7 @@ async function setup(page: Page) {
   const bootstrap = async () =>
     (await page.request.get("/api/bootstrap")).json();
   const boot = await bootstrap();
-  const command = async (data: Record<string, unknown>) => {
+  const command = async <Input extends { action: string }>(data: Input) => {
     const r = await page.request.post("/api/command", {
       headers: { origin },
       data,

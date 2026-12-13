@@ -2,6 +2,7 @@
 // The page behind the link of an account an administrator created (#433,
 // modules/admin/account-create.ts): choose the first password, then straight into
 // Flowplan.
+import { authMessage } from "./auth-action";
 import { useState, type FormEvent } from "react";
 import { SpinnerGap } from "@phosphor-icons/react";
 import { AuthScreen, authRequest, type AuthFrame } from "./auth-screen";
@@ -30,7 +31,7 @@ export default function WelcomePassword({ token, account, ...frame }: AuthFrame 
       signedIn = true;
       location.assign(data.twoFactor ? "/login" : "/");
     } catch (e) {
-      setMessage((e as Error).message);
+      setMessage(authMessage(e));
     } finally {
       // Signed in: the button stays off until the next page is there.
       if (!signedIn) setBusy(false);

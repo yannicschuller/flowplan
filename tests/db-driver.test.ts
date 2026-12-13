@@ -2,6 +2,7 @@
 // and the slice ported to it (sign-up, sign-in, sessions, API tokens, tags).
 // Runs on SQLite by default and on PostgreSQL with DATABASE_URL=postgres://…
 // (tests/helpers/postgres-backend.ts gives each run its own schema).
+import { z } from "zod";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
@@ -105,7 +106,7 @@ test("transactions: commit, rollback, savepoints, helpers inside use the same tr
         await insert(d);
         await insert(d); // primary key
       }),
-      (e: unknown) => uniqueViolation(e),
+      uniqueViolation,
     );
     // On Postgres the failed statement only spoiled the savepoint.
     assert.equal(await exists(c), true);
@@ -117,9 +118,9 @@ test("transactions: commit, rollback, savepoints, helpers inside use the same tr
 
 test("a write that refers to something gone is told apart from other errors", async () => {
   // A favourite of a page that does not exist (any more).
-  const error = await db.run("INSERT INTO favorites(user_id,page_id) VALUES(?,?)", legacy.id(), legacy.id()).then(
+  const error: unknown = await db.run("INSERT INTO favorites(user_id,page_id) VALUES(?,?)", legacy.id(), legacy.id()).then(
     () => null,
-    (e: unknown) => e,
+    (e) => e,
   );
   assert.equal(foreignKeyViolation(error), true, String(error));
   assert.equal(uniqueViolation(error), false);
@@ -253,18 +254,18 @@ test("a SQLite database at main's schema 93 (files in the trash, no seq) upgrade
   old.exec("INSERT INTO spaces(id,name) VALUES('s93','Alt')");
   old.exec("PRAGMA user_version=93");
   legacy.migrateFile(old);
-  const version = (old.prepare("PRAGMA user_version").get() as { user_version: number }).user_version;
+  const version = old.prepare("PRAGMA user_version").get()?.user_version;
   assert.equal(version, legacy.SCHEMA_VERSION);
   assert.equal(legacy.SCHEMA_VERSION, 199);
   for (const table of [...legacy.SEQ_TABLES, "pages"])
-    assert.ok((old.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[]).some((c) => c.name === "seq"), table);
+    assert.ok(old.prepare(`PRAGMA table_info(${table})`).all().some((c) => c.name === "seq"), table);
   // Existing rows get their order, new ones one from the trigger.
-  assert.ok((old.prepare("SELECT seq FROM spaces WHERE id='s93'").get() as { seq: number }).seq > 0);
+  assert.ok(z.number().parse(old.prepare("SELECT seq FROM spaces WHERE id='s93'").get()?.seq) > 0);
   old.exec("INSERT INTO spaces(id,name) VALUES('s94','Neu')");
-  const [a, b] = ["s93", "s94"].map((sid) => (old.prepare("SELECT seq FROM spaces WHERE id=?").get(sid) as { seq: number }).seq);
+  const [a, b] = ["s93", "s94"].map((sid) => z.number().parse(old.prepare("SELECT seq FROM spaces WHERE id=?").get(sid)?.seq));
   assert.ok(b > a);
   // #164's columns are kept.
-  assert.ok((old.prepare("PRAGMA table_info(files)").all() as { name: string }[]).some((c) => c.name === "deleted_at"));
+  assert.ok(old.prepare("PRAGMA table_info(files)").all().some((c) => c.name === "deleted_at"));
   old.close();
 });
 
@@ -295,14 +296,14 @@ test("schema 95: issue connections allow Forgejo/Gitea, mappings survive the cop
   assert.throws(() => insert("c2", "forgejo"), /CHECK/);
   old.exec("PRAGMA user_version=94");
   legacy.migrateFile(old);
-  assert.equal((old.prepare("PRAGMA user_version").get() as { user_version: number }).user_version, legacy.SCHEMA_VERSION);
-  assert.deepEqual({ ...(old.prepare("SELECT page_id,connection_id,created_at FROM issue_sync_maps").get() as object) }, { page_id: pid, connection_id: "c1", created_at: 7 });
+  assert.equal(old.prepare("PRAGMA user_version").get()?.user_version, legacy.SCHEMA_VERSION);
+  assert.deepEqual({ ...old.prepare("SELECT page_id,connection_id,created_at FROM issue_sync_maps").get() }, { page_id: pid, connection_id: "c1", created_at: 7 });
   insert("c2", "forgejo");
   assert.throws(() => insert("c3", "bitbucket"), /CHECK/);
   assert.ok(old.prepare("SELECT 1 FROM sqlite_master WHERE type='index' AND name='issue_connections_workspace'").get());
   // The mapping still follows its connection.
   old.exec("DELETE FROM issue_connections WHERE id='c1'");
-  assert.equal((old.prepare("SELECT COUNT(*) n FROM issue_sync_maps").get() as { n: number }).n, 0);
+  assert.equal(old.prepare("SELECT COUNT(*) n FROM issue_sync_maps").get()?.n, 0);
   old.close();
 });
 
@@ -348,12 +349,12 @@ test("schema 96: the status log gets who completed, the view choices “Nur mein
   old.prepare("INSERT INTO page_view_prefs(user_id,page_id,properties_collapsed,updated_at) VALUES(?,?,1,7)").run(uid, pid);
   old.exec("PRAGMA user_version=95");
   legacy.migrateFile(old);
-  assert.equal((old.prepare("PRAGMA user_version").get() as { user_version: number }).user_version, legacy.SCHEMA_VERSION);
-  assert.deepEqual({ ...(old.prepare("SELECT row_id,done,at,user_id FROM row_status_log WHERE id='l95'").get() as object) }, { row_id: "r1", done: 1, at: 7, user_id: null });
-  assert.deepEqual({ ...(old.prepare("SELECT properties_collapsed,completed_mine FROM page_view_prefs").get() as object) }, { properties_collapsed: 1, completed_mine: null });
+  assert.equal(old.prepare("PRAGMA user_version").get()?.user_version, legacy.SCHEMA_VERSION);
+  assert.deepEqual({ ...old.prepare("SELECT row_id,done,at,user_id FROM row_status_log WHERE id='l95'").get() }, { row_id: "r1", done: 1, at: 7, user_id: null });
+  assert.deepEqual({ ...old.prepare("SELECT properties_collapsed,completed_mine FROM page_view_prefs").get() }, { properties_collapsed: 1, completed_mine: null });
   // Run again: nothing changes.
   legacy.migrateFile(old);
-  assert.equal((old.prepare("PRAGMA table_info(row_status_log)").all() as { name: string }[]).filter((c) => c.name === "user_id").length, 1);
+  assert.equal(old.prepare("PRAGMA table_info(row_status_log)").all().filter((c) => c.name === "user_id").length, 1);
   old.close();
 });
 
@@ -393,13 +394,13 @@ test("schema 99: the record properties' choices per device; existing view choice
   old.prepare("INSERT INTO page_view_prefs(user_id,page_id,properties_collapsed,updated_at) VALUES(?,?,1,7)").run(uid, pid);
   old.exec("PRAGMA user_version=98");
   legacy.migrateFile(old);
-  assert.equal((old.prepare("PRAGMA user_version").get() as { user_version: number }).user_version, legacy.SCHEMA_VERSION);
+  assert.equal(old.prepare("PRAGMA user_version").get()?.user_version, legacy.SCHEMA_VERSION);
   assert.deepEqual(
-    { ...(old.prepare("SELECT properties_collapsed,record_properties_phone,record_properties_desktop FROM page_view_prefs WHERE user_id=?").get(uid) as object) },
+    { ...old.prepare("SELECT properties_collapsed,record_properties_phone,record_properties_desktop FROM page_view_prefs WHERE user_id=?").get(uid) },
     { properties_collapsed: 1, record_properties_phone: null, record_properties_desktop: null },
   );
   legacy.migrateFile(old);
-  assert.equal((old.prepare("PRAGMA table_info(page_view_prefs)").all() as { name: string }[]).filter((c) => c.name.startsWith("record_properties_")).length, 2);
+  assert.equal(old.prepare("PRAGMA table_info(page_view_prefs)").all().filter((c) => z.string().parse(c.name).startsWith("record_properties_")).length, 2);
   old.close();
 });
 

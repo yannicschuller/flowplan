@@ -16,12 +16,13 @@ import type { Identity } from "@/modules/shared/types";
 const KEY_SETTING = "imageLibraryKey";
 const KEY_AAD = "pexels-key:instance";
 
+const savedCipher = z.object({ cipher: z.string().min(1) });
 type StoredKey = { cipher: string; hint: string };
 async function storedKey(): Promise<StoredKey | null> {
   const [row] = await orm.select({ value: instanceSettingsTable.value }).from(instanceSettingsTable).where(eq(instanceSettingsTable.key, KEY_SETTING)).limit(1);
   try {
-    const value = row ? (JSON.parse(row.value) as StoredKey) : null;
-    return value && typeof value.cipher === "string" && value.cipher ? value : null;
+    const value = row ? JSON.parse(row.value) : null;
+    return savedCipher.safeParse(value).success ? value : null;
   } catch {
     return null;
   }
@@ -48,10 +49,11 @@ export async function imageLibraryAdminView() {
 }
 // Pexels keys are letters and digits (56 today); a little room either way.
 const keySchema = z.string().trim().min(20).max(200).regex(/^[A-Za-z0-9]+$/, "Ungültiger API-Schlüssel.");
-export async function saveImageLibraryKey(user: Identity, raw: unknown) {
+const keyInput = z.object({ apiKey: z.unknown() });
+export async function saveImageLibraryKey(user: Identity, raw: Partial<z.input<typeof keyInput>>) {
   requireAdmin(user);
   if (user.apiScope) throw new HttpError(403, "Mit einem API-Token nicht erlaubt.");
-  const parsed = z.object({ apiKey: z.unknown() }).parse(raw ?? {});
+  const parsed = keyInput.parse(raw ?? {});
   if (parsed.apiKey === null) {
     await orm.delete(instanceSettingsTable).where(eq(instanceSettingsTable.key, KEY_SETTING));
     await audit(user.id, "admin.imageLibrary", "instance", "key removed");

@@ -13,16 +13,16 @@ import { logoSvg } from "../modules/appearance/workspace-theme";
 const render = (animation?: "flow" | "stack") => renderToStaticMarkup(createElement(BrandMark, { size: 56, animation }));
 // The drawing: every shape with its attributes, without classes and the
 // gradient's generated id.
-function shapes(svg: string) {
+function logoElements(svg: string) {
   return [...svg.matchAll(/<(rect|path|g|stop|linearGradient|svg)\b([^>]*)>/g)].map(([, tag, attributes]) =>
     `${tag}${attributes.replace(/ class="[^"]*"/g, "").replace(/url\(#[^)]*\)|id="[^"]*"/g, "ID")}`,
   );
 }
 
 test("the animated mark draws exactly the shapes of the still mark and of public/icon.svg", () => {
-  const still = shapes(render());
+  const still = logoElements(render());
   assert.equal(still.length, 9);
-  for (const animation of ["flow", "stack"] as const) assert.deepEqual(shapes(render(animation)), still, animation);
+  for (const animation of ["flow", "stack"] as const) assert.deepEqual(logoElements(render(animation)), still, animation);
   // The same geometry as the icon (logoSvg is public/icon.svg byte for byte).
   const icon = logoSvg();
   for (const d of ["M16 6.8 25.2 11.4 16 16 6.8 11.4Z", "M6.8 16 16 20.6 25.2 16", "M6.8 20.6 16 25.2 25.2 20.6"]) {

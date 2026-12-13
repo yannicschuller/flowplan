@@ -14,7 +14,7 @@ import { createPage } from "@/modules/workspaces/seed";
 import { cleanHtml, htmlState } from "@/modules/document-model/document-server";
 import { ct } from "@/modules/platform/content-locale";
 import { esc } from "./html";
-import type { ImportReport, ReportEntry, ReportKind } from "./types";
+import { importLookup, type ImportReport, type ImportSource, type ReportEntry, type ReportKind } from "./types";
 
 // Skipped items first: they are what is missing most.
 export const REPORT_KINDS: ReportKind[] = ["skipped", "block", "synced", "embed", "formula", "rollup", "property", "relation", "file", "other"];
@@ -91,7 +91,7 @@ export async function writeImportReport(
 }
 
 // The source as the report's title names it.
-const SOURCE_NAMES: Record<string, string> = {
+const SOURCE_NAMES = {
   affine: "AFFiNE",
   anki: "Anki",
   anytype: "Anytype",
@@ -103,8 +103,8 @@ const SOURCE_NAMES: Record<string, string> = {
   notion: "Notion",
   obsidian: "Obsidian",
   word: "Microsoft Word",
-};
+} satisfies Record<ImportSource, string>;
 export const sourceName = (source: string, title?: string) => {
-  const name = SOURCE_NAMES[source] || source;
+  const name = importLookup(SOURCE_NAMES, source) || source;
   return title && title !== name ? `${name} – ${title}` : name;
 };

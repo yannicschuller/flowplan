@@ -460,9 +460,9 @@ test("DWG: LibreDWG's database (as the browser's build converts it) becomes the 
 // The LibreDWG build the browser loads (app/libredwg), in Node.
 async function libredwg() {
   const root = join(process.cwd(), "node_modules", "@mlightcad", "libredwg-web");
-  const { LibreDwg } = (await import(pathToFileURL(join(root, "dist", "libredwg-web.js")).href)) as {
-    LibreDwg: { create(path?: string): Promise<{ FS: { writeFile(n: string, d: Uint8Array): void; unlink(n: string): void }; dwg_read_file(n: string): { error: number; data: number }; convert(d: number): unknown; dwg_free(d: number): void }> };
-  };
+  const { LibreDwg }: {
+    LibreDwg: { create(path?: string): Promise<{ FS: { writeFile(n: string, d: Uint8Array): void; unlink(n: string): void }; dwg_read_file(n: string): { error: number; data: number }; convert(d: number): Parameters<typeof readDwgDatabase>[0]; dwg_free(d: number): void }> };
+  } = await import(pathToFileURL(join(root, "dist", "libredwg-web.js")).href);
   return LibreDwg.create(join(root, "wasm"));
 }
 
@@ -490,7 +490,7 @@ test("DWG: a real drawing read by LibreDWG (FLOWPLAN_DWG_SAMPLE)", { skip: !SAMP
   const result = lib.dwg_read_file("sample.dwg");
   lib.FS.unlink("sample.dwg");
   assert.equal(result.error & ~127, 0, `LibreDWG error ${result.error}`);
-  const scene = buildScene(readDwgDatabase(lib.convert(result.data) as Parameters<typeof readDwgDatabase>[0]));
+  const scene = buildScene(readDwgDatabase(lib.convert(result.data)));
   lib.dwg_free(result.data);
   assert.ok(scene.bounds, "something to draw");
   assert.ok(scene.batches.length > 0);

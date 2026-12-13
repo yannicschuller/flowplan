@@ -26,7 +26,7 @@ import { journalOptionsSchema, trackerSchema } from "@/modules/journal/journal-e
 import { parseLayout, layoutBytes, MAX_LAYOUT_BYTES } from "@/modules/shared/home-layout-schema";
 import { parseInk, serializeInk, inkText, INK_LIMITS } from "@/modules/shared/ink/model";
 import { cleanRecognizedMap, parseRecognizedMap } from "@/modules/shared/ink/recognized";
-import type { Field } from "@/modules/shared/types";
+import type { Field, Row } from "@/modules/shared/types";
 
 // The value of the row an upsert would have inserted.
 const excluded = (column: string) => sql`excluded.${sql.identifier(column)}`;
@@ -46,7 +46,7 @@ export const statusEntrySchema = z.object({
   done: z.number().int().min(0).max(1),
   at: z.number().int().min(0),
 });
-export const databaseExtrasShape = {
+export const databaseExtras = {
   // Checked again on import (settingsSchema); Git secrets never leave.
   settings: z.unknown().optional(),
   // Grow with the records (modules/import-export/archive.ts MAX_ARCHIVE_ROWS); flowplan.json's
@@ -55,7 +55,7 @@ export const databaseExtrasShape = {
   statusLog: z.array(statusEntrySchema).max(500_000).optional(),
 };
 const entryValues = z.record(z.string().regex(/^[a-z0-9-]{1,40}$/), z.union([z.number().min(-1e6).max(1e6), z.boolean()]));
-export const pageExtrasShape = {
+export const pageExtras = {
   // The content of a synced block (not listed in the page tree).
   synced: z.number().int().min(0).max(1).optional(),
   // Journals: template, trackers and what the bar above each day shows.
@@ -86,25 +86,25 @@ export async function exportDatabaseExtras(pageId: string, visibleRows: Set<stri
   } catch {}
   const te = timeEntriesTable;
   const timeEntries = (
-    (await orm
+    await orm
       .select({ row_id: te.row_id, field_id: te.field_id, start: te.start, end: te.end, note: te.note })
       .from(te)
       .where(and(eq(te.page_id, pageId), isNotNull(te.end)))
-      .orderBy(asc(te.start))) as z.infer<typeof timeEntrySchema>[]
+      .orderBy(asc(te.start))
   ).filter((e) => visibleRows.has(e.row_id));
   const log = rowStatusLogTable;
   const statusLog = (
     await orm.select({ row_id: log.row_id, done: log.done, at: log.at }).from(log).where(eq(log.page_id, pageId)).orderBy(asc(log.at))
   ).filter((e) => visibleRows.has(e.row_id));
   return {
-    ...(settings ? { settings } : {}),
-    ...(timeEntries.length ? { timeEntries } : {}),
-    ...(statusLog.length ? { statusLog } : {}),
+    ...(!!settings && { settings }),
+    ...(!!timeEntries.length && { timeEntries }),
+    ...(!!statusLog.length && { statusLog }),
   };
 }
 
 export async function exportPageExtras(page: { id: string; kind: string; synced?: number; journal_date?: string | null; parent_id: string | null }) {
-  const out: { synced?: number; journal?: unknown; journalEntry?: unknown } = {};
+  const out: { [K in keyof typeof pageExtras]?: z.infer<(typeof pageExtras)[K]> } = {};
   if (page.synced) out.synced = 1;
   if (page.kind === "journal") {
     const js = journalSettingsTable;
@@ -130,7 +130,7 @@ export async function exportFileInk(fileId: string) {
   const doc = parseInk(row.data);
   if (!Object.values(doc.pages).some((items) => items.length)) return {};
   const recognized = parseRecognizedMap(row.recognized);
-  return { ink: { data: serializeInk(doc), ...(Object.keys(recognized).length ? { recognized: JSON.stringify(recognized) } : {}) } };
+  return { ink: { data: serializeInk(doc), ...(Object.keys(recognized).length > 0 && { recognized: JSON.stringify(recognized) }) } };
 }
 
 // The exporter's own start page of this workspace, if they set one up.
@@ -154,8 +154,9 @@ export function remapBlockAttributes(attrs: Record<string, string>, pages: Map<s
     if (pages.has(page)) attrs["data-ink-from"] = `${pages.get(page)}/${block}`;
   }
   if (attrs["data-metric"]) {
-    const metric = safeJson<Record<string, unknown>>(attrs["data-metric"], {});
-    if (typeof metric.source === "string" && pages.has(metric.source)) attrs["data-metric"] = JSON.stringify({ ...metric, source: pages.get(metric.source) });
+    const metric = safeJson(attrs["data-metric"], {});
+    if (metric === null) throw new TypeError("Cannot read properties of null (reading 'source')");
+    if (z.util.isObject(metric) && isText(metric.source) && pages.has(metric.source)) attrs["data-metric"] = JSON.stringify({ ...metric, source: pages.get(metric.source) });
   }
   return attrs;
 }
@@ -164,7 +165,7 @@ export function remapBlockAttributes(attrs: Record<string, string>, pages: Map<s
 // people who are not members become "whoever triggered the rule".
 export async function importDatabaseSettings(
   pageId: string,
-  raw: unknown,
+  raw: Parameters<typeof settingsSchema.safeParse>[0],
   ctx: { user: string; fields: Field[]; members: Set<string>; templates: Map<string, string>; person: (value: string) => string; pages?: Map<string, string> },
 ) {
   if (raw === undefined) return;
@@ -175,9 +176,11 @@ export async function importDatabaseSettings(
   const known = new Set(ctx.fields.map((f) => f.id));
   const person = new Set(ctx.fields.filter((f) => f.type === "person").map((f) => f.id));
   const since = new Date().toISOString();
-  const outsider = (value: unknown) => typeof value === "string" && !value.startsWith("@") && !ctx.members.has(value);
   // A person in a rule: a member (the exporter becomes the importer) or "@actor".
-  const who = (value: unknown) => (outsider(value) ? "@actor" : typeof value === "string" ? ctx.person(value) : value);
+  const who = (value: Row["cells"][string]) => {
+    if (!isText(value)) return value;
+    return !value.startsWith("@") && !ctx.members.has(value) ? "@actor" : ctx.person(value);
+  };
   if (settings.done && !known.has(settings.done.field)) delete settings.done;
   if (settings.due && "field" in settings.due && !known.has(settings.due.field)) delete settings.due;
   if (settings.workflow && !known.has(settings.workflow.field)) delete settings.workflow;
@@ -284,28 +287,33 @@ export async function importFileInk(fileId: string, ink: z.infer<typeof fileInkS
 
 // The start page comes along only for someone who has not set one up yet
 // (neither for this workspace nor as their own default); "Reset" undoes it.
-export async function importHomeLayout(user: string, workspaceId: string, raw: unknown, maps: Maps) {
+export async function importHomeLayout(user: string, workspaceId: string, raw: Parameters<typeof parseLayout>[0], maps: Maps) {
   if (raw === undefined) return;
   const h = homeLayoutsTable;
   if ((await orm.select({ one: sql`1` }).from(h).where(and(eq(h.user_id, user), inArray(h.workspace_id, [workspaceId, ""]))).limit(1)).length) return;
   const layout = parseLayout(raw);
-  const pageKeys = ["pageId", "journalId", "targetId"];
-  layout.widgets = layout.widgets.flatMap((w) => {
-    const config = { ...(w.config as Record<string, unknown>) };
-    for (const key of pageKeys)
-      if (typeof config[key] === "string") {
-        if (!maps.pages.has(config[key] as string)) return [];
-        config[key] = maps.pages.get(config[key] as string);
-      }
-    if (typeof config.spaceId === "string") {
+  layout.widgets = layout.widgets.filter(({ config }) => {
+    if ("pageId" in config && config.pageId !== undefined) {
+      if (!maps.pages.has(config.pageId)) return false;
+      config.pageId = maps.pages.get(config.pageId);
+    }
+    if ("journalId" in config && config.journalId !== undefined) {
+      if (!maps.pages.has(config.journalId)) return false;
+      config.journalId = maps.pages.get(config.journalId);
+    }
+    if ("targetId" in config && config.targetId !== undefined) {
+      if (!maps.pages.has(config.targetId)) return false;
+      config.targetId = maps.pages.get(config.targetId);
+    }
+    if ("spaceId" in config && config.spaceId !== undefined) {
       if (!maps.spaces.has(config.spaceId)) delete config.spaceId;
       else config.spaceId = maps.spaces.get(config.spaceId);
     }
-    if (Array.isArray(config.sources))
-      config.sources = (config.sources as { pageId: string; viewId?: string }[])
+    if ("sources" in config)
+      config.sources = config.sources
         .filter((s) => maps.pages.has(s.pageId))
         .map((s) => ({ ...s, pageId: maps.pages.get(s.pageId)! }));
-    return [{ ...w, config } as typeof w];
+    return true;
   });
   if (layout.appearance.header.type === "image") {
     const value = maps.rewriteUrl(layout.appearance.header.value);
@@ -316,9 +324,13 @@ export async function importHomeLayout(user: string, workspaceId: string, raw: u
   await orm.insert(h).values({ user_id: user, workspace_id: workspaceId, layout: JSON.stringify(clean), updated_at: Date.now() });
 }
 
-function safeJson<T>(value: string | null | undefined, fallback: T): T {
+function isText(value: Row["cells"][string]): value is string {
+  return z.util.getParsedType(value) === "string";
+}
+
+function safeJson(value: string | null | undefined, fallback: z.JSONType): z.JSONType {
   try {
-    return value ? (JSON.parse(value) as T) : fallback;
+    return value ? JSON.parse(value) : fallback;
   } catch {
     return fallback;
   }

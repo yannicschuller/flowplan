@@ -24,7 +24,7 @@ export const sheetPreviewLimit = (raw = process.env.FLOWPLAN_SHEET_PREVIEW_MB) =
 // The text of a CSV file: UTF-8 (with or without byte order mark), UTF-16
 // with one (Excel's "Unicode text"), else Windows-1252 (Excel's CSV on
 // Windows in Western Europe), which reads any byte.
-export function csvText(bytes: Uint8Array): { text: string; encoding: string } {
+export function csvText(bytes: Uint8Array) {
   if (bytes[0] === 0xff && bytes[1] === 0xfe) return { text: new TextDecoder("utf-16le").decode(bytes), encoding: "utf-16le" };
   if (bytes[0] === 0xfe && bytes[1] === 0xff) return { text: new TextDecoder("utf-16be").decode(bytes), encoding: "utf-16be" };
   try {
@@ -103,7 +103,7 @@ export async function sheetPreviewResponse(
 ) {
   const preview = await readStoredSheet(file, Number(new URL(req.url).searchParams.get("sheet") || 0));
   return Response.json(
-    { ...preview, ...(extra ? await extra() : {}) },
+    { ...preview, ...(!!extra && (await extra())) },
     { headers: PREVIEW_HEADERS },
   );
 }

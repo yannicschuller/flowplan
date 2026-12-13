@@ -9,6 +9,7 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Identity } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-task-done-rename-"));
 const { id, run, one, all } = await import("../modules/platform/db");
@@ -21,15 +22,15 @@ const { completedOn } = await import("../modules/journal/journal-completed");
 async function account(name: string): Promise<Identity> {
   const uid = id();
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${name}@test.invalid`);
-  return { id: uid, name, email: `${name}@test.invalid`, groups: [], isAdmin: false, disabled: 0, created_at: "" } as Identity;
+  return { id: uid, name, email: `${name}@test.invalid`, groups: [], isAdmin: false, disabled: 0, created_at: "" };
 }
 const anna = await account("Anna");
 const wid = await createWorkspace(anna.id, "Team");
 const space = (await bootstrap(anna, wid)).spaces[0].id;
-const act = async (body: Record<string, unknown>, as = anna): Promise<any> => await command(as, body);
+const act = async <Input extends { action: string }>(body: Input, as = anna): Promise<any> => await command(as, body);
 const today = new Date().toISOString().slice(0, 10);
 
-const page = async (title: string) => (await act({ action: "page.create", workspaceId: wid, spaceId: space, title, kind: "document" })).id as string;
+const page = async (title: string) => createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: space, title, kind: "document" })).id;
 // Writes the whole document as the editor would (document.sync).
 const write = async (pid: string, body: string) => {
   const generation = String((await one<{ generation: string }>("SELECT generation FROM documents WHERE page_id=?", pid))!.generation);

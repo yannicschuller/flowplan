@@ -46,14 +46,17 @@ export type PathRecordParent = { pageId: string; rowId: string; title: string; i
 // asks for the path of every hit and recent visit, the breadcrumb on every
 // render (#610). A list changed in place would keep its old index, so only
 // lists that are replaced on change belong here.
-const byIdCache = new WeakMap<readonly { id: string }[], ReadonlyMap<string, { id: string }>>();
+type IdIndex<T> = { list: readonly T[]; byId: ReadonlyMap<string, T> };
+const byIdCache = new WeakMap<readonly { id: string }[], IdIndex<{ id: string }>>();
+function matchesList<T extends { id: string }>(entry: IdIndex<{ id: string }>, list: readonly T[]): entry is IdIndex<T> {
+  return entry.list === list;
+}
 export function indexById<T extends { id: string }>(list: readonly T[]): ReadonlyMap<string, T> {
-  let index = byIdCache.get(list) as ReadonlyMap<string, T> | undefined;
-  if (!index) {
-    index = new Map(list.map((item) => [item.id, item]));
-    byIdCache.set(list, index);
-  }
-  return index;
+  const cached = byIdCache.get(list);
+  if (cached && matchesList(cached, list)) return cached.byId;
+  const byId = new Map(list.map((item) => [item.id, item]));
+  byIdCache.set(list, { list, byId });
+  return byId;
 }
 const recordCache = new WeakMap<readonly PathRecordParent[], ReadonlyMap<string, PathRecordParent>>();
 function recordIndex(records: readonly PathRecordParent[]) {

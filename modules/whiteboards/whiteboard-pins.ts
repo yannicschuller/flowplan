@@ -18,13 +18,14 @@
 // (modules/whiteboards/whiteboard-cards.ts), only for readers of the record and the
 // property. Client-safe: the board (modules/whiteboards/ui/render.tsx) and
 // the Markdown export's SVG (modules/whiteboards/whiteboard-svg.ts) draw from pinLayout().
+import { isCellText } from "@/modules/database-model/empty-value";
 import { isOptionColor, type OptionColor } from "@/modules/shared/option-colors";
 import { hasOwnIcon, iconType } from "@/modules/document-model/page-link-icons";
 import type { WhiteboardItem } from "./whiteboard-model";
 
 export const CARD_STYLES = ["card", "pin"] as const;
 export type CardStyle = (typeof CARD_STYLES)[number];
-export const isCardStyle = (value: unknown): value is CardStyle => (CARD_STYLES as readonly unknown[]).includes(value);
+export const isCardStyle = <T>(value: T): value is T & CardStyle => CARD_STYLES.some((entry) => entry === value);
 
 // How a card element is drawn: only cards can be pins.
 export const cardStyleOf = (item: Pick<WhiteboardItem, "type" | "cardStyle">): CardStyle =>
@@ -38,7 +39,7 @@ export const CARD_SIZE = { record: { w: 260, h: 110 }, page: { w: 280, h: 80 } }
 
 // The markers' colours for the option colours of modules/shared/option-colors.ts:
 // strong enough for a white ring and a white glyph, on a map picture too.
-export const PIN_COLORS: Record<OptionColor, string> = {
+export const PIN_COLORS = {
   gray: "#6b7280",
   blue: "#1c7ed6",
   green: "#2f9e44",
@@ -48,13 +49,13 @@ export const PIN_COLORS: Record<OptionColor, string> = {
   purple: "#7048e8",
   pink: "#d6336c",
   teal: "#0c8599",
-};
+} satisfies Record<OptionColor, string>;
 const HEX = /^#[0-9a-f]{3}(?:[0-9a-f]{3})?$/i;
 // The marker's colour: the record's option colour (#1066), else the card's
 // own colour, else the default of its kind.
-export function pinColor(item: Pick<WhiteboardItem, "fill" | "rowId">, optionColor?: unknown): string {
+export function pinColor(item: Pick<WhiteboardItem, "fill" | "rowId">, optionColor?: Parameters<typeof isOptionColor>[0]): string {
   if (isOptionColor(optionColor)) return PIN_COLORS[optionColor];
-  if (typeof item.fill === "string" && HEX.test(item.fill)) return item.fill;
+  if (isCellText(item.fill) && HEX.test(item.fill)) return item.fill;
   return item.rowId ? "#e0782c" : "#3b3fd8";
 }
 

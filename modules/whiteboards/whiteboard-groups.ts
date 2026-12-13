@@ -6,6 +6,7 @@
 // A click selects the "unit" of an element: its outermost group, or – after
 // a double click entered a group – the next group inside it, or the
 // element itself on the innermost level.
+import { isCellText } from "@/modules/database-model/empty-value";
 import type { WhiteboardItem } from "./whiteboard-model";
 import { MIN_FONT_SIZE, hasTextFit, textFitOf } from "./whiteboard-text-fit";
 
@@ -16,7 +17,7 @@ const GROUP_ID = /^[\w-]{1,64}$/;
 export function groupPath(item: Pick<WhiteboardItem, "groups">): string[] {
   if (!Array.isArray(item.groups)) return [];
   const out: string[] = [];
-  for (const g of item.groups) if (typeof g === "string" && GROUP_ID.test(g) && !out.includes(g)) out.push(g);
+  for (const g of item.groups) if (isCellText(g) && GROUP_ID.test(g) && !out.includes(g)) out.push(g);
   return out.slice(0, 16);
 }
 export function groupMembers(items: Grouped[], groupId: string) {
@@ -197,23 +198,22 @@ export function scaleOrigin(i: WhiteboardItem): ScaleOrigin {
     // anew (the board then grows the element to fit); "fixed" and "shrink"
     // scale the font with the element.
     fontSize: hasTextFit(i) && textFitOf(i) === "grow" ? undefined : i.fontSize,
-    ...(i.type === "comment" ? { fixed: true } : {}),
-    ...(i.type === "connector"
-      ? {
-          connector: true,
-          from: i.from && !i.from.id ? { x: i.from.x, y: i.from.y } : undefined,
-          to: i.to && !i.to.id ? { x: i.to.x, y: i.to.y } : undefined,
-        }
-      : {}),
+    ...(i.type === "comment" && { fixed: true }),
+    ...(i.type === "connector" && {
+      connector: true,
+      from: i.from && !i.from.id ? { x: i.from.x, y: i.from.y } : undefined,
+      to: i.to && !i.to.id ? { x: i.to.x, y: i.to.y } : undefined,
+    }),
   };
 }
 // The changes to write per element for the box `from` scaled to `to`.
+type SelectionPatch = { id: string; props: Partial<WhiteboardItem> };
 export function scaleSelection(origins: ScaleOrigin[], from: Box, to: Box) {
-  return scaleItems(origins, from, to).map(({ id, ...rest }, n): { id: string; props: Partial<WhiteboardItem> } => ({
+  return scaleItems(origins, from, to).map(({ id, ...rest }, n): SelectionPatch => ({
     id,
     props: origins[n].connector
-      ? { ...(rest.from ? { from: rest.from } : {}), ...(rest.to ? { to: rest.to } : {}) }
-      : { x: rest.x, y: rest.y, w: rest.w, h: rest.h, ...(rest.fontSize ? { fontSize: rest.fontSize } : {}) },
+      ? { ...(!!rest.from && { from: rest.from }), ...(!!rest.to && { to: rest.to }) }
+      : { x: rest.x, y: rest.y, w: rest.w, h: rest.h, ...(!!rest.fontSize && { fontSize: rest.fontSize }) },
   }));
 }
 // The box after dragging a corner handle (opposite corner fixed, aspect

@@ -7,7 +7,8 @@
 // Enter or "Fertig" applies, Escape cancels. The new size is announced.
 // Nothing is drawn into the file: the result is a view (modules/files/image-view.ts).
 import "@/modules/files/ui/image-crop.css";
-import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from "react";
+import { useDebouncedValue } from "@/modules/ui/ui/browser-effects";
+import { useCallback, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from "react";
 import { ArrowClockwise, ArrowCounterClockwise, FlipHorizontal, FlipVertical } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { Modal } from "@/modules/ui/ui/ui";
@@ -32,7 +33,7 @@ const RATIOS: Ratio[] = ["free", "1:1", "4:3", "16:9", "original"];
 const HANDLES: CropHandle[] = ["nw", "n", "ne", "e", "se", "s", "sw", "w"];
 const STEP = 0.01,
   BIG_STEP = 0.1;
-const ARROWS: Record<string, [number, number]> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
+const ARROWS = new Map<string, [number, number]>([["ArrowLeft", [-1, 0]], ["ArrowRight", [1, 0]], ["ArrowUp", [0, -1]], ["ArrowDown", [0, 1]]]);
 
 export function ImageCropDialog({
   src,
@@ -50,27 +51,19 @@ export function ImageCropDialog({
   const [rect, setRect] = useState<CropRect>(view.crop || FULL_CROP);
   const [ratio, setRatio] = useState<Ratio>("free");
   const [natural, setNatural] = useState<{ width: number; height: number } | null>(null);
-  const [said, setSaid] = useState("");
-  const box = useRef<HTMLSpanElement>(null),
-    img = useRef<HTMLImageElement>(null),
-    layer = useRef<HTMLDivElement>(null),
+  const layer = useRef<HTMLDivElement>(null),
     drag = useRef<{ handle: CropHandle | "move"; x: number; y: number; origin: CropRect } | null>(null);
   const oriented = natural ? orientedSize(natural.width, natural.height, turn.rotate) : null;
   const aspect = oriented ? oriented.width / oriented.height : 1;
   const ratioValue = (name: Ratio) => (name === "free" ? null : name === "original" ? aspect : name === "1:1" ? 1 : name === "4:3" ? 4 / 3 : 16 / 9);
 
   // The whole picture, turned and mirrored.
-  useEffect(() => {
-    if (!box.current || !img.current) return;
-    return showView(box.current, img.current, turn);
-  }, [turn, natural]);
+  const showImage = useCallback((img: HTMLImageElement | null) => {
+    if (img?.parentElement) return showView(img.parentElement, img, turn);
+  }, [turn]);
   // The size in the picture's pixels, announced once it rests.
   const pixels = oriented ? `${Math.round(rect.w * oriented.width)} × ${Math.round(rect.h * oriented.height)}` : "";
-  useEffect(() => {
-    if (!pixels) return;
-    const timer = setTimeout(() => setSaid(pixels), 300);
-    return () => clearTimeout(timer);
-  }, [pixels]);
+  const said = useDebouncedValue(pixels, 300);
 
   const point = (event: ReactPointerEvent) => {
     const area = layer.current!.getBoundingClientRect();
@@ -98,7 +91,7 @@ export function ImageCropDialog({
       event.preventDefault();
       return apply();
     }
-    const arrow = ARROWS[event.key];
+    const arrow = ARROWS.get(event.key);
     if (!arrow) return;
     event.preventDefault();
     const step = event.shiftKey ? BIG_STEP : STEP;
@@ -111,7 +104,7 @@ export function ImageCropDialog({
     // A fixed ratio would now lie the other way round.
     setRatio("free");
   };
-  const handleLabel: Record<CropHandle, string> = {
+  const handleLabel = {
     nw: t("Ecke oben links", "Top left corner"),
     n: t("Oberer Rand", "Top edge"),
     ne: t("Ecke oben rechts", "Top right corner"),
@@ -120,7 +113,7 @@ export function ImageCropDialog({
     s: t("Unterer Rand", "Bottom edge"),
     sw: t("Ecke unten links", "Bottom left corner"),
     w: t("Linker Rand", "Left edge"),
-  };
+  } satisfies Record<CropHandle, string>;
   const ratioLabel = (name: Ratio) => (name === "free" ? t("Frei", "Free") : name === "original" ? t("Original", "Original") : name);
   const pct = (n: number) => `${n * 100}%`;
   const hint = t(
@@ -164,9 +157,9 @@ export function ImageCropDialog({
       </div>
       <div className="image-crop-stage flex justify-center p-fixed-12 rounded-fixed-8 bg-crop-stage">
         <div className="image-crop-frame relative w-fit max-w-full touch-none select-none" hidden={!natural}>
-          <span ref={box} className="image-crop-box">
+          <span className="image-crop-box">
             <img
-              ref={img}
+              ref={showImage}
               src={src}
               alt=""
               draggable={false}

@@ -8,8 +8,8 @@
 import { useMemo, useRef, useState } from "react";
 import { Info } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
-import { FocusSession, type FocusBackend, type StudyCard, type StudyOverview } from "./focus-core";
-import { currentDeck, practiceParams, practiceQueue, progressStore, MAX_DAY_REVIEWS, type ProgressStore } from "@/modules/study/public-study-progress";
+import { FocusSession, type FocusBackend } from "./focus-core";
+import { currentDeck, practiceParams, practiceQueue, progressStore, MAX_DAY_REVIEWS } from "@/modules/study/public-study-progress";
 import type { PublicStudyAnswer, PublicStudyCard } from "@/modules/study/public-study-types";
 import { localZone } from "@/modules/ui/ui/format";
 
@@ -24,7 +24,7 @@ async function fetchCards(token: string, pageId: string, viewId: string | undefi
     const query = new URLSearchParams({ study: "1", pageId, offset: String(offset) });
     if (viewId) query.set("viewId", viewId);
     const response = await fetch(`/api/share/${encodeURIComponent(token)}?${query}`, { cache: "no-store", credentials: "same-origin" });
-    const body = (await response.json().catch(() => ({}))) as PublicStudyAnswer & { error?: string };
+    const body: PublicStudyAnswer & { error?: string } = await response.json().catch(() => ({}));
     if (!response.ok) throw new Error(body.error || response.statusText);
     first ??= body;
     cards.push(...body.cards);
@@ -35,7 +35,7 @@ async function fetchCards(token: string, pageId: string, viewId: string | undefi
 
 function localStore(): Storage | null {
   try {
-    return typeof window === "undefined" ? null : window.localStorage;
+    return globalThis.window?.localStorage ?? null;
   } catch {
     return null;
   }
@@ -57,29 +57,29 @@ export default function PublicPractice({
   onCleared: () => void;
 }) {
   const t = useT();
-  const zone = useMemo(localZone, []);
-  const store = useRef<ProgressStore | null>(null);
-  store.current ??= progressStore(token, localStore());
-  const [noted, setNoted] = useState(() => !!store.current!.read().noted);
+  const [zone] = useState(localZone);
+  const [store] = useState(() => progressStore(token, localStore()));
+  const [noted, setNoted] = useState(() => !!store.read().noted);
   const deck = useRef<Promise<Awaited<ReturnType<typeof fetchCards>>> | null>(null);
   const backend = useMemo<FocusBackend>(() => {
     const cards = () => (deck.current ??= fetchCards(token, pageId, viewId));
     const progressOf = async (now: number) => {
       const { settings } = await cards();
-      return currentDeck(store.current!.read().decks[pageId], practiceParams(settings), now, zone);
+      return currentDeck(store.read().decks[pageId], practiceParams(settings), now, zone);
     };
     const save = (progress: Awaited<ReturnType<typeof progressOf>>) => {
-      const all = store.current!.read();
-      store.current!.write({ ...all, decks: { ...all.decks, [pageId]: progress } });
+      const all = store.read();
+      store.write({ ...all, decks: { ...all.decks, [pageId]: progress } });
     };
     const queue = async (limit: number, ahead = false) => {
       const answer = await cards();
       const now = Date.now();
       const progress = await progressOf(now);
-      return practiceQueue({ pageId, title: answer.title, settings: answer.settings, cards: answer.cards, progress }, { now, zone, limit, ahead }) as unknown as Extract<StudyOverview, { configured: true }>;
+      const { options: _options, ...batch } = practiceQueue({ pageId, title: answer.title, settings: answer.settings, cards: answer.cards, progress }, { now, zone, limit, ahead });
+      return { ...batch, settings: { ...batch.settings, typedCompare: answer.settings.typedCompare } };
     };
     return {
-      load: async (ahead) => (await queue(50, ahead)) as StudyOverview,
+      load: (ahead) => queue(50, ahead),
       rate: async ({ card, rating, reviewId, durationMs }) => {
         const now = Date.now();
         const progress = await progressOf(now);
@@ -91,7 +91,7 @@ export default function PublicPractice({
         const progress = await progressOf(Date.now());
         progress.reviews = progress.reviews.filter((r) => r.id !== last.reviewId);
         save(progress);
-        return { deck: await queue(0), card: null as StudyCard | null };
+        return { deck: await queue(0), card: null };
       },
       more: async () => {
         const now = Date.now();
@@ -100,13 +100,13 @@ export default function PublicPractice({
         save(progress);
       },
     };
-  }, [token, pageId, viewId, zone]);
+  }, [token, pageId, viewId, zone, store]);
   const clear = () => {
-    store.current!.clear();
+    store.clear();
     onCleared();
     onClose();
   };
-  const persistent = store.current.persistent;
+  const persistent = store.persistent;
   const notice = !noted ? (
     <div className="public-study-note flex flex-wrap items-center gap-y-2 gap-x-2.5 w-[min(45rem,calc(100%-1.75rem))] mt-2 mx-auto mb-0 py-2.5 px-3 border border-border rounded-md [background:var(--surface)] text-[0.92rem]" role="note">
       <Info aria-hidden size={18} />
@@ -125,8 +125,8 @@ export default function PublicPractice({
           type="button"
           className="button compact primary"
           onClick={() => {
-            const all = store.current!.read();
-            store.current!.write({ ...all, noted: true });
+            const all = store.read();
+            store.write({ ...all, noted: true });
             setNoted(true);
           }}
         >

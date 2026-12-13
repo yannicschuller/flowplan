@@ -10,6 +10,7 @@
 // (modules/whiteboards/link-pictures.ts): nothing is loaded from the other site while the
 // board is viewed, and a picture address of another site (stored by an
 // older version) is not shown.
+import { isCellText } from "@/modules/database-model/empty-value";
 import { z } from "zod";
 import { embedFromUrl, embedProvider } from "@/modules/document-model/embed-providers";
 import { safeHref } from "./whiteboard-links";
@@ -45,20 +46,20 @@ export function boardEmbed(item: Pick<WhiteboardItem, "type" | "src"> & Partial<
     const site = linkPreviewSchema.safeParse(item.preview);
     return { kind: "link", url, provider: (site.success && site.data.site) || new URL(url).hostname };
   }
-  if (typeof item.src !== "string") return null;
+  if (!isCellText(item.src)) return null;
   if (PDF_SOURCE.test(item.src)) return { kind: "pdf", src: item.src, provider: "PDF" };
   const provider = embedProvider(item.src);
   return provider ? { kind: "player", src: item.src, provider: provider.name } : null;
 }
 // An http(s) address people may open, or null.
-export function webUrl(raw: unknown) {
+export function webUrl(raw: Parameters<typeof safeHref>[0]) {
   const href = safeHref(raw);
   return href && /^https?:/i.test(href) ? href : null;
 }
 // A picture of a preview: a file of the board (or, for guests of a share
 // link, its address through the link).
 export const previewPicture = z.string().max(300).regex(PDF_SOURCE);
-export const isPreviewPicture = (value: unknown): value is string => previewPicture.safeParse(value).success;
+export const isPreviewPicture = (value: Parameters<typeof previewPicture.safeParse>[0]): value is string => previewPicture.safeParse(value).success;
 // A page's preview as it may be stored (link cards, table cells).
 export const linkPreviewSchema = z
   .object({
@@ -70,7 +71,10 @@ export const linkPreviewSchema = z
   })
   .strip()
   // A dropped picture leaves no key behind.
-  .transform((preview) => Object.fromEntries(Object.entries(preview).filter(([, value]) => value !== undefined)) as typeof preview);
+  .transform((preview) => {
+    for (const key of ["description", "image", "icon"] as const) if (preview[key] === undefined) delete preview[key];
+    return preview;
+  });
 const tableFill = z.union([z.literal(""), z.string().regex(TABLE_FILL)]);
 
 const fraction = z.number().finite().min(0).max(1);
@@ -118,14 +122,15 @@ export const boardExtrasSchema = z.object({
   font: z.enum(BOARD_FONTS).optional(),
 });
 export type BoardExtras = z.infer<typeof boardExtrasSchema>;
+const extraKeys = boardExtrasSchema.keyof().options;
 export function boardExtras(item: Partial<WhiteboardItem>): BoardExtras {
   const out: BoardExtras = {};
-  const shape = boardExtrasSchema.shape;
-  for (const key of Object.keys(shape) as (keyof BoardExtras)[]) {
-    const value = (item as Record<string, unknown>)[key];
+  const fieldSchemas = boardExtrasSchema.shape;
+  for (const key of extraKeys) {
+    const value = item[key];
     if (value === undefined) continue;
-    const parsed = shape[key].safeParse(value);
-    if (parsed.success && parsed.data !== undefined) (out as Record<string, unknown>)[key] = parsed.data;
+    const parsed = fieldSchemas[key].safeParse(value);
+    if (parsed.success && parsed.data !== undefined) Object.assign(out, { [key]: parsed.data });
   }
   if (out.tags) out.tags = itemTags(out);
   if (out.groups) out.groups = groupPath(out);
@@ -135,11 +140,11 @@ export function boardExtras(item: Partial<WhiteboardItem>): BoardExtras {
 // The item with only valid newer properties (others as they are).
 export function withValidExtras<T extends Partial<WhiteboardItem>>(item: T): T {
   const extras = boardExtras(item);
-  const copy = { ...item } as Record<string, unknown>;
-  for (const key of Object.keys(boardExtrasSchema.shape)) if (!(key in extras)) delete copy[key];
-  return { ...(copy as T), ...extras };
+  const copy = { ...item };
+  for (const key of Object.keys(boardExtrasSchema.shape)) if (!(key in extras)) Reflect.deleteProperty(copy, key);
+  return { ...copy, ...extras };
 }
-export function cleanCrop(crop: unknown) {
+export function cleanCrop(crop: WhiteboardItem["crop"]) {
   const parsed = cropSchema.safeParse(crop);
   return parsed.success ? parsed.data : null;
 }

@@ -34,12 +34,15 @@ test("a reload keeps the dragged sidebar width from the first paint", async ({ p
       const shell = document.querySelector<HTMLElement>(".app-shell");
       if (!shell) return;
       seen.disconnect();
-      (window as unknown as { __firstWidth?: string }).__firstWidth = shell.style.getPropertyValue("--sidebar-width");
+      Object.assign(window, { __firstWidth: shell.style.getPropertyValue("--sidebar-width") });
     });
     seen.observe(document, { childList: true, subtree: true });
   });
   await page.reload();
   await expect(page.locator(".sidebar")).toBeVisible();
-  expect(await page.evaluate(() => (window as unknown as { __firstWidth?: string }).__firstWidth)).toBe(`${width}px`);
+  expect(await page.evaluate(() => {
+    const w: Window & { __firstWidth?: string } = window;
+    return w.__firstWidth;
+  })).toBe(`${width}px`);
   await expect(page.locator(".sidebar")).toHaveJSProperty("offsetWidth", width);
 });

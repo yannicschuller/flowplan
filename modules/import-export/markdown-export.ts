@@ -14,7 +14,8 @@ import { readFileSync, statSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { sanitizeDrawioSvg } from "@/modules/document-model/drawio-svg";
 import { drawioSvgFile } from "@/modules/document-model/drawio";
-import { resolve, posix } from "node:path";
+import { posix } from "node:path";
+import { z } from "zod";
 import { and, asc, desc, eq, isNotNull, isNull, ne } from "drizzle-orm";
 import { all, one, transaction, audit } from "@/modules/platform/db";
 import { orm } from "@/modules/platform/orm";
@@ -66,7 +67,7 @@ import { formatClock } from "@/modules/notebooks/ink/audio-sync";
 import { pageInkDocs } from "@/modules/notebooks/page-ink-store";
 import { emptyInk } from "@/modules/shared/ink/model";
 import { notebookPdf, notebookPdfSheets } from "@/modules/notebooks/ink/notebook-pdf";
-import { commentText } from "@/modules/document-model/comment-content";
+import { commentText, type CommentNode } from "@/modules/document-model/comment-content";
 import { toFrontmatter, type Frontmatter, type FrontmatterValue } from "./frontmatter";
 import { aliasList, pageAliases } from "@/modules/shared/aliases";
 import { metaFrontmatter } from "@/modules/documents/page-properties-server";
@@ -326,13 +327,14 @@ async function collect(user: Identity, options: MarkdownExportOptions) {
   const hiddenFiles = new Map<string, Set<string>>();
   const fileInfo = async (id: string) => {
     if (!/^[a-f0-9-]{36}$/i.test(id)) return null;
-    const [file] = (await orm
+    const [file] = await orm
       .select({ id: filesTable.id, page_id: filesTable.page_id, name: filesTable.name })
       .from(filesTable)
       .where(eq(filesTable.id, id))
-      .limit(1)) as { id: string; page_id: string; name: string }[];
-    const owner = file ? (await readable(file.page_id)) : null;
-    if (!file || !owner || locked.has(owner.id)) return null;
+      .limit(1);
+    if (!file?.page_id) return null;
+    const owner = await readable(file.page_id);
+    if (!owner || locked.has(owner.id)) return null;
     try {
       await requireUnlocked(user, owner);
     } catch {
@@ -343,7 +345,7 @@ async function collect(user: Identity, options: MarkdownExportOptions) {
   };
   // Drawing blocks of a page: their picture as SVG next to the attachments
   // (ZIP), and their text.
-  const inkImage = async (page: Page, from: string, attrs: Record<string, unknown>) => {
+  const inkImage = async (page: Page, from: string, attrs: Parameters<NonNullable<MarkdownContext["ink"]>>[0]) => {
     if (locked.has(page.id)) return null;
     const picture = await inkPicture(page, attrs, page.kind === "database" ? readableRecords(user, page) : {});
     if (!picture) return null;
@@ -357,7 +359,7 @@ async function collect(user: Identity, options: MarkdownExportOptions) {
   };
   // draw.io diagrams (ZIP): a .drawio.svg next to the attachments – the
   // picture with the diagram inside, which draw.io opens again.
-  const drawioImage = (from: string, owner: string, title: string, attrs: Record<string, unknown>) => {
+  const drawioImage = (from: string, owner: string, title: string, attrs: Parameters<NonNullable<MarkdownContext["drawio"]>>[0]) => {
     const svg = sanitizeDrawioSvg(String(attrs.svg || ""));
     if (!zip || !svg) return null;
     const file = drawioSvgFile(svg, String(attrs.xml || ""));
@@ -373,9 +375,9 @@ async function collect(user: Identity, options: MarkdownExportOptions) {
   function context(from: string, page?: Page, record?: string): AsyncMarkdownContext {
     const owner = record || page?.id;
     return {
-      ...(page ? { ink: async (attrs: Record<string, unknown>) => await inkImage(page, from, attrs) } : {}),
-      ...(owner ? { drawio: (attrs: Record<string, unknown>) => drawioImage(from, owner, page?.title || recordWord(), attrs) } : {}),
-      ...(owner ? { blockIds: async (blockId: string) => await linked(owner, blockId) } : {}),
+      ...(!!page && { ink: async (attrs) => await inkImage(page, from, attrs) }),
+      ...(!!owner && { drawio: (attrs) => drawioImage(from, owner, page?.title || recordWord(), attrs) }),
+      ...(!!owner && { blockIds: async (blockId: string) => await linked(owner, blockId) }),
       async url(raw) {
         let url: URL;
         try {
@@ -400,6 +402,7 @@ async function collect(user: Identity, options: MarkdownExportOptions) {
             const query = viewQuery(view);
             if (!zip)
               return `${appUrl().replace(/\/$/, "")}/api/files/${file.id}${query ? `?${query}` : ""}`;
+            if (file.name === null) throw new TypeError("Eine referenzierte Datei hat keinen Namen.");
             const mime = query
               ? (await orm.select({ mime: filesTable.mime }).from(filesTable).where(eq(filesTable.id, file.id)).limit(1))[0]?.mime || ""
               : "";
@@ -559,11 +562,12 @@ async function collect(user: Identity, options: MarkdownExportOptions) {
     }
   }
   async function property(
-    value: unknown,
+    computed: ReturnType<typeof computedCells>,
     field: Field,
     data: NonNullable<Awaited<ReturnType<typeof dbs.get>>>,
     from: string,
   ): Promise<{ plain: string; md: string; numeric: boolean }> {
+    const value = computed[field.id];
     const ctx = context(from),
       values = Array.isArray(value)
         ? value
@@ -658,15 +662,16 @@ async function collect(user: Identity, options: MarkdownExportOptions) {
     return {
       plain,
       md: url ? markdownLink(plain, url) : markdownText(plain),
-      numeric: typeof value === "number" && Number.isFinite(value),
+      numeric: Number.isFinite(value),
     };
   }
   const tableCell = (text: string) => text.replace(/\r?\n/g, "<br>");
   // Comments and versions of a page or record, next to its file.
   const commentBody = (body: string) => {
     try {
-      const parsed = JSON.parse(body);
-      if (parsed && typeof parsed === "object") return commentText(parsed);
+      const parsed: CommentNode | z.JSONType[] | string | number | boolean | null = JSON.parse(body);
+      if (Array.isArray(parsed)) return "";
+      if (z.util.isObject(parsed)) return commentText(parsed);
     } catch {}
     return body;
   };
@@ -676,26 +681,34 @@ async function collect(user: Identity, options: MarkdownExportOptions) {
     // Attachments (#450) by name: "📎 plan.pdf, photo.jpg".
     const files = (rich: string | null) => {
       try {
-        const names = rich ? ((JSON.parse(rich) as { attrs?: { attachments?: { name?: string }[] } }).attrs?.attachments || []).map((a) => String(a.name || "")) : [];
+        if (!rich) return "";
+        const content: z.JSONType = JSON.parse(rich);
+        if (!z.util.isObject(content) || !z.util.isObject(content.attrs)) return "";
+        const attachments = content.attrs.attachments;
+        if (!Array.isArray(attachments) || attachments.includes(null)) return "";
+        const names = attachments.map((a) => z.util.isObject(a) ? String(a.name || "") : "");
         return names.length ? `📎 ${names.join(", ")}` : "";
       } catch {
         return "";
       }
     };
     const c = commentsTable;
-    const comments = (await orm
+    const comments = await orm
       .select({ name: usersTable.name, body: c.body, rich_body: c.rich_body, resolved: c.resolved, created_at: c.created_at })
       .from(c)
       .leftJoin(usersTable, eq(usersTable.id, c.author_id))
       .where(and(eq(c.page_id, pageId), rowId ? eq(c.row_id, rowId) : isNull(c.row_id)))
-      .orderBy(asc(c.created_at))) as { name: string | null; body: string; rich_body: string | null; resolved: number; created_at: string }[];
+      .orderBy(asc(c.created_at));
     const t = inlineThreadsTable;
     const threads = await orm
       .select({ id: t.id, anchor: t.anchor, resolved: t.resolved })
       .from(t)
       .where(and(eq(t.page_id, pageId), rowId ? eq(t.row_id, rowId) : isNull(t.row_id)))
       .orderBy(asc(t.created_at));
-    const when = (at: string) => at.replace("T", " ").slice(0, 16);
+    const when = (at: string | null) => {
+      if (at === null) throw new Error("Zeitstempel des Kommentars fehlt.");
+      return at.replace("T", " ").slice(0, 16);
+    };
     let text = "";
     for (const c of comments)
       text += `## ${markdownText(c.name || ct("Unbekannt", "Unknown"))} · ${when(c.created_at)}${c.resolved ? ` · ${ct("erledigt", "resolved")}` : ""}\n\n${[markdownText(commentBody(c.body)), markdownText(files(c.rich_body))].filter(Boolean).join("\n\n")}\n\n`;
@@ -706,33 +719,32 @@ async function collect(user: Identity, options: MarkdownExportOptions) {
       } catch {}
       text += `## ${ct("Zur Textstelle", "On the passage")}${thread.resolved ? ` · ${ct("erledigt", "resolved")}` : ""}\n\n${quote ? `> ${markdownText(quote).replace(/\n/g, "\n> ")}\n\n` : ""}`;
       const im = inlineMessagesTable;
-      for (const m of (await orm
+      for (const m of await orm
         .select({ author_name: im.author_name, body: im.body, rich_body: im.rich_body, created_at: im.created_at })
         .from(im)
         .where(and(eq(im.thread_id, thread.id), eq(im.deleted, 0)))
-        .orderBy(asc(im.created_at), asc(im.seq))) as { author_name: string; body: string; rich_body: string | null; created_at: string }[])
+        .orderBy(asc(im.created_at), asc(im.seq)))
         text += `- **${markdownText(m.author_name)}** · ${when(m.created_at)}: ${[markdownText(commentBody(m.body)).replace(/\n/g, " "), markdownText(files(m.rich_body))].filter(Boolean).join(" ")}\n`;
       text += "\n";
     }
     if (text) add(`${base}.comments.md`, Buffer.from(`# ${ct("Kommentare", "Comments")} – ${markdownText(title)}\n\n${text.trimEnd()}\n`), true);
     const rs = rowSnapshotsTable,
       s = snapshotsTable;
-    const versions = (
-      rowId
-        ? await orm
-            .select({ id: rs.id, html: rs.html, created_at: rs.created_at })
-            .from(rs)
-            .where(eq(rs.row_id, rowId))
-            .orderBy(desc(rs.created_at), desc(rs.seq))
-            .limit(50)
-        : await orm
-            .select({ id: s.id, html: s.html, created_at: s.created_at })
-            .from(s)
-            .where(and(eq(s.page_id, pageId), isNotNull(s.html), ne(s.html, "")))
-            .orderBy(desc(s.created_at), desc(s.seq))
-            .limit(50)
-    ) as { id: string; html: string; created_at: string }[];
+    const versions = rowId
+      ? await orm
+          .select({ id: rs.id, html: rs.html, created_at: rs.created_at })
+          .from(rs)
+          .where(eq(rs.row_id, rowId))
+          .orderBy(desc(rs.created_at), desc(rs.seq))
+          .limit(50)
+      : await orm
+          .select({ id: s.id, html: s.html, created_at: s.created_at })
+          .from(s)
+          .where(and(eq(s.page_id, pageId), isNotNull(s.html), ne(s.html, "")))
+          .orderBy(desc(s.created_at), desc(s.seq))
+          .limit(50);
     for (const version of versions) {
+      if (version.created_at === null || version.html === null) throw new Error("Unvollständige Version.");
       const versionPath = `${base}.versions/${version.created_at.replace(/[: T]/g, "-").slice(0, 19)}-${version.id.slice(0, 8)}.md`;
       add(versionPath, Buffer.from(`# ${markdownText(title)} (${when(version.created_at)})\n\n${await render(version.html, context(versionPath))}`), true);
     }
@@ -742,7 +754,7 @@ async function collect(user: Identity, options: MarkdownExportOptions) {
   // "flowplan:" so an import does not take them for properties.
   async function frontmatter(
     row: Row,
-    computed: Record<string, unknown>,
+    computed: ReturnType<typeof computedCells>,
     fields: Field[],
     data: NonNullable<Awaited<ReturnType<typeof dbs.get>>>,
     from: string,
@@ -751,12 +763,12 @@ async function collect(user: Identity, options: MarkdownExportOptions) {
     const flowplan: Frontmatter = { id: row.id };
     for (const field of fields.slice(1)) {
       const value = computed[field.id];
-      const list = (Array.isArray(value) ? value : value === null || value === undefined || value === "" ? [] : [value]) as unknown[];
+      const list: unknown[] = Array.isArray(value) ? value : value === null || value === undefined || value === "" ? [] : [value];
       let out: FrontmatterValue;
       if (value === "#ACCESS") continue;
       if ((options.forAi || options.emergency) && ["relation", "rollup", "formula"].includes(field.type)) continue;
       if (field.type === "checkbox") out = !!value;
-      else if (field.type === "number") out = typeof value === "number" && Number.isFinite(value) ? value : null;
+      else if (field.type === "number") out = Number.isFinite(value) ? Number(value) : null;
       else if (field.type === "multiselect") out = list.map(String);
       else if (field.type === "aliases") {
         // Obsidian's key, so a round trip keeps them.
@@ -765,7 +777,7 @@ async function collect(user: Identity, options: MarkdownExportOptions) {
         continue;
       }
       else if (field.type === "checklist")
-        out = (list as { text?: string; done?: boolean }[]).map((item) => `[${item?.done ? "x" : " "}] ${item?.text || ""}`);
+        out = list.map((item) => z.util.isObject(item) ? `[${item.done ? "x" : " "}] ${String(item.text || "")}` : "[ ] ");
       else if (field.type === "relation") {
         const available = data.related[field.relationPage || ""],
           titleField = data.relatedSchemas[field.relationPage || ""]?.[0]?.id || "title";
@@ -801,20 +813,18 @@ async function collect(user: Identity, options: MarkdownExportOptions) {
     const aliases = pageAliases(page);
     const day = isExportedDay(path) ? page.journal_date! : null;
     const front: Frontmatter = {
-      ...(aliases.length ? { aliases } : {}),
+      ...(!!aliases.length && { aliases }),
       // Tags and property values (#70), read back by the import.
       ...(await metaFrontmatter(page.id, (uid) => members.get(uid))),
       // A day's page and date; numbered captions (#84); archived pages
       // (#806) are exported like the others, marked with the day.
-      ...(day || page.caption_numbers || page.archived_at
-        ? {
-            flowplan: {
-              ...(day ? { id: page.id, date: day } : {}),
-              ...(page.caption_numbers ? { captions: "numbered" } : {}),
-              ...(page.archived_at ? { archived: page.archived_at.slice(0, 10) } : {}),
-            },
-          }
-        : {}),
+      ...(!!(day || page.caption_numbers || page.archived_at) && {
+        flowplan: {
+          ...(!!day && { id: page.id, date: day }),
+          ...(!!page.caption_numbers && { captions: "numbered" }),
+          ...(!!page.archived_at && { archived: page.archived_at.slice(0, 10) }),
+        },
+      }),
     };
     // A day's own title in the language of the export (it was named in the
     // language of whoever opened it first), in the form it was made in
@@ -927,7 +937,7 @@ async function collect(user: Identity, options: MarkdownExportOptions) {
           data.relatedSchemas,
         );
         return await mapAsync(fields, async (field) =>
-          await property(computed[field.id], field, data, path),
+          await property(computed, field, data, path),
         );
       });
       markdown +=
@@ -946,11 +956,15 @@ async function collect(user: Identity, options: MarkdownExportOptions) {
         );
         markdown += "| " + cells.join(" | ") + " |\n";
       });
+      const needsApostrophe = (value: string) => {
+        if (/^[\t\r\n]/.test(value)) return true;
+        let start = 0;
+        while (value.charCodeAt(start) <= 32) start++;
+        return /[=+\-@]/.test(value.charAt(start));
+      };
       const csv = (value: string, numeric = false) =>
         '"' +
-        (!numeric && /^[\u0000-\u0020]*[=+\-@]|^[\t\r\n]/.test(value)
-          ? "'"
-          : "") +
+        (!numeric && needsApostrophe(value) ? "'" : "") +
         value.replaceAll('"', '""') +
         '"';
       if (zip && !options.rowId)
@@ -1004,7 +1018,7 @@ async function collect(user: Identity, options: MarkdownExportOptions) {
             `| ${ct("Eigenschaft", "Property")} | ${ct("Wert", "Value")} |\n| --- | --- |\n` +
             (await mapAsync(fields, 
                 async (field) =>
-                  `| ${tableCell(markdownText(field.name))} | ${tableCell((await property(computed[field.id], field, data, recordPath)).md)} |`,
+                  `| ${tableCell(markdownText(field.name))} | ${tableCell((await property(computed, field, data, recordPath)).md)} |`,
               ))
               .join("\n") +
             "\n\n";

@@ -17,6 +17,7 @@
 // notes are inserted as content when switched on (#672,
 // modules/import-export/importers/obsidian-embeds.ts).
 import { ct } from "@/modules/platform/content-locale";
+import { z } from "zod";
 import { posix } from "node:path";
 import { markdownToRawHtml } from "../markdown-html";
 import { blockMarkers } from "../markdown-import";
@@ -167,6 +168,11 @@ export function convertWikilinks(
   );
 }
 
+const frontmatterText = z.string();
+function isFrontmatterText(value: FrontmatterValue): value is string {
+  return frontmatterText.safeParse(value).success;
+}
+
 // Tags from the frontmatter (tags: [a, b] or "a b") and #tags in the text.
 export function noteTags(data: Record<string, FrontmatterValue>, body: string) {
   const tags = new Set<string>();
@@ -180,7 +186,7 @@ export function noteTags(data: Record<string, FrontmatterValue>, body: string) {
   const colour = (tag: string) => /^(?:[0-9a-f]{6}|[0-9a-f]{8})$/i.test(tag) && /\d/.test(tag) && /[a-f]/i.test(tag);
   for (const [key, value] of Object.entries(data))
     if (["tags", "tag"].includes(key.trim().toLowerCase()))
-      for (const item of Array.isArray(value) ? value : [value]) if (typeof item === "string") item.split(/[,\s]+/).forEach(add);
+      for (const item of Array.isArray(value) ? value : [value]) if (isFrontmatterText(item)) item.split(/[,\s]+/).forEach(add);
   outsideCode(body, (text) => {
     for (const match of text.matchAll(/(?:^|[\s(])#([\p{L}\p{N}_/-]+)/gu)) if (!colour(match[1])) add(match[1]);
     return text;
@@ -199,7 +205,7 @@ const CREATED = ["created", "date created", "creation date", "created at", "crea
   ICON = ["icon", "emoji"],
   COVER = ["cover", "banner", "image"];
 function frontmatterDate(value: FrontmatterValue) {
-  if (typeof value !== "string") return undefined;
+  if (!isFrontmatterText(value)) return undefined;
   const text = value.trim().replace(/^\[\[(.*)\]\]$/, "$1");
   return /^\d{4}-\d{2}-\d{2}/.test(text) ? isoDate(text) : undefined;
 }
@@ -207,7 +213,7 @@ function frontmatterDate(value: FrontmatterValue) {
 // the import.
 function coverTarget(value: FrontmatterValue) {
   const text = Array.isArray(value) ? value[0] : value;
-  if (typeof text !== "string") return null;
+  if (!isFrontmatterText(text)) return null;
   const raw = text.trim();
   const wiki = /^!?\[\[([^\]|#]+)(?:[|#][^\]]*)?\]\]$/.exec(raw),
     markdown = /^!?\[[^\]]*\]\(<?([^)>]+?)>?\)$/.exec(raw);
@@ -234,7 +240,7 @@ export function pageMeta(data: Record<string, FrontmatterValue>, image: (target:
     }
     properties[key] = value;
   }
-  for (const key of Object.keys(meta) as (keyof typeof meta)[]) if (!meta[key]) delete meta[key];
+  for (const [key, value] of Object.entries(meta)) if (!value) Reflect.deleteProperty(meta, key);
   return { meta, properties };
 }
 
@@ -507,7 +513,7 @@ export function parseObsidian(entries: Map<string, ZipData>, name = "Obsidian", 
       templates.push({ key: path, name: title, kind: "document", html, tags: noteTags(data, body) });
       continue;
     }
-    pages.push({ key: path, parent, title, html, ...meta, tags: noteTags(data, body), aliases: frontmatterAliases(data), properties: data, ...(journalDate ? { journalDate } : {}) });
+    pages.push({ key: path, parent, title, html, ...meta, tags: noteTags(data, body), aliases: frontmatterAliases(data), properties: data, ...(!!journalDate && { journalDate }) });
   }
   for (const [path, canvas] of canvases) {
     const { board, problems } = canvasBoard(canvas, {
@@ -544,9 +550,9 @@ export function parseObsidian(entries: Map<string, ZipData>, name = "Obsidian", 
     warnings: warnings.list(),
     report,
     propertyTypes,
-    ...(templates.length ? { templates } : {}),
-    ...(special.dailyNotes ? { dailyNotes: special.dailyNotes } : {}),
-    ...(special.templateNotes ? { templateNotes: special.templateNotes } : {}),
-    ...(noteEmbeds ? { noteEmbeds } : {}),
+    ...(!!templates.length && { templates }),
+    ...(!!special.dailyNotes && { dailyNotes: special.dailyNotes }),
+    ...(!!special.templateNotes && { templateNotes: special.templateNotes }),
+    ...(!!noteEmbeds && { noteEmbeds }),
   };
 }

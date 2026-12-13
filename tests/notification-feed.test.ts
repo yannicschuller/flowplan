@@ -6,6 +6,7 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Identity } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-feed-"));
 const { run, id } = await import("../modules/platform/db");
 const { createWorkspace } = await import("../modules/workspaces/seed");
@@ -16,10 +17,10 @@ const { enterContentLocale } = await import("../modules/platform/content-locale"
 // German texts expected: content outside of a request in German, not in the default language.
 enterContentLocale("de");
 
-async function account(name: string) {
+async function account(name: string): Promise<Identity> {
   const uid = id();
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${name}@example.test`);
-  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" } as Identity;
+  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" };
 }
 const notify = async (user: Identity, body: string, at: string, extra: { page?: string; row?: string; kind?: string } = {}) => {
   const nid = id();
@@ -41,10 +42,10 @@ test("the feed lists the newest notifications in the reader's language, with the
     other = await account("feed-other");
   const wid = await createWorkspace(me.id, "Feed"),
     boot = await bootstrap(me, wid);
-  const doc = ((await command(me, { action: "page.create", workspaceId: wid, spaceId: boot.spaces[0].id, title: "Plan", kind: "document" })) as { id: string }).id;
-  const db = ((await command(me, { action: "page.create", workspaceId: wid, spaceId: boot.spaces[0].id, title: "Work", kind: "database" })) as { id: string }).id;
+  const doc = createdResult(await command(me, { action: "page.create", workspaceId: wid, spaceId: boot.spaces[0].id, title: "Plan", kind: "document" })).id;
+  const db = createdResult(await command(me, { action: "page.create", workspaceId: wid, spaceId: boot.spaces[0].id, title: "Work", kind: "database" })).id;
   assert.ok(await database(db));
-  const row = ((await command(me, { action: "row.create", pageId: db, cells: { title: "Write offer" } })) as { id: string }).id;
+  const row = createdResult(await command(me, { action: "row.create", pageId: db, cells: { title: "Write offer" } })).id;
 
   const mention = await notify(me, "Anna hat dich in „Plan“ erwähnt", "2026-10-22 08:00:00", { page: doc, kind: "mention" });
   const change = await notify(me, "Anna kommentiert „Work“", "2026-10-22 08:00:05", { page: db, row, kind: "change" });
@@ -90,7 +91,7 @@ test("a page the reader may no longer see gives no title and no push", async () 
     guest = await account("feed-guest");
   const wid = await createWorkspace(owner.id, "Private"),
     boot = await bootstrap(owner, wid);
-  const doc = ((await command(owner, { action: "page.create", workspaceId: wid, spaceId: boot.spaces[0].id, title: "Secret", kind: "document" })) as { id: string }).id;
+  const doc = createdResult(await command(owner, { action: "page.create", workspaceId: wid, spaceId: boot.spaces[0].id, title: "Secret", kind: "document" })).id;
   const nid = await notify(guest, "Owner hat dich in „Secret“ erwähnt", "2026-10-22 10:00:00", { page: doc, kind: "mention" });
   const [item] = (await notificationFeed(guest, null)).notifications;
   assert.equal(item.id, nid);

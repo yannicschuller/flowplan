@@ -4,6 +4,7 @@ import { mkdtempSync, mkdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Identity } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-export-formats-"));
 process.env.APP_URL = "https://flowplan.example.test";
 const { run, id } = await import("../modules/platform/db");
@@ -25,17 +26,17 @@ enterContentLocale("de");
 async function person(name: string): Promise<Identity> {
   const uid = id();
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${name}@example.test`);
-  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" } as Identity;
+  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" };
 }
 const owner = await person("Autor"),
   viewer = await person("Leserin"),
   stranger = await person("Fremd");
 const wid = await createWorkspace(owner.id, "Handbuch-Werkstatt");
 await run("INSERT INTO members VALUES(?,?,?)", wid, viewer.id, "viewer");
-const space = ((await command(owner, { action: "space.create", workspaceId: wid, name: "Dokumentation" })) as { id: string }).id;
-const privateSpace = ((await command(owner, { action: "space.create", workspaceId: wid, name: "Privat", private: true })) as { id: string }).id;
+const space = createdResult(await command(owner, { action: "space.create", workspaceId: wid, name: "Dokumentation" })).id;
+const privateSpace = createdResult(await command(owner, { action: "space.create", workspaceId: wid, name: "Privat", private: true })).id;
 const page = async (title: string, kind = "document", parentId?: string) =>
-  ((await command(owner, { action: "page.create", workspaceId: wid, spaceId: space, title, kind, parentId })) as { id: string }).id;
+  createdResult(await command(owner, { action: "page.create", workspaceId: wid, spaceId: space, title, kind, parentId })).id;
 const write = async (pageId: string, html: string) => await run("UPDATE documents SET html=?,state=? WHERE page_id=?", html, htmlState(html), pageId);
 // A PNG header is enough for the size (the exports do not decode pictures).
 const png = Buffer.concat([
@@ -55,9 +56,9 @@ async function file(pageId: string, name: string, mime: string, bytes: Buffer) {
 const root = await page("Handbuch"),
   chapter = await page("Kapitel 1", "document", root),
   section = await page("Abschnitt 1.1", "document", chapter),
-  table = await page("Tabelle", "database", root),
-  board = await page("Skizze", "whiteboard", root),
-  hidden = await page("Geheim", "document", root);
+  table = await page("Tabelle", "database", root);
+await page("Skizze", "whiteboard", root);
+const hidden = await page("Geheim", "document", root);
 // Moved below the root into the owner's private space: readers do not see it.
 await run("UPDATE pages SET space_id=? WHERE id=?", privateSpace, hidden);
 const picture = await file(root, "bild.png", "image/png", png);
@@ -82,7 +83,7 @@ await command(owner, {
   fields: [...schema.fields, { id: "amount", name: "Betrag", type: "number" }, { id: "done", name: "Fertig", type: "checkbox" }],
   views: schema.views,
 });
-const row = (await command(owner, { action: "row.create", pageId: table, cells: { title: "Erster Eintrag", amount: 42, done: true } })) as { id: string };
+const row = createdResult(await command(owner, { action: "row.create", pageId: table, cells: { title: "Erster Eintrag", amount: 42, done: true } }));
 await replaceRowDocument(row.id, "<p>Text des Eintrags.</p>", owner.id);
 
 test("a page becomes a valid Word file with styles, lists, tasks, tables, pictures, callouts, code and footnotes", async () => {

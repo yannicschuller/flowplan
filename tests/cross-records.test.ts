@@ -4,6 +4,7 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Identity } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-cross-"));
 const { id, run } = await import("../modules/platform/db");
@@ -21,9 +22,9 @@ const me = await user("me"),
 const wid = await createWorkspace(me.id, "Projects"),
   boot = await bootstrap(me, wid);
 await run("INSERT INTO members VALUES(?,?,?)", wid, other.id, "editor");
-const act = async (body: Record<string, unknown>): Promise<any> => await command(me, body);
+const act = async <Input extends { action: string }>(body: Input): Promise<any> => await command(me, body);
 const project = async (title: string, prefix: string) => {
-  const pageId = (await act({ action: "page.create", workspaceId: wid, spaceId: boot.spaces[0].id, kind: "database", title })).id as string;
+  const pageId = createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: boot.spaces[0].id, kind: "database", title })).id;
   await act({
     action: "database.update",
     pageId,
@@ -130,7 +131,7 @@ test("the record layout keeps the title visible and drops unknown properties; vi
 
 test("properties hidden from the reader neither show nor filter, search or sort", async () => {
   const owners = { read: "owners" };
-  const pageId = (await act({ action: "page.create", workspaceId: wid, spaceId: boot.spaces[0].id, kind: "database", title: "Secret" })).id as string;
+  const pageId = createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: boot.spaces[0].id, kind: "database", title: "Secret" })).id;
   await act({
     action: "database.update",
     pageId,
@@ -164,7 +165,7 @@ test("properties hidden from the reader neither show nor filter, search or sort"
 });
 
 test("a title derived from a hidden property is not shown or searched", async () => {
-  const pageId = (await act({ action: "page.create", workspaceId: wid, spaceId: boot.spaces[0].id, kind: "database", title: "Derived" })).id as string;
+  const pageId = createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: boot.spaces[0].id, kind: "database", title: "Derived" })).id;
   await act({
     action: "database.update",
     pageId,
@@ -185,7 +186,7 @@ test("a title derived from a hidden property is not shown or searched", async ()
 
 // #314: "Meine Aufgaben" lists records as tasks only where they can be done.
 test("tasks only: databases without a status or checkbox hold no tasks", async () => {
-  const pageId = (await act({ action: "page.create", workspaceId: wid, spaceId: boot.spaces[0].id, kind: "database", title: "Reading list" })).id as string;
+  const pageId = createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: boot.spaces[0].id, kind: "database", title: "Reading list" })).id;
   await act({
     action: "database.update",
     pageId,
@@ -207,7 +208,7 @@ test("tasks only: databases without a status or checkbox hold no tasks", async (
   // Not offered in the database picker either.
   assert.equal(tasks.databases.some((d) => d.id === pageId), false);
   // A status hidden from the reader: no task for them.
-  const secret = (await act({ action: "page.create", workspaceId: wid, spaceId: boot.spaces[0].id, kind: "database", title: "Hidden status" })).id as string;
+  const secret = createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: boot.spaces[0].id, kind: "database", title: "Hidden status" })).id;
   await act({
     action: "database.update",
     pageId: secret,
@@ -235,7 +236,7 @@ test("date ranges: today and the next 7 days keep what is overdue, undated is th
     ["Someday"],
   ];
   for (const [title, due, status = "Open"] of rows)
-    await act({ action: "row.create", pageId, cells: { title, status, who: me.id, ...(due ? { due } : {}) } });
+    await act({ action: "row.create", pageId, cells: { title, status, who: me.id, ...(!!due && { due }) } });
   const titles = async (due: string, today = "2026-03-10") =>
     (await crossRecords(me, wid, { databases: [pageId], open: false, due, today, tasks: true })).records.map((r) => r.title).sort();
   assert.deepEqual(await titles("overdue"), ["Late"]);

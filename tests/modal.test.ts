@@ -33,7 +33,7 @@ Object.assign(globalThis, {
     disconnect() {}
   },
 });
-(globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 const React = await import("react");
 const { act, createElement: h } = React;
 const { createRoot } = await import("react-dom/client");
@@ -77,7 +77,10 @@ async function mount(node: Node) {
 }
 const key = async (el: Element, k: string) => {
   const event = new KeyboardEvent("keydown", { key: k, bubbles: true, cancelable: true });
-  await act(async () => void el.dispatchEvent(event));
+  await act(async () => {
+    el.dispatchEvent(event);
+    return undefined;
+  });
   await settle();
   return event;
 };

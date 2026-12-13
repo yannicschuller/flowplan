@@ -12,6 +12,7 @@ import { join } from "node:path";
 import { createServer, type TLSSocket } from "node:tls";
 import nodemailer from "nodemailer";
 import { certificateProblem, mailConfig, smtpOptions, tlsCaOf } from "../modules/notifications/mail";
+import { tcpAddress } from "./helpers/tcp-address";
 
 function certificates() {
   const dir = mkdtempSync(join(tmpdir(), "smtp-ca-"));
@@ -37,7 +38,7 @@ async function smtpServer(key: Buffer, cert: Buffer) {
     socket.on("error", () => {});
   });
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
-  return { port: (server.address() as { port: number }).port, close: () => new Promise((r) => server.close(r)) };
+  return { port: tcpAddress(server.address()).port, close: () => new Promise((r) => server.close(r)) };
 }
 
 test("an SMTP server with a private CA: refused without SMTP_TLS_CA, connected with it (path or PEM)", async (t) => {

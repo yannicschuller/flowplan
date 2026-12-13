@@ -3,7 +3,8 @@
 // for channels of end-to-end encrypted spaces (schema 171) – the name
 // decrypted with the space key once it is unlocked ("Verschlüsselter
 // Kanal" until then).
-import { useEffect, useMemo } from "react";
+import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
+import { useCallback, useMemo } from "react";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { decryptChats, decryptedChat, openSpace, openedSpace, useE2ee } from "@/modules/auth/ui/e2ee-store";
 import type { ChannelSummary } from "@/modules/chat/chat";
@@ -15,15 +16,22 @@ export function useChatWords(channels: readonly (Pick<ChannelSummary, "id" | "sp
   const t = useT();
   const e2ee = useE2ee();
   const locked = useMemo(() => channels.filter((c) => c.nameCipher && c.spaceId), [channels]);
-  useEffect(() => {
-    if (!e2ee.unlocked || !locked.length) return;
-    void (async () => {
-      for (const c of locked) {
-        if (!openedSpace(c.spaceId!)) await openSpace(c.spaceId!).catch(() => null);
-        await decryptChats(c.spaceId!, c.id, [{ id: NAME_PART, cipher: c.nameCipher! }]);
+  const decryptNames = useCallback(async (signal: AbortSignal) => {
+    if (!e2ee.unlocked) return;
+    for (const { spaceId, id, nameCipher } of locked) {
+      if (signal.aborted) return;
+      if (!spaceId || !nameCipher) continue;
+      if (!openedSpace(spaceId)) {
+        try {
+          await openSpace(spaceId);
+        } catch {
+          continue;
+        }
       }
-    })();
+      if (!signal.aborted) await decryptChats(spaceId, id, [{ id: NAME_PART, cipher: nameCipher }]);
+    }
   }, [e2ee.unlocked, locked]);
+  useAbortableTask(decryptNames, { onError: () => console.warn("Chat name decryption failed") });
   return useMemo(
     () => ({
       general: t("Allgemein", "General"),

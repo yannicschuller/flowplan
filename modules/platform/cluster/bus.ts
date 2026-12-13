@@ -18,22 +18,26 @@
 //
 // Single process (no cluster mode): publish() does nothing, there is no
 // other instance.
+import { z } from "zod";
 import { clusterMode, instanceId, redisPrefix } from "./config";
 import { RedisClient } from "./redis";
-import { multiProcess, onIpc, sendIpc } from "./processes";
+import { errorMessage } from "../error-message";
+import { multiProcess, onIpc, sendIpc, type BusMessage } from "./processes";
 
-type Handler = (payload: unknown, origin: string) => void;
+type Handler = (payload: BusMessage["p"], origin: string) => void;
+type Subscription = Promise<void | (() => void)>;
+const topicName = z.string();
 type State = {
   commands: RedisClient | null;
   subscriber: RedisClient | null;
   handlers: Map<string, Set<Handler>>;
-  subscribed: Promise<unknown> | null;
+  subscribed: Subscription | null;
   published: number;
   received: number;
   failed: number;
   ipc: boolean;
 };
-const holder = globalThis as unknown as { flowplanBus?: State };
+const holder: typeof globalThis & { flowplanBus?: State } = globalThis;
 const state = (): State =>
   (holder.flowplanBus ??= { commands: null, subscriber: null, handlers: new Map(), subscribed: null, published: 0, received: 0, failed: 0, ipc: false });
 
@@ -52,12 +56,12 @@ function subscriber(): RedisClient {
 }
 
 // Starts listening to the other instances (cluster mode; idempotent).
-export function startBus(): Promise<unknown> {
+export function startBus(): Subscription {
   const s = state();
   if (!clusterMode()) return Promise.resolve();
   return (s.subscribed ??= subscriber()
     .subscribe(busChannel(), (raw) => {
-      let message: { o: string; t: string; p: unknown };
+      let message: BusMessage;
       try {
         message = JSON.parse(raw);
       } catch {
@@ -71,8 +75,8 @@ export function startBus(): Promise<unknown> {
     }));
 }
 
-function deliver(s: State, message: { o: string; t: string; p: unknown }) {
-  if (!message || typeof message.t !== "string" || message.o === instanceId()) return;
+function deliver(s: State, message: BusMessage) {
+  if (!message || !topicName.safeParse(message.t).success || message.o === instanceId()) return;
   s.received++;
   for (const handler of s.handlers.get(message.t) ?? [])
     try {
@@ -86,7 +90,9 @@ function localBus() {
   const s = state();
   if (s.ipc || clusterMode() || !multiProcess()) return;
   s.ipc = true;
-  onIpc("bus", (message) => deliver(s, message as unknown as { o: string; t: string; p: unknown }));
+  onIpc("bus", (message) => {
+    if (message.fp === "bus") deliver(s, message);
+  });
 }
 export const startLocalBus = localBus;
 
@@ -102,7 +108,7 @@ export function onBus(topic: string, handler: Handler) {
 
 // Sends to the other instances (fire and forget; cluster mode, or the
 // other processes of this host).
-export function publish(topic: string, payload: unknown) {
+export function publish(topic: string, payload: BusMessage["p"]) {
   if (!clusterMode()) {
     if (!multiProcess()) return;
     const s = state();
@@ -113,11 +119,11 @@ export function publish(topic: string, payload: unknown) {
   }
   const s = state();
   s.published++;
-  void redis()
+  redis()
     .command("PUBLISH", busChannel(), JSON.stringify({ o: instanceId(), t: topic, p: payload }))
     .catch((error) => {
       s.failed++;
-      if (s.failed % 100 === 1) console.error("Cluster bus: publish failed", (error as Error).message);
+      if (s.failed % 100 === 1) console.error("Cluster bus: publish failed", errorMessage(error));
     });
 }
 

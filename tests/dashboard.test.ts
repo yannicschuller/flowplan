@@ -1,9 +1,11 @@
+import { z } from "zod";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Field, Identity, Page, View } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-dashboard-"));
 const { id, run, one } = await import("../modules/platform/db");
@@ -30,10 +32,15 @@ const wid = await createWorkspace(owner.id, "Dashboards"),
   space = (await bootstrap(owner, wid)).spaces[0].id;
 await run("INSERT INTO members VALUES(?,?,?)", wid, editor.id, "editor");
 await run("INSERT INTO members VALUES(?,?,?)", wid, viewer.id, "viewer");
-const act = async (body: Record<string, unknown>, who = owner): Promise<any> => await command(who, body);
+const act = async <Input extends { action: string }>(body: Input, who = owner) => await command(who, body);
+const readDashboard = async (user: Identity, pageId: string) => {
+  const result = await pageData(user, pageId);
+  assert.ok(result.dashboard);
+  return result.dashboard;
+};
 const page = async (pid: string) => (await one<Page>("SELECT * FROM pages WHERE id=?", pid))!;
 
-const tickets = (await act({ action: "page.create", workspaceId: wid, spaceId: space, kind: "database", title: "Tickets" })).id as string;
+const tickets = createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: space, kind: "database", title: "Tickets" })).id;
 const fields: Field[] = [
   { id: "title", name: "Name", type: "text" },
   { id: "status", name: "Status", type: "select", options: ["Open", "Done"] },
@@ -52,10 +59,10 @@ for (const [title, status, hours] of [
   await act({ action: "row.create", pageId: tickets, cells: { title, status, hours } });
 
 // A database in the owner's private space: nobody else may read it.
-const privateSpace = (await act({ action: "space.create", workspaceId: wid, name: "Privat", private: true })).id as string;
-const secret = (await act({ action: "page.create", workspaceId: wid, spaceId: privateSpace, kind: "database", title: "Geheime Gehälter" })).id as string;
+const privateSpace = createdResult(await act({ action: "space.create", workspaceId: wid, name: "Privat", private: true })).id;
+const secret = createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: privateSpace, kind: "database", title: "Geheime Gehälter" })).id;
 
-const dashboard = (await act({ action: "page.create", workspaceId: wid, spaceId: space, kind: "dashboard", title: "Übersicht" })).id as string;
+const dashboard = createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: space, kind: "dashboard", title: "Übersicht" })).id;
 
 test("tiles are validated: known types, defaults, unique ids, a maximum", () => {
   const [tile] = tilesSchema.parse([{ id: "a", type: "number", source: tickets }]);
@@ -76,30 +83,31 @@ test("tiles are validated: known types, defaults, unique ids, a maximum", () => 
 test("a new dashboard page starts empty with the gauge icon", async () => {
   assert.equal((await page(dashboard)).kind, "dashboard");
   assert.equal((await page(dashboard)).icon, "dashboard");
-  const data = (await pageData(owner, dashboard)) as any;
-  assert.deepEqual(data.dashboard.tiles, []);
-  assert.ok(data.dashboard.sources.databases.some((d: { id: string }) => d.id === tickets));
+  const data = await readDashboard(owner, dashboard);
+  assert.deepEqual(data.tiles, []);
+  assert.ok(data.sources?.databases.some((d: { id: string }) => d.id === tickets));
   // Viewers get no list of sources.
-  assert.equal(((await pageData(viewer, dashboard)) as any).dashboard.sources, undefined);
+  assert.equal((await readDashboard(viewer, dashboard)).sources, undefined);
 });
 
 test("editors save tiles, viewers and strangers cannot", async () => {
   const tiles = [{ id: "t1", type: "text", size: "full", text: "**Hallo** <script>x()</script>" }];
-  await assert.rejects(async () => await act({ action: "dashboard.save", pageId: dashboard, tiles }, viewer), (e: any) => e.status === 403);
+  await assert.rejects(async () => await act({ action: "dashboard.save", pageId: dashboard, tiles }, viewer), { status: 403 });
   await assert.rejects(async () => await act({ action: "dashboard.save", pageId: dashboard, tiles }, stranger));
-  const saved = await act({ action: "dashboard.save", pageId: dashboard, tiles }, editor);
+  const saved = z.object({ tiles: z.array(z.object({ size: z.string() })) }).parse(await act({ action: "dashboard.save", pageId: dashboard, tiles }, editor));
   assert.equal(saved.tiles[0].size, "full");
-  const data = (await pageData(viewer, dashboard)) as any;
-  assert.equal(data.dashboard.tiles.length, 1);
-  assert.match(data.dashboard.data.t1.html, /<strong>Hallo<\/strong>/);
-  assert.doesNotMatch(data.dashboard.data.t1.html, /<script/);
+  const data = await readDashboard(viewer, dashboard);
+  assert.equal(data.tiles.length, 1);
+  const { html } = z.object({ html: z.string() }).parse(data.data.t1);
+  assert.match(html, /<strong>Hallo<\/strong>/);
+  assert.doesNotMatch(html, /<script/);
   // Invalid tiles change nothing.
   await assert.rejects(async () => await act({ action: "dashboard.save", pageId: dashboard, tiles: [{ id: "t1", type: "bogus" }] }, editor));
   assert.equal((await pageData(owner, dashboard)).dashboard!.tiles.length, 1);
   // Only dashboards take tiles; locked pages none.
   await assert.rejects(async () => await act({ action: "dashboard.save", pageId: tickets, tiles }), /Kein Dashboard/);
   await act({ action: "page.update", pageId: dashboard, patch: { locked: true } });
-  await assert.rejects(async () => await act({ action: "dashboard.save", pageId: dashboard, tiles }, editor), (e: any) => e.status === 409);
+  await assert.rejects(async () => await act({ action: "dashboard.save", pageId: dashboard, tiles }, editor), { status: 409 });
   await act({ action: "page.update", pageId: dashboard, patch: { locked: false } });
 });
 
@@ -113,7 +121,7 @@ test("number tiles count records of a view and roll up numbers towards a target"
       { id: "max", type: "number", source: tickets, aggregate: "max", field: "hours", view: "open" },
     ],
   });
-  const data = ((await pageData(viewer, dashboard)) as any).dashboard.data;
+  const data = z.object({ count: z.object({ value: z.number(), view: z.string() }), sum: z.object({ value: z.number(), progress: z.number() }), max: z.object({ value: z.number() }) }).parse((await readDashboard(viewer, dashboard)).data);
   assert.equal(data.count.value, 2);
   assert.equal(data.count.view, "Open");
   assert.equal(data.sum.value, 18);
@@ -127,7 +135,7 @@ test("chart tiles carry the filtered records and a chart view", async () => {
     pageId: dashboard,
     tiles: [{ id: "chart", type: "chart", source: tickets, view: "open", kind: "donut", xField: "status", aggregate: "sum", yField: "hours" }],
   });
-  const chart = ((await pageData(owner, dashboard)) as any).dashboard.data.chart;
+  const chart = z.object({ rows: z.array(z.json()), view: z.object({ type: z.string(), chart: z.object({ kind: z.string(), yField: z.string() }) }) }).parse((await readDashboard(owner, dashboard)).data.chart);
   assert.equal(chart.rows.length, 2);
   assert.equal(chart.view.type, "chart");
   assert.equal(chart.view.chart.kind, "donut");
@@ -135,7 +143,7 @@ test("chart tiles carry the filtered records and a chart view", async () => {
 });
 
 test("journal tiles give the streak and today's entry; locked journals stay closed", async () => {
-  const journal = (await act({ action: "page.create", workspaceId: wid, spaceId: space, kind: "journal", title: "Tagebuch" })).id as string;
+  const journal = createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: space, kind: "journal", title: "Tagebuch" })).id;
   for (const [day, text] of [
     ["2026-10-18", "Erster Tag"],
     ["2026-10-19", "Zweiter Tag"],
@@ -147,16 +155,16 @@ test("journal tiles give the streak and today's entry; locked journals stay clos
     await run("UPDATE documents SET state=?,html=? WHERE page_id=?", htmlState(html), html, dayId);
   }
   await act({ action: "dashboard.save", pageId: dashboard, tiles: [{ id: "j", type: "journal", source: journal }] });
-  const tile = ((await pageData(owner, dashboard)) as any).dashboard.data.j;
+  const tile = z.object({ journalId: z.string(), days: z.array(z.object({ written: z.boolean(), date: z.string(), excerpt: z.string().optional() })) }).parse((await readDashboard(owner, dashboard)).data.j);
   assert.equal(tile.journalId, journal);
-  const written = new Set<string>(tile.days.filter((d: any) => d.written).map((d: any) => d.date));
+  const written = new Set<string>(tile.days.filter((d) => d.written).map((d) => d.date));
   assert.deepEqual([...written].sort(), ["2026-10-18", "2026-10-19", "2026-10-21"]);
   assert.equal(currentStreak(written, "2026-10-21"), 1);
   assert.equal(currentStreak(written, "2026-10-19"), 2);
-  assert.equal(tile.days.find((d: any) => d.date === "2026-10-21").excerpt, "Heute geschrieben");
+  assert.equal(tile.days.find((d) => d.date === "2026-10-21")?.excerpt, "Heute geschrieben");
   // Behind a PIN the editor has not entered: nothing about the journal.
   await act({ action: "journal.lock", pageId: journal, pin: "123456" });
-  const locked = ((await pageData(editor, dashboard)) as any).dashboard.data.j;
+  const locked = (await readDashboard(editor, dashboard)).data.j;
   assert.deepEqual(locked, { available: false });
 });
 
@@ -172,15 +180,15 @@ test("a tile over a database the viewer cannot read yields no data and no hint",
       { id: "ok", type: "number", source: tickets },
     ],
   });
-  const viewerData = ((await pageData(viewer, dashboard)) as any).dashboard;
+  const viewerData = await readDashboard(viewer, dashboard);
   for (const key of ["n", "c", "v", "gone"]) assert.deepEqual(viewerData.data[key], { available: false });
-  assert.equal(viewerData.data.ok.value, 3);
+  assert.equal(z.object({ value: z.number() }).parse(viewerData.data.ok).value, 3);
   assert.doesNotMatch(JSON.stringify(viewerData), /Geheime Gehälter/);
   // The owner reads the same tiles.
-  const ownerData = ((await pageData(owner, dashboard)) as any).dashboard.data;
+  const ownerData = z.object({ n: z.object({ value: z.number() }), v: z.object({ title: z.string() }) }).parse((await readDashboard(owner, dashboard)).data);
   assert.equal(ownerData.n.value, 0);
   assert.equal(ownerData.v.title, "Geheime Gehälter");
-  assert.equal(((await dashboardData(owner, await page(dashboard), "owner")).data.v as { available: boolean }).available, true);
+  assert.equal(z.object({ available: z.boolean() }).parse((await dashboardData(owner, await page(dashboard), "owner")).data.v).available, true);
   // Exports name the source only for people who can read it.
   assert.ok((await dashboardSummary(owner, await page(dashboard))).some((t) => t.source === "Geheime Gehälter"));
   assert.ok(!(await dashboardSummary(viewer, await page(dashboard))).some((t) => t.source === "Geheime Gehälter"));
@@ -197,22 +205,24 @@ test("tasks and recent pages tiles, duplication, export and trash", async () => 
       { id: "local", type: "number", source: tickets },
     ],
   });
-  const data = ((await pageData(owner, dashboard)) as any).dashboard.data;
+  const data = z.object({ tasks: z.object({ tasks: z.array(z.json()) }), recent: z.object({ pages: z.array(z.object({ id: z.string() })), unread: z.number() }) }).parse((await readDashboard(owner, dashboard)).data);
   assert.ok(Array.isArray(data.tasks.tasks));
   assert.equal(data.recent.pages.length, 3);
   assert.ok(!data.recent.pages.some((p: { id: string }) => p.id === dashboard));
-  assert.equal(typeof data.recent.unread, "number");
+  assert.equal(Number.isFinite(data.recent.unread), true);
   // A copy keeps the tiles (and copies of copied sources).
-  const copy = (await act({ action: "page.duplicate", pageId: dashboard })).id as string;
+  const copy = createdResult(await act({ action: "page.duplicate", pageId: dashboard })).id;
   assert.equal((await page(copy)).kind, "dashboard");
-  assert.deepEqual(((await pageData(owner, copy)) as any).dashboard.tiles.map((t: { id: string }) => t.id), ["tasks", "recent", "text", "local"]);
+  assert.deepEqual((await readDashboard(owner, copy)).tiles.map((t: { id: string }) => t.id), ["tasks", "recent", "text", "local"]);
   // Markdown export: a text summary.
-  const exported = await exportMarkdown(owner, { pageId: dashboard, format: "markdown" } as any);
-  const text = Buffer.from((exported as { bytes: Uint8Array }).bytes).toString("utf8");
+  const { markdownExportSchema } = await import("../modules/api/openapi");
+  const options = markdownExportSchema.parse({ pageId: dashboard, format: "markdown" });
+  const exported = await exportMarkdown(owner, options);
+  const text = Buffer.from(exported.bytes).toString("utf8");
   assert.match(text, /## Notiz\n\nEin \*Text\*/);
   assert.match(text, /Tickets/);
   // Trash and restore keep the tiles.
   await act({ action: "page.delete", pageId: copy });
   await act({ action: "page.restore", pageId: copy });
-  assert.equal(((await pageData(owner, copy)) as any).dashboard.tiles.length, 4);
+  assert.equal((await readDashboard(owner, copy)).tiles.length, 4);
 });

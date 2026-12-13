@@ -64,7 +64,7 @@ export type ListPlacement = {
 // much lies below a field (#625: a record's options opened above the
 // search, out of the screen, with the room below left empty). With a mouse
 // (or zoomed in) the window as before.
-export function visibleArea(): { top: number; end: number } {
+export function visibleArea() {
   const vv = window.visualViewport;
   if (vv && vv.scale < 1.01 && window.matchMedia("(pointer: coarse)").matches)
     return { top: Math.max(0, vv.offsetTop), end: vv.offsetTop + vv.height };
@@ -383,10 +383,10 @@ export function Select({
         onBlur={(e) => {
           props.onBlur?.(e);
           apply();
-          if (!list.current?.contains(e.relatedTarget as Node)) setOpen(false);
+          if (!list.current?.contains(e.relatedTarget)) setOpen(false);
         }}
       />
-      <span className="fp-select-value flex-[1] min-w-[0] text-ellipsis text-left" aria-hidden="true" style={labelFont ? { fontFamily: labelFont } : undefined}>
+      <span className="fp-select-value flex-1 min-w-[0] text-ellipsis text-left" aria-hidden="true" style={labelFont ? { fontFamily: labelFont } : undefined}>
         {label || " "}
       </span>
       <CaretDown className="fp-select-caret" size={13} aria-hidden="true" />

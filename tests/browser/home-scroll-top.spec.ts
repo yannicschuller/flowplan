@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { createdResult } from "../helpers/created-result";
 
 // #262: back on the start page (or another screen) after scrolling down in a
 // document, the start page showed up scrolled down as well. Every place
@@ -18,7 +19,7 @@ const scrollTo = async (page: Page, top: number) => {
 test("home and other screens after a scrolled document start at their top; back and forward restore each entry", async ({ page }, info) => {
   const phone = info.project.name === "mobile";
   await page.request.post("/api/auth/demo", { headers: { origin } });
-  const command = async (data: Record<string, unknown>) => {
+  const command = async <Input extends { action: string }>(data: Input) => {
     const response = await page.request.post("/api/command", { headers: { origin }, data });
     expect(response.ok(), await response.text()).toBe(true);
     return response.json();
@@ -32,7 +33,7 @@ test("home and other screens after a scrolled document start at their top; back 
     const generation = (await (await page.request.get(`/api/pages/${created.id}`)).json()).generation;
     const paragraphs = Array.from({ length: 120 }, (_, i) => `<p data-block-id="${name}-${i}">${name} Absatz ${i}</p>`).join("");
     await command({ action: "document.sync", pageId: created.id, generation, update: Buffer.from(htmlState(paragraphs)).toString("base64") });
-    return created.id as string;
+    return createdResult(created).id;
   };
   const a = await long("Scrolldok");
   const editor = page.getByLabel("Dokumentinhalt", { exact: true });

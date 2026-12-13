@@ -7,6 +7,9 @@
 // says until when a journal's PIN unlock lasts (the client's lock screen).
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { z } from "zod";
+import { createdResult } from "./helpers/created-result";
+import { rejectionStatus } from "./helpers/rejection";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -22,35 +25,39 @@ const { gitConfig, gitLinks } = await import("../modules/issues/git-integration"
 const { runIssueSync, syncIssues } = await import("../modules/issues/issue-sync");
 const { issueSyncDatabase, issueSyncOverview } = await import("../modules/issues/issue-connections");
 
-async function account(name: string) {
+async function account(name: string): Promise<Identity> {
   const uid = id();
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${name}@example.test`);
-  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" } as Identity;
+  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" };
 }
 const owner = await account("Olga"),
   member = await account("Max");
 const wid = await createWorkspace(owner.id, "Firma");
 await run("INSERT INTO members VALUES(?,?,?)", wid, member.id, "editor");
-const session = (user: Identity, key = "browser") => ({ ...user, unlockKey: sessionUnlockKey(`${user.id}-${key}`) }) as Identity;
+const session = (user: Identity, key = "browser"): Identity => ({ ...user, unlockKey: sessionUnlockKey(`${user.id}-${key}`) });
 const olga = session(owner),
   max = session(member);
 // An API token of Olga's that may write.
-const token = { ...owner, apiScope: "write" } as Identity;
-type Result = { id: string } & Record<string, unknown>;
-const act = async (input: Record<string, unknown>, as: Identity = olga) => (await api.command(as, input)) as Result;
-const status = async (fn: () => unknown) => {
+const token: Identity = { ...owner, apiScope: "write" };
+const act = async <Input extends { action: string }>(input: Input, as: Identity = olga) => await api.command(as, input);
+const status = async <T>(fn: () => T) => {
   try {
     await fn();
     return 200;
   } catch (e) {
-    return (e as { status?: number }).status ?? String(e);
+    return rejectionStatus(e) ?? "Missing rejection status";
   }
 };
-const team = (await act({ action: "space.create", workspaceId: wid, name: "Team" })).id;
-const tickets = (await act({ action: "page.create", workspaceId: wid, spaceId: team, title: "Tickets", kind: "database", databaseKind: "empty" })).id;
+const team = createdResult(await act({ action: "space.create", workspaceId: wid, name: "Team" })).id;
+const tickets = createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: team, title: "Tickets", kind: "database", databaseKind: "empty" })).id;
 // The webhook address and secret, set up before the page was protected.
-const setup = (await act({ action: "git.setup", pageId: tickets })) as unknown as { token: string; secret: string };
-const connectionId = (await act({ action: "issueSync.connect", workspaceId: wid, provider: "github", repo: "acme/web", token: "ghp_secret" })).id;
+const setup = await act({ action: "git.setup", pageId: tickets });
+const gitSetup = z.object({ token: z.string(), secret: z.string() });
+function assertSetup(value: Awaited<ReturnType<typeof api.command>>): asserts value is z.infer<typeof gitSetup> {
+  gitSetup.parse(value);
+}
+assertSetup(setup);
+const connectionId = createdResult(await act({ action: "issueSync.connect", workspaceId: wid, provider: "github", repo: "acme/web", token: "ghp_secret" })).id;
 const mapIssues = async (pageId: string, repo: string) =>
   await run(
     "INSERT INTO issue_sync_maps(page_id,connection_id,repo,config,state,created_by,created_at) VALUES(?,?,?,?,?,?,?)",
@@ -97,7 +104,8 @@ test("a locked protected database: Git settings and issue sync need the unlock",
   assert.equal(config?.token, setup.token);
   assert.equal(config?.secret, setup.secret);
   assert.equal((await issueSyncDatabase(olga, tickets)).map?.repo, "acme/secret-repo");
-  const open = (await issueSyncOverview(olga, wid)) as { available: true; connections: { databases: { pageId: string; repo: string; locked?: boolean }[] }[] };
+  const open = await issueSyncOverview(olga, wid);
+  assert.ok(open.available);
   assert.deepEqual(
     open.connections[0].databases.filter((d) => d.pageId === tickets).map((d) => [d.repo, !!d.locked]),
     [["acme/secret-repo", false]],
@@ -114,7 +122,7 @@ test("the background issue sync of a protected database stays skipped, as before
   // pages are always locked there – nothing goes out, the state says why.
   const result = await syncIssues(tickets);
   assert.equal(result.ok, false);
-  assert.ok("error" in result && typeof result.error === "string" && result.error.length > 0);
+  assert.ok("error" in result && z.string().min(1).safeParse(result.error).success);
   const state = JSON.parse((await one<{ state: string }>("SELECT state FROM issue_sync_maps WHERE page_id=?", tickets))!.state);
   assert.equal(state.error, result.error);
   // Even while the person has it unlocked in a browser.
@@ -124,8 +132,8 @@ test("the background issue sync of a protected database stays skipped, as before
 });
 
 test("a database in a journal with a PIN: Git settings only after the PIN", async () => {
-  const journal = (await act({ action: "page.create", workspaceId: wid, spaceId: team, title: "Tagebuch", kind: "journal" })).id;
-  const db = (await act({ action: "page.create", workspaceId: wid, spaceId: team, title: "Journal-DB", kind: "database", parentId: journal, databaseKind: "empty" })).id;
+  const journal = createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: team, title: "Tagebuch", kind: "journal" })).id;
+  const db = createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: team, title: "Journal-DB", kind: "database", parentId: journal, databaseKind: "empty" })).id;
   await act({ action: "git.setup", pageId: db });
   await act({ action: "journal.lock", pageId: journal, pin: "471108" });
   // Setting the PIN unlocked it for Olga; Max has not entered it.
@@ -140,22 +148,24 @@ test("a database in a journal with a PIN: Git settings only after the PIN", asyn
 });
 
 test("the page data names until when the unlock lasts", async () => {
-  const journal = (await act({ action: "page.create", workspaceId: wid, spaceId: team, title: "Notizen", kind: "journal" })).id;
-  const below = (await act({ action: "page.create", workspaceId: wid, spaceId: team, title: "Darunter", parentId: journal })).id;
-  const open = (await api.pageData(olga, below)) as { journalUnlock?: unknown };
+  const journal = createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: team, title: "Notizen", kind: "journal" })).id;
+  const below = createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: team, title: "Darunter", parentId: journal })).id;
+  type JournalPage = { page: { id: string }; locked?: unknown; journalUnlock?: { journalId: string; until: number } };
+  const open: JournalPage = await api.pageData(olga, below);
   assert.equal(open.journalUnlock, undefined, "no PIN: nothing to watch");
   await act({ action: "journal.lock", pageId: journal, pin: "123456" });
   const before = Date.now();
-  const data = (await api.pageData(olga, below)) as { journalUnlock?: { journalId: string; until: number } };
+  const data = await api.pageData(olga, below);
+  assert.ok("journalUnlock" in data);
   assert.equal(data.journalUnlock?.journalId, journal);
   assert.ok(data.journalUnlock!.until > before && data.journalUnlock!.until <= before + 15 * 60_000 + 1000);
   await act({ action: "journal.relock", pageId: journal });
-  const locked = (await api.pageData(olga, below)) as { locked?: unknown; journalUnlock?: unknown };
+  const locked: JournalPage = await api.pageData(olga, below);
   assert.ok(locked.locked);
   assert.equal(locked.journalUnlock, undefined);
   // A protected page: `protection.until`.
   await unlock(olga);
-  const page = (await api.pageData(olga, tickets)) as { protection?: { until: number | null } };
-  assert.ok(typeof page.protection?.until === "number" && page.protection.until > Date.now());
+  const page = await api.pageData(olga, tickets);
+  assert.ok("protection" in page && z.number().gt(Date.now()).safeParse(page.protection?.until).success);
   await act({ action: "protection.lock", spaceId: null });
 });

@@ -73,26 +73,24 @@ const shots = {
   },
   // Flashcards (light only, like the other single README pictures): a cloze
   // card answered in focus mode, the #study overview, image occlusion.
-  ...(decks
-    ? {
-        async "study-focus"(page) {
-          await focus(page, decks.cells);
-        },
-        async "study-overview"(page) {
-          await open(page, ids.db);
-          await page.evaluate(() => (location.hash = "#study"));
-          await page.getByText("Cell biology").first().waitFor();
-          await sleep(2500);
-        },
-        async "study-occlusion"(page) {
-          // Answered: the asked planet uncovered and named, the others still masked.
-          await focus(page, decks.planets);
-          await page.keyboard.press("Space");
-          await page.getByRole("button", { name: /Good/ }).first().waitFor();
-          await sleep(1200);
-        },
-      }
-    : {}),
+  ...(!!decks && {
+    async "study-focus"(page) {
+      await focus(page, decks.cells);
+    },
+    async "study-overview"(page) {
+      await open(page, ids.db);
+      await page.evaluate(() => (location.hash = "#study"));
+      await page.getByText("Cell biology").first().waitFor();
+      await sleep(2500);
+    },
+    async "study-occlusion"(page) {
+      // Answered: the asked planet uncovered and named, the others still masked.
+      await focus(page, decks.planets);
+      await page.keyboard.press("Space");
+      await page.getByRole("button", { name: /Good/ }).first().waitFor();
+      await sleep(1200);
+    },
+  }),
 };
 const lightOnly = (name) => name.startsWith("study-");
 

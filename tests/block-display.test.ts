@@ -2,6 +2,7 @@
 // at full width or compact. Old documents stay as they were; new file
 // blocks start at full width; the HTML keeps the choice through cleaning
 // and saving.
+import { z } from "zod";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as Y from "yjs";
@@ -46,7 +47,9 @@ test("a file block's display survives cleaning and saving; old blocks stay compa
   const old = `<div data-pdf="${url}" data-title="Vertrag.pdf" class="pdf-block"><a href="${url}">Vertrag.pdf</a></div>`;
   const oldHtml = saved(old);
   assert.doesNotMatch(oldHtml, /data-display/);
-  assert.equal((htmlJson(oldHtml) as { content: { attrs: { display: string } }[] }).content[0].attrs.display, "compact");
+  const file = z.object({ attrs: z.object({ display: z.string() }) });
+  const parsed = z.object({ content: z.array(file) }).parse(htmlJson(oldHtml));
+  assert.equal(parsed.content[0].attrs.display, "compact");
   const full = saved(`<div data-pdf="${url}" data-title="Vertrag.pdf" data-display="full" class="pdf-block"><a href="${url}">Vertrag.pdf</a></div>`);
   assert.match(full, /<div data-pdf="[^"]+" data-title="Vertrag.pdf" class="pdf-block" data-display="full">/);
   for (const [attr, cls] of [

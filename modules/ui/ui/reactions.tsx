@@ -77,7 +77,7 @@ export function Reactions({
           <Smiley size={16} />
         </button>
         {open && (
-          <span className="reaction-picker flex gap-fixed-2 p-fixed-4 [background:var(--bg)] [box-shadow:var(--shadow)] [transform-origin:bottom_left]" role="group" aria-label={t("Emoji wählen", "Choose emoji")}>
+          <span className="reaction-picker flex gap-fixed-2 p-fixed-4 [background:var(--bg)] shadow-raised origin-[bottom_left]" role="group" aria-label={t("Emoji wählen", "Choose emoji")}>
             {quickReactions.map((emoji) => (
               <button
                 type="button"

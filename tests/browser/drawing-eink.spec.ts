@@ -1,4 +1,6 @@
+import type { Editor } from "@tiptap/core";
 import { test, expect, type CDPSession, type Locator, type Page } from "@playwright/test";
+import { createdResult } from "../helpers/created-result";
 
 // A drawing block on an Android e-ink tablet (#1022), whose stylus the
 // browser may not report as a pen:
@@ -18,13 +20,13 @@ const strokes = (scope: Locator) => scope.locator(".ink-strokes > g[clip-path] >
 async function setup(page: Page) {
   await page.request.post("/api/auth/demo", { headers: { origin } });
   const boot = await (await page.request.get("/api/bootstrap")).json();
-  const command = async (data: Record<string, unknown>) => {
+  const command = async <Input extends { action: string }>(data: Input) => {
     const response = await page.request.post("/api/command", { headers: { origin }, data });
     if (!response.ok()) throw new Error(await response.text());
     return response.json();
   };
   await command({ action: "profile.onboarded" });
-  return (await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title: `E-Ink ${Date.now()}`, kind: "document" })).id as string;
+  return createdResult(await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title: `E-Ink ${Date.now()}`, kind: "document" })).id;
 }
 // A page with a drawing block and 45 lines below it, scrolled a little; the
 // block in drawing mode ("Zeichnen" tapped).
@@ -44,7 +46,9 @@ async function drawingBlock(page: Page) {
   await page.keyboard.press("Escape");
   await expect(block).not.toHaveClass(/is-active/);
   await page.evaluate(() => {
-    const editor = (document.querySelector(".ProseMirror") as unknown as { editor: { commands: { insertContent: (content: unknown) => boolean } } }).editor;
+    const root: (Element & { editor?: Editor }) | null = document.querySelector(".ProseMirror");
+    if (!root?.editor) throw new Error("Missing ProseMirror editor");
+    const editor = root.editor;
     editor.commands.insertContent(Array.from({ length: 45 }, (_, i) => ({ type: "paragraph", content: [{ type: "text", text: `Zeile ${i}` }] })));
   });
   await expect(editor.locator("p", { hasText: "Zeile 44" })).toHaveCount(1);
@@ -62,7 +66,7 @@ async function drawingBlock(page: Page) {
 type StylusTouch = { radius?: number; force?: number; gap?: number };
 // The stylus as a touch: narrow, a few move events with long gaps between them.
 async function touchStroke(cdp: CDPSession, page: Page, points: Point[], { radius = 0.5, force, gap = 60 }: StylusTouch = {}, extra?: (i: number) => (Point & { id: number; radiusX: number; radiusY: number })[]) {
-  const point = (p: Point, i: number) => [{ id: 1, x: p.x, y: p.y, radiusX: radius, radiusY: radius, ...(force === undefined ? {} : { force }) }, ...(extra?.(i) ?? [])];
+  const point = (p: Point, i: number) => [{ id: 1, x: p.x, y: p.y, radiusX: radius, radiusY: radius, ...(force !== undefined && { force }) }, ...(extra?.(i) ?? [])];
   await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: point(points[0], 0) });
   for (const [i, p] of points.slice(1).entries()) {
     await page.waitForTimeout(gap);
@@ -72,7 +76,7 @@ async function touchStroke(cdp: CDPSession, page: Page, points: Point[], { radiu
   await page.waitForTimeout(300);
 }
 async function mouseStroke(cdp: CDPSession, points: Point[], pointerType: "mouse" | "pen" = "mouse", button: "left" | "right" = "left") {
-  const kind = { pointerType, button, buttons: button === "left" ? 1 : 2, ...(pointerType === "pen" ? { force: 0.5 } : {}) };
+  const kind = { pointerType, button, buttons: button === "left" ? 1 : 2, ...(pointerType === "pen" && { force: 0.5 }) };
   await cdp.send("Input.dispatchMouseEvent", { type: "mousePressed", x: points[0].x, y: points[0].y, clickCount: 1, ...kind });
   for (const p of points.slice(1)) await cdp.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: p.x, y: p.y, ...kind });
   const end = points[points.length - 1];

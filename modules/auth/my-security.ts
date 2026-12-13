@@ -211,7 +211,7 @@ export async function mySecurity(user: Identity, currentToken: string | undefine
       password: !!l.password,
       expiresAt: l.expires_at,
       createdAt: l.created_at,
-      rowId: undefined as string | undefined,
+      rowId: undefined,
     })),
       ...recordLinks.map((l) => ({
         token: l.token,
@@ -223,7 +223,7 @@ export async function mySecurity(user: Identity, currentToken: string | undefine
         password: !!l.password,
         expiresAt: l.expires_at,
         createdAt: new Date(l.created_at).toISOString().replace("T", " ").slice(0, 19),
-        rowId: l.row_id as string | undefined,
+        rowId: l.row_id,
       })),
     ],
     published: published.map((p) => ({ pageId: p.id, page: p.title })),

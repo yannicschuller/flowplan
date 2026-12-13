@@ -56,12 +56,17 @@ import { TASK_TEXT_MAX } from "./task-text-max";
 import { recordPageEdit } from "@/modules/document-model/page-activity";
 import { appendTask, taskItemJson } from "./task-append";
 import { SPACE_ORDER } from "@/modules/workspaces/space-order";
-import { myTaskTarget, type TaskTargetProblem } from "./my-task-target";
+import { myTaskTarget } from "./my-task-target";
 import { selectedRowTemplate } from "@/modules/databases/row-documents";
 import { databaseSettings } from "@/modules/databases/database-settings-store";
 import { taskFields } from "@/modules/database-model/task-database-fields";
-import type { Field, Identity, Page } from "@/modules/shared/types";
-import { registeredCommandRunner } from "@/modules/platform/command-runner";
+import type { Field, Identity, Page, Row } from "@/modules/shared/types";
+import { registeredCommandRunner, type CommandRunner } from "@/modules/platform/command-runner";
+
+const createdItem = z.object({ id: z.string() });
+const rolledDay = z.object({ dayId: z.string(), changed: z.boolean(), trashed: z.boolean().optional() });
+const capturedRecord = z.object({ rowId: z.string() });
+const textCell = z.string();
 
 // The page, when it still exists and the person may write into it.
 export async function personalTaskPage(user: Identity, workspaceId: string): Promise<Page | null> {
@@ -89,7 +94,7 @@ async function privateSpace(user: Identity, workspaceId: string) {
     user.id,
   );
   if (own) return { id: own.id, created: false };
-  const made = (await registeredCommandRunner()(user, { action: "space.create", workspaceId, name: ct("Privat", "Private"), private: true }, true)) as { id: string };
+  const made = createdItem.parse(await registeredCommandRunner()(user, { action: "space.create", workspaceId, name: ct("Privat", "Private"), private: true }, true));
   return { id: made.id, created: true };
 }
 
@@ -101,7 +106,7 @@ export async function ensurePersonalTaskPage(user: Identity, workspaceId: string
   if (existing) return { page: existing, created: false, spaceCreated: false };
   await requireMember(user, workspaceId, "editor");
   const space = await privateSpace(user, workspaceId);
-  const made = (await registeredCommandRunner()(user, { action: "page.create", workspaceId, spaceId: space.id, title: ct("Aufgaben", "Tasks"), kind: "document" }, true)) as { id: string };
+  const made = createdItem.parse(await registeredCommandRunner()(user, { action: "page.create", workspaceId, spaceId: space.id, title: ct("Aufgaben", "Tasks"), kind: "document" }, true));
   await orm.update(pagesTable).set({ icon: "✅" }).where(eq(pagesTable.id, made.id));
   await orm
     .insert(personalTaskPagesTable)
@@ -125,10 +130,10 @@ export async function canAddPersonalTask(user: Identity, workspaceId: string) {
   }
 }
 
-async function members(workspaceId: string): Promise<CaptureMember[]> {
+async function members(workspaceId: string) {
   const u = usersTable;
   return await orm
-    .select({ id: u.id, name: u.name, email: u.email })
+    .select({ id: u.id, name: u.name, email: u.email, created_at: u.created_at })
     .from(membersTable)
     .innerJoin(u, eq(u.id, membersTable.user_id))
     .where(and(eq(membersTable.workspace_id, workspaceId), sql`coalesce(${u.disabled}, 0) = 0`))
@@ -150,12 +155,18 @@ export const personalTaskInput = z.object({
 });
 
 type TaskInput = z.infer<typeof personalTaskInput>;
-const asIdentity = (person: CaptureMember) => ({ id: person.id, name: person.name, groups: [], isAdmin: false }) as unknown as Identity;
+const asIdentity = (person: CaptureMember & { created_at: string | null }): Identity => ({
+  ...person,
+  created_at: person.created_at ?? "",
+  disabled: 0,
+  groups: [],
+  isAdmin: false,
+});
 
 // The command `task.add`: into the chosen task database (#457), else – also
 // when that database can no longer take it (`fallback` says why) – into the
 // own page.
-export async function addPersonalTask(user: Identity, raw: unknown, afterCommit: (() => unknown)[]) {
+export async function addPersonalTask(user: Identity, raw: Parameters<CommandRunner>[1], afterCommit: (() => void)[]) {
   const parsed = personalTaskInput.parse(raw);
   await requireMember(user, parsed.workspaceId, "editor");
   // #973: "!", "!30m", "!1h", "!1d" – a reminder, the token leaves the text.
@@ -190,7 +201,7 @@ async function remindOfNewTask(user: Identity, added: { pageId: string; rowId: s
     // A record: its title.
     const [row] = await orm.select({ cells: rowsTable.cells }).from(rowsTable).where(eq(rowsTable.id, added.rowId)).limit(1);
     const [db] = await orm.select({ fields: databasesTable.fields }).from(databasesTable).where(eq(databasesTable.page_id, added.pageId)).limit(1);
-    const fields = JSON.parse(db?.fields || "[]") as Field[];
+    const fields: Field[] = JSON.parse(db?.fields || "[]");
     note = fields[0] && row ? cellText(JSON.parse(row.cells)[fields[0].id]) : "";
   } else {
     // The task appended last.
@@ -214,13 +225,13 @@ async function remindOfNewTask(user: Identity, added: { pageId: string; rowId: s
 // is the due date, "@name" only for someone who may open the day. In a
 // journal and a day somebody else made, a task without "@name" is given to
 // the person adding it, so it shows in their My tasks.
-async function addToJournal(user: Identity, journalId: string, input: TaskInput, afterCommit: (() => unknown)[]) {
+async function addToJournal(user: Identity, journalId: string, input: TaskInput, afterCommit: (() => void)[]) {
   const command = registeredCommandRunner();
   const zone = input.zone && validZone(input.zone) ? input.zone : undefined;
   const today = zone ? new Intl.DateTimeFormat("en-CA", { timeZone: zone, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date()) : input.today;
   const journal = (await one<Page>("SELECT * FROM pages WHERE id=?", journalId))!;
-  type Rolled = { dayId: string; changed: boolean; trashed?: boolean };
-  const roll = (recreate: boolean) => command(user, { action: "journal.roll", pageId: journal.id, date: today, write: true, recreate, ...(zone ? { zone } : {}) }, true) as Promise<Rolled>;
+  const roll = async (recreate: boolean) =>
+    rolledDay.parse(await command(user, { action: "journal.roll", pageId: journal.id, date: today, write: true, recreate, ...(!!zone && { zone }) }, true));
   let rolled = await roll(false);
   if (rolled.trashed) rolled = await roll(true);
   const day = (await one<Page>("SELECT * FROM pages WHERE id=?", rolled.dayId))!;
@@ -258,10 +269,10 @@ async function addToJournal(user: Identity, journalId: string, input: TaskInput,
     rowId: null,
     journalId: journal.id,
     date: today,
-    task: { text, due, assignee: assignee?.id ?? null, ...(repeat ? { repeat } : {}) },
+    task: { text, due, assignee: assignee?.id ?? null, ...(!!repeat && { repeat }) },
     unassigned,
     unassignedReason: unassigned ? ("access" as const) : null,
-    fallback: null as TaskTargetProblem | null,
+    fallback: null,
   };
 }
 
@@ -279,7 +290,7 @@ async function addToDatabase(user: Identity, databaseId: string, input: TaskInpu
   const command = registeredCommandRunner();
   const db = (await one<Page>("SELECT * FROM pages WHERE id=?", databaseId))!;
   const [stored] = await orm.select({ fields: databasesTable.fields }).from(databasesTable).where(eq(databasesTable.page_id, db.id)).limit(1);
-  const fields = JSON.parse(stored!.fields) as Field[];
+  const fields: Field[] = JSON.parse(stored!.fields);
   const { captureProperties } = await import("@/modules/databases/capture-properties");
   const properties = await captureProperties(user, db);
   const people = await members(input.workspaceId);
@@ -301,13 +312,13 @@ async function addToDatabase(user: Identity, databaseId: string, input: TaskInpu
     }
   } else if (personToken && !personToken.field) {
     // "@name" of a member, but no person property they could go into.
-    const member = findMember(people, personToken.value as string);
+    const member = findMember(people, z.string().parse(personToken.value));
     if (member) {
       unassigned = member.name || member.email;
       unassignedReason = "property";
     }
   }
-  const cells: Record<string, unknown> = { ...parsed.cells };
+  const cells = { ...parsed.cells };
   if (personField && cells[personField.id] === undefined) cells[personField.id] = user.id;
   const due = properties.find((p) => p.type === "date" && p.due);
   if (due && input.due !== undefined) {
@@ -323,12 +334,16 @@ async function addToDatabase(user: Identity, databaseId: string, input: TaskInpu
   const status = found.status;
   if (status?.type === "select" && found.openValue && cells[status.id] === undefined && status.defaultValue === undefined && properties.some((p) => p.id === status.id)) {
     const template = await selectedRowTemplate(db.id, undefined);
-    const preset = template ? (JSON.parse(template.cells) as Record<string, unknown>)[status.id] : undefined;
+    let preset: Row["cells"][string];
+    if (template) {
+      const defaults: Row["cells"] = JSON.parse(template.cells);
+      preset = defaults[status.id];
+    }
     if (preset === undefined || preset === null || preset === "") cells[status.id] = found.openValue;
   }
   const text = (parsed.title || written).slice(0, TASK_TEXT_MAX);
   if (fields[0]) cells[fields[0].id] = text;
-  const row = (await command(user, { action: "row.create", pageId: db.id, cells }, true)) as { id: string };
+  const row = createdItem.parse(await command(user, { action: "row.create", pageId: db.id, cells }, true));
   // The repeat as the record's rule (records count from their date).
   if (due && rule) {
     const [current] = await orm.select({ version: rowsTable.version }).from(rowsTable).where(eq(rowsTable.id, row.id)).limit(1);
@@ -336,12 +351,12 @@ async function addToDatabase(user: Identity, databaseId: string, input: TaskInpu
     const zone = input.zone && validZone(input.zone) ? input.zone : undefined;
     await command(
       user,
-      { action: "row.repeat", pageId: db.id, rowId: row.id, version, repeat: { freq: rule.freq, interval: rule.interval, weekdays: rule.weekdays, day: rule.day, field: due.id, ...(zone ? { timeZone: zone } : {}) } },
+      { action: "row.repeat", pageId: db.id, rowId: row.id, version, repeat: { freq: rule.freq, interval: rule.interval, weekdays: rule.weekdays, day: rule.day, field: due.id, ...(!!zone && { timeZone: zone }) } },
       true,
     );
   }
-  const assignee = personField && typeof cells[personField.id] === "string" ? (cells[personField.id] as string) : null;
-  const dueValue = due && typeof cells[due.id] === "string" ? String(cells[due.id]).slice(0, 10) : null;
+  const assignee = personField ? textCell.safeParse(cells[personField.id]).data ?? null : null;
+  const dueValue = due ? textCell.safeParse(cells[due.id]).data?.slice(0, 10) ?? null : null;
   return {
     pageId: db.id,
     title: db.title,
@@ -352,7 +367,7 @@ async function addToDatabase(user: Identity, databaseId: string, input: TaskInpu
     task: { text, due: dueValue, assignee },
     unassigned,
     unassignedReason,
-    fallback: null as TaskTargetProblem | null,
+    fallback: null,
   };
 }
 
@@ -412,7 +427,7 @@ export async function targetShorthand(user: Identity, page: Page, written: strin
 
 // Into the own page "Aufgaben" – or, from the mobile apps' capture sheet
 // (flowplan#1042, captureWithShorthand), into the document chosen there.
-async function addToPage(user: Identity, input: TaskInput, afterCommit: (() => unknown)[], into?: Page) {
+async function addToPage(user: Identity, input: TaskInput, afterCommit: (() => void)[], into?: Page) {
   const { page, created, spaceCreated } = into ? { page: into, created: false, spaceCreated: false } : await ensurePersonalTaskPage(user, input.workspaceId);
   const { text: written, rule } = repeatInText(input.text);
   const { parsed, assignee, unassigned } = await pageShorthand(user, page, written, input);
@@ -431,7 +446,7 @@ async function addToPage(user: Identity, input: TaskInput, afterCommit: (() => u
     spaceCreated,
     target: "page" as const,
     rowId: null,
-    task: { text, due, assignee: assignee?.id ?? null, ...(repeat ? { repeat } : {}) },
+    task: { text, due, assignee: assignee?.id ?? null, ...(!!repeat && { repeat }) },
     unassigned,
     unassignedReason: unassigned ? ("access" as const) : null,
   };
@@ -452,16 +467,16 @@ async function addToPage(user: Identity, input: TaskInput, afterCommit: (() => u
 // a sub page without shorthand (the caller's).
 export type ShorthandCapture = { text: string; body?: string; today: string; locale?: "de" | "en" | "fr"; zone?: string; due?: string | null };
 
-export async function captureWithShorthand(user: Identity, page: Page, input: ShorthandCapture, afterCommit: (() => unknown)[]) {
+export async function captureWithShorthand(user: Identity, page: Page, input: ShorthandCapture, afterCommit: (() => void)[]) {
   const wanted = quickReminder(input.text, { today: input.today, locale: input.locale, due: input.due });
   const text = wanted ? wanted.text : input.text;
-  const task: TaskInput = { workspaceId: page.workspace_id, text, today: input.today, locale: input.locale, zone: input.zone, ...(input.due !== undefined ? { due: input.due } : {}) };
+  const task: TaskInput = { workspaceId: page.workspace_id, text, today: input.today, locale: input.locale, zone: input.zone, ...(input.due !== undefined && { due: input.due }) };
   const added =
     page.kind === "database"
       ? await captureIntoDatabase(user, page, task, input.body || "")
       : { ...(await addToPage(user, task, afterCommit, page)), rowId: null };
   const reminder = wanted ? await remindOfNewTask(user, added, wanted.wall, input.zone) : undefined;
-  return { pageId: added.pageId, rowId: added.rowId, task: added.task, ...(reminder !== undefined ? { reminder } : {}) };
+  return { pageId: added.pageId, rowId: added.rowId, task: added.task, ...(reminder !== undefined && { reminder }) };
 }
 
 // A record as quick capture makes it (title, the text in its document)
@@ -474,13 +489,14 @@ async function captureIntoDatabase(user: Identity, db: Page, input: TaskInput, b
   const { text: written, rule } = repeatInText(input.text);
   const { parsed, properties } = await databaseShorthand(user, db, written, input);
   const zone = input.zone && validZone(input.zone) ? input.zone : null;
-  const cells: Record<string, unknown> = {};
+  const cells: Row["cells"] = {};
   for (const [key, value] of Object.entries(parsed.cells)) {
-    if (typeof value === "string" && /T\d{2}:\d{2}$/.test(value)) {
+    const text = textCell.safeParse(value).data;
+    if (text && /T\d{2}:\d{2}$/.test(text)) {
       try {
-        cells[key] = zone ? localToInstant(value, zone, "earlier") : value.slice(0, 10);
+        cells[key] = zone ? localToInstant(text, zone, "earlier") : text.slice(0, 10);
       } catch {
-        cells[key] = value.slice(0, 10);
+        cells[key] = text.slice(0, 10);
       }
     } else cells[key] = value;
   }
@@ -493,15 +509,15 @@ async function captureIntoDatabase(user: Identity, db: Page, input: TaskInput, b
   Object.assign(cells, allDayRange(properties, cells));
   const title = (parsed.title || written).slice(0, 300);
   const text = [parsed.text, body.trim()].filter(Boolean).join("\n\n");
-  const created = (await command(user, { action: "capture.record", pageId: db.id, title, text }, true)) as { rowId: string };
+  const created = capturedRecord.parse(await command(user, { action: "capture.record", pageId: db.id, title, text }, true));
   const version = async () => Number((await orm.select({ version: rowsTable.version }).from(rowsTable).where(eq(rowsTable.id, created.rowId)).limit(1))[0]?.version || 1);
   if (Object.keys(cells).length) await command(user, { action: "row.update", pageId: db.id, rowId: created.rowId, version: await version(), cells }, true);
   if (due && rule)
     await command(
       user,
-      { action: "row.repeat", pageId: db.id, rowId: created.rowId, version: await version(), repeat: { freq: rule.freq, interval: rule.interval, weekdays: rule.weekdays, day: rule.day, field: due.id, ...(zone ? { timeZone: zone } : {}) } },
+      { action: "row.repeat", pageId: db.id, rowId: created.rowId, version: await version(), repeat: { freq: rule.freq, interval: rule.interval, weekdays: rule.weekdays, day: rule.day, field: due.id, ...(!!zone && { timeZone: zone }) } },
       true,
     );
-  const dueValue = due && typeof cells[due.id] === "string" ? String(cells[due.id]).slice(0, 10) : null;
-  return { pageId: db.id, rowId: created.rowId as string | null, target: "database" as const, task: { text: title, due: dueValue, assignee: null as string | null } };
+  const dueValue = due ? textCell.safeParse(cells[due.id]).data?.slice(0, 10) ?? null : null;
+  return { pageId: db.id, rowId: created.rowId, target: "database" as const, task: { text: title, due: dueValue, assignee: null } };
 }

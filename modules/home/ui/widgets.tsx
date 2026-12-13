@@ -6,7 +6,11 @@
 // modules/home/ui/home-editor.tsx and load only when needed.
 import { displayDate, displayWeekdayDate } from "@/modules/shared/display-date";
 import { oneDayPerJournal } from "@/modules/shared/journal-nav";
-import { createContext, lazy, Suspense, useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import { useDocumentListener, useInterval } from "@/modules/ui/ui/browser-effects";
+import { useSubscription } from "@/modules/ui/ui/effects";
+import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
+import { createContext, createElement, useCallback, lazy, Suspense, useContext, useEffectEvent, useRef, useState, type ReactNode } from "react";
+import { isNumber } from "@tiptap/core";
 import { loadView } from "@/modules/ui/ui/view-fallback";
 import { widgetTaskFilters } from "@/modules/tasks/home-task-filters";
 import {
@@ -36,7 +40,7 @@ import { moduleShownIn, QUICK_ACTION_MODULE } from "@/modules/instance/feature-m
 import { useHiddenModules } from "@/modules/feature-modules/feature-modules-client";
 import { settingsHash } from "@/modules/settings-kit/settings-sections";
 import { WidgetSkeleton } from "@/modules/ui/ui/skeleton";
-import { api, PageIcon } from "@/modules/ui/ui/ui";
+import { api, PageIcon, type reportError } from "@/modules/ui/ui/ui";
 import { Sparkline } from "@/modules/ui/ui/sparkline";
 import { BarChart, ChartTable } from "@/modules/ui/ui/charts";
 import { formatNumber } from "@/modules/database-model/field-format";
@@ -50,7 +54,7 @@ import { useCaptureTargets } from "@/modules/capture/ui/capture-target";
 import { Select } from "@/modules/ui/ui/select";
 import type { Bootstrap, Page, PageKind } from "@/modules/shared/types";
 import type { Locale } from "@/modules/i18n/i18n";
-import type { ActivityPeriod, HomeWidget, WidgetConfig } from "@/modules/shared/home-layout-schema";
+import type { ActivityPeriod, HomeWidget, WidgetConfig, ServerWidgetKind } from "@/modules/shared/home-layout-schema";
 import type { ActivityFigure, MyActivity } from "@/modules/home/my-activity";
 import { taskTicked } from "@/modules/notifications/task-done-sound-client";
 import type { TimeTarget } from "@/modules/home/time-targets";
@@ -59,7 +63,51 @@ import { clockTime, dayHeading, greeting, longDate, relativeTime, trackedTime } 
 
 // ---- What the widgets get from the start page ----
 
-export type WidgetResult = { id: string; kind: string; ok: true; data: Record<string, any> } | { id: string; kind: string; ok: false; status: number; error: string };
+type WidgetAccess = { unconfigured?: boolean; locked?: boolean; encrypted?: boolean; title?: string; url?: string };
+type WidgetData = {
+  tasks: WidgetAccess & { total?: number; items?: Task[] };
+  journal: { journal: null | { id: string; name: string; excerpt: string } & (
+    { locked: true; url: string } |
+    { locked?: false; today: string; written: boolean; streak: number; canWrite: boolean; encrypted?: boolean }
+  ) };
+  calendar: {
+    calendars: number;
+    items: { type: "event" | "task"; day: string | null; title: string; calendar: string; timed: boolean; start: string | null; url?: string; pageId?: string; rowId?: string | null }[];
+  };
+  database: WidgetAccess & { view?: string; total?: number; properties?: string[]; items?: { id: string; title: string; values: string[]; url: string }[] };
+  pinned: { unconfigured: true } | (WidgetAccess & {
+    id: string; icon?: string; excerpt?: string; updatedAt?: string;
+    items?: { id: string; title: string; icon?: string; url: string; values?: string[] }[];
+  });
+  focus: {
+    phase: "idle" | "focus" | "break"; focusEndsAt: number | null; breakEndsAt: number | null;
+    timer: { start: number; title: string; database: string; url: string; pageId?: string; rowId?: string; fieldId?: string } | null;
+    suggestions?: TimeTarget[]; todaySeconds?: number; weekSeconds?: number; today: number; week: number;
+  };
+  habits: { habits: null | { id: string; locked?: boolean; encrypted?: boolean; name?: string; canWrite?: boolean; items?: { fieldId: string; name: string; done: boolean }[] } };
+  counter: WidgetAccess & { view?: string; label?: string; formatted?: string; history?: { value: number | null }[] };
+  activity: { items: { type: "page" | "record"; pageId: string; rowId?: string; title: string; page?: string; icon: string; by: string; mine: boolean; at: number }[] };
+  stats: { pagesEdited: number; pagesEditedByMe: number; recordsDone: number; openTasks: number; overdueTasks: number; seconds?: number; hours: number };
+  instance: { level: "ok" | "warning" | "critical"; issues: { code: string; text: string; value?: number }[] };
+  myActivity: MyActivity;
+  study: { decks: StudyDeckLine[]; due: number; more: number; streak: number };
+};
+export type WidgetResult =
+  | { [K in ServerWidgetKind]: { id: string; kind: K; ok: true; data: WidgetData[K] } }[ServerWidgetKind]
+  | { id: string; kind: ServerWidgetKind; ok: false; status: number; error: string };
+type TimerTarget = Pick<TimeTarget, "pageId" | "rowId" | "fieldId">;
+type FocusAction =
+  | ({ action: "focus.start"; minutes: number; breakMinutes: number } & Partial<TimerTarget>)
+  | { action: "focus.stop" | "timer.stop" }
+  | ({ action: "timer.start" } & TimerTarget);
+type WidgetAction =
+  | FocusAction
+  | ({ action: "task.complete"; done: true } & Pick<Task, "source" | "pageId" | "rowId" | "index" | "key">)
+  | { action: "journal.note"; journalId: string; today: string; text: string }
+  | { action: "habit.check"; pageId: string; fieldId: string; done: boolean; today: string };
+type WidgetCommand =
+  | { action: "notification.mark"; notificationId: string; read: true }
+  | { action: "capture.record"; pageId: string; rowId: string; title: string; text: string };
 export type HomeEnv = {
   boot: Bootstrap;
   // Pages of the workspace (titles of encrypted spaces decrypted).
@@ -74,17 +122,26 @@ export type HomeEnv = {
   addPage: (kind?: PageKind) => void;
   openCapture: () => void;
   go: (screen: "inbox" | "tasks") => void;
-  mutate: (body: Record<string, unknown>) => Promise<unknown>;
+  mutate: (body: WidgetCommand) => Promise<object | null | undefined>;
   notify: (message: string) => void;
-  notifyError: (error: unknown) => void;
+  notifyError: (error: Parameters<typeof reportError>[0]) => void;
   // A widget action (modules/home/home-widgets.ts); the data reloads afterwards.
-  action: (body: Record<string, unknown>) => Promise<boolean>;
+  action: (body: WidgetAction) => Promise<boolean>;
   // Fetches the widgets' data again.
   reload: () => void;
   saveNote: (widgetId: string, text: string) => void;
   // A setting changed on the widget itself (modules/home/home-layout.ts saveHomeConfig).
-  saveConfig: (widgetId: string, config: Record<string, unknown>) => void;
+  saveConfig: (widgetId: string, config: Pick<WidgetConfig<"tasks">, "mine"> | Pick<WidgetConfig<"myActivity">, "period">) => void;
 };
+async function runWidgetAction(env: HomeEnv, body: WidgetAction) {
+  try {
+    return await env.action(body);
+  } catch (error) {
+    env.notifyError(error);
+    return false;
+  }
+}
+
 export const HomeEnvContext = createContext<HomeEnv | null>(null);
 const useEnv = () => useContext(HomeEnvContext)!;
 
@@ -154,7 +211,7 @@ export function WidgetFrame({ widget, children, tools }: { widget: HomeWidget; c
       aria-label={widget.kind === "greeting" ? widgetName(widget, t) : undefined}
     >
       {tools}
-      <div className="home-widget-body [container-type:inline-size] min-w-[0]" inert={env.editing}>
+      <div className="home-widget-body @container min-w-[0]" inert={env.editing}>
         {children ?? <WidgetBody widget={widget} />}
       </div>
     </section>
@@ -163,11 +220,10 @@ export function WidgetFrame({ widget, children, tools }: { widget: HomeWidget; c
 
 function Heading({ widget, action, children }: { widget: HomeWidget; action?: ReactNode; children?: ReactNode }) {
   const t = useT();
-  const Icon = widgetIcon(widget);
   return (
     <div className="section-heading flex items-center justify-between home-widget-head">
       <h2 id={`home-widget-${widget.id}`}>
-        <Icon size={18} aria-hidden />
+        {createElement(widgetIcon(widget), { size: 18, "aria-hidden": true })}
         {widgetName(widget, t)}
       </h2>
       {children}
@@ -188,7 +244,8 @@ function More({ onClick, children }: { onClick: () => void; children: ReactNode 
 }
 // Server data: loading, failed, protected.
 function useResult(widget: HomeWidget) {
-  return useEnv().data[widget.id];
+  const result = useEnv().data[widget.id];
+  return result?.kind === widget.kind ? result : undefined;
 }
 // In the shape of a widget's list (modules/ui/ui/skeleton.tsx).
 function Loading() {
@@ -272,41 +329,40 @@ function ServerWidget({ widget }: { widget: HomeWidget }) {
         <Failed result={result} />
       </>
     );
-  const data = result.data;
-  switch (widget.kind) {
+  switch (result.kind) {
     case "tasks":
-      return <TasksWidget widget={widget} config={widget.config} data={data} />;
+      return widget.kind === "tasks" ? <TasksWidget widget={widget} config={widget.config} data={result.data} /> : null;
     case "journal":
-      return <JournalWidget widget={widget} config={widget.config} data={data} />;
+      return widget.kind === "journal" ? <JournalWidget widget={widget} config={widget.config} data={result.data} /> : null;
     case "calendar":
-      return <CalendarWidget widget={widget} data={data} />;
+      return <CalendarWidget widget={widget} data={result.data} />;
     case "database":
-      return <DatabaseWidget widget={widget} config={widget.config} data={data} />;
+      return widget.kind === "database" ? <DatabaseWidget widget={widget} config={widget.config} data={result.data} /> : null;
     case "pinned":
-      return <PinnedWidget widget={widget} config={widget.config} data={data} />;
+      return widget.kind === "pinned" ? <PinnedWidget widget={widget} config={widget.config} data={result.data} /> : null;
     case "focus":
-      return <FocusWidget widget={widget} config={widget.config} data={data} />;
+      return widget.kind === "focus" ? <FocusWidget widget={widget} config={widget.config} data={result.data} /> : null;
     case "habits":
-      return <HabitsWidget widget={widget} data={data} />;
+      return <HabitsWidget widget={widget} data={result.data} />;
     case "counter":
-      return <CounterWidget widget={widget} data={data} />;
+      return <CounterWidget widget={widget} data={result.data} />;
     case "activity":
-      return <ActivityWidget widget={widget} data={data} />;
+      return <ActivityWidget widget={widget} data={result.data} />;
     case "stats":
-      return <StatsWidget widget={widget} data={data} />;
+      return <StatsWidget widget={widget} data={result.data} />;
     case "instance":
-      return <InstanceWidget widget={widget} data={data} />;
+      return <InstanceWidget widget={widget} data={result.data} />;
     case "myActivity":
-      return <MyActivityWidget widget={widget} config={widget.config} data={data} />;
+      return widget.kind === "myActivity" ? <MyActivityWidget widget={widget} config={widget.config} data={result.data} /> : null;
     case "study":
-      return <StudyWidget widget={widget} data={data} />;
+      return <StudyWidget widget={widget} data={result.data} />;
     default:
       return null;
   }
 }
 
 type Props<K extends HomeWidget["kind"]> = { widget: HomeWidget; config: WidgetConfig<K> };
-type DataProps<K extends HomeWidget["kind"]> = Props<K> & { data: Record<string, any> };
+type DataProps<K extends ServerWidgetKind> = Props<K> & { data: WidgetData[K] };
 
 function GreetingWidget({ config }: Props<"greeting">) {
   const t = useT();
@@ -333,7 +389,7 @@ function RecentWidget({ widget, config }: Props<"recent">) {
       oneDayPerJournal([...env.pages].sort((a, b) => b.updated_at.localeCompare(a.updated_at))).map((page) => ({ page, at: page.updated_at }));
   const shown = list.slice(0, config.max);
   const when = (at: string | number) =>
-    typeof at === "number" ? relativeTime(new Date(at).toISOString(), env.clock, env.locale) : relativeTime(at, env.clock, env.locale);
+    isNumber(at) ? relativeTime(new Date(at).toISOString(), env.clock, env.locale) : relativeTime(at, env.clock, env.locale);
   return (
     <>
       <Heading widget={widget}>
@@ -352,7 +408,7 @@ function RecentWidget({ widget, config }: Props<"recent">) {
       </Heading>
       {!shown.length && <Empty>{viewed ? t("Noch nichts geöffnet.", "Nothing opened yet.") : t("Noch keine Seiten.", "No pages yet.")}</Empty>}
       {config.style === "cards" ? (
-        <div className="recent-grid [display:grid]">
+        <div className="recent-grid display-grid">
           {shown.map(({ page: p, at }, i) => (
             <button key={p.id} type="button" className="recent-card" disabled={env.clock === null} data-prefetch-page={p.id} onClick={() => env.openPage(p.id)}>
               <div className={`recent-illustration illustration-${i % 4}`}>
@@ -410,7 +466,7 @@ function QuickWidget({ widget, config }: Props<"quick">) {
   return (
     <div className="quick-section">
       <h2 id={`home-widget-${widget.id}`}>{widgetName(widget, t)}</h2>
-      <div className="quick-actions [display:grid]">
+      <div className="quick-actions display-grid">
         {config.actions.filter((key) => moduleShownIn(hiddenModules, QUICK_ACTION_MODULE[key])).map((key) => {
           const a = actions[key];
           return (
@@ -473,7 +529,7 @@ function FavoritesWidget({ widget, config }: Props<"favorites">) {
     <>
       <Heading widget={widget} />
       {!total && <Empty>{t("Markiere Seiten mit dem Stern, dann erscheinen sie hier.", "Star pages and they show up here.")}</Empty>}
-      <ul className="home-list [list-style:none] m-[0] p-[0] [display:grid] gap-fixed-1">
+      <ul className="home-list [list-style:none] m-[0] p-[0] display-grid gap-fixed-1">
         {pages.slice(0, config.max).map((p) => (
           <li key={p.id}>
             <button type="button" data-prefetch-page={p.id} onClick={() => env.openPage(p.id)}>
@@ -506,13 +562,13 @@ function InboxWidget({ widget, config }: Props<"inbox">) {
         {unread > 0 && <span className="home-count [font-variant-numeric:tabular-nums] overflow-hidden text-ellipsis whitespace-nowrap">{t(`${unread} ungelesen`, `${unread} unread`)}</span>}
       </Heading>
       {!list.length && <Empty>{config.unreadOnly ? t("Alles gelesen.", "All read.") : t("Keine Benachrichtigungen.", "No notifications.")}</Empty>}
-      <ul className="home-list [list-style:none] m-[0] p-[0] [display:grid] gap-fixed-1 home-inbox">
+      <ul className="home-list [list-style:none] m-[0] p-[0] display-grid gap-fixed-1 home-inbox">
         {list.map((n) => (
           <li key={n.id} className={n.read_at ? "" : "unread"}>
             <button
               type="button"
               onClick={() => {
-                if (!n.read_at) void env.mutate({ action: "notification.mark", notificationId: n.id, read: true }).catch(() => {});
+                if (!n.read_at) env.mutate({ action: "notification.mark", notificationId: n.id, read: true }).catch(env.notifyError);
                 const url = notificationUrl(n);
                 const target = parsePageLocation(url.slice(1));
                 if (target) env.openPage(target.pageId, target);
@@ -555,9 +611,9 @@ function CaptureWidget({ widget, config }: Props<"capture">) {
     if (!database || !title.trim()) return;
     setBusy(true);
     try {
-      const result = (await env.mutate({ action: "capture.record", pageId: database, rowId: crypto.randomUUID(), title: title.trim(), text: "" })) as { offline?: boolean } | null;
+      const result = await env.mutate({ action: "capture.record", pageId: database, rowId: crypto.randomUUID(), title: title.trim(), text: "" });
       setTitle("");
-      env.notify(result?.offline ? t("Erfasst – wird gesendet, sobald du online bist.", "Captured – sent once you are online.") : t("Erfasst.", "Captured."));
+      env.notify(result instanceof Object && "offline" in result && result.offline ? t("Erfasst – wird gesendet, sobald du online bist.", "Captured – sent once you are online.") : t("Erfasst.", "Captured."));
     } catch (e) {
       env.notifyError(e);
     } finally {
@@ -574,7 +630,7 @@ function CaptureWidget({ widget, config }: Props<"capture">) {
           className="home-capture"
           onSubmit={(e) => {
             e.preventDefault();
-            void save();
+            save().catch(env.notifyError);
           }}
         >
           <input
@@ -608,39 +664,40 @@ function NotesWidget({ widget, config }: Props<"notes">) {
   const env = useEnv();
   const [text, setText] = useState(config.text);
   const [saved, setSaved] = useState(true);
-  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const typing = useRef(false);
+  const [sourceText, setSourceText] = useState(config.text);
+  if (config.text !== sourceText) {
+    setSourceText(config.text);
+    if (saved) setText(config.text);
+  }
   // The text typed since the last save (null: nothing pending). Saved when
   // the debounce runs out, on blur, when the tab is hidden and when the
   // widget goes away (#741: a layout or view switch without a blur lost it).
   const pending = useRef<string | null>(null);
-  const envRef = useRef(env);
-  envRef.current = env;
-  const flush = useRef(() => {
-    if (timer.current) clearTimeout(timer.current);
-    timer.current = null;
+  const flush = () => {
     const value = pending.current;
     if (value === null) return false;
     pending.current = null;
-    envRef.current.saveNote(widget.id, value);
-    typing.current = false;
+    env.saveNote(widget.id, value);
     return true;
+  };
+  const flushPending = useEffectEvent(flush);
+  useSubscription(() => {
+    const timer = saved ? undefined : setTimeout(() => {
+      if (pending.current === text && flushPending()) setSaved(true);
+    }, 700);
+    return () => clearTimeout(timer);
+  }, [text, saved]);
+  useDocumentListener("visibilitychange", () => {
+    if (document.visibilityState === "hidden" && flush()) setSaved(true);
   });
-  // Another device saved meanwhile: shown unless typing here.
-  useEffect(() => {
-    if (!typing.current) setText(config.text);
-  }, [config.text]);
-  useEffect(() => {
-    const save = flush.current;
-    const hidden = () => {
-      if (document.visibilityState === "hidden" && save()) setSaved(true);
+  useSubscription(() => {
+    const hide = () => {
+      if (flushPending()) setSaved(true);
     };
-    document.addEventListener("visibilitychange", hidden);
-    window.addEventListener("pagehide", save);
+    window.addEventListener("pagehide", hide);
     return () => {
-      document.removeEventListener("visibilitychange", hidden);
-      window.removeEventListener("pagehide", save);
-      save();
+      window.removeEventListener("pagehide", hide);
+      flushPending();
     };
   }, []);
   return (
@@ -661,15 +718,10 @@ function NotesWidget({ widget, config }: Props<"notes">) {
           const value = e.target.value;
           setText(value);
           setSaved(false);
-          typing.current = true;
           pending.current = value;
-          if (timer.current) clearTimeout(timer.current);
-          timer.current = setTimeout(() => {
-            if (flush.current()) setSaved(true);
-          }, 700);
         }}
         onBlur={() => {
-          if (flush.current()) setSaved(true);
+          if (flush()) setSaved(true);
         }}
       />
     </>
@@ -689,7 +741,7 @@ function LinksWidget({ widget, config }: Props<"links">) {
     <>
       <Heading widget={widget} />
       {!config.links.length && <Empty>{t("Füge Links in den Einstellungen des Widgets hinzu.", "Add links in the widget's settings.")}</Empty>}
-      <ul className="home-list [list-style:none] m-[0] p-[0] [display:grid] gap-fixed-1">
+      <ul className="home-list [list-style:none] m-[0] p-[0] display-grid gap-fixed-1">
         {config.links.map((link, i) => (
           <li key={i}>
             <a href={link.url} target="_blank" rel="noopener noreferrer">
@@ -732,9 +784,9 @@ function TasksWidget(props: DataProps<"tasks">) {
   return (
     <>
       <Heading widget={widget} action={data.url ? <More onClick={() => open(data.url)}>{t("Öffnen", "Open")}</More> : undefined}>
-        {data.total > 0 && <span className="home-count [font-variant-numeric:tabular-nums] overflow-hidden text-ellipsis whitespace-nowrap">{data.total}</span>}
+        {!!data.total && data.total > 0 && <span className="home-count [font-variant-numeric:tabular-nums] overflow-hidden text-ellipsis whitespace-nowrap">{data.total}</span>}
       </Heading>
-      <TaskRows items={(data.items || []) as Task[]} empty={config.filter === "open" ? t("Keine offenen Aufgaben.", "No open tasks.") : t("Nichts fällig – schön!", "Nothing due – nice!")} />
+      <TaskRows items={data.items || []} empty={config.filter === "open" ? t("Keine offenen Aufgaben.", "No open tasks.") : t("Nichts fällig – schön!", "Nothing due – nice!")} />
     </>
   );
 }
@@ -748,21 +800,17 @@ function MyTasksWidget({ widget, config, data }: DataProps<"tasks">) {
   const filters = widgetTaskFilters(config);
   // The start page loaded its widgets again: so does the list – unless its
   // own change or new filters asked for that (it has loaded itself then).
-  const [refresh, setRefresh] = useState(0);
-  const seen = useRef(data);
-  const own = useRef(false);
   const filterKey = JSON.stringify(filters);
-  const lastFilters = useRef(filterKey);
-  if (lastFilters.current !== filterKey) {
-    lastFilters.current = filterKey;
-    own.current = true;
+  const [list, setList] = useState({ data, filterKey, own: false, refresh: 0 });
+  if (data !== list.data || filterKey !== list.filterKey) {
+    const own = list.own || filterKey !== list.filterKey;
+    setList({
+      data,
+      filterKey,
+      own: data === list.data && own,
+      refresh: data !== list.data && !own ? list.refresh + 1 : list.refresh,
+    });
   }
-  useEffect(() => {
-    if (seen.current === data) return;
-    seen.current = data;
-    if (own.current) own.current = false;
-    else setRefresh((n) => n + 1);
-  }, [data]);
   const heading = (tools: ReactNode, count: number | null) => {
     const n = count ?? data.total ?? 0;
     return (
@@ -782,7 +830,7 @@ function MyTasksWidget({ widget, config, data }: DataProps<"tasks">) {
   };
   const rows = (
     <TaskRows
-      items={(data.items || []) as Task[]}
+      items={data.items || []}
       empty={filters.range === "today" || filters.range === "overdue" || filters.range === "week" ? t("Nichts fällig – schön!", "Nothing due – nice!") : t("Keine offenen Aufgaben.", "No open tasks.")}
     />
   );
@@ -797,10 +845,10 @@ function MyTasksWidget({ widget, config, data }: DataProps<"tasks">) {
     >
       <MyTasksList
         workspaceId={env.boot.workspace.id}
-        onOpen={(pageId, rowId) => env.openPage(pageId, { pageId, ...(rowId ? { rowId } : {}) })}
+        onOpen={(pageId, rowId) => env.openPage(pageId, { pageId, ...(!!rowId && { rowId }) })}
         onError={env.notifyError}
         onChanged={() => {
-          own.current = true;
+          setList((prior) => ({ ...prior, own: true }));
           env.reload();
         }}
         widget={{
@@ -809,7 +857,7 @@ function MyTasksWidget({ widget, config, data }: DataProps<"tasks">) {
           max: config.max,
           heading,
           placeholder: rows,
-          refresh,
+          refresh: list.refresh,
         }}
       />
     </Suspense>
@@ -828,7 +876,7 @@ function TaskRows({ items, empty }: { items: Task[]; empty: string }) {
     // A short chime (#960, modules/notifications/task-done-sound-client.ts) – still inside the click.
     taskTicked(true);
     setDone((s) => new Set(s).add(key));
-    const ok = await env.action({ action: "task.complete", source: task.source, pageId: task.pageId, rowId: task.rowId, ...(task.index !== undefined ? { index: task.index } : {}), ...(task.key ? { key: task.key } : {}), done: true });
+    const ok = await runWidgetAction(env, { action: "task.complete", source: task.source, pageId: task.pageId, rowId: task.rowId, ...(task.index !== undefined && { index: task.index }), ...(!!task.key && { key: task.key }), done: true });
     if (!ok)
       setDone((s) => {
         const next = new Set(s);
@@ -838,7 +886,7 @@ function TaskRows({ items, empty }: { items: Task[]; empty: string }) {
   };
   if (!items.length) return <Empty>{empty}</Empty>;
   return (
-    <ul className="home-list [list-style:none] m-[0] p-[0] [display:grid] gap-fixed-1 home-tasks">
+    <ul className="home-list [list-style:none] m-[0] p-[0] display-grid gap-fixed-1 home-tasks">
       {items.map((task) => {
         const key = keyOf(task);
         const checked = done.has(key) || !!task.done;
@@ -849,9 +897,9 @@ function TaskRows({ items, empty }: { items: Task[]; empty: string }) {
               checked={checked}
               disabled={!task.canEdit || checked}
               aria-label={t(`${task.text} erledigt`, `${task.text} done`)}
-              onChange={() => void check(task)}
+              onChange={() => check(task).catch(env.notifyError)}
             />
-            <button type="button" className="home-task-text" onClick={() => (task.url ? open(task.url) : env.openPage(task.pageId, { pageId: task.pageId, ...(task.rowId ? { rowId: task.rowId } : {}) }))}>
+            <button type="button" className="home-task-text" onClick={() => (task.url ? open(task.url) : env.openPage(task.pageId, { pageId: task.pageId, ...(!!task.rowId && { rowId: task.rowId }) }))}>
               <span>{task.text || t("Ohne Text", "No text")}</span>
               <small>{task.page}</small>
             </button>
@@ -869,7 +917,7 @@ function JournalWidget({ widget, config, data }: DataProps<"journal">) {
   const open = useOpen();
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
-  const journal = data.journal as Record<string, any> | null;
+  const journal = data.journal;
   if (!journal)
     return (
       <>
@@ -896,7 +944,7 @@ function JournalWidget({ widget, config, data }: DataProps<"journal">) {
   const write = async () => {
     if (!text.trim()) return;
     setBusy(true);
-    if (await env.action({ action: "journal.note", journalId: journal.id, today: env.today, text })) {
+    if (await runWidgetAction(env, { action: "journal.note", journalId: journal.id, today: env.today, text })) {
       setText("");
       env.notify(t("Zum heutigen Eintrag hinzugefügt.", "Added to today's entry."));
     }
@@ -929,7 +977,7 @@ function JournalWidget({ widget, config, data }: DataProps<"journal">) {
           className="home-quick-write"
           onSubmit={(e) => {
             e.preventDefault();
-            void write();
+            write().catch(env.notifyError);
           }}
         >
           <textarea
@@ -950,11 +998,11 @@ function JournalWidget({ widget, config, data }: DataProps<"journal">) {
   );
 }
 
-function CalendarWidget({ widget, data }: { widget: HomeWidget; data: Record<string, any> }) {
+function CalendarWidget({ widget, data }: { widget: HomeWidget; data: WidgetData["calendar"] }) {
   const t = useT();
   const env = useEnv();
   const open = useOpen();
-  const items = (data.items || []) as Record<string, any>[];
+  const items = data.items || [];
   const days = [...new Set(items.map((i) => String(i.day)))];
   return (
     <>
@@ -969,13 +1017,13 @@ function CalendarWidget({ widget, data }: { widget: HomeWidget; data: Record<str
       {days.map((day) => (
         <div key={day} className="home-agenda-day">
           <h3>{dayHeading(day, env.today, t)}</h3>
-          <ul className="home-list [list-style:none] m-[0] p-[0] [display:grid] gap-fixed-1">
+          <ul className="home-list [list-style:none] m-[0] p-[0] display-grid gap-fixed-1">
             {items
               .filter((i) => i.day === day)
               .map((i, n) => (
                 <li key={`${i.title}:${n}`}>
-                  <button type="button" onClick={() => (i.url ? open(i.url) : i.pageId && env.openPage(i.pageId, { pageId: i.pageId, ...(i.rowId ? { rowId: i.rowId } : {}) }))}>
-                    {i.type === "task" ? <CheckSquare size={16} aria-hidden /> : <span className="home-agenda-time">{i.timed ? clockTime(i.start) : t("Ganztägig", "All day")}</span>}
+                  <button type="button" onClick={() => (i.url ? open(i.url) : i.pageId && env.openPage(i.pageId, { pageId: i.pageId, ...(!!i.rowId && { rowId: i.rowId }) }))}>
+                    {i.type === "task" ? <CheckSquare size={16} aria-hidden /> : <span className="home-agenda-time">{i.timed && i.start ? clockTime(i.start) : t("Ganztägig", "All day")}</span>}
                     <span>{i.title}</span>
                     <small>{i.calendar}</small>
                   </button>
@@ -1017,8 +1065,8 @@ function DatabaseWidget({ widget, config, data }: DataProps<"database">) {
         <Protected encrypted={data.encrypted} />
       </>
     );
-  const items = (data.items || []) as { id: string; title: string; values: string[]; url: string }[];
-  const properties = (data.properties || []) as string[];
+  const items = data.items || [];
+  const properties = data.properties || [];
   return (
     <>
       {head}
@@ -1055,7 +1103,7 @@ function DatabaseWidget({ widget, config, data }: DataProps<"database">) {
       ) : config.style === "board" && items.length > 0 ? (
         <div className="home-board flex gap-fixed-10 overflow-x-auto pb-fixed-4" role="list">
           {[...new Set(items.map((r) => r.values[0] || ""))].map((group) => (
-            <div key={group} className="home-board-column flex-[0_0_theme(--spacing-fixed-168)] [background:var(--surface)] rounded-[theme(--spacing-fixed-8)] p-fixed-8 [display:grid] gap-fixed-6 [align-content:start]" role="listitem">
+            <div key={group} className="home-board-column flex-[0_0_theme(--spacing-fixed-168)] [background:var(--surface)] rounded-[theme(--spacing-fixed-8)] p-fixed-8 display-grid gap-fixed-6 [align-content:start]" role="listitem">
               <h3>{group || (properties[0] ? t("Ohne Wert", "No value") : t("Einträge", "Records"))}</h3>
               {items
                 .filter((r) => (r.values[0] || "") === group)
@@ -1068,7 +1116,7 @@ function DatabaseWidget({ widget, config, data }: DataProps<"database">) {
           ))}
         </div>
       ) : (
-        <ul className="home-list [list-style:none] m-[0] p-[0] [display:grid] gap-fixed-1">
+        <ul className="home-list [list-style:none] m-[0] p-[0] display-grid gap-fixed-1">
           {items.map((row) => (
             <li key={row.id}>
               <button type="button" onClick={() => open(row.url)}>
@@ -1079,7 +1127,7 @@ function DatabaseWidget({ widget, config, data }: DataProps<"database">) {
           ))}
         </ul>
       )}
-      {data.total > items.length && <p className="home-foot [font-size:var(--text-sm)] text-muted-foreground m-[theme(--spacing-fixed-8)_0_0]">{t(`${data.total - items.length} weitere`, `${data.total - items.length} more`)}</p>}
+      {!!data.total && data.total > items.length && <p className="home-foot [font-size:var(--text-sm)] text-muted-foreground m-[theme(--spacing-fixed-8)_0_0]">{t(`${data.total - items.length} weitere`, `${data.total - items.length} more`)}</p>}
     </>
   );
 }
@@ -1098,7 +1146,7 @@ function PinnedWidget({ widget, config, data }: DataProps<"pinned">) {
   const page = env.pages.find((p) => p.id === data.id);
   const title = config.title || page?.title || data.title || t("Ohne Titel", "Untitled");
   const icon = page?.icon || data.icon || "file";
-  const items = (data.items || []) as { id: string; title: string; icon?: string; url: string; values?: string[] }[];
+  const items = data.items || [];
   return (
     <>
       <div className="section-heading flex items-center justify-between home-widget-head">
@@ -1114,7 +1162,7 @@ function PinnedWidget({ widget, config, data }: DataProps<"pinned">) {
         <>
           {data.excerpt && <p className="home-excerpt [font-size:var(--text-md)] text-secondary-text [line-height:1.55] m-[0_0_theme(--spacing-fixed-10)] [display:-webkit-box] overflow-hidden">{data.excerpt}</p>}
           {items.length > 0 && (
-            <ul className="home-list [list-style:none] m-[0] p-[0] [display:grid] gap-fixed-1">
+            <ul className="home-list [list-style:none] m-[0] p-[0] display-grid gap-fixed-1">
               {items.map((item) => (
                 <li key={item.id}>
                   <button type="button" onClick={() => open(item.url)}>
@@ -1135,26 +1183,24 @@ function PinnedWidget({ widget, config, data }: DataProps<"pinned">) {
 }
 
 // mm:ss until a moment, ticking every second while shown.
-function useCountdown(until: number | null) {
+function useCountdown(until: number | null, active: boolean, reload: HomeEnv["reload"]) {
   const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    if (!until) return;
-    const timer = setInterval(() => setNow(Date.now()), 1000);
+  const left = until ? Math.max(0, until - now) : 0;
+  const ticking = !!until;
+  const refreshEndedPhase = active && left === 0 ? reload : null;
+  useSubscription(() => {
+    refreshEndedPhase?.();
+    const timer = ticking ? setInterval(() => setNow(Date.now()), 1000) : undefined;
     return () => clearInterval(timer);
-  }, [until]);
-  if (!until) return { left: 0, text: "" };
-  const left = Math.max(0, until - now);
+  }, [ticking, refreshEndedPhase]);
+  if (!until) return { left, text: "" };
   const m = Math.floor(left / 60000),
     s = Math.floor((left % 60000) / 1000);
   return { left, text: `${m}:${String(s).padStart(2, "0")}` };
 }
 function useElapsed(since: number | null) {
   const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    if (!since) return;
-    const timer = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(timer);
-  }, [since]);
+  useInterval(() => setNow(Date.now()), since ? 1000 : null);
   if (!since) return "";
   const total = Math.max(0, Math.floor((now - since) / 1000));
   const h = Math.floor(total / 3600),
@@ -1167,15 +1213,15 @@ function FocusWidget({ widget, config, data }: DataProps<"focus">) {
   const env = useEnv();
   const open = useOpen();
   const [busy, setBusy] = useState(false);
-  const phase = data.phase as "idle" | "focus" | "break";
-  const countdown = useCountdown(phase === "focus" ? data.focusEndsAt : phase === "break" ? data.breakEndsAt : null);
-  const timer = data.timer as { start: number; title: string; database: string; url: string; pageId?: string; rowId?: string; fieldId?: string } | null;
+  const phase = data.phase;
+  const countdown = useCountdown(phase === "focus" ? data.focusEndsAt : phase === "break" ? data.breakEndsAt : null, phase !== "idle", env.reload);
+  const timer = data.timer;
   const elapsed = useElapsed(timer?.start ?? null);
-  const suggestions = (Array.isArray(data.suggestions) ? data.suggestions : []) as TimeTarget[];
+  const suggestions: TimeTarget[] = Array.isArray(data.suggestions) ? data.suggestions : [];
   const [picking, setPicking] = useState(false);
-  const run = async (body: Record<string, unknown>) => {
+  const run = async (body: FocusAction) => {
     setBusy(true);
-    const ok = await env.action(body);
+    const ok = await runWidgetAction(env, body);
     setBusy(false);
     return ok;
   };
@@ -1193,12 +1239,6 @@ function FocusWidget({ widget, config, data }: DataProps<"focus">) {
         : t(`Zeit läuft auf „${target.title}“.`, `Tracking “${target.title}”.`),
     );
   };
-  // The phase ended while shown: fetch the next state.
-  const ended = phase !== "idle" && countdown.left === 0;
-  const { reload } = env;
-  useEffect(() => {
-    if (ended) reload();
-  }, [ended, reload]);
   return (
     <>
       <Heading widget={widget} />
@@ -1206,7 +1246,7 @@ function FocusWidget({ widget, config, data }: DataProps<"focus">) {
         {phase === "idle" ? (
           <div className="home-focus-start flex flex-wrap gap-fixed-8">
             {[...new Set([config.minutes, 25, 50])].slice(0, 3).map((minutes) => (
-              <button key={minutes} type="button" className="button compact" disabled={busy} onClick={() => void run({ action: "focus.start", minutes, breakMinutes: 5, ...(linked ?? {}) })}>
+              <button key={minutes} type="button" className="button compact" disabled={busy} onClick={() => run({ action: "focus.start", minutes, breakMinutes: 5, ...linked }).catch(env.notifyError)}>
                 <Play size={14} aria-hidden />
                 {t(`${minutes} Min.`, `${minutes} min`)}
               </button>
@@ -1218,7 +1258,7 @@ function FocusWidget({ widget, config, data }: DataProps<"focus">) {
             <strong className="home-focus-clock [font-size:var(--text-display-28)] [font-weight:600] [font-variant-numeric:tabular-nums]" aria-live="off">
               {countdown.text}
             </strong>
-            <button type="button" className="button compact" disabled={busy} onClick={() => void run({ action: "focus.stop" })}>
+            <button type="button" className="button compact" disabled={busy} onClick={() => run({ action: "focus.stop" }).catch(env.notifyError)}>
               <Stop size={14} aria-hidden />
               {t("Beenden", "Stop")}
             </button>
@@ -1230,7 +1270,7 @@ function FocusWidget({ widget, config, data }: DataProps<"focus">) {
               {timer.title || t("Zeiterfassung", "Time tracking")}
             </button>
             <span>{elapsed}</span>
-            <button type="button" className="icon-button" aria-label={t("Zeiterfassung stoppen", "Stop time tracking")} disabled={busy} onClick={() => void run({ action: "timer.stop" })}>
+            <button type="button" className="icon-button" aria-label={t("Zeiterfassung stoppen", "Stop time tracking")} disabled={busy} onClick={() => run({ action: "timer.stop" }).catch(env.notifyError)}>
               <Stop size={14} />
             </button>
           </div>
@@ -1238,7 +1278,7 @@ function FocusWidget({ widget, config, data }: DataProps<"focus">) {
         {phase === "idle" && linked && (
           <p className="home-track-note muted small">{t(`Fokuszeit wird auf „${timer!.title}“ gebucht.`, `Focus time is booked to “${timer!.title}”.`)}</p>
         )}
-        <TrackTime suggestions={suggestions} busy={busy} picking={picking} setPicking={setPicking} onTrack={(target) => void track(target)} />
+        <TrackTime suggestions={suggestions} busy={busy} picking={picking} setPicking={setPicking} onTrack={(target) => track(target).catch(env.notifyError)} />
         <p className="home-foot [font-size:var(--text-sm)] text-muted-foreground m-[theme(--spacing-fixed-8)_0_0]">
           {t("Heute", "Today")} {trackedTime(data.todaySeconds, data.today)} · {t("Diese Woche", "This week")} {trackedTime(data.weekSeconds, data.week)}
         </p>
@@ -1309,28 +1349,27 @@ function TrackSearch({ busy, onTrack, onClose }: { busy: boolean; onTrack: (targ
   const env = useEnv();
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<TimeTarget[] | null>(null);
-  const input = useRef<HTMLInputElement>(null);
+  const input = useRef<HTMLInputElement | null>(null);
+  const focusInput = useCallback((node: HTMLInputElement | null) => {
+    input.current = node;
+    node?.focus();
+  }, []);
   const list = useRef<HTMLUListElement>(null);
   const workspaceId = env.boot.workspace.id;
-  useEffect(() => input.current?.focus(), []);
-  useEffect(() => {
-    const q = query.trim();
-    if (!q) {
-      setResults(null);
-      return;
-    }
-    let current = true;
-    const timer = setTimeout(() => {
-      api<{ targets: TimeTarget[] }>(`/api/home/options?${new URLSearchParams({ workspace: workspaceId, kind: "time", q })}`)
-        .then((r) => current && setResults(r.targets))
-        .catch(() => current && setResults([]));
-    }, 250);
-    return () => {
-      current = false;
-      clearTimeout(timer);
-    };
-  }, [query, workspaceId]);
-  const buttons = () => [...(list.current?.querySelectorAll<HTMLButtonElement>("button") ?? [])];
+  const q = query.trim();
+  const search = useCallback(async (signal: AbortSignal) => {
+    if (!q) return null;
+    const params = new URLSearchParams({ workspace: workspaceId, kind: "time", q });
+    const result = await api<{ targets: TimeTarget[] }>(`/api/home/options?${params}`, undefined, {}, signal);
+    return result.targets;
+  }, [q, workspaceId]);
+  useAbortableTask(search, {
+    delay: q ? 250 : undefined,
+    onStart: () => setResults(null),
+    onSuccess: setResults,
+    onError: () => setResults([]),
+  });
+  const buttons = () => [...(list.current?.querySelectorAll("button") ?? [])];
   return (
     <div
       className="home-track-search flex flex-col gap-fixed-4"
@@ -1343,7 +1382,7 @@ function TrackSearch({ busy, onTrack, onClose }: { busy: boolean; onTrack: (targ
           const all = buttons();
           if (!all.length) return;
           e.preventDefault();
-          const at = all.indexOf(document.activeElement as HTMLButtonElement);
+          const at = all.findIndex((button) => button === document.activeElement);
           const next = e.key === "ArrowDown" ? Math.min(all.length - 1, at + 1) : at - 1;
           if (next < 0) input.current?.focus();
           else all[next].focus();
@@ -1353,7 +1392,7 @@ function TrackSearch({ busy, onTrack, onClose }: { busy: boolean; onTrack: (targ
       <div className="home-track-field flex items-center gap-fixed-6 p-[theme(--spacing-fixed-2)_theme(--spacing-fixed-4)_theme(--spacing-fixed-2)_theme(--spacing-fixed-8)] [background:var(--bg)]">
         <MagnifyingGlass size={14} aria-hidden />
         <input
-          ref={input}
+          ref={focusInput}
           type="search"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
@@ -1387,10 +1426,10 @@ function TrackSearch({ busy, onTrack, onClose }: { busy: boolean; onTrack: (targ
   );
 }
 
-function HabitsWidget({ widget, data }: { widget: HomeWidget; data: Record<string, any> }) {
+function HabitsWidget({ widget, data }: { widget: HomeWidget; data: WidgetData["habits"] }) {
   const t = useT();
   const env = useEnv();
-  const habits = data.habits as Record<string, any> | null;
+  const habits = data.habits;
   const [pending, setPending] = useState<Record<string, boolean>>({});
   if (!habits)
     return (
@@ -1406,7 +1445,7 @@ function HabitsWidget({ widget, data }: { widget: HomeWidget; data: Record<strin
         <Protected encrypted={habits.encrypted} />
       </>
     );
-  const items = (habits.items || []) as { fieldId: string; name: string; done: boolean }[];
+  const items: { fieldId: string; name: string; done: boolean }[] = habits.items || [];
   const done = items.filter((i) => pending[i.fieldId] ?? i.done).length;
   return (
     <>
@@ -1418,7 +1457,7 @@ function HabitsWidget({ widget, data }: { widget: HomeWidget; data: Record<strin
       <div className="home-progress h-fixed-6 rounded-[theme(--spacing-fixed-3)] [background:var(--surface)] overflow-hidden mb-fixed-8" role="progressbar" aria-valuemin={0} aria-valuemax={items.length} aria-valuenow={done} aria-label={habits.name}>
         <i style={{ width: `${items.length ? (done / items.length) * 100 : 0}%` }} />
       </div>
-      <ul className="home-list [list-style:none] m-[0] p-[0] [display:grid] gap-fixed-1 home-habits">
+      <ul className="home-list [list-style:none] m-[0] p-[0] display-grid gap-fixed-1 home-habits">
         {items.map((item) => {
           const checked = pending[item.fieldId] ?? item.done;
           return (
@@ -1431,7 +1470,7 @@ function HabitsWidget({ widget, data }: { widget: HomeWidget; data: Record<strin
                   onChange={async (e) => {
                     const value = e.target.checked;
                     setPending((p) => ({ ...p, [item.fieldId]: value }));
-                    const ok = await env.action({ action: "habit.check", pageId: habits.id, fieldId: item.fieldId, done: value, today: env.today });
+                    const ok = await runWidgetAction(env, { action: "habit.check", pageId: habits.id, fieldId: item.fieldId, done: value, today: env.today });
                     if (!ok)
                       setPending((p) => {
                         const next = { ...p };
@@ -1450,7 +1489,7 @@ function HabitsWidget({ widget, data }: { widget: HomeWidget; data: Record<strin
   );
 }
 
-function CounterWidget({ widget, data }: { widget: HomeWidget; data: Record<string, any> }) {
+function CounterWidget({ widget, data }: { widget: HomeWidget; data: WidgetData["counter"] }) {
   const t = useT();
   const open = useOpen();
   if (data.unconfigured)
@@ -1467,8 +1506,8 @@ function CounterWidget({ widget, data }: { widget: HomeWidget; data: Record<stri
         <Protected encrypted={data.encrypted} />
       </>
     );
-  const own = (widget.config as { title?: string }).title;
-  const history = (data.history || []) as { value: number | null }[];
+  const own = widget.config.title;
+  const history = data.history || [];
   return (
     <>
       <div className="section-heading flex items-center justify-between home-widget-head">
@@ -1487,22 +1526,22 @@ function CounterWidget({ widget, data }: { widget: HomeWidget; data: Record<stri
   );
 }
 
-function ActivityWidget({ widget, data }: { widget: HomeWidget; data: Record<string, any> }) {
+function ActivityWidget({ widget, data }: { widget: HomeWidget; data: WidgetData["activity"] }) {
   const t = useT();
   const env = useEnv();
-  const items = (data.items || []) as { type: "page" | "record"; pageId: string; rowId?: string; title: string; page?: string; icon: string; by: string; mine: boolean; at: number }[];
+  const items = data.items || [];
   return (
     <>
       <Heading widget={widget} />
       {!items.length && <Empty>{t("Noch keine Änderungen.", "No changes yet.")}</Empty>}
-      <ul className="home-list [list-style:none] m-[0] p-[0] [display:grid] gap-fixed-1 home-activity">
+      <ul className="home-list [list-style:none] m-[0] p-[0] display-grid gap-fixed-1 home-activity">
         {items.map((item, i) => {
           // Titles of encrypted spaces come decrypted from the sidebar.
           const title = item.type === "page" ? env.pages.find((p) => p.id === item.pageId)?.title || item.title : item.title;
           const who = item.mine ? t("Du", "You") : item.by || t("Jemand", "Someone");
           return (
             <li key={`${item.pageId}:${item.rowId}:${i}`}>
-              <button type="button" onClick={() => env.openPage(item.pageId, { pageId: item.pageId, ...(item.rowId ? { rowId: item.rowId } : {}) })}>
+              <button type="button" onClick={() => env.openPage(item.pageId, { pageId: item.pageId, ...(!!item.rowId && { rowId: item.rowId }) })}>
                 <PageIcon name={item.type === "record" ? "file" : item.icon} size={16} />
                 <span>
                   <strong>{title}</strong>
@@ -1520,7 +1559,7 @@ function ActivityWidget({ widget, data }: { widget: HomeWidget; data: Record<str
   );
 }
 
-function StatsWidget({ widget, data }: { widget: HomeWidget; data: Record<string, any> }) {
+function StatsWidget({ widget, data }: { widget: HomeWidget; data: WidgetData["stats"] }) {
   const t = useT();
   const tiles = [
     { value: data.pagesEdited, label: t("Seiten bearbeitet", "Pages edited") },
@@ -1532,7 +1571,7 @@ function StatsWidget({ widget, data }: { widget: HomeWidget; data: Record<string
   return (
     <>
       <Heading widget={widget} />
-      <dl className="home-stats [display:grid] grid-cols-[repeat(auto-fill,_minmax(theme(--spacing-fixed-120),_1fr))] gap-fixed-10 m-[0]">
+      <dl className="home-stats display-grid grid-cols-[repeat(auto-fill,_minmax(theme(--spacing-fixed-120),_1fr))] gap-fixed-10 m-[0]">
         {tiles.map((tile) => (
           <div key={tile.label}>
             <dt>{tile.label}</dt>
@@ -1544,10 +1583,9 @@ function StatsWidget({ widget, data }: { widget: HomeWidget; data: Record<string
   );
 }
 
-function InstanceWidget({ widget, data }: { widget: HomeWidget; data: Record<string, any> }) {
+function InstanceWidget({ widget, data }: { widget: HomeWidget; data: WidgetData["instance"] }) {
   const t = useT();
-  const env = useEnv();
-  const issues = (data.issues || []) as { code: string; text: string; value?: number }[];
+  const issues = data.issues || [];
   return (
     <>
       <Heading widget={widget} action={<More onClick={() => (location.hash = settingsHash({ area: "admin" }))}>{t("Einstellungen: Instanz", "Settings: instance")}</More>} />
@@ -1556,7 +1594,7 @@ function InstanceWidget({ widget, data }: { widget: HomeWidget; data: Record<str
         {data.level === "ok" ? t("Alles in Ordnung", "All good") : data.level === "critical" ? t("Kritisch", "Critical") : t("Warnung", "Warning")}
       </p>
       {issues.length > 0 && (
-        <ul className="home-list [list-style:none] m-[0] p-[0] [display:grid] gap-fixed-1">
+        <ul className="home-list [list-style:none] m-[0] p-[0] display-grid gap-fixed-1">
           {issues.map((issue) => (
             <li key={issue.code}>
               <span>
@@ -1575,9 +1613,9 @@ function InstanceWidget({ widget, data }: { widget: HomeWidget; data: Record<str
 // deck – new, in learning steps, due – the person's own, with the streak
 // and "Lernen", which opens the screen #study.
 type StudyDeckLine = { pageId: string; title: string; icon: string; new: number; learning: number; review: number };
-function StudyWidget({ widget, data }: { widget: HomeWidget; data: Record<string, any> }) {
+function StudyWidget({ widget, data }: { widget: HomeWidget; data: WidgetData["study"] }) {
   const t = useT();
-  const decks = (data.decks || []) as StudyDeckLine[];
+  const decks = data.decks || [];
   const due = Number(data.due || 0);
   const streak = Number(data.streak || 0);
   if (!decks.length)
@@ -1601,7 +1639,7 @@ function StudyWidget({ widget, data }: { widget: HomeWidget; data: Record<string
       <p className="home-study-total m-[theme(--spacing-fixed-2)_0_theme(--spacing-fixed-6)] text-secondary-text">
         <strong>{formatNumber(due)}</strong> {due === 1 ? t("Karte fällig", "card due") : t("Karten fällig", "cards due")}
       </p>
-      <ul className="home-list [list-style:none] m-[0] p-[0] [display:grid] gap-fixed-1 home-study-decks">
+      <ul className="home-list [list-style:none] m-[0] p-[0] display-grid gap-fixed-1 home-study-decks">
         {decks.map((d) => (
           <li key={d.pageId}>
             <a href={`/#page=${d.pageId}`}>
@@ -1628,7 +1666,11 @@ function MyActivityWidget({ widget, config, data }: DataProps<"myActivity">) {
   const t = useT();
   const env = useEnv();
   const [period, setPeriod] = useState<ActivityPeriod>(config.period);
-  useEffect(() => setPeriod(config.period), [config.period]);
+  const [sourcePeriod, setSourcePeriod] = useState(config.period);
+  if (config.period !== sourcePeriod) {
+    setSourcePeriod(config.period);
+    setPeriod(config.period);
+  }
   const choose = (next: ActivityPeriod) => {
     if (next === period) return;
     setPeriod(next);
@@ -1639,7 +1681,7 @@ function MyActivityWidget({ widget, config, data }: DataProps<"myActivity">) {
     ["month", t("Monat", "Month")],
     ["year", t("Jahr", "Year")],
   ];
-  const result = data as MyActivity;
+  const result = data;
   const current = result.period === period;
   const before = period === "week" ? t("ggü. Vorwoche", "vs. last week") : period === "month" ? t("ggü. Vormonat", "vs. last month") : t("ggü. Vorjahr", "vs. last year");
   const empty = current && !result.created.total && !result.edited.total && !result.created.previous && !result.edited.previous;
@@ -1682,7 +1724,7 @@ function MyActivityWidget({ widget, config, data }: DataProps<"myActivity">) {
         <Empty>{t("Noch nichts in diesem Zeitraum. Sobald du Seiten erstellst oder bearbeitest, erscheinen sie hier.", "Nothing in this period yet. Once you create or edit pages, they show up here.")}</Empty>
       ) : (
         <>
-          <div className="home-mine [display:grid] gap-fixed-10">
+          <div className="home-mine display-grid gap-fixed-10">
             {figures.map(({ key, label: name, color }) => {
               const f = result[key];
               return (

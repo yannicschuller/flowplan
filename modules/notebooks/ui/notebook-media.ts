@@ -67,7 +67,7 @@ export async function uploadToPage(pageId: string, file: File): Promise<Uploaded
   const response = await postUpload(form, { headers: idempotencyHeaders() });
   const body = await response.json().catch(() => ({}));
   if (!response.ok) throw new Error(body.error || "Upload failed");
-  return body as Uploaded;
+  return body;
 }
 
 // Pictures of the sheets for the PDF export: PNG or JPEG through a canvas
@@ -145,7 +145,7 @@ export async function insertOwnSticker(stickerId: string, pageId: string) {
     stickerId,
   });
 }
-export async function createTemplate(pageId: string, file: File, { name, fit, pdfPage }: { name: string; fit: "stretch" | "tile"; pdfPage?: number }) {
+export async function createTemplate(pageId: string, file: File, { name, fit, pdfPage }: { name: string; fit: "stretch" | "tile"; pdfPage?: number }): Promise<TemplateEntry> {
   const form = new FormData();
   form.append("pageId", pageId);
   form.append("file", file);
@@ -155,5 +155,5 @@ export async function createTemplate(pageId: string, file: File, { name, fit, pd
   const response = await fetch("/api/notebook-library", { method: "POST", body: form, headers: idempotencyHeaders() });
   const body = await response.json().catch(() => ({}));
   if (!response.ok) throw new Error(body.error || "Upload failed");
-  return body as TemplateEntry;
+  return body;
 }

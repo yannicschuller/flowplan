@@ -5,6 +5,7 @@
 // merged. Every request is checked against the database's secret. Token
 // and secret are kept sealed (modules/platform/sealed-values.ts); the address is found
 // by a hash of the token.
+import { errorMessage } from "@/modules/platform/error-message";
 import { and, desc, eq, isNull, like, or, sql } from "drizzle-orm";
 import { id, one, nowText } from "@/modules/platform/db";
 import { orm } from "@/modules/platform/orm";
@@ -16,7 +17,7 @@ import { HttpError } from "@/modules/platform/http-error";
 import { requirePage } from "@/modules/workspaces/permissions";
 import { requireUnlocked } from "@/modules/page-locks/page-locks";
 import { requireRow } from "@/modules/record-access/require-row";
-import { databaseSettings, storeSettings } from "@/modules/databases/database-settings-store";
+import { databaseSettings } from "@/modules/databases/database-settings-store";
 import { doneRule, isDone } from "@/modules/database-model/database-settings-schema";
 import { resolveTicket } from "@/modules/database-model/ticket-refs";
 import { rowChanged } from "@/modules/workflows/automations";
@@ -96,7 +97,7 @@ async function closeRecord(pageId: string, rowId: string) {
   // Raw: read as a Page (every column of pages).
   const page = (await one<Page>("SELECT * FROM pages WHERE id=?", pageId))!;
   const [db] = await orm.select({ fields: databasesTable.fields }).from(databasesTable).where(eq(databasesTable.page_id, pageId)).limit(1);
-  const fields = JSON.parse(db!.fields) as Field[];
+  const fields: Field[] = JSON.parse(db!.fields);
   const rule = doneRule(fields, await databaseSettings(pageId));
   const [row] = await orm.select({ cells: rowsTable.cells }).from(rowsTable).where(eq(rowsTable.id, rowId)).limit(1);
   if (!rule || !row) return false;
@@ -111,7 +112,7 @@ async function closeRecord(pageId: string, rowId: string) {
   try {
     await rowChanged("system", page, rowId, before, after, fields);
   } catch (error) {
-    console.warn(`Git connection: record ${rowId} not closed: ${(error as Error).message}`);
+    console.warn(`Git connection: record ${rowId} not closed: ${errorMessage(error) || "Unknown error"}`);
     await orm
       .update(rowsTable)
       .set({ cells: JSON.stringify(before), version: sql`${rowsTable.version} + 1` })

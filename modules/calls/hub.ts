@@ -5,6 +5,7 @@
 // whose hubs reach the participants connected there. Signals, not storage:
 // nothing said, shown or written in a call passes here, only the
 // signalling of the browsers and the call's state.
+import { z } from "zod";
 import { onBus, publish } from "@/modules/platform/cluster/bus";
 
 type Listener = { userId: string; clientId: string; send: (event: string) => void };
@@ -13,14 +14,15 @@ type Listener = { userId: string; clientId: string; send: (event: string) => voi
 // person's other devices in the call still hear it).
 type Delivery = { callId: string; payload: unknown; to?: string; except?: string; client?: string; exceptClient?: string };
 
-const runtime = globalThis as { flowplanCallHub?: Map<string, Set<Listener>>; flowplanCallBus?: boolean };
+const runtime: typeof globalThis & { flowplanCallHub?: Map<string, Set<Listener>>; flowplanCallBus?: boolean } = globalThis;
 const calls = (runtime.flowplanCallHub ??= new Map());
 
 function here(d: Delivery) {
   const listeners = calls.get(d.callId);
   if (!listeners) return;
   const event = `data: ${JSON.stringify(d.payload)}\n\n`;
-  for (const listener of [...listeners]) {
+  const snapshot = [...listeners];
+  for (const listener of snapshot) {
     if (d.to && listener.userId !== d.to) continue;
     if (d.client && listener.clientId !== d.client) continue;
     if (d.except && listener.userId === d.except) continue;
@@ -34,9 +36,17 @@ function here(d: Delivery) {
 }
 if (!runtime.flowplanCallBus) {
   runtime.flowplanCallBus = true;
+  const delivery = z.object({
+    callId: z.string(),
+    payload: z.unknown(),
+    to: z.string().optional(),
+    except: z.string().optional(),
+    client: z.string().optional(),
+    exceptClient: z.string().optional(),
+  });
   onBus("call", (payload) => {
-    const d = payload as Delivery;
-    if (d && typeof d.callId === "string") here(d);
+    const d = delivery.safeParse(payload);
+    if (d.success) here(d.data);
   });
 }
 

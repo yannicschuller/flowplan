@@ -72,13 +72,18 @@ test("files: unreferenced dropped, referenced added on request", () => {
   assert.deepEqual(plan.pageRows({ html: "" }), []);
 });
 
+function workerPlan() {
+  type WorkerPlan = Pick<typeof plan, "planPages" | "planRecords" | "planFiles" | "fileRefs" | "planStudy">;
+  const self: EventTarget & { location: { origin: string }; offlinePlan?: WorkerPlan } =
+    Object.assign(new EventTarget(), { location: { origin: "https://example.test" } });
+  runInNewContext(`${readFileSync("public/sw.js", "utf8")}\nself.offlinePlan = offlinePlan;`, { self });
+  if (!self.offlinePlan) throw new Error("Missing service worker plan");
+  return self.offlinePlan;
+}
+
 test("the service worker plans the same way", () => {
-  const context: Record<string, unknown> = {
-    self: { addEventListener() {}, location: { origin: "https://example.test" } },
-  };
-  runInNewContext(`${readFileSync("public/sw.js", "utf8")}\nself.offlinePlan = offlinePlan;`, context);
-  const worker = (context.self as { offlinePlan: typeof plan }).offlinePlan;
-  const same = (x: unknown, y: unknown) => assert.deepEqual(JSON.parse(JSON.stringify(x)), JSON.parse(JSON.stringify(y)));
+  const worker = workerPlan();
+  const same = <T>(x: T, y: T) => assert.deepEqual(JSON.parse(JSON.stringify(x)), JSON.parse(JSON.stringify(y)));
   same(worker.planPages(pageInput), plan.planPages(pageInput));
   same(worker.planPages({ ...pageInput, full: true }), plan.planPages({ ...pageInput, full: true }));
   same(worker.planRecords(recordInput), plan.planRecords(recordInput));
@@ -112,10 +117,8 @@ test("kept items (#417): their records and files come without includeRecords, an
   // A kept file is never dropped as unreferenced.
   assert.deepEqual(plan.planFiles({ keys: [`/api/files/${f2}`], referenced: [], includeRecords: false, kept: [f2] }).drop, []);
   // The service worker plans the same way.
-  const context: Record<string, unknown> = { self: { addEventListener() {}, location: { origin: "https://example.test" } } };
-  runInNewContext(`${readFileSync("public/sw.js", "utf8")}\nself.offlinePlan = offlinePlan;`, context);
-  const worker = (context.self as { offlinePlan: typeof plan }).offlinePlan;
-  const same = (x: unknown, y: unknown) => assert.deepEqual(JSON.parse(JSON.stringify(x)), JSON.parse(JSON.stringify(y)));
+  const worker = workerPlan();
+  const same = <T>(x: T, y: T) => assert.deepEqual(JSON.parse(JSON.stringify(x)), JSON.parse(JSON.stringify(y)));
   same(worker.planRecords({ ...recordInput, keys: [], rows, kept: [c] }), mixed);
   same(worker.planFiles({ keys: [], referenced: [f1, f2, f3], includeRecords: true, kept: [f3] }), plan.planFiles({ keys: [], referenced: [f1, f2, f3], includeRecords: true, kept: [f3] }));
 });

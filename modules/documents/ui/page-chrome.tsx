@@ -251,7 +251,7 @@ export function CompactPageTitle({
         />
       )}
       {note && (
-        <span className="compact-page-note inline-flex flex-[none] text-muted-foreground" role="note" title={note} aria-label={note}>
+        <span className="compact-page-note inline-flex flex-none text-muted-foreground" role="note" title={note} aria-label={note}>
           <Lock size={13} aria-hidden />
         </span>
       )}

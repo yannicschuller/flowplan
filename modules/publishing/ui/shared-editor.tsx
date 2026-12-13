@@ -1,6 +1,9 @@
 "use client";
+import { publishingError } from "./publishing-action";
 import { useT } from "@/modules/i18n/ui/i18n";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useRef, useState } from "react";
+import { useSubscription } from "@/modules/ui/ui/effects";
+import { useLiveRef } from "@/modules/ui/ui/use-live-ref";
 import {
   CheckSquare,
   Code,
@@ -83,6 +86,7 @@ export default function SharedEditor({
   presence?: { token: string; pageId: string; rowId?: string; clientId: string };
 }) {
   const t = useT();
+  const [uploadError, setUploadError] = useState("");
   const [diagram, setDiagram] = useState<DiagramTarget | null>(null);
   const [math, setMath] = useState<MathTarget | null>(null);
   // The "/" menu (#278), as in the app: typed in the text ("inline", the
@@ -91,14 +95,10 @@ export default function SharedEditor({
   // into a new block below, which opens it inline.
   const [slash, setSlash] = useState<{ from: number; mode: "inline" | "button"; query: string } | null>(null);
   const [slashActive, setSlashActive] = useState(0);
-  const slashRef = useRef(slash);
-  slashRef.current = slash;
-  const activeRef = useRef(slashActive);
-  activeRef.current = slashActive;
-  const itemsRef = useRef<SlashItem[]>([]);
-  const pickRef = useRef((_index: number) => {});
+  const slashRef = useLiveRef(slash);
   const lastKey = useRef("");
-  const fileInput = useRef<HTMLInputElement>(null);
+  const [fileInput, setFileInput] = useState<HTMLInputElement | null>(null);
+  const chooseFile = () => fileInput?.click();
   const openSlash = (from: number, mode: "inline" | "button") => {
     setSlash({ from, mode, query: "" });
     setSlashActive(0);
@@ -132,17 +132,24 @@ export default function SharedEditor({
                     dom.className = "ink-block-static";
                     dom.contentEditable = "false";
                     dom.style.aspectRatio = `720 / ${Number(node.attrs.height) || 300}`;
+                    const controller = new AbortController();
                     if (presence?.token)
-                      void fetch(
+                      fetch(
                         `/api/share/${presence.token}/ink?page=${encodeURIComponent(presence.pageId)}&block=${encodeURIComponent(String(node.attrs.id || ""))}&height=${Number(node.attrs.height) || 300}&paper=${encodeURIComponent(String(node.attrs.paper || ""))}`,
+                        { signal: controller.signal },
                       )
-                        .then((r) => (r.ok ? r.json() : null))
+                        .then((r) => {
+                          if (!r.ok) throw new Error();
+                          return r.json();
+                        })
                         .then((data: { svg?: string | null } | null) => {
                           // The picture is drawn on the server from checked ink (modules/notebooks/ink/svg.ts).
-                          if (data?.svg) dom.innerHTML = data.svg.replace("<svg ", '<svg class="ink-block-picture" ');
+                          if (!controller.signal.aborted && data?.svg) dom.innerHTML = data.svg.replace("<svg ", '<svg class="ink-block-picture" ');
                         })
-                        .catch(() => {});
-                    return { dom };
+                        .catch((error) => {
+                          if (!controller.signal.aborted) dom.textContent = publishingError(error);
+                        });
+                    return { dom, ignoreMutation: () => true, destroy: () => controller.abort() };
                   };
                 },
               })
@@ -205,7 +212,7 @@ export default function SharedEditor({
       ...(ydoc ? [Collaboration.configure({ document: ydoc }), RemoteSelection] : []),
       ...(ydoc && presence ? [guestCursors(presence)] : []),
     ],
-    ...(ydoc ? {} : { content: html }),
+    ...(!ydoc && { content: html }),
     editable: !disabled,
     editorProps: {
       attributes: {
@@ -225,13 +232,14 @@ export default function SharedEditor({
         lastKey.current = event.key;
         const menu = slashRef.current;
         if (menu?.mode === "inline") {
-          const count = itemsRef.current.length;
+          const options = optionsRef.current;
+          const count = options?.count ?? 0;
           if (event.key === "ArrowDown" || event.key === "ArrowUp") {
             if (count) setSlashActive((i) => (i + (event.key === "ArrowDown" ? 1 : -1) + count) % count);
             return true;
           }
           if ((event.key === "Enter" || event.key === "Tab") && count) {
-            pickRef.current(activeRef.current);
+            options?.pick(options.active);
             return true;
           }
           if (event.key === "Escape") {
@@ -251,9 +259,9 @@ export default function SharedEditor({
   });
   // Keeps the typed query in step with the text; leaving the "/…" word
   // closes the menu.
-  useEffect(() => {
-    if (!editor) return;
+  useSubscription(() => {
     const follow = () => {
+      if (!editor) return;
       const menu = slashRef.current;
       if (menu?.mode !== "inline") return;
       const { selection, doc } = editor.state;
@@ -267,11 +275,11 @@ export default function SharedEditor({
         setSlashActive(0);
       }
     };
-    editor.on("transaction", follow);
+    editor?.on("transaction", follow);
     return () => {
-      editor.off("transaction", follow);
+      editor?.off("transaction", follow);
     };
-  }, [editor]);
+  }, [editor, slashRef]);
   const chain = () => editor?.chain().focus();
   // Which marks and lists the caret is in, for the pressed buttons.
   const ACTIVE = ["bold", "italic", "underline", "strike", "highlight", "bulletList", "orderedList", "taskList"];
@@ -316,7 +324,7 @@ export default function SharedEditor({
     { id: "code", group: "blocks", name: t("Code", "Code"), keywords: ["code", "```", "snippet"], description: t("Code mit Syntaxhervorhebung", "Code with syntax highlighting"), icon: Code, run: () => chain()?.toggleCodeBlock().run() },
     { id: "divider", group: "blocks", name: t("Trennlinie", "Divider"), keywords: ["divider", "hr", "---", "trennlinie", "linie"], description: t("Abschnitte trennen", "Separate sections"), icon: Minus, run: () => chain()?.setHorizontalRule().run() },
     ...(upload
-      ? [{ id: "file", group: "media" as const, name: t("Datei einfügen", "Insert file"), keywords: ["file", "datei", "bild", "image", "upload", "pdf"], description: t("Bild, PDF oder Textdatei hochladen", "Upload an image, PDF or text file"), icon: FileArrowUp, run: () => fileInput.current?.click() }]
+      ? [{ id: "file", group: "media" as const, name: t("Datei einfügen", "Insert file"), keywords: ["file", "datei", "bild", "image", "upload", "pdf"], description: t("Bild, PDF oder Textdatei hochladen", "Upload an image, PDF or text file"), icon: FileArrowUp, run: chooseFile }]
       : []),
     { id: "math", group: "math", name: t("Formel", "Block equation"), keywords: ["math", "formel", "latex", "equation", "$$"], description: t("Eine abgesetzte Formel in LaTeX", "A displayed equation in LaTeX"), icon: FunctionIcon, run: () => setMath({ type: "mathBlock", expression: "" }) },
     { id: "inline-math", group: "math", name: t("Inline-Formel", "Inline formula"), keywords: ["inline", "formel", "math", "$"], description: t("Eine Formel im Text", "A formula within the text"), icon: FunctionIcon, run: () => setMath({ type: "mathInline", expression: "" }) },
@@ -324,10 +332,9 @@ export default function SharedEditor({
   ];
   const sections = slash ? slashSections(commands, slash.query) : [];
   const matches = sections.flatMap((section) => section.items);
-  itemsRef.current = matches;
-  pickRef.current = (index: number) => {
+  const pick = (index: number) => {
     const item = matches[Math.min(index, matches.length - 1)],
-      menu = slashRef.current;
+      menu = slash;
     if (!item || !menu || !editor) return;
     setSlash(null);
     if (menu.mode === "inline") {
@@ -336,10 +343,9 @@ export default function SharedEditor({
     } else editor.commands.focus();
     item.run();
   };
+  const optionsRef = useLiveRef({ count: matches.length, active: slashActive, pick });
   // A typed query that matches nothing closes the menu ("und/oder").
-  useEffect(() => {
-    if (slash?.mode === "inline" && slash.query && !matches.length) setSlash(null);
-  }, [slash, matches.length]);
+  if (slash?.mode === "inline" && slash.query && !matches.length) setSlash(null);
   let slashAnchor: { left: number; top: number; bottom: number } | null = null;
   if (slash && editor && !editor.isDestroyed)
     try {
@@ -350,7 +356,7 @@ export default function SharedEditor({
   const insertFile = async (file: File) => {
     if (!upload) return;
     const result = await upload(file);
-    if (!result || !editor) return;
+    if (!result || !editor || editor.isDestroyed) return;
     if (result.mime.startsWith("image/")) editor.chain().focus().setImage({ src: result.url, alt: result.name }).run();
     else
       editor
@@ -376,18 +382,18 @@ export default function SharedEditor({
       {icon}
     </button>
   );
-  useEffect(() => {
-    editor?.setEditable(!disabled);
+  const syncEditable = useCallback((root: HTMLDivElement | null) => {
+    if (root && editor && !editor.isDestroyed) editor.setEditable(!disabled);
   }, [editor, disabled]);
   return (
-    <div className="shared-rich-editor">
+    <div className="shared-rich-editor" ref={syncEditable}>
       <div
         className="editor-toolbar shared-toolbar"
         role="toolbar"
         aria-label={t("Textformatierung", "Text formatting")}
         // Buttons keep the caret and selection in the text.
         onMouseDown={(event) => {
-          if ((event.target as HTMLElement).closest("button")) event.preventDefault();
+          if (event.target instanceof Element && event.target.closest("button")) event.preventDefault();
         }}
       >
         <HeadingMenu editor={editor} />
@@ -408,7 +414,7 @@ export default function SharedEditor({
         <span className="toolbar-separator pointer-events-none h-fixed-18 w-fixed-1 [background:var(--border)]" />
         {tool(t("Inline-Formel", "Inline formula"), <FunctionIcon />, () => setMath({ type: "mathInline", expression: "" }))}
         {tool(t("Mermaid-Diagramm", "Mermaid diagram"), <Graph />, () => setDiagram({ source: DEFAULT_DIAGRAM }))}
-        {upload && tool(t("Datei einfügen", "Insert file"), <FileArrowUp />, () => fileInput.current?.click())}
+        {upload && tool(t("Datei einfügen", "Insert file"), <FileArrowUp />, chooseFile)}
         {tool(t("Block hinzufügen", "Add block"), <Plus />, () => {
           if (!editor) return;
           // A new block below the current one, as the app's toolbar "+".
@@ -419,7 +425,7 @@ export default function SharedEditor({
         })}
         {upload && (
           <input
-            ref={fileInput}
+            ref={setFileInput}
             type="file"
             hidden
             tabIndex={-1}
@@ -428,11 +434,14 @@ export default function SharedEditor({
             onChange={(e) => {
               const file = e.target.files?.[0];
               e.target.value = "";
-              if (file) void insertFile(file);
+              if (!file) return;
+              setUploadError("");
+              insertFile(file).catch((error) => setUploadError(publishingError(error, presence?.token ?? "")));
             }}
           />
         )}
       </div>
+      {uploadError && <p role="alert" className="field-error">{uploadError}</p>}
       {slash && slashAnchor && (
         <SlashMenu
           sections={sections}
@@ -458,14 +467,14 @@ export default function SharedEditor({
               if (count) setSlashActive((i) => (i + (event.key === "ArrowDown" ? 1 : -1) + count) % count);
             } else if ((event.key === "Enter" || event.key === "Tab") && count) {
               event.preventDefault();
-              pickRef.current(slashActive);
+              pick(slashActive);
             } else if (event.key === "Escape") {
               event.preventDefault();
               setSlash(null);
               editor?.commands.focus();
             }
           }}
-          onPick={(index) => pickRef.current(index)}
+          onPick={pick}
           onHover={setSlashActive}
           onClose={() => setSlash(null)}
         />

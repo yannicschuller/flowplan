@@ -3,10 +3,11 @@
 // property, a page or a person (the import clears what is still open and
 // lists it). Only node types of modules/workflows/catalog.ts; laid out by
 // modules/marketplace/marketplace-official.ts.
+import { ERROR_ACTION_KEY } from "@/modules/workflows/node-schema";
 import type { WorkflowEdge, WorkflowNode } from "@/modules/workflows/graph";
 import type { ExtraWorkflow } from "./types";
 
-const node = (id: string, type: string, label: string, config: Record<string, unknown>, extra: Partial<WorkflowNode> = {}): WorkflowNode => ({
+const node = (id: string, type: string, label: string, config: WorkflowNode["config"], extra: Partial<WorkflowNode> = {}): WorkflowNode => ({
   id,
   type,
   typeVersion: 1,
@@ -227,7 +228,7 @@ export const extraWorkflows: ExtraWorkflow[] = [
           message: "Hallo,\n\nvielen Dank! Deine Angaben zu „{{n_trigger.record.title}}“ sind bei uns eingegangen. Wir melden uns in den nächsten Tagen.\n\nViele Grüße",
         },
         // The record and the team notice stand even when the mail cannot go out.
-        { onError: { retry: 1, then: "continue" } },
+        { onError: { retry: 1, [ERROR_ACTION_KEY]: "continue" } },
       ),
     ],
     edges: [edge("n_trigger", "n_teaminfo"), edge("n_trigger", "n_hasmail"), edge("n_hasmail", "n_confirm", "true")],

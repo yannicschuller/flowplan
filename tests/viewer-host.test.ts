@@ -2,7 +2,7 @@
 // click on a link opens a viewer, and what a preview route's answer means.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { Window } from "happy-dom";
+import { Window, type Element as DomElement } from "happy-dom";
 import { clickedFile } from "../modules/viewers/ui/viewer-host";
 import { HTML, MODEL } from "../modules/viewers/ui/viewer-kinds";
 import { previewProblem } from "../modules/ui/ui/viewer-parts";
@@ -12,12 +12,12 @@ const page = (html: string) => {
   window.document.body.innerHTML = html;
   return window.document;
 };
-const click = (target: unknown, extra: Partial<{ button: number; defaultPrevented: boolean; metaKey: boolean; ctrlKey: boolean }> = {}) => ({
+const click = (target: DomElement | null, extra: Partial<{ button: number; defaultPrevented: boolean; metaKey: boolean; ctrlKey: boolean }> = {}) => ({
   button: 0,
   defaultPrevented: false,
   metaKey: false,
   ctrlKey: false,
-  target: target as EventTarget,
+  target: target && Object.assign(new EventTarget(), { closest: target.closest.bind(target) }),
   ...extra,
 });
 

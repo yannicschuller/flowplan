@@ -4,6 +4,7 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Field, Identity } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-desk-"));
 process.env.SMTP_HOST = "smtp.test.invalid";
@@ -24,8 +25,8 @@ const owner = await user("Olivia"),
   stranger = await user("Stranger");
 const wid = await createWorkspace(owner.id, "Support"),
   boot = await bootstrap(owner, wid);
-const act = async (body: Record<string, unknown>, who = owner): Promise<any> => await command(who, body);
-const desk = (await act({ action: "page.create", workspaceId: wid, spaceId: boot.spaces[0].id, kind: "database", title: "Support" })).id as string;
+const act = async <Input extends { action: string }>(body: Input, who = owner): Promise<any> => await command(who, body);
+const desk = createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: boot.spaces[0].id, kind: "database", title: "Support" })).id;
 const fields: Field[] = [
   { id: "title", name: "Subject", type: "text" },
   { id: "mail", name: "E-mail", type: "email" },
@@ -39,12 +40,12 @@ const { token: formToken } = (await formSettings(desk))!;
 const mails = async () => await all<{ recipient: string; subject: string; text: string }>("SELECT recipient,subject,text FROM mail_queue");
 
 // What the form route does inside its transaction.
-async function submit(cells: Record<string, unknown>, locale: "de" | "en" = "en") {
+async function submit(cells: { title: string; mail?: string }, locale: "de" | "en" = "en") {
   return await withContentLocale(locale, async () =>
     await transaction(async () => {
       const form = await getForm(formToken, null);
       const saved = await saveFormSubmission(desk, null, cells);
-      if (!form.config.portal) return { ok: true } as { ok: true; ticket?: string; mailed?: boolean };
+      if (!form.config.portal) return { ok: true };
       const ticket = await createTicket({ pageId: desk, rowId: saved.id, title: form.title, fields: form.fields, cells });
       return { ok: true, ticket: ticket.token, mailed: ticket.mailed };
     }),

@@ -40,7 +40,7 @@ import { allow, limitInviter } from "@/modules/platform/action-limits";
 import { instanceSettings } from "@/modules/instance/instance-settings";
 import { openSecret, sealSecret } from "@/modules/platform/secrets";
 import { securityEvent } from "@/modules/platform/security-recorder";
-import { addInviteGroups, chosenInviteGroups, inviteGroupIdsInput, inviteGroupNames, workspaceGroupMap } from "./invite-groups";
+import { addInviteGroups, chosenInviteGroups, inviteGroupIdsInput, inviteGroupNames, storedInviteGroups, workspaceGroupMap } from "./invite-groups";
 import type { User } from "@/modules/shared/types";
 
 export const INVITE_LINK_EXPIRY = { "24h": 24, "7d": 7 * 24, "30d": 30 * 24 } as const;
@@ -49,7 +49,7 @@ export type InviteLinkExpiry = keyof typeof INVITE_LINK_EXPIRY;
 export const MAX_ACTIVE_LINKS = 50;
 // Expired or revoked links stay visible in no list; their rows go after this.
 const KEEP_ENDED_MS = 30 * 24 * 3_600_000;
-export const inviteLinkTokenShape = /^[A-Za-z0-9_-]{43}$/;
+export const inviteLinkPattern = /^[A-Za-z0-9_-]{43}$/;
 const aad = (linkId: string) => `invite-link:${linkId}`;
 export const inviteLinkUrl = (token: string) => `${appUrl().replace(/\/$/, "")}/?join=${token}`;
 
@@ -61,7 +61,7 @@ export async function inviteLinksEnabled() {
 export const inviteLinkInput = z.object({
   role: z.enum(["editor", "viewer"]),
   guest: z.boolean().optional(),
-  expires: z.enum(Object.keys(INVITE_LINK_EXPIRY) as [InviteLinkExpiry, ...InviteLinkExpiry[]]),
+  expires: z.enum(["24h", "7d", "30d"] satisfies InviteLinkExpiry[]),
   maxUses: z.number().int().min(1).max(1000).nullable().optional(),
   // Workspace groups whoever joins is added to (#861).
   groupIds: inviteGroupIdsInput,
@@ -85,14 +85,15 @@ type Row = {
 
 const links = inviteLinksTable;
 // One link as stored (role narrowed).
-const linkWhere = async (where: ReturnType<typeof eq>) => (await orm.select().from(links).where(where).limit(1))[0] as Row | undefined;
+const linkColumns = { ...getTableColumns(links), role: sql<Row["role"]>`${links.role}` };
+const linkWhere = async (where: ReturnType<typeof eq>): Promise<Row | undefined> => (await orm.select(linkColumns).from(links).where(where).limit(1))[0];
 const exists = async (query: PromiseLike<unknown[]>) => (await query).length > 0;
 
 const off = () => new HttpError(403, "Einladungslinks sind auf dieser Instanz ausgeschaltet.");
 
 // Owners only (checked by the caller, modules/api/api.ts, under the membership lock)
 // – also for the groups: owners are who manage group membership.
-export async function createInviteLink(user: Pick<User, "id">, workspaceId: string, raw: unknown, now = Date.now()) {
+export async function createInviteLink(user: Pick<User, "id">, workspaceId: string, raw: Partial<z.input<typeof inviteLinkInput>>, now = Date.now()) {
   if (!(await inviteLinksEnabled())) throw off();
   const input = inviteLinkInput.parse(raw);
   limitInviter(user.id);
@@ -122,7 +123,7 @@ export async function createInviteLink(user: Pick<User, "id">, workspaceId: stri
     created_at: now,
     group_ids: groupIds,
   });
-  const groups = groupIds ? (JSON.parse(groupIds) as string[]) : [];
+  const groups = storedInviteGroups(groupIds);
   securityEvent("invite_link.created", {
     actorId: user.id,
     detail: `link ${linkId} workspace ${workspaceId} ${input.role}${input.guest ? " guest" : ""} expires ${new Date(expiresAt).toISOString()} max ${input.maxUses ?? "unlimited"}${groups.length ? ` groups ${groups.join(",")}` : ""}`,
@@ -144,12 +145,12 @@ export async function revokeInviteLink(user: Pick<User, "id">, workspaceId: stri
 // (used-up ones stay until they expire, marked as such).
 export async function listInviteLinks(workspaceId: string, now = Date.now()) {
   await orm.delete(links).where(and(eq(links.workspace_id, workspaceId), or(lt(links.expires_at, now - KEEP_ENDED_MS), lt(links.revoked_at, now - KEEP_ENDED_MS))));
-  const rows = (await orm
-    .select({ ...getTableColumns(links), creator: usersTable.name })
+  const rows = await orm
+    .select({ ...linkColumns, creator: usersTable.name })
     .from(links)
     .leftJoin(usersTable, eq(usersTable.id, links.created_by))
     .where(and(eq(links.workspace_id, workspaceId), isNull(links.revoked_at), gt(links.expires_at, now)))
-    .orderBy(desc(links.created_at))) as (Row & { creator: string | null })[];
+    .orderBy(desc(links.created_at));
   const groups = await workspaceGroupMap(workspaceId);
   return rows.map((r) => {
     let url: string | null = null;
@@ -176,18 +177,18 @@ export async function listInviteLinks(workspaceId: string, now = Date.now()) {
 
 export type InviteLinkRefusal = "invalid" | "expired" | "revoked" | "used_up" | "disabled" | "limited";
 // What a refusal says, in German (translated by modules/i18n/i18n-errors.ts).
-export const inviteLinkMessages: Record<InviteLinkRefusal, string> = {
+export const inviteLinkMessages = {
   invalid: "Dieser Einladungslink ist ungültig.",
   expired: "Dieser Einladungslink ist abgelaufen. Bitte frag nach einem neuen.",
   revoked: "Dieser Einladungslink wurde zurückgezogen.",
   used_up: "Dieser Einladungslink wurde schon so oft verwendet wie erlaubt.",
   disabled: "Einladungslinks sind auf dieser Instanz ausgeschaltet.",
   limited: "Zu viele Versuche mit Einladungslinks. Bitte versuch es später erneut.",
-};
+} satisfies Record<InviteLinkRefusal, string>;
 
 // The link behind a token, compared in constant time; null when unknown.
 async function findLink(token: string) {
-  if (!inviteLinkTokenShape.test(token)) return null;
+  if (!inviteLinkPattern.test(token)) return null;
   const digest = hash(token);
   const row = await linkWhere(eq(links.token_hash, digest));
   if (!row) return null;

@@ -331,9 +331,9 @@ function varints(buf: Uint8Array, f: Field, guard: Guard, out: number[], max = 4
 const utf8 = new TextDecoder("utf-8");
 const str = (buf: Uint8Array, f: Field) => (f.wire === 2 ? utf8.decode(buf.subarray(f.s, f.e)) : "");
 // A TSP.Reference: { identifier = 1 }.
-function reference(buf: Uint8Array, f: Field, depth: number, guard: Guard) {
+function reference(buf: Uint8Array, f: Field, depth: number, guard: Guard): number | null {
   if (f.wire !== 2) return null;
-  let id = null as number | null;
+  let id: number | null = null;
   fields(buf, f.s, f.e, depth, guard, (g) => {
     if (g.no === 1 && g.wire === 0) id = g.num;
   });
@@ -364,12 +364,12 @@ export function iwaObjects(data: Uint8Array, file: string, guard: Guard, objects
     const len = varint(data, p, data.length);
     p = at.p;
     if (len > data.length - p) throw new Invalid();
-    let id = null as number | null;
+    let id: number | null = null;
     const infos: { type: number; length: number; refs: number[]; dataRefs: number[] }[] = [];
     fields(data, p, p + len, 0, guard, (f) => {
       if (f.no === 1 && f.wire === 0) id = f.num;
       else if (f.no === 2 && f.wire === 2) {
-        const info = { type: 0, length: 0, refs: [] as number[], dataRefs: [] as number[] };
+        const info: (typeof infos)[number] = { type: 0, length: 0, refs: [], dataRefs: [] };
         fields(data, f.s, f.e, 1, guard, (g) => {
           if (g.no === 1 && g.wire === 0) info.type = g.num;
           else if (g.no === 3 && g.wire === 0) info.length = g.num;
@@ -415,11 +415,11 @@ function readZip(
         count = 0,
         isLocked = false,
         isOld = false;
-      const fail = (e: unknown) => {
+      const fail = (cause: unknown) => {
         if (failed) return;
         failed = true;
         zip.close();
-        reject(e instanceof HttpError ? e : unreadable());
+        reject(cause instanceof HttpError ? cause : unreadable());
       };
       zip.on("error", fail);
       zip.on("end", () => {
@@ -431,7 +431,7 @@ function readZip(
         const name = entry.fileName;
         if (/\.iwpv2$/i.test(name)) isLocked = true;
         if (entry.isEncrypted()) return fail(locked());
-        if (/\/$/.test(name)) return zip.readEntry();
+        if (name.endsWith("/")) return zip.readEntry();
         const what = pick(name);
         if (what === "old") isOld = true;
         if (what === "list") listed.push({ name, size: entry.uncompressedSize });
@@ -694,7 +694,7 @@ export function listKind(styles: readonly Style[], level: number): "bullet" | "n
 const PARAGRAPH_END = new Set([0x0a, 0x0d, 0x2029, 0x0c, 0x0e, 0x04, 0x05]);
 const clean = (text: string) =>
   text
-    .replace(/[\u2028\u000b]/g, "\n")
+    .replace(/[\u2028\v]/g, "\n")
     // eslint-disable-next-line no-control-regex
     .replace(/[\u0000-\u0008\u000e-\u001f\u007f\ufffc\ufeff]/g, "");
 // Runs of spaces and tabs as one space, lines trimmed, no blank lines at
@@ -757,7 +757,7 @@ function dataNames(pkg: PagesPackage, objects: Map<number, IwaObject>, guard: Gu
     if (!/(?:^|\/)Metadata\.iwa$/i.test(o.file)) continue;
     fields(o.buf, o.s, o.e, 0, guard, (f) => {
       if (f.wire !== 2) return;
-      let id = null as number | null,
+      let id: number | null = null,
         file = "",
         preferred = "";
       try {

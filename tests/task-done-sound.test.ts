@@ -6,6 +6,7 @@
 // pops with a CSS animation that respects reduced motion.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { statusOrZod } from "./helpers/rejection";
 import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -21,13 +22,11 @@ const client = await import("../modules/notifications/task-done-sound-client");
 
 const read = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 
-async function account(name: string) {
+async function account(name: string): Promise<Identity> {
   const uid = id();
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${name}@example.test`);
-  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" } as Identity;
+  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" };
 }
-const rejects = async (fn: () => Promise<unknown>, status: number) =>
-  await assert.rejects(fn, (e: unknown) => (e as { status?: number }).status === status || (status === 400 && (e as Error).name === "ZodError"));
 
 test("on by default; stored values are read leniently, only an explicit off silences it", () => {
   assert.equal(sound.DEFAULT_TASK_DONE_SOUND, true);
@@ -111,6 +110,6 @@ test("each person saves their choice; it comes with the bootstrap on every devic
   assert.equal((await bootstrap(anna, wid)).taskDoneSound, true);
   await command(anna, { action: "profile.taskDoneSound", taskDoneSound: false });
   for (const bad of ["off", 0, null, undefined])
-    await rejects(() => command(anna, { action: "profile.taskDoneSound", taskDoneSound: bad }), 400);
+    await assert.rejects(() => command(anna, { action: "profile.taskDoneSound", taskDoneSound: bad }), statusOrZod(400));
   assert.equal((await bootstrap(anna, wid)).taskDoneSound, false, "a rejected value changes nothing");
 });

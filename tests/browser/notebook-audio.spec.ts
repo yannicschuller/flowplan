@@ -1,4 +1,5 @@
 import { test, expect, type CDPSession, type Page } from "@playwright/test";
+import { createdResult } from "../helpers/created-result";
 
 // Audio recordings in notebooks (modules/notebooks/ui/notebook-audio.tsx):
 // Chromium's fake microphone records, a stroke written meanwhile carries the
@@ -34,14 +35,14 @@ const path = (from: Point, to: Point, steps = 14) =>
 async function setup(page: Page) {
   await page.request.post("/api/auth/demo", { headers: { origin } });
   const boot = await (await page.request.get("/api/bootstrap")).json();
-  const command = async (data: Record<string, unknown>) => {
+  const command = async <Input extends { action: string }>(data: Input) => {
     const response = await page.request.post("/api/command", { headers: { origin }, data });
     if (!response.ok()) throw new Error(await response.text());
     return response.json();
   };
   await command({ action: "profile.onboarded" });
   const create = async (title: string, kind: string) =>
-    (await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title, kind })).id as string;
+    createdResult(await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title, kind })).id;
   return { boot, command, create };
 }
 const sheet = (page: Page, n: number) => page.locator(".notebook-sheet").nth(n);

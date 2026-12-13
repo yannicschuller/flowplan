@@ -7,6 +7,7 @@ import { displayDate, displayTime } from "@/modules/shared/display-date";
 import type { AdminSummary } from "@/modules/admin/admin-summary";
 import { LOCALE_TAG } from "@/modules/i18n/locale-tag";
 import type { TileSummary } from "../shell";
+import type { SettingsStart } from "../start";
 import { compact, num, percent } from "./monitoring-format";
 import { pushTile } from "./push-format";
 
@@ -21,7 +22,8 @@ const time = (at: number) => {
 };
 const join = (...parts: (string | false | null | undefined)[]) => parts.filter(Boolean).join(" · ");
 
-export function adminTiles(s: AdminSummary, t: T): Record<string, TileSummary> {
+type AdminTiles = NonNullable<Parameters<typeof SettingsStart>[0]["admin"]>["tiles"];
+export function adminTiles(s: AdminSummary, t: T): AdminTiles {
   const workers = s.monitoring.failingWorkers.length;
   const alerts = s.monitoring.alerts.length;
   const u = s.users;
@@ -52,14 +54,12 @@ export function adminTiles(s: AdminSummary, t: T): Record<string, TileSummary> {
       ),
       tone: s.workspaces.nearlyFull ? "warn" : undefined,
       badge: s.workspaces.nearlyFull ? t(`${s.workspaces.nearlyFull} fast voll`, `${s.workspaces.nearlyFull} nearly full`) : undefined,
-      ...(s.workspaces.fullest
-        ? {
-            value: percent(s.workspaces.fullest.share),
-            valueLabel: s.workspaces.fullest.name,
-            meter: s.workspaces.fullest.share,
-            meterLabel: t(`Kontingent von ${s.workspaces.fullest.name}`, `Quota of ${s.workspaces.fullest.name}`),
-          }
-        : {}),
+      ...(!!s.workspaces.fullest && {
+        value: percent(s.workspaces.fullest.share),
+        valueLabel: s.workspaces.fullest.name,
+        meter: s.workspaces.fullest.share,
+        meterLabel: t(`Kontingent von ${s.workspaces.fullest.name}`, `Quota of ${s.workspaces.fullest.name}`),
+      }),
     },
     storage: {
       line: join(
@@ -122,23 +122,19 @@ export function adminTiles(s: AdminSummary, t: T): Record<string, TileSummary> {
     },
     push: {
       ...pushTile(s.push, t),
-      ...(s.push.enabled
-        ? {
-            value: num(s.push.delivered24h),
-            valueLabel: t("zugestellt (24 Std.)", "delivered (24 h)"),
-            ...(s.push.hourly ? { spark: s.push.hourly, sparkLabel: t("Zugestellte Push-Benachrichtigungen je Stunde, letzte 24 Stunden", "Delivered push notifications per hour, last 24 hours") } : {}),
-          }
-        : {}),
+      ...(s.push.enabled && {
+        value: num(s.push.delivered24h),
+        valueLabel: t("zugestellt (24 Std.)", "delivered (24 h)"),
+        ...(!!s.push.hourly && { spark: s.push.hourly, sparkLabel: t("Zugestellte Push-Benachrichtigungen je Stunde, letzte 24 Stunden", "Delivered push notifications per hour, last 24 hours") }),
+      }),
     },
     ai: {
-      ...(s.ai.enabled
-        ? {
-            value: compact(s.ai.tokensToday),
-            valueLabel: t("Tokens heute", "Tokens today"),
-            spark: c.aiTokens14d,
-            sparkLabel: t("KI-Tokens je Tag, letzte 14 Tage", "AI tokens per day, last 14 days"),
-          }
-        : {}),
+      ...(s.ai.enabled && {
+        value: compact(s.ai.tokensToday),
+        valueLabel: t("Tokens heute", "Tokens today"),
+        spark: c.aiTokens14d,
+        sparkLabel: t("KI-Tokens je Tag, letzte 14 Tage", "AI tokens per day, last 14 days"),
+      }),
       line: s.ai.enabled ? join(s.ai.provider || t("Kein Anbieter der Instanz", "No instance provider"), s.ai.access === "selected" ? t("ausgewählte Personen", "selected people") : t("alle Personen", "everyone")) : t("Ausgeschaltet", "Switched off"),
     },
     security: {
@@ -202,5 +198,5 @@ export function adminTiles(s: AdminSummary, t: T): Record<string, TileSummary> {
           ? t(`${s.general.update} verfügbar`, `${s.general.update} available`)
           : undefined,
     },
-  };
+  } satisfies Record<string, TileSummary>;
 }

@@ -13,12 +13,12 @@ import { fileBlockDisplay } from "@/modules/files/file-blocks";
 
 export function OfficeCard({ node, selected }: NodeViewProps) {
   const t = useT();
-  const { src, title } = node.attrs as { src: string; title: string };
+  const { src, title } = node.attrs;
   const name = title || "Office";
   const kind = officeKindOf(name);
   const slides = isPresentationKind(kind);
   const icon = (
-    <span className="model-card-icon [display:grid] shrink-0 place-items-center w-fixed-48 h-fixed-48 rounded-[theme(--spacing-fixed-10)] [background:var(--blue-light)] text-primary" aria-hidden>
+    <span className="model-card-icon display-grid shrink-0 place-items-center w-fixed-48 h-fixed-48 rounded-[theme(--spacing-fixed-10)] [background:var(--blue-light)] text-primary" aria-hidden>
       {slides ? <FilePpt size={30} weight="duotone" /> : <FileDoc size={30} weight="duotone" />}
     </span>
   );

@@ -1,6 +1,7 @@
 import { mapFileCell } from "@/modules/database-model/file-cells";
 import { mkdirSync, readFileSync, writeFileSync, unlinkSync } from "node:fs";
-import { and, eq, isNull } from "drizzle-orm";
+import { z } from "zod";
+import { and, eq, isNull, sql } from "drizzle-orm";
 import { id, onTransactionRollback } from "@/modules/platform/db";
 import { orm } from "@/modules/platform/orm";
 import { filesTable } from "@/modules/platform/db-schema/files";
@@ -10,17 +11,18 @@ import { requireUnlocked } from "@/modules/page-locks/page-locks";
 import { hiddenFileIds } from "@/modules/databases/row-files";
 import { cleanHtml } from "@/modules/document-model/document-server";
 import { HttpError } from "@/modules/platform/http-error";
-import type { Identity, Field } from "@/modules/shared/types";
+import type { Identity, Field, Row } from "@/modules/shared/types";
 import { publishUpload, uploadPath, uploadSource, uploadsDir } from "@/modules/platform/storage";
 
 // The most stored files one template carries (saving, exchange).
 export const MAX_TEMPLATE_FILES = 200;
+const templateHtml = z.string();
 type Payload = {
   appearance?: { cover: string; coverPosition: number };
   html?: string;
   database?: { fields: Field[] };
-  rows?: { cells: Record<string, unknown>; content?: string }[];
-  rowTemplates?: { cells: Record<string, unknown>; html: string }[];
+  rows?: { cells: Row["cells"]; content?: string }[];
+  rowTemplates?: { cells: Row["cells"]; html: string }[];
 };
 // The stored file a template refers to: /api/files/<id>, with or without a
 // query or anchor. Captured, exported, imported and served by this grammar.
@@ -30,7 +32,7 @@ export function mapTemplateFiles(
   payload: string,
   map: (url: string) => string,
 ) {
-  const data = JSON.parse(payload) as Payload;
+  const data: Payload = JSON.parse(payload);
   const html = (value: string) =>
     cleanHtml(value, (tagName, attribs) => {
       const attrs = { ...attribs };
@@ -38,7 +40,7 @@ export function mapTemplateFiles(
         if (attrs[key]) attrs[key] = map(attrs[key]);
       return { tagName, attribs: attrs };
     });
-  const cells = (values: Record<string, unknown>) =>
+  const cells = (values: Row["cells"]) =>
     Object.fromEntries(
       Object.entries(values).map(([key, value]) => [
         key,
@@ -48,7 +50,8 @@ export function mapTemplateFiles(
       ]),
     );
   if (data.appearance) data.appearance.cover = map(data.appearance.cover);
-  if (typeof data.html === "string") data.html = html(data.html);
+  const content = templateHtml.safeParse(data.html);
+  if (content.success) data.html = html(content.data);
   for (const row of data.rows || []) {
     row.content = html(row.content || "");
     row.cells = cells(row.cells);
@@ -76,11 +79,11 @@ export async function captureTemplateFiles(
   const hiddenOf = new Map<string, Set<string>>();
   for (const fid of references) {
     // The old row type: a stored upload has its page, name and type.
-    const [file] = (await orm
-      .select({ page_id: filesTable.page_id, name: filesTable.name, mime: filesTable.mime })
+    const [file] = await orm
+      .select({ page_id: sql<string>`${filesTable.page_id}`, name: sql<string>`${filesTable.name}`, mime: sql<string>`${filesTable.mime}` })
       .from(filesTable)
       .where(and(eq(filesTable.id, fid), isNull(filesTable.deleted_at)))
-      .limit(1)) as { page_id: string; name: string; mime: string }[];
+      .limit(1);
     // Deleted (in the trash or for good, #164): the reference stays and
     // shows as a missing file, like in the page itself.
     if (!file) continue;
@@ -128,7 +131,8 @@ export async function instantiateTemplateFiles(
         unlinkSync(path);
       } catch (error) {
         // Not written at all: nothing to clean.
-        if ((error as NodeJS.ErrnoException).code !== "ENOENT") console.warn(`Vorlagendatei ${fid} nach dem Abbruch nicht entfernt:`, (error as Error).message);
+        const failure = z.object({ code: z.string().optional(), message: z.string().optional() }).safeParse(error).data;
+        if (failure?.code !== "ENOENT") console.warn(`Vorlagendatei ${fid} nach dem Abbruch nicht entfernt:`, failure?.message);
       }
     });
     writeFileSync(path, file.data, { flag: "wx" });

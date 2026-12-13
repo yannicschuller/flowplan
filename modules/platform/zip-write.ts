@@ -2,7 +2,7 @@
 // modules/import-export/archive.ts (which re-exports it) so the study export
 // and the other lower writers need not import the archive.
 import { ZipFile } from "yazl";
-import type { Readable } from "node:stream";
+import { Readable } from "node:stream";
 import { HttpError } from "@/modules/platform/http-error";
 
 export const ARCHIVE_LIMIT = 100 * 1024 * 1024;
@@ -35,9 +35,9 @@ export async function writeZip(entries: Map<string, ArchiveEntry>) {
     zip.outputStream.on("data", (chunk: Buffer) => {
       total += chunk.length;
       if (total > ARCHIVE_LIMIT) {
-        (zip.outputStream as Readable).destroy(
-          new HttpError(413, "ZIP überschreitet 100 MB."),
-        );
+        const error = new HttpError(413, "ZIP überschreitet 100 MB.");
+        if (zip.outputStream instanceof Readable) zip.outputStream.destroy(error);
+        else reject(error);
         return;
       }
       chunks.push(chunk);

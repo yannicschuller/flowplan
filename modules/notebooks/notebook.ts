@@ -18,12 +18,13 @@ export type { NotebookSheetData, NotebookAttachment, NotebookPayload } from "@/m
 import { z } from "zod";
 import { and, count, eq, inArray, isNull, sql } from "drizzle-orm";
 import { id } from "@/modules/platform/db";
+import type { CommandRunner } from "@/modules/platform/command-runner";
 import { orm } from "@/modules/platform/orm";
 import { filesTable } from "@/modules/platform/db-schema/files";
 import { notebooksTable } from "@/modules/platform/db-schema/notebooks";
 import { notebookSheetsTable } from "@/modules/platform/db-schema/notebook-sheets";
 import { HttpError } from "@/modules/platform/http-error";
-import { cleanPaper, DEFAULT_PAPER, fullPaper, insertAfter, MAX_IMPORT_PAGES, MAX_SHEETS, sameSheets, SHEET_ID, type PaperOverride } from "@/modules/shared/notebook-paper";
+import { cleanPaper, fullPaper, insertAfter, MAX_IMPORT_PAGES, MAX_SHEETS, sameSheets, SHEET_ID, type PaperOverride } from "@/modules/shared/notebook-paper";
 import { copyPageInk, deleteSurface, mayEditInk, pageInkDocs, writeSurface } from "./page-ink-store";
 import { emptyInk, hasInk, inkText, mapInkFiles, parseInk, serializeInk } from "@/modules/shared/ink/model";
 import { resolvePaperImage } from "./notebook-library";
@@ -32,8 +33,8 @@ import { isPdfFile } from "@/modules/shared/file-url";
 import type { Identity, Page } from "@/modules/shared/types";
 import { forEachAsync } from "@/modules/shared/each-async";
 import { copyRecordings, recordingsArchive, recordingsArchiveSchema, restoreRecordings } from "./notebook-audio";
-import { cleanLinks, cleanOutline, cleanTapes, cleanTitle, mergePdfOutline, parseLinks, parseOutline, parseTapes, type NotebookLink, type NotebookTape } from "./notebook-organize-model";
-import { organizeCommand, ORGANIZE_ACTIONS, trashSheets } from "./notebook-organize";
+import { cleanLinks, cleanOutline, mergePdfOutline, parseLinks, parseTapes } from "./notebook-organize-model";
+import { organizeCommand, ORGANIZE_ACTIONS, trashSheets, type OrganizeResult } from "./notebook-organize";
 import { backgroundSchema, parsePaper, SHEET_COLUMNS } from "./notebook-read";
 import {
   createNotebook,
@@ -82,17 +83,20 @@ export { MAX_SHEETS, MAX_IMPORT_PAGES };
 export const MAX_ATTACHMENTS = 50;
 
 // The stored list: file ids, each once, at most MAX_ATTACHMENTS.
-export function parseAttachmentIds(value: unknown): string[] {
-  let raw = value;
-  if (typeof raw === "string") {
-    try {
-      raw = JSON.parse(raw || "[]");
-    } catch {
-      raw = [];
-    }
+const attachmentList = z.transform((value): unknown[] => {
+  if (Array.isArray(value)) return value;
+  const text = z.string().safeParse(value);
+  if (!text.success) return [];
+  try {
+    const raw: unknown = JSON.parse(text.data || "[]");
+    return Array.isArray(raw) ? raw : [];
+  } catch {
+    return [];
   }
-  if (!Array.isArray(raw)) return [];
-  const ids = raw.filter((x): x is string => typeof x === "string" && z.uuid().safeParse(x).success).map((x) => x.toLowerCase());
+});
+const attachmentId = z.uuid();
+export function parseAttachmentIds(value: z.input<typeof attachmentList>): string[] {
+  const ids = attachmentList.parse(value).filter((x): x is string => attachmentId.safeParse(x).success).map((x) => x.toLowerCase());
   return [...new Set(ids)].slice(0, MAX_ATTACHMENTS);
 }
 // The attachments as shown: files of the page that are still there (not in
@@ -125,7 +129,7 @@ export async function notebookData(user: Identity, page: Page): Promise<Notebook
     paper: await notebookPaper(page.id),
     sheets: sheets.map((sheet) => {
       const ink = inks.get(sheet.id);
-      return { ...sheet, ink: ink?.doc ?? emptyInk(), version: ink?.version ?? 0, ...(ink?.recognized ? { recognized: ink.recognized } : {}) };
+      return { ...sheet, ink: ink?.doc ?? emptyInk(), version: ink?.version ?? 0, ...(!!ink?.recognized && { recognized: ink.recognized }) };
     }),
     canEdit: await mayEditInk(user, page),
     outline: await notebookOutline(page.id, sheets),
@@ -163,7 +167,7 @@ const upsertPaper = async (pageId: string, paper: string) =>
     .onConflictDoUpdate({ target: notebooksTable.page_id, set: { paper: sql`excluded.paper` } });
 
 // The notebook commands (modules/api/api.ts); `page` is checked for editing.
-export async function notebookCommand(user: Identity, page: Page, action: string, b: Record<string, unknown>) {
+export async function notebookCommand(user: Identity, page: Page, action: string, b: Parameters<CommandRunner>[1]) {
   if (page.kind !== "notebook") throw new HttpError(400, "Kein Notizbuch.");
   await createNotebook(page.id);
   const touch = async () => await orm.update(notebooksTable).set({ updated_at: Date.now() }).where(eq(notebooksTable.page_id, page.id));
@@ -175,11 +179,13 @@ export async function notebookCommand(user: Identity, page: Page, action: string
     const n = await sheetCount(page.id);
     if (n + count > MAX_SHEETS) throw new HttpError(413, `Ein Notizbuch hat höchstens ${MAX_SHEETS} Blätter.`);
   };
-  const result: Record<string, unknown> = {};
+  const result: OrganizeResult = {};
   // An own template chosen in the dialog becomes a copy on the page.
-  const withImage = async (raw: unknown): Promise<PaperOverride> => {
+  const withImage = async (raw: Parameters<typeof cleanPaper>[0]): Promise<PaperOverride> => {
     const paper = cleanPaper(raw);
-    const image = raw && typeof raw === "object" ? await resolvePaperImage(user, page, (raw as { image?: unknown }).image) : undefined;
+    const image = z.util.isObject(raw) || Array.isArray(raw)
+      ? await resolvePaperImage(user, page, "image" in raw ? raw.image : undefined)
+      : undefined;
     if (image !== undefined) paper.image = image;
     else delete paper.image;
     return paper;
@@ -200,7 +206,7 @@ export async function notebookCommand(user: Identity, page: Page, action: string
       const count = z.number().int().min(1).max(50).default(1).parse(b.count ?? undefined);
       await room(count);
       const place = sheetPlace(b);
-      if (typeof place === "object") await known(place.after);
+      if (place !== "start" && place !== "end") await known(place.after);
       const created: string[] = [];
       const own = await withImage(b.paper);
       for (let i = 0; i < count; i++) created.push(await insertSheet(page.id, own));
@@ -260,7 +266,7 @@ export async function notebookCommand(user: Identity, page: Page, action: string
       const backgrounds = pdfImportSheets(file.id, sizes);
       // Before the first sheet, after any sheet or at the end.
       const place = sheetPlace(b);
-      if (typeof place === "object") await known(place.after);
+      if (place !== "start" && place !== "end") await known(place.after);
       // A fresh notebook (one empty sheet) becomes the PDF.
       const sheets = await notebookSheets(page.id);
       const replace = b.replaceEmpty === true && sheets.length === 1 && !sheets[0].background && !hasInk((await pageInkDocs(page.id)).get(sheets[0].id)?.doc);
@@ -378,23 +384,23 @@ export async function notebookArchive(pageId: string): Promise<NotebookArchive> 
   const outline = remapOutline(await notebookOutline(pageId, sheets), index);
   const attachments = (await notebookAttachments(pageId)).map((a) => a.id);
   return {
-    ...(attachments.length ? { attachments } : {}),
-    ...(recordings.length ? { recordings } : {}),
+    ...(!!attachments.length && { attachments }),
+    ...(!!recordings.length && { recordings }),
     paper: await notebookPaper(pageId),
     sheets: sheets.map((sheet) => {
       const ink = inks.get(sheet.id);
       const links = remapLinks(sheet.links, index);
       return {
         paper: sheet.paper,
-        ...(sheet.background ? { background: sheet.background } : {}),
-        ...(ink && hasInk(ink.doc) ? { ink: serializeInk(ink.doc), ...(ink.recognized ? { recognized: ink.recognized } : {}) } : {}),
-        ...(sheet.title ? { title: sheet.title } : {}),
-        ...(sheet.bookmark ? { bookmark: true } : {}),
-        ...(links.length ? { links } : {}),
-        ...(sheet.tapes?.length ? { tapes: sheet.tapes } : {}),
+        ...(!!sheet.background && { background: sheet.background }),
+        ...(!!ink && hasInk(ink.doc) && { ink: serializeInk(ink.doc), ...(!!ink.recognized && { recognized: ink.recognized }) }),
+        ...(!!sheet.title && { title: sheet.title }),
+        ...(!!sheet.bookmark && { bookmark: true }),
+        ...(!!links.length && { links }),
+        ...(!!sheet.tapes?.length && { tapes: sheet.tapes }),
       };
     }),
-    ...(outline.length ? { outline } : {}),
+    ...(!!outline.length && { outline }),
   };
 }
 // Restores a notebook from an archive onto a new page; `files` maps the

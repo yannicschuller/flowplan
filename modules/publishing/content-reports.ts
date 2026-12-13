@@ -44,7 +44,8 @@ import { cellText } from "@/modules/shared/cell-text";
 import { NOTIFICATION_FIELDS, NOTIFICATION_FIELD_VALUES, notificationFields } from "@/modules/platform/notification-fields";
 import { anonymousReason, isReportReason, REPORT_DECISIONS, REPORT_LIMITS, REPORT_REASON_TEXTS, REPORT_REASONS, type ReportDecision, type ReportReason, type ReportTarget } from "./content-report-reasons";
 import { requireAdmin } from "@/modules/workspaces/permissions";
-import type { Identity } from "@/modules/shared/types";
+import type { readJsonLimited } from "@/modules/platform/request-body";
+import type { Identity, Row } from "@/modules/shared/types";
 
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
@@ -133,16 +134,16 @@ async function recordTitle(rowId: string) {
     .limit(1);
   if (!row) return "";
   try {
-    const fields = JSON.parse(row.fields) as { id: string }[];
-    const cells = JSON.parse(row.cells) as Record<string, unknown>;
-    return cellText(cells[fields[0]?.id || "title"] as never).trim();
+    const fields: { id: string }[] = JSON.parse(row.fields);
+    const cells: Row["cells"] = JSON.parse(row.cells);
+    return cellText(cells[fields[0]?.id || "title"]).trim();
   } catch {
     return "";
   }
 }
 const gone = () => new HttpError(404, "Diese Seite ist nicht (mehr) öffentlich.");
 
-export async function resolveReportTarget(raw: unknown): Promise<ResolvedTarget> {
+export async function resolveReportTarget(raw: ReportTargetInput): Promise<ResolvedTarget> {
   const input = reportTargetSchema.parse(raw);
   if (input.form) {
     const [form] = await orm
@@ -242,7 +243,15 @@ function newReference() {
 }
 const tooMany = () => new HttpError(429, "Zu viele Meldungen in kurzer Zeit. Bitte versuche es später noch einmal.");
 
-export async function submitReport(raw: unknown, headers: Headers, now = Date.now()): Promise<{ reference: string; mailed: boolean }> {
+type ReportSubmission = ReportTargetInput & {
+  reason?: string;
+  explanation?: string;
+  name?: string;
+  email?: string;
+  goodFaith?: boolean;
+  website?: string;
+};
+export async function submitReport(raw: ReportSubmission, headers: Headers, now = Date.now()): Promise<{ reference: string; mailed: boolean }> {
   await requireReportsEnabled();
   const input = reportInputSchema.parse(raw);
   // Name and address: required except for the CSAM reason (DSA Art. 16(2)(c)).
@@ -318,11 +327,11 @@ async function notifyAdmins(reportId: string, reference: string, reason: ReportR
 async function dispatch() {
   try {
     const { dispatchPush } = await import("@/modules/notifications/push");
-    void dispatchPush();
+    dispatchPush().catch(() => console.error("Report push dispatch failed"));
   } catch {}
   try {
     const { dispatchMail } = await import("@/modules/notifications/mail");
-    void dispatchMail();
+    dispatchMail().catch(() => console.error("Report mail dispatch failed"));
   } catch {}
 }
 async function instanceLabel() {
@@ -452,7 +461,7 @@ export async function restrictionNotice(r: ReportRow, recipient: { id: string; e
     ...notificationFields({
       subtype: "content_restricted",
       severity: "warn",
-      params: { reason: r.reason, ...(isReportReason(r.reason) ? { reasonDe: REPORT_REASON_TEXTS[r.reason].de, reasonEn: REPORT_REASON_TEXTS[r.reason].en } : {}), page: title, ref: r.reference, note: r.note || "", action: recipient.suspended || r.decision === "suspended" ? "suspended" : r.target === "form" ? "form" : r.target === "publication" ? "publication" : "link" },
+      params: { reason: r.reason, ...(isReportReason(r.reason) && { reasonDe: REPORT_REASON_TEXTS[r.reason].de, reasonEn: REPORT_REASON_TEXTS[r.reason].en }), page: title, ref: r.reference, note: r.note || "", action: recipient.suspended || r.decision === "suspended" ? "suspended" : r.target === "form" ? "form" : r.target === "publication" ? "publication" : "link" },
     }),
   );
   return mailed;
@@ -545,7 +554,7 @@ export type ReportListItem = Awaited<ReturnType<typeof listItem>>;
 
 // Open ones first (oldest first: they waited longest), then the closed ones
 // (newest decision first).
-export async function reportList(user: Identity, raw: unknown = {}) {
+export async function reportList(user: Identity, raw: z.input<typeof reportListSchema> = {}) {
   requireReportAdmin(user);
   await sweepReports();
   const f = reportListSchema.parse(raw);
@@ -554,7 +563,10 @@ export async function reportList(user: Identity, raw: unknown = {}) {
   const args: (string | number)[] = [];
   if (f.status === "open") where.push("status='open'");
   else if (f.status === "closed") where.push("status<>'open'");
-  if (f.reason !== "all") (where.push("reason=?"), args.push(f.reason));
+  if (f.reason !== "all") {
+    where.push("reason=?");
+    args.push(f.reason);
+  }
   if (f.q) {
     const like = `%${f.q.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
     where.push("(reference LIKE ? ESCAPE '\\' OR title LIKE ? ESCAPE '\\' OR url LIKE ? ESCAPE '\\' OR explanation LIKE ? ESCAPE '\\')");
@@ -652,7 +664,7 @@ async function restrict(admin: Identity, r: ReportRow) {
   }
 }
 
-export async function decideReport(admin: Identity, raw: unknown, headers?: Headers, now = Date.now()) {
+export async function decideReport(admin: Identity, raw: Awaited<ReturnType<typeof readJsonLimited>>, headers?: Headers, now = Date.now()) {
   requireReportAdmin(admin);
   const input = decisionSchema.parse(raw);
   // Raw: the whole row (SELECT *).
@@ -687,7 +699,7 @@ export async function decideReport(admin: Identity, raw: unknown, headers?: Head
     const ownerId = r.page_id
       ? (await orm.select({ owner: sql<string | null>`coalesce(${pagesTable.owner_id}, ${pagesTable.created_by})` }).from(pagesTable).where(eq(pagesTable.id, r.page_id)).limit(1))[0]?.owner
       : null;
-    for (const userId of [...new Set([r.published_by, ownerId].filter((v): v is string => !!v))]) {
+    for (const userId of new Set([r.published_by, ownerId].filter((v): v is string => !!v))) {
       const [u] = await orm
         .select({ id: usersTable.id, email: usersTable.email, demo_until: usersTable.demo_until })
         .from(usersTable)

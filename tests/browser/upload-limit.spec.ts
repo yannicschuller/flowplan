@@ -1,6 +1,7 @@
 import { test, expect } from "@playwright/test";
 import { DatabaseSync } from "node:sqlite";
 import { join } from "node:path";
+import { namedBootstrapEntry } from "../helpers/bootstrap-result";
 
 // A file above the upload limit (a 17.8 MB NotebookLM slide deck at the
 // 10 MB default): the refusal shows at once, names the limit and – for an
@@ -26,7 +27,7 @@ test("a file above the upload limit is refused at once, with the limit and where
   try {
     expect((await settings(2)).ok()).toBe(true);
     const boot = await (await page.request.get("/api/bootstrap")).json();
-    const space = boot.spaces[0] as { id: string; name: string };
+    const space = namedBootstrapEntry(boot.spaces[0]);
     await page.goto("/");
     await page.getByRole("button", { name: `Bereich ${space.name} verwalten` }).click();
     const chooser = page.waitForEvent("filechooser");

@@ -11,7 +11,7 @@ import { applyTheme, setThemeChoice, syncThemeColor, themeChoice, watchTheme, ty
 import { setPageModeOverride } from "@/modules/document-model/read-mode";
 import { setPageModeLocal, setSpacePageModes, useOpenMode } from "@/modules/document-model/page-mode-client";
 import { foldAllSections } from "@/modules/ui/heading-folds";
-import { PAGES_BULK_MAX } from "@/modules/shared/bulk-limits";
+import { PAGES_BULK_MAX, ROWS_BULK_MAX } from "@/modules/shared/bulk-limits";
 import { findSection, parseSettingsHash, redirectedSettingsHash, settingsHash } from "@/modules/settings-kit/settings-sections";
 import { connectDesktop, goBack, goForward, installHistory, installMouseButtons, rememberedTitle } from "@/modules/settings-kit/history-nav";
 import { usePaneScroll } from "@/modules/app-shell/pane-scroll";
@@ -28,7 +28,6 @@ import { OfflineStatus } from "@/modules/offline/ui/offline-status";
 import { SaveStatusBadge, useSaveStatusStore } from "@/modules/documents/ui/save-status-badge";
 import { clearPlaceholders } from "@/modules/files/ui/image-placeholder";
 import { holdViewTransitions, transitionView, withoutViewTransition } from "@/modules/app-shell/view-transition";
-import { Select } from "@/modules/ui/ui/select";
 import { CommentHub } from "@/modules/comments/ui/comment-hub";
 import { WorkspaceIcon } from "@/modules/workspaces/ui/workspace-icon";
 import { WorkspaceMenuList } from "./workspace-menu-list";
@@ -44,7 +43,7 @@ import { isOfflinePageKind, localPage as localPageOf, localPageChange, offlineTe
 import { isPendingPage, sendPendingNow } from "@/modules/ui/offline-pending";
 import { OfflineFailedUploads, OfflineMark, OfflinePageNotice } from "@/modules/offline/ui/offline-mark";
 import { STUDY_PENDING, studyPendingFlag } from "@/modules/study/study-pending-flag";
-import { draftKey, draftSent, keyed, newIdempotencyKey } from "@/modules/platform/idempotency-key";
+import { keyed, newIdempotencyKey } from "@/modules/platform/idempotency-key";
 import {
   parsePageLocation,
   pageLocationHash,
@@ -90,98 +89,9 @@ import type { CollectionInfo } from "@/modules/search/collections";
 import { TagOptionsContext } from "@/modules/document-model/ui/tag-options-context";
 import { DatabaseLabelsContext } from "@/modules/database-model/ui/database-picker";
 import { contextOf, type TemplatePropertyField } from "@/modules/document-model/page-properties";
-import { Tag as TagIcon, type Icon } from "@phosphor-icons/react";
-import { SidebarMore, SidebarToolsPopover, SidebarToolRow, type SidebarTool } from "./sidebar-tools";
-import { FeedbackSheetPart, feedbackEntries, HelpMenu, openFeedbackEntry } from "./help-menu";
-import { feedbackArea, type FeedbackContext } from "@/modules/app-shell/feedback";
-import { clientDiagnostics, currentClientHints } from "@/modules/admin/diagnostics-text";
-import { docsLanguage } from "@/modules/i18n/i18n";
-import { openPageAliases, AliasIcon } from "@/modules/documents/ui/page-aliases";
-import type { AskRequest } from "@/modules/ai/ui/ai-ask";
-import { useMedia } from "@/modules/ui/ui/use-media";
-import { PHONE_MEDIA, TABLET_UP_MEDIA, TOUCH_PHONE_MEDIA, isPhoneLayout } from "@/modules/ui/phone-media";
-import { ASK_OVERLAY_MEDIA } from "@/modules/ai/ask-panel";
-import { dockState, evictDock, serverDockState, subscribeDock } from "@/modules/ui/side-dock";
-import { proposalPayload, type DatabaseProposal } from "@/modules/ai/ui/ai-database";
-import { AiProvider, useAiRoute } from "@/modules/ui/ui/ai-context";
-import type { AiSummaryTarget } from "@/modules/ai/ui/ai-summary";
-import { aiUsable } from "@/modules/ai/client";
-import { FLASHCARDS_AI_EVENT, FLASHCARDS_AI_PROBE_EVENT, type AiCardsStart } from "@/modules/ui/ui/flashcards-ai";
-import { CommandPalette, type CommandAction, type CommandPaletteProps, type PaletteDeck, type PaletteHandle, type PaletteOpenOptions } from "./command-palette";
-import { PageIconPicker } from "@/modules/documents/ui/page-icon-picker";
-import { VersionChanges } from "@/modules/documents/ui/version-changes";
-import { LinkPreview } from "@/modules/documents/ui/link-preview";
-import { Inbox } from "@/modules/notifications/ui/inbox";
-import { RECORD_DROP_EVENT, RECORD_OVER_EVENT, startPointerDrag, type RecordDropDetail, type RecordOverDetail } from "@/modules/ui/ui/pointer-drag";
 import {
-  checkOfflineOwner,
-  registerServiceWorker,
-} from "@/modules/offline/ui/offline";
-import { offlineMarker } from "@/modules/ui/offline-marker";
-import { appCopyHolds } from "@/modules/offline/offline-assets";
-import { BUILD_META } from "@/modules/platform/stale-copy";
-import { useOfflineRefresh } from "@/modules/offline/ui/offline-refresh";
-import { useOfflineKeep } from "@/modules/offline/ui/use-offline-keep";
-import { joinRefusalText } from "@/modules/workspaces/ui/join-refusal";
-import { useAppOfflineOffer } from "@/modules/mobile/ui/app-offline-offer";
-import { appCopyUnreachable, offlineStore } from "@/modules/ui/offline-store";
-import { pageUrl } from "@/modules/offline/offline-plan";
-import { needsServer } from "@/modules/offline/offline-actions";
-import {
-  offlineEntryById,
-  offlineEntryCommand,
-  offlineEntryFor,
-  offlineEntryHasText,
-  offlineJournalKey,
-  parseOfflineJournal,
-  withOfflineEntry,
-  withoutOfflineEntry,
-  type OfflineJournalEntry,
-} from "@/modules/journal/journal-offline";
-import { dayTitle as journalDayTitle } from "@/modules/journal/journal-title";
-import { TemplateDraftBar } from "@/modules/templates/ui/template-draft-bar";
-import type { TemplateDraftInfo } from "@/modules/templates/template-drafts";
-import { MarketplaceLink, MarketplaceReceiver } from "@/modules/editor-kit/ui/marketplace";
-import { useState, useEffect, useCallback, useLayoutEffect, useMemo, useRef, useSyncExternalStore } from "react";
-import { Toaster, currentToast, dismissToast, showToast, showUndo, toastSerial, undoShownSince } from "@/modules/ui/ui/toast";
-import { commandOverlay } from "@/modules/app-shell/optimistic-commands";
-import { dropSpace, moveSpaceBy } from "@/modules/workspaces/space-moves";
-import { useSidebarFolds } from "./sidebar-folds-state";
-import { setLinkTargetPages } from "@/modules/editor-kit/ui/page-link-icons-store";
-import { setMentionTags } from "@/modules/documents/ui/tag-mention-store";
-import { shownPageIcon } from "@/modules/document-model/page-link-icons";
-import { indexById, structuralPath } from "@/modules/document-model/page-path";
-import { e2eBuild } from "@/modules/platform/e2e-build";
-import { PageBreadcrumb } from "@/modules/documents/ui/page-breadcrumb";
-import { ancestorIds, journalFoldKey, journalFolds, spaceFoldChanges } from "@/modules/ui/sidebar-folds";
-import { branchPath, branchUp, leavesBranch, readBranch, writeBranch } from "@/modules/app-shell/sidebar-branch";
-import type { UndoPlan } from "@/modules/app-shell/undo";
-import { appCache, bootKey, clearAppCache, pageCachePolicy, pageKey } from "@/modules/shared/swr-cache";
-import { announceLock } from "@/modules/page-locks/unlock-signal";
-import { useUnlockWatch } from "@/modules/documents/ui/use-unlock-watch";
-import { clearAccountData } from "@/modules/auth/ui/sign-out";
-import { workspaceCookie } from "@/modules/workspaces/last-workspace";
-import { useWorkspaceLayout } from "./use-workspace-layout";
-import { useCenterPage } from "./use-center-page";
-import type { StoredLayout } from "@/modules/app-shell/layout-cookie";
-import { configurePrefetch, installPrefetch, pendingPrefetch } from "./prefetch";
-import { ListSkeleton, SettingsSkeleton, ViewSkeleton, viewShapeOf } from "@/modules/ui/ui/skeleton";
-import { RoutePendingPlaceholder } from "./route-pending";
-import { PageMissing } from "@/modules/documents/ui/page-missing";
-import { classifyError } from "@/modules/shared/error-kinds";
-import { routePendingDone, WORKSPACE_READY } from "@/modules/app-shell/route-pending";
-import { anyOf, byBlockId, byText, bySelector, jumpTo, snippetHit } from "@/modules/app-shell/jump";
-import { flipList, installTaskFeedback, sameRelativeOrder, type Point } from "@/modules/ui/motion";
-import { Collapse, useLeaving } from "@/modules/ui/ui/motion";
-import dynamic from "@/modules/ui/ui/lazy-view";
-import { PageCardDocument } from "@/modules/documents/ui/page-card-lazy";
-import { PageCommentField } from "@/modules/comments/ui/page-comment-field";
-import { ViewBoundary, loadView } from "@/modules/ui/ui/view-fallback";
-// The hosts and their slots, for the feature files that show a host (loadHost).
-import "@/modules/app-shell/ui/host-registration";
-import * as Dropdown from "@/modules/ui/ui/dropdown-menu";
-import * as PageMenu from "@/modules/documents/ui/page-menu";
-import {
+  Tag as TagIcon,
+  type Icon,
   Images,
   Cards,
   Stack,
@@ -190,7 +100,6 @@ import {
   ArrowUp,
   ArrowDown,
   CheckSquare,
-  DotsSixVertical,
   Plus,
   MagnifyingGlass,
   House,
@@ -267,7 +176,109 @@ import {
   Crosshair,
   ArrowsLeftRight,
   UploadSimple,
+  Archive,
+  BellRinging,
+  Books,
+  Broom,
+  ChatsCircle,
+  CloudCheck,
+  Compass,
+  ListChecks,
+  LockKey,
+  Storefront,
 } from "@phosphor-icons/react";
+import { SidebarMore, SidebarToolsPopover, SidebarToolRow, type SidebarTool } from "./sidebar-tools";
+import { FeedbackSheetPart, feedbackEntries, HelpMenu, openFeedbackEntry } from "./help-menu";
+import { feedbackArea, type FeedbackContext } from "@/modules/app-shell/feedback";
+import { clientDiagnostics, currentClientHints } from "@/modules/admin/diagnostics-text";
+import { docsLanguage } from "@/modules/i18n/i18n";
+import { openPageAliases, AliasIcon } from "@/modules/documents/ui/page-aliases";
+import type { AskRequest } from "@/modules/ai/ui/ai-ask";
+import { useMedia } from "@/modules/ui/ui/use-media";
+import { PHONE_MEDIA, TABLET_UP_MEDIA, TOUCH_PHONE_MEDIA, isPhoneLayout } from "@/modules/ui/phone-media";
+import { ASK_OVERLAY_MEDIA } from "@/modules/ai/ask-panel";
+import { dockState, evictDock, serverDockState, subscribeDock } from "@/modules/ui/side-dock";
+import { proposalPayload, type DatabaseProposal } from "@/modules/ai/ui/ai-database";
+import { AiProvider, useAiRoute } from "@/modules/ui/ui/ai-context";
+import type { AiSummaryTarget } from "@/modules/ai/ui/ai-summary";
+import { aiUsable } from "@/modules/ai/client";
+import { FLASHCARDS_AI_EVENT, FLASHCARDS_AI_PROBE_EVENT, type AiCardsStart } from "@/modules/ui/ui/flashcards-ai";
+import { CommandPalette, type CommandAction, type CommandPaletteProps, type PaletteDeck, type PaletteHandle, type PaletteOpenOptions } from "./command-palette";
+import { PageIconPicker } from "@/modules/documents/ui/page-icon-picker";
+import { VersionChanges } from "@/modules/documents/ui/version-changes";
+import { LinkPreview } from "@/modules/documents/ui/link-preview";
+import { Inbox } from "@/modules/notifications/ui/inbox";
+import { RECORD_DROP_EVENT, RECORD_OVER_EVENT, startPointerDrag, type RecordDropDetail, type RecordOverDetail } from "@/modules/ui/ui/pointer-drag";
+import {
+  checkOfflineOwner,
+  registerServiceWorker,
+} from "@/modules/offline/ui/offline";
+import { offlineMarker } from "@/modules/ui/offline-marker";
+import { appCopyHolds } from "@/modules/offline/offline-assets";
+import { BUILD_META } from "@/modules/platform/stale-copy";
+import { useOfflineRefresh } from "@/modules/offline/ui/offline-refresh";
+import { useOfflineKeep } from "@/modules/offline/ui/use-offline-keep";
+import { joinRefusalText } from "@/modules/workspaces/ui/join-refusal";
+import { useAppOfflineOffer } from "@/modules/mobile/ui/app-offline-offer";
+import { appCopyUnreachable, offlineStore } from "@/modules/ui/offline-store";
+import { pageUrl } from "@/modules/offline/offline-plan";
+import { needsServer } from "@/modules/offline/offline-actions";
+import {
+  offlineEntryById,
+  offlineEntryCommand,
+  offlineEntryFor,
+  offlineEntryHasText,
+  offlineJournalKey,
+  parseOfflineJournal,
+  withOfflineEntry,
+  withoutOfflineEntry,
+  type OfflineJournalEntry,
+} from "@/modules/journal/journal-offline";
+import { dayTitle as journalDayTitle } from "@/modules/journal/journal-title";
+import { TemplateDraftBar } from "@/modules/templates/ui/template-draft-bar";
+import type { TemplateDraftInfo } from "@/modules/templates/template-drafts";
+import { MarketplaceLink, MarketplaceReceiver } from "@/modules/editor-kit/ui/marketplace";
+import { useState, useEffect, useCallback, useLayoutEffect, useMemo, useRef, useSyncExternalStore } from "react";
+import { useSubscription } from "@/modules/ui/ui/effects";
+import { useDocumentListener, useEventListener, useWindowListener } from "@/modules/ui/ui/browser-effects";
+import { Toaster, currentToast, dismissToast, showToast, showUndo, toastSerial, undoShownSince } from "@/modules/ui/ui/toast";
+import { commandOverlay } from "@/modules/app-shell/optimistic-commands";
+import { dropSpace, moveSpaceBy } from "@/modules/workspaces/space-moves";
+import { useSidebarFolds } from "./sidebar-folds-state";
+import { setLinkTargetPages } from "@/modules/editor-kit/ui/page-link-icons-store";
+import { setMentionTags } from "@/modules/documents/ui/tag-mention-store";
+import { shownPageIcon } from "@/modules/document-model/page-link-icons";
+import { indexById, structuralPath } from "@/modules/document-model/page-path";
+import { e2eBuild } from "@/modules/platform/e2e-build";
+import { PageBreadcrumb } from "@/modules/documents/ui/page-breadcrumb";
+import { ancestorIds, journalFoldKey, journalFolds, spaceFoldChanges } from "@/modules/ui/sidebar-folds";
+import { branchPath, branchUp, leavesBranch, readBranch, writeBranch } from "@/modules/app-shell/sidebar-branch";
+import type { UndoPlan } from "@/modules/app-shell/undo";
+import { appCache, bootKey, clearAppCache, pageCachePolicy, pageKey } from "@/modules/shared/swr-cache";
+import { announceLock } from "@/modules/page-locks/unlock-signal";
+import { useUnlockWatch } from "@/modules/documents/ui/use-unlock-watch";
+import { clearAccountData } from "@/modules/auth/ui/sign-out";
+import { workspaceCookie } from "@/modules/workspaces/last-workspace";
+import { useWorkspaceLayout } from "./use-workspace-layout";
+import { useCenterPage } from "./use-center-page";
+import type { StoredLayout } from "@/modules/app-shell/layout-cookie";
+import { configurePrefetch, installPrefetch, pendingPrefetch } from "./prefetch";
+import { ListSkeleton, SettingsSkeleton, ViewSkeleton, viewShapeOf } from "@/modules/ui/ui/skeleton";
+import { RoutePendingPlaceholder } from "./route-pending";
+import { PageMissing } from "@/modules/documents/ui/page-missing";
+import { classifyError } from "@/modules/shared/error-kinds";
+import { routePendingDone, WORKSPACE_READY } from "@/modules/app-shell/route-pending";
+import { anyOf, byBlockId, byText, bySelector, jumpTo, snippetHit } from "@/modules/app-shell/jump";
+import { flipList, installTaskFeedback, sameRelativeOrder, type Point } from "@/modules/ui/motion";
+import { Collapse, useLeaving } from "@/modules/ui/ui/motion";
+import dynamic from "@/modules/ui/ui/lazy-view";
+import { PageCardDocument } from "@/modules/documents/ui/page-card-lazy";
+import { PageCommentField } from "@/modules/comments/ui/page-comment-field";
+import { ViewBoundary, loadView } from "@/modules/ui/ui/view-fallback";
+// The hosts and their slots, for the feature files that show a host (loadHost).
+import "@/modules/app-shell/ui/host-registration";
+import * as Dropdown from "@/modules/ui/ui/dropdown-menu";
+import * as PageMenu from "@/modules/documents/ui/page-menu";
 import type {
   Bootstrap,
   Page,
@@ -328,7 +339,9 @@ import {
   type SidebarEntry,
 } from "@/modules/shared/journal-nav";
 import HomeScreen from "@/modules/home/ui/home";
-import { relativeTime } from "@/modules/ui/ui/format";
+import {
+  relativeTime,
+} from "@/modules/ui/ui/format";
 import TrashView from "@/modules/documents/ui/trash-view";
 import { FocusBar } from "@/modules/documents/ui/focus-bar";
 import { PageGraph } from "@/modules/documents/ui/page-graph";
@@ -350,7 +363,6 @@ import { NewPageDialog } from "@/modules/documents/ui/new-page-dialog";
 import { FilePageUploadDialog, useFilePageUploads } from "@/modules/files/ui/file-page-uploads";
 import { carriesFiles, type CreatedFilePage, type FilePagePlace } from "@/modules/files/file-page-uploads";
 import { resolveDropped, takeDropped, type Dropped } from "@/modules/files/dropped-files";
-import { ROWS_BULK_MAX } from "@/modules/shared/bulk-limits";
 import {
   FollowButton,
   ReadersButton,
@@ -358,9 +370,6 @@ import {
   type Reader,
   type SinceVisit,
 } from "@/modules/documents/ui/page-activity";
-import {
-  ago,
-} from "@/modules/ui/ui/format";
 import {
   JournalLockScreen,
   type JournalSettings,
@@ -373,8 +382,7 @@ import { E2eeSetupDialog, E2eeUnlockDialog, EncryptedSpaceMembers, useDecryptedT
 import { EncryptedPage, EncryptedTitleInput } from "@/modules/screens/ui/encrypted-page";
 import { createEncryptedSpace, encryptTitle, loadIdentity, openSpace, useE2ee } from "@/modules/auth/ui/e2ee-store";
 import { ENCRYPTED_TITLE } from "@/modules/auth/e2ee";
-import { Archive, BellRinging, Books, Broom, ChatsCircle, CloudCheck, Compass, ListChecks, LockKey, Storefront } from "@phosphor-icons/react";
-import { chatHash, conversationTitle, isChatPlace, parseChatHash, type ChatPlace } from "@/modules/chat/chat-client";
+import { conversationTitle, parseChatHash, type ChatPlace } from "@/modules/chat/chat-client";
 import { knownConversation as knownChat } from "@/modules/chat/ui/chat-store";
 import { meetingHash, parseMeetingHash } from "@/modules/calls/meeting-rules";
 import { SIDE_DOCK_ROOT } from "@/modules/ui/side-panel";
@@ -692,6 +700,35 @@ type Screen =
 function openQuickCapture(open: (on: boolean) => void) {
   if (!nativeQuickCapture()) open(true);
 }
+
+function runWorkspaceAction(action: Promise<unknown>) {
+  action.catch((cause) => {
+    if (cause instanceof Error && cause.name === "AbortError") return;
+    reportError(cause);
+  });
+}
+
+function backgroundFailure(operation: "refresh" | "preload" | "study sync" | "offline setup" | "discovery preferences" | "space key preload") {
+  return (cause: unknown) => {
+    if (cause instanceof Error && cause.name === "AbortError") return;
+    if (!deviceOffline() && !isTransient(cause)) console.warn("Workspace background task failed", operation);
+  };
+}
+const preloadFailed = backgroundFailure("preload");
+const refreshFailed = backgroundFailure("refresh");
+
+export function usePageDragEnd(active: boolean, end: () => void) {
+  const target = active ? globalThis.document : null;
+  useEventListener(target, "dragend", end, true);
+  useEventListener(target, "drop", end);
+  useEventListener(target, "mousemove", (event) => {
+    if (event.buttons === 0) end();
+  }, true);
+  useEventListener(target, "keydown", (event) => {
+    if (event.key === "Escape") end();
+  }, true);
+}
+
 export default function WorkspaceApp({
   initial,
   useTemplate,
@@ -728,7 +765,7 @@ export default function WorkspaceApp({
   // workspace rendered, so tests/browser/search.spec.ts can assert that the
   // quick search opens and filters without it (#610).
   useEffect(() => {
-    if (e2eBuild) (window as unknown as { __flowplanWorkspaceRenders?: number }).__flowplanWorkspaceRenders = ((window as unknown as { __flowplanWorkspaceRenders?: number }).__flowplanWorkspaceRenders ?? 0) + 1;
+    if (e2eBuild) (window as { __flowplanWorkspaceRenders?: number }).__flowplanWorkspaceRenders = ((window as { __flowplanWorkspaceRenders?: number }).__flowplanWorkspaceRenders ?? 0) + 1;
   });
   // The open page's save state: a store of its own, shown by
   // SaveStatusBadge only (modules/documents/ui/save-status-badge.tsx).
@@ -752,7 +789,7 @@ export default function WorkspaceApp({
     if (initial.language) writeLocaleCookie(initial.language);
   }, [initial.language]);
   const [clock, setClock] = useState<number | null>(null);
-  useEffect(() => {
+  useSubscription(() => {
     // The server and initial browser render must not depend on different clocks.
     const update = () => setClock(Date.now());
     update();
@@ -975,7 +1012,7 @@ export default function WorkspaceApp({
   // menus and dialogs outside the app's root follow; the root carries it
   // too, so the server-rendered first paint has it. Gone when the app is left.
   useEffect(() => setMotionPrefLocal(boot.motion), [boot.motion]);
-  useEffect(() => () => void delete document.documentElement.dataset.motion, []);
+  useEffect(() => () => { delete document.documentElement.dataset.motion; }, []);
   const motion = useMotionPref(motionPrefOf(boot.motion));
   // "Textgröße" (#857, modules/shared/text-size-pref.ts): the factor of this person's
   // text size as a style element (modules/appearance/ui/text-size-style.tsx); from the
@@ -1024,19 +1061,15 @@ export default function WorkspaceApp({
   useEffect(() => {
     if (share) setShareMounted(true);
   }, [share]);
-  useEffect(() => {
-    const listen = (e: Event) => setReminderFor((e as CustomEvent<PageReminderTarget>).detail);
-    window.addEventListener(PAGE_REMINDER_EVENT, listen);
-    return () => window.removeEventListener(PAGE_REMINDER_EVENT, listen);
-  }, []);
+  useWindowListener(PAGE_REMINDER_EVENT, (event) => setReminderFor((event as CustomEvent<PageReminderTarget>).detail));
   // A document known from the page tree, or a record in the address (its
   // own document): the editor (with TipTap) starts loading together with
   // the page's data instead of after it; so does a database's code.
   const openingPage = screen === "page" && pageId ? boot.pages.find((p) => p.id === pageId) : undefined;
   const openingKind = openingPage?.kind;
   useEffect(() => {
-    if (openingKind === "database") void loadDatabaseView().catch(() => {});
-    if (openingKind === "document" || (openingKind === "database" && parsePageLocation(location.hash)?.rowId)) void loadEditor().catch(() => {});
+    if (openingKind === "database") loadDatabaseView().catch(preloadFailed);
+    if (openingKind === "document" || (openingKind === "database" && parsePageLocation(location.hash)?.rowId)) loadEditor().catch(preloadFailed);
   }, [openingKind, pageId]);
   const linkIcon = useExternalLinkIcon();
   useEffect(() => {
@@ -1124,28 +1157,11 @@ export default function WorkspaceApp({
   // removed during the drag (moved in the tree, list refreshed): any end of
   // a drag on the page – or the pointer moving again without a button,
   // which only happens once no drag is running – hides the drop zone.
-  useEffect(() => {
-    if (!pageDrag) return;
-    const end = () => {
-      pageDragEnded.current = true;
-      treeDragSource.current = null;
-      setPageDrag(false);
-    };
-    const moved = (e: MouseEvent) => {
-      if (e.buttons === 0) end();
-    };
-    const key = (e: KeyboardEvent) => e.key === "Escape" && end();
-    document.addEventListener("dragend", end, true);
-    document.addEventListener("drop", end);
-    document.addEventListener("mousemove", moved, true);
-    document.addEventListener("keydown", key, true);
-    return () => {
-      document.removeEventListener("dragend", end, true);
-      document.removeEventListener("drop", end);
-      document.removeEventListener("mousemove", moved, true);
-      document.removeEventListener("keydown", key, true);
-    };
-  }, [pageDrag]);
+  usePageDragEnd(pageDrag, () => {
+    pageDragEnded.current = true;
+    treeDragSource.current = null;
+    setPageDrag(false);
+  });
   // Shortcut hints: only with a keyboard, written for this device's system
   // (⌘ on Apple devices, Ctrl elsewhere) – modules/ui/keyboard-hints.ts.
   const keyHints = useKeyboardHints(),
@@ -1157,7 +1173,7 @@ export default function WorkspaceApp({
     presentingRef = useRef(false);
   wideRef.current = wide;
   presentingRef.current = !!presenting;
-  useEffect(() => {
+  useSubscription(() => {
     const media = matchMedia("(min-width: 1025px)");
     const update = () => setWide(media.matches);
     update();
@@ -1238,13 +1254,13 @@ export default function WorkspaceApp({
       workspaceId: boot.workspace.id,
       templateId: savedTemplate.id,
       spaceId: templateFieldsSpace,
-      ...(templateFieldsMeta ? { meta: templateFieldsMeta } : {}),
+      ...(!!templateFieldsMeta && { meta: templateFieldsMeta }),
     }).then(
       (result) => {
         if (live) setTemplateFields(result.properties);
       },
       // Without them the page is made as before: with the template's values.
-      () => undefined,
+      preloadFailed,
     );
     return () => {
       live = false;
@@ -1295,7 +1311,7 @@ export default function WorkspaceApp({
   }, []);
   // Every failure goes through showError()/reportError() in modules/ui/ui/ui.tsx:
   // friendly copy per kind, inline in an open dialog, otherwise this toast.
-  useEffect(
+  useSubscription(
     () =>
       setErrorToaster((view) => {
         const retry = view.retry;
@@ -1305,7 +1321,7 @@ export default function WorkspaceApp({
           tone: "error",
           // Errors stay a little longer; one with a retry until it is used.
           duration: retry ? 12000 : 8000,
-          ...(retry ? { action: { label: tr("Erneut versuchen", "Retry"), run: retry } } : {}),
+          ...(!!retry && { action: { label: tr("Erneut versuchen", "Retry"), run: retry } }),
         });
       }),
     [],
@@ -1318,7 +1334,7 @@ export default function WorkspaceApp({
   );
   // The template gallery opens once the catalog is there (no empty grid).
   const openTemplates = useCallback(() => {
-    void loadCatalog(CATALOG_LOCALE).then(() => setTemplates(true), notifyError);
+    loadCatalog(CATALOG_LOCALE).then(() => setTemplates(true)).catch(notifyError);
   }, [notifyError]);
   // A slow import must not reopen a dismissed dialog or use an old parent.
   const createVersion = useRef(0);
@@ -1327,7 +1343,7 @@ export default function WorkspaceApp({
   }, [create, spaceId, parent, newKind, boot.workspace.id]);
   // The "New page" dialog fetches it ahead, for "From template".
   useEffect(() => {
-    if (create) void loadCatalog(CATALOG_LOCALE).catch(() => {});
+    if (create) loadCatalog(CATALOG_LOCALE).catch(preloadFailed);
   }, [create]);
   const setHtml = useCallback((s: string) => {
     html.current = s;
@@ -1459,6 +1475,9 @@ export default function WorkspaceApp({
     }
   }, []);
   refreshRef.current = refresh;
+  const refreshInBackground = useCallback(() => {
+    refresh().catch(refreshFailed);
+  }, [refresh]);
   // A large database's records as its view loaded them (modules/databases/ui/row-window.ts).
   const setPageRows = useCallback(
     (pageId: string, update: RowsUpdate) =>
@@ -1478,7 +1497,7 @@ export default function WorkspaceApp({
     const userId = boot.user.id;
     const run = () => {
       if (!studyPendingFlag() || deviceOffline()) return;
-      void import("@/modules/study/ui/sync").then((m) => m.syncStudyReviews(userId)).catch(() => undefined);
+      import("@/modules/study/ui/sync").then((m) => m.syncStudyReviews(userId)).catch(backgroundFailure("study sync"));
     };
     run();
     window.addEventListener(STUDY_PENDING, run);
@@ -1541,7 +1560,7 @@ export default function WorkspaceApp({
     if (cookie) document.cookie = cookie;
   }, [bootState.workspace.id]);
   // Loading ahead on hover, touch and focus (modules/app-shell/ui/prefetch.ts).
-  useEffect(() => {
+  useSubscription(() => {
     configurePrefetch({
       policy: cachePolicy,
       page: (id) => {
@@ -1562,7 +1581,7 @@ export default function WorkspaceApp({
                   : kind === "database"
                     ? loadDatabaseView
                     : null;
-        void load?.().catch(() => {});
+        load?.().catch(preloadFailed);
       },
     });
     const stop = installPrefetch();
@@ -1619,7 +1638,7 @@ export default function WorkspaceApp({
   // follow the tab's history; the desktop app's menu, swipe and mouse
   // buttons come through its bridge. Once per command, also when the key
   // event and the app's menu both report it (firstRun).
-  useEffect(() => {
+  useSubscription(() => {
     const stop = installHistory();
     const run = (command: "back" | "forward") => {
       if (firstRun(command)) shortcutRef.current(command);
@@ -1633,7 +1652,7 @@ export default function WorkspaceApp({
   }, []);
   // The apps' hardware keyboard: the shortcuts as key commands, listed when
   // ⌘ is held on the iPad (modules/mobile/app-shortcuts.ts).
-  useEffect(
+  useSubscription(
     () =>
       installAppShortcuts(
         (action) => shortcutRef.current(action),
@@ -1653,7 +1672,7 @@ export default function WorkspaceApp({
   useEffect(() => {
     if (!mobile) return;
     const release = holdViewTransitions();
-    return () => void window.setTimeout(release, 250);
+    return () => { window.setTimeout(release, 250); };
   }, [mobile]);
   // It exists in the phone layout (≤ 767 px, app/globals.css) and over the
   // page on wider windows whose sidebar is collapsed (#285): when the window
@@ -1685,35 +1704,19 @@ export default function WorkspaceApp({
     };
   }, [mobile]);
   // Settings → Konto opens the introduction and the shortcut overlay again.
-  useEffect(() => {
-    const open = () => setOnboarding(true);
-    const keys = () => setShortcuts(true);
-    // The study view, the editor's text menu, the PDF viewer (openFlashcardsAi).
-    const cards = (event: Event) => setAiCards((event as CustomEvent<AiCardsStart>).detail || {});
-    // Settings → Arbeitsbereich: the content manager of the workspace (#806).
-    const upkeep = (event: Event) => setContentManager((event as CustomEvent<ContentManagerOpen>).detail || {});
-    window.addEventListener("flowplan:onboarding", open);
-    window.addEventListener("flowplan:shortcuts", keys);
-    window.addEventListener(FLASHCARDS_AI_EVENT, cards);
-    window.addEventListener("flowplan:content-manager", upkeep);
-    return () => {
-      window.removeEventListener("flowplan:onboarding", open);
-      window.removeEventListener("flowplan:shortcuts", keys);
-      window.removeEventListener(FLASHCARDS_AI_EVENT, cards);
-      window.removeEventListener("flowplan:content-manager", upkeep);
-    };
-  }, []);
+  useWindowListener("flowplan:onboarding", () => setOnboarding(true));
+  useWindowListener("flowplan:shortcuts", () => setShortcuts(true));
+  // The study view, the editor's text menu, the PDF viewer (openFlashcardsAi).
+  useWindowListener(FLASHCARDS_AI_EVENT, (event) => setAiCards((event as CustomEvent<AiCardsStart>).detail || {}));
+  // Settings → Arbeitsbereich: the content manager of the workspace (#806).
+  useWindowListener("flowplan:content-manager", (event) => setContentManager((event as CustomEvent<ContentManagerOpen>).detail || {}));
   // The PDF viewer (outside the workspace's tree) asks whether to offer
   // "Lernkarten erstellen": answered at once on the event's detail.
   const flashcardsUsable = aiUsable(uiAi, "flashcards") && !boot.workspace.guest;
-  useEffect(() => {
-    const probe = (event: Event) => {
-      const detail = (event as CustomEvent<{ available?: boolean }>).detail;
-      if (detail) detail.available = flashcardsUsable;
-    };
-    window.addEventListener(FLASHCARDS_AI_PROBE_EVENT, probe);
-    return () => window.removeEventListener(FLASHCARDS_AI_PROBE_EVENT, probe);
-  }, [flashcardsUsable]);
+  useWindowListener(FLASHCARDS_AI_PROBE_EVENT, (event) => {
+    const detail = (event as CustomEvent<{ available?: boolean }>).detail;
+    if (detail) detail.available = flashcardsUsable;
+  });
   // Runs a command: its result shows at once where it is known in advance
   // (modules/app-shell/optimistic-commands.ts) and stays until the reloaded state is
   // there; a refusal of the server takes it back and the error toast shows
@@ -1739,7 +1742,7 @@ export default function WorkspaceApp({
         if (b.action === "page.update" && Object.keys(patch).every((k) => k === "title" || k === "icon")) {
           offlineQueue.renamePage(b.pageId, patch);
           if (dataRef.current?.page.id === b.pageId)
-            setData((d) => (d && d.page.id === b.pageId ? { ...d, page: { ...d.page, ...(typeof patch.title === "string" && patch.title.trim() ? { title: patch.title } : {}), ...(typeof patch.icon === "string" ? { icon: patch.icon } : {}) } } : d));
+            setData((d) => (d && d.page.id === b.pageId ? { ...d, page: { ...d.page, ...(typeof patch.title === "string" && !!patch.title.trim() && { title: patch.title }), ...(typeof patch.icon === "string" && { icon: patch.icon }) } } : d));
           return { ok: true };
         }
         if (b.action === "page.delete") {
@@ -1778,7 +1781,7 @@ export default function WorkspaceApp({
         if (plan) showUndo(plan.message, () => undoRef.current(plan));
         // The page beside it may show the same page or database (#652).
         if (options?.refresh === false) return result;
-        for (const reload of splitReloads.current.values()) void reload.current?.().catch(() => {});
+        for (const reload of splitReloads.current.values()) reload.current?.().catch(refreshFailed);
         await refresh();
         return result;
       } finally {
@@ -1789,7 +1792,9 @@ export default function WorkspaceApp({
   );
   // This device's "off" for the panels below pages from before 0.14.1
   // becomes the account's choice once (#1015, modules/document-model/discovery-panels-prefs.ts).
-  useEffect(() => void takeOverDeviceChoice(mutate, boot.discoveryPanels), [mutate, boot.discoveryPanels]);
+  useEffect(() => {
+    takeOverDeviceChoice(mutate, boot.discoveryPanels).catch(backgroundFailure("discovery preferences"));
+  }, [mutate, boot.discoveryPanels]);
   // "Erste Schritte" (modules/onboarding/getting-started.ts): the browser reports what the
   // server cannot see – the quick search opened, the app in use (installed
   // web app, desktop or phone app). Once each.
@@ -1802,7 +1807,7 @@ export default function WorkspaceApp({
     (item: "search" | "app") => {
       if (ticking.current.has(item)) return;
       ticking.current.add(item);
-      void mutate({ action: "gettingStarted.mark", workspaceId: boot.workspace.id, item, done: true }).catch(() => ticking.current.delete(item));
+      mutate({ action: "gettingStarted.mark", workspaceId: boot.workspace.id, item, done: true }).catch(() => ticking.current.delete(item));
     },
     [mutate, boot.workspace.id],
   );
@@ -1831,10 +1836,10 @@ export default function WorkspaceApp({
       const result = await api<{ changed?: boolean }>("/api/command", {
         action: "journal.roll",
         workspaceId: boot.workspace.id,
-        ...(pageId ? { pageId } : {}),
+        ...(!!pageId && { pageId }),
         date,
         zone: localZone(),
-        ...(recreate ? { recreate: true } : {}),
+        ...(recreate && { recreate: true }),
       });
       if (result?.changed) await refresh();
       return result;
@@ -1863,15 +1868,15 @@ export default function WorkspaceApp({
         const same = result.dayId === draftData.page.id && result.generation === draftData.generation;
         if (!same) {
           notify(t("Die Seite für heute wurde inzwischen angelegt und wird geöffnet.", "Today's page was created meanwhile and opens now."));
-          void openPageRef.current(result.dayId);
-        } else void refresh();
+          runWorkspaceAction(openPageRef.current(result.dayId));
+        } else refreshInBackground();
         return same;
       })();
       draftCreations.current.set(key, promise);
       promise.catch(() => draftCreations.current.delete(key));
       return promise;
     },
-    [boot.workspace.id, refresh, notify, t],
+    [boot.workspace.id, refreshInBackground, notify, t],
   );
   // Today's journal entry without a connection (#333, modules/journal/journal-offline.ts):
   // a page on this device only, whose text is appended to the day once the
@@ -1999,18 +2004,17 @@ export default function WorkspaceApp({
         try {
           indexedDB.deleteDatabase(`flowplan:${bootRef.current.user.id}:${id}:page:offline`);
         } catch {}
-        void refresh().catch(() => {});
+        refreshInBackground();
         if (result.dayId && currentId.current === id && screenRef.current === "page") {
           notify(t("Dein offline geschriebener Text steht jetzt in der Seite des Tages.", "What you wrote offline is now on the day's page."));
-          void openPageRef.current(result.dayId);
+          runWorkspaceAction(openPageRef.current(result.dayId));
         }
         return result.dayId || null;
-      })();
+      })().finally(() => offlineFlushes.current.delete(id));
       offlineFlushes.current.set(id, promise);
-      void promise.finally(() => offlineFlushes.current.delete(id));
       return promise;
     },
-    [readOfflineJournal, writeOfflineJournal, keepOfflineText, refresh, notify, t],
+    [readOfflineJournal, writeOfflineJournal, keepOfflineText, refreshInBackground, notify, t],
   );
   const flushOfflineDayRef = useRef(flushOfflineDay);
   flushOfflineDayRef.current = flushOfflineDay;
@@ -2018,7 +2022,7 @@ export default function WorkspaceApp({
   useEffect(() => {
     const flushAll = () => {
       if (deviceOffline()) return;
-      for (const entry of readOfflineJournal()) void flushOfflineDay(entry.id);
+      for (const entry of readOfflineJournal()) runWorkspaceAction(flushOfflineDay(entry.id));
     };
     flushAll();
     window.addEventListener("online", flushAll);
@@ -2048,11 +2052,7 @@ export default function WorkspaceApp({
   }, [hasJournal, rollJournal]);
   // "Arbeitsbereich erstellen" from elsewhere (Settings → Arbeitsbereich →
   // Allgemein): the configurator opens over it.
-  useEffect(() => {
-    const open = () => setNewWorkspace(true);
-    window.addEventListener("flowplan:create-workspace", open);
-    return () => window.removeEventListener("flowplan:create-workspace", open);
-  }, []);
+  useWindowListener("flowplan:create-workspace", () => setNewWorkspace(true));
   const act = useCallback(
     async (b: Record<string, unknown>, retry?: () => void) => {
       try {
@@ -2092,7 +2092,7 @@ export default function WorkspaceApp({
     if (screenRef.current === "collection" && collectionId === c.id) go("home");
     showUndo(t(`Sammlung „${c.name}“ gelöscht.`, `Collection “${c.name}” deleted.`), () => act({ action: "collection.restore", collectionId: c.id }));
   };
-  const reorderCollections = (order: string[]) => void act({ action: "collection.reorder", workspaceId: boot.workspace.id, order });
+  const reorderCollections = (order: string[]) => runWorkspaceAction(act({ action: "collection.reorder", workspaceId: boot.workspace.id, order }));
   // "Rückgängig" in the toast (or Mod+Z while it shows): the inverse
   // commands, built from the current state, one after the other.
   undoRef.current = async (plan: UndoPlan) => {
@@ -2102,7 +2102,7 @@ export default function WorkspaceApp({
         await mutate(command);
       }
       showToast({ text: tr("Rückgängig gemacht", "Undone") });
-      if (plan.reopen) void openPageRef.current(plan.reopen);
+      if (plan.reopen) runWorkspaceAction(openPageRef.current(plan.reopen));
     } catch (e) {
       notifyError(e);
     }
@@ -2155,7 +2155,7 @@ export default function WorkspaceApp({
     const b = bootRef.current;
     // The catalog is loaded on demand (modules/templates/template-catalog-client.ts).
     const template = change.starterTemplate ? (await loadCatalog(CATALOG_LOCALE))[change.starterTemplate] : undefined;
-    return buildLocalPage(change, { ...localPageOf(change, b.user.id, state) }, tr, template) as unknown as PageData;
+    return buildLocalPage(change, { ...localPageOf(change, b.user.id, state) }, tr, template) as PageData;
   }, []);
   // For "Retry" on a page that failed to open.
   const openPageRef = useRef<(id: string, target?: PageLocation, keepNav?: boolean) => Promise<void>>(async () => {});
@@ -2192,7 +2192,7 @@ export default function WorkspaceApp({
         navigationPending.current = false;
         const hash = pageLocationHash({ pageId: id });
         if (location.hash !== hash) location.hash = hash;
-        if (!deviceOffline()) void flushOfflineDayRef.current(id);
+        if (!deviceOffline()) runWorkspaceAction(flushOfflineDayRef.current(id));
         return;
       }
       // A page made offline (#370): built here until the queue created it.
@@ -2222,7 +2222,7 @@ export default function WorkspaceApp({
         } catch (error) {
           if (version !== navigationVersion.current || screenRef.current !== "page") return;
           setData(null);
-          notifyError(error, () => void openPageRef.current(id, target));
+          notifyError(error, () => runWorkspaceAction(openPageRef.current(id, target)));
         } finally {
           if (version === navigationVersion.current) {
             navigationPending.current = false;
@@ -2262,9 +2262,9 @@ export default function WorkspaceApp({
           setData(null);
           setBusy(true);
           // Loaded ahead a moment ago (hover, touch): shown as soon as it is there.
-          void pendingPrefetch(pageKey(id))?.then(() => {
+          pendingPrefetch(pageKey(id))?.then(() => {
             if (busyRef.current) showKept(appCache().get<PageData>(pageKey(id))?.value);
-          });
+          }).catch(preloadFailed);
         },
         { kind: "page" },
       );
@@ -2302,7 +2302,7 @@ export default function WorkspaceApp({
         }
         // A draft day that exists by now answers with the day itself.
         if (currentId.current === id && p.page.id !== id) {
-          void openPageRef.current(p.page.id, target);
+          runWorkspaceAction(openPageRef.current(p.page.id, target));
           return;
         }
         if (currentId.current === id) {
@@ -2331,7 +2331,7 @@ export default function WorkspaceApp({
         const kind = classifyError(e).kind;
         if (version === navigationVersion.current)
           reportError(e, {
-            retry: kind === "offline" || kind === "server" ? () => void openPageRef.current(id, target) : undefined,
+            retry: kind === "offline" || kind === "server" ? () => runWorkspaceAction(openPageRef.current(id, target)) : undefined,
             background: keptShown && currentId.current === id,
           });
         // Opened without a connection and without a kept copy (a journal is
@@ -2341,7 +2341,7 @@ export default function WorkspaceApp({
         if (kind === "offline" && !keptShown && deviceOffline() && version === navigationVersion.current) {
           const again = () => {
             if (version === navigationVersion.current && currentId.current === id && screenRef.current === "page" && !dataRef.current)
-              void openPageRef.current(id, target);
+              runWorkspaceAction(openPageRef.current(id, target));
           };
           window.addEventListener("online", again, { once: true });
         }
@@ -2352,7 +2352,7 @@ export default function WorkspaceApp({
           setRevalidating(false);
           if (bootMissed.current) {
             bootMissed.current = false;
-            void refresh({ page: false }).catch(() => {});
+            refresh({ page: false }).catch(refreshFailed);
           }
         }
       }
@@ -2367,7 +2367,7 @@ export default function WorkspaceApp({
   tabsRef.current = tabs;
   const openSplit = useCallback(
     (id: string, from?: number) => {
-      if (!tabsRef.current.on) return void openPage(id);
+      if (!tabsRef.current.on) return runWorkspaceAction(openPage(id));
       tabsRef.current.openPlace(`page=${id}`, "side", from);
     },
     [openPage],
@@ -2379,18 +2379,14 @@ export default function WorkspaceApp({
   // Right-click on a page of an overview (an element with data-open-page):
   // the three ways (modules/app-shell/ui/open-as-menu.tsx).
   const [openAsMenu, setOpenAsMenu] = useState<{ x: number; y: number; id: string; title: string; origin: HTMLElement } | null>(null);
-  useEffect(() => {
-    const menu = (event: MouseEvent) => {
-      const origin = (event.target as Element | null)?.closest?.<HTMLElement>("[data-open-page]");
-      const id = origin?.dataset.openPage;
-      if (!origin || !id || event.defaultPrevented) return;
-      event.preventDefault();
-      const box = origin.getBoundingClientRect();
-      setOpenAsMenu({ x: event.clientX || box.left + 12, y: event.clientY || box.bottom, id, title: origin.dataset.openTitle || origin.textContent?.trim() || "", origin });
-    };
-    document.addEventListener("contextmenu", menu);
-    return () => document.removeEventListener("contextmenu", menu);
-  }, []);
+  useDocumentListener("contextmenu", (event) => {
+    const origin = (event.target as Element | null)?.closest?.<HTMLElement>("[data-open-page]");
+    const id = origin?.dataset.openPage;
+    if (!origin || !id || event.defaultPrevented) return;
+    event.preventDefault();
+    const box = origin.getBoundingClientRect();
+    setOpenAsMenu({ x: event.clientX || box.left + 12, y: event.clientY || box.bottom, id, title: origin.dataset.openTitle || origin.textContent?.trim() || "", origin });
+  });
   // `keepNav`: the drawer on phones stays open – a workspace switched in
   // the sidebar shows its pages there to pick one (see switchWorkspace).
   function go(s: Screen, keepNav = false) {
@@ -2442,7 +2438,7 @@ export default function WorkspaceApp({
           return;
         }
         if (currentId.current !== target.pageId || screenRef.current !== "page")
-          void openPage(target.pageId, target, keepNav);
+          runWorkspaceAction(openPage(target.pageId, target, keepNav));
         // A block link (#88): scroll to the block, which flashes; the block
         // then leaves the address, so the same link works again.
         if (target.blockId) {
@@ -2537,7 +2533,7 @@ export default function WorkspaceApp({
           );
         } else if (!keepNav) setMobile(false);
         // The start page shows recently opened and edited pages: current.
-        if (fragment === "home") void refresh().catch(() => {});
+        if (fragment === "home") refreshInBackground();
       } else if (fragment === "search" || fragment === "new" || fragment === "capture") {
         // Quick actions of the mobile app and the home screen icon (long press).
         if (fragment === "search") openSearch();
@@ -2565,7 +2561,7 @@ export default function WorkspaceApp({
           screenRef.current === "page" && currentId.current ? `page=${currentId.current}` : screenRef.current || "home";
         window.history.replaceState(null, "", `${location.pathname}#${back}`);
         if (workspace && /^[0-9a-f-]{36}$/i.test(workspace) && workspace !== currentWorkspace.current)
-          void switchWorkspace(workspace);
+          runWorkspaceAction(switchWorkspace(workspace));
         if (text !== null) openSearch({ query: text.slice(0, 200) });
       }
     };
@@ -2613,7 +2609,7 @@ export default function WorkspaceApp({
         if (target) {
           e.preventDefault();
           cancelPendingSequence();
-          if (target.id !== currentWorkspace.current) void switchWorkspace(target.id);
+          if (target.id !== currentWorkspace.current) runWorkspaceAction(switchWorkspace(target.id));
           return;
         }
       }
@@ -2671,7 +2667,7 @@ export default function WorkspaceApp({
       window.removeEventListener("offline", network);
       window.removeEventListener(SIGNED_OUT_EVENT, signedOut);
     };
-  }, [initial.pages, openPage, notify, openSearch]);
+  }, [initial.pages, openPage, notify, openSearch, refreshInBackground]);
   useEffect(() => {
     if (hydrated) window.dispatchEvent(new Event(WORKSPACE_READY));
   }, [hydrated]);
@@ -2685,33 +2681,30 @@ export default function WorkspaceApp({
     if (!useTemplate || templateUsed.current) return;
     templateUsed.current = true;
     window.history.replaceState(null, "", location.pathname + location.hash);
-    void (async () => {
-      try {
-        const space = boot.spaces.find((s) =>
-          ["owner", "editor"].includes((s as { role?: string }).role || "editor"),
-        );
-        // The "New page" dialog with the template chosen: the name first,
-        // the template's as a start (#213).
-        const sid = space?.id || boot.spaces[0]?.id || "";
-        // A template that comes with Flowplan (public gallery).
-        if (useTemplate.startsWith("starter:")) {
-          const key = useTemplate.slice(8);
-          const builtIn = (await loadCatalog(CATALOG_LOCALE))[key];
-          if (!builtIn) throw new Error(t("Diese Vorlage ist nicht mehr verfügbar.", "This template is no longer available."));
-          newPageFromTemplate({ starter: key, name: builtIn.name, kind: builtIn.kind }, sid, null, false);
-          return;
-        }
-        const list = await api<{ id: string; name: string; kind: string }[]>(
-          `/api/templates?workspace=${boot.workspace.id}`,
-        );
-        const template = list.find((t) => t.id === useTemplate);
-        if (!template)
-          throw new Error(t("Diese Vorlage ist nicht mehr verfügbar.", "This template is no longer available."));
-        newPageFromTemplate({ saved: template.id, name: template.name, kind: template.kind }, sid, null, false);
-      } catch (e) {
-        notifyError(e);
+    const applyTemplate = async () => {
+      const space = boot.spaces.find((s) =>
+        ["owner", "editor"].includes((s as { role?: string }).role || "editor"),
+      );
+      // The "New page" dialog with the template chosen: the name first,
+      // the template's as a start (#213).
+      const sid = space?.id || boot.spaces[0]?.id || "";
+      // A template that comes with Flowplan (public gallery).
+      if (useTemplate.startsWith("starter:")) {
+        const key = useTemplate.slice(8);
+        const builtIn = (await loadCatalog(CATALOG_LOCALE))[key];
+        if (!builtIn) throw new Error(t("Diese Vorlage ist nicht mehr verfügbar.", "This template is no longer available."));
+        newPageFromTemplate({ starter: key, name: builtIn.name, kind: builtIn.kind }, sid, null, false);
+        return;
       }
-    })();
+      const list = await api<{ id: string; name: string; kind: string }[]>(
+        `/api/templates?workspace=${boot.workspace.id}`,
+      );
+      const template = list.find((t) => t.id === useTemplate);
+      if (!template)
+        throw new Error(t("Diese Vorlage ist nicht mehr verfügbar.", "This template is no longer available."));
+      newPageFromTemplate({ saved: template.id, name: template.name, kind: template.kind }, sid, null, false);
+    };
+    applyTemplate().catch(notifyError);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [useTemplate]);
   // The offline copy follows the workspace while the app is open.
@@ -2731,12 +2724,12 @@ export default function WorkspaceApp({
     if (!offlineKeep.enabled) return;
     let stopped = false;
     const timer = setTimeout(() => {
-      void offlineMarker().then((marker) => {
+      offlineMarker().then((marker) => {
         const build = document.querySelector<HTMLMetaElement>(`meta[name="${BUILD_META}"]`)?.content;
         if (stopped || !marker || deviceOffline() || appCopyHolds(marker.app, build)) return;
-        for (const load of [loadEditor, loadDatabaseView, loadWhiteboard, loadNotebookView]) void load().catch(() => {});
-        void loadCatalog(CATALOG_LOCALE).catch(() => {});
-      }).catch(() => {});
+        for (const load of [loadEditor, loadDatabaseView, loadWhiteboard, loadNotebookView]) load().catch(preloadFailed);
+        loadCatalog(CATALOG_LOCALE).catch(preloadFailed);
+      }).catch(preloadFailed);
     }, 4000);
     return () => {
       stopped = true;
@@ -2745,9 +2738,9 @@ export default function WorkspaceApp({
   }, [offlineKeep.enabled]);
   // The service worker serves offline copies once enabled in the settings.
   useEffect(() => {
-    void registerServiceWorker()
+    registerServiceWorker()
       .then(() => checkOfflineOwner(boot.user.id))
-      .catch(() => undefined);
+      .catch(backgroundFailure("offline setup"));
   }, [boot.user.id]);
   // The workspace's live signal (#383, modules/ui/ui/workspace-live.ts): what
   // changed is fetched when it changes; the timed refresh below is then
@@ -2763,11 +2756,11 @@ export default function WorkspaceApp({
     return visiblePoll(() => {
       if (polling) return;
       polling = true;
-      void refresh()
-        .catch(() => {})
+      refresh()
         .finally(() => {
           polling = false;
-        });
+        })
+        .catch(refreshFailed);
     }, live ? LIVE_REFRESH_MS : POLL_REFRESH_MS);
   }, [refresh, live]);
   // With the signal, the open page in between: the person stays present on it.
@@ -2777,11 +2770,11 @@ export default function WorkspaceApp({
     return visiblePoll(() => {
       if (polling) return;
       polling = true;
-      void refresh({ boot: false })
-        .catch(() => {})
+      refresh({ boot: false })
         .finally(() => {
           polling = false;
-        });
+        })
+        .catch(refreshFailed);
     }, PRESENCE_REFRESH_MS);
   }, [refresh, live]);
   // Editing or reading by default (#938, modules/document-model/page-mode-client.ts).
@@ -3101,7 +3094,7 @@ export default function WorkspaceApp({
   // The browser tab's title (#1083, modules/app-shell/tab-title.ts): the open page's or
   // record's title as shown, a screen's name; in end-to-end encrypted
   // spaces only the space's name.
-  const tabSpace = (id: string | null | undefined) => (id ? (boot.spaces.find((sp) => sp.id === id) as { name: string; encrypted?: number } | undefined) : undefined);
+  const tabSpace = (id: string | null | undefined): { name: string; encrypted?: number } | undefined => (id ? boot.spaces.find((sp) => sp.id === id) : undefined);
   const tabPlaceNow = ((): TabPlace | null => {
     const view = (name: string): TabPlace => ({ kind: "view", name });
     switch (screen) {
@@ -3248,16 +3241,9 @@ export default function WorkspaceApp({
   useEffect(() => setCanCreatePages(canCreate), [canCreate]);
   // A page created from inside a document (a table turned into a database,
   // #118) shows in the sidebar at once instead of on the next poll.
-  useEffect(() => {
-    const changed = () => void refresh().catch(() => {});
-    window.addEventListener("flowplan:pages-changed", changed);
-    // The person picked another AI model (#538, modules/ai/ui/ai-model-choice.tsx).
-    window.addEventListener("flowplan:ai-changed", changed);
-    return () => {
-      window.removeEventListener("flowplan:pages-changed", changed);
-      window.removeEventListener("flowplan:ai-changed", changed);
-    };
-  }, [refresh]);
+  useWindowListener("flowplan:pages-changed", refreshInBackground);
+  // The person picked another AI model (#538, modules/ai/ui/ai-model-choice.tsx).
+  useWindowListener("flowplan:ai-changed", refreshInBackground);
   // The order of the spaces (issue #48, modules/workspaces/space-order.ts): workspace
   // owners drag a space by its header or use "Nach oben"/"Nach unten" in its
   // "…" menu. Only the spaces shown here are sent; the others keep their place.
@@ -3342,16 +3328,8 @@ export default function WorkspaceApp({
     [boot.workspace.id, boot.workspace.role, boot.user.id, boot.user.name, boot.members, boot.spaces, writableSpaces, boot.instance?.mail, boot.myLimits?.mediaServer, hiddenModules],
   );
   const meetingDatabases = useMemo(() => activePages.filter((p) => p.kind === "database").map((p) => ({ id: p.id, title: p.title || t("Ohne Titel", "Untitled") })), [activePages, t]);
-  useEffect(() => {
-    const plan = (e: Event) => setPlanning((e as CustomEvent<PlanMeeting>).detail ?? {});
-    const connect = (e: Event) => setConnectingCalendar((e as CustomEvent<ConnectCalendar>).detail ?? {});
-    window.addEventListener(PLAN_MEETING_EVENT, plan);
-    window.addEventListener(CONNECT_CALENDAR_EVENT, connect);
-    return () => {
-      window.removeEventListener(PLAN_MEETING_EVENT, plan);
-      window.removeEventListener(CONNECT_CALENDAR_EVENT, connect);
-    };
-  }, []);
+  useWindowListener(PLAN_MEETING_EVENT, (event) => setPlanning((event as CustomEvent<PlanMeeting>).detail ?? {}));
+  useWindowListener(CONNECT_CALENDAR_EVENT, (event) => setConnectingCalendar((event as CustomEvent<ConnectCalendar>).detail ?? {}));
   // "Kalender verbinden": the journals and databases one may change here.
   const calendarTargets = useMemo(() => {
     const writable = (p: (typeof activePages)[number]) => boot.workspace.role !== "viewer" && (!writableSpaces || writableSpaces.has(p.space_id));
@@ -3593,12 +3571,12 @@ export default function WorkspaceApp({
   };
   const filePages = useFilePageUploads({
     onCreated: filePagesCreated,
-    onOpen: (id) => void openPage(id),
+    onOpen: (id) => runWorkspaceAction(openPage(id)),
     onSheets: (files, place) => setSheetDatabases({ files, place }),
     // Files dropped on a database (#905): the view shows the new records;
     // "Rückgängig" moves them all to the trash again.
     onRecords: (records) => {
-      void refresh().catch(() => {});
+      refreshInBackground();
       const byDatabase = new Map<string, string[]>();
       for (const r of records) byDatabase.set(r.pageId, [...(byDatabase.get(r.pageId) || []), r.rowId]);
       showUndo(
@@ -3607,7 +3585,7 @@ export default function WorkspaceApp({
           for (const [db, rows] of byDatabase)
             for (let i = 0; i < rows.length; i += ROWS_BULK_MAX)
               await act({ action: "rows.bulk", pageId: db, operation: "delete", rows: rows.slice(i, i + ROWS_BULK_MAX).map((id) => ({ id, version: 1 })) });
-          void refresh().catch(() => {});
+          refreshInBackground();
         },
       );
     },
@@ -3617,7 +3595,7 @@ export default function WorkspaceApp({
   const [filesDrop, setFilesDrop] = useState<{ files: File[]; databaseId: string; spaceId: string; title: string; options: FileFieldOptions } | null>(null);
   const dropFilesOnDatabase = (dropped: Dropped, database: Page) => {
     if (!dropped.length || needsConnection()) return;
-    void resolveDropped(dropped).then(async ({ files, errors }) => {
+    runWorkspaceAction(resolveDropped(dropped).then(async ({ files, errors }) => {
       for (const error of errors) reportError(error);
       if (!files.length) return;
       let options: FileFieldOptions;
@@ -3630,26 +3608,18 @@ export default function WorkspaceApp({
       const place = { spaceId: database.space_id, parentId: null };
       if (options.fileFields.length === 1) filePages.upload(files, { ...place, record: { databaseId: database.id, fileField: options.fileFields[0].id } });
       else setFilesDrop({ files, databaseId: database.id, spaceId: database.space_id, title: database.title, options });
-    });
+    }));
   };
   const [sheetDatabases, setSheetDatabases] = useState<{ files: File[]; place: FilePagePlace } | null>(null);
   // Where files from the computer are being dragged: "s:<space>" or "p:<page>".
   const [fileDrop, setFileDrop] = useState<string | null>(null);
   const [fileUploadDialog, setFileUploadDialog] = useState(false);
-  useEffect(() => {
-    // Dropped elsewhere or dragged out of the window: no highlight left.
-    const end = (e: DragEvent) => {
-      if (e.type !== "dragleave" || !e.relatedTarget) setFileDrop(null);
-    };
-    window.addEventListener("drop", end);
-    window.addEventListener("dragend", end);
-    document.addEventListener("dragleave", end);
-    return () => {
-      window.removeEventListener("drop", end);
-      window.removeEventListener("dragend", end);
-      document.removeEventListener("dragleave", end);
-    };
-  }, []);
+  // Dropped elsewhere or dragged out of the window: no highlight left.
+  useWindowListener("drop", () => setFileDrop(null));
+  useWindowListener("dragend", () => setFileDrop(null));
+  useDocumentListener("dragleave", (event) => {
+    if (!event.relatedTarget) setFileDrop(null);
+  });
   const filePagesAllowed = (sid: string, parentId: string | null) => {
     if (!canCreate) return false;
     const space = boot.spaces.find((s) => s.id === sid) as { encrypted?: number; encrypt_titles?: number } | undefined;
@@ -3674,10 +3644,10 @@ export default function WorkspaceApp({
   // folder) goes up zipped, another folder gets a message (#799).
   const uploadFilePages = (dropped: Dropped, sid: string, parentId: string | null) => {
     if (!dropped.length || !filePagesAllowed(sid, parentId)) return;
-    void resolveDropped(dropped).then(({ files, errors }) => {
+    runWorkspaceAction(resolveDropped(dropped).then(({ files, errors }) => {
       for (const error of errors) reportError(error);
       if (files.length) filePages.upload(files, { spaceId: sid, parentId });
-    });
+    }));
   };
   // The file picker, from a click.
   // `databases`: a .csv, .xlsx or .numbers becomes a database ("Neue Seite", #779).
@@ -3720,7 +3690,7 @@ export default function WorkspaceApp({
       // A page the list does not have yet (made elsewhere a moment ago): asked for.
       const host =
         activePages.find((p) => p.id === hostId) ??
-        (deviceOffline() ? undefined : (await api<{ page: Page }>(`/api/pages/${hostId}`).catch(() => null))?.page);
+        (deviceOffline() ? undefined : (await api<{ page: Page }>(`/api/pages/${hostId}`)).page);
       if (!host) throw new Error(t("Die Seite wurde nicht gefunden.", "The page was not found."));
       const title = t("Ohne Titel", "Untitled");
       const space = boot.spaces.find((s) => s.id === host.space_id) as { encrypted?: number; encrypt_titles?: number } | undefined;
@@ -3755,7 +3725,7 @@ export default function WorkspaceApp({
         workspaceId: host.workspace_id,
         spaceId: host.space_id,
         parentId: host.id,
-        ...(rowId ? { parentRowId: rowId } : {}),
+        ...(!!rowId && { parentRowId: rowId }),
         title: encrypted ? ENCRYPTED_TITLE : title,
         kind: "document",
       });
@@ -3779,7 +3749,7 @@ export default function WorkspaceApp({
       location.hash = pageLocationHash({ pageId: id });
     },
   };
-  useEffect(
+  useSubscription(
     () =>
       setSubPageCreator({
         create: (hostId, rowId) => subPageImpl.current!.create(hostId, rowId),
@@ -3825,7 +3795,7 @@ export default function WorkspaceApp({
     while (parent) {
       const page = pages.find((p) => p.id === parent);
       if (page && !page.deleted_at) {
-        void openPage(page.id);
+        runWorkspaceAction(openPage(page.id));
         return;
       }
       parent = page?.parent_id ?? null;
@@ -3845,7 +3815,7 @@ export default function WorkspaceApp({
   // The own order of the workspaces (#991): shown at once, saved for the
   // person on every device.
   function reorderWorkspaces(ids: string[]) {
-    void mutate({ action: "profile.workspaceOrder", workspaceIds: ids }).catch((e) => notifyError(e));
+    mutate({ action: "profile.workspaceOrder", workspaceIds: ids }).catch((e) => notifyError(e));
   }
   // `fromSidebar`: switched in the sidebar's workspace menu (or a workspace
   // created there). On phones the drawer then stays open, showing the new
@@ -3879,7 +3849,7 @@ export default function WorkspaceApp({
       setSpaceId(b.spaces[0]?.id || "");
     } catch (e) {
       if (kept && version === navigationVersion.current) setBoot(previous);
-      if (version === navigationVersion.current) notifyError(e, () => void switchWorkspace(id, { fromSidebar }));
+      if (version === navigationVersion.current) notifyError(e, () => runWorkspaceAction(switchWorkspace(id, { fromSidebar })));
     } finally {
       if (version === navigationVersion.current)
         navigationPending.current = false;
@@ -3954,32 +3924,32 @@ export default function WorkspaceApp({
     return (
       <>
         {canCreate && toLock > 0 && (
-          <Dropdown.Item className="dropdown-item" disabled={bulkBusy || tooManyPages} onSelect={() => void bulkPages("lock")}>
+          <Dropdown.Item className="dropdown-item" disabled={bulkBusy || tooManyPages} onSelect={() => runWorkspaceAction(bulkPages("lock"))}>
             <Lock />
             {count(toLock, t("Seiten sperren", "Lock pages"), t(`${pagesLabel(toLock)} sperren`, `Lock ${pagesLabel(toLock)}`))}
           </Dropdown.Item>
         )}
         {canCreate && toLock < n && (
-          <Dropdown.Item className="dropdown-item" disabled={bulkBusy || tooManyPages} onSelect={() => void bulkPages("unlock")}>
+          <Dropdown.Item className="dropdown-item" disabled={bulkBusy || tooManyPages} onSelect={() => runWorkspaceAction(bulkPages("unlock"))}>
             <LockOpen />
             {count(n - toLock, t("Seiten entsperren", "Unlock pages"), t(`${pagesLabel(n - toLock)} entsperren`, `Unlock ${pagesLabel(n - toLock)}`))}
           </Dropdown.Item>
         )}
         {toStar > 0 && (
-          <Dropdown.Item className="dropdown-item" disabled={bulkBusy || tooManyPages} onSelect={() => void bulkPages("favorite")}>
+          <Dropdown.Item className="dropdown-item" disabled={bulkBusy || tooManyPages} onSelect={() => runWorkspaceAction(bulkPages("favorite"))}>
             <Star />
             {count(toStar, t("Zu Favoriten", "Add to favourites"), t(`${pagesLabel(toStar)} zu Favoriten`, `Add ${pagesLabel(toStar)} to favourites`))}
           </Dropdown.Item>
         )}
         {toStar < n && (
-          <Dropdown.Item className="dropdown-item" disabled={bulkBusy || tooManyPages} onSelect={() => void bulkPages("unfavorite")}>
+          <Dropdown.Item className="dropdown-item" disabled={bulkBusy || tooManyPages} onSelect={() => runWorkspaceAction(bulkPages("unfavorite"))}>
             <Star />
             {count(n - toStar, t("Aus Favoriten entfernen", "Remove from favourites"), t(`${pagesLabel(n - toStar)} aus Favoriten entfernen`, `Remove ${pagesLabel(n - toStar)} from favourites`))}
           </Dropdown.Item>
         )}
         {/* Archive the selection with its sub-pages (#806); pages the
             person may not change are skipped. */}
-        <Dropdown.Item className="dropdown-item" disabled={!n || bulkBusy || tooManyPages} onSelect={() => void bulkPages("archive")}>
+        <Dropdown.Item className="dropdown-item" disabled={!n || bulkBusy || tooManyPages} onSelect={() => runWorkspaceAction(bulkPages("archive"))}>
           <Archive />
           {t("Archivieren", "Archive")}
         </Dropdown.Item>
@@ -4063,7 +4033,7 @@ export default function WorkspaceApp({
       setToRecords({ pageIds: selectedPages.filter((id) => id !== database.id), databaseId: database.id });
       return;
     }
-    void bulkPages("move", target);
+    runWorkspaceAction(bulkPages("move", target));
   }
   async function bulkPages(
     operation: "delete" | "duplicate" | "move" | "lock" | "unlock" | "favorite" | "unfavorite" | "archive",
@@ -4085,7 +4055,7 @@ export default function WorkspaceApp({
             : destination.startsWith("beside:")
               ? { pageId: destination.split(":")[2] }
               : { spaceId: destination.slice(6) },
-        (plan) => bulkPages("move", destination, plan ?? ({} as MetaPlan)),
+        (plan) => bulkPages("move", destination, plan ?? {}),
       );
     }
     setBulkBusy(true);
@@ -4096,7 +4066,7 @@ export default function WorkspaceApp({
         workspaceId: boot.workspace.id,
         operation,
         pageIds: selectedPages,
-        ...(meta && Object.keys(meta).length ? { meta } : {}),
+        ...(!!meta && Object.keys(meta).length > 0 && { meta }),
         ...(destination?.startsWith("page:")
           ? { parentId: destination.slice(5) }
           : destination?.startsWith("record:")
@@ -4197,15 +4167,15 @@ export default function WorkspaceApp({
     // Several selected pages: as the bulk move, inside or beside the target.
     if (draggedPages(source).length > 1) {
       if (selectedPages.includes(targetId)) return;
-      void bulkPages("move", placement === "inside" ? `page:${targetId}` : `beside:${placement}:${targetId}`);
+      runWorkspaceAction(bulkPages("move", placement === "inside" ? `page:${targetId}` : `beside:${placement}:${targetId}`));
       return;
     }
-    void movingChecked([source], { pageId: targetId }, async (meta) => {
+    runWorkspaceAction(movingChecked([source], { pageId: targetId }, async (meta) => {
       markTreeMove();
-      const result = await act({ action: "page.move", pageId: source, targetId, placement, ...(meta ? { meta } : {}) });
+      const result = await act({ action: "page.move", pageId: source, targetId, placement, ...(!!meta && { meta }) });
       if (result) treeHaptic("success");
       return result;
-    });
+    }));
   }
   // Moves a page dropped by the handle onto a row of the tree.
   treeHandleDropRef.current = (source, x, y) => {
@@ -4260,29 +4230,21 @@ export default function WorkspaceApp({
     const target = titledPages.find((p) => p.id === from.targetPageId);
     if (!target || target.kind !== "database" || !from.pageId || !from.rowId || from.pageId === target.id) return;
     const mode = from.copy ? "copy" : "move";
-    void act({ action: "rows.transfer", pageId: from.pageId, rowIds: [from.rowId], targetPageId: target.id, mode }).then((result) => {
+    runWorkspaceAction(act({ action: "rows.transfer", pageId: from.pageId, rowIds: [from.rowId], targetPageId: target.id, mode }).then((result) => {
       if (result)
         notify(mode === "move" ? t(`Eintrag nach „${target.title}“ verschoben.`, `Record moved to “${target.title}”.`) : t(`Eintrag nach „${target.title}“ kopiert.`, `Record copied to “${target.title}”.`));
-    });
+    }));
   };
-  useEffect(() => {
-    const over = (e: Event) => {
-      const id = (e as CustomEvent<RecordOverDetail>).detail.targetPageId;
-      setTreeDrop((current) =>
-        id ? { id, placement: "records" } : current?.placement === "records" ? null : current,
-      );
-    };
-    const drop = (e: Event) => {
-      setTreeDrop(null);
-      recordDropRef.current((e as CustomEvent<RecordDropDetail>).detail);
-    };
-    window.addEventListener(RECORD_OVER_EVENT, over);
-    window.addEventListener(RECORD_DROP_EVENT, drop);
-    return () => {
-      window.removeEventListener(RECORD_OVER_EVENT, over);
-      window.removeEventListener(RECORD_DROP_EVENT, drop);
-    };
-  }, []);
+  useWindowListener(RECORD_OVER_EVENT, (e) => {
+    const id = (e as CustomEvent<RecordOverDetail>).detail.targetPageId;
+    setTreeDrop((current) =>
+      id ? { id, placement: "records" } : current?.placement === "records" ? null : current,
+    );
+  });
+  useWindowListener(RECORD_DROP_EVENT, (e) => {
+    setTreeDrop(null);
+    recordDropRef.current((e as CustomEvent<RecordDropDetail>).detail);
+  });
   // Touch: holding a page for half a second opens its menu (phones have no
   // right click); moving the finger scrolls instead.
   const press = useRef<{ timer: ReturnType<typeof setTimeout>; x: number; y: number; opened: boolean } | null>(null);
@@ -4406,7 +4368,7 @@ export default function WorkspaceApp({
     }
     setDocListScreen(false);
     if (tabs.on && tabs.openPlace(`page=${id}`, "here")) return;
-    void openPage(id);
+    runWorkspaceAction(openPage(id));
   };
   const auxOpenFromList = (e: React.MouseEvent, id: string) => {
     if (e.button !== 1 || !tabs.on) return;
@@ -4530,7 +4492,7 @@ export default function WorkspaceApp({
       if (hasListedChildren(docIndex, p.id) && placeFromTree({ kind: "page", id: p.id })) return;
       // In the frame worked in (the right one shows it there).
       if (tabs.on && tabs.openPlace(`page=${p.id}`, "here")) return;
-      void openPage(p.id);
+      runWorkspaceAction(openPage(p.id));
     },
     auxOpen: (e, p) => {
       if (e.button !== 1 || !tabs.on) return;
@@ -4540,7 +4502,7 @@ export default function WorkspaceApp({
     handleDown: (e, id) => startTreeHandleDrag(e, id),
     // A journal's "+" offline opens today's entry (#333); other pages get a
     // sub-page made on the device (#370).
-    add: (p) => (p.kind === "journal" && deviceOffline() ? void openJournalToday(p.id) : addPage("document", p.id, p.space_id)),
+    add: (p) => (p.kind === "journal" && deviceOffline() ? runWorkspaceAction(openJournalToday(p.id)) : addPage("document", p.id, p.space_id)),
   });
   // Pages whose title matches the filter, plus all their parent pages.
   const filterMatches = (() => {
@@ -4657,7 +4619,7 @@ export default function WorkspaceApp({
       parentTree,
       // The root of a focused branch stays unfolded.
       fold: (fold) => !root && foldPage(p.id, fold),
-      activate: () => void openPage(p.id),
+      activate: () => runWorkspaceAction(openPage(p.id)),
     });
   }
   function treeNavKey(
@@ -4743,13 +4705,13 @@ export default function WorkspaceApp({
                 badge={
                   <>
                     {sub.visibility === "private" && <Lock size={12} className="subspace-lock" aria-label={t("Eigene Rechte", "Own access")} />}
-                    {count > 0 && <span className="nav-count flex-[none] pr-fixed-8 text-muted-foreground [font-size:var(--text-fixed-xs-plus)] [font-variant-numeric:tabular-nums]" aria-hidden="true">{count}</span>}
+                    {count > 0 && <span className="nav-count flex-none pr-fixed-8 text-muted-foreground [font-size:var(--text-fixed-xs-plus)] [font-variant-numeric:tabular-nums]" aria-hidden="true">{count}</span>}
                   </>
                 }
                 onFocus={setTreeFocus}
                 onKey={treeNavKey}
                 rowProps={{
-                  ...(subspaceDrop?.id === sub.id ? { "data-drop": subspaceDrop.placement } : {}),
+                  ...(subspaceDrop?.id === sub.id && { "data-drop": subspaceDrop.placement }),
                   onContextMenu: (e) => {
                     e.preventDefault();
                     // From the keyboard (menu key, Shift+F10) at the row.
@@ -4796,9 +4758,9 @@ export default function WorkspaceApp({
                     const placement = subspaceDrop?.id === sub.id ? subspaceDrop.placement : "before";
                     subspaceDragSource.current = null;
                     setSubspaceDrop(null);
-                    void reorderSubspaces(parentId, dropSpace(order, source.id, sub.id, placement), source.id);
+                    runWorkspaceAction(reorderSubspaces(parentId, dropSpace(order, source.id, sub.id, placement), source.id));
                   },
-                } as React.HTMLAttributes<HTMLDivElement>}
+                }}
                 tools={
                   <button
                     type="button"
@@ -4857,9 +4819,9 @@ export default function WorkspaceApp({
           openSubspace(sub.id);
         }}
         onSettings={manage || writesIn(sub.id) ? () => setSpaceManager({ space: sub }) : undefined}
-        onNewPage={writesIn(sub.id) ? () => void addPage("document", null, sub.id) : undefined}
+        onNewPage={writesIn(sub.id) ? () => addPage("document", null, sub.id) : undefined}
         onNewSubspace={writesIn(sub.id) && !encrypted && chain.length - 1 < SUBSPACE_DEPTH ? () => setNewSubspace({ id: sub.id, name: sub.name }) : undefined}
-        onMove={(delta) => void reorderSubspaces(parentId, moveSpaceBy(order, sub.id, delta), sub.id)}
+        onMove={(delta) => runWorkspaceAction(reorderSubspaces(parentId, moveSpaceBy(order, sub.id, delta), sub.id))}
         tree={{ pages: boot.pages, spaces: boot.spaces }}
         onFold={(changes) => folds.change(changes)}
         onCopyLink={async () => {
@@ -4870,7 +4832,7 @@ export default function WorkspaceApp({
             notifyError(t("Link konnte nicht kopiert werden.", "The link could not be copied."));
           }
         }}
-        onOffline={(keep) => void offlineKeep.toggle(item, keep)}
+        onOffline={(keep) => runWorkspaceAction(offlineKeep.toggle(item, keep))}
         onExport={encrypted ? undefined : () => setSpaceExport(sub.id)}
         onDelete={manage ? () => setSpaceManager({ space: sub, remove: true }) : undefined}
         onClose={close}
@@ -4907,7 +4869,7 @@ export default function WorkspaceApp({
   function openSubspace(id: string) {
     const sub = boot.spaces.find((sp) => sp.id === id);
     if (sub?.overview === "page" && sub.overview_page && activePages.some((p) => p.id === sub.overview_page)) {
-      void openPage(sub.overview_page);
+      runWorkspaceAction(openPage(sub.overview_page));
       return;
     }
     location.hash = subspaceHash(id);
@@ -4936,7 +4898,7 @@ export default function WorkspaceApp({
                 label={t("Heute", "Today")}
                 onFocus={setTreeFocus}
                 onKey={treeNavKey}
-                onActivate={() => void openJournalToday(journal.id)}
+                onActivate={() => runWorkspaceAction(openJournalToday(journal.id))}
               />
             );
           if (entry.kind === "day") return dayRow(entry.day, level, journal.id);
@@ -4956,7 +4918,7 @@ export default function WorkspaceApp({
                 onKey={treeNavKey}
                 onActivate={() => {
                   setRevealJournalDays(journal.id);
-                  void openPage(journal.id);
+                  runWorkspaceAction(openPage(journal.id));
                 }}
               />
             );
@@ -5010,11 +4972,11 @@ export default function WorkspaceApp({
     const moveHere = (source: string) =>
       // Several selected pages: all below the record (#926).
       draggedPages(source).length > 1
-        ? void bulkPages("move", `record:${database.id}:${r.rowId}`)
-        : void movingChecked([source], { pageId: database.id }, (meta) => {
+        ? runWorkspaceAction(bulkPages("move", `record:${database.id}:${r.rowId}`))
+        : runWorkspaceAction(movingChecked([source], { pageId: database.id }, (meta) => {
             markTreeMove();
-            return act({ action: "page.move", pageId: source, targetId: database.id, placement: "inside", parentRowId: r.rowId, ...(meta ? { meta } : {}) });
-          });
+            return act({ action: "page.move", pageId: source, targetId: database.id, placement: "inside", parentRowId: r.rowId, ...(!!meta && { meta }) });
+          }));
     return (
       <RecordTreeItem
         key={`record:${key}`}
@@ -5136,7 +5098,7 @@ export default function WorkspaceApp({
           <button type="button" className="icon-button tree-branch-up" title={upLabel} aria-label={upLabel} onClick={() => setTreeBranch(up, { moveFocus: true })}>
             <ArrowLeft size={14} />
           </button>
-          <nav className="tree-branch-path flex-[1] min-w-[0] self-center" aria-label={t("Pfad im Seitenbaum", "Path in the page tree")}>
+          <nav className="tree-branch-path flex-1 min-w-[0] self-center" aria-label={t("Pfad im Seitenbaum", "Path in the page tree")}>
             <ol>
               <li>
                 <button type="button" title={t("Ganzen Seitenbaum zeigen", "Show whole page tree")} onClick={() => setTreeBranch(null, { moveFocus: true })}>
@@ -5240,11 +5202,11 @@ export default function WorkspaceApp({
       today
         ? () => {
             setMobile(false);
-            void openJournalToday(p.id);
+            runWorkspaceAction(openJournalToday(p.id));
           }
         : () => {
             if (tabs.on && tabs.openPlace(`page=${p.id}`, "here")) return;
-            void openPage(p.id);
+            runWorkspaceAction(openPage(p.id));
           },
     ),
     ...(boot.favoriteRows ?? []).map((f) => () => {
@@ -5280,7 +5242,7 @@ export default function WorkspaceApp({
   }
   function openLastJournalToday() {
     const journal = journalsByUse()[0];
-    if (journal) void openJournalToday(journal.id);
+    if (journal) runWorkspaceAction(openJournalToday(journal.id));
     else notify(t("Es gibt noch kein Journal.", "There is no journal yet."));
   }
   // The command switches to the other look and keeps it.
@@ -5308,7 +5270,7 @@ export default function WorkspaceApp({
         label: list.length > 1 ? t(`Journal: Heute – ${journal.title || t("Ohne Titel", "Untitled")}`, `Journal: Today – ${journal.title || t("Ohne Titel", "Untitled")}`) : t("Journal: Heute", "Journal: Today"),
         keywords: `${t("tagebuch tag heute eintrag", "tagebuch tag heute diary day today entry journal")} ${journal.title}`,
         icon: CalendarCheck,
-        run: () => void openJournalToday(journal.id),
+        run: () => runWorkspaceAction(openJournalToday(journal.id)),
         module: "journal" as const,
         place: "journal" as const,
       })),
@@ -5319,7 +5281,7 @@ export default function WorkspaceApp({
       { label: t("Einführung ansehen", "Show introduction"), keywords: t("onboarding tour hilfe willkommen", "onboarding tour hilfe willkommen help welcome"), icon: Compass, run: () => { setOnboardingStep(undefined); setOnboarding(true); } },
       // The checklist after the introduction, hidden earlier (modules/onboarding/getting-started.ts).
       ...(boot.gettingStarted?.hidden
-        ? [{ label: t("Erste Schritte anzeigen", "Show getting started"), keywords: t("checkliste einstieg start", "checkliste einstieg start checklist onboarding getting started"), icon: CheckSquare, run: () => void mutate({ action: "gettingStarted.hide", workspaceId: boot.workspace.id, hidden: false }) }]
+        ? [{ label: t("Erste Schritte anzeigen", "Show getting started"), keywords: t("checkliste einstieg start", "checkliste einstieg start checklist onboarding getting started"), icon: CheckSquare, run: () => runWorkspaceAction(mutate({ action: "gettingStarted.hide", workspaceId: boot.workspace.id, hidden: false })) }]
         : []),
       // Administrators: the introduction's traffic lights for the instance.
       ...(boot.user.isAdmin
@@ -5405,11 +5367,11 @@ export default function WorkspaceApp({
       // Feedback (#846): report a bug, suggest an idea, ask in Discord – or
       // the instance's own form; none when the instance switched it off.
       ...feedback().map((entry) => ({ label: entry.label, keywords: entry.keywords, icon: entry.icon, run: () => openFeedbackEntry(entry) })),
-      { label: t("Über K-Note", "About K-Note"), keywords: t("über info version lizenz quellcode hilfe", "über info about version licence license source code help"), icon: InfoIcon, run: () => void (toPlace("settings/about") || (location.hash = "settings/about")) },
+      { label: t("Über K-Note", "About K-Note"), keywords: t("über info version lizenz quellcode hilfe", "über info about version licence license source code help"), icon: InfoIcon, run: () => { if (!toPlace("settings/about")) location.hash = "settings/about"; } },
       { label: t("Was ist neu", "What’s new"), keywords: t("neu neuigkeiten update version änderungen changelog versionshinweise", "neu neuigkeiten new news update version changes changelog release notes"), icon: Gift, run: openWhatsNew },
       // The instance's part of the settings (#532; formerly "Administration").
       ...(boot.user.isAdmin
-        ? [{ label: t("Einstellungen: Instanz", "Settings: instance"), keywords: t("admin administration instanz betrieb", "admin administration instanz betrieb instance operations"), icon: ShieldCheck, run: () => void (toPlace(settingsHash({ area: "admin" }).slice(1)) || (location.hash = settingsHash({ area: "admin" }))) }]
+        ? [{ label: t("Einstellungen: Instanz", "Settings: instance"), keywords: t("admin administration instanz betrieb", "admin administration instanz betrieb instance operations"), icon: ShieldCheck, run: () => { if (!toPlace(settingsHash({ area: "admin" }).slice(1))) location.hash = settingsHash({ area: "admin" }); } }]
         : []),
       { label: dark ? t("Helles Design", "Light theme") : t("Dunkles Design", "Dark theme"), keywords: "theme dark light nacht farbe", icon: dark ? Sun : Moon, run: toggleTheme },
       { label: t("Seitenleiste ein- oder ausblenden", "Show or hide sidebar"), keywords: "sidebar navigation", icon: SidebarSimple, run: toggleCollapsed },
@@ -5441,7 +5403,7 @@ export default function WorkspaceApp({
               keywords: "favorit stern",
               icon: Star,
               run: () =>
-                void act({ action: "favorite", pageId: openPageData.page.id, value: !boot.favorites.includes(openPageData.page.id) }),
+                runWorkspaceAction(act({ action: "favorite", pageId: openPageData.page.id, value: !boot.favorites.includes(openPageData.page.id) })),
             },
             ...(todayJournal
               ? [
@@ -5449,7 +5411,7 @@ export default function WorkspaceApp({
                     label: boot.todayFavorites?.includes(todayJournal.id) ? t("Heute aus Favoriten entfernen", "Remove today from favourites") : t("Heute zu Favoriten", "Add today to favourites"),
                     keywords: t("favorit stern journal tag heute", "favorit stern journal tag heute favourite favorite star journal day today"),
                     icon: CalendarDot,
-                    run: () => void toggleTodayFavorite(todayJournal.id),
+                    run: () => runWorkspaceAction(toggleTodayFavorite(todayJournal.id)),
                   },
                 ]
               : []),
@@ -5457,7 +5419,7 @@ export default function WorkspaceApp({
               label: openPageData.following ? t("Seite nicht mehr folgen", "Unfollow page") : t("Seite folgen", "Follow page"),
               keywords: "benachrichtigen glocke follow",
               icon: Bell,
-              run: () => void act({ action: "page.follow", pageId: openPageData.page.id, follow: !openPageData.following }),
+              run: () => runWorkspaceAction(act({ action: "page.follow", pageId: openPageData.page.id, follow: !openPageData.following })),
             },
             ...(commentsShown ? [{ label: t("Kommentare öffnen", "Open comments"), keywords: "comments diskussion", icon: ChatCircle, run: () => setComments(true) }] : []),
             { label: t("Seite exportieren", "Export page"), keywords: "markdown html zip download export", icon: DownloadSimple, run: () => setPageExport(true) },
@@ -5536,11 +5498,11 @@ export default function WorkspaceApp({
     // ⌘/Ctrl+Enter or -click: a new tab (with Shift the other frame); a
     // page chosen while the right frame is worked in opens there (#279).
     if (tabs.on && (mode !== "here" || !p.rowId) && tabs.openPlace(pageLocationHash({ pageId: p.id, rowId: p.rowId }).slice(1), mode)) return;
-    if (item.kind === "recent") return void openPage(p.id, p.rowId ? { pageId: p.id, rowId: p.rowId } : undefined);
+    if (item.kind === "recent") return runWorkspaceAction(openPage(p.id, p.rowId ? { pageId: p.id, rowId: p.rowId } : undefined));
     // The block with the hit flashes once the page is open.
     const hit = item.result.kind === "comment" || item.result.kind === "file" ? "" : snippetHit(item.result.snippet);
     if (hit) jumpTo({ pageId: p.id, rowId: p.rowId }, byText(hit));
-    void openPage(p.id, p.rowId ? { pageId: p.id, rowId: p.rowId } : undefined);
+    runWorkspaceAction(openPage(p.id, p.rowId ? { pageId: p.id, rowId: p.rowId } : undefined));
   };
   // "Feedback" (#846, modules/app-shell/feedback.ts): what the report says about where it
   // comes from – the version, browser and system, the kind of page; read
@@ -5607,10 +5569,9 @@ export default function WorkspaceApp({
     saveSidebarTools(setSidebarToolShown(hiddenSidebarTools(), id, false)).then(
       () =>
         showUndo(t(`„${label}“ ist nicht mehr in der Leiste.`, `“${label}” is no longer in the toolbar.`), () =>
-          saveSidebarTools(setSidebarToolShown(hiddenSidebarTools(), id, true)),
+          runWorkspaceAction(saveSidebarTools(setSidebarToolShown(hiddenSidebarTools(), id, true))),
         ),
-      (e) => notifyError(e),
-    );
+    ).catch(notifyError);
   };
   const customizeSidebarTools = () => {
     location.hash = settingsHash({ area: "settings", section: "appearance", anchor: "sidebar-tools" });
@@ -5618,7 +5579,7 @@ export default function WorkspaceApp({
   const signOut = async () => {
     await clearAccountData();
     const done = await fetch("/api/auth/logout", { method: "POST" })
-      .then((r) => r.json() as Promise<{ redirect?: string }>)
+      .then((r): Promise<{ redirect?: string }> => r.json())
       .catch(() => ({}) as { redirect?: string });
     // Signed in through a reverse proxy: its portal signs out as well.
     location.href = done.redirect || "/";
@@ -5638,11 +5599,11 @@ export default function WorkspaceApp({
   // Opens what a notification leads to (the inbox).
   const openNotification = (n: Bootstrap["notifications"][number]) => {
     if (!n.read_at)
-      void act({
+      runWorkspaceAction(act({
         action: "notification.mark",
         notificationId: n.id,
         read: true,
-      });
+      }));
     const url = notificationUrl(n);
     const target = parsePageLocation(url.slice(1));
     // Not a page: a place of the app (an incident of the instance).
@@ -5659,12 +5620,12 @@ export default function WorkspaceApp({
     );
     // A request for someone (#528): its page with the Share dialog.
     const opened = openPage(target.pageId, target);
-    if (n.subtype === "share_request") void opened.then(() => setShare(true), () => {});
+    runWorkspaceAction(n.subtype === "share_request" ? opened.then(() => setShare(true)) : opened);
   };
   // Added to a workspace (#320): open it, or leave it with the
   // confirmation of Settings → Allgemein.
   const openAddedWorkspace = async (n: Bootstrap["notifications"][number], workspaceId: string, hash?: string) => {
-    if (!n.read_at) void act({ action: "notification.mark", notificationId: n.id, read: true });
+    if (!n.read_at) runWorkspaceAction(act({ action: "notification.mark", notificationId: n.id, read: true }));
     if (workspaceId !== boot.workspace.id) await switchWorkspace(workspaceId);
     if (hash) location.hash = hash;
   };
@@ -5688,10 +5649,9 @@ export default function WorkspaceApp({
         else if (item === "shortcuts") {
           const first = boot.spaces.find((sp) => !sp.deleted_at);
           if (first)
-            void loadCatalog(CATALOG_LOCALE).then(
+            loadCatalog(CATALOG_LOCALE).then(
               (catalog) => newPageFromTemplate({ starter: "shortcuts", name: catalog.shortcuts?.name ?? "", kind: "database" }, first.id, null, false),
-              notifyError,
-            );
+            ).catch(notifyError);
         }
         // "Importieren": the import assistant.
         else if (item === "import") setImportWizard(true);
@@ -5723,7 +5683,7 @@ export default function WorkspaceApp({
               // Where the title is mentioned flashes on arrival.
               jumpTo({ pageId: id, rowId }, byText(data.page.title));
               if (rowId) location.hash = pageLocationHash({ pageId: id, rowId });
-              else void openPage(id);
+              else runWorkspaceAction(openPage(id));
             }}
             onOpenBacklink={(p) => {
               // The block linking here flashes on arrival.
@@ -5735,9 +5695,9 @@ export default function WorkspaceApp({
                 ),
               );
               if (p.rowId) location.hash = pageLocationHash({ pageId: p.id, rowId: p.rowId });
-              else void openPage(p.id);
+              else runWorkspaceAction(openPage(p.id));
             }}
-            onLinked={() => void refresh()}
+            onLinked={refreshInBackground}
             onError={notifyError}
           />
         )}
@@ -5745,7 +5705,7 @@ export default function WorkspaceApp({
           page={data.page}
           pages={activePages}
           recordParents={boot.recordParents}
-          onOpen={(id) => void openPage(id)}
+          onOpen={(id) => runWorkspaceAction(openPage(id))}
           onAdd={editable ? () => addPage("document", data.page.id, data.page.space_id) : undefined}
         />
       </>
@@ -5761,11 +5721,11 @@ export default function WorkspaceApp({
       style={
         sidebarWidth || askWidth || overlayWidth || dock || docListWidth
           ? ({
-              ...(dock ? { "--side-dock-width": `${dock.width}px` } : {}),
-              ...(docListWidth ? { "--doclist-width": `${docListWidth}px` } : {}),
-              ...(sidebarWidth ? { "--sidebar-width": `${sidebarWidth}px` } : {}),
-              ...(askWidth ? { "--ask-width": `${askWidth}px` } : {}),
-              ...(overlayWidth ? { "--overlay-width": `${overlayWidth}px` } : {}),
+              ...(!!dock && { "--side-dock-width": `${dock.width}px` }),
+              ...(!!docListWidth && { "--doclist-width": `${docListWidth}px` }),
+              ...(!!sidebarWidth && { "--sidebar-width": `${sidebarWidth}px` }),
+              ...(!!askWidth && { "--ask-width": `${askWidth}px` }),
+              ...(!!overlayWidth && { "--overlay-width": `${overlayWidth}px` }),
             } as React.CSSProperties)
           : undefined
       }
@@ -5792,7 +5752,7 @@ export default function WorkspaceApp({
       {/* The first Tab stop jumps over the sidebar; no hash change, so the
           router stays out of it. */}
       <a
-        className="skip-link [position:fixed] top-fixed-8 left-fixed-8 z-60 p-[theme(--spacing-fixed-8)_theme(--spacing-fixed-14)] [font-weight:600] [text-decoration:none]"
+        className="skip-link position-fixed top-fixed-8 left-fixed-8 z-60 p-[theme(--spacing-fixed-8)_theme(--spacing-fixed-14)] [font-weight:600] [text-decoration:none]"
         href="#main-content"
         onClick={(e) => {
           e.preventDefault();
@@ -5807,7 +5767,7 @@ export default function WorkspaceApp({
         onClick={() => setMobile(false)}
       />
       <aside className="sidebar" inert={!hydrated} tabIndex={mobile ? -1 : undefined} aria-label={mobile ? t("Navigation", "Navigation") : undefined}>
-        <div className="sidebar-toolbar flex items-center flex-[none] gap-[var(--action-gap)]">
+        <div className="sidebar-toolbar flex items-center flex-none gap-(--action-gap)">
           <button
             ref={filterToggle}
             type="button"
@@ -5905,7 +5865,7 @@ export default function WorkspaceApp({
             <Bell size={19} />
             <span className="main-nav-label overflow-hidden text-ellipsis whitespace-nowrap">{t("Posteingang", "Inbox")}</span>
             {unreadNotifications > 0 && (
-              <span className="notification-count rounded-[var(--radius-control)]">
+              <span className="notification-count rounded-control">
                   {unreadNotifications}
               </span>
             )}
@@ -5924,7 +5884,7 @@ export default function WorkspaceApp({
             {/* Given to me by others since I last opened My tasks (#208). */}
             {!!boot.newTasks && screen !== "tasks" && (
               <span
-                className="notification-count rounded-[var(--radius-control)] new-tasks"
+                className="notification-count rounded-control new-tasks"
                 title={boot.newTasks === 1 ? t("1 neue Aufgabe für dich", "1 new task for you") : t(`${boot.newTasks} neue Aufgaben für dich`, `${boot.newTasks} new tasks for you`)}
                 aria-label={boot.newTasks === 1 ? t("1 neue Aufgabe für dich", "1 new task for you") : t(`${boot.newTasks} neue Aufgaben für dich`, `${boot.newTasks} new tasks for you`)}
               >
@@ -5932,7 +5892,7 @@ export default function WorkspaceApp({
               </span>
             )}
             {!!boot.dueTasks && (
-              <span className="notification-count rounded-[var(--radius-control)]" title={t("Heute fällig oder überfällig", "Due today or overdue")}>
+              <span className="notification-count rounded-control" title={t("Heute fällig oder überfällig", "Due today or overdue")}>
                 {boot.dueTasks}
               </span>
             )}
@@ -5941,7 +5901,7 @@ export default function WorkspaceApp({
         </nav>
         <div className="sidebar-scroll" ref={treeRoot}>
           {filterOpen && (
-            <div className="tree-filter [position:sticky] top-[0] z-4 flex items-center gap-fixed-7 p-[0_theme(--spacing-fixed-9)] text-muted-foreground [box-shadow:0_theme(--spacing-fixed-6)_theme(--spacing-fixed-8)_calc(-1_*_theme(--spacing-fixed-6))_var(--sidebar)]" id="sidebar-filter">
+            <div className="tree-filter position-sticky top-[0] z-4 flex items-center gap-fixed-7 p-[0_theme(--spacing-fixed-9)] text-muted-foreground [box-shadow:0_theme(--spacing-fixed-6)_theme(--spacing-fixed-8)_calc(-1*theme(--spacing-fixed-6))_var(--sidebar)]" id="sidebar-filter">
               <FunnelSimple size={14} aria-hidden="true" />
               <input
                 type="search"
@@ -5996,7 +5956,7 @@ export default function WorkspaceApp({
                   data-today-favorite={p.id}
                   onClick={() => {
                     setMobile(false);
-                    void openJournalToday(p.id);
+                    runWorkspaceAction(openJournalToday(p.id));
                   }}
                   onContextMenu={(e) => {
                     e.preventDefault();
@@ -6016,7 +5976,7 @@ export default function WorkspaceApp({
                   data-open-place=""
                   onClick={(e) => {
                     if (tabs.on && tabs.openPlace(`page=${p.id}`, openModeOf(e))) return;
-                    void openPage(p.id);
+                    runWorkspaceAction(openPage(p.id));
                   }}
                   onAuxClick={(e) => {
                     if (e.button !== 1 || !tabs.on) return;
@@ -6087,8 +6047,8 @@ export default function WorkspaceApp({
               onOpen={openCollection}
               onNew={() => newCollection()}
               onEdit={(c) => setCollectionDraft(c)}
-              onDuplicate={(c) => void duplicateCollection(c)}
-              onDelete={(c) => void deleteCollection(c)}
+              onDuplicate={(c) => runWorkspaceAction(duplicateCollection(c))}
+              onDelete={(c) => runWorkspaceAction(deleteCollection(c))}
               onReorder={(order) => reorderCollections(order)}
               folded={groupFolded("collections")}
               onFold={(fold) => foldGroup("collections", fold)}
@@ -6096,7 +6056,7 @@ export default function WorkspaceApp({
           )}
           {(selecting || selectedPages.length > 0) && (
             <div
-              className="page-selection-bar [position:sticky] top-fixed-40 z-3 [box-shadow:0_theme(--spacing-fixed-2)_theme(--spacing-fixed-8)_#14244414] flex flex-wrap items-center gap-[theme(--spacing-fixed-4)_theme(--spacing-fixed-10)] m-[theme(--spacing-fixed-4)_theme(--spacing-fixed-12)_theme(--spacing-fixed-8)] p-[theme(--spacing-fixed-6)_theme(--spacing-fixed-10)] rounded-[theme(--spacing-fixed-8)] [background:var(--surface)] [font-size:var(--text-sm)]"
+              className="page-selection-bar position-sticky top-fixed-40 z-3 [box-shadow:theme(--selection-bar-shadow)] flex flex-wrap items-center gap-[theme(--spacing-fixed-4)_theme(--spacing-fixed-10)] m-[theme(--spacing-fixed-4)_theme(--spacing-fixed-12)_theme(--spacing-fixed-8)] p-[theme(--spacing-fixed-6)_theme(--spacing-fixed-10)] rounded-[theme(--spacing-fixed-8)] [background:var(--surface)] [font-size:var(--text-sm)]"
               role="toolbar"
               aria-label={t("Seitenauswahl", "Page selection")}
             >
@@ -6129,7 +6089,7 @@ export default function WorkspaceApp({
                 <button
                   className="text-button"
                   disabled={!selectedPages.length || bulkBusy || tooManyPages}
-                  onClick={() => void bulkPages("duplicate")}
+                  onClick={() => runWorkspaceAction(bulkPages("duplicate"))}
                 >
                   {t("Duplizieren", "Duplicate")}
                 </button>
@@ -6218,7 +6178,7 @@ export default function WorkspaceApp({
                 e.stopPropagation();
                 const placement = spaceDrop?.id === space.id ? spaceDrop.placement : "before";
                 setSpaceDrop(null);
-                void reorderSpaces(dropSpace(spaceOrder, source, space.id, placement), source);
+                runWorkspaceAction(reorderSpaces(dropSpace(spaceOrder, source, space.id, placement), source));
               }}
             >
               <div
@@ -6376,7 +6336,7 @@ export default function WorkspaceApp({
                                 <Dropdown.CheckboxItem
                                   className="dropdown-item"
                                   checked={offlineKeep.kept({ kind: "space", id: space.id })}
-                                  onSelect={() => void offlineKeep.toggle({ kind: "space", id: space.id }, !offlineKeep.kept({ kind: "space", id: space.id }))}
+                                  onSelect={() => runWorkspaceAction(offlineKeep.toggle({ kind: "space", id: space.id }, !offlineKeep.kept({ kind: "space", id: space.id })))}
                                 >
                                   <CloudCheck />
                                   {t("Offline behalten", "Keep offline")}{" "}{offlineKeep.kept({ kind: "space", id: space.id }) ? "✓" : ""}
@@ -6390,7 +6350,7 @@ export default function WorkspaceApp({
                               <Dropdown.Item
                                 className="dropdown-item"
                                 disabled={spaceIndex === 0}
-                                onSelect={() => void reorderSpaces(moveSpaceBy(spaceOrder, space.id, -1), space.id)}
+                                onSelect={() => runWorkspaceAction(reorderSpaces(moveSpaceBy(spaceOrder, space.id, -1), space.id))}
                               >
                                 <ArrowUp />
                                 {t("Nach oben", "Move up")}
@@ -6398,7 +6358,7 @@ export default function WorkspaceApp({
                               <Dropdown.Item
                                 className="dropdown-item"
                                 disabled={spaceIndex === shownSpaces.length - 1}
-                                onSelect={() => void reorderSpaces(moveSpaceBy(spaceOrder, space.id, 1), space.id)}
+                                onSelect={() => runWorkspaceAction(reorderSpaces(moveSpaceBy(spaceOrder, space.id, 1), space.id))}
                               >
                                 <ArrowDown />
                                 {t("Nach unten", "Move down")}
@@ -6450,9 +6410,9 @@ export default function WorkspaceApp({
           )}
           {touchPhone && gettingStarted}
         </div>
-        {!touchPhone && <div className="sidebar-bottom flex-[none] mx-fixed-10 max-h-[25%] overflow-auto">{gettingStarted}</div>}
+        {!touchPhone && <div className="sidebar-bottom flex-none mx-fixed-10 max-h-[25%] overflow-auto">{gettingStarted}</div>}
         <Dropdown.Root>
-          <div className="sidebar-account flex items-center flex-[none] min-h-fixed-44 [margin-inline:var(--sidebar-list-inset)]">
+          <div className="sidebar-account flex items-center flex-none min-h-fixed-44 mx-(--sidebar-list-inset)">
             <Dropdown.Trigger className="workspace-switch" title={`${boot.workspace.name} · ${boot.user.name}`}>
               <WorkspaceIcon
                 name={boot.workspace.name}
@@ -6502,7 +6462,7 @@ export default function WorkspaceApp({
                 workspaces={boot.workspaces}
                 current={boot.workspace.id}
                 mac={isMacPlatform()}
-                onSwitch={(id) => void switchWorkspace(id, { fromSidebar: true })}
+                onSwitch={(id) => runWorkspaceAction(switchWorkspace(id, { fromSidebar: true }))}
                 onReorder={reorderWorkspaces}
               />
               {boot.instance?.allowWorkspaceCreation !== false && (
@@ -6520,7 +6480,12 @@ export default function WorkspaceApp({
               {profileSwitcher && (
                 <>
                   <Dropdown.Separator className="dropdown-separator" />
-                  <Dropdown.Item className="dropdown-item" onSelect={() => void openProfileSwitcher()}>
+                  <Dropdown.Item
+                    className="dropdown-item"
+                    onSelect={() => {
+                      openProfileSwitcher();
+                    }}
+                  >
                     <ArrowsLeftRight />
                     {t("Instanz wechseln …", "Switch instance…")}
                   </Dropdown.Item>
@@ -6553,7 +6518,7 @@ export default function WorkspaceApp({
                 )}
               </Dropdown.Group>
               <Dropdown.Separator className="dropdown-separator" />
-              <Dropdown.Item className="dropdown-item workspace-menu-sign-out" onSelect={() => void signOut()}>
+              <Dropdown.Item className="dropdown-item workspace-menu-sign-out" onSelect={() => runWorkspaceAction(signOut())}>
                 <SignOut />
                 {t("Abmelden", "Sign out")}
               </Dropdown.Item>
@@ -6623,9 +6588,13 @@ export default function WorkspaceApp({
               type="button"
               className="button"
               onClick={async () => {
-                await clearAccountData();
-                await fetch("/api/auth/trial-end", { method: "POST" });
-                location.assign("/");
+                try {
+                  await clearAccountData();
+                  await fetch("/api/auth/trial-end", { method: "POST" });
+                  location.assign("/");
+                } catch (error) {
+                  notifyError(error);
+                }
               }}
             >
               {t("Demo beenden", "End demo")}
@@ -6772,7 +6741,7 @@ export default function WorkspaceApp({
             </span>
           ) : screen === "page" && data?.draft ? (
             <span className="topbar-note items-center gap-fixed-7 text-muted-foreground [font-size:var(--text-xs)] journal-draft-note" role="status">
-              <span className="subtle-dot h-fixed-5 w-fixed-5 [background:#83a8a0] rounded-[50%]" />
+              <span className="subtle-dot size-fixed-5 [background:theme(--color-topbar-dot)] rounded-[50%]" />
               {data.draft.local
                 ? t("Offline-Entwurf – wird angelegt, sobald die Verbindung zurück ist", "Offline draft – created once the connection is back")
                 : t("Entwurf – wird beim ersten Schreiben angelegt", "Draft – created when you start writing")}
@@ -6876,7 +6845,7 @@ export default function WorkspaceApp({
                               checked={data.following}
                               onSelect={(e) => {
                                 e.preventDefault();
-                                void act({ action: "page.follow", pageId: data.page.id, follow: !data.following });
+                                runWorkspaceAction(act({ action: "page.follow", pageId: data.page.id, follow: !data.following }));
                               }}
                             >
                               <Bell size={22} weight={data.following ? "fill" : "regular"} />
@@ -6888,7 +6857,7 @@ export default function WorkspaceApp({
                             checked={boot.favorites.includes(data.page.id)}
                             onSelect={(e) => {
                               e.preventDefault();
-                              void act({ action: "favorite", pageId: data.page.id, value: !boot.favorites.includes(data.page.id) });
+                              runWorkspaceAction(act({ action: "favorite", pageId: data.page.id, value: !boot.favorites.includes(data.page.id) }));
                             }}
                           >
                             <Star size={22} weight={boot.favorites.includes(data.page.id) ? "fill" : "regular"} />
@@ -6923,7 +6892,7 @@ export default function WorkspaceApp({
                     {/* A journal and its days: the journal's "Heute" link as a
                         favourite of its own (#537). */}
                     {todayJournal && (
-                      <PageMenu.Item className="dropdown-item" onSelect={() => void toggleTodayFavorite(todayJournal.id)}>
+                      <PageMenu.Item className="dropdown-item" onSelect={() => runWorkspaceAction(toggleTodayFavorite(todayJournal.id))}>
                         <CalendarDot />
                         {boot.todayFavorites?.includes(todayJournal.id)
                           ? t("Heute aus Favoriten entfernen", "Remove today from favourites")
@@ -7030,7 +6999,7 @@ export default function WorkspaceApp({
                               action: "page.duplicate",
                               pageId,
                             });
-                            if (r?.id) void openPage(String(r.id));
+                            if (r?.id) runWorkspaceAction(openPage(String(r.id)));
                           }}
                         >
                           <Copy />
@@ -7130,14 +7099,14 @@ export default function WorkspaceApp({
                       {editable && !data.locked && !data.encrypted && PROTECTABLE_KINDS.includes(data.page.kind) && (!data.protection || data.protection.rootId === data.page.id) && (
                         <PageMenu.Item
                           className="dropdown-item"
-                          onSelect={() => void act({ action: "protection.page", pageId: data.page.id, protected: !data.page.protected_at })}
+                          onSelect={() => runWorkspaceAction(act({ action: "protection.page", pageId: data.page.id, protected: !data.page.protected_at }))}
                         >
                           <LockKey />
                           {data.page.protected_at ? t("Schutz aufheben", "Remove protection") : t("Seite schützen", "Protect page")}
                         </PageMenu.Item>
                       )}
                       {data.protection && (
-                        <PageMenu.Item className="dropdown-item" onSelect={() => void lockProtectedNow()}>
+                        <PageMenu.Item className="dropdown-item" onSelect={() => runWorkspaceAction(lockProtectedNow())}>
                           <LockKey />
                           {t("Jetzt sperren", "Lock now")}
                         </PageMenu.Item>
@@ -7176,7 +7145,7 @@ export default function WorkspaceApp({
                           opens there (flowplan://open); inside the app, in a
                           window of its own. */}
                       {offerDesktopApp(currentOS(), inDesktopApp() || !!desktopApp(), nativeApp()) ? (
-                        <PageMenu.Item className="dropdown-item" onSelect={() => void (location.href = desktopPageLink(location.origin, data.page.id))}>
+                        <PageMenu.Item className="dropdown-item" onSelect={() => { location.href = desktopPageLink(location.origin, data.page.id); }}>
                           <Desktop />
                           {t("In Desktop-App öffnen", "Open in desktop app")}
                         </PageMenu.Item>
@@ -7288,7 +7257,7 @@ export default function WorkspaceApp({
                           <PageMenu.CheckboxItem
                             className="dropdown-item"
                             checked={offlineKeep.kept({ kind: "page", id: data.page.id })}
-                            onSelect={() => void offlineKeep.toggle({ kind: "page", id: data.page.id }, !offlineKeep.kept({ kind: "page", id: data.page.id }))}
+                            onSelect={() => runWorkspaceAction(offlineKeep.toggle({ kind: "page", id: data.page.id }, !offlineKeep.kept({ kind: "page", id: data.page.id })))}
                           >
                             <CloudCheck />
                             {t("Offline behalten", "Keep offline")}{" "}{offlineKeep.kept({ kind: "page", id: data.page.id }) ? "✓" : ""}
@@ -7300,7 +7269,7 @@ export default function WorkspaceApp({
                         page stays open with its banner. */}
                     <PageMenu.Item
                       className="dropdown-item"
-                      onSelect={() => void act({ action: data.page.archived_at ? "page.unarchive" : "page.archive", pageId: data.page.id })}
+                      onSelect={() => runWorkspaceAction(act({ action: data.page.archived_at ? "page.unarchive" : "page.archive", pageId: data.page.id }))}
                     >
                       <Archive />
                       {data.page.archived_at ? t("Aus dem Archiv holen", "Restore from archive") : t("Archivieren", "Archive")}
@@ -7312,7 +7281,7 @@ export default function WorkspaceApp({
                         const deleted = pageId;
                         const pending = act({ action: "page.delete", pageId: deleted });
                         leaveDeleted(deleted);
-                        if (!(await pending) && deleted) void openPage(deleted);
+                        if (!(await pending) && deleted) runWorkspaceAction(openPage(deleted));
                       }}
                     >
                       <Trash />
@@ -7323,7 +7292,7 @@ export default function WorkspaceApp({
             </div>
           ) : (
             <span className="topbar-note items-center gap-fixed-7 text-muted-foreground [font-size:var(--text-xs)]">
-              <span className="subtle-dot h-fixed-5 w-fixed-5 [background:#83a8a0] rounded-[50%]" />
+              <span className="subtle-dot size-fixed-5 [background:theme(--color-topbar-dot)] rounded-[50%]" />
               {t("Dein Raum für Ideen", "Your room for ideas")}
             </span>
           )}
@@ -7364,7 +7333,7 @@ export default function WorkspaceApp({
               clock={clock}
               canCreate={canCreate}
               customize={customizeHome}
-              openPage={(id, target) => void openPage(id, target)}
+              openPage={(id, target) => runWorkspaceAction(openPage(id, target))}
               addPage={(kind) => addPage(kind)}
               openCapture={() => openQuickCapture(setCapture)}
               go={go}
@@ -7441,7 +7410,7 @@ export default function WorkspaceApp({
                         setPageId(null);
                         setData(null);
                         notify(outcome === "saved" ? t("Vorlage gespeichert", "Template saved") : t("Entwurf verworfen", "Draft discarded"));
-                        void refresh().catch(() => {});
+                        refreshInBackground();
                       }}
                     />
                   )}
@@ -7454,9 +7423,9 @@ export default function WorkspaceApp({
                       date={data.journalDay.date}
                       today={localDay()}
                       days={(treeIndex.get(data.journalDay.journalId) || []).filter((p) => p.journal_date)}
-                      onOpen={(id) => void openPage(id)}
-                      onToday={() => void openJournalToday(data.journalDay!.journalId)}
-                      onCreate={editable && canCreate ? (date) => void openJournalDate(data.journalDay!.journalId, date) : undefined}
+                      onOpen={(id) => runWorkspaceAction(openPage(id))}
+                      onToday={() => runWorkspaceAction(openJournalToday(data.journalDay!.journalId))}
+                      onCreate={editable && canCreate ? (date) => runWorkspaceAction(openJournalDate(data.journalDay!.journalId, date)) : undefined}
                     />
                   )}
                   {/* "Seitensymbol" (#214, app/page-icon-inline.css): the large
@@ -7472,7 +7441,7 @@ export default function WorkspaceApp({
                     kindOff={kindOff}
                     onIcon={editable && !data.draft ? () => setIconPicker(true) : undefined}
                     onAddCover={editable && !data.encrypted && !data.draft && !data.offlineNew ? () => setCoverPicker(true) : undefined}
-                    onTitle={(title) => void act({ action: "page.update", pageId, patch: { title } })}
+                    onTitle={(title) => runWorkspaceAction(act({ action: "page.update", pageId, patch: { title } }))}
                     aiTitle={
                       data.page.kind === "document" && !data.locked && !data.encrypted && titleRoute.availability === "ok"
                         ? { route: titleRoute, hasContent: htmlHasContent(data.html || "") }
@@ -7596,7 +7565,7 @@ export default function WorkspaceApp({
                               page={data.page}
                               readOnly={!editable}
                               kindOff={kindOff}
-                              onTitle={(title) => void act({ action: "page.update", pageId, patch: { title } })}
+                              onTitle={(title) => runWorkspaceAction(act({ action: "page.update", pageId, patch: { title } }))}
                               title={
                                 data.encrypted?.encryptTitles ? (
                                   <EncryptedTitleInput
@@ -7621,10 +7590,10 @@ export default function WorkspaceApp({
                       days={data.journal.days}
                       settings={data.journal.settings}
                       editable={editable}
-                      onOpen={(id) => void openPage(id)}
-                      onCreateDay={canCreate ? (date) => void openJournalDate(data.page.id, date) : undefined}
+                      onOpen={(id) => runWorkspaceAction(openPage(id))}
+                      onCreateDay={canCreate ? (date) => runWorkspaceAction(openJournalDate(data.page.id, date)) : undefined}
                       onRoll={rollJournal}
-                      onToday={() => void openJournalToday(data.page.id)}
+                      onToday={() => runWorkspaceAction(openJournalToday(data.page.id))}
                       revealDays={revealJournalDays === data.page.id}
                       onRevealed={() => setRevealJournalDays(null)}
                       onChanged={refresh}
@@ -7668,7 +7637,7 @@ export default function WorkspaceApp({
                       workspaceId={data.page.workspace_id}
                       onReload={refresh}
                       onError={notifyError}
-                      onOpenPage={(id) => void openPage(id)}
+                      onOpenPage={(id) => runWorkspaceAction(openPage(id))}
                       userId={boot.user.id}
                       userName={boot.user.name}
                       demo={!!boot.user.demo}
@@ -7775,7 +7744,7 @@ export default function WorkspaceApp({
                           readOnly={!editable}
                           kindOff={kindOff}
                           onIcon={editable ? () => setIconPicker(true) : undefined}
-                          onTitle={(title) => void act({ action: "page.update", pageId, patch: { title } })}
+                          onTitle={(title) => runWorkspaceAction(act({ action: "page.update", pageId, patch: { title } }))}
                         />
                       }
                       more={<PageMetaBar page={data.page} taxonomy={boot.taxonomy} meta={data.properties} collapsedChoice={data.propertiesCollapsed} members={boot.members} editable={editable} act={act} spaces={boot.spaces} userId={boot.user.id} />}
@@ -7823,20 +7792,20 @@ export default function WorkspaceApp({
               act={act}
               clock={clock}
               locale={locale}
-              onOpenRecord={(pageId, rowId) => void openPage(pageId, { pageId, rowId })}
+              onOpenRecord={(pageId, rowId) => runWorkspaceAction(openPage(pageId, { pageId, rowId }))}
               onPurgeSpace={(space) => setSpaceManager({ space, purge: true })}
             />
           )}
-          {screen === "study" && <StudyScreen workspaceId={boot.workspace.id} userId={boot.user.id} spaces={boot.spaces} onOpenPage={(id) => void openPage(id)} />}
+          {screen === "study" && <StudyScreen workspaceId={boot.workspace.id} userId={boot.user.id} spaces={boot.spaces} onOpenPage={(id) => runWorkspaceAction(openPage(id))} />}
           {studyDeck && <StudyFocus key={studyDeck.pageId} pageId={studyDeck.pageId} title={studyDeck.title || t("Lernen", "Study")} onClose={() => setStudyDeck(null)} />}
           {aiCards && (
-            <StudyAiCards open onClose={() => setAiCards(null)} workspaceId={boot.workspace.id} spaces={boot.spaces} start={aiCards} onOpenPage={(id) => void openPage(id)} />
+            <StudyAiCards open onClose={() => setAiCards(null)} workspaceId={boot.workspace.id} spaces={boot.spaces} start={aiCards} onOpenPage={(id) => runWorkspaceAction(openPage(id))} />
           )}
           {screen === "media" && (
             <MediaLibrary
               workspaceId={boot.workspace.id}
               act={act}
-              onOpen={(id) => void openPage(id)}
+              onOpen={(id) => runWorkspaceAction(openPage(id))}
               onOpenTrash={() => go("trash")}
               onUpload={canCreate ? () => setFileUploadDialog(true) : undefined}
               renderTarget={(props) => <MediaTargetDialog {...props} spaces={boot.spaces} pages={activePages} />}
@@ -7899,7 +7868,7 @@ export default function WorkspaceApp({
                 workspaceOwner={boot.workspace.role === "owner"}
                 onManageShelf={() => setSpaceManager({ space: librarySpace })}
                 onShareBook={(id) =>
-                  void openPage(id, { pageId: id, edit: true }).then(() => setShare(true), () => {})
+                  runWorkspaceAction(openPage(id, { pageId: id, edit: true }).then(() => setShare(true)))
                 }
               />
             ) : (
@@ -7909,17 +7878,17 @@ export default function WorkspaceApp({
             <CollectionView
               boot={boot}
               collectionId={collectionId}
-              onOpen={(id) => void openPage(id)}
+              onOpen={(id) => runWorkspaceAction(openPage(id))}
               onEdit={(c) => setCollectionDraft(c)}
-              onDuplicate={(c) => void duplicateCollection(c)}
-              onDelete={(c) => void deleteCollection(c)}
+              onDuplicate={(c) => runWorkspaceAction(duplicateCollection(c))}
+              onDelete={(c) => runWorkspaceAction(deleteCollection(c))}
             />
           )}
           {screen === "tags" && (
             <TagView
               boot={boot}
               pages={activePages}
-              onOpen={(id) => void openPage(id)}
+              onOpen={(id) => runWorkspaceAction(openPage(id))}
               onError={notifyError}
               act={act}
             />
@@ -7928,7 +7897,7 @@ export default function WorkspaceApp({
             <PageGraph
               workspaceId={boot.workspace.id}
               currentId={pageId}
-              onOpen={(id, rowId) => (rowId ? (location.hash = pageLocationHash({ pageId: id, rowId })) : void openPage(id))}
+              onOpen={(id, rowId) => (rowId ? (location.hash = pageLocationHash({ pageId: id, rowId })) : runWorkspaceAction(openPage(id)))}
               onError={notifyError}
             />
           )}
@@ -7940,7 +7909,7 @@ export default function WorkspaceApp({
                 location.hash = rowId ? `page=${pageId}&row=${rowId}` : `page=${pageId}`;
               }}
               onError={notifyError}
-              onChanged={() => void refresh()}
+              onChanged={refreshInBackground}
               onSeen={markTasksSeen}
             />
           )}
@@ -7976,7 +7945,7 @@ export default function WorkspaceApp({
                 locale={locale}
                 act={act}
                 onOpen={openNotification}
-                onWorkspace={(n, id, hash) => void openAddedWorkspace(n, id, hash)}
+                onWorkspace={(n, id, hash) => runWorkspaceAction(openAddedWorkspace(n, id, hash))}
               />
             </div>
           )}
@@ -8030,7 +7999,7 @@ export default function WorkspaceApp({
                   <section className="split-pane chat-pane" aria-label={t(`Geteilte Ansicht: ${describeTab(place).title}`, `Split view: ${describeTab(place).title}`)}>
                     {bar}
                     <div className="split-pane-scroll" id={panelId} role="tabpanel">
-                      <ChatView key={place} ctx={{ ...chatCtx, navigate: (hash) => void tabs.openPlace(hash, "here", i) }} place={sideChat} pane />
+                      <ChatView key={place} ctx={{ ...chatCtx, navigate: (hash) => { tabs.openPlace(hash, "here", i); } }} place={sideChat} pane />
                     </div>
                   </section>
                 ) : !pageId ? (
@@ -8057,13 +8026,13 @@ export default function WorkspaceApp({
                     ai={uiAi}
                     transcription={!!boot.instance?.transcription}
                     onOpenMain={() => tabs.move(i, frame.active, 0, Number.MAX_SAFE_INTEGER)}
-                    onOpenPage={(id) => tabs.openPlace(`page=${id}`, "here", i) || void openPage(id)}
+                    onOpenPage={(id) => tabs.openPlace(`page=${id}`, "here", i) || runWorkspaceAction(openPage(id))}
                     taxonomy={boot.taxonomy}
                     spaces={boot.spaces}
                     recordParents={boot.recordParents}
                     allPagesWide={allPagesWide}
                     onAddSubPage={(parentId, spaceId) => addPage("document", parentId, spaceId)}
-                    onChanged={() => void refresh().catch(() => {})}
+                    onChanged={refreshInBackground}
                     reloadRef={reload}
                     workspaceId={boot.workspace.id}
                     cachePolicy={cachePolicy}
@@ -8160,8 +8129,8 @@ export default function WorkspaceApp({
         boot={boot}
         onSwitchWorkspace={(id) => switchWorkspace(id)}
         onImported={async (result) => {
-          await refresh().catch(() => {});
-          if (result.pageId) void openPage(result.pageId);
+          await refresh().catch(refreshFailed);
+          if (result.pageId) runWorkspaceAction(openPage(result.pageId));
         }}
       />
       {onboarding && (
@@ -8173,7 +8142,7 @@ export default function WorkspaceApp({
           refresh={refresh}
           initialStep={onboardingStep}
           firstRun={firstIntro}
-          onOpenPage={(pageId) => void openPage(pageId)}
+          onOpenPage={(pageId) => runWorkspaceAction(openPage(pageId))}
           onOpenHash={(hash) => {
             location.hash = hash;
           }}
@@ -8234,7 +8203,7 @@ export default function WorkspaceApp({
           act={act}
           onOpen={(id) => {
             setContentManager(null);
-            void openPage(id);
+            runWorkspaceAction(openPage(id));
           }}
           onClose={() => setContentManager(null)}
         />
@@ -8348,7 +8317,7 @@ export default function WorkspaceApp({
           <button
             className="button danger"
             disabled={bulkBusy}
-            onClick={() => void bulkPages("delete")}
+            onClick={() => runWorkspaceAction(bulkPages("delete"))}
           >
             {t("In den Papierkorb", "Move to trash")}
           </button>
@@ -8416,7 +8385,7 @@ export default function WorkspaceApp({
           }
           onOpenSource={(pid, rowId) => {
             // The panel stays open beside the page (#59).
-            void openPage(pid, rowId ? { pageId: pid, rowId } : undefined);
+            runWorkspaceAction(openPage(pid, rowId ? { pageId: pid, rowId } : undefined));
           }}
         />
       )}
@@ -8460,12 +8429,12 @@ export default function WorkspaceApp({
         }
         onTemplates={() => {
           const version = createVersion.current;
-          void loadCatalog(CATALOG_LOCALE).then(() => {
+          loadCatalog(CATALOG_LOCALE).then(() => {
             if (version !== createVersion.current) return;
             setTemplatesFor({ spaceId, parent });
             setCreate(false);
             setTemplates(true);
-          }, notifyError);
+          }).catch(notifyError);
         }}
         databaseChoice={databaseChoice}
         onDatabaseChoice={setDatabaseChoice}
@@ -8490,7 +8459,7 @@ export default function WorkspaceApp({
         }}
         onOpenDuplicate={(id, rowId) => {
           setCreate(false);
-          void openPage(id, rowId ? { pageId: id, rowId } : undefined);
+          runWorkspaceAction(openPage(id, rowId ? { pageId: id, rowId } : undefined));
         }}
         onError={notifyError}
         onSubmit={async (e) => {
@@ -8539,7 +8508,7 @@ export default function WorkspaceApp({
             setAiCreate(false);
             setAiProposal(null);
             focusTitleOf.current = id;
-            void openPage(id);
+            runWorkspaceAction(openPage(id));
             return;
           }
           // A failure shows inside this dialog, with "Retry" submitting again.
@@ -8553,28 +8522,27 @@ export default function WorkspaceApp({
             workspaceId: boot.workspace.id,
             spaceId,
             parentId: parent,
-            ...(parent && parentRow ? { parentRowId: parentRow } : {}),
+            ...(!!parent && !!parentRow && { parentRowId: parentRow }),
             title: titleEncrypted ? ENCRYPTED_TITLE : newTitle.trim() || savedTemplate?.name || (starterTemplate && catalogNow()[starterTemplate]?.name) || t("Ohne Titel", "Untitled"),
             kind: newKind,
             // A workflow's schedule and "today" in the creator's time zone,
             // as the {{Heute}} of a page template (#653).
-            ...(newKind === "workflow" || savedTemplate ? { timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC" } : {}),
+            ...((newKind === "workflow" || !!savedTemplate) && { timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC" }),
             ...(savedTemplate
               ? {
                   templateId: savedTemplate.id,
                   // Decided for the space the template was chosen for; in
                   // another one the server's default.
-                  ...(savedTemplate.meta && savedTemplate.metaSpace === spaceId ? { meta: savedTemplate.meta } : {}),
+                  ...(!!savedTemplate.meta && savedTemplate.metaSpace === spaceId && { meta: savedTemplate.meta }),
                   // The values typed under "Eigenschaftswerte" (#653): over
                   // the template's, before its placeholders are filled.
-                  ...(templateFields && Object.keys(templateValues).length ? { properties: templateValues } : {}),
+                  ...(!!templateFields && Object.keys(templateValues).length > 0 && { properties: templateValues }),
                 }
               : { starterTemplate }),
-            ...(newKind === "database" && !starterTemplate && !savedTemplate
-              ? aiCreate && aiProposal
+            ...(newKind === "database" && !starterTemplate && !savedTemplate &&
+              (aiCreate && aiProposal
                 ? { aiDatabase: proposalPayload(aiProposal) }
-                : databaseChoicePayload(databaseChoice)
-              : {}),
+                : databaseChoicePayload(databaseChoice))),
           }, () => form.requestSubmit());
           if (result?.id && titleEncrypted && newTitle.trim())
             try {
@@ -8594,7 +8562,7 @@ export default function WorkspaceApp({
             setAiCreate(false);
             setAiProposal(null);
             focusTitleOf.current = String(result.id);
-            void openPage(String(result.id));
+            runWorkspaceAction(openPage(String(result.id)));
           }
         }}
       />
@@ -8607,7 +8575,7 @@ export default function WorkspaceApp({
           onMoved={(db, rowId) => {
             setToRecord(null);
             notify(t("Als Eintrag in die Datenbank verschoben.", "Moved into the database as a record."));
-            void refresh().catch(() => {});
+            refreshInBackground();
             window.dispatchEvent(new Event("flowplan:pages-changed"));
             location.hash = pageLocationHash({ pageId: db, rowId });
           }}
@@ -8627,7 +8595,7 @@ export default function WorkspaceApp({
             const done = t(`${pagesLabel(moved.records.length)} als Einträge in die Datenbank verschoben.`, `${pagesLabel(moved.records.length)} moved into the database as records.`);
             const skipped = moved.skipped.length;
             notify(skipped ? `${done} ${t(`${pagesLabel(skipped)} übersprungen.`, `${pagesLabel(skipped)} skipped.`)}` : done);
-            void refresh().catch(() => {});
+            refreshInBackground();
             window.dispatchEvent(new Event("flowplan:pages-changed"));
             if (moved.records.length) location.hash = pageLocationHash({ pageId: moved.id });
           }}
@@ -8661,14 +8629,13 @@ export default function WorkspaceApp({
           onClose={() => setCapture(false)}
           mutate={mutate}
           onError={notifyError}
-          onSaved={(pid, rowId, offline) => {
+          onSaved={(pid, _rowId, offline) => {
             setCapture(false);
             if (offline) notify(t("Gespeichert auf diesem Gerät – wird erfasst, sobald die Verbindung zurück ist.", "Saved on this device – captured once the connection is back."));
             else {
               notify(t("Erfasst.", "Captured."));
-              if (pageId === pid) void refresh().catch(() => {});
+              if (pageId === pid) refreshInBackground();
             }
-            void rowId;
           }}
         />
       )}
@@ -8707,7 +8674,7 @@ export default function WorkspaceApp({
             : undefined
         }
         act={act}
-        onChanged={() => void refresh().catch(() => {})}
+        onChanged={refreshInBackground}
         onError={notifyError}
       />
       )}
@@ -8841,7 +8808,7 @@ export default function WorkspaceApp({
         />
       )}
       {spaceKeys && (
-        <EncryptedSpaceMembers spaceId={spaceKeys} userId={boot.user.id} open onClose={() => setSpaceKeys(null)} onChanged={() => void refresh()} />
+        <EncryptedSpaceMembers spaceId={spaceKeys} userId={boot.user.id} open onClose={() => setSpaceKeys(null)} onChanged={refreshInBackground} />
       )}
       {importWizard && (
         <ImportWizard
@@ -8874,7 +8841,7 @@ export default function WorkspaceApp({
           spaces={liveSpaces}
           onClose={() => {
             setAnkiImport(null);
-            void refresh();
+            refreshInBackground();
           }}
         />
       )}
@@ -8896,11 +8863,11 @@ export default function WorkspaceApp({
             e.preventDefault();
             if (encryptedSpace) {
               // Keys first: set up or unlock, then the space key is made here.
-              const identity = await loadIdentity(boot.user.id).catch(() => undefined);
-              if (identity === undefined) return;
-              if (!identity) return setE2eeDialog("setup");
-              if (!e2eeState.unlocked) return setE2eeDialog("unlock");
               try {
+                const identity = await loadIdentity(boot.user.id);
+                if (identity === undefined) return;
+                if (!identity) return setE2eeDialog("setup");
+                if (!e2eeState.unlocked) return setE2eeDialog("unlock");
                 const id = await createEncryptedSpace({
                   workspaceId: boot.workspace.id,
                   name: spaceName,
@@ -8911,7 +8878,7 @@ export default function WorkspaceApp({
                 setNewSpace(false);
                 setEncryptedSpace(false);
                 await refresh();
-                void openSpace(id).catch(() => null);
+                openSpace(id).catch(backgroundFailure("space key preload"));
               } catch (error) {
                 notifyError(error);
               }
@@ -9026,7 +8993,7 @@ export default function WorkspaceApp({
           ))}
         </nav>
         {shownCategory !== "mine" && (
-          <div className="template-grid [display:grid] gap-fixed-15">
+          <div className="template-grid display-grid gap-fixed-15">
             {Object.entries(catalogNow())
               .filter(([, template]) => shownCategory === "all" || template.category === shownCategory)
               .map(([templateKey, template]) => (
@@ -9091,7 +9058,7 @@ export default function WorkspaceApp({
             setTemplates(false);
             setTemplatesFor(null);
             appCache().delete(pageKey(id));
-            void openPage(id);
+            runWorkspaceAction(openPage(id));
           }}
           // "Aus Seite ersetzen …" (#461): the pages to choose from.
           pages={activePages}
@@ -9111,7 +9078,7 @@ export default function WorkspaceApp({
               pageId,
               name: templateTitle || data?.page.title,
               private: privateTemplate,
-              ...(templateScope === "workspace" ? { spaceId: null, ...(templateSpaceRefs ? { spaceMeta: "remove" } : {}) } : {}),
+              ...(templateScope === "workspace" && { spaceId: null, ...(!!templateSpaceRefs && { spaceMeta: "remove" }) }),
             };
             let r: unknown = null;
             try {
@@ -9185,7 +9152,7 @@ export default function WorkspaceApp({
         >
           <Dropdown.Trigger asChild>
             <span
-              className="context-anchor [position:fixed] w-[0] h-[0] pointer-events-none"
+              className="context-anchor position-fixed size-fixed-0 pointer-events-none"
               style={{ left: pageMenu.x, top: pageMenu.y }}
               aria-hidden="true"
             />
@@ -9218,16 +9185,16 @@ export default function WorkspaceApp({
                 if (pageMenu.today)
                   return (
                     <>
-                      <Dropdown.Item className="dropdown-item" onSelect={() => void openJournalToday(target.id)}>
+                      <Dropdown.Item className="dropdown-item" onSelect={() => runWorkspaceAction(openJournalToday(target.id))}>
                         <CalendarDot />
                         {t("Heute öffnen", "Open today")}
                       </Dropdown.Item>
-                      <Dropdown.Item className="dropdown-item" onSelect={() => void openPage(target.id)}>
+                      <Dropdown.Item className="dropdown-item" onSelect={() => runWorkspaceAction(openPage(target.id))}>
                         <Notebook />
                         {t("Journal öffnen", "Open journal")}
                       </Dropdown.Item>
                       <Dropdown.Separator className="dropdown-separator" />
-                      <Dropdown.Item className="dropdown-item" onSelect={() => void act({ action: "favorite.today", pageId: target.id, value: false })}>
+                      <Dropdown.Item className="dropdown-item" onSelect={() => runWorkspaceAction(act({ action: "favorite.today", pageId: target.id, value: false }))}>
                         <X />
                         {t("Heute aus Favoriten entfernen", "Remove today from favourites")}
                       </Dropdown.Item>
@@ -9250,7 +9217,7 @@ export default function WorkspaceApp({
                         <ArrowRight />
                         {t("Verschieben", "Move")}
                       </Dropdown.Item>
-                      <Dropdown.Item className="dropdown-item" disabled={bulkBusy || tooManyPages} onSelect={() => void bulkPages("duplicate")}>
+                      <Dropdown.Item className="dropdown-item" disabled={bulkBusy || tooManyPages} onSelect={() => runWorkspaceAction(bulkPages("duplicate"))}>
                         <Copy />
                         {t("Duplizieren", "Duplicate")}
                       </Dropdown.Item>
@@ -9345,7 +9312,7 @@ export default function WorkspaceApp({
                       {starred ? t("Aus Favoriten entfernen", "Remove from favourites") : t("Zu Favoriten", "Add to favourites")}
                     </Dropdown.Item>
                     {target.kind === "journal" && (
-                      <Dropdown.Item className="dropdown-item" onSelect={() => void toggleTodayFavorite(target.id)}>
+                      <Dropdown.Item className="dropdown-item" onSelect={() => runWorkspaceAction(toggleTodayFavorite(target.id))}>
                         <CalendarDot />
                         {boot.todayFavorites?.includes(target.id)
                           ? t("Heute aus Favoriten entfernen", "Remove today from favourites")
@@ -9380,7 +9347,7 @@ export default function WorkspaceApp({
                           className="dropdown-item"
                           onSelect={async () => {
                             const r = await act({ action: "page.duplicate", pageId: target.id });
-                            if (r?.id) void openPage(String(r.id));
+                            if (r?.id) runWorkspaceAction(openPage(String(r.id)));
                           }}
                         >
                           <Copy />
@@ -9417,14 +9384,14 @@ export default function WorkspaceApp({
                         {PROTECTABLE_KINDS.includes(target.kind) && (
                           <Dropdown.Item
                             className="dropdown-item"
-                            onSelect={() => void act({ action: "protection.page", pageId: target.id, protected: !target.protected_at })}
+                            onSelect={() => runWorkspaceAction(act({ action: "protection.page", pageId: target.id, protected: !target.protected_at }))}
                           >
                             <LockKey />
                             {target.protected_at ? t("Schutz aufheben", "Remove protection") : t("Seite schützen", "Protect page")}
                           </Dropdown.Item>
                         )}
                         <Dropdown.Separator className="dropdown-separator" />
-                        <Dropdown.Item className="dropdown-item" onSelect={() => void act({ action: "page.archive", pageId: target.id })}>
+                        <Dropdown.Item className="dropdown-item" onSelect={() => runWorkspaceAction(act({ action: "page.archive", pageId: target.id }))}>
                           <Archive />
                           {t("Archivieren", "Archive")}
                         </Dropdown.Item>
@@ -9434,7 +9401,7 @@ export default function WorkspaceApp({
                             const open = screen === "page" && pageId === target.id;
                             const pending = act({ action: "page.delete", pageId: target.id });
                             if (open) leaveDeleted(target.id);
-                            if (!(await pending) && open) void openPage(target.id);
+                            if (!(await pending) && open) runWorkspaceAction(openPage(target.id));
                           }}
                         >
                           <Trash />
@@ -9479,17 +9446,17 @@ export default function WorkspaceApp({
             workspaceId: boot.workspace.id,
             pageId: moved,
             parentId,
-            ...(parentId && parentRowId ? { parentRowId } : {}),
+            ...(!!parentId && !!parentRowId && { parentRowId }),
             spaceId: target,
             // Tags and properties of the source space, as chosen (#136).
-            ...(meta ? { meta } : {}),
+            ...(!!meta && { meta }),
           });
           if (!r) return false;
           // Follow the page into the other workspace. The move is done, so
           // the dialog closes now; switching and loading the page show their
           // own progress (and report their own errors) behind it.
           if (workspaceId !== boot.workspace.id && moved)
-            void switchWorkspace(workspaceId).then(() => openPage(moved));
+            runWorkspaceAction(switchWorkspace(workspaceId).then(() => openPage(moved)));
           return true;
         }}
       />
@@ -9500,7 +9467,7 @@ export default function WorkspaceApp({
           onChanged={refresh}
           onClose={() => {
             setInboxSort(null);
-            void refresh();
+            refreshInBackground();
           }}
         />
       )}
@@ -9554,7 +9521,7 @@ export default function WorkspaceApp({
           {...sheetDatabases}
           onCreated={(page) => {
             filePagesCreated(page);
-            void openPage(page.id);
+            runWorkspaceAction(openPage(page.id));
           }}
           onDone={() => setSheetDatabases(null)}
           onError={notifyError}
@@ -9597,7 +9564,7 @@ export default function WorkspaceApp({
           setCenterId(null);
           addPage("document", parentId, spaceId);
         }}
-        onChanged={() => void refresh().catch(() => {})}
+        onChanged={refreshInBackground}
         workspaceId={boot.workspace.id}
         cachePolicy={cachePolicy}
         offlineQueue={offlineQueue}

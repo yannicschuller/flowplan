@@ -9,6 +9,7 @@
 // Should no child start (a build without the script, a platform without
 // fork), fileTextInChild answers null and the caller does the work in this
 // process as before (modules/files/file-text.ts).
+import { errorMessage } from "@/modules/platform/error-message";
 import { fork, type ChildProcess } from "node:child_process";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
@@ -18,8 +19,9 @@ export type ChildOcr = { languages: string[]; dir: string } | null;
 export type ChildJob =
   | { kind: "image"; path: string; turned: boolean; ocr: NonNullable<ChildOcr> }
   | { kind: "pdf"; path: string; ocr: ChildOcr; maxPages: number; ms: number };
-type Answer = { id: number; value?: unknown; error?: string } | { ready: true; pid: number };
-type Pending = { resolve: (value: unknown) => void; reject: (error: Error) => void; timer: ReturnType<typeof setTimeout> };
+type ChildResult = string | { text: string; status: string };
+type Answer = { id: number; value: ChildResult; error?: undefined } | { id: number; error: string } | { ready: true; pid: number };
+type Pending = { resolve: (value: ChildResult) => void; reject: (error: Error) => void; timer: ReturnType<typeof setTimeout> };
 type State = {
   child: ChildProcess | null;
   pending: Map<number, Pending>;
@@ -31,7 +33,7 @@ type State = {
   started: number;
   lastPid: number | null;
 };
-const holder = globalThis as unknown as { flowplanFileTextChild?: State };
+const holder: typeof globalThis & { flowplanFileTextChild?: State } = globalThis;
 const state = (): State => (holder.flowplanFileTextChild ??= { child: null, pending: new Map(), next: 1, broken: false, hooked: false, started: 0, lastPid: null });
 
 export const childScript = () => state().script ?? join(workerDir(), "file-text-child.mjs");
@@ -53,7 +55,7 @@ function started(s: State): ChildProcess | null {
     // Node.js process for one script.
     child = fork(script, [], { serialization: "advanced", execArgv: [], stdio: ["ignore", "inherit", "inherit", "ipc"] });
   } catch (error) {
-    console.error("File texts: no child process, working in the server process:", (error as Error)?.message);
+    console.error("File texts: no child process, working in the server process:", errorMessage(error) || "Unknown error");
     s.broken = true;
     return null;
   }
@@ -85,29 +87,30 @@ function started(s: State): ChildProcess | null {
 // ends on its own after its idle time.
 function idle(child: ChildProcess) {
   child.unref();
-  (child.channel as { unref?: () => void } | undefined)?.unref?.();
+  child.channel?.unref?.();
 }
 function busy(child: ChildProcess) {
   child.ref();
-  (child.channel as { ref?: () => void } | undefined)?.ref?.();
+  child.channel?.ref?.();
 }
 
 // Runs `job` in the child; null when no child could start. A job over
 // `timeoutMs` ends the child (and fails).
-export async function fileTextInChild<T>(job: ChildJob, timeoutMs: number): Promise<T | null> {
+export function fileTextInChild<T>(job: ChildJob, timeoutMs: number): Promise<T | null>;
+export async function fileTextInChild(job: ChildJob, timeoutMs: number): Promise<ChildResult | null> {
   const s = state();
   const child = started(s);
   if (!child) return null;
   busy(child);
   const id = s.next++;
-  return await new Promise<T>((resolve, reject) => {
+  return await new Promise<ChildResult>((resolve, reject) => {
     const timer = setTimeout(() => {
       s.pending.delete(id);
       reject(new Error("timeout"));
       stopFileTextChild();
     }, timeoutMs);
     timer.unref?.();
-    s.pending.set(id, { resolve: resolve as (value: unknown) => void, reject, timer });
+    s.pending.set(id, { resolve, reject, timer });
     try {
       child.send({ ...job, id });
     } catch (error) {
@@ -130,9 +133,9 @@ export function stopFileTextChild() {
 function hookShutdown(s: State) {
   if (s.hooked) return;
   s.hooked = true;
-  void import("@/modules/platform/cluster/runtime")
+  import("@/modules/platform/cluster/runtime")
     .then(({ onShutdownTask, SHUTDOWN_PHASE }) => onShutdownTask("file-text-child", SHUTDOWN_PHASE.close, async () => stopFileTextChild()))
-    .catch(() => {});
+    .catch(() => console.error("Failed to register file text child shutdown."));
 }
 
 // The child's state (tests): whether one runs, its pid, how many started.

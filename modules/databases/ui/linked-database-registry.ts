@@ -29,7 +29,9 @@ export function registerLinkedDatabase(entry: ShownLinkedDatabase) {
 }
 const subscribe = (listener: () => void) => {
   listeners.add(listener);
-  return () => void listeners.delete(listener);
+  return () => {
+    listeners.delete(listener);
+  };
 };
 const none: ShownLinkedDatabase[] = [];
 // The sources linked in a page's own document (not in records' contents),

@@ -7,7 +7,8 @@
 //
 // While a handle is dragged nothing re-renders: the shape and handles are
 // repainted from a ref once per frame; the change is one undo step at the end.
-import { useEffect, useMemo, useRef, useState } from "react";
+import { swatchStyle } from "./panel-parts";
+import { useCallback, useMemo, useRef, useState } from "react";
 import { ArrowRight, ArrowsLeftRight, CopySimple, LineSegment, PaintBucket, Scribble, Trash } from "@phosphor-icons/react";
 import { useLocale, useT } from "@/modules/i18n/ui/i18n";
 import { clientToPage, type PageSize } from "@/modules/shared/ink/coords";
@@ -71,11 +72,17 @@ export function ShapeEditor({
   const [fillOpen, setFillOpen] = useState(false);
   const px = (n: number) => n / (scale || 1);
   const reach = px(34);
-  const shape = item.shape;
-  const handles = useMemo(() => shapeHandles(shape, reach), [shape, reach]);
-  const paths = shapePaths(shape, item.width);
+  const figure = item.shape;
+  const handles = useMemo(() => shapeHandles(figure, reach), [figure, reach]);
+  const paths = shapePaths(figure, item.width);
   const anchors = useMemo(() => pageAnchors(items, item.id), [items, item.id]);
-  useEffect(() => () => cancelAnimationFrame(frame.current), []);
+  const attachSvg = useCallback((element: SVGSVGElement | null) => {
+    svg.current = element;
+    return () => {
+      svg.current = null;
+      cancelAnimationFrame(frame.current);
+    };
+  }, []);
 
   function paint() {
     cancelAnimationFrame(frame.current);
@@ -121,9 +128,9 @@ export function ShapeEditor({
       if (e.pointerType === "mouse" && e.button !== 0) return;
       e.stopPropagation();
       e.preventDefault();
-      (e.currentTarget as Element).setPointerCapture?.(e.pointerId);
+      e.currentTarget.setPointerCapture?.(e.pointerId);
       const rect = svg.current!.getBoundingClientRect();
-      drag.current = { id, pointer: e.pointerId, from: clientToPage(e.clientX, e.clientY, rect, size), base: shape, shape };
+      drag.current = { id, pointer: e.pointerId, from: clientToPage(e.clientX, e.clientY, rect, size), base: figure, shape: figure };
       setFillOpen(false);
       if (bar.current) bar.current.style.visibility = "hidden";
       onHide(item.id);
@@ -171,30 +178,30 @@ export function ShapeEditor({
   const style = (patch: Partial<InkShape>) =>
     update((s) => {
       const next = { ...s, ...patch };
-      for (const key of Object.keys(patch) as (keyof InkShape)[]) if (patch[key] === undefined) delete next[key];
+      for (const [key, value] of Object.entries(patch)) if (value === undefined) Reflect.deleteProperty(next, key);
       return next;
     });
 
   // The shape with its handles (the bar must not cover them).
-  const outlineBox = shapeBounds(shape, item.width);
+  const outlineBox = shapeBounds(figure, item.width);
   const ys = handles.filter((h) => h.kind !== "rotate").map((h) => h.y);
   const bounds = { ...outlineBox, y: Math.min(outlineBox.y, ...ys), h: Math.max(outlineBox.y + outlineBox.h, ...ys) - Math.min(outlineBox.y, ...ys) };
   const percent = (v: number, of: number) => `${(v / (of || 1)) * 100}%`;
   const below = bounds.y + bounds.h + px(70) < size.height;
-  const closed = shape.kind !== "line";
+  const closed = figure.kind !== "line";
   const dashes: [InkShapeDash | undefined, string][] = [
     [undefined, t("Durchgezogen", "Solid")],
     ["dash", t("Gestrichelt", "Dashed")],
     ["dot", t("Gepunktet", "Dotted")],
   ];
-  const dashIndex = Math.max(0, dashes.findIndex(([d]) => d === shape.dash));
+  const dashIndex = Math.max(0, dashes.findIndex(([d]) => d === figure.dash));
   const nextDash = dashes[(dashIndex + 1) % dashes.length];
   const rotateHandle = handles.find((h) => h.kind === "rotate");
-  const top = shape.box ? topMiddle(shape) : rotateHandle ? { x: rotateHandle.x, y: rotateHandle.y + reach * 0.6 } : null;
+  const top = figure.box ? topMiddle(figure) : rotateHandle ? { x: rotateHandle.x, y: rotateHandle.y + reach * 0.6 } : null;
   return (
     <>
-      <svg ref={svg} className="ink-shape-edit" viewBox={`0 0 ${size.width} ${size.height}`} preserveAspectRatio="none" aria-hidden="true">
-        <path ref={live} d={paths.body} fill={closed && shape.fill ? shape.fill : "none"} fillOpacity={0.25} stroke={item.color} strokeWidth={Math.max(0.5, item.width)} strokeLinecap="round" strokeLinejoin="round" visibility="hidden" />
+      <svg ref={attachSvg} className="ink-shape-edit" viewBox={`0 0 ${size.width} ${size.height}`} preserveAspectRatio="none" aria-hidden="true">
+        <path ref={live} d={paths.body} fill={closed && figure.fill ? figure.fill : "none"} fillOpacity={0.25} stroke={item.color} strokeWidth={Math.max(0.5, item.width)} strokeLinecap="round" strokeLinejoin="round" visibility="hidden" />
         <path ref={liveHeads} d={paths.heads} fill="none" stroke={item.color} strokeWidth={Math.max(0.5, item.width)} strokeLinecap="round" visibility="hidden" />
         <path ref={outline} className="ink-shape-outline opacity-[0.8]" d={paths.body} fill="none" vectorEffect="non-scaling-stroke" />
         {/* The body: dragging it moves the shape. */}
@@ -228,7 +235,7 @@ export function ShapeEditor({
           </g>
         ))}
       </svg>
-      <div ref={readout} className="ink-measure absolute z-2 p-[theme(--spacing-fixed-2)_theme(--spacing-fixed-7)] rounded-[var(--radius-control)] [background:#1d1c23e6] text-[#fff] whitespace-nowrap pointer-events-none" hidden />
+      <div ref={readout} className="ink-measure absolute z-2 p-[theme(--spacing-fixed-2)_theme(--spacing-fixed-7)] rounded-control [background:theme(--color-ink-measure)] text-white whitespace-nowrap pointer-events-none" hidden />
       <div
         ref={bar}
         className="ink-ui ink-selection-bar ink-shape-bar"
@@ -245,26 +252,26 @@ export function ShapeEditor({
             key={c}
             type="button"
             className={`ink-swatch${item.color === c ? " active" : ""}`}
-            style={{ "--swatch": c } as React.CSSProperties}
+            style={swatchStyle(c)}
             aria-label={t(`Farbe ${c}`, `Colour ${c}`)}
             aria-pressed={item.color === c}
             onClick={() => update((s) => s, { color: c })}
           />
         ))}
         {closed && (
-          <span className="ink-shape-fill-anchor relative [display:grid]">
+          <span className="ink-shape-fill-anchor relative display-grid">
             <button type="button" aria-label={t("Füllung", "Fill")} title={t("Füllung", "Fill")} aria-expanded={fillOpen} onClick={() => setFillOpen((o) => !o)}>
-              <PaintBucket size={17} weight={shape.fill ? "fill" : "regular"} color={shape.fill && shape.fill !== "#1f1f1f" ? shape.fill : undefined} />
+              <PaintBucket size={17} weight={figure.fill ? "fill" : "regular"} color={figure.fill && figure.fill !== "#1f1f1f" ? figure.fill : undefined} />
             </button>
             {fillOpen && (
-              <span className="ink-selection-bar ink-shape-fills bottom-[calc(100%_+_theme(--spacing-fixed-8))] left-[50%]" role="group" aria-label={t("Füllung", "Fill")}>
-                <button type="button" className={`ink-swatch ink-swatch-none${!shape.fill ? " active" : ""}`} aria-label={t("Keine Füllung", "No fill")} onClick={() => style({ fill: undefined })} />
+              <span className="ink-selection-bar ink-shape-fills bottom-[calc(100%+theme(--spacing-fixed-8))] left-[50%]" role="group" aria-label={t("Füllung", "Fill")}>
+                <button type="button" className={`ink-swatch ink-swatch-none${!figure.fill ? " active" : ""}`} aria-label={t("Keine Füllung", "No fill")} onClick={() => style({ fill: undefined })} />
                 {PEN_COLORS.map((c) => (
                   <button
                     key={c}
                     type="button"
-                    className={`ink-swatch${shape.fill === c ? " active" : ""}`}
-                    style={{ "--swatch": c } as React.CSSProperties}
+                    className={`ink-swatch${figure.fill === c ? " active" : ""}`}
+                    style={swatchStyle(c)}
                     aria-label={t(`Füllung ${c}`, `Fill ${c}`)}
                     onClick={() => style({ fill: c })}
                   />
@@ -274,16 +281,16 @@ export function ShapeEditor({
           </span>
         )}
         <button type="button" aria-label={t(`Linie: ${nextDash[1]}`, `Line: ${nextDash[1]}`)} title={dashes[dashIndex][1]} onClick={() => style({ dash: nextDash[0] })}>
-          <DashIcon dash={shape.dash} />
+          <DashIcon dash={figure.dash} />
         </button>
-        {shape.kind === "line" && (
+        {figure.kind === "line" && (
           <button
             type="button"
             aria-label={t("Pfeilspitzen", "Arrow heads")}
-            title={!shape.arrow ? t("Ohne Pfeil", "No arrow") : shape.arrow === "end" ? t("Pfeil", "Arrow") : t("Doppelpfeil", "Double arrow")}
-            onClick={() => style({ arrow: !shape.arrow ? "end" : shape.arrow === "end" ? "both" : undefined })}
+            title={!figure.arrow ? t("Ohne Pfeil", "No arrow") : figure.arrow === "end" ? t("Pfeil", "Arrow") : t("Doppelpfeil", "Double arrow")}
+            onClick={() => style({ arrow: !figure.arrow ? "end" : figure.arrow === "end" ? "both" : undefined })}
           >
-            {!shape.arrow ? <LineSegment size={17} /> : shape.arrow === "end" ? <ArrowRight size={17} /> : <ArrowsLeftRight size={17} />}
+            {!figure.arrow ? <LineSegment size={17} /> : figure.arrow === "end" ? <ArrowRight size={17} /> : <ArrowsLeftRight size={17} />}
           </button>
         )}
         <button
@@ -312,8 +319,8 @@ const lineAngle = (a: XY, b: XY) => {
   const d = (Math.atan2(-(b.y - a.y), b.x - a.x) * 180) / Math.PI;
   return Math.round((d < 0 ? d + 360 : d) * 10) / 10;
 };
-function topMiddle(shape: InkShape): XY {
-  const [cx, cy, , h, rot] = shape.box!;
+function topMiddle(figure: InkShape): XY {
+  const [cx, cy, , h, rot] = figure.box!;
   const r = (rot * Math.PI) / 180;
   return { x: cx + (h / 2) * Math.sin(r), y: cy - (h / 2) * Math.cos(r) };
 }

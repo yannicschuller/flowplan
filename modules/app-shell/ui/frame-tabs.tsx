@@ -11,7 +11,10 @@
 // Only the active tab of a frame is mounted: switching tabs in the main
 // frame is a navigation of the main view (the address is replaced), the
 // other frames show their active tab's page (modules/app-shell/ui/split-pane.tsx).
+import { useLiveRef } from "@/modules/ui/ui/use-live-ref";
+import { useEventListener } from "@/modules/ui/ui/browser-effects";
 import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useSubscription } from "@/modules/ui/ui/effects";
 import * as Dropdown from "@/modules/ui/ui/dropdown-menu";
 import {
   ArrowLeft,
@@ -209,10 +212,8 @@ export function useFrameTabs({
   wideRef.current = wide;
   const validRef = useRef(valid);
   validRef.current = valid;
-  const newTabRef = useRef(onNewTab);
-  newTabRef.current = onNewTab;
-  const notifyRef = useRef(notify);
-  notifyRef.current = notify;
+  const newTabRef = useLiveRef(onNewTab);
+  const notifyRef = useLiveRef(notify);
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   // Steps of a tab taken through the browser's history (browserGo): the
   // tab has moved already; when the browser arrives, only the address is
@@ -344,12 +345,12 @@ export function useFrameTabs({
   // says where there is one.
   useEffect(() => {
     if (!enabled) return;
-    const nav = (window as unknown as { navigation?: EventTarget & { currentEntry?: { index: number } | null } }).navigation;
+    const nav = (window as { navigation?: EventTarget & { currentEntry?: { index: number } | null } }).navigation;
     // The last navigation and where it went: a replaceState() is one too,
     // without a hashchange – its type must not stick to the next change.
     let change: { how: Change; url: string } | null = null;
     const navigating = (e: Event) => {
-      const event = e as Event & { navigationType?: string; destination?: { index: number; url?: string } };
+      const event: Event & { navigationType?: string; destination?: { index: number; url?: string } } = e;
       const type = event.navigationType;
       const here = nav?.currentEntry?.index ?? 0;
       const how: Change =
@@ -404,21 +405,15 @@ export function useFrameTabs({
   }, [enabled, workspaceId, commit]);
 
   // The frame worked in: where the pointer or the focus went last.
-  useEffect(() => {
-    if (!enabled) return;
-    const mark = (e: Event) => {
-      const frame = frameOfElement(e.target as Element | null);
-      const l = ref.current;
-      if (frame === null || !l || l.focused === frame || !l.frames[frame]) return;
-      commit(focus(l, frame), { address: false });
-    };
-    document.addEventListener("pointerdown", mark, true);
-    document.addEventListener("focusin", mark, true);
-    return () => {
-      document.removeEventListener("pointerdown", mark, true);
-      document.removeEventListener("focusin", mark, true);
-    };
-  }, [enabled, commit]);
+  const mark = (e: Event) => {
+    const frame = frameOfElement(e.target as Element | null);
+    const l = ref.current;
+    if (frame === null || !l || l.focused === frame || !l.frames[frame]) return;
+    commit(focus(l, frame), { address: false });
+  };
+  const frameDocument = enabled ? globalThis.document : null;
+  useEventListener(frameDocument, "pointerdown", mark, true);
+  useEventListener(frameDocument, "focusin", mark, true);
 
   // ---- Actions ----
 
@@ -455,42 +450,33 @@ export function useFrameTabs({
   );
 
   // Requests of links, the page tree and the search (modules/settings-kit/open-place.ts).
-  useEffect(() => {
-    if (!enabled) return;
-    const request = (e: Event) => {
-      const { place, mode, origin } = (e as CustomEvent<OpenRequest>).detail;
-      if (openPlace(place, mode, origin ? frameOfElement(origin) : null)) e.preventDefault();
-    };
-    // In-app links everywhere: ⌘/Ctrl-click and the middle button open a
-    // tab (with Shift the other frame), a plain click in another frame
-    // stays there. Links of the editors are answered before (link-preview).
-    const click = (e: MouseEvent) => {
-      if (e.defaultPrevented || (e.button !== 0 && e.button !== 1)) return;
-      const anchor = (e.target as Element | null)?.closest?.("a[href]") as HTMLAnchorElement | null;
-      if (!anchor || (anchor.target === "_blank" && e.button === 0 && !(e.metaKey || e.ctrlKey))) return;
-      if (anchor.closest(".link-preview") || (e.button === 0 && anchor.closest('[contenteditable="true"]'))) return;
-      const place = linkPlace(anchor);
-      if (!place) return;
-      const modified = e.button === 1 || e.metaKey || e.ctrlKey;
-      const frame = frameOfElement(anchor);
-      if (!modified && !frame) return;
-      const mode = e.shiftKey && modified ? "side" : modified ? "tab" : "here";
-      if (openPlace(place, mode, frame)) e.preventDefault();
-    };
-    const middleDown = (e: MouseEvent) => {
-      if (e.button === 1 && (e.target as Element | null)?.closest?.("a[href], [data-open-place]")) e.preventDefault();
-    };
-    window.addEventListener(OPEN_PLACE_EVENT, request);
-    document.addEventListener("click", click, true);
-    document.addEventListener("auxclick", click, true);
-    document.addEventListener("mousedown", middleDown, true);
-    return () => {
-      window.removeEventListener(OPEN_PLACE_EVENT, request);
-      document.removeEventListener("click", click, true);
-      document.removeEventListener("auxclick", click, true);
-      document.removeEventListener("mousedown", middleDown, true);
-    };
-  }, [enabled, openPlace]);
+  const request = (e: Event) => {
+    const { place, mode, origin } = (e as CustomEvent<OpenRequest>).detail;
+    if (openPlace(place, mode, origin ? frameOfElement(origin) : null)) e.preventDefault();
+  };
+  // In-app links everywhere: ⌘/Ctrl-click and the middle button open a
+  // tab (with Shift the other frame), a plain click in another frame
+  // stays there. Links of the editors are answered before (link-preview).
+  const click = (e: MouseEvent) => {
+    if (e.defaultPrevented || (e.button !== 0 && e.button !== 1)) return;
+    const anchor = (e.target as Element | null)?.closest?.("a[href]") as HTMLAnchorElement | null;
+    if (!anchor || (anchor.target === "_blank" && e.button === 0 && !(e.metaKey || e.ctrlKey))) return;
+    if (anchor.closest(".link-preview") || (e.button === 0 && anchor.closest('[contenteditable="true"]'))) return;
+    const place = linkPlace(anchor);
+    if (!place) return;
+    const modified = e.button === 1 || e.metaKey || e.ctrlKey;
+    const frame = frameOfElement(anchor);
+    if (!modified && !frame) return;
+    const mode = e.shiftKey && modified ? "side" : modified ? "tab" : "here";
+    if (openPlace(place, mode, frame)) e.preventDefault();
+  };
+  const middleDown = (e: MouseEvent) => {
+    if (e.button === 1 && (e.target as Element | null)?.closest?.("a[href], [data-open-place]")) e.preventDefault();
+  };
+  useEventListener(enabled ? globalThis.window : null, OPEN_PLACE_EVENT, request);
+  useEventListener(frameDocument, "click", click, true);
+  useEventListener(frameDocument, "auxclick", click, true);
+  useEventListener(frameDocument, "mousedown", middleDown, true);
 
   // The tab shortcuts (fixed and listed in the shortcut overview, but for
   // the chord of the digits: modules/ui/keymap.ts tabDigits, ⌘/Ctrl by default).
@@ -544,7 +530,7 @@ export function useFrameTabs({
     };
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
-  }, [enabled, commit]);
+  }, [enabled, commit, newTabRef]);
 
   // The arrows and ⌘[ / ⌘] go through the active tab's history.
   useEffect(() => {
@@ -584,7 +570,7 @@ export function useFrameTabs({
     return () => setStepSource(null);
   }, [enabled, commit]);
 
-  useEffect(() => {
+  useSubscription(() => {
     window.addEventListener("pagehide", flushSave);
     return () => {
       window.removeEventListener("pagehide", flushSave);
@@ -890,7 +876,7 @@ export function TabBar({
                   >
                     <span className="frame-tab-group-name min-w-[0] overflow-hidden text-ellipsis whitespace-nowrap">{group.name}</span>
                     {group.collapsed && (
-                      <span className="frame-tab-group-count [display:grid] flex-[none] place-items-center [line-height:1] min-w-fixed-16 h-fixed-16 p-[0_theme(--spacing-fixed-4)] rounded-[var(--radius-control)] [background:color-mix(in_srgb,_var(--opt-fg)_16%,_transparent)] [font-size:var(--text-fixed-sm)]" aria-hidden="true">
+                      <span className="frame-tab-group-count display-grid flex-none place-items-center [line-height:1] min-w-fixed-16 h-fixed-16 p-[0_theme(--spacing-fixed-4)] rounded-control [background:color-mix(in_srgb,_var(--opt-fg)_16%,_transparent)] [font-size:var(--text-fixed-sm)]" aria-hidden="true">
                         {count}
                       </span>
                     )}
@@ -992,11 +978,11 @@ export function TabBar({
               tabs.setDrag(null);
             }}
           >
-            <span className="frame-tab-icon flex flex-[none]" aria-hidden="true">
+            <span className="frame-tab-icon flex flex-none" aria-hidden="true">
               {look.icon}
             </span>
             {/* Pinned: the icon only; the title stays the tab's name. */}
-            <span className={`frame-tab-title flex-[1] min-w-[0] text-ellipsis${tab.pinned ? " sr-only" : ""}`}>{look.title}</span>
+            <span className={`frame-tab-title flex-1 min-w-[0] text-ellipsis${tab.pinned ? " sr-only" : ""}`}>{look.title}</span>
             {tab.pinned && <span className="sr-only">{t(" (angeheftet)", " (pinned)")}</span>}
             {/* The tab chord held in the desktop app (⌘/Ctrl by default): the number of its digit (#991). */}
             {focused && !only && <HeldKeyBadge chord="tabs" number={tabBadge(i, frame.tabs.length)} />}
@@ -1023,7 +1009,7 @@ export function TabBar({
       {tabs.newTab && (
         <button
           type="button"
-          className="frame-tab-new [display:grid] flex-[none] self-center place-items-center w-fixed-26 h-fixed-26 m-[0_0_theme(--spacing-fixed-4)_theme(--spacing-fixed-2)]"
+          className="frame-tab-new display-grid flex-none self-center place-items-center size-fixed-26 m-[0_0_theme(--spacing-fixed-4)_theme(--spacing-fixed-2)]"
           aria-label={t("Neuer Tab", "New tab")}
           title={t("Neuer Tab", "New tab")}
           onClick={() => tabs.newTab?.(index)}
@@ -1042,7 +1028,7 @@ export function TabBar({
         return (
           <Dropdown.Root open modal={false} onOpenChange={(o) => !o && setMenu(null)}>
             <Dropdown.Trigger asChild>
-              <span className="context-anchor [position:fixed] w-[0] h-[0] pointer-events-none" style={{ left: menu.x, top: menu.y }} aria-hidden="true" />
+              <span className="context-anchor position-fixed size-fixed-0 pointer-events-none" style={{ left: menu.x, top: menu.y }} aria-hidden="true" />
             </Dropdown.Trigger>
             <Dropdown.Portal>
               <Dropdown.Content
@@ -1201,7 +1187,7 @@ export function TabBar({
         return (
           <Dropdown.Root open modal={false} onOpenChange={(o) => !o && setGroupMenu(null)}>
             <Dropdown.Trigger asChild>
-              <span className="context-anchor [position:fixed] w-[0] h-[0] pointer-events-none" style={{ left: groupMenu.x, top: groupMenu.y }} aria-hidden="true" />
+              <span className="context-anchor position-fixed size-fixed-0 pointer-events-none" style={{ left: groupMenu.x, top: groupMenu.y }} aria-hidden="true" />
             </Dropdown.Trigger>
             <Dropdown.Portal>
               <Dropdown.Content

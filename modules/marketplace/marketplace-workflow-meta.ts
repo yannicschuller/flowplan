@@ -50,10 +50,10 @@ export function workflowMeta(graph: WorkflowGraph, gaps: WorkflowMetaGap[] = [])
       description: pair(s.description),
       group: s.category,
       icon: NODE_ICON_PATHS[s.icon] ?? NODE_ICON_PATHS.Circle,
-      ...(Object.keys(ports).length ? { ports } : {}),
-      ...(EXTERNAL.has(type) ? { external: true as const } : {}),
-      ...(AI_TYPES.has(type) ? { ai: true as const } : {}),
-      ...(EMAIL.has(type) ? { email: true as const } : {}),
+      ...(Object.keys(ports).length > 0 && { ports }),
+      ...(EXTERNAL.has(type) && { external: true as const }),
+      ...(AI_TYPES.has(type) && { ai: true as const }),
+      ...(EMAIL.has(type) && { email: true as const }),
     };
   }
   return { format: WORKFLOW_META_FORMAT, version: WORKFLOW_META_VERSION, nodes, gaps: gaps.slice(0, WORKFLOW_META_GAPS) };
@@ -61,7 +61,7 @@ export function workflowMeta(graph: WorkflowGraph, gaps: WorkflowMetaGap[] = [])
 
 // What a reference is, when its title is not shared.
 // Tuples, not {de, en} objects: package text stays out of the language catalogues.
-const REFERENCE_KIND: Record<string, [string, string]> = {
+const REFERENCE_KIND = {
   page: ["Seite", "Page"],
   database: ["Datenbank", "Database"],
   person: ["Person", "Person"],
@@ -71,7 +71,7 @@ const REFERENCE_KIND: Record<string, [string, string]> = {
   template: ["Vorlage", "Template"],
   tag: ["Tag", "Tag"],
   field: ["Eigenschaft", "Property"],
-};
+} satisfies Record<string, [string, string]>;
 // The references of a published workflow (after publicWorkflow) as gaps:
 // the import matches them by title or asks for them. Of a database's
 // properties only those the graph names.

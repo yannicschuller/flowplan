@@ -119,7 +119,7 @@ async function waiting(userId: string) {
 
 export type CreatedAccount = { userId: string; email: string; mailed: boolean; url?: string; workspaceId?: string; expires: number };
 
-export async function adminCreateAccount(admin: Identity, input: unknown, locale: Locale, now = Date.now()): Promise<CreatedAccount> {
+export async function adminCreateAccount(admin: Identity, input: Parameters<typeof createSchema.safeParse>[0], locale: Locale, now = Date.now()): Promise<CreatedAccount> {
   const t = translate(locale);
   if (!admin.isAdmin) throw new HttpError(403, t("Nur Admins legen Konten an.", "Only administrators create accounts."));
   if (!localLoginEnabled())
@@ -190,8 +190,10 @@ export async function adminResendWelcome(admin: Identity, userId: string, locale
 }
 
 // The page behind the link (app/welcome): who it is for, without using it up.
-export async function welcomeAccount(token: unknown, now = Date.now()) {
-  if (typeof token !== "string" || !token || token.length > 200 || !localLoginEnabled()) return null;
+const welcomeToken = z.string().min(1).max(200);
+export async function welcomeAccount(input: Parameters<typeof welcomeToken.safeParse>[0], now = Date.now()) {
+  const token = welcomeToken.safeParse(input).data;
+  if (!token || !localLoginEnabled()) return null;
   const t = authTokensTable, u = usersTable, a = localAccountsTable;
   const [row] = await orm
     .select({ name: u.name, email: u.email })
@@ -204,10 +206,11 @@ export async function welcomeAccount(token: unknown, now = Date.now()) {
 }
 
 // The password from the link: set once, then the route signs the person in.
-export async function acceptWelcome(input: unknown, locale: Locale, now = Date.now()) {
+const welcomeInput = z.object({ token: z.string().max(200), password: z.string() });
+export async function acceptWelcome(input: Parameters<typeof welcomeInput.safeParse>[0], locale: Locale, now = Date.now()) {
   const t = translate(locale);
   if (!localLoginEnabled()) throw new HttpError(403, t("Anmeldung mit Passwort ist ausgeschaltet.", "Password sign-in is turned off."));
-  const parsed = z.object({ token: z.string().max(200), password: z.string() }).safeParse(input);
+  const parsed = welcomeInput.safeParse(input);
   const expired = new HttpError(400, t("Der Link ist abgelaufen oder wurde schon benutzt. Bitte frag nach einem neuen.", "The link has expired or was used already. Please ask for a new one."));
   if (!parsed.success) throw expired;
   // The password first: a too short one does not use the link up.
@@ -215,11 +218,11 @@ export async function acceptWelcome(input: unknown, locale: Locale, now = Date.n
   if (!password.success) throw new HttpError(400, password.error.issues[0].message);
   const id = hash(parsed.data.token);
   const at = authTokensTable;
-  const [row] = (await orm
+  const [row] = await orm
     .select({ user_id: at.user_id, kind: at.kind, expires: at.expires })
     .from(at)
     .where(and(eq(at.id, id), inArray(at.kind, WELCOME_KINDS)))
-    .limit(1)) as { user_id: string; kind: Kind; expires: number }[];
+    .limit(1);
   if (!row || Number(row.expires) < now) throw expired;
   const passwordHash = await hashPassword(password.data);
   // Once: of two requests at the same moment, only the one that deletes it.

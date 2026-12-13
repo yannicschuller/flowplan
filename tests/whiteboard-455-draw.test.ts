@@ -145,7 +145,7 @@ test("exports: strokes with their opacity and highlighter, collapsed frames as t
   const svg = whiteboardSvg(
     [
       item({ id: "a", type: "pen", x: 0, y: 0, w: 100, h: 100, points: [0, 0, 1, 1], opacity: 0.35, highlight: true }),
-      item({ id: "b", type: "pen", x: 0, y: 0, w: 100, h: 100, points: [0, 0, 1, 1], opacity: 7 as number }),
+      item({ id: "b", type: "pen", x: 0, y: 0, w: 100, h: 100, points: [0, 0, 1, 1], opacity: 7 }),
     ],
     ctx,
   )!;
@@ -161,7 +161,9 @@ test("exports: strokes with their opacity and highlighter, collapsed frames as t
 
 test("the new properties are checked like the other newer ones", () => {
   assert.deepEqual(boardExtras({ opacity: 0.5, highlight: true, collapsed: ["a-1"], ownColors: ["#aabbcc"] }), { opacity: 0.5, highlight: true, collapsed: ["a-1"], ownColors: ["#aabbcc"] });
-  assert.deepEqual(boardExtras({ opacity: 0, highlight: "yes" as unknown as boolean, collapsed: ["<x>"], ownColors: ["red"] }), {});
+  const invalid: Partial<WhiteboardItem> = { opacity: 0, collapsed: ["<x>"], ownColors: ["red"] };
+  Reflect.set(invalid, "highlight", "yes");
+  assert.deepEqual(boardExtras(invalid), {});
   const [stroke] = cleanTemplateItems([{ id: "p1", type: "pen", x: 0, y: 0, w: 1, h: 1, points: [0, 0], opacity: 0.5, highlight: true, ownColors: ["#010203"] }]);
   assert.equal(stroke.opacity, 0.5);
   assert.equal(stroke.highlight, true);

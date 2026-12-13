@@ -30,10 +30,7 @@ test("help: topic questions keep their sections", () => {
 });
 
 test("help: version markers are part of neither a heading nor its link", async () => {
-  const docs = (await import("../modules/ai/help-docs.json", { with: { type: "json" } })).default as Record<
-    "de" | "en",
-    { heading: string; anchor: string }[]
-  >;
+  const docs = (await import("../modules/ai/help-docs.json", { with: { type: "json" } })).default;
   for (const s of [...docs.de, ...docs.en]) {
     assert.doesNotMatch(s.heading, /\{since=/, s.heading);
     assert.doesNotMatch(s.anchor, /-since-\d+-\d+-\d+/, s.anchor);

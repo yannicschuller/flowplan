@@ -1,4 +1,5 @@
 import { test, expect, type Page, type TestInfo } from "@playwright/test";
+import { createdResult } from "../helpers/created-result";
 
 // Issue #333: offline, "Heute" and the "+" next to a journal in the sidebar
 // did nothing (asking the server for today's page failed and the journal's
@@ -26,7 +27,7 @@ test("offline: today's journal entry opens and is created later, records wait, n
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   await page.request.post("/api/auth/demo", { headers: { origin: origin() } });
-  const command = async (data: Record<string, unknown>) => {
+  const command = async <Input extends { action: string }>(data: Input) => {
     const response = await page.request.post("/api/command", { headers: { origin: origin() }, data });
     expect(response.ok(), await response.text()).toBe(true);
     return response.json();
@@ -35,13 +36,13 @@ test("offline: today's journal entry opens and is created later, records wait, n
   const boot = await (await page.request.get("/api/bootstrap")).json();
   const stamp = `${info.project.name} ${Date.now()}`;
   const journalTitle = `Sandbox Journal ${stamp}`;
-  const journalId = (
+  const journalId = createdResult(
     await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title: journalTitle, kind: "journal" })
-  ).id as string;
+  ).id;
   await command({ action: "journal.settings", pageId: journalId, template: "<h3>Vorlage</h3><p></p>" });
-  const database = (
+  const database = createdResult(
     await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title: `Offline-Liste ${stamp}`, kind: "database" })
-  ).id as string;
+  ).id;
   const today = localDay();
   const days = async () =>
     ((await (await page.request.get("/api/bootstrap")).json()).pages as { id: string; parent_id: string; journal_date?: string; deleted_at?: string }[]).filter(
@@ -50,7 +51,7 @@ test("offline: today's journal entry opens and is created later, records wait, n
 
   // A document opened once online: the editor's code is in this tab (with
   // offline use on, the offline copy holds the whole app).
-  const note = (await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title: `Notiz ${stamp}` })).id as string;
+  const note = createdResult(await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title: `Notiz ${stamp}` })).id;
   await page.goto(`/#page=${note}`);
   await expect(page.locator(".page-content .ProseMirror").first()).toBeVisible({ timeout: 30_000 });
   // The database was opened once online: this tab keeps a copy of it.
@@ -134,19 +135,19 @@ test("offline: today's journal entry opens and is created later, records wait, n
 test("offline: the journal page's own 'Heute' opens the entry kept on this device (#333)", async ({ page, context }, info) => {
   test.setTimeout(120_000);
   await page.request.post("/api/auth/demo", { headers: { origin: origin() } });
-  const command = async (data: Record<string, unknown>) => {
+  const command = async <Input extends { action: string }>(data: Input) => {
     const response = await page.request.post("/api/command", { headers: { origin: origin() }, data });
     expect(response.ok(), await response.text()).toBe(true);
     return response.json();
   };
   await command({ action: "profile.onboarded" });
   const boot = await (await page.request.get("/api/bootstrap")).json();
-  const journalId = (
+  const journalId = createdResult(
     await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title: `Journal ${info.project.name} ${Date.now()}`, kind: "journal" })
-  ).id as string;
+  ).id;
   // A journal whose day is made on the first write: today stays a draft.
   await command({ action: "journal.settings", pageId: journalId, options: { create: "write" } });
-  const note = (await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title: `Notiz ${Date.now()}` })).id as string;
+  const note = createdResult(await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title: `Notiz ${Date.now()}` })).id;
   await page.goto(`/#page=${note}`);
   await expect(page.locator(".page-content .ProseMirror").first()).toBeVisible({ timeout: 30_000 });
   await page.evaluate((id) => (location.hash = `page=${id}`), journalId);

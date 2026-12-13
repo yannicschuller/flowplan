@@ -2,12 +2,14 @@
 // (modules/database-model/feed-folds.ts) and the state per person and database in the account
 // (page_view_prefs.feed_folds, command `database.feedFolds`, delivered with
 // the database's page data as `feedFolds`).
+import type { FeedFolds, FeedViewFolds } from "../modules/database-model/feed-folds";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Identity } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-feed-folds-"));
 const { one, run, id, SCHEMA_VERSION } = await import("../modules/platform/db");
 const { createWorkspace } = await import("../modules/workspaces/seed");
@@ -53,7 +55,7 @@ test("stored values are read defensively and stay bounded", () => {
   assert.equal(view.rows.length, FEED_FOLD_LIMITS.rows);
   assert.equal(view.rows[0], "r5");
   // The view changed longest ago goes first.
-  let folds = {};
+  let folds: FeedFolds = {};
   for (let i = 0; i < FEED_FOLD_LIMITS.views + 2; i++) folds = withFeedViewFolds(folds, `v${i}`, withFeedAllFolded(true));
   assert.equal(Object.keys(folds).length, FEED_FOLD_LIMITS.views);
   assert.ok(!("v0" in folds) && !("v1" in folds) && "v2" in folds);
@@ -61,10 +63,10 @@ test("stored values are read defensively and stay bounded", () => {
   assert.ok(!("v2" in withFeedViewFolds(folds, "v2", withFeedAllFolded(false))));
 });
 
-async function account(name: string) {
+async function account(name: string): Promise<Identity> {
   const uid = id();
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${name}@example.test`);
-  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" } as Identity;
+  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" };
 }
 
 test("stored per person, database and view; readers fold too", async () => {
@@ -75,10 +77,14 @@ test("stored per person, database and view; readers fold too", async () => {
   const wid = await createWorkspace(owner.id, "Agentur");
   await run("INSERT INTO members VALUES(?,?,?)", wid, viewer.id, "viewer");
   const team = (await bootstrap(owner, wid)).spaces[0].id;
-  const act = async (input: Record<string, unknown>, as = owner) => (await command(as, input)) as Record<string, unknown>;
-  const page = async (title: string, kind: string) => ((await act({ action: "page.create", workspaceId: wid, spaceId: team, title, kind })) as { id: string }).id;
-  const folds = async (pageId: string, as = owner) => ((await pageData(as, pageId)) as { feedFolds?: unknown }).feedFolds;
-  const set = (pageId: string, viewId: string, value: unknown, as = owner) => act({ action: "database.feedFolds", pageId, viewId, folds: value }, as);
+  const act = async <Input extends { action: string }>(input: Input, as = owner) => command(as, input);
+  const page = async (title: string, kind: string) => createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: team, title, kind })).id;
+  const folds = async (pageId: string, as = owner) => {
+    const data = await pageData(as, pageId);
+    assert.ok("feedFolds" in data);
+    return data.feedFolds;
+  };
+  const set = (pageId: string, viewId: string, value: FeedViewFolds, as = owner) => act({ action: "database.feedFolds", pageId, viewId, folds: value }, as);
   const db = await page("Blog", "database");
   const other = await page("Andere", "database");
   const doc = await page("Notiz", "document");
@@ -97,7 +103,9 @@ test("stored per person, database and view; readers fold too", async () => {
   await set(db, "feed", { all: false, rows: [] });
   await set(db, "feed2", { all: false, rows: [] });
   assert.deepEqual(await folds(db), {});
-  assert.equal(((await pageData(owner, db)) as { recordRelatedCollapsed?: boolean }).recordRelatedCollapsed, true);
+  const data = await pageData(owner, db);
+  assert.ok("recordRelatedCollapsed" in data);
+  assert.equal(data.recordRelatedCollapsed, true);
   // Nothing chosen any more: no row.
   await act({ action: "database.collapseRelated", pageId: db, collapsed: null });
   assert.equal(await one("SELECT 1 AS ok FROM page_view_prefs WHERE user_id=? AND page_id=?", owner.id, db), undefined);

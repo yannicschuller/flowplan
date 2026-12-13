@@ -210,7 +210,7 @@ export const GET = withRequestLocale(async (req: Request, { params }: Context) =
       if (app) throw new HttpError(403, "Nur im Browser verfügbar.");
       const history = await import("@/modules/calls/history");
       if (path[0] === "attendance") return Response.json({ calls: await history.meetingAttendance(user, url.searchParams.get("meeting")) }, noStore);
-      return Response.json(await history.callLog(user, { workspaceId: url.searchParams.get("workspace"), ...(url.searchParams.get("channel") ? { channelId: url.searchParams.get("channel") } : {}) }), noStore);
+      return Response.json(await history.callLog(user, { workspaceId: url.searchParams.get("workspace"), ...(!!url.searchParams.get("channel") && { channelId: url.searchParams.get("channel") }) }), noStore);
     }
     if (path.length === 1 && path[0] === "guest-link") {
       if (app) throw new HttpError(403, "Nur im Browser verfügbar.");

@@ -9,6 +9,7 @@
 import { createHash } from "node:crypto";
 import { z } from "zod";
 import { and, eq, inArray, isNotNull, isNull, ne, or, sql } from "drizzle-orm";
+import type { CommandRunner } from "@/modules/platform/command-runner";
 import { orm } from "@/modules/platform/orm";
 import { databasesTable } from "@/modules/platform/db-schema/databases";
 import { membersTable } from "@/modules/platform/db-schema/members";
@@ -29,13 +30,13 @@ import { effectiveFilterGroup, filterCount, matchesFilterGroup } from "@/modules
 import { cardKey, type QueueCard } from "./study-queue";
 import { deriveCards, needsDocument, studyFieldIds, type DerivedCard } from "./study-content";
 import { STUDY_FIELD_TYPES, studySettingsSchema, type StudySettings } from "@/modules/shared/study-schema";
-import type { Field, Identity, Page, View } from "@/modules/shared/types";
+import type { Field, Identity, Page, Row, View } from "@/modules/shared/types";
 import { MEMORY, memoryOf, type MemoryRow } from "./study-state";
 
 export const deckSettings = async (pageId: string): Promise<StudySettings | undefined> => (await databaseSettings(pageId)).study;
 // The card mapping and the deck's defaults (write access; `settings: null`
 // removes the mapping – everyone's learning state rests and returns with it).
-export async function saveStudySettings(page: Page, raw: unknown) {
+export async function saveStudySettings(page: Page, raw: Parameters<CommandRunner>[1]) {
   const input = z.object({ settings: z.unknown() }).parse(raw);
   const current = await databaseSettings(page.id);
   if (input.settings === null) {
@@ -109,10 +110,11 @@ export async function rowsOf(pageId: string, ids?: string[]): Promise<StoredRow[
   }
   return out;
 }
+const rowCells = (cells: string): Row["cells"] => JSON.parse(cells || "{}");
 // Documents are read only for the records whose cards need them (document
 // sides, image occlusion records).
 export async function cardsOfRows(settings: StudySettings, fields: Field[], rows: StoredRow[]) {
-  const parsed = rows.map((r) => ({ row: r, cells: JSON.parse(r.cells || "{}") as Record<string, unknown> }));
+  const parsed = rows.map((row) => ({ row, cells: rowCells(row.cells) }));
   const needing = parsed.filter((p) => needsDocument(settings, p.cells));
   const docs = needing.length ? await documentsOf(needing.map((p) => p.row)) : new Map<string, string>();
   return new Map(parsed.map(({ row, cells }) => [row.id, deriveCards(settings, fields, cells, needsDocument(settings, cells) ? documentHtml(row, docs.get(row.id)) : null)]));
@@ -231,10 +233,10 @@ export async function invisibleRows(user: Identity, deck: Deck) {
 // the view's filters (sub-decks), not suspended. Each with its marks
 // (#811): suspended, the study day it was buried on, its flag, leech.
 export type StudyableCard = QueueCard & { suspended: boolean; buried: string | null; flag: number; leech: boolean };
-export async function studyable(user: Identity, deck: Deck, settings: StudySettings, viewId?: string, withSuspended = false) {
+export async function studyable(user: Identity, deck: Deck, settings: StudySettings, viewId?: string, withSuspended = false): Promise<{ cards: StudyableCard[]; blocked: "hidden" | null }> {
   const hidden = await hiddenFieldsFor(user, deck.page, deck.fields);
   // A side the person may not read: no cards at all (rather none than half).
-  if (studyFieldIds(settings).some((id) => hidden.has(id) || !deck.fields.some((f) => f.id === id))) return { cards: [] as StudyableCard[], blocked: "hidden" as const };
+  if (studyFieldIds(settings).some((id) => hidden.has(id) || !deck.fields.some((f) => f.id === id))) return { cards: [], blocked: "hidden" };
   const invisible = await invisibleRows(user, deck);
   const view = viewId ? deck.views.find((v) => v.id === viewId) : undefined;
   const group = view ? effectiveFilterGroup(view) : null;
@@ -245,7 +247,7 @@ export async function studyable(user: Identity, deck: Deck, settings: StudySetti
     // Properties the person may not read count as empty, as in the
     // database's own query (filterSql/queryDatabaseRows).
     for (const r of await orm.select({ id: rowsTable.id, cells: rowsTable.cells }).from(rowsTable).where(eq(rowsTable.page_id, deck.page.id)))
-      if (matchesFilterGroup(stripCells(JSON.parse(r.cells || "{}") as Record<string, unknown>, hidden), group, deck.fields, now)) matching.add(r.id);
+      if (matchesFilterGroup(stripCells(rowCells(r.cells), hidden), group, deck.fields, now)) matching.add(r.id);
   }
   const rows: (MemoryRow & { row_id: string; sub: string; position: number; suspended: number | null; buried_day: string | null; flag: number | null; leech: number | null })[] = await orm
     .select({ row_id: studyCardsTable.row_id, sub: studyCardsTable.sub, position: studyCardsTable.position, ...MEMORY, suspended: cardStatesTable.suspended, buried_day: cardStatesTable.buried_day, flag: cardStatesTable.flag, leech: cardStatesTable.leech })

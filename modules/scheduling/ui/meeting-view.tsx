@@ -6,7 +6,8 @@
 // minutes page (a series' occurrence gets its own when opened); action
 // items into a database; the poll; and for moderators the guest link
 // (switch "guestlinks") with the waiting room, editing and cancelling.
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useRef, useState } from "react";
+import { useSubscription } from "@/modules/ui/ui/effects";
 import dynamic from "@/modules/ui/ui/lazy-view";
 import { ArrowsClockwise, CalendarBlank, CalendarCheck, CaretLeft, Copy, DotsThree, FileText, Hourglass, LinkBreak, PencilSimple, PhoneCall, Plus, UserCirclePlus } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
@@ -70,18 +71,26 @@ export default function MeetingScreen({ ctx, selected, databases, navigate, open
   const hidden = useHiddenModules();
   const [items, setItems] = useState<MeetingListItem[] | null>(null);
   const [creating, setCreating] = useState<"time" | "poll" | null>(null);
-  const load = useCallback(async () => {
-    try {
-      const from = Date.now() - DAY_MS;
-      const q = new URLSearchParams({ workspace: ctx.workspaceId, from: String(from), to: String(from + WEEKS * 7 * DAY_MS) });
-      setItems((await api<{ meetings: MeetingListItem[] }>(`/api/scheduling/meetings?${q}`)).meetings);
-    } catch (e) {
-      reportError(e);
-      setItems([]);
-    }
+  const latest = useRef(0);
+  const load = useCallback(() => {
+    const request = ++latest.current;
+    const from = Date.now() - DAY_MS;
+    const q = new URLSearchParams({ workspace: ctx.workspaceId, from: String(from), to: String(from + WEEKS * 7 * DAY_MS) });
+    api<{ meetings: MeetingListItem[] }>(`/api/scheduling/meetings?${q}`)
+      .then(({ meetings }) => {
+        if (request === latest.current) setItems(meetings);
+      })
+      .catch((e) => {
+        if (request !== latest.current) return;
+        reportError(e);
+        setItems([]);
+      });
   }, [ctx.workspaceId]);
-  useEffect(() => {
-    void load();
+  useSubscription(() => {
+    load();
+    return () => {
+      latest.current++;
+    };
   }, [load]);
   const now = Date.now();
   const polls = (items ?? []).filter((i) => i.status === "poll");
@@ -127,7 +136,7 @@ export default function MeetingScreen({ ctx, selected, databases, navigate, open
           </span>
         </button>
         {live && callsShown && (
-          <button type="button" className={cn("button compact primary mr-2 flex-none", split && "hidden")} onClick={() => void joinCall({ kind: "meeting", id: i.id }, ctx.me, undefined, undefined, { check: true })}>
+          <button type="button" className={cn("button compact primary mr-2 flex-none", split && "hidden")} onClick={() => { joinCall({ kind: "meeting", id: i.id }, ctx.me, undefined, undefined, { check: true }).catch(reportError); }}>
             <PhoneCall size={14} aria-hidden /> {t("Beitreten", "Join")}
           </button>
         )}
@@ -216,7 +225,7 @@ export default function MeetingScreen({ ctx, selected, databases, navigate, open
               >
                 <CaretLeft size={14} aria-hidden /> {t("Alle Meetings", "All meetings")}
               </a>
-              <MeetingDetailView key={selected} id={selected} ctx={ctx} databases={databases} onChanged={() => void load()} navigate={navigate} openPage={openPage} />
+              <MeetingDetailView key={selected} id={selected} ctx={ctx} databases={databases} onChanged={load} navigate={navigate} openPage={openPage} />
             </main>
           )}
         </div>
@@ -229,7 +238,7 @@ export default function MeetingScreen({ ctx, selected, databases, navigate, open
           onClose={() => setCreating(null)}
           onSaved={(id) => {
             setCreating(null);
-            void load();
+            load();
             navigate(meetingHash(id));
           }}
         />
@@ -251,6 +260,16 @@ function responseLabel(t: ReturnType<typeof useT>, r: MeetingResponse) {
 // invited with their roles; the guest link (one field with "Kopieren", the
 // rest in ⋯ and a disclosure); taking over action items – and "Bearbeiten"
 // / "Absagen" in a footer that stays at the bottom.
+type MeetingCommand = { meetingId: string } & (
+  | { action: "scheduling.guest"; guestId: string; allow: boolean }
+  | { action: "scheduling.minutes" | "scheduling.cancel"; occurrence?: number | null }
+  | { action: "scheduling.respond"; response: MeetingResponse }
+  | { action: "scheduling.vote"; votes: Record<string, string> }
+  | { action: "scheduling.decide"; slotId: string }
+  | { action: "scheduling.guestLink"; mode: "on" | "off" | "new"; share?: string | null }
+  | { action: "scheduling.actions"; pageId: string | null; databaseId: string }
+);
+
 function MeetingDetailView({
   id,
   ctx,
@@ -273,35 +292,47 @@ function MeetingDetailView({
   const [database, setDatabase] = useState(databases[0]?.id ?? "");
   const [share, setShare] = useState("");
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
+  const reads = useRef({ started: 0, applied: 0 });
   const load = useCallback(async () => {
+    const request = ++reads.current.started;
     try {
-      setM(await api<MeetingView>(`/api/scheduling/meeting?id=${encodeURIComponent(id)}`));
+      const meeting = await api<MeetingView>(`/api/scheduling/meeting?id=${encodeURIComponent(id)}`);
+      if (request <= reads.current.applied) return;
+      reads.current.applied = request;
+      setM(meeting);
       setError(null);
     } catch (e) {
-      setError((e as Error).message);
+      if (request <= reads.current.applied) return;
+      reads.current.applied = request;
+      setError(e instanceof Error && e.message.trim() ? e.message : t("Unbekannter Fehler.", "Unknown error."));
     }
-  }, [id]);
-  useEffect(() => {
-    void load();
+  }, [id, t]);
+  const refresh = useCallback(() => {
+    load().catch(reportError);
   }, [load]);
+  useSubscription(() => {
+    refresh();
+    return () => {
+      reads.current.applied = reads.current.started;
+    };
+  }, [refresh]);
   // The waiting room and the call change while one looks: asked again –
   // at once when the live signal says this meeting changed (a guest knocked).
-  useEffect(() => {
-    if (!m) return;
-    const timer = window.setInterval(() => void load(), m.me.moderator && m.guest ? 5000 : 30_000);
+  useSubscription(() => {
     const changed = (e: Event) => {
-      const keys = (e as CustomEvent<string[] | null>).detail;
-      if (!keys || keys.includes(`meeting:${m.id}`)) void load();
+      const keys = e instanceof CustomEvent && Array.isArray(e.detail) ? e.detail : null;
+      if (!keys || keys.includes(`meeting:${id}`)) refresh();
     };
-    window.addEventListener("flowplan:calls-changed", changed);
+    const timer = m ? window.setInterval(refresh, m.me.moderator && m.guest ? 5000 : 30_000) : undefined;
+    if (m) window.addEventListener("flowplan:calls-changed", changed);
     return () => {
       window.clearInterval(timer);
       window.removeEventListener("flowplan:calls-changed", changed);
     };
-  }, [m, load]);
-  const command = async (body: Record<string, unknown>, done?: string) => {
+  }, [m, id, refresh]);
+  const command = async (body: MeetingCommand, done?: string) => {
     try {
-      const result = await api<Record<string, unknown>>("/api/command", body);
+      const result = await api<{ pageId?: string | null; created?: { text: string; rowId: string }[] }>("/api/command", body);
       if (done) showToast({ text: done });
       await load();
       onChanged();
@@ -327,14 +358,18 @@ function MeetingDetailView({
   // A series' occurrence has its own minutes page, made when first opened.
   const minutesPage = async () => {
     if (!series) return m.pageId;
-    const opened = await command({ action: "scheduling.minutes", meetingId: m.id, ...(m.next ? { occurrence: m.next } : {}) });
-    return (opened?.pageId as string | null | undefined) ?? m.pageId;
+    const opened = await command({ action: "scheduling.minutes", meetingId: m.id, ...(!!m.next && { occurrence: m.next }) });
+    return opened?.pageId ?? m.pageId;
   };
   const minutes = async () => {
     const pageId = await minutesPage();
     if (pageId) openPage(pageId);
   };
-  const copy = () => void navigator.clipboard?.writeText(m.guest!.url).then(() => showToast({ text: t("Link kopiert.", "Link copied.") }));
+  const copy = async () => {
+    if (!m.guest) return;
+    await navigator.clipboard.writeText(m.guest.url);
+    showToast({ text: t("Link kopiert.", "Link copied.") });
+  };
   const status = m.status === "poll" ? "poll" : m.running ? "running" : "scheduled";
   const admittedGuests = m.waiting.filter((g) => g.state !== "waiting");
   return (
@@ -366,12 +401,12 @@ function MeetingDetailView({
         {((callsShown && m.status === "scheduled") || m.pageId) && (
           <div className="no-select flex flex-wrap gap-2 at-sheet:flex-[1_1_100%]">
             {callsShown && m.status === "scheduled" && (
-              <button type="button" className="button primary at-sheet:flex-[1_1_0rem] at-sheet:justify-center" onClick={() => void joinCall({ kind: "meeting", id: m.id }, ctx.me, undefined, undefined, { check: true })}>
+              <button type="button" className="button primary at-sheet:flex-[1_1_0rem] at-sheet:justify-center" onClick={() => { joinCall({ kind: "meeting", id: m.id }, ctx.me, undefined, undefined, { check: true }).catch(reportError); }}>
                 <PhoneCall size={16} aria-hidden /> {t("Beitreten", "Join")}
               </button>
             )}
             {m.pageId && (
-              <button type="button" className="button at-sheet:flex-[1_1_0rem] at-sheet:justify-center" onClick={() => void minutes()}>
+              <button type="button" className="button at-sheet:flex-[1_1_0rem] at-sheet:justify-center" onClick={() => { minutes().catch(reportError); }}>
                 <FileText size={16} aria-hidden /> {t("Protokoll", "Minutes")}
               </button>
             )}
@@ -384,9 +419,9 @@ function MeetingDetailView({
             <Segmented
               name={`answer-${m.id}`}
               label={t("Deine Antwort", "Your answer")}
-              value={m.me.response === "needs" || !m.me.response ? ("" as "accepted") : m.me.response}
+              value={m.me.response === "needs" || !m.me.response ? "" : m.me.response}
               options={ANSWERS.map((value) => ({ value, title: answerText(t, value) }))}
-              onPick={(r) => command({ action: "scheduling.respond", meetingId: m.id, response: r })}
+              onPick={(r) => r && command({ action: "scheduling.respond", meetingId: m.id, response: r })}
             />
           </SettingsRow>
         </SettingsGroup>
@@ -396,10 +431,10 @@ function MeetingDetailView({
           {m.poll.map((s) => (
             <SettingsRow key={s.id} label={formatWhen(s.startsAt, m.duration, m.timeZone, LOCALE_TAG)} hint={t(`${s.yes} ja · ${s.maybe} vielleicht · ${s.no} nein`, `${s.yes} yes · ${s.maybe} maybe · ${s.no} no`)}>
               {m.me.attendee && (
-                <VoteSelect value={s.mine} onChange={(vote) => void command({ action: "scheduling.vote", meetingId: m.id, votes: { [s.id]: vote } })} />
+                <VoteSelect value={s.mine} onChange={(vote) => { command({ action: "scheduling.vote", meetingId: m.id, votes: { [s.id]: vote } }).catch(reportError); }} />
               )}
               {m.me.moderator && (
-                <button type="button" className="button compact" onClick={() => void command({ action: "scheduling.decide", meetingId: m.id, slotId: s.id }, t("Termin festgelegt – die Einladungen sind unterwegs.", "Time set – the invitations are on their way."))}>
+                <button type="button" className="button compact" onClick={() => { command({ action: "scheduling.decide", meetingId: m.id, slotId: s.id }, t("Termin festgelegt – die Einladungen sind unterwegs.", "Time set – the invitations are on their way.")).catch(reportError); }}>
                   {t("Diese Zeit nehmen", "Take this time")}
                 </button>
               )}
@@ -410,7 +445,7 @@ function MeetingDetailView({
       {m.agenda.trim() && (
         <SettingsGroup title={t("Agenda", "Agenda")}>
           <SettingsBlock>
-            <p className="m-0 leading-[1.55] whitespace-pre-wrap">{m.agenda}</p>
+            <p className="m-0 leading-prose whitespace-pre-wrap">{m.agenda}</p>
           </SettingsBlock>
         </SettingsGroup>
       )}
@@ -450,7 +485,9 @@ function MeetingDetailView({
                   <input
                     className="input mv-link-field min-w-0 flex-auto truncate [font-family:var(--font-mono)] text-sm text-secondary-text at-sheet:text-[0.875rem]"
                     readOnly value={m.guest.url} aria-label={t("Gastlink", "Guest link")} onFocus={(e) => e.currentTarget.select()} />
-                  <button type="button" className="button compact flex-none" onClick={copy}>
+                  <button type="button" className="button compact flex-none" onClick={() => {
+                    copy().catch(() => showToast({ text: t("Kopieren fehlgeschlagen.", "Copying failed."), tone: "error" }));
+                  }}>
                     <Copy size={14} aria-hidden /> {t("Kopieren", "Copy")}
                   </button>
                   <button
@@ -480,7 +517,7 @@ function MeetingDetailView({
                         <span className={BADGE} data-state={g.state}>
                           {g.state === "incall" ? t("im Anruf", "in the call") : t("hereingelassen", "let in")}
                         </span>
-                        <button type="button" className="button compact" onClick={() => void guest(g.id, false)}>
+                        <button type="button" className="button compact" onClick={() => { guest(g.id, false).catch(reportError); }}>
                           {t("Entfernen", "Remove")}
                         </button>
                       </li>
@@ -495,7 +532,7 @@ function MeetingDetailView({
                     onSubmit={(e) => {
                       e.preventDefault();
                       const token = /([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})/i.exec(share)?.[1] ?? null;
-                      void command({ action: "scheduling.guestLink", meetingId: m.id, mode: "on", share: token }, token ? t("Gäste sehen diese geteilte Seite.", "Guests see this shared page.") : t("Gäste sehen keine Seite.", "Guests see no page."));
+                      command({ action: "scheduling.guestLink", meetingId: m.id, mode: "on", share: token }, token ? t("Gäste sehen diese geteilte Seite.", "Guests see this shared page.") : t("Gäste sehen keine Seite.", "Guests see no page.")).catch(reportError);
                     }}
                   >
                     <input
@@ -523,7 +560,7 @@ function MeetingDetailView({
                       label: t("Neuer Link", "New link"),
                       run: () => {
                         setMenu(null);
-                        void command({ action: "scheduling.guestLink", meetingId: m.id, mode: "new" }, t("Neuer Link – der alte gilt nicht mehr.", "New link – the old one no longer works."));
+                        command({ action: "scheduling.guestLink", meetingId: m.id, mode: "new" }, t("Neuer Link – der alte gilt nicht mehr.", "New link – the old one no longer works.")).catch(reportError);
                       },
                     },
                     {
@@ -532,7 +569,7 @@ function MeetingDetailView({
                       danger: true,
                       run: () => {
                         setMenu(null);
-                        void command({ action: "scheduling.guestLink", meetingId: m.id, mode: "off" });
+                        command({ action: "scheduling.guestLink", meetingId: m.id, mode: "off" }).catch(reportError);
                       },
                     },
                   ]}
@@ -541,7 +578,7 @@ function MeetingDetailView({
             </>
           ) : (
             <SettingsRow label={t("Gäste ohne Konto einladen", "Invite guests without an account")} hint={t("Über einen Link kommen sie in den Warteraum; du lässt sie herein.", "Through a link they get into the waiting room; you let them in.")}>
-              <button type="button" className="button compact" onClick={() => void command({ action: "scheduling.guestLink", meetingId: m.id, mode: "on" })}>
+              <button type="button" className="button compact" onClick={() => { command({ action: "scheduling.guestLink", meetingId: m.id, mode: "on" }).catch(reportError); }}>
                 <UserCirclePlus size={14} aria-hidden /> {t("Gastlink erstellen", "Create a guest link")}
               </button>
             </SettingsRow>
@@ -565,7 +602,7 @@ function MeetingDetailView({
                 disabled={!database}
                 onClick={async () => {
                   const result = await command({ action: "scheduling.actions", meetingId: m.id, pageId: await minutesPage(), databaseId: database });
-                  const n = ((result?.created as unknown[]) ?? []).length;
+                  const n = (result?.created ?? []).length;
                   showToast({ text: n ? t(`${n} Aufgaben übernommen.`, `${n} action items taken over.`) : t("Keine neuen offenen Aufgaben.", "No new open tasks.") });
                 }}
               >
@@ -614,7 +651,7 @@ function MeetingDetailView({
           onClose={() => setEditing(false)}
           onSaved={() => {
             setEditing(false);
-            void load();
+            refresh();
             onChanged();
           }}
         />

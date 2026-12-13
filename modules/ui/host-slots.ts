@@ -39,7 +39,7 @@ export interface Slots {}
 export type SlotName = keyof Slots & string;
 
 type Registered = { hosts?: HostLoaders; slots?: Slots };
-const holder = globalThis as unknown as { flowplanHostSlots?: Registered };
+const holder: typeof globalThis & { flowplanHostSlots?: Registered } = globalThis;
 const registered = (): Registered => (holder.flowplanHostSlots ??= {});
 
 const REGISTRATION =

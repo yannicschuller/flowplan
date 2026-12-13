@@ -13,7 +13,8 @@
 // MOVE_POLL_MS while a move is under way (read-only, not moved yet) – the
 // new address should reach open tabs soon. A hidden tab polls when it is
 // shown again. After a 401 (signed out) it stops until the stream is back.
-import { useEffect, useState } from "react";
+import { useEffectEvent, useState } from "react";
+import { useSubscription } from "@/modules/ui/ui/effects";
 import { onInstanceNotices, noticesLive, type NoticeSignal } from "@/modules/ui/ui/workspace-live";
 import type { MaintenanceNotice } from "@/modules/admin/admin-ops";
 import type { ReadOnlyState } from "@/modules/instance/instance-read-only";
@@ -30,7 +31,7 @@ export const SPREAD_MS = 3_000;
 export const pollDelay = (n: Notices) => (n.move.readOnly && !n.move.movedTo ? MOVE_POLL_MS : FALLBACK_POLL_MS);
 const NO_MOVE: ReadOnlyState = { readOnly: false, movedTo: null, redirect: false };
 
-export type NoticeEnv = {
+export type NoticeEnv<Timer = unknown> = {
   now: () => number;
   random: () => number;
   visible: () => boolean;
@@ -38,17 +39,17 @@ export type NoticeEnv = {
   load: () => Promise<{ status: number; body?: { notice?: MaintenanceNotice | null; move?: ReadOnlyState } }>;
   live: () => boolean;
   subscribe: (listener: (signal: NoticeSignal) => void) => () => void;
-  setTimeout: (fn: () => void, ms: number) => unknown;
-  clearTimeout: (t: unknown) => void;
+  setTimeout: (fn: () => void, ms: number) => Timer;
+  clearTimeout: (t: Timer) => void;
 };
 
-export function createNoticeStore(initial: Partial<Notices>, env: NoticeEnv) {
+export function createNoticeStore<Timer>(initial: Partial<Notices>, env: NoticeEnv<Timer>) {
   let state: Notices = { notice: initial.notice ?? null, move: initial.move ?? NO_MOVE };
   let fetchedAt = env.now(),
     fetched = false,
     loading = false,
     signedOut = false,
-    timer: unknown = null,
+    timer: Timer | null = null,
     // The timer is the spread ask after a signal (not replaced by a poll).
     asking = false,
     disposed = false;
@@ -67,7 +68,7 @@ export function createNoticeStore(initial: Partial<Notices>, env: NoticeEnv) {
       () => {
         timer = null;
         // Hidden: asked when shown again.
-        if (env.visible()) void refresh();
+        if (env.visible()) requestRefresh();
       },
       Math.max(0, fetchedAt + pollDelay(state) - env.now()),
     );
@@ -83,12 +84,16 @@ export function createNoticeStore(initial: Partial<Notices>, env: NoticeEnv) {
         signedOut = false;
         fetched = true;
         state = { notice: answer.body.notice ?? null, move: answer.body.move ?? state.move };
-        for (const listener of [...listeners]) listener(state);
+        const currentListeners = [...listeners];
+        for (const listener of currentListeners) listener(state);
       }
     } catch {}
     fetchedAt = env.now();
     loading = false;
     schedule();
+  };
+  const requestRefresh = () => {
+    refresh().catch(() => console.error("Failed to schedule the next instance notice refresh."));
   };
   const soon = () => {
     if (asking) return;
@@ -97,7 +102,7 @@ export function createNoticeStore(initial: Partial<Notices>, env: NoticeEnv) {
     timer = env.setTimeout(() => {
       timer = null;
       asking = false;
-      void refresh();
+      requestRefresh();
     }, env.random() * SPREAD_MS);
   };
   const unsubscribe = env.subscribe((signal) => {
@@ -124,7 +129,7 @@ export function createNoticeStore(initial: Partial<Notices>, env: NoticeEnv) {
     },
     // The tab was shown: a poll that came due meanwhile goes now.
     shown() {
-      if (!disposed && !signedOut && !env.live() && env.now() - fetchedAt >= pollDelay(state)) void refresh();
+      if (!disposed && !signedOut && !env.live() && env.now() - fetchedAt >= pollDelay(state)) requestRefresh();
     },
     dispose() {
       disposed = true;
@@ -143,7 +148,7 @@ function acquire(initial: Partial<Notices>) {
     shared.users++;
     return shared.store;
   }
-  const store = createNoticeStore(initial, {
+  const store = createNoticeStore<number>(initial, {
     now: () => Date.now(),
     random: Math.random,
     visible: () => document.visibilityState === "visible",
@@ -154,7 +159,7 @@ function acquire(initial: Partial<Notices>) {
     live: noticesLive,
     subscribe: onInstanceNotices,
     setTimeout: (fn, ms) => window.setTimeout(fn, ms),
-    clearTimeout: (t) => window.clearTimeout(t as number),
+    clearTimeout: (t) => window.clearTimeout(t),
   });
   const shown = () => {
     if (document.visibilityState === "visible") store.shown();
@@ -174,17 +179,15 @@ function release(store: NoticeStore) {
 // visitors who are not signed in – /api/maintenance needs a session).
 export function useInstanceNotices(initial: Partial<Notices>, enabled = true): Notices {
   const [notices, setNotices] = useState<Notices>(() => ({ notice: initial.notice ?? null, move: initial.move ?? NO_MOVE }));
-  useEffect(() => {
-    if (!enabled) return;
-    const store = acquire(initial);
-    setNotices(store.get());
-    const stop = store.listen(setNotices);
+  const start = useEffectEvent(() => acquire(initial));
+  useSubscription(() => {
+    const store = enabled ? start() : null;
+    if (store) setNotices(store.get());
+    const stop = store?.listen(setNotices);
     return () => {
-      stop();
-      release(store);
+      stop?.();
+      if (store) release(store);
     };
-    // The initial values only seed the store.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [enabled]);
   return notices;
 }

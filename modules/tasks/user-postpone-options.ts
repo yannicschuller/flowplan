@@ -8,7 +8,7 @@ export async function userPostponeOptions(userId: string) {
   return postponeOptionsOf((await one<{ postpone_options: string | null }>("SELECT postpone_options FROM users WHERE id=?", userId))?.postpone_options);
 }
 // The command `profile.postponeOptions`: the whole list (null: the defaults).
-export async function setUserPostponeOptions(user: Identity, input: unknown) {
+export async function setUserPostponeOptions(user: Identity, input: Parameters<typeof postponeOptionsSchema.parse>[0]) {
   const parsed = postponeOptionsSchema.parse(input);
   const options = postponeOptionsOf(parsed);
   await run("UPDATE users SET postpone_options=? WHERE id=?", parsed && !isDefaultPostponeOptions(options) ? JSON.stringify(options) : null, user.id);

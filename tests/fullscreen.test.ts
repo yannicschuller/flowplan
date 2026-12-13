@@ -4,7 +4,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { enterFullscreen, exitAnyFullscreen, fullscreenElement, leaveFullscreen, requestFullscreen } from "../modules/shared/fullscreen";
 
-const element = (requestFullscreen: () => unknown, isConnected = true) => ({ isConnected, requestFullscreen }) as unknown as Element;
+const element = (requestFullscreen: () => unknown, isConnected = true) => ({ isConnected, requestFullscreen }) as Element;
 
 test("entering full screen survives whatever the browser (or an extension) does", async () => {
   let calls = 0;
@@ -18,13 +18,13 @@ test("entering full screen survives whatever the browser (or an extension) does"
   // Not in the document, or nothing to call: not even asked.
   enterFullscreen(element(() => void calls++, false));
   enterFullscreen(null);
-  enterFullscreen({ isConnected: true } as unknown as Element);
+  enterFullscreen({ isConnected: true } as Element);
   assert.equal(calls, 3);
   await new Promise((r) => setTimeout(r, 10));
 });
 
 test("leaving full screen only when something is full screen, and never throwing", () => {
-  const g = globalThis as unknown as { document?: unknown };
+  const g = globalThis as { document?: unknown };
   const before = g.document;
   let calls = 0;
   try {
@@ -59,7 +59,7 @@ test("requestFullscreen reports a grant only once the browser granted it (#730)"
 });
 
 test("fullscreenElement and exitAnyFullscreen know the webkit names", () => {
-  const g = globalThis as unknown as { document?: unknown };
+  const g = globalThis as { document?: unknown };
   const before = g.document;
   let exits = 0;
   try {

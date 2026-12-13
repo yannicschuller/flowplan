@@ -49,8 +49,8 @@ const host: DeviceData = {
 };
 const items = (): WhiteboardItem[] =>
   applyRackLayout([
-    { id: "r", type: "rack", x: 0, y: 0, w: 0, h: 0, z: -1, text: "R1", rack: { u: 12, width: 19, face: "rear" } } as WhiteboardItem,
-    { id: "d", type: "device", x: 0, y: 0, w: 0, h: 0, z: 1, text: "pve-01", rackId: "r", u: 3, device: host } as WhiteboardItem,
+    { id: "r", type: "rack", x: 0, y: 0, w: 0, h: 0, z: -1, text: "R1", rack: { u: 12, width: 19, face: "rear" } },
+    { id: "d", type: "device", x: 0, y: 0, w: 0, h: 0, z: 1, text: "pve-01", rackId: "r", u: 3, device: host },
   ]);
 
 test("IP addresses: IPv4 and IPv6, optionally with a prefix length", () => {

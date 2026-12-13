@@ -7,7 +7,7 @@ test("⌘K: hits with path and date, recently visited pages and records by day",
   page.on("pageerror", (e) => errors.push(e.message));
   const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
   await page.request.post("/api/auth/demo", { headers: { origin } });
-  const command = async (data: Record<string, unknown>) => {
+  const command = async <Input extends { action: string }>(data: Input) => {
     const response = await page.request.post("/api/command", { headers: { origin }, data });
     expect(response.ok(), await response.text()).toBe(true);
     return response.json();
@@ -15,7 +15,7 @@ test("⌘K: hits with path and date, recently visited pages and records by day",
   const boot = await (await page.request.get("/api/bootstrap")).json();
   const spaceId = boot.spaces[0].id;
   const stamp = `Kolibri${info.project.name}${Date.now()}`;
-  const create = (title: string, extra: Record<string, unknown> = {}) =>
+  const create = (title: string, extra: { kind?: "database"; parentId?: string } = {}) =>
     command({ action: "page.create", workspaceId: boot.workspace.id, spaceId, title, kind: "document", ...extra });
   const parent = await create(`Wurzel ${stamp}`);
   const alpha = await create(`${stamp} Alpha`, { parentId: parent.id });

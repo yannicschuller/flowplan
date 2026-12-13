@@ -5,30 +5,31 @@
 // checked checkbox as "✓ <property>". Client-safe.
 import { cellText } from "@/modules/shared/cell-text";
 import { formatDuration } from "@/modules/shared/durations";
-import { isEmptyValue } from "./empty-value";
+import { isCellNumber, isCellText, isEmptyValue } from "./empty-value";
 import { formatFieldDate, formatFieldNumber, formatTimestamp, isTimestampType, displayText } from "./field-format";
 import { fileLabel, fileUrls } from "./file-cells";
 import { isFormattedText, toPlain } from "@/modules/shared/inline-markdown";
 import { personIds } from "./person-values";
-import type { Field } from "@/modules/shared/types";
+import type { Field, Row } from "@/modules/shared/types";
 
 export type CellLabelContext = {
   // All properties of the database (which text properties are formatted).
   fields?: readonly Pick<Field, "id" | "type">[];
   members?: readonly { id: string; name: string }[];
   // Records of related databases by database id.
-  related?: Readonly<Record<string, readonly { id: string; cells: Record<string, unknown> }[]>>;
+  related?: Readonly<Record<string, readonly { id: string; cells: Row["cells"] }[]>>;
   sprints?: readonly { id: string; name: string }[];
   files?: readonly { url: string; name: string }[];
   zone?: string;
   t?: (de: string, en: string) => string;
 };
 
-export function cellLabel(field: Field, value: unknown, ctx: CellLabelContext = {}): string {
+export function cellLabel(field: Field, value: Row["cells"][string], ctx: CellLabelContext = {}): string {
   const t = ctx.t || ((_de: string, en: string) => en);
   if (isEmptyValue(value, field.type)) return "";
   let text: string;
-  if (isFormattedText(field, (ctx.fields || []) as Pick<Field, "id">[])) text = toPlain(cellText(value));
+  const title = ctx.fields?.[0];
+  if (isFormattedText(field, title ? [title] : [])) text = toPlain(cellText(value));
   else
     switch (field.type) {
       case "person":
@@ -41,7 +42,7 @@ export function cellLabel(field: Field, value: unknown, ctx: CellLabelContext = 
         break;
       case "relation":
         text = (Array.isArray(value) ? value : [value])
-          .filter((id): id is string => typeof id === "string" && !!id)
+          .filter((id): id is string => isCellText(id) && !!id)
           .map((id) => {
             const target = ctx.related?.[field.relationPage || ""]?.find((r) => r.id === id);
             return target ? cellText(target.cells.title) || t("Ohne Titel", "Untitled") : t("Nicht verfügbar", "Not available");
@@ -62,16 +63,16 @@ export function cellLabel(field: Field, value: unknown, ctx: CellLabelContext = 
         text = value === true ? `✓ ${field.name}` : "";
         break;
       case "date":
-        text = typeof value === "string" ? formatFieldDate(value, field, ctx.zone) : "";
+        text = isCellText(value) ? formatFieldDate(value, field, ctx.zone) : "";
         break;
       case "number":
-        text = typeof value === "number" ? formatFieldNumber(value, field) : cellText(value);
+        text = isCellNumber(value) ? formatFieldNumber(value, field) : cellText(value);
         break;
       case "progress":
-        text = typeof value === "number" ? `${Math.round(value * 100)} %` : "";
+        text = isCellNumber(value) ? `${Math.round(value * 100)} %` : "";
         break;
       case "time":
-        text = typeof value === "number" && value > 0 ? formatDuration(value) : "";
+        text = isCellNumber(value) && value > 0 ? formatDuration(value) : "";
         break;
       default:
         text = isTimestampType(field.type) ? formatTimestamp(value, field, ctx.zone) : Array.isArray(value) ? value.map((v) => cellText(v)).join(", ") : displayText(field, value, ctx.zone);

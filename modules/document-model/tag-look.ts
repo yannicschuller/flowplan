@@ -8,7 +8,8 @@
 // the next colour in turn (modules/documents/page-properties-server.ts). A chosen colour
 // is never replaced – not by a rename, an import or the backfill of
 // existing tags (data step tag-colors-166, modules/api/data-steps.ts).
-import { tagColorFrom, type PageTagColor } from "./page-properties";
+import { z } from "zod";
+import { PAGE_TAG_COLORS, tagColorFrom, type PageTagColor } from "./page-properties";
 import { iconLibrary } from "@/modules/ui/icon-library";
 
 // Names folded for comparing: lower case, without accents (ł and ß
@@ -29,7 +30,7 @@ export function foldColorName(name: string): string {
 // The colour words of the interface languages (de, en, fr, pl, pt, ru, zh).
 // Brown has no colour of its own in the palette: it takes orange, the
 // nearest.
-const WORDS: Record<PageTagColor, string[]> = {
+const WORDS = {
   blue: ["blue", "blau", "bleu", "bleue", "niebieski", "niebieska", "niebieskie", "azul", "синий", "синяя", "синее", "голубой", "голубая", "蓝", "蓝色", "藍", "藍色"],
   red: ["red", "rot", "rouge", "czerwony", "czerwona", "czerwone", "vermelho", "vermelha", "красный", "красная", "красное", "红", "红色", "紅", "紅色"],
   green: ["green", "grün", "gruen", "vert", "verte", "zielony", "zielona", "zielone", "verde", "зелёный", "зелёная", "зелёное", "绿", "绿色", "綠", "綠色"],
@@ -43,9 +44,9 @@ const WORDS: Record<PageTagColor, string[]> = {
   pink: ["pink", "rosa", "rose", "różowy", "różowa", "różowe", "розовый", "розовая", "розовое", "粉", "粉色", "粉红", "粉红色", "粉紅", "粉紅色"],
   gray: ["gray", "grey", "grau", "gris", "grise", "szary", "szara", "szare", "cinza", "cinzento", "cinzenta", "серый", "серая", "серое", "灰", "灰色"],
   teal: ["teal", "türkis", "tuerkis", "turquoise", "cyan", "turkusowy", "turkusowa", "turkusowe", "turquesa", "бирюзовый", "бирюзовая", "бирюзовое", "青色", "青绿", "青绿色", "蓝绿色"],
-};
+} satisfies Record<PageTagColor, string[]>;
 const BY_WORD = new Map<string, PageTagColor>(
-  (Object.entries(WORDS) as [PageTagColor, string[]][]).flatMap(([color, words]) => words.map((word) => [foldColorName(word), color] as const)),
+  PAGE_TAG_COLORS.flatMap((color) => WORDS[color].map((word) => [foldColorName(word), color] as const)),
 );
 // "Light blue", "Hellblau", "bleu clair", "dark-red": the colour itself.
 const BEFORE = /^(?:(?:light|dark|pale|bright|hell|dunkel|jasno|ciemno)\s?)/;
@@ -61,15 +62,17 @@ export function tagColorForName(name: string): PageTagColor | null {
 // ---- Icons ----
 
 export const MAX_TAG_ICON = 64;
-const EMOJI = /^[\p{Extended_Pictographic}\p{Emoji_Component}‍️]+$/u;
+const EMOJI = /^[\p{Extended_Pictographic}\p{Emoji_Component}]+$/u;
 const LIBRARY = /^icon:([A-Za-z]+)(?::#[0-9a-fA-F]{6})?$/;
 
 // A tag icon as stored: an emoji, or "icon:<Name>" of the icon library (a
 // colour picked with it is dropped – the chip draws it in the tag's
 // colour); "" for none; null for anything else (refused).
-export function cleanTagIcon(raw: unknown): string | null {
-  if (typeof raw !== "string") return null;
-  const icon = raw.trim();
+const tagIconText = z.string().trim();
+export function cleanTagIcon(raw: Parameters<typeof tagIconText.safeParse>[0]): string | null {
+  const parsed = tagIconText.safeParse(raw);
+  if (!parsed.success) return null;
+  const icon = parsed.data;
   if (!icon) return "";
   const library = LIBRARY.exec(icon);
   if (library) return library[1] in iconLibrary ? `icon:${library[1]}` : null;
@@ -94,7 +97,7 @@ export function newTagColor(
   given: string | undefined,
   next: PageTagColor,
   options: { imported?: boolean; auto?: boolean } = {},
-): { color: PageTagColor; auto: boolean } {
+) {
   const named = tagColorForName(name);
   if (given) {
     const color = tagColorFrom(given);

@@ -6,6 +6,8 @@
 import { test, expect, type Page } from "@playwright/test";
 import { DatabaseSync } from "node:sqlite";
 import { join } from "node:path";
+import { createdResult } from "../helpers/created-result";
+import { namedBootstrapEntry } from "../helpers/bootstrap-result";
 
 const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
 const shots = process.env.DOCLIST_SHOTS || "test-results/document-list";
@@ -14,14 +16,14 @@ async function setUp(page: Page, tag: string) {
   await page.request.post("/api/auth/demo", { headers: { origin } });
   await page.request.post("/api/command", { headers: { origin }, data: { action: "profile.onboarded" } });
   const boot = await (await page.request.get("/api/bootstrap")).json();
-  const spaceId = boot.spaces[0].id as string;
-  const command = async (data: Record<string, unknown>) => {
+  const { id: spaceId, name: spaceName } = namedBootstrapEntry(boot.spaces[0]);
+  const command = async <Input extends { action: string }>(data: Input) => {
     const r = await page.request.post("/api/command", { headers: { origin }, data });
     expect(r.ok(), await r.text()).toBe(true);
     return r.json();
   };
   const create = async (title: string, parentId?: string) =>
-    (await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId, title, ...(parentId ? { parentId } : {}) })).id as string;
+    createdResult(await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId, title, ...(!!parentId && { parentId }) })).id;
   const notes = await create(`Notizen ${tag}`);
   const js = await create(`JavaScript ${tag}`, notes);
   const closures = await create(`Closures ${tag}`, js);
@@ -54,7 +56,7 @@ async function setUp(page: Page, tag: string) {
   dates.prepare("UPDATE pages SET updated_at=? WHERE id=?").run("2026-01-03 10:00:00", js);
   dates.prepare("UPDATE pages SET updated_at=? WHERE id=?").run("2026-01-04 10:00:00", python);
   dates.close();
-  return { boot, spaceId, spaceName: boot.spaces[0].name as string, notes, js, closures, rust, python, secret, gone };
+  return { boot, spaceId, spaceName, notes, js, closures, rust, python, secret, gone };
 }
 
 const list = (page: Page) => page.getByRole("complementary", { name: "Dokumentliste" });

@@ -14,30 +14,25 @@ export function availableLinkedViews(
   const check = (f: Filter) => (fieldIds.has(f.field) ? f : null);
   return views.map((v) => ({
     ...v,
-    ...(v.calculations
-      ? { calculations: availableCalculations(v.calculations, fields) }
-      : {}),
+    ...(!!v.calculations &&
+        { calculations: availableCalculations(v.calculations, fields) }),
     filters: v.filters.filter((f) => check(f)),
     sorts: v.sorts.filter((s) => fieldIds.has(s.field)),
-    ...(v.filterGroup
-      ? { filterGroup: transformFilterGroup(v.filterGroup, check) }
-      : {}),
-    ...(v.rowOrder
-      ? { rowOrder: v.rowOrder.filter((r) => rowIds.has(r)) }
-      : {}),
-    ...(v.groupRowOrder
-      ? {
+    ...(!!v.filterGroup &&
+        { filterGroup: transformFilterGroup(v.filterGroup, check) }),
+    ...(!!v.rowOrder &&
+        { rowOrder: v.rowOrder.filter((r) => rowIds.has(r)) }),
+    ...(!!v.groupRowOrder &&
+        {
           groupRowOrder: mapGroupRowOrder(v.groupRowOrder, (ids) =>
             ids.filter((r) => rowIds.has(r)),
           ),
-        }
-      : {}),
+        }),
     ...(v.gallery?.cover === "field" &&
-    !fields.some((f) => f.id === v.gallery!.fieldId && f.type === "files")
-      ? {
+    !fields.some((f) => f.id === v.gallery!.fieldId && f.type === "files") &&
+        {
           gallery: { ...v.gallery, cover: "none" as const, fieldId: undefined },
-        }
-      : {}),
+        }),
   }));
 }
 export const linkedViewsSchema = z
@@ -48,7 +43,7 @@ export const linkedViewsSchema = z
     (views) => new Set(views.map((v) => v.id)).size === views.length,
     "Doppelte Ansicht.",
   );
-export function parseLinkedAttributes(attrs: Record<string, unknown>) {
+export function parseLinkedAttributes(attrs: { id?: unknown; source?: unknown; version?: unknown; views?: unknown }) {
   return {
     id: z.string().uuid().parse(attrs.id),
     source: z.string().uuid().parse(attrs.source),

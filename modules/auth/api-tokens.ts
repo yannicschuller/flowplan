@@ -30,23 +30,24 @@ export type ApiScope = "read" | "write" | "clipper";
 const hashToken = (token: string) => createHash("sha256").update(token).digest("hex");
 const MAX_TOKENS = 20;
 
+const createTokenInput = z.object({
+  name: z.string().trim().min(1).max(80),
+  scope: z.enum(["read", "write", "clipper"]),
+  days: z.number().int().min(1).max(3650).nullable().optional(),
+  // The "KI und Transkription" permission (never for clipper tokens).
+  ai: z.boolean().optional(),
+  // The "Marketplace-Prüfung" permission (never for clipper tokens).
+  marketplaceCheck: z.boolean().optional(),
+});
+const tokenIdInput = z.string();
+
 // Synchronous until command() (modules/api/api.ts, "token.create"/"token.revoke")
 // is asynchronous: its SQL is plain, so on Postgres it goes through the
 // transitional bridge of modules/platform/db.ts (docs/architecture/database.md).
-export async function createApiToken(user: Identity, input: unknown) {
+export async function createApiToken(user: Identity, input: Parameters<typeof createTokenInput.parse>[0]) {
   if (user.demo) throw new HttpError(403, "In der Demo nicht verfügbar.");
   if (user.apiScope) throw new HttpError(403, "API-Tokens können keine weiteren Tokens anlegen.");
-  const b = z
-    .object({
-      name: z.string().trim().min(1).max(80),
-      scope: z.enum(["read", "write", "clipper"]),
-      days: z.number().int().min(1).max(3650).nullable().optional(),
-      // The "KI und Transkription" permission (never for clipper tokens).
-      ai: z.boolean().optional(),
-      // The "Marketplace-Prüfung" permission (never for clipper tokens).
-      marketplaceCheck: z.boolean().optional(),
-    })
-    .parse(input);
+  const b = createTokenInput.parse(input);
   // In the command's transaction: a person's new tokens are counted one at a time.
   await lockFor(`api-tokens:${user.id}`);
   const t = apiTokensTable;
@@ -91,10 +92,10 @@ export async function listApiTokens(user: Identity) {
   return rows as (Omit<(typeof rows)[number], "scope"> & { scope: ApiScope })[];
 }
 
-export async function revokeApiToken(user: Identity, tokenId: unknown) {
+export async function revokeApiToken(user: Identity, tokenId: Parameters<typeof tokenIdInput.parse>[0]) {
   if (user.apiScope) throw new HttpError(403, "API-Tokens können keine Tokens widerrufen.");
   const t = apiTokensTable;
-  if (await changes(orm.delete(t).where(and(eq(t.id, z.string().parse(tokenId)), eq(t.user_id, user.id)))))
+  if (await changes(orm.delete(t).where(and(eq(t.id, tokenIdInput.parse(tokenId)), eq(t.user_id, user.id)))))
     securityEvent("account.token_revoked", { actorId: user.id });
 }
 
@@ -128,7 +129,7 @@ export async function identityFromApiToken(header: string | null, options: { cli
     groups: [],
     isAdmin: false,
     apiScope: row.scope,
-    ...(row.token_ai && row.scope !== "clipper" ? { apiAi: true } : {}),
-    ...(row.token_marketplace_check && row.scope !== "clipper" ? { apiMarketplaceCheck: true } : {}),
+    ...(!!row.token_ai && row.scope !== "clipper" && { apiAi: true }),
+    ...(!!row.token_marketplace_check && row.scope !== "clipper" && { apiMarketplaceCheck: true }),
   };
 }

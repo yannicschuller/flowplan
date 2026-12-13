@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { createdResult } from "../helpers/created-result";
 
 // Rename and delete a group (Settings → Gruppen & Rechte) with the
 // confirmation that lists where it is used, and "Wer hat Zugriff" in the
@@ -10,7 +11,7 @@ async function setup(page: Page) {
   page.on("pageerror", (e) => errors.push(e.message));
   await page.request.post("/api/auth/demo", { headers: { origin } });
   const boot = await (await page.request.get("/api/bootstrap")).json();
-  const command = async (data: Record<string, unknown>) => {
+  const command = async <Input extends { action: string }>(data: Input) => {
     const response = await page.request.post("/api/command", { headers: { origin }, data: { workspaceId: boot.workspace.id, ...data } });
     expect(response.ok(), await response.text()).toBe(true);
     return response.json();
@@ -33,8 +34,8 @@ test("rename a group and delete it after the confirmation lists where it is used
     name = `Gruppe ${stamp}`,
     renamed = `Umbenannt ${stamp}`,
     spaceName = `Zugriff ${stamp}`;
-  const gid = (await f.command({ action: "group.create", name })).id as string;
-  const sid = (await f.command({ action: "space.create", name: spaceName, private: true })).id as string;
+  const gid = createdResult(await f.command({ action: "group.create", name })).id;
+  const sid = createdResult(await f.command({ action: "space.create", name: spaceName, private: true })).id;
   try {
     await f.command({ action: "grant.set", resourceId: sid, groupId: gid, role: "editor" });
     await page.goto("/#settings/groups");
@@ -80,8 +81,8 @@ test("the space dialog lists who has access and adds, changes and removes groups
   const stamp = `${info.project.name} ${Date.now()}`,
     group = `Leser ${stamp}`,
     spaceName = `Bereich ${stamp}`;
-  const gid = (await f.command({ action: "group.create", name: group })).id as string;
-  const sid = (await f.command({ action: "space.create", name: spaceName, private: true })).id as string;
+  const gid = createdResult(await f.command({ action: "group.create", name: group })).id;
+  const sid = createdResult(await f.command({ action: "space.create", name: spaceName, private: true })).id;
   const role = async () => (await f.settings()).grants.find((g: { group_id: string; resource_id: string }) => g.group_id === gid && g.resource_id === sid)?.role ?? null;
   try {
     await page.goto("/");

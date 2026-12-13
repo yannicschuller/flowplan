@@ -1,3 +1,5 @@
+import { z } from "zod";
+import type { CommandRunner } from "@/modules/platform/command-runner";
 import { eq } from "drizzle-orm";
 import { orm } from "@/modules/platform/orm";
 import { pagesTable } from "@/modules/platform/db-schema/pages";
@@ -13,20 +15,21 @@ const taskLike = (fields: Field[]) =>
 
 // After a command (modules/api/api.ts): what it means for the checklist. Cheap:
 // only for the few actions below, one lookup each.
-export async function gettingStartedAfterCommand(user: Identity, action: string, b: Record<string, unknown>, result: unknown) {
+export async function gettingStartedAfterCommand(user: Identity, action: string, b: Parameters<CommandRunner>[1], result: Awaited<ReturnType<CommandRunner>>) {
   if (user.demo || user.apiScope) return;
-  const created = (result as { id?: unknown; rowId?: unknown } | null) ?? {};
+  const created = z.util.isObject(result) ? result : {};
   switch (action) {
     case "page.create": {
-      if (typeof created.id !== "string") return;
-      const [page] = await orm.select({ workspace_id: pagesTable.workspace_id, kind: pagesTable.kind }).from(pagesTable).where(eq(pagesTable.id, created.id)).limit(1);
-      if (page?.kind === "document") await noteGettingStarted(user.id, page.workspace_id as string, "page");
+      const pageId = z.string().safeParse(created.id).data;
+      if (pageId === undefined) return;
+      const [page] = await orm.select({ workspace_id: pagesTable.workspace_id, kind: pagesTable.kind }).from(pagesTable).where(eq(pagesTable.id, pageId)).limit(1);
+      if (page?.kind === "document" && page.workspace_id !== null) await noteGettingStarted(user.id, page.workspace_id, "page");
       return;
     }
     case "row.create":
     case "capture.record": {
-      const rowId = action === "row.create" ? created.id : created.rowId;
-      if (typeof rowId !== "string") return;
+      const rowId = z.string().safeParse(action === "row.create" ? created.id : created.rowId).data;
+      if (rowId === undefined) return;
       const [db] = await orm
         .select({ workspace_id: pagesTable.workspace_id, fields: databasesTable.fields })
         .from(rowsTable)
@@ -34,23 +37,24 @@ export async function gettingStartedAfterCommand(user: Identity, action: string,
         .innerJoin(databasesTable, eq(databasesTable.page_id, rowsTable.page_id))
         .where(eq(rowsTable.id, rowId))
         .limit(1);
-      if (db && taskLike(JSON.parse(db.fields) as Field[])) await noteGettingStarted(user.id, db.workspace_id as string, "task");
+      if (db && taskLike(JSON.parse(db.fields)) && db.workspace_id !== null) await noteGettingStarted(user.id, db.workspace_id, "task");
       return;
     }
     case "task.add":
-      if (typeof b.workspaceId === "string") await noteGettingStarted(user.id, b.workspaceId, "task");
-      return;
     case "member.invite":
-      if (typeof b.workspaceId === "string") await noteGettingStarted(user.id, b.workspaceId, "invite");
+    case "page.import": {
+      const workspaceId = z.string().safeParse(b.workspaceId).data;
+      if (workspaceId === undefined) return;
+      const item = action === "task.add" ? "task" : action === "member.invite" ? "invite" : "import";
+      await noteGettingStarted(user.id, workspaceId, item);
       return;
-    case "page.import":
-      if (typeof b.workspaceId === "string") await noteGettingStarted(user.id, b.workspaceId, "import");
-      return;
+    }
     // A first card rated: "Lerne Flowplans Tastenkürzel" (or any deck).
     case "study.review": {
-      if (typeof b.pageId !== "string") return;
-      const [page] = await orm.select({ workspace_id: pagesTable.workspace_id }).from(pagesTable).where(eq(pagesTable.id, b.pageId)).limit(1);
-      if (page) await noteGettingStarted(user.id, page.workspace_id as string, "shortcuts");
+      const pageId = z.string().safeParse(b.pageId).data;
+      if (pageId === undefined) return;
+      const [page] = await orm.select({ workspace_id: pagesTable.workspace_id }).from(pagesTable).where(eq(pagesTable.id, pageId)).limit(1);
+      if (page && page.workspace_id !== null) await noteGettingStarted(user.id, page.workspace_id, "shortcuts");
       return;
     }
   }

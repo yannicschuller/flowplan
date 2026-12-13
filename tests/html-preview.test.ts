@@ -10,6 +10,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import * as Y from "yjs";
 import type { Identity } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
+import { tokenResult } from "./helpers/token-result";
 
 const dir = mkdtempSync(join(tmpdir(), "flowplan-html-preview-"));
 process.env.FLOWPLAN_DATA_DIR = dir;
@@ -34,12 +36,12 @@ const owner = await user("Owner"),
 const wid = await createWorkspace(owner.id, "HTML");
 await run("INSERT INTO members VALUES(?,?,?)", wid, viewer.id, "viewer");
 const team = (await bootstrap(owner, wid)).spaces[0].id;
-const doc = ((await command(owner, { action: "page.create", workspaceId: wid, spaceId: team, title: "Seiten", kind: "document" })) as { id: string }).id;
+const doc = createdResult(await command(owner, { action: "page.create", workspaceId: wid, spaceId: team, title: "Seiten", kind: "document" })).id;
 const uploads = join(dir, "uploads");
 mkdirSync(uploads, { recursive: true });
 async function file(name: string, content: string | Buffer, mime = "application/octet-stream") {
   const fid = id();
-  const bytes = typeof content === "string" ? Buffer.from(content) : content;
+  const bytes = Buffer.isBuffer(content) ? content : Buffer.from(content);
   writeFileSync(join(uploads, fid), bytes);
   await run("INSERT INTO files(id,page_id,name,mime,size,created_by) VALUES(?,?,?,?,?,?)", fid, doc, name, mime, bytes.length, owner.id);
   return fid;
@@ -49,7 +51,7 @@ const get = (method = "GET", query = "") => new Request(`http://localhost/api/fi
 const preview = async (as: Identity, fid: string, method = "GET", query = "") => await htmlPreviewResponse(get(method, query), await readableFile(as, fid));
 const directives = (csp: string) => new Map(csp.split(";").map((d) => d.trim().split(/\s+/)).map(([name, ...values]) => [name, values.join(" ")]));
 const refused = async (promise: Promise<unknown>, status: number) =>
-  await assert.rejects(promise, (e: unknown) => e instanceof HttpError && e.status === status);
+  await assert.rejects(promise, (e) => e instanceof HttpError && e.status === status);
 
 test("names: .html and .htm in any case, nothing else; the preview's address", () => {
   for (const name of ["a.html", "B.HTM", " bericht.Html "]) assert.equal(isHtmlName(name), true, name);
@@ -207,7 +209,7 @@ test("published pages: the preview has the checks of the published file", async 
   const fid = await file("veroeffentlicht.html", PAGE);
   const unused = await file("anderes.html", PAGE);
   await run("UPDATE documents SET html=? WHERE page_id=?", `<div data-html-file="true" data-title="veroeffentlicht.html" class="html-block"><a href="/api/files/${fid}">veroeffentlicht.html</a></div>`, doc);
-  const { token } = (await command(owner, { action: "share.create", pageId: doc, name: "Öffentlich", role: "viewer" })) as { token: string };
+  const { token } = tokenResult(await command(owner, { action: "share.create", pageId: doc, name: "Öffentlich", role: "viewer" }));
   const call = async (fileId: string) =>
     await GET(new Request(`http://localhost/api/share/${token}/files/${fileId}/html`), { params: Promise.resolve({ token, fileId }) });
   const shown = await call(fid);

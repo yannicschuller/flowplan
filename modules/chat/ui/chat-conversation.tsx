@@ -8,20 +8,25 @@
 // messages are encrypted and decrypted here with the space key.
 import { displayDateTime, displayWeekdayDate } from "@/modules/shared/display-date";
 import { LOCALE_TAG } from "@/modules/i18n/locale-tag";
-import { Fragment, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useCallback, useId, useMemo, useRef, useState } from "react";
+import { useLiveRef } from "@/modules/ui/ui/use-live-ref";
+import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
+import { useLayoutSync, useSubscription } from "@/modules/ui/ui/effects";
 import * as Dropdown from "@/modules/ui/ui/dropdown-menu";
 import dynamic from "@/modules/ui/ui/lazy-view";
 import { ArrowLeft, Bell, BellSlash, BellSimpleRinging, GearSix, Hash, Lock, PushPin, UsersThree, X } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
-import { PageIcon, api, reportError, showNotice } from "@/modules/ui/ui/ui";
+import { classifyError } from "@/modules/shared/error-kinds";
+import { redactSecrets } from "@/modules/platform/redact";
+import { ApiError, PageIcon, api, deviceOffline, isTransient, reportError, showNotice } from "@/modules/ui/ui/ui";
 import { showToast } from "@/modules/ui/ui/toast";
 import { confirmDanger } from "@/modules/ui/ui/confirm-dialog";
-import { useE2ee, decryptChats, decryptedChat, encryptChat, openSpace } from "@/modules/auth/ui/e2ee-store";
+import { useE2ee, decryptChats, decryptedChat, encryptChat, openedSpace, openSpace } from "@/modules/auth/ui/e2ee-store";
 import { ChatMessageItem, type MessageActions } from "./chat-message";
 import { ChatComposer } from "./chat-composer";
 import { useConversation, useThread } from "./use-conversation";
 import { useChatWords } from "./chat-names";
-import { conversationOf, loadChatList, patchConversation, useChatList } from "./chat-store";
+import { loadChatList, patchConversation, useChatList } from "./chat-store";
 import { TypingLine, useTypers, useTypingSender } from "./typing";
 import type { ChatContext } from "@/modules/chat/ui/chat-context";
 import { PENDING_SEQ, chatHash, conversationTitle, dayKey, firstUnread, mentionsOf, readMark, runsOn, type ChatMessage } from "@/modules/chat/chat-client";
@@ -45,40 +50,59 @@ const MessageToDialog = dynamic(() => import("./chat-dialogs").then((m) => ({ de
 const RemindDialog = dynamic(() => import("./chat-dialogs").then((m) => ({ default: m.RemindDialog })), { ssr: false });
 const E2eeUnlockDialog = dynamic(() => import("@/modules/auth/ui/e2ee").then((m) => ({ default: m.E2eeUnlockDialog })), { ssr: false });
 
+class ChatLockedError extends Error {}
+
+function reportChatFailure(cause: unknown) {
+  if (cause instanceof Error && cause.name === "AbortError") return;
+  const { kind, detail } = classifyError(cause instanceof Error ? cause : null);
+  const refusal = cause instanceof ApiError && !cause.transient && cause.status >= 400 && cause.status < 500;
+  if ((refusal || cause instanceof ChatLockedError) && detail && redactSecrets(detail) === detail) reportError({ kind, detail });
+  else reportError({ kind });
+}
+
+function chatRefreshFailed(cause: unknown) {
+  if (cause instanceof Error && cause.name === "AbortError") return;
+  if (!deviceOffline() && !isTransient(cause)) console.warn("Chat refresh failed");
+}
+
 let pendingCounter = 0;
 
-export function ChatConversation({ ctx, channelId, messageId, onBack }: { ctx: ChatContext; channelId: string; messageId: string | null; pane: boolean; onBack: (() => void) | null }) {
+type ConversationProps = { ctx: ChatContext; channelId: string; messageId: string | null; pane: boolean; onBack: (() => void) | null };
+type Target = { seq: number | null; thread: string | null; id: string | null };
+const NO_TARGET: Target = { seq: null, thread: null, id: null };
+
+export function ChatConversation(props: ConversationProps) {
+  return <OpenConversation key={`${props.ctx.me.id}:${props.ctx.workspaceId}:${props.channelId}`} {...props} />;
+}
+
+function OpenConversation({ ctx, channelId, messageId, onBack }: ConversationProps) {
   const t = useT();
   const me = ctx.me.id;
-  // A message's link: its number (to load the messages around it) and its thread.
-  const [target, setTarget] = useState<{ seq: number | null; thread: string | null; id: string | null }>({ seq: null, thread: null, id: null });
-  const [targetReady, setTargetReady] = useState(!messageId);
-  useEffect(() => {
-    if (!messageId) {
-      setTarget({ seq: null, thread: null, id: null });
-      setTargetReady(true);
-      return;
-    }
-    setTargetReady(false);
-    let alive = true;
-    void api<{ parent: ChatMessage; replies: ChatMessage[] }>(`/api/chat/thread?message=${messageId}`)
-      .then((data) => {
-        if (!alive) return;
-        const reply = data.parent.id !== messageId;
-        setTarget({ seq: data.parent.seq, thread: reply || data.replies.length ? data.parent.id : null, id: messageId });
-        if (reply) setThread(data.parent.id);
-      })
-      .catch(() => alive && setTarget({ seq: null, thread: null, id: null }))
-      .finally(() => alive && setTargetReady(true));
-    return () => {
-      alive = false;
-    };
-  }, [messageId]);
-  const conv = useConversation(channelId, targetReady ? target.seq : -1);
-  const channel = conv.channel ?? conversationOf(ctx.workspaceId, channelId) ?? null;
-  const words = useChatWords(useMemo(() => (channel ? [channel] : []), [channel]));
   const [thread, setThread] = useState<string | null>(null);
-  useEffect(() => setThread(null), [channelId]);
+  const [link, setLink] = useState<{ messageId: string | null; target: Target | null }>({ messageId, target: null });
+  if (link.messageId !== messageId) setLink({ messageId, target: null });
+  const locate = useCallback(async (signal: AbortSignal) => {
+    if (!messageId) return null;
+    const data = await api<{ parent: ChatMessage; replies: ChatMessage[] }>(`/api/chat/thread?message=${messageId}`, undefined, {}, signal);
+    if (data.parent.channelId !== channelId) return NO_TARGET;
+    const reply = data.parent.id !== messageId;
+    return { seq: data.parent.seq, thread: reply || data.replies.length ? data.parent.id : null, id: messageId };
+  }, [messageId, channelId]);
+  useAbortableTask(locate, {
+    onSuccess(target) {
+      if (!target) return;
+      setLink({ messageId, target });
+      if (target.thread && target.thread !== messageId) setThread(target.thread);
+    },
+    onError() {
+      setLink({ messageId, target: NO_TARGET });
+    },
+  });
+  const target = link.target ?? NO_TARGET;
+  const conv = useConversation(channelId, messageId && !link.target ? -1 : target.seq);
+  const { list: chatList } = useChatList(ctx.workspaceId, me);
+  const channel = conv.channel ?? chatList?.channels.find((item) => item.id === channelId) ?? chatList?.direct.find((item) => item.id === channelId) ?? null;
+  const words = useChatWords(useMemo(() => (channel ? [channel] : []), [channel]));
   const [settings, setSettings] = useState(false);
   const [makeOf, setMakeOf] = useState<{ m: ChatMessage; kind: "task" | "page" } | null>(null);
   const [remind, setRemind] = useState<ChatMessage | null>(null);
@@ -89,16 +113,13 @@ export function ChatConversation({ ctx, channelId, messageId, onBack }: { ctx: C
   const e2ee = useE2ee();
   const encrypted = !!channel?.encrypted;
   const spaceId = channel?.spaceId ?? null;
-  const [keyOpen, setKeyOpen] = useState(false);
-  useEffect(() => {
-    if (!encrypted || !spaceId || !e2ee.unlocked) return setKeyOpen(false);
-    void openSpace(spaceId)
-      .then((open) => setKeyOpen(!!open))
-      .catch(() => setKeyOpen(false));
-  }, [encrypted, spaceId, e2ee.unlocked]);
-  useEffect(() => {
-    if (keyOpen && spaceId) void decryptChats(spaceId, channelId, conv.messages);
-  }, [keyOpen, spaceId, channelId, conv.messages, e2ee.revision]);
+  const keyOpen = encrypted && e2ee.unlocked && !!spaceId && !!openedSpace(spaceId);
+  const decrypt = useCallback(async (signal: AbortSignal) => {
+    if (!encrypted || !spaceId || !e2ee.unlocked) return;
+    const open = openedSpace(spaceId) ?? await openSpace(spaceId);
+    if (open && !signal.aborted) await decryptChats(spaceId, channelId, conv.messages);
+  }, [encrypted, spaceId, e2ee.unlocked, channelId, conv.messages]);
+  useAbortableTask(decrypt, { reload: e2ee.revision, onError: chatRefreshFailed });
   const textOf = useCallback((m: ChatMessage): string | null => (m.cipher ? (decryptedChat(m.id, m.cipher) ?? null) : m.text), []);
 
   // People and pages the texts may name.
@@ -114,7 +135,7 @@ export function ChatConversation({ ctx, channelId, messageId, onBack }: { ctx: C
     [channel, ctx.members, me],
   );
   // Who is online, away or in a call (#951, modules/chat/ui/presence.tsx).
-  const presence = usePresence(ctx.workspaceId);
+  const presence = usePresence(ctx.workspaceId, { viewer: me });
   const presenceWords = usePresenceWords();
   const partner = channel?.kind === "direct" ? (channel.members ?? []).filter((p) => p.id !== me) : [];
   // The conversation's call (#952, modules/chat/ui/chat-call.tsx).
@@ -122,27 +143,23 @@ export function ChatConversation({ ctx, channelId, messageId, onBack }: { ctx: C
   const [announce, setAnnounce] = useState(false);
   const announceId = useId();
   const closeAnnounce = useCallback(() => setAnnounce(false), []);
-  useEffect(() => setAnnounce(false), [channelId]);
 
   // The "Neu" line: fixed when the conversation opens.
   const [newSince, setNewSince] = useState<string | null | undefined>(undefined);
-  useEffect(() => setNewSince(undefined), [channelId]);
-  useEffect(() => {
-    if (newSince === undefined && conv.loaded && conv.channel) setNewSince(firstUnread(conv.messages, conv.channel.unread, me));
-  }, [newSince, conv.loaded, conv.channel, conv.messages, me]);
+  if (newSince === undefined && conv.loaded && conv.channel) setNewSince(firstUnread(conv.messages, conv.channel.unread, me));
 
   // Scrolling: to the target or the "Neu" line first, else to the end; the
   // end stays in view while one is there; older pages keep the place.
   const list = useRef<HTMLDivElement>(null);
   const top = useRef<HTMLDivElement>(null);
   const atEnd = useRef(true);
-  const anchor = useRef<{ height: number; top: number } | null>(null);
+  const anchor = useRef<{ height: number; top: number; first: string | undefined } | null>(null);
   const placed = useRef<string | null>(null);
-  const [flash, setFlash] = useState<string | null>(null);
-  useLayoutEffect(() => {
+  useLayoutSync(() => {
     const box = list.current;
     if (!box || !conv.loaded) return;
     if (anchor.current) {
+      if (conv.messages[0]?.id === anchor.current.first) return;
       box.scrollTop = box.scrollHeight - anchor.current.height + anchor.current.top;
       anchor.current = null;
       return;
@@ -155,7 +172,6 @@ export function ChatConversation({ ctx, channelId, messageId, onBack }: { ctx: C
       if (el) {
         el.scrollIntoView({ block: goal === target.id ? "center" : "start" });
         if (goal === target.id) {
-          setFlash(goal);
           el.focus({ preventScroll: true });
         }
       } else box.scrollTop = box.scrollHeight;
@@ -164,39 +180,52 @@ export function ChatConversation({ ctx, channelId, messageId, onBack }: { ctx: C
     if (atEnd.current) box.scrollTop = box.scrollHeight;
   }, [conv.messages, conv.loaded, channelId, target, newSince]);
   // Older pages while the top is near.
-  useEffect(() => {
-    const el = top.current,
-      box = list.current;
-    if (!el || !box || typeof IntersectionObserver === "undefined") return;
-    const io = new IntersectionObserver(
-      ([entry]) => {
-        if (!entry.isIntersecting || !conv.hasOlder) return;
-        anchor.current = { height: box.scrollHeight, top: box.scrollTop };
-        void conv.loadOlder().then(() => {
-          // Nothing came: no place to keep.
-          requestAnimationFrame(() => (anchor.current = null));
-        });
-      },
-      { root: box, rootMargin: "300px 0px 0px 0px" },
-    );
-    io.observe(el);
-    return () => io.disconnect();
-  }, [conv.hasOlder, conv.loadOlder, conv.loaded]);
+  const { hasOlder, loadOlder, loaded } = conv;
+  const first = useLiveRef(conv.messages[0]?.id);
+  useSubscription(() => {
+    const el = top.current;
+    const box = list.current;
+    let observer: IntersectionObserver | undefined;
+    let frame: number | undefined;
+    let active = true;
+    if (el && box && loaded && hasOlder && globalThis.IntersectionObserver) {
+      observer = new IntersectionObserver(
+        ([entry]) => {
+          if (!active || !entry.isIntersecting || anchor.current) return;
+          const position = { height: box.scrollHeight, top: box.scrollTop, first: first.current ?? undefined };
+          anchor.current = position;
+          loadOlder().finally(() => {
+            if (active) frame = requestAnimationFrame(() => {
+              if (anchor.current === position) anchor.current = null;
+            });
+          }).catch(chatRefreshFailed);
+        },
+        { root: box, rootMargin: "300px 0px 0px 0px" },
+      );
+      observer.observe(el);
+    }
+    return () => {
+      active = false;
+      observer?.disconnect();
+      if (frame !== undefined) cancelAnimationFrame(frame);
+      anchor.current = null;
+    };
+  }, [hasOlder, loadOlder, loaded, first]);
 
   // Read marks: the newest message while the end is in view and the tab shown.
   const readSent = useRef(0);
-  useEffect(() => {
-    readSent.current = 0;
-  }, [channelId]);
   const markRead = useCallback(() => {
     if (!atEnd.current || document.visibilityState !== "visible") return;
     const seq = readMark(conv.messages, readSent.current);
     if (seq === null || (conv.channel && conv.channel.unread === 0 && readSent.current > 0)) return;
     readSent.current = seq;
     patchConversation(ctx.workspaceId, channelId, { unread: 0, mentions: 0 });
-    void api("/api/command", { action: "chat.read", channelId, seq }).catch(() => {});
+    api("/api/command", { action: "chat.read", channelId, seq }).catch((cause) => {
+      if (readSent.current === seq) readSent.current = 0;
+      chatRefreshFailed(cause);
+    });
   }, [conv.messages, conv.channel, ctx.workspaceId, channelId]);
-  useEffect(() => {
+  useSubscription(() => {
     const timer = window.setTimeout(markRead, 600);
     const shown = () => markRead();
     document.addEventListener("visibilitychange", shown);
@@ -211,7 +240,7 @@ export function ChatConversation({ ctx, channelId, messageId, onBack }: { ctx: C
   const mayPost = !!channel?.mayPost;
   const contentOf = async (messageId: string, text: string) => {
     if (!encrypted) return { text };
-    if (!spaceId || !keyOpen) throw new Error(t("Entsperre den Bereich, um zu schreiben.", "Unlock the space to write."));
+    if (!spaceId || !keyOpen) throw new ChatLockedError(t("Entsperre den Bereich, um zu schreiben.", "Unlock the space to write."));
     const mentions = mentionsOf(text);
     return { cipher: await encryptChat(spaceId, channelId, messageId, text), mentions: mentions.people, mentionsChannel: mentions.channel };
   };
@@ -219,12 +248,12 @@ export function ChatConversation({ ctx, channelId, messageId, onBack }: { ctx: C
     const id = existing?.id ?? crypto.randomUUID();
     if (sendAt) {
       try {
-        await api("/api/command", { action: "chat.schedule", channelId, ...(await contentOf(id, text)), ...(threadId ? { threadId, alsoChannel } : {}), attachments: files.map((f) => f.id), sendAt });
+        await api("/api/command", { action: "chat.schedule", channelId, ...(await contentOf(id, text)), ...(!!threadId && { threadId, alsoChannel }), attachments: files.map((f) => f.id), sendAt });
         loadScheduled();
         showToast({ text: t(`Wird am ${displayDateTime(new Date(sendAt))} gesendet.`, `Will be sent on ${displayDateTime(new Date(sendAt))}.`) });
         return true;
       } catch (e) {
-        reportError(e);
+        reportChatFailure(e);
         return false;
       }
     }
@@ -251,9 +280,11 @@ export function ChatConversation({ ctx, channelId, messageId, onBack }: { ctx: C
           mayDelete: false,
           pending: true,
         };
-    const place = threadId ? threadState.put : conv.put;
-    if (!threadId || alsoChannel) conv.put([pending]);
-    if (threadId) threadState.put([pending]);
+    const place = (message: ChatMessage) => {
+      if (!threadId || alsoChannel) conv.put([message]);
+      if (threadId && threadId === thread) threadState.put([message]);
+    };
+    place(pending);
     atEnd.current = true;
     setNewSince(null);
     try {
@@ -263,26 +294,25 @@ export function ChatConversation({ ctx, channelId, messageId, onBack }: { ctx: C
         channelId,
         messageId: id,
         ...body,
-        ...(threadId ? { threadId, alsoChannel } : {}),
-        ...(files.length ? { attachments: files.map((f) => f.id) } : {}),
+        ...(!!threadId && { threadId, alsoChannel }),
+        ...(!!files.length && { attachments: files.map((f) => f.id) }),
       });
-      if (!threadId || alsoChannel) conv.put([message]);
-      if (threadId) threadState.put([message]);
+      place(message);
       return true;
     } catch (e) {
-      place([{ ...pending, pending: false, failed: true }]);
-      reportError(e);
+      place({ ...pending, pending: false, failed: true });
+      reportChatFailure(e);
       return true;
     }
   };
   const actions: MessageActions = {
     react: (m, emoji, on) => {
-      void api<{ reactions: ChatMessage["reactions"] }>("/api/command", { action: "chat.react", messageId: m.id, emoji, on })
+      api<{ reactions: ChatMessage["reactions"] }>("/api/command", { action: "chat.react", messageId: m.id, emoji, on })
         .then(({ reactions }) => {
           conv.put(conv.messages.filter((x) => x.id === m.id).map((x) => ({ ...x, reactions })));
-          if (thread) void threadState.reload();
+          if (thread) threadState.reload().catch(chatRefreshFailed);
         })
-        .catch(reportError);
+        .catch(reportChatFailure);
     },
     thread: (m) => setThread(m.id),
     edit: async (m, text) => {
@@ -292,24 +322,20 @@ export function ChatConversation({ ctx, channelId, messageId, onBack }: { ctx: C
         if (thread) threadState.put([message]);
         return true;
       } catch (e) {
-        reportError(e);
+        reportChatFailure(e);
         return false;
       }
     },
     remove: (m) => {
-      void confirmDanger(t("Diese Nachricht löschen?", "Delete this message?"), t("Löschen", "Delete")).then(async (ok) => {
+      confirmDanger(t("Diese Nachricht löschen?", "Delete this message?"), t("Löschen", "Delete")).then(async (ok) => {
         if (!ok) return;
-        try {
-          await api("/api/command", { action: "chat.delete", messageId: m.id });
-          await conv.catchUp();
-          if (thread) void threadState.reload();
-        } catch (e) {
-          reportError(e);
-        }
-      });
+        await api("/api/command", { action: "chat.delete", messageId: m.id });
+        await conv.catchUp();
+        if (thread) threadState.reload().catch(chatRefreshFailed);
+      }).catch(reportChatFailure);
     },
     toTask: (m) => {
-      void api<{ pageId: string; rowId: string }>("/api/command", { action: "chat.toTask", messageId: m.id })
+      api<{ pageId: string; rowId: string }>("/api/command", { action: "chat.toTask", messageId: m.id })
         .then((made) =>
           showToast({ text: t("Aufgabe angelegt.", "Task created."), action: { label: t("Öffnen", "Open"), run: () => ctx.onOpenPage(made.pageId, made.rowId) } }),
         )
@@ -317,45 +343,53 @@ export function ChatConversation({ ctx, channelId, messageId, onBack }: { ctx: C
     },
     toPage: (m) => {
       if (!channel?.spaceId) return setMakeOf({ m, kind: "page" });
-      void api<{ pageId: string }>("/api/command", { action: "chat.toPage", messageId: m.id })
+      api<{ pageId: string }>("/api/command", { action: "chat.toPage", messageId: m.id })
         .then((made) => showToast({ text: t("Seite angelegt.", "Page created."), action: { label: t("Öffnen", "Open"), run: () => ctx.onOpenPage(made.pageId, null) } }))
         .catch(() => setMakeOf({ m, kind: "page" }));
     },
     remind: (m) => setRemind(m),
     pin: channel?.mayPost
       ? (m, on) => {
-          void api<{ pinned: string[] }>("/api/command", { action: "chat.pin", messageId: m.id, on })
+          api<{ pinned: string[] }>("/api/command", { action: "chat.pin", messageId: m.id, on })
             .then((r) => conv.setPinned(r.pinned))
-            .catch(reportError);
+            .catch(reportChatFailure);
         }
       : undefined,
     copyLink: (m) => {
       const link = `${location.origin}${location.pathname}#${chatHash(channelId, m.id)}`;
-      void navigator.clipboard?.writeText(link).then(
+      if (!navigator.clipboard) return showNotice(link);
+      navigator.clipboard.writeText(link).then(
         () => showNotice(t("Link kopiert.", "Link copied.")),
         () => showNotice(link),
       );
     },
-    retry: (m) => void send(m.text ?? "", m.attachments, m.threadId, m.alsoChannel, m),
+    retry: (m) => {
+      send(m.text ?? "", m.attachments, m.threadId, m.alsoChannel, m).catch(reportChatFailure);
+    },
     openPage: (pageId, rowId) => ctx.onOpenPage(pageId, rowId),
   };
   const threadState = useThread(channelId, thread);
   // One's own messages waiting to be sent later.
   const [scheduled, setScheduled] = useState<{ id: string; text: string | null; sendAt: number }[]>([]);
-  const loadScheduled = useCallback(() => {
-    void api<{ scheduled: { id: string; text: string | null; sendAt: number }[] }>(`/api/chat/scheduled?channel=${channelId}`)
-      .then((r) => setScheduled(r.scheduled))
-      .catch(() => {});
-  }, [channelId]);
-  useEffect(loadScheduled, [loadScheduled, conv.channel?.lastSeq]);
+  const lastSeq = conv.channel?.lastSeq;
+  const [scheduleRequest, setScheduleRequest] = useState({ lastSeq, revision: 0 });
+  if (scheduleRequest.lastSeq !== lastSeq) setScheduleRequest({ lastSeq, revision: scheduleRequest.revision + 1 });
+  const loadScheduled = () => setScheduleRequest((r) => ({ ...r, revision: r.revision + 1 }));
+  const requestScheduled = useCallback((signal: AbortSignal) =>
+    api<{ scheduled: typeof scheduled }>(`/api/chat/scheduled?channel=${channelId}`, undefined, {}, signal), [channelId]);
+  useAbortableTask(requestScheduled, {
+    reload: scheduleRequest.revision,
+    onSuccess: (result) => setScheduled(result.scheduled),
+    onError: chatRefreshFailed,
+  });
 
   const setLevel = (level: NotifyLevel | null) => {
-    void api<{ notify: NotifyLevel; own: boolean }>("/api/command", { action: "chat.notify", channelId, level })
+    api<{ notify: NotifyLevel; own: boolean }>("/api/command", { action: "chat.notify", channelId, level })
       .then((r) => {
         conv.setChannel({ notify: r.notify, notifyOwn: r.own });
         patchConversation(ctx.workspaceId, channelId, { notify: r.notify, notifyOwn: r.own });
       })
-      .catch(reportError);
+      .catch(reportChatFailure);
   };
 
   const title = channel ? conversationTitle(channel, me, words) : "";
@@ -368,17 +402,17 @@ export function ChatConversation({ ctx, channelId, messageId, onBack }: { ctx: C
   // "… schreibt" (modules/chat/ui/typing.tsx): one's own only while one may
   // post and shows it ("Anzeigen, wenn ich schreibe"); the others' here and
   // in the open thread.
-  const showTyping = useChatList(ctx.workspaceId).list?.showTyping !== false;
+  const showTyping = chatList?.showTyping !== false;
   const typingOn = mayPost && showTyping && (!encrypted || keyOpen);
   const sayTyping = useTypingSender(channelId, null, typingOn);
   const sayThreadTyping = useTypingSender(channelId, thread, typingOn && !!thread);
   const typers = useTypers(channelId, null, me);
   const threadTypers = useTypers(channelId, thread, me);
-  const levelLabel: Record<NotifyLevel, string> = {
+  const levelLabel = {
     all: t("Alle Nachrichten", "All messages"),
     mentions: t("Nur Erwähnungen", "Mentions only"),
     muted: t("Stumm", "Muted"),
-  };
+  } satisfies Record<NotifyLevel, string>;
 
   const renderList = (messages: ChatMessage[], inThread: boolean) => {
     let lastDay = "";
@@ -407,7 +441,7 @@ export function ChatConversation({ ctx, channelId, messageId, onBack }: { ctx: C
             pages={pageMap}
             composerPages={composerPages}
             runOn={!dayBreak && runsOn(messages[i - 1], m) && newSince !== m.id}
-            highlight={flash === m.id || (inThread && target.id === m.id)}
+            highlight={target.id === m.id}
             mayPost={mayPost}
             encrypted={encrypted}
             pinned={conv.pinned.includes(m.id)}
@@ -480,7 +514,10 @@ export function ChatConversation({ ctx, channelId, messageId, onBack }: { ctx: C
               call={call}
               open={channel.kind === "channel" ? announce : undefined}
               controls={announceId}
-              onStart={() => (channel.kind === "direct" ? void startConversationCall(ctx, "direct", channelId, "") : setAnnounce((a) => !a))}
+              onStart={() => {
+                if (channel.kind === "direct") startConversationCall(ctx, "direct", channelId, "").catch(reportChatFailure);
+                else setAnnounce((a) => !a);
+              }}
             />
           )}
           {channel && (
@@ -491,7 +528,9 @@ export function ChatConversation({ ctx, channelId, messageId, onBack }: { ctx: C
               <Dropdown.Portal>
                 <Dropdown.Content className="dropdown" align="end">
                   <Dropdown.Label className="menu-label">{t("Benachrichtigen bei", "Notify me about")}</Dropdown.Label>
-                  <Dropdown.RadioGroup value={channel.notify} onValueChange={(v) => setLevel(v as NotifyLevel)}>
+                  <Dropdown.RadioGroup value={channel.notify} onValueChange={(v) => {
+                    if (v === "all" || v === "mentions" || v === "muted") setLevel(v);
+                  }}>
                     {(["all", "mentions", "muted"] as const).map((level) => (
                       <Dropdown.RadioItem key={level} value={level} className="dropdown-item">
                         {levelLabel[level]}
@@ -575,7 +614,9 @@ export function ChatConversation({ ctx, channelId, messageId, onBack }: { ctx: C
                   <button
                     type="button"
                     className="button compact"
-                    onClick={() => void api("/api/command", { action: "chat.schedule.cancel", id: s.id }).then(loadScheduled, reportError)}
+                    onClick={() => {
+                      api("/api/command", { action: "chat.schedule.cancel", id: s.id }).then(loadScheduled).catch(reportChatFailure);
+                    }}
                   >
                     {t("Nicht senden", "Don't send")}
                   </button>
@@ -609,7 +650,7 @@ export function ChatConversation({ ctx, channelId, messageId, onBack }: { ctx: C
           )}
           <ChatComposer
             key={channelId}
-            draftKey={channelId}
+            draftKey={`chat:${me}:${channelId}`}
             label={placeholder}
             placeholder={placeholder}
             people={mentionable}
@@ -637,7 +678,7 @@ export function ChatConversation({ ctx, channelId, messageId, onBack }: { ctx: C
             </button>
           </header>
           <div className={MESSAGES} role="log" aria-label={t("Antworten", "Replies")}>
-            {threadState.parent ? renderList([threadState.parent, ...threadState.replies], true) : <p className={LOADING}>{t("Lädt …", "Loading…")}</p>}
+            {threadState.parent ? renderList([threadState.parent, ...threadState.replies], true) : <p className={LOADING}>{threadState.error ?? t("Lädt …", "Loading…")}</p>}
           </div>
           <TypingLine ids={threadTypers} people={people} />
           {mayPost && channel?.mayReply !== false && (
@@ -664,12 +705,12 @@ export function ChatConversation({ ctx, channelId, messageId, onBack }: { ctx: C
           channel={channel}
           onClose={() => setSettings(false)}
           onChanged={() => {
-            void loadChatList(ctx.workspaceId);
-            void conv.catchUp();
+            loadChatList(ctx.workspaceId).catch(chatRefreshFailed);
+            conv.catchUp().catch(chatRefreshFailed);
           }}
           onLeft={() => {
             setSettings(false);
-            void loadChatList(ctx.workspaceId);
+            loadChatList(ctx.workspaceId).catch(chatRefreshFailed);
             onBack?.();
           }}
         />
@@ -711,7 +752,7 @@ function ThreadComposer({
   const [also, setAlso] = useState(false);
   return (
     <ChatComposer
-      draftKey={`thread:${threadId}`}
+      draftKey={`thread:${ctx.me.id}:${threadId}`}
       label={t("Antworten", "Reply")}
       placeholder={t("Antworten …", "Reply…")}
       people={people}

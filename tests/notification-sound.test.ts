@@ -5,6 +5,7 @@
 // documentation and the settings search.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { statusOrZod } from "./helpers/rejection";
 import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -119,13 +120,13 @@ test("the live signal tells about every change of the notifications", () => {
   assert.match(source, /event\.parts\.includes\("notifications"\)\) notified\?\.current\?\.\(\)/);
 });
 
-async function account(name: string) {
+async function account(name: string): Promise<Identity> {
   const uid = id();
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${name}@example.test`);
-  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" } as Identity;
+  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" };
 }
-const rejects = async (fn: () => Promise<unknown>) =>
-  await assert.rejects(fn, (e: unknown) => (e as { status?: number }).status === 400 || (e as Error).name === "ZodError");
+const rejects = async <Result>(fn: () => Promise<Result>) =>
+  await assert.rejects(fn, statusOrZod(400));
 
 test("each person saves the sound; values are validated; the bootstrap delivers it", async () => {
   const anna = await account("sound-anna"),

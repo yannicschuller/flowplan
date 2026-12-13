@@ -1,5 +1,6 @@
 import { test, expect } from "@playwright/test";
 import { chooseSource, withTaskFilters } from "./my-tasks-filters";
+import { createdResult } from "../helpers/created-result";
 
 // My tasks: records from databases among the tasks (#314), ticked off
 // there, saved as a view; a database without a status holds no tasks.
@@ -10,7 +11,7 @@ test("records across databases in My tasks", async ({ page }, info) => {
   const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
   await page.request.post("/api/auth/demo", { headers: { origin } });
   const boot = await (await page.request.get("/api/bootstrap")).json();
-  const command = async (data: Record<string, unknown>) => {
+  const command = async <Input extends { action: string }>(data: Input) => {
     const response = await page.request.post("/api/command", { headers: { origin }, data });
     expect(response.ok(), await response.text()).toBe(true);
     return response.json();
@@ -19,7 +20,7 @@ test("records across databases in My tasks", async ({ page }, info) => {
     const db = await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title, kind: "database" });
     const first = await (await page.request.get(`/api/pages/${db.id}`)).json();
     await command({ action: "database.update", pageId: db.id, version: first.database.version, fields, views: first.database.views });
-    return db.id as string;
+    return createdResult(db).id;
   };
   const stamp = `${info.project.name} ${Date.now()}`;
   const db = await database(`Projekt ${stamp}`, [

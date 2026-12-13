@@ -9,6 +9,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import * as Y from "yjs";
 import type { Identity } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-wb-text-style-"));
 const { id, run } = await import("../modules/platform/db");
 const { command, bootstrap, pageData } = await import("../modules/api/api");
@@ -87,10 +88,14 @@ test("an emoji or a library symbol goes in at the caret", () => {
 test("typeface: only known faces, for sticky notes, texts and shapes", () => {
   assert.equal(style.boardFont({ type: "sticky", font: "serif" }), "serif");
   assert.equal(style.boardFont({ type: "image", font: "serif" }), null);
-  assert.equal(style.boardFont({ type: "text", font: "comic" as never }), null);
+  const invalidText: Parameters<typeof style.boardFont>[0] = { type: "text" };
+  Reflect.set(invalidText, "font", "comic");
+  assert.equal(style.boardFont(invalidText), null);
   assert.equal(style.boardFontClass({ type: "shape", font: "patrick" }), " wb-font-patrick");
   assert.deepEqual(boardExtras({ font: "mono" }), { font: "mono" });
-  assert.deepEqual(boardExtras({ font: "<script>" as never }), {});
+  const invalidExtras: Parameters<typeof boardExtras>[0] = {};
+  Reflect.set(invalidExtras, "font", "<script>");
+  assert.deepEqual(boardExtras(invalidExtras), {});
 });
 
 test("cover: across the top of a sticky note, the text below it", () => {
@@ -106,9 +111,9 @@ test("cover: across the top of a sticky note, the text below it", () => {
 });
 
 test("the SVG export draws sizes, the typeface and the cover", () => {
-  const items = [
+  const items: Item[] = [
     { id: "a", type: "sticky", x: 0, y: 0, w: 200, h: 200, z: 1, text: `# [Titel](size:xl)\nText [Rocket](${ROCKET})`, font: "serif", src: "/api/files/abc" },
-  ] as Item[];
+  ];
   const svg = String(whiteboardSvg(items, ctx, "Board"));
   assert.match(svg, /<span style="font-size:1\.7em">Titel<\/span>/);
   assert.match(svg, /font-family:&quot;Instrument Serif&quot;/);
@@ -136,14 +141,15 @@ test("templates keep a cover only from where images may come", () => {
 test("a cover's file counts as used by the board", async () => {
   const uid = id();
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, "Cover", "cover@example.test");
-  const owner = { id: uid, name: "Cover", email: "cover@example.test", groups: [], isAdmin: false, disabled: 0, created_at: "" } as Identity;
+  const owner: Identity = { id: uid, name: "Cover", email: "cover@example.test", groups: [], isAdmin: false, disabled: 0, created_at: "" };
   const wid = await createWorkspace(owner.id, "Titelbilder");
   const space = (await bootstrap(owner, wid)).spaces[0].id;
-  const board = ((await command(owner, { action: "page.create", workspaceId: wid, spaceId: space, title: "Board", kind: "whiteboard" })) as { id: string }).id;
+  const board = createdResult(await command(owner, { action: "page.create", workspaceId: wid, spaceId: space, title: "Board", kind: "whiteboard" })).id;
   const fileId = id();
-  const data = (await pageData(owner, board)) as { whiteboard: { state: string; generation: string } };
+  const { whiteboard } = await pageData(owner, board);
+  if (!whiteboard) throw new Error("Expected whiteboard data");
   const doc = new Y.Doc();
-  Y.applyUpdate(doc, Buffer.from(data.whiteboard.state, "base64"));
+  Y.applyUpdate(doc, Buffer.from(whiteboard.state, "base64"));
   const before = Y.encodeStateVector(doc);
   const map = new Y.Map<unknown>();
   for (const [k, v] of Object.entries({ type: "sticky", x: 0, y: 0, w: 200, h: 200, z: 1, text: "Mit Bild", src: `/api/files/${fileId}` })) map.set(k, v);
@@ -152,7 +158,7 @@ test("a cover's file counts as used by the board", async () => {
   await command(owner, {
     action: "whiteboard.sync",
     pageId: board,
-    generation: data.whiteboard.generation,
+    generation: whiteboard.generation,
     update: b64(Y.encodeStateAsUpdate(doc, before)),
     vector: b64(Y.encodeStateVector(doc)),
   });

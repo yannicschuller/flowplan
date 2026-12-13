@@ -3,6 +3,7 @@
 // erasePartial in geometry.ts), or whole highlighter strokes only – the pen
 // ink under them stays. The size is the partial eraser's radius in screen
 // pixels (the same on the screen at every zoom). Remembered on this device.
+import { z } from "zod";
 import { eraseItems, erasePartial, hitItem } from "./geometry";
 import type { InkItem } from "@/modules/shared/ink/model";
 
@@ -33,11 +34,13 @@ export const clampEraserSize = (value: number) =>
 
 const KEY = "flowplan-ink-eraser";
 export type EraserSetting = { mode: EraserMode; size: number };
-export function cleanEraserSetting(raw: unknown): EraserSetting {
-  const value = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
+const storedEraser = z.custom<{ mode?: unknown; size?: unknown }>((value) => z.util.isObject(value) || Array.isArray(value));
+const eraserSize = z.number().catch(ERASER_SIZE.default);
+export function cleanEraserSetting(raw: Parameters<typeof storedEraser.safeParse>[0]): EraserSetting {
+  const value = storedEraser.safeParse(raw).data ?? {};
   return {
-    mode: ERASER_MODES.includes(value.mode as EraserMode) ? (value.mode as EraserMode) : "stroke",
-    size: typeof value.size === "number" ? clampEraserSize(value.size) : ERASER_SIZE.default,
+    mode: ERASER_MODES.find((mode) => mode === value.mode) ?? "stroke",
+    size: clampEraserSize(eraserSize.parse(value.size)),
   };
 }
 export function loadEraserSetting(): EraserSetting {

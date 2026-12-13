@@ -1,9 +1,11 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { z } from "zod";
+import { createdResult } from "./helpers/created-result";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { Identity, User } from "../modules/shared/types";
+import type { Identity } from "../modules/shared/types";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-page-share-"));
 const { run, one, all, id } = await import("../modules/platform/db");
 const { createWorkspace } = await import("../modules/workspaces/seed");
@@ -19,7 +21,7 @@ enterContentLocale("de");
 async function person(name: string, verified = true): Promise<Identity> {
   const uid = id();
   await run("INSERT INTO users(id,subject,name,email,email_verified,locale) VALUES(?,?,?,?,?,'de')", uid, uid, name, `${name.toLowerCase()}@example.test`, verified ? 1 : 0);
-  return { id: uid, name, email: `${name.toLowerCase()}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" } as Identity;
+  return { id: uid, name, email: `${name.toLowerCase()}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" };
 }
 const ada = await person("Ada"),
   ben = await person("Ben"),
@@ -27,11 +29,15 @@ const ada = await person("Ada"),
 const wid = await createWorkspace(ada.id, "Familie");
 // Cleo is an editor of the workspace with a space of her own.
 await run("INSERT INTO members VALUES(?,?,?)", wid, cleo.id, "editor");
-const as = (user: Identity) => async (b: Record<string, unknown>) => (await command(user, { workspaceId: wid, ...b })) as Record<string, unknown>;
+const as = (user: Identity) => async <Input extends { action: string }>(b: Input) => await command(user, { workspaceId: wid, ...b });
+const shared = z.object({ status: z.string(), name: z.string().nullish(), mailed: z.boolean().optional() });
+function assertShared(value: Awaited<ReturnType<typeof command>>): asserts value is z.infer<typeof shared> {
+  shared.parse(value);
+}
 const team = (await bootstrap(ada, wid)).spaces[0].id;
-const insurance = String((await as(ada)({ action: "page.create", spaceId: team, title: "Versicherungen", kind: "database" })).id);
-const policy = String((await as(ada)({ action: "page.create", spaceId: team, title: "Police", kind: "document", parentId: insurance })).id);
-const secret = String((await as(ada)({ action: "page.create", spaceId: team, title: "Geheim", kind: "document" })).id);
+const insurance = createdResult(await as(ada)({ action: "page.create", spaceId: team, title: "Versicherungen", kind: "database" })).id;
+const policy = createdResult(await as(ada)({ action: "page.create", spaceId: team, title: "Police", kind: "document", parentId: insurance })).id;
+const secret = createdResult(await as(ada)({ action: "page.create", spaceId: team, title: "Geheim", kind: "document" })).id;
 const canRead = async (user: Identity, pageId: string) => {
   try {
     await requirePage(user, pageId);
@@ -43,6 +49,7 @@ const canRead = async (user: Identity, pageId: string) => {
 
 test("an existing account gets exactly one page, as a guest of the workspace", async () => {
   const result = await as(ada)({ action: "page.share", pageId: insurance, email: "BEN@example.test", role: "viewer" });
+  assertShared(result);
   assert.equal(result.status, "added");
   assert.equal(result.name, "Ben");
   assert.ok(await one("SELECT 1 FROM workspace_guests WHERE workspace_id=? AND user_id=?", wid, ben.id));
@@ -64,9 +71,11 @@ test("an existing account gets exactly one page, as a guest of the workspace", a
 
 test("only owners of the workspace or of the space share", async () => {
   await assert.rejects(async () => await as(cleo)({ action: "page.share", pageId: secret, email: "ben@example.test", role: "viewer" }), /Nur Eigentümer/);
-  const own = String((await as(cleo)({ action: "space.create", name: "Cleo", private: true })).id);
-  const notes = String((await as(cleo)({ action: "page.create", spaceId: own, title: "Notizen", kind: "document" })).id);
-  assert.equal((await as(cleo)({ action: "page.share", pageId: notes, email: "ben@example.test", role: "editor" })).status, "added");
+  const own = createdResult(await as(cleo)({ action: "space.create", name: "Cleo", private: true })).id;
+  const notes = createdResult(await as(cleo)({ action: "page.create", spaceId: own, title: "Notizen", kind: "document" })).id;
+  const reply = await as(cleo)({ action: "page.share", pageId: notes, email: "ben@example.test", role: "editor" });
+  assertShared(reply);
+  assert.equal(reply.status, "added");
   assert.ok(await requirePage(ben, notes, true));
   assert.equal((await pageShares(ben, notes)).manage, false);
   await assert.rejects(async () => await as(ben)({ action: "page.share", pageId: insurance, email: "x@example.test", role: "viewer" }), /Nur Eigentümer/);
@@ -75,10 +84,11 @@ test("only owners of the workspace or of the space share", async () => {
 
 test("without an account: an invitation, the page is there after signing in", async () => {
   const result = await as(ada)({ action: "page.share", pageId: policy, email: "dora@example.test", role: "editor" });
+  assertShared(result);
   assert.equal(result.status, "invited");
   assert.deepEqual((await pageShares(ada, policy)).pending, [{ email: "dora@example.test", role: "editor" }]);
   const dora = await person("Dora");
-  await acceptInvites({ ...(dora as unknown as User) }, true);
+  await acceptInvites({ ...dora }, true);
   assert.ok(await requirePage(dora, policy, true));
   assert.ok(!(await canRead(dora, insurance)), "the parent stays closed");
   assert.ok(await one("SELECT 1 FROM workspace_guests WHERE workspace_id=? AND user_id=?", wid, dora.id));
@@ -123,8 +133,9 @@ test("an existing account gets an e-mail right away, unless they turned it off",
   process.env.SMTP_FROM = "flowplan@example.test";
   try {
     const hanna = await person("Hanna");
-    const doc = String((await as(ada)({ action: "page.create", spaceId: team, title: "Garten", kind: "document" })).id);
+    const doc = createdResult(await as(ada)({ action: "page.create", spaceId: team, title: "Garten", kind: "document" })).id;
     const result = await as(ada)({ action: "page.share", pageId: doc, email: hanna.email, role: "viewer" });
+    assertShared(result);
     assert.equal(result.mailed, true);
     const mail = (await one<{ subject: string; text: string }>("SELECT subject,text FROM mail_queue WHERE recipient=?", hanna.email))!;
     assert.match(mail.subject, /Ada hat „Garten“ mit dir geteilt/);
@@ -134,7 +145,9 @@ test("an existing account gets an e-mail right away, unless they turned it off",
     // Turned off: inbox only.
     const ida = await person("Ida");
     await run("INSERT INTO notification_prefs(user_id,kind,inbox,push,email) VALUES(?,'share',1,1,0)", ida.id);
-    assert.equal((await as(ada)({ action: "page.share", pageId: doc, email: ida.email, role: "viewer" })).mailed, false);
+    const reply = await as(ada)({ action: "page.share", pageId: doc, email: ida.email, role: "viewer" });
+    assertShared(reply);
+    assert.equal(reply.mailed, false);
     assert.equal(await one("SELECT 1 FROM mail_queue WHERE recipient=?", ida.email), undefined);
   } finally {
     delete process.env.SMTP_HOST;
@@ -157,21 +170,23 @@ test("an unproven address gets an invitation link, not the page", async () => {
   // Anyone can sign up with any address where mail is not set up: such an
   // account does not take over pages shared with that address.
   const kim = await person("Kim", false);
-  const doc = String((await as(ada)({ action: "page.create", spaceId: team, title: "Steuer", kind: "document" })).id);
-  assert.equal((await as(ada)({ action: "page.share", pageId: doc, email: kim.email, role: "viewer" })).status, "invited");
+  const doc = createdResult(await as(ada)({ action: "page.create", spaceId: team, title: "Steuer", kind: "document" })).id;
+  const reply = await as(ada)({ action: "page.share", pageId: doc, email: kim.email, role: "viewer" });
+  assertShared(reply);
+  assert.equal(reply.status, "invited");
   await bootstrap(kim, await createWorkspace(kim.id, "Kim"));
   assert.ok(!(await canRead(kim, doc)));
   // The link from the invitation proves it.
   const token = (await one<{ token: string }>("SELECT token FROM invites WHERE email=?", kim.email))!.token;
   assert.match(token, /^[A-Za-z0-9_-]{32}$/);
-  assert.equal(await acceptInviteToken(kim as unknown as User, "falsch"), null);
-  assert.equal(await acceptInviteToken(kim as unknown as User, token), wid);
+  assert.equal(await acceptInviteToken(kim, "falsch"), null);
+  assert.equal(await acceptInviteToken(kim, token), wid);
   assert.ok(await canRead(kim, doc));
   assert.equal(await one("SELECT 1 FROM invites WHERE token=?", token), undefined);
 });
 
 test("guests keep shared pages where they are and see no one's addresses", async () => {
-  const doc = String((await as(ada)({ action: "page.create", spaceId: team, title: "Urlaub", kind: "document" })).id);
+  const doc = createdResult(await as(ada)({ action: "page.create", spaceId: team, title: "Urlaub", kind: "document" })).id;
   await as(ada)({ action: "page.share", pageId: doc, email: ben.email, role: "editor" });
   const own = await createWorkspace(ben.id, "Ben");
   const ownSpace = (await bootstrap(ben, own)).spaces[0].id;
@@ -183,7 +198,7 @@ test("guests keep shared pages where they are and see no one's addresses", async
 });
 
 test("read-only API tokens do not write", async () => {
-  const reader = { ...ada, apiScope: "read" } as Identity;
+  const reader: Identity = { ...ada, apiScope: "read" };
   await assert.rejects(async () => await command(reader, { workspaceId: wid, action: "page.create", spaceId: team, title: "Nein", kind: "document" }), /nur lesen/);
   await assert.rejects(async () => await command(reader, { workspaceId: wid, action: "page.update", pageId: secret, title: "Nein" }), /nur lesen/);
 });

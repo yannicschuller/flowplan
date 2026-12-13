@@ -101,7 +101,7 @@ export function SettingsDialog<K extends string>({
     tabs.current?.querySelectorAll<HTMLButtonElement>("[role=tab]")[next]?.focus();
   };
   const body = layout ? (
-    <div className="sd-layout [display:grid] [align-items:start]">
+    <div className="sd-layout display-grid [align-items:start]">
       <div className="sd-nav top-fixed-48" role="tablist" aria-orientation="vertical" aria-label={navLabel ?? t("Bereiche der Einstellungen", "Settings sections")} ref={tabs} onKeyDown={onTabKey}>
         {sections!.map((s) => {
           const Icon = s.icon;
@@ -232,7 +232,7 @@ export function SettingsRow({
 }) {
   return (
     <div className={`sd-row${wide ? " wide" : ""}${inline ? " inline" : ""}${className ? ` ${className}` : ""}`}>
-      <div className="sd-row-text [display:grid] gap-fixed-2 min-w-[0]">
+      <div className="sd-row-text display-grid gap-fixed-2 min-w-[0]">
         {htmlFor ? <label htmlFor={htmlFor}>{label}</label> : <span className="sd-row-label">{label}</span>}
         {hint && <small id={hintId}>{hint}</small>}
       </div>
@@ -316,12 +316,12 @@ export function ChoiceCards<V extends string>({
 }) {
   const [shown, pick] = usePending(value, onPick);
   return (
-    <div className={`sd-choices [display:grid] gap-fixed-8${compact ? " compact" : ""}`} role="radiogroup" aria-label={label} data-disabled={disabled || undefined}>
+    <div className={`sd-choices display-grid gap-fixed-8${compact ? " compact" : ""}`} role="radiogroup" aria-label={label} data-disabled={disabled || undefined}>
       {options.map((o) => (
         <label key={o.value} className="sd-choice relative flex flex-row items-start gap-fixed-12 m-[0] p-[theme(--spacing-fixed-10)_theme(--spacing-fixed-12)] [font-weight:inherit]" data-active={shown === o.value}>
           <input type="radio" name={name} value={o.value} checked={shown === o.value} disabled={disabled || o.disabled} onChange={() => pick(o.value)} />
-          <span className="sd-choice-mark flex-[none] w-fixed-16 h-fixed-16 mt-fixed-2 [background:var(--bg)]" aria-hidden="true" />
-          <span className="sd-choice-text [display:grid] gap-fixed-2 min-w-[0]">
+          <span className="sd-choice-mark flex-none w-fixed-16 h-fixed-16 mt-fixed-2 [background:var(--bg)]" aria-hidden="true" />
+          <span className="sd-choice-text display-grid gap-fixed-2 min-w-[0]">
             <strong>{o.title}</strong>
             {o.hint && <small>{o.hint}</small>}
           </span>
@@ -394,7 +394,7 @@ export function SettingsDisclosure({ label, defaultOpen = false, children, class
   const id = useId();
   return (
     <div className={`sd-disclosure${className ? ` ${className}` : ""}`} data-open={open || undefined}>
-      <button type="button" className="sd-disclosure-toggle inline-flex items-center gap-fixed-6 w-[fit-content] min-h-fixed-32 p-[theme(--spacing-fixed-4)_theme(--spacing-fixed-8)] -ml-fixed-8 [font-weight:500]" aria-expanded={open} aria-controls={id} onClick={() => setOpen(!open)}>
+      <button type="button" className="sd-disclosure-toggle inline-flex items-center gap-fixed-6 w-fit min-h-fixed-32 p-[theme(--spacing-fixed-4)_theme(--spacing-fixed-8)] -ml-fixed-8 [font-weight:500]" aria-expanded={open} aria-controls={id} onClick={() => setOpen(!open)}>
         <CaretRight size={12} weight="bold" aria-hidden="true" />
         {label}
       </button>

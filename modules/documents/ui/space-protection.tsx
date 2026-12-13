@@ -5,7 +5,8 @@
 // marked "Geschützt" in their page menu. A lock against glances on the
 // server – not encryption: for that there are encrypted spaces.
 // Loaded with the dialog (modules/settings/ui/space-manager.tsx).
-import { useCallback, useEffect, useState, type KeyboardEvent } from "react";
+import { documentError, documentFailed, useDocumentScope } from "./document-action";
+import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { LockKey } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { api } from "@/modules/ui/ui/ui";
@@ -14,7 +15,12 @@ import { PasswordInput } from "@/modules/ui/ui/password-input";
 
 type Status = { set: boolean; setBy: string | null; setAt: number | null; pages: number; manage: boolean; reset: boolean; unlockedUntil: number | null };
 
-export default function SpaceProtection({ spaceId, onError }: { spaceId: string; onError: (message: string) => void }) {
+export default function SpaceProtection(props: Parameters<typeof ProtectionForm>[0]) {
+  return <ProtectionForm key={props.spaceId} {...props} />;
+}
+
+function ProtectionForm({ spaceId, onError }: { spaceId: string; onError: (message: string) => void }) {
+  const active = useDocumentScope(spaceId);
   const t = useT();
   const [status, setStatus] = useState<Status | null>(null),
     [current, setCurrent] = useState(""),
@@ -22,14 +28,17 @@ export default function SpaceProtection({ spaceId, onError }: { spaceId: string;
     [repeat, setRepeat] = useState(""),
     [busy, setBusy] = useState(false),
     [note, setNote] = useState("");
+  const request = useRef(0);
   const load = useCallback(
-    () =>
-      api<Status>("/api/command", { action: "protection.status", spaceId })
-        .then(setStatus)
-        .catch((e: Error) => onError(e.message)),
-    [spaceId, onError],
+    () => {
+      const mine = ++request.current;
+      return api<Status>("/api/command", { action: "protection.status", spaceId })
+        .then((value) => { if (active() && mine === request.current) setStatus(value); })
+        .catch((e) => { if (active() && mine === request.current) onError(documentError(e)); });
+    },
+    [spaceId, onError, active],
   );
-  useEffect(() => void load(), [load]);
+  useEffect(() => { load().catch(documentFailed); }, [load]);
   if (!status?.manage) return null;
   const save = async (remove: boolean) => {
     if (!remove && next !== repeat) return onError(t("Die beiden Passwörter sind nicht gleich.", "The two passwords differ."));
@@ -48,6 +57,7 @@ export default function SpaceProtection({ spaceId, onError }: { spaceId: string;
       ))
     )
       return;
+    if (!active()) return;
     setBusy(true);
     setNote("");
     try {
@@ -55,24 +65,25 @@ export default function SpaceProtection({ spaceId, onError }: { spaceId: string;
         action: "protection.set",
         spaceId,
         password: remove ? null : next,
-        ...(status.set ? { current } : {}),
+        ...(status.set && { current }),
       });
+      if (!active()) return;
       setNote(remove ? t("Schutzpasswort entfernt.", "Protection password removed.") : status.set ? t("Schutzpasswort geändert.", "Protection password changed.") : t("Schutzpasswort festgelegt.", "Protection password set."));
       setCurrent("");
       setNext("");
       setRepeat("");
       await load();
     } catch (e) {
-      onError((e as Error).message);
+      if (active()) onError(documentError(e, current, next, repeat));
     } finally {
       setBusy(false);
     }
   };
   // Enter saves this part, not the whole dialog.
   const enter = (event: KeyboardEvent<HTMLInputElement>) => {
-    if (event.key !== "Enter") return;
+    if (event.key !== "Enter" || event.nativeEvent.isComposing) return;
     event.preventDefault();
-    if (next && next === repeat && (!status.set || current)) void save(false);
+    if (!busy && next.length >= 8 && next === repeat && (!status.set || current)) save(false).catch(documentFailed);
   };
   return (
     <fieldset className="space-protection">
@@ -108,11 +119,11 @@ export default function SpaceProtection({ spaceId, onError }: { spaceId: string;
         <PasswordInput autoComplete="new-password" minLength={8} maxLength={200} value={repeat} disabled={busy} onChange={(e) => setRepeat(e.target.value)} onKeyDown={enter} />
       </label>
       <div className="space-protection-actions flex flex-wrap gap-fixed-8">
-        <button type="button" className="button" disabled={busy || next.length < 8 || next !== repeat || (status.set && !current)} onClick={() => void save(false)}>
+        <button type="button" className="button" disabled={busy || next.length < 8 || next !== repeat || (status.set && !current)} onClick={() => save(false).catch(documentFailed)}>
           {status.set ? t("Passwort ändern", "Change password") : t("Schutzpasswort festlegen", "Set protection password")}
         </button>
         {status.set && (
-          <button type="button" className="button danger" disabled={busy || !current} onClick={() => void save(true)}>
+          <button type="button" className="button danger" disabled={busy || !current} onClick={() => save(true).catch(documentFailed)}>
             {t("Entfernen", "Remove")}
           </button>
         )}

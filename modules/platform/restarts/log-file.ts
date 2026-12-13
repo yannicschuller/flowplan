@@ -16,6 +16,7 @@
 //
 // FLOWPLAN_LOG_FILE=off: no log file (the restart history then keeps no
 // lines; heartbeat and exit reasons stay).
+import { z } from "zod";
 import { appendFileSync, closeSync, existsSync, mkdirSync, openSync, readFileSync, readSync, renameSync, statSync } from "node:fs";
 import { hostname } from "node:os";
 import { randomBytes } from "node:crypto";
@@ -40,7 +41,7 @@ export function fileKey(env: Record<string, string | undefined> = process.env) {
   return `${((env.FLOWPLAN_INSTANCE_ID?.trim() || hostname()).slice(0, 60) || "flowplan").replace(/[^A-Za-z0-9_.-]/g, "_")}${p}`;
 }
 
-const holder = globalThis as unknown as { flowplanRunId?: string };
+const holder: typeof globalThis & { flowplanRunId?: string } = globalThis;
 // This process's id in the lines (6 hex characters).
 export const runId = () => (holder.flowplanRunId ??= randomBytes(3).toString("hex"));
 
@@ -148,11 +149,19 @@ export function runLines(key: string, run: string, from: number, until: number, 
 /* ---------- Capture of this process's output ---------- */
 
 type Capture = { installed: boolean; log: RotatingLog | null; partial: Record<"out" | "err", string>; failedAt: number; secrets: string[]; busy: boolean };
-const capture = globalThis as unknown as { flowplanLogCapture?: Capture };
+const capture: typeof globalThis & { flowplanLogCapture?: Capture } = globalThis;
 
 // The text of one write: a string or bytes.
-const chunkText = (chunk: unknown, encoding?: unknown) =>
-  typeof chunk === "string" ? chunk : chunk instanceof Uint8Array ? Buffer.from(chunk).toString(typeof encoding === "string" ? (encoding as BufferEncoding) : "utf8") : "";
+type WriteCallback = (error?: Error | null) => void;
+type WriteOptions = [callback?: WriteCallback] | [encoding?: BufferEncoding, callback?: WriteCallback];
+const text = z.string();
+const callback = z.function();
+const hasCallbackOnly = (options: WriteOptions): options is [callback?: WriteCallback] =>
+  options.length === 1 && options[0] !== undefined && callback.safeParse(options[0]).success;
+function chunkText(chunk: string | Uint8Array, encoding: BufferEncoding = "utf8") {
+  if (chunk instanceof Uint8Array) return Buffer.from(chunk).toString(text.safeParse(encoding).success ? encoding : "utf8");
+  return text.safeParse(chunk).data ?? "";
+}
 
 function copy(c: Capture, stream: "out" | "err", text: string, now = Date.now()) {
   // After a refused write: tried again after a minute (a full disk).
@@ -196,14 +205,15 @@ export function installLogCapture(env: Record<string, string | undefined> = proc
     ["out", process.stdout],
     ["err", process.stderr],
   ] as const) {
-    const original = stream.write.bind(stream) as (...args: unknown[]) => boolean;
-    stream.write = ((chunk: unknown, ...rest: unknown[]) => {
-      const result = original(chunk, ...rest);
+    const original = stream.write.bind(stream);
+    stream.write = (chunk: string | Uint8Array, ...options: WriteOptions) => {
+      const callbackOnly = hasCallbackOnly(options);
+      const result = callbackOnly ? original(chunk, options[0]) : original(chunk, ...options);
       try {
-        copy(c, name, chunkText(chunk, typeof rest[0] === "string" ? rest[0] : undefined));
+        copy(c, name, chunkText(chunk, callbackOnly ? undefined : options[0]));
       } catch {}
       return result;
-    }) as typeof stream.write;
+    };
   }
   return c;
 }

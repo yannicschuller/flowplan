@@ -6,8 +6,8 @@
 import { useT } from "@/modules/i18n/ui/i18n";
 import { Select } from "@/modules/ui/ui/select";
 import { SettingGroup, SettingRow } from "@/modules/settings-kit/ui/settings-ui";
-import { CONTROL, SaveState, Switch, useSaveState } from "@/modules/ui/ui/form-primitives";
-import { useUserSettings } from "../user-context";
+import { CONTROL, SaveState, Switch } from "@/modules/ui/ui/form-primitives";
+import { useSettingsSave, useUserSettings } from "../user-context";
 import { formatTimeOfDay } from "@/modules/ui/clock";
 import { useClockVersion } from "@/modules/ui/use-clock";
 import { LOCALE_TAG } from "@/modules/i18n/locale-tag";
@@ -33,11 +33,11 @@ export function PostponeSettings() {
   const { mutate } = useUserSettings();
   const options = usePostponeOptions();
   useClockVersion();
-  const [status, run] = useSaveState();
+  const [status, run] = useSettingsSave();
   const save = (next: PostponeOption[] | null) => {
     const before = postponeOptions();
     setPostponeOptionsLocal(next);
-    void run(async () => {
+    run(async () => {
       try {
         await mutate({ action: "profile.postponeOptions", postponeOptions: next });
       } catch (e) {
@@ -84,7 +84,10 @@ export function PostponeSettings() {
     switch (option.kind) {
       case "laterToday":
         return (
-          <Select className={CONTROL.sm} aria-label={t("Später heute: Stunden", "Later today: hours")} value={String(option.hours)} onChange={(e) => change({ ...option, hours: Number(e.target.value) as typeof option.hours })}>
+          <Select className={CONTROL.sm} aria-label={t("Später heute: Stunden", "Later today: hours")} value={String(option.hours)} onChange={(e) => {
+            const hours = LATER_TODAY_HOURS.find((n) => n === Number(e.target.value));
+            if (hours !== undefined) change({ ...option, hours });
+          }}>
             {LATER_TODAY_HOURS.map((n) => (
               <option key={n} value={String(n)}>
                 {t(`in ${n} Std.`, `in ${n} h`)}
@@ -99,7 +102,10 @@ export function PostponeSettings() {
       case "laterThisWeek":
         return (
           <>
-            <Select className={CONTROL.sm} aria-label={t("Später diese Woche: Tage", "Later this week: days")} value={String(option.days)} onChange={(e) => change({ ...option, days: Number(e.target.value) as typeof option.days })}>
+            <Select className={CONTROL.sm} aria-label={t("Später diese Woche: Tage", "Later this week: days")} value={String(option.days)} onChange={(e) => {
+            const days = LATER_THIS_WEEK_DAYS.find((n) => n === Number(e.target.value));
+            if (days !== undefined) change({ ...option, days });
+          }}>
               {LATER_THIS_WEEK_DAYS.map((n) => (
                 <option key={n} value={String(n)}>
                   {t(`in ${n} Tagen`, `in ${n} days`)}

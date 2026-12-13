@@ -79,7 +79,7 @@ export function createSwrCache({
         if (key?.startsWith(STORAGE_PREFIX) && key !== OWNER_KEY) keys.push(key);
       }
       return keys;
-    }, [] as string[]);
+    }, []);
   }
   function wipeStorage() {
     for (const key of storedKeys()) safe(() => storage!.removeItem(key), undefined);

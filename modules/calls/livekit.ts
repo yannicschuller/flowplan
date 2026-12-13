@@ -21,6 +21,7 @@
 //
 // The server API (RoomServiceClient, EgressClient) sits behind MediaServerApi
 // so tests use a local stand-in (setMediaServerApi) and never the network.
+import { errorMessage } from "@/modules/platform/error-message";
 import { AccessToken, TrackSource, WebhookReceiver, type VideoGrant } from "livekit-server-sdk";
 import { mediaServerConfig, type MediaServerConfig } from "@/modules/instance/media-config";
 import { mediaServerApi, type MediaServerApi } from "@/modules/instance/media-server-api";
@@ -68,7 +69,7 @@ export async function livekitToken(
     identity: input.identity,
     name: input.name.slice(0, 200),
     ttl: TOKEN_TTL_SECONDS,
-    ...(input.metadata ? { metadata: input.metadata } : {}),
+    ...(!!input.metadata && { metadata: input.metadata }),
   });
   token.addGrant(livekitGrant(input));
   return await token.toJwt();
@@ -76,13 +77,13 @@ export async function livekitToken(
 
 // A call to LiveKit that must not fail the action around it (the state in
 // Flowplan is what counts; LiveKit follows at the next token).
-export async function bestEffort(what: string, fn: (api: MediaServerApi) => Promise<unknown>) {
+export async function bestEffort<T>(what: string, fn: (api: MediaServerApi) => Promise<T>) {
   const api = mediaServerApi();
   if (!api) return;
   try {
     await fn(api);
   } catch (error) {
-    console.warn(`Media server: ${what} failed`, (error as Error)?.message || error);
+    console.warn(`Media server: ${what} failed`, errorMessage(error) || "Unknown error");
   }
 }
 

@@ -4,8 +4,11 @@
 // an S3 bucket or SFTP server, with the key when it is encrypted. Only
 // offered while the instance has no account; the setup link's token (when
 // FLOWPLAN_SETUP_TOKEN is set) goes along with every request.
+import { AuthNotice, authMessage, authRefusal } from "./auth-action";
 import { displayDateTime } from "@/modules/shared/display-date";
-import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import { useInterval } from "@/modules/ui/ui/browser-effects";
+import { useLayoutSync } from "@/modules/ui/ui/effects";
+import { useRef, useState, type FormEvent } from "react";
 import { CheckCircle, CloudArrowDown, ShieldCheck, SpinnerGap, UploadSimple } from "@phosphor-icons/react";
 import { serverMessage } from "@/modules/i18n/server-message";
 import type { RestoreProgress, RestoreResult } from "@/modules/shared/restore-types";
@@ -15,6 +18,7 @@ import { cn } from "@/modules/ui/cn";
 import { RESTORE_DONE_ICON } from "./restore-parts";
 
 type Source = "file" | "s3" | "sftp";
+type UploadReply = { result?: RestoreResult; error?: string; needsKey?: boolean };
 
 // The setup screen's parts (Tailwind, unit U4+), in the sign-in's column.
 // `setup-restore` and `setup-restore-form` stay for
@@ -48,40 +52,34 @@ export function SetupRestore({ onCancel }: { onCancel: () => void }) {
   const [fingerprint, setFingerprint] = useState("");
   const [confirmed, setConfirmed] = useState(false);
   const keyInput = useRef<HTMLInputElement>(null);
-  const setup = useRef("");
-  useEffect(() => {
-    setup.current = new URLSearchParams(location.search).get("setup") || "";
-  }, []);
-  const headers = useCallback((extra: Record<string, string> = {}) => ({ "X-Flowplan-Setup": setup.current, ...extra }), []);
+  const [setup] = useState(() => new URLSearchParams(globalThis.location?.search).get("setup") || "");
+  const headers = (extra: Record<string, string> = {}) => ({ "X-Flowplan-Setup": setup, ...extra });
   const fail = (message: string, needsKey = false) => {
     setError(message);
     setBusy(false);
     if (needsKey) setAskKey(true);
   };
   // Asked for the key: the field takes the focus once it is enabled again.
-  useEffect(() => {
-    if (askKey && !busy) keyInput.current?.focus();
-  }, [askKey, busy, error]);
+  const keyRequest = askKey && !busy ? error : null;
+  useLayoutSync(() => {
+    if (keyRequest !== null) keyInput.current?.focus();
+  }, [keyRequest]);
 
   // A restore from S3 or SFTP runs on the server: its progress every second.
   const running = !!progress && progress.phase !== "done" && progress.phase !== "error";
-  useEffect(() => {
-    if (!running) return;
-    const timer = setInterval(async () => {
-      try {
-        const r = await fetch(ENDPOINT, { headers: headers(), cache: "no-store" });
-        const data = await r.json();
-        if (!r.ok) return fail(serverMessage(data.error));
-        const next = data.progress as RestoreProgress | null;
-        setProgress(next);
-        if (next?.phase === "done") {
-          setResult(next.result);
-          setBusy(false);
-        } else if (next?.phase === "error") fail(serverMessage(next.error || ""), next.needsKey);
-      } catch {}
-    }, 1000);
-    return () => clearInterval(timer);
-  }, [running, headers]);
+  useInterval(async () => {
+    try {
+      const r = await fetch(ENDPOINT, { headers: headers(), cache: "no-store" });
+      const data = await r.json();
+      if (!r.ok) return fail(serverMessage(data.error));
+      const next: RestoreProgress | null = data.progress;
+      setProgress(next);
+      if (next?.phase === "done") {
+        setResult(next.result);
+        setBusy(false);
+      } else if (next?.phase === "error") fail(serverMessage(next.error || ""), next.needsKey);
+    } catch {}
+  }, running ? 1000 : null);
 
   const upload = (file: File) => {
     setError("");
@@ -94,10 +92,12 @@ export function SetupRestore({ onCancel }: { onCancel: () => void }) {
     for (const [name, value] of Object.entries(headers({ "X-Flowplan-Backup-Key": key.trim(), "X-Flowplan-File-Name": encodeURIComponent(file.name) }))) xhr.setRequestHeader(name, value);
     xhr.upload.onprogress = (e) => setUploaded({ done: e.loaded, total: e.total || file.size });
     xhr.onload = () => {
-      let data: { result?: RestoreResult; error?: string; needsKey?: boolean } = {};
+      let data: UploadReply;
       try {
         data = JSON.parse(xhr.responseText);
-      } catch {}
+      } catch {
+        data = {};
+      }
       setUploaded(null);
       if (xhr.status >= 200 && xhr.status < 300 && data.result) {
         setResult(data.result);
@@ -111,10 +111,10 @@ export function SetupRestore({ onCancel }: { onCancel: () => void }) {
     xhr.send(file);
   };
 
-  const post = async (body: Record<string, unknown>) => {
+  const post = async (body: { action: Source | "probe-sftp"; target: ReturnType<typeof target>; key?: string }) => {
     const r = await fetch(ENDPOINT, { method: "POST", headers: headers({ "Content-Type": "application/json" }), body: JSON.stringify(body) });
     const data = await r.json().catch(() => ({}));
-    if (!r.ok) throw Object.assign(new Error(serverMessage(data.error) || r.statusText), { needsKey: !!data.needsKey });
+    if (!r.ok) throw Object.assign(new AuthNotice(authRefusal(r.status, serverMessage(data?.error), body, setup)), { needsKey: !!data?.needsKey });
     return data;
   };
   const target = (form: HTMLFormElement) => {
@@ -147,7 +147,7 @@ export function SetupRestore({ onCancel }: { onCancel: () => void }) {
       const data = await post({ action: source, target: target(e.currentTarget), key: key.trim() });
       setProgress(data.progress);
     } catch (err) {
-      fail((err as Error).message, (err as { needsKey?: boolean }).needsKey);
+      fail(authMessage(err), err instanceof AuthNotice && "needsKey" in err && err.needsKey === true);
     }
   };
 

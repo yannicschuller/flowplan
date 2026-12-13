@@ -86,7 +86,7 @@ export async function detectSecurity(e: SecurityEvent) {
       // recovery key lost): it only takes away their own access to
       // encrypted spaces, so a warning – unless several accounts do it in
       // a short time, which a taken-over admin or a script would.
-      if (/^e2ee\.identity\.reset/.test(e.detail)) return await e2eeReset(e);
+      if (String(e.detail).startsWith("e2ee.identity.reset")) return await e2eeReset(e);
       return;
     }
     case "data.export":
@@ -208,7 +208,7 @@ async function newDevice(e: SecurityEvent) {
   securityEvent("login.new_device", { actorId: e.actorId, detail: where, address: "", at: e.at });
   const { adminUserIds } = await import("@/modules/instance/admin-ids");
   if ((await adminUserIds()).includes(e.actorId!)) await openIncident("admin_new_device", `${e.actorId}:${e.device}`, e, where);
-  else void dispatch();
+  else dispatch().catch((error) => console.error("Security notification dispatch failed", error));
 }
 
 async function exports(e: SecurityEvent) {
@@ -263,11 +263,11 @@ export async function openIncident(
     last_at: e.at,
     evidence: evidence ? JSON.stringify(evidence) : "",
   });
-  void report(incident, rule, detail, e.at);
+  report(incident, rule, detail, e.at).catch((error) => console.error("Security report failed", error));
   return incident;
 }
 
-const state = globalThis as unknown as { flowplanSecurityReports?: number[] };
+const state: typeof globalThis & { flowplanSecurityReports?: number[] } = globalThis;
 // At most 30 reports an hour: an attack must not flood the administrators.
 function mayReport(now: number) {
   const recent = (state.flowplanSecurityReports ?? []).filter((at) => at > now - HOUR);
@@ -334,7 +334,7 @@ export type ProbeEvidence = {
   paths: { path: string; status: number; count: number }[];
 };
 const MAX_PATHS = 40;
-const pathShape = (path: string) =>
+const redactedPath = (path: string) =>
   path
     .split("?")[0]
     .slice(0, 120)
@@ -432,8 +432,8 @@ export async function noteRefusal(address: string, status: number, path: string,
   entry.requests += 1;
   entry.last = now;
   entry.statuses.set(status, (entry.statuses.get(status) ?? 0) + 1);
-  const shape = `${status} ${pathShape(path)}`;
-  if (entry.paths.has(shape) || entry.paths.size < 200) entry.paths.set(shape, (entry.paths.get(shape) ?? 0) + 1);
+  const responseKey = `${status} ${redactedPath(path)}`;
+  if (entry.paths.has(responseKey) || entry.paths.size < 200) entry.paths.set(responseKey, (entry.paths.get(responseKey) ?? 0) + 1);
   if (!entry.sample) entry.sample = `${status} ${path.split("?")[0].slice(0, 80)}`;
   const request = `${status} ${path.split("?")[0].slice(0, 300)}`;
   if (entry.seen.has(request)) return;

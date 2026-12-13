@@ -264,10 +264,10 @@ test("two instances: one leader, heartbeats of both, live updates and rate limit
   // connected to the other (server-sent event of its hub).
   const key = `page-${randomBytes(3).toString("hex")}::gen`;
   await b.send({ op: "watch", key });
-  await b.waitFor((m) => typeof m.event === "string" && (m.event as string).includes('"ready"'));
+  await b.waitFor((m) => typeof m.event === "string" && (m.event).includes('"ready"'));
   await settle(200);
   await a.send({ op: "publish", key, update: "AAEC" });
-  const event = await b.waitFor((m) => typeof m.event === "string" && (m.event as string).includes("AAEC"));
+  const event = await b.waitFor((m) => typeof m.event === "string" && (m.event).includes("AAEC"));
   assert.match(event.event as string, /"type":"update","update":"AAEC"/);
   // Who else has the document open counts across instances
   // (modules/platform/live-audience.ts): b's editor alone, then a's arrives.
@@ -376,24 +376,24 @@ test("Redis away for a while: nothing fails, live updates between instances resu
     await oneLeader([a, b]);
     const key = `page-${tag}::gen`;
     await b.send({ op: "watch", key });
-    await b.waitFor((m) => typeof m.event === "string" && (m.event as string).includes('"ready"'));
+    await b.waitFor((m) => typeof m.event === "string" && (m.event).includes('"ready"'));
     await settle(300);
     await a.send({ op: "publish", key, update: "AAE1" });
-    await b.waitFor((m) => typeof m.event === "string" && (m.event as string).includes("AAE1"));
+    await b.waitFor((m) => typeof m.event === "string" && (m.event).includes("AAE1"));
     // Gone: publishing still answers (the update itself is in PostgreSQL;
     // the other instance's browsers fetch it with their next check).
     await redis.close();
     await settle(300);
     assert.equal((await a.send({ op: "publish", key, update: "AAE2" })).ok, true);
     await settle(500);
-    assert.ok(!b.messages.some((m) => typeof m.event === "string" && (m.event as string).includes("AAE2")), "lost while Redis was away");
+    assert.ok(!b.messages.some((m) => typeof m.event === "string" && (m.event).includes("AAE2")), "lost while Redis was away");
     // Back on the same address: both reconnect and subscribe again.
     redis = await startFakeRedis(port);
     let arrived = false;
     for (let i = 0; i < 60 && !arrived; i++) {
       await a.send({ op: "publish", key, update: `AAE3${i}` });
       await settle(250);
-      arrived = b.messages.some((m) => typeof m.event === "string" && /AAE3\d+/.test(m.event as string));
+      arrived = b.messages.some((m) => typeof m.event === "string" && /AAE3\d+/.test(m.event));
     }
     assert.ok(arrived, "live updates flow again");
   } finally {

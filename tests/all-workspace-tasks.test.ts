@@ -3,6 +3,7 @@
 // never of a workspace they left, never from a page they cannot read; the
 // workspace filter and the caps; and a constant number of statements per
 // workspace (no query per task), measured with 10 and 20 workspaces.
+import { z } from "zod";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
@@ -10,6 +11,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Identity } from "../modules/shared/types";
 import { sqliteOnly } from "./helpers/backend";
+import { createdResult } from "./helpers/created-result";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-all-tasks-"));
 // Counts the SQL statements (modules/platform/runtime-metrics.ts).
 process.env.FLOWPLAN_METRICS_LOOP = "1";
@@ -24,16 +26,16 @@ startRuntimeMetrics();
 const person = async (name: string) => {
   const uid = id();
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${name}@example.test`);
-  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" } as Identity;
+  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" } satisfies Identity;
 };
 const mention = (user: Identity) => `<span data-mention="${user.id}" class="mention">@${user.name}</span>`;
 const taskList = (...items: [string, string?][]) =>
   `<ul data-type="taskList">${items.map(([text, due]) => `<li data-type="taskItem" data-checked="false"${due ? ` data-due="${due}"` : ""}><p>${text}</p></li>`).join("")}</ul>`;
 const page = async (user: Identity, workspaceId: string, spaceId: string, title: string, html: string) =>
-  ((await command(user, { action: "page.import", workspaceId, spaceId, title, content: html, format: "html" })) as { id: string }).id;
+  createdResult(await command(user, { action: "page.import", workspaceId, spaceId, title, content: html, format: "html" })).id;
 const firstSpace = async (user: Identity, workspaceId: string) => (await bootstrap(user, workspaceId)).spaces[0].id;
 const taskDatabase = async (user: Identity, workspaceId: string, spaceId: string, title: string) => {
-  const pageId = ((await command(user, { action: "page.create", workspaceId, spaceId, kind: "database", title })) as { id: string }).id;
+  const pageId = createdResult(await command(user, { action: "page.create", workspaceId, spaceId, kind: "database", title })).id;
   await command(user, {
     action: "database.update",
     pageId,
@@ -63,11 +65,11 @@ const gammaSpace = await firstSpace(anna, gamma);
 await page(ben, alpha, alphaSpace, "Umzug", taskList(["Kartons kaufen", "2020-01-01"]));
 const betaPage = await page(anna, beta, betaSpace, "Sprint", taskList([`Angebot schreiben ${mention(ben)}`, "2030-01-10"]));
 // Anna's private space in Beta: a task given to Ben he cannot open.
-const privateSpace = ((await command(anna, { action: "space.create", workspaceId: beta, name: "Privat", private: true })) as { id: string }).id;
+const privateSpace = createdResult(await command(anna, { action: "space.create", workspaceId: beta, name: "Privat", private: true })).id;
 const secret = await page(anna, beta, privateSpace, "Kündigungen", taskList([`Ben-Kündigung ${mention(ben)}`, "2020-01-01"]));
 const gammaPage = await page(anna, gamma, gammaSpace, "Alt", taskList([`Altlast ${mention(ben)}`, "2020-01-01"]));
 const tasks = await taskDatabase(anna, beta, betaSpace, "Aufgaben");
-const rowId = ((await command(anna, { action: "row.create", pageId: tasks, cells: { title: "Pläne prüfen", status: "Open", who: ben.id, due: "2030-02-01" } })) as { id: string }).id;
+const rowId = createdResult(await command(anna, { action: "row.create", pageId: tasks, cells: { title: "Pläne prüfen", status: "Open", who: ben.id, due: "2030-02-01" } })).id;
 await command(anna, { action: "row.create", pageId: tasks, cells: { title: "Annas Eintrag", status: "Open", who: anna.id } });
 // Ben left Gamma.
 await run("DELETE FROM members WHERE workspace_id=? AND user_id=?", gamma, ben.id);
@@ -80,7 +82,7 @@ test("tasks and records of all workspaces, each with its workspace", async () =>
     result.tasks.map((t) => [t.text, t.workspaceId]).sort(),
     [["Angebot schreiben @Ben", beta], ["Kartons kaufen", alpha]],
   );
-  assert.deepEqual(result.records.map((r) => [r.title, r.workspaceId, r.dueField, typeof r.version]), [["Pläne prüfen", beta, "due", "number"]]);
+  assert.deepEqual(result.records.map((r) => [r.title, r.workspaceId, r.dueField, z.number().safeParse(r.version).success]), [["Pläne prüfen", beta, "due", true]]);
   assert.equal(result.limited, false);
   assert.equal(result.workspacesLimited, false);
 });
@@ -144,7 +146,8 @@ test("caps: records per call, workspaces per request", async () => {
   assert.equal(result.workspacesLimited, true);
 });
 
-const statements = () => (globalThis as { flowplanRuntimeMetrics?: { sqlCount: number } }).flowplanRuntimeMetrics!.sqlCount;
+const metrics: typeof globalThis & { flowplanRuntimeMetrics?: { sqlCount: number } } = globalThis;
+const statements = () => metrics.flowplanRuntimeMetrics!.sqlCount;
 test("20 workspaces: the same few statements per workspace, none per task", { skip: sqliteOnly }, async () => {
   const dora = await person("Dora");
   const seed = async (n: number) => {

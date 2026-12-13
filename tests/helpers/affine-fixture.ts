@@ -128,7 +128,7 @@ export function rootDoc(ws: Workspace) {
   setValue(
     meta,
     "pages",
-    ws.docs.map((d) => ({ id: d.id, title: d.title, createDate: d.createDate ?? Date.UTC(2026, 0, 2), tags: d.tags || [], ...(d.trash ? { trash: true } : {}) })),
+    ws.docs.map((d) => ({ id: d.id, title: d.title, createDate: d.createDate ?? Date.UTC(2026, 0, 2), tags: d.tags || [], ...(d.trash && { trash: true }) })),
   );
   setValue(meta, "properties", { tags: { options: (ws.tags || []).map((t) => ({ ...t, createDate: 1, updateDate: 1 })) } });
   // Collections are pushed as plain objects (CollectionStore.createCollection).

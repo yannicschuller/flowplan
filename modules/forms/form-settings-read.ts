@@ -4,19 +4,25 @@
 import { eq } from "drizzle-orm";
 import { orm } from "@/modules/platform/orm";
 import { formsTable } from "@/modules/platform/db-schema/forms";
-import { formConfigSchema } from "@/modules/database-model/form-settings";
+import { formConfigSchema, type FormConfig } from "@/modules/database-model/form-settings";
 
-export async function formSettings(pageId: string) {
-  const [raw] = (await orm.select().from(formsTable).where(eq(formsTable.page_id, pageId)).limit(1)) as {
-    token: string;
-    enabled: number;
-    internal: number;
-    anonymous: number;
-    config: string;
-  }[];
-  return raw
-    ? { ...raw, config: formConfigSchema.parse(JSON.parse(raw.config)) }
-    : null;
+export async function formSettings(pageId: string): Promise<FormSettings | null> {
+  const [raw] = await orm.select().from(formsTable).where(eq(formsTable.page_id, pageId)).limit(1);
+  if (!raw) return null;
+  return {
+    ...raw,
+    token: raw.token!,
+    enabled: raw.enabled!,
+    internal: raw.internal!,
+    anonymous: raw.anonymous!,
+    config: formConfigSchema.parse(JSON.parse(raw.config)),
+  };
 }
 // A database's form as stored, with its settings read.
-export type FormSettings = NonNullable<Awaited<ReturnType<typeof formSettings>>>;
+export type FormSettings = {
+  token: string;
+  enabled: number;
+  internal: number;
+  anonymous: number;
+  config: FormConfig;
+};

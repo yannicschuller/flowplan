@@ -185,7 +185,7 @@ test("every row's recipient of a notification insert, read by the depth of the p
 
 test("a notification insert of several rows tells every recipient", async () => {
   const told: string[] = [];
-  const hooks = globalThis as { flowplanNotificationHook?: (userId: string) => void };
+  const hooks: typeof globalThis & { flowplanNotificationHook?: (userId: string) => void } = globalThis;
   const before = hooks.flowplanNotificationHook;
   for (const uid of ["u1", "u2"]) await db.run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?) ON CONFLICT DO NOTHING", uid, uid, uid, `${uid}@example.test`);
   hooks.flowplanNotificationHook = (userId) => told.push(userId);
@@ -213,7 +213,7 @@ test("a notification insert's rows are found past comments, dollar-quoted and E-
 
 test("a two-row notification insert with a comment, run as SQL, tells both recipients", async () => {
   const told: string[] = [];
-  const hooks = globalThis as { flowplanNotificationHook?: (userId: string) => void };
+  const hooks: typeof globalThis & { flowplanNotificationHook?: (userId: string) => void } = globalThis;
   const before = hooks.flowplanNotificationHook;
   for (const uid of ["u3", "u4"]) await db.run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?) ON CONFLICT DO NOTHING", uid, uid, uid, `${uid}@example.test`);
   hooks.flowplanNotificationHook = (userId) => told.push(userId);
@@ -230,10 +230,11 @@ test("a two-row notification insert with a comment, run as SQL, tells both recip
 test("a failing statement throws the database's own error, without the bound values", async () => {
   const secret = "token-7f3a9c";
   const missing = pgTable("orm_missing_table", { id: text("id") });
-  const direct = await db.all("SELECT id FROM orm_missing_table WHERE id=?", secret).catch((e: unknown) => e);
-  const built = await orm.select().from(missing).where(eq(missing.id, secret)).catch((e: unknown) => e);
+  const direct: unknown = await db.all("SELECT id FROM orm_missing_table WHERE id=?", secret).catch((e) => e);
+  const built: unknown = await orm.select().from(missing).where(eq(missing.id, secret)).catch((e) => e);
+  assert.ok(direct instanceof Error);
   assert.ok(built instanceof Error);
-  assert.equal(built.constructor, (direct as Error).constructor);
+  assert.equal(built.constructor, direct.constructor);
   assert.equal(built.message.includes(secret), false);
-  assert.equal(built.message, (direct as Error).message);
+  assert.equal(built.message, direct.message);
 });

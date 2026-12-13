@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { namedBootstrapEntry } from "../helpers/bootstrap-result";
 
 // Hierarchical tags (#1045): a tag written as a path brings its ancestors,
 // its chip shows the last two levels (the full path in the title), the
@@ -10,7 +11,7 @@ async function setup(page: Page) {
   const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
   await page.request.post("/api/auth/demo", { headers: { origin } });
   const boot = await (await page.request.get("/api/bootstrap")).json();
-  const command = async (data: Record<string, unknown>) => {
+  const command = async <Input extends { action: string }>(data: Input) => {
     const response = await page.request.post("/api/command", { headers: { origin }, data: { workspaceId: boot.workspace.id, ...data } });
     expect(response.ok(), await response.text()).toBe(true);
     return response.json();
@@ -18,7 +19,7 @@ async function setup(page: Page) {
   await command({ action: "profile.onboarded" });
   const tags = async () =>
     ((await (await page.request.get(`/api/tags?workspace=${boot.workspace.id}`)).json()) as { tags: { id: string; name: string; pagesWithin: number }[] }).tags;
-  return { boot, command, tags, home: boot.spaces[0] as { id: string; name: string } };
+  return { boot, command, tags, home: namedBootstrapEntry(boot.spaces[0]) };
 }
 
 test("a path tag: ancestors, short chip, children suggested, tree and counts in the tag view", async ({ page }, info) => {

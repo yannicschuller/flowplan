@@ -46,7 +46,7 @@ export async function readableSource(user: Identity, dashboard: Page, id: string
 export async function dashboardSummary(user: Identity, page: Page) {
   const tiles = await dashboardTiles(page.id);
   const sourceTitle = async (id: string, kind: Page["kind"]) => (await readableSource(user, page, id, kind))?.title || null;
-  const labels: Record<Tile["type"], string> = {
+  const labels = {
     view: ct("Datenbankansicht", "Database view"),
     number: ct("Kennzahl", "Metric"),
     chart: ct("Diagramm", "Chart"),
@@ -54,7 +54,7 @@ export async function dashboardSummary(user: Identity, page: Page) {
     tasks: ct("Meine fälligen Aufgaben", "My due tasks"),
     recent: ct("Zuletzt geändert", "Recently changed"),
     text: ct("Text", "Text"),
-  };
+  } satisfies Record<Tile["type"], string>;
   return await mapAsync(tiles, async (tile) => {
     const source =
       "source" in tile ? (await sourceTitle(tile.source, tile.type === "journal" ? "journal" : "database")) : null;

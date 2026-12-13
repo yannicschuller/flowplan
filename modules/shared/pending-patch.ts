@@ -33,7 +33,7 @@ export function pendingPatch<P extends object>(send: (patch: P) => void, timers:
   };
   return {
     change(patch, wait = 0) {
-      waiting = { ...(waiting ?? {}), ...patch } as P;
+      waiting = { ...waiting, ...patch };
       if (timer !== null) timers.clear(timer);
       timer = timers.set(flush, wait);
     },

@@ -5,6 +5,9 @@
 // new numbers after the highest. Client-safe and pure: the dialogs show the
 // preview, the server (modules/database-model/ticket-numbers.ts) applies the same plan.
 
+import { isCellNumber, isCellText } from "./empty-value";
+import type { Row } from "@/modules/shared/types";
+
 // The largest ticket number: seven digits, as references read them
 // (TICKET_REF, modules/database-model/ticket-ids.ts).
 export const TICKET_MAX = 9_999_999;
@@ -16,9 +19,9 @@ const VALUE = /^(?:([A-Za-z][A-Za-z0-9]{0,9})\s*-\s*)?(\d{1,12})$/;
 export type ParsedTicket = { number: number; prefix: string };
 
 // A value as a ticket number, or null when it holds none.
-export function parseTicketNumber(value: unknown): ParsedTicket | null {
-  if (typeof value === "number") return Number.isInteger(value) && value >= 1 && value <= TICKET_MAX ? { number: value, prefix: "" } : null;
-  if (typeof value !== "string") return null;
+export function parseTicketNumber(value: Row["cells"][string]): ParsedTicket | null {
+  if (isCellNumber(value)) return Number.isInteger(value) && value >= 1 && value <= TICKET_MAX ? { number: value, prefix: "" } : null;
+  if (!isCellText(value)) return null;
   const m = VALUE.exec(value.trim());
   if (!m) return null;
   const number = Number(m[2]);

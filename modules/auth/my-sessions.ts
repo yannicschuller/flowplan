@@ -1,5 +1,6 @@
 // The signed-in person's own sessions ("devices"), to see where they are
 // signed in and to sign out a single device or all others.
+import { z } from "zod";
 import { and, desc, eq, gt, sql } from "drizzle-orm";
 import { orm } from "@/modules/platform/orm";
 import { mobileDevicesTable } from "@/modules/platform/db-schema/mobile-devices";
@@ -42,6 +43,8 @@ export async function mySessions(user: Identity, currentToken: string | undefine
   }));
 }
 
+const sessionId = z.string();
+
 // Signs out one device, or all but the current one.
 export async function endMySessions(user: Identity, currentToken: string | undefined, target: { id?: unknown; others?: unknown }) {
   if (user.apiScope) throw new HttpError(403, "Mit einem API-Token nicht möglich.");
@@ -49,7 +52,7 @@ export async function endMySessions(user: Identity, currentToken: string | undef
   const t = sessionsTable;
   const sessions = await orm.select({ token: t.token }).from(t).where(eq(t.user_id, user.id));
   const ended = sessions.filter((s) =>
-    target.others === true ? s.token !== current : typeof target.id === "string" && sessionPublicId(s.token) === target.id,
+    target.others === true ? s.token !== current : sessionId.safeParse(target.id).success && sessionPublicId(s.token) === target.id,
   );
   if (!ended.length && target.others !== true) throw new HttpError(404, "Diese Sitzung gibt es nicht mehr.");
   for (const s of ended) await orm.delete(t).where(and(eq(t.token, s.token), eq(t.user_id, user.id)));

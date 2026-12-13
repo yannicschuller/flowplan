@@ -4,11 +4,11 @@ import { randomUUID, randomBytes, createHash } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
 import { mkdirSync } from "node:fs";
 import { createServer, type Server } from "node:http";
-import type { AddressInfo } from "node:net";
 import { join } from "node:path";
 import { TOTAL_BLOCKS, instanceChange, onCount, personChange, proposalOff, proposeFeatures } from "../../modules/feature-modules/feature-assistant";
 import { OPT_IN_MODULES } from "../../modules/instance/feature-modules";
 import { keepInstanceAi } from "./instance-ai";
+import { tcpAddress } from "../helpers/tcp-address";
 
 keepInstanceAi();
 
@@ -82,7 +82,7 @@ async function signedIn(browser: Browser, token: string, info: TestInfo, languag
   page.on("pageerror", (e) => errors.push(e.message));
   return { context, page, errors };
 }
-const command = async (page: Page, data: Record<string, unknown>) => {
+const command = async <Input extends { action: string }>(page: Page, data: Input) => {
   const response = await page.request.post(`${origin}/api/command`, { headers: { origin }, data });
   expect(response.ok(), await response.text()).toBe(true);
   return response.json();
@@ -477,7 +477,7 @@ async function startMock(): Promise<Mock> {
     });
   });
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", () => resolve()));
-  mock.base = `http://127.0.0.1:${(server.address() as AddressInfo).port}/v1`;
+  mock.base = `http://127.0.0.1:${tcpAddress(server.address()).port}/v1`;
   mock.close = () => new Promise((resolve) => server.close(() => resolve()));
   return mock;
 }

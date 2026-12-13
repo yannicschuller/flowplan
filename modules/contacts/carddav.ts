@@ -13,6 +13,7 @@
 //
 // Served from proxy.ts, because route handlers do not accept PROPFIND and
 // REPORT. Writing (PUT, DELETE) answers 403: changes are made in Flowplan.
+import { z } from "zod";
 import { serverError } from "@/modules/platform/request-context";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { and, eq, lte, sql } from "drizzle-orm";
@@ -82,8 +83,12 @@ export async function createCardDavProfileLink(user: Identity, pageId: string, n
   return { url: `${appUrl()}/api/contacts?profile=${token}`, expires: now + LINK_MS };
 }
 const plist = (value: string) => value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
-const entry = (key: string, value: string | number | boolean) =>
-  `<key>${key}</key>${typeof value === "boolean" ? (value ? "<true/>" : "<false/>") : typeof value === "number" ? `<integer>${value}</integer>` : `<string>${plist(value)}</string>`}`;
+const isPlistNumber = (value: string | number): value is number => z.util.getParsedType(value) === "number" || Number.isNaN(value);
+function entry(key: string, value: string | number | boolean) {
+  const tag = `<key>${key}</key>`;
+  if (value === true || value === false) return tag + (value ? "<true/>" : "<false/>");
+  return tag + (isPlistNumber(value) ? `<integer>${value}</integer>` : `<string>${plist(value)}</string>`);
+}
 export async function redeemCardDavProfileLink(token: string, now = Date.now()) {
   if (!/^[A-Za-z0-9_-]{32}$/.test(token)) return null;
   const [link] = await orm.select().from(carddavProfileLinksTable).where(eq(carddavProfileLinksTable.token_hash, hash(token))).limit(1);
@@ -139,7 +144,7 @@ type Context = { access: string; user: Identity; page: Page };
 async function account(userId: string, pageId: string): Promise<{ user: Identity; page: Page } | null> {
   const person = await one<Identity>("SELECT * FROM users WHERE id=? AND disabled=0 AND demo_until IS NULL", userId);
   if (!person) return null;
-  const user = { ...person, groups: [], isAdmin: false } as Identity;
+  const user: Identity = { ...person, groups: [], isAdmin: false };
   const page = await one<Page>("SELECT * FROM pages WHERE id=? AND deleted_at IS NULL", pageId);
   if (!page || page.kind !== "database" || !(await pageRole(user, page)) || (await journalLocked(user, page)) || !(await isContactsDatabase(page.id))) return null;
   return { user, page };

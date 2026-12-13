@@ -9,8 +9,12 @@
 // layout settings open ("Layout anpassen") they add, rename, move and
 // delete sections. Everyone else sees the properties in that arrangement
 // and folds sections open and closed (remembered in this browser).
+import type { Hosts } from "@/modules/ui/host-slots";
+import { reportDatabaseError } from "./database-action";
 import { ArrowDown, ArrowUp, CaretRight, DotsSixVertical, PencilSimple, Plus, Trash } from "@phosphor-icons/react";
-import { Fragment, useEffect, useRef, useState, type DragEvent, type ReactNode } from "react";
+import { useLayoutSync } from "@/modules/ui/ui/effects";
+import { isCellText } from "@/modules/database-model/empty-value";
+import { Fragment, useRef, useState, type DragEvent, type ReactNode } from "react";
 import type { Field } from "@/modules/shared/types";
 import {
   addRecordSection,
@@ -40,11 +44,11 @@ export type RecordArrangementSave = { order: string[]; sections: RecordSection[]
 // The sections folded in this browser, per database.
 function useCollapsedSections(databaseId: string): [Set<string>, (id: string, collapsed: boolean) => void] {
   const [collapsed, setCollapsed] = useState<{ databaseId: string; ids: Set<string> }>({ databaseId, ids: new Set() });
-  useEffect(() => {
+  useLayoutSync(() => {
     let ids: string[] = [];
     try {
-      const raw = JSON.parse(localStorage.getItem(COLLAPSED_PREFIX + databaseId) || "[]");
-      if (Array.isArray(raw)) ids = raw.filter((id): id is string => typeof id === "string");
+      const raw = JSON.parse(window.localStorage.getItem(COLLAPSED_PREFIX + databaseId) || "[]");
+      if (Array.isArray(raw)) ids = raw.filter(isCellText);
     } catch {}
     setCollapsed({ databaseId, ids: new Set(ids) });
   }, [databaseId]);
@@ -86,7 +90,7 @@ export function RecordPropertyList({
   // The layout settings are open: sections are added, renamed, moved and
   // deleted here.
   editSections?: boolean;
-  save: (layout: RecordArrangementSave) => Promise<unknown>;
+  save: (layout: RecordArrangementSave) => ReturnType<Parameters<Hosts["databaseView"]["default"]>[0]["mutate"]>;
   render: (field: Field) => ReactNode;
 }) {
   const t = useT();
@@ -117,8 +121,14 @@ export function RecordPropertyList({
     const mine = ++sent.current;
     const layout = arrangementLayout(next);
     queue.current = queue.current
-      .then(() => save(layout))
-      .catch(() => {})
+      .then(async () => {
+        const result = await save(layout);
+        if ((result === null || result === false) && sent.current === mine) setStatus("");
+      })
+      .catch((error) => {
+        if (sent.current === mine) setStatus("");
+        reportDatabaseError(error);
+      })
       .finally(() => {
         if (sent.current === mine) setPending(null);
       });
@@ -166,7 +176,7 @@ export function RecordPropertyList({
     if (drop?.id !== id || drop.place !== place) setDrop({ id, place });
   };
   const dragLeave = (e: DragEvent<HTMLElement>, id: string) => {
-    if (!e.currentTarget.contains(e.relatedTarget as Node | null) && drop?.id === id) setDrop(null);
+    if (!(e.relatedTarget instanceof Node && e.currentTarget.contains(e.relatedTarget)) && drop?.id === id) setDrop(null);
   };
   const dropped = (e: DragEvent<HTMLElement>) => {
     const source = e.dataTransfer.getData(DRAG_TYPE) || dragging;
@@ -276,12 +286,12 @@ export function RecordPropertyList({
               >
                 <CaretRight size={13} weight="bold" aria-hidden="true" className="record-section-caret" />
                 <span className="record-section-name min-w-[0] overflow-hidden text-ellipsis whitespace-nowrap">{section.name}</span>
-                {folded && fields.length > 0 && <span className="record-section-count flex-[none] min-w-fixed-20 p-[0_theme(--spacing-fixed-6)] rounded-[var(--radius-control)] [background:var(--hover)] [font-weight:500] leading-fixed-18 text-center">{fields.length}</span>}
+                {folded && fields.length > 0 && <span className="record-section-count flex-none min-w-fixed-20 p-[0_theme(--spacing-fixed-6)] rounded-control [background:var(--hover)] [font-weight:500] leading-fixed-18 text-center">{fields.length}</span>}
               </button>
             </h3>
           )}
           {arrange && editSections && renaming !== section.id && (
-            <span className="record-section-tools flex-[none] gap-fixed-2">
+            <span className="record-section-tools flex-none gap-fixed-2">
               <button
                 type="button"
                 className="icon-button"
@@ -398,7 +408,7 @@ export function RecordPropertyList({
             )}
           </p>
           {movingField && arrangement.sections.length > 0 && (
-            <label className="record-section-choice [display:grid] gap-fixed-6 m-[theme(--spacing-fixed-14)_0_0]">
+            <label className="record-section-choice display-grid gap-fixed-6 m-[theme(--spacing-fixed-14)_0_0]">
               {t("In Abschnitt verschieben", "Move to section")}
               <Select
                 value={movingSection ?? ""}
@@ -414,7 +424,7 @@ export function RecordPropertyList({
             </label>
           )}
           {movingField && (
-            <div className="row-move-actions [display:grid] grid-cols-[1fr_1fr] gap-fixed-8 m-[theme(--spacing-fixed-18)_0]">
+            <div className="row-move-actions display-grid grid-cols-[1fr_1fr] gap-fixed-8 m-[theme(--spacing-fixed-18)_0]">
               <button
                 type="button"
                 className="button"
@@ -468,7 +478,7 @@ function SectionNameInput({ initial, label, onDone }: { initial: string; label: 
   };
   return (
     <input
-      className="record-section-input flex-[1] min-w-[0] min-h-fixed-30 p-[theme(--spacing-fixed-4)_theme(--spacing-fixed-8)]"
+      className="record-section-input flex-1 min-w-[0] min-h-fixed-30 p-[theme(--spacing-fixed-4)_theme(--spacing-fixed-8)]"
       aria-label={label}
       placeholder={t("Abschnitt, z. B. „Kontakt“", "Section, e.g. “Contact”")}
       value={value}

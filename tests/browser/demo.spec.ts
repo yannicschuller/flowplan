@@ -86,7 +86,7 @@ test("the live channel of a document closes once the session ends", async ({ bro
   await page.evaluate(
     ({ id, generation }) => {
       const events: string[] = [];
-      (window as unknown as { liveEvents: string[] }).liveEvents = events;
+      Object.assign(window, { liveEvents: events });
       const source = new EventSource(`/api/documents/live?page=${id}&generation=${generation}&client=${crypto.randomUUID()}`);
       source.onmessage = (e) => {
         events.push(JSON.parse(e.data).type);
@@ -95,11 +95,17 @@ test("the live channel of a document closes once the session ends", async ({ bro
     },
     { id, generation },
   );
-  await expect.poll(() => page.evaluate(() => (window as unknown as { liveEvents: string[] }).liveEvents)).toContain("ready");
+  await expect.poll(() => page.evaluate(() => {
+    const w: Window & { liveEvents?: string[] } = window;
+    return w.liveEvents;
+  })).toContain("ready");
   // The session ends (sign-out elsewhere, disabled account, expiry).
   await page.request.post("/api/auth/logout", { headers: { origin } });
   await expect
-    .poll(() => page.evaluate(() => (window as unknown as { liveEvents: string[] }).liveEvents), { timeout: 20_000 })
+    .poll(() => page.evaluate(() => {
+      const w: Window & { liveEvents?: string[] } = window;
+      return w.liveEvents;
+    }), { timeout: 20_000 })
     .toContain("revoked");
   await context.close();
 });

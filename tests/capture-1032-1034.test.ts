@@ -12,11 +12,13 @@
 // only records the person may read; into a document only a task's @person.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { z } from "zod";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { randomUUID } from "node:crypto";
 import type { Field, Identity } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-capture-1032-1034-"));
 process.env.FLOWPLAN_OCR = "0";
@@ -40,10 +42,10 @@ const shift = (n: number) => {
   return d.toISOString().slice(0, 10);
 };
 
-async function account(name: string, fullName = name) {
+async function account(name: string, fullName = name): Promise<Identity> {
   const uid = id();
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, fullName, `${name}@example.test`);
-  return { id: uid, name: fullName, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" } as unknown as Identity;
+  return { id: uid, name: fullName, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" };
 }
 const O = await account("lime", "Lime");
 const anna = await account("anna", "Anna Schmidt");
@@ -58,7 +60,7 @@ await run("INSERT INTO members VALUES(?,?,?)", wid, anna.id, "editor");
 await run("INSERT INTO members VALUES(?,?,?)", wid, bert.id, "editor");
 
 async function makeDatabase(title: string, fields: Field[], spaceId = sid) {
-  const pageId = ((await command(O, { action: "page.create", workspaceId: wid, spaceId, kind: "database", title })) as { id: string }).id;
+  const pageId = createdResult(await command(O, { action: "page.create", workspaceId: wid, spaceId, kind: "database", title })).id;
   const current = await database(pageId);
   await command(O, { action: "database.update", pageId, version: current.version, fields, views: current.views });
   return pageId;
@@ -83,19 +85,22 @@ const taskFields: Field[] = [
 const backlog = await makeDatabase("Backlog", taskFields);
 await command(O, { action: "capture.target", workspaceId: wid, pageId: backlog });
 // Lime's private space: Anna and Bert may not open its pages.
-const privateSpace = ((await command(O, { action: "space.create", workspaceId: wid, name: "Private", private: true })) as { id: string }).id;
+const privateSpace = createdResult(await command(O, { action: "space.create", workspaceId: wid, name: "Private", private: true })).id;
 const privateDb = await makeDatabase("Private tasks", taskFields, privateSpace);
-const notes = ((await command(O, { action: "page.create", workspaceId: wid, spaceId: sid, title: "Notes", kind: "document" })) as { id: string }).id;
-const privateNotes = ((await command(O, { action: "page.create", workspaceId: wid, spaceId: privateSpace, title: "Private notes", kind: "document" })) as { id: string }).id;
-const diary = ((await command(O, { action: "page.create", workspaceId: wid, spaceId: sid, title: "Diary", kind: "journal" })) as { id: string }).id;
+const notes = createdResult(await command(O, { action: "page.create", workspaceId: wid, spaceId: sid, title: "Notes", kind: "document" })).id;
+const privateNotes = createdResult(await command(O, { action: "page.create", workspaceId: wid, spaceId: privateSpace, title: "Private notes", kind: "document" })).id;
+const diary = createdResult(await command(O, { action: "page.create", workspaceId: wid, spaceId: sid, title: "Diary", kind: "journal" })).id;
 
-const cells = async (rowId: string) => JSON.parse((await one<{ cells: string }>("SELECT cells FROM rows WHERE id=?", rowId))!.cells) as Record<string, unknown>;
+const cells = async (rowId: string) => z.record(z.string(), z.json()).parse(JSON.parse((await one<{ cells: string }>("SELECT cells FROM rows WHERE id=?", rowId))!.cells));
 const html = async (pageId: string) => (await one<{ html: string }>("SELECT html FROM documents WHERE page_id=?", pageId))!.html;
 const lastTask = async (pageId: string) => await one<{ text: string; due: string | null }>("SELECT text,due FROM doc_tasks WHERE page_id=? ORDER BY idx DESC LIMIT 1", pageId);
-const save = (body: Record<string, unknown>) => en(() => D.desktopCaptureSave(O, { today: TODAY, timeZone: "Europe/Berlin", ...body }));
-const act = (body: Record<string, unknown>) => en(() => widgetAction(device, body));
-type Draft = ReturnType<typeof captureDraft>;
-async function parse(body: Record<string, unknown>) {
+const save = <Input extends { text: string }>(body: Input) => en(() => D.desktopCaptureSave(O, { today: TODAY, timeZone: "Europe/Berlin", ...body }));
+const act = <Input extends { action: string }>(body: Input) => en(() => widgetAction(device, body));
+const draftResponse = z.looseObject({
+  title: z.string(),
+  chips: z.array(z.looseObject({ kind: z.string() })),
+});
+async function parse(body: { text: string; targetId?: string }) {
   const response = await route.POST(
     new Request("http://localhost/api/mobile/capture/parse", {
       method: "POST",
@@ -105,9 +110,14 @@ async function parse(body: Record<string, unknown>) {
     { params: Promise.resolve({ action: "parse" }) },
   );
   assert.equal(response.status, 200);
-  return (await response.json()) as Draft;
+  const draft: unknown = await response.json();
+  assert.ok(isDraft(draft));
+  return draft;
 }
-const extra = (draft: Draft) => draft.chips.filter((c) => !["date", "repeat", "reminder"].includes(c.kind)).map((c) => [c.kind, "label" in c ? c.label : null, "field" in c ? c.field : null]);
+function isDraft(value: Awaited<ReturnType<Response["json"]>>): value is z.infer<typeof draftResponse> {
+  return draftResponse.safeParse(value).success;
+}
+const extra = (draft: z.infer<typeof draftResponse>) => draft.chips.filter((c) => !["date", "repeat", "reminder"].includes(c.kind)).map((c) => [c.kind, "label" in c ? c.label : null, "field" in c ? c.field : null]);
 
 // ---- #1032 ----
 
@@ -132,7 +142,7 @@ test("the journal and My tasks' own page: an undated task; a database record's t
   await save({ targetId: diary, text: "Dentist", task: true, dueToday: false });
   const day = (await one<{ id: string }>("SELECT id FROM pages WHERE parent_id=? AND deleted_at IS NULL ORDER BY created_at DESC LIMIT 1", diary))!.id;
   assert.deepEqual(await lastTask(day), { text: "Dentist", due: null });
-  const own = ((await en(async () => await command(O, { action: "task.add", workspaceId: wid, text: "First", today: TODAY }))) as { pageId: string }).pageId;
+  const own = z.object({ pageId: z.string() }).parse(await en(async () => await command(O, { action: "task.add", workspaceId: wid, text: "First", today: TODAY }))).pageId;
   await save({ targetId: own, text: "Backlog idea", task: false, dueToday: false });
   assert.deepEqual(await lastTask(own), { text: "Backlog idea", due: null }, "the own task page is always a task, still without a date");
   const record = await save({ targetId: backlog, text: "Plan the offsite", task: true, dueToday: false });
@@ -188,7 +198,7 @@ test("parse with a target the person cannot capture into: the base chips, no err
 
 test("capture.task with parse into a database: tags, person, priority and the linked record saved", async () => {
   const saved = await act({ action: "capture.task", targetId: backlog, title: "Offer tomorrow #Kunde @anna !high >Website", parse: true, today: TODAY, locale: "en", zone: "Europe/Berlin" });
-  const c = await cells(saved.rowId as string);
+  const c = await cells(z.string().parse(saved.rowId));
   assert.equal(c.title, "Offer");
   assert.equal(String(c.due).slice(0, 10), shift(1));
   assert.deepEqual(c.tags, ["Kunde"]);
@@ -197,7 +207,7 @@ test("capture.task with parse into a database: tags, person, priority and the li
   assert.deepEqual(c.proj, [website]);
   // Ambiguous and unreadable records stay text; so does someone who may not open it.
   const kept = await act({ action: "capture.task", targetId: privateDb, title: "Draft @bert >Web", parse: true, today: TODAY, locale: "en" });
-  const k = await cells(kept.rowId as string);
+  const k = await cells(z.string().parse(kept.rowId));
   assert.equal(k.title, "Draft @bert >Web");
   assert.equal(k.who, undefined);
   assert.equal(k.proj, undefined);

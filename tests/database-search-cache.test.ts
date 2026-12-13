@@ -3,6 +3,7 @@
 // finds and orders the same records as without them – accents, case, empty
 // values, people by name, numbers in texts – also while typing letter by
 // letter and after records or names change.
+import { z } from "zod";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { Field, Row, View } from "../modules/shared/types";
@@ -21,7 +22,7 @@ const members = [
   { id: "u1", name: "Zoë Müller" },
   { id: "u2", name: "ÅSA Berg" },
 ];
-const row = (id: string, cells: Record<string, unknown>, position: number, extra: Partial<Row> = {}): Row => ({
+const row = (id: string, cells: Row["cells"], position: number, extra: Partial<Row> = {}): Row => ({
   id, page_id: "page", cells, position, version: 1, created_at: "", updated_at: "", created_by: "", updated_by: "", ...extra,
 });
 const view = (sorts: View["sorts"] = []): View => ({ id: "v", name: "V", type: "table", filters: [], sorts });
@@ -38,10 +39,10 @@ const rows: Row[] = Array.from({ length: 400 }, (_, i) =>
       amount: pick([0, 1, 2.5, -3, 10, null, ""]),
       who: pick(["u1", "u2", "", null, "unknown"]),
       tags: pick([[], ["rot"], ["Grün", "BLAU"], null]),
-      ...(random() < 0.3 ? {} : { note: pick(["Rückruf", "RÜCKRUF morgen", "éclair", "éclair", "", "ΟΔΟΣ"]) }),
+      ...(!(random() < 0.3) && { note: pick(["Rückruf", "RÜCKRUF morgen", "éclair", "éclair", "", "ΟΔΟΣ"]) }),
     },
     i,
-    random() < 0.1 ? { preview: { text: pick(["Inhalt mit Umlaut ÄÖÜ", "plain body"]) } as Row["preview"] } : {},
+    random() < 0.1 ? { preview: { text: pick(["Inhalt mit Umlaut ÄÖÜ", "plain body"]), html: "", hasContent: true } } : {},
   ),
 );
 const ids = (list: { id: string }[]) => list.map((r) => r.id);
@@ -78,7 +79,7 @@ test("the search: case-insensitive, accents as typed, people by name, record con
         const texts = [
           r.preview?.text ?? "",
           ...fields.map((f) => cellText(r.cells[f.id])),
-          ...(typeof r.cells.who === "string" ? [members.find((m) => m.id === r.cells.who)?.name ?? ""] : []),
+          ...(z.string().safeParse(r.cells.who).success ? [members.find((m) => m.id === r.cells.who)?.name ?? ""] : []),
         ];
         return texts.some((text) => text.toLowerCase().includes(q));
       })

@@ -12,8 +12,9 @@
 // edge – "back" in Safari, the person's choice in the iOS app – decides
 // modules/app-shell/edge-swipe.ts; where back owns it, the swipe that opens starts a
 // little further in, where back never begins.
+import { useSubscription } from "@/modules/ui/ui/effects";
 import "@/modules/app-shell/ui/drawer-swipe.css";
-import { useEffect, useRef } from "react";
+import { useRef } from "react";
 import { canScrollBack, sidewaysBoxes } from "@/modules/app-shell/sideways-scroll";
 import { OPEN_EDGE, drawerSwipeApplies, openFrom } from "@/modules/ui/edge-swipe";
 import { edgeSwipePref, onEdgeSwipePref, reportEdgeSwipe } from "@/modules/ui/edge-swipe-pref";
@@ -34,7 +35,7 @@ export function useDrawerSwipe(
 ) {
   const state = useRef({ open, setOpen });
   state.current = { open, setOpen };
-  useEffect(() => {
+  useSubscription(() => {
     const phone = window.matchMedia(PHONE_MEDIA);
     const ios =
       /iP(hone|ad|od)/.test(navigator.userAgent) ||

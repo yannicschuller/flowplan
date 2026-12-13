@@ -10,6 +10,7 @@
 // that the uploader may read is not stored again (reusableFile): the
 // existing file is used on the page instead (modules/files/file-links.ts) – stored
 // and counted once.
+import { errorMessage } from "@/modules/platform/error-message";
 import { createHash } from "node:crypto";
 import { createReadStream } from "node:fs";
 import { and, asc, eq, isNull, sql } from "drizzle-orm";
@@ -29,7 +30,7 @@ export const sha256Buffer = (data: Uint8Array) => createHash("sha256").update(da
 
 export async function sha256File(path: string): Promise<string> {
   const hash = createHash("sha256");
-  for await (const chunk of createReadStream(path)) hash.update(chunk as Buffer);
+  for await (const chunk of createReadStream(path)) hash.update(chunk);
   return hash.digest("hex");
 }
 
@@ -58,10 +59,10 @@ export async function hashPendingFiles(limit = 20, workspaceId?: string) {
   return pending.length;
 }
 
-const runtime = globalThis as typeof globalThis & {
+const runtime: typeof globalThis & {
   flowplanFileHashTimer?: ReturnType<typeof setInterval>;
   flowplanFileHashBusy?: boolean;
-};
+} = globalThis;
 
 // Every minute, on the leader only (modules/platform/cluster/leader.ts), until all files
 // have their hash.
@@ -74,14 +75,17 @@ export function startFileHashWorker() {
       // At most 500 files per round: the next round goes on.
       for (let i = 0; i < 25 && (await hashPendingFiles(20)); i++) {}
     } catch (error) {
-      console.error("File hashing failed", (error as Error).message);
+      console.error("File hashing failed", errorMessage(error) || "Unknown error");
     } finally {
       runtime.flowplanFileHashBusy = false;
     }
   };
-  runtime.flowplanFileHashTimer = setInterval(() => void leaderDuty("file-hashes", round), 60_000);
+  const run = () => {
+    leaderDuty("file-hashes", round).catch(() => console.error("File hash worker failed"));
+  };
+  runtime.flowplanFileHashTimer = setInterval(run, 60_000);
   runtime.flowplanFileHashTimer.unref();
-  void leaderDuty("file-hashes", round);
+  run();
 }
 
 // An existing file to use instead of storing the upload again: same bytes,

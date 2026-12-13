@@ -2,6 +2,7 @@ import { test, expect, type Page, type TestInfo } from "@playwright/test";
 import { DatabaseSync } from "node:sqlite";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { join } from "node:path";
+import { createdResult } from "../helpers/created-result";
 
 // Journals with years of days (#49): the page tree shows today, the last 7
 // days and "Alle Tage …" (or folders per year and month), a day page has
@@ -30,7 +31,7 @@ async function setup(page: Page, info: TestInfo, days: number, html = (date: str
   db.prepare("INSERT INTO users(id,subject,name,email,onboarded_at) VALUES(?,?,?,?,?)").run(uid, `journal-nav:${uid}`, "Jana Tag", `${uid}@example.test`, Date.now());
   db.prepare("INSERT INTO sessions(token,user_id,groups_json,expires) VALUES(?,?,?,?)").run(createHash("sha256").update(token).digest("hex"), uid, "[]", Date.now() + 3_600_000);
   await page.context().addCookies([{ name: "flowplan_session", value: token, url: origin, httpOnly: true, sameSite: "Lax" }]);
-  const command = async (data: Record<string, unknown>) => {
+  const command = async <Input extends { action: string }>(data: Input) => {
     const response = await page.request.post("/api/command", { headers: { origin }, data });
     expect(response.ok(), await response.text()).toBe(true);
     return response.json();
@@ -38,9 +39,9 @@ async function setup(page: Page, info: TestInfo, days: number, html = (date: str
   await command({ action: "workspace.create", name: "Journal" });
   const boot = await (await page.request.get("/api/bootstrap")).json();
   const title = `Tagebuch ${info.project.name} ${Date.now()}`;
-  const journalId = (
+  const journalId = createdResult(
     await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title, kind: "journal" })
-  ).id as string;
+  ).id;
   // Years of days, written straight into the database (the API only makes today).
   const insertPage = db.prepare(
     "INSERT INTO pages(id,workspace_id,space_id,parent_id,title,kind,created_by,position,icon,journal_date) VALUES(?,?,?,?,?,'document',?,?,'day',?)",

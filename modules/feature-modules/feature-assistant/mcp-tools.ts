@@ -39,9 +39,10 @@ import type { Identity } from "@/modules/shared/types";
 import { lockedForPerson, personChange } from "./apply";
 import { checkSetupConfig, setupLink, setupSettingsFile, SETUP_LEVELS, SETUP_SETTINGS, type SetupConfig, type SetupNote } from "./setup-link";
 
-export type FeatureTool = { name: string; title: string; description: string; input: z.ZodObject; write: boolean; run: (user: Identity, args: never) => unknown };
+type FeatureToolResult = ReturnType<typeof listFeatures | typeof setMyFeatures | typeof proposeInstanceFeatures>;
+export type FeatureTool = { name: string; title: string; description: string; input: z.ZodObject; write: boolean; run: (user: Identity, args: never) => FeatureToolResult };
 
-const BLOCK_IDS = FEATURE_BLOCKS.map((b) => b.id) as [BlockId, ...BlockId[]];
+const BLOCK_IDS = FEATURE_BLOCKS.map((b) => b.id);
 const blockList = (what: string) =>
   z
     .array(z.enum(BLOCK_IDS))
@@ -77,7 +78,7 @@ export async function listFeatures(user: Identity, args: { workspaceId?: string 
       on: card.on,
       alwaysOn: !!b.fixed,
       offAt: reason,
-      ...(reason ? { why: reason === "person" ? (state.own ? WHY.own : WHY.standard) : WHY[reason] } : {}),
+      ...(!!reason && { why: reason === "person" ? (state.own ? WHY.own : WHY.standard) : WHY[reason] }),
       mayChange: !b.fixed && !card.lockedBy,
       requires: requirementsOf(b.id),
       neededBy: isFixedBlock(b.id) ? [] : dependentsOf(b.id),
@@ -91,7 +92,7 @@ export async function listFeatures(user: Identity, args: { workspaceId?: string 
     levels: "instance → workspace → person: each level can only switch off further. offAt says where a block is off; mayChange whether set_my_features can change it for you.",
     groups: FEATURE_GROUPS.map((g) => ({ id: g, label: ct(GROUP_TEXTS[g].title.de, GROUP_TEXTS[g].title.en) })),
     blocks,
-    ...(args.workspaceId ? {} : { note: "Without workspaceId only the instance's and your own switches count; a workspace's owners may have switched more off there." }),
+    ...(!args.workspaceId && { note: "Without workspaceId only the instance's and your own switches count; a workspace's owners may have switched more off there." }),
     // The person's raw list, for comparing.
     hidden: levels.hidden,
   };
@@ -105,10 +106,13 @@ export async function setMyFeatures(user: Identity, args: { hide?: BlockId[]; sh
   const show = [...new Set(args.show ?? [])];
   if (!hide.length && !show.length && !args.useDefault) throw refuse("Gib hide, show oder useDefault an.");
   if (args.useDefault && (hide.length || show.length)) throw refuse("useDefault geht nur ohne hide und show.");
-  for (const id of [...hide, ...show]) if (isFixedBlock(id)) throw refuse(`„${id}“ ist immer an und lässt sich nicht ausblenden.`);
+  const switchable = (id: BlockId) => {
+    if (isFixedBlock(id)) throw refuse(`„${id}“ ist immer an und lässt sich nicht ausblenden.`);
+    return id;
+  };
+  const hideIds = hide.map(switchable);
+  const showIds = show.map(switchable);
   for (const id of hide) if (show.includes(id)) throw refuse(`„${id}“ steht bei hide und show.`);
-  const hideIds = hide as FeatureModule[];
-  const showIds = show as FeatureModule[];
   // Showing a block needs what it needs: none of that may be hidden at once.
   for (const s of showIds) for (const need of requirementsOf(s)) if (hideIds.includes(need)) throw refuse(`„${s}“ braucht „${need}“: „${need}“ lässt sich nicht gleichzeitig ausblenden.`);
 
@@ -166,8 +170,8 @@ export async function setMyFeatures(user: Identity, args: { hide?: BlockId[]; sh
     shown,
     alsoHidden: newlyHidden.filter((m) => !hideIds.includes(m)),
     alsoShown: shown.filter((m) => !showIds.includes(m)),
-    ...(unchanged.length ? { unchanged } : {}),
-    ...(warnings.length ? { warnings } : {}),
+    ...(!!unchanged.length && { unchanged }),
+    ...(!!warnings.length && { warnings }),
     state: await listFeatures(user, { workspaceId: args.workspaceId }),
   };
 }
@@ -200,8 +204,8 @@ export async function proposeInstanceFeatures(
   const checked = checkSetupConfig({
     level: args.level ?? "default-hidden",
     off: args.off ?? [],
-    ...(args.protective && Object.keys(args.protective).length ? { settings: args.protective } : {}),
-    ...(args.answers && Object.keys(args.answers).length ? { answers: args.answers } : {}),
+    ...(!!args.protective && Object.keys(args.protective).length > 0 && { settings: args.protective }),
+    ...(!!args.answers && Object.keys(args.answers).length > 0 && { answers: args.answers }),
     source: "mcp",
   });
   if (!checked.ok) {
@@ -216,7 +220,7 @@ export async function proposeInstanceFeatures(
     level: config.level,
     off: withDependents(config.off),
     settings: config.settings,
-    ...(notes.length ? { leftOut: notes } : {}),
+    ...(!!notes.length && { leftOut: notes }),
     settingsFile: setupSettingsFile(config),
     howToApply:
       "Give the link to an administrator of this instance: opened in the browser while signed in as an administrator, it shows the proposal in the feature assistant; nothing changes until they apply it. The settings file is the same proposal for Administration → Instance → Export / import settings (check first).",
@@ -239,7 +243,7 @@ export const featureTools: FeatureTool[] = [
       "The building blocks of Flowplan (writing, organising, planning & team, learning, sharing & extending) and whether each is on for you: offAt says where one is off – instance (an administrator switched it off for everyone), workspace (the workspace's owners; only with workspaceId) or person (hidden by you or by the instance's default for new accounts) – and mayChange whether set_my_features can change it. Documents, databases and tasks are always on.",
     input: z.object({ workspaceId: z.uuid().optional().describe("Also the switches of this workspace") }),
     write: false,
-    run: listFeatures as FeatureTool["run"],
+    run: listFeatures,
   },
   {
     name: "set_my_features",
@@ -253,7 +257,7 @@ export const featureTools: FeatureTool[] = [
       workspaceId: z.uuid().optional().describe("The workspace you work in: its switches count too"),
     }),
     write: true,
-    run: setMyFeatures as FeatureTool["run"],
+    run: setMyFeatures,
   },
   {
     name: "propose_instance_features",
@@ -267,6 +271,6 @@ export const featureTools: FeatureTool[] = [
       answers: z.record(z.string().max(32), z.array(z.string().max(32)).max(8)).optional().describe("{ questionId: [answerId] } of the feature assistant"),
     }),
     write: false,
-    run: proposeInstanceFeatures as FeatureTool["run"],
+    run: proposeInstanceFeatures,
   },
 ];

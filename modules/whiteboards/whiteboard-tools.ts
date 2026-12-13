@@ -2,6 +2,7 @@
 // snapping with guide lines, aligning/distributing/stacking, sorting and
 // clustering sticky notes, mind-map layout, recognising drawn shapes and
 // the outline of a pressure-sensitive pen stroke.
+import { isCellText } from "@/modules/database-model/empty-value";
 import type { Point, ShapeKind, WhiteboardItem } from "./whiteboard-model";
 import { plainText } from "./whiteboard-richtext";
 import { poolInner } from "./whiteboard-shapes-library";
@@ -20,7 +21,7 @@ export function snapBox(
   others: Box[],
   tolerance: number,
   grid = 0,
-): { dx: number; dy: number; guides: Guide[] } {
+) {
   const xs = [box.x, box.x + box.w / 2, box.x + box.w];
   const ys = [box.y, box.y + box.h / 2, box.y + box.h];
   let best: { d: number; delta: number; at: number } | null = null;
@@ -76,13 +77,14 @@ export function snapTargets(others: Pick<WhiteboardItem, "x" | "y" | "w" | "h" |
 // The edges a resize handle moves snap to other elements' edges and
 // centres (within `tolerance`) or, without a match, to the grid (#942).
 // The other edges stay where they are.
+type SnappedResize = { box: Box; guides: Guide[] };
 export function snapResize(
   box: Box,
   handle: string,
   others: Box[],
   tolerance: number,
   grid = 0,
-): { box: Box; guides: Guide[] } {
+): SnappedResize {
   let { x, y, w, h } = box;
   const nearest = (edge: number, targets: number[]) => {
     let best: { d: number; at: number } | null = null;
@@ -213,12 +215,12 @@ export function clusterItems(
   names: (id: string) => string = (id) => id,
   gap = 20,
 ) {
-  if (!list.length) return { positions: [], labels: [] as { text: string; x: number; y: number }[] };
+  const positions: { id: string; x: number; y: number }[] = [];
+  const labels: { text: string; x: number; y: number }[] = [];
+  if (!list.length) return { positions, labels };
   const start = boundsOf(list);
   const size = Math.max(...list.map((i) => Math.max(i.w, i.h)));
   const cell = size + gap;
-  const positions: { id: string; x: number; y: number }[] = [];
-  const labels: { text: string; x: number; y: number }[] = [];
   if (mode === "grid" || mode === "votes") {
     const sorted =
       mode === "votes"
@@ -439,7 +441,7 @@ export const BOARD_CLIPBOARD_TYPE = "application/x-flowplan-whiteboard";
 export type BoardCopy = { token: string; text: string };
 export function boardCopyText(items: Pick<WhiteboardItem, "text">[]) {
   return items
-    .map((item) => (typeof item.text === "string" ? plainText(item.text).trim() : ""))
+    .map((item) => (isCellText(item.text) ? plainText(item.text).trim() : ""))
     .filter(Boolean)
     .join("\n");
 }

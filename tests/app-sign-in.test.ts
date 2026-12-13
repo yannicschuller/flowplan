@@ -1,4 +1,4 @@
-import { test } from "node:test";
+import { test, mock } from "node:test";
 import assert from "node:assert/strict";
 import { APP_SIGN_IN_WAIT_MS, appSignInAction, appVersionOf, startAppSignIn, watchesAppSignIn, type AppSignInFailure } from "../modules/auth/app-sign-in";
 import { appSignInReportLine, resetAppSignInReports } from "../modules/auth/app-sign-in-report";
@@ -9,24 +9,41 @@ const iphone = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebK
 const desktop = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0 Electron/38.0 Safari/537.36 FlowplanDesktop/1.1.0";
 
 function fakeEnv(agent: string, app?: { signIn?: (via: "sso" | null) => void }) {
-  const listeners = new Map<string, Set<(event: Event) => void>>();
+  const listeners = new Map<string, Set<EventListenerOrEventListenerObject>>();
   const timers: { run: () => void; ms: number; cleared: boolean }[] = [];
   const reports: Record<string, string>[] = [];
   let visible = true;
-  const env = {
+  const env: NonNullable<Parameters<typeof startAppSignIn>[2]> = {
     app,
     agent,
     target: {
-      addEventListener: (type: string, fn: (event: Event) => void) => void (listeners.get(type) ?? listeners.set(type, new Set()).get(type)!).add(fn),
-      removeEventListener: (type: string, fn: (event: Event) => void) => void listeners.get(type)?.delete(fn),
-    } as unknown as Pick<Window, "addEventListener" | "removeEventListener">,
+      addEventListener: (type: string, fn: EventListenerOrEventListenerObject) => {
+        (listeners.get(type) ?? listeners.set(type, new Set()).get(type)!).add(fn);
+        return undefined;
+      },
+      removeEventListener: (type: string, fn: EventListenerOrEventListenerObject) => {
+        listeners.get(type)?.delete(fn);
+        return undefined;
+      },
+    },
     visible: () => visible,
     setTimer: (run: () => void, ms: number) => timers.push({ run, ms, cleared: false }) - 1,
-    clearTimer: (index: unknown) => void (timers[index as number].cleared = true),
-    report: (body: Record<string, string>) => void reports.push(body),
+    clearTimer: (index) => {
+      if (!Number.isInteger(index)) throw new TypeError("Expected a timer index");
+      timers[Number(index)].cleared = true;
+    },
+    report: (body: Record<string, string>) => {
+      reports.push(body);
+      return undefined;
+    },
   };
-  const fire = (type: string, detail?: unknown) => {
-    for (const fn of [...(listeners.get(type) ?? [])]) fn({ type, detail } as unknown as Event);
+  const fire = (type: string, detail?: { status: "opened" } | { status: "failed"; stage: string; error: string }) => {
+    const snapshot = Array.from(listeners.get(type) ?? []);
+    for (const fn of snapshot) {
+      const event = new CustomEvent(type, { detail });
+      if ("handleEvent" in fn) fn.handleEvent(event);
+      else fn(event);
+    }
   };
   return {
     env,
@@ -42,12 +59,11 @@ function fakeEnv(agent: string, app?: { signIn?: (via: "sso" | null) => void }) 
 }
 
 const quiet = <T>(run: () => T) => {
-  const warn = console.warn;
-  console.warn = () => {};
+  const warn = mock.method(console, "warn", () => {});
   try {
     return run();
   } finally {
-    console.warn = warn;
+    warn.mock.restore();
   }
 };
 
@@ -63,8 +79,13 @@ test("which way the app's sign-in goes", () => {
 });
 
 test("bridge: the app is asked directly, and its answer ends the wait", () => {
-  const calls: unknown[] = [];
-  const { env, fire, reports, listeners } = fakeEnv(android, { signIn: (via) => void calls.push(via) });
+  const calls: ("sso" | null)[] = [];
+  const { env, fire, reports, listeners } = fakeEnv(android, {
+    signIn: (via) => {
+      calls.push(via);
+      return undefined;
+    },
+  });
   const results: (AppSignInFailure | null)[] = [];
   assert.equal(startAppSignIn("sso", (f) => results.push(f), env), "bridge");
   assert.deepEqual(calls, ["sso"]);

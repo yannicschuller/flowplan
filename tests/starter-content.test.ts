@@ -5,6 +5,7 @@
 // built-in pages stay the fallback.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { createdResult } from "./helpers/created-result";
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -26,19 +27,19 @@ async function user(name: string, isAdmin = false): Promise<Identity> {
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${name}@example.test`);
   return { id: uid, name, email: `${name}@example.test`, disabled: 0, created_at: "", groups: [], isAdmin };
 }
-const act = async (who: Identity, input: Record<string, unknown>) => (await command(who, input)) as Record<string, unknown> & { id: string };
+const act = async <Input extends { action: string }>(who: Identity, input: Input) => await command(who, input);
 
 // The administrator's workspace with an "Onboarding" space.
 const admin = await user("Admin", true);
 const colleague = await user("Colleague");
 const wid = await createWorkspace(admin.id, "Company");
 await run("INSERT INTO members VALUES(?,?,?)", wid, colleague.id, "editor");
-const onboarding = await act(admin, { action: "space.create", workspaceId: wid, name: "Onboarding", private: false });
-const guide = await act(admin, { action: "page.create", workspaceId: wid, spaceId: onboarding.id, title: "Start here" });
-const child = await act(admin, { action: "page.create", workspaceId: wid, spaceId: onboarding.id, parentId: guide.id, title: "First week" });
-const grandchild = await act(admin, { action: "page.create", workspaceId: wid, spaceId: onboarding.id, parentId: child.id, title: "Day one" });
-const tasks = await act(admin, { action: "page.create", workspaceId: wid, spaceId: onboarding.id, title: "Onboarding tasks", kind: "database" });
-const board = await act(admin, { action: "page.create", workspaceId: wid, spaceId: onboarding.id, title: "Ideas", kind: "whiteboard" });
+const onboarding = createdResult(await act(admin, { action: "space.create", workspaceId: wid, name: "Onboarding", private: false }));
+const guide = createdResult(await act(admin, { action: "page.create", workspaceId: wid, spaceId: onboarding.id, title: "Start here" }));
+const child = createdResult(await act(admin, { action: "page.create", workspaceId: wid, spaceId: onboarding.id, parentId: guide.id, title: "First week" }));
+const grandchild = createdResult(await act(admin, { action: "page.create", workspaceId: wid, spaceId: onboarding.id, parentId: child.id, title: "Day one" }));
+const tasks = createdResult(await act(admin, { action: "page.create", workspaceId: wid, spaceId: onboarding.id, title: "Onboarding tasks", kind: "database" }));
+const board = createdResult(await act(admin, { action: "page.create", workspaceId: wid, spaceId: onboarding.id, title: "Ideas", kind: "whiteboard" }));
 await act(admin, { action: "row.create", pageId: tasks.id, cells: { title: "Set up laptop" } });
 await act(admin, { action: "row.create", pageId: tasks.id, cells: { title: "Meet the team" } });
 const db0 = await database(tasks.id);
@@ -66,7 +67,7 @@ await run("INSERT INTO presence(page_id,user_id,seen) VALUES(?,?,?)", guide.id, 
 for (const [table, key, page] of [["comments", "page_id", guide.id], ["snapshots", "page_id", guide.id], ["publications", "page_id", guide.id], ["grants", "resource_id", child.id], ["presence", "page_id", guide.id]])
   assert.ok(await one(`SELECT 1 FROM ${table} WHERE ${key}=?`, page), `source has ${table}`);
 // A page in the trash is not starter content.
-const trashed = await act(admin, { action: "page.create", workspaceId: wid, spaceId: onboarding.id, title: "Old draft" });
+const trashed = createdResult(await act(admin, { action: "page.create", workspaceId: wid, spaceId: onboarding.id, title: "Old draft" }));
 await run("UPDATE pages SET deleted_at=CURRENT_TIMESTAMP WHERE id=?", trashed.id);
 
 const personal = async (uid: string) => (await one<{ workspace_id: string }>("SELECT workspace_id FROM members WHERE user_id=? AND role='owner'", uid))!.workspace_id;
@@ -173,10 +174,9 @@ test("accounts from SSO get the starter content on their first sign-in", async (
   assert.equal((await pagesOf(await personal(sso.id))).length, 5);
 });
 
-test("a gone space or a failing copy falls back to the built-in pages", async () => {
-  const errors: string[] = [];
-  const original = console.error;
-  console.error = (...args: unknown[]) => void errors.push(args.join(" "));
+test("a gone space or a failing copy falls back to the built-in pages", async (t) => {
+  const log = t.mock.method(console, "error");
+  const errors = () => log.mock.calls.map((call) => call.arguments.join(" "));
   try {
     // A record that cannot be copied: the copy fails, the account does not.
     const broken = id();
@@ -184,7 +184,7 @@ test("a gone space or a failing copy falls back to the built-in pages", async ()
     const failing = await user("Failing");
     await ensureWorkspace(failing.id);
     assert.deepEqual(await titles(await personal(failing.id)), ["Meeting-Notizen", "Produkt-Roadmap", "Team-Handbuch", "Willkommen bei K-Note"]);
-    assert.ok(errors.some((e) => e.includes("Starter content")));
+    assert.ok(errors().some((e) => e.includes("Starter content")));
     // Nothing of the failed copy is left.
     assert.equal((await all("SELECT 1 FROM pages WHERE workspace_id=? AND title='Start here'", await personal(failing.id))).length, 0);
     await run("DELETE FROM pages WHERE id=?", broken);
@@ -194,9 +194,9 @@ test("a gone space or a failing copy falls back to the built-in pages", async ()
     const late = await user("Late");
     await ensureWorkspace(late.id);
     assert.deepEqual(await titles(await personal(late.id)), ["Meeting-Notizen", "Produkt-Roadmap", "Team-Handbuch", "Willkommen bei K-Note"]);
-    assert.ok(errors.filter((e) => e.includes("space gone")).length >= 1);
+    assert.ok(errors().filter((e) => e.includes("space gone")).length >= 1);
   } finally {
-    console.error = original;
+    log.mock.restore();
     await run("UPDATE spaces SET deleted_at=NULL WHERE id=?", onboarding.id);
   }
 });

@@ -64,10 +64,10 @@ export async function notebookSheets(pageId: string): Promise<NotebookSheet[]> {
       position: s.position,
       paper: parsePaper(s.paper),
       background: parseBackground(s.background),
-      ...(s.title ? { title: s.title } : {}),
-      ...(s.bookmark ? { bookmark: true } : {}),
-      ...(links.length ? { links } : {}),
-      ...(tapes.length ? { tapes } : {}),
+      ...(!!s.title && { title: s.title }),
+      ...(!!s.bookmark && { bookmark: true }),
+      ...(!!links.length && { links }),
+      ...(!!tapes.length && { tapes }),
     };
   });
 }

@@ -7,6 +7,7 @@ import { mkdtempSync, mkdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Identity } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-export-jira-"));
 process.env.APP_URL = "https://flowplan.example.test";
 const { run, id, all } = await import("../modules/platform/db");
@@ -216,15 +217,15 @@ test("Confluence: callouts, toggles, tasks, tables, pictures and text", () => {
 async function person(name: string): Promise<Identity> {
   const uid = id();
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${name}@example.test`);
-  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" } as Identity;
+  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" };
 }
 const owner = await person("Autor"),
   stranger = await person("Fremd");
 const wid = await createWorkspace(owner.id, "Werkstatt");
-const space = ((await command(owner, { action: "space.create", workspaceId: wid, name: "Doku" })) as { id: string }).id;
-const privateSpace = ((await command(owner, { action: "space.create", workspaceId: wid, name: "Privat", private: true })) as { id: string }).id;
+const space = createdResult(await command(owner, { action: "space.create", workspaceId: wid, name: "Doku" })).id;
+const privateSpace = createdResult(await command(owner, { action: "space.create", workspaceId: wid, name: "Privat", private: true })).id;
 const page = async (title: string, kind = "document", spaceId = space) =>
-  ((await command(owner, { action: "page.create", workspaceId: wid, spaceId, title, kind })) as { id: string }).id;
+  createdResult(await command(owner, { action: "page.create", workspaceId: wid, spaceId, title, kind })).id;
 const write = async (pageId: string, html: string) => await run("UPDATE documents SET html=?,state=? WHERE page_id=?", html, htmlState(html), pageId);
 async function file(pageId: string) {
   const fid = id();
@@ -281,7 +282,7 @@ test("a record exports with its properties and document; a whiteboard as its lin
     fields: [...schema.fields, { id: "amount", name: "Betrag", type: "number" }],
     views: schema.views,
   });
-  const row = (await command(owner, { action: "row.create", pageId: table, cells: { [schema.fields[0].id]: "Erste|Aufgabe", amount: 3 } })) as { id: string };
+  const row = createdResult(await command(owner, { action: "row.create", pageId: table, cells: { [schema.fields[0].id]: "Erste|Aufgabe", amount: 3 } }));
   await replaceRowDocument(row.id, "<p>Notiz zum Eintrag</p>", owner.id);
   const j = await exportJira(owner, { pageId: table, rowId: row.id });
   assert.ok(j.text.includes("||Eigenschaft||Wert||"), j.text);

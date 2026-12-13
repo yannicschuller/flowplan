@@ -3,6 +3,7 @@
 // before modules/viewers/drawing-scene.ts turns it into what the canvas draws. Also the
 // AutoCAD colour index, the drawing units ($INSUNITS), the DWG versions
 // and the text codes of TEXT and MTEXT. Pure, no DOM.
+import { util } from "zod/mini";
 import type { Pt } from "./drawing-geometry";
 
 // The colour of an entity: an AutoCAD colour index (ACI) – 0 is BYBLOCK,
@@ -96,7 +97,7 @@ export function resolveColor(color: ColorRef, layerColor: ColorRef, blockColor: 
   if (aci === BYLAYER) {
     if (layerColor.rgb !== undefined) return layerColor.rgb;
     const index = Math.abs(layerColor.aci);
-    return index === 7 || !aciColor(index) ? INK : (aciColor(index) as number);
+    return index === 7 ? INK : aciColor(index) || INK;
   }
   return aci === 7 ? INK : (aciColor(aci) ?? INK);
 }
@@ -105,69 +106,69 @@ export const hexColor = (rgb: number) => `#${(rgb & 0xffffff).toString(16).padSt
 // ---- Units ----
 
 // $INSUNITS: the unit's symbol and its length in millimetres.
-const UNITS: Record<number, [string, number]> = {
-  1: ["in", 25.4],
-  2: ["ft", 304.8],
-  3: ["mi", 1609344],
-  4: ["mm", 1],
-  5: ["cm", 10],
-  6: ["m", 1000],
-  7: ["km", 1e6],
-  8: ["µin", 25.4e-6],
-  9: ["mil", 0.0254],
-  10: ["yd", 914.4],
-  11: ["Å", 1e-7],
-  12: ["nm", 1e-6],
-  13: ["µm", 0.001],
-  14: ["dm", 100],
-  15: ["dam", 10000],
-  16: ["hm", 100000],
-  17: ["Gm", 1e12],
-  18: ["AU", 1.495978707e14],
-  19: ["ly", 9.4607304725808e18],
-  20: ["pc", 3.0856775814913673e19],
-  21: ["ft (US)", 1200000 / 3937],
-  22: ["in (US)", 100000 / 3937],
-  23: ["yd (US)", 3600000 / 3937],
-  24: ["mi (US)", 6336000000 / 3937],
-};
+const UNITS = new Map<number, [string, number]>([
+  [1, ["in", 25.4]],
+  [2, ["ft", 304.8]],
+  [3, ["mi", 1609344]],
+  [4, ["mm", 1]],
+  [5, ["cm", 10]],
+  [6, ["m", 1000]],
+  [7, ["km", 1e6]],
+  [8, ["µin", 25.4e-6]],
+  [9, ["mil", 0.0254]],
+  [10, ["yd", 914.4]],
+  [11, ["Å", 1e-7]],
+  [12, ["nm", 1e-6]],
+  [13, ["µm", 0.001]],
+  [14, ["dm", 100]],
+  [15, ["dam", 10000]],
+  [16, ["hm", 100000]],
+  [17, ["Gm", 1e12]],
+  [18, ["AU", 1.495978707e14]],
+  [19, ["ly", 9.4607304725808e18]],
+  [20, ["pc", 3.085677581491367e19]],
+  [21, ["ft (US)", 1200000 / 3937]],
+  [22, ["in (US)", 100000 / 3937]],
+  [23, ["yd (US)", 3600000 / 3937]],
+  [24, ["mi (US)", 6336000000 / 3937]],
+]);
 // The unit of a drawing: its symbol and millimetres per drawing unit, or
 // none (unitless, 0, or an unknown value) – then lengths are given as
 // plain numbers in drawing units.
 export function drawingUnit(insunits: number | null | undefined): { symbol: string; mm: number } | null {
-  const unit = UNITS[Number(insunits)];
+  const unit = UNITS.get(Number(insunits));
   return unit ? { symbol: unit[0], mm: unit[1] } : null;
 }
 
 // ---- DWG versions ----
 
 // The release of a DWG file by its first six bytes ("AC1032").
-const RELEASES: Record<string, string> = {
-  "MC0.0": "R1.0",
-  "AC1.2": "R1.2",
-  "AC1.40": "R1.4",
-  "AC1.50": "R2.0",
-  "AC2.10": "R2.10",
-  AC1001: "R2.5",
-  AC1002: "R2.6",
-  AC1003: "R9",
-  AC1004: "R10",
-  AC1006: "R10",
-  AC1009: "R11/R12",
-  AC1012: "R13",
-  AC1014: "R14",
-  AC1015: "2000",
-  AC1018: "2004",
-  AC1021: "2007",
-  AC1024: "2010",
-  AC1027: "2013",
-  AC1032: "2018",
-};
+const RELEASES = new Map<string, string>([
+  ["MC0.0", "R1.0"],
+  ["AC1.2", "R1.2"],
+  ["AC1.40", "R1.4"],
+  ["AC1.50", "R2.0"],
+  ["AC2.10", "R2.10"],
+  ["AC1001", "R2.5"],
+  ["AC1002", "R2.6"],
+  ["AC1003", "R9"],
+  ["AC1004", "R10"],
+  ["AC1006", "R10"],
+  ["AC1009", "R11/R12"],
+  ["AC1012", "R13"],
+  ["AC1014", "R14"],
+  ["AC1015", "2000"],
+  ["AC1018", "2004"],
+  ["AC1021", "2007"],
+  ["AC1024", "2010"],
+  ["AC1027", "2013"],
+  ["AC1032", "2018"],
+]);
 export function dwgVersion(head: Uint8Array): { code: string; release: string | null } | null {
   const text = String.fromCharCode(...head.subarray(0, 6));
   const code = /^(AC\d{4}|AC[12]\.\d{1,2}|MC0\.0)/.exec(text)?.[1];
   if (!code) return null;
-  return { code, release: RELEASES[code] ?? null };
+  return { code, release: RELEASES.get(code) ?? null };
 }
 // The releases LibreDWG reads: R11/R12 up to 2018 (AutoCAD 2018 to today
 // still write that format). Older and unknown newer ones are tried, but
@@ -200,9 +201,9 @@ export function plainMText(text: string): string[] {
     .replace(/\\\{/g, "\u0001")
     .replace(/\\\}/g, "\u0002")
     .replace(/[{}]/g, "")
-    .replace(/\u0001/g, "{")
-    .replace(/\u0002/g, "}")
-    .replace(/\u0000/g, "\\");
+    .replaceAll("\u0001", "{")
+    .replaceAll("\u0002", "}")
+    .replaceAll("\u0000", "\\");
   return s.split("\n").map((line) => line.replace(/\s+$/, ""));
 }
 // TEXT: horizontal (72: 0 left, 1 centre, 2 right, 3 aligned, 4 middle,
@@ -223,6 +224,17 @@ export function mtextAnchor(point: number | undefined): TextAnchor {
 // TEXT is placed by its first point unless it is aligned otherwise.
 export const textUsesAlignmentPoint = (h: number | undefined, v: number | undefined) => (Number(h) || 0) !== 0 || (Number(v) || 0) !== 0;
 
+export type CadScalar = number | string | boolean | null | undefined;
+export type CadPoint = { x?: CadScalar; y?: CadScalar; z?: number };
+export const isCadText = (value: CadScalar | { text?: string }): value is string => !util.isObject(value) && util.getParsedType(value) === "string";
+export const isCadNumber = (value: CadScalar): value is number =>
+  Number.isFinite(value) || Number.isNaN(value) || value === Infinity || value === -Infinity;
+export const cadNumber = (value: CadScalar | CadPoint, fallback = 0) => Number.isFinite(value) ? Number(value) : fallback;
+export const cadPoint = (value: CadPoint | null | undefined): Pt => {
+  const p = value || {};
+  return { x: cadNumber(p.x), y: cadNumber(p.y) };
+};
+
 // Entities in an object coordinate system with the extrusion (0, 0, −1)
 // – mirrored, as CAD programs write them – have their x axis reversed.
-export const mirroredOcs = (extrusion: { z?: number } | null | undefined) => !!extrusion && typeof extrusion.z === "number" && extrusion.z < -0.5;
+export const mirroredOcs = (extrusion: { z?: number } | null | undefined) => !!extrusion && isCadNumber(extrusion.z) && extrusion.z < -0.5;

@@ -23,16 +23,21 @@
 // diarization. A level meter (onLevel, every 100 ms per source) and a
 // warning when one source stays silent for 30 s while the other has sound
 // (onSilentSource) are there for the block to show.
+import { z } from "zod";
+import { isOneOf } from "@/modules/shared/is-one-of";
 import { serverMessage } from "@/modules/i18n/server-message";
 import { call, getJson, postJson } from "./meeting-fetch";
-import { MEETING_CHUNK_SECONDS, SilenceWatch, audioMime, browserCaptureSupport, rmsLevel, type BrowserCapture, type MeetingTrack } from "./meeting-core";
+import { MEETING_TRACKS, MEETING_CHUNK_SECONDS, SilenceWatch, audioMime, browserCaptureSupport, rmsLevel, type BrowserCapture, type MeetingTrack } from "./meeting-core";
 
 type Bridge = {
   version?: string;
   systemAudio?: { supported: boolean; platform?: string; needsPermission?: boolean; reason?: string };
   armSystemAudio?: () => Promise<{ ok: boolean; reason?: string }>;
 };
-const bridge = () => (typeof window === "undefined" ? null : ((window as unknown as { FlowplanDesktop?: Bridge }).FlowplanDesktop ?? null));
+function bridge() {
+  const host: Window & { FlowplanDesktop?: Bridge } = globalThis.window;
+  return host?.FlowplanDesktop ?? null;
+}
 
 // "browser": no desktop app; "update": an older desktop app; "permission",
 // "os-version", "platform", "no-sound-server" (Linux without PulseAudio or
@@ -42,25 +47,25 @@ export function systemAudioSupport(): SystemAudio {
   const d = bridge();
   // In a browser: whether "record all participants" (capture "browser") works.
   if (!d) return { supported: false, reason: "browser", browser: browserCapture() };
-  if (!d.systemAudio || typeof d.armSystemAudio !== "function") return { supported: false, reason: "update" };
+  if (!d.systemAudio || z.util.getParsedType(d.armSystemAudio) !== "function") return { supported: false, reason: "update" };
   if (!d.systemAudio.supported) return { supported: false, reason: d.systemAudio.reason || "platform" };
   return { supported: true };
 }
 
 // Tab or system sound through the browser's screen sharing.
 function browserCapture(): BrowserCapture {
-  if (typeof navigator === "undefined") return { supported: false, reason: "unsupported" };
-  const data = (navigator as Navigator & { userAgentData?: { brands?: { brand: string }[]; mobile?: boolean } }).userAgentData;
+  if (globalThis.navigator === undefined) return { supported: false, reason: "unsupported" };
+  const { userAgentData: data }: Navigator & { userAgentData?: { brands?: { brand: string }[]; mobile?: boolean } } = navigator;
   return browserCaptureSupport({
     userAgent: navigator.userAgent,
     brands: data?.brands?.map((b) => b.brand),
     mobile: data?.mobile,
-    getDisplayMedia: typeof navigator.mediaDevices?.getDisplayMedia === "function",
+    getDisplayMedia: z.util.getParsedType(navigator.mediaDevices?.getDisplayMedia) === "function",
   });
 }
 
 function recorderMime() {
-  if (typeof MediaRecorder === "undefined") return "";
+  if (globalThis.MediaRecorder === undefined) return "";
   for (const type of ["audio/webm;codecs=opus", "audio/webm", "audio/ogg;codecs=opus", "audio/mp4"]) if (MediaRecorder.isTypeSupported(type)) return type;
   return "";
 }
@@ -72,7 +77,8 @@ async function browserStream(): Promise<{ stream: MediaStream | null; reason?: s
   if (!browserCapture().supported) return { stream: null, reason: browserCapture().reason };
   let display: MediaStream;
   try {
-    display = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: true, systemAudio: "include" } as DisplayMediaStreamOptions);
+    const options = { video: true, audio: true, systemAudio: "include" } as const;
+    display = await navigator.mediaDevices.getDisplayMedia(options);
   } catch {
     return { stream: null, reason: "cancelled" };
   }
@@ -162,7 +168,7 @@ export class MeetingRecorder {
   subscribe(listener: (state: RecorderState) => void) {
     this.listeners.add(listener);
     listener(this.state());
-    return () => void this.listeners.delete(listener);
+    return () => { this.listeners.delete(listener); };
   }
   state(): RecorderState {
     return { phase: this.phase, elapsedMs: this.elapsed(), pending: this.queue.length, offline: this.offline, limitMs: this.limitMs };
@@ -179,7 +185,7 @@ export class MeetingRecorder {
   }
   private readonly online = () => {
     this.offline = false;
-    void this.pump();
+    this.pump().catch(() => console.error("Meeting upload queue failed"));
   };
 
   async start() {
@@ -220,7 +226,7 @@ export class MeetingRecorder {
       this.release();
       throw error;
     }
-    const streamOf: Record<MeetingTrack, MediaStream | null> = { me: mic, others: system, mixed };
+    const streamOf = { me: mic, others: system, mixed } satisfies Record<MeetingTrack, MediaStream | null>;
     for (const track of this.tracks) {
       const recorder = new MediaRecorder(streamOf[track]!, { mimeType: mime, audioBitsPerSecond: 32_000 });
       this.counts.set(track, 0);
@@ -229,7 +235,7 @@ export class MeetingRecorder {
         const index = this.counts.get(track)!;
         this.counts.set(track, index + 1);
         this.queue.push({ track, index, blob: event.data });
-        void this.pump();
+        this.pump().catch(() => console.error("Meeting upload queue failed"));
       };
       this.recorders.set(track, recorder);
     }
@@ -263,7 +269,7 @@ export class MeetingRecorder {
   }
   // An AnalyserNode per source, read every 100 ms (not while paused).
   private meter(mic: MediaStream, system: MediaStream | null) {
-    if (typeof AudioContext === "undefined") return;
+    if (globalThis.AudioContext === undefined) return;
     try {
       const context = this.audioContext();
       const sources: ["me" | "others", AnalyserNode][] = [];
@@ -288,7 +294,8 @@ export class MeetingRecorder {
         }
         this.options.onLevel?.(levels);
         for (const listener of this.levelListeners) listener(levels);
-        for (const source of watch.update(levels as Record<string, number>, Date.now()) as ("me" | "others")[]) {
+        for (const source of watch.update(levels, Date.now())) {
+          if (source !== "me" && source !== "others") continue;
           this.options.onSilentSource?.(source);
           for (const listener of this.silentListeners) listener(source);
         }
@@ -316,7 +323,7 @@ export class MeetingRecorder {
     for (const stream of this.streams) for (const track of stream.getTracks()) track.stop();
     this.streams = [];
     clearInterval(this.meterTimer);
-    void this.context?.close().catch(() => {});
+    this.context?.close().catch(() => console.warn("Meeting audio context could not be closed"));
     this.context = null;
   }
   // Sends the queue in order; a failed piece stays and is tried again.
@@ -332,10 +339,11 @@ export class MeetingRecorder {
           this.queue.shift();
           this.offline = false;
         } catch (error) {
-          const status = (error as { status?: number }).status;
+          const refusal = z.object({ status: z.number(), message: z.string().catch("") }).safeParse(error).data;
+          const status = refusal?.status;
           // Refused for good (too large, no right): stop and say so.
           if (status && status >= 400 && status < 500 && status !== 408 && status !== 429) {
-            this.options.onError((error as Error).message);
+            this.options.onError(refusal.message || serverMessage("Die Anfrage ist fehlgeschlagen."));
             this.queue.shift();
             continue;
           }
@@ -376,7 +384,7 @@ export class MeetingRecorder {
       await this.pump();
       while (this.pumping || this.queue.length) await new Promise((r) => setTimeout(r, 500));
       const { received } = await getJson<{ received: Partial<Record<MeetingTrack, number[]>> }>(`/api/meetings/${this.options.meetingId}/chunks?session=${this.session}`).catch(
-        () => ({ received: null as null | Partial<Record<MeetingTrack, number[]>> }),
+        () => ({ received: null }),
       );
       if (received && this.tracks.every((t) => (received[t] || []).length === this.counts.get(t))) break;
       await new Promise((r) => setTimeout(r, 2000));
@@ -421,7 +429,7 @@ export async function uploadMeetingFiles(
   input: { meetingId: string; pageId: string; rowId?: string | null; consent: boolean; language: string; files: Partial<Record<MeetingTrack, File>> },
   onProgress?: (share: number) => void,
 ) {
-  const tracks = (Object.keys(input.files) as MeetingTrack[]).filter((t) => input.files[t]);
+  const tracks = Object.keys(input.files).filter((t): t is MeetingTrack => isOneOf(MEETING_TRACKS, t) && !!input.files[t]);
   const first = input.files[tracks[0]]!;
   // As the API reads an upload: a type the browser leaves empty (or names
   // video/…) comes from the file name.

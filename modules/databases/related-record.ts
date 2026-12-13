@@ -43,4 +43,4 @@ export function pushRelatedEntry(history: HistoryLike, token: string, replace = 
   else history.pushState(state, "");
 }
 export const onRelatedEntry = (history: Pick<History, "state">, token: string) =>
-  !!token && (history.state as Record<string, unknown> | null)?.[RELATED_STATE] === token;
+  !!token && history.state?.[RELATED_STATE] === token;

@@ -12,10 +12,11 @@
 // portals that come after the menu's own in the document – the way a
 // FocusScope mounted later paused Radix's.
 import { hideOthers } from "aria-hidden";
-import { useLayoutEffect, type RefObject } from "react";
+import type { RefObject } from "react";
+import { useLayoutSync } from "./effects";
 
 export function useModalMenu(on: boolean, content: RefObject<HTMLElement | null>): void {
-  useLayoutEffect(() => {
+  useLayoutSync(() => {
     const el = content.current;
     if (!on || !el) return;
     const doc = el.ownerDocument;

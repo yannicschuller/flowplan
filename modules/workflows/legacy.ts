@@ -3,6 +3,9 @@
 // small linear graph of a rule, which the engine runs (modules/workflows/
 // inline.ts, the same behaviour as before); graphToAutomation() goes back
 // while the form can still express the graph (else null). Pure, client-safe.
+import { z } from "zod";
+import { isConfigText } from "./node-schema";
+import { filterOperators } from "@/modules/shared/filter-schema";
 import type { Automation, AutomationAction } from "@/modules/database-model/database-settings-schema";
 import type { Field } from "@/modules/shared/types";
 import { GRAPH_FORMAT, GRAPH_VERSION, type WorkflowEdge, type WorkflowGraph, type WorkflowNode } from "./graph";
@@ -35,7 +38,7 @@ export function automationToGraph(a: Automation, databaseId: string, fields: Fie
       : t.type === "form"
         ? { ...base, id: triggerId, type: "trigger.form.submitted", label: "Trigger", position: { x: 0, y: 0 }, config: { database: databaseId } }
         : t.type === "changed"
-          ? { ...base, id: triggerId, type: "trigger.record.changed", label: "Trigger", position: { x: 0, y: 0 }, config: { database: databaseId, fields: [t.field], ...(t.to ? { to: t.to } : {}) } }
+          ? { ...base, id: triggerId, type: "trigger.record.changed", label: "Trigger", position: { x: 0, y: 0 }, config: { database: databaseId, fields: [t.field], ...(!!t.to && { to: t.to }) } }
           : t.type === "overdue"
             ? { ...base, id: triggerId, type: "trigger.record.date", label: "Trigger", position: { x: 0, y: 0 }, config: { database: databaseId, field: t.field, offsetDays: 0, mode: "overdue" } }
             : {
@@ -72,10 +75,10 @@ export function automationToGraph(a: Automation, databaseId: string, fields: Fie
               left: fieldLeft(triggerId, c.field),
               op: c.op,
               value: c.value,
-              ...(c.values ? { values: c.values } : {}),
-              ...(c.to !== undefined ? { to: c.to } : {}),
-              ...(c.timeZone ? { timeZone: c.timeZone } : {}),
-              ...(c.days !== undefined ? { days: c.days } : {}),
+              ...(!!c.values && { values: c.values }),
+              ...(c.to !== undefined && { to: c.to }),
+              ...(!!c.timeZone && { timeZone: c.timeZone }),
+              ...(c.days !== undefined && { days: c.days }),
             })),
           },
         },
@@ -101,7 +104,7 @@ export function automationToGraph(a: Automation, databaseId: string, fields: Fie
     else if (action.type === "template")
       link({ ...at, type: "action.record.template", label: `Template ${i + 1}`, config: { record: "", database: databaseId, template: action.template, mode: action.mode } });
     else {
-      const values: Record<string, unknown> = { ...action.cells };
+      const values = { ...action.cells };
       for (const [fieldId, days] of Object.entries(action.dates)) values[fieldId] = `{{${triggerId}.slot.date | add_days: ${days}}}`;
       link({ ...at, type: "action.record.create", label: `Create ${i + 1}`, config: { database: databaseId, template: action.template, values } });
     }
@@ -115,6 +118,9 @@ export function automationToGraph(a: Automation, databaseId: string, fields: Fie
   };
 }
 
+const conditionOp = z.enum(filterOperators);
+const containsPlaceholder = (value: WorkflowNode["config"][string]) => isConfigText(value) && value.includes("{{");
+
 // Back to a rule, while the form can show the graph: one trigger the
 // rules know, at most one condition group (all "and", on the trigger's
 // record), then a line of actions the rules know. Otherwise null.
@@ -122,24 +128,25 @@ export function graphToAutomation(graph: WorkflowGraph, base: Pick<Automation, "
   const triggers = graph.nodes.filter((n) => n.type.startsWith("trigger."));
   if (triggers.length !== 1) return null;
   const tr = triggers[0];
-  const c = tr.config as Record<string, unknown>;
+  const c = tr.config;
   let trigger: Automation["trigger"];
   if (tr.type === "trigger.record.created" && c.includeForm !== false) trigger = { type: "created" };
   else if (tr.type === "trigger.form.submitted") trigger = { type: "form" };
   else if (tr.type === "trigger.record.changed" && Array.isArray(c.fields) && c.fields.length === 1 && c.from === undefined)
-    trigger = { type: "changed", field: String(c.fields[0]), ...(c.to ? { to: String(c.to) } : {}) };
+    trigger = { type: "changed", field: String(c.fields[0]), ...(!!c.to && { to: String(c.to) }) };
   else if (tr.type === "trigger.record.date" && c.mode === "overdue" && !c.offsetDays && !c.time) trigger = { type: "overdue", field: String(c.field) };
-  else if (tr.type === "trigger.schedule")
+  else if (tr.type === "trigger.schedule") {
+    if (c.freq !== "daily" && c.freq !== "weekly" && c.freq !== "monthly") return null;
     trigger = {
       type: "schedule",
-      freq: c.freq as "daily",
+      freq: c.freq,
       interval: Number(c.interval ?? 1),
       weekday: Number(c.weekday ?? 1),
       day: Number(c.day ?? 1),
       time: String(c.time ?? "09:00"),
       timeZone: String(c.timeZone || graph.settings.timeZone || "UTC"),
     };
-  else return null;
+  } else return null;
   const conditions: Automation["conditions"] = [];
   const actions: AutomationAction[] = [];
   let current = tr.id,
@@ -153,24 +160,33 @@ export function graphToAutomation(graph: WorkflowGraph, base: Pick<Automation, "
     if (!node || seen.has(node.id) || node.disabled || node.onError) return null;
     if (graph.edges.filter((e) => e.to.node === node.id).length !== 1) return null;
     seen.add(node.id);
-    const nc = node.config as Record<string, unknown>;
+    const nc = node.config;
     if (node.type === "logic.if") {
       if (actions.length || conditions.length) return null;
-      const group = nc.condition as { join?: string; rules?: Record<string, unknown>[] } | undefined;
-      if (!group || (group.join && group.join !== "and")) return null;
-      for (const rule of group.rules || []) {
-        if (rule.kind !== "condition") return null;
+      const group = nc.condition;
+      if (!z.util.isObject(group) || (group.join && group.join !== "and")) return null;
+      const rules = group.rules || [];
+      if (isConfigText(rules)) return null;
+      if (!Array.isArray(rules)) throw new TypeError("Invalid condition rules");
+      for (const rule of rules) {
+        if (rule == null) throw new TypeError("Invalid condition rule");
+        if (!z.util.isObject(rule) || rule.kind !== "condition") return null;
         const target = conditionField(String(rule.left));
         if (!target || target.node !== tr.id) return null;
-        if ([rule.value, rule.to, ...((rule.values as unknown[]) || [])].some((v) => typeof v === "string" && v.includes("{{"))) return null;
+        const values = rule.values || [];
+        if (isConfigText(values)) return null;
+        if (!Array.isArray(values)) throw new TypeError("Invalid condition values");
+        const op = conditionOp.safeParse(rule.op);
+        if (!op.success || !values.every(isConfigText)) return null;
+        if ([rule.value, rule.to, ...values].some(containsPlaceholder)) return null;
         conditions.push({
           field: target.field,
-          op: rule.op as Automation["conditions"][number]["op"],
+          op: op.data,
           value: String(rule.value ?? ""),
-          ...(rule.values ? { values: rule.values as string[] } : {}),
-          ...(rule.to !== undefined ? { to: String(rule.to) } : {}),
-          ...(rule.timeZone ? { timeZone: String(rule.timeZone) } : {}),
-          ...(rule.days !== undefined ? { days: Number(rule.days) } : {}),
+          ...(!!rule.values && { values }),
+          ...(rule.to !== undefined && { to: String(rule.to) }),
+          ...(!!rule.timeZone && { timeZone: String(rule.timeZone) }),
+          ...(rule.days !== undefined && { days: Number(rule.days) }),
         });
       }
       current = node.id;
@@ -179,27 +195,29 @@ export function graphToAutomation(graph: WorkflowGraph, base: Pick<Automation, "
       continue;
     }
     if (node.type === "action.record.update") {
-      const entries = Object.entries((nc.values as Record<string, unknown>) || {});
+      const entries: [string, WorkflowNode["config"][string]][] = Object.entries(nc.values || {});
       if (nc.record || nc.onlyEmpty || !entries.length) return null;
       for (const [field, value] of entries) {
-        if (typeof value === "string" && value.includes("{{")) return null;
+        if (containsPlaceholder(value)) return null;
         actions.push({ type: "set", field, value });
       }
     } else if (node.type === "notify.person") {
-      const to = nc.to as string[];
+      const to = nc.to;
       const message = String(nc.message || "");
-      if (to?.length !== 1 || nc.title || message.includes("{{") || JSON.stringify(nc.channels) !== '["inbox"]' || nc.kind !== "automation") return null;
+      if ((!Array.isArray(to) && !isConfigText(to)) || to.length !== 1 || !isConfigText(to[0])) return null;
+      if (nc.title || message.includes("{{") || JSON.stringify(nc.channels) !== '["inbox"]' || nc.kind !== "automation") return null;
       actions.push({ type: "notify", to: to[0], message });
     } else if (node.type === "action.record.template") {
       if (nc.record) return null;
       actions.push({ type: "template", template: String(nc.template), mode: nc.mode === "append" ? "append" : "empty" });
     } else if (node.type === "action.record.create" && trigger.type === "schedule") {
-      const cells: Record<string, unknown> = {};
+      const cells: Extract<AutomationAction, { type: "create" }>["cells"] = {};
       const dates: Record<string, number> = {};
-      for (const [field, value] of Object.entries((nc.values as Record<string, unknown>) || {})) {
-        const m = typeof value === "string" ? /^\{\{(n_[a-z0-9]+)\.slot\.date \| add_days: (-?\d+)\}\}$/.exec(value) : null;
+      const entries: [string, WorkflowNode["config"][string]][] = Object.entries(nc.values || {});
+      for (const [field, value] of entries) {
+        const m = isConfigText(value) ? /^\{\{(n_[a-z0-9]+)\.slot\.date \| add_days: (-?\d+)\}\}$/.exec(value) : null;
         if (m && m[1] === tr.id) dates[field] = Number(m[2]);
-        else if (typeof value === "string" && value.includes("{{")) return null;
+        else if (containsPlaceholder(value)) return null;
         else cells[field] = value;
       }
       actions.push({ type: "create", template: String(nc.template || ""), cells, dates });

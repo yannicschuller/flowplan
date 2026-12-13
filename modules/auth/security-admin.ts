@@ -37,7 +37,7 @@ import {
   securityLogMode,
   securityRetentionDays,
 } from "./security-events";
-import { SECURITY_THRESHOLDS } from "./security-detect";
+import { SECURITY_THRESHOLDS, type ProbeEvidence } from "./security-detect";
 import { isSecurityKind, securityRules, type SecurityRule } from "@/modules/i18n/security-kinds";
 import { incidentThreshold, notificationPrefs } from "@/modules/notifications/notification-prefs";
 import type { Identity } from "@/modules/shared/types";
@@ -45,6 +45,7 @@ import { authHooks } from "./auth-hooks";
 import { ct } from "@/modules/platform/content-locale";
 import { proxyAuthConfig, wideTrustedProxies } from "./proxy-auth-config";
 
+const isSecurityRule = (rule: string): rule is SecurityRule => rule in securityRules;
 const HOUR = 3_600_000,
   DAY = 24 * HOUR;
 const se = securityEventsTable,
@@ -93,7 +94,7 @@ export const eventFilterSchema = z.object({
   before: z.coerce.number().int().positive().optional(),
   limit: z.coerce.number().int().min(1).max(500).default(100),
 });
-export async function securityEvents(input: unknown) {
+export async function securityEvents(input: Parameters<typeof eventFilterSchema.parse>[0]) {
   const f = eventFilterSchema.parse(input);
   const rows: EventRow[] = await orm
     .select(EVENT)
@@ -158,7 +159,7 @@ type IncidentRow = {
   resolved_at: number | null;
   resolver: string | null;
 };
-export async function securityIncidents(input: unknown) {
+export async function securityIncidents(input: Parameters<typeof incidentFilterSchema.parse>[0]) {
   const f = incidentFilterSchema.parse(input);
   // Raw: sql.ilike() (ILIKE on PostgreSQL, LIKE on SQLite) and the search
   // fragments built as text.
@@ -175,7 +176,7 @@ export async function securityIncidents(input: unknown) {
       args.push(`${q}%`);
     }
     // The rule's title in German or English ("Abtasten", "probing").
-    const rules = (Object.keys(securityRules) as SecurityRule[]).filter((r) => `${securityRules[r].de}\n${securityRules[r].en}`.toLowerCase().includes(q));
+    const rules = Object.keys(securityRules).filter(isSecurityRule).filter((r) => `${securityRules[r].de}\n${securityRules[r].en}`.toLowerCase().includes(q));
     if (rules.length) {
       text.push(`i.rule IN (${rules.map(() => "?").join(",")})`);
       args.push(...rules);
@@ -233,9 +234,9 @@ export async function securityIncidents(input: unknown) {
 const MINUTE = 60_000;
 // The events a rule looked at: the same address, account or person around
 // the incident's time (the rule's window before the first event).
-function incidentScope(i: { rule: string; key: string; actor_id: string | null; address_key: string; network: string }): { where: SQL; before: number } {
+function incidentScope(i: { rule: string; key: string; actor_id: string | null; address_key: string; network: string }) {
   const T = SECURITY_THRESHOLDS;
-  switch (i.rule as SecurityRule) {
+  switch (i.rule) {
     case "brute_force_account":
       return { where: eq(se.subject_key, i.key), before: T.window };
     case "brute_force_address":
@@ -279,10 +280,10 @@ function incidentScope(i: { rule: string; key: string; actor_id: string | null; 
 }
 
 // Why the rule fired, in words, with its thresholds.
-function ruleReason(rule: SecurityRule) {
+function ruleReason(rule: string) {
   const T = SECURITY_THRESHOLDS;
   const min = (ms: number) => Math.round(ms / MINUTE);
-  const r: Record<SecurityRule, [string, string]> = {
+  const r = {
     brute_force_account: [`Mindestens ${T.accountFailures} fehlgeschlagene oder abgewiesene Anmeldungen bei demselben Konto innerhalb von ${min(T.window)} Minuten.`, `At least ${T.accountFailures} failed or refused sign-ins on the same account within ${min(T.window)} minutes.`],
     brute_force_address: [`Mindestens ${T.addressFailures} fehlgeschlagene Anmeldungen von derselben Adresse innerhalb von ${min(T.window)} Minuten.`, `At least ${T.addressFailures} failed sign-ins from the same address within ${min(T.window)} minutes.`],
     credential_stuffing: [`Von derselben Adresse wurden in ${min(T.window)} Minuten mindestens ${T.stuffingAccounts} verschiedene Konten probiert – typisch für geleakte Passwortlisten.`, `At least ${T.stuffingAccounts} different accounts were tried from the same address within ${min(T.window)} minutes – typical of leaked password lists.`],
@@ -299,8 +300,8 @@ function ruleReason(rule: SecurityRule) {
     probing: [`Mindestens ${T.probes} verschiedene Anfragen an die API mit der Antwort 401, 403 oder 404 von derselben Adresse innerhalb von ${min(T.probeWindow)} Minuten – jemand probiert Adressen, IDs oder Zugänge durch. Derselbe Pfad zählt nur einmal.`, `At least ${T.probes} different API requests answered with 401, 403 or 404 from the same address within ${min(T.probeWindow)} minutes – someone is trying addresses, IDs or access. The same path counts only once.`],
     emergency_requests: [`Mindestens ${T.emergencyRequests} Anfragen auf Notfallzugriff für dasselbe Konto oder von derselben Person innerhalb von ${min(T.emergencyWindow) / 60} Stunden.`, `At least ${T.emergencyRequests} emergency access requests for the same account or by the same person within ${min(T.emergencyWindow) / 60} hours.`],
     injection_attempts: [`Mindestens ${T.contentAttempts} abgewiesene Versuche in einer Stunde, über Inhalte interne Adressen (SSRF) oder gefährliches Markup einzuschleusen.`, `At least ${T.contentAttempts} refused attempts within an hour to sneak in internal addresses (SSRF) or dangerous markup through content.`],
-  };
-  return r[rule] ?? ["", ""];
+  } satisfies Record<SecurityRule, [string, string]>;
+  return isSecurityRule(rule) ? r[rule] : ["", ""];
 }
 
 export async function securityIncident(incidentId: string) {
@@ -369,11 +370,11 @@ export async function securityIncident(incidentId: string) {
         or(isNull(sb.until), gt(sb.until, Date.now())),
       ),
     );
-  let evidence: unknown = null;
+  let evidence: ProbeEvidence | null = null;
   try {
     evidence = i.evidence ? JSON.parse(i.evidence) : null;
   } catch {}
-  const [de, en] = ruleReason(i.rule as SecurityRule);
+  const [de, en] = ruleReason(i.rule);
   return {
     id: i.id,
     rule: i.rule,
@@ -409,7 +410,7 @@ export async function securityIncident(incidentId: string) {
     devices: await group("device"),
     successes: successes.map((x) => ({ who: x.name || x.email || x.subject, n: x.n })),
     blocked,
-    evidence: evidence as { since: number; until: number; statuses: Record<string, number>; paths: { path: string; status: number; count: number }[] } | null,
+    evidence,
     events: rows.map((e) => ({
       id: e.id,
       at: e.at,
@@ -641,7 +642,7 @@ export async function securityOverview(now = Date.now(), viewer: Identity | null
     tokens: await tokens(),
     links: await links(),
     blocks: (await blockList(now)).map((b) => ({ id: b.id, kind: b.kind, label: b.label, reason: b.reason, createdAt: b.created_at, until: b.until, creator: b.creator })),
-    rules: (Object.keys(securityRules) as SecurityRule[]).map((rule) => ({
+    rules: Object.keys(securityRules).filter(isSecurityRule).map((rule) => ({
       rule,
       severity: securityRules[rule].severity,
       active: rule !== "impossible_travel" || countryHeaderConfigured(),
@@ -684,7 +685,7 @@ const actionSchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("publication.end"), pageId: z.string().uuid() }),
 ]);
 
-export async function securityAction(admin: Identity, input: unknown, requestHeaders: Headers, now = Date.now()) {
+export async function securityAction(admin: Identity, input: Parameters<typeof actionSchema.parse>[0], requestHeaders: Headers, now = Date.now()) {
   const b = actionSchema.parse(input);
   const own = clientAddress(requestHeaders);
   switch (b.action) {
@@ -797,6 +798,6 @@ export async function securityExport(format: "csv" | "json", now = Date.now()) {
     return /[",\r\n;]/.test(text) || text !== v ? `"${text.replace(/"/g, '""')}"` : text;
   };
   const head = Object.keys(records[0] || { time: "", event: "", severity: "", user: "", subject: "", network: "", address: "", country: "", device: "", detail: "" });
-  const csv = [head.join(","), ...records.map((r) => head.map((k) => cell(String(r[k as keyof typeof r] ?? ""))).join(","))].join("\r\n");
+  const csv = [head.join(","), ...records.map((r) => Object.values(r).map((value) => cell(String(value ?? ""))).join(","))].join("\r\n");
   return { name: `${name}.csv`, type: "text/csv; charset=utf-8", body: "﻿" + csv };
 }

@@ -3,6 +3,7 @@ import { DatabaseSync } from "node:sqlite";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { join } from "node:path";
 import { diagramPng } from "../helpers/png";
+import { createdResult } from "../helpers/created-result";
 
 // Flashcards on a public link (docs/specs/flashcards.md §7.3): a published
 // deck shows its cards to browse (a click turns one) and to practise
@@ -21,14 +22,14 @@ const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
 async function deck(page: Page, title: string, space?: "private") {
   await page.request.post("/api/auth/demo", { headers: { origin } });
   const boot = await (await page.request.get("/api/bootstrap")).json();
-  const command = async (data: Record<string, unknown>) => {
+  const command = async <Input extends { action: string }>(data: Input) => {
     const response = await page.request.post("/api/command", { headers: { origin }, data });
     expect(response.ok(), await response.text()).toBe(true);
     return response.json();
   };
   const spaceId = space ? (await command({ action: "space.create", workspaceId: boot.workspace.id, name: `Privat ${Date.now()}`, private: true })).id : boot.spaces[0].id;
   const { id: pageId } = await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId, title, kind: "database", databaseKind: "flashcards" });
-  const row = async (cells: Record<string, unknown>) => (await command({ action: "row.create", pageId, cells })).id as string;
+  const row = async (cells: { title: string; back: string; type?: string }) => createdResult(await command({ action: "row.create", pageId, cells })).id;
   await row({ title: "¿Dónde está la estación?", back: "Wo ist der Bahnhof?" });
   await row({ title: "Me llamo {{c1::Ana}} y vivo en {{c2::Madrid}}.", back: "", type: "Lückentext" });
   await row({ title: "gracias", back: "danke", type: "Antwort eintippen" });
@@ -58,7 +59,7 @@ test("a published deck: browse, practise in the browser only, delete the progres
   await expect(page.locator(".public-flashcard-turn").first()).toHaveAttribute("aria-pressed", "false");
   await expect(page.locator(".public-flashcard-reveal")).toHaveCount(0);
 
-  const context = await browser.newContext({ ...(info.project.use.viewport ? { viewport: info.project.use.viewport } : {}), isMobile: info.project.name === "mobile", hasTouch: info.project.name === "mobile", locale: "de-DE" });
+  const context = await browser.newContext({ ...(!!info.project.use.viewport && { viewport: info.project.use.viewport }), isMobile: info.project.name === "mobile", hasTouch: info.project.name === "mobile", locale: "de-DE" });
   const visitor = await context.newPage();
   const errors: string[] = [];
   visitor.on("pageerror", (e) => errors.push(e.message));
@@ -144,7 +145,7 @@ test("a share link with a password: the cards only after it, practice included",
   expect((await anonymous.request.get(`${origin}/api/share/${token}?study=1&pageId=${pageId}`)).status()).toBe(401);
   await anonymous.close();
 
-  const context = await browser.newContext({ ...(info.project.use.viewport ? { viewport: info.project.use.viewport } : {}), isMobile: info.project.name === "mobile", hasTouch: info.project.name === "mobile", locale: "de-DE" });
+  const context = await browser.newContext({ ...(!!info.project.use.viewport && { viewport: info.project.use.viewport }), isMobile: info.project.name === "mobile", hasTouch: info.project.name === "mobile", locale: "de-DE" });
   const visitor = await context.newPage();
   await visitor.goto(`${origin}/share/${token}`);
   await expect(visitor.getByRole("heading", { name: "Passwort erforderlich" })).toBeVisible();
@@ -166,7 +167,7 @@ test("a share link with a password: the cards only after it, practice included",
 
 // A browser context for another person or device, like the project's.
 const contextFor = (browser: Browser, info: TestInfo, extra: Parameters<Browser["newContext"]>[0] = {}) =>
-  browser.newContext({ ...(info.project.use.viewport ? { viewport: info.project.use.viewport } : {}), isMobile: info.project.name === "mobile", hasTouch: info.project.name === "mobile", locale: "de-DE", ...extra });
+  browser.newContext({ ...(!!info.project.use.viewport && { viewport: info.project.use.viewport }), isMobile: info.project.name === "mobile", hasTouch: info.project.name === "mobile", locale: "de-DE", ...extra });
 
 test("\"In K-Note lernen\" starts the session of the view with the person's own state", async ({ page }, info) => {
   const title = `Lernlink ${info.project.name} ${Date.now()}`;

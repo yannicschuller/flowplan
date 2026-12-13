@@ -116,7 +116,10 @@ test("server catalogues load on first use: English before, the language after, o
   // … a synchronous text before the catalogue is English, not an error …
   const warn = console.warn;
   const warned: string[] = [];
-  console.warn = (...args: unknown[]) => void warned.push(args.join(" "));
+  console.warn = (...args: unknown[]) => {
+    warned.push(args.join(" "));
+    return undefined;
+  };
   try {
     assert.equal(translate("zh")("Anmelden", "Sign in"), "Sign in");
     translate("zh")("Abmelden", "Sign out");
@@ -225,7 +228,7 @@ test("label helpers rendered in English carry no German words", async () => {
   const person = { id: "p", name: "Owner", type: "person" as const };
   const relation = { id: "r", name: "Project", type: "relation" as const, relationPage: "x" };
   const row = (cells: Record<string, unknown>) =>
-    ({ id: "1", page_id: "p", cells, position: 0, created_at: "", updated_at: "" }) as unknown as import("../modules/shared/types").Row;
+    ({ id: "1", page_id: "p", cells, position: 0, created_at: "", updated_at: "" }) as import("../modules/shared/types").Row;
   for (const field of [select, checkbox, person, relation])
     for (const group of databaseGroups([row({ p: "ghost", r: "missing" })], field as import("../modules/shared/types").Field, {}, [], en))
       rendered.push(group.label);

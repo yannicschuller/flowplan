@@ -23,9 +23,8 @@ const { quotaRules, quotaSettings } = await import("../modules/ai/quota");
 const { modelRules } = await import("../modules/ai/model-policy");
 const { familyModel, allModel } = await import("../modules/admin-console/limits-file");
 import type { Identity } from "../modules/shared/types";
-import type { LimitsImportResult } from "../modules/admin-console/limits-file";
+import { z } from "zod";
 
-type Json = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 async function person(name: string, groups: string[] = []): Promise<Identity> {
   const uid = id();
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${uid}@example.test`);
@@ -56,7 +55,24 @@ await command(admin, {
   },
 });
 
-const sample = () => ({
+type SamplePlan = {
+  group: string; kind: string; name_de?: string; storageMb?: number; uploadMb?: number; workspaces?: number | null;
+  aiActions?: number | null; aiModels?: string; aiModel?: string; aiAfter?: string; aiTokens?: number;
+  prioritySupport?: boolean; order?: number; highlight?: boolean;
+  paddle?: { name: string; taxCategory: string };
+  creem?: { name: string; description: string; taxCategory: string };
+  prices?: { interval: string; eur: number; usd: number }[];
+  _ids?: { productId: string };
+};
+type SampleQuota = {
+  unit: string; defaultActions?: number; defaultAfter: string; instanceCapUsd?: number;
+  defaultTokens?: number; instanceCapTokens?: number;
+};
+type SampleFile = {
+  version: number; archiveMissing: boolean; plans: SamplePlan[];
+  flowplan: { defaults: { storageMb: number; uploadMb: number }; aiQuota: SampleQuota; moreLimitsUrl: string; removeMissing?: boolean };
+};
+const sample = (): SampleFile => ({
   version: 1,
   archiveMissing: false,
   plans: [
@@ -85,7 +101,61 @@ const sample = () => ({
     moreLimitsUrl: "https://billing.flowplan.org/preise",
   },
 });
-const importFile = async (file: unknown, dryRun: boolean, who: Identity = admin) => (await command(who, { action: "admin.limitsImport", file, dryRun })) as LimitsImportResult;
+function assertRawReply<T, S extends z.ZodObject>(reply: T, schema: S): asserts reply is T & z.input<S> {
+  schema.parse(reply);
+}
+
+const issue = z.object({ path: z.string(), code: z.string(), allowed: z.array(z.string()).optional(), value: z.string().optional() });
+const side = z.object({ actions: z.number().nullable(), limit: z.number().nullable(), after: z.string().nullable(), afterLimit: z.number().nullish() }).nullable();
+const limitValue = z.union([z.number(), z.string(), z.boolean(), z.null()]);
+const changes = z.discriminatedUnion("area", [
+  z.object({ area: z.literal("limits"), name: z.string(), field: z.string(), before: limitValue, after: limitValue }),
+  z.object({ area: z.literal("setting"), field: z.string(), after: limitValue }),
+  z.object({ area: z.literal("quota"), name: z.string(), scope: z.string(), before: side, after: side }),
+  z.object({ area: z.literal("model"), name: z.string() }),
+  z.object({ area: z.literal("limitsRemoved"), name: z.string() }),
+]);
+const imported = z.object({
+  ok: z.boolean(), applied: z.boolean(), errors: z.array(issue), notes: z.array(issue), changes: z.array(changes),
+});
+const limitsFile = z.object({
+  version: z.number(),
+  plans: z.array(z.object({
+    group: z.string(), aiModels: z.string().optional(), aiActions: z.number().optional(),
+    aiTokens: z.number().nullish(), aiAfter: z.string().optional(), aiAfterTokens: z.number().nullish(),
+    transcribeMinutes: z.number().optional(), transcribeMaxMinutes: z.number().optional(),
+    transcribeLive: z.boolean().optional(), publicMinAgeDays: z.number().optional(),
+    publicDaily: z.number().optional(), callsMediaServer: z.boolean().optional(),
+  })),
+  flowplan: z.object({
+    groups: z.array(z.object({ workspaceGroup: z.object({ group: z.string() }) })).optional(),
+    aiQuota: z.object({
+      unit: z.string(), defaultTokens: z.number().optional(), defaultActions: z.number().optional(),
+      defaultAfter: z.string().optional(), defaultAfterTokens: z.number().optional(),
+    }),
+  }),
+  _skipped: z.array(z.string()).optional(),
+});
+const exportFile = async () => {
+  const file = await command(admin, { action: "admin.limitsExport" });
+  assertRawReply(file, limitsFile);
+  return file;
+};
+function copyFile(file: z.input<typeof limitsFile>) {
+  const copy: unknown = JSON.parse(JSON.stringify(file));
+  assertRawReply(copy, limitsFile);
+  return copy;
+}
+function planFor(file: z.input<typeof limitsFile>, group: string) {
+  const plan = file.plans.find((p) => p.group === group);
+  assert.ok(plan, group);
+  return plan;
+}
+const importFile = async <File extends string | { version: number }>(file: File, dryRun: boolean, who: Identity = admin) => {
+  const result = await command(who, { action: "admin.limitsImport", file, dryRun });
+  assertRawReply(result, imported);
+  return result;
+};
 const snapshot = async () => ({
   limits: await all("SELECT target,limits FROM group_limits ORDER BY target"),
   quota: await all("SELECT scope,target,exempt,limits,after_model,after_kind FROM ai_quota_rules ORDER BY scope,target"),
@@ -106,15 +176,15 @@ test("model families: the instance's model of a family, “all” the most capab
 
 test("validation: every error with its JSON path, nothing written", async () => {
   const before = await snapshot();
-  const bad = sample() as Json;
+  const bad = sample();
   bad.plans[0].storageMb = -5;
   bad.plans[0].aiAfter = "gpt-9";
   bad.plans[1].kind = "premium";
-  bad.plans[2].typo = 1;
+  Object.assign(bad.plans[2], { typo: 1 });
   bad.plans.push({ group: "Flowplan Team", kind: "team" }, { group: "Flowplan Team", kind: "team" });
   bad.flowplan.moreLimitsUrl = "ftp://x";
-  bad.flowplan.aiQuota.period = "decade";
-  bad.flowplan.colour = "blue";
+  Object.assign(bad.flowplan.aiQuota, { period: "decade" });
+  Object.assign(bad.flowplan, { colour: "blue" });
   const r = await importFile(JSON.stringify(bad), true);
   assert.equal(r.ok, false);
   const paths = r.errors.map((e) => `${e.path} ${e.code}`).sort();
@@ -129,7 +199,7 @@ test("validation: every error with its JSON path, nothing written", async () => 
   ]);
   assert.deepEqual(r.changes, []);
   // A model the instance does not know: the list of the allowed ones.
-  const model = sample() as Json;
+  const model = sample();
   model.plans[0].aiAfter = "gpt-9";
   const m = await importFile(model, true);
   assert.deepEqual(m.errors, [{ path: "plans[0].aiAfter", code: "unknown_model", value: "gpt-9", allowed: [MODELS.haiku, MODELS.opus, MODELS.sonnet].sort() }]);
@@ -142,7 +212,7 @@ test("validation: every error with its JSON path, nothing written", async () => 
 });
 
 test("a file exported by flowplan-billing with Creem's plan keys is accepted", async () => {
-  const file = sample() as Json;
+  const file = sample();
   delete file.plans[0].paddle;
   file.plans[0].creem = { name: "Flowplan Plus", description: "", taxCategory: "saas" };
   const r = await importFile(JSON.stringify(file), true);
@@ -211,14 +281,15 @@ test("export → import round trip has no changes; workspace groups by name; _sk
   await run("INSERT INTO groups(id,workspace_id,name) VALUES(?,?,?)", gid, wid, "Design");
   await run("INSERT INTO group_limits(target,limits,updated_at) VALUES(?,?,?)", gid, JSON.stringify({ storageMb: 3000 }), Date.now());
   await run("INSERT INTO ai_quota_rules(scope,target,exempt,limits,updated_at) VALUES('role','guest',0,?,?)", JSON.stringify({ day: 1 }), Date.now());
-  const file = (await command(admin, { action: "admin.limitsExport" })) as Json;
+  const file = await exportFile();
   assert.equal(file.version, 1);
-  const plus = file.plans.find((p: Json) => p.group === "Flowplan Plus");
+  const plus = planFor(file, "Flowplan Plus");
   assert.deepEqual(plus, { group: "Flowplan Plus", kind: "plan", storageMb: 25600, uploadMb: 1024, aiActions: 1000, aiAfter: "haiku", aiModels: "sonnet" });
-  assert.deepEqual(file.plans.find((p: Json) => p.group === "Flowplan Pro").aiModels, "all");
-  assert.deepEqual(file.plans.find((p: Json) => p.group === "Flowplan +50 GB"), { group: "Flowplan +50 GB", kind: "addon", storageMb: 51200 });
+  assert.deepEqual(planFor(file, "Flowplan Pro").aiModels, "all");
+  assert.deepEqual(planFor(file, "Flowplan +50 GB"), { group: "Flowplan +50 GB", kind: "addon", storageMb: 51200 });
   assert.deepEqual(file.flowplan.groups, [{ workspaceGroup: { workspace: "Agentur", group: "Design" }, kind: "plan", storageMb: 3000 }]);
   assert.deepEqual(file.flowplan.aiQuota, { period: "month", unit: "cost", costPerAction: 0.02, defaultActions: 30, defaultAfter: "off", instanceCapUsd: 50 });
+  assert.ok(file._skipped);
   assert.ok(file._skipped.some((s: string) => s.includes("role guest")));
   const r = await importFile(JSON.stringify(file), true);
   assert.deepEqual([r.ok, r.changes], [true, []]);
@@ -228,7 +299,7 @@ test("export → import round trip has no changes; workspace groups by name; _sk
 
 test("one transaction: a failing write leaves everything as it was", async () => {
   const before = await snapshot();
-  const file = sample() as Json;
+  const file = sample();
   file.plans[0].storageMb = 30000;
   file.flowplan.defaults.storageMb = 700;
   // A trigger makes the AI rule's write fail after the limits were written.
@@ -253,7 +324,7 @@ test("one transaction: a failing write leaves everything as it was", async () =>
 test("removeMissing: directory groups not in the file lose their limits and rules; default keeps them", async () => {
   await run("INSERT INTO group_limits(target,limits,updated_at) VALUES(?,?,?)", "dir:Old plan", JSON.stringify({ storageMb: 1 }), Date.now());
   await run("INSERT INTO ai_model_rules(scope,target,model,kind,updated_at) VALUES('group','dir:Old plan',?,'anthropic',?)", MODELS.haiku, Date.now());
-  const file = sample() as Json;
+  const file = sample();
   assert.deepEqual((await importFile(file, true)).changes, []);
   file.flowplan.removeMissing = true;
   const r = await importFile(file, false);
@@ -270,7 +341,7 @@ test("removeMissing: directory groups not in the file lose their limits and rule
 });
 
 test("changes: before → after; null removes; an add-on with actions gets an AI rule", async () => {
-  const file = sample() as Json;
+  const file = sample();
   file.plans[0].storageMb = 2000;
   file.plans[1].aiAfter = "off";
   file.plans[2].aiActions = 500;
@@ -285,14 +356,14 @@ test("changes: before → after; null removes; an add-on with actions gets an AI
   assert.deepEqual(addon?.limits, { month: 10 });
   assert.ok((await modelRules()).some((m) => m.target === "dir:Flowplan Team" && m.model === MODELS.sonnet));
   // aiActions null removes the group's rule.
-  const remove = sample() as Json;
+  const remove = sample();
   remove.plans[0].aiActions = null;
   await importFile(remove, false);
   assert.equal((await quotaRules()).find((q) => q.target === "dir:Flowplan Plus"), undefined);
 });
 
 test("AI families need a model of the instance; cost needs the right currency", async () => {
-  const file = sample() as Json;
+  const file = sample();
   await command(admin, { action: "admin.ai", settings: { currency: "EUR" } });
   try {
     const r = await importFile(file, true);
@@ -322,14 +393,14 @@ test("AI families need a model of the instance; cost needs the right currency", 
 test("members and API tokens are refused", async () => {
   await assert.rejects(command(member, { action: "admin.limitsImport", file: sample(), dryRun: true }), (e: { status?: number }) => e.status === 403);
   await assert.rejects(command(member, { action: "admin.limitsExport" }), (e: { status?: number }) => e.status === 403);
-  const token = { ...admin, apiScope: "write" } as Identity;
+  const token: Identity = { ...admin, apiScope: "write" };
   await assert.rejects(command(token, { action: "admin.limitsExport" }), (e: { status?: number }) => e.status === 403);
   await assert.rejects(command(token, { action: "admin.limitsImport", file: sample(), dryRun: true }), (e: { status?: number }) => e.status === 403);
 });
 
 test("aiTokens: tokens per period directly with the unit tokens, aiActions still read; cost needs actions", async () => {
   // The instance counts in cost: tokens alone are an error, next to actions a note.
-  const costly = sample() as Json;
+  const costly = sample();
   costly.plans[0].aiTokens = 5_000_000;
   delete costly.plans[0].aiActions;
   costly.flowplan.aiQuota.defaultTokens = 150_000;
@@ -340,14 +411,14 @@ test("aiTokens: tokens per period directly with the unit tokens, aiActions still
     refused.errors.map((e) => `${e.path} ${e.code} ${e.value}`).sort(),
     ["flowplan.aiQuota.defaultTokens tokens_need_unit cost", "plans[0].aiTokens tokens_need_unit cost"],
   );
-  const both = sample() as Json;
+  const both = sample();
   both.plans[0].aiTokens = 5_000_000;
   const ignored = await importFile(both, true);
   assert.equal(ignored.ok, true);
   assert.deepEqual(ignored.notes.filter((n) => n.code !== "capped"), [{ path: "plans[0].aiTokens", code: "tokens_ignored", value: "cost" }]);
 
   // With the unit tokens: aiTokens without conversion, and it wins over aiActions.
-  const file = sample() as Json;
+  const file = sample();
   file.flowplan.aiQuota = { unit: "tokens", defaultTokens: 150_000, defaultAfter: "off", instanceCapTokens: 900_000_000 };
   file.plans[0].aiTokens = 5_000_000;
   file.plans[1].aiTokens = 20_000_000;
@@ -369,28 +440,28 @@ test("aiTokens: tokens per period directly with the unit tokens, aiActions still
   assert.deepEqual(rules["instance|"].limits, { month: 900_000_000 });
 
   // The export writes aiTokens (and defaultTokens) in the unit tokens; the round trip has no changes.
-  const exported = (await command(admin, { action: "admin.limitsExport" })) as Json;
-  const plus = exported.plans.find((p: Json) => p.group === "Flowplan Plus");
+  const exported = await exportFile();
+  const plus = planFor(exported, "Flowplan Plus");
   assert.equal(plus.aiTokens, 5_000_000);
   assert.equal(plus.aiActions, undefined);
-  assert.equal(exported.plans.find((p: Json) => p.group === "Flowplan Old").aiTokens, 1_000_000);
+  assert.equal(planFor(exported, "Flowplan Old").aiTokens, 1_000_000);
   assert.equal(exported.flowplan.aiQuota.defaultTokens, 150_000);
   assert.equal(exported.flowplan.aiQuota.defaultActions, undefined);
   assert.equal(exported.flowplan.aiQuota.unit, "tokens");
   const again = await importFile(JSON.stringify(exported), true);
   assert.deepEqual([again.ok, again.changes, again.notes], [true, [], []]);
   // aiTokens null removes the rule, as aiActions null does.
-  const remove = JSON.parse(JSON.stringify(exported)) as Json;
-  remove.plans.find((p: Json) => p.group === "Flowplan Old").aiTokens = null;
+  const remove = copyFile(exported);
+  planFor(remove, "Flowplan Old").aiTokens = null;
   await importFile(remove, false);
   assert.equal((await quotaRules()).find((q) => q.target === "dir:Flowplan Old"), undefined);
 });
 
 test("aiAfterTokens: the limit of the model after the quota, tokens only; export and import round trip", async () => {
-  const base = (await command(admin, { action: "admin.limitsExport" })) as Json;
+  const base = await exportFile();
   assert.equal(base.flowplan.aiQuota.unit, "tokens");
-  const file = JSON.parse(JSON.stringify(base)) as Json;
-  const plus = file.plans.find((p: Json) => p.group === "Flowplan Plus");
+  const file = copyFile(base);
+  const plus = planFor(file, "Flowplan Plus");
   plus.aiAfter = "haiku";
   plus.aiAfterTokens = 20_000_000;
   file.flowplan.aiQuota.defaultAfter = "haiku";
@@ -405,13 +476,13 @@ test("aiAfterTokens: the limit of the model after the quota, tokens only; export
   assert.equal(rules["group|dir:Flowplan Plus"].after, MODELS.haiku);
   assert.deepEqual(rules["default|"].afterLimits, { month: 1_000_000 });
   // Exported again, and a round trip without changes.
-  const exported = (await command(admin, { action: "admin.limitsExport" })) as Json;
-  assert.equal(exported.plans.find((p: Json) => p.group === "Flowplan Plus").aiAfterTokens, 20_000_000);
+  const exported = await exportFile();
+  assert.equal(planFor(exported, "Flowplan Plus").aiAfterTokens, 20_000_000);
   assert.equal(exported.flowplan.aiQuota.defaultAfterTokens, 1_000_000);
   assert.deepEqual((await importFile(JSON.stringify(exported), true)).changes, []);
   // null: unlimited again; "off" drops the limit with the model.
-  const open = JSON.parse(JSON.stringify(exported)) as Json;
-  open.plans.find((p: Json) => p.group === "Flowplan Plus").aiAfterTokens = null;
+  const open = copyFile(exported);
+  planFor(open, "Flowplan Plus").aiAfterTokens = null;
   open.flowplan.aiQuota.defaultAfter = "off";
   await importFile(open, false);
   const after = Object.fromEntries((await quotaRules()).map((r) => [`${r.scope}|${r.target}`, r]));
@@ -420,7 +491,7 @@ test("aiAfterTokens: the limit of the model after the quota, tokens only; export
   assert.equal(after["default|"].after, undefined);
   assert.equal(await one("SELECT 1 x FROM ai_quota_rules WHERE scope='default' AND after_limits IS NOT NULL"), undefined);
   // With the unit cost: an error that explains it.
-  const cost = JSON.parse(JSON.stringify(exported)) as Json;
+  const cost = copyFile(exported);
   cost.flowplan.aiQuota = { unit: "cost", defaultAfter: "haiku", defaultAfterTokens: 5 };
   const refused = await importFile(cost, true);
   assert.ok(refused.errors.some((e) => e.path === "flowplan.aiQuota.defaultAfterTokens" && e.code === "tokens_need_unit"), JSON.stringify(refused.errors));
@@ -475,12 +546,13 @@ test("transcription (#817) and public sharing (#819): per plan and group, null r
   assert.deepEqual((await importFile(file(), false)).changes, []);
 
   // The export writes them; its round trip has no changes.
-  const exported = (await command(admin, { action: "admin.limitsExport" })) as Json;
-  const plus = exported.plans.find((p: Json) => p.group === "Flowplan Plus");
+  const exported = await exportFile();
+  const plus = planFor(exported, "Flowplan Plus");
   assert.deepEqual([plus.transcribeMinutes, plus.transcribeMaxMinutes, plus.transcribeLive, plus.publicMinAgeDays, plus.publicDaily], [600, 60, true, 7, 20]);
-  assert.equal(exported.plans.find((p: Json) => p.group === "Flowplan Pro").transcribeLive, false);
-  assert.equal("transcribeMinutes" in exported.plans.find((p: Json) => p.group === "Flowplan +50 GB"), false);
-  assert.deepEqual(exported.flowplan.groups.find((g: Json) => g.workspaceGroup?.group === "Design"), { workspaceGroup: { workspace: "Agentur", group: "Design" }, kind: "plan", transcribeMinutes: 120 });
+  assert.equal(planFor(exported, "Flowplan Pro").transcribeLive, false);
+  assert.equal("transcribeMinutes" in planFor(exported, "Flowplan +50 GB"), false);
+  assert.ok(exported.flowplan.groups);
+  assert.deepEqual(exported.flowplan.groups.find((g) => g.workspaceGroup?.group === "Design"), { workspaceGroup: { workspace: "Agentur", group: "Design" }, kind: "plan", transcribeMinutes: 120 });
   assert.deepEqual((await importFile(JSON.stringify(exported), true)).changes, []);
 
   // null removes the group's value; an add-on gets them only when given.
@@ -543,9 +615,9 @@ test("the media server for calls: callsMediaServer per plan (boolean or string),
   assert.equal(details.values.mediaServer, true);
   assert.deepEqual(details.sources.mediaServer, { from: "group", group: "dir:Flowplan Plus" });
   // The export writes it; its round trip has no changes.
-  const exported = (await command(admin, { action: "admin.limitsExport" })) as Json;
-  assert.equal(exported.plans.find((p: Json) => p.group === "Flowplan Plus").callsMediaServer, true);
-  assert.equal(exported.plans.find((p: Json) => p.group === "Flowplan Pro").callsMediaServer, false);
+  const exported = await exportFile();
+  assert.equal(planFor(exported, "Flowplan Plus").callsMediaServer, true);
+  assert.equal(planFor(exported, "Flowplan Pro").callsMediaServer, false);
   assert.deepEqual((await importFile(JSON.stringify(exported), true)).changes, []);
   // Anything but a boolean or "true"/"false" is refused with its path.
   const refused = await importFile({ version: 1, plans: [{ group: "Flowplan Plus", kind: "plan", callsMediaServer: "yes" }] }, true);
@@ -572,7 +644,7 @@ test("byte-identical: the export text, a unit change's dry run and the stored ro
   await run("INSERT INTO group_limits(target,limits,updated_at) VALUES(?,?,?)", solo, JSON.stringify({ storageMb: 300, storageMode: "add" }), 1);
   await run("INSERT INTO ai_quota_rules(scope,target,exempt,limits,updated_at) VALUES('user',?,0,?,?)", member.id, JSON.stringify({ month: 2 }), 1);
   try {
-    const file = (await command(admin, { action: "admin.limitsExport" })) as Json;
+    const file = await exportFile();
     const ids = (s: string) => s.replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g, (m) => (m === gid ? "<gid>" : m === solo ? "<solo>" : m === member.id ? "<member>" : "<id>"));
     const text = ids(JSON.stringify({ ...file, _exportedAt: "<at>" }));
     // Another unit: the rules the file leaves alone, the single person's by name, lose their numbers.

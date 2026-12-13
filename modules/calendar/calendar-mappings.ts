@@ -5,7 +5,7 @@
 // adapters, pulling and pushing – stays in calendar-sync.ts, which
 // re-exports these.
 import { z } from "zod";
-import { and, eq } from "drizzle-orm";
+import { and, eq, getTableColumns, sql } from "drizzle-orm";
 import { audit, id } from "@/modules/platform/db";
 import { changes as changed, orm } from "@/modules/platform/orm";
 import { calendarSyncMappingsTable } from "@/modules/platform/db-schema/calendar-sync-mappings";
@@ -18,6 +18,7 @@ import { scheduleFields } from "@/modules/database-model/database-timeline";
 import { openSecret } from "@/modules/platform/secret-box";
 import { canonicalUrl } from "./caldav-client";
 import type { CalendarSyncProvider } from "./calendar-sync-view";
+import type { CommandRunner } from "@/modules/platform/command-runner";
 import type { Field, Identity, View } from "@/modules/shared/types";
 
 export type ConnectionRow = {
@@ -41,8 +42,8 @@ export const caldavAad = (connectionId: string) => `calendar-sync-caldav:${conne
 export const CALDAV_REJECTED = "Der CalDAV-Server hat Benutzername oder App-Passwort abgelehnt. Bitte neu verbinden.";
 export function caldavSecret(conn: ConnectionRow): CalDavSecret {
   try {
-    const secret = JSON.parse(openSecret(conn.refresh_token, caldavAad(conn.id))) as CalDavSecret;
-    if (secret.home && secret.username && typeof secret.password === "string") return secret;
+    const secret: CalDavSecret = JSON.parse(openSecret(conn.refresh_token, caldavAad(conn.id)));
+    if (secret.home && secret.username && z.string().safeParse(secret.password).success) return secret;
   } catch {}
   throw new HttpError(409, CALDAV_REJECTED);
 }
@@ -55,12 +56,13 @@ export function davCalendar(secret: CalDavSecret, calendarId: string) {
 
 /* ---------- Connections and mappings ---------- */
 
-export async function ownConnection(user: Identity, connectionId: unknown) {
-  const [conn] = (await orm
-    .select()
+const connectionIdSchema = z.uuid();
+export async function ownConnection(user: Identity, connectionId: string | null) {
+  const [conn] = await orm
+    .select({ ...getTableColumns(calendarConnectionsTable), provider: sql<CalendarSyncProvider>`${calendarConnectionsTable.provider}` })
     .from(calendarConnectionsTable)
-    .where(and(eq(calendarConnectionsTable.id, z.uuid().parse(connectionId)), eq(calendarConnectionsTable.user_id, user.id)))
-    .limit(1)) as ConnectionRow[];
+    .where(and(eq(calendarConnectionsTable.id, connectionIdSchema.parse(connectionId)), eq(calendarConnectionsTable.user_id, user.id)))
+    .limit(1);
   if (!conn) throw new HttpError(404, "Kalenderverbindung nicht gefunden.");
   return conn;
 }
@@ -69,11 +71,13 @@ export const databaseOf = async (pageId: string) =>
 export async function viewsOf(pageId: string) {
   const d = await databaseOf(pageId);
   if (!d) throw new HttpError(400, "Keine Datenbank.");
-  return { fields: JSON.parse(d.fields) as Field[], views: JSON.parse(d.views) as View[] };
+  const fields: Field[] = JSON.parse(d.fields);
+  const views: View[] = JSON.parse(d.views);
+  return { fields, views };
 }
 const dropMapping = async (mappingId: string) => await orm.delete(calendarSyncMappingsTable).where(eq(calendarSyncMappingsTable.id, mappingId));
 const mappingInput = z.object({
-  connectionId: z.uuid(),
+  connectionId: connectionIdSchema,
   pageId: z.uuid(),
   viewId: z.string().min(1).max(100),
   calendarId: z.string().min(1).max(1000),
@@ -83,7 +87,7 @@ const mappingInput = z.object({
   move: z.boolean().optional(),
 });
 // One external calendar per view and person; a calendar belongs to one view.
-export async function saveCalendarMapping(user: Identity, input: unknown) {
+export async function saveCalendarMapping(user: Identity, input: Parameters<CommandRunner>[1]) {
   const b = mappingInput.parse(input);
   const conn = await ownConnection(user, b.connectionId);
   // A CalDAV calendar is an address on the connection's server.
@@ -140,13 +144,13 @@ export async function saveCalendarMapping(user: Identity, input: unknown) {
   });
   return { id: mid };
 }
-export async function deleteCalendarMapping(user: Identity, input: unknown) {
+export async function deleteCalendarMapping(user: Identity, input: Parameters<CommandRunner>[1]) {
   const mid = z.object({ id: z.uuid() }).parse(input).id;
   if (!(await changed(orm.delete(calendarSyncMappingsTable).where(and(eq(calendarSyncMappingsTable.id, mid), eq(calendarSyncMappingsTable.user_id, user.id))))))
     throw new HttpError(404, "Kalenderzuordnung nicht gefunden.");
 }
-export async function disconnectCalendar(user: Identity, input: unknown) {
-  const cid = z.object({ connectionId: z.uuid() }).parse(input).connectionId;
+export async function disconnectCalendar(user: Identity, input: Parameters<CommandRunner>[1]) {
+  const cid = z.object({ connectionId: connectionIdSchema }).parse(input).connectionId;
   if (!(await changed(orm.delete(calendarConnectionsTable).where(and(eq(calendarConnectionsTable.id, cid), eq(calendarConnectionsTable.user_id, user.id))))))
     throw new HttpError(404, "Kalenderverbindung nicht gefunden.");
   await audit(user.id, "calendar.disconnect", cid);

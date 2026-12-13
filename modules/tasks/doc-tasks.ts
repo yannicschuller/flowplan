@@ -3,8 +3,8 @@
 // in its line (how tasks were given before), a due date can be set on it. They are collected per document on
 // every save, so "Meine Aufgaben" lists them across the workspace; ticking
 // one off there changes the document itself (live for open editors).
+import type { JsonNode as TaskNode } from "./tasks-to-database-schema";
 import { TASK_TEXT_MAX } from "./task-text-max";
-import { createHash } from "node:crypto";
 import * as Y from "yjs";
 import { hiddenRowIds } from "@/modules/record-access/row-access";
 import { Node as PMNode } from "@tiptap/pm/model";
@@ -40,7 +40,7 @@ import { leaderDuty } from "@/modules/platform/cluster/leader";
 import { workersPaused } from "@/modules/instance/instance-read-only";
 import { validBlockId } from "@/modules/document-model/block-ids";
 import { userUnassignedTasks } from "./unassigned-tasks-pref";
-import { TASK_STATUSES, isClosedStatus, isContinuedTask, isStoredStatus, taskStatusAttrs, taskStatusOf, type TaskStatus } from "../document-model/task-status";
+import { TASK_STATUSES, isClosedStatus, isContinuedTask, isStoredStatus, type statusAttrs, taskStatusAttrs, taskStatusOf, type TaskStatus } from "../document-model/task-status";
 import { NOTIFICATION_FIELDS, NOTIFICATION_FIELD_VALUES, notificationFields } from "@/modules/platform/notification-fields";
 import { firstTaskDue, parseTaskRepeat, taskRepeatValue } from "../document-model/task-repeat";
 import { nextRepeatTask } from "../document-model/task-repeat-node";
@@ -57,7 +57,7 @@ const storedStatus = (status: TaskStatus) => (isStoredStatus(status) ? status : 
 
 type JsonNode = {
   type: string;
-  attrs?: Record<string, unknown>;
+  attrs?: TaskNode["attrs"];
   content?: JsonNode[];
   text?: string;
 };
@@ -108,7 +108,7 @@ function sameTask(line: string, change: { text?: string; key?: string }) {
 }
 // Is this task item still the task with the line `text` (as My tasks shows
 // it)? For moving a task (#969, modules/api/my-task-move.ts).
-export const sameTaskLine = (item: PMNode, text: string) => sameTask(lineOf(item.toJSON() as JsonNode).text, { text });
+export const sameTaskLine = (item: PMNode, text: string) => sameTask(lineOf(item.toJSON()).text, { text });
 export function extractTasks(json: JsonNode): DocTask[] {
   const tasks: DocTask[] = [];
   const walk = (node: JsonNode) => {
@@ -128,13 +128,18 @@ export function extractTasks(json: JsonNode): DocTask[] {
         due,
         blockId: validBlockId(node.attrs?.blockId),
         repeat: taskRepeatValue(node.attrs?.repeat),
-        ...(isContinuedTask(node.attrs) ? { continued: true } : {}),
+        ...(isContinuedTask(node.attrs) && { continued: true }),
       });
     }
     for (const child of node.content || []) walk(child);
   };
   walk(json);
   return tasks;
+}
+
+export function taskDocumentJson(ydoc: Y.Doc): TaskNode {
+  const { type, content } = yDocToProsemirrorJSON(ydoc, "default");
+  return { type, content };
 }
 
 // Stores the tasks of a document; people newly assigned are told.
@@ -147,7 +152,11 @@ export async function syncDocTasks(
   ydoc: Y.Doc,
   notify = true,
 ) {
-  const tasks = extractTasks(yDocToProsemirrorJSON(ydoc, "default") as JsonNode);
+  return syncTasksForActor(user, page, rowId, ydoc, notify);
+}
+
+async function syncTasksForActor(user: Pick<Identity, "id" | "name">, page: Page, rowId: string | null, ydoc: Y.Doc, notify: boolean) {
+  const tasks = extractTasks(taskDocumentJson(ydoc));
   const t = docTasksTable;
   const ofDocument = and(eq(t.page_id, page.id), eq(t.row_id, rowId || ""));
   const previous = await orm
@@ -332,7 +341,8 @@ type TaskRow = {
 // the title; left out (undefined) without it.
 export type TaskListOptions = { records?: boolean };
 async function taskRows(user: Identity, workspaceId: string | readonly string[] | null, includeDone: boolean, options: TaskListOptions = {}) {
-  const some = Array.isArray(workspaceId) ? (workspaceId as readonly string[]) : null;
+  const isList = (value: typeof workspaceId): value is readonly string[] => Array.isArray(value);
+  const some = isList(workspaceId) ? workspaceId : null;
   if (some && !some.length) return [];
   const t = docTasksTable;
   const p = pagesTable;
@@ -340,7 +350,7 @@ async function taskRows(user: Identity, workspaceId: string | readonly string[] 
   const j = alias(pagesTable, "j");
   const o = alias(personalTaskPagesTable, "o");
   const inWorkspaces =
-    typeof workspaceId === "string"
+    workspaceId !== null && !isList(workspaceId)
       ? eq(t.workspace_id, workspaceId)
       : and(
           inArray(t.workspace_id, orm.select({ workspace_id: membersTable.workspace_id }).from(membersTable).where(eq(membersTable.user_id, user.id))),
@@ -424,7 +434,7 @@ async function taskRows(user: Identity, workspaceId: string | readonly string[] 
       status: taskStatusOf({ checked: !!row.checked, status: row.status }),
       due: row.due,
       // A recurring task (#810): its rule, for the 🔁 in My tasks.
-      ...(row.repeat ? { repeat: row.repeat } : {}),
+      ...(!!row.repeat && { repeat: row.repeat }),
       assigned: row.assignee === user.id,
       journal: !!row.journal,
       // In the person's own task page (#208): "Eigene" in My tasks.
@@ -443,7 +453,10 @@ async function taskRows(user: Identity, workspaceId: string | readonly string[] 
       editable: writable.get(row.page_id) === true,
     }));
   type Listed = (typeof listed)[number] & { record?: TaskRecordContext | null };
-  if (!options.records) return listed as Listed[];
+  if (!options.records) {
+    const tasks: Listed[] = listed;
+    return tasks;
+  }
   const records = await taskRecordContexts(user, listed, pages);
   return listed.map((task): Listed => ({ ...task, record: task.rowId ? (records.get(`${task.pageId}:${task.rowId}`) ?? null) : null }));
 }
@@ -560,7 +573,7 @@ export async function writableTaskDocument(user: Identity, pageId: string, rowId
   else if (page.kind !== "document") throw new HttpError(400, "Kein Dokument.");
   return page;
 }
-export async function changeDocTask(user: Identity, input: unknown) {
+export async function changeDocTask(user: Identity, input: Parameters<typeof taskChangeSchema.parse>[0]) {
   const change = taskChangeSchema.parse(input);
   const rowId = change.rowId || null;
   const page = await writableTaskDocument(user, change.pageId, rowId);
@@ -600,8 +613,7 @@ export async function changeDocTask(user: Identity, input: unknown) {
         index++;
         if (tickAll && !node.attrs.checked) attrs = { ...node.attrs, ...taskStatusAttrs(node.attrs, tickAll === "cancelled" ? "cancelled" : "done") };
         if (index === change.index) {
-          const json = node.toJSON() as JsonNode;
-          const line = lineOf(json).text;
+          const line = lineOf(node.toJSON()).text;
           if (!sameTask(line, change))
             throw new HttpError(409, "Die Aufgabe wurde inzwischen geändert. Bitte neu laden.");
           // A line longer than My tasks shows is edited in its document.
@@ -614,11 +626,13 @@ export async function changeDocTask(user: Identity, input: unknown) {
           // progress); unticked: open. A state given wins.
           const status = change.status ?? (change.checked === undefined ? undefined : change.checked ? "done" : "open");
           const before = taskStatusOf(node.attrs);
+          const statusChange: ReturnType<typeof statusAttrs> | undefined =
+            status !== undefined && status !== before ? taskStatusAttrs(node.attrs, status) : undefined;
           attrs = {
             ...node.attrs,
-            ...(status !== undefined && status !== before ? taskStatusAttrs(node.attrs, status) : {}),
-            ...(change.due !== undefined ? { due: change.due } : {}),
-            ...(repeat !== undefined ? { repeat } : {}),
+            ...statusChange,
+            ...(change.due !== undefined && { due: change.due }),
+            ...(repeat !== undefined && { repeat }),
           };
           // A rule set on a task without a date (#978, from My tasks): its
           // first due date, as the editor's picker gives it.
@@ -714,19 +728,19 @@ export const taskDeleteSchema = z
     key: z.string().min(1).max(64).optional(),
   })
   .refine((change) => change.text !== undefined || change.key !== undefined, { message: "text or key" });
-export async function deleteDocTask(user: Identity, input: unknown) {
+export async function deleteDocTask(user: Identity, input: Parameters<typeof taskDeleteSchema.parse>[0]): Promise<{ publish: () => void; removed: RemovedTask | null }> {
   const change = taskDeleteSchema.parse(input);
   const rowId = change.rowId || null;
   const page = await writableTaskDocument(user, change.pageId, rowId);
   let removed: RemovedTask | null = null;
   const result = (await rewriteDocument(page.id, rowId, user.id, (doc) => {
-    const out = removeTaskAt(doc, change.index, (item) => sameTask(lineOf(item.toJSON() as JsonNode).text, change));
+    const out = removeTaskAt(doc, change.index, (item) => sameTask(lineOf(item.toJSON()).text, change));
     if (!out) throw new HttpError(409, "Die Aufgabe wurde inzwischen geändert. Bitte neu laden.");
     removed = out.removed;
     return out.doc;
   }))!;
   await syncDocTasks(user, page, rowId, result.ydoc);
-  return { publish: result.publish, removed: removed as RemovedTask | null };
+  return { publish: result.publish, removed };
 }
 // "Rückgängig" after task.delete: the removed node back at its place.
 // The removed node as the client sends it back (also modules/api/my-task-move.ts).
@@ -741,7 +755,7 @@ export const taskRestoreSchema = z.object({
   rowId: z.uuid().nullable().optional(),
   removed: removedTaskSchema,
 });
-export async function restoreDocTask(user: Identity, input: unknown) {
+export async function restoreDocTask(user: Identity, input: Parameters<typeof taskRestoreSchema.parse>[0]) {
   const change = taskRestoreSchema.parse(input);
   const rowId = change.rowId || null;
   const page = await writableTaskDocument(user, change.pageId, rowId);
@@ -799,7 +813,7 @@ export async function processDueTasks(today = localToday()) {
       `Heute fällig: ${task.text.slice(0, 120)} („${task.title || "Ohne Titel"}“)`,
       task.page_id,
       task.row_id || null,
-      ...notificationFields({ subtype: "task_due", params: { page: task.title, task: task.text.slice(0, 120), ...(record ? { record } : {}) } }),
+      ...notificationFields({ subtype: "task_due", params: { page: task.title, task: task.text.slice(0, 120), ...(!!record && { record }) } }),
     );
     // "Done" and "Tomorrow" on the app's notification (modules/notifications/notification-actions.ts).
     await rememberTaskTarget(notificationId, { type: "doc", pageId: task.page_id, rowId: task.row_id || null, key: taskKey(task.text) });
@@ -819,8 +833,7 @@ export async function indexPageTasks(pageId: string, notify = true) {
   const ydoc = new Y.Doc();
   try {
     Y.applyUpdate(ydoc, page.state || htmlState(page.html));
-    const system = { id: page.created_by, name: "", groups: [], isAdmin: false } as unknown as Identity;
-    await syncDocTasks(system, page, null, ydoc, notify);
+    await syncTasksForActor({ id: page.created_by, name: "" }, page, null, ydoc, notify);
   } finally {
     ydoc.destroy();
   }
@@ -860,7 +873,7 @@ export async function backfillDocTasks() {
     const ydoc = new Y.Doc();
     try {
       Y.applyUpdate(ydoc, state || htmlState(html));
-      const tasks = extractTasks(yDocToProsemirrorJSON(ydoc, "default") as JsonNode);
+      const tasks = extractTasks(taskDocumentJson(ydoc));
       for (const task of tasks.slice(0, 2000).filter((t) => !t.continued))
         for (const assignee of task.assignees.length ? task.assignees : [null])
           await run(
@@ -895,7 +908,7 @@ export async function backfillDocTasks() {
     await index(doc, doc.row_id, doc.state, doc.html);
   await run("INSERT INTO instance_state(key,value) VALUES('doc_tasks_indexed','1') ON CONFLICT(key) DO UPDATE SET value=excluded.value");
 }
-const runtime = globalThis as typeof globalThis & { flowplanTaskTimer?: ReturnType<typeof setInterval> };
+const runtime: typeof globalThis & { flowplanTaskTimer?: ReturnType<typeof setInterval> } = globalThis;
 export async function startTaskWorker(onFired: () => void) {
   if (runtime.flowplanTaskTimer) return;
   try {

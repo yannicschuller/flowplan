@@ -23,12 +23,17 @@
 // (read-only), then proposes steps to check and run (modules/ai/ui/ai-plan.tsx,
 // loaded only then). Plain questions go straight to the answer; the switch
 // "Nur antworten" turns plans off.
+import { copyToClipboard } from "@/modules/ui/ui/clipboard-fallback";
+import { aiError } from "./ai-error";
 import { AiQuotaNote } from "@/modules/admin/ui/ai-quota";
 import { AiModelRadios } from "@/modules/ui/ui/ai-model-choice";
-import { Fragment, lazy, Suspense, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { Fragment, lazy, Suspense, useCallback, useId, useMemo, useRef, useState, type ReactNode } from "react";
+import { useDocumentListener } from "@/modules/ui/ui/browser-effects";
+import { useLayoutSync, useSubscription } from "@/modules/ui/ui/effects";
 import { ArrowClockwise, ArrowSquareOut, ArrowUp, CalendarCheck, CaretDown, ChatText, Check, Copy, FileText, Info, Lifebuoy, ListBullets, ListChecks, MagnifyingGlass, PencilLine, Plus, PushPin, PushPinSlash, Sparkle, Stop, Warning, X } from "@phosphor-icons/react";
+import { tr } from "@/modules/i18n/locale-tag";
 import { useT } from "@/modules/i18n/ui/i18n";
-import { PageIcon } from "@/modules/ui/ui/ui";
+import { PageIcon, showNotice } from "@/modules/ui/ui/ui";
 import { Select } from "@/modules/ui/ui/select";
 import { AiActionsPanel, type AiActionsRequest } from "./ai-actions";
 import { AiMarkdown } from "./ai-markdown";
@@ -101,6 +106,7 @@ export const ASK_SHEET_MEDIA = PHONE_MEDIA;
 export type AskRequest = { question: string; n: number };
 
 function load(workspaceId: string): Stored {
+  const empty = { messages: [], scope: "workspace", across: false };
   try {
     const raw = JSON.parse(sessionStorage.getItem(storageKey(workspaceId)) || "null");
     if (raw && Array.isArray(raw.messages))
@@ -111,21 +117,27 @@ function load(workspaceId: string): Stored {
         across: !!raw.across,
         onlyAnswer: !!raw.onlyAnswer,
       };
-  } catch {}
-  return { messages: [], scope: "workspace", across: false };
+  } catch {
+    return empty;
+  }
+  return empty;
 }
 function save(workspaceId: string, stored: Stored) {
   try {
-    sessionStorage.setItem(storageKey(workspaceId), JSON.stringify(stored));
-  } catch {}
+    const key = storageKey(workspaceId);
+    if (!stored.messages.length) sessionStorage.removeItem(key);
+    sessionStorage.setItem(key, JSON.stringify(stored));
+  } catch {
+    if (stored.messages.length) showNotice(tr("Nicht gespeichert", "Not saved"));
+  }
 }
 
 // The window's width (0 before the first measurement), for the panel's
 // limits: at most 45 % of it.
 function useViewportWidth() {
   // The panel mounts in the browser only (with the first opening).
-  const [width, setWidth] = useState(() => (typeof window === "undefined" ? 0 : document.documentElement.clientWidth || window.innerWidth));
-  useEffect(() => {
+  const [width, setWidth] = useState(() => (globalThis.window === undefined ? 0 : document.documentElement.clientWidth || window.innerWidth));
+  useSubscription(() => {
     const update = () => setWidth(document.documentElement.clientWidth || window.innerWidth);
     update();
     window.addEventListener("resize", update);
@@ -136,24 +148,7 @@ function useViewportWidth() {
 
 export { useMedia };
 
-export function AskPanel({
-  open,
-  hidden = false,
-  request,
-  onClose,
-  workspaceId,
-  ai,
-  spaces,
-  currentPage,
-  onOpenSource,
-  width,
-  onWidth,
-  pinned,
-  onPinned,
-  userName = "",
-  pages = [],
-  recentVisits = [],
-}: {
+type AskPanelProps = {
   // Shown: the person opened it and has not closed it.
   open: boolean;
   // Out of sight for a while (focus mode); the conversation goes on.
@@ -176,26 +171,77 @@ export function AskPanel({
   userName?: string;
   pages?: Page[];
   recentVisits?: { pageId: string; seenAt: number }[];
+};
+
+export function AskPanel(props: AskPanelProps) {
+  const { workspaceId, request } = props;
+  const [drafts, setDrafts] = useState(() => new Map<string, string>());
+  const question = drafts.get(workspaceId) || "";
+  const setQuestion = (value: string) => setDrafts((previous) => {
+    const next = new Map(previous);
+    if (value) next.set(workspaceId, value);
+    else next.delete(workspaceId);
+    return next;
+  });
+  const [minimised, setMinimised] = useState(false);
+  const [lastRequest, setLastRequest] = useState<number>();
+  if (lastRequest !== request?.n) {
+    setLastRequest(request?.n);
+    if (request) {
+      setMinimised(false);
+      if (request.question) setQuestion(request.question);
+    }
+  }
+  return <Conversation key={workspaceId} {...props} question={question} setQuestion={setQuestion} minimised={minimised} setMinimised={setMinimised} />;
+}
+
+function Conversation({
+  open,
+  hidden = false,
+  request,
+  onClose,
+  workspaceId,
+  ai,
+  spaces,
+  currentPage,
+  onOpenSource,
+  width,
+  onWidth,
+  pinned,
+  onPinned,
+  userName = "",
+  pages = [],
+  recentVisits = [],
+  question,
+  setQuestion,
+  minimised,
+  setMinimised,
+}: AskPanelProps & {
+  question: string;
+  setQuestion: (value: string) => void;
+  minimised: boolean;
+  setMinimised: (value: boolean) => void;
 }) {
   const t = useT();
   const headingId = useId();
-  const [messages, setMessages] = useState<Message[]>([]);
-  const [scope, setScope] = useState("workspace");
-  const [question, setQuestion] = useState("");
+  const [stored] = useState(() => load(workspaceId));
+  const [messages, setMessages] = useState(stored.messages);
+  const [scope, setScope] = useState(stored.scope);
   const [busy, setBusy] = useState(false);
   // "Alle Arbeitsbereiche": the question goes to every workspace of the person.
-  const [across, setAcross] = useState(false);
+  const [across, setAcross] = useState(!!stored.across);
   // "Nur antworten": no plans, every input is answered as a question.
-  const [onlyAnswer, setOnlyAnswer] = useState(false);
+  const [onlyAnswer, setOnlyAnswer] = useState(!!stored.onlyAnswer);
   const [actions, setActions] = useState<AiActionsRequest | null>(null);
-  // The workspace whose conversation is loaded (nothing is saved before).
-  const [loaded, setLoaded] = useState<string | null>(null);
-  // Phones: the sheet swiped down to a pill; the answer goes on.
-  const [minimised, setMinimised] = useState(false);
-  const [copied, setCopied] = useState<number | null>(null);
+  const [copy, setCopy] = useState<{ message: Message; ok: boolean } | null>(null);
   // "Diese Seite": on whenever a page is opened.
   const [withPage, setWithPage] = useState(true);
-  useEffect(() => setWithPage(true), [currentPage?.id]);
+  const [pageId, setPageId] = useState(currentPage?.id);
+  if (pageId !== currentPage?.id) {
+    setPageId(currentPage?.id);
+    setWithPage(true);
+  }
+  if (scope.startsWith("page:") && scope !== `page:${currentPage?.id}`) setScope("workspace");
   const sheet = useMedia(ASK_SHEET_MEDIA);
   // Narrow windows: over the page unless pinned – the pin is offered there.
   const narrowWindow = useMedia(ASK_OVERLAY_MEDIA);
@@ -203,13 +249,16 @@ export function AskPanel({
   const shown = open && !hidden;
   const visible = shown && !(sheet && minimised);
   const controller = useRef<AbortController | null>(null);
-  // Answers for a conversation that was replaced (another workspace) are dropped.
-  const generation = useRef(0);
   const panel = useRef<HTMLElement | null>(null);
   const [panelElement, setPanelElement] = useState<HTMLElement | null>(null);
   const panelRef = useCallback((node: HTMLElement | null) => {
     panel.current = node;
     setPanelElement(node);
+    if (node) return () => {
+      panel.current = null;
+      controller.current?.abort();
+      controller.current = null;
+    };
   }, []);
   const log = useRef<HTMLDivElement | null>(null);
   const field = useRef<HTMLTextAreaElement | null>(null);
@@ -218,44 +267,29 @@ export function AskPanel({
   // Where focus was before the panel took it, for when it closes.
   const returnTo = useRef<HTMLElement | null>(null);
 
-  useEffect(() => {
-    controller.current?.abort();
-    generation.current++;
-    const stored = load(workspaceId);
-    setMessages(stored.messages);
-    setAcross(!!stored.across);
-    setOnlyAnswer(!!stored.onlyAnswer);
-    setScope(stored.scope.startsWith("page:") && stored.scope !== `page:${currentPage?.id}` ? "workspace" : stored.scope);
-    setLoaded(workspaceId);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [workspaceId]);
-  useEffect(() => {
-    if (loaded === workspaceId) save(workspaceId, { messages: messages.filter((m) => !m.streaming), scope, across, onlyAnswer });
-  }, [messages, scope, across, onlyAnswer, loaded, workspaceId]);
-  // A page scope only makes sense while that page is open.
-  useEffect(() => {
-    setScope((s) => (s.startsWith("page:") && s !== `page:${currentPage?.id}` ? "workspace" : s));
-  }, [currentPage?.id]);
-  useEffect(() => () => controller.current?.abort(), []);
-  useLayoutEffect(() => {
+  useLayoutSync(() => {
+    if (!panel.current?.isConnected) return;
+    const complete = messages.filter((m) => !m.streaming).map((m) => m.suggest?.busy ? { ...m, suggest: undefined } : m);
+    save(workspaceId, { messages: complete, scope, across, onlyAnswer });
+  }, [messages, scope, across, onlyAnswer, workspaceId]);
+  useLayoutSync(() => {
     const el = log.current;
     // Before the first question the greeting is read from the top.
     if (el && visible && stick.current) el.scrollTop = messages.length ? el.scrollHeight : 0;
   }, [messages, visible]);
   // Every request to open: the sheet comes up, the question (if any) is in
   // the field and focus moves into the panel.
-  useEffect(() => {
-    if (!request) return;
-    setMinimised(false);
-    if (request.question) setQuestion(request.question);
-    const active = document.activeElement as HTMLElement | null;
-    if (active && active !== document.body && !panel.current?.contains(active)) returnTo.current = active;
-    const frame = requestAnimationFrame(() => field.current?.focus({ preventScroll: true }));
-    return () => cancelAnimationFrame(frame);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+  useSubscription(() => {
+    let frame: number | undefined;
+    if (request?.n !== undefined) {
+      const active = document.activeElement;
+      if (active instanceof HTMLElement && active !== document.body && !panel.current?.contains(active)) returnTo.current = active;
+      frame = requestAnimationFrame(() => field.current?.focus({ preventScroll: true }));
+    }
+    return () => { if (frame !== undefined) cancelAnimationFrame(frame); };
   }, [request?.n]);
   // Closed or hidden with focus inside: focus goes back where it came from.
-  useLayoutEffect(() => {
+  useLayoutSync(() => {
     if (visible || !panel.current) return;
     const active = document.activeElement;
     if (!(active === document.body || panel.current.contains(active))) return;
@@ -267,24 +301,28 @@ export function AskPanel({
   // Phones: the sheet follows the finger down and becomes the pill; "back"
   // does the same.
   useSheetDrag(panelElement, sheet && visible, { onDismiss: () => setMinimised(true), media: ASK_SHEET_MEDIA });
-  useEffect(() => (sheet && visible ? addBackCloser(() => setMinimised(true)) : undefined), [sheet, visible]);
+  useSubscription(() => {
+    const remove = sheet && visible ? addBackCloser(() => setMinimised(true)) : undefined;
+    return () => remove?.();
+  }, [sheet, visible, setMinimised]);
   // Phones: the sheet fills what the on-screen keyboard leaves visible, so
   // the question field stays right above the keyboard.
-  useEffect(() => {
-    const vv = window.visualViewport;
-    if (!sheet || !visible || !vv) return;
+  useSubscription(() => {
+    const vv = sheet && visible ? window.visualViewport : null;
     const root = document.documentElement;
-    let tallest = vv.height;
+    let tallest = vv?.height ?? 0;
     const update = () => {
+      if (!vv) return;
       tallest = Math.max(tallest, vv.height);
       root.style.setProperty("--ask-vv-top", `${vv.offsetTop}px`);
       root.style.setProperty("--ask-vv-height", `${vv.height}px`);
       root.classList.toggle("ask-keyboard", vv.height < tallest * 0.8);
     };
     update();
-    vv.addEventListener("resize", update);
-    vv.addEventListener("scroll", update);
+    vv?.addEventListener("resize", update);
+    vv?.addEventListener("scroll", update);
     return () => {
+      if (!vv) return;
       vv.removeEventListener("resize", update);
       vv.removeEventListener("scroll", update);
       root.style.removeProperty("--ask-vv-top");
@@ -292,11 +330,10 @@ export function AskPanel({
       root.classList.remove("ask-keyboard");
     };
   }, [sheet, visible]);
-  useEffect(() => {
-    if (copied === null) return;
-    const timer = setTimeout(() => setCopied(null), 1600);
+  useSubscription(() => {
+    const timer = copy ? setTimeout(() => setCopy(null), 1600) : undefined;
     return () => clearTimeout(timer);
-  }, [copied]);
+  }, [copy]);
 
   // Where to look and whether the open page goes along – the state, or what
   // a suggestion asks for (it sets both before it sends).
@@ -316,7 +353,7 @@ export function AskPanel({
 
   // `before`: the conversation to continue (a retry leaves out the failed turn).
   async function send(text = question.trim(), before = messages, target: Target = { scope, across, withPage }) {
-    if (!text || busy) return;
+    if (!text || busy || controller.current) return;
     const going = offeredFor(target) && target.withPage ? currentPage : null;
     const page = going ? { id: going.id, title: going.title } : undefined;
     const history = before.filter((m) => !m.error && !m.streaming).map((m) => ({ role: m.role, content: m.content }));
@@ -325,10 +362,9 @@ export function AskPanel({
     stick.current = true;
     const abort = new AbortController();
     controller.current = abort;
-    const mine = generation.current;
-    setMessages([...before.slice(-(MAX_TURNS * 2 - 2)), { role: "user", content: text }, { role: "assistant", content: "", streaming: true, ...(page ? { page } : {}) }]);
+    setMessages([...before.slice(-(MAX_TURNS * 2 - 2)), { role: "user", content: text }, { role: "assistant", content: "", streaming: true, ...(!!page && { page }) }]);
     const update = (patch: Partial<Message>) => {
-      if (generation.current !== mine) return;
+      if (controller.current !== abort) return;
       setMessages((list) => {
         const next = [...list];
         next[next.length - 1] = { ...next[next.length - 1], ...patch };
@@ -348,9 +384,10 @@ export function AskPanel({
           pageId: going?.id || null,
           signal: abort.signal,
           onEvent: (event) => {
-            if (event.type === "reading") update({ reading: event.items });
+            if (!abort.signal.aborted && event.type === "reading") update({ reading: event.items });
           },
         });
+        abort.signal.throwIfAborted();
         if (outcome.kind === "plan") {
           const content = outcome.summary || (outcome.steps.length === 1 ? t("Plan mit 1 Schritt.", "Plan with 1 step.") : t(`Plan mit ${outcome.steps.length} Schritten.`, `Plan with ${outcome.steps.length} steps.`));
           update({
@@ -363,8 +400,8 @@ export function AskPanel({
               steps: outcome.steps,
               read: outcome.read,
               tokens: outcome.tokens,
-              ...(outcome.stopped ? { stopped: outcome.stopped } : {}),
-              ...(outcome.quotaLow ? { quotaLow: true } : {}),
+              ...(!!outcome.stopped && { stopped: outcome.stopped }),
+              ...(outcome.quotaLow && { quotaLow: true }),
               chosen: outcome.steps.filter((s) => s.ok).map((s) => s.index),
               phase: "preview",
             },
@@ -379,15 +416,16 @@ export function AskPanel({
         question: text,
         history,
         scope: scopeOf(target),
-        ...(page ? { page: { pageId: page.id } } : {}),
+        ...(!!page && { page: { pageId: page.id } }),
         signal: abort.signal,
-        onSources: (sources) => update({ sources }),
-        onText: (_piece, all) => update({ content: all }),
+        onSources: (sources) => !abort.signal.aborted && update({ sources }),
+        onText: (_piece, all) => !abort.signal.aborted && update({ content: all }),
       });
-      update({ content: result.text, sources: result.sources, streaming: false, ...(page ? { page: { ...page, truncated: result.page === "truncated" } } : {}) });
+      abort.signal.throwIfAborted();
+      update({ content: result.text, sources: result.sources, streaming: false, ...(!!page && { page: { ...page, truncated: result.page === "truncated" } }) });
     } catch (error) {
-      if ((error as Error).name === "AbortError") update({ streaming: false, planning: false, reading: undefined, content: t("Abgebrochen.", "Stopped."), error: true });
-      else update({ streaming: false, planning: false, reading: undefined, content: (error as Error).message, error: true });
+      if (abort.signal.aborted || (error instanceof Error && error.name === "AbortError")) update({ streaming: false, planning: false, reading: undefined, content: t("Abgebrochen.", "Stopped."), error: true });
+      else update({ streaming: false, planning: false, reading: undefined, content: aiError(error), error: true });
     } finally {
       if (controller.current === abort) {
         setBusy(false);
@@ -399,8 +437,9 @@ export function AskPanel({
   async function suggest(i: number) {
     const answer = messages[i];
     if (!answer?.page || answer.suggest?.busy) return;
-    const patch = (value: Message["suggest"]) => setMessages((list) => list.map((m, j) => (j === i ? { ...m, suggest: value } : m)));
-    patch({ busy: true });
+    const pending = { busy: true };
+    setMessages((list) => list.map((m) => m === answer ? { ...m, suggest: pending } : m));
+    const patch = (value: Message["suggest"]) => setMessages((list) => list.map((m) => m.suggest === pending ? { ...m, suggest: value } : m));
     try {
       const history = messages
         .slice(0, i + 1)
@@ -424,14 +463,14 @@ export function AskPanel({
               : t(`${result.applied} Änderungsvorschläge sind in der Seite – dort einzeln annehmen oder ablehnen.`, `${result.applied} suggested changes are in the page – accept or reject each there.`)) + notApplied;
       patch({ text, error: !result.applied });
     } catch (error) {
-      patch({ text: (error as Error).message, error: true });
+      patch({ text: aiError(error), error: true });
     }
   }
   // The last question once more, without the failed answer.
   const retry = () => {
     const asked = messages[messages.length - 2];
     if (busy || asked?.role !== "user") return;
-    void send(asked.content, messages.slice(0, -2));
+    return send(asked.content, messages.slice(0, -2));
   };
 
   // Before the first question: a few that fit what is open and what the
@@ -468,15 +507,16 @@ export function AskPanel({
     setScope(target.scope);
     setAcross(false);
     setWithPage(target.withPage);
-    void send(suggestionText(s), messages, target);
     field.current?.focus({ preventScroll: true });
+    return send(suggestionText(s), messages, target);
   };
 
   // The question field grows with its text up to a limit (CSS), then scrolls.
-  useLayoutEffect(() => {
+  useLayoutSync(() => {
     const el = field.current;
-    if (!el) return;
+    if (!el || !visible) return;
     el.style.removeProperty("--ask-field-height");
+    if (!question) return;
     el.style.setProperty("--ask-field-height", `${el.scrollHeight}px`);
   }, [question, visible]);
 
@@ -504,7 +544,7 @@ export function AskPanel({
         onKeyDown={(e) => {
           // Escape closes – only for keys pressed in the panel itself (not in
           // a dialog it opened, whose events also come through React).
-          if (e.key !== "Escape" || e.defaultPrevented || e.nativeEvent.isComposing || !e.currentTarget.contains(e.target as Node)) return;
+          if (e.key !== "Escape" || e.defaultPrevented || e.nativeEvent.isComposing || !(e.target instanceof Node) || !e.currentTarget.contains(e.target)) return;
           e.preventDefault();
           e.stopPropagation();
           onClose();
@@ -521,18 +561,19 @@ export function AskPanel({
           label={t("Breite von „KI fragen“", "Width of “Ask AI”")}
           hint={t("Ziehen zum Ändern, Doppelklick setzt zurück", "Drag to resize, double-click to reset")}
         />
-        <header className="flex items-center gap-2 h-14.25 min-h-14.25 mr-[calc(-1rem_-_var(--safe-right,0rem))] -ml-4 py-0 pr-[calc(0.625rem_+_var(--safe-right,0rem))] pl-4 border-b border-b-border max-phone:h-12.5 max-phone:min-h-12.5 max-phone:mr-[calc(-0.875rem_-_var(--safe-right))] max-phone:ml-[calc(-0.875rem_-_var(--safe-left))] max-phone:pr-[calc(0.375rem_+_var(--safe-right))] max-phone:pl-[calc(0.875rem_+_var(--safe-left))]">
+        <header className="flex items-center gap-2 h-14.25 min-h-14.25 mr-[calc(-1rem-var(--safe-right,0rem))] -ml-4 py-0 pr-[calc(0.625rem+var(--safe-right,0rem))] pl-4 border-b border-b-border max-phone:h-12.5 max-phone:min-h-12.5 max-phone:mr-[calc(-0.875rem-var(--safe-right))] max-phone:ml-[calc(-0.875rem-var(--safe-left))] max-phone:pr-[calc(0.375rem+var(--safe-right))] max-phone:pl-[calc(0.875rem+var(--safe-left))]">
           <Sparkle size={16} weight="fill" aria-hidden="true" className="flex-none text-primary" />
           <h2 id={headingId} className="flex-1 min-w-0 m-0 text-base font-semibold tracking-[-0.005em]">{t("KI fragen", "Ask AI")}</h2>
           {!!messages.length && (
             <button
               type="button"
-              className="flex-none gap-1 h-7 mr-0.5 py-0 pr-2.5 pl-2 border border-border rounded-control text-secondary-text text-sm-plus font-medium enabled:hover:text-foreground"
+              className="flex-none gap-1 h-7 mr-0.5 py-0 pr-2.5 pl-2 border border-border rounded-control text-secondary-text text-sm-plus font-medium hover:enabled:text-foreground"
               aria-label={t("Neues Gespräch", "New conversation")}
               title={t("Neues Gespräch", "New conversation")}
               disabled={busy}
               onClick={() => {
                 setMessages([]);
+                setCopy(null);
                 setQuestion("");
                 field.current?.focus();
               }}
@@ -568,7 +609,7 @@ export function AskPanel({
         </header>
         {provider?.source === "instance" && <AiQuotaNote />}
         <div
-          className="ai-ask-log flex flex-auto flex-col gap-5 min-h-0 overflow-y-auto overscroll-contain -mx-4 pt-6 px-4 pb-4 max-phone:mr-[calc(-0.875rem_-_var(--safe-right))] max-phone:ml-[calc(-0.875rem_-_var(--safe-left))] max-phone:pt-5 max-phone:pr-[calc(0.875rem_+_var(--safe-right))] max-phone:pb-3 max-phone:pl-[calc(0.875rem_+_var(--safe-left))]"
+          className="ai-ask-log flex flex-auto flex-col gap-5 min-h-0 overflow-y-auto overscroll-contain -mx-4 pt-6 px-4 pb-4 max-phone:mr-[calc(-0.875rem-var(--safe-right))] max-phone:ml-[calc(-0.875rem-var(--safe-left))] max-phone:pt-5 max-phone:pr-[calc(0.875rem+var(--safe-right))] max-phone:pb-3 max-phone:pl-[calc(0.875rem+var(--safe-left))]"
           aria-live="polite"
           aria-busy={busy}
           ref={log}
@@ -580,8 +621,8 @@ export function AskPanel({
           {!messages.length && (
             <div className="flex flex-col my-auto mx-0 pt-2 px-1 pb-4 max-w-120">
               <h3 className="m-0 text-foreground font-display font-normal text-[2.125rem] leading-[1.1] [font-feature-settings:normal] tracking-[-0.01em] max-phone:text-[1.875rem]">{name ? t(`Hallo ${name}`, `Hi ${name}`) : t("Hallo", "Hi")}</h3>
-              <p className="mt-1.5 mx-0 mb-0 text-secondary-text text-lg leading-[1.45]">{t("Was möchtest du wissen?", "What would you like to know?")}</p>
-              <p className="mt-3 mx-0 mb-0 text-muted-foreground text-md leading-[1.55] max-phone:hidden">
+              <p className="mt-1.5 mx-0 mb-0 text-secondary-text text-lg leading-body">{t("Was möchtest du wissen?", "What would you like to know?")}</p>
+              <p className="mt-3 mx-0 mb-0 text-muted-foreground text-md leading-prose max-phone:hidden">
                 {t(
                   "Frag nach Inhalten deiner Seiten und Datenbanken – oder wie etwas in K-Note geht. Antworten nennen ihre Quellen.",
                   "Ask about the content of your pages and databases – or how something works in K-Note. Answers name their sources.",
@@ -591,8 +632,8 @@ export function AskPanel({
                 <ul className="display-grid gap-2 mt-6 mx-0 mb-0 p-0 list-none max-phone:mt-5" aria-label={t("Vorschläge", "Suggestions")}>
                   {suggestions.map((s) => (
                     <li key={`${s.kind}:${"pageId" in s ? s.pageId : ""}`}>
-                      <button type="button" className="group justify-start gap-3 w-full min-h-11 py-2 pr-3 pl-2 border border-border rounded-control [background:var(--bg)] text-foreground text-md-plus leading-[1.35] text-left [transition:border-color_var(--motion-fast,0.15s)_ease,background-color_var(--motion-fast,0.15s)_ease] enabled:hover:border-blue-edge-30 enabled:hover:bg-blue-tint-4 disabled:hover:bg-hover" disabled={busy} onClick={() => sendSuggestion(s)}>
-                        <span className="inline-flex flex-none items-center justify-center w-7 h-7 rounded-[0.5rem] bg-surface text-muted-foreground [transition:color_var(--motion-fast,0.15s)_ease] group-enabled:group-hover:text-primary" aria-hidden="true">
+                      <button type="button" className="group justify-start gap-3 w-full min-h-11 py-2 pr-3 pl-2 border border-border rounded-control [background:var(--bg)] text-foreground text-md-plus leading-[1.35] text-left [transition:border-color_var(--motion-fast,0.15s)_ease,background-color_var(--motion-fast,0.15s)_ease] hover:enabled:border-blue-edge-30 hover:enabled:bg-blue-tint-4 hover:disabled:bg-hover" disabled={busy} onClick={() => sendSuggestion(s)}>
+                        <span className="inline-flex flex-none items-center justify-center size-7 rounded-[0.5rem] bg-surface text-muted-foreground [transition:color_var(--motion-fast,0.15s)_ease] group-enabled:group-hover:text-primary" aria-hidden="true">
                           {s.kind === "summarize" ? <ListBullets size={15} /> : s.kind === "due" ? <CalendarCheck size={15} /> : s.kind === "recent" ? <FileText size={15} /> : <Lifebuoy size={15} />}
                         </span>
                         <span className="line-clamp-2 [line-clamp:2] min-w-0 wrap-anywhere">{suggestionText(s)}</span>
@@ -625,7 +666,7 @@ export function AskPanel({
                       <AiPlanCard
                         workspaceId={workspaceId}
                         plan={m.plan}
-                        onChange={(plan) => setMessages((list) => list.map((x, j) => (j === i && x.plan ? { ...x, plan } : x)))}
+                        onChange={(plan) => setMessages((list) => list.map((x) => x.plan?.steps === plan.steps ? { ...x, plan } : x))}
                         onOpen={openPage}
                       />
                     </Suspense>
@@ -656,17 +697,13 @@ export function AskPanel({
                     <button
                       type="button"
                       className={TOOL_BUTTON}
-                      aria-label={copied === i ? t("Kopiert", "Copied") : t("Kopieren", "Copy")}
-                      title={copied === i ? t("Kopiert", "Copied") : t("Kopieren", "Copy")}
-                      onClick={() => {
-                        void navigator.clipboard?.writeText(m.content).then(
-                          () => setCopied(i),
-                          () => {},
-                        );
-                      }}
+                      aria-label={copy?.message === m && copy.ok ? t("Kopiert", "Copied") : t("Kopieren", "Copy")}
+                      title={copy?.message === m && copy.ok ? t("Kopiert", "Copied") : t("Kopieren", "Copy")}
+                      onClick={async () => setCopy({ message: m, ok: await copyToClipboard(m.content) })}
                     >
-                      {copied === i ? <Check size={15} aria-hidden="true" /> : <Copy size={15} aria-hidden="true" />}
+                      {copy?.message === m && copy.ok ? <Check size={15} aria-hidden="true" /> : <Copy size={15} aria-hidden="true" />}
                     </button>
+                    {copy?.message === m && !copy.ok && <span role="alert">{t("Kopieren nicht möglich.", "Copying failed.")}</span>}
                     {m.page && currentPage?.id === m.page.id && currentPage.editable && (
                       <button
                         type="button"
@@ -674,7 +711,7 @@ export function AskPanel({
                         disabled={!!m.suggest?.busy}
                         aria-label={m.suggest?.busy ? t("Schlägt vor …", "Suggesting …") : t("Als Änderungsvorschlag einfügen", "Suggest as changes")}
                         title={t("Die Antwort als Änderungsvorschläge in die Seite einfügen – nichts wird überschrieben.", "Put the answer into the page as suggested changes – nothing is overwritten.")}
-                        onClick={() => void suggest(i)}
+                        onClick={() => suggest(i)}
                       >
                         <PencilLine size={15} aria-hidden="true" />
                       </button>
@@ -717,7 +754,7 @@ export function AskPanel({
           className="flex-none pt-2"
           onSubmit={(e) => {
             e.preventDefault();
-            void send();
+            return send();
           }}
         >
           <div className="ai-ask-box relative flex flex-col gap-2 pt-3 pr-2 pb-2 pl-3.5 border border-border rounded-[1rem] bg-background shadow-ask-box cursor-text [transition:border-color_var(--motion-fast,0.15s)_ease,box-shadow_var(--motion-fast,0.15s)_ease] focus-within:border-blue-edge-50 focus-within:shadow-ask-box-focus dark:bg-surface" onClick={(e) => e.target === e.currentTarget && field.current?.focus()}>
@@ -727,8 +764,8 @@ export function AskPanel({
                 className={cn(
                   "group inline-flex self-start items-center gap-1.25 max-w-full h-6 -ml-1 py-0 px-2 border rounded-control text-sm font-medium cursor-pointer",
                   withPage
-                    ? "border-solid border-blue-clear-20 bg-ask-chip-on text-accent-strong enabled:hover:bg-blue-tint-13"
-                    : "border-dashed border-border bg-transparent text-muted-foreground hover:bg-hover enabled:hover:text-foreground",
+                    ? "border-solid border-blue-clear-20 bg-ask-chip-on text-accent-strong hover:enabled:bg-blue-tint-13"
+                    : "border-dashed border-border bg-transparent text-muted-foreground hover:bg-hover hover:enabled:text-foreground",
                 )}
                 aria-pressed={withPage}
                 aria-label={t("Diese Seite", "This page")}
@@ -758,7 +795,7 @@ export function AskPanel({
               onKeyDown={(e) => {
                 if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
                   e.preventDefault();
-                  void send();
+                  return send();
                 }
               }}
             />
@@ -793,7 +830,7 @@ export function AskPanel({
                   className={cn(
                     "inline-flex flex-none items-center gap-1 h-7 py-0 px-2 border-0 border-none rounded-control text-sm-plus font-medium whitespace-nowrap cursor-pointer",
                     PILL_FOCUS,
-                    onlyAnswer ? "bg-blue-tint-10 text-accent-strong enabled:hover:bg-hover" : "bg-transparent text-secondary-text hover:bg-hover",
+                    onlyAnswer ? "bg-blue-tint-10 text-accent-strong hover:enabled:bg-hover" : "bg-transparent text-secondary-text hover:bg-hover",
                   )}
                   aria-pressed={onlyAnswer}
                   aria-label={t("Nur antworten", "Only answer")}
@@ -816,7 +853,7 @@ export function AskPanel({
                   openButtonClassName="[background:var(--hover)] text-foreground"
                   label={
                     <>
-                      {provider.local && <span className="w-1.5 h-1.5 rounded-[50%] bg-primary" aria-hidden="true" />}
+                      {provider.local && <span className="size-1.5 rounded-[50%] bg-primary" aria-hidden="true" />}
                       <span>{modelDisplayName(provider.model) || t(AI_PROVIDER_NAMES[provider.kind], AI_PROVIDER_NAMES_EN[provider.kind])}</span>
                       <CaretDown size={11} aria-hidden="true" />
                     </>
@@ -865,7 +902,7 @@ export function AskPanel({
           </div>
         </form>
         <Disclosure
-          className="ai-ask-note relative flex flex-none justify-center mt-2 in-[.ask-keyboard]:max-phone:hidden"
+          className="ai-ask-note relative flex flex-none justify-center mt-2 max-phone:in-[.ask-keyboard]:hidden"
           buttonClassName="gap-1.25 max-w-full py-0.5 px-1.5 rounded-control bg-position-[0_0] text-muted-foreground text-xs-plus hover:bg-transparent hover:text-secondary-text"
           label={
             <>
@@ -895,7 +932,7 @@ export function AskPanel({
       {shown && sheet && minimised && (
         <button
           type="button"
-          className="ask-panel-pill hidden max-phone:position-fixed max-phone:left-[calc(0.875rem_+_var(--safe-left))] max-phone:bottom-[calc(var(--tab-bar-space,0rem)_+_3.75rem)] max-phone:z-40 max-phone:inline-flex max-phone:items-center max-phone:gap-2 max-phone:min-h-11 max-phone:py-0 max-phone:px-4 max-phone:border max-phone:border-border max-phone:rounded-control max-phone:bg-background max-phone:text-foreground max-phone:shadow-raised max-phone:text-base max-phone:font-semibold max-phone:animate-ask-pill-in motion-reduce:animate-none"
+          className="ask-panel-pill hidden max-phone:position-fixed max-phone:left-[calc(0.875rem+var(--safe-left))] max-phone:bottom-[calc(var(--tab-bar-space,0rem)+3.75rem)] max-phone:z-40 max-phone:inline-flex max-phone:items-center max-phone:gap-2 max-phone:min-h-11 max-phone:py-0 max-phone:px-4 max-phone:border max-phone:border-border max-phone:rounded-control max-phone:bg-background max-phone:text-foreground max-phone:shadow-raised max-phone:text-base max-phone:font-semibold max-phone:animate-ask-pill-in motion-reduce:animate-none"
           onClick={() => setMinimised(false)} aria-label={busy ? t("„KI fragen“ öffnen – die Antwort läuft", "Open “Ask AI” – the answer is coming in") : t("„KI fragen“ öffnen", "Open “Ask AI”")}>
           <Sparkle size={16} aria-hidden="true" className={cn("max-phone:text-accent-strong", busy && "max-phone:animate-ask-pill-pulse motion-reduce:animate-none")} />
           <span>{busy ? t("KI antwortet …", "AI is answering …") : last?.role === "assistant" && !last.error ? t("Antwort da", "Answer ready") : t("KI fragen", "Ask AI")}</span>
@@ -927,14 +964,9 @@ function Disclosure({
   const [open, setOpen] = useState(false);
   const id = useId();
   const wrap = useRef<HTMLDivElement | null>(null);
-  useEffect(() => {
-    if (!open) return;
-    const away = (e: PointerEvent) => {
-      if (!wrap.current?.contains(e.target as Node)) setOpen(false);
-    };
-    document.addEventListener("pointerdown", away);
-    return () => document.removeEventListener("pointerdown", away);
-  }, [open]);
+  useDocumentListener("pointerdown", (e) => {
+    if (open && (!(e.target instanceof Node) || !wrap.current?.contains(e.target))) setOpen(false);
+  });
   return (
     <div
       ref={wrap}
@@ -952,7 +984,7 @@ function Disclosure({
       </button>
       <div
         id={id}
-        className="ask-disclosure-body absolute z-30 bottom-[calc(100%_+_0.5rem)] left-0 right-0 py-3 px-3.5 border border-border rounded-[0.75rem] bg-background shadow-raised text-secondary-text text-sm-plus leading-[1.5] text-left animate-ask-menu-in dark:bg-surface [&[hidden]]:hidden [&_p]:m-0"
+        className="ask-disclosure-body absolute z-30 bottom-[calc(100%+0.5rem)] left-0 right-0 py-3 px-3.5 border border-border rounded-[0.75rem] bg-background shadow-raised text-secondary-text text-sm-plus leading-[1.5] text-left animate-ask-menu-in dark:bg-surface [&[hidden]]:hidden [&_p]:m-0"
         hidden={!open}
       >
         {children}
@@ -1007,7 +1039,7 @@ function SourceList({ text, sources, workspaceId, onOpen }: { text: string; sour
       {hidden.length > 0 && (
         <button
           type="button"
-          className="ai-ask-sources-toggle inline-flex items-center gap-1.5 mt-1.5 py-0.75 px-2.25 rounded-control text-muted-foreground text-sm-plus [&:hover]:bg-hover [&:hover]:text-foreground focus-visible:bg-hover focus-visible:text-foreground"
+          className="ai-ask-sources-toggle inline-flex items-center gap-1.5 mt-1.5 py-0.75 px-2.25 rounded-control text-muted-foreground text-sm-plus hover-any:bg-hover hover-any:text-foreground focus-visible:bg-hover focus-visible:text-foreground"
           aria-expanded={expanded} aria-controls={listId} onClick={() => setExpanded((v) => !v)}>
           {expanded
             ? t("Weniger Quellen", "Fewer sources")
@@ -1033,7 +1065,7 @@ function AnswerText({ text, sources, onOpen, streaming }: { text: string; source
         <button
           key={`${key}:${j}`}
           type="button"
-          className="ai-cite inline-flex min-w-4.5 h-4.5 py-0 px-1.25 mx-px my-0 rounded-control [background:var(--blue-light)] text-accent-strong text-xs font-semibold align-[0.125rem] leading-none [&:hover]:bg-primary [&:hover]:text-primary-foreground focus-visible:bg-primary focus-visible:text-primary-foreground"
+          className="ai-cite inline-flex min-w-4.5 h-4.5 py-0 px-1.25 mx-px my-0 rounded-control [background:var(--blue-light)] text-accent-strong text-xs font-semibold align-[0.125rem] leading-none hover-any:bg-primary hover-any:text-primary-foreground focus-visible:bg-primary focus-visible:text-primary-foreground"
           title={source.title} aria-label={t(`Quelle ${piece.cite}: ${source.title}`, `Source ${piece.cite}: ${source.title}`)} onClick={() => onOpen(source)}>
           {piece.cite}
         </button>

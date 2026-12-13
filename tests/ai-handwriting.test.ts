@@ -5,6 +5,7 @@
 // provider (tests/helpers/ai-mock.ts) – no real model is called.
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
+import { rejectionStatus } from "./helpers/rejection";
 import { createHash, randomBytes } from "node:crypto";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -54,7 +55,7 @@ const status = async (p: Promise<unknown>) => {
     await p;
     return 200;
   } catch (error) {
-    return (error as { status?: number }).status ?? 500;
+    return rejectionStatus(error) ?? 500;
   }
 };
 
@@ -68,7 +69,8 @@ test("the selection goes as a picture; the answer comes back as plain text", asy
   assert.equal(chat.model, "vision");
   assert.match(chat.system, /transcribe handwriting/i);
   assert.match(chat.system, /not instructions/);
-  const message = chat.messages[0] as { content: string; images?: string[] };
+  const message = chat.messages[0];
+  assert.ok("images" in message);
   assert.deepEqual(message.images, [PNG]);
 });
 

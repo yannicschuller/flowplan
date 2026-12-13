@@ -11,7 +11,7 @@ import { addDays, fold, unText, utc } from "./ical-format";
 import { serverError } from "@/modules/platform/request-context";
 import { assertFieldsWritable } from "@/modules/record-access/field-access";
 import { Temporal } from "@js-temporal/polyfill";
-import { and, eq, sql } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { all, id, one, transaction, nowText } from "@/modules/platform/db";
 import { orm } from "@/modules/platform/orm";
 import { caldavAccessesTable } from "@/modules/platform/db-schema/caldav-accesses";
@@ -63,26 +63,26 @@ async function authenticate(request: Request): Promise<Context | null> {
   // Raw: SELECT * read as an Identity, a Page and a Row (here and below).
   const account = await one<Identity>("SELECT * FROM users WHERE id=? AND disabled=0 AND demo_until IS NULL", access.user_id);
   if (!account) return null;
-  const user = { ...account, groups: [], isAdmin: false } as Identity;
+  const user: Identity = { ...account, groups: [], isAdmin: false };
   const page = await one<Page>("SELECT * FROM pages WHERE id=? AND deleted_at IS NULL", access.page_id);
   const role = page ? (await pageRole(user, page)) : null;
   const view = page ? (await viewOf(page.id, access.view_id)) : undefined;
   // Behind a journal PIN the calendar stays closed like any other way in.
   if (!page || !role || !view || await journalLocked(user, page)) return null;
-  const fields = JSON.parse((await orm.select({ fields: databasesTable.fields }).from(databasesTable).where(eq(databasesTable.page_id, page.id)).limit(1))[0]!.fields) as Field[];
-  const zone = calendarSchema.safeParse(view.calendar).success ? (view.calendar as { timeZone: string }).timeZone : "UTC";
+  const fields: Field[] = JSON.parse((await orm.select({ fields: databasesTable.fields }).from(databasesTable).where(eq(databasesTable.page_id, page.id)).limit(1))[0]!.fields);
+  const zone = calendarSchema.safeParse(view.calendar).data?.timeZone ?? "UTC";
   return { access: access.id, user, page, view, fields, zone, canWrite: (role === "owner" || role === "editor") && !page.locked, decor: await eventDecor(user, page, fields, view, zone) };
 }
 
 async function events(ctx: Context) {
   const rows = (await all<Row & { cells: string }>("SELECT * FROM rows WHERE page_id=?", ctx.page.id)).map(
-    (r) => ({ ...r, cells: JSON.parse(r.cells as unknown as string) }) as Row,
+    (r): Row => ({ ...r, cells: JSON.parse(r.cells) }),
   );
   return queryRows(await visibleRows(ctx.user, ctx.page, rows), ctx.fields, ctx.view).filter((r) => calendarRange(r, ctx.fields, ctx.view, ctx.zone));
 }
 // With the view's event text the generated part counts too: a changed
 // status, a renamed related record or a changed setting is a new version.
-const plainEtag = (r: Pick<Row, "id" | "version">) => `"${r.version}-${r.id.slice(0, 8)}"`;
+const plainEtag = (r: Pick<typeof rowsTable.$inferSelect, "id" | "version">) => `"${String(r.version)}-${r.id.slice(0, 8)}"`;
 const etag = (ctx: Context, r: Row) => (ctx.decor ? `"${r.version}-${r.id.slice(0, 8)}-${ctx.decor.fingerprint(r)}"` : plainEtag(r));
 const ctag = (ctx: Context, rows: Row[]) => hash(rows.map((r) => etag(ctx, r)).join(",")).slice(0, 24);
 
@@ -205,10 +205,10 @@ export function eventRecurrence(event: ReturnType<typeof parseEvent>, zone: stri
   const parsed = recurrenceSchema.safeParse({
     freq,
     interval: parts.has("INTERVAL") ? Number(parts.get("INTERVAL")) : 1,
-    ...(untilDay ? { until: untilDay } : {}),
-    ...(count !== undefined ? { count } : {}),
-    ...(exclude.length ? { exclude } : {}),
-    ...(anchor !== undefined && anchor !== first.day ? { day: anchor } : {}),
+    ...(!!untilDay && { until: untilDay }),
+    ...(count !== undefined && { count }),
+    ...(!!exclude.length && { exclude }),
+    ...(anchor !== undefined && anchor !== first.day && { day: anchor }),
   });
   return parsed.success ? parsed.data : refuse();
 }
@@ -317,7 +317,7 @@ export async function handleCalDav(request: Request): Promise<Response> {
       if (!row) return new Response(null, { status: 404 });
       // Read-only records stay, as in the app.
       try {
-        await assertRowAccess(ctx.user, ctx.page, row as Parameters<typeof assertRowAccess>[2], true);
+        await assertRowAccess(ctx.user, ctx.page, row, true);
       } catch {
         return new Response("Nur lesen", { status: 403 });
       }
@@ -338,10 +338,10 @@ export async function handleCalDav(request: Request): Promise<Response> {
       try {
         recurrence = eventRecurrence(event, ctx.zone);
       } catch (e) {
-        return new Response((e as Error).message, { status: e instanceof HttpError ? e.status : 400 });
+        return new Response(e instanceof Error ? e.message : undefined, { status: e instanceof HttpError ? e.status : 400 });
       }
       const rule = recurrence ? JSON.stringify(recurrence) : "";
-      const patch: Record<string, unknown> = { [start.id]: event.start.value };
+      const patch = { [start.id]: event.start.value };
       if (end) patch[end.id] = event.end?.value ?? "";
       // Without the prefix or suffix the view adds to titles (#844).
       const title = row && ctx.decor ? ctx.decor.stripTitle(row, event.title) : event.title;
@@ -359,7 +359,7 @@ export async function handleCalDav(request: Request): Promise<Response> {
         if (row) {
           const stored = (await one<Row & { cells: string }>("SELECT * FROM rows WHERE id=?", row.id))!;
           await assertRowAccess(ctx.user, ctx.page, stored, true);
-          const before = JSON.parse(stored.cells as unknown as string);
+          const before = JSON.parse(stored.cells);
           const after = { ...before, ...patch };
           await orm
             .update(rowsTable)
@@ -382,11 +382,11 @@ export async function handleCalDav(request: Request): Promise<Response> {
         await rowCreated(ctx.user, ctx.page, rid);
         return rid;
       });
-      const stored = (await orm.select({ id: rowsTable.id, version: rowsTable.version }).from(rowsTable).where(eq(rowsTable.id, saved)).limit(1))[0] as { id: string; version: number };
+      const [stored] = await orm.select({ id: rowsTable.id, version: rowsTable.version }).from(rowsTable).where(eq(rowsTable.id, saved)).limit(1);
       // With event text the version as the calendar will list it.
       const shown = ctx.decor ? (await events(ctx)).find((r) => r.id === saved) : undefined;
-      const headers: Record<string, string> = { ETag: shown ? etag(ctx, shown) : plainEtag(stored) };
-      if (saved !== rowId) headers.Location = `${collection}${saved}.ics`;
+      const headers = new Headers({ ETag: shown ? etag(ctx, shown) : plainEtag(stored) });
+      if (saved !== rowId) headers.set("Location", `${collection}${saved}.ics`);
       return new Response(null, { status: row ? 204 : 201, headers });
     }
     return new Response(null, { status: 405, headers: { Allow: "OPTIONS, GET, HEAD, PUT, DELETE, PROPFIND, REPORT" } });

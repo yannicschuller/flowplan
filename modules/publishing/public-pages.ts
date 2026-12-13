@@ -98,7 +98,7 @@ export const publicUrl = (path: string, env: Record<string, string | undefined> 
 // In the browser: the public base the server named (app/layout.tsx), else
 // the page's own origin.
 export function clientPublicBase(): string {
-  if (typeof document === "undefined") return "";
+  if (!globalThis.document) return "";
   const meta = document.querySelector<HTMLMetaElement>(`meta[name="${PUBLIC_PAGES_META}"]`)?.content;
   return meta && /^https?:\/\/[^/\s]+$/i.test(meta) ? meta : location.origin;
 }

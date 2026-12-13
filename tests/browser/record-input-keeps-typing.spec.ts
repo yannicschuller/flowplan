@@ -1,5 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import { newRecordButton } from "./database-controls";
+import { createdResult } from "../helpers/created-result";
 
 // What was typed stays: Escape in a record's title or a property closes the
 // dialog and keeps the text, Enter in a number cell saves it, and a
@@ -14,18 +15,18 @@ async function setup(page: Page, name: string) {
   );
   await page.request.post("/api/auth/demo", { headers: { origin } });
   const boot = await (await page.request.get("/api/bootstrap")).json();
-  const command = async (data: Record<string, unknown>) => {
+  const command = async <Input extends { action: string }>(data: Input) => {
     const response = await page.request.post("/api/command", { headers: { origin }, data });
     expect(response.ok(), await response.text()).toBe(true);
     return response.json();
   };
-  const db = (await command({
+  const db = createdResult(await command({
     action: "page.create",
     workspaceId: boot.workspace.id,
     spaceId: boot.spaces[0].id,
     title: `${name} ${Date.now()}`,
     kind: "database",
-  })) as { id: string };
+  }));
   const read = async () => (await page.request.get(`/api/pages/${db.id}`)).json();
   await command({
     action: "database.update",

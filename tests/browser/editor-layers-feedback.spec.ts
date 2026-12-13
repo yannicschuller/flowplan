@@ -9,7 +9,7 @@ type Tiptap = { commands: { insertContent: (html: string) => boolean } };
 
 async function setup(page: Page) {
   await page.request.post("/api/auth/demo", { headers: { origin } });
-  const command = async (data: Record<string, unknown>) => {
+  const command = async <Input extends { action: string }>(data: Input) => {
     const response = await page.request.post("/api/command", { headers: { origin }, data });
     expect(response.ok(), await response.text()).toBe(true);
     return response.json();
@@ -42,7 +42,11 @@ test("the block rectangle shows inside a record dialog (#705)", async ({ page },
   const dialog = page.locator(".modal.record-dialog");
   const editor = dialog.locator(".ProseMirror");
   await expect(editor).toBeVisible();
-  await editor.evaluate((el) => (el as HTMLElement & { editor: Tiptap }).editor.commands.insertContent("<p>Alpha</p><p>Bravo</p><p>Charlie</p><p>Delta</p>"));
+  await editor.evaluate((el) => {
+    const { editor }: Element & { editor?: Tiptap } = el;
+    if (!editor) throw new Error("Missing ProseMirror editor");
+    return editor.commands.insertContent("<p>Alpha</p><p>Bravo</p><p>Charlie</p><p>Delta</p>");
+  });
   await page.waitForTimeout(300); // the dialog's opening animation
   const bravo = (await editor.locator(":scope > p", { hasText: "Bravo" }).boundingBox())!;
   const delta = (await editor.locator(":scope > p", { hasText: "Delta" }).boundingBox())!;

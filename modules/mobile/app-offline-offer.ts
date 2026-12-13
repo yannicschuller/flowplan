@@ -18,6 +18,7 @@
 // no offline support (iOS app without its store, Android over plain HTTP,
 // browsers without a service worker), guests and the demo, too little room,
 // no connection.
+import { z } from "zod";
 import type { AppOfflineReason, AppOfflineResult, AppOfflineStatus } from "@/modules/shared/native-app-types";
 export const OFFLINE_ENABLE_EVENT = "flowplan:offline-enable";
 export const OFFLINE_STATUS_EVENT = "flowplan:offline-status";
@@ -33,7 +34,7 @@ type Marker = {
   bytes?: number;
   app?: { bytes?: number };
 };
-const num = (value: unknown) => (typeof value === "number" && Number.isFinite(value) && value >= 0 ? value : undefined);
+const markerFields = ["since", "lastRefresh", "pages", "bytes", "appBytes"] as const;
 
 export function appOfflineStatus(input: {
   userId: string;
@@ -73,17 +74,22 @@ export function appOfflineStatus(input: {
   if (input.busy && input.progress) status.progress = [input.progress[0], input.progress[1]];
   if (input.result) status.result = input.result;
   if (marker) {
-    const values = { since: num(marker.since), lastRefresh: num(marker.lastRefresh), pages: num(marker.pages), bytes: num(marker.bytes), appBytes: num(marker.app?.bytes) };
-    for (const [key, value] of Object.entries(values)) if (value !== undefined) (status as Record<string, unknown>)[key] = value;
+    for (const key of markerFields) {
+      const value = key === "appBytes" ? marker.app?.bytes : marker[key];
+      if (value !== undefined && Number.isFinite(value) && value >= 0) status[key] = value;
+    }
   }
   return status;
 }
 
 type App = { offlineStatus?: unknown } | undefined;
+const reporter = z.function();
+const isReporter = (value: NonNullable<App>["offlineStatus"]): value is (status: AppOfflineStatus) => void =>
+  reporter.safeParse(value).success;
 // The app's report function, when the app has one.
 export function appOfflineReporter(app: App): ((status: AppOfflineStatus) => void) | null {
   const report = app?.offlineStatus;
-  if (typeof report !== "function") return null;
+  if (!isReporter(report)) return null;
   return (status) => {
     try {
       report.call(app, status);
@@ -111,6 +117,14 @@ export type AppOfflineDeps = {
   onResult?: (result: AppOfflineResult, pages: number | undefined) => void;
 };
 
+async function optionalReading<T>(request: Promise<T>): Promise<T | null> {
+  try {
+    return await request;
+  } catch {
+    return null;
+  }
+}
+
 // Connects the page with the app; returns the disconnect. Nothing happens
 // without an app that listens (a browser, an older app).
 export function installAppOfflineOffer(
@@ -130,8 +144,8 @@ export function installAppOfflineOffer(
       supported: deps.supported(),
       secure: deps.secure(),
       online: deps.online(),
-      marker: deps.supported() ? await deps.marker().catch(() => null) : null,
-      estimate: deps.supported() ? await deps.estimate().catch(() => null) : null,
+      marker: deps.supported() ? await optionalReading(deps.marker()) : null,
+      estimate: deps.supported() ? await optionalReading(deps.estimate()) : null,
       busy,
       progress,
       result,
@@ -145,19 +159,24 @@ export function installAppOfflineOffer(
     sent = text;
     report(next);
   };
+  const onStatus = () => { send(true).catch(console.error); };
+  const onChanged = () => { send().catch(console.error); };
   const enable = async () => {
     const current = await status();
-    if (stopped || busy || !current.available || current.enabled) return void send(true);
+    if (stopped || busy || !current.available || current.enabled) {
+      onStatus();
+      return;
+    }
     busy = true;
     progress = [0, 1];
     result = null;
     deps.onProgress?.(progress);
-    void send();
+    onChanged();
     try {
       const answer = await deps.enable(person.userId, person.workspaceId, (done, total) => {
         progress = [done, total];
         deps.onProgress?.(progress);
-        void send();
+        onChanged();
       });
       result = answer.status === "signed-out" ? "signed-out" : answer.status === "incomplete" ? "incomplete" : answer.status === "done" ? "done" : "failed";
     } catch {
@@ -168,18 +187,16 @@ export function installAppOfflineOffer(
       deps.onProgress?.(null);
     }
     if (stopped) return;
-    deps.onResult?.(result, (await deps.marker().catch(() => null))?.pages);
-    void send(true);
+    deps.onResult?.(result, (await optionalReading(deps.marker()))?.pages);
+    onStatus();
   };
-  const onEnable = () => void enable();
-  const onStatus = () => void send(true);
-  const onChanged = () => void send();
+  const onEnable = () => { enable().catch(console.error); };
   deps.target.addEventListener(OFFLINE_ENABLE_EVENT, onEnable);
   deps.target.addEventListener(OFFLINE_STATUS_EVENT, onStatus);
   deps.target.addEventListener(deps.changedEvent, onChanged);
   deps.target.addEventListener("online", onChanged);
   deps.target.addEventListener("offline", onChanged);
-  void send(true);
+  onStatus();
   return () => {
     stopped = true;
     deps.target.removeEventListener(OFFLINE_ENABLE_EVENT, onEnable);

@@ -7,6 +7,7 @@
 // in a person property (modules/tasks/cross-records.ts) – built from the same lists
 // and the same filter (modules/tasks/my-tasks-filter.ts), with the same rights. Before,
 // only the tasks from documents counted.
+import { util } from "zod";
 import { myTasks } from "./doc-tasks";
 import { crossRecords } from "./cross-records";
 import { BADGE_FILTERS, MY_TASKS_DEFAULTS, docTaskShown, recordsFilter, wantsRecords, type MyTasksFilters } from "./my-tasks-filter";
@@ -42,7 +43,8 @@ export async function taskBadges(user: Identity, workspaceId: string, today = se
 // person – a new account's usual tasks – never showed there.
 // #1029: the widget passes all of its filters (modules/tasks/home-task-filters.ts).
 export async function myTaskLists(user: Identity, workspaceId: string, range: DueRange | MyTasksFilters, today = serverToday()) {
-  const f: MyTasksFilters = typeof range === "string" ? { ...MY_TASKS_DEFAULTS, range } : range;
+  const isRange = (value: DueRange | MyTasksFilters): value is DueRange => util.getParsedType(value) === "string";
+  const f = isRange(range) ? { ...MY_TASKS_DEFAULTS, range } : range;
   return {
     tasks: (await myTasks(user, workspaceId, f.done)).filter((task) => docTaskShown(task, f, today)),
     records: wantsRecords(f) ? (await crossRecords(user, workspaceId, recordsFilter(f, today), undefined, { listDatabases: false })).records : [],

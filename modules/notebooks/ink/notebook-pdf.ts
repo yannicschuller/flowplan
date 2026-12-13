@@ -73,17 +73,17 @@ function paperOps(layout: PaperLayout, matrix: Matrix): PDFOperator[] {
       closePath(),
       fill(),
     );
-  for (const shape of layout.shapes) {
-    if (shape.type === "line")
-      ops.push(setStrokingColor(hex(shape.color)), setLineWidth(shape.width), moveTo(shape.x1, shape.y1), lineTo(shape.x2, shape.y2), stroke());
+  for (const paperMark of layout.shapes) {
+    if (paperMark.type === "line")
+      ops.push(setStrokingColor(hex(paperMark.color)), setLineWidth(paperMark.width), moveTo(paperMark.x1, paperMark.y1), lineTo(paperMark.x2, paperMark.y2), stroke());
     // A dot: a line of no length with round ends.
     else
       ops.push(
-        setStrokingColor(hex(shape.color)),
-        setLineWidth(n(shape.r * 2)),
+        setStrokingColor(hex(paperMark.color)),
+        setLineWidth(n(paperMark.r * 2)),
         setLineCap(LineCapStyle.Round),
-        moveTo(shape.x, shape.y),
-        lineTo(n(shape.x + 0.01), shape.y),
+        moveTo(paperMark.x, paperMark.y),
+        lineTo(n(paperMark.x + 0.01), paperMark.y),
         stroke(),
       );
   }
@@ -111,7 +111,10 @@ export async function notebookPdf(
         file,
         load(file)
           .then((bytes) => (bytes ? PDFDocument.load(bytes, { updateMetadata: false, ignoreEncryption: true }) : null))
-          .catch(() => null),
+          .catch(() => {
+            console.debug("Notebook PDF background could not be loaded");
+            return null;
+          }),
       );
     return sources.get(file)!;
   };
@@ -147,13 +150,19 @@ export async function notebookPdf(
             key,
             source(own.file)
               .then(async (doc) => (doc && doc.getPageCount() ? (await pdf.embedPages([doc.getPage(0)]))[0] : null))
-              .catch(() => null),
+              .catch(() => {
+                console.debug("Notebook PDF template could not be embedded");
+                return null;
+              }),
           );
         const embeddedPage = await embeddedPages.get(key)!;
         if (embeddedPage) for (const t of tiles) page.drawPage(embeddedPage, { x: t.x, y: n(H - t.y - t.h), width: t.w, height: t.h });
       } else if (loadImage) {
         const found = await context.images.get(own.file) ?? (await (async () => {
-          const loaded = await loadImage(own.file!).catch(() => null);
+          const loaded = await loadImage(own.file!).catch(() => {
+            console.debug("Notebook image template could not be loaded");
+            return null;
+          });
           if (!loaded) return null;
           try {
             return { image: loaded.type === "png" ? await pdf.embedPng(loaded.bytes) : await pdf.embedJpg(loaded.bytes), orientation: loaded.orientation || 1 };

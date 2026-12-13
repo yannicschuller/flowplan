@@ -5,8 +5,9 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Field, Identity, View } from "../modules/shared/types";
-import { cleanOptions, hasOwnSettings, mergesOf, optionRenames } from "../modules/databases/option-renames";
+import { cleanOptions, hasOwnSettings, mergesOf, optionRenames, type OptionRename } from "../modules/databases/option-renames";
 import { groupKey, pathCollapseKey } from "../modules/database-model/database-groups";
+import { createdResult } from "./helpers/created-result";
 
 test("the options text: renames and merges in place; additions, removals and moves stay what they are", () => {
   const list = ["Offen", "In Arbeit", "Erledigt"];
@@ -66,7 +67,7 @@ const owner = await user("owner"),
   wid = await createWorkspace(owner.id, "Option renames"),
   boot = await bootstrap(owner, wid);
 await run("INSERT INTO members VALUES(?,?,?)", wid, editor.id, "editor");
-const act = (body: Record<string, unknown>, by = owner): Promise<any> => command(by, body);
+const act = <Input extends { action: string }>(body: Input, by = owner): Promise<any> => command(by, body);
 const fields: Field[] = [
   { id: "title", name: "Name", type: "text" },
   { id: "status", name: "Status", type: "select", options: ["Offen", "In Arbeit", "Erledigt"] },
@@ -99,9 +100,9 @@ const table: View = {
   sorts: [],
 };
 async function setup() {
-  const pageId = (await act({ action: "page.create", workspaceId: wid, spaceId: boot.spaces[0].id, title: "Aufnahmen", kind: "database" })).id as string;
+  const pageId = createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: boot.spaces[0].id, title: "Aufnahmen", kind: "database" })).id;
   await act({ action: "database.update", pageId, version: (await database(pageId)).version, fields, views: [board, table] });
-  const row = async (cells: Record<string, unknown>) => (await act({ action: "row.create", pageId, cells })).id as string;
+  const row = async (cells: { title: string; status: string; labels: string[]; phase?: string }) => createdResult(await act({ action: "row.create", pageId, cells })).id;
   return {
     pageId,
     working: await row({ title: "Erstgespräch", status: "In Arbeit", labels: ["Rot", "Blau"], phase: "In Arbeit" }),
@@ -110,14 +111,14 @@ async function setup() {
 }
 const cells = async (rowId: string) => JSON.parse((await one<{ cells: string }>("SELECT cells FROM rows WHERE id=?", rowId))!.cells);
 const withOptions = (fid: string, options: string[]) => fields.map((f) => (f.id === fid ? { ...f, options } : f));
-async function rename(pageId: string, nextFields: Field[], optionRenames: unknown, views?: View[], by = owner) {
+async function rename(pageId: string, nextFields: Field[], optionRenames: OptionRename[] | undefined, views?: View[], by = owner) {
   views ??= (await database(pageId)).views;
   return act({ action: "database.update", pageId, version: (await database(pageId)).version, fields: nextFields, views, optionRenames }, by);
 }
 
 test("a renamed option carries records, templates, the trash, views, settings and form conditions", async () => {
   const { pageId, working, open } = await setup();
-  const trashed = (await act({ action: "row.create", pageId, cells: { title: "Alt", status: "In Arbeit" } })).id as string;
+  const trashed = createdResult(await act({ action: "row.create", pageId, cells: { title: "Alt", status: "In Arbeit" } })).id;
   await act({ action: "row.template.save", pageId, rowId: working, name: "Aufnahme" });
   await act({ action: "row.delete", pageId, rowId: trashed });
   await act({
@@ -163,7 +164,9 @@ test("a renamed option carries records, templates, the trash, views, settings an
   assert.deepEqual(settings.workflow!.transitions, { Offen: ["In Bearbeitung"], "In Bearbeitung": ["Erledigt", "Offen"] });
   assert.deepEqual(settings.workflow!.required, { "In Bearbeitung": ["labels"] });
   assert.deepEqual(settings.workflow!.ownersOnly, ["In Bearbeitung"]);
-  assert.equal((settings.automations![0].trigger as { to?: string }).to, "In Bearbeitung");
+  const trigger = settings.automations![0].trigger;
+  assert.equal(trigger.type, "changed");
+  assert.equal(trigger.to, "In Bearbeitung");
   const form = JSON.parse((await one<{ config: string }>("SELECT config FROM forms WHERE page_id=?", pageId))!.config);
   assert.equal(form.logic.labels.value, "In Bearbeitung");
 
@@ -186,13 +189,15 @@ test("a renamed option carries records, templates, the trash, views, settings an
   const after = await databaseSettings(pageId);
   assert.deepEqual(after.done, { field: "status", values: ["Fertig"] });
   assert.deepEqual(after.automations![0].conditions[0].values, ["Dringend"]);
-  assert.deepEqual((after.automations![0].actions[0] as { value: unknown }).value, ["Dringend", "Grün"]);
+  const action = after.automations![0].actions[0];
+  assert.equal(action.type, "set");
+  assert.deepEqual(action.value, ["Dringend", "Grün"]);
   assert.deepEqual((await database(pageId)).views[0].filterGroup!.rules[0], { kind: "condition", field: "labels", op: "all_of", value: "", values: ["Dringend"] });
 });
 
 test("an existing name merges: values, groups and limits join the target", async () => {
   const { pageId, working, open } = await setup();
-  const both = (await act({ action: "row.create", pageId, cells: { title: "Beides", labels: ["Rot", "Blau"] } })).id as string;
+  const both = createdResult(await act({ action: "row.create", pageId, cells: { title: "Beides", labels: ["Rot", "Blau"] } })).id;
   await rename(pageId, withOptions("status", ["Offen", "Erledigt"]), [{ field: "status", from: "In Arbeit", to: "Offen" }]);
   assert.equal((await cells(working)).status, "Offen");
   assert.equal((await cells(open)).status, "Offen");
@@ -327,7 +332,9 @@ test("restoring the version from before a rename brings the settings back with t
   const restored = await databaseSettings(pageId);
   assert.deepEqual(restored.done, before.done);
   assert.deepEqual(restored.workflow, before.workflow);
-  assert.equal((restored.automations![0].trigger as { to?: string }).to, "Erledigt");
+  const trigger = restored.automations![0].trigger;
+  assert.equal(trigger.type, "changed");
+  assert.equal(trigger.to, "Erledigt");
   // The rule comes back changed: it acts for the person who restored it.
   assert.equal(restored.automations![0].createdBy, editor.id);
   assert.deepEqual(restored.sprints!.map((s) => s.id), ["s1"]);
@@ -345,8 +352,6 @@ test("restoring the version from before a rename brings the settings back with t
   await rename(pageId, withOptions("status", ["Offen", "In Arbeit", "Fertig"]), [{ field: "status", from: "Erledigt", to: "Fertig" }]);
   const old = await latestVersion(pageId);
   const { settings: _settings, issueSyncStatus: _status, ...withoutSettings } = JSON.parse(versionHtml(old));
-  void _settings;
-  void _status;
   // Stored as before schema 195: plain, not compressed.
   await run("UPDATE snapshots SET html=?,html_gzip=NULL,html_bytes=NULL WHERE id=?", JSON.stringify(withoutSettings), old.id);
   await act({ action: "snapshot.restore", pageId, snapshotId: old.id });
@@ -372,9 +377,9 @@ test("linked views on other pages and in records follow, also where the renaming
   const blockHtml = (blockId: string, source = pageId) =>
     `<div data-linked-database="${blockId}" data-linked-source="${source}" data-linked-version="1" data-linked-views="${escaped(JSON.stringify([linked]))}"></div>`;
   // Another database with the same option name.
-  const other = (await act({ action: "page.create", workspaceId: wid, spaceId: boot.spaces[0].id, title: "Andere", kind: "database" })).id as string;
+  const other = createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: boot.spaces[0].id, title: "Andere", kind: "database" })).id;
   await act({ action: "database.update", pageId: other, version: (await database(other)).version, fields, views: [table] });
-  const host = (await act({ action: "page.create", workspaceId: wid, spaceId: boot.spaces[0].id, title: "Übersicht", kind: "document" })).id as string;
+  const host = createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: boot.spaces[0].id, title: "Übersicht", kind: "document" })).id;
   const pageBlock = id(),
     otherBlock = id(),
     rowBlock = id();

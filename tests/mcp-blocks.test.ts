@@ -5,6 +5,8 @@
 // blocks; writing them back (whole text or one section) keeps every block,
 // writing new ones stores the right node – with the writer's rights.
 import { test } from "node:test";
+import { z } from "zod";
+import { documentFacts, mcpClient, mcpJson, type McpArguments } from "./helpers/mcp-response";
 import assert from "node:assert/strict";
 import { createHash, randomBytes } from "node:crypto";
 import { mkdtempSync } from "node:fs";
@@ -24,6 +26,8 @@ const { htmlToMarkdown } = await import("../modules/import-export/markdown");
 const { markdownToHtml } = await import("../modules/import-export/markdown-import");
 const { parseAttributes, formatAttributes, scanContainer } = await import("../modules/import-export/markdown-directives");
 import type { Identity } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
+import { tokenResult } from "./helpers/token-result";
 const { enterContentLocale } = await import("../modules/platform/content-locale");
 // German texts expected: content outside of a request in German, not in the default language.
 enterContentLocale("de");
@@ -36,27 +40,21 @@ async function person(name: string) {
   return (await identityFromToken(token))!;
 }
 async function tokenFor(user: Identity) {
-  const { token } = (await command(user, { action: "token.create", name: "MCP", scope: "write" })) as { token: string };
+  const { token } = tokenResult(await command(user, { action: "token.create", name: "MCP", scope: "write" }));
   return (await identityFromApiToken(`Bearer ${token}`))!;
 }
-let seq = 0;
-async function call(user: Identity, name: string, args: Record<string, unknown>) {
-  const answer = (await handleMcpMessage(user, { jsonrpc: "2.0", id: ++seq, method: "tools/call", params: { name, arguments: args } })) as unknown as {
-    result: { content: { text: string }[]; isError?: boolean };
-  };
-  return { error: !!answer.result.isError, text: answer.result.content[0].text, parts: answer.result.content.map((c) => c.text) };
-}
-const ok = async (user: Identity, name: string, args: Record<string, unknown>) => {
+const { call } = mcpClient(handleMcpMessage);
+const ok = async (user: Identity, name: string, args: McpArguments) => {
   const answer = await call(user, name, args);
-  assert.equal(answer.error, false, answer.text);
+  assert.equal(answer.error, false);
   return JSON.parse(answer.text);
 };
 // The page's Markdown as read_page gives it (without the content frame).
 async function read(user: Identity, pageId: string) {
   const answer = await call(user, "read_page", { pageId });
-  assert.equal(answer.error, false, answer.text);
+  assert.equal(answer.error, false);
   const body = /<<<FLOWPLAN-CONTENT-\w+\n([\s\S]*)\nFLOWPLAN-CONTENT-\w+>>>/.exec(answer.parts[0])![1];
-  return { markdown: body, ...(JSON.parse(answer.parts[1]) as { revision: string }) };
+  return { markdown: body, ...mcpJson(answer, documentFacts, 1) };
 }
 const html = async (pageId: string) => (await one<{ html: string }>("SELECT html FROM documents WHERE page_id=?", pageId))!.html;
 
@@ -71,7 +69,7 @@ await run("INSERT INTO workspace_guests(workspace_id,user_id) VALUES(?,?)", wid,
 // Olga is in a workspace of her own.
 await createWorkspace(olga.id, "Anderswo");
 const team = (await bootstrap(ana, wid)).spaces[0].id;
-const act = async (input: Record<string, unknown>, as = ana) => (await command(as, input)) as { id: string };
+const act = async <Input extends { action: string }>(input: Input, as = ana) => createdResult(await command(as, input));
 const secretSpace = (await act({ action: "space.create", workspaceId: wid, name: "Leitung", private: true })).id;
 const page = async (title: string, spaceId = team, kind = "document") => (await act({ action: "page.create", workspaceId: wid, spaceId, title, kind })).id;
 const sync = async (pageId: string, body: string) => {
@@ -196,8 +194,7 @@ test("create_page writes each directive as its node", async () => {
 });
 
 test("journal days as mentions: today's entry, other days only when they exist", async () => {
-  const journal = await page("Journal", team, "journal");
-  void journal;
+  await page("Journal", team, "journal");
   const today = new Date().toISOString().slice(0, 10);
   const { id: note } = await ok(anaMcp, "create_page", { workspaceId: wid, spaceId: team, title: "Tag", markdown: `Heute: :mention[x]{date=${today}}` });
   const day = await one<{ id: string; title: string }>("SELECT id,title FROM pages WHERE journal_date=? AND deleted_at IS NULL", today);
@@ -265,8 +262,9 @@ test("tag mentions: the workspace's tags and the page's space's, by their curren
 });
 
 test("list_workspaces says who is a guest", async () => {
+  const workspaceList = z.object({ workspaces: z.array(z.object({ id: z.string(), guest: z.boolean() })) });
   const guestOf = async (user: Identity) =>
-    (JSON.parse((await call(user, "list_workspaces", {})).text).workspaces as { id: string; guest: boolean }[]).find((w) => w.id === wid)!.guest;
+    mcpJson(await call(user, "list_workspaces", {}), workspaceList).workspaces.find((w) => w.id === wid)!.guest;
   assert.equal(await guestOf(gusMcp), true);
   assert.equal(await guestOf(benMcp), false);
 });
@@ -277,6 +275,6 @@ test("get_record and record documents use the same directives", async () => {
     properties: { Aufgabe: "Mit Text" },
     document: `Für :mention[B]{user=${ben.id}} :badge[Neu]{color=blue}`,
   });
-  const record = JSON.parse((await call(benMcp, "get_record", { databaseId: tasksDb, recordId })).text) as { document: string };
+  const record = mcpJson(await call(benMcp, "get_record", { databaseId: tasksDb, recordId }), z.object({ document: z.string() }));
   assert.match(record.document, new RegExp(`:mention\\[Ben\\]\\{user=${ben.id}\\} :badge\\[Neu\\]\\{color=blue\\}`));
 });

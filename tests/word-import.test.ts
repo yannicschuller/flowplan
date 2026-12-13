@@ -17,14 +17,14 @@ const { englishMessage } = await import("../modules/i18n/i18n-errors");
 
 const uid = id();
 await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, "word", "word@example.test");
-const owner = { id: uid, name: "word", email: "word@example.test", groups: [], isAdmin: false, disabled: 0, created_at: "" } as Identity;
+const owner: Identity = { id: uid, name: "word", email: "word@example.test", groups: [], isAdmin: false, disabled: 0, created_at: "" };
 const wid = await createWorkspace(owner.id, "Word");
 const space = (await bootstrap(owner, wid)).spaces[0].id;
 
 const fixture = join(import.meta.dirname, "fixtures", "import", "docx");
 const walk = (dir: string): string[] =>
   readdirSync(dir).flatMap((name) => (statSync(join(dir, name)).isDirectory() ? walk(join(dir, name)) : [join(dir, name)]));
-const docx = () => writeZip(new Map(walk(fixture).map((f) => [relative(fixture, f), readFileSync(f)] as [string, Buffer])));
+const docx = () => writeZip(new Map(walk(fixture).map((f): [string, Buffer] => [relative(fixture, f), readFileSync(f)])));
 const pageByTitle = async (title: string) =>
   await one<{ id: string; parent_id: string | null }>("SELECT id,parent_id FROM pages WHERE workspace_id=? AND title=? AND deleted_at IS NULL ORDER BY seq DESC LIMIT 1", wid, title);
 const pageHtml = async (pageId: string) => (await one<{ html: string }>("SELECT html FROM documents WHERE page_id=?", pageId))!.html;

@@ -38,7 +38,7 @@ export function withSourceFile(dirs, file, text, fn) {
   t.files.set(config, JSON.stringify({ compilerOptions: { allowJs: true, noLib: true, noResolve: true, jsx: "preserve", types: [] }, files: [name] }));
   t.files.set(name, text);
   // The previous parse's project is closed here; otherwise every project stays open until exit.
-  const snapshot = t.api.updateSnapshot({ openProject: config, ...(t.open ? { closeProjects: [t.open] } : {}) });
+  const snapshot = t.api.updateSnapshot({ openProject: config, ...(!!t.open && { closeProjects: [t.open] }) });
   t.open = config;
   try {
     const source = snapshot.getProject(config)?.program.getSourceFile(name);

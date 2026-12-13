@@ -20,7 +20,7 @@ const { dbContext, postgresSchema } = await import("../modules/platform/db-drive
 dbContext.hooks.beforeCommit = undefined;
 
 type Sent = { client: number; text: string; query_timeout?: number };
-type Answer = (text: string, client: FakeClient) => unknown;
+type Answer = (text: string, client: FakeClient) => Pick<pg.QueryResult, "rows" | "rowCount"> | Error | undefined;
 const failure = (code: string, message = code) => Object.assign(new Error(message), { code });
 
 class FakeClient {
@@ -30,11 +30,11 @@ class FakeClient {
   ) {}
   released: (Error | undefined)[] = [];
   async query(config: string | { text: string; query_timeout?: number }) {
-    const text = typeof config === "string" ? config : config.text;
-    this.pool.sent.push({ client: this.id, text, query_timeout: typeof config === "string" ? undefined : config.query_timeout });
+    const { text, query_timeout } = typeof config === "string" ? { text: config, query_timeout: undefined } : config;
+    this.pool.sent.push({ client: this.id, text, query_timeout });
     const answer = this.pool.answer(text, this);
     if (answer instanceof Error) throw answer;
-    return (answer as pg.QueryResult) ?? { rows: [{ ok: 1 }], rowCount: 1 };
+    return answer ?? { rows: [{ ok: 1 }], rowCount: 1 };
   }
   release(error?: Error) {
     this.released.push(error);
@@ -241,7 +241,10 @@ test("after a failover (25006 on the old primary) every older connection is drop
   pool.answer = (text, client) => (old.has(client.id) && text.startsWith("UPDATE") ? failure("25006", "cannot execute UPDATE in a read-only transaction") : undefined);
   const warn = console.warn;
   const warned: string[] = [];
-  console.warn = (line: string) => void warned.push(line);
+  console.warn = (line: string) => {
+    warned.push(line);
+    return undefined;
+  };
   try {
     await assert.rejects(db.run("UPDATE t SET a=1"), /read-only/);
   } finally {
@@ -263,7 +266,9 @@ test("after a failover (25006 on the old primary) every older connection is drop
   pool2.answer = (text) => (text.startsWith("INSERT") ? failure("25006") : undefined);
   console.warn = () => {};
   try {
-    await assert.rejects(db2.tx(async () => void (await db2.run("INSERT INTO t(a) VALUES(1)"))));
+    await assert.rejects(db2.tx(async () => {
+      await db2.run("INSERT INTO t(a) VALUES(1)");
+    }));
   } finally {
     console.warn = warn;
   }
@@ -306,13 +311,13 @@ test("PostgreSQL: a connection the server ended is replaced, a SELECT on it runs
       .tx(async () => {
         await real.run("SET LOCAL transaction_read_only = on");
         const own = await real.one<{ pid: number }>("SELECT pg_backend_pid() AS pid");
-        await real.run("CREATE TEMP TABLE failover_write(a int)").catch(async (error) => {
-          assert.equal((error as { code?: string }).code, "25006");
+        await real.run("CREATE TEMP TABLE failover_write(a int)").catch(async (error: NodeJS.ErrnoException) => {
+          assert.equal(error.code, "25006");
           throw Object.assign(error, { pid: own!.pid });
         });
         return own!.pid;
       })
-      .catch((error) => (error as { pid: number }).pid);
+      .catch((error: Error & { pid?: number }) => error.pid);
     const next = await real.one<{ pid: number }>("SELECT pg_backend_pid() AS pid");
     assert.notEqual(next!.pid, pid, "not the read-only connection again");
   } finally {

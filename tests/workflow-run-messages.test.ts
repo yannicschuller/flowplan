@@ -6,10 +6,12 @@
 // (scripts/production-server.mjs) passes its dry run in a fresh workspace.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import type { WorkflowEdge, WorkflowNode } from "../modules/workflows/graph";
 import { mkdtempSync, readdirSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Identity } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-workflow-messages-"));
 const { id, run, all } = await import("../modules/platform/db");
@@ -24,20 +26,23 @@ const { exampleWorkflowGraph } = await import("../scripts/production-server.mjs"
 async function user(name: string): Promise<Identity> {
   const uid = id();
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${name}@test.invalid`);
-  return { id: uid, name, email: `${name}@test.invalid`, groups: [], isAdmin: false, disabled: 0, created_at: "" } as Identity;
+  return { id: uid, name, email: `${name}@test.invalid`, groups: [], isAdmin: false, disabled: 0, created_at: "" };
 }
 const owner = await user("Mara");
 const wid = await createWorkspace(owner.id, "Flows");
 const space = (await bootstrap(owner, wid)).spaces[0].id;
-const act = async (body: Record<string, unknown>): Promise<any> => await command(owner, body);
+const act = async <Input extends { action: string }>(body: Input): Promise<any> => await command(owner, body);
 const page = async (title: string, parentId?: string) =>
-  (await act({ action: "page.create", workspaceId: wid, spaceId: space, title, kind: "document", ...(parentId ? { parentId } : {}) })).id as string;
-const node = (nid: string, type: string, config: Record<string, unknown>) => ({ id: nid, type, typeVersion: 1, label: nid, note: "", position: { x: 0, y: 0 }, disabled: false, config });
-const edge = (from: string, to: string) => ({ id: `e_${from}_${to}`, from: { node: from, port: "out" }, to: { node: to, port: "in" } });
+  createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: space, title, kind: "document", ...(!!parentId && { parentId }) })).id;
+const node = (nid: string, type: string, config: WorkflowNode["config"]) => ({ id: nid, type, typeVersion: 1, label: nid, note: "", position: { x: 0, y: 0 }, disabled: false, config });
+const edge = (from: string, to: string): WorkflowEdge => ({ id: `e_${from}_${to}`, from: { node: from, port: "out" }, to: { node: to, port: "in" } });
+
+type Draft = { nodes: WorkflowNode[]; edges: { id: string; from: WorkflowEdge["from"]; to: { node: string; port: string } }[] };
+type TriggerData = { kind: "sample" } | { kind: "page"; pageId: string } | { kind: "custom"; output: { inputs: { Seite: string }; startedBy: null; source: "workflow" } };
 
 // Saves the graph as the draft of a new workflow and dry-runs it.
-async function dryRun(graph: unknown, data: Record<string, unknown> = { kind: "sample" }) {
-  const pageId = (await act({ action: "page.create", workspaceId: wid, spaceId: space, kind: "workflow", title: "Flow" })).id as string;
+async function dryRun(graph: Draft, data: TriggerData = { kind: "sample" }) {
+  const pageId = createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: space, kind: "workflow", title: "Flow" })).id;
   await act({ action: "workflow.draft", pageId, graph });
   const started = await act({ action: "workflow.test", pageId, mode: "dry", data });
   assert.equal(started.ok, true, JSON.stringify(started.issues));
@@ -70,7 +75,7 @@ test("stored German run messages are shown in English, unknown ones as they are"
 
 test("every German step error of the workflow nodes has an English version", () => {
   const files = (dir: string): string[] =>
-    readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? files(join(dir, e.name)) : /\.ts$/.test(e.name) ? [join(dir, e.name)] : []));
+    readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? files(join(dir, e.name)) : e.name.endsWith(".ts") ? [join(dir, e.name)] : []));
   const missing: string[] = [];
   for (const file of files("modules/workflows"))
     for (const [, quote, text] of readFileSync(file, "utf8").matchAll(/new (?:StepError|PlaceholderError|ValueError)\(\s*(["`])((?:\\.|(?!\1).)*)\1/g)) {
@@ -117,7 +122,7 @@ test("a page from the trigger's example data: the step says what to pick, in eit
 });
 
 test("a record from the trigger's example data: the step says to pick a record", async () => {
-  const db = (await act({ action: "page.create", workspaceId: wid, spaceId: space, kind: "database", title: "Tickets" })).id as string;
+  const db = createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: space, kind: "database", title: "Tickets" })).id;
   const result = await dryRun({
     nodes: [node("n_trigger", "trigger.page.created", { scope: { kind: "workspace" } }), node("n_update", "action.record.update", { record: "{{n_trigger.page.id}}", database: db, values: {} })],
     edges: [edge("n_trigger", "n_update")],

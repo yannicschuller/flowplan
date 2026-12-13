@@ -2,7 +2,11 @@
 // What the sections of the administration share: /api/admin (loaded when a
 // section that needs it opens; the previous answer shows meanwhile),
 // commands with a reload, and errors.
-import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useState, type ReactNode } from "react";
+import { useLiveRef } from "@/modules/ui/ui/use-live-ref";
+import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
+import { errorMessage } from "@/modules/platform/error-message";
+import type { UserSettingsProps } from "./user-context";
 import type { BuildInfo } from "@/modules/platform/build-info";
 import type { UpdateHint } from "@/modules/admin/update-check";
 import type { User } from "@/modules/shared/types";
@@ -147,17 +151,14 @@ export type AdminData = {
   restorePending: { createdAt: string; users: number; workspaces: number; pages: number; files: number } | null;
 };
 
-export type AdminProps = {
-  mutate: (b: Record<string, unknown>) => Promise<unknown>;
-  onError: (s: string) => void;
-};
+export type AdminProps = Pick<UserSettingsProps, "mutate" | "onError">;
 
 type Ctx = AdminProps & {
   data: AdminData | null;
   // Loads /api/admin again (after a change, or the refresh button).
   load: () => Promise<void>;
   // A command, then a reload; the command's result, undefined when it failed.
-  act: (body: Record<string, unknown>) => Promise<unknown>;
+  act: AdminProps["mutate"];
   // Sections that need /api/admin call this when they open (useAdminData does).
   ensure: () => void;
 };
@@ -166,29 +167,30 @@ const AdminContext = createContext<Ctx | null>(null);
 
 export function AdminProvider({ children, mutate, onError }: AdminProps & { children: ReactNode }) {
   const [data, setData] = useState<AdminData | null>(null);
-  const errorRef = useRef(onError);
-  errorRef.current = onError;
+  const errorRef = useLiveRef(onError);
   const load = useCallback(async () => {
     try {
       setData(await api("/api/admin"));
     } catch (e) {
-      errorRef.current((e as Error).message);
+      errorRef.current?.(errorMessage(e) ?? "");
     }
-  }, []);
+  }, [errorRef]);
   // A section that opens shows what was loaded before and fetches anew
   // (changes made in another section or by another admin).
-  const ensure = useCallback(() => void load(), [load]);
-  const act = useCallback(
-    async (b: Record<string, unknown>) => {
+  const ensure = useCallback(() => {
+    load().catch((e) => errorRef.current?.(errorMessage(e) ?? ""));
+  }, [load, errorRef]);
+  const act = useCallback<AdminProps["mutate"]>(
+    async (b) => {
       try {
         const result = await mutate(b);
         await load();
         return result;
       } catch (e) {
-        errorRef.current((e as Error).message);
+        errorRef.current?.(errorMessage(e) ?? "");
       }
     },
-    [mutate, load],
+    [mutate, load, errorRef],
   );
   return <AdminContext.Provider value={{ mutate, onError, data, load, act, ensure }}>{children}</AdminContext.Provider>;
 }
@@ -202,7 +204,6 @@ export function useAdmin() {
 // /api/admin for a section: null while it loads (show <AdminLoading/>).
 export function useAdminData() {
   const ctx = useAdmin();
-  const { ensure } = ctx;
-  useEffect(() => ensure(), [ensure]);
+  useAbortableTask(ctx.load, { onError: (e) => ctx.onError(e.message) });
   return ctx;
 }

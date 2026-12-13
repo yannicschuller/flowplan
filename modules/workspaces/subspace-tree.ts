@@ -1,3 +1,6 @@
+import { z } from "zod";
+import { isOneOf } from "@/modules/shared/is-one-of";
+
 // Sub-spaces (#818): spaces inside a space, shared by the server
 // (modules/workspaces/subspaces.ts) and the browser (sidebar, breadcrumb, overview page).
 // Pure – no database, browser or Node APIs.
@@ -11,7 +14,7 @@ export const SUBSPACE_DEPTH = 3;
 
 export const OVERVIEWS = ["wiki", "cards", "list", "page"] as const;
 export type Overview = (typeof OVERVIEWS)[number];
-export const overviewOf = (value: unknown): Overview => (OVERVIEWS.includes(value as Overview) ? (value as Overview) : "wiki");
+export const overviewOf = (value: string | null | undefined): Overview => (OVERVIEWS.find((entry) => entry === value) ?? "wiki");
 
 export type TreeSpace = { id: string; parent_id?: string | null; deleted_at?: string | null };
 
@@ -66,13 +69,24 @@ export function subtreeHeight(spaces: readonly TreeSpace[], spaceId: string): nu
 }
 
 // The pinned pages of a sub-space's overview (spaces.pinned, JSON ids).
-export function pinnedIds(raw: unknown): string[] {
-  try {
-    const value = typeof raw === "string" ? JSON.parse(raw) : raw;
-    return Array.isArray(value) ? [...new Set(value.filter((x): x is string => typeof x === "string"))].slice(0, 24) : [];
-  } catch {
-    return [];
+const storedOverview = z.transform((raw) => {
+  let value = raw;
+  const text = z.string().safeParse(raw);
+  if (text.success) {
+    try {
+      value = JSON.parse(text.data);
+    } catch {
+      return null;
+    }
   }
+  return value;
+});
+const pageId = z.string();
+export function pinnedIds(raw: z.input<typeof storedOverview>): string[] {
+  const value = storedOverview.parse(raw);
+  if (!Array.isArray(value)) return [];
+  const ids = value.filter((x): x is string => pageId.safeParse(x).success);
+  return [...new Set(ids)].slice(0, 24);
 }
 
 // The address of a sub-space's overview page.
@@ -108,7 +122,7 @@ export function wikiLists<P extends { id: string; title: string; updated_at?: st
   inside: readonly P[],
   pinned: readonly string[],
   recentCount = 5,
-): { pages: P[]; recent: P[] } {
+) {
   const pinnedSet = new Set(pinned);
   return {
     pages: own.filter((p) => !pinnedSet.has(p.id)),
@@ -140,22 +154,16 @@ export type CardDate = (typeof CARD_DATES)[number];
 export type CardFields = { tags: boolean; date: CardDate; properties: string[] };
 export const MAX_CARD_PROPERTIES = 2;
 export const DEFAULT_CARD_FIELDS: CardFields = { tags: true, date: "updated", properties: [] };
-export function cardFieldsOf(raw: unknown): CardFields {
-  let value: unknown = raw;
-  if (typeof raw === "string") {
-    try {
-      value = JSON.parse(raw);
-    } catch {
-      return { ...DEFAULT_CARD_FIELDS };
-    }
-  }
-  if (!value || typeof value !== "object" || Array.isArray(value)) return { ...DEFAULT_CARD_FIELDS };
-  const v = value as Record<string, unknown>;
+const showTags = z.boolean();
+const propertyId = z.string().regex(/^[0-9a-f-]{36}$/i);
+export function cardFieldsOf(raw: z.input<typeof storedOverview>): CardFields {
+  const value = storedOverview.parse(raw);
+  if (!z.util.isObject(value)) return { ...DEFAULT_CARD_FIELDS };
   return {
-    tags: typeof v.tags === "boolean" ? v.tags : DEFAULT_CARD_FIELDS.tags,
-    date: CARD_DATES.includes(v.date as CardDate) ? (v.date as CardDate) : DEFAULT_CARD_FIELDS.date,
-    properties: Array.isArray(v.properties)
-      ? [...new Set(v.properties.filter((x): x is string => typeof x === "string" && /^[0-9a-f-]{36}$/i.test(x)))].slice(0, MAX_CARD_PROPERTIES)
+    tags: showTags.safeParse(value.tags).data ?? DEFAULT_CARD_FIELDS.tags,
+    date: isOneOf(CARD_DATES, value.date) ? value.date : DEFAULT_CARD_FIELDS.date,
+    properties: Array.isArray(value.properties)
+      ? [...new Set(value.properties.filter((x): x is string => propertyId.safeParse(x).success))].slice(0, MAX_CARD_PROPERTIES)
       : [],
   };
 }

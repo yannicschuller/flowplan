@@ -37,7 +37,7 @@ function setState(next: State) {
 // Until 0.14.1 an "off" was kept on this device only (LEGACY_HIDDEN_KEY).
 function legacyHidden(): boolean {
   try {
-    return typeof localStorage !== "undefined" && localStorage.getItem(LEGACY_HIDDEN_KEY) === "true";
+    return globalThis.localStorage?.getItem(LEGACY_HIDDEN_KEY) === "true";
   } catch {
     return false;
   }
@@ -75,11 +75,14 @@ export function setDiscoveryPanelsFromServer(boot: Partial<DiscoveryPanelsBoot> 
   setState(fromBoot(boot));
 }
 
-type Mutate = (body: Record<string, unknown>) => Promise<unknown>;
+type PanelCommand =
+  | { action: "profile.discoveryPanels"; discoveryPanels: DiscoveryPanels | null }
+  | { action: "workspace.discoveryPanels"; workspaceId: string; discoveryPanels: DiscoveryPanels };
+type Mutate<Result> = (body: PanelCommand) => Promise<Result>;
 // The person's own choice (all three; null: back to the workspace's
 // default): at once here, then on the server (profile.discoveryPanels, all
 // devices); back to the previous one when that fails.
-export async function saveOwnDiscoveryPanels(mutate: Mutate, panels: DiscoveryPanels | null) {
+export async function saveOwnDiscoveryPanels<Result>(mutate: Mutate<Result>, panels: DiscoveryPanels | null) {
   const before = current;
   setState(stateOf(panels ? { ...panels } : null, current.workspace));
   pending++;
@@ -93,12 +96,12 @@ export async function saveOwnDiscoveryPanels(mutate: Mutate, panels: DiscoveryPa
   }
 }
 // One switch of the person: the other two keep what applies now.
-export async function setOwnDiscoveryPanel(mutate: Mutate, panel: keyof DiscoveryPanels, on: boolean) {
+export async function setOwnDiscoveryPanel<Result>(mutate: Mutate<Result>, panel: keyof DiscoveryPanels, on: boolean) {
   await saveOwnDiscoveryPanels(mutate, { ...current.shown, [panel]: on });
 }
 // The workspace's default (owners): here at once; the members' tabs follow
 // with the bootstrap.
-export async function saveWorkspaceDiscoveryPanels(mutate: Mutate, workspaceId: string, panels: DiscoveryPanels) {
+export async function saveWorkspaceDiscoveryPanels<Result>(mutate: Mutate<Result>, workspaceId: string, panels: DiscoveryPanels) {
   const before = current;
   setState(stateOf(current.own, { ...panels }));
   pending++;
@@ -117,7 +120,7 @@ export async function saveWorkspaceDiscoveryPanels(mutate: Mutate, workspaceId: 
 // has (made on another device) is kept. Without a connection it stays for
 // the next start.
 let takingOver = false;
-export async function takeOverDeviceChoice(mutate: Mutate, boot: Partial<DiscoveryPanelsBoot> | null | undefined) {
+export async function takeOverDeviceChoice<Result>(mutate: Mutate<Result>, boot: Partial<DiscoveryPanelsBoot> | null | undefined) {
   if (takingOver || !boot || !legacyHidden()) return;
   if (panelChoiceOf(boot.own)) return forgetLegacy();
   takingOver = true;

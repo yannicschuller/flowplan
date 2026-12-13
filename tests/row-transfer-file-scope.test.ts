@@ -2,12 +2,14 @@
 // source database's own, visible, untrashed files. A reference to a file of
 // another database or workspace, or in the trash, stays as it is, so
 // GET /api/files keeps enforcing that file's permissions.
+import { z } from "zod";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync, mkdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Identity } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 
 const dir = mkdtempSync(join(tmpdir(), "flowplan-transfer-scope-"));
 process.env.FLOWPLAN_DATA_DIR = dir;
@@ -18,10 +20,10 @@ const { createWorkspace } = await import("../modules/workspaces/seed");
 async function user(name: string): Promise<Identity> {
   const uid = id();
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${name}@test.invalid`);
-  return { id: uid, name, email: `${name}@test.invalid`, groups: [], isAdmin: false, disabled: 0, created_at: "" } as Identity;
+  return { id: uid, name, email: `${name}@test.invalid`, groups: [], isAdmin: false, disabled: 0, created_at: "" };
 }
 async function makeDb(u: Identity, wid: string, spaceId: string, title: string) {
-  const pageId = ((await command(u, { action: "page.create", workspaceId: wid, spaceId, kind: "database", title })) as { id: string }).id;
+  const pageId = createdResult(await command(u, { action: "page.create", workspaceId: wid, spaceId, kind: "database", title })).id;
   const d = await database(pageId);
   await command(u, {
     action: "database.update",
@@ -54,8 +56,10 @@ const src = await makeDb(attacker, aw, ab.spaces[0].id, "Src");
 const dst = await makeDb(attacker, aw, ab.spaces[0].id, "Dst");
 
 async function copyNote(u: Identity, from: string, to: string, note: string) {
-  const r = ((await command(u, { action: "row.create", pageId: from, cells: { title: "x", note } })) as { id: string }).id;
-  const res = (await command(u, { action: "rows.transfer", pageId: from, rowIds: [r], targetPageId: to, mode: "copy" })) as { ids: string[] };
+  const r = createdResult(await command(u, { action: "row.create", pageId: from, cells: { title: "x", note } })).id;
+  const res = z.object({ ids: z.array(z.string()).nonempty() }).parse(
+    await command(u, { action: "rows.transfer", pageId: from, rowIds: [r], targetPageId: to, mode: "copy" }),
+  );
   return String((await rows(to)).find((x) => x.id === res.ids[0])!.cells.note);
 }
 const filesOn = async (pageId: string) => (await one<{ n: number }>("SELECT COUNT(*) n FROM files WHERE page_id=?", pageId))!.n;

@@ -3,6 +3,7 @@
 // by its owners, else on. Both come with the bootstrap.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { statusOrZod } from "./helpers/rejection";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -15,13 +16,13 @@ const { commandActionNames } = await import("../modules/api/openapi");
 const panels = await import("../modules/shared/discovery-panels");
 
 const on = { related: true, backlinks: true, mentions: true };
-async function account(name: string) {
+async function account(name: string): Promise<Identity> {
   const uid = id();
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${name}@example.test`);
-  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" } as Identity;
+  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" };
 }
 const rejects = async (fn: () => Promise<unknown>, status: number) =>
-  await assert.rejects(fn, (e: unknown) => (e as { status?: number }).status === status || (status === 400 && (e as Error).name === "ZodError"));
+  await assert.rejects(fn, statusOrZod(status));
 
 test("resolution per panel: the account's choice, else the workspace's default, else on", () => {
   const { resolveDiscoveryPanels: resolve } = panels;

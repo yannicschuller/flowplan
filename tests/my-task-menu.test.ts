@@ -4,11 +4,13 @@
 // and the `editable` marks My tasks reads.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { z } from "zod";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Node as PMNode } from "@tiptap/pm/model";
 import type { Identity } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-task-menu-"));
 const { documentSchema } = await import("../modules/document-model/document-schema");
 const { removeTaskAt, restoreTask, taskItemPath } = await import("../modules/tasks/doc-task-remove");
@@ -17,15 +19,15 @@ const { run, id, one } = await import("../modules/platform/db");
 const { createWorkspace } = await import("../modules/workspaces/seed");
 const { command, bootstrap } = await import("../modules/api/api");
 const { htmlState } = await import("../modules/document-model/document-server");
-const { myTasks } = await import("../modules/tasks/doc-tasks");
+const { myTasks, removedTaskSchema } = await import("../modules/tasks/doc-tasks");
 const { crossRecords } = await import("../modules/tasks/cross-records");
 
 const schema = documentSchema();
-type J = Record<string, unknown>;
-const p = (text: string): J => ({ type: "paragraph", content: [{ type: "text", text }] });
-const item = (text: string, ...more: J[]): J => ({ type: "taskItem", attrs: { checked: false }, content: [p(text), ...more] });
-const list = (...items: J[]): J => ({ type: "taskList", content: items });
-const doc = (...blocks: J[]) => PMNode.fromJSON(schema, { type: "doc", content: blocks });
+type TaskNode = Parameters<typeof import("../modules/tasks/doc-tasks").extractTasks>[0];
+const p = (text: string) => ({ type: "paragraph", content: [{ type: "text", text }] });
+const item = (text: string, ...more: TaskNode[]) => ({ type: "taskItem", attrs: { checked: false }, content: [p(text), ...more] });
+const list = (...items: TaskNode[]) => ({ type: "taskList", content: items });
+const doc = (...blocks: TaskNode[]) => PMNode.fromJSON(schema, { type: "doc", content: blocks });
 const texts = (node: PMNode) => {
   const out: string[] = [];
   node.descendants((n) => {
@@ -92,7 +94,7 @@ test("the only item of a list takes the list along; an empty document keeps a pa
   const sub = removeTaskAt(nested, 1, any)!;
   // The sub-list went with its only item; the parent stays.
   assert.deepEqual(sub.removed.path, [0, 0, 1]);
-  assert.equal((sub.removed.node as J).type, "taskList");
+  assert.equal(sub.removed.node.type, "taskList");
   assert.deepEqual(texts(sub.doc), ["Milch"]);
   assert.ok(restoreTask(sub.doc, sub.removed)!.eq(nested));
 
@@ -122,14 +124,14 @@ test("restoreTask refuses what does not fit or holds no task", () => {
 const person = async (name: string) => {
   const uid = id();
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${name}@example.test`);
-  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" } as Identity;
+  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" } satisfies Identity;
 };
 const anna = await person("Anna");
 const ben = await person("Ben");
 const wid = await createWorkspace(anna.id, "Team");
 await run("INSERT INTO members(workspace_id,user_id,role) VALUES(?,?,?)", wid, ben.id, "viewer");
 const space = (await bootstrap(anna, wid)).spaces[0].id;
-const pageId = ((await command(anna, { action: "page.create", workspaceId: wid, spaceId: space, title: "Haushalt", kind: "document" })) as { id: string }).id;
+const pageId = createdResult(await command(anna, { action: "page.create", workspaceId: wid, spaceId: space, title: "Haushalt", kind: "document" })).id;
 const sync = async (html: string) => {
   const generation = String((await one<{ generation: string }>("SELECT generation FROM documents WHERE page_id=?", pageId))!.generation);
   await run("UPDATE documents SET state=NULL,html='' WHERE page_id=?", pageId);
@@ -153,7 +155,9 @@ test("task.delete and task.restore: the task leaves its page and comes back; rea
 
   // The wrong text: 409, nothing changes.
   await assert.rejects(command(anna, { action: "task.delete", pageId, index: 0, text: "Etwas anderes" }), /geändert/);
-  const { removed } = (await command(anna, { action: "task.delete", pageId, index: mine[0].index, text: mine[0].text })) as { removed: { path: number[] } };
+  const { removed } = z.looseObject({ removed: removedTaskSchema.loose() }).parse(
+    await command(anna, { action: "task.delete", pageId, index: mine[0].index, text: mine[0].text }),
+  );
   assert.ok(!(await html()).includes("Müll rausbringen"));
   assert.deepEqual(await myTasks(anna, wid), []);
   await assert.rejects(command(ben, { action: "task.restore", pageId, removed }), /Berechtigung/);
@@ -176,7 +180,7 @@ test("task.update with a state: in progress, cancelled, deferred", async () => {
 });
 
 test("records carry what may be changed and their database's status options", async () => {
-  const db = ((await command(anna, { action: "page.create", workspaceId: wid, spaceId: space, title: "Aufgaben", kind: "database" })) as { id: string }).id;
+  const db = createdResult(await command(anna, { action: "page.create", workspaceId: wid, spaceId: space, title: "Aufgaben", kind: "database" })).id;
   const version = Number((await one<{ version: number }>("SELECT version FROM databases WHERE page_id=?", db))!.version);
   const views = JSON.parse(String((await one<{ views: string }>("SELECT views FROM databases WHERE page_id=?", db))!.views));
   await command(anna, {

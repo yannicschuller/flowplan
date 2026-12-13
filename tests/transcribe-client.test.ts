@@ -15,7 +15,8 @@ test("single and chunked recordings return the same transcript across the upload
     assert.equal(init.signal, signal);
     if (pathname.endsWith("/chunk")) {
       assert.equal(searchParams.get("index"), String(chunkSizes.length));
-      chunkSizes.push((init.body as Blob).size);
+      if (!(init.body instanceof Blob)) throw new TypeError("Expected a Blob chunk");
+      chunkSizes.push(init.body.size);
       return Response.json({ ok: true });
     }
     return Response.json({ text: "hello", duration: 3, speakers: 1 });

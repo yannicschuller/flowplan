@@ -17,21 +17,26 @@
 //   POST /api/workflow-approvals/{approvalId}   {decision, comment?}
 import { z } from "zod";
 import { HttpError } from "@/modules/platform/http-error";
-import { registeredCommandRunner } from "@/modules/platform/command-runner";
+import { registeredCommandRunner, type CommandRunner } from "@/modules/platform/command-runner";
 import type { Identity } from "@/modules/shared/types";
 import { parseExport, resolveReferences } from "./portable";
 
 const uuid = z.uuid();
-const PAGE_ACTIONS: Record<string, string> = {
-  draft: "workflow.draft",
-  validate: "workflow.validate",
-  activate: "workflow.activate",
-  pause: "workflow.pause",
-  run: "workflow.run",
-  test: "workflow.test",
-  restore: "workflow.restore",
-};
-const object = (body: unknown) => (body && typeof body === "object" && !Array.isArray(body) ? (body as Record<string, unknown>) : {});
+const PAGE_ACTIONS = new Map([
+  ["draft", "workflow.draft"],
+  ["validate", "workflow.validate"],
+  ["activate", "workflow.activate"],
+  ["pause", "workflow.pause"],
+  ["run", "workflow.run"],
+  ["test", "workflow.test"],
+  ["restore", "workflow.restore"],
+]);
+
+async function runCommand(user: Identity, body: Parameters<CommandRunner>[1]) {
+  const result = await registeredCommandRunner()(user, body);
+  if (!z.util.isObject(result)) throw new TypeError("Invalid workflow command result");
+  return result;
+}
 
 const importNew = z.object({
   workspaceId: uuid,
@@ -44,8 +49,8 @@ const importNew = z.object({
 });
 
 // undefined: not a workflow route.
-export async function workflowPost(user: Identity, path: string[], body: unknown): Promise<unknown | undefined> {
-  const b = object(body);
+export async function workflowPost(user: Identity, path: string[], body: Parameters<CommandRunner>[1] | z.core.util.JSONType | undefined) {
+  const b = z.util.isObject(body) ? body : {};
   if (path[0] === "workflows" && path.length === 2 && path[1] === "import") {
     const input = importNew.parse(b);
     const data = parseExport(input.data);
@@ -54,20 +59,24 @@ export async function workflowPost(user: Identity, path: string[], body: unknown
       return { ok: true, preview: true, unresolved, references: data.references, title: data.title || null };
     }
     const title = input.title || data.title || "Workflow";
-    const { id } = (await registeredCommandRunner()(user, { action: "page.create", workspaceId: input.workspaceId, spaceId: input.spaceId, parentId: input.parentId, kind: "workflow", title })) as { id: string };
-    const result = (await registeredCommandRunner()(user, { action: "workflow.import", pageId: id, data, mapping: input.mapping })) as Record<string, unknown>;
+    const page = await runCommand(user, { action: "page.create", workspaceId: input.workspaceId, spaceId: input.spaceId, parentId: input.parentId, kind: "workflow", title });
+    const created = z.object({ id: z.string() }).safeParse(page);
+    if (!created.success) throw new TypeError("Invalid workflow page result");
+    const { id } = created.data;
+    const result = await runCommand(user, { action: "workflow.import", pageId: id, data, mapping: input.mapping });
     return { ...result, id };
   }
-  if (path[0] === "workflows" && path.length === 3 && PAGE_ACTIONS[path[2]]) {
+  const action = PAGE_ACTIONS.get(path[2]);
+  if (path[0] === "workflows" && path.length === 3 && action) {
     const pageId = uuid.parse(path[1]);
     const extra = path[2] === "run" ? { source: "api" } : {};
-    return await registeredCommandRunner()(user, { ...b, ...extra, action: PAGE_ACTIONS[path[2]], pageId });
+    return await runCommand(user, { ...b, ...extra, action, pageId });
   }
   if (path[0] === "workflow-runs" && path.length === 3 && (path[2] === "retry" || path[2] === "cancel"))
-    return await registeredCommandRunner()(user, { ...b, action: path[2] === "retry" ? "workflow.run.retry" : "workflow.run.cancel", runId: uuid.parse(path[1]) });
+    return await runCommand(user, { ...b, action: path[2] === "retry" ? "workflow.run.retry" : "workflow.run.cancel", runId: uuid.parse(path[1]) });
   if (path[0] === "workflow-approvals" && path.length === 2) {
     if (user.apiScope) throw new HttpError(403, "Freigaben werden nur angemeldet entschieden, nicht mit einem API-Token.");
-    return await registeredCommandRunner()(user, { ...b, action: "workflow.approve", approvalId: uuid.parse(path[1]) });
+    return await runCommand(user, { ...b, action: "workflow.approve", approvalId: uuid.parse(path[1]) });
   }
   return undefined;
 }

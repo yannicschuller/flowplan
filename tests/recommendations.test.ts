@@ -190,7 +190,7 @@ test("AI latency: only on enough comparable requests (#516)", () => {
   assert.equal(r.aiLatency(input({ ai: { ...ai, p95: null, requests: 0 } }), T), null);
   // Long-by-nature features are not compared.
   assert.deepEqual([...r.AI_LATENCY_FEATURES].sort(), ["ask", "database", "handwriting", "write"]);
-  for (const long of ["actions", "summarize", "flashcards", "whiteboard", "workflows", "embeddings"]) assert.ok(!(r.AI_LATENCY_FEATURES as readonly string[]).includes(long));
+  for (const long of ["actions", "summarize", "flashcards", "whiteboard", "workflows", "embeddings"]) assert.ok(!r.AI_LATENCY_FEATURES.some((feature) => feature === long));
 });
 
 test("AI costs: rising sharply, the feature using most; tokens when there are no prices", () => {
@@ -208,7 +208,9 @@ test("memory growing without more people is a possible leak, with debug data; a 
   const leak = days((i) => ({ rssFirst: 300e6 + i * 80e6, rssLast: 380e6 + i * 80e6, activePeak: 10 }));
   const rec = r.memoryGrowth(input({ days: leak }), T)!;
   assert.match(rec.reason[0], /seit 7 Tagen immer mehr Arbeitsspeicher \(286 MB → 820 MB, \+187 %\)/);
-  assert.equal((rec.debug!.rss as unknown[]).length, 7);
+  const rss = rec.debug!.rss;
+  assert.ok(Array.isArray(rss));
+  assert.equal(rss.length, 7);
   assert.equal(r.memoryGrowth(input({ days: leak.map((d, i) => ({ ...d, activePeak: 10 + i * 30 })) }), T), null);
   assert.equal(r.memoryGrowth(input({ days: leak.map((d, i) => (i === 3 ? { ...d, gaps: 1 } : d)) }), T), null);
   assert.equal(r.memoryGrowth(input({ days: leak.map((d, i) => (i === 3 ? { ...d, rssLast: 200e6 } : d)) }), T), null);

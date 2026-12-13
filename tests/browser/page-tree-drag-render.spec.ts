@@ -1,4 +1,5 @@
 import { test, expect, type CDPSession, type Page } from "@playwright/test";
+import { createdResult } from "../helpers/created-result";
 
 // #777: dragging a page in the sidebar's tree. A new drop target re-renders
 // only the row it leaves and the row it enters (modules/app-shell/ui/page-tree-row.tsx:
@@ -18,7 +19,7 @@ const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
 // database-drop.spec.ts): the drawer or the sidebar would stay as it was.
 async function hydrated(page: Page) {
   await expect
-    .poll(() => page.evaluate(() => (window as unknown as { __flowplanWorkspaceRenders?: number }).__flowplanWorkspaceRenders ?? -1), { timeout: 20_000 })
+    .poll(() => page.evaluate(() => (window as { __flowplanWorkspaceRenders?: number }).__flowplanWorkspaceRenders ?? -1), { timeout: 20_000 })
     .toBeGreaterThan(0);
 }
 
@@ -42,7 +43,7 @@ async function fixture(page: Page) {
       data: { action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title },
     });
     expect(response.ok(), await response.text()).toBe(true);
-    return (await response.json()).id as string;
+    return createdResult(await response.json()).id;
   };
   const parentOf = async (id: string) => (await (await page.request.get(`/api/pages/${id}`)).json()).page.parent_id as string | null;
   return { create, parentOf };
@@ -55,7 +56,7 @@ async function fixture(page: Page) {
 async function htmlDrag(page: Page, action: "start" | "move" | "drop", x: number, y: number) {
   await page.evaluate(
     ({ action, x, y }) => {
-      const w = window as unknown as { __dt?: DataTransfer; __over?: Element | null; __source?: Element | null };
+      const w: Window & { __dt?: DataTransfer; __over?: Element | null; __source?: Element | null } = window;
       const fire = (el: Element | null | undefined, type: string, related: Element | null = null) =>
         el?.dispatchEvent(new DragEvent(type, { bubbles: true, cancelable: true, clientX: x, clientY: y, dataTransfer: w.__dt, relatedTarget: related }));
       const el = document.elementFromPoint(x, y);
@@ -101,55 +102,76 @@ async function spot(page: Page, id: string, at: "before" | "inside" | "after") {
 }
 // The page rows in the order of the tree.
 const order = (page: Page) =>
-  page.locator(".page-nav[data-page-id]").evaluateAll((rows) => rows.map((el) => (el as HTMLElement).dataset.pageId!));
+  page.locator(".page-nav[data-page-id]").evaluateAll((rows) => rows.map((el) => el.dataset.pageId!));
 
 // Notes each row's React props object and every DOM change in each row.
 async function watchRows(page: Page) {
   await page.evaluate(() => {
-    const w = window as unknown as { __rows: Map<string, unknown>; __mutated: Set<string>; __classes: [string, string][]; __observer?: MutationObserver; __note: (records: MutationRecord[]) => void };
+    const w: Window & { __observer?: MutationObserver } = window;
     const propsOf = (el: Element) => {
       const key = Object.keys(el).find((k) => k.startsWith("__reactProps$"));
-      return key ? (el as unknown as Record<string, unknown>)[key] : undefined;
+      if (!key) return undefined;
+      const props: TypedPropertyDescriptor<unknown> | undefined = Object.getOwnPropertyDescriptor(el, key);
+      return props?.get ? props.get.call(el) : props?.value;
     };
-    w.__rows = new Map();
-    for (const el of document.querySelectorAll<HTMLElement>(".page-nav[data-page-id]")) w.__rows.set(el.dataset.pageId!, propsOf(el));
-    w.__mutated = new Set();
-    w.__classes = [];
+    const rows = new Map<string, unknown>();
+    Object.assign(window, { __rows: rows });
+    for (const el of document.querySelectorAll<HTMLElement>(".page-nav[data-page-id]")) {
+      const id = el.dataset.pageId;
+      if (id === undefined) throw new Error("Missing page ID");
+      rows.set(id, propsOf(el));
+    }
+    const log = Object.assign(window, { __mutated: new Set<string>(), __classes: new Array<[string, string]>() });
     w.__observer?.disconnect();
-    w.__note = (records) => {
+    const note = (records: MutationRecord[]) => {
       for (const r of records) {
         const el = (r.target instanceof Element ? r.target : r.target.parentElement)?.closest<HTMLElement>(".page-nav[data-page-id]");
         if (!el) continue;
-        w.__mutated.add(el.dataset.pageId!);
-        if (r.target === el && r.attributeName === "class") w.__classes.push([el.dataset.pageId!, r.oldValue || ""]);
+        const id = el.dataset.pageId;
+        if (id === undefined) throw new Error("Missing page ID");
+        log.__mutated.add(id);
+        if (r.target === el && r.attributeName === "class") log.__classes.push([id, r.oldValue || ""]);
       }
     };
-    w.__observer = new MutationObserver((records) => w.__note(records));
+    const observer = Object.assign(window, { __note: note });
+    w.__observer = new MutationObserver((records) => observer.__note(records));
     w.__observer.observe(document.body, { subtree: true, childList: true, attributes: true, attributeOldValue: true, characterData: true });
   });
 }
 // The rows React rendered again since watchRows, and the rows whose DOM changed.
 async function rowChanges(page: Page) {
   return page.evaluate(() => {
-    const w = window as unknown as { __rows: Map<string, unknown>; __mutated: Set<string>; __classes: [string, string][]; __observer?: MutationObserver; __note: (records: MutationRecord[]) => void };
+    const w: Window & {
+      __rows?: Map<string, unknown>;
+      __mutated?: Set<string>;
+      __classes?: [string, string][];
+      __observer?: MutationObserver;
+      __note?: (records: MutationRecord[]) => void;
+    } = window;
+    const { __rows, __mutated, __classes } = w;
+    if (!__rows || !__mutated || !__classes || !w.__note) throw new Error("Missing row observer");
     if (w.__observer) w.__note(w.__observer.takeRecords());
     w.__observer?.disconnect();
     // How often a row took a new drop hint: each class change, with the
     // class after it (the next change's old class, or the current one).
     const hint = (cls: string) => /\bdrop-(before|after|inside)\b/.exec(cls)?.[1] ?? "";
     let targets = 0;
-    w.__classes.forEach(([id, old], i) => {
-      const next = w.__classes.slice(i + 1).find(([other]) => other === id);
+    __classes.forEach(([id, old], i) => {
+      const next = __classes.slice(i + 1).find(([other]) => other === id);
       const now = next ? next[1] : document.querySelector(`.page-nav[data-page-id="${id}"]`)?.className || "";
       if (hint(now) && hint(now) !== hint(old)) targets++;
     });
     const rendered: string[] = [];
     for (const el of document.querySelectorAll<HTMLElement>(".page-nav[data-page-id]")) {
       const key = Object.keys(el).find((k) => k.startsWith("__reactProps$"));
-      const was = w.__rows.get(el.dataset.pageId!);
-      if (key && was !== undefined && (el as unknown as Record<string, unknown>)[key] !== was) rendered.push(el.dataset.pageId!);
+      const id = el.dataset.pageId;
+      if (id === undefined) throw new Error("Missing page ID");
+      const was = __rows.get(id);
+      if (!key || was === undefined) continue;
+      const props: TypedPropertyDescriptor<unknown> | undefined = Object.getOwnPropertyDescriptor(el, key);
+      if ((props?.get ? props.get.call(el) : props?.value) !== was) rendered.push(id);
     }
-    return { rendered, mutated: [...w.__mutated], rows: w.__rows.size, targets };
+    return { rendered, mutated: [...__mutated], rows: __rows.size, targets };
   });
 }
 
@@ -226,8 +248,8 @@ test("phone: a held page follows the finger as a copy, the hints switch without 
   // The app's bridge, recording the haptics (modules/ui/native-app.ts).
   await page.addInitScript(() => {
     const haptics: string[] = [];
-    (window as unknown as { __haptics: string[] }).__haptics = haptics;
-    (window as unknown as { FlowplanApp: unknown }).FlowplanApp = { platform: "ios", version: "1.2.0", haptic: (kind: string) => haptics.push(kind) };
+    Object.assign(window, { __haptics: haptics });
+    Object.assign(window, { FlowplanApp: { platform: "ios", version: "1.2.0", haptic: (kind: string) => haptics.push(kind) } });
   });
   const { create, parentOf } = await fixture(page);
   const stamp = Date.now();
@@ -284,7 +306,11 @@ test("phone: a held page follows the finger as a copy, the hints switch without 
   };
 
   await watchRows(page);
-  await page.evaluate(() => ((window as unknown as { __haptics: string[] }).__haptics.length = 0));
+  await page.evaluate(() => {
+    const w: Window & { __haptics?: string[] } = window;
+    if (w.__haptics === undefined) throw new Error("Missing __haptics");
+    return (w.__haptics.length = 0);
+  });
   let targets = 0;
   await drag(
     [
@@ -308,7 +334,10 @@ test("phone: a held page follows the finger as a copy, the hints switch without 
   // rows between them on the way count too), then the move confirmed.
   expect(targets).toBeGreaterThanOrEqual(4);
   await expect
-    .poll(() => page.evaluate(() => (window as unknown as { __haptics: string[] }).__haptics))
+    .poll(() => page.evaluate(() => {
+      const w: Window & { __haptics?: string[] } = window;
+      return w.__haptics;
+    }))
     .toEqual([...Array(1 + targets).fill("light"), "success"]);
 
   const unfold = page.locator(row(b)).getByRole("button", { name: "Unterseiten öffnen" });

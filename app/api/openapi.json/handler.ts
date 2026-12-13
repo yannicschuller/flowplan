@@ -26,7 +26,7 @@ export async function GET(request: Request) {
       "Content-Type": "application/json; charset=utf-8",
       // The exact version depends on the signed-in session.
       "Cache-Control": "private, no-store",
-      ...(open ? { "Access-Control-Allow-Origin": "*" } : {}),
+      ...(open && { "Access-Control-Allow-Origin": "*" }),
     },
   });
 }

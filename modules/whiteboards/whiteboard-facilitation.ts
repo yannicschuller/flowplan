@@ -14,6 +14,7 @@
 // presence.ts) as a bare signal; each browser then asks for its own view.
 import * as Y from "yjs";
 import { z } from "zod";
+import { isCellText } from "@/modules/database-model/empty-value";
 import { and, asc, count, desc, eq, gt, isNull, lt, sql } from "drizzle-orm";
 import { id, transaction, nowText } from "@/modules/platform/db";
 import { orm } from "@/modules/platform/orm";
@@ -111,15 +112,17 @@ export type FacilitationState = {
 };
 
 const GATHER_MS = 60_000;
-const hub = globalThis as unknown as { flowplanGathers?: Map<string, Gather>; flowplanGatherBus?: boolean };
+const hub: typeof globalThis & { flowplanGathers?: Map<string, Gather>; flowplanGatherBus?: boolean } = globalThis;
 const gathers = (hub.flowplanGathers ??= new Map());
 // Cluster mode: a gather started on another instance arrives as its board
 // signal (modules/whiteboards/whiteboard-presence.ts); late joiners here see it too.
 if (!hub.flowplanGatherBus) {
   hub.flowplanGatherBus = true;
-  onBus("board", (payload) => {
-    const message = payload as { k?: string; pageId?: string; payload?: Gather };
-    if (message.k === "signal" && message.payload?.type === "gather" && typeof message.pageId === "string") gathers.set(message.pageId, message.payload);
+  const gather = z.custom<Gather>((value) => z.util.isObject(value) && value.type === "gather");
+  onBus("board", (message) => {
+    if (!z.util.isObject(message) || message.k !== "signal" || !isCellText(message.pageId)) return;
+    const parsed = gather.safeParse(message.payload);
+    if (parsed.success) gathers.set(message.pageId, parsed.data);
   });
 }
 
@@ -294,7 +297,7 @@ const decode = (text: string) => {
 };
 
 // ---- actions ----
-export async function facilitate(user: Identity, pageId: string, raw: unknown): Promise<unknown> {
+export async function facilitate(user: Identity, pageId: string, raw: Parameters<typeof facilitationAction.parse>[0]) {
   const body = facilitationAction.parse(raw);
   const page = await board(user, pageId, true);
   switch (body.action) {
@@ -450,7 +453,7 @@ export async function facilitate(user: Identity, pageId: string, raw: unknown): 
         by: user.id,
         name: user.name,
         view: body.view,
-        ...(body.frame ? { frame: body.frame } : {}),
+        ...(!!body.frame && { frame: body.frame }),
         at: Date.now(),
       };
       gathers.set(page.id, gather);
@@ -532,7 +535,7 @@ async function privateSync(user: Identity, page: Page, body: Extract<Facilitatio
       clients,
       rev,
       revealed: !!session.revealed_at,
-      ...(part?.state && rev !== body.known ? { state: Buffer.from(part.state).toString("base64") } : {}),
+      ...(!!part?.state && rev !== body.known && { state: Buffer.from(part.state).toString("base64") }),
     };
   }, user);
   if (changed) announce(page.id);
@@ -543,7 +546,7 @@ async function privateSync(user: Identity, page: Page, body: Extract<Facilitatio
 // property, with every check of a normal change of the record.
 async function writeEstimate(user: Identity, ref: { pageId: string; rowId: string; fieldId: string }, value: string) {
   const [database] = await orm.select({ fields: databasesTable.fields }).from(databasesTable).where(eq(databasesTable.page_id, ref.pageId)).limit(1);
-  const fields = JSON.parse(database?.fields || "[]") as Field[];
+  const fields: Field[] = JSON.parse(database?.fields || "[]");
   const field = fields.find((f) => f.id === ref.fieldId);
   if (!field || !["number", "select", "text"].includes(field.type)) throw new HttpError(400, "Eigenschaft kann nicht bearbeitet werden.");
   let cell: unknown = value;

@@ -5,11 +5,14 @@
 // person or the AI may not read – and the confirmed cards added as records.
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
+import { z } from "zod";
 import { createHash, randomBytes } from "node:crypto";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Identity } from "../modules/shared/types";
+import type { AiInstanceSettings } from "../modules/ai/settings";
+import { createdResult } from "./helpers/created-result";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-study-ai-"));
 process.env.FLOWPLAN_AI_REQUESTS_PER_HOUR = "100000";
@@ -56,14 +59,14 @@ await run("INSERT INTO file_texts(file_id,text,status) VALUES(?,?,?)", pdf, "Rib
 await run("INSERT INTO files(id,page_id,name,mime,size,created_by) VALUES(?,?,?,?,?,?)", hiddenPdf, secret, "geheim.pdf", "application/pdf", 10, admin.id);
 await run("INSERT INTO file_texts(file_id,text,status) VALUES(?,?,?)", hiddenPdf, "Geheime Zahlen.", "ok");
 // The deck: a flashcards database with one card of Ben's and a private one of Ada's.
-const deck = ((await command(admin, { action: "page.create", workspaceId: wid, spaceId: space, kind: "database", title: "Biologie", databaseKind: "flashcards" })) as { id: string }).id;
+const deck = createdResult(await command(admin, { action: "page.create", workspaceId: wid, spaceId: space, kind: "database", title: "Biologie", databaseKind: "flashcards" })).id;
 await command(ben, { action: "row.create", pageId: deck, cells: { title: "Was erzeugen die Mitochondrien?", back: "ATP" } });
-const privateRow = ((await command(admin, { action: "row.create", pageId: deck, cells: { title: "Adas privates Thema", back: "x" } })) as { id: string }).id;
+const privateRow = createdResult(await command(admin, { action: "row.create", pageId: deck, cells: { title: "Adas privates Thema", back: "x" } })).id;
 await run("UPDATE rows SET access='private' WHERE id=?", privateRow);
 
 const mock = await startOllamaMock();
 after(() => mock.close());
-const setAi = async (settings: Record<string, unknown>) => await command(admin, { action: "admin.ai", settings });
+const setAi = async (settings: Partial<AiInstanceSettings>) => await command(admin, { action: "admin.ai", settings });
 const answer = (cards: unknown[]) => "Hier sind die Karten:\n```json\n" + JSON.stringify({ cards }) + "\n```";
 
 test("off by default; the feature switch and the person's own apply", async () => {
@@ -206,7 +209,7 @@ test("confirmed cards are added as records of the deck, checked again", async ()
 });
 
 test("a deck that reads its sides from the records' documents gets them there (#342)", async () => {
-  const docDeck = ((await command(admin, { action: "page.create", workspaceId: wid, spaceId: space, kind: "database", title: "Dokumentstapel", databaseKind: "flashcards" })) as { id: string }).id;
+  const docDeck = createdResult(await command(admin, { action: "page.create", workspaceId: wid, spaceId: space, kind: "database", title: "Dokumentstapel", databaseKind: "flashcards" })).id;
   await command(admin, { action: "study.settings", pageId: docDeck, settings: { version: 1, front: { document: "above" }, back: { document: "below" } } });
   const result = await addFlashcards(ben, {
     workspaceId: wid,
@@ -225,7 +228,13 @@ test("a deck that reads its sides from the records' documents gets them there (#
   assert.equal(JSON.parse(rows[0].cells).title, "Was baut Proteine?", "the title: the front as plain text");
   assert.equal(JSON.parse(rows[1].cells).title, "Der Zellkern enthält die DNA.");
   // The study queue reads them as cards: the front above the rule, the back below.
-  const queue = (await command(ben, { action: "study.queue", pageId: docDeck, zone: "Europe/Berlin" })) as { cards: { front: { html?: string }; back: { html?: string }; sub: string }[] };
+  const side = z.object({ html: z.string().optional() });
+  const studyQueue = z.object({ cards: z.array(z.object({ front: side, back: side, sub: z.string() })) });
+  function assertQueue(result: Awaited<ReturnType<typeof command>>): asserts result is z.input<typeof studyQueue> {
+    studyQueue.parse(result);
+  }
+  const queue = await command(ben, { action: "study.queue", pageId: docDeck, zone: "Europe/Berlin" });
+  assertQueue(queue);
   const basic = queue.cards.find((c) => c.sub === "")!;
   assert.match(basic.front.html || "", /Proteine/);
   assert.doesNotMatch(basic.front.html || "", /Ribosomen/);
@@ -246,7 +255,8 @@ test("a deck that reads its sides from the records' documents gets them there (#
 test("cardDocument: the sides above and below the rule", async () => {
   const { cardDocument } = await import("../modules/ai/flashcards");
   type Settings = Parameters<typeof cardDocument>[0];
-  const s = (front: object, back: object) => ({ version: 1, type: { fixed: "basic" }, reverse: false, front, back }) as unknown as Settings;
+  const { studySettingsSchema } = await import("../modules/shared/study-schema");
+  const s = (front: Settings["front"], back: Settings["back"]) => studySettingsSchema.parse({ version: 1, type: { fixed: "basic" }, reverse: false, front, back });
   assert.equal(cardDocument(s({ field: "title" }, { field: "back" }), { front: "a", back: "b" }), null);
   assert.match(cardDocument(s({ document: "above" }, { field: "back" }), { front: "Frage", back: "b" })!, /^<p>Frage<\/p>\s*<hr ?\/?>$/);
   assert.equal(cardDocument(s({ field: "title" }, { document: "below" }), { front: "a", back: "" }), null, "nothing to write");

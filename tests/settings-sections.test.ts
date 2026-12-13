@@ -69,12 +69,14 @@ test("every tab of the old settings and administration leads to a section", () =
   const oldAdmin = ["users", "workspaces", "operations", "instance", "ai", "audit"];
   assert.deepEqual(Object.keys(LEGACY_SECTIONS.settings).sort(), [...oldSettings].sort());
   assert.deepEqual(Object.keys(LEGACY_SECTIONS.admin).sort(), [...oldAdmin].sort());
-  for (const [area, map] of Object.entries(LEGACY_SECTIONS) as ["settings" | "admin", Record<string, string>][])
+  for (const [area, map] of Object.entries(LEGACY_SECTIONS)) {
+    if (area !== "settings" && area !== "admin") throw new Error(`Unexpected settings area ${area}`);
     for (const [old, now] of Object.entries(map)) {
       assert.ok(findSection(area, now), `${area}/${old} → ${now} does not exist`);
       assert.equal(parseSettingsHash(`#${area}/${old}`)?.section, now);
       assert.equal(parseSettingsHash(`${settingsHash({ area })}/${old}`)?.section, now);
     }
+  }
   assert.equal(parseSettingsHash("#settings/integrations")?.redirected, true);
   assert.equal(parseSettingsHash("#admin/operations")?.section, "monitoring");
 });

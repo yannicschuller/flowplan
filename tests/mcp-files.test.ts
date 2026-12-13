@@ -2,12 +2,15 @@
 // fetched with safeFetch, the limits, type checks and rights of an upload
 // in the browser, the Markdown to put into the page.
 import { test, after } from "node:test";
+import { z } from "zod";
+import { mcpClient, mcpJson, type McpArguments } from "./helpers/mcp-response";
 import assert from "node:assert/strict";
 import { createHash, randomBytes } from "node:crypto";
 import { createServer } from "node:http";
 import { existsSync, mkdtempSync, readFileSync, readdirSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { tcpAddress } from "./helpers/tcp-address";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-mcp-files-"));
 process.env.APP_URL = "https://flowplan.example.test";
@@ -21,6 +24,8 @@ const { uploadFile, MCP_CONTENT_MAX_BYTES, MCP_MAX_BODY } = await import("../mod
 const { setUserLimits } = await import("../modules/admin/user-limits");
 const { uploadPath } = await import("../modules/platform/storage");
 import type { Identity } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
+import { tokenResult } from "./helpers/token-result";
 const { enterContentLocale } = await import("../modules/platform/content-locale");
 // German texts expected: content outside of a request in German, not in the default language.
 enterContentLocale("de");
@@ -33,21 +38,19 @@ async function person(name: string) {
   return (await identityFromToken(token))!;
 }
 async function tokenFor(user: Identity, scope: "read" | "write") {
-  const { token } = (await command(user, { action: "token.create", name: `MCP ${scope}`, scope })) as { token: string };
+  const { token } = tokenResult(await command(user, { action: "token.create", name: `MCP ${scope}`, scope }));
   return (await identityFromApiToken(`Bearer ${token}`))!;
 }
-let seq = 0;
-async function call(user: Identity, name: string, args: Record<string, unknown>) {
-  const answer = (await handleMcpMessage(user, { jsonrpc: "2.0", id: ++seq, method: "tools/call", params: { name, arguments: args } })) as unknown as {
-    result: { content: { text: string }[]; isError?: boolean };
-  };
-  return { error: !!answer.result.isError, text: answer.result.content[0].text };
-}
-type Uploaded = { id: string; url: string; absoluteUrl: string; name: string; mime: string; size: number; pageId: string; markdown: string; note?: string; page?: { id: string; title: string; url: string } };
-const ok = async (user: Identity, args: Record<string, unknown>) => {
+const { call, list } = mcpClient(handleMcpMessage);
+const uploaded = z.object({
+  id: z.string(), url: z.string(), absoluteUrl: z.string(), name: z.string(), mime: z.string(),
+  size: z.number(), pageId: z.string(), markdown: z.string(), note: z.string().optional(),
+  page: z.object({ id: z.string(), title: z.string(), url: z.string() }).optional(),
+});
+const ok = async (user: Identity, args: McpArguments) => {
   const answer = await call(user, "upload_file", args);
-  assert.equal(answer.error, false, answer.text);
-  return JSON.parse(answer.text) as Uploaded;
+  assert.equal(answer.error, false);
+  return mcpJson(answer, uploaded);
 };
 const fileRow = async (fid: string) => await one<{ page_id: string; name: string; mime: string; size: number; created_by: string }>("SELECT page_id,name,mime,size,created_by FROM files WHERE id=?", fid);
 
@@ -82,17 +85,13 @@ const server = createServer((req, res) => {
   res.writeHead(404).end();
 });
 await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
-const base = `http://127.0.0.1:${(server.address() as { port: number }).port}`;
+const base = `http://127.0.0.1:${tcpAddress(server.address()).port}`;
 after(() => server.close());
 
 test("upload_file is a write tool for write tokens, reaches outside, and names the request limit", async () => {
   assert.ok(mcpToolNames(benWrite).includes("upload_file"));
   assert.equal(mcpToolNames(benRead).includes("upload_file"), false);
-  const listed = (
-    (await handleMcpMessage(benWrite, { jsonrpc: "2.0", id: ++seq, method: "tools/list" })) as unknown as {
-      result: { tools: { name: string; description: string; annotations: { readOnlyHint: boolean; openWorldHint: boolean } }[] };
-    }
-  ).result.tools.find((t) => t.name === "upload_file")!;
+  const listed = (await list(benWrite)).find((t) => t.name === "upload_file")!;
   assert.equal(listed.annotations.readOnlyHint, false);
   assert.equal(listed.annotations.openWorldHint, true);
   assert.match(listed.description, /about 1\.4 MB/);
@@ -116,11 +115,12 @@ test("a base64 picture is stored on the page and its Markdown works in update_pa
   const incoming = join(process.env.FLOWPLAN_DATA_DIR!, "uploads", ".incoming");
   assert.deepEqual(existsSync(incoming) ? readdirSync(incoming) : [], []);
   const updated = await call(benWrite, "update_page", { pageId: doc, markdown: `# Setup\n\n${file.markdown}\n\nAfter the dialog.` });
-  assert.equal(updated.error, false, updated.text);
+  assert.equal(updated.error, false);
   const html = (await one<{ html: string }>("SELECT html FROM documents WHERE page_id=?", doc))!.html;
   assert.match(html, new RegExp(`<img[^>]+src="/api/files/${file.id}"`));
   assert.match(html, /alt="The dialog"/);
   const read = await call(benWrite, "read_page", { pageId: doc });
+  assert.equal(read.error, false);
   assert.match(read.text, new RegExp(`/api/files/${file.id}`));
   // A data: URL and the type from the name.
   const data = await ok(benWrite, { pageId: doc, content: `data:image/png;base64,${PNG.toString("base64")}`, name: "pixel.png" });
@@ -133,7 +133,7 @@ test("other files get a link; with asFilePage the file becomes a page of its own
   assert.equal(pdf.mime, "application/pdf");
   assert.equal(pdf.markdown, `[Spec \\[v2\\].pdf](</api/files/${pdf.id}>)`);
   const updated = await call(benWrite, "append_to_page", { pageId: doc, markdown: pdf.markdown });
-  assert.equal(updated.error, false, updated.text);
+  assert.equal(updated.error, false);
   assert.match((await one<{ html: string }>("SELECT html FROM documents WHERE page_id=?", doc))!.html, new RegExp(`href="/api/files/${pdf.id}"`));
 
   const own = await ok(benWrite, { asFilePage: true, parentId: doc, content: Buffer.from("%PDF-1.4 test").toString("base64"), name: "Handbook.pdf" });
@@ -177,7 +177,7 @@ test("bad input is refused", async () => {
     [{ content: PNG.toString("base64"), name: "x.png" }, /pageId/],
   ] as const) {
     const answer = await call(benWrite, "upload_file", args);
-    assert.equal(answer.error, true, JSON.stringify(args));
+    assert.equal(answer.error, true);
     assert.match(answer.text, pattern);
   }
 });
@@ -204,11 +204,11 @@ test("a url is downloaded with safeFetch: name and type from the answer, errors,
 });
 
 test("internal addresses are refused, as by every other fetch of the server", async () => {
-  const port = (server.address() as { port: number }).port;
+  const port = tcpAddress(server.address()).port;
   for (const url of [`https://127.0.0.1:${port}/shot.png`, `https://[::1]:${port}/shot.png`, `https://169.254.169.254/latest/meta-data/`, `https://10.0.0.1/x.png`]) {
     const answer = await call(benWrite, "upload_file", { pageId: doc, url });
-    assert.equal(answer.error, true, url);
-    assert.match(answer.text, /Interne Adressen|Internal addresses/, url);
+    assert.equal(answer.error, true);
+    assert.match(answer.text, /Interne Adressen|Internal addresses/);
   }
   // A name that resolves to a local address: refused in the lookup.
   const local = await call(benWrite, "upload_file", { pageId: doc, url: `https://localhost:${port}/shot.png` });
@@ -217,8 +217,8 @@ test("internal addresses are refused, as by every other fetch of the server", as
   // Plain http and credentials in the address.
   for (const url of [`${base}/shot.png`, `https://user:secret@example.test/x.png`, "file:///etc/passwd"]) {
     const answer = await call(benWrite, "upload_file", { pageId: doc, url });
-    assert.equal(answer.error, true, url);
-    assert.match(answer.text, /HTTPS|Adresse|address/i, url);
+    assert.equal(answer.error, true);
+    assert.match(answer.text, /HTTPS|Adresse|address/i);
   }
   assert.equal(Number((await one<{ n: number }>("SELECT COUNT(*) n FROM files WHERE name LIKE 'shot%' AND created_by=?", ben.id))!.n), 1);
 });
@@ -262,7 +262,7 @@ test("rights: edit rights on the page, write tokens only, not locked, not encryp
   const refused = await call(benWrite, "upload_file", { pageId: locked, content, name: "x.png" });
   assert.equal(refused.error, true);
   assert.match(refused.text, /gesperrt|locked/i);
-  const vault = String(((await command(ana, { action: "space.create", workspaceId: wid, name: "Vault" })) as { id: string }).id);
+  const vault = String(createdResult(await command(ana, { action: "space.create", workspaceId: wid, name: "Vault" })).id);
   const secret = await createPage(wid, vault, ana.id, "Secret");
   await run("UPDATE spaces SET encrypted=1 WHERE id=?", vault);
   const encrypted = await call(anaWrite, "upload_file", { pageId: secret, content, name: "x.png" });

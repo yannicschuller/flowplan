@@ -17,9 +17,9 @@ export type QueuedChange = { key?: string } & (
       pageId: string;
       rowId: string;
       version: number;
-      cells: Record<string, unknown>;
+      cells: Row["cells"];
       // Values before the change, to tell own from foreign changes.
-      base: Record<string, unknown>;
+      base: Row["cells"];
       at: number;
     }
   | {
@@ -27,7 +27,7 @@ export type QueuedChange = { key?: string } & (
       kind: "create";
       pageId: string;
       rowId: string;
-      cells: Record<string, unknown>;
+      cells: Row["cells"];
       at: number;
       // Created on the server; leaves the queue once the views have it.
       sent?: boolean;
@@ -96,7 +96,7 @@ export type Conflict = {
   change: Extract<QueuedChange, { kind: "update" }>;
   // Fields changed on both sides with the current values, or null when the
   // record was deleted elsewhere.
-  current: Record<string, unknown> | null;
+  current: Row["cells"] | null;
   fields: string[];
 };
 export const queueableActions = new Set([
@@ -105,7 +105,7 @@ export const queueableActions = new Set([
   "row.delete",
   "capture.record",
 ]);
-const same = (a: unknown, b: unknown) =>
+const same = (a: Row["cells"][string], b: Row["cells"][string]) =>
   JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
 
 // The rows of a database as they look with the waiting changes applied.
@@ -155,7 +155,7 @@ export function mergeChange(
   change: Extract<QueuedChange, { kind: "update" }>,
   current: Row | undefined,
 ):
-  | { send: Record<string, unknown>; version: number }
+  | { send: Row["cells"]; version: number }
   | { conflict: Conflict }
   | { skip: true } {
   if (!current)

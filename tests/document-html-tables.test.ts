@@ -2,6 +2,7 @@
 // presentations) scroll in a box of their own, as in the editor.
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
+import { z } from "zod";
 import { Window } from "happy-dom";
 
 const win = new Window({ url: "https://flowplan.test/" });
@@ -13,7 +14,7 @@ const { wrapTables } = await import("../modules/documents/document-html");
 const root = (html: string) => {
   const div = win.document.createElement("div");
   div.innerHTML = html;
-  return div as unknown as HTMLElement;
+  return z.custom<HTMLElement>((node) => node instanceof win.HTMLElement).parse(div);
 };
 
 test("read-only tables get the editor's scroll box, once", () => {

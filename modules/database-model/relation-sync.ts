@@ -13,7 +13,7 @@ import { relationInitializationsTable } from "./db-schema/relation-initializatio
 import { relationSyncControlTable } from "./db-schema/relation-sync-control";
 import { HttpError } from "@/modules/platform/http-error";
 import { requirePage } from "@/modules/workspaces/permissions";
-import type { Field, Identity, Page } from "@/modules/shared/types";
+import type { Field, Identity, Page, Row } from "@/modules/shared/types";
 import { filterAsync } from "@/modules/shared/each-async";
 export type RelationPair = {
   id: string;
@@ -97,10 +97,11 @@ const deleteRelationPair = (id: string) => orm.delete(twoWayRelationsTable).wher
 const setSyncing = (syncing: number) =>
   orm.update(relationSyncControlTable).set({ syncing }).where(eq(relationSyncControlTable.id, 1));
 
+const pairKeys = relationPairSchema.keyof().options;
 export async function restoreRelationPairs(
   actor: Identity,
   pageId: string,
-  input: unknown,
+  input: z.util.JSONType | undefined,
 ) {
   if (input === undefined) return;
   const saved = z.array(relationPairSchema).max(80).parse(input);
@@ -128,14 +129,7 @@ export async function restoreRelationPairs(
       await deleteRelationPair(pair.id);
   for (const pair of saved) {
     const existing = await relationPair(pair.id);
-    if (
-      existing &&
-      Object.keys(pair).some(
-        (key) =>
-          existing[key as keyof RelationPair] !==
-          pair[key as keyof RelationPair],
-      )
-    )
+    if (existing && pairKeys.some((key) => existing[key] !== pair[key]))
       throw new HttpError(
         409,
         "Relationsversion kollidiert mit einer anderen Verknüpfung.",
@@ -181,7 +175,7 @@ export async function flushRelationChanges(actor?: Identity) {
   const changes = await orm.select().from(relationChangesTable);
   const patches = new Map<
     string,
-    { id: string; page_id: string; cells: Record<string, unknown> }
+    { id: string; page_id: string; cells: Row["cells"] }
   >();
   const writable = new Map<string, Page>();
   async function requireWrite(pageId: string) {
@@ -319,10 +313,11 @@ export async function flushRelationChanges(actor?: Identity) {
           values.includes(target) !== intent.value
         )
           await requireRowWrite(row, field);
-        row.cells[field] = intent.value
+        const links = intent.value
           ? [...new Set([...values, target])]
           : values.filter((v) => v !== target);
-        if ((row.cells[field] as string[]).length > 500)
+        row.cells[field] = links;
+        if (links.length > 500)
           throw new HttpError(400, "Maximal 500 Verknüpfungen pro Eintrag.");
       }
   }
@@ -361,6 +356,9 @@ export async function flushRelationChanges(actor?: Identity) {
     await setSyncing(0);
   }
 }
+const actorId = z.string();
+const transactionActor = z.custom<Identity>((actor) => z.util.isObject(actor) && actorId.safeParse(actor.id).success);
+
 // Before every commit of both drivers (modules/platform/db-driver/context.ts).
 // Registered here, where this module loads, not by modules/platform/db.ts –
 // the platform must not import this higher layer. The opening of the
@@ -368,14 +366,14 @@ export async function flushRelationChanges(actor?: Identity) {
 // without it (openSteps in modules/platform/db.ts), so an entry point that
 // transacts without loading this module (through the data steps) does not
 // skip the flush silently.
-dbContext.hooks.beforeCommit = (actor) => flushRelationChanges(actor as Identity | undefined);
+dbContext.hooks.beforeCommit = (actor) => flushRelationChanges(actor == null ? undefined : transactionActor.parse(actor));
 
 // Portable archives/templates must contain a complete, symmetric relation graph.
 export function validateRelationGraph(
   pairs: RelationPair[],
   databases: Map<
     string,
-    { fields: Field[]; rows: { id: string; cells: Record<string, unknown> }[] }
+    { fields: Field[]; rows: { id: string; cells: Row["cells"] }[] }
   >,
 ) {
   const endpoints = new Set<string>(),

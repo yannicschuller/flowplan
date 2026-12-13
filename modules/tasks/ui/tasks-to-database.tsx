@@ -8,7 +8,8 @@
 // kept. The command (modules/tasks/tasks-to-database.ts) runs through the
 // workspace's `act`, so the toast offers "Rückgängig" (modules/app-shell/undo.ts).
 // Loaded on demand.
-import { useEffect, useMemo, useState } from "react";
+import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
+import { useCallback, useId, useMemo, useState } from "react";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { Modal, PageIcon, api } from "@/modules/ui/ui/ui";
 import { Select } from "@/modules/ui/ui/select";
@@ -16,7 +17,7 @@ import { useDatabaseEntries } from "@/modules/database-model/ui/database-picker"
 import { taskFields } from "@/modules/database-model/task-database-fields";
 import { serverMessage } from "@/modules/i18n/server-message";
 import type { Database, Field, Page } from "@/modules/shared/types";
-import type { DocumentMode } from "@/modules/tasks/tasks-to-database-schema";
+import type { DocumentMode, tasksToDatabaseInput } from "@/modules/tasks/tasks-to-database-schema";
 
 type Plan = {
   tasks: number;
@@ -36,7 +37,7 @@ const LEGEND = "py-0 px-1 text-md font-semibold";
 const MAP_ROW =
   "display-grid grid-cols-[minmax(6.875rem,0.8fr)_minmax(0,1.6fr)] items-center gap-2.5 m-0 [&>span:first-child]:text-md [&>span:first-child]:text-secondary-text transfer-narrow:grid-cols-[minmax(0,1fr)] transfer-narrow:gap-1";
 
-export default function TasksToDatabase({
+export default function TasksToDatabase<Result>({
   pageId,
   act,
   onClose,
@@ -45,7 +46,7 @@ export default function TasksToDatabase({
 }: {
   pageId: string;
   // The workspace's command runner (null when it failed and showed the error).
-  act: (b: Record<string, unknown>) => Promise<unknown>;
+  act: (b: ReturnType<typeof tasksToDatabaseInput.parse>) => Promise<Result>;
   onClose: () => void;
   onDone: (databaseId: string) => void;
   onError: (message: string) => void;
@@ -58,46 +59,46 @@ export default function TasksToDatabase({
   const [mapping, setMapping] = useState<Mapping | null>(null);
   const [mode, setMode] = useState<DocumentMode>("link");
   const [busy, setBusy] = useState(false);
-  useEffect(() => {
-    api<Plan>(`/api/pages/${pageId}/tasks-to-database`)
-      .then((p) => {
-        setPlan(p);
-        if (p.databases.length === 1) setTarget(p.databases[0].id);
-      })
-      .catch((e) => {
-        onError((e as Error).message);
-        onClose();
-      });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [pageId]);
+  const spaceId = useId();
+  const loadPlan = useCallback(
+    (signal: AbortSignal) => api<Plan>(`/api/pages/${pageId}/tasks-to-database`, undefined, {}, signal),
+    [pageId],
+  );
+  useAbortableTask(loadPlan, {
+    onSuccess: (p) => {
+      setPlan(p);
+      if (p.databases.length === 1) setTarget(p.databases[0].id);
+    },
+    onError: (error) => {
+      onError(error.message);
+      onClose();
+    },
+  });
   // The chosen database's properties, and what fits where.
-  useEffect(() => {
+  const loadFields = useCallback(async (signal: AbortSignal) => {
     if (!target) return;
-    let active = true;
-    api<{ database: Database; page: Page; role: string }>(`/api/pages/${target}`)
-      .then((r) => {
-        if (!active) return;
-        const fields = r.database?.fields || [];
-        const found = taskFields(fields, r.database?.settings, target);
-        setSchema({
-          id: target,
-          fields,
-          problem: r.page.kind !== "database" ? t("Das ist keine Datenbank.", "This is not a database.") : r.page.locked ? t("Diese Datenbank ist gesperrt.", "This database is locked.") : undefined,
-        });
-        setMapping({
-          statusField: found.status?.id || "",
-          doneValue: found.doneValue,
-          openValue: found.openValue,
-          dueField: found.due?.id || "",
-          personField: found.person?.id || "",
-          parentField: found.parent?.id || "",
-        });
-      })
-      .catch((e) => active && setSchema({ id: target, fields: [], problem: serverMessage((e as Error).message) }));
-    return () => {
-      active = false;
-    };
+    const r = await api<{ database: Database; page: Page; role: string }>(`/api/pages/${target}`, undefined, {}, signal);
+    const fields = r.database?.fields || [];
+    const found = taskFields(fields, r.database?.settings, target);
+    const problem = r.page.kind !== "database" ? t("Das ist keine Datenbank.", "This is not a database.") : r.page.locked ? t("Diese Datenbank ist gesperrt.", "This database is locked.") : undefined;
+    return { id: target, fields, found, problem };
   }, [target, t]);
+  useAbortableTask(loadFields, {
+    onSuccess: (result) => {
+      if (!result || result.id !== target) return;
+      const { fields, found, problem } = result;
+      setSchema({ id: target, fields, problem });
+      setMapping({
+        statusField: found.status?.id || "",
+        doneValue: found.doneValue,
+        openValue: found.openValue,
+        dueField: found.due?.id || "",
+        personField: found.person?.id || "",
+        parentField: found.parent?.id || "",
+      });
+    },
+    onError: (error) => setSchema({ id: target, fields: [], problem: serverMessage(error.message) }),
+  });
   // Sorted by space, then title; twins named apart (#520).
   const entries = useDatabaseEntries(plan?.databases || NONE);
   const icons = useMemo(() => new Map((plan?.databases || []).map((d) => [d.id, d.icon])), [plan]);
@@ -155,11 +156,11 @@ export default function TasksToDatabase({
           <div className="transfer-targets" role="radiogroup" aria-label={t("Ziel-Datenbank", "Target database")}>
             {shown.map((d) => (
               <label key={d.id} className="transfer-target" data-active={target === d.id}>
-                <input type="radio" name="tasks-target" aria-description={d.space || undefined} checked={target === d.id} onChange={() => setTarget(d.id)} />
+                <input type="radio" name="tasks-target" aria-describedby={d.space ? `${spaceId}-${d.id}` : undefined} checked={target === d.id} onChange={() => setTarget(d.id)} />
                 <PageIcon name={icons.get(d.id) || ""} size={16} />
                 <span className="transfer-target-name display-grid min-w-0">
                   <span>{d.label}</span>
-                  {d.space && <small aria-hidden="true">{d.space}</small>}
+                  {d.space && <small id={`${spaceId}-${d.id}`} aria-hidden="true">{d.space}</small>}
                 </span>
               </label>
             ))}

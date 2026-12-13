@@ -718,7 +718,7 @@ async function seedComments(command, where, dataDir, writeDocument, side) {
   };
   const thread = async (word, body, color) => {
     const threadId = crypto.randomUUID(), messageId = crypto.randomUUID();
-    await command({ action: "thread.create", pageId: doc.id, threadId, messageId, anchor: anchorOf(word), body, ...(color ? { color } : {}) });
+    await command({ action: "thread.create", pageId: doc.id, threadId, messageId, anchor: anchorOf(word), body, ...(!!color && { color }) });
     return { threadId, messageId };
   };
   const first = await thread("Bravo", "Bitte die Zahl prüfen", null);
@@ -853,7 +853,7 @@ async function seedForms(api, command, where) {
       { id: "table", name: "Tabelle", type: "table", filters: [], sorts: [] },
     ],
   });
-  const q = (id, type, title, more = {}) => ({ item: { kind: "question", id, type, field: `new:${id}`, ...more }, text: { title, ...(more.options ? { options: more.options } : {}) } });
+  const q = (id, type, title, more = {}) => ({ item: { kind: "question", id, type, field: `new:${id}`, ...more }, text: { title, ...(!!more.options && { options: more.options }) } });
   const questions = [
     q("name", "short", "Wie heißt du?", { required: true, description: "Nur der Vorname.", placeholder: "Vorname" }),
     q("source", "single", "Wie hast du uns gefunden?", { options: ["Suche", "Empfehlung", "Werbung"], other: true }),
@@ -4043,7 +4043,7 @@ const myTasksSeed = async (command, ids, { api }) => {
     ["Release planen", "Offen", "2026-10-22", "Niedrig"],
     ["Doku aktualisieren", "Offen", "", ""],
   ])
-    await command({ action: "row.create", pageId: db.id, cells: { title, status, owner: [boot.user.id], ...(due ? { due } : {}), ...(prio ? { prio } : {}) } });
+    await command({ action: "row.create", pageId: db.id, cells: { title, status, owner: [boot.user.id], ...(!!due && { due }), ...(!!prio && { prio }) } });
   await command({ action: "tasks.properties", databaseId: db.id, fields: ["prio", "owner"] });
   // Two reminders: of the task "Angebot schreiben" (its bell is on) and of the page.
   for (const note of ["Angebot schreiben", "Unterlagen mitbringen"]) {
@@ -4107,7 +4107,7 @@ const myTasksTyping = async (page, ctx, similar = true) => {
   const field = page.locator(".my-tasks-add input");
   await field.click();
   await field.fill(similar ? "Angebot" : "Bericht jeden Montag !1h");
-  await visible(page.locator(similar ? ".my-tasks-similar li" : ".my-tasks-reminder-chip"));
+  await visible(page.locator(similar ? '.my-tasks-similar [role="option"]' : ".my-tasks-reminder-chip"));
   await settle(page);
 };
 const myTasksSelected = async (page, ctx) => {
@@ -7578,7 +7578,7 @@ export const STATES = [
     open: async (p, c) => {
       await myTasksTyping(p, c);
       await p.keyboard.press("ArrowDown");
-      await visible(p.locator('.my-tasks-similar li[aria-selected="true"]'));
+      await visible(p.locator('.my-tasks-similar [role="option"][aria-selected="true"]'));
       await settle(p);
     },
   },

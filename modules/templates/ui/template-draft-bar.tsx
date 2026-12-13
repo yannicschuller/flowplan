@@ -7,7 +7,7 @@ import { useState } from "react";
 import { SquaresFour } from "@phosphor-icons/react";
 import { flushOpenDocuments } from "@/modules/document-model/document-flush";
 import { useT } from "@/modules/i18n/ui/i18n";
-import { api, Modal } from "@/modules/ui/ui/ui";
+import { api, Modal, type reportError } from "@/modules/ui/ui/ui";
 import { isSpaceRefsRefusal } from "@/modules/shared/template-rules";
 import { PlaceholderMenu, editorIn } from "@/modules/database-model/ui/placeholder-menu";
 import type { Field } from "@/modules/shared/types";
@@ -31,12 +31,11 @@ export function TemplateDraftBar({
   // Saved into the template or discarded: the draft is gone (the page is
   // left before anything loads it again).
   onDone: (outcome: "saved" | "discarded") => void;
-  onError: (error: unknown) => void;
+  onError: (error: Parameters<typeof reportError>[0]) => void;
 }) {
   const t = useT();
   // Straight to the server: the app's own command path would reload the
   // open page – the draft, gone by then.
-  const send = (body: Record<string, unknown>) => api("/api/command", body);
   const [busy, setBusy] = useState(false),
     [discarding, setDiscarding] = useState(false),
     // The server's answer when a template of the whole workspace would get
@@ -47,7 +46,7 @@ export function TemplateDraftBar({
     try {
       // What was typed a moment ago goes in too.
       await flushOpenDocuments();
-      await send({ action: "template.content", workspaceId, templateId: draft.id, pageId, ...(withoutSpaceMeta ? { spaceMeta: "remove" } : {}) });
+      await api("/api/command", { action: "template.content", workspaceId, templateId: draft.id, pageId, ...(withoutSpaceMeta && { spaceMeta: "remove" }) });
       setSpaceRefs("");
       onDone("saved");
     } catch (error) {
@@ -60,7 +59,7 @@ export function TemplateDraftBar({
   async function discard() {
     setBusy(true);
     try {
-      await send({ action: "template.draft.discard", pageId });
+      await api("/api/command", { action: "template.draft.discard", pageId });
       setDiscarding(false);
       onDone("discarded");
     } catch (error) {
@@ -100,7 +99,7 @@ export function TemplateDraftBar({
         <button type="button" className="button compact" disabled={busy} onClick={() => setDiscarding(true)}>
           {t("Verwerfen", "Discard")}
         </button>
-        <button type="button" className="button primary compact" disabled={busy || draft.deleted} onClick={() => void save()}>
+        <button type="button" className="button primary compact" disabled={busy || draft.deleted} onClick={() => save()}>
           {t("Vorlage speichern", "Save template")}
         </button>
       </div>
@@ -113,7 +112,7 @@ export function TemplateDraftBar({
             <button type="button" className="button compact" disabled={busy} onClick={() => setSpaceRefs("")}>
               {t("Abbrechen", "Cancel")}
             </button>
-            <button type="button" className="button primary compact" disabled={busy} onClick={() => void save(true)}>
+            <button type="button" className="button primary compact" disabled={busy} onClick={() => save(true)}>
               {t("Ohne sie speichern", "Save without them")}
             </button>
           </div>
@@ -130,7 +129,7 @@ export function TemplateDraftBar({
           <button type="button" className="button" disabled={busy} onClick={() => setDiscarding(false)}>
             {t("Abbrechen", "Cancel")}
           </button>
-          <button type="button" className="button danger" disabled={busy} onClick={() => void discard()}>
+          <button type="button" className="button danger" disabled={busy} onClick={discard}>
             {t("Verwerfen", "Discard")}
           </button>
         </div>

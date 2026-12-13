@@ -13,7 +13,7 @@ export type QuestionResult =
   | { kind: "text"; q: SurveyQuestion; answered: number; answers: string[] }
   | { kind: "files"; q: SurveyQuestion; answered: number };
 
-const answered = (v: unknown) => !(v === undefined || v === null || v === "" || (Array.isArray(v) && !v.length));
+const answered = (v: Row["cells"][string]) => !(v === undefined || v === null || v === "" || (Array.isArray(v) && !v.length));
 const round = (n: number) => Math.round(n * 10) / 10;
 
 export function surveyResults(survey: Survey, fields: Field[], rows: Row[]) {

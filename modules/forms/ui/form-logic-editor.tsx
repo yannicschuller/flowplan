@@ -21,13 +21,13 @@ export function fieldTarget(f: Field): ConditionTarget | null {
   const kind = f.type === "select" ? "choice" : f.type === "multiselect" ? "multi" : f.type === "number" ? "number" : f.type === "checkbox" ? "flag" : "text";
   return { field: f.id, label: f.name, options: kind === "choice" || kind === "multi" ? f.options || [] : [], kind };
 }
-const opsFor: Record<ConditionTarget["kind"], ConditionOp[]> = {
+const opsFor = {
   choice: ["is", "isNot", "answered", "notAnswered"],
   multi: ["includes", "notIncludes", "answered", "notAnswered"],
   number: ["is", "isNot", "gt", "lt", "gte", "lte", "answered", "notAnswered"],
   text: ["is", "isNot", "contains", "answered", "notAnswered"],
   flag: ["answered", "notAnswered"],
-};
+} satisfies Record<ConditionTarget["kind"], ConditionOp[]>;
 
 export function FormConditionEditor({
   condition,
@@ -45,7 +45,7 @@ export function FormConditionEditor({
   const t = useT();
   if (!targets.length && !condition) return null;
   const target = targets.find((x) => x.field === condition?.field);
-  const opLabel: Record<ConditionOp, string> = {
+  const opLabel = {
     is: t("ist", "is"),
     isNot: t("ist nicht", "is not"),
     includes: t("enthält", "includes"),
@@ -57,12 +57,12 @@ export function FormConditionEditor({
     lte: t("ist höchstens", "is at most"),
     answered: target?.kind === "flag" ? t("ist angehakt", "is checked") : t("ist beantwortet", "is answered"),
     notAnswered: target?.kind === "flag" ? t("ist nicht angehakt", "is not checked") : t("ist nicht beantwortet", "is not answered"),
-  };
+  } satisfies Record<ConditionOp, string>;
   const first = (x: ConditionTarget): Condition => {
     const op = opsFor[x.kind][0];
     return { field: x.field, op, value: x.options[0] || "" };
   };
-  const ops = target ? opsFor[target.kind] : [];
+  const ops: ConditionOp[] = target ? opsFor[target.kind] : [];
   return (
     <fieldset className={BOX}>
       <legend className={BOX_LEGEND}>{t("Bedingung", "Condition")}</legend>
@@ -88,7 +88,10 @@ export function FormConditionEditor({
               </option>
             ))}
           </Select>
-          <Select aria-label={t("Vergleich", "Comparison")} disabled={disabled} value={condition.op} onChange={(e) => onChange({ ...condition, op: e.target.value as ConditionOp })}>
+          <Select aria-label={t("Vergleich", "Comparison")} disabled={disabled} value={condition.op} onChange={(e) => {
+            const op = ops.find((candidate) => candidate === e.target.value) ?? condition.op;
+            onChange({ ...condition, op });
+          }}>
             {(ops.includes(condition.op) ? ops : [condition.op, ...ops]).map((op) => (
               <option key={op} value={op}>
                 {opLabel[op]}

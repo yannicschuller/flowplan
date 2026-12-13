@@ -10,7 +10,7 @@ import { ONBOARDING_SOURCES } from "../modules/settings-kit/getting-started-item
 import { templateCatalog } from "../modules/templates/template-catalog";
 import { STARTERS, GOAL_STARTERS } from "../modules/onboarding/onboarding-goals";
 
-const catalog = (code: string) => JSON.parse(readFileSync(`locales/${code}.json`, "utf8")) as Record<string, string>;
+const catalog = (code: string): Record<string, string> => JSON.parse(readFileSync(`locales/${code}.json`, "utf8"));
 
 test("every tool of the introduction has its export guide and its glossary", () => {
   const tools = ONBOARDING_SOURCES.filter((s) => s !== "fresh");

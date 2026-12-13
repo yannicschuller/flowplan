@@ -100,7 +100,7 @@ export function IconImagePicker({
       </p>
       {all.length > 0 && (
         <div
-          className="icon-image-grid [display:grid] grid-cols-[repeat(auto-fill,_minmax(theme(--spacing-fixed-64),_1fr))] gap-fixed-8 w-full"
+          className="icon-image-grid display-grid grid-cols-[repeat(auto-fill,_minmax(theme(--spacing-fixed-64),_1fr))] gap-fixed-8 w-full"
           ref={grid}
           role="listbox"
           aria-label={t("Bilder dieser Seite", "Images on this page")}

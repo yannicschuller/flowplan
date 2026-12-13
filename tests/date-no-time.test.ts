@@ -8,6 +8,7 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Field, Identity } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-date-no-time-"));
 const { run, id } = await import("../modules/platform/db");
@@ -24,7 +25,7 @@ const { openApiDocument } = await import("../modules/api/openapi");
 
 const uid = id();
 await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, "Zeit", "zeit@example.test");
-const owner = { id: uid, name: "Zeit", email: "zeit@example.test", groups: [], isAdmin: false, disabled: 0, created_at: "" } as Identity;
+const owner: Identity = { id: uid, name: "Zeit", email: "zeit@example.test", groups: [], isAdmin: false, disabled: 0, created_at: "" };
 const wid = await createWorkspace(owner.id, "Zeit");
 const space = (await bootstrap(owner, wid)).spaces[0].id;
 
@@ -77,7 +78,7 @@ test("the setting: optional, stored only as noTime: true on date properties, in 
 });
 
 test("records: new times refused, existing ones kept, moved and removed; imports keep the day", async () => {
-  const pageId = ((await command(owner, { action: "page.create", workspaceId: wid, spaceId: space, title: "Termine", kind: "database" })) as { id: string }).id;
+  const pageId = createdResult(await command(owner, { action: "page.create", workspaceId: wid, spaceId: space, title: "Termine", kind: "database" })).id;
   const fields = [
     { id: "title", name: "Name", type: "text" },
     { id: "d", name: "Datum", type: "date" },
@@ -86,8 +87,8 @@ test("records: new times refused, existing ones kept, moved and removed; imports
   let d = await database(pageId);
   await command(owner, { action: "database.update", pageId, version: d.version, views: d.views, fields });
   // A record with a time from before the switch.
-  const timed = ((await command(owner, { action: "row.create", pageId, cells: { title: "Alt", d: "2026-05-04T09:30:00Z" } })) as { id: string }).id;
-  const allDay = ((await command(owner, { action: "row.create", pageId, cells: { title: "Tag", d: "2026-05-04" } })) as { id: string }).id;
+  const timed = createdResult(await command(owner, { action: "row.create", pageId, cells: { title: "Alt", d: "2026-05-04T09:30:00Z" } })).id;
+  const allDay = createdResult(await command(owner, { action: "row.create", pageId, cells: { title: "Tag", d: "2026-05-04" } })).id;
   d = await database(pageId);
   await command(owner, {
     action: "database.update",
@@ -100,7 +101,7 @@ test("records: new times refused, existing ones kept, moved and removed; imports
   assert.equal(d.fields.find((f) => f.id === "d")?.noTime, true);
   assert.equal(d.fields.find((f) => f.id === "n")?.noTime, undefined, "only date properties keep the setting");
   const row = async (rid: string) => (await rows(pageId)).find((r) => r.id === rid)!;
-  const update = async (rid: string, cells: Record<string, unknown>) =>
+  const update = async (rid: string, cells: { title: string } | { d: string }) =>
     await command(owner, { action: "row.update", pageId, rowId: rid, version: (await row(rid)).version, cells });
 
   // New records and all-day ones get no time.
@@ -131,15 +132,15 @@ test("records: new times refused, existing ones kept, moved and removed; imports
 });
 
 test("calendar: no new time from the date editor; an existing timed event still moves", async () => {
-  const pageId = ((await command(owner, { action: "page.create", workspaceId: wid, spaceId: space, title: "Kalender", kind: "database" })) as { id: string }).id;
+  const pageId = createdResult(await command(owner, { action: "page.create", workspaceId: wid, spaceId: space, title: "Kalender", kind: "database" })).id;
   let d = await database(pageId);
   const view = { id: "cal", name: "Kalender", type: "calendar", filters: [], sorts: [], dateField: "d" };
   await command(owner, { action: "database.update", pageId, version: d.version, views: [view], fields: [{ id: "title", name: "Name", type: "text" }, { id: "d", name: "Datum", type: "date" }] });
-  const timed = ((await command(owner, { action: "row.create", pageId, cells: { title: "Alt", d: "2026-05-04T09:30:00Z" } })) as { id: string }).id;
-  const allDay = ((await command(owner, { action: "row.create", pageId, cells: { title: "Tag", d: "2026-05-04" } })) as { id: string }).id;
+  const timed = createdResult(await command(owner, { action: "row.create", pageId, cells: { title: "Alt", d: "2026-05-04T09:30:00Z" } })).id;
+  const allDay = createdResult(await command(owner, { action: "row.create", pageId, cells: { title: "Tag", d: "2026-05-04" } })).id;
   d = await database(pageId);
   await command(owner, { action: "database.update", pageId, version: d.version, views: [view], fields: [{ id: "title", name: "Name", type: "text" }, { id: "d", name: "Datum", type: "date", noTime: true }] });
-  const schedule = async (rowId: string, change: Record<string, unknown>) =>
+  const schedule = async (rowId: string, change: { operation: "move-time"; at: string } | { operation: "set-range"; start: string; end: string }) =>
     await command(owner, {
       action: "row.schedule",
       pageId,

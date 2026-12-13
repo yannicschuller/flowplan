@@ -3,6 +3,7 @@
 // editing the transcript (lock, `edited`, find and replace, hidden lines).
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { z } from "zod";
 import { EditorState } from "@tiptap/pm/state";
 import { ySyncPluginKey } from "@tiptap/y-tiptap";
 
@@ -213,13 +214,14 @@ test("find and replace across one transcript, marking the passages; clearing the
 test("the meeting's language survives the server's cleaning, only as one of its languages", async () => {
   const { cleanHtml, htmlJson } = await import("../modules/document-model/document-server");
   const withLanguage = (value: string) => meetingHtml({ meetingId: MID, title: "Weekly" }).replace("<div data-meeting=", `<div data-meeting-language="${value}" data-meeting=`);
+  const meetingDocument = z.object({ content: z.array(z.object({ attrs: z.object({ language: z.string().nullish() }) })) });
   const kept = cleanHtml(withLanguage("fr"));
   assert.match(kept, /data-meeting-language="fr"/);
-  assert.equal((htmlJson(kept) as { content: { attrs: { language: string } }[] }).content[0].attrs.language, "fr");
+  assert.equal(meetingDocument.parse(htmlJson(kept)).content[0].attrs.language, "fr");
   // Other values are emptied (the reader's language, as without one).
   for (const value of ["xx", "EN", "de-DE", "<b>", ""]) {
     const cleaned = cleanHtml(withLanguage(value));
     assert.doesNotMatch(cleaned, /data-meeting-language="[^"]/);
-    assert.ok(!(htmlJson(cleaned) as { content: { attrs: { language: string } }[] }).content[0].attrs.language);
+    assert.ok(!meetingDocument.parse(htmlJson(cleaned)).content[0].attrs.language);
   }
 });

@@ -12,7 +12,7 @@ const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
 async function signIn(page: Page) {
   await page.request.post("/api/auth/demo", { headers: { origin } });
   const boot = await (await page.request.get("/api/bootstrap")).json();
-  const command = async (data: Record<string, unknown>) => {
+  const command = async <Input extends { action: string }>(data: Input) => {
     const response = await page.request.post("/api/command", { headers: { origin }, data });
     expect(response.ok(), await response.text()).toBe(true);
     return response.json();
@@ -23,19 +23,21 @@ async function signIn(page: Page) {
 // Every print frame prints into a counter instead of the printer.
 async function stubPrint(page: Page) {
   await page.evaluate(() => {
-    const w = window as unknown as { __printed: number };
-    w.__printed = 0;
+    const w = Object.assign(window, { __printed: 0 });
     new MutationObserver(() => {
-      const frame = document.querySelector<HTMLIFrameElement>("iframe.print-frame");
-      if (frame?.contentWindow && !(frame as unknown as { stubbed?: boolean }).stubbed) {
-        (frame as unknown as { stubbed?: boolean }).stubbed = true;
+      const frame = document.querySelector<HTMLIFrameElement & { stubbed?: boolean }>("iframe.print-frame");
+      if (frame?.contentWindow && !frame.stubbed) {
+        frame.stubbed = true;
         frame.contentWindow.print = () => void w.__printed++;
       }
     }).observe(document.body, { childList: true });
     window.print = () => void w.__printed++;
   });
 }
-const printed = (page: Page) => page.evaluate(() => (window as unknown as { __printed: number }).__printed);
+const printed = (page: Page) => page.evaluate(() => {
+  const w: Window & { __printed?: number } = window;
+  return w.__printed;
+});
 async function dismissWelcome(page: Page) {
   const welcome = page.getByRole("dialog", { name: "Willkommen bei K-Note" });
   if (await welcome.isVisible()) {

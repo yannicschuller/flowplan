@@ -18,7 +18,7 @@ export type SavedRange = { from: string; to: string } | "fit";
 // Zoom in pixels per day. The scales are presets of it.
 export const MIN_DAY_WIDTH = 0.5;
 export const MAX_DAY_WIDTH = 120;
-export const SCALE_DAY_WIDTH: Record<Scale, number> = {
+export const SCALE_DAY_WIDTH = {
   day: 120,
   week: 80,
   twoWeeks: 48,
@@ -26,7 +26,7 @@ export const SCALE_DAY_WIDTH: Record<Scale, number> = {
   quarter: 14,
   year: 5,
   fiveYears: 0.6,
-};
+} satisfies Record<Scale, number>;
 // The longest window: 20 years (about 0.9 million pixels at the largest
 // zoom, well below what browsers lay out).
 export const MAX_WINDOW_DAYS = 7305;
@@ -39,7 +39,7 @@ export const clampDayWidth = (value: number) =>
 export const settleDayWidth = (value: number) => clampDayWidth(Math.round(value * 100) / 100);
 // The preset a zoom matches, if any (for the scale menu).
 export function scaleOf(dayWidth: number): Scale | null {
-  for (const [scale, width] of Object.entries(SCALE_DAY_WIDTH)) if (Math.abs(width - dayWidth) < 0.01) return scale as Scale;
+  for (const scale of SCALES) if (Math.abs(SCALE_DAY_WIDTH[scale] - dayWidth) < 0.01) return scale;
   return null;
 }
 // −/+ buttons and keys: a quarter more or less.
@@ -456,7 +456,7 @@ export const scrollKey = (id: string) => `flowplan:timeline-scroll:${id}`;
 export function readScrollDay(store: Store, id: string): number | null {
   try {
     const value = JSON.parse(store?.getItem(scrollKey(id)) || "null");
-    return typeof value?.day === "number" && Number.isFinite(value.day) && value.day >= FIRST_DAY && value.day < LAST_END ? value.day : null;
+    return Number.isFinite(value?.day) && value.day >= FIRST_DAY && value.day < LAST_END ? value.day : null;
   } catch {
     return null;
   }

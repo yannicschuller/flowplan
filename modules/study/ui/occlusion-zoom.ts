@@ -11,13 +11,14 @@
 // - a new card starts unzoomed.
 // The gestures are claimed through `gate`: the card's own pointer handlers
 // (modules/study/ui/focus-core.tsx) leave a pointer sequence alone once
-// `gate.claimed` is set. The listeners run before them – pointerdown on the
+// `gate.current.claimed` is set. The listeners run before them – pointerdown on the
 // card itself (React handles events at its root, later) and the moves on
 // the window in the capture phase (the card captures a swiping pointer).
 // Mouse and pen are not touched. The transform is set through the element's
 // style object (allowed by the CSP), the frame gets "is-zoomed" (the hook
 // specs read) and data-zoomed (what its zoomed look keys on).
-import { useEffect, type RefObject } from "react";
+import type { RefObject } from "react";
+import { useLayoutSync } from "@/modules/ui/ui/effects";
 import {
   FRAME_VIEW,
   distance,
@@ -33,18 +34,19 @@ import {
   type ZoomLimits,
 } from "@/modules/shared/pinch-zoom";
 
-export type ZoomGate = { claimed: boolean };
+export type ZoomGate = RefObject<{ claimed: boolean }>;
 const OCCLUSION_ZOOM: ZoomLimits = { min: 1, max: 5 };
 // Movement of one finger (screen pixels) before a zoomed picture pans – less
 // than the card's 8 px before it starts a swipe.
 const PAN_START = 4;
 const TAP_MOVE = 10;
 
-export function useOcclusionZoom(frame: RefObject<HTMLElement | null>, content: RefObject<HTMLElement | null>, gate: ZoomGate | undefined, resetKey: string) {
-  useEffect(() => {
+export function useOcclusionZoom(frame: RefObject<HTMLElement | null>, content: RefObject<HTMLElement | null>, gate: ZoomGate | undefined) {
+  useLayoutSync(() => {
     const box = frame.current,
       inner = content.current;
     if (!gate || !box || !inner) return;
+    const swipe = gate.current;
     // The card is the surface: the second finger may land beside the picture.
     const surface = box.closest<HTMLElement>(".study-card") || box;
     let view: FrameView = FRAME_VIEW;
@@ -78,13 +80,13 @@ export function useOcclusionZoom(frame: RefObject<HTMLElement | null>, content: 
     const down = (event: PointerEvent) => {
       // A new sequence: the card has it until a gesture claims it.
       if (!pointers.size) {
-        gate.claimed = false;
+        swipe.claimed = false;
         moved = false;
       }
       if (event.pointerType !== "touch") return;
       pointers.set(event.pointerId, { start: { x: event.clientX, y: event.clientY }, now: { x: event.clientX, y: event.clientY } });
       if (pointers.size === 2) {
-        gate.claimed = true;
+        swipe.claimed = true;
         startPinch();
       } else if (pointers.size === 1 && view.scale > 1) startPan(event.pointerId);
     };
@@ -101,8 +103,8 @@ export function useOcclusionZoom(frame: RefObject<HTMLElement | null>, content: 
       }
       if (pan && pan.id === event.pointerId) {
         const delta = { x: p.now.x - pan.from.x, y: p.now.y - pan.from.y };
-        if (!gate.claimed && Math.hypot(delta.x, delta.y) < PAN_START) return;
-        gate.claimed = true;
+        if (!swipe.claimed && Math.hypot(delta.x, delta.y) < PAN_START) return;
+        swipe.claimed = true;
         apply(framePan(pan.view, delta, size()));
         event.preventDefault();
       }
@@ -123,11 +125,11 @@ export function useOcclusionZoom(frame: RefObject<HTMLElement | null>, content: 
         return;
       }
       if (pan?.id === event.pointerId) pan = null;
-      if (event.type !== "pointerup" || moved || pointers.size || gate.claimed) return;
+      if (event.type !== "pointerup" || moved || pointers.size || swipe.claimed) return;
       // A tap: twice in a row on a zoomed picture shows all of it again.
       const tap = { at: event.timeStamp, x: event.clientX, y: event.clientY };
       if (isDoubleTap(lastTap, tap) && view.scale > 1) {
-        gate.claimed = true;
+        swipe.claimed = true;
         apply(FRAME_VIEW, true);
         lastTap = null;
       } else lastTap = tap;
@@ -153,10 +155,10 @@ export function useOcclusionZoom(frame: RefObject<HTMLElement | null>, content: 
       surface.removeEventListener("touchmove", touch);
       surface.removeEventListener("gesturestart", gesture);
       surface.removeEventListener("gesturechange", gesture);
-      gate.claimed = false;
+      swipe.claimed = false;
       inner.style.transform = "";
       box.classList.remove("is-zoomed");
       box.removeAttribute("data-zoomed");
     };
-  }, [frame, content, gate, resetKey]);
+  }, [frame, content, gate]);
 }

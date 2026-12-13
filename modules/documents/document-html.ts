@@ -25,7 +25,7 @@ export function finishDocumentHtml(root: HTMLElement, options: FinishOptions = {
 // pages (.public-embed) scroll in their own frame. Again on the same DOM
 // changes nothing.
 export function wrapTables(root: HTMLElement) {
-  for (const table of root.querySelectorAll<HTMLTableElement>("table")) {
+  for (const table of root.querySelectorAll("table")) {
     if (table.parentElement?.classList.contains("tableWrapper") || table.closest(".public-embed")) continue;
     const wrapper = table.ownerDocument.createElement("div");
     wrapper.className = "tableWrapper";

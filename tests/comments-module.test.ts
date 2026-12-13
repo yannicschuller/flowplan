@@ -10,6 +10,9 @@ import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { createdResult } from "./helpers/created-result";
+import { tokenResult } from "./helpers/token-result";
+import { mcpResult, toolResult } from "./helpers/mcp-response";
 import type { Identity } from "../modules/shared/types";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-comments-module-"));
@@ -34,7 +37,7 @@ async function user(name: string): Promise<Identity> {
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${uid}@example.test`);
   return { id: uid, name, email: `${uid}@example.test`, disabled: 0, created_at: "", groups: [], isAdmin: false };
 }
-const failure = async (fn: () => Promise<unknown>) => {
+const failure = async <T>(fn: () => Promise<T>) => {
   try {
     await fn();
     return { status: 200, message: "" };
@@ -52,9 +55,9 @@ const wid = await createWorkspace(anna.id, "Kommentare");
 await run("INSERT INTO members VALUES(?,?,?)", wid, bert.id, "editor");
 await run("INSERT INTO members VALUES(?,?,?)", wid, carla.id, "editor");
 const space = (await one<{ id: string }>("SELECT id FROM spaces WHERE workspace_id=?", wid))!.id;
-const create = async (as: Identity, input: Record<string, unknown>) => ((await command(as, input)) as { id: string; token?: string });
+const create = async <Input extends { action: string }>(as: Identity, input: Input) => createdResult(await command(as, input));
 const docPage = (await create(anna, { action: "page.create", workspaceId: wid, spaceId: space, title: "Plan" })).id;
-const commentsOn = async (as: Identity) => ((await pageData(as, docPage)).comments as { id: string; body: string }[]).map((c) => c.body);
+const commentsOn = async (as: Identity) => (await pageData(as, docPage)).comments.map((c) => c.body);
 const setOff = async (off: string[]) => await saveInstanceSettings({ modulesOff: off });
 
 test("comments are a feature module like the others", () => {
@@ -83,7 +86,7 @@ test("off for the instance: no new comments (403), existing ones kept and back w
     ])
       assert.deepEqual(await failure(() => command(bert, body)), { status: 403, message: OFF }, body.action);
     // For everyone – an API token and the owner alike.
-    assert.equal((await failure(() => command({ ...anna, apiScope: "write" } as Identity, { action: "comment.create", pageId: docPage, body: "Token" }))).status, 403);
+    assert.equal((await failure(() => command({ ...anna, apiScope: "write" }, { action: "comment.create", pageId: docPage, body: "Token" }))).status, 403);
     // Nothing was lost or changed.
     assert.deepEqual(await commentsOn(anna), ["Vorher geschrieben"]);
     assert.deepEqual((await bootstrap(anna, wid)).modules?.off, ["comments"]);
@@ -98,10 +101,15 @@ test("off for the instance: no new comments (403), existing ones kept and back w
 test("off for the instance: no hits in comments, also for MCP", async () => {
   await create(bert, { action: "comment.create", pageId: docPage, body: "Quittungsnummer zwölf" });
   const find = async () => (await searchWorkspace(anna, wid, "Quittungsnummer", { kind: "all" })).filter((r) => r.kind === "comment").length;
-  const mcp = async () =>
-    ((await handleMcpMessage({ ...anna, apiScope: "read" } as Identity, { jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "search", arguments: { workspaceId: wid, query: "Quittungsnummer", kind: "comment" } } })) as unknown as {
-      result: { content: { text: string }[] };
-    }).result.content.map((c) => c.text).join("\n");
+  const mcp = async () => {
+    const reply = await handleMcpMessage({ ...anna, apiScope: "read" }, {
+      jsonrpc: "2.0", id: 1, method: "tools/call",
+      params: { name: "search", arguments: { workspaceId: wid, query: "Quittungsnummer", kind: "comment" } },
+    });
+    const result = mcpResult(reply, 1, toolResult);
+    assert.notEqual(result.isError, true);
+    return result.content.map((c) => c.text).join("\n");
+  };
   assert.equal(await find(), 1);
   assert.match(await mcp(), /Quittungsnummer/);
   await setOff(["comments"]);
@@ -115,7 +123,7 @@ test("off for the instance: no hits in comments, also for MCP", async () => {
 });
 
 test("share links: no new “Lesen und kommentieren”; existing ones read only while off, guest comments kept", async () => {
-  const token = (await create(anna, { action: "share.create", pageId: docPage, role: "commenter", name: "Kunde" })).token!;
+  const token = tokenResult(await command(anna, { action: "share.create", pageId: docPage, role: "commenter", name: "Kunde" })).token;
   await mutateSharedContent(token, { action: "comment", pageId: docPage, name: "Gast", body: "Sieht gut aus" });
   assert.equal((await sharedContent(token)).role, "commenter");
   await setOff(["comments"]);
@@ -126,7 +134,7 @@ test("share links: no new “Lesen und kommentieren”; existing ones read only 
     const shared = await sharedContent(token);
     assert.equal(shared.role, "viewer");
     assert.deepEqual(shared.comments, []);
-    assert.equal((shared as { commentsOff?: boolean }).commentsOff, true);
+    assert.equal("commentsOff" in shared && shared.commentsOff, true);
     assert.deepEqual(await failure(() => mutateSharedContent(token, { action: "comment", pageId: docPage, name: "Gast", body: "Noch was" })), { status: 403, message: OFF });
   } finally {
     await setOff([]);
@@ -134,7 +142,7 @@ test("share links: no new “Lesen und kommentieren”; existing ones read only 
   const back = await sharedContent(token);
   assert.equal(back.role, "commenter");
   assert.deepEqual(back.comments.map((c) => c.body), ["Sieht gut aus"]);
-  assert.equal((back as { commentsOff?: boolean }).commentsOff, undefined);
+  assert.equal("commentsOff" in back ? back.commentsOff : undefined, undefined);
 });
 
 test("hidden by a person: others comment as before; that person hears nothing about comments", async () => {
@@ -158,7 +166,7 @@ test("hidden by a person: others comment as before; that person hears nothing ab
   await run("DELETE FROM notifications");
   await create(bert, { action: "comment.create", pageId: page, body: "Nachtrag" });
   assert.deepEqual((await all<{ user_id: string }>("SELECT user_id FROM notifications ORDER BY user_id")).map((n) => n.user_id).sort(), [anna.id, carla.id].sort());
-  assert.deepEqual(((await pageData(anna, page)).comments as { body: string }[]).map((c) => c.body), ["Erste Frage", "Antwort an @Anna Alt", "Trotzdem", "Nachtrag"]);
+  assert.deepEqual((await pageData(anna, page)).comments.map((c) => c.body), ["Erste Frage", "Antwort an @Anna Alt", "Trotzdem", "Nachtrag"]);
 });
 
 test("the instance's default hides comments for accounts without a choice of their own", async () => {

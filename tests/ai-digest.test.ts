@@ -1,4 +1,5 @@
 import { test, after } from "node:test";
+import type { AiInstanceSettings } from "../modules/ai/settings";
 import assert from "node:assert/strict";
 import { createHash, randomBytes } from "node:crypto";
 import { mkdtempSync } from "node:fs";
@@ -55,7 +56,7 @@ await html(blocked, "<p>Abmahnung SPERRINHALT wegen Verspätung.</p>");
 
 const mock = await startOllamaMock();
 after(() => mock.close());
-const setAi = async (settings: Record<string, unknown>) => await command(admin, { action: "admin.ai", settings });
+const setAi = async (settings: Partial<AiInstanceSettings>) => await command(admin, { action: "admin.ai", settings });
 
 test("Ask across workspaces: every workspace with AI for the person, sources labelled", async () => {
   await setAi({ enabled: true, provider: { kind: "ollama", baseUrl: mock.base, model: "chat", embeddingModel: "" } });
@@ -98,7 +99,10 @@ test("the digest is due on Monday from 07:00 in the person's time zone, once", a
 
 test("weekly digest: followed pages, overdue tasks, AI summary only when opted in and AI is on", async () => {
   process.env.SMTP_HOST = "smtp.example.test";
-  setMailSender(async (m) => void sent.push(m));
+  setMailSender(async (m) => {
+    sent.push(m);
+    return undefined;
+  });
   after(() => setMailSender(undefined));
   assert.deepEqual(await weeklyDigestPrefs(ben), { enabled: false, aiSummary: false, timeZone: "UTC" });
   // Off: nothing.

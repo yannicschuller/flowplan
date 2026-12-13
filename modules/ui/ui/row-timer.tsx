@@ -15,6 +15,7 @@
 //
 // #1030: starting a timer – here or in the record (modules/timetracking/ui/record-time.tsx)
 // – shows "Timer gestartet: … · Rückgängig" (offerUndoStart).
+import { useInterval } from "@/modules/ui/ui/browser-effects";
 import { useCallback, useEffect, useState } from "react";
 import { Play, Stop } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
@@ -92,15 +93,10 @@ export function useRunningTimer(enabled: boolean, reload?: unknown) {
   return running;
 }
 
-function useNow(active: boolean) {
+function RowClock({ start }: { start: number }) {
   const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    if (!active) return;
-    setNow(Date.now());
-    const timer = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(timer);
-  }, [active]);
-  return now;
+  useInterval(() => setNow(Date.now()), 1000);
+  return <span className="row-timer-clock" role="timer">{clockText((now - start) / 1000)}</span>;
 }
 
 export function RowTimerButton({
@@ -123,7 +119,6 @@ export function RowTimerButton({
   const t = useT();
   const [busy, setBusy] = useState(false);
   const here = !!running && running.pageId === pageId && running.rowId === rowId && running.fieldId === fieldId;
-  const now = useNow(here);
   const send = useCallback(
     async (action: "time.start" | "time.stop") => {
       setBusy(true);
@@ -154,9 +149,7 @@ export function RowTimerButton({
       }}
     >
       <Stop weight="fill" aria-hidden />
-      <span className="row-timer-clock" role="timer">
-        {clockText((now - running.start) / 1000)}
-      </span>
+      <RowClock start={running.start} />
     </button>
   ) : (
     <button

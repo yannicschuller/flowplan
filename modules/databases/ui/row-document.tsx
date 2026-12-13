@@ -1,11 +1,13 @@
 "use client";
+import { databaseError, reportBackgroundError, useDatabaseAction, useLatestRequest } from "./database-action";
 import { displayDateTime } from "@/modules/shared/display-date";
 import { useStatusLabel, useT } from "@/modules/i18n/ui/i18n";
 import { confirmDanger } from "@/modules/ui/ui/confirm-dialog";
-import { useState, useCallback, useEffect, useMemo, useRef } from "react";
+import { useState, useCallback, useEffectEvent, useMemo, useRef } from "react";
+import { useSubscription } from "@/modules/ui/ui/effects";
 import dynamic from "@/modules/ui/ui/lazy-view";
 import { ViewBoundary, loadView } from "@/modules/ui/ui/view-fallback";
-import { loadHost } from "@/modules/ui/host-slots";
+import { loadHost, type Hosts } from "@/modules/ui/host-slots";
 import { Clock, CloudSlash, Plus, SquaresFour, Trash } from "@phosphor-icons/react";
 import { api, ApiError, Modal } from "@/modules/ui/ui/ui";
 import { VersionChanges } from "@/modules/document-model/ui/version-changes";
@@ -15,7 +17,7 @@ import type { Field, Page, MemberProfile } from "@/modules/shared/types";
 import { Select } from "@/modules/ui/ui/select";
 import { PlaceholderMenu, editorIn } from "@/modules/database-model/ui/placeholder-menu";
 import type { SaveStatus } from "@/modules/document-model/save-status";
-import { isPendingRow, onPendingChange, sendPendingNow } from "@/modules/ui/offline-pending";
+import { isPendingRow, onPendingChange as subscribePending, sendPendingNow } from "@/modules/ui/offline-pending";
 import { offlineRowGeneration } from "@/modules/offline/ui/offline-uploads";
 const DocumentEditor = dynamic(() => loadView(() => loadHost("editor")), { ssr: false });
 type RowDocumentData = {
@@ -67,7 +69,7 @@ export default function RowDocument({
   // Why task boxes cannot be ticked (reading mode, #278).
   readOnlyHint?: string;
   onError: (s: string) => void;
-  onChanged: () => Promise<unknown>;
+  onChanged: Parameters<Hosts["databaseView"]["default"]>[0]["onRefresh"];
 }) {
   const t = useT();
   const statusLabel = useStatusLabel();
@@ -78,16 +80,11 @@ export default function RowDocument({
   // Opened while it was only on this device: the editor waits like for a
   // page made offline, also once the record is on the server.
   const [madeOffline] = useState(pending);
-  useEffect(() => {
-    const check = () => setPending(isPendingRow(pageId, rowId));
-    check();
-    return onPendingChange(check);
-  }, [pageId, rowId]);
   // Saving state as a key (modules/document-model/save-status.ts), put into words where shown.
   // A record opened (or loaded ahead) recently shows at once; the editor's
   // sync and the reload below bring it up to date (modules/shared/swr-cache.ts).
   const [data, setData] = useState<RowDocumentData | null>(() =>
-      typeof window === "undefined"
+      globalThis.window === undefined
         ? null
         : (appCache().get<RowDocumentData>(rowKey(pageId, rowId))?.value ?? (isPendingRow(pageId, rowId) ? offlineDocument(rowId) : null)),
     ),
@@ -104,12 +101,14 @@ export default function RowDocument({
     [gone, setGone] = useState(false);
   // `visit`: the record was just opened – it counts for the person's own
   // quick search (#243); the reloads every few seconds do not.
-  const refresh = useCallback(async (visit = false) => {
+  const start = useLatestRequest(rowKey(pageId, rowId));
+  const refresh = useCallback(async (current: () => boolean, visit = false) => {
     const next = await api<RowDocumentData>(
       `/api/pages/${pageId}/rows/${rowId}`,
       undefined,
       visit ? { "X-Flowplan-Visit": "1" } : {},
     );
+    if (!current()) return;
     const cache = appCache();
     cache.set(rowKey(pageId, rowId), next, { policy: recordCachePolicy(cache, pageId) });
     setData((previous) =>
@@ -118,49 +117,63 @@ export default function RowDocument({
         : next,
     );
   }, [pageId, rowId]);
-  useEffect(() => {
-    if (creating) return;
+  const loadFailed = useEffectEvent((cause: unknown) => onError(databaseError(cause)));
+  useSubscription(() => {
+    const check = () => setPending(isPendingRow(pageId, rowId));
+    check();
+    const unsubscribe = subscribePending(check);
+    if (creating || gone) return unsubscribe;
     if (pending) {
       setData((previous) => previous ?? offlineDocument(rowId));
       setUnavailable(false);
-      return;
+      return unsubscribe;
     }
     let first = true;
-    setGone(false);
+    let stopped = false;
+    let loading = 0;
     // The record is gone (deleted, or no longer shared): no more asking –
     // a tab left open would ask every 8 s for ever, which also looked like
     // probing to the security monitor (#535).
-    const lost = (e: unknown) => {
-      if (!(e instanceof ApiError) || (e.status !== 404 && e.status !== 403)) return false;
+    const lost = (e: ApiError) => {
+      if (e.status !== 404 && e.status !== 403) return false;
+      stopped = true;
       clearInterval(timer);
       setGone(true);
       return true;
     };
-    const load = () =>
-      refresh(first).then(
-        () => {
-          first = false;
-          setUnavailable(false);
-        },
-        (e) => {
-          // No connection (fetch fails) and no stored copy of the record.
-          if (!navigator.onLine || e instanceof TypeError) setUnavailable(true);
-          else if (!lost(e)) onError(e.message);
-        },
-      );
+    const load = async (background = false) => {
+      if (stopped || (background && loading)) return;
+      loading++;
+      const current = start();
+      try {
+        await refresh(() => !stopped && current(), first);
+        if (stopped || !current()) return;
+        first = false;
+        setUnavailable(false);
+      } catch (error) {
+        if (stopped || !current() || (error instanceof ApiError && lost(error))) return;
+        if (background) return;
+        if (!navigator.onLine || error instanceof TypeError) setUnavailable(true);
+        else loadFailed(error);
+      } finally {
+        loading--;
+      }
+    };
     // A hidden tab does not ask (#383).
     const timer = setInterval(() => {
-      if (navigator.onLine && document.visibilityState !== "hidden") void refresh().catch(lost);
+      if (navigator.onLine && document.visibilityState !== "hidden") load(true).catch(reportBackgroundError);
     }, 8000);
-    void load();
     // Back online: the record loads by itself.
-    const back = () => void load();
-    window.addEventListener("online", back);
+    const loadForeground = () => { load().catch(reportBackgroundError); };
+    loadForeground();
+    window.addEventListener("online", loadForeground);
     return () => {
+      stopped = true;
+      unsubscribe();
       clearInterval(timer);
-      window.removeEventListener("online", back);
+      window.removeEventListener("online", loadForeground);
     };
-  }, [refresh, onError, pending, rowId, creating]);
+  }, [refresh, gone, pending, pageId, rowId, creating, start]);
   // The editor of a record made offline: it saves once the record exists.
   const draft = useMemo(
     () =>
@@ -181,16 +194,24 @@ export default function RowDocument({
   const notYet = pending || creating ? t("Geht, sobald der Eintrag synchronisiert ist.", "Available once the record is synced.") : undefined;
   const onHtml = useCallback(() => {}, []);
   const section = useRef<HTMLElement>(null);
-  async function act(action: string, extra: Record<string, unknown> = {}) {
-    try {
+  const { busy, run } = useDatabaseAction(onError);
+  function act(action: string, extra: { snapshotId?: string; name?: string; replaceId?: string } = {}) {
+    return run(async () => {
+      if (!editable || pending || creating || gone) return false;
       await api("/api/command", { action, pageId, rowId, ...extra });
-      await refresh();
-      await onChanged();
+      const current = start();
+      await refresh(current).catch((error) => {
+        if (!current()) return;
+        if (error instanceof ApiError && (error.status === 403 || error.status === 404)) setGone(true);
+        else reportBackgroundError(error);
+      });
+      try {
+        await onChanged();
+      } catch (error) {
+        reportBackgroundError(error);
+      }
       return true;
-    } catch (e) {
-      onError((e as Error).message);
-      return false;
-    }
+    });
   }
   return (
     <section className="row-document" ref={section}>
@@ -203,7 +224,7 @@ export default function RowDocument({
           className="icon-button"
           title={notYet ?? t("Datensatz-Versionen", "Record versions")}
           aria-label={t("Datensatz-Versionen", "Record versions")}
-          disabled={pending || creating}
+          disabled={pending || creating || gone}
           onClick={() => setHistory(true)}
         >
           <Clock size={18} />
@@ -221,7 +242,7 @@ export default function RowDocument({
         {editable && (
           <button
             className="button compact"
-            disabled={pending || creating}
+            disabled={pending || creating || gone}
             title={notYet}
             onClick={() => {
               const draft = templates?.find((x) => x.id === draftOf);
@@ -279,13 +300,14 @@ export default function RowDocument({
         <RecordSkeleton properties={false} />
       )}
       <Modal sheet
-        open={history}
+        open={history && !gone}
         onClose={() => setHistory(false)}
         title={t("Datensatz-Versionen", "Record versions")}
       >
         {editable && (
           <button
             className="button primary"
+            disabled={busy || gone}
             onClick={() => act("row.snapshot")}
           >
             <Plus />
@@ -311,6 +333,7 @@ export default function RowDocument({
             {editable && (
               <button
                 className="button compact"
+                disabled={busy || gone}
                 onClick={async () => {
                   // Asked first (#943); the current text is kept as a version.
                   if (!(await confirmDanger(t("Diese Version wiederherstellen? Der aktuelle Stand wird vorher als Version gesichert.", "Restore this version? The current state is saved as a version first."), t("Wiederherstellen", "Restore")))) return;
@@ -345,14 +368,15 @@ export default function RowDocument({
         />
       )}
       <Modal sheet
-        open={saveTemplate}
-        onClose={() => setSaveTemplate(false)}
+        open={saveTemplate && !gone && editable}
+        onClose={() => !busy && setSaveTemplate(false)}
         title={t("Datensatzvorlage speichern", "Save record template")}
       >
         <form
           onSubmit={async (e) => {
             e.preventDefault();
-            if (await act("row.template.save", { name, ...(replaceId ? { replaceId } : {}) })) {
+            if (status !== "saved") return;
+            if (await act("row.template.save", { name, ...(!!replaceId && { replaceId }) })) {
               setSaveTemplate(false);
               setName("");
             }
@@ -362,6 +386,7 @@ export default function RowDocument({
             <label>
               {t("Speichern als", "Save as")}
               <Select
+                disabled={busy}
                 value={replaceId}
                 onChange={(e) => {
                   setReplaceId(e.target.value);
@@ -383,6 +408,7 @@ export default function RowDocument({
             <input
               autoFocus
               required
+              disabled={busy}
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder="z. B. Projektbriefing"
@@ -393,7 +419,7 @@ export default function RowDocument({
           </p>
           <button
             className="button primary"
-            disabled={status !== "saved"}
+            disabled={busy || !editable || gone || status !== "saved"}
           >
             {t("Vorlage speichern", "Save template")}
           </button>

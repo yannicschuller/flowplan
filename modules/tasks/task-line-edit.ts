@@ -62,7 +62,13 @@ export function editTaskLine(paragraph: PMNode, line: string, next: string): PMN
   const first = from < shown.length ? shown[from].at : shown.length ? shown[shown.length - 1].at + 1 : items.length;
   let last = to > from ? shown[to - 1].at + 1 : first;
   // White space at the end of the changed part goes with it.
-  if (to > from && shown[to - 1].ch === " ") while (last < items.length && items[last].kind === "char" && /\s/.test((items[last] as { ch: string }).ch)) last++;
+  if (to > from && shown[to - 1].ch === " ") {
+    while (last < items.length) {
+      const item = items[last];
+      if (item.kind !== "char" || !/\s/.test(item.ch)) break;
+      last++;
+    }
+  }
   // The marks of the new text: those of the text it replaces, else of the
   // text it continues.
   const before = items.slice(0, first).reverse().find((i) => i.kind === "char");

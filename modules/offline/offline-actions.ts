@@ -9,6 +9,8 @@
 // Creating anything else needs the server: these commands are not sent
 // offline; the person gets a calm note instead of a failed request
 // (modules/ui/ui/ui.tsx needsConnection, OfflineNotice).
+import { z } from "zod";
+
 export const onlineOnlyActions: ReadonlySet<string> = new Set([
   "page.create",
   "page.duplicate",
@@ -30,7 +32,11 @@ export const onlineOnlyActions: ReadonlySet<string> = new Set([
   // An answer of a database's form: its checks and defaults are the server's.
   "form.submit",
 ]);
-export const needsServer = (body: { action?: unknown }) => typeof body.action === "string" && onlineOnlyActions.has(body.action);
+const actionName = z.string();
+export const needsServer = (body: { action?: unknown }) => {
+  const action = actionName.safeParse(body.action);
+  return action.success && onlineOnlyActions.has(action.data);
+};
 // Requests other than commands that need the server: flashcards made by
 // the AI (modules/ai/flashcards.ts), the Anki import (an upload and a job of
 // the server) and the export of a deck (CSV, .apkg). Rating flashcards is

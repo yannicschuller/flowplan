@@ -1,3 +1,4 @@
+import { isCellText } from "@/modules/database-model/empty-value";
 import { all, one, run, id, nowText } from "@/modules/platform/db";
 import { packVersion } from "@/modules/document-model/version-payload";
 import { rowGrants } from "@/modules/record-access/row-access";
@@ -45,13 +46,13 @@ export async function databaseVersionJson(pageId: string) {
     pageId,
   ))!;
   const rows: string[] = [];
-  for (const r of await all<Row & { cells: string }>(
+  for (const r of await all<Omit<Row, "cells"> & { cells: string }>(
     "SELECT * FROM rows WHERE page_id=? ORDER BY position",
     pageId,
   )) {
     const { cells, ...rest } = r;
     const own = r.access && r.access !== "inherit" ? { grants: await rowGrants(r.id) } : {};
-    const text = typeof cells === "string" && cells.startsWith("{") && cells.endsWith("}") ? cells : JSON.stringify(JSON.parse(cells));
+    const text = isCellText(cells) && cells.startsWith("{") && cells.endsWith("}") ? cells : JSON.stringify(JSON.parse(cells));
     rows.push(`${JSON.stringify({ ...rest, ...own }).slice(0, -1)},"cells":${text}}`);
   }
   const head = JSON.stringify({

@@ -2,6 +2,7 @@ import { test, expect, type Page } from "@playwright/test";
 import { randomUUID, randomBytes, createHash } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
 import { join } from "node:path";
+import { createdResult } from "../helpers/created-result";
 
 // #775: a section of the settings opened from another place – an incident
 // from the inbox, a settings link on a page – is one step of the history:
@@ -49,13 +50,16 @@ async function signIn(page: Page, token: string, app: boolean) {
       if (app) localStorage.setItem("flowplan.edge-swipe", "back");
     } catch {}
     if (!app) return;
-    const w = window as unknown as Record<string, unknown>;
-    w.ReactNativeWebView = { postMessage: () => {} };
-    w.FlowplanApp = { platform: "ios", version: "1.1.9", refresh: () => {}, haptic: () => {}, backState: () => {}, openSettings: () => {}, edgeSwipe: () => {}, forwardState: () => {} };
+    Object.assign(window, { ReactNativeWebView: { postMessage: () => {} } });
+    Object.assign(window, { FlowplanApp: { platform: "ios", version: "1.1.9", refresh: () => {}, haptic: () => {}, backState: () => {}, openSettings: () => {}, edgeSwipe: () => {}, forwardState: () => {} } });
   }, app);
 }
 // What the app's swipe from the left edge calls (modules/settings-kit/app-back.ts).
-const appBack = (page: Page) => page.evaluate(() => (window as unknown as { FlowplanNavigation: { back: () => boolean } }).FlowplanNavigation.back());
+const appBack = (page: Page) => page.evaluate(() => {
+  const w: Window & { FlowplanNavigation?: { back: () => boolean } } = window;
+  if (w.FlowplanNavigation === undefined) throw new Error("Missing FlowplanNavigation");
+  return w.FlowplanNavigation.back();
+});
 
 const incidentHeading = (page: Page) => page.getByRole("heading", { name: "Abtasten von Adressen und IDs" });
 const sectionBack = (page: Page) => page.locator(".settings-detail-bar .settings-back");
@@ -124,14 +128,14 @@ test("a settings link from a page goes back to the page; within the settings bac
   page.on("pageerror", (e) => errors.push(e.message));
   const { token } = seed();
   await signIn(page, token, mobile);
-  const command = async (data: Record<string, unknown>) => {
+  const command = async <Input extends { action: string }>(data: Input) => {
     const response = await page.request.post("/api/command", { headers: { origin }, data });
     expect(response.ok(), await response.text()).toBe(true);
     return response.json();
   };
   await command({ action: "workspace.create", name: "Zurück 775" });
   const boot = await (await page.request.get("/api/bootstrap")).json();
-  const pageId = (await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title: "Notizen 775", kind: "document" })).id as string;
+  const pageId = createdResult(await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title: "Notizen 775", kind: "document" })).id;
 
   await page.goto(`/#page=${pageId}`);
   await expect(page.locator(".page-title")).toHaveValue("Notizen 775");

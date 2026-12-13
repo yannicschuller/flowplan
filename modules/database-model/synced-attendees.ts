@@ -15,7 +15,8 @@ export async function syncedAttendees(rowId: string): Promise<Attendee[]> {
     .from(calendarSyncItemsTable)
     .where(eq(calendarSyncItemsTable.row_id, rowId)))
     try {
-      for (const a of JSON.parse(item.attendees) as Attendee[]) if (a.email && !seen.has(a.email)) seen.set(a.email, { email: a.email, name: a.name || "" });
+      const attendees: Attendee[] = JSON.parse(item.attendees);
+      for (const a of attendees) if (a.email && !seen.has(a.email)) seen.set(a.email, { email: a.email, name: a.name || "" });
     } catch {}
   return [...seen.values()];
 }

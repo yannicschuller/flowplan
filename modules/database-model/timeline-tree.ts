@@ -7,6 +7,8 @@
 // app's imports, so the published timeline (modules/publishing/ui/public-timeline.tsx)
 // uses it as well; the tests call it directly.
 
+import { z } from "zod";
+
 type Range = { start: number; end: number };
 export type OutlineInput = {
   id: string;
@@ -166,7 +168,7 @@ export const collapsedKey = (id: string) => `flowplan:timeline-collapsed:${id}`;
 export function readCollapsed(store: Store, id: string): Set<string> {
   try {
     const value = JSON.parse(store?.getItem(collapsedKey(id)) || "[]");
-    return new Set(Array.isArray(value) ? value.filter((v): v is string => typeof v === "string").slice(0, 5000) : []);
+    return new Set(Array.isArray(value) ? value.filter((v): v is string => z.util.getParsedType(v) === "string").slice(0, 5000) : []);
   } catch {
     return new Set();
   }

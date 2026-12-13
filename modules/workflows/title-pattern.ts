@@ -9,15 +9,18 @@
 //   {Property}    the value of a property of the target record, by name;
 //   {{…}}         a workflow placeholder, as everywhere.
 // "[{Kategorie}] …" makes "[Bug] Login fails after the update".
+import { isConfigText } from "./node-schema";
 import { looksLikeFileName } from "@/modules/document-model/title-hint";
 
 export type PatternPart = { kind: "text"; text: string } | { kind: "slot" } | { kind: "field"; name: string } | { kind: "placeholder"; text: string };
 export type PatternProblem = { code: "title_pattern_slot" | "title_pattern_syntax" | "title_pattern_page" | "title_pattern_field"; params?: Record<string, string> };
 
+type ParsedTitlePattern = { parts: PatternPart[]; error: PatternProblem | null };
+
 const TOKEN = /\{\{[\s\S]*?\}\}|\{([^{}\n]{1,100})\}|…|\.\.\./g;
 
 // The pattern in parts; braces that open or close nothing are a syntax error.
-export function parseTitlePattern(pattern: string): { parts: PatternPart[]; error: PatternProblem | null } {
+export function parseTitlePattern(pattern: string): ParsedTitlePattern {
   const parts: PatternPart[] = [];
   let at = 0;
   let error: PatternProblem | null = null;
@@ -59,7 +62,7 @@ export function titlePatternProblems(pattern: string, target: "record" | "page",
 // A property by its name, case and spaces at the ends aside.
 export function fieldByName<T extends string | { name: string }>(fields: T[], name: string): T | undefined {
   const key = name.trim().toLocaleLowerCase();
-  return fields.find((f) => (typeof f === "string" ? f : f.name).trim().toLocaleLowerCase() === key);
+  return fields.find((f) => (isConfigText(f) ? f : f.name).trim().toLocaleLowerCase() === key);
 }
 
 // The title from a pattern: the fixed parts filled in, the generated part
@@ -67,7 +70,10 @@ export function fieldByName<T extends string | { name: string }>(fields: T[], na
 export function fillTitlePattern(parts: PatternPart[], values: { field: (name: string) => string; placeholder: (text: string) => string }) {
   const pieces = parts.map((p) => (p.kind === "text" ? p.text : p.kind === "field" ? values.field(p.name) : p.kind === "placeholder" ? values.placeholder(p.text) : null));
   const slot = pieces.indexOf(null);
-  const clean = (s: string) => s.replace(/[\u0000-\u001f\u007f]/g, " ");
+  const clean = (s: string) => Array.from(s, (ch) => {
+    const code = ch.charCodeAt(0);
+    return code < 32 || code === 127 ? " " : ch;
+  }).join("");
   const before = clean(pieces.slice(0, slot < 0 ? pieces.length : slot).join("")),
     after = clean(slot < 0 ? "" : pieces.slice(slot + 1).join(""));
   return { before, after, put: (generated: string) => `${before}${generated}${after}`.replace(/\s+/g, " ").trim() };
@@ -77,7 +83,7 @@ export function fillTitlePattern(parts: PatternPart[], values: { field: (name: s
 // a counter ("Neuer Eintrag 2") – next to what title-hint.ts counts as a
 // file name or placeholder ("Ohne Titel", "Untitled", "IMG_1234",
 // "Scan 2026-12-02.pdf", only a date).
-const RECORD_PLACEHOLDER = /^(?:eintrag|neuer eintrag|record|new record|entry|new entry|nouvel enregistrement|enregistrement|nowy wpis|wpis|novo registro|registro|новая запись|запись|新记录|记录)(?:\s*[(\[]?\d{1,4}[)\]]?)?$/i;
+const RECORD_PLACEHOLDER = /^(?:eintrag|neuer eintrag|record|new record|entry|new entry|nouvel enregistrement|enregistrement|nowy wpis|wpis|novo registro|registro|новая запись|запись|新记录|记录)(?:\s*[([]?\d{1,4}[)\]]?)?$/i;
 const counted = (name: string) => new RegExp(`^${name.trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?:\\s*[(\\[]?\\d{1,4}[)\\]]?)?$`, "i");
 
 // Whether a title is a default one, which "only if empty or a default

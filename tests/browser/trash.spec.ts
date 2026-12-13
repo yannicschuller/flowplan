@@ -1,5 +1,6 @@
 import { test, expect } from "@playwright/test";
 import { openSidebarTool } from "./sidebar-tools";
+import { createdResult } from "../helpers/created-result";
 
 // Empty only our own trash. The demo trash can contain PIN-locked journals that must stay there.
 const trashTest = test.extend<{ workspaceId: string }>({
@@ -30,7 +31,7 @@ trashTest("trash: aligned icons, delete permanently, empty trash", async ({ page
   const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
   const boot = await (await page.request.get(`/api/bootstrap?workspace=${workspaceId}`)).json();
   expect(boot.workspace.id).toBe(workspaceId);
-  const cmd = async (data: Record<string, unknown>) => {
+  const cmd = async <Input extends { action: string }>(data: Input) => {
     const response = await page.request.post("/api/command", { headers: { origin }, data });
     return { status: response.status(), body: await response.json() };
   };
@@ -39,7 +40,7 @@ trashTest("trash: aligned icons, delete permanently, empty trash", async ({ page
   const create = async (title: string, icon?: string, parentId?: string) => {
     const { body } = await cmd({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title, parentId });
     if (icon) await cmd({ action: "page.update", pageId: body.id, patch: { icon } });
-    return body.id as string;
+    return createdResult(body).id;
   };
   const rocket = await create(`Rakete ${tag}`, "🚀");
   await create(`Unterseite ${tag}`, undefined, rocket);
@@ -90,7 +91,7 @@ test("template trash: delete permanently and empty", async ({ page }, testInfo) 
   const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
   await page.request.post("/api/auth/demo", { headers: { origin } });
   const boot = await (await page.request.get("/api/bootstrap")).json();
-  const cmd = async (data: Record<string, unknown>) =>
+  const cmd = async <Input extends { action: string }>(data: Input) =>
     (await page.request.post("/api/command", { headers: { origin }, data })).json();
   await cmd({ action: "profile.onboarded" });
   const tag = `${testInfo.project.name}${Date.now()}`;

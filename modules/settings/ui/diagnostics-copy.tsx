@@ -6,7 +6,7 @@
 // Settings → Über Flowplan passes the backend part from the boot data;
 // without it (Administration → Name & Version) it is fetched once.
 import { useSettingsResource } from "./panel-resource";
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useRef, useState, useSyncExternalStore } from "react";
 import { Check, Copy } from "@phosphor-icons/react";
 import { clientDiagnostics, currentClientHints, diagnosticsText, type BackendDiagnostics } from "@/modules/admin/diagnostics-text";
 import { useT } from "@/modules/i18n/ui/i18n";
@@ -24,7 +24,13 @@ export function DiagnosticsCopy({ backend, anchor }: { backend?: BackendDiagnost
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const client = useSyncExternalStore(noSubscribe, readClient, () => null);
   const data = backend ?? query.data;
-  useEffect(() => () => void (timer.current && clearTimeout(timer.current)), []);
+  const attachBox = useCallback((node: HTMLElement | null) => {
+    box.current = node;
+    return () => {
+      box.current = null;
+      if (timer.current) clearTimeout(timer.current);
+    };
+  }, []);
   const text = data && client ? diagnosticsText(data, client) : "";
   const later = (next: "idle") => {
     if (timer.current) clearTimeout(timer.current);
@@ -34,13 +40,14 @@ export function DiagnosticsCopy({ backend, anchor }: { backend?: BackendDiagnost
     if (!text) return;
     try {
       await navigator.clipboard.writeText(text);
+      if (!box.current) return;
       setState("copied");
       later("idle");
     } catch {
       // No clipboard (an old web view, a denied permission): the text is
       // selected, so ⌘C / Ctrl+C or the system's menu copies it.
       const node = box.current;
-      const selection = typeof window === "undefined" ? null : window.getSelection();
+      const selection = globalThis.window?.getSelection();
       if (node && selection) {
         const range = document.createRange();
         range.selectNodeContents(node);
@@ -68,11 +75,11 @@ export function DiagnosticsCopy({ backend, anchor }: { backend?: BackendDiagnost
       }
     >
       <div className="about-diagnostics flex flex-col gap-fixed-8 w-full min-w-[0]">
-        <code ref={box} className="about-diagnostics-text block p-[theme(--spacing-fixed-8)_theme(--spacing-fixed-10)] [background:var(--bg)] text-foreground whitespace-pre-wrap wrap-anywhere [user-select:all]" data-testid="diagnostics-text" aria-label={t("Installationsdetails", "Installation details")}>
+        <code ref={attachBox} className="about-diagnostics-text block p-[theme(--spacing-fixed-8)_theme(--spacing-fixed-10)] [background:var(--bg)] text-foreground whitespace-pre-wrap wrap-anywhere [user-select:all]" data-testid="diagnostics-text" aria-label={t("Installationsdetails", "Installation details")}>
           {text || t("Wird geladen …", "Loading …")}
         </code>
         <div className="about-diagnostics-actions flex flex-wrap items-center gap-[theme(--spacing-fixed-6)_theme(--spacing-fixed-12)]">
-          <button type="button" className="button" onClick={() => void copy()} disabled={!text}>
+          <button type="button" className="button" onClick={copy} disabled={!text}>
             {state === "copied" ? <Check size={16} aria-hidden="true" /> : <Copy size={16} aria-hidden="true" />}
             {state === "copied" ? t("Kopiert", "Copied") : t("Für Bug-Report kopieren", "Copy for bug report")}
           </button>

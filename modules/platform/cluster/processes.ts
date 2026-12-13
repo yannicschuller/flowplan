@@ -24,7 +24,11 @@
 //
 // Without the supervisor (FLOWPLAN_PROCESSES unset or 1, `node server.js`)
 // nothing here is active: multiProcess() is false, primaryProcess() true.
+import { z } from "zod";
 import { clusterMode } from "./config";
+
+const sendFunction = z.function();
+const hasSend = (send: NodeJS.Process["send"]): send is NonNullable<NodeJS.Process["send"]> => !!send && sendFunction.safeParse(send).success;
 
 type Env = Record<string, string | undefined>;
 
@@ -40,7 +44,7 @@ export function processTotal(env: Env = process.env): number {
 }
 // Whether this process is one of several, with the supervisor's channel.
 export function multiProcess(env: Env = process.env): boolean {
-  return processTotal(env) > 1 && processIndex(env) > 0 && typeof process.send === "function";
+  return processTotal(env) > 1 && processIndex(env) > 0 && hasSend(process.send);
 }
 // Whether this process runs the duties of the host (always outside a group).
 export function primaryProcess(env: Env = process.env): boolean {
@@ -67,28 +71,39 @@ export function hasPeers(): boolean {
 
 /* ---------- The channel ---------- */
 
-type Message = { fp?: string; [key: string]: unknown };
+export type BusMessage = { o: string; t: string; p: unknown };
+type PeerRequest = { fp: "ask"; id: number; topic: string; payload: unknown };
+type SupervisorCall = { fp: "call"; id: number; op: string; args: unknown };
+type Message =
+  | ({ fp: "bus" } & BusMessage)
+  | PeerRequest
+  | { fp: "reply"; id: number; value?: unknown; error?: unknown }
+  | { fp: "answer"; id: number; value: unknown }
+  | SupervisorCall
+  | { fp: "ready" };
+type PendingCall<Result> = { resolve(value: Result): void; reject: (error: Error) => void; timer: ReturnType<typeof setTimeout> };
+type PeerHandler<Result> = (payload: PeerRequest["payload"]) => Result;
+const messageKind = z.string();
 type State = {
   listening: boolean;
   handlers: Map<string, Set<(message: Message) => void>>;
-  calls: Map<number, { resolve: (value: unknown) => void; reject: (error: Error) => void; timer: ReturnType<typeof setTimeout> }>;
-  answers: Map<string, (payload: unknown) => unknown>;
+  calls: Map<number, PendingCall<unknown>>;
+  answers: Map<string, PeerHandler<unknown>>;
   sequence: number;
   sent: number;
   received: number;
   failed: number;
 };
-const holder = globalThis as unknown as { flowplanProcesses?: State };
+const holder: typeof globalThis & { flowplanProcesses?: State } = globalThis;
 const state = (): State =>
   (holder.flowplanProcesses ??= { listening: false, handlers: new Map(), calls: new Map(), answers: new Map(), sequence: 0, sent: 0, received: 0, failed: 0 });
 
 function listen() {
   const s = state();
-  if (s.listening || typeof process.send !== "function") return;
+  if (s.listening || !hasSend(process.send)) return;
   s.listening = true;
-  process.on("message", (raw: unknown) => {
-    const message = raw as Message;
-    if (!message || typeof message !== "object" || typeof message.fp !== "string") return;
+  process.on("message", (message: Message) => {
+    if (!(z.util.isObject(message) || Array.isArray(message)) || !messageKind.safeParse(message.fp).success) return;
     s.received++;
     if (message.fp === "reply") {
       const call = s.calls.get(Number(message.id));
@@ -100,7 +115,9 @@ function listen() {
       return;
     }
     if (message.fp === "ask") {
-      void answer(message);
+      answer(message).catch(() => {
+        s.failed++;
+      });
       return;
     }
     for (const handler of s.handlers.get(message.fp) ?? [])
@@ -114,7 +131,7 @@ function listen() {
 
 // Sends to the supervisor (fire and forget). False when there is no channel.
 export function sendIpc(message: Message): boolean {
-  if (typeof process.send !== "function" || !process.connected) return false;
+  if (!hasSend(process.send) || !process.connected) return false;
   const s = state();
   listen();
   try {
@@ -140,7 +157,7 @@ export function onIpc(fp: string, handler: (message: Message) => void) {
 }
 
 // Asks the supervisor; rejects without a channel or after `timeoutMs`.
-export function callIpc<T>(op: string, args: unknown, timeoutMs = 1000): Promise<T> {
+export function callIpc<T>(op: string, args: SupervisorCall["args"], timeoutMs = 1000): Promise<T> {
   const s = state();
   const id = ++s.sequence;
   return new Promise<T>((resolve, reject) => {
@@ -149,7 +166,8 @@ export function callIpc<T>(op: string, args: unknown, timeoutMs = 1000): Promise
       reject(new Error(`no answer from the supervisor within ${timeoutMs} ms (${op})`));
     }, timeoutMs);
     timer.unref?.();
-    s.calls.set(id, { resolve: resolve as (value: unknown) => void, reject, timer });
+    const pending: PendingCall<T> = { resolve, reject, timer };
+    s.calls.set(id, pending);
     if (!sendIpc({ fp: "call", id, op, args })) {
       clearTimeout(timer);
       s.calls.delete(id);
@@ -160,23 +178,23 @@ export function callIpc<T>(op: string, args: unknown, timeoutMs = 1000): Promise
 
 // Asks every other process of the host; the answers that came within
 // `timeoutMs` (the supervisor collects them; empty without a channel).
-export async function askPeers<T>(topic: string, payload: unknown = null, timeoutMs = 1000): Promise<T[]> {
+export async function askPeers<T>(topic: string, payload: PeerRequest["payload"] = null, timeoutMs = 1000): Promise<T[]> {
   if (!multiProcess()) return [];
   try {
-    const answers = await callIpc<unknown[]>("ask", { topic, payload, timeoutMs }, timeoutMs + 500);
-    return Array.isArray(answers) ? (answers as T[]) : [];
+    const answers = await callIpc<T[]>("ask", { topic, payload, timeoutMs }, timeoutMs + 500);
+    return Array.isArray(answers) ? answers : [];
   } catch {
     return [];
   }
 }
 // What this process answers when another one asks about `topic`.
-export function answerPeers(topic: string, fn: (payload: unknown) => unknown) {
+export function answerPeers<Result>(topic: string, fn: PeerHandler<Result>) {
   state().answers.set(topic, fn);
   listen();
 }
-async function answer(message: Message) {
+async function answer(message: PeerRequest) {
   const fn = state().answers.get(String(message.topic));
-  let value: unknown = null;
+  let value;
   try {
     value = fn ? await fn(message.payload) : null;
   } catch {

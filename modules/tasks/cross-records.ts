@@ -3,6 +3,7 @@
 // views per person (shown in "My tasks").
 import { optionColor, type OptionColor } from "@/modules/database-model/option-colors";
 import { z } from "zod";
+import type { CommandRunner } from "@/modules/platform/command-runner";
 import { and, asc, count, eq, inArray } from "drizzle-orm";
 import { all, id } from "@/modules/platform/db";
 import { orm } from "@/modules/platform/orm";
@@ -55,17 +56,21 @@ export const crossFilterSchema = z.object({
 export type CrossFilter = z.infer<typeof crossFilterSchema>;
 
 const MAX = 500;
+const isText = (value: Row["cells"][string]): value is string => z.util.getParsedType(value) === "string";
 // Whether a person stands in a person property ("Assignee", "Verantwortlich"):
 // one user id, or a list of them.
-export const assignedTo = (people: Field[], cells: Record<string, unknown>, userId: string) =>
-  people.some((f) => cells[f.id] === userId || (Array.isArray(cells[f.id]) && (cells[f.id] as unknown[]).includes(userId)));
+export const assignedTo = (people: Field[], cells: Row["cells"], userId: string) =>
+  people.some((f) => {
+    const value = cells[f.id];
+    return value === userId || (Array.isArray(value) && value.includes(userId));
+  });
 
 // `max`: at most this many records (fewer when My tasks collects them over
 // several workspaces, modules/tasks/all-workspace-tasks.ts). `properties` (#820, My
 // tasks): each record with the values of the properties shown for its
 // database (modules/tasks/my-task-properties.ts), and per database what can be
 // chosen there (`properties` of the answer).
-export async function crossRecords(user: Identity, workspaceId: string, input: unknown, max = MAX, options: { properties?: boolean; listDatabases?: boolean } = {}) {
+export async function crossRecords(user: Identity, workspaceId: string, input: Parameters<typeof crossFilterSchema.parse>[0], max = MAX, options: { properties?: boolean; listDatabases?: boolean } = {}) {
   await requireMember(user, workspaceId);
   const filter = crossFilterSchema.parse(input ?? {});
   const today = filter.today ?? new Date().toISOString().slice(0, 10);
@@ -175,7 +180,7 @@ export async function crossRecords(user: Identity, workspaceId: string, input: u
     if (locked.has(page.id)) continue;
     const [stored] = await orm.select({ fields: databasesTable.fields, views: databasesTable.views }).from(databasesTable).where(eq(databasesTable.page_id, page.id)).limit(1);
     if (!stored) continue;
-    const fields = JSON.parse(stored.fields) as Field[];
+    const fields: Field[] = JSON.parse(stored.fields);
     // Properties hidden from the reader (modules/record-access/field-access.ts, derived ones
     // included) count as empty: they neither show nor filter, search or
     // sort. visibleRows() drops their cells as well.
@@ -209,7 +214,7 @@ export async function crossRecords(user: Identity, workspaceId: string, input: u
     if (options.properties) {
       let views: View[] = [];
       try {
-        views = JSON.parse(stored.views) as View[];
+        views = JSON.parse(stored.views);
       } catch {}
       choice = shownProperties(page, fields, Array.isArray(views) ? views : [], hidden, [found?.field.id, foundDue?.id], chosen.get(page.id));
       if (choice.full.some((f) => f.type === "multiselect" && f.tagOptions)) tagColor = await colorsIn(page.space_id);
@@ -233,7 +238,7 @@ export async function crossRecords(user: Identity, workspaceId: string, input: u
       const seen = !stored || shown(fields.find((f) => f.id === stored.field));
       const rule = stored && seen ? recordRepeatAsTask(stored) : null;
       return {
-        ...(rule ? { repeat: formatTaskRepeat(rule), repeatField: stored!.field } : {}),
+        ...(!!rule && { repeat: formatTaskRepeat(rule), repeatField: stored!.field }),
         repeatEditable: writer(r.role) && !!due && seen,
       };
     };
@@ -242,19 +247,24 @@ export async function crossRecords(user: Identity, workspaceId: string, input: u
       user,
       page,
       // Raw: read as a Row.
-      await all<Row & { cells: string }>(`SELECT * FROM rows WHERE page_id=?${like ? " AND cells LIKE ?" : ""} ORDER BY position`, page.id, ...(like ? [like] : [])),
-    )).map((r) => ({ ...r, cells: JSON.parse(r.cells as unknown as string) as Record<string, unknown> }));
+      await all<Omit<Row, "cells"> & { cells: string }>(`SELECT * FROM rows WHERE page_id=?${like ? " AND cells LIKE ?" : ""} ORDER BY position`, page.id, ...(like ? [like] : [])),
+    )).map((r) => {
+      const cells: Row["cells"] = JSON.parse(r.cells);
+      return { ...r, cells };
+    });
     for (const r of rows) {
       if (filter.mine && !assignedTo(people, r.cells, user.id)) continue;
       const done = isDone(rule, r.cells);
       if (filter.open && done) continue;
-      const dueValue = due && typeof r.cells[due.id] === "string" && r.cells[due.id] ? String(r.cells[due.id]) : null;
+      const dueCell = due && r.cells[due.id];
+      const dueValue = isText(dueCell) && dueCell ? dueCell : null;
       const date = dueValue ? dueValue.slice(0, 10) : null;
       if (!inDueRange(date, done, filter.due, today)) continue;
       const title = titleField ? cellText(r.cells[titleField.id]) : "";
       const key = idField ? ticketId(idField, r.number) : "";
       if (filter.query && !`${title} ${key}`.toLowerCase().includes(filter.query.toLowerCase())) continue;
-      const status = rule && rule.field.type === "select" ? cellText(r.cells[rule.field.id]) : "";
+      const doneCell = rule && r.cells[rule.field.id];
+      const status = rule && rule.field.type === "select" ? cellText(doneCell) : "";
       if (choice?.full.length) raw.set(`${page.id}:${r.id}`, rawValues(r, choice.full, settings, (name) => tagColor?.(name) ?? null));
       listed = true;
       out.push({
@@ -274,12 +284,12 @@ export async function crossRecords(user: Identity, workspaceId: string, input: u
         doneState: rule
           ? {
               field: rule.field.id,
-              value: rule.field.type === "checkbox" ? r.cells[rule.field.id] === true : typeof r.cells[rule.field.id] === "string" ? String(r.cells[rule.field.id]) : "",
+              value: rule.field.type === "checkbox" ? doneCell === true : isText(doneCell) ? doneCell : "",
             }
           : null,
         people: [...new Set(people.flatMap((f) => {
           const v = r.cells[f.id];
-          return (Array.isArray(v) ? v : [v]).filter((x): x is string => typeof x === "string" && !!x);
+          return (Array.isArray(v) ? v : [v]).filter((x): x is string => isText(x) && !!x);
         }))],
         dueField: due?.id ?? null,
         dueTimes: !!due && !due.noTime,
@@ -308,7 +318,7 @@ export async function crossRecords(user: Identity, workspaceId: string, input: u
         options: (statusSelect.options || [])
           .filter((name) => !ownersOnly.includes(name))
           .map((name) => ({ name, color: optionColor(statusSelect, name) ?? null })),
-        ...(flow && Object.keys(flow.transitions).length ? { transitions: flow.transitions } : {}),
+        ...(!!flow && Object.keys(flow.transitions).length > 0 && { transitions: flow.transitions }),
       });
     }
     if (choice && listed) {
@@ -335,12 +345,12 @@ export async function crossRecords(user: Identity, workspaceId: string, input: u
     records: out.map((r, i) => ({
       ...r,
       people: r.people.filter((p) => names.has(p)).map((p) => ({ id: p, name: names.get(p)! })),
-      ...(options.properties ? { properties: values[i] } : {}),
+      ...(!!options.properties && { properties: values[i] }),
     })),
     databases,
     limited: out.length >= max,
     statuses,
-    ...(options.properties ? { properties: propertyChoices } : {}),
+    ...(!!options.properties && { properties: propertyChoices }),
   };
 }
 
@@ -354,7 +364,7 @@ export async function recordViews(user: Identity, workspaceId: string) {
     .where(and(eq(v.user_id, user.id), eq(v.workspace_id, workspaceId)))
     .orderBy(asc(v.created_at))).map((v) => ({ id: v.id, name: v.name, filter: crossFilterSchema.parse(JSON.parse(v.config)) }));
 }
-export async function saveRecordView(user: Identity, input: unknown) {
+export async function saveRecordView(user: Identity, input: Parameters<CommandRunner>[1]) {
   const b = z.object({ workspaceId: z.uuid(), name: z.string().trim().min(1).max(80), filter: crossFilterSchema }).parse(input);
   await requireMember(user, b.workspaceId);
   // A view keeps what the person chose; the day it was saved on and the
@@ -368,8 +378,8 @@ export async function saveRecordView(user: Identity, input: unknown) {
   await orm.insert(v).values({ id: vid, user_id: user.id, workspace_id: b.workspaceId, name: b.name, config: JSON.stringify(filter), created_at: Date.now() });
   return { id: vid };
 }
-export async function deleteRecordView(user: Identity, input: unknown) {
-  const viewId = z.uuid().parse((input as { viewId?: unknown })?.viewId);
+export async function deleteRecordView(user: Identity, input: Parameters<CommandRunner>[1]) {
+  const viewId = z.uuid().parse(input?.viewId);
   await orm.delete(recordViewsTable).where(and(eq(recordViewsTable.id, viewId), eq(recordViewsTable.user_id, user.id)));
   return { ok: true };
 }

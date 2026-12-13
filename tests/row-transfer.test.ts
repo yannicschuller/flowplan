@@ -1,9 +1,11 @@
+import { z } from "zod";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync, mkdirSync, writeFileSync, existsSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Identity } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 
 const dir = mkdtempSync(join(tmpdir(), "flowplan-transfer-"));
 process.env.FLOWPLAN_DATA_DIR = dir;
@@ -19,9 +21,9 @@ async function user(name: string): Promise<Identity> {
 const owner = await user("owner");
 const wid = await createWorkspace(owner.id, "Move"),
   boot = await bootstrap(owner, wid);
-const act = async (body: Record<string, unknown>): Promise<any> => await command(owner, body);
+const act = async <Input extends { action: string }>(body: Input): Promise<any> => await command(owner, body);
 const db = async (title: string, fields: unknown[]) => {
-  const pageId = (await act({ action: "page.create", workspaceId: wid, spaceId: boot.spaces[0].id, kind: "database", title })).id as string;
+  const pageId = createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: boot.spaces[0].id, kind: "database", title })).id;
   await act({ action: "database.update", pageId, version: (await database(pageId)).version, fields, views: (await database(pageId)).views });
   return pageId;
 };
@@ -59,7 +61,7 @@ test("copy: properties matched by name, choices and missing properties added, fi
   assert.equal(copy.cells.contact, "x@y.de");
   assert.equal(copy.cells.tag, "b");
   const attachment = fields.find((f) => f.name === "Attachment")!;
-  const url = (copy.cells[attachment.id] as string[])[0];
+  const [url] = z.array(z.string()).nonempty().parse(copy.cells[attachment.id]);
   assert.notEqual(url, `/api/files/${fileId}`);
   const copied = url.split("/").pop()!;
   assert.equal((await one<{ page_id: string }>("SELECT page_id FROM files WHERE id=?", copied))!.page_id, project);

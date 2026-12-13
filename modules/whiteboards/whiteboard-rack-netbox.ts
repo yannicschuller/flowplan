@@ -3,6 +3,8 @@
 // (modules/whiteboards/whiteboard-rack-server.ts); this maps the answers to the JSON format
 // of the rack export (modules/whiteboards/whiteboard-rack.ts racksJson), which the board
 // then checks and places like an imported file. Pure, so it can be tested.
+import { z } from "zod";
+import { isOneOf } from "@/modules/shared/is-one-of";
 import { MAX_IPS, MAX_ROLES, RACK_JSON_FORMAT, cableTypes, cleanIp, cleanRoles, deviceKinds, nicPort, normalizeMac, type CableType, type DeviceKind, type Face, type PortType } from "./whiteboard-rack";
 
 type Ref = { id?: number; name?: string; slug?: string; value?: string; label?: string; display?: string } | null | undefined;
@@ -12,7 +14,7 @@ export type NetboxDevice = {
   id: number;
   name?: string | null;
   display?: string;
-  device_type?: NetboxDeviceType | Ref;
+  device_type?: (Partial<NetboxDeviceType> & NonNullable<Ref>) | null;
   role?: Ref;
   device_role?: Ref;
   rack?: Ref;
@@ -73,6 +75,8 @@ export type NetboxData = {
   ipAddresses?: NetboxIpAddress[];
 };
 // Kinds of ports, as NetBox's API names them in cable terminations.
+const portSources = ["interfaces", "frontPorts", "rearPorts", "consolePorts", "powerPorts", "powerOutlets"] as const;
+type PortSource = (typeof portSources)[number];
 export const NETBOX_PORT_OBJECTS = {
   interfaces: "dcim.interface",
   frontPorts: "dcim.frontport",
@@ -80,11 +84,13 @@ export const NETBOX_PORT_OBJECTS = {
   consolePorts: "dcim.consoleport",
   powerPorts: "dcim.powerport",
   powerOutlets: "dcim.poweroutlet",
-} as const;
-type PortSource = keyof typeof NETBOX_PORT_OBJECTS;
+} as const satisfies Record<PortSource, string>;
+export const isNetboxNumber = (value: number | null | undefined): value is number =>
+  z.util.getParsedType(value) === "number" || Number.isNaN(value);
 
-const value = (ref: Ref | string | undefined) => (typeof ref === "string" ? ref : ref?.value || ref?.slug || ref?.name || "").toLowerCase();
-const text = (v: unknown, max = 200) => (typeof v === "string" ? v.trim().slice(0, max) : "");
+const isRefText = (ref: Ref | string): ref is string => z.util.getParsedType(ref) === "string";
+const value = (ref: Ref | string) => (isRefText(ref) ? ref : ref?.value || ref?.slug || ref?.name || "").toLowerCase();
+const text = (v: string | null | undefined, max = 200) => (isRefText(v) ? v.trim().slice(0, max) : "");
 export function netboxPortType(source: PortSource, type: string): PortType | null {
   const t = type.toLowerCase();
   if (source === "powerPorts" || source === "powerOutlets") {
@@ -105,7 +111,7 @@ export function netboxPortType(source: PortSource, type: string): PortType | nul
 }
 export function netboxCableType(type: string): CableType {
   const t = type.toLowerCase();
-  if ((cableTypes as readonly string[]).includes(t)) return t as CableType;
+  if (isOneOf(cableTypes, t)) return t;
   if (/om3/.test(t)) return "om3";
   if (/om4/.test(t)) return "om4";
   if (/om5/.test(t)) return "om5";
@@ -131,16 +137,16 @@ export function netboxKind(role: string): DeviceKind {
     [/shelf/, "shelf"],
     [/server|host|hypervisor|compute|node|esx|proxmox/, "server"],
   ];
-  return found.find(([re]) => re.test(r))?.[1] ?? (deviceKinds.includes(r as DeviceKind) ? (r as DeviceKind) : "other");
+  return found.find(([re]) => re.test(r))?.[1] ?? (deviceKinds.find((entry) => entry === r) ?? "other");
 }
 const toKg = (weight: number | null | undefined, unit: Ref) => {
-  if (typeof weight !== "number" || !Number.isFinite(weight) || weight <= 0) return undefined;
+  if (weight === null || weight === undefined || !Number.isFinite(weight) || weight <= 0) return undefined;
   const u = value(unit);
   const kg = u === "g" ? weight / 1000 : u === "lb" ? weight * 0.4536 : u === "oz" ? weight * 0.02835 : weight;
   return Math.round(kg * 10) / 10;
 };
 const toMetres = (length: number | null | undefined, unit: Ref) => {
-  if (typeof length !== "number" || !Number.isFinite(length) || length < 0) return undefined;
+  if (length === null || length === undefined || !Number.isFinite(length) || length < 0) return undefined;
   const u = value(unit);
   const m = u === "cm" ? length / 100 : u === "km" ? length * 1000 : u === "ft" ? length * 0.3048 : u === "in" ? length * 0.0254 : length;
   return Math.round(m * 100) / 100;
@@ -171,12 +177,12 @@ export function netboxRoles(d: NetboxDevice) {
   return cleanRoles(names.filter(Boolean))?.slice(0, MAX_ROLES);
 }
 export function netboxToRacks(data: NetboxData) {
-  const types = new Map(data.deviceTypes.map((t) => [t.id, t]));
+  const types = new Map<number | undefined, NetboxDeviceType>(data.deviceTypes.map((t) => [t.id, t]));
   // Interface → its first IP address (ipam, when the token may read it).
   const interfaceIps = new Map<number, string>();
   for (const a of data.ipAddresses || []) {
     const ip = cleanIp(a.address);
-    if (ip && a.assigned_object_type === "dcim.interface" && typeof a.assigned_object_id === "number" && !interfaceIps.has(a.assigned_object_id)) interfaceIps.set(a.assigned_object_id, ip);
+    if (ip && a.assigned_object_type === "dcim.interface" && isNetboxNumber(a.assigned_object_id) && !interfaceIps.has(a.assigned_object_id)) interfaceIps.set(a.assigned_object_id, ip);
   }
   const racks = data.racks.slice(0, 50).map((r) => {
     const width = Number(value(r.width)) || 19;
@@ -187,24 +193,24 @@ export function netboxToRacks(data: NetboxData) {
       width: width <= 10 ? 10 : width >= 21 ? 23 : 19,
       location: [text(r.site?.name), text(r.location?.name)].filter(Boolean).join(" · ") || undefined,
       face: "front",
-      ...(toKg(r.max_weight, r.weight_unit) ? { maxWeightKg: toKg(r.max_weight, r.weight_unit) } : {}),
+      ...(!!toKg(r.max_weight, r.weight_unit) && { maxWeightKg: toKg(r.max_weight, r.weight_unit) }),
     };
   });
   const rackIds = new Set(data.racks.map((r) => r.id));
   const portsBy = new Map<number, { source: PortSource; port: NetboxPort }[]>();
-  for (const source of Object.keys(NETBOX_PORT_OBJECTS) as PortSource[])
+  for (const source of portSources)
     for (const port of data[source]) {
       const device = port.device?.id;
-      if (typeof device === "number") portsBy.set(device, [...(portsBy.get(device) || []), { source, port }]);
+      if (isNetboxNumber(device)) portsBy.set(device, [...(portsBy.get(device) || []), { source, port }]);
     }
   // NetBox port → our port id, per device.
   const portIds = new Map<string, { device: string; port: string }>();
   const devices = data.devices.slice(0, 2000).map((d) => {
-    const typeRef = (d.device_type || {}) as NetboxDeviceType;
+    const typeRef = d.device_type || {};
     const type = types.get(typeRef.id) || typeRef;
     const kind = netboxKind(value(d.role || d.device_role) || text(d.role?.name || d.device_role?.name));
     const height = Math.max(1, Math.min(60, Math.ceil(Number(type.u_height) || 1)));
-    const racked = typeof d.position === "number" && d.rack?.id && rackIds.has(d.rack.id);
+    const racked = isNetboxNumber(d.position) && d.rack?.id && rackIds.has(d.rack.id);
     const face = value(d.face) === "rear" ? "rear" : "front";
     const id = `nb-dev-${d.id}`;
     let powerW = 0;
@@ -223,10 +229,10 @@ export function netboxToRacks(data: NetboxData) {
           name: text(port.name, 40) || portId,
           type: portType,
           face: portFace(kind, source),
-          ...(text(port.label, 80) ? { label: text(port.label, 80) } : {}),
-          ...(port.untagged_vlan?.vid ? { vlan: String(port.untagged_vlan.vid) } : {}),
-          ...(mac ? { mac } : {}),
-          ...(ip ? { ip } : {}),
+          ...(!!text(port.label, 80) && { label: text(port.label, 80) }),
+          ...(!!port.untagged_vlan?.vid && { vlan: String(port.untagged_vlan.vid) }),
+          ...(!!mac && { mac }),
+          ...(!!ip && { ip }),
         },
       ];
     });
@@ -242,20 +248,20 @@ export function netboxToRacks(data: NetboxData) {
     return {
       id,
       name: text(d.name || d.display) || text(type.model) || `#${d.id}`,
-      ...(racked ? { rack: `nb-rack-${d.rack!.id}`, u: Math.max(1, Math.floor(d.position!)) } : {}),
+      ...(!!racked && { rack: `nb-rack-${d.rack!.id}`, u: Math.max(1, Math.floor(d.position!)) }),
       kind,
       height,
-      ...(hostname ? { hostname } : {}),
-      ...(ips.length ? { ips } : {}),
-      ...(mac ? { mac } : {}),
-      ...(roles ? { roles } : {}),
-      ...(type.is_full_depth === false ? { depth: face } : {}),
-      ...(text(type.manufacturer?.name) ? { manufacturer: text(type.manufacturer?.name, 80) } : {}),
-      ...(text(type.model) ? { model: text(type.model, 80) } : {}),
-      ...(text(d.serial) ? { serial: text(d.serial, 80) } : {}),
-      ...(powerW ? { powerW } : {}),
-      ...(toKg(type.weight, type.weight_unit) ? { weightKg: toKg(type.weight, type.weight_unit) } : {}),
-      ...(text(d.comments) ? { notes: text(d.comments, 4000) } : {}),
+      ...(!!hostname && { hostname }),
+      ...(!!ips.length && { ips }),
+      ...(!!mac && { mac }),
+      ...(!!roles && { roles }),
+      ...(type.is_full_depth === false && { depth: face }),
+      ...(!!text(type.manufacturer?.name) && { manufacturer: text(type.manufacturer?.name, 80) }),
+      ...(!!text(type.model) && { model: text(type.model, 80) }),
+      ...(!!text(d.serial) && { serial: text(d.serial, 80) }),
+      ...(!!powerW && { powerW }),
+      ...(!!toKg(type.weight, type.weight_unit) && { weightKg: toKg(type.weight, type.weight_unit) }),
+      ...(!!text(d.comments) && { notes: text(d.comments, 4000) }),
       ports: ports.slice(0, 200),
     };
   });
@@ -276,11 +282,11 @@ export function netboxToRacks(data: NetboxData) {
         id: `nb-cable-${c.id}`,
         a,
         b,
-        type: netboxCableType(value(c.type as Ref | string)),
-        ...(color ? { color } : {}),
-        ...(toMetres(c.length, c.length_unit) !== undefined ? { length: toMetres(c.length, c.length_unit) } : {}),
-        ...(text(c.label, 80) ? { label: text(c.label, 80) } : {}),
-        ...(text(c.description) ? { notes: text(c.description, 2000) } : {}),
+        type: netboxCableType(value(c.type)),
+        ...(!!color && { color }),
+        ...(toMetres(c.length, c.length_unit) !== undefined && { length: toMetres(c.length, c.length_unit) }),
+        ...(!!text(c.label, 80) && { label: text(c.label, 80) }),
+        ...(!!text(c.description) && { notes: text(c.description, 2000) }),
       },
     ];
   });

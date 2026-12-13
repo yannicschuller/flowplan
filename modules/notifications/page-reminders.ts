@@ -50,7 +50,8 @@ import { doneRule, isDone, type DoneDueSettings } from "@/modules/shared/done-ru
 import { leaderDuty } from "@/modules/platform/cluster/leader";
 import { workersPaused } from "@/modules/instance/instance-read-only";
 import { notificationFields } from "@/modules/platform/notification-fields";
-import type { Field, Identity, Page } from "@/modules/shared/types";
+import type { CommandRunner } from "@/modules/platform/command-runner";
+import type { Field, Identity, Page, Row } from "@/modules/shared/types";
 
 export { PAGE_REMINDER_NOTE_MAX, moveRecordReminders, shiftTaskReminders };
 
@@ -103,13 +104,13 @@ export const pageReminderInput = z.object({
 async function titleOf(page: Page, rowId: string | null) {
   if (!rowId) return page.title || "";
   const [row] = await orm.select({ cells: rowsTable.cells }).from(rowsTable).where(and(eq(rowsTable.id, rowId), eq(rowsTable.page_id, page.id))).limit(1);
-  const fields = JSON.parse((await orm.select({ fields: databasesTable.fields }).from(databasesTable).where(eq(databasesTable.page_id, page.id)).limit(1))[0]?.fields || "[]") as Field[];
-  const cells = row ? (JSON.parse(row.cells || "{}") as Record<string, unknown>) : {};
+  const fields: Field[] = JSON.parse((await orm.select({ fields: databasesTable.fields }).from(databasesTable).where(eq(databasesTable.page_id, page.id)).limit(1))[0]?.fields || "[]");
+  const cells: Row["cells"] = row ? JSON.parse(row.cells || "{}") : {};
   return (fields[0] && cellText(cells[fields[0].id]).slice(0, 200)) || "";
 }
-function shape(r: Stored, title: string, icon: string, paused = false): PageReminder {
+function toPageReminder(r: Stored, title: string, icon: string, paused = false): PageReminder {
   return {
-    ...(paused ? { paused: true } : {}),
+    ...(paused && { paused: true }),
     id: r.id,
     pageId: r.page_id,
     rowId: r.row_id || null,
@@ -124,14 +125,14 @@ function shape(r: Stored, title: string, icon: string, paused = false): PageRemi
 
 // Command "pageReminder.set": a new reminder, or (with `id`) one of the
 // person's own changed.
-export async function setPageReminder(user: Identity, input: unknown, now = Date.now()) {
+export async function setPageReminder(user: Identity, input: Parameters<CommandRunner>[1], now = Date.now()) {
   const b = pageReminderInput.parse(input);
   const page = await requirePage(user, b.pageId);
   const rowId = b.rowId || null;
   if (rowId) await notificationHooks().recordAccess.requireRow(user, page.id, rowId);
   if (b.timeZone && !validZone(b.timeZone)) throw new HttpError(400, "Ungültige Zeitzone.");
   const zone = b.timeZone || "UTC";
-  const at = Math.floor((typeof b.at === "number" ? b.at : Date.parse(b.at)) / MINUTE) * MINUTE;
+  const at = Math.floor((Number.isFinite(b.at) ? Number(b.at) : Date.parse(String(b.at))) / MINUTE) * MINUTE;
   // The current minute still counts (it goes out with the next round).
   if (at < Math.floor(now / MINUTE) * MINUTE) throw new HttpError(400, "Der Zeitpunkt liegt in der Vergangenheit.");
   if (at > now + LATEST) throw new HttpError(400, "Der Zeitpunkt liegt zu weit in der Zukunft.");
@@ -152,11 +153,11 @@ export async function setPageReminder(user: Identity, input: unknown, now = Date
     stored = { id: id(), user_id: user.id, workspace_id: page.workspace_id, page_id: page.id, row_id: rowId, at, time_zone: zone, note, created_at: now };
     await orm.insert(pr).values(stored);
   }
-  return { reminder: shape(stored, await titleOf(page, rowId), page.icon || "") };
+  return { reminder: toPageReminder(stored, await titleOf(page, rowId), page.icon || "") };
 }
 
 // Command "pageReminder.delete": only the person's own.
-export async function deletePageReminder(user: Identity, input: unknown) {
+export async function deletePageReminder(user: Identity, input: Parameters<CommandRunner>[1]) {
   const b = z.object({ id: z.uuid() }).parse(input);
   const removed = await changes(orm.delete(pr).where(and(eq(pr.id, b.id), eq(pr.user_id, user.id))));
   if (!removed) throw new HttpError(404, "Erinnerung nicht gefunden.");
@@ -166,7 +167,7 @@ export async function deletePageReminder(user: Identity, input: unknown) {
 // Command "pageReminder.list": the person's open reminders, soonest first –
 // all of them, or those of one workspace, page or record. Pages they can no
 // longer read are left out (their reminders lapse when due).
-export async function listPageReminders(user: Identity, input: unknown) {
+export async function listPageReminders(user: Identity, input: Parameters<CommandRunner>[1]) {
   const b = z
     .object({ workspaceId: z.uuid().optional(), pageId: z.uuid().optional(), rowId: z.uuid().nullable().optional() })
     .parse(input ?? {});
@@ -175,13 +176,13 @@ export async function listPageReminders(user: Identity, input: unknown) {
   if (b.workspaceId) where.push(eq(pr.workspace_id, b.workspaceId));
   if (b.pageId) where.push(eq(pr.page_id, b.pageId));
   if (b.rowId !== undefined) where.push(sql`${pr.row_id} is not distinct from ${b.rowId}`);
-  const rows = (await orm
+  const rows = await orm
     .select({ ...STORED, title: p.title, icon: p.icon })
     .from(pr)
     .innerJoin(p, eq(p.id, pr.page_id))
     .where(and(...where))
     .orderBy(asc(pr.at), asc(pr.created_at))
-    .limit(MAX_PAGE_REMINDERS)) as (Stored & { title: string; icon: string })[];
+    .limit(MAX_PAGE_REMINDERS);
   const readable = new Map<string, Page | null>();
   const done = doneCache();
   const reminders: PageReminder[] = [];
@@ -193,7 +194,7 @@ export async function listPageReminders(user: Identity, input: unknown) {
     }
     const page = readable.get(r.page_id);
     if (!page || (r.row_id && !(await notificationHooks().recordAccess.mayHear(user.id, page, r.row_id)))) continue;
-    reminders.push(shape(r, await titleOf(page, r.row_id || null), r.icon || "", await reminderPaused(r, done)));
+    reminders.push(toPageReminder(r, await titleOf(page, r.row_id || null), r.icon || "", await reminderPaused(r, done)));
   }
   return { reminders };
 }
@@ -228,12 +229,12 @@ export async function reminderPaused(reminder: Pick<Stored, "page_id" | "row_id"
   if (!cache.rules.has(reminder.page_id)) {
     const [db] = await orm.select({ fields: databasesTable.fields }).from(databasesTable).where(eq(databasesTable.page_id, reminder.page_id)).limit(1);
     const settings: DoneDueSettings = db ? await notificationHooks().databases.settings(reminder.page_id) : {};
-    cache.rules.set(reminder.page_id, db ? doneRule(JSON.parse(db.fields || "[]") as Field[], settings) : null);
+    cache.rules.set(reminder.page_id, db ? doneRule(JSON.parse(db.fields || "[]"), settings) : null);
   }
   const rule = cache.rules.get(reminder.page_id);
   if (!rule) return false;
   const [row] = await orm.select({ cells: rowsTable.cells }).from(rowsTable).where(and(eq(rowsTable.id, rowId), eq(rowsTable.page_id, reminder.page_id))).limit(1);
-  return !!row && isDone(rule, JSON.parse(row.cells || "{}") as Record<string, unknown>);
+  return !!row && isDone(rule, JSON.parse(row.cells || "{}"));
 }
 
 // Paused reminders whose task is open again: no longer paused, so they go
@@ -270,7 +271,7 @@ export async function processPageReminders(now = Date.now()) {
     await transaction(async () => {
       // Gone already: another round or server sent it.
       if (!(await changes(orm.delete(pr).where(eq(pr.id, reminder.id)))) || !deliver) return;
-      const [actor_id, subtype, severity, params, excerpt] = notificationFields({ subtype: "page_reminder", params: { page: title, ...(reminder.note ? { note: reminder.note } : {}) } });
+      const [actor_id, subtype, severity, params, excerpt] = notificationFields({ subtype: "page_reminder", params: { page: title, ...(!!reminder.note && { note: reminder.note }) } });
       await orm.insert(notificationsTable).values({
         id: id(),
         user_id: reminder.user_id,
@@ -290,7 +291,7 @@ export async function processPageReminders(now = Date.now()) {
   return fired;
 }
 
-const runtime = globalThis as typeof globalThis & { flowplanPageReminderTimer?: ReturnType<typeof setInterval>; flowplanPageReminderRound?: boolean };
+const runtime: typeof globalThis & { flowplanPageReminderTimer?: ReturnType<typeof setInterval>; flowplanPageReminderRound?: boolean } = globalThis;
 // One round; left out while the previous one still runs.
 export async function pageReminderRound(onFired: () => void = () => {}, now = Date.now()) {
   if (runtime.flowplanPageReminderRound) return false;

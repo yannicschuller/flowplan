@@ -10,7 +10,7 @@ export type TitleCardChoice = "open" | "collapsed";
 type Store = Pick<Storage, "getItem" | "setItem" | "removeItem">;
 const storage = (): Store | null => {
   try {
-    return typeof localStorage === "undefined" ? null : localStorage;
+    return globalThis.localStorage ?? null;
   } catch {
     return null;
   }

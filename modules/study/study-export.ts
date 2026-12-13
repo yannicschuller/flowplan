@@ -19,7 +19,7 @@ import { ct } from "@/modules/platform/content-locale";
 import { exportName } from "@/modules/shared/export-name";
 import { cardKey } from "./study-queue";
 import type { AnkiExportNote } from "./study-anki-export";
-import type { Identity } from "@/modules/shared/types";
+import type { Identity, Row } from "@/modules/shared/types";
 import { cardsOfRows, deckOf, drainStudyCards, requireDeck, rowsOf, studyable, type Deck } from "./study-deck";
 import { zoneFor, zoneInput } from "./study-personal";
 
@@ -44,7 +44,7 @@ async function exportTags(user: Identity, deck: Deck, settings: StudySettings, h
   const blocked = !!settings.tags && hidden.has(settings.tags.field);
   return (card: DerivedCard) => (blocked ? [] : card.tags || []);
 }
-export async function studyExport(user: Identity, raw: unknown) {
+export async function studyExport(user: Identity, raw: z.input<typeof exportInput>) {
   const input = exportInput.parse(raw);
   const deck = await deckOf(user, input.pageId);
   const settings = requireDeck(deck);
@@ -62,8 +62,8 @@ export async function studyExport(user: Identity, raw: unknown) {
   );
   const text = (side: CardSide | undefined) =>
     !side ? "" : "html" in side ? htmlToMarkdown(side.html, csvLinks).trim() : side.formatted ? toPlain(side.text) : side.text;
-  const types: Record<string, string> = { basic: ct("Vorder-/Rückseite", "Front/back"), cloze: ct("Lückentext", "Cloze"), typed: ct("Eintippen", "Typed"), choice: ct("Multiple Choice", "Multiple choice"), occlusion: ct("Bildverdeckung", "Image occlusion") };
-  const states: Record<number, string> = { 0: ct("Neu", "New"), 1: ct("Lernen", "Learning"), 2: ct("Wiederholung", "Review"), 3: ct("Wiederlernen", "Relearning") };
+  const types = { basic: ct("Vorder-/Rückseite", "Front/back"), cloze: ct("Lückentext", "Cloze"), typed: ct("Eintippen", "Typed"), choice: ct("Multiple Choice", "Multiple choice"), occlusion: ct("Bildverdeckung", "Image occlusion") } satisfies Record<string, string>;
+  const states = { 0: ct("Neu", "New"), 1: ct("Lernen", "Learning"), 2: ct("Wiederholung", "Review"), 3: ct("Wiederlernen", "Relearning") } satisfies Record<number, string>;
   const header = [ct("Vorderseite", "Front"), ct("Rückseite", "Back"), ct("Hinweis", "Hint"), ct("Zusatz", "Extra"), "Tags", ct("Kartentyp", "Card type"), ct("Karte", "Card")];
   if (input.state) header.push(ct("Zustand", "State"), ct("Fällig", "Due"), ct("Stabilität (Tage)", "Stability (days)"), ct("Schwierigkeit", "Difficulty"), ct("Wiederholungen", "Reviews"), ct("Vergessen", "Lapses"), ct("Ausgesetzt", "Suspended"));
   const lines: string[][] = [];
@@ -106,6 +106,7 @@ export async function studyExport(user: Identity, raw: unknown) {
 
 // ---- Anki export (§8.2) ----
 
+const subdeckName = z.string().trim().transform((name) => name.slice(0, 200));
 // Media of an .apkg at most (the ZIP stays below 100 MB).
 const ANKI_EXPORT_MEDIA_BYTES = 80 * 1024 * 1024;
 // The cards the person may study (with the view's filters, suspended ones
@@ -114,7 +115,7 @@ const ANKI_EXPORT_MEDIA_BYTES = 80 * 1024 * 1024;
 // formulas as \(…\) – tags, and the select "Deck" (as the Anki import
 // creates it) as the sub-deck. Only files of this database go along. No
 // learning state (it stays in Flowplan).
-export async function studyAnkiExport(user: Identity, raw: unknown) {
+export async function studyAnkiExport(user: Identity, raw: z.input<typeof exportInput>) {
   const input = exportInput.parse(raw);
   const deck = await deckOf(user, input.pageId);
   const settings = requireDeck(deck);
@@ -142,23 +143,22 @@ export async function studyAnkiExport(user: Identity, raw: unknown) {
     const part = rowIds.slice(i, i + 500);
     const stored = await rowsOf(deck.page.id, part);
     const derived = await cardsOfRows(settings, deck.fields, stored);
-    const cellsOf = new Map(stored.map((r) => [r.id, JSON.parse(r.cells || "{}") as Record<string, unknown>]));
+    const cellsOf = new Map<string, Row["cells"]>(stored.map((r) => [r.id, JSON.parse(r.cells || "{}")]));
     for (const rowId of part) {
       const list = (derived.get(rowId) || []).filter((c) => allowed.has(cardKey(rowId, c.sub)));
       if (!list.length) continue;
       const first = list.find((c) => c.sub === "") || list[0];
-      const subdeckValue = deckField ? cellsOf.get(rowId)?.[deckField.id] : undefined;
-      const subdeck = typeof subdeckValue === "string" && subdeckValue.trim() ? subdeckValue.trim().slice(0, 200) : undefined;
+      const subdeck = deckField ? subdeckName.safeParse(cellsOf.get(rowId)?.[deckField.id]).data || undefined : undefined;
       const tags = tagsOf(first);
       const hint = html(first.hint),
         extra = html(first.extra);
       if (first.kind === "occlusion") {
         // One Image Occlusion note per picture: its masks as Anki's
         // "Occlusion" field, a card per mask or group (cloze N → N-1).
-        for (const src of [...new Set(list.map((c) => c.occlusion!.src))]) {
+        for (const src of new Set(list.map((c) => c.occlusion!.src))) {
           const cardsOfImage = list.filter((c) => c.occlusion!.src === src);
           const { mode, masks, texts, alt } = cardsOfImage[0].occlusion!;
-          const occlusion = { v: 1 as const, mode, masks, ...(texts ? { texts } : {}) };
+          const occlusion = { v: 1 as const, mode, masks, ...(!!texts && { texts }) };
           const keys = occlusionTargets(occlusion).map((t) => t.key);
           notes.push({
             kind: "occlusion",
@@ -207,7 +207,7 @@ export async function studyAnkiExport(user: Identity, raw: unknown) {
       }
       const data = await readUpload(f.id);
       if (!data) continue;
-      let name = (f.name || "datei").replace(/[\\/:*?"<>|\u0000-\u001f]/g, "_").slice(0, 120) || "datei";
+      let name = (f.name || "datei").replace(/[^\u0020-\uffff]|[\\/:*?"<>|]/g, "_").slice(0, 120) || "datei";
       if (taken.has(name.toLowerCase())) name = `${f.id.slice(0, 8)}-${name}`;
       taken.add(name.toLowerCase());
       names.set(f.id.toLowerCase(), name);
@@ -220,7 +220,7 @@ export async function studyAnkiExport(user: Identity, raw: unknown) {
     field
       .replace(/\[sound:([0-9a-f-]{36})\]/gi, (_, fid: string) => (names.has(fid.toLowerCase()) ? `[sound:${names.get(fid.toLowerCase())}]` : ""))
       .replace(/<img src="([0-9a-f-]{36})"[^>]*>/gi, (_, fid: string) => (names.has(fid.toLowerCase()) ? `<img src="${escaped(names.get(fid.toLowerCase())!)}">` : ""));
-  for (const note of notes) note.fields = note.fields.map(withMedia) as Note["fields"];
+  for (const note of notes) note.fields = note.fields.map(withMedia);
   return {
     name: `${exportName(deck.page.title || ct("Lernkarten", "Flashcards")).slice(0, 80)}.apkg`,
     bytes: await buildAnkiPackage(deck.page.title || ct("Lernkarten", "Flashcards"), notes, media),

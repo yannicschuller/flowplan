@@ -2,6 +2,7 @@
 // The trash (#123): spaces, pages, records and files (#164) with "Wiederherstellen" and
 // "Endgültig löschen", "Papierkorb leeren" for everything this person may
 // delete, and how long things stay (Administration → Aufbewahrung, modules/documents/trash.ts).
+import { documentFailed, useDocumentScope } from "./document-action";
 import { useCallback, useEffect, useState } from "react";
 import { ArrowCounterClockwise, Blueprint, Cube, File as FileIcon, FileAudio, FileImage, FilePdf, FileVideo, Trash } from "@phosphor-icons/react";
 import type { Bootstrap, Page, Space } from "@/modules/shared/types";
@@ -40,9 +41,13 @@ function useLeft(days: number, clock: number | null) {
   };
 }
 
-export default function TrashView({
+export default function TrashView(props: Parameters<typeof WorkspaceTrash>[0]) {
+  return <WorkspaceTrash key={props.boot.workspace.id} {...props} />;
+}
+
+function WorkspaceTrash({
   boot,
-  act,
+  act: command,
   clock,
   locale,
   onOpenRecord,
@@ -56,6 +61,16 @@ export default function TrashView({
   onPurgeSpace: (space: Space) => void;
 }) {
   const t = useT();
+  const current = useDocumentScope(boot.workspace.id);
+  const act: Act = async (body) => {
+    try {
+      const result = await command(body);
+      return current() && result;
+    } catch (error) {
+      if (current()) documentFailed(error);
+      return false;
+    }
+  };
   const days = boot.trashDays ?? 30;
   const left = useLeft(days, clock);
   const trashed = boot.pages.filter((p) => p.deleted_at);
@@ -133,7 +148,7 @@ export default function TrashView({
             : t("Bleibt im Papierkorb, bis du ihn leerst.", "Stays in the trash until you empty it.")}
         </p>
         {!empty && (
-          <button className="button danger compact" onClick={() => void openEmpty()}>
+          <button className="button danger compact" onClick={openEmpty}>
             <Trash />
             {t("Papierkorb leeren", "Empty trash")}
           </button>
@@ -228,7 +243,7 @@ export default function TrashView({
           <button className="button" disabled={busy} onClick={() => setPurging(null)}>
             {t("Abbrechen", "Cancel")}
           </button>
-          <button className="button danger" disabled={busy} onClick={() => void confirmPurge()}>
+          <button className="button danger" disabled={busy} onClick={confirmPurge}>
             {t("Endgültig löschen", "Delete permanently")}
           </button>
         </div>
@@ -256,7 +271,7 @@ export default function TrashView({
           <button
             className="button danger"
             disabled={busy || !emptying || !parts(emptying).length}
-            onClick={() => void confirmEmpty()}
+            onClick={confirmEmpty}
           >
             {t("Papierkorb leeren", "Empty trash")}
           </button>
@@ -438,7 +453,7 @@ function FileTrash({
           <button className="button" disabled={busy} onClick={() => setPurging(null)}>
             {t("Abbrechen", "Cancel")}
           </button>
-          <button className="button danger" disabled={busy} onClick={() => void confirmPurge()}>
+          <button className="button danger" disabled={busy} onClick={confirmPurge}>
             {t("Endgültig löschen", "Delete permanently")}
           </button>
         </div>

@@ -21,6 +21,7 @@
 //   6. The header readers on hand-made bytes (EBML, RIFF), so a broken
 //      reader cannot pass the committed files by accident.
 import { test } from "node:test";
+import { z } from "zod";
 import assert from "node:assert/strict";
 import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync, cpSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -58,7 +59,7 @@ test("committed media: every block, both languages, light and dark, listed, cata
     assert.equal(b.media.made, !MEDIA_PENDING.includes(b.id), b.id);
     if (!b.media.made) continue;
     for (const locale of MEDIA_LOCALES)
-      for (const path of Object.values(b.media.files[locale]) as string[]) assert.ok(report.files.some((f) => f.path === path), path);
+      for (const path of z.array(z.string()).parse(Object.values(b.media.files[locale]))) assert.ok(report.files.some((f) => f.path === path), path);
   }
 });
 

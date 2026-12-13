@@ -51,7 +51,7 @@ export function ApplyTemplateDialog({
             ))}
           </Select>
         </label>
-        <fieldset className="apply-template-mode [display:grid] gap-fixed-8 m-[0] p-[0] [border:0] min-w-[0]">
+        <fieldset className="apply-template-mode display-grid gap-fixed-8 m-[0] p-[0] [border:0] min-w-[0]">
           <legend>{t("Vorhandener Inhalt", "Existing content")}</legend>
           <label className="checkbox-label">
             <input type="radio" name="apply-mode" checked={mode === "empty"} onChange={() => setMode("empty")} />

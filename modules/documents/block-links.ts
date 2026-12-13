@@ -55,7 +55,7 @@ async function readableDocument(user: Identity, pageId: string, rowId?: string |
 export async function blockPreview(user: Identity, pageId: string, blockId: string, rowId?: string | null) {
   if (!validBlockId(blockId)) throw new HttpError(400, "Ungültiger Blocklink.");
   const { page, title, html } = await readableDocument(user, pageId, rowId);
-  const base = { pageId: page.id, ...(rowId ? { rowId } : {}), workspaceId: page.workspace_id, blockId };
+  const base = { pageId: page.id, ...(!!rowId && { rowId }), workspaceId: page.workspace_id, blockId };
   // Encrypted: neither title nor text exist in plain text here.
   if (await isEncryptedPage(page)) return { ...base, title: "", text: "", found: false, encrypted: true };
   const block = html ? findBlock(htmlDoc(html), blockId) : null;

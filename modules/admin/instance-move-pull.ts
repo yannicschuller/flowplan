@@ -12,6 +12,7 @@ import { createHash } from "node:crypto";
 import { createReadStream, createWriteStream, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { request as httpRequest, type IncomingMessage } from "node:http";
 import { request as httpsRequest } from "node:https";
+import type { LookupFunction } from "node:net";
 import { resolve } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 
@@ -53,7 +54,7 @@ export type MoveSource = {
   token: string;
   // An address lookup that refuses internal addresses (the server's
   // pinnedLookup); without one the system's lookup is used (command line).
-  lookup?: unknown;
+  lookup?: LookupFunction;
   // Plain http (home servers in the LAN or a VPN); otherwise https only.
   allowHttp?: boolean;
   timeoutMs?: number;
@@ -95,11 +96,11 @@ function send(source: MoveSource, path: string, init: { method?: string; body?: 
           authorization: `Bearer ${source.token}`,
           "user-agent": "Flowplan-Move/1",
           accept: "application/json, application/octet-stream",
-          ...(init.range ? { range: `bytes=${init.range}-` } : {}),
-          ...(init.body !== undefined ? { "content-type": "application/json", "content-length": String(Buffer.byteLength(init.body)) } : {}),
+          ...(!!init.range && { range: `bytes=${init.range}-` }),
+          ...(init.body !== undefined && { "content-type": "application/json", "content-length": String(Buffer.byteLength(init.body)) }),
         },
         // A connection of its own: the lookup checks new connections only.
-        ...(source.lookup ? { lookup: source.lookup as never, agent: false } : {}),
+        ...(!!source.lookup && { lookup: source.lookup, agent: false }),
       },
       (res) => done(res),
     );
@@ -112,12 +113,12 @@ async function readBody(res: IncomingMessage, max: number) {
   const chunks: Buffer[] = [];
   let size = 0;
   for await (const chunk of res) {
-    size += (chunk as Buffer).length;
+    size += chunk.length;
     if (size > max) {
       res.destroy();
       throw new MoveError("Antwort der Quelle zu groß.");
     }
-    chunks.push(chunk as Buffer);
+    chunks.push(chunk);
   }
   return Buffer.concat(chunks).toString("utf8");
 }
@@ -127,21 +128,23 @@ export async function moveJson<T>(source: MoveSource, path: string, init: { meth
   const res = await send(source, path, { method: init.method, body: init.body === undefined ? undefined : JSON.stringify(init.body), timeoutMs: init.timeoutMs });
   const status = res.statusCode || 0;
   const text = await readBody(res, 512 * 1024 * 1024);
-  let data: unknown = null;
+  let data: T | null;
   try {
     data = JSON.parse(text);
-  } catch {}
+  } catch {
+    data = null;
+  }
   if (status < 200 || status >= 300) {
-    const message = (data as { error?: unknown } | null)?.error;
-    throw new MoveError(typeof message === "string" ? message : `Die Quelle antwortet mit ${status}.`, status);
+    const message = data instanceof Object && "error" in data ? data.error : undefined;
+    throw new MoveError(Object.prototype.toString.call(message) === "[object String]" ? String(message) : `Die Quelle antwortet mit ${status}.`, status);
   }
   if (data === null) throw new MoveError("Die Quelle antwortet nicht wie eine Flowplan-Instanz.");
-  return data as T;
+  return data;
 }
 
 export async function fileSha256(path: string) {
   const hash = createHash("sha256");
-  for await (const chunk of createReadStream(path)) hash.update(chunk as Buffer);
+  for await (const chunk of createReadStream(path)) hash.update(chunk);
   return hash.digest("hex");
 }
 
@@ -156,7 +159,7 @@ export async function downloadFile(source: MoveSource, path: string, dest: strin
     offset = 0;
   }
   const hash = createHash("sha256");
-  if (offset) for await (const chunk of createReadStream(part)) hash.update(chunk as Buffer);
+  if (offset) for await (const chunk of createReadStream(part)) hash.update(chunk);
   // Already complete (interrupted right before the check): no request.
   let transferred = 0;
   if (offset < expected.size || expected.size === 0) {
@@ -184,7 +187,7 @@ export async function downloadFile(source: MoveSource, path: string, dest: strin
     const out = createWriteStream(part, { flags: offset ? "a" : "w" });
     try {
       for await (const chunk of res) {
-        const data = chunk as Buffer;
+        const data: Buffer = chunk;
         hash.update(data);
         transferred += data.length;
         onBytes(data.length);
@@ -209,7 +212,7 @@ async function downloadFresh(res: IncomingMessage, part: string, dest: string, e
   let size = 0;
   try {
     for await (const chunk of res) {
-      const data = chunk as Buffer;
+      const data: Buffer = chunk;
       hash.update(data);
       size += data.length;
       onBytes(data.length);
@@ -228,8 +231,8 @@ async function downloadFresh(res: IncomingMessage, part: string, dest: string, e
 
 function readState(staging: string, source: string): StagingState {
   try {
-    const state = JSON.parse(readFileSync(resolve(staging, "state.json"), "utf8")) as StagingState;
-    if (state.source === source && state.done && typeof state.done === "object") return state;
+    const state: StagingState = JSON.parse(readFileSync(resolve(staging, "state.json"), "utf8"));
+    if (state.source === source && state.done && Object(state.done) === state.done) return state;
   } catch {}
   return { source, done: {} };
 }
@@ -237,6 +240,8 @@ function writeState(staging: string, state: StagingState) {
   writeFileSync(resolve(staging, "state.json.tmp"), JSON.stringify(state));
   renameSync(resolve(staging, "state.json.tmp"), resolve(staging, "state.json"));
 }
+
+const hasStatus = (cause: unknown): cause is { status: unknown } => "status" in Object(cause);
 
 // Retries a transfer a few times (dropped connections, a checksum that did
 // not match); a refusal by the source (4xx) stops at once.
@@ -246,8 +251,9 @@ async function withRetries<T>(fn: () => Promise<T>, signal?: AbortSignal, attemp
     try {
       return await fn();
     } catch (error) {
-      const status = (error as MoveError).status || 0;
-      if (attempt >= attempts || (status >= 400 && status < 500 && status !== 408 && status !== 416 && status !== 429)) throw error;
+      if (error == null) throw new TypeError(`Cannot read properties of ${error} (reading 'status')`);
+      const status = hasStatus(error) ? error.status : 0;
+      if (attempt >= attempts || (Number(status) >= 400 && Number(status) < 500 && status !== 408 && status !== 416 && status !== 429)) throw error;
       await new Promise((done) => setTimeout(done, Math.min(500 * 2 ** attempt, 8000)));
     }
   }
@@ -393,9 +399,9 @@ export function checkStagedDatabase(staging: string, manifest: Pick<MoveManifest
   const db = new DatabaseSync(path, { readOnly: true });
   try {
     // sqlite-only: the backup or moved file itself
-    const check = db.prepare("PRAGMA integrity_check").get() as Record<string, string>;
+    const check = db.prepare("PRAGMA integrity_check").get()!;
     if (Object.values(check)[0] !== "ok") throw new MoveError("Die übertragene Datenbank ist beschädigt.");
-    const count = (table: string) => Number((db.prepare(`SELECT count(*) n FROM ${table}`).get() as { n: number }).n);
+    const count = (table: string) => Number(db.prepare(`SELECT count(*) n FROM ${table}`).get()!.n);
     return {
       createdAt: manifest.createdAt,
       users: count("users"),
@@ -441,7 +447,7 @@ export function pauseMovedWorkflows(path: string, now = Date.now()) {
     // sqlite-only: the moved file itself, before it is opened as the instance
     if (!db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='workflows'").get()) return 0;
     db.exec("BEGIN");
-    const pages = (db.prepare("SELECT page_id FROM workflows WHERE status='active'").all() as { page_id: string }[]).map((r) => r.page_id);
+    const pages = db.prepare("SELECT page_id FROM workflows WHERE status='active'").all().map((r) => r.page_id);
     for (const page of pages) {
       db.prepare("UPDATE workflows SET status='paused',paused_at=?,paused_by=NULL,pause_reason=?,updated_at=? WHERE page_id=?").run(now, "Instanzumzug: bitte prüfen und wieder aktivieren.", now, page);
       db.prepare("DELETE FROM workflow_triggers WHERE page_id=?").run(page);

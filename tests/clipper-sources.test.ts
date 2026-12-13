@@ -5,12 +5,14 @@
 // fixtures (tests/fixtures/clipper) are hand-written page structures, no
 // network.
 import { test } from "node:test";
+import { z } from "zod";
 import assert from "node:assert/strict";
 import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { Window } from "happy-dom";
+import { Document, Window } from "happy-dom";
 import type { Identity } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-clipper-sources-"));
 process.env.APP_URL = "https://flowplan.example.test";
 const { run, id, one, all } = await import("../modules/platform/db");
@@ -19,8 +21,12 @@ const { bootstrap, command } = await import("../modules/api/api");
 const { saveClip, clipHtml, clipUrl, clipUrlKey, imageSource, srcsetCandidates } = await import("../modules/capture/clipper");
 const { pageTagNames } = await import("../modules/documents/page-properties-server");
 
-type Extracted = { title: string; html: string; text: string };
-type Extract = { extractArticle: (doc: unknown) => Extracted; srcsetCandidates: (value: string) => { url: string; size: number; unit: string }[] };
+const contentScript = z.object({
+  FlowplanExtract: z.object({
+    extractArticle: z.function().input([z.instanceof(Document)]).output(z.object({ title: z.string(), html: z.string(), text: z.string() })),
+    srcsetCandidates: z.function().input([z.string()]).output(z.array(z.object({ url: z.string(), size: z.number(), unit: z.string() }))),
+  }),
+});
 const fixture = (name: string) => readFileSync(`tests/fixtures/clipper/${name}`, "utf8");
 const script = readFileSync("extensions/browser/extract.js", "utf8");
 
@@ -29,8 +35,8 @@ async function extract(html: string, url: string, prepare?: (window: Window) => 
   const window = new Window({ url });
   window.document.write(html);
   prepare?.(window);
-  (window as unknown as { eval: (code: string) => unknown }).eval(script);
-  const api = (window as unknown as { FlowplanExtract: Extract }).FlowplanExtract;
+  window.eval(script);
+  const api = contentScript.parse(window).FlowplanExtract;
   const article = api.extractArticle(window.document);
   await window.happyDOM.close();
   return { ...article, images: [...article.html.matchAll(/<img[^>]*\ssrc="([^"]+)"/g)].map((m) => m[1]) };
@@ -99,8 +105,8 @@ test("the picture the browser loaded, and srcsets with commas in their addresses
   });
   assert.deepEqual(article.images, ["https://site.example/big.jpg", "https://img.example/w_1800,h_1200/b.jpg"]);
   const window = new Window({ url: "https://x.example/" });
-  (window as unknown as { eval: (code: string) => unknown }).eval(script);
-  const parse = (window as unknown as { FlowplanExtract: Extract }).FlowplanExtract.srcsetCandidates;
+  window.eval(script);
+  const parse = contentScript.parse(window).FlowplanExtract.srcsetCandidates;
   assert.deepEqual(
     parse("a.jpg 1x,b.jpg 2x, https://c.example/w_10,h_5/c.jpg 3x").map((c) => String(c.url)).join(" ").split(" "),
     ["a.jpg", "b.jpg", "https://c.example/w_10,h_5/c.jpg"],
@@ -151,15 +157,15 @@ test("addresses are saved without tracking parameters and fragment (#990)", () =
 
 // ---- Saving ----
 
-async function account(name: string) {
+async function account(name: string): Promise<Identity> {
   const uid = id();
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${name}@example.test`);
-  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "", apiScope: "clipper" } as Identity;
+  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "", apiScope: "clipper" };
 }
 const aurelie = await account("src-aurelie");
 const wid = await createWorkspace(aurelie.id, "Quellen");
 const space = (await bootstrap(aurelie, wid)).spaces[0].id;
-const other = ((await command(aurelie, { action: "space.create", workspaceId: wid, name: "Andere" })) as { id: string }).id;
+const other = createdResult(await command(aurelie, { action: "space.create", workspaceId: wid, name: "Andere" })).id;
 const html = async (pageId: string) => (await one<{ html: string }>("SELECT html FROM documents WHERE page_id=?", pageId))!.html;
 const quotes = (text: string) => text.split("<blockquote").length - 1;
 

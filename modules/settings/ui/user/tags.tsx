@@ -6,7 +6,8 @@
 // owners – "Geltungsbereich ändern" with where it is used. Workspace owners
 // change everything, space owners their space's; everybody else sees the
 // lists.
-import { useEffect, useState } from "react";
+import { useCallback, useState } from "react";
+import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
 import { ArrowDown, ArrowUp, ArrowsLeftRight, PencilSimple, Plus, Smiley, Tag as TagIcon, Trash } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { confirmDanger } from "@/modules/ui/ui/confirm-dialog";
@@ -22,7 +23,7 @@ import dynamic from "@/modules/ui/ui/lazy-view";
 import { loadView } from "@/modules/ui/ui/view-fallback";
 // Loads when it opens (#948): the emoji and symbol pickers.
 const TagLookDialog = dynamic(() => loadView(() => import("@/modules/documents/ui/tag-look-dialog")), { ssr: false });
-import { useUserSettings } from "../user-context";
+import { settingsError, settingsHandler, useUserSettings, type UserSettingsProps, type SettingsCommand } from "../user-context";
 import { colorLabel } from "@/modules/document-model/ui/color-label";
 
 type ScopeTarget = { kind: "tag" | "property"; item: PageTag | PagePropertyDef };
@@ -54,14 +55,14 @@ export default function TagsSection() {
     [rescoping, setRescoping] = useState<ScopeTarget | null>(null);
   const counts = new Map<string, number>();
   for (const ids of Object.values(taxonomy?.links ?? {})) for (const id of ids) counts.set(id, (counts.get(id) || 0) + 1);
-  const run = async (b: Record<string, unknown>) => {
+  const run = async (b: SettingsCommand) => {
     setBusy(true);
     try {
       const result = await mutate({ workspaceId: boot.workspace.id, ...b });
       await onRefresh();
       return result;
     } catch (e) {
-      onError((e as Error).message);
+      onError(settingsError(e));
       return null;
     } finally {
       setBusy(false);
@@ -72,7 +73,7 @@ export default function TagsSection() {
     const target = index + delta;
     if (target < 0 || target >= order.length) return;
     [order[index], order[target]] = [order[target], order[index]];
-    void run({ action, order });
+    settingsHandler(run)({ action, order });
   };
   return (
     <>
@@ -107,17 +108,17 @@ export default function TagsSection() {
         {(manage || creatable.length > 0) && (
           <form
             className="tag-settings-add"
-            onSubmit={async (e) => {
+            onSubmit={settingsHandler(async (e) => {
               e.preventDefault();
-              if (newTag.trim() && (await run({ action: "tag.save", name: newTag, spaceId: newScope || null, ...(newColor ? { color: newColor } : {}) }))) {
+              if (newTag.trim() && (await run({ action: "tag.save", name: newTag, spaceId: newScope || null, ...(!!newColor && { color: newColor }) }))) {
                 setNewTag("");
                 setNewColor("");
               }
-            }}
+            })}
           >
             <input value={newTag} maxLength={60} onChange={(e) => setNewTag(e.target.value)} placeholder={t("Neuer Tag", "New tag")} aria-label={t("Neuer Tag", "New tag")} />
             {/* #948: "Automatisch" – a colour name's colour, else the next. */}
-            <Select aria-label={t("Farbe des neuen Tags", "Colour of the new tag")} value={newColor} onChange={(e) => setNewColor(e.target.value as PageTagColor | "")}>
+            <Select aria-label={t("Farbe des neuen Tags", "Colour of the new tag")} value={newColor} onChange={(e) => setNewColor(PAGE_TAG_COLORS.find((color) => color === e.target.value) ?? "")}>
               <option value="">{t("Farbe automatisch", "Automatic colour")}</option>
               {PAGE_TAG_COLORS.map((color) => (
                 <option key={color} value={color}>
@@ -139,7 +140,7 @@ export default function TagsSection() {
           </form>
         )}
         {tags.length ? (
-          <ul className="ws-list [display:grid] m-[0] p-[0] [list-style:none] tag-settings-list" aria-label={t("Tags", "Tags")}>
+          <ul className="ws-list display-grid m-[0] p-[0] [list-style:none] tag-settings-list" aria-label={t("Tags", "Tags")}>
             {tags.map((tag, i) => (
               <TagRow
                 key={tag.id}
@@ -180,15 +181,15 @@ export default function TagsSection() {
         }
       >
         {properties.length ? (
-          <ul className="ws-list [display:grid] m-[0] p-[0] [list-style:none]" aria-label={t("Seiteneigenschaften", "Page properties")}>
+          <ul className="ws-list display-grid m-[0] p-[0] [list-style:none]" aria-label={t("Seiteneigenschaften", "Page properties")}>
             {properties.map((def, i) => {
               const TypeIcon = TYPE_ICONS[def.type];
               return (
                 <li className="ws-item [border-top:theme(--spacing-fixed-1)_solid_var(--border)] ws-item-inline" key={def.id}>
-                  <span className="ws-item-icon [display:grid] place-items-center rounded-[theme(--spacing-fixed-10)] [background:var(--surface)] text-secondary-text" aria-hidden>
+                  <span className="ws-item-icon display-grid place-items-center rounded-[theme(--spacing-fixed-10)] [background:var(--surface)] text-secondary-text" aria-hidden>
                     <TypeIcon size={18} />
                   </span>
-                  <div className="ws-item-text [display:grid] gap-fixed-3 min-w-[0] [font-size:var(--text-md-plus)]">
+                  <div className="ws-item-text display-grid gap-fixed-3 min-w-[0] [font-size:var(--text-md-plus)]">
                     <strong className="ws-break wrap-anywhere">
                       {def.name} <ScopeBadge spaceId={def.spaceId} spaces={spaces} />
                     </strong>
@@ -199,7 +200,7 @@ export default function TagsSection() {
                   </div>
                   {mayManage(def) && (
                     <div className="ws-item-controls min-w-[0]">
-                      <span className="ws-order-buttons inline-flex gap-[var(--action-gap)]">
+                      <span className="ws-order-buttons inline-flex gap-(--action-gap)">
                         <button type="button" className="icon-button" aria-label={t(`${def.name} nach oben`, `Move ${def.name} up`)} disabled={busy || i === 0} onClick={() => move(properties, i, -1, "property.reorder")}>
                           <ArrowUp size={16} />
                         </button>
@@ -226,10 +227,10 @@ export default function TagsSection() {
                         className="icon-button"
                         aria-label={t(`${def.name} löschen`, `Delete ${def.name}`)}
                         disabled={busy}
-                        onClick={async () => {
+                        onClick={settingsHandler(async () => {
                           if (await confirmDanger(t(`Eigenschaft „${def.name}“ mit allen Werten löschen?`, `Delete the property “${def.name}” with all its values?`), t("Löschen", "Delete")))
-                            void run({ action: "property.delete", propertyId: def.id });
-                        }}
+                            await run({ action: "property.delete", propertyId: def.id });
+                        })}
                       >
                         <Trash size={16} />
                       </button>
@@ -290,7 +291,7 @@ function ScopeDialog({
   workspaceId: string;
   spaces: { id: string; name: string }[];
   busy: boolean;
-  run: (b: Record<string, unknown>) => Promise<unknown>;
+  run: UserSettingsProps["mutate"];
   onClose: () => void;
 }) {
   const t = useT();
@@ -303,16 +304,16 @@ function ScopeDialog({
   const unchanged = (item.spaceId ?? null) === toSpace;
   const current = check && check.to === to ? check : null;
   // Where it is used outside the chosen target (nothing changes yet).
-  useEffect(() => {
-    if (unchanged) return;
-    let live = true;
-    void api<{ usage: Usage[]; clashes: { id: string; spaceName: string }[] }>("/api/command", { action: "meta.usage", workspaceId, kind, id: item.id, spaceId: toSpace })
-      .then((r) => live && setCheck({ to, ...r }))
-      .catch(() => live && setCheck({ to, usage: [], clashes: [] }));
-    return () => {
-      live = false;
-    };
-  }, [unchanged, workspaceId, kind, item.id, toSpace, to]);
+  const checkScope = useCallback(async (signal: AbortSignal) => {
+    if (unchanged) return null;
+    return api<{ usage: Usage[]; clashes: { id: string; spaceName: string }[] }>(
+      "/api/command", { action: "meta.usage", workspaceId, kind, id: item.id, spaceId: toSpace }, {}, signal,
+    );
+  }, [unchanged, workspaceId, kind, item.id, toSpace]);
+  useAbortableTask(checkScope, {
+    onSuccess: (result) => { if (result) setCheck({ to, ...result }); },
+    onError: () => setCheck({ to, usage: [], clashes: [] }),
+  });
   const where = (n: Usage) =>
     [
       n.pages ? (n.pages === 1 ? t("1 Seite", "1 page") : t(`${n.pages} Seiten`, `${n.pages} pages`)) : "",
@@ -323,8 +324,8 @@ function ScopeDialog({
   return (
     <Modal open sheet onClose={() => !busy && onClose()} title={t(`Geltungsbereich von „${item.name}“`, `Scope of “${item.name}”`)}>
       <form
-        className="scope-dialog [display:grid] gap-fixed-12"
-        onSubmit={async (e) => {
+        className="scope-dialog display-grid gap-fixed-12"
+        onSubmit={settingsHandler(async (e) => {
           e.preventDefault();
           const result = await run({
             action: kind === "tag" ? "tag.scope" : "property.scope",
@@ -334,7 +335,7 @@ function ScopeDialog({
             mergeSameName: merge,
           });
           if (result) onClose();
-        }}
+        })}
       >
         <p className="muted">
           {t("Jetzt:", "Now:")} <ScopeBadge spaceId={item.spaceId} spaces={spaces} />
@@ -426,12 +427,13 @@ function TagRow({
   busy: boolean;
   first: boolean;
   last: boolean;
-  run: (b: Record<string, unknown>) => Promise<unknown>;
+  run: UserSettingsProps["mutate"];
   onMove: (delta: -1 | 1) => void;
 }) {
   const t = useT();
   const [name, setName] = useState(tag.name),
     [look, setLook] = useState(false);
+  const saveTag = settingsHandler(run);
   const pages = count === 1 ? t("1 Seite", "1 page") : t(`${count} Seiten`, `${count} pages`);
   if (!manage)
     return (
@@ -452,12 +454,12 @@ function TagRow({
         aria-label={t(`Name von ${tag.name}`, `Name of ${tag.name}`)}
         onChange={(e) => setName(e.target.value)}
         onBlur={() => {
-          if (name.trim() && name.trim() !== tag.name) void run({ action: "tag.save", tagId: tag.id, name });
+          if (name.trim() && name.trim() !== tag.name) saveTag({ action: "tag.save", tagId: tag.id, name });
           else setName(tag.name);
         }}
         onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
       />
-      <Select aria-label={t(`Farbe von ${tag.name}`, `Colour of ${tag.name}`)} value={tag.color} disabled={busy} onChange={(e) => void run({ action: "tag.save", tagId: tag.id, name: tag.name, color: e.target.value })}>
+      <Select aria-label={t(`Farbe von ${tag.name}`, `Colour of ${tag.name}`)} value={tag.color} disabled={busy} onChange={(e) => saveTag({ action: "tag.save", tagId: tag.id, name: tag.name, color: e.target.value })}>
         {PAGE_TAG_COLORS.map((color) => (
           <option key={color} value={color}>
             {colorLabel(color, t)}
@@ -479,7 +481,7 @@ function TagRow({
         {pages}
       </a>
       <div className="ws-item-controls min-w-[0]">
-        <span className="ws-order-buttons inline-flex gap-[var(--action-gap)]">
+        <span className="ws-order-buttons inline-flex gap-(--action-gap)">
           <button type="button" className="icon-button" aria-label={t(`${tag.name} nach oben`, `Move ${tag.name} up`)} disabled={busy || first} onClick={() => onMove(-1)}>
             <ArrowUp size={16} />
           </button>
@@ -492,11 +494,11 @@ function TagRow({
             aria-label={t(`${tag.name} zusammenführen mit`, `Merge ${tag.name} into`)}
             value=""
             disabled={busy}
-            onChange={async (e) => {
+            onChange={settingsHandler(async (e) => {
               const into = tags.find((x) => x.id === e.target.value);
               if (into && await confirmDanger(t(`„${tag.name}“ mit „${into.name}“ zusammenführen? Alle Seiten bekommen „${into.name}“, „${tag.name}“ wird gelöscht.`, `Merge “${tag.name}” into “${into.name}”? All its pages get “${into.name}”, “${tag.name}” is deleted.`), t("Zusammenführen", "Merge")))
-                void run({ action: "tag.merge", tagId: tag.id, into: into.id });
-            }}
+                await run({ action: "tag.merge", tagId: tag.id, into: into.id });
+            })}
           >
             <option value="">{t("Zusammenführen …", "Merge …")}</option>
             {tags
@@ -525,10 +527,10 @@ function TagRow({
           className="icon-button"
           aria-label={t(`${tag.name} löschen`, `Delete ${tag.name}`)}
           disabled={busy}
-          onClick={async () => {
+          onClick={settingsHandler(async () => {
             if (await confirmDanger(t(`Tag „${tag.name}“ löschen? Er verschwindet von ${pages}.`, `Delete the tag “${tag.name}”? It is removed from ${pages}.`), t("Löschen", "Delete")))
-              void run({ action: "tag.delete", tagId: tag.id });
-          }}
+              await run({ action: "tag.delete", tagId: tag.id });
+          })}
         >
           <Trash size={16} />
         </button>

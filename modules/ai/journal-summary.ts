@@ -94,7 +94,7 @@ export async function journalSummaryContent(user: Identity, journal: Page, from:
     const values = Object.entries(entry.values).flatMap(([id, value]) => {
       const tracker = names.get(id);
       if (!tracker) return [];
-      return [`${tracker.name}: ${typeof value === "boolean" ? (value ? "yes" : "no") : `${number(value)}${tracker.unit ? ` ${tracker.unit}` : ""}`}`];
+      return [`${tracker.name}: ${value === true ? "yes" : value === false ? "no" : `${number(value)}${tracker.unit ? ` ${tracker.unit}` : ""}`}`];
     });
     if (values.length) lines.push(`Trackers: ${values.join(" · ")}`);
     if (entry.place) lines.push(`Place: ${entry.place}`);
@@ -108,7 +108,7 @@ export async function journalSummaryContent(user: Identity, journal: Page, from:
 
 // POST /api/ai/journal-summary → the review as a text stream (modules/ai/run.ts),
 // with X-Flowplan-AI-* headers: days included / in the period, parts.
-export async function aiJournalSummaryResponse(user: Identity, raw: unknown, signal: AbortSignal): Promise<Response> {
+export async function aiJournalSummaryResponse(user: Identity, raw: Parameters<typeof journalSummaryInput.parse>[0], signal: AbortSignal): Promise<Response> {
   const b = journalSummaryInput.parse(raw);
   const period = reviewPeriod(b.from, b.to);
   if (!period) throw new HttpError(400, "Nur eine Woche oder ein ganzer Monat lässt sich zusammenfassen.");
@@ -124,7 +124,7 @@ export async function aiJournalSummaryResponse(user: Identity, raw: unknown, sig
   const data = await journalSummaryContent(user, journal, b.from, b.to, b.zone);
   if (!data.total) throw new HttpError(400, "In diesem Zeitraum gibt es keine Einträge.");
   if (!data.included) throw new HttpError(403, "Die Tage dieses Zeitraums sind für die KI gesperrt.");
-  const locale = b.locale as AiLocale;
+  const locale: AiLocale = b.locale;
   const note =
     data.included < data.total
       ? `These are ${data.included} of the ${data.total} days of the period; the others are closed to the AI and were left out.`

@@ -5,6 +5,7 @@
 // (released chat webhooks, inbound addresses to this workflow).
 import { createHash, timingSafeEqual } from "node:crypto";
 import { z } from "zod";
+import type { CommandRunner } from "@/modules/platform/command-runner";
 import { and, asc, count, desc, eq, gte, isNotNull, isNull, sql } from "drizzle-orm";
 import { all, audit, id, one } from "@/modules/platform/db";
 import { changes, orm } from "@/modules/platform/orm";
@@ -28,7 +29,7 @@ import { afterStep, type RunRow } from "./engine";
 import { graphOf } from "./graph-store";
 import { approvalResult } from "./nodes/logic";
 import { personValue } from "./nodes/data";
-import { requireWorkflow, draftOf } from "./store";
+import { requireWorkflow, draftOf, approvalIds } from "./store";
 import { workflowLimits } from "@/modules/platform/limits";
 import { wakeAfterCommit } from "./wake";
 import { ensureHook, hookCommandSchema, hookViews } from "./hook-addresses";
@@ -42,7 +43,7 @@ const uuid = z.string().uuid();
 // it stay), on the run's pinned version; the branches cancelled with the
 // failure go on as they were. Only within the retention, for editors, and
 // only while the workflow is active (or for a test run).
-export async function retryRun(user: Identity, raw: unknown) {
+export async function retryRun(user: Identity, raw: Parameters<CommandRunner>[1]) {
   const b = z.object({ runId: uuid, fromNode: z.string().max(40).optional() }).parse(raw);
   // raw: the whole run (SELECT *) is the RunRow of the engine.
   const r = await one<RunRow & { finished_at: number | null; failed_node_id: string | null }>("SELECT * FROM workflow_runs WHERE id=?", b.runId);
@@ -77,10 +78,14 @@ export async function retryRun(user: Identity, raw: unknown) {
     .from(steps)
     .where(and(eq(steps.run_id, r.id), eq(steps.status, "cancelled"), gte(steps.finished_at, since)));
   for (const s of cancelled) {
-    let state: Record<string, unknown> = {};
+    let output: z.core.util.JSONType;
     try {
-      state = s.output ? JSON.parse(s.output) : {};
-    } catch {}
+      output = s.output ? JSON.parse(s.output) : {};
+    } catch {
+      output = {};
+    }
+    if (output === null) throw new TypeError("Invalid cancelled step output");
+    const state = z.util.isObject(output) ? output : {};
     const waits = !!state.$wait || Array.isArray(state.items);
     await orm
       .update(steps)
@@ -103,7 +108,7 @@ export async function retryRun(user: Identity, raw: unknown) {
 
 type ApprovalRow = { id: string; step_id: string; run_id: string; page_id: string; approvers: string; message: string; decision: string | null; decided_by: string | null; comment: string; expires_at: number | null; created_at: number; decided_at: number | null };
 const approvalView = async (a: ApprovalRow, user: Identity, page: Page) => {
-  const approvers = JSON.parse(a.approvers) as string[];
+  const approvers = approvalIds(a.approvers);
   return {
     id: a.id,
     pageId: a.page_id,
@@ -155,7 +160,7 @@ export async function approvalDetail(user: Identity, approvalId: string) {
 // workflow.approve: one approver decides – the first decision wins, only
 // signed in (no API token, no MCP: a decision of a person, open question 6).
 // The run goes on as the person it runs as, not as the approver.
-export async function decideApproval(user: Identity, raw: unknown) {
+export async function decideApproval(user: Identity, raw: Parameters<CommandRunner>[1]) {
   if (user.apiScope) throw new HttpError(403, "Freigaben werden nur angemeldet entschieden, nicht mit einem API-Token.");
   const b = z.object({ approvalId: uuid, decision: z.enum(["approved", "rejected"]), comment: z.string().trim().max(2000).default("") }).parse(raw);
   return await settleApproval(user, b.approvalId, b.decision, b.comment, "");
@@ -170,7 +175,7 @@ async function settleApproval(user: Identity, approvalId: string, decision: "app
   const a = await one<ApprovalRow>("SELECT * FROM workflow_approvals WHERE id=?", approvalId);
   if (!a) throw new HttpError(404, "Freigabe nicht gefunden.");
   const page = await requireWorkflow(user, a.page_id);
-  if (!(JSON.parse(a.approvers) as string[]).includes(user.id)) throw new HttpError(403, "Du bist für diese Freigabe nicht eingetragen.");
+  if (!approvalIds(a.approvers).includes(user.id)) throw new HttpError(403, "Du bist für diese Freigabe nicht eingetragen.");
   if (a.decision === decision && a.decided_by === user.id) return { ok: true, decision, already: true };
   const now = Date.now();
   if (!a.decision && a.expires_at && a.expires_at <= now) throw new HttpError(409, "Die Frist dieser Freigabe ist abgelaufen.");
@@ -191,7 +196,7 @@ async function settleApproval(user: Identity, approvalId: string, decision: "app
     const node = graph?.nodes.find((n) => n.id === step.node_id);
     if (graph && node) {
       const fresh = (await one<ApprovalRow>("SELECT * FROM workflow_approvals WHERE id=?", a.id))!;
-      const result = await approvalResult(fresh, String((node.config as { onTimeout?: string }).onTimeout || "timeout"), page.workspace_id);
+      const result = await approvalResult(fresh, String(node.config.onTimeout || "timeout"), page.workspace_id);
       const done = await changes(
         orm
           .update(st)
@@ -264,13 +269,13 @@ const credentialInput = z.object({
     .object({ token: z.string().max(8000).optional(), username: z.string().max(500).optional(), password: z.string().max(2000).optional(), name: z.string().max(100).optional(), value: z.string().max(8000).optional() })
     .optional(),
 });
-function secretFor(kind: string, s: NonNullable<z.infer<typeof credentialInput>["secret"]>): Record<string, string> {
+function secretFor(kind: string, s: NonNullable<z.infer<typeof credentialInput>["secret"]>): { token: string } | { username: string; password: string } | { name: string; value: string } {
   if (kind === "bearer" && s.token) return { token: s.token };
   if (kind === "basic" && (s.username || s.password)) return { username: s.username || "", password: s.password || "" };
   if ((kind === "header" || kind === "query") && s.name && s.value && /^[A-Za-z0-9!#$%&'*+.^_`|~-]{1,100}$/.test(s.name) && !(kind === "header" && RESERVED_HEADERS.has(s.name.toLowerCase()))) return { name: s.name, value: s.value };
   throw new HttpError(400, "Die Zugangsdaten sind unvollständig.");
 }
-export async function setCredential(user: Identity, raw: unknown) {
+export async function setCredential(user: Identity, raw: Parameters<CommandRunner>[1]) {
   const b = credentialInput.parse(raw);
   const cr = workflowCredentialsTable;
   const page = await requireWorkflow(user, b.pageId, true);
@@ -284,7 +289,7 @@ export async function setCredential(user: Identity, raw: unknown) {
     const sealed = b.secret ? sealWorkflowCredential(existing.id, secretFor(b.kind, b.secret)) : null;
     await orm
       .update(cr)
-      .set({ name: b.name, kind: b.kind, host: b.host, ...(sealed ? { sealed } : {}), updated_at: now })
+      .set({ name: b.name, kind: b.kind, host: b.host, ...(!!sealed && { sealed }), updated_at: now })
       .where(eq(cr.id, existing.id));
     await audit(user.id, "workflow.credential.set", page.id, `${existing.id} ${b.host}`);
     return { id: existing.id };
@@ -306,7 +311,7 @@ export async function setCredential(user: Identity, raw: unknown) {
   await audit(user.id, "workflow.credential.set", page.id, `${credentialId} ${b.host}`);
   return { id: credentialId };
 }
-export async function removeCredential(user: Identity, raw: unknown) {
+export async function removeCredential(user: Identity, raw: Parameters<CommandRunner>[1]) {
   const b = z.object({ pageId: uuid, id: uuid }).parse(raw);
   const page = await requireWorkflow(user, b.pageId, true);
   const cr = workflowCredentialsTable;
@@ -329,7 +334,7 @@ export async function listCredentials(user: Identity, pageId: string) {
 
 /* ---------- Webhook addresses (§9.6) ---------- */
 
-export async function hookCommand(user: Identity, raw: unknown) {
+export async function hookCommand(user: Identity, raw: Parameters<CommandRunner>[1]) {
   const b = hookCommandSchema.parse(raw);
   const page = await requireWorkflow(user, b.pageId, true);
   const draft = await draftOf(page);
@@ -357,6 +362,12 @@ async function journalLocked(pageId: string) {
   return (await orm.select({ page_id: js.page_id }).from(js).where(and(eq(js.page_id, pageId), isNotNull(js.lock_hash))).limit(1)).length > 0;
 }
 
+function storedSenders(raw: string) {
+  const senders = z.array(z.string()).safeParse(JSON.parse(raw));
+  if (!senders.success) throw new TypeError("Invalid stored senders");
+  return senders.data;
+}
+
 // Released chat webhooks, inbound addresses that go to this workflow, the
 // journals the person sees.
 export async function workflowResources(user: Identity, pageId: string) {
@@ -369,7 +380,7 @@ export async function workflowResources(user: Identity, pageId: string) {
     if (await pageRole(user, j)) journals.push({ id: j.id, title: j.title, locked: (await journalLocked(j.id)) });
   return {
     chatHooks: await workflowChatHooks(page.workspace_id),
-    addresses: addresses.map((a) => ({ id: a.id, label: a.label, signed: !!a.secret, senders: JSON.parse(a.senders) as string[] })),
+    addresses: addresses.map((a) => ({ id: a.id, label: a.label, signed: !!a.secret, senders: storedSenders(a.senders) })),
     journals,
   };
 }

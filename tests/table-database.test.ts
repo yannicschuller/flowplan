@@ -1,5 +1,6 @@
 // "In Datenbank umwandeln" (#118): column types, header names, reading an
 // editor table and the server command.
+import { z } from "zod";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
@@ -19,6 +20,7 @@ import {
 } from "../modules/database-model/table-database";
 import { readTable, tableTitle } from "../modules/documents/table-read";
 import type { Identity } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-table-database-"));
 const { run, one, all, id } = await import("../modules/platform/db");
@@ -135,8 +137,8 @@ test("the first row names the properties, the first column is the title", () => 
 });
 
 const schema = documentSchema();
-const text = (value: string, marks: unknown[] = []) => ({ type: "text", text: value, ...(marks.length ? { marks } : {}) });
-const cell = (type: string, content: unknown[], attrs: Record<string, unknown> = {}) => ({
+const text = (value: string, marks: unknown[] = []) => ({ type: "text", text: value, ...(!!marks.length && { marks }) });
+const cell = (type: string, content: unknown[], attrs: { colspan?: number } = {}) => ({
   type,
   attrs,
   content: [{ type: "paragraph", content }],
@@ -204,24 +206,29 @@ test("table.toDatabase creates the database below the document with typed proper
     boot = await bootstrap(owner, wid);
   await run("INSERT INTO members VALUES(?,?,?)", wid, viewer.id, "viewer");
   const space = boot.spaces[0].id;
-  const host = ((await command(owner, { action: "page.create", workspaceId: wid, spaceId: space, title: "Host", kind: "document" })) as { id: string }).id;
+  const host = createdResult(await command(owner, { action: "page.create", workspaceId: wid, spaceId: space, title: "Host", kind: "document" })).id;
   const rows = [
     cells("Aufgabe", "Stunden", "Fällig", "Erledigt"),
     cells("Lesen", "1,5", "04.11.2026", "ja"),
     cells("Schreiben", "2", "", "nein"),
   ];
-  const result = (await command(owner, { action: "table.toDatabase", pageId: host, title: "Projekte", rows })) as {
-    id: string;
-    view: { id: string; type: string };
-    fields: number;
-    rows: number;
-  };
+  const tableResult = z.object({
+    id: z.string(),
+    view: z.object({ id: z.string(), type: z.string() }),
+    fields: z.number(),
+    rows: z.number(),
+  });
+  function assertTableResult(value: Awaited<ReturnType<typeof command>>): asserts value is z.infer<typeof tableResult> {
+    tableResult.parse(value);
+  }
+  const result = await command(owner, { action: "table.toDatabase", pageId: host, title: "Projekte", rows });
+  assertTableResult(result);
   assert.equal(result.fields, 4);
   assert.equal(result.rows, 2);
   assert.equal(result.view.type, "table");
   const page = (await one<{ parent_id: string; space_id: string; kind: string; title: string }>("SELECT * FROM pages WHERE id=?", result.id))!;
   assert.deepEqual([page.parent_id, page.space_id, page.kind, page.title], [host, space, "database", "Projekte"]);
-  const data = (await database(result.id)) as unknown as { fields: { id: string; name: string; type: string }[]; views: { id: string }[] };
+  const data = await database(result.id);
   assert.deepEqual(data.fields.map((f) => [f.name, f.type]), [["Aufgabe", "text"], ["Stunden", "number"], ["Fällig", "date"], ["Erledigt", "checkbox"]]);
   assert.deepEqual(data.views.map((v) => v.id), [result.view.id]);
   const stored = (await all<{ cells: string }>("SELECT cells FROM rows WHERE page_id=? ORDER BY position", result.id)).map((r) => JSON.parse(r.cells));
@@ -230,7 +237,7 @@ test("table.toDatabase creates the database below the document with typed proper
     { title: "Schreiben", f1: 2, f3: false },
   ]);
   // Without a title the database is called "Tabelle".
-  const untitled = (await command(owner, { action: "table.toDatabase", pageId: host, rows })) as { id: string };
+  const untitled = createdResult(await command(owner, { action: "table.toDatabase", pageId: host, rows }));
   assert.equal((await one<{ title: string }>("SELECT title FROM pages WHERE id=?", untitled.id))!.title, "Tabelle");
 
   // Viewers may not; nothing is created.

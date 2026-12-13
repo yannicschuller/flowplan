@@ -5,7 +5,7 @@ test.use({ screenshot: "off", locale: "en-GB", extraHTTPHeaders: { "Accept-Langu
 
 const headers = { origin: process.env.TEST_BASE_URL || "http://127.0.0.1:3000" }
 
-async function command(page: Page, data: Record<string, unknown>) {
+async function command<Input extends { action: string }>(page: Page, data: Input) {
   const response = await page.request.post("/api/command", { headers, data })
   await expect(response).toBeOK()
   return response.json()

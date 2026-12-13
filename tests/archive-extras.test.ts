@@ -9,9 +9,11 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import * as Y from "yjs";
 import type { Identity } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-archive-extras-"));
 const { one, all, run, id } = await import("../modules/platform/db");
+const { requirePage } = await import("../modules/workspaces/permissions");
 const { createWorkspace } = await import("../modules/workspaces/seed");
 const { command, database, rows } = await import("../modules/api/api");
 const { exportArchive, importArchive, readZip, writeZip } = await import("../modules/import-export/archive");
@@ -30,8 +32,8 @@ async function user(name: string): Promise<Identity> {
 const owner = await user("Exporter");
 const wid = await createWorkspace(owner.id, "Source");
 const space = (await one<{ id: string }>("SELECT id FROM spaces WHERE workspace_id=?", wid))!.id;
-const act = async (body: Record<string, unknown>, as = owner): Promise<any> => await command(as, body);
-const page = async (title: string, kind = "document", parentId?: string) => (await act({ action: "page.create", workspaceId: wid, spaceId: space, title, kind, ...(parentId ? { parentId } : {}) })).id as string;
+const act = async <Input extends { action: string }>(body: Input, as = owner): Promise<any> => await command(as, body);
+const page = async (title: string, kind = "document", parentId?: string) => createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: space, title, kind, ...(!!parentId && { parentId }) })).id;
 const setHtml = async (pid: string, html: string) => await run("UPDATE documents SET html=?,state=? WHERE page_id=?", html, htmlState(html), pid);
 
 // A ticket database: settings, a template used by a scheduled rule, time, status log, a private record.
@@ -44,10 +46,10 @@ await act({
   views: d.views,
   fields: [...d.fields, { id: "spent", name: "Spent", type: "time" }],
 });
-const ticket = (await act({ action: "row.create", pageId: tickets, cells: { title: "Ticket", assignee: owner.id } })).id as string;
-const secret = (await act({ action: "row.create", pageId: tickets, cells: { title: "Secret" } })).id as string;
+const ticket = createdResult(await act({ action: "row.create", pageId: tickets, cells: { title: "Ticket", assignee: owner.id } })).id;
+const secret = createdResult(await act({ action: "row.create", pageId: tickets, cells: { title: "Secret" } })).id;
 await act({ action: "row.access", pageId: tickets, rowId: secret, access: "private", grants: [] });
-const templateId = (await act({ action: "row.template.save", pageId: tickets, rowId: ticket, name: "Weekly" })).id as string;
+const templateId = createdResult(await act({ action: "row.template.save", pageId: tickets, rowId: ticket, name: "Weekly" })).id;
 await act({
   action: "database.settings",
   pageId: tickets,
@@ -79,7 +81,7 @@ const board = await page("Board", "whiteboard");
   doc.getMap("items").set(id(), card);
   await writeWhiteboard(board, Y.encodeStateAsUpdate(doc));
 }
-const synced = (await act({ action: "synced.create", pageId: board, html: "<p>Shared words</p>" })).id as string;
+const synced = createdResult(await act({ action: "synced.create", pageId: board, html: "<p>Shared words</p>" })).id;
 const guide = await page("Guide");
 await setHtml(
   guide,
@@ -136,10 +138,13 @@ test("an import maps everything to the new ids and the importing person", async 
   const settings = await databaseSettings(newTickets);
   assert.equal(settings.git, undefined);
   assert.ok(settings.automations!.every((a) => a.createdBy === other.id));
-  const weekly = settings.automations!.find((a) => a.id === "weekly")!.actions[0] as { template: string; cells: Record<string, unknown> };
+  const weekly = settings.automations!.find((a) => a.id === "weekly")!.actions[0];
+  if (weekly.type !== "create") throw new Error("Expected the weekly record creation");
   assert.equal((await one<{ page_id: string }>("SELECT page_id FROM row_templates WHERE id=?", weekly.template))?.page_id, newTickets);
   assert.equal(weekly.cells.assignee, other.id);
-  assert.equal((settings.automations![0].actions[0] as { to: string }).to, other.id);
+  const notify = settings.automations![0].actions[0];
+  if (notify.type !== "notify") throw new Error("Expected a notification action");
+  assert.equal(notify.to, other.id);
   // Records: assignee becomes the importer, the private record stays private.
   const imported = await rows(newTickets);
   const newTicket = imported.find((r) => r.cells.title === "Ticket")!;
@@ -165,7 +170,7 @@ test("an import maps everything to the new ids and the importing person", async 
   assert.equal((await all("SELECT * FROM doc_tasks WHERE page_id=? AND assignee=?", map(guide), other.id)).length, 1);
   // Whiteboard cards point to the new record.
   const doc = new Y.Doc();
-  Y.applyUpdate(doc, Buffer.from((await whiteboardData({ id: map(board) } as never)).state, "base64"));
+  Y.applyUpdate(doc, Buffer.from((await whiteboardData(await requirePage(other, map(board)))).state, "base64"));
   const card = [...doc.getMap<Y.Map<unknown>>("items").values()][0];
   assert.equal(card.get("pageId"), newTickets);
   assert.equal(card.get("rowId"), newTicket.id);
@@ -175,7 +180,9 @@ test("an import maps everything to the new ids and the importing person", async 
   // The start page comes along for someone without one.
   const home = await homeLayout(other, target);
   assert.equal(home.source, "workspace");
-  assert.equal((home.layout.widgets[0].config as { pageId: string }).pageId, map(guide));
+  const pin = home.layout.widgets[0];
+  if (pin.kind !== "pinned") throw new Error("Expected a pinned page");
+  assert.equal(pin.config.pageId, map(guide));
 });
 
 test("within the exporter's own workspace, their assignments stay theirs", async () => {

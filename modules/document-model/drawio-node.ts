@@ -19,7 +19,7 @@ export const DrawioBlock = Node.create({
     {
       tag: "div[data-drawio]",
       getAttrs: (element) => {
-        const el = element as HTMLElement;
+        const el = element;
         return {
           xml: limited(el.getAttribute("data-drawio"), MAX_DRAWIO_XML),
           svg: limited(el.getAttribute("data-drawio-svg"), MAX_DRAWIO_SVG),

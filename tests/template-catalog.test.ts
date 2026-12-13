@@ -1,3 +1,4 @@
+import type { Page, Row } from "../modules/shared/types";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
@@ -5,6 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createHash, randomBytes } from "node:crypto";
 import * as Y from "yjs";
+import { createdResult } from "./helpers/created-result";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-catalog-"));
 const { run, one, all, id } = await import("../modules/platform/db");
@@ -51,14 +53,14 @@ test("every category has several templates", () => {
 
 test("every template creates a valid page", async () => {
   for (const [key, t] of Object.entries(templateCatalog)) {
-    const { id: page } = (await command(ana, {
+    const { id: page } = createdResult(await command(ana, {
       action: "page.create",
       workspaceId: wid,
       spaceId: space,
       title: t.name,
       kind: t.kind,
       starterTemplate: key,
-    })) as { id: string };
+    }));
     assert.equal((await one<{ icon: string }>("SELECT icon FROM pages WHERE id=?", page))!.icon, t.icon);
     if (t.kind === "document") {
       // The HTML survives the editor schema (nothing dropped silently).
@@ -88,14 +90,14 @@ test("the diagram page: full width, one empty draw.io diagram that opens right a
   // Only this template opens draw.io or changes the page width.
   for (const [key, t] of Object.entries(templateCatalog))
     if (key !== "diagram") assert.ok(!t.fullWidth && !t.openDiagram, key);
-  const { id: page } = (await command(ana, {
+  const { id: page } = createdResult(await command(ana, {
     action: "page.create",
     workspaceId: wid,
     spaceId: space,
     title: "Ablauf",
     kind: "document",
     starterTemplate: "diagram",
-  })) as { id: string };
+  }));
   const row = (await one<{ full_width: number; title: string }>("SELECT full_width,title FROM pages WHERE id=?", page))!;
   assert.equal(row.full_width, 1);
   assert.equal(row.title, "Ablauf");
@@ -104,7 +106,7 @@ test("the diagram page: full width, one empty draw.io diagram that opens right a
   assert.equal(stored.match(/data-drawio[\s=>]/g)?.length, 1, stored);
   assert.doesNotMatch(stored, /data-drawio="[^"]|data-drawio-svg="[^"]/, stored);
   // Other templates keep the normal width.
-  const { id: other } = (await command(ana, { action: "page.create", workspaceId: wid, spaceId: space, title: "Wiki", kind: "document", starterTemplate: "wiki" })) as { id: string };
+  const { id: other } = createdResult(await command(ana, { action: "page.create", workspaceId: wid, spaceId: space, title: "Wiki", kind: "document", starterTemplate: "wiki" }));
   assert.equal((await one<{ full_width: number }>("SELECT full_width FROM pages WHERE id=?", other))!.full_width, 0);
 });
 
@@ -130,9 +132,10 @@ test("the demo workspace shows every part of Flowplan", async () => {
     ["board", "calendar", "chart", "feed", "form", "gallery", "list", "table", "timeline"],
   );
   const fields = JSON.parse(db.fields);
-  const team = (await all<{ id: string; cells: string }>("SELECT id,cells FROM rows WHERE page_id=?", byTitle("Team").id)).map((r) => ({ ...r, cells: JSON.parse(r.cells) }));
-  const row = (await one<{ cells: string }>("SELECT cells FROM rows WHERE page_id=? AND cells LIKE '%Suche beschleunigen%'", projects))!;
-  const cells = computedCells({ cells: JSON.parse(row.cells) } as never, fields, { [byTitle("Team").id]: team as never }, { [byTitle("Team").id]: JSON.parse((await one<{ fields: string }>("SELECT fields FROM databases WHERE page_id=?", byTitle("Team").id))!.fields) });
+  type StoredRow = Omit<Row, "cells"> & { cells: string };
+  const team = (await all<StoredRow>("SELECT * FROM rows WHERE page_id=?", byTitle("Team").id)).map((r) => ({ ...r, cells: JSON.parse(r.cells) }));
+  const row = (await one<StoredRow>("SELECT * FROM rows WHERE page_id=? AND cells LIKE '%Suche beschleunigen%'", projects))!;
+  const cells = computedCells({ ...row, cells: JSON.parse(row.cells) }, fields, { [byTitle("Team").id]: team }, { [byTitle("Team").id]: JSON.parse((await one<{ fields: string }>("SELECT fields FROM databases WHERE page_id=?", byTitle("Team").id))!.fields) });
   assert.equal(cells.rate, 95, "rollup");
   assert.equal(cells.cost, 24 * 95, "formula on the rollup");
   // Whiteboard items and the journal carrying yesterday's open tasks.
@@ -151,10 +154,10 @@ test("the demo workspace shows every part of Flowplan", async () => {
   const connector = items.find((i) => i.type === "connector")!;
   assert.ok(items.some((i) => i.id === connector.from?.id), "connectors point at shapes");
   const identity = await session(demo);
-  const journal = (await one("SELECT * FROM pages WHERE id=?", byTitle("Journal").id)) as never;
+  const journal = (await one<Page>("SELECT * FROM pages WHERE id=?", byTitle("Journal").id))!;
   const today = new Date();
   const iso = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
-  const rolled = (await rollJournal(identity, journal, iso, iso)) as { dayId: string };
+  const rolled = await rollJournal(identity, journal, iso, iso);
   const todayHtml = await html(rolled.dayId);
   assert.ok(todayHtml.includes("Interviewtermine vereinbaren"), "open task carried over");
   assert.ok(!todayHtml.includes("Protokoll verschicken"), "done task stays");

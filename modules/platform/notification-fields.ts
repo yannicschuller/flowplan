@@ -1,3 +1,4 @@
+import { z } from "zod";
 // The structured part of a notification (schema 136), next to its
 // German `body`: who caused it, its type, an incident's severity, the values
 // the inbox builds its line from in the reader's language
@@ -14,6 +15,8 @@ export const NOTIFICATION_FIELDS = "actor_id,subtype,severity,params,excerpt";
 export const NOTIFICATION_FIELD_VALUES = "?,?,?,?,?";
 export const EXCERPT_LENGTH = 160;
 const PARAM_LENGTH = 300;
+const paramText = z.string();
+const isParamText = (value: string | number | null | undefined): value is string => paramText.safeParse(value).success;
 
 export type NotificationFields = {
   actorId?: string | null;
@@ -40,7 +43,7 @@ export function notificationFields(f: NotificationFields): [string | null, strin
     f.actorId || null,
     f.subtype,
     f.severity || null,
-    params.length ? JSON.stringify(Object.fromEntries(params.map(([k, v]) => [k, typeof v === "string" ? v.slice(0, PARAM_LENGTH) : v]))) : null,
+    params.length ? JSON.stringify(Object.fromEntries(params.map(([k, v]) => [k, isParamText(v) ? v.slice(0, PARAM_LENGTH) : v]))) : null,
     f.excerpt ? notificationExcerpt(f.excerpt) : null,
   ];
 }

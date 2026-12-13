@@ -2,6 +2,7 @@ import { test, expect, type Page, type CDPSession } from "@playwright/test";
 import { randomUUID, randomBytes, createHash } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
 import { join } from "node:path";
+import { createdResult } from "../helpers/created-result";
 
 // The sidebar on phones (#613–#622): Favoriten and Sammlungen start folded
 // there, the spaces open (#616), and a page dragged by its handle with a
@@ -33,7 +34,7 @@ async function setUp(page: Page) {
       localStorage.setItem("flowplan-app-promo", "1");
     } catch {}
   });
-  const command = async (data: Record<string, unknown>) => {
+  const command = async <Input extends { action: string }>(data: Input) => {
     const response = await page.request.post("/api/command", { headers: { origin }, data });
     expect(response.ok(), await response.text()).toBe(true);
     return response.json();
@@ -46,7 +47,7 @@ async function setUp(page: Page) {
   }
   expect(boot.spaces?.length).toBeGreaterThan(0);
   const create = async (title: string) =>
-    (await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title, kind: "document" })).id as string;
+    createdResult(await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title, kind: "document" })).id;
   return { boot, command, create };
 }
 
@@ -110,7 +111,7 @@ async function noMarks(page: Page) {
 }
 // How often WorkspaceApp has rendered (the specs' build counts, #610).
 const renders = (page: Page) =>
-  page.evaluate(() => (window as unknown as { __flowplanWorkspaceRenders?: number }).__flowplanWorkspaceRenders ?? -1);
+  page.evaluate(() => (window as { __flowplanWorkspaceRenders?: number }).__flowplanWorkspaceRenders ?? -1);
 // Exactly one row carries a drop mark: the one given.
 async function onlyMarked(page: Page, id: string, placement: "before" | "after" | "inside") {
   await expect(page.locator(`.page-nav[data-page-id="${id}"].drop-${placement}`)).toHaveCount(1);
@@ -144,7 +145,7 @@ test("a page dragged by its handle with a finger lands where it is let go, witho
   const c = await create(`Dritte ${stamp}`);
   const order = async () => {
     const ids = await sidebar(page).locator(`.nav-section[data-space-id="${boot.spaces[0].id}"] .page-nav[aria-level="1"]`).evaluateAll((rows) =>
-      rows.map((row) => (row as HTMLElement).dataset.pageId),
+      rows.map((row) => row.dataset.pageId),
     );
     return ids.filter((id) => id === a || id === b || id === c);
   };

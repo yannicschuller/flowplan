@@ -9,8 +9,9 @@
 // primary process's push and messenger workers deliver the queued
 // rows on their next round (30 s and 15 s). The primary process loads
 // push.ts in instrumentation.ts, which registers the slot there.
-let dispatcher: (() => Promise<unknown> | unknown) | undefined;
-export function setPushDispatcher(fn: () => Promise<unknown> | unknown) {
+type PushDispatcher = () => Promise<void> | void;
+let dispatcher: PushDispatcher | undefined;
+export function setPushDispatcher(fn: PushDispatcher) {
   dispatcher = fn;
 }
 export function dispatchPushNow() {

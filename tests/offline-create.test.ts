@@ -32,7 +32,7 @@ const newId = () => `00000000-0000-4000-8000-${String(++n).padStart(12, "0")}`;
 const de = (de: string) => de;
 const page = (id: string, kind: OfflinePageChange["pageKind"] = "document", parentId: string | null = null, extra: Partial<Parameters<typeof pageChange>[0]> = {}) =>
   pageChange({ id, workspaceId: "w", spaceId: "s", parentId, kind, title: `Seite ${id}`, newId, key: `key-${id}`, at: 1000 + n, ...extra });
-const record = (pageId: string, rowId = newId()): QueuedChange => ({ id: newId(), kind: "create", pageId, rowId, cells: { title: "Eintrag" }, at: 0 });
+const record = (pageId: string, rowId = newId()): Extract<QueuedChange, { kind: "create" }> => ({ id: newId(), kind: "create", pageId, rowId, cells: { title: "Eintrag" }, at: 0 });
 const upload = (pageId: string, size = 1000, fileId = newId()): QueuedChange => ({ id: newId(), kind: "upload", pageId, fileId, name: "bild.png", type: "image/png", size, at: 0 });
 
 test("a page made offline becomes the create command with its own id", () => {
@@ -76,10 +76,10 @@ test("templates: a document's text is sent as written, a database brings its rec
 });
 
 test("a database made offline shows the fields the server will create", () => {
-  for (const kind of ["tasks", "documents", "contacts", "empty", "flashcards"]) {
+  for (const kind of ["tasks", "documents", "contacts", "empty", "flashcards"] as const) {
     const db = page(`d-${kind}`, "database", null, { databaseKind: kind });
     const shown = localDatabase(db, de);
-    assert.deepEqual(shown.fields.map((f) => f.id), databaseSetup(kind as never, de).fields.map((f) => f.id));
+    assert.deepEqual(shown.fields.map((f) => f.id), databaseSetup(kind, de).fields.map((f) => f.id));
     assert.deepEqual(shown.rows, []);
   }
 });
@@ -139,10 +139,14 @@ test("trying again puts the page and its dependents back in their order; discard
 test("a new title goes along with the waiting page; the lists show it marked", () => {
   const doc = page("r1");
   const renamed = renamePending([doc], [], "r1", { title: "Neuer Titel", icon: "rocket" });
-  assert.equal((renamed.queue[0] as OfflinePageChange).title, "Neuer Titel");
-  assert.equal((renamed.queue[0] as OfflinePageChange).icon, "rocket");
+  const first = renamed.queue[0];
+  if (first.kind !== "page") throw new Error("Expected a pending page");
+  assert.equal(first.title, "Neuer Titel");
+  assert.equal(first.icon, "rocket");
   // An empty title keeps the old one.
-  assert.equal((renamePending(renamed.queue, [], "r1", { title: "  " }).queue[0] as OfflinePageChange).title, "Neuer Titel");
+  const unchanged = renamePending(renamed.queue, [], "r1", { title: "  " }).queue[0];
+  if (unchanged.kind !== "page") throw new Error("Expected a pending page");
+  assert.equal(unchanged.title, "Neuer Titel");
   const server: Page[] = [{ ...(withLocalPages([], [page("srv")], [], "w", "u")[0]), offline: undefined }];
   const failedPage = page("f1");
   const shown = withLocalPages(server, [...renamed.queue, { ...page("srv"), created: true }, page("elsewhere", "document", null, { workspaceId: "other" })], [{ change: failedPage, reason: "x", at: 0 }], "w", "u");
@@ -170,7 +174,7 @@ test("records made offline count as pending until sent, also when they failed wi
   const next = failChange(queue, [], 0, "Kein Zugriff.", 1);
   assert.deepEqual(pendingRows(next.queue, next.failed).map((r) => r.rowId).sort(), ["row-a", "row-b"]);
   // Created on the server (waiting for the views to have it): not pending.
-  assert.deepEqual(pendingRows([{ ...a, sent: true } as QueuedChange, b]).map((r) => r.rowId), ["row-b"]);
+  assert.deepEqual(pendingRows([{ ...a, sent: true }, b]).map((r) => r.rowId), ["row-b"]);
   // Updates and deletes of records the server has are not pending records.
   assert.deepEqual(pendingRows([{ id: "u", kind: "update", pageId: "x", rowId: "r", version: 1, cells: {}, base: {}, at: 0 }, { id: "d", kind: "delete", pageId: "x", rowId: "r2", at: 0 }]), []);
 });

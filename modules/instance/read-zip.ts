@@ -67,7 +67,7 @@ export async function readZip(
         const budget = options.budget ?? { left: options.foreign ? FOREIGN_LIMIT : EXPANDED_LIMIT };
         const result = new Map<string, Buffer>();
         // What went wrong, in words (modules/import-export/zip-errors.ts).
-        const fail = (e: unknown) => {
+        const fail = (e: Parameters<typeof zipError>[0]) => {
           if (failed) return;
           failed = true;
           zip.close();

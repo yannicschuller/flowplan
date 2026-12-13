@@ -7,6 +7,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createServer, type Socket } from "node:net";
 import type { Identity } from "../modules/shared/types";
+import { tcpAddress } from "./helpers/tcp-address";
 const dir = mkdtempSync(join(tmpdir(), "flowplan-ldap-"));
 process.env.FLOWPLAN_DATA_DIR = dir;
 const { run, id, one } = await import("../modules/platform/db");
@@ -33,7 +34,8 @@ person("alice", { memberOf: [`cn=staff,ou=groups,${BASE}`, `cn=Team\\2C Blue,ou=
 person("bob");
 person("locked", { nsAccountLock: ["true"] });
 person("eve");
-const received = { filters: [] as string[], binds: [] as { dn: string; password: string }[] };
+type Received = { filters: string[]; binds: { dn: string; password: string }[] };
+const received: Received = { filters: [], binds: [] };
 
 const show = (f: LdapFilter): string => {
   switch (f.type) {
@@ -89,7 +91,7 @@ function serve(socket: Socket) {
   const send = (messageId: number, op: Buffer) => socket.write(ber.seq(0x30, ber.int(messageId), op));
   socket.on("error", () => {});
   socket.on("data", (chunk: Buffer) => {
-    buffer = Buffer.concat([buffer, chunk as Buffer]);
+    buffer = Buffer.concat([buffer, chunk]);
     for (let message = readTlv(buffer); message; message = readTlv(buffer)) {
       buffer = buffer.subarray(message.size);
       const [idTlv, op] = children(message.value);
@@ -144,7 +146,7 @@ await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
 // the file still awaits between tests, and later tests would find the
 // server gone. unref() lets the process end without it.
 server.unref();
-const port = (server.address() as { port: number }).port;
+const port = tcpAddress(server.address()).port;
 process.env.LDAP_URL = `ldap://127.0.0.1:${port}`;
 process.env.LDAP_BASE_DN = BASE;
 process.env.LDAP_BIND_DN = SERVICE;
@@ -242,7 +244,7 @@ test("filter injection finds nobody", async () => {
 // ---- Extensible matches and configuration errors (#793) ----
 
 const AD_IN_CHAIN = "1.2.840.113556.1.4.1941";
-const isLdapError = (e: unknown): e is InstanceType<typeof ldap.LdapError> => e instanceof ldap.LdapError;
+const isLdapError = (e: Error): e is InstanceType<typeof ldap.LdapError> => e instanceof ldap.LdapError;
 
 test("extensible matches (RFC 4515): Active Directory's in-chain rule, :dn:, rule only – parsed, encoded, decoded", () => {
   const group = "CN=Flowplan,OU=Groups,DC=example,DC=com";
@@ -300,7 +302,7 @@ test("LDAP_USER_FILTER: checked with {user}, a sign-in name never changes an ext
   assert.ok(f.type === "and" && f.filters.length === 3 && f.filters[1].type === "equal" && f.filters[1].value.toString() === attack);
   assert.match(ldap.userFilterProblem("(&(uid={user})(memberOf:1.2.3))")!, /^LDAP_USER_FILTER is invalid: Invalid LDAP filter item$/);
   assert.match(ldap.userFilterProblem("(uid=alice)")!, /does not contain \{user\}/);
-  assert.throws(() => userFilter("(uid={user}", "x"), (e: unknown) => isLdapError(e) && e.problem === "filter" && !e.invalidCredentials);
+  assert.throws(() => userFilter("(uid={user}", "x"), (e: Error) => isLdapError(e) && e.problem === "filter" && !e.invalidCredentials);
 });
 
 test("an extensible filter restricts sign-in to a (nested) group", async () => {
@@ -309,7 +311,7 @@ test("an extensible filter restricts sign-in to a (nested) group", async () => {
     assert.equal((await ldap.ldapAuthenticate("alice", "secret-pw")).dn, `uid=alice,ou=people,${BASE}`);
     assert.equal(received.filters.at(-1), `(&(uid=alice)(memberOf:${AD_IN_CHAIN}:=cn=staff,ou=groups,${BASE}))`);
     // Bob is not in the group: unknown, i.e. a wrong password for him.
-    await assert.rejects(ldap.ldapAuthenticate("bob", "secret-pw"), (e: unknown) => isLdapError(e) && e.invalidCredentials);
+    await assert.rejects(ldap.ldapAuthenticate("bob", "secret-pw"), (e: Error) => isLdapError(e) && e.invalidCredentials);
   } finally {
     delete process.env.LDAP_USER_FILTER;
   }
@@ -330,7 +332,7 @@ test("a broken LDAP_USER_FILTER: logged, a configuration message at sign-in, rep
     // Not "unreachable", not a wrong password – and nothing was sent to the server.
     assert.equal(received.binds.length, binds);
     const lines = log.mock.calls.map((c) => c.arguments.join(" "));
-    assert.equal(lines.filter((l) => /^LDAP_USER_FILTER is invalid: Invalid LDAP filter item – nobody can sign in/.test(l)).length, 1, "logged once");
+    assert.equal(lines.filter((l) => l.startsWith("LDAP_USER_FILTER is invalid: Invalid LDAP filter item – nobody can sign in")).length, 1, "logged once");
     assert.ok(lines.some((l) => /configuration error – LDAP_USER_FILTER is invalid/.test(l)));
     // The connection itself works; the test still fails because of the filter.
     const de = await ldap.ldapTest();
@@ -356,7 +358,7 @@ test("a refused search account is a configuration error, not a wrong password", 
   const log = t.mock.method(console, "error", () => {});
   process.env.LDAP_BIND_PASSWORD = "not-the-service-pw";
   try {
-    await assert.rejects(ldap.ldapAuthenticate("alice", "secret-pw"), (e: unknown) => {
+    await assert.rejects(ldap.ldapAuthenticate("alice", "secret-pw"), (e: Error) => {
       assert.ok(isLdapError(e) && e.problem === "searchAccount" && e.code === 49 && !e.invalidCredentials);
       assert.equal(e.message, "LDAP search account rejected (LDAP_BIND_DN/LDAP_BIND_PASSWORD): invalidCredentials");
       return true;
@@ -393,13 +395,13 @@ test("Test connection names the cause: TLS required, anonymous search, base DN, 
   const silent = createServer((socket) => socket.on("error", () => {}));
   await new Promise<void>((resolve) => silent.listen(0, "127.0.0.1", resolve));
   try {
-    const url = `ldap://127.0.0.1:${(silent.address() as { port: number }).port}`;
+    const url = `ldap://127.0.0.1:${tcpAddress(silent.address()).port}`;
     assert.match((await en({ ...config, url, timeoutMs: 1000 })).error, /^The LDAP server did not answer in time – check host and port in LDAP_URL/);
   } finally {
     silent.close();
   }
   // The mapping on its own (codes the fake directory does not produce).
-  const message = (e: unknown, c: Partial<typeof config> = {}) => withContentLocale("en", () => ldap.ldapTestMessage(e, { ...config, ...c }));
+  const message = (e: Error, c: Partial<typeof config> = {}) => withContentLocale("en", () => ldap.ldapTestMessage(e, { ...config, ...c }));
   assert.match(message(new ldap.LdapError("LDAP bind failed: confidentialityRequired", 13)), /encrypted connection \(confidentialityRequired\)/);
   assert.match(message(new ldap.LdapError("LDAP search failed: insufficientAccessRights", 50)), /search account may not read the base DN/);
   assert.match(message(new ldap.LdapError("LDAP search failed: operationsError", 1), { bindDn: "" }), /anonymous searches/);
@@ -429,7 +431,7 @@ test("unreachable server and connection test", async () => {
 const admin = id();
 await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", admin, `local:${admin}`, "Admin", "admin@example.org");
 await run("INSERT INTO local_accounts(user_id,email,password_hash,is_admin,created_at) VALUES(?,?,?,1,?)", admin, "admin@example.org", await hashPassword("local-password"), Date.now());
-const owner = { id: admin, name: "Admin", email: "admin@example.org", groups: [], isAdmin: true, disabled: 0, created_at: "" } as unknown as Identity;
+const owner: Identity = { id: admin, name: "Admin", email: "admin@example.org", groups: [], isAdmin: true, disabled: 0, created_at: "" };
 const wid = await createWorkspace(admin, "Firma");
 await command(owner, { action: "sso.mapping.add", workspaceId: wid, ssoGroup: "staff", role: "editor" });
 await command(owner, { action: "sso.mapping.add", workspaceId: wid, ssoGroup: "Team, Blue", role: "viewer" });
@@ -571,7 +573,7 @@ test("a directory group given by hand (#451) survives the LDAP sync; the LDAP me
   const { personDirectoryGroups } = await import("../modules/auth/directory-groups");
   const adminId = id();
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", adminId, `test:${adminId}`, "Admin", "ldap-admin@example.test");
-  const admin = { id: adminId, name: "Admin", email: "ldap-admin@example.test", groups: [], isAdmin: true } as never as Identity;
+  const admin: Identity = { id: adminId, name: "Admin", email: "ldap-admin@example.test", groups: [], isAdmin: true, disabled: 0, created_at: "" };
   person("grace", { memberOf: [`cn=design,ou=groups,${BASE}`] });
   person("henry", { memberOf: [`cn=research,ou=groups,${BASE}`] });
   const grace = (await ldapPasswordLogin("grace", "secret-pw", "203.0.113.30", "de")).userId;

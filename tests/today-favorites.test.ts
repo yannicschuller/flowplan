@@ -5,6 +5,7 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Identity } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-today-fav-"));
 const { one, all, run, id, db, SCHEMA_VERSION } = await import("../modules/platform/db");
 const { command, bootstrap } = await import("../modules/api/api");
@@ -26,10 +27,10 @@ async function fixture() {
   await run("INSERT INTO members VALUES(?,?,?)", wid, viewer.id, "viewer");
   const sid = (await one<{ id: string }>("SELECT id FROM spaces WHERE workspace_id=?", wid))!.id;
   const page = async (title: string, kind = "document") =>
-    ((await command(owner, { action: "page.create", workspaceId: wid, spaceId: sid, title, kind })) as { id: string }).id;
+    createdResult(await command(owner, { action: "page.create", workspaceId: wid, spaceId: sid, title, kind })).id;
   return { owner, viewer, stranger, wid, sid, page };
 }
-const boot = async (u: Identity, wid: string) => (await bootstrap(u, wid)) as unknown as { favorites: string[]; todayFavorites: string[] };
+const boot = async (u: Identity, wid: string) => (await bootstrap(u, wid)) as { favorites: string[]; todayFavorites: string[] };
 
 test("schema 137 creates today_favorites with its own primary key", () => {
   assert.ok(SCHEMA_VERSION >= 137);

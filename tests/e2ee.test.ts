@@ -1,5 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { z } from "zod";
+import { createdResult } from "./helpers/created-result";
 import { mkdtempSync, readFileSync, readdirSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -24,8 +26,8 @@ async function user(name: string): Promise<Identity> {
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${name}@example.com`);
   return { id: uid, name, email: `${name}@example.com`, groups: [], isAdmin: false, disabled: 0, created_at: "" };
 }
-const act = async (who: Identity, input: Record<string, unknown>) => (await command(who, input)) as Record<string, unknown>;
-const refuses = async (fn: () => unknown, pattern: RegExp = /verschlüsselte Seiten nicht verfügbar|plaintext refused/) =>
+const act = async <Input extends { action: string }>(who: Identity, input: Input) => await command(who, input);
+const refuses = async <T>(fn: () => Promise<T>, pattern: RegExp = /verschlüsselte Seiten nicht verfügbar|plaintext refused/) =>
   assert.rejects(async () => fn(), (e: Error) => pattern.test(e.message));
 
 // Person with a key pair: the passphrase never reaches the server.
@@ -140,7 +142,7 @@ test("an encrypted space: ciphertext only, members, rotation and refused plainte
     private: true,
     encrypted: { key: await e2ee.sealKey(v1.raw, a.identity.publicKey, e2ee.spaceKeyContext(spaceId, 1, alice.id)), encryptTitles: true },
   });
-  const sid = String(created.id);
+  const sid = createdResult(created).id;
   assert.equal(sid, spaceId);
   assert.equal((await one<{ visibility: string }>("SELECT visibility FROM spaces WHERE id=?", sid))!.visibility, "private");
   let opened = await openSpace(alice, a.privateKey, sid);
@@ -148,7 +150,7 @@ test("an encrypted space: ciphertext only, members, rotation and refused plainte
 
   // Titles: the plain title never reaches the server.
   await assert.rejects(async () => await act(alice, { action: "page.create", workspaceId: wid, spaceId: sid, title: "Mein Tagebuch" }), /Titel verschlüsselt/);
-  const pageId = String((await act(alice, { action: "page.create", workspaceId: wid, spaceId: sid, title: ENCRYPTED_TITLE })).id);
+  const pageId = createdResult(await act(alice, { action: "page.create", workspaceId: wid, spaceId: sid, title: ENCRYPTED_TITLE })).id;
   const titleCipher = await e2ee.encryptTitle(v1, pageId, `Titel ${MARKER}`);
   await act(alice, { action: "e2ee.title", pageId, cipher: titleCipher });
   await assert.rejects(async () => await act(alice, { action: "page.update", pageId, patch: { title: "Klartext" } }), /Titel verschlüsselt/);
@@ -168,16 +170,16 @@ test("an encrypted space: ciphertext only, members, rotation and refused plainte
       data: e2ee.toBase64(await e2ee.encryptContent(key, update, e2ee.contentContext("update", pageId, key.version))),
     });
   const first = await append(alice, v1, updates.shift()!);
-  assert.equal(typeof first.seq, "number");
+  assert.equal(z.object({ seq: z.number() }).safeParse(first).success, true);
   // Garbage that is not our ciphertext format is refused.
   await assert.rejects(async () => await act(alice, { action: "e2ee.append", pageId, version: 1, data: Buffer.from(MARKER).toString("base64") }));
 
   // Page data: no HTML, no state, its own generation.
-  const data = (await pageData(alice, pageId)) as Record<string, unknown>;
+  const data = await pageData(alice, pageId);
   assert.equal(data.html, "");
   assert.equal(data.state, null);
   assert.equal(data.generation, "e2ee");
-  assert.equal((data.page as { title: string }).title, ENCRYPTED_TITLE);
+  assert.equal(data.page.title, ENCRYPTED_TITLE);
 
   // Plaintext paths are refused.
   await refuses(async () => await act(alice, { action: "document.sync", pageId, generation: "1", update: Buffer.from(Y.encodeStateAsUpdate(docA)).toString("base64") }));
@@ -196,7 +198,7 @@ test("an encrypted space: ciphertext only, members, rotation and refused plainte
   await refuses(async () => await act(alice, { action: "space.duplicate", spaceId: sid }));
   await assert.rejects(async () => await act(alice, { action: "space.update", spaceId: sid, name: "Offen", private: false }), /bleibt privat/);
   // In or out of the space: refused both ways.
-  const plainPage = String((await act(alice, { action: "page.create", workspaceId: wid, spaceId: plainSpace, title: "Offen" })).id);
+  const plainPage = createdResult(await act(alice, { action: "page.create", workspaceId: wid, spaceId: plainSpace, title: "Offen" })).id;
   await assert.rejects(async () => await act(alice, { action: "page.move", pageId, spaceId: plainSpace, parentId: null }), /hinein oder aus ihm heraus/);
   await assert.rejects(async () => await act(alice, { action: "page.move", pageId: plainPage, spaceId: sid, parentId: null }), /hinein oder aus ihm heraus/);
   // Exports, AI, search and webhooks.
@@ -254,6 +256,7 @@ test("an encrypted space: ciphertext only, members, rotation and refused plainte
 
   // Removing Bob: his keys go, writing waits for a new key.
   const removed = await act(alice, { action: "e2ee.member.remove", spaceId: sid, userId: bob.id });
+  if (!z.util.isObject(removed)) throw new Error("Expected a member removal result");
   assert.equal(removed.rotate, true);
   await assert.rejects(async () => await spaceKeys(bob, sid), /Kein Zugriff/);
   assert.equal((await all("SELECT 1 FROM e2ee_space_keys WHERE space_id=? AND user_id=?", sid, bob.id)).length, 0);
@@ -316,15 +319,15 @@ test("a reset key pair loses the space keys", async () => {
   const dave = await user("dave");
   const wid = await createWorkspace(dave.id, "Reset");
   const d = await setUp(dave, "dave passphrase 333");
-  const sid = String(
-    (await act(dave, {
+  const sid = createdResult(
+    await act(dave, {
       action: "space.create",
       workspaceId: wid,
       name: "Notizen",
       private: true,
       encrypted: { key: await e2ee.sealKey((await e2ee.newSpaceKey(1)).raw, d.identity.publicKey, "x") },
-    })).id,
-  );
+    }),
+  ).id;
   // A new passphrase replaces the wrap; the version guards against races.
   const pkcs8 = await e2ee.unwrapWithPassphrase(d.identity.wrappedPrivate, "dave passphrase 333");
   await act(dave, { action: "e2ee.identity.update", version: 1, wrappedPrivate: await e2ee.wrapWithPassphrase(pkcs8, "dave new passphrase") });

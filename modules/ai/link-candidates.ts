@@ -10,6 +10,8 @@
 // gesperrt", the person's own AI rules) before any of its text is read; the
 // page being written is never offered. Only titles and a short excerpt go
 // into the prompt, within a fixed budget.
+import { errorMessage } from "@/modules/platform/error-message";
+import { z } from "zod";
 import { and, desc, eq, isNull, ne, sql } from "drizzle-orm";
 import { orm } from "@/modules/platform/orm";
 import { pagesTable } from "@/modules/platform/db-schema/pages";
@@ -162,8 +164,8 @@ export async function findLinkCandidates(user: Identity, input: LinkCandidateInp
       addList(hits.filter((h) => !h.rowId).map((h) => h.pageId));
     } catch (error) {
       // Linking is extra: a failing embedding model only loses meaning search.
-      if ((error as Error)?.name === "AbortError") throw error;
-      console.error("Semantische Suche (Verlinken) fehlgeschlagen:", (error as Error)?.message);
+      if (z.object({ name: z.literal("AbortError") }).safeParse(error).success) throw error;
+      console.error("Semantische Suche (Verlinken) fehlgeschlagen:", errorMessage(error) || "Unknown error");
     }
   if (!fused.size) return NONE;
 
@@ -177,11 +179,11 @@ export async function findLinkCandidates(user: Identity, input: LinkCandidateInp
   const index: string[] = [];
   for (const { pageId } of readable) {
     if (targets.length >= max && index.length >= indexMax) break;
-    const [page] = (await orm
+    const [page] = await orm
       .select({ title: pagesTable.title, synced: pagesTable.synced, workspace_id: pagesTable.workspace_id })
       .from(pagesTable)
       .where(eq(pagesTable.id, pageId))
-      .limit(1)) as { title: string; synced: number | null; workspace_id: string }[];
+      .limit(1);
     // Synced blocks live inside other pages; untitled pages make poor links.
     if (!page || page.synced || page.workspace_id !== input.workspaceId || !page.title.trim()) continue;
     const title = page.title.replace(/\s+/g, " ").trim();

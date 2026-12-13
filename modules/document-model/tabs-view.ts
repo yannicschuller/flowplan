@@ -15,7 +15,9 @@
 // double click to rename, ⌘⇧← ⌘⇧→ (Ctrl+Shift on other systems) or
 // dragging to reorder, Delete to delete (with an undo offer); "+" adds a
 // tab, "⋯" opens the same actions as a menu (for phones).
-import type { Node as PMNode } from "@tiptap/pm/model";
+import type { getRenderedAttributes } from "@tiptap/core";
+import type { Node as PMNode, Slice } from "@tiptap/pm/model";
+import type { Step } from "@tiptap/pm/transform";
 import { Plugin, PluginKey, Selection, type EditorState, type Transaction } from "@tiptap/pm/state";
 import { Decoration, DecorationSet, type EditorView, type NodeView, type ViewMutationRecord } from "@tiptap/pm/view";
 import { undo as yUndo, yUndoPluginKey } from "@tiptap/y-tiptap";
@@ -61,7 +63,7 @@ function buildDecorations(doc: PMNode, active: ReadonlyMap<string, number>) {
         Decoration.node(from, from + tab.nodeSize, {
           class: index === shown ? "editor-tab-active" : "editor-tab-hidden",
           role: "tabpanel",
-          ...(id ? { id: panelElementId(id, index), "aria-labelledby": tabElementId(id, index) } : {}),
+          ...(!!id && { id: panelElementId(id, index), "aria-labelledby": tabElementId(id, index) }),
         }),
       );
     });
@@ -89,8 +91,7 @@ function mapActive(active: ReadonlyMap<string, number>, trn: Transaction) {
 
 // Whether a transaction's steps bring tabs blocks in (paste, moves).
 function stepsWithTabs(trn: Transaction) {
-  return trn.steps.some((step) => {
-    const slice = (step as unknown as { slice?: { content: { descendants: (f: (n: PMNode) => boolean | void) => void } } }).slice;
+  return trn.steps.some(({ slice }: Step & { slice?: Slice }) => {
     if (!slice) return false;
     let found = false;
     slice.content.descendants((node) => {
@@ -122,8 +123,8 @@ export function tabsBlocksPlugin({ storageKey = null }: { storageKey?: string | 
       },
       apply: (trn, value, _old, state) => {
         let active = trn.docChanged ? mapActive(value.active, trn) : value.active;
-        const meta = trn.getMeta(tabsKey) as TabsMeta | undefined;
-        const sync = trn.getMeta("y-sync$") as { isChangeOrigin?: boolean; isUndoRedoOperation?: boolean } | undefined;
+        const meta: TabsMeta | undefined = trn.getMeta(tabsKey);
+        const sync: { isChangeOrigin?: boolean; isUndoRedoOperation?: boolean } | undefined = trn.getMeta("y-sync$");
         const remote = !!sync?.isChangeOrigin;
         if (meta && "select" in meta) {
           const node = trn.doc.nodeAt(meta.select);
@@ -191,7 +192,7 @@ const DOTS =
   '<svg viewBox="0 0 256 256" width="14" height="14" aria-hidden="true" focusable="false"><path fill="currentColor" d="M140 128a12 12 0 1 1-12-12 12 12 0 0 1 12 12Zm56-12a12 12 0 1 0 12 12 12 12 0 0 0-12-12Zm-136 0a12 12 0 1 0 12 12 12 12 0 0 0-12-12Z"/></svg>';
 
 const SKIPPED_ATTRIBUTES = new Set(["class"]);
-const isMac = () => typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
+const isMac = () => !!globalThis.navigator && /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
 
 export type TabsViewOptions = {
   // A tab was deleted: offer to take it back (modules/ui/ui/toast.tsx).
@@ -210,7 +211,7 @@ export function tabsNodeView({
   view: EditorView;
   getPos: () => number | undefined;
   decorations: readonly Decoration[];
-  attributesOf: (node: PMNode) => Record<string, unknown>;
+  attributesOf: (node: PMNode) => ReturnType<typeof getRenderedAttributes>;
   options?: TabsViewOptions;
 }): NodeView {
   let node = initial;
@@ -255,8 +256,8 @@ export function tabsNodeView({
 
   const shownIn = (decos: readonly Decoration[]) => {
     for (const d of decos) {
-      const spec = (d as Decoration & { spec: { tabsActive?: number } }).spec;
-      if (typeof spec?.tabsActive === "number") return spec.tabsActive;
+      const index: number | undefined = d.spec?.tabsActive;
+      if (index !== undefined && Number.isInteger(index)) return index;
     }
     return 0;
   };
@@ -318,7 +319,7 @@ export function tabsNodeView({
 
   const select = (index: number, focus = false) => {
     const at = pos();
-    if (typeof at !== "number") return;
+    if (at == null) return;
     const target = clampIndex(index, node);
     if (target !== active) showTab(view, at, target);
     if (focus) buttons()[target]?.focus({ preventScroll: true });
@@ -326,7 +327,7 @@ export function tabsNodeView({
   const stopCapturing = () => yUndoPluginKey.getState(view.state)?.undoManager?.stopCapturing();
   const change = (make: (trn: Transaction, at: number) => boolean | number | null, after?: (trn: Transaction, result: number | boolean | null) => void) => {
     const at = pos();
-    if (typeof at !== "number" || !editable()) return false;
+    if (at == null || !editable()) return false;
     const trn = view.state.tr;
     const result = make(trn, at);
     if (result === false || result === null) return false;
@@ -398,7 +399,7 @@ export function tabsNodeView({
       renaming = null;
       if (save) {
         const at = pos();
-        if (typeof at === "number" && editable()) {
+        if (at != null && editable()) {
           const trn = view.state.tr;
           if (renameTab(trn, at, index, value)) view.dispatch(trn);
         }
@@ -434,7 +435,8 @@ export function tabsNodeView({
     if (refocus) more.focus({ preventScroll: true });
   }
   function outside(e: Event) {
-    if (menu && !menu.contains(e.target as globalThis.Node) && e.target !== more && !more.contains(e.target as globalThis.Node)) closeMenu(false);
+    const target = e.target instanceof Node ? e.target : null;
+    if (menu && !menu.contains(target) && !more.contains(target)) closeMenu(false);
   }
   function openMenu() {
     if (menu) return closeMenu();
@@ -468,7 +470,7 @@ export function tabsNodeView({
     }
     menu.addEventListener("keydown", (e) => {
       const entries = Array.from(menu!.querySelectorAll<HTMLButtonElement>("[role=menuitem]"));
-      const at = entries.indexOf(document.activeElement as HTMLButtonElement);
+      const at = entries.findIndex((entry) => entry === document.activeElement);
       if (e.key === "ArrowDown" || e.key === "ArrowUp") {
         e.preventDefault();
         entries[(at + (e.key === "ArrowDown" ? 1 : entries.length - 1)) % entries.length]?.focus();
@@ -489,7 +491,7 @@ export function tabsNodeView({
   // The caret into the tab's content.
   const enterContent = (index: number) => {
     const at = pos();
-    if (typeof at !== "number") return;
+    if (at == null) return;
     select(index);
     const tab = tabsOf(view.state.doc, at)[index];
     if (!tab) return;
@@ -502,7 +504,7 @@ export function tabsNodeView({
   let dragged: { index: number; x: number; id: number; moving: boolean; target: number } | null = null;
   let suppressClick = false;
   const tabIndexOf = (target: EventTarget | null) => {
-    const button = (target as HTMLElement | null)?.closest?.<HTMLElement>("[role=tab]");
+    const button = target instanceof Element ? target.closest<HTMLElement>("[role=tab]") : null;
     return button && list.contains(button) ? Number(button.dataset.index) : null;
   };
   list.addEventListener("click", (e) => {
@@ -622,7 +624,7 @@ export function tabsNodeView({
       render();
       return true;
     },
-    stopEvent: (event) => strip.contains(event.target as globalThis.Node),
+    stopEvent: (event) => event.target instanceof Node && strip.contains(event.target),
     ignoreMutation: (mutation: ViewMutationRecord) => {
       if (strip.contains(mutation.target)) return true;
       return mutation.type === "attributes" && mutation.target === dom;

@@ -5,6 +5,7 @@
 // another owner if needed, private spaces go with the person. What they
 // contributed to shared workspaces stays, under "Deleted account"; personal
 // data – name, e-mail, password, passkeys, sessions, settings – is removed.
+import type { CommandRunner } from "@/modules/platform/command-runner";
 import { storedDescendants } from "@/modules/workspaces/subspaces";
 import { z } from "zod";
 import { and, asc, eq, isNull, ne, or, sql } from "drizzle-orm";
@@ -344,7 +345,7 @@ export async function ownDeletionPlan(user: Identity): Promise<OwnPlan> {
     handedOver,
     blocked,
     confirm: { kind: local ? "password" : "text", text: local ? "" : row?.email || plan.name },
-    ...(refusal ? { refusal } : {}),
+    ...(!!refusal && { refusal }),
   };
 }
 
@@ -360,7 +361,7 @@ export const confirmsWithPassword = async (userId: string) =>
 // sign-in route checks the password first and passes the address on.
 // passwordChecked: set only by the sign-in route after checking the
 // password; accounts with a password cannot be deleted through a command.
-export async function deleteOwnAccount(user: Identity, input: unknown, passwordChecked = false) {
+export async function deleteOwnAccount(user: Identity, input: Parameters<CommandRunner>[1], passwordChecked = false) {
   if (user.apiScope) throw new HttpError(403, "Mit einem API-Token nicht erlaubt.");
   if (!passwordChecked && !user.demo && await confirmsWithPassword(user.id))
     throw new HttpError(403, "Bitte bestätige mit deinem Passwort.");

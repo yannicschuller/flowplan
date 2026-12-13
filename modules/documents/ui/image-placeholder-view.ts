@@ -24,7 +24,7 @@ export function imagePlaceholderView(render: NodeViewRenderer | null): NodeViewR
   return (props) => {
     if (render) {
       const view = render(props);
-      const dom = view.dom as HTMLElement;
+      const dom = view.dom;
       const img = dom.querySelector?.("img");
       if (!img) return view;
       const frame = dom.querySelector<HTMLElement>("[data-resize-wrapper]") || dom;

@@ -5,7 +5,8 @@
 // the workspace changes (the shell's refresh hands over a new bootstrap).
 // 500 at a time; "Load more" appends the next page (#270).
 import { displayDate } from "@/modules/shared/display-date";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
+import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
 import { CaretDown, CaretUp, Copy, FunnelSimple, ListBullets, PencilSimple, Rows, ShareNetwork, Table, Trash } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { api, PageIcon } from "@/modules/ui/ui/ui";
@@ -19,7 +20,6 @@ import type { Bootstrap } from "@/modules/shared/types";
 
 type Results = { collection: CollectionInfo; items: CollectionItem[]; total: number; truncated: boolean; nextOffset?: number | null; encryptedLeftOut: boolean };
 type SortKey = "title" | "type" | "space" | "tags" | "updated" | "creator";
-type T = Awaited<ReturnType<typeof useT>>;
 
 const zone = () => {
   try {
@@ -82,55 +82,58 @@ export function CollectionView({
   // How many results are shown (a refresh keeps them all), and which
   // request is current (a page answered after a refresh is dropped).
   const loaded = useRef(PAGE),
-    generation = useRef(0);
-  useEffect(() => setView(readView()), []);
-  // A collection opened anew starts without the old one's results.
-  useEffect(() => {
-    loaded.current = PAGE;
-    setResults(null);
-  }, [collectionId]);
+    active = useRef<AbortSignal | null>(null),
+    opened = useRef<string | null>(null);
   // Again whenever the bootstrap changes (a change in the workspace, the
   // regular refresh) or the query does.
-  useEffect(() => {
-    let live = true;
-    const run = ++generation.current;
-    (async () => {
-      const want = Math.max(PAGE, Math.ceil(loaded.current / PAGE) * PAGE);
-      let r = await api<Results>(resultsUrl(collectionId, 0, Math.min(want, REFRESH_MAX)));
-      while (live && r.nextOffset && r.items.length < want) r = appendPage(r, await api<Results>(resultsUrl(collectionId, r.nextOffset, Math.min(want - r.items.length, REFRESH_MAX))));
-      return r;
-    })()
-      .then((r) => {
-        if (!live || run !== generation.current) return;
-        setResults(r);
-        setFailed(false);
-        setLoadingMore(false);
-      })
-      .catch(() => {
-        if (!live) return;
-        setFailed(true);
-        setLoadingMore(false);
-      });
-    return () => {
-      live = false;
-    };
-  }, [collectionId, boot, collection?.query]);
+  const request = useMemo(() => ({ collectionId, boot, query: collection?.query }), [collectionId, boot, collection?.query]);
+  const refresh = useCallback(async (signal: AbortSignal) => {
+    active.current = signal;
+    const want = Math.max(PAGE, Math.ceil(loaded.current / PAGE) * PAGE);
+    const page = (offset: number, limit: number) =>
+      api<Results>(resultsUrl(request.collectionId, offset, Math.min(limit, REFRESH_MAX)), undefined, {}, signal);
+    let result = await page(0, want);
+    while (!signal.aborted && result.nextOffset && result.items.length < want)
+      result = appendPage(result, await page(result.nextOffset, want - result.items.length));
+    return { request, result };
+  }, [request]);
+  useAbortableTask(refresh, {
+    onStart() {
+      if (opened.current === null) setView(readView());
+      // A collection opened anew starts without the old one's results.
+      if (opened.current !== collectionId) {
+        opened.current = collectionId;
+        loaded.current = PAGE;
+        setResults(null);
+      }
+    },
+    onSuccess(response) {
+      if (response.request !== request) return;
+      setResults(response.result);
+      setFailed(false);
+      setLoadingMore(false);
+    },
+    onError() {
+      setFailed(true);
+      setLoadingMore(false);
+    },
+  });
   const loadMore = () => {
-    if (!results?.nextOffset || loadingMore) return;
-    const run = generation.current;
+    const signal = active.current;
+    if (!results?.nextOffset || loadingMore || !signal || signal.aborted) return;
     setLoadingMore(true);
     setMoreFailed(false);
-    api<Results>(resultsUrl(collectionId, results.nextOffset, PAGE))
+    api<Results>(resultsUrl(collectionId, results.nextOffset, PAGE), undefined, {}, signal)
       .then((next) => {
-        if (run !== generation.current) return;
+        if (signal.aborted) return;
         setResults((prev) => {
           const merged = prev ? appendPage(prev, next) : next;
           loaded.current = merged.items.length;
           return merged;
         });
       })
-      .catch(() => run === generation.current && setMoreFailed(true))
-      .finally(() => run === generation.current && setLoadingMore(false));
+      .catch(() => !signal.aborted && setMoreFailed(true))
+      .finally(() => !signal.aborted && setLoadingMore(false));
   };
   const tags = useMemo(() => new Map((boot.taxonomy?.tags ?? []).map((x) => [x.id, x])), [boot.taxonomy]);
   const spaceName = (id: string) => boot.spaces.find((s) => s.id === id)?.name ?? "";
@@ -162,7 +165,7 @@ export function CollectionView({
       localStorage.setItem(VIEW_KEY, next);
     } catch {}
   };
-  const href = (i: CollectionItem) => pageLocationHash({ pageId: i.pageId, ...(i.rowId ? { rowId: i.rowId } : {}) });
+  const href = (i: CollectionItem) => pageLocationHash({ pageId: i.pageId, ...(!!i.rowId && { rowId: i.rowId }) });
   const date = (value: string | null) => {
     const at = when(value);
     return at ? displayDate(at) : "";

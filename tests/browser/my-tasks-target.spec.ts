@@ -1,5 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import { withTaskFilters } from "./my-tasks-filters";
+import { bootstrapId } from "../helpers/bootstrap-result";
 
 // Where "Aufgabe hinzufügen" of My tasks writes (#457,
 // modules/tasks/my-task-target.ts): the chip at the end of the field switches from
@@ -8,7 +9,7 @@ import { withTaskFilters } from "./my-tasks-filters";
 // the own page, and a line below the field says so. A test server may sign
 // every test in as the same person, so the test puts the default back.
 const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
-async function command(page: Page, data: Record<string, unknown>) {
+async function command<Input extends { action: string }>(page: Page, data: Input) {
   const r = await page.request.post("/api/command", { headers: { origin }, data });
   expect(r.ok(), await r.text()).toBe(true);
   return r.json();
@@ -21,7 +22,7 @@ test("Aufgabe hinzufügen writes into the chosen task database, and back to the 
   await page.request.post("/api/auth/demo", { headers: { origin } });
   await command(page, { action: "profile.onboarded" });
   const boot = await (await page.request.get("/api/bootstrap")).json();
-  const workspaceId = boot.workspace.id as string;
+  const workspaceId = bootstrapId(boot.workspace);
   await command(page, { action: "task.target", workspaceId, databaseId: null });
   const name = `Projekt ${info.project.name} ${Date.now()}`;
   const db = await command(page, { action: "page.create", workspaceId, spaceId: boot.spaces[0].id, title: name, kind: "database", databaseKind: "tasks" });

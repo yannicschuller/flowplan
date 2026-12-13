@@ -10,6 +10,7 @@
 // quotas and models (modules/ai/quota.ts, modules/ai/model-policy.ts) and the
 // limits per group (modules/admin/user-limits.ts). Plain queries only: no imports that lead back to
 // the AI or the workspaces.
+import { z } from "zod";
 import { and, asc, desc, eq, gt, ne, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { orm } from "@/modules/platform/orm";
@@ -24,10 +25,11 @@ import { directoryGroupMembersTable } from "./db-schema/directory-group-members"
 import { scimGroupMembersTable } from "./db-schema/scim-group-members";
 import { directoryKey, isDirectoryKey, directoryName, MAX_DIRECTORY_NAME, type GroupChoice } from "@/modules/instance/group-keys";
 
+const storedGroupName = z.string().min(1).max(MAX_DIRECTORY_NAME);
 const names = (json: string | null | undefined) => {
   try {
     const parsed = JSON.parse(json || "[]");
-    return Array.isArray(parsed) ? parsed.filter((g): g is string => typeof g === "string" && g.length > 0 && g.length <= MAX_DIRECTORY_NAME) : [];
+    return Array.isArray(parsed) ? parsed.filter((g): g is string => storedGroupName.safeParse(g).success) : [];
   } catch {
     return [];
   }
@@ -69,7 +71,10 @@ export async function allGroupKeys(): Promise<Map<string, string[]>> {
   for (const l of await orm.select({ user_id: la.user_id, groups_json: la.groups_json }).from(la).where(ne(la.groups_json, "[]")))
     for (const name of names(l.groups_json)) add(l.user_id, directoryKey(name));
   for (const m of await orm.select({ user_id: dm.user_id, name: dm.name }).from(dm)) add(m.user_id, directoryKey(m.name));
-  for (const s of await latestSsoSessions(Date.now())) for (const name of names(s.groups_json)) add(s.user_id as string, directoryKey(name));
+  for (const s of await latestSsoSessions(Date.now())) {
+    if (s.user_id === null) continue;
+    for (const name of names(s.groups_json)) add(s.user_id, directoryKey(name));
+  }
   return new Map([...out].map(([userId, set]) => [userId, [...set]]));
 }
 

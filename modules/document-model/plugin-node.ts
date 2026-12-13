@@ -23,7 +23,7 @@ export const PluginBlock = Node.create({
     {
       tag: "div[data-plugin]",
       getAttrs: (element) => {
-        const el = element as HTMLElement;
+        const el = element;
         const pluginId = el.getAttribute("data-plugin") || "";
         if (!/^[0-9a-f-]{36}$/i.test(pluginId)) return false;
         const label = (el.getAttribute("data-plugin-label") || "").slice(0, 60);

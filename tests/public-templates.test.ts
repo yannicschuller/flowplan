@@ -4,6 +4,7 @@ import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Identity } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-pubtpl-"));
 const { run, id, one } = await import("../modules/platform/db");
 const { createWorkspace } = await import("../modules/workspaces/seed");
@@ -11,7 +12,7 @@ const { command, bootstrap } = await import("../modules/api/api");
 const { publicTemplates, publicTemplate, publicTemplateFile } =
   await import("../modules/templates/public-templates");
 
-async function account(name: string, isAdmin = false) {
+async function account(name: string, isAdmin = false): Promise<Identity> {
   const uid = id();
   await run(
     "INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)",
@@ -28,7 +29,7 @@ async function account(name: string, isAdmin = false) {
     isAdmin,
     disabled: 0,
     created_at: "",
-  } as Identity;
+  };
 }
 const admin = await account("pub-admin", true),
   owner = await account("pub-owner");
@@ -36,13 +37,13 @@ const wid = await createWorkspace(admin.id, "Galerie");
 await run("INSERT INTO members VALUES(?,?,?)", wid, owner.id, "owner");
 
 test("admins publish templates to the public gallery with their files", async () => {
-  const page = (
-    (await command(admin, {
+  const page = createdResult(
+    await command(admin, {
       action: "page.create",
       workspaceId: wid,
       spaceId: (await bootstrap(admin, wid)).spaces[0].id,
       title: "Wochenplan",
-    })) as { id: string }
+    }),
   ).id;
   const fid = id(),
     dir = join(process.env.FLOWPLAN_DATA_DIR!, "uploads");
@@ -62,13 +63,13 @@ test("admins publish templates to the public gallery with their files", async ()
     `<p>Montag</p><img src="/api/files/${fid}" alt="Plan">`,
     page,
   );
-  const template = (
-    (await command(admin, {
+  const template = createdResult(
+    await command(admin, {
       action: "template.save",
       pageId: page,
       name: "Wochenplan",
       category: "planning",
-    })) as { id: string }
+    }),
   ).id;
   const version = async () =>
     (await one<{ version: number }>(
@@ -123,14 +124,14 @@ test("admins publish templates to the public gallery with their files", async ()
   // Any signed-in person can use it in their own workspace.
   const other = await account("pub-visitor");
   const own = await createWorkspace(other.id, "Eigener Bereich");
-  const created = (
-    (await command(other, {
+  const created = createdResult(
+    await command(other, {
       action: "page.create",
       workspaceId: own,
       spaceId: (await bootstrap(other, own)).spaces[0].id,
       title: "Mein Wochenplan",
       templateId: template,
-    })) as { id: string }
+    }),
   ).id;
   assert.match(
     String(

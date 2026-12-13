@@ -29,11 +29,11 @@ export async function storedDescendants(spaceId: string): Promise<Space[]> {
 // the AI for a space (ai_blocks) is closed in its sub-spaces too.
 export async function withSubspaces(ids: Set<string>): Promise<Set<string>> {
   const out = new Set(ids);
-  const children = (await orm.select({ id: spacesTable.id, parent_id: spacesTable.parent_id }).from(spacesTable).where(isNotNull(spacesTable.parent_id))) as { id: string; parent_id: string }[];
+  const children = await orm.select({ id: spacesTable.id, parent_id: spacesTable.parent_id }).from(spacesTable).where(isNotNull(spacesTable.parent_id));
   for (let grew = true, round = 0; grew && round <= SUBSPACE_DEPTH + 1; round++) {
     grew = false;
     for (const c of children)
-      if (out.has(c.parent_id) && !out.has(c.id)) {
+      if (c.parent_id !== null && out.has(c.parent_id) && !out.has(c.id)) {
         out.add(c.id);
         grew = true;
       }

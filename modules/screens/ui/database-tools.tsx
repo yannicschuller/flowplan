@@ -1,4 +1,6 @@
 "use client";
+import type { ToolAction } from "./database-tool-panels";
+import { reportDatabaseError } from "@/modules/databases/ui/database-action";
 import type { ToolPanel } from "@/modules/screens/ui/tool-panel";
 export type { ToolPanel } from "@/modules/screens/ui/tool-panel";
 import { safeCollisionPadding } from "@/modules/ui/ui/safe-area";
@@ -21,7 +23,7 @@ const DatabaseToolPanels = dynamic(() => loadView(() => import("./database-tool-
 
 // The "…" menu of a database: record templates and the optional tools.
 // Nothing here changes how a database works until it is set up.
-export function DatabaseTools({
+export function DatabaseTools<Result>({
   page,
   database,
   members,
@@ -39,7 +41,7 @@ export function DatabaseTools({
   database: Database;
   members: Pick<User, "id" | "name">[];
   editable: boolean;
-  act: (b: Record<string, unknown>) => Promise<unknown>;
+  act: (b: ToolAction) => Promise<Result>;
   onTemplates: () => void;
   // Record templates, for scheduled automation rules.
   templates?: { id: string; name: string; is_default?: number }[];
@@ -71,11 +73,15 @@ export function DatabaseTools({
   // this database's records take the colour of one select property.
   const colorBy = mentionColorField(database.fields, settings);
   const colorChoices = editable ? mentionColorCandidates(database.fields) : [];
-  const colorMentions = (field: string | null) => void act({ action: "database.settings", settings: { mentionColor: field } });
+  const colorMentions = (field: string | null) => {
+    act({ action: "database.settings", settings: { mentionColor: field } }).catch(reportDatabaseError);
+  };
   return (
     <>
       {/* Opening the menu fetches the dialogs, so one chosen opens at once. */}
-      <Dropdown.Root onOpenChange={(open) => open && void import("./database-tool-panels").catch(() => {})}>
+      <Dropdown.Root onOpenChange={(open) => {
+        if (open) import("./database-tool-panels").catch(() => console.warn("Database tool panels could not be preloaded."));
+      }}>
         <Dropdown.Trigger asChild>
           <button title={t("Weitere Werkzeuge", "More tools")} aria-label={t("Weitere Werkzeuge", "More tools")}>
             <DotsThree size={20} />

@@ -3,7 +3,8 @@ import { isMultiPerson, MAX_PEOPLE, personCell, personIds } from "./person-value
 import { numberCell } from "./field-format";
 import { z } from "zod";
 import { newTimeRefused, validDateValue } from "@/modules/shared/date-values";
-import type { Field } from "@/modules/shared/types";
+import { isCellText } from "./empty-value";
+import type { Field, Row } from "@/modules/shared/types";
 import { isRequired } from "./field-required";
 import { isQuestion, surveyLogic, surveySchema, validateSurvey } from "./survey";
 import { conditionSchema, evaluateLogic, validRedirect, type Condition, type LogicItem } from "./form-logic";
@@ -20,7 +21,7 @@ export const formBlockSchema = z.object({
 });
 export type FormBlock = z.infer<typeof formBlockSchema>;
 // What happens after an answer arrived; shared by forms and surveys.
-export const formFollowUpSchema = z.object({
+const followUpFields = {
   // Thank-you page: then go to this address (https only; {Question}
   // placeholders after the host) after this many seconds.
   redirectUrl: z.string().max(500).refine(validRedirect, "Bitte eine Adresse mit https:// angeben.").default(""),
@@ -35,7 +36,8 @@ export const formFollowUpSchema = z.object({
     .default({ enabled: false, subject: "", message: "" }),
   // Members told about each new answer (notification kind "guest").
   notifyMembers: z.array(z.string().max(60)).max(50).default([]),
-});
+};
+export const formFollowUpSchema = z.object(followUpFields);
 // Answers per hour of a form that is not anonymous and public; such a form
 // may raise its own limit up to this.
 export const FORM_ANSWERS_PER_HOUR = 1000;
@@ -96,7 +98,7 @@ export const formConfigSchema = z.object({
     .refine((lists) => Object.keys(lists).length <= 80, "Zu viele Vorschlagslisten.")
     .transform((lists) => Object.fromEntries(Object.entries(lists).filter(([, list]) => list.length)))
     .default({}),
-  ...formFollowUpSchema.shape,
+  ...followUpFields,
   answerLimits: z
     .object({
       perSender: z.number().int().min(1).max(ANSWER_LIMITS.perSender.max).default(ANSWER_LIMITS.perSender.default),
@@ -183,16 +185,15 @@ export function withRequiredProperties<T extends FormConfig>(fields: Field[], co
   return {
     ...config,
     requiredFields: [...new Set([...config.requiredFields, ...required])],
-    ...(config.survey
-      ? {
+    ...(!!config.survey &&
+        {
           survey: {
             ...config.survey,
             items: config.survey.items.map((item) =>
               isQuestion(item) && !item.required && item.type !== "matrix" && ids.has(item.field) ? { ...item, required: true } : item,
             ),
           },
-        }
-      : {}),
+        }),
   };
 }
 // People and relations reveal members and records, so only forms restricted
@@ -254,14 +255,14 @@ export function formItems(fields: Field[], config: FormConfig, internal = false)
 export const formLogicItems = (items: FormItem[]): LogicItem[] =>
   items.map((i) => ({ id: i.id, kind: i.kind, fields: i.kind === "question" ? [i.id] : [], showIf: i.showIf }));
 // Which questions are shown for these answers – surveys and forms alike.
-export function formLogic(fields: Field[], config: FormConfig, values: Record<string, unknown>, internal = false) {
+export function formLogic(fields: Field[], config: FormConfig, values: Row["cells"], internal = false) {
   if (config.survey?.enabled) return surveyLogic(config.survey, values);
   return evaluateLogic(formLogicItems(formItems(fields, config, internal)), values);
 }
 export function validateFormValues(
   fields: Field[],
   config: FormConfig,
-  values: Record<string, unknown>,
+  values: Row["cells"],
   internal = false,
 ) {
   if (config.survey?.enabled) {
@@ -274,13 +275,13 @@ export function validateFormValues(
         const value = values[item.field];
         if (Array.isArray(value) && value.length) {
           if (value.length > FORM_FILES_PER_QUESTION) result.errors[item.field] = "Zu viele Dateien.";
-          else if (value.every((v) => typeof v === "string" && /^\/api\/files\/[0-9a-f-]{36}$/i.test(v))) result.cells[item.field] = value;
-          else if (!value.every((v) => typeof File !== "undefined" && v instanceof File)) result.errors[item.field] = "Ungültige Datei.";
+          else if (value.every((v) => isCellText(v) && /^\/api\/files\/[0-9a-f-]{36}$/i.test(v))) result.cells[item.field] = value;
+          else if (!value.every((v) => globalThis.File !== undefined && v instanceof File)) result.errors[item.field] = "Ungültige Datei.";
         } else if (item.required && item.kind === "question") result.errors[item.field] = "Bitte eine Datei wählen.";
       }
     return result;
   }
-  const cells: Record<string, unknown> = {},
+  const cells: Row["cells"] = {},
     errors: Record<string, string> = {};
   // Questions hidden by conditions are not required; their answers are
   // dropped.
@@ -293,7 +294,7 @@ export function validateFormValues(
         value === undefined ||
         value === null ||
         value === "" ||
-        (typeof value === "string" && !value.trim()) ||
+        (isCellText(value) && !value.trim()) ||
         (Array.isArray(value) && !value.length) ||
         (f.type === "checkbox" && value === false);
     if (required && empty) {
@@ -308,12 +309,11 @@ export function validateFormValues(
     try {
       if (f.type === "checkbox") cells[f.id] = z.boolean().parse(value);
       else if (f.type === "number") {
-        cells[f.id] = numberCell(f, value);
+        const number = numberCell(f, value);
+        cells[f.id] = number;
         if (
           questionStyle(f, config) === "scale" &&
-          (!Number.isInteger(value) ||
-            (value as number) < SCALE_MIN ||
-            (value as number) > SCALE_MAX)
+          (number === null || !Number.isInteger(number) || number < SCALE_MIN || number > SCALE_MAX)
         )
           throw new Error();
       } else if (f.type === "multiselect") {
@@ -332,12 +332,12 @@ export function validateFormValues(
         // Files are attached by the server from the submitted uploads.
         if (!Array.isArray(value)) throw new Error();
         if (value.length > FORM_FILES_PER_QUESTION) throw new Error();
-        if (value.every((v) => typeof v === "string"))
+        if (value.every((v) => isCellText(v)))
           cells[f.id] = z
             .array(z.string().regex(/^\/api\/files\/[0-9a-f-]{36}$/i))
             .parse(value);
         else if (
-          !value.every((v) => typeof File !== "undefined" && v instanceof File)
+          !value.every((v) => globalThis.File !== undefined && v instanceof File)
         )
           throw new Error();
       } else if (f.type === "aliases")

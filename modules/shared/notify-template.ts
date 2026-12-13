@@ -84,7 +84,7 @@ const stripMarkers = (s: string) => s.replace(/[]/g, "");
 
 // A template → runs; placeholders are slots (`raws[slot]` is the
 // placeholder as written).
-export function templateRuns(template: string): { runs: InlineRun[]; raws: string[] } {
+export function templateRuns(template: string) {
   const raws: string[] = [];
   let source = "";
   for (const piece of templatePieces(template || "")) {

@@ -6,7 +6,8 @@
 // Readers scroll, zoom, open and close parents and groups; nothing is
 // saved. The server (modules/publishing/ui/public-views.tsx) hands over only public
 // properties.
-import { useLayoutEffect, useRef, useState } from "react";
+import { useRef, useState, type CSSProperties } from "react";
+import { useLayoutSync } from "@/modules/ui/ui/effects";
 import { ArrowsInLineVertical, ArrowsOutLineVertical } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { dataRange, outsideLabel, type LinkType, type SavedRange, type Scale } from "@/modules/database-model/timeline-scale";
@@ -131,7 +132,7 @@ export function PublicTimelineGrid({
     conflict: false,
     critical: criticalSet.has(l.from) && criticalSet.has(l.to),
   }));
-  useLayoutEffect(() => {
+  useLayoutSync(() => {
     const root = grid.current;
     if (!root) return;
     const box = (el: HTMLElement, origin: DOMRect) => {
@@ -145,7 +146,7 @@ export function PublicTimelineGrid({
         ? previous
         : { links: next, obstacles },
     );
-  });
+  }, [lineLinks, arrows.overlap]);
   const period = { start: frame.window.start, end: frame.window.end, dayWidth: frame.dayWidth },
     width = (period.end - period.start) * period.dayWidth;
   const highlight = hoverLine
@@ -161,6 +162,9 @@ export function PublicTimelineGrid({
   const todayLine = today >= period.start && today < period.end && (
     <span className="timeline-today absolute [inset-block:0] w-fixed-2 [background:var(--blue)] pointer-events-none" aria-hidden="true" style={{ left: (today - period.start) * period.dayWidth }} />
   );
+  function barStyle({ left, width }: { left: number; width: number }): CSSProperties & { "--bar-left": string } {
+    return { left, width, "--bar-left": `${left}px` };
+  }
   function lane(line: OutlineLine, entry: PublicTimelineEntry | undefined) {
     const lineHover = !!hovered && (hovered.from === line.id || hovered.to === line.id);
     const summary = line.type === "group" ? groupRange(members.get(line.key) || [], rangeOf) : summaries.get(line.id);
@@ -177,7 +181,7 @@ export function PublicTimelineGrid({
           {box ? (
             <div
               className={`timeline-range summary label-${besideLabel(box, width)}${box.clippedStart ? " clipped-start" : ""}${box.clippedEnd ? " clipped-end" : ""}${lineHover ? " link-hover" : ""}`}
-              style={{ left: box.left, width: box.width, "--bar-left": `${box.left}px` } as React.CSSProperties}
+              style={barStyle(box)}
               {...hover(line.id)}
             >
               {entry ? (
@@ -212,7 +216,7 @@ export function PublicTimelineGrid({
         {bar ? (
           <div
             className={`timeline-range${criticalSet.has(entry.id) ? " critical" : ""}${entry.color ? ` colored opt-${entry.color}` : ""}${lineHover ? " link-hover" : ""}${outside ? ` label-${outside}` : ""}${bar.clippedStart ? " clipped-start" : ""}${bar.clippedEnd ? " clipped-end" : ""}${milestone ? " milestone" : ""}`}
-            style={{ left: bar.left, width: bar.width, "--bar-left": `${bar.left}px` } as React.CSSProperties}
+            style={barStyle(bar)}
             title={entry.label}
             {...hover(line.id)}
           >
@@ -228,7 +232,7 @@ export function PublicTimelineGrid({
         ) : own ? (
           <OffscreenChip frame={frame} tag={tag} range={own} label={t("Zum Zeitraum springen", "Jump to the period")} text={t("Zum Zeitraum springen", "Jump to the period")} />
         ) : (
-          <span className="timeline-unscheduled [position:sticky] left-[calc(var(--timeline-label)_+_theme(--spacing-fixed-6))] top-fixed-11 m-[theme(--spacing-fixed-10)_theme(--spacing-fixed-6)]">{t("Ohne Zeitraum", "Without a period")}</span>
+          <span className="timeline-unscheduled position-sticky left-[calc(var(--timeline-label)+theme(--spacing-fixed-6))] top-fixed-11 m-[theme(--spacing-fixed-10)_theme(--spacing-fixed-6)]">{t("Ohne Zeitraum", "Without a period")}</span>
         )}
         {bar && own && <OffscreenChip frame={frame} tag={tag} range={own} label={t(`Zu ${entry.title} springen`, `Jump to ${entry.title}`)} />}
       </div>
@@ -242,7 +246,7 @@ export function PublicTimelineGrid({
         <VisibleRange frame={frame} tag={tag} />
         <TimelineZoom frame={frame} t={t} />
       </div>
-      <div className="timeline-scroll" tabIndex={0} ref={frame.scrollRef} aria-label={t("Zeitleiste horizontal scrollen", "Scroll the timeline horizontally")}>
+      <div className="timeline-scroll" role="region" tabIndex={0} ref={frame.scrollRef} aria-label={t("Zeitleiste horizontal scrollen", "Scroll the timeline horizontally")}>
         <div className={`timeline-grid arrows-${arrows.overlap}`} ref={grid} style={frameStyle(frame, weekends)}>
           <div className="timeline-heading">
             <strong>
@@ -289,7 +293,7 @@ export function PublicTimelineGrid({
             const toggle = (line.type === "group" || line.children > 0) && (
               <OutlineToggle name={line.type === "group" ? line.label : entry!.title} collapsed={line.collapsed} onToggle={() => state.toggle(line.id)} t={t} />
             );
-            const indent = { "--timeline-depth": line.depth } as React.CSSProperties;
+            const indent: CSSProperties & { "--timeline-depth": number } = { "--timeline-depth": line.depth };
             return (
               <div
                 className={`timeline-entry${line.type === "group" ? " timeline-group" : ""}${line.type === "row" && line.children ? " is-parent" : ""}`}
@@ -301,13 +305,13 @@ export function PublicTimelineGrid({
                   {outlined && (toggle || <span className="timeline-outline-spacer" aria-hidden="true" />)}
                   {line.type === "group" ? (
                     <>
-                      <strong className="timeline-group-name flex-[1] min-w-[0] text-ellipsis [font-size:var(--text-sm)]" title={line.label}>
+                      <strong className="timeline-group-name flex-1 min-w-[0] text-ellipsis [font-size:var(--text-sm)]" title={line.label}>
                         {line.label}
                       </strong>
-                      <span className="timeline-group-count flex-[none] p-[0_theme(--spacing-fixed-6)] text-muted-foreground [font-size:var(--text-sm)]">{line.count}</span>
+                      <span className="timeline-group-count flex-none p-[0_theme(--spacing-fixed-6)] text-muted-foreground [font-size:var(--text-sm)]">{line.count}</span>
                     </>
                   ) : (
-                    <a className="timeline-name flex-[1] justify-start text-left text-ellipsis" href={entry!.href} title={entry!.title} {...hover(line.id)}>
+                    <a className="timeline-name flex-1 justify-start text-left text-ellipsis" href={entry!.href} title={entry!.title} {...hover(line.id)}>
                       {entry!.title}
                     </a>
                   )}

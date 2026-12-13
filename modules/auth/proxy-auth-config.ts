@@ -161,29 +161,33 @@ const PEER_KEY = Symbol.for("flowplan.peerHeader");
 type PeerGlobal = { [PEER_KEY]?: string };
 
 // The header the peer address is written to, once installPeerStamp() ran.
-export const peerHeaderName = () => (globalThis as PeerGlobal)[PEER_KEY] || null;
+export const peerHeaderName = () => {
+  const g: typeof globalThis & PeerGlobal = globalThis;
+  return g[PEER_KEY] || null;
+};
 
 type StampedRequest = { headers: Record<string, string | string[] | undefined>; socket?: { remoteAddress?: string } | null };
-type EmitterPrototype = { emit: (this: unknown, event: string | symbol, ...args: unknown[]) => boolean };
+type EmitterPrototype = { emit?(event: string | symbol, request?: StampedRequest, ...args: unknown[]): boolean };
 
 // Writes the connection's address into every request the Node.js HTTP
 // server receives, before the Fetch adapter reads the headers. `server` is
 // http.Server (passed in, so this module stays importable everywhere).
-export function installPeerStamp(server: { prototype: unknown }) {
-  const g = globalThis as PeerGlobal;
+export function installPeerStamp(server: { prototype: EmitterPrototype }) {
+  const g: typeof globalThis & PeerGlobal = globalThis;
   if (g[PEER_KEY]) return g[PEER_KEY]!;
   const name = `x-flowplan-peer-${randomBytes(12).toString("hex")}`;
-  const proto = server.prototype as EmitterPrototype;
+  const proto = server.prototype;
   const emit = proto.emit;
-  proto.emit = function (this: unknown, event: string | symbol, ...args: unknown[]) {
+  proto.emit = function (event, ...args) {
     if (event === "request" || event === "upgrade" || event === "checkContinue" || event === "checkExpectation") {
-      const req = args[0] as StampedRequest | undefined;
+      const req = args[0];
       if (req?.headers) {
         delete req.headers[name];
         const address = req.socket?.remoteAddress;
         if (address) req.headers[name] = address;
       }
     }
+    if (!emit) throw new TypeError("Missing server event emitter");
     return emit.call(this, event, ...args);
   };
   g[PEER_KEY] = name;
@@ -210,7 +214,7 @@ export function trustedPeer(address: string, config: Pick<ProxyAuthConfig, "trus
 // "Jürgen" that SSOwat passes on. Valid UTF-8 is decoded as such; anything
 // else stays as it came (then it was Latin-1).
 export function decodeHeaderText(value: string) {
-  if (!/[\u0080-\u00ff]/.test(value) || /[^\u0000-\u00ff]/.test(value)) return value;
+  if (!/[\u0080-\u00ff]/.test(value) || /[\u0100-\uffff]/.test(value)) return value;
   try {
     return new TextDecoder("utf-8", { fatal: true }).decode(Buffer.from(value, "latin1"));
   } catch {
@@ -219,7 +223,7 @@ export function decodeHeaderText(value: string) {
 }
 
 // Control characters (C0, DEL, C1) and line separators never belong in a name.
-const CONTROL = /[\u0000-\u001f\u007f-\u009f\u2028\u2029]/;
+const CONTROL = /[\p{Cc}\u2028\u2029]/u;
 function headerText(headers: Headers, name: string, max: number) {
   if (!name) return "";
   const raw = headers.get(name);

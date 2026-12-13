@@ -6,8 +6,12 @@
 // encrypted spaces, attachments through the media library, search,
 // retention, the live signal, MCP, the archive export and account merge
 // and deletion – and that guests, share links and non-members see nothing.
+import { z } from "zod";
+import { createdResult } from "./helpers/created-result";
+import type { McpArguments } from "./helpers/mcp-response";
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { isZodRejection, rejectionMessage, rejectionStatus } from "./helpers/rejection";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -28,27 +32,26 @@ const { storedWorkspaceModules } = await import("../modules/feature-modules/work
 const { OPT_IN_MODULES } = await import("../modules/instance/feature-modules");
 const { proposeFeatures } = await import("../modules/feature-modules/feature-assistant/rules");
 
-async function account(name: string, admin = false) {
+async function account(name: string, admin = false): Promise<Identity> {
   const uid = id();
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${name.toLowerCase()}@example.test`);
-  return { id: uid, name, email: `${name.toLowerCase()}@example.test`, groups: [], isAdmin: admin, disabled: 0, created_at: "" } as Identity;
+  return { id: uid, name, email: `${name.toLowerCase()}@example.test`, groups: [], isAdmin: admin, disabled: 0, created_at: "" };
 }
-type Result = Record<string, unknown> & { id: string };
-const act = async (as: Identity, input: Record<string, unknown>) => (await api.command(as, input)) as Result;
-const status = async (fn: () => unknown) => {
+const act = async <Input extends { action: string }>(as: Identity, input: Input) => await api.command(as, input);
+const status = async <T>(fn: () => T) => {
   try {
     await fn();
     return 200;
   } catch (e) {
-    return (e as { status?: number }).status ?? ((e as Error).name === "ZodError" ? 400 : String(e));
+    return rejectionStatus(e) ?? (isZodRejection(e) ? 400 : "Missing rejection status");
   }
 };
-const message = async (fn: () => unknown) => {
+const message = async <T>(fn: () => T) => {
   try {
     await fn();
     return "";
   } catch (e) {
-    return (e as Error).message;
+    return rejectionMessage(e);
   }
 };
 
@@ -66,9 +69,9 @@ await run("INSERT INTO members VALUES(?,?,?)", wid, gus.id, "viewer");
 await run("INSERT INTO workspace_guests(workspace_id,user_id) VALUES(?,?)", wid, gus.id);
 const team = (await one<{ id: string }>("SELECT id FROM spaces WHERE workspace_id=? ORDER BY name LIMIT 1", wid))!.id;
 // Olga's private space: nobody else reads it.
-const secretSpace = (await act(olga, { action: "space.create", workspaceId: wid, name: "Geheim", private: true })).id;
-const secretPage = (await act(olga, { action: "page.create", workspaceId: wid, spaceId: secretSpace, title: "Übernahmepläne" })).id;
-const openPage = (await act(olga, { action: "page.create", workspaceId: wid, spaceId: team, title: "Handbuch" })).id;
+const secretSpace = createdResult(await act(olga, { action: "space.create", workspaceId: wid, name: "Geheim", private: true })).id;
+const secretPage = createdResult(await act(olga, { action: "page.create", workspaceId: wid, spaceId: secretSpace, title: "Übernahmepläne" })).id;
+const openPage = createdResult(await act(olga, { action: "page.create", workspaceId: wid, spaceId: team, title: "Handbuch" })).id;
 const notificationsOf = async (user: Identity) =>
   await all<{ kind: string; subtype: string; link: string; push_only: number | null; body: string; excerpt: string | null }>(
     "SELECT kind,subtype,link,push_only,body,excerpt FROM notifications WHERE user_id=? AND link LIKE '#chat/%' ORDER BY created_at,seq",
@@ -76,8 +79,8 @@ const notificationsOf = async (user: Identity) =>
   );
 const clearNotifications = async () => await run("DELETE FROM notifications WHERE link LIKE '#chat/%'");
 const general = async (as: Identity, spaceId = team) => (await chat.listChannels(as, wid)).channels.find((c) => c.general && c.spaceId === spaceId)!;
-const send = async (as: Identity, channelId: string, text: string, extra: Record<string, unknown> = {}) =>
-  ((await act(as, { action: "chat.send", channelId, text, ...extra })) as unknown as { message: { id: string; seq: number } }).message;
+const send = async (as: Identity, channelId: string, text: string, extra: { threadId?: string; alsoChannel?: boolean; messageId?: string } = {}) =>
+  (z.object({ message: z.object({ id: z.string(), seq: z.number() }) }).parse(await act(as, { action: "chat.send", channelId, text, ...extra }))).message;
 
 test("schema 169: the chat tables, workspaces.modules_on and chat_retention_days", async () => {
   // 169 brought the chat; later schemas keep it (170: calls, #952).
@@ -99,7 +102,7 @@ test("chat is off until the workspace's owners switch it on", async () => {
   assert.equal(localizedMessage("Der Chat ist in diesem Arbeitsbereich ausgeschaltet.", "en"), "Chat is switched off in this workspace.");
   // Only owners switch it on.
   assert.equal(await status(() => act(ed, { action: "workspace.modules", workspaceId: wid, turnOn: ["chat"] })), 403);
-  const on = (await act(olga, { action: "workspace.modules", workspaceId: wid, turnOn: ["chat"] })) as unknown as { workspaceOff: string[] };
+  const on = z.object({ workspaceOff: z.array(z.string()) }).parse(await act(olga, { action: "workspace.modules", workspaceId: wid, turnOn: ["chat"] }));
   assert.ok(!on.workspaceOff.includes("chat"));
   assert.equal((await one<{ modules_on: string }>("SELECT modules_on FROM workspaces WHERE id=?", wid))!.modules_on, '["chat"]');
   // Switching another block off keeps chat on (the lists are separate).
@@ -156,18 +159,18 @@ test("rights: readers post (comment rights), editors create channels, managers d
   const hello = await send(vera, g.id, "Hallo zusammen");
   assert.equal(hello.seq, 1);
   // A read-only API token reads, never posts.
-  const readToken = { ...vera, apiScope: "read" } as Identity;
+  const readToken: Identity = { ...vera, apiScope: "read" };
   assert.equal((await chat.channelMessages(readToken, { channelId: g.id })).messages.length, 1);
   assert.equal(await status(() => act(readToken, { action: "chat.send", channelId: g.id, text: "x" })), 403);
   // Creating channels: who may edit the space.
   assert.equal(await message(() => act(vera, { action: "chat.channel.create", spaceId: team, name: "Projekt" })), chat.CHAT_TEXTS.noManage);
-  const project = (await act(ed, { action: "chat.channel.create", spaceId: team, name: "Projekt" })).id;
+  const project = createdResult(await act(ed, { action: "chat.channel.create", spaceId: team, name: "Projekt" })).id;
   assert.equal(await status(() => act(ed, { action: "chat.channel.create", spaceId: team, name: "projekt" })), 409);
   // Not in a space one cannot read.
   assert.equal(await status(() => act(ed, { action: "chat.channel.create", spaceId: secretSpace, name: "X" })), 403);
   // Editing: own messages only, for good, marked as edited.
   assert.equal(await message(() => act(ed, { action: "chat.edit", messageId: hello.id, text: "Fremd" })), chat.CHAT_TEXTS.notOwn);
-  const edited = ((await act(vera, { action: "chat.edit", messageId: hello.id, text: "Hallo alle" })) as unknown as { message: { editedAt: number; text: string } }).message;
+  const edited = (z.object({ message: z.object({ editedAt: z.number(), text: z.string() }) }).parse(await act(vera, { action: "chat.edit", messageId: hello.id, text: "Hallo alle" }))).message;
   assert.ok(edited.editedAt);
   assert.equal(edited.text, "Hallo alle");
   // Deleting others' messages: who manages the space (Olga), not an editor.
@@ -187,7 +190,7 @@ test("rights: readers post (comment rights), editors create channels, managers d
   await act(olga, { action: "chat.channel.delete", channelId: project });
   assert.equal(await one("SELECT 1 FROM chat_messages WHERE channel_id=?", project), undefined);
   // Archived: readable, no new messages.
-  const old = (await act(ed, { action: "chat.channel.create", spaceId: team, name: "Alt" })).id;
+  const old = createdResult(await act(ed, { action: "chat.channel.create", spaceId: team, name: "Alt" })).id;
   await act(ed, { action: "chat.channel.update", channelId: old, archived: true });
   assert.equal(await message(() => act(ed, { action: "chat.send", channelId: old, text: "x" })), chat.CHAT_TEXTS.archived);
   // Losing access to the space ends access to its channels.
@@ -197,7 +200,7 @@ test("rights: readers post (comment rights), editors create channels, managers d
 });
 
 test("private channels: only their members", async () => {
-  const channelId = (await act(ed, { action: "chat.channel.create", spaceId: team, name: "Vertraulich", private: true })).id;
+  const channelId = createdResult(await act(ed, { action: "chat.channel.create", spaceId: team, name: "Vertraulich", private: true })).id;
   assert.equal(await status(() => chat.channelMessages(vera, { channelId })), 404);
   assert.ok(!(await chat.listChannels(vera, wid)).channels.some((c) => c.id === channelId));
   // Olga (workspace owner) is no member either.
@@ -218,9 +221,10 @@ test("private channels: only their members", async () => {
 });
 
 test("direct conversations: their members only, one per group of people", async () => {
-  const first = (await act(olga, { action: "chat.dm.open", workspaceId: wid, userIds: [vera.id] })) as unknown as { id: string; created: boolean };
+  const directConversation = z.looseObject({ id: z.string(), created: z.boolean() });
+  const first = directConversation.parse(await act(olga, { action: "chat.dm.open", workspaceId: wid, userIds: [vera.id] }));
   assert.equal(first.created, true);
-  const again = (await act(vera, { action: "chat.dm.open", workspaceId: wid, userIds: [olga.id] })) as unknown as { id: string; created: boolean };
+  const again = directConversation.parse(await act(vera, { action: "chat.dm.open", workspaceId: wid, userIds: [olga.id] }));
   assert.deepEqual(again, { id: first.id, created: false });
   await clearNotifications();
   await send(olga, first.id, "Hast du kurz Zeit?");
@@ -242,7 +246,7 @@ test("direct conversations: their members only, one per group of people", async 
   await act(vera, { action: "chat.read", channelId: first.id });
   assert.equal((await chat.channelInfo(vera, first.id)).unread, 0);
   // A group conversation; at most CHAT_LIMITS.direct people.
-  const group = (await act(ed, { action: "chat.dm.open", workspaceId: wid, userIds: [olga.id, vera.id] })) as unknown as { id: string };
+  const group = createdResult(await act(ed, { action: "chat.dm.open", workspaceId: wid, userIds: [olga.id, vera.id] }));
   assert.notEqual(group.id, first.id);
   assert.equal(await status(() => act(ed, { action: "chat.dm.open", workspaceId: wid, userIds: Array.from({ length: CHAT_LIMITS.direct }, () => id()) })), 400);
   // Muted: no notification.
@@ -322,7 +326,7 @@ test("threads: replies, also sent to the channel, participants notified", async 
 });
 
 test("pages of the conversation's messages: cursors, reactions, read marks", async () => {
-  const channelId = (await act(ed, { action: "chat.channel.create", spaceId: team, name: "Seiten" })).id;
+  const channelId = createdResult(await act(ed, { action: "chat.channel.create", spaceId: team, name: "Seiten" })).id;
   for (let i = 1; i <= 7; i++) await send(ed, channelId, `Nachricht ${i}`);
   const latest = await chat.channelMessages(vera, { channelId, limit: 3 });
   assert.deepEqual(latest.messages.map((m) => m.text), ["Nachricht 5", "Nachricht 6", "Nachricht 7"]);
@@ -343,7 +347,7 @@ test("pages of the conversation's messages: cursors, reactions, read marks", asy
   const target = latest.messages[2];
   await act(vera, { action: "chat.react", messageId: target.id, emoji: "👍" });
   await act(olga, { action: "chat.react", messageId: target.id, emoji: "👍" });
-  const r = ((await act(olga, { action: "chat.react", messageId: target.id, emoji: "🎉" })) as unknown as { reactions: { emoji: string; count: number; mine: boolean }[] }).reactions;
+  const r = (z.object({ reactions: z.array(z.looseObject({ emoji: z.string(), count: z.number(), mine: z.boolean() })) }).parse(await act(olga, { action: "chat.react", messageId: target.id, emoji: "🎉" }))).reactions;
   assert.deepEqual(r, [{ emoji: "👍", count: 2, mine: true }, { emoji: "🎉", count: 1, mine: true }]);
   assert.equal(await status(() => act(olga, { action: "chat.react", messageId: target.id, emoji: "nope" })), 400);
   // A repeated send with the same id stores one message.
@@ -353,7 +357,7 @@ test("pages of the conversation's messages: cursors, reactions, read marks", asy
   assert.equal(a.seq, b.seq);
   assert.equal(await status(() => send(vera, channelId, "fremd", { messageId })), 409);
   // Limits.
-  assert.equal(await status(() => send(ed, channelId, "x".repeat(CHAT_LIMITS.text + 1))), 400);
+  assert.equal(await status(() => act(ed, { action: "chat.send", channelId, text: "x".repeat(CHAT_LIMITS.text + 1) })), 400);
   assert.equal(await message(() => send(ed, channelId, "   ")), chat.CHAT_TEXTS.empty);
   assert.equal(await status(() => act(ed, { action: "chat.send", channelId: "nope", text: "x" })), 400);
 });
@@ -376,14 +380,14 @@ test("page references never give away a title the reader cannot open", async () 
 });
 
 test("encrypted spaces: ciphertext only, never searched, nothing made of it", async () => {
-  const vault = (await act(olga, { action: "space.create", workspaceId: wid, name: "Tresor" })).id;
+  const vault = createdResult(await act(olga, { action: "space.create", workspaceId: wid, name: "Tresor" })).id;
   await run("UPDATE spaces SET encrypted=1 WHERE id=?", vault);
   const g = await general(ed, vault);
   assert.equal(g.encrypted, true);
   assert.equal(await message(() => send(ed, g.id, "Klartext")), chat.CHAT_TEXTS.cipherNeeded);
   const cipher = JSON.stringify({ v: 1, d: Buffer.from("geheim").toString("base64") });
   await clearNotifications();
-  const m = ((await act(ed, { action: "chat.send", channelId: g.id, cipher, mentions: [vera.id] })) as unknown as { message: { id: string; cipher: string; text: null } }).message;
+  const m = (z.object({ message: z.object({ id: z.string(), cipher: z.string(), text: z.null() }) }).parse(await act(ed, { action: "chat.send", channelId: g.id, cipher, mentions: [vera.id] }))).message;
   assert.equal(m.cipher, cipher);
   assert.equal(m.text, null);
   // Vera is told, without any text.
@@ -397,13 +401,13 @@ test("encrypted spaces: ciphertext only, never searched, nothing made of it", as
   assert.deepEqual((await chat.searchChat(ed, wid, "geheim")).results, []);
   assert.equal(await status(() => act(ed, { action: "chat.toPage", messageId: m.id })), 409);
   // MCP never hands the ciphertext out.
-  const read = await mcp({ ...ed, apiScope: "read" } as Identity, "read_chat", { channelId: g.id });
+  const read = await mcp({ ...ed, apiScope: "read" }, "read_chat", { channelId: g.id });
   assert.ok(!read.includes(Buffer.from("geheim").toString("base64")));
   assert.ok(read.includes("encrypted"));
 });
 
 test("search: words in conversations the person may read", async () => {
-  const dm = (await act(olga, { action: "chat.dm.open", workspaceId: wid, userIds: [ed.id] })) as unknown as { id: string };
+  const dm = createdResult(await act(olga, { action: "chat.dm.open", workspaceId: wid, userIds: [ed.id] }));
   await send(olga, dm.id, "Das Kennwort für den Drucker ist Banane");
   await send(olga, (await general(olga)).id, "Der Drucker im Flur ist kaputt");
   await send(olga, (await general(olga, secretSpace)).id, "Drucker heimlich ersetzen");
@@ -423,7 +427,7 @@ test("attachments: files of the media library, readable through the conversation
   // Vera cannot attach what she cannot read.
   const g = await general(olga);
   assert.equal(await message(() => act(vera, { action: "chat.send", channelId: g.id, text: "x", attachments: [fileId] })), chat.CHAT_TEXTS.attachment);
-  const m = ((await act(olga, { action: "chat.send", channelId: g.id, text: "Der Plan", attachments: [fileId] })) as unknown as { message: { id: string; attachments: { name: string }[] } }).message;
+  const m = (z.object({ message: z.object({ id: z.string(), attachments: z.array(z.object({ name: z.string() })) }) }).parse(await act(olga, { action: "chat.send", channelId: g.id, text: "Der Plan", attachments: [fileId] }))).message;
   assert.deepEqual(m.attachments.map((a) => a.name), ["plan.pdf"]);
   assert.equal((await readableFile(vera, fileId)).id, fileId);
   // Not for the guest, and gone with the message.
@@ -439,13 +443,13 @@ test("attachments: files of the media library, readable through the conversation
 test("a message becomes a task or a page, with a link back", async () => {
   const g = await general(olga);
   const m = await send(ed, g.id, `Angebot für <@${vera.id}> schreiben`);
-  const tasks = (await act(ed, { action: "page.create", workspaceId: wid, spaceId: team, title: "Aufgaben", kind: "database", databaseKind: "tasks" })).id;
-  const task = (await act(ed, { action: "chat.toTask", messageId: m.id, databaseId: tasks })) as unknown as { pageId: string; rowId: string };
+  const tasks = createdResult(await act(ed, { action: "page.create", workspaceId: wid, spaceId: team, title: "Aufgaben", kind: "database", databaseKind: "tasks" })).id;
+  const task = z.object({ pageId: z.string(), rowId: z.string() }).parse(await act(ed, { action: "chat.toTask", messageId: m.id, databaseId: tasks }));
   const row = await one<{ cells: string }>("SELECT cells FROM rows WHERE id=?", task.rowId);
   assert.ok(row!.cells.includes("Angebot für @Vera schreiben"));
   const doc = await one<{ html: string }>("SELECT html FROM row_documents WHERE row_id=?", task.rowId);
   assert.ok(doc!.html.includes(`#chat/${g.id}/${m.id}`));
-  const page = (await act(ed, { action: "chat.toPage", messageId: m.id })) as unknown as { pageId: string };
+  const page = z.object({ pageId: z.string() }).parse(await act(ed, { action: "chat.toPage", messageId: m.id }));
   const html = (await one<{ html: string }>("SELECT html FROM documents WHERE page_id=?", page.pageId))!.html;
   assert.ok(html.includes("Angebot für @Vera schreiben") && html.includes(`#chat/${g.id}/${m.id}`));
   const view = (await chat.threadMessages(ed, m.id)).parent;
@@ -456,7 +460,7 @@ test("a message becomes a task or a page, with a link back", async () => {
 
 test("retention: owners set it, the worker deletes what is older", async () => {
   assert.equal(await message(() => act(ed, { action: "chat.retention", workspaceId: wid, days: 30 })), chat.CHAT_TEXTS.retentionOwners);
-  const channelId = (await act(ed, { action: "chat.channel.create", spaceId: team, name: "Kurzlebig" })).id;
+  const channelId = createdResult(await act(ed, { action: "chat.channel.create", spaceId: team, name: "Kurzlebig" })).id;
   const old = await send(ed, channelId, "alt");
   const oldReply = await send(vera, channelId, "alte Antwort", { threadId: old.id });
   const lively = await send(ed, channelId, "alt, aber mit neuer Antwort");
@@ -482,7 +486,7 @@ test("retention: owners set it, the worker deletes what is older", async () => {
 test("live signal: only conversations the listener may read", async () => {
   const g = await general(olga);
   const secretGeneral = await general(olga, secretSpace);
-  const dm = (await act(olga, { action: "chat.dm.open", workspaceId: wid, userIds: [ed.id] })) as unknown as { id: string };
+  const dm = createdResult(await act(olga, { action: "chat.dm.open", workspaceId: wid, userIds: [ed.id] }));
   assert.deepEqual((await chat.readableChats(vera, wid, [g.id, secretGeneral.id, dm.id])).sort(), [g.id]);
   assert.deepEqual((await chat.readableChats(ed, wid, [g.id, secretGeneral.id, dm.id])).sort(), [g.id, dm.id].sort());
   // Another workspace's listener learns nothing.
@@ -502,12 +506,12 @@ test("live signal: only conversations the listener may read", async () => {
   assert.ok(!signals.includes(dm.id));
 });
 
-async function mcp(user: Identity, name: string, args: Record<string, unknown>) {
+async function mcp(user: Identity, name: string, args: McpArguments) {
   return JSON.stringify(await handleMcpMessage(user, { jsonrpc: "2.0", id: 1, method: "tools/call", params: { name, arguments: args } }));
 }
 test("MCP: read and post with the token owner's rights", async () => {
-  const reader = { ...vera, apiScope: "read" } as Identity;
-  const writer = { ...vera, apiScope: "write" } as Identity;
+  const reader: Identity = { ...vera, apiScope: "read" };
+  const writer: Identity = { ...vera, apiScope: "write" };
   const list = await mcp(reader, "list_chat_channels", { workspaceId: wid });
   const g = await general(vera);
   assert.ok(list.includes(g.id));
@@ -517,7 +521,7 @@ test("MCP: read and post with the token owner's rights", async () => {
   const read = await mcp(reader, "read_chat", { channelId: g.id, limit: 5 });
   assert.ok(read.includes("Hallo von MCP") && read.includes("contentNote"));
   assert.ok((await mcp(reader, "search_chat", { workspaceId: wid, query: "MCP" })).includes("Hallo von MCP"));
-  assert.ok((await mcp({ ...gus, apiScope: "read" } as Identity, "list_chat_channels", { workspaceId: wid })).includes("isError"));
+  assert.ok((await mcp({ ...gus, apiScope: "read" }, "list_chat_channels", { workspaceId: wid })).includes("isError"));
 });
 
 test("the workspace archive carries the readable channels, not direct conversations", async () => {
@@ -543,8 +547,8 @@ test("account merge and deletion take the chat along", async () => {
   const byTwin = await send(twin, g.id, `Hallo <@${olga.id}>`);
   const mention = await send(olga, g.id, `Danke <@${twin.id}>`);
   // A conversation of Ed with his twin, and of the twin with Olga.
-  const pair = (await act(ed, { action: "chat.dm.open", workspaceId: wid, userIds: [twin.id] })) as unknown as { id: string };
-  const withOlga = (await act(twin, { action: "chat.dm.open", workspaceId: wid, userIds: [olga.id] })) as unknown as { id: string };
+  const pair = createdResult(await act(ed, { action: "chat.dm.open", workspaceId: wid, userIds: [twin.id] }));
+  const withOlga = createdResult(await act(twin, { action: "chat.dm.open", workspaceId: wid, userIds: [olga.id] }));
   await send(twin, withOlga.id, "Gruß");
   await mergeAccounts(admin, twin.id, ed.id);
   assert.equal((await one<{ author_id: string }>("SELECT author_id FROM chat_messages WHERE id=?", byTwin.id))!.author_id, ed.id);
@@ -572,7 +576,7 @@ test("account merge and deletion take the chat along", async () => {
 });
 
 test("unread counts: replies only when also sent to the channel, deleted ones left out, mentions by person or @channel", async () => {
-  const channelId = (await act(ed, { action: "chat.channel.create", spaceId: team, name: "Zählung" })).id;
+  const channelId = createdResult(await act(ed, { action: "chat.channel.create", spaceId: team, name: "Zählung" })).id;
   // Vera's own message marks what came before as read.
   await send(vera, channelId, "Eigene");
   const first = await send(ed, channelId, "Erste");

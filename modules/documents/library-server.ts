@@ -212,7 +212,7 @@ export async function searchLibrary(user: Identity, workspaceId: string, rawQuer
     seen.add(key);
     content.push({
       id: r.id,
-      ...(r.rowId ? { rowId: r.rowId } : {}),
+      ...(!!r.rowId && { rowId: r.rowId }),
       title: r.title || r.pageTitle || "",
       icon: r.icon,
       kind: r.kind,
@@ -220,7 +220,7 @@ export async function searchLibrary(user: Identity, workspaceId: string, rawQuer
       level: place.level,
       // A record, comment or file: the way includes its page.
       path: entry ? pathOf(place) : pathOf(place, place.path.length),
-      ...(snippet ? { snippet } : {}),
+      ...(!!snippet && { snippet }),
     });
   }
   // Titles further down first (whole and leading matches), then the text.

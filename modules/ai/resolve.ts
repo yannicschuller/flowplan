@@ -122,7 +122,7 @@ const draftInput = z.object({
   // A typed key; null: explicitly none; absent or empty: the saved one.
   apiKey: z.string().trim().max(1000).regex(/^[\x21-\x7e]*$/, "Ungültiger API-Schlüssel.").nullable().optional(),
 });
-export async function draftProviderConfig(user: Identity, scope: "instance" | "user", raw: unknown): Promise<AiConfig> {
+export async function draftProviderConfig(user: Identity, scope: "instance" | "user", raw: { provider: unknown; apiKey?: unknown }): Promise<AiConfig> {
   const b = draftInput.parse(raw);
   const trusted = scope === "instance";
   const instance = await instanceAiSettings();
@@ -160,8 +160,8 @@ async function provider(user: Identity, feature?: string): Promise<AiResolution>
       config: { ...instance.config, model: policy.model || instance.config.model },
       source: "instance",
       assigned: policy.source !== "instance",
-      ...(policy.chosen ? { chosen: true } : {}),
-      ...(policy.allowed ? { policy } : {}),
+      ...(!!policy.chosen && { chosen: true }),
+      ...(!!policy.allowed && { policy }),
     };
   }
   if (mine.ok) return { ...mine, source: "user" };
@@ -196,11 +196,15 @@ export function isLocalProvider(config: { kind: string; baseUrl: string }) {
 // Ollama or a local server: the features send smaller inputs.
 export const localModel = (config: { kind: string; baseUrl: string }) => config.kind === "ollama" || isLocalProvider(config);
 
+function completeFeatures(features: Partial<AiStatus["features"]>): features is AiStatus["features"] {
+  return AI_FEATURE_IDS.every((id) => features[id] !== undefined);
+}
+
 // For the browser (bootstrap): which features work, with which provider,
 // and which pages of this workspace the AI may not read. No keys, no URLs
 // beyond the host name.
 export async function aiStatus(user: Identity, workspaceId?: string, visiblePages: { id: string }[] = [], storedPages?: Parameters<typeof aiExcludedPages>[2]): Promise<AiStatus> {
-  const features = Object.fromEntries(AI_FEATURE_IDS.map((id) => [id, { ok: false }])) as AiStatus["features"];
+  const features: Partial<AiStatus["features"]> = {};
   const own = await userAiSettings(user.id);
   const instance = await instanceAiSettings();
   let resolved: AiResolution | null = null;
@@ -213,8 +217,9 @@ export async function aiStatus(user: Identity, workspaceId?: string, visiblePage
     resolved ??= (await provider(user));
     features[id] = resolved.ok ? { ok: true } : { ok: false, reason: resolved.reason };
   }
+  if (!completeFeatures(features)) throw new Error("Incomplete AI feature status");
   const enabled = AI_FEATURE_IDS.some((id) => features[id].ok);
-  const deviceFeatures = Object.fromEntries(await mapAsync(DEVICE_AI_FEATURES, async (id) => [id, !(await deviceGate(user, id, { workspaceId }))])) as Partial<Record<AiFeature, boolean>>;
+  const deviceFeatures: Partial<Record<AiFeature, boolean>> = Object.fromEntries(await mapAsync(DEVICE_AI_FEATURES, async (id) => [id, !(await deviceGate(user, id, { workspaceId }))]));
   const device = Object.values(deviceFeatures).some(Boolean);
   // One pass for both: what the device may not read is a part of what the
   // server's AI may not.
@@ -229,7 +234,7 @@ export async function aiStatus(user: Identity, workspaceId?: string, visiblePage
   return {
     enabled,
     features,
-    provider: config && resolved?.ok ? { kind: config.kind, model: config.model, host, source: resolved.source, local: isLocalProvider(config), ...(resolved.assigned ? { assigned: true } : {}), ...(choice ? { choice: { ...choice, chosen: !!resolved.chosen } } : {}) } : null,
+    provider: config && resolved?.ok ? { kind: config.kind, model: config.model, host, source: resolved.source, local: isLocalProvider(config), ...(!!resolved.assigned && { assigned: true }), ...(!!choice && { choice: { ...choice, chosen: !!resolved.chosen } }) } : null,
     userProviders: !user.demo && !user.apiScope && instance.enabled && instance.userProviders,
     scope: own.scope,
     excludedPages: enabled ? excluded : [],

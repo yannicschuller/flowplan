@@ -8,7 +8,8 @@
 // checkbox (duplicates of the deck and yes/no questions start unticked),
 // editable in place, "Neu erzeugen" for different ones, tags for all – and
 // only "Hinzufügen" creates records, checked again on the server.
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
+import { usePanelQuery, waitForInput } from "@/modules/ui/ui/query-boundary";
 import { ArrowsClockwise, PencilSimple, Sparkle, Warning } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { Modal, api, needsConnection } from "@/modules/ui/ui/ui";
@@ -58,20 +59,15 @@ export function StudyAiCards({
   const t = useT();
   const [kind, setKind] = useState<SourceKind>(start.file ? "file" : start.text ? "selection" : start.pageId ? "page" : "text"),
     [text, setText] = useState(""),
-    [fileId, setFileId] = useState(start.file?.id || ""),
+    [selectedFile, setFileId] = useState(start.file?.id || ""),
     // A PDF's pages: all (null) or a range, read in the browser.
     [range, setRange] = useState<Range | null>(start.file?.pages || null),
-    [pageCount, setPageCount] = useState<number | null>(null),
-    [rangeText, setRangeText] = useState<{ key: string; text: string } | null>(null),
-    [files, setFiles] = useState<FileItem[] | null>(null),
-    [decks, setDecks] = useState<Deck[] | null>(null),
-    [deck, setDeck] = useState(start.deckId || ""),
+    [selectedDeck, setDeck] = useState(start.deckId || ""),
     [newTitle, setNewTitle] = useState(start.pageTitle || t("Lernkarten", "Flashcards")),
     [space, setSpace] = useState(spaces[0]?.id || ""),
     [count, setCount] = useState(20),
     [types, setTypes] = useState<AiCardType[]>(["basic", "cloze"]),
     [focus, setFocus] = useState(""),
-    [estimate, setEstimate] = useState<ProposeCardsResult | null>(null),
     [result, setResult] = useState<ProposeCardsResult | null>(null),
     [cards, setCards] = useState<(CardSuggestion & { picked: boolean })[]>([]),
     [editing, setEditing] = useState<string | null>(null),
@@ -81,51 +77,32 @@ export function StudyAiCards({
     [added, setAdded] = useState<{ deckId: string; title: string; added: number } | null>(null);
   const abort = useRef<AbortController | null>(null);
   // The decks the person may study (the server checks write access when adding).
-  useEffect(() => {
-    if (!open) return;
-    void api<{ decks: Deck[] }>(`/api/study/due?${new URLSearchParams({ workspace: workspaceId, zone: localZone() })}`)
-      .then((d) => {
-        setDecks(d.decks);
-        setDeck((current) => current || d.decks[0]?.pageId || NEW_DECK);
-      })
-      .catch(() => {
-        setDecks([]);
-        setDeck((current) => current || NEW_DECK);
-      });
-  }, [open, workspaceId]);
+  const zone = localZone();
+  const due = usePanelQuery(["study-ai-decks", workspaceId, zone], (signal) =>
+    api<{ decks: Deck[] }>(`/api/study/due?${new URLSearchParams({ workspace: workspaceId, zone })}`, undefined, {}, signal), open);
+  const decks = due.data?.decks ?? (due.error ? [] : null);
+  const deck = selectedDeck || (decks ? decks[0]?.pageId || NEW_DECK : "");
   // Attachments to choose from: PDFs and other files with text of this page
   // (else of the workspace).
-  useEffect(() => {
-    if (!open || kind !== "file" || files) return;
-    const load = async (kindOf: string) => (await api<{ items: FileItem[] }>(`/api/media?${new URLSearchParams({ workspace: workspaceId, kind: kindOf })}`)).items;
-    void Promise.all([load("pdf"), load("other")])
-      .then(([pdfs, others]) => {
-        const all = [...pdfs, ...others.filter((f) => /\.(docx?|pptx?|xlsx?|odt|txt|md)$/i.test(f.name))];
-        const own = start.pageId ? all.filter((f) => f.pageId === start.pageId) : [];
-        const found = own.length ? own : all;
-        // The file the dialog was opened with comes first (also when the
-        // list does not hold it, e.g. a PDF of a record).
-        const given = start.file;
-        const list = given ? [found.find((f) => f.id === given.id) || { id: given.id, name: given.name, pageTitle: "", pageId: "" }, ...found.filter((f) => f.id !== given.id)] : found;
-        setFiles(list);
-        setFileId((current) => current || list[0]?.id || "");
-      })
-      .catch(() => setFiles(start.file ? [{ id: start.file.id, name: start.file.name, pageTitle: "", pageId: "" }] : []));
-  }, [open, kind, files, workspaceId, start.pageId, start.file]);
+  const attachments = usePanelQuery(["study-ai-files", workspaceId, start.pageId], async (signal) => {
+    const load = async (kind: string) => (await api<{ items: FileItem[] }>(`/api/media?${new URLSearchParams({ workspace: workspaceId, kind })}`, undefined, {}, signal)).items;
+    const [pdfs, others] = await Promise.all([load("pdf"), load("other")]);
+    const all = [...pdfs, ...others.filter((f) => /\.(docx?|pptx?|xlsx?|odt|txt|md)$/i.test(f.name))];
+    const own = start.pageId ? all.filter((f) => f.pageId === start.pageId) : [];
+    return own.length ? own : all;
+  }, open && kind === "file");
+  // The file the dialog was opened with comes first (also when the
+  // list does not hold it, e.g. a PDF of a record).
+  const given = start.file;
+  const found = attachments.data ?? (attachments.error ? [] : null);
+  const files = given
+    ? [found?.find((f) => f.id === given.id) || { id: given.id, name: given.name, pageTitle: "", pageId: "" }, ...(found ?? []).filter((f) => f.id !== given.id)]
+    : found;
+  const fileId = selectedFile || files?.[0]?.id || "";
   const file = files?.find((f) => f.id === fileId);
   const pdf = kind === "file" && !!file && isPdfName(file.name);
   const fileSrc = `/api/files/${fileId}`;
-  useEffect(() => {
-    setPageCount(null);
-    if (!open || !pdf) return;
-    let alive = true;
-    void pdfPageCount(fileSrc)
-      .then((n) => alive && setPageCount(n))
-      .catch(() => {});
-    return () => {
-      alive = false;
-    };
-  }, [open, pdf, fileSrc]);
+  const { data: pageCount } = usePanelQuery(["study-ai-page-count", fileSrc], () => pdfPageCount(fileSrc), open && pdf);
   // The text of the chosen pages, read in the browser a moment after the
   // range settles.
   // Pages within the document and at most MAX_RANGE of them (the fields
@@ -137,21 +114,12 @@ export function StudyAiCards({
     return { from, to: Math.max(from, Math.min(last, from + MAX_RANGE - 1, Math.round(range.to) || from)) };
   }, [range, pageCount]);
   const rangeKey = pdf && pages ? `${fileId}:${pages.from}-${pages.to}` : "";
-  useEffect(() => {
-    if (!rangeKey || !pages) return;
-    let alive = true;
-    const timer = setTimeout(() => {
-      void pdfPagesText(fileSrc, pages.from, pages.to)
-        .then((read) => alive && setRangeText({ key: rangeKey, text: read.text }))
-        .catch(() => alive && setRangeText({ key: rangeKey, text: "" }));
-    }, 300);
-    return () => {
-      alive = false;
-      clearTimeout(timer);
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [rangeKey]);
-  const pagesText = rangeKey && rangeText?.key === rangeKey ? rangeText.text : null;
+  const rangeText = usePanelQuery(["study-ai-pages", rangeKey], async (signal) => {
+    if (!pages) return "";
+    await waitForInput(signal, 300);
+    return (await pdfPagesText(fileSrc, pages.from, pages.to)).text;
+  }, open && !!rangeKey);
+  const pagesText = rangeText.data ?? (rangeText.error ? "" : null);
   const source = useMemo((): FlashcardSourceInput | null => {
     if (kind === "page" && start.pageId) return { kind, pageId: start.pageId, rowId: start.rowId || null };
     if (kind === "selection" && start.pageId && start.text) return { kind, pageId: start.pageId, rowId: start.rowId || null, text: start.text };
@@ -160,7 +128,7 @@ export function StudyAiCards({
     if (kind === "text" && text.trim()) return { kind, text };
     return null;
   }, [kind, start.pageId, start.rowId, start.text, fileId, text, rangeKey, pages, pagesText]);
-  const request = (extra: Record<string, unknown> = {}) => ({
+  const request = (extra: { estimate?: true; avoid?: string[] }) => ({
     workspaceId,
     source,
     deckId: deck && deck !== NEW_DECK ? deck : null,
@@ -170,21 +138,10 @@ export function StudyAiCards({
     ...extra,
   });
   // The estimate, a moment after the choices settle.
-  useEffect(() => {
-    setEstimate(null);
-    if (!open || !source || result) return;
-    const controller = new AbortController();
-    const timer = setTimeout(() => {
-      void proposeAiFlashcards(request({ estimate: true }), controller.signal)
-        .then(setEstimate)
-        .catch(() => {});
-    }, 500);
-    return () => {
-      clearTimeout(timer);
-      controller.abort();
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, source, deck, count, types.join(), result]);
+  const { data: estimate } = usePanelQuery(["study-ai-estimate", workspaceId, source, deck, count, types, focus], async (signal) => {
+    await waitForInput(signal, 500);
+    return proposeAiFlashcards(request({ estimate: true }), signal);
+  }, open && !!source && !result);
   const propose = async (again = false) => {
     // The AI needs the server (modules/offline/offline-actions.ts onlineOnlyRequests).
     if (!source || needsConnection()) return;
@@ -199,7 +156,7 @@ export function StudyAiCards({
       setCards(answer.cards.map((c) => ({ ...c, picked: !c.duplicate && !c.yesNo })));
       setEditing(null);
     } catch (e) {
-      if (!controller.signal.aborted) setError((e as Error).message);
+      if (!controller.signal.aborted) setError(e instanceof Error ? e.message : String(e));
     } finally {
       if (abort.current === controller) setBusy(null);
     }
@@ -213,7 +170,7 @@ export function StudyAiCards({
       const done = await addAiFlashcards({
         workspaceId,
         ...(deck && deck !== NEW_DECK ? { deckId: deck } : { newDeck: { spaceId: space, title: newTitle.trim() || t("Lernkarten", "Flashcards") } }),
-        cards: picked.map(({ type, front, back, hint, choices, tags: own }) => ({ type, front, back, ...(hint ? { hint } : {}), ...(choices?.length ? { choices } : {}), ...(own?.length ? { tags: own } : {}) })),
+        cards: picked.map(({ type, front, back, hint, choices, tags: own }) => ({ type, front, back, ...(!!hint && { hint }), ...(!!choices?.length && { choices }), ...(!!own?.length && { tags: own }) })),
         tags: tags
           .split(",")
           .map((s) => s.trim())
@@ -225,7 +182,7 @@ export function StudyAiCards({
       // An open study view of the deck counts again.
       window.dispatchEvent(new CustomEvent("flowplan:study-changed", { detail: done.deckId }));
     } catch (e) {
-      setError((e as Error).message);
+      setError(e instanceof Error ? e.message : String(e));
     } finally {
       setBusy(null);
     }
@@ -235,12 +192,12 @@ export function StudyAiCards({
     onClose();
   };
   const change = (id: string, patch: Partial<CardSuggestion & { picked: boolean }>) => setCards((list) => list.map((c) => (c.id === id ? { ...c, ...patch } : c)));
-  const typeNames: Record<AiCardType, string> = {
+  const typeNames = {
     basic: t("Vorder-/Rückseite", "Front/back"),
     cloze: t("Lückentext", "Cloze"),
     typed: t("Antwort eintippen", "Type the answer"),
     choice: t("Multiple Choice", "Multiple choice"),
-  };
+  } satisfies Record<AiCardType, string>;
   const pickedCount = cards.filter((c) => c.picked).length;
   const deckTitle = (id: string) => decks?.find((d) => d.pageId === id)?.title || "";
   return (
@@ -531,7 +488,7 @@ export function StudyAiCards({
             <button type="button" className="button" onClick={close}>
               {t("Abbrechen", "Cancel")}
             </button>
-            <button type="button" className="button primary" disabled={!source || !!busy || (deck === NEW_DECK && !space)} onClick={() => void propose()}>
+            <button type="button" className="button primary" disabled={!source || !!busy || (deck === NEW_DECK && !space)} onClick={() => propose()}>
               <Sparkle aria-hidden weight="fill" /> {t("Karten vorschlagen", "Propose cards")}
             </button>
           </>
@@ -548,10 +505,10 @@ export function StudyAiCards({
             >
               {t("Zurück", "Back")}
             </button>
-            <button type="button" className="button" disabled={!!busy} onClick={() => void propose(true)}>
+            <button type="button" className="button" disabled={!!busy} onClick={() => propose(true)}>
               <ArrowsClockwise aria-hidden /> {t("Neu erzeugen", "Regenerate")}
             </button>
-            <button type="button" className="button primary" disabled={!!busy || !pickedCount} onClick={() => void add()}>
+            <button type="button" className="button primary" disabled={!!busy || !pickedCount} onClick={add}>
               {busy === "add"
                 ? t("Wird hinzugefügt …", "Adding …")
                 : pickedCount === 1

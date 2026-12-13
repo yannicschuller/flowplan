@@ -1,9 +1,11 @@
-// A small MIME parser for incoming e-mail (modules/capture/inbound-mail.ts), without
-// dependencies: header unfolding, encoded words (RFC 2047) and parameter
+// A small MIME parser for incoming e-mail (modules/capture/inbound-mail.ts):
+// header unfolding, encoded words (RFC 2047) and parameter
 // continuations (RFC 2231), nested multipart bodies, quoted-printable and
 // base64, the charsets UTF-8, ISO-8859-1 and whatever else the runtime's
 // TextDecoder knows (falling back to Latin-1). Inline images keep their
 // Content-ID, so the HTML part can point at the stored files.
+
+import { z } from "zod";
 
 export type MimeHeaders = Map<string, string[]>;
 export type MimeAttachment = {
@@ -325,8 +327,10 @@ export function parseDate(raw: string) {
   return Number.isNaN(date.getTime()) ? null : date;
 }
 
+const isMimeText = (input: Buffer | string): input is string => z.util.getParsedType(input) === "string";
+
 export function parseMime(input: Buffer | string): ParsedMail {
-  const data = typeof input === "string" ? Buffer.from(input, "utf8") : input;
+  const data = isMimeText(input) ? Buffer.from(input, "utf8") : input;
   const { head } = splitHead(data);
   const headers = parseHeaders(head);
   const out: Collected = { text: [], html: [], attachments: [], parts: 0 };

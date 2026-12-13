@@ -3,6 +3,8 @@
 // dialog alert say the same thing and raw strings ("Internal", "Failed to
 // fetch") never reach the screen.
 
+import { z } from "zod";
+
 export type ErrorKind =
   | "offline"
   | "unauthorized"
@@ -66,42 +68,42 @@ function recall(message: string) {
 }
 
 type Statusful = { message?: unknown; status?: unknown; transient?: unknown; detail?: unknown };
+const isErrorObject = (cause: unknown): cause is Statusful => z.util.isObject(cause) || Array.isArray(cause);
+const text = z.string();
+const isErrorText = (cause: unknown): cause is string => text.safeParse(cause).success;
+const isStatus = (cause: unknown): cause is number =>
+  Number.isFinite(cause) || Number.isNaN(cause) || cause === Infinity || cause === -Infinity;
 
 // "… Fehler-ID: abc123" (modules/ui/ui/ui.tsx adds it to a 5xx message).
 const REQUEST_ID = /(?:Fehler-ID|Error ID): ([A-Za-z0-9]{4,32})\s*$/;
-export function classifyError(error: unknown): ClassifiedError {
-  const found = classifyKind(error);
+export function classifyError(cause: unknown): ClassifiedError {
+  const found = classifyKind(cause);
   if (found.kind !== "server" || found.requestId) return found;
-  const message = typeof error === "string" ? error : typeof (error as Statusful)?.message === "string" ? ((error as Statusful).message as string) : "";
+  const fields: Statusful | undefined = cause == null ? undefined : Object(cause);
+  const message = isErrorText(cause) ? cause : fields && isErrorText(fields.message) ? fields.message : "";
   const id = REQUEST_ID.exec(message)?.[1];
   return id ? { ...found, requestId: id } : found;
 }
-function classifyKind(error: unknown): ClassifiedError {
-  if (error && typeof error === "object" && "kind" in error && typeof (error as ClassifiedError).kind === "string")
-    return error as ClassifiedError;
+function classifyKind(cause: unknown): ClassifiedError {
+  const object = isErrorObject(cause);
+  if (object && "kind" in cause && isErrorText(cause.kind)) return cause as ClassifiedError;
   // fetch() rejects with a TypeError when the network is gone.
-  if (error instanceof TypeError) return { kind: "offline" };
-  if (typeof navigator !== "undefined" && navigator.onLine === false) return { kind: "offline" };
-  const message =
-    typeof error === "string"
-      ? error
-      : error && typeof error === "object" && typeof (error as Statusful).message === "string"
-        ? ((error as Statusful).message as string)
-        : "";
-  if (error && typeof error === "object" && typeof (error as Statusful).status === "number") {
-    const e = error as Statusful;
-    const status = e.status as number;
+  if (cause instanceof TypeError) return { kind: "offline" };
+  if (globalThis.navigator?.onLine === false) return { kind: "offline" };
+  const message = isErrorText(cause) ? cause : object && isErrorText(cause.message) ? cause.message : "";
+  if (object && isStatus(cause.status)) {
+    const status = cause.status;
     // No answer from Flowplan itself (gateway page, restart).
-    if (e.transient === true) return { kind: status === 0 ? "offline" : "server" };
+    if (cause.transient === true) return { kind: status === 0 ? "offline" : "server" };
     const kind = kindForStatus(status, message);
-    const detail = typeof e.detail === "string" ? e.detail : message;
+    const detail = isErrorText(cause.detail) ? cause.detail : message;
     return kind === "server" || kind === "unauthorized" || !informative(detail) ? { kind } : { kind, detail };
   }
   if (NETWORK_ERRORS.test(message.trim())) return { kind: "offline" };
   const known = recall(message);
   if (known) return classifyError({ message, status: known.status, transient: known.transient });
   if (/^internal( server error)?\.?$/i.test(message.trim())) return { kind: "server" };
-  if (/^(Abort|Timeout)Error$/.test((error as Error)?.name || "")) return { kind: "offline" };
+  if (/^(Abort|Timeout)Error$/.test((cause as Error)?.name || "")) return { kind: "offline" };
   return informative(message) ? { kind: "unknown", detail: message } : { kind: "unknown" };
 }
 

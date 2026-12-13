@@ -2,6 +2,7 @@
 // IGES in the worker (parse-worker.ts), glTF/GLB and 3MF on the page with
 // three.js's loaders. The result is a three.js object in the model's own
 // coordinates.
+import { errorText } from "@/modules/platform/error-message";
 import * as THREE from "three";
 import { modelUnit, type LengthUnit, type ModelFormat } from "@/modules/files/model-formats";
 import type { Up } from "@/modules/viewers/model-geometry";
@@ -69,11 +70,14 @@ function meshOf(data: MeshData) {
   return mesh;
 }
 
+function isMesh(child: THREE.Object3D): child is THREE.Mesh {
+  return "isMesh" in child && !!child.isMesh;
+}
+
 function countTriangles(root: THREE.Object3D) {
   let count = 0;
-  root.traverse((child) => {
-    const mesh = child as THREE.Mesh;
-    if (!mesh.isMesh) return;
+  root.traverse((mesh) => {
+    if (!isMesh(mesh)) return;
     const geometry = mesh.geometry;
     count += Math.floor((geometry.index ? geometry.index.count : geometry.getAttribute("position").count) / 3);
   });
@@ -90,7 +94,7 @@ async function readGltf(buffer: ArrayBuffer, format: ModelFormat): Promise<Loade
     // that refers to them (scene.bin, textures) are not in Flowplan with it.
     const text = new TextDecoder().decode(buffer);
     try {
-      const json = JSON.parse(text) as { buffers?: { uri?: string }[]; images?: { uri?: string }[] };
+      const json: { buffers?: { uri?: string }[]; images?: { uri?: string }[] } = JSON.parse(text);
       if ([...(json.buffers || []), ...(json.images || [])].some((item) => item.uri && !item.uri.startsWith("data:"))) throw fail({ kind: "external" });
     } catch (error) {
       if (error instanceof ModelLoadError) throw error;
@@ -103,7 +107,7 @@ async function readGltf(buffer: ArrayBuffer, format: ModelFormat): Promise<Loade
   try {
     gltf = await loader.parseAsync(buffer, "");
   } catch (error) {
-    if (/DRACO|KTX2/i.test(String((error as Error)?.message || error))) throw fail({ kind: "compressed" });
+    if (/DRACO|KTX2/i.test(errorText(error))) throw fail({ kind: "compressed" });
     throw fail({ kind: "parse" });
   }
   const root = gltf.scene;
@@ -132,11 +136,10 @@ async function read3mf(buffer: ArrayBuffer): Promise<LoadedModel> {
   }
   // The loader's own materials are flat colours; the viewer's light needs
   // the standard one (with the file's colour where it has one).
-  root.traverse((child) => {
-    const mesh = child as THREE.Mesh;
-    if (!mesh.isMesh) return;
+  root.traverse((mesh) => {
+    if (!isMesh(mesh)) return;
     const material = Array.isArray(mesh.material) ? mesh.material[0] : mesh.material;
-    const color = (material as THREE.MeshPhongMaterial | undefined)?.color;
+    const color = material && "color" in material && material.color instanceof THREE.Color ? material.color : undefined;
     const vertexColors = !!mesh.geometry.getAttribute("color");
     mesh.material = surfaceMaterial(color && !vertexColors && color.getHex() !== 0xffffff ? [color.r, color.g, color.b] : undefined, vertexColors);
     if (!mesh.geometry.getAttribute("normal")) mesh.geometry.computeVertexNormals();

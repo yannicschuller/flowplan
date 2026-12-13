@@ -14,6 +14,7 @@
 // No server-only imports: Settings → Über Flowplan builds the text in the
 // page. Nothing personal goes in: no host names, addresses, URLs or e-mail
 // addresses (the install method, a free text, passes cleanInstallMethod).
+import { z } from "zod";
 import type { BackendDiagnostics } from "@/modules/shared/about-types";
 export type { DiagnosticsChannel, BackendDiagnostics } from "@/modules/shared/about-types";
 import { detectOS, type DeviceOS } from "@/modules/shared/device-os";
@@ -101,7 +102,7 @@ export type ClientDiagnostics = {
   app: string;
 };
 
-const OS_NAMES: Record<DeviceOS, string> = {
+const OS_NAMES = {
   macos: "macOS",
   ios: "iOS",
   ipados: "iPadOS",
@@ -110,11 +111,12 @@ const OS_NAMES: Record<DeviceOS, string> = {
   android: "Android",
   linux: "Linux",
   unknown: "",
-};
+} satisfies Record<DeviceOS, string>;
 
 // A version as the user agent or a bridge gives it: digits and dots only.
-const versionOf = (value: unknown) => {
-  const v = typeof value === "string" ? value.trim() : "";
+const versionText = z.string();
+const versionOf = (value: Parameters<typeof versionText.safeParse>[0]) => {
+  const v = versionText.safeParse(value).data?.trim() ?? "";
   return /^\d+(\.\d+){0,3}([-+][\w.]{1,20})?$/.test(v) ? v : "";
 };
 
@@ -148,7 +150,7 @@ function androidModel(ua: string) {
 
 export function clientDiagnostics(hints: ClientHints): ClientDiagnostics {
   const ua = hints.userAgent || "";
-  const bridge = hints.app && typeof hints.app === "object" ? hints.app : null;
+  const bridge = z.util.isObject(hints.app) || Array.isArray(hints.app) ? hints.app : null;
   let os = detectOS({ uaPlatform: hints.uaPlatform, platform: hints.platform, userAgent: ua, maxTouchPoints: hints.maxTouchPoints });
   // The iPad app asks for desktop pages ("Macintosh"); its bridge knows better.
   if (bridge?.platform === "ios" && os === "macos") os = "ipados";
@@ -183,9 +185,9 @@ export function diagnosticsText(backend: Pick<BackendDiagnostics, "text">, clien
 
 // The hints of this browser (only in the page).
 export function currentClientHints(): ClientHints {
-  if (typeof navigator === "undefined") return {};
-  const nav = navigator as Navigator & { userAgentData?: { platform?: string } };
-  const host = typeof window === "undefined" ? undefined : (window as unknown as { FlowplanApp?: ClientHints["app"]; FlowplanDesktop?: ClientHints["desktop"] });
+  if (globalThis.navigator === undefined) return {};
+  const nav: Navigator & { userAgentData?: { platform?: string } } = navigator;
+  const host: (Window & { FlowplanApp?: ClientHints["app"]; FlowplanDesktop?: ClientHints["desktop"] }) | undefined = globalThis.window;
   return {
     userAgent: nav.userAgent,
     uaPlatform: nav.userAgentData?.platform,

@@ -1,3 +1,4 @@
+import type { z } from "zod";
 import { isEncryptedPage } from "@/modules/auth/e2ee-server";
 import { archivedPageIds } from "@/modules/document-model/page-archive";
 import { lockedPageIds } from "@/modules/page-locks/page-locks";
@@ -18,7 +19,6 @@ import { entryId, entryIdIn, entryOrder, foldText, MARK_END, MARK_START, snippet
 import { registerSearchPort } from "@/modules/platform/search-port";
 import { personalBoost, personalSignals, titleScore } from "@/modules/document-model/search-visits";
 import { cellText } from "@/modules/shared/cell-text";
-import { htmlText } from "@/modules/document-model/html-text";
 import { JOURNAL_DAY_SQL } from "@/modules/document-model/journal-day-sql";
 import { isGuest, pageRole, workspaceRoles } from "@/modules/workspaces/permissions";
 import { hiddenRowIds } from "@/modules/record-access/row-access";
@@ -161,7 +161,7 @@ export async function searchWorkspace(
   // A #name names the tags of that name the person may know, one per
   // space (#136).
   const visibleScope = await visibleScopes(user, workspaceId);
-  const tokens = parseSearchTokens(rawQuery.replace(/[\u0000-\u001f]/g, " ").slice(0, 400), {
+  const tokens = parseSearchTokens(rawQuery.replace(/\p{Cc}/gu, (c) => c.charCodeAt(0) < 32 ? " " : c).slice(0, 400), {
     tags: (await workspaceTags(workspaceId)).filter((t) => visibleScope(t.spaceId)),
     properties: (await workspaceProperties(workspaceId)).filter((p) => visibleScope(p.spaceId)),
   });
@@ -289,19 +289,19 @@ export async function searchWorkspace(
     if (day && days.length >= SEARCH_LIMIT) return;
     const result: SearchResult = {
       id: page.id,
-      ...(rowId ? { rowId } : {}),
-      ...(key ? { pageTitle: page.title } : {}),
+      ...(!!rowId && { rowId }),
+      ...(!!key && { pageTitle: page.title }),
       title: key ? title : page.title,
       // Records their own icon (#96, filled in by withIcons); empty: the
       // client's record symbol.
       icon: type === "row" && rowId ? "" : page.icon,
       space_id: page.space_id,
       kind: type,
-      ...(key.startsWith("f:") ? { fileId: key.slice(2) } : {}),
+      ...(key.startsWith("f:") && { fileId: key.slice(2) }),
       snippet,
-      ...(alias ? { alias } : {}),
-      ...(day ? { journalDate: day } : {}),
-      ...(isoTime(updatedAt ?? page.updated_at) ? { updatedAt: isoTime(updatedAt ?? page.updated_at) } : {}),
+      ...(!!alias && { alias }),
+      ...(!!day && { journalDate: day }),
+      ...(!!isoTime(updatedAt ?? page.updated_at) && { updatedAt: isoTime(updatedAt ?? page.updated_at) }),
     };
     (day ? days : results).push(result);
     // Records their own icon, filled in below (one query for all, #383).
@@ -532,18 +532,21 @@ export async function recentlyVisited(
       const list = fields.get(v.id)!;
       const shown = publicHiddenFieldIds(list);
       const titleField = list.find((f) => !shown.has(f.id));
-      title = (titleField ? cellText((JSON.parse(v.cells || "{}") as Record<string, unknown>)[titleField.id]) : "") || "Ohne Titel";
+      if (titleField) {
+        const cells: Record<string, z.JSONType> = JSON.parse(v.cells || "{}");
+        title = cellText(cells[titleField.id]) || "Ohne Titel";
+      } else title = "Ohne Titel";
     }
     out.push({
       id: v.id,
-      ...(record ? { rowId: v.v_row, pageTitle: v.title } : {}),
+      ...(record && { rowId: v.v_row, pageTitle: v.title }),
       title,
       icon: record ? v.row_icon || "" : v.icon,
       space_id: v.space_id,
       kind: type,
       snippet: "",
-      ...(v.journal_date ? { journalDate: v.journal_date } : {}),
-      ...(isoTime(record ? v.row_updated : v.updated_at) ? { updatedAt: isoTime(record ? v.row_updated : v.updated_at) } : {}),
+      ...(!!v.journal_date && { journalDate: v.journal_date }),
+      ...(!!isoTime(record ? v.row_updated : v.updated_at) && { updatedAt: isoTime(record ? v.row_updated : v.updated_at) }),
       visitedAt: Number(v.v_at),
     });
   }
@@ -568,14 +571,14 @@ async function queryResults(
   });
   return items.map((item) => ({
     id: item.pageId,
-    ...(item.rowId ? { rowId: item.rowId, pageTitle: item.database ?? "" } : {}),
+    ...(!!item.rowId && { rowId: item.rowId, pageTitle: item.database ?? "" }),
     title: item.title,
     icon: item.icon,
     space_id: item.spaceId,
     kind: item.type === "record" ? "row" : item.type === "database" || item.type === "whiteboard" ? item.type : "document",
     snippet: "",
-    ...(item.journalDate ? { journalDate: item.journalDate } : {}),
-    ...(isoTime(item.updatedAt) ? { updatedAt: isoTime(item.updatedAt) } : {}),
+    ...(!!item.journalDate && { journalDate: item.journalDate }),
+    ...(!!isoTime(item.updatedAt) && { updatedAt: isoTime(item.updatedAt) }),
   }));
 }
 

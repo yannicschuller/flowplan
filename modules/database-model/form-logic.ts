@@ -3,6 +3,8 @@
 // page breaks, placeholders like {Name} in the thank-you texts, and the
 // redirect after sending. Client-safe (no server imports).
 import { z } from "zod";
+import type { Row } from "@/modules/shared/types";
+import { isCellText } from "./empty-value";
 
 export const conditionOps = ["is", "isNot", "includes", "notIncludes", "contains", "answered", "notAnswered", "gt", "lt", "gte", "lte"] as const;
 export type ConditionOp = (typeof conditionOps)[number];
@@ -13,12 +15,12 @@ export const conditionSchema = z.object({
 });
 export type Condition = z.infer<typeof conditionSchema>;
 
-const empty = (v: unknown) =>
-  v === undefined || v === null || v === "" || v === false || (typeof v === "string" && !v.trim()) || (Array.isArray(v) && !v.length);
+const empty = (v: Row["cells"][string]) =>
+  v === undefined || v === null || v === "" || v === false || (isCellText(v) && !v.trim()) || (Array.isArray(v) && !v.length);
 const number = (v: string) => Number(v.replace(",", "."));
 
 // Is a condition met by the answers so far?
-export function conditionMet(c: Condition | undefined, values: Record<string, unknown>) {
+export function conditionMet(c: Condition | undefined, values: Row["cells"]) {
   if (!c) return true;
   const v = values[c.field];
   const list = Array.isArray(v) ? v.map(String) : empty(v) ? [] : [String(v)];
@@ -65,15 +67,15 @@ export type LogicResult = {
   // Properties of hidden questions: not required, answers dropped.
   hiddenFields: Set<string>;
   // The answers of shown questions only.
-  answers: Record<string, unknown>;
+  answers: Row["cells"];
 };
 
 // Conditions look at the answers of shown questions only, so hiding a
 // question also hides what depends on it.
-export function evaluateLogic(items: LogicItem[], values: Record<string, unknown>): LogicResult {
+export function evaluateLogic(items: LogicItem[], values: Row["cells"]): LogicResult {
   const shown = new Set<string>(),
     hiddenFields = new Set<string>(),
-    answers: Record<string, unknown> = {};
+    answers: Row["cells"] = {};
   let pageHidden = false;
   for (const item of items) {
     if (item.kind === "page") {
@@ -106,12 +108,12 @@ export function logicPages<T extends LogicItem>(items: T[], result: LogicResult)
 }
 
 // An answer as plain text (for placeholders and e-mails).
-export function answerText(value: unknown): string {
+export function answerText(value: Row["cells"][string]): string {
   if (value === undefined || value === null) return "";
-  if (typeof value === "boolean") return value ? "✓" : "";
+  if (value === true || value === false) return value ? "✓" : "";
   if (Array.isArray(value))
     return value
-      .map((v) => (v && typeof v === "object" && "text" in v ? String((v as { text: unknown }).text) : String(v)))
+      .map((v) => ((z.util.isObject(v) || Array.isArray(v)) && "text" in v ? String(v.text) : String(v)))
       .filter(Boolean)
       .join(", ");
   return String(value).trim();
@@ -127,7 +129,7 @@ export function fillPlaceholders(text: string, answer: (name: string) => string 
   });
 }
 // Answers by question name, from the properties and the values.
-export function answersByName(fields: { id: string; name: string; type?: string }[], values: Record<string, unknown>) {
+export function answersByName(fields: { id: string; name: string; type?: string }[], values: Row["cells"]) {
   const byName = new Map<string, string>();
   for (const f of fields) {
     // People, relations and files are ids, not readable answers.

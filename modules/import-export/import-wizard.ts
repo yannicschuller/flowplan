@@ -208,7 +208,7 @@ const NOTION_ID = /\s[0-9a-f]{32}(\.[a-z]+)?(\/|$)/i;
 // Which source a ZIP comes from, by its names (modules/import-export/importers/parse-import.ts
 // detectSource reads the contents as well; the server decides again for
 // the sources it reads).
-export function zipSource(names: readonly string[]): { source: ImportSourceId; sure: boolean } {
+export function zipSource(names: readonly string[]): Detection {
   const list = names.filter((n) => !isZipJunk(n) && !n.endsWith("/"));
   const has = (re: RegExp) => list.some((n) => re.test(n));
   const all = (re: RegExp) => list.length > 0 && list.every((n) => re.test(n));
@@ -301,14 +301,16 @@ export type TrackerSummary = { kind: "jira" | "trello"; name: string; records: n
 export function trackerSummary(fileName: string, text: string, parseCsv: (text: string) => { rows: Record<string, string>[]; columns: string[] }): TrackerSummary {
   if (/\.json$/i.test(fileName) || text.trimStart().startsWith("{")) {
     try {
-      const board = JSON.parse(text) as { name?: string; cards?: { closed?: boolean }[]; lists?: unknown[]; actions?: { type?: string }[] };
-      if (!Array.isArray(board.cards)) return null;
+      const board = JSON.parse(text);
+      if (!Array.isArray(board?.cards)) return null;
+      const actions = board.actions || [];
+      if (!Array.isArray(actions)) return null;
       return {
         kind: "trello",
         name: board.name || fileName.replace(/\.json$/i, ""),
         records: board.cards.length,
         lists: Array.isArray(board.lists) ? board.lists.length : 0,
-        comments: (board.actions || []).filter((a) => a?.type === "commentCard").length,
+        comments: actions.filter((a) => a?.type === "commentCard").length,
       };
     } catch {
       return null;

@@ -33,6 +33,7 @@
 //   is a conditional write, so two rounds at once never send a mail twice
 //   or delete twice.
 // - Every step is in the activity log and in the security events.
+import type { CommandRunner } from "@/modules/platform/command-runner";
 import { displayDate } from "@/modules/shared/display-date";
 import { randomBytes } from "node:crypto";
 import { z } from "zod";
@@ -179,9 +180,9 @@ async function sharedContent(userId: string) {
 
 // The dialog before marking: how many, the day, how many have content in
 // shared workspaces (it stays as "Gelöschtes Konto"), how many are left out.
-export async function unconfirmedPlan(admin: Identity, input: unknown, locale: Locale, now = Date.now()) {
+export async function unconfirmedPlan(admin: Identity, input: Parameters<CommandRunner>[1], locale: Locale, now = Date.now()) {
   requireAvailable(locale);
-  const ids = idsSchema.parse((input as { userIds?: unknown })?.userIds);
+  const ids = idsSchema.parse(input?.userIds);
   const list = await candidates(now, ids);
   const admins = new Set(await adminUserIds());
   const markable = list.filter((c) => !exemption(c, admins, admin.id));
@@ -265,10 +266,10 @@ async function mark(admin: Identity | null, list: Candidate[], now: number) {
   return { marked, due };
 }
 
-export async function markUnconfirmed(admin: Identity, input: unknown, locale: Locale, now = Date.now()) {
+export async function markUnconfirmed(admin: Identity, input: Parameters<CommandRunner>[1], locale: Locale, now = Date.now()) {
   if (!admin.isAdmin || admin.apiScope) throw new HttpError(403, "Administrator-Gruppe erforderlich.");
   requireAvailable(locale);
-  const ids = idsSchema.parse((input as { userIds?: unknown })?.userIds);
+  const ids = idsSchema.parse(input?.userIds);
   return await mark(admin, await candidates(now, ids), now);
 }
 
@@ -301,10 +302,12 @@ export async function resendKeepLink(user: Identity, locale: Locale, now = Date.
   return { email: c.email, due: c.due! };
 }
 
+type UnconfirmedDeletions = { marked: string[]; reminded: string[]; deleted: string[]; ended: string[] };
+
 // One round of the job: the automatic rule, the reminders and the
 // deletions that are due.
 export async function runUnconfirmedDeletions(now = Date.now()) {
-  const done = { marked: [] as string[], reminded: [] as string[], deleted: [] as string[], ended: [] as string[] };
+  const done: UnconfirmedDeletions = { marked: [], reminded: [], deleted: [], ended: [] };
   // Nobody is reminded or deleted without e-mail: the markings wait.
   if (!unconfirmedDeletionAvailable()) return done;
   // Markings of accounts that no longer count (confirmed, linked to SSO,
@@ -356,7 +359,7 @@ export async function runUnconfirmedDeletions(now = Date.now()) {
   return done;
 }
 
-const runtime = globalThis as unknown as { flowplanUnconfirmedTimer?: ReturnType<typeof setInterval> };
+const runtime: typeof globalThis & { flowplanUnconfirmedTimer?: ReturnType<typeof setInterval> } = globalThis;
 // Hourly (FLOWPLAN_UNCONFIRMED_CHECK_MS for the browser specs), on the
 // leader only.
 export function startUnconfirmedWorker() {

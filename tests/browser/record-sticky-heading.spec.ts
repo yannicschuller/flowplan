@@ -11,7 +11,7 @@ test("the record's heading stays at the top while the content scrolls", async ({
   const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
   await page.request.post("/api/auth/demo", { headers: { origin } });
   const boot = await (await page.request.get("/api/bootstrap")).json();
-  const command = async (data: Record<string, unknown>) => {
+  const command = async <Input extends { action: string }>(data: Input) => {
     const response = await page.request.post("/api/command", { headers: { origin }, data });
     expect(response.ok(), await response.text()).toBe(true);
     return response.json();
@@ -45,7 +45,9 @@ test("the record's heading stays at the top while the content scrolls", async ({
     await expect(editor).toBeVisible({ timeout: 30_000 }); // After a page load: the editor loads anew.
     if (mode === "center") {
       await editor.evaluate((el, html) => {
-        (el as HTMLElement & { editor: TiptapLike }).editor.chain().insertContent(html).run();
+        const { editor }: Element & { editor?: TiptapLike } = el;
+        if (!editor) throw new Error("Missing ProseMirror editor");
+        editor.chain().insertContent(html).run();
       }, html);
     }
     await expect.poll(() => editor.locator("p").count(), { timeout: 15_000 }).toBeGreaterThanOrEqual(40);

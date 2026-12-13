@@ -12,7 +12,7 @@ test("the profile language wins over an old cookie without reloading", async ({ 
   const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
   await page.request.post("/api/auth/demo", { headers: { origin } });
   const boot = await (await page.request.get("/api/bootstrap")).json();
-  const command = (data: Record<string, unknown>) =>
+  const command = <Input extends { action: string }>(data: Input) =>
     page.request.post("/api/command", { headers: { origin }, data: { workspaceId: boot.workspace.id, ...data } });
   expect((await command({ action: "profile.language", language: "ja" })).ok()).toBe(true);
   try {

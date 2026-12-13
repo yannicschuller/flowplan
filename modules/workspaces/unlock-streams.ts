@@ -11,14 +11,16 @@
 //   then, and every event sent after that moment waits for the re-check
 //   (an unlock renewed meanwhile lets it through, in order; an expired one
 //   closes the stream and drops it).
+import { z } from "zod";
 import { onBus, publish } from "@/modules/platform/cluster/bus";
 
 type Watcher = { unlockKey: string; spaceId: string; revoke: () => void };
-const hub = globalThis as unknown as { flowplanUnlockStreams?: Set<Watcher>; flowplanUnlockBus?: boolean };
+const hub: typeof globalThis & { flowplanUnlockStreams?: Set<Watcher>; flowplanUnlockBus?: boolean } = globalThis;
 const watchers = (hub.flowplanUnlockStreams ??= new Set());
 
 function closeHere(unlockKey: string | null, spaceId: string | null) {
-  for (const w of [...watchers])
+  const snapshot = [...watchers];
+  for (const w of snapshot)
     if ((unlockKey === null || w.unlockKey === unlockKey) && (spaceId === null || w.spaceId === spaceId)) {
       watchers.delete(w);
       try {
@@ -26,11 +28,14 @@ function closeHere(unlockKey: string | null, spaceId: string | null) {
       } catch {}
     }
 }
+const unlockId = z.string().nullable().catch(null);
+const unlockTarget = z.object({ unlockKey: unlockId, spaceId: unlockId });
 if (!hub.flowplanUnlockBus) {
   hub.flowplanUnlockBus = true;
   onBus("unlock", (payload) => {
-    const p = payload as { unlockKey?: string | null; spaceId?: string | null };
-    closeHere(typeof p.unlockKey === "string" ? p.unlockKey : null, typeof p.spaceId === "string" ? p.spaceId : null);
+    if (payload == null) return;
+    const target = unlockTarget.safeParse(payload).data;
+    closeHere(target?.unlockKey ?? null, target?.spaceId ?? null);
   });
 }
 
@@ -73,7 +78,7 @@ export function guardUnlockedStream(options: {
   const schedule = () => {
     if (timer) clearTimeout(timer);
     // setTimeout holds at most about 24.8 days; an unlock lasts minutes.
-    timer = setTimeout(() => void check(), Math.max(0, Math.min(until - Date.now(), 2_147_000_000)));
+    timer = setTimeout(recheck, Math.max(0, Math.min(until - Date.now(), 2_147_000_000)));
     timer.unref?.();
   };
   const check = async () => {
@@ -95,6 +100,12 @@ export function guardUnlockedStream(options: {
     }
     schedule();
   };
+  const recheck = () => {
+    check().catch((error) => {
+      forget();
+      console.error("Protected stream check failed", error);
+    });
+  };
   schedule();
   const send = (chunk: string) => {
     if (done) return;
@@ -104,7 +115,7 @@ export function guardUnlockedStream(options: {
     }
     if (Date.now() < until) return options.send(chunk);
     pending = [chunk];
-    void check();
+    recheck();
   };
   return { send, forget };
 }

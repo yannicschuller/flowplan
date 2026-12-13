@@ -14,6 +14,8 @@
 // deeper ones as a link; a page embedding itself (directly or through
 // others) shows a note. On published pages and share links the content
 // comes through the link (only pages the link shares, modules/publishing/publication.ts).
+import { useSubscription } from "@/modules/ui/ui/effects";
+import { documentError, documentFailed } from "./document-action";
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentType } from "react";
 import { createRoot } from "react-dom/client";
 import { ArrowSquareOut, ArrowsClockwise, GearSix, LockSimple } from "@phosphor-icons/react";
@@ -86,7 +88,7 @@ async function fetchEmbed(source: string, blockId: string, heading: string, shar
   // Through the link: only pages it shares (the server left out the rest).
   const response = await fetch(`/api/share/${encodeURIComponent(shareToken)}?pageId=${encodeURIComponent(source)}`, { cache: "no-store", credentials: "same-origin" });
   if (!response.ok) return { state: "missing" };
-  const data = (await response.json()) as { title?: string; html?: string };
+  const data: { title?: string; html?: string } = await response.json();
   const page = { id: source, title: String(data.title || ""), icon: "", kind: "document" };
   const part = sharedSection(String(data.html || ""), blockId, heading);
   if (!part) return { state: "section-missing", page };
@@ -160,14 +162,17 @@ export default function PageEmbedView({
       setResult(next);
       setError("");
     } catch (e) {
-      if (mine === request.current) setError((e as Error).message);
+      if (mine === request.current) setError(documentError(e));
     } finally {
       if (mine === request.current) setLoading(false);
     }
   }, [blocked, pageId, blockId, heading, shareToken]);
-  useEffect(() => {
+  useSubscription(() => {
     setResult(null);
-    void load();
+    setError("");
+    setLoading(false);
+    load().catch(documentFailed);
+    return () => { request.current++; };
   }, [load]);
   // The section found by its heading's text: its block id is kept from now
   // on (a renamed heading stays embedded).
@@ -192,7 +197,7 @@ export default function PageEmbedView({
         timer = null;
         if (document.visibilityState === "hidden") return;
         last = Date.now();
-        void loadRef.current();
+        loadRef.current().catch(documentFailed);
       }, wait);
     };
     window.addEventListener("flowplan:workspace-changed", changed);
@@ -226,7 +231,7 @@ export default function PageEmbedView({
           </span>
         )}
         {shown && (
-          <button type="button" className="icon-button page-embed-refresh" aria-label={t("Neu laden", "Reload")} title={t("Neu laden", "Reload")} disabled={loading} onClick={() => void load()}>
+          <button type="button" className="icon-button page-embed-refresh" aria-label={t("Neu laden", "Reload")} title={t("Neu laden", "Reload")} disabled={loading} onClick={load}>
             <ArrowsClockwise size={15} />
           </button>
         )}
@@ -317,7 +322,7 @@ function EmbedPicker({
     setOutline(null);
     if (!chosen) return;
     let alive = true;
-    void fetchEmbed(chosen, "", "", undefined, true)
+    fetchEmbed(chosen, "", "", undefined, true)
       .then((r) => alive && setOutline(r.outline || []))
       .catch(() => alive && setOutline([]));
     return () => {
@@ -340,7 +345,7 @@ function EmbedPicker({
   const chosenPage = pages().find((p) => p.id === chosen);
   return (
     <div className="page-embed-picker gap-fixed-8 m-[theme(--spacing-fixed-8)_0] p-fixed-10 rounded-[theme(--spacing-fixed-8)] [background:var(--surface)] [font-family:var(--font-ui)] [font-size:var(--text-base)]">
-      <label className="page-embed-field [display:grid] gap-fixed-4 min-w-[0]">
+      <label className="page-embed-field display-grid gap-fixed-4 min-w-[0]">
         <span className="page-embed-label text-secondary-text [font-size:var(--text-md)] [font-weight:600]">{t("Seite", "Page")}</span>
         <input
           ref={input}
@@ -382,7 +387,7 @@ function EmbedPicker({
         </ul>
       )}
       {chosen && (
-        <label className="page-embed-field [display:grid] gap-fixed-4 min-w-[0]">
+        <label className="page-embed-field display-grid gap-fixed-4 min-w-[0]">
           <span className="page-embed-label text-secondary-text [font-size:var(--text-md)] [font-weight:600]">{t("Abschnitt", "Section")}</span>
           <Select value={section} onChange={(e) => setSection(e.target.value)} disabled={!outline}>
             <option value="">{t("Ganze Seite", "Whole page")}</option>

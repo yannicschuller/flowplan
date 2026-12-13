@@ -17,9 +17,9 @@
 // whole units. Board data comes from every client, so everything here is
 // checked before it is drawn, counted or exported; wrong values are dropped.
 // Client-safe: no server imports.
-import { rackWidths, type RackWidth, portTypes, type PortType, type Face, type RackPort, type RackData, deviceKinds, type DeviceKind, type DeviceData, cableTypes, type CableType, type CableData } from "@/modules/document-model/whiteboard-model-types";
+import { z } from "zod";
+import { rackWidths, type RackWidth, portTypes, type PortType, type Face, type RackPort, type RackData, deviceKinds, type DeviceKind, type DeviceData, cableTypes, type CableType, type CableData, type ConnectorEnd, type WhiteboardItem } from "@/modules/document-model/whiteboard-model-types";
 export { rackWidths, type RackWidth, portTypes, type PortType, type Face, type RackPort, type RackData, deviceKinds, type DeviceKind, type DeviceData, cableTypes, type CableType, type CableData } from "@/modules/document-model/whiteboard-model-types";
-import type { ConnectorEnd, WhiteboardItem } from "@/modules/document-model/whiteboard-model-types";
 import type { Point } from "./point";
 import { CSV_FORMULA } from "@/modules/shared/cell-text";
 
@@ -39,7 +39,7 @@ export type PortCategory = (typeof portCategories)[number];
 export const portCategory = (type: PortType): PortCategory =>
   ["c13", "c14", "c19", "c20", "schuko", "dc"].includes(type) ? "power" : ["sfp", "sfp+", "sfp28", "qsfp+", "qsfp28", "lc", "sc", "mpo"].includes(type) ? "fibre" : "network";
 // Port type names (technical, the same in every language).
-export const portTypeNames: Record<PortType, string> = {
+export const portTypeNames = {
   rj45: "RJ45",
   sfp: "SFP",
   "sfp+": "SFP+",
@@ -57,14 +57,14 @@ export const portTypeNames: Record<PortType, string> = {
   c20: "C20",
   schuko: "Schuko",
   dc: "DC",
-};
+} satisfies Record<PortType, string>;
 // A port of a network interface (copper or a transceiver cage) has its own
 // MAC address and may carry an IP address; patch panel connectors, console,
 // USB and power ports do not.
 export const nicPortTypes: readonly PortType[] = ["rj45", "sfp", "sfp+", "sfp28", "qsfp+", "qsfp28"];
 export const nicPort = (type: PortType) => nicPortTypes.includes(type);
 // i18n-table: 1 – names of device kinds
-export const deviceKindNames: Record<DeviceKind, [string, string]> = {
+export const deviceKindNames = {
   server: ["Server", "Server"],
   switch: ["Switch", "Switch"],
   patch: ["Patchfeld", "Patch panel"],
@@ -77,7 +77,7 @@ export const deviceKindNames: Record<DeviceKind, [string, string]> = {
   cable: ["Kabelführung", "Cable manager"],
   shelf: ["Fachboden", "Shelf"],
   other: ["Sonstiges", "Other"],
-};
+} satisfies Record<DeviceKind, [string, string]>;
 // Suggestions for the roles of a device (#187); a role is stored as typed,
 // so these are only proposals in the person's language.
 // i18n-table: 1 – suggested device roles
@@ -104,7 +104,7 @@ export const roleSuggestions: [string, string][] = [
   ["Produktion", "Production"],
 ];
 // Cable type names (technical, the same in every language).
-export const cableTypeNames: Record<CableType, string> = {
+export const cableTypeNames = {
   cat5e: "Cat5e",
   cat6: "Cat6",
   cat6a: "Cat6a",
@@ -119,11 +119,11 @@ export const cableTypeNames: Record<CableType, string> = {
   power: "Power",
   console: "Console",
   other: "Other",
-};
+} satisfies Record<CableType, string>;
 export const cableCategory = (type: CableType): PortCategory =>
   type === "power" ? "power" : ["om3", "om4", "om5", "os2", "aoc"].includes(type) ? "fibre" : "network";
 // Usual jacket colours: OM3 aqua, OM4 violet, OS2 yellow, power black.
-const cableTypeColors: Record<CableType, string> = {
+const cableTypeColors = {
   cat5e: "#868e96",
   cat6: "#1c7ed6",
   cat6a: "#4263eb",
@@ -138,7 +138,7 @@ const cableTypeColors: Record<CableType, string> = {
   power: "#212529",
   console: "#748ffc",
   other: "#495057",
-};
+} satisfies Record<CableType, string>;
 export const cableColors = ["#1c7ed6", "#e03131", "#2f9e44", "#f59f00", "#ae3ec9", "#15aabf", "#f76707", "#e64980", "#868e96", "#212529", "#f8f9fa"];
 export const cableStyle = (cable: CableData) => ({
   color: cable.color || cableTypeColors[cable.type],
@@ -147,7 +147,7 @@ export const cableStyle = (cable: CableData) => ({
 });
 // A cable type that suits the ports at its ends.
 export function cableTypeFor(a?: PortType, b?: PortType): CableType {
-  const types = [a, b].filter(Boolean) as PortType[];
+  const types = [a, b].filter((port) => !!port);
   if (types.some((t) => portCategory(t) === "power")) return "power";
   if (types.includes("console")) return "console";
   if (types.some((t) => ["lc", "sc", "mpo"].includes(t))) return "om4";
@@ -159,15 +159,20 @@ export function cableTypeFor(a?: PortType, b?: PortType): CableType {
 
 const ID = /^[\w-]{1,64}$/;
 const COLOR = /^#[0-9a-f]{3,8}$/i;
-const str = (v: unknown, max: number) => (typeof v === "string" && v.trim() ? v.slice(0, max) : undefined);
-const num = (v: unknown, min: number, max: number) => (typeof v === "number" && Number.isFinite(v) && v >= min && v <= max ? v : undefined);
-const int = (v: unknown, min: number, max: number) => {
+type RackValue = z.JSONType | undefined;
+const isText = (v: RackValue): v is string => z.util.getParsedType(v) === "string";
+const validId = (v: RackValue): v is string => isText(v) && ID.test(v);
+const validColor = (v: RackValue): v is string => isText(v) && COLOR.test(v);
+const str = (v: RackValue, max: number) => (isText(v) && v.trim() ? v.slice(0, max) : undefined);
+const isFiniteNumber = (v: RackValue): v is number => Number.isFinite(v);
+const num = (v: RackValue, min: number, max: number) => (isFiniteNumber(v) && v >= min && v <= max ? v : undefined);
+const int = (v: RackValue, min: number, max: number) => {
   const n = num(v, min, max);
   return n === undefined ? undefined : Math.round(n);
 };
-const pick = <T extends string>(v: unknown, list: readonly T[]) => (list.includes(v as T) ? (v as T) : undefined);
-const compact = <T extends Record<string, unknown>>(o: T) => {
-  for (const key of Object.keys(o)) if (o[key] === undefined) delete o[key];
+const pick = <T extends string | number>(v: RackValue, list: readonly T[]) => list.find((entry) => entry === v);
+const compact = <T extends RackData | DeviceData | RackPort | CableData>(o: T) => {
+  for (const key in o) if (Object.hasOwn(o, key) && o[key] === undefined) delete o[key];
   return o;
 };
 export const MAX_PORTS = 200;
@@ -196,8 +201,8 @@ function ipv6(text: string) {
 }
 // An IPv4 or IPv6 address, optionally with a prefix length ("10.0.0.5/24",
 // "2001:db8::1/64"), trimmed – or null when it is none.
-export function cleanIp(raw: unknown): string | null {
-  if (typeof raw !== "string") return null;
+export function cleanIp(raw: RackValue): string | null {
+  if (!isText(raw)) return null;
   const text = raw.trim();
   const [address, prefix, extra] = text.split("/");
   if (extra !== undefined || !address) return null;
@@ -221,26 +226,26 @@ export function parseIps(text: string) {
 }
 // A MAC address in any usual spelling (aa:bb:cc:dd:ee:ff, AA-BB-CC-DD-EE-FF,
 // aabb.ccdd.eeff, aabbccddeeff) as aa:bb:cc:dd:ee:ff – or null.
-export function normalizeMac(raw: unknown): string | null {
-  if (typeof raw !== "string") return null;
+export function normalizeMac(raw: RackValue): string | null {
+  if (!isText(raw)) return null;
   const text = raw.trim();
   if (!/^[0-9a-f]{2}([:-]?)[0-9a-f]{2}(?:\1[0-9a-f]{2}){4}$/i.test(text) && !/^[0-9a-f]{4}\.[0-9a-f]{4}\.[0-9a-f]{4}$/i.test(text)) return null;
   const hex = text.replace(/[:.-]/g, "").toLowerCase();
   return hex.match(/../g)!.join(":");
 }
 // Role tags: trimmed, without doubles (ignoring case), as typed otherwise.
-export function cleanRoles(raw: unknown): string[] | undefined {
+export function cleanRoles(raw: RackValue): string[] | undefined {
   if (!Array.isArray(raw)) return undefined;
   const out: string[] = [];
   for (const r of raw) {
-    if (typeof r !== "string") continue;
+    if (!isText(r)) continue;
     const role = r.replace(/\s+/g, " ").trim().slice(0, MAX_ROLE_LENGTH);
     if (role && !out.some((o) => o.toLowerCase() === role.toLowerCase())) out.push(role);
     if (out.length >= MAX_ROLES) break;
   }
   return out.length ? out : undefined;
 }
-function cleanIps(raw: unknown): string[] | undefined {
+function cleanIps(raw: RackValue): string[] | undefined {
   if (!Array.isArray(raw)) return undefined;
   const out: string[] = [];
   for (const r of raw) {
@@ -250,10 +255,14 @@ function cleanIps(raw: unknown): string[] | undefined {
   }
   return out.length ? out : undefined;
 }
-export function cleanPort(raw: unknown): RackPort | null {
-  if (!raw || typeof raw !== "object") return null;
-  const p = raw as Record<string, unknown>;
-  const id = typeof p.id === "string" && ID.test(p.id) ? p.id : null;
+function rackFields(raw: RackValue): Record<string, z.JSONType> | null {
+  if (Array.isArray(raw)) return { length: raw.length };
+  return z.util.isObject(raw) ? raw : null;
+}
+export function cleanPort(raw: RackValue): RackPort | null {
+  const p = rackFields(raw);
+  if (!p) return null;
+  const id = validId(p.id) ? p.id : null;
   const type = pick(p.type, portTypes);
   if (!id || !type) return null;
   const nic = nicPort(type);
@@ -274,21 +283,23 @@ export function withoutAddresses(device: DeviceData): DeviceData {
   const { hostname: _h, ips: _i, mac: _m, ...rest } = device;
   return { ...rest, ports: device.ports.map(({ mac: _pm, ip: _pi, ...port }) => port) };
 }
-export function cleanRack(raw: unknown): RackData | null {
-  if (!raw || typeof raw !== "object") return null;
-  const r = raw as Record<string, unknown>;
+export function cleanRack(raw: RackValue): RackData | null {
+  const r = rackFields(raw);
+  if (!r) return null;
   return compact({
     u: int(r.u, 1, RACK_MAX_U) ?? 42,
-    width: (rackWidths as readonly number[]).includes(r.width as number) ? (r.width as RackWidth) : 19,
+    width: pick(r.width, rackWidths) ?? 19,
     location: str(r.location, 120),
     face: pick(r.face, ["front", "rear"] as const),
     maxPowerW: num(r.maxPowerW, 1, 1e6),
     maxWeightKg: num(r.maxWeightKg, 1, 1e5),
   });
 }
-export function cleanDevice(raw: unknown): DeviceData | null {
-  if (!raw || typeof raw !== "object") return null;
-  const d = raw as Record<string, unknown>;
+const deviceText = z.string().optional().catch(undefined);
+const deviceMeasurement = z.number().optional().catch(undefined);
+const deviceInput = z.transform((raw): DeviceData | null => {
+  const d = Array.isArray(raw) ? {} : raw;
+  if (!z.util.isObject(d)) return null;
   const ports: RackPort[] = [];
   const seen = new Set<string>();
   for (const p of Array.isArray(d.ports) ? d.ports.slice(0, MAX_PORTS) : []) {
@@ -299,30 +310,31 @@ export function cleanDevice(raw: unknown): DeviceData | null {
     }
   }
   return compact({
-    kind: pick(d.kind, deviceKinds) ?? "other",
-    height: int(d.height, 1, RACK_MAX_U) ?? 1,
-    depth: pick(d.depth, ["full", "front", "rear"] as const),
-    mount: pick(d.mount, ["rack", "left", "right"] as const),
-    hostname: str(d.hostname, 253),
-    ips: cleanIps(d.ips),
-    mac: normalizeMac(d.mac) ?? undefined,
-    roles: cleanRoles(d.roles),
-    manufacturer: str(d.manufacturer, 80),
-    model: str(d.model, 80),
-    serial: str(d.serial, 80),
-    powerW: num(d.powerW, 0, 1e5),
-    weightKg: num(d.weightKg, 0, 1e4),
-    maxPowerW: num(d.maxPowerW, 1, 1e6),
-    notes: str(d.notes, 4000),
+    kind: deviceKinds.find((kind) => kind === d.kind) ?? "other",
+    height: int(deviceMeasurement.parse(d.height), 1, RACK_MAX_U) ?? 1,
+    depth: pick(deviceText.parse(d.depth), ["full", "front", "rear"] as const),
+    mount: pick(deviceText.parse(d.mount), ["rack", "left", "right"] as const),
+    hostname: str(deviceText.parse(d.hostname), 253),
+    ips: cleanIps(Array.isArray(d.ips) ? d.ips : undefined),
+    mac: normalizeMac(deviceText.parse(d.mac)) ?? undefined,
+    roles: cleanRoles(Array.isArray(d.roles) ? d.roles : undefined),
+    manufacturer: str(deviceText.parse(d.manufacturer), 80),
+    model: str(deviceText.parse(d.model), 80),
+    serial: str(deviceText.parse(d.serial), 80),
+    powerW: num(deviceMeasurement.parse(d.powerW), 0, 1e5),
+    weightKg: num(deviceMeasurement.parse(d.weightKg), 0, 1e4),
+    maxPowerW: num(deviceMeasurement.parse(d.maxPowerW), 1, 1e6),
+    notes: str(deviceText.parse(d.notes), 4000),
     ports,
   });
-}
-export function cleanCable(raw: unknown): CableData | null {
-  if (!raw || typeof raw !== "object") return null;
-  const c = raw as Record<string, unknown>;
+});
+export const cleanDevice = deviceInput.parse;
+export function cleanCable(raw: RackValue): CableData | null {
+  const c = rackFields(raw);
+  if (!c) return null;
   return compact({
     type: pick(c.type, cableTypes) ?? "other",
-    color: typeof c.color === "string" && COLOR.test(c.color) ? c.color : undefined,
+    color: validColor(c.color) ? c.color : undefined,
     length: num(c.length, 0, 10000),
     label: str(c.label, 80),
     vlan: str(c.vlan, 40),
@@ -331,24 +343,33 @@ export function cleanCable(raw: unknown): CableData | null {
 }
 // The rack properties of an item, checked (others as they are).
 export function cleanRackFields<T extends Partial<WhiteboardItem>>(item: T): T {
-  const out = { ...item } as T & Record<string, unknown>;
-  for (const [key, clean] of [["rack", cleanRack], ["device", cleanDevice], ["cable", cleanCable]] as const) {
-    if (out[key] === undefined) continue;
-    const value = clean(out[key]);
-    if (value) (out as Record<string, unknown>)[key] = value;
-    else delete out[key];
+  const out = { ...item };
+  if (out.rack !== undefined) {
+    const rack = cleanRack(out.rack);
+    if (rack) out.rack = rack;
+    else delete out.rack;
   }
-  if (out.rackId !== undefined && !(typeof out.rackId === "string" && ID.test(out.rackId))) delete out.rackId;
+  if (out.device !== undefined) {
+    const device = cleanDevice(out.device);
+    if (device) out.device = device;
+    else delete out.device;
+  }
+  if (out.cable !== undefined) {
+    const cable = cleanCable(out.cable);
+    if (cable) out.cable = cable;
+    else delete out.cable;
+  }
+  if (out.rackId !== undefined && !validId(out.rackId)) delete out.rackId;
   if (out.u !== undefined) {
     const u = int(out.u, 1, RACK_MAX_U);
     if (u === undefined) delete out.u;
     else out.u = u;
   }
   for (const end of ["from", "to"] as const) {
-    const e = out[end] as ConnectorEnd | undefined;
-    if (e?.port !== undefined && !(typeof e.port === "string" && ID.test(e.port))) {
+    const e = out[end];
+    if (e?.port !== undefined && !validId(e.port)) {
       const { port: _, ...rest } = e;
-      out[end] = rest as never;
+      out[end] = rest;
     }
   }
   return out;
@@ -356,8 +377,8 @@ export function cleanRackFields<T extends Partial<WhiteboardItem>>(item: T): T {
 
 // ---- layout ----
 
-export const rackOf = (item: WhiteboardItem) => (item.type === "rack" ? cleanRack(item.rack) || { u: 42, width: 19 as RackWidth } : null);
-export const deviceOf = (item: WhiteboardItem) => (item.type === "device" ? cleanDevice(item.device) || { kind: "other" as DeviceKind, height: 1, ports: [] } : null);
+export const rackOf = (item: WhiteboardItem) => (item.type === "rack" ? cleanRack(item.rack) || { u: 42, width: 19 } : null);
+export const deviceOf = (item: WhiteboardItem) => (item.type === "device" ? cleanDevice(item.device) || { kind: "other", height: 1, ports: [] } : null);
 export function rackSize(rack: RackData) {
   return { w: (RACK_SIDE + RACK_RAIL) * 2 + innerWidth(rack.width), h: RACK_HEADER + rack.u * RACK_U + RACK_FOOTER };
 }
@@ -623,7 +644,7 @@ export const isCable = (item: WhiteboardItem) => item.type === "connector" && (!
 export function resolveCables(items: WhiteboardItem[], map = new Map(items.map((i) => [i.id, i]))): ResolvedCable[] {
   return items
     .filter(isCable)
-    .map((item) => ({ item, cable: cleanCable(item.cable) || { type: "other" as CableType }, a: endOf(item.from, map), b: endOf(item.to, map) }));
+    .map((item) => ({ item, cable: cleanCable(item.cable) || { type: "other" }, a: endOf(item.from, map), b: endOf(item.to, map) }));
 }
 const portKey = (deviceId: string, portId: string) => `${deviceId}:${portId}`;
 // Which cables sit on each port ("device:port" → cable ids).
@@ -836,7 +857,7 @@ export type CableRow = {
   notes: string;
 };
 export const deviceName = (item: WhiteboardItem, t: T) => (item.text || "").trim() || t("Gerät", "Device");
-export const rackName = (item: WhiteboardItem, t: T) => (item.text || "").trim() || "Rack";
+export const rackName = (item: WhiteboardItem, _t: T) => (item.text || "").trim() || "Rack";
 const endName = (end: CableEnd | null, t: T) => (end ? `${deviceName(end.device, t)}${end.port ? ` · ${end.port.name}` : ""}` : "–");
 export function cableRows(items: WhiteboardItem[], t: T): CableRow[] {
   return resolveCables(items).map((c) => ({
@@ -886,7 +907,7 @@ export function portRows(items: WhiteboardItem[], t: T): PortRow[] {
 }
 // A CSV cell: quoted when needed; text that a spreadsheet would run as a
 // formula gets a leading apostrophe.
-export const csvCell = (value: unknown) => {
+export const csvCell = (value: string | number | null | undefined) => {
   let text = value === null || value === undefined ? "" : String(value);
   if (CSV_FORMULA.test(text)) text = `'${text}`;
   return /[",;\n\r]/.test(text) ? `"${text.replaceAll('"', '""')}"` : text;
@@ -928,7 +949,7 @@ export function racksJson(items: WhiteboardItem[], chosen?: Set<string>) {
       color: d.fill,
       rack: d.rackId,
       u: d.u,
-      ...(d.rackId ? {} : { x: at(d.x, ox), y: at(d.y, oy) }),
+      ...(!d.rackId && { x: at(d.x, ox), y: at(d.y, oy) }),
       ...deviceOf(d)!,
     })),
     cables: cables.map((c) => ({ id: c.item.id, a: { device: c.a!.device.id, port: c.item.from?.port }, b: { device: c.b!.device.id, port: c.item.to?.port }, ...c.cable })),
@@ -937,28 +958,37 @@ export function racksJson(items: WhiteboardItem[], chosen?: Set<string>) {
 export class RackJsonError extends Error {}
 // A file of racksJson (or of the NetBox import) as board drafts with local
 // ids; everything is checked like board data.
-export function parseRacksJson(text: string | unknown) {
-  let raw: unknown = text;
-  if (typeof text === "string") {
+const rackFile = z.transform((input): JsonItem[] => {
+  let raw = input;
+  const text = z.string().safeParse(input);
+  if (text.success) {
     try {
-      raw = JSON.parse(text);
+      raw = JSON.parse(text.data);
     } catch {
       throw new RackJsonError("json");
     }
   }
-  const data = raw as { format?: unknown; racks?: unknown; devices?: unknown; cables?: unknown };
-  if (!data || typeof data !== "object" || data.format !== RACK_JSON_FORMAT) throw new RackJsonError("format");
-  const list = (v: unknown, max: number) => (Array.isArray(v) ? v.slice(0, max) : []) as Record<string, unknown>[];
+  const data = raw;
+  if (!z.util.isObject(data) || data.format !== RACK_JSON_FORMAT) throw new RackJsonError("format");
+  const list = (key: "racks" | "devices" | "cables", max: number): z.JSONType[] => {
+    const entries = data[key];
+    return Array.isArray(entries) ? entries.slice(0, max) : [];
+  };
   const drafts: JsonItem[] = [];
   const ids = new Map<string, string>();
-  const local = (prefix: string, raw: unknown) => {
-    const key = `${prefix}:${String(raw)}`;
-    if (!ids.has(key)) ids.set(key, `${prefix}${ids.size + 1}`);
-    return ids.get(key)!;
+  const local = (prefix: "r" | "d" | "c", sourceId: RackValue) => {
+    const key = `${prefix}:${String(sourceId)}`;
+    const existing = ids.get(key);
+    if (existing) return existing;
+    const id = `${prefix}${ids.size + 1}`;
+    ids.set(key, id);
+    return id;
   };
   let x = 0;
-  for (const r of list(data.racks, 200)) {
-    const rack = cleanRack(r)!;
+  for (const entry of list("racks", 200)) {
+    const r = rackFields(entry);
+    const rack = cleanRack(entry);
+    if (!r || !rack) throw new TypeError("Invalid rack");
     const size = rackSize(rack);
     const px = num(r.x, -1e6, 1e6),
       py = num(r.y, -1e6, 1e6);
@@ -967,8 +997,10 @@ export function parseRacksJson(text: string | unknown) {
   }
   const deviceIds = new Set<string>();
   let fx = x;
-  for (const d of list(data.devices, 5000)) {
-    const device = cleanDevice(d)!;
+  for (const entry of list("devices", 5000)) {
+    const d = rackFields(entry);
+    const device = cleanDevice(entry);
+    if (!d || !device) throw new TypeError("Invalid device");
     const rackId = d.rack !== undefined && d.rack !== null ? ids.get(`r:${String(d.rack)}`) : undefined;
     const id = local("d", d.id);
     deviceIds.add(id);
@@ -982,40 +1014,43 @@ export function parseRacksJson(text: string | unknown) {
       w: innerWidth(19),
       h: device.height * RACK_U,
       text: str(d.name, 200) || "",
-      ...(typeof d.color === "string" && COLOR.test(d.color) ? { fill: d.color } : {}),
-      ...(rackId ? { rackId, u: int(d.u, 1, RACK_MAX_U) ?? 1 } : {}),
+      ...(validColor(d.color) && { fill: d.color }),
+      ...(!!rackId && { rackId, u: int(d.u, 1, RACK_MAX_U) ?? 1 }),
       device,
     });
     if (!rackId && px === undefined) fx += innerWidth(19) + 40;
   }
-  for (const c of list(data.cables, 20000)) {
-    const a = (c.a || {}) as Record<string, unknown>,
-      b = (c.b || {}) as Record<string, unknown>;
-    const da = ids.get(`d:${String(a.device)}`),
-      db = ids.get(`d:${String(b.device)}`);
+  for (const entry of list("cables", 20000)) {
+    const c = rackFields(entry);
+    if (entry === null || entry === undefined) throw new TypeError("Invalid cable");
+    const a = rackFields(c?.a),
+      b = rackFields(c?.b);
+    const da = ids.get(`d:${String(a?.device)}`),
+      db = ids.get(`d:${String(b?.device)}`);
     if (!da || !db || !deviceIds.has(da) || !deviceIds.has(db)) continue;
-    const pa = typeof a.port === "string" && ID.test(a.port) ? a.port : undefined,
-      pb = typeof b.port === "string" && ID.test(b.port) ? b.port : undefined;
+    const pa = validId(a?.port) ? a.port : undefined,
+      pb = validId(b?.port) ? b.port : undefined;
     drafts.push({
-      id: local("c", c.id),
+      id: local("c", c?.id),
       type: "connector",
       x: 0,
       y: 0,
       w: 0,
       h: 0,
-      from: { id: da, x: 0, y: 0, ...(pa ? { port: pa } : {}) },
-      to: { id: db, x: 0, y: 0, ...(pb ? { port: pb } : {}) },
+      from: { id: da, x: 0, y: 0, ...(!!pa && { port: pa }) },
+      to: { id: db, x: 0, y: 0, ...(!!pb && { port: pb }) },
       endArrow: false,
-      cable: cleanCable(c)!,
+      cable: cleanCable(entry)!,
     });
   }
   if (!drafts.length) throw new RackJsonError("empty");
   return drafts;
-}
+});
+export const parseRacksJson = rackFile.parse;
 // Connector ends of drafts lie where their ports are once laid out, so the
 // drafts' bounds (and where they are placed) come out right.
 export function settleCableEnds<D extends JsonItem>(drafts: D[]): D[] {
-  const laid = applyRackLayout(drafts.map((d) => ({ z: 0, ...d }) as WhiteboardItem));
+  const laid = applyRackLayout(drafts.map((d): WhiteboardItem => ({ z: 0, ...d })));
   const map = new Map(laid.map((i) => [i.id, i]));
   return drafts.map((d) => {
     if (d.type !== "connector") return d;
@@ -1052,15 +1087,15 @@ export function remapRack<T extends Partial<WhiteboardItem>>(item: T, ids: Map<s
 export function rackItemText(item: Partial<WhiteboardItem>): string[] {
   if (item.type === "rack") {
     const r = cleanRack(item.rack);
-    return [r?.location].filter(Boolean) as string[];
+    return [r?.location].filter((value) => value !== undefined);
   }
   if (item.type === "device") {
     const d = cleanDevice(item.device);
     if (!d) return [];
-    return [d.hostname, ...(d.ips || []), d.mac, ...(d.roles || []), d.manufacturer, d.model, d.serial, ...d.ports.flatMap((p) => [p.label, p.vlan, p.mac, p.ip])].filter(Boolean) as string[];
+    return [d.hostname, ...(d.ips || []), d.mac, ...(d.roles || []), d.manufacturer, d.model, d.serial, ...d.ports.flatMap((p) => [p.label, p.vlan, p.mac, p.ip])].filter((value) => value !== undefined);
   }
   const c = item.type === "connector" ? cleanCable(item.cable) : null;
-  return c ? ([c.label, c.vlan].filter(Boolean) as string[]) : [];
+  return c ? [c.label, c.vlan].filter((value) => value !== undefined) : [];
 }
 // One device in one line (AI sources, the board's text): name, place, kind
 // and roles, how it is reached, model, power, weight and its ports.
@@ -1115,8 +1150,8 @@ export function racksText(items: WhiteboardItem[], t: T) {
 export function racksMarkdown(items: WhiteboardItem[], t: T, esc: (text: string) => string) {
   if (!hasRacks(items)) return "";
   const laid = applyRackLayout(items);
-  const cell = (v: unknown) => esc(String(v ?? "").replace(/\s+/g, " ").trim()) || " ";
-  const table = (head: string[], rows: unknown[][]) =>
+  const cell = (v: string) => esc(String(v ?? "").replace(/\s+/g, " ").trim()) || " ";
+  const table = (head: string[], rows: string[][]) =>
     [`| ${head.map(cell).join(" | ")} |`, `| ${head.map(() => "---").join(" | ")} |`, ...rows.map((r) => `| ${r.map(cell).join(" | ")} |`)].join("\n");
   const totals = rackTotals(laid);
   const out: string[] = [];

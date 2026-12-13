@@ -12,8 +12,10 @@
 //
 // Guests of edit links (no account) write plain text, as before; they
 // share one identity per link, so they edit and delete nothing.
+import { errorText } from "@/modules/platform/error-message";
 import { displayDateTime } from "@/modules/shared/display-date";
-import { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
+import { lazy, Suspense, useEffectEvent, useMemo, useRef, useState, type RefObject } from "react";
+import { useLayoutSync, useSubscription } from "@/modules/ui/ui/effects";
 import { Check, PencilSimple, Trash, X } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { Avatar, Modal } from "@/modules/ui/ui/ui";
@@ -41,28 +43,27 @@ const CommentComposer = lazy(() => import("@/modules/editor-kit/ui/comment-compo
 const titles = new Map<string, string | null>();
 const asked = new Set<string>();
 const titleListeners = new Set<() => void>();
+function requestMentionTitles(pageId: string, wanted: string) {
+  const list = wanted.split(",");
+  list.forEach((k) => asked.add(`${pageId}|${k}`));
+  fetch(`/api/whiteboards/${pageId}/comments?mentions=${encodeURIComponent(wanted)}`, { cache: "no-store" })
+    .then((r) => (r.ok ? r.json() : { titles: {} }))
+    .then((data: { titles?: Record<string, string | null> }) => {
+      for (const k of list) titles.set(`${pageId}|${k}`, data.titles?.[k] ?? null);
+      titleListeners.forEach((l) => l());
+    })
+    .catch(() => list.forEach((k) => asked.delete(`${pageId}|${k}`)));
+}
 function useMentionTitles(pageId: string, keys: string[], enabled: boolean) {
   const [, bump] = useState(0);
-  useEffect(() => {
+  const wanted = keys.filter((k) => !asked.has(`${pageId}|${k}`)).join(",");
+  useSubscription(() => {
     const listener = () => bump((n) => n + 1);
     titleListeners.add(listener);
+    if (enabled && wanted) requestMentionTitles(pageId, wanted);
     return () => {
       titleListeners.delete(listener);
     };
-  }, []);
-  const missing = keys.filter((k) => !asked.has(`${pageId}|${k}`));
-  const wanted = missing.join(",");
-  useEffect(() => {
-    if (!enabled || !wanted) return;
-    const list = wanted.split(",");
-    list.forEach((k) => asked.add(`${pageId}|${k}`));
-    void fetch(`/api/whiteboards/${pageId}/comments?mentions=${encodeURIComponent(wanted)}`, { cache: "no-store" })
-      .then((r) => (r.ok ? r.json() : { titles: {} }))
-      .then((data: { titles?: Record<string, string | null> }) => {
-        for (const k of list) titles.set(`${pageId}|${k}`, data.titles?.[k] ?? null);
-        titleListeners.forEach((l) => l());
-      })
-      .catch(() => list.forEach((k) => asked.delete(`${pageId}|${k}`)));
   }, [pageId, wanted, enabled]);
   return Object.fromEntries(keys.map((k) => [k, titles.get(`${pageId}|${k}`)]));
 }
@@ -77,7 +78,7 @@ const shownContent = (m: WhiteboardMessage, known: Record<string, string | null 
 function PinColor({ value, onChange }: { value: CommentColor; onChange: (color: CommentColor) => void }) {
   const t = useT();
   const [open, setOpen] = useState(false);
-  const labels: Record<CommentColor, string> = {
+  const labels = {
     gray: t("Grau", "Grey"),
     brown: t("Braun", "Brown"),
     orange: t("Orange", "Orange"),
@@ -87,7 +88,7 @@ function PinColor({ value, onChange }: { value: CommentColor; onChange: (color: 
     purple: t("Lila", "Purple"),
     pink: t("Pink", "Pink"),
     red: t("Rot", "Red"),
-  };
+  } satisfies Record<CommentColor, string>;
   return (
     <span className="comment-color-picker inline-flex items-center gap-fixed-4 wb-comment-color">
       <button
@@ -187,7 +188,7 @@ export function BoardCommentPopover({
   const known = useMentionTitles(pageId, keys, !guest);
   // Beside the pin, inside the board: moved up when it grows (replies,
   // attachments) past the board's bottom.
-  useLayoutEffect(() => {
+  useLayoutSync(() => {
     const el = root.current;
     if (!el) return;
     const place = () => {
@@ -197,7 +198,7 @@ export function BoardCommentPopover({
       el.style.setProperty("--wb-comment-top", `${Math.round(Math.max(8, Math.min(anchor.y, bounds.height - height - 8)))}px`);
     };
     place();
-    if (typeof ResizeObserver === "undefined") return;
+    if (globalThis.ResizeObserver === undefined) return;
     const observer = new ResizeObserver(place);
     observer.observe(el);
     return () => observer.disconnect();
@@ -217,7 +218,7 @@ export function BoardCommentPopover({
     try {
       stored = content ? storedBoardMessage(content) : null;
     } catch (e) {
-      setError((e as Error).message);
+      setError(errorText(e));
       return;
     }
     const files = stored?.content.attrs?.attachments || [];
@@ -232,11 +233,13 @@ export function BoardCommentPopover({
   async function notify(messageId: string, stored: CommentNode) {
     if (!commentMentions(stored).length) return;
     await actions.flush();
-    void fetch(`/api/whiteboards/${pageId}/comments`, {
+    fetch(`/api/whiteboards/${pageId}/comments`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ notify: { item: item.id, message: messageId } }),
-    }).catch(() => {});
+    }).then((response) => {
+      if (!response.ok) console.warn("Whiteboard mention notification failed");
+    }).catch(() => console.warn("Whiteboard mention notification failed"));
   }
   async function saveEdit() {
     if (!editing || !commentReady(editing.body, editing.content)) return;
@@ -245,7 +248,7 @@ export function BoardCommentPopover({
     try {
       stored = storedBoardMessage(editing.content || plainCommentContent(editing.body));
     } catch (e) {
-      setError((e as Error).message);
+      setError(errorText(e));
       return;
     }
     const files = stored.content.attrs?.attachments || [];
@@ -330,7 +333,7 @@ export function BoardCommentPopover({
                   className="wb-comment-edit"
                   onSubmit={(e) => {
                     e.preventDefault();
-                    void saveEdit();
+                    saveEdit().catch((error: Error) => setError(error.message));
                   }}
                 >
                   <Suspense fallback={<div className="comment-input wb-comment-loading" aria-busy="true" />}>
@@ -385,7 +388,7 @@ export function BoardCommentPopover({
         <form
           onSubmit={(e) => {
             e.preventDefault();
-            void submit();
+            submit().catch((error: Error) => setError(error.message));
           }}
         >
           {rich ? (
@@ -460,7 +463,7 @@ function Preview({
   const first = messages[0];
   const keys = useMemo(() => (first ? boardMentionKeys([boardMessageContent(first)]) : []), [first]);
   const known = useMentionTitles(pageId, keys, !guest);
-  useLayoutEffect(() => {
+  useLayoutSync(() => {
     const el = root.current;
     if (!el) return;
     const vv = window.visualViewport;
@@ -475,7 +478,7 @@ function Preview({
     el.dataset.side = p.side;
     placeFixed(el, p.left, p.top);
     el.toggleAttribute("data-placed", true);
-  }, [anchor, item.id]);
+  }, [anchor]);
   const replies = Math.max(0, messages.length - 1);
   return (
     <button
@@ -495,7 +498,7 @@ function Preview({
         <Avatar name={first?.name || "?"} small />
         <strong>{first?.name || t("Unbekannt", "Unknown")}</strong>
         {!!item.resolved && (
-          <span className="comment-preview-resolved inline-flex items-center gap-fixed-3 ml-auto p-[0_theme(--spacing-fixed-6)] rounded-[var(--radius-control)] [font-size:var(--text-sm)] whitespace-nowrap">
+          <span className="comment-preview-resolved inline-flex items-center gap-fixed-3 ml-auto p-[0_theme(--spacing-fixed-6)] rounded-control [font-size:var(--text-sm)] whitespace-nowrap">
             <Check size={12} /> {t("Erledigt", "Resolved")}
           </span>
         )}
@@ -528,20 +531,18 @@ export function BoardCommentHover({
 }) {
   const [hover, setHover] = useState<{ id: string; anchor: Box } | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const byIdRef = useRef(byId);
-  byIdRef.current = byId;
+  const isComment = useEffectEvent((id: string) => byId.get(id)?.type === "comment");
   const clear = () => {
     if (timer.current) clearTimeout(timer.current);
     timer.current = null;
   };
-  useEffect(() => {
+  useSubscription(() => {
     const el = svg.current;
-    if (!el) return;
     const over = (e: PointerEvent) => {
       if (e.pointerType !== "mouse" || e.buttons) return;
-      const g = (e.target as Element | null)?.closest?.("[data-item]");
+      const g = e.target instanceof Element ? e.target.closest("[data-item]") : null;
       const id = g?.getAttribute("data-item") || "";
-      if (!g || byIdRef.current.get(id)?.type !== "comment") return;
+      if (!g || !isComment(id)) return;
       clear();
       timer.current = setTimeout(() => {
         const r = g.getBoundingClientRect();
@@ -549,7 +550,7 @@ export function BoardCommentHover({
       }, 350);
     };
     const out = (e: PointerEvent) => {
-      const g = (e.target as Element | null)?.closest?.("[data-item]");
+      const g = e.target instanceof Element ? e.target.closest("[data-item]") : null;
       if (!g || (e.relatedTarget instanceof Node && g.contains(e.relatedTarget))) return;
       clear();
       timer.current = setTimeout(() => setHover(null), 200);
@@ -558,16 +559,16 @@ export function BoardCommentHover({
       clear();
       setHover(null);
     };
-    el.addEventListener("pointerover", over);
-    el.addEventListener("pointerout", out);
-    el.addEventListener("pointerdown", hide);
-    el.addEventListener("wheel", hide, { passive: true });
+    el?.addEventListener("pointerover", over);
+    el?.addEventListener("pointerout", out);
+    el?.addEventListener("pointerdown", hide);
+    el?.addEventListener("wheel", hide, { passive: true });
     return () => {
       clear();
-      el.removeEventListener("pointerover", over);
-      el.removeEventListener("pointerout", out);
-      el.removeEventListener("pointerdown", hide);
-      el.removeEventListener("wheel", hide);
+      el?.removeEventListener("pointerover", over);
+      el?.removeEventListener("pointerout", out);
+      el?.removeEventListener("pointerdown", hide);
+      el?.removeEventListener("wheel", hide);
     };
   }, [svg]);
   const item = hover ? byId.get(hover.id) : undefined;
@@ -617,27 +618,27 @@ export function useCommentFileCleanup({
   }, [items, userId]);
   const previous = useRef<Set<string> | null>(null);
   const pending = useRef(new Set<string>());
-  const flushRef = useRef(flush);
-  flushRef.current = flush;
-  useEffect(() => {
+  const flushBoard = useEffectEvent(flush);
+  useSubscription(() => {
     const before = previous.current;
     previous.current = own;
-    if (!enabled || !before) return;
-    for (const id of before) if (!own.has(id)) pending.current.add(id);
-    // Back again (undo): nothing to do.
-    for (const id of own) pending.current.delete(id);
-    if (!pending.current.size) return;
-    const timer = setTimeout(async () => {
+    if (enabled && before) {
+      for (const id of before) if (!own.has(id)) pending.current.add(id);
+      // Back again (undo): nothing to do.
+      for (const id of own) pending.current.delete(id);
+    }
+    const timer = enabled && before && pending.current.size ? setTimeout(() => {
       const files = [...pending.current];
       pending.current.clear();
       if (!files.length) return;
-      await flushRef.current();
-      void fetch(`/api/whiteboards/${pageId}/comments`, {
+      flushBoard().then(() => fetch(`/api/whiteboards/${pageId}/comments`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ trash: files.slice(0, 100) }),
-      }).catch(() => {});
-    }, 3000);
+      })).then((response) => {
+        if (!response.ok) console.warn("Whiteboard attachment cleanup failed");
+      }).catch(() => console.warn("Whiteboard attachment cleanup failed"));
+    }, 3000) : undefined;
     return () => clearTimeout(timer);
   }, [own, enabled, pageId]);
 }

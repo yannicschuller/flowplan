@@ -7,7 +7,8 @@
 // redo, Ctrl/Cmd+D duplicates, L shows the list, F fits the view. Loaded
 // with the workflow page only (dynamic import), never on phones.
 import "@xyflow/react/dist/base.css";
-import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
+import { useCallback, useMemo, useRef, useState, type KeyboardEvent } from "react";
+import { useLayoutSync, useSubscription } from "@/modules/ui/ui/effects";
 import {
   ReactFlow,
   ReactFlowProvider,
@@ -102,7 +103,7 @@ function Flow(props: CanvasProps) {
   const flow = useReactFlow();
   // Tablets (§10.9): connect by tapping an output, then the target node.
   const [touch, setTouch] = useState(false);
-  useEffect(() => {
+  useSubscription(() => {
     const m = window.matchMedia("(pointer: coarse)");
     const on = () => setTouch(m.matches);
     on();
@@ -157,17 +158,15 @@ function Flow(props: CanvasProps) {
     [graph, ws, ctx, t, statuses, issues, selected, inline, props.marks, touch, editable, pending],
   );
   const [nodes, setNodes] = useState<CardNode[]>(derived);
-  useEffect(
-    () =>
-      setNodes((prev) => {
-        const old = new Map(prev.map((n) => [n.id, n]));
-        return derived.map((n) => {
-          const o = old.get(n.id);
-          return o ? { ...n, measured: o.measured, position: o.dragging ? o.position : n.position, dragging: o.dragging } : n;
-        });
-      }),
-    [derived],
-  );
+  const [previous, setPrevious] = useState(derived);
+  if (previous !== derived) {
+    setPrevious(derived);
+    const old = new Map(nodes.map((n) => [n.id, n]));
+    setNodes(derived.map((n) => {
+      const o = old.get(n.id);
+      return o ? { ...n, measured: o.measured, position: o.dragging ? o.position : n.position, dragging: o.dragging } : n;
+    }));
+  }
   const [selectedEdge, setSelectedEdge] = useState<string | null>(null);
   const edges = useMemo<Edge[]>(() => {
     const labels = new Map(graph.nodes.map((n) => [n.id, n.label]));
@@ -199,12 +198,15 @@ function Flow(props: CanvasProps) {
   );
   const wrapper = useRef<HTMLDivElement>(null);
   const focusedNode = () => {
-    const el = document.activeElement?.closest?.(".react-flow__node") as HTMLElement | null;
-    return el?.dataset.id || selected;
+    const el = document.activeElement?.closest?.(".react-flow__node");
+    return el?.getAttribute("data-id") || selected;
   };
+  const fitView = useCallback((initial: boolean) => {
+    const options = initial ? { padding: 0.25, maxZoom: 1.1 } : { padding: 0.2 };
+    flow.fitView({ ...options, duration: 0 }).catch(console.error);
+  }, [flow]);
   const key = (e: KeyboardEvent) => {
-    const target = e.target as HTMLElement;
-    if (target.closest("input, textarea, select, [contenteditable=true]")) return;
+    if (e.target instanceof Element && e.target.closest("input, textarea, select, [contenteditable=true]")) return;
     const mod = e.metaKey || e.ctrlKey;
     const id = focusedNode();
     const k = shortcutLetter(e);
@@ -213,8 +215,8 @@ function Flow(props: CanvasProps) {
     else if (mod && k === "d" && id && editable) props.onDuplicate(id);
     else if (mod || e.altKey) return;
     else if ((e.key === "Delete" || e.key === "Backspace") && editable) {
-      const edge = document.activeElement?.closest?.(".react-flow__edge") as HTMLElement | null;
-      const edgeId = edge?.dataset.id || selectedEdge;
+      const edge = document.activeElement?.closest?.(".react-flow__edge");
+      const edgeId = edge?.getAttribute("data-id") || selectedEdge;
       if (edgeId && (edge || !id)) {
         props.onDeleteEdge(edgeId);
         setSelectedEdge(null);
@@ -224,7 +226,7 @@ function Flow(props: CanvasProps) {
     } else if (k === "a" && editable) props.onAppend(id || null);
     else if (k === "c" && id && editable) props.onConnectDialog(id);
     else if (k === "l") props.onList();
-    else if (k === "f") void flow.fitView({ padding: 0.2, duration: 0 });
+    else if (k === "f") fitView(false);
     else if (e.key === "Escape" && selected) props.onSelect(null);
     else return;
     e.preventDefault();
@@ -232,13 +234,13 @@ function Flow(props: CanvasProps) {
   };
   // Fit the view once the nodes have their sizes.
   const fitted = useRef(false);
-  useEffect(() => {
+  useLayoutSync(() => {
     if (fitted.current || !nodes.length || !nodes.every((n) => n.measured)) return;
     fitted.current = true;
-    void flow.fitView({ padding: 0.25, maxZoom: 1.1, duration: 0 });
-  }, [nodes, flow]);
+    fitView(true);
+  }, [nodes, fitView]);
   return (
-    <div className="wf-canvas h-full min-h-[20rem] w-full" ref={wrapper} onKeyDown={key}>
+    <div className="wf-canvas h-full min-h-80 w-full" ref={wrapper} onKeyDown={key}>
       {pending && (
         <div className="wf-tapbar absolute inset-x-2.5 top-2.5 z-15 flex items-center justify-between gap-2.5 rounded-md border border-primary bg-background px-3 py-2 text-md-plus shadow-raised" role="status">
           <span>{t(`Ziel für „${graph.nodes.find((n) => n.id === pending.node)?.label || ""}“ (${portLabel(pending.port, t, graph.nodes.find((n) => n.id === pending.node))}) antippen …`, `Tap the target for “${graph.nodes.find((n) => n.id === pending.node)?.label || ""}” (${portLabel(pending.port, t, graph.nodes.find((n) => n.id === pending.node))}) …`)}</span>

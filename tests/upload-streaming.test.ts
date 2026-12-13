@@ -76,7 +76,7 @@ test("the multipart reader gives the fields and the file, whatever the chunks", 
     assert.equal(parsed.file?.name, "Bild ä.png");
     assert.equal(parsed.file?.type, "image/png");
     assert.equal(parsed.file?.size, content.length);
-    assert.ok(readFileSync(parsed.file!.path).equals(content), `content for chunks ${sizes}`);
+    assert.ok(readFileSync(parsed.file!.path).equals(content), `content for chunks ${sizes.join(",")}`);
     assert.ok(parsed.file!.head.equals(content.subarray(0, HEAD_BYTES)));
     parsed.discard();
     assert.equal(existsSync(parsed.file!.path), false);
@@ -167,7 +167,10 @@ test("a large upload streams to disk with flat memory", async () => {
   assert.equal(parsed.file!.size, total);
   assert.equal(statSync(parsed.file!.path).size, total);
   const onDisk = createHash("sha256");
-  for await (const piece of createReadStream(parsed.file!.path)) onDisk.update(piece as Buffer);
+  for await (const piece of createReadStream(parsed.file!.path)) {
+    if (!Buffer.isBuffer(piece)) throw new TypeError("Expected file bytes");
+    onDisk.update(piece);
+  }
   parsed.discard();
   assert.equal(onDisk.digest("hex"), hash.digest("hex"));
   // The file is 384 MB; what the reader held at any time stays far below.
@@ -181,12 +184,13 @@ test("idempotency hashes a large body on the way, equal to the buffered hash", a
   const sha = (v: string | Buffer) => createHash("sha256").update(v).digest("hex");
   const expected = sha(`POST\n/api/upload\n${sha(replaced)}`);
   for (const sizes of [[1, 2, 3], [17], [4096], [body.length]]) {
-    const req = new Request("http://localhost/api/upload?lang=en", { method: "POST", headers: { "content-type": contentType }, body: chunked(body, sizes), duplex: "half" } as RequestInit);
+    const init = { method: "POST", headers: { "content-type": contentType }, body: chunked(body, sizes), duplex: "half" };
+    const req = new Request("http://localhost/api/upload?lang=en", init);
     const hashing = streamedHash(req);
     const reader = req.body!.pipeThrough(hashing.through).getReader();
     while (!(await reader.read()).done);
     assert.equal(hashing.complete(), true);
-    assert.equal(hashing.digest(), expected, `chunks ${sizes}`);
+    assert.equal(hashing.digest(), expected, `chunks ${sizes.join(",")}`);
   }
 });
 
@@ -208,12 +212,13 @@ test("idempotency: an upload above the buffered limit is applied once, its retry
   const content = randomBytes(9 * 1024 * 1024);
   const request = (data: Buffer) => {
     const body = form([{ name: "file", filename: "f", data }]);
-    return new Request("http://localhost/api/upload", {
+    const init = {
       method: "POST",
       headers: { cookie: `flowplan_session=${cookie}`, "Idempotency-Key": "large-upload-1", "content-type": contentType, "content-length": String(body.length) },
       body: chunked(body, [65536]),
       duplex: "half",
-    } as RequestInit);
+    };
+    return new Request("http://localhost/api/upload", init);
   };
   const first = await upload(request(content));
   assert.deepEqual(await first.json(), { size: content.length, applied: 1 });
@@ -287,7 +292,7 @@ test("large files go into the bucket in parts and come back streamed (plain and 
     s3.largestBody.value = 0;
     const before = s3.requests.length;
     let progress = 0;
-    await putObject(config, name, path, async () => void progress++);
+    await putObject(config, name, path, async () => { progress++; });
     const object = s3.objects.get(`/bucket/flowplan/uploads/${name}`)!.body;
     assert.equal(progress, 3, "three parts");
     assert.ok(s3.requests.slice(before).some((r) => r.startsWith("POST") && r.includes("?uploads")));
@@ -324,11 +329,12 @@ test("a failed part aborts the multipart upload", async () => {
 
 test("the upload limit goes up to 10240 MB; in-memory paths keep 1 GB", () => {
   assert.equal(MAX_UPLOAD_MB, 10240);
-  const shape = instanceSettingsSchema.shape.maxUploadMb;
-  assert.equal(shape.safeParse(10240).success, true);
-  assert.equal(shape.safeParse(10241).success, false);
-  assert.equal(userLimitsSchema.shape.uploadMb.safeParse(10240).success, true);
-  assert.equal(userLimitsSchema.shape.uploadMb.safeParse(10241).success, false);
+  const uploadLimitSchema = instanceSettingsSchema.pick({ maxUploadMb: true });
+  const userUploadLimit = userLimitsSchema.pick({ uploadMb: true });
+  assert.equal(uploadLimitSchema.safeParse({ maxUploadMb: 10240 }).success, true);
+  assert.equal(uploadLimitSchema.safeParse({ maxUploadMb: 10241 }).success, false);
+  assert.equal(userUploadLimit.safeParse({ uploadMb: 10240 }).success, true);
+  assert.equal(userUploadLimit.safeParse({ uploadMb: 10241 }).success, false);
   assert.equal(IN_MEMORY_FILE_MB, 1024);
   assert.equal(importLimitMb(10240, null), 1024);
   assert.equal(importLimitMb(50, null), 100);

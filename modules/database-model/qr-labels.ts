@@ -9,14 +9,14 @@ import { pageLocationHash } from "@/modules/ui/page-location";
 // instance's address (origin and path, never a hash) with the page's hash.
 // Only ids – who opens it must be signed in and allowed to see it.
 export function itemLink(base: string, target: { pageId: string; rowId?: string }) {
-  return `${base.replace(/[#?].*$/, "")}${pageLocationHash({ pageId: target.pageId, ...(target.rowId ? { rowId: target.rowId } : {}) })}`;
+  return `${base.replace(/[#?].*$/, "")}${pageLocationHash({ pageId: target.pageId, ...(!!target.rowId && { rowId: target.rowId }) })}`;
 }
 
 export type Paper = "a4" | "letter";
-export const PAPER_SIZE: Record<Paper, { width: number; height: number }> = {
+export const PAPER_SIZE = {
   a4: { width: 210, height: 297 },
   letter: { width: 215.9, height: 279.4 },
-};
+} satisfies Record<Paper, { width: number; height: number }>;
 
 export type LabelLayout = {
   paper: Paper;
@@ -70,8 +70,10 @@ export const LABEL_LIMITS = {
 // that run past the paper's right or bottom edge (half a millimetre is
 // allowed for rounding).
 export type LayoutProblem = { kind: "range"; key: keyof typeof LABEL_LIMITS } | { kind: "width" } | { kind: "height" };
+const isLayoutKey = (key: string): key is keyof typeof LABEL_LIMITS => Object.hasOwn(LABEL_LIMITS, key);
 export function layoutProblem(layout: LabelLayout): LayoutProblem | null {
-  for (const key of Object.keys(LABEL_LIMITS) as (keyof typeof LABEL_LIMITS)[]) {
+  for (const key of Object.keys(LABEL_LIMITS)) {
+    if (!isLayoutKey(key)) continue;
     const value = layout[key],
       [min, max] = LABEL_LIMITS[key];
     if (!Number.isFinite(value) || value < min || value > max || ((key === "columns" || key === "rows") && !Number.isInteger(value)))

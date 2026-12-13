@@ -30,7 +30,7 @@ export const excluded = (login, type) =>
 
 async function api(path) {
   const res = await fetch(`https://api.github.com${path}`, {
-    headers: { accept: "application/vnd.github+json", "user-agent": "flowplan-contributors", ...(token ? { authorization: `Bearer ${token}` } : {}) },
+    headers: { accept: "application/vnd.github+json", "user-agent": "flowplan-contributors", ...(!!token && { authorization: `Bearer ${token}` }) },
   });
   if (!res.ok) throw new Error(`GitHub API ${path}: ${res.status} ${await res.text()}`);
   return res.json();

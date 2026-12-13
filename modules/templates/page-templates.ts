@@ -33,7 +33,7 @@ import { foldName } from "@/modules/shared/fold-name";
 import { isEncryptedPage } from "@/modules/auth/e2ee-server";
 import { FOR_ALL_WORKSPACES, forAllWorkspaces, mayManageTemplate, spaceRefsMessage, templateManageRefusal, TEMPLATE_REFUSALS, TEMPLATE_VISIBILITIES, type TemplateVisibility } from "@/modules/shared/template-rules";
 import { z } from "zod";
-import { and, eq, isNotNull, or, sql as dsql } from "drizzle-orm";
+import { and, eq, getTableColumns, isNotNull, or, sql as dsql } from "drizzle-orm";
 import { all, one, run, id, nowText, sql } from "@/modules/platform/db";
 import { orm } from "@/modules/platform/orm";
 import { commentsTable } from "@/modules/platform/db-schema/comments";
@@ -64,7 +64,7 @@ import {
 } from "@/modules/database-model/relation-sync";
 import { formConfigSchema } from "@/modules/database-model/form-settings";
 import { importNotebook, notebookArchiveSchema } from "@/modules/notebooks/notebook";
-import type { Identity, Page, Field, Space } from "@/modules/shared/types";
+import type { Identity, Page, Field, Row, Space } from "@/modules/shared/types";
 import { filterAsync, flatMapAsync, mapAsync } from "@/modules/shared/each-async";
 import { personCell, personIds } from "@/modules/database-model/person-values";
 import { claimTicketPrefix } from "@/modules/database-model/ticket-refs";
@@ -73,11 +73,31 @@ import { fittingStudySettings } from "@/modules/shared/study-schema";
 import { cleanRecordLayout, parseRecordLayout } from "@/modules/database-model/record-layout";
 import { withOptionColors } from "@/modules/database-model/option-colors";
 
+const templateText = z.string();
 // The icon a template may bring (imported templates, #116): an emoji or a
 // symbol, never an image of another page.
 const templateIconSchema = pageIconSchema.refine((value) => !!value && !value.startsWith("/"));
 // The content of a saved document template (applying, exchange, journals).
 export const savedDocumentTemplateSchema = z.object({ html: z.string().max(2_000_000) });
+type TemplateCommand = {
+  action?: unknown;
+  workspaceId?: unknown;
+  templateId?: unknown;
+  version?: unknown;
+  name?: unknown;
+  visibility?: unknown;
+  category?: unknown;
+  spaceId?: unknown;
+  spaceMeta?: unknown;
+  meta?: unknown;
+  private?: unknown;
+};
+type TemplateMetadata = {
+  meta?: PortableMeta;
+  database?: { fields: Field[] };
+  rows?: Pick<Row, "cells">[];
+  rowTemplates?: Pick<Row, "cells">[];
+};
 export type PageTemplate = {
   id: string;
   workspace_id: string;
@@ -113,7 +133,7 @@ export async function requireTemplateScope(user: Identity, workspaceId: string, 
 // space `spaceId` it was made in.
 export async function templateSpaceRefs(payload: string, workspaceId: string, spaceId: string | null): Promise<{ kind: MetaKind; name: string }[]> {
   if (!spaceId) return [];
-  const data = JSON.parse(payload) as { meta?: PortableMeta; database?: { fields: Field[] }; rows?: { cells: Record<string, unknown> }[]; rowTemplates?: { cells: Record<string, unknown> }[] };
+  const data: TemplateMetadata = JSON.parse(payload);
   const refs = new Map<string, { kind: MetaKind; name: string }>();
   for (const t of data.meta?.tags ?? []) if (t.space) refs.set(metaKey("tag", t.name), { kind: "tag", name: t.name });
   for (const p of data.meta?.properties ?? []) if (p.space) refs.set(metaKey("property", p.name), { kind: "property", name: p.name });
@@ -122,7 +142,11 @@ export async function templateSpaceRefs(payload: string, workspaceId: string, sp
   for (const row of [...(data.rows ?? []), ...(data.rowTemplates ?? [])])
     for (const f of fields) {
       const value = row.cells?.[f.id];
-      if (Array.isArray(value)) for (const v of value) if (typeof v === "string" && own.has(foldName(v))) refs.set(metaKey("tag", v), { kind: "tag", name: v });
+      if (!Array.isArray(value)) continue;
+      for (const entry of value) {
+        const name = templateText.safeParse(entry).data;
+        if (name !== undefined && own.has(foldName(name))) refs.set(metaKey("tag", name), { kind: "tag", name });
+      }
     }
   return [...refs.values()];
 }
@@ -133,16 +157,25 @@ export async function stripSpaceRefs(payload: string, refs: { kind: MetaKind; na
 }
 export async function requireTemplate(
   user: Identity,
-  templateId: unknown,
+  templateId: TemplateCommand["templateId"],
   workspaceId: string,
   includeDeleted = false,
-) {
+): Promise<PageTemplate> {
   // The old row type: a template always has its workspace, name, kind, payload and creator.
-  const [template] = (await orm
-    .select()
+  const [template] = await orm
+    .select({
+      ...getTableColumns(templatesTable),
+      workspace_id: dsql<PageTemplate["workspace_id"]>`${templatesTable.workspace_id}`,
+      name: dsql<PageTemplate["name"]>`${templatesTable.name}`,
+      kind: dsql<PageTemplate["kind"]>`${templatesTable.kind}`,
+      payload: dsql<PageTemplate["payload"]>`${templatesTable.payload}`,
+      created_by: dsql<PageTemplate["created_by"]>`${templatesTable.created_by}`,
+      visibility: dsql<TemplateVisibility>`${templatesTable.visibility}`,
+      category: dsql<TemplateCategory>`${templatesTable.category}`,
+    })
     .from(templatesTable)
     .where(eq(templatesTable.id, z.string().uuid().parse(templateId)))
-    .limit(1)) as PageTemplate[];
+    .limit(1);
   if (!template || (template.deleted_at && !includeDeleted))
     throw new HttpError(404, "Vorlage fehlt.");
   if (
@@ -261,7 +294,7 @@ export async function applyPageTemplate(
           attrs.href = `/#page=${page.id}`;
         return { tagName, attribs: attrs };
       });
-    const rewriteCells = async (values: Record<string, unknown>) =>
+    const rewriteCells = async (values: Row["cells"]) =>
       Object.fromEntries(
         await mapAsync(fields
           .filter(
@@ -273,8 +306,9 @@ export async function applyPageTemplate(
               const target = nextFields.find(
                 (n) => n.id === f.id,
               )?.relationPage;
-              value = await flatMapAsync((Array.isArray(value) ? value : []), async (rid) => {
-                if (typeof rid !== "string" || !target) return [];
+              value = await flatMapAsync((Array.isArray(value) ? value : []), async (entry) => {
+                const rid = templateText.safeParse(entry).data;
+                if (rid === undefined || !target) return [];
                 if (f.relationPage === source.database.page_id)
                   return rowMap.has(rid) ? [rowMap.get(rid)!] : [];
                 return (await orm.select({ id: rowsTable.id }).from(rowsTable).where(and(eq(rowsTable.id, rid), eq(rowsTable.page_id, target))).limit(1)).length
@@ -410,10 +444,15 @@ export async function databaseTemplateExtras(user: Identity, page: Page) {
     ),
     rowTemplates: await mapAsync(
       // The old row type: is_default is 0 or 1 (DEFAULT 0).
-      (await orm
-        .select({ name: rowTemplatesTable.name, cells: rowTemplatesTable.cells, html: rowTemplatesTable.html, is_default: rowTemplatesTable.is_default })
+      await orm
+        .select({
+          name: rowTemplatesTable.name,
+          cells: rowTemplatesTable.cells,
+          html: rowTemplatesTable.html,
+          is_default: dsql`${rowTemplatesTable.is_default}`.mapWith(rowTemplatesTable.is_default),
+        })
         .from(rowTemplatesTable)
-        .where(eq(rowTemplatesTable.page_id, pageId))) as { name: string; cells: string; html: string; is_default: number }[],
+        .where(eq(rowTemplatesTable.page_id, pageId)),
       // Without the values of properties hidden from the person saving.
       async (t) => ({ ...t, cells: await readableTemplateCells(user, page, t.cells) }),
     ),
@@ -443,15 +482,18 @@ export async function listPageTemplates(user: Identity, workspaceId: string) {
     user.id,
     workspaceId,
   ), async (t) => t.workspace_id !== workspaceId || t.created_by === user.id || await canSeeScopedTemplate(user, t)))
-    .map(({ workspace_id, icon, ...t }) => ({
-    ...t,
-    space_id: workspace_id === workspaceId ? (t.space_id ?? null) : null,
-    ...(t.space_id && workspace_id === workspaceId ? { space_name: spaces.get(t.space_id)?.name ?? "" } : {}),
-    ...(typeof icon === "string" && templateIconSchema.safeParse(icon).success ? { icon } : {}),
-    // Instance templates from other workspaces are only used, not managed.
-    shared: workspace_id !== workspaceId,
-    can_manage: mayManageTemplate(user, role, { ...t, workspace_id }, workspaceId),
-  }));
+    .map(({ workspace_id, icon, ...t }) => {
+      const parsedIcon = templateIconSchema.safeParse(icon);
+      return {
+        ...t,
+        space_id: workspace_id === workspaceId ? (t.space_id ?? null) : null,
+        ...(!!t.space_id && workspace_id === workspaceId && { space_name: spaces.get(t.space_id)?.name ?? "" }),
+        ...(parsedIcon.success && { icon: parsedIcon.data }),
+        // Instance templates from other workspaces are only used, not managed.
+        shared: workspace_id !== workspaceId,
+        can_manage: mayManageTemplate(user, role, { ...t, workspace_id }, workspaceId),
+      };
+    });
 }
 // A template as the gallery lists it (modules/templates/ui/saved-templates.tsx).
 export type ListedTemplate = Awaited<ReturnType<typeof listPageTemplates>>[number];
@@ -459,7 +501,7 @@ export type ListedTemplate = Awaited<ReturnType<typeof listPageTemplates>>[numbe
 // the template (modules/shared/template-rules.ts, templateManageRefusal).
 export async function managePageTemplate(
   user: Identity,
-  input: Record<string, unknown>,
+  input: TemplateCommand,
 ) {
   const workspaceId = z.string().uuid().parse(input.workspaceId);
   const template = await requireTemplate(user, input.templateId, workspaceId, true);
@@ -515,7 +557,7 @@ export async function managePageTemplate(
 // without its space's tags and definitions (refused unless `spaceMeta:
 // "remove"`); for another space with them mapped, copied there (created
 // now) or removed per `meta`.
-async function rescopedPayload(user: Identity, template: PageTemplate, workspaceId: string, spaceId: string | null, input: Record<string, unknown>) {
+async function rescopedPayload(user: Identity, template: PageTemplate, workspaceId: string, spaceId: string | null, input: TemplateCommand) {
   const before = template.space_id ?? null;
   if (!spaceId) {
     const refs = await templateSpaceRefs(template.payload, workspaceId, before);
@@ -540,7 +582,7 @@ async function materializedPayload(user: Identity, template: PageTemplate, targe
 // "template.copy": { workspaceId, templateId, spaceId (null: the whole
 // workspace), name?, private?, meta?, spaceMeta? } – a copy of a template
 // for another scope, its space's tags and definitions resolved (#136).
-export async function copyPageTemplate(user: Identity, input: Record<string, unknown>) {
+export async function copyPageTemplate(user: Identity, input: TemplateCommand) {
   const workspaceId = z.string().uuid().parse(input.workspaceId);
   await requireMember(user, workspaceId, "editor");
   const template = await requireTemplate(user, input.templateId, workspaceId);
@@ -572,7 +614,7 @@ export async function copyPageTemplate(user: Identity, input: Record<string, unk
 
 // "template.dependencies": { workspaceId, templateId, spaceId } – what using
 // (or copying) the template in that space brings from its own space.
-export async function pageTemplateDependencies(user: Identity, input: Record<string, unknown>) {
+export async function pageTemplateDependencies(user: Identity, input: TemplateCommand) {
   const workspaceId = z.string().uuid().parse(input.workspaceId);
   const template = await requireTemplate(user, input.templateId, workspaceId);
   const spaceId = z.string().uuid().parse(input.spaceId);
@@ -588,7 +630,7 @@ export async function pageTemplateDependencies(user: Identity, input: Record<str
 // (applyPortableMeta in modules/documents/page-properties-server.ts), only without
 // creating anything. The computed ones (created/edited at/by) are left
 // out. Pages of end-to-end encrypted spaces carry no properties: none.
-export async function pageTemplateProperties(user: Identity, input: Record<string, unknown>): Promise<{ properties: TemplatePropertyField[] }> {
+export async function pageTemplateProperties(user: Identity, input: TemplateCommand): Promise<{ properties: TemplatePropertyField[] }> {
   const workspaceId = z.string().uuid().parse(input.workspaceId);
   const template = await requireTemplate(user, input.templateId, workspaceId);
   const spaceId = z.string().uuid().parse(input.spaceId);
@@ -612,12 +654,13 @@ export async function pageTemplateProperties(user: Identity, input: Record<strin
     let def: PagePropertyDef = stored ?? { id: "", name, type: property.type, options: [], position: 0 };
     // A copy gets the options its value needs.
     if (copy && ["select", "multiselect"].includes(def.type)) {
-      const wanted = [...(property.options || []), ...(Array.isArray(property.value) ? property.value : [property.value])].filter(
-        (v): v is string => typeof v === "string" && !!v.trim(),
-      );
+      const wanted = [...(property.options || []), ...(Array.isArray(property.value) ? property.value : [property.value])].flatMap((entry) => {
+        const option = templateText.safeParse(entry).data;
+        return option?.trim() ? [option] : [];
+      });
       def = { ...def, options: cleanOptions([...def.options, ...wanted].slice(0, MAX_OPTIONS)) };
     }
-    let value: unknown = null;
+    let value: Awaited<ReturnType<typeof parsePropertyValue>> = null;
     try {
       value = await parsePropertyValue(def, convertValue({ ...def, type: property.type }, def, property.value), workspaceId);
     } catch {

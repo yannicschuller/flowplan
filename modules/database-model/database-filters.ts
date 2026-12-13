@@ -5,10 +5,10 @@ import { calendarDay, filterCellDay, isRelativeOperator, relativeDateWindow, rel
 import { z } from "zod";
 import { cellText } from "@/modules/shared/cell-text";
 import { isFormattedText, toPlain } from "@/modules/shared/inline-markdown";
-import { isEmptyValue } from "./empty-value";
+import { isCellNumber, isEmptyValue } from "./empty-value";
 import { isFormulaError } from "@/modules/shared/formula";
 import { isTagWithin } from "@/modules/shared/tag-paths";
-import type { Field, Filter, FilterGroup, FilterNode, View } from "@/modules/shared/types";
+import type { Field, Filter, FilterGroup, FilterNode, Row, View } from "@/modules/shared/types";
 // Operators without a value to enter.
 export const valuelessOperators = new Set<string>([
   "empty",
@@ -49,8 +49,7 @@ export const filterGroupSchema = z.preprocess((input, ctx) => {
       return z.NEVER;
     }
     if (
-      node &&
-      typeof node === "object" &&
+      (z.util.isObject(node) || Array.isArray(node)) &&
       "kind" in node &&
       node.kind === "group" &&
       "rules" in node &&
@@ -140,7 +139,7 @@ export function conditionTimeZone(
     : undefined;
 }
 export function matches(
-  cells: Record<string, unknown>,
+  cells: Row["cells"],
   f: Filter,
   field?: Field,
   now: Date = new Date(),
@@ -178,7 +177,7 @@ export function matches(
     const items = Array.isArray(raw) ? raw : [];
     const complete =
       items.length > 0 &&
-      items.every((item) => !!(item as { done?: boolean })?.done);
+      items.every((item) => !!item?.done);
     return f.op === "complete" ? complete : !complete;
   }
   if (f.op === "between") {
@@ -220,7 +219,7 @@ export function matches(
         !Number.isFinite(calendarDay(v))
       )
         return false;
-      const numeric = field?.type === "number" || typeof raw === "number";
+      const numeric = field?.type === "number" || isCellNumber(raw);
       const equal =
         numeric && v.trim()
           ? !!s.trim() &&
@@ -280,7 +279,7 @@ export function matches(
   }
 }
 export function matchesFilterGroup(
-  cells: Record<string, unknown>,
+  cells: Row["cells"],
   group: FilterGroup,
   fields?: Field[],
   now: Date = new Date(),
@@ -295,7 +294,7 @@ export function matchesFilterGroup(
   };
   return group.join === "and" ? rules.every(match) : rules.some(match);
 }
-export const operatorNames: Record<Filter["op"], string> = {
+export const operatorNames = {
   in_relative: "liegt im relativen Zeitraum",
   not_in_relative: "liegt außerhalb des relativen Zeitraums",
   contains: "enthält",
@@ -322,7 +321,7 @@ export const operatorNames: Record<Filter["op"], string> = {
   unchecked: "ist nicht abgehakt",
   complete: "ist vollständig",
   incomplete: "ist unvollständig",
-};
+} satisfies Record<Filter["op"], string>;
 export function operatorsFor(field?: Field): Filter["op"][] {
   const common: Filter["op"][] = ["eq", "neq", "empty", "notempty"];
   if (isDateFieldType(field?.type))

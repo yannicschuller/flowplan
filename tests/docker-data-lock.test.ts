@@ -160,7 +160,7 @@ test("lock free with Litestream: restore under the lock, then exec replicate -ex
 for (const [processes, main] of [["3", "processes.mjs"], ["auto", "processes.mjs"], ["1", "server.js"]] as const)
   for (const litestream of [false, true])
     test(`FLOWPLAN_PROCESSES=${processes}${litestream ? " with Litestream" : ""}: node ${main}`, { skip }, async () => {
-      const b = box({ ...(litestream ? withS3 : {}), FLOWPLAN_PROCESSES: processes });
+      const b = box({ ...(litestream && withS3), FLOWPLAN_PROCESSES: processes });
       writeFileSync(join(b.dir, "processes.mjs"), "");
       const run = start(b, "sh", b.dir);
       await until("node", () => has(b, /^node /));
@@ -460,7 +460,7 @@ test("supervised path: a Litestream that dies (an OOM kill) after the app schedu
   ]);
   assert.equal(existsSync(join(b.data, "litestream-reset")), false);
   assert.match(run.output(), /Litestream stopped \(exit code 137\); the app keeps running/);
-  assert.equal(lines(b).filter((l) => /^node server\.js/.test(l)).length, 1, "the app was not restarted");
+  assert.equal(lines(b).filter((l) => l.startsWith("node server.js")).length, 1, "the app was not restarted");
   assert.equal(has(b, /^node got TERM$/), false);
   run.child.kill("SIGTERM");
   assert.equal(await run.exit, 0);
@@ -558,7 +558,7 @@ test("supervised path: Litestream's lines reach the container log and the file; 
 
 test("logs folder not writable, or FLOWPLAN_LOG_FILE=off: everything as before, Litestream's output only in the container log", { skip }, async () => {
   for (const variant of ["file", "off"] as const) {
-    const b = box({ ...withS3, FAKE_LS_SAY: "hello", ...(variant === "off" ? { FLOWPLAN_LOG_FILE: "off" } : {}) });
+    const b = box({ ...withS3, FAKE_LS_SAY: "hello", ...(variant === "off" && { FLOWPLAN_LOG_FILE: "off" }) });
     // A file where the folder would be: mkdir fails (root ignores modes).
     if (variant === "file") writeFileSync(join(b.data, "logs"), "");
     const run = start(b);

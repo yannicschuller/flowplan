@@ -3,6 +3,8 @@
 // it, as the record layout says, #449), in its dialog and on its page – the pages that sit below the record
 // (pages.parent_row_id, modules/databases/record-pages.ts), a way to add one, and a drop
 // zone for pages dragged from the sidebar.
+import type { Hosts } from "@/modules/ui/host-slots";
+import { databaseError, useDatabaseAction, useLatestRequest } from "./database-action";
 import { useState } from "react";
 import { ArrowUpRight, Plus } from "@phosphor-icons/react";
 import { pageLocationHash } from "@/modules/ui/page-location";
@@ -25,22 +27,24 @@ export function RecordSubPages({
   rowId: string;
   pages: Page[];
   editable: boolean;
-  mutate: (b: Record<string, unknown>) => Promise<unknown>;
+  mutate: Parameters<Hosts["databaseView"]["default"]>[0]["mutate"];
   onError: (message: string) => void;
   // Above the document an empty list shows only the add action, no heading.
   place?: RecordSubPagesPlace;
 }) {
   const t = useT();
-  const [busy, setBusy] = useState(false),
-    [dropping, setDropping] = useState(false);
+  const [dropping, setDropping] = useState(false);
+  const { busy, run } = useDatabaseAction(onError);
+  const start = useLatestRequest(rowId);
   const children = pages
     .filter((p) => p.parent_id === database.id && p.parent_row_id === rowId && !p.deleted_at)
     .sort((a, b) => a.position - b.position || a.id.localeCompare(b.id));
   const changed = () => window.dispatchEvent(new Event("flowplan:pages-changed"));
-  async function add() {
-    setBusy(true);
-    try {
-      const result = (await mutate({
+  function add() {
+    if (!editable) return;
+    return run(async () => {
+      const current = start();
+      const result = await mutate({
         action: "page.create",
         workspaceId: database.workspace_id,
         spaceId: database.space_id,
@@ -48,14 +52,10 @@ export function RecordSubPages({
         parentRowId: rowId,
         kind: "document",
         title: t("Ohne Titel", "Untitled"),
-      })) as { id?: string } | null;
+      });
       changed();
-      if (result?.id) location.hash = pageLocationHash({ pageId: result.id });
-    } catch (e) {
-      onError((e as Error).message);
-    } finally {
-      setBusy(false);
-    }
+      if (result instanceof Object && "id" in result && result.id && current()) location.hash = pageLocationHash({ pageId: String(result.id) });
+    });
   }
   async function moveHere(source: string) {
     if (source === database.id) return;
@@ -63,7 +63,7 @@ export function RecordSubPages({
       await mutate({ action: "page.move", pageId: source, targetId: database.id, placement: "inside", parentRowId: rowId, meta: "auto" });
       changed();
     } catch (e) {
-      onError((e as Error).message);
+      onError(databaseError(e));
     }
   }
   if (!children.length && !editable) return null;
@@ -78,14 +78,14 @@ export function RecordSubPages({
         setDropping(true);
       }}
       onDragLeave={(e) => {
-        if (!e.currentTarget.contains(e.relatedTarget as Node)) setDropping(false);
+        if (!(e.relatedTarget instanceof Node && e.currentTarget.contains(e.relatedTarget))) setDropping(false);
       }}
       onDrop={(e) => {
         const source = e.dataTransfer.getData("application/x-flowplan-page");
         if (!editable || !source) return;
         e.preventDefault();
         setDropping(false);
-        void moveHere(source);
+        return moveHere(source);
       }}
     >
       {!bare && <h3>{t("Unterseiten", "Sub-pages")}</h3>}
@@ -98,7 +98,7 @@ export function RecordSubPages({
           </a>
         ))}
         {editable && (
-          <button type="button" className="text-button" disabled={busy} onClick={() => void add()}>
+          <button type="button" className="text-button" disabled={busy} onClick={add}>
             <Plus size={16} />
             {t("Unterseite hinzufügen", "Add sub-page")}
           </button>

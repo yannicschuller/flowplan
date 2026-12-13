@@ -1,4 +1,4 @@
-export const state = globalThis as unknown as {
+type StorageState = {
   flowplanStorage?: {
     draining: boolean;
     again: boolean;
@@ -9,6 +9,8 @@ export const state = globalThis as unknown as {
     unlisten?: () => void;
   };
 };
+const holder: typeof globalThis & StorageState = globalThis;
+export const state: StorageState = holder;
 
 // The database is closed and opened again (modules/platform/db.ts, reopenDatabase).
 export function stopStorage() {

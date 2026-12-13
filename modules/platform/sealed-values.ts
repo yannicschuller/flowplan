@@ -1,3 +1,4 @@
+import { z } from "zod";
 // Integration secrets kept at rest sealed (modules/platform/secret-box.ts): the signing
 // secret and address of a webhook (chat webhook addresses of Slack, Discord
 // or Teams are the credential themselves), and the token and secret of a
@@ -9,7 +10,9 @@ import { createHash } from "node:crypto";
 import { openSecret, sealSecret } from "./secret-box";
 
 const PREFIX = "fps1:";
-export const isSealed = (value: unknown): value is string => typeof value === "string" && value.startsWith(PREFIX);
+const sealedText = z.string().startsWith(PREFIX);
+const tokenPair = z.object({ token: z.string(), secret: z.string() });
+export const isSealed = <T>(value: T): value is T & string => sealedText.safeParse(value).success;
 // The plain value; an unsealed value from before is returned unchanged.
 // Throws when a sealed value does not open here (another key, another row).
 export const openStored = (value: string, aad: string) => (isSealed(value) ? openSecret(value, aad) : value);
@@ -44,9 +47,8 @@ export function openGit(pageId: string, git: StoredGit | undefined) {
   if (!git) return null;
   if (!git.sealed) return git.token && git.secret ? { token: git.token, secret: git.secret, createdAt: git.createdAt } : null;
   try {
-    const plain = JSON.parse(openSecret(git.sealed, gitAad(pageId))) as { token?: unknown; secret?: unknown };
-    if (typeof plain.token !== "string" || typeof plain.secret !== "string") return null;
-    return { token: plain.token, secret: plain.secret, createdAt: git.createdAt };
+    const plain = tokenPair.safeParse(JSON.parse(openSecret(git.sealed, gitAad(pageId))));
+    return plain.success ? { ...plain.data, createdAt: git.createdAt } : null;
   } catch {
     return null;
   }
@@ -80,7 +82,7 @@ export const workflowHookTokenHash = (token: string) => createHash("sha256").upd
 export const sealWorkflowCredential = (credentialId: string, secret: Record<string, string>) => sealSecret(JSON.stringify(secret), workflowCredentialAad(credentialId));
 export function openWorkflowCredential(row: { id: string; sealed: string }): Record<string, string> | null {
   try {
-    return JSON.parse(openSecret(row.sealed, workflowCredentialAad(row.id))) as Record<string, string>;
+    return JSON.parse(openSecret(row.sealed, workflowCredentialAad(row.id)));
   } catch {
     return null;
   }
@@ -88,8 +90,7 @@ export function openWorkflowCredential(row: { id: string; sealed: string }): Rec
 export const sealWorkflowHook = (hookId: string, value: { token: string; secret: string }) => sealSecret(JSON.stringify(value), workflowHookAad(hookId));
 export function openWorkflowHook(row: { id: string; sealed: string }): { token: string; secret: string } | null {
   try {
-    const v = JSON.parse(openSecret(row.sealed, workflowHookAad(row.id))) as { token?: unknown; secret?: unknown };
-    return typeof v.token === "string" && typeof v.secret === "string" ? { token: v.token, secret: v.secret } : null;
+    return tokenPair.safeParse(JSON.parse(openSecret(row.sealed, workflowHookAad(row.id)))).data ?? null;
   } catch {
     return null;
   }

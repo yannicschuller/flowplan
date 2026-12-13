@@ -9,7 +9,10 @@
 // document beside it, or put there with "Einfügen", it becomes a picture
 // with a caption that links back to the page (modules/ui/pdf-clip.ts). Loaded on
 // first use, with pdf.js and the ink code.
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffectEvent, useRef, useState, useSyncExternalStore } from "react";
+import { errorMessage } from "@/modules/platform/error-message";
+import { useEventListener } from "@/modules/ui/ui/browser-effects";
+import { useSubscription } from "@/modules/ui/ui/effects";
 import {
   ArrowSquareOut,
   ArrowsOut,
@@ -23,6 +26,9 @@ import {
   Plus,
   X,
 } from "@phosphor-icons/react";
+import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
+import { useLiveRef } from "@/modules/ui/ui/use-live-ref";
+import { useResizeMeasure } from "@/modules/ui/ui/observer-effects";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { cn } from "@/modules/ui/cn";
 import { SidePanel } from "@/modules/settings-kit/ui/side-panel";
@@ -196,12 +202,16 @@ function PdfPanelDocument({ src, title, page, request }: { src: string; title: s
   const annotating = mode === "pen";
   const ann = usePdfAnnotations(src, title, annotating);
   const { editor, ink, save, notice, setNotice } = ann;
+  const pendingInk = ink?.canEdit && editor.dirty ? editor.doc : null;
+  const saveDirty = useEffectEvent(() => {
+    if (pendingInk) save().catch(() => console.warn("PDF annotation save failed"));
+  });
   // Ink shortcuts act here only while the panel was touched last.
   const [focused, setFocused] = useState(true);
-  useEffect(() => {
+  useSubscription(() => {
     const root = scroller.current?.closest<HTMLElement>(".side-panel");
     const update = (event: Event) => {
-      const inside = !!root?.contains(event.target as Node);
+      const inside = event.target instanceof Node && !!root?.contains(event.target);
       setPanelInkFocus(inside);
       setFocused(inside);
     };
@@ -212,92 +222,84 @@ function PdfPanelDocument({ src, title, page, request }: { src: string; title: s
       setPanelInkFocus(false);
       document.removeEventListener("pointerdown", update, true);
       document.removeEventListener("focusin", update);
+      saveDirty();
     };
   }, []);
   useInkShortcuts(editor, annotating && focused, { panel: true });
   // The pen is ready for who may edit the annotations.
-  const started = useRef(false);
-  useEffect(() => {
-    if (!ink || started.current) return;
-    started.current = true;
-    if (ink.canEdit) setMode("pen");
-  }, [ink]);
+  const [started, setStarted] = useState(false);
+  const [region, setRegion] = useState<Region | null>(null);
+  if (ink && !started) {
+    setStarted(true);
+    if (ink.canEdit) {
+      setMode("pen");
+      setRegion(null);
+    }
+  }
   // Saved as it is written: a moment after the last change, and when the
   // panel closes or shows another PDF.
-  const saveRef = useRef(save);
-  saveRef.current = save;
-  const dirty = !!ink?.canEdit && editor.dirty;
-  useEffect(() => {
-    if (!dirty) return;
-    const timer = window.setTimeout(() => void saveRef.current(), 1500);
+  useSubscription(() => {
+    const timer = pendingInk ? window.setTimeout(() => saveDirty(), 1500) : undefined;
     return () => window.clearTimeout(timer);
-  }, [dirty, editor.doc]);
-  const dirtyRef = useRef(dirty);
-  dirtyRef.current = dirty;
-  useEffect(() => () => void (dirtyRef.current && saveRef.current()), []);
+  }, [pendingInk]);
 
-  useEffect(() => {
-    let alive = true;
-    loadPdf(src)
-      .then((d) => alive && setDoc(d))
-      .catch(() => alive && setError(true));
-    return () => {
-      alive = false;
-    };
-  }, [src]);
+  const load = useCallback(() => loadPdf(src), [src]);
+  useAbortableTask(load, {
+    onStart: () => { if (!places.has(src)) places.set(src, { page: current, zoom }); },
+    onSuccess: setDoc,
+    onError: () => setError(true),
+  });
   // The page asked for (a link to it), else where it was.
-  useEffect(() => {
-    if (!doc) return;
-    const target = Math.min(doc.numPages, page || places.get(src)?.page || 1);
-    if (target < 2 && !page) return;
+  const activeRequest = useLiveRef(request);
+  useSubscription(() => {
+    const target = doc && Math.min(doc.numPages, page || places.get(src)?.page || 1);
     let tries = 0;
+    let frame: number | undefined;
     const go = () => {
+      if (target === null || activeRequest.current !== request) return;
       if (!scrollToPage(scroller.current, target) && ++tries < 20) frame = requestAnimationFrame(go);
     };
-    let frame = requestAnimationFrame(go);
-    return () => cancelAnimationFrame(frame);
-  }, [doc, page, request, src]);
-  useEffect(() => void places.set(src, { page: current, zoom }), [src, current, zoom]);
+    if (target !== null && (target >= 2 || page)) frame = requestAnimationFrame(go);
+    return () => { if (frame !== undefined) cancelAnimationFrame(frame); };
+  }, [doc, page, request, src, activeRequest]);
   // Pages fit the panel's width (it changes when the panel is dragged).
-  useEffect(() => {
-    const el = scroller.current;
-    if (!el) return;
-    const measure = () => setFitWidth(Math.max(200, Math.min(1400, el.clientWidth - 24)));
-    measure();
-    const observer = new ResizeObserver(measure);
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, []);
-  const onScroll = useCallback(() => setCurrent(currentPageOf(scroller.current)), []);
-  usePinchZoom({ scroller, content: pagesBox, sheetSelector: PAGE_SELECTOR, zoom, setZoom, limits: ZOOMS });
+  useResizeMeasure(scroller, (el) => setFitWidth(Math.max(200, Math.min(1400, el.clientWidth - 24))));
+  const onScroll = useCallback(() => {
+    const next = currentPageOf(scroller.current);
+    places.set(src, { page: next, zoom: places.get(src)?.zoom ?? 1 });
+    setCurrent(next);
+  }, [src]);
+  const zoomTo = (next: number) => {
+    places.set(src, { page: places.get(src)?.page ?? 1, zoom: next });
+    setZoom(next);
+  };
+  usePinchZoom({ scroller, content: pagesBox, sheetSelector: PAGE_SELECTOR, zoom, setZoom: zoomTo, limits: ZOOMS });
   const width = Math.round(fitWidth * zoom);
   // Links and contents (#813): links jump in "read" mode only – with the
   // pen or the lasso in hand the page takes them.
   const outline = usePdfOutline(doc);
   const [contents, setContents] = useState(false);
-  const go = (place: PdfPlace) => doc && void scrollToPlace(scroller.current, doc, place);
+  const go = (place: PdfPlace) => {
+    if (doc) scrollToPlace(scroller.current, doc, place).catch(() => console.warn("PDF link navigation failed"));
+  };
 
   // The lasso's region and its picture.
-  const [region, setRegion] = useState<Region | null>(null);
   const [clip, setClip] = useState<PdfClip | null>(null);
   const canInsert = useClipTargetPresent();
-  useEffect(() => {
-    setClip(null);
-    if (!region || !doc) return;
-    let alive = true;
-    renderRegion(doc, region)
-      .then((picture) => {
-        if (!alive) return;
-        setClip(putClip({ ...picture, points: { width: region.box.w, height: region.box.h }, src, title, page: region.page }));
-      })
-      .catch(() => alive && setNotice({ text: t("Der Bereich konnte nicht übernommen werden.", "The region could not be taken."), error: true }));
-    return () => {
-      alive = false;
-    };
-  }, [region, doc, src, title, setNotice, t]);
-  useEffect(() => {
-    if (mode !== "clip") setRegion(null);
-  }, [mode]);
+  const prepareClip = useCallback(async () => {
+    if (!region || !doc) return null;
+    const picture = await renderRegion(doc, region);
+    return { ...picture, points: { width: region.box.w, height: region.box.h }, src, title, page: region.page };
+  }, [region, doc, src, title]);
+  useAbortableTask(prepareClip, {
+    onStart: () => setClip(null),
+    onSuccess: (picture) => { if (picture) setClip(putClip(picture)); },
+    onError: () => setNotice({ text: t("Der Bereich konnte nicht übernommen werden.", "The region could not be taken."), error: true }),
+  });
+  function chooseMode(next: Mode) {
+    if (next !== "clip") setRegion(null);
+    setMode(next);
+  }
   const [inserting, setInserting] = useState(false);
   async function insert() {
     const target = clipTarget();
@@ -309,32 +311,27 @@ function PdfPanelDocument({ src, title, page, request }: { src: string; title: s
         setNotice({ text: t("Eingefügt – die Bildunterschrift führt zurück zu dieser Seite.", "Inserted – its caption leads back to this page.") });
       }
     } catch (e) {
-      setNotice({ text: (e as Error).message || t("Der Bereich konnte nicht eingefügt werden.", "The region could not be inserted."), error: true });
+      setNotice({ text: errorMessage(e) || t("Der Bereich konnte nicht eingefügt werden.", "The region could not be inserted."), error: true });
     } finally {
       setInserting(false);
     }
   }
   // Escape drops the region first (the panel stays).
-  useEffect(() => {
-    if (!region) return;
-    const key = (event: KeyboardEvent) => {
-      if (event.key !== "Escape") return;
-      event.preventDefault();
-      setRegion(null);
-    };
-    document.addEventListener("keydown", key, true);
-    return () => document.removeEventListener("keydown", key, true);
-  }, [region]);
+  useEventListener(region ? globalThis.document : null, "keydown", (event) => {
+    if (event.key !== "Escape") return;
+    event.preventDefault();
+    setRegion(null);
+  }, true);
 
   const modes = (
     <div className="flex flex-none flex-wrap items-center gap-1.5 border-b border-b-border pt-2 pr-2.5 pb-2 pl-3.5" role="group" aria-label={t("Modus des Seitenfensters", "Side panel mode")}>
       {ink?.canEdit && (
-        <button type="button" className={cn(MODE, mode === "pen" && "active")} aria-pressed={mode === "pen"} onClick={() => setMode(mode === "pen" ? "read" : "pen")} title={t("Mit Stift, Textmarker und Text anmerken – alle mit Zugriff sehen es", "Mark up with pen, highlighter and text – everyone with access sees it")}>
+        <button type="button" className={cn(MODE, mode === "pen" && "active")} aria-pressed={mode === "pen"} onClick={() => chooseMode(mode === "pen" ? "read" : "pen")} title={t("Mit Stift, Textmarker und Text anmerken – alle mit Zugriff sehen es", "Mark up with pen, highlighter and text – everyone with access sees it")}>
           <PencilSimpleLine size={15} />
           {t("Anmerken", "Annotate")}
         </button>
       )}
-      <button type="button" className={cn(MODE, mode === "clip" && "active")} aria-pressed={mode === "clip"} onClick={() => setMode(mode === "clip" ? (ink?.canEdit ? "pen" : "read") : "clip")} title={t("Einen Bereich umfahren und in die Seite daneben übernehmen", "Draw around a region and take it into the page beside")}>
+      <button type="button" className={cn(MODE, mode === "clip" && "active")} aria-pressed={mode === "clip"} onClick={() => chooseMode(mode === "clip" ? (ink?.canEdit ? "pen" : "read") : "clip")} title={t("Einen Bereich umfahren und in die Seite daneben übernehmen", "Draw around a region and take it into the page beside")}>
         <Lasso size={15} />
         {t("Bereich", "Region")}
       </button>
@@ -346,14 +343,14 @@ function PdfPanelDocument({ src, title, page, request }: { src: string; title: s
       )}
       {doc && <span className="ml-auto text-sm-plus whitespace-nowrap text-muted-foreground tabular-nums">{t(`S. ${current}/${doc.numPages}`, `p. ${current}/${doc.numPages}`)}</span>}
       <span className="inline-flex items-center gap-0">
-        <button type="button" className="icon-button size-7.5" aria-label={t("Verkleinern", "Zoom out")} title={t("Verkleinern", "Zoom out")} onClick={() => setZoom((z) => stepZoom(z, -1, ZOOMS.step, ZOOMS))}>
+        <button type="button" className="icon-button size-7.5" aria-label={t("Verkleinern", "Zoom out")} title={t("Verkleinern", "Zoom out")} onClick={() => zoomTo(stepZoom(places.get(src)?.zoom ?? 1, -1, ZOOMS.step, ZOOMS))}>
           <MagnifyingGlassMinus size={17} />
         </button>
         <span className="min-w-10.5 text-center text-sm text-muted-foreground tabular-nums">{Math.round(zoom * 100)} %</span>
-        <button type="button" className="icon-button size-7.5" aria-label={t("Vergrößern", "Zoom in")} title={t("Vergrößern", "Zoom in")} onClick={() => setZoom((z) => stepZoom(z, 1, ZOOMS.step, ZOOMS))}>
+        <button type="button" className="icon-button size-7.5" aria-label={t("Vergrößern", "Zoom in")} title={t("Vergrößern", "Zoom in")} onClick={() => zoomTo(stepZoom(places.get(src)?.zoom ?? 1, 1, ZOOMS.step, ZOOMS))}>
           <MagnifyingGlassPlus size={17} />
         </button>
-        <button type="button" className="icon-button size-7.5" aria-label={t("An Breite anpassen", "Fit to width")} title={t("An Breite anpassen", "Fit to width")} onClick={() => setZoom(1)}>
+        <button type="button" className="icon-button size-7.5" aria-label={t("An Breite anpassen", "Fit to width")} title={t("An Breite anpassen", "Fit to width")} onClick={() => zoomTo(1)}>
           <ArrowsOut size={17} />
         </button>
       </span>
@@ -404,7 +401,7 @@ function PdfPanelDocument({ src, title, page, request }: { src: string; title: s
                     <PdfPageLinks doc={doc} page={i + 1} active={mode === "read"} onPlace={go} />
                     {mode === "clip" && <LassoLayer page={i + 1} size={size} onRegion={setRegion} />}
                     {region?.page === i + 1 && (
-                      <RegionFrame region={region} clip={clip} canInsert={canInsert && !inserting} onInsert={() => void insert()} onCancel={() => setRegion(null)} />
+                      <RegionFrame region={region} clip={clip} canInsert={canInsert && !inserting} onInsert={() => { insert().catch(() => console.warn("PDF region insertion failed")); }} onCancel={() => setRegion(null)} />
                     )}
                   </>
                 )}

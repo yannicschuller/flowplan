@@ -4,7 +4,8 @@ import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { deflateRawSync } from "node:zlib";
-import type { Identity } from "../modules/shared/types";
+import type { Identity, Page } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-board-import-"));
 const { id, run, one, all } = await import("../modules/platform/db");
 const { command, bootstrap } = await import("../modules/api/api");
@@ -190,9 +191,9 @@ test("the server stores embedded pictures and creates whiteboards from files", a
   const file = Buffer.from(fixture("board.excalidraw"));
   const created = await importWhiteboardFile(owner, "Skizze.excalidraw", file, { workspaceId: wid, spaceId: space });
   assert.ok("pageId" in created);
-  const page = (await one<{ title: string; kind: string }>("SELECT title,kind FROM pages WHERE id=?", created.pageId))!;
+  const page = (await one<Page>("SELECT * FROM pages WHERE id=?", created.pageId))!;
   assert.deepEqual([page.title, page.kind], ["Skizze", "whiteboard"]);
-  const items = await whiteboardSnapshotItems({ id: created.pageId } as never);
+  const items = await whiteboardSnapshotItems(page);
   assert.equal(items.length, 11);
   const image = items.find((i) => i.type === "image")!;
   const files = await all<{ id: string; mime: string }>("SELECT id,mime FROM files WHERE page_id=?", created.pageId);
@@ -207,17 +208,17 @@ test("the server stores embedded pictures and creates whiteboards from files", a
   assert.match(html, /Start &lt;b&gt;here/);
 
   // Onto an existing board: items to place, pictures already stored.
-  const board = ((await command(owner, { action: "page.create", workspaceId: wid, spaceId: space, title: "Board", kind: "whiteboard" })) as { id: string }).id;
+  const board = createdResult(await command(owner, { action: "page.create", workspaceId: wid, spaceId: space, title: "Board", kind: "whiteboard" })).id;
   const onto = await importWhiteboardFile(owner, "x.drawio", Buffer.from(fixture("board-compressed.drawio")), { pageId: board });
   assert.ok("items" in onto && Array.isArray(onto.items));
-  const drawn = (onto as { items: { type: string; src?: string }[] }).items;
+  const drawn = onto.items;
   assert.match(drawn.find((i) => i.type === "image")!.src!, /^\/api\/files\/[\w-]+$/);
   await assert.rejects(importWhiteboardFile(reader, "x.drawio", Buffer.from(fixture("board.drawio")), { pageId: board }), (e: any) => e.status === 403);
   await assert.rejects(
     importWhiteboardFile(reader, "x.drawio", Buffer.from(fixture("board.drawio")), { workspaceId: wid, spaceId: space }),
     (e: any) => e.status === 403,
   );
-  const doc = ((await command(owner, { action: "page.create", workspaceId: wid, spaceId: space, title: "Doc" })) as { id: string }).id;
+  const doc = createdResult(await command(owner, { action: "page.create", workspaceId: wid, spaceId: space, title: "Doc" })).id;
   await assert.rejects(importWhiteboardFile(owner, "x.drawio", Buffer.from(fixture("board.drawio")), { pageId: doc }), (e: any) => e.status === 400);
   await assert.rejects(importWhiteboardFile(owner, "x.txt", Buffer.from("nothing"), { pageId: board }), (e: any) => e.status === 400);
 });
@@ -235,8 +236,8 @@ test("Excalidraw files inside a ZIP export become whiteboard pages", async () =>
   assert.equal(result.pages, 4);
   assert.equal(result.files, 2);
   const page = async (title: string) =>
-    (await one<{ id: string; kind: string; parent_id: string | null }>(
-      "SELECT id,kind,parent_id FROM pages WHERE workspace_id=? AND title=? AND deleted_at IS NULL ORDER BY seq DESC",
+    (await one<Page>(
+      "SELECT * FROM pages WHERE workspace_id=? AND title=? AND deleted_at IS NULL ORDER BY seq DESC",
       wid,
       title,
     ))!;
@@ -244,10 +245,10 @@ test("Excalidraw files inside a ZIP export become whiteboard pages", async () =>
     flow = await page("Ablauf");
   assert.equal(sketch.kind, "whiteboard");
   assert.equal(sketch.parent_id, (await page("Projekt")).id);
-  assert.equal((await whiteboardSnapshotItems({ id: sketch.id } as never)).length, 11);
-  assert.ok((await whiteboardSnapshotItems({ id: flow.id } as never)).some((i) => i.text === "Zweite Seite & mehr"));
+  assert.equal((await whiteboardSnapshotItems(sketch)).length, 11);
+  assert.ok((await whiteboardSnapshotItems(flow)).some((i) => i.text === "Zweite Seite & mehr"));
   // A drawing that cannot be read still arrives, with a note saying why.
-  const broken = await whiteboardSnapshotItems({ id: (await page("Kaputt")).id } as never);
+  const broken = await whiteboardSnapshotItems(await page("Kaputt"));
   assert.match(broken[0].text || "", /Kaputt\.excalidraw: .*JSON/);
 });
 

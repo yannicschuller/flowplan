@@ -38,7 +38,8 @@ async function fakeIosKeyboard(page: Page) {
     const innerHeight = Object.getOwnPropertyDescriptor(window, "innerHeight") ?? Object.getOwnPropertyDescriptor(Window.prototype, "innerHeight");
     const fullHeight = () => (innerHeight?.get ? innerHeight.get.call(window) : document.documentElement.clientHeight);
     Object.defineProperty(window, "innerHeight", { configurable: true, get: () => fullHeight() - (state.height === null ? 0 : state.offsetTop) });
-    (window as unknown as { __keyboard: (height: number, offsetTop?: number) => void }).__keyboard = (height, offsetTop = 0) => {
+    const w: Window & { __keyboard?: (height: number, offsetTop?: number) => void } = window;
+    w.__keyboard = (height, offsetTop = 0) => {
       state.height = height ? fullHeight() - height : null;
       state.offsetTop = height ? offsetTop : 0;
       target.dispatchEvent(new Event("resize"));
@@ -47,7 +48,11 @@ async function fakeIosKeyboard(page: Page) {
   });
 }
 const keyboard = (page: Page, height: number, offsetTop = 0) =>
-  page.evaluate(([h, o]) => (window as unknown as { __keyboard: (h: number, o: number) => void }).__keyboard(h, o), [height, offsetTop]);
+  page.evaluate(([h, o]) => {
+    const w: Window & { __keyboard?: (h: number, o: number) => void } = window;
+    if (w.__keyboard === undefined) throw new Error("Missing __keyboard");
+    return w.__keyboard(h, o);
+  }, [height, offsetTop]);
 
 const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
 async function openDialog(page: Page) {

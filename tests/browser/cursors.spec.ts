@@ -1,3 +1,4 @@
+import type { Editor } from "@tiptap/core";
 import { test, expect, type Page, type Browser } from "@playwright/test";
 import { DatabaseSync } from "node:sqlite";
 import { randomUUID, randomBytes, createHash } from "node:crypto";
@@ -13,7 +14,7 @@ async function fixture(page: Page, browser: Browser) {
     throw new Error("Cursor tests require their isolated data directory.");
   await page.request.post("/api/auth/demo", { headers: { origin } });
   const boot = await (await page.request.get("/api/bootstrap")).json();
-  const command = async (data: Record<string, unknown>) => {
+  const command = async <Input extends { action: string }>(data: Input) => {
     const r = await page.request.post("/api/command", {
       data,
       headers: { origin },
@@ -123,9 +124,11 @@ async function fixture(page: Page, browser: Browser) {
       .poll(() =>
         p
           .locator(".tiptap")
-          .evaluate((el) =>
-            (el as HTMLElement & { editor: any }).editor.getText(),
-          ),
+          .evaluate((el) => {
+            const { editor }: Element & { editor?: Editor } = el;
+            if (!editor) throw new Error("Missing ProseMirror editor");
+            return editor.getText();
+          }),
       )
       .toContain("Alpha Bravo");
   }
@@ -149,7 +152,8 @@ async function fixture(page: Page, browser: Browser) {
 async function select(page: Page, from: number, to = from) {
   await page.locator(".tiptap").evaluate(
     (el, range) => {
-      const editor = (el as HTMLElement & { editor: any }).editor;
+      const { editor }: Element & { editor?: Editor } = el;
+      if (!editor) throw new Error("Missing ProseMirror editor");
       editor.commands.focus();
       editor.commands.setTextSelection(range);
     },
@@ -182,17 +186,22 @@ test("two users see relative cursors and selections through concurrent edits wit
       .poll(() =>
         f.other
           .locator(".tiptap")
-          .evaluate((el) =>
-            (el as HTMLElement & { editor: any }).editor.getText(),
-          ),
+          .evaluate((el) => {
+            const { editor }: Element & { editor?: Editor } = el;
+            if (!editor) throw new Error("Missing ProseMirror editor");
+            return editor.getText();
+          }),
       )
       .toContain("New Alpha");
     await expect.poll(() => selected(page)).toEqual(["Bravo"]);
     // A selection in a nested list also resolves through the shared mapping.
     await f.other.locator(".tiptap").evaluate((el) => {
-      const e = (el as HTMLElement & { editor: any }).editor;
-      e.state.doc.descendants((n: any, pos: number) => {
-        if (n.isText && n.text.startsWith("Nested"))
+      const { editor: e }: Element & { editor?: Editor } = el;
+      if (!e) throw new Error("Missing ProseMirror editor");
+      e.state.doc.descendants((n, pos) => {
+        if (!n.isText) return;
+        if (n.text === undefined) throw new Error("Missing text in text node");
+        if (n.text.startsWith("Nested"))
           e.commands.setTextSelection({ from: pos, to: pos + 6 });
       });
     });
@@ -203,7 +212,11 @@ test("two users see relative cursors and selections through concurrent edits wit
     });
     const html = await page
       .locator(".tiptap")
-      .evaluate((el) => (el as HTMLElement & { editor: any }).editor.getHTML());
+      .evaluate((el) => {
+        const { editor }: Element & { editor?: Editor } = el;
+        if (!editor) throw new Error("Missing ProseMirror editor");
+        return editor.getHTML();
+      });
     expect(html).not.toContain("collaborator");
     expect(html).not.toContain("Cursor Kollegin");
     expect(
@@ -214,7 +227,7 @@ test("two users see relative cursors and selections through concurrent edits wit
     // Blur withdraws the cursor without closing the document.
     await f.other
       .locator(".tiptap")
-      .evaluate((el) => (el as HTMLElement).blur());
+      .evaluate((el) => el.blur());
     await expect(page.locator(".collaborator-cursor")).toHaveCount(0);
     await select(f.other, 7);
     await expect(page.locator(".collaborator-cursor")).toHaveCount(1);
@@ -300,6 +313,7 @@ test("slow presence requests stay serial, tab departures clear markers, and endp
   let release = () => {};
   try {
     await f.open(page);
+    await f.other.clock.install();
     await f.open(f.other);
     let active = 0,
       max = 0,
@@ -316,11 +330,32 @@ test("slow presence requests stay serial, tab departures clear markers, and endp
       await route.continue();
       active--;
     });
+    const presenceSends = await f.other.locator(".tiptap").evaluateHandle((editor) => {
+      const tab = editor.ownerDocument.defaultView;
+      if (!tab) throw new Error("Missing editor window");
+      const original = tab.fetch;
+      const bodies: string[] = [];
+      tab.fetch = new Proxy(original, {
+        apply(target, receiver, args: Parameters<typeof fetch>) {
+          const [input, init] = args;
+          const url = input instanceof Request ? input.url : input;
+          if (URL.parse(url, tab.location.href)?.pathname === "/api/presence")
+            bodies.push(String(init?.body));
+          return target.apply(receiver, args);
+        },
+      });
+      return () => {
+        tab.fetch = original;
+        const first = bodies.findIndex((body) => JSON.parse(body).cursor);
+        return first < 0 ? 0 : bodies.length - first;
+      };
+    });
     await select(f.other, 2);
     await expect.poll(() => calls).toBe(1);
     for (let i = 3; i < 10; i++) await select(f.other, i);
     // Advance beyond the polling interval while the first request is deliberately held.
-    await page.waitForTimeout(1300);
+    await f.other.clock.runFor(1300);
+    expect(await presenceSends.evaluate((finish) => finish())).toBe(1);
     expect(calls).toBe(1);
     expect(max).toBe(1);
     release();
@@ -352,6 +387,18 @@ test("slow presence requests stay serial, tab departures clear markers, and endp
     await expect(page.locator(".collaborator-cursor")).toHaveCount(1);
     const longName = "Cursor Kollegin mit einem sehr langen Anzeigenamen";
     f.db.prepare("UPDATE users SET name=? WHERE id=?").run(longName, f.uid);
+    const heartbeat = await page.waitForRequest(
+      (request) =>
+        request.method() === "POST" &&
+        new URL(request.url()).pathname === "/api/presence" &&
+        request.postDataJSON().pageId === f.doc.id,
+    );
+    const response = await heartbeat.response();
+    if (!response) throw new Error("Observer presence request failed");
+    expect(response.ok()).toBe(true);
+    expect((await response.json()).peers).toContainEqual(
+      expect.objectContaining({ userId: f.uid, name: longName }),
+    );
     await expect(page.locator(".collaborator-name")).toHaveText(longName);
     await expect
       .poll(() =>
@@ -368,7 +415,7 @@ test("slow presence requests stay serial, tab departures clear markers, and endp
       sequence: 1,
       cursor: null,
     };
-    const post = (data: unknown, header = origin) =>
+    const post = (data: typeof base & { name?: string; padding?: string }, header = origin) =>
       page.request.post("/api/presence", { headers: { origin: header }, data });
     expect((await post({ ...base, name: "Spoof" })).status()).toBe(400);
     expect((await post(base, "https://evil.invalid")).status()).toBe(403);
@@ -405,35 +452,50 @@ test("typing with a collaborator sends the cursor with the save: about half the 
     await expect(f.other.locator(".collaborator-cursor")).toHaveCount(1);
     await select(f.other, 26);
     await expect(page.locator(".collaborator-cursor")).toHaveCount(1);
-    await page.waitForTimeout(500);
     const caret = async () =>
       await page.locator(".tiptap").evaluate((el) => {
-        const editor = (el as HTMLElement & { editor: any }).editor;
+        const { editor }: Element & { editor?: Editor } = el;
         const mark = el.querySelector(".collaborator-cursor");
-        return mark ? editor.view.posAtDOM(mark, 0) : -1;
+        if (!mark) return -1;
+        if (!editor) throw new Error("Missing ProseMirror editor");
+        return editor.view.posAtDOM(mark, 0);
       });
+    await expect.poll(caret).toBe(26);
     const typing = async (word: string) => {
       const seen = { presence: 0, saves: 0, carried: 0 };
       const count = (request: import("@playwright/test").Request) => {
         if (request.method() !== "POST") return;
         const path = new URL(request.url()).pathname;
         if (path === "/api/presence" && request.postDataJSON()?.cursor) seen.presence++;
-        if (path === "/api/command" && /document\.sync$/.test(request.postDataJSON()?.action || "")) {
+        if (path === "/api/command" && (request.postDataJSON()?.action || "").endsWith("document.sync")) {
           seen.saves++;
           if (request.postDataJSON().presence) seen.carried++;
         }
       };
+      let position = await caret();
       f.other.on("request", count);
       // One keystroke at a time, each one its own save.
       for (const char of word) {
+        const saved = f.other.waitForResponse((response) => {
+          const request = response.request();
+          return request.method() === "POST" &&
+            new URL(request.url()).pathname === "/api/command" &&
+            request.postDataJSON()?.action === "document.sync" &&
+            request.postDataJSON().pageId === f.doc.id;
+        });
         await f.other.keyboard.type(char);
-        await f.other.waitForTimeout(300);
+        expect((await saved).ok()).toBe(true);
+        position++;
+        await expect.poll(caret).toBe(position);
       }
-      await f.other.waitForTimeout(800);
-      f.other.off("request", count);
       // The others see the cursor where it is, after the text typed.
-      const head = await f.other.locator(".tiptap").evaluate((el) => (el as HTMLElement & { editor: any }).editor.state.selection.head);
+      const head = await f.other.locator(".tiptap").evaluate((el) => {
+        const { editor }: Element & { editor?: Editor } = el;
+        if (!editor) throw new Error("Missing ProseMirror editor");
+        return editor.state.selection.head;
+      });
       await expect.poll(caret).toBe(head);
+      f.other.off("request", count);
       return seen;
     };
     const now = await typing(" echo");
@@ -462,7 +524,11 @@ test("typing with a collaborator sends the cursor with the save: about half the 
     };
     f.other.on("request", presence);
     await select(f.other, 3, 8);
-    const range = await f.other.locator(".tiptap").evaluate((el) => (el as HTMLElement & { editor: any }).editor.state.doc.textBetween(3, 8));
+    const range = await f.other.locator(".tiptap").evaluate((el) => {
+      const { editor }: Element & { editor?: Editor } = el;
+      if (!editor) throw new Error("Missing ProseMirror editor");
+      return editor.state.doc.textBetween(3, 8);
+    });
     await expect.poll(() => selected(page)).toEqual([range]);
     f.other.off("request", presence);
     expect(alone).toBeGreaterThanOrEqual(1);

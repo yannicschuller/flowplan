@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { postgresUrl } from "./context";
 
 // What differs between SQLite and PostgreSQL SQL, as small helpers that
@@ -152,10 +153,34 @@ export const postgresDialect: Dialect = {
 // for the synchronous helpers of modules/platform/db.ts (`one/all/run`): SQLite unless
 // DATABASE_URL=postgres://… is set. `sql.ieq("name")` etc.
 const active = (): Dialect => (postgresUrl() ? postgresDialect : sqliteDialect);
-export const sql = Object.fromEntries(
-  (Object.keys(sqliteDialect) as (keyof Dialect)[]).map((key) => [key, key === "name" ? undefined : (...args: string[]) => (active()[key] as (...a: string[]) => string)(...args)]),
-) as unknown as Dialect;
-Object.defineProperty(sql, "name", { get: () => active().name, enumerable: true });
+export const sql: Dialect = {
+  get name() { return active().name; },
+  ieq: (...args) => active().ieq(...args),
+  nocase: (...args) => active().nocase(...args),
+  insertIgnore: (...args) => active().insertIgnore(...args),
+  upsert: (...args) => active().upsert(...args),
+  isNot: (...args) => active().isNot(...args),
+  jsonValues: (...args) => active().jsonValues(...args),
+  jsonText: (...args) => active().jsonText(...args),
+  nowText: (...args) => active().nowText(...args),
+  nowTextPlus: (...args) => active().nowTextPlus(...args),
+  nowMs: (...args) => active().nowMs(...args),
+  textMs: (...args) => active().textMs(...args),
+  greatest: (...args) => active().greatest(...args),
+  least: (...args) => active().least(...args),
+  randomHex: (...args) => active().randomHex(...args),
+  ilike: (...args) => active().ilike(...args),
+  instr: (...args) => active().instr(...args),
+  jsonKey: (...args) => active().jsonKey(...args),
+  jsonGroupArray: (...args) => active().jsonGroupArray(...args),
+  jsonObject: (...args) => active().jsonObject(...args),
+  groupConcat: (...args) => active().groupConcat(...args),
+  dayOf: (...args) => active().dayOf(...args),
+  dayOfMs: (...args) => active().dayOfMs(...args),
+  byteLength: (...args) => active().byteLength(...args),
+  forUpdate: (...args) => active().forUpdate(...args),
+  skipLocked: (...args) => active().skipLocked(...args),
+};
 
 // SQLite's CURRENT_TIMESTAMP as computed in JavaScript: 'YYYY-MM-DD HH:MM:SS'
 // (UTC) for now or for a moment in milliseconds. Timestamps stay this text
@@ -165,19 +190,30 @@ export const nowText = (ms: number = Date.now()) => new Date(ms).toISOString().s
 // The same text `days` days ago (SQLite: datetime('now','-N days')).
 export const daysAgoText = (days: number) => nowText(Date.now() - days * 86_400_000);
 
+const messageText = z.string();
+type DriverError = { code?: unknown; errcode?: unknown; message?: unknown };
+export function driverError(cause: unknown): DriverError | undefined {
+  if (cause == null) return undefined;
+  const fields: DriverError = Object(cause);
+  return fields;
+}
+function hasMessage(error: DriverError): error is DriverError & { message: string } {
+  return messageText.safeParse(error.message).success;
+}
+
 // A write refused by a unique key (SQLite: "UNIQUE constraint failed";
 // Postgres: SQLSTATE 23505). Under SQLite a check-then-insert never races
 // (one writer at a time); under Postgres the key is the last word.
-export function uniqueViolation(error: unknown): boolean {
-  const e = error as { code?: string; errcode?: number; message?: string } | null;
-  return !!e && (e.code === "23505" || (typeof e.message === "string" && /UNIQUE constraint failed/.test(e.message)));
+export function uniqueViolation(cause: unknown): boolean {
+  const e = cause ? driverError(cause) : undefined;
+  return !!e && (e.code === "23505" || (hasMessage(e) && /UNIQUE constraint failed/.test(e.message)));
 }
 // A write refused because what it refers to is gone (SQLite: "FOREIGN KEY
 // constraint failed", extended code 787; Postgres: SQLSTATE 23503) – e.g.
 // deleted by another request between a check and the write.
-export function foreignKeyViolation(error: unknown): boolean {
-  const e = error as { code?: string; errcode?: number; message?: string } | null;
-  return !!e && (e.code === "23503" || e.errcode === 787 || (typeof e.message === "string" && /FOREIGN KEY constraint failed/.test(e.message)));
+export function foreignKeyViolation(cause: unknown): boolean {
+  const e = cause ? driverError(cause) : undefined;
+  return !!e && (e.code === "23503" || e.errcode === 787 || (hasMessage(e) && /FOREIGN KEY constraint failed/.test(e.message)));
 }
 
 // `?` → `$1, $2, …`, leaving strings, quoted identifiers and comments alone.

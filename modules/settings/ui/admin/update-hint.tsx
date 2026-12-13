@@ -40,7 +40,7 @@ export default function UpdateHintCard({ hint, onLater, installMethod }: { hint:
         </span>
       </div>
       {security && (
-        <ul className="update-hint-security [display:grid] gap-fixed-4 m-[0] pl-fixed-20 text-secondary-text" aria-label={t("Sicherheit", "Security")}>
+        <ul className="update-hint-security display-grid gap-fixed-4 m-[0] pl-fixed-20 text-secondary-text" aria-label={t("Sicherheit", "Security")}>
           {hint.security.map((line, i) => (
             <li key={i}>{line}</li>
           ))}
@@ -48,7 +48,7 @@ export default function UpdateHintCard({ hint, onLater, installMethod }: { hint:
       )}
       {howTo.kind === "coolify" && <p className="update-hint-howto m-[0] text-secondary-text [font-size:var(--text-sm-plus)]">{t("In Coolify: „Redeploy“ in der Ressource holt das neue Image.", "In Coolify: “Redeploy” in the resource pulls the new image.")}</p>}
       {command && (
-        <label className="update-hint-command [display:grid] gap-fixed-4">
+        <label className="update-hint-command display-grid gap-fixed-4">
           <span>{howTo.kind === "helm" ? t("Mit Helm aktualisieren", "Update with Helm") : t("Mit Docker Compose aktualisieren", "Update with Docker Compose")}</span>
           <span className="copy-field flex gap-fixed-6">
             <input readOnly value={command} onFocus={(e) => e.target.select()} spellCheck={false} />
@@ -56,13 +56,13 @@ export default function UpdateHintCard({ hint, onLater, installMethod }: { hint:
               type="button"
               className="button compact"
               onClick={async (e) => {
-                const field = e.currentTarget.previousElementSibling as HTMLInputElement | null;
+                const field = e.currentTarget.previousElementSibling;
                 if (await copyToClipboard(command)) {
                   setRefused(false);
                   setCopied(true);
                   setTimeout(() => setCopied(false), 1500);
                 } else {
-                  field?.focus();
+                  if (field instanceof HTMLInputElement) field.focus();
                   setRefused(true);
                 }
               }}

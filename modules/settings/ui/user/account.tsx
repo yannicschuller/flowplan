@@ -9,7 +9,7 @@ import { Trash, UploadSimple } from "@phosphor-icons/react";
 import { idempotencyHeaders } from "@/modules/platform/idempotency-key";
 import { serverMessage } from "@/modules/i18n/server-message";
 import { useT } from "@/modules/i18n/ui/i18n";
-import { Avatar } from "@/modules/ui/ui/ui";
+import { ApiError, Avatar } from "@/modules/ui/ui/ui";
 import { DangerZone, SettingGroup, SettingRow } from "@/modules/settings-kit/ui/settings-ui";
 import { StatusBadge } from "@/modules/ui/ui/form-primitives";
 import { EmailChangeRow, PasskeysRow, PasswordRow, ProfileNameRow } from "@/modules/auth/ui/account-security";
@@ -20,31 +20,32 @@ import { E2eeKeySettings, E2eeResetRow } from "@/modules/auth/ui/e2ee";
 import { EmergencyAccessSettings } from "@/modules/auth/ui/emergency-access";
 import { DeadManSwitchSettings } from "@/modules/auth/ui/dead-man-switch";
 import { SignInMethods } from "@/modules/auth/ui/sign-in-methods";
-import { useUserSettings } from "../user-context";
+import { settingsError, useUserSettings } from "../user-context";
 import { UsageMovedNote } from "./usage";
 
 // One's own profile picture (#559), for local accounts: sent as the raw
 // body to /api/avatars (the server checks the type by its content, at most
 // 2 MB). The reloaded boot carries the new version, so the picture's URL
 // changes and every Avatar shows it.
-function ProfilePictureActions({ hasPicture, onChanged, onError }: { hasPicture: boolean; onChanged: () => Promise<unknown>; onError: (message: string) => void }) {
+function ProfilePictureActions({ hasPicture, onChanged, onError }: { hasPicture: boolean; onChanged: () => Promise<void>; onError: (message: string) => void }) {
   const t = useT();
   const input = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState<"upload" | "remove" | null>(null);
-  const send = async (init: RequestInit) => {
+  const send = async (init: { method: "DELETE" } | { method: "POST"; body: File }) => {
     setBusy(init.method === "DELETE" ? "remove" : "upload");
     try {
-      const response = await fetch("/api/avatars", { ...init, headers: { ...idempotencyHeaders(), ...(init.headers as Record<string, string> | undefined) } });
-      const body = (await response.json().catch(() => ({}))) as { error?: string };
-      if (!response.ok) throw new Error(serverMessage(body.error) || t("Das hat nicht geklappt.", "That did not work."));
+      const response = await fetch("/api/avatars", { ...init, headers: { ...idempotencyHeaders(), ...(init.method === "POST" && { "Content-Type": "application/octet-stream" }) } });
+      if (!response.ok) {
+        const body = await response.json();
+        throw new ApiError(serverMessage(body?.error) || t("Das hat nicht geklappt.", "That did not work."), response.status);
+      }
       await onChanged();
-    } catch (e) {
-      onError((e as Error).message);
     } finally {
       setBusy(null);
       if (input.current) input.current.value = "";
     }
   };
+  const fail = (cause: unknown) => onError(settingsError(cause));
   return (
     <span className="account-picture-actions flex flex-wrap gap-fixed-6 mt-fixed-6">
       <input
@@ -54,14 +55,14 @@ function ProfilePictureActions({ hasPicture, onChanged, onError }: { hasPicture:
         hidden
         onChange={(e) => {
           const file = e.target.files?.[0];
-          if (file) void send({ method: "POST", body: file, headers: { "Content-Type": "application/octet-stream" } });
+          if (file) send({ method: "POST", body: file }).catch(fail);
         }}
       />
       <button type="button" className="button compact" disabled={!!busy} onClick={() => input.current?.click()}>
         <UploadSimple size={14} aria-hidden /> {busy === "upload" ? t("Wird hochgeladen …", "Uploading …") : t("Bild hochladen …", "Upload picture …")}
       </button>
       {hasPicture && (
-        <button type="button" className="button compact" disabled={!!busy} onClick={() => void send({ method: "DELETE" })}>
+        <button type="button" className="button compact" disabled={!!busy} onClick={() => { send({ method: "DELETE" }).catch(fail); }}>
           <Trash size={14} aria-hidden /> {t("Bild entfernen", "Remove picture")}
         </button>
       )}
@@ -83,7 +84,7 @@ export default function AccountSection() {
       <SettingGroup id="profile" title={t("Profil", "Profile")} description={t("So sehen dich andere in Kommentaren, Erwähnungen und der Mitgliederliste.", "How others see you in comments, mentions and the member list.")}>
         <div className="setting-row account-identity">
           <Avatar name={boot.user.name} userId={boot.user.id} />
-          <span className="account-identity-text [display:grid] gap-fixed-2 min-w-[0]">
+          <span className="account-identity-text display-grid gap-fixed-2 min-w-[0]">
             <strong>{boot.user.name}</strong>
             <small>{boot.user.email}</small>
             {local ? (

@@ -3,11 +3,13 @@
 // state with the active version, the version timeline, a draft snapshot, the
 // presence of the draft sync, the run list and run details, pausing and the
 // archive round trip – shapes and value types, on SQLite and PostgreSQL.
+import { z } from "zod";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { createdResult } from "./helpers/created-result";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-wf-drizzle-b-"));
 const { run, one } = await import("../modules/platform/db");
@@ -32,20 +34,21 @@ test("listWorkflows: manual flag, last live run with numbers", async () => {
   assert.equal(w.title, "Drizzle B flow");
   assert.equal(w.status, "active");
   assert.equal(w.manual, true);
-  const last = w.lastRun as { id: string; status: string; created_at: number; finished_at: number | null };
+  const last = w.lastRun;
   assert.deepEqual(Object.keys(last).sort(), ["created_at", "finished_at", "id", "status"]);
   assert.equal(last.status, "succeeded");
-  assert.equal(typeof last.created_at, "number");
-  assert.equal(typeof last.finished_at, "number");
+  assert.equal(z.util.getParsedType(last.created_at), "number");
+  assert.equal(z.util.getParsedType(last.finished_at), "number");
 });
 
 test("workflowState: the active version and the last run", async () => {
   const state = await store.workflowState(owner, pageId);
   assert.equal(state.status, "active");
   assert.equal(state.active!.number, 1);
-  assert.equal(typeof state.active!.activatedAt, "number");
+  assert.equal(z.util.getParsedType(state.active!.activatedAt), "number");
   assert.equal(state.draft!.changed, false);
-  const last = state.lastRun as Record<string, unknown>;
+  const last = state.lastRun;
+  assert.ok(last);
   assert.deepEqual(Object.keys(last).sort(), ["created_at", "finished_at", "id", "mode", "status"]);
   assert.equal(last.mode, "live");
 });
@@ -56,14 +59,15 @@ test("versions, a draft snapshot and the run details", async () => {
   const { versions, drafts } = await store.workflowVersions(owner, pageId);
   assert.equal(versions.length, 1);
   assert.equal(versions[0].number, 1);
-  assert.equal(typeof versions[0].activated_at, "number");
+  assert.equal(z.util.getParsedType(versions[0].activated_at), "number");
   assert.ok(drafts.length >= 1);
-  assert.equal(typeof drafts[0].createdAt, "string");
-  const snap = (await store.workflowVersion(owner, pageId, drafts[0].id)) as { draft?: boolean; graph: { nodes: unknown[] } };
+  assert.equal(z.util.getParsedType(drafts[0].createdAt), "string");
+  const snap = await store.workflowVersion(owner, pageId, drafts[0].id);
   assert.equal(snap.draft, true);
-  const v = (await store.workflowVersion(owner, pageId, versions[0].id)) as unknown as { number: number; graph_hash: string; graph: { nodes: unknown[] } };
+  const v = await store.workflowVersion(owner, pageId, versions[0].id);
+  assert.ok("number" in v && "graph_hash" in v);
   assert.equal(v.number, 1);
-  assert.equal(typeof v.graph_hash, "string");
+  assert.equal(z.util.getParsedType(v.graph_hash), "string");
   assert.equal(v.graph.nodes.length, 2);
 
   const { runs } = await store.listRuns(owner, pageId);
@@ -72,7 +76,7 @@ test("versions, a draft snapshot and the run details", async () => {
   const detail = await store.runDetail(owner, runs[0].id);
   assert.equal(detail.timeline.length, 2);
   assert.equal(detail.timeline[0].nodeId, trigger.id);
-  assert.equal(typeof detail.timeline[0].dueAt, "number");
+  assert.equal(z.util.getParsedType(detail.timeline[0].dueAt), "number");
   assert.equal(detail.timeline[0].attempt, 0);
   assert.deepEqual(detail.approvals, []);
   assert.equal(detail.origin, null);
@@ -92,7 +96,7 @@ test("draft sync: presence of others, not of oneself", async () => {
 test("monitoring counts are numbers", async () => {
   const m = await workflowMonitoring();
   for (const k of ["activeWorkflows", "runsPerMinute", "queuedSteps", "runningSteps", "waitingSteps", "oldestDueMs", "undispatchedEvents", "failureRate", "aiTokensToday"] as const)
-    assert.equal(typeof m[k], "number", k);
+    assert.equal(z.util.getParsedType(m[k]), "number", k);
   assert.ok(m.activeWorkflows >= 1);
   assert.ok(m.runsPerMinute >= 1);
 });
@@ -102,7 +106,7 @@ test("archive round trip, pausing", async () => {
   assert.equal(archive.status, "active");
   assert.equal(archive.versions.length, 1);
   assert.equal(archive.versions[0].number, 1);
-  const copy = (await act({ action: "page.create", workspaceId: wid, spaceId: space, kind: "workflow", title: "Imported" })).id as string;
+  const copy = createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: space, kind: "workflow", title: "Imported" })).id;
   await run("DELETE FROM workflows WHERE page_id=?", copy);
   await importWorkflow(copy, wid, archive, owner.id);
   const wf = await one<{ status: string; pause_reason: string; active_version_id: string }>("SELECT status,pause_reason,active_version_id FROM workflows WHERE page_id=?", copy);
@@ -112,7 +116,7 @@ test("archive round trip, pausing", async () => {
   assert.equal(await pauseWorkflow(pageId, { status: "paused", reason: "x", by: owner.id }), true);
   assert.equal((await store.workflowState(owner, pageId)).status, "paused");
   // A draft workflow is not paused.
-  const draftPage = (await act({ action: "page.create", workspaceId: wid, spaceId: space, kind: "workflow", title: "Draft only" })).id as string;
+  const draftPage = createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: space, kind: "workflow", title: "Draft only" })).id;
   await store.workflowState(owner, draftPage);
   assert.equal(await pauseWorkflow(draftPage, { status: "paused", reason: "x", by: owner.id }), false);
 });

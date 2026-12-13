@@ -9,21 +9,21 @@ import {
   relationPairs,
 } from "@/modules/database-model/relation-sync";
 import type { Identity } from "@/modules/shared/types";
+const relationInput = z.object({
+  fieldId: z.string().min(1).max(500),
+  enabled: z.boolean(),
+  name: z.string().trim().min(1).max(100).optional(),
+  targetVersion: z.number().int().positive().optional(),
+});
+
 export async function configureRelation(
   user: Identity,
   pageId: string,
   previousVersion: number,
-  input: unknown,
+  input: Parameters<typeof relationInput.parse>[0],
 ) {
   if (input === undefined) return;
-  const config = z
-    .object({
-      fieldId: z.string().min(1).max(500),
-      enabled: z.boolean(),
-      name: z.string().trim().min(1).max(100).optional(),
-      targetVersion: z.number().int().positive().optional(),
-    })
-    .parse(input);
+  const config = relationInput.parse(input);
   const source = await requirePage(user, pageId, true),
     field = (await relationFields(pageId)).find((f) => f.id === config.fieldId);
   if (!field || field.type !== "relation" || !field.relationPage)

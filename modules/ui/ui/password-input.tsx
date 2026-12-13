@@ -21,7 +21,7 @@ export function PasswordInput({ className = "", ref, ...props }: Props) {
       <input {...props} ref={ref} className={own.join(" ") || undefined} type={shown ? "text" : "password"} />
       <button
         type="button"
-        className="password-toggle absolute top-[50%] right-fixed-4 [display:grid] place-items-center w-fixed-32 h-fixed-32 p-[0]"
+        className="password-toggle absolute top-[50%] right-fixed-4 display-grid place-items-center w-fixed-32 h-fixed-32 p-[0]"
         aria-label={shown ? t("Zeichen verbergen", "Hide characters") : t("Zeichen anzeigen", "Show characters")}
         aria-pressed={shown}
         title={shown ? t("Zeichen verbergen", "Hide characters") : t("Zeichen anzeigen", "Show characters")}

@@ -6,7 +6,8 @@
 // and dark), a title and description for screen readers, keyboard and
 // touch to read values (arrow keys, tap or drag), and the data as a table
 // below each chart (ChartTable).
-import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
+import { useId, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
+import { useResizeMeasure } from "@/modules/ui/ui/observer-effects";
 import { useT } from "@/modules/i18n/ui/i18n";
 
 import { SERIES, seriesColor } from "@/modules/ui/chart-colors";
@@ -15,15 +16,7 @@ export { SERIES, Sparkline } from "./sparkline";
 function useWidth<T extends HTMLElement>() {
   const ref = useRef<T>(null);
   const [width, setWidth] = useState(0);
-  useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    setWidth(el.clientWidth);
-    if (typeof ResizeObserver === "undefined") return;
-    const observer = new ResizeObserver(() => setWidth(el.clientWidth));
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, []);
+  useResizeMeasure(ref, el => setWidth(el.clientWidth));
   return [ref, width] as const;
 }
 
@@ -116,7 +109,7 @@ function Tooltip({ x, width, children }: { x: number; width: number; children: R
   // Kept inside the chart: flips to the left of the cursor near the right edge.
   const right = x > width * 0.6;
   return (
-    <div className="vz-tip absolute top-[0] z-3 [display:grid] gap-fixed-3 min-w-fixed-140 p-[theme(--spacing-fixed-8)_theme(--spacing-fixed-10)] [background:var(--bg)] [box-shadow:var(--shadow)] [font-size:var(--text-sm)] whitespace-nowrap pointer-events-none" aria-hidden style={right ? { right: Math.max(0, width - x + 10) } : { left: Math.max(0, x + 10) }}>
+    <div className="vz-tip absolute top-[0] z-3 display-grid gap-fixed-3 min-w-fixed-140 p-[theme(--spacing-fixed-8)_theme(--spacing-fixed-10)] [background:var(--bg)] shadow-raised [font-size:var(--text-sm)] whitespace-nowrap pointer-events-none" aria-hidden style={right ? { right: Math.max(0, width - x + 10) } : { left: Math.max(0, x + 10) }}>
       {children}
     </div>
   );
@@ -215,7 +208,7 @@ export function LineChart({
   const labelEvery = Math.max(1, Math.ceil(x.length / Math.max(2, Math.floor(inner.w / 90))));
   const xLabels = x.map((at, i) => ({ at, i })).filter(({ i }) => i % labelEvery === 0 && px(i) < MARGIN.left + inner.w - 30);
   const pick = (e: PointerEvent) => {
-    const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
+    const rect = e.currentTarget.getBoundingClientRect();
     const rel = (e.clientX - rect.left - MARGIN.left) / inner.w;
     cursor.setAnnounce(false);
     cursor.setIndex(Math.max(0, Math.min(x.length - 1, Math.round(rel * (x.length - 1)))));
@@ -237,7 +230,7 @@ export function LineChart({
         onClick={
           onPick
             ? (e) => {
-                const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
+                const rect = e.currentTarget.getBoundingClientRect();
                 onPick(Math.max(0, Math.min(x.length - 1, Math.round(((e.clientX - rect.left - MARGIN.left) / inner.w) * (x.length - 1)))));
               }
             : undefined
@@ -290,7 +283,7 @@ export function LineChart({
               <g>
                 <line x1={px(i)} x2={px(i)} y1={MARGIN.top} y2={MARGIN.top + inner.h} className="vz-cursor" />
                 {all.map(({ s, y }, k) =>
-                  typeof s.values[i] === "number" ? <circle key={s.key} cx={px(i)} cy={y(s.values[i] as number)} r={4} fill={colorOf(k)} className="vz-dot" /> : null,
+                  typeof s.values[i] === "number" ? <circle key={s.key} cx={px(i)} cy={y(s.values[i])} r={4} fill={colorOf(k)} className="vz-dot" /> : null,
                 )}
               </g>
             )}
@@ -358,7 +351,7 @@ export function BarChart({
   const cx = (i: number) => MARGIN.left + slot * (i + 0.5);
   const labelEvery = Math.max(1, Math.ceil(labels.length / Math.max(2, Math.floor(inner.w / 48))));
   const pick = (e: PointerEvent) => {
-    const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
+    const rect = e.currentTarget.getBoundingClientRect();
     cursor.setAnnounce(false);
     cursor.setIndex(Math.max(0, Math.min(labels.length - 1, Math.floor((e.clientX - rect.left - MARGIN.left) / slot))));
   };

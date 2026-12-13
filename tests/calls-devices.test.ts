@@ -6,11 +6,14 @@
 // the LiveKit identity per device, and the ring that stops once answered.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { statusOrZod } from "./helpers/rejection";
 import { randomBytes } from "node:crypto";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import type { CallView } from "../modules/document-model/call-view";
 import type { Identity } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-calls-devices-"));
 process.env.APP_URL = "https://flowplan.example.test";
 for (const key of ["LIVEKIT_URL", "LIVEKIT_API_KEY", "LIVEKIT_API_SECRET", "LIVEKIT_API_URL", "LIVEKIT_EGRESS", "LIVEKIT_EGRESS_DIR", "CALLS_MAX_PARTICIPANTS", "TURN_URLS", "TURN_SECRET", "STUN_URLS"]) delete process.env[key];
@@ -34,8 +37,8 @@ async function user(name: string): Promise<Identity> {
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${uid}@example.com`);
   return { id: uid, name, email: `${uid}@example.com`, groups: [], isAdmin: false, disabled: 0, created_at: "" };
 }
-const fails = async (fn: () => unknown, status: number) =>
-  assert.rejects(async () => fn(), (e: { status?: number; name?: string }) => e.status === status || (status === 400 && e.name === "ZodError"));
+const fails = async <Result>(fn: () => Result, status: number) =>
+  assert.rejects(async () => fn(), statusOrZod(status));
 
 const mara = await user("Mara"),
   ben = await user("Ben"),
@@ -48,7 +51,7 @@ await run("INSERT INTO members VALUES(?,?,?)", wid, gus.id, "viewer");
 await run("INSERT INTO workspace_guests(workspace_id,user_id) VALUES(?,?)", wid, gus.id);
 await setWorkspaceModules(mara, { workspaceId: wid, turnOn: ["calls"] });
 const newPage = async (title: string) => {
-  const pid = ((await command(mara, { action: "page.create", workspaceId: wid, spaceId: boot.spaces[0].id, title, kind: "whiteboard" })) as { id: string }).id;
+  const pid = createdResult(await command(mara, { action: "page.create", workspaceId: wid, spaceId: boot.spaces[0].id, title, kind: "whiteboard" })).id;
   await command(mara, { action: "grant.set", resourceId: pid, userId: gus.id, role: "viewer" });
   return { kind: "page" as const, id: pid };
 };
@@ -56,17 +59,18 @@ const client = () => id();
 
 // A tab's stream: the events it receives.
 function tab(callId: string, who: Identity, clientId: string) {
-  const events: Record<string, unknown>[] = [];
+  const events: { type: string; kind?: string; call?: CallView; from?: string; transferred?: boolean }[] = [];
   const stop = watchCall(callId, who.id, clientId, (chunk) => {
     for (const line of chunk.split("\n")) if (line.startsWith("data: ")) events.push(JSON.parse(line.slice(6)));
   });
   return { events, stop, of: (type: string) => events.filter((e) => e.type === type) };
 }
-const choiceOf = async (fn: () => unknown) => {
+const choiceOf = async <Result>(fn: () => Result) => {
   try {
     await fn();
   } catch (e) {
-    return { status: (e as { status?: number }).status, message: (e as Error).message, ...((e as { extra?: object }).extra ?? {}) } as Record<string, unknown>;
+    if (!(e instanceof store.CallJoinChoice)) assert.fail("Expected a call join choice");
+    return { status: e.status, message: e.message, ...e.extra };
   }
   assert.fail("no refusal");
 };
@@ -351,7 +355,7 @@ test("a vanished device drops out; a vanished main device hands over to the adde
   await store.keepalive(ben, call.id, b1, muchLater);
   assert.deepEqual(second.of("promoted"), [{ type: "promoted", peer: added.me.device }]);
   assert.deepEqual(bens.of("device-promoted"), [{ type: "device-promoted", user: mara.id, peer: added.me.device }]);
-  assert.equal(bens.of("state").at(-1) && (bens.of("state").at(-1)!.call as { people: { id: string }[] }).people.some((p) => p.id === mara.id), true);
+  assert.equal(bens.of("state").at(-1)?.call?.people.some((p) => p.id === mara.id), true);
   assert.equal(await one("SELECT 1 x FROM call_devices WHERE call_id=?", call.id), undefined);
   assert.equal(await store.keepalive(mara, call.id, m1, muchLater), false);
   assert.equal(await store.keepalive(mara, call.id, m2, muchLater), true);
@@ -428,7 +432,7 @@ test("answered on one device, the ring stops on the person's others", async () =
   const { tick } = await import("../modules/workspaces/workspace-live");
   const { watchWorkspace } = await import("../modules/app-shell/watch-workspace");
   const context = await newPage("Ring");
-  const got: Record<string, unknown>[] = [];
+  const got: { type: string }[] = [];
   const stop = watchWorkspace(ben, wid, (event) => got.push(JSON.parse(event.replace(/^data: /, "").trim())));
   await tick();
   const m1 = client();

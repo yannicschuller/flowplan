@@ -26,7 +26,7 @@
 // in ./journal-completed-list.ts, cut out so the AI's completed list need
 // not load this file's day and settings machinery; it is re-exported here.
 import { z } from "zod";
-import { and, eq, sql } from "drizzle-orm";
+import { sql } from "drizzle-orm";
 import { orm } from "@/modules/platform/orm";
 import { pageViewPrefsTable } from "@/modules/platform/db-schema/page-view-prefs";
 import { HttpError } from "@/modules/platform/http-error";
@@ -35,7 +35,7 @@ import { journalSettings } from "./journal-options";
 import { requireUnlocked } from "@/modules/page-locks/page-locks";
 import { dayOrDraft } from "@/modules/journal/journal-day-state";
 import { completedMineChoice, completedOn, type CompletedList } from "./journal-completed-list";
-import type { Identity, Page } from "@/modules/shared/types";
+import type { Identity } from "@/modules/shared/types";
 
 export {
   COMPLETED_LIMIT,
@@ -51,7 +51,7 @@ const choiceInput = z.object({ pageId: z.uuid(), mine: z.boolean() });
 // The command `journal.completedMine`: { pageId (the journal), mine }. Like
 // the property bar (modules/document-model/page-view-prefs.ts) a way of looking: anyone who may
 // open the journal may choose, for themselves, on all their devices.
-export async function setCompletedMine(user: Identity, body: unknown) {
+export async function setCompletedMine(user: Identity, body: Partial<z.input<typeof choiceInput>>) {
   const b = choiceInput.parse(body);
   const journal = await requirePage(user, b.pageId);
   if (journal.kind !== "journal") throw new HttpError(400, "Kein Journal.");

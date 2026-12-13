@@ -4,7 +4,8 @@
 // A side panel next to the board (it stays open while shapes are added);
 // on phones a sheet. Shapes are inserted with a click, Enter or by dragging
 // them onto the board; arrow keys move between them.
-import { useLayoutEffect, useMemo, useRef, useState, type DragEvent, type KeyboardEvent } from "react";
+import { useMemo, useRef, useState, type DragEvent, type KeyboardEvent } from "react";
+import { useLayoutSync } from "@/modules/ui/ui/effects";
 import { ChartBarHorizontal, MagnifyingGlass, X } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { Modal } from "@/modules/ui/ui/ui";
@@ -103,7 +104,7 @@ export function ShapeLibrary({ board, onClose }: { board: BoardApi; onClose: () 
     storeScroll(0);
   };
   const grid = useRef<HTMLDivElement>(null);
-  useLayoutEffect(() => {
+  useLayoutSync(() => {
     if (grid.current) grid.current.scrollTop = storedScroll();
   }, []);
   const results = useMemo(() => searchLibrary(query, t, set), [query, set, t]);
@@ -117,7 +118,7 @@ export function ShapeLibrary({ board, onClose }: { board: BoardApi; onClose: () 
   const navigate = (e: KeyboardEvent) => {
     if (!["ArrowRight", "ArrowLeft", "ArrowUp", "ArrowDown", "Home", "End"].includes(e.key)) return;
     const buttons = [...(grid.current?.querySelectorAll<HTMLButtonElement>("button[data-shape]") || [])];
-    const index = buttons.indexOf(document.activeElement as HTMLButtonElement);
+    const index = buttons.findIndex((button) => button === document.activeElement);
     if (index < 0) return;
     e.preventDefault();
     const top = buttons[index].offsetTop;
@@ -126,7 +127,7 @@ export function ShapeLibrary({ board, onClose }: { board: BoardApi; onClose: () 
       e.key === "ArrowRight" ? index + 1 : e.key === "ArrowLeft" ? index - 1 : e.key === "ArrowDown" ? index + columns : e.key === "ArrowUp" ? index - columns : e.key === "Home" ? 0 : buttons.length - 1;
     buttons[Math.max(0, Math.min(buttons.length - 1, next))]?.focus();
   };
-  const shapeButton = (id: string, name: [string, string], w: number, h: number) => (
+  const libraryButton = (id: string, name: [string, string], w: number, h: number) => (
     <button
       key={id}
       type="button"
@@ -145,7 +146,7 @@ export function ShapeLibrary({ board, onClose }: { board: BoardApi; onClose: () 
       <span className="text-xs text-center text-secondary-text line-clamp-2 leading-[1.2]">{t(...name)}</span>
     </button>
   );
-  const shapeGrid = `display-grid gap-1 ${board.dock ? "grid-cols-[repeat(auto-fill,minmax(4.5rem,1fr))]" : "grid-cols-[repeat(auto-fill,minmax(4.75rem,1fr))]"}`;
+  const libraryGrid = `display-grid gap-1 ${board.dock ? "grid-cols-[repeat(auto-fill,minmax(4.5rem,1fr))]" : "grid-cols-[repeat(auto-fill,minmax(4.75rem,1fr))]"}`;
   const body = (
     <>
       <div className={LIB_SEARCH}>
@@ -184,13 +185,13 @@ export function ShapeLibrary({ board, onClose }: { board: BoardApi; onClose: () 
         {timelineMatches && (
           <section aria-label={t("Planung", "Planning")}>
             <h3 className={LIB_HEADING}>{t("Planung", "Planning")}</h3>
-            <div className={shapeGrid}>{shapeButton("timeline", ["Zeitleiste", "Timeline"], 1, 1)}</div>
+            <div className={libraryGrid}>{libraryButton("timeline", ["Zeitleiste", "Timeline"], 1, 1)}</div>
           </section>
         )}
         {groups.map((g) => (
           <section key={g.id} aria-label={t(...librarySetNames[g.id])}>
             <h3 className={LIB_HEADING}>{t(...librarySetNames[g.id])}</h3>
-            <div className={shapeGrid}>{g.shapes.map((s) => shapeButton(s.id, s.name, s.w, s.h))}</div>
+            <div className={libraryGrid}>{g.shapes.map((s) => libraryButton(s.id, s.name, s.w, s.h))}</div>
           </section>
         ))}
         {!groups.length && !timelineMatches && <p className="muted">{t("Keine passenden Formen.", "No matching shapes.")}</p>}

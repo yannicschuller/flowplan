@@ -5,24 +5,25 @@
 // (modules/ui/ui/use-workspace-signals.ts, CHAT_CHANGED_EVENT) and when the
 // tab is shown again – and when a voice room's call changes ("calls"
 // part). Loaded with the chat only (modules/chat/ui/).
-import { useSyncExternalStore } from "react";
+import { useCallback, useSyncExternalStore } from "react";
+import { api, friendlyError } from "@/modules/ui/ui/ui";
 import type { ChannelSummary, listChannels } from "@/modules/chat/chat";
 import { CHAT_CHANGED_EVENT } from "@/modules/ui/ui/use-workspace-signals";
 
 // GET /api/chat/channels as the server answers it.
 export type ChatList = Awaited<ReturnType<typeof listChannels>>;
-type Entry = { list: ChatList | null; error: string | null; loading: Promise<void> | null; again: boolean };
+type Entry = { viewer?: string; list: ChatList | null; error: string | null; loading: Promise<void> | null; queued: Promise<void> | null };
 
 const entries = new Map<string, Entry>();
 const listeners = new Set<() => void>();
 let revision = 0;
 const emit = () => {
   revision++;
-  for (const listener of [...listeners]) listener();
+  for (const listener of Array.from(listeners)) listener();
 };
 const entryOf = (workspaceId: string) => {
   let entry = entries.get(workspaceId);
-  if (!entry) entries.set(workspaceId, (entry = { list: null, error: null, loading: null, again: false }));
+  if (!entry) entries.set(workspaceId, (entry = { list: null, error: null, loading: null, queued: null }));
   return entry;
 };
 
@@ -30,37 +31,42 @@ export function loadChatList(workspaceId: string): Promise<void> {
   const entry = entryOf(workspaceId);
   if (entry.loading) {
     // A change came in while asking: once more after this answer.
-    entry.again = true;
-    return entry.loading;
+    entry.queued ??= entry.loading.then(() => {
+      entry.queued = null;
+      if (entries.get(workspaceId) === entry) return loadChatList(workspaceId);
+    });
+    return entry.queued;
   }
-  entry.loading = (async () => {
-    try {
-      const response = await fetch(`/api/chat/channels?workspace=${encodeURIComponent(workspaceId)}`, { cache: "no-store" });
-      const data = await response.json().catch(() => null);
-      if (!response.ok) throw new Error(typeof data?.error === "string" ? data.error : String(response.status));
-      entry.list = data as ChatList;
-      entry.error = null;
-    } catch (error) {
-      entry.error = (error as Error).message;
-    } finally {
-      entry.loading = null;
-      emit();
-      if (entry.again) {
-        entry.again = false;
-        void loadChatList(workspaceId);
-      }
-    }
-  })();
+  entry.loading = refreshList(workspaceId, entry);
   return entry.loading;
+}
+
+async function refreshList(workspaceId: string, entry: Entry) {
+  try {
+    const list = await api<ChatList>(`/api/chat/channels?workspace=${encodeURIComponent(workspaceId)}`);
+    if (!Array.isArray(list?.channels) || !Array.isArray(list.direct)) throw new Error("Invalid chat list");
+    entry.list = list;
+    entry.error = null;
+  } catch (error) {
+    entry.error = friendlyError(error);
+  } finally {
+    entry.loading = null;
+    emit();
+  }
+}
+
+function requestList(workspaceId: string) {
+  loadChatList(workspaceId).catch(() => console.warn("Chat list refresh failed"));
 }
 
 // A conversation changed here (read, notification level): at once in every
 // view, before the server's answer.
 export function patchConversation(workspaceId: string, id: string, patch: Partial<ChannelSummary>) {
-  const list = entries.get(workspaceId)?.list;
-  if (!list) return;
+  const entry = entries.get(workspaceId);
+  if (!entry?.list) return;
+  const { list } = entry;
   const change = (c: ChannelSummary) => (c.id === id ? { ...c, ...patch } : c);
-  entries.get(workspaceId)!.list = { ...list, channels: list.channels.map(change), direct: list.direct.map(change) };
+  entry.list = { ...list, channels: list.channels.map(change), direct: list.direct.map(change) };
   emit();
 }
 // "Anzeigen, wenn ich schreibe" changed here: every view at once.
@@ -93,35 +99,43 @@ function refetchSoon() {
   timer = window.setTimeout(() => {
     timer = null;
     if (document.visibilityState === "hidden") return;
-    for (const workspaceId of entries.keys()) void loadChatList(workspaceId);
+    for (const workspaceId of entries.keys()) requestList(workspaceId);
   }, 300);
 }
 // A call started, ended or changed who is in it (the live signal's "calls"
 // part): the list again when it is a voice room's (schema 187) – the
 // sidebar lists who is in it. null: every call may have changed.
 function callsChanged(e: Event) {
-  const keys = (e as CustomEvent<string[] | null>).detail;
+  const keys: string[] | null = e instanceof CustomEvent ? e.detail : null;
   const voice = [...entries.values()].some((entry) => entry.list?.channels.some((c) => c.rules?.voice && (!keys || keys.includes(`channel:${c.id}`))));
   if (voice) refetchSoon();
 }
 let watching = false;
 function watch() {
-  if (watching || typeof window === "undefined") return;
+  if (watching) return;
   watching = true;
   window.addEventListener(CHAT_CHANGED_EVENT, refetchSoon);
   window.addEventListener("flowplan:calls-changed", callsChanged);
   document.addEventListener("visibilitychange", () => document.visibilityState === "visible" && refetchSoon());
 }
 
-const subscribe = (listener: () => void) => {
-  watch();
-  listeners.add(listener);
-  return () => listeners.delete(listener);
-};
 const snapshot = () => revision;
-export function useChatList(workspaceId: string): { list: ChatList | null; error: string | null } {
+export function useChatList(workspaceId: string, viewer?: string) {
+  const subscribe = useCallback((listener: () => void) => {
+    watch();
+    listeners.add(listener);
+    const previous = entries.get(workspaceId);
+    if (viewer && previous?.viewer && viewer !== previous.viewer) {
+      entries.delete(workspaceId);
+      emit();
+    }
+    const entry = entryOf(workspaceId);
+    if (viewer) entry.viewer = viewer;
+    if (!entry.list && !entry.loading && !entry.error) requestList(workspaceId);
+    return () => listeners.delete(listener);
+  }, [workspaceId, viewer]);
   useSyncExternalStore(subscribe, snapshot, snapshot);
-  const entry = entryOf(workspaceId);
-  if (!entry.list && !entry.loading && !entry.error && typeof window !== "undefined") queueMicrotask(() => void loadChatList(workspaceId));
-  return { list: entry.list, error: entry.list ? null : entry.error };
+  const entry = entries.get(workspaceId);
+  if (viewer && entry?.viewer && entry.viewer !== viewer) return { list: null, error: null };
+  return { list: entry?.list ?? null, error: entry?.list ? null : (entry?.error ?? null) };
 }

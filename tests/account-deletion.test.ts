@@ -4,6 +4,7 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Identity } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-account-deletion-"));
 const { id, run, one, all, transaction } = await import("../modules/platform/db");
 const { command, bootstrap } = await import("../modules/api/api");
@@ -14,13 +15,13 @@ const { userReferenceColumns } = await import("../modules/auth/account-merge");
 async function person(name: string, admin = false): Promise<Identity> {
   const uid = id();
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${name}@example.test`);
-  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: admin, disabled: 0, created_at: "" } as Identity;
+  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: admin, disabled: 0, created_at: "" };
 }
 const admin = await person("admin", true);
 const wid = await createWorkspace(admin.id, "W");
 const space = (await bootstrap(admin, wid)).spaces[0].id;
-const table = String(((await command(admin, { action: "page.create", workspaceId: wid, spaceId: space, kind: "database", title: "T" })) as { id: string }).id);
-const row = String(((await command(admin, { action: "row.create", pageId: table, cells: {} })) as { id: string }).id);
+const table = String(createdResult(await command(admin, { action: "page.create", workspaceId: wid, spaceId: space, kind: "database", title: "T" })).id);
+const row = String(createdResult(await command(admin, { action: "row.create", pageId: table, cells: {} })).id);
 
 // Personal data of `user` in tables a real deletion empties by cascade or
 // that have no foreign key at all.

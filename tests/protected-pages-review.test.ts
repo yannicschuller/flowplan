@@ -6,11 +6,14 @@
 // passkey challenge taken twice by parallel requests.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { createdResult } from "./helpers/created-result";
+import { rejectionStatus } from "./helpers/rejection";
 import { createHash } from "node:crypto";
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Identity } from "../modules/shared/types";
+import { tokenResult } from "./helpers/token-result";
 const dir = mkdtempSync(join(tmpdir(), "flowplan-protected-review-"));
 process.env.FLOWPLAN_DATA_DIR = dir;
 process.env.APP_URL = "https://flowplan.example.test";
@@ -25,10 +28,10 @@ const { duplicateGroups } = await import("../modules/whiteboards/file-duplicates
 const { publicFile } = await import("../modules/publishing/publication");
 const { sessionUnlockKey } = await import("../modules/auth/auth");
 
-async function account(name: string) {
+async function account(name: string): Promise<Identity> {
   const uid = id();
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${name}@example.test`);
-  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" } as Identity;
+  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" };
 }
 const owner = await account("Olga"),
   member = await account("Max"),
@@ -36,23 +39,22 @@ const owner = await account("Olga"),
 const wid = await createWorkspace(owner.id, "Firma");
 await run("INSERT INTO members VALUES(?,?,?)", wid, member.id, "editor");
 await run("INSERT INTO members VALUES(?,?,?)", wid, reader.id, "viewer");
-const session = (user: Identity) => ({ ...user, unlockKey: sessionUnlockKey(`${user.id}-browser`) }) as Identity;
+const session = (user: Identity): Identity => ({ ...user, unlockKey: sessionUnlockKey(`${user.id}-browser`) });
 const olga = session(owner),
   max = session(member),
   rita = session(reader);
-const token = (user: Identity) => ({ ...user, apiScope: "read" }) as Identity;
-type Result = { id: string } & Record<string, unknown>;
-const act = async (input: Record<string, unknown>, as: Identity = olga) => (await api.command(as, input)) as Result;
-const status = async (fn: () => unknown) => {
+const token = (user: Identity): Identity => ({ ...user, apiScope: "read" });
+const act = async <Input extends { action: string }>(input: Input, as: Identity = olga) => await api.command(as, input);
+const status = async <T>(fn: () => T) => {
   try {
     await fn();
     return 200;
   } catch (e) {
-    return (e as { status?: number }).status ?? String(e);
+    return rejectionStatus(e) ?? "Missing rejection status";
   }
 };
-const team = (await act({ action: "space.create", workspaceId: wid, name: "Team" })).id;
-const create = async (input: Record<string, unknown>) => (await act({ action: "page.create", workspaceId: wid, spaceId: team, ...input })).id;
+const team = createdResult(await act({ action: "space.create", workspaceId: wid, name: "Team" })).id;
+const create = async (input: { title: string; kind?: string; databaseKind?: string; parentId?: string; parentRowId?: string }) => createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: team, ...input })).id;
 const setHtml = async (pageId: string, html: string) => await run("UPDATE documents SET state=?,html=? WHERE page_id=?", htmlState(html), html, pageId);
 const uploads = join(dir, "uploads");
 mkdirSync(uploads, { recursive: true });
@@ -86,7 +88,7 @@ const board = await create({ title: "Pinnwand" });
 // Linked before the page was marked: the open page shows the picture.
 await act({ action: "media.use", pageId: board, fileId: secretPicture });
 await setHtml(board, img(secretPicture));
-const link = (await act({ action: "share.create", pageId: board, name: "Extern", role: "viewer" })) as unknown as { token: string };
+const link = tokenResult(await act({ action: "share.create", pageId: board, name: "Extern", role: "viewer" }));
 await act({ action: "protection.set", spaceId: team, password: "geheim-123" });
 await act({ action: "protection.page", pageId: secret, protected: true });
 await act({ action: "protection.lock", spaceId: null });
@@ -176,7 +178,8 @@ test("a passkey challenge answers once, also to parallel requests", async () => 
   const auth = await import("../modules/auth/local-auth");
   // A software authenticator that, like most platform passkeys, keeps no counter.
   const { privateKey, publicKey } = generateKeyPairSync("ec", { namedCurve: "P-256" });
-  const jwk = publicKey.export({ format: "jwk" }) as { x: string; y: string };
+  const jwk = publicKey.export({ format: "jwk" });
+  assert.ok(jwk.x && jwk.y);
   const cose = isoCBOR.encode(new Map<number, number | Uint8Array>([[1, 2], [3, -7], [-1, 1], [-2, Buffer.from(jwk.x, "base64url")], [-3, Buffer.from(jwk.y, "base64url")]]));
   const credential = randomBytes(16).toString("base64url");
   await run("INSERT INTO passkeys(id,user_id,public_key,counter,transports,name,created_at) VALUES(?,?,?,?,?,?,?)", credential, member.id, Buffer.from(cose), 0, "[]", "Touch ID", Date.now());
@@ -215,7 +218,7 @@ test("uploads to a locked protected page or database are refused", async () => {
   const rows = async () => Number((await one<{ n: number }>("SELECT COUNT(*) n FROM rows WHERE page_id=?", db))!.n);
   const before = await rows();
   for (const [pageId, purpose] of [[secret, ""], [below, "cover"], [db, "record"], [journal, ""]] as const) {
-    const input = fields({ pageId, ...(purpose ? { purpose } : {}) });
+    const input = fields({ pageId, ...(!!purpose && { purpose }) });
     assert.equal(await status(() => acceptUpload(max, input, incoming("hallo"))), 423, `${purpose || "file"} ${pageId}`);
     assert.equal(await status(() => checkUploadStart(max, input, { size: 5, type: "text/plain" })), 423);
   }
@@ -235,10 +238,10 @@ test("no template of a protected page: copies stay protected", async () => {
 
 test("a sub-space's pages go to its parent only unlocked, never under a password of someone else's choosing", async () => {
   // Max owns a space; Olga's sub-space in it has a password only she knows.
-  const department = (await act({ action: "space.create", workspaceId: wid, name: "Abteilung" }, max)).id;
-  const sub = (await act({ action: "space.create", workspaceId: wid, name: "Personal", parentId: department })).id;
+  const department = createdResult(await act({ action: "space.create", workspaceId: wid, name: "Abteilung" }, max)).id;
+  const sub = createdResult(await act({ action: "space.create", workspaceId: wid, name: "Personal", parentId: department })).id;
   await act({ action: "protection.set", spaceId: sub, password: "nur-olga-1" });
-  const file = (await act({ action: "page.create", workspaceId: wid, spaceId: sub, title: "Akte" })).id;
+  const file = createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: sub, title: "Akte" })).id;
   await setHtml(file, "<p>SECRET-FILE</p>");
   await act({ action: "protection.page", pageId: file, protected: true });
   await lock(olga);
@@ -254,12 +257,12 @@ test("a sub-space's pages go to its parent only unlocked, never under a password
 });
 
 test("a record's protected sub-pages move with it only unlocked", async () => {
-  const other = (await act({ action: "space.create", workspaceId: wid, name: "Max' Bereich" }, max)).id;
+  const other = createdResult(await act({ action: "space.create", workspaceId: wid, name: "Max' Bereich" }, max)).id;
   await act({ action: "protection.set", spaceId: other, password: "von-max-123" }, max);
-  const target = (await act({ action: "page.create", workspaceId: wid, spaceId: other, title: "Ziel", kind: "database", databaseKind: "empty" }, max)).id;
+  const target = createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: other, title: "Ziel", kind: "database", databaseKind: "empty" }, max)).id;
   const source = await create({ title: "Kontakte", kind: "database", databaseKind: "empty" });
   const field = (await api.database(source)).fields[0].id;
-  const row = (await act({ action: "row.create", pageId: source, cells: { [field]: "Bernd" } })).id;
+  const row = createdResult(await act({ action: "row.create", pageId: source, cells: { [field]: "Bernd" } })).id;
   const notes = await create({ title: "Notizen", parentId: source, parentRowId: row });
   await setHtml(notes, "<p>SECRET-NOTES</p>");
   await unlock(olga);

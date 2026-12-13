@@ -15,6 +15,7 @@
 //
 // Client-safe and free of the DOM: the node, the trigger rules and the
 // choices are tested on their own (tests/tag-mention.test.ts).
+import { z } from "zod";
 import { Node } from "@tiptap/core";
 import type { EditorState } from "@tiptap/pm/state";
 import type { Node as PMNode, ResolvedPos } from "@tiptap/pm/model";
@@ -25,7 +26,8 @@ import { foldName } from "@/modules/shared/fold-name";
 export const TAG_MENTION = "tagMention";
 
 const TAG_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
-export const isTagId = (value: unknown): value is string => typeof value === "string" && TAG_ID.test(value);
+const tagId = z.string().regex(TAG_ID);
+export const isTagId = (value: Parameters<typeof tagId.safeParse>[0]): value is string => tagId.safeParse(value).success;
 
 // The name a chip shows in plain text and Markdown: "#Name", or
 // '#"Two words"' where the name has spaces or punctuation at its end.
@@ -51,7 +53,7 @@ export const TagMention = Node.create({
     {
       tag: "span[data-tag]",
       getAttrs: (el) => {
-        const element = el as HTMLElement;
+        const element = el;
         const name = tagNameFromText(element.textContent);
         if (!name) return false;
         const id = element.getAttribute("data-tag") || "";
@@ -149,4 +151,4 @@ export const tagsForPage = <T extends { spaceId?: string | null; position: numbe
 
 // The tag a chip stands for in the given tags (null: deleted, another
 // workspace, not visible to this person).
-export const tagOfMention = <T extends { id: string }>(tags: readonly T[], id: unknown): T | null => (isTagId(id) ? (tags.find((tag) => tag.id === id) ?? null) : null);
+export const tagOfMention = <T extends { id: string }>(tags: readonly T[], id: Parameters<typeof isTagId>[0]): T | null => (isTagId(id) ? (tags.find((tag) => tag.id === id) ?? null) : null);

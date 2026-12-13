@@ -50,8 +50,14 @@ test("the focus is kept per workspace and dropped when its page is gone", () => 
   const store = new Map<string, string>();
   const storage = {
     getItem: (k: string) => store.get(k) ?? null,
-    setItem: (k: string, v: string) => void store.set(k, v),
-    removeItem: (k: string) => void store.delete(k),
+    setItem: (k: string, v: string) => {
+      store.set(k, v);
+      return undefined;
+    },
+    removeItem: (k: string) => {
+      store.delete(k);
+      return undefined;
+    },
   };
   writeBranch(storage, "w1", "b");
   assert.equal(store.get(branchKey("w1")), "b");

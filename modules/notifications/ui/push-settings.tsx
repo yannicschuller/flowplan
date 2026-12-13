@@ -4,8 +4,11 @@
 // Web Push). In the settings (`group`) a card of setting rows; in the
 // introduction (modules/onboarding/ui/onboarding.tsx) the plain section.
 import { useT } from "@/modules/i18n/ui/i18n";
-import { useEffect, useState } from "react";
-import { api } from "@/modules/ui/ui/ui";
+import { useCallback, useRef, useState } from "react";
+import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
+import { useLiveRef } from "@/modules/ui/ui/use-live-ref";
+import { useQuerySession } from "@/modules/ui/ui/query-boundary";
+import { api, friendlyError } from "@/modules/ui/ui/ui";
 import { desktopApp, inDesktopApp, nativeApp, useInFlowplanApp } from "@/modules/ui/native-app";
 import { SettingGroup, SettingRow } from "@/modules/settings-kit/ui/settings-ui";
 import { StatusBadge } from "@/modules/ui/ui/form-primitives";
@@ -30,131 +33,142 @@ export default function PushSettings({ group = false }: { group?: boolean }) {
     [supported, setSupported] = useState(true),
     [installRequired, setInstallRequired] = useState(false),
     [ios, setIos] = useState(false);
-  useEffect(() => {
+  const [reload, setReload] = useState(0);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [ready, setReady] = useState(false);
+  const [failure, setFailure] = useState("");
+  const session = useQuerySession();
+  const mounted = useLiveRef(true);
+  const active = () => mounted.current && !session?.signal.aborted;
+  const changing = useRef(false);
+  const load = useCallback(async (signal: AbortSignal) => {
     const ios =
       /iPad|iPhone|iPod/.test(navigator.userAgent) ||
       (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
     const standalone =
       window.matchMedia("(display-mode: standalone)").matches ||
-      !!(navigator as Navigator & { standalone?: boolean }).standalone;
-    setIos(ios);
-    setInstallRequired(ios && !standalone);
-    const inDesktop = desktopApp();
-    if (inDesktop?.notifications) {
-      setDesktop(inDesktop);
-      let active = true;
-      inDesktop.notifications
-        .enabled()
-        .then((on) => active && setDesktopOn(on))
-        .catch(() => {});
-      return () => {
-        active = false;
-      };
+      ("standalone" in navigator && !!navigator.standalone);
+    const device = { ios, installRequired: ios && !standalone };
+    const desktop = desktopApp();
+    if (desktop?.notifications) return { ...device, desktop, on: await desktop.notifications.enabled() };
+    if (inDesktopApp()) return { ...device, old: true };
+    const app = nativeApp();
+    if (app) {
+      const config = await api<{ subscribed: boolean }>("/api/push", undefined, {}, signal);
+      return { ...device, app, subscribed: config.subscribed };
     }
-    if (inDesktopApp()) {
-      setDesktop("old");
-      return;
-    }
-    const inApp = nativeApp();
-    if (inApp) {
-      setApp(inApp);
-      let active = true;
-      api<{ subscribed: boolean }>("/api/push")
-        .then((config) => active && setSubscribed(config.subscribed))
-        .catch((error) => active && setMessage((error as Error).message));
-      return () => {
-        active = false;
-      };
-    }
-    if (
-      !window.isSecureContext ||
-      !("serviceWorker" in navigator) ||
-      !("PushManager" in window) ||
-      !("Notification" in window)
-    ) {
-      setSupported(false);
-      return;
-    }
-    let active = true;
-    Promise.all([
-      navigator.serviceWorker
-        .register("/sw.js", { scope: "/" })
-        .then(() => navigator.serviceWorker.ready),
-      api<{ publicKey: string; subscribed: boolean }>("/api/push"),
-    ])
-      .then(async ([reg, config]) => {
-        if (!active) return;
-        setRegistration(reg);
-        setKey(config.publicKey);
-        setSubscribed(
-          config.subscribed && !!(await reg.pushManager.getSubscription()),
-        );
-      })
-      .catch((error) => active && setMessage((error as Error).message));
-    return () => {
-      active = false;
-    };
+    if (!window.isSecureContext || !("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window))
+      return { ...device, unsupported: true };
+    const [reg, config] = await Promise.all([
+      navigator.serviceWorker.register("/sw.js", { scope: "/" }).then(() => navigator.serviceWorker.ready),
+      api<{ publicKey: string; subscribed: boolean }>("/api/push", undefined, {}, signal),
+    ]);
+    const subscribed = config.subscribed && !!(await reg.pushManager.getSubscription());
+    return { ...device, reg, key: config.publicKey, subscribed };
   }, []);
-  async function enable() {
-    if (!registration || !key) return;
+  useAbortableTask(load, {
+    reload,
+    onSuccess(device) {
+      setIos(device.ios);
+      setInstallRequired(device.installRequired);
+      if ("desktop" in device) {
+        setDesktop(device.desktop);
+        setDesktopOn(device.on);
+      } else if ("old" in device) setDesktop("old");
+      else if ("unsupported" in device) setSupported(false);
+      else {
+        if ("app" in device) setApp(device.app);
+        setSubscribed(device.subscribed);
+        if ("reg" in device) {
+          setRegistration(device.reg);
+          setKey(device.key);
+        }
+      }
+      setReady(true);
+    },
+    onError() { setLoadFailed(true); },
+  });
+  const change = async (action: () => Promise<void>) => {
+    if (changing.current || !active()) return;
+    changing.current = true;
     setBusy(true);
     setMessage("");
+    setFailure("");
     try {
-      // Permission is requested directly from this user gesture, never on page load.
-      const permission = await Notification.requestPermission();
-      if (permission !== "granted")
-        throw new Error(
-          t("Benachrichtigungen wurden nicht erlaubt. Du kannst die Berechtigung in den Geräte- oder Browsereinstellungen ändern.", "Notifications were not allowed. You can change the permission in the device or browser settings."),
-        );
-      const bytes = Uint8Array.from(
-        atob(key.replaceAll("-", "+").replaceAll("_", "/")),
-        (char) => char.charCodeAt(0),
+      await action();
+    } catch {
+      if (active()) setFailure(friendlyError(null));
+    } finally {
+      changing.current = false;
+      setBusy(false);
+    }
+  };
+  const toggleDesktop = () => change(async () => {
+    if (desktop && desktop !== "old" && desktop.notifications)
+      setDesktopOn(await desktop.notifications.setEnabled(!desktopOn));
+  });
+  const enable = () => change(async () => {
+    if (!registration || !key) return;
+    // Permission is requested directly from this user gesture, never on page load.
+    const permission = await Notification.requestPermission();
+    if (!active()) return;
+    if (permission !== "granted") {
+      setFailure(
+        t("Benachrichtigungen wurden nicht erlaubt. Du kannst die Berechtigung in den Geräte- oder Browsereinstellungen ändern.", "Notifications were not allowed. You can change the permission in the device or browser settings."),
       );
-      const current = await registration.pushManager.getSubscription();
-      const sub =
-        current ||
-        (await registration.pushManager.subscribe({
-          userVisibleOnly: true,
-          applicationServerKey: bytes,
-        }));
+      return;
+    }
+    const bytes = Uint8Array.from(
+      atob(key.replaceAll("-", "+").replaceAll("_", "/")),
+      (char) => char.charCodeAt(0),
+    );
+    const current = await registration.pushManager.getSubscription();
+    if (!active()) return;
+    const sub =
+      current ||
+      (await registration.pushManager.subscribe({
+        userVisibleOnly: true,
+        applicationServerKey: bytes,
+      }));
+    if (!active()) return;
+    await api("/api/push", {
+      action: "subscribe",
+      subscription: sub.toJSON(),
+    });
+    setSubscribed(true);
+    setMessage(t("Push ist auf diesem Gerät aktiviert.", "Push is enabled on this device."));
+  });
+  const disable = () => change(async () => {
+    const sub = await registration?.pushManager.getSubscription();
+    if (!active()) return;
+    if (sub) {
       await api("/api/push", {
-        action: "subscribe",
-        subscription: sub.toJSON(),
+        action: "unsubscribe",
+        endpoint: sub.endpoint,
       });
-      setSubscribed(true);
-      setMessage(t("Push ist auf diesem Gerät aktiviert.", "Push is enabled on this device."));
-    } catch (error) {
-      setMessage((error as Error).message);
-    } finally {
-      setBusy(false);
-    }
-  }
-  async function disable() {
-    setBusy(true);
-    try {
-      const sub = await registration?.pushManager.getSubscription();
-      if (sub) {
-        await api("/api/push", {
-          action: "unsubscribe",
-          endpoint: sub.endpoint,
-        });
-        await sub.unsubscribe();
-      }
+      if (!active()) return;
       setSubscribed(false);
-      setMessage(t("Push ist auf diesem Gerät deaktiviert.", "Push is disabled on this device."));
-    } catch (error) {
-      setMessage((error as Error).message);
-    } finally {
-      setBusy(false);
+      await sub.unsubscribe();
     }
-  }
+    setSubscribed(false);
+    setMessage(t("Push ist auf diesem Gerät deaktiviert.", "Push is disabled on this device."));
+  });
+  if (loadFailed) return (
+    <p role="alert">
+      {t("Konnte nicht geladen werden. Bitte noch einmal versuchen.", "Could not load. Please try again.")}{" "}
+      <button type="button" className="button" onClick={() => { setLoadFailed(false); setReload((n) => n + 1); }}>
+        {t("Erneut versuchen", "Try again")}
+      </button>
+    </p>
+  );
+  if (!ready) return <p role="status">{t("Wird geladen …", "Loading …")}</p>;
   // What the test can tell about this browser beyond the server's list.
   const thisBrowser: ThisBrowser =
     desktop || app || installRequired || !supported
       ? null
       : subscribed
         ? "subscribed"
-        : typeof Notification !== "undefined" && Notification.permission === "denied"
+        : globalThis.Notification?.permission === "denied"
           ? "denied"
           : "off";
   const iosHint = t(
@@ -200,16 +214,7 @@ export default function PushSettings({ group = false }: { group?: boolean }) {
             <button
               className="button primary"
               disabled={busy}
-              onClick={async () => {
-                setBusy(true);
-                try {
-                  setDesktopOn(await desktop.notifications!.setEnabled(!desktopOn));
-                } catch (e) {
-                  setMessage((e as Error).message);
-                } finally {
-                  setBusy(false);
-                }
-              }}
+              onClick={toggleDesktop}
             >
               {desktopOn ? t("Mitteilungen ausschalten", "Turn off notifications") : t("Mitteilungen einschalten", "Turn on notifications")}
             </button>
@@ -260,6 +265,7 @@ export default function PushSettings({ group = false }: { group?: boolean }) {
             {null}
           </SettingRow>
         )}
+        {failure && <p role="alert">{failure}</p>}
         {message && (
           <p className="setting-note" role="status">
             {message}
@@ -310,16 +316,7 @@ export default function PushSettings({ group = false }: { group?: boolean }) {
             <button
               className="button primary"
               disabled={busy}
-              onClick={async () => {
-                setBusy(true);
-                try {
-                  setDesktopOn(await desktop.notifications!.setEnabled(!desktopOn));
-                } catch (e) {
-                  setMessage((e as Error).message);
-                } finally {
-                  setBusy(false);
-                }
-              }}
+              onClick={toggleDesktop}
             >
               {desktopOn ? t("Mitteilungen ausschalten", "Turn off notifications") : t("Mitteilungen einschalten", "Turn on notifications")}
             </button>
@@ -358,6 +355,7 @@ export default function PushSettings({ group = false }: { group?: boolean }) {
           {!testShown && primary}
         </>
       )}
+      {failure && <p role="alert">{failure}</p>}
       {message && <p role="status">{message}</p>}
       {testShown && <PushTest thisBrowser={thisBrowser} actions={primaryButton} />}
       {!desktop && (

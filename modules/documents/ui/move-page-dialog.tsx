@@ -1,4 +1,5 @@
 "use client";
+import { documentFailed, useDocumentScope } from "./document-action";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Modal, api } from "@/modules/ui/ui/ui";
@@ -60,8 +61,10 @@ export function MovePageDialog({
   // chosen destination alone – putting the old place back made
   // "Verschieben" move the page where it already was.
   const known = !!page;
+  const active = useDocumentScope(open && page ? JSON.stringify([currentWorkspace, page.id, workspaceId]) : "");
   useEffect(() => {
     if (!open) return;
+    setBusy(false);
     setResolve(null);
     setChoices({});
     setWorkspaceId(currentWorkspace);
@@ -88,11 +91,15 @@ export function MovePageDialog({
     if (!open || !foreign) return;
     let alive = true;
     setOther(null);
-    void api<Place>(`/api/bootstrap?workspace=${workspaceId}`).then((b) => {
+    api<Place>(`/api/bootstrap?workspace=${workspaceId}`).then((b) => {
       if (!alive) return;
       setOther({ spaces: b.spaces, pages: b.pages });
       setSpaceId(b.spaces.find((s) => !s.deleted_at)?.id || "");
       setParentId("");
+    }).catch((error) => {
+      if (!alive) return;
+      setOther({ spaces: [], pages: [] });
+      documentFailed(error);
     });
     return () => {
       alive = false;
@@ -136,7 +143,7 @@ export function MovePageDialog({
     if (!open || !parentDatabase) return;
     let alive = true;
     // The records the person may edit (only those take sub-pages).
-    void api<{ rows: { id: string; cells: Record<string, unknown>; role?: string }[]; database: { fields: Field[] } }>(`/api/pages/${parentDatabase.id}`)
+    api<{ rows: { id: string; cells: Record<string, unknown>; role?: string }[]; database: { fields: Field[] } }>(`/api/pages/${parentDatabase.id}`)
       .then((d) => {
         if (!alive) return;
         const title = d.database.fields[0]?.id || "title";
@@ -156,12 +163,17 @@ export function MovePageDialog({
   const chosen: Destination = { spaceId, parentId, rowId: parentDatabase ? rowId : "" };
   const move = async (meta?: MetaPlan, to: Destination = chosen) => {
     setBusy(true);
-    const ok = await onMove({ spaceId: to.spaceId, parentId: to.parentId || null, parentRowId: to.parentId && to.rowId ? to.rowId : null, workspaceId, ...(meta ? { meta } : {}) });
-    setBusy(false);
-    if (!ok) return;
-    // "Zuletzt benutzt" of the picker, in this browser only.
-    rememberMoveTarget(workspaceId, to.parentId ? `page:${to.parentId}` : `space:${to.spaceId}`);
-    onClose();
+    try {
+      const ok = await onMove({ spaceId: to.spaceId, parentId: to.parentId || null, parentRowId: to.parentId && to.rowId ? to.rowId : null, workspaceId, ...(!!meta && { meta }) });
+      if (!ok || !active()) return;
+      // "Zuletzt benutzt" of the picker, in this browser only.
+      rememberMoveTarget(workspaceId, to.parentId ? `page:${to.parentId}` : `space:${to.spaceId}`);
+      onClose();
+    } catch (error) {
+      if (active()) documentFailed(error);
+    } finally {
+      if (active()) setBusy(false);
+    }
   };
   const submit = async (to: Destination = chosen) => {
     if (!page) return;
@@ -173,9 +185,14 @@ export function MovePageDialog({
         workspaceId: currentWorkspace,
         pageId: page.id,
         spaceId: to.spaceId,
-        ...(to.parentId ? { parentId: to.parentId } : {}),
-      }).catch(() => ({ foreign: [] }));
+        ...(!!to.parentId && { parentId: to.parentId }),
+      }).catch((error) => {
+        if (active()) documentFailed(error);
+        return null;
+      });
+      if (!active()) return;
       setBusy(false);
+      if (!check) return;
       if (check.foreign.length) {
         setChoices({});
         setResolve(check.foreign);
@@ -194,7 +211,7 @@ export function MovePageDialog({
             <button type="button" className="button" disabled={busy} onClick={() => setResolve(null)}>
               {t("Zurück", "Back")}
             </button>
-            <button type="button" className="button primary" disabled={busy} onClick={() => void move(planFrom(resolve, choices))}>
+            <button type="button" className="button primary" disabled={busy} onClick={() => move(planFrom(resolve, choices))}>
               {busy ? t("Wird verschoben …", "Moving …") : t("Verschieben", "Move")}
             </button>
           </div>
@@ -220,6 +237,7 @@ export function MovePageDialog({
           <label>
             {t("Arbeitsbereich", "Workspace")}
             <Select
+              disabled={busy}
               value={workspaceId}
               onChange={(e) => {
                 const id = e.target.value;
@@ -244,7 +262,7 @@ export function MovePageDialog({
             </Select>
           </label>
         )}
-        <div className="move-page-target [display:grid] gap-fixed-6 min-w-[0]">
+        <div className="move-page-target display-grid gap-fixed-6 min-w-[0]">
           <span className="move-page-label [font-size:var(--text-md)] [font-weight:500]" aria-hidden="true">
             {t("Ziel", "Destination")}
           </span>
@@ -254,7 +272,7 @@ export function MovePageDialog({
             workspaceId={workspaceId}
             // Until the page is known: a destination chosen now would be
             // replaced by the page's place once it is.
-            disabled={!place || !page}
+            disabled={busy || !place || !page}
             inputRef={search}
             onChange={choose}
             onConfirm={(value) => {
@@ -262,14 +280,14 @@ export function MovePageDialog({
               if (!next || busy || !page) return;
               // A database: first which record (or none).
               if (next.database) requestAnimationFrame(() => recordSelect.current?.focus());
-              else void submit({ spaceId: next.spaceId, parentId: next.parentId, rowId: "" });
+              else submit({ spaceId: next.spaceId, parentId: next.parentId, rowId: "" }).catch(documentFailed);
             }}
           />
         </div>
         {parentDatabase && (
           <label>
             {t("Unter Eintrag", "Below record")}
-            <Select ref={recordSelect} value={rowId} disabled={!records} onChange={(e) => setRowId(e.target.value)}>
+            <Select ref={recordSelect} value={rowId} disabled={busy || !records} onChange={(e) => setRowId(e.target.value)}>
               <option value="">{records ? t("Keiner – direkt in der Datenbank", "None – directly in the database") : t("Wird geladen …", "Loading …")}</option>
               {(records || []).map((r) => (
                 <option key={r.id} value={r.id}>
@@ -291,7 +309,7 @@ export function MovePageDialog({
           <button
             className="button primary"
             disabled={busy || !spaceReady || !page}
-            onClick={() => void submit()}
+            onClick={() => submit()}
           >
             {busy ? t("Wird verschoben …", "Moving …") : t("Verschieben", "Move")}
           </button>

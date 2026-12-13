@@ -1,8 +1,9 @@
 // Changes a stored document on the server (page or record document): the
 // change is merged into its Yjs state as a diff, saved, and sent to open
 // editors, like an edit by a person.
+import { z } from "zod";
 import * as Y from "yjs";
-import { Node as PMNode } from "@tiptap/pm/model";
+import { Node as PMNode, type Attrs } from "@tiptap/pm/model";
 import { Transform } from "@tiptap/pm/transform";
 import { updateYFragment, yDocToProsemirrorJSON } from "y-prosemirror";
 import { eq } from "drizzle-orm";
@@ -18,6 +19,7 @@ import { documentChanged, publishDocumentUpdate } from "@/modules/document-model
 import { documentKey } from "@/modules/shared/live-key";
 import { HttpError } from "@/modules/platform/http-error";
 
+const attributeText = z.string();
 let cachedSchema: Awaited<ReturnType<typeof documentSchema>> | undefined;
 export const rewriteSchema = () => (cachedSchema ??= documentSchema());
 
@@ -28,13 +30,14 @@ export const rewriteSchema = () => (cachedSchema ??= documentSchema());
  * text comments and other anchors stay where they are.
  */
 export function rewriteReferences(doc: PMNode, replace: (value: string) => string): PMNode | null {
-  type Attrs = Record<string, unknown>;
   const changed = (attrs: Attrs): Attrs | null => {
-    let next: Attrs | null = null;
+    let next: { -readonly [K in keyof Attrs]: Attrs[K] } | null = null;
     for (const [key, value] of Object.entries(attrs)) {
-      if (typeof value !== "string" || !value) continue;
-      const replaced = replace(value);
-      if (replaced !== value) (next ??= { ...attrs })[key] = replaced;
+      if (!value) continue;
+      const text = attributeText.safeParse(value);
+      if (!text.success) continue;
+      const replaced = replace(text.data);
+      if (replaced !== text.data) (next ??= { ...attrs })[key] = replaced;
     }
     return next;
   };
@@ -91,13 +94,12 @@ export async function rewriteDocument(
   // is merged and written back in the caller's transaction.
   const rd = rowDocumentsTable,
     d = documentsTable;
-  type Stored = { state: Uint8Array | null; html: string; generation: string };
-  const [stored] = (rowId
+  const [stored] = rowId
     ? await orm.select({ state: rd.state, html: rd.html, generation: rd.generation }).from(rd).where(eq(rd.row_id, rowId)).limit(1).for("update")
-    : await orm.select({ state: d.state, html: d.html, generation: d.generation }).from(d).where(eq(d.page_id, pageId)).limit(1).for("update")) as (Stored | undefined)[];
+    : await orm.select({ state: d.state, html: d.html, generation: d.generation }).from(d).where(eq(d.page_id, pageId)).limit(1).for("update");
   if (!stored) throw new HttpError(404, "Dokument nicht gefunden.");
   const ydoc = new Y.Doc();
-  Y.applyUpdate(ydoc, stored.state || htmlState(stored.html));
+  Y.applyUpdate(ydoc, stored.state || htmlState(stored.html ?? ""));
   const before = Y.encodeStateVector(ydoc);
   const doc = PMNode.fromJSON(rewriteSchema(), yDocToProsemirrorJSON(ydoc, "default"));
   const next = change(doc);
@@ -123,7 +125,7 @@ export async function rewriteDocument(
     if (touch) await orm.update(pagesTable).set({ updated_at: nowText() }).where(eq(pagesTable.id, pageId));
   }
   const update = Buffer.from(Y.encodeStateAsUpdate(ydoc, before)).toString("base64");
-  const key = documentKey(pageId, rowId, stored.generation);
+  const key = documentKey(pageId, rowId, String(stored.generation));
   return {
     ydoc,
     // Run after the transaction: open editors merge the change.

@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { z } from "zod";
 import { EditorState, TextSelection, NodeSelection } from "@tiptap/pm/state";
 import { documentSchema } from "../modules/document-model/document-schema";
 import {
@@ -401,14 +402,20 @@ test("drops into a list (#254): no empty items, the level of the drop line, othe
   assert.equal(shown(tr.doc), "UL[li(Listenpunkt 2)], Absatz, table, UL[li(Punkt A, UL[li(Ebene 2), li(Punkt A.1)]), li(Listenpunkt 1)], Zwischen, Ende");
   // The selection marks the moved blocks where they went.
   tr = changeBlocks(s, moved, "move", find("Punkt A").end);
-  const chosen = tr.getMeta(BLOCK_SELECTION_META) as number[];
+  const positions = z.array(z.number().int());
+  const selection = (): number[] => {
+    const chosen = tr.getMeta(BLOCK_SELECTION_META);
+    positions.parse(chosen);
+    return chosen;
+  };
+  const chosen = selection();
   assert.deepEqual(chosen.map((pos) => tr.doc.nodeAt(pos)!.textContent), ["Listenpunkt 2", "AbsatzZelle"]);
   // A table alone between items: a child of the item before, no empty item.
   const tablePos = find("Zelle", "table").pos;
   tr = changeBlocks(s, [tablePos], "move", find("Ebene 2").end);
   noEmptyItems(tr.doc);
   assert.equal(shown(tr.doc), "UL[li(Punkt A, UL[li(Ebene 2, table), li(Punkt A.1)]), li(Listenpunkt 1)], Zwischen, UL[li(Listenpunkt 2)], Absatz, Ende");
-  assert.equal(tr.doc.nodeAt((tr.getMeta(BLOCK_SELECTION_META) as number[])[0])!.type.name, "table");
+  assert.equal(tr.doc.nodeAt(selection()[0])!.type.name, "table");
   // … and with no item before it, it cannot go there (the drop line picks another level).
   assert.throws(() => changeBlocks(s, [tablePos], "move", find("Ebene 2").pos), /passen nicht/);
   // A copy follows the same rules.

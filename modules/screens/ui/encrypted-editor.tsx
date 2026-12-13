@@ -10,8 +10,11 @@
 // the summary run on the device (modules/ai/device.ts) – the decrypted text
 // never leaves it.
 import { postUpload } from "@/modules/ui/upload-progress";
-import { ensureReadable } from "@/modules/ui/unreadable-file";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { ensureReadable, UnreadableFile } from "@/modules/ui/unreadable-file";
+import { useCallback, useEffectEvent, useMemo, useRef, useState } from "react";
+import { useInterval } from "@/modules/ui/ui/browser-effects";
+import { useLiveRef } from "@/modules/ui/ui/use-live-ref";
+import { useSubscription } from "@/modules/ui/ui/effects";
 import { useEditor, EditorContent, useEditorState } from "@tiptap/react";
 import { HeadingFolds } from "@/modules/editor-kit/heading-folds-plugin";
 import StarterKit from "@tiptap/starter-kit";
@@ -42,12 +45,13 @@ import {
   TextHTwo,
   TextItalic,
 } from "@phosphor-icons/react";
-import { api, download, needsConnection } from "@/modules/ui/ui/ui";
+import { api, ApiError, download, needsConnection } from "@/modules/ui/ui/ui";
 import { useT } from "@/modules/i18n/ui/i18n";
 import * as e2ee from "@/modules/auth/e2ee";
-import { documentMarkdown, type JsonNode } from "@/modules/auth/e2ee-markdown";
+import { documentMarkdown } from "@/modules/auth/e2ee-markdown";
 import { exportName } from "@/modules/shared/export-name";
 import type { SaveStatus } from "@/modules/document-model/save-status";
+import { AuthNotice, authAction, authMessage } from "@/modules/auth/ui/auth-action";
 import { beforeLock, openSpace, spaceKey } from "@/modules/auth/ui/e2ee-store";
 import { idempotencyHeaders } from "@/modules/platform/idempotency-key";
 import { aiTargetPlugin } from "@/modules/editor-kit/target";
@@ -68,7 +72,7 @@ const MAX_FILE_BYTES = 50 * 1024 * 1024;
 
 // A file of the page: stored encrypted, opened in the browser. Images show
 // inline; other files download decrypted.
-function encryptedFileNode(keys: () => { spaceId: string; pageId: string }) {
+function encryptedFileNode(spaceId: string, pageId: string) {
   return Node.create({
     name: "encryptedFile",
     group: "block",
@@ -88,7 +92,7 @@ function encryptedFileNode(keys: () => { spaceId: string; pageId: string }) {
         const dom = document.createElement("div");
         dom.className = "e2ee-file";
         dom.contentEditable = "false";
-        const { spaceId, pageId } = keys();
+        let destroyed = false;
         const name = String(node.attrs.name || "");
         const mime = String(node.attrs.mime || "");
         let url = "";
@@ -96,14 +100,15 @@ function encryptedFileNode(keys: () => { spaceId: string; pageId: string }) {
           const response = await fetch(`/api/files/${node.attrs.fileId}`, { cache: "no-store" });
           if (!response.ok) throw new Error(String(response.status));
           const file = await e2ee.decryptFile((v) => spaceKey(spaceId, v), pageId, new Uint8Array(await response.arrayBuffer()));
-          return new Blob([file.bytes as Uint8Array<ArrayBuffer>], { type: file.mime || "application/octet-stream" });
+          return new Blob([file.bytes], { type: file.mime || "application/octet-stream" });
         };
         if (mime.startsWith("image/")) {
           const img = document.createElement("img");
           img.alt = name;
           dom.append(img);
-          void fetchPlain()
+          fetchPlain()
             .then((blob) => {
+              if (destroyed) return;
               url = URL.createObjectURL(blob);
               img.src = url;
             })
@@ -113,17 +118,26 @@ function encryptedFileNode(keys: () => { spaceId: string; pageId: string }) {
           button.type = "button";
           button.className = "e2ee-file-download";
           button.textContent = `🔒 ${name}`;
-          button.onclick = () =>
-            void fetchPlain().then((blob) => {
+          button.onclick = () => {
+            dom.classList.remove("failed");
+            fetchPlain().then((blob) => {
+              if (destroyed) return;
               const link = document.createElement("a");
               link.href = URL.createObjectURL(blob);
               link.download = name || "file";
-              link.click();
               setTimeout(() => URL.revokeObjectURL(link.href), 10_000);
-            });
+              link.click();
+            }).catch(() => dom.classList.add("failed"));
+          };
           dom.append(button);
         }
-        return { dom, destroy: () => url && URL.revokeObjectURL(url) };
+        return {
+          dom,
+          destroy() {
+            destroyed = true;
+            if (url) URL.revokeObjectURL(url);
+          },
+        };
       };
     },
   });
@@ -147,29 +161,28 @@ export default function EncryptedEditor({
   const t = useT();
   // The callbacks change with every render of the page; the sync keeps
   // the latest without reconnecting.
-  const report = useRef({ onStatus, onError });
-  report.current = { onStatus, onError };
-  const status = useCallback((value: SaveStatus) => report.current.onStatus(value), []);
-  const fail = useCallback((message: string) => report.current.onError(message), []);
-  const doc = useMemo(() => new Y.Doc(), [pageId]);
-  const liveId = useMemo(() => crypto.randomUUID(), [pageId]);
+  const report = useLiveRef({ onStatus, onError });
+  const status = useCallback((value: SaveStatus) => report.current?.onStatus(value), [report]);
+  const fail = useCallback((message: string) => report.current?.onError(message), [report]);
+  const { doc, liveId, fileNode } = useMemo(() => ({
+    doc: new Y.Doc(),
+    liveId: crypto.randomUUID(),
+    fileNode: encryptedFileNode(spaceId, pageId),
+  }), [spaceId, pageId]);
   // `complete`: every update up to this sequence number is applied here.
   const complete = useRef(0),
     pending = useRef<Uint8Array[]>([]),
-    sending = useRef(false),
-    loading = useRef(false),
+    sending = useRef<Promise<boolean> | null>(null),
+    loading = useRef<AbortController | null>(null),
     ready = useRef(false),
     timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const [loaded, setLoaded] = useState(false);
   const [uploading, setUploading] = useState(false);
   const uploadRef = useRef<HTMLInputElement>(null);
-  const context = useRef({ spaceId, pageId });
-  context.current = { spaceId, pageId };
-  const fileNode = useMemo(() => encryptedFileNode(() => context.current), []);
   // Block links work inside encrypted pages too (#88); the server cannot
   // show a preview of them, and only people with the key can give a block
   // its id.
-  const copyBlockLink = useRef((_pos: number) => {});
+  const copyBlockLink = useRef<(pos: number) => void>(null);
   const [statusMenu, setStatusMenu] = useState<TaskStatusTarget | null>(null);
 
   const editor = useEditor(
@@ -193,7 +206,7 @@ export default function EncryptedEditor({
         HeadingFolds.configure({ pageId }),
         BlockIdAttribute,
         BlockIds,
-        HeadingLinks.configure({ copy: (pos) => copyBlockLink.current(pos) }),
+        HeadingLinks.configure({ copy: (pos) => copyBlockLink.current?.(pos) }),
         Collaboration.configure({ document: doc }),
         RemoteSelection,
       ],
@@ -202,7 +215,7 @@ export default function EncryptedEditor({
           if ((event.metaKey || event.ctrlKey) && event.shiftKey && !event.altKey && shortcutLetter(event) === "l") {
             event.preventDefault();
             const block = linkableBlockAt(view.state.doc, view.state.selection.from);
-            if (block) copyBlockLink.current(block.pos);
+            if (block) copyBlockLink.current?.(block.pos);
             return true;
           }
           return false;
@@ -211,8 +224,7 @@ export default function EncryptedEditor({
     },
     [doc, editable],
   );
-  useEffect(() => () => doc.destroy(), [doc]);
-  copyBlockLink.current = (pos: number) => {
+  const copyLink = useCallback((pos: number) => {
     if (!editor) return;
     const block = linkableBlocks(editor.state.doc).find((b) => b.pos === pos);
     if (!block) return;
@@ -221,12 +233,16 @@ export default function EncryptedEditor({
       id = newBlockId();
       editor.view.dispatch(editor.state.tr.setNodeAttribute(pos, "blockId", id).setMeta("addToHistory", false));
     }
-    if (!id) return onError(t("Dieser Block lässt sich nicht verlinken.", "This block cannot be linked."));
-    void navigator.clipboard
+    if (!id) return fail(t("Dieser Block lässt sich nicht verlinken.", "This block cannot be linked."));
+    navigator.clipboard
       ?.writeText(`${location.origin}${blockLinkHref({ pageId, blockId: id })}`)
       .then(() => showToast({ text: t("Link zum Block kopiert", "Link to block copied") }))
-      .catch(() => onError(t("Der Link konnte nicht kopiert werden.", "The link could not be copied.")));
-  };
+      .catch(() => fail(t("Der Link konnte nicht kopiert werden.", "The link could not be copied.")));
+  }, [editor, fail, pageId, t]);
+  useSubscription(() => {
+    copyBlockLink.current = copyLink;
+    return () => { copyBlockLink.current = null; };
+  }, [copyLink]);
   // The writing assistant on the device only (never the server's: encrypted).
   const aiWrite = useAiAvailability("write", pageId, { device: true, encrypted: true });
   const [aiRequest, setAiRequest] = useState<AiWriterRequest | null>(null);
@@ -238,71 +254,27 @@ export default function EncryptedEditor({
     setAiRequest({ kind: "prompt", from, to: from });
   };
   // The summary in the page menu reads the decrypted text here.
-  useEffect(() => {
-    if (!editor) return;
-    return registerAiReader(pageId, null, () => (editor.isDestroyed ? "" : selectionText(editor.state.doc, 0, editor.state.doc.content.size)));
+  useSubscription(() => {
+    const unregister = editor && registerAiReader(pageId, null, () => (editor.isDestroyed ? "" : selectionText(editor.state.doc, 0, editor.state.doc.content.size)));
+    return () => unregister?.();
   }, [editor, pageId]);
 
   const decrypt = useCallback(
     async (purpose: e2ee.Purpose, version: number, data: string) => {
       const key = spaceKey(spaceId, version) || (await openSpace(spaceId, true), spaceKey(spaceId, version));
-      if (!key) throw new Error(t("Dir fehlt der Schlüssel für diesen Inhalt.", "You do not have the key for this content."));
+      if (!key) throw new AuthNotice(t("Dir fehlt der Schlüssel für diesen Inhalt.", "You do not have the key for this content."));
       return e2ee.decryptContent(key, e2ee.fromBase64(data), e2ee.contentContext(purpose, pageId, version));
     },
-    [spaceId, pageId],
+    [spaceId, pageId, t],
   );
 
-  // The encrypted log since the last complete position.
-  const load = useCallback(async () => {
-    if (loading.current) return;
-    loading.current = true;
-    try {
-      let log: Log;
-      do {
-        log = await api<Log>(`/api/e2ee/pages/${pageId}/log?after=${complete.current}`);
-        if (log.snapshot) {
-          Y.applyUpdate(doc, await decrypt("snapshot", log.snapshot.version, log.snapshot.data), "remote");
-          complete.current = Math.max(complete.current, log.snapshot.upto);
-        }
-        for (const entry of log.updates) {
-          Y.applyUpdate(doc, await decrypt("update", entry.version, entry.data), "remote");
-          complete.current = Math.max(complete.current, entry.seq);
-        }
-      } while (log.more);
-      if (!ready.current) {
-        ready.current = true;
-        setLoaded(true);
-        status("saved");
-      }
-      // Many updates since the snapshot: store the encrypted full state.
-      if (editable && log.pending >= COMPACT_AFTER && !pending.current.length) {
-        const key = spaceKey(spaceId);
-        if (key)
-          await api("/api/command", {
-            action: "e2ee.compact",
-            pageId,
-            upto: complete.current,
-            version: key.version,
-            data: e2ee.toBase64(await e2ee.encryptContent(key, Y.encodeStateAsUpdate(doc), e2ee.contentContext("snapshot", pageId, key.version))),
-          }).catch(() => {});
-      }
-    } catch (error) {
-      fail((error as Error).message);
-      status("failed");
-    } finally {
-      loading.current = false;
-    }
-  }, [doc, pageId, spaceId, editable, decrypt, status, fail]);
-
   // Local changes: merged, encrypted, appended.
-  const send = useCallback(async () => {
-    if (sending.current || !pending.current.length || !ready.current) return;
-    sending.current = true;
+  const saveBatch = useCallback(async () => {
     const batch = pending.current.splice(0);
     status("saving");
     try {
       let key = spaceKey(spaceId);
-      if (!key) throw new Error(t("Bitte zuerst entsperren.", "Please unlock first."));
+      if (!key) throw new AuthNotice(t("Bitte zuerst entsperren.", "Please unlock first."));
       const update = Y.mergeUpdates(batch);
       const append = async (k: e2ee.SpaceKey) =>
         api<{ seq: number }>("/api/command", {
@@ -317,7 +289,7 @@ export default function EncryptedEditor({
         result = await append(key);
       } catch (error) {
         // A new space key (someone left): fetch or make it, then once more.
-        if ((error as { status?: number }).status !== 409) throw error;
+        if (!(error instanceof ApiError) || error.status !== 409) throw error;
         await openSpace(spaceId, true);
         key = spaceKey(spaceId);
         if (!key) throw error;
@@ -325,43 +297,120 @@ export default function EncryptedEditor({
       }
       if (result.seq === complete.current + 1) complete.current = result.seq;
       status(pending.current.length ? "unsaved" : "saved");
+      return true;
     } catch (error) {
       pending.current.unshift(...batch);
       status(navigator.onLine ? "failed" : "saved-offline");
-      fail((error as Error).message);
-    } finally {
-      sending.current = false;
-      if (pending.current.length) timer.current = setTimeout(() => void send(), 2000);
+      fail(authMessage(error));
+      return false;
     }
-  }, [pageId, spaceId, liveId, status, fail]);
+  }, [pageId, spaceId, liveId, status, fail, t]);
+
+  const send = useCallback(function send(): Promise<boolean> {
+    if (sending.current) return sending.current;
+    if (!pending.current.length || !ready.current) return Promise.resolve(false);
+    clearTimeout(timer.current);
+    sending.current = saveBatch().finally(() => {
+      sending.current = null;
+      if (pending.current.length) {
+        clearTimeout(timer.current);
+        timer.current = setTimeout(authAction(send, fail), 2000);
+      }
+    });
+    return sending.current;
+  }, [saveBatch, fail]);
 
   // Locking (button or auto-lock) waits for unsaved changes to go out.
-  useEffect(() => beforeLock(async () => {
+  const flush = useCallback(async () => {
     clearTimeout(timer.current);
-    await send();
-  }), [send]);
-  useEffect(() => {
-    const listener = (update: Uint8Array, origin: unknown) => {
-      if (origin === "remote" || !editable) return;
-      pending.current.push(update);
-      status("unsaved");
-      clearTimeout(timer.current);
-      timer.current = setTimeout(() => void send(), 250);
+    while (sending.current || pending.current.length) {
+      if (!(await send())) break;
+    }
+  }, [send]);
+  useSubscription(() => beforeLock(flush), [flush]);
+  const localChange = useEffectEvent((update: Uint8Array) => {
+    if (!editable) return;
+    pending.current.push(update);
+    status("unsaved");
+    clearTimeout(timer.current);
+    timer.current = setTimeout(authAction(send, fail), 250);
+  });
+  const finish = useEffectEvent(() => {
+    flush().catch((error) => fail(authMessage(error)));
+  });
+  useSubscription(() => {
+    const listener = (update: Uint8Array, origin: Y.Transaction["origin"]) => {
+      if (origin !== "remote") localChange(update);
     };
     doc.on("update", listener);
     return () => {
       doc.off("update", listener);
-      clearTimeout(timer.current);
-      void send();
+      finish();
+      doc.destroy();
     };
-  }, [doc, editable, send, status]);
+  }, [doc]);
 
-  useEffect(() => {
-    status("loading");
-    void load();
-    const poll = setInterval(() => void load(), 20_000);
+  // The encrypted log since the last complete position.
+  const load = useCallback(async () => {
+    if (loading.current) return;
+    const controller = new AbortController();
+    const { signal } = controller;
+    loading.current = controller;
+    try {
+      let log: Log;
+      do {
+        log = await api<Log>(`/api/e2ee/pages/${pageId}/log?after=${complete.current}`, undefined, {}, signal);
+        if (signal.aborted) return;
+        if (log.snapshot) {
+          const update = await decrypt("snapshot", log.snapshot.version, log.snapshot.data);
+          if (signal.aborted) return;
+          Y.applyUpdate(doc, update, "remote");
+          complete.current = Math.max(complete.current, log.snapshot.upto);
+        }
+        for (const entry of log.updates) {
+          const update = await decrypt("update", entry.version, entry.data);
+          if (signal.aborted) return;
+          Y.applyUpdate(doc, update, "remote");
+          complete.current = Math.max(complete.current, entry.seq);
+        }
+      } while (log.more);
+      if (!ready.current) {
+        ready.current = true;
+        setLoaded(true);
+        if (pending.current.length) await send();
+        else status("saved");
+      }
+      // Many updates since the snapshot: store the encrypted full state.
+      if (!signal.aborted && editable && log.pending >= COMPACT_AFTER && !pending.current.length && !sending.current) {
+        const key = spaceKey(spaceId);
+        if (!key) return;
+        const upto = complete.current;
+        try {
+          const data = await e2ee.encryptContent(key, Y.encodeStateAsUpdate(doc), e2ee.contentContext("snapshot", pageId, key.version));
+          if (signal.aborted) return;
+          await api("/api/command", { action: "e2ee.compact", pageId, upto, version: key.version, data: e2ee.toBase64(data) });
+        } catch {
+          if (!signal.aborted) fail(t("Momentaufnahme konnte nicht gespeichert werden.", "Could not save the snapshot."));
+        }
+      }
+    } catch (error) {
+      if (signal.aborted) return;
+      fail(authMessage(error));
+      status("failed");
+    } finally {
+      if (loading.current === controller) loading.current = null;
+    }
+  }, [doc, pageId, spaceId, editable, decrypt, status, fail, send, t]);
+
+  const refresh = useCallback(() => {
+    load().catch((error) => fail(authMessage(error)));
+  }, [load, fail]);
+  useInterval(refresh, 20_000);
+  useSubscription(() => {
+    if (!ready.current) status("loading");
+    refresh();
     let source: EventSource | null = null;
-    if (typeof EventSource !== "undefined") {
+    if (globalThis.EventSource) {
       const params = new URLSearchParams({ page: pageId, generation: "e2ee", client: liveId });
       source = new EventSource(`/api/documents/live?${params}`);
       source.onmessage = (event) => {
@@ -371,27 +420,32 @@ export default function EncryptedEditor({
         } catch {
           return;
         }
-        if (message.type === "ready") void load();
-        else if (message.type === "revoked") source?.close();
-        else if (message.type === "e2ee" && message.data && message.version && message.seq) {
+        if (message?.type === "ready") refresh();
+        else if (message?.type === "revoked") {
+          source?.close();
+          source = null;
+        } else if (message?.type === "e2ee" && message.data && message.version && message.seq) {
           const { seq, version, data } = message;
-          void decrypt("update", version, data)
+          decrypt("update", version, data)
             .then((update) => {
+              if (!source) return;
               Y.applyUpdate(doc, update, "remote");
               if (seq === complete.current + 1) complete.current = seq;
-              else void load();
+              else refresh();
             })
-            .catch(() => void load());
+            .catch(() => { if (source) refresh(); });
         }
       };
     }
     return () => {
-      clearInterval(poll);
+      loading.current?.abort();
+      loading.current = null;
       source?.close();
+      source = null;
     };
-  }, [doc, pageId, liveId, load, decrypt, status]);
+  }, [doc, pageId, liveId, refresh, decrypt, status]);
 
-  async function upload(file: File) {
+  const upload = authAction(async (file: File) => {
     const key = spaceKey(spaceId);
     if (!key || !editor) return;
     if (file.size > MAX_FILE_BYTES) return fail(t("Maximal 50 MB pro Datei.", "At most 50 MB per file."));
@@ -404,21 +458,22 @@ export default function EncryptedEditor({
       const form = new FormData();
       form.set("pageId", pageId);
       form.set("purpose", "e2ee");
-      form.set("file", new Blob([sealed as Uint8Array<ArrayBuffer>], { type: "application/octet-stream" }), "encrypted.bin");
+      form.set("file", new Blob([sealed], { type: "application/octet-stream" }), "encrypted.bin");
       const response = await postUpload(form, { headers: idempotencyHeaders() });
+      if (!response.ok) return fail(t("Hochladen fehlgeschlagen.", "Upload failed."));
       const result = await response.json();
-      if (!response.ok) throw new Error(result.error || t("Hochladen fehlgeschlagen.", "Upload failed."));
+      if (editor.isDestroyed || !report.current) return;
       editor
         .chain()
         .focus()
         .insertContent({ type: "encryptedFile", attrs: { fileId: result.id, name: file.name, mime: file.type, size: file.size } })
         .run();
     } catch (error) {
-      fail((error as Error).message);
+      fail(error instanceof UnreadableFile ? t("Datei nicht lesbar.", "Could not read the file.") : t("Hochladen fehlgeschlagen.", "Upload failed."));
     } finally {
-      setUploading(false);
+      if (report.current) setUploading(false);
     }
-  }
+  }, fail);
 
   const state = useEditorState({
     editor,
@@ -446,8 +501,8 @@ export default function EncryptedEditor({
   const chain = () => editor!.chain().focus();
   return (
     <div className="e2ee-document">
-      <div className="e2ee-toolbar [position:sticky] top-[0] z-2 flex flex-wrap items-center gap-fixed-4 mb-fixed-12 p-[theme(--spacing-fixed-6)_0] [border-bottom:theme(--spacing-fixed-1)_solid_var(--border)] [background:var(--bg)]" role="toolbar" aria-label={t("Formatierung", "Formatting")}>
-        <span className="e2ee-badge mr-fixed-8 p-[theme(--spacing-fixed-2)_theme(--spacing-fixed-8)] rounded-[var(--radius-control)]" title={t("Ende-zu-Ende-verschlüsselt: Der Server sieht nur Chiffretext.", "End-to-end encrypted: the server only sees ciphertext.")}>
+      <div className="e2ee-toolbar position-sticky top-[0] z-2 flex flex-wrap items-center gap-fixed-4 mb-fixed-12 p-[theme(--spacing-fixed-6)_0] [border-bottom:theme(--spacing-fixed-1)_solid_var(--border)] [background:var(--bg)]" role="toolbar" aria-label={t("Formatierung", "Formatting")}>
+        <span className="e2ee-badge mr-fixed-8 p-[theme(--spacing-fixed-2)_theme(--spacing-fixed-8)] rounded-control" title={t("Ende-zu-Ende-verschlüsselt: Der Server sieht nur Chiffretext.", "End-to-end encrypted: the server only sees ciphertext.")}>
           <LockKey size={14} weight="fill" />
           {t("Ende-zu-Ende-verschlüsselt", "End-to-end encrypted")}
         </span>
@@ -477,7 +532,7 @@ export default function EncryptedEditor({
               onChange={(e) => {
                 const file = e.target.files?.[0];
                 e.target.value = "";
-                if (file) void upload(file);
+                if (file) upload(file);
               }}
             />
           </>
@@ -488,7 +543,7 @@ export default function EncryptedEditor({
             className="text-button"
             disabled={!editor || !loaded}
             title={t("Im Browser entschlüsselt als Markdown speichern", "Save decrypted as Markdown, in the browser")}
-            onClick={() => editor && download(`${exportName(title) || "flowplan"}.md`, documentMarkdown(editor.getJSON() as JsonNode, title), "text/markdown")}
+            onClick={() => editor && download(`${exportName(title) || "flowplan"}.md`, documentMarkdown(editor.getJSON(), title), "text/markdown")}
           >
             <DownloadSimple size={14} /> {t("Markdown (entschlüsselt)", "Markdown (decrypted)")}
           </button>

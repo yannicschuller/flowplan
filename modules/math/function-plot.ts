@@ -12,7 +12,7 @@
 // functions), and hatch the area under it between two bounds with the
 // integral and the mean value (modules/math/math-analysis.ts). Any variable name:
 // "f(t) = t·e^(−t)" is drawn over t.
-import { compile } from "mathjs";
+import { compile, isNumber } from "mathjs";
 import { functionExpression, vectorValue } from "./math-solve";
 import { plotFunction, plotIntersections } from "./math-analysis";
 import { LOCALE_TAG, PAGE_LOCALE, tr } from "@/modules/i18n/locale-tag";
@@ -40,7 +40,7 @@ function compileFunction(expr: string): Compiled {
     const code = compile(written);
     return (x: number) => {
       const y = code.evaluate({ x });
-      return typeof y === "number" ? y : NaN;
+      return isNumber(y) ? y : NaN;
     };
   } catch {
     return null;
@@ -231,12 +231,12 @@ function plotSvg(config: PlotConfig, view: PlotView, label: string): string {
         if (p.kind === "zero" || p.x < view.xMin || p.x > view.xMax || p.y < view.yMin || p.y > view.yMax) continue;
         const [cx, cy] = [sx(p.x), sy(p.y)];
         const letter = { max: tr("H", "max"), min: tr("T", "min"), inflection: tr("W", "IP"), saddle: tr("S", "S") }[p.kind];
-        const shape =
+        const marker =
           p.kind === "max" || p.kind === "min"
             ? `<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="4.5" fill="${color}"/>`
             : `<rect x="${(cx - 4).toFixed(1)}" y="${(cy - 4).toFixed(1)}" width="8" height="8" transform="rotate(45 ${cx.toFixed(1)} ${cy.toFixed(1)})" class="plot-mark-hollow" stroke="${color}"/>`;
         parts.push(
-          `<g class="plot-mark plot-${p.kind}"><title>${escape(p.title)}</title>${shape}<text x="${(cx + 7).toFixed(1)}" y="${(cy + (p.kind === "min" ? 15 : -8)).toFixed(1)}" fill="${color}">${escape(letter)}</text></g>`,
+          `<g class="plot-mark plot-${p.kind}"><title>${escape(p.title)}</title>${marker}<text x="${(cx + 7).toFixed(1)}" y="${(cy + (p.kind === "min" ? 15 : -8)).toFixed(1)}" fill="${color}">${escape(letter)}</text></g>`,
         );
       }
   });
@@ -669,7 +669,7 @@ export function mountPlot(element: HTMLElement, initial: PlotConfig, options: Mo
           config = { ...config, functions: [...config.functions, { expr: "", color: PLOT_COLORS.find((c) => !used.has(c)) || PLOT_COLORS[0] }] };
           renderInputs();
           draw();
-          (controls.querySelectorAll("input")[config.functions.length - 1] as HTMLInputElement | undefined)?.focus();
+          controls.querySelectorAll("input")[config.functions.length - 1]?.focus();
         }),
       );
   };

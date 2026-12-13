@@ -14,7 +14,7 @@ const fields: Field[] = [
   { id: "sprint", name: "Sprint", type: "sprint" },
   { id: "by", name: "Erstellt von", type: "created_by" },
 ];
-const row = (id: string, cells: Record<string, unknown>, created_by = ""): Row => ({
+const row = (id: string, cells: Row["cells"], created_by = ""): Row => ({
   id,
   page_id: "db",
   cells,
@@ -37,7 +37,7 @@ const rows = [
 const related = {
   clients: [row(ALPHA, { firm: "Alpha GmbH" }), row(ZETA, { firm: "Zeta AG" })],
 };
-const schemas = { clients: [{ id: "firm", name: "Firma", type: "text" } as Field] };
+const schemas = { clients: [{ id: "firm", name: "Firma", type: "text" } satisfies Field] };
 const labels = {
   members: [
     { id: ANNA, name: "Anna" },
@@ -50,7 +50,7 @@ const labels = {
   ],
 };
 const view = (field: string): View =>
-  ({ id: "v", name: "V", type: "table", filters: [], sorts: [{ field, direction: "asc" }] }) as unknown as View;
+  ({ id: "v", name: "V", type: "table", filters: [], sorts: [{ field, direction: "asc" }] });
 const sorted = (field: string) =>
   queryRows(rows, fields, view(field), "", related, schemas, new Date(), labels).map((r) => r.id);
 

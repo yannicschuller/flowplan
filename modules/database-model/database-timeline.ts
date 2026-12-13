@@ -1,3 +1,4 @@
+import { isCellText } from "./empty-value";
 import type { TimelineConfig } from "@/modules/shared/timeline-schema";
 export { timelineSchema, type TimelineConfig } from "@/modules/shared/timeline-schema";
 import { tr } from "@/modules/i18n/locale-tag";
@@ -52,9 +53,9 @@ export const defaultTimeline: TimelineConfig = {
   showWeekends: true,
 };
 export const DAY = 86400000;
-export function dateDay(value: unknown): number | null {
+export function dateDay(value: Row["cells"][string]): number | null {
   if (
-    typeof value !== "string" ||
+    !isCellText(value) ||
     !/^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2}(?::\d{2}(?:\.\d{1,3})?)?(?:Z|[+-]\d{2}:\d{2})?)?$/.test(
       value,
     )
@@ -134,7 +135,7 @@ export function schedulePatch(
     const previous = row.cells[field.id];
     return (
       dayKey(day) +
-      (dateDay(previous) !== null && typeof previous === "string"
+      (dateDay(previous) !== null && isCellText(previous)
         ? previous.slice(10)
         : "")
     );
@@ -142,7 +143,7 @@ export function schedulePatch(
   // Unscheduled (#970): a bar dragged back into the title column, or
   // "Termin entfernen" – both properties of a range, or the one date.
   if (change.operation === "clear")
-    return { [start.id]: "", ...(end ? { [end.id]: "" } : {}) };
+    return { [start.id]: "", ...(!!end && { [end.id]: "" }) };
   if (change.operation === "set") {
     const a = dateDay(change.start),
       b = change.end ? dateDay(change.end) : a;
@@ -154,7 +155,7 @@ export function schedulePatch(
       );
     return {
       [start.id]: keepTime(start, a),
-      ...(end ? { [end.id]: change.end ? keepTime(end, b) : "" } : {}),
+      ...(!!end && { [end.id]: change.end ? keepTime(end, b) : "" }),
     };
   }
   const range = rowRange(row, start, end);
@@ -168,14 +169,13 @@ export function schedulePatch(
   if (b < a) throw new Error("Das Ende darf nicht vor dem Beginn liegen.");
   return {
     [start.id]: keepTime(start, a),
-    ...(end
-      ? {
+    ...(!!end &&
+        {
           [end.id]:
             change.operation === "move" && !row.cells[end.id]
               ? ""
               : keepTime(end, b),
-        }
-      : {}),
+        }),
   };
 }
 export function timelinePeriod(anchor: string, scale: TimelineConfig["scale"]) {
@@ -214,7 +214,7 @@ export function timelineDependencies(
       ...new Set(
         (Array.isArray(raw) ? raw : []).filter(
           (v): v is string =>
-            typeof v === "string" && v !== row.id && byId.has(v),
+            isCellText(v) && v !== row.id && byId.has(v),
         ),
       ),
     ];
@@ -318,7 +318,7 @@ function predecessorMap(rows: Pick<Row, "id" | "cells">[], field: Field) {
       const raw = row.cells[field.id];
       return [
         row.id,
-        [...new Set((Array.isArray(raw) ? raw : []).filter((v): v is string => typeof v === "string" && v !== row.id && ids.has(v)))],
+        [...new Set((Array.isArray(raw) ? raw : []).filter((v): v is string => isCellText(v) && v !== row.id && ids.has(v)))],
       ];
     }),
   );

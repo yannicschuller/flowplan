@@ -169,10 +169,12 @@ export async function uploadFile(user: Identity, args: UploadFileArgs, options: 
   const upload = { name, type: claimed, path, size: file.bytes.length, head: Buffer.from(file.bytes.subarray(0, HEAD_BYTES)) };
   let stored;
   try {
-    stored = (await acceptUpload(user, fields, upload)) as { id: string; url: string; name: string; mime: string; page?: { id: string; title: string } };
+    stored = await acceptUpload(user, fields, upload);
   } finally {
     rmSync(path, { force: true });
   }
+  if (stored.mime === null || stored.name === null) throw new TypeError("Missing upload metadata");
+  const page = "page" in stored ? stored.page : undefined;
   const picture = stored.mime.startsWith("image/");
   const alt = args.alt || stored.name.replace(/\.[a-z0-9]{1,8}$/i, "");
   const base = appUrl().replace(/\/$/, "");
@@ -184,17 +186,17 @@ export async function uploadFile(user: Identity, args: UploadFileArgs, options: 
     mime: stored.mime,
     // After the location was removed from a photo.
     size: upload.size,
-    pageId: stored.page?.id ?? fields.get("pageId"),
+    pageId: page?.id ?? fields.get("pageId"),
     markdown: picture ? `![${markdownText(alt)}](${stored.url})` : markdownLink(stored.name, stored.url),
-    ...(stored.page ? { page: { id: stored.page.id, title: stored.page.title, url: `${base}/#page=${stored.page.id}` } } : {}),
+    ...(!!page && { page: { id: page.id, title: page.title, url: `${base}/#page=${page.id}` } }),
     // The type was not kept (SVG, HTML, or not what the content is).
-    ...(stored.mime === "application/octet-stream" && claimed !== stored.mime
-      ? { note: "Stored as a plain download: its type is not shown in the browser (SVG, HTML and other types that could run code) or did not match the content." }
-      : {}),
+    ...(stored.mime === "application/octet-stream" && claimed !== stored.mime && {
+      note: "Stored as a plain download: its type is not shown in the browser (SVG, HTML and other types that could run code) or did not match the content.",
+    }),
   };
 }
 
-export type FileTool = { name: string; title: string; description: string; input: z.ZodObject; write: boolean; openWorld?: boolean; run: (user: Identity, args: never) => unknown };
+export type FileTool<Result = unknown> = { name: string; title: string; description: string; input: z.ZodObject; write: boolean; openWorld?: boolean; run: (user: Identity, args: never) => Result };
 export const fileTools: FileTool[] = [
   {
     name: "upload_file",
@@ -204,6 +206,6 @@ export const fileTools: FileTool[] = [
     write: true,
     // A url is downloaded from outside Flowplan.
     openWorld: true,
-    run: (async (user: Identity, args: UploadFileArgs) => await uploadFile(user, args)) as FileTool["run"],
+    run: (async (user: Identity, args: UploadFileArgs) => await uploadFile(user, args)),
   },
-];
+] satisfies FileTool<ReturnType<typeof uploadFile>>[];

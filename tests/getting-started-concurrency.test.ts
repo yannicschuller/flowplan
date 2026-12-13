@@ -1,3 +1,4 @@
+import { z } from "zod";
 import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -45,5 +46,5 @@ test("restarting a legacy checklist preserves its start, prior answers and first
   });
   await run("UPDATE getting_started SET done=? WHERE user_id=? AND workspace_id=?", "invalid legacy JSON", userId, workspaceId);
   await command(user, { action: "gettingStarted.start", workspaceId, imported: true });
-  assert.equal(typeof JSON.parse((await read())!.done).import, "number");
+  assert.equal(z.number().safeParse(JSON.parse((await read())!.done).import).success, true);
 });

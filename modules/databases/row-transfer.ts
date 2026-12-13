@@ -15,6 +15,7 @@ import { aliasList } from "@/modules/shared/aliases";
 import { copyFileSync, existsSync, mkdirSync } from "node:fs";
 import { resolve } from "node:path";
 import { z } from "zod";
+import { isCellNumber, isCellText } from "@/modules/database-model/empty-value";
 import { all, id, one, run, nowText, lockFor } from "@/modules/platform/db";
 import { HttpError } from "@/modules/platform/http-error";
 import { requirePage } from "@/modules/workspaces/permissions";
@@ -41,7 +42,7 @@ const input = z.object({
 
 const NOT_COPIED = new Set<Field["type"]>(["formula", "rollup", "created_at", "updated_at", "created_by", "updated_by", "id", "progress", "sprint"]);
 const TEXTLIKE = new Set<Field["type"]>(["text", "url", "email", "phone"]);
-const fieldsOf = async (pageId: string) => JSON.parse((await one<{ fields: string }>("SELECT fields FROM databases WHERE page_id=?", pageId))!.fields) as Field[];
+const fieldsOf = async (pageId: string): Promise<Field[]> => JSON.parse((await one<{ fields: string }>("SELECT fields FROM databases WHERE page_id=?", pageId))!.fields);
 const dataDir = () => resolve(process.env.FLOWPLAN_DATA_DIR || "./data", "uploads");
 const FILE_URL = /\/api\/files\/([0-9a-f-]{36})/gi;
 
@@ -63,10 +64,10 @@ function compatible(from: Field["type"], to: Field["type"]) {
 // The value for the target property; options missing there are collected.
 // `formatted`: whether source and target are formatted text (#126) – the
 // text carries over, its formatting only between formatted properties.
-function convert(value: unknown, from: Field, to: Field, addOption: (f: Field, o: string, from: Field) => void, formatted = { from: false, to: false }): unknown {
+function convert(value: Row["cells"][string], from: Field, to: Field, addOption: (f: Field, o: string, from: Field) => void, formatted = { from: false, to: false }): Row["cells"][string] {
   if (value === undefined || value === null || value === "") return undefined;
   if (formatted.from && formatted.to) return value;
-  if (formatted.from && typeof value === "string") value = toPlain(value);
+  if (formatted.from && isCellText(value)) value = toPlain(value);
   if (formatted.to) {
     const text = from.type === "checkbox" ? (value ? "✓" : "") : cellText(value);
     return text ? escapeInline(text) : undefined;
@@ -90,7 +91,7 @@ function convert(value: unknown, from: Field, to: Field, addOption: (f: Field, o
     case "text":
       return from.type === "checkbox" ? (value ? "✓" : "") : cellText(value);
     case "number": {
-      const n = typeof value === "number" ? value : Number(String(value).replace(",", "."));
+      const n = isCellNumber(value) ? value : Number(String(value).replace(",", "."));
       return Number.isFinite(n) ? n : undefined;
     }
     case "relation":
@@ -135,9 +136,9 @@ async function copyFile(fileId: string, source: Page, hidden: Set<string>, targe
   return fresh;
 }
 
-export async function transferRows(user: Identity, sourcePageId: string, raw: unknown) {
+export async function transferRows(user: Identity, sourcePageId: string, raw: Parameters<typeof input.parse>[0]) {
   // Up to ROWS_BULK_MAX records in one go (#675), with a message that says so.
-  const rowIds = (raw as { rowIds?: unknown } | null)?.rowIds;
+  const rowIds = (z.util.isObject(raw) || Array.isArray(raw)) && "rowIds" in raw ? raw.rowIds : undefined;
   if (Array.isArray(rowIds) && rowIds.length > ROWS_BULK_MAX) throw new HttpError(400, "Höchstens 500 Einträge auf einmal.");
   const b = input.parse(raw);
   const source = await requirePage(user, sourcePageId, b.mode === "move");
@@ -164,7 +165,7 @@ export async function transferRows(user: Identity, sourcePageId: string, raw: un
     if (NOT_COPIED.has(f.type) || f.parent || hidden.has(f.id)) return;
     let to = match(f, targetFields, i === 0);
     if (!to && b.addMissing && !["relation", "time"].includes(f.type) && targetFields.length < 80) {
-      to = { id: `t${id().slice(0, 7)}`, name: f.name, type: f.type, ...(f.options ? { options: [...f.options] } : {}), ...(isTagField(f) ? { tagOptions: true } : {}), ...(f.optionColors ? { optionColors: { ...f.optionColors } } : {}), ...(f.format ? { format: f.format } : {}), ...(f.decimals !== undefined ? { decimals: f.decimals } : {}), ...(f.unit ? { unit: f.unit } : {}) };
+      to = { id: `t${id().slice(0, 7)}`, name: f.name, type: f.type, ...(!!f.options && { options: [...f.options] }), ...(isTagField(f) && { tagOptions: true }), ...(!!f.optionColors && { optionColors: { ...f.optionColors } }), ...(!!f.format && { format: f.format }), ...(f.decimals !== undefined && { decimals: f.decimals }), ...(!!f.unit && { unit: f.unit }) };
       targetFields.push(to);
       // A copy looks like its source: its options count as known (#242).
       targetBefore.push(structuredClone(to));
@@ -188,7 +189,7 @@ export async function transferRows(user: Identity, sourcePageId: string, raw: un
     optionsAdded = true;
   };
   const rows = await mapAsync(b.rowIds, async (rid) => {
-    const row = await one<Row & { cells: string }>("SELECT * FROM rows WHERE id=? AND page_id=?", rid, source.id);
+    const row = await one<Omit<Row, "cells"> & { cells: string }>("SELECT * FROM rows WHERE id=? AND page_id=?", rid, source.id);
     if (!row) throw new HttpError(404, "Eintrag nicht gefunden.");
     await assertRowAccess(user, source, row, b.mode === "move");
     return row;
@@ -198,8 +199,8 @@ export async function transferRows(user: Identity, sourcePageId: string, raw: un
   let position = ((await one<{ p: number }>("SELECT COALESCE(MAX(position),0) p FROM rows WHERE page_id=?", target.id))?.p || 0) + 1;
   let hiddenFiles: Set<string> | undefined;
   for (const row of rows) {
-    let cells: Record<string, unknown> = {};
-    const old = JSON.parse(row.cells as unknown as string) as Record<string, unknown>;
+    let cells: Row["cells"] = {};
+    const old: Row["cells"] = JSON.parse(row.cells);
     for (const [fid, to] of mapping) {
       const from = sourceFields.find((f) => f.id === fid)!;
       const value = convert(old[fid], from, to, addOption, { from: isFormattedText(from, sourceFields), to: isFormattedText(to, targetFields) });

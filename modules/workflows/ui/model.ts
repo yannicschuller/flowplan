@@ -3,13 +3,16 @@
 // nodes (triggers first, then along the edges), labels, one-line summaries
 // and the output tree of the placeholder picker. Client-only helpers; the
 // graph model itself is modules/workflows/graph.ts.
-import { aiFieldOutputs, isTrigger, nodeSpec, NODE_TYPES, PORT_TEXT, RECORD_OUTPUT, type AiField, type NodeSpec, type OutputField } from "@/modules/workflows/catalog";
+import { aiFieldOutputs, isTrigger, nodeSpec, NODE_TYPES, PORT_TEXT, RECORD_OUTPUT, type NodeCategory, type NodeSpec, type OutputField } from "@/modules/workflows/catalog";
+import { isConfigText } from "@/modules/workflows/node-schema";
+import { z } from "zod";
 import { nodePorts, outgoing, type GraphIssue, type WorkflowGraph, type WorkflowNode } from "@/modules/workflows/graph";
 import { toDisplay, type DisplayContext } from "@/modules/workflows/placeholders";
 import type { Field } from "@/modules/shared/types";
 import { localeTag, type Locale } from "@/modules/i18n/i18n";
 export { useT as useStableT } from "@/modules/i18n/ui/i18n";
 
+export type WorkflowLabels = Readonly<Partial<Record<string, [de: string, en: string]>>>;
 export type T = (de: string, en?: string) => string;
 export type Person = { id: string; name: string; email?: string };
 export type PageRef = { id: string; title: string; kind: string; icon?: string | null; space_id: string; parent_id: string | null };
@@ -106,10 +109,10 @@ export type Workspace = {
 };
 
 export const OPEN_RUN = new Set(["queued", "running", "waiting", "held"]);
-export const isUuid = (s: unknown): s is string => typeof s === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(s.trim());
+export const isUuid = (s: WorkflowNode["config"][string]): s is string => isConfigText(s) && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(s.trim());
 
 // i18n-table: 1 – [German, English] pairs (palette categories)
-export const CATEGORY_TEXT: Record<string, [string, string]> = {
+export const CATEGORY_TEXT = {
   trigger: ["Auslöser", "Triggers"],
   logic: ["Logik", "Logic"],
   records: ["Einträge", "Records"],
@@ -117,12 +120,23 @@ export const CATEGORY_TEXT: Record<string, [string, string]> = {
   notify: ["Benachrichtigen", "Notify"],
   ai: ["KI", "AI"],
   http: ["HTTP", "HTTP"],
-};
+} satisfies Record<NodeCategory, [string, string]>;
+function draftItems(value: WorkflowNode["config"][string]) {
+  const items = value || [];
+  if (!Array.isArray(items)) throw new TypeError("Expected a workflow draft list");
+  return items;
+}
+
+function draftLength(value: WorkflowNode["config"][string]) {
+  const items = value || [];
+  return isConfigText(items) || Array.isArray(items) || z.util.isObject(items) ? items.length : undefined;
+}
+
 // A port's name; a switch's cases by their label (or value).
-export const portLabel = (port: string, t: T, node?: WorkflowNode) => {
+export const portLabel = (port: string, t: T, node?: WorkflowNode): string => {
   if (PORT_TEXT[port]) return t(PORT_TEXT[port][0], PORT_TEXT[port][1]);
   if (port.startsWith("case:")) {
-    const kase = ((node?.config.cases as { id: string; label?: string; value?: string }[]) || []).find((c) => `case:${c.id}` === port);
+    const kase = draftItems(node?.config.cases).find((c) => `case:${c.id}` === port);
     return kase ? kase.label || kase.value || t("Fall", "Case") : t("Fall", "Case");
   }
   return port;
@@ -193,7 +207,7 @@ export function displayContext(graph: WorkflowGraph, locale: Locale, ws: Workspa
   const labels = new Map(graph.nodes.map((n) => [n.id, n.label]));
   const fieldsOf = (root: string) => {
     const n = graph.nodes.find((x) => x.id === root);
-    const db = n && typeof n.config.database === "string" ? n.config.database : null;
+    const db = n && isConfigText(n.config.database) ? n.config.database : null;
     return db ? ws.fields.get(db) || [] : [];
   };
   return {
@@ -219,19 +233,19 @@ export function showText(text: string, ctx: DisplayContext) {
 }
 
 // The name of a page reference (an id, or a placeholder in display form).
-export function refText(value: unknown, ws: Workspace, ctx: DisplayContext, t: T) {
-  if (typeof value !== "string" || !value.trim()) return "";
+export function refText(value: WorkflowNode["config"]["page"], ws: Workspace, ctx: DisplayContext, t: T) {
+  if (!isConfigText(value) || !value.trim()) return "";
   if (isUuid(value)) return ws.pages.find((p) => p.id === value.trim())?.title || t("Seite ohne Zugriff", "Page without access");
   return showText(value, ctx);
 }
 
 // One line about a node's settings, on its card and in the list.
 export function nodeSummary(node: WorkflowNode, ws: Workspace, ctx: DisplayContext, t: T): string {
-  const c = node.config as Record<string, unknown>;
-  const page = (id: unknown) => (isUuid(id) ? ws.pages.find((p) => p.id === id)?.title || t("Seite ohne Zugriff", "Page without access") : "");
-  const fields = (db: unknown) => (typeof db === "string" ? ws.fields.get(db) || [] : []);
-  const scope = (s: unknown) => {
-    const v = (s || { kind: "workspace" }) as { kind: string; pageId?: string; spaceId?: string; depth?: string };
+  const c = node.config;
+  const page = (id: WorkflowNode["config"]["page"]) => (isUuid(id) ? ws.pages.find((p) => p.id === id)?.title || t("Seite ohne Zugriff", "Page without access") : "");
+  const fields = (db: WorkflowNode["config"]["database"]) => (isConfigText(db) ? ws.fields.get(db) || [] : []);
+  const scope = (s: WorkflowNode["config"]["scope"]) => {
+    const v = z.util.isObject(s) ? s : { kind: "workspace" };
     if (v.kind === "below") return v.depth === "all" ? t(`irgendwo unter „${page(v.pageId)}“`, `anywhere below “${page(v.pageId)}”`) : t(`direkt unter „${page(v.pageId)}“`, `directly below “${page(v.pageId)}”`);
     if (v.kind === "space") return t(`im Bereich „${ws.spaces.find((x) => x.id === v.spaceId)?.name || "?"}“`, `in the space “${ws.spaces.find((x) => x.id === v.spaceId)?.name || "?"}”`);
     return t("im ganzen Arbeitsbereich", "in the whole workspace");
@@ -254,7 +268,7 @@ export function nodeSummary(node: WorkflowNode, ws: Workspace, ctx: DisplayConte
       return scope(c.scope);
     case "trigger.schedule": {
       // The zone when it is not the viewer's: "täglich · 23:55 (UTC)" is 00:55 in Berlin.
-      const zone = (typeof c.timeZone === "string" && c.timeZone) || ctx.timeZone || "UTC";
+      const zone = (isConfigText(c.timeZone) && c.timeZone) || ctx.timeZone || "UTC";
       const own = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
       return `${c.freq === "weekly" ? t("wöchentlich", "weekly") : c.freq === "monthly" ? t("monatlich", "monthly") : t("täglich", "daily")} · ${String(c.time || "09:00")}${zone !== own ? ` (${zone})` : ""}`;
     }
@@ -262,7 +276,7 @@ export function nodeSummary(node: WorkflowNode, ws: Workspace, ctx: DisplayConte
       return t("über „Ausführen“", "with “Run”");
     case "action.record.update": {
       const all = [...fields(c.database), ...[...ws.fields.values()].flat()];
-      const names = Object.keys((c.values as object) || {}).map((k) => all.find((f) => f.id === k)?.name || k);
+      const names = Object.keys(c.values || {}).map((k) => all.find((f) => f.id === k)?.name || k);
       return names.length ? names.join(", ") : t("Werte wählen", "Choose values");
     }
     case "action.page.append":
@@ -278,33 +292,33 @@ export function nodeSummary(node: WorkflowNode, ws: Workspace, ctx: DisplayConte
       return c.page ? t(`„${text}“ in „${refText(c.page, ws, ctx, t)}“`, `“${text}” into “${refText(c.page, ws, ctx, t)}”`) : t("Seite wählen", "Choose a page");
     }
     case "notify.person": {
-      const to = (c.to as string[]) || [];
-      return to.length ? to.map((r) => recipientName(r, ws, ctx, t)).join(", ") : t("Empfänger wählen", "Choose recipients");
+      const to = c.to;
+      return draftLength(to) ? draftItems(to).map((r) => recipientName(r, ws, ctx, t)).join(", ") : t("Empfänger wählen", "Choose recipients");
     }
     case "logic.if": {
-      const n = ((c.condition as { rules?: unknown[] })?.rules || []).length;
-      return n === 1 ? t("1 Bedingung", "1 condition") : t(`${n} Bedingungen`, `${n} conditions`);
+      const n = draftLength(z.util.isObject(c.condition) ? c.condition.rules : undefined);
+      return n === 1 ? t("1 Bedingung", "1 condition") : t(`${String(n)} Bedingungen`, `${String(n)} conditions`);
     }
     case "logic.set":
-      return (((c.values as { name: string }[]) || []).map((v) => v.name).join(", ") || t("Werte festlegen", "Define values")).slice(0, 80);
+      return (draftItems(c.values).map((v) => v.name).join(", ") || t("Werte festlegen", "Define values")).slice(0, 80);
     case "logic.stop":
       return c.result === "failed" ? t("als Fehler", "as failed") : t("erfolgreich", "succeeded");
     case "logic.switch": {
-      const n = ((c.cases as unknown[]) || []).length;
-      return `${showText(String(c.value || ""), ctx).slice(0, 40) || "…"} · ${n === 1 ? t("1 Fall", "1 case") : t(`${n} Fälle`, `${n} cases`)}`;
+      const n = draftLength(c.cases);
+      return `${showText(String(c.value || ""), ctx).slice(0, 40) || "…"} · ${n === 1 ? t("1 Fall", "1 case") : t(`${String(n)} Fälle`, `${String(n)} cases`)}`;
     }
     case "logic.foreach":
       return `${showText(String(c.list || ""), ctx).slice(0, 50) || t("Liste wählen", "Choose a list")}${c.mode === "parallel" ? t(" · parallel", " · in parallel") : ""}`;
     case "logic.wait": {
-      const units: Record<string, [string, string]> = { minutes: ["Min.", "min"], hours: ["Std.", "h"], days: ["Tage", "days"] };
+      const units: WorkflowLabels & Record<"minutes" | "hours" | "days", [string, string]> = { minutes: ["Min.", "min"], hours: ["Std.", "h"], days: ["Tage", "days"] };
       const u = units[String(c.unit || "hours")] || units.hours;
-      if (c.mode === "until") return t(`bis ${showText(String(c.until || ""), ctx) || "…"}`, `until ${showText(String(c.until || ""), ctx) || "…"}`) + (c.time ? ` ${c.time}` : "");
-      if (c.mode === "next") return c.weekdays ? t(`bis zum nächsten Werktag ${c.time || "09:00"}`, `until the next working day ${c.time || "09:00"}`) : t(`bis zum nächsten Tag ${c.time || "09:00"}`, `until the next day ${c.time || "09:00"}`);
+      if (c.mode === "until") return t(`bis ${showText(String(c.until || ""), ctx) || "…"}`, `until ${showText(String(c.until || ""), ctx) || "…"}`) + (c.time ? ` ${String(c.time)}` : "");
+      if (c.mode === "next") return c.weekdays ? t(`bis zum nächsten Werktag ${String(c.time || "09:00")}`, `until the next working day ${String(c.time || "09:00")}`) : t(`bis zum nächsten Tag ${String(c.time || "09:00")}`, `until the next day ${String(c.time || "09:00")}`);
       return `${Number(c.amount || 1)} ${t(u[0], u[1])}`;
     }
     case "logic.approval": {
-      const to = (c.approvers as string[]) || [];
-      return to.length ? to.map((r) => recipientName(r, ws, ctx, t)).join(", ") : t("Freigebende wählen", "Choose approvers");
+      const to = c.approvers;
+      return draftLength(to) ? draftItems(to).map((r) => recipientName(r, ws, ctx, t)).join(", ") : t("Freigebende wählen", "Choose approvers");
     }
     case "ai.summarize":
     case "ai.extract":
@@ -327,11 +341,11 @@ export function nodeSummary(node: WorkflowNode, ws: Workspace, ctx: DisplayConte
     case "http.request": {
       const url = String(c.url || "");
       const host = /^https?:\/\/([^/?#]+)/i.exec(url)?.[1] || "";
-      return host ? `${c.method || "GET"} ${host}` : t("Adresse eingeben", "Enter an address");
+      return host ? `${String(c.method || "GET")} ${host}` : t("Adresse eingeben", "Enter an address");
     }
     case "notify.email": {
-      const to = (c.to as string[]) || [];
-      return to.length ? to.map((r) => (r.includes("@") && !r.includes("{{") ? r : recipientName(r, ws, ctx, t))).join(", ").slice(0, 80) : t("Empfänger wählen", "Choose recipients");
+      const to = c.to;
+      return draftLength(to) ? draftItems(to).map((r) => (r.includes("@") && !r.includes("{{") ? r : recipientName(r, ws, ctx, t))).join(", ").slice(0, 80) : t("Empfänger wählen", "Choose recipients");
     }
     case "notify.chat":
       return c.webhook ? t("an einen Chat-Webhook", "to a chat webhook") : t("Webhook wählen", "Choose a webhook");
@@ -364,7 +378,7 @@ export function recipientName(r: string, ws: Workspace, ctx: DisplayContext, t: 
 export function outputTree(node: WorkflowNode, ws: Workspace): OutputField[] {
   const s = nodeSpec(node.type);
   if (!s) return [];
-  const db = typeof node.config.database === "string" ? node.config.database : null;
+  const db = isConfigText(node.config.database) ? node.config.database : null;
   const props: OutputField[] = (db ? ws.fields.get(db) || [] : []).map((f) => ({
     key: f.id,
     label: [f.name, f.name],
@@ -375,16 +389,16 @@ export function outputTree(node: WorkflowNode, ws: Workspace): OutputField[] {
       f.type === "record" ? { ...f, children: RECORD_OUTPUT.map((r) => (r.key === "fields" ? { ...r, children: props } : r)) } : f.children ? { ...f, children: fill(f.children) } : f,
     );
   if (node.type === "logic.set")
-    return ((node.config.values as { name: string; type?: string }[]) || []).map((v) => ({ key: v.name, label: [v.name, v.name], type: v.type === "number" ? "number" : v.type === "boolean" ? "boolean" : "text" }));
+    return draftItems(node.config.values).map((v) => ({ key: v.name, label: [v.name, v.name], type: v.type === "number" ? "number" : v.type === "boolean" ? "boolean" : "text" }));
   // Typed AI fields, the expected fields of a webhook body.
   if (node.type === "ai.extract")
-    return s.outputs.map((o) => (o.key === "fields" ? { ...o, children: aiFieldOutputs(node.config.fields as AiField[]) } : o));
+    return s.outputs.map((o) => (o.key === "fields" ? { ...o, children: aiFieldOutputs(draftItems(node.config.fields)) } : o));
   if (node.type === "ai.prompt")
-    return s.outputs.map((o) => (o.key === "json" ? { ...o, children: aiFieldOutputs(node.config.fields as AiField[]) } : o));
+    return s.outputs.map((o) => (o.key === "json" ? { ...o, children: aiFieldOutputs(draftItems(node.config.fields)) } : o));
   if (node.type === "trigger.webhook")
     return s.outputs.map((o) =>
       o.key === "body"
-        ? { ...o, children: ((node.config.fields as { name: string; type: string }[]) || []).map((f) => ({ key: f.name, label: [f.name, f.name] as [string, string], type: (["text", "number", "boolean", "date", "object", "list"].includes(f.type) ? f.type : "text") as OutputField["type"] })) }
+        ? { ...o, children: draftItems(node.config.fields).map((f) => ({ key: f.name, label: [f.name, f.name], type: (["text", "number", "boolean", "date", "object", "list"].includes(f.type) ? f.type : "text") })) }
         : o,
     );
   return fill(s.outputs);
@@ -422,7 +436,7 @@ export function graphDiff(before: WorkflowGraph, after: WorkflowGraph): GraphDif
       continue;
     }
     const keys: GraphDiff["changed"][number]["keys"] = [];
-    const cmp = (key: string, x: unknown, y: unknown) => JSON.stringify(x ?? null) !== JSON.stringify(y ?? null) && keys.push({ key, before: x, after: y });
+    const cmp = (key: string, x: (typeof keys)[number]["before"], y: (typeof keys)[number]["after"]) => JSON.stringify(x ?? null) !== JSON.stringify(y ?? null) && keys.push({ key, before: x, after: y });
     cmp("label", old.label, n.label);
     cmp("disabled", old.disabled, n.disabled);
     cmp("onError", old.onError, n.onError);

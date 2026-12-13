@@ -6,6 +6,7 @@ import { join } from "node:path";
 import type { Identity, Field, View } from "../modules/shared/types";
 import { queryRows } from "../modules/database-model/database";
 import { mapAsync } from "../modules/shared/each-async";
+import { createdResult } from "./helpers/created-result";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-order-"));
 const { id, run, one } = await import("../modules/platform/db");
 const { command, database, rows, bootstrap } = await import("../modules/api/api");
@@ -38,17 +39,17 @@ const owner = await user("owner"),
   boot = await bootstrap(owner, wid);
 await run("INSERT INTO members VALUES(?,?,?)", wid, editor.id, "editor");
 await run("INSERT INTO members VALUES(?,?,?)", wid, viewer.id, "viewer");
-const act = async (input: Record<string, unknown>, actor = owner): Promise<any> =>
+const act = async <Input extends { action: string }>(input: Input, actor = owner): Promise<any> =>
   await command(actor, input);
 const makePage = async (title: string, extra = {}) =>
-  (await act({
+  createdResult(await act({
     action: "page.create",
     workspaceId: wid,
     spaceId: boot.spaces[0].id,
     title,
     kind: "database",
     ...extra,
-  })).id as string;
+  })).id;
 async function schema(pageId: string, fields: Field[], views: View[], extra = {}) {
   return await act({
     action: "database.update",
@@ -66,21 +67,22 @@ async function fixture() {
     { id: "value", name: "Value", type: "number" },
     { id: "status", name: "Status", type: "select", options: ["Todo", "Done"] },
   ];
-  const views: View[] = ["table", "board", "list", "gallery"].map((type) => ({
+  const types: View["type"][] = ["table", "board", "list", "gallery"];
+  const views: View[] = types.map((type) => ({
     id: type,
     name: type,
-    type: type as View["type"],
+    type,
     filters: [],
     sorts: [],
-    ...(type === "board" ? { groupBy: "status" } : {}),
+    ...(type === "board" && { groupBy: "status" }),
   }));
   await schema(page, fields, views);
   const ids = await mapAsync(["A", "B", "C", "D"], async (title, i) => {
-    const rid = (await act({
+    const rid = createdResult(await act({
       action: "row.create",
       pageId: page,
       cells: { title, value: 4 - i, status: i < 2 ? "Todo" : "Done" },
-    })).id as string;
+    })).id;
     await run("UPDATE rows SET position=? WHERE id=?", i, rid);
     return rid;
   });
@@ -155,7 +157,7 @@ test("manual ordering is per-view, keeps filtered rows and appends new records w
 test("active sorts require explicit removal and preserve the sorted sequence as a starting point", async () => {
   const {
       page,
-      ids: [a, b, c, d],
+      ids: [, b, , d],
     } = await fixture(),
     db = await database(page);
   await schema(
@@ -304,10 +306,9 @@ test("board drops save group and order together and roll back when a paired rela
     group: { from: JSON.stringify(p), to: JSON.stringify(q) },
   });
   assert.deepEqual((await rows(target)).find((r) => r.id === p)!.cells[inverse], []);
-  assert.deepEqual(
-    new Set((await rows(target)).find((r) => r.id === q)!.cells[inverse] as string[]),
-    new Set([a, b]),
-  );
+  const linked = (await rows(target)).find((r) => r.id === q)!.cells[inverse];
+  assert.ok(Array.isArray(linked));
+  assert.deepEqual(new Set(linked), new Set([a, b]));
   assert.deepEqual(
     (await database(page)).views.find((v) => v.id === "board")!.rowOrder,
     [b, a, c, d],
@@ -348,7 +349,7 @@ test("page copies, templates, legacy JSON and ZIP archives remap view row IDs in
   } = await fixture();
   await move(page, c, a);
   await move(page, b, c, "after", { viewId: "list" });
-  const snapshot = (await act({ action: "page.snapshot", pageId: page })).id;
+  createdResult(await act({ action: "page.snapshot", pageId: page }));
   const clone = (await act({ action: "page.duplicate", pageId: page })).id;
   assert.deepEqual(await titles(clone), ["C", "A", "B", "D"]);
   assert.deepEqual(await titles(clone, "list"), ["A", "C", "B", "D"]);
@@ -419,13 +420,14 @@ test("board swimlanes: a card moves into an empty cell of its own lane or of ano
     [{ id: "board", name: "Board", type: "board", filters: [], sorts: [], groupBy: "status", subGroupBy: "assignee" }],
   );
   const create = async (title: string, status: string, assignee: string) =>
-    (await act({ action: "row.create", pageId: page, cells: { title, status, assignee } })).id as string;
+    createdResult(await act({ action: "row.create", pageId: page, cells: { title, status, assignee } })).id;
   const a = await create("A", "Not started", owner.id),
     b = await create("B", "Not started", editor.id),
     c = await create("C", "In progress", editor.id);
   const cells = async (rowId: string) => (await rows(page)).find((r) => r.id === rowId)!.cells;
   const key = (value: string) => JSON.stringify(value);
-  const boardMove = (rowId: string, extra: Record<string, unknown>) =>
+  type GroupChange = { from: string; to: string };
+  const boardMove = (rowId: string, extra: { group: GroupChange; subgroup: GroupChange }) =>
     move(page, rowId, undefined, "end", { viewId: "board", ...extra });
   // Exactly the reporter's request: the same lane, into "In progress",
   // where the owner's lane has no card yet.

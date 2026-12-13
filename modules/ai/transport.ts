@@ -85,10 +85,10 @@ export function aiFetch(raw: string, options: Options): Promise<AiResponse> {
         method: options.method || "POST",
         headers: {
           "user-agent": "Flowplan-AI/1.0",
-          ...(options.method === "GET" ? {} : { "content-type": "application/json", "content-length": String(Buffer.byteLength(body)) }),
+          ...(options.method !== "GET" && { "content-type": "application/json", "content-length": String(Buffer.byteLength(body)) }),
           ...options.headers,
         },
-        lookup: pinnedLookup(options.trusted) as never,
+        lookup: pinnedLookup(options.trusted),
         // A connection of its own: the lookup checks new connections only.
         agent: false,
       },
@@ -105,7 +105,10 @@ export function aiFetch(raw: string, options: Options): Promise<AiResponse> {
         res.setTimeout(options.idleTimeout ?? 120_000, () => res.destroy(new AiError(504, AI_MESSAGES.timeout, url)));
         const iterate = async function* () {
           try {
-            for await (const chunk of res) yield chunk as Buffer;
+            for await (const chunk of res) {
+              if (!Buffer.isBuffer(chunk)) throw new AiError(502, AI_MESSAGES.garbled, url);
+              yield chunk;
+            }
           } catch (error) {
             if (signal?.aborted) throw new AiError(499, AI_MESSAGES.aborted);
             if (error instanceof AiError) throw error;

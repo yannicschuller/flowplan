@@ -1,6 +1,6 @@
 import { isDateFieldType } from "./date-field-types";
 import { isEmptyValue } from "./empty-value";
-import type { Field } from "@/modules/shared/types";
+import type { Field, Row } from "@/modules/shared/types";
 
 // The properties a board or gallery card (or a list item) shows: the view's
 // visible properties in their order, without the title, the ones shown
@@ -9,7 +9,7 @@ import type { Field } from "@/modules/shared/types";
 // every remaining property unless a limit is given.
 export function cardFields(
   visible: readonly Field[],
-  cells: Record<string, unknown>,
+  cells: Row["cells"],
   skip: readonly (string | undefined)[] = [],
   limit = Infinity,
 ): Field[] {

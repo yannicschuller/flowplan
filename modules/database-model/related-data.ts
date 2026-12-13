@@ -54,7 +54,7 @@ export async function relatedData(user: Identity, root: Page, options: { rootRow
         : (await visibleRows(
             user,
             page,
-            (await databaseRows(pageId)).map((r) => ({ ...r, cells: JSON.parse(r.cells) as Row["cells"] })),
+            (await databaseRows(pageId)).map((r): Row => ({ ...r, cells: JSON.parse(r.cells) })),
           ));
     for (const field of fields)
       if (field.type === "relation" && field.relationPage)
@@ -92,7 +92,10 @@ export async function relatedForView(user: Identity, root: Page): Promise<{ rela
         const page = await requirePage(user, pageId);
         if (page.workspace_id === root.workspace_id && page.kind === "database" && !(await journalLocked(user, page))) {
           const raw = await databaseFields(pageId);
-          if (raw) entry = { page, fields: await visibleFields(user, page, JSON.parse(raw.fields) as Field[]) };
+          if (raw) {
+            const fields: Field[] = JSON.parse(raw.fields);
+            entry = { page, fields: await visibleFields(user, page, fields) };
+          }
         }
       } catch {}
       schemas.set(pageId, entry);
@@ -156,7 +159,7 @@ export async function relatedForView(user: Identity, root: Page): Promise<{ rela
       user,
       page,
       (await databaseRows(databaseId)).map(({ content: _content, cells: raw, ...r }) => {
-        const all = JSON.parse(raw) as Row["cells"];
+        const all: Row["cells"] = JSON.parse(raw);
         if (cells === ALL) return { ...r, cells: all };
         const some: Row["cells"] = {};
         for (const key of cells) if (Object.hasOwn(all, key)) some[key] = all[key];

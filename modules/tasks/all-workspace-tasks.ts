@@ -40,7 +40,7 @@ export const allTasksSchema = z.object({
 
 export type WorkspaceRef = { id: string; name: string };
 
-export async function allWorkspaceTasks(user: Identity, input: unknown) {
+export async function allWorkspaceTasks(user: Identity, input: Parameters<typeof allTasksSchema.parse>[0]) {
   const options = allTasksSchema.parse(input ?? {});
   const ws = workspacesTable;
   const mine: WorkspaceRef[] = await orm

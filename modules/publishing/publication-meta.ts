@@ -48,7 +48,7 @@ export async function publicationPreview(
       // On the address for public pages when the instance has one (#819).
       image = `${publicBase()}/api/share/${token}/files/${coverId}`;
     } catch {}
-  return { ...(description ? { description } : {}), ...(image ? { image } : {}) };
+  return { ...(!!description && { description }), ...(!!image && { image }) };
 }
 
 // The custom domain this request came in on, when it belongs to `token`.
@@ -108,32 +108,30 @@ export async function publicationMetadata(token: string, pageId?: string): Promi
   const title = page.title || root.title;
   // The page's own preview for messengers and social networks (#531); a
   // private share link keeps the general one of the layout.
-  const preview = isPublication ? await publicationPreview(token, context).catch(() => ({}) as { description?: string; image?: string }) : null;
+  const preview = isPublication ? await publicationPreview(token, context).catch(() => ({ description: undefined, image: undefined })) : null;
   const images = preview?.image ? [{ url: preview.image, alt: title }] : undefined;
   return {
     ...base,
     title,
-    ...(preview?.description ? { description: preview.description } : {}),
-    ...(favicon ? { icons: { icon: favicon } } : {}),
-    ...(host ? { alternates: { canonical: `https://${host}${path}` } } : {}),
-    ...(preview
-      ? {
-          openGraph: {
-            type: "article",
-            siteName: "K-Note",
-            title,
-            ...(preview.description ? { description: preview.description } : {}),
-            ...(customHost ? { url: `https://${customHost}${path}` } : {}),
-            ...(images ? { images } : {}),
-          },
-          twitter: {
-            card: images ? "summary_large_image" : "summary",
-            title,
-            ...(preview.description ? { description: preview.description } : {}),
-            ...(images ? { images: images.map((i) => i.url) } : {}),
-          },
-        }
-      : {}),
-    ...(customHost ? { metadataBase: new URL(`https://${customHost}`), robots: { index: true, follow: true } } : {}),
+    ...(!!preview?.description && { description: preview.description }),
+    ...(!!favicon && { icons: { icon: favicon } }),
+    ...(!!host && { alternates: { canonical: `https://${host}${path}` } }),
+    ...(!!preview && {
+      openGraph: {
+        type: "article",
+        siteName: "K-Note",
+        title,
+        ...(!!preview.description && { description: preview.description }),
+        ...(!!customHost && { url: `https://${customHost}${path}` }),
+        ...(!!images && { images }),
+      },
+      twitter: {
+        card: images ? "summary_large_image" : "summary",
+        title,
+        ...(!!preview.description && { description: preview.description }),
+        ...(!!images && { images: images.map((i) => i.url) }),
+      },
+    }),
+    ...(!!customHost && { metadataBase: new URL(`https://${customHost}`), robots: { index: true, follow: true } }),
   };
 }

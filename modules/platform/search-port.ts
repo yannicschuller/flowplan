@@ -12,16 +12,16 @@
 export interface SearchPort {}
 type Name = keyof SearchPort & string;
 
-const OWNERS: { [K in Name]: string } = {
+const OWNERS = {
   searchWorkspace: "@/modules/search/search-index",
   termMatches: "@/modules/search/search-index",
   refreshSearchIndex: "@/modules/search/search-index",
   listCollections: "@/modules/search/collections",
   getCollection: "@/modules/search/collections",
   evaluateQuery: "@/modules/search/collections",
-};
+} satisfies { [K in Name]: string };
 
-const holder = globalThis as unknown as { flowplanSearchPort?: Partial<SearchPort> };
+const holder: typeof globalThis & { flowplanSearchPort?: Partial<SearchPort> } = globalThis;
 
 export function registerSearchPort<K extends Name>(name: K, fn: SearchPort[K]): void {
   (holder.flowplanSearchPort ??= {})[name] = fn;
@@ -41,7 +41,7 @@ export class SearchPortNotRegisteredError extends Error {
 function registered<K extends Name>(name: K): SearchPort[K] {
   const fn = holder.flowplanSearchPort?.[name];
   if (!fn) throw new SearchPortNotRegisteredError(name);
-  return fn as SearchPort[K];
+  return fn;
 }
 
 export const searchWorkspace: SearchPort["searchWorkspace"] = async (...args) => await registered("searchWorkspace")(...args);

@@ -3,7 +3,7 @@
 // the template "Flowplan-Tastenkürzel" (modules/templates/template-rows.ts).
 import type { CatalogRow } from "./template-catalog";
 
-export const shortcutCards: { de: CatalogRow[]; en: CatalogRow[] } = {
+export const shortcutCards = {
   "de": [
     {
       "cells": {
@@ -792,4 +792,4 @@ export const shortcutCards: { de: CatalogRow[]; en: CatalogRow[] } = {
       }
     }
   ]
-};
+} satisfies { de: CatalogRow[]; en: CatalogRow[] };

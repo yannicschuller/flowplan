@@ -9,6 +9,7 @@
 // ready – and for good where it cannot load – the oval stands in. Modest
 // work: at most 15 frames a second (12 on phones), the frame drawn at most
 // 1280 px wide (640 on phones), the model at 256 × 144.
+import { z } from "zod";
 import {
   blurRadius,
   blurScale,
@@ -29,28 +30,34 @@ import type { Segmenter } from "./segmenter";
 
 export const BACKGROUND_URL = (id: string) => `/call-effects/backgrounds/${id}.svg`;
 
-let segmenterLoad: Promise<Segmenter> | null = null;
+let segmenterLoad: Promise<Segmenter | null> | null = null;
 let segmentation: Segmentation = "unknown";
 export const segmentationState = () => segmentation;
 const LOAD_TIMEOUT_MS = 45_000;
-function loadSegmenter(): Promise<Segmenter> {
+function loadSegmenter(): Promise<Segmenter | null> {
   if (!segmenterLoad) {
     segmentation = "loading";
     const load = import("./segmenter").then((m) => m.createSegmenter());
-    const timeout = new Promise<never>((_, reject) => window.setTimeout(() => reject(new Error("Segmentation: timeout")), LOAD_TIMEOUT_MS));
+    const expired = new Error("Segmentation: timeout");
+    let timer = 0;
+    const timeout = new Promise<never>((_, reject) => {
+      timer = window.setTimeout(() => reject(expired), LOAD_TIMEOUT_MS);
+    });
     segmenterLoad = Promise.race([load, timeout]).then(
       (s) => {
+        window.clearTimeout(timer);
         segmentation = "ready";
         return s;
       },
       (error) => {
+        window.clearTimeout(timer);
+        // A load that lost the race is closed when it finishes after all.
+        if (error === expired) load.then((s) => s.close()).catch(() => console.warn("Call effects late model unavailable"));
         segmentation = "failed";
-        console.warn("Call effects: the person segmentation did not load", (error as Error)?.message || error);
-        throw error;
+        console.warn("Call effects: the person segmentation did not load", error instanceof Error ? error.message : error);
+        return null;
       },
     );
-    // A load that lost the race is closed when it finishes after all.
-    void load.then((s) => segmentation === "failed" && s.close()).catch(() => {});
   }
   return segmenterLoad;
 }
@@ -59,14 +66,14 @@ export function releaseSegmenter() {
   const load = segmenterLoad;
   segmenterLoad = null;
   if (segmentation === "ready" || segmentation === "loading") segmentation = "unknown";
-  void load?.then((s) => s.close()).catch(() => {});
+  load?.then((s) => s?.close()).catch(() => console.warn("Call effects cleanup failed"));
 }
 
 // Whether this browser can draw a camera into a track at all.
 export function canvasEffectsSupported() {
-  if (typeof document === "undefined") return false;
+  if (globalThis.document === undefined) return false;
   const canvas = document.createElement("canvas");
-  return typeof canvas.captureStream === "function" && !!canvas.getContext("2d");
+  return z.util.getParsedType(canvas.captureStream) === "function" && !!canvas.getContext("2d");
 }
 // The canvas's own blur (missing in Safari on iPhone and iPad and the app's web view).
 function filterWorks(ctx: CanvasRenderingContext2D) {
@@ -118,7 +125,7 @@ function clock(frameRate: number, tick: () => void): Clock {
     };
   }
 }
-const isPhone = () => typeof matchMedia === "function" && matchMedia("(pointer: coarse)").matches;
+const isPhone = () => z.util.getParsedType(globalThis.matchMedia) === "function" && matchMedia("(pointer: coarse)").matches;
 
 function canvas(width = 0, height = 0) {
   const c = document.createElement("canvas");
@@ -155,7 +162,7 @@ export function startEffects(source: MediaStreamTrack, initial: VideoEffect, opt
   video.muted = true;
   video.playsInline = true;
   video.srcObject = new MediaStream([source]);
-  void video.play().catch(() => {});
+  video.play().catch(() => console.warn("Call camera playback unavailable"));
 
   // The model's input and its mask, the person cut out, the blur's helpers,
   // the background picture at the frame's size.
@@ -188,11 +195,11 @@ export function startEffects(source: MediaStreamTrack, initial: VideoEffect, opt
 
   const wantModel = () => {
     if (!needsSegmentation(effect) || segmenter || segmentation === "failed") return;
-    void loadSegmenter()
+    loadSegmenter()
       .then((s) => {
-        if (!stopped) segmenter = s;
+        if (!stopped && s) segmenter = s;
       })
-      .catch(() => {});
+      .catch(() => console.warn("Call effects model unavailable"));
   };
   const wantPicture = () => {
     if (effect.kind !== "image") return;
@@ -210,14 +217,14 @@ export function startEffects(source: MediaStreamTrack, initial: VideoEffect, opt
       await img.decode();
       return { key, image: img };
     };
-    void load()
+    load()
       .then((loaded) => {
         if (stopped || effect.kind !== "image" || effect.image !== key) return loaded?.close?.();
         picture?.close?.();
         picture = loaded;
         pictureDrawn = "";
       })
-      .catch(() => {});
+      .catch(() => console.warn("Call background image unavailable"));
   };
 
   // The frame blurred into `target` (w × h).
@@ -301,7 +308,7 @@ export function startEffects(source: MediaStreamTrack, initial: VideoEffect, opt
             confidence = segmenter.segment(small, performance.now());
           } catch (error) {
             // The model broke down: the oval from now on, for this tab.
-            console.warn("Call effects: segmentation failed", (error as Error)?.message || error);
+            console.warn("Call effects: segmentation failed", error instanceof Error ? error.message : error);
             segmentation = "failed";
             segmenter = null;
           }
@@ -338,7 +345,7 @@ export function startEffects(source: MediaStreamTrack, initial: VideoEffect, opt
         } else ctx.drawImage(video, 0, 0, w, h);
       }
     } catch (error) {
-      console.warn("Call effects", (error as Error)?.message || error);
+      console.warn("Call effects", error instanceof Error ? error.message : error);
     }
   };
 

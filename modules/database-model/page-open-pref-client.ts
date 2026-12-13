@@ -9,7 +9,7 @@ let current: PageOpenPref = DEFAULT_PAGE_OPEN;
 export function pageOpen(): PageOpenPref {
   return current;
 }
-export function setPageOpenLocal(value: unknown) {
+export function setPageOpenLocal(value: Parameters<typeof pageOpenOf>[0]) {
   const next = pageOpenOf(value);
   if (next === current) return;
   current = next;

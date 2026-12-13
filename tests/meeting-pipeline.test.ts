@@ -4,16 +4,15 @@
 // browser's capture options, level meter and silence warning.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 const core = await import("../modules/meetings/meeting-core");
 const { webmClusters, webmHeader, webmWindow } = await import("../modules/transcription/webm");
 
-const seg = (start: number, end: number, text: string, extra: Record<string, unknown> = {}) => ({ start, end, text, ...extra });
+const seg = (start: number, end: number, text: string, extra: { noSpeechProb?: number; avgLogprob?: number; compressionRatio?: number } = {}) => ({ start, end, text, ...extra });
 
 test("made-up lines: subtitle credits, silence phrases alone, loops and repeated lines are marked, speech stays", () => {
   const marked = core.markHallucinations([

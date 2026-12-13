@@ -20,7 +20,12 @@
 // notification with its sound while its window is not in front (and none
 // while it is: modules/ui/native-app.ts, flowplan-desktop notifier.js), so its
 // window plays only while focused – or always when its notifications are off.
-import { useEffect, useRef, type RefObject } from "react";
+import { useImperativeHandle, useRef, useState, type RefObject } from "react";
+import { z } from "zod";
+import { useLayoutSync } from "@/modules/ui/ui/effects";
+import { useWindowListener } from "@/modules/ui/ui/browser-effects";
+import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
+import { useLiveRef } from "@/modules/ui/ui/use-live-ref";
 import { api } from "@/modules/ui/ui/ui";
 import { ownActionAgo } from "@/modules/ui/own-action";
 import { desktopApp, nativeApp } from "@/modules/ui/native-app";
@@ -28,7 +33,13 @@ import { rememberKnown, soundDecision, type SoundItem } from "@/modules/shared/n
 import { armAudioUnlock, audioUnlocked, notificationSound, playNotificationSound } from "@/modules/notifications/notification-sound-client";
 
 type Feed = { now: string; notifications: SoundItem[] };
+const knownIds = z.array(z.string().catch(""));
 const knownKey = (userId: string) => `flowplan:notifications-heard:${userId}`;
+
+async function desktopNotificationsEnabled() {
+  armAudioUnlock();
+  return desktopApp()?.notifications?.enabled() ?? false;
+}
 
 export function useNotificationSoundAlerts(
   userId: string,
@@ -36,50 +47,46 @@ export function useNotificationSoundAlerts(
   live: boolean,
   check: RefObject<() => void>,
 ) {
-  // Without localStorage: this tab's own memory.
-  const memory = useRef<string[]>([]);
-  const readKnown = (): string[] => {
-    try {
-      const stored = JSON.parse(localStorage.getItem(knownKey(userId)) || "[]");
-      return Array.isArray(stored) ? stored.filter((v): v is string => typeof v === "string") : [];
-    } catch {
-      return memory.current;
-    }
-  };
-  const writeKnown = (ids: string[]) => {
-    memory.current = ids;
-    try {
-      localStorage.setItem(knownKey(userId), JSON.stringify(ids));
-    } catch {}
-  };
-  const readKnownRef = useRef(readKnown);
-  readKnownRef.current = readKnown;
-  const writeKnownRef = useRef(writeKnown);
-  writeKnownRef.current = writeKnown;
-
-  // What the page showed when it opened is not new.
-  const initial = useRef(notifications);
-  useEffect(() => {
-    writeKnownRef.current(rememberKnown(readKnownRef.current(), initial.current.map((n) => n.id)));
-  }, [userId]);
-
+  const initial = useLiveRef(notifications);
+  const runCheck = useRef<() => void>(() => {});
+  useImperativeHandle(check, () => () => { runCheck.current(); }, []);
+  const seen = useRef<Set<string> | null>(null);
   // The desktop app's system notifications: on or off (asked again when
   // its window comes to the front).
   const desktopOn = useRef(false);
-  useEffect(() => {
-    armAudioUnlock();
-    const app = desktopApp();
-    if (!app?.notifications) return;
-    const ask = () =>
-      void app.notifications!.enabled()
-        .then((on) => (desktopOn.current = on))
-        .catch(() => {});
-    ask();
-    window.addEventListener("focus", ask);
-    return () => window.removeEventListener("focus", ask);
-  }, []);
+  const [reload, setReload] = useState(0);
+  useWindowListener("focus", () => {
+    if (desktopApp()?.notifications) setReload((n) => n + 1);
+  });
+  useAbortableTask(desktopNotificationsEnabled, {
+    reload,
+    onSuccess(enabled) { desktopOn.current = enabled; },
+    onError() { desktopOn.current = true; },
+  });
 
-  useEffect(() => {
+  useLayoutSync(() => {
+    // Without localStorage: this tab's own memory.
+    let memory: string[] = [];
+    const readKnown = (): string[] => {
+      try {
+        const stored = JSON.parse(localStorage.getItem(knownKey(userId)) || "[]");
+        return knownIds.parse(stored).filter(Boolean);
+      } catch {
+        return memory;
+      }
+    };
+    const writeKnown = (ids: string[]) => {
+      memory = ids;
+      try {
+        localStorage.setItem(knownKey(userId), JSON.stringify(ids));
+      } catch {
+        return;
+      }
+    };
+    // What the page showed when it opened is not new.
+    const ids = initial.current?.map((n) => n.id) ?? [];
+    seen.current = new Set(ids);
+    writeKnown(rememberKnown(readKnown(), ids));
     let running = false,
       again = false,
       stopped = false;
@@ -87,7 +94,8 @@ export function useNotificationSoundAlerts(
     const mayPlay = () => !stopped && !nativeApp() && notificationSound() !== "off" && audioUnlocked();
     const look = async () => {
       const feed = await api<Feed>("/api/notifications");
-      const known = readKnownRef.current();
+      if (stopped) return;
+      const known = readKnown();
       const decision = soundDecision({
         sound: notificationSound(),
         items: feed.notifications,
@@ -97,7 +105,7 @@ export function useNotificationSoundAlerts(
         // The desktop app rings itself while its window is in the back.
         handledElsewhere: desktopOn.current && !document.hasFocus(),
       });
-      if (decision.fresh.length) writeKnownRef.current(rememberKnown(known, decision.fresh));
+      if (decision.fresh.length) writeKnown(rememberKnown(known, decision.fresh));
       if (decision.play && mayPlay()) playNotificationSound(notificationSound());
     };
     const run = async () => {
@@ -110,11 +118,11 @@ export function useNotificationSoundAlerts(
         do {
           again = false;
           if (!mayPlay()) break;
-          const locks = typeof navigator !== "undefined" && "locks" in navigator ? navigator.locks : null;
+          const locks = globalThis.navigator?.locks;
           if (locks)
             // Another tab looking right now: it got the same signal.
             await locks.request(`flowplan-notification-sound:${userId}`, { ifAvailable: true }, async (lock) => {
-              if (lock) await look();
+              if (lock && mayPlay()) await look();
             });
           else await look();
         } while (again && !stopped);
@@ -124,20 +132,19 @@ export function useNotificationSoundAlerts(
         running = false;
       }
     };
-    check.current = () => void run();
+    runCheck.current = run;
     return () => {
       stopped = true;
-      check.current = () => {};
+      runCheck.current = () => {};
     };
-  }, [userId, check]);
+  }, [userId, initial]);
 
   // Without the live signal: an unread notification the timed refresh
   // brought that this tab has not had before.
-  const seen = useRef<Set<string> | null>(null);
-  useEffect(() => {
+  useLayoutSync(() => {
     const before = seen.current;
     seen.current = new Set(notifications.map((n) => n.id));
     if (!before || live) return;
-    if (notifications.some((n) => !n.read_at && !before.has(n.id))) check.current();
-  }, [notifications, live, check]);
+    if (notifications.some((n) => !n.read_at && !before.has(n.id))) runCheck.current();
+  }, [notifications, live]);
 }

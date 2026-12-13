@@ -4,6 +4,7 @@ import { createServer } from "node:http";
 import { existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { tcpAddress } from "./helpers/tcp-address";
 
 // A minimal S3 stand-in: path-style objects in memory.
 const objects = new Map<string, Buffer>();
@@ -24,28 +25,37 @@ const server = createServer((req, res) => {
     if (req.method === "GET" && url.searchParams.get("list-type") === "2") {
       const prefix = `/bucket/${url.searchParams.get("prefix") || ""}`;
       const keys = [...objects.keys()].filter((k) => k.startsWith(prefix)).map((k) => `<Contents><Key>${k.slice("/bucket/".length)}</Key></Contents>`);
-      return void res.writeHead(200).end(`<ListBucketResult><IsTruncated>false</IsTruncated>${keys.join("")}</ListBucketResult>`);
+      res.writeHead(200).end(`<ListBucketResult><IsTruncated>false</IsTruncated>${keys.join("")}</ListBucketResult>`);
+      return undefined;
     }
     // CopyObject.
     const source = req.headers["x-amz-copy-source"];
     if (req.method === "PUT" && typeof source === "string") {
       const body = objects.get(decodeURIComponent(source));
-      if (!body) return void res.writeHead(404).end();
+      if (!body) {
+        res.writeHead(404).end();
+        return undefined;
+      }
       objects.set(path, body);
-      return void res.writeHead(200).end("<CopyObjectResult/>");
+      res.writeHead(200).end("<CopyObjectResult/>");
+      return undefined;
     }
     if (req.method === "PUT") objects.set(path, Buffer.concat(chunks));
     if (req.method === "DELETE") objects.delete(path);
     if (req.method === "GET") {
       const body = objects.get(path);
-      if (!body) return void res.writeHead(404).end();
-      return void res.writeHead(200).end(body);
+      if (!body) {
+        res.writeHead(404).end();
+        return undefined;
+      }
+      res.writeHead(200).end(body);
+      return undefined;
     }
     res.writeHead(200).end();
   });
 });
 await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
-const port = (server.address() as { port: number }).port;
+const port = tcpAddress(server.address()).port;
 // Not closed in an after() hook: node:test may run a top-level hook while
 // the file still awaits between tests, and later tests would find the
 // server gone. unref() lets the process end without it.

@@ -15,8 +15,8 @@ test("database records are edited offline and conflicts are resolved on reconnec
   // A second device changes the same record while this one is offline.
   const other = await browser.newContext();
   await other.request.post(`${origin}/api/auth/demo`, { headers: { origin } });
-  const command = async (
-    data: Record<string, unknown>,
+  const command = async <Input extends { action: string }>(
+    data: Input,
     from = page.request,
   ) => {
     const response = await from.post(`${origin}/api/command`, {

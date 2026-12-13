@@ -5,7 +5,7 @@ import { pageRole, requirePage } from "@/modules/workspaces/permissions";
 import { cellText } from "@/modules/shared/cell-text";
 import { textBacklinks } from "@/modules/document-model/text-backlinks";
 import { journalLocked, requireUnlocked } from "@/modules/page-locks/page-locks";
-import type { Field, Identity, Page } from "@/modules/shared/types";
+import type { Field, Identity, Page, Row } from "@/modules/shared/types";
 
 export type Backlink = {
   pageId: string;
@@ -41,8 +41,9 @@ export async function relationBacklinks(
   for (const source of sources) {
     // Records below a journal behind a PIN not entered stay unnamed.
     if (!(await pageRole(user, source)) || await journalLocked(user, source)) continue;
-    const hidden = await hiddenFieldsFor(user, source, JSON.parse(source.fields));
-    const fields = (JSON.parse(source.fields) as Field[]).filter(
+    const sourceFields: Field[] = JSON.parse(source.fields);
+    const hidden = await hiddenFieldsFor(user, source, sourceFields);
+    const fields = sourceFields.filter(
       (f) =>
         f.type === "relation" &&
         f.relationPage === page.id &&
@@ -61,7 +62,7 @@ export async function relationBacklinks(
       `%${rowId}%`,
     )) {
       if (!visible(row)) continue;
-      const cells = JSON.parse(row.cells) as Record<string, unknown>;
+      const cells: Row["cells"] = JSON.parse(row.cells);
       for (const field of fields) {
         const value = cells[field.id];
         if (
@@ -74,7 +75,7 @@ export async function relationBacklinks(
             pageTitle: source.title,
             rowId: row.id,
             title:
-              cellText(cells[(JSON.parse(source.fields) as Field[])[0]?.id]) ||
+              cellText(cells[sourceFields[0]?.id]) ||
               "Ohne Titel",
             field: field.name,
           });
@@ -101,7 +102,7 @@ export async function recordBacklinks(user: Identity, pageId: string, rowId: str
     ...(await textBacklinks(user, page, rowId)).map((link) => ({
       pageId: link.id,
       pageTitle: link.pageTitle || "",
-      ...(link.rowId ? { rowId: link.rowId } : {}),
+      ...(!!link.rowId && { rowId: link.rowId }),
       title: link.title || "Ohne Titel",
       field: "",
     })),

@@ -8,6 +8,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Bootstrap, Identity } from "../modules/shared/types";
 import { mapAsync } from "../modules/shared/each-async";
+import { createdResult } from "./helpers/created-result";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-space-order-"));
 const { id, run, all, one } = await import("../modules/platform/db");
 const { command, bootstrap } = await import("../modules/api/api");
@@ -22,11 +23,11 @@ async function user(name = "Order Tester"): Promise<Identity> {
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${uid}@example.test`);
   return { id: uid, name, email: `${uid}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" };
 }
-const act = async (actor: Identity, input: Record<string, unknown>): Promise<any> => await command(actor, input);
+const act = async <Input extends { action: string }>(actor: Identity, input: Input): Promise<any> => await command(actor, input);
 // Names of the workspace's spaces in their stored order (all of them).
 const stored = async (wid: string) =>
   (await all<{ name: string }>("SELECT name FROM spaces WHERE workspace_id=? ORDER BY position,seq", wid)).map((s) => s.name);
-const sidebar = async (actor: Identity, wid: string) => ((await bootstrap(actor, wid)) as unknown as Bootstrap).spaces.map((s) => s.name);
+const sidebar = async (actor: Identity, wid: string) => (await bootstrap(actor, wid)).spaces.map((s) => s.name);
 const spaceId = async (wid: string, name: string) => (await one<{ id: string }>("SELECT id FROM spaces WHERE workspace_id=? AND name=?", wid, name))!.id;
 const positionOf = async (sid: string) => (await one<{ position: number }>("SELECT position FROM spaces WHERE id=?", sid))!.position;
 
@@ -38,7 +39,7 @@ async function fixture() {
   await run("INSERT INTO members VALUES(?,?,?)", wid, editor.id, "editor");
   await run("INSERT INTO members VALUES(?,?,?)", wid, viewer.id, "viewer");
   const space = async (actor: Identity, name: string, priv = false) =>
-    (await act(actor, { action: "space.create", workspaceId: wid, name, private: priv })).id as string;
+    createdResult(await act(actor, { action: "space.create", workspaceId: wid, name, private: priv })).id;
   const a = await space(owner, "A"),
     b = await space(owner, "B"),
     c = await space(owner, "C");
@@ -51,7 +52,7 @@ test("new spaces go to the end; bootstrap, managed and trashed spaces follow the
   assert.deepEqual(await stored(f.wid), ["Teamspace", "A", "B", "C"]);
   assert.deepEqual(await sidebar(f.owner, f.wid), ["Teamspace", "A", "B", "C"]);
   await act(f.owner, { action: "space.reorder", workspaceId: f.wid, order: [f.c, f.teamspace, f.a, f.b] });
-  const boot = (await bootstrap(f.owner, f.wid)) as unknown as Bootstrap;
+  const boot = await bootstrap(f.owner, f.wid);
   assert.deepEqual(boot.spaces.map((s) => s.name), ["C", "Teamspace", "A", "B"]);
   assert.deepEqual(boot.managedSpaces!.map((s) => s.name), ["C", "Teamspace", "A", "B"]);
   // Other members see the same order with the next bootstrap (the app
@@ -63,7 +64,7 @@ test("new spaces go to the end; bootstrap, managed and trashed spaces follow the
     const s = (await one<{ version: number; name: string }>("SELECT version,name FROM spaces WHERE id=?", sid))!;
     await act(f.owner, { action: "space.delete", spaceId: sid, version: s.version, confirmName: s.name });
   }
-  assert.deepEqual(((await bootstrap(f.owner, f.wid)) as unknown as Bootstrap).trashedSpaces!.map((s) => s.name), ["A", "D"]);
+  assert.deepEqual((await bootstrap(f.owner, f.wid)).trashedSpaces!.map((s) => s.name), ["A", "D"]);
 });
 
 test("only workspace owners reorder; editors, viewers, guests and outsiders are refused", async () => {
@@ -115,11 +116,10 @@ test("hidden spaces keep their place and never show in the answer; private space
   // The editor sees their own space where it was relative to the others.
   assert.deepEqual((await sidebar(f.editor, f.wid)).filter((n) => n !== "Editor private").join(), "C,Teamspace,B,A");
   // A visible space left out of the request (created meanwhile) keeps its place.
-  const e = await f.space(f.owner, "E");
+  await f.space(f.owner, "E");
   await act(f.owner, { action: "space.reorder", workspaceId: f.wid, order: [f.teamspace, f.c, f.b, f.a] });
   assert.deepEqual(await sidebar(f.owner, f.wid), ["Teamspace", "C", "B", "A", "E"]);
   assert.equal(await positionOf(hidden), before);
-  void e;
 });
 
 test("positions are fractional: only moved spaces change, repeating an order changes nothing", async () => {
@@ -229,7 +229,7 @@ test("the migration fills positions in creation order", async () => {
   // Ties (data from elsewhere) are spread out before a reorder.
   await run("UPDATE spaces SET position=1 WHERE workspace_id=?", wid);
   const owner = (await one<{ user_id: string }>("SELECT user_id FROM members WHERE workspace_id=?", wid))!.user_id;
-  const actor = { id: owner, name: "", email: "", groups: [], isAdmin: false, disabled: 0, created_at: "" } as Identity;
+  const actor: Identity = { id: owner, name: "", email: "", groups: [], isAdmin: false, disabled: 0, created_at: "" };
   const [t, x, y] = await mapAsync(["Teamspace", "X", "Y"], async (n) => await spaceId(wid, n));
   await act(actor, { action: "space.reorder", workspaceId: wid, order: [y, t, x] });
   assert.deepEqual(await stored(wid), ["Y", "Teamspace", "X"]);
@@ -247,7 +247,15 @@ test("sidebar helpers and the optimistic layer", () => {
   const list = ["a", "h", "b", "c"].map((id) => ({ id }));
   assert.deepEqual(reorderList(list, ["c", "a", "b"]).map((s) => s.id), ["c", "h", "a", "b"]);
   const overlay = commandOverlay({ action: "space.reorder", order: ["c", "b", "a"] }, { userId: "u", userName: "U" })!;
-  const boot = { spaces: [{ id: "a" }, { id: "b" }, { id: "c" }], managedSpaces: [{ id: "a" }, { id: "c" }] } as unknown as Bootstrap;
+  const actor: Identity = { id: "u", name: "U", email: "u@example.test", groups: [], isAdmin: false, disabled: 0, created_at: "" };
+  const workspace: Bootstrap["workspace"] = { id: "w", name: "W", icon: "", role: "owner" };
+  const spaces = ["a", "b", "c"].map<Bootstrap["spaces"][number]>((id) => ({
+    id, workspace_id: workspace.id, name: id, icon: "", visibility: "team", owner_id: actor.id,
+  }));
+  const boot: Bootstrap = {
+    user: actor, workspace, workspaces: [workspace], pages: [], favorites: [], members: [], notifications: [],
+    spaces, managedSpaces: [spaces[0], spaces[2]],
+  };
   const next = overlay.boot!(boot);
   assert.deepEqual(next.spaces.map((s) => s.id), ["c", "b", "a"]);
   assert.deepEqual(next.managedSpaces!.map((s) => s.id), ["c", "a"]);

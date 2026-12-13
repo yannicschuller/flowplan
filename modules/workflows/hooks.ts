@@ -1,6 +1,7 @@
 // Where the rest of Flowplan tells workflows that something happened
 // (docs/specs/workflows.md §8.2): one call per place, next to the webhook
 // events. Each costs one indexed lookup when no workflow listens.
+import { z } from "zod";
 import { and, asc, eq, isNull } from "drizzle-orm";
 import { one } from "@/modules/platform/db";
 import { orm } from "@/modules/platform/orm";
@@ -8,12 +9,12 @@ import { workflowTriggersTable } from "@/modules/platform/db-schema/workflow-tri
 import { workflowEventsTable } from "./db-schema/workflow-events";
 import { cellText } from "@/modules/shared/cell-text";
 import { isEncryptedPage } from "@/modules/auth/e2ee-server";
-import type { Identity, Page } from "@/modules/shared/types";
-import { emitWorkflowEvent, workflowListeners } from "./events";
-import { pageChangedWait } from "./page-changed-wait";
+import type { Identity, Page, Row } from "@/modules/shared/types";
+import { emitWorkflowEvent, workflowListeners, type EmitInput } from "./events";
+import { pageChangedWait, pageChanges } from "./page-changed-wait";
 import { registerWorkflowPageHook } from "@/modules/platform/workflow-page-hooks";
 
-type Cells = Record<string, unknown>;
+type Cells = Row["cells"];
 export type RecordEventKind = "created" | "form" | "updated" | "overdue";
 // The event kinds of a record write (the immediate part asks for the same,
 // so both share one lookup).
@@ -21,7 +22,6 @@ export function recordEventKinds(event: RecordEventKind, done = false): string[]
   const base = event === "created" ? ["record.created"] : event === "form" ? ["record.created", "form.submitted"] : event === "updated" ? ["record.changed"] : [];
   return done ? [...base, "record.done"] : base;
 }
-const text = (v: unknown) => (typeof v === "boolean" ? String(v) : cellText(v));
 
 // A record was created or changed: events for the workflows whose trigger
 // has no immediate part (those run in modules/workflows/inline.ts).
@@ -32,7 +32,7 @@ export async function recordWorkflowEvents(input: { page: Page; rowId: string; a
   if (!queued.size) return;
   const before = input.before || {},
     after = input.after || {};
-  const changed = [...new Set([...Object.keys(before), ...Object.keys(after)])].filter((k) => text(before[k]) !== text(after[k]));
+  const changed = [...new Set([...Object.keys(before), ...Object.keys(after)])].filter((k) => cellText(before[k]) !== cellText(after[k]));
   for (const kind of kinds) {
     if (!queued.has(kind)) continue;
     const payload =
@@ -45,7 +45,7 @@ async function pageRow(pageId: string) {
   // raw: the whole page row goes to the encryption check and into events.
   return await one<Page>("SELECT * FROM pages WHERE id=?", pageId);
 }
-async function pageEvent(kind: string, pageId: string, actorId: string | null | undefined, payload: Record<string, unknown> = {}, extra: { rowId?: string | null; dedupeKey?: string; dueAt?: number; debounce?: boolean } = {}) {
+async function pageEvent(kind: string, pageId: string, actorId: string | null | undefined, payload: NonNullable<EmitInput["payload"]> = {}, extra: { rowId?: string | null; dedupeKey?: string; dueAt?: number; debounce?: boolean } = {}) {
   const page = await pageRow(pageId);
   if (!page) return;
   if (!(await workflowListeners(page.workspace_id, [kind], "")).queued.has(kind)) return;
@@ -86,13 +86,18 @@ export async function pageChangedEvent(pageId: string, actorId: string | null | 
     .orderBy(asc(wt.page_id), asc(wt.node_id));
   const now = Date.now();
   for (const t of triggers) {
-    const config = JSON.parse(t.config || "{}") as Record<string, unknown>;
+    const stored: unknown = JSON.parse(t.config || "{}");
+    if (stored === null) throw new TypeError("Invalid page trigger");
+    const config = z.util.isObject(stored) ? stored : {};
     if (pageChangedWait(config, changes) === null) continue;
     const dedupeKey = `page.changed:${pageId}:${t.page_id}:${t.node_id}`;
     const e = workflowEventsTable;
     const [pending] = await orm.select({ payload: e.payload }).from(e).where(and(eq(e.dedupe_key, dedupeKey), isNull(e.dispatched_at))).limit(1);
-    const before = pending ? ((JSON.parse(pending.payload || "{}") as { changes?: unknown }).changes as string[] | undefined) || [] : [];
-    const burst = (["title", "content"] as const).filter((c) => before.includes(c) || changes.includes(c));
+    const payload: unknown = pending ? JSON.parse(pending.payload || "{}") : {};
+    if (payload === null) throw new TypeError("Invalid page event");
+    const before = pageChanges.safeParse((z.util.isObject(payload) && payload.changes) || []);
+    if (!before.success) throw new TypeError("Invalid page changes");
+    const burst = (["title", "content"] as const).filter((c) => before.data.includes(c) || changes.includes(c));
     const wait = pageChangedWait(config, burst)!;
     await emitWorkflowEvent("page.changed", {
       workspaceId: page.workspace_id,
@@ -112,7 +117,7 @@ export const pageTaggedEvent = async (pageId: string, actorId: string | null | u
   for (const tag of tags) await pageEvent("page.tagged", pageId, actorId, { tagId: tag.id, tag: tag.name });
 };
 export const commentEvent = async (pageId: string, rowId: string | null, actorId: string | null | undefined, comment: { id: string | null; text: string; inline?: boolean; attachments?: number }) =>
-  await pageEvent("comment.created", pageId, actorId, { commentId: comment.id, text: comment.text.slice(0, 10_000), inline: !!comment.inline, ...(comment.attachments ? { attachments: comment.attachments } : {}) }, { rowId });
+  await pageEvent("comment.created", pageId, actorId, { commentId: comment.id, text: comment.text.slice(0, 10_000), inline: !!comment.inline, ...(!!comment.attachments && { attachments: comment.attachments }) }, { rowId });
 export const mentionEvent = async (pageId: string, rowId: string | null, userId: string, actorId: string | null | undefined) =>
   await pageEvent("mention", pageId, actorId, { userId }, { rowId });
 // A journal got the page of a day (modules/journal/journal.ts rollJournal): fires when

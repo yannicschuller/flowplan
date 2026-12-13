@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
@@ -13,6 +14,7 @@ import {
 } from "../modules/database-model/database-timeline";
 import { htmlState, escaped } from "../modules/document-model/document-server";
 import type { Identity, Field, View } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(
   join(tmpdir(), "flowplan-timeline-"),
 );
@@ -61,16 +63,16 @@ const view: View = {
   endDateField: "end",
   timeline: { scale: "quarter", showWeekends: false },
 };
-const act = async (input: Record<string, unknown>, actor = owner): Promise<any> =>
+const act = async <Input extends { action: string }>(input: Input, actor = owner): Promise<any> =>
   await command(actor, input);
 async function create(kind = "database") {
-  return (await act({
+  return createdResult(await act({
     action: "page.create",
     workspaceId: wid,
     spaceId: sid,
     title: "Timeline fixture",
     kind,
-  })).id as string;
+  })).id;
 }
 async function fixture() {
   const pid = await create();
@@ -81,7 +83,7 @@ async function fixture() {
     fields,
     views: [view, { ...view, id: "calendar", type: "calendar" }],
   });
-  const rid = (await act({
+  const rid = createdResult(await act({
     action: "row.create",
     pageId: pid,
     cells: {
@@ -89,13 +91,14 @@ async function fixture() {
       start: "2026-03-28T09:30:00+01:00",
       end: "2026-03-30T17:15:00+02:00",
     },
-  })).id as string;
+  })).id;
   return { pid, rid };
 }
+const movedRows = z.object({ moved: z.number() });
 async function schedule(
   pid: string,
   rid: string,
-  change: unknown,
+  change: { operation: string; days: number } | { operation: "set"; start: string; end: string },
   extra = {},
   actor = owner,
 ) {
@@ -453,7 +456,7 @@ test("timeline dependencies compute finish-to-start shifts, cycles and survive p
     dependencyFields(fields, "self").map((f) => f.id),
     ["after"],
   );
-  const r = (id: string, start: string, end: string, after: unknown = []) => ({
+  const r = (id: string, start: string, end: string, after: (string | number)[] = []) => ({
     id,
     cells: { start, end, after },
   });
@@ -518,8 +521,8 @@ test("timeline dependencies compute finish-to-start shifts, cycles and survive p
   const owner = await user();
   const wid = await createWorkspace(owner.id, "Dependencies");
   const space = (await bootstrap(owner, wid)).spaces[0];
-  const act = async (input: Record<string, unknown>) =>
-    (await command(owner, input)) as { id: string };
+  const act = async <Input extends { action: string }>(input: Input) =>
+    createdResult(await command(owner, input));
   const pid = (await act({
     action: "page.create",
     workspaceId: wid,
@@ -620,8 +623,8 @@ test("cascading shifts push whole dependency chains after their predecessors", a
 
   const owner = await user();
   const wid = await createWorkspace(owner.id, "Kaskade");
-  const act = async (input: Record<string, unknown>) =>
-    (await command(owner, input)) as { id: string };
+  const act = async <Input extends { action: string }>(input: Input) =>
+    createdResult(await command(owner, input));
   const pid = (await act({
     action: "page.create",
     workspaceId: wid,
@@ -805,7 +808,7 @@ test("successors, circles and the critical path follow the dependency field", as
 test("dragging a bar onto another links them; successors can move along", async () => {
   const owner = await user();
   const wid = await createWorkspace(owner.id, "Gantt");
-  const act = async (input: Record<string, unknown>) => (await command(owner, input)) as { id: string };
+  const act = async <Input extends { action: string }>(input: Input) => createdResult(await command(owner, input));
   const pid = (await act({
     action: "page.create",
     workspaceId: wid,
@@ -819,7 +822,7 @@ test("dragging a bar onto another links them; successors can move along", async 
     { id: "end", name: "Ende", type: "date" },
     { id: "after", name: "Wartet auf", type: "relation", relationPage: pid },
   ];
-  const timeline = async (extra: Record<string, unknown> = {}) =>
+  const timeline = async (extra: Partial<NonNullable<View["timeline"]>> = {}) =>
     await command(owner, {
       action: "database.update",
       pageId: pid,
@@ -846,7 +849,7 @@ test("dragging a bar onto another links them; successors can move along", async 
     c = await row("C", "2026-03-07", "2026-03-09"),
     other = await row("Andere", "2026-03-01", "2026-03-02");
   const link = async (from: string, to: string, version?: number) =>
-    (await command(owner, { action: "timeline.link", pageId: pid, viewId: "t", version: version ?? (await database(pid)).version, from, to })) as { added: boolean };
+    z.object({ added: z.boolean() }).parse(await command(owner, { action: "timeline.link", pageId: pid, viewId: "t", version: version ?? (await database(pid)).version, from, to }));
   assert.equal((await link(a, b)).added, true);
   assert.equal((await link(a, b)).added, false);
   assert.equal((await link(b, c)).added, true);
@@ -861,7 +864,7 @@ test("dragging a bar onto another links them; successors can move along", async 
   await assert.rejects(async () => await command(reader, { action: "timeline.link", pageId: pid, viewId: "t", version: (await database(pid)).version, from: a, to: other }));
 
   const schedule = async (rid: string, days: number) =>
-    (await command(owner, {
+    movedRows.parse(await command(owner, {
       action: "row.schedule",
       pageId: pid,
       viewId: "t",
@@ -869,7 +872,7 @@ test("dragging a bar onto another links them; successors can move along", async 
       rowId: rid,
       rowVersion: (await rows(pid)).find((x) => x.id === rid)!.version,
       change: { operation: "move", days },
-    })) as { moved: number };
+    }));
   const period = async (rid: string) => {
     const cells = (await rows(pid)).find((x) => x.id === rid)!.cells;
     return [cells.start, cells.end];
@@ -890,7 +893,7 @@ test("dragging a bar onto another links them; successors can move along", async 
   assert.deepEqual([await period(b), await period(c)], [["2026-03-07", "2026-03-08"], ["2026-03-09", "2026-03-11"]]);
   // Links on the end (fs): the end pushes successors, the start alone does not.
   const resize = async (rid: string, operation: "resize-start" | "resize-end", days: number) =>
-    (await command(owner, {
+    movedRows.parse(await command(owner, {
       action: "row.schedule",
       pageId: pid,
       viewId: "t",
@@ -898,7 +901,7 @@ test("dragging a bar onto another links them; successors can move along", async 
       rowId: rid,
       rowVersion: (await rows(pid)).find((x) => x.id === rid)!.version,
       change: { operation, days },
-    })) as { moved: number };
+    }));
   assert.equal((await resize(b, "resize-start", -1)).moved, 0);
   assert.deepEqual([await period(b), await period(c)], [["2026-03-06", "2026-03-08"], ["2026-03-09", "2026-03-11"]]);
   assert.equal((await resize(b, "resize-end", 1)).moved, 1);
@@ -927,7 +930,7 @@ test("dragging a bar onto another links them; successors can move along", async 
 test("shift modes, weekends, removing links and restoring moved records (#395)", async () => {
   const owner = await user();
   const wid = await createWorkspace(owner.id, "Shifts");
-  const act = async (input: Record<string, unknown>) => (await command(owner, input)) as { id: string };
+  const act = async <Input extends { action: string }>(input: Input) => createdResult(await command(owner, input));
   const pid = (await act({
     action: "page.create",
     workspaceId: wid,
@@ -941,7 +944,7 @@ test("shift modes, weekends, removing links and restoring moved records (#395)",
     { id: "end", name: "Ende", type: "date" },
     { id: "after", name: "Wartet auf", type: "relation", relationPage: pid },
   ];
-  const timeline = async (extra: Record<string, unknown> = {}) =>
+  const timeline = async (extra: Partial<NonNullable<View["timeline"]>> = {}) =>
     await command(owner, {
       action: "database.update",
       pageId: pid,
@@ -970,10 +973,10 @@ test("shift modes, weekends, removing links and restoring moved records (#395)",
   const current = async (rid: string) => (await rows(pid)).find((x) => x.id === rid)!;
   const period = async (rid: string) => {
     const cells = (await current(rid)).cells;
-    return `${cells.start}..${cells.end}`;
+    return `${String(cells.start)}..${String(cells.end)}`;
   };
   const schedule = async (rid: string, days: number) =>
-    (await command(owner, {
+    movedRows.parse(await command(owner, {
       action: "row.schedule",
       pageId: pid,
       viewId: "t",
@@ -981,7 +984,7 @@ test("shift modes, weekends, removing links and restoring moved records (#395)",
       rowId: rid,
       rowVersion: (await current(rid)).version,
       change: { operation: "move", days },
-    })) as { moved: number };
+    }));
   // "Nur bei Überschneidung": two days later uses up the slack, nothing moves.
   assert.equal((await schedule(a, 2)).moved, 0);
   assert.equal(await period(b), "2026-11-09..2026-11-10");
@@ -1031,12 +1034,12 @@ test("shift modes, weekends, removing links and restoring moved records (#395)",
   await set(a, "2026-11-02", "2026-11-06");
   await set(b, "2026-11-03", "2026-11-04");
   await set(c, "2026-11-20", "2026-11-23");
-  assert.equal(((await command(owner, { action: "timeline.cascade", pageId: pid, viewId: "t", version: (await database(pid)).version })) as { moved: number }).moved, 1);
+  assert.equal((movedRows.parse(await command(owner, { action: "timeline.cascade", pageId: pid, viewId: "t", version: (await database(pid)).version }))).moved, 1);
   assert.equal(await period(b), "2026-11-09..2026-11-10");
 
   // The × at an arrow: the link goes, a missing one is no error.
   const unlink = async (from: string, to: string) =>
-    (await command(owner, { action: "timeline.unlink", pageId: pid, viewId: "t", version: (await database(pid)).version, from, to })) as { removed: boolean };
+    z.object({ removed: z.boolean() }).parse(await command(owner, { action: "timeline.unlink", pageId: pid, viewId: "t", version: (await database(pid)).version, from, to }));
   assert.equal((await unlink(a, b)).removed, true);
   assert.deepEqual((await current(b)).cells.after, []);
   assert.equal((await unlink(a, b)).removed, false);

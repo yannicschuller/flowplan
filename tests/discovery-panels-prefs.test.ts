@@ -8,8 +8,14 @@ import assert from "node:assert/strict";
 const store = new Map<string, string>();
 const fakeStorage = {
   getItem: (key: string) => store.get(key) ?? null,
-  setItem: (key: string, value: string) => void store.set(key, String(value)),
-  removeItem: (key: string) => void store.delete(key),
+  setItem: (key: string, value: string) => {
+    store.set(key, String(value));
+    return undefined;
+  },
+  removeItem: (key: string) => {
+    store.delete(key);
+    return undefined;
+  },
 };
 Object.assign(globalThis, { localStorage: fakeStorage });
 const prefs = await import("../modules/document-model/discovery-panels-prefs");

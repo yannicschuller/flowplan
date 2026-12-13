@@ -7,8 +7,8 @@
 export const CHUNK_TARGET = 900;
 export const CHUNK_MAX = 1400;
 
-const ENTITIES: Record<string, string> = { nbsp: " ", lt: "<", gt: ">", quot: '"', "#39": "'", apos: "'", amp: "&" };
-const decode = (text: string) => text.replace(/&(nbsp|lt|gt|quot|#39|apos|amp);/g, (_, e: string) => ENTITIES[e]);
+const ENTITIES = { nbsp: " ", lt: "<", gt: ">", quot: '"', "#39": "'", apos: "'", amp: "&" };
+const decode = (text: string) => text.replace(/&(nbsp|lt|gt|quot|#39|apos|amp);/g, (_, e: keyof typeof ENTITIES) => ENTITIES[e]);
 
 // Without the cell separators (" · ") and spaces at both ends; a loop, as a
 // pattern for this backtracks exponentially on rows of empty cells.
@@ -27,7 +27,8 @@ const HEADING = "\u0002";
 // styles and tags disappear.
 export function htmlParagraphs(html: string): { text: string; heading: boolean }[] {
   const marked = html
-    .replace(/[\u0001\u0002]/g, " ")
+    .replaceAll("\u0001", " ")
+    .replaceAll(HEADING, " ")
     .replace(/<(script|style)[^>]*>[\s\S]*?<\/\1>/gi, " ")
     .replace(/<h[1-6][^>]*>/gi, "\u0001" + HEADING)
     .replace(/<\/(p|h[1-6]|li|blockquote|pre|tr|div|figcaption|dt|dd|summary|details|table|ul|ol)>/gi, "\u0001")

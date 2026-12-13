@@ -10,6 +10,7 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Identity } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(
   join(tmpdir(), "flowplan-template-assets-"),
 );
@@ -50,18 +51,18 @@ const dir = join(process.env.FLOWPLAN_DATA_DIR!, "uploads");
 mkdirSync(dir, { recursive: true });
 const bytes = Buffer.from("Saved independent attachment\0original bytes");
 async function fixture() {
-  const space = (await command(owner, {
+  const space = createdResult(await command(owner, {
     action: "space.create",
     workspaceId: wid,
     name: "Private original",
     private: true,
-  })) as { id: string };
-  const page = (await command(owner, {
+  }));
+  const page = createdResult(await command(owner, {
     action: "page.create",
     workspaceId: wid,
     spaceId: space.id,
     title: "Private source",
-  })) as { id: string };
+  }));
   const fid = id();
   writeFileSync(join(dir, fid), bytes);
   await run(
@@ -78,32 +79,32 @@ async function fixture() {
     `<p><a href="/api/files/${fid}">Read the attachment</a></p><p>Literal: /api/files/${fid}</p>`,
     page.id,
   );
-  const template = (await command(owner, {
+  const template = createdResult(await command(owner, {
     action: "template.save",
     pageId: page.id,
     name: `Reusable ${id()}`,
     // For the whole workspace (#136: by default a template belongs to its
     // page's space – here a private one).
     spaceId: null,
-  })) as { id: string };
+  }));
   return { page, fid, template };
 }
 async function create(templateId: string, extra = {}) {
-  return (await command(editor, {
+  return await command(editor, {
     action: "page.create",
     workspaceId: wid,
     spaceId: boot.spaces[0].id,
     title: "Independent copy",
     templateId,
     ...extra,
-  })) as { id: string };
+  });
 }
 test("template files survive source deletion and create independently authorized copies with rollback cleanup", async () => {
   const { page, fid, template } = await fixture();
   await assert.rejects(async () => await requirePage(editor, page.id), /Berechtigung/);
   writeFileSync(join(dir, fid), "Changed source bytes");
   await run("DELETE FROM pages WHERE id=?", page.id);
-  const copied = await create(template.id);
+  const copied = createdResult(await create(template.id));
   const file = (await one<{ id: string }>(
     "SELECT id FROM files WHERE page_id=?",
     copied.id,
@@ -233,13 +234,13 @@ test("ZIP archives preserve template-only binaries and reject corrupted attachme
     (t) => t.name === name,
   )!;
   const space = (await bootstrap(owner, target)).spaces[0];
-  const copied = (await command(owner, {
+  const copied = createdResult(await command(owner, {
     action: "page.create",
     workspaceId: target,
     spaceId: space.id,
     title: "Restored attachment",
     templateId: imported.id,
-  })) as { id: string };
+  }));
   const file = (await one<{ id: string }>(
     "SELECT id FROM files WHERE page_id=?",
     copied.id,
@@ -259,12 +260,12 @@ test("ZIP archives preserve template-only binaries and reject corrupted attachme
 });
 test("saving a template cannot capture attachments from an inaccessible page", async () => {
   const { fid } = await fixture();
-  const own = (await command(editor, {
+  const own = createdResult(await command(editor, {
     action: "page.create",
     workspaceId: wid,
     spaceId: boot.spaces[0].id,
     title: "Forged attachment",
-  })) as { id: string };
+  }));
   await run(
     "UPDATE documents SET html=? WHERE page_id=?",
     `<p><a href="/api/files/${fid}">Private file</a></p>`,

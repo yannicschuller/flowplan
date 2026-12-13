@@ -33,7 +33,7 @@ export type ChatArchiveChannel = {
 export type ChatArchiveData = { format: "flowplan-chat-1"; channels: ChatArchiveChannel[] };
 export type ChatArchiveReader = (user: Identity, workspaceId: string) => Promise<ChatArchiveData | undefined>;
 
-const holder = globalThis as unknown as { flowplanChatArchive?: { read: ChatArchiveReader } };
+const holder: typeof globalThis & { flowplanChatArchive?: { read: ChatArchiveReader } } = globalThis;
 
 export function registerChatArchive(read: ChatArchiveReader): void {
   holder.flowplanChatArchive = { read };

@@ -15,13 +15,14 @@
 //
 // Loaded only when chosen (modules/screens/ui/editor.tsx), out of the document
 // page's first load.
-import { useEffect, useState } from "react";
+import { useCallback, useState } from "react";
+import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
 import type { Editor } from "@tiptap/react";
 import type { Node as PMNode } from "@tiptap/pm/model";
 import { NodeSelection } from "@tiptap/pm/state";
 import { applyBlockChange } from "@/modules/documents/block-shortcuts";
 import { linkableBlocks, newBlockId, validBlockId } from "@/modules/document-model/block-ids";
-import { serverMessage } from "@/modules/i18n/server-message";
+import { actionMessage } from "./action-error";
 import { sheetKindOf } from "@/modules/files/sheet-files";
 import type { View } from "@/modules/shared/types";
 import { useT } from "@/modules/i18n/ui/i18n";
@@ -95,7 +96,7 @@ export default function SheetToTable({
   pageId: string;
   pos: number;
   card: PMNode;
-  sync: () => Promise<unknown>;
+  sync: () => Promise<void>;
   onClose: () => void;
 }) {
   const t = useT();
@@ -107,20 +108,18 @@ export default function SheetToTable({
   const [header, setHeader] = useState(true);
   const [keep, setKeep] = useState(true);
   const [error, setError] = useState("");
-  useEffect(() => {
+  const loadSheets = useCallback(async (signal: AbortSignal) => {
     if (csv) return;
-    let current = true;
-    api<{ sheets: string[] }>(`${src}/sheet?sheet=0`)
-      .then((preview) => current && setSheets(preview.sheets.length ? preview.sheets : [name]))
-      .catch((e: Error) => {
-        if (!current) return;
-        setError(serverMessage(e.message));
-        setSheets([name]);
-      });
-    return () => {
-      current = false;
-    };
+    const preview = await api<{ sheets: string[] }>(`${src}/sheet?sheet=0`, undefined, {}, signal);
+    return preview.sheets.length ? preview.sheets : [name];
   }, [csv, src, name]);
+  useAbortableTask(loadSheets, {
+    onSuccess: (names) => { if (names) setSheets(names); },
+    onError: (cause) => {
+      setError(actionMessage(cause));
+      setSheets([name]);
+    },
+  });
   async function convert(sheet: number) {
     if (needsConnection()) return;
     setError("");
@@ -128,7 +127,7 @@ export default function SheetToTable({
     try {
       created = await api<Created>(`${src}/sheet`, { sheet, header, parentId: pageId });
     } catch (e) {
-      setError(serverMessage((e as Error).message));
+      setError(actionMessage(e));
       return;
     }
     window.dispatchEvent(new Event("flowplan:pages-changed"));
@@ -178,7 +177,7 @@ export default function SheetToTable({
         <input type="checkbox" checked={header} onChange={(e) => setHeader(e.target.checked)} />
         {t("Kopfzeile: Die erste Zeile nennt die Spalten", "Header row: the first row names the columns")}
       </label>
-      <fieldset className="sheet-import-sheets [display:grid] gap-fixed-6 m-[0_0_theme(--spacing-fixed-12)] p-[0] [border:0]">
+      <fieldset className="sheet-import-sheets display-grid gap-fixed-6 m-[0_0_theme(--spacing-fixed-12)] p-[0] [border:0]">
         <legend>{t("Die Datei", "The file")}</legend>
         <label className="checkbox-label">
           <input type="radio" name="sheet-file" checked={keep} onChange={() => setKeep(true)} />

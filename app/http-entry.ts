@@ -12,7 +12,7 @@ type NodeRequest = Request & { [REGISTER_AFTER]?: (work: () => Promise<void>) =>
 
 const pending = new Set<Promise<void>>()
 onShutdownTask("http-after-work", SHUTDOWN_PHASE.work, async () => {
-  while (pending.size) await Promise.allSettled([...pending])
+  while (pending.size) await Promise.allSettled(pending)
 })
 
 // The Node adapter knows when the socket finishes or closes. In the Fetch-only
@@ -74,6 +74,19 @@ function afterResponse(request: NodeRequest, response: Response, scope: Scope) {
 async function dispatch(request: Request, render: Render) {
   const url = new URL(request.url)
   const path = url.pathname
+  if (
+    (request.method === "GET" || request.method === "HEAD") &&
+    (path === "/" || path === "/login" || path === "/register") &&
+    url.protocol === "http:" &&
+    url.hostname === "127.0.0.1" &&
+    (request.headers.get("host") ?? url.host) === url.host &&
+    (request.headers.get("x-forwarded-host") ?? url.host) === url.host &&
+    (request.headers.get("x-forwarded-proto") ?? "http") === "http" &&
+    (request.headers.get("sec-fetch-mode") ?? "navigate") === "navigate"
+  ) {
+    const appOrigin = process.env.APP_URL?.replace(/\/$/, "")
+    if (appOrigin === `http://localhost:${url.port || "80"}`) return httpRedirect(appOrigin + path + url.search)
+  }
   if (path === "/docs" || path.startsWith("/docs/")) {
     const target = new URL("https://docs.flowplan.org")
     target.pathname = path.slice("/docs".length)

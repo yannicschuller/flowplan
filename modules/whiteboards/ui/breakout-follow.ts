@@ -10,6 +10,8 @@ import { readActiveCall, serverActiveCall, subscribeActiveCall } from "@/modules
 
 export type BreakoutFollow = { room: number; frame: string | null; away: ReadonlySet<string> };
 
+type BreakoutSnapshot = [room: number, frame: string, away: string[]];
+
 // What the board needs of the call, as a string (a stable snapshot): this
 // person's room, its frame on board `pageId` and who is in another room.
 // "" when the rooms do not work on this board. Pure (tests).
@@ -21,11 +23,11 @@ export function breakoutFollowKey(view: Pick<SessionView, "status" | "call" | "r
     .filter((p) => p.id !== view.self.id && (p.room ?? 0) !== view.room)
     .map((p) => p.id)
     .sort();
-  return JSON.stringify([view.room, frame, away]);
+  return JSON.stringify([view.room, frame, away] satisfies BreakoutSnapshot);
 }
 export function parseBreakoutFollow(key: string): BreakoutFollow | null {
   if (!key) return null;
-  const [room, frame, away] = JSON.parse(key) as [number, string, string[]];
+  const [room, frame, away]: BreakoutSnapshot = JSON.parse(key);
   return { room, frame: frame || null, away: new Set(away) };
 }
 

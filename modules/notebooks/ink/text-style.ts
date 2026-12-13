@@ -29,6 +29,7 @@ export type TextLookPatch = Partial<TextLook>;
 // What several boxes share: `null` where they differ (shown as "—").
 export type SharedTextLook = { [K in keyof TextLook]: TextLook[K] | null };
 
+const LOOK_KEYS = ["font", "size", "color", "bold", "italic", "underline", "align", "lineHeight"] as const satisfies readonly (keyof TextLook)[];
 const round2 = (n: number) => Math.round(n * 100) / 100;
 const COLOR = /^#[0-9a-f]{6}$/i;
 
@@ -69,9 +70,9 @@ export function textLook(item: InkText): TextLook {
 export function sharedTextLook(items: InkItem[]): SharedTextLook | null {
   const texts = items.filter((i): i is InkText => i.type === "text").map(textLook);
   if (!texts.length) return null;
-  const out = { ...texts[0] } as SharedTextLook;
+  const out: SharedTextLook = { ...texts[0] };
   for (const look of texts.slice(1))
-    for (const key of Object.keys(out) as (keyof TextLook)[]) if (out[key] !== null && out[key] !== look[key]) (out as Record<string, unknown>)[key] = null;
+    for (const key of LOOK_KEYS) if (out[key] !== null && out[key] !== look[key]) out[key] = null;
   return out;
 }
 
@@ -86,7 +87,7 @@ export function withTextLook(item: InkText, patch: TextLookPatch): InkText {
   for (const key of ["bold", "italic", "underline"] as const) if (patch[key] !== undefined) next[key] = !!patch[key];
   if (patch.align && TEXT_ALIGNS.includes(patch.align)) next.align = patch.align;
   if (patch.lineHeight !== undefined && Number.isFinite(patch.lineHeight)) next.lineHeight = patch.lineHeight;
-  if ((Object.keys(next) as (keyof TextLook)[]).every((k) => next[k] === now[k])) return item;
+  if (LOOK_KEYS.every((k) => next[k] === now[k])) return item;
   return {
     id: item.id,
     type: "text",
@@ -95,7 +96,7 @@ export function withTextLook(item: InkText, patch: TextLookPatch): InkText {
     x: item.x,
     y: item.y,
     text: item.text,
-    ...(next.font ? { font: next.font } : {}),
+    ...(!!next.font && { font: next.font }),
     ...cleanTextLook({
       ...next,
       bold: next.bold || undefined,
@@ -103,8 +104,8 @@ export function withTextLook(item: InkText, patch: TextLookPatch): InkText {
       underline: next.underline || undefined,
       align: next.align,
     }),
-    ...(item.rotation ? { rotation: item.rotation } : {}),
-    ...(item.rec ? { rec: item.rec } : {}),
+    ...(!!item.rotation && { rotation: item.rotation }),
+    ...(!!item.rec && { rec: item.rec }),
   };
 }
 

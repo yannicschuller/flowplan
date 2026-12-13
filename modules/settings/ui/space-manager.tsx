@@ -10,7 +10,8 @@ import { ChoiceCards, SettingsBlock, SettingsDialog, SettingsFooter, SettingsGro
 import dynamic from "@/modules/ui/ui/lazy-view";
 import { flushOpenDocuments } from "@/modules/document-model/document-flush";
 import type { Space } from "@/modules/shared/types";
-import { spacePageModeOf, type SpacePageMode } from "@/modules/shared/page-mode";
+import { errorMessage } from "@/modules/platform/error-message";
+import { spacePageModeOf, spacePageModeSchema, type SpacePageMode } from "@/modules/shared/page-mode";
 import { ownLibrary } from "@/modules/workspaces/workspace-navigation";
 import { api } from "@/modules/ui/ui/ui";
 // "Wer hat Zugriff" (#816), for workspace owners: loaded with the dialog.
@@ -43,7 +44,7 @@ export function SpaceManager({
   // Pages and journal days of the space (bootstrap pageCounts).
   counts?: { pages: number; days: number };
   onClose: () => void;
-  onDone: () => Promise<unknown>;
+  onDone: () => Promise<void>;
 }) {
   const t = useT();
   const [removing, setRemoving] = useState(purge || remove),
@@ -94,7 +95,10 @@ export function SpaceManager({
     />
   );
   const visibilitySelect = (
-    <Select aria-label={t("Sichtbarkeit", "Visibility")} value={visibility} onChange={(event) => setVisibility(event.target.value as Space["visibility"])} disabled={busy}>
+    <Select aria-label={t("Sichtbarkeit", "Visibility")} value={visibility} onChange={(event) => {
+      const value = event.target.value;
+      if (value === "team" || value === "private") setVisibility(value);
+    }} disabled={busy}>
       <option value="team">{t("Gesamtes Team", "Whole team")}</option>
       <option value="private">{t("Nur Berechtigte", "Only people with access")}</option>
     </Select>
@@ -125,17 +129,17 @@ export function SpaceManager({
         icon,
         iconColor: color,
         library,
-        ...(!removing && !duplicating ? { pageMode } : {}),
+        ...(!removing && !duplicating && { pageMode }),
         confirmName: confirmation,
-        ...(sub && removing && !purge ? { pagesTo } : {}),
+        ...(sub && removing && !purge && { pagesTo }),
       });
       // The overview of a sub-space (#818), when changed.
       if (sub && !removing && !duplicating && (description !== (space.description ?? "") || overview !== (space.overview || "wiki") || (overview === "page" && overviewPage !== space.overview_page)))
-        await api("/api/command", { action: "space.overview", spaceId: space.id, description, overview, ...(overview === "page" ? { overviewPage } : {}) });
+        await api("/api/command", { action: "space.overview", spaceId: space.id, description, overview, ...(overview === "page" && { overviewPage }) });
       await onDone();
       onClose();
     } catch (error) {
-      setError((error as Error).message);
+      setError(errorMessage(error) ?? "");
     } finally {
       setBusy(false);
     }
@@ -191,7 +195,7 @@ export function SpaceManager({
       onSection={setSection}
       onSubmit={(event) => {
         event.preventDefault();
-        void submit();
+        return submit();
       }}
       footer={footer}
     >
@@ -468,7 +472,10 @@ export function SpaceManager({
                     aria-label={t("Seiten in diesem Bereich öffnen zum", "Open pages in this space for")}
                     value={pageMode}
                     disabled={busy}
-                    onChange={(event) => setPageMode(event.target.value as SpacePageMode)}
+                    onChange={(event) => {
+                      const mode = spacePageModeSchema.safeParse(event.target.value);
+                      if (mode.success) setPageMode(mode.data);
+                    }}
                   >
                     <option value="personal">{t("Wie in den persönlichen Einstellungen", "As in the personal settings")}</option>
                     <option value="read">{t("Lesen", "Reading")}</option>

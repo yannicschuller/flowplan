@@ -9,7 +9,8 @@
 // Each group folds by its heading (#744, modules/settings/settings-nav-groups.ts): the
 // choice is remembered on the device; the group of the open section can't
 // be folded (its toggle is disabled) and search results never fold.
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useLayoutSync } from "@/modules/ui/ui/effects";
 import { ArrowsInLineVertical, ArrowsOutLineVertical, CaretDown, CaretRight, MagnifyingGlass, ShieldCheck, SquaresFour } from "@phosphor-icons/react";
 import { searchSettings, settingsHash, type GroupMeta, type Text } from "@/modules/settings-kit/settings-sections";
 import { NAV_GROUPS_STORAGE_KEY, allGroupsOpen, isGroupOpen, navGroupKey, parseNavGroups, serializeNavGroups, setAllGroups, setGroupOpen, type NavGroupState } from "@/modules/settings/settings-nav-groups";
@@ -31,8 +32,8 @@ const GROUP_LIST = cn(
   "main-narrow:overflow-hidden main-narrow:rounded-[0.875rem] main-narrow:border main-narrow:border-border main-narrow:bg-background main-narrow:[&_li+li]:border-t main-narrow:[&_li+li]:border-t-border",
 );
 const LINK = cn(
-  "flex min-h-(--sidebar-list-height) items-center gap-(--sidebar-list-gap) rounded-(--sidebar-list-radius) px-2.25 py-1 text-base font-medium text-(color:--sidebar-list-text) no-underline",
-  "[&>svg:first-child]:size-(--sidebar-list-icon-size) [&>svg:first-child]:shrink-0 [&>svg:first-child]:text-(color:--sidebar-list-icon) hover-any:not-aria-[current=page]:bg-(--sidebar-list-hover) aria-[current=page]:bg-(--sidebar-list-active) aria-[current=page]:font-semibold aria-[current=page]:text-foreground",
+  "flex min-h-(--sidebar-list-height) items-center gap-(--sidebar-list-gap) rounded-(--sidebar-list-radius) px-2.25 py-1 text-base font-medium text-(--sidebar-list-text) no-underline",
+  "[&>svg:first-child]:size-(--sidebar-list-icon-size) [&>svg:first-child]:shrink-0 [&>svg:first-child]:text-(--sidebar-list-icon) hover-any:not-aria-[current=page]:bg-(--sidebar-list-hover) aria-[current=page]:bg-(--sidebar-list-active) aria-[current=page]:font-semibold aria-[current=page]:text-foreground",
   "main-narrow:min-h-14 main-narrow:rounded-none main-narrow:px-3 main-narrow:py-2 main-narrow:text-lg main-narrow:text-foreground main-narrow:[&>svg:first-child]:text-primary main-narrow:aria-[current=page]:[background:none] main-narrow:aria-[current=page]:font-normal main-narrow:aria-[current=page]:text-foreground",
 );
 const GROUP_SMALL = "main-narrow:block main-narrow:truncate";
@@ -41,7 +42,7 @@ const CARET = "hidden main-narrow:inline-flex main-narrow:text-muted-foreground"
 // A small picture of a section's facts on phones: a trend or a meter.
 function MiniVisual({ summary }: { summary?: TileSummary }) {
   if (!summary) return null;
-  if (summary.spark && summary.spark.filter((v) => typeof v === "number").length >= 2)
+  if (summary.spark && summary.spark.filter(Number.isFinite).length >= 2)
     return (
       <span className="sv-mini hidden w-18 shrink-0 items-center main-narrow:inline-flex [&_.sparkline]:w-full">
         <Sparkline values={summary.spark} label={summary.sparkLabel || ""} tone={summary.sparkTone} height={22} />
@@ -54,6 +55,29 @@ function MiniVisual({ summary }: { summary?: TileSummary }) {
       <progress max={1000} value={Math.round(Math.min(1, meter) * 1000)} aria-label={summary.meterLabel || summary.line || ""} />
     </span>
   );
+}
+
+function navGroupStore() {
+  let folds: NavGroupState = {};
+  const listeners = new Set<() => void>();
+  return {
+    snapshot: () => folds,
+    subscribe(listener: () => void) {
+      listeners.add(listener);
+      try {
+        const stored = localStorage.getItem(NAV_GROUPS_STORAGE_KEY);
+        if (stored) folds = parseNavGroups(stored);
+      } catch {}
+      return () => { listeners.delete(listener); };
+    },
+    change(next: NavGroupState) {
+      folds = next;
+      listeners.forEach((listener) => listener());
+      try {
+        localStorage.setItem(NAV_GROUPS_STORAGE_KEY, serializeNavGroups(next));
+      } catch {}
+    },
+  };
 }
 
 export function SettingsNav({
@@ -85,35 +109,27 @@ export function SettingsNav({
   const [query, setQuery] = useState("");
   const results = useMemo(() => (searchOn && query.trim() ? searchSettings(searchable, query, tx) : null), [searchOn, query, searchable, tx]);
   const nav = useRef<HTMLDivElement>(null);
+  const activeArea = current?.area;
+  const activeId = current?.id;
   // The current section stays in sight in a long sidebar.
-  useEffect(() => {
+  useLayoutSync(() => {
     const el = nav.current?.querySelector<HTMLElement>('[aria-current="page"]');
+    if (activeArea && (el?.dataset.area !== activeArea || el.dataset.section !== activeId)) return;
     if (!el || !nav.current || nav.current.scrollHeight <= nav.current.clientHeight) return;
     const box = nav.current.getBoundingClientRect();
     const r = el.getBoundingClientRect();
     if (r.top < box.top || r.bottom > box.bottom) nav.current.scrollTop += r.top - box.top - box.height / 3;
-  }, [current?.id, current?.area]);
+  }, [activeId, activeArea]);
   // The folded groups: the defaults on the first paint (server and client
   // agree), the device's choices read after mount.
-  const [folds, setFolds] = useState<NavGroupState>({});
-  useEffect(() => {
-    let stored: string | null = null;
-    try {
-      stored = localStorage.getItem(NAV_GROUPS_STORAGE_KEY);
-    } catch {}
-    if (stored) setFolds(parseNavGroups(stored));
-  }, []);
-  const change = (next: NavGroupState) => {
-    setFolds(next);
-    try {
-      localStorage.setItem(NAV_GROUPS_STORAGE_KEY, serializeNavGroups(next));
-    } catch {}
-  };
+  const [store] = useState(navGroupStore);
+  const folds = useSyncExternalStore(store.subscribe, store.snapshot, store.snapshot);
+  const change = store.change;
   const currentKey = current ? navGroupKey({ area: current.area, id: current.group }) : null;
   const shown = groups.filter((g) => sections.some((s) => s.group === g.id && s.area === g.area));
   const allOpen = allGroupsOpen(folds, shown, currentKey);
   const foldAllLabel = allOpen ? t("Alle zuklappen", "Collapse all") : t("Alle aufklappen", "Expand all");
-  let instanceHeading = false;
+  const firstAdmin = shown.findIndex((g) => g.area === "admin");
   return (
     <nav
       className={cn(
@@ -176,13 +192,12 @@ export function SettingsNav({
                 )}
               </li>
             </ul>
-            {shown.map((g) => {
+            {shown.map((g, index) => {
               const items = sections.filter((s) => s.group === g.id && s.area === g.area);
               const key = navGroupKey(g);
               const open = isGroupOpen(folds, g, currentKey);
               const locked = key === currentKey;
-              const showInstance = g.area === "admin" && !instanceHeading;
-              if (showInstance) instanceHeading = true;
+              const showInstance = index === firstAdmin;
               return (
                 <div
                   key={key}
@@ -191,7 +206,7 @@ export function SettingsNav({
                   {showInstance && (
                     <>
                       <h2
-                        className="m-0 mt-4.5 flex items-center gap-1.5 border-t border-t-border px-2 pt-3 pb-0 text-md font-[650] text-foreground main-narrow:mt-5.5 main-narrow:px-1 main-narrow:pt-3.5 main-narrow:text-lg"
+                        className="m-0 mt-4.5 flex items-center gap-1.5 border-t border-t-border px-2 pt-3 pb-0 text-md font-demibold text-foreground main-narrow:mt-5.5 main-narrow:px-1 main-narrow:pt-3.5 main-narrow:text-lg"
                         id="settings-nav-instance"
                       >
                         <ShieldCheck size={14} aria-hidden />

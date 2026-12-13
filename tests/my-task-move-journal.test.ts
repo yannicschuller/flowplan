@@ -6,10 +6,12 @@
 // is on; undo takes the task back.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { z } from "zod";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Identity, Page } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-task-move-journal-"));
 const { id, run, one, all } = await import("../modules/platform/db");
@@ -19,19 +21,24 @@ enterContentLocale("de");
 const { command, bootstrap } = await import("../modules/api/api");
 const { createWorkspace } = await import("../modules/workspaces/seed");
 const { myTasks } = await import("../modules/tasks/doc-tasks");
-const { taskMoveTargets } = await import("../modules/api/my-task-move");
+const { taskMoveTargets, taskMoveUndoInput } = await import("../modules/api/my-task-move");
 
 async function account(name: string): Promise<Identity> {
   const uid = id();
   await run("INSERT INTO users(id,subject,name,email,locale) VALUES(?,?,?,?,'de')", uid, uid, name, `${name}@test.invalid`);
-  return { id: uid, name, email: `${name}@test.invalid`, groups: [], isAdmin: false, disabled: 0, created_at: "" } as Identity;
+  return { id: uid, name, email: `${name}@test.invalid`, groups: [], isAdmin: false, disabled: 0, created_at: "" };
 }
 const anna = await account("Anna"),
   rita = await account("Rita");
 const wid = await createWorkspace(anna.id, "Team");
 await run("INSERT INTO members VALUES(?,?,?)", wid, rita.id, "viewer");
 const team = (await bootstrap(anna, wid)).spaces[0].id;
-const act = async (body: Record<string, unknown>, as = anna): Promise<any> => await command(as, body);
+const act = <Input extends { action: string }>(body: Input, as = anna) => command(as, body);
+const pageTask = z.looseObject({ target: z.string(), pageId: z.string() });
+const moveResult = z.object({ target: z.object({ id: z.string(), kind: z.string() }), undo: taskMoveUndoInput });
+function assertMoved(result: Awaited<ReturnType<typeof command>>): asserts result is z.infer<typeof moveResult> {
+  moveResult.parse(result);
+}
 const today = new Intl.DateTimeFormat("en-CA", { timeZone: "UTC", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
 const day = { today, zone: "UTC" };
 const html = async (pageId: string) => String((await one<{ html: string }>("SELECT html FROM documents WHERE page_id=?", pageId))?.html || "");
@@ -39,17 +46,19 @@ const dayOf = async (journalId: string) =>
   await one<Page>("SELECT * FROM pages WHERE parent_id=? AND journal_date=? AND deleted_at IS NULL", journalId, today);
 // A task on the own page "Aufgaben" (the default of "Aufgabe hinzufügen").
 const addTask = async (text: string) => {
-  const added = await act({ action: "task.add", workspaceId: wid, text, today, locale: "de", zone: "UTC" });
+  const added = pageTask.parse(await act({ action: "task.add", workspaceId: wid, text, today, locale: "de", zone: "UTC" }));
   assert.equal(added.target, "page");
-  return added.pageId as string;
+  return added.pageId;
 };
 const taskOf = async (text: string) => (await myTasks(anna, wid, true)).find((t) => t.text.startsWith(text))!;
-const move = async (text: string, targetId: string, extra: Record<string, unknown> = day) => {
+const move = async (text: string, targetId: string, extra = day) => {
   const task = await taskOf(text);
-  return await act({ action: "task.move", source: { kind: "task", pageId: task.pageId, index: task.index, text: task.text }, targetId, ...extra });
+  const moved = await act({ action: "task.move", source: { kind: "task", pageId: task.pageId, index: task.index, text: task.text }, targetId, ...extra });
+  assertMoved(moved);
+  return moved;
 };
 
-const diary = (await act({ action: "page.create", workspaceId: wid, spaceId: team, title: "Tagebuch", kind: "journal" })).id as string;
+const diary = createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: team, title: "Tagebuch", kind: "journal" })).id;
 
 test("“Heute (Journal)” is offered first to whoever may write in the journal", async () => {
   const targets = await taskMoveTargets(anna, wid, null, day);
@@ -61,7 +70,9 @@ test("“Heute (Journal)” is offered first to whoever may write in the journal
   // The journal page itself stays a disabled entry of the tree.
   assert.equal(targets.find((t) => t.value === `page:${diary}`)?.disabled, true);
   assert.ok(!(await taskMoveTargets(rita, wid, null, day)).some((t) => t.kind === "journal"), "not for readers");
-  const listed = (await act({ action: "task.moveTargets", workspaceId: wid, ...day })).targets as { value: string }[];
+  const { targets: listed } = z.looseObject({ targets: z.array(z.looseObject({ value: z.string() })) }).parse(
+    await act({ action: "task.moveTargets", workspaceId: wid, ...day }),
+  );
   assert.equal(listed[0].value, `journal:${diary}`);
 });
 
@@ -107,7 +118,7 @@ test("several tasks at once (the selection's “move”) go to today's day as we
     const task = await taskOf(t);
     return { kind: "task", pageId: task.pageId, index: task.index, text: task.text };
   }));
-  const r = await act({ action: "tasks.batch", items, op: { kind: "move", targetId: diary, ...day } });
+  const r = z.looseObject({ done: z.number() }).parse(await act({ action: "tasks.batch", items, op: { kind: "move", targetId: diary, ...day } }));
   assert.equal(r.done, 2);
   const text = await html((await dayOf(diary))!.id);
   assert.ok(text.includes("Eins") && text.includes("Zwei"));
@@ -117,7 +128,7 @@ test("only what the person sees is listed: no other member's private space or pa
   const ben = await account("Ben");
   await run("INSERT INTO members VALUES(?,?,?)", wid, ben.id, "editor");
   // Ben's own page "Aufgaben" in his private space "Privat".
-  const added = await command(ben, { action: "task.add", workspaceId: wid, text: "Bens Aufgabe", today, locale: "de", zone: "UTC" }) as { pageId: string };
+  const added = pageTask.parse(await command(ben, { action: "task.add", workspaceId: wid, text: "Bens Aufgabe", today, locale: "de", zone: "UTC" }));
   const bensPage = (await one<Page>("SELECT * FROM pages WHERE id=?", added.pageId))!;
   const annasPage = (await one<Page>("SELECT * FROM pages WHERE id=?", await addTask("Annas Aufgabe")))!;
   const targets = await taskMoveTargets(anna, wid, null, day);
@@ -126,7 +137,7 @@ test("only what the person sees is listed: no other member's private space or pa
   assert.equal(targets.find((t) => t.value === `page:${annasPage.id}`)?.disabled, undefined);
   // A team space of Ben's named like Anna's private space: with his name.
   const annasSpace = (await one<{ name: string }>("SELECT name FROM spaces WHERE id=?", annasPage.space_id))!.name;
-  const twin = (await command(ben, { action: "space.create", workspaceId: wid, name: annasSpace, icon: "folder", visibility: "team" })) as { id: string };
+  const twin = createdResult(await command(ben, { action: "space.create", workspaceId: wid, name: annasSpace, icon: "folder", visibility: "team" }));
   const labels = (await taskMoveTargets(anna, wid, null, day)).filter((t) => t.kind === "space");
   assert.equal(labels.find((t) => t.value === `space:${annasPage.space_id}`)?.label, annasSpace);
   assert.equal(labels.find((t) => t.value === `space:${twin.id}`)?.label, `${annasSpace} (Ben)`);

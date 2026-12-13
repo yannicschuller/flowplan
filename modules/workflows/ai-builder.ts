@@ -28,14 +28,15 @@ import { requireAi } from "@/modules/ai/run";
 import { workflowChatHooks } from "@/modules/notifications/webhooks";
 import { catalogJson, isTrigger, nodeSpec } from "./catalog";
 import { cleanNotifyGraph } from "@/modules/notifications/notify-text";
-import { checkGraph, GRAPH_FORMAT, GRAPH_VERSION, issueMessage, nodePorts, parseGraph, type GraphIssue, type WorkflowEdge, type WorkflowGraph, type WorkflowNode } from "./graph";
+import { checkGraph, GRAPH_FORMAT, GRAPH_VERSION, issueMessage, nodePorts, parseGraph, type GraphIssue, type WorkflowEdge, type WorkflowNode } from "./graph";
+import { ERROR_ACTION_KEY, errorActionSchema, isConfigText } from "./node-schema";
 import { layoutGraph } from "./templates";
 import { draftOf, requireWorkflow } from "./store";
 import { databaseFields } from "./nodes/data";
 
 export const AI_BUILDER_LIMITS = { prompt: 1000, nodes: 30, pages: 300, databases: 40 } as const;
 type Locale = "de" | "en" | "fr" | "pl" | "pt" | "zh" | "ru" | "ja";
-const LANGUAGE: Record<Locale, string> = { de: "German", en: "English", fr: "French", pl: "Polish", pt: "Portuguese", zh: "Chinese", ru: "Russian", ja: "Japanese" };
+const LANGUAGE = { de: "German", en: "English", fr: "French", pl: "Polish", pt: "Portuguese", zh: "Chinese", ru: "Russian", ja: "Japanese" } satisfies Record<Locale, string>;
 const UUIDS = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi;
 
 export const aiDraftInput = z.object({
@@ -55,7 +56,7 @@ export const aiAnswerSchema = z.object({
         type: z.string().max(60),
         label: z.string().max(200).optional(),
         config: z.record(z.string(), z.unknown()).optional(),
-        onError: z.object({ retry: z.number().optional(), then: z.string().optional() }).optional(),
+        onError: z.object({ retry: z.number().optional(), [ERROR_ACTION_KEY]: z.string().optional() }).optional(),
       }),
     )
     .min(1)
@@ -91,9 +92,11 @@ export const BUILDER_SYSTEM = [
 export function compactCatalog(): string {
   return catalogJson()
     .map((n) => {
-      const props = ((n.config as { properties?: Record<string, { type?: string; enum?: unknown[] }> }).properties || {}) as Record<string, { type?: string | string[]; enum?: unknown[]; items?: unknown }>;
-      const keys = Object.entries(props)
-        .map(([k, s]) => `${k}:${s.enum ? (s.enum as unknown[]).join("|") : Array.isArray(s.type) ? s.type.join("|") : s.type || "object"}`)
+      const keys = Object.entries(n.config.properties || {})
+        .map(([k, schema]) => {
+          const s = schema === true || schema === false ? {} : schema;
+          return `${k}:${s.enum ? s.enum.join("|") : Array.isArray(s.type) ? s.type.join("|") : s.type || "object"}`;
+        })
         .join(", ");
       return `${n.type} [${n.ports.join(",") || "-"}] – ${n.description[1]} {${keys}}`;
     })
@@ -116,7 +119,7 @@ export function metadataText(meta: BuilderMeta): string {
 const LABEL_BAD = /[.|{}[\]]/g;
 // The answer → a draft graph: only catalogue types, only known references,
 // valid ports; what is unknown is cleared (a gap the check marks).
-export function sanitizeAiGraph(answer: AiAnswer, meta: BuilderMeta, timeZone = "UTC"): { graph: WorkflowGraph; dropped: string[]; gaps: { nodeId: string; key: string }[] } {
+export function sanitizeAiGraph(answer: AiAnswer, meta: BuilderMeta, timeZone = "UTC") {
   const dropped: string[] = [];
   const gaps: { nodeId: string; key: string }[] = [];
   const known = new Set<string>([...meta.databases.map((d) => d.id), ...meta.pages.map((p) => p.id), ...meta.spaces.map((s) => s.id), ...meta.chatHooks.map((h) => h.id)].map((x) => x.toLowerCase()));
@@ -140,16 +143,21 @@ export function sanitizeAiGraph(answer: AiAnswer, meta: BuilderMeta, timeZone = 
     let label = (raw.label || spec.name[1]).replace(LABEL_BAD, " ").replace(/\s+/g, " ").trim().slice(0, 56) || spec.name[1];
     for (let k = 2; labels.has(label.toLowerCase()); k++) label = `${label.slice(0, 54)} ${k}`;
     labels.add(label.toLowerCase());
-    const onError = raw.onError && ["fail", "port", "continue"].includes(String(raw.onError.then)) ? { retry: Math.max(0, Math.min(5, Math.round(Number(raw.onError.retry) || 0))), then: raw.onError.then as "fail" | "port" | "continue" } : undefined;
-    nodes.push({ id, type: raw.type, typeVersion: 1, label, note: "", position: { x: 0, y: 0 }, disabled: false, config: structuredClone(raw.config || {}), ...(onError ? { onError } : {}) });
+    const action = errorActionSchema.safeParse(raw.onError?.then);
+    const onError = raw.onError && action.success
+      ? { retry: Math.max(0, Math.min(5, Math.round(Number(raw.onError.retry) || 0))), [ERROR_ACTION_KEY]: action.data }
+      : undefined;
+    nodes.push({ id, type: raw.type, typeVersion: 1, label, note: "", position: { x: 0, y: 0 }, disabled: false, config: structuredClone(raw.config || {}), ...(!!onError && { onError }) });
   }
   if (!nodes.length) throw new HttpError(422, "Die KI hat keinen brauchbaren Workflow vorgeschlagen. Bitte anders beschreiben.");
   // Placeholders name the model's ids: ours from now on.
   const placeholderIds = (s: string) => s.replace(/\{\{\s*([A-Za-z0-9_-]+)((?:\.[^}|]*)?)/g, (m, root: string, rest: string) => (ids.has(root) ? `{{${ids.get(root)}${rest}` : m));
   for (const n of nodes) {
-    const db = typeof n.config.database === "string" ? n.config.database : undefined;
-    const walk = (v: unknown, key: string): unknown => {
-      if (typeof v === "string") {
+    const db = isConfigText(n.config.database) ? n.config.database : undefined;
+    const entries = (config: WorkflowNode["config"]): WorkflowNode["config"] =>
+      Object.fromEntries(Object.entries(config).map(([k, x]) => [k, walk(x, k)]));
+    const walk = (v: WorkflowNode["config"][string], key: string): WorkflowNode["config"][string] => {
+      if (isConfigText(v)) {
         let s = placeholderIds(v);
         // An id that is not in the metadata: cleared, the person picks it.
         s = s.replace(UUIDS, (m) => (known.has(m.toLowerCase()) ? m : ""));
@@ -157,21 +165,21 @@ export function sanitizeAiGraph(answer: AiAnswer, meta: BuilderMeta, timeZone = 
         return s;
       }
       if (Array.isArray(v)) return v.map((x) => walk(x, key)).filter((x) => x !== "" || key !== "to");
-      if (v && typeof v === "object") return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, walk(x, k)]));
+      if (z.util.isObject(v)) return entries(v);
       return v;
     };
-    n.config = walk(n.config, "") as Record<string, unknown>;
+    n.config = entries(n.config);
     // Property ids of the database (values keys, field, fields).
     const fields = db && fieldIds.get(db);
-    if (n.config.values && typeof n.config.values === "object") {
+    if (z.util.isObject(n.config.values) || Array.isArray(n.config.values)) {
       const target = fields || fieldIds.get(String(nodes.find((x) => isTrigger(x.type))?.config.database || ""));
-      if (target) n.config.values = Object.fromEntries(Object.entries(n.config.values as Record<string, unknown>).filter(([k]) => target.has(k) || (gaps.push({ nodeId: n.id, key: "values" }), false)));
+      if (target) n.config.values = Object.fromEntries(Object.entries(n.config.values).filter(([k]) => target.has(k) || (gaps.push({ nodeId: n.id, key: "values" }), false)));
     }
-    if (fields && typeof n.config.field === "string" && n.config.field && !fields.has(n.config.field)) {
+    if (fields && isConfigText(n.config.field) && n.config.field && !fields.has(n.config.field)) {
       n.config.field = "";
       gaps.push({ nodeId: n.id, key: "field" });
     }
-    if (fields && Array.isArray(n.config.fields) && n.type === "trigger.record.changed") n.config.fields = (n.config.fields as string[]).filter((f) => fields.has(f));
+    if (fields && Array.isArray(n.config.fields) && n.type === "trigger.record.changed") n.config.fields = n.config.fields.filter((f) => fields.has(f));
     // Defaults of the type where the model left keys out or got them wrong.
     const spec = nodeSpec(n.type)!;
     let parsed = spec.config.safeParse(n.config);
@@ -183,7 +191,7 @@ export function sanitizeAiGraph(answer: AiAnswer, meta: BuilderMeta, timeZone = 
       if (JSON.stringify(n.config) === before) break;
       parsed = spec.config.safeParse(n.config);
     }
-    if (parsed.success) n.config = parsed.data as Record<string, unknown>;
+    if (parsed.success) n.config = parsed.data;
   }
   // Edges: known nodes, a port the node has, never into a trigger, once.
   const edges: WorkflowEdge[] = [];
@@ -217,7 +225,7 @@ async function builderMeta(user: Identity, workspaceId: string): Promise<Builder
   const spaces = await orm.select({ id: spacesTable.id, name: spacesTable.name }).from(spacesTable).where(eq(spacesTable.workspace_id, workspaceId)).orderBy(asc(spacesTable.name));
   const visibleSpaces = spaces.filter((s) => readable.some((p) => p.space_id === s.id));
   return {
-    databases: await Promise.all(dbs.map(async (d) => ({ id: d.page.id, title: d.page.title, fields: (await databaseFields(d.page.id)).map((f) => ({ id: f.id, name: f.name, type: f.type, ...(f.options ? { options: f.options } : {}) }) as Field) }))),
+    databases: await Promise.all(dbs.map(async (d) => ({ id: d.page.id, title: d.page.title, fields: (await databaseFields(d.page.id)).map((f): Field => ({ id: f.id, name: f.name, type: f.type, ...(!!f.options && { options: f.options }) })) }))),
     pages: allowed.filter((a) => a.page.kind !== "database").slice(0, AI_BUILDER_LIMITS.pages).map((a) => ({ id: a.page.id, title: a.page.title, kind: a.page.kind })),
     spaces: visibleSpaces,
     chatHooks: (await workflowChatHooks(workspaceId)).map((h) => ({ id: h.id, host: h.host })),
@@ -227,7 +235,7 @@ async function builderMeta(user: Identity, workspaceId: string): Promise<Builder
 const fence = (tag: string, text: string) => `<${tag}>\n${text.replaceAll(`</${tag}>`, "")}\n</${tag}>`;
 
 // POST /api/ai/workflow/draft: a draft graph for review (never written).
-export async function aiDraftWorkflow(user: Identity, raw: unknown, signal?: AbortSignal) {
+export async function aiDraftWorkflow(user: Identity, raw: Parameters<typeof aiDraftInput.parse>[0], signal?: AbortSignal) {
   const b = aiDraftInput.parse(raw);
   const page = await requireWorkflow(user, b.pageId, true);
   if (page.locked) throw new HttpError(409, "Diese Seite ist gesperrt.");

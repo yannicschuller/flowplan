@@ -8,11 +8,17 @@
 // write without loading db.ts and its migrations; read-memo.ts reads the
 // generation from here for the same reason. The state is on globalThis:
 // bundles may hold this module more than once.
+import { z } from "zod";
 import { noteTransaction as noteTransactionMetric, runtimeMetricsOn } from "./runtime-metrics";
 import { code, next, tuple } from "./sql-scan";
 import type { Param } from "./db-driver/types";
 
-const holder = globalThis as unknown as { flowplanWrites?: number; flowplanTableClock?: TableClock };
+const holder: typeof globalThis & {
+  flowplanWrites?: number;
+  flowplanTableClock?: TableClock;
+  flowplanReadMemo?: { getStore(): { tables?: Set<string> } | undefined };
+  flowplanNotificationHook?: (userId: string) => void;
+} = globalThis;
 
 // Only reads: a SELECT, or a WITH … SELECT without INSERT/UPDATE/DELETE.
 export const READ_ONLY = /^\s*(SELECT\b|WITH\b(?![\s\S]*\b(INSERT|UPDATE|DELETE|REPLACE)\b))/i;
@@ -34,7 +40,7 @@ export function writeGeneration() {
 // process goes through the helpers below; writes of other processes on the
 // same file show in PRAGMA data_version (sqliteDataVersion()).
 type TableClock = { now: number; unknown: number; at: Map<string, number> };
-const tableClock = (): TableClock => ((holder as { flowplanTableClock?: TableClock }).flowplanTableClock ??= { now: 0, unknown: 0, at: new Map() });
+const tableClock = (): TableClock => (holder.flowplanTableClock ??= { now: 0, unknown: 0, at: new Map() });
 function noteTablesWritten(tables: readonly string[] | null | undefined) {
   const clock = tableClock();
   clock.now++;
@@ -63,8 +69,7 @@ export function noteNamesRead(names: readonly string[]) {
 }
 // The tables read by the code running now, when it is being tracked
 // (modules/platform/read-memo.ts withTrackedReads; the store is on globalThis there).
-export const readTracker = () =>
-  (globalThis as { flowplanReadMemo?: { getStore(): { tables?: Set<string> } | undefined } }).flowplanReadMemo?.getStore()?.tables;
+export const readTracker = () => holder.flowplanReadMemo?.getStore()?.tables;
 
 // For the Postgres driver: what it writes outdates memoized reads
 // (modules/platform/read-memo.ts) as SQLite writes do.
@@ -136,14 +141,15 @@ function notificationRecipients(sqlText: string): number[] {
     return [];
   }
 }
+const userIdText = z.string();
 export function noteNotificationInsert(sqlText: string, params: readonly Param[]) {
   if (!/^\s*INSERT\s+INTO\s+"?notifications\b/i.test(sqlText)) return;
-  const hook = (globalThis as { flowplanNotificationHook?: (userId: string) => void }).flowplanNotificationHook;
+  const hook = holder.flowplanNotificationHook;
   if (!hook) return;
   const told = new Set<string>();
   for (const index of notificationParamIndexes(sqlText)) {
-    const userId = params[index];
-    if (typeof userId === "string" && !told.has(userId)) {
+    const userId = userIdText.safeParse(params[index]).data;
+    if (userId !== undefined && !told.has(userId)) {
       told.add(userId);
       hook(userId);
     }

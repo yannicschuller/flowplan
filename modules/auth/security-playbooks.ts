@@ -21,7 +21,7 @@ const RESOLVE: PlaybookStep = {
   action: "resolve",
 };
 
-export const securityPlaybooks: Record<SecurityRule, Playbook> = {
+export const securityPlaybooks = {
   brute_force_account: {
     meaning: {
       de: "Jemand versucht, das Passwort eines Kontos zu erraten. Solange danach keine erfolgreiche Anmeldung folgt, ist das Konto nicht übernommen – das Anmelde-Limit bremst die Versuche.",
@@ -311,4 +311,4 @@ export const securityPlaybooks: Record<SecurityRule, Playbook> = {
       RESOLVE,
     ],
   },
-};
+} satisfies Record<SecurityRule, Playbook>;

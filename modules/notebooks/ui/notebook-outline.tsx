@@ -6,6 +6,7 @@
 // below it the bookmarked sheets with their titles. A tap jumps there;
 // editors rename, nest (indent, outdent), reorder and remove entries, with
 // buttons and keys (Alt + arrows move, Tab / Shift+Tab nest).
+import { reportError } from "@/modules/ui/ui/ui";
 import { useState } from "react";
 import { ArrowDown, ArrowUp, BookmarkSimple, PencilSimpleLine, Plus, TextIndent, TextOutdent, Trash } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
@@ -34,7 +35,7 @@ export function NotebookOutline({
   const [editing, setEditing] = useState<{ id: string; title: string } | null>(null);
   const bookmarks = sheets.filter((s) => s.bookmark);
   const save = (next: OutlineEntry[]) => {
-    if (next !== outline) void onChange(next);
+    if (next !== outline) onChange(next)?.catch((cause) => reportError(cause));
   };
   const rename = () => {
     if (!editing) return;
@@ -72,7 +73,7 @@ export function NotebookOutline({
               <li key={entry.id} className={`notebook-outline-entry level-${entry.level}`}>
                 {editing?.id === entry.id ? (
                   <input
-                    className="notebook-outline-input flex-[1] min-h-fixed-36 m-[theme(--spacing-fixed-2)_0]"
+                    className="notebook-outline-input flex-1 min-h-fixed-36 m-[theme(--spacing-fixed-2)_0]"
                     autoFocus
                     value={editing.title}
                     maxLength={OUTLINE_TITLE_MAX}
@@ -90,17 +91,17 @@ export function NotebookOutline({
                 ) : (
                   <button
                     type="button"
-                    className="notebook-outline-open flex items-center gap-fixed-8 flex-[1] min-w-[0] min-h-fixed-40 p-[theme(--spacing-fixed-6)_theme(--spacing-fixed-10)] text-left"
+                    className="notebook-outline-open flex items-center gap-fixed-8 flex-1 min-w-[0] min-h-fixed-40 p-[theme(--spacing-fixed-6)_theme(--spacing-fixed-10)] text-left"
                     onClick={() => onShow(entry.sheet, entry.y)}
                     onKeyDown={(e) => keys(e, entry)}
                     title={canEdit ? t("Springen; Alt+Pfeile verschieben, Alt+Tab rückt ein, F2 benennt um", "Jump; Alt+arrows move, Alt+Tab indents, F2 renames") : undefined}
                   >
-                    <span className="notebook-outline-title flex-[1] min-w-[0] overflow-hidden text-ellipsis whitespace-nowrap">{entry.title}</span>
+                    <span className="notebook-outline-title flex-1 min-w-[0] overflow-hidden text-ellipsis whitespace-nowrap">{entry.title}</span>
                     <span className="notebook-outline-page text-secondary-text [font-size:var(--text-sm)] [font-variant-numeric:tabular-nums]">{number.get(entry.sheet)}</span>
                   </button>
                 )}
                 {canEdit && editing?.id !== entry.id && (
-                  <span className="notebook-outline-tools flex gap-[var(--action-gap)]">
+                  <span className="notebook-outline-tools flex gap-(--action-gap)">
                     <button type="button" className="icon-button" aria-label={t(`${entry.title} umbenennen`, `Rename ${entry.title}`)} title={t("Umbenennen", "Rename")} onClick={() => setEditing({ id: entry.id, title: entry.title })}>
                       <PencilSimpleLine size={15} />
                     </button>
@@ -147,9 +148,9 @@ export function NotebookOutline({
           <ol className="notebook-outline-list m-[0] p-[0] [list-style:none] max-w-fixed-760">
             {bookmarks.map((sheet) => (
               <li key={sheet.id} className="notebook-outline-entry level-0">
-                <button type="button" className="notebook-outline-open flex items-center gap-fixed-8 flex-[1] min-w-[0] min-h-fixed-40 p-[theme(--spacing-fixed-6)_theme(--spacing-fixed-10)] text-left" onClick={() => onShow(sheet.id)}>
+                <button type="button" className="notebook-outline-open flex items-center gap-fixed-8 flex-1 min-w-[0] min-h-fixed-40 p-[theme(--spacing-fixed-6)_theme(--spacing-fixed-10)] text-left" onClick={() => onShow(sheet.id)}>
                   <BookmarkSimple size={15} weight="fill" className="notebook-outline-ribbon" aria-hidden="true" />
-                  <span className="notebook-outline-title flex-[1] min-w-[0] overflow-hidden text-ellipsis whitespace-nowrap">{sheet.title || t(`Blatt ${number.get(sheet.id)}`, `Sheet ${number.get(sheet.id)}`)}</span>
+                  <span className="notebook-outline-title flex-1 min-w-[0] overflow-hidden text-ellipsis whitespace-nowrap">{sheet.title || t(`Blatt ${number.get(sheet.id)}`, `Sheet ${number.get(sheet.id)}`)}</span>
                   <span className="notebook-outline-page text-secondary-text [font-size:var(--text-sm)] [font-variant-numeric:tabular-nums]">{number.get(sheet.id)}</span>
                 </button>
               </li>

@@ -1,4 +1,5 @@
 "use client";
+import { errorText } from "@/modules/platform/error-message";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { Select } from "@/modules/ui/ui/select";
 import { useRef, useState } from "react";
@@ -67,7 +68,7 @@ export function SpaceAppearance({
 }) {
   const t = useT();
   // The table's names are German (#310).
-  const colorNames: Record<(typeof spaceColors)[number][0], string> = {
+  const colorNames = {
     none: t("Ohne Farbe", "No colour"),
     gray: t("Grau", "Grey"),
     brown: t("Braun", "Brown"),
@@ -78,14 +79,14 @@ export function SpaceAppearance({
     purple: t("Violett", "Purple"),
     pink: t("Rosa", "Pink"),
     red: t("Rot", "Red"),
-  };
+  } satisfies Record<(typeof spaceColors)[number][0], string>;
   const [open, setOpen] = useState(false),
     [error, setError] = useState("");
   const file = useRef<HTMLInputElement>(null);
   return (
     <fieldset className="space-appearance" disabled={disabled}>
       <legend>{t("Bereichssymbol", "Space icon")}</legend>
-      <div className="space-appearance-controls [display:grid] gap-fixed-14">
+      <div className="space-appearance-controls display-grid gap-fixed-14">
         <div className="space-appearance-buttons flex flex-wrap gap-fixed-8">
           <button
             type="button"
@@ -126,7 +127,7 @@ export function SpaceAppearance({
               onChange(await squareImage(chosen), color);
               setOpen(false);
             } catch (err) {
-              setError((err as Error).message);
+              setError(errorText(err));
             }
           }}
         />

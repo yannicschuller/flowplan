@@ -21,7 +21,8 @@ const { prepareAsk } = await import("../modules/ai/ask");
 const { namedDatabases, linkedPageIds, databaseContext, DATABASE_CONTEXT_LIMITS } = await import("../modules/ai/database-context");
 const { DATABASES_HEADER, decodeDatabaseNotes } = await import("../modules/ai/database-note");
 const { startOllamaMock } = await import("./helpers/ai-mock");
-import type { Identity } from "../modules/shared/types";
+import type { Field, Identity, Row } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 
 async function person(name: string): Promise<Identity> {
   const uid = id();
@@ -37,12 +38,12 @@ await run("INSERT INTO members VALUES(?,?,?)", wid, ben.id, "editor");
 const space = (await one<{ id: string }>("SELECT id FROM spaces WHERE workspace_id=?", wid))!.id;
 const never = new AbortController().signal;
 
-async function database(title: string, fields: Record<string, unknown>[], parent: string | null = null) {
+async function database(title: string, fields: Field[], parent: string | null = null) {
   const page = await createPage(wid, space, admin.id, title, "database", parent);
   await run("UPDATE databases SET fields=? WHERE page_id=?", JSON.stringify(fields), page);
   return page;
 }
-const SERVER_FIELDS = [
+const SERVER_FIELDS: Field[] = [
   { id: "title", name: "Servernamen", type: "text" },
   { id: "ip", name: "IP", type: "text" },
   { id: "url", name: "URL", type: "url" },
@@ -50,7 +51,7 @@ const SERVER_FIELDS = [
   { id: "root", name: "Root-Passwort", type: "text", access: { read: "owners" } },
 ];
 const server = await database("Server", SERVER_FIELDS);
-const row = async (user: Identity, page: string, cells: Record<string, unknown>) => ((await command(user, { action: "row.create", pageId: page, cells })) as { id: string }).id;
+const row = async (user: Identity, page: string, cells: Row["cells"]) => createdResult(await command(user, { action: "row.create", pageId: page, cells })).id;
 await row(admin, server, { title: "web01", ip: "10.0.0.1", url: "https://web01.example.test", root: "hunter2" });
 await row(admin, server, { title: "db02", ip: "10.0.0.2", url: "https://db02.example.test", root: "swordfish" });
 // Ada's private record, a record in the trash.

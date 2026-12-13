@@ -2,62 +2,74 @@
 // Live data for the monitoring: loads the address now and every `every` ms
 // while the page is visible; pauses when the tab is hidden and loads again
 // as soon as it shows. `state` drives the "Live" indicator.
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useSubscription } from "@/modules/ui/ui/effects";
+import { useT } from "@/modules/i18n/ui/i18n";
+import { adminRequestError } from "../admin-directory";
+import { useCallback, useRef, useState } from "react";
 import { api } from "@/modules/ui/ui/ui";
 
 export type LiveState = "loading" | "live" | "paused" | "error";
 
 export function useLive<T>(url: string, every = 15_000) {
-  const [data, setData] = useState<T | null>(null);
-  const [state, setState] = useState<LiveState>("loading");
-  const [error, setError] = useState("");
-  const [updatedAt, setUpdatedAt] = useState<number | null>(null);
-  const busy = useRef(false);
-  const current = useRef(url);
-  current.current = url;
+  const t = useT();
+  const [reading, setReading] = useState<{ url: string; data: T; at: number } | null>(null);
+  const [failure, setFailure] = useState<{ url: string; message: string } | null>(null);
+  const [paused, setPaused] = useState(false);
+  const pending = useRef<AbortController | null>(null);
+  const setData = useCallback((data: T) => {
+    pending.current?.abort();
+    pending.current = null;
+    setReading({ url, data, at: Date.now() });
+    setFailure(null);
+    setPaused(document.visibilityState !== "visible");
+  }, [url]);
   const load = useCallback(async () => {
-    if (busy.current) return;
-    busy.current = true;
-    const asked = current.current;
+    if (pending.current) return;
+    const request = new AbortController();
+    pending.current = request;
     try {
-      const answer = await api<T>(asked);
-      // A newer address (another range) was asked meanwhile: drop this one.
-      if (asked !== current.current) return;
+      const answer = await api<T>(url, undefined, {}, request.signal);
+      if (request.signal.aborted) return;
+      pending.current = null;
       setData(answer);
-      setError("");
-      setUpdatedAt(Date.now());
-      setState(document.visibilityState === "visible" ? "live" : "paused");
-    } catch (e) {
-      setError((e as Error).message);
-      setState("error");
-    } finally {
-      busy.current = false;
+    } catch (error) {
+      if (request.signal.aborted) return;
+      pending.current = null;
+      throw error;
     }
-  }, []);
-  useEffect(() => {
-    void load();
-  }, [url, load]);
-  useEffect(() => {
+  }, [url, setData]);
+
+  useSubscription(() => {
+    const refresh = () => {
+      load().catch((error) => setFailure({ url, message: adminRequestError(error, t) }));
+    };
+    refresh();
     let timer: ReturnType<typeof setInterval> | undefined;
     const start = () => {
       clearInterval(timer);
-      timer = setInterval(() => void load(), every);
+      timer = setInterval(refresh, every);
     };
     const onVisibility = () => {
       if (document.visibilityState === "visible") {
-        void load();
+        refresh();
         start();
       } else {
         clearInterval(timer);
-        setState((s) => (s === "live" ? "paused" : s));
+        setPaused(true);
       }
     };
     if (document.visibilityState === "visible") start();
     document.addEventListener("visibilitychange", onVisibility);
     return () => {
       clearInterval(timer);
+      pending.current?.abort();
+      pending.current = null;
       document.removeEventListener("visibilitychange", onVisibility);
     };
-  }, [every, load]);
-  return { data, setData, state, error, updatedAt, reload: load };
+  }, [every, load, url, t]);
+  const current = reading?.url === url ? reading : null;
+  const error = failure?.url === url ? failure.message : "";
+  const state: LiveState = error ? "error" : !current ? "loading" : paused ? "paused" : "live";
+  const reload = useCallback(() => load().catch((cause) => setFailure({ url, message: adminRequestError(cause, t) })), [load, url, t]);
+  return { data: current?.data ?? null, setData, state, error, updatedAt: current?.at ?? null, reload };
 }

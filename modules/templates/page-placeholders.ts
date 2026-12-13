@@ -7,7 +7,8 @@
 // {{Ersteller}}, {{Ich}} and {{Bereich}}; values only ever as plain text,
 // unknown placeholders stay as written, empty properties become empty.
 import { withLookups } from "@/modules/shared/resolve-ahead";
-import { eq } from "drizzle-orm";
+import { z } from "zod";
+import { eq, sql } from "drizzle-orm";
 import { one, id } from "@/modules/platform/db";
 import { orm } from "@/modules/platform/orm";
 import { documentsTable } from "@/modules/platform/db-schema/documents";
@@ -15,28 +16,29 @@ import { pagesTable } from "@/modules/platform/db-schema/pages";
 import { htmlState } from "@/modules/document-model/document-server";
 import { isEncryptedPage } from "@/modules/auth/e2ee-server";
 import { contextProperties, pageMeta, setPageValue } from "@/modules/document-model/page-meta-read";
-import { MAX_TEXT_VALUE, type PageInfo, type PagePropertyDef } from "@/modules/document-model/page-properties";
+import { MAX_TEXT_VALUE, type PageInfo, type PageMeta, type PagePropertyDef } from "@/modules/document-model/page-properties";
 import { mapHtmlPlaceholders, mapPlaceholders, placeholderTarget, placeholderValue, type PlaceholderFormat } from "@/modules/database-model/record-placeholders";
 import { builtinValue, formatFor, placeholderZone, spaceName, type BuiltinValues } from "@/modules/databases/record-template-apply";
 import { Temporal } from "@/modules/shared/date-values";
 import type { Field, Identity, Page } from "@/modules/shared/types";
 
 // The computed properties read from the page itself.
-const INFO: Partial<Record<PagePropertyDef["type"], keyof PageInfo>> = {
-  created_at: "createdAt",
-  created_by: "createdBy",
-  updated_at: "updatedAt",
-  updated_by: "updatedBy",
-};
+const INFO = new Map<PagePropertyDef["type"], keyof PageInfo>([
+  ["created_at", "createdAt"],
+  ["created_by", "createdBy"],
+  ["updated_at", "updatedAt"],
+  ["updated_by", "updatedBy"],
+]);
+const textProperty = z.string();
 
 // The page's properties as the fields placeholders name, with their
 // values. Every definition of the page's context counts: one without a
 // value on this page becomes empty text.
-function pagePlaceholderFields(defs: PagePropertyDef[], values: Record<string, unknown>, info: PageInfo) {
+function pagePlaceholderFields(defs: PagePropertyDef[], values: PageMeta["values"], info: PageInfo) {
   const fields: Field[] = defs.map((def) => ({ id: def.id, name: def.name, type: def.type, options: def.options }));
-  const cells: Record<string, unknown> = {};
+  const cells: PageMeta["values"] = {};
   for (const def of defs) {
-    const from = INFO[def.type];
+    const from = INFO.get(def.type);
     cells[def.id] = from ? info[from] : values[def.id];
   }
   return { fields, cells };
@@ -46,7 +48,7 @@ function pagePlaceholderFields(defs: PagePropertyDef[], values: Record<string, u
 // {{Titel}} as written (in the title itself).
 function pagePlaceholderResolver(
   fields: Field[],
-  cells: Record<string, unknown>,
+  cells: PageMeta["values"],
   builtins: BuiltinValues,
   fmt: PlaceholderFormat,
 ) {
@@ -67,10 +69,14 @@ export async function fillPagePlaceholders(actor: Identity, pageId: string, zone
   const page = await one<Page>("SELECT * FROM pages WHERE id=?", pageId);
   if (!page || page.kind !== "document" || (await isEncryptedPage(page))) return;
   // The old row type: html is never null (DEFAULT '').
-  const [doc] = (await orm.select({ html: documentsTable.html }).from(documentsTable).where(eq(documentsTable.page_id, pageId)).limit(1)) as { html: string }[];
+  const [doc] = await orm.select({ html: sql<string>`${documentsTable.html}` }).from(documentsTable).where(eq(documentsTable.page_id, pageId)).limit(1);
   const meta = await pageMeta(pageId);
   const defs = await contextProperties(page.workspace_id, page.space_id);
-  const texts = defs.filter((d) => d.type === "text" && typeof meta.values[d.id] === "string" && (meta.values[d.id] as string).includes("{{"));
+  const texts = defs.flatMap((def) => {
+    if (def.type !== "text") return [];
+    const text = textProperty.safeParse(meta.values[def.id]).data;
+    return text?.includes("{{") ? [{ id: def.id, text }] : [];
+  });
   if (!page.title.includes("{{") && !doc?.html.includes("{{") && !texts.length) return;
   const { fields, cells } = pagePlaceholderFields(defs, meta.values, meta.info);
   const tz = placeholderZone(zone);
@@ -89,7 +95,7 @@ export async function fillPagePlaceholders(actor: Identity, pageId: string, zone
       return {
         title,
         html: doc && mapHtmlPlaceholders(doc.html, resolve),
-        texts: texts.map((d) => [d.id, mapPlaceholders(meta.values[d.id] as string, resolve).slice(0, MAX_TEXT_VALUE)]),
+        texts: texts.map(({ id, text }) => [id, mapPlaceholders(text, resolve).slice(0, MAX_TEXT_VALUE)]),
       };
     },
   );

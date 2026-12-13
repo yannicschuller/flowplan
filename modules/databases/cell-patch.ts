@@ -15,7 +15,7 @@ import { HttpError } from "@/modules/platform/http-error";
 import { assertFieldsWritable } from "@/modules/record-access/field-access";
 import { parseAliases } from "@/modules/document-model/page-aliases";
 import { clearedRequired, requiredMessage } from "@/modules/database-model/field-required";
-import type { Identity, Field, Page } from "@/modules/shared/types";
+import type { Identity, Field, Page, Row } from "@/modules/shared/types";
 import { databaseSettings } from "./database-settings-store";
 import { isTagField, tagCell } from "./tag-fields";
 
@@ -50,22 +50,23 @@ export function assertEditableTitle(next: Field[], before: Field[]) {
 // Date properties without time (#327): a write that would add a time to
 // one of them is refused; `before` are the stored cells (a value that
 // already has a time may keep it).
-export function assertNoNewTimes(fields: Field[], cells: Record<string, unknown>, before: Record<string, unknown> = {}) {
+export function assertNoNewTimes(fields: Field[], cells: Row["cells"], before: Row["cells"] = {}) {
   for (const f of fields)
     if (f.id in cells && newTimeRefused(f, cells[f.id], before[f.id]))
       throw new HttpError(400, NO_TIME_MESSAGE);
 }
+const cellPatch = z.record(z.string(), z.unknown());
 // `before`: the record's cells as stored, when it exists – links to
 // records hidden from this person that it already has may stay.
 export async function validateCellPatch(
   user: Identity,
   page: Page,
   fields: Field[],
-  input: unknown,
-  before?: Record<string, unknown>,
+  input: Parameters<typeof cellPatch.parse>[0],
+  before?: Row["cells"],
 ) {
-  const patch = z.record(z.string(), z.unknown()).parse(input),
-    result: Record<string, unknown> = {};
+  const patch = cellPatch.parse(input),
+    result: Row["cells"] = {};
   if (!Object.keys(patch).length)
     throw new HttpError(400, "Mindestens eine Eigenschaft wählen.");
   // Properties this person may not change (modules/record-access/field-access.ts).
@@ -78,7 +79,8 @@ export async function validateCellPatch(
       try {
         result[key] = numberCell(f, value);
       } catch (e) {
-        throw new HttpError(400, `${f.name}: ${(e as Error).message}`);
+        if (!(e instanceof Error)) throw e;
+        throw new HttpError(400, `${f.name}: ${e.message}`);
       }
     } else if (f.type === "checkbox") result[key] = z.boolean().parse(value);
     else if (isTagField(f))
@@ -134,7 +136,8 @@ export async function validateCellPatch(
         // Only records this person may read (modules/record-access/row-access.ts): a link
         // shows the linked record's title wherever the record is shown.
         const readable = await rowRoleResolver(user, target);
-        const kept = new Set(Array.isArray(before?.[key]) ? (before[key] as unknown[]) : []);
+        const stored = before?.[key];
+        const kept = new Set(Array.isArray(stored) ? stored : []);
         for (const rid of ids) {
           const row = await one<{ id: string; access: string; created_by: string | null }>(
             "SELECT id,access,created_by FROM rows WHERE id=? AND page_id=?",
@@ -176,9 +179,9 @@ export async function validFilterCells(
   user: Identity,
   page: Page,
   fields: Field[],
-  candidate: Record<string, unknown>,
+  candidate: Row["cells"],
 ) {
-  const out: Record<string, unknown> = {};
+  const out: Row["cells"] = {};
   for (const [key, value] of Object.entries(candidate).slice(0, 100))
     try {
       Object.assign(out, await validateCellPatch(user, page, fields, { [key]: value }));
@@ -190,7 +193,7 @@ export async function validFilterCells(
 }
 // Clearing a required property (#443, modules/database-model/field-required.ts) is refused; a
 // value that was already empty may stay so. `before`: the stored cells.
-export function assertRequiredKept(fields: Field[], patch: Record<string, unknown>, before: Record<string, unknown>) {
+export function assertRequiredKept(fields: Field[], patch: Row["cells"], before: Row["cells"]) {
   const cleared = clearedRequired(fields, patch, before);
   if (cleared) throw new HttpError(400, requiredMessage(cleared));
 }

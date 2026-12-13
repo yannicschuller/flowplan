@@ -2,6 +2,7 @@ import { test, expect, type Page } from "@playwright/test";
 import { DatabaseSync } from "node:sqlite";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { join } from "node:path";
+import { createdResult } from "../helpers/created-result";
 
 // An entry for an earlier day (#288): in the day picker a past day without
 // a page is a button that creates it – without the open tasks of the day
@@ -39,16 +40,16 @@ test("a past day without an entry is created from the day picker, a future one i
   db.prepare("INSERT INTO users(id,subject,name,email,onboarded_at) VALUES(?,?,?,?,?)").run(uid, `journal-past:${uid}`, "Jana Früher", `${uid}@example.test`, Date.now());
   db.prepare("INSERT INTO sessions(token,user_id,groups_json,expires) VALUES(?,?,?,?)").run(createHash("sha256").update(token).digest("hex"), uid, "[]", Date.now() + 3_600_000);
   await page.context().addCookies([{ name: "flowplan_session", value: token, url: origin, httpOnly: true, sameSite: "Lax" }]);
-  const command = async (data: Record<string, unknown>) => {
+  const command = async <Input extends { action: string }>(data: Input) => {
     const response = await page.request.post("/api/command", { headers: { origin }, data });
     expect(response.ok(), await response.text()).toBe(true);
     return response.json();
   };
   await command({ action: "workspace.create", name: "Journal" });
   const boot = await (await page.request.get("/api/bootstrap")).json();
-  const journalId = (
+  const journalId = createdResult(
     await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title: `Tagebuch ${Date.now()}`, kind: "journal" })
-  ).id as string;
+  ).id;
   // Yesterday with an open task, written straight into the database.
   const { today, yesterday, tomorrow, past } = await journalDates(page);
   db.prepare(
@@ -116,16 +117,16 @@ test("a past day without an entry is created from the journal's calendar view", 
   db.prepare("INSERT INTO sessions(token,user_id,groups_json,expires) VALUES(?,?,?,?)").run(createHash("sha256").update(token).digest("hex"), uid, "[]", Date.now() + 3_600_000);
   db.close();
   await page.context().addCookies([{ name: "flowplan_session", value: token, url: origin, httpOnly: true, sameSite: "Lax" }]);
-  const command = async (data: Record<string, unknown>) => {
+  const command = async <Input extends { action: string }>(data: Input) => {
     const response = await page.request.post("/api/command", { headers: { origin }, data });
     expect(response.ok(), await response.text()).toBe(true);
     return response.json();
   };
   await command({ action: "workspace.create", name: "Journal" });
   const boot = await (await page.request.get("/api/bootstrap")).json();
-  const journalId = (
+  const journalId = createdResult(
     await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title: `Kalenderbuch ${Date.now()}`, kind: "journal" })
-  ).id as string;
+  ).id;
   const { today, tomorrow, past } = await journalDates(page);
   await command({ action: "journal.roll", workspaceId: boot.workspace.id, pageId: journalId, date: today });
 

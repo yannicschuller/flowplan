@@ -1,27 +1,27 @@
 // What a page or a record says, as text chunks for the AI ("ask" and the
 // semantic index). This module only reads; whether the AI may read a source
 // is decided elsewhere (modules/ai/access.ts) – callers check before using it.
+import { z } from "zod";
 import { mapAsync } from "@/modules/shared/each-async";
 import { pageMetaSearchText } from "@/modules/document-model/page-meta-search-text";
 import { notebookText } from "@/modules/notebooks/notebook";
 import { pageInkSearchText } from "@/modules/notebooks/page-ink-store";
 import { parseRecognizedMap } from "@/modules/shared/ink/recognized";
 import { and, asc, count, eq, isNull } from "drizzle-orm";
-import { all } from "@/modules/platform/db";
+import { all, one } from "@/modules/platform/db";
 import { orm } from "@/modules/platform/orm";
 import { fileTextsTable } from "@/modules/files/db-schema/file-texts";
 import { databasesTable } from "@/modules/platform/db-schema/databases";
 import { documentsTable } from "@/modules/platform/db-schema/documents";
 import { fileInkTable } from "@/modules/platform/db-schema/file-ink";
 import { filesTable } from "@/modules/platform/db-schema/files";
-import { pagesTable } from "@/modules/platform/db-schema/pages";
 import { rowDocumentsTable } from "@/modules/platform/db-schema/row-documents";
 import { rowsTable } from "@/modules/platform/db-schema/rows";
 import { usersTable } from "@/modules/platform/db-schema/users";
 import { publicHiddenFieldIds } from "@/modules/record-access/field-access";
 import { ct } from "@/modules/platform/content-locale";
 import { ticketId } from "@/modules/database-model/ticket-ids";
-import type { Field, Page } from "@/modules/shared/types";
+import type { Field, Page, Row } from "@/modules/shared/types";
 import { whiteboardSnapshotItems } from "@/modules/whiteboards/whiteboard";
 import { racksText } from "@/modules/whiteboards/whiteboard-rack";
 import { chunkHtml, chunkPlain, chunkParagraphs } from "./chunks";
@@ -33,7 +33,7 @@ export type SourceText = {
   title: string;
   // Records: the title of their database.
   pageTitle?: string;
-  kind: "document" | "database" | "whiteboard" | "journal" | "row";
+  kind: Exclude<Page["kind"], "notebook"> | "row";
   chunks: string[];
 };
 
@@ -41,12 +41,13 @@ export type SourceText = {
 // other records, computed values and files (their text is indexed apart).
 export const SKIPPED: Field["type"][] = ["relation", "rollup", "formula", "files", "progress", "time", "sprint"];
 
-const checkboxText = (v: unknown) => (v === true ? "ja" : "nein");
+const plainValue = (value: Row["cells"][string]) =>
+  value === null || Array.isArray(value) || z.util.isObject(value) ? "" : String(value);
 // A property value as people read it (persons by name).
 export async function cellPlain(
   field: Field,
-  value: unknown,
-  row: { number?: number | null; created_at?: string; updated_at?: string; created_by?: string | null; updated_by?: string | null },
+  value: Row["cells"][string],
+  row: Partial<RowData>,
   names: (id: string) => string | Promise<string>,
 ): Promise<string> {
   switch (field.type) {
@@ -61,21 +62,25 @@ export async function cellPlain(
     case "updated_by":
       return row.updated_by ? (await names(row.updated_by)) : "";
     case "checkbox":
-      return value === undefined || value === null ? "" : checkboxText(value);
+      return value === undefined || value === null ? "" : value === true ? "ja" : "nein";
     case "person":
       return (await mapAsync(Array.isArray(value) ? value : value ? [value] : [], async (v) => await names(String(v)))).filter(Boolean).join(", ");
     case "checklist":
       return Array.isArray(value)
         ? value
-            .map((item) => (item && typeof item === "object" ? `${(item as { done?: boolean }).done ? "[x]" : "[ ]"} ${String((item as { text?: unknown }).text ?? "")}` : ""))
+            .map((item) => {
+              if (!Array.isArray(item) && !z.util.isObject(item)) return "";
+              const done = "done" in item && item.done;
+              const text = "text" in item ? item.text : "";
+              return `${done ? "[x]" : "[ ]"} ${String(text ?? "")}`;
+            })
             .filter(Boolean)
             .join("; ")
         : "";
   }
   if (value === null || value === undefined || value === "") return "";
-  if (Array.isArray(value)) return value.map((v) => (typeof v === "object" ? "" : String(v))).filter(Boolean).join(", ");
-  if (typeof value === "object") return "";
-  return String(value);
+  if (Array.isArray(value)) return value.map(plainValue).filter(Boolean).join(", ");
+  return plainValue(value);
 }
 
 export function nameLookup() {
@@ -86,10 +91,10 @@ export function nameLookup() {
   };
 }
 
-type RowData = { id: string; page_id: string; cells: string; content: string | null; number: number | null; created_at: string; updated_at: string; created_by: string | null; updated_by: string | null; html: string | null };
+type RowData = Pick<typeof rowsTable.$inferSelect, "number" | "created_at" | "updated_at" | "created_by" | "updated_by">;
 
 // The properties of a record as "Name: value" lines.
-export async function recordLines(fields: Field[], cells: Record<string, unknown>, row: Omit<RowData, "cells" | "html" | "content" | "id" | "page_id">, names = nameLookup()) {
+export async function recordLines(fields: Field[], cells: Row["cells"], row: RowData, names = nameLookup()) {
   return (await mapAsync(fields
     .slice(1)
     .filter((f) => !SKIPPED.includes(f.type)), async (f) => {
@@ -99,9 +104,9 @@ export async function recordLines(fields: Field[], cells: Record<string, unknown
     .filter(Boolean);
 }
 
-export const recordTitle = (fields: Field[], cells: Record<string, unknown>) => {
+export const recordTitle = (fields: Field[], cells: Row["cells"]) => {
   const v = fields[0] ? cells[fields[0].id] : "";
-  return (typeof v === "string" ? v : Array.isArray(v) ? v.join(", ") : v == null ? "" : String(v)).slice(0, 300) || ct("Ohne Titel", "Untitled");
+  return (Array.isArray(v) ? v.join(", ") : v == null ? "" : String(v)).slice(0, 300) || ct("Ohne Titel", "Untitled");
 };
 
 const fieldsCache = new Map<string, { at: number; fields: Field[] }>();
@@ -109,7 +114,7 @@ async function databaseFields(pageId: string): Promise<Field[]> {
   const hit = fieldsCache.get(pageId);
   if (hit && Date.now() - hit.at < 2000) return hit.fields;
   const [stored] = await orm.select({ fields: databasesTable.fields }).from(databasesTable).where(eq(databasesTable.page_id, pageId)).limit(1);
-  const every = stored ? (JSON.parse(stored.fields) as Field[]) : [];
+  const every: Field[] = stored ? JSON.parse(stored.fields) : [];
   // The index is shared by everyone: properties with a read rule (and what
   // is derived from them) never go in (modules/record-access/field-access.ts).
   const hidden = publicHiddenFieldIds(every);
@@ -150,13 +155,7 @@ export async function pageFileText(pageId: string, max = FILE_TEXT_LIMIT): Promi
 // Text chunks of a page (rowId empty) or of one record, or null when it is
 // gone. Whiteboards contribute their title only.
 export async function sourceText(pageId: string, rowId?: string | null, names = nameLookup()): Promise<SourceText | null> {
-  const p = pagesTable;
-  const [page] = (await orm.select({ id: p.id, title: p.title, kind: p.kind, deleted_at: p.deleted_at }).from(p).where(eq(p.id, pageId)).limit(1)) as {
-    id: string;
-    title: string;
-    kind: SourceText["kind"] | "notebook" | "dashboard";
-    deleted_at: string | null;
-  }[];
+  const page = await one<Page>("SELECT * FROM pages WHERE id=?", pageId);
   if (!page || page.deleted_at) return null;
   if (!rowId) {
     if (page.kind === "database") {
@@ -172,7 +171,7 @@ export async function sourceText(pageId: string, rowId?: string | null, names = 
     }
     // Whiteboards: their racks, devices, ports and cables (#90) as text.
     if (page.kind === "whiteboard") {
-      const racks = racksText((await whiteboardSnapshotItems({ id: page.id } as Page)).filter((i) => !i.covered), ct);
+      const racks = racksText((await whiteboardSnapshotItems(page)).filter((i) => !i.covered), ct);
       return { pageId, rowId: null, title: page.title, kind: "whiteboard", chunks: racks ? chunkPlain(racks) : [] };
     }
     // Notebooks: the text typed or recognised on their sheets.
@@ -190,12 +189,12 @@ export async function sourceText(pageId: string, rowId?: string | null, names = 
       pageId,
       rowId: null,
       title: page.title,
-      kind: page.kind as SourceText["kind"],
+      kind: page.kind,
       chunks: [...(meta ? [meta] : []), ...chunkHtml(html), ...(ink ? chunkPlain(ink) : []), ...fileChunks],
     };
   }
   const r = rowsTable;
-  const [row] = (await orm
+  const [row] = await orm
     .select({
       id: r.id,
       page_id: r.page_id,
@@ -211,10 +210,10 @@ export async function sourceText(pageId: string, rowId?: string | null, names = 
     .from(r)
     .leftJoin(rowDocumentsTable, eq(rowDocumentsTable.row_id, r.id))
     .where(and(eq(r.id, rowId), eq(r.page_id, pageId)))
-    .limit(1)) as RowData[];
+    .limit(1);
   if (!row) return null;
   const fields = await databaseFields(pageId);
-  let cells: Record<string, unknown> = {};
+  let cells: Row["cells"] = {};
   try {
     cells = JSON.parse(row.cells);
   } catch {}

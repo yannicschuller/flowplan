@@ -8,11 +8,11 @@ import type { InkStroke } from "@/modules/shared/ink/model";
 import { dashArray, shapePaths, SHAPE_FILL_OPACITY } from "@/modules/shared/ink/shapes";
 
 export const InkShapeItem = memo(function InkShapeItem({ item, className }: { item: InkStroke; className?: string }) {
-  const shape = item.shape!;
-  const { body, heads, closed } = shapePaths(shape, item.width);
+  const figure = item.shape!;
+  const { body, heads, closed } = shapePaths(figure, item.width);
   const width = lineWidth(item);
-  const dash = dashArray(shape.dash, width);
-  const fill = closed && shape.fill ? shape.fill : "none";
+  const dash = dashArray(figure.dash, width);
+  const fill = closed && figure.fill ? figure.fill : "none";
   return (
     <>
       <path
@@ -34,15 +34,15 @@ export const InkShapeItem = memo(function InkShapeItem({ item, className }: { it
 // The attributes of the one draft path while a shape is drawn (outline and
 // heads in one path; the fill shows only on closed shapes).
 export function shapeDraft(stroke: InkStroke) {
-  const shape = stroke.shape!;
-  const { body, heads, closed } = shapePaths(shape, stroke.width);
+  const figure = stroke.shape!;
+  const { body, heads, closed } = shapePaths(figure, stroke.width);
   const width = lineWidth(stroke);
   return {
     d: body + heads,
-    fill: closed && shape.fill ? shape.fill : "none",
+    fill: closed && figure.fill ? figure.fill : "none",
     fillOpacity: String(SHAPE_FILL_OPACITY),
     width: String(width),
-    dash: dashArray(shape.dash, width)?.join(" ") || "",
+    dash: dashArray(figure.dash, width)?.join(" ") || "",
   };
 }
 // Applies a stroke to a draft path element (shapes and plain strokes).

@@ -26,9 +26,13 @@ function streamed(url: string, { length = true, mb = 2 } = {}) {
       c.enqueue(chunk);
     },
   });
-  const headers: Record<string, string> = { origin: "https://flowplan.example.test", "content-type": "application/json" };
-  if (length) headers["content-length"] = String(total);
-  const req = new Request(url, { method: "POST", body, duplex: "half", headers } as RequestInit);
+  const headers = {
+    origin: "https://flowplan.example.test",
+    "content-type": "application/json",
+    ...(length && { "content-length": String(total) }),
+  };
+  const init = { method: "POST", body, duplex: "half", headers } satisfies RequestInit & { duplex: "half" };
+  const req = new Request(url, init);
   return { req, counter };
 }
 
@@ -97,7 +101,7 @@ const scim = await import(`${R}/scim/v2/[...path]/handler`);
 const general = await import(`${R}/[...path]/handler`);
 const clipper = await import(`${R}/clipper/[action]/handler`);
 const { limitedRequest } = await import("../modules/platform/request-body");
-const P = (o: object) => ({ params: Promise.resolve(o) });
+const P = (o: Record<string, string | string[]>) => ({ params: Promise.resolve(o) });
 
 // [name, path, content type, cap in MB the body may reach at most, call]
 const chunkedCases: [string, string, string, number, (r: Request) => Promise<Response>][] = [
@@ -145,7 +149,7 @@ test("the clipper's save stops a chunked body at its limit", async () => {
   const uid = id();
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, "clip", "clip@example.test");
   const user = { id: uid, name: "clip", email: "clip@example.test", groups: [], isAdmin: false, disabled: 0, created_at: "" };
-  const token = (await createApiToken(user as never, { name: "Browser", scope: "clipper" })).token;
+  const token = (await createApiToken(user, { name: "Browser", scope: "clipper" })).token;
   const { req, counter } = streamed("https://flowplan.example.test/api/clipper/save", { length: false, mb: 24 });
   req.headers.set("authorization", `Bearer ${token}`);
   const res = await clipper.POST(req, P({ action: "save" }));

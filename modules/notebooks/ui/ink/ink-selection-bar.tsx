@@ -7,7 +7,9 @@
 // speichern" (notebooks) and delete; with text in the selection a second
 // row for its look (modules/notebooks/ui/ink/text-style-bar.tsx). Every
 // button is one undo step. Kept inside the page surface's width.
-import { useCallback, useLayoutEffect, useRef, useState } from "react";
+import { useLayoutSync } from "@/modules/ui/ui/effects";
+import { swatchStyle } from "./panel-parts";
+import { useCallback, useRef, useState } from "react";
 import {
   Copy,
   CopySimple,
@@ -68,7 +70,7 @@ export function InkSelectionBar({
   const t = useT();
   const keyHints = useKeyboardHints();
   const bar = useRef<HTMLDivElement>(null);
-  const [place, setPlace] = useState<{ left: number; top: number } | null>(null);
+  const [place, setPlace] = useState<{ left: number; top: number; count: number; hasText: boolean } | null>(null);
   const [converting, setConverting] = useState(false);
   const ai = useAiAvailability("handwriting", aiPageId || null);
   const blockedHint = useAiBlockedHint();
@@ -102,7 +104,8 @@ export function InkSelectionBar({
   }, [box.x, box.y, box.w, box.h, size.width]);
 
   // Above the box and its rotation handle, else below it; inside the page.
-  useLayoutEffect(() => {
+  const hasText = !!look;
+  useLayoutSync(() => {
     const el = bar.current;
     const layer = el?.parentElement;
     if (!el || !layer) return;
@@ -112,8 +115,9 @@ export function InkSelectionBar({
     const left = Math.max(4, Math.min(box.x * k, layer.clientWidth - width - 4));
     const above = box.y * k - 44 - height;
     const top = above >= 4 ? above : (box.y + box.h) * k + 14;
-    setPlace((now) => (now && Math.abs(now.left - left) < 0.5 && Math.abs(now.top - top) < 0.5 ? now : { left, top }));
-  }, [box.x, box.y, box.h, size.width, items.length, !!look]);
+    const count = items.length;
+    setPlace((now) => (now && now.count === count && now.hasText === hasText && Math.abs(now.left - left) < 0.5 && Math.abs(now.top - top) < 0.5 ? now : { left, top, count, hasText }));
+  }, [box.x, box.y, box.h, size.width, items.length, hasText]);
 
   const button = (label: string, icon: React.ReactNode, onClick: () => void, shortcut = "", extra: Partial<React.ButtonHTMLAttributes<HTMLButtonElement>> = {}) => (
     <button type="button" aria-label={label} title={label + (shortcut ? keyHints.suffix(shortcut) : "")} onClick={onClick} {...extra}>
@@ -135,7 +139,7 @@ export function InkSelectionBar({
         <InkPopover
           label={t("Farbe und Stärke", "Colour and width")}
           className="ink-selection-style"
-          button={<span className="ink-selection-dot block w-fixed-18 h-fixed-18 rounded-[50%] [background:var(--swatch)] [box-shadow:0_0_0_theme(--spacing-fixed-2)_#ecebf1]" style={{ "--swatch": draft || color || "#868e96" } as React.CSSProperties} />}
+          button={<span className="ink-selection-dot block w-fixed-18 h-fixed-18 rounded-[50%] [background:var(--swatch)] [box-shadow:theme(--ink-swatch-ring-shadow)]" style={swatchStyle(draft || color || "#868e96")} />}
         >
           <div className="ink-selection-colors flex flex-wrap gap-fixed-6" role="group" aria-label={t("Farbe", "Colour")}>
             {[...PEN_COLORS, ...editor.recentColors.filter((c) => !PEN_COLORS.includes(c))].map((c) => (
@@ -143,7 +147,7 @@ export function InkSelectionBar({
                 key={c}
                 type="button"
                 className={`ink-swatch${color === c ? " active" : ""}`}
-                style={{ "--swatch": c } as React.CSSProperties}
+                style={swatchStyle(c)}
                 aria-label={t(`Farbe ${c}`, `Colour ${c}`)}
                 aria-pressed={color === c}
                 onClick={() => editor.recolorSelection(c)}

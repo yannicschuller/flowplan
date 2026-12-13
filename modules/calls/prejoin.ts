@@ -1,6 +1,7 @@
 // The device check before joining a call (modules/calls/ui/device-check.tsx)
 // and the waiting room's notice (modules/calls/ui/waiting-room.tsx): the
 // parts without a browser, so tests reach them.
+import { z } from "zod";
 
 // How one joins: microphone and camera on or off. The documented default
 // is muted with the camera off; the last choice is remembered per device
@@ -13,8 +14,8 @@ export const JOIN_KEY = "flowplan-call-join";
 export function parseJoinMedia(raw: string | null | undefined): JoinMedia {
   if (!raw || raw.length > 200) return { ...JOIN_DEFAULT };
   try {
-    const value = JSON.parse(raw) as Record<string, unknown> | null;
-    if (!value || typeof value !== "object") return { ...JOIN_DEFAULT };
+    const value: unknown = JSON.parse(raw);
+    if (!z.util.isObject(value)) return { ...JOIN_DEFAULT };
     return { mic: value.mic === true, cam: value.cam === true };
   } catch {
     return { ...JOIN_DEFAULT };

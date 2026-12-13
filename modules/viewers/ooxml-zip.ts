@@ -29,7 +29,7 @@ export function zipParts(
       const parts = new Map<string, Part>();
       let failed = false,
         count = 0;
-      const fail = (e: unknown) => {
+      const fail = (e: Error | null) => {
         if (failed) return;
         failed = true;
         zip.close();

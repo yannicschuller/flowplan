@@ -20,8 +20,8 @@ async function watchFirstPaint(page: Page) {
     try {
       localStorage.setItem("flowplan-app-promo", "1");
     } catch {}
-    const seen = { home: [] as string[], placeholder: false, firstAttribute: undefined as string | null | undefined };
-    (window as unknown as { __seen: typeof seen }).__seen = seen;
+    const seen: Seen = { home: [], placeholder: false, firstAttribute: undefined };
+    Object.assign(window, { __seen: seen });
     const visible = (el: Element | null) => !!el && el.checkVisibility({ visibilityProperty: true, opacityProperty: true });
     const check = (when: string) => {
       const home = document.querySelector(".home-screen");
@@ -38,7 +38,11 @@ async function watchFirstPaint(page: Page) {
     requestAnimationFrame(frame);
   });
 }
-const seen = (page: Page) => page.evaluate(() => (window as unknown as { __seen: Seen }).__seen);
+const seen = (page: Page) => page.evaluate(() => {
+  const w: Window & { __seen?: Seen } = window;
+  if (w.__seen === undefined) throw new Error("Missing __seen");
+  return w.__seen;
+});
 
 async function demo(page: Page) {
   await page.request.post("/api/auth/demo", { headers: { origin } });

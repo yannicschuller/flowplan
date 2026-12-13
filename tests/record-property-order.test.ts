@@ -8,7 +8,9 @@ import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { Identity } from "../modules/shared/types";
+import type { Field, Identity, Page } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
+import { tokenResult } from "./helpers/token-result";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-record-order-"));
 const { id, run, all } = await import("../modules/platform/db");
@@ -30,14 +32,14 @@ const me = await user("me"),
 const wid = await createWorkspace(me.id, "Order"),
   boot = await bootstrap(me, wid);
 await run("INSERT INTO members VALUES(?,?,?)", wid, reader.id, "viewer");
-const act = async (body: Record<string, unknown>): Promise<any> => await command(me, body);
-const fields = [
+const act = async <Input extends { action: string }>(body: Input): Promise<any> => await command(me, body);
+const fields: Field[] = [
   { id: "title", name: "Title", type: "text" },
   { id: "status", name: "Status", type: "select", options: ["Open", "Done"] },
   { id: "note", name: "Note", type: "text" },
   { id: "due", name: "Due", type: "date" },
 ];
-const pageId = (await act({ action: "page.create", workspaceId: wid, spaceId: boot.spaces[0].id, kind: "database", title: "Tasks" })).id as string;
+const pageId = createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: boot.spaces[0].id, kind: "database", title: "Tasks" })).id;
 await act({ action: "database.update", pageId, version: (await database(pageId)).version, fields, views: (await database(pageId)).views });
 const layout = async () => (await database(pageId)).recordLayout!;
 
@@ -101,8 +103,8 @@ test("readers cannot change the order; the change is audited and kept in the ver
 
 test("a shared record and the export of a single record list the properties in that order", async () => {
   await act({ action: "database.recordLayout", pageId, layout: { ...(await layout()), order: ["due", "note", "status"] } });
-  const row = (await act({ action: "row.create", pageId, cells: { title: "Plan", status: "Open", note: "Hello", due: "2026-11-20" } })) as { id: string };
-  const { token } = (await act({ action: "record.share.create", pageId, rowId: row.id, role: "viewer", name: "Link" })) as { token: string };
+  const row = createdResult(await act({ action: "row.create", pageId, cells: { title: "Plan", status: "Open", note: "Hello", due: "2026-11-20" } }));
+  const { token } = tokenResult(await act({ action: "record.share.create", pageId, rowId: row.id, role: "viewer", name: "Link" }));
   const scope = (await recordScope(token))!;
   assert.equal(scope.titleField?.id, "title");
   assert.deepEqual(scope.shown.map((f) => f.id), ["due", "note", "status"]);
@@ -112,8 +114,13 @@ test("a shared record and the export of a single record list the properties in t
   assert.ok(at("Due") > 0 && at("Due") < at("Note") && at("Note") < at("Status"), html);
 });
 
-test("the optimistic layer shows the new order before the server answers", () => {
-  const data = { page: { id: pageId }, database: { fields, views: [], version: 1, recordLayout: { open: "center", properties: "top", hideEmpty: false, hidden: [] } } } as any;
+test("the optimistic layer shows the new order before the server answers", async () => {
+  const [page] = await all<Page>("SELECT * FROM pages WHERE id=?", pageId);
+  assert.ok(page);
+  const data = {
+    page,
+    database: { page_id: pageId, fields, views: [], version: 1, recordLayout: { open: "center", properties: "top", hideEmpty: false, hidden: [], subpages: "bottom" } },
+  } satisfies import("../modules/app-shell/optimistic-commands").PageLike;
   const overlay = commandOverlay({ action: "database.recordLayout", pageId, layout: { ...data.database.recordLayout, order: ["note"] } }, { userId: me.id, userName: "me" });
   assert.deepEqual(overlay?.page?.(data).database?.recordLayout?.order, ["note"]);
 });

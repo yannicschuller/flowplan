@@ -83,7 +83,7 @@ export async function voiceRoomPeople(channelId: string): Promise<{ id: string; 
     .limit(VOICE_PEOPLE_MAX);
   const { extraParticipants } = await import("@/modules/calls/extras");
   // Without the guests the room still lists its accounts.
-  const extras = await extraParticipants(call.id).catch((error: unknown) => {
+  const extras = await extraParticipants(call.id).catch((error) => {
     console.error("Chat voice room: guests unreadable", { callId: call.id, error });
     return [];
   });

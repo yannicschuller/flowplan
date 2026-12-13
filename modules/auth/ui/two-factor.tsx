@@ -1,9 +1,12 @@
 "use client";
+import { AuthNotice, authMessage, authRefusal } from "./auth-action";
 import { serverMessage } from "@/modules/i18n/server-message";
 // Two-factor sign-in with an authenticator app (modules/auth/two-factor.ts):
 // Settings → Konto & Sicherheit (as a setting row), and the screen an instance shows when
 // it requires a second factor that the account does not have yet.
-import { useEffect, useState, type FormEvent } from "react";
+import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
+import { useHydrated } from "@tanstack/react-router";
+import { useState, type FormEvent } from "react";
 import {
   Copy,
   DownloadSimple,
@@ -15,6 +18,7 @@ import {
 import {
   browserSupportsWebAuthn,
   startRegistration,
+  type RegistrationResponseJSON,
 } from "@simplewebauthn/browser";
 import { AuthScreen, type AuthFrame } from "./auth-screen";
 import { AppProfilesLink } from "./app-profiles-link";
@@ -22,6 +26,7 @@ import { useT } from "@/modules/i18n/ui/i18n";
 import { SettingRow } from "@/modules/settings-kit/ui/settings-ui";
 import { StatusBadge } from "@/modules/ui/ui/form-primitives";
 import type { TwoFactorStatus } from "@/modules/auth/two-factor";
+import { copyToClipboard } from "@/modules/ui/ui/clipboard-fallback";
 import { PasswordInput } from "@/modules/ui/ui/password-input";
 
 type Setup = {
@@ -29,18 +34,21 @@ type Setup = {
   uri: string;
   qr: { size: number; path: string } | null;
 };
-async function post<T>(path: string, body?: unknown): Promise<T> {
+type TwoFactorFields =
+  | { code: string }
+  | { password: string }
+  | { enabled: boolean; code?: string; password?: string }
+  | { response: RegistrationResponseJSON; name: string };
+async function post<T>(path: string, body?: TwoFactorFields, signal?: AbortSignal): Promise<T> {
   const response = await fetch(`/api/auth/${path}`, {
     method: "POST",
+    signal,
     headers: { "Content-Type": "application/json" },
     body: body === undefined ? undefined : JSON.stringify(body),
   });
   const data = await response.json().catch(() => ({}));
-  if (!response.ok)
-    throw new Error(
-      serverMessage((data as { error?: string }).error) || response.statusText,
-    );
-  return data as T;
+  if (!response.ok) throw new AuthNotice(authRefusal(response.status, serverMessage(data?.error), body));
+  return data;
 }
 // The confirmation field takes the password, a six-digit code from the app
 // or a recovery code (passwords have at least ten characters).
@@ -50,6 +58,8 @@ const confirmation = (value: string) => {
     ? { code: value }
     : { password: value };
 };
+
+const loadStatus = (signal: AbortSignal) => post<{ status: TwoFactorStatus }>("two-factor", undefined, signal);
 
 export function TwoFactorSettings({
   enforced = false,
@@ -70,11 +80,10 @@ export function TwoFactorSettings({
     [notice, setNotice] = useState(""),
     [confirm, setConfirm] = useState(""),
     [open, setOpen] = useState(false);
-  useEffect(() => {
-    post<{ status: TwoFactorStatus }>("two-factor")
-      .then((r) => setStatus(r.status))
-      .catch((e) => setError((e as Error).message));
-  }, []);
+  useAbortableTask(loadStatus, {
+    onSuccess: (result) => setStatus(result.status),
+    onError: (cause) => setError(authMessage(cause)),
+  });
   const run = async (key: string, action: () => Promise<string | void>) => {
     setBusy(key);
     setError("");
@@ -83,7 +92,7 @@ export function TwoFactorSettings({
       const message = await action();
       if (message) setNotice(message);
     } catch (e) {
-      setError((e as Error).message);
+      setError(authMessage(e));
     } finally {
       setBusy("");
     }
@@ -95,7 +104,7 @@ export function TwoFactorSettings({
   const finishSetup = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const code = String(new FormData(event.currentTarget).get("code") || "");
-    void run("confirm", async () => {
+    return run("confirm", async () => {
       const result = await post<{
         recoveryCodes: string[];
         status: TwoFactorStatus;
@@ -182,7 +191,7 @@ export function TwoFactorSettings({
               "Keep them safe, e.g. in your password manager. Each code works once when you cannot reach the app. They are shown only now.",
             )}
           </p>
-          <ol className="recovery-code-list [display:grid] grid-cols-[repeat(2,_minmax(0,_1fr))] gap-[theme(--spacing-fixed-6)_theme(--spacing-fixed-18)] m-[0] p-[theme(--spacing-fixed-12)_theme(--spacing-fixed-12)_theme(--spacing-fixed-12)_theme(--spacing-fixed-34)] [background:var(--surface)]">
+          <ol className="recovery-code-list display-grid grid-cols-2 gap-[theme(--spacing-fixed-6)_theme(--spacing-fixed-18)] m-[0] p-[theme(--spacing-fixed-12)_theme(--spacing-fixed-12)_theme(--spacing-fixed-12)_theme(--spacing-fixed-34)] [background:var(--surface)]">
             {codes.map((c) => (
               <li key={c}>
                 <code>{c}</code>
@@ -193,18 +202,10 @@ export function TwoFactorSettings({
             <button
               type="button"
               className="button compact"
-              onClick={() =>
-                void navigator.clipboard.writeText(codesText).then(
-                  () => setNotice(t("Codes kopiert", "Codes copied")),
-                  () =>
-                    setNotice(
-                      t(
-                        "Bitte die Codes von Hand kopieren.",
-                        "Please copy the codes by hand.",
-                      ),
-                    ),
-                )
-              }
+              onClick={async () => {
+                const copied = await copyToClipboard(codesText);
+                setNotice(copied ? t("Codes kopiert", "Codes copied") : t("Bitte die Codes von Hand kopieren.", "Please copy the codes by hand."));
+              }}
             >
               <Copy size={15} /> {t("Kopieren", "Copy")}
             </button>
@@ -326,7 +327,7 @@ export function TwoFactorSettings({
               type="button"
               className="button compact"
               disabled={!!busy || !confirm}
-              onClick={() => void regenerate()}
+              onClick={regenerate}
             >
               {t("Neue Wiederherstellungscodes", "New recovery codes")}
             </button>
@@ -336,7 +337,7 @@ export function TwoFactorSettings({
               disabled={
                 !!busy || !confirm || (status.required && !status.passkey)
               }
-              onClick={() => void disable()}
+              onClick={disable}
             >
               {t("Ausschalten", "Turn off")}
             </button>
@@ -347,7 +348,7 @@ export function TwoFactorSettings({
                 type="checkbox"
                 checked={status.afterPasskey}
                 disabled={!!busy || (status.afterPasskey && !confirm)}
-                onChange={(e) => void toggleAfterPasskey(e.target.checked)}
+                onChange={(e) => toggleAfterPasskey(e.target.checked)}
               />
               <span>
                 {t(
@@ -389,7 +390,7 @@ export function TwoFactorSettings({
             type="button"
             className="button"
             disabled={!!busy}
-            onClick={() => void begin()}
+            onClick={begin}
           >
             {busy === "setup" ? (
               <SpinnerGap className="spin" />
@@ -430,7 +431,7 @@ export function TwoFactorSettings({
             <StatusBadge tone={status.required ? "warn" : "off"}>{t("Aus", "Off")}</StatusBadge>
           ) : null)}
         {status && !enabled && !setup && !codes && (
-          <button type="button" className="button" disabled={!!busy} onClick={() => void begin()}>
+          <button type="button" className="button" disabled={!!busy} onClick={begin}>
             {busy === "setup" ? <SpinnerGap className="spin" /> : <ShieldCheck size={17} aria-hidden />}
             {t("Authenticator-App einrichten", "Set up an authenticator app")}
           </button>
@@ -454,10 +455,9 @@ export function TwoFactorSettings({
 // Signed in, but the instance requires a second factor first.
 export function TwoFactorRequired({ name, ...frame }: AuthFrame & { name: string }) {
   const t = useT();
-  const [passkeys, setPasskeys] = useState(false),
-    [busy, setBusy] = useState(false),
+  const passkeys = useHydrated() && browserSupportsWebAuthn();
+  const [busy, setBusy] = useState(false),
     [error, setError] = useState("");
-  useEffect(() => setPasskeys(browserSupportsWebAuthn()), []);
   const addPasskey = async () => {
     setBusy(true);
     setError("");
@@ -469,7 +469,7 @@ export function TwoFactorRequired({ name, ...frame }: AuthFrame & { name: string
       try {
         response = await startRegistration({ optionsJSON: options });
       } catch {
-        throw new Error(
+        throw new AuthNotice(
           t("Passkey wurde nicht angelegt.", "The passkey was not created."),
         );
       }
@@ -483,7 +483,7 @@ export function TwoFactorRequired({ name, ...frame }: AuthFrame & { name: string
       });
       location.reload();
     } catch (e) {
-      setError((e as Error).message);
+      setError(authMessage(e));
       setBusy(false);
     }
   };
@@ -513,7 +513,7 @@ export function TwoFactorRequired({ name, ...frame }: AuthFrame & { name: string
           type="button"
           className="button wide"
           disabled={busy}
-          onClick={() => void addPasskey()}
+          onClick={addPasskey}
         >
           {busy ? <SpinnerGap className="spin" /> : <Fingerprint size={19} />}
           {t("Stattdessen Passkey anlegen", "Add a passkey instead")}
@@ -524,12 +524,12 @@ export function TwoFactorRequired({ name, ...frame }: AuthFrame & { name: string
         className="text-button"
         onClick={async () => {
           // As every sign-out on this device (#501, modules/auth/ui/sign-out.ts).
-          await import("./sign-out").then((m) => m.clearAccountData()).catch(() => undefined);
+          await import("./sign-out").then((m) => m.clearAccountData()).catch((cause) => setError(authMessage(cause)));
           const done = await fetch("/api/auth/logout", { method: "POST" })
-            .then((r) => r.json() as Promise<{ redirect?: string }>)
-            .catch(() => ({}) as { redirect?: string });
+            .then((r): Promise<{ redirect?: string }> => r.json())
+            .catch(() => ({ redirect: "/" }));
           // Signed in through a reverse proxy: its portal signs out as well.
-          location.assign(done.redirect || "/");
+          location.assign(done?.redirect || "/");
         }}
       >
         <SignOut size={15} /> {t("Abmelden", "Sign out")}

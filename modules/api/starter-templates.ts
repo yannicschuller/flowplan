@@ -18,6 +18,7 @@ import { contentLocale } from "@/modules/platform/content-locale";
 import { starterSurvey } from "@/modules/forms/survey-server";
 import { forEachAsync } from "@/modules/shared/each-async";
 import { catalogRows } from "@/modules/templates/template-rows";
+import { isCellText } from "@/modules/database-model/empty-value";
 
 export const starterTemplates = templateCatalog;
 export type StarterTemplateKey = TemplateKey;
@@ -82,20 +83,24 @@ async function applyTemplatePages(parentId: string, userId: string, template: Ca
   for (const [i, spec] of specs.entries()) {
     const relations = new Set(spec.fields.filter((f) => f.type === "relation").map((f) => f.id));
     for (const row of rows[i])
-      for (const field of relations)
-        if (Array.isArray(row.cells[field])) row.cells[field] = (row.cells[field] as string[]).map((ref) => rowIds.get(ref)).filter(Boolean);
+      for (const field of relations) {
+        const refs = row.cells[field];
+        if (Array.isArray(refs)) row.cells[field] = refs.map((ref) => rowIds.get(ref)).filter(Boolean);
+      }
   }
   // The back side of each two-way link, from its front side.
   for (const [front, back] of template.links || []) {
     const a = at(front),
       b = at(back);
     for (const row of rows[a.index]) {
-      const linked = (row.cells[a.field] as string[] | undefined) || [];
-      for (const other of rows[b.index])
-        if (linked.includes(other.id)) {
-          const list = ((other.cells[b.field] as string[] | undefined) || []).filter((x) => x !== row.id);
-          other.cells[b.field] = [...list, row.id];
-        }
+      const linked = row.cells[a.field] || [];
+      for (const other of rows[b.index]) {
+        if (!Array.isArray(linked) && !isCellText(linked)) throw new TypeError("linked.includes is not a function");
+        if (!linked.includes(other.id)) continue;
+        const existing = other.cells[b.field] || [];
+        if (!Array.isArray(existing)) throw new TypeError("(other.cells[b.field] || []).filter is not a function");
+        other.cells[b.field] = [...existing.filter((x) => x !== row.id), row.id];
+      }
     }
   }
   for (const spec of specs) {

@@ -147,7 +147,7 @@ test("block comparison: unchanged, inserted, deleted and replaced blocks with a 
   });
   // Words inside a changed block are counted part by part.
   const grown = compareBlocks([p("Der Hund bellt")], [p("Der Hund schläft tief und fest")]);
-  assert.ok(typeof grown === "object");
+  assert.ok(grown instanceof Object);
   assert.deepEqual(grown.words, { added: 4, removed: 1 });
   assert.equal(grown.changes[0].type, "changed");
   // The same text as a heading instead of a paragraph is a structural
@@ -180,7 +180,7 @@ test("document comparison works on stored HTML and refuses documents that are to
   // Just below the cap the comparison still runs.
   const fewer = Array.from({ length: MAX_DIFF_WORDS / 2 - 1 }, (_, i) => `w${i}`).join(" ");
   const below = compareDocuments(`<p>${fewer}</p>`, `<p>${fewer}</p>`);
-  assert.ok(typeof below === "object" && below.words.added === 0);
+  assert.ok(below instanceof Object && below.words.added === 0);
   // Too many differing blocks: no comparison, but the documents were small enough.
   const many = (p: string) => Array.from({ length: 5000 }, (_, i) => `<p>${p}${i}</p>`).join("");
   assert.equal(compareDocuments(many("a"), many("b")), "edits");

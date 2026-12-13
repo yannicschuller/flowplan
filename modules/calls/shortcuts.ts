@@ -14,6 +14,7 @@
 //   Esc               out of the full view (lib: the call screen).
 // A global shortcut the person set to the same combination
 // (modules/ui/keymap.ts) wins: the call leaves it alone.
+import { z } from "zod";
 import { eventKey, type KeyLike } from "@/modules/ui/keymap";
 
 export type CallKeyAction = "mic" | "cam" | "talk" | "fullscreen";
@@ -48,14 +49,16 @@ export function callKeyAction(e: KeyLike & { repeat?: boolean }, ctx: CallKeyCon
   return null;
 }
 
+const callable = z.function();
+function hasClosest(target: EventTarget | null): target is EventTarget & Pick<Element, "closest"> {
+  if (!target || !(z.util.isObject(target) || Array.isArray(target) || callable.safeParse(target).success)) return false;
+  return "closest" in target && callable.safeParse(target.closest).success;
+}
+
 // Where focus is, as the call's shortcuts need it.
-export function focusContext(target: EventTarget | null): {
-  typing: boolean;
-  control: boolean;
-} {
-  const el = target as (Element & { isContentEditable?: boolean }) | null;
-  if (!el || typeof el.closest !== "function") return { typing: false, control: false };
-  const typing = !!el.isContentEditable || !!el.closest("input, textarea, select, [contenteditable=''], [contenteditable='true']");
-  const control = !typing && !!el.closest("button, a[href], summary, [role='button'], [role='menuitem'], [role='tab'], [role='checkbox'], [role='switch'], [role='option']");
+export function focusContext(target: EventTarget | null) {
+  if (!hasClosest(target)) return { typing: false, control: false };
+  const typing = ("isContentEditable" in target && !!target.isContentEditable) || !!target.closest("input, textarea, select, [contenteditable=''], [contenteditable='true']");
+  const control = !typing && !!target.closest("button, a[href], summary, [role='button'], [role='menuitem'], [role='tab'], [role='checkbox'], [role='switch'], [role='option']");
   return { typing, control };
 }

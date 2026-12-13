@@ -7,7 +7,7 @@ import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import { cn } from "../modules/ui/cn";
 import { TEXT_SIZES, UTILITY_GROUPS } from "../modules/ui/cn-theme.mjs";
-const { generate, OUT, THEME_CSS } = (await import("../scripts/cn-tables.mjs")) as { generate(): Promise<string>; OUT: string; THEME_CSS: string };
+const { generate, OUT, THEME_CSS } = await import("../scripts/cn-tables.mjs");
 
 test("the committed tables are current (pnpm run cn)", async () => {
   assert.equal(await generate(), readFileSync(OUT, "utf8"), `${OUT} is outdated: pnpm run cn`);
@@ -18,26 +18,32 @@ test("cn joins like clsx", () => {
 });
 
 test("the fork's type scale merges as font size, apart from text colour", () => {
-  assert.equal(cn("text-xs-plus text-foreground"), "text-xs-plus text-foreground");
-  assert.equal(cn("text-sm-plus text-muted-foreground"), "text-sm-plus text-muted-foreground");
-  assert.equal(cn("text-xs-plus text-sm"), "text-sm");
-  assert.equal(cn("text-sm text-md-plus"), "text-md-plus");
-  assert.equal(cn("text-md-plus text-2xs"), "text-2xs");
-  assert.equal(cn("text-muted-foreground text-foreground"), "text-foreground");
-  assert.equal(cn("text-base text-secondary-text"), "text-base text-secondary-text");
-  assert.equal(cn("text-md text-sm"), "text-sm");
+  const typeScaleCases: [string, string][] = [
+    ["text-xs-plus text-foreground", "text-xs-plus text-foreground"],
+    ["text-sm-plus text-muted-foreground", "text-sm-plus text-muted-foreground"],
+    ["text-xs-plus text-sm", "text-sm"],
+    ["text-sm text-md-plus", "text-md-plus"],
+    ["text-md-plus text-2xs", "text-2xs"],
+    ["text-muted-foreground text-foreground", "text-foreground"],
+    ["text-base text-secondary-text", "text-base text-secondary-text"],
+    ["text-md text-sm", "text-sm"],
+  ];
+  for (const [input, merged] of typeScaleCases) assert.equal(cn(input), merged);
 });
 
 test("conflicts: the later class wins", () => {
   assert.equal(cn("bg-surface", "bg-primary"), "bg-primary");
-  assert.equal(cn("hover:bg-surface hover:bg-primary"), "hover:bg-primary");
-  assert.equal(cn("hover:bg-surface bg-primary"), "hover:bg-surface bg-primary");
-  // Both theme radii and Tailwind's rounded-full share a conflict group.
-  assert.equal(cn("rounded-full rounded-md"), "rounded-md");
-  assert.equal(cn("rounded-md rounded-control"), "rounded-control");
-  assert.equal(cn("rounded-control rounded-full"), "rounded-full");
-  // A class named like a utility is merged as one: do not mix old classes with utilities.
-  assert.equal(cn("inline flex"), "flex");
+  const conflictCases: [string, string][] = [
+    ["hover:bg-surface hover:bg-primary", "hover:bg-primary"],
+    ["hover:bg-surface bg-primary", "hover:bg-surface bg-primary"],
+    // Both theme radii and Tailwind's rounded-full share a conflict group.
+    ["rounded-full rounded-md", "rounded-md"],
+    ["rounded-md rounded-control", "rounded-control"],
+    ["rounded-control rounded-full", "rounded-full"],
+    // A class named like a utility is merged as one: do not mix old classes with utilities.
+    ["inline flex", "flex"],
+  ];
+  for (const [input, merged] of conflictCases) assert.equal(cn(input), merged);
 });
 
 // A class from a group the tables lack must not be taken for one they keep:

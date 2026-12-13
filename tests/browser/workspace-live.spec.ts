@@ -25,7 +25,7 @@ async function person(browser: Browser, info: TestInfo) {
 test("a change by one person shows up for another without waiting for the timed refresh", async ({ browser }, info) => {
   const a = await person(browser, info),
     b = await person(browser, info);
-  const command = async (data: Record<string, unknown>) => {
+  const command = async <Input extends { action: string }>(data: Input) => {
     const response = await a.page.request.post("/api/command", { headers: { origin }, data });
     expect(response.ok(), await response.text()).toBe(true);
     return await response.json();

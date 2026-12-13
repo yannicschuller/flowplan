@@ -8,7 +8,8 @@ import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { Identity, Row } from "../modules/shared/types";
+import type { Identity } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-record-previews-"));
 const { id, run, one, all } = await import("../modules/platform/db");
 const { bootstrap, command, pageData } = await import("../modules/api/api");
@@ -17,10 +18,10 @@ const { documentPreview } = await import("../modules/document-model/document-pre
 
 const uid = id();
 await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, "Owner", "owner@example.com");
-const owner = { id: uid, name: "Owner", email: "owner@example.com", groups: [], isAdmin: false, disabled: 0, created_at: "" } as Identity;
+const owner: Identity = { id: uid, name: "Owner", email: "owner@example.com", groups: [], isAdmin: false, disabled: 0, created_at: "" };
 const wid = await createWorkspace(owner.id, "Previews");
 const space = (await bootstrap(owner, wid)).spaces[0].id;
-const db = ((await command(owner, { action: "page.create", workspaceId: wid, spaceId: space, title: "Notes", kind: "database" })) as { id: string }).id;
+const db = createdResult(await command(owner, { action: "page.create", workspaceId: wid, spaceId: space, title: "Notes", kind: "database" })).id;
 async function record(content = "", html?: string) {
   const rid = id();
   await run("INSERT INTO rows(id,page_id,cells,created_by,content) VALUES(?,?,?,?,?)", rid, db, JSON.stringify({ title: rid.slice(0, 4) }), owner.id, content);
@@ -31,7 +32,11 @@ const withDocument = await record("old legacy", '<p>Hello <strong>world</strong>
 const legacy = await record("Plain legacy\ntext");
 const empty = await record();
 const emptyDocument = await record("ignored", "");
-const open = async () => (await pageData(owner, db, { presence: false })) as unknown as { rows: Row[] };
+const open = async () => {
+  const data = await pageData(owner, db, { presence: false });
+  assert.ok("rows" in data && data.rows);
+  return data;
+};
 const expected = async (rid: string) => {
   const r = (await one<{ content: string; html: string | null }>("SELECT r.content,d.html FROM rows r LEFT JOIN row_documents d ON d.row_id=r.id WHERE r.id=?", rid))!;
   return documentPreview(r.html ?? r.content ?? "");
@@ -39,7 +44,7 @@ const expected = async (rid: string) => {
 async function check(label: string) {
   const data = await open();
   for (const row of data.rows) {
-    assert.deepEqual(row.preview, await expected(row.id), `${label}: ${row.cells.title}`);
+    assert.deepEqual(row.preview, await expected(row.id), `${label}: ${String(row.cells.title)}`);
     assert.ok("content" in row, `${label}: the content stays`);
   }
   return data;

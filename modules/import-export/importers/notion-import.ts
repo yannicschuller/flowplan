@@ -21,7 +21,7 @@ const refuseDemo = (user: Identity) => {
   if (user.demo) throw new HttpError(403, "Hier nicht verfügbar.");
 };
 
-export async function listNotion(user: Identity, workspaceId: string, spaceId: string, token: unknown, test: NotionClientOptions = {}) {
+export async function listNotion(user: Identity, workspaceId: string, spaceId: string, token: Parameters<typeof checkNotionToken>[0], test: NotionClientOptions = {}) {
   refuseDemo(user);
   await requireSpace(user, workspaceId, spaceId);
   return { items: await listNotionRoots(checkNotionToken(token), test) };
@@ -31,7 +31,7 @@ export async function importNotion(
   user: Identity,
   workspaceId: string,
   spaceId: string,
-  token: unknown,
+  token: Parameters<typeof checkNotionToken>[0],
   items: { id: string; kind: "page" | "database" }[],
   test: NotionClientOptions = {},
 ): Promise<ImportResult> {

@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { createdResult } from "./helpers/created-result";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -19,29 +20,29 @@ enterContentLocale("de");
 async function person(name: string): Promise<Identity> {
   const uid = id();
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${name}@example.test`);
-  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" } as Identity;
+  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" };
 }
 // A family: Ada owns the workspace, Ben is a member with his own private space.
 const ada = await person("Ada"),
   ben = await person("Ben");
 const wid = await createWorkspace(ada.id, "Familie");
 await run("INSERT INTO members VALUES(?,?,?)", wid, ben.id, "editor");
-const as = (user: Identity) => async (b: Record<string, unknown>) => (await command(user, { workspaceId: wid, ...b })) as Record<string, unknown>;
+const as = (user: Identity) => async <Input extends { action: string }>(b: Input) => await command(user, { workspaceId: wid, ...b });
 const shared = (await bootstrap(ada, wid)).spaces[0].id;
-const benSpace = String((await as(ben)({ action: "space.create", name: "Ben privat", private: true })).id);
+const benSpace = createdResult(await as(ben)({ action: "space.create", name: "Ben privat", private: true })).id;
 const write = async (pageId: string, html: string) => await run("UPDATE documents SET html=?,state=? WHERE page_id=?", html, htmlState(html), pageId);
 
-const house = String((await as(ada)({ action: "page.create", spaceId: shared, title: "Haus", kind: "document" })).id);
-const car = String((await as(ada)({ action: "page.create", spaceId: shared, title: "Auto", kind: "document" })).id);
-const heating = String((await as(ada)({ action: "page.create", spaceId: shared, title: "Heizung", kind: "document", parentId: house })).id);
+const house = createdResult(await as(ada)({ action: "page.create", spaceId: shared, title: "Haus", kind: "document" })).id;
+const car = createdResult(await as(ada)({ action: "page.create", spaceId: shared, title: "Auto", kind: "document" })).id;
+const heating = createdResult(await as(ada)({ action: "page.create", spaceId: shared, title: "Heizung", kind: "document", parentId: house })).id;
 await write(heating, `<p>Siehe <a href="/#page=${car}">Auto</a> und <a href="https://flowplan.example.test/#page=${house}">Haus</a>.</p>`);
 await as(ada)({ action: "comment.create", pageId: car, body: "TÜV im März" });
-const diary = String((await as(ben)({ action: "page.create", spaceId: benSpace, title: "Tagebuch", kind: "document" })).id);
+const diary = createdResult(await as(ben)({ action: "page.create", spaceId: benSpace, title: "Tagebuch", kind: "document" })).id;
 await write(diary, "<p>Nur für mich.</p>");
 
 test("a space becomes one ZIP: a folder per top-level page, relative links, an index", async () => {
   const result = await exportMarkdown(ben, { spaceId: shared, format: "zip", includeSubpages: false, history: true });
-  const files = await readExportZip(result.bytes as Buffer);
+  const files = await readExportZip(result.bytes);
   const names = [...files.keys()];
   const houseDir = `Haus-${house.slice(0, 8)}`,
     carDir = `Auto-${car.slice(0, 8)}`;
@@ -67,12 +68,12 @@ test("a space becomes one ZIP: a folder per top-level page, relative links, an i
 test("only who may read the space exports it, and only as a ZIP", async () => {
   // Ada owns the workspace but Ben's space is private: no export for her.
   await assert.rejects(exportMarkdown(ada, { spaceId: benSpace, format: "zip", includeSubpages: false }), /Keine Berechtigung für diesen Bereich/);
-  const own = await readExportZip((await exportMarkdown(ben, { spaceId: benSpace, format: "zip", includeSubpages: false })).bytes as Buffer);
+  const own = await readExportZip((await exportMarkdown(ben, { spaceId: benSpace, format: "zip", includeSubpages: false })).bytes);
   assert.match(own.get(`Tagebuch-${diary.slice(0, 8)}/index.md`)!.toString("utf8"), /Nur für mich/);
   await assert.rejects(exportMarkdown(ben, { spaceId: shared, format: "markdown", includeSubpages: false }), /nur als ZIP/);
   await assert.rejects(exportMarkdown(ben, { spaceId: shared, pageId: house, format: "zip", includeSubpages: false }), /Entweder/);
   await assert.rejects(exportMarkdown(ben, { spaceId: id(), format: "zip", includeSubpages: false }), /Bereich nicht gefunden/);
   // A single page keeps its layout (index.md at the top).
-  const page = await readExportZip((await exportMarkdown(ada, { pageId: house, format: "zip", includeSubpages: true })).bytes as Buffer);
+  const page = await readExportZip((await exportMarkdown(ada, { pageId: house, format: "zip", includeSubpages: true })).bytes);
   assert.ok(page.has("index.md") && [...page.keys()].some((n) => n.startsWith("pages/")));
 });

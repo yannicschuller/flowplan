@@ -1,9 +1,11 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { z } from "zod";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Identity, Page } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-activity-"));
 const { run, id, all, one } = await import("../modules/platform/db");
 const { createWorkspace } = await import("../modules/workspaces/seed");
@@ -14,22 +16,27 @@ const { withActivity, visitPage } = await import("../modules/documents/page-acti
 const person = async (name: string) => {
   const uid = id();
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${name}@example.test`);
-  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" } as Identity;
+  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" } satisfies Identity;
 };
 const anna = await person("Anna");
 const ben = await person("Ben");
 const wid = await createWorkspace(anna.id, "Team");
 await run("INSERT INTO members VALUES(?,?,?)", wid, ben.id, "editor");
 const space = (await bootstrap(anna, wid)).spaces[0].id;
-const pageId = (
-  (await command(anna, { action: "page.create", workspaceId: wid, spaceId: space, title: "Plan", kind: "document" })) as { id: string }
-).id;
-const open = async (user: Identity) =>
-  (await withActivity(user, (await pageData(user, pageId)) as Parameters<typeof withActivity>[1])) as Awaited<ReturnType<typeof withActivity>> & {
-    sinceVisit: { editors: string[]; changes: { type: string }[] | null } | null;
-    readers: { name: string; current: boolean; self: boolean }[];
-    following: boolean;
-  };
+const pageId = createdResult(await command(anna, { action: "page.create", workspaceId: wid, spaceId: space, title: "Plan", kind: "document" })).id;
+const activity = z.object({
+  sinceVisit: z.object({ editors: z.array(z.string()), changes: z.array(z.object({ type: z.string() })).nullable() }).nullable(),
+  readers: z.array(z.object({ name: z.string(), current: z.boolean(), self: z.boolean() })),
+  following: z.boolean(),
+});
+function assertActivity(data: Awaited<ReturnType<typeof pageData>>): asserts data is typeof data & z.infer<typeof activity> {
+  activity.parse(data);
+}
+const open = async (user: Identity) => {
+  const data = await withActivity(user, await pageData(user, pageId));
+  assertActivity(data);
+  return data;
+};
 const sync = async (user: Identity, html: string) => {
   const generation = String((await one<{ generation: string }>("SELECT generation FROM documents WHERE page_id=?", pageId))!.generation);
   await run("UPDATE documents SET state=NULL,html='' WHERE page_id=?", pageId);
@@ -86,7 +93,7 @@ test("readers show who opened the page and whether they saw the latest state", a
   await run("UPDATE page_edits SET at=? WHERE user_id=?", Date.now() + 60_000, anna.id);
   assert.equal((await open(anna)).readers.find((r) => r.name === "Ben")!.current, false);
   // Recently viewed pages on the start page.
-  const visits = ((await bootstrap(ben, wid)) as { recentVisits: { pageId: string }[] }).recentVisits;
+  const visits = (await bootstrap(ben, wid)).recentVisits;
   assert.equal(visits[0].pageId, pageId);
 });
 
@@ -99,13 +106,13 @@ test("unfollowing stops notifications", async () => {
 });
 
 test("changed records since the last visit count only records the person may see (#508)", async () => {
-  const db = ((await command(anna, { action: "page.create", workspaceId: wid, spaceId: space, title: "Fälle", kind: "database" })) as { id: string }).id;
+  const db = createdResult(await command(anna, { action: "page.create", workspaceId: wid, spaceId: space, title: "Fälle", kind: "database" })).id;
   const since = async (user: Identity) =>
     await visitPage(user, (await one<Page>("SELECT * FROM pages WHERE id=?", db))!, null);
   await since(ben);
   await run("UPDATE page_visits SET seen_at=? WHERE user_id=? AND page_id=?", Date.now() - 10_000, ben.id, db);
   for (let i = 0; i < 3; i++) {
-    const rowId = ((await command(anna, { action: "row.create", pageId: db, cells: { title: `privat-${i}` } })) as { id: string }).id;
+    const rowId = createdResult(await command(anna, { action: "row.create", pageId: db, cells: { title: `privat-${i}` } })).id;
     await command(anna, { action: "row.access", pageId: db, rowId, access: "private", grants: [] });
   }
   await command(anna, { action: "row.create", pageId: db, cells: { title: "offen" } });

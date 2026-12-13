@@ -5,6 +5,7 @@
 // still import.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { z } from "zod";
 import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -18,10 +19,10 @@ const { exportArchive, importArchive, jsonExportWorkspace, readZip, writeZip } =
 const fonts = await import("../modules/appearance/workspace-fonts");
 const { workspaceLinkRules } = await import("../modules/editor-kit/auto-link-rules");
 
-async function account(name: string) {
+async function account(name: string): Promise<Identity> {
   const uid = id();
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${name}@example.test`);
-  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" } as Identity;
+  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" };
 }
 const owner = await account("settings-owner"),
   restorer = await account("settings-restorer");
@@ -42,7 +43,7 @@ const manifest = JSON.parse(entries.get("flowplan.json")!.toString("utf8"));
 const sha256 = (b: Buffer) => createHash("sha256").update(b).digest("hex");
 // A copy of the archive with a changed manifest (and files).
 async function crafted(change: (m: typeof manifest, files: Map<string, Buffer>) => void) {
-  const copy = new Map([...entries].map(([k, v]) => [k, v as Buffer]));
+  const copy = new Map([...entries].map(([k, v]) => [k, v]));
   const m = structuredClone(manifest);
   change(m, copy);
   copy.set("flowplan.json", Buffer.from(JSON.stringify(m)));
@@ -176,7 +177,8 @@ test("the JSON export carries the look and the link rules; its import checks the
   const target = await createWorkspace(restorer.id, "JSON-Ziel");
   const targetSpace = (await one<{ id: string }>("SELECT id FROM spaces WHERE workspace_id=?", target))!;
   exported.workspace.linkRules.push({ pattern: "(a+)+", template: "https://x.example/{match}" });
-  const result = (await command(restorer, { action: "workspace.import", workspaceId: target, spaceId: targetSpace.id, backup: exported })) as { omittedSettings: unknown };
+  const imported = z.object({ pages: z.number(), omittedSettings: z.unknown() });
+  const result = imported.parse(await command(restorer, { action: "workspace.import", workspaceId: target, spaceId: targetSpace.id, backup: exported }));
   assert.deepEqual(result.omittedSettings, { linkRules: 1, fonts: 0, theme: 0, printPresets: 0 });
   assert.deepEqual((await workspaceLinkRules(target)).map((r) => r.pattern), [JIRA.pattern, ISSUES.pattern]);
   // Uploaded faces are only in the ZIP archive: that slot stays at the default.
@@ -185,7 +187,7 @@ test("the JSON export carries the look and the link rules; its import checks the
   const old = await createWorkspace(restorer.id, "JSON-Alt");
   const oldSpace = (await one<{ id: string }>("SELECT id FROM spaces WHERE workspace_id=?", old))!;
   const { workspace: _w, ...older } = exported;
-  const plain = (await command(restorer, { action: "workspace.import", workspaceId: old, spaceId: oldSpace.id, backup: older })) as { pages: number; omittedSettings: unknown };
+  const plain = imported.parse(await command(restorer, { action: "workspace.import", workspaceId: old, spaceId: oldSpace.id, backup: older }));
   assert.ok(plain.pages >= 1);
   assert.deepEqual(plain.omittedSettings, { linkRules: 0, fonts: 0, theme: 0, printPresets: 0 });
   assert.deepEqual(await workspaceLinkRules(old), []);

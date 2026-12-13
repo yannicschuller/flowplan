@@ -5,11 +5,14 @@
 // and the look in workspace archives.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { z } from "zod";
+import { statusOrZod } from "./helpers/rejection";
 import { existsSync, mkdtempSync, readdirSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import postcss from "postcss";
 import type { Identity } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-workspace-theme-"));
 const { run, id, one } = await import("../modules/platform/db");
 const { createWorkspace } = await import("../modules/workspaces/seed");
@@ -21,10 +24,10 @@ const fonts = await import("../modules/appearance/workspace-fonts");
 const catalogue = await import("../modules/appearance/theme-fonts");
 const shareFontRoute = await import("../app/api/share/[token]/fonts/[fontId]/handler");
 
-async function account(name: string, extra: Partial<Identity> = {}) {
+async function account(name: string, extra: Partial<Identity> = {}): Promise<Identity> {
   const uid = id();
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${name}@example.test`);
-  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "", ...extra } as Identity;
+  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "", ...extra };
 }
 const owner = await account("look-owner"),
   editor = await account("look-editor"),
@@ -41,8 +44,12 @@ const inter = readFileSync(join(FONT_DIR, "inter-latin-wght-normal.woff2"));
 const plexMono = readFileSync(join(FONT_DIR, "ibm-plex-mono-latin-400-normal.woff2"));
 const file = (bytes: Buffer, name = "Hausschrift.woff2") => ({ name, bytes });
 const upload = async (user: Identity, workspaceId: string, bytes: Buffer, name?: string) => await fonts.uploadWorkspaceFont(user, workspaceId, { name, file: file(bytes) });
-const rejects = async (fn: () => Promise<unknown>, status: number) =>
-  await assert.rejects(fn, (e: unknown) => (e as { status?: number }).status === status || (status === 400 && (e as Error).name === "ZodError"));
+const workspaceLook = z.object({ theme: z.unknown(), fonts: z.array(z.object({ id: z.string(), name: z.string() })) });
+function assertWorkspaceLook(value: Awaited<ReturnType<typeof command>>): asserts value is z.infer<typeof workspaceLook> {
+  workspaceLook.parse(value);
+}
+const rejects = async <T>(fn: () => Promise<T>, status: number) =>
+  await assert.rejects(fn, statusOrZod(status));
 
 // ---- Palette and contrast ----
 
@@ -185,7 +192,8 @@ test("inline code's accent keeps 4.5:1 on its tint over every background preset,
   const over = (rgba: string, bg: string) => {
     const [r, g, b, a] = /rgba\(([^)]+)\)/.exec(rgba)![1].split(",").map(Number);
     const base = theme.parseHex(bg).map((v) => v * 255);
-    return theme.toHex([r, g, b].map((c, i) => (c * a + base[i] * (1 - a)) / 255) as [number, number, number]);
+    const blend = (c: number, i: number) => (c * a + base[i] * (1 - a)) / 255;
+    return theme.toHex([blend(r, 0), blend(g, 1), blend(b, 2)]);
   };
   const modes = { light: ":root", dark: '[data-theme="dark"]' };
   for (const mode of ["light", "dark"] as const) {
@@ -330,7 +338,8 @@ test("faces are listed by name, ignoring case, then in upload order; owners rena
   const foreign = await upload(stranger, other, inter, "Ord fremd");
   await rejects(() => command(owner, { action: "workspace.font.rename", workspaceId: wid, fontId: foreign.id, name: "Ord x" }), 404);
   await rejects(() => command(editor, { action: "workspace.font.rename", workspaceId: wid, fontId: b.id, name: "Ord x" }), 403);
-  const renamed = (await command(owner, { action: "workspace.font.rename", workspaceId: wid, fontId: c.id, name: "  Ord 0  " })) as import("../modules/appearance/workspace-theme").WorkspaceLook;
+  const renamed = await command(owner, { action: "workspace.font.rename", workspaceId: wid, fontId: c.id, name: "  Ord 0  " });
+  assertWorkspaceLook(renamed);
   assert.equal(renamed.fonts.find((f) => f.id === c.id)?.name, "Ord 0");
   assert.deepEqual((await listed()).map((f) => f.id), [c.id, a1.id, a2.id, b.id]);
   for (const fid of ids) await command(owner, { action: "workspace.font.delete", workspaceId: wid, fontId: fid });
@@ -347,7 +356,8 @@ test("only owners set the look; tokens follow the usual rules; everyone gets it 
   await rejects(() => command({ ...owner, apiScope: "read" }, { action: "workspace.theme", workspaceId: wid, theme: look }), 403);
   await rejects(() => command(owner, { action: "workspace.theme", workspaceId: wid, theme: { ...look, accent: "url(x)" } }), 400);
   await rejects(() => command(owner, { action: "workspace.theme", workspaceId: wid, theme: { customCss: "body{}" } }), 400);
-  const saved = (await command({ ...owner, apiScope: "write" }, { action: "workspace.theme", workspaceId: wid, theme: look })) as import("../modules/appearance/workspace-theme").WorkspaceLook;
+  const saved = await command({ ...owner, apiScope: "write" }, { action: "workspace.theme", workspaceId: wid, theme: look });
+  assertWorkspaceLook(saved);
   assert.deepEqual(saved.theme, { ...look, accent: "#0f766e" });
   assert.ok(await one("SELECT 1 FROM audit WHERE action='workspace.theme' AND resource_id=?", wid), "recorded in the activity log");
   for (const user of [owner, editor, guest]) {
@@ -357,7 +367,9 @@ test("only owners set the look; tokens follow the usual rules; everyone gets it 
     assert.ok(!boot.workspaces.some((w) => "theme" in w), "the raw column stays out of the list");
   }
   // Members read the full list of faces (settings); others do not.
-  assert.ok(Array.isArray(((await command(editor, { action: "workspace.look", workspaceId: wid })) as { fonts: unknown[] }).fonts));
+  const listed = await command(editor, { action: "workspace.look", workspaceId: wid });
+  assertWorkspaceLook(listed);
+  assert.ok(Array.isArray(listed.fonts));
   await rejects(() => command(stranger, { action: "workspace.look", workspaceId: wid }), 403);
 });
 
@@ -370,7 +382,8 @@ test("a look may use only the workspace's own uploaded faces; deleting one reset
   assert.deepEqual(boot.look.fonts.map((f) => f.id), [own.id], "the bootstrap carries the faces in use");
   await rejects(() => command(editor, { action: "workspace.font.delete", workspaceId: wid, fontId: own.id }), 403);
   await rejects(() => command(owner, { action: "workspace.font.delete", workspaceId: wid, fontId: foreign.id }), 404);
-  const after = (await command(owner, { action: "workspace.font.delete", workspaceId: wid, fontId: own.id })) as import("../modules/appearance/workspace-theme").WorkspaceLook;
+  const after = await command(owner, { action: "workspace.font.delete", workspaceId: wid, fontId: own.id });
+  assertWorkspaceLook(after);
   assert.deepEqual(after.theme, { accent: "#7c3aed", fonts: { mono: "fira-code" } });
   assert.ok(!after.fonts.some((f) => f.id === own.id));
   // Back to Flowplan's own look.
@@ -402,7 +415,7 @@ test("members and guests fetch the workspace's faces, nobody else; publications 
   assert.equal(response.headers.get("x-content-type-options"), "nosniff");
   // A published page of the workspace serves its faces, not another's.
   const sid = (await bootstrap(owner, wid)).spaces[0].id;
-  const pid = ((await command(owner, { action: "page.create", workspaceId: wid, spaceId: sid, title: "Öffentlich" })) as { id: string }).id;
+  const pid = createdResult(await command(owner, { action: "page.create", workspaceId: wid, spaceId: sid, title: "Öffentlich" })).id;
   await command(owner, { action: "page.publish", pageId: pid, enabled: true });
   const token = (await one<{ public_token: string }>("SELECT public_token FROM pages WHERE id=?", pid))!.public_token;
   const fetchFont = async (fontId: string) =>

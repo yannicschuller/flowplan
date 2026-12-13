@@ -33,7 +33,7 @@ export const openNextPageEmbed = () => {
 
 function EmbedNodeView({ node, editor, getPos, extension }: NodeViewProps) {
   const editable = useEditorEditable(editor);
-  const options = extension.options as Options;
+  const options: Options = extension.options;
   const [startOpen] = useState(() => {
     const open = openNext;
     openNext = false;

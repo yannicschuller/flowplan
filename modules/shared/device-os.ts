@@ -66,7 +66,7 @@ let cached: DeviceOS | null = null;
 export function currentOS(): DeviceOS {
   if (typeof navigator === "undefined") return "unknown";
   if (cached) return cached;
-  const nav = navigator as Navigator & { userAgentData?: { platform?: string } };
+  const nav: Navigator & { userAgentData?: { platform?: string } } = navigator;
   cached = detectOS({
     uaPlatform: nav.userAgentData?.platform,
     platform: nav.platform,

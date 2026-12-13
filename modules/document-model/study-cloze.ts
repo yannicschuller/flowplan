@@ -80,7 +80,7 @@ export function parseClozeText(text: string): ClozeSegment[] {
     plain += text.slice(i, at);
     if (plain) out.push({ type: "text", text: plain });
     plain = "";
-    out.push({ type: "cloze", n, answer, ...(hint?.trim() ? { hint: hint.trim() } : {}) });
+    out.push({ type: "cloze", n, answer, ...(!!hint?.trim() && { hint: hint.trim() }) });
     i = j;
   }
   plain += text.slice(i);

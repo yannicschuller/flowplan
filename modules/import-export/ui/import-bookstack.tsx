@@ -9,12 +9,13 @@
 // progress the page around shows (`wait`). Address and token stay in this
 // component's state until the import has started and are cleared then;
 // the server keeps the token only while the job runs.
-import { useState } from "react";
+import { z } from "zod";
+import { useRef, useState } from "react";
 import { Books, BookOpen } from "@phosphor-icons/react";
-import { serverMessage } from "@/modules/i18n/server-message";
+import { actionMessage, importMessage, importResponse } from "./action-error";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { requireConnection } from "@/modules/ui/ui/ui";
-import { warningText } from "./import-client";
+import { warningText, type ImportOutcome } from "./import-client";
 
 type Listing = { shelves: { id: number; name: string; books: { id: number; name: string }[] }[]; books: { id: number; name: string }[] };
 export type BookStackPreview = {
@@ -30,7 +31,12 @@ export type BookStackPreview = {
   tooMany?: boolean;
 };
 
-export function ImportBookStack({
+type BookStackJob = Partial<BookStackPreview & ImportOutcome> & { folders?: number };
+export type BookStackCounts = Partial<BookStackPreview> & { warnings: string[] };
+
+export type BookStackAction = { action: "list" } | { action: "preview" | "import"; shelves: number[]; books: number[] };
+
+export function ImportBookStack<Result extends BookStackJob>({
   workspaceId,
   spaceId,
   canWrite,
@@ -44,8 +50,8 @@ export function ImportBookStack({
   canWrite: boolean;
   busy: boolean;
   // Waits for a started job with progress and answers with its result.
-  wait: (job: string) => Promise<unknown>;
-  onImported: (result: unknown) => Promise<void> | void;
+  wait: (job: string) => Promise<Result>;
+  onImported: (result: Result) => Promise<void> | void;
   onError: (message: string) => void;
 }) {
   const t = useT();
@@ -55,67 +61,66 @@ export function ImportBookStack({
   const [listing, setListing] = useState<Listing | null>(null);
   const [shelves, setShelves] = useState<Set<number>>(new Set());
   const [books, setBooks] = useState<Set<number>>(new Set());
-  const [preview, setPreview] = useState<BookStackPreview | null>(null);
+  const [preview, setPreview] = useState<BookStackCounts | null>(null);
   const [loading, setLoading] = useState(false);
-  const post = async (body: Record<string, unknown>) => {
+  const post = async (body: BookStackAction) => {
     requireConnection();
     const response = await fetch("/api/import/bookstack", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ workspaceId, spaceId, url, tokenId, tokenSecret, ...body }),
     });
-    const data = (await response.json().catch(() => null)) as ({ error?: string; job?: string } & Partial<Listing>) | null;
-    if (!response.ok) throw new Error(serverMessage(data?.error) || String(response.status));
-    return data || {};
+    const data: { job?: string } & Partial<Listing> = await importResponse(response);
+    return data;
   };
-  const failed = (error: unknown) => onError((error as Error).message === "network" ? t("Keine Verbindung zum Server.", "No connection to the server.") : (error as Error).message);
+  const active = useRef(false);
+  const perform = async (work: () => Promise<void>) => {
+    if (active.current) return;
+    active.current = true;
+    setLoading(true);
+    try {
+      await work();
+    } catch (error) {
+      onError(error instanceof Error && error.message === "network" ? t("Keine Verbindung zum Server.", "No connection to the server.") : importMessage(error, null, tokenId, tokenSecret, url));
+    } finally {
+      active.current = false;
+      setLoading(false);
+    }
+  };
   const changed = () => {
     setListing(null);
     setPreview(null);
   };
-  const load = async () => {
-    setLoading(true);
-    try {
-      const found = (await post({ action: "list" })) as Listing;
-      setListing({ shelves: found.shelves || [], books: found.books || [] });
-      setShelves(new Set((found.shelves || []).map((s) => s.id)));
-      setBooks(new Set([...(found.shelves || []).flatMap((s) => s.books.map((b) => b.id)), ...(found.books || []).map((b) => b.id)]));
-      setPreview(null);
-    } catch (error) {
-      failed(error);
-    } finally {
-      setLoading(false);
-    }
-  };
+  const load = () => perform(async () => {
+    const { shelves, books } = await post({ action: "list" });
+    if (!shelves || !books) throw new Error();
+    setListing({ shelves, books });
+    setShelves(new Set(shelves.map((s) => s.id)));
+    setBooks(new Set([...shelves.flatMap((s) => s.books.map((b) => b.id)), ...books.map((b) => b.id)]));
+    setPreview(null);
+  });
   const choice = () => ({ shelves: [...shelves], books: [...books] });
-  const check = async () => {
-    try {
-      const { job } = await post({ action: "preview", ...choice() });
-      if (job) setPreview((await wait(job)) as BookStackPreview);
-    } catch (error) {
-      failed(error);
-    }
-  };
-  const start = async () => {
-    let job: string | undefined;
-    try {
-      job = (await post({ action: "import", ...choice() })).job;
-    } catch (error) {
-      failed(error);
-      return;
-    }
+  const check = () => perform(async () => {
+    const { job } = await post({ action: "preview", ...choice() });
+    const id = z.string().min(1).parse(job);
+    const result = await wait(id);
+    if (!Array.isArray(result?.warnings)) throw new Error();
+    setPreview({ ...result, warnings: result.warnings });
+  });
+  const start = () => perform(async () => {
+    const { job } = await post({ action: "import", ...choice() });
+    const id = z.string().min(1).parse(job);
     // The server has the token for the job; the page forgets it.
     setTokenId("");
     setTokenSecret("");
-    setListing(null);
-    setPreview(null);
-    if (!job) return;
+    changed();
+    const result = await wait(id);
     try {
-      await onImported(await wait(job));
+      await onImported(result);
     } catch (error) {
-      failed(error);
+      onError(actionMessage(error, undefined, tokenId, tokenSecret, url));
     }
-  };
+  });
   const toggleShelf = (id: number) => {
     const shelf = listing?.shelves.find((s) => s.id === id);
     const on = !shelves.has(id);
@@ -149,7 +154,7 @@ export function ImportBookStack({
   const bookBox = (book: { id: number; name: string }, key: string) => (
     <li key={key}>
       <label>
-        <input type="checkbox" checked={books.has(book.id)} onChange={() => toggleBook(book.id)} disabled={busy} />
+        <input type="checkbox" checked={books.has(book.id)} onChange={() => toggleBook(book.id)} disabled={disabled} />
         <BookOpen aria-hidden />
         <span className="ws-break wrap-anywhere">{book.name}</span>
       </label>
@@ -174,8 +179,8 @@ export function ImportBookStack({
           )}
         </span>
       </p>
-      <div className="ws-form [display:grid] gap-fixed-14 ws-form-inline [align-items:start]">
-        <div className="ws-field [display:grid] gap-fixed-6 min-w-[0]">
+      <div className="ws-form display-grid gap-fixed-14 ws-form-inline [align-items:start]">
+        <div className="ws-field display-grid gap-fixed-6 min-w-[0]">
           <label htmlFor="import-bookstack-url">{t("Adresse von BookStack", "BookStack address")}</label>
           <input
             id="import-bookstack-url"
@@ -193,7 +198,7 @@ export function ImportBookStack({
             disabled={disabled}
           />
         </div>
-        <div className="ws-field [display:grid] gap-fixed-6 min-w-[0]">
+        <div className="ws-field display-grid gap-fixed-6 min-w-[0]">
           <label htmlFor="import-bookstack-id">{t("Token-ID", "Token ID")}</label>
           <input
             id="import-bookstack-id"
@@ -209,7 +214,7 @@ export function ImportBookStack({
             disabled={disabled}
           />
         </div>
-        <div className="ws-field [display:grid] gap-fixed-6 min-w-[0]">
+        <div className="ws-field display-grid gap-fixed-6 min-w-[0]">
           <label htmlFor="import-bookstack-secret">{t("Token-Secret", "Token secret")}</label>
           <input
             id="import-bookstack-secret"
@@ -226,7 +231,7 @@ export function ImportBookStack({
           />
         </div>
         <div className="ws-form-actions">
-          <button type="button" className="button" onClick={() => void load()} disabled={disabled || !ready}>
+          <button type="button" className="button" onClick={load} disabled={disabled || !ready}>
             {loading ? t("Wird geladen …", "Loading …") : t("Regale und Bücher laden", "Load shelves and books")}
           </button>
         </div>
@@ -243,7 +248,7 @@ export function ImportBookStack({
               {listing.shelves.map((shelf) => (
                 <li key={`shelf-${shelf.id}`}>
                   <label>
-                    <input type="checkbox" checked={shelves.has(shelf.id)} onChange={() => toggleShelf(shelf.id)} disabled={busy} />
+                    <input type="checkbox" checked={shelves.has(shelf.id)} onChange={() => toggleShelf(shelf.id)} disabled={disabled} />
                     <Books aria-hidden />
                     <span className="ws-break wrap-anywhere">{shelf.name}</span>
                     <small>{t("Regal", "Shelf")}</small>
@@ -266,10 +271,10 @@ export function ImportBookStack({
             )}
           </p>
           <div className="import-sources-actions flex gap-fixed-8 flex-wrap">
-            <button type="button" className="button" onClick={() => setListing(null)}>
+            <button type="button" className="button" disabled={loading} onClick={() => setListing(null)}>
               {t("Abbrechen", "Cancel")}
             </button>
-            <button type="button" className="button primary" onClick={() => void check()} disabled={!canWrite || !books.size}>
+            <button type="button" className="button primary" onClick={check} disabled={disabled || !books.size}>
               {t("Prüfen", "Check")}
             </button>
           </div>
@@ -286,9 +291,9 @@ export function ImportBookStack({
             <li>{t(`${preview.images} Bilder`, `${preview.images} images`)}</li>
             <li>
               {t(`${preview.attachments} Anhänge`, `${preview.attachments} attachments`)}
-              {preview.links > 0 && t(` und ${preview.links} Links`, ` and ${preview.links} links`)}
+              {(preview.links ?? 0) > 0 && t(` und ${preview.links} Links`, ` and ${preview.links} links`)}
             </li>
-            {preview.tags > 0 && <li>{t(`${preview.tags} Tags`, `${preview.tags} tags`)}</li>}
+            {(preview.tags ?? 0) > 0 && <li>{t(`${preview.tags} Tags`, `${preview.tags} tags`)}</li>}
           </ul>
           {preview.warnings.length > 0 && (
             <ul className="import-sources-warnings text-muted-foreground [font-size:var(--text-md)]">
@@ -298,10 +303,10 @@ export function ImportBookStack({
             </ul>
           )}
           <div className="import-sources-actions flex gap-fixed-8 flex-wrap">
-            <button type="button" className="button" onClick={() => setPreview(null)}>
+            <button type="button" className="button" disabled={loading} onClick={() => setPreview(null)}>
               {t("Zurück", "Back")}
             </button>
-            <button type="button" className="button primary" onClick={() => void start()} disabled={!canWrite || preview.tooMany || !preview.books}>
+            <button type="button" className="button primary" onClick={start} disabled={disabled || preview.tooMany || !preview.books}>
               {t("Importieren", "Import")}
             </button>
           </div>

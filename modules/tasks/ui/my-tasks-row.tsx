@@ -197,7 +197,7 @@ export function TaskRow({
         )}
         {fresh && !checked && (
           <span
-            className="inline-block ml-2 py-px px-1.5 rounded-control bg-blue-tint text-primary text-xs font-[650] align-[0.0625rem]"
+            className="inline-block ml-2 py-px px-1.5 rounded-control bg-blue-tint text-primary text-xs font-demibold align-[0.0625rem]"
             title={t("Dir gegeben seit deinem letzten Besuch hier", "Given to you since your last visit here")}>
             {t("Neu", "New||task")}
           </span>

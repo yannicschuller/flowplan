@@ -1,3 +1,4 @@
+import { z } from "zod";
 // The error details of the monitoring as the browser gets them
 // (modules/platform/error-details.ts errorDetails), the internal plain-text report of a
 // group, and the public report for a GitHub issue (publicReport,
@@ -89,7 +90,8 @@ export function issueReport(g: Pick<ErrorGroupView, "kind" | "route" | "action" 
 
 // The repository issues go to (.github/ISSUE_TEMPLATE/bug_report.yml).
 export const ISSUE_REPOSITORY = "anhdd-kuro/knote";
-export const isErrorSignature = (value: unknown): value is string => typeof value === "string" && /^fp-err-v1-[0-9a-f]{16}$/.test(value);
+const errorSignaturePattern = z.string().regex(/^fp-err-v1-[0-9a-f]{16}$/);
+export const isErrorSignature = <T>(value: T): value is T & string => errorSignaturePattern.safeParse(value).success;
 
 // Words that are hosts: a known top-level or internal suffix, or a port
 // (not every "a.b": minified property accesses like "t.map" stay).

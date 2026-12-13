@@ -1,3 +1,5 @@
+import { isOneOf } from "@/modules/shared/is-one-of";
+import type { hiddenModulesSchema } from "./feature-modules-schema";
 import { FEATURE_MODULES, type FeatureModule } from "@/modules/shared/feature-modules-types";
 export { FEATURE_MODULES, type FeatureModule, type FeatureModulesBoot } from "@/modules/shared/feature-modules-types";
 import type { PageKind, View } from "@/modules/shared/types";
@@ -13,19 +15,19 @@ import type { HomeWidgetKind } from "@/modules/shared/home-widget-kinds";
 // decide.
 export const OPT_IN_MODULES: readonly FeatureModule[] = ["chat", "calls", "scheduling", "guestlinks"];
 
-const known = new Set<string>(FEATURE_MODULES);
-export const isFeatureModule = (value: unknown): value is FeatureModule => typeof value === "string" && known.has(value);
+export const isFeatureModule = <V>(value: V): value is V & FeatureModule => isOneOf(FEATURE_MODULES, value);
 
 // What the server accepts: modules/instance/feature-modules-schema.ts.
 
 // A stored or sent value read leniently: a JSON string or an array; unknown
 // entries (a feature a later version dropped) are left out, the order is
 // the list's above. Anything else is "nothing hidden".
-export function hiddenModulesOf(value: unknown): FeatureModule[] {
+export function hiddenModulesOf(value: Parameters<typeof hiddenModulesSchema.safeParse>[0]): FeatureModule[] {
   let list = value;
-  if (typeof list === "string") {
+  if (!Array.isArray(list)) {
+    if (Object(list) === list) return [];
     try {
-      list = JSON.parse(list);
+      list = JSON.parse(String(list));
     } catch {
       return [];
     }
@@ -43,8 +45,18 @@ export const effectiveHidden = (hidden: readonly FeatureModule[], off: readonly 
 
 // ---- Where a feature has its entry points ----
 
+type FeatureEntryPoints = {
+  pages: Partial<Record<PageKind, FeatureModule>>;
+  commands: Record<string, FeatureModule>;
+  views: Partial<Record<View["type"], FeatureModule>>;
+  widgets: Partial<Record<HomeWidgetKind, FeatureModule>>;
+  actions: Partial<Record<string, FeatureModule>>;
+  fields: Partial<Record<string, FeatureModule>>;
+  files: Partial<Record<FeatureModule, string[]>>;
+};
+
 // The kinds of page in "Neue Seite" and the quick search's "Neu …".
-export const PAGE_KIND_MODULE: Partial<Record<PageKind, FeatureModule>> = {
+export const PAGE_KIND_MODULE: FeatureEntryPoints["pages"] = {
   whiteboard: "whiteboards",
   notebook: "notebooks",
   journal: "journal",
@@ -53,7 +65,7 @@ export const PAGE_KIND_MODULE: Partial<Record<PageKind, FeatureModule>> = {
 };
 // Entries of the "/" menu (modules/screens/ui/editor.tsx, by id) – and with them
 // their buttons in the formatting toolbar ("block:" + id).
-export const SLASH_MODULE: Record<string, FeatureModule> = {
+export const SLASH_MODULE: FeatureEntryPoints["commands"] = {
   ai: "ai",
   drawio: "drawio",
   whiteboard: "whiteboards",
@@ -64,7 +76,7 @@ export const SLASH_MODULE: Record<string, FeatureModule> = {
 };
 // View types of a database ("Ansicht hinzufügen"). Table and list always
 // stay; "views" covers the other display types in one switch.
-export const VIEW_MODULE: Partial<Record<View["type"], FeatureModule>> = {
+export const VIEW_MODULE: FeatureEntryPoints["views"] = {
   study: "flashcards",
   form: "forms",
   board: "views",
@@ -77,12 +89,12 @@ export const VIEW_MODULE: Partial<Record<View["type"], FeatureModule>> = {
   checklist: "views",
 };
 // Widgets of the start page (the gallery, and placed widgets are skipped).
-export const HOME_WIDGET_MODULE: Partial<Record<HomeWidgetKind, FeatureModule>> = {
+export const HOME_WIDGET_MODULE: FeatureEntryPoints["widgets"] = {
   study: "flashcards",
   journal: "journal",
 };
 // The quick starts of the "Was hast du heute vor?" widget.
-export const QUICK_ACTION_MODULE: Partial<Record<string, FeatureModule>> = {
+export const QUICK_ACTION_MODULE: FeatureEntryPoints["actions"] = {
   journal: "journal",
   whiteboard: "whiteboards",
 };
@@ -98,13 +110,13 @@ export const QUICK_ACTION_MODULE: Partial<Record<string, FeatureModule>> = {
 
 // Property types of a database ("Eigenschaft hinzufügen"): the time
 // property is time tracking's way in (#836).
-export const FIELD_MODULE: Partial<Record<string, FeatureModule>> = {
+export const FIELD_MODULE: FeatureEntryPoints["fields"] = {
   time: "timetracking",
 };
 // The blocks of #836 whose ways in are buttons and menus rather than one of
 // the lists above, and the files where they ask moduleShown()
 // (tests/feature-blocks.test.ts checks each file does).
-export const OTHER_ENTRY_POINTS: Partial<Record<FeatureModule, string[]>> = {
+export const OTHER_ENTRY_POINTS: FeatureEntryPoints["files"] = {
   // "Anmerken" in the PDF viewer and the PDF side panel.
   pdf: ["modules/pdf/ui/pdf-annotations.tsx"],
   // "Kalender abonnieren" and "Mit Kalender verbinden" of calendar views.

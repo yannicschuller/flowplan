@@ -18,7 +18,7 @@ const shots = process.env.WB_DARK_SHOTS;
 async function setup(page: Page) {
   await page.request.post("/api/auth/demo", { headers: { origin } });
   const boot = await (await page.request.get("/api/bootstrap")).json();
-  const command = async (data: Record<string, unknown>) => {
+  const command = async <Input extends { action: string }>(data: Input) => {
     const r = await page.request.post("/api/command", { headers: { origin }, data });
     expect(r.ok(), await r.text()).toBe(true);
     return r.json();
@@ -56,7 +56,7 @@ async function colours(wb: Locator) {
       const probe = document.createElement("canvas").getContext("2d")!;
       probe.fillStyle = "#010203";
       probe.fillStyle = c;
-      const v = probe.fillStyle as string;
+      const v = probe.fillStyle;
       if (v.startsWith("#")) return [1, 3, 5].map((i) => parseInt(v.slice(i, i + 2), 16));
       return (v.match(/[\d.]+/g) || []).slice(0, 3).map(Number);
     };

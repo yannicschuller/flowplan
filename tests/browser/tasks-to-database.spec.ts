@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { namedBootstrapEntry } from "../helpers/bootstrap-result";
 
 // "Aufgaben in Datenbank verschieben" (#420): the tasks of a document
 // become records of a task database – status, due date and person mapped –
@@ -7,7 +8,7 @@ import { test, expect, type Page } from "@playwright/test";
 async function fixture(page: Page, suffix: string) {
   const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
   await page.request.post("/api/auth/demo", { headers: { origin } });
-  const command = async (data: Record<string, unknown>) => {
+  const command = async <Input extends { action: string }>(data: Input) => {
     const response = await page.request.post("/api/command", { headers: { origin }, data });
     expect(response.ok(), await response.text()).toBe(true);
     return response.json();
@@ -19,7 +20,7 @@ async function fixture(page: Page, suffix: string) {
   const database = await command({ ...base, action: "page.create", title: `Aufgaben ${suffix}`, kind: "database", databaseKind: "tasks" });
   const read = async (pid: string) => (await page.request.get(`/api/pages/${pid}`)).json();
   const { htmlState } = await import("../../modules/document-model/document-server");
-  const me = boot.user as { id: string; name: string };
+  const me = namedBootstrapEntry(boot.user);
   const html =
     "<p>Davor.</p>" +
     '<ul data-type="taskList">' +
@@ -61,7 +62,7 @@ test("a document's tasks move into a task database as linked records; undo bring
   const toast = page.locator(".toast").filter({ hasText: `3 Aufgaben nach „${f.title}“ verschoben` });
   await expect(toast).toBeVisible();
   const data = await f.read(f.database.id);
-  const rows = (data.rows as { id: string; cells: Record<string, unknown> }[]).map((r) => ({ ...r.cells, id: r.id }) as Record<string, unknown> & { id: string });
+  const rows = (data.rows as { id: string; cells: Record<string, unknown> }[]).map((r): Record<string, unknown> & { id: string } => ({ ...r.cells, id: r.id }));
   expect(rows.map((r) => [r.title, r.status, r.date ?? null, r.assignee ?? null])).toEqual([
     ["Angebot schreiben", "Nicht begonnen", "2026-12-24", f.me.id],
     ["Rechnung prüfen", "Erledigt", null, null],

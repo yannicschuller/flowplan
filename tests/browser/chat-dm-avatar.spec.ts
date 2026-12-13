@@ -2,6 +2,7 @@ import { test, expect, type Page } from "@playwright/test";
 import { randomUUID, randomBytes, createHash } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
 import { join } from "node:path";
+import { bootstrapId } from "../helpers/bootstrap-result";
 
 // #1081: a direct message's row in the sidebar's Chat section shows the
 // other person's avatar whole – a full circle inside its row – with the
@@ -35,9 +36,9 @@ test("direct message row: whole avatar and presence dot, name shortened", async 
     await page.goto(`${origin}/#home`);
     await expect(page.locator(".workspace-switch").first()).toBeAttached({ timeout: 60_000 });
     const boot = await (await page.request.get("/api/bootstrap")).json();
-    const wid = boot.workspace.id as string;
+    const wid = bootstrapId(boot.workspace);
     db.prepare("INSERT INTO members VALUES(?,?,?)").run(wid, other.uid, "editor");
-    const command = async (data: Record<string, unknown>) => {
+    const command = async <Input extends { action: string }>(data: Input) => {
       const res = await page.request.post("/api/command", { headers: { origin }, data });
       expect(res.ok()).toBe(true);
       return res.json();

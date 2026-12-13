@@ -11,14 +11,15 @@ import { test, expect, type Page } from "@playwright/test";
 async function setup(page: Page) {
   await page.addInitScript(() => {
     const states: boolean[] = [];
-    (window as unknown as { __backStates: boolean[] }).__backStates = states;
-    (window as unknown as { FlowplanApp: unknown }).FlowplanApp = {
+    Object.assign(window, { __backStates: states });
+    const bridge = {
       platform: "android",
       version: "1.0.0",
       refresh: () => {},
       haptic: () => {},
       backState: (value: boolean) => states.push(value),
     };
+    Object.assign(window, { FlowplanApp: bridge });
   });
   const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
   await page.request.post("/api/auth/demo", { headers: { origin } });
@@ -95,8 +96,16 @@ test("a sheet stands on the bottom edge; a short pull springs back, a long one c
   await expect(sheet).toBeHidden();
   // Closing by dragging is closing: the app hears that back has nothing
   // left to close, as after Escape.
-  expect(await page.evaluate(() => (window as unknown as { FlowplanNavigation: { canGoBack: () => boolean } }).FlowplanNavigation.canGoBack())).toBe(false);
-  await expect.poll(() => page.evaluate(() => (window as unknown as { __backStates: boolean[] }).__backStates.at(-1))).toBe(false);
+  expect(await page.evaluate(() => {
+    const w: Window & { FlowplanNavigation?: { canGoBack: () => boolean } } = window;
+    if (w.FlowplanNavigation === undefined) throw new Error("Missing FlowplanNavigation");
+    return w.FlowplanNavigation.canGoBack();
+  })).toBe(false);
+  await expect.poll(() => page.evaluate(() => {
+    const w: Window & { __backStates?: boolean[] } = window;
+    if (w.__backStates === undefined) throw new Error("Missing __backStates");
+    return w.__backStates.at(-1);
+  })).toBe(false);
 });
 
 test("a quick flick down closes the sheet from anywhere while its content is at the top; the same way slowly does not", async ({ page }) => {
@@ -158,7 +167,11 @@ test("Android's predictive back previews the top sheet and closes it on commit",
   const sheet = await openNewPage(page);
   type Nav = { backProgress: (phase: string, progress?: number, edge?: string) => boolean; back: () => boolean };
   const progress = (phase: string, value = 0) =>
-    page.evaluate(([p, v]) => (window as unknown as { FlowplanNavigation: Nav }).FlowplanNavigation.backProgress(p as string, v as number, "left"), [phase, value] as const);
+    page.evaluate(([p, v]) => {
+      const w: Window & { FlowplanNavigation?: Nav } = window;
+      if (w.FlowplanNavigation === undefined) throw new Error("Missing FlowplanNavigation");
+      return w.FlowplanNavigation.backProgress(p, v, "left");
+    }, [phase, value] as const);
   expect(await progress("start")).toBe(true);
   await progress("progress", 0.6);
   // It sinks and shrinks a little.
@@ -172,6 +185,10 @@ test("Android's predictive back previews the top sheet and closes it on commit",
   await progress("start");
   await progress("progress", 0.9);
   await progress("commit");
-  expect(await page.evaluate(() => (window as unknown as { FlowplanNavigation: Nav }).FlowplanNavigation.back())).toBe(true);
+  expect(await page.evaluate(() => {
+    const w: Window & { FlowplanNavigation?: Nav } = window;
+    if (w.FlowplanNavigation === undefined) throw new Error("Missing FlowplanNavigation");
+    return w.FlowplanNavigation.back();
+  })).toBe(true);
   await expect(sheet).toBeHidden();
 });

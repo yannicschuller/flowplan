@@ -164,14 +164,14 @@
   // or as a placeholder element (Wikipedia's mobile pages) become images.
   function revealImages(container) {
     const doc = container.ownerDocument;
-    for (const span of [...container.querySelectorAll(".lazy-image-placeholder[data-src]")]) {
+    for (const span of container.querySelectorAll(".lazy-image-placeholder[data-src]")) {
       const img = doc.createElement("img");
       img.setAttribute("src", span.getAttribute("data-src"));
       if (span.getAttribute("data-srcset")) img.setAttribute("srcset", span.getAttribute("data-srcset"));
       img.setAttribute("alt", span.getAttribute("data-alt") || "");
       span.replaceWith(img);
     }
-    for (const noscript of [...container.querySelectorAll("noscript")]) {
+    for (const noscript of container.querySelectorAll("noscript")) {
       let found = noscript.querySelector("img");
       if (!found && /<img/i.test(noscript.textContent || "")) {
         // With scripts on, a noscript's content is text: read it inertly.
@@ -201,7 +201,7 @@
       if (href.startsWith("#") || /^javascript:/i.test(href)) a.removeAttribute("href");
       else a.setAttribute("href", absolute(href, base));
     }
-    for (const img of [...container.querySelectorAll("img")]) {
+    for (const img of container.querySelectorAll("img")) {
       const chosen = imageSource(img);
       const tiny = Number(img.getAttribute("width")) > 0 && Number(img.getAttribute("width")) <= 2 && Number(img.getAttribute("height")) <= 2;
       const url = chosen && !tiny ? absolute(chosen, base) : "";
@@ -212,7 +212,7 @@
       img.setAttribute("src", url);
       for (const name of ["srcset", "sizes", "loading", "data-flowplan-current", ...LAZY, ...LAZY_SET]) img.removeAttribute(name);
     }
-    for (const source of [...container.querySelectorAll("picture source")]) source.remove();
+    for (const source of container.querySelectorAll("picture source")) source.remove();
     return container;
   }
 
@@ -221,21 +221,21 @@
   function clean(container) {
     revealImages(container);
     // A button around a picture (a lightbox) keeps the picture.
-    for (const button of [...container.querySelectorAll("button")]) {
+    for (const button of container.querySelectorAll("button")) {
       const pictures = [...button.querySelectorAll("picture,img")].filter((el) => !el.parentElement || el.parentElement.tagName !== "PICTURE");
       if (pictures.length) button.replaceWith(...pictures);
       else button.remove();
     }
     // A form around the page (ASP.NET and others) keeps its content.
-    for (const form of [...container.querySelectorAll("form")]) {
+    for (const form of container.querySelectorAll("form")) {
       if (!container.contains(form)) continue;
       if (form.querySelector("article,main,p") && textOf(form).length > 500) form.replaceWith(...form.childNodes);
       else form.remove();
     }
-    for (const el of [...container.querySelectorAll(REMOVE)]) el.remove();
-    for (const el of [...container.querySelectorAll('[hidden],[aria-hidden="true"],[role="navigation"],[role="banner"],[role="complementary"],[role="dialog"]')])
+    for (const el of container.querySelectorAll(REMOVE)) el.remove();
+    for (const el of container.querySelectorAll('[hidden],[aria-hidden="true"],[role="navigation"],[role="banner"],[role="complementary"],[role="dialog"]'))
       el.remove();
-    for (const el of [...container.querySelectorAll("div,section,ul,ol,table,header,span,p,figure,sup")]) {
+    for (const el of container.querySelectorAll("div,section,ul,ol,table,header,span,p,figure,sup")) {
       if (!container.contains(el)) continue;
       const names = namesOf(el);
       if (NEGATIVE.test(names) && !POSITIVE.test(names) && !el.querySelector("article,main")) el.remove();
@@ -358,7 +358,7 @@
     for (const part of parts) container.appendChild(part.cloneNode(true));
     // Leftovers inside the article: short link lists and empty boxes.
     const inner = measure(container);
-    for (const el of [...container.querySelectorAll("ul,ol,div,section")]) {
+    for (const el of container.querySelectorAll("ul,ol,div,section")) {
       if (!container.contains(el)) continue;
       const s = inner.get(el) || { text: 0, links: 0 };
       if (!s.text && !el.querySelector("img,video,picture")) el.remove();
@@ -382,7 +382,7 @@
     const container = doc.createElement("div");
     for (let i = 0; i < sel.rangeCount; i++) container.appendChild(sel.getRangeAt(i).cloneContents());
     revealImages(container);
-    for (const el of [...container.querySelectorAll(REMOVE)]) el.remove();
+    for (const el of container.querySelectorAll(REMOVE)) el.remove();
     absolutize(container, doc.baseURI || doc.URL);
     return { html: container.innerHTML.trim(), text: String(sel.toString()).trim().slice(0, 20000) };
   }

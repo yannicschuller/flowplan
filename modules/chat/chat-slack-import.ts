@@ -73,7 +73,7 @@ import {
   type SlackMessage,
   type SlackUser,
 } from "./chat-slack-format";
-import { CHAT_TEXTS, chatRole, EMOJI_ONLY, fail, mayReadChannel, type ChatChannel } from "./chat-access";
+import { asUser, CHAT_TEXTS, chatRole, EMOJI_ONLY, fail, mayReadChannel, type ChatChannel } from "./chat-access";
 import { mentionsOf } from "./chat-client";
 import { storeChatUpload } from "./chat-files";
 import type { Identity, Space } from "@/modules/shared/types";
@@ -129,7 +129,7 @@ type OpenedExport = {
   files: Map<string, string>;
 };
 const META = /(^|\/)(users|channels|groups|dms|mpims)\.json$/;
-function json(entries: Map<string, ZipData>, name: string): unknown {
+function json(entries: Map<string, ZipData>, name: string): z.JSONType | undefined {
   const entry = entries.get(name);
   if (!entry) return undefined;
   try {
@@ -251,7 +251,7 @@ type Context = {
   scratch: string;
 };
 
-export async function importSlack(user: Identity, input: unknown, path: string): Promise<SlackImportSummary> {
+export async function importSlack(user: Identity, input: Parameters<typeof importInput.parse>[0], path: string): Promise<SlackImportSummary> {
   const b = importInput.parse(input);
   const space = (await requireSlackImport(user, b.workspaceId, b.spaceId))!;
   const ex = await openSlackExport(path);
@@ -308,8 +308,8 @@ async function conversationFor(ctx: Context, c: SlackConversation): Promise<{ id
   const created = Math.min(c.created ?? now, now);
   if (c.kind === "dm" || c.kind === "mpim") {
     const people = c.members.map((m) => ctx.accounts.get(m));
-    if (!people.length || people.some((p) => !p)) return null;
-    const unique = [...new Set(people as string[])].sort();
+    if (!people.length || !people.every((p): p is string => !!p)) return null;
+    const unique = [...new Set(people)].sort();
     if (unique.length < 2 || unique.length > 9) return null;
     const dmKey = unique.join(",");
     // The same people's conversation here takes the messages.
@@ -346,7 +346,7 @@ async function conversationFor(ctx: Context, c: SlackConversation): Promise<{ id
     const people = new Set<string>();
     for (const m of c.members) {
       const account = ctx.accounts.get(m);
-      if (account && (await chatRole({ id: account }, ctx.workspaceId)) && (await spaceRole({ id: account } as Identity, ctx.space))) people.add(account);
+      if (account && (await chatRole({ id: account }, ctx.workspaceId)) && (await spaceRole(asUser(account), ctx.space))) people.add(account);
     }
     if (!people.size) people.add(ctx.user.id);
     for (const person of people) await addMember(channelId, person, ctx.user.id, now);
@@ -382,7 +382,7 @@ async function importConversation(ctx: Context, c: SlackConversation): Promise<s
   // All messages of the conversation, in Slack's order.
   const messages: SlackMessage[] = [];
   for (const day of ctx.ex.days.get(c.folder) ?? []) {
-    let parsed: unknown;
+    let parsed: z.JSONType | undefined;
     try {
       parsed = JSON.parse(zipText(ctx.ex.entries.get(day)!));
     } catch {
@@ -552,7 +552,7 @@ async function markImportedRead(channelId: string, before: number) {
   const now = Date.now();
   for (const { user_id } of candidates) {
     if ((reads.get(user_id) ?? 0) < before) continue;
-    if (!(await mayReadChannel({ id: user_id } as Identity, channel))) continue;
+    if (!(await mayReadChannel(asUser(user_id), channel))) continue;
     // raw: sql.greatest is dialect SQL
     await run(
       `INSERT INTO chat_reads(channel_id,user_id,read_seq,updated_at) VALUES(?,?,?,?) ON CONFLICT(channel_id,user_id) DO UPDATE SET read_seq=${sql.greatest("chat_reads.read_seq", "excluded.read_seq")},updated_at=excluded.updated_at`,

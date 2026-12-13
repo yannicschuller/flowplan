@@ -36,6 +36,7 @@
 //   transaction: an advisory lock on PostgreSQL, the single writer on
 //   SQLite), so parallel starts – also on other instances – take turns. No
 //   IP addresses, no database rows.
+import { z } from "zod";
 import { createHash, randomUUID } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { open, readdir } from "node:fs/promises";
@@ -90,7 +91,7 @@ const localFile = (folder: string) => resolve(root(), folder, "file");
 const pieceName = (folder: string, index: number, piece: number) => `${folder}/d-${String(index).padStart(6, "0")}-${String(piece).padStart(4, "0")}`;
 
 // One request at a time per upload (in this process).
-const state = globalThis as unknown as { flowplanChunkedBusy?: Set<string>; flowplanChunkedSweep?: number };
+const state: typeof globalThis & { flowplanChunkedBusy?: Set<string>; flowplanChunkedSweep?: number } = globalThis;
 const busy = (state.flowplanChunkedBusy ??= new Set<string>());
 async function exclusive<T>(folder: string, work: () => Promise<T>) {
   if (busy.has(folder)) throw new HttpError(409, "Dieser Upload nimmt gerade schon einen Teil an.");
@@ -106,7 +107,7 @@ async function readMeta(folder: string): Promise<UploadMeta> {
   const raw = await area().get(`${folder}/meta.json`);
   if (!raw) throw new HttpError(404, GONE);
   try {
-    return JSON.parse(raw.toString("utf8")) as UploadMeta;
+    return JSON.parse(raw.toString("utf8"));
   } catch {
     throw new HttpError(404, GONE);
   }
@@ -148,7 +149,7 @@ function openOnDisk(userId: string, now: number) {
       try {
         const dir = resolve(root(), name);
         const at = Math.max(statSync(dir).mtimeMs, ...readdirSync(dir).map((file) => statSync(resolve(dir, file)).mtimeMs));
-        if (now - at <= KEEP_MS) out.push(JSON.parse(readFileSync(resolve(dir, "meta.json"), "utf8")) as UploadMeta);
+        if (now - at <= KEEP_MS) out.push(JSON.parse(readFileSync(resolve(dir, "meta.json"), "utf8")));
       } catch {
         /* removed meanwhile, or not yet written */
       }
@@ -171,6 +172,7 @@ export async function openUploads(userId: string, now = Date.now()) {
 export const partBytes = (requested?: number | null) =>
   Number.isInteger(requested) && requested! > 0 ? Math.min(DEFAULT_PART_BYTES, Math.max(MIN_PART_BYTES, requested!)) : DEFAULT_PART_BYTES;
 
+const fieldValue = z.string();
 const field = /^[A-Za-z][A-Za-z0-9]{0,39}$/;
 export type StartInput = { purpose: UploadPurpose; name: string; size: number; type: string; fields: Record<string, string>; partSize?: number | null };
 
@@ -190,7 +192,7 @@ export async function startUpload(
   if (!Number.isSafeInteger(input.size) || input.size < 1) throw new HttpError(400, "Datei fehlt.");
   if (input.size > limits.maxBytes) throw limits.tooLarge();
   const fields = Object.entries(input.fields || {});
-  if (fields.length > 20 || fields.some(([k, v]) => !field.test(k) || typeof v !== "string" || v.length > 300)) throw new HttpError(400, "Ungültige Eingabe.");
+  if (fields.length > 20 || fields.some(([k, v]) => !field.test(k) || !fieldValue.safeParse(v).success || v.length > 300)) throw new HttpError(400, "Ungültige Eingabe.");
   await sweepChunkedUploads(now);
   // Count, check and write in turns with the person's other starts.
   return await transaction(async () => {
@@ -222,7 +224,7 @@ async function createUpload(userId: string, input: StartInput, fields: [string, 
     fields: Object.fromEntries(fields),
     created: now,
     updated: now,
-    ...(stagingInBucket() ? { pieces: [] } : {}),
+    ...(stagingInBucket() && { pieces: [] }),
   };
   if (stagingInBucket()) await writeMeta(folder, meta);
   else {
@@ -251,7 +253,7 @@ async function* limited(body: ReadableStream<Uint8Array>, max: number) {
       yield value;
     }
   } finally {
-    reader.cancel().catch(() => {});
+    reader.cancel().catch(() => console.error("Failed to cancel upload part reader"));
   }
 }
 
@@ -345,8 +347,9 @@ export async function takeUpload(userId: string, id: string, size: number) {
         await handle.close();
       }
     }
-    const handle = await open(path, "r").catch(() => null);
-    if (!handle) throw new HttpError(410, GONE);
+    const handle = await open(path, "r").catch(() => {
+      throw new HttpError(410, GONE);
+    });
     let head: Buffer;
     try {
       if ((await handle.stat()).size !== meta.size) throw new HttpError(409, "Die Datei ist noch nicht vollständig angekommen.");
@@ -361,7 +364,7 @@ export async function takeUpload(userId: string, id: string, size: number) {
       file: { name: meta.name, type: meta.type, size: meta.size, path, head },
       discard: async () => {
         rmSync(resolve(root(), folder), { recursive: true, force: true });
-        if (stagingInBucket()) await area().remove(folder).catch(() => {});
+        if (stagingInBucket()) await area().remove(folder).catch(() => console.error("Failed to remove completed upload from staging"));
       },
     };
   });

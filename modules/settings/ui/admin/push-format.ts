@@ -60,7 +60,8 @@ export function reachabilityText(t: T, p: Pick<Probe, "ok" | "ms" | "error" | "h
 
 // The tile: one line, a coloured badge (green, amber, red) and the
 // deliveries of 24 hours.
-export function pushTile(s: PushSummary, t: T): { line: string; tone: Tone; badge: string } {
+type PushTile = { line: string; tone: Tone; badge: string };
+export function pushTile(s: PushSummary, t: T): PushTile {
   const host = relayHost(s.url);
   const kind = s.official ? t("offizielles Relay", "official relay") : t("eigenes Relay", "custom relay");
   if (!s.enabled)

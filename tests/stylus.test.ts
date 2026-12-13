@@ -1,3 +1,4 @@
+import { Storage } from "happy-dom";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createPalmGuard, createTwoFingerPan, drawsWith, forgetPen, isEraser, nearBox, notePen, notePenActivity, notePenAsTouch, PALM_MS, PALM_SIZE, PEN_REACH, palmLikely, palmSized, penAsTouch, penNear, penOnlySetting, setPenOnly, pushPressure, SCRIBBLE_MARGIN, stylusTouch, writingInField, type PressureTrack } from "../modules/notebooks/stylus";
@@ -239,29 +240,30 @@ test("e-ink tablets: the pen reported as a touch where it hovers is the pen, not
   assert.equal(penAsTouch(touch(305, 205), now + 150), false);
 });
 
-test("e-ink tablets: pen-only drawing that the pen switched on goes off once the pen comes as a touch (#1022)", () => {
-  const store = new Map<string, string>();
-  const g = globalThis as { localStorage?: unknown };
-  const before = g.localStorage;
-  g.localStorage = { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => void store.set(k, v), removeItem: (k: string) => void store.delete(k) };
-  try {
-    // The person chose pen-only drawing: it stays.
-    setPenOnly(true);
-    assert.equal(notePenAsTouch(), false);
-    assert.equal(notePenAsTouch(), false);
-    assert.equal(penOnlySetting(), "on");
-    // A pen switched it on: the next time the pen comes as a touch it goes off,
-    // and a pen does not switch it on again.
-    store.clear();
-    assert.equal(notePen({ pointerType: "pen" }), true);
-    // The editor stores its new state right after (use-ink-editor.ts).
-    setPenOnly(true);
-    assert.equal(penOnlySetting(), "on");
-    assert.equal(notePenAsTouch(), true);
-    assert.equal(penOnlySetting(), "off");
-    assert.equal(notePen({ pointerType: "pen" }), false);
-    assert.equal(penOnlySetting(), "off");
-  } finally {
-    g.localStorage = before;
+test("e-ink tablets: pen-only drawing that the pen switched on goes off once the pen comes as a touch (#1022)", (t) => {
+  const store = new Storage();
+  for (const [name, value] of Object.entries({ localStorage: store })) {
+    const before = Object.getOwnPropertyDescriptor(globalThis, name);
+    Object.defineProperty(globalThis, name, { configurable: true, writable: true, value });
+    t.after(() => {
+      if (before) Object.defineProperty(globalThis, name, before);
+      else Reflect.deleteProperty(globalThis, name);
+    });
   }
+  // The person chose pen-only drawing: it stays.
+  setPenOnly(true);
+  assert.equal(notePenAsTouch(), false);
+  assert.equal(notePenAsTouch(), false);
+  assert.equal(penOnlySetting(), "on");
+  // A pen switched it on: the next time the pen comes as a touch it goes off,
+  // and a pen does not switch it on again.
+  store.clear();
+  assert.equal(notePen({ pointerType: "pen" }), true);
+  // The editor stores its new state right after (use-ink-editor.ts).
+  setPenOnly(true);
+  assert.equal(penOnlySetting(), "on");
+  assert.equal(notePenAsTouch(), true);
+  assert.equal(penOnlySetting(), "off");
+  assert.equal(notePen({ pointerType: "pen" }), false);
+  assert.equal(penOnlySetting(), "off");
 });

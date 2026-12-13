@@ -3,7 +3,9 @@ import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import type { Recurrence } from "../modules/shared/recurrence";
 import type { Identity } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(
   join(tmpdir(), "flowplan-reminders-"),
 );
@@ -17,7 +19,7 @@ const {
   listDateReminders,
 } = await import("../modules/databases/date-reminders");
 
-async function account(name: string) {
+async function account(name: string): Promise<Identity> {
   const uid = id();
   await run(
     "INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)",
@@ -34,7 +36,7 @@ async function account(name: string) {
     isAdmin: false,
     disabled: 0,
     created_at: "",
-  } as Identity;
+  };
 }
 const owner = await account("reminder-owner"),
   viewer = await account("reminder-viewer"),
@@ -42,13 +44,13 @@ const owner = await account("reminder-owner"),
 const wid = await createWorkspace(owner.id, "Reminder workspace");
 await run("INSERT INTO members VALUES(?,?,?)", wid, viewer.id, "viewer");
 const space = (await bootstrap(owner, wid)).spaces[0];
-const page = (await command(owner, {
+const page = createdResult(await command(owner, {
   action: "page.create",
   workspaceId: wid,
   spaceId: space.id,
   title: "Termine",
   kind: "database",
-})) as { id: string };
+}));
 const schema = (await one<{ version: number }>(
   "SELECT version FROM databases WHERE page_id=?",
   page.id,
@@ -64,13 +66,9 @@ await command(owner, {
   ],
   views: [{ id: "t", name: "Tabelle", type: "table", filters: [], sorts: [] }],
 });
-const createRow = async (cells: Record<string, unknown>) =>
-  (
-    (await command(owner, { action: "row.create", pageId: page.id, cells })) as {
-      id: string;
-    }
-  ).id;
-const setCells = async (rowId: string, cells: Record<string, unknown>) =>
+const createRow = async (cells: { title: string; due: string }) =>
+  createdResult(await command(owner, { action: "row.create", pageId: page.id, cells })).id;
+const setCells = async (rowId: string, cells: { title: string; due: string }) =>
   await run(
     "UPDATE rows SET cells=?,version=version+1 WHERE id=?",
     JSON.stringify(cells),
@@ -297,13 +295,13 @@ test("past moments do not flood, access and schema changes are respected", async
 });
 
 test("repeating entries remind at the local time after a clock change and keep going after years", async () => {
-  const series = (await command(owner, {
+  const series = createdResult(await command(owner, {
     action: "page.create",
     workspaceId: wid,
     spaceId: space.id,
     title: "Serien",
     kind: "database",
-  })) as { id: string };
+  }));
   await command(owner, {
     action: "database.update",
     pageId: series.id,
@@ -315,8 +313,8 @@ test("repeating entries remind at the local time after a clock change and keep g
     views: [{ id: "t", name: "Tabelle", type: "table", filters: [], sorts: [] }],
   });
   // A series with a reminder in Berlin, armed `armedAt`, already fired for `fired`.
-  const remind = async (due: string, rule: unknown, armedAt: number, fired: string | null = null) => {
-    const rowId = ((await command(owner, { action: "row.create", pageId: series.id, cells: { title: "Serie", due } })) as { id: string }).id;
+  const remind = async (due: string, rule: Recurrence, armedAt: number, fired: string | null = null) => {
+    const rowId = createdResult(await command(owner, { action: "row.create", pageId: series.id, cells: { title: "Serie", due } })).id;
     await run("UPDATE rows SET recurrence=? WHERE id=?", JSON.stringify(rule), rowId);
     await run(
       "INSERT INTO date_reminders(user_id,page_id,row_id,field_id,offset_minutes,time_zone,observed_value,armed_at,fired_value) VALUES(?,?,?,?,?,?,?,?,?)",

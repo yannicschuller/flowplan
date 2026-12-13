@@ -75,12 +75,12 @@ export async function widgetPushWaiting(now = Date.now()) {
 
 // Step 1: the marks past the debounce become pending devices.
 export async function expandWidgetMarks(now = Date.now()) {
-  const marks = (await orm
+  const marks = await orm
     .select({ scope: dirty.scope, key: dirty.key, at: dirty.at })
     .from(dirty)
     .where(lte(dirty.at, now - WIDGET_PUSH_DEBOUNCE_MS))
     .orderBy(asc(dirty.at))
-    .limit(BATCH)) as { scope: "u" | "w"; key: string; at: number }[];
+    .limit(BATCH);
   const d = mobileDevicesTable,
     m = membersTable;
   let devices = 0;
@@ -103,12 +103,12 @@ const forget = async (tokenHash: string) => await orm.delete(w).where(eq(w.token
 // many pushes went out.
 export async function flushWidgetPushes(send: RelaySender, now = Date.now()) {
   await expandWidgetMarks(now);
-  const due = (await orm
+  const due = await orm
     .select({ device_id: w.device_id, relay_token: w.relay_token, token_hash: w.token_hash, pending_since: w.pending_since })
     .from(w)
     .where(sendable(now))
     .orderBy(asc(w.pending_since))
-    .limit(BATCH)) as { device_id: string; relay_token: string; token_hash: string; pending_since: number }[];
+    .limit(BATCH);
   const batch: { tokenHash: string; pendingSince: number; message: RelayMessage }[] = [];
   for (const item of due) {
     // Claimed: this instance sends it, and the budget starts now.

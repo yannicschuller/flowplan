@@ -5,6 +5,7 @@
 // (reading 'firstChild')") – is saved (title and link at least) or refused
 // with a clear message, never a 500.
 import { test } from "node:test";
+import { z } from "zod";
 import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -21,7 +22,7 @@ const { htmlJson, jsonHtml } = await import("../modules/document-model/document-
 
 const uid = id();
 await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, "Odile", "odile@example.test");
-const odile = { id: uid, name: "Odile", email: "odile@example.test", groups: [], isAdmin: false, disabled: 0, created_at: "" } as Identity;
+const odile: Identity = { id: uid, name: "Odile", email: "odile@example.test", groups: [], isAdmin: false, disabled: 0, created_at: "" };
 const wid = await createWorkspace(odile.id, "Clips");
 const space = (await bootstrap(odile, wid)).spaces[0].id;
 const token = (await createApiToken(odile, { name: "Browser", scope: "clipper" })).token;
@@ -29,7 +30,7 @@ const ORIGIN = "chrome-extension://abcdefghijklmnopabcdefghijklmnop";
 const INSTANCE = "https://flowplan.example.test";
 const URL_ = "https://odd.example/page";
 
-async function post(body: unknown) {
+async function post(body: { mode: string; target: { workspaceId: string; spaceId: string }; url: string; title: string; html: string; text?: string }) {
   const response = await POST(
     new Request(`${INSTANCE}/api/clipper/save`, {
       method: "POST",
@@ -38,7 +39,7 @@ async function post(body: unknown) {
     }),
     { params: Promise.resolve({ action: "save" }) },
   );
-  return { status: response.status, data: (await response.json()) as { error?: string; pageId?: string } };
+  return { status: response.status, data: z.object({ error: z.string().optional(), pageId: z.string().optional() }).parse(await response.json()) };
 }
 
 const ODD: [string, string][] = [

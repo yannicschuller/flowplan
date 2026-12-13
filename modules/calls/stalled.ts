@@ -20,7 +20,7 @@ export type StallWatch = Map<string, number>;
 // on purpose (two listeners send nothing to each other) is left out.
 export function stalledPeers(watch: StallWatch, remote: readonly { userId: string; state: PeerState }[], now: number, waits: (id: string) => boolean = () => true, ms = STALLED_MS): string[] {
   const present = new Set(remote.map((r) => r.userId));
-  for (const id of [...watch.keys()]) if (!present.has(id)) watch.delete(id);
+  for (const id of watch.keys()) if (!present.has(id)) watch.delete(id);
   const out: string[] = [];
   for (const r of remote) {
     if (r.state === "connected" || r.state === "closed" || !waits(r.userId)) {

@@ -21,7 +21,18 @@ import { recordLinkOf } from "../modules/publishing/public-nav";
 
 const memory = () => {
   const map = new Map<string, string>();
-  return { getItem: (k: string) => map.get(k) ?? null, setItem: (k: string, v: string) => void map.set(k, v), removeItem: (k: string) => void map.delete(k), map };
+  return {
+    getItem: (k: string) => map.get(k) ?? null,
+    setItem: (k: string, v: string) => {
+      map.set(k, v);
+      return undefined;
+    },
+    removeItem: (k: string) => {
+      map.delete(k);
+      return undefined;
+    },
+    map,
+  };
 };
 
 test("side panel widths: default, dragged, within 360 px and 60 % of the window, kept per kind", () => {
@@ -142,7 +153,7 @@ test("clips wait under an id; links back to the PDF page", () => {
 });
 
 test("Einfügen goes to the notebook or document touched last that is still on screen", async () => {
-  const el = (connected = true) => ({ isConnected: connected }) as unknown as HTMLElement;
+  const el = (connected = true) => ({ isConnected: connected }) as HTMLElement;
   const got: string[] = [];
   const target = (id: string, element: HTMLElement) => ({ id, element: () => element, insert: async () => (got.push(id), true) });
   assert.equal(clipTarget(), null);

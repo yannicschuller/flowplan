@@ -101,7 +101,7 @@ export async function exportInlineComments(pageId: string): Promise<ArchivedThre
     }
   }
   return await mapAsync(threads, async (t) => {
-    const anchor = JSON.parse(t.anchor) as CommentAnchor,
+    const anchor: CommentAnchor = JSON.parse(t.anchor),
       color = storedCommentColor(t.color);
     return {
       row_id: t.row_id,
@@ -109,7 +109,7 @@ export async function exportInlineComments(pageId: string): Promise<ArchivedThre
       range: ranges.get(t.id) || null,
       resolved: t.resolved,
       // Only a chosen colour: archives of yellow threads stay as before.
-      ...(color ? { color } : {}),
+      ...(!!color && { color }),
       created_at: t.created_at,
       messages: await mapAsync(await all<{
         id: string;
@@ -132,9 +132,8 @@ export async function exportInlineComments(pageId: string): Promise<ArchivedThre
           .innerJoin(u, eq(u.id, r.user_id))
           .where(eq(r.message_id, m.id))
           .orderBy(asc(r.emoji), asc(u.name));
-        const historical = (
-          JSON.parse(m.imported_reactions) as { emoji: string; names: string[] }[]
-        ).map((r) => ({ ...r, emoji: emojiPresentation(r.emoji) }));
+        const imported: ArchivedThreads[number]["messages"][number]["reactions"] = JSON.parse(m.imported_reactions);
+        const historical = imported.map((r) => ({ ...r, emoji: emojiPresentation(r.emoji) }));
         const reactions = Array.from(
           new Set([
             ...live.map((r) => r.emoji),

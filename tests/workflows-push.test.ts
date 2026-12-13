@@ -38,7 +38,7 @@ async function phone(who: Identity, confirm = true) {
     installationId,
     platform: "ios",
     pushToken: `ExponentPushToken[${randomUUID().replaceAll("-", "").slice(0, 22)}]`,
-    ...(confirm ? { approvalKey: createHash("sha256").update(secret).digest("base64url") } : {}),
+    ...(confirm && { approvalKey: createHash("sha256").update(secret).digest("base64url") }),
   });
   assert.equal(registered.approvals, confirm);
   const header = `Bearer ${registered.deviceToken}`;
@@ -69,7 +69,7 @@ const t = node("trigger.manual", { inputs: [] }, "Start");
 const lastRun = async (pageId: string) => (await runsOf(pageId)).at(-1)!;
 // A waiting run with an approval for the editor and the viewer.
 async function asking(title: string, deadline?: { amount: number; unit: string }) {
-  const ask = node("logic.approval", { approvers: [editor.id, viewer.id], message: "Rechnung bezahlen?", ...(deadline ? { deadline, onTimeout: "timeout" } : {}) }, "Freigabe");
+  const ask = node("logic.approval", { approvers: [editor.id, viewer.id], message: "Rechnung bezahlen?", ...(!!deadline && { deadline, onTimeout: "timeout" }) }, "Freigabe");
   const yes = node("logic.set", { values: [{ name: "x", value: "ja", type: "text" }] }, "Ja");
   const no = node("logic.set", { values: [{ name: "x", value: "nein", type: "text" }] }, "Nein");
   const { pageId } = await workflow(title, { nodes: [t, ask, yes, no], edges: [edge(t, ask), edge(ask, yes, "approved"), edge(ask, no, "rejected")] });

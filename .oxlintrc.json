@@ -1,4 +1,5 @@
-// Oxlint, host of @shadcn/lint (docs/research/tailwind-v4.md §6).
+// Default lint and check:fast report anti-slop and Tailwind debt across the repository.
+// Only the converted folders enforce @shadcn/lint (docs/research/tailwind-v4.md §6).
 // No built-in rule is on: the upstream code has 572 warnings under the
 // default set, and fixing them would conflict at every sync.
 // The shadcn/* rules are switched on per folder (or file) converted to
@@ -451,14 +452,21 @@
 // has no-restyle off, as @shadcn/lint's setup says; the other rules are on.
 // Values in px are refused by scripts/modules/tailwind-converted.mjs (`pxValues`), also inside
 // calc() or a var() fallback, as the globs cannot tell `[1rem+2px]` apart.
-// integrations/n8n is ignored: its tsconfig uses
-// moduleResolution=node10, which tsgolint rejects.
 {
   "$schema": "./node_modules/oxlint/configuration_schema.json",
   "plugins": ["eslint", "react", "unicorn", "oxc", "typescript"],
-  "jsPlugins": ["@shadcn/lint"],
-  "ignorePatterns": ["node_modules/**", ".next/**", "dist/**", "dist-e2e/**", "src/routeTree.gen.ts", "build/**", "integrations/n8n/**"],
+  "jsPlugins": [
+    "@shadcn/lint",
+    { "name": "anti-slop", "specifier": "./tools/oxlint/anti-slop/index.ts" },
+    { "name": "tailwindcss", "specifier": "./scripts/modules/oxlint-tailwindcss.mjs" }
+  ],
+  "ignorePatterns": [
+    "node_modules/**", ".next/**", "dist/**", "dist-e2e/**", "src/routeTree.gen.ts", "build/**",
+    "integrations/n8n/dist/**",
+    "modules/*/db-schema/**", "modules/ui/cn-tables.ts", "modules/workflows/node-icon-paths.ts", "sdk/typescript/flowplan.ts"
+  ],
   "settings": {
+    "tailwindcss": { "entryPoint": "modules/ui/ui/tailwind.css", "exclude": { "variablePatterns": ["^styles?$"] } },
     "shadcn": {
       "componentImports": ["^@/modules/ui/ui/(dropdown-menu|ui)$"]
     }
@@ -466,7 +474,66 @@
   "categories": {
     "correctness": "off"
   },
-  "rules": {},
+  // Logical start/end follow RTL. Physical top/bottom keep the two fixers on separate axes.
+  // Restricted names are the legacy CSS collisions in tailwind.css @source not inline(...).
+  "rules": {
+    "anti-slop/effect-hooks-only": "warn",
+    "anti-slop/no-chained-type-assertions": "warn",
+    "anti-slop/no-comments": "warn",
+    "anti-slop/no-conditional-empty-object-spread": "warn",
+    "anti-slop/no-empty-catch-handler": "warn",
+    "anti-slop/no-fixed-sleep": "warn",
+    "anti-slop/no-flake-masking": "warn",
+    "anti-slop/no-known-value-widening": "warn",
+    "anti-slop/no-module-mocking": "warn",
+    "anti-slop/no-month-day-format": "warn",
+    "anti-slop/no-object-parameters": "warn",
+    "anti-slop/no-reflect-apply": "warn",
+    "anti-slop/no-reflect-get": "warn",
+    "anti-slop/no-removable-effect": "warn",
+    "anti-slop/no-runtime-typeof": "warn",
+    "anti-slop/no-shape-in-symbol-names": "warn",
+    "anti-slop/no-test-doubles": "warn",
+    "anti-slop/no-unknown-parameters": "warn",
+    "anti-slop/no-unknown-returns": "warn",
+    "anti-slop/no-unknown-type-aliases": "warn",
+    "anti-slop/no-unsafe-dictionary-type": "warn",
+    "anti-slop/no-unsignaled-poll": "warn",
+    "anti-slop/no-void": "warn",
+    "anti-slop/no-widen-then-assert": "warn",
+    "anti-slop/paced-sleep": "warn",
+    "anti-slop/require-safety-comment-for-type-assertion": "warn",
+    "anti-slop/stable-log-message": "warn",
+    "anti-slop/strict-msw": "warn",
+    "anti-slop/test-file-names": "warn",
+    "tailwindcss/consistent-variant-order": "warn",
+    "tailwindcss/enforce-canonical": "warn",
+    "tailwindcss/enforce-consistent-important-position": "warn",
+    "tailwindcss/enforce-consistent-line-wrapping": "warn",
+    "tailwindcss/enforce-consistent-variable-syntax": "warn",
+    "tailwindcss/enforce-logical": ["warn", { "direction": "inline" }],
+    "tailwindcss/enforce-negative-arbitrary-values": "warn",
+    "tailwindcss/enforce-physical": ["warn", { "direction": "block" }],
+    "tailwindcss/enforce-shorthand": "warn",
+    "tailwindcss/enforce-sort-order": "warn",
+    "tailwindcss/max-class-count": "warn",
+    "tailwindcss/no-arbitrary-value": "warn",
+    "tailwindcss/no-borrowed-component-styles": ["warn", { "components": ["modules/ui/ui/shadcn", "modules/ui/ui/form-primitives.tsx", "modules/ui/ui/ui.tsx", "modules/ui/ui/viewer-parts.tsx"] }],
+    "tailwindcss/no-conflicting-classes": "warn",
+    "tailwindcss/no-contradicting-variants": "warn",
+    "tailwindcss/no-dark-without-light": "warn",
+    "tailwindcss/no-default-palette": "warn",
+    "tailwindcss/no-deprecated-classes": "warn",
+    "tailwindcss/no-duplicate-classes": "warn",
+    "tailwindcss/no-dynamic-classes": "warn",
+    "tailwindcss/no-hardcoded-colors": "warn",
+    "tailwindcss/no-restricted-classes": ["warn", { "classes": ["fixed", "font-mono", "font-serif", "grid", "inline", "size-full", "sr-only", "sticky", "outline-popover"] }],
+    "tailwindcss/no-unknown-classes": "warn",
+    "tailwindcss/no-unnecessary-arbitrary-value": "warn",
+    "tailwindcss/no-unnecessary-whitespace": "warn",
+    "tailwindcss/prefer-scale-token": "warn",
+    "tailwindcss/prefer-theme-tokens": "warn"
+  },
   "overrides": [
     {
       "files": [

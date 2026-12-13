@@ -29,17 +29,19 @@ export const viewTypes = view.shape.type.options;
 export const fieldTypes = field.shape.type.options;
 // Formats of the export menu (modules/import-export/markdown-export.ts).
 export const exportFormats = ["markdown", "zip"] as const;
-const checks: [
+[true, true, true] satisfies [
   Same<typeof viewTypes, View["type"]>,
   Same<typeof fieldTypes, FieldType>,
   Same<typeof exportFormats, MarkdownExportOptions["format"]>,
-] = [true, true, true];
-void checks;
+];
 
 export type Facts = Awaited<ReturnType<typeof facts>>;
 export function facts() {
   // The languages offered (English and Japanese), not every catalogue.
   const languages = LOCALES;
+  const names: Partial<Record<keyof typeof LANGUAGES, string>> = Object.fromEntries(
+    languages.map((code) => [code, LANGUAGES[code].name]),
+  );
   return {
     views: viewTypes.length,
     fieldTypes: fieldTypes.length,
@@ -54,9 +56,7 @@ export function facts() {
       views: [...viewTypes],
       fieldTypes: [...fieldTypes],
       questionTypes: [...surveyTypes],
-      languages: Object.fromEntries(
-        languages.map((code) => [code, LANGUAGES[code].name]),
-      ) as Partial<Record<keyof typeof LANGUAGES, string>>,
+      languages: names,
       calloutTypes: [...CALLOUT_TYPES],
       exportFormats: [...exportFormats],
       templateCategories: [...templateCategoryIds],

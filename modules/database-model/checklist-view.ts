@@ -7,6 +7,8 @@
 // doneRule: a status select or a checkbox), so ticking only changes one
 // property of a record – it goes through the offline queue like any other
 // record change (#370). Pure and client-safe, so tests and the view share it.
+import { isCellText } from "./empty-value";
+import type { CommandRunner } from "@/modules/platform/command-runner";
 import { defaultChecklist, type ChecklistConfig } from "@/modules/shared/checklist-schema";
 import { cellsFromFilters } from "@/modules/database-model/filter-cells";
 import { databaseGroups, groupCellValue, type DatabaseGroup } from "./database-groups";
@@ -42,7 +44,7 @@ export const offersChecklist = (fields: Field[], settings?: DatabaseSettings) =>
 export function isTicked(rule: ChecklistRule, row: Pick<Row, "cells">) {
   const value = row.cells[rule.field.id];
   if (rule.field.type === "checkbox") return value === true;
-  return typeof value === "string" && rule.values.includes(value);
+  return isCellText(value) && rule.values.includes(value);
 }
 export const tickValue = (rule: ChecklistRule, ticked: boolean) => (ticked ? rule.done : rule.open);
 
@@ -66,13 +68,14 @@ export type ChecklistSection = {
 // so), each with its open records in the view's order and its done ones
 // apart; with completed = "end" the done records of every group go to
 // `done` at the end of the view instead. Without grouping one section.
+type ChecklistSections = { sections: ChecklistSection[]; done: Row[]; grouped: boolean };
 export function checklistSections(
   rows: Row[],
   fields: Field[],
   view: View,
   rule: ChecklistRule,
   options: { t?: (de: string, en: string) => string; related?: Record<string, Row[]>; members?: Pick<User, "id" | "name">[] } = {},
-): { sections: ChecklistSection[]; done: Row[]; grouped: boolean } {
+): ChecklistSections {
   const config = checklistConfig(view);
   const field = checklistGroupField(fields, view);
   const ticked = (r: Row) => isTicked(rule, r);
@@ -113,7 +116,7 @@ export function checklistNewRecord(
   readOnlyFields: Iterable<string> = [],
 ) {
   const titleField = fields[0];
-  const cells: Record<string, unknown> = {};
+  const cells: Row["cells"] = {};
   if (titleField && titleMode(titleField) === "text") cells[titleField.id] = title.trim();
   const group = checklistGroupField(fields, view);
   if (group && section && section.value !== null && section.value !== undefined) cells[group.id] = groupCellValue(group, section.value);
@@ -143,7 +146,7 @@ export function checklistBulkCommands(
   rows: Pick<Row, "id" | "version" | "role">[],
   rule: ChecklistRule,
   who: { editable: boolean; readOnlyFields?: Iterable<string>; online: boolean },
-): Record<string, unknown>[] {
+): Parameters<CommandRunner>[1][] {
   const allowed = rows.filter((r) => who.editable && r.role !== "viewer" && (kind === "delete" || canTick(r, who, rule)));
   if (!allowed.length) return [];
   if (!who.online)
@@ -152,7 +155,7 @@ export function checklistBulkCommands(
         ? { action: "row.delete", rowId: r.id }
         : { action: "row.update", rowId: r.id, version: r.version, cells: { [rule.field.id]: rule.open } },
     );
-  const out: Record<string, unknown>[] = [];
+  const out: Parameters<CommandRunner>[1][] = [];
   for (let i = 0; i < allowed.length; i += ROWS_BULK_MAX) {
     const batch = allowed.slice(i, i + ROWS_BULK_MAX).map((r) => ({ id: r.id, version: r.version }));
     out.push(

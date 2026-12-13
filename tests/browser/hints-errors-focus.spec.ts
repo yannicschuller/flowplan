@@ -3,6 +3,7 @@ import { ACTION_RESULTS } from "../../modules/ai/ui/ai-action-parts";
 import { WRITER_ASK } from "../../modules/ai/ui/ai-writer-parts";
 import { CAPTURE_HINT } from "../../modules/meetings/ui/meeting-parts";
 import { sampleClasses } from "./colour-samples";
+import { createdResult } from "../helpers/created-result";
 
 // Text sizes, error colours, focus rings and the "almost full" colour in
 // light and dark (#748 #753 #754 #757 #758 #763 #766 #772, #739): the
@@ -23,13 +24,13 @@ async function signIn(page: Page) {
     } catch {}
   });
   const boot = await (await page.request.get("/api/bootstrap")).json();
-  const command = async (data: Record<string, unknown>) => {
+  const command = async <Input extends { action: string }>(data: Input) => {
     const response = await page.request.post("/api/command", { headers: { origin }, data });
     expect(response.ok(), await response.text()).toBe(true);
     return response.json();
   };
-  const create = async (title: string, kind: "document" | "database", extra: Record<string, unknown> = {}) =>
-    (await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title: `${title} ${Date.now()}`, kind, ...extra })).id as string;
+  const create = async (title: string, kind: "document" | "database", extra: { databaseKind?: string } = {}) =>
+    createdResult(await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title: `${title} ${Date.now()}`, kind, ...extra })).id;
   return { boot, command, create };
 }
 

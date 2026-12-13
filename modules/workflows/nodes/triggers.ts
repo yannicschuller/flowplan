@@ -1,17 +1,20 @@
 // Triggers (docs/specs/workflows.md §6.1): whether an event matches a
 // trigger's configuration, and the trigger's output – built with the rights
 // of the person the run runs as (hidden properties left out).
+import { z } from "zod";
 import { eq } from "drizzle-orm";
 import { one } from "@/modules/platform/db";
 import { orm } from "@/modules/platform/orm";
 import { pagesTable } from "@/modules/platform/db-schema/pages";
 import { cellText } from "@/modules/shared/cell-text";
 import { hiddenFieldsFor } from "@/modules/record-access/field-access";
-import type { Identity, Page } from "@/modules/shared/types";
+import type { Identity, Page, Row } from "@/modules/shared/types";
 import type { Locale } from "@/modules/i18n/i18n";
 import { completedValue } from "./journal-completed";
+import type { EmitInput } from "../events";
+import type { WorkflowNode } from "../graph";
 import type { WorkflowScope } from "../catalog";
-import { databaseFields, pageValue, personValue, recordValue } from "./data";
+import { databaseFields, isWorkflowText, pageValue, personValue, recordValue } from "./data";
 import { SAMPLE_TEXT } from "./types";
 
 export type WorkflowEvent = {
@@ -26,12 +29,33 @@ export type WorkflowEvent = {
   origin_run_id: string | null;
   depth: number;
 };
-type Payload = Record<string, unknown>;
-const text = (v: unknown) => (typeof v === "boolean" ? String(v) : cellText(v));
+type Payload = NonNullable<EmitInput["payload"]>;
+
+function cells(value: Payload[string]): Row["cells"] {
+  if (z.util.isObject(value)) return value;
+  if (Array.isArray(value) || (isWorkflowText(value) && value)) return { length: value.length, ...Object.fromEntries(Object.entries(value)) };
+  return {};
+}
+
+function changedFields(payload: Payload, before: Row["cells"], after: Row["cells"], hidden?: ReadonlySet<string>): unknown[] {
+  const changed = payload.changed || [];
+  if (!Array.isArray(changed)) throw new TypeError("Invalid changed fields");
+  return changed.filter((key: Payload[string]) => {
+    if (isWorkflowText(key) && hidden?.has(key)) return false;
+    const field = String(key);
+    return cellText(before[field]) !== cellText(after[field]);
+  });
+}
 
 // Whether a page lies in a trigger's scope.
 export async function inScope(scope: WorkflowScope | undefined, pageId: string | null): Promise<boolean> {
-  if (!scope || scope.kind === "workspace") return true;
+  return await matchesScope(scope, pageId);
+}
+
+async function matchesScope(stored: WorkflowNode["config"]["scope"], pageId: string | null): Promise<boolean> {
+  if (!stored) return true;
+  const scope = z.util.isObject(stored) ? stored : {};
+  if (scope.kind === "workspace") return true;
   if (!pageId) return false;
   const p = pagesTable;
   const [page] = await orm.select({ id: p.id, parent_id: p.parent_id, space_id: p.space_id }).from(p).where(eq(p.id, pageId)).limit(1);
@@ -51,9 +75,19 @@ export async function inScope(scope: WorkflowScope | undefined, pageId: string |
 // The wait after the last change (#829) is in ../page-changed-wait.ts.
 export { PAGE_CHANGED_CONTENT_WAIT_MS, PAGE_CHANGED_MIN_WAIT_MS, PAGE_CHANGED_TITLE_WAIT_MS, PAGE_CHANGED_WAITS, pageChangedWait } from "../page-changed-wait";
 
+function includes(selection: WorkflowNode["config"][string], item: Payload[string]) {
+  if (Array.isArray(selection)) return selection.includes(item);
+  if (isWorkflowText(selection)) return selection.includes(String(item));
+  throw new TypeError("Invalid trigger selection");
+}
+
+function hasSelection(selection: WorkflowNode["config"][string]) {
+  return (Array.isArray(selection) || isWorkflowText(selection) || z.util.isObject(selection)) && !!selection.length;
+}
+
 // Whether the event matches the trigger's configuration (the database is
 // matched by the lookup already: scope_id).
-export async function triggerMatches(type: string, config: Payload, event: WorkflowEvent, payload: Payload, runner: Identity | null): Promise<boolean> {
+export async function triggerMatches(type: string, config: WorkflowNode["config"], event: WorkflowEvent, payload: Payload, runner: Identity | null): Promise<boolean> {
   switch (type) {
     case "trigger.record.created":
       return config.includeForm !== false || payload.via !== "form";
@@ -61,15 +95,21 @@ export async function triggerMatches(type: string, config: Payload, event: Workf
     case "trigger.record.done":
       return true;
     case "trigger.record.changed": {
-      const before = (payload.before || {}) as Payload,
-        after = (payload.after || {}) as Payload;
-      const fields = (config.fields as string[]) || [];
-      const changed = ((payload.changed as string[]) || []).filter((f) => text(before[f]) !== text(after[f]));
+      const before = cells(payload.before);
+      const after = cells(payload.after);
+      const changed = changedFields(payload, before, after);
       if (!changed.length) return false;
-      const watched = fields.length ? fields.filter((f) => changed.includes(f)) : changed;
+      let watched = changed;
+      if (hasSelection(config.fields)) {
+        if (!Array.isArray(config.fields)) throw new TypeError("Invalid watched fields");
+        watched = config.fields.filter((field) => changed.includes(field));
+      }
       if (!watched.length) return false;
       if (config.from === undefined && config.to === undefined) return true;
-      return watched.some((f) => (config.from === undefined || text(before[f]) === config.from) && (config.to === undefined || !config.to || text(after[f]) === config.to));
+      return watched.some((key) => {
+        const field = String(key);
+        return (config.from === undefined || cellText(before[field]) === config.from) && (!config.to || cellText(after[field]) === config.to);
+      });
     }
     case "trigger.record.date":
     case "trigger.schedule":
@@ -88,37 +128,43 @@ export async function triggerMatches(type: string, config: Payload, event: Workf
       return verdict !== "fail";
     }
     case "trigger.page.created": {
-      const kinds = (config.kinds as string[]) || [];
-      if (kinds.length && !kinds.includes(String(payload.kind || ""))) return false;
-      return await inScope(config.scope as WorkflowScope, event.page_id);
+      if (hasSelection(config.kinds) && !includes(config.kinds, String(payload.kind || ""))) return false;
+      return await matchesScope(config.scope, event.page_id);
     }
     case "trigger.page.changed": {
-      const what = (config.what as string[]) || ["title", "content"];
-      if (!((payload.changes as string[]) || []).some((c) => what.includes(c))) return false;
-      return await inScope(config.scope as WorkflowScope, event.page_id);
+      const what = config.what || ["title", "content"];
+      const changes = payload.changes || [];
+      if (!Array.isArray(changes)) throw new TypeError("Invalid page changes");
+      if (!changes.some((change) => includes(what, change))) return false;
+      return await matchesScope(config.scope, event.page_id);
     }
     case "trigger.page.moved":
       if (config.to && payload.to !== config.to) return false;
-      return await inScope(config.scope as WorkflowScope, event.page_id);
+      return await matchesScope(config.scope, event.page_id);
     case "trigger.page.tagged": {
-      const tags = (config.tags as string[]) || [];
-      if (tags.length && !tags.includes(String(payload.tagId || ""))) return false;
-      return await inScope(config.scope as WorkflowScope, event.page_id);
+      if (hasSelection(config.tags) && !includes(config.tags, String(payload.tagId || ""))) return false;
+      return await matchesScope(config.scope, event.page_id);
     }
     case "trigger.comment.created": {
-      const on = (config.on as string[]) || ["pages", "records"];
-      if (!on.includes(event.row_id ? "records" : "pages")) return false;
+      const on = config.on || ["pages", "records"];
+      if (!includes(on, event.row_id ? "records" : "pages")) return false;
       if (config.inline === false && payload.inline) return false;
-      return await inScope(config.scope as WorkflowScope, event.page_id);
+      return await matchesScope(config.scope, event.page_id);
     }
     case "trigger.mention": {
       const who = config.who || "any";
       if (who === "me" && payload.userId !== runner?.id) return false;
-      if (who === "people" && !((config.people as string[]) || []).includes(String(payload.userId))) return false;
-      return await inScope(config.scope as WorkflowScope, event.page_id);
+      if (who === "people" && !includes(config.people || [], String(payload.userId))) return false;
+      return await matchesScope(config.scope, event.page_id);
     }
   }
   return false;
+}
+
+function storedId(value: Payload[string]) {
+  if (isWorkflowText(value)) return value;
+  if ((z.util.isObject(value) || Array.isArray(value)) && Object.keys(value).length) throw new Error("Invalid workflow reference");
+  return null;
 }
 
 // The trigger's output for an event, as `who` may see it.
@@ -126,17 +172,19 @@ export async function triggerMatches(type: string, config: Payload, event: Workf
 // another person sees it: the record again with their read rules, and
 // nothing derived from a property hidden from them (old values, the list of
 // changed properties, form answers, the date of a hidden date property).
-export async function outputFor(type: string, output: Payload, who: Identity, config: Record<string, unknown> = {}, options: { timeZone?: string; locale?: Locale } = {}): Promise<Payload> {
-  const ref = output.record as { id?: string } | null | undefined;
-  if (ref?.id) {
-    const rec = await recordValue(who, ref.id);
+export async function outputFor(type: string, output: Payload, who: Identity, config: WorkflowNode["config"] = {}, options: { timeZone?: string; locale?: Locale } = {}): Promise<Payload> {
+  const ref = output.record;
+  if (z.util.isObject(ref) && ref.id) {
+    const id = storedId(ref.id);
+    const rec = id ? await recordValue(who, id) : null;
     // raw: whole-row reads of pages (Page), as other modules read them
     const page = rec ? await one<Page>("SELECT * FROM pages WHERE id=?", rec.database.id) : undefined;
     const fields = page ? await databaseFields(page.id) : [];
     const hidden = page ? await hiddenFieldsFor(who, page, fields) : new Set(fields.map((f) => f.id));
-    const next: Payload = { ...output, record: rec };
-    if (output.before && typeof output.before === "object") next.before = Object.fromEntries(Object.entries(output.before as Payload).filter(([k]) => !hidden.has(k)));
-    if (Array.isArray(output.changed)) next.changed = (output.changed as unknown[]).filter((k) => typeof k === "string" && !hidden.has(k));
+    const next = { ...output };
+    next.record = rec;
+    if (z.util.isObject(output.before) || Array.isArray(output.before)) next.before = Object.fromEntries(Object.entries(output.before).filter(([k]) => !hidden.has(k)));
+    if (Array.isArray(output.changed)) next.changed = output.changed.filter((k) => isWorkflowText(k) && !hidden.has(k));
     if ("answers" in output) {
       const answers: Payload = {};
       for (const f of fields) if (rec && f.id in rec.fields && rec.fields[f.id] !== null && rec.fields[f.id] !== "") answers[f.name] = rec.fields[f.id];
@@ -145,12 +193,16 @@ export async function outputFor(type: string, output: Payload, who: Identity, co
     if (type === "trigger.record.date" && (!rec || hidden.has(String(config.field || "")))) next.date = null;
     return next;
   }
-  const pageRef = output.page as { id?: string } | null | undefined;
-  if (pageRef?.id) return { ...output, page: await pageValue(pageRef.id) };
+  const pageRef = output.page;
+  if (z.util.isObject(pageRef) && pageRef.id) {
+    const id = storedId(pageRef.id);
+    return { ...output, page: id ? await pageValue(id) : null };
+  }
   // A journal day's "An diesem Tag erledigt" (#273): built again for them.
   if (type === "trigger.journal.day" && "completed" in output) {
-    const day = output.day as { id?: string } | null | undefined;
-    return { ...output, completed: await completedValue(who, day?.id, options.timeZone || "UTC", options.locale) };
+    const day = output.day;
+    const dayId = z.util.isObject(day) ? storedId(day.id) : undefined;
+    return { ...output, completed: await completedValue(who, dayId, options.timeZone || "UTC", options.locale) };
   }
   return output;
 }
@@ -174,9 +226,8 @@ export async function triggerOutput(
       const page = event.page_id ? await one<Page>("SELECT * FROM pages WHERE id=?", event.page_id) : undefined;
       const fields = page ? await databaseFields(page.id) : [];
       const hidden = page && who ? await hiddenFieldsFor(who, page, fields) : new Set<string>();
-      const before = Object.fromEntries(Object.entries((payload.before || {}) as Payload).filter(([k]) => !hidden.has(k)));
-      const after = (payload.after || {}) as Payload;
-      const changed = ((payload.changed as string[]) || []).filter((k) => !hidden.has(k) && text(before[k]) !== text(after[k]));
+      const before = Object.fromEntries(Object.entries(payload.before || {}).filter(([k]) => !hidden.has(k)));
+      const changed = changedFields(payload, before, cells(payload.after), hidden);
       return { record: await record(), before, changed, actor };
     }
     case "trigger.form.submitted": {
@@ -193,13 +244,13 @@ export async function triggerOutput(
     case "trigger.page.created":
     case "trigger.page.changed": {
       const page = event.page_id ? await pageValue(event.page_id) : null;
-      return { page, actor, ...(type === "trigger.page.changed" ? { changes: payload.changes || [] } : {}) };
+      return { page, actor, ...(type === "trigger.page.changed" && { changes: payload.changes || [] }) };
     }
     case "trigger.page.moved":
       return {
         page: event.page_id ? await pageValue(event.page_id) : null,
-        from: typeof payload.from === "string" ? await pageValue(payload.from, { text: false }) : null,
-        to: typeof payload.to === "string" ? await pageValue(payload.to, { text: false }) : null,
+        from: isWorkflowText(payload.from) ? await pageValue(payload.from, { text: false }) : null,
+        to: isWorkflowText(payload.to) ? await pageValue(payload.to, { text: false }) : null,
         actor,
       };
     case "trigger.page.tagged":
@@ -228,7 +279,7 @@ export async function triggerOutput(
       return {
         day: event.page_id ? await pageValue(event.page_id) : null,
         date: payload.date ?? null,
-        journal: typeof payload.journal === "string" ? await pageValue(payload.journal, { text: false }) : null,
+        journal: isWorkflowText(payload.journal) ? await pageValue(payload.journal, { text: false }) : null,
         completed: await completedValue(who, event.page_id, options.timeZone || "UTC", options.locale),
       };
   }
@@ -237,8 +288,7 @@ export async function triggerOutput(
 
 // An example output from the catalogue's shape, for a test run without data.
 export function sampleOutput(outputs: { key: string; type: string; children?: { key: string; type: string }[] }[]): Payload {
-  const value = (type: string, children?: { key: string; type: string }[]): unknown => {
-    if (children?.length) return Object.fromEntries(children.map((c) => [c.key, value(c.type)]));
+  const value = (type: string) => {
     switch (type) {
       case "number":
         return 1;
@@ -256,5 +306,8 @@ export function sampleOutput(outputs: { key: string; type: string; children?: { 
         return SAMPLE_TEXT;
     }
   };
-  return Object.fromEntries(outputs.map((o) => [o.key, value(o.type, o.children)]));
+  return Object.fromEntries(outputs.map(({ key, type, children }) => [
+    key,
+    children?.length ? Object.fromEntries(children.map((child) => [child.key, value(child.type)])) : value(type),
+  ]));
 }

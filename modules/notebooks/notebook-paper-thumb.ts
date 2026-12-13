@@ -14,8 +14,8 @@ export function thumbLayout(layout: PaperLayout, { px, minStroke = 0.75, crop = 
   // Page units per screen pixel at that size.
   const unit = px > 0 ? viewWidth / px : 1;
   const min = minStroke * unit;
-  const shapes = layout.shapes.map((s) =>
+  const paperMarks = layout.shapes.map((s) =>
     s.type === "line" ? { ...s, width: Math.max(s.width, min) } : { ...s, r: Math.max(s.r, min * 0.7) },
   );
-  return { layout: { ...layout, shapes }, viewBox: `0 0 ${Math.round(viewWidth * 100) / 100} ${Math.round(viewHeight * 100) / 100}` };
+  return { layout: { ...layout, shapes: paperMarks }, viewBox: `0 0 ${Math.round(viewWidth * 100) / 100} ${Math.round(viewHeight * 100) / 100}` };
 }

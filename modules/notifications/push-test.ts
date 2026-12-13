@@ -14,6 +14,7 @@
 // tests per person in ten minutes. The answer carries codes, names the
 // person gave their devices and the browser kind – never a token, key or
 // push address. Administrators also get a line of diagnostics.
+import { z } from "zod";
 import { randomUUID } from "node:crypto";
 import { and, asc, eq, exists, gt, isNull, notLike, or, sql } from "drizzle-orm";
 import { orm } from "@/modules/platform/orm";
@@ -37,30 +38,34 @@ import { mapAsync } from "@/modules/shared/each-async";
 export const PUSH_TEST_LIMIT = { max: 5, windowMs: 10 * 60_000 };
 export const PUSH_TEST_TIMEOUT_MS = 10_000;
 
-export type PushTestStatus =
-  | "delivered"
-  | "pending"
-  | "push-disabled"
+const pushTestStatus = z.enum([
+  "delivered",
+  "pending",
+  "push-disabled",
   // An app profile that is not the active one (`push: false`): it shows
   // widgets, notifications go to the active profile.
-  | "widgets-only"
-  | "app-push-off"
-  | "relay-off"
-  | "relay-unreachable"
-  | "relay-signature"
-  | "relay-blocked"
-  | "relay-rejected"
-  | "relay-unexpected"
-  | "relay-upstream"
+  "widgets-only",
+  "app-push-off",
+  "relay-off",
+  "relay-unreachable",
+  "relay-signature",
+  "relay-blocked",
+  "relay-rejected",
+  "relay-unexpected",
+  "relay-upstream",
   // The relay could not fetch this instance's keys (#414).
-  | "relay-keys"
-  | "relay-rate-limited"
-  | "relay-registration"
-  | "expo-gone"
-  | "expo-error"
-  | "web-gone"
-  | "web-error"
-  | "web-unreachable";
+  "relay-keys",
+  "relay-rate-limited",
+  "relay-registration",
+  "expo-gone",
+  "expo-error",
+  "web-gone",
+  "web-error",
+  "web-unreachable",
+]);
+const pushTestChannel = z.enum(["relay", "expo", "web"]);
+const pushTestNote = z.enum(["relay-off", "relay-registration"]);
+export type PushTestStatus = z.infer<typeof pushTestStatus>;
 export type PushTestTarget = {
   // A key for the list only (the test row's random id), nothing to sign in with.
   key: string;
@@ -72,12 +77,12 @@ export type PushTestTarget = {
   service: string | null;
   // This browser (the session that asked).
   current: boolean;
-  channel: "relay" | "expo" | "web" | null;
+  channel: z.infer<typeof pushTestChannel> | null;
   status: PushTestStatus;
   // HTTP status, Expo's error name, a relay reason, seconds to wait.
   detail: string | null;
   // The app went through Expo because the relay is off or refused it.
-  note: "relay-off" | "relay-registration" | null;
+  note: z.infer<typeof pushTestNote> | null;
   // A Focus with a Flowplan filter is on for this device.
   focus: boolean;
 };
@@ -103,7 +108,7 @@ const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 export type PushTestOptions = {
   // Sends what is queued (default: the push worker, modules/notifications/push.ts).
-  flush?: () => Promise<unknown>;
+  flush?: () => Promise<void>;
   timeoutMs?: number;
 };
 
@@ -142,13 +147,13 @@ export async function sendTestPush(user: Identity, sessionToken: string, options
       subscription: s.id,
     });
   // App installations, also those without push (permission not given).
-  for (const d of (await orm
+  for (const d of await orm
     .select({ id: md.id, name: md.name, platform: md.platform, push_subscription_id: ps.id, push_enabled: md.push_enabled })
     .from(md)
     .innerJoin(se, eq(se.token, md.session_token))
     .leftJoin(ps, eq(ps.id, md.push_subscription_id))
     .where(and(eq(md.user_id, user.id), gt(se.expires, now)))
-    .orderBy(asc(md.created_at))) as { id: string; name: string; platform: string; push_subscription_id: string | null; push_enabled: number }[])
+    .orderBy(asc(md.created_at)))
     targets.push({
       key: randomUUID(),
       kind: "app",
@@ -187,7 +192,7 @@ export async function sendTestPush(user: Identity, sessionToken: string, options
     // rows are answered or the time is up.
     while (await waiting() && Date.now() < deadline) {
       let timer: ReturnType<typeof setTimeout> | undefined;
-      await Promise.race([flush().catch(() => {}), new Promise((resolve) => (timer = setTimeout(resolve, Math.max(0, deadline - Date.now()))))]);
+      await Promise.race([Promise.allSettled([flush()]), new Promise((resolve) => (timer = setTimeout(resolve, Math.max(0, deadline - Date.now()))))]);
       clearTimeout(timer);
       if (await waiting() && Date.now() < deadline) await sleep(100);
     }
@@ -200,15 +205,15 @@ export async function sendTestPush(user: Identity, sessionToken: string, options
   const report: PushTestReport = {
     targets: await mapAsync(targets, async ({ subscription, status, ...target }) => {
       const row = rows.get(target.key);
-      const answered = row?.status && row.status !== "sending" ? (row.status as PushTestStatus) : null;
+      const answered = pushTestStatus.safeParse(row?.status).data;
       // Not answered and the subscription gone meanwhile (session ended).
       const vanished = !!row && !row.status && !(await orm.select({ one: sql`1` }).from(ps).where(eq(ps.id, subscription!)).limit(1)).length;
       return {
         ...target,
-        channel: (row?.channel as PushTestTarget["channel"]) ?? (target.kind === "browser" ? "web" : null),
+        channel: pushTestChannel.safeParse(row?.channel).data ?? (target.kind === "browser" ? "web" : null),
         status: status ?? answered ?? (vanished ? (target.kind === "browser" ? "web-gone" : "relay-registration") : "pending"),
         detail: row?.detail ?? null,
-        note: (row?.note as PushTestTarget["note"]) ?? null,
+        note: pushTestNote.safeParse(row?.note).data ?? null,
       };
     }),
     relay: { enabled: relay.enabled, reason: relay.enabled ? null : relay.reason, instance: relay.enabled ? relay.instance : null },

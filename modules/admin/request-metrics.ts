@@ -12,6 +12,7 @@
 // (modules/platform/server-metrics.ts): "pages" or "api", "live" for cursor and presence
 // requests – except event streams (Accept: text/event-stream), which wait
 // most of their life and are only counted as open streams.
+import { z } from "zod";
 import diagnosticsChannel from "node:diagnostics_channel";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { COMMAND_ROUTE, noteRequest, routeKey } from "@/modules/platform/metrics";
@@ -36,8 +37,14 @@ export function requestArea(url: string | undefined): CpuArea {
   return "api";
 }
 
-const holder = globalThis as unknown as { flowplanRequestMetrics?: boolean };
+const holder: typeof globalThis & { flowplanRequestMetrics?: boolean } = globalThis;
 type Message = { request: IncomingMessage; response: ServerResponse };
+function hasResponse(message: Parameters<diagnosticsChannel.ChannelListener>[0]): message is Pick<Message, "response"> {
+  return z.util.isObject(message) && z.util.isObject(message.response);
+}
+function isHttpMessage(message: Parameters<diagnosticsChannel.ChannelListener>[0]): message is Message {
+  return hasResponse(message) && "request" in message && z.util.isObject(message.request);
+}
 type Started = { at: number; route: string | null; done?: () => void; stream?: boolean; context?: RequestContext };
 
 export function startRequestMetrics() {
@@ -45,7 +52,8 @@ export function startRequestMetrics() {
   holder.flowplanRequestMetrics = true;
   const started = new WeakMap<object, Started>();
   diagnosticsChannel.subscribe("http.server.request.start", (message) => {
-    const { request, response } = message as Message;
+    if (!isHttpMessage(message)) return;
+    const { request, response } = message;
     if (!countedPath(request?.url)) {
       enterRequest(undefined);
       return;
@@ -80,7 +88,8 @@ export function startRequestMetrics() {
     return entry;
   };
   diagnosticsChannel.subscribe("http.server.response.finish", async (message) => {
-    const { response } = message as Message;
+    if (!hasResponse(message)) return;
+    const { response } = message;
     const entry = finish(response);
     await noteProbe(response);
     if (!entry) return;
@@ -97,7 +106,8 @@ export function startRequestMetrics() {
   // A connection that closes before its response ends (an event stream the
   // browser left) never finishes: its span and stream end here.
   diagnosticsChannel.subscribe("http.server.request.start", (message) => {
-    const { response } = message as Message;
+    if (!hasResponse(message)) return;
+    const { response } = message;
     if (!started.has(response)) return;
     response.once("close", () => {
       if (!response.writableFinished) finish(response);
@@ -122,17 +132,18 @@ export function noteFailure(status: number, context: RequestContext | undefined)
 
 // Refused API requests per address (modules/auth/security-detect.ts): many of them in
 // a short time are someone probing for addresses and ids.
+const headerText = z.string();
 async function noteProbe(response: ServerResponse) {
   try {
     const status = response.statusCode;
     if (status !== 401 && status !== 403 && status !== 404) return;
-    const request = (response as ServerResponse & { req?: IncomingMessage }).req;
+    const request = response.req;
     const path = request?.url || "";
     if (!path.startsWith("/api/")) return;
     const headers = new Headers();
     for (const name of ["x-forwarded-for", "x-real-ip", "user-agent"]) {
-      const value = request?.headers[name];
-      if (typeof value === "string") headers.set(name, value);
+      const value = headerText.safeParse(request?.headers[name]).data;
+      if (value !== undefined) headers.set(name, value);
     }
     const address = clientAddress(headers);
     await noteRefusal(address, status, path, Date.now(), (detail) => securityEvent("request.probing", { headers, detail }));

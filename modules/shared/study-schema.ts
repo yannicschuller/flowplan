@@ -3,6 +3,7 @@
 // study views of one database learn the same cards (their filters only pick
 // a subset, like sub-decks) – and the small configuration of a view of type
 // "study". Client-safe (zod only).
+import { isOneOf } from "@/modules/shared/is-one-of";
 import { z } from "zod";
 
 const fid = z.string().min(1).max(500);
@@ -100,7 +101,7 @@ const TYPE_NAMES: [RegExp, CardType][] = [
 export function typeOfOption(value: string, map?: Record<string, CardType>): CardType {
   if (map && value in map) return map[value];
   const name = value.trim().toLowerCase();
-  if ((cardTypes as readonly string[]).includes(name)) return name as CardType;
+  if (isOneOf(cardTypes, name)) return name;
   return TYPE_NAMES.find(([re]) => re.test(name))?.[1] ?? "basic";
 }
 export const STUDY_DEFAULTS = { newPerDay: 20, reviewsPerDay: 200, retention: 0.9 } as const;
@@ -133,7 +134,7 @@ export const DECK_OPTION_KEYS = [
 ] as const;
 export type DeckOptionKey = (typeof DECK_OPTION_KEYS)[number];
 export type DeckOptions = Pick<StudySettings, DeckOptionKey>;
-const optionShape = {
+const optionSchemas = {
   learningSteps: z.array(stepMinutes).max(10),
   relearningSteps: z.array(stepMinutes).max(10),
   maxInterval: z.number().int().min(1).max(36500),
@@ -150,22 +151,26 @@ const optionShape = {
 };
 // Stored own options: only valid keys are kept (an older or broken value
 // falls back to the deck's).
-export function ownOptions(raw: unknown): Partial<DeckOptions> {
+const storedOptions = z.transform((raw): Partial<DeckOptions> => {
   let value = raw;
-  if (typeof raw === "string") {
+  const text = z.string().safeParse(raw);
+  if (text.success) {
     try {
-      value = JSON.parse(raw);
+      value = JSON.parse(text.data);
     } catch {
       return {};
     }
   }
-  if (!value || typeof value !== "object" || Array.isArray(value)) return {};
-  const out: Record<string, unknown> = {};
+  if (!z.util.isObject(value)) return {};
+  const out: Partial<DeckOptions> = {};
   for (const key of DECK_OPTION_KEYS) {
-    const parsed = optionShape[key].safeParse((value as Record<string, unknown>)[key]);
-    if (parsed.success) out[key] = parsed.data;
+    const parsed = optionSchemas[key].safeParse(value[key]);
+    if (parsed.success) Object.assign(out, { [key]: parsed.data });
   }
-  return out as Partial<DeckOptions>;
+  return out;
+});
+export function ownOptions(raw: z.input<typeof storedOptions>): Partial<DeckOptions> {
+  return storedOptions.parse(raw);
 }
 // The options that apply to a person: their own, else the deck's.
 export const DEFAULT_DECK_OPTIONS: DeckOptions = {
@@ -184,7 +189,7 @@ export const DEFAULT_DECK_OPTIONS: DeckOptions = {
   audioAutoplay: false,
 };
 export function deckOptions(settings: Partial<StudySettings>, own: Partial<DeckOptions> = {}): DeckOptions {
-  const pick = <K extends DeckOptionKey>(key: K): DeckOptions[K] => (own[key] ?? settings[key] ?? DEFAULT_DECK_OPTIONS[key]) as DeckOptions[K];
+  const pick = <K extends DeckOptionKey>(key: K): DeckOptions[K] => (own[key] ?? settings[key] ?? DEFAULT_DECK_OPTIONS[key]);
   return {
     learningSteps: pick("learningSteps"),
     relearningSteps: pick("relearningSteps"),
@@ -211,19 +216,19 @@ export const studyPrefsInput = z.object({
   // to it, a missing key stays as it is.
   options: z
     .object({
-      learningSteps: optionShape.learningSteps.nullable().optional(),
-      relearningSteps: optionShape.relearningSteps.nullable().optional(),
-      maxInterval: optionShape.maxInterval.nullable().optional(),
-      buryNew: optionShape.buryNew.nullable().optional(),
-      buryReviews: optionShape.buryReviews.nullable().optional(),
-      leechThreshold: optionShape.leechThreshold.nullable().optional(),
-      leechAction: optionShape.leechAction.nullable().optional(),
-      loadBalance: optionShape.loadBalance.nullable().optional(),
-      easyDays: optionShape.easyDays.nullable().optional(),
-      speakFront: optionShape.speakFront.nullable().optional(),
-      speakBack: optionShape.speakBack.nullable().optional(),
-      speakAuto: optionShape.speakAuto.nullable().optional(),
-      audioAutoplay: optionShape.audioAutoplay.nullable().optional(),
+      learningSteps: optionSchemas.learningSteps.nullable().optional(),
+      relearningSteps: optionSchemas.relearningSteps.nullable().optional(),
+      maxInterval: optionSchemas.maxInterval.nullable().optional(),
+      buryNew: optionSchemas.buryNew.nullable().optional(),
+      buryReviews: optionSchemas.buryReviews.nullable().optional(),
+      leechThreshold: optionSchemas.leechThreshold.nullable().optional(),
+      leechAction: optionSchemas.leechAction.nullable().optional(),
+      loadBalance: optionSchemas.loadBalance.nullable().optional(),
+      easyDays: optionSchemas.easyDays.nullable().optional(),
+      speakFront: optionSchemas.speakFront.nullable().optional(),
+      speakBack: optionSchemas.speakBack.nullable().optional(),
+      speakAuto: optionSchemas.speakAuto.nullable().optional(),
+      audioAutoplay: optionSchemas.audioAutoplay.nullable().optional(),
     })
     .strict()
     .optional(),
@@ -252,7 +257,7 @@ export const formatSteps = (minutes: readonly number[]) =>
 // A mapping that came with a template, a package or a copy: kept only when
 // it still fits the properties (each one there and of a type a side may
 // use, front and back different) – else the deck starts without one.
-export function fittingStudySettings(raw: unknown, fields: { id: string; type: string }[]): StudySettings | undefined {
+export function fittingStudySettings(raw: Parameters<typeof studySettingsSchema.safeParse>[0], fields: { id: string; type: string }[]): StudySettings | undefined {
   const parsed = studySettingsSchema.safeParse(raw);
   if (!parsed.success) return undefined;
   const s = parsed.data;

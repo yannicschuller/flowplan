@@ -1,5 +1,6 @@
 import { fixedToolbarTest } from "./fixed-toolbar";
 import { test, expect, type Page } from "@playwright/test";
+import { createdResult } from "../helpers/created-result";
 
 // "Erledigte löschen" / "Delete checked items" (#1052): next to the bulk
 // actions of #309 in the block handle menu and the right-click menu. Only
@@ -22,17 +23,16 @@ const HTML =
   "</ul><p>Ende</p>";
 const ALL = ["Milch", "Koffer", "Socken", "Hemden", "Brot", "Eier", "Anderes"];
 
-type Command = (data: Record<string, unknown>) => Promise<{ id: string }>;
-async function setup(page: Page): Promise<{ command: Command; pageId: string }> {
+async function setup(page: Page) {
   await page.request.post("/api/auth/demo", { headers: { origin } });
-  const command: Command = async (data) => {
+  const command = async <Input extends { action: string }>(data: Input) => {
     const response = await page.request.post("/api/command", { headers: { origin }, data });
     expect(response.ok(), await response.text()).toBe(true);
     return response.json();
   };
   await command({ action: "profile.onboarded" });
   const boot = await (await page.request.get("/api/bootstrap")).json();
-  const host = await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, kind: "document", title: `Einkauf ${Date.now()}` });
+  const host = createdResult(await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, kind: "document", title: `Einkauf ${Date.now()}` }));
   const { htmlState } = await import("../../modules/document-model/document-server");
   const generation = (await (await page.request.get(`/api/pages/${host.id}`)).json()).generation;
   await command({ action: "document.sync", pageId: host.id, generation, update: Buffer.from(htmlState(HTML)).toString("base64") });

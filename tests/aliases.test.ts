@@ -20,10 +20,10 @@ const { importZip } = await import("../modules/import-export/zip-import");
 const { writeZip } = await import("../modules/import-export/archive");
 const { readExportZip } = await import("./helpers/read-export-zip");
 
-async function account(name: string) {
+async function account(name: string): Promise<Identity> {
   const uid = id();
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${name}@example.test`);
-  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" } as Identity;
+  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" };
 }
 const owner = await account("alias-owner"),
   member = await account("alias-member"),
@@ -32,7 +32,7 @@ const wid = await createWorkspace(owner.id, "Haus");
 await run("INSERT INTO members VALUES(?,?,?)", wid, member.id, "editor");
 await run("INSERT INTO members VALUES(?,?,?)", wid, viewer.id, "viewer");
 const team = (await bootstrap(owner, wid)).spaces[0].id;
-const act = async (input: Record<string, unknown>, as = owner) => (await command(as, input)) as { id: string } & Record<string, unknown>;
+const act = async <Input extends { action: string }>(input: Input, as = owner) => (await command(as, input)) as { id: string } & Record<string, unknown>;
 const page = async (title: string, kind = "document", spaceId = team) => (await act({ action: "page.create", workspaceId: wid, spaceId, title, kind })).id;
 const write = async (pageId: string, html: string) => await run("UPDATE documents SET html=?,state=? WHERE page_id=?", html, htmlState(html), pageId);
 const html = async (pageId: string) => String((await one<{ html: string }>("SELECT html FROM documents WHERE page_id=?", pageId))!.html);
@@ -158,7 +158,7 @@ test("Obsidian aliases round trip through Markdown for records", async () => {
   assert.deepEqual(JSON.parse(row.cells)[aliasProperty.id], ["PAC", "Pompe à chaleur", "Heizpumpe"]);
   // Export writes Obsidian's key; the import reads it back into the same property.
   const { bytes } = await exportMarkdown(owner, { pageId: db, format: "zip", includeSubpages: false });
-  const files = await readExportZip(bytes as Buffer);
+  const files = await readExportZip(bytes);
   const [, file] = [...files].find(([name]) => name.startsWith("records/"))!;
   const { data } = splitFrontmatter(file.toString("utf8"));
   assert.deepEqual(data.aliases, ["PAC", "Pompe à chaleur", "Heizpumpe"]);

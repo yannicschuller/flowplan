@@ -26,7 +26,8 @@
 // Markdown export's form); \$ keeps a dollar sign literal. `{ slots: true }`
 // keeps the private-use markers U+E000 n U+E001 as atoms of their own (the
 // placeholders of a workflow's message while it is parsed).
-import type { Field } from "@/modules/shared/record-types";
+import { z } from "zod";
+import type { Field, Row } from "@/modules/shared/record-types";
 import { isTextColorId, textColorByHex, type TextColorId } from "@/modules/shared/text-colors";
 
 export type InlineOptions = { spans?: boolean; mentions?: boolean; math?: boolean; slots?: boolean };
@@ -76,7 +77,11 @@ export function escapeInline(text: string, options: InlineOptions = {}): string 
   // emphasis (parseRange), so it stays as typed: "apple_red" is stored as is,
   // not "apple\\_red" (#1051), and IDs and slugs read back unchanged.
   return normalizeBreaks(text)
-    .replace(/[\u0001-\u0004\uE000\uE001]/g, "")
+    .replaceAll(OPEN, "")
+    .replaceAll(CLOSE, "")
+    .replaceAll(MATH_OPEN, "")
+    .replaceAll(MATH_CLOSE, "")
+    .replace(/[\uE000\uE001]/g, "")
     .replace(options.math ? SPECIAL_MATH : SPECIAL, (c, at: number, all: string) =>
       c === "_" && isWord(all[at - 1]) && isWord(all[at + 1]) ? c : `\\${c}`,
     );
@@ -99,7 +104,7 @@ export function safeHref(href: string): string | undefined {
   if (!["http:", "https:", "mailto:"].includes(url.protocol)) return undefined;
   // The written form (not url.href) so "https://a.b" stays as typed; the
   // scheme check above is on the parsed URL, which ignores tabs and the like.
-  if (/[\u0000-\u001f\u007f\s]/.test(value)) return url.href;
+  if (/\s|(?=\p{ASCII})\p{Cc}/u.test(value)) return url.href;
   return value;
 }
 
@@ -108,10 +113,15 @@ type Marks = Omit<InlineRun, "text">;
 const isSpace = (c: string | undefined) => c === undefined || /\s/.test(c);
 const isWord = (c: string | undefined) => c !== undefined && /[\p{L}\p{N}]/u.test(c);
 
+const inlineText = z.string();
+function isInlineText(value: Row["cells"][string]): value is string {
+  return inlineText.safeParse(value).success;
+}
+
 // Inline Markdown → runs of text with their marks (adjacent runs with the
 // same marks merged).
-export function parseInline(markdown: unknown, options: InlineOptions = {}): InlineRun[] {
-  if (typeof markdown !== "string" || !markdown) return [];
+export function parseInline(markdown: Row["cells"][string], options: InlineOptions = {}): InlineRun[] {
+  if (!isInlineText(markdown) || !markdown) return [];
   const source = normalizeBreaks(markdown);
   const runs: InlineRun[] = [];
   parseRange(source, 0, source.length, {}, runs, 0, options);
@@ -200,7 +210,10 @@ function spanAt(s: string, i: number, end: number) {
   const marks: Marks = {};
   for (const cls of attrs.trim().split(/\s+/).map((c) => c.slice(1))) {
     if (cls === "underline") marks.underline = true;
-    else if (cls.startsWith("color-") && isTextColorId(cls.slice(6))) marks.color = cls.slice(6) as TextColorId;
+    else if (cls.startsWith("color-")) {
+      const color = cls.slice(6);
+      if (isTextColorId(color)) marks.color = color;
+    }
   }
   return { labelStart: i + 1, labelEnd: j, marks, next: close + 1 };
 }
@@ -430,7 +443,8 @@ function parseRange(s: string, start: number, end: number, marks: Marks, out: In
         break;
       }
       if (oi < 0) break;
-      const opener = nodes[oi] as DelimNode;
+      const opener = nodes[oi];
+      if (opener.kind !== "delim") break;
       const use = closer.ch === "~" ? 2 : opener.len >= 2 && closer.len >= 2 ? 2 : 1;
       const mark = closer.ch === "~" ? "strike" : use === 2 ? "bold" : "italic";
       for (let k = oi + 1; k < ci; k++) {
@@ -450,8 +464,8 @@ function parseRange(s: string, start: number, end: number, marks: Marks, out: In
 }
 
 // The text without its formatting (line breaks stay "\n").
-export function toPlain(markdown: unknown, options: InlineOptions = {}): string {
-  if (typeof markdown !== "string") return markdown === null || markdown === undefined ? "" : String(markdown);
+export function toPlain(markdown: Row["cells"][string], options: InlineOptions = {}): string {
+  if (!isInlineText(markdown)) return markdown === null || markdown === undefined ? "" : String(markdown);
   if (!(options.math ? /[\\*_~`[$]/ : /[\\*_~`[]/).test(markdown)) return normalizeBreaks(markdown);
   return parseInline(markdown, options)
     .map((run) => run.text)
@@ -460,8 +474,8 @@ export function toPlain(markdown: unknown, options: InlineOptions = {}): string 
 
 // Whether the value shows any formatting (or an escape) – plain values
 // render as plain strings.
-export function hasInlineMarkup(markdown: unknown, options: InlineOptions = {}): boolean {
-  return typeof markdown === "string" && (options.math ? /[\\*_~`[$]/ : /[\\*_~`[]/).test(markdown);
+export function hasInlineMarkup(markdown: Row["cells"][string], options: InlineOptions = {}): boolean {
+  return isInlineText(markdown) && (options.math ? /[\\*_~`[$]/ : /[\\*_~`[]/).test(markdown);
 }
 
 const ORDER = ["href", "color", "underline", "bold", "italic", "strike"] as const;
@@ -508,12 +522,13 @@ function codeSpan(text: string) {
 const MATH_OPEN = "\u0003",
   MATH_CLOSE = "\u0004";
 const mathSource = (expression: string) => {
-  const plain = expression.replace(/[\u0000-\u0008]/g, "").replace(/\n/g, " ").trim();
+  const plain = expression.replace(/\p{Cc}/gu, (c) => c.charCodeAt(0) < 9 ? "" : c).replace(/\n/g, " ").trim();
   return plain ? `${MATH_OPEN}${plain}${MATH_CLOSE}` : "";
 };
+const mathSpan = new RegExp(`${MATH_OPEN}([^${MATH_CLOSE}]*)${MATH_CLOSE}(?=(.?))`, "gs");
 function resolveMath(text: string): string {
   if (!text.includes(MATH_OPEN)) return text;
-  return text.replace(/\u0003([^\u0004]*)\u0004(?=(.?))/gs, (_, expression: string, next: string) =>
+  return text.replace(mathSpan, (_, expression: string, next: string) =>
     !/[$`]/.test(expression) && !expression.endsWith("\\") && !/[0-9]/.test(next) ? `$${expression}$` : `$${codeSpan(expression)}$`,
   );
 }
@@ -684,7 +699,7 @@ export function htmlRuns(nodes: HtmlNode[], options: InlineOptions = {}): Inline
 // or end, at most one empty line, none at the start or end.
 function tidyRuns(runs: InlineRun[]): InlineRun[] {
   const text = runs.map((r) => r.text).join("");
-  const keep: boolean[] = new Array(text.length).fill(true);
+  const keep = Array.from({ length: text.length }, () => true);
   // Spaces and tabs next to a line break, and runs of spaces.
   for (let i = 0; i < text.length; i++) {
     if (text[i] === " " || text[i] === "\t") {
@@ -743,9 +758,9 @@ export function annotatedToInline(
 }
 
 // Inline Markdown → HTML for exports that write HTML (escaped, safe links).
-export function inlineToHtml(markdown: unknown): string {
+export function inlineToHtml(markdown: Row["cells"][string]): string {
   const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
-  return parseInline(typeof markdown === "string" ? markdown : "")
+  return parseInline(markdown)
     .map((run) => {
       let html = esc(run.text).replace(/\n/g, "<br>");
       if (run.code) html = `<code>${html}</code>`;

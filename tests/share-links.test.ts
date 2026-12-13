@@ -1,9 +1,12 @@
+import { z } from "zod";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Identity } from "../modules/shared/types";
+import { tokenResult } from "./helpers/token-result";
+import { createdResult } from "./helpers/created-result";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(
   join(tmpdir(), "flowplan-share-links-"),
 );
@@ -39,25 +42,25 @@ const owner = await user("owner"),
   boot = await bootstrap(owner, wid);
 await run("INSERT INTO members VALUES(?,?,?)", wid, viewer.id, "viewer");
 async function page(extra = {}) {
-  return (
-    (await command(owner, {
+  return createdResult(
+    await command(owner, {
       action: "page.create",
       workspaceId: wid,
       spaceId: boot.spaces[0].id,
       title: "Shared",
       ...extra,
-    })) as { id: string }
+    }),
   ).id;
 }
 async function link(pageId: string, role = "viewer", includeChildren = false) {
-  return (
-    (await command(owner, {
+  return tokenResult(
+    await command(owner, {
       action: "share.create",
       pageId,
       role,
       includeChildren,
       name: role,
-    })) as { token: string }
+    }),
   ).token;
 }
 async function save(
@@ -76,7 +79,7 @@ async function save(
     ...extra,
   });
 }
-async function fails(fn: () => unknown, status: number) {
+async function fails<T>(fn: () => T, status: number) {
   await assert.rejects(async () => fn(), (e: any) => e.status === status);
 }
 
@@ -317,13 +320,11 @@ test("guests with edit links add records with public properties only", async () 
   const editor = await link(pid, "editor"),
     commenter = await link(pid, "commenter");
   assert.equal((await sharedContent(editor, pid)).titleField, "title");
-  const create = async (token: string, cells: Record<string, unknown>) =>
-    (await mutateSharedContent(token, { action: "create", pageId: pid, cells })) as {
-      createdRowId?: string;
-    };
+  const create = async (token: string, cells: { title?: string; owner?: string; done?: boolean }) =>
+    z.object({ createdRowId: z.string() }).parse(await mutateSharedContent(token, { action: "create", pageId: pid, cells }));
   await fails(async () => await create(commenter, { title: "Nein" }), 403);
   await fails(async () => await create(editor, { owner: owner.id }), 403);
-  const rid = (await create(editor, { title: "Gastidee", done: true })).createdRowId!;
+  const rid = (await create(editor, { title: "Gastidee", done: true })).createdRowId;
   const row = (await one<{ cells: string; created_by: string | null }>(
     "SELECT cells,created_by FROM rows WHERE id=? AND page_id=?",
     rid,
@@ -332,7 +333,7 @@ test("guests with edit links add records with public properties only", async () 
   assert.deepEqual(JSON.parse(row.cells), { title: "Gastidee", done: true });
   assert.equal(row.created_by, null);
   // Each guest record goes last; the page's creator hears of it.
-  const second = (await create(editor, { title: "Zweite" })).createdRowId!;
+  const second = (await create(editor, { title: "Zweite" })).createdRowId;
   const positions = await all<{ id: string; position: number }>("SELECT id,position FROM rows WHERE page_id=? ORDER BY position", pid);
   assert.equal(positions.at(-1)?.id, second);
   assert.equal(positions.at(-1)!.position, positions.at(-2)!.position + 1);
@@ -537,7 +538,7 @@ test("guests edit relations into shared databases, files and single properties",
     { id: ada, cells: { title: "Ada" } },
   ]);
   assert.equal(data.related[hidden], undefined);
-  const cells = async (patch: Record<string, unknown>, token = editor) =>
+  const cells = async (patch: { due?: string; secret?: string[]; who?: string[]; docs?: string[] }, token = editor) =>
     await mutateSharedContent(token, {
       action: "cells",
       pageId: tasks,

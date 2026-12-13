@@ -6,6 +6,7 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Identity } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-time-undo-"));
 const { id, run, one, all } = await import("../modules/platform/db");
@@ -23,8 +24,8 @@ const owner = await user("Olivia"),
 const wid = await createWorkspace(owner.id, "Time"),
   boot = await bootstrap(owner, wid);
 await run("INSERT INTO members VALUES(?,?,?)", wid, editor.id, "editor");
-const act = async (body: Record<string, unknown>, who = owner): Promise<any> => await command(who, body);
-const pageId = (await act({ action: "page.create", workspaceId: wid, spaceId: boot.spaces[0].id, kind: "database", title: "Work" })).id as string;
+const act = async <Input extends { action: string }>(body: Input, who = owner): Promise<any> => await command(who, body);
+const pageId = createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: boot.spaces[0].id, kind: "database", title: "Work" })).id;
 await act({
   action: "database.update",
   pageId,
@@ -35,8 +36,8 @@ await act({
   ],
   views: (await database(pageId)).views,
 });
-const a = (await act({ action: "row.create", pageId, cells: { title: "A" } })).id as string;
-const b = (await act({ action: "row.create", pageId, cells: { title: "B" } })).id as string;
+const a = createdResult(await act({ action: "row.create", pageId, cells: { title: "A" } })).id;
+const b = createdResult(await act({ action: "row.create", pageId, cells: { title: "B" } })).id;
 const spent = async (rid: string) => JSON.parse((await one<{ cells: string }>("SELECT cells FROM rows WHERE id=?", rid))!.cells).spent ?? 0;
 const running = async (uid: string) =>
   await all<{ id: string; row_id: string; start: number }>(`SELECT id,row_id,start FROM time_entries WHERE user_id=? AND "end" IS NULL`, uid);

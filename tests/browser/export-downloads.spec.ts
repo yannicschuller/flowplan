@@ -1,5 +1,6 @@
 import { test, expect, type APIRequestContext } from "@playwright/test";
 import { readExportZip } from "../helpers/read-export-zip";
+import { createdResult } from "../helpers/created-result";
 
 // The download routes of the document exports (app/api/export/*) against
 // the running server: Word, EPUB and the print view of a page with its
@@ -10,7 +11,7 @@ test("Word, EPUB and print exports of a page, its sub-pages and a space; others 
   const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
   await page.request.post("/api/auth/demo", { headers: { origin } });
   const boot = await (await page.request.get("/api/bootstrap")).json();
-  const command = async (data: Record<string, unknown>) => {
+  const command = async <Input extends { action: string }>(data: Input) => {
     const response = await page.request.post("/api/command", { headers: { origin }, data });
     expect(response.ok(), await response.text()).toBe(true);
     return response.json();
@@ -19,12 +20,12 @@ test("Word, EPUB and print exports of a page, its sub-pages and a space; others 
   const tag = `${Date.now()}`;
   // A space of its own: the demo account's first space collects the pages of
   // every spec and soon holds more than one export may take (413).
-  const spaceId = (await command({ action: "space.create", workspaceId: boot.workspace.id, name: `Export ${tag}` })).id as string;
+  const spaceId = createdResult(await command({ action: "space.create", workspaceId: boot.workspace.id, name: `Export ${tag}` })).id;
   const create = async (title: string, html: string, parentId?: string) => {
-    const { id } = await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId, title, parentId });
+    const { id } = createdResult(await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId, title, parentId }));
     const data = await (await page.request.get(`/api/pages/${id}`)).json();
     await command({ action: "document.sync", pageId: id, generation: data.generation, update: Buffer.from(htmlState(html)).toString("base64") });
-    return id as string;
+    return id;
   };
   const title = `Exportbericht Ä ${tag}`;
   const root = await create(title, `<h2>Einleitung</h2><p>Hauptteil mit Okapi ${tag}</p><ul><li><p>Punkt eins</p></li></ul>`);

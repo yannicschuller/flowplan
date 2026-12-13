@@ -48,7 +48,7 @@ function buildPreview(source: string): DocumentPreview {
               attribs: {
                 type: "checkbox",
                 disabled: "",
-                ...(attribs.checked !== undefined ? { checked: "" } : {}),
+                ...(attribs.checked !== undefined && { checked: "" }),
               },
             }
           : { tagName: "span", attribs: {} };
@@ -87,7 +87,7 @@ function buildPreview(source: string): DocumentPreview {
   return {
     html,
     text,
-    ...(image ? { image } : {}),
+    ...(!!image && { image }),
     hasContent: !!text || /<(?:img|video|audio|iframe|hr|input)\b/i.test(html),
   };
 }

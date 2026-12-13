@@ -15,7 +15,7 @@ test("preview pictures keep their blob URLs while they are shown", async ({ page
   page.on("pageerror", (e) => errors.push(e.message));
   await page.addInitScript(() => {
     const revoked: string[] = [];
-    (window as unknown as { revoked: string[] }).revoked = revoked;
+    Object.assign(window, { revoked });
     const original = URL.revokeObjectURL.bind(URL);
     URL.revokeObjectURL = (url: string) => {
       revoked.push(url);
@@ -45,8 +45,12 @@ test("preview pictures keep their blob URLs while they are shown", async ({ page
   await dialog.getByRole("button", { name: "Vorschaubild 2 entfernen" }).click();
   await expect(thumbs).toHaveCount(2);
 
-  const kept = await thumbs.evaluateAll((imgs) => imgs.map((i) => (i as HTMLImageElement).src));
-  const revoked = await page.evaluate(() => (window as unknown as { revoked: string[] }).revoked);
+  const kept = await thumbs.evaluateAll((imgs: HTMLImageElement[]) => imgs.map((i) => i.src));
+  const revoked = await page.evaluate(() => {
+    const w: Window & { revoked?: string[] } = window;
+    if (w.revoked === undefined) throw new Error("Missing revoked");
+    return w.revoked;
+  });
   expect(revoked).toContain(removed);
   for (const src of kept) expect(revoked).not.toContain(src);
   // A fresh image (as after a remount) still loads every kept picture.

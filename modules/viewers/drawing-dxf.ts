@@ -4,10 +4,16 @@
 // (with its extrusion, for mirrored circles) are read by the handlers
 // below, the layers' linetypes and true colours by layerExtras(). Runs in
 // the parsing worker and in the tests.
-import DxfParser from "dxf-parser";
+import DxfParser, { type IPolylineEntity } from "dxf-parser";
 import { arcPoints, ellipsePoints, polylinePoints, splinePoints, type Pt } from "./drawing-geometry";
 import {
   BYLAYER,
+  cadNumber as num,
+  cadPoint as pt,
+  isCadNumber,
+  isCadText,
+  type CadPoint,
+  type CadScalar,
   emptyDrawing,
   mirroredOcs,
   mtextAnchor,
@@ -22,13 +28,21 @@ import {
 
 type Group = { code: number; value: number | string | boolean };
 type Scanner = { next(): Group; isEOF(): boolean; lastReadGroup: Group };
-type Raw = Record<string, unknown> & { type: string };
-
-const num = (v: unknown, fallback = 0) => (typeof v === "number" && Number.isFinite(v) ? v : fallback);
-const pt = (v: unknown): Pt => {
-  const p = (v || {}) as { x?: unknown; y?: unknown };
-  return { x: num(p.x), y: num(p.y) };
+type Raw = Partial<Pick<IPolylineEntity, "shape" | "isPolyfaceMesh" | "is3dPolygonMesh" | "is3dPolyline">> & {
+  type: string; lineType?: CadScalar; layer?: CadScalar; lineTypeScale?: CadScalar; visible?: boolean;
+  colorIndex?: CadScalar; inPaperSpace?: boolean; trueColor?: CadScalar;
+  text?: CadScalar; x?: CadScalar; y?: CadScalar; x2?: CadScalar; y2?: CadScalar; textHeight?: CadScalar;
+  rotation?: CadScalar; flags?: CadScalar; halign?: CadScalar; valign?: CadScalar; extrusionZ?: CadScalar;
+  center?: CadPoint; radius?: CadScalar; extrusionDirection?: CadPoint; extrusionDirectionZ?: CadScalar;
+  vertices?: (CadPoint & { bulge?: CadScalar; splineControlPoint?: boolean })[];
+  startAngle?: CadScalar; endAngle?: CadScalar; majorAxisEndPoint?: CadPoint; axisRatio?: CadScalar;
+  degreeOfSplineCurve?: CadScalar; controlPoints?: CadPoint[]; knotValues?: CadScalar[]; weights?: number[];
+  fitPoints?: CadPoint[]; closed?: boolean; startPoint?: CadPoint; endPoint?: CadPoint;
+  directionVector?: CadPoint; position?: CadPoint; height?: CadScalar; attachmentPoint?: CadScalar;
+  name?: string; xScale?: CadScalar; yScale?: CadScalar; columnCount?: CadScalar; rowCount?: CadScalar;
+  columnSpacing?: CadScalar; rowSpacing?: CadScalar; block?: string; points?: CadPoint[];
 };
+
 const DEG = Math.PI / 180;
 
 // The groups of one entity up to the next 0 group (where the scanner
@@ -73,6 +87,9 @@ function common(entity: Raw, g: Group) {
 // HATCH: the boundary paths (polylines with bulges, or edges: lines, arcs,
 // elliptic arcs, splines) as closed rings; solid fill or pattern.
 export type HatchRaw = Raw & { solid: boolean; rings: Pt[][]; extrusionZ?: number };
+function isHatch(raw: Raw): raw is HatchRaw {
+  return raw.type === "HATCH";
+}
 class HatchHandler {
   ForEntityName = "HATCH";
   parseEntity(scanner: Scanner, curr: Group): HatchRaw {
@@ -213,7 +230,7 @@ class CircleHandler {
 
 // What dxf-parser leaves out of the LAYER table: each layer's linetype (6)
 // and true colour (420). Read from the TABLES section's lines only.
-export function layerExtras(text: string): Record<string, { lineType?: string; rgb?: number }> {
+export function layerExtras(text: string) {
   const extras: Record<string, { lineType?: string; rgb?: number }> = {};
   const start = text.search(/\n\s*TABLES\s*\r?\n/);
   if (start < 0) return extras;
@@ -245,8 +262,8 @@ export function layerExtras(text: string): Record<string, { lineType?: string; r
 // `color` and also fills it from the index, so a true colour is one that
 // is not the index's.
 function colorOf(raw: Raw): ColorRef {
-  const index = typeof raw.colorIndex === "number" ? (raw.colorIndex as number) : BYLAYER;
-  if (typeof raw.trueColor === "number") return { aci: index === BYLAYER || index === 0 ? 257 : index, rgb: raw.trueColor as number };
+  const index = isCadNumber(raw.colorIndex) ? raw.colorIndex : BYLAYER;
+  if (isCadNumber(raw.trueColor)) return { aci: index === BYLAYER || index === 0 ? 257 : index, rgb: raw.trueColor };
   return { aci: index };
 }
 
@@ -256,14 +273,18 @@ function convert(raw: Raw, skipped: Record<string, number>): DrawingEntity | Dra
   const base = {
     layer: String(raw.layer ?? "0"),
     color: colorOf(raw),
-    lineType: typeof raw.lineType === "string" ? raw.lineType : undefined,
+    lineType: isCadText(raw.lineType) ? raw.lineType : undefined,
     lineTypeScale: num(raw.lineTypeScale, 1),
   };
-  const mirror = mirroredOcs(raw.extrusionDirection as { z?: number }) || num(raw.extrusionDirectionZ, 1) < -0.5 || num(raw.extrusionZ, 1) < -0.5;
+  const mirror = mirroredOcs(raw.extrusionDirection) || num(raw.extrusionDirectionZ, 1) < -0.5 || num(raw.extrusionZ, 1) < -0.5;
   const ocs = (p: Pt): Pt => (mirror ? { x: -p.x, y: p.y } : p);
+  if (isHatch(raw)) {
+    if (!raw.rings.length) return null;
+    return { ...base, type: "fill", rings: raw.rings.map((ring) => ring.map(ocs)), solid: raw.solid };
+  }
   switch (raw.type) {
     case "LINE": {
-      const v = (raw.vertices as unknown[]) || [];
+      const v = raw.vertices || [];
       if (v.length < 2) return null;
       return { ...base, type: "line", a: pt(v[0]), b: pt(v[1]) };
     }
@@ -274,7 +295,7 @@ function convert(raw: Raw, skipped: Record<string, number>): DrawingEntity | Dra
         return null;
       }
       const flat = raw.type === "LWPOLYLINE" || !raw.is3dPolyline;
-      const vertices = ((raw.vertices as Record<string, unknown>[]) || [])
+      const vertices = (raw.vertices || [])
         .filter((v) => !v.splineControlPoint)
         .map((v) => ({ ...(flat ? ocs(pt(v)) : pt(v)), bulge: (mirror && flat ? -1 : 1) * num(v.bulge) }));
       if (vertices.length < 2) return null;
@@ -296,10 +317,10 @@ function convert(raw: Raw, skipped: Record<string, number>): DrawingEntity | Dra
         ...base,
         type: "spline",
         degree: num(raw.degreeOfSplineCurve, 3),
-        controls: ((raw.controlPoints as unknown[]) || []).map(pt),
-        knots: ((raw.knotValues as number[]) || []).map((k) => num(k)),
-        weights: Array.isArray(raw.weights) ? (raw.weights as number[]) : undefined,
-        fit: ((raw.fitPoints as unknown[]) || []).map(pt),
+        controls: (raw.controlPoints || []).map(pt),
+        knots: (raw.knotValues || []).map((k) => num(k)),
+        weights: Array.isArray(raw.weights) ? raw.weights : undefined,
+        fit: (raw.fitPoints || []).map(pt),
         closed: !!raw.closed,
       };
     case "TEXT":
@@ -326,7 +347,7 @@ function convert(raw: Raw, skipped: Record<string, number>): DrawingEntity | Dra
       };
     }
     case "MTEXT": {
-      const direction = raw.directionVector as { x?: number; y?: number } | undefined;
+      const direction = raw.directionVector;
       const rotation = direction && (num(direction.x) || num(direction.y)) ? Math.atan2(num(direction.y), num(direction.x)) : num(raw.rotation) * DEG;
       return { ...base, type: "text", at: pt(raw.position), height: num(raw.height, 1), rotation, lines: plainMText(String(raw.text ?? "")), anchor: mtextAnchor(num(raw.attachmentPoint, 1)), lineSpacing: 5 / 3 };
     }
@@ -353,16 +374,11 @@ function convert(raw: Raw, skipped: Record<string, number>): DrawingEntity | Dra
       return { ...base, type: "insert", block: String(raw.block), at: { x: 0, y: 0 }, sx: 1, sy: 1, rotation: 0, columns: 1, rows: 1, columnSpacing: 0, rowSpacing: 0 };
     case "SOLID":
     case "3DFACE": {
-      const p = ((raw.points as unknown[]) || (raw.vertices as unknown[]) || []).map((q) => ocs(pt(q)));
+      const p = (raw.points || raw.vertices || []).map((q) => ocs(pt(q)));
       if (p.length < 3) return null;
       // SOLID's third and fourth corners are crossed (1, 2, 4, 3).
       const ring = raw.type === "SOLID" && p.length >= 4 ? [p[0], p[1], p[3], p[2], p[0]] : [...p, p[0]];
       return raw.type === "SOLID" ? { ...base, type: "fill", rings: [ring], solid: true } : { ...base, type: "polyline", vertices: ring, closed: false };
-    }
-    case "HATCH": {
-      const hatch = raw as HatchRaw;
-      if (!hatch.rings.length) return null;
-      return { ...base, type: "fill", rings: hatch.rings.map((ring) => ring.map(ocs)), solid: hatch.solid };
     }
     case "POINT":
       return { ...base, type: "point", at: pt(raw.position) };
@@ -380,22 +396,18 @@ const list = (out: DrawingEntity[], value: DrawingEntity | DrawingEntity[] | nul
   else if (value) out.push(value);
 };
 
+type EntityHandler = new () => { ForEntityName: string; parseEntity(scanner: Scanner, curr: Group): Raw };
+function registerHandlers(parser: { registerEntityHandler(handler: EntityHandler): void }) {
+  parser.registerEntityHandler(HatchHandler);
+  parser.registerEntityHandler(AttribHandler);
+  parser.registerEntityHandler(CircleHandler);
+}
+
 // Parses DXF text. Throws when it is not a DXF file dxf-parser can read.
 export function readDxf(text: string): Drawing {
   const parser = new DxfParser();
-  const register = parser.registerEntityHandler.bind(parser) as (handler: unknown) => void;
-  register(HatchHandler);
-  register(AttribHandler);
-  register(CircleHandler);
-  const dxf = parser.parseSync(text) as unknown as {
-    header?: Record<string, unknown>;
-    entities?: Raw[];
-    blocks?: Record<string, { name?: string; position?: unknown; entities?: Raw[] }>;
-    tables?: {
-      layer?: { layers?: Record<string, { name: string; colorIndex?: number; color?: number; visible?: boolean; frozen?: boolean }> };
-      lineType?: { lineTypes?: Record<string, { name: string; pattern?: (string | number)[] }> };
-    };
-  } | null;
+  registerHandlers(parser);
+  const dxf = parser.parseSync(text);
   if (!dxf) throw new Error("Not a DXF file.");
   const drawing = emptyDrawing();
   drawing.units = num(dxf.header?.$INSUNITS);

@@ -69,7 +69,7 @@ export function stableUuid(name: string) {
   const h = createHash("sha256").update(name).digest("hex");
   return `${h.slice(0, 8)}-${h.slice(8, 12)}-4${h.slice(13, 16)}-${((parseInt(h[16], 16) & 3) | 8).toString(16)}${h.slice(17, 20)}-${h.slice(20, 32)}`;
 }
-const json = (value: unknown) => Buffer.from(`${JSON.stringify(value, null, 2)}\n`);
+const json = <T extends { format: string }>(value: T) => Buffer.from(`${JSON.stringify(value, null, 2)}\n`);
 
 export type OfficialPackage = { file: string; kind: MarketplaceKind; id: string; title: string; bytes: Buffer };
 type Meta = {
@@ -114,7 +114,9 @@ async function envelope(m: Meta, version: string, previews: Map<string, Buffer>)
     author: { name: "Flowplan", handle: "flowplan" },
   };
   const preview = previews.get(key) ?? previews.get(file);
-  const bytes = await stableZip([["template.json", json(manifest)], ...m.entries, ...(preview ? ([["preview/1.png", preview]] as [string, Buffer][]) : [])]);
+  const entries: Meta["entries"] = [["template.json", json(manifest)], ...m.entries];
+  if (preview) entries.push(["preview/1.png", preview]);
+  const bytes = await stableZip(entries);
   return { file: `${file}.flowplan-template`, kind: m.kind, id: m.id, title: m.title, bytes };
 }
 
@@ -126,33 +128,35 @@ async function catalogPayload(key: string, t: CatalogTemplate): Promise<[string,
     t.kind === "document"
       ? { html: t.html || "", icon: t.icon }
       : {
-          database: { fields: t.fields || [], views: t.views || [], ...(study ? { settings: { study } } : {}) },
+          database: { fields: t.fields || [], views: t.views || [], ...(!!study && { settings: { study } }) },
           rows: catalogRows(key, t, "de").map((row, i) => ({ id: stableUuid(`official:${key}:row:${i}`), cells: resolveCatalogDates(row.cells, OFFICIAL_REFERENCE_DAY), content: row.content || "", position: i })),
           relationPairs: [],
           icon: t.icon,
         };
   const manifest = { format: TEMPLATE_FORMAT, name: t.name, kind: t.kind, category: t.category, payload: JSON.stringify(content), files: [] };
   const meta = templateStudyMeta(manifest);
-  return [[PACKAGE_PAYLOAD_PATHS[t.kind], await stableZip([["template.json", Buffer.from(JSON.stringify(manifest))]])], ...(meta ? ([[STUDY_META_PATH, studyMetaBytes(meta)]] as [string, Buffer][]) : [])];
+  const entries: Meta["entries"] = [[PACKAGE_PAYLOAD_PATHS[t.kind], await stableZip([["template.json", Buffer.from(JSON.stringify(manifest))]])]];
+  if (meta) entries.push([STUDY_META_PATH, studyMetaBytes(meta)]);
+  return entries;
 }
 
-const boardCategory: Record<GalleryCategory, Exclude<TemplateCategory, "">> = { retro: "meetings", meetings: "meetings", planning: "planning", strategy: "planning", ideas: "other", diagrams: "knowledge" };
-const workflowCategory: Record<string, Exclude<TemplateCategory, "">> = {
-  "subpages-overview": "knowledge",
-  "due-reminder": "projects",
-  "form-triage": "other",
-  "weekly-report": "planning",
-  "mail-ticket": "projects",
-  "webhook-record": "other",
-};
-const kindTag: Record<MarketplaceKind, string> = {
+const boardCategory = { retro: "meetings", meetings: "meetings", planning: "planning", strategy: "planning", ideas: "other", diagrams: "knowledge" } satisfies Record<GalleryCategory, Meta["category"]>;
+const workflowCategory = new Map<string, Meta["category"]>([
+  ["subpages-overview", "knowledge"],
+  ["due-reminder", "projects"],
+  ["form-triage", "other"],
+  ["weekly-report", "planning"],
+  ["mail-ticket", "projects"],
+  ["webhook-record", "other"],
+]);
+const kindTag = {
   document: "Dokument",
   database: "Datenbank",
   whiteboard: "Whiteboard",
   workflow: "Workflow",
   appearance: "Erscheinungsbild",
   "link-rules": "Automatische Links",
-};
+} as const satisfies Record<MarketplaceKind, string>;
 
 // The payload of a marketplace-only template, in its kind's exchange format.
 async function extraEntries(x: ExtraItem): Promise<[string, Buffer][]> {
@@ -171,9 +175,9 @@ async function extraEntries(x: ExtraItem): Promise<[string, Buffer][]> {
       return [[PACKAGE_PAYLOAD_PATHS.whiteboard, json({ format: BOARD_TEMPLATE_FORMAT, version: 1, name: x.title.de, items })]];
     }
     case "workflow": {
-      const graph = layoutGraph({ format: GRAPH_FORMAT, version: GRAPH_VERSION, settings: { timeZone: "Europe/Berlin", triggerOnOwnChanges: false, limits: {}, ...(x.untrustedTargets ? { untrustedTargets: true } : {}) }, nodes: x.nodes, edges: x.edges });
-      const gaps = x.gaps.map((g) => ({ id: g.id, kind: g.kind, label: g.label.de, ...(g.optional ? { optional: true } : {}) }));
-      const meta = workflowMeta(graph, x.gaps.map((g) => ({ id: g.id, kind: g.kind, label: g.label, ...(g.optional ? { optional: true as const } : {}) })));
+      const graph = layoutGraph({ format: GRAPH_FORMAT, version: GRAPH_VERSION, settings: { timeZone: "Europe/Berlin", triggerOnOwnChanges: false, limits: {}, ...(!!x.untrustedTargets && { untrustedTargets: true }) }, nodes: x.nodes, edges: x.edges });
+      const gaps = x.gaps.map((g) => ({ id: g.id, kind: g.kind, label: g.label.de, ...(!!g.optional && { optional: true }) }));
+      const meta = workflowMeta(graph, x.gaps.map((g) => ({ id: g.id, kind: g.kind, label: g.label, ...(!!g.optional && { optional: true as const }) })));
       return [
         [PACKAGE_PAYLOAD_PATHS.workflow, json({ format: GRAPH_FORMAT, version: GRAPH_VERSION, title: x.title.de, graph, references: {}, gaps })],
         [WORKFLOW_META_PATH, workflowMetaBytes(meta)],
@@ -195,7 +199,7 @@ export async function officialPackages(version: string, previews: Map<string, Bu
   const out: OfficialPackage[] = [];
   for (const [key, t] of Object.entries(templateCatalog)) {
     if (t.survey || OFFICIAL_SKIPPED.includes(key)) continue;
-    const e = templateCatalogEn[key as keyof typeof templateCatalogEn];
+    const e = templateCatalogEn[key];
     out.push(
       await envelope(
         {
@@ -238,13 +242,13 @@ export async function officialPackages(version: string, previews: Map<string, Bu
     // Every gap stays a token the import asks for; toggles keep their default.
     const answers = Object.fromEntries(w.gaps.map((g) => [g.id, g.kind === "toggle" ? (g.value ?? true) : `$ask:${g.id}`]));
     const graph = w.build(answers, { t: tDe, timeZone: "Europe/Berlin", fields: () => undefined });
-    const gaps = w.gaps.filter((g) => g.kind !== "toggle").map((g: Gap) => ({ id: g.id, kind: g.kind, label: g.label, ...(g.help ? { help: g.help } : {}), ...(g.optional ? { optional: true } : {}) }));
+    const gaps = w.gaps.filter((g) => g.kind !== "toggle").map((g: Gap) => ({ id: g.id, kind: g.kind, label: g.label, ...(!!g.help && { help: g.help }), ...(!!g.optional && { optional: true }) }));
     const e = english.get(w.id);
     const labelsEn = new Map((e?.gaps ?? []).map((g) => [g.id, g.label]));
     const meta = workflowMeta(
       graph,
       // Only what the import will ask for: the gaps whose token is in the graph.
-      gaps.filter((g) => JSON.stringify(graph.nodes).includes(`$ask:${g.id}`)).map((g) => ({ id: g.id, kind: g.kind, label: { de: g.label, en: labelsEn.get(g.id) ?? g.label }, ...(g.optional ? { optional: true as const } : {}) })),
+      gaps.filter((g) => JSON.stringify(graph.nodes).includes(`$ask:${g.id}`)).map((g) => ({ id: g.id, kind: g.kind, label: { de: g.label, en: labelsEn.get(g.id) ?? g.label }, ...(!!g.optional && { optional: true as const }) })),
     );
     out.push(
       await envelope(
@@ -254,7 +258,7 @@ export async function officialPackages(version: string, previews: Map<string, Bu
           title: w.name,
           titleEn: e?.name ?? "",
           summary: { de: w.description, en: e?.description ?? "" },
-          category: workflowCategory[w.id] ?? "other",
+          category: workflowCategory.get(w.id) ?? "other",
           tags: ["Flowplan", "Workflow", "Automatisierung"],
           entries: [
             [PACKAGE_PAYLOAD_PATHS.workflow, json({ format: GRAPH_FORMAT, version: GRAPH_VERSION, title: w.name, graph, references: {}, gaps })],

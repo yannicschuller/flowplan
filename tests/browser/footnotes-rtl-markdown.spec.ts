@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { createdResult } from "../helpers/created-result";
 
 // Footnotes, right-to-left text and the Markdown source view in the editor.
 async function newPage(page: Page, title: string) {
@@ -15,7 +16,7 @@ async function newPage(page: Page, title: string) {
     })
   ).json();
   await page.goto(`/#page=${created.id}`);
-  return created.id as string;
+  return createdResult(created).id;
 }
 
 test("footnotes: inserted with /fußnote, numbered in order, listed at the end", async ({ page }, info) => {

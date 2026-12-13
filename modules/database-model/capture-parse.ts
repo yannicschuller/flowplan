@@ -25,12 +25,22 @@
 // 30m", "für 2 Std.", "pendant 1h", "(30 min)") is an "end" token. It goes
 // into the end date property that belongs to the start's property (see
 // endProperty()); without one it stays text.
+import type { Row } from "@/modules/shared/types";
+import { isCellText } from "./empty-value";
 import { guessDueField } from "./database-settings-schema";
 
 export type CaptureTokenKind = "date" | "end" | "tag" | "person" | "priority" | "relation";
 // A record ">Title" can link: one of a relation property's database.
 export type CaptureRecord = { id: string; title: string };
 export type RelationMatch = { field: { id: string; name: string }; id: string; title: string };
+type TokenValues = {
+  date: { date: string; time?: string };
+  end: { date: string; time: string };
+  tag: string;
+  person: string;
+  priority: number;
+  relation: { matches: RelationMatch[] };
+};
 export type CaptureToken = {
   // Stable while the text around it changes: kind and the words as typed.
   id: string;
@@ -42,7 +52,7 @@ export type CaptureToken = {
   // next day over midnight); tag/person: the word without
   // # or @; priority: 1 (urgent) … 4 (low); relation: the records it may
   // mean (one: found; more: ambiguous, the preview offers them).
-  value: { date: string; time?: string } | string | number | { matches: RelationMatch[] };
+  value: TokenValues[CaptureTokenKind];
   // A date token that is only a time ("15 Uhr": today at 15:00). A task
   // line's date suggestion (#996, modules/tasks/task-date-suggest.ts) leaves it out.
   timeOnly?: true;
@@ -83,8 +93,12 @@ function upcoming(today: string, m: number, d: number) {
   return validDay(year + 1, m, d);
 }
 
+function lookup<T>(table: Record<string, T>, key: string | number) {
+  return table[key];
+}
+
 // Sunday = 0, as getUTCDay.
-const WEEKDAYS: Record<string, number> = {
+const WEEKDAYS = {
   sonntag: 0, montag: 1, dienstag: 2, mittwoch: 3, donnerstag: 4, freitag: 5, samstag: 6, sonnabend: 6,
   sunday: 0, monday: 1, tuesday: 2, wednesday: 3, thursday: 4, friday: 5, saturday: 6,
   dimanche: 0, lundi: 1, mardi: 2, mercredi: 3, jeudi: 4, vendredi: 5, samedi: 6,
@@ -98,7 +112,7 @@ const SHORT_WEEKDAYS = new Set(["so", "mo", "di", "mi", "do", "fr", "sa"]);
 // "sat" and "wed", English words too, not even there.
 const ENGLISH_SHORT = new Set(["sun", "mon", "tue", "wed", "thu", "fri", "sat"]);
 const WORD_SHORT = new Set(["sun", "sat", "wed"]);
-const MONTHS: Record<string, number> = {
+const MONTHS = {
   januar: 1, jänner: 1, februar: 2, märz: 3, april: 4, mai: 5, juni: 6, juli: 7, august: 8, september: 9, oktober: 10, november: 11, dezember: 12,
   january: 1, february: 2, march: 3, may: 5, june: 6, july: 7, october: 10, december: 12,
   janvier: 1, février: 2, mars: 3, avril: 4, juin: 6, juillet: 7, août: 8, septembre: 9, octobre: 10, novembre: 11, décembre: 12,
@@ -106,13 +120,13 @@ const MONTHS: Record<string, number> = {
 };
 const MONTH_NAMES = Object.keys(MONTHS).sort((a, b) => b.length - a.length).join("|");
 const WEEKDAY_NAMES = Object.keys(WEEKDAYS).sort((a, b) => b.length - a.length).join("|");
-const NUMBER_WORDS: Record<string, number> = {
+const NUMBER_WORDS = {
   ein: 1, eine: 1, einem: 1, einer: 1, zwei: 2, drei: 3, vier: 4, fünf: 5, sechs: 6, sieben: 7, acht: 8, neun: 9, zehn: 10,
   a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10,
   un: 1, une: 1, deux: 2, trois: 3, quatre: 4, cinq: 5, sept: 7, huit: 8, neuf: 9, dix: 10,
 };
 const COUNT = `(\\d{1,3}|${Object.keys(NUMBER_WORDS).sort((a, b) => b.length - a.length).join("|")})`;
-const count = (value: string) => (/^\d+$/.test(value) ? Number(value) : NUMBER_WORDS[value.toLowerCase()] || 0);
+const count = (value: string) => (/^\d+$/.test(value) ? Number(value) : lookup(NUMBER_WORDS, value.toLowerCase()) || 0);
 
 // Words in front of a date that belong to it ("bis morgen", "due friday",
 // "pour demain") and go with it out of the title.
@@ -147,7 +161,7 @@ const DATE_RULES: DateRule[] = [
     if (SHORT_WEEKDAYS.has(name) && !m[2]) return null;
     const qualified = m[0].trim().length > m[1].length;
     if (ENGLISH_SHORT.has(name) && !m[2] && !qualified && (locale !== "en" || WORD_SHORT.has(name))) return null;
-    return nextWeekday(t, WEEKDAYS[name]);
+    return nextWeekday(t, lookup(WEEKDAYS, name));
   }),
   // ISO: 2026-12-24
   rule("(\\d{4})-(\\d{2})-(\\d{2})", (m) => validDay(Number(m[1]), Number(m[2]), Number(m[3]))),
@@ -172,12 +186,12 @@ const DATE_RULES: DateRule[] = [
   }),
   // 24. Dezember, 24 décembre, 24 Dec 2026
   rule(`(\\d{1,2})\\.?\\s+(${MONTH_NAMES})\\.?(?:\\s+(\\d{4}))?`, (m, t) => {
-    const month = MONTHS[m[2].toLowerCase()];
+    const month = lookup(MONTHS, m[2].toLowerCase());
     return m[3] ? validDay(Number(m[3]), month, Number(m[1])) : upcoming(t, month, Number(m[1]));
   }),
   // December 24, Dec 24th, 2026
   rule(`(${MONTH_NAMES})\\.?\\s+(\\d{1,2})(?:st|nd|rd|th)?(?:,?\\s+(\\d{4}))?`, (m, t) => {
-    const month = MONTHS[m[1].toLowerCase()];
+    const month = lookup(MONTHS, m[1].toLowerCase());
     return m[3] ? validDay(Number(m[3]), month, Number(m[2])) : upcoming(t, month, Number(m[2]));
   }),
 ];
@@ -325,7 +339,7 @@ function endAfter(day: string, time: string, minutes: number) {
 const endAt = (day: string, time: string, to: number) => endAfter(day, time, (to - minutesOf(time) + 1440) % 1440 || 1440);
 function firstMatch<T>(text: string, rules: { re: RegExp }[], read: (index: number, m: RegExpExecArray) => T | null, taken: Span[]) {
   let best: (Span & { value: T }) | null = null;
-  rules.forEach((r, index) => {
+  for (const [index, r] of rules.entries()) {
     r.re.lastIndex = 0;
     for (let m = r.re.exec(text); m; m = r.re.exec(text)) {
       const start = m.index,
@@ -337,15 +351,15 @@ function firstMatch<T>(text: string, rules: { re: RegExp }[], read: (index: numb
       if (!best || start < best.start || (start === best.start && end > best.end)) best = { start, end, raw: m[0], value };
       break;
     }
-  });
-  return best as (Span & { value: T }) | null;
+  }
+  return best;
 }
 
 // ---- Tokens ----
 
 const TAG = /(^|[\s(,;])#([\p{L}\p{N}_][\p{L}\p{N}_\-/]*)/gu;
-const PERSON = /(^|[\s(,;])@([\p{L}\p{N}_][\p{L}\p{N}_.\-]*)/gu;
-const PRIORITY_WORDS: Record<string, number> = {
+const PERSON = /(^|[\s(,;])@([\p{L}\p{N}_][\p{L}\p{N}_.-]*)/gu;
+const PRIORITY_WORDS = {
   dringend: 1, urgent: 1, urgente: 1, kritisch: 1, critical: 1, critique: 1, asap: 1,
   hoch: 2, high: 2, haute: 2, haut: 2, wichtig: 2, important: 2, élevée: 2, elevee: 2,
   mittel: 3, medium: 3, moyenne: 3, moyen: 3, normal: 3, normale: 3,
@@ -464,7 +478,7 @@ export function tokens(raw: string, context: ParseContext): CaptureToken[] {
   const locale = (context.locale || "de").slice(0, 2).toLowerCase();
   const found: CaptureToken[] = [];
   const taken: Span[] = [];
-  const push = (kind: CaptureTokenKind, span: Span, value: CaptureToken["value"]) => {
+  const push = <K extends CaptureTokenKind>(kind: K, span: Span, value: TokenValues[K]) => {
     found.push({ id: tokenId(kind, span.raw), kind, raw: span.raw.trim(), start: span.start + (span.raw.length - span.raw.trimStart().length), end: span.end - (span.raw.length - span.raw.trimEnd().length), value });
     taken.push(span);
   };
@@ -481,13 +495,13 @@ export function tokens(raw: string, context: ParseContext): CaptureToken[] {
   }
   for (const m of text.matchAll(PERSON)) {
     const start = m.index! + m[1].length;
-    const word = m[2].replace(/[.\-]+$/, "");
+    const word = m[2].replace(/[.-]+$/, "");
     if (free(start, start + 1 + word.length)) push("person", { start, end: start + 1 + word.length, raw: `@${word}` }, word);
   }
   for (const m of text.matchAll(PRIORITY)) {
     const start = m.index! + m[1].length;
     const word = m[2];
-    const level = word === "!!!" ? 1 : word === "!!" ? 2 : PRIORITY_WORDS[word.slice(1).toLowerCase()];
+    const level = word === "!!!" ? 1 : word === "!!" ? 2 : lookup(PRIORITY_WORDS, word.slice(1).toLowerCase());
     if (!level || !free(start, start + word.length)) continue;
     if (found.some((t) => t.kind === "priority")) break;
     push("priority", { start, end: start + word.length, raw: word }, level);
@@ -560,17 +574,17 @@ export type CaptureChip = CaptureToken & {
 
 // Letters without a decomposition count as their base letters too
 // ("Højkant" = "hojkant", #821).
-const FOLD: Record<string, string> = { ø: "o", æ: "ae", œ: "oe", ß: "ss", ł: "l", đ: "d", ð: "d", þ: "th", ı: "i" };
+const FOLD = { ø: "o", æ: "ae", œ: "oe", ß: "ss", ł: "l", đ: "d", ð: "d", þ: "th", ı: "i" };
 export const norm = (value: string) =>
   value
     .normalize("NFKD")
     .replace(/\p{M}/gu, "")
     .toLowerCase()
-    .replace(/[øæœßłđðþı]/g, (c) => FOLD[c])
+    .replace(/[øæœßłđðþı]/g, (c) => lookup(FOLD, c))
     .replace(/[^\p{L}\p{N}\s]/gu, " ")
     .replace(/\s+/g, " ")
     .trim();
-const PRIORITY_LEVELS: Record<number, string[]> = {
+const PRIORITY_LEVELS = {
   1: ["dringend", "urgent", "urgente", "kritisch", "critical", "critique", "sehr hoch", "very high", "tres haute", "tres eleve", "tres elevee", "hochste", "highest", "p1"],
   2: ["hoch", "high", "haute", "haut", "elevee", "eleve", "wichtig", "important", "p2"],
   3: ["mittel", "medium", "moyenne", "moyen", "normal", "normale", "p3"],
@@ -579,7 +593,7 @@ const PRIORITY_LEVELS: Record<number, string[]> = {
 const priorityWords = new Set(Object.values(PRIORITY_LEVELS).flat());
 // The option of a select property for a level, when it has one.
 function priorityOption(options: string[] = [], level: number) {
-  return options.find((o) => PRIORITY_LEVELS[level].includes(norm(o)));
+  return options.find((o) => lookup(PRIORITY_LEVELS, level).includes(norm(o)));
 }
 function isPriorityField(f: CaptureProperty) {
   return f.type === "select" && (/prio/i.test(f.name) || (f.options || []).filter((o) => priorityWords.has(norm(o))).length >= 2);
@@ -613,12 +627,12 @@ export function endProperty(properties: CaptureProperty[], start: CapturePropert
 // else for the due date the end named so (endProperty()). A value already
 // set (the text's end, "+ Eigenschaft", a suggestion) stays; databases with
 // a single date property are left as they are.
-export function allDayRange(properties: CaptureProperty[], cells: Record<string, unknown>) {
+export function allDayRange(properties: CaptureProperty[], cells: Row["cells"]) {
   const out = { ...cells };
   const due = dueProperty(properties);
   for (const p of properties) {
     const value = cells[p.id];
-    if (p.type !== "date" || typeof value !== "string" || !DAY.test(value)) continue;
+    if (p.type !== "date" || !isCellText(value) || !DAY.test(value)) continue;
     const dates = properties.filter((f) => f.type === "date" && f.id !== p.id);
     const named = () => {
       const list = dates.filter((f) => END_NAME.test(norm(f.name)));
@@ -667,6 +681,10 @@ export function findMember(members: CaptureMember[], word: string) {
   return prefix.length === 1 ? prefix[0] : null;
 }
 
+function tokenIs<K extends CaptureTokenKind>(token: CaptureToken, kind: K): token is CaptureToken & { kind: K; value: TokenValues[K] } {
+  return token.kind === kind;
+}
+
 // The tokens as chips for a target: `properties` of its database (empty for
 // a page or the journal, where only the date of a task counts).
 export function mapTokens(list: CaptureToken[], properties: CaptureProperty[], members: CaptureMember[], options: { task?: boolean } = {}): CaptureChip[] {
@@ -675,18 +693,18 @@ export function mapTokens(list: CaptureToken[], properties: CaptureProperty[], m
   // The end after the start, wherever it stands in the text ("for 2h tomorrow 3pm").
   for (const token of [...list.filter((t) => t.kind !== "end"), ...list.filter((t) => t.kind === "end")]) {
     let chip: CaptureChip = { ...token, field: null, cell: null, label: token.raw };
-    if (token.kind === "end") {
+    if (tokenIs(token, "end")) {
       // Only next to a start that went into a date property with its time.
-      const value = token.value as { date: string; time: string };
-      const startChip = chips.find((c) => c.kind === "date" && c.field && typeof c.cell === "string" && c.cell.includes("T"));
+      const value = token.value;
+      const startChip = chips.find((c) => c.kind === "date" && c.field && isCellText(c.cell) && c.cell.includes("T"));
       const startField = startChip && properties.find((p) => p.id === startChip.field!.id);
       // A start filled because the due date is its range's end (#866): that due date is the end.
       const due = dueProperty(properties);
       const f0 = startField && due?.start === startField.id && !startField.end ? properties.find((p) => p.id === due.id && !p.noTime) : undefined;
       const f = f0 || (startField && endProperty(properties, startField));
       if (f && !used.has(f.id)) chip = { ...chip, field: { id: f.id, name: f.name }, cell: `${value.date}T${value.time}`, label: `${value.date}T${value.time}` };
-    } else if (token.kind === "date") {
-      const value = token.value as { date: string; time?: string };
+    } else if (tokenIs(token, "date")) {
+      const value = token.value;
       let f = dueProperty(properties);
       // The due date is the end of a range (#866) and the text gives an end:
       // the date goes into the range's start, the end into the due date.
@@ -697,23 +715,23 @@ export function mapTokens(list: CaptureToken[], properties: CaptureProperty[], m
       // A page or the journal: the due date of the task.
       else if (!properties.length && options.task) chip = { ...chip, field: { id: "task", name: "" }, cell: value.date };
       chip.label = cell;
-    } else if (token.kind === "tag") {
-      const found = tagProperty(properties, token.value as string);
+    } else if (tokenIs(token, "tag")) {
+      const found = tagProperty(properties, token.value);
       if (found) chip = { ...chip, field: { id: found.field.id, name: found.field.name }, cell: found.option, label: found.option };
-    } else if (token.kind === "person") {
-      const member = findMember(members, token.value as string);
+    } else if (tokenIs(token, "person")) {
+      const member = findMember(members, token.value);
       const f = personProperty(properties);
       if (member) chip.label = member.name || member.email;
       if (member && f && !used.has(f.id)) chip = { ...chip, field: { id: f.id, name: f.name }, cell: member.id };
       else if (member && !properties.length && options.task) chip = { ...chip, field: { id: "task", name: "" }, cell: member.id };
-    } else if (token.kind === "relation") {
-      const { matches } = token.value as { matches: RelationMatch[] };
+    } else if (tokenIs(token, "relation")) {
+      const { matches } = token.value;
       const f = matches.length === 1 ? properties.find((p) => p.id === matches[0].field.id && p.type === "relation") : undefined;
       if (f && !used.has(f.id)) chip = { ...chip, field: { id: f.id, name: f.name }, cell: [matches[0].id], label: matches[0].title };
       else if (matches.length > 1) chip.candidates = matches;
-    } else if (token.kind === "priority") {
+    } else if (tokenIs(token, "priority")) {
       const f = properties.find(isPriorityField);
-      const option = f && priorityOption(f.options, token.value as number);
+      const option = f && priorityOption(f.options, token.value);
       if (f && option && !used.has(f.id)) chip = { ...chip, field: { id: f.id, name: f.name }, cell: option, label: option };
     }
     // Single-value properties take the first; tags of one multi-select and
@@ -725,17 +743,25 @@ export function mapTokens(list: CaptureToken[], properties: CaptureProperty[], m
   return chips.sort((a, b) => a.start - b.start);
 }
 
+function requireItems(value: CaptureChip["cell"]): asserts value is Iterable<Row["cells"][string]> {
+  if (!(Symbol.iterator in Object(value))) throw new TypeError("Expected an iterable capture cell");
+}
+
 // The cells for the record: dates, people and priority as one value, tags
 // of a multi-select as a list (a select takes the first).
 export function cellsOf(chips: CaptureChip[], properties: CaptureProperty[]) {
-  const cells: Record<string, unknown> = {};
+  const cells: Row["cells"] = {};
   for (const chip of chips) {
     if (!chip.field || chip.field.id === "task") continue;
     const f = properties.find((p) => p.id === chip.field!.id);
     if (!f) continue;
-    if (f.type === "multiselect") cells[f.id] = [...new Set([...((cells[f.id] as string[]) || []), chip.cell as string])];
-    else if (f.type === "relation") cells[f.id] = [...new Set([...((cells[f.id] as string[]) || []), ...(chip.cell as string[])])];
-    else if (!(f.id in cells)) cells[f.id] = chip.cell;
+    if (f.type === "multiselect" || f.type === "relation") {
+      const previous = cells[f.id] || [];
+      requireItems(previous);
+      const added = f.type === "relation" ? chip.cell : [chip.cell];
+      requireItems(added);
+      cells[f.id] = [...new Set([...previous, ...added])];
+    } else if (!(f.id in cells)) cells[f.id] = chip.cell;
   }
   return cells;
 }
@@ -763,14 +789,14 @@ export function parseCapture(
   const chips = mapTokens(list, context.properties || [], context.members || [], { task: context.task });
   const cleaned = stripChips(String(text).slice(0, MAX_PARSE_TEXT), chips);
   const [first, ...rest] = cleaned.split("\n");
-  const taskChip = chips.find((c) => c.field?.id === "task" && c.kind === "date");
-  const assignee = chips.find((c) => c.field?.id === "task" && c.kind === "person");
+  const taskValue = (kind: "date" | "person") =>
+    chips.find((c): c is CaptureChip & { cell: string } => c.field?.id === "task" && c.kind === kind)?.cell || undefined;
   return {
     chips,
     cells: cellsOf(chips, context.properties || []),
     title: first.trim().slice(0, 300),
     text: rest.join("\n").trim(),
-    due: (taskChip?.cell as string | undefined) || undefined,
-    assignee: (assignee?.cell as string | undefined) || undefined,
+    due: taskValue("date"),
+    assignee: taskValue("person"),
   };
 }

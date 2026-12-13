@@ -6,7 +6,8 @@
 // inside a tab opens that tab (the settings shell then scrolls to the card).
 // Only the chosen tab's content is drawn. On narrow screens the row scrolls
 // sideways by itself, never the page.
-import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useLayoutSync, useSubscription } from "@/modules/ui/ui/effects";
 import { parseSettingsHash, settingsHash } from "@/modules/settings-kit/settings-sections";
 import { tabOfAnchor, type SectionTabs } from "@/modules/settings/settings-tabs";
 
@@ -18,7 +19,7 @@ const INACTIVE = "text-secondary-text hover:bg-hover hover:text-foreground";
 
 // The anchor of the address while it is this section.
 function anchorOf(def: SectionTabs): string | null {
-  if (typeof location === "undefined") return null;
+  if (globalThis.location === undefined) return null;
   const parsed = parseSettingsHash(location.hash);
   return parsed?.area === def.area && parsed.section === def.section ? (parsed.anchor ?? null) : null;
 }
@@ -26,7 +27,7 @@ function anchorOf(def: SectionTabs): string | null {
 // The tab the address points to (follows hash changes).
 export function useSettingsTab(def: SectionTabs): [string, (tab: string) => void] {
   const [anchor, setAnchor] = useState<string | null>(() => anchorOf(def));
-  useEffect(() => {
+  useSubscription(() => {
     const follow = () => {
       const parsed = parseSettingsHash(location.hash);
       if (parsed?.area === def.area && parsed.section === def.section) setAnchor(parsed.anchor ?? null);
@@ -63,7 +64,7 @@ export function SettingsTabs({
   const list = useRef<HTMLDivElement>(null);
   const prefix = `settings-tab-${def.section}`;
   // The chosen tab inside the row (narrow screens), without moving the page.
-  useEffect(() => {
+  useLayoutSync(() => {
     const row = list.current,
       button = refs.current[tab];
     if (!row || !button || row.scrollWidth <= row.clientWidth) return;

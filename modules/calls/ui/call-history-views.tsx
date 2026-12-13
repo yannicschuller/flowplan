@@ -10,11 +10,13 @@
 //                      a badge for missed calls not yet seen on this device.
 import { usePanelQuery } from "@/modules/ui/ui/query-boundary";
 import { displayDateTime, displayTime } from "@/modules/shared/display-date";
-import { useCallback, useEffect, useState, type MouseEvent } from "react";
+import { useCallback, useState, type MouseEvent } from "react";
 import { ArrowDownLeft, ArrowUpRight, PhoneDisconnect, PhoneSlash, PhoneCall, Phone } from "@phosphor-icons/react";
 import type { AttendanceView, CallLogEntry } from "@/modules/calls/history";
+import { useSubscription } from "@/modules/ui/ui/effects";
 import { useT } from "@/modules/i18n/ui/i18n";
-import { api, Modal } from "@/modules/ui/ui/ui";
+import { classifyError } from "@/modules/shared/error-kinds";
+import { api, errorView, Modal } from "@/modules/ui/ui/ui";
 import { SettingsGroup } from "@/modules/settings-kit/ui/settings-dialog";
 import { hint, SUBTLE } from "./call-parts";
 
@@ -111,18 +113,20 @@ export function CallLog({ workspaceId, channelId, onOpen }: { workspaceId: strin
     api<{ entries: CallLogEntry[] }>(`/api/calls/call-log?workspace=${encodeURIComponent(workspaceId)}${channelId ? `&channel=${encodeURIComponent(channelId)}` : ""}`, undefined, {}, signal),
   );
   const entries = query.data?.entries;
-  const error = query.error?.message;
-  useEffect(() => {
-    if (!entries) return;
+  const error = query.error && errorView(classifyError(query.error).kind).title;
+  const markSeen = useCallback((node: HTMLElement | null) => {
+    if (!node || !entries) return;
     try {
       localStorage.setItem(SEEN_KEY, String(Date.now()));
-    } catch {}
+    } catch {
+      console.warn("Call log read time could not be saved");
+    }
   }, [entries]);
   if (error) return <p className={hint("warn")}>{error}</p>;
   if (!entries) return <p className={hint("subtle")}>{t("Lädt …", "Loading …")}</p>;
-  if (!entries.length) return <p className={hint("subtle")}>{t("Noch keine Anrufe.", "No calls yet.")}</p>;
+  if (!entries.length) return <p ref={markSeen} className={hint("subtle")}>{t("Noch keine Anrufe.", "No calls yet.")}</p>;
   return (
-    <ul className="call-log m-0 flex list-none flex-col gap-0.5 p-0" aria-label={t("Anrufliste", "Call log")}>
+    <ul ref={markSeen} className="call-log m-0 flex list-none flex-col gap-0.5 p-0" aria-label={t("Anrufliste", "Call log")}>
       {entries.map((e) => (
         <li key={e.callId} className="flex items-start gap-2.5 border-b border-b-border px-1 py-2 [&>svg]:mt-0.5 [&>svg]:flex-none [&>svg]:text-muted-foreground" data-mine={e.mine}>
           <MineIcon e={e} />
@@ -146,21 +150,27 @@ export function CallLogButton({ workspaceId, onOpen }: { workspaceId: string; on
   const t = useT();
   const [open, setOpen] = useState(false);
   const [missed, setMissed] = useState(0);
-  const count = useCallback(async () => {
-    try {
-      const r = await api<{ entries: CallLogEntry[] }>(`/api/calls/call-log?workspace=${encodeURIComponent(workspaceId)}`);
-      const seen = readSeen();
-      setMissed(r.entries.filter((e) => e.mine === "missed" && e.endedAt && e.endedAt > seen).length);
-    } catch {
-      setMissed(0);
-    }
+  useSubscription(() => {
+    let latest = 0;
+    const count = () => {
+      const request = ++latest;
+      api<{ entries: CallLogEntry[] }>(`/api/calls/call-log?workspace=${encodeURIComponent(workspaceId)}`)
+        .then(({ entries }) => {
+          if (request !== latest) return;
+          const seen = readSeen();
+          setMissed(entries.filter((e) => e.mine === "missed" && e.endedAt && e.endedAt > seen).length);
+        })
+        .catch(() => {
+          if (request === latest) setMissed(0);
+        });
+    };
+    count();
+    window.addEventListener("flowplan:calls-changed", count);
+    return () => {
+      latest++;
+      window.removeEventListener("flowplan:calls-changed", count);
+    };
   }, [workspaceId]);
-  useEffect(() => {
-    void count();
-    const changed = () => void count();
-    window.addEventListener("flowplan:calls-changed", changed);
-    return () => window.removeEventListener("flowplan:calls-changed", changed);
-  }, [count]);
   const label = missed ? t(`Anrufliste – ${missed} verpasst`, `Call log – ${missed} missed`) : t("Anrufliste", "Call log");
   return (
     <>

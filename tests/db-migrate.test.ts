@@ -34,7 +34,7 @@ function fixture(mode: "seed" | "query", env: Record<string, string | undefined>
   delete clean.FLOWPLAN_PG_SCHEMA;
   const out = execFileSync(process.execPath, ["--import", "tsx", join(root, "tests/helpers/migrate-fixture.ts"), mode], {
     cwd: root,
-    env: { ...clean, ...env } as NodeJS.ProcessEnv,
+    env: { ...clean, ...env },
     encoding: "utf8",
     maxBuffer: 64 * 1024 * 1024,
     stdio: ["ignore", "pipe", "pipe"],

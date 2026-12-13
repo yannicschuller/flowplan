@@ -8,6 +8,7 @@
 // process so that the container restarts ("Jetzt neu starten"). Without an
 // incident, a hint when Litestream uses a lot of memory (above the
 // threshold of modules/admin/litestream-memory.ts, for whatever reason).
+import { errorMessage } from "@/modules/platform/error-message";
 import { litestreamAlert, litestreamStatus, monitoringNote, noteActions, noteText } from "./monitoring-note";
 import { useState } from "react";
 import { ArrowClockwise, ArrowsCounterClockwise, WarningCircle } from "@phosphor-icons/react";
@@ -38,7 +39,7 @@ export function LitestreamWarning({ s, reload }: { s: SystemOverview; reload: ()
       await api("/api/admin/monitoring", { action });
       if (action === "litestream.restart") setRestarting(true);
     } catch (e) {
-      onError((e as Error).message);
+      onError(errorMessage(e) ?? "");
     } finally {
       setBusy(false);
       reload();
@@ -54,7 +55,7 @@ export function LitestreamWarning({ s, reload }: { s: SystemOverview; reload: ()
         t("Neu aufbauen", "Rebuild"),
       )
     )
-      void act("litestream.rebuild");
+      await act("litestream.rebuild");
   };
   const restart = async () => {
     if (
@@ -66,7 +67,7 @@ export function LitestreamWarning({ s, reload }: { s: SystemOverview; reload: ()
         t("Neu starten", "Restart"),
       )
     )
-      void act("litestream.restart");
+      await act("litestream.restart");
   };
   const link = (
     <a href={docs("restore", "litestream-zustand-reparieren", "repair-the-litestream-state")} target="_blank" rel="noreferrer">
@@ -85,7 +86,7 @@ export function LitestreamWarning({ s, reload }: { s: SystemOverview; reload: ()
             <ArrowClockwise size={16} aria-hidden />
             {t("Jetzt neu starten", "Restart now")}
           </button>
-          <button type="button" className="button" disabled={busy || restarting} onClick={() => void act("litestream.cancel")}>
+          <button type="button" className="button" disabled={busy || restarting} onClick={() => act("litestream.cancel")}>
             {t("Reparatur abbrechen", "Cancel the repair")}
           </button>
         </>

@@ -19,7 +19,7 @@ export const DEFAULT_TASK_DONE_SOUND = true;
 export const taskDoneSoundSchema = z.boolean();
 
 // What a stored value means: only an explicit "off" silences it.
-export function taskDoneSoundOf(value: unknown): boolean {
+export function taskDoneSoundOf(value: z.util.JSONType | undefined): boolean {
   return !(value === false || value === 0 || value === "0");
 }
 

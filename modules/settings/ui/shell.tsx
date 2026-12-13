@@ -5,7 +5,8 @@
 // section's content. The address is the hash (#settings/<section>[/<anchor>],
 // #settings/instance/<section>[/<anchor>]), so reload, back and forward work
 // and every section can be linked.
-import { useEffect, useRef, useState, type ComponentType, type ReactNode } from "react";
+import { useMemo, useRef, useState, type ComponentType, type ReactNode } from "react";
+import { useLayoutSync, useSubscription } from "@/modules/ui/ui/effects";
 import { ArrowLeft, CaretRight } from "@phosphor-icons/react";
 import { parseSettingsHash, settingsHash, type SettingsArea, type SettingsRoute, type Text } from "@/modules/settings-kit/settings-sections";
 import { anchorLevel, hiddenEntries, higherLevel, sectionMinLevel, withinLevel, type SettingsLevel } from "@/modules/settings-kit/settings-level";
@@ -52,11 +53,11 @@ export const markOpenedFromHome = () => {
 // unknown sections) are corrected in place, without a history step.
 export function useSettingsRoute(area?: SettingsArea): SettingsRoute {
   const read = (): SettingsRoute => {
-    const parsed = typeof location === "undefined" ? null : parseSettingsHash(location.hash);
+    const parsed = globalThis.location === undefined ? null : parseSettingsHash(location.hash);
     return parsed && (!area || parsed.area === area) ? { area: parsed.area, section: parsed.section, anchor: parsed.anchor } : { area: area ?? "settings", section: null, anchor: null };
   };
   const [route, setRoute] = useState<SettingsRoute>(read);
-  useEffect(() => {
+  useSubscription(() => {
     const sync = () => {
       const parsed = parseSettingsHash(location.hash);
       if (!parsed || (area && parsed.area !== area)) return;
@@ -140,7 +141,7 @@ export function Tile({ section, summary, title, anchor, level }: { section: Sect
   const tone = summary?.tone;
   const alert = tone === "error";
   const visual =
-    summary?.spark && summary.spark.filter((v) => typeof v === "number").length >= 2 ? (
+    summary?.spark && summary.spark.filter(Number.isFinite).length >= 2 ? (
       <Sparkline values={summary.spark} label={summary.sparkLabel || ""} tone={summary.sparkTone} />
     ) : summary?.meter !== undefined ? (
       <span
@@ -195,7 +196,7 @@ export function Tile({ section, summary, title, anchor, level }: { section: Sect
         <span className="[grid-area:foot] flex items-end justify-between gap-3.5 min-w-0 main-narrow:contents">
           {(summary?.value || summary?.badge) && (
             // Phones show only the badge (a problem), on the tile's second line.
-            <span className={`display-grid [justify-items:start] gap-0.5 min-w-0 main-narrow:[grid-area:meta]${summary.badge ? "" : " main-narrow:hidden"}`}>
+            <span className={`display-grid justify-items-start gap-0.5 min-w-0 main-narrow:[grid-area:meta]${summary.badge ? "" : " main-narrow:hidden"}`}>
               {summary.value && <strong className="text-[1.375rem] font-[620] tracking-[-0.02em] tabular-nums leading-[1.1] main-narrow:hidden">{summary.value}</strong>}
               {summary.value && summary.valueLabel && (
                 <small className="max-w-full overflow-hidden text-secondary-text text-sm text-ellipsis whitespace-nowrap main-narrow:hidden">{summary.valueLabel}</small>
@@ -254,21 +255,22 @@ export function SettingsDetail({ title, groupName, detailActions, section, ancho
   const target = !level ? null : pointed && !withinLevel(pointed, level.value) ? higherLevel(pointed, lowest) : whole ? lowest : null;
   const showBody = !viewLevel || withinLevel(lowest, viewLevel);
   const { Component, Icon } = section;
-  useEffect(() => {
-    if (!anchor) {
-      heading.current?.focus({ preventScroll: true });
-      return;
-    }
+  const destination = useMemo(() => ({ section: section.id, anchor, viewLevel }), [section.id, anchor, viewLevel]);
+  useLayoutSync(() => {
+    if (!destination.anchor) heading.current?.focus({ preventScroll: true });
+  }, [destination]);
+  useSubscription(() => {
     // The anchor may appear once the section has loaded its data.
     let tries = 0;
     const find = () => {
-      const target = document.getElementById(anchor);
+      if (!destination.anchor) return;
+      const target = document.getElementById(destination.anchor);
       if (target) target.scrollIntoView({ block: "start" });
       else if (tries++ < 20) timer = setTimeout(find, 150);
     };
-    let timer = setTimeout(find, 0);
+    let timer = destination.anchor ? setTimeout(find, 0) : undefined;
     return () => clearTimeout(timer);
-  }, [section.id, anchor, viewLevel]);
+  }, [destination]);
   // The step before, when it is no place of the settings (#775): the place
   // this section was opened from – the browser's back and the app's swipe
   // (modules/settings-kit/app-back.ts) go there too.

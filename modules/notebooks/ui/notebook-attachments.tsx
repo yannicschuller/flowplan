@@ -28,9 +28,9 @@ export function NotebookAttachments({
   if (!attachments.length) return null;
   return (
     <div className="notebook-attachments" role="group" aria-label={t("Anhänge", "Attachments")}>
-      <span className="notebook-attachments-label flex-[none] text-muted-foreground [font-size:var(--text-sm)] [font-weight:600]">{t("Anhänge", "Attachments")}</span>
+      <span className="notebook-attachments-label flex-none text-muted-foreground [font-size:var(--text-sm)] [font-weight:600]">{t("Anhänge", "Attachments")}</span>
       {attachments.map((a) => (
-        <span key={a.id} className="notebook-attachment inline-flex flex-[none] items-center gap-fixed-6 max-w-fixed-240 h-fixed-30 p-[0_theme(--spacing-fixed-4)_0_theme(--spacing-fixed-10)] [background:var(--sidebar)] text-foreground [font-size:var(--text-md)]" data-pdf-src={fileUrl(a.id)} data-pdf={a.name}>
+        <span key={a.id} className="notebook-attachment inline-flex flex-none items-center gap-fixed-6 max-w-fixed-240 h-fixed-30 p-[0_theme(--spacing-fixed-4)_0_theme(--spacing-fixed-10)] [background:var(--sidebar)] text-foreground [font-size:var(--text-md)]" data-pdf-src={fileUrl(a.id)} data-pdf={a.name}>
           <button
             type="button"
             onClick={() => openPdfPanel(fileUrl(a.id), a.name)}

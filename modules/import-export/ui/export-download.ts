@@ -1,9 +1,9 @@
 "use client";
 // The document exports (app/api/export/*): a Word file or e-book to
 // download, the combined print view handed to the print dialog.
-import { serverMessage } from "@/modules/i18n/server-message";
-import { flushOpenDocuments } from "@/modules/document-model/document-flush";
 import { tr } from "@/modules/i18n/locale-tag";
+import { checkResponse } from "./action-error";
+import { flushOpenDocuments } from "@/modules/document-model/document-flush";
 import { downloadBlob } from "@/modules/ui/ui/ui";
 import { printDocument } from "@/modules/ui/ui/print-page";
 import { printOptionsQuery, type PrintOptions } from "@/modules/shared/print-options";
@@ -11,10 +11,7 @@ import { printOptionsQuery, type PrintOptions } from "@/modules/shared/print-opt
 async function fetchExport(url: string) {
   await flushOpenDocuments();
   const response = await fetch(url, { credentials: "same-origin" });
-  if (!response.ok) {
-    const body = (await response.json().catch(() => ({}))) as { error?: string };
-    throw new Error(serverMessage(body.error) || tr("Export fehlgeschlagen.", "Export failed."));
-  }
+  await checkResponse(response, tr("Export fehlgeschlagen.", "Export failed."));
   return response;
 }
 // The file name comes from the server (Content-Disposition), the caller's

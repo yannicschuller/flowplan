@@ -30,7 +30,7 @@
 // this component's state until the import has started and are never shown
 // again or logged. A failure says what was done and what not. No inline
 // styles (strict CSP): app/import-wizard.css.
-import { useEffect, useId, useMemo, useRef, useState, type DragEvent, type ReactNode } from "react";
+import { useId, useMemo, useRef, useState, type DragEvent, type ReactNode } from "react";
 import {
   BookOpen,
   Books,
@@ -57,7 +57,11 @@ import {
   WarningCircle,
   type Icon,
 } from "@phosphor-icons/react";
-import { serverMessage } from "@/modules/i18n/server-message";
+import { z } from "zod";
+import { useSubscription } from "@/modules/ui/ui/effects";
+import type { BookStackAction, BookStackCounts } from "./import-bookstack";
+import { actionMessage, importClientFailure, importMessage, importResponse, reportActionError } from "./action-error";
+import { UnreadableFile } from "@/modules/ui/unreadable-file";
 import { storedZip } from "@/modules/shared/stored-zip";
 import { parseCsvFile } from "@/modules/databases/database-csv";
 import { MIGRATION_SOURCES } from "@/modules/import-export/migration-sources";
@@ -85,11 +89,11 @@ import {
 } from "@/modules/import-export/import-wizard";
 import { LOCALE_TAG } from "@/modules/i18n/locale-tag";
 import { useT } from "@/modules/i18n/ui/i18n";
-import { importErrorText, importLimitLine, importTooLargeText, importZipFile, sendImport, waitForJob, warningText, type ImportLimit, type JobStep } from "./import-client";
+import { importLimitLine, importTooLargeText, importZipFile, sendImport, waitForJob, warningText, type ImportLimit, type JobStep } from "./import-client";
 import { StepDialog, type StepDialogStep } from "@/modules/ui/ui/step-dialog";
 import { Select } from "@/modules/ui/ui/select";
 import { Switch } from "@/modules/ui/ui/form-primitives";
-import { needsConnection } from "@/modules/ui/ui/ui";
+import { needsConnection, reportError } from "@/modules/ui/ui/ui";
 import { queueDatabaseImport } from "./pending-database-import";
 
 type T = (de: string, en: string) => string;
@@ -98,13 +102,13 @@ type PageInfo = { id: string; title: string; space_id: string; parent_id: string
 
 // What the source import's preview counts (modules/import-export/importers/types.ts ImportPreview).
 type Preview = {
-  source: string;
-  title: string;
-  pages: number;
-  folders: number;
-  files: number;
-  bytes: number;
-  tags: number;
+  source?: string;
+  title?: string;
+  pages?: number;
+  folders?: number;
+  files?: number;
+  bytes?: number;
+  tags?: number;
   warnings: string[];
   whiteboards?: number;
   databases?: number;
@@ -127,15 +131,21 @@ type Preview = {
 };
 type Report = { pageId: string; total: number; counts?: { skipped?: number } };
 type JobResult = Partial<Preview> & { rootIds?: string[]; rows?: number; report?: Report };
+const createdPage = z.object({ id: z.string() });
+type PageCommand = { workspaceId: string; spaceId: string; title: string } & (
+  | { action: "page.import"; content: string; format: ReturnType<typeof pageFormat> }
+  | { action: "page.create"; kind: "database"; parentId?: string }
+);
 type NotionItem = { id: string; title: string; kind: "page" | "database"; icon?: string };
 type Listing = { shelves: { id: number; name: string; books: { id: number; name: string }[] }[]; books: { id: number; name: string }[] };
-type BookStackPreview = { shelves: number; books: number; chapters: number; pages: number; images: number; attachments: number; links: number; tags: number; warnings: string[]; tooMany?: boolean };
+type BookStackPreview = BookStackCounts;
 type CsvLook = { columns: string[]; rows: number; sample: Record<string, string>[]; unreadable: boolean };
+type KeptUpload = { id?: string };
 type Progress = { phase: "upload" | "work"; share: number | null; step?: JobStep; done?: number; total?: number };
 // The result page: what came in, what to look at.
 type Outcome = { lines: string[]; warnings: string[]; open?: string; report?: Report; partial?: string };
 
-const ICONS: Record<ImportSourceId, Icon> = {
+const ICONS = {
   "notion-export": FileZip,
   notion: PlugsConnected,
   markdown: FileMd,
@@ -155,10 +165,10 @@ const ICONS: Record<ImportSourceId, Icon> = {
   whiteboard: PresentationChart,
   anki: Cards,
   slack: ChatsCircle,
-};
+} satisfies Record<ImportSourceId, Icon>;
 
 // The shown name and what each source takes.
-function sourceTexts(t: T): Record<ImportSourceId, { label: string; hint: string }> {
+function sourceTexts(t: T) {
   return {
     "notion-export": { label: t("Notion (Export)", "Notion (export)"), hint: t("ZIP aus „Export“, HTML oder Markdown", "ZIP from “Export”, HTML or Markdown") },
     notion: { label: t("Notion (API)", "Notion (API)"), hint: t("Direkt mit einem Integrations-Token", "Straight with an integration token") },
@@ -179,12 +189,13 @@ function sourceTexts(t: T): Record<ImportSourceId, { label: string; hint: string
     whiteboard: { label: t("Excalidraw oder draw.io", "Excalidraw or draw.io"), hint: t("Zeichnungen als Whiteboards", "Drawings as whiteboards") },
     anki: { label: t("Anki (Lernkarten)", "Anki (flashcards)"), hint: t(".apkg oder .colpkg", ".apkg or .colpkg") },
     slack: { label: "Slack", hint: t("Kanäle und Nachrichten in den Chat", "Channels and messages into the chat") },
-  };
+  } satisfies Record<ImportSourceId, { label: string; hint: string }>;
 }
+const jobReply = z.object({ job: z.string().min(1) });
 const count = (n: number) => n.toLocaleString(LOCALE_TAG);
 const mb = (bytes: number) => (bytes / 1048576).toFixed(1);
 
-export function ImportWizard({
+export function ImportWizard<Result, Refresh>({
   workspace,
   spaces,
   pages = [],
@@ -210,8 +221,8 @@ export function ImportWizard({
   // The Slack import is offered (owners, chat on).
   slack?: boolean;
   preset?: ImportSourceId;
-  mutate: (body: Record<string, unknown>) => Promise<unknown>;
-  onRefresh: () => Promise<unknown> | unknown;
+  mutate: (body: PageCommand) => Promise<Result>;
+  onRefresh: () => Refresh;
   onClose: () => void;
   // Hand-overs: the Anki import's own dialog (with the package chosen
   // here) and the Slack import of the settings.
@@ -251,22 +262,37 @@ export function ImportWizard({
   const [sheet, setSheet] = useState(0);
   const [failure, setFailure] = useState<{ text: string; partial?: string } | null>(null);
   const [outcome, setOutcome] = useState<Outcome | null>(null);
-  const upload = useRef<string | undefined>(undefined);
+  const upload = useRef<KeptUpload>({});
   const generation = useRef(0);
   const stop = useRef(false);
+  const running = useRef(false);
+  const selection = useRef(0);
+  const [reading, setReading] = useState(false);
   const def = source ? importSource(source) : null;
   const route = def?.route;
   const spaceName = spaces.find((s) => s.id === space)?.name || "";
 
   // The preview's kept upload goes when the assistant does without importing.
-  const discard = () => {
-    if (upload.current) void sendImport(new URLSearchParams({ upload: upload.current, discard: "1" }), null, () => {}).catch(() => {});
-    upload.current = undefined;
+  const discardUpload = (id: string) => {
+    sendImport(new URLSearchParams({ upload: id, discard: "1" }), null, () => {}).catch((cause) => reportError(actionMessage(cause), { background: true }));
   };
-  useEffect(() => () => discard(), []); // eslint-disable-line react-hooks/exhaustive-deps
+  const discard = (kept = upload.current) => {
+    if (kept.id) discardUpload(kept.id);
+    kept.id = undefined;
+  };
+  useSubscription(() => {
+    const kept: KeptUpload = {};
+    upload.current = kept;
+    return () => {
+      generation.current++;
+      selection.current++;
+      discard(kept);
+    };
+  }, []);
 
   const resetFound = () => {
     generation.current++;
+    setConnecting(false);
     discard();
     setPreview(null);
     setChecking(null);
@@ -281,6 +307,8 @@ export function ImportWizard({
   };
   const chooseSource = (id: ImportSourceId) => {
     if (id === source) return;
+    selection.current++;
+    setReading(false);
     resetFound();
     setFiles([]);
     setRecognised(null);
@@ -291,7 +319,11 @@ export function ImportWizard({
   const bundle = (list: File[], id: ImportSourceId) => {
     if (list.length === 1 && id !== "whiteboard") return Promise.resolve(list[0]);
     return Promise.all(list.map(async (f) => ({ name: f.name, data: new Uint8Array(await f.arrayBuffer()) }))).then(
-      (parts) => new File([storedZip(parts) as BlobPart], bundleName(id, list), { type: "application/zip" }),
+      (parts) => {
+        const zip = storedZip(parts);
+        const bytes = zip.buffer instanceof ArrayBuffer && zip.byteLength === zip.buffer.byteLength ? zip.buffer : zip.slice();
+        return new File([bytes], bundleName(id, list), { type: "application/zip" });
+      },
     );
   };
 
@@ -303,64 +335,70 @@ export function ImportWizard({
     setProblem("");
     try {
       const file = await bundle(list, id);
+      if (mine !== generation.current) return;
       const tooLarge = importTooLargeText(t, file, importLimit);
-      if (tooLarge) throw new Error(tooLarge);
-      const kept = again ? upload.current : undefined;
+      if (tooLarge) return setProblem(tooLarge);
+      const kept = again ? upload.current.id : undefined;
       if (!again) discard();
       const query = sourceQuery({ workspaceId: workspace.id, spaceId: space, source: id, name: file.name, options: opts, dryRun: true, upload: kept });
       setChecking(kept ? { phase: "work", share: null } : { phase: "upload", share: 0 });
-      const { job } = (await sendImport(query, kept ? null : file, (share) => mine === generation.current && setChecking(share >= 1 ? { phase: "work", share: null } : { phase: "upload", share }))) as { job: string };
-      const found = (await waitForJob(job, (share, jobStep) => mine === generation.current && setChecking({ phase: "work", share, step: jobStep }))) as Preview;
+      const { job } = jobReply.parse(await sendImport(query, kept ? null : file, (share) => mine === generation.current && setChecking(share >= 1 ? { phase: "work", share: null } : { phase: "upload", share })).catch(importClientFailure));
+      const found: Partial<Preview> = await waitForJob(job, (share, jobStep) => mine === generation.current && setChecking({ phase: "work", share, step: jobStep })).catch(importClientFailure);
+      if (!Array.isArray(found?.warnings)) throw new Error();
       if (mine !== generation.current) {
-        if (found.upload) void sendImport(new URLSearchParams({ upload: found.upload, discard: "1" }), null, () => {}).catch(() => {});
+        if (found.upload && found.upload !== upload.current.id) discardUpload(found.upload);
         return;
       }
-      upload.current = found.upload;
-      setPreview(found);
+      upload.current.id = found.upload;
+      setPreview({ ...found, warnings: found.warnings });
     } catch (error) {
       if (mine !== generation.current) return;
       // A failed preview drops the kept upload on the server.
-      upload.current = undefined;
-      setProblem(importErrorText(t, error, importLimit));
+      upload.current.id = undefined;
+      setProblem(importMessage(error, importLimit));
     } finally {
       if (mine === generation.current) setChecking(null);
     }
   };
 
   // What the chosen files hold, by route.
-  const look = async (list: File[], id: ImportSourceId, entries: ZipEntryInfo[] | null) => {
+  const look = async (list: File[], id: ImportSourceId, entries: ZipEntryInfo[] | null, mine: number) => {
     const kind = importSource(id).route;
-    if (kind === "source") return void check(list, id, defaultImportOptions());
+    if (kind === "source") return check(list, id, defaultImportOptions());
     if (kind === "zip") {
       if (id === "whiteboard") setZip({ pages: 0, databases: 0, whiteboards: list.length, files: 0, folders: 0, bytes: list.reduce((n, f) => n + f.size, 0), notion: false });
-      else setZip(zipSummary(entries ?? (await readZipEntries(list[0])) ?? []));
+      else {
+        const summary = zipSummary(entries ?? (await readZipEntries(list[0])) ?? []);
+        if (mine === selection.current) setZip(summary);
+      }
       return;
     }
     if (kind === "sheet" && /\.csv$/i.test(list[0].name)) {
       if (list[0].size > 50 * 1024 * 1024) return setProblem(t("Die CSV-Datei ist zu groß (höchstens 50 MB).", "The CSV file is too large (at most 50 MB)."));
       const parsed = parseCsvFile(await list[0].text());
+      if (mine !== selection.current) return;
       setCsv({ columns: parsed.columns, rows: parsed.rows.length, sample: parsed.rows.slice(0, 5), unreadable: parsed.unreadable });
       return;
     }
     if (kind === "tracker") {
       if (list[0].size > 30 * 1024 * 1024) return setProblem(t("Die Datei darf maximal 30 MB groß sein.", "The file may be at most 30 MB."));
-      setTracker(trackerSummary(list[0].name, await list[0].text(), parseCsvFile));
+      const summary = trackerSummary(list[0].name, await list[0].text(), parseCsvFile);
+      if (mine === selection.current) setTracker(summary);
     }
   };
 
   // Files chosen or dropped. On the first step they are recognised and the
   // assistant goes straight to "Was & wohin" (the quick path).
-  const take = async (list: File[]) => {
-    if (!list.length || !canWrite) return;
+  const readSelection = async (list: File[], mine: number) => {
     setProblem("");
     const single = list.length === 1 ? list[0] : null;
     const entries = single && /\.zip$/i.test(single.name) ? await readZipEntries(single) : null;
     const head = single && /\.(csv|json)$/i.test(single.name) ? await single.slice(0, 65536).text() : "";
+    if (mine !== selection.current) return;
     const found = detectImport(list, { head, zip: entries });
     let id = source;
     if (step === 0 || !id) {
       if (!found) {
-        setFiles([]);
         setProblem(t("Das Format wurde nicht erkannt. Wähl unten, woher die Datei kommt.", "The format was not recognised. Choose below where the file comes from."));
         return;
       }
@@ -379,33 +417,55 @@ export function ImportWizard({
     setFiles(list);
     if (id === "anki") return onAnki(list[0], space);
     if (step <= 1) setStep(id === "slack" ? 1 : 2);
-    await look(list, id, entries);
+    await look(list, id, entries, mine);
+  };
+  const take = (list: File[]) => {
+    if (!list.length || !canWrite || running.current) return;
+    const mine = ++selection.current;
+    setReading(true);
+    readSelection(list, mine)
+      .catch(() => {
+        if (mine !== selection.current) return;
+        setProblem(new UnreadableFile(list[0].name).message);
+      })
+      .finally(() => {
+        if (mine === selection.current) setReading(false);
+      });
   };
 
   /* ---------- Notion and BookStack: connection, listing, preview ---------- */
 
-  const post = async (path: "notion" | "bookstack", body: Record<string, unknown>) => {
-    if (needsConnection()) throw new Error(t("Keine Verbindung zum Server.", "No connection to the server."));
+  const post = async (path: "notion" | "bookstack", body: BookStackAction | { action: "import"; items: Pick<NotionItem, "id" | "kind">[] }): Promise<{ job?: string; items?: NotionItem[] } & Partial<Listing>> => {
+    if (needsConnection()) throw new Error("network");
     const payload = path === "notion" ? { token } : bookstack;
     const response = await fetch(`/api/import/${path}`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ workspaceId: workspace.id, spaceId: space, ...payload, ...body }),
     });
-    const data = (await response.json().catch(() => null)) as ({ error?: string; job?: string; items?: NotionItem[] } & Partial<Listing>) | null;
-    if (!response.ok) throw new Error(serverMessage(data?.error) || String(response.status));
-    return data || {};
+    const data: { job?: string; items?: NotionItem[] } & Partial<Listing> = await importResponse(response);
+    if (body.action !== "list") return jobReply.parse(data);
+    if (path === "notion" ? !Array.isArray(data.items) : !Array.isArray(data.shelves) || !Array.isArray(data.books)) throw new Error();
+    return data;
   };
+  const failureText = (cause: unknown) =>
+    cause instanceof Error && cause.message === "network"
+      ? t("Keine Verbindung zum Server.", "No connection to the server.")
+      : importMessage(cause, importLimit, token, bookstack.tokenId, bookstack.tokenSecret, bookstack.url);
   const connect = async () => {
+    if (connecting) return;
+    const mine = ++generation.current;
     setConnecting(true);
     setProblem("");
     try {
       if (source === "notion") {
         const found = (await post("notion", { action: "list" })).items || [];
+        if (mine !== generation.current) return;
         setItems(found);
         setChosen(new Set(found.map((i) => i.id)));
       } else {
-        const found = (await post("bookstack", { action: "list" })) as Listing;
+        const found = await post("bookstack", { action: "list" });
+        if (mine !== generation.current) return;
         const shelfList = found.shelves || [];
         setListing({ shelves: shelfList, books: found.books || [] });
         setShelves(new Set(shelfList.map((s) => s.id)));
@@ -414,21 +474,25 @@ export function ImportWizard({
       }
       setStep(2);
     } catch (error) {
-      setProblem((error as Error).message === "network" ? t("Keine Verbindung zum Server.", "No connection to the server.") : (error as Error).message);
+      if (mine === generation.current) setProblem(failureText(error));
     } finally {
-      setConnecting(false);
+      if (mine === generation.current) setConnecting(false);
     }
   };
   const checkBookStack = async () => {
+    const mine = ++generation.current;
     setProblem("");
     setChecking({ phase: "work", share: null });
     try {
       const { job } = await post("bookstack", { action: "preview", shelves: [...shelves], books: [...books] });
-      if (job) setBsPreview((await waitForJob(job, (share) => setChecking({ phase: "work", share }))) as BookStackPreview);
+      if (!job || mine !== generation.current) return;
+      const result: Partial<BookStackPreview> = await waitForJob(job, (share) => mine === generation.current && setChecking({ phase: "work", share })).catch(importClientFailure);
+      if (!Array.isArray(result?.warnings)) throw new Error();
+      if (mine === generation.current) setBsPreview({ ...result, warnings: result.warnings });
     } catch (error) {
-      setProblem((error as Error).message);
+      if (mine === generation.current) setProblem(failureText(error));
     } finally {
-      setChecking(null);
+      if (mine === generation.current) setChecking(null);
     }
   };
 
@@ -436,7 +500,7 @@ export function ImportWizard({
 
   const previewPages = (p: Preview) => p.pages || p.folders || p.templates || p.notebooks;
   const ready = (() => {
-    if (!canWrite || !source || !space || progress) return false;
+    if (!canWrite || !source || !space || progress || reading || checking || connecting || outcome) return false;
     switch (route) {
       case "source":
         return !!preview && !preview.tooMany && !!previewPages(preview) && !checking;
@@ -445,13 +509,13 @@ export function ImportWizard({
       case "files":
         return files.length > 0;
       case "sheet":
-        return files.length === 1 && !(csv && (csv.unreadable || !csv.columns.length));
+        return files.length === 1 && (!/\.csv$/i.test(files[0].name) || !!csv || files[0].size > 50 * 1024 * 1024) && !(csv && (csv.unreadable || !csv.columns.length));
       case "tracker":
         return !!tracker && tracker.records > 0;
       case "notion":
-        return !!items && chosen.size > 0;
+        return !!token && !!items && chosen.size > 0;
       case "bookstack":
-        return !!listing && books.size > 0 && !bsPreview?.tooMany;
+        return !!bookstack.tokenSecret && !!listing && books.size > 0 && !bsPreview?.tooMany;
       default:
         return false;
     }
@@ -474,22 +538,29 @@ export function ImportWizard({
   };
   const jobProgress = (share: number | null, jobStep?: JobStep) => setProgress({ phase: "work", share, step: jobStep });
 
+  const refresh = async () => {
+    try {
+      await onRefresh();
+    } catch (cause) {
+      reportActionError(cause);
+    }
+  };
   const run = async (): Promise<Outcome | null> => {
     const id = source!;
     switch (route) {
       case "source": {
         const file = await bundle(files, id);
-        const kept = upload.current;
+        const kept = upload.current.id;
         const query = sourceQuery({ workspaceId: workspace.id, spaceId: space, source: id, name: file.name, options, dryRun: false, upload: kept });
         setProgress(kept ? { phase: "work", share: null } : { phase: "upload", share: 0 });
         // The server drops the kept upload after the import, also a failed one.
-        upload.current = undefined;
-        const { job } = (await sendImport(query, kept ? null : file, (share) => setProgress(share >= 1 ? { phase: "work", share: null } : { phase: "upload", share }))) as { job: string };
-        return finishJob((await waitForJob(job, jobProgress)) as JobResult, "source");
+        upload.current.id = undefined;
+        const { job } = jobReply.parse(await sendImport(query, kept ? null : file, (share) => setProgress(share >= 1 ? { phase: "work", share: null } : { phase: "upload", share })).catch(importClientFailure));
+        return finishJob(await waitForJob(job, jobProgress).catch(importClientFailure), "source");
       }
       case "zip": {
         const file = id === "whiteboard" ? await bundle(files, id) : files[0];
-        const result = await importZipFile({ workspaceId: workspace.id, spaceId: space, file }, setProgress);
+        const result = await importZipFile({ workspaceId: workspace.id, spaceId: space, file }, setProgress).catch(importClientFailure);
         return {
           lines: [t(`${result.pages} Seiten, ${result.rows} Einträge und ${result.files} Dateien importiert.`, `${result.pages} pages, ${result.rows} records and ${result.files} files imported.`)],
           warnings: [],
@@ -509,14 +580,18 @@ export function ImportWizard({
             continue;
           }
           try {
-            const created = (await mutate({ action: "page.import", workspaceId: workspace.id, spaceId: space, title: pageTitle(file.name), content: await file.text(), format: pageFormat(file.name) })) as { id?: string } | null;
+            const created = createdPage.safeParse(await mutate({ action: "page.import", workspaceId: workspace.id, spaceId: space, title: pageTitle(file.name), content: await file.text(), format: pageFormat(file.name) })).data;
             if (created?.id) made.push(created.id);
+            else errors.push(`${file.name}: ${t("Import fehlgeschlagen.", "Import failed.")}`);
           } catch (error) {
-            errors.push(`${file.name}: ${(error as Error).message}`);
+            errors.push(`${file.name}: ${failureText(error)}`);
           }
         }
         const skipped = files.length - made.length - errors.length;
-        if (!made.length && errors.length) throw Object.assign(new Error(errors.join(" ")), { partial: "" });
+        if (!made.length && errors.length) {
+          setFailure({ text: errors.join(" ") });
+          return null;
+        }
         return {
           lines: [made.length === 1 ? t("1 Seite angelegt.", "1 page created.") : t(`${made.length} Seiten angelegt.`, `${made.length} pages created.`)],
           warnings: errors,
@@ -532,10 +607,13 @@ export function ImportWizard({
           // Larger than one answer: an empty database, the file to its own
           // import (mapping, batches with progress and cancel).
           setProgress({ phase: "work", share: null });
-          const created = (await mutate({ action: "page.create", workspaceId: workspace.id, spaceId: space, ...(parent ? { parentId: parent } : {}), kind: "database", title: pageTitle(file.name) })) as { id?: string } | null;
-          if (!created?.id) throw new Error(t("Die Datenbank wurde nicht angelegt.", "The database was not created."));
+          const created = createdPage.safeParse(await mutate({ action: "page.create", workspaceId: workspace.id, spaceId: space, ...(!!parent && { parentId: parent }), kind: "database", title: pageTitle(file.name) })).data;
+          if (!created?.id) {
+            setFailure({ text: t("Die Datenbank wurde nicht angelegt.", "The database was not created.") });
+            return null;
+          }
           queueDatabaseImport(created.id, file);
-          await onRefresh();
+          await refresh();
           onClose();
           location.hash = `#page=${created.id}`;
           return null;
@@ -547,9 +625,11 @@ export function ImportWizard({
         if (sheets) body.set("sheet", String(sheet));
         body.set("file", file);
         const response = await fetch("/api/import/sheet-database", { method: "POST", body });
-        const answer = (await response.json().catch(() => ({}))) as { error?: string; id?: string; rows?: number; fields?: number; truncated?: boolean; sheets?: string[] };
-        if (!response.ok) throw new Error(serverMessage(answer.error) || t("Import fehlgeschlagen.", "Import failed."));
-        if (answer.sheets) {
+        const answer = z.union([
+          z.object({ id: z.string().min(1), rows: z.number(), fields: z.number(), truncated: z.boolean().optional() }),
+          z.object({ sheets: z.array(z.string()).min(1) }),
+        ]).parse(await importResponse(response));
+        if ("sheets" in answer) {
           // A workbook: which sheet, then "Importieren" again.
           setSheets(answer.sheets);
           return null;
@@ -567,8 +647,7 @@ export function ImportWizard({
         body.set("spaceId", space);
         body.set("file", files[0]);
         const response = await fetch("/api/import/tracker", { method: "POST", body });
-        const result = (await response.json().catch(() => ({}))) as { error?: string; rows?: number; comments?: number; pageId?: string };
-        if (!response.ok) throw new Error(serverMessage(result.error) || t("Import fehlgeschlagen.", "Import failed."));
+        const result = z.object({ rows: z.number(), comments: z.number(), pageId: z.string().min(1) }).parse(await importResponse(response));
         return { lines: [t(`${result.rows} Einträge und ${result.comments} Kommentare importiert.`, `${result.rows} records and ${result.comments} comments imported.`)], warnings: [], open: result.pageId };
       }
       case "notion": {
@@ -577,46 +656,46 @@ export function ImportWizard({
         const { job } = await post("notion", { action: "import", items: picked });
         // The server has the token for the job; the assistant forgets it.
         setToken("");
-        return finishJob((await waitForJob(job!, jobProgress)) as JobResult, "notion");
+        return finishJob(await waitForJob(job!, jobProgress).catch(importClientFailure), "notion");
       }
       case "bookstack": {
         setProgress({ phase: "work", share: null });
         const { job } = await post("bookstack", { action: "import", shelves: [...shelves], books: [...books] });
         setBookstack((b) => ({ ...b, tokenId: "", tokenSecret: "" }));
-        return finishJob((await waitForJob(job!, jobProgress)) as JobResult, "bookstack");
+        return finishJob(await waitForJob(job!, jobProgress).catch(importClientFailure), "bookstack");
       }
     }
     return null;
   };
   const start = async () => {
-    if (!ready) return;
-    if (needsConnection()) return;
+    if (!ready || running.current || needsConnection()) return;
+    running.current = true;
+    setProgress({ phase: "work", share: null });
     setFailure(null);
     setStep(4);
     try {
       const done = await run();
       if (done) {
         setOutcome(done);
-        await onRefresh();
+        await refresh();
       }
     } catch (error) {
-      const partial = (error as { partial?: string }).partial;
       setFailure({
-        text: importErrorText(t, error, importLimit),
+        text: failureText(error),
         partial:
-          partial ??
-          (route === "source" || route === "zip" || route === "notion" || route === "bookstack"
+          route === "source" || route === "zip" || route === "notion" || route === "bookstack" || route === "sheet"
             ? t(
                 `Was bis zum Fehler angelegt wurde, bleibt im Bereich „${spaceName}“; der Rest wurde nicht importiert. Schau dort nach, bevor du es noch einmal versuchst.`,
                 `What was created before the error stays in the space “${spaceName}”; the rest was not imported. Have a look there before you try again.`,
               )
-            : t("Es wurde nichts importiert.", "Nothing was imported.")),
+            : t("Es wurde nichts importiert.", "Nothing was imported."),
       });
       // A failed source import dropped the upload: its preview is gone too
       // ("Noch einmal prüfen" in step 3).
       if (route === "source") setPreview(null);
-      void onRefresh();
+      refresh().catch(reportActionError);
     } finally {
+      running.current = false;
       setProgress(null);
     }
   };
@@ -654,7 +733,7 @@ export function ImportWizard({
           problem={step === 0 ? problem : ""}
           onQuery={setQuery}
           onChoose={chooseSource}
-          onFiles={(list) => void take(list)}
+          onFiles={take}
           limit={importLimit}
         />
       ),
@@ -679,6 +758,8 @@ export function ImportWizard({
           }}
           bookstack={bookstack}
           onBookstack={(patch) => {
+            generation.current++;
+            setChecking(null);
             setBookstack((b) => ({ ...b, ...patch }));
             setListing(null);
             setBsPreview(null);
@@ -686,8 +767,8 @@ export function ImportWizard({
           connecting={connecting}
           filled={apiFilled}
           connected={source === "notion" ? (items ? items.length : null) : listing ? listing.shelves.length + listing.books.length : null}
-          onConnect={() => void connect()}
-          onFiles={(list) => void take(list)}
+          onConnect={connect}
+          onFiles={take}
           onAnki={() => onAnki(null, space)}
           onSlack={onSlack}
         />
@@ -699,7 +780,7 @@ export function ImportWizard({
       canContinue: ready,
       content: source ? (
         <section className="import-wizard-what">
-          <div className="import-wizard-found [display:grid] gap-fixed-10 p-fixed-14 [background:var(--surface)] min-w-[0]" role="region" aria-label={t("Vorschau des Imports", "Preview of the import")}>
+          <div className="import-wizard-found display-grid gap-fixed-10 p-fixed-14 [background:var(--surface)] min-w-[0]" role="region" aria-label={t("Vorschau des Imports", "Preview of the import")}>
             {checking && <ProgressLine progress={checking} />}
             {problem && step === 2 && (
               <p className="step-dialog-failed m-[0] p-[theme(--spacing-fixed-10)_theme(--spacing-fixed-12)] [background:var(--danger-soft)] text-danger [font-size:var(--text-sm-plus)]" role="alert">
@@ -707,7 +788,7 @@ export function ImportWizard({
               </p>
             )}
             {route === "source" && !preview && !checking && files.length > 0 && (
-              <button type="button" className="button compact" onClick={() => void check(files, source, options)}>
+              <button type="button" className="button compact" onClick={() => check(files, source, options)}>
                 {t("Noch einmal prüfen", "Check again")}
               </button>
             )}
@@ -732,7 +813,7 @@ export function ImportWizard({
                 }}
                 preview={bsPreview}
                 checking={!!checking}
-                onCheck={() => void checkBookStack()}
+                onCheck={checkBookStack}
               />
             )}
           </div>
@@ -765,7 +846,7 @@ export function ImportWizard({
             const pdfChanged = next.pdfAs !== options.pdfAs;
             setOptions(next);
             // Another PDF answer: the kept upload is previewed again (#936).
-            if (pdfChanged && route === "source") void check(files, source, next, true);
+            if (pdfChanged && route === "source") check(files, source, next, true).catch(reportActionError);
           }}
           csvInBatches={route === "sheet" && !!files[0] && sheetInBatches(files[0], csv?.rows ?? null)}
         />
@@ -798,7 +879,11 @@ export function ImportWizard({
       onStepChange={(next) => {
         setProblem("");
         // "Weiter" on a connection not tested yet: test it.
-        if (step === 1 && next === 2 && isApi && !(source === "notion" ? items : listing)) return void connect();
+        if (connecting && next !== 2) {
+          generation.current++;
+          setConnecting(false);
+        }
+        if (step === 1 && next === 2 && isApi && !(source === "notion" ? items : listing)) return connect().catch(reportActionError);
         setStep(next);
       }}
       submitEverywhere
@@ -906,15 +991,15 @@ function SourceStep({
     return (
       <fieldset className="import-wizard-group m-[0] p-[0] [border:0] min-w-[0]">
         <legend>{title}</legend>
-        <div className="import-wizard-tiles [display:grid] gap-fixed-8">
+        <div className="import-wizard-tiles display-grid gap-fixed-8">
           {list.map((s) => {
             const on = source === s.id;
             const Glyph = ICONS[s.id];
             return (
-              <label key={s.id} className="import-wizard-tile relative [display:grid] grid-cols-[auto_minmax(0,_1fr)_auto] items-center gap-fixed-10 p-[theme(--spacing-fixed-10)_theme(--spacing-fixed-12)] [font-weight:550]" data-checked={on || undefined} data-source={s.id}>
+              <label key={s.id} className="import-wizard-tile relative display-grid grid-cols-[auto_minmax(0,_1fr)_auto] items-center gap-fixed-10 p-[theme(--spacing-fixed-10)_theme(--spacing-fixed-12)] [font-weight:550]" data-checked={on || undefined} data-source={s.id}>
                 <input type="radio" name={name} value={s.id} checked={on} onChange={() => onChoose(s.id)} />
                 <Glyph size={22} weight={on ? "fill" : "duotone"} aria-hidden />
-                <span className="import-wizard-tile-text [display:grid] gap-fixed-1 min-w-[0]">
+                <span className="import-wizard-tile-text display-grid gap-fixed-1 min-w-[0]">
                   <span>{texts[s.id].label}</span>
                   <small>{texts[s.id].hint}</small>
                 </span>
@@ -932,7 +1017,7 @@ function SourceStep({
     <div className="import-wizard-source">
       {!canWrite && <p className="step-dialog-failed m-[0] p-[theme(--spacing-fixed-10)_theme(--spacing-fixed-12)] [background:var(--danger-soft)] text-danger [font-size:var(--text-sm-plus)]">{t("Importieren dürfen nur Mitglieder mit Bearbeitungsrechten.", "Only members who may edit can import.")}</p>}
       <DropZone label={t("Datei für den Import", "File to import")} multiple disabled={!canWrite} onFiles={onFiles}>
-        <span className="import-wizard-drop-text [display:grid] gap-fixed-2 min-w-[0]">
+        <span className="import-wizard-drop-text display-grid gap-fixed-2 min-w-[0]">
           <strong>{t("Datei hierher ziehen oder auswählen", "Drop a file here or choose one")}</strong>
           <small>
             {t("K-Note erkennt, woher sie kommt, und zeigt dir gleich, was importiert wird.", "K-Note recognises where it comes from and shows you right away what will be imported.")}
@@ -960,7 +1045,10 @@ function SourceStep({
 
 // Where the export is, per source (modules/import-export/migration-sources.ts), and what
 // else to know.
-const GUIDES: Partial<Record<ImportSourceId, string>> = { "notion-export": "notion", affine: "affine", anytype: "anytype", obsidian: "obsidian", evernote: "evernote", confluence: "confluence", gdocs: "gdocs" };
+const GUIDES = new Map<ImportSourceId, string>([
+  ["notion-export", "notion"], ["affine", "affine"], ["anytype", "anytype"], ["obsidian", "obsidian"],
+  ["evernote", "evernote"], ["confluence", "confluence"], ["gdocs", "gdocs"],
+]);
 function sourceNote(t: T, source: ImportSourceId) {
   switch (source) {
     case "markdown":
@@ -1045,7 +1133,7 @@ function ConnectStep({
 }) {
   const t = useT();
   const def = importSource(source);
-  const guide = MIGRATION_SOURCES.find((m) => m.id === GUIDES[source]);
+  const guide = MIGRATION_SOURCES.find((m) => m.id === GUIDES.get(source));
   const note = sourceNote(t, source);
   const failed = problem && (
     <p className="step-dialog-failed m-[0] p-[theme(--spacing-fixed-10)_theme(--spacing-fixed-12)] [background:var(--danger-soft)] text-danger [font-size:var(--text-sm-plus)]" role="alert">
@@ -1094,7 +1182,7 @@ function ConnectStep({
                 "In BookStack, create a token under your profile → “Access & Security” → “API Tokens” and copy the token ID and token secret; your role needs the permission “Access system API”. What your account may see is imported: shelves, books, chapters and pages with images, attachments and tags (without drafts and revisions). The token is only used for this import and not stored.",
               )}
         </p>
-        <div className="import-wizard-fields [display:grid] gap-fixed-10 max-w-fixed-520">
+        <div className="import-wizard-fields display-grid gap-fixed-10 max-w-fixed-520">
           {source === "notion" ? (
             <label>
               {t("Integrations-Token", "Integration token")}
@@ -1166,7 +1254,7 @@ function ConnectStep({
       )}
       {note && <p className="wizard-hint text-secondary-text [font-size:var(--text-sm-plus)] [line-height:1.45]">{note}</p>}
       <DropZone label={t("Datei für den Import", "File to import")} accept={def.accept} multiple={def.multiple} disabled={!canWrite} onFiles={onFiles}>
-        <span className="import-wizard-drop-text [display:grid] gap-fixed-2 min-w-[0]">
+        <span className="import-wizard-drop-text display-grid gap-fixed-2 min-w-[0]">
           <strong>{files.length ? t("Andere Datei wählen", "Choose another file") : t("Datei hierher ziehen oder auswählen", "Drop a file here or choose one")}</strong>
           <small>{limit ? importLimitLine(t, limit) : texts[source].hint}</small>
         </span>
@@ -1209,9 +1297,9 @@ function SourcePreview({ preview, mode, options, name }: { preview: Preview; mod
       <ul className="import-wizard-counts">
         {mode === "pages" && preview.wrapper && <li>{t(`Alles unter einer Seite „${preview.wrapper}“`, `Everything below a page “${preview.wrapper}”`)}</li>}
         {!(preview.notebooks && !preview.pages) && <li>{mode === "database" ? t(`${shownPages} Einträge`, `${shownPages} records`) : t(`${shownPages} Seiten`, `${shownPages} pages`)}</li>}
-        {preview.folders > 0 && mode === "pages" && <li>{t(`${preview.folders} Ordner als Seiten`, `${preview.folders} folders as pages`)}</li>}
-        <li>{t(`${preview.files} Dateien (${mb(preview.bytes)} MB)`, `${preview.files} files (${mb(preview.bytes)} MB)`)}</li>
-        {preview.tags > 0 && <li>{t(`${preview.tags} Tags`, `${preview.tags} tags`)}</li>}
+        {(preview.folders ?? 0) > 0 && mode === "pages" && <li>{t(`${preview.folders} Ordner als Seiten`, `${preview.folders} folders as pages`)}</li>}
+        <li>{t(`${preview.files} Dateien (${mb(Number(preview.bytes))} MB)`, `${preview.files} files (${mb(Number(preview.bytes))} MB)`)}</li>
+        {(preview.tags ?? 0) > 0 && <li>{t(`${preview.tags} Tags`, `${preview.tags} tags`)}</li>}
         {mode === "pages" && !!preview.whiteboards && <li>{t(`${preview.whiteboards} Whiteboards`, `${preview.whiteboards} whiteboards`)}</li>}
         {mode === "pages" && !!preview.databases && <li>{t(`${preview.databases} Datenbanken`, `${preview.databases} databases`)}</li>}
         {!!preview.notebooks && <li>{t(`${preview.notebooks} Notizbücher mit ${preview.sheets || 0} Blättern`, `${preview.notebooks} notebooks with ${preview.sheets || 0} sheets`)}</li>}
@@ -1234,7 +1322,7 @@ function Warnings({ list }: { list: string[] }) {
   const t = useT();
   if (!list.length) return null;
   return (
-    <div className="import-wizard-warnings [display:grid] gap-fixed-4 p-[theme(--spacing-fixed-10)_theme(--spacing-fixed-12)] [background:color-mix(in_srgb,_var(--warn)_10%,_var(--bg))] [font-size:var(--text-sm)]">
+    <div className="import-wizard-warnings display-grid gap-fixed-4 p-[theme(--spacing-fixed-10)_theme(--spacing-fixed-12)] [background:color-mix(in_srgb,_var(--warn)_10%,_var(--bg))] [font-size:var(--text-sm)]">
       <strong>
         <WarningCircle size={15} aria-hidden /> {t(`${list.length} Hinweise`, `${list.length} notes`)}
       </strong>
@@ -1435,7 +1523,7 @@ function BookStackChoice({
   const bookBox = (book: { id: number; name: string }, key: string) => (
     <li key={key}>
       <label>
-        <input type="checkbox" checked={books.has(book.id)} onChange={() => toggleBook(book.id)} />
+        <input type="checkbox" checked={books.has(book.id)} disabled={checking} onChange={() => toggleBook(book.id)} />
         <BookOpen aria-hidden />
         <span className="ws-break wrap-anywhere">{book.name}</span>
       </label>
@@ -1451,7 +1539,7 @@ function BookStackChoice({
           {listing.shelves.map((shelf) => (
             <li key={`shelf-${shelf.id}`}>
               <label>
-                <input type="checkbox" checked={shelves.has(shelf.id)} onChange={() => toggleShelf(shelf.id)} />
+                <input type="checkbox" checked={shelves.has(shelf.id)} disabled={checking} onChange={() => toggleShelf(shelf.id)} />
                 <Books aria-hidden />
                 <span className="ws-break wrap-anywhere">{shelf.name}</span>
                 <small>{t("Regal", "Shelf")}</small>
@@ -1483,9 +1571,9 @@ function BookStackChoice({
             <li>{t(`${preview.images} Bilder`, `${preview.images} images`)}</li>
             <li>
               {t(`${preview.attachments} Anhänge`, `${preview.attachments} attachments`)}
-              {preview.links > 0 && t(` und ${preview.links} Links`, ` and ${preview.links} links`)}
+              {(preview.links ?? 0) > 0 && t(` und ${preview.links} Links`, ` and ${preview.links} links`)}
             </li>
-            {preview.tags > 0 && <li>{t(`${preview.tags} Tags`, `${preview.tags} tags`)}</li>}
+            {(preview.tags ?? 0) > 0 && <li>{t(`${preview.tags} Tags`, `${preview.tags} tags`)}</li>}
           </ul>
           <Warnings list={preview.warnings} />
         </>
@@ -1517,7 +1605,7 @@ function Target({
 }) {
   const t = useT();
   return (
-    <fieldset className="import-wizard-target [display:grid] gap-[theme(--spacing-fixed-10)_theme(--spacing-fixed-14)] m-[0] p-[0] [border:0] min-w-[0]">
+    <fieldset className="import-wizard-target display-grid gap-[theme(--spacing-fixed-10)_theme(--spacing-fixed-14)] m-[0] p-[0] [border:0] min-w-[0]">
       <legend>{t("Wohin", "Where")}</legend>
       <p className="import-wizard-workspace col-span-full m-[0] text-secondary-text [font-size:var(--text-sm-plus)]">
         {t("Arbeitsbereich", "Workspace")}: <strong className="ws-break wrap-anywhere">{workspace}</strong>
@@ -1585,7 +1673,10 @@ function OptionsStep({ source, preview, options, setOptions, csvInBatches }: { s
       {keys.includes("mode") && (
         <label className="import-wizard-mode max-w-fixed-420">
           {t("Importieren als", "Import as")}
-          <Select value={options.mode} onChange={(e) => set({ mode: e.target.value as "pages" | "database" })}>
+          <Select value={options.mode} onChange={(e) => {
+            const mode = e.target.value;
+            if (mode === "pages" || mode === "database") set({ mode });
+          }}>
             <option value="pages">{t("Seiten (Ordner als Unterseiten)", "Pages (folders as sub-pages)")}</option>
             <option value="database">{t("Neue Datenbank (Tags, Daten, Ordner als Eigenschaften)", "New database (tags, dates, folders as properties)")}</option>
           </Select>
@@ -1731,7 +1822,7 @@ function ProgressLine({ progress }: { progress: Progress }) {
             ? t(`Wird verarbeitet … ${percent} %`, `Processing … ${percent} %`)
             : t("Wird verarbeitet …", "Processing …");
   return (
-    <div className="import-wizard-progress flex-[1_1_auto] [display:grid] gap-fixed-6 [font-size:var(--text-sm-plus)] text-secondary-text" role="status">
+    <div className="import-wizard-progress flex-[1_1_auto] display-grid gap-fixed-6 [font-size:var(--text-sm-plus)] text-secondary-text" role="status">
       <progress max={1} value={progress.share ?? undefined} />
       <span>{text}</span>
     </div>
@@ -1760,7 +1851,7 @@ function ImportStep({
   const t = useT();
   return (
     <div className="import-wizard-run">
-      <dl className="import-wizard-summary [display:grid] gap-fixed-6 m-[0] p-[theme(--spacing-fixed-12)_theme(--spacing-fixed-14)] rounded-[theme(--spacing-fixed-10)] [background:var(--surface)]">
+      <dl className="import-wizard-summary display-grid gap-fixed-6 m-[0] p-[theme(--spacing-fixed-12)_theme(--spacing-fixed-14)] rounded-[theme(--spacing-fixed-10)] [background:var(--surface)]">
         {summary.map(([k, v]) => (
           <div key={k}>
             <dt>{k}</dt>
@@ -1805,11 +1896,11 @@ function Aside({ source, texts, files, space, ready }: { source: ImportSourceId;
   const t = useT();
   const Glyph = ICONS[source];
   return (
-    <aside className="import-wizard-aside [display:grid] gap-fixed-8" aria-label={t("Zusammenfassung", "Summary")}>
+    <aside className="import-wizard-aside display-grid gap-fixed-8" aria-label={t("Zusammenfassung", "Summary")}>
       <p className="wizard-preview-caption m-[0] text-muted-foreground [font-size:var(--text-xs)] [font-weight:600] [letter-spacing:0.04em] uppercase" aria-hidden>
         {t("Import", "Import||section")}
       </p>
-      <div className="import-wizard-aside-card [display:grid] justify-items-start gap-fixed-6 p-fixed-16 [background:var(--surface)] [font-size:var(--text-sm-plus)] min-w-[0]">
+      <div className="import-wizard-aside-card display-grid justify-items-start gap-fixed-6 p-fixed-16 [background:var(--surface)] [font-size:var(--text-sm-plus)] min-w-[0]">
         <Glyph size={28} weight="duotone" aria-hidden />
         <strong>{texts[source].label}</strong>
         {files.length > 0 && <span className="ws-break wrap-anywhere">{files.length === 1 ? files[0].name : t(`${files.length} Dateien`, `${files.length} files`)}</span>}
@@ -1830,7 +1921,7 @@ function Aside({ source, texts, files, space, ready }: { source: ImportSourceId;
 function Done({ outcome, onOpen, onAgain, onClose }: { outcome: Outcome; onOpen: (id: string) => void; onAgain: () => void; onClose: () => void }) {
   const t = useT();
   return (
-    <div className="import-wizard-done [display:grid] gap-fixed-10" role="status">
+    <div className="import-wizard-done display-grid gap-fixed-10" role="status">
       <p className="import-wizard-done-title flex items-center gap-fixed-8 [font-size:var(--text-lg)] [font-weight:600]">
         <CheckCircle size={22} weight="fill" aria-hidden /> {t("Import abgeschlossen", "Import finished")}
       </p>

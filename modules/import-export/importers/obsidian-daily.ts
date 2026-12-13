@@ -7,6 +7,7 @@
 // {{time}} Flowplan's placeholders (modules/templates/page-placeholders.ts). Both are
 // switched on in the import preview unless the person turns them off.
 import { posix } from "node:path";
+import { z } from "zod";
 import { ct } from "@/modules/platform/content-locale";
 import type { ImportReport } from "./types";
 import { zipText, type ZipData } from "../zip-file";
@@ -16,39 +17,40 @@ export type VaultConfig = { daily: DailyConfig | null; templates: { folder: stri
 
 export const DEFAULT_DAILY_FORMAT = "YYYY-MM-DD";
 
-function json(entries: Map<string, ZipData>, path: string): Record<string, unknown> | null {
+function json(entries: Map<string, ZipData>, path: string) {
   const data = entries.get(path);
   if (!data || (Buffer.isBuffer(data) ? data.length : data.size) > 1024 * 1024) return null;
   try {
-    const value = JSON.parse(zipText(data).replace(/^﻿/, ""));
-    return value && typeof value === "object" ? (value as Record<string, unknown>) : null;
+    const value: z.JSONType = JSON.parse(zipText(data).replace(/^﻿/, ""));
+    return Array.isArray(value) || z.util.isObject(value) ? value : null;
   } catch {
     return null;
   }
 }
-const str = (value: unknown) => (typeof value === "string" ? value.trim() : "");
+const setting = z.string().trim().catch("");
 // "Journal/", "/Journal", "./Journal" → "Journal"; the vault's root → "".
-const folderOf = (value: unknown) =>
-  str(value)
+const folder = setting.transform((value) =>
+  value
     .replace(/\\/g, "/")
     .replace(/^\.?\/+/, "")
     .replace(/\/+$/, "")
-    .normalize("NFC");
+    .normalize("NFC"),
+);
 
 // The daily-notes and templates settings of the vault, when it has them.
 export function vaultConfig(entries: Map<string, ZipData>): VaultConfig {
   let daily: DailyConfig | null = null;
   const core = json(entries, ".obsidian/daily-notes.json");
   const periodic = json(entries, ".obsidian/plugins/periodic-notes/data.json");
-  const periodicDaily = periodic?.daily && typeof periodic.daily === "object" ? (periodic.daily as Record<string, unknown>) : null;
+  const periodicDaily = z.util.isObject(periodic) && z.util.isObject(periodic.daily) ? periodic.daily : null;
   const plugins = json(entries, ".obsidian/core-plugins.json");
   // Older vaults: a list of enabled plugins; newer ones: { name: enabled }.
   const coreOn = Array.isArray(plugins) ? plugins.includes("daily-notes") : plugins?.["daily-notes"] === true;
-  if (core) daily = { folder: folderOf(core.folder), format: str(core.format) || DEFAULT_DAILY_FORMAT };
-  else if (periodicDaily?.enabled === true) daily = { folder: folderOf(periodicDaily.folder), format: str(periodicDaily.format) || DEFAULT_DAILY_FORMAT };
-  else if (coreOn) daily = { folder: "", format: DEFAULT_DAILY_FORMAT };
+  const settings = core ?? (periodicDaily?.enabled === true ? periodicDaily : null);
+  if (z.util.isObject(settings)) daily = { folder: folder.parse(settings.folder), format: setting.parse(settings.format) || DEFAULT_DAILY_FORMAT };
+  else if (Array.isArray(core) || coreOn) daily = { folder: "", format: DEFAULT_DAILY_FORMAT };
   const templatesJson = json(entries, ".obsidian/templates.json");
-  const templatesFolder = folderOf(templatesJson?.folder);
+  const templatesFolder = z.util.isObject(templatesJson) ? folder.parse(templatesJson.folder) : "";
   return { daily, templates: templatesFolder ? { folder: templatesFolder } : null };
 }
 

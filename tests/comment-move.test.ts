@@ -1,9 +1,10 @@
+import { z } from "zod";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as Y from "yjs";
-import { EditorState } from "@tiptap/pm/state";
+import { EditorState, type Transaction } from "@tiptap/pm/state";
 import type { Node } from "@tiptap/pm/model";
-import { updateYFragment } from "@tiptap/y-tiptap";
+import { updateYFragment, type BindingMetadata } from "@tiptap/y-tiptap";
 import { documentSchema } from "../modules/document-model/document-schema";
 import {
   adjacentBlockTarget,
@@ -25,15 +26,22 @@ import type { CommentAnchor } from "../modules/document-model/inline-comment-typ
 const schema = documentSchema();
 const p = (text: string) => schema.nodes.paragraph.create(null, schema.text(text));
 const G = "generation";
+const blockMove = z.object({
+  from: z.number(), to: z.number(), start: z.number().optional(), end: z.number().optional(),
+});
+
+function moveOf(tr: Transaction): BlockMove {
+  const move = tr.getMeta(BLOCK_MOVE_META);
+  assert.ok(blockMove.safeParse(move).success);
+  return move;
+}
 
 // A Yjs document bound to ProseMirror content the way the editor's sync
 // plugin does it: every change goes through y-tiptap's updateYFragment.
 function collaborative(doc: Node) {
   const ydoc = new Y.Doc(),
     type = ydoc.getXmlFragment("default"),
-    meta = { mapping: new Map(), isOMark: new Map() } as unknown as Parameters<
-      typeof updateYFragment
-    >[3];
+    meta: BindingMetadata = { mapping: new Map(), isOMark: new Map() };
   let state = EditorState.create({ schema, doc });
   const sync = () =>
     ydoc.transact(() => updateYFragment(ydoc, type, state.doc, meta));
@@ -41,7 +49,7 @@ function collaborative(doc: Node) {
   const binding = (): CommentBinding => ({
     doc: ydoc,
     type,
-    mapping: (meta as unknown as { mapping: CommentBinding["mapping"] }).mapping,
+    mapping: meta.mapping,
     content: state.doc,
   });
   return {
@@ -59,7 +67,7 @@ function collaborative(doc: Node) {
       ).at(-1)!;
       const target = adjacentBlockTarget(state, [block.pos], direction)!,
         tr = changeBlocks(state, [block.pos], "move", target),
-        move = tr.getMeta(BLOCK_MOVE_META) as BlockMove;
+        move = moveOf(tr);
       const before = binding(),
         ranges = new Map(
           [...anchors].map(([id, a]) => {
@@ -100,7 +108,7 @@ test("comments follow blocks moved up and down; without that their anchors break
     ["bravo", at("Bravo two", "two")],
     ["charlie", at("Charlie three", "Charlie three")],
   ]);
-  const quotes = { alpha: "Alpha", bravo: "two", charlie: "Charlie three" };
+  const quotes = new Map([["alpha", "Alpha"], ["bravo", "two"], ["charlie", "Charlie three"]]);
   for (const [text, direction] of [
     ["Bravo two", -1],
     ["Bravo two", 1],
@@ -114,7 +122,7 @@ test("comments follow blocks moved up and down; without that their anchors break
     assert.ok(moved.broken.length > 0, `moving “${text}” breaks a stored anchor`);
     anchors = moved.anchors;
     for (const [id, anchor] of anchors)
-      assert.equal(quoteOf(c.binding(), anchor), quotes[id as keyof typeof quotes]);
+      assert.equal(quoteOf(c.binding(), anchor), quotes.get(id));
   }
   assert.deepEqual(
     documentBlocks(c.state.doc).map((b) => b.node.textContent),
@@ -157,7 +165,7 @@ test("moved passages must keep their text and may not straddle the moved blocks"
   });
   const blocks = documentBlocks(s.doc),
     tr = changeBlocks(s, [blocks[1].pos], "move", blocks[0].pos),
-    move = tr.getMeta(BLOCK_MOVE_META) as BlockMove;
+    move = moveOf(tr);
   // "One" + "Two" spans the moved block's edge: no exact place afterwards.
   assert.equal(
     movedCommentRange(s.doc, tr.doc, tr.mapping, move, { from: 2, to: blocks[1].pos + 3 }),

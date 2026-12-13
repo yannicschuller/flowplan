@@ -9,6 +9,7 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Identity } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-call-guest-link-"));
 process.env.APP_URL = "https://flowplan.example.test";
 const { id, run, one } = await import("../modules/platform/db");
@@ -27,7 +28,7 @@ async function user(name: string): Promise<Identity> {
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${uid}@example.com`);
   return { id: uid, name, email: `${uid}@example.com`, groups: [], isAdmin: false, disabled: 0, created_at: "" };
 }
-const fails = async (fn: () => unknown, status: number) =>
+const fails = async <Result>(fn: () => Result, status: number) =>
   assert.rejects(async () => fn(), (e: { status?: number; name?: string }) => e.status === status || (status === 400 && e.name === "ZodError"));
 const tokenOf = (url: string | null) => /\/meet\/([A-Za-z0-9_.-]+)$/.exec(url ?? "")![1];
 
@@ -38,7 +39,7 @@ const mara = await user("Mara"),
   boot = await bootstrap(mara, wid);
 await run("INSERT INTO members VALUES(?,?,?)", wid, ben.id, "editor");
 await run("INSERT INTO members VALUES(?,?,?)", wid, vera.id, "viewer");
-const newPage = async (title: string) => ((await command(mara, { action: "page.create", workspaceId: wid, spaceId: boot.spaces[0].id, title, kind: "whiteboard" })) as { id: string }).id;
+const newPage = async (title: string) => createdResult(await command(mara, { action: "page.create", workspaceId: wid, spaceId: boot.spaces[0].id, title, kind: "whiteboard" })).id;
 const board = await newPage("Board");
 await setWorkspaceModules(mara, { workspaceId: wid, turnOn: ["calls"] });
 
@@ -109,7 +110,7 @@ test("guests wait, are let in, join only this call – and the link ends with it
   await fails(() => guestCall.guestSignal(auth, second.call.id, gc, { kind: "offer", to: ben.id, sdp: "v=0" }), 409);
   await fails(() => guestCall.guestMedia(auth, second.call.id, gc, { mic: true, cam: false, screen: false }), 409);
   assert.equal(await one("SELECT 1 FROM users WHERE id=?", g.guest), undefined);
-  await assert.rejects(() => store.callState({ id: g.guest, name: "Gina", groups: [] } as unknown as Identity, { kind: "page", id: page }));
+  await assert.rejects(() => store.callState({ id: g.guest, name: "Gina", groups: [], email: "", isAdmin: false, disabled: 0, created_at: "" }, { kind: "page", id: page }));
   // A forged token for another link (wrong nonce) is refused.
   const linkRow = (await one<{ id: string }>("SELECT id FROM call_guest_links WHERE call_id=?", call.id))!;
   await fails(() => guests.guestLanding(signToken({ scope: "call", meeting: linkRow.id, attendee: null, nonce: "y".repeat(22), expires: Date.now() + 60_000 })), 404);
@@ -189,7 +190,7 @@ test("revoking sends every guest out; refusing and the waiting room's limits", a
 
 test("a meeting's call keeps the meeting's own guest link", async () => {
   const start = new Date(Date.now() + 2 * 86_400_000).toISOString().slice(0, 16);
-  const m = (await command(mara, { action: "scheduling.create", workspaceId: wid, spaceId: boot.spaces[0].id, title: "Planned", start, timeZone: "Europe/Berlin", duration: 30 })) as { id: string };
+  const m = createdResult(await command(mara, { action: "scheduling.create", workspaceId: wid, spaceId: boot.spaces[0].id, title: "Planned", start, timeZone: "Europe/Berlin", duration: 30 }));
   const mc = id();
   const { call } = await store.joinCall(mara, { kind: "meeting", id: m.id }, mc);
   await fails(() => links.setCallGuestLink(mara, call.id, { mode: "on" }), 409);
@@ -216,14 +217,14 @@ test("schema 184 copies sched_guests without losing guests or their recording an
     INSERT INTO call_guest_consents VALUES('r','g',1,3);`);
   migrateCallGuestLinks(d);
   migrateCallGuestLinks(d);
-  assert.deepEqual({ ...(d.prepare("SELECT id,meeting_id,link_id,name FROM sched_guests").get() as object) }, { id: "g", meeting_id: "m", link_id: null, name: "Gina" });
-  assert.deepEqual({ ...(d.prepare("SELECT guest_id,agreed FROM call_guest_consents").get() as object) }, { guest_id: "g", agreed: 1 });
+  assert.deepEqual({ ...d.prepare("SELECT id,meeting_id,link_id,name FROM sched_guests").get() }, { id: "g", meeting_id: "m", link_id: null, name: "Gina" });
+  assert.deepEqual({ ...d.prepare("SELECT guest_id,agreed FROM call_guest_consents").get() }, { guest_id: "g", agreed: 1 });
   // A call's guest has no meeting and goes with the link – the link with the call.
   d.exec(`INSERT INTO workspaces VALUES('w'); INSERT INTO calls VALUES('c');
     INSERT INTO call_guest_links(id,call_id,workspace_id,nonce,created_at) VALUES('l','c','w','n',1);
     INSERT INTO sched_guests(id,link_id,name,created_at,seen_at) VALUES('h','l','Hans',1,1);
     DELETE FROM calls WHERE id='c';`);
-  assert.equal(Number((d.prepare("SELECT COUNT(*) n FROM sched_guests WHERE id='h'").get() as { n: number }).n), 0);
-  assert.equal(Number((d.prepare("SELECT COUNT(*) n FROM call_guest_links").get() as { n: number }).n), 0);
+  assert.equal(Number(d.prepare("SELECT COUNT(*) n FROM sched_guests WHERE id='h'").get()?.n), 0);
+  assert.equal(Number(d.prepare("SELECT COUNT(*) n FROM call_guest_links").get()?.n), 0);
   d.close();
 });

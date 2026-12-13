@@ -1,6 +1,7 @@
 // Collections with more than one page of results (#270): `offset` and
 // `nextOffset` reach every match exactly once, in a stable order, after the
 // reader's own permissions are applied.
+import { createdResult } from "./helpers/created-result";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
@@ -13,19 +14,18 @@ const { createWorkspace } = await import("../modules/workspaces/seed");
 const { command, bootstrap, database: schemaOf } = await import("../modules/api/api");
 const { runCollection, previewQuery, COLLECTION_RESULTS } = await import("../modules/search/collections");
 
-async function account(name: string) {
+async function account(name: string): Promise<Identity> {
   const uid = id();
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${name}@example.test`);
-  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" } as Identity;
+  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" };
 }
 const owner = await account("Anna"),
   viewer = await account("Vera");
 const wid = await createWorkspace(owner.id, "Archiv");
 await run("INSERT INTO members VALUES(?,?,?)", wid, viewer.id, "viewer");
-type Result = { id: string } & Record<string, unknown>;
-const act = async (input: Record<string, unknown>, as = owner) => (await command(as, input)) as Result;
+const act = async <Input extends { action: string }>(input: Input, as = owner) => command(as, input);
 const team = (await bootstrap(owner, wid)).spaces[0].id;
-const dbId = (await act({ action: "page.create", workspaceId: wid, spaceId: team, title: "Belege", kind: "database" })).id;
+const dbId = createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: team, title: "Belege", kind: "database" })).id;
 const titleField = (await schemaOf(dbId)).fields[0].id;
 
 // 1,234 records; groups of 40 share one change time (ties), so the order
@@ -51,7 +51,7 @@ for (let n = 0; n < COUNT; n++) {
 // 37 of them private: the viewer must not see them, nor count them.
 const hidden = rowIds.filter((_, n) => n % 33 === 5);
 for (const rowId of hidden) await act({ action: "row.access", pageId: dbId, rowId, access: "private", grants: [] });
-const collectionId = (await act({ action: "collection.create", workspaceId: wid, name: "Alle Belege", query: "type:record" })).id;
+const collectionId = createdResult(await act({ action: "collection.create", workspaceId: wid, name: "Alle Belege", query: "type:record" })).id;
 await act({ action: "collection.update", collectionId, shared: true });
 
 type Page = Awaited<ReturnType<typeof runCollection>>;
@@ -60,7 +60,7 @@ async function everyPage(as: Identity, limit?: number) {
   const pages: Page[] = [];
   let offset: number | null = 0;
   while (offset !== null) {
-    const page: Page = await runCollection(as, collectionId, { offset, ...(limit ? { limit } : {}) });
+    const page: Page = await runCollection(as, collectionId, { offset, ...(!!limit && { limit }) });
     pages.push(page);
     offset = page.nextOffset;
     assert.ok(pages.length < 100, "paging ends");

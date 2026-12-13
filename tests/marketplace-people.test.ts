@@ -8,10 +8,13 @@
 // template's own page still work after the install.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import type { WorkflowExport } from "../modules/workflows/portable";
+import type { WorkflowGraph } from "../modules/workflows/graph";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { randomUUID } from "node:crypto";
+import { createdResult } from "./helpers/created-result";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-marketplace-people-"));
 const setup = await import("./helpers/workflow-setup");
@@ -66,21 +69,19 @@ test("the cleaner: mentions become @Person, ids and addresses go, also inside te
   assert.deepEqual(cleaner.walk({ to: [uid, "@runner", "other@example.org"] }), { to: ["@runner", "other@example.org"] });
   assert.equal(cleaner.cleared(), 6);
   // A document template's content.
-  const { content, cleared } = publicTemplateContent(
-    {
-      html: `<ul data-type="taskList"><li data-type="taskItem" data-checked="false" data-due="2026-12-01"><p>Bericht <span data-mention="${uid}" class="mention">@Anna</span></p></li></ul><p data-comment-thread="t1">Schreib an anna@example.org</p>`,
-      meta: { properties: [{ name: "Wer", type: "person", value: uid }, { name: "Stand", type: "text", value: "offen" }] as never[] },
-    },
-    people,
-  );
+  const document = {
+    html: `<ul data-type="taskList"><li data-type="taskItem" data-checked="false" data-due="2026-12-01"><p>Bericht <span data-mention="${uid}" class="mention">@Anna</span></p></li></ul><p data-comment-thread="t1">Schreib an anna@example.org</p>`,
+    meta: { properties: [{ name: "Wer", type: "person", value: uid }, { name: "Stand", type: "text", value: "offen" }] },
+  };
+  const { content, cleared } = publicTemplateContent(document, people);
   assert.equal(content.html, `<ul data-type="taskList"><li data-type="taskItem" data-checked="false" data-due="2026-12-01"><p>Bericht ${PERSON_PLACEHOLDER}</p></li></ul><p>Schreib an </p>`);
-  assert.deepEqual(content.meta!.properties!.map((p) => (p as { name: string }).name), ["Stand"]);
+  assert.deepEqual(content.meta!.properties!.map((p) => "name" in p && p.name), ["Stand"]);
   assert.equal(cleared, 4);
 });
 
 test("a document template: no member id, name or address in the package; the task keeps its due date; links stay and work after the install", async () => {
   const list = await setup.makeDatabase("Liste");
-  const pageId = (await act({ action: "page.create", workspaceId: wid, spaceId: space, title: "Wochenplan" })).id as string;
+  const pageId = createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: space, title: "Wochenplan" })).id;
   const html =
     `<h1>Woche</h1>` +
     `<p>Frag <span data-mention="${erika.id}" class="mention">@${erika.name}</span>, sie weiß Bescheid.</p>` +
@@ -89,7 +90,7 @@ test("a document template: no member id, name or address in the package; the tas
     `<p><span class="inline-comment-mark" data-comment-thread="${randomUUID()}">markiert</span> und <a href="/#page=${list}">Liste</a></p>`;
   await run("UPDATE documents SET html=? WHERE page_id=?", html, pageId);
   await act({ action: "comment.create", pageId, body: `Danke ${erika.email} – geheimer Kommentar` });
-  const templateId = (await act({ action: "template.save", pageId, name: "Wochenplan" })).id as string;
+  const templateId = createdResult(await act({ action: "template.save", pageId, name: "Wochenplan" })).id;
 
   const draft = await pkgs.packageDraft(owner, { kind: "document", workspaceId: wid, id: templateId });
   const note = draft.notes.find((n) => n.code === "people-cleared");
@@ -99,7 +100,8 @@ test("a document template: no member id, name or address in the package; the tas
   assertNoPeople(text);
   assert.ok(!text.includes("geheimer Kommentar"), "comments never travel");
   const inner = await readZip(outer.get("payload/template.zip")!, { foreign: true });
-  const doc = JSON.parse(JSON.parse(inner.get("template.json")!.toString("utf8")).payload).html as string;
+  const { payload }: { payload: string } = JSON.parse(inner.get("template.json")!.toString("utf8"));
+  const { html: doc }: { html: string } = JSON.parse(payload);
   assert.ok(doc.includes(`Frag ${PERSON_PLACEHOLDER}, sie weiß Bescheid.`));
   assert.match(doc, /<li data-type="taskItem" data-checked="false" data-due="2026-12-01"><p>Bericht schreiben @Person<\/p><\/li>/, "the task without its assignee, with its due date");
   assert.ok(doc.includes(`href="/#page=${list}"`), "a link to a page stays as it was");
@@ -107,7 +109,7 @@ test("a document template: no member id, name or address in the package; the tas
   // Installed elsewhere: the same text, the task open with its date, no one assigned.
   const parsed = await pkgs.readPackage(built.bytes);
   const result = await pkgs.importPackage(other, parsed, { workspaceId: target, spaceId: targetSpace });
-  const copy = (await act({ action: "page.create", workspaceId: target, spaceId: targetSpace, title: "Vom Marketplace", templateId: result.templateId }, other)).id as string;
+  const copy = createdResult(await act({ action: "page.create", workspaceId: target, spaceId: targetSpace, title: "Vom Marketplace", templateId: result.templateId }, other)).id;
   const installed = (await one<{ html: string }>("SELECT html FROM documents WHERE page_id=?", copy))!.html;
   assert.ok(installed.includes(PERSON_PLACEHOLDER) && installed.includes('data-due="2026-12-01"'));
   assert.ok(!installed.includes("data-mention") && !installed.includes(erika.email));
@@ -117,16 +119,16 @@ test("a database template: the link to its own page is rewritten on install, peo
   const db = await setup.makeDatabase("Projekte", [
     { id: "title", name: "Name", type: "text" },
     { id: "who", name: "Zuständig", type: "person" },
-  ] as never);
-  const rowId = (await act({ action: "row.create", pageId: db, cells: { title: "Start", who: erika.id } })).id as string;
+  ]);
+  const rowId = createdResult(await act({ action: "row.create", pageId: db, cells: { title: "Start", who: erika.id } })).id;
   const { replaceRowDocument } = await import("../modules/document-model/row-document");
   await replaceRowDocument(rowId, `<p>Siehe <a href="/#page=${db}">Projekte</a>, frag <span data-mention="${erika.id}" class="mention">@${erika.name}</span> (${erika.email}).</p>`, owner.id);
-  const templateId = (await act({ action: "template.save", pageId: db, name: "Projekte" })).id as string;
+  const templateId = createdResult(await act({ action: "template.save", pageId: db, name: "Projekte" })).id;
   const built = await pkgs.buildPackage(owner, { kind: "database", workspaceId: wid, id: templateId }, meta("Projects"), []);
   const { text } = await packageText(built.bytes);
   assertNoPeople(text);
   const result = await pkgs.importPackage(other, await pkgs.readPackage(built.bytes), { workspaceId: target, spaceId: targetSpace });
-  const copy = (await act({ action: "page.create", workspaceId: target, spaceId: targetSpace, kind: "database", title: "Kopie", templateId: result.templateId }, other)).id as string;
+  const copy = createdResult(await act({ action: "page.create", workspaceId: target, spaceId: targetSpace, kind: "database", title: "Kopie", templateId: result.templateId }, other)).id;
   const rows = await all<{ content: string; cells: string }>("SELECT content,cells FROM rows WHERE page_id=?", copy);
   const start = rows.find((r) => JSON.parse(r.cells).title === "Start")!;
   assert.ok(start.content.includes(`href="/#page=${copy}"`), "the link to the database's own page leads to the copy");
@@ -146,19 +148,19 @@ test("a workflow: recipients keep their place without id or name, addresses and 
   const built = await pkgs.buildPackage(owner, { kind: "workflow", workspaceId: wid, id: pageId }, meta("Report"), []);
   const { outer, text } = await packageText(built.bytes);
   assertNoPeople(text);
-  const file = JSON.parse(outer.get("payload/workflow.json")!.toString("utf8"));
-  const people = Object.entries(file.references as Record<string, { kind: string; title: string }>).filter(([, r]) => r.kind === "person");
+  const file: WorkflowExport & { graph: WorkflowGraph } = JSON.parse(outer.get("payload/workflow.json")!.toString("utf8"));
+  const people = Object.entries(file.references).filter(([, r]) => r.kind === "person");
   assert.equal(people.length, 1, "the recipient is still a person reference");
   const [placeholder, ref] = people[0];
   assert.equal(ref.title, "");
-  const notify = file.graph.nodes.find((n: { type: string }) => n.type === "notify.person");
+  const notify = file.graph.nodes.find((n) => n.type === "notify.person")!;
   assert.deepEqual(notify.config.to, [placeholder, "@runner"]);
   assert.equal(notify.config.message, "Frag @Person oder schreib an .");
-  assert.deepEqual(file.graph.nodes.find((n: { type: string }) => n.type === "notify.email").config.to, ["extern@example.org"], "other addresses stay");
+  assert.deepEqual(file.graph.nodes.find((n) => n.type === "notify.email")!.config.to, ["extern@example.org"], "other addresses stay");
   // Installed: the person is open (or chosen), never someone of this instance.
   const parsed = await pkgs.readPackage(built.bytes);
   const result = await pkgs.importPackage(other, parsed, { workspaceId: target, spaceId: targetSpace });
-  assert.ok((result.unresolved as number) >= 1);
+  assert.ok(result.unresolved !== undefined && result.unresolved >= 1);
 });
 
 test("a whiteboard template: no addresses or ids of members in its texts", async () => {

@@ -54,7 +54,7 @@ async function loadExcerpts(pages: Pick<Page, "id" | "updated_at">[]) {
     const batch = wanted.slice(i, i + EXCERPT_BATCH);
     const r = await fetch(`/api/page-excerpts?ids=${batch.map((p) => p.id).join(",")}`, { cache: "no-store" });
     if (!r.ok) return;
-    const data = (await r.json()) as { excerpts?: Record<string, string> };
+    const data: { excerpts?: Record<string, string> } = await r.json();
     for (const p of batch) excerpts.set(p.id, { at: p.updated_at || "", text: data.excerpts?.[p.id] || "" });
   }
 }
@@ -235,7 +235,7 @@ export const DocumentList = memo(function DocumentList({
       <div className="doclist-count p-[theme(--spacing-fixed-2)_theme(--spacing-fixed-14)_theme(--spacing-fixed-6)] [font-size:var(--text-2xs)] text-muted-foreground" aria-live="polite">
         {count}
       </div>
-      <div className="doclist-items flex-[1] min-h-[0] overflow-auto overscroll-contain p-[0_theme(--spacing-fixed-6)_theme(--spacing-fixed-12)]" role="listbox" aria-label={t(`Seiten in ${placeTitle}`, `Pages in ${placeTitle}`)} ref={list}>
+      <div className="doclist-items flex-1 min-h-[0] overflow-auto overscroll-contain p-[0_theme(--spacing-fixed-6)_theme(--spacing-fixed-12)]" role="listbox" aria-label={t(`Seiten in ${placeTitle}`, `Pages in ${placeTitle}`)} ref={list}>
         {shown.map((entry, i) => {
           const p = entry.page;
           const preview = excerpts.get(p.id)?.text;
@@ -258,7 +258,7 @@ export const DocumentList = memo(function DocumentList({
               <span className="doclist-text flex gap-fixed-2 min-w-[0]">
                 {prefs.deep && entry.path.length > 0 && <span className="doclist-path">{entry.path.join(" / ")}</span>}
                 <span className="doclist-title-row flex items-baseline gap-fixed-5 min-w-[0]">
-                  <span className="doclist-title flex-[1] min-w-[0] overflow-hidden whitespace-nowrap text-ellipsis [font-weight:550] [font-size:var(--text-sm)]">{p.title || t("Ohne Titel", "Untitled")}</span>
+                  <span className="doclist-title flex-1 min-w-[0] overflow-hidden whitespace-nowrap text-ellipsis [font-weight:550] [font-size:var(--text-sm)]">{p.title || t("Ohne Titel", "Untitled")}</span>
                   {p.locked === 1 && <Lock size={12} className="doclist-mark" role="img" aria-label={t("Gesperrt", "Locked")} />}
                   {!!p.protected_at && (
                     <span className="doclist-mark" title={t("Geschützt", "Protected")}>

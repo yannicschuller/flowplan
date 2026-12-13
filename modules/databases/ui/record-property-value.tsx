@@ -7,7 +7,8 @@
 // focus to the value; a click elsewhere or Tab past its last control
 // closes it as well (in the panel's own dialog: the sheet, its ✕). Plain fields save as they did, on leaving them.
 // Links (a web address, a file) stay links beside the button.
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { useSubscription } from "@/modules/ui/ui/effects";
+import { useCallback, useRef, useState, type ReactNode } from "react";
 import { CaretRight, PencilSimple } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { AnchoredPopover } from "@/modules/ui/ui/meeting-popover";
@@ -48,38 +49,32 @@ export function RecordPropertyValue({
   editor: (done: () => void, leave: () => void) => ReactNode;
 }) {
   const t = useT();
-  const [open, setOpen] = useState(false);
-  const wrap = useRef<HTMLSpanElement>(null),
-    button = useRef<HTMLButtonElement>(null),
-    body = useRef<HTMLDivElement | null>(null);
-  // The editor's element as state too: on phones the panel becomes a sheet
+  const [panel, setPanel] = useState<{ anchor: HTMLSpanElement; trigger: HTMLButtonElement } | null>(null);
+  const open = !!panel;
+  const button = useRef<HTMLButtonElement>(null);
+  const [initiallyOpen] = useState(autoOpen);
+  const mount = useCallback((anchor: HTMLSpanElement | null) => {
+    if (initiallyOpen && anchor && button.current) setPanel({ anchor, trigger: button.current });
+  }, [initiallyOpen]);
+  // On phones the panel becomes a sheet
   // after its first render, with a new element.
   const [bodyEl, setBodyEl] = useState<HTMLDivElement | null>(null);
-  const bodyRef = useCallback((el: HTMLDivElement | null) => {
-    body.current = el;
-    setBodyEl(el);
-  }, []);
   // Fields that save when they lose the focus save before the panel goes.
-  const close = (refocus: boolean) => {
+  const close = useCallback((refocus: boolean) => {
     const active = document.activeElement;
-    if (active instanceof HTMLElement && body.current?.contains(active)) active.blur();
-    setOpen(false);
-    if (refocus) requestAnimationFrame(() => button.current?.focus({ preventScroll: true }));
-  };
-  const closeRef = useRef(close);
-  closeRef.current = close;
-  // Once mounted (the panel anchors at the value).
-  useEffect(() => {
-    if (autoOpen) setOpen(true);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+    if (active instanceof HTMLElement && bodyEl?.contains(active)) active.blur();
+    setPanel(null);
+    if (refocus) requestAnimationFrame(() => {
+      if (panel?.trigger.isConnected) panel.trigger.focus({ preventScroll: true });
+    });
+  }, [bodyEl, panel]);
   // Opening: a field of the editor takes the focus at once, so typing
   // right after the click lands there (a search that focuses itself keeps
   // it) – once more after a frame, should the sheet's dialog have taken it.
   // A control that goes away (a removed file's ✕) leaves the focus in the
   // panel, so Escape still closes only the panel.
-  useEffect(() => {
-    if (!open || !bodyEl) return;
+  useSubscription(() => {
+    if (!open || !bodyEl) return () => {};
     // A field marked data-no-autofocus (an option search on a touch screen,
     // #625: the keyboard would cover its list) waits for a tap; the panel
     // itself holds the focus meanwhile.
@@ -111,7 +106,7 @@ export function RecordPropertyValue({
       if (!lost) return;
       e.preventDefault();
       e.stopPropagation();
-      closeRef.current(true);
+      close(true);
     };
     window.addEventListener("keydown", key, true);
     return () => {
@@ -119,12 +114,12 @@ export function RecordPropertyValue({
       observer.disconnect();
       window.removeEventListener("keydown", key, true);
     };
-  }, [open, bodyEl]);
+  }, [open, bodyEl, close]);
   const empty = !text;
   const shown = text || emptyText || t("leer", "empty");
   const label = t(`${name}: ${shown}, ändern`, `${name}: ${shown}, change`);
   return (
-    <span ref={wrap} className={`record-value-wrap${links && !empty ? " with-links" : ""}`} data-wide={wide || undefined}>
+    <span ref={mount} className={`record-value-wrap${links && !empty ? " with-links" : ""}`} data-wide={wide || undefined}>
       {!empty && links}
       <button
         ref={button}
@@ -133,7 +128,10 @@ export function RecordPropertyValue({
         aria-label={label}
         aria-haspopup="dialog"
         aria-expanded={open}
-        onClick={() => (open ? close(false) : setOpen(true))}
+        onClick={(event) => {
+          if (open) close(false);
+          else if (event.currentTarget.parentElement) setPanel({ anchor: event.currentTarget.parentElement, trigger: event.currentTarget });
+        }}
       >
         {links && !empty ? (
           <PencilSimple size={13} aria-hidden />
@@ -146,25 +144,25 @@ export function RecordPropertyValue({
             app/database-phone.css): the row opens a sheet. */}
         <CaretRight size={14} className="record-value-chevron" aria-hidden />
       </button>
-      {open && (
+      {panel && (
         <AnchoredPopover
-          anchor={wrap.current}
-          focusBack={button.current}
+          anchor={panel.anchor}
+          focusBack={panel.trigger}
           label={t(`${name} ändern`, `Change ${name}`)}
           className={`record-value-popover${wide ? " wide" : ""}`}
           onClose={(reason) => close(reason === "escape")}
         >
           <div
-            ref={bodyRef}
+            ref={setBodyEl}
             className="record-value-editor"
             tabIndex={-1}
             // Tab past the last control (or Shift+Tab before the first):
             // the panel closes; lists of its fields count as inside.
             onBlur={(e) => {
               const to = e.relatedTarget;
-              const panel = body.current?.closest('[role="dialog"]');
-              if (!(to instanceof Element) || panel?.contains(to) || to.closest(".fp-select-list")) return;
-              if (to === button.current) return;
+              const dialog = e.currentTarget.closest('[role="dialog"]');
+              if (!(to instanceof Element) || dialog?.contains(to) || to.closest(".fp-select-list")) return;
+              if (to === panel.trigger) return;
               close(false);
             }}
           >

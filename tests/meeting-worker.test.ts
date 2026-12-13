@@ -3,6 +3,8 @@
 // for a move or restore.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
+import { once } from "node:events";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -21,7 +23,7 @@ const pageId = await createPage(wid, space, uid, "Besprechung");
 const meetingId = id();
 await run("INSERT INTO meetings(id,workspace_id,page_id,created_by,audio,audio_until,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?)", meetingId, wid, pageId, uid, "[]", 1, 1, 1);
 
-const timers = globalThis as typeof globalThis & { flowplanMeetingTimer?: ReturnType<typeof setInterval> };
+const timers: typeof globalThis & { flowplanMeetingTimer?: ReturnType<typeof setInterval> } = globalThis;
 // One round of the worker, as instrumentation.ts starts it.
 async function round() {
   clearInterval(timers.flowplanMeetingTimer);
@@ -43,20 +45,26 @@ test("the sweep waits while the instance is read-only", async () => {
 
 test("only the process that runs the host's duties sweeps", async () => {
   // Process 2 of 2 under the supervisor (modules/platform/cluster/processes.ts).
-  const env = { ...process.env };
-  const send = process.send;
-  Object.assign(process.env, { FLOWPLAN_PROCESSES_TOTAL: "2", FLOWPLAN_PROCESS_INDEX: "2", FLOWPLAN_PROCESS_ROLE: "" });
-  process.send = (() => true) as typeof process.send;
-  try {
-    await round();
-    assert.equal(await swept(), false);
-  } finally {
-    process.send = send;
-    for (const key of ["FLOWPLAN_PROCESSES_TOTAL", "FLOWPLAN_PROCESS_INDEX", "FLOWPLAN_PROCESS_ROLE"]) {
-      if (env[key] === undefined) delete process.env[key];
-      else process.env[key] = env[key];
+  const worker = spawn(process.execPath, ["--import", "tsx", "--input-type=module", "--eval", `
+    import assert from "node:assert/strict";
+    import "./modules/api/data-steps.ts";
+    import { closeDatabase, db } from "./modules/platform/db-driver/index.ts";
+    import { startMeetingWorker } from "./modules/meetings/meetings.ts";
+    try {
+      assert.ok(process.connected);
+      assert.ok(await db.one("SELECT 1 FROM meetings WHERE id=?", process.argv[1]));
+      await startMeetingWorker();
+    } finally {
+      await closeDatabase();
+      process.disconnect();
     }
-  }
+  `, meetingId], {
+    stdio: ["ignore", "inherit", "inherit", "ipc"],
+    env: { ...process.env, FLOWPLAN_PROCESSES_TOTAL: "2", FLOWPLAN_PROCESS_INDEX: "2", FLOWPLAN_PROCESS_ROLE: "" },
+  });
+  const [code] = await once(worker, "exit");
+  assert.equal(code, 0);
+  assert.equal(await swept(), false);
   await round();
   assert.equal(await swept(), true);
 });

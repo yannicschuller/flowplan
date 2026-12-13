@@ -19,7 +19,7 @@ import type { TaskMenuRow } from "./my-task-menu";
 import { dueLabel, dueState, localToday } from "@/modules/document-model/task-due";
 import { dueGroupName } from "@/modules/tasks/due-groups";
 import type { PostponeItem } from "@/modules/shared/postpone-options";
-import { TASK_DRAG_TYPE, BOARD_COLUMNS, DROP_TARGETS, canDrag, columnOf, dropDue, type BoardColumn } from "@/modules/tasks/board-due";
+import { TASK_DRAG_TYPE, BOARD_COLUMNS, DROP_TARGETS, canDrag, columnOf, dropDue } from "@/modules/tasks/board-due";
 
 export type BoardCard = {
   key: string;
@@ -70,7 +70,7 @@ export function MyTasksBoard({ cards, touch }: { cards: BoardCard[]; touch: bool
   const [dragging, setDragging] = useState<string | null>(null);
   const move = useMoveMenu();
   const dragged = useRef<string | null>(null);
-  const columns: { name: string; cards: BoardCard[] }[] = BOARD_COLUMNS.map((name) => ({ name, cards: [] as BoardCard[] }));
+  const columns: { name: string; cards: BoardCard[] }[] = BOARD_COLUMNS.map((name) => ({ name, cards: [] }));
   const done: BoardCard[] = [];
   for (const card of cards) {
     if (card.checked) done.push(card);
@@ -98,12 +98,12 @@ export function MyTasksBoard({ cards, touch }: { cards: BoardCard[]; touch: bool
       className="my-tasks-board display-grid grid-flow-col auto-cols-[minmax(11.25rem,1fr)] gap-3 mt-4 pb-2 overflow-x-auto overscroll-x-contain min-w-0 [contain:inline-size] phone-sheet:auto-cols-[82%] phone-sheet:mx-[-1.3125rem] phone-sheet:pt-0 phone-sheet:px-[1.3125rem] phone-sheet:pb-2 phone-sheet:snap-x phone-sheet:snap-mandatory phone-sheet:scroll-px-[1.3125rem]"
       role="group" aria-label={t("Aufgaben nach Fälligkeit", "Tasks by due date")}>
       {columns.map((column) => {
-        const target = DROP_TARGETS.includes(column.name as BoardColumn);
+        const target = DROP_TARGETS.some((name) => name === column.name);
         return (
           <section
             key={column.name}
             aria-label={dueGroupName(column.name, t)}
-            className={`my-tasks-column flex flex-col min-w-0 min-h-[11.25rem] p-2.5 border rounded-[0.75rem] [transition:background-color_0.15s_ease,border-color_0.15s_ease,opacity_0.15s_ease] phone-sheet:snap-start ${column.name === "Überfällig" ? "overdue" : ""} ${over === column.name ? "over border-primary border-dashed bg-blue-light" : "border-transparent bg-hover-soft"} ${dragging && !target ? "closed opacity-55" : ""}`}
+            className={`my-tasks-column flex flex-col min-w-0 min-h-45 p-2.5 border rounded-[0.75rem] [transition:background-color_0.15s_ease,border-color_0.15s_ease,opacity_0.15s_ease] phone-sheet:snap-start ${column.name === "Überfällig" ? "overdue" : ""} ${over === column.name ? "over border-primary border-dashed bg-blue-light" : "border-transparent bg-hover-soft"} ${dragging && !target ? "closed opacity-55" : ""}`}
             data-column={column.name}
             onDragOver={
               target && !touch
@@ -116,12 +116,12 @@ export function MyTasksBoard({ cards, touch }: { cards: BoardCard[]; touch: bool
                 : undefined
             }
             onDragLeave={(e) => {
-              if (!e.currentTarget.contains(e.relatedTarget as Node)) setOver((o) => (o === column.name ? null : o));
+              if (!(e.relatedTarget instanceof Node && e.currentTarget.contains(e.relatedTarget))) setOver((o) => (o === column.name ? null : o));
             }}
             onDrop={target && !touch ? drop(column.name) : undefined}
           >
             <h2
-              className={`flex items-baseline gap-2 mt-0.5 mx-1 mb-2.5 text-sm font-[650] tracking-[0.06em] uppercase ${column.name === "Überfällig" ? "text-danger dark:text-overdue-dark" : "text-muted-foreground"}`}
+              className={`flex items-baseline gap-2 mt-0.5 mx-1 mb-2.5 text-sm font-demibold tracking-[0.06em] uppercase ${column.name === "Überfällig" ? "text-danger dark:text-overdue-dark" : "text-muted-foreground"}`}
             >
               {dueGroupName(column.name, t)} <small>{column.cards.length}</small>
             </h2>

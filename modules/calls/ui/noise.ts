@@ -33,7 +33,7 @@ export async function denoise(microphone: MediaStreamTrack): Promise<Denoised> {
     const node = new RnnoiseWorkletNode(context, { maxChannels: 1, wasmBinary });
     const destination = context.createMediaStreamDestination();
     source.connect(node).connect(destination);
-    if (context.state === "suspended") await context.resume().catch(() => {});
+    if (context.state === "suspended") await context.resume().catch(() => console.warn("Call noise suppression could not resume"));
     const track = destination.stream.getAudioTracks()[0];
     if (!track) throw new Error("No track");
     let stopped = false;
@@ -46,11 +46,11 @@ export async function denoise(microphone: MediaStreamTrack): Promise<Denoised> {
         node.destroy();
       } catch {}
       track.stop();
-      void context.close().catch(() => {});
+      context.close().catch(() => console.warn("Call noise suppression cleanup failed"));
     };
     return { track, stop };
   } catch (error) {
-    void context.close().catch(() => {});
+    context.close().catch(() => console.warn("Call noise suppression cleanup failed"));
     throw error;
   }
 }

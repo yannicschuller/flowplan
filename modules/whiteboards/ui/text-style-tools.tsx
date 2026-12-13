@@ -4,11 +4,13 @@
 // element's typeface, and a sticky note's cover picture. Sizes and symbols
 // go into the text's markup (modules/whiteboards/whiteboard-richtext.ts); typeface and
 // cover are properties of the element (modules/whiteboards/whiteboard-text-style.ts).
+import { errorMessage } from "@/modules/platform/error-message";
 import dynamic from "@/modules/ui/ui/lazy-view";
 import { useRef, useState, type MutableRefObject } from "react";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { Modal, api as request } from "@/modules/ui/ui/ui";
 import { loadView } from "@/modules/ui/ui/view-fallback";
+import { useBoard } from "./board-context";
 import { MediaSearch } from "./media-search";
 import { insertSymbol, setTextSize, type Edit, type TextSize } from "@/modules/whiteboards/whiteboard-richtext";
 import type { BoardFont } from "@/modules/whiteboards/whiteboard-text-style";
@@ -18,6 +20,11 @@ import type { BoardApi } from "@/modules/whiteboards/ui/board-api";
 const IconChoice = dynamic(() => loadView(() => import("@/modules/ui/ui/icon-choice").then((m) => ({ default: m.IconChoice }))), { ssr: false });
 
 export const TEXT_TYPES = ["sticky", "text", "shape"];
+
+function CoverSearch(props: Omit<React.ComponentProps<typeof MediaSearch>, "canSearchImages">) {
+  const board = useBoard();
+  return <MediaSearch {...props} canSearchImages={!!board && !board.guest} />;
+}
 
 export function useTextStyle({
   ref,
@@ -99,7 +106,7 @@ export function useTextStyle({
       const { url } = await ref.current.upload(file);
       setCover(id, url);
     } catch (e) {
-      ref.current.onError((e as Error).message);
+      ref.current.onError(errorMessage(e) ?? "");
     }
   };
 
@@ -125,9 +132,8 @@ export function useTextStyle({
         {symbolFor && <IconChoice current="" label={t("Art des Symbols", "Kind of icon")} onSelect={insert} />}
       </Modal>
       {coverFor && (
-        <MediaSearch
+        <CoverSearch
           open
-          canSearchImages={!ref.current.guest}
           title={t("Titelbild suchen", "Search a cover")}
           onClose={() => setCoverFor(null)}
           onImage={async (result) => {
@@ -137,12 +143,12 @@ export function useTextStyle({
                 pageId: ref.current.pageId,
                 url: result.url,
                 credit: result.credit,
-                ...(result.gif ? { gif: true } : {}),
+                ...(result.gif && { gif: true }),
               });
               setCover(id, saved.url);
               setCoverFor(null);
             } catch (e) {
-              ref.current.onError((e as Error).message);
+              ref.current.onError(errorMessage(e) ?? "");
             }
           }}
         />

@@ -7,6 +7,7 @@
 //
 // Depending on the system the key reaches the page as well; an action that
 // both the key event and the app report runs once (`firstRun`).
+import { isOneOf } from "@/modules/shared/is-one-of";
 import { activeKeymap, editsText, isMacPlatform, parseCombo, subscribeKeymap, SHORTCUT_ACTIONS, type Keymap, type ShortcutAction } from "@/modules/ui/keymap";
 import { nativeApp } from "@/modules/ui/native-app";
 import { noteHardwareKeyboard } from "@/modules/ui/keyboard-hints";
@@ -21,7 +22,7 @@ export type AppKeyCommand = {
   hidden?: true;
 };
 
-const NAMED: Record<string, string> = {
+const NAMED = new Map(Object.entries({
   ArrowUp: "up",
   ArrowDown: "down",
   ArrowLeft: "left",
@@ -37,7 +38,7 @@ const NAMED: Record<string, string> = {
   Space: " ",
   Backspace: "\b",
   Plus: "+",
-};
+}));
 
 // The key commands of a keymap. Combinations without ⌘, ⌃ or ⌥ ("?") stay
 // with the page: as key commands they would take the key away from typing –
@@ -54,14 +55,14 @@ export function appKeyCommands(map: Keymap, title: (action: ShortcutAction) => s
       const control = c.ctrl || (c.mod && !mac);
       if (!command && !control && !c.alt) continue;
       if (editsText(text) && !control) continue;
-      const input = NAMED[c.key] ?? (/^F([1-9]|1[0-2])$/.test(c.key) ? c.key.toLowerCase() : c.key.length === 1 ? c.key.toLowerCase() : null);
+      const input = NAMED.get(c.key) ?? (/^F([1-9]|1[0-2])$/.test(c.key) ? c.key.toLowerCase() : c.key.length === 1 ? c.key.toLowerCase() : null);
       if (!input) continue;
       const modifiers: AppKeyCommand["modifiers"] = [];
       if (c.alt) modifiers.push("alternate");
       if (command) modifiers.push("command");
       if (control) modifiers.push("control");
       if (c.shift) modifiers.push("shift");
-      out.push({ action, title: title(action), input, modifiers, ...(listed ? { hidden: true as const } : {}) });
+      out.push({ action, title: title(action), input, modifiers, ...(listed && { hidden: true as const }) });
       listed = true;
     }
   }
@@ -86,27 +87,27 @@ export const firstRun = pressGuard();
 // the apps or with apps that do not know shortcuts. Returns the clean-up.
 export function installAppShortcuts(run: (action: ShortcutAction) => void, title: (action: ShortcutAction) => string) {
   const app = nativeApp();
-  if (typeof window === "undefined" || !app?.shortcuts) return () => {};
+  if (!app?.shortcuts) return () => {};
   const offer = () => {
     try {
       app.shortcuts?.(appKeyCommands(activeKeymap(), title, isMacPlatform()));
     } catch {}
   };
   const api = Object.freeze({
-    run: (action: unknown) => {
-      if (typeof action !== "string" || !(SHORTCUT_ACTIONS as readonly string[]).includes(action)) return false;
+    run: (action: string) => {
+      if (!isOneOf(SHORTCUT_ACTIONS, action)) return false;
       // A key command means a hardware keyboard: the hints may show.
       noteHardwareKeyboard();
-      if (firstRun(action)) run(action as ShortcutAction);
+      if (firstRun(action)) run(action);
       return true;
     },
   });
-  (window as unknown as { FlowplanShortcuts?: typeof api }).FlowplanShortcuts = api;
+  const host: Window & { FlowplanShortcuts?: typeof api } = window;
+  host.FlowplanShortcuts = api;
   offer();
   const stop = subscribeKeymap(offer);
   return () => {
     stop();
-    const w = window as unknown as { FlowplanShortcuts?: typeof api };
-    if (w.FlowplanShortcuts === api) delete w.FlowplanShortcuts;
+    if (host.FlowplanShortcuts === api) delete host.FlowplanShortcuts;
   };
 }

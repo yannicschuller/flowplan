@@ -1,3 +1,4 @@
+import type { Editor } from "@tiptap/core";
 import { test, expect, type Page } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 
@@ -12,7 +13,7 @@ const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
 
 async function fixture(page: Page, title: string, html: (upload: string) => string) {
   await page.request.post("/api/auth/demo", { headers: { origin } });
-  const command = async (data: Record<string, unknown>) => {
+  const command = async <Input extends { action: string }>(data: Input) => {
     const response = await page.request.post("/api/command", { headers: { origin }, data });
     expect(response.ok(), await response.text()).toBe(true);
     return response.json();
@@ -143,7 +144,8 @@ test("the meeting block: one handle at its header, none for its parts, inner blo
   await editor.getByText("Davor", { exact: true }).click();
   await page.keyboard.press("End");
   await page.evaluate((content) => {
-    const dom = document.querySelector(".page-layout .ProseMirror") as HTMLElement & { editor: { commands: { insertContentAt: (pos: number, html: string) => boolean }; state: { doc: { content: { size: number } } } } };
+    const dom: (Element & { editor?: Editor }) | null = document.querySelector(".page-layout .ProseMirror");
+    if (!dom?.editor) throw new Error("Missing ProseMirror editor");
     dom.editor.commands.insertContentAt(dom.editor.state.doc.content.size, content);
   }, html);
   const block = editor.locator(".meeting-block").first();

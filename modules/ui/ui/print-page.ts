@@ -78,7 +78,7 @@ export function printDocument(html: string) {
       });
     if (way === "in-page") {
       const parsed = new DOMParser().parseFromString(html, "text/html");
-      return printInPage([...parsed.head.querySelectorAll("style"), ...parsed.body.children].map((el) => document.importNode(el, true) as HTMLElement));
+      return printInPage([...parsed.head.querySelectorAll("style"), ...parsed.body.children].map((el) => document.importNode(el, true)));
     }
     printInFrame(html.replace(/<head>/i, `<head><base href="${location.origin}/">`));
   }, 120);
@@ -139,7 +139,7 @@ async function printInApp(build: () => Promise<string>, paper: PrintOptions["pap
   }
 }
 // The copy goes into the page itself (iPhone, iPad), printed right away.
-function printInPage(elements: HTMLElement[]) {
+function printInPage(elements: Element[]) {
   const holder = document.createElement("div");
   holder.className = "print-copy";
   holder.setAttribute("aria-hidden", "true");

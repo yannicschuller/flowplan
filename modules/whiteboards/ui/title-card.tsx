@@ -11,8 +11,10 @@
 // properties: --wb-head-h, the room it takes from the top, so the board
 // keeps its tools clear of it, and on itself --wb-board-top, where the board
 // starts below notices that stay with the page (a template draft …).
+import { useWindowListener } from "@/modules/ui/ui/browser-effects";
 import { CaretDown, CaretUp } from "@phosphor-icons/react";
-import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useId, useRef, useState, type ReactNode } from "react";
+import { useLayoutSync } from "@/modules/ui/ui/effects";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { isPhoneLayout } from "@/modules/ui/phone-media";
 import { readTitleCard, titleCardCollapsed, writeTitleCard } from "@/modules/whiteboards/whiteboard-title-card";
@@ -30,7 +32,7 @@ export function WhiteboardTitleCard({ head, more, links }: { head: ReactNode; mo
   const card = useRef<HTMLDivElement>(null);
   const moreId = useId();
   const linksId = useId();
-  useLayoutEffect(() => {
+  useLayoutSync(() => {
     const el = card.current;
     const page = el?.parentElement;
     if (!el || !page) return;
@@ -62,11 +64,9 @@ export function WhiteboardTitleCard({ head, more, links }: { head: ReactNode; mo
     };
   }, []);
   // Another board's card on this device (a split view frame) follows a change.
-  useEffect(() => {
-    const sync = () => setCollapsed(titleCardCollapsed(readTitleCard(), isPhoneLayout()));
-    window.addEventListener("flowplan:whiteboard-title-card", sync);
-    return () => window.removeEventListener("flowplan:whiteboard-title-card", sync);
-  }, []);
+  useWindowListener("flowplan:whiteboard-title-card", () => {
+    setCollapsed(titleCardCollapsed(readTitleCard(), isPhoneLayout()));
+  });
   const toggle = () => {
     const next = !collapsed;
     setCollapsed(next);

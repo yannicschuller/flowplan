@@ -32,8 +32,8 @@ export async function captureProperties(user: Identity, page: Page): Promise<Cap
       id: f.id,
       name: f.name,
       type: f.type,
-      ...(f.options ? { options: f.options.slice(0, 200) } : {}),
-      ...(f.type === "date" ? { due: f.id === due?.id, ...(f.noTime ? { noTime: true } : {}), ...(end ? { end } : {}), ...(start ? { start } : {}) } : {}),
+      ...(!!f.options && { options: f.options.slice(0, 200) }),
+      ...(f.type === "date" && { due: f.id === due?.id, ...(!!f.noTime && { noTime: true }), ...(!!end && { end }), ...(!!start && { start }) }),
     };
   });
 }

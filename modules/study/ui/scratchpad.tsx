@@ -10,7 +10,8 @@
 // finger writes and the card does not move under it (touch-action: none,
 // touches taken while drawing). Pointer events stay inside: writing never
 // reveals, swipes or rates the card.
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffectEvent, useRef, useState } from "react";
+import { useLayoutSync } from "@/modules/ui/ui/effects";
 import { Eraser, PencilSimple, Trash, X } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { InkLayer } from "@/modules/notebooks/ui/ink/ink-layer";
@@ -35,8 +36,8 @@ export default function Scratchpad({ onClose }: { onClose: () => void }) {
   const { setTool, setStyle } = editor;
   // One unit is one CSS pixel of the sheet as it is now.
   const [size, setSize] = useState<PageSize | null>(null);
-  useEffect(() => {
-    const el = root.current;
+  const measureSheet = useCallback((el: HTMLDivElement | null) => {
+    root.current = el;
     if (!el) return;
     const measure = () => {
       const width = Math.round(el.clientWidth),
@@ -48,18 +49,19 @@ export default function Scratchpad({ onClose }: { onClose: () => void }) {
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
-  useEffect(() => {
+  const initializePen = useEffectEvent((color: string | null) => {
     setTool("pen");
-    const color = root.current ? textColor(root.current) : null;
     if (color) setStyle({ color });
-    // Once, when it opens.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+  });
+  // Once, when it opens.
+  useLayoutSync(() => {
+    initializePen(root.current ? textColor(root.current) : null);
   }, []);
   const empty = !editor.doc.pages[SHEET]?.length;
   const stop = (e: { stopPropagation: () => void }) => e.stopPropagation();
   return (
     <div
-      ref={root}
+      ref={measureSheet}
       className="study-scratchpad absolute inset-0 z-2 rounded-[inherit] [outline:0.125rem_dashed_color-mix(in_srgb,var(--blue)_45%,transparent)] [outline-offset:-0.375rem] touch-none select-none cursor-crosshair"
       data-tool={editor.tool}
       onPointerDown={stop}

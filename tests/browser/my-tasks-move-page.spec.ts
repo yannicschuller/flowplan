@@ -1,10 +1,11 @@
 import { test, expect, type Page } from "@playwright/test";
+import { bootstrapId } from "../helpers/bootstrap-result";
 
 // "In Seite verschieben …" in My tasks (#969): a click on a task's source
 // label opens the picker; the chosen document gets the task and the toast's
 // "Rückgängig" puts it back on its page.
 const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
-async function command(page: Page, data: Record<string, unknown>) {
+async function command<Input extends { action: string }>(page: Page, data: Input) {
   const r = await page.request.post("/api/command", { headers: { origin }, data });
   expect(r.ok(), await r.text()).toBe(true);
   return r.json();
@@ -17,7 +18,7 @@ test("a task moves to another document from its source label, and back with undo
   await page.request.post("/api/auth/demo", { headers: { origin } });
   await command(page, { action: "profile.onboarded" });
   const boot = await (await page.request.get("/api/bootstrap")).json();
-  const workspaceId = boot.workspace.id as string;
+  const workspaceId = bootstrapId(boot.workspace);
   await command(page, { action: "task.target", workspaceId, databaseId: null });
   const stamp = `${info.project.name} ${Date.now()}`;
   const targetTitle = `Ziel ${stamp}`;

@@ -3,7 +3,7 @@
 // picker and the tags (both remembered: the context menu and the shortcut
 // use them too) and the three ways to save.
 /* global FlowplanApi */
-const { ext, msg, connection, normalizeInstance, request, collect, save, parseTags, savedText } = FlowplanApi;
+const { ext, msg, connection, normalizeInstance, request, collect, save: savePopupClip, parseTags, savedText } = FlowplanApi;
 const $ = (id) => document.getElementById(id);
 const status = (text, link) => {
   const el = $("status");
@@ -12,9 +12,13 @@ const status = (text, link) => {
     const a = document.createElement("a");
     a.href = link;
     a.textContent = msg("openSaved");
-    a.addEventListener("click", (e) => {
+    a.addEventListener("click", async (e) => {
       e.preventDefault();
-      void ext.tabs.create({ url: link });
+      try {
+        await ext.tabs.create({ url: link });
+      } catch {
+        status(msg("errorNetwork"), link);
+      }
     });
     el.append(" ", a);
   }
@@ -77,8 +81,16 @@ async function showClip() {
   await ext.storage.local.set({ target: targets.get(select.value) });
 }
 
-$("target").addEventListener("change", () => void ext.storage.local.set({ target: targets.get($("target").value) }));
-$("tags").addEventListener("input", () => void ext.storage.local.set({ tags: $("tags").value }));
+function preferenceSaveFailed() {
+  console.warn("Flowplan could not remember clip preferences");
+}
+
+$("target").addEventListener("change", () => {
+  ext.storage.local.set({ target: targets.get($("target").value) }).catch(preferenceSaveFailed);
+});
+$("tags").addEventListener("input", () => {
+  ext.storage.local.set({ tags: $("tags").value }).catch(preferenceSaveFailed);
+});
 
 $("setup").addEventListener("submit", async (e) => {
   e.preventDefault();
@@ -98,18 +110,25 @@ $("setup").addEventListener("submit", async (e) => {
   }
 });
 
-$("open-instance").addEventListener("click", () => {
+$("open-instance").addEventListener("click", async () => {
+  let instance;
   try {
-    void ext.tabs.create({ url: `${normalizeInstance($("instance").value)}/` });
+    instance = normalizeInstance($("instance").value);
   } catch (error) {
     status(error.message);
+    return;
+  }
+  try {
+    await ext.tabs.create({ url: `${instance}/` });
+  } catch {
+    status(msg("errorNetwork"));
   }
 });
 
 $("disconnect").addEventListener("click", async () => {
   const conn = await connection();
   await ext.storage.local.remove(["token", "target", "tags", "highlightPages"]);
-  if (conn) await ext.permissions.remove({ origins: [`${conn.instance}/*`] }).catch(() => {});
+  if (conn) await ext.permissions.remove({ origins: [`${conn.instance}/*`] }).catch(() => console.warn("Flowplan could not remove instance access"));
   showSetup(conn && conn.instance);
 });
 
@@ -125,7 +144,7 @@ for (const button of document.querySelectorAll("[data-mode]"))
       if (mode === "selection" && !data.html && !data.text) throw new Error(msg("errorNoSelection"));
       await ext.storage.local.set({ tags: $("tags").value });
       const tags = parseTags($("tags").value);
-      const result = await save(mode, data, targets.get($("target").value), { title: $("title").value.trim(), tags });
+      const result = await savePopupClip(mode, data, targets.get($("target").value), { title: $("title").value.trim(), tags });
       status(savedText(mode, result), result.url);
     } catch (error) {
       status(error.message);
@@ -146,4 +165,7 @@ for (const button of document.querySelectorAll("[data-mode]"))
     // localized message (#903).
     if (error.status === 401 || error.status === 403) showSetup(conn.instance);
   }
-})();
+})().catch(() => {
+  showSetup();
+  status(msg("errorNotConnected"));
+});

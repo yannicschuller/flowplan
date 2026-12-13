@@ -31,19 +31,20 @@ const starterSpecs = {
 } satisfies Record<string, StarterSpec>;
 
 export type StarterId = keyof typeof starterSpecs;
-export const STARTERS: Record<StarterId, StarterSpec> = starterSpecs;
+type StarterCatalog = { [Id in StarterId]: StarterSpec };
+export const STARTERS: StarterCatalog = starterSpecs;
 
 // Without an answer (or "Etwas anderes") the four of before.
 export const DEFAULT_STARTERS: StarterId[] = ["tasks", "notes", "journal", "whiteboard"];
-export const GOAL_STARTERS: Record<OnboardingGoal, StarterId[]> = {
+export const GOAL_STARTERS = {
   personal: ["todo", "journal", "habits", "reading"],
   team: ["wiki", "meetingLog", "decisions", "project"],
   projects: ["project", "sprint", "roadmap", "brief"],
   study: ["notes", "reading", "journal", "whiteboard"],
   other: DEFAULT_STARTERS,
-};
+} satisfies Record<OnboardingGoal, StarterId[]>;
 
-export const startersFor = (goal: OnboardingGoal | null) => GOAL_STARTERS[goal ?? "other"];
+export const startersFor = (goal: OnboardingGoal | null): StarterId[] => GOAL_STARTERS[goal ?? "other"];
 
 // The body of page.create for a starter (title left out for templates: the
 // server names the page after the template in the content language).
@@ -53,7 +54,7 @@ export function starterCommand(id: StarterId, spaceId: string, title: string) {
     action: "page.create",
     spaceId,
     kind: spec.kind,
-    ...(spec.databaseKind ? { databaseKind: spec.databaseKind } : {}),
+    ...(!!spec.databaseKind && { databaseKind: spec.databaseKind }),
     ...(spec.template ? { starterTemplate: spec.template } : { title }),
   };
 }

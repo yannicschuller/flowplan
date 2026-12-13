@@ -5,7 +5,8 @@
 // the installation runs, the Litestream replica, the queues, background
 // workers and deliveries, the instance in numbers, alerts by webhook and
 // the usage statistics with their danger zone.
-import { useEffect, useState, type ReactNode } from "react";
+import { errorMessage } from "@/modules/platform/error-message";
+import { useState, type ReactNode } from "react";
 import dynamic from "@/modules/ui/ui/lazy-view";
 import type { MonitoringOperationsTab } from "@/modules/admin-console/admin-monitoring";
 import type { SystemOverview } from "@/modules/admin/cluster/system";
@@ -29,7 +30,7 @@ import { Card, Grid, TabFrame, useOps, workerName, type Range } from "./monitori
 export default function OperationsTab({ range, onRange }: { range: Range; onRange: (range: Range) => void }) {
   const live = useLive<MonitoringOperationsTab>(`/api/admin/monitoring?view=operations&range=${range}`);
   const ops = useOps();
-  const reload = () => void live.reload();
+  const { reload } = live;
   return (
     <TabFrame live={live} range={range} onRange={onRange}>
       {(d) => (
@@ -355,7 +356,11 @@ function Statistics({ d, onChange }: { d: MonitoringOperationsTab; onChange: () 
   const { onError } = useAdmin();
   const [status, run] = useSaveState();
   const [enabled, setEnabled] = useState(d.collecting.enabled);
-  useEffect(() => setEnabled(d.collecting.enabled), [d.collecting.enabled]);
+  const [previous, setPrevious] = useState(d.collecting.enabled);
+  if (previous !== d.collecting.enabled) {
+    setPrevious(d.collecting.enabled);
+    setEnabled(d.collecting.enabled);
+  }
   return (
     <>
       <SettingGroup
@@ -383,7 +388,7 @@ function Statistics({ d, onChange }: { d: MonitoringOperationsTab; onChange: () 
             label={t("Nutzungsstatistik erfassen", "Collect usage statistics")}
             onChange={(on) => {
               setEnabled(on);
-              void run(async () => {
+              return run(async () => {
                 try {
                   await api("/api/admin/monitoring", { action: "metrics.save", enabled: on });
                   onChange();
@@ -407,7 +412,7 @@ function Statistics({ d, onChange }: { d: MonitoringOperationsTab; onChange: () 
                 await api("/api/admin/monitoring", { action: "metrics.clear" });
                 onChange();
               } catch (e) {
-                onError((e as Error).message);
+                onError(errorMessage(e) ?? "");
               }
             }}
           >

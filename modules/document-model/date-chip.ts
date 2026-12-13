@@ -13,6 +13,7 @@
 // what search, plain-text copies and the Markdown export read.
 //
 // Client- and server-safe, no editor or DOM needed.
+import { z } from "zod";
 import { displayDateTime, displayTime, displayWeekdayDate } from "@/modules/shared/display-date";
 import type { ClockHours } from "@/modules/shared/clock-pref";
 
@@ -24,14 +25,17 @@ const OFFSET = /^[+-](?:[01]\d|2[0-3]):[0-5]\d$/;
 // "2026-12-08", "2026-12-08T14:00", "…T14:00:00", "…+01:00", "…Z".
 const ISO = /^(\d{4}-\d{2}-\d{2})(?:[T ]((?:[01]\d|2[0-3]):[0-5]\d)(?::[0-5]\d(?:\.\d{1,9})?)?(Z|[+-](?:[01]\d|2[0-3]):[0-5]\d)?)?$/;
 
-export function validDay(value: unknown): value is string {
-  if (typeof value !== "string" || !DAY.test(value) || value < "0001-01-01") return false;
+const chipText = z.preprocess((value) => value ?? "", z.string().catch(""));
+export function validDay(input: z.input<typeof chipText>): input is string {
+  const value = chipText.parse(input);
+  if (!DAY.test(value) || value < "0001-01-01") return false;
   const parsed = new Date(`${value}T00:00:00Z`);
   return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
 }
 const ianaZones = new Map<string, boolean>();
-export function validChipZone(value: unknown): value is string {
-  if (typeof value !== "string" || !value || value.length > 64) return false;
+export function validChipZone(input: z.input<typeof chipText>): input is string {
+  const value = chipText.parse(input);
+  if (!value || value.length > 64) return false;
   if (OFFSET.test(value)) return true;
   if (/^[+-]/.test(value)) return false;
   let known = ianaZones.get(value);
@@ -50,8 +54,8 @@ export function validChipZone(value: unknown): value is string {
 // The value as it may be stored: a valid day; a time only with a zone.
 export function cleanDateChip(raw: { date?: unknown; time?: unknown; zone?: unknown } | null | undefined): DateChipValue | null {
   if (!raw || !validDay(raw.date)) return null;
-  const time = typeof raw.time === "string" && TIME.test(raw.time) ? raw.time : "";
-  const zone = time && validChipZone(raw.zone) ? String(raw.zone) : "";
+  const time = chipText.parse(raw.time);
+  const zone = TIME.test(time) && validChipZone(raw.zone) ? String(raw.zone) : "";
   return time && zone ? { date: raw.date, time, zone } : { date: raw.date, time: "", zone: "" };
 }
 
@@ -133,8 +137,8 @@ export function chipIso(value: DateChipValue) {
 // Back from the ISO text (and, when given, the zone it was written in). A
 // time with an offset and no zone keeps the offset as its zone; a time
 // without either is read in `fallbackZone` (an import, the reader's zone).
-export function chipFromIso(iso: unknown, zone?: unknown, fallbackZone = ""): DateChipValue | null {
-  const m = typeof iso === "string" ? ISO.exec(iso.trim()) : null;
+export function chipFromIso(iso: z.input<typeof chipText>, zone?: z.input<typeof chipText>, fallbackZone = ""): DateChipValue | null {
+  const m = ISO.exec(chipText.parse(iso).trim());
   if (!m || !validDay(m[1])) return null;
   if (!m[2]) return { date: m[1], time: "", zone: "" };
   const offset = m[3] === "Z" ? "+00:00" : m[3];

@@ -3,6 +3,7 @@
 // (localStorage) as the groups that differ from the default: the personal
 // groups open, the instance's groups (admins only) folded. The group of the
 // section that is open is always shown open, whatever was chosen for it.
+import { z } from "zod";
 import type { GroupMeta, SettingsArea } from "@/modules/settings-kit/settings-sections";
 
 export const NAV_GROUPS_STORAGE_KEY = "flowplan-settings-nav-groups";
@@ -20,19 +21,16 @@ export function defaultOpen(area: SettingsArea) {
 }
 
 // What was stored, or no choices for anything unreadable.
-export function parseNavGroups(raw: string | null | undefined): NavGroupState {
-  if (!raw) return {};
+export function parseNavGroups(raw: string | null | undefined) {
+  const out: NavGroupState = {};
+  if (!raw) return out;
   try {
-    const value: unknown = JSON.parse(raw);
-    if (!value || typeof value !== "object" || Array.isArray(value)) return {};
-    const out: NavGroupState = {};
-    for (const [key, open] of Object.entries(value as Record<string, unknown>)) {
-      if (typeof open === "boolean" && /^(settings|admin)-[a-z0-9-]+$/.test(key)) out[key] = open;
+    const value = z.looseObject({}).parse(JSON.parse(raw));
+    for (const [key, open] of Object.entries(value)) {
+      if ((open === true || open === false) && /^(settings|admin)-[a-z0-9-]+$/.test(key)) out[key] = open;
     }
-    return out;
-  } catch {
-    return {};
-  }
+  } catch {}
+  return out;
 }
 
 // Only the choices that differ from the default are kept.
@@ -52,12 +50,12 @@ export function isGroupOpen(state: NavGroupState, g: GroupMeta, currentKey: stri
   return state[key] ?? defaultOpen(g.area);
 }
 
-export function setGroupOpen(state: NavGroupState, g: GroupMeta, open: boolean): NavGroupState {
+export function setGroupOpen(state: NavGroupState, g: GroupMeta, open: boolean) {
   return { ...state, [navGroupKey(g)]: open };
 }
 
 // "Alle aufklappen" / "Alle zuklappen" over the groups shown.
-export function setAllGroups(state: NavGroupState, groups: GroupMeta[], open: boolean): NavGroupState {
+export function setAllGroups(state: NavGroupState, groups: GroupMeta[], open: boolean) {
   const next = { ...state };
   for (const g of groups) next[navGroupKey(g)] = open;
   return next;

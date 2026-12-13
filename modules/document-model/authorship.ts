@@ -11,7 +11,7 @@ import type { Node as PMNode } from "@tiptap/pm/model";
 
 export type AuthorRun = { from: number; to: number; client: number };
 export type AuthorRange = { from: number; to: number; userId: string | null };
-type Mapping = Map<Y.AbstractType<unknown>, PMNode | PMNode[]>;
+type Mapping = ReadonlyMap<Y.AbstractType<unknown> | Y.XmlElement, PMNode | PMNode[]>;
 type ItemLike = {
   deleted: boolean;
   countable: boolean;
@@ -39,7 +39,7 @@ export function authorRuns(fragment: Y.XmlFragment, doc: PMNode, mapping: Mappin
     let pos = contentStart;
     for (const child of parent.toArray()) {
       if (child instanceof Y.XmlText) {
-        let item = (child as unknown as { _start: ItemLike | null })._start,
+        let item: ItemLike | null = child._start,
           offset = 0;
         while (item) {
           if (!item.deleted && item.countable) {
@@ -50,7 +50,7 @@ export function authorRuns(fragment: Y.XmlFragment, doc: PMNode, mapping: Mappin
         }
         pos += offset;
       } else if (child instanceof Y.XmlElement) {
-        const node = mapping.get(child as Y.AbstractType<unknown>);
+        const node = mapping.get(child);
         const at = node && !Array.isArray(node) ? positions.get(node) : undefined;
         if (node === undefined || Array.isArray(node) || at === undefined) continue;
         if (!node.isLeaf) walk(child, at + 1, depth + 1);

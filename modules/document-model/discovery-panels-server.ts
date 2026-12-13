@@ -15,9 +15,11 @@ export async function discoveryPanelsBoot(userId: string, workspaceId: string): 
   return discoveryPanelsBootOf(own, workspace);
 }
 
+const userPanels = discoveryPanelsSchema.nullable();
+
 // profile.discoveryPanels: all three, or null for the workspace's default.
-export async function setUserDiscoveryPanels(user: Identity, input: unknown) {
-  const panels = discoveryPanelsSchema.nullable().parse(input);
+export async function setUserDiscoveryPanels(user: Identity, input: Parameters<typeof userPanels.parse>[0]) {
+  const panels = userPanels.parse(input);
   await run("UPDATE users SET discovery_panels=? WHERE id=?", panels ? JSON.stringify(panels) : null, user.id);
   return { discoveryPanels: panels };
 }
@@ -25,7 +27,7 @@ export async function setUserDiscoveryPanels(user: Identity, input: unknown) {
 // workspace.discoveryPanels: the default for everyone in the workspace
 // without a choice of their own. All on is stored as NULL. In the activity
 // log.
-export async function setWorkspaceDiscoveryPanels(user: Identity, workspaceId: string, input: unknown) {
+export async function setWorkspaceDiscoveryPanels(user: Identity, workspaceId: string, input: Parameters<typeof discoveryPanelsSchema.parse>[0]) {
   await requireMember(user, workspaceId, "owner");
   const panels = discoveryPanelsSchema.parse(input);
   const before = resolveDiscoveryPanels(null, panelChoiceOf((await one<{ discovery_panels: string | null }>("SELECT discovery_panels FROM workspaces WHERE id=?", workspaceId))?.discovery_panels));

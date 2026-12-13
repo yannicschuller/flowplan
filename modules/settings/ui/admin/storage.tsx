@@ -13,13 +13,13 @@ import { DownloadSimple, UploadSimple } from "@phosphor-icons/react";
 import { serverMessage } from "@/modules/i18n/server-message";
 import { LOCALE_TAG } from "@/modules/i18n/locale-tag";
 import { useT } from "@/modules/i18n/ui/i18n";
-import { api } from "@/modules/ui/ui/ui";
+import { api, ApiError } from "@/modules/ui/ui/ui";
 import { DangerZone, SettingGroup, SettingRow } from "@/modules/settings-kit/ui/settings-ui";
-import { SaveState, StatusBadge, useSaveState } from "@/modules/ui/ui/form-primitives";
+import { SaveState, StatusBadge } from "@/modules/ui/ui/form-primitives";
 import { StorageCounts, StorageUsage, bytes, useStorageOverview } from "@/modules/admin/ui/admin-storage";
 import { useAdminData, type AdminData } from "../admin-context";
 import { AdminLoading } from "../shell";
-import { AdminStatus, FixLink, InstanceNumber, InstanceSwitch, useDocs, type StatusItem } from "./parts";
+import { useAdminAction, useAdminSave, AdminStatus, FixLink, InstanceNumber, InstanceSwitch, useDocs, type StatusItem } from "./parts";
 import { ago } from "./format";
 import { InstanceMove } from "./instance-move";
 import { SftpBackup, SftpSpaceRow } from "./sftp-backup";
@@ -139,7 +139,7 @@ export default function StorageSection() {
 // (with its settings) and a run right now.
 function Backups({ data, storage, onChange }: { data: AdminData; storage: Awaited<ReturnType<typeof useStorageOverview>>; onChange: () => Promise<void> }) {
   const t = useT();
-  const [status, run] = useSaveState();
+  const [status, run] = useAdminSave();
   const [note, setNote] = useState("");
   const backup = data.backup;
   const s3 = storage.data?.objectStorage;
@@ -155,7 +155,7 @@ function Backups({ data, storage, onChange }: { data: AdminData; storage: Awaite
           className="button primary compact"
           disabled={status.state === "saving"}
           onClick={() =>
-            void run(async () => {
+            run(async () => {
               setNote("");
               await api("/api/admin/backup-run", {});
               setNote(t("Sicherung erstellt.", "Backup created."));
@@ -299,7 +299,16 @@ function InstanceBackup() {
 // Restoring replaces everything on the next restart: at the end, in red.
 function Restore({ pending, onChange, onError }: { pending: AdminData["restorePending"]; onChange: () => Promise<void>; onError: (message: string) => void }) {
   const t = useT();
-  const [busy, setBusy] = useState(false);
+  const [busy, run] = useAdminAction(onError);
+  const restore = (url: string, options: RequestInit) =>
+    run(async () => {
+      const response = await fetch(url, options);
+      if (!response.ok) {
+        const body = await response.json();
+        throw new ApiError(serverMessage(body.error), response.status, false, body);
+      }
+      await onChange();
+    });
   return (
     <DangerZone
       id="restore"
@@ -324,20 +333,7 @@ function Restore({ pending, onChange, onError }: { pending: AdminData["restorePe
             type="button"
             className="button"
             disabled={busy}
-            onClick={async () => {
-              setBusy(true);
-              try {
-                const r = await fetch("/api/admin/instance-backup", {
-                  method: "DELETE",
-                });
-                if (!r.ok) throw new Error(serverMessage((await r.json()).error));
-                await onChange();
-              } catch (e) {
-                onError((e as Error).message);
-              } finally {
-                setBusy(false);
-              }
-            }}
+            onClick={() => restore("/api/admin/instance-backup", { method: "DELETE" })}
           >
             {t("Wiederherstellung abbrechen", "Cancel restore")}
           </button>
@@ -359,24 +355,15 @@ function Restore({ pending, onChange, onError }: { pending: AdminData["restorePe
               hidden
               aria-label={t("Instanzsicherung hochladen", "Upload instance backup")}
               disabled={busy}
-              onChange={async (e) => {
+              onChange={(e) => {
                 const file = e.currentTarget.files?.[0];
                 e.currentTarget.value = "";
                 if (!file) return;
-                setBusy(true);
-                try {
-                  const r = await fetch(`/api/admin/instance-backup?name=${encodeURIComponent(file.name)}`, {
-                    method: "POST",
-                    headers: { "Content-Type": "application/octet-stream" },
-                    body: file,
-                  });
-                  if (!r.ok) throw new Error(serverMessage((await r.json()).error));
-                  await onChange();
-                } catch (e) {
-                  onError((e as Error).message);
-                } finally {
-                  setBusy(false);
-                }
+                return restore("/api/admin/instance-backup?name=" + encodeURIComponent(file.name), {
+                  method: "POST",
+                  headers: { "Content-Type": "application/octet-stream" },
+                  body: file,
+                });
               }}
             />
           </label>

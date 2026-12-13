@@ -17,6 +17,8 @@
 // Storage: 4 bytes per dimension and chunk (768 dimensions, nomic-embed-text:
 // about 3 KB per chunk of up to ~900 characters, i.e. roughly 3–4 × the
 // text; 1536 dimensions: about 6 KB per chunk).
+import { errorMessage } from "@/modules/platform/error-message";
+import { z } from "zod";
 import { withSubspaces } from "@/modules/workspaces/subspaces";
 import { createHash } from "node:crypto";
 import { limitAi } from "@/modules/platform/action-limits";
@@ -67,9 +69,9 @@ const any = async (query: { limit(n: number): PromiseLike<unknown[]> }) => (awai
 // A source back on the list of what to embed.
 const markDirty = async (pageId: string, rowId: string) => await orm.insert(dirty).values({ page_id: pageId, row_id: rowId }).onConflictDoNothing();
 // The page's place in the tree.
-type PagePlace = { id: string; parent_id: string | null; space_id: string; deleted_at: string | null };
+type PagePlace = Pick<typeof pagesTable.$inferSelect, "id" | "parent_id" | "space_id" | "deleted_at">;
 const pagePlace = async (id: string): Promise<PagePlace | undefined> =>
-  ((await orm.select({ id: pagesTable.id, parent_id: pagesTable.parent_id, space_id: pagesTable.space_id, deleted_at: pagesTable.deleted_at }).from(pagesTable).where(eq(pagesTable.id, id)).limit(1)) as PagePlace[])[0];
+  (await orm.select({ id: pagesTable.id, parent_id: pagesTable.parent_id, space_id: pagesTable.space_id, deleted_at: pagesTable.deleted_at }).from(pagesTable).where(eq(pagesTable.id, id)).limit(1))[0];
 const pinnedJournals = () => orm.select({ page_id: journalSettingsTable.page_id }).from(journalSettingsTable).where(isNotNull(journalSettingsTable.lock_hash));
 const protectedPages = () => orm.select({ id: pagesTable.id }).from(pagesTable).where(isNotNull(pagesTable.protected_at));
 const deletedSpaces = () => orm.select({ id: spacesTable.id }).from(spacesTable).where(isNotNull(spacesTable.deleted_at));
@@ -107,7 +109,7 @@ export async function embeddableChecker() {
     let ok = true;
     const seen = new Set<string>();
     let current = await pagePlace(pageId);
-    if (!current || deleted.has(current.space_id) || blocks.has(current.space_id)) ok = false;
+    if (!current || current.space_id === null || deleted.has(current.space_id) || blocks.has(current.space_id)) ok = false;
     while (ok && current) {
       if (seen.has(current.id) || seen.size > 256 || current.deleted_at || pinned.has(current.id) || blocks.has(current.id)) ok = false;
       seen.add(current.id);
@@ -141,7 +143,7 @@ async function markEverything() {
 
 // Texts per hour for the background job (FLOWPLAN_AI_EMBED_PER_HOUR).
 const perHour = () => Math.max(1, Number(process.env.FLOWPLAN_AI_EMBED_PER_HOUR) || 5000);
-const runtime = globalThis as typeof globalThis & { flowplanEmbedLog?: { at: number; n: number }[]; flowplanEmbedRetry?: number };
+const runtime: typeof globalThis & { flowplanEmbedLog?: { at: number; n: number }[]; flowplanEmbedRetry?: number } = globalThis;
 function budgetLeft(now = Date.now()) {
   const log = (runtime.flowplanEmbedLog = (runtime.flowplanEmbedLog || []).filter((e) => e.at > now - 3_600_000));
   return perHour() - log.reduce((sum, e) => sum + e.n, 0);
@@ -186,15 +188,13 @@ export async function processEmbeddings(maxTexts = 64, signal?: AbortSignal): Pr
     const clear = async () => await changes(orm.delete(emb).where(and(eq(emb.page_id, entry.page_id), eq(emb.row_id, entry.row_id))));
     // Taken off the list first: a change while embedding marks it again.
     await orm.delete(dirty).where(and(eq(dirty.page_id, entry.page_id), eq(dirty.row_id, entry.row_id)));
-    const [page] = (await orm.select({ workspace_id: pagesTable.workspace_id, synced: pagesTable.synced }).from(pagesTable).where(eq(pagesTable.id, entry.page_id)).limit(1)) as {
-      workspace_id: string;
-      synced: number | null;
-    }[];
-    if (!page || page.synced || !(await embeddable(entry.page_id))) {
+    const [page] = await orm.select({ workspace_id: pagesTable.workspace_id, synced: pagesTable.synced }).from(pagesTable).where(eq(pagesTable.id, entry.page_id)).limit(1);
+    if (!page || page.workspace_id === null || page.synced || !(await embeddable(entry.page_id))) {
       // Not embeddable: neither the page nor any of its records.
       result.removed += entry.row_id ? await clear() : await changes(orm.delete(emb).where(eq(emb.page_id, entry.page_id)));
       continue;
     }
+    const workspaceId = page.workspace_id;
     const source = await sourceText(entry.page_id, entry.row_id || null);
     if (!source || !source.chunks.length) {
       result.removed += await clear();
@@ -229,7 +229,7 @@ export async function processEmbeddings(maxTexts = 64, signal?: AbortSignal): Pr
     } catch (error) {
       await markDirty(entry.page_id, entry.row_id);
       runtime.flowplanEmbedRetry = Date.now() + 5 * 60_000;
-      console.error("Embeddings fehlgeschlagen:", redactSecrets(String((error as Error)?.message || error), [config.apiKey]));
+      console.error("Embeddings fehlgeschlagen:", redactSecrets(errorMessage(error) || z.string().safeParse(error).data || "Unknown error", [config.apiKey]));
       break;
     }
     if (vectors.length) (runtime.flowplanEmbedLog ||= []).push({ at: Date.now(), n: vectors.length });
@@ -246,7 +246,7 @@ export async function processEmbeddings(maxTexts = 64, signal?: AbortSignal): Pr
           page_id: entry.page_id,
           row_id: entry.row_id,
           chunk,
-          workspace_id: page.workspace_id,
+          workspace_id: workspaceId,
           hash,
           model: config.embeddingModel,
           vector,
@@ -394,7 +394,7 @@ export async function semanticNeighbours(user: Identity, workspaceId: string, pa
       .limit(50)
   ).map((r) => fromVector(r.vector));
   if (!own.length) return [];
-  const mean = new Array<number>(own[0].length).fill(0);
+  const mean = Array.from(own[0], () => 0);
   for (const v of own) if (v.length === mean.length) for (let i = 0; i < v.length; i++) mean[i] += v[i];
   const query = fromVector(toVector(mean));
   // Best chunk per source.

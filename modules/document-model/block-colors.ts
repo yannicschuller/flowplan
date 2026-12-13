@@ -6,6 +6,7 @@
 // or imported value cannot inject styles. In Markdown a comment before the
 // block keeps it: <!-- flowplan:color red --> (modules/import-export/markdown.ts,
 // modules/import-export/markdown-html.ts); other Markdown tools ignore it.
+import { z } from "zod";
 import { Extension } from "@tiptap/core";
 
 export const BLOCK_COLOR_NAMES = ["gray", "brown", "orange", "yellow", "green", "blue", "purple", "pink", "red"] as const;
@@ -17,15 +18,17 @@ export const BLOCK_COLOR_TYPES = ["paragraph", "heading", "listItem", "taskItem"
 export const CELL_COLOR_TYPES = ["tableCell", "tableHeader"];
 
 // A valid colour value, or null.
-export function blockColor(value: unknown): string | null {
-  if (typeof value !== "string") return null;
+const colorAttribute = z.preprocess((value) => value ?? null, z.string().nullable().catch(null));
+export function blockColor(input: z.input<typeof colorAttribute>): string | null {
+  const value = colorAttribute.parse(input);
+  if (value === null) return null;
   const [name, kind, rest] = value.split("-");
   if (rest !== undefined || (kind !== undefined && kind !== "background")) return null;
-  return (BLOCK_COLOR_NAMES as readonly string[]).includes(name) ? value : null;
+  return BLOCK_COLOR_NAMES.some((entry) => entry === name) ? value : null;
 }
 export const BLOCK_COLOR_VALUES = BLOCK_COLOR_NAMES.flatMap((name) => [name, `${name}-background`]);
 
-export function blockColorLabels(t: (de: string, en: string) => string): Record<BlockColorName, string> {
+export function blockColorLabels(t: (de: string, en: string) => string) {
   return {
     gray: t("Grau", "Grey"),
     brown: t("Braun", "Brown"),
@@ -36,7 +39,7 @@ export function blockColorLabels(t: (de: string, en: string) => string): Record<
     purple: t("Lila", "Purple"),
     pink: t("Pink", "Pink"),
     red: t("Rot", "Red"),
-  };
+  } satisfies Record<BlockColorName, string>;
 }
 
 export const BlockColorAttribute = Extension.create({
@@ -61,7 +64,7 @@ export const BlockColorAttribute = Extension.create({
 });
 
 // The comment modules/import-export/markdown.ts writes before a coloured block.
-export const blockColorComment = (value: unknown) => {
+export const blockColorComment = (value: z.input<typeof colorAttribute>) => {
   const color = blockColor(value);
   return color ? `<!-- flowplan:color ${color} -->` : "";
 };

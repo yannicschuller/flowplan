@@ -3,10 +3,12 @@
 // ordinary reminders of pages and records (modules/notifications/page-reminders.ts).
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { z } from "zod";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Identity } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-task-reminders-"));
 const { run, id, one } = await import("../modules/platform/db");
 const { createWorkspace } = await import("../modules/workspaces/seed");
@@ -46,7 +48,7 @@ test("the moment: the due time, else 09:00, minus the offset", () => {
 const person = async (name: string) => {
   const uid = id();
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${name}@example.test`);
-  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" } as Identity;
+  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" } satisfies Identity;
 };
 const anna = await person("Anna");
 const ben = await person("Ben");
@@ -62,10 +64,8 @@ const day = (offset: number) => {
 
 test("quick add: '!' sets a reminder at the due time with the task's text as its note", async () => {
   const today = day(0);
-  const added = (await command(anna, { action: "task.add", workspaceId: wid, text: "Meeting morgen 09:00 !", today, locale: "de", zone: "Europe/Berlin" })) as {
-    pageId: string;
-    reminder: string | null;
-  };
+  const taskResult = z.object({ pageId: z.string(), reminder: z.string().nullish() });
+  const added = taskResult.parse(await command(anna, { action: "task.add", workspaceId: wid, text: "Meeting morgen 09:00 !", today, locale: "de", zone: "Europe/Berlin" }));
   const [task] = (await myTasks(anna, wid)).filter((t) => t.pageId === added.pageId);
   assert.equal(task.text, "Meeting");
   assert.equal(task.due, day(1));
@@ -80,21 +80,21 @@ test("quick add: '!' sets a reminder at the due time with the task's text as its
   const second = (await one<{ at: number }>("SELECT at FROM page_reminders WHERE user_id=? AND note=?", anna.id, "Zahnarzt"))!;
   assert.equal(new Date(Number(second.at)).toLocaleString("sv-SE", { timeZone: "Europe/Berlin" }).slice(0, 16), `${day(2)} 14:00`);
   // Without a date the "!" stays text and nothing is set.
-  const plain = (await command(anna, { action: "task.add", workspaceId: wid, text: "Ohne Datum !", today, locale: "de" })) as { reminder?: unknown };
+  const plain = taskResult.parse(await command(anna, { action: "task.add", workspaceId: wid, text: "Ohne Datum !", today, locale: "de" }));
   assert.equal(plain.reminder, undefined);
   // A moment already past: no reminder, the answer says so. Yesterday in
   // UTC, the reminder's zone: today's 00:01 is still ahead in the first
   // minute of the UTC day, and the device's day can be ahead of UTC.
   const utcYesterday = new Date(Date.now() - 86_400_000).toISOString().slice(0, 10);
-  const past = (await command(anna, { action: "task.add", workspaceId: wid, text: "Früher heute 00:01 !", today: utcYesterday, locale: "de", zone: "UTC" })) as { reminder?: unknown };
+  const past = taskResult.parse(await command(anna, { action: "task.add", workspaceId: wid, text: "Früher heute 00:01 !", today: utcYesterday, locale: "de", zone: "UTC" }));
   assert.equal(past.reminder, null);
 });
 
 test("the bell's reminders: one's own, readers too, never someone without access", async () => {
-  const page = ((await command(anna, { action: "page.create", workspaceId: wid, spaceId: (await bootstrap(anna, wid)).spaces[0].id, title: "Projekt", kind: "document" })) as { id: string }).id;
+  const page = createdResult(await command(anna, { action: "page.create", workspaceId: wid, spaceId: (await bootstrap(anna, wid)).spaces[0].id, title: "Projekt", kind: "document" })).id;
   const at = new Date(Date.now() + 86_400_000).toISOString();
   const set = (user: Identity) => command(user, { action: "pageReminder.set", pageId: page, rowId: null, at, timeZone: "UTC", note: "Bericht @Ben" });
-  const mine = (await set(ben)) as { reminder: { id: string; note: string } };
+  const mine = z.object({ reminder: z.object({ id: z.string(), note: z.string() }) }).parse(await set(ben));
   assert.equal(mine.reminder.note, "Bericht @Ben", "a reader may remind themselves");
   await assert.rejects(set(carl), "not a member");
   // Turned off: only the person's own.

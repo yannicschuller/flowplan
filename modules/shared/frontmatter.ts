@@ -2,12 +2,14 @@
 // between "---" lines at the top of a Markdown file. Only the part these
 // tools use is read: keys with a value, inline lists ([a, b]), block lists
 // ("- a") and one level of nested keys. Anything else stays a string.
+import { z } from "zod";
+
 export type FrontmatterValue = string | number | boolean | null | FrontmatterValue[] | { [key: string]: FrontmatterValue };
 export type Frontmatter = Record<string, FrontmatterValue>;
 
 const FENCE = /^---[ \t]*\r?\n([\s\S]*?)\r?\n(?:---|\.\.\.)[ \t]*(?:\r?\n|$)/;
 
-export function splitFrontmatter(markdown: string): { data: Frontmatter; body: string } {
+export function splitFrontmatter(markdown: string) {
   const text = markdown.replace(/^﻿/, "");
   const match = FENCE.exec(text);
   if (!match) return { data: {}, body: text };
@@ -72,10 +74,10 @@ function scalar(raw: string): FrontmatterValue {
 // format and would only cost time (each level re-reads the block).
 const MAX_YAML = 64 * 1024,
   MAX_DEPTH = 4;
-export function parseYaml(source: string, depth = 0): Frontmatter {
-  if (source.length > MAX_YAML || depth > MAX_DEPTH) return {};
-  const lines = source.split(/\r?\n/);
+export function parseYaml(source: string, depth = 0) {
   const result: Frontmatter = {};
+  if (source.length > MAX_YAML || depth > MAX_DEPTH) return result;
+  const lines = source.split(/\r?\n/);
   const keyLine = /^([^\s:#'"][^:]*?|"[^"]*"|'[^']*')\s*:(?:\s+(.*)|\s*)$/;
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i];
@@ -121,14 +123,18 @@ function yamlString(text: string) {
 function yamlKey(key: string) {
   return /^[\p{L}\p{N}_][\p{L}\p{N}_ .-]*$/u.test(key) && !/\s$/.test(key) ? key : JSON.stringify(key);
 }
+const yamlText = z.string();
+const yamlScalar = z.union([z.boolean(), z.number(), z.nan(), z.literal([Infinity, -Infinity])]);
 function yamlValue(value: FrontmatterValue, indent: string): string {
   if (value === null) return "";
-  if (typeof value === "boolean" || typeof value === "number") return ` ${value}`;
-  if (typeof value === "string")
-    return /^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2}(:\d{2})?)?$/.test(value) ? ` ${value}` : ` ${yamlString(value)}`;
+  const text = yamlText.safeParse(value);
+  if (text.success)
+    return /^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2}(:\d{2})?)?$/.test(text.data) ? ` ${text.data}` : ` ${yamlString(text.data)}`;
+  const scalar = yamlScalar.safeParse(value);
+  if (scalar.success) return ` ${scalar.data}`;
   if (Array.isArray(value))
     return value.length
-      ? value.map((item) => `\n${indent}  -${typeof item === "object" && item ? ` ${JSON.stringify(item)}` : yamlValue(item, indent + "  ")}`).join("")
+      ? value.map((item) => `\n${indent}  -${Array.isArray(item) || z.util.isObject(item) ? ` ${JSON.stringify(item)}` : yamlValue(item, indent + "  ")}`).join("")
       : " []";
   return Object.entries(value)
     .map(([k, v]) => `\n${indent}  ${yamlKey(k)}:${yamlValue(v, indent + "  ")}`)

@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { createdResult } from "../helpers/created-result";
 
 // One left edge for a document page (#603): the page icon, the title, the
 // properties and the formatting toolbar start where the text starts – the
@@ -9,7 +10,7 @@ const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
 
 async function fixture(page: Page, title: string) {
   await page.request.post("/api/auth/demo", { headers: { origin } });
-  const command = async (data: Record<string, unknown>) => {
+  const command = async <Input extends { action: string }>(data: Input) => {
     const response = await page.request.post("/api/command", { headers: { origin }, data });
     expect(response.ok(), await response.text()).toBe(true);
     return response.json();
@@ -24,7 +25,7 @@ async function fixture(page: Page, title: string) {
     generation: (await (await page.request.get(`/api/pages/${host.id}`)).json()).generation,
     update: Buffer.from(htmlState("<h2>Alpha</h2><p>Bravo</p><p>Charlie</p>")).toString("base64"),
   });
-  return { id: host.id as string, command };
+  return { id: createdResult(host).id, command };
 }
 
 // The left edges of the page's parts, rounded to whole pixels.

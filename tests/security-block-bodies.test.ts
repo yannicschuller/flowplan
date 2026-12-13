@@ -47,22 +47,23 @@ const ctx = (path: string) => ({ params: Promise.resolve({ path: path.split("/")
 
 test("a blocked address gets 403 from the dispatcher for a request with a body", async () => {
   for (const path of ["share/zz/unlock", "whiteboards/00000000-0000-4000-8000-000000000000/comments", "command"]) {
-    const res = await route.POST(post(path, BLOCKED) as never, ctx(path));
+    const res = await route.POST(post(path, BLOCKED), ctx(path));
     assert.equal(res.status, 403, path);
     assert.equal(await res.text(), "Forbidden");
   }
   // Chunked, without Content-Length.
-  const chunked = new Request("https://flowplan.example.test/api/git/zz", {
+  const init: RequestInit & { duplex: "half" } = {
     method: "POST",
     headers: { "x-forwarded-for": BLOCKED },
     body: new ReadableStream({ start: (c) => (c.enqueue(new Uint8Array(10)), c.close()) }),
     duplex: "half",
-  } as RequestInit);
-  assert.equal((await route.POST(chunked as never, ctx("git/zz"))).status, 403);
+  };
+  const chunked = new Request("https://flowplan.example.test/api/git/zz", init);
+  assert.equal((await route.POST(chunked, ctx("git/zz"))).status, 403);
 });
 
 test("other addresses still reach the handler", async () => {
-  const res = await route.POST(post("share/zz/unlock", FREE) as never, ctx("share/zz/unlock"));
+  const res = await route.POST(post("share/zz/unlock", FREE), ctx("share/zz/unlock"));
   assert.notEqual(res.status, 403);
 });
 

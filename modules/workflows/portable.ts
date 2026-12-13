@@ -15,6 +15,8 @@
 // the format version), every mapped id is checked against what the
 // importing person may read, and nothing in it runs before a person
 // activates the draft.
+import type { CommandRunner } from "@/modules/platform/command-runner";
+import { errorMessage } from "@/modules/platform/error-message";
 import { z } from "zod";
 import { and, eq, notExists, sql } from "drizzle-orm";
 import { all, audit, one } from "@/modules/platform/db";
@@ -32,7 +34,7 @@ import { appUrl } from "@/modules/platform/app-url";
 import { HttpError } from "@/modules/platform/http-error";
 import { pageRole } from "@/modules/workspaces/permissions";
 import type { Identity, Page } from "@/modules/shared/types";
-import { GRAPH_FORMAT, GRAPH_LIMITS, GRAPH_VERSION, parseGraph, type WorkflowGraph } from "./graph";
+import { GRAPH_FORMAT, GRAPH_LIMITS, GRAPH_VERSION, parseGraph, type WorkflowGraph, type WorkflowNode } from "./graph";
 import { draftOf, replaceDraft, requireWorkflow } from "./store";
 import { databaseFields } from "./nodes/data";
 import { workflowChatHooks } from "@/modules/notifications/webhooks";
@@ -63,22 +65,29 @@ export type WorkflowExport = z.infer<typeof workflowExportSchema>;
 /* ---------- Where ids sit in a graph ---------- */
 
 type Walk = (value: string, at: { node: string; type: string; key: string }) => string;
+type Config = WorkflowNode["config"];
+const isText = (value: Config[string]): value is string => z.util.getParsedType(value) === "string";
+
 // Every string of the configuration (and the keys of `values`, which are
 // property ids), with the node it belongs to.
+function mapConfig(config: Config, text: (value: string, key: string) => string, fieldKey: (id: string) => string): Config {
+  function entries(fields: Config, key: string): Config {
+    return Object.fromEntries(Object.entries(fields).map(([k, value]) => [key === "values" ? fieldKey(k) : k, walk(value, k)]));
+  }
+  function walk(value: Config[string], key: string): Config[string] {
+    if (isText(value)) return text(value, key);
+    if (Array.isArray(value)) return value.map((item) => walk(item, key));
+    if (z.util.isObject(value)) return entries(value, key);
+    return value;
+  }
+  return entries(config, "");
+}
 function mapStrings(graph: WorkflowGraph, fn: Walk): WorkflowGraph {
   return {
     ...graph,
     nodes: graph.nodes.map((n) => {
-      const walk = (v: unknown, key: string): unknown => {
-        if (typeof v === "string") return fn(v, { node: n.id, type: n.type, key });
-        if (Array.isArray(v)) return v.map((x) => walk(x, key));
-        if (v && typeof v === "object")
-          return Object.fromEntries(
-            Object.entries(v as Record<string, unknown>).map(([k, x]) => [key === "values" ? fn(k, { node: n.id, type: n.type, key: "values.key" }) : k, walk(x, k)]),
-          );
-        return v;
-      };
-      return { ...n, config: walk(n.config, "") as Record<string, unknown> };
+      const text = (value: string, key: string) => fn(value, { node: n.id, type: n.type, key });
+      return { ...n, config: mapConfig(n.config, text, (id) => text(id, "values.key")) };
     }),
   };
 }
@@ -91,13 +100,13 @@ const idsIn = (graph: WorkflowGraph) => {
   return out;
 };
 // Ids of chat webhooks, credentials and inbound addresses (not always UUIDs).
-const KEYED: Record<string, "chatHook" | "credential" | "address"> = { webhook: "chatHook", credential: "credential", address: "address" };
+const KEYED = { webhook: "chatHook", credential: "credential", address: "address" } as const;
 const keyedIds = (graph: WorkflowGraph) => {
   const out = new Map<string, "chatHook" | "credential" | "address">();
   for (const n of graph.nodes)
     for (const [key, kind] of Object.entries(KEYED)) {
-      const v = (n.config as Record<string, unknown>)[key];
-      if (typeof v === "string" && v) out.set(v, kind);
+      const v = n.config[key];
+      if (isText(v) && v) out.set(v, kind);
     }
   return out;
 };
@@ -112,22 +121,39 @@ function mapFieldIds(graph: WorkflowGraph, map: Map<string, string>, drop: Set<s
   return {
     ...graph,
     nodes: graph.nodes.map((n) => {
-      const c = structuredClone(n.config) as Record<string, unknown>;
-      if (c.values && typeof c.values === "object")
-        c.values = Object.fromEntries(Object.entries(c.values as Record<string, unknown>).map(([k, v]) => [sub(k), v] as const).filter(([k]) => k));
-      if (typeof c.field === "string") c.field = sub(c.field);
-      if (Array.isArray(c.fields) && n.type === "trigger.record.changed") c.fields = (c.fields as string[]).map(sub).filter(Boolean);
-      if (c.sort && typeof c.sort === "object" && typeof (c.sort as { field?: unknown }).field === "string") (c.sort as { field: string }).field = sub((c.sort as { field: string }).field);
+      const c = structuredClone(n.config);
+      if (z.util.isObject(c.values) || Array.isArray(c.values))
+        c.values = Object.fromEntries(Object.entries(c.values).map(([k, v]) => [sub(k), v] as const).filter(([k]) => k));
+      if (isText(c.field)) c.field = sub(c.field);
+      if (Array.isArray(c.fields) && n.type === "trigger.record.changed")
+        c.fields = c.fields.map((field) => isText(field) ? sub(field) : field).filter(Boolean);
+      if (z.util.isObject(c.sort) && isText(c.sort.field)) c.sort.field = sub(c.sort.field);
       if (n.type === "action.record.find") {
-        const walk = (g: { rules?: { kind: string; left?: string; rules?: unknown[] }[] }) => {
-          for (const r of g?.rules || []) if (r.kind === "group") walk(r as never);
-          else if (typeof r.left === "string") r.left = sub(r.left);
+        const walk = (group: Config[string]) => {
+          if (!z.util.isObject(group) || !group.rules || isText(group.rules)) return;
+          if (!Array.isArray(group.rules)) {
+            const kind = z.util.getParsedType(group.rules);
+            const description = kind === "object" ? kind : `${kind} ${String(group.rules)}`;
+            throw new TypeError(`${description} is not iterable (cannot read property Symbol(Symbol.iterator))`);
+          }
+          for (const rule of group.rules) {
+            if (rule == null) throw new TypeError(`Cannot read properties of ${rule} (reading 'kind')`);
+            if (!z.util.isObject(rule)) continue;
+            if (rule.kind === "group") walk(rule);
+            else if (isText(rule.left)) rule.left = sub(rule.left);
+          }
         };
-        walk(c.filter as never);
+        walk(c.filter);
       }
-      for (const key of ["to", "approvers"]) if (Array.isArray(c[key])) c[key] = (c[key] as string[]).map((x) => (typeof x === "string" && x.startsWith("field:") ? (sub(x.slice(6)) ? `field:${sub(x.slice(6))}` : "") : x)).filter((x) => x !== "");
-      const deep = (v: unknown): unknown => (typeof v === "string" ? placeholder(v) : Array.isArray(v) ? v.map(deep) : v && typeof v === "object" ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, deep(x)])) : v);
-      return { ...n, config: deep(c) as Record<string, unknown> };
+      for (const key of ["to", "approvers"]) {
+        const recipients = c[key];
+        if (Array.isArray(recipients)) c[key] = recipients.map((recipient) => {
+          if (!isText(recipient) || !recipient.startsWith("field:")) return recipient;
+          const id = sub(recipient.slice(6));
+          return id ? `field:${id}` : "";
+        }).filter((x) => x !== "");
+      }
+      return { ...n, config: mapConfig(c, placeholder, (id) => id) };
     }),
   };
 }
@@ -159,7 +185,7 @@ export async function exportWorkflow(user: Identity, pageId: string): Promise<Wo
       // Titles only of what the person may read.
       const readable = !!(await pageRole(user, p));
       if (p.kind === "database")
-        references[ref] = { kind: "database", title: readable ? p.title : "", ...(readable ? { fields: (await databaseFields(p.id)).map((f) => ({ id: f.id, name: f.name, type: f.type })) } : {}) };
+        references[ref] = { kind: "database", title: readable ? p.title : "", ...(readable && { fields: (await databaseFields(p.id)).map((f) => ({ id: f.id, name: f.name, type: f.type })) }) };
       else references[ref] = { kind: "page", title: readable ? p.title : "", pageKind: p.kind };
       continue;
     }
@@ -257,7 +283,7 @@ export async function resolveReferences(user: Identity, workspaceId: string, dat
     }
     // Addresses and credentials belong to one workflow page: always linked again.
     if (target) map.set(old, target);
-    else unresolved.push({ id: old, kind: ref.kind, title: ref.title, ...(ref.host ? { types: [ref.host] } : {}) });
+    else unresolved.push({ id: old, kind: ref.kind, title: ref.title, ...(!!ref.host && { types: [ref.host] }) });
   }
   // Properties of the mapped databases: by id, else by name (and type).
   const fieldMap = new Map<string, string>();
@@ -293,9 +319,12 @@ export function applyReferences(graph: WorkflowGraph, map: Map<string, string>, 
   out = {
     ...out,
     nodes: out.nodes.map((n) => {
-      const c = { ...n.config } as Record<string, unknown>;
-      for (const key of ["to", "approvers", "people", "tags"]) if (Array.isArray(c[key])) c[key] = (c[key] as unknown[]).filter((x) => x !== "");
-      const scope = c.scope as { kind?: string; pageId?: string; spaceId?: string } | undefined;
+      const c = { ...n.config };
+      for (const key of ["to", "approvers", "people", "tags"]) {
+        const recipients = c[key];
+        if (Array.isArray(recipients)) c[key] = recipients.filter((x) => x !== "");
+      }
+      const scope = z.util.isObject(c.scope) ? c.scope : undefined;
       if (scope?.kind === "below" && !scope.pageId) c.scope = { kind: "workspace" };
       if (scope?.kind === "space" && !scope.spaceId) c.scope = { kind: "workspace" };
       return { ...n, config: c };
@@ -313,7 +342,7 @@ const importInput = z.object({
   preview: z.boolean().default(false),
   replace: z.boolean().default(false),
 });
-export async function importCommand(user: Identity, raw: unknown) {
+export async function importCommand(user: Identity, raw: Parameters<CommandRunner>[1]) {
   const b = importInput.parse(raw);
   const data = parseExport(b.data);
   const page = await requireWorkflow(user, b.pageId, true);
@@ -322,12 +351,12 @@ export async function importCommand(user: Identity, raw: unknown) {
   const unresolved = resolved.unresolved;
   if (b.preview) return { ok: true, preview: true, unresolved, mapped: Object.fromEntries(resolved.map), references: data.references, title: data.title || null };
   if (!b.replace && (await draftOf(page)).nodes.length) throw new HttpError(409, "Der Entwurf ist nicht leer.");
-  const saved = (await replaceDraft(user, { pageId: page.id, graph })) as { issues: unknown[] };
+  const saved = await replaceDraft(user, { pageId: page.id, graph });
   await audit(user.id, "workflow.imported", page.id, JSON.stringify({ from: data.source?.instance || null, unresolved: unresolved.length }).slice(0, 500));
   return { ok: true, unresolved, issues: saved.issues };
 }
 
-export function parseExport(raw: unknown): WorkflowExport {
+const exportFile = z.transform((raw): WorkflowExport => {
   // Measuring a value nested a few thousand levels deep overflows the stack
   // (JSON.stringify recurses; JSON.parse of the body does not): no
   // workflow file is like that.
@@ -340,16 +369,18 @@ export function parseExport(raw: unknown): WorkflowExport {
   }
   if (size > GRAPH_LIMITS.bytes * 2) throw new HttpError(413, "Die Datei ist zu groß.");
   // A bare graph is accepted as well.
-  const looksLikeGraph = !!raw && typeof raw === "object" && Array.isArray((raw as { nodes?: unknown }).nodes);
-  const data = looksLikeGraph ? { format: GRAPH_FORMAT, version: (raw as { version?: number }).version ?? GRAPH_VERSION, graph: raw, references: {} } : raw;
-  const version = (data as { version?: unknown } | null)?.version;
-  if (typeof version === "number" && version > GRAPH_VERSION) throw new HttpError(400, "Dieser Workflow stammt aus einer neueren Flowplan-Version.");
+  const data = z.util.isObject(raw) && Array.isArray(raw.nodes)
+    ? { format: GRAPH_FORMAT, version: raw.version ?? GRAPH_VERSION, graph: raw, references: {} }
+    : raw;
+  const version = z.util.isObject(data) ? data.version : undefined;
+  if (z.util.getParsedType(version) === "number" && Number(version) > GRAPH_VERSION) throw new HttpError(400, "Dieser Workflow stammt aus einer neueren Flowplan-Version.");
   const parsed = workflowExportSchema.safeParse(data);
   if (!parsed.success) throw new HttpError(400, "Keine Workflow-Datei.");
   try {
     parseGraph(parsed.data.graph);
   } catch (error) {
-    throw new HttpError(400, error instanceof z.ZodError ? "Ungültiger Workflow." : (error as Error).message);
+    throw new HttpError(400, error instanceof z.ZodError ? "Ungültiger Workflow." : errorMessage(error) || "Ungültiger Workflow.");
   }
   return parsed.data;
-}
+});
+export const parseExport = exportFile.parse;

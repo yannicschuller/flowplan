@@ -5,11 +5,13 @@
 // and converts the others in the same transaction; and the bulk move of a
 // selection dropped beside a page (pages.bulk with targetId and placement).
 import { test } from "node:test";
+import { z } from "zod";
+import { createdResult } from "./helpers/created-result";
 import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { Field, Identity } from "../modules/shared/types";
+import type { Field, Identity, Row } from "../modules/shared/types";
 
 const dir = mkdtempSync(join(tmpdir(), "flowplan-to-records-"));
 process.env.FLOWPLAN_DATA_DIR = dir;
@@ -22,39 +24,46 @@ const F = await import("../modules/databases/file-pages");
 async function person(name: string): Promise<Identity> {
   const uid = id();
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${name}@example.test`);
-  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" } as unknown as Identity;
+  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" };
 }
 const anna = await person("anna"),
   ben = await person("ben");
 const wid = await createWorkspace(anna.id, "Bulk records");
 await run("INSERT INTO members VALUES(?,?,?)", wid, ben.id, "viewer");
 const sid = (await bootstrap(anna, wid)).spaces[0].id;
-const act = async (user: Identity, b: Record<string, unknown>) => (await command(user, { workspaceId: wid, ...b })) as Record<string, unknown>;
+function assertReply<S extends z.ZodObject>(result: Awaited<ReturnType<typeof command>>, schema: S): asserts result is z.input<S> {
+  schema.parse(result);
+}
+const act = async <Input extends { action: string }>(user: Identity, b: Input) => command(user, { workspaceId: wid, ...b });
 const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==", "base64");
 const status = (code: number, text?: RegExp) => (e: { status: number; message: string }) => e.status === code && (!text || text.test(e.message));
 const database = async (title: string, files: string[] = []) => {
-  const db = String((await act(anna, { action: "page.create", spaceId: sid, title, kind: "database", databaseKind: "empty" })).id);
+  const db = createdResult(await act(anna, { action: "page.create", spaceId: sid, title, kind: "database", databaseKind: "empty" })).id;
   const fields: Field[] = [{ id: "title", name: "Name", type: "text" }, ...files.map((name, i) => ({ id: `files${i}`, name, type: "files" as const }))];
   await run("UPDATE databases SET fields=? WHERE page_id=?", JSON.stringify(fields), db);
   return db;
 };
 const page = async (title: string, kind = "document", parentId?: string) =>
-  String((await act(anna, { action: "page.create", spaceId: sid, title, kind, ...(parentId ? { parentId } : {}) })).id);
+  createdResult(await act(anna, { action: "page.create", spaceId: sid, title, kind, ...(!!parentId && { parentId }) })).id;
 const filePage = async (name: string) => {
   const place = await F.filePagePlace(anna, { spaceId: sid });
   const fileId = id();
   const made = await F.createFilePage(anna, place, { id: fileId, name, mime: "image/png", content: png });
   return { pageId: made.pageId, fileId };
 };
-const cellsOf = async (rid: string) => JSON.parse((await one<{ cells: string }>("SELECT cells FROM rows WHERE id=?", rid))!.cells) as Record<string, unknown>;
+const cellsOf = async (rid: string): Promise<Row["cells"]> => JSON.parse((await one<{ cells: string }>("SELECT cells FROM rows WHERE id=?", rid))!.cells);
 const state = async (pageId: string) =>
   (await one<{ deleted_at: string | null; parent_id: string | null; parent_row_id: string | null }>("SELECT deleted_at,parent_id,parent_row_id FROM pages WHERE id=?", pageId))!;
-type Plan = {
-  pages: { id: string; title: string; mode: string; subpages: number; grants: number; published: boolean }[];
-  refused: { id: string; title: string | null; status: number; reason: string }[];
-  databases: { id: string; fileFields?: { id: string }[] }[];
-};
-type Moved = { id: string; records: { pageId: string; rowId: string; mode: string }[]; skipped: { pageId: string; status: number; reason: string }[] };
+const planSchema = z.object({
+  pages: z.array(z.object({ id: z.string(), title: z.string(), mode: z.string(), subpages: z.number(), grants: z.number(), published: z.boolean() })),
+  refused: z.array(z.object({ id: z.string(), title: z.string().nullable(), status: z.number(), reason: z.string() })),
+  databases: z.array(z.object({ id: z.string(), fileFields: z.array(z.object({ id: z.string() })).optional() })),
+});
+const movedSchema = z.object({
+  id: z.string(),
+  records: z.array(z.object({ pageId: z.string(), rowId: z.string(), mode: z.string() })),
+  skipped: z.array(z.object({ pageId: z.string(), status: z.number(), reason: z.string() })),
+});
 
 test("mixed kinds: one plan sums up every page and names the ones that cannot go; the move converts the rest", async () => {
   const db = await database("Library", ["Attachments"]);
@@ -69,7 +78,8 @@ test("mixed kinds: one plan sums up every page and names the ones that cannot go
   const other = await database("Another database");
   const ids = [doc, file, board, locked, other];
 
-  const plan = (await act(anna, { action: "pages.toRecordsPlan", pageIds: ids })) as unknown as Plan;
+  const plan = await act(anna, { action: "pages.toRecordsPlan", pageIds: ids });
+  assertReply(plan, planSchema);
   assert.deepEqual(
     plan.pages.map((p) => [p.title, p.mode]),
     [
@@ -94,7 +104,8 @@ test("mixed kinds: one plan sums up every page and names the ones that cannot go
   assert.equal((await state(doc)).deleted_at, null);
   assert.equal(await one("SELECT 1 FROM audit WHERE actor_id=? AND action='pages.toRecordsPlan'", anna.id), undefined);
 
-  const moved = (await act(anna, { action: "pages.toRecords", pageIds: ids, databaseId: db })) as unknown as Moved;
+  const moved = await act(anna, { action: "pages.toRecords", pageIds: ids, databaseId: db });
+  assertReply(moved, movedSchema);
   assert.equal(moved.id, db);
   assert.deepEqual(
     moved.records.map((r) => [r.pageId, r.mode]),
@@ -135,10 +146,12 @@ test("rights per page: pages without edit rights are skipped, the others move", 
   // Ben edits the space, but this one page he only reads.
   await run("UPDATE members SET role='editor' WHERE workspace_id=? AND user_id=?", wid, ben.id);
   await run("INSERT INTO grants(resource_id,user_id,role,resource_kind,workspace_id) VALUES(?,?,?,?,?)", notMine, ben.id, "viewer", "page", wid);
-  const plan = (await act(ben, { action: "pages.toRecordsPlan", pageIds: [mine, notMine] })) as unknown as Plan;
+  const plan = await act(ben, { action: "pages.toRecordsPlan", pageIds: [mine, notMine] });
+  assertReply(plan, planSchema);
   assert.deepEqual(plan.pages.map((p) => p.id), [mine]);
   assert.deepEqual(plan.refused.map((r) => [r.id, r.status, r.title]), [[notMine, 403, "Ben may only read"]]);
-  const moved = (await act(ben, { action: "pages.toRecords", pageIds: [mine, notMine], databaseId: db })) as unknown as Moved;
+  const moved = await act(ben, { action: "pages.toRecords", pageIds: [mine, notMine], databaseId: db });
+  assertReply(moved, movedSchema);
   assert.deepEqual(moved.records.map((r) => r.pageId), [mine]);
   assert.deepEqual(moved.skipped.map((s) => [s.pageId, s.status]), [[notMine, 403]]);
   assert.ok((await state(mine)).deleted_at);
@@ -157,7 +170,8 @@ test("a file page without a Files property is rolled back alone; the other pages
   const db = await database("No files here");
   const doc = await page("Plain text");
   const { pageId: file, fileId } = await filePage("Receipt.png");
-  const moved = (await act(anna, { action: "pages.toRecords", pageIds: [file, doc], databaseId: db })) as unknown as Moved;
+  const moved = await act(anna, { action: "pages.toRecords", pageIds: [file, doc], databaseId: db });
+  assertReply(moved, movedSchema);
   assert.deepEqual(moved.records.map((r) => r.pageId), [doc]);
   assert.deepEqual(moved.skipped.map((s) => [s.pageId, s.status]), [[file, 409]]);
   // Nothing of the skipped page changed: its file still belongs to it.
@@ -165,7 +179,8 @@ test("a file page without a Files property is rolled back alone; the other pages
   assert.equal((await one<{ page_id: string }>("SELECT page_id FROM files WHERE id=?", fileId))!.page_id, file);
   assert.equal((await one<{ n: number }>("SELECT COUNT(*) n FROM rows WHERE page_id=?", db))!.n, 1);
   // With "add a Files property" it goes too.
-  const again = (await act(anna, { action: "pages.toRecords", pageIds: [file], databaseId: db, createFileField: true })) as unknown as Moved;
+  const again = await act(anna, { action: "pages.toRecords", pageIds: [file], databaseId: db, createFileField: true });
+  assertReply(again, movedSchema);
   assert.deepEqual(again.records.map((r) => [r.pageId, r.mode]), [[file, "file"]]);
 });
 
@@ -173,7 +188,8 @@ test("a page below another selected one becomes a record too", async () => {
   const db = await database("Nested");
   const parent = await page("Chapter");
   const child = await page("Section", "document", parent);
-  const moved = (await act(anna, { action: "pages.toRecords", pageIds: [parent, child], databaseId: db })) as unknown as Moved;
+  const moved = await act(anna, { action: "pages.toRecords", pageIds: [parent, child], databaseId: db });
+  assertReply(moved, movedSchema);
   assert.equal(moved.records.length, 2);
   assert.ok((await state(parent)).deleted_at);
   assert.ok((await state(child)).deleted_at);

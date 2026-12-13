@@ -1,5 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import { openPageMenu, phoneTopBar } from "./page-top-bar";
+import { createdResult } from "../helpers/created-result";
 
 // Issue #537: a journal's "Heute" link as a favourite of its own –
 // "<Journal> – Heute" in the sidebar's favourites opens the day of the date
@@ -12,7 +13,7 @@ const localDay = () => {
 
 async function setup(page: Page) {
   await page.request.post("/api/auth/demo", { headers: { origin: origin() } });
-  const command = async (data: Record<string, unknown>) => {
+  const command = async <Input extends { action: string }>(data: Input) => {
     const response = await page.request.post("/api/command", { headers: { origin: origin() }, data });
     expect(response.ok(), await response.text()).toBe(true);
     return response.json();
@@ -20,8 +21,8 @@ async function setup(page: Page) {
   await command({ action: "profile.onboarded" });
   const boot = await (await page.request.get("/api/bootstrap")).json();
   const title = `Tagebuch ${Date.now()}`;
-  const journalId = (await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title, kind: "journal" })).id as string;
-  const docId = (await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title: "Notizen", kind: "document" })).id as string;
+  const journalId = createdResult(await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title, kind: "journal" })).id;
+  const docId = createdResult(await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title: "Notizen", kind: "document" })).id;
   const bootstrap = async () => (await (await page.request.get("/api/bootstrap")).json()) as {
     favorites: string[];
     todayFavorites: string[];

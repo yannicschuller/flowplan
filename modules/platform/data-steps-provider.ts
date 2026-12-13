@@ -27,7 +27,7 @@ type OpeningSteps = DataStepsProvider & {
   ensureVectorStore(): Promise<boolean>;
 };
 
-const holder = globalThis as unknown as { flowplanDataSteps?: OpeningSteps };
+const holder: typeof globalThis & { flowplanDataSteps?: OpeningSteps } = globalThis;
 
 export function installOpeningSteps(provider: OpeningSteps): void {
   holder.flowplanDataSteps = provider;
@@ -45,8 +45,10 @@ export class DataStepsNotRegisteredError extends Error {
     this.name = "DataStepsNotRegisteredError";
   }
 }
-export const isDataStepsNotRegistered = (error: unknown): boolean =>
-  (error as { code?: unknown } | null)?.code === DATA_STEPS_NOT_REGISTERED;
+export const isDataStepsNotRegistered = (cause: unknown): boolean => {
+  const error: { code?: unknown } | undefined = cause == null ? undefined : Object(cause);
+  return error?.code === DATA_STEPS_NOT_REGISTERED;
+};
 
 export function registeredDataSteps(): OpeningSteps {
   const provider = holder.flowplanDataSteps;

@@ -1,6 +1,7 @@
 // The due date chip of "Aufgabe hinzufügen …" in My tasks (#1024,
 // modules/tasks/task-draft-due.ts): the date the text names – read as task.add reads
 // it – or the first day of a repeat; nothing without either.
+import { z } from "zod";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
@@ -41,7 +42,7 @@ test("the chip shows the day task.add saves", async () => {
   const { myTasks } = await import("../modules/tasks/doc-tasks");
   const uid = id();
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, "Lime", "lime@example.test");
-  const lime = { id: uid, name: "Lime", email: "lime@example.test", groups: [], isAdmin: false, disabled: 0, created_at: "" } as Identity;
+  const lime: Identity = { id: uid, name: "Lime", email: "lime@example.test", groups: [], isAdmin: false, disabled: 0, created_at: "" };
   const wid = await createWorkspace(uid, "Team");
   await bootstrap(lime, wid);
   for (const [text, locale] of [
@@ -49,7 +50,7 @@ test("the chip shows the day task.add saves", async () => {
     ["Rasen mähen jeden Montag", "de"],
     ["Pay rent tomorrow !", "en"],
   ] as const) {
-    const added = (await command(lime, { action: "task.add", workspaceId: wid, text, today, locale })) as { pageId: string };
+    const added = z.object({ pageId: z.string() }).parse(await command(lime, { action: "task.add", workspaceId: wid, text, today, locale }));
     const title = text.split(/ (Freitag|jeden|tomorrow)/)[0];
     const task = (await myTasks(lime, wid)).find((t) => t.pageId === added.pageId && t.text === title)!;
     assert.ok(task, title);

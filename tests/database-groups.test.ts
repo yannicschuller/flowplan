@@ -13,6 +13,7 @@ import {
 import { queryRows } from "../modules/database-model/database";
 import { view as viewSchema } from "../modules/databases/database-schema";
 import type { Field, View, Row, Identity } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 const fields: Field[] = [
   { id: "title", name: "Name", type: "text" },
   {
@@ -33,7 +34,7 @@ const view: View = {
   groupBy: "status",
   groupSettings: { hideEmpty: true, sort: "manual", collapsed: ['"Open"'] },
 };
-const sample = (id: string, cells: Record<string, unknown>): Row => ({
+const sample = (id: string, cells: Row["cells"]): Row => ({
   id,
   cells,
   page_id: "p",
@@ -181,16 +182,16 @@ const owner = await user("owner"),
   wid = await createWorkspace(owner.id, "Grouped views"),
   boot = await bootstrap(owner, wid);
 await run("INSERT INTO members VALUES(?,?,?)", wid, viewer.id, "viewer");
-const act = async (body: Record<string, unknown>, as = owner): Promise<any> =>
+const act = async <Input extends { action: string }>(body: Input, as = owner): Promise<any> =>
   await command(as, body);
 const create = async () =>
-  (await act({
+  createdResult(await act({
     action: "page.create",
     workspaceId: wid,
     spaceId: boot.spaces[0].id,
     title: "Grouped database",
     kind: "database",
-  })).id as string;
+  })).id;
 async function schema(pageId: string, views: View[], nextFields = fields) {
   await act({
     action: "database.update",

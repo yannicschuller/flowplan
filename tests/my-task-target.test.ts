@@ -5,10 +5,12 @@
 // page when the database can no longer take tasks.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { z } from "zod";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { Field, Identity } from "../modules/shared/types";
+import type { Identity } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-my-task-target-"));
 const { id, run, one } = await import("../modules/platform/db");
@@ -25,7 +27,7 @@ enterContentLocale("de");
 async function account(name: string): Promise<Identity> {
   const uid = id();
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${name}@test.invalid`);
-  return { id: uid, name, email: `${name}@test.invalid`, groups: [], isAdmin: false, disabled: 0, created_at: "" } as Identity;
+  return { id: uid, name, email: `${name}@test.invalid`, groups: [], isAdmin: false, disabled: 0, created_at: "" };
 }
 const anna = await account("Anna"),
   ben = await account("Ben"),
@@ -37,19 +39,40 @@ await run("INSERT INTO members VALUES(?,?,?)", wid, reader.id, "viewer");
 await run("INSERT INTO members VALUES(?,?,?)", wid, guest.id, "editor");
 await run("INSERT INTO workspace_guests(workspace_id,user_id) VALUES(?,?)", wid, guest.id);
 const team = (await bootstrap(anna, wid)).spaces[0].id;
-const act = async (body: Record<string, unknown>, as = anna): Promise<any> => await command(as, body);
+const act = <Input extends { action: string }>(body: Input, as = anna) => command(as, body);
 const today = new Date().toISOString().slice(0, 10);
 const shift = (days: number) => {
   const d = new Date(`${today}T00:00:00Z`);
   d.setUTCDate(d.getUTCDate() + days);
   return d.toISOString().slice(0, 10);
 };
-const add = async (text: string, as = anna, extra: Record<string, unknown> = {}) =>
-  await act({ action: "task.add", workspaceId: wid, text, today, locale: "de", ...extra }, as);
-const target = async (databaseId: string | null, as = anna) => await act({ action: "task.target", workspaceId: wid, databaseId }, as);
-const create = async (title: string, kind: string, extra: Record<string, unknown> = {}, spaceId = team) =>
-  (await act({ action: "page.create", workspaceId: wid, spaceId, title, kind, ...extra })).id as string;
-const cellsOf = async (rowId: string) => JSON.parse((await one<{ cells: string }>("SELECT cells FROM rows WHERE id=?", rowId))!.cells) as Record<string, unknown>;
+function assertReply<S extends z.ZodType>(result: Awaited<ReturnType<typeof command>>, schema: S): asserts result is z.output<S> {
+  schema.parse(result);
+}
+const chosenTarget = z.looseObject({ target: z.looseObject({ kind: z.string() }) });
+const addedTask = z.looseObject({
+  pageId: z.string(),
+  rowId: z.string().nullable(),
+  target: z.string(),
+  fallback: z.string().nullable(),
+  task: z.looseObject({ text: z.string(), due: z.string().nullable(), assignee: z.string().nullable() }),
+});
+const add = async (text: string, as = anna, extra: { due?: string | null } = {}) => {
+  const result = await act({ action: "task.add", workspaceId: wid, text, today, locale: "de", ...extra }, as);
+  assertReply(result, addedTask);
+  return result;
+};
+const target = async (databaseId: string | null, as = anna) => {
+  const result = await act({ action: "task.target", workspaceId: wid, databaseId }, as);
+  assertReply(result, chosenTarget);
+  return result;
+};
+const create = async (title: string, kind: string, extra: { databaseKind?: "tasks" | "documents" } = {}, spaceId = team) =>
+  createdResult(await act({ action: "page.create", workspaceId: wid, spaceId, title, kind, ...extra })).id;
+const cellsOf = async (rowId: string | null) => {
+  assert.ok(rowId);
+  return z.record(z.string(), z.json()).parse(JSON.parse((await one<{ cells: string }>("SELECT cells FROM rows WHERE id=?", rowId))!.cells));
+};
 
 // A task database: Aufgabe, Status (Nicht begonnen / In Arbeit / Erledigt),
 // Priorität, Fällig am, Verantwortlich, Tags.
@@ -103,7 +126,7 @@ test("@name: the person property for someone who may open the database, else the
   assert.equal((await cellsOf(given.rowId)).assignee, ben.id);
   assert.equal((await cellsOf(given.rowId)).title, "Ben fragen");
   // A database in Anna's private space: Ben cannot open it.
-  const own = (await act({ action: "space.create", workspaceId: wid, name: "Annas Ecke", private: true })).id as string;
+  const own = createdResult(await act({ action: "space.create", workspaceId: wid, name: "Annas Ecke", private: true })).id;
   const privateDb = await create("Privat-Aufgaben", "database", { databaseKind: "tasks" }, own);
   await target(privateDb);
   const kept = await add("Ben fragen @ben");
@@ -125,7 +148,7 @@ test("default values and the default record template come before the open status
   );
   assert.equal((await cellsOf((await add("Mit Vorlage")).rowId)).status, "In Arbeit");
   await run("DELETE FROM row_templates WHERE page_id=?", tasksDb);
-  const fields = (await database(tasksDb)).fields as Field[];
+  const fields = (await database(tasksDb)).fields;
   await run(
     "UPDATE databases SET fields=?,version=version+1 WHERE page_id=?",
     JSON.stringify(fields.map((f) => (f.id === "status" ? { ...f, defaultValue: { kind: "value", value: "Erledigt" } } : f))),
@@ -138,14 +161,16 @@ test("default values and the default record template come before the open status
 test("a database that can no longer take tasks: the own page, and the answer says why", async () => {
   // Locked: read-only.
   await run("UPDATE pages SET locked=1 WHERE id=?", tasksDb);
-  assert.equal(((await myTaskTarget(anna, wid)) as { problem: string }).problem, "readonly");
+  const selected = await myTaskTarget(anna, wid);
+  assert.equal(selected.kind, "database");
+  assert.equal(selected.problem, "readonly");
   const locked = await add("Trotzdem notieren");
   assert.equal(locked.target, "page");
   assert.equal(locked.fallback, "readonly");
   assert.equal(locked.pageId, (await personalTaskPage(anna, wid))!.id);
   await run("UPDATE pages SET locked=0 WHERE id=?", tasksDb);
   // No status any more.
-  const fields = (await database(tasksDb)).fields as Field[];
+  const fields = (await database(tasksDb)).fields;
   await run("UPDATE databases SET fields=?,version=version+1 WHERE page_id=?", JSON.stringify(fields.filter((f) => f.id !== "status")), tasksDb);
   assert.equal((await add("Ohne Status")).fallback, "untracked");
   await run("UPDATE databases SET fields=?,version=version+1 WHERE page_id=?", JSON.stringify(fields), tasksDb);

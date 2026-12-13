@@ -1,3 +1,4 @@
+import type { Editor } from "@tiptap/core";
 import { fixedToolbarTest } from "./fixed-toolbar";
 import { test, expect, type Page } from "@playwright/test";
 
@@ -11,7 +12,7 @@ import { test, expect, type Page } from "@playwright/test";
 // another (an empty paragraph it fills); the block menu offers "Block
 // darunter einfügen", also on touch screens, which have no "+".
 const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
-async function command(page: Page, data: Record<string, unknown>) {
+async function command<Input extends { action: string }>(page: Page, data: Input) {
   const response = await page.request.post("/api/command", { headers: { origin }, data });
   expect(response.ok(), await response.text()).toBe(true);
   return response.json();
@@ -46,8 +47,11 @@ async function fixture(page: Page, title: string, html: string) {
 // it (the first sync of a new page); the tests below want the table first.
 const dropLeadingEmpty = (page: Page) =>
   page.evaluate(() => {
-    const editor = (document.querySelector(".ProseMirror") as unknown as { editor: { state: { doc: { firstChild: { type: { name: string }; childCount: number } } }; view: { dispatch: (tr: unknown) => void; state: { tr: { delete: (a: number, b: number) => unknown } } } } }).editor;
+    const root: (Element & { editor?: Editor }) | null = document.querySelector(".ProseMirror");
+    if (!root?.editor) throw new Error("Missing ProseMirror editor");
+    const editor = root.editor;
     const first = editor.state.doc.firstChild;
+    if (!first) throw new Error("Missing first block");
     if (first.type.name === "paragraph" && first.childCount === 0) editor.view.dispatch(editor.view.state.tr.delete(0, 2));
   });
 // The gap cursor: a line drawn by its ::after (the element has no size).

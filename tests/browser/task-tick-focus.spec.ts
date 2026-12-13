@@ -6,7 +6,7 @@ import { test, expect, type Page } from "@playwright/test";
 const origin = () => process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
 async function fixture(page: Page, title: string, html: string) {
   await page.request.post("/api/auth/demo", { headers: { origin: origin() } });
-  const command = async (data: Record<string, unknown>) => {
+  const command = async <Input extends { action: string }>(data: Input) => {
     const response = await page.request.post("/api/command", { headers: { origin: origin() }, data });
     expect(response.ok(), await response.text()).toBe(true);
     return response.json();
@@ -40,7 +40,12 @@ test("ticking a task leaves the focus where it was", async ({ page }, info) => {
 
   // Not writing: a tap ticks the task and the editor stays without focus
   // (no keyboard on a phone).
-  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+  await page.evaluate(() => {
+    const active: (Element & { blur?(): void }) | null = document.activeElement;
+    if (active === null) return;
+    if (active.blur === undefined) throw new TypeError("Active element cannot blur");
+    return active.blur();
+  });
   expect(await editorHasFocus(page)).toBe(false);
   await tap("Erste Aufgabe");
   await expect(item("Erste Aufgabe")).toHaveAttribute("data-checked", "true");

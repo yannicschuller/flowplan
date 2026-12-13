@@ -147,7 +147,7 @@ async function user(name: string, isAdmin = false): Promise<Identity> {
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${uid}@example.test`);
   return { id: uid, name, email: `${uid}@example.test`, disabled: 0, created_at: "", groups: isAdmin ? ["flowplan-admins"] : [], isAdmin };
 }
-const act = async (who: Identity, input: Record<string, unknown>) => (await command(who, input)) as Record<string, unknown> & { id: string };
+const act = async <Input extends { action: string }>(who: Identity, input: Input) => (await command(who, input)) as Record<string, unknown> & { id: string };
 const admin = await user("Admin", true);
 const colleague = await user("Colleague");
 const outsider = await user("Outsider");

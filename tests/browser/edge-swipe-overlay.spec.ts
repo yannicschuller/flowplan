@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { createdResult } from "../helpers/created-result";
 
 // #285: on iPhone and iPad a swipe from the left edge opens the sidebar over
 // the current page – nothing navigates. On the iPad the page stays visible
@@ -34,13 +35,12 @@ async function setUp(page: Page, inApp: boolean) {
     try {
       localStorage.setItem("flowplan-app-promo", "1");
     } catch {}
-    const w = window as unknown as Record<string, unknown>;
     // What the page told the app (src/bridge-script.ts in flowplan-app).
     const edge: string[] = [];
-    w.__edge = edge;
+    Object.assign(window, { __edge: edge });
     if (inApp) {
-      w.ReactNativeWebView = { postMessage: () => {} };
-      w.FlowplanApp = {
+      Object.assign(window, { ReactNativeWebView: { postMessage: () => {} } });
+      const bridge = {
         platform: "ios",
         version: "1.1.0",
         refresh: () => {},
@@ -49,6 +49,7 @@ async function setUp(page: Page, inApp: boolean) {
         openSettings: () => {},
         edgeSwipe: (mode: string) => edge.push(mode),
       };
+      Object.assign(window, { FlowplanApp: bridge });
     }
     const hideDevBadge = () => {
       const style = document.createElement("style");
@@ -65,7 +66,7 @@ async function setUp(page: Page, inApp: boolean) {
       data: { action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title: `Edge page ${Date.now()}`, kind: "document" },
     })
   ).json();
-  return { pageId: created.id as string };
+  return { pageId: createdResult(created).id };
 }
 
 // A swipe with one finger, from (x0, y) to (x1, y), as touch events.
@@ -115,7 +116,11 @@ async function openPage(page: Page, pageId: string) {
 // rendered on the server – before the workspace has hydrated; a swipe
 // before that goes nowhere.
 async function swipeReady(page: Page, mode = "drawer") {
-  await expect.poll(() => page.evaluate(() => (window as unknown as { __edge: string[] }).__edge.at(-1))).toBe(mode);
+  await expect.poll(() => page.evaluate(() => {
+    const w: Window & { __edge?: string[] } = window;
+    if (w.__edge === undefined) throw new Error("Missing __edge");
+    return w.__edge.at(-1);
+  })).toBe(mode);
 }
 
 // Where the page is, and how much history it has – the swipe changes neither.
@@ -236,13 +241,20 @@ test.describe("iPhone (app)", () => {
     await expect(row.getByRole("radio", { name: "Seitenleiste öffnen" })).toBeChecked();
     await row.getByText("Zurück", { exact: true }).tap();
     await expect(row.getByRole("radio", { name: "Zurück" })).toBeChecked();
-    await expect.poll(() => page.evaluate(() => (window as unknown as { __edge: string[] }).__edge.at(-1))).toBe("back");
+    await expect.poll(() => page.evaluate(() => {
+      const w: Window & { __edge?: string[] } = window;
+      if (w.__edge === undefined) throw new Error("Missing __edge");
+      return w.__edge.at(-1);
+    })).toBe("back");
 
     // A page with a step back: the edge belongs to the app's back swipe
     // (the app's own, not emulated here) – the page stays out of it.
     await page.goto(`/#page=${pageId}`);
     await expect(page.locator(".page-content, .ProseMirror").first()).toBeVisible({ timeout: 15000 });
-    await expect.poll(() => page.evaluate(() => (window as unknown as { FlowplanNavigation?: { canGoBack: () => boolean } }).FlowplanNavigation?.canGoBack())).toBe(true);
+    await expect.poll(() => page.evaluate(() => {
+      const w: Window & { FlowplanNavigation?: { canGoBack: () => boolean } } = window;
+      return w.FlowplanNavigation?.canGoBack();
+    })).toBe(true);
     await swipe(page, 6, 300);
     await page.waitForTimeout(400);
     await expectOverlay(page, false);
@@ -252,7 +264,11 @@ test.describe("iPhone (app)", () => {
 
     // After a reload the app hears "back" again.
     await page.reload();
-    await expect.poll(() => page.evaluate(() => (window as unknown as { __edge: string[] }).__edge.at(-1))).toBe("back");
+    await expect.poll(() => page.evaluate(() => {
+      const w: Window & { __edge?: string[] } = window;
+      if (w.__edge === undefined) throw new Error("Missing __edge");
+      return w.__edge.at(-1);
+    })).toBe("back");
   });
 
   test("in the browser the choice is not offered (Safari keeps its own back swipe)", async ({ page }, info) => {

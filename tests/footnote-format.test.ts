@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { z } from "zod";
 import { Window } from "happy-dom";
 import { noteFromHtml, noteHtml, notePlain, noteSpans, renderNote, safeHref } from "../modules/document-model/footnote-format";
 
@@ -63,7 +64,8 @@ test("HTML is escaped; only http(s) and mailto links", () => {
 
 test("DOM: elements and text nodes, never parsed HTML", () => {
   const window = new Window();
-  const target = window.document.createElement("span") as unknown as HTMLElement;
+  const element = z.custom<HTMLElement>((node) => node instanceof window.HTMLElement);
+  const target = element.parse(window.document.createElement("span"));
   renderNote(target, '**<b>x</b>** *kursiv* `code` [Seite](https://example.test) <script>alert(1)</script>');
   assert.equal(target.querySelectorAll("script").length, 0);
   assert.equal(target.querySelectorAll("b").length, 0);

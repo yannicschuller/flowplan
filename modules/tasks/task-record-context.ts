@@ -8,13 +8,15 @@
 // from a property hidden from them); otherwise the task keeps showing its
 // database alone. Records hidden from the person (private records) never
 // reach this: their tasks are left out before (modules/tasks/doc-tasks.ts taskRows).
+import { z } from "zod";
 import { all, one } from "@/modules/platform/db";
 import { hiddenFieldsFor } from "@/modules/record-access/field-access";
 import { cellText } from "@/modules/shared/cell-text";
-import type { Field, Identity, Page } from "@/modules/shared/types";
+import type { Field, Identity, Page, Row } from "@/modules/shared/types";
 
 export type TaskRecordContext = { title: string; icon: string };
 const CHUNK = 500;
+const encodedCells = z.string();
 
 // The record of each task in a record's document that the person may see
 // the title of, by `${pageId}:${rowId}`. `pages`: the databases, as the
@@ -37,22 +39,23 @@ export async function taskRecordContexts(
     if (!page || page.kind !== "database") continue;
     const stored = await one<{ fields: string }>("SELECT fields FROM databases WHERE page_id=?", pageId);
     if (!stored) continue;
-    const fields = JSON.parse(stored.fields) as Field[];
+    const fields: Field[] = JSON.parse(stored.fields);
     const titleField = fields[0];
     // A title property the person may not see: the database alone.
     if (!titleField || (await hiddenFieldsFor(user, page, fields)).has(titleField.id)) continue;
     const ids = [...rowIds];
     for (let i = 0; i < ids.length; i += CHUNK) {
       const chunk = ids.slice(i, i + CHUNK);
-      const rows = await all<{ id: string; cells: string; icon: string | null }>(
+      const rows = await all<{ id: string; cells: string | Row["cells"]; icon: string | null }>(
         `SELECT id,cells,icon FROM rows WHERE page_id=? AND id IN (${chunk.map(() => "?").join(",")})`,
         pageId,
         ...chunk,
       );
       for (const row of rows) {
-        let cells: Record<string, unknown> = {};
+        let cells: Row["cells"] = {};
         try {
-          cells = (typeof row.cells === "string" ? JSON.parse(row.cells) : row.cells) as Record<string, unknown>;
+          const encoded = encodedCells.safeParse(row.cells);
+          cells = encoded.success ? JSON.parse(encoded.data) : row.cells;
         } catch {}
         out.set(`${pageId}:${row.id}`, { title: cellText(cells[titleField.id]).replace(/\s+/g, " ").trim(), icon: row.icon || "" });
       }

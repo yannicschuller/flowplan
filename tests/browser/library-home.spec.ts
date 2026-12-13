@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { createdResult } from "../helpers/created-result";
 
 // The workspace's library (#329 follow-up): "Bibliothek" in the main
 // navigation once a space is shown as a library; its start lists the
@@ -14,25 +15,25 @@ async function setup(page: Page, tag: string) {
   await page.request.post("/api/auth/demo", { headers: { origin } });
   await page.request.post("/api/command", { headers: { origin }, data: { action: "profile.onboarded" } });
   const boot = await (await page.request.get("/api/bootstrap")).json();
-  const command = async (data: Record<string, unknown>) => {
+  const command = async <Input extends { action: string }>(data: Input) => {
     const response = await page.request.post("/api/command", { headers: { origin }, data });
     expect(response.ok(), await response.text()).toBeTruthy();
     return await response.json();
   };
   const shelf = async (name: string, isPrivate: boolean) => {
-    const spaceId = (await command({ action: "space.create", workspaceId: boot.workspace.id, name, private: isPrivate })).id as string;
+    const spaceId = createdResult(await command({ action: "space.create", workspaceId: boot.workspace.id, name, private: isPrivate })).id;
     await command({ action: "space.update", spaceId, name, private: isPrivate, library: true });
     return spaceId;
   };
   const create = async (spaceId: string, title: string, parentId?: string) =>
-    (await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId, title, ...(parentId ? { parentId } : {}) })).id as string;
+    createdResult(await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId, title, ...(!!parentId && { parentId }) })).id;
   const team = await shelf(`Wissen ${tag}`, false);
   const guide = await create(team, `Anleitung ${tag}`);
   const chapter = await create(team, `Kapitel ${tag}`, guide);
   const deep = await create(team, `Seite ${tag}`, chapter);
   await create(team, "Betrieb");
   // A book with text: found by its content.
-  const service = (await command({ action: "page.import", workspaceId: boot.workspace.id, spaceId: team, title: "Wartung", content: `<p>Die Kalib${tag} des Sensors einmal im Jahr.</p>`, format: "html" })).id as string;
+  const service = createdResult(await command({ action: "page.import", workspaceId: boot.workspace.id, spaceId: team, title: "Wartung", content: `<p>Die Kalib${tag} des Sensors einmal im Jahr.</p>`, format: "html" })).id;
   const own = await shelf(`Notizen ${tag}`, true);
   const recipes = await create(own, "Rezepte");
   return { boot, team, guide, chapter, deep, service, own, recipes };

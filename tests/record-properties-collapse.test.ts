@@ -7,7 +7,8 @@ import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { Identity } from "../modules/shared/types";
+import type { Field, Identity } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-record-fold-"));
 const { one, run, id, SCHEMA_VERSION } = await import("../modules/platform/db");
 const { createWorkspace } = await import("../modules/workspaces/seed");
@@ -16,10 +17,10 @@ const { commandActionNames, commandActions } = await import("../modules/api/open
 const { isRecordFolded, summaryFields, SUMMARY_VALUES, SUMMARY_VALUES_NARROW } = await import("../modules/databases/record-properties");
 const { deleteInactiveAccount } = await import("../modules/auth/account-deletion");
 
-async function account(name: string) {
+async function account(name: string): Promise<Identity> {
   const uid = id();
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${name}@example.test`);
-  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" } as Identity;
+  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" };
 }
 const owner = await account("Olga"),
   viewer = await account("Vera"),
@@ -27,11 +28,13 @@ const owner = await account("Olga"),
 const wid = await createWorkspace(owner.id, "Agentur");
 await run("INSERT INTO members VALUES(?,?,?)", wid, viewer.id, "viewer");
 const team = (await bootstrap(owner, wid)).spaces[0].id;
-const act = async (input: Record<string, unknown>, as = owner) => (await command(as, input)) as Record<string, unknown>;
-const page = async (title: string, kind: string) => ((await act({ action: "page.create", workspaceId: wid, spaceId: team, title, kind })) as { id: string }).id;
-const choice = async (pageId: string, as = owner) =>
-  ((await pageData(as, pageId)) as { recordPropertiesCollapsed?: { phone: boolean | null; desktop: boolean | null } }).recordPropertiesCollapsed;
-const fold = (pageId: string, device: string, collapsed: unknown, as = owner) =>
+const act = async <Input extends { action: string }>(input: Input, as = owner) => command(as, input);
+const page = async (title: string, kind: string) => createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: team, title, kind })).id;
+const choice = async (pageId: string, as = owner) => {
+  const data = await pageData(as, pageId);
+  return "recordPropertiesCollapsed" in data ? data.recordPropertiesCollapsed : undefined;
+};
+const fold = (pageId: string, device: string, collapsed: boolean | null | "yes", as = owner) =>
   act({ action: "database.collapseRecordProperties", pageId, device, collapsed }, as);
 
 const aufgaben = await page("Aufgaben", "database");
@@ -124,8 +127,11 @@ test("listed for the API", () => {
 // "Verwandte Seiten" below a record (design review): one choice per person
 // and database, in the same row as the properties' choices.
 test("related pages: folded or open per person and database", async () => {
-  const related = async (pageId: string, as = owner) => ((await pageData(as, pageId)) as { recordRelatedCollapsed?: boolean | null }).recordRelatedCollapsed;
-  const setRelated = (pageId: string, collapsed: unknown, as = owner) => act({ action: "database.collapseRelated", pageId, collapsed }, as);
+  const related = async (pageId: string, as = owner) => {
+    const data = await pageData(as, pageId);
+    return "recordRelatedCollapsed" in data ? data.recordRelatedCollapsed : undefined;
+  };
+  const setRelated = (pageId: string, collapsed: boolean | null | "yes", as = owner) => act({ action: "database.collapseRelated", pageId, collapsed }, as);
   const db = await page("Verwandt", "database");
   assert.equal(await related(db), null);
   assert.deepEqual(await setRelated(db, false), { collapsed: false });
@@ -162,7 +168,7 @@ test("default: open on desktop; on phones folded with more than four properties;
 });
 
 test("folded line: status first, then choices, dates and people; empty and plain ones left out", () => {
-  const f = (fid: string, type: string) => ({ id: fid, type }) as { id: string; type: never };
+  const f = (fid: string, type: Field["type"]) => ({ id: fid, type });
   const fields = [f("notes", "text"), f("due", "date"), f("owner", "person"), f("prio", "select"), f("status", "select"), f("tags", "multiselect"), f("link", "relation")];
   const cells = { notes: "x", due: "2026-11-20", owner: "u1", prio: "Hoch", status: "In Arbeit", tags: [], link: ["r"] };
   const ids = (r: { shown: { id: string }[]; more: number }) => [r.shown.map((x) => x.id), r.more];

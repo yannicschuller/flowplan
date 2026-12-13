@@ -21,7 +21,7 @@ export function placeMasonry(items: readonly MasonryItem[], columns: number, gap
   const count = Math.max(1, Math.floor(columns) || 1);
   const space = Math.max(0, gap || 0);
   // Where the next item in each column may start.
-  const bottoms = new Array<number>(count).fill(0);
+  const bottoms = Array.from({ length: count }, () => 0);
   const placements = items.map(({ span: wanted, height }) => {
     const span = Math.min(count, Math.max(1, Math.floor(wanted) || 1));
     let column = 0,

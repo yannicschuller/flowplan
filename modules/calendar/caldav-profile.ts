@@ -31,11 +31,11 @@ const MAX_CALENDARS = 20;
 const hash = (value: string) => createHash("sha256").update(value).digest("hex");
 const appUrl = () => (process.env.APP_URL || "http://localhost:3000").replace(/\/$/, "");
 
-
-const calendarViews = async (pageId: string) =>
-  (
-    JSON.parse((await orm.select({ views: databasesTable.views }).from(databasesTable).where(eq(databasesTable.page_id, pageId)).limit(1))[0]?.views || "[]") as View[]
-  ).filter((v) => v.type === "calendar");
+const calendarViews = async (pageId: string) => {
+  const [db] = await orm.select({ views: databasesTable.views }).from(databasesTable).where(eq(databasesTable.page_id, pageId)).limit(1);
+  const views: View[] = JSON.parse(db?.views || "[]");
+  return views.filter((v) => v.type === "calendar");
+};
 
 function refuse(user: Identity) {
   if (user.apiScope) throw new HttpError(403, "Mit einem API-Token nicht erlaubt.");
@@ -74,11 +74,12 @@ const selection = z
   .array(z.object({ pageId: z.uuid(), viewId: z.string().min(1).max(100) }))
   .min(1)
   .max(MAX_CALENDARS);
+type ProfileRequest = { calendars?: z.input<typeof selection> };
 
 // A link that downloads the profile once, within ten minutes.
-export async function createProfileLink(user: Identity, input: unknown, now = Date.now()) {
+export async function createProfileLink(user: Identity, input: ProfileRequest | null | undefined, now = Date.now()) {
   refuse(user);
-  const calendars = selection.parse((input as { calendars?: unknown } | null)?.calendars);
+  const calendars = selection.parse(input?.calendars);
   for (const calendar of calendars) {
     const page = await requirePage(user, calendar.pageId);
     if (!(await calendarViews(page.id)).some((v) => v.id === calendar.viewId)) throw new HttpError(404, "Kalenderansicht nicht gefunden.");
@@ -90,8 +91,9 @@ export async function createProfileLink(user: Identity, input: unknown, now = Da
 }
 
 const xml = (value: string) => value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
-const entry = (key: string, value: string | number | boolean) =>
-  `<key>${key}</key>${typeof value === "boolean" ? (value ? "<true/>" : "<false/>") : typeof value === "number" ? `<integer>${value}</integer>` : `<string>${xml(value)}</string>`}`;
+const entry = (key: string, value: string) => `<key>${key}</key><string>${xml(value)}</string>`;
+const integer = (key: string, value: number) => `<key>${key}</key><integer>${value}</integer>`;
+const flag = (key: string, value: boolean) => `<key>${key}</key>${value ? "<true/>" : "<false/>"}`;
 
 // The profile behind a link (null: unknown, used or expired). The link is
 // used up by this call.
@@ -102,7 +104,7 @@ export async function redeemProfileLink(token: string, now = Date.now()) {
   // Raw: SELECT * read as an Identity and a Page.
   const account = await one<Identity & { demo_until: string | null }>("SELECT * FROM users WHERE id=? AND disabled=0", link.user_id);
   if (!account || account.demo_until) return null;
-  const user = { ...account, groups: [], isAdmin: false } as Identity;
+  const user: Identity = { ...account, groups: [], isAdmin: false };
   const say = translate(await userLocale(user.id));
   const base = new URL(appUrl());
   const ssl = base.protocol === "https:";
@@ -121,9 +123,9 @@ export async function redeemProfileLink(token: string, now = Date.now()) {
       `<dict>${[
         entry("CalDAVAccountDescription", `K-Note – ${name}`),
         entry("CalDAVHostName", base.hostname),
-        entry("CalDAVPort", port),
+        integer("CalDAVPort", port),
         entry("CalDAVPrincipalURL", `${base.origin}/api/caldav/principal/`),
-        entry("CalDAVUseSSL", ssl),
+        flag("CalDAVUseSSL", ssl),
         entry("CalDAVUsername", user.email || user.name),
         entry("CalDAVPassword", password),
         entry("PayloadDescription", say("Richtet einen K-Note-Kalender mit CalDAV ein.", "Sets up a K-Note calendar with CalDAV.")),
@@ -131,7 +133,7 @@ export async function redeemProfileLink(token: string, now = Date.now()) {
         entry("PayloadIdentifier", `org.flowplan.caldav.${base.hostname}.${access}`),
         entry("PayloadType", "com.apple.caldav.account"),
         entry("PayloadUUID", randomUUID().toUpperCase()),
-        entry("PayloadVersion", 1),
+        integer("PayloadVersion", 1),
       ].join("")}</dict>`,
     );
   }
@@ -144,10 +146,10 @@ export async function redeemProfileLink(token: string, now = Date.now()) {
     // previous profile on that device.
     entry("PayloadIdentifier", `org.flowplan.caldav.${base.hostname}.${hash(user.id).slice(0, 16)}`),
     entry("PayloadOrganization", "K-Note"),
-    entry("PayloadRemovalDisallowed", false),
+    flag("PayloadRemovalDisallowed", false),
     entry("PayloadType", "Configuration"),
     entry("PayloadUUID", randomUUID().toUpperCase()),
-    entry("PayloadVersion", 1),
+    integer("PayloadVersion", 1),
   ].join("");
   return `<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">

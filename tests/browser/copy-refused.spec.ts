@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { createdResult } from "../helpers/created-result";
 
 // #747: when the browser refuses the clipboard (plain-http instances, a
 // denied permission), a copy button says so and selects the text to copy by
@@ -22,7 +23,7 @@ test("the calendar subscription does not claim a refused copy", async ({ page })
     headers: { origin },
     data: { action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, kind: "database", title: `Abo kopieren ${Date.now()}` },
   });
-  const db = (await created.json()).id as string;
+  const db = createdResult(await created.json()).id;
   await page.goto(`/#page=${db}`);
   await page.locator(".database-tabs").getByRole("button", { name: "Kalender", exact: true }).click();
   await page.getByRole("button", { name: "Abonnieren" }).click();

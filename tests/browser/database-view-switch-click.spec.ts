@@ -14,7 +14,7 @@ const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
 async function fixture(page: Page) {
   await page.request.post("/api/auth/demo", { headers: { origin } });
   const boot = await (await page.request.get("/api/bootstrap")).json();
-  const command = async (data: Record<string, unknown>) => {
+  const command = async <Input extends { action: string }>(data: Input) => {
     const r = await page.request.post("/api/command", { headers: { origin }, data });
     expect(r.ok(), await r.text()).toBe(true);
     return r.json();
@@ -60,7 +60,7 @@ for (const motion of ["full", "reduced"] as const)
       // to take hits. The page notes when the cell appeared and when the
       // press arrived.
       await page.evaluate(() => {
-        const w = window as Window & { pressedAt?: number; fadingAtPress?: boolean };
+        const w: Window & { pressedAt?: number; fadingAtPress?: boolean } = window;
         addEventListener(
           "pointerdown",
           () => {
@@ -85,7 +85,7 @@ for (const motion of ["full", "reduced"] as const)
       const cell = (await found.jsonValue())!;
       await press(cell.x, cell.y);
       const pressed = await page.evaluate((since) => {
-        const w = window as Window & { pressedAt?: number; fadingAtPress?: boolean };
+        const w: Window & { pressedAt?: number; fadingAtPress?: boolean } = window;
         return { delay: w.pressedAt! - since, fading: !!w.fadingAtPress };
       }, cell.at);
       info.annotations.push({ type: "click delay", description: `${Math.round(pressed.delay)} ms after the new table appeared` });

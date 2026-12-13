@@ -9,7 +9,8 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
-import type { AddressInfo } from "node:net";
+import { rejectionMessage } from "./helpers/rejection";
+import { tcpAddress } from "./helpers/tcp-address";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-upstream-"));
 delete process.env.FLOWPLAN_METRICS;
@@ -27,27 +28,33 @@ const { storedError, restoredError } = await import("../modules/platform/backgro
 // with serverError() (500).
 async function serve(handler: (req: IncomingMessage) => Promise<void>) {
   startRequestMetrics();
-  const server = createServer((req, res: ServerResponse) => {
-    void (async () => {
-      try {
-        await handler(req);
-        res.end("{}");
-      } catch (e) {
-        res.statusCode = e instanceof HttpError ? e.status : context.serverError(e);
-        res.setHeader("content-type", "application/json");
-        res.end(JSON.stringify({ error: (e as Error).message }));
-      }
-    })();
+  async function respond(req: IncomingMessage, res: ServerResponse) {
+    try {
+      await handler(req);
+      res.end("{}");
+    } catch (e) {
+      res.statusCode = e instanceof HttpError ? e.status : context.serverError(e);
+      res.setHeader("content-type", "application/json");
+      res.end(JSON.stringify({ error: rejectionMessage(e) }));
+    }
+  }
+  const server = createServer((req, res) => {
+    respond(req, res).catch((error) => res.destroy(error));
   });
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", () => resolve()));
-  return { origin: `http://127.0.0.1:${(server.address() as AddressInfo).port}`, close: () => server.close() };
+  return { origin: `http://127.0.0.1:${tcpAddress(server.address()).port}`, close: () => server.close() };
 }
 const settle = async () => {
   await new Promise((r) => setTimeout(r, 30));
   await details.flushErrorDetails();
 };
+type Counts = { requests: number; errors: number };
+const holder: typeof globalThis & {
+  flowplanMetrics?: { current: (Counts & { clientErrors: number }) | null; routes: Map<string, Counts> };
+} = globalThis;
 const minuteErrors = () => {
-  const s = (globalThis as unknown as { flowplanMetrics: { current: { requests: number; errors: number; clientErrors: number } | null } }).flowplanMetrics;
+  const s = holder.flowplanMetrics;
+  assert.ok(s);
   return s.current ? { requests: s.current.requests, errors: s.current.errors, clientErrors: s.current.clientErrors } : { requests: 0, errors: 0, clientErrors: 0 };
 };
 
@@ -73,12 +80,16 @@ test("the marker: service and host only (no path, no port, IP addresses hidden)"
 
 test("the marker survives the worker threads and stored job outcomes", () => {
   const e = upstreamError("Die Bildsuche hat nicht geantwortet.", "image-search", "api.openverse.org");
-  const revived = reviveError(serializeError(e)) as InstanceType<typeof HttpError>;
+  const revived = reviveError(serializeError(e));
+  assert.ok(revived instanceof HttpError);
   assert.deepEqual(revived.upstream, e.upstream);
-  const restored = restoredError(JSON.parse(JSON.stringify(storedError(e)))) as InstanceType<typeof HttpError>;
+  const restored = restoredError(JSON.parse(JSON.stringify(storedError(e))));
+  assert.ok(restored instanceof HttpError);
   assert.deepEqual(restored.upstream, e.upstream);
   assert.equal(restored.status, 502);
-  assert.equal((reviveError(serializeError(new HttpError(500, "x"))) as InstanceType<typeof HttpError>).upstream, undefined);
+  const unmarked = reviveError(serializeError(new HttpError(500, "x")));
+  assert.ok(unmarked instanceof HttpError);
+  assert.equal(unmarked.upstream, undefined);
 });
 
 test("a marked upstream 502 is no 5xx but shows in the upstream list; an unmarked 500 still counts", async () => {
@@ -152,7 +163,8 @@ test("a marked upstream 502 is no 5xx but shows in the upstream list; an unmarke
 });
 
 test("the time per endpoint and the commands: no error for an upstream failure", () => {
-  const s = (globalThis as unknown as { flowplanMetrics: { routes: Map<string, { requests: number; errors: number }> } }).flowplanMetrics;
+  const s = holder.flowplanMetrics;
+  assert.ok(s);
   s.routes.clear();
   const now = Date.now();
   metrics.noteRequest(502, 10, now, "GET /api/embed", true);

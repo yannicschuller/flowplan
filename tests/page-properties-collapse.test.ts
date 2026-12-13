@@ -1,12 +1,14 @@
 // Collapsing the bar with tags and properties (#83): the choice per person
 // and page in the account, the default (more than four properties), the
 // collapsed line (chips, "+N", "N Eigenschaften").
+import type { PagePropertyType } from "../modules/shared/page-properties";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Identity } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-collapse-"));
 const { one, run, id, tableNames } = await import("../modules/platform/db");
 const { createWorkspace } = await import("../modules/workspaces/seed");
@@ -15,10 +17,10 @@ const { commandActionNames, commandActions } = await import("../modules/api/open
 const { isBarCollapsed, summaryTags, propertyCountLabel, visibleProperties, COLLAPSE_AFTER } = await import("../modules/document-model/page-properties");
 const { deleteInactiveAccount } = await import("../modules/auth/account-deletion");
 
-async function account(name: string) {
+async function account(name: string): Promise<Identity> {
   const uid = id();
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${name}@example.test`);
-  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" } as Identity;
+  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" };
 }
 const owner = await account("Olga"),
   viewer = await account("Vera"),
@@ -26,9 +28,12 @@ const owner = await account("Olga"),
 const wid = await createWorkspace(owner.id, "Agentur");
 await run("INSERT INTO members VALUES(?,?,?)", wid, viewer.id, "viewer");
 const team = (await bootstrap(owner, wid)).spaces[0].id;
-const act = async (input: Record<string, unknown>, as = owner) => (await command(as, input)) as Record<string, unknown>;
-const page = async (title: string) => ((await act({ action: "page.create", workspaceId: wid, spaceId: team, title, kind: "document" })) as { id: string }).id;
-const choice = async (pageId: string, as = owner) => ((await pageData(as, pageId)) as { propertiesCollapsed?: boolean | null }).propertiesCollapsed;
+const act = async <Input extends { action: string }>(input: Input, as = owner) => await command(as, input);
+const page = async (title: string) => createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: team, title, kind: "document" })).id;
+const choice = async (pageId: string, as = owner) => {
+  const data = await pageData(as, pageId);
+  return "propertiesCollapsed" in data ? data.propertiesCollapsed : undefined;
+};
 
 const angebot = await page("Angebot");
 const protokoll = await page("Protokoll");
@@ -89,7 +94,7 @@ test("default: open while small, collapsed with more than four properties; a cho
   assert.equal(isBarCollapsed(false, 9), false);
   assert.equal(isBarCollapsed(true, 1), true);
   // Counted: the automatic properties and those with a value, not empty ones.
-  const def = (pid: string, type: string) => ({ id: pid, name: pid, type, options: [], position: 0 }) as never;
+  const def = (pid: string, type: PagePropertyType) => ({ id: pid, name: pid, type, options: [], position: 0 });
   const defs = [def("a", "text"), def("b", "number"), def("c", "checkbox"), def("d", "created_at"), def("e", "multiselect"), def("f", "text")];
   const visible = visibleProperties(defs, { a: "x", b: 0, c: false, e: [] });
   assert.deepEqual(

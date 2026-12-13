@@ -30,7 +30,7 @@ async function account(email: string, extra: { subject?: string; verified?: numb
   return uid;
 }
 const ownerId = await account("owner@example.test");
-const owner = { id: ownerId, name: "Owner", email: "owner@example.test", groups: [], isAdmin: false, disabled: 0, created_at: "" } as Identity;
+const owner: Identity = { id: ownerId, name: "Owner", email: "owner@example.test", groups: [], isAdmin: false, disabled: 0, created_at: "" };
 const wid = await createWorkspace(owner.id, "Invites");
 const member = async (uid: string) => !!(await one("SELECT 1 FROM members WHERE workspace_id=? AND user_id=?", wid, uid));
 const invite = (email: string) => command(owner, { action: "member.invite", workspaceId: wid, email, role: "editor" });

@@ -34,7 +34,8 @@ export const issueSyncHosts = () =>
     .split(",")
     .map((host) => host.trim().toLowerCase())
     .filter(Boolean);
-export const PUBLIC_HOST: Partial<Record<IssueProvider, string>> = { github: "github.com", gitlab: "gitlab.com" };
+type PublicHosts = { github: string; gitlab: string; forgejo?: never };
+export const PUBLIC_HOST: PublicHosts = { github: "github.com", gitlab: "gitlab.com" };
 const API_PATH = { github: "/api/v3", gitlab: "/api/v4", forgejo: "/api/v1" } as const;
 const CODEBERG = "codeberg.org";
 
@@ -77,7 +78,7 @@ export function issueEndpoint(provider: IssueProvider, raw: string) {
   const web = `${url.origin}${path}`;
   return { web, api: `${web}${API_PATH[provider]}`, allowPrivate, selfHosted: true };
 }
-export function checkedRepo(provider: IssueProvider, raw: unknown) {
+export function checkedRepo(provider: IssueProvider, raw: string) {
   const repo = z.string().trim().max(300).parse(raw).replace(/^\/+|\/+$/g, "").replace(/\.git$/, "");
   const ok = provider === "gitlab" ? /^(\d+|[\w.-]+(\/[\w.-]+)+)$/.test(repo) : /^[\w.-]+\/[\w.-]+$/.test(repo);
   if (!ok) throw new HttpError(400, provider === "gitlab" ? "Projekt bitte als „gruppe/projekt“ oder Projekt-ID angeben." : "Repository bitte als „besitzer/name“ angeben.");
@@ -110,7 +111,7 @@ const safeTransport: IssueHttp = async (request) => {
   });
   return { status: response.status, headers: response.headers, body: response.body };
 };
-const runtime = globalThis as typeof globalThis & { flowplanIssueHttp?: IssueHttp };
+const runtime: typeof globalThis & { flowplanIssueHttp?: IssueHttp } = globalThis;
 // Tests replace the transport; undefined restores the real one.
 export function setIssueSyncTransport(http?: IssueHttp) {
   runtime.flowplanIssueHttp = http;
@@ -163,7 +164,7 @@ export function baseHeaders(provider: IssueProvider, agent: string): Record<stri
     ? { accept: "application/vnd.github+json", "x-github-api-version": "2022-11-28", "user-agent": agent }
     : { accept: "application/json", "user-agent": agent };
 }
-export function authHeaders(client: Client): Record<string, string> {
+export function authHeaders(client: Client): IssueHttpRequest["headers"] {
   const auth: Record<string, string> =
     client.provider === "github"
       ? { authorization: `Bearer ${client.token}` }
@@ -172,11 +173,11 @@ export function authHeaders(client: Client): Record<string, string> {
         : { authorization: `token ${client.token}` };
   return { ...auth, ...baseHeaders(client.provider, "Flowplan-IssueSync") };
 }
-async function call(client: Client, method: string, path: string, body?: unknown): Promise<any> {
+async function call(client: Client, method: string, path: string, body?: z.util.JSONType): Promise<any> {
   return (await request(client, method, path, body)).data;
 }
 // The answer with its headers (Forgejo/Gitea: X-Total-Count, Link).
-async function request(client: Client, method: string, path: string, body?: unknown): Promise<{ data: any; headers: Record<string, string> }> {
+async function request(client: Client, method: string, path: string, body?: z.util.JSONType): Promise<{ data: any; headers: Record<string, string> }> {
   const headers = authHeaders(client);
   if (body !== undefined) headers["content-type"] = "application/json";
   const response = await issueTransport()({
@@ -203,7 +204,7 @@ async function request(client: Client, method: string, path: string, body?: unkn
 // One authenticated call to a provider's API outside of the issue sync
 // (the back-link comments of the Git connection, git-backlinks.ts):
 // the same transport, address checks and error handling.
-export async function providerCall(provider: IssueProvider, endpoint: Endpoint, token: string, method: string, path: string, body?: unknown): Promise<any> {
+export async function providerCall(provider: IssueProvider, endpoint: Endpoint, token: string, method: string, path: string, body?: z.util.JSONType): Promise<any> {
   return await call({ provider, endpoint, token, repo: "" }, method, path, body);
 }
 
@@ -224,7 +225,18 @@ export type RemoteIssue = {
 };
 export type RemoteComment = { id: string; author: string; body: string; url: string };
 export type IssueChange = { title?: string; body?: string; state?: "open" | "closed"; labels?: string[]; assignees?: string[]; milestone?: number | null };
-export const str = (v: unknown) => (typeof v === "string" ? v : "");
+type GitLabIssueChange = {
+  title?: string;
+  description?: string;
+  labels?: string;
+  milestone_id?: number;
+  assignee_ids?: number[];
+  state_event?: "close" | "reopen";
+};
+const providerText = z.string();
+export const str = (v: z.util.JSONType | undefined) => providerText.safeParse(v).data ?? "";
+const issueLabels = (labels: z.util.JSONType | undefined) =>
+  (Array.isArray(labels) ? labels : []).map((label) => str(z.util.isObject(label) ? label.name : label)).filter(Boolean);
 
 function githubIssue(i: any): RemoteIssue {
   return {
@@ -234,7 +246,7 @@ function githubIssue(i: any): RemoteIssue {
     title: str(i.title),
     body: str(i.body),
     state: i.state === "closed" ? "closed" : "open",
-    labels: (Array.isArray(i.labels) ? i.labels : []).map((l: any) => (typeof l === "string" ? l : str(l?.name))).filter(Boolean),
+    labels: issueLabels(i.labels),
     assignees: (Array.isArray(i.assignees) ? i.assignees : i.assignee ? [i.assignee] : []).map((a: any) => str(a?.login)).filter(Boolean),
     milestone: i.milestone ? { id: Number(i.milestone.number), due: str(i.milestone.due_on).slice(0, 10) || null } : null,
     updatedAt: Date.parse(i.updated_at) || 0,
@@ -250,7 +262,7 @@ function gitlabIssue(i: any): RemoteIssue {
     title: str(i.title),
     body: str(i.description),
     state: i.state === "closed" ? "closed" : "open",
-    labels: (Array.isArray(i.labels) ? i.labels : []).map((l: any) => (typeof l === "string" ? l : str(l?.name))).filter(Boolean),
+    labels: issueLabels(i.labels),
     assignees: (Array.isArray(i.assignees) ? i.assignees : i.assignee ? [i.assignee] : []).map((a: any) => str(a?.username)).filter(Boolean),
     milestone: i.milestone ? { id: Number(i.milestone.id), due: str(i.milestone.due_date).slice(0, 10) || null } : null,
     updatedAt: Date.parse(i.updated_at) || 0,
@@ -269,7 +281,7 @@ function forgejoIssue(i: any): RemoteIssue {
     title: str(i.title),
     body: str(i.body),
     state: i.state === "closed" ? "closed" : "open",
-    labels: (Array.isArray(i.labels) ? i.labels : []).map((l: any) => (typeof l === "string" ? l : str(l?.name))).filter(Boolean),
+    labels: issueLabels(i.labels),
     assignees: (Array.isArray(i.assignees) ? i.assignees : i.assignee ? [i.assignee] : []).map((a: any) => str(a?.login)).filter(Boolean),
     milestone: i.milestone ? { id: Number(i.milestone.id), due: str(i.milestone.due_on).slice(0, 10) || null } : null,
     updatedAt: Date.parse(i.updated_at) || 0,
@@ -296,7 +308,7 @@ export function issueApi(client: Client) {
   const toIssue = gh ? githubIssue : gl ? gitlabIssue : forgejoIssue;
   const userIds = new Map<string, number | null>();
   const gitlabBody = async (change: IssueChange) => {
-    const body: Record<string, unknown> = {};
+    const body: GitLabIssueChange = {};
     if (change.title !== undefined) body.title = change.title;
     if (change.body !== undefined) body.description = change.body;
     if (change.labels) body.labels = change.labels.join(",");
@@ -305,7 +317,7 @@ export function issueApi(client: Client) {
       const ids: number[] = [];
       for (const login of change.assignees) {
         if (!userIds.has(login)) {
-          const found = (await call(client, "GET", `/users?username=${encodeURIComponent(login)}`)) as any[];
+          const found = await call(client, "GET", `/users?username=${encodeURIComponent(login)}`);
           userIds.set(login, Array.isArray(found) && found[0]?.id ? Number(found[0].id) : null);
         }
         const uid = userIds.get(login);
@@ -316,7 +328,7 @@ export function issueApi(client: Client) {
     return body;
   };
   const githubBody = (change: IssueChange) => {
-    const body: Record<string, unknown> = {};
+    const body: IssueChange = {};
     if (change.title !== undefined) body.title = change.title;
     if (change.body !== undefined) body.body = change.body;
     if (change.state) body.state = change.state;
@@ -360,7 +372,7 @@ export function issueApi(client: Client) {
     return ids;
   };
   const forgejoBody = (change: IssueChange) => {
-    const body: Record<string, unknown> = {};
+    const body: Omit<IssueChange, "labels"> = {};
     if (change.title !== undefined) body.title = change.title;
     if (change.body !== undefined) body.body = change.body;
     if (change.state) body.state = change.state;
@@ -439,7 +451,7 @@ export function issueApi(client: Client) {
         ? githubBody({ ...change, state: undefined })
         : gl
           ? await gitlabBody(change)
-          : { ...forgejoBody({ ...change, state: undefined }), ...(change.labels ? { labels: await forgejoLabels(change.labels) } : {}) };
+          : { ...forgejoBody({ ...change, state: undefined }), ...(!!change.labels && { labels: await forgejoLabels(change.labels) }) };
       const created = toIssue(await call(client, "POST", `${repo}/issues`, body));
       // New issues start open; a closed status follows in a second step.
       return change.state === "closed" ? this.update(created.number, { state: "closed" }) : created;
@@ -489,7 +501,7 @@ export function requireHookToken(token: string) {
 }
 export function hookJson<T>(body: string): T {
   try {
-    return JSON.parse(body) as T;
+    return JSON.parse(body);
   } catch {
     throw new HttpError(400, "Nur JSON-Webhooks werden unterstützt.");
   }

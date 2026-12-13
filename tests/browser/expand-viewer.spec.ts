@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { createdResult } from "../helpers/created-result";
 
 // #1046: images and Mermaid diagrams of a document open in one viewer that
 // fills the window – zoom (buttons, keys, Ctrl + wheel), fit and actual
@@ -13,13 +14,13 @@ async function documentWithPictures(page: Page) {
   await page.request.post("/api/auth/demo", { headers: { origin } });
   await page.request.post("/api/command", { headers: { origin }, data: { action: "profile.onboarded" } });
   const boot = await (await page.request.get("/api/bootstrap")).json();
-  const command = async (data: Record<string, unknown>) => {
+  const command = async <Input extends { action: string }>(data: Input) => {
     const response = await page.request.post("/api/command", { headers: { origin }, data });
     expect(response.ok(), await response.text()).toBe(true);
     return response.json();
   };
   const created = await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title: `Expand ${Date.now()}`, kind: "document" });
-  const pageId = created.id as string;
+  const pageId = createdResult(created).id;
   await page.goto("about:blank");
   // A wide picture (shown smaller than its size) and a small one at its natural size.
   const picture = async (width: number, height: number, fill: string) => {

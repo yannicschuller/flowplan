@@ -8,6 +8,7 @@
 // `version`. parseLayout() reads every stored version and never throws:
 // unknown widgets are dropped, broken settings fall back to their defaults.
 // saveSchema() is the strict check for what the browser sends.
+import { isOneOf } from "@/modules/shared/is-one-of";
 import { z } from "zod";
 import { homeWidgetKinds, type HomeWidgetKind } from "@/modules/shared/home-widget-kinds";
 import { DUE_RANGES } from "@/modules/shared/due-range";
@@ -23,7 +24,7 @@ export const MAX_LINKS = 20;
 // POST /api/home/data (modules/home/home-widgets.ts), the others from the bootstrap.
 export const serverWidgetKinds = ["tasks", "journal", "calendar", "database", "pinned", "focus", "habits", "counter", "activity", "stats", "instance", "myActivity", "study"] as const satisfies readonly HomeWidgetKind[];
 export type ServerWidgetKind = (typeof serverWidgetKinds)[number];
-export const isServerKind = (kind: HomeWidgetKind): kind is ServerWidgetKind => (serverWidgetKinds as readonly string[]).includes(kind);
+export const isServerKind = (kind: HomeWidgetKind): kind is ServerWidgetKind => serverWidgetKinds.some((entry) => entry === kind);
 
 // Width in the grid: one column, two, three, or the whole row. The grid has
 // one column on phones, two on tablets and three or four on wide screens;
@@ -193,7 +194,7 @@ export const headerSchema = z
     (h) =>
       h.type === "none" ||
       (h.type === "color" && /^#[0-9a-f]{6}$/i.test(h.value)) ||
-      (h.type === "gradient" && (headerGradients as readonly string[]).includes(h.value)) ||
+      (h.type === "gradient" && isOneOf(headerGradients, h.value)) ||
       (h.type === "image" && fileUrl.test(h.value)),
     "Ungültiger Kopfbereich.",
   );
@@ -280,12 +281,12 @@ function parseWidget(item: unknown): HomeWidget | null {
   if (parsed.success) return parsed.data as HomeWidget;
   if (!item || typeof item !== "object") return null;
   const w = item as { id?: unknown; kind?: unknown; size?: unknown; config?: unknown };
-  if (!(homeWidgetKinds as readonly unknown[]).includes(w.kind)) return null;
-  const kind = w.kind as HomeWidgetKind;
+  if (!isOneOf(homeWidgetKinds, w.kind)) return null;
+  const kind = w.kind;
   const id = widgetId.safeParse(w.id).success ? (w.id as string) : `${kind}-${Math.random().toString(36).slice(2, 8)}`;
-  const size = (widgetSizes as readonly unknown[]).includes(w.size) ? (w.size as WidgetSize) : defaultSizes[kind];
+  const size = isOneOf(widgetSizes, w.size) ? w.size : defaultSizes[kind];
   // Keep the settings that are still valid, one by one.
-  const schema = widgetConfigs[kind] as unknown as z.ZodObject<Record<string, z.ZodType>>;
+  const schema: z.ZodObject<Record<string, z.ZodType>> = widgetConfigs[kind];
   const source = w.config && typeof w.config === "object" ? (w.config as Record<string, unknown>) : {};
   const kept: Record<string, unknown> = {};
   for (const [key, field] of Object.entries(schema.shape))
@@ -296,7 +297,7 @@ function parseWidget(item: unknown): HomeWidget | null {
 function repairAppearance(raw: unknown): HomeAppearance {
   const out = appearanceDefaults();
   if (!raw || typeof raw !== "object") return out;
-  const shape = appearanceSchema.shape as Record<string, z.ZodType>;
+  const shape: Record<string, z.ZodType> = appearanceSchema.shape;
   for (const [key, field] of Object.entries(shape)) {
     const parsed = field.safeParse((raw as Record<string, unknown>)[key]);
     if (parsed.success) (out as Record<string, unknown>)[key] = parsed.data;

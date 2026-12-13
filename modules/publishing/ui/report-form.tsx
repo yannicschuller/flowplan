@@ -37,7 +37,7 @@ export function ReportForm({ target, url, error: initialError = "" }: { target: 
           website: text("website"),
         }),
       });
-      const answer = (await response.json().catch(() => ({}))) as { reference?: string; mailed?: boolean; error?: string; details?: string[] };
+      const answer: { reference?: string; mailed?: boolean; error?: string; details?: string[] } = await response.json().catch(() => ({}));
       if (!response.ok || !answer.reference) {
         setError(serverMessage(answer.details?.[0] || answer.error) || t("Die Meldung konnte nicht gesendet werden.", "The report could not be sent."));
         return;
@@ -77,7 +77,7 @@ export function ReportForm({ target, url, error: initialError = "" }: { target: 
         </small>
         <textarea name="explanation" required maxLength={REPORT_LIMITS.explanation} rows={6} />
       </label>
-      <div className="report-person [display:grid] gap-[0_theme(--spacing-fixed-16)]">
+      <div className="report-person display-grid gap-[0_theme(--spacing-fixed-16)]">
         <label>
           {optional ? t("Name (freiwillig)", "Name (optional)") : t("Name", "Name")}
           <input name="name" autoComplete="name" maxLength={REPORT_LIMITS.name} required={!!reason && !optional} />

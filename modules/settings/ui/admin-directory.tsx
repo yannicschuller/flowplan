@@ -4,11 +4,14 @@
 // the LDAP directory (configured through the environment: status,
 // connection test, last sync).
 import { useSettingsResource } from "./panel-resource";
+import { useQuerySession } from "@/modules/ui/ui/query-boundary";
 import { useState } from "react";
 import { ArrowsClockwise, Copy, Key, Plugs, Trash } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { confirmDanger } from "@/modules/ui/ui/confirm-dialog";
-import { api } from "@/modules/ui/ui/ui";
+import { redactSecrets } from "@/modules/platform/redact";
+import { classifyError, describeError, type Translate } from "@/modules/shared/error-kinds";
+import { api, ApiError } from "@/modules/ui/ui/ui";
 import { SettingGroup, SettingRow } from "@/modules/settings-kit/ui/settings-ui";
 import { EmptyState, ResponsiveTable, StatusBadge } from "@/modules/ui/ui/form-primitives";
 import { when } from "@/modules/settings/ui/admin/format";
@@ -20,35 +23,68 @@ import { AdminContactsLdap } from "@/modules/settings/ui/admin-contacts-ldap";
 
 export type DirectoryOverview = { scim: ScimOverview; ldap: LdapStatus; contacts?: ContactsLdapStatus; proxy?: ProxyAuthStatus };
 
+type DirectoryActionResult = DirectoryOverview & {
+  token?: string;
+  test?: { ok: boolean; ms: number; error: string; at: number };
+};
+type DirectoryFields = {
+  name?: string;
+  id?: ScimOverview["tokens"][number]["id"];
+  settings?: Partial<Pick<ContactsLdapStatus, "baseDn" | "filter" | "intervalMinutes" | "attributes" | "enabled">>;
+};
+
+export function adminRequestError(cause: unknown, t: Translate, fallback?: string) {
+  const { kind, detail } = classifyError(cause);
+  const refusal = cause instanceof ApiError && cause.status >= 400 && cause.status < 500 && !cause.transient;
+  const token = refusal && cause.data?.token;
+  const safe = refusal && detail && !detail.includes("fpscim_") && !(token && detail.includes(String(token))) && redactSecrets(detail) === detail;
+  if (!safe && kind === "unknown" && fallback) return fallback;
+  const text = describeError({ kind, detail: safe ? detail : undefined }, t);
+  return text.detail ? `${text.title} ${text.detail}` : text.title;
+}
+
 // /api/admin/directory, loaded once; `act` runs a command and keeps its answer.
 export function useDirectory(onError: (message: string) => void) {
-  const { query, replace: setData } = useSettingsResource<DirectoryOverview>("/api/admin/directory", { onError });
+  const t = useT();
+  const session = useQuerySession();
+  const { query, replace: setData } = useSettingsResource<DirectoryOverview>("/api/admin/directory");
+  const error = query.isError ? adminRequestError(query.error, t) : null;
   const data = query.isError ? null : query.data ?? null;
   const [busy, setBusy] = useState("");
   const reload = async () => { await query.refetch(); };
-  async function act(action: string, extra: Record<string, unknown> = {}) {
+  async function act(action: string, extra: DirectoryFields = {}) {
+    if (!session || session.signal.aborted) return;
     setBusy(action);
+    let result: DirectoryActionResult | undefined;
     try {
-      const result = await api<DirectoryOverview & { token?: string }>("/api/admin/directory", { action, ...extra });
-      setData({ scim: result.scim, ldap: result.ldap, contacts: result.contacts, proxy: result.proxy });
-      return result;
-    } catch (e) {
-      onError(e instanceof Error ? e.message : String(e));
+      result = await api<DirectoryActionResult>("/api/admin/directory", { action, ...extra });
+      await setData({ scim: result.scim, ldap: result.ldap, contacts: result.contacts, proxy: result.proxy });
+      if (!session.signal.aborted) return result;
+    } catch (error) {
+      if (session.signal.aborted) return;
+      onError(adminRequestError(result ? undefined : error, t));
+      if (result?.token) return result;
     } finally {
       setBusy("");
     }
   }
-  return { data, busy, act, reload };
+  return { data, error, busy, act, reload, onError };
 }
 
 export function AdminDirectory({ directory }: { directory: Awaited<ReturnType<typeof useDirectory>> }) {
   const t = useT();
-  const { data, busy, act } = directory;
+  const { data, busy, act, onError } = directory;
   const [created, setCreated] = useState("");
   const [name, setName] = useState("");
-  if (!data) return null;
+  if (!data) return directory.error ? <p role="alert">{directory.error}</p> : null;
   const { scim, ldap } = data;
-  const copy = (text: string) => void navigator.clipboard.writeText(text).catch(() => undefined);
+  const copy = async (text: string) => {
+    try {
+      await navigator.clipboard.writeText(text);
+    } catch {
+      onError(t("Kopieren fehlgeschlagen.", "Copying failed."));
+    }
+  };
   const ldapTone = !ldap.configured ? "off" : ldap.lastSync && !ldap.lastSync.ok ? "error" : ldap.lastTest && !ldap.lastTest.ok ? "error" : "ok";
   return (
     <>
@@ -83,7 +119,7 @@ export function AdminDirectory({ directory }: { directory: Awaited<ReturnType<ty
             }
           }}
         >
-          <div className="setting-text [display:grid] min-w-[0]">
+          <div className="setting-text display-grid min-w-[0]">
             <label htmlFor="scim-token-name">{t("Neuer SCIM-Token", "New SCIM token")}</label>
             <small>
               {t(
@@ -156,8 +192,12 @@ export function AdminDirectory({ directory }: { directory: Awaited<ReturnType<ty
                     aria-label={t(`Token ${token.name} widerrufen`, `Revoke token ${token.name}`)}
                     disabled={!!busy}
                     onClick={async () => {
-                      if (await confirmDanger(t("Token widerrufen? Der Anbieter kann dann nichts mehr bereitstellen.", "Revoke the token? The provider can then no longer provision."), t("Widerrufen", "Revoke")))
-                        void act("scim.token.revoke", { id: token.id });
+                      try {
+                        if (await confirmDanger(t("Token widerrufen? Der Anbieter kann dann nichts mehr bereitstellen.", "Revoke the token? The provider can then no longer provision."), t("Widerrufen", "Revoke")))
+                          await act("scim.token.revoke", { id: token.id });
+                      } catch (error) {
+                        onError(describeError({ kind: classifyError(error).kind }, t).title);
+                      }
                     }}
                   >
                     <Trash size={16} />
@@ -255,7 +295,7 @@ export function AdminDirectory({ directory }: { directory: Awaited<ReturnType<ty
                   : t("Noch nicht getestet.", "Not tested yet.")
               }
             >
-              <button type="button" className="button" disabled={!!busy} onClick={() => void act("ldap.test")}>
+              <button type="button" className="button" disabled={!!busy} onClick={() => act("ldap.test")}>
                 <Plugs size={16} /> {t("Verbindung testen", "Test connection")}
               </button>
             </SettingRow>
@@ -272,7 +312,7 @@ export function AdminDirectory({ directory }: { directory: Awaited<ReturnType<ty
                   : t(`Noch kein Abgleich · ${ldap.accounts} LDAP-Konten`, `No sync yet · ${ldap.accounts} LDAP accounts`)
               }
             >
-              <button type="button" className="button" disabled={!!busy} onClick={() => void act("ldap.sync")}>
+              <button type="button" className="button" disabled={!!busy} onClick={() => act("ldap.sync")}>
                 <ArrowsClockwise size={16} /> {t("Jetzt abgleichen", "Sync now")}
               </button>
             </SettingRow>

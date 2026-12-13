@@ -10,7 +10,7 @@ test("board cards lift, open a gap in the target column and settle into it", asy
   const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
   await page.request.post("/api/auth/demo", { headers: { origin } });
   const boot = await (await page.request.get("/api/bootstrap")).json();
-  const command = async (data: Record<string, unknown>) => {
+  const command = async <Input extends { action: string }>(data: Input) => {
     const response = await page.request.post("/api/command", {
       headers: { origin },
       data,
@@ -84,7 +84,7 @@ test("board cards lift, open a gap in the target column and settle into it", asy
   ).toHaveText(/Eins/);
   await expect(vier).toHaveClass(/order-drop-before/);
   await expect
-    .poll(() => vier.evaluate((el) => (el as HTMLElement).style.translate))
+    .poll(() => vier.evaluate((el) => el.style.translate))
     .toMatch(/^0px \d+/);
   await expect(titles("Fertig")).toHaveText(["Drei", "Vier"]);
   await expect(titles("Offen")).toHaveText(["Eins", "Zwei"]);
@@ -93,8 +93,7 @@ test("board cards lift, open a gap in the target column and settle into it", asy
   // Follow "Eins" every frame from the drop on: first the copy, then the
   // real card. It must glide, never jump.
   await page.evaluate(() => {
-    const w = window as unknown as { path: number[] };
-    w.path = [];
+    const w = Object.assign(window, { path: new Array<number>() });
     const until = performance.now() + 1500;
     const tick = () => {
       const preview = document.querySelector(".board-drag-preview");
@@ -115,13 +114,17 @@ test("board cards lift, open a gap in the target column and settle into it", asy
   await expect(page.locator(".board-drag-preview")).toHaveCount(0);
   await expect(page.locator('[data-drag="source"]')).toHaveCount(0);
   await expect
-    .poll(() => vier.evaluate((el) => (el as HTMLElement).style.translate))
+    .poll(() => vier.evaluate((el) => el.style.translate))
     .toBe("");
   if (process.env.BOARD_SHOTS)
     await page.screenshot({ path: `${process.env.BOARD_SHOTS}/dropped.png` });
   await page.waitForTimeout(1600);
   const path = await page.evaluate(
-    () => (window as unknown as { path: number[] }).path,
+    () => {
+      const w: Window & { path?: number[] } = window;
+      if (w.path === undefined) throw new Error("Missing path");
+      return w.path;
+    },
   );
   const steps = path.slice(1).map((y, i) => Math.abs(y - path[i]));
   expect(Math.max(...steps)).toBeLessThan(30);

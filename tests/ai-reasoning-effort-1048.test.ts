@@ -6,11 +6,12 @@
 // through resolveAi.
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
-import { createServer, type IncomingMessage } from "node:http";
-import type { AddressInfo } from "node:net";
+import { createServer } from "node:http";
+import { buffer } from "node:stream/consumers";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { tcpAddress } from "./helpers/tcp-address";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-ai-effort-"));
 process.env.FLOWPLAN_AI_REQUESTS_PER_HOUR = "100000";
@@ -27,13 +28,8 @@ const { act, owner, wid } = await import("./helpers/workflow-setup");
 
 type Seen = { url: string; body: string };
 const seen: Seen[] = [];
-const read = async (req: IncomingMessage) => {
-  const chunks: Buffer[] = [];
-  for await (const c of req) chunks.push(c as Buffer);
-  return Buffer.concat(chunks).toString("utf8");
-};
 const server = createServer(async (req, res) => {
-  const body = await read(req);
+  const body = (await buffer(req)).toString("utf8");
   seen.push({ url: req.url || "", body });
   if (req.url === "/v1/chat/completions") {
     res.writeHead(200, { "content-type": "text/event-stream" });
@@ -47,7 +43,7 @@ const server = createServer(async (req, res) => {
 });
 await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
 after(() => server.close());
-const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+const base = `http://127.0.0.1:${tcpAddress(server.address()).port}`;
 const ask = { messages: [{ role: "user" as const, content: "Hi" }], maxTokens: 10 };
 const lastBody = () => seen.at(-1)!.body;
 
@@ -98,13 +94,7 @@ test("FLOWPLAN_AI_REASONING_EFFORT: the environment's OpenAI-compatible provider
     assert.ok(built.ok);
     assert.equal(built.ok && built.config.reasoningEffort, "none");
     process.env.FLOWPLAN_AI_REASONING_EFFORT = "no ne";
-    const original = console.error;
-    console.error = () => {};
-    try {
-      assert.equal((await instanceAiSettings()).provider?.reasoningEffort, undefined);
-    } finally {
-      console.error = original;
-    }
+    assert.equal((await instanceAiSettings()).provider?.reasoningEffort, undefined);
     process.env.FLOWPLAN_AI_REASONING_EFFORT = "none";
     process.env.FLOWPLAN_AI_PROVIDER = "ollama";
     assert.equal((await instanceAiSettings()).provider?.reasoningEffort, undefined);

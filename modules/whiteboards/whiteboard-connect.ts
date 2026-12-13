@@ -6,6 +6,9 @@
 // (modules/whiteboards/whiteboard-model.ts): a point on a side of the element's box, kept
 // when the element moves or changes size. Without one it floats and takes
 // the point of the outline facing the other end, as before.
+import { z } from "zod";
+import { isCellText } from "@/modules/database-model/empty-value";
+import { isOneOf } from "@/modules/shared/is-one-of";
 import { sideVector, connectorGeometry } from "./whiteboard-geometry";
 import {
   anchorPoint,
@@ -17,7 +20,6 @@ import {
   type ConnectorAnchor,
   type ConnectorEnd,
   type Point,
-  type ShapeKind,
   type WhiteboardItem,
 } from "./whiteboard-model";
 import { isContainerShape, isLibraryShape, libraryDraft } from "./whiteboard-shapes-library";
@@ -35,7 +37,7 @@ export const sideMidpoint = (side: AnchorSide): ConnectorAnchor =>
 export const arrowSide = (key: string): AnchorSide | null =>
   key === "ArrowUp" ? "top" : key === "ArrowDown" ? "bottom" : key === "ArrowLeft" ? "left" : key === "ArrowRight" ? "right" : null;
 // Flowchart and BPMN shapes: connectors between them are fixed by default.
-export const isDiagramShape = (item: Pick<WhiteboardItem, "lib"> | undefined) => typeof item?.lib === "string" && /^(flow|bpmn):/.test(item.lib);
+export const isDiagramShape = (item: Pick<WhiteboardItem, "lib"> | undefined) => isCellText(item?.lib) && /^(flow|bpmn):/.test(item.lib);
 // Elements that get the arrow handles: shapes (not containers like pools,
 // lanes or groups) and sticky notes, unlocked and uncovered.
 export function connectsFrom(item: Pick<WhiteboardItem, "type" | "lib" | "locked" | "covered"> | undefined): boolean {
@@ -53,8 +55,8 @@ export function dropAnchor(target: Target, p: Point, snap: number): ConnectorAnc
   const { x, y, w, h } = target;
   if (!(w > 0 && h > 0)) return null;
   const band = Math.min(w, h) * 0.25;
-  const d: Record<AnchorSide, number> = { top: p.y - y, bottom: y + h - p.y, left: p.x - x, right: x + w - p.x };
-  const side = anchorSides.reduce((best, s) => (d[s] < d[best] ? s : best), "top" as AnchorSide);
+  const d = { top: p.y - y, bottom: y + h - p.y, left: p.x - x, right: x + w - p.x };
+  const side = anchorSides.reduce((best, s) => (d[s] < d[best] ? s : best), "top");
   if (d[side] > band) return null;
   const across = side === "top" || side === "bottom";
   const len = across ? w : h;
@@ -91,17 +93,21 @@ export function anchorAt(target: Box, p: Point): ConnectorAnchor {
   const side: AnchorSide = dy > 0 ? "bottom" : "top";
   return { x: near((cx + dx * sy - target.x) / (target.w || 1)), y: side === "top" ? 0 : 1, side };
 }
+const fraction = z.transform((value) => {
+  const n = isCellText(value) ? Number(value) : value;
+  return Number.isFinite(n) ? Number(n) : null;
+});
 // A fixed anchor from a point given as fractions of a box (draw.io's
 // exitX/exitY and entryX/entryY, Excalidraw's fixedPoint): on the nearest
 // side. null when the numbers cannot be read.
-export function anchorFromFractions(fx: unknown, fy: unknown): ConnectorAnchor | null {
-  const x = typeof fx === "string" ? Number(fx) : fx,
-    y = typeof fy === "string" ? Number(fy) : fy;
-  if (typeof x !== "number" || typeof y !== "number" || !Number.isFinite(x) || !Number.isFinite(y)) return null;
+export function anchorFromFractions(fx: z.input<typeof fraction>, fy: z.input<typeof fraction>): ConnectorAnchor | null {
+  const x = fraction.parse(fx),
+    y = fraction.parse(fy);
+  if (x === null || y === null) return null;
   const cx = Math.max(0, Math.min(1, x)),
     cy = Math.max(0, Math.min(1, y));
-  const d: Record<AnchorSide, number> = { top: cy, bottom: 1 - cy, left: cx, right: 1 - cx };
-  const side = anchorSides.reduce((best, s) => (d[s] < d[best] ? s : best), "top" as AnchorSide);
+  const d = { top: cy, bottom: 1 - cy, left: cx, right: 1 - cx };
+  const side = anchorSides.reduce((best, s) => (d[s] < d[best] ? s : best), "top");
   // Inside, away from every side: floating, as dropped in the middle.
   if (d[side] > 0.25) return null;
   return side === "top" || side === "bottom" ? { x: round(cx), y: side === "top" ? 0 : 1, side } : { x: side === "left" ? 0 : 1, y: round(cy), side };
@@ -265,17 +271,22 @@ export function pickerChoices(source: Pick<WhiteboardItem, "type" | "shape" | "l
   if (source.lib?.startsWith("flow:")) return ["lib:flow:process", "lib:flow:decision", "lib:flow:terminator"];
   return [...new Set([choiceOf(source), ...recent.filter(validChoice), "shape:rectangle", "shape:ellipse", "shape:diamond", "sticky"])].slice(0, 4);
 }
-export const validChoice = (choice: unknown): choice is ConnectChoice =>
-  typeof choice === "string" &&
+function choiceKind(choice: ConnectChoice) {
+  const kind = choice.slice(6);
+  return isOneOf(shapeKinds, kind) ? kind : null;
+}
+export const validChoice = <V>(choice: V): choice is V & ConnectChoice =>
+  isCellText(choice) &&
   (choice === "sticky" ||
-    (choice.startsWith("shape:") && (shapeKinds as readonly string[]).includes(choice.slice(6))) ||
+    (choice.startsWith("shape:") && choiceKind(choice) !== null) ||
     (choice.startsWith("lib:") && isLibraryShape(choice.slice(4))));
 // The look of an element carried over to one created from it.
 const LOOK_KEYS = ["type", "shape", "lib", "w", "h", "fill", "stroke", "strokeWidth", "textColor", "fontSize", "dashed", "ownColors", "align", "bold", "italic", "underline"] as const;
 function look(source: WhiteboardItem): ItemDraft {
-  const out: Record<string, unknown> = {};
-  for (const key of LOOK_KEYS) if (source[key] !== undefined) out[key] = source[key];
-  return { ...(out as ItemDraft), x: 0, y: 0, text: "" };
+  const { type, shape, lib, w, h, fill, stroke, strokeWidth, textColor, fontSize, dashed, ownColors, align, bold, italic, underline } = source;
+  const out: ItemDraft = { type, shape, lib, w, h, fill, stroke, strokeWidth, textColor, fontSize, dashed, ownColors, align, bold, italic, underline, x: 0, y: 0, text: "" };
+  for (const key of LOOK_KEYS) if (out[key] === undefined) delete out[key];
+  return out;
 }
 // The new element for a choice, without text (it opens for typing): the
 // source's own kind keeps its size and colours.
@@ -289,9 +300,10 @@ export function connectedDraft(source: WhiteboardItem, choice: ConnectChoice, t:
     const { id: _id, ...rest } = draft;
     return { ...rest, text: "" };
   }
-  const shape = choice.slice(6) as ShapeKind;
-  if (source.type === "shape" && !source.lib) return { ...look(source), shape };
-  return { type: "shape", shape, x: 0, y: 0, w: 160, h: 100, fill: "#ffffff", stroke: "#1f2937", strokeWidth: 2, text: "" };
+  const figureKind = choiceKind(choice);
+  if (!figureKind) return null;
+  if (source.type === "shape" && !source.lib) return { ...look(source), shape: figureKind };
+  return { type: "shape", shape: figureKind, x: 0, y: 0, w: 160, h: 100, fill: "#ffffff", stroke: "#1f2937", strokeWidth: 2, text: "" };
 }
 // The connector from a side of `source` to `target`, both ends fixed;
 // elbows between flowchart and BPMN shapes, straight otherwise.

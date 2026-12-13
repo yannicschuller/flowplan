@@ -11,6 +11,7 @@
 //   default, each rating then an ordinary study.review.
 import { z } from "zod";
 import { and, eq, gte, isNull } from "drizzle-orm";
+import type { CommandRunner } from "@/modules/platform/command-runner";
 import { orm } from "@/modules/platform/orm";
 import { reviewLogTable } from "@/modules/platform/db-schema/review-log";
 import { studyClock } from "./study-day";
@@ -35,7 +36,7 @@ const customInput = z.object({
   reschedule: z.boolean().optional(),
 });
 
-export async function studyCustom(user: Identity, raw: unknown) {
+export async function studyCustom(user: Identity, raw: Parameters<CommandRunner>[1]) {
   const input = customInput.parse(raw);
   allowSessionRead(user);
   const deck = await deckOf(user, input.pageId);
@@ -89,7 +90,7 @@ export async function studyCustom(user: Identity, raw: unknown) {
     blocked: listed.blocked,
     settings,
     params: mine.params,
-    custom: { mode, days, reschedule, ...(mode === "cram" ? { query: input.query?.trim() || "" } : {}) },
+    custom: { mode, days, reschedule, ...(mode === "cram" && { query: input.query?.trim() || "" }) },
     counts: states,
     total: cards.length,
     cards,

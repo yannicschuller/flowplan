@@ -1,3 +1,5 @@
+import { z } from "zod";
+
 // Moving a space in the sidebar (issue #48), shared by the drag and drop,
 // the "Nach oben"/"Nach unten" menu items and the settings: the new order of
 // the visible spaces, sent as "space.reorder" (modules/workspaces/space-order.ts). Pure, no
@@ -26,11 +28,12 @@ export function dropSpace(order: string[], source: string, target: string, place
 // #97 moved folding into the account (modules/ui/sidebar-folds.ts): read once to
 // take it over. Storage may be missing or refuse (private windows, blocked
 // site data).
+const collapsedId = z.string();
 export const COLLAPSED_SPACES_KEY = "flowplan-collapsed-spaces";
 export function readCollapsedSpaces(): Set<string> {
   try {
     const value = JSON.parse(localStorage.getItem(COLLAPSED_SPACES_KEY) || "[]");
-    return new Set(Array.isArray(value) ? value.filter((x): x is string => typeof x === "string").slice(0, 1000) : []);
+    return new Set(Array.isArray(value) ? value.filter((x): x is string => collapsedId.safeParse(x).success).slice(0, 1000) : []);
   } catch {
     return new Set();
   }

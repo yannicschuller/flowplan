@@ -2,7 +2,7 @@ import { readZip } from "@/modules/instance/read-zip";
 import { decode } from "@/modules/shared/xml-entities";
 
 // Text of Office Open XML and OpenDocument files for the search index.
-export const OFFICE_TYPES: Record<string, string> = {
+export const OFFICE_TYPES = {
   "application/vnd.openxmlformats-officedocument.wordprocessingml.document":
     "docx",
   "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": "xlsx",
@@ -11,9 +11,12 @@ export const OFFICE_TYPES: Record<string, string> = {
   "application/vnd.oasis.opendocument.text": "odt",
   "application/vnd.oasis.opendocument.spreadsheet": "ods",
   "application/vnd.oasis.opendocument.presentation": "odp",
-};
+} satisfies Record<string, string>;
+function typeForMime(types: Readonly<Record<string, string>>, mime: string): string | undefined {
+  return types[mime];
+}
 export function officeKind(mime: string, name: string) {
-  const byMime = OFFICE_TYPES[mime];
+  const byMime = typeForMime(OFFICE_TYPES, mime);
   if (byMime) return byMime;
   const ext = /\.([a-z]{3,4})$/i.exec(name)?.[1]?.toLowerCase();
   return ext && Object.values(OFFICE_TYPES).includes(ext) ? ext : null;

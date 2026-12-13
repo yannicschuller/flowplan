@@ -85,7 +85,7 @@ export function requireMarketplaceCheck(user: Pick<Identity, "apiScope" | "apiMa
   if (user.apiScope === "clipper" || !user.apiMarketplaceCheck) throw new HttpError(403, TOKEN_MARKETPLACE_MISSING);
 }
 
-const issue = (code: string, de: string, at?: string): CheckIssue => ({ code, de, en: englishMessage(de), ...(at ? { at } : {}) });
+const issue = (code: string, de: string, at?: string): CheckIssue => ({ code, de, en: englishMessage(de), ...(!!at && { at }) });
 // The import's own refusals, by their German message.
 const READ_CODES: [RegExp, string][] = [
   [/größer als|zu groß/i, "package_too_large"],
@@ -102,19 +102,19 @@ const READ_CODES: [RegExp, string][] = [
 ];
 const readCode = (message: string) => READ_CODES.find(([re]) => re.test(message))?.[1] ?? "package_invalid";
 
-class DryRunDone<T> extends Error {
-  constructor(readonly value: T) {
-    super("dry run rolled back");
-  }
-}
 // `fn` inside a transaction that never commits.
 async function rolledBack<T>(fn: () => Promise<T>): Promise<T> {
+  class DryRunDone extends Error {
+    constructor(readonly value: T) {
+      super("dry run rolled back");
+    }
+  }
   try {
     await transaction(async () => {
       throw new DryRunDone(await fn());
     });
   } catch (error) {
-    if (error instanceof DryRunDone) return error.value as T;
+    if (error instanceof DryRunDone) return error.value;
     throw error;
   }
   throw new Error("unreachable");
@@ -131,7 +131,8 @@ function newer(min: string, own: string) {
 
 // The workspace the dry run uses: the given one (the caller must be a member,
 // not a guest), else the first the caller owns, else one they edit.
-async function targetWorkspace(user: Identity, workspaceId: unknown): Promise<string | null> {
+type CheckOptions = { workspaceId?: unknown; dryRun?: boolean };
+async function targetWorkspace(user: Identity, workspaceId: CheckOptions["workspaceId"]): Promise<string | null> {
   if (workspaceId) {
     const wid = z.uuid().parse(workspaceId);
     await requireMember(user, wid);
@@ -252,7 +253,7 @@ async function dryRun(user: Identity, pkg: ParsedPackage, wid: string, result: C
   }
 }
 
-export async function checkPackage(user: Identity, bytes: Buffer, options: { workspaceId?: unknown; dryRun?: boolean } = {}): Promise<CheckResult> {
+export async function checkPackage(user: Identity, bytes: Buffer, options: CheckOptions = {}): Promise<CheckResult> {
   requireMarketplaceCheck(user);
   if (!allow(`marketplace-check:${user.id}`, CHECK_LIMITS.perWindow, CHECK_LIMITS.windowMs))
     throw new HttpError(429, "Zu viele Prüfungen in kurzer Zeit. Bitte später erneut versuchen.");
@@ -297,7 +298,7 @@ export async function checkPackage(user: Identity, bytes: Buffer, options: { wor
   switch (p.kind) {
     case "document":
     case "database":
-      result.creates = { templates: 1, pages: 1, files: p.files, ...(p.kind === "database" ? { fields: p.fields, views: p.views, records: p.rows } : {}) };
+      result.creates = { templates: 1, pages: 1, files: p.files, ...(p.kind === "database" && { fields: p.fields, views: p.views, records: p.rows }) };
       break;
     case "workflow": {
       const graph = parseGraph(p.data.graph);
@@ -342,7 +343,6 @@ export async function checkPackage(user: Identity, bytes: Buffer, options: { wor
       // As the token's account: a read token's scope would refuse the writes
       // that are rolled back anyway; the account's permissions still apply.
       const { apiScope: _scope, apiAi: _ai, apiMarketplaceCheck: _check, ...account } = user;
-      void [_scope, _ai, _check];
       result.dryRun.ran = await dryRun(account, pkg, wid, result);
       result.dryRun.rolledBack = result.dryRun.ran && p.kind !== "workflow";
     } catch (error) {

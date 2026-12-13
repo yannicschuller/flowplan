@@ -12,7 +12,7 @@ import { FormFlow, FormThanks } from "./form-flow";
 import { holdsFiles, useFormDraft } from "./form-draft";
 import { FormHoneypot, useFormProof } from "./form-proof";
 import { formRedirect, formSuggestionsAllowed, localizedFormTexts, protectedForm, type FormConfig } from "@/modules/database-model/form-settings";
-import type { Field } from "@/modules/shared/types";
+import type { Field, Row } from "@/modules/shared/types";
 import { cn } from "@/modules/ui/cn";
 import { formApiPath, ticketPath } from "@/modules/forms/form-paths";
 import { FORM_CARD, FORM_HEADING, FORM_HEADING_TEXT, FORM_TITLE, WELCOME } from "./survey-parts";
@@ -45,7 +45,7 @@ export default function FormClient({
   const t = useT();
   const texts = localizedFormTexts(config, t);
   // The answers sent (for the thank-you placeholders); null before sending.
-  const [done, setDone] = useState<Record<string, unknown> | null>(null),
+  const [done, setDone] = useState<Row["cells"] | null>(null),
     // Customer portal: the private link to the request.
     [ticket, setTicket] = useState<{ url: string; mailed: boolean } | "unavailable" | null>(null);
   // Signed-in people (forms that are not anonymous) can continue later.
@@ -65,11 +65,11 @@ export default function FormClient({
   // Retain one attempt in memory until confirmed. Compare the original
   // File objects, not just names or sizes. A refreshed proof is not an edit.
   const pending = useRef<{ key: string; values: string; files: File[] } | null>(null);
-  const send = async (answers: Record<string, unknown>) => {
+  const send = async (answers: Row["cells"]) => {
     const proof = guarded ? await spam.proof() : null;
     const extra = guarded ? { proof: proof ?? undefined, honeypot: honeypot.current?.value || "" } : {};
-    const files = Object.entries(answers).filter(([, v]) => holdsFiles(v));
-    const attachments = files.flatMap(([, list]) => list as File[]);
+    const files = Object.entries(answers).flatMap(([key, value]) => Array.isArray(value) && holdsFiles(value) ? [[key, value] as const] : []);
+    const attachments = files.flatMap(([, list]) => list);
     const values = JSON.stringify([token, answers]);
     const prior = pending.current;
     if (!prior || prior.values !== values || attachments.some((file, i) => file !== prior.files[i])) {
@@ -82,9 +82,13 @@ export default function FormClient({
       if (files.length) {
         const body = new FormData();
         body.set("payload", JSON.stringify({ cells: Object.fromEntries(Object.entries(answers).filter(([, v]) => !holdsFiles(v))), ...extra }));
-        for (const [key, list] of files) for (const file of list as File[]) body.append(`file:${key}`, file);
+        for (const [key, list] of files) for (const file of list) body.append(`file:${key}`, file);
         const response = await fetch(formApiPath(token), { method: "POST", headers, body });
-        result = await response.json().catch(() => null);
+        try {
+          result = await response.json();
+        } catch {
+          result = null;
+        }
         if (!response.ok && result?.error) throw new Error(serverMessage(result.error));
         if (!response.ok) result = null;
       } else {
@@ -103,7 +107,7 @@ export default function FormClient({
       throw new Error(describeError(classified, t).title);
     }
   };
-  const submit = async (answers: Record<string, unknown>) => {
+  const submit = async (answers: Row["cells"]) => {
     await send(answers);
     setDone(answers);
   };

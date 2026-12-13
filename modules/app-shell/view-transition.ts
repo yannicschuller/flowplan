@@ -33,7 +33,7 @@ const state = {
 
 function start(): StartViewTransition | null {
   if (typeof document === "undefined") return null;
-  const doc = document as Document & { startViewTransition?: StartViewTransition };
+  const doc = document;
   return typeof doc.startViewTransition === "function" ? doc.startViewTransition.bind(doc) : null;
 }
 

@@ -56,13 +56,13 @@ import { repeatSchema } from "@/modules/shared/recurrence";
 import { settingsSchema } from "@/modules/database-model/database-settings-schema";
 import { studyPrefsInput, studySettingsSchema } from "@/modules/shared/study-schema";
 import { chatFormats, hookConfigSchema, noticeEvents, templatesSchema } from "@/modules/notifications/notification-templates";
-import { ALL_SHORTCUTS, DIGIT_ACTIONS, MAX_COMBOS, type AnyShortcut } from "@/modules/ui/keymap";
+import { ALL_SHORTCUTS, DIGIT_ACTIONS, MAX_COMBOS } from "@/modules/ui/keymap";
 import { toRecordsInput } from "@/modules/whiteboards/whiteboard-ai";
 import { tasksToDatabaseInput } from "@/modules/tasks/tasks-to-database-schema";
 import { workflowEdgeSchema, workflowNodeSchema, workflowSettingsSchema } from "@/modules/workflows/graph";
 import { actionSchemas, dataRequestSchema, MAX_ITEMS, MAX_WIDGET_BYTES, MAX_WIDGETS, widgetActions, widgetConfigs, widgetKinds } from "@/modules/mobile/mobile-widget-schema";
 
-type Json = Record<string, unknown>;
+type Json = z.core.JSONSchema.JSONSchema;
 const uuid = z.uuid();
 const str = z.string().min(1).max(500);
 
@@ -71,14 +71,12 @@ const str = z.string().min(1).max(500);
 // Zod's own converter; the schema URL and the long UUID pattern (the format
 // says enough) are dropped so the document stays readable.
 export function jsonSchema(schema: z.ZodType): Json {
-  const out = z.toJSONSchema(schema, { unrepresentable: "any", io: "input" }) as Json;
+  const out: Json = z.toJSONSchema(schema, { unrepresentable: "any", io: "input" });
   delete out.$schema;
-  const tidy = (node: unknown): void => {
-    if (Array.isArray(node)) return node.forEach(tidy);
-    if (!node || typeof node !== "object") return;
-    const o = node as Json;
-    if (o.format === "uuid") delete o.pattern;
-    for (const value of Object.values(o)) tidy(value);
+  const tidy = (node: Json | unknown[]): void => {
+    if (!Array.isArray(node) && node.format === "uuid") delete node.pattern;
+    for (const value of Object.values(node))
+      if (Array.isArray(value) || z.util.isObject(value)) tidy(value);
   };
   tidy(out);
   return out;
@@ -698,7 +696,7 @@ export const commandActions: ActionDoc[] = [
   {
     action: "profile.toolbarLayoutState",
     summary: "Read the fixed formatting toolbar's layout as it applies to you",
-    description: "The caller's layout (\`toolbarLayout\`), the default it falls back to (\`standard\`: the instance's default toolbar or the built-in one) and whether the layout is the caller's own (\`custom\`) – the \`base\` for the next \`profile.toolbarLayout\`.",
+    description: "The caller's layout (`toolbarLayout`), the default it falls back to (`standard`: the instance's default toolbar or the built-in one) and whether the layout is the caller's own (`custom`) – the `base` for the next `profile.toolbarLayout`.",
     input: z.object({ action: z.literal("profile.toolbarLayoutState") }),
     result: z.object({ toolbarLayout: toolbarLayoutSchema.unwrap(), standard: toolbarLayoutSchema.unwrap(), custom: z.boolean() }),
   },
@@ -2382,8 +2380,8 @@ export const commandActions: ActionDoc[] = [
       "Replaces the whole set. Keys are actions (" + ALL_SHORTCUTS.join(", ") + "), values up to " + MAX_COMBOS + " combinations such as `Mod+Alt+N` (`Mod` is ⌘ on Apple devices, Ctrl elsewhere) or sequences of two such as `G T` (G, then T); the digit shortcuts (" + DIGIT_ACTIONS.join(", ") + ") take a chord of modifiers alone such as `Mod+Shift`, held with the digits 1 … 9 (at least Mod, Ctrl, Meta or Alt); an empty list removes the shortcut, a missing action uses its default. `{}` resets everything. Instead of `bindings`, `set` changes only the actions it names (null: back to the default), merged into the set as stored now – a shortcut changed meanwhile on another device is kept.",
     input: z.object({
       action: z.literal("shortcuts.save"),
-      bindings: z.partialRecord(z.enum(ALL_SHORTCUTS as [AnyShortcut, ...AnyShortcut[]]), z.array(z.string().max(40)).max(MAX_COMBOS)).optional(),
-      set: z.partialRecord(z.enum(ALL_SHORTCUTS as [AnyShortcut, ...AnyShortcut[]]), z.array(z.string().max(40)).max(MAX_COMBOS).nullable()).optional(),
+      bindings: z.partialRecord(z.enum(ALL_SHORTCUTS), z.array(z.string().max(40)).max(MAX_COMBOS)).optional(),
+      set: z.partialRecord(z.enum(ALL_SHORTCUTS), z.array(z.string().max(40)).max(MAX_COMBOS).nullable()).optional(),
     }),
     result: z.object({ bindings: z.record(z.string(), z.array(z.string())) }),
   },
@@ -2760,13 +2758,13 @@ const mcpRequest = z.object({
 
 // The mobile widget API: one configuration schema per kind, one body per action.
 const widgetName = (name: string) => name.replace(/(^|[.-])(\w)/g, (_, __, c: string) => c.toUpperCase());
-const widgetSchemas: Record<string, Json> = {
+const widgetSchemas = {
   ...Object.fromEntries(widgetKinds.map((kind) => [`WidgetConfig${widgetName(kind)}`, { ...jsonSchema(widgetConfigs[kind]), description: `Configuration of a \`${kind}\` widget.` }])),
   ...Object.fromEntries(
     widgetActions.map((action) => {
       const schema = jsonSchema(actionSchemas[action]);
-      const properties = { action: { type: "string", const: action }, ...((schema.properties as Json) || {}) };
-      return [`WidgetAction${widgetName(action)}`, { ...schema, properties, required: ["action", ...((schema.required as string[]) || [])] }];
+      const properties = { action: { type: "string", const: action }, ...schema.properties };
+      return [`WidgetAction${widgetName(action)}`, { ...schema, properties, required: ["action", ...(schema.required || [])] }];
     }),
   ),
   WidgetDataRequest: {
@@ -2811,9 +2809,10 @@ const widgetSchemas: Record<string, Json> = {
     required: ["at", "today", "zone", "widgets"],
   },
   WidgetAction: { oneOf: widgetActions.map((action) => ref(`WidgetAction${widgetName(action)}`)), discriminator: { propertyName: "action" } },
-};
+} satisfies Record<string, Json>;
 
-const schemas: Record<string, Json> = {
+const schemas: Record<string, Json> = {};
+Object.assign(schemas, {
   ...widgetSchemas,
   ErrorResponse: {
     type: "object",
@@ -2865,7 +2864,7 @@ const schemas: Record<string, Json> = {
     required: ["id", "workspace_id", "name", "icon", "visibility", "owner_id"],
   },
   LibraryOverview: (() => {
-    const brief = { id: { type: "string", format: "uuid" }, title: { type: "string" }, icon: { type: "string" }, kind: { type: "string" }, updatedAt: { type: "string" } };
+    const brief = { id: { type: "string", format: "uuid" }, title: { type: "string" }, icon: { type: "string" }, kind: { type: "string" }, updatedAt: { type: "string" } } satisfies Record<string, Json>;
     const shelf = {
       type: "object",
       properties: {
@@ -2886,7 +2885,7 @@ const schemas: Record<string, Json> = {
         },
       },
       required: ["id", "name", "visibility", "pages", "canManage", "books"],
-    };
+    } satisfies Json;
     return {
       type: "object",
       properties: {
@@ -2926,8 +2925,8 @@ const schemas: Record<string, Json> = {
         snippet: { type: "string" },
       },
       required: ["id", "title", "icon", "kind", "spaceId", "path"],
-    };
-    const list = { type: "array", items: hit };
+    } satisfies Json;
+    const list = { type: "array", items: hit } satisfies Json;
     return {
       type: "object",
       properties: {
@@ -2948,8 +2947,8 @@ const schemas: Record<string, Json> = {
       icon: { type: "string" },
       kind: { type: "string" },
       updatedAt: { type: "string" },
-    };
-    const page = { type: "object", properties: { ...entry, below: { type: "integer", description: "Pages below this one" } }, required: ["id", "title", "icon", "kind", "below"] };
+    } satisfies Record<string, Json>;
+    const page = { type: "object", properties: { ...entry, below: { type: "integer", description: "Pages below this one" } }, required: ["id", "title", "icon", "kind", "below"] } satisfies Json;
     return {
       type: "object",
       properties: {
@@ -3338,10 +3337,10 @@ const schemas: Record<string, Json> = {
     required: ["action"],
     additionalProperties: true,
   },
-};
+} satisfies Record<string, Json>);
 // Workflows (#168): the graph format (modules/workflows/graph.ts) and what the routes answer.
-const loose = (properties: Record<string, Json>, required: string[] = []): Json => ({ type: "object", properties, ...(required.length ? { required } : {}), additionalProperties: true });
-const person: Json = { type: ["object", "null"], properties: { id: { type: "string" }, name: { type: "string" }, email: { type: "string" } } };
+const loose = (properties: Record<string, Json>, required: string[] = []) => ({ type: "object", properties, ...(!!required.length && { required }), additionalProperties: true } satisfies Json);
+const person = { type: ["object", "null"], properties: { id: { type: "string" }, name: { type: "string" }, email: { type: "string" } } } satisfies Json;
 Object.assign(schemas, {
   WorkflowNode: { ...jsonSchema(workflowNodeSchema), description: "A node: `type` from the catalogue (GET /api/workflows/catalog), `config` per its schema; ids n_ + 6–12 of [a-z0-9]; labels unique, without . | { } [ ]." },
   WorkflowEdge: { ...jsonSchema(workflowEdgeSchema), description: "A connection from a node's output port to another node's input." },
@@ -3392,7 +3391,7 @@ Object.assign(schemas, {
     ["format", "version", "graph"],
   ),
 });
-const okSchema = (): Json => ({ type: "object", properties: { ok: { type: "boolean" } }, required: ["ok"] });
+const okSchema = () => ({ type: "object", properties: { ok: { type: "boolean" } }, required: ["ok"] } satisfies Json);
 
 for (const a of commandActions) {
   const name = commandSchemaName(a.action);
@@ -3419,23 +3418,23 @@ type Op = {
   security?: "token" | "none" | "metrics" | "device";
   write?: boolean;
 };
-const errorText: Record<number, string> = {
-  400: "Invalid input (`details` lists the validation messages)",
-  401: "No or invalid token",
-  403: "Not allowed: no access, a read token on a write request, or an action tokens may not take",
-  404: "Not found",
-  409: "Conflict: the page is locked, the version is stale or a limit is reached",
-  410: "Gone: the file or upload is no longer there",
-  411: "The request must state its Content-Length",
-  413: "Request too large",
-  422: "The Idempotency-Key was already used for a different request",
-  423: "Locked: the instance is read-only for an instance move, or has moved (the message names the new address); or the page lies behind a journal PIN or is protected (\"This page is protected\" – tokens never unlock protected pages)",
-  415: "Unsupported file type",
-  428: "Consent required: the workspace asks to confirm that everyone recorded agreed (`consent: true`)",
-  429: "Too many requests; wait for `Retry-After` seconds (MCP) or try again later",
-  501: "Not set up on this instance (e.g. no transcription service)",
-  503: "Not healthy",
-};
+const errorText = new Map<number, string>([
+  [400, "Invalid input (`details` lists the validation messages)"],
+  [401, "No or invalid token"],
+  [403, "Not allowed: no access, a read token on a write request, or an action tokens may not take"],
+  [404, "Not found"],
+  [409, "Conflict: the page is locked, the version is stale or a limit is reached"],
+  [410, "Gone: the file or upload is no longer there"],
+  [411, "The request must state its Content-Length"],
+  [413, "Request too large"],
+  [422, "The Idempotency-Key was already used for a different request"],
+  [423, "Locked: the instance is read-only for an instance move, or has moved (the message names the new address); or the page lies behind a journal PIN or is protected (\"This page is protected\" – tokens never unlock protected pages)"],
+  [415, "Unsupported file type"],
+  [428, "Consent required: the workspace asks to confirm that everyone recorded agreed (`consent: true`)"],
+  [429, "Too many requests; wait for `Retry-After` seconds (MCP) or try again later"],
+  [501, "Not set up on this instance (e.g. no transcription service)"],
+  [503, "Not healthy"],
+]);
 const p = (name: string, description: string, schema: Json = { type: "string", format: "uuid" }): Param => ({ name, in: "path", required: true, description, schema });
 const q = (name: string, description: string, schema: Json = { type: "string" }, required = false): Param => ({ name, in: "query", required, description, schema });
 const workspace = q("workspace", "Workspace ID", { type: "string", format: "uuid" }, true);
@@ -3466,7 +3465,7 @@ const operations: { path: string; method: "get" | "post" | "put" | "delete"; op:
   { path: "/api/scheduling/freebusy", method: "get", op: { id: "schedulingFreeBusy", tag: "Workspace", summary: "When members are busy", description: `Busy blocks (start and end, epoch ms) of up to 30 members over at most 62 days – from their meetings, their connected calendars and calendar records that name them – never titles or sources. Someone who switched it off shows \`shared: false\` without blocks. With \`duration\` (minutes) and \`zone\`: free \`slots\` for everyone on weekdays, 8–18 h. Full members only. ${noStore}`, params: [workspace, q("users", "Member ids, comma-separated", { type: "string" }, true), q("from", "Start (epoch ms)", { type: "integer" }, true), q("to", "End (epoch ms)", { type: "integer" }, true), q("duration", "Length of a free slot in minutes", { type: "integer" }), q("zone", "IANA time zone of the working hours", { type: "string" }), q("except", "A meeting whose own times are not busy", { type: "string", format: "uuid" })], ok: { schema: { type: "object", additionalProperties: true }, description: "Busy blocks and free slots" }, errors: [400, 401, 403] } },
   { path: "/api/scheduling/status", method: "get", op: { id: "schedulingStatus", tag: "Workspace", summary: "Whether someone is in a meeting", description: `\`status: "meeting"\` while a meeting runs that the member organises or accepted, with \`until\` – never which meeting. Only about people you share a workspace with as a full member. ${noStore}`, params: [q("user", "User ID", { type: "string", format: "uuid" }, true)], ok: { schema: { type: "object", additionalProperties: true }, description: "Status" }, errors: [400, 401, 404] } },
   { path: "/api/chat/search", method: "get", op: { id: "chatSearch", tag: "Workspace", summary: "Search chat messages", description: `Messages containing all words of \`q\`, newest first, in the conversations you may read – never of end-to-end encrypted spaces. ${noStore}`, params: [workspace, q("q", "Search words", { type: "string" }, true)], ok: { schema: { type: "object", additionalProperties: true }, description: "Matches" }, errors: [400, 401, 403] } },
-  { path: "/api/search", method: "get", op: { id: "search", tag: "Workspace", summary: "Full-text search", description: `Pages, records, comments and file contents of a workspace. In \`q\`, \`#tag\` (or \`#"two words"\`) keeps pages with that tag, \`-#tag\` leaves them out – a tag named as a path counts as each of its ancestors (\`#Health\` also finds \`Health/Skin/Eczema\`, #1045) –, and \`name:value\` compares a page property (text contains; select and multiselect equal an option; numbers and dates also \`>\`, \`<\`, \`>=\`, \`<=\`, \`a..b\`; checkboxes yes/no; people by name or \`me\`; \`name:*\` set, \`name:-\` empty). Tokens that name no tag or property are searched as words; with only tokens, the matching pages are listed by last change. Also \`OR\` (or \`|\`), \`AND\` (implicit), \`NOT\` or \`-\` before any term or group, parentheses (NOT binds tightest, then AND, then OR), \`created_by:\`/\`creator:\` and \`updated_by:\`/\`editor:\` (a name or \`me\`), \`created:\` and \`updated:\` (\`2026-03\`, \`>2026-01-01\`, \`a..b\`, \`-7d\`, \`-2w\`, \`-3m\`, \`-1y\`, \`today\`, \`yesterday\`, \`this-week\`, \`last-week\`, \`this-month\`, \`last-month\`, \`this-year\`, \`last-year\`), \`type:document|database|whiteboard|record\`, \`in:\"Space name\"\` and \`title:\`; such queries list the matching pages and records (without snippets) by last change. ${noStore}`, params: [workspace, q("q", "Search words", { type: "string" }, true), q("kind", "Only this kind", { type: "string", enum: ["all", "document", "database", "whiteboard", "row", "comment", "file"], default: "all" }), q("space", "Only in this space", { type: "string", format: "uuid" }), q("days", "0: leave out journal days (they are ranked after other pages otherwise)", { type: "string", enum: ["0", "1"] }), q("tz", "IANA time zone for relative dates such as created:today (default UTC)"), q("sort", "`relevance`: the best match – text relevance (exact and prefix title matches first) plus your own visits, recent edits and favourites; `edited`/`created`: newest first", { type: "string", enum: ["relevance", "edited", "created"], default: "relevance" }), q("archived", "1: include archived pages (left out by default)", { type: "string", enum: ["0", "1"] })], ok: { schema: { type: "array", items: ref("SearchResult") }, description: "Matches" }, errors: [400, 401, 403] } },
+  { path: "/api/search", method: "get", op: { id: "search", tag: "Workspace", summary: "Full-text search", description: `Pages, records, comments and file contents of a workspace. In \`q\`, \`#tag\` (or \`#"two words"\`) keeps pages with that tag, \`-#tag\` leaves them out – a tag named as a path counts as each of its ancestors (\`#Health\` also finds \`Health/Skin/Eczema\`, #1045) –, and \`name:value\` compares a page property (text contains; select and multiselect equal an option; numbers and dates also \`>\`, \`<\`, \`>=\`, \`<=\`, \`a..b\`; checkboxes yes/no; people by name or \`me\`; \`name:*\` set, \`name:-\` empty). Tokens that name no tag or property are searched as words; with only tokens, the matching pages are listed by last change. Also \`OR\` (or \`|\`), \`AND\` (implicit), \`NOT\` or \`-\` before any term or group, parentheses (NOT binds tightest, then AND, then OR), \`created_by:\`/\`creator:\` and \`updated_by:\`/\`editor:\` (a name or \`me\`), \`created:\` and \`updated:\` (\`2026-03\`, \`>2026-01-01\`, \`a..b\`, \`-7d\`, \`-2w\`, \`-3m\`, \`-1y\`, \`today\`, \`yesterday\`, \`this-week\`, \`last-week\`, \`this-month\`, \`last-month\`, \`this-year\`, \`last-year\`), \`type:document|database|whiteboard|record\`, \`in:"Space name"\` and \`title:\`; such queries list the matching pages and records (without snippets) by last change. ${noStore}`, params: [workspace, q("q", "Search words", { type: "string" }, true), q("kind", "Only this kind", { type: "string", enum: ["all", "document", "database", "whiteboard", "row", "comment", "file"], default: "all" }), q("space", "Only in this space", { type: "string", format: "uuid" }), q("days", "0: leave out journal days (they are ranked after other pages otherwise)", { type: "string", enum: ["0", "1"] }), q("tz", "IANA time zone for relative dates such as created:today (default UTC)"), q("sort", "`relevance`: the best match – text relevance (exact and prefix title matches first) plus your own visits, recent edits and favourites; `edited`/`created`: newest first", { type: "string", enum: ["relevance", "edited", "created"], default: "relevance" }), q("archived", "1: include archived pages (left out by default)", { type: "string", enum: ["0", "1"] })], ok: { schema: { type: "array", items: ref("SearchResult") }, description: "Matches" }, errors: [400, 401, 403] } },
   { path: "/api/content", method: "get", op: { id: "contentManager", tag: "Workspace", summary: "Pages that need upkeep (content manager)", description: `One filter at a time: \`stale\` – not edited for \`months\` months; \`unowned\` – no owner, or the owner left the workspace or was disabled; \`overdue\` – the review date has come; \`archived\` – archived pages (each once, with \`subPages\` archived with it). Journal days are left out of \`stale\` and \`unowned\`. With \`space\` the list of one space: its managers (workspace owners, the space's owner) see every filter, every member its archive. Without \`space\` the whole workspace, for its owners. Lists only pages you may read; \`editable\` says whether you may change one. Bulk actions: \`pages.bulk\` with \`operation\` \`archive\`, \`unarchive\`, \`owner\` (\`ownerId\`) or \`review\` (\`reviewAt\`, \`everyDays\`) via POST /api/command – pages you may not change are skipped and counted. ${noStore}`, params: [workspace, q("space", "Only this space", { type: "string", format: "uuid" }), q("filter", "Which pages", { type: "string", enum: ["stale", "unowned", "overdue", "archived"], default: "stale" }), q("months", "For `stale`: not edited for this many months (1–120)", { type: "integer", default: 6 }), q("offset", "Skip this many (pagination)", { type: "integer", default: 0 }), q("limit", "At most this many (1–200)", { type: "integer", default: 50 })], ok: { schema: { type: "object", properties: { filter: { type: "string" }, items: { type: "array", items: { type: "object", properties: { id: { type: "string" }, title: { type: "string" }, icon: { type: "string" }, kind: { type: "string" }, spaceId: { type: "string" }, path: { type: "array", items: { type: "string" } }, updatedAt: { type: "string" }, ownerId: { type: ["string", "null"] }, ownerName: { type: ["string", "null"] }, ownerGone: { type: "boolean" }, reviewAt: { type: ["string", "null"] }, reviewEveryDays: { type: ["integer", "null"] }, verifiedAt: { type: ["string", "null"] }, archivedAt: { type: ["string", "null"] }, archivedBy: { type: ["string", "null"] }, subPages: { type: "integer" }, editable: { type: "boolean" } }, required: ["id", "title", "spaceId", "editable"] } }, total: { type: "integer" }, next: { type: ["integer", "null"], description: "The offset of the next page, null at the end" }, capped: { type: "boolean", description: "More candidates than the 5000 looked at: total is a lower bound" } }, required: ["filter", "items", "total", "next"] }, description: "The pages of this filter" }, errors: [400, 401, 403, 404] } },
   { path: "/api/library", method: "get", op: { id: "library", tag: "Workspace", summary: "The workspace's library", description: `Every space shown as a library (“Show as library”, \`library\` of \`space.update\`) is a shelf; its top-level pages are the books. \`personal\` are your own private spaces, \`shared\` the team's spaces and private spaces shared with you, in the sidebar's order. A book lists its pages (its own page included), the number of chapters and its latest change; \`GET /api/spaces/{spaceId}/library\` has the chapters and pages. \`continueReading\`: per book the page you visited last, most recent first (at most 6). Only pages you may read – permissions are those of the spaces and pages (space access per person and group, “Share” of a page), there is no separate library permission; \`canManage\` says whether you may change who can see a shelf (\`space.update\`, \`grant.set\`). ${noStore}`, params: [workspace], ok: { schema: ref("LibraryOverview"), description: "Shelves with their books" }, errors: [401, 403] } },
   { path: "/api/library/search", method: "get", op: { id: "librarySearch", tag: "Workspace", summary: "Search the library", description: `Searches all shelves at once and groups the hits by level: \`shelves\` (space names), \`books\` and \`chapters\` (titles of top-level pages and their sub-pages) and \`pages\` – titles further down, then text, records, comments and files of any page of a book, with a snippet (matches between U+0002 and U+0003). Titles match the words of \`q\` (whole and leading matches first, then the tree's order); the content comes from the full-text search (\`GET /api/search\`, same query language, journal days left out) limited to the shelves. \`path\` leads from the shelf down to the hit's parent (for a record, comment or file: to its page). At most 50 hits per group; \`total\` counts them all. Same permissions as the search. ${noStore}`, params: [workspace, q("q", "Search words and filters", { type: "string" }, true), q("tz", "IANA time zone for relative dates such as created:today (default UTC)")], ok: { schema: ref("LibrarySearch"), description: "Hits grouped by level" }, errors: [400, 401, 403] } },
@@ -3505,7 +3504,7 @@ const operations: { path: string; method: "get" | "post" | "put" | "delete"; op:
   { path: "/api/capture/targets", method: "get", op: { id: "desktopCaptureTargets", tag: "Workspace", summary: "Where quick capture can save", description: `For the desktop app's quick capture: the inbox (null when none is set), every database and document you may add to and the journals you may write in (today's entry), with what the shorthand fills in a database and its record templates. Pages of end-to-end encrypted spaces are never targets (\`encryptedExcluded\` counts them). \`voice\`: the instance transcribes voice notes; \`suggest\`: AI suggestions on the server and/or the device. ${noStore}`, ok: { schema: { type: "object", properties: { inbox: { type: ["object", "null"] }, targets: { type: "array", items: { type: "object" } }, encryptedExcluded: { type: "integer" }, voice: { type: "boolean" }, suggest: { type: ["object", "null"] }, maxFiles: { type: "integer" }, maxUploadMb: { type: "number" } }, required: ["inbox", "targets"], additionalProperties: true }, description: "Targets" }, errors: [401, 403] } },
   { path: "/api/capture/preview", method: "post", op: { id: "capturePreview", tag: "Workspace", summary: "Quick capture shorthand as chips", description: "Reads a text like `Angebot schreiben morgen 15 Uhr #kunde @anna !hoch >Website` (German, English, French) for a target: a due date with time, an end (`15:00-15:30`, `von 15 bis 16 Uhr`, `for 30m`, `für 2 Std.`, `pendant 1h`: chip kind `end`, into the end date property a calendar or timeline view pairs with the start property, else the only date property named like an end), tags, a person, a priority and linked records – each mapped to a property the target database has, or left as text. `>Title` links a record of a relation property's database you may read (`>Projekt: 094 - Højkant` names the property): the exact title first – the longest that follows `>` –, else a title starting with or containing the words; case and accents do not count. When it may mean more than one record the chip stays text and carries `candidates` (`field`, `id`, `title`). Chip ids in `literal` stay text. `task` in the answer says whether it is saved as a task: with `task`, and always into your own page \"Aufgaben\"/\"Tasks\" of My tasks. Nothing is saved.", body: { content: "application/json", schema: { type: "object", properties: { targetId: { type: "string" }, text: { type: "string", maxLength: 20000 }, today: { type: "string", format: "date" }, literal: { type: "array", items: { type: "string" }, maxItems: 50 }, task: { type: "boolean" }, locale: { type: "string", enum: ["de", "en", "fr"] } }, required: ["text", "today"], additionalProperties: false }, required: true }, ok: { schema: { type: "object", properties: { title: { type: "string" }, text: { type: "string" }, task: { type: "boolean" }, chips: { type: "array", items: { type: "object" } } }, required: ["chips"], additionalProperties: true }, description: "Title, text and chips" }, errors: [400, 401, 403, 404, 409] } },
   { path: "/api/capture/save", method: "post", op: { id: "captureSave", tag: "Workspace", summary: "Save a quick capture", description: "JSON, or multipart/form-data with the fields and up to 10 `file` parts (images, PDFs, Markdown or text files – their text –, a voice note with `transcribe`). The shorthand is read again (`parse`, `literal`) with the capturing computer's `today` and `timeZone`. Into a database as a record (properties from the shorthand, `templateId` for a record template, accepted AI values in `cells`, values set with \"+ Property\" in `fields` – by property id, as `GET /api/capture/fields` lists them, each checked with your rights; one that does not fit is left out and named in `skipped`), appended to a page, or to today's journal entry (a journal's id). With `task` the first line becomes an open task; into your own page \"Aufgaben\"/\"Tasks\" of My tasks it always does. Its due date is the one the text names (`heute`, `morgen 15 Uhr`, `today` …); without one it is due today unless `dueToday` is `false` (the desktop app's \"As a task\", flowplan#1032), then it has no date. Send an `Idempotency-Key`: a retry saves nothing twice.", write: true, body: { content: "application/json", schema: { type: "object", properties: { targetId: { type: "string" }, text: { type: "string", maxLength: 20000 }, parse: { type: "boolean" }, literal: { type: "array", items: { type: "string" } }, task: { type: "boolean" }, dueToday: { type: "boolean", default: true }, today: { type: "string", format: "date" }, timeZone: { type: "string" }, locale: { type: "string", enum: ["de", "en", "fr"] }, url: { type: "string", maxLength: 2000 }, linkTitle: { type: "string" }, linkDescription: { type: "string" }, linkProvider: { type: "string" }, linkImage: { type: "string" }, templateId: { type: "string" }, transcribe: { type: "boolean" }, cells: { type: "object", additionalProperties: true }, fields: { type: "object", additionalProperties: true } }, required: ["today"], additionalProperties: false }, required: true }, ok: { schema: { type: "object", properties: { ok: { type: "boolean" }, kind: { type: "string", enum: ["record", "append"] }, pageId: { type: "string" }, rowId: { type: "string" }, url: { type: "string" }, title: { type: "string" }, undo: { type: "object" }, files: { type: "array", items: { type: "string" } }, skipped: { type: "array", items: { type: "string" } } }, required: ["ok", "kind", "pageId", "url"], additionalProperties: true }, description: "Where it was saved" }, errors: [400, 401, 403, 404, 409, 413, 422, 423] } },
-  { path: "/api/capture/fields", method: "get", op: { id: "captureFields", tag: "Workspace", summary: "Properties quick capture can set", description: `For \"+ Property\" in quick capture: the properties of the target database you may set in a capture – visible and writable for you, not the title, nothing computed (formula, rollup, created/changed, ID, progress, time), no AI properties, no files; a relation only to a database you may read. Per property \`options\` (select, multi-select), \`multiple\` (person, relation), \`noTime\` and \`timeFormat: "12"\` (date; times otherwise in 24 hours), \`relation.title\` (the linked database); \`members\` for person properties. A page or a journal has none. ${noStore}`, params: [q("target", "A target id from GET /api/capture/targets, or \"inbox\" (the default)", { type: "string" })], ok: { schema: { type: "object", properties: { target: { type: "object" }, fields: { type: "array", items: { type: "object", properties: { id: { type: "string" }, name: { type: "string" }, type: { type: "string" }, options: { type: "array", items: { type: "string" } }, multiple: { type: "boolean" }, noTime: { type: "boolean" }, timeFormat: { type: "string", enum: ["12"] }, relation: { type: "object" } }, required: ["id", "name", "type"], additionalProperties: true } }, members: { type: "array", items: { type: "object" } } }, required: ["fields"], additionalProperties: true }, description: "Properties" }, errors: [400, 401, 403, 404, 409, 423] } },
+  { path: "/api/capture/fields", method: "get", op: { id: "captureFields", tag: "Workspace", summary: "Properties quick capture can set", description: `For "+ Property" in quick capture: the properties of the target database you may set in a capture – visible and writable for you, not the title, nothing computed (formula, rollup, created/changed, ID, progress, time), no AI properties, no files; a relation only to a database you may read. Per property \`options\` (select, multi-select), \`multiple\` (person, relation), \`noTime\` and \`timeFormat: "12"\` (date; times otherwise in 24 hours), \`relation.title\` (the linked database); \`members\` for person properties. A page or a journal has none. ${noStore}`, params: [q("target", "A target id from GET /api/capture/targets, or \"inbox\" (the default)", { type: "string" })], ok: { schema: { type: "object", properties: { target: { type: "object" }, fields: { type: "array", items: { type: "object", properties: { id: { type: "string" }, name: { type: "string" }, type: { type: "string" }, options: { type: "array", items: { type: "string" } }, multiple: { type: "boolean" }, noTime: { type: "boolean" }, timeFormat: { type: "string", enum: ["12"] }, relation: { type: "object" } }, required: ["id", "name", "type"], additionalProperties: true } }, members: { type: "array", items: { type: "object" } } }, required: ["fields"], additionalProperties: true }, description: "Properties" }, errors: [400, 401, 403, 404, 409, 423] } },
   { path: "/api/capture/records", method: "get", op: { id: "captureRecords", tag: "Workspace", summary: "Records for a relation in quick capture", description: `Up to 20 records of the database a relation property (\`field\`, from GET /api/capture/fields) links to, whose title contains every word of \`q\` (case and accents do not count) – the exact title first, then titles starting with it; without \`q\` the most recently changed. Only records you may read. ${noStore}`, params: [q("target", "A target id, or \"inbox\"", { type: "string" }), q("field", "The relation property's id", { type: "string" }), q("q", "Words of the title", { type: "string" })], ok: { schema: { type: "object", properties: { records: { type: "array", items: { type: "object", properties: { id: { type: "string" }, title: { type: "string" } }, required: ["id", "title"] } } }, required: ["records"] }, description: "Records" }, errors: [400, 401, 403, 404, 409, 423] } },
   { path: "/api/capture/undo", method: "post", op: { id: "captureUndo", tag: "Workspace", summary: "Take a quick capture back", description: "A captured record goes to the trash (your own only); appended blocks are removed while they are still the last ones, unchanged (`undo` from the save's answer).", write: true, body: { content: "application/json", schema: { type: "object", properties: { kind: { type: "string", enum: ["record", "append"] }, pageId: { type: "string", format: "uuid" }, rowId: { type: "string", format: "uuid" }, blocks: { type: "integer" }, digest: { type: "string" } }, required: ["kind", "pageId"] }, required: true }, ok: { schema: { type: "object", properties: { undone: { type: "boolean" }, reason: { type: "string" } }, required: ["undone"] }, description: "Whether it was taken back" }, errors: [400, 401, 403, 404, 409] } },
   { path: "/api/synced", method: "get", op: { id: "syncedBlocks", tag: "Workspace", summary: "Synced blocks of a workspace", params: [workspace], ok: { schema: { type: "object", properties: { blocks: { type: "array", items: { type: "object", additionalProperties: true } } }, required: ["blocks"] }, description: "Blocks" }, errors: [400, 401, 403] } },
@@ -3697,7 +3696,8 @@ const operations: { path: string; method: "get" | "post" | "put" | "delete"; op:
 // Route handlers under app/api that the specification leaves out on purpose:
 // they are not for API tokens. tests/openapi.test.ts checks that every
 // other handler has at least one path here.
-export const routesOutsideSpec: Record<string, string> = {
+export const routesOutsideSpec: Record<string, string> = {};
+Object.assign(routesOutsideSpec, {
   "app/api/health/live/handler.ts": "Liveness probe for orchestrators (Kubernetes, load balancers); /api/health is the documented check",
   "app/api/health/ready/handler.ts": "Readiness probe for orchestrators (database, and in cluster mode Redis and object storage); /api/health is the documented check",
   "app/api/issue-sync/hook/[token]/handler.ts": "GitHub/GitLab/Forgejo issue webhooks, verified by their own token and signature",
@@ -3758,7 +3758,7 @@ export const routesOutsideSpec: Record<string, string> = {
   "app/api/whiteboards/[id]/links/handler.ts": "Link cards on whiteboards of the browser app (the preview with its pictures stored as files of the board)",
   "app/api/webhooks/livekit/handler.ts": "LiveKit's webhooks for calls with the media server (#954), signed with LIVEKIT_API_SECRET",
   "app/api/webhooks/slack/[id]/handler.ts": "Slack Event Subscriptions of a Slack webhook, signed with its signing secret",
-};
+} satisfies Record<string, string>);
 
 const appBase = () => (process.env.APP_URL || "http://localhost:3000").replace(/\/$/, "");
 
@@ -3799,38 +3799,37 @@ const idempotencyKeyParam: Param = {
   schema: { type: "string", pattern: "^[A-Za-z0-9_-]{8,128}$" },
 };
 
-function operation(o: Op): Json {
-  const responses: Json = {};
+function operation(o: Op) {
+  const responses: Record<string, { description: string; content?: Record<string, { schema?: Json }>; headers?: Record<string, { description: string; schema: Json }> }> = {};
   const ok = o.ok || { description: "OK" };
   const idempotent = idempotentOperations.has(o.id);
   responses[String(ok.status || 200)] = {
     description: ok.description,
-    ...(ok.schema || ok.content ? { content: { [ok.content || "application/json"]: ok.schema ? { schema: ok.schema } : {} } } : {}),
-    ...(idempotent
-      ? { headers: { "Idempotent-Replayed": { description: "`true` when the answer is the stored one of an earlier request with the same Idempotency-Key.", schema: { type: "string", enum: ["true"] } } } }
-      : {}),
+    ...(!!(ok.schema || ok.content) && { content: { [ok.content || "application/json"]: ok.schema ? { schema: ok.schema } : {} } }),
+    ...(idempotent &&
+        { headers: { "Idempotent-Replayed": { description: "`true` when the answer is the stored one of an earlier request with the same Idempotency-Key.", schema: { type: "string", enum: ["true"] } } } }),
   };
   // Every change may meet an instance that is read-only for a move (423).
   const errors = [...new Set([...(o.errors ?? [400, 401, 403, 404]), ...(idempotent ? [409, 422] : []), ...(o.write ? [423] : [])])];
   const params = [...(o.params || []), ...(idempotent ? [idempotencyKeyParam] : [])];
-  for (const status of [...errors].sort()) responses[String(status)] = { description: errorText[status] || "Error", content: { "application/json": { schema: ref("ErrorResponse") } } };
+  for (const status of [...errors].sort()) responses[String(status)] = { description: errorText.get(status) || "Error", content: { "application/json": { schema: ref("ErrorResponse") } } };
   return {
     operationId: o.id,
     tags: [o.tag],
     summary: o.summary,
-    ...(o.description ? { description: o.description } : {}),
-    ...(params.length ? { parameters: params.map((prm) => ({ name: prm.name, in: prm.in, required: !!prm.required, ...(prm.description ? { description: prm.description } : {}), schema: prm.schema })) } : {}),
-    ...(o.body ? { requestBody: { required: o.body.required !== false, ...(o.body.description ? { description: o.body.description } : {}), content: { [o.body.content]: { schema: o.body.schema } } } } : {}),
+    ...(!!o.description && { description: o.description }),
+    ...(!!params.length && { parameters: params.map((prm) => ({ name: prm.name, in: prm.in, required: !!prm.required, ...(!!prm.description && { description: prm.description }), schema: prm.schema })) }),
+    ...(!!o.body && { requestBody: { required: o.body.required !== false, ...(!!o.body.description && { description: o.body.description }), content: { [o.body.content]: { schema: o.body.schema } } } }),
     responses,
     security: o.security === "none" ? [] : o.security === "metrics" ? [{ metricsToken: [] }] : o.security === "device" ? [{ deviceToken: [] }] : [{ bearerAuth: [] }],
-    ...(o.write ? { "x-write-token": true } : {}),
-    ...(idempotent ? { "x-idempotent": true } : {}),
+    ...(!!o.write && { "x-write-token": true }),
+    ...(idempotent && { "x-idempotent": true }),
   };
 }
 
 // `exactVersion: false` for readers without a session (modules/admin/instance-disclosure.ts).
 export function openApiDocument(options: { exactVersion?: boolean } = {}): Json {
-  const paths: Record<string, Json> = {};
+  const paths: Record<string, Record<string, ReturnType<typeof operation>>> = {};
   for (const { path, method, op } of operations) (paths[path] ||= {})[method] = operation(op);
   const tags = [
     { name: "Instance", description: "Facts about this installation, without a token." },

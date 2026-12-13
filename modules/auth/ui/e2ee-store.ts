@@ -5,7 +5,8 @@
 // the auto-lock after inactivity forgets them, and the passphrase never
 // leaves this tab.
 import { useSyncExternalStore } from "react";
-import { api } from "@/modules/ui/ui/ui";
+import { AuthNotice, authMessage } from "./auth-action";
+import { api, reportError } from "@/modules/ui/ui/ui";
 import * as e2ee from "@/modules/auth/e2ee";
 import { tr as t } from "@/modules/i18n/locale-tag";
 import type { EmergencyOverview, EmergencyRewrap } from "@/modules/auth/emergency-kinds";
@@ -28,6 +29,7 @@ type OpenSpace = { info: SpaceInfo; keys: Map<number, e2ee.SpaceKey> };
 
 let identity: ServerIdentity | null | undefined;
 let userId = "";
+let identitySession = 0;
 let privateKey: CryptoKey | null = null;
 const spaces = new Map<string, OpenSpace>();
 const opening = new Map<string, Promise<OpenSpace | null>>();
@@ -43,7 +45,7 @@ function subscribe(listener: () => void) {
   listeners.add(listener);
   return () => listeners.delete(listener);
 }
-const server = { identity: undefined as ServerIdentity | null | undefined, unlocked: false, revision: 0 };
+const server: typeof snapshot = { identity: undefined, unlocked: false, revision: 0 };
 export function useE2ee() {
   return useSyncExternalStore(subscribe, () => snapshot, () => server);
 }
@@ -69,12 +71,12 @@ export function setAutoLockMinutes(minutes: number) {
 let lastActivity = Date.now();
 let watching = false;
 function watchActivity() {
-  if (watching || typeof window === "undefined") return;
+  if (watching || globalThis.window === undefined) return;
   watching = true;
   const seen = () => (lastActivity = Date.now());
   for (const type of ["keydown", "pointerdown", "wheel", "touchstart"]) window.addEventListener(type, seen, { passive: true, capture: true });
   setInterval(() => {
-    if (privateKey && Date.now() - lastActivity > autoLockMinutes() * 60_000) void lockSoon();
+    if (privateKey && Date.now() - lastActivity > autoLockMinutes() * 60_000) lockSoon().catch((cause) => reportError(authMessage(cause)));
   }, 15_000);
 }
 
@@ -82,12 +84,15 @@ function watchActivity() {
 
 export async function loadIdentity(user: string, force = false) {
   if (userId !== user) {
-    lock();
     identity = undefined;
     userId = user;
+    identitySession++;
+    lock();
   }
   if (identity !== undefined && !force) return identity;
+  const session = identitySession;
   const result = await api<{ identity: ServerIdentity | null }>("/api/e2ee/identity");
+  if (session !== identitySession) return undefined;
   identity = result.identity;
   changed();
   return identity;
@@ -101,8 +106,12 @@ export function beforeLock(flush: () => Promise<void>) {
   };
 }
 export async function lockSoon() {
-  if (privateKey && flushers.size)
-    await Promise.race([Promise.all([...flushers].map((flush) => flush().catch(() => {}))), new Promise((done) => setTimeout(done, 3000))]);
+  const current = privateKey;
+  if (current && flushers.size) {
+    const pending = Promise.allSettled([...flushers].map(async (flush) => flush()));
+    await Promise.race([pending, new Promise((done) => setTimeout(done, 3000))]);
+    if (current !== privateKey) return;
+  }
   lock();
 }
 export function lock() {
@@ -120,27 +129,29 @@ function unlocked(key: CryptoKey) {
   changed();
   // Space keys a trusted contact still waits for (#281): sealed now, the
   // next time the holder is here and unlocked.
-  void syncEmergencyKeys().catch(() => {});
+  syncEmergencyKeys().catch((cause) => {
+    if (privateKey === key) reportError(authMessage(cause), { background: true });
+  });
 }
 export async function unlock(passphrase: string) {
-  if (!identity) throw new Error(t("Die Verschlüsselung ist noch nicht eingerichtet.", "Encryption is not set up yet."));
+  if (!identity) throw new AuthNotice(t("Die Verschlüsselung ist noch nicht eingerichtet.", "Encryption is not set up yet."));
   try {
     unlocked(await e2ee.importPrivateKey(await e2ee.unwrapWithPassphrase(identity.wrappedPrivate, passphrase)));
   } catch (error) {
-    if (error instanceof e2ee.DecryptError) throw new Error(t("Die Passphrase stimmt nicht.", "The passphrase is wrong."));
+    if (error instanceof e2ee.DecryptError) throw new AuthNotice(t("Die Passphrase stimmt nicht.", "The passphrase is wrong."));
     throw error;
   }
 }
 // The recovery key opens the private key; a new passphrase replaces the old one.
 export async function recover(recoveryKey: string, newPassphrase: string) {
-  if (!identity) throw new Error(t("Die Verschlüsselung ist noch nicht eingerichtet.", "Encryption is not set up yet."));
+  if (!identity) throw new AuthNotice(t("Die Verschlüsselung ist noch nicht eingerichtet.", "Encryption is not set up yet."));
   const recovery = e2ee.parseRecoveryKey(recoveryKey);
-  if (!recovery) throw new Error(t("Der Wiederherstellungsschlüssel hat nicht das richtige Format.", "The recovery key does not have the right format."));
+  if (!recovery) throw new AuthNotice(t("Der Wiederherstellungsschlüssel hat nicht das richtige Format.", "The recovery key does not have the right format."));
   let pkcs8: Uint8Array;
   try {
     pkcs8 = await e2ee.unwrapWithRecovery(identity.recoveryWrapped, recovery);
   } catch {
-    throw new Error(t("Der Wiederherstellungsschlüssel stimmt nicht.", "The recovery key is wrong."));
+    throw new AuthNotice(t("Der Wiederherstellungsschlüssel stimmt nicht.", "The recovery key is wrong."));
   }
   await api("/api/command", { action: "e2ee.identity.update", version: identity.version, wrappedPrivate: await e2ee.wrapWithPassphrase(pkcs8, newPassphrase) });
   await loadIdentity(userId, true);
@@ -152,7 +163,7 @@ export async function changePassphrase(current: string, next: string) {
   try {
     pkcs8 = await e2ee.unwrapWithPassphrase(identity.wrappedPrivate, current);
   } catch {
-    throw new Error(t("Die bisherige Passphrase stimmt nicht.", "The current passphrase is wrong."));
+    throw new AuthNotice(t("Die bisherige Passphrase stimmt nicht.", "The current passphrase is wrong."));
   }
   await api("/api/command", { action: "e2ee.identity.update", version: identity.version, wrappedPrivate: await e2ee.wrapWithPassphrase(pkcs8, next) });
   await loadIdentity(userId, true);
@@ -164,7 +175,7 @@ export async function newRecoveryKey(passphrase: string) {
   try {
     pkcs8 = await e2ee.unwrapWithPassphrase(identity.wrappedPrivate, passphrase);
   } catch {
-    throw new Error(t("Die Passphrase stimmt nicht.", "The passphrase is wrong."));
+    throw new AuthNotice(t("Die Passphrase stimmt nicht.", "The passphrase is wrong."));
   }
   const recovery = e2ee.randomBytes(e2ee.RECOVERY_BYTES);
   await api("/api/command", { action: "e2ee.identity.update", version: identity.version, recoveryWrapped: await e2ee.wrapWithRecovery(pkcs8, recovery) });
@@ -174,7 +185,7 @@ export async function newRecoveryKey(passphrase: string) {
 // Prepares a key pair; nothing is stored until the recovery key is safe.
 export async function prepareIdentity(passphrase: string) {
   if (!(await e2ee.x25519Supported()))
-    throw new Error(t("Dieser Browser unterstützt die nötige Verschlüsselung (X25519) nicht. Bitte einen aktuellen Browser verwenden.", "This browser does not support the required encryption (X25519). Please use a current browser."));
+    throw new AuthNotice(t("Dieser Browser unterstützt die nötige Verschlüsselung (X25519) nicht. Bitte einen aktuellen Browser verwenden.", "This browser does not support the required encryption (X25519). Please use a current browser."));
   const created = await e2ee.createIdentity(passphrase);
   return {
     recoveryKey: created.recoveryKey,
@@ -194,7 +205,7 @@ export async function resetIdentity() {
 // ---- Spaces ----
 
 function requireUnlocked() {
-  if (!privateKey) throw new Error(t("Bitte zuerst entsperren.", "Please unlock first."));
+  if (!privateKey) throw new AuthNotice(t("Bitte zuerst entsperren.", "Please unlock first."));
   return privateKey;
 }
 export function spaceKey(spaceId: string, version?: number) {
@@ -251,7 +262,7 @@ export async function rotateSpace(spaceId: string) {
 }
 export async function addMember(spaceId: string, person: { userId: string; publicKey: string }, role: "editor" | "viewer") {
   const open = spaces.get(spaceId) || (await openSpace(spaceId));
-  if (!open) throw new Error(t("Dir fehlt der Schlüssel dieses Bereichs.", "You do not have the key of this space."));
+  if (!open) throw new AuthNotice(t("Dir fehlt der Schlüssel dieses Bereichs.", "You do not have the key of this space."));
   const keys = await Promise.all(
     [...open.keys.values()].map(async (key) => ({
       version: key.version,
@@ -271,7 +282,7 @@ export async function removeMember(spaceId: string, memberId: string) {
   await openSpace(spaceId, true);
 }
 export async function createEncryptedSpace(input: { workspaceId: string; name: string; icon: string; iconColor: string; encryptTitles: boolean }) {
-  if (!identity) throw new Error(t("Zuerst die Verschlüsselung einrichten.", "Set up encryption first."));
+  if (!identity) throw new AuthNotice(t("Zuerst die Verschlüsselung einrichten.", "Set up encryption first."));
   requireUnlocked();
   const spaceId = crypto.randomUUID();
   const key = await e2ee.newSpaceKey(1);
@@ -309,7 +320,7 @@ export async function decryptTitles(pages: { id: string; space_id: string; title
 }
 export async function encryptTitle(spaceId: string, pageId: string, title: string) {
   const key = spaceKey(spaceId);
-  if (!key) throw new Error(t("Bitte zuerst entsperren.", "Please unlock first."));
+  if (!key) throw new AuthNotice(t("Bitte zuerst entsperren.", "Please unlock first."));
   const cipher = await e2ee.encryptTitle(key, pageId, title);
   titles.set(`${pageId}:${cipher}`, title);
   return cipher;
@@ -340,7 +351,7 @@ export async function decryptChats(spaceId: string, channelId: string, messages:
 export async function encryptChat(spaceId: string, channelId: string, messageId: string, text: string) {
   const open = spaces.get(spaceId) ?? (await openSpace(spaceId));
   const key = open?.keys.get(open.info.keyVersion);
-  if (!key) throw new Error(t("Bitte zuerst entsperren.", "Please unlock first."));
+  if (!key) throw new AuthNotice(t("Bitte zuerst entsperren.", "Please unlock first."));
   const cipher = await e2ee.encryptChat(key, channelId, messageId, text);
   chats.set(`${messageId}:${cipher}`, text);
   return cipher;
@@ -360,7 +371,12 @@ export async function sealEmergencyKeys(rewrap: EmergencyRewrap[]) {
   for (const [linkId, entries] of links) {
     const keys: { spaceId: string; version: number; sealed: e2ee.SealedKey }[] = [];
     for (const entry of entries) {
-      const open = await openSpace(entry.spaceId).catch(() => null);
+      let open;
+      try {
+        open = await openSpace(entry.spaceId);
+      } catch {
+        continue;
+      }
       if (!open) continue;
       for (const version of entry.versions) {
         const key = open.keys.get(version);

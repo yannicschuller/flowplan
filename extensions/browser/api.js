@@ -27,7 +27,7 @@
     try {
       response = await fetch(conn.instance + path, {
         method: options.body ? "POST" : "GET",
-        headers: { Authorization: `Bearer ${conn.token}`, ...(options.body ? { "Content-Type": "application/json" } : {}) },
+        headers: { Authorization: `Bearer ${conn.token}`, ...(!!options.body && { "Content-Type": "application/json" }) },
         body: options.body ? JSON.stringify(options.body) : undefined,
         // The token is the only credential; cookies of the instance stay out.
         credentials: "omit",

@@ -45,7 +45,7 @@ import type { Identity, Page, Role, Space } from "@/modules/shared/types";
 // The least role in the space that posts (comment rights, see above).
 const POST_MIN: Role = "viewer";
 export const MANAGE_MIN: Role = "editor";
-export const rank: Record<Role, number> = { viewer: 1, editor: 2, owner: 3 };
+export const rank = { viewer: 1, editor: 2, owner: 3 } satisfies Record<Role, number>;
 
 // ---- Texts (English in modules/i18n/i18n-errors.ts) ----
 
@@ -167,7 +167,7 @@ export const spaceRow = async (spaceId: string) => await one<Space>("SELECT * FR
 
 // A full member of the workspace (not a guest): the only people with chat.
 export async function chatRole(user: Pick<Identity, "id">, workspaceId: string): Promise<Role | null> {
-  const role = await memberRole(user as Identity, workspaceId);
+  const role = await memberRole(asUser(user.id), workspaceId);
   if (!role || (await isGuest(user, workspaceId))) return null;
   return role;
 }
@@ -247,14 +247,14 @@ export async function mayReadChannel(user: Identity, channel: ChatChannel) {
 }
 // A conversation the person may read (404 otherwise: nobody learns that a
 // private channel exists).
-export async function requireChannel(user: Identity, channelId: unknown) {
+export async function requireChannel(user: Identity, channelId: Parameters<typeof uuid.parse>[0]) {
   const channel = await channelRow(uuid.parse(channelId));
   if (!channel) fail(404, CHAT_TEXTS.notFound);
   const access = await chatAccess(user, channel!);
   if (!access.read) fail(404, CHAT_TEXTS.notFound);
   return { channel: channel!, access };
 }
-export async function requireMessage(user: Identity, messageId: unknown) {
+export async function requireMessage(user: Identity, messageId: Parameters<typeof uuid.parse>[0]) {
   const message = await one<ChatMessageRow>("SELECT * FROM chat_messages WHERE id=?", uuid.parse(messageId));
   if (!message) fail(404, CHAT_TEXTS.messageNotFound);
   const { channel, access } = await requireChannel(user, message!.channel_id);

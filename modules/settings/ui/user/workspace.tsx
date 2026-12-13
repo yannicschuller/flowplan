@@ -6,11 +6,11 @@
 import { useState } from "react";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { SettingGroup, SettingRow } from "@/modules/settings-kit/ui/settings-ui";
-import { CONTROL, SaveState, useSaveState, type SaveStatus } from "@/modules/ui/ui/form-primitives";
+import { CONTROL, SaveState, type SaveStatus } from "@/modules/ui/ui/form-primitives";
 import { WorkspaceIconPicker } from "@/modules/workspaces/ui/workspace-icon";
 import { InboundMailSettings } from "@/modules/capture/ui/inbound-mail-settings";
 import { WorkspaceLifecycle } from "@/modules/workspaces/ui/workspace-lifecycle";
-import { useUserSettings } from "../user-context";
+import { settingsError, useSettingsSave, useUserSettings } from "../user-context";
 import { WorkspaceLibrarySettings } from "./workspace-library";
 import { WorkspaceDiscoverySettings } from "./workspace-discovery";
 
@@ -18,9 +18,9 @@ export default function WorkspaceSection() {
   const t = useT();
   const { boot, owner, mutate, reload, onError, onWorkspaceExit } = useUserSettings();
   const [name, setName] = useState(boot.workspace.name);
-  const [nameStatus, saveName] = useSaveState();
+  const [nameStatus, saveName] = useSettingsSave();
   const [iconSaved, setIconSaved] = useState<SaveStatus>({ state: "idle" });
-  const update = (body: Record<string, unknown>) => async () => {
+  const update = (body: { name: string } | { icon: string }) => async () => {
     await mutate({ action: "workspace.update", workspaceId: boot.workspace.id, ...body });
     await reload();
   };
@@ -45,7 +45,7 @@ export default function WorkspaceSection() {
                 setTimeout(() => setIconSaved((s) => (s.state === "saved" ? { state: "idle" } : s)), 3000);
               } catch (e) {
                 setIconSaved({ state: "idle" });
-                throw e;
+                throw new Error(settingsError(e));
               }
             }}
           />
@@ -54,7 +54,7 @@ export default function WorkspaceSection() {
         <form
           onSubmit={(e) => {
             e.preventDefault();
-            if (name.trim() && name.trim() !== boot.workspace.name) void saveName(update({ name: name.trim() }));
+            if (name.trim() && name.trim() !== boot.workspace.name) saveName(update({ name: name.trim() }));
           }}
         >
           <SettingRow label={t("Name", "Name")} id="workspace-name">

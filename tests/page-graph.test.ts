@@ -4,6 +4,7 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Identity, Page } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-graph-"));
 const { run, id, one } = await import("../modules/platform/db");
 const { createWorkspace } = await import("../modules/workspaces/seed");
@@ -14,11 +15,11 @@ const { layoutGraph } = await import("../modules/documents/ui/page-graph");
 
 const uid = id();
 await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, "Anna", "anna@example.test");
-const anna = { id: uid, name: "Anna", email: "anna@example.test", groups: [], isAdmin: false, disabled: 0, created_at: "" } as Identity;
+const anna: Identity = { id: uid, name: "Anna", email: "anna@example.test", groups: [], isAdmin: false, disabled: 0, created_at: "" };
 const wid = await createWorkspace(anna.id, "Team");
 const space = (await bootstrap(anna, wid)).spaces[0].id;
 const create = async (title: string, parentId?: string) =>
-  ((await command(anna, { action: "page.create", workspaceId: wid, spaceId: space, title, kind: "document", ...(parentId ? { parentId } : {}) })) as { id: string }).id;
+  createdResult(await command(anna, { action: "page.create", workspaceId: wid, spaceId: space, title, kind: "document", ...(!!parentId && { parentId }) })).id;
 const write = async (pageId: string, html: string) =>
   await run("UPDATE documents SET html=?,state=? WHERE page_id=?", html, htmlState(html), pageId);
 const roadmap = await create("Roadmap 2027");
@@ -51,9 +52,9 @@ test("unlinked mentions are found and turned into a link", async () => {
   await assert.rejects(async () => await command(anna, { action: "mention.link", pageId: child, targetId: roadmap }), /nicht mehr im Text/);
 });
 
-const database = ((await command(anna, { action: "page.create", workspaceId: wid, spaceId: space, title: "Kunden", kind: "database" })) as { id: string }).id;
-const record = ((await command(anna, { action: "row.create", pageId: database, cells: { title: "Bäckerei Krause" } })) as { id: string }).id;
-const other = ((await command(anna, { action: "row.create", pageId: database, cells: { title: "Weingut Sommer" } })) as { id: string }).id;
+const database = createdResult(await command(anna, { action: "page.create", workspaceId: wid, spaceId: space, title: "Kunden", kind: "database" })).id;
+const record = createdResult(await command(anna, { action: "row.create", pageId: database, cells: { title: "Bäckerei Krause" } })).id;
+const other = createdResult(await command(anna, { action: "row.create", pageId: database, cells: { title: "Weingut Sommer" } })).id;
 const writeRecord = async (rowId: string, text: string) =>
   await run(
     "INSERT INTO row_documents(row_id,state,html,generation) VALUES(?,?,?,?) ON CONFLICT(row_id) DO UPDATE SET state=excluded.state,html=excluded.html",

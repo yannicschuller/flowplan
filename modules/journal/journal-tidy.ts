@@ -59,8 +59,8 @@ async function journalActor(journal: Page): Promise<Identity | null> {
   if (!journal.created_by) return null;
   // Raw SQL: the row is read as a User (modules/shared/types), a shape the table's schema does not give.
   const user = await one<User>("SELECT * FROM users WHERE id=? AND disabled=0", journal.created_by);
-  if (!user || (user as { demo_until?: number | null }).demo_until) return null;
-  const actor = { ...user, groups: [], isAdmin: false } as Identity;
+  if (!user || user.demo_until) return null;
+  const actor: Identity = { ...user, groups: [], isAdmin: false };
   const role = await pageRole(actor, journal);
   return role === "editor" || role === "owner" ? actor : null;
 }
@@ -128,14 +128,16 @@ export async function journalTidyRound(now = Date.now()) {
   return await tidyEmptyJournalDays(now);
 }
 
-const runtime = globalThis as unknown as { flowplanJournalTidyTimer?: ReturnType<typeof setInterval> };
+declare global {
+  var flowplanJournalTidyTimer: ReturnType<typeof setInterval> | undefined;
+}
 // Hourly, the leader's duty (modules/platform/cluster/leader.ts); the run itself once a
 // day (claimJournalTidy).
 export function startJournalTidyWorker() {
-  if (runtime.flowplanJournalTidyTimer) return;
+  if (globalThis.flowplanJournalTidyTimer) return;
   const tick = () =>
-    void leaderDuty("journal-tidy", () => journalTidyRound()).catch((error) => console.error("Journal tidying failed", error));
+    leaderDuty("journal-tidy", () => journalTidyRound()).catch((error) => console.error("Journal tidying failed", error));
   setTimeout(tick, 240_000).unref?.();
-  runtime.flowplanJournalTidyTimer = setInterval(tick, 3600_000);
-  runtime.flowplanJournalTidyTimer.unref?.();
+  globalThis.flowplanJournalTidyTimer = setInterval(tick, 3600_000);
+  globalThis.flowplanJournalTidyTimer.unref?.();
 }

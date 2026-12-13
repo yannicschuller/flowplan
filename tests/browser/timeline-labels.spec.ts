@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { namedBootstrapEntry } from "../helpers/bootstrap-result";
 
 // The properties beside a timeline bar's title ("Neben dem Titel zeigen"):
 // a person property showed the raw user id ("FINISHING · POST · cea38fa8-…")
@@ -9,8 +10,8 @@ test("timeline labels and titles show people by name, not their ids", async ({ p
   const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
   await page.request.post("/api/auth/demo", { headers: { origin } });
   const boot = await (await page.request.get("/api/bootstrap")).json();
-  const me = boot.user as { id: string; name: string };
-  const command = async (data: Record<string, unknown>) => {
+  const me = namedBootstrapEntry(boot.user);
+  const command = async <Input extends { action: string }>(data: Input) => {
     const r = await page.request.post("/api/command", { headers: { origin }, data });
     expect(r.ok(), await r.text()).toBe(true);
     return r.json();

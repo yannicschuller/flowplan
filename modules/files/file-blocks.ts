@@ -10,11 +10,13 @@ import { isHtmlName } from "@/modules/files/html-files";
 import { isSheetName } from "@/modules/files/sheet-files";
 import { isOfficeName } from "@/modules/files/office-files";
 
+type FileBlockAttrs = { src?: unknown; kind?: unknown; title?: unknown; display?: unknown; alt?: unknown };
+
 export type FileBlock = {
   type: string;
-  attrs?: Record<string, unknown>;
+  attrs?: FileBlockAttrs;
   content?: FileBlock[];
-  marks?: { type: string; attrs?: Record<string, unknown> }[];
+  marks?: { type: string; attrs?: { href?: unknown } }[];
   text?: string;
 };
 
@@ -27,13 +29,13 @@ const STORED = /^\/api\/files\/[a-f0-9-]+$/;
 // display and stay compact; new ones (fileBlock) start at full width.
 export const FILE_CARD_KINDS = ["pdf", "model", "html", "sheet", "office"] as const;
 export type FileBlockDisplay = "full" | "compact";
-export const isFileCardKind = (kind: unknown) => FILE_CARD_KINDS.includes(kind as (typeof FILE_CARD_KINDS)[number]);
-export const fileBlockDisplay = (value: unknown): FileBlockDisplay => (value === "full" ? "full" : "compact");
+export const isFileCardKind = (kind: FileBlockAttrs["kind"]) => FILE_CARD_KINDS.some((entry) => entry === kind);
+export const fileBlockDisplay = (value: FileBlockAttrs["display"]): FileBlockDisplay => (value === "full" ? "full" : "compact");
 
 export function fileBlock(file: { url: string; name: string; type: string; alt?: string }): FileBlock {
   const { url, name } = file;
   const type = (file.type || "").toLowerCase();
-  const media = (kind: string) => ({ type: "media", attrs: { src: url, kind, title: name, ...(isFileCardKind(kind) ? { display: "full" } : {}) } });
+  const media = (kind: string) => ({ type: "media", attrs: { src: url, kind, title: name, ...(isFileCardKind(kind) && { display: "full" }) } });
   if (type.startsWith("image/")) return { type: "image", attrs: { src: url, alt: file.alt ?? name } };
   if (type === "application/pdf" || /\.pdf$/i.test(name)) return media("pdf");
   // A 3D or CAD file (#384): a card that opens the 3D viewer.

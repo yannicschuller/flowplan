@@ -1,3 +1,5 @@
+import { z } from "zod";
+
 // The workspace's live signal in the browser (#383, modules/workspaces/workspace-live.ts):
 // the server says when the tree, the notifications or a page changed, and
 // the tab fetches just that instead of everything every 10 s.
@@ -32,7 +34,10 @@ export type LiveRingStop = { type: "ring-stop"; call: string };
 export type LiveTyping = { type: "typing"; chat: string; thread: string | null; user: string; stop?: boolean };
 export type LiveEvent = { type: "ready" } | { type: "changed"; parts: LivePart[]; pages?: string[]; chats?: string[]; calls?: string[] } | LiveRing | LiveRingStop | LiveTyping;
 export type LiveHandlers = { message: (event: LiveEvent) => void; state: (live: boolean) => void };
-const PARTS: readonly string[] = ["tree", "notifications", "profile", "pages", "chat", "maintenance", "calls"] satisfies LivePart[];
+const PARTS = z.enum(["tree", "notifications", "profile", "pages", "chat", "maintenance", "calls"] satisfies LivePart[]);
+const text = z.string();
+const ring = z.object({ call: text, context: text, by: text });
+const typing = z.object({ chat: text, thread: text.nullable().catch(null), user: text });
 
 // One tab's last use, as the leading tab hears it (`tab`: a random id per tab).
 export type UseReport = { tab: string; at: number; visible: boolean };
@@ -47,12 +52,12 @@ type SourceLike = {
   readyState: number;
   close(): void;
 };
-export type LiveEnv = {
+export type LiveEnv<Timer = unknown> = {
   source: (url: string) => SourceLike;
-  locks?: { request(name: string, options: { signal: AbortSignal }, fn: () => Promise<void>): Promise<unknown> } | null;
+  locks?: { request(name: string, options: { signal: AbortSignal }, fn: () => Promise<void>): ReturnType<LockManager["request"]> } | null;
   channel?: ((name: string) => { postMessage(m: Relay): void; onmessage: ((e: { data: Relay }) => void) | null; close(): void }) | null;
-  setTimeout: (fn: () => void, ms: number) => unknown;
-  clearTimeout: (t: unknown) => void;
+  setTimeout: (fn: () => void, ms: number) => Timer;
+  clearTimeout: (t: Timer) => void;
   // The tab (tests run several in one process; a browser tab has one).
   scope?: object;
 };
@@ -66,21 +71,41 @@ export const MAX_RETRY_MS = 10 * 60_000;
 export const retryDelay = (failures: number) => Math.min(RETRY_MS * 2 ** Math.max(0, failures - 1), MAX_RETRY_MS);
 const CLOSED = 2;
 
-function browserEnv(): LiveEnv {
+function browserEnv(): LiveEnv<number> {
   return {
-    source: (url) => new EventSource(url) as unknown as SourceLike,
-    locks: typeof navigator !== "undefined" && "locks" in navigator ? (navigator.locks as unknown as LiveEnv["locks"]) : null,
-    channel: typeof BroadcastChannel === "undefined" ? null : (name) => new BroadcastChannel(name) as unknown as ReturnType<NonNullable<LiveEnv["channel"]>>,
+    source: (url) => {
+      const source = new EventSource(url);
+      const stream: SourceLike = {
+        onmessage: null,
+        onerror: null,
+        get readyState() { return source.readyState; },
+        close: () => source.close(),
+      };
+      source.onmessage = (event) => stream.onmessage?.(event);
+      source.onerror = () => stream.onerror?.();
+      return stream;
+    },
+    locks: globalThis.navigator?.locks ?? null,
+    channel: globalThis.BroadcastChannel === undefined ? null : (name) => {
+      const channel = new BroadcastChannel(name);
+      const relay: ReturnType<NonNullable<LiveEnv["channel"]>> = {
+        onmessage: null,
+        postMessage: (message) => channel.postMessage(message),
+        close: () => channel.close(),
+      };
+      channel.onmessage = (event) => relay.onmessage?.(event);
+      return relay;
+    },
     setTimeout: (fn, ms) => window.setTimeout(fn, ms),
-    clearTimeout: (t) => window.clearTimeout(t as number),
+    clearTimeout: (t) => window.clearTimeout(t),
   };
 }
 
 // The stream itself: parsed messages, the live state, reopened after
 // RETRY_MS when the browser gave up on it.
-export function openLiveSource(workspaceId: string, handlers: LiveHandlers, env: LiveEnv): () => void {
+export function openLiveSource<Timer>(workspaceId: string, handlers: LiveHandlers, env: LiveEnv<Timer>): () => void {
   let source: SourceLike | null = null,
-    retry: unknown = null,
+    retry: Timer | null = null,
     stopped = false,
     live = false,
     failures = 0;
@@ -122,16 +147,23 @@ export function openLiveSource(workspaceId: string, handlers: LiveHandlers, env:
       if (event.type === "changed" && Array.isArray(event.parts))
         handlers.message({
           type: "changed",
-          parts: event.parts.filter((p): p is LivePart => typeof p === "string" && PARTS.includes(p)),
-          ...(Array.isArray(event.pages) ? { pages: event.pages.filter((p): p is string => typeof p === "string") } : {}),
-          ...(Array.isArray(event.calls) ? { calls: event.calls.filter((c): c is string => typeof c === "string") } : {}),
-          ...(Array.isArray(event.chats) ? { chats: event.chats.filter((p): p is string => typeof p === "string") } : {}),
+          parts: event.parts.filter((p): p is LivePart => PARTS.safeParse(p).success),
+          ...(Array.isArray(event.pages) && { pages: event.pages.filter((id): id is string => text.safeParse(id).success) }),
+          ...(Array.isArray(event.calls) && { calls: event.calls.filter((id): id is string => text.safeParse(id).success) }),
+          ...(Array.isArray(event.chats) && { chats: event.chats.filter((id): id is string => text.safeParse(id).success) }),
         });
-      if (event.type === "ring" && typeof event.call === "string" && typeof event.context === "string" && typeof event.by === "string")
-        handlers.message({ type: "ring", call: event.call, context: event.context, by: event.by, at: Number(event.at) || Date.now() });
-      if (event.type === "ring-stop" && typeof event.call === "string") handlers.message({ type: "ring-stop", call: event.call });
-      if (event.type === "typing" && typeof event.chat === "string" && typeof event.user === "string")
-        handlers.message({ type: "typing", chat: event.chat, thread: typeof event.thread === "string" ? event.thread : null, user: event.user, ...(event.stop === true ? { stop: true } : {}) });
+      if (event.type === "ring") {
+        const info = ring.safeParse(event);
+        if (info.success) handlers.message({ type: "ring", ...info.data, at: Number(event.at) || Date.now() });
+      }
+      if (event.type === "ring-stop") {
+        const call = text.safeParse(event.call);
+        if (call.success) handlers.message({ type: "ring-stop", call: call.data });
+      }
+      if (event.type === "typing") {
+        const info = typing.safeParse(event);
+        if (info.success) handlers.message({ type: "typing", ...info.data, ...(event.stop === true && { stop: true }) });
+      }
     };
     // Reconnecting (the browser does that itself) or given up (CLOSED: an
     // error answer such as 401) – either way no signals for now.
@@ -156,7 +188,7 @@ export function openLiveSource(workspaceId: string, handlers: LiveHandlers, env:
 // ("ready": something may have been missed) or whether signals arrive at
 // all (while not, the banners poll slowly).
 export type NoticeSignal = { type: "changed" } | { type: "ready" } | { type: "state"; live: boolean };
-const notices = { listeners: new Set<(signal: NoticeSignal) => void>(), live: new Set<object>() };
+const notices = { listeners: new Set<(signal: NoticeSignal) => void>(), live: new Set<symbol>() };
 export function onInstanceNotices(listener: (signal: NoticeSignal) => void): () => void {
   notices.listeners.add(listener);
   return () => notices.listeners.delete(listener);
@@ -164,16 +196,17 @@ export function onInstanceNotices(listener: (signal: NoticeSignal) => void): () 
 // Whether a stream of this tab gets signals (then the banners need not poll).
 export const noticesLive = () => notices.live.size > 0;
 const tellNotices = (signal: NoticeSignal) => {
-  for (const listener of [...notices.listeners]) listener(signal);
+  const listeners = [...notices.listeners];
+  for (const listener of listeners) listener(signal);
 };
-function noticeLive(follower: object, live: boolean) {
+function noticeLive(follower: symbol, live: boolean) {
   const before = noticesLive();
   if (live) notices.live.add(follower);
   else notices.live.delete(follower);
   if (noticesLive() !== before) tellNotices({ type: "state", live: noticesLive() });
 }
 // The handlers, also passing on what the banners need.
-function withNotices(follower: object, handlers: LiveHandlers): LiveHandlers {
+function withNotices(follower: symbol, handlers: LiveHandlers): LiveHandlers {
   return {
     message: (event) => {
       handlers.message(event);
@@ -197,9 +230,9 @@ export type ActivityHooks = { role: (role: ActivityRole) => void; message: (m: A
 type Room = { role: ActivityRole | null; post: ((m: ActivityRelay) => void) | null; hooks: Set<ActivityHooks> };
 const thisTab = {};
 const tabs = new WeakMap<object, Map<string, Room>>();
-const roomName = (userId: string, workspaceId: string, scope: object = thisTab) => ({ scope, name: `flowplan-live:${userId}:${workspaceId}` });
+const roomName = (userId: string, workspaceId: string, scope: LiveEnv["scope"] = thisTab) => ({ scope, name: `flowplan-live:${userId}:${workspaceId}` });
 type RoomKey = ReturnType<typeof roomName>;
-const roomsOf = (scope: object) => {
+const roomsOf = (scope: RoomKey["scope"]) => {
   let rooms = tabs.get(scope);
   if (!rooms) tabs.set(scope, (rooms = new Map()));
   return rooms;
@@ -219,12 +252,15 @@ function setRole(name: RoomKey, role: ActivityRole | null, post: Room["post"]) {
   room.post = post;
   if (role === room.role) return forget(name, room);
   room.role = role;
-  if (role) for (const hooks of [...room.hooks]) hooks.role(role);
+  if (role) {
+    const subscribers = [...room.hooks];
+    for (const hooks of subscribers) hooks.role(role);
+  }
   forget(name, room);
 }
 // The activity ping of this tab joins the stream of the workspace (which
 // may start before or after it). `role` is null until the stream says.
-export function joinActivity(userId: string, workspaceId: string, hooks: ActivityHooks, scope?: object) {
+export function joinActivity(userId: string, workspaceId: string, hooks: ActivityHooks, scope?: LiveEnv["scope"]) {
   const name = roomName(userId, workspaceId, scope);
   const room = roomOf(name);
   room.hooks.add(hooks);
@@ -239,8 +275,9 @@ export function joinActivity(userId: string, workspaceId: string, hooks: Activit
 }
 
 // Follows the workspace: one stream per browser, shared between the tabs.
-export function followWorkspace(userId: string, workspaceId: string, outer: LiveHandlers, env: LiveEnv = browserEnv()): () => void {
-  const self = {};
+export function followWorkspace<Timer>(userId: string, workspaceId: string, outer: LiveHandlers, env: LiveEnv<Timer> | undefined = undefined): () => void {
+  if (env === undefined) return followWorkspace(userId, workspaceId, outer, browserEnv());
+  const self = Symbol();
   const handlers = withNotices(self, outer);
   const name = roomName(userId, workspaceId, env.scope);
   if (!env.locks || !env.channel) {
@@ -258,7 +295,8 @@ export function followWorkspace(userId: string, workspaceId: string, outer: Live
   let leading: { live: boolean; close: () => void } | null = null;
   let stopped = false;
   const hear = (m: ActivityRelay) => {
-    for (const hooks of [...roomOf(name).hooks]) hooks.message(m);
+    const subscribers = [...roomOf(name).hooks];
+    for (const hooks of subscribers) hooks.message(m);
   };
   channel.onmessage = (e) => {
     const m = e.data;
@@ -273,7 +311,7 @@ export function followWorkspace(userId: string, workspaceId: string, outer: Live
   };
   // Until the lock comes, another tab leads.
   setRole(name, "follow", post);
-  void env.locks
+  env.locks
     .request(name.name, { signal: abort.signal }, () => {
       if (stopped) return Promise.resolve();
       return new Promise<void>((release) => {
@@ -303,7 +341,9 @@ export function followWorkspace(userId: string, workspaceId: string, outer: Live
         };
       });
     })
-    .catch(() => {});
+    .catch(() => {
+      if (!abort.signal.aborted) console.warn("Workspace live lock request failed");
+    });
   // Whether the tab holding the stream (if any) gets signals.
   channel.postMessage({ kind: "ask" });
   return () => {

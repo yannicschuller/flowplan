@@ -1,3 +1,5 @@
+import { isCellText } from "./empty-value";
+import type { Row } from "@/modules/shared/types";
 import { displayDate } from "@/modules/shared/display-date";
 import { relativeDateNames } from "@/modules/shared/relative-operators";
 export { relativeDateNames, isRelativeOperator, validTimeZone } from "@/modules/shared/relative-operators";
@@ -35,8 +37,8 @@ function zonedDay(date: Date, timeZone: string) {
   );
 }
 // Date-only cells are calendar dates. Time-bearing cells are instants, interpreted in the saved zone.
-export function relativeCellDay(value: unknown, timeZone: string): number {
-  if (typeof value !== "string") return NaN;
+export function relativeCellDay(value: Row["cells"][string], timeZone: string): number {
+  if (!isCellText(value)) return NaN;
   if (/^\d{4}-\d{2}-\d{2}$/.test(value)) return ordinal(value);
   if (
     !/^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})?$/.test(
@@ -59,8 +61,8 @@ export function relativeCellDay(value: unknown, timeZone: string): number {
 }
 // The calendar day of a written date ("2026-11-06", or the date part of a
 // longer value), without a time zone.
-export function calendarDay(value: unknown): number {
-  if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}(?:$|[T ])/.test(value))
+export function calendarDay(value: Row["cells"][string]): number {
+  if (!isCellText(value) || !/^\d{4}-\d{2}-\d{2}(?:$|[T ])/.test(value))
     return NaN;
   return ordinal(value.slice(0, 10));
 }
@@ -69,8 +71,8 @@ export function calendarDay(value: unknown): number {
 // time zone like relative conditions do; a date stays its calendar day.
 // Without a zone (conditions saved before #176) the written date part
 // counts, which for stored timestamps is the UTC day.
-export function filterCellDay(value: unknown, timeZone?: string): number {
-  if (timeZone && typeof value === "string" && value.length > 10) {
+export function filterCellDay(value: Row["cells"][string], timeZone?: string): number {
+  if (timeZone && isCellText(value) && value.length > 10) {
     const zoned = relativeCellDay(value, timeZone);
     if (Number.isFinite(zoned)) return zoned;
   }

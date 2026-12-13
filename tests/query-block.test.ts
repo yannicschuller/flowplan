@@ -8,7 +8,9 @@ import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { Identity } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
+import type { QueryBlockConfig, QueryTaskFilter } from "../modules/document-model/query-block";
+import type { Identity, Row } from "../modules/shared/types";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-query-block-"));
 process.env.APP_URL = "https://flowplan.example.test";
 const { one, run, id } = await import("../modules/platform/db");
@@ -26,10 +28,10 @@ const { enterContentLocale } = await import("../modules/platform/content-locale"
 // German texts expected: content outside of a request in German, not in the default language.
 enterContentLocale("de");
 
-async function account(name: string) {
+async function account(name: string): Promise<Identity> {
   const uid = id();
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${name}@example.test`);
-  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" } as Identity;
+  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" };
 }
 const anna = await account("Anna"),
   ben = await account("Ben"),
@@ -37,12 +39,11 @@ const anna = await account("Anna"),
 const wid = await createWorkspace(anna.id, "Agentur");
 await run("INSERT INTO members VALUES(?,?,?)", wid, ben.id, "editor");
 await run("INSERT INTO members VALUES(?,?,?)", wid, vera.id, "viewer");
-type Result = { id: string } & Record<string, unknown>;
-const act = async (input: Record<string, unknown>, as = anna) => (await command(as, input)) as Result;
+const act = async <Input extends { action: string }>(input: Input, as = anna) => await command(as, input);
 const team = (await bootstrap(anna, wid)).spaces[0].id;
-const secret = (await act({ action: "space.create", workspaceId: wid, name: "Leitung", private: true })).id;
+const secret = createdResult(await act({ action: "space.create", workspaceId: wid, name: "Leitung", private: true })).id;
 const page = async (title: string, spaceId = team, kind = "document", parentId?: string, as = anna) =>
-  (await act({ action: "page.create", workspaceId: wid, spaceId, title, kind, ...(parentId ? { parentId } : {}) }, as)).id;
+  createdResult(await act({ action: "page.create", workspaceId: wid, spaceId, title, kind, ...(!!parentId && { parentId }) }, as)).id;
 const tag = async (pageId: string, tags: string[]) => await act({ action: "page.properties", pageId, addTags: tags });
 const sync = async (pageId: string, html: string, as = anna) => {
   const generation = String((await one<{ generation: string }>("SELECT generation FROM documents WHERE page_id=?", pageId))!.generation);
@@ -86,22 +87,22 @@ await act({
   views: (await schemaOf(tasksDb)).views,
 });
 await tag(tasksDb, ["Kunde"]);
-const record = async (cells: Record<string, unknown>) => (await act({ action: "row.create", pageId: tasksDb, cells })).id;
+const record = async (cells: Row["cells"]) => createdResult(await act({ action: "row.create", pageId: tasksDb, cells })).id;
 await record({ title: "Kunde anrufen", status: "Open", who: ben.id, due: day(-2), prio: "High" });
 await record({ title: "Bericht", status: "Open", who: anna.id, due: day(20), prio: "Low" });
 const privat = await record({ title: "Privat: Kündigung", status: "Open", who: anna.id, prio: "High" });
 await act({ action: "row.access", pageId: tasksDb, rowId: privat, access: "private", grants: [] });
 await record({ title: "Erledigter Eintrag", status: "Done", who: ben.id });
 
-const items = async (config: Record<string, unknown>, as = anna, limit?: number) => {
+const items = async (config: Partial<QueryBlockConfig>, as = anna, limit?: number) => {
   const result = await runQueryBlock(as, host, JSON.stringify({ v: 1, ...config }), { today, limit });
   assert.equal(result.mode, "items");
-  return result as Extract<Awaited<ReturnType<typeof runQueryBlock>>, { mode: "items" }>;
+  return result;
 };
-const tasks = async (filter: Record<string, unknown>, as = anna, extra: Record<string, unknown> = {}) => {
+const tasks = async (filter: Partial<QueryTaskFilter>, as = anna, extra: Partial<QueryBlockConfig> = {}) => {
   const result = await runQueryBlock(as, host, JSON.stringify({ v: 1, mode: "tasks", ...extra, tasks: filter }), { today });
   assert.equal(result.mode, "tasks");
-  return result as Extract<Awaited<ReturnType<typeof runQueryBlock>>, { mode: "tasks" }>;
+  return result;
 };
 const titles = (list: { title: string; rowId?: string }[]) => list.map((i) => (i.rowId ? `row:${i.title}` : i.title));
 
@@ -159,7 +160,7 @@ test("schema: the block keeps its configuration through storage; the sanitizer c
   assert.equal(normalizeQueryConfig(kept).tasks.assignee, "me");
   assert.doesNotMatch(kept, /evil|img/);
   assert.match(dirty, /<p>a<\/p>/);
-  assert.ok((BLOCK_ID_TYPES as readonly string[]).includes("queryBlock"));
+  assert.ok(BLOCK_ID_TYPES.includes("queryBlock"));
 });
 
 test("pages and records of a filter, as each reader may read them; archived pages stay out", async () => {
@@ -199,7 +200,7 @@ test("columns, sorting, grouping and the limit with “more”", async () => {
   assert.deepEqual(bySpace.groups.map((g) => [g.key, g.count]), [["Leitung", 1], [bySpace.items.find((i) => i.title === "Angebot Müller")!.space, 3]].sort((a, b) => String(a[0]).localeCompare(String(b[0]), "de")));
   // Entries come in their groups' order.
   const order = bySpace.groups.map((g) => g.key);
-  assert.deepEqual(bySpace.items.map((i) => order.indexOf(i.group)), [...bySpace.items.map((i) => order.indexOf(i.group))].sort());
+  assert.deepEqual(bySpace.items.map((i) => order.indexOf(i.group)), bySpace.items.map((i) => order.indexOf(i.group)).sort());
   const limited = await items({ query: "#Kunde -type:record", limit: 10 }, anna, 2);
   assert.equal(limited.items.length, 2);
   assert.equal(limited.more, true);
@@ -210,8 +211,8 @@ test("columns, sorting, grouping and the limit with “more”", async () => {
 });
 
 test("a collection as the source: shared ones for everyone, private ones only for their creator", async () => {
-  const shared = (await act({ action: "collection.create", workspaceId: wid, name: "Kunden", query: "#Kunde type:document", shared: true })).id;
-  const own = (await act({ action: "collection.create", workspaceId: wid, name: "Meine", query: "#Offen" })).id;
+  const shared = createdResult(await act({ action: "collection.create", workspaceId: wid, name: "Kunden", query: "#Kunde type:document", shared: true })).id;
+  const own = createdResult(await act({ action: "collection.create", workspaceId: wid, name: "Meine", query: "#Offen" })).id;
   const viaShared = await items({ source: "collection", collection: shared, sort: "title", dir: "asc" }, ben);
   assert.deepEqual(viaShared.collection, { id: shared, name: "Kunden" });
   assert.deepEqual(titles(viaShared.items), ["Angebot Müller", "Rechnung Müller"]);
@@ -261,7 +262,7 @@ test("tasks: by assignee, status and source, with each reader's rights", async (
 });
 
 test("tasks: due ranges, scope, tag, priority, grouping", async () => {
-  const due = async (filter: Record<string, unknown>) => texts((await tasks({ assignee: "any", ...filter })).tasks);
+  const due = async (filter: Partial<QueryTaskFilter>) => texts((await tasks({ assignee: "any", ...filter })).tasks);
   assert.deepEqual(await due({ due: "overdue" }), ["Angebot schreiben @Ben", "Kunde anrufen"]);
   assert.deepEqual(await due({ due: "today" }), ["Angebot schreiben @Ben", "Kunde anrufen", "Rechnung prüfen @Anna"]);
   assert.deepEqual(await due({ due: "week" }), ["Angebot schreiben @Ben", "Kunde anrufen", "Ohne Person", "Rechnung prüfen @Anna"]);

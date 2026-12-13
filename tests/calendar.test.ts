@@ -21,6 +21,7 @@ import {
 import { formConfigSchema, validateFormValues } from "../modules/database-model/form-settings";
 import type { Field, View, Row, Identity } from "../modules/shared/types";
 import { htmlState, escaped } from "../modules/document-model/document-server";
+import { createdResult } from "./helpers/created-result";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(
   join(tmpdir(), "flowplan-calendar-"),
 );
@@ -68,16 +69,16 @@ const owner = await user(),
   wid = await createWorkspace(owner.id, "Calendar tests"),
   sid = (await bootstrap(owner, wid)).spaces[0].id;
 await run("INSERT INTO members VALUES(?,?,?)", wid, viewer.id, "viewer");
-const act = async (input: Record<string, unknown>, actor = owner): Promise<any> =>
+const act = async <Input extends { action: string }>(input: Input, actor = owner): Promise<any> =>
   await command(actor, input);
 async function fixture() {
-  const pid = (await act({
+  const pid = createdResult(await act({
     action: "page.create",
     workspaceId: wid,
     spaceId: sid,
     kind: "database",
     title: "Calendar fixture",
-  })).id as string;
+  })).id;
   await act({
     action: "database.update",
     pageId: pid,
@@ -85,7 +86,7 @@ async function fixture() {
     fields,
     views: [view],
   });
-  const rid = (await act({
+  const rid = createdResult(await act({
     action: "row.create",
     pageId: pid,
     cells: {
@@ -93,9 +94,9 @@ async function fixture() {
       start: "2026-03-28T09:00:00+01:00",
       end: "2026-03-28T10:30:00+01:00",
     },
-  })).id as string;
+  })).id;
   const schedule = async (
-    change: Record<string, unknown>,
+    change: { timeZone?: string } & ({ operation: "move-time"; at: string } | { operation: "set-range"; start: string; end: string }),
     extra = {},
     actor = owner,
   ) =>
@@ -332,7 +333,7 @@ test("overlap columns include short hit areas and reset after connected event gr
 test("atomic time commands enforce rights, locks, range consistency and optimistic versions", async () => {
   const f = await fixture(),
     before = (await rows(f.pid))[0],
-    move = { operation: "move-time", at: "2026-03-29T07:00Z" };
+    move = { operation: "move-time", at: "2026-03-29T07:00Z" } as const;
   for (const actor of [viewer, outsider])
     await assert.rejects(async () => await f.schedule(move, {}, actor), /Berechtigung/);
   await assert.rejects(async () => await f.schedule(move, { rowVersion: 0 }), /Datensatz/);

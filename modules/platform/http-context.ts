@@ -1,7 +1,11 @@
+import { z } from "zod"
 import { AsyncLocalStorage } from "node:async_hooks"
 import { parseCookie, serializeCookie, type CookieSerializeOptions } from "cookie-es"
 
-export type AfterWork = () => unknown | Promise<unknown>
+export type AfterWork<Result = unknown> = () => Result | Promise<Result>
+
+const cookieName = z.string()
+const isCookieName = (cookie: string | { name: string; path: string }): cookie is string => cookieName.safeParse(cookie).success
 
 export class HttpCookies {
   private readonly values
@@ -24,7 +28,7 @@ export class HttpCookies {
   }
 
   delete(cookie: string | { name: string; path: string }) {
-    const { name, path } = typeof cookie === "string" ? { name: cookie, path: "/" } : cookie
+    const { name, path } = isCookieName(cookie) ? { name: cookie, path: "/" } : cookie
     this.set(name, "", { path, expires: new Date(0), maxAge: 0 })
     delete this.values[name]
   }
@@ -36,7 +40,7 @@ export class HttpCookies {
 
 type Scope = { headers: Headers; cookies: HttpCookies; pending: AfterWork[] }
 // Server code may be evaluated in different worker and SSR chunks in one process.
-const holder = globalThis as { flowplanHttpScope?: AsyncLocalStorage<Scope> }
+const holder: typeof globalThis & { flowplanHttpScope?: AsyncLocalStorage<Scope> } = globalThis
 const storage = (holder.flowplanHttpScope ??= new AsyncLocalStorage<Scope>())
 
 function current() {

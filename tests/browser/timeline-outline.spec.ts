@@ -15,7 +15,7 @@ async function fixture(page: Page, name: string, timeline: Record<string, unknow
   const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
   await page.request.post("/api/auth/demo", { headers: { origin } });
   const boot = await (await page.request.get("/api/bootstrap")).json();
-  const command = async (data: Record<string, unknown>) => {
+  const command = async <Input extends { action: string }>(data: Input) => {
     const r = await page.request.post("/api/command", { headers: { origin }, data });
     expect(r.ok(), await r.text()).toBe(true);
     return r.json();
@@ -57,10 +57,10 @@ async function fixture(page: Page, name: string, timeline: Record<string, unknow
 }
 // The middle of an arrow in page coordinates (to hover it).
 async function arrowMiddle(page: Page, key: string) {
-  return page.locator(`.timeline-arrow-hits path`).evaluateAll((paths, key) => {
+  return page.locator(`.timeline-arrow-hits path`).evaluateAll((paths: SVGPathElement[], key) => {
     const front = document.querySelector(`.timeline-dependencies path[data-link="${key}"]`);
     const index = [...document.querySelectorAll(".timeline-dependencies > path[data-link]")].indexOf(front!);
-    const path = paths[index] as SVGPathElement;
+    const path = paths[index];
     const at = path.getPointAtLength(path.getTotalLength() / 2).matrixTransform(path.getScreenCTM()!);
     return { x: at.x, y: at.y };
   }, key);

@@ -2,6 +2,7 @@ import { test, expect, type Browser } from "@playwright/test";
 import { randomUUID, randomBytes, createHash } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
 import { join } from "node:path";
+import { createdResult } from "../helpers/created-result";
 
 // #386: an administrator switches workflows off for the whole instance
 // (Administration → Instanz → Funktionen dieser Instanz): "Neue Seite" has
@@ -37,7 +38,7 @@ test("workflows switched off for the instance: no workflow in new page, an exist
   const admin = account("Instanz Admin", ["flowplan-admins"]);
   const context = await signedIn(browser, admin.token);
   const page = await context.newPage();
-  const command = (data: Record<string, unknown>) => page.request.post(`${origin}/api/command`, { headers: { origin }, data });
+  const command = <Input extends { action: string }>(data: Input) => page.request.post(`${origin}/api/command`, { headers: { origin }, data });
   try {
     // The first visit makes the account's workspace; a workflow while on.
     await page.goto(`${origin}/`);
@@ -45,7 +46,7 @@ test("workflows switched off for the instance: no workflow in new page, an exist
     const boot = await (await page.request.get(`${origin}/api/bootstrap`)).json();
     const made = await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title: "Abläufe", kind: "workflow" });
     expect(made.ok(), await made.text()).toBe(true);
-    const workflow = (await made.json()) as { id: string };
+    const workflow = createdResult(await made.json());
 
     // Switched off in the administration (with a confirmation).
     // Loaded afresh at that address: a change of only the hash while the

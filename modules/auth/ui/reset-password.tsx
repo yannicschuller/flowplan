@@ -1,5 +1,6 @@
 "use client";
 // The page behind a reset link: set a new password, then sign in.
+import { authMessage } from "./auth-action";
 import { useState, type FormEvent } from "react";
 import { SpinnerGap } from "@phosphor-icons/react";
 import { AuthScreen, authRequest, type AuthFrame } from "./auth-screen";
@@ -28,7 +29,7 @@ export default function ResetPassword({ token, confirmed = false, ...frame }: Au
       await authRequest(t, "reset", { token, password });
       setDone(true);
     } catch (e) {
-      setMessage((e as Error).message);
+      setMessage(authMessage(e));
     } finally {
       setBusy(false);
     }

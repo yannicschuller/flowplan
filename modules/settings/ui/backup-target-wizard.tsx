@@ -26,7 +26,9 @@
 // Everything goes through /api/admin/sftp-backup and the admin command
 // admin.settings, as the settings form does: same checks, same activity
 // log (never with a secret). A failure says what is saved and what not.
-import { useEffect, useRef, useState } from "react";
+import { errorMessage } from "@/modules/platform/error-message";
+import { useState } from "react";
+import { useSubscription } from "@/modules/ui/ui/effects";
 import { Cloud, HardDrives, Key, Password, ShieldCheck } from "@phosphor-icons/react";
 import {
   DEFAULT_BACKUP_FOLDER,
@@ -46,7 +48,7 @@ import { StepDialog, type StepDialogStep } from "@/modules/ui/ui/step-dialog";
 import { Switch } from "@/modules/ui/ui/form-primitives";
 import { showToast } from "@/modules/ui/ui/toast";
 import { useAdminData } from "./admin-context";
-import { RunProgress, SpaceText, type SftpState, type SftpTest } from "./admin/sftp-backup-parts";
+import { RunProgress, SpaceText, type SftpCommand, type SftpState, type SftpTest } from "./admin/sftp-backup-parts";
 import { CopyBlock, CopyValue, SetupNote, SetupSummary, SetupTiles, type SummaryRow } from "@/modules/settings-kit/ui/setup-wizard-parts";
 
 type T = (de: string, en: string) => string;
@@ -114,7 +116,7 @@ function targetProblemText(t: T, problem: TargetProblem) {
 
 export function BackupTargetWizard({ onClose }: { onClose: () => void }) {
   const t = useT();
-  const { data, load } = useAdminData();
+  const { data, ensure } = useAdminData();
   const [initial] = useState<Draft>(() => ({
     kind: "storagebox",
     box: "",
@@ -159,7 +161,7 @@ export function BackupTargetWizard({ onClose }: { onClose: () => void }) {
     const login = storageBoxLogin(draft.box);
     change(kind === "storagebox" ? { kind, port: STORAGE_BOX_PORT, host: login?.host ?? "", username: login?.user ?? "" } : { kind, port: 22, host: "", username: "" });
   };
-  const call = async (key: string, body: Record<string, unknown>) => {
+  const call = async (key: string, body: SftpCommand) => {
     setBusy(key);
     setError("");
     try {
@@ -167,7 +169,7 @@ export function BackupTargetWizard({ onClose }: { onClose: () => void }) {
       setSpace(next.status.space);
       return next;
     } catch (e) {
-      setError((e as Error).message);
+      setError(errorMessage(e) ?? "");
       return null;
     } finally {
       setBusy("");
@@ -182,7 +184,7 @@ export function BackupTargetWizard({ onClose }: { onClose: () => void }) {
     directory: draft.directory.trim() || DEFAULT_BACKUP_FOLDER,
     keep: draft.keep,
     uploads: draft.uploads,
-    ...(secrets ? (draft.auth === "key" ? { privateKey: draft.privateKey, ...(draft.passphrase ? { passphrase: draft.passphrase } : {}) } : { password: draft.password }) : {}),
+    ...(secrets && (draft.auth === "key" ? { privateKey: draft.privateKey, ...(!!draft.passphrase && { passphrase: draft.passphrase }) } : { password: draft.password })),
   });
   const runTest = async () => {
     const next = await call("test", { action: "test" });
@@ -222,7 +224,7 @@ export function BackupTargetWizard({ onClose }: { onClose: () => void }) {
         setFailure({
           saved: [t("Verbindung und Hostschlüssel (noch nicht aktiv)", "Connection and host key (not active yet)")],
           missing: [t("SFTP-Ziel aktiv", "SFTP target active"), t("Zeitplan", "Schedule"), t("Erste Sicherung", "First backup")],
-          message: (e as Error).message,
+          message: errorMessage(e) ?? "",
         });
         return;
       }
@@ -234,7 +236,7 @@ export function BackupTargetWizard({ onClose }: { onClose: () => void }) {
         } catch (e) {
           missing.push(t("Zeitplan", "Schedule"));
           if (draft.firstRun) missing.push(t("Erste Sicherung", "First backup"));
-          setFailure({ saved: done, missing, message: (e as Error).message });
+          setFailure({ saved: done, missing, message: errorMessage(e) ?? "" });
           return;
         }
       if (draft.firstRun) {
@@ -242,7 +244,7 @@ export function BackupTargetWizard({ onClose }: { onClose: () => void }) {
           const next = await api<SftpState>(URL_SFTP, { action: "run" });
           setRunning(next);
         } catch (e) {
-          setFailure({ saved: done, missing: [t("Erste Sicherung", "First backup")], message: (e as Error).message });
+          setFailure({ saved: done, missing: [t("Erste Sicherung", "First backup")], message: errorMessage(e) ?? "" });
           return;
         }
       } else {
@@ -251,7 +253,7 @@ export function BackupTargetWizard({ onClose }: { onClose: () => void }) {
       }
     } finally {
       setBusy("");
-      void load();
+      ensure();
     }
   };
 
@@ -281,8 +283,8 @@ export function BackupTargetWizard({ onClose }: { onClose: () => void }) {
           test={savedNow ? test : null}
           busy={busy}
           error={error}
-          onFetch={() => void saveAndFetch()}
-          onTrust={(fp) => void trust(fp)}
+          onFetch={saveAndFetch}
+          onTrust={trust}
         />
       ),
     },
@@ -290,7 +292,7 @@ export function BackupTargetWizard({ onClose }: { onClose: () => void }) {
       id: "test",
       label: t("Test", "Test"),
       canContinue: tested,
-      content: <TestStep box={box} confirmed={confirmed} test={confirmed ? test : null} space={space} busy={busy} error={error} onTest={() => void runTest()} />,
+      content: <TestStep box={box} confirmed={confirmed} test={confirmed ? test : null} space={space} busy={busy} error={error} onTest={runTest} />,
     },
     { id: "schedule", label: t("Zeitplan", "Schedule"), skippable: true, content: <ScheduleStep draft={draft} change={change} /> },
     { id: "first", label: t("Erste Sicherung", "First backup"), skippable: true, content: <FirstRunStep draft={draft} change={change} /> },
@@ -332,7 +334,7 @@ type StepProps = { draft: Draft; change: (patch: Partial<Draft>) => void };
 function KindStep({ draft, onChoose }: { draft: Draft; onChoose: (kind: BackupTargetKind) => void }) {
   const t = useT();
   return (
-    <div className="setup-step [display:grid] gap-fixed-14 min-w-[0]">
+    <div className="setup-step display-grid gap-fixed-14 min-w-[0]">
       <SetupTiles
         legend={t("Wohin sollen die Sicherungen zusätzlich gehen? Die Datenbank geht verschlüsselt dorthin, auf Wunsch mit allen Dateien.", "Where should the backups also go? The database goes there encrypted, with all files if you like.")}
         value={draft.kind}
@@ -369,7 +371,7 @@ function ConnectionStep({ draft, change }: StepProps) {
   const login = storageBoxLogin(draft.box);
   const touched = box ? !!draft.box.trim() : !!(draft.host.trim() || draft.username.trim());
   return (
-    <div className="setup-step [display:grid] gap-fixed-14 min-w-[0]">
+    <div className="setup-step display-grid gap-fixed-14 min-w-[0]">
       {box ? (
         <>
           <label className="setup-field">
@@ -392,7 +394,7 @@ function ConnectionStep({ draft, change }: StepProps) {
             </small>
           </label>
           {login && (
-            <div className="setup-records [display:grid] gap-fixed-8">
+            <div className="setup-records display-grid gap-fixed-8">
               <CopyValue label={t("Server", "Server")} value={login.host} />
               <CopyValue label={t("Port", "Port")} value={String(login.port)} />
             </div>
@@ -409,7 +411,7 @@ function ConnectionStep({ draft, change }: StepProps) {
           )}
         </>
       ) : (
-        <div className="setup-fields [display:grid] gap-fixed-12">
+        <div className="setup-fields display-grid gap-fixed-12">
           <label>
             {t("Server", "Server")}
             <input value={draft.host} autoComplete="off" spellCheck={false} placeholder="backup.example.org" onChange={(e) => change({ host: e.target.value })} />
@@ -444,7 +446,7 @@ function KeyStep({ draft, change }: StepProps) {
   const box = draft.kind === "storagebox";
   const commands = keyCommands(draft);
   return (
-    <div className="setup-step [display:grid] gap-fixed-14 min-w-[0]">
+    <div className="setup-step display-grid gap-fixed-14 min-w-[0]">
       <SetupTiles
         legend={t("Wie meldet sich K-Note an?", "How does K-Note sign in?")}
         value={draft.auth}
@@ -541,7 +543,7 @@ function HostKeyStep({
   const t = useT();
   const pending = test && test.state !== "ok" ? test : null;
   return (
-    <div className="setup-step [display:grid] gap-fixed-14 min-w-[0]">
+    <div className="setup-step display-grid gap-fixed-14 min-w-[0]">
       <p className="wizard-hint text-secondary-text [font-size:var(--text-sm-plus)] [line-height:1.45]">
         {t(
           "Der Hostschlüssel weist den Server aus. K-Note holt seinen Fingerabdruck, ohne sich anzumelden; erst wenn du ihn bestätigst, schickt K-Note Zugangsdaten. Ändert er sich später, hält jede Sicherung an.",
@@ -617,7 +619,7 @@ function TestStep({
 }) {
   const t = useT();
   return (
-    <div className="setup-step [display:grid] gap-fixed-14 min-w-[0]">
+    <div className="setup-step display-grid gap-fixed-14 min-w-[0]">
       <p className="wizard-hint text-secondary-text [font-size:var(--text-sm-plus)] [line-height:1.45]">
         {t(
           "„Verbindung testen“ meldet sich an, legt den Ordner an, schreibt eine Testdatei, löscht sie wieder und liest den freien Platz.",
@@ -650,7 +652,7 @@ function TestStep({
 function ScheduleStep({ draft, change }: StepProps) {
   const t = useT();
   return (
-    <div className="setup-step [display:grid] gap-fixed-14 min-w-[0]">
+    <div className="setup-step display-grid gap-fixed-14 min-w-[0]">
       <p className="wizard-hint text-secondary-text [font-size:var(--text-sm-plus)] [line-height:1.45]">
         {t(
           "Jede geplante Sicherung geht auch auf dieses Ziel. Den Zeitplan teilen sich alle Ziele (Datenordner, S3, SFTP); ändern kannst du ihn später unter „Sicherungen“.",
@@ -700,7 +702,7 @@ function ScheduleStep({ draft, change }: StepProps) {
 function FirstRunStep({ draft, change }: StepProps) {
   const t = useT();
   return (
-    <div className="setup-step [display:grid] gap-fixed-14 min-w-[0]">
+    <div className="setup-step display-grid gap-fixed-14 min-w-[0]">
       <label className="checkbox-label">
         <input type="checkbox" checked={draft.firstRun} onChange={(e) => change({ firstRun: e.target.checked })} />
         <span>
@@ -740,7 +742,7 @@ function SummaryStep({ draft, hostKey, test, space }: { draft: Draft; hostKey: s
     { label: t("Erste Sicherung", "First backup"), value: draft.firstRun ? t("Startet gleich", "Starts right away") : t("Mit der nächsten geplanten", "With the next scheduled one"), state: draft.firstRun ? "ok" : "todo" },
   ];
   return (
-    <div className="setup-step [display:grid] gap-fixed-14 min-w-[0]">
+    <div className="setup-step display-grid gap-fixed-14 min-w-[0]">
       <SetupSummary rows={rows} />
       <p className="wizard-hint text-secondary-text [font-size:var(--text-sm-plus)] [line-height:1.45]">
         {t(
@@ -770,31 +772,30 @@ function FailureNote({ failure }: { failure: { saved: string[]; missing: string[
 function RunningView({ initial, onDone }: { initial: SftpState; onDone: () => void }) {
   const t = useT();
   const [state, setState] = useState(initial);
-  const stopped = useRef(false);
   const running = !!state.status.run?.running;
-  useEffect(() => {
-    stopped.current = false;
-    if (!running) return;
+  useSubscription(() => {
+    let stopped = false;
     let timer: ReturnType<typeof setTimeout> | null = null;
     const poll = async () => {
-      if (stopped.current) return;
+      if (stopped) return;
       if (!document.hidden)
         try {
-          setState(await api<SftpState>(URL_SFTP));
+          const next = await api<SftpState>(URL_SFTP);
+          if (!stopped) setState(next);
         } catch {
           /* the next round tries again */
         }
-      if (!stopped.current) timer = setTimeout(() => void poll(), POLL_MS);
+      if (!stopped) timer = setTimeout(poll, POLL_MS);
     };
-    timer = setTimeout(() => void poll(), POLL_MS);
+    if (running) timer = setTimeout(poll, POLL_MS);
     return () => {
-      stopped.current = true;
+      stopped = true;
       if (timer) clearTimeout(timer);
     };
   }, [running]);
   const last = state.status.last;
   return (
-    <div className="setup-done [display:grid] gap-fixed-14">
+    <div className="setup-done display-grid gap-fixed-14">
       <SetupNote tone="ok" title={t("Das Backup-Ziel ist eingerichtet.", "The backup target is set up.")}>
         <p>{t("Die erste Sicherung läuft im Hintergrund – du kannst den Dialog schließen.", "The first backup runs in the background – you can close the dialog.")}</p>
       </SetupNote>

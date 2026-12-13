@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { createdResult } from "../helpers/created-result";
 
 // A page in the middle (#859, modules/app-shell/ui/center-page.tsx): right-click on a
 // page of a sub-space's overview → "In der Mitte öffnen" → a large window
@@ -15,7 +16,7 @@ const shots = process.env.CENTER_PAGE_SCREENSHOTS || "";
 async function setup(page: Page) {
   await page.request.post("/api/auth/demo", { headers: { origin } });
   const boot = await (await page.request.get("/api/bootstrap")).json();
-  const command = async (data: Record<string, unknown>) => {
+  const command = async <Input extends { action: string }>(data: Input) => {
     const response = await page.request.post("/api/command", { headers: { origin }, data });
     expect(response.ok(), await response.text()).toBe(true);
     return response.json();
@@ -41,9 +42,9 @@ test("right-click → in the middle: edit, close, saved; open full; Escape retur
   page.on("pageerror", (e) => errors.push(e.message));
   const { boot, command } = await setup(page);
   const tag = `${info.project.name}${Date.now()}`;
-  const parent = (await command({ action: "space.create", workspaceId: boot.workspace.id, name: `Firma ${tag}` })).id as string;
-  const sub = (await command({ action: "space.create", workspaceId: boot.workspace.id, name: `Nachschlagen ${tag}`, parentId: parent })).id as string;
-  const note = (await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: sub, title: `Notiz ${tag}` })).id as string;
+  const parent = createdResult(await command({ action: "space.create", workspaceId: boot.workspace.id, name: `Firma ${tag}` })).id;
+  const sub = createdResult(await command({ action: "space.create", workspaceId: boot.workspace.id, name: `Nachschlagen ${tag}`, parentId: parent })).id;
+  const note = createdResult(await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: sub, title: `Notiz ${tag}` })).id;
   await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: sub, title: `Urlaub ${tag}` });
 
   await page.goto(`/#space/${sub}`);
@@ -133,7 +134,7 @@ test("“In der Mitte” as the default: a click in a database view opens the re
   page.on("pageerror", (e) => errors.push(e.message));
   const { boot, command } = await setup(page);
   const tag = `${info.project.name}${Date.now()}`;
-  const db = (await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title: `Projekte ${tag}`, kind: "database" })).id as string;
+  const db = createdResult(await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title: `Projekte ${tag}`, kind: "database" })).id;
   // The view opens records as a page of their own.
   const current = await (await page.request.get(`/api/pages/${db}`)).json();
   await command({
@@ -143,7 +144,7 @@ test("“In der Mitte” as the default: a click in a database view opens the re
     fields: [{ id: "title", name: "Name", type: "text" }],
     views: [{ id: "table", name: "Tabelle", type: "table", filters: [], sorts: [], recordOpen: "full" }],
   });
-  const row = (await command({ action: "row.create", pageId: db, cells: { title: `Angebot ${tag}` } })).id as string;
+  const row = createdResult(await command({ action: "row.create", pageId: db, cells: { title: `Angebot ${tag}` } })).id;
 
   await command({ action: "profile.pageOpen", pageOpen: "full" });
   // The settings row.

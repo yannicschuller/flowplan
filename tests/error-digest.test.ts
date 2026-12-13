@@ -6,7 +6,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync, readFileSync } from "node:fs";
-import { ZodError } from "zod";
+import { ZodError, type z } from "zod";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Identity } from "../modules/shared/types";
@@ -81,11 +81,15 @@ test("digest: new signatures over the thresholds, worker and job errors always; 
   await fail("worker ai", [now - 5 * HOUR], { kind: "worker" });
   // Never: the specs' failure, a 503 without exception while shutting down.
   await fail("GET /api/e2e/fail", [now - HOUR, now - HOUR + 1, now - HOUR + 2], { name: "E2eTestFailure" });
-  const runtime = globalThis as { flowplanRuntime?: { stopping?: boolean } };
+  const runtime: typeof globalThis & { flowplanRuntime?: { stopping?: boolean } } = globalThis;
   const before = runtime.flowplanRuntime;
-  runtime.flowplanRuntime = { ...(before || {}), stopping: true };
-  await fail("GET /api/stopping", [now - HOUR, now - HOUR + 1, now - HOUR + 2], { status: 503, error: undefined });
-  runtime.flowplanRuntime = before;
+  try {
+    runtime.flowplanRuntime = { ...before, stopping: true };
+    await fail("GET /api/stopping", [now - HOUR, now - HOUR + 1, now - HOUR + 2], { status: 503, error: undefined });
+  } finally {
+    if (before === undefined) delete runtime.flowplanRuntime;
+    else runtime.flowplanRuntime = before;
+  }
   // A 503 without exception outside a shutdown counts.
   await fail("GET /api/unavailable", [now - HOUR, now - HOUR + 1, now - HOUR + 2], { status: 503, error: undefined });
   // Older than the window: not counted.
@@ -193,7 +197,7 @@ test("the actions on a signature: administrators in the browser only, validated"
     { action: "errors.digest", enabled: "yes" },
   ])
     assert.throws(() => digest.errorMarkActions.parse(bad), ZodError, JSON.stringify(bad));
-  const act = (input: unknown) => digest.applyErrorMark(admin.identity, digest.errorMarkActions.parse(input), now);
+  const act = (input: z.input<typeof digest.errorMarkActions>) => digest.applyErrorMark(admin.identity, digest.errorMarkActions.parse(input), now);
   await assert.rejects(act({ action: "errors.mute", signature: "fp-err-v1-0123456789abcdef", weeks: 1 }), (e: { status?: number }) => e.status === 404);
   // Muted for 4 weeks, reported with the issue's address – shown in the view.
   await act({ action: "errors.mute", signature, weeks: 4 });

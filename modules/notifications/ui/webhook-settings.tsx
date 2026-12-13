@@ -6,11 +6,13 @@
 // its own page (#settings/webhooks/<id>, a new one #settings/webhooks/new).
 import { DatePart } from "@/modules/ui/ui/date-part";
 import { displayDateTime } from "@/modules/shared/display-date";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useMemo, useRef, useState, type FormEvent } from "react";
 import { ArrowLeft, Copy, PaperPlaneTilt, PencilSimple, Plus, WebhooksLogo } from "@phosphor-icons/react";
 import { useLocale, useT } from "@/modules/i18n/ui/i18n";
 import { confirmDanger } from "@/modules/ui/ui/confirm-dialog";
-import { api } from "@/modules/ui/ui/ui";
+import { api, ApiError, friendlyError } from "@/modules/ui/ui/ui";
+import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
+import { useLiveRef } from "@/modules/ui/ui/use-live-ref";
 import { Select } from "@/modules/ui/ui/select";
 import { DangerZone, SettingGroup, SettingRow, SwitchRow } from "@/modules/settings-kit/ui/settings-ui";
 import { CONTROL, EmptyState, StatusBadge, Switch } from "@/modules/ui/ui/form-primitives";
@@ -28,7 +30,7 @@ const BAR_NARROW = "settings-narrow:flex-[1_1_8.75rem]";
 const PREVIEW_CARD = "display-grid gap-1.5 px-3 py-2.5 border-l-3 border-l-primary rounded-[0.375rem] bg-hover text-md wrap-anywhere [&_blockquote]:m-0 [&_blockquote]:pl-2 [&_blockquote]:border-l-2 [&_blockquote]:border-l-border [&_blockquote]:text-secondary-text [&_ul]:m-0 [&_ul]:pl-4.5";
 import { FreshSecret } from "@/modules/settings-kit/ui/fresh-secret";
 import { tr } from "@/modules/i18n/locale-tag";
-import { LANGUAGES, LOCALES, type Locale } from "@/modules/i18n/i18n";
+import { isLocale, LANGUAGES, LOCALES, type Locale } from "@/modules/i18n/i18n";
 import { settingsHash } from "@/modules/settings-kit/settings-sections";
 import {
   chatFormats,
@@ -128,59 +130,110 @@ const draftOf = (hook: Hook): Draft => ({
 });
 
 // The state of the last delivery as a badge.
+function deliveryFailure(status: number | null) {
+  return Number.isInteger(status) && status && status >= 100 && status < 600 ? `HTTP ${status}` : friendlyError(null);
+}
+
 function Delivery({ hook }: { hook: Hook }) {
   const t = useT();
   if (!hook.last) return <StatusBadge tone="off">{t("Noch nichts gesendet", "Nothing sent yet")}</StatusBadge>;
   if (hook.last.delivered_at) return <StatusBadge tone="ok">{t(`Zugestellt ${when(hook.last.delivered_at)}`, `Delivered ${when(hook.last.delivered_at)}`)}</StatusBadge>;
-  return <StatusBadge tone="error">{t(`Fehler: ${hook.last.error || hook.last.status}`, `Error: ${hook.last.error || hook.last.status}`)}</StatusBadge>;
+  return <StatusBadge tone="error">{t(`Fehler: ${deliveryFailure(hook.last.status)}`, `Error: ${deliveryFailure(hook.last.status)}`)}</StatusBadge>;
 }
 
-export function WebhookSettings({
-  workspaceId,
-  pages,
-  onError,
-  view,
-}: {
+type WebhookProps = {
   workspaceId: string;
   pages: Page[];
   onError: (message: string) => void;
-  // null: the list; "new": a new webhook; else the id of the webhook shown.
   view: string | null;
-}) {
+};
+
+export function WebhookSettings(props: WebhookProps) {
+  return <WorkspaceWebhooks key={props.workspaceId} {...props} />;
+}
+
+type CreatedWebhook = { id: string; secret: string };
+type RunAction = (action: () => Promise<void>) => Promise<void>;
+
+function WorkspaceWebhooks({ workspaceId, pages, onError, view }: WebhookProps) {
   const t = useT();
   const locale = useLocale();
-  const [hooks, setHooks] = useState<Hook[] | null>(null),
-    [tests, setTests] = useState<Record<string, string>>({}),
-    [secret, setSecret] = useState("");
-  const load = useCallback(async () => {
+  const [hooks, setHooks] = useState<Hook[] | null>(null);
+  const [stale, setStale] = useState(false);
+  const [tests, setTests] = useState<Record<string, string>>({});
+  const [secrets, setSecrets] = useState<CreatedWebhook[]>([]);
+  const activeView = useLiveRef(view ?? "");
+  const [previousView, setPreviousView] = useState(view);
+  if (previousView !== view) {
+    setPreviousView(view);
+    if (stale) setHooks(null);
+    if (!previousView && view) setSecrets([]);
+  }
+  const [reload, setReload] = useState(0);
+  const [failed, setFailed] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const pending = useRef<"idle" | "running" | "denied">("idle");
+  const load = useCallback((signal: AbortSignal) =>
+    api<{ webhooks: Hook[] }>(`/api/webhooks?workspace=${encodeURIComponent(workspaceId)}`, undefined, {}, signal), [workspaceId]);
+  useAbortableTask(load, {
+    reload,
+    onSuccess(result) {
+      setHooks(result.webhooks);
+      setStale(false);
+    },
+    onError(error) {
+      if (error instanceof ApiError && (error.status === 403 || error.status === 401)) {
+        if (pending.current === "running") pending.current = "denied";
+        setSecrets([]);
+        setHooks(null);
+        setTests({});
+      }
+      setFailed(true);
+      onError(friendlyError(null));
+    },
+  });
+  const refresh = () => {
+    setFailed(false);
+    setReload((n) => n + 1);
+  };
+  const checkAccess = (error: ApiError) => {
+    if (error.status === 403 || error.status === 401) setSecrets([]);
+    if (error.status === 403 || error.status === 404) refresh();
+  };
+  const retry = failed && (
+    <p role="alert">
+      {t("Konnte nicht geladen werden. Bitte noch einmal versuchen.", "Could not load. Please try again.")}{" "}
+      <button type="button" className="button" onClick={refresh}>{t("Erneut versuchen", "Try again")}</button>
+    </p>
+  );
+  const run: RunAction = async (action) => {
+    if (pending.current !== "idle") return;
+    pending.current = "running";
+    setBusy(true);
     try {
-      const r = await api<{ webhooks: Hook[] }>(`/api/webhooks?workspace=${workspaceId}`);
-      setHooks(r.webhooks);
-    } catch (e) {
-      onError((e as Error).message);
-    }
-  }, [workspaceId, onError]);
-  useEffect(() => void load(), [load]);
-  // The secret belongs to the webhook just created; it goes with the next page.
-  useEffect(() => {
-    if (view) setSecret("");
-  }, [view]);
-
-  const sendTest = async (hook: Hook) => {
-    setTests((s) => ({ ...s, [hook.id]: t("Wird gesendet …", "Sending …") }));
-    try {
-      const r = await api<{ ok: boolean; status: number | null; error: string | null }>("/api/webhooks/test", { workspaceId, id: hook.id });
-      setTests((s) => ({
-        ...s,
-        [hook.id]: r.ok ? t(`Testnachricht zugestellt (HTTP ${r.status}).`, `Test message delivered (HTTP ${r.status}).`) : t(`Fehler: ${r.error}`, `Error: ${r.error}`),
-      }));
-      await load();
-    } catch (error) {
-      setTests((s) => ({ ...s, [hook.id]: (error as Error).message }));
+      await action();
+    } finally {
+      pending.current = "idle";
+      setBusy(false);
     }
   };
+  const sendTest = (hook: Hook) => run(async () => {
+    setTests((s) => ({ ...s, [hook.id]: t("Wird gesendet …", "Sending …") }));
+    try {
+      const r = await api<{ ok: boolean; status: number | null }>("/api/webhooks/test", { workspaceId, id: hook.id });
+      const result = r.ok && Number.isInteger(r.status)
+        ? t(`Testnachricht zugestellt (HTTP ${r.status}).`, `Test message delivered (HTTP ${r.status}).`)
+        : t(`Fehler: ${deliveryFailure(r.status)}`, `Error: ${deliveryFailure(r.status)}`);
+      setTests((s) => ({ ...s, [hook.id]: result }));
+      refresh();
+    } catch (error) {
+      if (error instanceof ApiError) checkAccess(error);
+      setTests((s) => ({ ...s, [hook.id]: friendlyError(null) }));
+    }
+  });
 
   if (view) {
+    if (!hooks && failed) return retry;
     if (!hooks)
       return (
         <p className="settings-loading" role="status">
@@ -202,11 +255,18 @@ export function WebhookSettings({
         locale={locale}
         test={tests[view]}
         onTest={sendTest}
-        onError={onError}
-        onDone={async (created) => {
-          await load();
-          location.hash = webhookHash();
-          if (created) setSecret(created);
+        busy={busy}
+        run={run}
+        retry={retry}
+        checkAccess={checkAccess}
+        onDone={(current, created) => {
+          if (activeView.current === null || pending.current === "denied") return;
+          if (!activeView.current || current || (view !== "new" && activeView.current === view)) setHooks(null);
+          else if (view !== "new") setStale(true);
+          if (created) setSecrets((previous) => [...previous, created]);
+          if (current) location.hash = webhookHash();
+          setTests({});
+          refresh();
         }}
       />
     );
@@ -231,12 +291,13 @@ export function WebhookSettings({
         ) : undefined
       }
     >
-      {secret && (
-        <div className="setting-row wide">
-          <FreshSecret label={t("Geheimer Schlüssel des Webhooks", "Webhook secret key")} value={secret} />
+      {secrets.map(({ id, secret }) => (
+        <div key={`webhook-${id}`} className="setting-row wide">
+          <FreshSecret label={t("Geheimer Schlüssel des Webhooks", "Webhook secret key") + (secrets.length > 1 ? ` · ${id}` : "")} value={secret} />
         </div>
-      )}
-      {!hooks ? (
+      ))}
+      {retry}
+      {!hooks ? failed ? null : (
         <p className="setting-note settings-loading" role="status">
           {t("Wird geladen …", "Loading …")}
         </p>
@@ -267,11 +328,11 @@ export function WebhookSettings({
                   <Delivery hook={h} />
                 </span>
                 <small className={SMALL}>{h.events.map((e) => eventLabel(e, locale)).join(" · ")}</small>
-                {h.lastError && h.last?.delivered_at && <small className={cn("error", SMALL, "text-danger")}>{t(`Letzter Fehler (${when(h.lastError.at)}): ${h.lastError.error}`, `Last error (${when(h.lastError.at)}): ${h.lastError.error}`)}</small>}
+                {h.lastError && h.last?.delivered_at && <small className={cn("error", SMALL, "text-danger")}>{t(`Letzter Fehler (${when(h.lastError.at)}): ${friendlyError(null)}`, `Last error (${when(h.lastError.at)}): ${friendlyError(null)}`)}</small>}
                 {tests[h.id] && <small className={SMALL} role="status">{tests[h.id]}</small>}
               </div>
               <div className="webhook-actions flex flex-wrap gap-2 settings-narrow:flex-[1_1_100%]">
-                <button type="button" className={cn("button", WIDE_NARROW)} onClick={() => void sendTest(h)}>
+                <button type="button" className={cn("button", WIDE_NARROW)} disabled={busy} onClick={() => sendTest(h)}>
                   <PaperPlaneTilt size={15} aria-hidden /> {t("Testnachricht senden", "Send test message")}
                 </button>
                 <a className={cn("button", WIDE_NARROW)} href={webhookHash(h.id)} aria-label={t(`Webhook ${h.url} bearbeiten`, `Edit webhook ${h.url}`)}>
@@ -296,7 +357,10 @@ function WebhookEditor({
   locale,
   test,
   onTest,
-  onError,
+  busy,
+  run,
+  retry,
+  checkAccess,
   onDone,
 }: {
   anchor: string;
@@ -306,14 +370,18 @@ function WebhookEditor({
   locale: Locale;
   test?: string;
   onTest: (hook: Hook) => Promise<void>;
-  onError: (message: string) => void;
-  onDone: (createdSecret?: string) => Promise<void>;
+  busy: boolean;
+  run: RunAction;
+  retry: React.ReactNode;
+  checkAccess: (error: ApiError) => void;
+  onDone: (current: boolean, created?: CreatedWebhook) => void;
 }) {
   const t = useT();
   const [draft, setDraft] = useState<Draft>(() => (hook ? draftOf(hook) : emptyDraft(locale))),
     [templateEvent, setTemplateEvent] = useState<NoticeEvent>("row.created"),
-    [busy, setBusy] = useState(false),
+    [copyFailed, setCopyFailed] = useState(false),
     [error, setError] = useState("");
+  const mounted = useLiveRef(true);
   const editor = useRef<HTMLTextAreaElement | null>(null);
   const set = <K extends keyof Draft>(key: K, value: Draft[K]) => setDraft((d) => ({ ...d, [key]: value }));
   const chat = draft.format !== "json";
@@ -321,7 +389,7 @@ function WebhookEditor({
   const hasToken = !!draft.token || storedToken;
   const slackBot = draft.format === "slack" && hasToken;
   const matrixApi = draft.format === "matrix" && hasToken;
-  const origin = typeof location === "undefined" ? "" : location.origin;
+  const origin = globalThis.location?.origin ?? "";
 
   // The live preview: a sample event rendered with the current settings.
   const preview = useMemo(() => {
@@ -356,14 +424,21 @@ function WebhookEditor({
     });
   };
 
-  const submit = async () => {
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    return run(save);
+  };
+  const save = async () => {
     // Only templates that differ from the default are stored.
     const templates: Templates = {};
-    for (const [event, text] of Object.entries(draft.templates) as [NoticeEvent, string][])
-      if (text.trim() && text !== defaultTemplate(event, draft.language)) templates[event] = text;
-    const credentials: { token?: string; signingSecret?: string } = {};
-    if (draft.token.trim()) credentials.token = draft.token.trim();
-    if (draft.signingSecret.trim()) credentials.signingSecret = draft.signingSecret.trim();
+    for (const event of noticeEvents) {
+      const text = draft.templates[event];
+      if (text?.trim() && text !== defaultTemplate(event, draft.language)) templates[event] = text;
+    }
+    const credentials = {
+      ...(draft.token.trim() && { token: draft.token.trim() }),
+      ...(draft.signingSecret.trim() && { signingSecret: draft.signingSecret.trim() }),
+    };
     const body = {
       workspaceId,
       url: slackBot ? SLACK_POST_MESSAGE : draft.url,
@@ -375,12 +450,11 @@ function WebhookEditor({
         language: draft.language,
         digestTime: draft.digestTime,
         timeZone: draft.timeZone,
-        ...(draft.format === "matrix" && draft.matrixRoom.trim() ? { matrixRoom: draft.matrixRoom.trim() } : {}),
-        ...(draft.format === "slack" && draft.slackChannel.trim() ? { slackChannel: draft.slackChannel.trim() } : {}),
-        ...(draft.workflows ? { workflows: true } : {}),
+        ...(draft.format === "matrix" && !!draft.matrixRoom.trim() && { matrixRoom: draft.matrixRoom.trim() }),
+        ...(draft.format === "slack" && !!draft.slackChannel.trim() && { slackChannel: draft.slackChannel.trim() }),
+        ...(draft.workflows && { workflows: true }),
       },
     };
-    setBusy(true);
     setError("");
     try {
       if (hook) {
@@ -389,24 +463,34 @@ function WebhookEditor({
           id: hook.id,
           ...(draft.dropCredentials ? { credentials: null } : Object.keys(credentials).length ? { credentials } : {}),
         });
-        await onDone();
+        onDone(!!mounted.current);
       } else {
-        const r = await api<{ secret: string }>("/api/webhooks", { ...body, ...(Object.keys(credentials).length ? { credentials } : {}) });
-        await onDone(r.secret);
+        const r = await api<CreatedWebhook>("/api/webhooks", { ...body, ...(Object.keys(credentials).length > 0 && { credentials }) });
+        onDone(!!mounted.current, r);
       }
-    } catch (e) {
-      setError((e as Error).message);
-    } finally {
-      setBusy(false);
+    } catch (error) {
+      if (error instanceof ApiError) checkAccess(error);
+      setError(friendlyError(null));
     }
   };
-  const remove = async () => {
-    if (!hook || !(await confirmDanger(t("Webhook löschen? Es werden keine Ereignisse mehr an die Adresse gesendet.", "Delete the webhook? No more events are sent to the address."), t("Löschen", "Delete")))) return;
+  const remove = () => run(async () => {
+    setError("");
     try {
+      if (!hook || !(await confirmDanger(t("Webhook löschen? Es werden keine Ereignisse mehr an die Adresse gesendet.", "Delete the webhook? No more events are sent to the address."), t("Löschen", "Delete"))) || !mounted.current) return;
       await api("/api/command", { action: "webhook.delete", workspaceId, id: hook.id });
-      await onDone();
-    } catch (e) {
-      onError((e as Error).message);
+      onDone(!!mounted.current);
+    } catch (error) {
+      if (error instanceof ApiError) checkAccess(error);
+      setError(friendlyError(null));
+    }
+  });
+  const copy = async () => {
+    if (!hook?.repliesUrl) return;
+    try {
+      await navigator.clipboard.writeText(hook.repliesUrl);
+      setCopyFailed(false);
+    } catch {
+      setCopyFailed(true);
     }
   };
 
@@ -431,17 +515,19 @@ function WebhookEditor({
         </a>
         <h2 className="flex-[1_1_12.5rem] min-w-0 m-0 text-lg wrap-anywhere">{hook ? hook.url : t("Neuer Webhook", "New webhook")}</h2>
       </div>
+      {retry}
       <form
         method="post"
         action="/api/auth/no-script"
-        onSubmit={(e) => {
-          e.preventDefault();
-          void submit();
-        }}
+        inert={busy}
+        onSubmit={submit}
       >
         <SettingGroup id="target" title={t("Ziel", "Target")} description={t("Wohin K-Note die Ereignisse schickt und in welchem Format.", "Where K-Note sends the events and in which format.")}>
           <SettingRow id="webhook-format" label={t("Format", "Format")}>
-            <Select id="webhook-format" className={CONTROL.lg} value={draft.format} onChange={(e) => set("format", e.target.value as ChatFormat)}>
+            <Select id="webhook-format" className={CONTROL.lg} value={draft.format} onChange={(e) => {
+              const format = chatFormats.find((value) => value === e.target.value);
+              if (format) set("format", format);
+            }}>
               {chatFormats.map((f) => (
                 <option key={f} value={f}>
                   {f === "json" ? t("JSON (n8n, Home Assistant, eigene Dienste)", "JSON (n8n, Home Assistant, own services)") : formatName(f)}
@@ -552,7 +638,10 @@ function WebhookEditor({
         {chat && (
           <SettingGroup id="message" title={t("Nachricht", "Message")} description={t("Der Text je Ereignis, mit Platzhaltern. Ohne Änderung gilt der Standardtext.", "The text per event, with placeholders. Unchanged, the default text applies.")}>
             <SettingRow id="webhook-template-event" label={t("Vorlage für Ereignis", "Template for event")}>
-              <Select id="webhook-template-event" className={CONTROL.md} value={templateEvent} onChange={(e) => setTemplateEvent(e.target.value as NoticeEvent)}>
+              <Select id="webhook-template-event" className={CONTROL.md} value={templateEvent} onChange={(e) => {
+                const event = noticeEvents.find((value) => value === e.target.value);
+                if (event) setTemplateEvent(event);
+              }}>
                 {noticeEvents.map((id) => (
                   <option key={id} value={id}>
                     {eventLabel(id, locale)}
@@ -561,7 +650,7 @@ function WebhookEditor({
               </Select>
             </SettingRow>
             <SettingRow id="webhook-language" label={t("Sprache der Nachrichten", "Language of the messages")}>
-              <Select id="webhook-language" className={CONTROL.md} value={draft.language} onChange={(e) => set("language", e.target.value as Locale)}>
+              <Select id="webhook-language" className={CONTROL.md} value={draft.language} onChange={(e) => { if (isLocale(e.target.value)) set("language", e.target.value); }}>
                 {LOCALES.map((l) => (
                   <option key={l} value={l}>
                     {LANGUAGES[l].name}
@@ -631,15 +720,16 @@ function WebhookEditor({
 
         {hook && (
           <SettingGroup id="delivery" title={t("Zustellung", "Delivery")}>
-            <SettingRow label={t("Letzte Zustellung", "Last delivery")} description={test || (hook.lastError && hook.last?.delivered_at ? t(`Letzter Fehler (${when(hook.lastError.at)}): ${hook.lastError.error}`, `Last error (${when(hook.lastError.at)}): ${hook.lastError.error}`) : undefined)}>
+            <SettingRow label={t("Letzte Zustellung", "Last delivery")} description={test || (hook.lastError && hook.last?.delivered_at ? t(`Letzter Fehler (${when(hook.lastError.at)}): ${friendlyError(null)}`, `Last error (${when(hook.lastError.at)}): ${friendlyError(null)}`) : undefined)}>
               <Delivery hook={hook} />
-              <button type="button" className="button" onClick={() => void onTest(hook)}>
+              <button type="button" className="button" disabled={busy} onClick={() => onTest(hook)}>
                 <PaperPlaneTilt size={15} aria-hidden /> {t("Testnachricht senden", "Send test message")}
               </button>
             </SettingRow>
             {hook.repliesUrl && (
               <SettingRow label={t("Request URL für Slack-Events", "Request URL for Slack events")} description={<code>{hook.repliesUrl}</code>}>
-                <button type="button" className="button" onClick={() => void navigator.clipboard.writeText(hook.repliesUrl!).catch(() => {})}>
+                {copyFailed && <span role="alert">{friendlyError(null)}</span>}
+                <button type="button" className="button" onClick={copy}>
                   <Copy size={14} aria-hidden /> {t("Adresse kopieren", "Copy address")}
                 </button>
               </SettingRow>
@@ -665,7 +755,7 @@ function WebhookEditor({
       {hook && (
         <DangerZone id="delete">
           <SettingRow label={t("Webhook löschen", "Delete webhook")} description={t("Es werden keine Ereignisse mehr an diese Adresse gesendet.", "No more events are sent to this address.")}>
-            <button type="button" className="button danger" onClick={() => void remove()}>
+            <button type="button" className="button danger" disabled={busy} onClick={remove}>
               {t("Webhook löschen …", "Delete webhook …")}
             </button>
           </SettingRow>

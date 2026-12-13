@@ -11,11 +11,14 @@
 // modules/chat/chat-presence.ts). A conversation's call (#951) opens the
 // conversation beside it.
 import dynamic from "@/modules/ui/ui/lazy-view";
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useState, useSyncExternalStore } from "react";
+import { z } from "zod";
+import { useWindowListener } from "@/modules/ui/ui/browser-effects";
+import { useSubscription } from "@/modules/ui/ui/effects";
 import { PhoneCall } from "@phosphor-icons/react";
 import { moduleShownIn } from "@/modules/instance/feature-modules";
 import { useHiddenModules } from "@/modules/feature-modules/feature-modules-client";
-import type { CallContextKind } from "@/modules/calls/rights";
+import { showError } from "@/modules/ui/ui/ui";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { loadView } from "@/modules/ui/ui/view-fallback";
 import { activeCall, joinCall, serverActiveCall, subscribeActiveCall } from "./call-store";
@@ -25,7 +28,10 @@ import "@/modules/calls/ui/call-button.css";
 
 const CallScreen = dynamic(() => loadView(() => import("./call-panel").then((m) => ({ default: m.CallScreen }))), { ssr: false });
 
-type Ring = { call: string; context: string; by: string; at: number; quiet?: boolean };
+const ringSchema = z.object({ call: z.string(), context: z.string(), by: z.string(), at: z.number(), quiet: z.boolean().optional() });
+type Ring = z.infer<typeof ringSchema>;
+const answerSchema = z.object({ call: z.string(), accept: z.boolean().optional() });
+const callKind = z.enum(["page", "channel", "direct", "meeting"]);
 const RING_MS = 30_000;
 const RING_EVERY_MS = 3_000;
 
@@ -34,68 +40,61 @@ export function CallHost({ self }: { self: { id: string; name: string; admin?: b
   const active = useSyncExternalStore(subscribeActiveCall, activeCall, serverActiveCall);
   const shown = moduleShownIn(useHiddenModules(), "calls");
   const [ring, setRing] = useState<Ring | null>(null);
-  useEffect(() => {
-    const heard = (e: Event) => {
-      const r = (e as CustomEvent<Ring>).detail;
-      if (r && typeof r.context === "string") {
-        setRing(r);
-        // The desktop app (#955): a system notification with Accept / Decline
-        // while its window is not in front.
-        try {
-          desktopApp()?.callRing?.(JSON.stringify({ call: r.call, context: r.context, by: r.by, at: r.at, quiet: !!r.quiet }));
-        } catch {}
-      }
-    };
-    // Answered on another device (or tab): the ring stops here.
-    const stopped = (e: Event) => {
-      const call = (e as CustomEvent<{ call?: unknown }>).detail?.call;
-      if (typeof call === "string") setRing((current) => (current?.call === call ? null : current));
-    };
-    window.addEventListener("flowplan:call-ring", heard);
-    window.addEventListener("flowplan:call-ring-stop", stopped);
-    return () => {
-      window.removeEventListener("flowplan:call-ring", heard);
-      window.removeEventListener("flowplan:call-ring-stop", stopped);
-    };
-  }, []);
+  useWindowListener("flowplan:call-ring", (event) => {
+    const incoming = ringSchema.safeParse("detail" in event ? event.detail : null).data;
+    if (!incoming) return;
+    setRing(incoming);
+    // The desktop app (#955): a system notification with Accept / Decline
+    // while its window is not in front.
+    try {
+      desktopApp()?.callRing?.(JSON.stringify({ ...incoming, quiet: !!incoming.quiet }));
+    } catch {
+      console.warn("Desktop call notification unavailable");
+    }
+  });
+  // Answered on another device (or tab): the ring stops here.
+  useWindowListener("flowplan:call-ring-stop", (event) => {
+    const stopped = answerSchema.safeParse("detail" in event ? event.detail : null).data;
+    if (stopped) setRing((current) => (current?.call === stopped.call ? null : current));
+  });
+  const [rawKind, id] = ring?.context.split(":") ?? [];
+  const kind = callKind.safeParse(rawKind).data;
+  const accept = () => {
+    if (!kind || !id) return;
+    setRing(null);
+    // A page's call: the page opens beside it; a conversation's
+    // call: the conversation.
+    if (kind === "page") window.location.hash = `page=${id}`;
+    else if (kind === "channel" || kind === "direct") window.location.hash = `chat/${id}`;
+    joinCall({ kind, id }, self).catch(() => showError("unknown"));
+  };
   // Accept / Decline from the desktop app's notification: JSON text { call, accept }.
-  const ringRef = useRef(ring);
-  ringRef.current = ring;
-  useEffect(() => {
-    const answered = (e: Event) => {
-      let answer: { call?: unknown; accept?: unknown } | null = null;
-      try {
-        answer = JSON.parse(String((e as CustomEvent<string>).detail));
-      } catch {}
-      const current = ringRef.current;
-      if (!answer || !current || answer.call !== current.call) return;
-      setRing(null);
-      if (answer.accept !== true) return;
-      const [k, i] = current.context.split(":");
-      if (k === "page") window.location.hash = `page=${i}`;
-      else if (k === "channel" || k === "direct") window.location.hash = `chat/${i}`;
-      if (k && i) void joinCall({ kind: k as CallContextKind, id: i }, self);
-    };
-    window.addEventListener("flowplan:call-answer", answered);
-    return () => window.removeEventListener("flowplan:call-answer", answered);
-  }, [self]);
-  useEffect(() => {
-    if (!ring) return;
-    const timer = window.setTimeout(() => setRing(null), RING_MS);
+  useWindowListener("flowplan:call-answer", (event) => {
+    if (!ring || !("detail" in event)) return;
+    try {
+      const answer = answerSchema.safeParse(JSON.parse(String(event.detail))).data;
+      if (answer?.call !== ring.call) return;
+      if (answer.accept) accept();
+      else setRing(null);
+    } catch {
+      return;
+    }
+  });
+  useSubscription(() => {
+    const timer = ring ? window.setTimeout(() => setRing((current) => current === ring ? null : current), RING_MS) : undefined;
     return () => window.clearTimeout(timer);
   }, [ring]);
-  const [kind, id] = ring?.context.split(":") ?? [];
   const ringing = shown && ring && kind && id && active?.key !== ring.context;
   // The ring's sound, again every few seconds – never when quiet.
-  const audible = !!ringing && !ring?.quiet;
-  useEffect(() => {
-    if (!audible) return;
+  const audibleCall = ringing && !ring.quiet ? ring.call : null;
+  useSubscription(() => {
+    if (audibleCall === null) return () => {};
     const chosen = notificationSound();
     const sound = chosen === "off" ? "bell" : chosen;
     playNotificationSound(sound);
     const timer = window.setInterval(() => playNotificationSound(sound), RING_EVERY_MS);
     return () => window.clearInterval(timer);
-  }, [audible, ring?.call]);
+  }, [audibleCall]);
   return (
     <>
       {active && <CallScreen key={active.key} self={self} />}
@@ -112,14 +111,7 @@ export function CallHost({ self }: { self: { id: string; name: string; admin?: b
           <button
             type="button"
             className="button compact primary"
-            onClick={() => {
-              setRing(null);
-              // A page's call: the page opens beside it; a conversation's
-              // call: the conversation.
-              if (kind === "page") window.location.hash = `page=${id}`;
-              else if (kind === "channel" || kind === "direct") window.location.hash = `chat/${id}`;
-              void joinCall({ kind: kind as CallContextKind, id }, self);
-            }}
+            onClick={accept}
           >
             {t("Annehmen", "Accept")}
           </button>

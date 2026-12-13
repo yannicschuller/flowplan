@@ -2,6 +2,7 @@
 // Next to an appointment of a journal day: "Besprechungsnotiz anlegen"
 // creates a meeting note (modules/meetings/meeting-notes.ts) and opens it; once there is
 // one, "Notiz öffnen".
+import { journalError } from "./journal-error";
 import { useState } from "react";
 import { NotePencil } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
@@ -37,19 +38,19 @@ export function MeetingNoteButton({ dayId, event, editable, onError }: { dayId: 
     setBusy(true);
     try {
       const zone = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
-      const { noteId: _ignored, ...data } = event;
-      void _ignored;
+      const data = { ...event };
+      delete data.noteId;
       const created = await api<{ id: string }>("/api/command", { action: "meeting.note", pageId: dayId, zone, event: data });
       setNoteId(created.id);
       location.hash = `page=${created.id}`;
     } catch (e) {
-      onError((e as Error).message);
+      onError(journalError(e));
     } finally {
       setBusy(false);
     }
   };
   return (
-    <button type="button" className="text-button meeting-note-link" disabled={busy} onClick={() => void create()}>
+    <button type="button" className="text-button meeting-note-link" disabled={busy} onClick={create}>
       <NotePencil size={14} aria-hidden="true" /> {t("Besprechungsnotiz anlegen", "Create meeting note")}
     </button>
   );

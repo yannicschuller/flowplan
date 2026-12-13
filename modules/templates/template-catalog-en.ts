@@ -1,6 +1,5 @@
 // The templates that come with Flowplan, in English (same keys, ids and
 // structure as modules/templates/template-catalog.ts). Client-safe: plain data only.
-import type { View } from "@/modules/shared/types";
 import { callout, drawio, table, task, tasks, toggle, view } from "@/modules/shared/catalog-html";
 import { novelTemplate, serviceDeskTemplate } from "./template-catalog-linked";
 import {
@@ -10,11 +9,10 @@ import {
   planetMasks,
   shortcutSettings,
   vocabularySettings,
-  type CatalogTemplate,
-  type TemplateKey,
+  type Catalog,
 } from "./template-catalog";
 
-export const templateCatalogEn: Record<TemplateKey, CatalogTemplate> = {
+export const templateCatalogEn: Catalog = {
   // ---------------------------------------------------------------- Projects
   project: {
     name: "Project plan",
@@ -87,10 +85,10 @@ export const templateCatalogEn: Record<TemplateKey, CatalogTemplate> = {
     ],
     views: [
       view("board", "Sprint", "board", { groupBy: "status" }),
-      view("table", "Backlog", "table", { sorts: [{ field: "points", direction: "desc" }] } as Partial<View>),
+      view("table", "Backlog", "table", { sorts: [{ field: "points", direction: "desc" }] }),
       view("chart", "Points by status", "chart", {
         chart: { kind: "bar", xField: "status", yField: "points", aggregate: "sum", dateBucket: "month", order: "label_asc", includeEmpty: false, showValues: true },
-      } as Partial<View>),
+      }),
     ],
     rows: [
       { cells: { title: "As a user I want to sign in with SSO", status: "In progress", points: 5, type: "Feature" } },
@@ -234,7 +232,7 @@ export const templateCatalogEn: Record<TemplateKey, CatalogTemplate> = {
     ],
     views: [
       view("study", "Study", "study"),
-      view("lesson1", "Study: Lesson 1", "study", { filters: [{ field: "lesson", op: "eq", value: "Lesson 1" }] } as Partial<View>),
+      view("lesson1", "Study: Lesson 1", "study", { filters: [{ field: "lesson", op: "eq", value: "Lesson 1" }] }),
       view("table", "All words", "table"),
     ],
     settings: vocabularySettings,
@@ -313,7 +311,7 @@ export const templateCatalogEn: Record<TemplateKey, CatalogTemplate> = {
       { id: "owner", name: "Decided by", type: "person" },
       { id: "area", name: "Area", type: "select", options: ["Engineering", "Product", "Organisation"] },
     ],
-    views: [view("table", "All decisions", "table", { sorts: [{ field: "date", direction: "desc" }] } as Partial<View>), view("board", "By status", "board", { groupBy: "status" })],
+    views: [view("table", "All decisions", "table", { sorts: [{ field: "date", direction: "desc" }] }), view("board", "By status", "board", { groupBy: "status" })],
     rows: [
       {
         cells: { title: "SQLite instead of Postgres", status: "Decided", date: "@-30", area: "Engineering" },
@@ -355,7 +353,7 @@ export const templateCatalogEn: Record<TemplateKey, CatalogTemplate> = {
       view("table", "All", "table"),
       view("chart", "Progress", "chart", {
         chart: { kind: "horizontal", xField: "objective", yField: "progress", aggregate: "average", dateBucket: "month", order: "label_asc", includeEmpty: false, showValues: true },
-      } as Partial<View>),
+      }),
     ],
     rows: [
       { cells: { title: "Satisfaction (NPS) from 30 to 45", objective: "Delight customers", progress: 0.6, quarter: "Q3" } },
@@ -416,10 +414,10 @@ export const templateCatalogEn: Record<TemplateKey, CatalogTemplate> = {
       { id: "delta", name: "Difference", type: "formula", formula: 'prop("Actual") - prop("Plan")', format: "eur" },
     ],
     views: [
-      view("table", "Overview", "table", { calculations: { plan: "sum", actual: "sum", delta: "sum" } } as Partial<View>),
+      view("table", "Overview", "table", { calculations: { plan: "sum", actual: "sum", delta: "sum" } }),
       view("chart", "Plan and actual", "chart", {
         chart: { kind: "bar", xField: "category", yField: "plan", aggregate: "sum", dateBucket: "month", order: "label_asc", includeEmpty: false, showValues: true, measures: [{ field: "actual", aggregate: "sum" }] },
-      } as Partial<View>),
+      }),
     ],
     rows: [
       { cells: { title: "Licences", category: "Software", plan: 2400, actual: 2150 } },
@@ -480,7 +478,7 @@ export const templateCatalogEn: Record<TemplateKey, CatalogTemplate> = {
       { id: "mood", name: "Mood (1–5)", type: "number" },
     ],
     views: [
-      view("table", "Days", "table", { sorts: [{ field: "date", direction: "desc" }], calculations: { sport: "percent_checked", read: "percent_checked", water: "percent_checked", mood: "average" } } as Partial<View>),
+      view("table", "Days", "table", { sorts: [{ field: "date", direction: "desc" }], calculations: { sport: "percent_checked", read: "percent_checked", water: "percent_checked", mood: "average" } }),
       view("calendar", "Calendar", "calendar", { dateField: "date" }),
     ],
     rows: [
@@ -522,10 +520,10 @@ export const templateCatalogEn: Record<TemplateKey, CatalogTemplate> = {
     ],
     views: [
       view("board", "Pipeline", "board", { groupBy: "stage" }),
-      view("table", "All contacts", "table", { calculations: { value: "sum" } } as Partial<View>),
+      view("table", "All contacts", "table", { calculations: { value: "sum" } }),
       view("chart", "Value by stage", "chart", {
         chart: { kind: "bar", xField: "stage", yField: "value", aggregate: "sum", dateBucket: "month", order: "label_asc", includeEmpty: false, showValues: true },
-      } as Partial<View>),
+      }),
     ],
     rows: [
       { cells: { title: "Mara Klein", company: "Nordlicht Ltd", stage: "Offer", value: 8400, email: "mara@example.com", next: "@+2" } },
@@ -578,7 +576,7 @@ export const templateCatalogEn: Record<TemplateKey, CatalogTemplate> = {
       { id: "price", name: "Unit price", type: "number", format: "eur" },
       { id: "total", name: "Total value", type: "formula", formula: 'prop("Count") * prop("Unit price")', format: "eur" },
     ],
-    views: [view("table", "Stock", "table", { calculations: { count: "sum", total: "sum" } } as Partial<View>), view("board", "By location", "board", { groupBy: "location" })],
+    views: [view("table", "Stock", "table", { calculations: { count: "sum", total: "sum" } }), view("board", "By location", "board", { groupBy: "location" })],
     rows: [
       { cells: { title: "Laptop", location: "Office", condition: "Good", count: 6, price: 1200 } },
       { cells: { title: "27-inch monitor", location: "Office", condition: "New", count: 8, price: 320 } },

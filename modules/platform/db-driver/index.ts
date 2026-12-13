@@ -7,7 +7,7 @@
 // SQLite unless DATABASE_URL=postgres://… is set. The synchronous helpers of
 // modules/platform/db.ts keep working next to it during the transition.
 import { database } from "../db";
-import { closeDatabase } from "./connection";
+import { closeDatabase, waitForProbe } from "./connection";
 export { database, closeDatabase };
 export { databaseEpoch, openingState, poolSize, poolStats, type OpeningState } from "./connection";
 import type { Db, Param, Row } from "./types";
@@ -19,10 +19,7 @@ export { foreignKeyViolation, uniqueViolation } from "./dialect";
 // Starts the opening steps if nothing did yet (the readiness probe of a new
 // instance) and returns their promise.
 export function startOpening(): Promise<void> {
-  return database().one("SELECT 1").then(
-    () => undefined,
-    () => undefined,
-  );
+  return waitForProbe(database().one("SELECT 1"));
 }
 
 // The same as database(), as a value to import.

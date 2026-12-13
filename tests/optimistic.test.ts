@@ -2,6 +2,7 @@
 // at once, taken back when the server refuses, concurrent changes of the
 // same thing do not undo each other, and the command layers show what the
 // server will store.
+import { z } from "zod";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { applyOverlays, createOverlays, optimistic, withOverlay } from "../modules/tasks/optimistic";
@@ -9,7 +10,7 @@ import { applyRowMove, commandOverlay, movePages, type PageLike } from "../modul
 import type { Bootstrap, Database, Page, Row } from "../modules/shared/types";
 
 const deferred = <T>() => {
-  let resolve!: (v: T) => void, reject!: (e: unknown) => void;
+  let resolve!: (v: T) => void, reject!: (e: Error) => void;
   const promise = new Promise<T>((a, b) => ((resolve = a), (reject = b)));
   return { promise, resolve, reject };
 };
@@ -32,7 +33,7 @@ test("apply shows at once, commit resolves, a failure rolls back and reports", a
   request.reject(new Error("Datensatz wurde geändert. Bitte neu laden."));
   assert.equal(await pending, undefined);
   assert.equal(value, "new", "rolled back");
-  assert.equal((errors[0] as Error).message, "Datensatz wurde geändert. Bitte neu laden.");
+  assert.equal(z.instanceof(Error).parse(errors[0]).message, "Datensatz wurde geändert. Bitte neu laden.");
 
   // Without onError the failure is thrown (after the rollback).
   await assert.rejects(
@@ -109,18 +110,21 @@ const page = (id: string, parent: string | null, position: number, extra: Partia
   font: "sans",
   ...extra,
 });
-const boot = (pages: Page[]): Bootstrap =>
-  ({
-    user: { id: "u", name: "Ada" },
-    pages,
-    favorites: [],
-    favoriteRows: [],
-    spaces: [{ id: "s" }],
-    notifications: [
-      { id: "n1", body: "x", read_at: null, created_at: "", page_id: null, row_id: null, thread_id: null },
-      { id: "n2", body: "y", read_at: null, created_at: "", page_id: null, row_id: null, thread_id: null },
-    ],
-  }) as unknown as Bootstrap;
+const workspace: Bootstrap["workspace"] = { id: "w", name: "Team", icon: "", role: "owner" };
+const boot = (pages: Page[]): Bootstrap => ({
+  user: { id: "u", name: "Ada", email: "ada@example.test", disabled: 0, created_at: "", isAdmin: false, groups: [] },
+  workspace,
+  workspaces: [workspace],
+  members: [],
+  pages,
+  favorites: [],
+  favoriteRows: [],
+  spaces: [{ id: "s", workspace_id: "w", name: "Team", icon: "", visibility: "team", owner_id: "u" }],
+  notifications: [
+    { id: "n1", body: "x", read_at: null, created_at: "", page_id: null, row_id: null, thread_id: null },
+    { id: "n2", body: "y", read_at: null, created_at: "", page_id: null, row_id: null, thread_id: null },
+  ],
+});
 const ctx = { userId: "u", userName: "Ada", now: new Date("2026-10-25T10:00:00Z") };
 const level = (pages: Page[], parent: string | null) => pages.filter((p) => p.parent_id === parent && !p.deleted_at).map((p) => p.id);
 
@@ -169,7 +173,7 @@ test("inbox: mark one, all, remove", () => {
   assert.deepEqual(gone.notifications.map((n) => n.id), ["n1"]);
 });
 
-const row = (id: string, cells: Record<string, unknown>, position: number): Row => ({
+const row = (id: string, cells: Row["cells"], position: number): Row => ({
   id,
   page_id: "db",
   cells,
@@ -180,6 +184,7 @@ const row = (id: string, cells: Record<string, unknown>, position: number): Row 
   updated_by: "u",
   version: 1,
 });
+const titleSort = () => ({ field: "title", dir: "asc", direction: "asc" } as const);
 const database = (): Database => ({
   page_id: "db",
   version: 3,
@@ -190,8 +195,8 @@ const database = (): Database => ({
   ],
   views: [
     { id: "board", name: "Board", type: "board", groupBy: "status", filters: [], sorts: [] },
-    { id: "table", name: "Tabelle", type: "table", filters: [], sorts: [{ field: "title", dir: "asc" }] },
-  ] as unknown as Database["views"],
+    { id: "table", name: "Tabelle", type: "table", filters: [], sorts: [titleSort()] },
+  ],
 });
 const pageData = (): PageLike => ({
   page: page("db", null, 0, { kind: "database" }),
@@ -232,7 +237,7 @@ test("records: edit cells, delete, bulk change, a property removed", () => {
 // and the properties' defaults.
 test("records: a new record with its id shows at once, with defaults", () => {
   const data = pageData();
-  data.database!.fields[1] = { ...data.database!.fields[1], defaultValue: { kind: "value", value: "Offen" } } as Database["fields"][number];
+  data.database!.fields[1] = { ...data.database!.fields[1], defaultValue: { kind: "value", value: "Offen" } };
   const create = commandOverlay<PageLike>({ action: "row.create", pageId: "db", rowId: "new", cells: { title: "Neue Aufgabe" }, timeZone: "UTC" }, ctx)!;
   const rows = create.page!(data).rows!;
   assert.deepEqual(rows.map((r) => r.id), ["r1", "r2", "r3", "new"]);

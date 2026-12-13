@@ -14,9 +14,10 @@
 // decision is written to the audit log. Webhooks of the provider (issues,
 // comments) start a pull at once; a worker polls every 10 minutes. 403/429
 // answers with Retry-After or an exhausted rate limit pause the connection.
+import { errorMessage } from "@/modules/platform/error-message";
 import { personCell, personIds } from "@/modules/database-model/person-values";
 import { createHash } from "node:crypto";
-import { and, asc, eq, gte, notExists, or, sql, type SQL } from "drizzle-orm";
+import { and, asc, eq, getTableColumns, gte, notExists, or, sql, type SQL } from "drizzle-orm";
 import { audit, id, one, transaction, nowText } from "@/modules/platform/db";
 import { orm } from "@/modules/platform/orm";
 import { commentsTable } from "@/modules/platform/db-schema/comments";
@@ -43,7 +44,7 @@ import { openSecret } from "@/modules/platform/secret-box";
 import { onIssueQueued, quietly } from "@/modules/database-model/issue-sync-queue";
 import type { IssueSyncConfig } from "@/modules/database-model/issue-sync-config";
 import { noteWorkerRun } from "@/modules/platform/worker-run-notes";
-import type { Field, Identity, Page } from "@/modules/shared/types";
+import type { Field, Identity, Page, Row } from "@/modules/shared/types";
 import { leaderDuty } from "@/modules/platform/cluster/leader";
 import { workersPaused } from "@/modules/instance/instance-read-only";
 import { moduleOff } from "@/modules/feature-modules/instance-modules";
@@ -76,20 +77,23 @@ const C = issueConnectionsTable,
   L = issueLinksTable,
   CL = issueCommentLinksTable,
   Q = issueSyncQueueTable;
-const firstLink = async (where: SQL | undefined) => (await orm.select().from(L).where(where).limit(1))[0] as LinkRow | undefined;
-const runtime = globalThis as typeof globalThis & {
+const linkColumns = { ...getTableColumns(L), provider: sql<LinkRow["provider"]>`${L.provider}` };
+const firstLink = async (where: SQL | undefined): Promise<LinkRow | undefined> =>
+  (await orm.select(linkColumns).from(L).where(where).limit(1))[0];
+const runtime: typeof globalThis & {
   flowplanIssueRunning?: Set<string>;
   flowplanIssueTimer?: ReturnType<typeof setInterval>;
   flowplanIssuePushTimers?: Map<string, ReturnType<typeof setTimeout>>;
-};
+} = globalThis;
 
 /* ---------- Mapping values ---------- */
 
-type Cells = Record<string, unknown>;
+type Cells = Row["cells"];
+type LocalView = { title: string; body?: string | null; status?: string; labels?: string[]; assignee?: string | string[]; due?: string };
 type RowData = { id: string; cells: string; created_at: string | null; updated_at: string | null; access: string; created_by: string | null };
 const sqlTime = (ms: number) => new Date(ms).toISOString().slice(0, 19).replace("T", " ");
 const fromSql = (text: string | null | undefined) => (text ? Date.parse(text.replace(" ", "T") + (text.endsWith("Z") ? "" : "Z")) || 0 : 0);
-const hash = (value: unknown) => createHash("sha256").update(JSON.stringify(value)).digest("hex");
+const hash = (value: LocalView | (RemoteView[keyof RemoteView] | undefined)[]) => createHash("sha256").update(JSON.stringify(value)).digest("hex");
 const sorted = (list: string[]) => [...new Set(list)].sort();
 const statusLabels = (config: IssueSyncConfig) => new Set((config.status?.map || []).map((m) => m.label).filter(Boolean));
 
@@ -101,16 +105,19 @@ async function documentMarkdown(rowId: string): Promise<string | null> {
   try {
     return markdownSource(html).markdown.trim();
   } catch (error) {
-    console.warn(`Issue sync: the document of record ${rowId} has no Markdown form: ${(error as Error).message}`);
+    console.warn(`Issue sync: the document of record ${rowId} has no Markdown form: ${errorMessage(error) || "Unknown error"}`);
     return null;
   }
 }
 // What of a record the mapping covers, comparable between runs.
 async function localView(config: IssueSyncConfig, people: Map<string, string>, rowId: string, cells: Cells) {
-  const view: Record<string, unknown> = { title: cellText(cells[config.title]).trim() };
+  const view: LocalView = { title: cellText(cells[config.title]).trim() };
   if (config.body) view.body = config.body === "@document" ? (await documentMarkdown(rowId)) : cellText(cells[config.body]).trim();
   if (config.status) view.status = cellText(cells[config.status.field]);
-  if (config.labels) view.labels = sorted(Array.isArray(cells[config.labels]) ? (cells[config.labels] as string[]) : []);
+  if (config.labels) {
+    const labels = cells[config.labels];
+    view.labels = sorted(Array.isArray(labels) ? labels : []);
+  }
   // Several people (#535): their logins as a sorted list; one as before.
   if (config.assignee)
     view.assignee = Array.isArray(cells[config.assignee])
@@ -180,7 +187,7 @@ function readOnlyCells(config: IssueSyncConfig, fields: Field[], issue: Pick<Rem
 function issueFromView(
   config: IssueSyncConfig,
   fields: Field[],
-  view: Record<string, unknown>,
+  view: LocalView,
   previous: RemoteView | null,
   milestones: { id: number; due: string | null }[] | null,
 ): IssueChange {
@@ -200,7 +207,7 @@ function issueFromView(
       if (entry.label) labels!.push(entry.label);
     }
   }
-  if (config.labels) labels!.push(...((view.labels as string[]) || []));
+  if (config.labels) labels!.push(...(view.labels || []));
   if (labels) change.labels = sorted(labels);
   if (config.assignee) change.assignees = Array.isArray(view.assignee) ? view.assignee.map(String) : view.assignee ? [String(view.assignee)] : [];
   if (config.milestone && milestones) {
@@ -308,7 +315,7 @@ async function applyIssue(ctx: Context, issue: RemoteIssue, link: LinkRow | unde
       }),
     );
   } catch (error) {
-    ctx.state.error = (error as Error).message;
+    ctx.state.error = errorMessage(error) || "Unknown error";
     return false;
   }
 }
@@ -407,7 +414,7 @@ async function pull(ctx: Context) {
     for (const issue of issues) {
       if (issue.pull) continue;
       const link = await linkOfIssue(ctx, issue.id);
-      const remoteChanged = !link || remoteProjection(ctx.config, parse<RemoteView>(link.remote, {} as RemoteView)) !== remoteProjection(ctx.config, remoteView(issue));
+      const remoteChanged = !link || remoteProjection(ctx.config, parse<Partial<RemoteView>>(link.remote, {})) !== remoteProjection(ctx.config, remoteView(issue));
       if (link && (!(await rowOf(ctx, link.row_id)) || ctx.hidden.has(link.row_id))) {
         ctx.state.skipped = (ctx.state.skipped || 0) + 1;
         continue;
@@ -495,7 +502,7 @@ async function push(ctx: Context, scan: boolean) {
       await done();
       continue;
     }
-    let previous = link ? parse<RemoteView>(link.remote, null as unknown as RemoteView) : null;
+    let previous = link ? parse<RemoteView | null>(link.remote, null) : null;
     if (link && ctx.config.direction === "both") {
       // Changed on both sides since the last sync? The later change wins.
       const remote = await ctx.api.get(link.number);
@@ -570,13 +577,13 @@ export async function syncIssues(pageId: string, options: { scan?: boolean; push
     try {
       checkConfig(fields, config);
     } catch (error) {
-      return await fail((error as Error).message);
+      return await fail(errorMessage(error) || "Unknown error");
     }
     let client: Client;
     try {
       client = clientFor(connection, map.repo);
     } catch (error) {
-      return await fail((error as Error).message);
+      return await fail(errorMessage(error) || "Unknown error");
     }
     const ctx: Context = {
       page,
@@ -596,7 +603,7 @@ export async function syncIssues(pageId: string, options: { scan?: boolean; push
       if (config.direction !== "pull") await push(ctx, !!options.scan);
     } catch (error) {
       if (error instanceof IssueRateLimit) await transaction(async () => await saveConnectionState(connection.id, { backoffUntil: error.until }));
-      ctx.state.error = (error as Error).message;
+      ctx.state.error = errorMessage(error) || "Unknown error";
     }
     await transaction(async () => await saveMapState(pageId, ctx.state));
     return { ok: !ctx.state.error, ...ctx.state };
@@ -616,7 +623,7 @@ export async function runIssueSync(user: Identity, pageId: string) {
 /* ---------- Webhooks ---------- */
 
 // Checks a webhook (webhookEvent) and names the databases to pull.
-export async function receiveIssueWebhook(token: string, headers: Headers, body: string) {
+export async function receiveIssueWebhook(token: string, headers: Headers, body: string): Promise<{ ok: boolean; pages: string[] }> {
   requireHookToken(token);
   const connection = await firstConnection(eq(C.hook_token, token));
   if (!connection) throw new HttpError(404, "Nicht gefunden.");
@@ -624,18 +631,18 @@ export async function receiveIssueWebhook(token: string, headers: Headers, body:
   try {
     secret = openSecret(connection.hook_secret, hookAad(connection.id));
   } catch (error) {
-    console.warn(`Issue sync connection ${connection.id}: webhook secret unreadable: ${(error as Error).message}`);
+    console.warn(`Issue sync connection ${connection.id}: webhook secret unreadable: ${errorMessage(error) || "Unknown error"}`);
     throw new HttpError(401, "Signatur ungültig.");
   }
   const event = webhookEvent(connection.provider, headers, body, secret);
   if (!event) throw new HttpError(401, "Signatur ungültig.");
-  if (event === "ping") return { ok: true, pages: [] as string[] };
+  if (event === "ping") return { ok: true, pages: [] };
   // Forgejo/Gitea name label, assignee and milestone changes "issues" (their
   // X-Gitea-Event-Type is finer); the finer names are taken as well.
   if (
     !["issues", "issue_comment", "issue_label", "issue_assign", "issue_milestone", "Issue Hook", "Note Hook", "Confidential Issue Hook", "Confidential Note Hook"].includes(event)
   )
-    return { ok: true, pages: [] as string[] };
+    return { ok: true, pages: [] };
   const payload = hookJson<{ repository?: { full_name?: string }; project?: { path_with_namespace?: string; id?: number } }>(body);
   const repos = new Set(
     [payload.repository?.full_name, payload.project?.path_with_namespace, payload.project?.id !== undefined ? String(payload.project.id) : undefined]
@@ -669,11 +676,11 @@ export function startIssueSyncWorker() {
   // Cluster mode: the poll on the leader only (modules/platform/cluster/leader.ts); the
   // quick pushes below on the instance where the change was made.
   const poll = () =>
-    void leaderDuty("issue-sync", () =>
+    leaderDuty("issue-sync", () =>
       workersPaused().then(async (paused) => {
         if (!paused) await pollAll();
       }),
-    );
+    ).catch((error) => console.error("Issue sync poll failed", errorMessage(error) || "Unknown error"));
   runtime.flowplanIssueTimer = setInterval(poll, POLL_EVERY);
   runtime.flowplanIssueTimer.unref();
   setTimeout(poll, 90_000).unref();
@@ -682,7 +689,7 @@ export function startIssueSyncWorker() {
     clearTimeout(timers.get(pageId));
     const timer = setTimeout(() => {
       timers.delete(pageId);
-      void workersPaused()
+      workersPaused()
         .then(async (paused) => {
           if (!paused) await syncIssues(pageId, { pushOnly: true });
         })

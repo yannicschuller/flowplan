@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { Window } from "happy-dom";
@@ -47,11 +48,12 @@ test("a set direction is a block attribute that persists through the document st
 test("blocks without a set direction follow their text in the editor", () => {
   const doc = pmDoc('<p>English</p><p>مرحبا بالعالم</p><ul><li><p>שלום</p></li><li><p>Hello</p></li></ul><p dir="ltr">مرحبا</p>');
   const found: string[] = [];
+  const direction = z.object({ type: z.object({ attrs: z.object({ dir: z.string() }) }) });
   autoDirections(doc)
     .find()
     .forEach((decoration) => {
       const node = doc.nodeAt(decoration.from)!;
-      found.push(`${node.type.name}:${(decoration as unknown as { type: { attrs: { dir: string } } }).type.attrs.dir}:${node.textContent}`);
+      found.push(`${node.type.name}:${direction.parse(decoration).type.attrs.dir}:${node.textContent}`);
     });
   // The list goes right to left with its first item; the English item
   // inside goes back to left to right. A set direction is left alone.
@@ -75,11 +77,17 @@ test("setting a direction turns a block and everything inside it", () => {
   assert.equal(JSON.stringify(cleared.doc.toJSON()).includes('"dir":"rtl"'), false);
 });
 
-test("read-only pages and HTML exports get the direction of right-to-left text", () => {
+test("read-only pages and HTML exports get the direction of right-to-left text", (t) => {
   const window = new Window();
-  const root = window.document.createElement("div");
+  const globals = (["window", "document"] as const).filter((key) => !(key in globalThis));
+  for (const key of globals) Object.assign(globalThis, { [key]: key === "window" ? window : window[key] });
+  t.after(async () => {
+    for (const key of globals) Reflect.deleteProperty(globalThis, key);
+    await window.happyDOM.close();
+  });
+  const root = document.createElement("div");
   root.innerHTML = '<p>Hello</p><p>مرحبا</p><ul><li><p>שלום</p></li></ul><p dir="ltr">مرحبا</p><p dir="auto">שלום</p>';
-  applyTextDirections(root as unknown as HTMLElement);
+  applyTextDirections(root);
   assert.equal(
     root.innerHTML,
     '<p>Hello</p><p dir="rtl">مرحبا</p><ul dir="rtl"><li><p>שלום</p></li></ul><p dir="ltr">مرحبا</p><p dir="rtl">שלום</p>',

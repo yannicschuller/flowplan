@@ -8,6 +8,7 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Identity } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-drawio-"));
 process.env.APP_URL = "https://flowplan.example.test";
@@ -171,7 +172,7 @@ test("ZIP export: each diagram as a .drawio.svg next to the page", async () => {
   const owner: Identity = { id: uid, name: "Zeichnerin", email: "zeichnerin@example.test", disabled: 0, created_at: "", groups: [], isAdmin: false };
   const wid = await createWorkspace(owner.id, "Diagramme");
   const space = (await one<{ id: string }>("SELECT id FROM spaces WHERE workspace_id=?", wid))!;
-  const pageId = ((await command(owner, { action: "page.create", workspaceId: wid, spaceId: space.id, title: "Ablauf", kind: "document" })) as { id: string }).id;
+  const pageId = createdResult(await command(owner, { action: "page.create", workspaceId: wid, spaceId: space.id, title: "Ablauf", kind: "document" })).id;
   const attr = (text: string) => text.replaceAll("&", "&amp;").replaceAll('"', "&quot;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
   const html = `<p>Plan</p><div data-drawio="${attr(XML)}" data-drawio-svg="${attr(SVG)}"></div>`;
   await run("UPDATE documents SET html=?,state=? WHERE page_id=?", html, htmlState(html), pageId);

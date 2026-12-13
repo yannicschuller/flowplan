@@ -15,17 +15,21 @@
 // Person properties with "Mehrere Personen" (#535) take the same picker:
 // `people` are the members – their ids the options, found by name, shown
 // as chips with the avatar.
-import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { isCellText } from "@/modules/database-model/empty-value";
+import type { CommandRunner } from "@/modules/platform/command-runner";
+import { useLayoutSync, useSubscription } from "@/modules/ui/ui/effects";
+import { reportDatabaseError } from "./database-action";
+import { useEffectEvent, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { CaretDown, Check, Plus, X } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { listPlacement, visibleArea, type ListPlacement } from "@/modules/ui/ui/select";
-import { onKeyboardMove, scrollPane } from "@/modules/ui/ui/keyboard-area";
+import { onKeyboardMove as subscribeKeyboard, scrollPane } from "@/modules/ui/ui/keyboard-area";
 import { safeInsets } from "@/modules/ui/ui/safe-area";
 import { choiceChipClass } from "@/modules/database-model/option-colors";
 import { MAX_OPTION_LENGTH, searchOptions } from "@/modules/database-model/option-search";
 import { isMultiPerson } from "@/modules/database-model/person-values";
-import type { Field } from "@/modules/shared/types";
+import type { Field, Row } from "@/modules/shared/types";
 import { Avatar } from "@/modules/ui/ui/ui";
 
 // Adds the option to the property; true once it is there.
@@ -56,7 +60,7 @@ function useLook(field: Field, people: readonly PickerPerson[] | undefined): Loo
     content: (o) => (
       <>
         {/* The name is read out once: the initials are decoration. */}
-        <span className="person-chip-avatar inline-flex flex-[none]" aria-hidden="true">
+        <span className="person-chip-avatar inline-flex flex-none" aria-hidden="true">
           <Avatar name={nameOf(o)} userId={o} small />
         </span>
         <span className="person-chip-name min-w-[0] overflow-hidden text-ellipsis whitespace-nowrap">{nameOf(o)}</span>
@@ -81,8 +85,8 @@ function visibleEnd() {
   return end - safeInsets().bottom - 8;
 }
 
-const strings = (value: unknown): string[] =>
-  Array.isArray(value) ? value.filter((v): v is string => typeof v === "string" && !!v) : typeof value === "string" && value ? [value] : [];
+const strings = (value: Row["cells"][string]): string[] =>
+  Array.isArray(value) ? value.filter((v): v is string => isCellText(v) && !!v) : isCellText(value) && value ? [value] : [];
 
 export function OptionInput({
   field,
@@ -107,7 +111,7 @@ export function OptionInput({
   editing?: boolean;
   // Only for people who may change the database's properties.
   create?: CreateOption;
-  onChange: (v: unknown) => void | Promise<unknown>;
+  onChange: (v: string | string[]) => void | ReturnType<CommandRunner>;
   onCancel?: () => void;
 }) {
   const t = useT();
@@ -117,8 +121,9 @@ export function OptionInput({
   const givenKey = JSON.stringify(given);
   // Picks made here count at once, before the record's new value is back
   // (several options in a row).
-  const [chosen, setChosen] = useState(given);
-  useEffect(() => setChosen(JSON.parse(givenKey) as string[]), [givenKey]);
+  const [picks, setPicks] = useState<{ key: string; values: string[] } | null>(null);
+  if (picks && picks.key !== givenKey) setPicks(null);
+  const chosen = picks?.values ?? given;
   const [open, setOpen] = useState(!!editing && !disabled);
   const trigger = useRef<HTMLButtonElement>(null);
   const close = (refocus: boolean) => {
@@ -126,13 +131,18 @@ export function OptionInput({
     if (editing) onCancel?.();
     else if (refocus) requestAnimationFrame(() => trigger.current?.focus());
   };
-  const latest = useRef(given);
-  latest.current = given;
+  const revision = useRef(0);
   const set = async (next: string[]) => {
-    setChosen(next);
-    const saved = await onChange(multi ? next : (next[0] ?? ""));
+    const request = ++revision.current;
+    setPicks({ key: givenKey, values: next });
+    let saved;
+    try {
+      saved = await onChange(multi ? next : (next[0] ?? ""));
+    } catch (error) {
+      reportDatabaseError(error);
+    }
     // Refused (or nothing to save): the record's value again.
-    if (!saved) setChosen(latest.current);
+    if (!saved && request === revision.current) setPicks(null);
     return saved;
   };
   const chip = look.chip;
@@ -157,7 +167,7 @@ export function OptionInput({
           <button
             type="button"
             ref={trigger}
-            className="option-input-trigger inline-flex items-center justify-between gap-fixed-8 min-w-[min(theme(--spacing-fixed-160),_100%)] max-w-full min-h-[calc(1.5em_+_theme(--spacing-fixed-20))] p-[theme(--spacing-fixed-4)_theme(--spacing-fixed-9)_theme(--spacing-fixed-4)_theme(--spacing-fixed-8)] text-left"
+            className="option-input-trigger inline-flex items-center justify-between gap-fixed-8 min-w-[min(theme(--spacing-fixed-160),100%)] max-w-full min-h-[calc(1.5em+theme(--spacing-fixed-20))] p-[theme(--spacing-fixed-4)_theme(--spacing-fixed-9)_theme(--spacing-fixed-4)_theme(--spacing-fixed-8)] text-left"
             aria-haspopup="listbox"
             aria-expanded={false}
             aria-label={`${field.name}: ${chosen[0] || t("leer", "empty")}`}
@@ -181,7 +191,7 @@ export function OptionInput({
               type="button"
               className="page-tag-remove"
               aria-label={t(`„${look.nameOf(o)}“ entfernen`, `Remove “${look.nameOf(o)}”`)}
-              onClick={() => void set(chosen.filter((x) => x !== o))}
+              onClick={() => set(chosen.filter((x) => x !== o))}
             >
               <X size={11} weight="bold" />
             </button>
@@ -229,8 +239,8 @@ function OptionSearch({
   create?: CreateOption;
   // False: the chosen value stays (a required property's last one, #443).
   removable?: boolean;
-  onPick: (option: string) => unknown;
-  onRemove: (option: string) => unknown;
+  onPick: (option: string) => ReturnType<CommandRunner> | undefined;
+  onRemove: (option: string) => ReturnType<CommandRunner>;
   onClose: (refocus: boolean) => void;
 }) {
   const t = useT();
@@ -253,22 +263,19 @@ function OptionSearch({
   const [active, setActive] = useState(() => (multi ? 0 : Math.max(0, found.matches.indexOf(chosen[0] ?? ""))));
   const current = Math.min(active, entries.length - 1);
   const blurTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
-  const onCloseRef = useRef(onClose);
-  useEffect(() => {
-    onCloseRef.current = onClose;
-  });
+  const closeOutside = useEffectEvent(() => onClose(false));
   // On a touch screen the list opens without the keyboard, which would hide
   // most of it; a tap on the field brings it up to search (#625). There a
   // tap outside closes the list, not the field losing the focus: hiding the
   // keyboard blurs it, and the list must stay.
-  const touch = useRef(typeof matchMedia === "function" && matchMedia(TOUCH_INPUT).matches);
+  const [touch] = useState(() => !!globalThis.matchMedia?.(TOUCH_INPUT).matches);
   // Back to the search after a pick or a removed chip – not on touch:
   // focusing it would bring the keyboard up again.
   const refocus = () => {
-    if (!touch.current) input.current?.focus({ preventScroll: true });
+    if (!touch) input.current?.focus({ preventScroll: true });
   };
-  useEffect(() => {
-    if (!touch.current) {
+  useSubscription(() => {
+    if (!touch) {
       input.current?.focus({ preventScroll: true });
       return () => clearTimeout(blurTimer.current);
     }
@@ -285,10 +292,10 @@ function OptionSearch({
       tap = null;
       clearTimeout(timer);
       // After the click has gone everywhere it goes.
-      timer = setTimeout(() => onCloseRef.current(false), 0);
+      timer = setTimeout(closeOutside, 0);
     };
     const down = (e: PointerEvent) => {
-      const target = e.target as Node | null;
+      const target = e.target instanceof Node ? e.target : null;
       if (box.current?.contains(target) || list.current?.contains(target)) return;
       // The floating "hide keyboard" button (modules/app-shell/ui/hide-keyboard-button.tsx).
       if (target instanceof Element && target.closest(".hide-keyboard-fab")) return;
@@ -324,28 +331,28 @@ function OptionSearch({
       document.removeEventListener("pointerup", up, true);
       document.removeEventListener("click", click, true);
     };
-  }, []);
+  }, [touch]);
   // The list goes to the window (or the dialog), so a table's scroll area
   // does not cut it off; it follows the field when the page scrolls.
-  useLayoutEffect(() => {
+  useLayoutSync(() => {
     // In a sheet on a touch screen: in the sheet, below the search (#625).
     // Placed against the window, the list had to follow the field through
     // the keyboard's coming and going, and the iOS keyboard moves the
     // visible area without a resize or scroll of the window.
-    if (touch.current && box.current?.closest(".modal-sheet")) {
+    if (touch && box.current?.closest(".modal-sheet")) {
       setInline(true);
       return;
     }
     const at = () => box.current && setPlace(listPlacement(box.current));
     at();
     const scrolled = (e: Event) => {
-      if (!list.current?.contains(e.target as Node)) at();
+      if (!(e.target instanceof Node) || !list.current?.contains(e.target)) at();
     };
     window.addEventListener("resize", at);
     window.addEventListener("scroll", scrolled, true);
     // The keyboard comes and goes (and iOS moves the visible area) without
     // a resize of the window.
-    const vv = touch.current ? window.visualViewport : null;
+    const vv = touch ? window.visualViewport : null;
     vv?.addEventListener("resize", at);
     vv?.addEventListener("scroll", at);
     // A sheet or panel that slides in (a record's property on a phone,
@@ -360,28 +367,35 @@ function OptionSearch({
       window.removeEventListener("animationend", scrolled, true);
       window.removeEventListener("transitionend", scrolled, true);
     };
-    // Chips added before the field move it.
-  }, [chosen.length]);
-  useLayoutEffect(() => {
-    const el = list.current;
+  }, [touch]);
+  // Chips added before the field move it.
+  const chipCount = chosen.length;
+  const previousCount = useRef(chipCount);
+  useLayoutSync(() => {
+    if (previousCount.current === chipCount) return;
+    previousCount.current = chipCount;
+    if (box.current && !inline) setPlace(listPlacement(box.current));
+  }, [chipCount, inline]);
+  const position = (el: HTMLDivElement | null) => {
+    list.current = el;
     if (!el || !place) return;
     el.style.setProperty("--option-list-top", `${place.top}px`);
     el.style.setProperty("--option-list-left", `${place.left}px`);
     el.style.setProperty("--option-list-width", `${place.width}px`);
     // On a touch screen no taller than the room to the visible edge, the
     // keyboard's included; it scrolls inside.
-    if (touch.current) el.style.setProperty("--option-list-max", `${Math.max(MIN_LIST, Math.floor(place.room))}px`);
+    if (touch) el.style.setProperty("--option-list-max", `${Math.max(MIN_LIST, Math.floor(place.room))}px`);
     // Not past the window's right edge (a cell at the right of a phone).
     const rect = el.getBoundingClientRect();
     const over = Math.min(rect.right - (window.innerWidth - 8), rect.left - 8);
     if (over > 0) el.style.setProperty("--option-list-left", `${place.left - over}px`);
-  });
+  };
   // In the sheet (#625): the list ends where the visible area does – above
   // the keyboard and "Hide keyboard" – and scrolls inside. When the keyboard
   // comes up and leaves less than three rows below the search, the sheet
   // scrolls the search up as far as it can.
-  useEffect(() => {
-    if (!inline) return;
+  useSubscription(() => {
+    if (!inline) return () => {};
     const vv = window.visualViewport;
     let frame = 0;
     const fit = (reveal: boolean) => {
@@ -420,12 +434,12 @@ function OptionSearch({
     window.addEventListener("resize", keyboard);
     // The keyboard watcher's late measurements (iOS reports the keyboard
     // late, sometimes without an event).
-    const stop = onKeyboardMove(keyboard);
+    const stop = subscribeKeyboard(keyboard);
     const field = input.current;
     field?.addEventListener("focus", focused);
     // The sheet sliding in, growing or scrolling.
     const sheet = box.current?.closest<HTMLElement>(".modal-sheet");
-    const ro = sheet && typeof ResizeObserver !== "undefined" ? new ResizeObserver(moved) : null;
+    const ro = sheet && globalThis.ResizeObserver ? new ResizeObserver(moved) : null;
     if (sheet) ro?.observe(sheet);
     sheet?.addEventListener("animationend", moved);
     sheet?.addEventListener("scroll", moved);
@@ -442,7 +456,7 @@ function OptionSearch({
       sheet?.removeEventListener("scroll", moved);
     };
   }, [inline]);
-  useEffect(() => {
+  useLayoutSync(() => {
     if (current >= 0) document.getElementById(`${listId}-${current}`)?.scrollIntoView?.({ block: "nearest" });
   }, [current, listId]);
   const pick = async (entry: Entry | undefined) => {
@@ -450,14 +464,17 @@ function OptionSearch({
     if (entry.kind === "create") {
       setBusy(true);
       try {
-        if (!(await create?.(entry.value))) return;
+        if (!(await create?.(entry.value)) || !box.current) return;
+      } catch (error) {
+        reportDatabaseError(error);
+        return;
       } finally {
         setBusy(false);
       }
     }
     setQuery("");
     setActive(0);
-    void onPick(entry.value);
+    onPick(entry.value)?.catch(reportDatabaseError);
     if (!multi) onClose(true);
     else refocus();
   };
@@ -468,7 +485,7 @@ function OptionSearch({
       setActive(Math.max(0, Math.min(entries.length - 1, current + (e.key === "ArrowDown" ? 1 : -1))));
     } else if (e.key === "Enter") {
       e.preventDefault();
-      if (entries[current]) void pick(entries[current]);
+      if (entries[current]) pick(entries[current]).catch(reportDatabaseError);
       else if (!query.trim()) onClose(true);
     } else if (e.key === "Escape") {
       e.preventDefault();
@@ -486,14 +503,14 @@ function OptionSearch({
   const chips = () => [...(box.current?.querySelectorAll<HTMLButtonElement>(".option-picker-chosen button") || [])];
   const remove = (option: string) => {
     if (!removable) return;
-    void onRemove(option);
+    onRemove(option).catch(reportDatabaseError);
     refocus();
   };
   const chipKeyDown = (e: KeyboardEvent<HTMLButtonElement>, i: number) => {
     if ((e.key === "Delete" || e.key === "Backspace") && removable) {
       e.preventDefault();
       const next = chips()[i + 1] ? i : i - 1;
-      void onRemove(chosen[i]);
+      onRemove(chosen[i]).catch(reportDatabaseError);
       // The chip after it (or before) takes the focus, the search at the end.
       requestAnimationFrame(() => (next >= 0 && multi ? chips()[next] : input.current)?.focus({ preventScroll: true }));
     } else if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
@@ -513,7 +530,7 @@ function OptionSearch({
   const left = (to: Node | null) => {
     if (box.current?.contains(to) || list.current?.contains(to)) return;
     // Touch: hiding the keyboard blurs the field; a tap outside closes (above).
-    if (touch.current) return;
+    if (touch) return;
     clearTimeout(blurTimer.current);
     blurTimer.current = setTimeout(() => {
       if (box.current && !box.current.contains(document.activeElement)) onClose(false);
@@ -533,7 +550,7 @@ function OptionSearch({
   return (
     // data-layer: Escape closes the search, not the record's dialog
     // (modules/ui/ui/layer-host.ts).
-    <span ref={box} className="option-picker" data-layer="" onBlur={(e) => left(e.relatedTarget as Node | null)}>
+    <span ref={box} className="option-picker" data-layer="" onBlur={(e) => left(e.relatedTarget)}>
       {chosen.length > 0 && (
         <span className="option-picker-chosen" role="group" aria-label={t(`Gewählt: ${field.name}`, `Chosen: ${field.name}`)}>
           {chosen.map((o, i) => (
@@ -573,7 +590,7 @@ function OptionSearch({
         autoComplete="off"
         // Not focused on opening on a touch screen (#625), nor by the
         // record's panel around it (modules/databases/ui/record-property-value.tsx).
-        data-no-autofocus={touch.current ? "" : undefined}
+        data-no-autofocus={touch ? "" : undefined}
         enterKeyHint={multi ? "enter" : "done"}
         maxLength={MAX_OPTION_LENGTH}
         value={query}
@@ -585,7 +602,7 @@ function OptionSearch({
       />
       {portal(
         <div
-          ref={list}
+          ref={position}
           className={`fp-select-list option-picker-list${inline ? " inline" : `${place?.up ? " up" : ""}${place?.fixed ? " fixed" : ""}`}`}
           // The focus stays in the field; a press or tap only picks.
           onPointerDown={(e) => e.preventDefault()}
@@ -606,7 +623,7 @@ function OptionSearch({
                 aria-disabled={busy || undefined}
                 className={`fp-select-option items-center${i === current ? " active" : ""}${!multi && entry.kind === "option" && chosen[0] === entry.value ? " selected" : ""}`}
                 onPointerEnter={(e) => e.pointerType === "mouse" && setActive(i)}
-                onClick={() => void pick(entry)}
+                onClick={() => pick(entry)}
               >
                 {label(entry)}
                 {!multi && entry.kind === "option" && chosen[0] === entry.value && <Check size={14} aria-hidden />}

@@ -1,5 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import { withTaskFilters } from "./my-tasks-filters";
+import { createdResult } from "../helpers/created-result";
 
 // Design review (vote feedback): the date range of "Meine Aufgaben" as a
 // list of choices, "Gruppieren" in one tap, the page menu in sections,
@@ -18,13 +19,13 @@ async function signIn(page: Page) {
     } catch {}
   });
   const boot = await (await page.request.get("/api/bootstrap")).json();
-  const command = async (data: Record<string, unknown>) => {
+  const command = async <Input extends { action: string }>(data: Input) => {
     const response = await page.request.post("/api/command", { headers: { origin }, data });
     expect(response.ok(), await response.text()).toBe(true);
     return response.json();
   };
   const create = async (title: string, kind: "document" | "database") =>
-    (await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title: `${title} ${Date.now()}`, kind })).id as string;
+    createdResult(await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title: `${title} ${Date.now()}`, kind })).id;
   return { command, create };
 }
 

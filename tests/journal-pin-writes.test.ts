@@ -5,8 +5,10 @@
 // and the content of a synced block made on a journal day (created at the
 // space root, outside the PIN). Without the PIN each one refuses with 423;
 // with it they work as before.
+import { createdResult } from "./helpers/created-result";
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { rejectionStatus } from "./helpers/rejection";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -20,27 +22,26 @@ const { listSyncedBlocks } = await import("../modules/documents/synced-blocks");
 const { journalLocked } = await import("../modules/page-locks/page-locks");
 const { runDataSteps, SYNCED_JOURNAL_STEP } = await import("../modules/api/data-steps");
 
-async function account(name: string) {
+async function account(name: string): Promise<Identity> {
   const uid = id();
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${name}@example.test`);
-  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" } as Identity;
+  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" };
 }
-type Result = { id: string } & Record<string, unknown>;
 const owner = await account("Olga"),
   member = await account("Max");
 const wid = await createWorkspace(owner.id, "Firma");
 await run("INSERT INTO members VALUES(?,?,?)", wid, member.id, "editor");
-const act = async (input: Record<string, unknown>, as = owner) => (await api.command(as, input)) as Result;
-const status = async (fn: () => Promise<unknown>) => {
+const act = async <Input extends { action: string }>(input: Input, as = owner) => await api.command(as, input);
+const status = async <T>(fn: () => Promise<T>) => {
   try {
     await fn();
     return 200;
   } catch (e) {
-    return (e as { status?: number }).status ?? String(e);
+    return rejectionStatus(e) ?? "Missing rejection status";
   }
 };
-const team = (await act({ action: "space.create", workspaceId: wid, name: "Team" })).id;
-const create = async (input: Record<string, unknown>, as = owner) => (await act({ action: "page.create", workspaceId: wid, spaceId: team, ...input }, as)).id;
+const team = createdResult(await act({ action: "space.create", workspaceId: wid, name: "Team" })).id;
+const create = async (input: { title: string; parentId?: string; kind?: string; databaseKind?: string }, as = owner) => createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: team, ...input }, as)).id;
 const page = async (pid: string) => (await one<Page>("SELECT * FROM pages WHERE id=?", pid))!;
 const PIN = "246813";
 
@@ -49,7 +50,7 @@ const day = await create({ title: "10. November", parentId: journal });
 await run("UPDATE pages SET journal_date='2026-11-10' WHERE id=?", day);
 const note = await create({ title: "Notiz", parentId: journal });
 await run("UPDATE documents SET state=?,html=? WHERE page_id=?", htmlState("<p>SECRET-NOTE</p>"), "<p>SECRET-NOTE</p>", note);
-const snapshotId = (await act({ action: "page.snapshot", pageId: note })).id;
+const snapshotId = createdResult(await act({ action: "page.snapshot", pageId: note })).id;
 await run("UPDATE documents SET state=?,html=? WHERE page_id=?", htmlState("<p>Neu</p>"), "<p>Neu</p>", note);
 const comment = id();
 await run("INSERT INTO comments(id,page_id,row_id,author_id,body) VALUES(?,?,?,?,?)", comment, note, null, owner.id, "Hallo");
@@ -98,7 +99,7 @@ test("resolving a record's comment checks the record too", async () => {
   // Outside the journal: a private record of the owner the member cannot see.
   const db = await create({ title: "Aufgaben", kind: "database", databaseKind: "empty" });
   const title = (await api.database(db)).fields[0].id;
-  const rid = (await act({ action: "row.create", pageId: db, cells: { [title]: "Olgas Eintrag" } })).id;
+  const rid = createdResult(await act({ action: "row.create", pageId: db, cells: { [title]: "Olgas Eintrag" } })).id;
   const recordComment = id();
   await run("INSERT INTO comments(id,page_id,row_id,author_id,body) VALUES(?,?,?,?,?)", recordComment, db, rid, owner.id, "Zum Eintrag");
   await run("UPDATE rows SET access='private' WHERE id=?", rid);
@@ -151,7 +152,7 @@ test("restoring from the trash: not behind the PIN, and only sub-pages the perso
 
 test("a synced block made on a journal day stays behind the PIN", async () => {
   await unlock(owner);
-  const synced = (await act({ action: "synced.create", pageId: day, html: "<p>SECRET-SYNCED</p>" })).id;
+  const synced = createdResult(await act({ action: "synced.create", pageId: day, html: "<p>SECRET-SYNCED</p>" })).id;
   await relock(owner);
   assert.equal((await page(synced)).parent_id, journal);
   assert.equal(JSON.stringify(await listSyncedBlocks(member, wid)).includes("SECRET-SYNCED"), false);
@@ -195,7 +196,7 @@ test("a page with a locked journal below it is not moved or trashed without the 
 });
 
 test("no bookmarks into a bookmarks database behind the PIN", async () => {
-  const saved = await act({ action: "page.fromShare", workspaceId: wid, spaceId: team, as: "bookmark", url: "https://example.org/eins" }, member);
+  const saved = createdResult(await act({ action: "page.fromShare", workspaceId: wid, spaceId: team, as: "bookmark", url: "https://example.org/eins" }, member));
   await unlock(owner);
   await act({ action: "page.move", pageId: saved.id, parentId: journal });
   await relock(owner);
@@ -204,6 +205,6 @@ test("no bookmarks into a bookmarks database behind the PIN", async () => {
   assert.equal(await status(() => act({ action: "bookmarks.import", workspaceId: wid, spaceId: team, html }, member)), 423);
   await unlock(member);
   await act({ action: "page.fromShare", workspaceId: wid, spaceId: team, as: "bookmark", url: "https://example.org/zwei" }, member);
-  assert.equal((await act({ action: "bookmarks.import", workspaceId: wid, spaceId: team, html }, member)).id, saved.id);
+  assert.equal(createdResult(await act({ action: "bookmarks.import", workspaceId: wid, spaceId: team, html }, member)).id, saved.id);
   await relock(member);
 });

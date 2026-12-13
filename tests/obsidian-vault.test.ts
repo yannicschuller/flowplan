@@ -5,6 +5,7 @@
 // frontmatter, properties as database columns, and what the report names.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { z } from "zod";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -201,10 +202,10 @@ test("database columns: types of the vault, fixed names kept, caps reported", ()
   assert.ok(report.entries.some((e) => /„list“: 5 Werte über 100 Optionen/.test(e.detail)));
 });
 
-async function account(name: string) {
+async function account(name: string): Promise<Identity> {
   const uid = id();
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${name}@example.test`);
-  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" } as Identity;
+  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" };
 }
 
 test("an imported vault: highlights, dates, icon and cover on the page; properties as columns in a database", async () => {
@@ -239,7 +240,8 @@ test("an imported vault: highlights, dates, icon and cover on the page; properti
   assert.ok(result.report);
 
   const db = await importFromSource(owner, wid, space, { name: "Tresor.zip", bytes }, { mode: "database" });
-  const fields = JSON.parse((await one<{ fields: string }>("SELECT fields FROM databases WHERE page_id=?", db.databaseId!))!.fields) as { id: string; name: string; type: string; options?: string[] }[];
+  const stored = (await one<{ fields: string }>("SELECT fields FROM databases WHERE page_id=?", db.databaseId!))!;
+  const fields = z.array(z.object({ id: z.string(), name: z.string(), type: z.string(), options: z.array(z.string()).optional() })).parse(JSON.parse(stored.fields));
   const byName = Object.fromEntries(fields.map((f) => [f.name, f]));
   assert.equal(byName.autor.type, "text");
   assert.equal(byName.seiten.type, "number");

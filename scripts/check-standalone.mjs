@@ -49,7 +49,7 @@ async function start(dataDir, processes = 1) {
       // FLOWPLAN_E2E_BUILD left and refuses it all the same.
       FLOWPLAN_E2E_BUILD: "1",
       FLOWPLAN_E2E_DEMO: "1",
-      ...(processes > 1 ? { FLOWPLAN_PROCESSES: String(processes) } : {}),
+      ...(processes > 1 && { FLOWPLAN_PROCESSES: String(processes) }),
     },
     stdio: ["ignore", "pipe", "pipe"],
   });

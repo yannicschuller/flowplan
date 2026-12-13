@@ -1,4 +1,5 @@
 import { test, expect, type Locator, type Page } from "@playwright/test";
+import { createdResult } from "../helpers/created-result";
 
 const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
 
@@ -61,7 +62,7 @@ test("the sidebar's resize handle and the split divider show a focus ring by key
   await page.request.post("/api/auth/demo", { headers: { origin } });
   const boot = await (await page.request.get("/api/bootstrap")).json();
   const create = async (title: string) =>
-    (await (await page.request.post("/api/command", { headers: { origin }, data: { action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title, kind: "document" } })).json()).id as string;
+    createdResult(await (await page.request.post("/api/command", { headers: { origin }, data: { action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title, kind: "document" } })).json()).id;
   const left = await create(`Links ${Date.now()}`);
   const right = await create(`Rechts ${Date.now()}`);
   await page.goto(`/?split=${right}#page=${left}`);

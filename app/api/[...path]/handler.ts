@@ -112,7 +112,7 @@ import {
   requireAdmin,
   pageRole,
 } from "@/modules/workspaces/permissions";
-import { one, all, run, id, audit, sql, isUnstorableText } from "@/modules/platform/db";
+import { one, all, run, id, sql, isUnstorableText, transaction } from "@/modules/platform/db";
 import type { Identity, Page } from "@/modules/shared/types";
 import { noOfflineCopy, requireOpenProtected, streamProtection } from "@/modules/page-locks/protected-pages";
 import { guardUnlockedStream } from "@/modules/workspaces/unlock-streams";
@@ -132,7 +132,6 @@ import { noteGettingStarted } from "@/modules/onboarding/getting-started";
 import { importWhiteboardFile } from "@/modules/whiteboards/whiteboard-import-server";
 import { documentAuthors } from "@/modules/document-model/document-authors";
 import { bibliography, bibliographyForDoi, resolveDoi } from "@/modules/documents/citations-server";
-import { transaction } from "@/modules/platform/db";
 import { BOARD_IMPORT_LIMITS } from "@/modules/whiteboards/whiteboard-import";
 import { importMarkdownRecords, markdownEntries } from "@/modules/import-export/markdown-records";
 import { captureTargets } from "@/modules/capture/capture";
@@ -250,7 +249,7 @@ function error(e: unknown) {
         e instanceof HttpError
           ? e.message
           : "Die Anfrage konnte nicht verarbeitet werden.",
-      ...(requestId ? { requestId } : {}),
+      ...(!!requestId && { requestId }),
     },
     { status },
   );
@@ -911,7 +910,7 @@ async function handleUserGET(req: Request, url: URL, path: string[], user: Ident
       return Response.json(
         {
           ...(await journalReview(journal, from, to)),
-          ...(month ? { summaryId: await existingSummary(user, journal, month) } : {}),
+          ...(!!month && { summaryId: await existingSummary(user, journal, month) }),
           // The period's AI summary page, when one was saved (#170).
           aiSummaryId: await existingAiSummary(user, journal, from, to),
         },
@@ -1214,7 +1213,7 @@ async function handleUserGET(req: Request, url: URL, path: string[], user: Ident
       return Response.json(
         await listContent(user, {
           workspaceId: url.searchParams.get("workspace") || "",
-          ...(url.searchParams.get("space") ? { spaceId: url.searchParams.get("space") } : {}),
+          ...(!!url.searchParams.get("space") && { spaceId: url.searchParams.get("space") }),
           ...params,
         }),
         { headers: { "Cache-Control": "no-store" } },
@@ -2137,7 +2136,7 @@ async function handlePOST(
       const name = `${(body.credit || "Bild").replace(/[\\/:*?"<>|]+/g, " ").slice(0, 80)}.${image.ext}`;
       await storeUpload(user, p, { id: fid, name, mime: image.type, content: image.data });
       const placeholder = await placeholderForUpload(fid, image.type, p.id, image.data);
-      return Response.json({ id: fid, url: `/api/files/${fid}`, name, mime: image.type, ...(placeholder ? { placeholder } : {}) });
+      return Response.json({ id: fid, url: `/api/files/${fid}`, name, mime: image.type, ...(!!placeholder && { placeholder }) });
     }
     // Voice notes: the recording goes to the local Whisper service.
     if (path.length === 1 && path[0] === "transcribe") {
@@ -2154,7 +2153,7 @@ async function handlePOST(
       // booked only when the service does not say how long it was.
       const seconds = Number(data.get("seconds"));
       return Response.json(
-        await transcribe(file, file instanceof File ? file.name : undefined, { user, ...(Number.isFinite(seconds) && seconds > 0 ? { durationHint: Math.min(seconds, 24 * 60 * 60) } : {}) }),
+        await transcribe(file, file instanceof File ? file.name : undefined, { user, ...(Number.isFinite(seconds) && seconds > 0 && { durationHint: Math.min(seconds, 24 * 60 * 60) }) }),
       );
     }
     // Web clipper: the readable text of an article (server-side, SSRF-safe).
@@ -2785,7 +2784,7 @@ function pageRowsOptions(url: URL): PageRowsOptions {
   const rows = url.searchParams.get("rows");
   if (rows !== "slim" && rows !== "window") return {};
   const since = url.searchParams.get("rowsSince");
-  return { rows, ...(since && since.length <= 40 ? { rowsSince: since } : {}) };
+  return { rows, ...(!!since && since.length <= 40 && { rowsSince: since }) };
 }
 // What an answer with `rows` holds (X-Flowplan-Rows): every record ("all"),
 // a delta or none ("window") – the service worker keeps only "all" for

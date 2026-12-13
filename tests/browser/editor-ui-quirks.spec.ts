@@ -10,7 +10,7 @@ import { toggleReadingMode } from "./page-top-bar";
 const origin = () => process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
 async function fixture(page: Page, title: string, html: string) {
   await page.request.post("/api/auth/demo", { headers: { origin: origin() } });
-  const command = async (data: Record<string, unknown>) => {
+  const command = async <Input extends { action: string }>(data: Input) => {
     const response = await page.request.post("/api/command", { headers: { origin: origin() }, data });
     expect(response.ok(), await response.text()).toBe(true);
     return response.json();
@@ -145,7 +145,11 @@ test("task boxes in reading mode cannot be ticked and show a focus ring", async 
   await page.exposeFunction("strikeDrawn", () => (drawn = true));
   await page.evaluate(() => {
     new MutationObserver((records) => {
-      if (records.some((r) => [...r.addedNodes].some((n) => (n as Element).classList?.contains("strike-draw")))) (window as unknown as { strikeDrawn: () => void }).strikeDrawn();
+      if (records.some((r) => [...r.addedNodes].some((n) => n instanceof Element && n.classList.contains("strike-draw")))) {
+        const w: Window & { strikeDrawn?: () => void } = window;
+        if (!w.strikeDrawn) throw new Error("Missing strikeDrawn binding");
+        w.strikeDrawn();
+      }
     }).observe(document.body, { childList: true });
   });
   // (aria-disabled: Playwright would wait for it to become enabled.)

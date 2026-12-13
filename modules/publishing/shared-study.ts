@@ -32,7 +32,7 @@ import { choiceCandidates, poolRows, present, withCardInk } from "@/modules/stud
 import { mapAsync } from "@/modules/shared/each-async";
 import type { StudySettings } from "@/modules/shared/study-schema";
 import type { PublicStudyAnswer } from "@/modules/document-model/public-study-types";
-import type { Field, Page, View } from "@/modules/shared/types";
+import type { Field, Page, Row, View } from "@/modules/shared/types";
 
 export type { PublicStudyAnswer, PublicStudyCard } from "@/modules/document-model/public-study-types";
 export const PUBLIC_STUDY_PAGE = 2000;
@@ -60,7 +60,7 @@ export async function publicStudyDeck(token: string, pageId?: string): Promise<D
   return { page, pages, fields, views: JSON.parse(raw.views), settings };
 }
 
-type PublicRow = { id: string; cells: Record<string, unknown>; content: string | null };
+type PublicRow = { id: string; cells: Row["cells"]; content: string | null };
 // The records of the deck a visitor sees, in their order: not private,
 // only public cells, the study view's filters (sub-decks) applied to them.
 async function publicRecords(deck: Deck, view: View | undefined): Promise<PublicRow[]> {
@@ -74,7 +74,7 @@ async function publicRecords(deck: Deck, view: View | undefined): Promise<Public
     .from(rowsTable)
     .where(and(eq(rowsTable.page_id, deck.page.id), ne(rowsTable.access, "private")))
     .orderBy(asc(rowsTable.position), asc(rowsTable.id))) {
-    const stored = JSON.parse(r.cells || "{}") as Record<string, unknown>;
+    const stored: Row["cells"] = JSON.parse(r.cells || "{}");
     const cells = Object.fromEntries(Object.entries(stored).filter(([key]) => shown.has(key)));
     if (filtered && !matchesFilterGroup(cells, group!, deck.fields, now)) continue;
     out.push({ id: r.id, cells, content: r.content });

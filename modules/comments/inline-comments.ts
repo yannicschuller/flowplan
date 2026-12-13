@@ -133,7 +133,7 @@ export async function inlineThreads(
         return {
           id: m.id,
           content: brief ? null : shown.content,
-          ...(brief && shown.content?.attrs?.attachments?.length ? { attachmentCount: shown.content.attrs.attachments.length } : {}),
+          ...(brief && !!shown.content?.attrs?.attachments?.length && { attachmentCount: shown.content.attrs.attachments.length }),
           author_id: m.author_id,
           name: m.name,
           body: shown.body.slice(0, brief ? 160 : MAX_COMMENT_TEXT),

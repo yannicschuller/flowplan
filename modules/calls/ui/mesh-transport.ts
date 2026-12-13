@@ -12,6 +12,7 @@
 // listener (modules/calls/rights.ts) has no slots at all: its descriptions only
 // receive, which the server checks. Let speak, it adds them; taken back,
 // they go inactive.
+import { z } from "zod";
 import { CAMERA_QUALITY, SCREEN_QUALITY, type CallMode } from "@/modules/shared/limits";
 import type { CallTransport, LocalTracks, MeshSignal, PeerState, RemoteMedia, TransportPeer, TransportStats } from "./transport";
 import { relayOf, sampleOf } from "./call-stats";
@@ -76,7 +77,7 @@ export function meshTransport(options: MeshOptions): CallTransport {
   let receiveVideo = true;
   let closed = false;
   const changed = () => {
-    for (const listener of [...listeners]) listener();
+    Array.from(listeners).forEach((listener) => listener());
   };
 
   const localTrack = (slot: Slot) => local[slot] ?? null;
@@ -84,7 +85,7 @@ export function meshTransport(options: MeshOptions): CallTransport {
     const existing = peer.slots[slot];
     if (existing) {
       if (existing.direction !== "sendonly") existing.direction = "sendonly";
-      void existing.sender.replaceTrack(localTrack(slot)).catch(() => {});
+      existing.sender.replaceTrack(localTrack(slot)).catch(() => console.warn("Call track attachment failed"));
       return;
     }
     const transceiver = peer.pc.addTransceiver(slot === "audio" || slot === "screenAudio" ? "audio" : "video", {
@@ -92,7 +93,7 @@ export function meshTransport(options: MeshOptions): CallTransport {
       streams: [slot === "screen" || slot === "screenAudio" ? screenStream : camStream],
     });
     peer.slots[slot] = transceiver;
-    void transceiver.sender.replaceTrack(localTrack(slot)).catch(() => {});
+    transceiver.sender.replaceTrack(localTrack(slot)).catch(() => console.warn("Call track attachment failed"));
   }
   function addSlots(peer: Peer) {
     for (const slot of SLOTS) addSlot(peer, slot);
@@ -103,7 +104,7 @@ export function meshTransport(options: MeshOptions): CallTransport {
     for (const slot of ALL_SLOTS) {
       const t = peer.slots[slot];
       if (!t) continue;
-      void t.sender.replaceTrack(null).catch(() => {});
+      t.sender.replaceTrack(null).catch(() => console.warn("Call track detachment failed"));
       if (t.direction !== "inactive") t.direction = "inactive";
     }
   }
@@ -114,12 +115,12 @@ export function meshTransport(options: MeshOptions): CallTransport {
     ] as const) {
       const sender = peer.slots[slot]?.sender;
       const q = lowered && mode === "full" ? table.reduced : table[mode];
-      if (!sender || !q || typeof sender.getParameters !== "function") continue;
+      if (!sender || !q || z.util.getParsedType(sender.getParameters) !== "function") continue;
       const params = sender.getParameters();
       if (!params.encodings?.length) continue;
       params.encodings[0].maxBitrate = q.maxBitrate;
       params.encodings[0].maxFramerate = q.frameRate;
-      void sender.setParameters(params).catch(() => {});
+      sender.setParameters(params).catch(() => console.warn("Call video quality update failed"));
     }
   }
 
@@ -163,10 +164,10 @@ export function meshTransport(options: MeshOptions): CallTransport {
           const sent = description.sdp;
           setTimer(() => {
             if (closed || peers.get(id) !== peer || pc.signalingState !== "have-local-offer" || pc.localDescription?.sdp !== sent) return;
-            void pc
+            pc
               .setLocalDescription({ type: "rollback" })
               .then(() => pc.restartIce?.())
-              .catch(() => {});
+              .catch(() => console.warn("Call offer rollback failed"));
           }, OFFER_RETRY_MS);
         }
       } catch {
@@ -215,7 +216,7 @@ export function meshTransport(options: MeshOptions): CallTransport {
       await pc.setRemoteDescription({ type: signal.kind, sdp: signal.sdp });
       // New video from them stays off in "Nur Ton".
       if (signal.kind === "offer" && !receiveVideo) applyReceive(peer);
-      for (const candidate of peer.pendingIce.splice(0)) await pc.addIceCandidate(candidate).catch(() => {});
+      for (const candidate of peer.pendingIce.splice(0)) await pc.addIceCandidate(candidate).catch(() => console.warn("Call queued candidate rejected"));
       if (signal.kind === "offer") {
         await pc.setLocalDescription();
         const description = pc.localDescription;
@@ -245,7 +246,7 @@ export function meshTransport(options: MeshOptions): CallTransport {
     setPeers(list: TransportPeer[], selfSpeaker: boolean) {
       if (closed) return;
       const wanted = new Map(list.filter((p) => p.id !== options.selfId).map((p) => [p.id, p]));
-      for (const id of [...peers.keys()]) if (!wanted.has(id)) drop(id);
+      for (const id of Array.from(peers.keys())) if (!wanted.has(id)) drop(id);
       const speakerChanged = selfSpeaker !== speaker;
       speaker = selfSpeaker;
       for (const [id, info] of wanted) {
@@ -268,7 +269,7 @@ export function meshTransport(options: MeshOptions): CallTransport {
         for (const slot of ALL_SLOTS) {
           const sender = peer.slots[slot]?.sender;
           const track = tracks[slot] ?? null;
-          if (sender && sender.track !== track) swaps.push(sender.replaceTrack(track).catch(() => {}));
+          if (sender && sender.track !== track) swaps.push(sender.replaceTrack(track).catch(() => console.warn("Call track replacement failed")));
         }
       }
       await Promise.all(swaps);
@@ -307,8 +308,11 @@ export function meshTransport(options: MeshOptions): CallTransport {
       const reports: (RTCStatsReport | null)[] = [];
       await Promise.all(
         [...peers.values()].map(async (peer) => {
-          if (peer.state !== "connected" || typeof peer.pc.getStats !== "function") return;
-          const report = await peer.pc.getStats().catch(() => null);
+          if (peer.state !== "connected" || z.util.getParsedType(peer.pc.getStats) !== "function") return;
+          const report = await peer.pc.getStats().catch(() => {
+            console.warn("Call connection statistics unavailable");
+            return null;
+          });
           reports.push(report);
           const sample = sampleOf([report], at);
           if (!sample) return;
@@ -335,13 +339,15 @@ export function meshTransport(options: MeshOptions): CallTransport {
     },
     onChange(listener) {
       listeners.add(listener);
-      return () => void listeners.delete(listener);
+      return () => {
+        listeners.delete(listener);
+      };
     },
     close() {
       closed = true;
       for (const timer of timers) clearTimeout(timer);
       timers.clear();
-      for (const id of [...peers.keys()]) {
+      for (const id of Array.from(peers.keys())) {
         options.send({ kind: "bye", to: id });
         drop(id);
       }

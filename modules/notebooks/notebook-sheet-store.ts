@@ -9,6 +9,7 @@ export type { NotebookBackground, NotebookSheet } from "@/modules/document-model
 import { z } from "zod";
 import { and, eq, sql } from "drizzle-orm";
 import { id } from "@/modules/platform/db";
+import type { CommandRunner } from "@/modules/platform/command-runner";
 import { orm } from "@/modules/platform/orm";
 import { notebooksTable } from "@/modules/platform/db-schema/notebooks";
 import { notebookSheetsTable } from "@/modules/platform/db-schema/notebook-sheets";
@@ -72,7 +73,7 @@ const after = sheetId.nullable().optional();
 
 // Where new sheets go: after a sheet, before the first one, or at the end.
 export type SheetPlace = { after: string } | "start" | "end";
-export function sheetPlace(b: Record<string, unknown>): SheetPlace {
+export function sheetPlace(b: Parameters<CommandRunner>[1]): SheetPlace {
   if (b.at === "start") return "start";
   const previous = after.parse(b.after ?? null) ?? null;
   return previous ? { after: previous } : "end";

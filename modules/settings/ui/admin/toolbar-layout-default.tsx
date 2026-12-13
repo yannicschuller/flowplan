@@ -16,7 +16,8 @@ export function InstanceToolbarLayout() {
   const { settings, save } = useInstanceSettings();
   // Shown at once; saved one after the other, always the latest.
   const [local, setLocal] = useState<ToolbarLayout | null | undefined>(undefined);
-  const latest = useRef<ToolbarLayout | null>(null);
+  const confirmed = useRef<ToolbarLayout | null | undefined>(undefined);
+  const sequence = useRef(0);
   const queue = useRef<Promise<unknown>>(Promise.resolve());
   const stored = local !== undefined ? local : (settings?.toolbarLayoutDefault ?? null);
   const layout = stored ?? defaultToolbarLayout();
@@ -34,21 +35,24 @@ export function InstanceToolbarLayout() {
       resetNote={t("Die Leiste zeigt wieder die ursprünglichen Schaltflächen in der ursprünglichen Reihenfolge.", "The bar shows the original buttons in the original order again.")}
       commit={async (next, reset) => {
         const value = reset || isDefaultToolbarLayout(next) ? null : next;
-        const before = stored;
-        latest.current = value;
+        const revision = ++sequence.current;
         setLocal(value);
-        const done = queue.current.then(() => save({ toolbarLayoutDefault: latest.current }));
-        queue.current = done.catch(() => undefined);
-        try {
-          await done;
-        } catch (e) {
-          latest.current = before;
-          setLocal(before);
-          throw e;
-        }
+        const done = queue.current.then(async () => {
+          try {
+            await save({ toolbarLayoutDefault: value });
+            confirmed.current = value;
+            return { ok: true } as const;
+          } catch (error) {
+            if (sequence.current === revision) setLocal(confirmed.current);
+            return { ok: false, error } as const;
+          }
+        });
+        queue.current = done;
+        const result = await done;
+        if (!result.ok) throw result.error;
         // An administrator without a layout of their own sees it at once.
         const own = toolbarLayoutState();
-        if (!own.custom) setToolbarLayoutFromServer(latest.current, latest.current, false);
+        if (!own.custom) setToolbarLayoutFromServer(value, value, false);
       }}
     />
   );

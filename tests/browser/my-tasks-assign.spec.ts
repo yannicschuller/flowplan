@@ -7,12 +7,13 @@ import { DatabaseSync } from "node:sqlite";
 import { randomUUID } from "node:crypto";
 import { join } from "node:path";
 import { chooseSource } from "./my-tasks-filters";
+import { namedBootstrapEntry } from "../helpers/bootstrap-result";
 
 const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
 const shots = process.env.TEST_SHOTS || "";
 async function signIn(page: Page) {
   await page.request.post("/api/auth/demo", { headers: { origin } });
-  const command = async (data: Record<string, unknown>) => {
+  const command = async <Input extends { action: string }>(data: Input) => {
     const response = await page.request.post("/api/command", { headers: { origin }, data });
     expect(response.ok(), await response.text()).toBe(true);
     return response.json();
@@ -43,7 +44,7 @@ test("Zuweisen …: the task goes to someone else, undo brings it back", async (
   db.prepare("INSERT INTO members VALUES(?,?,?)").run(boot.workspace.id, uid, "editor");
   db.close();
   const text = `Angebot einholen ${stamp}`;
-  const me = boot.user as { id: string; name: string };
+  const me = namedBootstrapEntry(boot.user);
   const created = await command({
     action: "page.import",
     workspaceId: boot.workspace.id,

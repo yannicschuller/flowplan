@@ -15,7 +15,7 @@ const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
 async function setup(page: Page) {
   await page.request.post("/api/auth/demo", { headers: { origin } });
   const boot = await (await page.request.get("/api/bootstrap")).json();
-  const command = async (data: Record<string, unknown>) => {
+  const command = async <Input extends { action: string }>(data: Input) => {
     const r = await page.request.post("/api/command", { headers: { origin }, data });
     expect(r.ok(), await r.text()).toBe(true);
     return r.json();
@@ -102,7 +102,7 @@ async function checkLabels(wb: Locator, where: string) {
   const straight = list.find((l) => l.text === "Wird gelesen von")!;
   const lineY = await wb.evaluate((root) => {
     const g = [...root.querySelectorAll<SVGGElement>("g.wb-item.wb-connector")].find((x) => x.textContent?.includes("Wird gelesen von"))!;
-    const path = g.querySelectorAll("path")[1] as SVGPathElement;
+    const path = g.querySelectorAll("path")[1];
     return path.getBoundingClientRect().top + path.getBoundingClientRect().height / 2;
   });
   expect(lineY).toBeGreaterThan(straight.pill.top);

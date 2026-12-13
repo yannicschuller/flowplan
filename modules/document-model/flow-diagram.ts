@@ -18,6 +18,7 @@
 // by a few barycentre sweeps. The SVG is a string (escaped throughout, only
 // presentation attributes – no style="", the CSP forbids it), used by the
 // document block, read-only pages, the print export and the chart view.
+import { z } from "zod";
 import { MAX_FLOW_UNIT } from "@/modules/shared/flow-unit";
 export { MAX_FLOW_UNIT } from "@/modules/shared/flow-unit";
 import { LOCALE_TAG, tr } from "@/modules/i18n/locale-tag";
@@ -35,14 +36,15 @@ export type FlowGraph = { flows: Flow[]; colors: Record<string, string>; order: 
 
 // What a block may store: the source and the unit within their limits,
 // without control characters (line breaks and tabs stay in the source).
-export const cleanFlowSource = (value: unknown) =>
-  String(value ?? "")
+const flowText = z.transform((value) => String(value ?? ""));
+export const cleanFlowSource = (value: z.input<typeof flowText>) =>
+  flowText.parse(value)
     .replace(/\r\n?/g, "\n")
-    .replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, "")
+    .replace(/(?![\t\n])(?=\p{ASCII})\p{Cc}/gu, "")
     .slice(0, MAX_FLOW_SOURCE);
-export const cleanFlowUnit = (value: unknown) =>
-  String(value ?? "")
-    .replace(/[\u0000-\u001f\u007f]/g, "")
+export const cleanFlowUnit = (value: z.input<typeof flowText>) =>
+  flowText.parse(value)
+    .replace(/(?=\p{ASCII})\p{Cc}/gu, "")
     .trim()
     .slice(0, MAX_FLOW_UNIT);
 
@@ -319,12 +321,12 @@ export function layoutFlow(graph: Pick<FlowGraph, "flows" | "colors" | "order">,
 }
 
 // Currency symbols the number format knows by their ISO code.
-const CURRENCIES: Record<string, string> = { "€": "EUR", $: "USD", US$: "USD", "£": "GBP", "¥": "JPY", "₹": "INR", "₽": "RUB", "Fr.": "CHF", "zł": "PLN", "₺": "TRY" };
+const CURRENCIES = new Map(Object.entries({ "€": "EUR", $: "USD", US$: "USD", "£": "GBP", "¥": "JPY", "₹": "INR", "₽": "RUB", "Fr.": "CHF", "zł": "PLN", "₺": "TRY" }));
 // Amounts as the reader's language writes them, with the unit: "1.100,00 €"
 // in German, "€1,100.00" in English, "12,5 kWh".
 export function flowFormat(unit: string, locale: string = LOCALE_TAG, values: number[] = []) {
   const u = cleanFlowUnit(unit);
-  const code = CURRENCIES[u] ?? (/^[A-Z]{3}$/.test(u) ? u : null);
+  const code = CURRENCIES.get(u) ?? (/^[A-Z]{3}$/.test(u) ? u : null);
   if (code)
     try {
       const format = new Intl.NumberFormat(locale, { style: "currency", currency: code });

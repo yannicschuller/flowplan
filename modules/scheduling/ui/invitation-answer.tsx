@@ -3,7 +3,8 @@
 // the meeting – title, time, organiser, agenda – and the answer, or the
 // poll's times to vote on. Nothing about the other people invited. An
 // answer is sent only with a click (POST), never by opening the link.
-import { useEffect, useState } from "react";
+import { useCallback, useState } from "react";
+import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { LOCALE_TAG } from "@/modules/i18n/locale-tag";
 import { cn } from "@/modules/ui/cn";
@@ -19,32 +20,46 @@ type Invitation = Awaited<ReturnType<typeof publicInvitation>>;
 const POLL_CELL = cn("border-b border-b-border px-2 py-1.5 text-left");
 
 export function InvitationAnswer({ token }: { token: string }) {
+  return <InvitationForm key={token} token={token} />;
+}
+
+function refusal(error: Error | undefined, fallback: string) {
+  return error && "status" in error && error.message.trim() ? error.message : fallback;
+}
+
+function InvitationForm({ token }: { token: string }) {
   const t = useT();
   const [inv, setInv] = useState<Invitation | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState<string | null>(null);
-  useEffect(() => {
-    ask<Invitation>(`/api/meet/invite?t=${encodeURIComponent(token)}`)
-      .then(setInv)
-      .catch((e) => setError((e as Error).message));
-  }, [token]);
-  const respond = async (response: MeetingResponse) => {
+  const fallback = t("Unbekannter Fehler.", "Unknown error.");
+  const load = useCallback(async (signal: AbortSignal) => {
     try {
-      await ask("/api/meet/respond", { t: token, response });
-      setInv((i) => (i ? { ...i, response } : i));
-      setSaved(t("Deine Antwort ist gespeichert.", "Your answer is saved."));
+      return await ask<Invitation>(`/api/meet/invite?t=${encodeURIComponent(token)}`, undefined, signal);
     } catch (e) {
-      setError((e as Error).message);
+      throw new Error(refusal(e instanceof Error ? e : undefined, fallback));
     }
+  }, [token, fallback]);
+  useAbortableTask(load, { onSuccess: setInv, onError: (e) => setError(e.message) });
+  const respond = (response: MeetingResponse) => {
+    setError(null);
+    setSaved(null);
+    ask("/api/meet/respond", { t: token, response })
+      .then(() => {
+        setInv((i) => (i ? { ...i, response } : i));
+        setSaved(t("Deine Antwort ist gespeichert.", "Your answer is saved."));
+      })
+      .catch((e) => setError(refusal(e instanceof Error ? e : undefined, fallback)));
   };
-  const vote = async (slot: string, value: string) => {
-    try {
-      const { poll } = await ask<{ poll: Invitation["poll"] }>("/api/meet/vote", { t: token, votes: { [slot]: value } });
-      setInv((i) => (i ? { ...i, poll } : i));
-      setSaved(t("Deine Stimme ist gespeichert.", "Your vote is saved."));
-    } catch (e) {
-      setError((e as Error).message);
-    }
+  const vote = (slot: string, value: string) => {
+    setError(null);
+    setSaved(null);
+    ask<{ poll: Invitation["poll"] }>("/api/meet/vote", { t: token, votes: { [slot]: value } })
+      .then(({ poll }) => {
+        setInv((i) => (i ? { ...i, poll } : i));
+        setSaved(t("Deine Stimme ist gespeichert.", "Your vote is saved."));
+      })
+      .catch((e) => setError(refusal(e instanceof Error ? e : undefined, fallback)));
   };
   return (
     <main className={MEET_PUBLIC}>
@@ -67,7 +82,7 @@ export function InvitationAnswer({ token }: { token: string }) {
             {inv.status === "scheduled" && (
               <div className="flex flex-wrap items-center gap-2" role="group" aria-label={t("Deine Antwort", "Your answer")}>
                 {ANSWERS.map((r) => (
-                  <button key={r} type="button" className={`button${inv.response === r ? " primary" : ""}`} aria-pressed={inv.response === r} onClick={() => void respond(r)}>
+                  <button key={r} type="button" className={`button${inv.response === r ? " primary" : ""}`} aria-pressed={inv.response === r} onClick={() => respond(r)}>
                     {answerText(t, r)}
                   </button>
                 ))}
@@ -80,7 +95,7 @@ export function InvitationAnswer({ token }: { token: string }) {
                     <tr key={s.id}>
                       <td className={POLL_CELL}>{formatWhen(s.startsAt, inv.duration, inv.timeZone, LOCALE_TAG)}</td>
                       <td className={POLL_CELL}>
-                        <VoteSelect value={s.vote} onChange={(value) => void vote(s.id, value)} />
+                        <VoteSelect value={s.vote} onChange={(value) => vote(s.id, value)} />
                       </td>
                     </tr>
                   ))}

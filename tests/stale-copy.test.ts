@@ -56,37 +56,61 @@ function element(localName: string, attrs: Record<string, string> = {}): Element
     isConnected: true,
     listeners: new Map(),
     getAttribute: (name) => el.attrs.get(name) ?? null,
-    setAttribute: (name, value) => void el.attrs.set(name, value),
+    setAttribute: (name, value) => {
+      el.attrs.set(name, value);
+      return undefined;
+    },
     appendChild: (child) => (el.children.push(child), child),
-    addEventListener: (type, listener) => void el.listeners.set(type, [...(el.listeners.get(type) || []), listener]),
+    addEventListener: (type, listener) => {
+      el.listeners.set(type, [...(el.listeners.get(type) || []), listener]);
+      return undefined;
+    },
   };
   if (attrs.href) el.href = new URL(attrs.href, ORIGIN).href;
   return el;
 }
 const tick = () => new Promise((resolve) => setImmediate(resolve));
 
+type PageOptions = {
+  url?: string;
+  build?: string;
+  server?: string | null;
+  styled?: boolean;
+  next?: boolean;
+  sheetLoaded?: boolean;
+  copy?: boolean;
+  lastHeal?: number | null;
+  storage?: boolean;
+  worker?: boolean;
+  caches?: Map<string, Set<string>> | null;
+  desktop?: boolean;
+  app?: { platform: string; version: string; openProfileSwitcher?: () => void; openProfiles?: () => void } | null;
+  agent?: string;
+};
+type PageEvent = { target?: Partial<Element>; error?: Error; reason?: { name: string }; persisted?: boolean };
+
 function page({
   url = `${ORIGIN}/`,
   build = "A",
-  server = "B" as string | null,
+  server = "B",
   styled = true,
   next = true,
   sheetLoaded = true,
   copy = false,
-  lastHeal = null as number | null,
+  lastHeal = null,
   storage = true,
   worker = false,
-  caches = null as null | Map<string, Set<string>>,
+  caches = null,
   desktop = false,
-  app = null as Record<string, unknown> | null,
+  app = null,
   agent = "Mozilla/5.0",
-} = {}) {
+}: PageOptions = {}) {
   // The clock of the page (Date.now) and what the server answers can change
   // while it is open.
   const clock = { now: Date.now() };
   const net = { server };
   const desktopCleared: number[] = [];
-  const listeners = new Map<string, ((event: unknown) => void)[]>();
+  const listeners = new Map<string, ((event: PageEvent) => void)[]>();
   // Flush short timers automatically. Advance to the boot deadline explicitly.
   const timers = new Map<() => void, number>();
   const stored = new Map<string, string>();
@@ -107,8 +131,8 @@ function page({
   const sheet = element("link", { rel: "stylesheet", href: "/_next/static/chunks/app.css" });
   sheet.sheet = sheetLoaded ? {} : null;
   const state = { url };
-  const window: Record<string, unknown> = {
-    addEventListener: (type: string, listener: (event: unknown) => void) => listeners.set(type, [...(listeners.get(type) || []), listener]),
+  const window = {
+    addEventListener: (type: string, listener: (event: PageEvent) => void) => listeners.set(type, [...(listeners.get(type) || []), listener]),
     setTimeout: (callback: () => void, ms = 0) => {
       timers.set(callback, ms);
       return callback;
@@ -133,7 +157,7 @@ function page({
       replace: (to: string) => replaced.push(to),
       assign: (to: string) => assigned.push(to),
     },
-    history: { state: { tree: 1 }, replaceState: (_: unknown, __: string, to: string) => (state.url = new URL(to, ORIGIN).href) },
+    history: { state: { tree: 1 }, replaceState: (_: { tree: number }, __: string, to: string) => (state.url = new URL(to, ORIGIN).href) },
     sessionStorage: {
       getItem: (key: string) => {
         if (!storage) throw new Error("blocked");
@@ -143,7 +167,10 @@ function page({
         if (!storage) throw new Error("blocked");
         stored.set(key, value);
       },
-      removeItem: (key: string) => void stored.delete(key),
+      removeItem: (key: string) => {
+        stored.delete(key);
+        return undefined;
+      },
     },
     fetch: async (path: string) => {
       fetched.push(path);
@@ -154,9 +181,8 @@ function page({
     navigator: {
       userAgent: agent,
       onLine: server !== null,
-      ...(worker || caches
-        ? { serviceWorker: { controller: worker ? {} : null, getRegistrations: async () => [{ update: async () => {} }] } }
-        : {}),
+      ...((worker || !!caches) &&
+        { serviceWorker: { controller: worker ? {} : null, getRegistrations: async () => [{ update: async () => {} }] } }),
     },
     ReactNativeWebView: { postMessage: (data: string) => posted.push(JSON.parse(data)) },
     CSS: { escape: (value: string) => value },
@@ -166,8 +192,8 @@ function page({
     String,
     Date: { now: () => clock.now },
     JSON,
-    ...(app ? { FlowplanApp: app } : {}),
-    ...(desktop ? { FlowplanDesktop: { clearCache: async () => (desktopCleared.push(clock.now), true) } } : {}),
+    ...(!!app && { FlowplanApp: app }),
+    ...(desktop && { FlowplanDesktop: { clearCache: async () => (desktopCleared.push(clock.now), true) } }),
     document: {
       visibilityState: "visible",
       documentElement: root,
@@ -176,24 +202,26 @@ function page({
       getElementById: (id: string) => root.children.find((child) => child.id === id) || null,
       createElement: (name: string) => element(name),
     },
+    ...(next && { next: { version: "16" } }),
+    ...(caches && {
+      caches: {
+        keys: async () => [...caches.keys()],
+        open: async (name: string) => ({ delete: async (key: string) => caches.get(name)?.delete(key) }),
+        delete: async (name: string) => caches.delete(name),
+      },
+    }),
   };
-  if (next) window.next = { version: "16" };
-  if (caches)
-    window.caches = {
-      keys: async () => [...caches.keys()],
-      open: async (name: string) => ({ delete: async (key: string) => caches.get(name)?.delete(key) }),
-      delete: async (name: string) => caches.delete(name),
-    };
-  window.window = window;
+  Object.assign(window, { window });
   runInNewContext(selfHealScript(build), window);
-  const fire = (type: string, event: unknown = {}) => {
+  const fire = (type: string, event: PageEvent = {}) => {
     for (const listener of listeners.get(type) || []) listener(event);
   };
   const flush = async (through = 4999) => {
     for (let round = 0; round < 5; round++) {
       await tick();
       // Let fetch settle before firing timeouts scheduled by these callbacks.
-      for (const [callback, ms] of [...timers]) {
+      const pending = [...timers];
+      for (const [callback, ms] of pending) {
         if (ms > through) continue;
         timers.delete(callback);
         callback();
@@ -209,7 +237,7 @@ function page({
   };
   const message = () => root.children.find((child) => child.id === "flowplan-stale");
   const visibility = async (to: "hidden" | "visible") => {
-    (window.document as { visibilityState: string }).visibilityState = to;
+    window.document.visibilityState = to;
     fire("visibilitychange");
     await flush();
   };
@@ -524,33 +552,39 @@ test("#539: inside the app the message offers the app's server switcher", async 
 // public/sw.js: answers for navigations and the app's files.
 const SW_ORIGIN = "https://example.test";
 function worker({ network, stored }: { network: (path: string) => Response | Error; stored: Record<string, Record<string, Response>> }) {
-  let fetchListener: ((event: unknown) => void) | null = null;
+  type FetchListener = (event: {
+    request: Pick<Request, "url" | "method" | "mode" | "headers">;
+    respondWith: (promise: Promise<Response>) => void;
+  }) => void;
+  let fetchListener: FetchListener | null = null;
+  const keyOf = (r: string | Pick<Request, "url">) => {
+    const url = new URL(typeof r === "string" ? r : r.url, SW_ORIGIN);
+    return url.pathname + url.search;
+  };
   const caches = {
     async open(name: string) {
       stored[name] ??= {};
       const cache = stored[name];
-      const keyOf = (r: string | Request) => {
-        const url = new URL(typeof r === "string" ? r : r.url, SW_ORIGIN);
-        return url.pathname + url.search;
-      };
       return {
         match: async (r: string | Request) => cache[keyOf(r)]?.clone(),
-        put: async (r: string | Request, response: Response) => void (cache[keyOf(r)] = response),
+        put: async (r: string | Request, response: Response) => {
+          cache[keyOf(r)] = response;
+        },
       };
     },
     async match(r: string | Request) {
-      const url = new URL(typeof r === "string" ? r : r.url, SW_ORIGIN);
+      const key = keyOf(r);
       for (const cache of Object.values(stored)) {
-        const hit = cache[url.pathname + url.search];
+        const hit = cache[key];
         if (hit) return hit.clone();
       }
       return undefined;
     },
     keys: async () => Object.keys(stored),
   };
-  const context: Record<string, unknown> = {
+  const context = {
     self: {
-      addEventListener: (type: string, listener: (event: unknown) => void) => {
+      addEventListener: (type: string, listener: FetchListener) => {
         if (type === "fetch") fetchListener = listener;
       },
       location: { origin: SW_ORIGIN },

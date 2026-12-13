@@ -23,6 +23,7 @@
 //   Notification e-mails always go to the account's current address.
 // - Accounts from SSO, LDAP or SCIM keep the address their provider sends;
 //   a connected SSO identity of a local account keeps its own address.
+import type { readJsonLimited } from "@/modules/platform/request-body";
 import { randomBytes } from "node:crypto";
 import { z } from "zod";
 import { and, eq, gte, inArray, isNull, lt, ne, notLike, or, sql } from "drizzle-orm";
@@ -58,6 +59,7 @@ const emailSchema = z.string().trim().toLowerCase().email().max(200);
 const ADDRESS_LOCK = "flowplan:first-account";
 
 export type PendingEmailChange = { email: string; expires: number };
+const linkToken = z.string().min(1).max(200);
 const base = () => appUrl().replace(/\/$/, "");
 const tooMany = (locale: Locale) => translate(locale)("Zu viele Versuche. Bitte in 15 Minuten erneut versuchen.", "Too many attempts. Please try again in 15 minutes.");
 
@@ -103,9 +105,12 @@ async function changeable(userId: string, locale: Locale) {
     throw new HttpError(400, t("Die E-Mail-Adresse dieses Kontos kommt aus der Benutzerverwaltung (SCIM) und lässt sich nur dort ändern.", "This account's e-mail address comes from the user directory (SCIM) and can only be changed there."));
   return email;
 }
-function parseAddress(input: unknown, current: string, locale: Locale) {
+function hasAddressFields(input: Awaited<ReturnType<typeof readJsonLimited>>): input is { email?: unknown } {
+  return z.util.isObject(input) || Array.isArray(input);
+}
+function parseAddress(input: Awaited<ReturnType<typeof readJsonLimited>>, current: string, locale: Locale) {
   const t = translate(locale);
-  const parsed = emailSchema.safeParse(input && typeof input === "object" ? (input as { email?: unknown }).email : undefined);
+  const parsed = emailSchema.safeParse(hasAddressFields(input) ? input.email : undefined);
   if (!parsed.success) throw new HttpError(400, t("Bitte eine gültige E-Mail-Adresse angeben.", "Please enter a valid e-mail address."));
   if (parsed.data === current.toLowerCase()) throw new HttpError(400, t("Das ist schon die Adresse dieses Kontos.", "That already is this account's address."));
   return parsed.data;
@@ -136,7 +141,7 @@ export async function addressTaken(email: string, userId: string, now = Date.now
 
 // "E-Mail ändern …": the links go out; returns the pending change. The
 // route has confirmed the step (password, passkey or code) before.
-export async function requestEmailChange(userId: string, input: unknown, locale: Locale, address = "", now = Date.now()): Promise<PendingEmailChange> {
+export async function requestEmailChange(userId: string, input: Awaited<ReturnType<typeof readJsonLimited>>, locale: Locale, address = "", now = Date.now()): Promise<PendingEmailChange> {
   const t = translate(locale);
   if (!mailConfig())
     throw new HttpError(400, t("Diese Instanz versendet keine E-Mails. Deine Adresse ändert die Administration für dich.", "This instance does not send e-mails. The administrators change your address for you."));
@@ -215,31 +220,33 @@ export async function requestEmailChange(userId: string, input: unknown, locale:
 }
 
 // The link to the new address: the change is made. Returns the new address.
-export async function confirmEmailChange(token: unknown, locale: Locale, now = Date.now()) {
+export async function confirmEmailChange(token: Parameters<typeof linkToken.safeParse>[0], locale: Locale, now = Date.now()) {
   const t = translate(locale);
   const expired = new HttpError(400, t("Der Link ist abgelaufen oder wurde schon benutzt.", "The link has expired or was used already."));
-  if (typeof token !== "string" || !token || token.length > 200) throw expired;
+  const link = linkToken.safeParse(token);
+  if (!link.success) throw expired;
   const at = authTokensTable;
   const [row] = (await orm
     .select({ user_id: at.user_id, email: at.email, expires: at.expires })
     .from(at)
-    .where(and(eq(at.id, hash(token)), eq(at.kind, "email-change")))
+    .where(and(eq(at.id, hash(link.data)), eq(at.kind, "email-change")))
     .limit(1)) as { user_id: string; email: string; expires: number }[];
   if (!row || Number(row.expires) < now) throw expired;
   // Once: of two requests at the same moment, only the one that deletes it.
-  if (!(await changes(orm.delete(at).where(and(eq(at.id, hash(token)), eq(at.kind, "email-change")))))) throw expired;
+  if (!(await changes(orm.delete(at).where(and(eq(at.id, hash(link.data)), eq(at.kind, "email-change")))))) throw expired;
   await applyEmailChange(row.user_id, row.email, row.user_id, locale);
   return { userId: row.user_id, email: row.email };
 }
 
 // The link to the old address: the pending change is cancelled.
-export async function cancelEmailChangeByLink(token: unknown, now = Date.now()) {
-  if (typeof token !== "string" || !token || token.length > 200) return false;
+export async function cancelEmailChangeByLink(token: Parameters<typeof linkToken.safeParse>[0], now = Date.now()) {
+  const link = linkToken.safeParse(token);
+  if (!link.success) return false;
   const at = authTokensTable;
   const [row] = await orm
     .select({ user_id: at.user_id, expires: at.expires })
     .from(at)
-    .where(and(eq(at.id, hash(token)), eq(at.kind, "email-cancel")))
+    .where(and(eq(at.id, hash(link.data)), eq(at.kind, "email-cancel")))
     .limit(1);
   if (!row || Number(row.expires) < now) return false;
   await cancelEmailChange(row.user_id);
@@ -256,7 +263,7 @@ export async function cancelEmailChange(userId: string) {
 // Administration → Benutzer → "E-Mail ändern …": on instances without
 // e-mail, where nobody could confirm a link. The administrator vouches for
 // the address (as with "Als bestätigt markieren").
-export async function adminChangeEmail(admin: { id: string }, userId: string, input: unknown, locale: Locale) {
+export async function adminChangeEmail(admin: { id: string }, userId: string, input: Awaited<ReturnType<typeof readJsonLimited>>, locale: Locale) {
   const t = translate(locale);
   if (mailConfig())
     throw new HttpError(409, t("Diese Instanz versendet E-Mails: Die Person ändert ihre Adresse selbst und bestätigt sie per Link.", "This instance sends e-mails: the person changes their address themselves and confirms it by link."));
@@ -296,7 +303,7 @@ async function applyEmailChange(userId: string, email: string, actorId: string, 
         .innerJoin(m, eq(m.workspace_id, ia.workspace_id))
         .where(eq(m.user_id, userId));
       for (const inbox of inboxes) {
-        const senders = JSON.parse(inbox.senders) as string[];
+        const senders: unknown[] = JSON.parse(inbox.senders);
         if (!senders.includes(oldLower)) continue;
         await orm
           .update(ia)

@@ -95,7 +95,9 @@ export function OfflinePageNotice({
     try {
       await navigator.clipboard.writeText(plainText(html()));
       setCopied(true);
-    } catch {}
+    } catch {
+      setCopied(false);
+    }
   };
   return (
     <div className={REFUSED_NOTE} role="alert">
@@ -111,7 +113,7 @@ export function OfflinePageNotice({
             {t("Erneut versuchen", "Try again")}
           </button>
           {kind === "document" && (
-            <button type="button" className="button compact" onClick={() => void copy()}>
+            <button type="button" className="button compact" onClick={copy}>
               {copied ? t("Kopiert", "Copied") : t("Text kopieren", "Copy text")}
             </button>
           )}
@@ -140,28 +142,28 @@ export function OfflineFailedUploads({
     <div className={REFUSED_NOTE} role="alert">
       <WarningCircle size={16} weight="fill" aria-hidden="true" className={REFUSED_ICON} />
       <ul className="m-0 display-grid list-none gap-2.5 p-0">
-        {failed.map((f) =>
-          f.change.kind === "upload" ? (
-            <li key={f.change.fileId}>
+        {failed.map(({ change, reason }) =>
+          change.kind === "upload" ? (
+            <li key={change.fileId}>
               <p className="m-0">
-                {t(`„${f.change.name}“ konnte nicht hochgeladen werden`, `“${f.change.name}” could not be uploaded`)}
-                {f.reason ? `: ${f.reason}` : "."}
+                {t(`„${change.name}“ konnte nicht hochgeladen werden`, `“${change.name}” could not be uploaded`)}
+                {reason ? `: ${reason}` : "."}
               </p>
               <div className={ACTIONS}>
-                <button type="button" className="button compact" onClick={() => onRetry((f.change as { fileId: string }).fileId)}>
+                <button type="button" className="button compact" onClick={() => onRetry(change.fileId)}>
                   {t("Erneut versuchen", "Try again")}
                 </button>
                 <button
                   type="button"
                   className="button compact"
                   onClick={async () => {
-                    const kept = await keptUpload((f.change as { fileId: string }).fileId);
+                    const kept = await keptUpload(change.fileId);
                     if (kept) downloadBlob(kept.name, kept.blob);
                   }}
                 >
                   {t("Datei speichern", "Save file")}
                 </button>
-                <button type="button" className="button compact danger" onClick={() => onDiscard((f.change as { fileId: string }).fileId)}>
+                <button type="button" className="button compact danger" onClick={() => onDiscard(change.fileId)}>
                   {t("Verwerfen", "Discard")}
                 </button>
               </div>

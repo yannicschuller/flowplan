@@ -1,5 +1,7 @@
 import { test, expect, type Locator, type Page } from "@playwright/test";
 import { join } from "node:path";
+import { createdResult } from "../helpers/created-result";
+import { bootstrapId } from "../helpers/bootstrap-result";
 
 // #652: the split view's right frame (modules/app-shell/ui/split-pane.tsx) frames a
 // page as the main frame does (modules/documents/ui/page-chrome.tsx) – the title in
@@ -16,16 +18,16 @@ const shots = process.env.SPLIT_SHOTS;
 async function setup(page: Page) {
   await page.request.post("/api/auth/demo", { headers: { origin } });
   const boot = await (await page.request.get("/api/bootstrap")).json();
-  const command = async (data: Record<string, unknown>) => {
+  const command = async <Input extends { action: string }>(data: Input) => {
     const response = await page.request.post("/api/command", { headers: { origin }, data: { workspaceId: boot.workspace.id, ...data } });
     expect(response.ok(), await response.text()).toBe(true);
     return response.json();
   };
   const stamp = `${Date.now()}`;
-  const spaceId = boot.spaces[0].id as string;
+  const spaceId = bootstrapId(boot.spaces[0]);
   const tag = await command({ action: "tag.save", name: `Geteilt-${stamp}`, spaceId });
-  const create = async (title: string, kind: string, extra: Record<string, unknown> = {}) =>
-    (await command({ action: "page.create", spaceId, title, kind, ...extra })).id as string;
+  const create = async (title: string, kind: string, extra: { databaseKind?: string; parentId?: string } = {}) =>
+    createdResult(await command({ action: "page.create", spaceId, title, kind, ...extra })).id;
   const db = await create(`Projekte ${stamp}`, "database", { databaseKind: "empty" });
   const doc = await create(`Notiz ${stamp}`, "document");
   const related = await create(`Verwandt ${stamp}`, "document");
@@ -122,13 +124,13 @@ test("the same document in both frames looks the same and syncs (#652)", async (
 async function databaseWithRecord(page: Page, title: string, record: string) {
   await page.request.post("/api/auth/demo", { headers: { origin } });
   const boot = await (await page.request.get("/api/bootstrap")).json();
-  const command = async (data: Record<string, unknown>) => {
+  const command = async <Input extends { action: string }>(data: Input) => {
     const response = await page.request.post("/api/command", { headers: { origin }, data: { workspaceId: boot.workspace.id, ...data } });
     expect(response.ok(), await response.text()).toBe(true);
     return response.json();
   };
-  const spaceId = boot.spaces[0].id as string;
-  const db = (await command({ action: "page.create", spaceId, title, kind: "database", databaseKind: "empty" })).id as string;
+  const spaceId = bootstrapId(boot.spaces[0]);
+  const db = createdResult(await command({ action: "page.create", spaceId, title, kind: "database", databaseKind: "empty" })).id;
   const first = await (await page.request.get(`/api/pages/${db}`)).json();
   await command({
     action: "database.update",

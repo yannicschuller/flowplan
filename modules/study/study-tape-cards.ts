@@ -17,10 +17,10 @@ import { orm } from "@/modules/platform/orm";
 import { databasesTable } from "@/modules/platform/db-schema/databases";
 import { filesTable } from "@/modules/platform/db-schema/files";
 import { HttpError } from "@/modules/platform/http-error";
-import { registeredCommandRunner } from "@/modules/platform/command-runner";
+import { registeredCommandRunner, type CommandRunner } from "@/modules/platform/command-runner";
 import { deckSettings } from "./study-deck";
 import { escaped } from "@/modules/document-model/document-server";
-import { OCCLUSION_MODES, MAX_MASKS, occlusionAttribute } from "../document-model/study-occlusion";
+import { OCCLUSION_MODES, MAX_MASKS, parseOcclusion } from "../document-model/study-occlusion";
 import { typeOfOption, type StudySettings } from "@/modules/shared/study-schema";
 import type { Field, Identity, Page } from "@/modules/shared/types";
 
@@ -38,7 +38,7 @@ const OCCLUSION_NAME = "Bildverdeckung";
 // The cells and document of the record (pure; tests/study-tape.test.ts).
 // Null: the deck cannot hold image occlusion records.
 export function occlusionRecord(settings: StudySettings, fields: Field[], card: { src: string; alt: string; title: string; occlusion: string }) {
-  const cells: Record<string, unknown> = {};
+  const cells: Record<string, string> = {};
   if ("fixed" in settings.type) {
     if (settings.type.fixed !== "occlusion") return null;
   } else {
@@ -56,7 +56,7 @@ export function occlusionRecord(settings: StudySettings, fields: Field[], card: 
   return { cells, html };
 }
 
-export async function createTapeCards(user: Identity, deck: Page, raw: unknown) {
+export async function createTapeCards(user: Identity, deck: Page, raw: Parameters<CommandRunner>[1]) {
   const data = input.parse(raw);
   if (deck.kind !== "database") throw new HttpError(400, "Keine Datenbank.");
   const settings = await deckSettings(deck.id);
@@ -68,12 +68,12 @@ export async function createTapeCards(user: Identity, deck: Page, raw: unknown) 
     .where(and(eq(filesTable.id, data.fileId), eq(filesTable.page_id, deck.id), isNull(filesTable.deleted_at)))
     .limit(1);
   if (!picture) throw new HttpError(404, "Bild nicht gefunden.");
-  const occlusion = occlusionAttribute({ v: 1, mode: data.mode, masks: data.masks });
+  const occlusion = parseOcclusion({ v: 1, mode: data.mode, masks: data.masks });
   if (!occlusion) throw new HttpError(400, "Kein Klebeband auf dem Blatt.");
   const [database] = await orm.select({ fields: databasesTable.fields }).from(databasesTable).where(eq(databasesTable.page_id, deck.id)).limit(1);
-  const fields = JSON.parse(database?.fields || "[]") as Field[];
-  const record = occlusionRecord(settings, fields, { src: `/api/files/${data.fileId}`, alt: data.alt, title: data.title, occlusion });
+  const fields: Field[] = JSON.parse(database?.fields || "[]");
+  const record = occlusionRecord(settings, fields, { src: `/api/files/${data.fileId}`, alt: data.alt, title: data.title, occlusion: JSON.stringify(occlusion) });
   if (!record) throw new HttpError(409, "Dieser Stapel nimmt keine Bildverdeckungskarten auf – wähle einen mit dem Kartentyp „Bildverdeckung“.");
-  await registeredCommandRunner()(user, { action: "rows.import", pageId: deck.id, rows: [record.cells], documents: [record.html], ...(data.timeZone ? { timeZone: data.timeZone } : {}) }, true);
-  return { deckId: deck.id, title: deck.title, cards: (JSON.parse(occlusion) as { masks: unknown[] }).masks.length };
+  await registeredCommandRunner()(user, { action: "rows.import", pageId: deck.id, rows: [record.cells], documents: [record.html], ...(!!data.timeZone && { timeZone: data.timeZone }) }, true);
+  return { deckId: deck.id, title: deck.title, cards: occlusion.masks.length };
 }

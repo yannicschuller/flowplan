@@ -1,3 +1,4 @@
+import { isCellText } from "@/modules/database-model/empty-value";
 import { numberCell } from "@/modules/database-model/field-format";
 import { ROWS_BULK_MAX } from "@/modules/shared/bulk-limits";
 import { personCell, personIds } from "@/modules/database-model/person-values";
@@ -9,7 +10,8 @@ import { rowRoleResolver } from "@/modules/record-access/row-access";
 import { HttpError } from "@/modules/platform/http-error";
 import { replaceRowDocument } from "@/modules/document-model/row-document";
 import { colorOptions } from "@/modules/database-model/option-colors";
-import type { Identity, Field, Page, Row } from "@/modules/shared/types";
+import type { CommandRunner } from "@/modules/platform/command-runner";
+import type { Identity, Field, Row } from "@/modules/shared/types";
 import { IMPORT_NEW_OPTIONS_LIMIT } from "./import-batches";
 import { maintainRowOrders } from "./row-order-maintain";
 import { trashRow } from "./row-trash";
@@ -27,14 +29,14 @@ const fold = (v: string) => v.normalize("NFKC").trim().toLocaleLowerCase();
 // takes the option's spelling. Changes `rows` in place and returns the
 // updated properties and the names added per property (empty: nothing
 // new). Tag-backed properties are left alone (they create tags, #79).
-export function addImportedOptions(fields: Field[], rows: Record<string, unknown>[]) {
+export function addImportedOptions(fields: Field[], rows: Row["cells"][]) {
   const added = new Map<string, string[]>();
   const next = fields.map((f) => {
     if ((f.type !== "select" && f.type !== "multiselect") || isTagField(f)) return f;
     const options = [...(f.options || [])];
     const known = new Map(options.map((o) => [fold(o), o]));
-    const take = (value: unknown) => {
-      if (typeof value !== "string") return value;
+    const take = (value: Row["cells"][string]) => {
+      if (!isCellText(value)) return value;
       const name = value.trim();
       if (!name) return value;
       const hit = known.get(fold(name));
@@ -87,7 +89,7 @@ const newFieldsSchema = z
   )
   .max(80);
 const foldField = (name: string) => name.replace(/\s+/g, " ").trim().toLocaleLowerCase();
-export function importNewFields(fields: Field[], input: unknown): Field[] {
+export function importNewFields(fields: Field[], input: Parameters<typeof newFieldsSchema.parse>[0]): Field[] {
   if (input === undefined || input === null) return [];
   const added = newFieldsSchema.parse(input);
   const ids = new Set(fields.map((f) => f.id));
@@ -104,7 +106,7 @@ export function importNewFields(fields: Field[], input: unknown): Field[] {
     id: f.id,
     name: f.name.replace(/\s+/g, " "),
     type: f.type,
-    ...(f.type === "id" && f.prefix ? { prefix: f.prefix } : {}),
+    ...(f.type === "id" && !!f.prefix && { prefix: f.prefix }),
   }));
 }
 
@@ -113,7 +115,7 @@ export function importNewFields(fields: Field[], input: unknown): Field[] {
 // missing from a select property are added first (addImportedOptions).
 // Dates with a time for a property without time keep only their day (in
 // `zone`, the importing person's time zone).
-export function validateImportedCells(fields: Field[], cells: Record<string, unknown>, zone?: string) {
+export function validateImportedCells(fields: Field[], cells: Row["cells"], zone?: string) {
   for (const f of fields) {
     const value = cells[f.id];
     if (value === undefined) continue;
@@ -128,12 +130,12 @@ export function validateImportedCells(fields: Field[], cells: Record<string, unk
             }
           })()
         : f.type === "checkbox"
-          ? typeof value === "boolean"
+          ? value === true || value === false
           : f.type === "date"
             ? value === null || value === "" || validDateValue(value)
             : true;
     if (!fits) {
-      const shown = typeof value === "string" ? value : JSON.stringify(value);
+      const shown = isCellText(value) ? value : JSON.stringify(value);
       throw new HttpError(400, `„${String(shown).slice(0, 80)}“ passt nicht in die Eigenschaft „${f.name}“.`);
     }
     // A date property without time (#327) takes the day of an imported
@@ -147,7 +149,7 @@ export function validateImportedCells(fields: Field[], cells: Record<string, unk
 export async function bulkRows(
   user: Identity,
   pageId: string,
-  input: Record<string, unknown>,
+  input: Parameters<CommandRunner>[1],
 ) {
   const page = await requirePage(user, pageId, true);
   if (page.locked) throw new HttpError(409, "Datenbank ist gesperrt.");
@@ -260,7 +262,7 @@ export async function bulkRows(
   return {
     count: source.length,
     snapshotId,
-    ...(operation === "duplicate" ? { ids: [...mapping.values()] } : {}),
+    ...(operation === "duplicate" && { ids: [...mapping.values()] }),
   };
 }
 import { rowChanged } from "./record-hooks";

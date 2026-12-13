@@ -3,8 +3,10 @@
 // a section, and rows that save one instance setting (modules/instance/instance-settings.ts)
 // as soon as it changes, with the saving state next to the control. A form
 // sends only its own fields; the others keep their stored values.
-import { useEffect, useId, useState, type ReactNode } from "react";
-import { ArrowRight, CaretLeft, CaretRight } from "@phosphor-icons/react";
+import { ApiError } from "@/modules/ui/ui/ui";
+import { adminRequestError } from "../admin-directory";
+import { useId, useRef, useState, type ReactNode } from "react";
+import { CaretLeft, CaretRight } from "@phosphor-icons/react";
 import type { InstanceSettings } from "@/modules/instance/instance-settings";
 import { docsLanguage } from "@/modules/i18n/i18n";
 import { LOCALE_TAG } from "@/modules/i18n/locale-tag";
@@ -12,7 +14,7 @@ import { PAGE_SIZES, pageList } from "@/modules/admin/admin-pager";
 import { useLocale, useT } from "@/modules/i18n/ui/i18n";
 import { Select } from "@/modules/ui/ui/select";
 import { SettingRow } from "@/modules/settings-kit/ui/settings-ui";
-import { SaveState, StatusBadge, Switch, useSaveState, type Tone } from "@/modules/ui/ui/form-primitives";
+import { SaveState, Switch, useSaveState } from "@/modules/ui/ui/form-primitives";
 import { useAdmin } from "../admin-context";
 
 export { AdminStatus, FixLink, type StatusItem } from "@/modules/settings-kit/ui/admin-status";
@@ -25,14 +27,67 @@ export function useDocs() {
   return (page: string, anchorDe?: string, anchorEn?: string) => `https://docs.flowplan.org/${lang}/${page}${anchorDe ? `#${lang === "de" ? anchorDe : anchorEn || anchorDe}` : ""}`;
 }
 
+export function useAdminAction(onError: (message: string) => void) {
+  const t = useT();
+  const [busy, setBusy] = useState(false);
+  const pending = useRef(false);
+  const run = async (action: () => Promise<void>) => {
+    if (pending.current) return;
+    pending.current = true;
+    setBusy(true);
+    try {
+      await action();
+    } catch (error) {
+      onError(adminRequestError(error, t));
+    } finally {
+      pending.current = false;
+      setBusy(false);
+    }
+  };
+  return [busy, run] as const;
+}
+
+export function useAdminSave(secret?: string) {
+  const t = useT();
+  const [status, run] = useSaveState();
+  const pending = useRef(false);
+  const save = async <T,>(write: () => Promise<T>) => {
+    if (pending.current) return;
+    pending.current = true;
+    return run(async () => {
+      try {
+        return await write();
+      } catch (error) {
+        const message = adminRequestError(error, t, t("Nicht gespeichert", "Not saved"));
+        const privateDetail = error instanceof ApiError && ((secret && message.includes(secret)) || /https?:\/\/|\S+@\S+|(?:password|secret|token)\s*[:=]/i.test(message));
+        throw new Error(privateDetail ? t("Nicht gespeichert", "Not saved") : message);
+      } finally {
+        pending.current = false;
+      }
+    });
+  };
+  return [status, save] as const;
+}
+
 // Saves a part of the instance settings, then reloads /api/admin.
 export function useInstanceSettings() {
   const { data, mutate, load } = useAdmin();
   const save = async (patch: Partial<InstanceSettings>) => {
     await mutate({ action: "admin.settings", settings: patch });
     await load();
+    return true;
   };
   return { settings: data?.settings ?? null, save };
+}
+
+function useSettingDraft<T extends boolean | string>(stored: T, source: T | number | null = stored) {
+  const [previous, setPrevious] = useState(source);
+  const [draft, setDraft] = useState(stored);
+  if (!Object.is(previous, source)) {
+    setPrevious(source);
+    setDraft(stored);
+  }
+  return [draft, setDraft] as const;
 }
 
 type Key<V> = {
@@ -57,10 +112,9 @@ export function InstanceSwitch({
   patch?: (on: boolean) => Partial<InstanceSettings>;
 }) {
   const { settings, save } = useInstanceSettings();
-  const [status, run] = useSaveState();
+  const [status, run] = useAdminSave();
   const stored = checked ?? !!settings?.[field];
-  const [shown, setShown] = useState(stored);
-  useEffect(() => setShown(stored), [stored]);
+  const [shown, setShown] = useSettingDraft(stored);
   return (
     <SettingRow label={label} description={description}>
       <SaveState status={status} />
@@ -94,11 +148,11 @@ export function InstanceSelect<K extends keyof InstanceSettings>({
   // (null in modules/instance/instance-settings.ts), labelled with what that is.
   standard?: string;
   // The stored value of a choice (numbers, true/false).
-  parse?: (value: string) => unknown;
+  parse?: (value: string) => string | number | boolean;
 }) {
   const id = useId();
   const { settings, save } = useInstanceSettings();
-  const [status, run] = useSaveState();
+  const [status, run] = useAdminSave();
   const stored = settings?.[field];
   const choices = standard === undefined ? options : [{ value: "", label: standard }, ...options];
   return (
@@ -109,7 +163,7 @@ export function InstanceSelect<K extends keyof InstanceSettings>({
         className="control-md"
         value={stored === null || stored === undefined ? (standard === undefined ? options[0].value : "") : String(stored)}
         disabled={status.state === "saving"}
-        onChange={(e) => void run(() => save({ [field]: e.target.value === "" && standard !== undefined ? null : parse(e.target.value) } as Partial<InstanceSettings>))}
+        onChange={(e) => run(() => save({ [field]: e.target.value === "" && standard !== undefined ? null : parse(e.target.value) }))}
       >
         {choices.map((o) => (
           <option key={o.value} value={o.value}>
@@ -146,12 +200,12 @@ export function InstanceNumber({
 }) {
   const id = useId();
   const { settings, save } = useInstanceSettings();
-  const [status, run] = useSaveState();
-  const stored = (settings?.[field] as number | null | undefined) ?? null;
+  const [status, run] = useAdminSave();
+  const stored = settings?.[field] ?? null;
   return (
     <SettingRow id={id} label={label} description={description}>
       <SaveState status={status} />
-      <NumberInput id={id} value={stored} unit={unit} min={min} max={max} placeholder={placeholder} fallback={fallback} onCommit={(value) => void run(() => save({ [field]: value }))} />
+      <NumberInput id={id} value={stored} disabled={status.state === "saving"} unit={unit} min={min} max={max} placeholder={placeholder} fallback={fallback} onCommit={(value) => run(() => save({ [field]: value }))} />
     </SettingRow>
   );
 }
@@ -167,6 +221,7 @@ export function NumberInput({
   placeholder,
   fallback,
   label,
+  disabled,
   onCommit,
 }: {
   id?: string;
@@ -178,11 +233,12 @@ export function NumberInput({
   fallback?: number;
   // Without a row label (e.g. in a table).
   label?: string;
+  disabled?: boolean;
   onCommit: (value: number | null) => void;
 }) {
-  const [raw, setRaw] = useState(value === null ? "" : String(value));
-  useEffect(() => setRaw(value === null ? "" : String(value)), [value]);
+  const [raw, setRaw] = useSettingDraft(value === null ? "" : String(value), value);
   const commit = () => {
+    if (disabled) return;
     const text = raw.trim();
     let next: number | null = text === "" ? (fallback ?? null) : Math.round(Number(text));
     if (next !== null && !Number.isFinite(next)) next = value;
@@ -195,6 +251,7 @@ export function NumberInput({
       <input
         id={id}
         type="number"
+        disabled={disabled}
         inputMode="numeric"
         min={min}
         max={max}
@@ -235,17 +292,17 @@ export function InstanceText({
   const t = useT();
   const id = useId();
   const { settings, save } = useInstanceSettings();
-  const [status, run] = useSaveState();
+  const [status, run] = useAdminSave();
   const stored = settings?.[field] ?? "";
-  const [draft, setDraft] = useState(stored);
-  useEffect(() => setDraft(stored), [stored]);
+  const [draft, setDraft] = useSettingDraft(stored);
   const dirty = draft !== stored;
-  const submit = () => void run(() => save({ [field]: draft.trim() }));
+  const submit = () => run(() => save({ [field]: draft.trim() }));
   const props = {
     id,
     maxLength,
     placeholder,
     value: draft,
+    readOnly: status.state === "saving",
     onChange: (e: { target: { value: string } }) => setDraft(e.target.value),
   };
   return (
@@ -258,9 +315,9 @@ export function InstanceText({
             className="control-lg"
             {...props}
             onKeyDown={(e) => {
-              if (e.key === "Enter" && dirty) {
+              if (e.key === "Enter" && dirty && status.state !== "saving") {
                 e.preventDefault();
-                submit();
+                return submit();
               }
             }}
           />

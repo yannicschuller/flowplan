@@ -1,12 +1,14 @@
 "use client";
+import { useSubscription } from "@/modules/ui/ui/effects";
 import { LOCALE_TAG } from "@/modules/i18n/locale-tag";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { Select } from "@/modules/ui/ui/select";
 import { DialogFooter, SettingsBlock, SettingsGroup, SettingsRow, SettingsToggle } from "@/modules/settings-kit/ui/settings-dialog";
-import { useEffect, useId, useMemo, useState } from "react";
+import { useId, useMemo, useState } from "react";
 import Papa from "papaparse";
 import { DownloadSimple, SlidersHorizontal } from "@phosphor-icons/react";
 import {
+  chartSchema,
   chartAggregates,
   chartConfigError,
   chartDateField,
@@ -158,7 +160,8 @@ export function ChartGraphic({
           {t("Für einen Donut werden positive Werte benötigt. Alle Ergebnisse stehen in der Wertetabelle.", "A donut needs positive values. All results are in the value table.")}
         </p>
       );
-    let offset = 0;
+    const offsets = [0];
+    for (const point of available) offsets.push(offsets[offsets.length - 1] + (point.value ?? 0) / magnitude / total);
     return (
       <svg
         viewBox="0 0 440 330"
@@ -169,8 +172,7 @@ export function ChartGraphic({
       >
         {available.map((p, i) => {
           const part = (p.value ?? 0) / magnitude / total;
-          const start = offset;
-          offset += part;
+          const start = offsets[i], offset = offsets[i + 1];
           if (!part) return null;
           const a = start * Math.PI * 2 - Math.PI / 2,
             b = offset * Math.PI * 2 - Math.PI / 2;
@@ -631,7 +633,10 @@ function SeriesGraphic({
     </svg>
   );
 }
-function ChartSettings({
+const chartOptions = chartSchema.partial();
+const measureAggregates = ["sum", "average", "min", "max"] as const;
+
+function ChartSettings<SaveResult>({
   initial,
   fields,
   version,
@@ -643,28 +648,31 @@ function ChartSettings({
   fields: Field[];
   version: number;
   editable: boolean;
-  onSave: (c: ChartConfig, version: number) => Promise<unknown>;
+  onSave: (c: ChartConfig, version: number) => Promise<SaveResult>;
   onClose: () => void;
 }) {
   const t = useT();
-  const [draft, setDraft] = useState(initial),
-    [baseVersion, setBaseVersion] = useState(version),
-    [dirty, setDirty] = useState(false),
-    [busy, setBusy] = useState(false),
+  const [edit, setEdit] = useState<{ draft: ChartConfig; version: number } | null>(null);
+  const [busy, setBusy] = useState(false),
     [error, setError] = useState("");
   const remote = JSON.stringify(initial);
-  useEffect(() => {
-    if (!dirty) {
-      setDraft(JSON.parse(remote));
-      setBaseVersion(version);
-    }
-  }, [remote, version, dirty]);
-  const stale = dirty && version !== baseVersion;
+  const saved = useMemo<ChartConfig>(() => JSON.parse(remote), [remote]);
+  const draft = edit?.draft ?? saved;
+  const baseVersion = edit?.version ?? version;
+  const stale = version !== baseVersion;
   const patch = (p: Partial<ChartConfig>) => {
-    setDraft((d) => ({ ...d, ...p }));
-    setDirty(true);
+    setEdit((previous) => ({
+      draft: { ...(previous?.draft ?? saved), ...p },
+      version: previous?.version ?? version,
+    }));
     setError("");
   };
+  function selectOption(key: "kind" | "dateBucket" | "aggregate" | "seriesMode" | "palette" | "order", value: string) {
+    const option = chartOptions.safeParse({ [key]: value });
+    if (!option.success) return;
+    if (key === "aggregate") option.data.yField = draft.yField || fields.find(chartNumberField)?.id;
+    patch(option.data);
+  }
   const invalid = chartConfigError(draft, fields);
   const flow = draft.kind === "flow";
   const id = useId();
@@ -693,9 +701,7 @@ function ChartSettings({
             <Select
               id={`${id}-kind`}
               value={draft.kind}
-              onChange={(e) =>
-                patch({ kind: e.target.value as ChartConfig["kind"] })
-              }
+              onChange={(e) => selectOption("kind", e.target.value)}
             >
               {Object.entries(chartKinds).map(([value, title]) => (
                 <option key={value} value={value}>
@@ -741,11 +747,7 @@ function ChartSettings({
               <Select
                 id={`${id}-bucket`}
                 value={draft.dateBucket}
-                onChange={(e) =>
-                  patch({
-                    dateBucket: e.target.value as ChartConfig["dateBucket"],
-                  })
-                }
+                onChange={(e) => selectOption("dateBucket", e.target.value)}
               >
                 <option value="day">{t("Tag", "Day")}</option>
                 <option value="week">{t("Woche (Montag–Sonntag)", "Week (Monday–Sunday)")}</option>
@@ -758,12 +760,7 @@ function ChartSettings({
             <Select
               id={`${id}-aggregate`}
               value={draft.aggregate}
-              onChange={(e) =>
-                patch({
-                  aggregate: e.target.value as ChartConfig["aggregate"],
-                  yField: draft.yField || fields.find(chartNumberField)?.id,
-                })
-              }
+              onChange={(e) => selectOption("aggregate", e.target.value)}
             >
               {Object.entries(chartAggregates)
                 .filter(([value]) => !flow || value === "count" || value === "sum")
@@ -830,21 +827,18 @@ function ChartSettings({
               wide={!!draft.measures?.length}
             >
               {(draft.measures?.length || 0) > 0 && (
-                <div className="chart-measures [display:grid] gap-fixed-8">
+                <div className="chart-measures display-grid gap-fixed-8">
                   {(draft.measures || []).map((m, i) => (
-                    <div key={i} className="chart-measure [display:grid] grid-cols-[minmax(0,_1fr)_minmax(0,_1.4fr)_auto] gap-fixed-6 items-center">
+                    <div key={i} className="chart-measure display-grid grid-cols-[minmax(0,_1fr)_minmax(0,_1.4fr)_auto] gap-fixed-6 items-center">
                       <Select
                         aria-label={t(`Weiterer Wert ${i + 1}: Berechnung`, `Extra value ${i + 1}: calculation`)}
                         value={m.aggregate}
-                        onChange={(e) =>
-                          patch({
-                            measures: (draft.measures || []).map((x, j) =>
-                              j === i ? { ...x, aggregate: e.target.value as typeof m.aggregate } : x,
-                            ),
-                          })
-                        }
+                        onChange={(e) => {
+                          const aggregate = measureAggregates.find((value) => value === e.target.value);
+                          if (aggregate) patch({ measures: draft.measures?.map((x, j) => j === i ? { ...x, aggregate } : x) });
+                        }}
                       >
-                        {(["sum", "average", "min", "max"] as const).map((a) => (
+                        {measureAggregates.map((a) => (
                           <option key={a} value={a}>
                             {t(chartAggregates[a])}
                           </option>
@@ -910,11 +904,7 @@ function ChartSettings({
                     canStack(draft) ? draft.seriesMode || "grouped" : "grouped"
                   }
                   disabled={!canStack(draft)}
-                  onChange={(e) =>
-                    patch({
-                      seriesMode: e.target.value as ChartConfig["seriesMode"],
-                    })
-                  }
+                  onChange={(e) => selectOption("seriesMode", e.target.value)}
                 >
                   <option value="grouped">{t("Nebeneinander", "Side by side")}</option>
                   <option value="stacked">{t("Gestapelt", "Stacked")}</option>
@@ -936,9 +926,7 @@ function ChartSettings({
             <Select
               aria-label={t("Farbpalette", "Colour palette")}
               value={draft.palette || "default"}
-              onChange={(e) =>
-                patch({ palette: e.target.value as ChartConfig["palette"] })
-              }
+              onChange={(e) => selectOption("palette", e.target.value)}
             >
               {Object.entries(chartPaletteNames).map(([key, label]) => (
                 <option key={key} value={key}>
@@ -957,9 +945,7 @@ function ChartSettings({
               <Select
                 id={`${id}-order`}
                 value={draft.order}
-                onChange={(e) =>
-                  patch({ order: e.target.value as ChartConfig["order"] })
-                }
+                onChange={(e) => selectOption("order", e.target.value)}
               >
                 <option value="label_asc">{t("Bezeichnung aufsteigend", "Label ascending")}</option>
                 <option value="label_desc">{t("Bezeichnung absteigend", "Label descending")}</option>
@@ -1048,9 +1034,7 @@ function ChartSettings({
             type="button"
             className="button"
             onClick={() => {
-              setDraft(initial);
-              setBaseVersion(version);
-              setDirty(false);
+              setEdit(null);
               setError("");
             }}
           >
@@ -1105,7 +1089,7 @@ function FlowGraphic({ data, config }: { data: NonNullable<ReturnType<typeof cha
   );
 }
 
-export default function DatabaseChart({
+export default function DatabaseChart<SaveResult>({
   view,
   version,
   fields,
@@ -1123,7 +1107,7 @@ export default function DatabaseChart({
   related: Record<string, Row[]>;
   members: MemberProfile[];
   editable: boolean;
-  onSave: (c: ChartConfig, version: number) => Promise<unknown>;
+  onSave: (c: ChartConfig, version: number) => Promise<SaveResult>;
   onOpenRow: (id: string) => void;
 }) {
   const t = useT();
@@ -1134,8 +1118,8 @@ export default function DatabaseChart({
     [room, setRoom] = useState<number>();
   // The chart's box, measured: a phone's chart fits its width (#346).
   const [box, setBox] = useState<HTMLDivElement | null>(null);
-  useEffect(() => {
-    if (!box || typeof ResizeObserver === "undefined") return;
+  useSubscription(() => {
+    if (!box || !globalThis.ResizeObserver) return () => {};
     const observer = new ResizeObserver(() => setRoom(box.clientWidth || undefined));
     observer.observe(box);
     return () => observer.disconnect();
@@ -1165,7 +1149,7 @@ export default function DatabaseChart({
   const { series, values } = useMemo(
     () =>
       flow
-        ? { series: [] as ChartSeries[], values: new Map<string, Map<string, SeriesValue>>() }
+        ? { series: [], values: new Map<string, Map<string, SeriesValue>>() }
         : chartSeries(points, fields, config, related, members),
     [flow, points, fields, config, related, members],
   );
@@ -1380,7 +1364,7 @@ export default function DatabaseChart({
           {selectedPoint?.rows.length || 0} {t("Einträge ·", "records ·")}{" "}{title}:{" "}
           {format(selectedPoint?.value ?? null)}
         </p>
-        <div className="chart-entry-list [display:grid] gap-fixed-4 mt-fixed-15">
+        <div className="chart-entry-list display-grid gap-fixed-4 mt-fixed-15">
           {selectedPoint?.rows
             .slice(detailPage * 50, detailPage * 50 + 50)
             .map((r) => (

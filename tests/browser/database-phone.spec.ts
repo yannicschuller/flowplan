@@ -1,4 +1,5 @@
 import { test, expect, type CDPSession, type Page } from "@playwright/test";
+import { createdResult } from "../helpers/created-result";
 
 // #992 Databases on phones: a table view shows cards (title and up to four
 // properties); a tap opens the record full screen with "1 von 3", a swipe
@@ -19,7 +20,7 @@ async function fixture(page: Page) {
     } catch {}
   });
   const boot = await (await page.request.get("/api/bootstrap")).json();
-  const command = async (data: Record<string, unknown>) => {
+  const command = async <Input extends { action: string }>(data: Input) => {
     const response = await page.request.post("/api/command", { headers: { origin }, data });
     expect(response.ok(), await response.text()).toBe(true);
     return response.json();
@@ -48,7 +49,7 @@ async function fixture(page: Page) {
       ["Team einladen", "Offen"],
     ])
       ids.push((await command({ action: "row.create", pageId: p.id, cells: { title, status, due: "2026-12-10", notes: "lang" } })).id);
-    return { id: p.id as string, rows: ids };
+    return { id: createdResult(p).id, rows: ids };
   };
   const cells = async (db: string, row: string) => ((await read(db)).rows as { id: string; cells: Record<string, unknown> }[]).find((r) => r.id === row)?.cells;
   return { command, database, read, cells };

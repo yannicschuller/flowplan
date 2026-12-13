@@ -19,7 +19,7 @@
 // deletion, new ones as insertion – one suggestion per edit, so each can be
 // accepted or rejected on its own. Pure functions on ProseMirror nodes;
 // modules/ai/page-edit.ts runs them on the stored document.
-import { Fragment, type Mark, type Node as PMNode, type Schema } from "@tiptap/pm/model";
+import { Fragment, type Mark, type Node as PMNode } from "@tiptap/pm/model";
 import { Transform } from "@tiptap/pm/transform";
 import { validBlockId } from "@/modules/document-model/block-ids";
 import { markdownSymbol } from "@/modules/document-model/task-status";
@@ -134,7 +134,7 @@ export function pageOutline(doc: PMNode, maxChars: number) {
 
 export type PageEditOp = "replace" | "insert_after" | "insert_before" | "delete";
 export type PageEdit = { op: PageEditOp; handle: string; content: string };
-const OPS: Record<string, PageEditOp> = {
+const OPS = {
   replace: "replace",
   update: "replace",
   change: "replace",
@@ -147,14 +147,18 @@ const OPS: Record<string, PageEditOp> = {
   before: "insert_before",
   delete: "delete",
   remove: "delete",
-};
+} satisfies Record<string, PageEditOp>;
 const attribute = (attrs: string, name: string) => new RegExp(`\\b${name}\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s"'>/]+))`, "i").exec(attrs)?.slice(1).find((v) => v !== undefined);
+
+function editOperation(attrs: string, aliases: Readonly<Record<string, PageEditOp | undefined>>) {
+  return aliases[(attribute(attrs, "op") || "").toLowerCase().replace(/[-\s]/g, "_")];
+}
 
 // The edit tags of an answer; anything else in it is ignored.
 export function parsePageEdits(answer: string): PageEdit[] {
   const edits: PageEdit[] = [];
   for (const match of answer.matchAll(/<edit\b([^>]*?)(?:\/>|>([\s\S]*?)<\/edit\s*>)/gi)) {
-    const op = OPS[(attribute(match[1], "op") || "").toLowerCase().replace(/[-\s]/g, "_")];
+    const op = editOperation(match[1], OPS);
     const handle = /^\[?B(\d{1,5})\]?$/i.exec((attribute(match[1], "block") || "").trim());
     if (!op || !handle) continue;
     const content = (match[2] || "").replace(/^[ \t]*\n/, "").replace(/\n[ \t]*$/, "");
@@ -296,7 +300,7 @@ function contentBlocks(fragment: Fragment) {
 }
 
 export function applyPageEdits(doc: PMNode, edits: PageEdit[], snapshots: BlockSnapshot[], options: ApplyOptions): ApplyResult {
-  const schema = doc.type.schema as Schema;
+  const schema = doc.type.schema;
   const type = schema.marks.suggestion;
   const tr = new Transform(doc);
   const failed: ApplyFailure[] = [];
@@ -313,15 +317,21 @@ export function applyPageEdits(doc: PMNode, edits: PageEdit[], snapshots: BlockS
   edits.forEach((edit, order) => {
     const snap = byHandle.get(edit.handle);
     const block = snap ? locate(live, snap) : null;
-    if (!block || block === "changed") return void failed.push({ handle: edit.handle, op: edit.op, reason: block === "changed" ? "changed" : "not-found" });
+    if (!block || block === "changed") {
+      failed.push({ handle: edit.handle, op: edit.op, reason: block === "changed" ? "changed" : "not-found" });
+      return;
+    }
     if (edit.op === "replace" || edit.op === "delete") {
-      if (changing.has(edit.handle)) return void failed.push({ handle: edit.handle, op: edit.op, reason: "duplicate" });
+      if (changing.has(edit.handle)) {
+        failed.push({ handle: edit.handle, op: edit.op, reason: "duplicate" });
+        return;
+      }
       changing.add(edit.handle);
     }
     planned.push({ edit, block, order });
   });
   // From the end of the document; at one block: after, then the block, then before.
-  const rank: Record<PageEditOp, number> = { insert_after: 0, replace: 1, delete: 1, insert_before: 2 };
+  const rank = { insert_after: 0, replace: 1, delete: 1, insert_before: 2 } satisfies Record<PageEditOp, number>;
   planned.sort((x, y) => y.block.pos - x.block.pos || rank[x.edit.op] - rank[y.edit.op] || y.order - x.order);
 
   for (const { edit, block } of planned) {

@@ -69,7 +69,7 @@ test("a poll with a live result, and asking someone to switch on – she accepts
   const errors: string[] = [];
   await page.request.post("/api/auth/demo", { headers: { origin } });
   const boot = await (await page.request.get("/api/bootstrap")).json();
-  const command = async (data: Record<string, unknown>) => {
+  const command = async <Input extends { action: string }>(data: Input) => {
     const r = await page.request.post("/api/command", { data, headers: { origin } });
     expect(r.ok(), await r.text()).toBe(true);
     return r.json();
@@ -139,12 +139,18 @@ test("a poll with a live result, and asking someone to switch on – she accepts
 // The frame stays on the app's address even where public pages have one of
 // their own (PUBLIC_PAGES_URL, #819): moved there, the frame was refused
 // and stayed blank (0.14.1).
-type GuestShare = { guestDevice: "desktop" | "phone"; kind: "document" | "database"; role: "viewer" | "editor"; shot: string };
+type GuestShare = {
+  guestDevice: "desktop" | "phone";
+  kind: "document" | "database";
+  role: "viewer" | "editor";
+  shot?: string;
+  whileShared?: (guest: Page, admit: (visitor: Page, name: string) => Promise<void>) => Promise<void>;
+};
 async function pageShareForGuest(page: Page, browser: Browser, o: GuestShare) {
   const errors: string[] = [];
   await page.request.post("/api/auth/demo", { headers: { origin } });
   const boot = await (await page.request.get("/api/bootstrap")).json();
-  const command = async (data: Record<string, unknown>) => {
+  const command = async <Input extends { action: string }>(data: Input) => {
     const r = await page.request.post("/api/command", { data, headers: { origin } });
     expect(r.ok(), await r.text()).toBe(true);
     return r.json();
@@ -152,7 +158,7 @@ async function pageShareForGuest(page: Page, browser: Browser, o: GuestShare) {
   restore = await switchOn(page.request, boot.workspace.id, ["calls", "scheduling", "guestlinks"]);
   const room = await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title: `Raum ${randomUUID().slice(0, 8)}` });
   const title = `${o.kind === "database" ? "Feature / Bugs" : "Agenda"} ${randomUUID().slice(0, 8)}`;
-  const agenda = await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title, ...(o.kind === "database" ? { kind: "database" } : {}) });
+  const agenda = await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title, ...(o.kind === "database" && { kind: "database" }) });
   page.on("pageerror", (e) => errors.push(e.message));
   await open(page, room.id);
   await page.getByRole("button", { name: "Anruf starten" }).click();
@@ -168,15 +174,18 @@ async function pageShareForGuest(page: Page, browser: Browser, o: GuestShare) {
   const device = o.guestDevice === "phone" ? { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true } : { viewport: page.viewportSize() };
   const guestContext = await browser.newContext({ ...device, permissions: ["microphone", "camera"] });
   const guest = await guestContext.newPage();
-  guest.on("pageerror", (e) => errors.push(e.message));
-  try {
-    await guest.goto(link.url.replace(/^https?:\/\/[^/]+/, origin));
-    await guest.getByRole("textbox", { name: "Dein Name" }).fill("Gast Gerda");
-    await guest.getByRole("button", { name: "In den Warteraum" }).click();
-    await expect(guest.getByText("Du bist im Warteraum.")).toBeVisible({ timeout: 15_000 });
+  async function admit(visitor: Page, name: string) {
+    visitor.on("pageerror", (e) => errors.push(e.message));
+    await visitor.goto(link.url.replace(/^https?:\/\/[^/]+/, origin));
+    await visitor.getByRole("textbox", { name: "Dein Name" }).fill(name);
+    await visitor.getByRole("button", { name: "In den Warteraum" }).click();
+    await expect(visitor.getByText("Du bist im Warteraum.")).toBeVisible({ timeout: 15_000 });
     const waiting = await (await page.request.get(`/api/calls/guest-link?call=${callId}`)).json();
-    const gerda = waiting.guests.find((g: { name: string }) => g.name === "Gast Gerda");
-    await page.request.post("/api/calls/guest-admit", { data: { call: callId, guest: gerda.id, allow: true }, headers: { origin } });
+    const participant = waiting.guests.find((g: { name: string }) => g.name === name);
+    await page.request.post("/api/calls/guest-admit", { data: { call: callId, guest: participant.id, allow: true }, headers: { origin } });
+  }
+  try {
+    await admit(guest, "Gast Gerda");
     await expect(panel.locator(".call-tile")).toHaveCount(2, { timeout: 30_000 });
 
     // "Seite freigeben" with the right of the case.
@@ -201,7 +210,8 @@ async function pageShareForGuest(page: Page, browser: Browser, o: GuestShare) {
     const shared = guest.frames().find((f) => f.url().includes("/share/"));
     expect(shared && new URL(shared.url()).origin).toBe(new URL(guest.url()).origin);
     await guest.locator("iframe.meet-share-frame").scrollIntoViewIfNeeded();
-    await shot(guest, o.shot);
+    if (o.shot) await shot(guest, o.shot);
+    await o.whileShared?.(guest, admit);
 
     // Stopped: the guest's frame goes.
     await panel.getByRole("button", { name: "Freigabe beenden" }).click();
@@ -221,4 +231,52 @@ test("a page shared in the call: a guest without an account sees it beside the c
 test("a database shared in the call to read: a guest on a phone sees it below the call", async ({ page, browser }, info) => {
   test.skip(info.project.name !== "desktop", "The member on a desktop, the guest on a phone of its own.");
   await pageShareForGuest(page, browser, { guestDevice: "phone", kind: "database", role: "viewer", shot: "page-share-guest-phone-light" });
+});
+
+test.describe(() => {
+  test.use({ viewport: { width: 1440, height: 1000 }, isMobile: false, hasTouch: false });
+
+  test("the shared editor keeps its document and draft when another guest leaves", async ({ page, browser }, info) => {
+    const phone = info.project.name === "mobile";
+    await pageShareForGuest(page, browser, {
+      guestDevice: phone ? "phone" : "desktop",
+      kind: "document",
+      role: "editor",
+      async whileShared(guest, admit) {
+        const other = await browser.newPage({ permissions: ["microphone", "camera"] });
+        try {
+          const unlock = "**/api/meet/guest/call/share-open";
+          const [opened] = await Promise.all([other.waitForResponse(unlock), admit(other, "Gast Bruno")]);
+          expect(opened.ok()).toBe(true);
+          const before = await opened.json();
+          const tiles = page.locator(".side-panel-call .call-tile");
+          await expect(tiles).toHaveCount(3, { timeout: 15_000 });
+
+          const frame = guest.locator("iframe.meet-share-frame");
+          const editor = frame.contentFrame();
+          const edit = editor.getByRole("button", { name: "Inhalt bearbeiten", exact: true });
+          if (phone) await edit.tap();
+          else await edit.click();
+          const title = editor.getByLabel("Seitentitel", { exact: true });
+          await title.fill("Ungespeicherter Entwurf");
+          await expect(title).toHaveValue("Ungespeicherter Entwurf");
+          const original = await frame.evaluateHandle((el: HTMLIFrameElement) => el.contentDocument);
+          const sameDocument = () => frame.evaluate((el: HTMLIFrameElement, doc) => el.contentDocument === doc, original);
+          expect(await sameDocument()).toBe(true);
+
+          const [refreshed] = await Promise.all([guest.waitForResponse(unlock), other.getByRole("button", { name: "Auflegen" }).click()]);
+          expect(refreshed.ok()).toBe(true);
+          const after = await refreshed.json();
+          expect(after.token).toBe(before.token);
+          expect(after.rev).toBeGreaterThan(before.rev);
+          await expect(tiles).toHaveCount(2, { timeout: 15_000 });
+          await expect(frame).toBeVisible();
+          expect.soft(await sameDocument(), "The guest stayed in the original shared document").toBe(true);
+          await expect.soft(title).toHaveValue("Ungespeicherter Entwurf");
+        } finally {
+          await other.close();
+        }
+      },
+    });
+  });
 });

@@ -66,7 +66,7 @@ export function atRightEdge(x: number, width: number, edge = FORWARD_EDGE): bool
 // Where the chevron stands for a finger `distance` px in from the edge:
 // how far it has come in (rubber band past the threshold, as the app's back
 // swipe) and whether letting go goes forward.
-export function forwardTravel(distance: number): { travel: number; armed: boolean } {
+export function forwardTravel(distance: number) {
   const d = Math.max(0, distance);
   const travel = d < FORWARD_THRESHOLD ? d : FORWARD_THRESHOLD + (d - FORWARD_THRESHOLD) * 0.25;
   return { travel: Math.min(travel, FORWARD_THRESHOLD + 24) * 0.9, armed: d >= FORWARD_THRESHOLD };

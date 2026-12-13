@@ -2,6 +2,8 @@
 // "items": id → Y.Map of the properties below. Every property is a plain
 // JSON value, so moving, resizing and editing text of the same item by
 // different people merge property by property.
+import { z } from "zod";
+import { isCellText } from "@/modules/database-model/empty-value";
 import type { Point } from "@/modules/whiteboards/point";
 export type { Point } from "@/modules/whiteboards/point";
 import type { WhiteboardItemType, ShapeKind, AnchorSide, ConnectorAnchor, ConnectorEnd, WhiteboardItem } from "@/modules/document-model/whiteboard-model-types";
@@ -15,11 +17,10 @@ export const anchorSides: readonly AnchorSide[] = ["top", "right", "bottom", "le
 // The anchor of an end as stored, checked (any client can write it): null
 // for a floating end or one that cannot be read.
 export function endAnchor(end: ConnectorEnd | undefined): ConnectorAnchor | null {
-  const a = end?.anchor as unknown;
-  if (!a || typeof a !== "object") return null;
-  const { x, y, side } = a as Record<string, unknown>;
-  if (typeof x !== "number" || typeof y !== "number" || !Number.isFinite(x) || !Number.isFinite(y) || !anchorSides.includes(side as AnchorSide)) return null;
-  const s = side as AnchorSide;
+  const a = end?.anchor;
+  if (!z.util.isObject(a) && !Array.isArray(a)) return null;
+  const { x, y, side: s } = a;
+  if (!Number.isFinite(x) || !Number.isFinite(y) || !anchorSides.includes(s)) return null;
   const clamp = (v: number) => Math.max(0, Math.min(1, v));
   // The fraction along the side counts; the other one is the side itself.
   return s === "top" || s === "bottom" ? { x: clamp(x), y: s === "top" ? 0 : 1, side: s } : { x: s === "left" ? 0 : 1, y: clamp(y), side: s };
@@ -89,23 +90,24 @@ export const safeImageSource = (src?: string) =>
 // of `preview` and of each of `links`. `map` gives what to keep instead
 // (undefined: the picture is dropped). Shared and published boards serve
 // and rewrite exactly these besides `src` (modules/publishing/publication.ts, #898).
+type StoredPictures = { preview?: unknown; links?: unknown };
 const PICTURE_KEYS = ["image", "icon"] as const;
-export function mapPreviewPictures(preview: unknown, map: (value: string) => string | undefined): unknown {
-  if (!preview || typeof preview !== "object" || Array.isArray(preview)) return preview;
-  const out = { ...(preview as Record<string, unknown>) };
+export function mapPreviewPictures(preview: StoredPictures["preview"], map: (value: string) => string | undefined) {
+  if (!z.util.isObject(preview)) return preview;
+  const out = { ...preview };
   for (const key of PICTURE_KEYS) {
     if (out[key] === undefined) continue;
-    const kept = typeof out[key] === "string" ? map(out[key] as string) : undefined;
+    const kept = isCellText(out[key]) ? map(out[key]) : undefined;
     if (kept) out[key] = kept;
     else delete out[key];
   }
   return out;
 }
-export function mapLinkPictures(links: unknown, map: (value: string) => string | undefined): unknown {
-  if (!links || typeof links !== "object" || Array.isArray(links)) return links;
-  return Object.fromEntries(Object.entries(links as Record<string, unknown>).map(([url, preview]) => [url, mapPreviewPictures(preview, map)]));
+export function mapLinkPictures(links: StoredPictures["links"], map: (value: string) => string | undefined) {
+  if (!z.util.isObject(links)) return links;
+  return Object.fromEntries(Object.entries(links).map(([url, preview]) => [url, mapPreviewPictures(preview, map)]));
 }
-export function previewPictures(item: { preview?: unknown; links?: unknown }): string[] {
+export function previewPictures(item: StoredPictures): string[] {
   const out: string[] = [];
   const take = (value: string) => (out.push(value), value);
   mapPreviewPictures(item.preview, take);
@@ -114,10 +116,10 @@ export function previewPictures(item: { preview?: unknown; links?: unknown }): s
 }
 export function itemText(item: Partial<WhiteboardItem>) {
   return [
-    typeof item.text === "string" ? plainText(item.text) : item.text,
-    ...(Array.isArray(item.tags) ? item.tags.filter((tag) => typeof tag === "string") : []),
-    item.type === "embed" && typeof item.url === "string" ? item.url : undefined,
-    item.type === "embed" && typeof item.preview?.title === "string" ? item.preview.title : undefined,
+    isCellText(item.text) ? plainText(item.text) : item.text,
+    ...(Array.isArray(item.tags) ? item.tags.filter((tag) => isCellText(tag)) : []),
+    item.type === "embed" && isCellText(item.url) ? item.url : undefined,
+    item.type === "embed" && isCellText(item.preview?.title) ? item.preview.title : undefined,
     item.emoji,
     ...(item.cells || []).flat(),
     ...(item.messages || []).map((m) => m.text),
@@ -227,15 +229,16 @@ function polygonScale(points: [number, number][], dx: number, dy: number): numbe
 // replaced by an empty one.
 export function sharedArray(map: Y.Map<unknown>, key: string): Y.Array<unknown> {
   const value = map.get(key);
-  if (value instanceof Y.Array) return value as Y.Array<unknown>;
-  const list = Y.Array.from(Array.isArray(value) ? (value as object[]) : []) as Y.Array<unknown>;
+  if (value instanceof Y.Array) return value;
+  const list = new Y.Array<unknown>();
+  if (Array.isArray(value)) list.push(value);
   map.set(key, list);
   return list;
 }
 export function sharedMap(map: Y.Map<unknown>, key: string): Y.Map<unknown> {
   const value = map.get(key);
-  if (value instanceof Y.Map) return value as Y.Map<unknown>;
-  const entries = value && typeof value === "object" && !Array.isArray(value) ? Object.entries(value) : [];
+  if (value instanceof Y.Map) return value;
+  const entries = z.util.isObject(value) ? Object.entries(value) : [];
   const shared = new Y.Map<unknown>(entries);
   map.set(key, shared);
   return shared;

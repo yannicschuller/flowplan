@@ -1,4 +1,5 @@
 import { test, expect, type CDPSession, type Page } from "@playwright/test";
+import { createdResult } from "../helpers/created-result";
 
 // #98: on a phone a database table whose first column was wider than the
 // screen did not scroll sideways – the pinned column covered all of it, so
@@ -16,7 +17,7 @@ async function fixture(page: Page) {
     } catch {}
   });
   const boot = await (await page.request.get("/api/bootstrap")).json();
-  const command = async (data: Record<string, unknown>) => {
+  const command = async <Input extends { action: string }>(data: Input) => {
     const response = await page.request.post("/api/command", { headers: { origin }, data });
     expect(response.ok(), await response.text()).toBe(true);
     return response.json();
@@ -44,7 +45,7 @@ async function fixture(page: Page) {
       ],
       views: [{ filters: [], sorts: [], ...view }],
     });
-    return p.id as string;
+    return createdResult(p).id;
   };
   return { command, database };
 }
@@ -189,7 +190,12 @@ test("a swipe on a timeline bar scrolls the timeline instead of moving the bar",
   await timeline.getByRole("button", { name: "Timeline-Einstellungen", exact: true }).click();
   const bar = timeline.locator(`[data-row-id="${row.id}"] .timeline-range-body`);
   await bar.scrollIntoViewIfNeeded();
-  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+  await page.evaluate(() => {
+    const active: (Element & { blur?(): void }) | null = document.activeElement;
+    if (active === null) return;
+    if (active.blur === undefined) throw new TypeError("Active element cannot blur");
+    return active.blur();
+  });
   const scroller = timeline.locator(".timeline-scroll");
   // From the date gone to (the grid goes on to both sides, #390).
   await page.waitForTimeout(500);

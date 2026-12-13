@@ -12,7 +12,8 @@
 //   (releaseNotes.list).
 // A bottom sheet on phones (also in the mobile apps' web view); published
 // pages never show it (only the workspace app renders it).
-import { useEffect, useRef, useState, type ComponentType } from "react";
+import { useEffectEvent, useRef, useState, type ComponentType } from "react";
+import { useSubscription } from "@/modules/ui/ui/effects";
 import { ArrowSquareOut, Sparkle, ShieldCheck, TrendUp, Warning, Wrench, type IconProps } from "@phosphor-icons/react";
 import { useLocale, useT } from "@/modules/i18n/ui/i18n";
 import { api, Modal, reportError } from "@/modules/ui/ui/ui";
@@ -24,13 +25,13 @@ import { noteText, RELEASE_NOTE_SECTIONS, type ReleaseNotes, type ReleaseNoteSec
 const ISSUES = "https://github.com/yannicschuller/flowplan/issues/";
 const CHANGELOG = "https://github.com/anhdd-kuro/knote/blob/main/CHANGELOG.md";
 
-const ICONS: Record<ReleaseNoteSection, ComponentType<IconProps>> = {
+const ICONS = {
   breaking: Warning,
   security: ShieldCheck,
   features: Sparkle,
   improvements: TrendUp,
   fixes: Wrench,
-};
+} satisfies Record<ReleaseNoteSection, ComponentType<IconProps>>;
 
 // The dialog's parts (Tailwind, unit U4+): one foldable card per version,
 // sections with an icon and a colour (whats-new-tints), breaking changes set
@@ -44,20 +45,20 @@ const FLAG = "inline-flex items-center gap-1 ms-0 above-sheet:ms-auto py-px px-2
 const SECTION = "pt-0.5 px-4 pb-2.5";
 const BREAKING = "mt-0 mx-2.5 mb-2 pt-1 px-3 pb-2 rounded-[0.5rem] bg-wn-breaking-bg";
 const HEADING = "flex items-center gap-1.75 mx-0 my-1.5 text-md font-semibold tracking-[0.01em]";
-const HEADING_TONES: Record<ReleaseNoteSection, string> = {
+const HEADING_TONES = {
   breaking: "text-wn-breaking",
   security: "[&_svg]:text-wn-security",
   features: "[&_svg]:text-wn-features",
   improvements: "[&_svg]:text-wn-improvements",
   fixes: "[&_svg]:text-wn-fixes",
-};
+} satisfies Record<ReleaseNoteSection, string>;
 const ITEMS = "m-0 ps-5.5 display-grid grid-cols-[minmax(0,1fr)] wrap-anywhere gap-1.25 leading-[1.45]";
 const ISSUE = "ms-1.5 text-muted-foreground text-sm no-underline whitespace-nowrap [&:hover]:text-foreground [&:hover]:underline";
 const CHANGELOG_LINK = "inline-flex items-center gap-1.25 me-auto text-secondary-text text-base admin-sheet:basis-full admin-sheet:min-h-11";
 
 type Shown = { versions: ReleaseNotes[]; changelog: string; after: boolean } | null;
 
-export function WhatsNew({
+export function WhatsNew<Result>({
   notes,
   paused,
   onSeen,
@@ -66,33 +67,40 @@ export function WhatsNew({
   notes: UpdateNotesBoot | undefined;
   // Another dialog comes first (the introduction): wait for it.
   paused: boolean;
-  onSeen: () => Promise<unknown>;
+  onSeen: () => Promise<Result>;
 }) {
   const t = useT();
   const [shown, setShown] = useState<Shown>(null);
   // After an update: once per app load, as soon as nothing else is open.
   const offered = useRef(false);
-  useEffect(() => {
-    if (offered.current || paused || !notes?.pending?.length) return;
-    offered.current = true;
-    setShown({ versions: notes.pending, changelog: notes.changelog || CHANGELOG, after: true });
-  }, [notes, paused]);
   // "Was ist neu" from a menu or the settings.
   const requests = useWhatsNewRequests();
   const handled = useRef(requests);
-  useEffect(() => {
-    if (requests === handled.current) return;
-    handled.current = requests;
-    void api<{ versions: ReleaseNotes[]; changelog: string }>("/api/command", { action: "releaseNotes.list", limit: 5 })
-      .then((r) => setShown({ versions: r.versions, changelog: r.changelog || CHANGELOG, after: false }))
+  const activeDialog = useRef<typeof setShown | null>(null);
+  const showLatest = useEffectEvent(() => {
+    api<{ versions: ReleaseNotes[]; changelog: string }>("/api/command", { action: "releaseNotes.list", limit: 5 })
+      .then((r) => activeDialog.current?.({ versions: r.versions, changelog: r.changelog || CHANGELOG, after: false }))
       .catch((e) => reportError(e));
-  }, [requests]);
+  });
+  useSubscription(() => {
+    activeDialog.current = setShown;
+    if (!offered.current && !paused && notes?.pending?.length) {
+      offered.current = true;
+      setShown({ versions: notes.pending, changelog: notes.changelog || CHANGELOG, after: true });
+    }
+    if (requests !== handled.current) {
+      handled.current = requests;
+      showLatest();
+    }
+    return () => { activeDialog.current = null; };
+  }, [notes, paused, requests]);
 
   const close = (then?: () => void) => {
     const wasAfter = shown?.after;
     setShown(null);
-    if (wasAfter) void onSeen().catch(() => undefined);
+    const acknowledgement = wasAfter ? Promise.allSettled([onSeen()]) : undefined;
     then?.();
+    return acknowledgement;
   };
   if (!shown) return null;
   const breakingOnly = shown.after && notes?.level === "breaking";
@@ -143,13 +151,13 @@ export function WhatsNew({
 function VersionNotes({ notes, open }: { notes: ReleaseNotes; open: boolean }) {
   const t = useT();
   const locale = useLocale();
-  const titles: Record<ReleaseNoteSection, string> = {
+  const titles = {
     breaking: t("Breaking Changes", "Breaking changes"),
     security: t("Sicherheit", "Security"),
     features: t("Neu", "New"),
     improvements: t("Verbessert", "Improved"),
     fixes: t("Fehlerbehebungen", "Bug fixes"),
-  };
+  } satisfies Record<ReleaseNoteSection, string>;
   const date = notes.date ? notes.date : "";
   const breaking = !!notes.breaking?.length;
   return (

@@ -2,6 +2,7 @@
 // surfaces (modules/notebooks/page-ink-store.ts): paper geometry, sheet order, storage
 // and migration, merging of concurrent saves, recognised text in search,
 // PDF import and export, copies and archives.
+import { z } from "zod";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
@@ -10,12 +11,13 @@ import { join } from "node:path";
 import { PDFDocument } from "pdf-lib";
 import type { Identity } from "../modules/shared/types";
 import { samplePdf } from "./helpers/pdf";
+import { createdResult } from "./helpers/created-result";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-notebook-"));
-const { run, id, one, all, tableNames, tableColumns } = await import("../modules/platform/db");
+const { run, id, one, tableNames, tableColumns } = await import("../modules/platform/db");
 const { createWorkspace } = await import("../modules/workspaces/seed");
 const { command, bootstrap, pageData } = await import("../modules/api/api");
 const paper = await import("../modules/shared/notebook-paper");
-const { notebookData, notebookSheets, pdfImportSheets, placeSheets, sheetPlace, notebookArchive, importNotebook, notebookText, MAX_SHEETS } = await import("../modules/notebooks/notebook");
+const { notebookData, notebookSheets, pdfImportSheets, placeSheets, sheetPlace, notebookArchive, notebookArchiveSchema, importNotebook, notebookText, MAX_SHEETS } = await import("../modules/notebooks/notebook");
 const store = await import("../modules/notebooks/page-ink-store");
 const { saveFileInk, saveFileRecognized, readFileInk } = await import("../modules/pdf/ink-store");
 const { processSearchIndex, searchWorkspace } = await import("../modules/search/search-index");
@@ -25,7 +27,6 @@ const { cleanRecognizedText, cleanRecognizedMap } = await import("../modules/sha
 const { recognitionRequest, parseRecognition, convertedTextPlacement } = await import("../modules/notebooks/ink/recognition");
 const { notebookPdf, notebookPdfSheets } = await import("../modules/notebooks/ink/notebook-pdf");
 const { inkSvg } = await import("../modules/notebooks/ink/svg");
-const { duplicatePageTree } = await import("../modules/documents/page-tree");
 const { freshLinkedIds } = await import("../modules/documents/linked-paste");
 const { htmlState, cleanHtml } = await import("../modules/document-model/document-server");
 const { exportMarkdown } = await import("../modules/import-export/markdown-export");
@@ -36,10 +37,10 @@ const { enterContentLocale } = await import("../modules/platform/content-locale"
 // German texts expected: content outside of a request in German, not in the default language.
 enterContentLocale("de");
 
-async function account(name: string) {
+async function account(name: string): Promise<Identity> {
   const uid = id();
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${name}@example.test`);
-  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" } as Identity;
+  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" };
 }
 const owner = await account("nb-owner"),
   editor = await account("nb-editor"),
@@ -50,9 +51,15 @@ await run("INSERT INTO members VALUES(?,?,?)", wid, editor.id, "editor");
 await run("INSERT INTO members VALUES(?,?,?)", wid, viewer.id, "viewer");
 const team = (await bootstrap(owner, wid)).spaces[0].id;
 const create = async (title: string, kind = "notebook") =>
-  ((await command(owner, { action: "page.create", workspaceId: wid, spaceId: team, title, kind })) as { id: string }).id;
-type Sheets = { sheets: { id: string; position: number; paper: Record<string, string>; background: unknown }[]; created?: string[]; outline?: unknown[] };
-const nb = async (user: Identity, data: Record<string, unknown>) => (await command(user, data)) as Sheets;
+  createdResult(await command(owner, { action: "page.create", workspaceId: wid, spaceId: team, title, kind })).id;
+const notebookResult = z.object({
+  sheets: z.array(z.object({ id: z.string(), position: z.number(), paper: z.looseObject({}), background: z.looseObject({ page: z.number() }).nullable() })),
+  created: z.array(z.string()).optional(),
+  outline: z.array(z.looseObject({ sheet: z.string(), title: z.string(), level: z.number(), y: z.number().optional() })),
+  attachments: z.array(z.looseObject({ id: z.string(), name: z.string() })),
+  ink: z.record(z.string(), z.object({ doc: z.object({ pages: z.record(z.string(), z.array(z.json())) }) })).optional(),
+});
+const nb = async <Input extends { action: string }>(user: Identity, data: Input) => notebookResult.parse(await command(user, data));
 const pen = (n: number, extra: Partial<{ color: string }> = {}) => ({
   id: `s${n}`,
   type: "pen" as const,
@@ -147,7 +154,8 @@ test("schema: notebook tables and the recognised text of PDF ink exist", async (
 
 test("a new notebook has one sheet; sheets are added, duplicated, reordered, re-papered and deleted", async () => {
   const pid = await create("Physik");
-  const data = (await pageData(owner, pid)) as { notebook: Awaited<ReturnType<typeof notebookData>>; page: { kind: string; icon: string } };
+  const data = await pageData(owner, pid);
+  assert.ok(data.notebook);
   assert.equal(data.page.kind, "notebook");
   assert.equal(data.page.icon, "notebook");
   assert.equal(data.notebook.sheets.length, 1);
@@ -165,7 +173,8 @@ test("a new notebook has one sheet; sheets are added, duplicated, reordered, re-
 
   // Ink on the first, then a duplicate carries it.
   await store.writeSurface(pid, first.id, on(first.id, pen(1)), "", owner.id);
-  const dup = (await nb(owner, { action: "notebook.sheet.duplicate", pageId: pid, sheetId: first.id })) as Sheets & { ink: Record<string, { doc: { pages: Record<string, unknown[]> } }> };
+  const dup = await nb(owner, { action: "notebook.sheet.duplicate", pageId: pid, sheetId: first.id });
+  assert.ok(dup.ink);
   const copy = dup.created![0];
   assert.deepEqual(dup.sheets.map((s) => s.id), [first.id, copy, third, second]);
   assert.equal(dup.ink[copy].doc.pages[copy].length, 1);
@@ -174,14 +183,14 @@ test("a new notebook has one sheet; sheets are added, duplicated, reordered, re-
   await nb(owner, { action: "notebook.sheet.move", pageId: pid, order: [second, first.id, copy, third] });
   assert.deepEqual((await notebookSheets(pid)).map((s) => s.id), [second, first.id, copy, third]);
   // Only a reorder of the same sheets.
-  await assert.rejects(async () => await nb(owner, { action: "notebook.sheet.move", pageId: pid, order: [second, first.id] }), { status: 409 });
+  await assert.rejects(async () => await command(owner, { action: "notebook.sheet.move", pageId: pid, order: [second, first.id] }), { status: 409 });
 
   await nb(owner, { action: "notebook.sheet.paper", pageId: pid, sheetIds: [third], paper: { template: "music", orientation: "landscape" } });
   assert.deepEqual((await notebookSheets(pid)).find((s) => s.id === third)!.paper, { template: "music", orientation: "landscape" });
   await nb(owner, { action: "notebook.sheet.paper", pageId: pid, sheetIds: [third], paper: null });
   assert.deepEqual((await notebookSheets(pid)).find((s) => s.id === third)!.paper, {});
   await nb(owner, { action: "notebook.paper", pageId: pid, paper: { color: "dark", template: "dotted" }, all: true });
-  assert.equal(((await pageData(owner, pid)) as { notebook: { paper: { color: string } } }).notebook.paper.color, "dark");
+  assert.equal((await pageData(owner, pid)).notebook?.paper.color, "dark");
   assert.deepEqual((await notebookSheets(pid)).find((s) => s.id === second)!.paper, {}, "for all sheets");
 
   await nb(owner, { action: "notebook.sheet.delete", pageId: pid, sheetId: copy });
@@ -190,12 +199,12 @@ test("a new notebook has one sheet; sheets are added, duplicated, reordered, re-
   assert.deepEqual((await notebookSheets(pid)).map((s) => s.position), [0, 1, 2]);
 
   // Viewers read, strangers nothing.
-  await assert.rejects(async () => await nb(viewer, { action: "notebook.sheet.add", pageId: pid }), { status: 403 });
+  await assert.rejects(async () => await command(viewer, { action: "notebook.sheet.add", pageId: pid }), { status: 403 });
   await assert.rejects(async () => await pageData(stranger, pid), { status: 403 });
-  assert.equal(((await pageData(viewer, pid)) as { notebook: { canEdit: boolean } }).notebook.canEdit, false);
+  assert.equal((await pageData(viewer, pid)).notebook?.canEdit, false);
   // At least one sheet.
   for (const s of (await notebookSheets(pid)).slice(1)) await nb(owner, { action: "notebook.sheet.delete", pageId: pid, sheetId: s.id });
-  await assert.rejects(async () => await nb(owner, { action: "notebook.sheet.delete", pageId: pid, sheetId: (await notebookSheets(pid))[0].id }), { status: 400 });
+  await assert.rejects(async () => await command(owner, { action: "notebook.sheet.delete", pageId: pid, sheetId: (await notebookSheets(pid))[0].id }), { status: 400 });
   assert.ok(MAX_SHEETS >= 500);
 });
 
@@ -371,16 +380,16 @@ test("PDF import: each page becomes a sheet with that page as background", async
   const result = await nb(owner, { action: "notebook.import", pageId: pid, fileId: fid, pages: [{ width: 612, height: 792 }, { width: 612, height: 792 }, { width: 792, height: 612 }], replaceEmpty: true });
   // The empty first sheet made way for the PDF.
   assert.equal(result.sheets.length, 3);
-  assert.deepEqual(result.sheets.map((s) => (s.background as { page: number }).page), [1, 2, 3]);
+  assert.deepEqual(result.sheets.map((s) => s.background?.page), [1, 2, 3]);
   // Appended after the second sheet.
   const more = await nb(owner, { action: "notebook.import", pageId: pid, fileId: fid, after: result.sheets[1].id, pages: [{ width: 300, height: 400 }] });
-  assert.deepEqual(more.sheets.map((s) => (s.background as { page: number }).page), [1, 2, 1, 3]);
+  assert.deepEqual(more.sheets.map((s) => s.background?.page), [1, 2, 1, 3]);
   // Only PDFs of this notebook.
   const image = id();
   await run("INSERT INTO files(id,page_id,name,mime,size,created_by) VALUES(?,?,?,?,?,?)", image, pid, "Foto.png", "image/png", 10, owner.id);
-  await assert.rejects(async () => await nb(owner, { action: "notebook.import", pageId: pid, fileId: image, pages: [{ width: 1, height: 1 }] }), { status: 400 });
-  await assert.rejects(async () => await nb(owner, { action: "notebook.import", pageId: pid, fileId: id(), pages: [{ width: 612, height: 792 }] }), { status: 404 });
-  await assert.rejects(async () => await nb(owner, { action: "notebook.import", pageId: pid, fileId: fid, pages: [] }));
+  await assert.rejects(async () => await command(owner, { action: "notebook.import", pageId: pid, fileId: image, pages: [{ width: 1, height: 1 }] }), { status: 400 });
+  await assert.rejects(async () => await command(owner, { action: "notebook.import", pageId: pid, fileId: id(), pages: [{ width: 612, height: 792 }] }), { status: 404 });
+  await assert.rejects(async () => await command(owner, { action: "notebook.import", pageId: pid, fileId: fid, pages: [] }));
 });
 
 test("PDF import: the PDF's outline joins the contents on the sheets of its pages (#813)", async () => {
@@ -405,7 +414,7 @@ test("PDF import: the PDF's outline joins the contents on the sheets of its page
   });
   const sheets = result.sheets.map((s) => s.id);
   assert.deepEqual(
-    (result.outline as { sheet: string; title: string; level: number; y?: number }[]).map((e) => [sheets.indexOf(e.sheet), e.title, e.level, e.y]),
+    result.outline.map((e) => [sheets.indexOf(e.sheet), e.title, e.level, e.y]),
     [
       [0, "Kapitel 1", 0, undefined],
       [1, "Abschnitt 1.1", 1, 400],
@@ -416,7 +425,7 @@ test("PDF import: the PDF's outline joins the contents on the sheets of its page
   // contents follow the sheets.
   const front = await nb(owner, { action: "notebook.import", pageId: pid, fileId: fid, at: "start", pages: [size], outline: [{ title: "Titelseite", level: 0, page: 1 }] });
   assert.deepEqual(
-    (front.outline as { title: string }[]).map((e) => e.title),
+    front.outline.map((e) => e.title),
     ["Titelseite", "Kapitel 1", "Abschnitt 1.1", "Kapitel 2"],
   );
   // A broken outline does not fail the import.
@@ -446,7 +455,7 @@ test("inserting a PDF into a notebook: before the first sheet, after any sheet, 
   const fid = id();
   await run("INSERT INTO files(id,page_id,name,mime,size,created_by) VALUES(?,?,?,?,?,?)", fid, pid, "Folien.pdf", "application/pdf", 10, owner.id);
   const size = { width: 612, height: 792 };
-  const page = (s: Sheets["sheets"][number]) => (s.background as { page: number } | null)?.page ?? 0;
+  const page = (s: z.infer<typeof notebookResult>["sheets"][number]) => s.background?.page ?? 0;
   const front = await nb(owner, { action: "notebook.import", pageId: pid, fileId: fid, at: "start", pages: [size, size], replaceEmpty: true });
   assert.deepEqual(front.sheets.map(page), [1, 2, 0, 0, 0]);
   assert.deepEqual(front.created, front.sheets.slice(0, 2).map((s) => s.id));
@@ -461,11 +470,11 @@ test("inserting a PDF into a notebook: before the first sheet, after any sheet, 
   assert.equal(data.sheets.find((s) => s.id === first.id)!.ink.pages[first.id].length, 1);
   assert.equal(data.sheets.filter((s) => s.background && Object.keys(s.ink.pages).length).length, 0);
   // Readers may not insert; an unknown sheet to follow is refused; the sheet limit holds.
-  await assert.rejects(async () => await nb(viewer, { action: "notebook.import", pageId: pid, fileId: fid, at: "start", pages: [size] }), { status: 403 });
-  await assert.rejects(async () => await nb(owner, { action: "notebook.import", pageId: pid, fileId: fid, after: "unknown-sheet", pages: [size] }), { status: 404 });
-  await assert.rejects(async () => await nb(owner, { action: "notebook.import", pageId: pid, fileId: fid, pages: Array.from({ length: 501 }, () => size) }));
+  await assert.rejects(async () => await command(viewer, { action: "notebook.import", pageId: pid, fileId: fid, at: "start", pages: [size] }), { status: 403 });
+  await assert.rejects(async () => await command(owner, { action: "notebook.import", pageId: pid, fileId: fid, after: "unknown-sheet", pages: [size] }), { status: 404 });
+  await assert.rejects(async () => await command(owner, { action: "notebook.import", pageId: pid, fileId: fid, pages: Array.from({ length: 501 }, () => size) }));
   for (let i = 0; i < 2; i++) await nb(owner, { action: "notebook.import", pageId: pid, fileId: fid, pages: Array.from({ length: 495 }, () => size) });
-  await assert.rejects(async () => await nb(owner, { action: "notebook.import", pageId: pid, fileId: fid, at: "start", pages: [size, size] }), { status: 413 });
+  await assert.rejects(async () => await command(owner, { action: "notebook.import", pageId: pid, fileId: fid, at: "start", pages: [size, size] }), { status: 413 });
   // Blank sheets can go to the front as well.
   const other = await create("Leer vorne");
   const before = await notebookSheets(other);
@@ -518,8 +527,7 @@ test("duplicating a notebook copies sheets, paper and ink; archives carry them",
   const [first] = await notebookSheets(pid);
   await nb(owner, { action: "notebook.sheet.add", pageId: pid, paper: { template: "cornell" } });
   await store.writeSurface(pid, first.id, on(first.id, pen(1), pen(2)), "Handschrift", owner.id);
-  const page = (await one<import("../modules/shared/types").Page>("SELECT * FROM pages WHERE id=?", pid))!;
-  const copy = ((await command(owner, { action: "page.duplicate", pageId: pid })) as { id?: string }).id ?? (await duplicatePageTree(owner, page)).id;
+  const copy = createdResult(await command(owner, { action: "page.duplicate", pageId: pid })).id;
   const sheets = await notebookSheets(copy);
   assert.equal(sheets.length, 2);
   assert.notEqual(sheets[0].id, first.id);
@@ -531,7 +539,7 @@ test("duplicating a notebook copies sheets, paper and ink; archives carry them",
   const archive = await notebookArchive(pid);
   assert.equal(archive.sheets.length, 2);
   const target = await create("Import");
-  await importNotebook(target, JSON.parse(JSON.stringify(archive)), new Map(), owner.id);
+  await importNotebook(target, notebookArchiveSchema.parse(JSON.parse(JSON.stringify(archive))), new Map(), owner.id);
   const imported = await notebookSheets(target);
   assert.equal(imported.length, 2);
   assert.equal((await store.readPageInk(owner, target, imported[0].id)).doc.pages[imported[0].id].length, 2);
@@ -547,20 +555,19 @@ test("PDFs attached to a notebook stay whole: attach, order, detach, copies and 
   };
   const reader = await pdf("Reader.pdf"),
     slides = await pdf("Folien.pdf");
-  type Answer = Sheets & { attachments: { id: string; name: string }[] };
-  const first = (await nb(editor, { action: "notebook.attach", pageId: pid, fileId: reader })) as Answer;
+  const first = await nb(editor, { action: "notebook.attach", pageId: pid, fileId: reader });
   assert.deepEqual(first.attachments, [{ id: reader, name: "Reader.pdf" }]);
   // No sheets came of it.
   assert.equal(first.sheets.length, 1);
   assert.equal(first.sheets[0].background, null);
   // Attaching again moves it to the end, once.
   await nb(owner, { action: "notebook.attach", pageId: pid, fileId: slides });
-  const again = (await nb(owner, { action: "notebook.attach", pageId: pid, fileId: reader })) as Answer;
+  const again = await nb(owner, { action: "notebook.attach", pageId: pid, fileId: reader });
   assert.deepEqual(again.attachments.map((a) => a.name), ["Folien.pdf", "Reader.pdf"]);
   // Only PDFs of this notebook, only for who may edit it.
-  await assert.rejects(async () => await nb(owner, { action: "notebook.attach", pageId: pid, fileId: await pdf("Foto.png", "image/png") }), { status: 400 });
-  await assert.rejects(async () => await nb(owner, { action: "notebook.attach", pageId: pid, fileId: await pdf("Fremd.pdf", "application/pdf", await create("Andere")) }), { status: 404 });
-  await assert.rejects(async () => await nb(viewer, { action: "notebook.attach", pageId: pid, fileId: reader }), { status: 403 });
+  await assert.rejects(async () => await command(owner, { action: "notebook.attach", pageId: pid, fileId: await pdf("Foto.png", "image/png") }), { status: 400 });
+  await assert.rejects(async () => await command(owner, { action: "notebook.attach", pageId: pid, fileId: await pdf("Fremd.pdf", "application/pdf", await create("Andere")) }), { status: 404 });
+  await assert.rejects(async () => await command(viewer, { action: "notebook.attach", pageId: pid, fileId: reader }), { status: 403 });
   // The page data carries them; readers see them.
   const page = (await one<import("../modules/shared/types").Page>("SELECT * FROM pages WHERE id=?", pid))!;
   assert.deepEqual((await notebookData(viewer, page)).attachments?.map((a) => a.id), [slides, reader]);
@@ -574,7 +581,7 @@ test("PDFs attached to a notebook stay whole: attach, order, detach, copies and 
   await copyNotebook(pid, copy, new Map([[reader, copiedReader]]), owner.id);
   const copyPage = (await one<import("../modules/shared/types").Page>("SELECT * FROM pages WHERE id=?", copy))!;
   assert.deepEqual((await notebookData(owner, copyPage)).attachments?.map((a) => a.id), [copiedReader]);
-  const archive = JSON.parse(JSON.stringify(await notebookArchive(pid)));
+  const archive = notebookArchiveSchema.parse(JSON.parse(JSON.stringify(await notebookArchive(pid))));
   assert.deepEqual(archive.attachments, [slides, reader]);
   const target = await create("Wiederhergestellt");
   const restoredSlides = await pdf("Folien.pdf", "application/pdf", target);
@@ -582,7 +589,7 @@ test("PDFs attached to a notebook stay whole: attach, order, detach, copies and 
   const targetPage = (await one<import("../modules/shared/types").Page>("SELECT * FROM pages WHERE id=?", target))!;
   assert.deepEqual((await notebookData(owner, targetPage)).attachments?.map((a) => a.id), [restoredSlides]);
   // Detached: gone from the list, the file stays on the page.
-  const detached = (await nb(owner, { action: "notebook.detach", pageId: pid, fileId: slides })) as Answer;
+  const detached = await nb(owner, { action: "notebook.detach", pageId: pid, fileId: slides });
   assert.deepEqual(detached.attachments.map((a) => a.id), [reader]);
   assert.ok(await one("SELECT 1 FROM files WHERE id=?", slides));
   // The stored list as read (pure).
@@ -596,8 +603,8 @@ test("a notebook saved as a template gives new notebooks its sheets, paper and h
   const [first] = await notebookSheets(pid);
   await nb(owner, { action: "notebook.sheet.add", pageId: pid, paper: { template: "music" } });
   await store.writeSurface(pid, first.id, on(first.id, pen(1)), "", owner.id);
-  const template = ((await command(owner, { action: "template.save", pageId: pid, workspaceId: wid, name: "Übungsheft" })) as { id: string }).id;
-  const created = ((await command(owner, { action: "page.create", workspaceId: wid, spaceId: team, title: "Neu", templateId: template })) as { id: string }).id;
+  const template = createdResult(await command(owner, { action: "template.save", pageId: pid, workspaceId: wid, name: "Übungsheft" })).id;
+  const created = createdResult(await command(owner, { action: "page.create", workspaceId: wid, spaceId: team, title: "Neu", templateId: template })).id;
   const sheets = await notebookSheets(created);
   assert.equal((await one<{ kind: string }>("SELECT kind FROM pages WHERE id=?", created))?.kind, "notebook");
   assert.equal(sheets.length, 2);
@@ -631,8 +638,8 @@ test("exports: a notebook as PDF next to a Markdown stub; drawing blocks as pict
   const html = `<p>Vorher</p><div data-ink-block="ink-x1" data-ink-height="240" data-ink-paper="grid" data-ink-page="${doc}"></div>`;
   await run("UPDATE documents SET html=?,state=? WHERE page_id=?", cleanHtml(html), htmlState(html), doc);
   await store.writeSurface(doc, "ink-x1", on("ink-x1", pen(2)), "Skizzentext", owner.id);
-  const print = (await exportPrintHtml(owner, { pageId: doc })) as unknown as { html?: string } | string;
-  const printed = typeof print === "string" ? print : JSON.stringify(print);
+  const print = await exportPrintHtml(owner, { pageId: doc });
+  const printed = z.string().safeParse(print).data ?? JSON.stringify(print);
   assert.match(printed, /data:image\/svg\+xml;base64/);
   assert.match(printed, /Skizzentext/);
   const published = await withInkPictures(cleanHtml(html), { id: doc, kind: "document", title: "Mit Skizze" });

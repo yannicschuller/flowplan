@@ -17,7 +17,7 @@ const shots = process.env.TEST_SHOTS || "test-results/linked-database-options";
 async function fixture(page: Page, suffix: string) {
   await page.request.post("/api/auth/demo", { headers: { origin } });
   const boot = await (await page.request.get("/api/bootstrap")).json();
-  const command = async (data: Record<string, unknown>) => {
+  const command = async <Input extends { action: string }>(data: Input) => {
     const response = await page.request.post("/api/command", { headers: { origin }, data });
     expect(response.ok(), await response.text()).toBe(true);
     return response.json();
@@ -75,8 +75,8 @@ test("Kompakt hides header and toolbar for editors (a handle stays) and for read
   const theirs = other.locator(".linked-database");
   await expect(theirs.locator("tbody tr")).toHaveCount(3, { timeout: LOAD });
   await expect(theirs.locator(".linked-database-header")).toBeVisible();
-  const readerToolbar = await theirs.locator(".database-tabs button, .database-toolbar button").evaluateAll((buttons) =>
-    buttons.filter((b) => (b as HTMLElement).offsetParent).map((b) => b.getAttribute("aria-label") || b.textContent?.trim() || ""),
+  const readerToolbar = await theirs.locator(".database-tabs button, .database-toolbar button").evaluateAll((buttons: HTMLButtonElement[]) =>
+    buttons.filter((b) => b.offsetParent).map((b) => b.getAttribute("aria-label") || b.textContent?.trim() || ""),
   );
   console.log(`reader toolbar before #852: ${JSON.stringify(readerToolbar)}`);
   await theirs.screenshot({ path: `${shots}/reader-before.png` });
@@ -227,7 +227,7 @@ test("a page at Volle Breite widens its linked databases too, as a table and as 
     await expect(blocks.nth(1).locator(".record-list-item")).toHaveCount(3, { timeout: LOAD });
     const measure = (i: number) =>
       blocks.nth(i).evaluate((el) => {
-        const view = el.querySelector(".data-table, .record-list") as HTMLElement | null;
+        const view = el.querySelector<HTMLElement>(".data-table, .record-list");
         return { block: el.getBoundingClientRect().width, view: view?.getBoundingClientRect().width ?? 0 };
       });
     return { table: await measure(0), list: await measure(1), text: (await page.locator(".ProseMirror > p").first().boundingBox())!.width };

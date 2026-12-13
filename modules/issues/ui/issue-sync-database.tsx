@@ -1,6 +1,9 @@
 "use client";
 import { formatDateTime } from "@/modules/ui/clock";
-import { useEffect, useState } from "react";
+import { useCallback, useState } from "react";
+import { useWindowListener } from "@/modules/ui/ui/browser-effects";
+import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
+import { errorMessage } from "@/modules/platform/error-message";
 import * as Dropdown from "@/modules/ui/ui/dropdown-menu";
 import { ArrowsClockwise, GithubLogo } from "@phosphor-icons/react";
 import { LOCALE_TAG } from "@/modules/i18n/locale-tag";
@@ -61,24 +64,32 @@ function defaults(fields: Field[]): Config {
 }
 
 // The dialog: opened from the menu item, mounted once next to the menu.
-export function IssueSyncDialog({ page, database, editable }: { page: Page; database: Database; editable: boolean }) {
-  const t = useT();
+type DialogProps = { page: Page; database: Database; editable: boolean };
+export function IssueSyncDialog(props: DialogProps) {
   const [open, setOpen] = useState(false);
+  useWindowListener(OPEN_EVENT, (event) => {
+    if ("detail" in event && event.detail === props.page.id) setOpen(true);
+  });
+  return <PageIssueDialog key={props.page.id} {...props} open={open} onClose={() => setOpen(false)} />;
+}
+
+function PageIssueDialog({ page, database, editable, open, onClose }: DialogProps & { open: boolean; onClose: () => void }) {
+  const t = useT();
   const [status, setStatus] = useState<Status | null>(null);
   const [connectionId, setConnectionId] = useState("");
   const [repo, setRepo] = useState("");
   const [config, setConfig] = useState<Config>(() => defaults(database.fields));
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
-  useEffect(() => {
-    const listener = (event: Event) => {
-      if ((event as CustomEvent<string>).detail === page.id) setOpen(true);
-    };
-    window.addEventListener(OPEN_EVENT, listener);
-    return () => window.removeEventListener(OPEN_EVENT, listener);
-  }, [page.id]);
-  const load = async () => {
-    const next = await api<Status>(`/api/issue-sync?page=${page.id}`);
+  const request = useCallback(
+    (signal?: AbortSignal) => api<Status>(`/api/issue-sync?page=${page.id}`, undefined, {}, signal),
+    [page.id],
+  );
+  const loadWhenOpen = useCallback(
+    (signal: AbortSignal): Promise<Status | undefined> => open ? request(signal) : Promise.resolve(undefined),
+    [open, request],
+  );
+  const applyStatus = (next: Status) => {
     setStatus(next);
     if (next.map) {
       setConnectionId(next.map.connectionId);
@@ -89,17 +100,20 @@ export function IssueSyncDialog({ page, database, editable }: { page: Page; data
       setRepo(next.connections[0].repo);
     }
   };
-  useEffect(() => {
-    if (open) void load().catch((error) => setMessage((error as Error).message));
-  }, [open, page.id]);
-  const work = async (fn: () => Promise<unknown>) => {
+  useAbortableTask(loadWhenOpen, {
+    onSuccess: (next) => {
+      if (next !== undefined) applyStatus(next);
+    },
+    onError: (error) => setMessage(error.message),
+  });
+  const work = async <Result,>(fn: () => Promise<Result>) => {
     setBusy(true);
     setMessage("");
     try {
       await fn();
-      await load();
+      applyStatus(await request());
     } catch (error) {
-      setMessage((error as Error).message);
+      setMessage(errorMessage(error) ?? "");
     } finally {
       setBusy(false);
     }
@@ -135,7 +149,7 @@ export function IssueSyncDialog({ page, database, editable }: { page: Page; data
   const state = status?.map?.state;
   const connection = status?.connections.find((c) => c.id === connectionId);
   return (
-    <Modal sheet open={open} onClose={() => setOpen(false)} title={t(`Issues synchronisieren · ${page.title}`, `Sync issues · ${page.title}`)} wide>
+    <Modal sheet open={open} onClose={onClose} title={t(`Issues synchronisieren · ${page.title}`, `Sync issues · ${page.title}`)} wide>
       {!status ? (
         <p className="muted">{message || t("Wird geladen …", "Loading …")}</p>
       ) : (
@@ -190,7 +204,10 @@ export function IssueSyncDialog({ page, database, editable }: { page: Page; data
                 </label>
                 <label>
                   {t("Richtung", "Direction")}
-                  <Select value={config.direction} onChange={(e) => setConfig({ ...config, direction: e.target.value as Config["direction"] })} disabled={busy}>
+                  <Select value={config.direction} onChange={(e) => {
+                    const direction = e.target.value;
+                    if (direction === "both" || direction === "pull" || direction === "push") setConfig({ ...config, direction });
+                  }} disabled={busy}>
                     <option value="both">{t("In beide Richtungen", "Both ways")}</option>
                     <option value="pull">{t("Nur Issues → Datenbank", "Only issues → database")}</option>
                     <option value="push">{t("Nur Datenbank → Issues", "Only database → issues")}</option>
@@ -245,7 +262,10 @@ export function IssueSyncDialog({ page, database, editable }: { page: Page; data
                         <tr key={option}>
                           <td className="border-t border-t-border px-1.5 py-1 text-left">{option}</td>
                           <td className="border-t border-t-border px-1.5 py-1 text-left">
-                            <Select value={entry?.state || "open"} onChange={(e) => setEntry(option, { state: e.target.value as "open" | "closed" })} disabled={busy}>
+                            <Select value={entry?.state || "open"} onChange={(e) => {
+                              const state = e.target.value;
+                              if (state === "open" || state === "closed") setEntry(option, { state });
+                            }} disabled={busy}>
                               <option value="open">{t("offen", "open")}</option>
                               <option value="closed">{t("geschlossen", "closed")}</option>
                             </Select>
@@ -280,12 +300,12 @@ export function IssueSyncDialog({ page, database, editable }: { page: Page; data
           )}
           <div className="modal-actions">
             {status.map && editable && (
-              <button type="button" className="button" disabled={busy} onClick={() => void work(() => api("/api/issue-sync", { op: "run", pageId: page.id }))}>
+              <button type="button" className="button" disabled={busy} onClick={() => work(() => api("/api/issue-sync", { op: "run", pageId: page.id }))}>
                 <ArrowsClockwise /> {t("Jetzt synchronisieren", "Sync now")}
               </button>
             )}
             {status.manage && status.map && (
-              <button type="button" className="button danger" disabled={busy} onClick={() => void work(() => api("/api/command", { action: "issueSync.unmap", pageId: page.id }))}>
+              <button type="button" className="button danger" disabled={busy} onClick={() => work(() => api("/api/command", { action: "issueSync.unmap", pageId: page.id }))}>
                 {t("Trennen", "Disconnect")}
               </button>
             )}
@@ -294,7 +314,7 @@ export function IssueSyncDialog({ page, database, editable }: { page: Page; data
                 type="button"
                 className="button primary"
                 disabled={busy || !connectionId || !config.title}
-                onClick={() => void work(() => api("/api/command", { action: "issueSync.map", pageId: page.id, connectionId, repo: repo.trim(), config }))}
+                onClick={() => work(() => api("/api/command", { action: "issueSync.map", pageId: page.id, connectionId, repo: repo.trim(), config }))}
               >
                 {t("Zuordnung speichern", "Save mapping")}
               </button>
@@ -307,17 +327,20 @@ export function IssueSyncDialog({ page, database, editable }: { page: Page; data
 }
 
 // "GitHub #123" on a record with a linked issue.
-export function IssueSyncChip({ pageId, rowId }: { pageId: string; rowId: string }) {
-  const [link, setLink] = useState<{ provider: Provider; label: string; url: string } | null>(null);
-  useEffect(() => {
-    let alive = true;
-    void recordPart(pageId, rowId, "issue", () => api<{ provider: Provider; label: string; url: string } | null>(`/api/issue-sync?page=${pageId}&row=${rowId}`))
-      .then((next) => alive && setLink(next))
-      .catch(() => alive && setLink(null));
-    return () => {
-      alive = false;
-    };
-  }, [pageId, rowId]);
+type ChipProps = { pageId: string; rowId: string };
+export function IssueSyncChip(props: ChipProps) {
+  return <RecordIssueChip key={JSON.stringify([props.pageId, props.rowId])} {...props} />;
+}
+
+function RecordIssueChip({ pageId, rowId }: ChipProps) {
+  type Link = { provider: Provider; label: string; url: string } | null;
+  const [link, setLink] = useState<Link>(null);
+  const request = useCallback(
+    (signal: AbortSignal) => recordPart(pageId, rowId, "issue", () =>
+      api<Link>(`/api/issue-sync?page=${pageId}&row=${rowId}`, undefined, {}, signal)),
+    [pageId, rowId],
+  );
+  useAbortableTask(request, { onSuccess: setLink, onError: () => setLink(null) });
   if (!link) return null;
   return (
     <a

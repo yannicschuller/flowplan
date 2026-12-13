@@ -137,7 +137,7 @@ export type DocumentDiff = {
 export const MAX_DIFF_WORDS = 60_000;
 export type DiffLimit = "size" | "edits";
 
-const BLOCK_TAGS: Record<string, BlockKind | "flush"> = {
+const BLOCK_TAGS = {
   h1: "heading",
   h2: "heading",
   h3: "heading",
@@ -165,8 +165,8 @@ const BLOCK_TAGS: Record<string, BlockKind | "flush"> = {
   section: "flush",
   article: "flush",
   hr: "flush",
-};
-const ENTITIES: Record<string, string> = {
+} satisfies Record<string, BlockKind | "flush">;
+const ENTITIES = {
   nbsp: " ",
   lt: "<",
   gt: ">",
@@ -174,6 +174,9 @@ const ENTITIES: Record<string, string> = {
   apos: "'",
   amp: "&",
 };
+function lookup<T>(table: Readonly<Record<string, T>>, key: string): T | undefined {
+  return table[key];
+}
 export function decodeEntities(text: string) {
   return text.replace(
     /&(#x[0-9a-f]+|#\d+|[a-z]+);/gi,
@@ -187,7 +190,7 @@ export function decodeEntities(text: string) {
           ? String.fromCodePoint(point)
           : match;
       }
-      return ENTITIES[code.toLowerCase()] ?? match;
+      return lookup(ENTITIES, code.toLowerCase()) ?? match;
     },
   );
 }
@@ -221,7 +224,7 @@ export function htmlBlocks(html: string): TextBlock[] {
       flush();
       continue;
     }
-    const block = BLOCK_TAGS[name];
+    const block = lookup(BLOCK_TAGS, name);
     if (!block) continue;
     flush();
     if (block === "flush") continue;

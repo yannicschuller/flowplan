@@ -11,6 +11,7 @@ import { inPinJournal, lockedPageIds, pinJournalPageIds, PIN_JOURNAL_NOT_SHARED,
 import { HttpError } from "@/modules/platform/http-error";
 import { requireModule } from "@/modules/feature-modules/instance-modules";
 import { protectionChanges } from "./share-access";
+import type { CommandRunner } from "@/modules/platform/command-runner";
 import type { Identity, Page } from "@/modules/shared/types";
 import { dropLiveProjections } from "@/modules/document-model/shared-live";
 import { publicAppearanceJson } from "./public-appearance";
@@ -33,8 +34,8 @@ export async function listShareLinks(user: Identity, pageId: string): Promise<Sh
     .select({
       token: l.token,
       name: l.name,
-      role: l.role,
-      include_children: l.include_children,
+      role: sql<ShareLink["role"]>`${l.role}`,
+      include_children: sql`${l.include_children}`.mapWith(l.include_children),
       password: sql<number>`${isNotNull(l.password_hash)}`,
       expires_at: l.expires_at,
       // Qualified: a bare column of a one-table select renders unqualified.
@@ -43,12 +44,12 @@ export async function listShareLinks(user: Identity, pageId: string): Promise<Sh
     .from(l)
     .where(and(eq(l.root_id, pageId), isNull(l.call_id)))
     .orderBy(asc(l.created_at), asc(l.token));
-  return links.map((link) => ({ ...(link as Omit<ShareLink, "password">), password: !!link.password }));
+  return links.map((link) => ({ ...link, password: !!link.password }));
 }
 // Called inside the command transaction; the explicit page set never grows implicitly.
 export async function manageShareLink(
   user: Identity,
-  input: Record<string, unknown>,
+  input: Parameters<CommandRunner>[1],
 ) {
   const pageId = z.string().uuid().parse(input.pageId);
   const root = await requirePage(user, pageId, true);
@@ -100,7 +101,7 @@ export async function manageShareLink(
       )).filter((page) => !pinned.has(page.id))
     : [root];
   // Not the pages below private records of a shared database (#231).
-  const belowPrivate = includeChildren ? await privateRecordPageIds((pages as Page[]).filter((p) => p.id !== pageId)) : new Set<string>();
+  const belowPrivate = includeChildren ? await privateRecordPageIds(pages.filter((p) => p.id !== pageId)) : new Set<string>();
   if (belowPrivate.size) pages.splice(0, pages.length, ...pages.filter((p) => !belowPrivate.has(p.id)));
   const locked = await lockedPageIds(user, root.workspace_id);
   for (const page of pages) {
@@ -124,6 +125,6 @@ export async function manageShareLink(
   });
   // Workflow pages are never shared by link (#168).
   for (const page of pages)
-    if ((page as { kind?: string }).kind !== "workflow") await orm.insert(shareLinkPagesTable).values({ token, page_id: page.id });
+    if (page.kind !== "workflow") await orm.insert(shareLinkPagesTable).values({ token, page_id: page.id });
   return { token };
 }

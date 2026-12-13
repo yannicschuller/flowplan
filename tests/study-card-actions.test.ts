@@ -3,6 +3,7 @@
 // card info, the card list, undo, own deck options, and who may do what.
 // Every action is the person's own learning state. Runs on SQLite and
 // PostgreSQL (test:db).
+import type { StudySettings } from "../modules/shared/study-schema";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
@@ -10,28 +11,19 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { randomUUID } from "node:crypto";
 import type { Identity } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-study-actions-"));
 // As tests/study.test.ts: at least six hours before a study day ends.
-const { studyClock, studyDay, addDays } = await import("../modules/study/study-day");
-const RealDate = Date;
-const studyClockOffset = (() => {
-  const now = RealDate.now(),
-    { end } = studyClock(now, "Europe/Berlin");
-  return end - now < 6 * 3600_000 ? end + 3600_000 - now : 0;
-})();
-if (studyClockOffset) {
-  class StudyDate extends RealDate {
-    constructor(...args: ConstructorParameters<typeof RealDate> | []) {
-      if (args.length) super(...(args as ConstructorParameters<typeof RealDate>));
-      else super(RealDate.now() + studyClockOffset);
-    }
-    static override now() {
-      return RealDate.now() + studyClockOffset;
-    }
-  }
-  globalThis.Date = StudyDate as DateConstructor;
+const { DEFAULT_DAY_START, studyClock, studyDay, addDays } = await import("../modules/study/study-day");
+function studyZoneAt(now: number) {
+  const berlin = "Europe/Berlin";
+  const { end } = studyClock(now, berlin);
+  if (end - now >= 6 * 3600_000) return berlin;
+  const offset = (DEFAULT_DAY_START + 1 - new Date(now).getUTCHours() + 24) % 24;
+  return `Etc/GMT-${offset}`;
 }
+const zone = studyZoneAt(Date.now());
 const { id, run, one } = await import("../modules/platform/db");
 const { command, database, bootstrap } = await import("../modules/api/api");
 const { createWorkspace } = await import("../modules/workspaces/seed");
@@ -62,12 +54,11 @@ await createWorkspace(stranger.id, "Fremd");
 await run("INSERT INTO members(workspace_id,user_id,role) VALUES(?,?,?)", wid, reader.id, "viewer");
 const as =
   (who: Identity) =>
-  async (body: Record<string, unknown>): Promise<any> =>
+  async <Input extends { action: string }>(body: Input): Promise<any> =>
     await command(who, body);
 const act = as(owner);
-const zone = "Europe/Berlin";
-async function deck(title: string, settings: Record<string, unknown> = {}) {
-  const pageId = (
+async function deck(title: string, settings: Partial<StudySettings> = {}) {
+  const pageId = createdResult(
     await act({
       action: "page.create",
       workspaceId: wid,
@@ -75,7 +66,7 @@ async function deck(title: string, settings: Record<string, unknown> = {}) {
       kind: "database",
       title,
     })
-  ).id as string;
+  ).id;
   const db = await database(pageId);
   await act({
     action: "database.update",
@@ -99,10 +90,10 @@ async function deck(title: string, settings: Record<string, unknown> = {}) {
   });
   return pageId;
 }
-const card = async (pageId: string, front: string, back: string) => (await act({ action: "row.create", pageId, cells: { title: front, back } })).id as string;
-const queue = async (who: Identity, pageId: string, more: Record<string, unknown> = {}) => (await command(who, { action: "study.queue", pageId, zone, ...more })) as any;
-const rate = async (who: Identity, pageId: string, rowId: string, rating: number, more: Record<string, unknown> = {}) =>
-  (await command(who, {
+const card = async (pageId: string, front: string, back: string) => createdResult(await act({ action: "row.create", pageId, cells: { title: front, back } })).id;
+const queue = async (who: Identity, pageId: string, more: { limit?: number; viewId?: string; zone?: string; ahead?: boolean } = {}) => await as(who)({ action: "study.queue", pageId, zone, ...more });
+const rate = async (who: Identity, pageId: string, rowId: string, rating: number, more: { id?: string; durationMs?: number; reviewedAt?: number; zone?: string } = {}) =>
+  await as(who)({
     action: "study.review",
     pageId,
     rowId,
@@ -111,16 +102,16 @@ const rate = async (who: Identity, pageId: string, rowId: string, rating: number
     id: randomUUID(),
     zone,
     ...more,
-  })) as any;
-const cardAct = async (who: Identity, pageId: string, op: string, rowIds: string[], more: Record<string, unknown> = {}) =>
-  (await command(who, {
+  });
+const cardAct = async (who: Identity, pageId: string, op: string, rowIds: string[], more: { zone?: string; flag?: number; due?: { days: number } | { date: string } } = {}) =>
+  await as(who)({
     action: "study.card",
     pageId,
     op,
     cards: rowIds.map((rowId) => ({ rowId, sub: "" })),
     zone,
     ...more,
-  })) as any;
+  });
 const stateOf = async (who: Identity, rowId: string) =>
   await one<{
     state: number;
@@ -154,7 +145,7 @@ test("pure rules: leeches, burial by study day, steps, options, fold with resets
   assert.equal(formatSteps([1, 10, 60, 1440, 90]), "1m 10m 1h 1d 90m");
   assert.deepEqual(ownOptions('{"learningSteps":[5],"maxInterval":-1,"leechAction":"suspend","x":1}'), { learningSteps: [5], leechAction: "suspend" });
   assert.deepEqual(ownOptions("broken"), {});
-  const options = deckOptions({ learningSteps: [1, 10], leechThreshold: 4 } as never, { learningSteps: [5] });
+  const options = deckOptions({ learningSteps: [1, 10], leechThreshold: 4 }, { learningSteps: [5] });
   assert.deepEqual(options.learningSteps, [5]);
   assert.equal(options.leechThreshold, 4);
   assert.equal(options.leechAction, "tag");
@@ -544,7 +535,7 @@ test("permissions: own state only, cards the person may see, actions of others n
       }),
     /Karte nicht gefunden/,
   );
-  assert.equal(((await command(reader, { action: "study.cards", pageId, zone })) as any).total, 1);
+  assert.equal((await as(reader)({ action: "study.cards", pageId, zone })).total, 1);
   // Someone else cannot undo it, nor reach the deck at all.
   await assert.rejects(
     async () =>

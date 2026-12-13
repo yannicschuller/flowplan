@@ -9,10 +9,12 @@
 //   to its status from before (`doneState`), run by tasks.batch.undo.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { z } from "zod";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { Field, Identity } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
+import type { Identity } from "../modules/shared/types";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-task-context-"));
 const { run, id, one } = await import("../modules/platform/db");
 const { createWorkspace } = await import("../modules/workspaces/seed");
@@ -30,23 +32,21 @@ const { requirePage } = await import("../modules/workspaces/permissions");
 const person = async (name: string) => {
   const uid = id();
   await run("INSERT INTO users(id,subject,name,email,locale) VALUES(?,?,?,?,'de')", uid, uid, name, `${name}@example.test`);
-  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" } as Identity;
+  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" } satisfies Identity;
 };
 const anna = await person("Anna");
 const ben = await person("Ben");
 const wid = await createWorkspace(anna.id, "Team");
 await run("INSERT INTO members VALUES(?,?,?)", wid, ben.id, "editor");
 const space = (await bootstrap(anna, wid)).spaces[0].id;
-type Result = { id: string } & Record<string, unknown>;
-const act = async (input: Record<string, unknown>, as = anna) => (await command(as, input)) as Result;
 const TODAY = "2026-12-10";
 const mention = (user: Identity) => `<span data-mention="${user.id}" class="mention">@${user.name}</span>`;
 const task = (text: string, due = TODAY) => `<li data-type="taskItem" data-checked="false" data-due="${due}"><p>${text}</p></li>`;
 
 // "Projekte": a record per project, with tasks for Ben in its document.
-const projects = (await act({ action: "page.create", workspaceId: wid, spaceId: space, title: "Projekte", kind: "database" })).id;
+const projects = createdResult(await command(anna, { action: "page.create", workspaceId: wid, spaceId: space, title: "Projekte", kind: "database" })).id;
 const project = async (title: string, icon = "") => {
-  const rowId = (await act({ action: "row.create", pageId: projects, cells: { title } })).id;
+  const rowId = createdResult(await command(anna, { action: "row.create", pageId: projects, cells: { title } })).id;
   if (icon) await run("UPDATE rows SET icon=? WHERE id=?", icon, rowId);
   const html = `<ul data-type="taskList">${task(`${title}: Texte prüfen ${mention(ben)}`)}</ul>`;
   await run("INSERT INTO row_documents(row_id,state,html,generation) VALUES(?,?,?,?)", rowId, Buffer.from(htmlState(html)), html, id());
@@ -56,7 +56,7 @@ const project = async (title: string, icon = "") => {
 const relaunch = await project("Website-Relaunch", "🚀");
 const longName = await project("Ein sehr langer Projektname, der auf dem Telefon nicht in eine Zeile passt");
 // And a task in a plain document: no record.
-const notes = (await act({ action: "page.import", workspaceId: wid, spaceId: space, title: "Notizen", content: `<ul data-type="taskList">${task(`Notiz ${mention(ben)}`)}</ul>`, format: "html" })).id;
+const notes = createdResult(await command(anna, { action: "page.import", workspaceId: wid, spaceId: space, title: "Notizen", content: `<ul data-type="taskList">${task(`Notiz ${mention(ben)}`)}</ul>`, format: "html" })).id;
 
 test("a task in a record's document carries the record's title and icon", async () => {
   const tasks = await myTasks(ben, wid, false, { records: true });
@@ -71,20 +71,20 @@ test("a task in a record's document carries the record's title and icon", async 
   assert.equal(of(/^Notiz/).record, null);
   assert.equal(of(/^Notiz/).pageId, notes);
   // Without the option (the badge, the widgets) nothing is looked up.
-  assert.ok(!("record" in (await myTasks(ben, wid)).find((t) => /^Website-Relaunch/.test(t.text))!));
+  assert.ok(!("record" in (await myTasks(ben, wid)).find((t) => t.text.startsWith("Website-Relaunch"))!));
 });
 
 test("“All workspaces” carries it too, and a renamed record shows its new title", async () => {
-  await act({ action: "row.update", pageId: projects, rowId: relaunch, version: Number((await one<{ version: number }>("SELECT version FROM rows WHERE id=?", relaunch))!.version), cells: { title: "Relaunch 2027" } });
+  await command(anna, { action: "row.update", pageId: projects, rowId: relaunch, version: Number((await one<{ version: number }>("SELECT version FROM rows WHERE id=?", relaunch))!.version), cells: { title: "Relaunch 2027" } });
   const all = await allWorkspaceTasks(ben, { records: false });
-  assert.equal(all.tasks.find((t) => /^Website-Relaunch/.test(t.text))!.record?.title, "Relaunch 2027");
+  assert.equal(all.tasks.find((t) => t.text.startsWith("Website-Relaunch"))!.record?.title, "Relaunch 2027");
 });
 
 // The title property is always readable (modules/record-access/field-access.ts) – unless it
 // is derived from a property the person may not read: then it is hidden.
 test("a record title hidden from the person: the database alone", async () => {
   const stored = await one<{ fields: string }>("SELECT fields FROM databases WHERE page_id=?", projects);
-  const fields = JSON.parse(stored!.fields) as Field[];
+  const fields = z.array(z.looseObject({ id: z.string(), type: z.string() })).parse(JSON.parse(stored!.fields));
   const hidden = [
     { ...fields[0], type: "formula", formula: 'prop("Geheim")' },
     ...fields.slice(1),
@@ -92,12 +92,12 @@ test("a record title hidden from the person: the database alone", async () => {
   ];
   await run("UPDATE databases SET fields=? WHERE page_id=?", JSON.stringify(hidden), projects);
   try {
-    const forBen = (await myTasks(ben, wid, false, { records: true })).find((t) => /^Ein sehr langer/.test(t.text))!;
+    const forBen = (await myTasks(ben, wid, false, { records: true })).find((t) => t.text.startsWith("Ein sehr langer"))!;
     assert.equal(forBen.title, "Projekte");
     assert.equal(forBen.record, null);
     // The owner still sees it.
     await run("UPDATE doc_tasks SET assignee=? WHERE row_id=?", anna.id, longName);
-    const forAnna = (await myTasks(anna, wid, false, { records: true })).find((t) => /^Ein sehr langer/.test(t.text))!;
+    const forAnna = (await myTasks(anna, wid, false, { records: true })).find((t) => t.text.startsWith("Ein sehr langer"))!;
     assert.equal(forAnna.record?.title, "Ein sehr langer Projektname, der auf dem Telefon nicht in eine Zeile passt");
     await run("UPDATE doc_tasks SET assignee=? WHERE row_id=?", ben.id, longName);
   } finally {
@@ -113,9 +113,9 @@ test("a record title hidden from the person: the database alone", async () => {
 });
 
 // #1028 and #1026 on a task database: records with a date and a time.
-const board = (await act({ action: "page.create", workspaceId: wid, spaceId: space, kind: "database", title: "Aufgaben" })).id;
+const board = createdResult(await command(anna, { action: "page.create", workspaceId: wid, spaceId: space, kind: "database", title: "Aufgaben" })).id;
 const entry = async (title: string, date: string, status = "Nicht begonnen") =>
-  (await act({ action: "row.create", pageId: board, cells: { title, status, assignee: anna.id, date } })).id;
+  createdResult(await command(anna, { action: "row.create", pageId: board, cells: { title, status, assignee: anna.id, date } })).id;
 await entry("Zahnarzt", `${TODAY}T14:00`);
 await entry("Ohne Uhrzeit", TODAY);
 // 07:00 UTC: 08:00 in Berlin.
@@ -136,9 +136,10 @@ test("records carry their due time and their done state", async () => {
 
 test("the start page's “My tasks” orders a day's records by their time", async () => {
   const widget = async (zone: string) => {
-    const [answer] = (await withContentLocale("de", async () => await homeData(anna, { workspaceId: wid, today: TODAY, zone, widgets: [{ id: "t", kind: "tasks", config: { max: 10, filter: "today" } }] }))).widgets as unknown as { ok: boolean; data: { items: { text: string }[] } }[];
+    const [answer] = (await withContentLocale("de", async () => await homeData(anna, { workspaceId: wid, today: TODAY, zone, widgets: [{ id: "t", kind: "tasks", config: { max: 10, filter: "today" } }] }))).widgets;
     assert.ok(answer.ok);
-    return answer.data.items.map((i) => i.text).filter((t) => ["Zahnarzt", "Ohne Uhrzeit", "Standup", "Mittagessen", "Review"].includes(t));
+    const { items } = z.looseObject({ items: z.array(z.looseObject({ text: z.string() })) }).parse(answer.data);
+    return items.map((i) => i.text).filter((t) => ["Zahnarzt", "Ohne Uhrzeit", "Standup", "Mittagessen", "Review"].includes(t));
   };
   assert.deepEqual(await widget("Europe/Berlin"), ["Ohne Uhrzeit", "Standup", "Review", "Mittagessen", "Zahnarzt"]);
   // In New York the standup is at 02:00 – still first; wall times stay as written.
@@ -153,19 +154,19 @@ test("ticked off and brought back: the status from before, not the first open on
   await homeAction(anna, { action: "task.complete", source: "row", pageId: board, rowId: blocked, done: true });
   assert.ok(!(await crossRecords(anna, wid, { mine: true, open: true, today: TODAY, databases: [board] })).records.some((r) => r.rowId === blocked));
   // … and ⌘Z: the step it keeps, run by tasks.batch.undo.
-  await act({ action: "tasks.batch.undo", undo: [{ kind: "row.cells", pageId: board, rowId: blocked, cells: { [before.doneState!.field]: before.doneState!.value } }] });
+  await command(anna, { action: "tasks.batch.undo", undo: [{ kind: "row.cells", pageId: board, rowId: blocked, cells: { [before.doneState!.field]: before.doneState!.value } }] });
   const after = (await crossRecords(anna, wid, { mine: true, open: true, today: TODAY, databases: [board] })).records.find((r) => r.rowId === blocked)!;
   assert.equal(after.status, "In Arbeit");
   assert.equal(after.done, false);
 });
 
 test("a task in a document ticked off comes back with its state from before", async () => {
-  const doc = (await act({ action: "page.import", workspaceId: wid, spaceId: space, title: "Plan", content: `<ul data-type="taskList"><li data-type="taskItem" data-checked="false" data-status="progress" data-due="${TODAY}"><p>Angebot</p></li></ul>`, format: "html" })).id;
+  const doc = createdResult(await command(anna, { action: "page.import", workspaceId: wid, spaceId: space, title: "Plan", content: `<ul data-type="taskList"><li data-type="taskItem" data-checked="false" data-status="progress" data-due="${TODAY}"><p>Angebot</p></li></ul>`, format: "html" })).id;
   const found = (await myTasks(anna, wid)).find((t) => t.pageId === doc)!;
   assert.equal(found.status, "progress");
-  await act({ action: "task.update", pageId: doc, rowId: null, index: found.index, text: found.text, checked: true });
+  await command(anna, { action: "task.update", pageId: doc, rowId: null, index: found.index, text: found.text, checked: true });
   assert.ok(!(await myTasks(anna, wid)).some((t) => t.pageId === doc));
-  await act({ action: "tasks.batch.undo", undo: [{ kind: "task.update", pageId: doc, rowId: null, index: found.index, text: found.text, status: found.status }] });
+  await command(anna, { action: "tasks.batch.undo", undo: [{ kind: "task.update", pageId: doc, rowId: null, index: found.index, text: found.text, status: found.status }] });
   const back = (await myTasks(anna, wid)).find((t) => t.pageId === doc)!;
   assert.equal(back.status, "progress");
   assert.equal(back.checked, false);

@@ -5,13 +5,15 @@
 // databases whose column is folded, the latest last, at most
 // MAX_FOLDED_SIDE_COLUMNS. Free of React and the DOM.
 
+import { isCellText } from "@/modules/database-model/empty-value";
+
 export const SIDE_COLUMN_KEY = "flowplan-record-side-folded";
 export const MAX_FOLDED_SIDE_COLUMNS = 200;
 
 type Store = Pick<Storage, "getItem" | "setItem" | "removeItem">;
 const storage = (): Store | null => {
   try {
-    return typeof localStorage === "undefined" ? null : localStorage;
+    return globalThis.localStorage ?? null;
   } catch {
     return null;
   }
@@ -22,7 +24,7 @@ export function readFoldedSideColumns(store: Store | null = storage()): string[]
   try {
     const list = JSON.parse(store?.getItem(SIDE_COLUMN_KEY) || "[]");
     return Array.isArray(list)
-      ? [...new Set(list.filter((id): id is string => typeof id === "string" && id.length > 0 && id.length <= 100))].slice(-MAX_FOLDED_SIDE_COLUMNS)
+      ? [...new Set(list.filter((id): id is string => isCellText(id) && id.length > 0 && id.length <= 100))].slice(-MAX_FOLDED_SIDE_COLUMNS)
       : [];
   } catch {
     return [];

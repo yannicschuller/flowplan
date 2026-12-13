@@ -97,8 +97,8 @@ export function foldView(all: WhiteboardItem[], open: ReadonlyMap<string, boolea
         }
         items.push({
           ...item,
-          ...(from && item.from ? { from: { x: item.from.x, y: item.from.y, id: from } } : {}),
-          ...(to && item.to ? { to: { x: item.to.x, y: item.to.y, id: to } } : {}),
+          ...(!!from && !!item.from && { from: { x: item.from.x, y: item.from.y, id: from } }),
+          ...(!!to && !!item.to && { to: { x: item.to.x, y: item.to.y, id: to } }),
         });
         continue;
       }

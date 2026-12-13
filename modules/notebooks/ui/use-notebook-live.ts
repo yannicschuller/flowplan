@@ -7,7 +7,8 @@
 // others see "Folgen" and, following, that sheet and that pointer. Readers
 // follow too. Only cursors that present are taken; everyone else's pointer
 // never leaves their device.
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
+import { useLayoutSync, useSubscription } from "@/modules/ui/ui/effects";
 import { api } from "@/modules/ui/ui/ui";
 
 export type LivePoint = { x: number; y: number; laser?: boolean; mark?: boolean };
@@ -18,13 +19,15 @@ type Cursor = { userId: string; name: string; x: number; y: number; laser?: bool
 const AWAY = -1;
 
 export function useNotebookLive(pageId: string, enabled = true) {
-  const [presenters, setPresenters] = useState<Presenter[]>([]);
+  const session = useMemo(() => ({ pageId, enabled }), [pageId, enabled]);
+  const [snapshot, setSnapshot] = useState({ session, presenters: new Array<Presenter>() });
   // Points of the presenters as they come (laser trails, the marker).
   const listeners = useRef(new Set<(p: Presenter) => void>());
-  useEffect(() => {
-    if (!enabled) return;
+  useSubscription(() => {
+    const controller = new AbortController();
+    const { signal } = controller;
     const known = new Map<string, Presenter>();
-    const publish = () => setPresenters([...known.values()].sort((a, b) => b.since - a.since));
+    const publish = () => setSnapshot({ session, presenters: [...known.values()].sort((a, b) => b.since - a.since) });
     const take = (c: Cursor) => {
       if (!c.present || !c.sheet) {
         if (known.delete(c.userId)) publish();
@@ -41,36 +44,44 @@ export function useNotebookLive(pageId: string, enabled = true) {
     let source: EventSource | null = null,
       poll: ReturnType<typeof setInterval> | null = null,
       failures = 0;
-    const url = `/api/whiteboards/${pageId}/cursors`;
+    const url = `/api/whiteboards/${session.pageId}/cursors`;
+    let reading = false;
     const startPolling = () => {
-      if (poll) return;
+      if (poll || signal.aborted) return;
       poll = setInterval(async () => {
-        if (document.visibilityState !== "visible") return;
+        if (reading || signal.aborted || document.visibilityState !== "visible") return;
+        reading = true;
         try {
-          const list = await api<Cursor[]>(url);
+          const list = await api<Cursor[]>(url, undefined, {}, signal);
+          if (signal.aborted) return;
           const ids = new Set(list.map((c) => c.userId));
-          for (const key of [...known.keys()]) if (!ids.has(key)) known.delete(key);
+          for (const key of known.keys()) if (!ids.has(key)) known.delete(key);
           list.forEach(take);
           publish();
-        } catch {}
+        } catch {
+          if (!signal.aborted) console.warn("Notebook presenters could not be refreshed");
+        } finally {
+          reading = false;
+        }
       }, 1500);
     };
-    if (typeof EventSource === "undefined") startPolling();
-    else {
+    if (session.enabled && globalThis.EventSource) {
       source = new EventSource(url);
       source.onmessage = (event) => {
+        if (signal.aborted || poll) return;
         failures = 0;
-        let data: { type?: string; cursors?: Cursor[]; userId?: string } & Partial<Cursor>;
+        let data: { type: "snapshot"; cursors: Cursor[] } | ({ type: "cursor" } & Cursor) | { type: "leave"; userId: string };
         try {
           data = JSON.parse(event.data);
         } catch {
+          console.warn("Invalid notebook cursor event");
           return;
         }
         if (data.type === "snapshot") {
           known.clear();
           (data.cursors || []).forEach(take);
           publish();
-        } else if (data.type === "cursor") take(data as Cursor);
+        } else if (data.type === "cursor") take(data);
         else if (data.type === "leave" && data.userId && known.delete(data.userId)) publish();
       };
       source.onerror = () => {
@@ -79,9 +90,9 @@ export function useNotebookLive(pageId: string, enabled = true) {
           startPolling();
         }
       };
-    }
+    } else if (session.enabled) startPolling();
     // A presenter who stopped sending (closed the lid) goes after a while.
-    const sweep = setInterval(() => {
+    const sweep = session.enabled ? setInterval(() => {
       const now = Date.now();
       let changed = false;
       for (const [key, p] of known)
@@ -90,83 +101,93 @@ export function useNotebookLive(pageId: string, enabled = true) {
           changed = true;
         }
       if (changed) publish();
-    }, 5000);
+    }, 5000) : undefined;
     return () => {
+      controller.abort();
       source?.close();
       if (poll) clearInterval(poll);
       clearInterval(sweep);
     };
-  }, [pageId, enabled]);
+  }, [session]);
   const onPoint = useCallback((listener: (p: Presenter) => void) => {
     listeners.current.add(listener);
-    return () => void listeners.current.delete(listener);
+    return () => {
+      listeners.current.delete(listener);
+    };
   }, []);
-  return { presenters, onPoint };
+  return { presenters: snapshot.session === session ? snapshot.presenters : [], onPoint };
 }
 
 // The presenter's side: the state goes out up to ~15 times a second, and
 // every few seconds while nothing changes (those who open the notebook
 // later, the server forgetting quiet cursors after 15 s).
 export function usePresenting(pageId: string, state: { sheet: string; since: number } | null) {
-  const pending = useRef<Record<string, unknown> | null | undefined>(undefined);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const last = useRef(0);
   const point = useRef<LivePoint | null>(null);
-  const live = useRef(state);
-  live.current = state;
-  const flush = useCallback(() => {
-    timer.current = null;
-    const body = pending.current;
-    if (body === undefined) return;
-    pending.current = undefined;
-    last.current = Date.now();
-    void fetch(`/api/whiteboards/${pageId}/cursor`, {
+  const sheet = state?.sheet;
+  const since = state?.since;
+  const post = useCallback(async (body: (LivePoint & { sheet: string; present: number }) | null) => {
+    const response = await fetch(`/api/whiteboards/${pageId}/cursor`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(body),
       keepalive: body === null,
-    }).catch(() => {});
+    });
+    if (!response.ok) console.warn("Notebook cursor update was refused");
   }, [pageId]);
-  const queue = useCallback(
-    (body: Record<string, unknown> | null) => {
-      pending.current = body;
-      if (timer.current) return;
-      timer.current = setTimeout(flush, body === null ? 0 : Math.max(0, 66 - (Date.now() - last.current)));
-    },
-    [flush],
-  );
   const sendNow = useCallback(() => {
-    const s = live.current;
-    if (!s) return queue(null);
-    const p = point.current;
-    queue({ x: p ? Math.round(p.x) : AWAY, y: p ? Math.round(p.y) : AWAY, ...(p?.laser ? { laser: true } : {}), ...(p?.mark ? { mark: true } : {}), sheet: s.sheet, present: s.since });
-  }, [queue]);
-  const move = useCallback(
-    (next: LivePoint | null) => {
-      point.current = next;
-      sendNow();
-    },
-    [sendNow],
-  );
-  useEffect(() => {
-    if (!state) return;
-    sendNow();
-    const beat = setInterval(sendNow, 4000);
-    return () => clearInterval(beat);
-  }, [state?.sheet, state?.since, sendNow]); // eslint-disable-line react-hooks/exhaustive-deps
-  const presenting = !!state;
-  useEffect(() => {
-    if (!presenting) return;
-    const leave = () => {
-      pending.current = null;
-      flush();
-    };
-    window.addEventListener("pagehide", leave);
+    if (sheet === undefined || since === undefined || timer.current !== null) return;
+    timer.current = setTimeout(() => {
+      timer.current = null;
+      last.current = Date.now();
+      const p = point.current;
+      post({
+        x: p ? Math.round(p.x) : AWAY,
+        y: p ? Math.round(p.y) : AWAY,
+        ...(!!p?.laser && { laser: true }),
+        ...(!!p?.mark && { mark: true }),
+        sheet,
+        present: since,
+      }).catch(() => console.warn("Notebook pointer could not be sent"));
+    }, Math.max(0, 66 - (Date.now() - last.current)));
+  }, [post, sheet, since]);
+  const send = useRef<(() => void) | null>(null);
+  useLayoutSync(() => {
+    send.current = sheet === undefined ? null : sendNow;
     return () => {
+      send.current = null;
+    };
+  }, [sendNow, sheet]);
+  const move = useCallback((next: LivePoint | null) => {
+    if (!send.current) return;
+    point.current = next;
+    send.current();
+  }, []);
+  useSubscription(() => {
+    sendNow();
+    const beat = sheet === undefined ? undefined : setInterval(sendNow, 4000);
+    return () => {
+      clearInterval(beat);
+      if (timer.current !== null) clearTimeout(timer.current);
+      timer.current = null;
+    };
+  }, [sheet, sendNow]);
+  const presenting = !!state;
+  useSubscription(() => {
+    const leave = () => {
+      if (timer.current !== null) clearTimeout(timer.current);
+      timer.current = null;
+      point.current = null;
+      last.current = 0;
+      post(null).catch(() => console.warn("Notebook presentation could not be ended"));
+    };
+    if (presenting) window.addEventListener("pagehide", leave);
+    return () => {
+      if (!presenting) return;
       window.removeEventListener("pagehide", leave);
-      if (timer.current) clearTimeout(timer.current);
       leave();
     };
-  }, [presenting, flush]);
+  }, [presenting, post]);
   return { move };
 }

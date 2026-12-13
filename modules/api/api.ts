@@ -33,7 +33,7 @@ import { setUserTaskDoneSound, userTaskDoneSound } from "@/modules/notifications
 import { setUserClock, userClock } from "@/modules/appearance/user-clock";
 import { setUserFoldedGroups, userFoldedGroups } from "@/modules/tasks/user-my-tasks-folded";
 import { setUserPostponeOptions, userPostponeOptions } from "@/modules/tasks/user-postpone-options";
-import { feedFolds, setFeedFolds } from "@/modules/databases/user-feed-folds";
+import { setFeedFolds } from "@/modules/databases/user-feed-folds";
 import { setUserStartScreen, userStartScreen } from "@/modules/mobile/user-start-screen";
 import { adminSetUpdateNotes, recentReleaseNotes, setUserUpdateNotes, userUpdateNotes } from "@/modules/admin/user-update-notes";
 import { adminSetSettingsLevel, setUserSettingsLevel, userSettingsLevel } from "@/modules/settings/user-settings-level";
@@ -70,7 +70,7 @@ import { backendDiagnostics } from "@/modules/admin/diagnostics";
 import { checkUpdateNow, knownUpdate, putOffUpdate, updateHintFor } from "@/modules/admin/update-check";
 import { deleteAccount, deleteOwnAccount, deletionPlan, ownDeletionPlan, setUserDisabled } from "@/modules/auth/account-deletion";
 import { mergeAccounts, mergePreview } from "@/modules/auth/account-merge";
-import { confirmAddress } from "@/modules/auth/local-auth";
+import { confirmAddress, adminResetLink, isLocalAccount, setLocalAdmin } from "@/modules/auth/local-auth";
 import { cancelUnconfirmed, markUnconfirmed, pendingDeletionOf, resendKeepLink, unconfirmedPlan } from "@/modules/auth/unconfirmed-deletion";
 import { addToDirectoryGroup, directoryGroupMembers, directoryGroupNames, personDirectoryGroups, removeFromDirectoryGroup } from "@/modules/auth/directory-groups";
 import { transcriptionQuota } from "@/modules/transcription/transcription-quota";
@@ -153,7 +153,6 @@ import { setCompletedMine } from "@/modules/journal/journal-completed";
 import { templateFromSaved } from "@/modules/templates/journal-saved-template";
 import { transferPages } from "@/modules/documents/page-transfer";
 import { demoAllows } from "@/modules/auth/demo";
-import { adminResetLink, isLocalAccount, setLocalAdmin } from "@/modules/auth/local-auth";
 import { adminCreateAccount, adminResendWelcome } from "@/modules/admin/account-create";
 import { adminChangeEmail } from "@/modules/auth/email-change";
 import { renameMember } from "@/modules/auth/member-name";
@@ -210,7 +209,7 @@ import {
 import { remapViewReferences } from "@/modules/database-model/view-references";
 import { remapLinkedAttributes } from "@/modules/databases/linked-view-references";
 import { transformFilterGroup } from "@/modules/database-model/database-filters";
-import type { Filter } from "@/modules/shared/types";
+import type { Filter, Identity, Page, Space, Field, Row, View, Workspace } from "@/modules/shared/types";
 import { captureTemplateFiles } from "@/modules/templates/template-files";
 import { detachOccurrence } from "@/modules/calendar/recurrence-detach";
 import { instanceSettings, saveInstanceSettings } from "@/modules/instance/instance-settings";
@@ -277,7 +276,7 @@ import { assertMayPublish } from "@/modules/publishing/public-sharing";
 import { recordShareCommand, recordShares } from "@/modules/publishing/record-share";
 import { validateDatabaseRelations } from "@/modules/database-model/related-data";
 import { configureRelation } from "@/modules/databases/two-way-relations";
-import { relationPairs, restoreRelationPairs } from "@/modules/database-model/relation-sync";
+import { restoreRelationPairs } from "@/modules/database-model/relation-sync";
 import { duplicatePageTree, withDeferredCopyPlacement } from "@/modules/documents/page-tree";
 import { PAGES_BULK_MAX } from "@/modules/shared/bulk-limits";
 import { applyStarterTemplate, starterTemplates } from "./starter-templates";
@@ -287,7 +286,6 @@ import { templateKeys } from "@/modules/templates/template-catalog";
 import { catalogRows } from "@/modules/templates/template-rows";
 import { claimPageId, claimRowIds, claimSheetId } from "@/modules/offline/client-ids";
 import {
-  rowTemplates,
   selectedRowTemplate,
   saveRowTemplate,
   manageRowTemplate,
@@ -296,14 +294,15 @@ import {
   replaceRowDocument,
   syncRowDocument,
   restoreRow,
+  snapshotRow,
+  ensureRowDocument,
 } from "@/modules/document-model/row-document";
 import { requireRow } from "@/modules/record-access/require-row";
-import { snapshotRow } from "@/modules/document-model/row-document";
 import { applyTemplate, fillNewRecord, prepareManualApply, rawTemplate, storeTemplateNames } from "@/modules/databases/record-template-apply";
 import { z } from "zod";
 import * as Y from "yjs";
 import { todayFavoriteIds, setTodayFavorite } from "@/modules/journal/today-favorites";
-import { all, one, run, id, transaction, transactionKeepingRefusals, audit, db, nowText, sql, lockMembership } from "@/modules/platform/db";
+import { all, one, run, id, transaction, transactionKeepingRefusals, audit, nowText, sql, lockMembership } from "@/modules/platform/db";
 // ---- Drizzle query builder (modules/platform/orm.ts) ----
 import { and, countDistinct, desc, eq, gt, isNull, max, ne, notLike, sql as dsql } from "drizzle-orm";
 import { orm, changes } from "@/modules/platform/orm";
@@ -345,8 +344,7 @@ import { applyOptionRenames } from "@/modules/databases/option-renames-server";
 import { optionRenamesSchema } from "@/modules/databases/option-renames";
 import { colorOptions, fillOptionColors, withOptionColors } from "@/modules/database-model/option-colors";
 import { restoreVersionSettings } from "@/modules/databases/database-version-settings";
-import { securityEvent } from "@/modules/auth/security-events";
-import { noteDangerousHtml } from "@/modules/auth/security-events";
+import { securityEvent, noteDangerousHtml } from "@/modules/auth/security-events";
 import { deleteGroup, groupUsage, renameGroup, spaceAccess } from "@/modules/workspaces/workspace-groups";
 import { acceptInvite, acceptPendingInvites, inviteToken, type Invite } from "@/modules/auth/auth";
 import { HttpError } from "@/modules/platform/http-error";
@@ -372,9 +370,30 @@ import {
   createPage,
   databaseKinds,
 } from "@/modules/workspaces/seed";
-import type { Identity, Page, Space, Field, View, Workspace } from "@/modules/shared/types";
 const str = z.string().min(1).max(500),
   uuid = z.string().uuid();
+const commandSchema = z.object({ action: str }).passthrough();
+const createdPage = z.object({ id: z.string() });
+type CommandBody = Parameters<CommandRunner>[1];
+type CommandResult = Awaited<ReturnType<CommandRunner>>;
+type CommandTask<Result = unknown> = () => Result;
+
+function isText(value: CommandBody[string]): value is string {
+  return Object(value) !== value && z.util.getParsedType(value) === "string";
+}
+
+function commandFields(value: Parameters<typeof commandSchema.parse>[0]): CommandBody | undefined {
+  return value == null ? undefined : Object(value);
+}
+
+function inviteGroupList(encoded: string) {
+  const groups: string[] = JSON.parse(encoded);
+  return groups.join(",");
+}
+
+function startMailDispatch() {
+  dispatchMail().catch((error) => console.error("E-Mail-Versand fehlgeschlagen", error));
+}
 
 // Settings → Speicher & KI (and its tile): what applies, where it comes from
 // (the names of the person's own groups only), the instance's link for more
@@ -416,6 +435,19 @@ async function bytesPerWorkspace(userId: string, memberOf: { id: string; name: s
   const list = rows.filter((r) => r.workspace_id && names.has(r.workspace_id) && Number(r.n) > 0).map((r) => ({ id: r.workspace_id!, name: names.get(r.workspace_id!)!, bytes: Number(r.n) }));
   return list.length > 1 ? list.sort((a, b) => b.bytes - a.bytes) : [];
 }
+function favoriteTitleField(encoded: string) {
+  const fields: Field[] = JSON.parse(encoded);
+  return fields[0]?.id || "title";
+}
+
+async function bootstrapUpdate() {
+  try {
+    return await knownUpdate();
+  } catch {
+    return null;
+  }
+}
+
 export async function bootstrap(user: Identity, wid?: string) {
   if (!user.demo && !user.apiScope) await acceptPendingInvites(user.id);
   // In the person's own order (#991, modules/workspaces/user-workspace-order.ts): the
@@ -583,7 +615,7 @@ export async function bootstrap(user: Identity, wid?: string) {
     recentVisits: await recentVisits(user, workspace.id, 8),
     ...(await taskBadges(user, workspace.id).then((b) => ({ dueTasks: b.due, newTasks: b.fresh }))),
     notificationPrefs: await notificationPrefs(user),
-    ...(user.isAdmin ? { incidentThreshold: await incidentThreshold(user.id) } : {}),
+    ...(user.isAdmin && { incidentThreshold: await incidentThreshold(user.id) }),
     weeklyDigest: await weeklyDigestPrefs(user),
     // Own keyboard shortcuts (modules/ui/keymap.ts), only those that differ.
     shortcuts: await userShortcuts(user),
@@ -613,7 +645,7 @@ export async function bootstrap(user: Identity, wid?: string) {
       // Settings → Über Flowplan; a newer release for administrators.
       // `diagnostics`: the backend part of "Für Bug-Report kopieren" (#630,
       // modules/admin/diagnostics.ts), with the instance details for administrators.
-      about: { ...aboutInfo(), diagnostics: await backendDiagnostics(user), ...(user.isAdmin ? { update: await knownUpdate().catch(() => null) } : {}) },
+      about: { ...aboutInfo(), diagnostics: await backendDiagnostics(user), ...(user.isAdmin && { update: await bootstrapUpdate() }) },
       // Where the Feedback entries lead (#846, modules/admin-console/feedback-target.ts).
       feedback: await feedbackFor(user),
     },
@@ -645,12 +677,7 @@ export async function bootstrap(user: Identity, wid?: string) {
         rowId: p.row_id,
         // The record's own icon (the sidebar shows the file icon without one).
         icon: p.row_icon || "",
-        title:
-          cellText(
-            JSON.parse(p.cells)[
-              (JSON.parse(p.fields) as Field[])[0]?.id || "title"
-            ],
-          ) || "Ohne Titel",
+        title: cellText(JSON.parse(p.cells)[favoriteTitleField(p.fields)]) || "Ohne Titel",
       })),
     members,
     // Behind a journal PIN not entered: only that the journal is locked.
@@ -679,7 +706,7 @@ async function pageTemplatePayload(user: Identity, p: Page): Promise<string> {
           database: await (async () => {
             // Of the settings only the card mapping (flashcards §8.4).
             const { settings, ...rest } = await database(p.id);
-            return { ...rest, ...(settings?.study ? { settings: { study: settings.study } } : {}) };
+            return { ...rest, ...(!!settings?.study && { settings: { study: settings.study } }) };
           })(),
           // Only the records this person sees go into the template.
           rows: await visibleRows(user, p, await rows(p.id)),
@@ -692,13 +719,13 @@ async function pageTemplatePayload(user: Identity, p: Page): Promise<string> {
           html:
             (await orm.select({ html: documentsTable.html }).from(documentsTable).where(eq(documentsTable.page_id, p.id)).limit(1))[0]?.html || "",
           // Notebooks: their sheets' paper and handwriting.
-          ...(p.kind === "notebook" ? { notebook: await notebookArchive(p.id) } : {}),
+          ...(p.kind === "notebook" && { notebook: await notebookArchive(p.id) }),
           meta: await portableMeta(p.id),
         })
   );
 }
 // Where page.move (and page.moveCheck) puts a page.
-async function moveDestination(user: Identity, p: Page, b: Record<string, unknown>) {
+async function moveDestination(user: Identity, p: Page, b: CommandBody) {
   const placement = z
     .enum(["before", "after", "inside"])
     .parse(b.placement || "inside");
@@ -753,7 +780,7 @@ async function pageAncestors(pid: string): Promise<string[]> {
 // Snapshot images whose file was removed meanwhile are dropped, not restored.
 async function restorableImage(
   pageId: string,
-  value: unknown,
+  value: Parameters<typeof pageIconSchema.safeParse>[0],
   validate: (pageId: string, value: string) => void | Promise<void>,
 ) {
   const parsed = pageIconSchema.safeParse(value);
@@ -787,7 +814,7 @@ const GIT_EXPORT_ENDS = new Set([
 ]);
 export async function command(
   user: Identity,
-  input: unknown,
+  input: Parameters<typeof commandSchema.parse>[0],
   withinTransaction = false,
   // An Idempotency-Key, reserved and answered in the action's transaction
   // (modules/platform/idempotency.ts idempotencyHook).
@@ -795,11 +822,12 @@ export async function command(
   // Inside another command's transaction (withinTransaction): its work for
   // after the commit goes to the outer command's list instead of running
   // before the commit (modules/feature-modules/workspace-setup.ts).
-  deferred?: (() => unknown)[],
-): Promise<unknown> {
+  deferred?: CommandTask[],
+): ReturnType<CommandRunner> {
   // Time per action and the CPU of live sync for the monitoring
   // (modules/platform/metrics.ts, modules/platform/server-metrics.ts): two counters, no I/O.
-  const action = typeof (input as { action?: unknown })?.action === "string" ? (input as { action: string }).action : "";
+  const fields = commandFields(input);
+  const action = isText(fields?.action) ? fields.action : "";
   const started = performance.now();
   const area = LIVE_ACTIONS.has(action) ? shiftArea("api", "live") : null;
   // The command a failing request ran, for the error details (modules/platform/request-context.ts).
@@ -817,7 +845,7 @@ export async function command(
   } finally {
     area?.();
     if (action) noteCommand(action, performance.now() - started, failed && !upstream);
-    if (action && !failed) signalCommand(user, action, input);
+    if (action && !failed) signalCommand(user, action, fields);
   }
 }
 // The runner the task actions of the database rules write through
@@ -832,14 +860,14 @@ registerCommandRunner(command);
 // Typing and drawing (LIVE_ACTIONS) have their own channels – but for
 // a record's text. Tabs fetch a page at most every 5 s (modules/app-shell/ui/
 // use-workspace-signals.ts), so typing does not refetch it per keystroke.
-function signalCommand(user: Identity, action: string, input: unknown) {
+function signalCommand(user: Identity, action: string, input: CommandBody | undefined) {
   // A record's text shows in its database too (previews, feeds); a
   // document's own text reaches its editors live.
   if ((LIVE_ACTIONS.has(action) && action !== "row.document.sync") || action === "presence") return;
   // Text comment threads reach the open editors themselves (threadsChanged).
   if (action.startsWith("thread.")) return;
-  const pageId = (input as { pageId?: unknown }).pageId;
-  if (typeof pageId === "string") pagesChanged([pageId]);
+  const pageId = input?.pageId;
+  if (isText(pageId)) pagesChanged([pageId]);
   if (action.startsWith("notification.")) notificationsChanged([user.id]);
 }
 // "Jetzt prüfen" (modules/admin/update-check.ts): administrators only; asks GitHub
@@ -853,14 +881,14 @@ async function updateCheckNow(user: Identity) {
 const LIVE_ACTIONS = new Set(["document.sync", "row.document.sync", "whiteboard.sync", "e2ee.append"]);
 async function runCommand(
   user: Identity,
-  input: unknown,
+  input: Parameters<typeof commandSchema.parse>[0],
   withinTransaction: boolean,
   keyed: TransactionHook | undefined,
-  deferred?: (() => unknown)[],
-): Promise<unknown> {
-  const base = z.object({ action: str }).passthrough().parse(input);
+  deferred?: CommandTask[],
+): ReturnType<CommandRunner> {
+  const base = commandSchema.parse(input);
   const action = base.action;
-  const b = base as Record<string, unknown>;
+  const b: CommandBody = base;
   // Read tokens only read; tokens never administer the instance.
   if (user.apiScope === "read")
     throw new HttpError(403, "Dieses API-Token darf nur lesen.");
@@ -912,7 +940,7 @@ async function runCommand(
     return p;
   };
   // Work that must only happen once the transaction is committed.
-  const afterCommit: (() => unknown)[] = [];
+  const afterCommit: CommandTask[] = [];
   // A page shared with a person (page.share, an approved request): the
   // invitation or the e-mail goes out once committed.
   const sharedWithMail = (shared: Awaited<ReturnType<typeof sharePage>>) => {
@@ -920,17 +948,17 @@ async function runCommand(
       const { mail, send, ...rest } = shared;
       if (send)
         afterCommit.push(async () => {
-          if (await queueInviteMail(mail)) void dispatchMail();
+          if (await queueInviteMail(mail)) startMailDispatch();
         });
       return rest;
     }
-    if (shared.mailed) afterCommit.push(() => void dispatchMail());
+    if (shared.mailed) afterCommit.push(startMailDispatch);
     return shared;
   };
   // Workflow events of a move, once the page is in its new place.
-  const afterMove: (() => Promise<unknown>)[] = [];
+  const afterMove: CommandTask<Promise<void>>[] = [];
   const execute = async () => {
-    let result: unknown = { ok: true };
+    let result: CommandResult = { ok: true };
     // Pages of encrypted spaces: only what works without plaintext.
     await guardEncryptedCommand(action, b);
     switch (action) {
@@ -998,8 +1026,9 @@ async function runCommand(
         // recorded as chosen by them.
         // The feedback form (#846): only an enabled form view this
         // administrator can read.
-        result = await saveInstanceSettings(await feedbackSettingsInput(user, await starterSettingsInput(user, b.settings)));
-        await instanceSettingsChanged(user, previous, result as Awaited<ReturnType<typeof instanceSettings>>);
+        const saved = await saveInstanceSettings(await feedbackSettingsInput(user, await starterSettingsInput(user, b.settings)));
+        result = saved;
+        await instanceSettingsChanged(user, previous, saved);
         break;
       }
       // "Später" on the update hint (modules/admin/update-check.ts): this administrator
@@ -1356,8 +1385,9 @@ async function runCommand(
       // instance's default (modules/settings/user-settings-level.ts).
       case "admin.settingsLevel": {
         requireAdmin(user);
-        result = await adminSetSettingsLevel(b);
-        securityEvent("admin.user", { actorId: user.id, detail: `settings level ${(result as { level: string | null }).level ?? "default"} ${b.userId}` });
+        const saved = await adminSetSettingsLevel(b);
+        result = saved;
+        securityEvent("admin.user", { actorId: user.id, detail: `settings level ${saved.level ?? "default"} ${String(b.userId)}` });
         break;
       }
       // A person back on the instance's default features, or everyone
@@ -1391,8 +1421,9 @@ async function runCommand(
       }
       case "admin.updateNotes": {
         requireAdmin(user);
-        result = await adminSetUpdateNotes(b);
-        securityEvent("admin.user", { actorId: user.id, detail: `update notes ${(result as { level: string | null }).level ?? "default"} ${b.userId}` });
+        const saved = await adminSetUpdateNotes(b);
+        result = saved;
+        securityEvent("admin.user", { actorId: user.id, detail: `update notes ${saved.level ?? "default"} ${String(b.userId)}` });
         break;
       }
       case "workspace.update": {
@@ -1634,7 +1665,7 @@ async function runCommand(
                       "relation"
                         ? (Array.isArray(value)
                             ? value
-                            : typeof value === "string"
+                            : isText(value)
                               ? [value]
                               : []
                           )
@@ -1815,9 +1846,9 @@ async function runCommand(
         if (kind === "database" && b.databaseKind === "flashcards") await requireModuleIn("flashcards", wid());
         // From a template (#213): the given title wins; without one the
         // template's name.
-        const givenTitle = typeof b.title === "string" && b.title.trim() ? b.title : undefined;
+        const givenTitle = isText(b.title) && b.title.trim() ? b.title : undefined;
         const starterName =
-          typeof b.starterTemplate === "string" && Object.hasOwn(starterTemplates, b.starterTemplate)
+          isText(b.starterTemplate) && Object.hasOwn(starterTemplates, b.starterTemplate)
             ? catalogFor(contentLocale())[b.starterTemplate]?.name
             : undefined;
         // Made offline (#370): the device's id, so what was made in the
@@ -1829,7 +1860,7 @@ async function runCommand(
           break;
         }
         const exampleRows =
-          b.rowIds !== undefined && typeof b.starterTemplate === "string" && Object.hasOwn(starterTemplates, b.starterTemplate)
+          b.rowIds !== undefined && isText(b.starterTemplate) && Object.hasOwn(starterTemplates, b.starterTemplate)
             ? await claimRowIds(b.rowIds, catalogRows(b.starterTemplate, catalogFor(contentLocale())[b.starterTemplate], contentLocale()).length)
             : undefined;
         const firstSheet = kind === "notebook" && b.sheetId !== undefined ? await claimSheetId(b.sheetId) : undefined;
@@ -1847,7 +1878,7 @@ async function runCommand(
         if (parentRow) await orm.update(pagesTable).set({ parent_row_id: parentRow }).where(eq(pagesTable.id, created));
         // A new workflow runs in the creator's time zone (their browser's):
         // "täglich · 23:55" and "today" mean their 23:55 and their day, not UTC's.
-        if (kind === "workflow" && !savedTemplate && typeof b.timeZone === "string" && b.timeZone.length <= 100 && validZone(b.timeZone))
+        if (kind === "workflow" && !savedTemplate && isText(b.timeZone) && b.timeZone.length <= 100 && validZone(b.timeZone))
           await createWorkflowRecord(created, wid(), user.id, emptyGraph(b.timeZone));
         if (savedTemplate)
           await applyPageTemplate(
@@ -1870,7 +1901,7 @@ async function runCommand(
         // Placeholders of a document template, filled once from the new
         // page's title and properties (#653), in the creator's time zone.
         if (savedTemplate?.kind === "document")
-          await fillPagePlaceholders(user, created, typeof b.timeZone === "string" && b.timeZone.length <= 100 ? b.timeZone : undefined);
+          await fillPagePlaceholders(user, created, isText(b.timeZone) && b.timeZone.length <= 100 ? b.timeZone : undefined);
         // A database proposed by the AI and reviewed by the person: checked
         // again here like any input (modules/ai/database-fields.ts).
         if (b.aiDatabase !== undefined) {
@@ -1937,7 +1968,7 @@ async function runCommand(
         for (const [key, val] of Object.entries(data))
           await run(
             `UPDATE pages SET ${key}=?,updated_at=? WHERE id=?`,
-            typeof val === "boolean" ? Number(val) : val, nowText(),
+            val === true || val === false ? Number(val) : val, nowText(),
             p.id,
           );
         break;
@@ -1965,8 +1996,8 @@ async function runCommand(
               ? { ownerId: z.string().min(1).max(60).nullable().parse(b.ownerId) }
               : operation === "review"
                 ? {
-                    ...(b.reviewAt !== undefined ? { reviewAt: b.reviewAt } : {}),
-                    ...(b.everyDays !== undefined ? { everyDays: b.everyDays } : {}),
+                    ...(b.reviewAt !== undefined && { reviewAt: b.reviewAt }),
+                    ...(b.everyDays !== undefined && { everyDays: b.everyDays }),
                   }
                 : {};
           const chosen = new Set(ids);
@@ -2066,15 +2097,7 @@ async function runCommand(
             if (operation === "delete")
               await command(user, { action: "page.delete", pageId: p.id }, true);
             else if (operation === "duplicate")
-              created.push(
-                (
-                  (await command(
-                    user,
-                    { action: "page.duplicate", pageId: p.id },
-                    true,
-                  )) as { id: string }
-                ).id,
-              );
+              created.push(createdPage.parse(await command(user, { action: "page.duplicate", pageId: p.id }, true)).id);
             else {
               // Keep the selection order: the first root goes to the target,
               // every further root directly after the previous one.
@@ -2086,7 +2109,7 @@ async function runCommand(
                       pageId: p.id,
                       targetId: previous,
                       placement: "after",
-                      ...(b.meta !== undefined ? { meta: b.meta } : {}),
+                      ...(b.meta !== undefined && { meta: b.meta }),
                     }
                   : {
                       action: "page.move",
@@ -2095,9 +2118,9 @@ async function runCommand(
                       ...(b.targetId && (b.placement === "before" || b.placement === "after")
                         ? { targetId: b.targetId, placement: b.placement }
                         : b.parentId
-                        ? { targetId: b.parentId, placement: "inside", ...(b.parentRowId ? { parentRowId: b.parentRowId } : {}) }
+                        ? { targetId: b.parentId, placement: "inside", ...(!!b.parentRowId && { parentRowId: b.parentRowId }) }
                         : { spaceId: b.spaceId, parentId: null }),
-                      ...(b.meta !== undefined ? { meta: b.meta } : {}),
+                      ...(b.meta !== undefined && { meta: b.meta }),
                     },
                 true,
               );
@@ -2203,20 +2226,20 @@ async function runCommand(
       }
       case "task.update": {
         afterCommit.push(await changeDocTask(user, b));
-        if (typeof b.pageId === "string") await recordPageEdit(user, b.pageId);
+        if (isText(b.pageId)) await recordPageEdit(user, b.pageId);
         break;
       }
       // "Aufgabe löschen" in My tasks and its "Rückgängig" (#882).
       case "task.delete": {
         const deleted = await deleteDocTask(user, b);
         afterCommit.push(deleted.publish);
-        if (typeof b.pageId === "string") await recordPageEdit(user, b.pageId);
+        if (isText(b.pageId)) await recordPageEdit(user, b.pageId);
         result = { removed: deleted.removed };
         break;
       }
       case "task.restore": {
         afterCommit.push(await restoreDocTask(user, b));
-        if (typeof b.pageId === "string") await recordPageEdit(user, b.pageId);
+        if (isText(b.pageId)) await recordPageEdit(user, b.pageId);
         break;
       }
       // "In Seite verschieben …" in My tasks (#969, modules/api/my-task-move.ts).
@@ -2239,10 +2262,10 @@ async function runCommand(
         break;
       case "task.moveTargets":
         result = {
-          targets: await taskMoveTargets(user, uuid.parse(b.workspaceId), typeof b.exclude === "string" ? b.exclude : null, {
+          targets: await taskMoveTargets(user, uuid.parse(b.workspaceId), isText(b.exclude) ? b.exclude : null, {
             // "Heute (Journal)" (#1037): which day is today for the person.
-            today: typeof b.today === "string" && /^\d{4}-\d{2}-\d{2}$/.test(b.today) ? b.today : undefined,
-            zone: typeof b.zone === "string" && b.zone.length <= 100 ? b.zone : undefined,
+            today: isText(b.today) && /^\d{4}-\d{2}-\d{2}$/.test(b.today) ? b.today : undefined,
+            zone: isText(b.zone) && b.zone.length <= 100 ? b.zone : undefined,
           }),
         };
         break;
@@ -2316,20 +2339,20 @@ async function runCommand(
         // Created like any page (rights in the space, encrypted spaces …):
         // below the document, or for a record at the top of its space.
         const title = z.string().trim().max(200).optional().parse(b.title) || ct("Tabelle", "Table");
-        const created = (
-          (await command(
+        const created = createdPage.parse(
+          await command(
             user,
             {
               action: "page.create",
               workspaceId: host.workspace_id,
               spaceId: host.space_id,
-              ...(rowId || host.journal_date ? {} : { parentId: host.id }),
+              ...(!(rowId || host.journal_date) && { parentId: host.id }),
               title,
               kind: "database",
               databaseKind: "empty",
             },
             true,
-          )) as { id: string }
+          ),
         ).id;
         const converted = tableToDatabase(table, (n) => ct(`Spalte ${n}`, `Column ${n}`));
         const view: View = { id: id(), name: ct("Tabelle", "Table"), type: "table", filters: [], sorts: [] };
@@ -2399,7 +2422,7 @@ async function runCommand(
         const journal = await write();
         if (journal.kind !== "journal")
           throw new HttpError(400, "Diese Seite ist kein Journal.");
-        if (typeof b.template === "string") await setJournalTemplate(journal, b.template);
+        if (isText(b.template)) await setJournalTemplate(journal, b.template);
         if (b.options !== undefined) await setJournalOptions(journal, b.options);
         if (b.templateFromDay) await templateFromDay(journal, uuid.parse(b.templateFromDay));
         // A saved document template, copied (#316).
@@ -2428,7 +2451,7 @@ async function runCommand(
           user,
           journal,
           b.pin === null ? null : pinSchema.parse(b.pin),
-          typeof b.current === "string" ? b.current : undefined,
+          isText(b.current) ? b.current : undefined,
         );
         break;
       }
@@ -2493,16 +2516,19 @@ async function runCommand(
         const date = journalDate.parse(b.date);
         // The person's time zone: which day "An diesem Tag erledigt" covers
         // when the day before is judged empty (modules/journal/journal.ts).
-        const zone = typeof b.zone === "string" && b.zone.length <= 100 && validZone(b.zone) ? b.zone : undefined;
+        const zone = isText(b.zone) && b.zone.length <= 100 && validZone(b.zone) ? b.zone : undefined;
+        let rolled: Awaited<ReturnType<typeof rollJournal>> | undefined;
         if (b.pageId && b.day !== undefined) {
           // A day chosen in the day picker (#288): opened, or created
           // without carried tasks; never after today.
-          result = await openJournalDay(user, await write(), journalDate.parse(b.day), date, undefined, zone);
+          rolled = await openJournalDay(user, await write(), journalDate.parse(b.day), date, undefined, zone);
+          result = rolled;
         } else if (b.pageId) {
           const journal = await write();
           // `write`: the first keystroke, task, tracker value or file in a
           // draft day creates it (journals set to "beim ersten Schreiben").
-          result = await rollJournal(user, journal, date, undefined, b.recreate === true, { write: b.write === true, zone });
+          rolled = await rollJournal(user, journal, date, undefined, b.recreate === true, { write: b.write === true, zone });
+          result = rolled;
         } else {
           await requireMember(user, wid());
           result = { changed: await rollJournals(user, wid(), date, zone) };
@@ -2510,8 +2536,7 @@ async function runCommand(
         // Text written in the entry without a connection (#333,
         // modules/journal/journal-offline.ts): appended to the day, sent like an edit.
         const append = b.pageId ? z.string().max(OFFLINE_JOURNAL_MAX).optional().parse(b.append) : undefined;
-        const rolled = result as { dayId?: string; trashed?: boolean; draft?: boolean; changed?: boolean };
-        if (append && offlineEntryHasText(append) && rolled.dayId && !rolled.trashed && !rolled.draft) {
+        if (append && offlineEntryHasText(append) && rolled?.dayId && !rolled.trashed && !rolled.draft) {
           const { appendHtml } = await import("@/modules/ai/actions");
           await appendHtml(user, rolled.dayId, append);
           rolled.changed = true;
@@ -2649,7 +2674,7 @@ async function runCommand(
         // Writes without an editor (MCP update_page): based on the revision
         // they read, checked under the lock – a change saved since (also
         // from a collaborator's editor) refuses them (modules/document-model/document-revision.ts).
-        if (typeof b.revision === "string" && b.revision !== documentRevision({ ...existing!, title: p.title, icon: p.icon }))
+        if (isText(b.revision) && b.revision !== documentRevision({ ...existing!, title: p.title, icon: p.icon }))
           throw new HttpError(409, "Die Seite wurde inzwischen geändert. Bitte neu lesen und erneut versuchen.");
         // Replacing text keeps the state before it as a version, however
         // recent the last one is (`keepVersion`); otherwise one per 5 minutes.
@@ -2756,7 +2781,7 @@ async function runCommand(
             await orm.insert(snapshotsTable).values({
               id: id(),
               page_id: p.id,
-              state: current.state || htmlState(current.html as string),
+              state: current.state || htmlState(current.html ?? ""),
               html: current.html,
               title: p.title,
               created_by: user.id,
@@ -2834,7 +2859,7 @@ async function runCommand(
             await orm.insert(snapshotsTable).values({
               id: id(),
               page_id: p.id,
-              state: current.state || htmlState(current.html as string),
+              state: current.state || htmlState(current.html ?? ""),
               html: current.html,
               title: p.title,
               created_by: user.id,
@@ -2889,9 +2914,10 @@ async function runCommand(
           const restoredNumbers = new Map<string, number>(),
             restoredUsed = new Set<number>();
           let restoredHighest = 0;
-          for (const r of data.rows as { id: string; number?: unknown }[])
+          const ticketRows: Pick<Row, "id" | "number">[] = data.rows;
+          for (const r of ticketRows)
             if (
-              typeof r.number === "number" && Number.isInteger(r.number) && r.number >= 1 && r.number <= TICKET_MAX &&
+              r.number != null && Number.isInteger(r.number) && r.number >= 1 && r.number <= TICKET_MAX &&
               !restoredNumbers.has(r.id) && !restoredUsed.has(r.number)
             ) {
               restoredNumbers.set(r.id, r.number);
@@ -2907,15 +2933,15 @@ async function runCommand(
               page_id: p.id,
               cells: JSON.stringify(r.cells),
               position: r.position ?? null,
-              created_by: dsql`COALESCE((SELECT ${usersTable.id} FROM ${usersTable} WHERE ${usersTable.id}=${typeof r.created_by === "string" ? r.created_by : ""}),${user.id})`,
+              created_by: dsql`COALESCE((SELECT ${usersTable.id} FROM ${usersTable} WHERE ${usersTable.id}=${isText(r.created_by) ? r.created_by : ""}),${user.id})`,
               updated_by: user.id,
               content: r.content || "",
               icon: await restorableImage(p.id, r.icon, validateIcon),
               cover: await restorableImage(p.id, r.cover, validateCover),
-              recurrence: typeof r.recurrence === "string" ? r.recurrence : "",
+              recurrence: isText(r.recurrence) ? r.recurrence : "",
               access: ["readonly", "private"].includes(r.access) ? r.access : "inherit",
               number: restoredNumbers.get(r.id) ?? null,
-              repeat: typeof r.repeat === "string" && parseRepeat(r.repeat) ? r.repeat : "",
+              repeat: isText(r.repeat) && parseRepeat(r.repeat) ? r.repeat : "",
             });
           // INSERT … SELECT … WHERE: raw.
           for (const r of data.rows)
@@ -2976,10 +3002,10 @@ async function runCommand(
                 resolved: c.resolved ?? null,
                 created_at: c.created_at ?? null,
                 // Formatted comments (#450); versions before schema 125 have none.
-                rich_body: typeof c.rich_body === "string" ? c.rich_body : null,
+                rich_body: isText(c.rich_body) ? c.rich_body : null,
                 // Edits (#450); versions before schema 126 have none.
                 version: Number(c.version) > 0 ? Number(c.version) : 1,
-                edited_at: typeof c.edited_at === "string" ? c.edited_at : null,
+                edited_at: isText(c.edited_at) ? c.edited_at : null,
               });
           await restoreRelationPairs(user, p.id, data.relationPairs);
           // Tag-backed properties: values become tags again where allowed (#79).
@@ -3085,18 +3111,16 @@ async function runCommand(
             ...v,
             filters: v.filters.flatMap((f) => (cleanFilter(v.id)(f) ? [f] : [])),
             sorts: v.sorts.filter((s) => !deletedFields.has(s.field)),
-            ...(v.groupLevels
-              ? {
+            ...(!!v.groupLevels &&
+                {
                   groupLevels: v.groupLevels.filter(
                     (fid) => !deletedFields.has(fid),
                   ),
-                }
-              : {}),
-            ...(v.filterGroup
-              ? {
+                }),
+            ...(!!v.filterGroup &&
+                {
                   filterGroup: transformFilterGroup(v.filterGroup, cleanFilter(v.id)),
-                }
-              : {}),
+                }),
           }));
         if (
           new Set(fields.map((f) => f.id)).size !== fields.length ||
@@ -3146,7 +3170,8 @@ async function runCommand(
                 d.fields,
               );
           } catch (error) {
-            throw new HttpError(400, (error as Error).message);
+            if (!(error instanceof Error)) throw error;
+            throw new HttpError(400, error.message);
           }
           if (
             v.gallery?.cover === "field" &&
@@ -3205,11 +3230,11 @@ async function runCommand(
             let name = takeover.copyName.replace(/\s+/g, " ");
             for (let n = 2; taken.has(name.toLocaleLowerCase()); n++) name = `${takeover.copyName.slice(0, 190)} ${n}`;
             // The old values keep the source property's visibility and write rules.
-            copy = { id: crypto.randomUUID(), name, type: "text", ...(before.access ? { access: before.access } : {}) };
+            copy = { id: crypto.randomUUID(), name, type: "text", ...(!!before.access && { access: before.access }) };
             fields.splice(fields.indexOf(after) + 1, 0, copy);
           }
           await databaseSnapshot(user, await write());
-          result = { ticketNumbers: await takeOverTicketNumbers(pid(), before, d.fields, copy), ...(copy ? { copyField: copy.id } : {}) };
+          result = { ticketNumbers: await takeOverTicketNumbers(pid(), before, d.fields, copy), ...(!!copy && { copyField: copy.id }) };
         }
         await orm
           .update(databasesTable)
@@ -3277,8 +3302,8 @@ async function runCommand(
         const fromTemplate = template
           ? withoutNewTimes(
               (await database(pid())).fields,
-              stripCells(JSON.parse(template.cells) as Record<string, unknown>, await unwritableFieldIds(user, await write(), (await database(pid())).fields)),
-              typeof b.timeZone === "string" ? b.timeZone : undefined,
+              stripCells(JSON.parse(template.cells), await unwritableFieldIds(user, await write(), (await database(pid())).fields)),
+              isText(b.timeZone) ? b.timeZone : undefined,
             )
           : {};
         // Properties still without a value get their default (#411); a
@@ -3288,17 +3313,17 @@ async function runCommand(
         // this person's rights; one that does not pass is left out. Over the
         // template's, under the ones given.
         const fromFilters =
-          b.filterCells && typeof b.filterCells === "object" && !Array.isArray(b.filterCells)
+          z.util.isObject(b.filterCells)
             ? await validFilterCells(
                 user,
                 await write(),
                 (await database(pid())).fields,
-                Object.fromEntries(Object.entries(b.filterCells as Record<string, unknown>).filter(([key]) => !(key in given))),
+                Object.fromEntries(Object.entries(b.filterCells).filter(([key]) => !(key in given))),
               )
             : {};
         const withDefault = withDefaults((await database(pid())).fields, { ...fromTemplate, ...fromFilters, ...given }, {
           creator: user.id,
-          timeZone: typeof b.timeZone === "string" ? b.timeZone : undefined,
+          timeZone: isText(b.timeZone) ? b.timeZone : undefined,
           now: creationTime(b.createdAt),
         });
         const cells = await contactCellsFor(pid(), (await database(pid())).fields, {}, withDefault, Object.keys(given));
@@ -3332,7 +3357,7 @@ async function runCommand(
             rid,
             b.rawTemplate === true
               ? template.html
-              : (await fillNewRecord({ page: await write(), rowId: rid, template, actor: user, zone: typeof b.timeZone === "string" ? b.timeZone : undefined })),
+              : (await fillNewRecord({ page: await write(), rowId: rid, template, actor: user, zone: isText(b.timeZone) ? b.timeZone : undefined })),
             user.id,
           );
         // A record made offline (#370): its document starts blank with the
@@ -3350,14 +3375,14 @@ async function runCommand(
         break;
       }
       case "row.document.sync": {
-        const synced = (await syncRowDocument(
+        const synced = await syncRowDocument(
           user,
           pid(),
           uuid.parse(b.rowId),
           b.generation,
           b.update,
           b.revision,
-        )) as { state: string };
+        );
         {
           const [stored] = await orm.select({ state: rowDocumentsTable.state }).from(rowDocumentsTable).where(eq(rowDocumentsTable.row_id, uuid.parse(b.rowId))).limit(1);
           if (stored) {
@@ -3484,7 +3509,7 @@ async function runCommand(
         // different letter case takes the option's spelling).
         const options = addImportedOptions(targetFields, imported);
         const importFields = options.fields;
-        for (const cells of imported) validateImportedCells(importFields, cells, typeof b.timeZone === "string" ? b.timeZone : undefined);
+        for (const cells of imported) validateImportedCells(importFields, cells, isText(b.timeZone) ? b.timeZone : undefined);
         if (options.added.length) {
           await autoDatabaseSnapshot(user, await write());
           await orm
@@ -3500,7 +3525,7 @@ async function runCommand(
           .max(imported.length)
           .optional()
           .parse(b.documents);
-        result = { imported: imported.length, newOptions: options.added, ...(newFields.length ? { newFields: newFields.map((f) => f.id) } : {}) };
+        result = { imported: imported.length, newOptions: options.added, ...(!!newFields.length && { newFields: newFields.map((f) => f.id) }) };
         // After the database's last record – also after the batch before,
         // when the batches of one file follow each other within seconds.
         const last = (await orm.select({ p: max(rowsTable.position) }).from(rowsTable).where(eq(rowsTable.page_id, pid())))[0]?.p;
@@ -3518,7 +3543,7 @@ async function runCommand(
             cells: JSON.stringify(
               withDefaults(importFields, await tagCells(user, await write(), importFields, cells, false), {
                 creator: user.id,
-                timeZone: typeof b.timeZone === "string" ? b.timeZone : undefined,
+                timeZone: isText(b.timeZone) ? b.timeZone : undefined,
                 mode: "missing",
               }),
             ),
@@ -3554,7 +3579,7 @@ async function runCommand(
         // a moment ago (#104).
         if (
           b.version !== row.version &&
-          !patchStillApplies(before, b.base, (b.cells as Record<string, unknown>) || {})
+          !patchStillApplies(before, b.base, commandFields(b.cells) ?? {})
         )
           throw new HttpError(
             409,
@@ -3759,7 +3784,7 @@ async function runCommand(
         result = await inlineCommentCommand(user, b);
         // The open editors of the page or record fetch the threads (after the commit).
         const threadPage = String(b.pageId),
-          threadRow = typeof b.rowId === "string" ? b.rowId : null;
+          threadRow = isText(b.rowId) ? b.rowId : null;
         afterCommit.push(() => threadsChanged(threadPage, threadRow));
         break;
       }
@@ -3807,7 +3832,7 @@ async function runCommand(
         });
         result = { id: commentId };
         const attachments = commentAttachments(formatted?.content).length;
-        await emitWebhook(p.workspace_id, "comment.created", { pageId: p.id, rowId: b.rowId ? uuid.parse(b.rowId) : null, text: body, ...(attachments ? { attachments } : {}) }, user.name);
+        await emitWebhook(p.workspace_id, "comment.created", { pageId: p.id, rowId: b.rowId ? uuid.parse(b.rowId) : null, text: body, ...(!!attachments && { attachments }) }, user.name);
         await commentEvent(p.id, b.rowId ? uuid.parse(b.rowId) : null, user.id, { id: null, text: body, attachments });
         if (b.rowId) await queueIssuePush(p.id, uuid.parse(b.rowId));
         // Followers, the owner, the record's people, earlier commenters and
@@ -4187,8 +4212,8 @@ async function runCommand(
           preview = await importPreview(pid(), z.array(z.union([z.number(), z.string().max(40), z.null()])).max(100_000).parse(b.numbers));
         result = {
           ...counter,
-          ...(preview
-            ? {
+          ...(!!preview &&
+              {
                 preview: {
                   taken: preview.taken,
                   invalid: preview.invalid,
@@ -4196,8 +4221,7 @@ async function runCommand(
                   highest: preview.highest,
                   prefix: await freePrefix(p.workspace_id, p.id, preview),
                 },
-              }
-            : {}),
+              }),
         };
         break;
       }
@@ -4250,7 +4274,7 @@ async function runCommand(
               group_ids: dsql`excluded.group_ids`,
             },
           });
-        securityEvent("invite.created", { actorId: user.id, subject: email, detail: `${role}${b.guest === true ? " guest" : ""} workspace ${wid()}${groupIds ? ` groups ${(JSON.parse(groupIds) as string[]).join(",")}` : ""}` });
+        securityEvent("invite.created", { actorId: user.id, subject: email, detail: `${role}${b.guest === true ? " guest" : ""} workspace ${wid()}${groupIds ? ` groups ${inviteGroupList(groupIds)}` : ""}` });
         // An account whose address is confirmed (the rule of the take-over at
         // sign-in, modules/auth/auth.ts acceptPendingInvites) becomes a member right
         // away (#320): the inbox says so with "Öffnen" and "Verlassen", the
@@ -4274,11 +4298,11 @@ async function runCommand(
           const [ws] = await orm.select({ name: workspacesTable.name }).from(workspacesTable).where(eq(workspacesTable.id, wid())).limit(1);
           const token = target
             ? undefined
-            : (await orm.select({ token: invitesTable.token }).from(invitesTable).where(and(eq(invitesTable.workspace_id, wid()), eq(invitesTable.email, email))).limit(1))[0]?.token as string | undefined;
+            : (await orm.select({ token: invitesTable.token }).from(invitesTable).where(and(eq(invitesTable.workspace_id, wid()), eq(invitesTable.email, email))).limit(1))[0]?.token ?? undefined;
           const invite = { email, inviter: user.name, workspace: ws?.name || "K-Note", guest: b.guest === true, token };
           if (mailAllowed(email))
             afterCommit.push(async () => {
-              if (await queueInviteMail(invite)) void dispatchMail();
+              if (await queueInviteMail(invite)) startMailDispatch();
             });
         }
         break;
@@ -4327,7 +4351,7 @@ async function runCommand(
           if (!mailAllowed(invite.email!)) throw new HttpError(429, "Zu viele Einladungen in kurzer Zeit. Bitte später erneut versuchen.");
           await orm.update(invitesTable).set({ created_at: Date.now() }).where(eq(invitesTable.id, uuid.parse(b.inviteId)));
           afterCommit.push(async () => {
-            if (await queueInviteMail(mail)) void dispatchMail();
+            if (await queueInviteMail(mail)) startMailDispatch();
           });
           result = { mail: !!mailConfig() };
         }
@@ -4650,7 +4674,7 @@ async function runCommand(
           text.split("\n")[0].slice(0, 120) ||
           (safeLink ? new URL(safeLink).hostname : "Geteilt");
         // Clipped article text (from /api/clip) follows the link.
-        const article = typeof b.article === "string" ? cleanHtml(b.article.slice(0, 250_000)) : "";
+        const article = isText(b.article) ? cleanHtml(b.article.slice(0, 250_000)) : "";
         const body = article ? `${html}<hr>${article}` : html;
         if (b.as === "record") {
           const target = await requirePage(user, uuid.parse(b.databaseId));
@@ -4831,7 +4855,7 @@ async function runCommand(
       case "admin.twoFactorReset":
         requireAdmin(user);
         await adminResetTwoFactor(uuid.parse(b.userId));
-        securityEvent("admin.user", { actorId: user.id, detail: `two-factor reset ${b.userId}` });
+        securityEvent("admin.user", { actorId: user.id, detail: `two-factor reset ${String(b.userId)}` });
         break;
       // Without e-mail (#405, modules/auth/email-change.ts): the address of an
       // account with e-mail and password, in the activity log with both.
@@ -4851,7 +4875,7 @@ async function runCommand(
       case "admin.resetLink":
         requireAdmin(user);
         result = { url: await adminResetLink(uuid.parse(b.userId)) };
-        securityEvent("admin.user", { actorId: user.id, detail: `password reset link ${b.userId}` });
+        securityEvent("admin.user", { actorId: user.id, detail: `password reset link ${String(b.userId)}` });
         break;
       // "Konto anlegen" (#433, modules/admin/account-create.ts): an account with
       // e-mail and password for someone else, and its link once more.
@@ -4884,7 +4908,7 @@ async function runCommand(
       case "admin.revoke":
         requireAdmin(user);
         await orm.delete(sessionsTable).where(eq(sessionsTable.user_id, uuid.parse(b.userId)));
-        securityEvent("session.revoked", { actorId: user.id, detail: `all sessions of ${b.userId}` });
+        securityEvent("session.revoked", { actorId: user.id, detail: `all sessions of ${String(b.userId)}` });
         break;
       // Chat (#951, modules/chat/chat.ts): channels, direct messages, threads.
       case "chat.channel.create":
@@ -4932,7 +4956,7 @@ async function runCommand(
       case "scheduling.freebusy":
         if (!isSchedulingAction(action)) throw new HttpError(400, "Unbekannte Aktion.");
         result = await schedulingCommand(user, action, b);
-        if (MAILING_ACTIONS.includes(action)) afterCommit.push(() => void dispatchMail());
+        if (MAILING_ACTIONS.includes(action)) afterCommit.push(startMailDispatch);
         break;
       default:
         throw new HttpError(400, "Unbekannte Aktion.");
@@ -4947,25 +4971,25 @@ async function runCommand(
     // A change of one record answers with the record's version after it –
     // automations included –, so the next change of the same record can
     // carry it right away (modules/databases/row-queue.ts, #104).
-    if (rowVersionActions.has(action) && typeof b.rowId === "string" && result && typeof result === "object" && !Array.isArray(result)) {
+    if (rowVersionActions.has(action) && isText(b.rowId) && z.util.isObject(result)) {
       const [changed] = await orm.select({ version: rowsTable.version }).from(rowsTable).where(eq(rowsTable.id, b.rowId)).limit(1);
       if (changed) result = { ...result, rowVersion: changed.version };
     }
     // Content changes: who edited, and followers are told.
-    if (editActions.has(action) && typeof b.pageId === "string")
+    if (editActions.has(action) && isText(b.pageId))
       await recordPageEdit(user, b.pageId);
     // A changed record is a change of its database: "Recently updated" on
     // the start page and the page lists sort by the database's time (#369).
-    if (recordEditActions.has(action) && typeof b.pageId === "string")
+    if (recordEditActions.has(action) && isText(b.pageId))
       await orm.update(pagesTable).set({ updated_at: nowText() }).where(and(eq(pagesTable.id, b.pageId), eq(pagesTable.kind, "database")));
     // Workflows: a page's content or title changed (debounced, modules/workflows/hooks.ts).
-    if ((action === "document.sync" || action === "whiteboard.sync") && typeof b.pageId === "string" && b.update)
+    if ((action === "document.sync" || action === "whiteboard.sync") && isText(b.pageId) && b.update)
       await pageChangedEvent(b.pageId, user.id, ["content"]);
-    if (action === "page.update" && typeof b.pageId === "string" && (b.patch as { title?: unknown } | undefined)?.title !== undefined)
+    if (action === "page.update" && isText(b.pageId) && commandFields(b.patch)?.title !== undefined)
       await pageChangedEvent(b.pageId, user.id, ["title"]);
     // Whoever creates a page follows it.
-    const createdId = (result as { id?: unknown } | null)?.id;
-    if (action === "page.create" && typeof createdId === "string" && !user.apiScope)
+    const createdId = commandFields(result)?.id;
+    if (action === "page.create" && isText(createdId) && !user.apiScope)
       await setFollowing(user, createdId, true);
     if (
       ![
@@ -5038,7 +5062,7 @@ async function runCommand(
         action,
         // The first id the input names – ids are strings: String() of
         // another value from the body ({"toString":0}) would throw.
-        [b.pageId, b.spaceId, b.workspaceId, b.userId].find((value): value is string => typeof value === "string" && value !== "") ?? "",
+        [b.pageId, b.spaceId, b.workspaceId, b.userId].find((value): value is string => isText(value) && value !== "") ?? "",
       );
     return result;
   };
@@ -5096,10 +5120,10 @@ async function runCommand(
 // transaction – of the text the command will most likely take (the
 // Markdown without its frontmatter when it has one; the command converts
 // again in the rare case it keeps the frontmatter as text).
-function pageImportFormat(format: unknown): ImportFormat {
+function pageImportFormat(format: CommandBody["format"]): ImportFormat {
   return format === "html" ? "html" : format === "markdown" ? "markdown" : "text";
 }
-async function pageImportConversion(user: Identity, b: Record<string, unknown>) {
+async function pageImportConversion(user: Identity, b: CommandBody) {
   await requireMember(user, uuid.parse(b.workspaceId), "editor");
   const content = z.string().max(2_000_000).parse(b.content);
   str.parse(b.title);
@@ -5115,13 +5139,13 @@ const reactionEmoji = z
 // Commands whose refusals keep their bookkeeping (wrong PINs counted,
 // modules/journal/journal-extras.ts): run in transactionKeepingRefusals, with the locks
 // their checks take (held until the count is committed).
-const pinLocks = (user: Identity, b: Record<string, unknown>) => (typeof b.pageId === "string" ? [pinAttemptKey(user, b.pageId)] : []);
-const KEEPS_REFUSALS = new Map<string, (user: Identity, b: Record<string, unknown>) => string[]>([
+const pinLocks = (user: Identity, b: CommandBody) => (isText(b.pageId) ? [pinAttemptKey(user, b.pageId)] : []);
+const KEEPS_REFUSALS = new Map<string, (user: Identity, b: CommandBody) => string[]>([
   ["journal.unlock", pinLocks],
   ["journal.lock", pinLocks],
   // The protection password of a space (#950).
-  ["protection.unlock", (user, b) => (typeof b.spaceId === "string" ? [protectionAttemptKey(user, b.spaceId)] : [])],
-  ["protection.set", (user, b) => (typeof b.spaceId === "string" ? [protectionAttemptKey(user, b.spaceId)] : [])],
+  ["protection.unlock", (user, b) => (isText(b.spaceId) ? [protectionAttemptKey(user, b.spaceId)] : [])],
+  ["protection.set", (user, b) => (isText(b.spaceId) ? [protectionAttemptKey(user, b.spaceId)] : [])],
 ]);
 // Commands that change one record (`rowId`) under its version.
 const rowVersionActions = new Set([
@@ -5146,13 +5170,14 @@ const recordEditActions = new Set([
   "rows.import",
 ]);
 // Webhooks for records and pages changed through commands.
-async function commandWebhooks(action: string, b: Record<string, unknown>, result: unknown, actor?: string) {
-  const created = (result as { id?: unknown } | null)?.id;
+async function commandWebhooks(action: string, b: CommandBody, result: CommandResult, actor?: string) {
+  const fields = commandFields(result);
+  const created = fields?.id;
   // Shared or captured as a record (or bookmark): a new record, not a page.
-  const capturedRow = (result as { rowId?: unknown } | null)?.rowId;
-  if ((action === "page.fromShare" || action === "capture.record") && typeof capturedRow === "string")
+  const capturedRow = fields?.rowId;
+  if ((action === "page.fromShare" || action === "capture.record") && isText(capturedRow))
     return await commandWebhooks("row.create", b, { id: capturedRow }, actor);
-  if ((action === "page.create" || action === "page.fromShare") && typeof created === "string") {
+  if ((action === "page.create" || action === "page.fromShare") && isText(created)) {
     const [page] = await orm
       .select({ workspace_id: pagesTable.workspace_id, title: pagesTable.title, kind: pagesTable.kind, parent_id: pagesTable.parent_id })
       .from(pagesTable)
@@ -5168,32 +5193,32 @@ async function commandWebhooks(action: string, b: Record<string, unknown>, resul
     return;
   }
   const rowId = action === "row.create" ? created : action === "row.update" ? b.rowId : null;
-  if (typeof rowId !== "string") return;
+  if (!isText(rowId)) return;
   const [row] = await orm
-    .select({ page_id: rowsTable.page_id, cells: rowsTable.cells, workspace_id: pagesTable.workspace_id })
+    .select({ page_id: pagesTable.id, cells: rowsTable.cells, workspace_id: pagesTable.workspace_id })
     .from(rowsTable)
     .innerJoin(pagesTable, eq(pagesTable.id, rowsTable.page_id))
     .where(eq(rowsTable.id, rowId))
     .limit(1);
   if (!row) return;
   await emitWebhook(row.workspace_id as string, action === "row.create" ? "row.created" : "row.updated", {
-    pageId: row.page_id as string,
+    pageId: row.page_id,
     rowId,
     cells: JSON.parse(row.cells),
-    ...(action === "row.update" ? { changed: Object.keys((b.cells as object) || {}) } : {}),
+    ...(action === "row.update" && { changed: Object.keys(b.cells || {}) }),
   }, actor);
 }
 // Live editing: clients send their state vector, so the answer only holds
 // what they are missing instead of the whole document.
-function liveVector(vector: unknown) {
-  if (typeof vector !== "string" || !vector || vector.length > 200_000) return null;
+function liveVector(vector: CommandBody["vector"]) {
+  if (!isText(vector) || !vector || vector.length > 200_000) return null;
   return Buffer.from(vector, "base64");
 }
-function liveState(doc: Y.Doc, merged: Uint8Array, vector: unknown) {
+function liveState(doc: Y.Doc, merged: Uint8Array, vector: CommandBody["vector"]) {
   const v = liveVector(vector);
   return Buffer.from(v ? Y.encodeStateAsUpdate(doc, v) : merged).toString("base64");
 }
-function liveDiff(state: string, vector: unknown) {
+function liveDiff(state: string, vector: CommandBody["vector"]) {
   const v = liveVector(vector);
   if (!v) return state;
   const doc = new Y.Doc();
@@ -5204,8 +5229,8 @@ function liveDiff(state: string, vector: unknown) {
     doc.destroy();
   }
 }
-const liveClient = (client: unknown) =>
-  typeof client === "string" && client.length <= 64 ? client : undefined;
+const liveClient = (client: CommandBody["client"]) =>
+  isText(client) && client.length <= 64 ? client : undefined;
 async function createWorkspaceInner(user: string, name: string) {
   const wid = id(),
     sid = id();
@@ -5225,7 +5250,6 @@ import {
   archivedThreadsSchema,
   importInlineComments,
 } from "@/modules/document-model/inline-comment-archive";
-import { ensureRowDocument } from "@/modules/document-model/row-document";
 import { createCalendarFeed, revokeCalendarFeed } from "@/modules/calendar/calendar-feed";
 import { createApiToken, revokeApiToken } from "@/modules/auth/api-tokens";
 import { deleteWebhook, emitWebhook, mentionWebhook } from "@/modules/notifications/webhooks";
@@ -5246,8 +5270,7 @@ import { prepareTagFields, reconcileTagFields, tagCells } from "@/modules/databa
 import { applyMovePlan, changeScope, metaUsage, moveForeignMeta, needsPlanMessage, parseMetaPlan } from "@/modules/documents/meta-scope-server";
 import { choiceFor } from "@/modules/document-model/meta-scope";
 import { splitFrontmatter } from "@/modules/import-export/frontmatter";
-import { frontmatterAliases, storedAliases } from "@/modules/shared/aliases";
-import { aliasField, aliasList } from "@/modules/shared/aliases";
+import { frontmatterAliases, storedAliases, aliasField, aliasList } from "@/modules/shared/aliases";
 import { copyPublication } from "@/modules/publishing/publication-copy";
 import { purgeTrashedRow, restoreTrashedRow, trashRow } from "@/modules/databases/row-trash";
 import { purgeTrashedFile, restoreFile, trashFiles, trashUnusedFiles } from "@/modules/files/file-trash";
@@ -5263,7 +5286,7 @@ import { transferSheets } from "@/modules/notebooks/notebook-organize";
 import { setWorkspaceQuota } from "@/modules/admin/instance-ops";
 import { quotaCheckpoint } from "@/modules/instance/workspace-quota";
 import { rowChanged, rowCreated } from "@/modules/workflows/automations";
-import { registerCommandRunner } from "@/modules/workflows/command-runner";
+import { registerCommandRunner, type CommandRunner } from "@/modules/workflows/command-runner";
 import "./file-containers-registration";
 // The steps of the features that auth asks for (account deletion and merge, …): registered when this file loads.
 import "./auth-hooks";

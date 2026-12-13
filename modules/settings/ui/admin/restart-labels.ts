@@ -4,13 +4,13 @@
 type T = (de: string, en: string) => string;
 
 export function reasonLabel(reason: string, t: T) {
-  return (
-    ({
-      clean: t("Sauber beendet", "Clean"),
-      crash: t("Absturz", "Crash"),
-      oom: t("Vermutlich Speicher voll", "Likely out of memory"),
-      killed: t("Ohne Spur beendet", "Killed without trace"),
-    }) as Record<string, string>
-  )[reason] || reason;
+  const labels = {
+    clean: t("Sauber beendet", "Clean"),
+    crash: t("Absturz", "Crash"),
+    oom: t("Vermutlich Speicher voll", "Likely out of memory"),
+    killed: t("Ohne Spur beendet", "Killed without trace"),
+  };
+  const known = (value: string): value is keyof typeof labels => value in labels;
+  return (known(reason) && labels[reason]) || reason;
 }
 export const restartTitle = (reason: string, t: T) => t(`Unerwarteter Neustart: ${reasonLabel(reason, t)}`, `Unexpected restart: ${reasonLabel(reason, t)}`);

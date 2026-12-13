@@ -120,7 +120,7 @@ export default function EmojiSuggestMenu({
       onMouseDown={(event) => event.preventDefault()}
     >
       <div
-        className="emoji-suggest-list gap-fixed-2 p-[theme(--spacing-fixed-6)_theme(--spacing-fixed-6)_theme(--spacing-fixed-2)] overflow-x-auto overscroll-x-contain [scrollbar-width:none]"
+        className="emoji-suggest-list gap-fixed-2 p-[theme(--spacing-fixed-6)_theme(--spacing-fixed-6)_theme(--spacing-fixed-2)] overflow-x-auto overscroll-x-contain scrollbar-none"
         role="listbox"
         aria-orientation="horizontal"
         aria-label={t("Emoji-Vorschläge", "Emoji suggestions")}

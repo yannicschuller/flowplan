@@ -48,7 +48,7 @@ function option(field: Field, value: string): string | undefined {
 
 // The one value a condition asks for on a single-value property; null when
 // it asks for none.
-function singleValue(field: Field, f: Filter): unknown {
+function singleValue(field: Field, f: Filter) {
   if (field.type === "checkbox") return f.op === "checked" ? true : f.op === "unchecked" ? false : null;
   const value = f.op === "eq" ? f.value : f.op === "any_of" && field.type === "select" && f.values?.length === 1 ? f.values[0] : null;
   if (value === null || !value.trim()) return null;
@@ -79,10 +79,10 @@ export function cellsFromFilters(
   view: Pick<View, "filters" | "filterGroup">,
   // Properties the person may not change or does not see.
   skip: Iterable<string> = [],
-): Record<string, unknown> {
+) {
   const skipped = new Set(skip);
   const byId = new Map(fields.map((f) => [f.id, f]));
-  const single = new Map<string, unknown>();
+  const single = new Map<string, string | number | boolean>();
   const lists = new Map<string, string[]>();
   const ambiguous = new Set<string>();
   for (const f of andConditions(effectiveFilterGroup(view))) {
@@ -99,7 +99,7 @@ export function cellsFromFilters(
       lists.set(field.id, [...new Set([...(lists.get(field.id) || []), ...values])]);
     }
   }
-  const out: Record<string, unknown> = {};
+  const out: Record<string, string | number | boolean | string[]> = {};
   for (const [key, value] of single) if (!ambiguous.has(key)) out[key] = value;
   for (const [key, values] of lists) {
     const field = byId.get(key)!;

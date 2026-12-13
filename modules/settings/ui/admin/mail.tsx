@@ -1,21 +1,22 @@
 "use client";
 // Administration → E-Mail: the SMTP state, its queue and a test e-mail.
+import { adminRequestError } from "../admin-directory";
 import { useState } from "react";
 import { PaperPlaneTilt } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { api } from "@/modules/ui/ui/ui";
 import { SettingGroup, SettingRow } from "@/modules/settings-kit/ui/settings-ui";
-import { SaveState, StatusBadge, useSaveState } from "@/modules/ui/ui/form-primitives";
+import { SaveState, StatusBadge } from "@/modules/ui/ui/form-primitives";
 import { useAdminData } from "../admin-context";
 import { AdminLoading } from "../shell";
-import { AdminStatus, FixLink, useDocs, type StatusItem } from "./parts";
+import { useAdminSave, AdminStatus, FixLink, useDocs, type StatusItem } from "./parts";
 
 export default function MailSection() {
   const t = useT();
   const docs = useDocs();
-  const { data, load } = useAdminData();
+  const { data, load, onError } = useAdminData();
   const [to, setTo] = useState("");
-  const [status, run] = useSaveState();
+  const [status, run] = useAdminSave();
   const [note, setNote] = useState("");
   if (!data) return <AdminLoading />;
   const mail = data.mail;
@@ -118,15 +119,16 @@ export default function MailSection() {
             className="setting-row"
             onSubmit={(e) => {
               e.preventDefault();
+              if (status.state === "saving") return;
               setNote("");
-              void run(async () => {
+              return run(async () => {
                 await api("/api/admin/mail-test", { to });
                 setNote(t(`Test-E-Mail an ${to} gesendet.`, `Test email sent to ${to}.`));
-                void load();
+                load().catch((error) => onError(adminRequestError(error, t)));
               });
             }}
           >
-            <div className="setting-text [display:grid] min-w-[0]">
+            <div className="setting-text display-grid min-w-[0]">
               <label htmlFor="mail-test-to">{t("Empfänger", "Recipient")}</label>
               <small role="status">{note || t("Eine Adresse, die du lesen kannst.", "An address you can read.")}</small>
             </div>

@@ -7,7 +7,8 @@
 // A signed-in member of the workspace gets "In Flowplan lernen" instead of
 // a state in the browser: the session of this view in the app (#340).
 import dynamic from "@/modules/ui/ui/lazy-view";
-import { useEffect, useState } from "react";
+import { useState, useSyncExternalStore } from "react";
+import { useHydrated } from "@tanstack/react-router";
 import { ArrowsClockwise, Cards, GraduationCap } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { Side } from "./card-parts";
@@ -52,13 +53,13 @@ function FlashCard({ card, pageId, token, index, live }: { card: PublicStudyCard
   return (
     <li className="flex min-w-0">
       <article
-        className={`public-flashcard flex-1 min-w-0 flex flex-col justify-center gap-2.5 min-h-[9.375rem] pt-4.5 px-4.5 pb-3 border rounded-[0.75rem] [background:var(--surface)] shadow-raised cursor-pointer wrap-anywhere [&_.study-text]:m-0 [&_.study-text]:text-[1.05rem] [&_.occlusion-frame_img]:max-h-[16.25rem] ${
+        className={`public-flashcard flex-1 min-w-0 flex flex-col justify-center gap-2.5 min-h-37.5 pt-4.5 px-4.5 pb-3 border rounded-[0.75rem] [background:var(--surface)] shadow-raised cursor-pointer wrap-anywhere [&_.study-text]:m-0 [&_.study-text]:text-[1.05rem] [&_.occlusion-frame_img]:max-h-65 ${
           flipped ? "flipped [border-color:color-mix(in_srgb,var(--accent-strong,var(--blue))_45%,var(--border))]" : "border-border"
         }`}
         aria-label={t(`Karte ${index}`, `Card ${index}`)}
         onClick={(e) => {
           // Links and media in the card keep their clicks.
-          if ((e.target as HTMLElement).closest("a, button, video, audio, input, summary")) return;
+          if (e.target instanceof Element && e.target.closest("a, button, video, audio, input, summary")) return;
           turn();
         }}
       >
@@ -89,6 +90,11 @@ function FlashCard({ card, pageId, token, index, live }: { card: PublicStudyCard
   );
 }
 
+function subscribeProgress(update: () => void) {
+  window.addEventListener("storage", update);
+  return () => window.removeEventListener("storage", update);
+}
+
 export function PublicStudy({
   token,
   pageId,
@@ -114,27 +120,27 @@ export function PublicStudy({
 }) {
   const t = useT();
   const [practice, setPractice] = useState(false);
-  const [stored, setStored] = useState(false);
   const [status, setStatus] = useState("");
   // The script runs: cards turn with their button instead of <details>.
-  const [live, setLive] = useState(false);
-  useEffect(() => setLive(true), []);
-  const read = () => {
+  const live = useHydrated();
+  const stored = useSyncExternalStore(subscribeProgress, () => {
     try {
-      setStored(hasProgress(token, window.localStorage));
+      return hasProgress(token, window.localStorage);
     } catch {
-      setStored(false);
+      return false;
     }
-  };
-  useEffect(read, [token]);
+  }, () => false);
   return (
     <section className="mt-2" aria-label={t("Lernkarten", "Flashcards")}>
       <div className="flex flex-wrap items-center gap-y-2 gap-x-3 mb-4">
         <div className="public-study-modes inline-flex gap-1.5" role="group" aria-label={t("Lernen", "Study")}>
-          <button type="button" className="button compact aria-pressed:[border-color:var(--accent-strong,var(--blue))] aria-pressed:[color:var(--accent-strong,var(--blue))]" aria-pressed={!practice}>
+          <button type="button" className="button compact aria-pressed:border-(--accent-strong,var(--blue)) aria-pressed:text-(--accent-strong,var(--blue))" aria-pressed={!practice}>
             <Cards aria-hidden size={16} /> {t("Durchblättern", "Browse")}
           </button>
-          <button type="button" className="button compact primary" aria-pressed={practice} disabled={!live || !total} onClick={() => setPractice(true)}>
+          <button type="button" className="button compact primary" aria-pressed={practice} disabled={!live || !total} onClick={() => {
+            setStatus("");
+            setPractice(true);
+          }}>
             <GraduationCap aria-hidden size={16} /> {t("Üben", "Practise")}
           </button>
         </div>
@@ -151,8 +157,9 @@ export function PublicStudy({
             onClick={() => {
               try {
                 window.localStorage.removeItem(progressKey(token));
-              } catch {}
-              read();
+              } catch {
+                return;
+              }
               setStatus(t("Fortschritt gelöscht.", "Progress deleted."));
             }}
           >
@@ -181,14 +188,12 @@ export function PublicStudy({
       )}
       {practice && (
         <PublicPractice
+          key={JSON.stringify([token, pageId, viewId])}
           token={token}
           pageId={pageId}
           viewId={viewId}
           title={title}
-          onClose={() => {
-            setPractice(false);
-            read();
-          }}
+          onClose={() => setPractice(false)}
           onCleared={() => setStatus(t("Fortschritt gelöscht.", "Progress deleted."))}
         />
       )}

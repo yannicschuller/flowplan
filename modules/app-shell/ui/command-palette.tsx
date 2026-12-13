@@ -449,7 +449,7 @@ function PaletteBody({
   const prefetchOf = (item: PaletteItem) =>
     item.kind === "command" || item.kind === "chat"
       ? {}
-      : { "data-prefetch-page": item.result.id, ...(item.result.rowId ? { "data-prefetch-row": item.result.rowId } : {}) };
+      : { "data-prefetch-page": item.result.id, ...(!!item.result.rowId && { "data-prefetch-row": item.result.rowId }) };
   useEffect(() => {
     if (!activeItem || activeItem.kind === "command" || activeItem.kind === "chat") return;
     const timer = setTimeout(() => {
@@ -555,7 +555,7 @@ function PaletteBody({
               {token}
               <button
                 type="button"
-                className="search-token-remove w-fixed-18 h-fixed-18 p-[0]"
+                className="search-token-remove size-fixed-18 p-[0]"
                 aria-label={t(`Filter ${token} entfernen`, `Remove filter ${token}`)}
                 onClick={() => setQuery((q) => q.replace(token, " ").replace(/\s+/g, " ").trimStart())}
               >
@@ -674,7 +674,7 @@ function PaletteBody({
           </button>
         </div>
       )}
-      <div className="palette-body flex-[1] flex gap-[var(--palette-inset)] p-[0_var(--palette-inset)]">
+      <div className="palette-body flex-1 flex gap-(--palette-inset) p-[0_var(--palette-inset)]">
         {/* One list for hits, recent pages and commands: the input keeps the
             focus and names the highlighted row (aria-activedescendant). */}
         <div ref={list} className="palette-list" id="palette-list" role="listbox" aria-label={t("Ergebnisse und Befehle", "Results and commands")}>
@@ -851,7 +851,7 @@ function PaletteBody({
         )}
       </div>
       {!phone && (
-        <div className="palette-shortcuts flex-[none] items-center gap-fixed-20 [border-top:theme(--spacing-fixed-1)_solid_var(--border)] p-[theme(--spacing-fixed-10)_calc(var(--palette-inset)_+_theme(--spacing-fixed-6))] [font-size:var(--text-sm)] text-muted-foreground">
+        <div className="palette-shortcuts flex-none items-center gap-fixed-20 [border-top:theme(--spacing-fixed-1)_solid_var(--border)] p-[theme(--spacing-fixed-10)_calc(var(--palette-inset)+theme(--spacing-fixed-6))] [font-size:var(--text-sm)] text-muted-foreground">
           <span><kbd>↑ ↓</kbd> {t("Auswählen", "Select")}</span>
           <span><kbd>↵</kbd> {t("Öffnen", "Open")}</span>
           {tabsEnabled && !split && tab === null && previewItem && (

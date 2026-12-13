@@ -19,6 +19,7 @@ import {
   matchesFilterGroup,
 } from "../modules/database-model/database-filters";
 import { mapAsync } from "../modules/shared/each-async";
+import { createdResult } from "./helpers/created-result";
 const condition = (field: string, op: Filter["op"], value = "") => ({
   kind: "condition" as const,
   field,
@@ -46,7 +47,7 @@ const fields: Field[] = [
   { id: "priority", name: "Priority", type: "number" },
   { id: "date", name: "Due", type: "date" },
 ];
-function sample(id: string, cells: Record<string, unknown>, position = 0): Row {
+function sample(id: string, cells: Row["cells"], position = 0): Row {
   return {
     id,
     page_id: "page",
@@ -242,7 +243,7 @@ test("schema rejects deep and oversized filter trees before recursive evaluation
     filterGroupSchema.safeParse({
       kind: "group",
       join: "and",
-      rules: [condition("title", "eval" as any, "x")],
+      rules: [{ kind: "condition", field: "title", op: "eval", value: "x" }],
     }).success,
     false,
   );
@@ -278,16 +279,16 @@ const owner = await user("owner"),
   wid = await createWorkspace(owner.id, "Advanced filters"),
   boot = await bootstrap(owner, wid);
 await run("INSERT INTO members VALUES(?,?,?)", wid, viewer.id, "viewer");
-const act = async (body: Record<string, unknown>, user = owner): Promise<any> =>
+const act = async <Input extends { action: string }>(body: Input, user = owner): Promise<any> =>
   await command(user, body);
 async function create() {
-  return (await act({
+  return createdResult(await act({
     action: "page.create",
     workspaceId: wid,
     spaceId: boot.spaces[0].id,
     title: "Filtered database",
     kind: "database",
-  })).id as string;
+  })).id;
 }
 async function schema(
   pageId: string,
@@ -309,12 +310,13 @@ async function fixture() {
   await schema(page, { filterGroup: tree });
   const ids = await mapAsync(sampleRows, 
     async (r) =>
-      (await act({ action: "row.create", pageId: page, cells: r.cells })).id as string,
+      createdResult(await act({ action: "row.create", pageId: page, cells: r.cells })).id,
   );
   return { page, ids };
 }
 async function visible(pageId: string) {
-  const d = (await pageData(owner, pageId)) as any;
+  const d = await pageData(owner, pageId);
+  if (!("database" in d) || !d.database) throw new Error("Expected database page");
   return queryRows(
     d.rows,
     d.database.fields,
@@ -374,8 +376,10 @@ test("API guards versions, permissions, unknown fields and conflicting formats; 
   );
   assert.deepEqual(await visible(page), ["Beta"]);
   assert.deepEqual((await database(page)).views[0].sorts, []);
+  const nested = (await database(page)).views[0].filterGroup!.rules[1];
+  if (nested.kind !== "group") throw new Error("Expected group");
   assert.equal(
-    ((await database(page)).views[0].filterGroup!.rules[1] as FilterGroup).rules.length,
+    nested.rules.length,
     1,
   );
 });
@@ -415,12 +419,12 @@ test("relation-filter values remap through copies, templates, JSON and ZIP snaps
       action: "row.create",
       pageId: page,
       cells: { title: "Referenced" },
-    })).id,
-    b = (await act({
-      action: "row.create",
-      pageId: page,
-      cells: { title: "Match", link: [a] },
     })).id;
+  await act({
+    action: "row.create",
+    pageId: page,
+    cells: { title: "Match", link: [a] },
+  });
   const group: FilterGroup = {
     kind: "group",
     join: "or",
@@ -430,8 +434,10 @@ test("relation-filter values remap through copies, templates, JSON and ZIP snaps
   await act({ action: "page.snapshot", pageId: page });
   const clone = (await act({ action: "page.duplicate", pageId: page })).id;
   assert.deepEqual(await visible(clone), ["Match"]);
+  const copied = (await database(clone)).views[0].filterGroup!.rules[0];
+  if (copied.kind !== "condition") throw new Error("Expected condition");
   assert.notEqual(
-    ((await database(clone)).views[0].filterGroup!.rules[0] as Filter).value,
+    copied.value,
     a,
   );
   const templateName = `Filter template ${id()}`,
@@ -500,8 +506,10 @@ test("relation-filter values remap through copies, templates, JSON and ZIP snaps
     templateId: restoredTemplate,
   })).id;
   assert.deepEqual(await visible(destInstance), ["Match"]);
+  const original = (await database(page)).views[0].filterGroup!.rules[0];
+  if (original.kind !== "condition") throw new Error("Expected condition");
   assert.equal(
-    ((await database(page)).views[0].filterGroup!.rules[0] as Filter).value,
+    original.value,
     a,
   );
 });

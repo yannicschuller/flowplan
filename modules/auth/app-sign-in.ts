@@ -13,6 +13,7 @@
 // covers it) within a few seconds, the page says so and reports it to the
 // instance's log (POST /api/auth/app-sign-in-report). Not on iOS: its sign-in
 // sheet does not hide the page, and the app answers only once it closes.
+import { z } from "zod/mini";
 import { nativeApp } from "@/modules/ui/native-app";
 
 export type AppSignInVia = "sso" | null;
@@ -20,11 +21,12 @@ export type AppSignInFailure = { reason: "no-answer" } | { reason: "failed"; sta
 
 export const APP_SIGN_IN_WAIT_MS = 6000;
 
+const signInBridge = z.function();
 export function appSignInAction(
   app: { signIn?: unknown } | undefined = nativeApp(),
-  agent: string = typeof navigator === "undefined" ? "" : navigator.userAgent,
+  agent: string = globalThis.navigator === undefined ? "" : navigator.userAgent,
 ): "bridge" | "link" | null {
-  if (app && typeof app.signIn === "function") return "bridge";
+  if (app && signInBridge.safeParse(app.signIn).success) return "bridge";
   return /Flowplan(Desktop|Mobile)\//.test(agent) ? "link" : null;
 }
 
@@ -35,30 +37,31 @@ export function appVersionOf(agent: string) {
   return /\bFlowplanMobile\/([\w.-]{1,20})/.exec(agent)?.[1] || "";
 }
 
-type Env = {
+type Env<Timer> = {
   app?: { signIn?: (via: AppSignInVia) => void } | undefined;
   agent: string;
   target: Pick<Window, "addEventListener" | "removeEventListener">;
   visible: () => boolean;
-  setTimer: (run: () => void, ms: number) => unknown;
-  clearTimer: (timer: unknown) => void;
+  setTimer: (run: () => void, ms: number) => Timer;
+  clearTimer: (timer: Timer) => void;
   report: (body: Record<string, string>) => void;
 };
 
-const browserEnv = (): Env => ({
-  app: nativeApp() as Env["app"],
+const browserEnv = (): Env<ReturnType<typeof setTimeout>> => ({
+  app: nativeApp(),
   agent: navigator.userAgent,
   target: window,
   visible: () => document.visibilityState === "visible",
   setTimer: (run, ms) => setTimeout(run, ms),
-  clearTimer: (timer) => clearTimeout(timer as ReturnType<typeof setTimeout>),
-  report: (body) =>
-    void fetch("/api/auth/app-sign-in-report", {
+  clearTimer: (timer) => clearTimeout(timer),
+  report: (body) => {
+    fetch("/api/auth/app-sign-in-report", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(body),
       keepalive: true,
-    }).catch(() => {}),
+    }).catch(() => {});
+  },
 });
 
 // Starts the hand-off. "bridge": the caller prevents the link's navigation;
@@ -68,11 +71,15 @@ const browserEnv = (): Env => ({
 export function startAppSignIn(
   via: AppSignInVia,
   done: (failure: AppSignInFailure | null) => void,
-  env: Env = browserEnv(),
+  env: Env<unknown> | undefined = undefined,
 ): "bridge" | "link" {
+  return env === undefined ? handOff(via, done, browserEnv()) : handOff(via, done, env);
+}
+
+function handOff<Timer>(via: AppSignInVia, done: (failure: AppSignInFailure | null) => void, env: Env<Timer>): "bridge" | "link" {
   let how: "bridge" | "link" = appSignInAction(env.app, env.agent) === "bridge" ? "bridge" : "link";
   let finished = false,
-    timer: unknown = null;
+    timer: Timer | null = null;
   const finish = (failure: AppSignInFailure | null) => {
     if (finished) return;
     finished = true;
@@ -94,8 +101,9 @@ export function startAppSignIn(
     }
     done(failure);
   };
-  const answer = (event: Event) => {
-    const detail = (event as CustomEvent).detail as { status?: unknown; stage?: unknown; error?: unknown } | null;
+  type SignInEvent = Event & { detail?: { status?: unknown; stage?: unknown; error?: unknown } | null };
+  const answer = (event: SignInEvent) => {
+    const detail = event.detail;
     if (detail?.status === "opened") finish(null);
     else if (detail?.status === "failed")
       finish({ reason: "failed", stage: String(detail.stage || "").slice(0, 60), error: String(detail.error || "").slice(0, 240) });

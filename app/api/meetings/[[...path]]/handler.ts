@@ -63,7 +63,7 @@ function error(e: unknown) {
     {
       error: e instanceof HttpError ? e.message : "Die Anfrage konnte nicht verarbeitet werden.",
       // A copied block: the editor gives it its own id and tries again.
-      ...(e instanceof HttpError && e.message === MEETING_COPY ? { code: MEETING_COPY_CODE } : {}),
+      ...(e instanceof HttpError && e.message === MEETING_COPY && { code: MEETING_COPY_CODE }),
     },
     { status },
   );

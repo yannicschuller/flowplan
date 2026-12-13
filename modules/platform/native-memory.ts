@@ -19,6 +19,7 @@
 //
 // Nothing personal: the kind is a fixed code (job.import, duty.file-text,
 // thread.export.markdown …) – never a file name, label or account.
+import { z } from "zod";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { answerPeers, askPeers, multiProcess, processIndex } from "./cluster/processes";
 
@@ -50,7 +51,7 @@ export type NativeGrowth = {
 type Memory = { rss: number; heapTotal: number; external: number };
 type Running = { overlapped: boolean };
 type State = { entries: NativeGrowth[]; running: Set<Running>; sample: () => Memory };
-const holder = globalThis as unknown as { flowplanNativeGrowth?: State };
+const holder: typeof globalThis & { flowplanNativeGrowth?: State } = globalThis;
 const state = (): State => (holder.flowplanNativeGrowth ??= { entries: [], running: new Set(), sample: () => process.memoryUsage() });
 // Work measured inside other measured work (an export's worker thread job
 // inside its background job) counts with the outer one.
@@ -119,12 +120,13 @@ export const ownNativeGrowth = (now = Date.now()) => keepTop(state().entries, no
 
 // The entries of every process of this host (the others asked over the
 // supervisor's channel), the KEEP that grew most.
+const growthKind = z.string();
 export async function nativeGrowthTop(now = Date.now()): Promise<NativeGrowth[]> {
   const own = ownNativeGrowth(now);
   if (!multiProcess()) return own;
   const peers = await askPeers<NativeGrowth[] | null>("native-growth", null, 800);
   const all = [...own];
-  for (const list of peers) if (Array.isArray(list)) for (const e of list) if (e && typeof e.kind === "string" && Number.isFinite(e.growth)) all.push(e);
+  for (const list of peers) if (Array.isArray(list)) for (const e of list) if (e && growthKind.safeParse(e.kind).success && Number.isFinite(e.growth)) all.push(e);
   return keepTop(all, now);
 }
 answerPeers("native-growth", () => ownNativeGrowth());

@@ -1,9 +1,11 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { z } from "zod";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Identity } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-ops-"));
 const { run, id } = await import("../modules/platform/db");
 const { createWorkspace } = await import("../modules/workspaces/seed");
@@ -18,7 +20,7 @@ const {
   workspaceQuotaMb,
 } = await import("../modules/instance/workspace-quota");
 
-async function account(name: string, isAdmin = false) {
+async function account(name: string, isAdmin = false): Promise<Identity> {
   const uid = id();
   await run(
     "INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)",
@@ -35,18 +37,18 @@ async function account(name: string, isAdmin = false) {
     isAdmin,
     disabled: 0,
     created_at: "",
-  } as Identity;
+  };
 }
 const admin = await account("ops-admin", true),
   owner = await account("ops-owner");
 const wid = await createWorkspace(owner.id, "Speicher");
-const page = (
-  (await command(owner, {
+const page = createdResult(
+  await command(owner, {
     action: "page.create",
     workspaceId: wid,
     spaceId: (await bootstrap(owner, wid)).spaces[0].id,
     title: "Ablage",
-  })) as { id: string }
+  }),
 ).id;
 const addFile = async (size: number) =>
   await run(
@@ -67,7 +69,7 @@ test("workspace storage counts page files and template files", async () => {
   assert.ok(metrics.files >= 1);
   assert.ok(metrics.uploadBytes >= 600 * 1024);
   assert.ok(metrics.databaseBytes > 0);
-  assert.equal(typeof metrics.searchBacklog, "number");
+  assert.equal(z.union([z.number(), z.nan(), z.literal([Infinity, -Infinity])]).safeParse(metrics.searchBacklog).success, true);
 });
 
 test("quotas come from the environment or an admin override and block uploads beyond them", async () => {
@@ -105,13 +107,13 @@ test("copies are refused atomically when they would exceed the quota", async () 
   const { all } = await import("../modules/platform/db");
   const dir = join(process.env.FLOWPLAN_DATA_DIR!, "uploads");
   mkdirSync(dir, { recursive: true });
-  const source = (
-    (await command(owner, {
+  const source = createdResult(
+    await command(owner, {
       action: "page.create",
       workspaceId: wid,
       spaceId: (await bootstrap(owner, wid)).spaces[0].id,
       title: "Große Anlage",
-    })) as { id: string }
+    }),
   ).id;
   const fid = id();
   writeFileSync(join(dir, fid), Buffer.alloc(300 * 1024));

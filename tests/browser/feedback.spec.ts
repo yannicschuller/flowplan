@@ -3,6 +3,7 @@ import { openSidebarTool } from "./sidebar-tools";
 import { randomUUID, randomBytes, createHash } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
 import { join } from "node:path";
+import { createdResult } from "../helpers/created-result";
 
 // "Feedback" (#846): the "?" at the bottom of the sidebar opens the help
 // menu with "Fehler melden", "Idee vorschlagen" and "Im Discord fragen"
@@ -39,7 +40,7 @@ const addMember = (workspaceId: string, userId: string) => {
   db.prepare("INSERT INTO members VALUES(?,?,?)").run(workspaceId, userId, "viewer");
   db.close();
 };
-async function command(page: Page, data: Record<string, unknown>) {
+async function command<Input extends { action: string }>(page: Page, data: Input) {
   const response = await page.request.post("/api/command", { headers: { origin }, data });
   expect(response.ok(), await response.text()).toBe(true);
   return response.json();
@@ -131,7 +132,7 @@ test("a form of the instance: prefilled for members, a message for others, hidde
     // (The first visit makes the personal workspace.)
     expect((await admin.page.request.get(`${origin}/`)).ok()).toBe(true);
     const boot = await (await admin.page.request.get("/api/bootstrap")).json();
-    const pageId = (await command(admin.page, { action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title: "Feedback", kind: "database" })).id as string;
+    const pageId = createdResult(await command(admin.page, { action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title: "Feedback", kind: "database" })).id;
     const read = async () => (await admin.page.request.get(`/api/pages/${pageId}`)).json();
     const d = (await read()).database;
     await command(admin.page, {

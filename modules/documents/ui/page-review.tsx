@@ -5,8 +5,11 @@
 // Verified pages (#806, modules/documents/page-verification.ts): the badge "Geprüft bis …"
 // once the owner confirmed the review. Archived pages (modules/document-model/page-archive.ts):
 // the banner "Archiviert – Wiederherstellen".
+import { documentFailed, useDocumentScope } from "./document-action";
 import { DatePart } from "@/modules/ui/ui/date-part";
-import { useEffect, useId, useState } from "react";
+import { useId, useState } from "react";
+import { useQuerySession } from "@/modules/ui/ui/query-boundary";
+import { useSubscription } from "@/modules/ui/ui/effects";
 import { Archive, SealCheck, SealWarning } from "@phosphor-icons/react";
 import { useLocale, useT } from "@/modules/i18n/ui/i18n";
 import { localeTag } from "@/modules/i18n/i18n";
@@ -31,7 +34,7 @@ export function PageReview({ page, members, editable, act, userId }: { page: Pag
   const tag = localeTag(useLocale());
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
-  useEffect(() => {
+  useSubscription(() => {
     const listen = (e: Event) => (e as CustomEvent<string>).detail === page.id && setOpen(true);
     window.addEventListener("flowplan:page-review", listen);
     return () => window.removeEventListener("flowplan:page-review", listen);
@@ -45,6 +48,8 @@ export function PageReview({ page, members, editable, act, userId }: { page: Pag
     setBusy(true);
     try {
       await act({ action: "page.unarchive", pageId: page.id });
+    } catch (error) {
+      documentFailed(error);
     } finally {
       setBusy(false);
     }
@@ -62,7 +67,7 @@ export function PageReview({ page, members, editable, act, userId }: { page: Pag
             )}
           </span>
           {editable && (
-            <button type="button" className="button compact" disabled={busy} onClick={() => void restore()}>
+            <button type="button" className="button compact" disabled={busy} onClick={restore}>
               {t("Wiederherstellen", "Restore")}
             </button>
           )}
@@ -98,18 +103,20 @@ export function PageReview({ page, members, editable, act, userId }: { page: Pag
               <button type="button" className="text-button" onClick={() => setOpen(true)}>
                 {t("Ändern", "Change")}
               </button>
-              <button type="button" className="button compact" onClick={() => void act({ action: "page.review", pageId: page.id, done: true })}>
+              <button type="button" className="button compact" onClick={() => act({ action: "page.review", pageId: page.id, done: true }).catch(documentFailed)}>
                 {isOwner ? t("Als geprüft markieren", "Mark as verified") : t("Geprüft", "Reviewed")}
               </button>
             </>
           )}
         </div>
       )}
-      {open && <PageReviewDialog page={page} members={members} editable={editable} act={act} isOwner={isOwner} onClose={() => setOpen(false)} />}
+      {open && <PageReviewDialog key={page.id} page={page} members={members} editable={editable} act={act} isOwner={isOwner} onClose={() => setOpen(false)} />}
       <PageAliases page={page} editable={editable} act={act} />
     </>
   );
 }
+
+const reviewWrites = new Map<string, Promise<void>>();
 
 function PageReviewDialog({ page, members, editable, act, onClose, isOwner }: { page: Page; members: Member[]; editable: boolean; act: Act; onClose: () => void; isOwner: boolean }) {
   const t = useT();
@@ -119,26 +126,41 @@ function PageReviewDialog({ page, members, editable, act, onClose, isOwner }: { 
   const [every, setEvery] = useState(page.review_every_days ? String(page.review_every_days) : "");
   const [busy, setBusy] = useState(false);
   const candidates = members.filter((m) => !m.guest && !m.disabled);
+  const session = useQuerySession();
+  const current = useDocumentScope(page.id);
   const save = async (clear = false) => {
+    if (busy || session?.signal.aborted) return;
     setBusy(true);
-    try {
+    const key = JSON.stringify([session?.accountId, page.id]);
+    const previous = reviewWrites.get(key);
+    const submit = async () => {
+      if (session?.signal.aborted) return;
       const days = Math.round(Number(every));
       const everyDays = clear || !every || !Number.isFinite(days) || days < 1 ? null : Math.min(3650, days);
       if ((ownerId || null) !== (page.owner_id || null) || clear)
         if (!(await act({ action: "page.owner", pageId: page.id, ownerId: clear ? null : ownerId || null }))) return;
+      if (session?.signal.aborted) return;
       if (!(await act({ action: "page.review", pageId: page.id, reviewAt: clear ? null : reviewAt || null, everyDays }))) return;
-      onClose();
+      if (current() && !session?.signal.aborted) onClose();
+    };
+    const write = previous ? previous.then(submit, submit) : submit();
+    reviewWrites.set(key, write);
+    try {
+      await write;
+    } catch (error) {
+      if (current() && !session?.signal.aborted) documentFailed(error);
     } finally {
-      setBusy(false);
+      if (reviewWrites.get(key) === write) reviewWrites.delete(key);
+      if (current()) setBusy(false);
     }
   };
   return (
     <Modal open sheet title={t("Besitzer und Prüfung", "Owner and review")} onClose={onClose}>
       <form
-        className="page-review-form [display:grid] gap-fixed-12"
+        className="page-review-form display-grid gap-fixed-12"
         onSubmit={(e) => {
           e.preventDefault();
-          void save();
+          save().catch(documentFailed);
         }}
       >
         <p className="muted">
@@ -149,7 +171,7 @@ function PageReviewDialog({ page, members, editable, act, onClose, isOwner }: { 
         </p>
         <SettingsGroup>
           <SettingsRow label={t("Besitzer", "Owner")}>
-            <Select aria-label={t("Besitzer", "Owner")} value={ownerId} disabled={!editable} onChange={(e) => setOwnerId(e.target.value)}>
+            <Select aria-label={t("Besitzer", "Owner")} value={ownerId} disabled={!editable || busy} onChange={(e) => setOwnerId(e.target.value)}>
               <option value="">{t("Niemand", "Nobody")}</option>
               {candidates.map((m) => (
                 <option key={m.id} value={m.id}>
@@ -161,7 +183,7 @@ function PageReviewDialog({ page, members, editable, act, onClose, isOwner }: { 
         </SettingsGroup>
         <SettingsGroup title={t("Prüfung", "Review")}>
           <SettingsRow label={t("Nächste Prüfung am", "Next review on")} htmlFor={`${id}-at`}>
-            <DatePart id={`${id}-at`} type="date" value={reviewAt} disabled={!editable} onChange={(e) => setReviewAt(e.target.value)} />
+            <DatePart id={`${id}-at`} type="date" value={reviewAt} disabled={!editable || busy} onChange={(e) => setReviewAt(e.target.value)} />
           </SettingsRow>
           <SettingsRow label={t("Danach alle … Tage", "Then every … days")} htmlFor={`${id}-every`}>
             <input
@@ -173,7 +195,7 @@ function PageReviewDialog({ page, members, editable, act, onClose, isOwner }: { 
               inputMode="numeric"
               placeholder={t("einmalig", "once")}
               value={every}
-              disabled={!editable}
+              disabled={!editable || busy}
               onChange={(e) => setEvery(e.target.value)}
             />
           </SettingsRow>
@@ -182,7 +204,7 @@ function PageReviewDialog({ page, members, editable, act, onClose, isOwner }: { 
               name={`${id}-preset`}
               label={t("Schnellwahl", "Quick choice")}
               value={every}
-              disabled={!editable}
+              disabled={!editable || busy}
               onPick={setEvery}
               options={[
                 { value: "", title: t("einmalig", "once") },
@@ -193,7 +215,7 @@ function PageReviewDialog({ page, members, editable, act, onClose, isOwner }: { 
         </SettingsGroup>
         {/* The owner confirms the review whenever they checked the page (#806). */}
         {editable && isOwner && page.review_at && (
-          <p className="page-review-verify [display:grid] justify-items-start gap-fixed-4 m-[0] [font-size:var(--text-md)]">
+          <p className="page-review-verify display-grid justify-items-start gap-fixed-4 m-[0] [font-size:var(--text-md)]">
             <button
               type="button"
               className="button"
@@ -201,7 +223,9 @@ function PageReviewDialog({ page, members, editable, act, onClose, isOwner }: { 
               onClick={async () => {
                 setBusy(true);
                 try {
-                  if (await act({ action: "page.review", pageId: page.id, done: true })) onClose();
+                  if (await act({ action: "page.review", pageId: page.id, done: true }) && current()) onClose();
+                } catch (error) {
+                  documentFailed(error);
                 } finally {
                   setBusy(false);
                 }
@@ -216,7 +240,7 @@ function PageReviewDialog({ page, members, editable, act, onClose, isOwner }: { 
         )}
         <div className="modal-actions">
           {editable && (page.owner_id || page.review_at || page.review_every_days) && (
-            <button type="button" className="button page-review-remove" disabled={busy} onClick={() => void save(true)}>
+            <button type="button" className="button page-review-remove" disabled={busy} onClick={() => save(true)}>
               {t("Entfernen", "Remove")}
             </button>
           )}

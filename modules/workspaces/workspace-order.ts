@@ -22,18 +22,23 @@ export const workspaceOrderInput = z.object({
 });
 
 // The stored value as a list of ids: anything unreadable is no order.
-export function workspaceOrderOf(value: unknown): string[] {
-  let list: unknown = value;
-  if (typeof value === "string") {
+const workspaceId = z.string().min(1).max(64);
+export function workspaceOrderOf(value: string | readonly unknown[] | null | undefined): string[] {
+  let list = value;
+  const text = z.string().safeParse(value);
+  if (text.success) {
     try {
-      list = JSON.parse(value);
+      list = JSON.parse(text.data);
     } catch {
       return [];
     }
   }
   if (!Array.isArray(list)) return [];
   const seen = new Set<string>();
-  for (const id of list) if (typeof id === "string" && id && id.length <= 64) seen.add(id);
+  for (const id of list) {
+    const parsed = workspaceId.safeParse(id);
+    if (parsed.success) seen.add(parsed.data);
+  }
   return [...seen].slice(0, WORKSPACE_ORDER_MAX);
 }
 

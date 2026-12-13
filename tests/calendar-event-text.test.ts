@@ -10,8 +10,9 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { randomBytes } from "node:crypto";
-import type { Field, Identity } from "../modules/shared/types";
+import type { Field, Identity, Page, Row, View } from "../modules/shared/types";
 import { CalDavMock } from "./caldav-server-mock";
+import { createdResult } from "./helpers/created-result";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-event-text-"));
 process.env.APP_URL = "https://flowplan.test";
@@ -29,7 +30,7 @@ sync.calendarSyncTesting({ sleep: async () => {} });
 
 /* ---------- The formatter ---------- */
 
-const f = (id: string, type: Field["type"], extra: Partial<Field> = {}): Field => ({ id, name: id[0].toUpperCase() + id.slice(1), type, ...extra }) as Field;
+const f = (id: string, type: Field["type"], extra: Partial<Field> = {}): Field => ({ id, name: id[0].toUpperCase() + id.slice(1), type, ...extra });
 
 test("title styles: brackets, hash, suffix; values of all chosen properties in order", () => {
   assert.deepEqual(text.titleAffix("brackets", ["POST", "Review"]), { prefix: "[POST, Review] ", suffix: "" });
@@ -132,11 +133,11 @@ const owner = await user("Owner"),
 const wid = await createWorkspace(owner.id, "Events"),
   boot = await bootstrap(owner, wid);
 await run("INSERT INTO members VALUES(?,?,?)", wid, viewer.id, "viewer");
-const act = async (body: Record<string, unknown>, who = owner): Promise<any> => await command(who, body);
-const newDatabase = async (title: string) => (await act({ action: "page.create", workspaceId: wid, spaceId: boot.spaces[0].id, kind: "database", title })).id as string;
+const act = async <Input extends { action: string }>(body: Input, who = owner): Promise<any> => await command(who, body);
+const newDatabase = async (title: string) => createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: boot.spaces[0].id, kind: "database", title })).id;
 
 const clients = await newDatabase("Kunden");
-const acme = (await act({ action: "row.create", pageId: clients, cells: { title: "ACME" } })).id as string;
+const acme = createdResult(await act({ action: "row.create", pageId: clients, cells: { title: "ACME" } })).id;
 const pageId = await newDatabase("Projekte");
 const fields = [
   { id: "title", name: "Title", type: "text" },
@@ -147,7 +148,7 @@ const fields = [
   { id: "lead", name: "Lead", type: "person" },
   { id: "secret", name: "Budget", type: "text", access: { read: "editors" } },
 ];
-const calendarView = (eventText?: unknown) => ({
+const calendarView = (eventText?: View["eventText"]) => ({
   id: "cal",
   name: "Kalender",
   type: "calendar",
@@ -155,19 +156,19 @@ const calendarView = (eventText?: unknown) => ({
   calendar: { mode: "month", timeZone: "Europe/Berlin" },
   filters: [],
   sorts: [],
-  ...(eventText ? { eventText } : {}),
+  ...(!!eventText && { eventText }),
 });
-async function setView(eventText?: unknown) {
+async function setView(eventText?: View["eventText"]) {
   await act({ action: "database.update", pageId, version: (await database(pageId)).version, fields, views: [calendarView(eventText)] });
 }
 await setView();
-const deliverable = (
+const deliverable = createdResult(
   await act({
     action: "row.create",
     pageId,
     cells: { title: "Deliverable", start: "2026-10-06T08:00Z", status: "POST", tags: ["Review"], client: [acme], lead: owner.id, secret: "40k, intern" },
   })
-).id as string;
+).id;
 await replaceRowDocument(deliverable, "<p>Erste Zeile</p><p>Zweite; mit Komma, ja</p>", owner.id);
 const version = async (rid: string) => (await one<{ version: number }>("SELECT version FROM rows WHERE id=?", rid))!.version;
 const cells = async (rid: string) => JSON.parse((await one<{ cells: string }>("SELECT cells FROM rows WHERE id=?", rid))!.cells);
@@ -225,7 +226,7 @@ test("default: no setting, events exactly as before (feed and CalDAV)", async ()
   assert.equal(etag, `"${await version(deliverable)}-${deliverable.slice(0, 8)}"`);
   // A style alone, or properties that no longer exist, add nothing: byte for byte the same.
   const stamp = (s: string) => s.replace(/DTSTAMP:\d{8}T\d{6}Z/g, "DTSTAMP");
-  for (const setting of [{ style: "hash" }, { title: ["gone"], description: ["title"] }]) {
+  for (const setting of [{ style: "hash" as const }, { title: ["gone"], description: ["title"] }]) {
     await setView(setting);
     assert.equal(stamp(await ownerFeed()), stamp(feed), JSON.stringify(setting));
     const again = await getEvent();
@@ -253,7 +254,7 @@ test("subscription: properties in title and description, escaped, only what the 
   await setView({ title: ["status", "tags"], style: "hash" });
   assert.equal(prop(await ownerFeed(), deliverable, "SUMMARY"), "#POST #Review Deliverable");
   await setView({ title: ["tags", "status"], style: "suffix", description: ["tags"] });
-  const plain = (await act({ action: "row.create", pageId, cells: { title: "Ohne Tags", start: "2026-10-07" } })).id as string;
+  const plain = createdResult(await act({ action: "row.create", pageId, cells: { title: "Ohne Tags", start: "2026-10-07" } })).id;
   const suffixed = await ownerFeed();
   assert.equal(prop(suffixed, deliverable, "SUMMARY"), "Deliverable (Review\\, POST)");
   assert.equal(prop(suffixed, plain, "SUMMARY"), "Ohne Tags");
@@ -341,13 +342,12 @@ const mock = new CalDavMock(username, password);
 await mock.start();
 after(async () => await mock.stop());
 const soon = (days: number) => new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10);
-const compact = (date: string) => date.replace(/-/g, "");
 
 test("sync: the event carries the properties, changes go out, edits come back without them", async () => {
   const connection = await sync.connectCalDav(owner, { url: mock.origin, username, password });
   const day = soon(3);
   await setView({ title: ["status", "tags"], style: "brackets", description: ["status", "client"] });
-  const task = (await act({ action: "row.create", pageId, cells: { title: "Shooting", start: `${day}T08:00Z`, status: "POST", tags: ["Review"], client: [acme] } })).id as string;
+  const task = createdResult(await act({ action: "row.create", pageId, cells: { title: "Shooting", start: `${day}T08:00Z`, status: "POST", tags: ["Review"], client: [acme] } })).id;
   await replaceRowDocument(task, "<p>Kamera mitnehmen</p>", owner.id);
   const mapping = (await act({ action: "calendarSync.map", connectionId: connection.id, pageId, viewId: "cal", calendarId: mock.calendarUrl("work"), calendarName: "Arbeit" })).id;
   let result = await sync.syncCalendarMapping(mapping);
@@ -428,14 +428,17 @@ test("sync: a property the connecting person may not read never goes out", async
     fields: fields.map((field) => (field.id === "secret" ? { ...field, access: { read: "owners" } } : field)),
     views: [calendarView({ title: ["secret", "status"], description: ["secret", "status"] })],
   });
+  const row = await one<Omit<Row, "cells">>("SELECT * FROM rows WHERE id=?", deliverable);
+  const page = await one<Page>("SELECT * FROM pages WHERE id=?", pageId);
+  assert.ok(row && page);
   const local = sync.localContent(
-    { id: deliverable, cells: { title: "X", start: "2026-10-06", status: "POST", secret: "geheim" }, content: "" } as never,
+    { ...row, id: deliverable, cells: { title: "X", start: "2026-10-06", status: "POST", secret: "geheim" }, content: "" },
     (await database(pageId)).fields,
     (await database(pageId)).views[0],
     "UTC",
     await (await import("../modules/calendar/calendar-event-context")).eventDecor(
       { ...editor, groups: [], isAdmin: false },
-      (await one("SELECT * FROM pages WHERE id=?", pageId)) as never,
+      page,
       (await database(pageId)).fields,
       (await database(pageId)).views[0],
       "UTC",

@@ -9,11 +9,11 @@
 export interface MarkdownExportPort {}
 type Name = keyof MarkdownExportPort & string;
 
-const OWNERS: { [K in Name]: string } = {
+const OWNERS = {
   exportMarkdown: "@/modules/import-export/markdown-export",
-};
+} satisfies { [K in Name]: string };
 
-const holder = globalThis as unknown as { flowplanMarkdownExportPort?: Partial<MarkdownExportPort> };
+const holder: typeof globalThis & { flowplanMarkdownExportPort?: Partial<MarkdownExportPort> } = globalThis;
 
 export function registerMarkdownExportPort<K extends Name>(name: K, fn: MarkdownExportPort[K]): void {
   (holder.flowplanMarkdownExportPort ??= {})[name] = fn;
@@ -33,7 +33,7 @@ export class MarkdownExportPortNotRegisteredError extends Error {
 function registered<K extends Name>(name: K): MarkdownExportPort[K] {
   const fn = holder.flowplanMarkdownExportPort?.[name];
   if (!fn) throw new MarkdownExportPortNotRegisteredError(name);
-  return fn as MarkdownExportPort[K];
+  return fn;
 }
 
 export const exportMarkdown: MarkdownExportPort["exportMarkdown"] = async (...args) => await registered("exportMarkdown")(...args);

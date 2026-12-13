@@ -118,7 +118,7 @@ export function transcriptionDefaults(): TranscriptionDefaults {
 export const mediaServerDefault = (env: Record<string, string | undefined> = process.env) => !/^(0|off|false|no)$/i.test(env.CALLS_DEFAULT_MEDIA_SERVER?.trim() || "");
 export type GroupLimitRule = { target: string; limits: GroupLimits };
 
-const clean = <T extends object>(limits: T) => Object.fromEntries(Object.entries(limits).filter(([, v]) => v !== null && v !== undefined)) as T;
+const clean = (limits: UserLimits): UserLimits => Object.fromEntries(Object.entries(limits).filter(([, v]) => v !== null && v !== undefined));
 const parseLimits = (raw: string | null | undefined): UserLimits => {
   try {
     const parsed = userLimitsSchema.safeParse(JSON.parse(raw || "{}"));
@@ -143,7 +143,10 @@ const parseGroupLimits = (raw: string | null | undefined): GroupLimits => {
     return {};
   }
 };
-const isAddon = (l: GroupLimits) => l.storageMode === "add" && typeof l.storageMb === "number" && l.storageMb > 0;
+const isAmount = (value: UserLimits[UserLimitField]): value is number =>
+  Number.isFinite(value) || Number.isNaN(value) || value === Infinity || value === -Infinity;
+const isLimit = (value: UserLimits[UserLimitField]): value is number | boolean => value === true || value === false || isAmount(value);
+const isAddon = (l: GroupLimits) => l.storageMode === "add" && isAmount(l.storageMb) && l.storageMb > 0;
 // Prepared once, like ownLimits.
 const groupLimitRows = prepared(() => orm.select({ target: groupLimitsTable.target, limits: groupLimitsTable.limits }).from(groupLimitsTable).orderBy(asc(groupLimitsTable.target)).prepare("group_limits"));
 export async function groupLimitRules(): Promise<GroupLimitRule[]> {
@@ -153,13 +156,16 @@ export async function groupLimitRules(): Promise<GroupLimitRule[]> {
     return [];
   }
 }
+function completeLimits<T extends Record<UserLimitField, number | boolean | LimitSource>>(values: Partial<T>): values is T {
+  return USER_LIMIT_FIELDS.every((field) => Object.hasOwn(values, field));
+}
 // More is more generous; 0 (storage, workspaces, transcription, public
 // links per day) is unlimited; for live transcription and the media
 // server "on" is more generous; for the wait before sharing publicly fewer
 // days are.
 const generous = (a: number, b: number) => (a === 0 || b === 0 ? 0 : Math.max(a, b));
 const moreGenerous = (best: number | boolean, v: number | boolean, field?: UserLimitField) =>
-  typeof best === "boolean" || typeof v === "boolean"
+  !isAmount(best) || !isAmount(v)
     ? v === true && best !== true
     : field === "publicMinAgeDays"
       ? v < best
@@ -177,15 +183,19 @@ export function resolveUserLimits(
   // In a fixed order: among equal values the first key decides.
   const mine = rules.filter((r) => groups.includes(r.target)).sort((a, b) => a.target.localeCompare(b.target));
   const addons: LimitAddon[] = mine.filter((r) => isAddon(r.limits)).map((r) => ({ group: r.target, mb: r.limits.storageMb! }));
-  const values = {} as Record<UserLimitField, number | boolean>;
-  const sources = {} as Record<UserLimitField, LimitSource>;
+  const values: Partial<EffectiveLimits> = {};
+  const sources: Partial<Record<UserLimitField, LimitSource>> = {};
+  const assign = <K extends UserLimitField>(field: K, value: EffectiveLimits[K], source: LimitSource) => {
+    values[field] = value;
+    sources[field] = source;
+    return source;
+  };
   for (const field of USER_LIMIT_FIELDS) {
     const value = own[field];
-    if (typeof value === "number" || typeof value === "boolean") {
-      values[field] = value;
-      sources[field] = { from: "user", group: null };
+    if (isLimit(value)) {
+      const source = assign(field, value, { from: "user", group: null });
       // An explicit value for the person: add-ons are not added.
-      if (field === "storageMb" && addons.length) sources[field].ignoredAddons = addons;
+      if (field === "storageMb" && addons.length) source.ignoredAddons = addons;
       continue;
     }
     let best: { value: number | boolean; group: string } | null = null;
@@ -193,19 +203,19 @@ export function resolveUserLimits(
       // Add-on storage (and an add-on without a value) is no limit.
       if (field === "storageMb" && r.limits.storageMode === "add") continue;
       const v = r.limits[field];
-      if (typeof v !== "number" && typeof v !== "boolean") continue;
+      if (!isLimit(v)) continue;
       if (!best || moreGenerous(best.value, v, field)) best = { value: v, group: r.target };
     }
-    values[field] = best ? best.value : fallback[field];
-    sources[field] = best ? { from: "group", group: best.group } : { from: "default", group: null };
+    const source = assign(field, best ? best.value : fallback[field], best ? { from: "group", group: best.group } : { from: "default", group: null });
     // Add-ons on top of a limited base; unlimited stays unlimited.
     if (field === "storageMb" && addons.length && values[field] !== 0) {
-      const base = values[field] as number;
-      sources[field] = { ...sources[field], base, addons };
+      const base = values[field] ?? fallback[field];
+      sources[field] = { ...source, base, addons };
       values[field] = base + addons.reduce((sum, a) => sum + a.mb, 0);
     }
   }
-  return { values: values as EffectiveLimits, sources };
+  if (!completeLimits(values) || !completeLimits(sources)) throw new Error("Incomplete user limits");
+  return { values, sources };
 }
 export async function userLimitDetails(userId: string) {
   const own = await storedUserLimits(userId);
@@ -218,7 +228,7 @@ export async function userLimitDetails(userId: string) {
 export async function effectiveUserLimits(userId: string): Promise<EffectiveLimits> {
   return (await userLimitDetails(userId)).values;
 }
-export async function setUserLimits(userId: string, input: unknown) {
+export async function setUserLimits(userId: string, input: Parameters<typeof userLimitsSchema.parse>[0]) {
   const limits = userLimitsSchema.parse(input);
   const clean = Object.fromEntries(Object.entries(limits).filter(([, v]) => v !== null && v !== undefined));
   if (!(await changes(orm.update(usersTable).set({ limits: Object.keys(clean).length ? JSON.stringify(clean) : null }).where(eq(usersTable.id, userId)))))
@@ -305,7 +315,7 @@ export async function usersUsage() {
     .from(f)
     .where(isNotNull(f.created_by))
     .groupBy(f.created_by);
-  const bytes = new Map(fileBytes.map((r) => [r.id as string, Number(r.n)]));
+  const bytes = new Map(fileBytes.map((r) => [r.id, Number(r.n)]));
   const owned = new Map((await orm.select({ id: m.user_id, n: count() }).from(m).where(eq(m.role, "owner")).groupBy(m.user_id)).map((r) => [r.id, Number(r.n)]));
   // Every workspace the person belongs to, in any role (the list shows the
   // count, the account's panel the names).
@@ -349,7 +359,7 @@ export const upsertGroupLimits = (target: string, limits: string, at: number) =>
     .onConflictDoUpdate({ target: groupLimitsTable.target, set: { limits: sql`excluded.limits`, updated_at: sql`excluded.updated_at` } });
 // admin.groupLimits: the limits of one group; null removes the row ({}: a
 // row without values yet – the group's members get what they would anyway).
-export async function setGroupLimits(actorId: string, raw: unknown) {
+export async function setGroupLimits(actorId: string, raw: Parameters<typeof groupLimitInput.parse>[0]) {
   const b = groupLimitInput.parse(raw);
   // 0 means unlimited for a limit; as an add-on it would mean nothing.
   if (b.limits?.storageMode === "add" && b.limits.storageMb === 0) throw new HttpError(400, "Ein Add-on braucht mindestens 1 MB.");

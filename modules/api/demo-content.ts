@@ -20,9 +20,10 @@ import { dayTitle } from "@/modules/journal/journal";
 import { indexPageTasks } from "@/modules/tasks/doc-tasks";
 import { ct } from "@/modules/platform/content-locale";
 import { colorOptions } from "@/modules/database-model/option-colors";
-import type { Field, View } from "@/modules/shared/types";
+import type { Field, Row, View } from "@/modules/shared/types";
 import type { WhiteboardItem } from "@/modules/whiteboards/whiteboard-model";
 import { mapAsync } from "@/modules/shared/each-async";
+import { util } from "zod";
 
 const day = (offset: number) => {
   const d = new Date();
@@ -41,8 +42,8 @@ const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replac
 const link = (pageId: string, text: string) => `<a href="/#page=${pageId}">${text}</a>`;
 const task = (text: string, done = false) =>
   `<li data-type="taskItem" data-checked="${done}"><label><input type="checkbox"${done ? " checked" : ""}></label><div><p>${text}</p></div></li>`;
-const view = (vid: string, name: string, type: View["type"], extra: Record<string, unknown> = {}) =>
-  ({ id: vid, name, type, filters: [], sorts: [], ...extra }) as View;
+const view = (vid: string, name: string, type: View["type"], extra: Partial<View> = {}): View =>
+  ({ id: vid, name, type, filters: [], sorts: [], ...extra });
 
 const setPage = async (pageId: string, values: Partial<typeof pagesTable.$inferInsert>) =>
   await orm.update(pagesTable).set(values).where(eq(pagesTable.id, pageId));
@@ -56,7 +57,7 @@ async function setDatabase(pageId: string, fields: Field[], views: View[], icon:
   await orm.update(databasesTable).set({ fields: JSON.stringify(fields), views: JSON.stringify(views) }).where(eq(databasesTable.page_id, pageId));
   await setPage(pageId, { icon });
 }
-async function addRow(pageId: string, user: string, position: number, cells: Record<string, unknown>, content = "") {
+async function addRow(pageId: string, user: string, position: number, cells: Row["cells"], content = "") {
   const rid = id();
   await orm.insert(rowsTable).values({ id: rid, page_id: pageId, cells: JSON.stringify(cells), position, created_by: user, updated_by: user, content });
   return rid;
@@ -73,8 +74,8 @@ async function setBoard(pageId: string, drafts: (Partial<WhiteboardItem> & { id:
       if (key !== "id")
         map.set(
           key,
-          (key === "from" || key === "to") && value && typeof value === "object"
-            ? { ...(value as object), id: ids.get((value as { id?: string }).id || "") }
+          (key === "from" || key === "to") && (util.isObject(value) || Array.isArray(value))
+            ? { ...value, id: ids.get(draft[key]?.id || "") }
             : value,
         );
     items.set(ids.get(draft.id)!, map);
@@ -176,7 +177,6 @@ export async function seedDemoShowcase(workspace: string, space: string, user: s
   const weekly = await addRow(projects, user, projectRows.length, { title: ct("Wochenplanung", "Weekly planning"), status: doing, priority: medium, start: day(0), due: day(0), tags: [], hours: 1 });
   await orm.update(rowsTable).set({ recurrence: JSON.stringify({ freq: "weekly", interval: 1, count: 8 }) }).where(eq(rowsTable.id, weekly));
   await orm.update(databasesTable).set({ fields: JSON.stringify(fields) }).where(eq(databasesTable.page_id, projects));
-  void projectIds;
 
   // ---- Whiteboard ----------------------------------------------------------
   const board = await createPage(workspace, space, user, ct("Whiteboard: Ideen sammeln", "Whiteboard: collect ideas"), "whiteboard");
@@ -235,10 +235,11 @@ export async function seedDemoShowcase(workspace: string, space: string, user: s
       { id: "sport", name: ct("Sport", "Exercise"), kind: "check" },
     ]),
   });
-  const entry = async (pageId: string, values: Record<string, unknown>, place = "") =>
+  type Trackers = { mood: number; sleep: number; sport?: boolean };
+  const entry = async (pageId: string, values: Trackers, place = "") =>
     await orm.insert(journalEntriesTable).values({ page_id: pageId, data: JSON.stringify(values), place, updated_at: Date.now() });
   await entry(yesterday, { mood: 4, sleep: 7, sport: true }, ct("Büro", "Office"));
-  const earlier: [number, string, Record<string, unknown>, string][] = [
+  const earlier: [number, string, Trackers, string][] = [
     [-2, ct("<h3>Dankbar für</h3><p>Den Kaffee mit Jana und die ruhige Zugfahrt.</p><h3>Rückblick am Abend</h3><p>Die Roadmap steht, das Team ist zufrieden.</p>", "<h3>Grateful for</h3><p>Coffee with Jana and the quiet train ride.</p><h3>Evening review</h3><p>The roadmap is done, the team is happy.</p>"), { mood: 5, sleep: 8, sport: false }, "Hamburg"],
     [-3, ct("<p>Langer Workshop-Tag. Viele Ideen auf dem Whiteboard gesammelt.</p>", "<p>Long workshop day. Collected lots of ideas on the whiteboard.</p>"), { mood: 3, sleep: 6, sport: true }, ct("Büro", "Office")],
     [-4, ct("<p>Kurzer Tag, abends Laufen an der Alster.</p>", "<p>Short day, a run along the Alster in the evening.</p>"), { mood: 4, sleep: 7.5, sport: true }, ""],

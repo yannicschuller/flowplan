@@ -1,9 +1,11 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { z } from "zod";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Identity } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-caldav-profile-"));
 process.env.APP_URL = "https://flowplan.test";
@@ -22,7 +24,7 @@ const owner = await user("owner"),
   outsider = await user("outsider");
 const wid = await createWorkspace(owner.id, "Kalender & Co"),
   boot = await bootstrap(owner, wid);
-const pageId = ((await command(owner, { action: "page.create", workspaceId: wid, spaceId: boot.spaces[0].id, kind: "database", title: "Termine <Team>" })) as { id: string }).id;
+const pageId = createdResult(await command(owner, { action: "page.create", workspaceId: wid, spaceId: boot.spaces[0].id, kind: "database", title: "Termine <Team>" })).id;
 await command(owner, {
   action: "database.update",
   pageId,
@@ -52,7 +54,7 @@ test("the settings list the person's calendar views", async () => {
 
 test("a link downloads the profile once; its accounts sign in to CalDAV", async () => {
   // The manual access of another device keeps working.
-  const manual = (await command(owner, { action: "calendar.caldav", pageId, viewId: "cal" })) as { username: string; password: string };
+  const manual = z.object({ username: z.string(), password: z.string() }).parse(await command(owner, { action: "calendar.caldav", pageId, viewId: "cal" }));
   await assert.rejects(async () => await createProfileLink(owner, { calendars: [{ pageId, viewId: "table" }] }), /Kalenderansicht/);
   await assert.rejects(async () => await createProfileLink(outsider, { calendars: [{ pageId, viewId: "cal" }] }));
   await assert.rejects(async () => await createProfileLink(owner, { calendars: [] }));

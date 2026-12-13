@@ -4,11 +4,13 @@
 // plus the notification of a person mentioned.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { z } from "zod";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import * as Y from "yjs";
 import type { Identity } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-wb-mentions-"));
 const { all, id, run } = await import("../modules/platform/db");
 const { command, bootstrap, pageData } = await import("../modules/api/api");
@@ -95,10 +97,10 @@ test("renames: mentions with the old title get the new one, own wording stays", 
   assert.equal(rich.retitleMentions(text, { pageId: PAGE }, "Plan", "Plan"), null);
 });
 
-async function account(name: string) {
+async function account(name: string): Promise<Identity> {
   const uid = id();
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${name}@example.test`);
-  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" } as Identity;
+  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" };
 }
 const b64 = (u: Uint8Array) => Buffer.from(u).toString("base64");
 
@@ -109,24 +111,26 @@ test("backlinks, graph, renames, deletes and notifications follow the board's te
   const wid = await createWorkspace(owner.id, "Erwähnungen");
   await run("INSERT INTO members VALUES(?,?,?)", wid, member.id, "editor");
   const team = (await bootstrap(owner, wid)).spaces[0].id;
-  const privateSpace = ((await command(owner, { action: "space.create", workspaceId: wid, name: "Privat", private: true })) as { id: string }).id;
+  const privateSpace = createdResult(await command(owner, { action: "space.create", workspaceId: wid, name: "Privat", private: true })).id;
   const page = async (title: string, kind = "document", spaceId = team) =>
-    ((await command(owner, { action: "page.create", workspaceId: wid, spaceId, title, kind })) as { id: string }).id;
+    createdResult(await command(owner, { action: "page.create", workspaceId: wid, spaceId, title, kind })).id;
   const guide = await page("Anleitung"),
     notes = await page("Notizen", "database"),
     board = await page("Planungsboard", "whiteboard"),
     hiddenBoard = await page("Geheimes Board", "whiteboard", privateSpace);
-  const heating = ((await command(owner, { action: "row.create", pageId: notes, cells: { title: "Heizung" } })) as { id: string }).id;
+  const heating = createdResult(await command(owner, { action: "row.create", pageId: notes, cells: { title: "Heizung" } })).id;
 
   // A client of a board: writes notes and syncs them.
   async function client(pageId: string, user: Identity = owner) {
-    const data = (await pageData(user, pageId)) as { whiteboard: { state: string; generation: string } };
+    const { whiteboard, page } = await pageData(user, pageId);
+    if (!whiteboard) throw new Error("Expected whiteboard data");
     const doc = new Y.Doc();
-    Y.applyUpdate(doc, Buffer.from(data.whiteboard.state, "base64"));
+    Y.applyUpdate(doc, Buffer.from(whiteboard.state, "base64"));
     let sent = Y.encodeStateVector(doc);
     const items = doc.getMap<Y.Map<unknown>>("items");
     return {
       doc,
+      page,
       set(key: string, text: string) {
         const existing = items.get(key);
         if (existing) return existing.set("text", text);
@@ -141,13 +145,13 @@ test("backlinks, graph, renames, deletes and notifications follow the board's te
         const vector = Y.encodeStateVector(doc);
         const update = Y.encodeStateAsUpdate(doc, sent);
         sent = vector;
-        const result = (await command(user, { action: "whiteboard.sync", pageId, generation: data.whiteboard.generation, update: b64(update), vector: b64(vector) })) as { state: string };
+        const result = z.object({ state: z.string() }).parse(await command(user, { action: "whiteboard.sync", pageId, generation: whiteboard.generation, update: b64(update), vector: b64(vector) }));
         Y.applyUpdate(doc, Buffer.from(result.state, "base64"), "remote");
       },
     };
   }
   const backlinks = async (user: Identity, pageId: string) =>
-    ((await pageData(user, pageId)) as { backlinks: { id: string; title: string; rowId?: string }[] }).backlinks.map((l) => l.title);
+    (await pageData(user, pageId)).backlinks.map((l) => l.title);
 
   const a = await client(board);
   a.set("n1", `Lies ${rich.mentionMarkup("Anleitung", { kind: "page", pageId: guide })} zuerst`);
@@ -169,7 +173,7 @@ test("backlinks, graph, renames, deletes and notifications follow the board's te
 
   // Renaming the page: the mention on the board reads the new title.
   await command(owner, { action: "page.update", pageId: guide, patch: { title: "Handbuch" } });
-  const texts = (await whiteboardSnapshotItems({ id: board } as never)).map((i) => i.text);
+  const texts = (await whiteboardSnapshotItems(a.page)).map((i) => i.text);
   assert.ok(texts.includes(`Lies [Handbuch](/#page=${guide}) zuerst`), JSON.stringify(texts));
   assert.deepEqual(await backlinks(member, guide), ["Planungsboard"]);
   // The open board gets the change with its next sync.

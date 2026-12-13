@@ -41,7 +41,7 @@ const input = z.object({
 
 // POST /api/ai/summarize → the summary as a text stream (modules/ai/run.ts),
 // with X-Flowplan-AI-* headers: records included/asked for, parts.
-export async function aiSummaryResponse(user: Identity, raw: unknown, signal: AbortSignal): Promise<Response> {
+export async function aiSummaryResponse(user: Identity, raw: Parameters<typeof input.parse>[0], signal: AbortSignal): Promise<Response> {
   const b = input.parse(raw);
   const page = await requirePage(user, b.pageId);
   if (b.rowId) await requireRow(user, b.pageId, b.rowId);

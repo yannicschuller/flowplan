@@ -55,9 +55,14 @@ import { publishUpload } from "@/modules/platform/storage";
 
 export { actionSchemas, widgetActions, type WidgetAction } from "./mobile-widget-schema";
 const url = (pageId: string, rowId?: string | null) => `/#page=${pageId}${rowId ? `&row=${rowId}` : ""}`;
-const rank: Record<string, number> = { viewer: 1, editor: 2, owner: 3 };
-const fieldsOf = async (pageId: string) =>
-  JSON.parse((await orm.select({ fields: databasesTable.fields }).from(databasesTable).where(eq(databasesTable.page_id, pageId)).limit(1))[0]?.fields || "[]") as Field[];
+const rank = { viewer: 1, editor: 2, owner: 3 } satisfies Record<string, number>;
+const createdItem = z.object({ id: z.string() });
+const capturedRecord = z.object({ rowId: z.string() });
+const journalDay = z.object({ dayId: z.string() });
+const journalEntry = z.object({ values: z.record(z.string(), z.unknown()) });
+const meetingResult = createdItem.extend({ existing: z.boolean() });
+const fieldsOf = async (pageId: string): Promise<Field[]> =>
+  JSON.parse((await orm.select({ fields: databasesTable.fields }).from(databasesTable).where(eq(databasesTable.page_id, pageId)).limit(1))[0]?.fields || "[]");
 // A record's version, for row.update.
 const versionOf = async (rowId: string) => (await orm.select({ version: rowsTable.version }).from(rowsTable).where(eq(rowsTable.id, rowId)).limit(1))[0]!.version;
 const setDocument = async (pageId: string, html: string) =>
@@ -100,11 +105,11 @@ async function dueField(user: Identity, page: Page) {
 
 // A sub page of a document with the given content (inside a transaction).
 export async function subPage(writer: Identity, target: Page, title: string, html: string) {
-  const created = (await registeredCommandRunner()(
+  const created = createdItem.parse(await registeredCommandRunner()(
     writer,
     { action: "page.create", workspaceId: target.workspace_id, spaceId: target.space_id, parentId: target.id, title: title.slice(0, 300), kind: "document" },
     true,
-  )) as { id: string };
+  ));
   if (html) {
     const safe = cleanHtml(html);
     await setDocument(created.id, safe);
@@ -117,7 +122,7 @@ export async function subPage(writer: Identity, target: Page, title: string, htm
 async function appendTask(writer: Identity, page: Page, text: string, due?: string) {
   const node = rewriteSchema().nodeFromJSON({
     type: "taskList",
-    content: [{ type: "taskItem", attrs: { checked: false, ...(due ? { due } : {}) }, content: [{ type: "paragraph", content: [{ type: "text", text }] }] }],
+    content: [{ type: "taskItem", attrs: { checked: false, ...(!!due && { due }) }, content: [{ type: "paragraph", content: [{ type: "text", text }] }] }],
   });
   const result = (await rewriteDocument(page.id, null, writer.id, (doc) => doc.type.create(doc.attrs, doc.content.append(Fragment.from(node)), doc.marks)))!;
   await syncDocTasks(writer, page, null, result.ydoc);
@@ -133,18 +138,18 @@ async function captureText(user: Identity, action: "capture.note" | "capture.tas
   // into a document; a note into a document stays a sub page as typed.
   if (input.parse && input.today && (page.kind === "database" || action === "capture.task")) {
     const { captureWithShorthand } = await import("@/modules/tasks/personal-tasks");
-    const afterCommit: (() => unknown)[] = [];
+    const afterCommit: (() => void)[] = [];
     const added = await transaction(
       async () =>
-        await captureWithShorthand(writer, page, { text: input.title, body: input.text, today: input.today!, locale: input.locale, zone: input.zone, ...(input.due ? { due: input.due } : {}) }, afterCommit),
+        await captureWithShorthand(writer, page, { text: input.title, body: input.text, today: input.today!, locale: input.locale, zone: input.zone, ...(!!input.due && { due: input.due }) }, afterCommit),
       writer,
     );
     for (const done of afterCommit) done();
-    return { pageId: added.pageId, ...(added.rowId ? { rowId: added.rowId } : {}), url: url(page.id, added.rowId), task: added.task, ...("reminder" in added ? { reminder: added.reminder } : {}) };
+    return { pageId: added.pageId, ...(!!added.rowId && { rowId: added.rowId }), url: url(page.id, added.rowId), task: added.task, ...("reminder" in added && { reminder: added.reminder }) };
   }
   if (page.kind === "database") {
     return await transaction(async () => {
-      const created = (await registeredCommandRunner()(writer, { action: "capture.record", pageId: page.id, title: input.title, text: input.text || "" }, true)) as { rowId: string };
+      const created = capturedRecord.parse(await registeredCommandRunner()(writer, { action: "capture.record", pageId: page.id, title: input.title, text: input.text || "" }, true));
       const due = input.due ? (await dueField(user, page)) : undefined;
       if (input.due && due) {
         const version = await versionOf(created.rowId);
@@ -178,7 +183,7 @@ async function captureUpload(user: Identity, input: z.infer<(typeof actionSchema
   const maxMb = await maxUploadMbFor(user);
   if (file.bytes.length > maxMb * 1024 * 1024) throw new HttpError(413, ct(`Maximal ${maxMb} MB pro Datei.`, `At most ${maxMb} MB per file.`));
   const mime = verifiedMime(file.type, file.bytes);
-  if (input.type === "photo" ? !/^image\/(png|jpeg|gif|webp|avif|heic|heif)$/.test(mime) : !/^audio\//.test(mime))
+  if (input.type === "photo" ? !/^image\/(png|jpeg|gif|webp|avif|heic|heif)$/.test(mime) : !mime.startsWith("audio/"))
     throw new HttpError(400, input.type === "photo" ? ct("Bitte ein Foto senden.", "Please send a photo.") : ct("Bitte eine Sprachnotiz senden.", "Please send a voice memo."));
   await enforceQuota(page.workspace_id, file.bytes.length);
   await enforceUserStorage(user, file.bytes.length);
@@ -220,7 +225,7 @@ async function captureUpload(user: Identity, input: z.infer<(typeof actionSchema
     if (page.kind === "database") {
       // Files of records belong to their database (like e-mail capture).
       await store(page.id);
-      const created = (await registeredCommandRunner()(writer, { action: "capture.record", pageId: page.id, title, text: transcript, article: media }, true)) as { rowId: string };
+      const created = capturedRecord.parse(await registeredCommandRunner()(writer, { action: "capture.record", pageId: page.id, title, text: transcript, article: media }, true));
       const filesField = (await visibleFields(user, page, await fieldsOf(page.id))).find((f) => f.type === "files" && !f.access?.write);
       if (filesField) {
         const version = await versionOf(created.rowId);
@@ -234,7 +239,7 @@ async function captureUpload(user: Identity, input: z.infer<(typeof actionSchema
     await setDocument(pageId, html);
     return { pageId, url: url(pageId) };
   }, writer);
-  return { ...result, file: fileUrl, transcribed, ...(transcript ? { text: transcript.slice(0, 500) } : {}) };
+  return { ...result, file: fileUrl, transcribed, ...(!!transcript && { text: transcript.slice(0, 500) }) };
 }
 
 // "Share" from another app: text, a link and files at once. Photos and PDFs
@@ -305,11 +310,11 @@ async function captureShare(user: Identity, input: z.infer<(typeof actionSchemas
     };
     if (page.kind === "database") {
       await store(page.id);
-      const created = (await registeredCommandRunner()(
+      const created = capturedRecord.parse(await registeredCommandRunner()(
         writer,
-        { action: "capture.record", pageId: page.id, title, text, url: link, ...(media ? { article: media } : {}) },
+        { action: "capture.record", pageId: page.id, title, text, url: link, ...(!!media && { article: media }) },
         true,
-      )) as { rowId: string };
+      ));
       const filesField = (await visibleFields(user, page, await fieldsOf(page.id))).find((f) => f.type === "files" && !f.access?.write);
       if (filesField && stored.length) {
         const version = await versionOf(created.rowId);
@@ -340,7 +345,7 @@ async function completeTask(user: Identity, input: z.infer<(typeof actionSchemas
   if (!input.rowId) throw new HttpError(400, ct("Ungültige Anfrage.", "Invalid request."));
   const { page, row } = await requireRow(writer, input.pageId, input.rowId, true);
   const raw = (await orm.select({ fields: databasesTable.fields, settings: databasesTable.settings }).from(databasesTable).where(eq(databasesTable.page_id, page.id)).limit(1))[0]!;
-  const fields = JSON.parse(raw.fields) as Field[];
+  const fields: Field[] = JSON.parse(raw.fields);
   const rule = doneRule(fields, raw.settings ? JSON.parse(raw.settings) : undefined);
   if (!rule || !(await visibleFields(user, page, fields)).includes(rule.field))
     throw new HttpError(400, ct("Diese Datenbank kennt kein „Erledigt“.", "This database has no “done” state."));
@@ -366,14 +371,14 @@ async function checkHabit(user: Identity, input: z.infer<(typeof actionSchemas)[
     return { rowId: row.id, done: input.done };
   }
   const title = fields[0] && fields[0].type === "text" ? { [fields[0].id]: dayTitle(input.today) } : {};
-  const created = (await registeredCommandRunner()(writer, { action: "row.create", pageId: page.id, cells: { ...title, [dateField.id]: input.today, [field.id]: input.done } })) as { id: string };
+  const created = createdItem.parse(await registeredCommandRunner()(writer, { action: "row.create", pageId: page.id, cells: { ...title, [dateField.id]: input.today, [field.id]: input.done } }));
   return { rowId: created.id, done: input.done };
 }
 
 async function trackJournal(user: Identity, input: z.infer<(typeof actionSchemas)["journal.track"]>) {
   const writer = writerOf(user);
-  const { dayId } = (await registeredCommandRunner()(writer, { action: "journal.roll", pageId: input.journalId, date: input.today, write: true })) as { dayId: string };
-  const entry = (await registeredCommandRunner()(writer, { action: "journal.entry", pageId: dayId, entry: { values: { [input.trackerId]: input.value } } })) as { values: Record<string, unknown> };
+  const { dayId } = journalDay.parse(await registeredCommandRunner()(writer, { action: "journal.roll", pageId: input.journalId, date: input.today, write: true }));
+  const entry = journalEntry.parse(await registeredCommandRunner()(writer, { action: "journal.entry", pageId: dayId, entry: { values: { [input.trackerId]: input.value } } }));
   return { dayId, value: entry.values[input.trackerId] ?? null };
 }
 
@@ -478,67 +483,93 @@ async function meetingNote(user: Identity, input: z.infer<(typeof actionSchemas)
   const journals = await writableJournals(user, page.workspace_id);
   const journal = input.journalId ? journals.find((j) => j.id === input.journalId) : journals.find((j) => j.created_by === user.id) || journals[0];
   if (!journal) throw new HttpError(404, ct("Kein Journal, in dem die Notiz entstehen kann.", "No journal to create the note in."));
-  const { dayId } = (await registeredCommandRunner()(writer, { action: "journal.roll", pageId: journal.id, date: input.date, write: true })) as { dayId: string };
-  const note = (await registeredCommandRunner()(writer, {
+  const { dayId } = journalDay.parse(await registeredCommandRunner()(writer, { action: "journal.roll", pageId: journal.id, date: input.date, write: true }));
+  const note = meetingResult.parse(await registeredCommandRunner()(writer, {
     action: "meeting.note",
     pageId: dayId,
     zone: input.zone,
     event: { title: "", start: input.start, end: input.end, timed: input.timed, pageId: page.id, rowId: input.rowId },
-  })) as { id: string; existing: boolean };
+  }));
   return { noteId: note.id, existing: note.existing, url: url(note.id) };
 }
 
 // ---- Dispatch ----
 
+const actionRequest = z.object({ action: z.enum(widgetActions) }).passthrough();
+type WidgetActionResult = {
+  ok: true;
+  action: (typeof widgetActions)[number];
+  pageId?: string;
+  rowId?: string;
+  url?: string;
+  task?: Extract<Awaited<ReturnType<typeof captureText>>, { task: object }>["task"];
+  reminder?: string | null;
+  file?: string;
+  files?: string[];
+  transcribed?: boolean | null;
+  text?: string;
+  done?: boolean;
+  dayId?: string;
+  value?: Awaited<ReturnType<typeof trackJournal>>["value"];
+  timer?: Awaited<ReturnType<typeof runningTimer>>;
+  focus?: Awaited<ReturnType<typeof focusState>>;
+  read?: boolean;
+  changed?: number;
+  noteId?: string;
+  existing?: boolean;
+};
+
 export async function widgetAction(
   user: Identity,
-  input: unknown,
+  input: Parameters<typeof actionRequest.parse>[0],
   file: UploadFile | null = null,
   files: UploadFile[] = file ? [file] : [],
-): Promise<Record<string, unknown>> {
-  const { action } = z.object({ action: z.enum(widgetActions) }).passthrough().parse(input);
-  const body = actionSchemas[action].parse(input) as never;
-  let result: Record<string, unknown>;
+): Promise<WidgetActionResult> {
+  const { action } = actionRequest.parse(input);
+  let result;
   switch (action) {
     case "capture.note":
     case "capture.task":
-      result = await captureText(user, action, body);
+      result = await captureText(user, action, actionSchemas[action].parse(input));
       break;
     case "capture.upload":
-      result = await captureUpload(user, body, file);
+      result = await captureUpload(user, actionSchemas[action].parse(input), file);
       break;
     case "capture.share":
-      result = await captureShare(user, body, files);
+      result = await captureShare(user, actionSchemas[action].parse(input), files);
       break;
     case "task.complete":
-      result = await completeTask(user, body);
+      result = await completeTask(user, actionSchemas[action].parse(input));
       break;
     case "habit.check":
-      result = await checkHabit(user, body);
+      result = await checkHabit(user, actionSchemas[action].parse(input));
       break;
     case "journal.track":
-      result = await trackJournal(user, body);
+      result = await trackJournal(user, actionSchemas[action].parse(input));
       break;
     case "timer.start":
-      result = await startTimer(user, body);
+      result = await startTimer(user, actionSchemas[action].parse(input));
       break;
     case "timer.stop":
+      actionSchemas[action].parse(input);
       result = await stopTimer(user);
       break;
     case "focus.start":
-      result = { focus: await startFocus(user, body) };
+      result = { focus: await startFocus(user, actionSchemas[action].parse(input)) };
       break;
     case "focus.stop":
+      actionSchemas[action].parse(input);
       result = { focus: await stopFocus(user) };
       break;
     case "mention.read":
-      result = await readMention(user, body);
+      result = await readMention(user, actionSchemas[action].parse(input));
       break;
     case "mention.readAll":
+      actionSchemas[action].parse(input);
       result = await readAllMentions(user);
       break;
     case "meeting.note":
-      result = await meetingNote(user, body);
+      result = await meetingNote(user, actionSchemas[action].parse(input));
       break;
   }
   return { ok: true, action, ...result };

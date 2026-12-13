@@ -1,11 +1,13 @@
 // Who a workflow run runs as: a live run keeps the person it started for
 // (#471), and an API token's AI restriction reaches activation and manual
 // starts (#482).
+import { z } from "zod";
 import { test, after, mock as mocking } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { createdResult } from "./helpers/created-result";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-wf-runner-"));
 process.env.FLOWPLAN_AI_REQUESTS_PER_HOUR = "100000";
@@ -23,8 +25,8 @@ const html = async (p: string) => (await one<{ html: string }>("SELECT html FROM
 /* ---------- #471: a live run runs as the person it started for ---------- */
 
 async function secretPage(tag: string) {
-  const vault = (await act({ action: "space.create", workspaceId: wid, name: `Vault ${tag}`, private: true })).id as string;
-  const p = (await act({ action: "page.create", workspaceId: wid, spaceId: vault, kind: "document", title: `Secret ${tag}` })).id as string;
+  const vault = createdResult(await act({ action: "space.create", workspaceId: wid, name: `Vault ${tag}`, private: true })).id;
+  const p = createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: vault, kind: "document", title: `Secret ${tag}` })).id;
   await assert.rejects(act({ action: "page.get", pageId: p }, editor));
   return p;
 }
@@ -98,6 +100,11 @@ const aiMock = await startOllamaMock();
 after(() => aiMock.close());
 const provider = { kind: "ollama", baseUrl: aiMock.base, model: "chat", embeddingModel: "" };
 
+const activation = z.object({ ok: z.boolean(), issues: z.array(z.object({ code: z.string() })) });
+function checkActivation(result: Awaited<ReturnType<typeof workflowPost>>): asserts result is z.input<typeof activation> {
+  activation.parse(result);
+}
+
 async function tokenFor(ai: boolean) {
   const created = await act({ action: "token.create", name: `t-${ai}`, scope: "write", ai });
   return (await identityFromApiToken(`Bearer ${created.token}`))!;
@@ -105,7 +112,7 @@ async function tokenFor(ai: boolean) {
 async function aiWorkflow(title: string, who = owner) {
   const t = node("trigger.manual", { inputs: [] });
   const pr = node("ai.prompt", { prompt: "PROMPT", format: "text", maxTokens: 20 });
-  const pageId = (await act({ action: "page.create", workspaceId: wid, spaceId: space, kind: "workflow", title }, who)).id as string;
+  const pageId = createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: space, kind: "workflow", title }, who)).id;
   await act({ action: "workflow.draft", pageId, graph: chain(t, pr) }, who);
   return pageId;
 }
@@ -115,7 +122,8 @@ test("#482: a write token without the AI permission activates and starts no AI w
   const token = await tokenFor(false);
   const pageId = await aiWorkflow("Token AI");
   const before = aiMock.chats.length;
-  const activated = (await workflowPost(token, ["workflows", pageId, "activate"], {})) as { ok: boolean; issues: { code: string }[] };
+  const activated = await workflowPost(token, ["workflows", pageId, "activate"], {});
+  checkActivation(activated);
   assert.equal(activated.ok, false);
   assert.ok(activated.issues.some((i) => i.code === "ai_unavailable"));
   // Activated by the owner in a session: the token may not start it either.
@@ -127,14 +135,17 @@ test("#482: a write token without the AI permission activates and starts no AI w
   // With the permission the token activates it.
   const allowed = await tokenFor(true);
   const other = await aiWorkflow("Token AI allowed");
-  assert.equal(((await workflowPost(allowed, ["workflows", other, "activate"], {})) as { ok: boolean }).ok, true);
+  const accepted = await workflowPost(allowed, ["workflows", other, "activate"], {});
+  checkActivation(accepted);
+  assert.equal(accepted.ok, true);
 });
 
 test("#482: with AI switched off for tokens even a token with the permission activates no AI workflow", async () => {
   await act({ action: "admin.ai", settings: { enabled: true, provider, tokens: false } }, admin);
   const token = await tokenFor(true);
   const pageId = await aiWorkflow("Token AI off");
-  const activated = (await workflowPost(token, ["workflows", pageId, "activate"], {})) as { ok: boolean; issues: { code: string }[] };
+  const activated = await workflowPost(token, ["workflows", pageId, "activate"], {});
+  checkActivation(activated);
   assert.equal(activated.ok, false);
   assert.ok(activated.issues.some((i) => i.code === "ai_unavailable"));
   // A session is not affected.

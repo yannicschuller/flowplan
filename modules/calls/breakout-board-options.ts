@@ -3,6 +3,7 @@
 // breakout form, modules/calls/store.ts view) and the stored board, checked
 // (it is JSON). Creating the rooms' frames on the board stays in
 // modules/calls/breakout-board.ts (prepareBreakoutBoard).
+import { z } from "zod";
 import type { BreakoutBoard, BoardOptions } from "@/modules/document-model/call-view";
 export type { BreakoutBoard, BoardOptions } from "@/modules/document-model/call-view";
 import { and, eq, isNull } from "drizzle-orm";
@@ -11,11 +12,15 @@ import { chatChannelsTable } from "@/modules/platform/db-schema/chat-channels";
 import { pagesTable } from "@/modules/platform/db-schema/pages";
 
 // A board kept in the call's breakout state, checked (it is JSON).
-export function boardOf(value: unknown): BreakoutBoard | null {
-  if (!value || typeof value !== "object") return null;
-  const { pageId, frames } = value as Record<string, unknown>;
-  if (typeof pageId !== "string" || !Array.isArray(frames)) return null;
-  return { pageId, frames: frames.filter((f): f is string => typeof f === "string").slice(0, 20) };
+const storedBoard = z.custom<{ pageId?: unknown; frames?: unknown }>((value) => z.util.isObject(value) || Array.isArray(value));
+const boardId = z.string();
+export function boardOf(value: Parameters<typeof storedBoard.safeParse>[0]): BreakoutBoard | null {
+  const board = storedBoard.safeParse(value).data;
+  if (!board) return null;
+  const { pageId, frames } = board;
+  const id = boardId.safeParse(pageId);
+  if (!id.success || !Array.isArray(frames)) return null;
+  return { pageId: id.data, frames: frames.filter((frame): frame is string => boardId.safeParse(frame).success).slice(0, 20) };
 }
 
 // What the call's context offers (for the moderators' breakout form).

@@ -48,10 +48,10 @@ export type AuthHooks = {
   // Emergency access: one page or a whole space as the holder's Markdown export.
   exportMarkdown: (user: Identity, input: EmergencyMarkdownInput) => Promise<EmergencyMarkdownOutput>;
   // The public demo (demo.ts): the example workspace's pages.
-  seedDemoShowcase: (workspace: string, space: string, user: string) => Promise<unknown>;
+  seedDemoShowcase: (workspace: string, space: string, user: string) => Promise<string>;
 };
 
-const holder = globalThis as unknown as { flowplanAuthHooks?: { hooks: AuthHooks } };
+const holder: typeof globalThis & { flowplanAuthHooks?: { hooks: AuthHooks } } = globalThis;
 
 export function registerAuthHooks(hooks: AuthHooks): void {
   holder.flowplanAuthHooks = { hooks };

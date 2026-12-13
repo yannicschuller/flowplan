@@ -40,7 +40,7 @@ async function liveSubtree(pageId: string) {
 
 // page.archive: { pageId } – the page and its sub-pages. Inside the command
 // transaction. Returns the archived ids.
-export async function archivePageTree(user: Identity, input: Record<string, unknown>, archivedAt = nowText()) {
+export async function archivePageTree(user: Identity, input: { pageId?: unknown }, archivedAt = nowText()) {
   const page = await requirePage(user, uuid.parse(input.pageId), true);
   if (page.archived_at) throw new HttpError(409, "Die Seite ist schon archiviert.");
   if (page.template_draft) throw new HttpError(400, "Entwürfe von Vorlagen lassen sich nicht archivieren.");
@@ -53,7 +53,7 @@ export async function archivePageTree(user: Identity, input: Record<string, unkn
 }
 
 // page.unarchive: { pageId } – the page with the sub-pages archived with it.
-export async function restoreArchivedPage(user: Identity, input: Record<string, unknown>) {
+export async function restoreArchivedPage(user: Identity, input: { pageId?: unknown }) {
   const page = await requirePage(user, uuid.parse(input.pageId), true);
   await requireUnlocked(user, page);
   if (!page.archived_at) throw new HttpError(409, "Die Seite ist nicht archiviert.");

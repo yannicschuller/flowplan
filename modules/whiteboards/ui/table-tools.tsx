@@ -20,12 +20,12 @@ type Target = `row:${number}` | `col:${number}`;
 const targets = new Map<string, Target>();
 let listening = false;
 function listen() {
-  if (listening || typeof document === "undefined") return;
+  if (listening || !globalThis.document) return;
   listening = true;
   document.addEventListener(
     "pointerdown",
     (e) => {
-      const el = (e.target as Element | null)?.closest?.("[data-cell]");
+      const el = e.target instanceof Element ? e.target.closest("[data-cell]") : null;
       const id = el?.closest("[data-item]")?.getAttribute("data-item");
       const [r] = (el?.getAttribute("data-cell") || "").split(":").map(Number);
       if (id && Number.isInteger(r)) targets.set(id, `row:${r}`);
@@ -59,7 +59,7 @@ export function TableTools({
     targets.set(item.id, next);
     setChosen((n) => n + 1);
   };
-  const [kind, at] = target.split(":") as ["row" | "col", string];
+  const [kind, at] = target.split(":");
   const index = Math.min(Number(at), (kind === "row" ? cells.length : cols) - 1);
   const current = kind === "row" ? cellFill({ rowFills: item.rowFills }, index, -1) : cellFill({ colFills: item.colFills }, -1, index);
   // A colour of the palette or the colour wheel (own colours stay as
@@ -104,7 +104,10 @@ export function TableTools({
         {open && (
           <span ref={fitBarMenu} className={ARRANGE_TABLE_MENU} role="dialog" aria-label={t("Tabellenfarben", "Table colours")}>
             <small>{t("Färben", "Colour")}</small>
-            <Select aria-label={t("Zeile oder Spalte", "Row or column")} value={`${kind}:${index}`} onChange={(e) => setTarget(e.target.value as Target)}>
+            <Select aria-label={t("Zeile oder Spalte", "Row or column")} value={`${kind}:${index}`} onChange={(e) => {
+              const [axis, position] = e.target.value.split(":");
+              if (axis === "row" || axis === "col") setTarget(`${axis}:${Number(position)}`);
+            }}>
               <optgroup label={t("Zeilen", "Rows")}>
                 {cells.map((_, r) => (
                   <option key={`r${r}`} value={`row:${r}`}>

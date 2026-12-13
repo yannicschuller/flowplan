@@ -7,6 +7,7 @@
 //   link to them.
 // - HeadingLinks shows a small link symbol after a heading (on hover, and
 //   in the outline); a click copies the heading's link.
+import { z } from "zod";
 import { Extension, getChangedRanges } from "@tiptap/core";
 import { Plugin, PluginKey, type EditorState, type Transaction } from "@tiptap/pm/state";
 import { Decoration, DecorationSet, type EditorView } from "@tiptap/pm/view";
@@ -97,7 +98,7 @@ export function blockIdsPlugin() {
       for (const t of transactions) {
         if (!t.docChanged) continue;
         ranges = ranges.map((r) => ({ from: t.mapping.map(r.from, -1), to: t.mapping.map(r.to, 1) }));
-        const sync = t.getMeta(ySyncPluginKey) as { isChangeOrigin?: boolean; isUndoRedoOperation?: boolean } | undefined;
+        const sync: { isChangeOrigin?: boolean; isUndoRedoOperation?: boolean } | undefined = t.getMeta(ySyncPluginKey);
         if (sync?.isUndoRedoOperation && ranges.length) undone = true;
         if (t.getMeta(blockIdsKey) || sync?.isChangeOrigin) continue;
         const changed = getChangedRanges(t).map((r) => r.newRange);
@@ -113,10 +114,10 @@ export function blockIdsPlugin() {
         const since = Date.now();
         const run = () => {
           if (view.isDestroyed) return;
-          const { domObserver } = view as EditorView & { domObserver?: { flush(): void; flushingSoon: number } };
+          const observer = "domObserver" in view ? view.domObserver : undefined;
           // Leave compositions and deliberately deferred DOM reads (Android
           // Backspace) alone. flush() would skip the latter.
-          if (view.composing || (domObserver && domObserver.flushingSoon >= 0)) {
+          if (view.composing || (z.util.isObject(observer) && Number(observer.flushingSoon) >= 0)) {
             timer = setTimeout(run, 200);
             return;
           }
@@ -131,7 +132,7 @@ export function blockIdsPlugin() {
           // ProseMirror read it and any pending input before ids redraw the
           // block. Keep the timer set while flush dispatches and remaps ranges.
           try {
-            domObserver?.flush();
+            if (z.util.isObject(observer) && observer.flush instanceof Function) observer.flush();
             if (!timer || view.isDestroyed) return;
           } finally {
             timer = null;
@@ -177,7 +178,7 @@ function linkButton(view: EditorView, getPos: () => number | undefined, copy: (p
     e.stopPropagation();
     const pos = getPos();
     // The widget sits at the end of the heading's text.
-    if (typeof pos !== "number") return;
+    if (pos === undefined || !Number.isFinite(pos)) return;
     const $pos = view.state.doc.resolve(pos);
     if ($pos.parent.type.name === "heading") copy($pos.before());
   });
@@ -189,7 +190,7 @@ function linkButton(view: EditorView, getPos: () => number | undefined, copy: (p
 // a hidden widget right after the heading's text is where ProseMirror
 // measured the caret at the end of the heading – a rectangle of zeros, and
 // every keystroke in a new heading scrolled the page towards it (#789).
-const linkHidden = () => typeof matchMedia === "function" && matchMedia("(pointer: coarse)").matches;
+const linkHidden = () => z.util.getParsedType(globalThis.matchMedia) === "function" && globalThis.matchMedia("(pointer: coarse)").matches;
 
 export const HeadingLinks = Extension.create<HeadingLinkOptions>({
   name: "headingLinks",

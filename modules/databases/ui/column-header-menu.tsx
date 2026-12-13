@@ -5,7 +5,7 @@
 // database page stays as small as it was. Which entries it has decides
 // modules/databases/column-fit.ts headerMenuOptions; the actions are the view's own
 // (modules/screens/ui/database-view.tsx).
-import { useEffect } from "react";
+import { useSubscription } from "@/modules/ui/ui/effects";
 import { ArrowsOutLineHorizontal, EyeSlash, PencilSimple, SortAscending, SortDescending, Table } from "@phosphor-icons/react";
 import { ContextMenu, type ContextMenuItem } from "@/modules/ui/ui/context-menu";
 import { useT } from "@/modules/i18n/ui/i18n";
@@ -39,11 +39,11 @@ export default function ColumnHeaderMenu({
   const t = useT();
   // Back to the header (or wherever the focus was) when the menu closes
   // without moving it, e.g. with Escape.
-  useEffect(() => {
-    const before = document.activeElement as HTMLElement | null;
+  useSubscription(() => {
+    const before = document.activeElement;
     return () => {
       requestAnimationFrame(() => {
-        if (before?.isConnected && (!document.activeElement || document.activeElement === document.body)) before.focus({ preventScroll: true });
+        if (before?.isConnected && (before instanceof HTMLElement || (globalThis.SVGElement && before instanceof SVGElement)) && (!document.activeElement || document.activeElement === document.body)) before.focus({ preventScroll: true });
       });
     };
   }, []);
@@ -77,7 +77,7 @@ export function measureColumn(root: HTMLElement, fieldId: string, title: boolean
   let widest = 0;
   for (const th of heads) {
     const table = th.closest("table"),
-      row = th.parentElement as HTMLTableRowElement | null;
+      row = th.closest("tr");
     if (!table || !row) continue;
     table.classList.add("column-fitting");
     try {
@@ -103,8 +103,8 @@ function extent(cell: HTMLElement) {
       if (!node.nodeValue?.trim()) continue;
       range.selectNodeContents(node);
       right = Math.max(right, range.getBoundingClientRect().right);
-    } else if ((node as Element).matches("svg:not(.row-open-mark), img, input")) {
-      right = Math.max(right, (node as Element).getBoundingClientRect().right);
+    } else if (node instanceof Element && node.matches("svg:not(.row-open-mark), img, input")) {
+      right = Math.max(right, node.getBoundingClientRect().right);
     }
   }
   return right - left;

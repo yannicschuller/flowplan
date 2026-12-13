@@ -1,4 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
+import { createdResult } from "../helpers/created-result";
+import { bootstrapId } from "../helpers/bootstrap-result";
 
 // The overview of a sub-space (#858): its own symbol in the header (and in
 // the sidebar, on the card of a sub-space inside), the wiki home lists
@@ -14,19 +16,19 @@ async function setup(page: Page, tag: string) {
   await page.request.post("/api/auth/demo", { headers: { origin } });
   await page.request.post("/api/command", { headers: { origin }, data: { action: "profile.onboarded" } });
   const boot = await (await page.request.get("/api/bootstrap")).json();
-  const command = async (data: Record<string, unknown>) => {
+  const command = async <Input extends { action: string }>(data: Input) => {
     const response = await page.request.post("/api/command", { headers: { origin }, data });
     expect(response.ok(), await response.text()).toBeTruthy();
     return await response.json();
   };
-  const wid = boot.workspace.id as string;
-  const spaceId = (await command({ action: "space.create", workspaceId: wid, name: `Firma ${tag}` })).id as string;
+  const wid = bootstrapId(boot.workspace);
+  const spaceId = createdResult(await command({ action: "space.create", workspaceId: wid, name: `Firma ${tag}` })).id;
   // Level 1 with a symbol of its own, two pages and a sub-space inside.
-  const level1 = (await command({ action: "space.create", workspaceId: wid, name: "Level 1", parentId: spaceId, icon: "📚", iconColor: "blue" })).id as string;
-  const levelA = (await command({ action: "space.create", workspaceId: wid, name: "Level A", parentId: level1, icon: "🧭" })).id as string;
+  const level1 = createdResult(await command({ action: "space.create", workspaceId: wid, name: "Level 1", parentId: spaceId, icon: "📚", iconColor: "blue" })).id;
+  const levelA = createdResult(await command({ action: "space.create", workspaceId: wid, name: "Level A", parentId: level1, icon: "🧭" })).id;
   await command({ action: "page.create", workspaceId: wid, spaceId: levelA, title: "Kompass" });
-  const onboarding = (await command({ action: "page.create", workspaceId: wid, spaceId: level1, title: "Onboarding" })).id as string;
-  const urlaub = (await command({ action: "page.create", workspaceId: wid, spaceId: level1, title: "Urlaub" })).id as string;
+  const onboarding = createdResult(await command({ action: "page.create", workspaceId: wid, spaceId: level1, title: "Onboarding" })).id;
+  const urlaub = createdResult(await command({ action: "page.create", workspaceId: wid, spaceId: level1, title: "Urlaub" })).id;
   // An image cover on one page, a colour on the other.
   await page.goto("about:blank");
   const png = await page.evaluate(() => {
@@ -46,8 +48,8 @@ async function setup(page: Page, tag: string) {
   await command({ action: "page.update", pageId: onboarding, patch: { cover: (await upload.json()).url, cover_position: 40 } });
   await command({ action: "page.update", pageId: urlaub, patch: { cover: "#4f7fd6" } });
   // Properties and a tag.
-  const summary = (await command({ action: "property.save", workspaceId: wid, name: `Kurzbeschreibung ${tag}`, type: "text" })).id as string;
-  const due = (await command({ action: "property.save", workspaceId: wid, name: `Fällig ${tag}`, type: "date" })).id as string;
+  const summary = createdResult(await command({ action: "property.save", workspaceId: wid, name: `Kurzbeschreibung ${tag}`, type: "text" })).id;
+  const due = createdResult(await command({ action: "property.save", workspaceId: wid, name: `Fällig ${tag}`, type: "date" })).id;
   await command({ action: "page.properties", pageId: onboarding, values: { [summary]: "Alles für deine erste Woche: Zugänge, Ansprechpersonen und der Plan für die ersten Tage im Team." }, addTags: [`Neu${tag}`] });
   await command({ action: "page.properties", pageId: urlaub, values: { [due]: "2026-12-24" } });
   return { wid, spaceId, level1, levelA, onboarding, urlaub, summary, due, command };

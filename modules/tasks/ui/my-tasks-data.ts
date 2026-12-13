@@ -2,8 +2,11 @@
 // What My tasks lists and how it loads: the tasks from documents
 // (/api/tasks), the records from databases (/api/records), or both of every
 // chosen workspace at once in "Alle Arbeitsbereiche" (#564, /api/tasks/all).
-import { useCallback, useEffect, useRef, useState } from "react";
-import { api } from "@/modules/ui/ui/ui";
+import { useLiveRef } from "@/modules/ui/ui/use-live-ref";
+import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
+import { errorText } from "@/modules/platform/error-message";
+import { useCallback, useRef, useState } from "react";
+import { api, reportError } from "@/modules/ui/ui/ui";
 import type { TaskStatus } from "@/modules/document-model/task-status";
 import { localToday } from "@/modules/document-model/task-due";
 import { recordsFilter, type MyTasksFilters } from "@/modules/tasks/my-tasks-filter";
@@ -117,8 +120,7 @@ export function useMyTasksData({
   const [fresh, setFresh] = useState<Set<string>>(new Set());
   const seen = useRef(false);
   // An answer for the other choice of workspaces, arriving late, is dropped.
-  const everywhereNow = useRef(everywhere);
-  everywhereNow.current = everywhere;
+  const everywhereNow = useLiveRef(everywhere);
   const received = useCallback(
     (shown: Task[], personalNow: Personal | undefined, unassignedNow: boolean | undefined) => {
       if (personalNow) setPersonal(personalNow);
@@ -129,46 +131,47 @@ export function useMyTasksData({
       // not by the start page's widget, which shows "Neu" as well (#1029).
       if (!seen.current && !compact) {
         seen.current = true;
-        void api("/api/command", { action: "tasks.seen" })
+        api("/api/command", { action: "tasks.seen" })
           .then(() => onSeen?.())
-          .catch((e) => console.warn("tasks.seen failed", (e as Error).message));
+          .catch((e) => console.warn("tasks.seen failed", errorText(e)));
       }
     },
     [onSeen, compact],
   );
-  const loadTasks = useCallback(async () => {
+  const loadTasks = useCallback(async (signal?: AbortSignal) => {
     if (!ready) return;
     try {
       const result = await api<{ tasks: Task[]; others?: Others; personal?: Personal; unassigned?: boolean }>(
         `/api/tasks?workspace=${workspaceId}${done ? "&done=1" : ""}`,
+        undefined, {}, signal,
       );
-      if (everywhereNow.current) return;
+      if (signal?.aborted || everywhereNow.current !== false) return;
       setTasks(result.tasks);
       setOthers(result.others || []);
       received([...result.tasks, ...(result.others || []).flatMap((w) => w.tasks)], result.personal, result.unassigned);
     } catch (e) {
-      onError((e as Error).message);
+      if (!signal?.aborted) onError(errorText(e));
     }
-  }, [ready, workspaceId, done, onError, received]);
+  }, [ready, workspaceId, done, onError, received, everywhereNow]);
   // Only the answer to the latest filter is shown (typing in the search
   // sends several).
   const recordsTurn = useRef(0);
-  const loadRecords = useCallback(async () => {
+  const loadRecords = useCallback(async (signal?: AbortSignal) => {
     if (!ready || !wantRecords) return;
     const turn = ++recordsTurn.current;
     try {
       const filter = { ...recordFilter, today: today() };
-      const result = await api<RecordsResult>(`/api/records?workspace=${workspaceId}&filter=${encodeURIComponent(JSON.stringify(filter))}`);
-      if (turn === recordsTurn.current && !everywhereNow.current) setRecords(result);
+      const result = await api<RecordsResult>(`/api/records?workspace=${workspaceId}&filter=${encodeURIComponent(JSON.stringify(filter))}`, undefined, {}, signal);
+      if (!signal?.aborted && turn === recordsTurn.current && everywhereNow.current === false) setRecords(result);
     } catch (e) {
-      if (turn === recordsTurn.current) onError((e as Error).message);
+      if (!signal?.aborted && turn === recordsTurn.current) onError(errorText(e));
     }
-  }, [ready, workspaceId, wantRecords, recordFilter, onError]);
+  }, [ready, workspaceId, wantRecords, recordFilter, onError, everywhereNow]);
   // "Alle Arbeitsbereiche" (#564): tasks and records of every chosen
   // workspace in one request; the records' filter without the database and
   // the search (those belong to one workspace).
   const allTurn = useRef(0);
-  const loadAll = useCallback(async () => {
+  const loadAll = useCallback(async (signal?: AbortSignal) => {
     if (!ready) return;
     const turn = ++allTurn.current;
     try {
@@ -176,8 +179,9 @@ export function useMyTasksData({
       const result = await api<AllResult>(
         `/api/tasks/all?workspace=${workspaceId}${done ? "&done=1" : ""}&records=${wantRecords ? 1 : 0}` +
           `&workspaces=${chosenKey}&filter=${encodeURIComponent(JSON.stringify(filter))}`,
+        undefined, {}, signal,
       );
-      if (turn !== allTurn.current || !everywhereNow.current) return;
+      if (signal?.aborted || turn !== allTurn.current || !everywhereNow.current) return;
       setTasks(result.tasks);
       setOthers([]);
       setRecords({ records: result.records, databases: [], limited: result.limited, views: [], properties: result.properties, statuses: result.statuses });
@@ -185,19 +189,22 @@ export function useMyTasksData({
       setAllLimits({ tasks: !!result.tasksLimited, workspaces: !!result.workspacesLimited });
       received(result.tasks, result.personal, result.unassigned);
     } catch (e) {
-      if (turn === allTurn.current) onError((e as Error).message);
+      if (!signal?.aborted && turn === allTurn.current) onError(errorText(e));
     }
-  }, [ready, workspaceId, done, wantRecords, chosenKey, person, range, onError, received]);
-  useEffect(() => {
-    if (everywhere) void loadAll();
-    else void loadTasks();
-  }, [everywhere, loadAll, loadTasks]);
-  useEffect(() => {
-    if (everywhere) return;
-    // Typing in the search waits for a pause.
-    const timer = setTimeout(() => void loadRecords(), query ? 250 : 0);
-    return () => clearTimeout(timer);
-  }, [everywhere, loadRecords, query]);
+  }, [ready, workspaceId, done, wantRecords, chosenKey, person, range, onError, received, everywhereNow]);
+  const loadScope = useCallback(
+    (signal: AbortSignal) => (everywhere ? loadAll(signal) : loadTasks(signal)),
+    [everywhere, loadAll, loadTasks],
+  );
+  useAbortableTask(loadScope, { onError: reportError });
+  // Typing in the search waits for a pause.
+  const loadFiltered = useCallback(
+    async (signal: AbortSignal) => {
+      if (!everywhere) await loadRecords(signal);
+    },
+    [everywhere, loadRecords],
+  );
+  useAbortableTask(loadFiltered, { delay: everywhere ? undefined : query ? 250 : 0, onError: reportError });
   // Another choice of workspaces: nothing of the old list stays meanwhile.
   const clear = useCallback(() => {
     setTasks(null);

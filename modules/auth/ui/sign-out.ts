@@ -20,10 +20,12 @@
 // has no record of which editor store is fully saved. Removing them would
 // lose that work, so they stay as before: each is kept per account, offered
 // only to that account and sent once it signs in here again.
+import { authMessage } from "./auth-action";
+import { showToast } from "@/modules/ui/ui/toast";
 import { clearAppCache } from "@/modules/shared/swr-cache";
 import { disableOffline } from "@/modules/ui/offline-disable";
 
 export async function clearAccountData() {
-  await disableOffline().catch(() => undefined);
+  await disableOffline().catch((cause) => showToast({ tone: "error", text: authMessage(cause) }));
   clearAppCache();
 }

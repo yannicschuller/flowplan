@@ -1,3 +1,4 @@
+import { z } from "zod";
 // The start page's stats widget (#499): "recordsDone" counts only records
 // the reader may see, in databases whose done property they may read – as
 // the journal's "Erledigt" list (modules/journal/journal-completed.ts).
@@ -7,6 +8,7 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Identity } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-home-stats-"));
 const { id, one, run } = await import("../modules/platform/db");
@@ -25,9 +27,9 @@ const wid = await createWorkspace(owner.id, "Stats");
 const space = (await bootstrap(owner, wid)).spaces[0].id;
 await run("INSERT INTO members(workspace_id,user_id,role) VALUES(?,?,?)", wid, viewer.id, "viewer");
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-const act = async (body: Record<string, unknown>): Promise<any> => await command(owner, body);
-async function tasks(title: string, statusAccess?: unknown) {
-  const pageId = (await act({ action: "page.create", workspaceId: wid, spaceId: space, kind: "database", title, databaseKind: "empty" })).id as string;
+const act = async <Input extends { action: string }>(body: Input): Promise<any> => await command(owner, body);
+async function tasks(title: string, statusAccess?: { read: "owners" }) {
+  const pageId = createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: space, kind: "database", title, databaseKind: "empty" })).id;
   const d = await database(pageId);
   await act({
     action: "database.update",
@@ -36,15 +38,14 @@ async function tasks(title: string, statusAccess?: unknown) {
     views: d.views,
     fields: [
       { id: "title", name: "T", type: "text" },
-      { id: "status", name: "Status", type: "select", options: ["Offen", "Erledigt"], ...(statusAccess ? { access: statusAccess } : {}) },
+      { id: "status", name: "Status", type: "select", options: ["Offen", "Erledigt"], ...(!!statusAccess && { access: statusAccess }) },
     ],
   });
   return pageId;
 }
 const today = new Date().toISOString().slice(0, 10);
 const recordsDone = async (who: Identity) =>
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  ((await homeData(who, { workspaceId: wid, today, zone: "UTC", widgets: [{ id: "s", kind: "stats", config: {} }] })).widgets[0] as any).data.recordsDone as number;
+  z.object({ data: z.object({ recordsDone: z.number() }) }).parse((await homeData(who, { workspaceId: wid, today, zone: "UTC", widgets: [{ id: "s", kind: "stats", config: {} }] })).widgets[0]).data.recordsDone;
 const done = async (pageId: string, rowId: string) =>
   await act({ action: "row.update", pageId, rowId, version: (await one<{ version: number }>("SELECT version FROM rows WHERE id=?", rowId))!.version, cells: { status: "Erledigt" } });
 

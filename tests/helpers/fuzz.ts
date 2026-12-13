@@ -1082,7 +1082,7 @@ export async function fuzzUploads(world: World, options: { seed: number; count: 
       const req = new Request(`${APP_URL}/api/mobile/capture/save`, {
         method: "POST",
         body: new Uint8Array(c.body),
-        headers: { authorization: `Bearer ${device}`, ...(c.contentType ? { "content-type": c.contentType } : {}), ...lengthHeader(r, c.body) },
+        headers: { authorization: `Bearer ${device}`, ...(!!c.contentType && { "content-type": c.contentType }), ...lengthHeader(r, c.body) },
       });
       answer = await timed(() => modules!.capture.POST(req, { params: Promise.resolve({ action: "save" }) }), options.timeoutMs ?? 10_000);
       // The phone routes allow 30 saves a minute and 20 uploads an hour per
@@ -1203,7 +1203,7 @@ export async function fuzzForms(world: World, options: { seed: number; count: nu
       contentType = r.pick(["application/json", "application/json", "text/plain", null]);
     }
     const signedIn = r.chance(0.3) ? r.pick(Object.values(world.actors)) : null;
-    const headers: Record<string, string> = { origin: APP_URL, ...lengthHeader(r, body), ...(contentType ? { "content-type": contentType } : {}) };
+    const headers: Record<string, string> = { origin: APP_URL, ...lengthHeader(r, body), ...(!!contentType && { "content-type": contentType }) };
     if (signedIn) headers.cookie = `flowplan_session=${signedIn.token}`;
     const label = `${multipartBody ? "multipart" : "json"} ${signedIn ? signedIn.role : "anonymous"} ${short(payload, 400)} (${body.length} bytes)`;
     const before = await records();

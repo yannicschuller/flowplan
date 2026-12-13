@@ -10,6 +10,7 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Field, Filter, FilterGroup, FilterNode, Identity, Page, Row, View } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-database-query-"));
 const { id, run, one } = await import("../modules/platform/db");
 const { bootstrap, command, rows } = await import("../modules/api/api");
@@ -21,10 +22,10 @@ const { visibleRows } = await import("../modules/record-access/row-access");
 const { visibleFields } = await import("../modules/record-access/visible-fields");
 const { operatorsFor } = await import("../modules/database-model/database-filters");
 
-async function person(name: string) {
+async function person(name: string): Promise<Identity> {
   const uid = id();
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${name.toLowerCase()}@example.test`);
-  return { id: uid, name, email: `${name.toLowerCase()}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" } as unknown as Identity;
+  return { id: uid, name, email: `${name.toLowerCase()}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" };
 }
 const ana = await person("Ana"),
   ben = await person("Ben");
@@ -32,7 +33,7 @@ const wid = await createWorkspace(ana.id, "Query");
 await run("INSERT INTO members VALUES(?,?,?)", wid, ben.id, "editor");
 const space = (await bootstrap(ana, wid)).spaces[0].id;
 async function database(title: string, fields: Field[]) {
-  const pid = ((await command(ana, { action: "page.create", workspaceId: wid, spaceId: space, title, kind: "database" })) as { id: string }).id;
+  const pid = createdResult(await command(ana, { action: "page.create", workspaceId: wid, spaceId: space, title, kind: "database" })).id;
   await run("UPDATE databases SET fields=? WHERE page_id=?", JSON.stringify(fields), pid);
   return pid;
 }
@@ -70,11 +71,11 @@ const fields: Field[] = [
   { id: "budget", name: "Budget", type: "rollup", relationField: "project", rollupField: "budget", aggregate: "sum" },
   { id: "secret", name: "Geheim", type: "text", access: { read: "owners" } },
   { id: "odd key", name: "Seltsam", type: "text" },
-] as Field[];
+];
 const tasks = await database("Aufgaben", fields);
 // Values of every kind, also those SQL cannot compare like JavaScript.
 const texts = [undefined, null, "", "  ", "Alpha", "alpha beta", "ALPHA", "Äpfel", "straße", "Kelvin", "İstanbul", "a**b**", "x\\*y", "line\r\nbreak", "[link](https://x.test)", "_kursiv_", "5", "10", "2026-01-05", "Erledigt", "erledigt", "Offen", "k", 5, 0, true, ["Alpha"], { a: 1, b: "x" }];
-const numbers = [undefined, null, "", 0, 1, 5, 5.5, 6, -3, 12, 9007199254740993, "5", "abc", " 7 ", true, [5], 1e21];
+const numbers = [undefined, null, "", 0, 1, 5, 5.5, 6, -3, 12, Number("9007199254740993"), "5", "abc", " 7 ", true, [5], 1e21];
 const dates = [undefined, null, "", "2026-01-05", "2026-01-06", "2025-12-31", "2026-02-30", "2026-1-5", "2026-01-05T23:30:00Z", "2026-01-05 10:00", "x", 20260105, ["2026-01-05"], "2026-01-05abc"];
 const selects = [undefined, null, "", "Offen", "Erledigt", "erledigt", "Ärger", "ärger", "  ", 5, ["Offen"]];
 const multi = [undefined, null, [], ["Design"], ["Design", "Technik"], ["design"], ["Größe"], ["größe"], [""], [5], [null], "Design", ["  "], [["Design"]]];
@@ -82,7 +83,7 @@ const checks = [undefined, null, true, false, "true", 1, 0];
 const lists = [undefined, [], [{ text: "a", done: true }], [{ text: "a", done: false }, { text: "b", done: true }]];
 let position = 0;
 for (let i = 0; i < 140; i++) {
-  const cells: Record<string, unknown> = {};
+  const cells: Row["cells"] = {};
   const set = (key: string, pool: readonly unknown[]) => {
     const value = pick(pool);
     if (value !== undefined) cells[key] = value;
@@ -134,14 +135,14 @@ function conditions(field: Field): Filter[] {
       out.push({ field: field.id, op, value: "2026-01-01", to: "2026-01-05" }, { field: field.id, op, value: "6", to: "1" }, { field: field.id, op, value: "x", to: "5" });
     else if (op === "in_relative" || op === "not_in_relative") out.push({ field: field.id, op, value: "this_week", timeZone: "Europe/Berlin" });
     // A deterministic sample of the values (all of them would take minutes on PostgreSQL).
-    else for (const value of values) if (rand() < 0.45) out.push({ field: field.id, op, value, ...(rand() < 0.3 ? { timeZone: "Pacific/Kiritimati" } : {}) });
+    else for (const value of values) if (rand() < 0.45) out.push({ field: field.id, op, value, ...(rand() < 0.3 && { timeZone: "Pacific/Kiritimati" }) });
   }
   return out;
 }
 const all = fields.flatMap(conditions);
 all.push({ field: "gone", op: "eq", value: "a" });
 const view = (filterGroup: FilterGroup | undefined, sorts: View["sorts"] = [], filters: Filter[] = [], rowOrder?: string[]): View =>
-  ({ id: "v", name: "V", type: "table", filters, sorts, filterGroup, rowOrder }) as unknown as View;
+  ({ id: "v", name: "V", type: "table", filters, sorts, filterGroup, rowOrder });
 const group = (join: "and" | "or", rules: FilterNode[]): FilterGroup => ({ kind: "group", join, rules });
 const cond = (f: Filter): FilterNode => ({ ...f, kind: "condition" });
 
@@ -162,7 +163,7 @@ let compared = 0;
 async function same(user: Identity, v: View, pages: [number, number | undefined][] = [[0, undefined]], query = "", withLabels = false) {
   const expected = await reference(user, v, query, withLabels);
   for (const [offset, limit] of pages) {
-    const got = await queryDatabaseRows(user, page, expected.fields, v, { offset, limit, now, query, ...(withLabels ? { labels } : {}) });
+    const got = await queryDatabaseRows(user, page, expected.fields, v, { offset, limit, now, query, ...(withLabels && { labels }) });
     const want = expected.rows.slice(offset, limit === undefined ? undefined : offset + limit);
     const label = JSON.stringify({ user: user.name, filter: v.filterGroup || v.filters, sorts: v.sorts, offset, limit, query });
     assert.equal(got.total, expected.rows.length, `total ${label}`);

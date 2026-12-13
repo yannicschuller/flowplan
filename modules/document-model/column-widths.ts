@@ -1,3 +1,4 @@
+import { z } from "zod";
 import type { Node as PMNode } from "@tiptap/pm/model";
 import type { Transaction } from "@tiptap/pm/state";
 
@@ -7,10 +8,13 @@ export const MAX_COLUMN_WIDTH = 80;
 export const COLUMN_WIDTH_VALUES = Array.from({ length: MAX_COLUMN_WIDTH - MIN_COLUMN_WIDTH + 1 }, (_, i) => String(MIN_COLUMN_WIDTH + i));
 
 // A stored width: a whole percentage within the limits, or null (equal share).
-export function columnWidth(value: unknown): number | null {
+const widthAttribute = z.transform((value) => {
   if (value === null || value === undefined || value === "") return null;
   const n = Math.round(Number(value));
   return Number.isFinite(n) && n >= MIN_COLUMN_WIDTH && n <= MAX_COLUMN_WIDTH ? n : null;
+});
+export function columnWidth(value: z.input<typeof widthAttribute>): number | null {
+  return widthAttribute.parse(value);
 }
 
 // What each column of a layout gets of the row, in percent (summing to

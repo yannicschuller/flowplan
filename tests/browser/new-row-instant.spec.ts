@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { createdResult } from "../helpers/created-result";
 
 // #608: "Neue Zeile" opens the new record at once – with the id the browser
 // chose – instead of after the server's answer (1–2 s on a slow line).
@@ -8,20 +9,20 @@ const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
 
 async function setup(page: Page, name: string) {
   await page.request.post("/api/auth/demo", { headers: { origin } });
-  const command = async (data: Record<string, unknown>) => {
+  const command = async <Input extends { action: string }>(data: Input) => {
     const response = await page.request.post("/api/command", { headers: { origin }, data });
     expect(response.ok(), await response.text()).toBe(true);
     return response.json();
   };
   const boot = await (await page.request.get("/api/bootstrap")).json();
-  const db = (await command({
+  const db = createdResult(await command({
     action: "page.create",
     workspaceId: boot.workspace.id,
     spaceId: boot.spaces[0].id,
     title: `${name} ${Date.now()}`,
     kind: "database",
     databaseKind: "empty",
-  })) as { id: string };
+  }));
   const read = async () => (await page.request.get(`/api/pages/${db.id}`)).json();
   const titleId = (await read()).database.fields[0].id as string;
   const titles = async () => (await read()).rows.map((r: { cells: Record<string, unknown> }) => r.cells[titleId] ?? null);

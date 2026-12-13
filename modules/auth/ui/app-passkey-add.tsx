@@ -5,8 +5,11 @@
 // for Face ID, a fingerprint or its PIN; then the page goes back to the app –
 // or, opened by the desktop app in the default browser, says to close it
 // (the desktop app's window sees the new passkey itself).
+import { AuthNotice, authMessage } from "./auth-action";
 import { appPasskeyCallback, passkeyName, type AppPasskeyStatus } from "@/modules/auth/app-passkey";
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
+import { useHydrated } from "@tanstack/react-router";
+import { useLayoutSync } from "@/modules/ui/ui/effects";
 import { browserSupportsWebAuthn, startRegistration } from "@simplewebauthn/browser";
 import { AuthScreen, authRequest, type AuthFrame } from "./auth-screen";
 import { useT } from "@/modules/i18n/ui/i18n";
@@ -26,15 +29,13 @@ export default function AppPasskeyAdd({
   account: { name: string; email: string } | null;
 }) {
   const t = useT();
-  const post = <T extends object>(path: string, body: unknown) => authRequest<T>(t, path, body);
   const [state, setState] = useState<"ready" | "busy" | "added" | "error">("ready"),
-    [error, setError] = useState(""),
-    [supported, setSupported] = useState(true);
+    [error, setError] = useState("");
+  const supported = !useHydrated() || browserSupportsWebAuthn();
   // The ceremony, once the token is used up: a cancelled prompt can be tried
   // again with it (five minutes).
   const options = useRef<Options | null>(null);
-  useEffect(() => {
-    setSupported(browserSupportsWebAuthn());
+  useLayoutSync(() => {
     // The token leaves the address bar (and the history) at once.
     try {
       const url = new URL(window.location.href);
@@ -54,20 +55,20 @@ export default function AppPasskeyAdd({
     setState("busy");
     setError("");
     try {
-      options.current ??= await post<Options>("passkey-app-options", { token });
+      options.current ??= await authRequest<Options>(t, "passkey-app-options", { token });
       let response;
       try {
         response = await startRegistration({ optionsJSON: options.current });
       } catch {
-        throw new Error(t("Passkey wurde nicht angelegt.", "The passkey was not created."));
+        throw new AuthNotice(t("Passkey wurde nicht angelegt.", "The passkey was not created."));
       }
       // The ceremony is used up by this, whatever the answer.
       options.current = null;
-      await post<object>("passkey-app-register", { response, name: passkeyName(navigator.userAgent, navigator.maxTouchPoints) });
+      await authRequest(t, "passkey-app-register", { response, name: passkeyName(navigator.userAgent, navigator.maxTouchPoints) });
       setState("added");
       back("added");
     } catch (e) {
-      setError((e as Error).message);
+      setError(authMessage(e));
       setState("error");
     }
   };
@@ -125,7 +126,7 @@ export default function AppPasskeyAdd({
               {error}
             </div>
           )}
-          <button type="button" className="button primary wide" disabled={state === "busy"} onClick={() => void add()}>
+          <button type="button" className="button primary wide" disabled={state === "busy"} onClick={add}>
             {state === "error" ? t("Erneut versuchen", "Try again") : t("Passkey anlegen", "Create passkey")}
           </button>
           {backLink(state === "error" ? "failed" : "cancelled", false, t("Abbrechen", "Cancel"))}

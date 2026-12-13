@@ -2,7 +2,7 @@
 // `answer` returns (as an NDJSON stream), /api/embed with `vector`. Every
 // request is recorded, so tests can check what reached the "model".
 import { createServer } from "node:http";
-import type { AddressInfo } from "node:net";
+import { tcpAddress } from "./tcp-address";
 
 export type ChatRequest = { model: string; system: string; messages: { role: string; content: string }[]; prompt: string };
 export type OllamaMock = {
@@ -60,7 +60,7 @@ export async function startOllamaMock(): Promise<OllamaMock> {
     });
   });
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", () => resolve()));
-  mock.base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+  mock.base = `http://127.0.0.1:${tcpAddress(server.address()).port}`;
   mock.close = () => new Promise((resolve) => server.close(() => resolve()));
   return mock;
 }

@@ -33,7 +33,7 @@ export const TEXT_SCALES: Record<TextSize, number> = {
 
 // What a stored value means: anything unknown is the default.
 export function textSizeOf(value: unknown): TextSize {
-  return typeof value === "string" && (TEXT_SIZES as readonly string[]).includes(value) ? (value as TextSize) : DEFAULT_TEXT_SIZE;
+  return TEXT_SIZES.find((entry) => entry === value) ?? DEFAULT_TEXT_SIZE;
 }
 
 export function textScale(value: unknown): number {

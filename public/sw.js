@@ -623,8 +623,8 @@ async function backgroundRefresh() {
     ...current,
     pages: (await data.keys()).map(cacheKey).filter((k) => PAGE_EXACT.test(k)).length,
     bytes,
-    ...(app ? { app } : {}),
-    ...(incomplete ? {} : { lastRefresh: Date.now(), cursor: changes.now }),
+    ...(!!app && { app }),
+    ...(!incomplete && { lastRefresh: Date.now(), cursor: changes.now }),
   };
   await (await caches.open(SETTINGS_CACHE)).put(OFFLINE_MARKER, new Response(JSON.stringify(next)));
   if (app?.complete && app.shell) await retireBuilds(app.build);

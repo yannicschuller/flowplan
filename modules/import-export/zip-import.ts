@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { escapeInline } from "@/modules/shared/inline-markdown";
 import { mkdirSync, rmSync, statSync } from "node:fs";
 import { posix, resolve } from "node:path";
@@ -22,8 +23,8 @@ import { decodeName, nameKey } from "@/modules/platform/zip-names";
 import { exportTitle, NOTION_ID } from "./zip-import-fields";
 export { exportTitle };
 import { createPage } from "@/modules/workspaces/seed";
-import { htmlState } from "@/modules/document-model/document-server";
-import { markdownToHtml, markdownToHtmlAsync } from "./markdown-import";
+import { htmlState, cleanHtmlAsync } from "@/modules/document-model/document-server";
+import { markdownToHtmlAsync } from "./markdown-import";
 import { splitFrontmatter } from "./frontmatter";
 import { frontmatterAliases, storedAliases } from "@/modules/shared/aliases";
 import { numberedInFrontmatter } from "@/modules/document-model/block-captions";
@@ -35,16 +36,14 @@ import { writeWhiteboard } from "@/modules/whiteboards/whiteboard";
 import { BOARD_IMPORT_LIMITS, BoardImportError, parseBoardFile, type ImportedBoard } from "@/modules/whiteboards/whiteboard-import";
 import { drawingTitle, isExcalidrawMarkdown } from "./excalidraw-markdown";
 import { excalidrawNoteBoard, type DrawingFile, type DrawingProblem } from "./importers/excalidraw-note";
-import type { Field, Identity, Space } from "@/modules/shared/types";
-import { maxImportEntries, maxImportPages, tooManyPages } from "./importers/types";
+import type { Field, Identity, Row, Space } from "@/modules/shared/types";
+import { maxImportEntries, maxImportPages, tooManyPages, importReport } from "./importers/types";
 import { documentAnchors, findAnchor, pendingAnchor, resolvePendingAnchors } from "./import-anchors";
 import { forEachAsync } from "@/modules/shared/each-async";
-import { cleanHtmlAsync } from "@/modules/document-model/document-server";
 import { isNotionHtml, notionHtmlPage, notionOptionColors } from "./importers/notion-html";
 import { colorOptions } from "@/modules/database-model/option-colors";
 import type { PageTagColor } from "@/modules/document-model/page-properties";
-import { notionCsvColumns, notionPropertyTypes, type NotionType, type RelationItem } from "./importers/notion-props";
-import { importReport } from "./importers/types";
+import { notionCsvColumns, notionPropertyTypes, notionDate, relationItems, type NotionType, type RelationItem } from "./importers/notion-props";
 import { writeImportReport } from "./importers/report";
 import { ct } from "@/modules/platform/content-locale";
 import { publishUpload } from "@/modules/platform/storage";
@@ -67,7 +66,7 @@ const updateDatabase = (pageId: string, values: Partial<typeof databasesTable.$i
 // a database takes (modules/databases/import-batches.ts IMPORT_MAX_ROWS) – they are written
 // in short transactions like everything here (modules/import-export/importers/batches.ts).
 export const MAX_IMPORT_ROWS = IMPORT_MAX_ROWS;
-const mimeTypes: Record<string, string> = {
+const mimeTypes = {
   png: "image/png",
   jpg: "image/jpeg",
   jpeg: "image/jpeg",
@@ -80,6 +79,8 @@ const mimeTypes: Record<string, string> = {
   csv: "text/csv",
   zip: "application/zip",
 };
+
+const isKnownExtension = (ext: string): ext is keyof typeof mimeTypes => ext in mimeTypes;
 
 type Node = {
   key: string; // path without extension, e.g. "Wiki abc/Seite def"
@@ -109,12 +110,13 @@ async function entriesOf(source: ZipSource, scratch: () => string) {
   if (Buffer.isBuffer(source)) {
     // One budget for the outer ZIP and every inner one.
     const budget = { left: 512 * 1024 * 1024 };
-    entries = await readZip(source, { foreign: true, maxEntries: maxImportEntries(), budget });
-    const names = [...entries.keys()];
+    const outer = await readZip(source, { foreign: true, maxEntries: maxImportEntries(), budget });
+    entries = outer;
+    const names = [...outer.keys()];
     if (names.length && names.every((n) => /\.zip$/i.test(n))) {
       const merged = new Map<string, ZipData>();
-      for (const inner of entries.values())
-        for (const [name, data] of await readZip(inner as Buffer, {
+      for (const inner of outer.values())
+        for (const [name, data] of await readZip(inner, {
           foreign: true,
           maxEntries: maxImportEntries(),
           budget,
@@ -242,10 +244,11 @@ function flowplanLayout(entries: Map<string, ZipData>, nodes: Map<string, Node>,
     databases = new Map<string, string>(),
     // Record documents: their "## Unterseiten" lists name their sub-pages (#231).
     recordNodes = new Map<string, string>();
+  const recordTitle = z.string();
   const heading = (path: string | null) => (path ? /^#\s+([^\n]+)/m.exec(splitFrontmatter(text(path)).body)?.[1]?.trim() : undefined);
   // A database's own Markdown file once its CSV took its place.
-  const markdownOf = (node: Node) => (/\.md$/i.test(node.path) ? node.path : entries.has(`${node.key}.md`) ? `${node.key}.md` : null);
-  for (const node of [...nodes.values()]) {
+  const markdownOf = (node: Pick<Node, "key" | "path">) => (/\.md$/i.test(node.path) ? node.path : entries.has(`${node.key}.md`) ? `${node.key}.md` : null);
+  for (const node of nodes.values()) {
     const unit = unitOf(node.key);
     if (unit === undefined || /\.comments$|\.versions\//.test(node.key)) {
       if (unit !== undefined) nodes.delete(node.key);
@@ -270,8 +273,8 @@ function flowplanLayout(entries: Map<string, ZipData>, nodes: Map<string, Node>,
       const list = records.get(`${unit}\u0000${record[1]}`) || [];
       list.push(node.key);
       records.set(`${unit}\u0000${record[1]}`, list);
-      const data = splitFrontmatter(text(node.path)).data as Record<string, unknown>;
-      recordTitles.set(node.key, typeof data.title === "string" ? data.title : heading(node.path) || "");
+      const { data } = splitFrontmatter(text(node.path));
+      recordTitles.set(node.key, recordTitle.safeParse(data.title).data ?? heading(node.path) ?? "");
       continue;
     }
     const title = heading(markdownOf(node));
@@ -284,7 +287,7 @@ function flowplanLayout(entries: Map<string, ZipData>, nodes: Map<string, Node>,
     return false;
   };
   for (const node of [...nodes.values(), ...[...recordNodes].map(([key, path]) => ({ key, path, kind: "document" as const }))]) {
-    const markdown = recordNodes.has(node.key) ? node.path : markdownOf(node as Node);
+    const markdown = recordNodes.has(node.key) ? node.path : markdownOf(node);
     const list = (markdown && SUBPAGES.exec(text(markdown))?.[1]) || "";
     for (const link of list.matchAll(/^- \[[^\n]*\]\(<?([^>\n)]+\.md)>?\)$/gm)) {
       let target: string;
@@ -385,7 +388,7 @@ async function importEntries(user: Identity, workspaceId: string, spaceId: strin
   const layout = flowplanLayout(entries, nodes, text);
   // Markdown pages inside a database folder are its records.
   const rowPages = new Map<string, string[]>(layout?.rowPages);
-  for (const node of [...nodes.values()]) {
+  for (const node of nodes.values()) {
     const parent = nodes.get(posix.dirname(node.key));
     if (node.kind === "document" && parent?.kind === "database") {
       rowPages.set(parent.key, [...(rowPages.get(parent.key) || []), node.key]);
@@ -542,7 +545,7 @@ async function importEntries(user: Identity, workspaceId: string, spaceId: strin
                 id: fid,
                 page_id: pageId,
                 name: posix.basename(target).slice(0, 200),
-                mime: mimeTypes[ext] || "application/octet-stream",
+                mime: isKnownExtension(ext) ? mimeTypes[ext] : "application/octet-stream",
                 size,
                 created_by: user.id,
               }),
@@ -581,7 +584,7 @@ async function importEntries(user: Identity, workspaceId: string, spaceId: strin
     const report = importReport();
     for (const [key, problems] of drawingProblems) for (const problem of problems) report.add(problem.kind, problem.detail, pageIds.get(key));
     const databases = new Map<string, { fields: Field[]; path: string; title: string }>();
-    const allRows: { rid: string; pid: string; title: string; cells: Record<string, unknown>; relations: { field: string; items: RelationItem[] }[] }[] = [];
+    const allRows: { rid: string; pid: string; title: string; cells: Row["cells"]; relations: { field: string; items: RelationItem[] }[] }[] = [];
     let converted = 0;
     for (const node of ordered) {
       await jobProgress(0.3 + (0.5 * converted) / ordered.length, { phase: "write", done: converted++, total: ordered.length });
@@ -700,17 +703,18 @@ async function importEntries(user: Identity, workspaceId: string, spaceId: strin
           updated: string | null = null;
         const cells = Object.fromEntries(
           columns.flatMap((column, j) => {
-            const value = column.value(record[j] || "");
+            const raw = record[j] || "";
             if (column.relation) {
-              relationCells.push({ field: column.field.id, items: value as RelationItem[] });
+              relationCells.push({ field: column.field.id, items: relationItems(raw) });
               return [[column.field.id, []]];
             }
             if (column.timestamp) {
-              if (column.timestamp === "created") created = (value as string | null) || created;
-              else updated = (value as string | null) || updated;
+              const value = notionDate(raw);
+              if (column.timestamp === "created") created = value || created;
+              else updated = value || updated;
               return [];
             }
-            return [[column.field.id, value]];
+            return [[column.field.id, column.value(raw)]];
           }),
         );
         const title = String(cells.title || "");
@@ -874,9 +878,9 @@ async function importEntries(user: Identity, workspaceId: string, spaceId: strin
       pages: ordered.length,
       rows: rowCount,
       files: uploaded.size + boardImages,
-      ...(summary ? { report: summary } : {}),
+      ...(!!summary && { report: summary }),
     };
-  })().catch(async (error: unknown) => {
+  })().catch(async (error) => {
     await batches.abort();
     throw error;
   });

@@ -32,7 +32,7 @@ function random(seed: number) {
 async function user(name: string): Promise<Identity> {
   const uid = id();
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${name}-${uid}@example.com`);
-  return { id: uid, name, email: `${name}@example.com`, groups: [], isAdmin: false, disabled: 0, created_at: "" } as Identity;
+  return { id: uid, name, email: `${name}@example.com`, groups: [], isAdmin: false, disabled: 0, created_at: "" };
 }
 
 type World = { workspace: string; people: Identity[]; pages: string[]; databases: string[]; rows: string[]; spaces: string[]; groups: string[] };

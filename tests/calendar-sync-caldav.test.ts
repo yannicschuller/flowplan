@@ -10,9 +10,10 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { randomBytes } from "node:crypto";
-import type { Identity } from "../modules/shared/types";
+import type { Field, Identity, View } from "../modules/shared/types";
 import { Temporal } from "@js-temporal/polyfill";
 import { CalDavMock } from "./caldav-server-mock";
+import { createdResult } from "./helpers/created-result";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-calendar-caldav-"));
 process.env.APP_URL = "https://flowplan.test";
@@ -36,9 +37,9 @@ async function user(name: string): Promise<Identity> {
 const owner = await user("owner");
 const wid = await createWorkspace(owner.id, "CalDAV"),
   boot = await bootstrap(owner, wid);
-const act = async (body: Record<string, unknown>, who = owner): Promise<any> => await command(who, body);
+const act = async <Input extends { action: string }>(body: Input, who = owner): Promise<any> => await command(who, body);
 async function calendarDatabase(title: string) {
-  const pageId = (await act({ action: "page.create", workspaceId: wid, spaceId: boot.spaces[0].id, kind: "database", title })).id as string;
+  const pageId = createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: boot.spaces[0].id, kind: "database", title })).id;
   await act({
     action: "database.update",
     pageId,
@@ -67,7 +68,9 @@ await mock.start();
 after(async () => await mock.stop());
 // Everything the server logs (console.error mocked per test): the password must never be in it.
 const logged: string[] = [];
-const capture = (t: import("node:test").TestContext) => t.mock.method(console, "error", (...args: unknown[]) => void logged.push(args.map(String).join(" ")));
+const capture = (t: import("node:test").TestContext) => t.mock.method(console, "error", (...args: unknown[]) => {
+  logged.push(args.map(String).join(" "));
+});
 
 test("iCalendar: time zones, durations, all-day ends, series and attendees", () => {
   const berlin = ical.parseIcsEvent(
@@ -160,7 +163,7 @@ test("connecting: discovery from the server address, only writable event calenda
   await assert.rejects(sync.connectCalDav(owner, { url: mock.origin, username, password: "falsch" }), /abgelehnt/);
   assert.equal(await one("SELECT 1 FROM calendar_connections WHERE provider='caldav'"), undefined);
   // Not over the API or for demo accounts.
-  await assert.rejects(sync.connectCalDav({ ...owner, apiScope: "write" } as Identity, { url: mock.origin, username, password }), /nur im Browser/);
+  await assert.rejects(sync.connectCalDav({ ...owner, apiScope: "write" }, { url: mock.origin, username, password }), /nur im Browser/);
 
   const connected = await sync.connectCalDav(owner, { url: mock.origin, username, password });
   assert.equal(connected.account, `${username}@${new URL(mock.origin).host}`);
@@ -312,7 +315,7 @@ test("sync-collection: records go out, events come in, changes and deletions bot
 test("without sync-collection: ctag first, then etags; an expired token lists everything again", async () => {
   mock.options.syncCollection = false;
   mock.options.omitEtagOnPut = true;
-  for (const file of [...mock.calendars.get("work")!.events.keys()]) mock.deleteEvent("work", file);
+  for (const file of mock.calendars.get("work")!.events.keys()) mock.deleteEvent("work", file);
   const pageId = await calendarDatabase("Termine ctag");
   const cid = await connection();
   const row = (await act({ action: "row.create", pageId, cells: { title: "Review", start: soon(6) } })).id;
@@ -445,12 +448,12 @@ test("a calendar synced elsewhere: status names the view, the sync moves here, a
 // #965: a start with a time and an end without (or the other way round) left
 // the record out of the calendar without a word.
 test("dates for the calendar: mixed times all-day, an end before the start left out, the rest named", () => {
-  const fields = [
+  const fields: Field[] = [
     { id: "title", name: "Title", type: "text" },
     { id: "start", name: "Start", type: "date" },
     { id: "end", name: "End", type: "date" },
-  ] as any;
-  const view = { id: "cal", name: "Kalender", type: "calendar", dateField: "start", endDateField: "end", filters: [], sorts: [] } as any;
+  ];
+  const view: View = { id: "cal", name: "Kalender", type: "calendar", dateField: "start", endDateField: "end", filters: [], sorts: [] };
   const range = (start?: string, end?: string) => sync.syncRange({ cells: { start, end } }, fields, view, "Europe/Berlin");
   // Start 8 Dec 09:00 (UTC+1), end 8 Dec: all-day on the 8th.
   assert.deepEqual(range("2026-12-08T08:00Z", "2026-12-08"), { timed: false, start: "2026-12-08", end: "2026-12-08" });

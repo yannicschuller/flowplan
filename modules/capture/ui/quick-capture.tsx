@@ -10,16 +10,20 @@
 // With `screen` the form is the start screen of a phone (modules/capture/ui/
 // start-capture.tsx, modules/shared/start-screen.ts) instead of a sheet: no dialog
 // around it, and the second button leaves for the app.
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useRef, useState } from "react";
+import { useSubscription } from "@/modules/ui/ui/effects";
+import { useLiveRef } from "@/modules/ui/ui/use-live-ref";
 import { ArrowClockwise, Check, Sparkle, Stop, X } from "@phosphor-icons/react";
 import { aiLocale } from "@/modules/i18n/i18n";
 import { streamAiFrom } from "@/modules/ai/client";
 import { DeviceAiError, deviceErrorText, runOnDevice, runRouted } from "@/modules/ai/device";
 import { deviceWriteFits, deviceWritePrompt } from "@/modules/ai/device-prompts";
 import { captureImprovable, captureImproveChanged, captureImproveSource, lostCaptureTokens, parseCaptureImprove, type CaptureText } from "@/modules/capture/capture-improve";
+import { appCache } from "@/modules/shared/swr-cache";
 import { cn } from "@/modules/ui/cn";
 import { useLocale, useT } from "@/modules/i18n/ui/i18n";
-import { Modal } from "@/modules/ui/ui/ui";
+import { confirmAsk } from "@/modules/ui/ui/confirm-dialog";
+import { Modal, friendlyError, reportError } from "@/modules/ui/ui/ui";
 import { AiProviderFooter, DeviceAiChip, useAiBlockedHint, useAiRoute } from "@/modules/ui/ui/ai-context";
 import { CaptureTargetPicker, rememberCaptureTarget, useCaptureTargets } from "./capture-target";
 
@@ -32,15 +36,9 @@ type Improve = {
   ranOn: "device" | "server" | null;
 };
 
-export function QuickCapture({
-  workspaceId,
-  online = true,
-  onClose,
-  mutate,
-  onSaved,
-  onError,
-  screen = false,
-}: {
+export type CaptureCommand = { action: "capture.record"; pageId: string; rowId: string; title: string; text: string };
+
+type QuickCaptureProps = {
   workspaceId: string;
   // The start screen (modules/capture/ui/start-capture.tsx): no dialog; "Zur App"
   // instead of "Abbrechen" (onClose).
@@ -48,14 +46,33 @@ export function QuickCapture({
   // Offline the AI is not offered (capturing still works).
   online?: boolean;
   onClose: () => void;
-  mutate: (b: Record<string, unknown>) => Promise<unknown>;
+  mutate: (b: CaptureCommand) => Promise<object | null | undefined>;
   onSaved: (pageId: string, rowId: string, offline: boolean) => void;
-  onError: (error: unknown) => void;
-}) {
+  onError: (error: Error) => void;
+};
+
+function focusButton(button: HTMLButtonElement | null) {
+  button?.focus();
+}
+
+export function QuickCapture(props: QuickCaptureProps) {
+  return <CaptureForm key={props.workspaceId} {...props} />;
+}
+
+function CaptureForm({ workspaceId, online = true, onClose, mutate, onSaved, onError, screen = false }: QuickCaptureProps) {
   const t = useT();
   const textLocaleNow = aiLocale(useLocale());
-  const [targets] = useCaptureTargets(workspaceId);
-  const [database, setDatabase] = useState("");
+  const [targets, , unavailable] = useCaptureTargets(workspaceId);
+  const [choice, setDatabase] = useState("");
+  const [last] = useState(() => {
+    try {
+      return localStorage.getItem(`flowplan-capture:${workspaceId}`) || "";
+    } catch {
+      return "";
+    }
+  });
+  // A successful empty list or a permissions error must never revive a stale target.
+  const database = unavailable ? last : choice || targets?.default || targets?.databases[0]?.id || "";
   const [makeDefault, setMakeDefault] = useState(false);
   const [title, setTitle] = useState("");
   const [text, setText] = useState("");
@@ -64,45 +81,50 @@ export function QuickCapture({
   const blockedHint = useAiBlockedHint();
   const titleField = useRef<HTMLInputElement>(null);
   const improveButton = useRef<HTMLButtonElement>(null);
-  const useButton = useRef<HTMLButtonElement>(null);
   const { state: improving, reset: resetImprove } = improve;
-  // Typing on after asking: the answer is for the old text, so it goes.
-  useEffect(() => {
-    if (improving && (improving.source.title !== title || improving.source.text !== text)) resetImprove();
-  }, [improving, title, text, resetImprove]);
-  // The answer is there: the focus on "Übernehmen".
-  useEffect(() => {
-    if (improving?.phase === "done") useButton.current?.focus();
-  }, [improving?.phase]);
-  useEffect(() => {
-    if (targets) setDatabase((current) => current || targets.default || targets.databases[0]?.id || "");
-  }, [targets]);
-  // Offline the list of databases is not available: the last one is kept.
-  useEffect(() => {
-    if (!targets || targets.databases.length) return;
-    try {
-      const last = localStorage.getItem(`flowplan-capture:${workspaceId}`);
-      if (last) setDatabase(last);
-    } catch {}
-  }, [targets, workspaceId]);
+  const saving = useRef<(() => boolean) | null>(null);
+  const live = useLiveRef(workspaceId);
+  function close() {
+    const sameAccount = saving.current;
+    if (!sameAccount) return onClose();
+    const warning = t("Das Schließen bricht den Speichervorgang nicht ab. Trotzdem schließen?", "Closing does not cancel the save. Close anyway?");
+    confirmAsk(warning, t("Schließen", "Close"), { dismiss: t("Zurück", "Back") }).then((confirmed) => {
+      if (confirmed && live.current && saving.current === sameAccount && sameAccount()) onClose();
+    }).catch(onError);
+  }
   const save = async () => {
-    if (!database || (!title.trim() && !text.trim())) return;
+    if (saving.current || improving?.phase === "running" || !database || (!title.trim() && !text.trim())) return;
+    const owner = appCache().owner();
+    const sameAccount = () => appCache().owner() === owner;
+    saving.current = sameAccount;
     setBusy(true);
     try {
       const rowId = crypto.randomUUID();
-      const result = (await mutate({ action: "capture.record", pageId: database, rowId, title, text })) as { offline?: boolean } | null;
+      const result = await mutate({ action: "capture.record", pageId: database, rowId, title, text });
+      if (!live.current || !sameAccount()) return;
+      const offline = !!result && "offline" in result && result.offline === true;
       try {
         localStorage.setItem(`flowplan-capture:${workspaceId}`, database);
-      } catch {}
-      if (makeDefault && !result?.offline) await rememberCaptureTarget(workspaceId, database, targets).catch(() => undefined);
-      onSaved(database, rowId, !!result?.offline);
-    } catch (e) {
-      onError(e);
+      } catch {
+        // Private browsing may disallow storage. The record is already saved.
+        console.warn("Could not remember the offline capture database.");
+      }
+      if (makeDefault && !offline) {
+        await rememberCaptureTarget(workspaceId, database, targets).catch((error) => {
+          if (live.current && sameAccount()) reportError(error, { toast: true });
+        });
+      }
+      if (live.current && sameAccount()) onSaved(database, rowId, offline);
+    } catch (error) {
+      if (!sameAccount()) return;
+      if (!live.current) throw new Error(`${t("Erfassen", "Capture")} – ${t("Speichern fehlgeschlagen", "Saving failed")}`);
+      throw error instanceof Error ? error : new Error(friendlyError(error));
     } finally {
+      saving.current = null;
       setBusy(false);
     }
   };
-  const offlineFallback = targets && !targets.databases.length && database;
+  const offlineFallback = unavailable && database;
   const changed = !!improving && captureImproveChanged(improving.source, improving.result);
   // Shorthand and links the AI changed or dropped (#172): the same check as
   // the desktop capture window, shown before the text is taken.
@@ -112,24 +134,25 @@ export function QuickCapture({
         className={cn("quick-capture", screen && "display-grid gap-3 [&_:is(input,textarea,select,.fp-select)]:text-[1rem]")}
         onSubmit={(e) => {
           e.preventDefault();
-          void save();
+          save().catch(onError);
         }}
       >
         <label>
           {t("Titel", "Title")}
-          <input ref={titleField} autoFocus value={title} maxLength={300} onChange={(e) => setTitle(e.target.value)} placeholder={t("Was willst du festhalten?", "What do you want to capture?")} />
+          <input ref={titleField} readOnly={busy} autoFocus value={title} maxLength={300} onChange={(e) => { resetImprove(); setTitle(e.target.value); }} placeholder={t("Was willst du festhalten?", "What do you want to capture?")} />
         </label>
         <label>
           {t("Text", "Text")}
           <textarea
             rows={5}
+            readOnly={busy}
             value={text}
             maxLength={20000}
-            onChange={(e) => setText(e.target.value)}
+            onChange={(e) => { resetImprove(); setText(e.target.value); }}
             onKeyDown={(e) => {
               if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
                 e.preventDefault();
-                void save();
+                save().catch(onError);
               }
             }}
             placeholder={t("Optional – Gedanken, Link, Notiz …", "Optional – thoughts, link, note …")}
@@ -141,20 +164,20 @@ export function QuickCapture({
               ref={improveButton}
               type="button"
               className="button compact [&_svg]:text-primary disabled:[&_svg]:text-inherit"
-              disabled={!improve.usable || !database || !captureImprovable({ title, text })}
+              disabled={busy || !improve.usable || !database || !captureImprovable({ title, text })}
               title={
                 improve.usable
                   ? t("Rechtschreibung und Grammatik mit KI verbessern – gespeichert wird erst mit „Erfassen“", "Improve spelling and grammar with AI – nothing is saved until “Capture”")
                   : blockedHint
               }
-              onClick={() => improve.run({ title, text })}
+              onClick={() => improve.run({ title, text }).catch(onError)}
             >
               <Sparkle size={14} weight="fill" aria-hidden /> {t("Text verbessern", "Improve text")}
             </button>
           </div>
         )}
         {improving && (
-          <div className="flex flex-col gap-2 rounded-[0.75rem] bg-background p-2.5 [box-shadow:0_0_0_0.0625rem_var(--border)] animate-ai-panel-in" role="region" aria-label={t("KI-Vorschlag", "AI suggestion")}>
+          <div className="flex flex-col gap-2 rounded-[0.75rem] bg-background p-2.5 shadow-swatch animate-ai-panel-in" role="region" aria-label={t("KI-Vorschlag", "AI suggestion")}>
             <p className="ai-writer-job">
               <Sparkle size={14} weight="fill" aria-hidden /> <span>{t("Text verbessern", "Improve text")}</span>
               {improving.ranOn === "device" && <DeviceAiChip />}
@@ -189,7 +212,8 @@ export function QuickCapture({
                 <>
                   {improving.phase === "done" && changed && (
                     <button
-                      ref={useButton}
+                      ref={focusButton}
+                      disabled={busy}
                       type="button"
                       className="button primary compact capture-narrow:min-h-10 capture-narrow:flex-[1_1_auto]"
                       onClick={() => {
@@ -204,7 +228,7 @@ export function QuickCapture({
                     </button>
                   )}
                   {improving.phase === "error" && (
-                    <button type="button" className="button compact capture-narrow:min-h-10 capture-narrow:flex-[1_1_auto]" onClick={() => improve.run(improving.source)}>
+                    <button type="button" className="button compact capture-narrow:min-h-10 capture-narrow:flex-[1_1_auto]" disabled={busy || !improve.usable} onClick={() => improve.run(improving.source).catch(onError)}>
                       <ArrowClockwise size={14} aria-hidden /> {t("Erneut", "Retry")}
                     </button>
                   )}
@@ -227,10 +251,10 @@ export function QuickCapture({
         {offlineFallback ? (
           <p className="muted small">{t("Offline: wird in die zuletzt gewählte Datenbank erfasst, sobald die Verbindung zurück ist.", "Offline: captured into the last chosen database once the connection is back.")}</p>
         ) : (
-          <CaptureTargetPicker targets={targets} value={database} onChange={setDatabase} makeDefault={makeDefault} onMakeDefault={setMakeDefault} />
+          <CaptureTargetPicker disabled={busy} targets={targets} value={database} onChange={(id) => { resetImprove(); setDatabase(id); }} makeDefault={makeDefault} onMakeDefault={setMakeDefault} />
         )}
         <div className="modal-actions">
-          <button type="button" className={cn("button", screen && "min-h-11 flex-[1_1_0]")} onClick={onClose}>
+          <button type="button" className={cn("button", screen && "min-h-11 flex-[1_1_0]")} onClick={close}>
             {screen ? t("Zur App", "To the app") : t("Abbrechen", "Cancel")}
           </button>
           <button className={cn("button primary", screen && "min-h-11 flex-[1_1_0]")} disabled={busy || improving?.phase === "running" || !database || (!title.trim() && !text.trim())}>
@@ -241,7 +265,7 @@ export function QuickCapture({
   );
   if (screen) return form;
   return (
-    <Modal open sheet onClose={onClose} title={t("Erfassen", "Capture")}>
+    <Modal open sheet onClose={close} title={t("Erfassen", "Capture")}>
       {form}
     </Modal>
   );
@@ -256,21 +280,20 @@ function useImprove(database: string, online: boolean) {
   const t = useT();
   const locale = aiLocale(useLocale());
   const route = useAiRoute("write", database || null);
-  const routeRef = useRef(route);
-  routeRef.current = route;
   const controller = useRef<AbortController | null>(null);
   const [state, setState] = useState<Improve | null>(null);
-  useEffect(() => () => controller.current?.abort(), []);
-  const [reset] = useState(() => () => {
+  const reset = useCallback(() => {
     controller.current?.abort();
     controller.current = null;
     setState(null);
-  });
-  // Going offline: stopped, the original stays.
-  useEffect(() => {
+  }, []);
+  // Cancel on unmount or going offline, even if a stream has not yielded yet.
+  useSubscription(() => {
     if (!online) reset();
+    return () => controller.current?.abort();
   }, [online, reset]);
-  const run = (source: CaptureText) => {
+  const run = async (source: CaptureText) => {
+    if (!online || route.availability !== "ok" || !database) return;
     controller.current?.abort();
     const abort = new AbortController();
     controller.current = abort;
@@ -280,31 +303,29 @@ function useImprove(database: string, online: boolean) {
     };
     setState({ phase: "running", source, result: { title: "", text: "" }, error: "", ranOn: null });
     const onText = (all: string) => update({ result: parseCaptureImprove(all, source) });
-    void (async () => {
-      try {
-        const { result } = await runRouted(routeRef.current, {
-          device: async () => {
-            update({ ranOn: "device" });
-            const request = { action: "improve" as const, text, locale, capture: true };
-            if (!deviceWriteFits(request)) throw new DeviceAiError("context-too-long");
-            return String(await runOnDevice(deviceWritePrompt(request), { signal: abort.signal, onText }));
-          },
-          server: () => {
-            update({ ranOn: "server", result: { title: "", text: "" } });
-            return streamAiFrom("/api/ai/write", { pageId: database, action: "improve", text, locale, capture: true }, { signal: abort.signal, onText: (_piece, all) => onText(all) });
-          },
-        });
-        if (controller.current !== abort) return;
-        const improved = parseCaptureImprove(result, source);
-        if (!improved.title && !improved.text) update({ phase: "error", result: improved, error: t("Die KI hat nichts geantwortet.", "The AI did not answer anything.") });
-        else update({ phase: "done", result: improved });
-      } catch (e) {
-        if (controller.current !== abort) return;
-        // Stopped: what came so far is not taken; back to the original.
-        if ((e as Error).name === "AbortError") return reset();
-        update({ phase: "error", error: e instanceof DeviceAiError ? deviceErrorText(e, t) : (e as Error).message });
-      }
-    })();
+    try {
+      const { result } = await runRouted(route, {
+        device: async () => {
+          update({ ranOn: "device" });
+          const request = { action: "improve" as const, text, locale, capture: true };
+          if (!deviceWriteFits(request)) throw new DeviceAiError("context-too-long");
+          return String(await runOnDevice(deviceWritePrompt(request), { signal: abort.signal, onText }));
+        },
+        server: () => {
+          update({ ranOn: "server", result: { title: "", text: "" } });
+          return streamAiFrom("/api/ai/write", { pageId: database, action: "improve", text, locale, capture: true }, { signal: abort.signal, onText: (_piece, all) => onText(all) });
+        },
+      });
+      if (controller.current !== abort) return;
+      const improved = parseCaptureImprove(result, source);
+      if (!improved.title && !improved.text) update({ phase: "error", result: improved, error: t("Die KI hat nichts geantwortet.", "The AI did not answer anything.") });
+      else update({ phase: "done", result: improved });
+    } catch (e) {
+      if (controller.current !== abort) return;
+      // Stopped: what came so far is not taken; back to the original.
+      if (abort.signal.aborted || (e instanceof Error && e.name === "AbortError")) return reset();
+      update({ phase: "error", error: e instanceof DeviceAiError ? deviceErrorText(e, t) : e instanceof Error ? e.message : friendlyError(e) });
+    }
   };
   return {
     offered: online && route.availability !== "hidden",
@@ -313,7 +334,7 @@ function useImprove(database: string, online: boolean) {
     state,
     run,
     reset,
-    stop: () => controller.current?.abort(),
+    stop: reset,
   };
 }
 

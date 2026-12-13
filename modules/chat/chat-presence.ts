@@ -67,18 +67,20 @@ export { inQuietHours, localMinutes, silencedBy, silencedNow, silencedPeople };
 
 // ---- Presence in memory ----
 
-const runtime = globalThis as { flowplanChatSeen?: Map<string, Seen>; flowplanChatStreams?: Map<string, number>; flowplanChatShared?: Map<string, number>; flowplanChatPresenceBus?: boolean };
-const seen = (runtime.flowplanChatSeen ??= new Map());
-const streams = (runtime.flowplanChatStreams ??= new Map());
-const shared = (runtime.flowplanChatShared ??= new Map());
+const runtime: typeof globalThis & { flowplanChatSeen?: Map<string, Seen>; flowplanChatStreams?: Map<string, number>; flowplanChatShared?: Map<string, number>; flowplanChatPresenceBus?: boolean } = globalThis;
+const seen = (runtime.flowplanChatSeen ??= new Map<string, Seen>());
+const streams = (runtime.flowplanChatStreams ??= new Map<string, number>());
+const shared = (runtime.flowplanChatShared ??= new Map<string, number>());
 
+const presenceUserId = z.string();
 function listen() {
   if (runtime.flowplanChatPresenceBus) return;
   runtime.flowplanChatPresenceBus = true;
   onBus("chat-presence", (payload) => {
-    const p = payload as { u?: unknown; live?: unknown; active?: unknown };
-    if (typeof p?.u !== "string") return;
-    merge(p.u, Number(p.live) || 0, Number(p.active) || 0);
+    if (!z.util.isObject(payload)) return;
+    const userId = presenceUserId.safeParse(payload.u);
+    if (!userId.success) return;
+    merge(userId.data, Number(payload.live) || 0, Number(payload.active) || 0);
   });
 }
 function merge(userId: string, live: number, active: number) {
@@ -160,7 +162,7 @@ const fullMembers = async (workspaceId: string) =>
 // GET /api/chat/presence?workspace=: the state of the workspace's full
 // members, for a full member of it. Offline people without a status are
 // left out. `active`: the asking tab is in use.
-export async function workspacePresence(user: Identity, workspaceId: unknown, options: { active?: boolean } = {}, now = Date.now()) {
+export async function workspacePresence(user: Identity, workspaceId: Parameters<typeof uuid.parse>[0], options: { active?: boolean } = {}, now = Date.now()) {
   const wid = uuid.parse(workspaceId);
   if (!(await chatRole(user, wid))) throw new HttpError(403, CHAT_TEXTS.membersOnly);
   if (options.active && !user.apiScope) noteActive(user.id, now);
@@ -171,7 +173,7 @@ export async function workspacePresence(user: Identity, workspaceId: unknown, op
     ).map((r) => r.user_id),
   );
   // Without the calendar's answer the others still show (no "in a meeting").
-  const meeting = await inMeetingNow(wid, people, now).catch((error: unknown) => {
+  const meeting = await inMeetingNow(wid, people, now).catch((error) => {
     console.error("Chat presence: running meetings unreadable", { workspaceId: wid, error });
     return new Set<string>();
   });
@@ -234,40 +236,41 @@ const timeZone = z
 const YEAR = 366 * 86_400_000;
 
 async function upsert(userId: string, values: Partial<Omit<StatusRow, "user_id" | "updated_at">>, now: number) {
-  const columns = Object.keys(values) as (keyof typeof values)[];
+  const entries = Object.entries(values);
   const excluded = (c: string) => sql.raw(`excluded."${c}"`);
   await orm
     .insert(userStatusTable)
-    .values({ user_id: userId, ...Object.fromEntries(columns.map((c) => [c, values[c] ?? null])), updated_at: now })
-    .onConflictDoUpdate({ target: userStatusTable.user_id, set: { ...Object.fromEntries(columns.map((c) => [c, excluded(c)])), updated_at: excluded("updated_at") } });
+    .values({ user_id: userId, ...Object.fromEntries(entries.map(([c, value]) => [c, value ?? null])), updated_at: now })
+    .onConflictDoUpdate({ target: userStatusTable.user_id, set: { ...Object.fromEntries(entries.map(([c]) => [c, excluded(c)])), updated_at: excluded("updated_at") } });
 }
 
 // chat.status: the custom status (emoji and text; null clears it), with an
 // optional end; chat.dnd: do not disturb until (null: off); chat.quiet:
 // the daily quiet hours (null: none).
-export async function setStatus(user: Identity, input: unknown, now = Date.now()) {
-  const b = z
-    .object({
-      emoji: emoji.nullable().optional(),
-      text: z.string().trim().max(STATUS_LIMITS.text).nullable().optional(),
-      expiresAt: z.number().int().nullable().optional(),
-    })
-    .parse(input);
-  if (b.text && /[\u0000-\u001f<>]/.test(b.text)) throw new HttpError(400, "Ungültige Eingabe.");
+const setStatusInput = z.object({
+  emoji: emoji.nullable().optional(),
+  text: z.string().trim().max(STATUS_LIMITS.text).nullable().optional(),
+  expiresAt: z.number().int().nullable().optional(),
+});
+export async function setStatus(user: Identity, input: Parameters<typeof setStatusInput.parse>[0], now = Date.now()) {
+  const b = setStatusInput.parse(input);
+  if (b.text && /[^ -\uffff]|[<>]/.test(b.text)) throw new HttpError(400, "Ungültige Eingabe.");
   if (b.expiresAt !== undefined && b.expiresAt !== null && (b.expiresAt <= now || b.expiresAt > now + YEAR))
     throw new HttpError(400, "Wähle ein Ende zwischen jetzt und einem Jahr.");
   const clear = !b.emoji && !b.text;
   await upsert(user.id, { emoji: clear ? null : (b.emoji ?? null), text: clear ? null : b.text || null, expires_at: clear ? null : (b.expiresAt ?? null) }, now);
   return await ownStatus(user.id, now);
 }
-export async function setDoNotDisturb(user: Identity, input: unknown, now = Date.now()) {
-  const b = z.object({ until: z.number().int().nullable() }).parse(input);
+const setDoNotDisturbInput = z.object({ until: z.number().int().nullable() });
+export async function setDoNotDisturb(user: Identity, input: Parameters<typeof setDoNotDisturbInput.parse>[0], now = Date.now()) {
+  const b = setDoNotDisturbInput.parse(input);
   if (b.until !== null && (b.until <= now || b.until > now + YEAR)) throw new HttpError(400, "Wähle ein Ende zwischen jetzt und einem Jahr.");
   await upsert(user.id, { dnd_until: b.until }, now);
   return await ownStatus(user.id, now);
 }
-export async function setQuietHours(user: Identity, input: unknown, now = Date.now()) {
-  const b = z.object({ quiet: z.object({ from: minutes, to: minutes, timeZone }).nullable() }).parse(input);
+const setQuietHoursInput = z.object({ quiet: z.object({ from: minutes, to: minutes, timeZone }).nullable() });
+export async function setQuietHours(user: Identity, input: Parameters<typeof setQuietHoursInput.parse>[0], now = Date.now()) {
+  const b = setQuietHoursInput.parse(input);
   if (b.quiet && b.quiet.from === b.quiet.to) throw new HttpError(400, "Beginn und Ende der Ruhezeit sind gleich.");
   await upsert(user.id, { quiet_from: b.quiet?.from ?? null, quiet_to: b.quiet?.to ?? null, time_zone: b.quiet?.timeZone ?? null }, now);
   return await ownStatus(user.id, now);

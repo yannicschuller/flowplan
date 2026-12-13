@@ -15,8 +15,7 @@ type Opened = { selector: string; first: Box; last: Box; properties: string[]; d
 // properties the animation changes.
 async function watchOpenings(page: Page, selector: string) {
   await page.evaluate((selector) => {
-    const w = window as unknown as { __opened: Opened[] };
-    w.__opened = [];
+    const w = Object.assign(window, { __opened: new Array<Opened>() });
     const seen = new WeakSet<Element>();
     const box = (el: Element) => {
       const r = el.getBoundingClientRect();
@@ -27,7 +26,7 @@ async function watchOpenings(page: Page, selector: string) {
         if (seen.has(el)) continue;
         seen.add(el);
         requestAnimationFrame(() => {
-          const animations = el.getAnimations().filter((a) => a instanceof CSSAnimation) as CSSAnimation[];
+          const animations = el.getAnimations().filter((a) => a instanceof CSSAnimation);
           const properties = new Set<string>();
           for (const a of animations)
             for (const frame of (a.effect as KeyframeEffect).getKeyframes())
@@ -54,19 +53,23 @@ async function watchOpenings(page: Page, selector: string) {
     new MutationObserver(check).observe(document.body, { childList: true, subtree: true });
   }, selector);
 }
-const openings = (page: Page) => page.evaluate(() => (window as unknown as { __opened: Opened[] }).__opened);
+const openings = (page: Page) => page.evaluate(() => {
+  const w: Window & { __opened?: Opened[] } = window;
+  if (w.__opened === undefined) throw new Error("Missing __opened");
+  return w.__opened;
+});
 
 async function setup(page: Page) {
   await page.request.post("/api/auth/demo", { headers: { origin } });
   await page.request.post("/api/command", { headers: { origin }, data: { action: "profile.onboarded" } });
   const boot = await (await page.request.get("/api/bootstrap")).json();
-  const command = async (data: Record<string, unknown>) => {
+  const command = async <Input extends { action: string }>(data: Input) => {
     const response = await page.request.post("/api/command", { headers: { origin }, data });
     expect(response.ok(), await response.text()).toBe(true);
     return response.json();
   };
-  const newPage = (title: string, kind = "document") =>
-    command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title, kind }) as Promise<{ id: string }>;
+  const newPage = (title: string, kind = "document"): Promise<{ id: string }> =>
+    command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title, kind });
   return { command, newPage };
 }
 async function dismissWelcome(page: Page) {
@@ -176,14 +179,13 @@ test("“Animationen: Aus” lets nothing animate; “Reduziert” only fades", 
   // The server renders the attribute, so the first paint has it.
   expect(await (await page.request.get("/")).text()).toContain('data-motion="off"');
   await page.addInitScript(() => {
-    const w = window as unknown as { __vt: number };
-    w.__vt = 0;
+    const w = Object.assign(window, { __vt: 0 });
     const original = Document.prototype.startViewTransition;
     if (original)
       Document.prototype.startViewTransition = function (this: Document, ...args: Parameters<typeof original>) {
         w.__vt++;
         return original.apply(this, args);
-      } as typeof original;
+      };
   });
   await page.goto(`/#page=${one.id}`);
   await dismissWelcome(page);
@@ -193,7 +195,10 @@ test("“Animationen: Aus” lets nothing animate; “Reduziert” only fades", 
   // Another page: no view transition.
   await page.evaluate((id) => (location.hash = `page=${id}`), two.id);
   await expect(page.locator(".split-primary textarea.page-title")).toHaveValue(/Stille/);
-  expect(await page.evaluate(() => (window as unknown as { __vt: number }).__vt)).toBe(0);
+  expect(await page.evaluate(() => {
+    const w: Window & { __vt?: number } = window;
+    return w.__vt;
+  })).toBe(0);
   // A menu opens and closes; its animation and transitions end at once.
   await page.getByRole("button", { name: "Seitenaktionen" }).first().click();
   // On phones the page menu is a bottom sheet (modules/documents/ui/page-menu.tsx).
@@ -231,8 +236,8 @@ test("“Animationen: Aus” lets nothing animate; “Reduziert” only fades", 
     // The phone's sheet: it fades, it does not rise. Its animation is
     // started again and held at its first frame to read where it starts.
     expect(reduced).toEqual({ scale: "1", duration: "0.12s", name: "sheet-in" });
-    const start = await menu.evaluate((el) => {
-      const sheet = el as HTMLElement;
+    const start = await menu.evaluate((el: HTMLElement) => {
+      const sheet = el;
       sheet.style.animation = "none";
       void sheet.offsetWidth;
       sheet.style.animation = "";

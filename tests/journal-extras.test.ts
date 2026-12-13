@@ -1,9 +1,12 @@
+import { z } from "zod";
+import type { Tracker } from "../modules/document-model/journal-options";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Identity, Page } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-journal-extras-"));
 const { run, id, one } = await import("../modules/platform/db");
 const { createWorkspace } = await import("../modules/workspaces/seed");
@@ -22,7 +25,7 @@ const { currentStreak, longestStreak, onThisDay } = await import("../modules/jou
 
 const uid = id();
 await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, "Mia", "mia@example.test");
-const user = {
+const user: Identity = {
   id: uid,
   name: "Mia",
   email: "mia@example.test",
@@ -30,23 +33,18 @@ const user = {
   isAdmin: false,
   disabled: 0,
   created_at: "",
-} as Identity;
+};
 const wid = await createWorkspace(user.id, "Journal-Extras");
 const space = (await bootstrap(user, wid)).spaces[0].id;
-const journalId = (
-  (await command(user, { action: "page.create", workspaceId: wid, spaceId: space, title: "Tagebuch", kind: "journal" })) as { id: string }
-).id;
+const journalId = createdResult(await command(user, { action: "page.create", workspaceId: wid, spaceId: space, title: "Tagebuch", kind: "journal" })).id;
 const journal = async () => (await one<Page>("SELECT * FROM pages WHERE id=?", journalId))!;
 const roll = async (day: string) => await rollJournal(user, await journal(), day, day);
 const html = async (pageId: string) =>
   String((await one<{ html: string }>("SELECT html FROM documents WHERE page_id=?", pageId))!.html);
 const write = async (pageId: string, body: string) =>
   await run("UPDATE documents SET state=?,html=? WHERE page_id=?", htmlState(body), body, pageId);
-const settings = async (body: Record<string, unknown>) =>
-  (await command(user, { action: "journal.settings", pageId: journalId, ...body })) as {
-    template: string;
-    trackers: { id: string; name: string; kind: string }[];
-  };
+const settings = async (body: { template?: string; trackers?: Tracker[] }) =>
+  z.object({ template: z.string() }).parse(await command(user, { action: "journal.settings", pageId: journalId, ...body }));
 
 test("new days start with the template; template tasks are not carried twice", async () => {
   const saved = await settings({
@@ -107,7 +105,8 @@ test("trackers and place are stored per day and count as an entry", async () => 
     async () => await command(user, { action: "journal.entry", pageId: day.id, entry: { lat: 1, lon: null } }),
     /gehören zusammen/,
   );
-  const data = (await pageData(user, day.id)) as { journalDay: { entry: { values: Record<string, unknown>; place: string } } };
+  const data = await pageData(user, day.id);
+  assert.ok("journalDay" in data && data.journalDay);
   assert.deepEqual(data.journalDay.entry.values, { mood: 4, sleep: 7.5, sport: true });
   assert.equal(data.journalDay.entry.place, "Hamburg");
   // Only the tracker values were set: the day still stays.
@@ -141,11 +140,12 @@ test("a PIN hides the journal from pages, search and previews until entered", as
   await command(user, { action: "journal.lock", pageId: journalId, pin: "471108" });
   // Setting the PIN unlocks for the person who set it; lock again.
   await command(user, { action: "journal.relock", pageId: journalId });
-  const locked = (await pageData(user, day.id)) as { locked?: unknown; html: string };
+  const locked = await pageData(user, day.id);
+  assert.ok("locked" in locked);
   assert.ok(locked.locked);
   assert.equal(locked.html, "");
   assert.equal(
-    (await searchWorkspace(user, wid, "Meer")).some((r) => (r as { id: string }).id === day.id),
+    (await searchWorkspace(user, wid, "Meer")).some((r) => r.id === day.id),
     false,
   );
   await assert.rejects(
@@ -154,12 +154,15 @@ test("a PIN hides the journal from pages, search and previews until entered", as
   );
   await assert.rejects(async () => await command(user, { action: "journal.unlock", pageId: journalId, pin: "000000" }), /stimmt nicht/);
   await command(user, { action: "journal.unlock", pageId: journalId, pin: "471108" });
-  assert.match(((await pageData(user, day.id)) as { html: string }).html, /Meer/);
+  const unlocked = await pageData(user, day.id);
+  assert.ok("html" in unlocked && unlocked.html !== undefined);
+  assert.match(unlocked.html, /Meer/);
   // Changing or removing needs the old PIN.
   await assert.rejects(async () => await command(user, { action: "journal.lock", pageId: journalId, pin: null, current: "1" }), /bisherige PIN/);
   await command(user, { action: "journal.lock", pageId: journalId, pin: null, current: "471108" });
   await command(user, { action: "journal.relock", pageId: journalId });
-  assert.equal(((await pageData(user, day.id)) as { locked?: unknown }).locked, undefined);
+  const unprotected = await pageData(user, day.id);
+  assert.equal("locked" in unprotected ? unprotected.locked : undefined, undefined);
 });
 
 test("wrong PINs are limited in the database, per day as well, and the owner hears about another person's attempts", async () => {
@@ -167,7 +170,7 @@ test("wrong PINs are limited in the database, per day as well, and the owner hea
   const otherId = id();
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", otherId, otherId, "Ben", "ben@example.test");
   await run("INSERT INTO members(workspace_id,user_id,role) VALUES(?,?,'editor')", wid, otherId);
-  const other = { ...user, id: otherId, name: "Ben", email: "ben@example.test" } as Identity;
+  const other: Identity = { ...user, id: otherId, name: "Ben", email: "ben@example.test" };
   await command(user, { action: "journal.lock", pageId: journalId, pin: "246810" });
   const now = Date.now();
   // Five wrong guesses, then a pause – counted in login_failures, so a
@@ -196,9 +199,7 @@ test("wrong PINs are limited in the database, per day as well, and the owner hea
 });
 
 test("appointments of the day come from databases and ICS calendars", async () => {
-  const db = (
-    (await command(user, { action: "page.create", workspaceId: wid, spaceId: space, title: "Termine", kind: "database" })) as { id: string }
-  ).id;
+  const db = createdResult(await command(user, { action: "page.create", workspaceId: wid, spaceId: space, title: "Termine", kind: "database" })).id;
   await run(
     "UPDATE databases SET fields=?,views=? WHERE page_id=?",
     JSON.stringify([
@@ -208,7 +209,7 @@ test("appointments of the day come from databases and ICS calendars", async () =
     JSON.stringify([{ id: "v", name: "Kalender", type: "calendar", dateField: "d" }]),
     db,
   );
-  const row = async (cells: Record<string, unknown>, recurrence?: unknown) =>
+  const row = async (cells: { t: string; d: string }, recurrence?: { freq: string; interval: number }) =>
     await run(
       "INSERT INTO rows(id,page_id,cells,position,created_by,updated_by,recurrence) VALUES(?,?,?,?,?,?,?)",
       id(),
@@ -227,9 +228,7 @@ test("appointments of the day come from databases and ICS calendars", async () =
   // A database with a calendar view holds appointments (#229).
   assert.ok(events.every((e) => e.calendar === true));
   // Dated records of another database (a sync log) come, marked as such.
-  const log = (
-    (await command(user, { action: "page.create", workspaceId: wid, spaceId: space, title: "Sync-Log", kind: "database" })) as { id: string }
-  ).id;
+  const log = createdResult(await command(user, { action: "page.create", workspaceId: wid, spaceId: space, title: "Sync-Log", kind: "database" })).id;
   await run(
     "UPDATE databases SET fields=?,views=? WHERE page_id=?",
     JSON.stringify([
@@ -281,7 +280,7 @@ test("streaks and memories are computed from the days", () => {
 test("the default mood tracker is named in the reader's language", async () => {
   const { journalSettings } = await import("../modules/journal/journal-extras");
   const { withContentLocale } = await import("../modules/platform/content-locale");
-  const other = ((await command(user, { action: "page.create", workspaceId: wid, spaceId: space, title: "Tracker", kind: "journal" })) as { id: string }).id;
+  const other = createdResult(await command(user, { action: "page.create", workspaceId: wid, spaceId: space, title: "Tracker", kind: "journal" })).id;
   await run("INSERT INTO journal_settings(page_id,trackers) VALUES(?,?) ON CONFLICT DO NOTHING", other, JSON.stringify([{ id: "mood", name: "Stimmung", kind: "mood" }]));
   await run("UPDATE journal_settings SET trackers=? WHERE page_id=?", JSON.stringify([{ id: "mood", name: "Stimmung", kind: "mood" }]), other);
   assert.equal((await withContentLocale("en", () => journalSettings(other))).trackers[0].name, "Mood");

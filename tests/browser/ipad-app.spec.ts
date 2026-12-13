@@ -11,8 +11,8 @@ async function asIPadApp(page: Page) {
     // The bridge alone leaves Mod bound to the runner's OS (device-os.ts).
     Object.defineProperty(navigator, "userAgentData", { value: { platform: "iPadOS" } });
     const calls: Calls = { shortcuts: [], windows: [] };
-    (window as unknown as { __app: Calls }).__app = calls;
-    (window as unknown as { FlowplanApp: unknown }).FlowplanApp = {
+    Object.assign(window, { __app: calls });
+    const bridge = {
       platform: "ios",
       version: "1.0.0",
       refresh: () => {},
@@ -20,12 +20,17 @@ async function asIPadApp(page: Page) {
       shortcuts: (list: Calls["shortcuts"][number]) => calls.shortcuts.push(list),
       openWindow: (url: string) => calls.windows.push(url),
     };
+    Object.assign(window, { FlowplanApp: bridge });
   });
   const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
   await page.request.post("/api/auth/demo", { headers: { origin } });
   return origin;
 }
-const app = (page: Page) => page.evaluate(() => (window as unknown as { __app: Calls }).__app);
+const app = (page: Page) => page.evaluate(() => {
+  const w: Window & { __app?: Calls } = window;
+  if (w.__app === undefined) throw new Error("Missing __app");
+  return w.__app;
+});
 
 test("the shortcuts become the app's key commands and run when the app reports them", async ({ page }, info) => {
   test.skip(info.project.name !== "desktop", "One run covers the bridge.");
@@ -41,19 +46,29 @@ test("the shortcuts become the app's key commands and run when the app reports t
   expect(list.some((c) => c.input === "?")).toBe(false);
 
   // The app reports a pressed key command: the page runs it.
-  await page.evaluate(() => (window as unknown as { FlowplanShortcuts: { run: (a: string) => boolean } }).FlowplanShortcuts.run("search"));
+  await page.evaluate(() => {
+    const w: Window & { FlowplanShortcuts?: { run: (a: string) => boolean } } = window;
+    if (w.FlowplanShortcuts === undefined) throw new Error("Missing FlowplanShortcuts");
+    return w.FlowplanShortcuts.run("search");
+  });
   await expect(page.getByRole("dialog", { name: "Schnellsuche" })).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(page.getByRole("dialog", { name: "Schnellsuche" })).toHaveCount(0);
   // Unknown actions do nothing.
-  expect(await page.evaluate(() => (window as unknown as { FlowplanShortcuts: { run: (a: string) => boolean } }).FlowplanShortcuts.run("deleteEverything"))).toBe(false);
+  expect(await page.evaluate(() => {
+    const w: Window & { FlowplanShortcuts?: { run: (a: string) => boolean } } = window;
+    if (w.FlowplanShortcuts === undefined) throw new Error("Missing FlowplanShortcuts");
+    return w.FlowplanShortcuts.run("deleteEverything");
+  })).toBe(false);
 
   // When the key reaches the page as well, the action runs once: the
   // sidebar folds away and stays away.
   const shell = page.locator(".app-shell");
   await expect(shell).not.toHaveClass(/desktop-collapsed/);
   await page.evaluate(() => {
-    (window as unknown as { FlowplanShortcuts: { run: (a: string) => boolean } }).FlowplanShortcuts.run("sidebar");
+    const w: Window & { FlowplanShortcuts?: { run: (a: string) => boolean } } = window;
+    if (!w.FlowplanShortcuts) throw new Error("Missing FlowplanShortcuts");
+    w.FlowplanShortcuts.run("sidebar");
     window.dispatchEvent(new KeyboardEvent("keydown", { key: "b", code: "KeyB", metaKey: true, altKey: true, bubbles: true, cancelable: true }));
   });
   await expect(shell).toHaveClass(/desktop-collapsed/);

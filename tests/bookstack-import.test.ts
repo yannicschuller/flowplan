@@ -4,12 +4,13 @@
 // FLOWPLAN_IMPORT_ALLOW_PRIVATE=true (set here, unset in the policy test).
 import { after, test } from "node:test";
 import assert from "node:assert/strict";
+import { z } from "zod";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { mkdtempSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { AddressInfo } from "node:net";
 import type { Identity } from "../modules/shared/types";
+import { tcpAddress } from "./helpers/tcp-address";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-bookstack-"));
 process.env.FLOWPLAN_IMPORT_ALLOW_PRIVATE = "true";
 const { all, one, run, id } = await import("../modules/platform/db");
@@ -24,9 +25,9 @@ const TOKEN_SECRET = "S3cr" + "Vb8nM4pL".repeat(3) + "ZZ";
 const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==", "base64");
 const PDF = Buffer.concat([Buffer.from("%PDF-1.4\n"), Buffer.alloc(3000, 0x20), Buffer.from("\n%%EOF\n")]);
 
-const server = createServer((req, res) => void handle(req, res));
+const server = createServer(handle);
 await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
-const origin = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+const origin = `http://127.0.0.1:${tcpAddress(server.address()).port}`;
 // BookStack below a path: links and files carry it.
 const B = `${origin}/wiki`;
 after(() => server.close());
@@ -82,15 +83,22 @@ const attachments = [
 const seen: { path: string; auth: string; query: URLSearchParams }[] = [];
 let throttledPage = false;
 let throttledChapter = false;
-const send = (res: ServerResponse, status: number, body: unknown, headers: Record<string, string> = {}) => {
+const send = (res: ServerResponse, status: number, body: Record<string, z.JSONType | undefined>, headers: Record<string, string> = {}) => {
   res.writeHead(status, { "content-type": "application/json", ...headers });
   res.end(JSON.stringify(body));
 };
-const listOf = (items: Record<string, unknown>[], query: URLSearchParams) => {
+const resources = { shelves, books, chapters, pages, attachments };
+const resource = z.enum(["shelves", "books", "chapters", "pages", "attachments"]);
+type BookStackItem = (typeof resources)[keyof typeof resources][number];
+const detailFields = new Set(["html", "markdown", "content", "books", "tags", "description_html"]);
+const listOf = (items: BookStackItem[], query: URLSearchParams) => {
   const count = Math.min(BOOKSTACK_PAGE_SIZE, Number(query.get("count") || 100));
   const offset = Number(query.get("offset") || 0);
   const sorted = [...items].sort((a, b) => Number(a.id) - Number(b.id));
-  return { data: sorted.slice(offset, offset + count).map(({ html, markdown, content, books, tags, description_html, ...rest }) => (void [html, markdown, content, books, tags, description_html], rest)), total: sorted.length };
+  const data = sorted.slice(offset, offset + count).map((item) =>
+    Object.fromEntries(Object.entries(item).filter(([key]) => !detailFields.has(key))),
+  );
+  return { data, total: sorted.length };
 };
 async function handle(req: IncomingMessage, res: ServerResponse) {
   const url = new URL(req.url || "/", origin);
@@ -104,7 +112,7 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
       res.writeHead(200, { "content-type": "image/png" });
       return res.end(PNG);
     }
-    if (/secure\.png$/.test(path)) {
+    if (path.endsWith("secure.png")) {
       res.writeHead(302, { location: `${B}/login` });
       return res.end();
     }
@@ -115,7 +123,7 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
   if (req.headers.authorization !== `Token ${TOKEN_ID}:${TOKEN_SECRET}`) return send(res, 401, { error: { message: "The provided API token is invalid", code: 401 } });
   const api = path.slice(4);
   if (api === "/image-gallery/url/data") {
-    if (/secure\.png$/.test(url.searchParams.get("url") || "")) {
+    if ((url.searchParams.get("url") || "").endsWith("secure.png")) {
       res.writeHead(200, { "content-type": "image/png" });
       return res.end(PNG);
     }
@@ -123,7 +131,7 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
   }
   const m = /^\/(shelves|books|chapters|pages|attachments)(?:\/(\d+))?$/.exec(api);
   if (!m) return send(res, 404, { error: { message: "Not found" } });
-  const items = { shelves, books, chapters, pages, attachments }[m[1] as "shelves"] as Record<string, unknown>[];
+  const items = resources[resource.parse(m[1])];
   if (!m[2]) return send(res, 200, listOf(items, url.searchParams));
   // Rate limits: once with Retry-After, once with X-RateLimit-Reset.
   if (api === "/pages/1000" && !throttledPage) {
@@ -136,19 +144,19 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
   }
   const item = items.find((i) => i.id === Number(m[2]));
   if (!item) return send(res, 404, { error: { message: "Not found" } });
-  send(res, 200, { ...item, ...stamp, ...(m[1] === "shelves" ? { books: (item.books as number[]).map((bid) => ({ id: bid, name: books.find((b) => b.id === bid)!.name })) } : {}) });
+  send(res, 200, { ...item, ...stamp, ...(m[1] === "shelves" && "books" in item && { books: item.books.map((bid) => ({ id: bid, name: books.find((b) => b.id === bid)!.name })) }) });
 }
 
 const slept: number[] = [];
-const test0 = { sleep: async (ms: number) => void slept.push(ms) };
+const test0 = { sleep: async (ms: number) => { slept.push(ms); } };
 const input = { url: `${B}/`, tokenId: TOKEN_ID, tokenSecret: TOKEN_SECRET };
 const credentials = bookStackCredentials(input);
 const chosen = { shelves: [1, 2], books: [10, 11, 12] };
 
-async function account(name: string) {
+async function account(name: string): Promise<Identity> {
   const uid = id();
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${name}@example.test`);
-  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" } as Identity;
+  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" };
 }
 const owner = await account("bookstack-owner");
 const wid = await createWorkspace(owner.id, "BookStack");
@@ -346,20 +354,20 @@ const filesBelow = (dir: string): string[] =>
 test("as background jobs, done or failed: the token is nowhere in the outcome, the database or the data folder", async () => {
   const done = await launchJob(owner, "import", "BookStack", () => importBookStack(owner, wid, space, { ...input, books: [11] }, test0));
   const failed = await launchJob(owner, "import", "BookStack", () => importBookStack(owner, wid, space, { ...input, tokenId: TOKEN_ID + "x", books: [11] }, test0));
-  const wait = async (job: string) => {
-    let outcome = await jobOutcome(owner, job);
-    for (let i = 0; i < 300 && outcome?.status === "running"; i++) {
-      await new Promise((r) => setTimeout(r, 20));
-      outcome = await jobOutcome(owner, job);
+  const wait = (job: string) => new Promise<Awaited<ReturnType<typeof jobOutcome>>>((resolve, reject) => {
+    async function poll(remaining: number) {
+      const current = await jobOutcome(owner, job);
+      if (current?.status !== "running" || !remaining) return resolve(current);
+      setTimeout(() => poll(remaining - 1).catch(reject), 20);
     }
-    return outcome;
-  };
+    poll(300).catch(reject);
+  });
   const ok = await wait(done);
   assert.equal(ok?.status, "done");
   const bad = await wait(failed);
   assert.equal(bad?.status, "failed");
   for (const outcome of [ok, bad]) assert.ok(!JSON.stringify(outcome).includes(TOKEN_SECRET) && !JSON.stringify(outcome).includes(TOKEN_ID));
-  const tables = /^postgres/.test(process.env.DATABASE_URL || "")
+  const tables = (process.env.DATABASE_URL || "").startsWith("postgres")
     ? await all<{ name: string }>("SELECT table_name AS name FROM information_schema.tables WHERE table_schema=current_schema()")
     : await all<{ name: string }>("SELECT name FROM sqlite_master WHERE type='table'");
   for (const { name } of tables) {

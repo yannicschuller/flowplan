@@ -207,9 +207,9 @@ export async function pruneSnapshots(days?: number) {
   });
   return removed;
 }
-const runtime = globalThis as typeof globalThis & {
+const runtime: typeof globalThis & {
   flowplanRetentionTimer?: ReturnType<typeof setInterval>;
-};
+} = globalThis;
 // `featureTasks`: the retention of the features above documents (chat messages,
 // call recordings), which the one caller passes in – a feature below cannot import them.
 // Required, so that no caller leaves their retention out.

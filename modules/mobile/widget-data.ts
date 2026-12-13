@@ -1,4 +1,5 @@
 // Shared widget access, view loading and calendar data used by the widget builders.
+import { z } from "zod";
 import { Temporal } from "@js-temporal/polyfill";
 import { eq } from "drizzle-orm";
 import { all } from "@/modules/platform/db";
@@ -22,15 +23,18 @@ import { readablePages } from "@/modules/document-model/readable-pages";
 
 // ---- Shared helpers ----
 
-export const url = (pageId: string, rowId?: string | null) => `/${pageLocationHash({ pageId, ...(rowId ? { rowId } : {}) })}`;
+export const url = (pageId: string, rowId?: string | null) => `/${pageLocationHash({ pageId, ...(!!rowId && { rowId }) })}`;
 
 export const parse = <T>(text: string | null | undefined, fallback: T): T => {
   try {
-    return text ? (JSON.parse(text) as T) : fallback;
+    return text ? JSON.parse(text) : fallback;
   } catch {
     return fallback;
   }
 };
+
+const widgetNumber = z.union([z.number(), z.nan(), z.literal([Infinity, -Infinity])]);
+export const isWidgetNumber = (value: Row["cells"][string]): value is number => widgetNumber.safeParse(value).success;
 
 export const shift = (date: string, days: number) => Temporal.PlainDate.from(date).add({ days }).toString();
 
@@ -60,20 +64,21 @@ export const headingOf = (a: Access, max = 40) =>
 // A database with the rows of one view as the person sees them.
 type Loaded = { page: Page; fields: Field[]; shown: Field[]; views: View[]; view: View; rows: Row[]; settings: unknown };
 
+export type StoredWidgetRow = Omit<Row, "cells"> & { cells: string };
+export const decodeWidgetRow = (row: StoredWidgetRow): Row => ({ ...row, cells: parse<Row["cells"]>(row.cells, {}) });
+
 export async function loadView(user: Identity, page: Page, viewKey?: string, now = new Date()): Promise<Loaded> {
   if (page.kind !== "database") throw new HttpError(400, ct("Keine Datenbank.", "Not a database."));
   const raw = await databaseOf(page.id);
   if (!raw) throw new HttpError(404, ct("Datenbank nicht gefunden.", "Database not found."));
   const fields = parse<Field[]>(raw.fields, []);
   const views = parse<View[]>(raw.views, []);
-  const view =
+  const view: View =
     (viewKey ? views.find((v) => v.id === viewKey) : views.find((v) => v.default) || views.find((v) => v.type !== "form")) ||
-    ({ id: "", name: "", type: "table", filters: [], sorts: [] } as View);
+    { id: "", name: "", type: "table", filters: [], sorts: [] };
   if (viewKey && view.id !== viewKey) throw new HttpError(404, ct("Ansicht nicht gefunden.", "View not found."));
   // Raw: whole record rows, read as Rows for visibleRows() and queryRows().
-  const rows = (await all<Row & { cells: string }>("SELECT * FROM rows WHERE page_id=? LIMIT 5000", page.id)).map(
-    (r) => ({ ...r, cells: parse<Record<string, unknown>>(r.cells as unknown as string, {}) }) as Row,
-  );
+  const rows = (await all<StoredWidgetRow>("SELECT * FROM rows WHERE page_id=? LIMIT 5000", page.id)).map(decodeWidgetRow);
   const { related, relatedSchemas } = await relatedData(user, page);
   const shown = await visibleFields(user, page, fields);
   return {
@@ -156,7 +161,7 @@ export async function sourceEvents(user: Identity, src: { pageId: string; viewId
   const events: WidgetEvent[] = [];
   const first = days[0],
     last = days[days.length - 1];
-  for (const row of loaded.rows as (Row & { recurrence?: string | null })[]) {
+  for (const row of loaded.rows) {
     const range = calendarRange(row, loaded.shown, view, zone);
     if (!range) continue;
     const rule = parseRecurrence(row.recurrence);
@@ -200,7 +205,9 @@ export async function sourceEvents(user: Identity, src: { pageId: string; viewId
   return events;
 }
 
-export async function chosenSources(user: Identity, sources: { pageId: string; viewId?: string }[]) {
-  if (sources.length) return sources.map((s) => ({ ...s, label: undefined as string | undefined }));
+type ChosenSource = { pageId: string; viewId?: string; label: string | undefined };
+
+export async function chosenSources(user: Identity, sources: { pageId: string; viewId?: string }[]): Promise<ChosenSource[]> {
+  if (sources.length) return sources.map((s) => ({ ...s, label: undefined }));
   return (await calendarSourceList(user, 20)).map((s) => ({ pageId: s.pageId, viewId: s.viewId, label: s.synced || s.database }));
 }

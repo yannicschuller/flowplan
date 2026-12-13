@@ -9,6 +9,7 @@
 // person who searched, a presented frame opens for the presenter and folds
 // again when the presentation ends (#455).
 import { useCallback, useMemo, useRef, useState } from "react";
+import { useLiveRef } from "@/modules/ui/ui/use-live-ref";
 import { flushSync } from "react-dom";
 import { CaretDown, CaretRight } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
@@ -53,8 +54,7 @@ export function useFrameFolding({
   const [own, setOwn] = useState<ReadonlyMap<string, boolean>>(new Map());
   const view = useMemo(() => foldView(all, own), [all, own]);
   const byId = useMemo(() => new Map(all.map((i) => [i.id, i])), [all]);
-  const latest = useRef({ all, byId, view, editable, change, setProps });
-  latest.current = { all, byId, view, editable, change, setProps };
+  const latest = useLiveRef({ all, byId, view, editable, change, setProps });
 
   const setOwnState = (id: string, open: boolean | null) =>
     setOwn((before) => {
@@ -64,6 +64,7 @@ export function useFrameFolding({
       return next;
     });
   const toggle = useCallback((id: string) => {
+    if (!latest.current) return;
     const { byId, view, editable, change, setProps, all } = latest.current;
     const frame = byId.get(id);
     if (frame?.type !== "frame") return;
@@ -72,10 +73,11 @@ export function useFrameFolding({
       setOwnState(id, null);
       change(() => setProps(id, { collapsed: folded ? undefined : collapseMembers(frame, all) }));
     } else setOwnState(id, isCollapsed(frame) === folded ? !folded : null);
-  }, []);
+  }, [latest]);
   // Frames opened for a while (reveal's `until`): group → frames.
   const temporary = useRef(new Map<string, Set<string>>());
   const reveal = useCallback((id: string, until?: string) => {
+    if (!latest.current) return false;
     const { byId, view } = latest.current;
     const frames = foldersOf(id, view, byId);
     if (!frames.length) return false;
@@ -86,7 +88,7 @@ export function useFrameFolding({
     }
     for (const f of frames) setOwnState(f, true);
     return true;
-  }, []);
+  }, [latest]);
   const refold = useCallback((until: string) => {
     const group = temporary.current.get(until);
     temporary.current.delete(until);
@@ -98,6 +100,7 @@ export function useFrameFolding({
     });
   }, []);
   const withOpen = useCallback(<T,>(id: string, copy: () => T): T => {
+    if (!latest.current) return copy();
     const { view, byId } = latest.current;
     // Frames around it that are collapsed too.
     const inner = [...foldersOf(id, view, byId), ...(view.hidden.get(id) || [])].filter((f) => view.hidden.has(f));
@@ -116,8 +119,9 @@ export function useFrameFolding({
     } finally {
       flushSync(() => setOwn(before));
     }
-  }, []);
+  }, [latest]);
   const hiddenWith = useCallback((ids: Iterable<string>) => {
+    if (!latest.current) return [];
     const { byId, view } = latest.current;
     const out = new Map<string, WhiteboardItem>();
     for (const id of ids)
@@ -126,12 +130,15 @@ export function useFrameFolding({
         if (item) out.set(inner, item);
       }
     return [...out.values()];
-  }, []);
-  const forCopy = useCallback(<T extends WhiteboardItem>(selected: T[]) => unfoldForCopy(selected, latest.current.view, latest.current.byId), []);
+  }, [latest]);
+  const forCopy = useCallback(<T extends WhiteboardItem>(selected: T[]) => {
+    const current = latest.current;
+    return current ? unfoldForCopy(selected, current.view, current.byId) : selected;
+  }, [latest]);
   const onPointerDownCapture = useCallback(
     (e: React.PointerEvent) => {
       if (e.button !== 0) return false;
-      const button = (e.target as Element | null)?.closest?.("[data-wb-frame-toggle]");
+      const button = e.target instanceof Element ? e.target.closest("[data-wb-frame-toggle]") : null;
       const id = button?.closest("[data-item]")?.getAttribute("data-item");
       if (!id) return false;
       e.stopPropagation();

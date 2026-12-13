@@ -9,11 +9,12 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { Identity, Page, Row, Field } from "../modules/shared/types";
+import type { Identity, Page } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(
   join(tmpdir(), "flowplan-archive-"),
 );
-const { one, all, run, id } = await import("../modules/platform/db");
+const { one, run, id } = await import("../modules/platform/db");
 const { createWorkspace } = await import("../modules/workspaces/seed");
 const { command, pageData, rows, database } = await import("../modules/api/api");
 const { exportArchive, importArchive, readZip, writeZip } =
@@ -51,30 +52,30 @@ const space = (await one<{ id: string }>(
   "SELECT id FROM spaces WHERE workspace_id=?",
   wid,
 ))!;
-const page = (await command(owner, {
+const page = createdResult(await command(owner, {
   action: "page.create",
   workspaceId: wid,
   spaceId: space.id,
   title: "Guide",
-})) as { id: string };
-const table = (await command(owner, {
+}));
+const table = createdResult(await command(owner, {
   action: "page.create",
   workspaceId: wid,
   spaceId: space.id,
   parentId: page.id,
   title: "Project",
   kind: "database",
-})) as { id: string };
-const a = (await command(owner, {
+}));
+const a = createdResult(await command(owner, {
   action: "row.create",
   pageId: table.id,
   cells: { title: "First" },
-})) as { id: string };
-const b = (await command(owner, {
+}));
+const b = createdResult(await command(owner, {
   action: "row.create",
   pageId: table.id,
   cells: { title: "Second", related: [a.id], notes: `Literal ID ${a.id}` },
-})) as { id: string };
+}));
 const db = await database(table.id);
 await command(owner, {
   action: "database.update",
@@ -224,13 +225,13 @@ test("ZIP round trip preserves nested content, binary files, relations, template
     destination,
   ))!;
   assert.equal(JSON.parse(dbTemplate.payload).rows.length, 2);
-  const fromTemplate = (await command(owner, {
+  const fromTemplate = createdResult(await command(owner, {
     action: "page.create",
     workspaceId: destination,
     spaceId: copiedTable.space_id,
     title: "Restored template instance",
     templateId: dbTemplate.id,
-  })) as { id: string };
+  }));
   const templateRows = await rows(fromTemplate.id);
   const templateFirst = templateRows.find((r) => r.cells.title === "First")!;
   const templateSecond = templateRows.find((r) => r.cells.title === "Second")!;
@@ -352,18 +353,18 @@ test("ZIP round trip preserves nested content, binary files, relations, template
   assert.match(restoredComment.body, /Preserve discussion/);
 });
 test("archive exports respect private page access and restore requires write membership", async () => {
-  const privateSpace = (await command(owner, {
+  const privateSpace = createdResult(await command(owner, {
     action: "space.create",
     workspaceId: wid,
     name: "Secret",
     private: true,
-  })) as { id: string };
-  const secret = (await command(owner, {
+  }));
+  const secret = createdResult(await command(owner, {
     action: "page.create",
     workspaceId: wid,
     spaceId: privateSpace.id,
     title: "Do not export to reader",
-  })) as { id: string };
+  }));
   const entries = await readZip(await exportArchive(viewer, wid));
   const manifest = JSON.parse(entries.get("flowplan.json")!.toString());
   assert.equal(
@@ -435,13 +436,13 @@ test("archived database templates retain self-relations after the source page is
     "SELECT id FROM spaces WHERE workspace_id=?",
     sourceWorkspace,
   ))!;
-  const source = (await command(owner, {
+  const source = createdResult(await command(owner, {
     action: "page.create",
     workspaceId: sourceWorkspace,
     spaceId: space.id,
     title: "Removed source",
     kind: "database",
-  })) as { id: string };
+  }));
   const schema = await database(source.id);
   await command(owner, {
     action: "database.update",
@@ -458,11 +459,11 @@ test("archived database templates retain self-relations after the source page is
     ],
     views: schema.views,
   });
-  const first = (await command(owner, {
+  const first = createdResult(await command(owner, {
     action: "row.create",
     pageId: source.id,
     cells: { title: "First archived template row" },
-  })) as { id: string };
+  }));
   await command(owner, {
     action: "row.create",
     pageId: source.id,
@@ -491,13 +492,13 @@ test("archived database templates retain self-relations after the source page is
     "SELECT id FROM spaces WHERE workspace_id=?",
     targetWorkspace,
   ))!;
-  const target = (await command(owner, {
+  const target = createdResult(await command(owner, {
     action: "page.create",
     workspaceId: targetWorkspace,
     spaceId: targetSpace.id,
     title: "Restored surviving template",
     templateId: template.id,
-  })) as { id: string };
+  }));
   const restoredRows = await rows(target.id);
   const restoredFirst = restoredRows.find(
     (r) => r.cells.title === "First archived template row",
@@ -521,24 +522,24 @@ test("archives with unusable linked database blocks restore them as placeholders
     "SELECT id FROM spaces WHERE workspace_id=?",
     sourceWorkspace,
   ))!;
-  const source = (await command(owner, {
+  const source = createdResult(await command(owner, {
     action: "page.create",
     workspaceId: sourceWorkspace,
     spaceId: space.id,
     title: "Linked source",
     kind: "database",
-  })) as { id: string };
-  const row = (await command(owner, {
+  }));
+  const row = createdResult(await command(owner, {
     action: "row.create",
     pageId: source.id,
     cells: { title: "Row with embed" },
-  })) as { id: string };
-  const doc = (await command(owner, {
+  }));
+  const doc = createdResult(await command(owner, {
     action: "page.create",
     workspaceId: sourceWorkspace,
     spaceId: space.id,
     title: "Host",
-  })) as { id: string };
+  }));
   const block = (views: string) =>
     `<div data-linked-database="${id()}" data-linked-source="${source.id}" data-linked-views="${views}" data-linked-version="1">Linked</div>`;
   const valid = JSON.stringify((await database(source.id)).views).replaceAll(
@@ -547,10 +548,12 @@ test("archives with unusable linked database blocks restore them as placeholders
   );
   // An empty views list, as a block without stored views is parsed.
   await replaceRowDocument(row.id, `<p>Row text</p>${block("[]")}`, owner.id);
+  const original = await pageData(owner, doc.id);
+  if (!("generation" in original)) throw new Error("Missing document generation");
   await command(owner, {
     action: "document.sync",
     pageId: doc.id,
-    generation: ((await pageData(owner, doc.id)) as { generation: string }).generation,
+    generation: original.generation,
     update: Buffer.from(
       htmlState(`<p>Host text</p>${block("[")}${block(valid)}`),
     ).toString("base64"),
@@ -563,7 +566,9 @@ test("archives with unusable linked database blocks restore them as placeholders
   );
   const newSource = result.pageIds[source.id],
     newDoc = result.pageIds[doc.id];
-  const host = ((await pageData(owner, newDoc)) as { html: string }).html;
+  const restored = await pageData(owner, newDoc);
+  if (!("html" in restored) || restored.html === undefined) throw new Error("Missing restored document HTML");
+  const host = restored.html;
   assert.match(host, /Host text/);
   const blocks = [...host.matchAll(/<div[^>]*data-linked-database[^>]*>/g)].map(
     (m) => m[0],

@@ -111,7 +111,7 @@ async function handlePOST(req: Request, { params }: Context) {
           {
             ...limits,
             maxOpenBytes: 2 * limits.maxBytes,
-            ...(body.purpose === "upload" ? { room: (openBytes: number) => enforceUserStorage(user, body.size + openBytes) } : {}),
+            ...(body.purpose === "upload" && { room: (openBytes: number) => enforceUserStorage(user, body.size + openBytes) }),
           },
         ),
         noStore,

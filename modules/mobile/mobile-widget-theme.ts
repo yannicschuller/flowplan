@@ -7,6 +7,8 @@
 // (app/globals.css --blue / --on-accent). A person with their own accent
 // (#796, users.personal_look): theirs, in every workspace. The app uses it when a widget's
 // colour setting is "accent" (the default); older apps ignore it.
+import { z } from "zod";
+import type { dataRequestSchema } from "./mobile-widget-schema";
 import { and, asc, desc, eq, isNull } from "drizzle-orm";
 import { orm } from "@/modules/platform/orm";
 import { membersTable } from "@/modules/platform/db-schema/members";
@@ -21,7 +23,7 @@ export type WidgetTheme = { workspaceId: string | null; accent: string; accentDa
 export const FLOWPLAN_THEME = { accent: "#0069c4", accentDark: "#62aef0", onAccent: "#ffffff", onAccentDark: "#202020" } as const;
 
 // `plain`: Flowplan's own look; a personal look (#796) replaces the workspace's.
-export function themeOf(workspaceId: string | null, raw: unknown, plain: boolean, own: PersonalLook | null = null): WidgetTheme {
+export function themeOf(workspaceId: string | null, raw: Parameters<typeof parseTheme>[0], plain: boolean, own: PersonalLook | null = null): WidgetTheme {
   const theme = own ?? (plain ? null : parseTheme(raw));
   if (!theme?.accent) return { workspaceId, ...FLOWPLAN_THEME };
   const light = derivePalette(theme.accent, "light", theme.background ?? "standard"),
@@ -31,17 +33,23 @@ export function themeOf(workspaceId: string | null, raw: unknown, plain: boolean
 
 // Which page a widget's configuration is about (unparsed: a widget whose
 // configuration does not parse still gets the person's colours).
-function configPage(config: unknown): string | null {
-  if (!config || typeof config !== "object") return null;
-  const c = config as Record<string, unknown>;
-  for (const key of ["pageId", "dashboardId", "targetId", "journalId", "habitsId"]) if (typeof c[key] === "string") return c[key] as string;
-  const first = (list: unknown) => (Array.isArray(list) ? list[0] : undefined);
-  const source = first(c.sources) as { pageId?: unknown } | undefined;
-  if (typeof source?.pageId === "string") return source.pageId;
-  const calendar = first(c.calendars);
-  if (typeof calendar === "string") return calendar.split(":")[0];
-  const deck = first(c.pageIds);
-  return typeof deck === "string" ? deck : null;
+type ThemeConfig = z.output<typeof dataRequestSchema>["widgets"][number]["config"];
+const themeText = z.string();
+const themeConfig = z.custom<ThemeConfig>((value) => z.util.isObject(value) || Array.isArray(value));
+function configPage(raw: Parameters<typeof themeConfig.safeParse>[0]): string | null {
+  const config = themeConfig.safeParse(raw).data;
+  if (!config) return null;
+  for (const key of ["pageId", "dashboardId", "targetId", "journalId", "habitsId"]) {
+    const id = themeText.safeParse(config[key]);
+    if (id.success) return id.data;
+  }
+  const first = (list: ThemeConfig[string]) => Array.isArray(list) ? list[0] : undefined;
+  const source = first(config.sources);
+  const page = themeText.safeParse(source?.pageId);
+  if (page.success) return page.data;
+  const calendar = themeText.safeParse(first(config.calendars));
+  if (calendar.success) return calendar.data.split(":")[0];
+  return themeText.safeParse(first(config.pageIds)).data ?? null;
 }
 
 // One per data request: the person's look, their workspaces and the
@@ -68,7 +76,7 @@ export async function widgetThemes(user: Identity) {
   )?.workspace_id;
   const fallback = last ?? workspaces.keys().next().value ?? null;
   const pages = new Map<string, string | null>();
-  return async (config: unknown): Promise<WidgetTheme> => {
+  return async (config: Parameters<typeof configPage>[0]): Promise<WidgetTheme> => {
     const pageId = configPage(config);
     let workspaceId: string | null = null;
     if (pageId) {

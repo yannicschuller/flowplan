@@ -49,8 +49,9 @@
 //
 // Every step is in the activity log and a security event (deadman.*; going
 // off and a change of recipients are warnings). Times are UTC milliseconds.
+import type { CommandRunner } from "@/modules/platform/command-runner";
 import { z } from "zod";
-import { and, asc, eq, notExists, sql } from "drizzle-orm";
+import { and, asc, eq, getTableColumns, notExists, sql } from "drizzle-orm";
 import { audit, id, lockFor, nowText, transaction } from "@/modules/platform/db";
 import { changes, orm } from "@/modules/platform/orm";
 import { membersTable } from "@/modules/platform/db-schema/members";
@@ -113,7 +114,7 @@ export type SwitchRow = {
   created_at: number;
   updated_at: number;
 };
-type Person = { id: string; name: string; email: string; disabled: number };
+type Person = Pick<typeof usersTable.$inferSelect, "id" | "name" | "email" | "disabled">;
 
 const uuid = z.string().uuid();
 const ds = deadmanSwitchesTable,
@@ -122,20 +123,24 @@ const ds = deadmanSwitchesTable,
   g = workspaceGuestsTable,
   w = workspacesTable;
 const person = async (userId: string) =>
-  ((await orm.select({ id: u.id, name: u.name, email: u.email, disabled: u.disabled }).from(u).where(eq(u.id, userId)).limit(1)) as Person[])[0];
+  (await orm.select({ id: u.id, name: u.name, email: u.email, disabled: u.disabled }).from(u).where(eq(u.id, userId)).limit(1))[0];
 // Every column of the switch: the rows stay inside this module (SwitchRow).
 const switches = async (where: ReturnType<typeof and>, order?: "updated") => {
-  const query = orm.select().from(ds).where(where);
-  return (await (order ? query.orderBy(asc(ds.updated_at), asc(ds.id)) : query)) as unknown as SwitchRow[];
+  const query = orm
+    .select({ ...getTableColumns(ds), source: sql<DeadmanSource>`${ds.source}`, state: sql<SwitchRow["state"]>`${ds.state}` })
+    .from(ds)
+    .where(where);
+  return await (order ? query.orderBy(asc(ds.updated_at), asc(ds.id)) : query);
 };
 const switchRow = async (switchId: string) => (await switches(eq(ds.id, switchId)))[0];
 const workspaceName = async (workspaceId: string) => (await orm.select({ name: w.name }).from(w).where(eq(w.id, workspaceId)).limit(1))[0]?.name || "";
 // Not a guest of the member row's workspace.
 const noGuest = () => notExists(orm.select({ one: sql`1` }).from(g).where(and(eq(g.workspace_id, m.workspace_id), eq(g.user_id, m.user_id))));
+const recipientAddress = z.string();
 const list = (json: string | null) => {
   try {
     const value = JSON.parse(json || "[]");
-    return Array.isArray(value) ? value.filter((v): v is string => typeof v === "string") : [];
+    return Array.isArray(value) ? value.filter((v): v is string => recipientAddress.safeParse(v).success) : [];
   } catch {
     return [];
   }
@@ -279,7 +284,7 @@ const saveInput = z.object({
   periodDays: z
     .number()
     .int()
-    .refine((d) => (DEADMAN_PERIOD_DAYS as readonly number[]).includes(d), "Ungültige Eingabe.")
+    .refine((d) => DEADMAN_PERIOD_DAYS.some((days) => days === d), "Ungültige Eingabe.")
     .default(DEADMAN_DEFAULT_PERIOD),
   note: z.string().max(4 * DEADMAN_MAX_NOTE).default(""),
   recipients: z.array(email).max(100).default([]),
@@ -287,7 +292,7 @@ const saveInput = z.object({
   grantEmergency: z.boolean().default(false),
 });
 type SaveInput = z.infer<typeof saveInput>;
-function validated(b: Record<string, unknown>): SaveInput {
+function validated(b: Parameters<CommandRunner>[1]): SaveInput {
   const data = saveInput.parse(b);
   const recipients = [...new Set(data.recipients.filter(Boolean))];
   for (const address of recipients)
@@ -299,7 +304,7 @@ function validated(b: Record<string, unknown>): SaveInput {
   return { ...data, note, recipients };
 }
 
-export async function deadmanCommand(user: Identity, action: string, b: Record<string, unknown>, now = Date.now()): Promise<unknown> {
+export async function deadmanCommand(user: Identity, action: string, b: Parameters<CommandRunner>[1], now = Date.now()) {
   requireSession(user);
   switch (action) {
     case "deadman.save":
@@ -331,7 +336,7 @@ export async function deadmanCommand(user: Identity, action: string, b: Record<s
   throw new HttpError(400, "Unbekannte Aktion.");
 }
 
-async function save(user: Identity, b: Record<string, unknown>, now: number) {
+async function save(user: Identity, b: Parameters<CommandRunner>[1], now: number) {
   const data = validated(b);
   if (!allow(`deadman-save:${user.id}`, 20, HOUR)) throw new HttpError(429, "Zu viele Anfragen in kurzer Zeit. Bitte später erneut versuchen.");
   if (data.enabled) await requireAvailable();
@@ -690,7 +695,7 @@ export async function fireBeforeDeletion(userId: string, now = Date.now()) {
   return n;
 }
 
-const runtime = globalThis as unknown as { flowplanDeadmanTimer?: ReturnType<typeof setInterval> };
+const runtime: typeof globalThis & { flowplanDeadmanTimer?: ReturnType<typeof setInterval> } = globalThis;
 export function startDeadmanWorker(onChanged: () => void = () => {}) {
   if (runtime.flowplanDeadmanTimer) return;
   const tick = () => leaderDuty("dead-man-switch", async () => {

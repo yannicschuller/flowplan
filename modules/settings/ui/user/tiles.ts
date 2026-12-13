@@ -21,7 +21,7 @@ export function usageTile(boot: Bootstrap, quota: QuotaStatus | null, t: T, tag:
   return { line: storage?.source, bars };
 }
 
-export function userTiles(boot: Bootstrap, theme: ThemeChoice, t: T, quota: QuotaStatus | null = null, tag = "de-DE"): Record<string, TileSummary> {
+export function userTiles(boot: Bootstrap, theme: ThemeChoice, t: T, quota: QuotaStatus | null = null, tag = "de-DE") {
   const managed = boot.managedSpaces?.length ?? 0;
   const members = boot.members.length;
   const guests = boot.members.filter((m) => m.guest).length;
@@ -67,5 +67,5 @@ export function userTiles(boot: Bootstrap, theme: ThemeChoice, t: T, quota: Quot
     data: { line: boot.workspace.role === "viewer" ? t("Export, Papierkorb – Import nur mit Bearbeitungsrechten", "Export, trash – import needs edit rights") : t("Import, Export, Sicherungen, Papierkorb", "Import, export, backups, trash") },
     // Version and licence (modules/instance/about.ts).
     about: { line: [boot.instance?.about?.version ? `K-Note ${boot.instance.about.version}` : "", "AGPL-3.0"].filter(Boolean).join(" · ") },
-  };
+  } satisfies Record<string, TileSummary>;
 }

@@ -7,7 +7,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
-import { parse } from "@babel/parser";
+import { parse, type parseExpression } from "@babel/parser";
 
 const root = join(import.meta.dirname, "..");
 
@@ -15,34 +15,36 @@ function sources(dir: string): string[] {
   return readdirSync(dir).flatMap((name) => {
     const path = join(dir, name);
     if (statSync(path).isDirectory()) return name === "node_modules" ? [] : sources(path);
-    return /\.tsx$/.test(name) ? [path] : [];
+    return name.endsWith(".tsx") ? [path] : [];
   });
 }
 
-type Node = { type: string; loc?: { start: { line: number } }; start?: number; end?: number; [key: string]: unknown };
-type Attribute = { type: string; name?: { name?: string }; value?: Node | null };
-const tagName = (node: Node) => ((node.name as { name?: string } | undefined)?.name ?? "") as string;
-const attribute = (opening: Node, name: string) =>
-  (opening.attributes as Attribute[]).find((a) => a.type === "JSXAttribute" && a.name?.name === name);
+type JSXOpeningElement = Extract<ReturnType<typeof parseExpression>, { type: "JSXElement" }>["openingElement"];
+interface SyntaxNode {
+  type: string;
+  openingElement?: JSXOpeningElement;
+}
+const tagName = (node: JSXOpeningElement) => node.name.type === "JSXIdentifier" ? node.name.name : "";
+const attribute = (opening: JSXOpeningElement, name: string) =>
+  opening.attributes.filter((a) => a.type === "JSXAttribute").find((a) => a.name.name === name);
 
 // Every <form> in the source that contains a password input: type="password",
 // an expression that can be "password" (type={show ? "text" : "password"}),
 // or the shared field with the eye button (modules/ui/ui/password-input.tsx, #372).
 function passwordForms(file: string, text = readFileSync(file, "utf8")) {
-  const ast = parse(text, { sourceType: "module", plugins: ["jsx", "typescript"], errorRecovery: true }) as unknown as Node;
+  const ast = parse(text, { sourceType: "module", plugins: ["jsx", "typescript"], errorRecovery: true });
   const found: { line: number; post: boolean; action: boolean }[] = [];
-  const isPasswordInput = (opening: Node) => {
+  const isPasswordInput = (opening: JSXOpeningElement) => {
     if (tagName(opening) === "PasswordInput") return true;
     const value = tagName(opening) === "input" ? attribute(opening, "type")?.value : null;
-    return !!value && /["'`]password["'`]/.test(text.slice(value.start, value.end));
+    return !!value && /["'`]password["'`]/.test(text.slice(value.start!, value.end!));
   };
-  const visit = (node: unknown, form: Node | null): void => {
+  const visit = (node: SyntaxNode | SyntaxNode[] | null, form: JSXOpeningElement | null): void => {
     if (Array.isArray(node)) return node.forEach((child) => visit(child, form));
-    if (!node || typeof node !== "object" || typeof (node as Node).type !== "string") return;
-    const current = node as Node;
+    if (!(node instanceof Object) || !("type" in node)) return;
     let inside = form;
-    if (current.type === "JSXElement") {
-      const opening = current.openingElement as Node;
+    if (node.type === "JSXElement" && node.openingElement) {
+      const opening = node.openingElement;
       if (tagName(opening) === "form") inside = opening;
       else if (form && isPasswordInput(opening)) {
         const line = form.loc!.start.line;
@@ -51,7 +53,7 @@ function passwordForms(file: string, text = readFileSync(file, "utf8")) {
         if (!found.some((f) => f.line === line)) found.push({ line, post, action: !!attribute(form, "action") });
       }
     }
-    for (const [key, child] of Object.entries(current))
+    for (const [key, child] of Object.entries(node))
       if (key !== "loc" && key !== "leadingComments" && key !== "trailingComments") visit(child, inside);
   };
   visit(ast, null);

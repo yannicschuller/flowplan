@@ -1,4 +1,5 @@
 "use client";
+import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
 import { displayDate } from "@/modules/shared/display-date";
 import { serverMessage } from "@/modules/i18n/server-message";
 import { LOCALE_TAG } from "@/modules/i18n/locale-tag";
@@ -12,8 +13,9 @@ import { isOfficeName, isPresentationKind, isPreviewableOffice, officeKindOf } f
 import { Modal } from "@/modules/ui/ui/ui";
 import { ContextMenu, type ContextMenuItem } from "@/modules/ui/ui/context-menu";
 import { sheetAsDatabase } from "./sheet-as-database";
-import { MediaDuplicates } from "./media-duplicates";
-import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent, type ReactNode, type TouchEvent } from "react";
+import { useWindowListener } from "@/modules/ui/ui/browser-effects";
+import { MediaDuplicates, type MergeFiles } from "./media-duplicates";
+import { useCallback, useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent, type ReactNode, type TouchEvent } from "react";
 import {
   ArrowSquareIn,
   ArrowSquareOut,
@@ -55,7 +57,14 @@ const size = (bytes: number) =>
     ? `${Math.max(1, Math.round(bytes / 1024))} KB`
     : `${(bytes / 1024 / 1024).toLocaleString(LOCALE_TAG, { maximumFractionDigits: 1 })} MB`;
 
-type Act = (b: Record<string, unknown>) => Promise<unknown>;
+type TrashFiles = { action: "file.delete"; fileIds: string[] } | { action: "files.deleteUnused"; workspaceId: string; kind: MediaKind; query: string };
+type Act = (b: TrashFiles | MergeFiles) => Promise<{ files?: number; merged?: number; offline?: boolean } | null>;
+
+// A file uploaded into a conversation (#951): its message.
+const openChat = (item: MediaItem) => {
+  if (!item.chat) return;
+  window.location.hash = `chat/${item.chat.channelId}/${item.chat.messageId}`;
+};
 
 // All files of the pages you can read in this workspace. Files nothing
 // refers to any more are marked "Nicht verwendet"; those you may edit can be
@@ -124,7 +133,7 @@ export function MediaLibrary({
   const press = useRef<{ x: number; y: number; timer: number; opened: boolean } | null>(null);
   const menuHandlers = (item: MediaItem) => ({
     onContextMenu: (e: MouseEvent<HTMLElement>) => {
-      if (e.shiftKey || (e.target as HTMLElement).closest("input")) return;
+      if (e.shiftKey || (e.target instanceof Element && e.target.closest("input"))) return;
       e.preventDefault();
       // A long press already opened it (Android sends contextmenu too).
       if (!press.current?.opened) setMenu({ x: e.clientX, y: e.clientY, item, element: e.currentTarget });
@@ -132,13 +141,13 @@ export function MediaLibrary({
     onKeyDown: (e: KeyboardEvent<HTMLElement>) => {
       if (e.key !== "ContextMenu" && !(e.shiftKey && e.key === "F10")) return;
       e.preventDefault();
-      const box = (e.target as HTMLElement).getBoundingClientRect();
+      const box = (e.target instanceof Element ? e.target : e.currentTarget).getBoundingClientRect();
       setMenu({ x: box.left + 8, y: box.bottom, item, element: e.currentTarget });
     },
     onPointerDown: (e: PointerEvent<HTMLElement>) => {
       if (press.current) clearTimeout(press.current.timer);
       press.current = null;
-      if (e.pointerType !== "touch" || (e.target as HTMLElement).closest("input")) return;
+      if (e.pointerType !== "touch" || (e.target instanceof Element && e.target.closest("input"))) return;
       const { clientX: x, clientY: y } = e,
         element = e.currentTarget;
       const held: { x: number; y: number; timer: number; opened: boolean } = (press.current = {
@@ -183,11 +192,6 @@ export function MediaLibrary({
       press.current = null;
     },
   });
-  // A file uploaded into a conversation (#951): its message.
-  const openChat = (item: MediaItem) => {
-    if (!item.chat) return;
-    window.location.hash = `chat/${item.chat.channelId}/${item.chat.messageId}`;
-  };
   const chatPlace = (item: MediaItem) =>
     item.chat?.kind === "direct"
       ? t("Direktnachricht", "Direct message")
@@ -204,16 +208,17 @@ export function MediaLibrary({
         : { icon: <FileText />, label: t(`Seite „${item.pageTitle}“ öffnen`, `Open page “${item.pageTitle}”`), run: () => onOpen(item.pageId) },
     ];
     if (item.kind === "pdf") items.push({ icon: <SidebarSimple />, label: t("Im Seitenfenster öffnen", "Open in side panel"), run: () => openPdfPanel(item.url, item.name) });
-    if (item.asDatabase) items.push({ icon: <Database />, label: t("Als Datenbank", "As database"), run: () => void sheetAsDatabase(item.url, t) });
+    if (item.asDatabase) items.push({ icon: <Database />, label: t("Als Datenbank", "As database"), run: () => sheetAsDatabase(item.url, t).catch(console.error) });
     if (renderTarget && !item.chat)
       items.push(
         { icon: <Rows />, label: t("Als Eintrag in Datenbank …", "As a record in a database…"), run: () => setTarget({ mode: "record", item }) },
         { icon: <ArrowSquareIn />, label: t("In Seite einfügen …", "Insert into page…"), run: () => setTarget({ mode: "page", item }) },
       );
-    if (item.canDelete) items.push("separator", { icon: <Trash />, label: t("In den Papierkorb", "Move to trash"), danger: true, disabled: busy, run: () => void trash([item.id]) });
+    if (item.canDelete) items.push("separator", { icon: <Trash />, label: t("In den Papierkorb", "Move to trash"), danger: true, disabled: busy, run: () => trash([item.id]).catch(console.error) });
     return items;
   }
-  async function load(offset: number, signal?: AbortSignal) {
+  const active = useRef<AbortSignal | null>(null);
+  const load = useCallback(async (offset: number, signal: AbortSignal) => {
     const request = ++requested.current;
     setLoading(true);
     setError("");
@@ -232,7 +237,7 @@ export function MediaLibrary({
       );
       const data = await response.json();
       if (!response.ok) throw new Error(serverMessage(data.error));
-      if (request !== requested.current) return;
+      if (signal.aborted || request !== requested.current) return;
       setItems((current) =>
         offset ? [...current, ...data.items] : data.items,
       );
@@ -242,27 +247,27 @@ export function MediaLibrary({
       setUnusedDeletable(data.unusedDeletable || 0);
       setDuplicates(data.duplicates || 0);
     } catch (e) {
-      if ((e as Error).name !== "AbortError") setError((e as Error).message);
+      if (!signal.aborted && request === requested.current && e instanceof Error && e.name !== "AbortError") setError(e.message);
     } finally {
-      if (!signal?.aborted) setLoading(false);
+      if (!signal.aborted && request === requested.current) setLoading(false);
     }
+  }, [workspaceId, kind, usage, query]);
+  const firstPage = useCallback((signal: AbortSignal) => {
+    active.current = signal;
+    return load(0, signal);
+  }, [load]);
+  useAbortableTask(firstPage, {
+    delay: 200,
+    reload,
+    onStart: () => setSelected(new Set()),
+    onError: (error) => setError(error.message),
+  });
+  function loadMore() {
+    const signal = active.current;
+    if (signal && !signal.aborted) load(items.length, signal).catch(console.error);
   }
-  useEffect(() => {
-    const controller = new AbortController();
-    const timer = setTimeout(() => void load(0, controller.signal), 200);
-    setSelected(new Set());
-    return () => {
-      clearTimeout(timer);
-      controller.abort();
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [workspaceId, kind, usage, query, reload]);
   // Files uploaded as pages meanwhile (#569) show up here too.
-  useEffect(() => {
-    const changed = () => setReload((n) => n + 1);
-    window.addEventListener("flowplan:pages-changed", changed);
-    return () => window.removeEventListener("flowplan:pages-changed", changed);
-  }, []);
+  useWindowListener("flowplan:pages-changed", () => setReload((n) => n + 1));
   const toggle = (id: string) =>
     setSelected((current) => {
       const next = new Set(current);
@@ -280,7 +285,7 @@ export function MediaLibrary({
     if (!ids.length || busy) return;
     setBusy(true);
     try {
-      const result = (await act({ action: "file.delete", fileIds: ids })) as { files?: number } | null;
+      const result = await act({ action: "file.delete", fileIds: ids });
       if (result) {
         moved(result.files ?? ids.length);
         setReload((n) => n + 1);
@@ -292,7 +297,7 @@ export function MediaLibrary({
   async function trashUnused() {
     setBusy(true);
     try {
-      const result = (await act({ action: "files.deleteUnused", workspaceId, kind, query })) as { files?: number } | null;
+      const result = await act({ action: "files.deleteUnused", workspaceId, kind, query });
       if (result) {
         setConfirmUnused(false);
         moved(result.files ?? 0);
@@ -346,7 +351,7 @@ export function MediaLibrary({
           onChange={(e) => setQuery(e.target.value)}
         />
       </div>
-      <div className="media-usage flex flex-wrap items-center justify-between gap-fixed-8 m-[calc(-1_*_theme(--spacing-fixed-8))_0_theme(--spacing-fixed-16)]">
+      <div className="media-usage flex flex-wrap items-center justify-between gap-fixed-8 m-[calc(-1*theme(--spacing-fixed-8))_0_theme(--spacing-fixed-16)]">
         <div role="radiogroup" aria-label={t("Verwendung", "Usage||whether files are used")}>
           <button
             role="radio"
@@ -406,14 +411,14 @@ export function MediaLibrary({
         </p>
       )}
       {selected.size > 0 && (
-        <div className="media-selection-bar [position:sticky] top-[0] z-3 flex flex-wrap items-center gap-[theme(--spacing-fixed-4)_theme(--spacing-fixed-12)] m-[0_0_theme(--spacing-fixed-12)] p-[theme(--spacing-fixed-6)_theme(--spacing-fixed-10)] rounded-[theme(--spacing-fixed-8)] [background:var(--surface)] [box-shadow:0_theme(--spacing-fixed-2)_theme(--spacing-fixed-8)_#14244414] [font-size:var(--text-md)]" role="toolbar" aria-label={t("Dateiauswahl", "File selection")}>
+        <div className="media-selection-bar position-sticky top-[0] z-3 flex flex-wrap items-center gap-[theme(--spacing-fixed-4)_theme(--spacing-fixed-12)] m-[0_0_theme(--spacing-fixed-12)] p-[theme(--spacing-fixed-6)_theme(--spacing-fixed-10)] rounded-[theme(--spacing-fixed-8)] [background:var(--surface)] [box-shadow:theme(--selection-bar-shadow)] [font-size:var(--text-md)]" role="toolbar" aria-label={t("Dateiauswahl", "File selection")}>
           <span>{selected.size} {t("ausgewählt", "selected")}</span>
           {selected.size < selectable.length && (
             <button className="text-button" onClick={() => setSelected(new Set(selectable.map((i) => i.id)))}>
               {t("Alle auswählen", "Select all")}
             </button>
           )}
-          <button className="text-button danger" disabled={busy || selected.size > FILES_BULK_MAX} onClick={() => void trash([...selected])}>
+          <button className="text-button danger" disabled={busy || selected.size > FILES_BULK_MAX} onClick={() => trash([...selected]).catch(console.error)}>
             {t("In den Papierkorb", "Move to trash")}
           </button>
           {/* All or nothing on the server, up to FILES_BULK_MAX files (#675). */}
@@ -446,7 +451,7 @@ export function MediaLibrary({
         />
       )}
       {usage !== "duplicates" && (
-        <ul className="media-grid [list-style:none] p-[0] m-[0_0_theme(--spacing-fixed-16)] [display:grid] gap-fixed-12" aria-label={t("Dateien", "Files")}>
+        <ul className="media-grid [list-style:none] p-[0] m-[0_0_theme(--spacing-fixed-16)] display-grid gap-fixed-12" aria-label={t("Dateien", "Files")}>
           {items.map((item) => (
             <li key={item.id} className={`media-item${selected.has(item.id) ? " is-selected" : ""}`} data-own-menu="" {...menuHandlers(item)}>
               <a
@@ -493,7 +498,7 @@ export function MediaLibrary({
                   />
                 </label>
               )}
-              {item.unused && <span className="media-unused absolute top-fixed-6 right-fixed-6 p-[theme(--spacing-fixed-1)_theme(--spacing-fixed-7)] rounded-[var(--radius-control)] [background:var(--bg)] [box-shadow:0_theme(--spacing-fixed-1)_theme(--spacing-fixed-3)_#14244426] text-secondary-text [font-size:var(--text-sm)] [font-weight:600] pointer-events-none">{t("Nicht verwendet", "Not used")}</span>}
+              {item.unused && <span className="media-unused absolute top-fixed-6 right-fixed-6 p-[theme(--spacing-fixed-1)_theme(--spacing-fixed-7)] rounded-control [background:var(--bg)] [box-shadow:theme(--media-unused-shadow)] text-secondary-text [font-size:var(--text-sm)] [font-weight:600] pointer-events-none">{t("Nicht verwendet", "Not used")}</span>}
               <span className="media-name" title={item.name}>
                 {item.name}
               </span>
@@ -530,7 +535,7 @@ export function MediaLibrary({
                   <button
                     className="icon-button media-delete"
                     disabled={busy}
-                    onClick={() => void trash([item.id])}
+                    onClick={() => trash([item.id]).catch(console.error)}
                     title={t("In den Papierkorb", "Move to trash")}
                     aria-label={t(`${item.name} in den Papierkorb`, `Move ${item.name} to the trash`)}
                   >
@@ -570,7 +575,7 @@ export function MediaLibrary({
         <button
           className="button"
           disabled={loading}
-          onClick={() => void load(items.length)}
+          onClick={loadMore}
         >
           {t("Weitere laden", "Load more")}
         </button>
@@ -613,7 +618,7 @@ export function MediaLibrary({
           <button className="button" disabled={busy} onClick={() => setConfirmUnused(false)}>
             {t("Abbrechen", "Cancel")}
           </button>
-          <button className="button danger" disabled={busy} onClick={() => void trashUnused()}>
+          <button className="button danger" disabled={busy} onClick={() => trashUnused().catch(console.error)}>
             {t("In den Papierkorb", "Move to trash")}
           </button>
         </div>

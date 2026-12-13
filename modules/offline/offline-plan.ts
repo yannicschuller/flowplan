@@ -3,6 +3,7 @@
 // query) so the plan is testable; public/sw.js repeats them for Periodic
 // Background Sync (tests/offline-plan.test.ts checks both agree).
 
+import { z } from "zod";
 import { FILE_KEY, FILE_REF, PAGE_EXACT, ROW_EXACT, STUDY_KEY, fileOfKey, pageOfKey, rowOfKey } from "@/modules/shared/offline-keys";
 
 export const pageUrl = (id: string) => `/api/pages/${id}`;
@@ -141,7 +142,8 @@ export function planStudy({ keys, decks }: StudyPlanInput) {
 }
 
 // Visible record ids of a stored page answer (databases only).
-export function pageRows(data: unknown): string[] {
-  const rows = (data as { rows?: { id?: unknown }[] } | null)?.rows;
+const storedPage = z.object({ rows: z.unknown().optional() });
+export function pageRows(data: Parameters<typeof storedPage.safeParse>[0]): string[] {
+  const rows = storedPage.safeParse(data).data?.rows;
   return Array.isArray(rows) ? rows.map((r) => String(r?.id || "")).filter(Boolean) : [];
 }

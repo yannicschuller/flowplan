@@ -102,7 +102,7 @@ function StorageCard({ limits }: { limits: MyLimits }) {
       </div>
       {perWorkspace.length > 0 && (
         <SettingRow anchor="per-workspace" label={t("Nach Arbeitsbereich", "By workspace")} description={t("Deine Dateien in den Arbeitsbereichen, in denen du Mitglied bist.", "Your files in the workspaces you are a member of.")} wide>
-          <ul className="usage-workspaces [display:grid] gap-fixed-4 m-[0] p-[0] [list-style:none] [font-size:var(--text-md)]">
+          <ul className="usage-workspaces display-grid gap-fixed-4 m-[0] p-[0] [list-style:none] [font-size:var(--text-md)]">
             {perWorkspace.map((w) => (
               <li key={w.id}>
                 <span>{w.name}</span>
@@ -257,7 +257,7 @@ function AiCard({ ai, quota }: { ai: AiStatus | null | undefined; quota: ReturnT
                 : t("Das Modell der Instanz.", "The instance's model.")
           }
         >
-          <span className="usage-models [display:grid] gap-fixed-2 min-w-[0]">
+          <span className="usage-models display-grid gap-fixed-2 min-w-[0]">
             <code>{ai.provider.model}</code>
             {quota?.after && state === "quota" && <small className="muted">{afterLine(quota, t, LOCALE_TAG)!.text}</small>}
           </span>

@@ -127,7 +127,7 @@ test("Markdown keeps the rule as Obsidian Tasks writes it", () => {
 
 const schema = documentSchema();
 const p = (text: string) => schema.nodes.paragraph.create(null, schema.text(text));
-const item = (text: string, attrs: Record<string, unknown> = {}, ...sub: Node[]) =>
+const item = (text: string, attrs: Node["attrs"] = {}, ...sub: Node[]) =>
   schema.nodes.taskItem.create({ checked: false, ...attrs }, [p(text), ...(sub.length ? [schema.nodes.taskList.create(null, sub)] : [])]);
 const doc = (...items: Node[]) => schema.nodes.doc.create(null, schema.nodes.taskList.create(null, items));
 const tasksOf = (d: Node) => {
@@ -175,10 +175,11 @@ test("ticking a recurring task inserts the next one right after it, as one undo 
   let live = EditorState.create({ schema, doc: before, plugins: [history(), taskRepeatPlugin()] });
   live = live.apply(live.tr.setNodeMarkup(1, undefined, { ...live.doc.nodeAt(1)!.attrs, checked: true }));
   assert.equal(tasksOf(live.doc).length, 5);
-  let undone: EditorState | null = null;
-  undo(live, (tr) => (undone = live.apply(tr)));
+  const states: EditorState[] = [];
+  undo(live, (tr) => states.push(live.apply(tr)));
+  const undone = states.at(-1);
   assert.ok(undone);
-  assert.ok((undone as EditorState).doc.eq(before));
+  assert.ok(undone.doc.eq(before));
 });
 test("a task pasted already done, and changes of others, make no copy", () => {
   const state = EditorState.create({ schema, doc: doc(item("Erst")) });

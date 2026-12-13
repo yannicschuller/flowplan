@@ -6,7 +6,7 @@
 // (modules/workflows/run-control.ts pauseWorkflow), called through the
 // platform slot (modules/platform/workflow-page-hooks.ts), and the record check
 // is the store's own (modules/document-model/workflow-exists.ts hasWorkflowRecord).
-import { eq, or, sql } from "drizzle-orm";
+import { eq, or } from "drizzle-orm";
 import { all, nowText } from "@/modules/platform/db";
 import { orm } from "@/modules/platform/orm";
 import { pagesTable } from "@/modules/platform/db-schema/pages";

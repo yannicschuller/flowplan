@@ -4,6 +4,7 @@
 // here at once and saved a moment later (command sidebar.state, only the
 // changes). A copy stays on the device, so a cached bootstrap (switching
 // workspaces) does not show an older state first.
+import { useSubscription } from "@/modules/ui/ui/effects";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "@/modules/ui/ui/ui";
 import { readCollapsedSpaces } from "@/modules/workspaces/space-moves";
@@ -94,7 +95,7 @@ export function useSidebarFolds(workspaceId: string, server: StoredSidebar) {
       known.current = now;
       writeCache(wid, [...next], now);
       if (pending.current && pending.current.workspaceId !== wid) flush();
-      pending.current = { workspaceId: wid, changes: { ...(pending.current?.changes || {}), ...changes } };
+      pending.current = { workspaceId: wid, changes: { ...pending.current?.changes, ...changes } };
       if (timer.current) clearTimeout(timer.current);
       timer.current = setTimeout(() => flush(), SAVE_DELAY);
     },
@@ -135,7 +136,7 @@ export function useSidebarFolds(workspaceId: string, server: StoredSidebar) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [server?.updatedAt]);
 
-  useEffect(() => {
+  useSubscription(() => {
     const leave = () => flush(true);
     window.addEventListener("pagehide", leave);
     return () => {

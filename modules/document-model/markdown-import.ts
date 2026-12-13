@@ -25,7 +25,7 @@ export function markdownToHtmlAsync(
   options: Awaitable<MarkdownImportOptions> = {},
 ) {
   type Lookups = { resolve: (href: string, kind: "link" | "image") => string | null } & MarkdownImportOptions;
-  return withLookups<Lookups, string>({ ...options, resolve } as Awaitable<Lookups>, ({ resolve: sync, ...rest }) => markdownToHtml(markdown, sync, rest));
+  return withLookups<Lookups, string>({ ...options, resolve }, ({ resolve: sync, ...rest }) => markdownToHtml(markdown, sync, rest));
 }
 
 // Block ids from markers (#88), as Obsidian writes them and Flowplan's
@@ -42,7 +42,7 @@ function lastText(el: Element): (ChildNode & { data: string }) | null {
   for (let i = el.children.length - 1; i >= 0; i--) {
     const child = el.children[i];
     if (child.type === "text") {
-      if ((child as unknown as { data: string }).data.trim()) return child as ChildNode & { data: string };
+      if (child.data.trim()) return child;
       continue;
     }
     if (isTag(child) && ["ul", "ol", "pre", "table", "blockquote", "div", "details", "aside"].includes(child.name)) continue;
@@ -65,7 +65,7 @@ export function blockMarkers(html: string) {
   const handled = new Set<Element>();
   // List items: the marker at the end of the item's own line.
   for (const li of DomUtils.findAll((el) => el.name === "li", doc.children)) {
-    const head = li.children.find((c) => isTag(c) || (c.type === "text" && (c as unknown as { data: string }).data.trim()));
+    const head = li.children.find((c) => isTag(c) || (c.type === "text" && c.data.trim()));
     const own = isTag(head) && head.name === "p" ? head : li;
     if (own !== li) handled.add(own);
     const id = takeTrailing(own);

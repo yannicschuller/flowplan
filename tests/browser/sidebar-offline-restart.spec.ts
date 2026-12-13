@@ -27,16 +27,18 @@ test("a sidebar hidden and resized online stays so after a restart offline (#641
   // The app shell's classes and width as the browser parses it, before any
   // script of the app ran.
   await page.addInitScript(() => {
-    const w = window as unknown as Record<string, unknown>;
     const seen = new MutationObserver(() => {
       const el = document.querySelector<HTMLElement>(".app-shell");
       if (!el) return;
       seen.disconnect();
-      w.__firstShell = { className: el.className, width: el.style.getPropertyValue("--sidebar-width") };
+      Object.assign(window, { __firstShell: { className: el.className, width: el.style.getPropertyValue("--sidebar-width") } });
     });
     seen.observe(document, { childList: true, subtree: true });
   });
-  const firstShell = () => page.evaluate(() => (window as unknown as { __firstShell?: { className: string; width: string } }).__firstShell);
+  const firstShell = () => page.evaluate(() => {
+    const w: Window & { __firstShell?: { className: string; width: string } } = window;
+    return w.__firstShell;
+  });
 
   const handle = page.getByRole("separator", { name: "Breite der Seitenleiste" });
   const widen = async () => {

@@ -14,9 +14,11 @@
 // while the pen draws. Holding the pen still at the end of a stroke snaps it
 // to an editable shape (modules/shared/ink/shapes.ts); the shape tool draws them; the
 // ruler, set square and compass (ink-ruler.tsx) guide strokes along them.
-import { memo, useEffect, useId, useMemo, useRef, useState } from "react";
+import { memo, useCallback, useId, useMemo, useRef, useState } from "react";
+import { useLayoutSync, useSubscription } from "@/modules/ui/ui/effects";
+import { useLiveRef } from "@/modules/ui/ui/use-live-ref";
 import { ArrowsOutCardinal, ArrowsOutSimple } from "@phosphor-icons/react";
-import { useT } from "@/modules/i18n/ui/i18n";
+import { useT, useLocale } from "@/modules/i18n/ui/i18n";
 import { clientToPage, type PageSize } from "@/modules/shared/ink/coords";
 import {
   flatPoints,
@@ -91,7 +93,6 @@ import {
 import type { InkEditor } from "./use-ink-editor";
 import { ImageFrame, InkImageItem, useFileSrc, type ImageAction } from "./ink-picture";
 import { splitHighlights } from "@/modules/notebooks/ink/svg";
-import { useLocale } from "@/modules/i18n/ui/i18n";
 import { isUnspoken, type Playback } from "@/modules/notebooks/ink/audio-sync";
 import { dragShape, followPen, type ShapeName } from "@/modules/notebooks/ink/shape-recognize";
 import { defaultUnit } from "@/modules/notebooks/ink/ruler";
@@ -109,11 +110,11 @@ type XY = { x: number; y: number };
 let gestures: typeof import("@/modules/notebooks/ink/pen-gestures") | null = null;
 function loadGestures() {
   if (!gestures)
-    void import("@/modules/notebooks/ink/pen-gestures")
+    import("@/modules/notebooks/ink/pen-gestures")
       .then((m) => {
         gestures = m;
       })
-      .catch(() => undefined);
+      .catch(() => console.warn("Ink pen gestures could not be loaded"));
 }
 const styled = (raw: Pt[], style: PenStyle, width: number) => (style !== "fountain" && gestures ? gestures.styledPressures(raw, style, width) : raw);
 // How long the pen rests at the end of a stroke before it snaps (ms).
@@ -246,10 +247,10 @@ function InkTextItem({ item, className }: { item: InkText; className?: string })
 
 // The shape tool's fill and dashes on a new shape (the fill: its own
 // colour, or the line's).
-function withStyle(shape: InkShape, settings: ShapeToolSettings, color: string): InkShape {
-  const out: InkShape = { ...shape };
+function withStyle(figure: InkShape, settings: ShapeToolSettings, color: string): InkShape {
+  const out: InkShape = { ...figure };
   if (settings.dash !== "solid") out.dash = settings.dash;
-  if (settings.fill && shape.kind !== "line") out.fill = settings.fillColor || color;
+  if (settings.fill && figure.kind !== "line") out.fill = settings.fillColor || color;
   return out;
 }
 
@@ -352,8 +353,7 @@ export function InkLayer({
   // beyond it (selection handles near the edge), so the ink is clipped.
   const clipId = `ink-clip-${useId().replace(/[^a-zA-Z0-9_-]/g, "")}`;
   const clip = `url(#${clipId})`;
-  const editorRef = useRef(editor);
-  editorRef.current = editor;
+  const editorRef = useLiveRef(editor);
   const locale = useLocale();
   const ruler = useRuler();
   const rulerHere = active && ruler?.page === page ? ruler : null;
@@ -362,15 +362,17 @@ export function InkLayer({
   const [hiddenId, setHiddenId] = useState<string | null>(null);
   const readout = useRef<HTMLDivElement>(null);
 
-  useEffect(() => {
+  const pageSizes = editor?.pageSizes;
+  useSubscription(() => {
+    pageSizes?.current.set(page, size);
     const el = root.current;
-    if (!el) return;
+    if (!el) return () => {};
     const measure = () => setScale(el.clientWidth / (size.width || 1) || 1);
     measure();
     const ro = new ResizeObserver(measure);
     ro.observe(el);
     return () => ro.disconnect();
-  }, [size.width]);
+  }, [pageSizes, page, size]);
 
   // A pen on the page never scrolls it, selects text or opens the callout;
   // with pen-only drawing off, neither does a finger. pointerdown comes
@@ -380,21 +382,21 @@ export function InkLayer({
   // lifts (modules/notebooks/stylus.ts createPalmGuard), so moving it on to the next line
   // does not scroll the page; a finger that comes with the pen away does.
   const penOnly = fingersScroll || (editor?.penOnly ?? true);
-  const onPanRef = useRef(onPan);
-  onPanRef.current = onPan;
-  useEffect(() => {
+  const onPanRef = useLiveRef(onPan);
+  useSubscription(() => {
     const el = root.current;
-    if (!el || !active) return;
+    if (!el || !active) return () => {};
     const hand = createPalmGuard();
     const block = (event: TouchEvent) => {
       // Marked before anything else: a touch is the hand from its start on.
       const palm = hand.check(event.touches);
       if (!event.cancelable) return;
       // Fingers on the ruler or a shape's handles move those, never the page.
-      if ((event.target as Element | null)?.closest?.(".ink-ruler-layer, .ink-shape-edit")) return event.preventDefault();
+      const target = event.target instanceof Element ? event.target : null;
+      if (target?.closest(".ink-ruler-layer, .ink-shape-edit")) return event.preventDefault();
       // The text box and its bars keep their taps; in a drawing block a
       // drag on them does not scroll the page either.
-      if ((event.target as Element | null)?.closest?.(".ink-ui")) {
+      if (target?.closest(".ink-ui")) {
         if (holdPage && event.type === "touchmove") event.preventDefault();
         return;
       }
@@ -430,7 +432,7 @@ export function InkLayer({
       el.removeEventListener("touchend", lift);
       el.removeEventListener("touchcancel", lift);
     };
-  }, [active, penOnly, holdPage]);
+  }, [active, penOnly, holdPage, onPanRef]);
   // While the pen is near, the surface takes no touch gesture at all
   // (touch-action: none from the class, app/globals.css): a palm coming
   // down then cannot start a scroll or a pinch, also where the browser
@@ -448,38 +450,35 @@ export function InkLayer({
     };
     if (!penNearTimer.current) penNearTimer.current = setTimeout(check, 200);
   }
-  useEffect(
-    () => () => {
+  const attachLayer = useCallback((element: HTMLDivElement | null) => {
+    root.current = element;
+    return () => {
+      root.current = null;
       if (penNearTimer.current) clearTimeout(penNearTimer.current);
-    },
-    [],
-  );
+      penNearTimer.current = null;
+      if (holdTimer.current) clearTimeout(holdTimer.current);
+      cancelAnimationFrame(frame.current);
+    };
+  }, []);
 
   // The laser trail fades.
-  useEffect(() => {
-    if (!laser.length) return;
+  useSubscription(() => {
+    if (!laser.length) return () => {};
     const id = requestAnimationFrame(() => setLaser((list) => list.filter((p) => Date.now() - p.t < LASER_MS)));
     return () => cancelAnimationFrame(id);
   }, [laser]);
 
-  useEffect(
-    () => () => {
-      if (holdTimer.current) clearTimeout(holdTimer.current);
-      cancelAnimationFrame(frame.current);
-    },
-    [],
-  );
   // Leaving editing ends what is in progress.
-  useEffect(() => {
+  if (!active && preview) setPreviewState(null);
+  if (!active && typing) setTypingState(null);
+  useLayoutSync(() => {
     if (active) return;
+    if (holdTimer.current) clearTimeout(holdTimer.current);
+    cancelAnimationFrame(frame.current);
     gesture.current = null;
-    setPreview(null);
-    setTyping(null);
+    previewRef.current = null;
+    typingRef.current = null;
   }, [active]);
-
-  useEffect(() => {
-    editor?.pageSizes.current.set(page, size);
-  }, [editor, page, size]);
 
   const toPage = (clientX: number, clientY: number) => clientToPage(clientX, clientY, root.current!.getBoundingClientRect(), size);
   const tolerance = (px: number) => px / scale;
@@ -503,7 +502,7 @@ export function InkLayer({
   }
   // The small readout by the pen: length along the ruler or of a line, the
   // shape just snapped to.
-  const shapeNames = (name: ShapeName) =>
+  const recognitionLabel = (name: ShapeName) =>
     ({
       line: t("Linie", "Line"),
       arrow: t("Pfeil", "Arrow"),
@@ -522,13 +521,13 @@ export function InkLayer({
     const el = readout.current;
     if (!el || !g.stroke) return;
     let text = "";
-    const shape = g.stroke.shape;
+    const figure = g.stroke.shape;
     if (g.kind === "draw" && g.guide) text = g.guide.label();
-    else if (shape?.kind === "line" && shape.pts) {
-      const [x1, y1, x2, y2] = shape.pts;
+    else if (figure?.kind === "line" && figure.pts) {
+      const [x1, y1, x2, y2] = figure.pts;
       const deg = (Math.atan2(-(y2 - y1), x2 - x1) * 180) / Math.PI;
       text = `${formatLength(Math.hypot(x2 - x1, y2 - y1), unit, locale)} · ${formatAngle(Math.round((deg < 0 ? deg + 360 : deg) * 10) / 10, locale)}`;
-    } else if (shape && snapName.current && Date.now() < snapName.current.until) text = shapeNames(snapName.current.name);
+    } else if (figure && snapName.current && Date.now() < snapName.current.until) text = recognitionLabel(snapName.current.name);
     el.hidden = !text;
     if (!text) return;
     el.textContent = text;
@@ -571,7 +570,7 @@ export function InkLayer({
   function onPointerDown(e: React.PointerEvent<HTMLDivElement>) {
     notePenNear(e);
     const ed = editor;
-    if (!ed || !active || (e.target as Element).closest(".ink-ui")) return;
+    if (!ed || !active || (e.target instanceof Element && e.target.closest(".ink-ui"))) return;
     // Scribble into a focused field near the pen – unless the field holds
     // this surface (a drawing block in the document being edited).
     if (!document.activeElement?.contains(root.current) && writingInField(e)) return;
@@ -771,12 +770,12 @@ export function InkLayer({
       const ed = editorRef.current!;
       const settings = getShapeSettings();
       if (settings.kind === "auto") return;
-      let shape = dragShape(settings.kind, g.start, to, { even: e.shiftKey, snap: !e.altKey });
-      if (shape.kind === "line" && !e.altKey) {
+      let draftFigure = dragShape(settings.kind, g.start, to, { even: e.shiftKey, snap: !e.altKey });
+      if (draftFigure.kind === "line" && !e.altKey) {
         const anchor = pageAnchors(items).find((a) => Math.hypot(a.x - to.x, a.y - to.y) <= tolerance(12));
-        if (anchor && shape.pts) shape = { ...shape, pts: [shape.pts[0], shape.pts[1], anchor.x, anchor.y] };
+        if (anchor && draftFigure.pts) draftFigure = { ...draftFigure, pts: [draftFigure.pts[0], draftFigure.pts[1], anchor.x, anchor.y] };
       }
-      const styled = withStyle(shape, settings, ed.style.color);
+      const styled = withStyle(draftFigure, settings, ed.style.color);
       g.stroke = withShape(g.stroke ?? { id: inkId(), type: "pen", color: ed.style.color, width: ed.style.width, points: [] }, styled);
       drawDraft();
       return;
@@ -976,7 +975,7 @@ export function InkLayer({
     setTyping({ ...now, look: { ...now.look, ...patch } });
     if (!now.id && editor) {
       const { size, ...rest } = patch;
-      editor.setStyle({ ...rest, ...(size !== undefined ? { width: size } : {}) });
+      editor.setStyle({ ...rest, ...(size !== undefined && { width: size }) });
     }
   }
   // Text and look are one undo step; an emptied box goes.
@@ -1001,8 +1000,7 @@ export function InkLayer({
   // Focus left the field or its bar: the box is done – unless it went
   // between them, or the bar was just tapped (the field gets it back).
   function textFocusLeft(to: EventTarget | null) {
-    const node = to as Node | null;
-    if (node && (node === textField.current || textBar.current?.contains(node) || textFrame.current?.contains(node))) return;
+    if (to instanceof Node && (to === textField.current || textBar.current?.contains(to) || textFrame.current?.contains(to))) return;
     if (Date.now() - barTouched.current < 600) {
       setTimeout(() => {
         const now = document.activeElement;
@@ -1065,7 +1063,7 @@ export function InkLayer({
   const visible = editingId ? shown.filter((i) => i.id !== editingId) : shown;
   const selected = editor?.selection?.page === page ? editor.selection : null;
   // One shape selected with the lasso or the shape tool: its own handles.
-  const shapeItem =
+  const selectedFigure =
     active && !preview && selected?.ids.length === 1 && (editor?.tool === "lasso" || editor?.tool === "shape")
       ? (shown.find((i): i is InkStroke & { shape: InkShape } => i.id === selected.ids[0] && i.type === "pen" && !!i.shape) ?? null)
       : null;
@@ -1074,14 +1072,14 @@ export function InkLayer({
     const ids = new Set(selected.ids);
     return unionBox(shown.filter((i) => ids.has(i.id)).map(itemBounds));
   }, [selected, shown]);
-  const showSelection = active && editor?.tool === "lasso" && !shapeItem && selectionBox;
+  const showSelection = active && editor?.tool === "lasso" && !selectedFigure && selectionBox;
   const pickedItem =
-    active && editor?.tool === "lasso" && editor.picked?.page === page ? (shown.find((i) => i.id === editor.picked!.id && i.type === "image") as InkImage | undefined) : undefined;
+    active && editor?.tool === "lasso" && editor.picked?.page === page ? shown.find((i): i is InkImage => i.id === editor.picked?.id && i.type === "image") : undefined;
   const percent = (v: number, of: number) => `${(v / (of || 1)) * 100}%`;
   const center = (p: XY) => ({ cx: p.x, cy: p.y });
   return (
     <div
-      ref={root}
+      ref={attachLayer}
       className="ink-layer"
       data-editing={active ? "true" : undefined}
       data-tool={active ? editor?.tool : undefined}
@@ -1129,7 +1127,7 @@ export function InkLayer({
             strokeLinejoin="round"
           />
         )}
-        {laser.length > 0 && <circle className="ink-laser-dot fill-[#ff3b3b]" cx={laser[laser.length - 1].x} cy={laser[laser.length - 1].y} r={tolerance(6)} />}
+        {laser.length > 0 && <circle className="ink-laser-dot fill-laser-dot" cx={laser[laser.length - 1].x} cy={laser[laser.length - 1].y} r={tolerance(6)} />}
         {showSelection && (
           <g className="ink-selection">
             <rect
@@ -1160,10 +1158,10 @@ export function InkLayer({
         )}
       </svg>
       {rulerHere && <InkRuler page={page} size={size} scale={scale} state={rulerHere} items={items} />}
-      {shapeItem && editor && (
-        <ShapeEditor key={shapeItem.id} page={page} size={size} scale={scale} item={shapeItem} items={items} editor={editor} unit={unit} onHide={setHiddenId} />
+      {selectedFigure && editor && (
+        <ShapeEditor key={selectedFigure.id} page={page} size={size} scale={scale} item={selectedFigure} items={items} editor={editor} unit={unit} onHide={setHiddenId} />
       )}
-      <div ref={readout} className="ink-measure absolute z-2 p-[theme(--spacing-fixed-2)_theme(--spacing-fixed-7)] rounded-[var(--radius-control)] [background:#1d1c23e6] text-[#fff] whitespace-nowrap pointer-events-none" hidden />
+      <div ref={readout} className="ink-measure absolute z-2 p-[theme(--spacing-fixed-2)_theme(--spacing-fixed-7)] rounded-control [background:theme(--color-ink-measure)] text-white whitespace-nowrap pointer-events-none" hidden />
       {showSelection && !preview && editor && selected && (
         <InkSelectionBar
           editor={editor}
@@ -1200,13 +1198,13 @@ export function InkLayer({
           style={{
             left: percent(typing.x, size.width),
             top: percent(typing.y, size.height),
-            ...(typing.rotation ? { transform: `rotate(${typing.rotation}deg)`, transformOrigin: "0 0" } : {}),
+            ...(!!typing.rotation && { transform: `rotate(${typing.rotation}deg)`, transformOrigin: "0 0" }),
           }}
         >
         <textarea
           ref={textField}
           autoFocus
-          className="ink-text-input relative block min-w-fixed-120 min-h-[0] m-[0] p-[0_theme(--spacing-fixed-2)] [font-family:Helvetica,_Arial,_sans-serif] [line-height:1.25] [resize:none] overflow-hidden field-sizing-content [user-select:text]"
+          className="ink-text-input relative block min-w-fixed-120 min-h-[0] m-[0] p-[0_theme(--spacing-fixed-2)] [font-family:Helvetica,_Arial,_sans-serif] [line-height:1.25] resize-none overflow-hidden field-sizing-content [user-select:text]"
           aria-label={t("Text auf der Seite", "Text on the page")}
           rows={Math.max(1, typing.text.split("\n").length)}
           style={{
@@ -1214,10 +1212,10 @@ export function InkLayer({
             fontFamily: inkFontFamily(typing.look.font),
             color: typing.look.color,
             lineHeight: typing.look.lineHeight,
-            ...(typing.look.bold ? { fontWeight: 700 } : {}),
-            ...(typing.look.italic ? { fontStyle: "italic" } : {}),
-            ...(typing.look.underline ? { textDecoration: "underline" } : {}),
-            ...(typing.look.align !== "left" ? { textAlign: typing.look.align } : {}),
+            ...(typing.look.bold && { fontWeight: 700 }),
+            ...(typing.look.italic && { fontStyle: "italic" }),
+            ...(typing.look.underline && { textDecoration: "underline" }),
+            ...(typing.look.align !== "left" && { textAlign: typing.look.align }),
           }}
           value={typing.text}
           maxLength={1000}
@@ -1291,7 +1289,7 @@ export function InkLayer({
             e.stopPropagation();
             barTouched.current = Date.now();
             // Buttons keep the focus in the text field; fields take it.
-            if (!(e.target as Element).closest("input, select, textarea, .color-picker")) e.preventDefault();
+            if (!(e.target instanceof Element && e.target.closest("input, select, textarea, .color-picker"))) e.preventDefault();
           }}
           onBlur={(e) => textFocusLeft(e.relatedTarget)}
         >

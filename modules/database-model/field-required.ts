@@ -30,7 +30,7 @@
 //
 // Client-safe: no database access here.
 import { isEmptyValue } from "./empty-value";
-import type { Field } from "@/modules/shared/types";
+import type { Field, Row } from "@/modules/shared/types";
 
 export const REQUIRABLE_TYPES: ReadonlySet<Field["type"]> = new Set([
   "text",
@@ -55,15 +55,15 @@ export const isRequired = (field: (Pick<Field, "type" | "ai" | "parent"> & { req
   !!field?.required && canBeRequired(field);
 
 // A required property without a value in these cells.
-export const isMissing = (field: Field, cells: Record<string, unknown>) => isRequired(field) && isEmptyValue(cells[field.id], field.type);
-export const missingRequired = (fields: Field[], cells: Record<string, unknown>) => fields.filter((f) => isMissing(f, cells));
+export const isMissing = (field: Field, cells: Row["cells"]) => isRequired(field) && isEmptyValue(cells[field.id], field.type);
+export const missingRequired = (fields: Field[], cells: Row["cells"]) => fields.filter((f) => isMissing(f, cells));
 // How many of these records miss a value for the property.
-export const missingCount = (field: Field, rows: { cells: Record<string, unknown> }[]) =>
+export const missingCount = (field: Field, rows: { cells: Row["cells"] }[]) =>
   canBeRequired(field) ? rows.filter((r) => isEmptyValue(r.cells[field.id], field.type)).length : 0;
 
 // What a new record gets for a required property without a value of its
 // own and without a default: a select's first option, nothing otherwise.
-export function requiredFallback(field: Field): unknown {
+export function requiredFallback(field: Field): Row["cells"][string] {
   if (!isRequired(field)) return undefined;
   if (field.type === "select") return (field.options || []).find((o) => o.trim()) ?? undefined;
   return undefined;
@@ -71,7 +71,7 @@ export function requiredFallback(field: Field): unknown {
 
 // The first required property this change would clear (`before`: the
 // record's stored cells); undefined when the change keeps them all.
-export function clearedRequired(fields: Field[], patch: Record<string, unknown>, before: Record<string, unknown>) {
+export function clearedRequired(fields: Field[], patch: Row["cells"], before: Row["cells"]) {
   return fields.find(
     (f) => isRequired(f) && f.id in patch && isEmptyValue(patch[f.id], f.type) && !isEmptyValue(before[f.id], f.type),
   );

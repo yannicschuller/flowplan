@@ -103,7 +103,7 @@ export type AppDeviceKey = { id: string; secret: string };
 
 export function nativeApp(): FlowplanApp | undefined {
   if (typeof window === "undefined") return undefined;
-  return (window as unknown as { FlowplanApp?: FlowplanApp }).FlowplanApp;
+  return (window as { FlowplanApp?: FlowplanApp }).FlowplanApp;
 }
 
 // A short tick through the app's haptics (#777: "moderate" – a sheet swiped
@@ -179,7 +179,7 @@ type FlowplanDesktop = {
 };
 export function desktopApp(): FlowplanDesktop | undefined {
   if (typeof window === "undefined") return undefined;
-  return (window as unknown as { FlowplanDesktop?: FlowplanDesktop }).FlowplanDesktop;
+  return (window as { FlowplanDesktop?: FlowplanDesktop }).FlowplanDesktop;
 }
 // Passkeys right here in the desktop app's window (#165): only where the app
 // says so – on Windows, where Chromium hands WebAuthn to Windows Hello.
@@ -401,7 +401,7 @@ export function openProfileSwitcher(app: Pick<FlowplanApp, "openProfileSwitcher"
 export const nativeScanAvailable = () => typeof nativeApp()?.scanDocument === "function";
 export function nativeScan(pageId: string, rowId?: string) {
   try {
-    nativeApp()?.scanDocument?.({ pageId, ...(rowId ? { rowId } : {}) });
+    nativeApp()?.scanDocument?.({ pageId, ...(!!rowId && { rowId }) });
   } catch {}
 }
 

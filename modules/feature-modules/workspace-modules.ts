@@ -38,12 +38,12 @@ import { FEATURE_MODULES, OPT_IN_MODULES, hiddenModulesOf, type FeatureModule } 
 import { applyListDelta } from "@/modules/shared/list-delta";
 import { hiddenModulesSchema } from "@/modules/instance/feature-modules-schema";
 import { withDependents } from "./feature-blocks";
-import { modulesOff, modulesOffChange, moduleOffError } from "./instance-modules";
+import { moduleForCommand, modulesOff, modulesOffChange, moduleOffError } from "./instance-modules";
 import { requireMember } from "@/modules/workspaces/permissions";
 import type { Identity } from "@/modules/shared/types";
 
 // The refusal per block (English in modules/i18n/i18n-errors.ts).
-export const WORKSPACE_OFF_TEXT: Record<FeatureModule, string> = {
+export const WORKSPACE_OFF_TEXT = {
   flashcards: "Lernkarten sind in diesem Arbeitsbereich ausgeschaltet.",
   whiteboards: "Whiteboards sind in diesem Arbeitsbereich ausgeschaltet.",
   notebooks: "Notizbücher sind in diesem Arbeitsbereich ausgeschaltet.",
@@ -65,7 +65,7 @@ export const WORKSPACE_OFF_TEXT: Record<FeatureModule, string> = {
   calls: "Anrufe sind in diesem Arbeitsbereich ausgeschaltet.",
   scheduling: "Meetings sind in diesem Arbeitsbereich ausgeschaltet.",
   guestlinks: "Gastlinks sind in diesem Arbeitsbereich ausgeschaltet.",
-};
+} satisfies Record<FeatureModule, string>;
 export const workspaceModuleOffError = (module: FeatureModule) => new HttpError(403, WORKSPACE_OFF_TEXT[module]);
 
 // The workspace's own list as stored (read leniently: unknown ids of a
@@ -129,7 +129,7 @@ export async function requireModuleForPage(module: FeatureModule | undefined, pa
 // new views and properties, public links and AI are checked where they
 // are made (modules/api/api.ts page.create, database.update; modules/publishing/public-sharing.ts;
 // modules/ai/resolve.ts); answering, editing and deleting what exists stay.
-const CREATE_COMMANDS: Record<string, FeatureModule> = {
+const CREATE_COMMANDS = {
   "comment.create": "comments",
   "thread.create": "comments",
   "thread.reply": "comments",
@@ -137,18 +137,22 @@ const CREATE_COMMANDS: Record<string, FeatureModule> = {
   "calendar.feed": "calendar",
   "calendar.caldav": "calendar",
   "calendarSync.map": "calendar",
-};
-export const createCommandModule = (action: string): FeatureModule | undefined => CREATE_COMMANDS[action];
+} satisfies Record<string, FeatureModule>;
+export const createCommandModule = (action: string): FeatureModule | undefined => moduleForCommand(CREATE_COMMANDS, action);
 // The workspace of a page (null: none, or no such page).
 const pageWorkspace = async (pageId: string) =>
   (await orm.select({ workspace_id: pagesTable.workspace_id }).from(pagesTable).where(eq(pagesTable.id, pageId)).limit(1))[0]?.workspace_id ?? null;
 // The workspace a command acts in: its workspaceId, else its page's.
-async function commandWorkspace(b: Record<string, unknown>): Promise<string | null> {
-  if (typeof b.workspaceId === "string") return b.workspaceId;
-  if (typeof b.pageId !== "string") return null;
-  return await pageWorkspace(b.pageId);
+type CommandLocation = { workspaceId?: unknown; pageId?: unknown };
+const locationId = z.string();
+async function commandWorkspace(b: CommandLocation): Promise<string | null> {
+  const workspace = locationId.safeParse(b.workspaceId);
+  if (workspace.success) return workspace.data;
+  const page = locationId.safeParse(b.pageId);
+  if (!page.success) return null;
+  return await pageWorkspace(page.data);
 }
-export async function refuseWorkspaceOffCommand(action: string, b: Record<string, unknown>) {
+export async function refuseWorkspaceOffCommand(action: string, b: CommandLocation) {
   const module = createCommandModule(action);
   if (module) await requireModuleIn(module, await commandWorkspace(b));
 }
@@ -162,7 +166,7 @@ const moduleIds = z.array(z.enum(FEATURE_MODULES)).max(FEATURE_MODULES.length);
 export const workspaceModulesInput = z
   .object({ workspaceId: z.uuid(), off: hiddenModulesSchema.optional(), turnOff: moduleIds.optional(), turnOn: moduleIds.optional() })
   .refine((b) => (b.off === undefined) !== (b.turnOff === undefined && b.turnOn === undefined), "Either off or turnOff/turnOn.");
-export async function setWorkspaceModules(user: Identity, input: unknown) {
+export async function setWorkspaceModules(user: Identity, input: Parameters<typeof workspaceModulesInput.parse>[0]) {
   const b = workspaceModulesInput.parse(input);
   await requireMember(user, b.workspaceId, "owner");
   // The workspace's row locked (PostgreSQL): two merges at once do not

@@ -4,6 +4,7 @@
 // colours, widths, eraser, undo), Save and Cancel. Saving draws the canvas
 // into a PNG with the ink kept inside it (modules/documents/cover-drawing.ts), which the
 // cover dialog uploads like any cover image. Loaded only when opened.
+import { documentError, useDocumentScope } from "./document-action";
 import { useState } from "react";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { Modal } from "@/modules/ui/ui/ui";
@@ -44,9 +45,10 @@ export default function CoverDraw({
   onClose: () => void;
 }) {
   const t = useT();
+  const active = useDocumentScope(COVER_DRAWING_PAGE);
   const ink = useInkEditor(initial || emptyInk(), { active: true });
-  useInkShortcuts(ink, true);
   const [busy, setBusy] = useState(false);
+  useInkShortcuts(ink, !busy);
   const [error, setError] = useState("");
   const empty = !(ink.doc.pages[COVER_DRAWING_PAGE] || []).length;
   return (
@@ -60,8 +62,8 @@ export default function CoverDraw({
       }}
     >
       <InkToolbar editor={ink} label={t("Zeichenwerkzeuge", "Drawing tools")} page={COVER_DRAWING_PAGE} />
-      <div className="cover-draw-surface relative w-full aspect-3/1 overflow-hidden [background:#ffffff] touch-none [line-height:0]">
-        <InkLayer page={COVER_DRAWING_PAGE} size={SIZE} editor={ink} editing label={t("Cover-Zeichnung", "Cover drawing")} />
+      <div className="cover-draw-surface relative w-full aspect-3/1 overflow-hidden [background:theme(--color-cover-white)] touch-none [line-height:0]">
+        <InkLayer page={COVER_DRAWING_PAGE} size={SIZE} editor={ink} editing={!busy} label={t("Cover-Zeichnung", "Cover drawing")} />
       </div>
       <p className="muted cover-draw-hint">{t("Gezeichnet wird auf weißem Grund; den Ausschnitt wählst du danach wie bei jedem Coverbild.", "You draw on white; choose the crop afterwards as for any cover image.")}</p>
       {error && (
@@ -89,9 +91,9 @@ export default function CoverDraw({
               return;
             }
             try {
-              if (await onSave(png)) onClose();
+              if (active() && await onSave(png) && active()) onClose();
             } catch (e) {
-              setError((e as Error).message);
+              setError(documentError(e));
             } finally {
               setBusy(false);
             }

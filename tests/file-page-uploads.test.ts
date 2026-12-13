@@ -11,6 +11,12 @@ const space = "11111111-1111-4111-8111-111111111111",
   parent = "22222222-2222-4222-8222-222222222222";
 const file = (name: string, size = 10) => new File([new Uint8Array(size)], name, { type: "application/octet-stream" });
 
+function uploadedFile(form: FormData) {
+  const value = form.get("file");
+  if (!(value instanceof File)) throw new TypeError("Expected a file in the upload form");
+  return value;
+}
+
 // A sender whose requests the test answers one by one.
 function fakeSender() {
   const calls: { form: FormData; progress: (loaded: number, total: number) => void; answer: (page?: string) => void; refuse: (message: string) => void; cancelled: boolean }[] = [];
@@ -21,7 +27,11 @@ function fakeSender() {
       form,
       cancelled: false,
       progress: (loaded: number, total: number) => onProgress({ loaded, total }),
-      answer: (page = "p") => resolve({ page: { id: page, title: String((form.get("file") as File).name), spaceId: String(form.get("spaceId")), parentId: (form.get("parentId") as string) || null } }),
+      answer: (page = "p") => {
+        const parentId = form.get("parentId");
+        if (parentId instanceof File) throw new TypeError("Expected a parent ID");
+        resolve({ page: { id: page, title: uploadedFile(form).name, spaceId: String(form.get("spaceId")), parentId: parentId || null } });
+      },
       refuse: (message: string) => reject(new Error(message)),
     };
     calls.push(call);
@@ -93,7 +103,7 @@ test("cancel stops its own file only; cancelling all leaves nothing waiting", as
   await tick();
   await tick();
   assert.equal(calls.length, 2, "the third one goes next");
-  assert.equal((calls[1].form.get("file") as File).name, "c.png");
+  assert.equal(uploadedFile(calls[1].form).name, "c.png");
   assert.equal(calls[1].form.get("parentId"), parent);
   assert.deepEqual(items.map((i) => i.state), ["cancelled", "cancelled", "uploading"]);
   queue.add([file("d.png")], { spaceId: space, parentId: null });

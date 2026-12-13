@@ -18,7 +18,7 @@ import { emojiPresentation } from "@/modules/document-model/emoji-presentation";
 import { escapeFormattedCells, FORMATTED_TEXT_MIGRATION } from "@/modules/platform/formatted-text";
 import { isFormattedText } from "@/modules/shared/inline-markdown";
 import { isSealed, sealGit, sealWebhookSecret, sealWebhookUrl, SEALED_SECRETS_MIGRATION, type StoredGit } from "@/modules/platform/sealed-values";
-import type { Field } from "@/modules/shared/types";
+import type { Field, Row } from "@/modules/shared/types";
 import { RETENTION_DAYS } from "@/modules/document-model/search-visits";
 import { drainTextLinks, markAllTextLinks } from "@/modules/document-model/text-links";
 import { registerDataSteps } from "@/modules/platform/data-steps-registry";
@@ -62,8 +62,10 @@ import "./notification-hooks";
 // (modules/databases/record-hooks.ts): registered here for the same
 // reason, before the database is opened.
 import "./record-hooks-register";
+import { z } from "zod";
+import { isCellText } from "@/modules/database-model/empty-value";
 
-type Cells = Record<string, unknown>;
+type Cells = Row["cells"];
 export type DataStep = { name: string; run: () => Promise<void> };
 
 export const SAVED_SEARCHES_STEP = "saved-searches-85";
@@ -160,7 +162,7 @@ async function intrawordUnderscores() {
         let changed = false;
         for (const id of ids) {
           const v = cells[id];
-          if (typeof v !== "string" || !v.includes("\\_")) continue;
+          if (!isCellText(v) || !v.includes("\\_")) continue;
           const next = unescapeIntrawordUnderscores(v);
           if (next !== v) {
             cells[id] = next;
@@ -193,7 +195,7 @@ async function storeOptionColors() {
       } catch {
         continue;
       }
-      if (!Array.isArray(fields) || !fillOptionColors(fields as Field[])) continue;
+      if (!Array.isArray(fields) || !fillOptionColors(fields)) continue;
       await run("UPDATE databases SET fields=?,version=version+1 WHERE page_id=?", JSON.stringify(fields), d.page_id);
     }
     after = batch[batch.length - 1].page_id;
@@ -223,7 +225,7 @@ async function tagColorsFromNames() {
 async function clearPlainFormFingerprints() {
   const forms = await all<{ token: string | null; config: string | null }>("SELECT token,config FROM forms");
   const keep = forms
-    .filter((f) => {
+    .filter((f): f is typeof f & { token: string } => {
       try {
         const survey = JSON.parse(f.config || "{}")?.survey;
         return !!f.token && !!survey?.enabled && !!survey?.onePerPerson;
@@ -231,7 +233,7 @@ async function clearPlainFormFingerprints() {
         return false;
       }
     })
-    .map((f) => f.token as string);
+    .map((f) => f.token);
   if (!keep.length) await run("UPDATE form_submissions SET fingerprint='' WHERE fingerprint<>''");
   else await run(`UPDATE form_submissions SET fingerprint='' WHERE fingerprint<>'' AND form_token NOT IN (${keep.map(() => "?").join(",")})`, ...keep);
 }
@@ -297,7 +299,7 @@ async function aiDetailFromTotals() {
 // has done meanwhile.
 // Steps that failed in this process (readiness, modules/platform/cluster/health.ts: an
 // instance with one is not ready and tries it again now and then).
-const failedSteps = globalThis as unknown as { flowplanFailedDataSteps?: Map<string, string> };
+const failedSteps: typeof globalThis & { flowplanFailedDataSteps?: Map<string, string> } = globalThis;
 export const failedDataSteps = () => (failedSteps.flowplanFailedDataSteps ??= new Map());
 // Whether a step is recorded as done. The steps themselves stay raw SQL
 // (bulk data steps); only this bookkeeping uses the query builder.
@@ -319,7 +321,8 @@ export async function runDataSteps(only?: string[]) {
       });
     } catch (error) {
       console.error(`Datenschritt ${step.name} fehlgeschlagen`, error);
-      failedDataSteps().set(step.name, String((error as Error)?.message || error).slice(0, 200));
+      const message = (z.util.isObject(error) || Array.isArray(error) || error instanceof Function) && "message" in error ? error.message : undefined;
+      failedDataSteps().set(step.name, String(message || error).slice(0, 200));
     }
   }
 }
@@ -331,7 +334,7 @@ async function savedSearchesToCollections() {
   const saved = await all<{ id: string; user_id: string; workspace_id: string; name: string; query: string; kind: string; created_at: string; space_name: string | null }>(
     "SELECT s.id,s.user_id,s.workspace_id,s.name,s.query,s.kind,s.created_at,sp.name space_name FROM saved_searches s LEFT JOIN spaces sp ON sp.id=s.space_id AND sp.deleted_at IS NULL ORDER BY s.created_at,s.id",
   );
-  const kinds: Record<string, string> = { document: "document", database: "database", whiteboard: "whiteboard", row: "record" };
+  const kinds = Object.fromEntries([["document", "document"], ["database", "database"], ["whiteboard", "whiteboard"], ["row", "record"]]);
   const positions = new Map<string, number>();
   for (const s of saved) {
     const at = Date.parse(`${s.created_at.replace(" ", "T")}Z`) || Date.now();
@@ -409,26 +412,27 @@ async function escapeFormattedText() {
         if (table === "rows") touched.push(row.id);
       }
     for (const entry of await all<{ id: string; payload: string }>("SELECT id,payload FROM row_trash WHERE page_id=?", db.page_id)) {
-      const payload = JSON.parse(entry.payload) as { row?: { cells?: unknown } };
+      const payload: { row?: { cells?: Cells | string } } = JSON.parse(entry.payload);
       const raw = payload.row?.cells;
-      const cells = typeof raw === "string" ? JSON.parse(raw) : raw;
-      if (!cells || typeof cells !== "object") continue;
-      const next = escapeFormattedCells(cells as Cells, fields);
+      const encoded = isCellText(raw);
+      const cells: Cells | undefined = encoded ? JSON.parse(raw) : raw;
+      if (!z.util.isObject(cells) && !Array.isArray(cells)) continue;
+      const next = escapeFormattedCells(cells, fields);
       if (!next.changed) continue;
-      payload.row!.cells = typeof raw === "string" ? JSON.stringify(next.cells) : next.cells;
+      payload.row!.cells = encoded ? JSON.stringify(next.cells) : next.cells;
       await run("UPDATE row_trash SET payload=? WHERE id=?", JSON.stringify(payload), entry.id);
     }
   }
   // Database versions and saved database templates carry their own
   // properties next to their records.
   const escapeSnapshot = (json: string) => {
-    const data = JSON.parse(json) as { database?: { fields?: Field[] }; rows?: { cells?: Cells }[]; rowTemplates?: { cells?: Cells }[] };
+    const data: { database?: { fields?: Field[] }; rows?: { cells?: Cells }[]; rowTemplates?: { cells?: Cells }[] } = JSON.parse(json);
     const fields = data.database?.fields;
     if (!Array.isArray(fields)) return null;
     let changed = false;
     for (const list of [data.rows, data.rowTemplates])
       for (const item of Array.isArray(list) ? list : []) {
-        if (!item?.cells || typeof item.cells !== "object") continue;
+        if (!z.util.isObject(item?.cells) && !Array.isArray(item?.cells)) continue;
         const next = escapeFormattedCells(item.cells, fields);
         if (next.changed) {
           item.cells = next.cells;
@@ -481,7 +485,7 @@ async function sealSecrets() {
         hook.id,
       );
   for (const row of await all<{ page_id: string; settings: string }>(`SELECT page_id,settings FROM databases WHERE settings LIKE '%"git"%'`)) {
-    let settings: { git?: StoredGit } & Record<string, unknown>;
+    let settings: { git?: StoredGit };
     try {
       settings = JSON.parse(row.settings || "{}");
     } catch {
@@ -684,7 +688,7 @@ async function keepDynamicMailForExistingWorkflows() {
   const { storedWorkflowLimits } = await import("@/modules/platform/limits");
   const { mailsDynamically } = await import("@/modules/workflows/provenance");
   const stored = await storedWorkflowLimits();
-  const decided = (stored as Record<string, unknown>).externalMailDynamic;
+  const decided = "externalMailDynamic" in stored ? stored.externalMailDynamic : undefined;
   if (decided !== undefined && decided !== null) return;
   const versions = await all<{ page_id: string; graph: string }>(
     "SELECT w.page_id,v.graph FROM workflows w JOIN workflow_versions v ON v.id=w.active_version_id JOIN pages p ON p.id=w.page_id WHERE w.status<>'draft' AND p.deleted_at IS NULL ORDER BY w.page_id",

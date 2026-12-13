@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { FEATURE_BLOCKS, GROUP_TEXTS, FEATURE_GROUPS, isFixedBlock, type Text } from "../feature-blocks";
+import { catalogValues } from "../feature-block-texts";
 import { FEATURE_LEVELS } from "../feature-levels";
 import { OPT_IN_MODULES } from "@/modules/instance/feature-modules";
 import { MEDIA_LOCALES, featureMedia, featureStill, featureVideo } from "../feature-media";
@@ -53,11 +54,11 @@ type Locale = (typeof CATALOG_LOCALES)[number];
 export type CatalogText = Record<Locale, string>;
 
 const root = fileURLToPath(new URL("../../../", import.meta.url));
-function loadCatalogs(): Record<string, Record<string, string>> {
+function loadCatalogs() {
   const out: Record<string, Record<string, string>> = {};
   for (const code of CATALOG_LOCALES) {
     if (code === "de" || code === "en") continue;
-    out[code] = JSON.parse(readFileSync(`${root}locales/${code}.json`, "utf8")) as Record<string, string>;
+    out[code] = JSON.parse(readFileSync(`${root}locales/${code}.json`, "utf8"));
   }
   return out;
 }
@@ -65,7 +66,7 @@ function loadCatalogs(): Record<string, Record<string, string>> {
 export function featureCatalog() {
   const catalogs = loadCatalogs();
   const text = (x: Text): CatalogText =>
-    Object.fromEntries(CATALOG_LOCALES.map((code) => [code, code === "de" ? x.de : code === "en" ? x.en : catalogs[code][x.en] || x.en])) as CatalogText;
+    catalogValues(CATALOG_LOCALES, (code) => code === "de" ? x.de : code === "en" ? x.en : catalogs[code][x.en] || x.en);
   return {
     format: CATALOG_FORMAT,
     version: CATALOG_VERSION,
@@ -81,8 +82,8 @@ export function featureCatalog() {
       requires: b.requires,
       label: text(b.label),
       description: text(b.description),
-      ...(b.content ? { content: { one: text(b.content.one), other: text(b.content.other) } } : {}),
-      ...((OPT_IN_MODULES as readonly string[]).includes(b.id) ? { optIn: true } : {}),
+      ...(!!b.content && { content: { one: text(b.content.one), other: text(b.content.other) } }),
+      ...(OPT_IN_MODULES.some((id) => id === b.id) && { optIn: true }),
       media: {
         still: featureStill(b.id),
         video: featureVideo(b.id),
@@ -102,7 +103,7 @@ export function featureCatalog() {
       multiple: q.multiple,
       label: text(q.label),
       answers: q.answers.map((a) => ({ id: a.id, label: text(a.label) })),
-      ...(q.skipIf ? { skipIf: q.skipIf } : {}),
+      ...(!!q.skipIf && { skipIf: q.skipIf }),
     })),
     rules: RULES,
     settingRules: SETTING_RULES,

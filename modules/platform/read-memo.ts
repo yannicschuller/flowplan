@@ -20,7 +20,8 @@ import { writeGeneration } from "./db-write-notes";
 type Memo = { generation: number; since: number; values: Map<string, unknown>; tables?: Set<string>; until?: { at: number } };
 const MAX_AGE = 1000;
 // On globalThis: bundles may hold this module more than once.
-const store = ((globalThis as { flowplanReadMemo?: AsyncLocalStorage<Memo> }).flowplanReadMemo ??= new AsyncLocalStorage<Memo>());
+const holder: typeof globalThis & { flowplanReadMemo?: AsyncLocalStorage<Memo> } = globalThis;
+const store = (holder.flowplanReadMemo ??= new AsyncLocalStorage<Memo>());
 
 // Runs fn with a memo of its own, or within the one already in place.
 export async function withReadMemo<T>(fn: () => T): Promise<T> {
@@ -62,10 +63,11 @@ function current(): Memo | null {
   }
   return memo;
 }
-export async function memoized<T>(key: string, compute: () => T): Promise<T> {
+export function memoized<T>(key: string, compute: () => T): Promise<T>;
+export async function memoized<T>(key: string, compute: () => T) {
   const memo = current();
   if (!memo) return await compute();
-  if (memo.values.has(key)) return memo.values.get(key) as T;
+  if (memo.values.has(key)) return memo.values.get(key);
   const value = await compute();
   memo.values.set(key, value);
   return value;
@@ -76,8 +78,9 @@ export function inReadMemo() {
   return !!store.getStore();
 }
 // The value remembered under key, or undefined – never computes.
-export function peekMemo<T>(key: string): T | undefined {
-  return current()?.values.get(key) as T | undefined;
+export function peekMemo<T>(key: string): T | undefined;
+export function peekMemo(key: string) {
+  return current()?.values.get(key);
 }
 
 // Remembers values looked up in bulk (one query for many pages) under the

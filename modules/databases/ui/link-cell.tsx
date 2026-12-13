@@ -2,7 +2,11 @@
 // Link properties (url, email, phone) as links that open, with a pencil to
 // edit them (issue #67). Only http(s), mailto and tel become links
 // (modules/database-model/cell-links.ts); anything else is shown as plain text.
-import { useEffect, useRef, useState, type MouseEvent } from "react";
+import { isCellText } from "@/modules/database-model/empty-value";
+import type { CommandRunner } from "@/modules/platform/command-runner";
+import { useSubscription } from "@/modules/ui/ui/effects";
+import { reportDatabaseError } from "./database-action";
+import { useEffectEvent, useRef, useState, type MouseEvent } from "react";
 import {
   FileAudio,
   FileDoc,
@@ -19,7 +23,7 @@ import {
 import { useT } from "@/modules/i18n/ui/i18n";
 import { cellHref, linkIconKind, linkLabel, type LinkFieldType, type LinkIconKind } from "@/modules/database-model/cell-links";
 
-const LINK_ICONS: Record<LinkIconKind, Icon> = {
+const LINK_ICONS = {
   pdf: FilePdf,
   image: FileImage,
   document: FileDoc,
@@ -29,7 +33,7 @@ const LINK_ICONS: Record<LinkIconKind, Icon> = {
   audio: FileAudio,
   video: FileVideo,
   link: LinkSimple,
-};
+} satisfies Record<LinkIconKind, Icon>;
 const stop = (e: { stopPropagation: () => void }) => e.stopPropagation();
 
 // "Als Symbol" (#1079): an http(s) address as a small icon by its file
@@ -70,7 +74,7 @@ export function LinkFileIcon({ href, text, link = true }: { href: string; text?:
 // With `icon` ("Als Symbol", #1079) a web address of a URL property shows
 // as an icon; anything else as without it.
 export function LinkValue({ type, value, icon = false }: { type: LinkFieldType; value: unknown; icon?: boolean }) {
-  const text = typeof value === "string" ? value.trim() : "";
+  const text = isCellText(value) ? value.trim() : "";
   if (!text) return null;
   const href = cellHref(type, text);
   if (icon && type === "url" && href && /^https?:/i.test(href)) return <LinkFileIcon href={href} text={text} />;
@@ -115,7 +119,7 @@ export function LinkCellDisplay({
   onEdit?: () => void;
 }) {
   const t = useT();
-  const empty = !(typeof value === "string" && value.trim());
+  const empty = !(isCellText(value) && value.trim());
   if (empty) return <span className="muted">—</span>;
   return (
     <span className="link-cell">
@@ -138,7 +142,7 @@ export function LinkCellDisplay({
   );
 }
 
-const INPUT_TYPE: Record<LinkFieldType, string> = { url: "url", email: "email", phone: "tel" };
+const INPUT_TYPE = { url: "url", email: "email", phone: "tel" } satisfies Record<LinkFieldType, string>;
 
 // The editable property: the link with a pencil; a click on the empty part
 // of the field, the pencil or Enter on it switch to the input. In the input
@@ -160,12 +164,12 @@ export function LinkInput({
   placeholder?: string;
   // Opens straight in the input (a table cell that was clicked).
   editing?: boolean;
-  onChange: (v: unknown) => void | Promise<unknown>;
+  onChange: (v: string) => void | ReturnType<CommandRunner>;
   // The edit ended without a change (Escape, or Enter/leaving unchanged).
   onCancel?: () => void;
 }) {
   const t = useT();
-  const saved = typeof value === "string" ? value : value == null ? "" : String(value);
+  const saved = isCellText(value) ? value : value == null ? "" : String(value);
   const [draft, setDraft] = useState(saved);
   const [editing, setEditing] = useState(startEditing);
   const input = useRef<HTMLInputElement>(null),
@@ -173,10 +177,46 @@ export function LinkInput({
     focusInput = useRef(startEditing),
     focusPencil = useRef(false),
     cancelled = useRef(false);
-  useEffect(() => {
+  const [previous, setPrevious] = useState({ saved, editing });
+  if (previous.saved !== saved || previous.editing !== editing) {
+    setPrevious({ saved, editing });
     if (!editing) setDraft(saved);
-  }, [saved, editing]);
-  useEffect(() => {
+  }
+  const showInput = !disabled && (editing || !saved.trim());
+  const revision = useRef(0);
+  const pending = useRef<string | null>(null);
+  async function commit(request: number) {
+    pending.current = draft.trim();
+    try {
+      const result = await onChange(draft.trim());
+      if (result !== false && result !== null) return;
+    } catch (error) {
+      reportDatabaseError(error);
+    } finally {
+      if (pending.current === draft.trim()) pending.current = null;
+    }
+    if (request !== revision.current) return;
+    setDraft(draft);
+    setEditing(true);
+  }
+  function finish(save: boolean) {
+    const changed = save && draft.trim() !== saved.trim();
+    if (changed && pending.current === draft.trim()) return;
+    const request = ++revision.current;
+    if (changed) commit(request).catch(reportDatabaseError);
+    else setDraft(saved);
+    if (draft.trim() || !save) setEditing(false);
+    if (!changed) onCancel?.();
+  }
+  const escape = useEffectEvent(() => {
+    // Nothing being edited: Escape goes on (and closes a dialog, say).
+    if (!editing && draft === saved) return false;
+    focusPencil.current = !!saved.trim();
+    cancelled.current = true;
+    finish(false);
+    return true;
+  });
+  useSubscription(() => {
     if (editing && focusInput.current) {
       focusInput.current = false;
       input.current?.focus();
@@ -186,44 +226,24 @@ export function LinkInput({
       focusPencil.current = false;
       pencil.current?.focus();
     }
-  }, [editing]);
-  const showInput = !disabled && (editing || !saved.trim());
-  function finish(save: boolean) {
-    const changed = save && draft.trim() !== saved.trim();
-    if (changed) void onChange(draft.trim());
-    else setDraft(saved);
-    if (draft.trim() || !save) setEditing(false);
-    if (!changed) onCancel?.();
-  }
-  const escape = useRef<() => boolean>(() => false);
-  escape.current = () => {
-    // Nothing being edited: Escape goes on (and closes a dialog, say).
-    if (!editing && draft === saved) return false;
-    focusPencil.current = !!saved.trim();
-    cancelled.current = true;
-    finish(false);
-    return true;
-  };
-  useEffect(() => {
-    if (!showInput) return;
     // Dialogs listen for Escape on the document in the capture phase; the
     // window hears it first, so only the edit ends and the dialog stays.
     const listener = (event: KeyboardEvent) => {
       if (event.key !== "Escape" || event.target !== input.current || event.isComposing) return;
-      if (!escape.current()) return;
+      if (!escape()) return;
       event.preventDefault();
       event.stopPropagation();
     };
-    window.addEventListener("keydown", listener, true);
+    if (showInput) window.addEventListener("keydown", listener, true);
     return () => window.removeEventListener("keydown", listener, true);
-  }, [showInput]);
+  }, [showInput, editing]);
   if (!showInput)
     return (
       <span
         className={`link-field min-h-fixed-30${disabled ? " disabled" : ""}`}
         onClick={(e: MouseEvent) => {
           // The empty part of the field edits; the link itself opens.
-          if (disabled || (e.target as HTMLElement).closest("a, button")) return;
+          if (disabled || (e.target instanceof Element && e.target.closest("a, button"))) return;
           focusInput.current = true;
           setEditing(true);
         }}
@@ -256,7 +276,10 @@ export function LinkInput({
       disabled={disabled}
       value={draft}
       placeholder={placeholder ?? t("Leer", "Empty")}
-      onChange={(e) => setDraft(e.target.value)}
+      onChange={(e) => {
+        revision.current++;
+        setDraft(e.target.value);
+      }}
       onFocus={() => {
         cancelled.current = false;
       }}

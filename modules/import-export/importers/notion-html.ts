@@ -21,16 +21,16 @@
 // The result is still sanitised when it is stored (cleanHtml).
 import {
   attr, byTag, children, esc, find, findOne, hasClass, isElement, parseHtml, renderNodes,
-  type ChildNode, type Element, type Rule,
+  type ChildNode, type Element, type RenderOptions, type Rule,
 } from "./html";
 import { DomUtils } from "htmlparser2";
 import { CALLOUT_COLORS, calloutIcon, type CalloutColor } from "@/modules/document-model/callout-types";
 import { highlightColors } from "@/modules/document-model/text-marks";
 import type { PageTagColor } from "@/modules/document-model/page-properties";
-import type { ReportKind } from "./types";
+import { importLookup, type ReportKind } from "./types";
 
 // Notion's colour names → the editor's palette (modules/document-model/text-marks.ts).
-const COLOR_NAMES: Record<string, CalloutColor> = {
+const COLOR_NAMES = {
   gray: "gray",
   grey: "gray",
   brown: "brown",
@@ -42,13 +42,13 @@ const COLOR_NAMES: Record<string, CalloutColor> = {
   purple: "purple",
   pink: "pink",
   red: "red",
-};
-const PALETTE = Object.keys(CALLOUT_COLORS) as CalloutColor[];
+} satisfies Record<string, CalloutColor>;
+const PALETTE = Object.keys(CALLOUT_COLORS);
 // "red" / "red_background" (Notion's colour, also the API's) → the palette.
 export function notionColorName(name: string | undefined | null) {
   if (!name || name === "default") return null;
   const [base, background] = name.split("_");
-  const color = COLOR_NAMES[base];
+  const color = importLookup(COLOR_NAMES, base);
   return color ? { color, background: background === "background" } : null;
 }
 // "red" / "red_background" from a class list with the given prefix.
@@ -56,7 +56,7 @@ export function notionColor(el: Element, prefix: "highlight-" | "block-color-") 
   for (const name of (el.attribs.class || "").split(/\s+/)) {
     if (!name.startsWith(prefix)) continue;
     const [base, background] = name.slice(prefix.length).split("_");
-    const color = COLOR_NAMES[base];
+    const color = importLookup(COLOR_NAMES, base);
     if (color) return { color, background: background === "background" };
   }
   return null;
@@ -102,7 +102,7 @@ export function summaryHeading(summary: Element | undefined) {
   const heading = children(summary).find((c) => /^h[1-6]$/.test(c.name));
   if (heading) return Math.min(3, Number(heading.name[1]));
   const size = /font-size:\s*([\d.]+)em/.exec(attr(summary, "style"))?.[1];
-  return size ? ({ "1.875": 1, "1.5": 2, "1.25": 3 } as Record<string, number>)[size] ?? null : null;
+  return size === "1.875" ? 1 : size === "1.5" ? 2 : size === "1.25" ? 3 : null;
 }
 const summaryOf = (details: Element) => children(details).find((c) => c.name === "summary");
 // The <details> of a toggle block: itself, or inside <ul class="toggle"><li>.
@@ -170,8 +170,7 @@ export function notionHtmlPage(source: string): NotionPage {
   for (const el of find(body, (e) => ["script", "style", "noscript", "template"].includes(e.name))) DomUtils.removeElement(el);
   mergeLists(body);
   const asHeading = headingToggles(body);
-  const options = {
-    rule: undefined as Rule | undefined,
+  const options: RenderOptions = {
     // Notion underlines with a border.
     marks: (el: Element) => ({ underline: /border-bottom:\s*0\.05em solid/.test(attr(el, "style")) }),
   };
@@ -279,7 +278,7 @@ export function isNotionHtml(source: string) {
 // in its <th>) and in the properties above a record page (<table
 // class="properties">, a <th> per row). Property name → value → colour;
 // Notion's "default" is our grey, its brown our orange.
-const SELECT_COLORS: Record<string, PageTagColor> = {
+const SELECT_COLORS = {
   default: "gray",
   gray: "gray",
   grey: "gray",
@@ -292,9 +291,9 @@ const SELECT_COLORS: Record<string, PageTagColor> = {
   pink: "pink",
   red: "red",
   teal: "teal",
-};
+} satisfies Record<string, PageTagColor>;
 // A select option's colour by Notion's name (also the API's "color").
-export const notionOptionColor = (name: string | undefined | null): PageTagColor | undefined => (name ? SELECT_COLORS[name.toLowerCase()] : undefined);
+export const notionOptionColor = (name: string | undefined | null): PageTagColor | undefined => (name ? importLookup(SELECT_COLORS, name.toLowerCase()) : undefined);
 export function notionOptionColors(source: string, into = new Map<string, Map<string, PageTagColor>>()) {
   if (!source.includes("select-value-color-")) return into;
   const doc = parseHtml(source);
@@ -303,7 +302,7 @@ export function notionOptionColors(source: string, into = new Map<string, Map<st
     if (!property) return;
     for (const value of find(cell, (e) => /\bselect-value-color-/.test(attr(e, "class")))) {
       const name = /\bselect-value-color-([a-z]+)/.exec(attr(value, "class"))?.[1] || "";
-      const color = SELECT_COLORS[name];
+      const color = importLookup(SELECT_COLORS, name);
       const text = clean(value).slice(0, 100);
       if (!color || !text) continue;
       const map = into.get(property) || new Map<string, PageTagColor>();

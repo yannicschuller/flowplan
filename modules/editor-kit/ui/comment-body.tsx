@@ -146,7 +146,7 @@ export function CommentBody({
       tags[node.type] || "div",
       {
         key: index,
-        ...(node.type === "orderedList" ? { start: node.attrs?.start } : {}),
+        ...(node.type === "orderedList" && { start: node.attrs?.start }),
       },
       child,
     );
@@ -207,7 +207,7 @@ export function CommentFiles({
             <span className="comment-file relative inline-flex items-center gap-fixed-6 max-w-full min-w-[0] comment-file-image" role="listitem" key={file.src}>
               <button
                 type="button"
-                className="comment-file-thumb [display:grid] gap-fixed-4 p-[0] overflow-hidden"
+                className="comment-file-thumb display-grid gap-fixed-4 p-[0] overflow-hidden"
                 aria-label={t(`Bild öffnen: ${file.name}`, `Open image: ${file.name}`)}
                 title={file.name}
                 onClick={() => setViewer({ src: file.src, alt: file.name })}
@@ -229,7 +229,7 @@ export function CommentFiles({
             <span className="comment-file relative inline-flex items-center gap-fixed-6 max-w-full min-w-[0] comment-file-pdf" role="listitem" key={file.src}>
               <button
                 type="button"
-                className="comment-file-thumb [display:grid] gap-fixed-4 p-[0] overflow-hidden"
+                className="comment-file-thumb display-grid gap-fixed-4 p-[0] overflow-hidden"
                 aria-label={t(`PDF öffnen: ${file.name}`, `Open PDF: ${file.name}`)}
                 title={file.name}
                 onClick={() => openPdf(file.src, file.name)}
@@ -277,7 +277,7 @@ export function CommentPreviews({
 }) {
   const t = useT();
   return (
-    <div className="comment-link-cards [display:grid] gap-fixed-6 m-[theme(--spacing-fixed-6)_0]">
+    <div className="comment-link-cards display-grid gap-fixed-6 m-[theme(--spacing-fixed-6)_0]">
       {previews.map((p) => (
         <span className="comment-link-card relative max-w-fixed-420" key={p.url}>
           <a href={p.url} target="_blank" rel="noopener noreferrer">

@@ -4,7 +4,10 @@ export const nodeIdSchema = z.string().regex(/^n_[a-z0-9]{6,12}$/);
 
 export const labelSchema = z.string().trim().min(1).max(60).regex(/^[^.|{}[\]]+$/);
 
-export const onErrorSchema = z.object({ retry: z.number().int().min(0).max(5).default(0), then: z.enum(["fail", "port", "continue"]).default("fail") });
+const errorKeys = z.enum(["retry", "then"]).enum;
+export const ERROR_ACTION_KEY = errorKeys.then;
+export const errorActionSchema = z.enum(["fail", "port", "continue"]);
+export const onErrorSchema = z.object({ [errorKeys.retry]: z.number().int().min(0).max(5).default(0), [ERROR_ACTION_KEY]: errorActionSchema.default("fail") });
 
 export const workflowNodeSchema = z.object({
   id: nodeIdSchema,
@@ -19,3 +22,6 @@ export const workflowNodeSchema = z.object({
 });
 
 export type WorkflowNode = z.infer<typeof workflowNodeSchema>;
+
+export const isConfigText = (value: WorkflowNode["config"][string]): value is string =>
+  Object(value) !== value && z.util.getParsedType(value) === "string";

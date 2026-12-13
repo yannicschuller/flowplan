@@ -23,5 +23,5 @@ export function withClock(options: Intl.DateTimeFormatOptions, _hours: ClockHour
   if (options.hour === undefined && options.timeStyle === undefined) return options;
   const rest = { ...options };
   delete rest.hour12;
-  return { ...rest, hourCycle: "h23", ...(rest.hour ? { hour: "2-digit" } : {}) };
+  return { ...rest, hourCycle: "h23", ...(!!rest.hour && { hour: "2-digit" }) };
 }

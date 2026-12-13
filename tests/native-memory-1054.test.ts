@@ -9,6 +9,7 @@ import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Identity } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-native-memory-"));
 const native = await import("../modules/platform/native-memory");
@@ -154,9 +155,9 @@ test("the file texts' PDF and OCR work runs in a child process that ends when do
   child.useFileTextChildScript(stub);
   const uid = id();
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, "c", "c@example.test");
-  const owner = { id: uid, name: "c", email: "c@example.test", groups: [], isAdmin: false, disabled: 0, created_at: "" } as Identity;
+  const owner: Identity = { id: uid, name: "c", email: "c@example.test", groups: [], isAdmin: false, disabled: 0, created_at: "" };
   const wid = await createWorkspace(owner.id, "Kind");
-  const page = ((await command(owner, { action: "page.create", workspaceId: wid, spaceId: (await bootstrap(owner, wid)).spaces[0].id, title: "Ablage" })) as { id: string }).id;
+  const page = createdResult(await command(owner, { action: "page.create", workspaceId: wid, spaceId: (await bootstrap(owner, wid)).spaces[0].id, title: "Ablage" })).id;
   const dir = join(process.env.FLOWPLAN_DATA_DIR!, "uploads");
   mkdirSync(dir, { recursive: true });
   const attach = async (name: string, mime: string, data: Buffer) => {

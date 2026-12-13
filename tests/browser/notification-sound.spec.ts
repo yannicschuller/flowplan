@@ -2,6 +2,7 @@ import { test, expect, type Browser, type Page } from "@playwright/test";
 import { DatabaseSync } from "node:sqlite";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { join } from "node:path";
+import { createdResult } from "../helpers/created-result";
 
 // "Ton bei neuen Benachrichtigungen" (#401): a mention by someone else
 // makes the open app play its sound once – only after the page was
@@ -11,7 +12,7 @@ import { join } from "node:path";
 
 const STUB = () => {
   const counts = { contexts: 0, plays: 0, tones: 0 };
-  (window as unknown as { __sound: typeof counts }).__sound = counts;
+  Object.assign(window, { __sound: counts });
   class Param {
     setValueAtTime() {}
     linearRampToValueAtTime() {}
@@ -63,7 +64,7 @@ test("a new notification plays the sound once in the open app; with „Aus“ no
     headers: { origin },
     data: { action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title: `Ton ${tag}`, kind: "document" },
   });
-  const pageId = (await created.json()).id as string;
+  const pageId = createdResult(await created.json()).id;
   const db = new DatabaseSync(join(process.env.FLOWPLAN_DATA_DIR!, "flowplan.sqlite"));
   db.exec("PRAGMA busy_timeout=5000;");
   const person = (name: string) => {
@@ -101,7 +102,11 @@ test("a new notification plays the sound once in the open app; with „Aus“ no
   try {
     const listener = await listenerContext.newPage();
     listener.on("pageerror", (e) => errors.push(e.message));
-    const counts = async (p: Page) => await p.evaluate(() => (window as unknown as { __sound: { contexts: number; plays: number; tones: number } }).__sound);
+    const counts = async (p: Page) => await p.evaluate(() => {
+      const w: Window & { __sound?: { contexts: number; plays: number; tones: number } } = window;
+      if (w.__sound === undefined) throw new Error("Missing __sound");
+      return w.__sound;
+    });
     // The app open, its live signal connected.
     const connected = listener.waitForRequest((r) => r.url().includes("/api/live"));
     await listener.goto(`${origin}/#page=${pageId}`);

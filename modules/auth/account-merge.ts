@@ -42,12 +42,12 @@ import { securityEvent } from "./security-events";
 import { openSecret, sealSecret } from "@/modules/platform/secret-box";
 import { userAiKeyAad } from "@/modules/platform/sealed-values";
 import { authHooks, type AuthHooks } from "./auth-hooks";
-import type { Identity } from "@/modules/shared/types";
+import type { Identity, Role, Row } from "@/modules/shared/types";
 import { mapAsync } from "@/modules/shared/each-async";
 
 export type MergeStrategy = "move" | "role" | "drop" | "custom" | "none";
 
-export const USER_REFERENCES: Record<string, MergeStrategy> = {
+const userReferences = {
   // Memberships and shares: the higher role stays.
   "members.user_id": "role",
   "workspace_guests.user_id": "role",
@@ -356,7 +356,8 @@ export const USER_REFERENCES: Record<string, MergeStrategy> = {
   "workflow_credentials.created_by": "move",
   // The instance that claimed a step, not a person.
   "workflow_steps.claimed_by": "none",
-};
+} satisfies Record<`${string}.${string}`, MergeStrategy>;
+export const USER_REFERENCES: typeof userReferences & Record<string, MergeStrategy> = userReferences;
 
 // Text columns that may hold account ids inside JSON or text (person
 // properties, mentions, view filters, layouts).
@@ -395,18 +396,17 @@ export async function userReferenceColumns() {
   return out;
 }
 const columnsOf = async (table: string) => new Set(await tableColumns(table));
-const split = (key: string) => key.split(".") as [string, string];
+const split = (key: string) => key.split(".");
 const count = async (sql: string, ...params: string[]) => Number((await one<{ n: number }>(sql, ...params))?.n || 0);
 const like = (id: string) => `%${id}%`;
 
-type Person = { id: string; name: string; email: string; disabled: number; demo_until: number | null; subject: string };
 async function person(id: string) {
   const u = usersTable;
-  const [row] = (await orm
+  const [row] = await orm
     .select({ id: u.id, name: u.name, email: u.email, disabled: u.disabled, demo_until: u.demo_until, subject: u.subject })
     .from(u)
     .where(eq(u.id, id))
-    .limit(1)) as Person[];
+    .limit(1);
   if (!row || row.subject.startsWith("deleted:")) throw new HttpError(404, "Benutzer nicht gefunden.");
   if (row.demo_until) throw new HttpError(400, "Demo-Konten lassen sich nicht zusammenführen.");
   return row;
@@ -468,7 +468,7 @@ export async function mergePreview(admin: Identity, sourceId: string, targetId: 
 }
 export type MergePreview = Awaited<ReturnType<typeof mergePreview>>;
 
-const RANK: Record<string, number> = { viewer: 1, commenter: 1.5, editor: 2, owner: 3 };
+const RANK: Record<Role | "commenter", number> & Record<string, number | undefined> = { viewer: 1, commenter: 1.5, editor: 2, owner: 3 };
 const higher = (a: string, b: string) => ((RANK[a] || 0) >= (RANK[b] || 0) ? a : b);
 
 // Moves the rows of one column; rows the target already has stay its own.
@@ -563,7 +563,7 @@ async function mergeSingles(from: string, to: string) {
     } catch {}
     await orm
       .update(ai_)
-      .set({ user_id: to, key_cipher: cipher, ...(cipher === null ? { key_hint: "" } : {}) })
+      .set({ user_id: to, key_cipher: cipher, ...(cipher === null && { key_hint: "" }) })
       .where(eq(ai_.user_id, from));
   }
   await orm.delete(ai_).where(eq(ai_.user_id, from));
@@ -588,7 +588,7 @@ async function mergeContent(from: string, to: string, hooks: AuthHooks) {
   // A record with both accounts in one person property names the target once.
   for (const row of await orm.select({ id: rowsTable.id, cells: rowsTable.cells }).from(rowsTable).where(likeOp(rowsTable.cells, like(to)))) {
     try {
-      const cells = JSON.parse(row.cells) as Record<string, unknown>;
+      const cells: Row["cells"] = JSON.parse(row.cells);
       let changed = false;
       for (const [k, v] of Object.entries(cells))
         if (Array.isArray(v) && v.filter((x) => x === to).length > 1) {

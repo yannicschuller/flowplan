@@ -2,6 +2,7 @@ import { test, expect, type Page } from "@playwright/test";
 import { DatabaseSync } from "node:sqlite";
 import { randomUUID } from "node:crypto";
 import { join } from "node:path";
+import { bootstrapId } from "../helpers/bootstrap-result";
 
 // The web sidebar uses its 14px role at every width. Menu rows and fields
 // remain 16px; secondary content keeps its smaller roles.
@@ -53,7 +54,8 @@ async function smallText(page: Page, scope: string): Promise<Small[]> {
 async function setup(page: Page) {
   await page.request.post("/api/auth/demo", { headers: { origin } });
   await page.request.post("/api/command", { headers: { origin }, data: { action: "profile.onboarded" } });
-  const boot = (await (await page.request.get("/api/bootstrap")).json()) as { user: { id: string } };
+  const boot = await (await page.request.get("/api/bootstrap")).json();
+  const userId = bootstrapId(boot.user);
   // The inbox with a formula, a comment, a warning and an older reminder.
   const db = new DatabaseSync(join(process.env.FLOWPLAN_DATA_DIR || join(process.cwd(), "data"), "flowplan.sqlite"));
   const insert = db.prepare(
@@ -61,10 +63,10 @@ async function setup(page: Page) {
   );
   const at = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString().replace("T", " ").slice(0, 19);
   const formulaId = randomUUID();
-  db.prepare("INSERT INTO notifications(id,user_id,body,markup,created_at) VALUES(?,?,?,?,?)").run(formulaId, boot.user.id, "E=mc^2", "$E=mc^2$", at(4));
-  insert.run(randomUUID(), boot.user.id, "Jonas kommentiert „Plan“", "comment", null, at(3), null, "comment", null, JSON.stringify({ actor: "Jonas Weber", page: "Plan" }), "Bitte bis Freitag prüfen");
-  insert.run(randomUUID(), boot.user.id, "Sicherheitsvorfall: Abtasten von Adressen und IDs.", "incident", null, at(9), null, "incident", "warn", JSON.stringify({ rule: "probing", detail: "60 × 404" }), null);
-  insert.run(randomUUID(), boot.user.id, "Erinnerung: Angebot schreiben", null, null, at(26 * 60), null, null, null, null, null);
+  db.prepare("INSERT INTO notifications(id,user_id,body,markup,created_at) VALUES(?,?,?,?,?)").run(formulaId, userId, "E=mc^2", "$E=mc^2$", at(4));
+  insert.run(randomUUID(), userId, "Jonas kommentiert „Plan“", "comment", null, at(3), null, "comment", null, JSON.stringify({ actor: "Jonas Weber", page: "Plan" }), "Bitte bis Freitag prüfen");
+  insert.run(randomUUID(), userId, "Sicherheitsvorfall: Abtasten von Adressen und IDs.", "incident", null, at(9), null, "incident", "warn", JSON.stringify({ rule: "probing", detail: "60 × 404" }), null);
+  insert.run(randomUUID(), userId, "Erinnerung: Angebot schreiben", null, null, at(26 * 60), null, null, null, null, null);
   db.close();
   return formulaId;
 }

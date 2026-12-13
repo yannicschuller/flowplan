@@ -49,7 +49,7 @@ const same = (a: string, b: string) => a.replace(/\s+/g, " ").trim().toLocaleLow
 
 // The model's answer, checked: a destination from the list (else none), a
 // title, a text that differs from the old one (else none).
-export function checkInboxAnswer(raw: unknown, keys: Map<string, string>, before: { title: string; text: string }) {
+export function checkInboxAnswer(raw: z.input<typeof answerSchema>, keys: Map<string, string>, before: { title: string; text: string }) {
   const answer = answerSchema.parse(raw);
   const target = keys.get(answer.target.trim()) || null;
   const title = answer.title.replace(/\s+/g, " ").trim().slice(0, INBOX_SUGGEST_LIMITS.title);
@@ -63,19 +63,19 @@ export function checkInboxAnswer(raw: unknown, keys: Map<string, string>, before
   };
 }
 
-export async function suggestInboxSort(user: Identity, raw: unknown, signal?: AbortSignal) {
+export async function suggestInboxSort(user: Identity, raw: Parameters<typeof inboxSuggestInput.parse>[0], signal?: AbortSignal) {
   const input = inboxSuggestInput.parse(raw);
   const inbox = await requireInbox(user, input.pageId);
   if (!(await resolveAi(user, "actions", { workspaceId: inbox.workspace_id })).ok) throw new HttpError(403, ct("KI ist ausgeschaltet.", "AI is switched off."));
   const r = rowsTable;
-  const [row] = (await orm
-    .select({ id: r.id, cells: r.cells, version: r.version, created_at: r.created_at, content: r.content })
+  const [row] = await orm
+    .select({ id: r.id, cells: r.cells, content: r.content })
     .from(r)
     .where(and(eq(r.id, input.rowId), eq(r.page_id, inbox.id)))
-    .limit(1)) as { id: string; cells: string; version: number; created_at: string; content: string | null }[];
+    .limit(1);
   if (!row) throw new HttpError(404, ct("Eintrag nicht gefunden.", "Record not found."));
   if (!(await aiMayRead(user, inbox.id, row.id))) throw new HttpError(403, ct("Dieser Eintrag ist für die KI gesperrt.", "This record is blocked for AI."));
-  const fields = JSON.parse((await orm.select({ fields: databasesTable.fields }).from(databasesTable).where(eq(databasesTable.page_id, inbox.id)).limit(1))[0]?.fields || "[]") as Field[];
+  const fields: Field[] = JSON.parse((await orm.select({ fields: databasesTable.fields }).from(databasesTable).where(eq(databasesTable.page_id, inbox.id)).limit(1))[0]?.fields || "[]");
   const item = await itemOf(inbox, fields, row);
   // Destinations the person may choose; pages blocked for the AI are left out.
   const open = (await sortDestinations(user, inbox)).filter((d) => !d.disabled);

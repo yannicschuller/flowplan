@@ -5,7 +5,9 @@
 // it (each person may choose Flowplan's own look or their own colours in
 // Darstellung & Sprache, #796; the pickers are shared: ./look-pickers.tsx).
 // No custom CSS: modules/appearance/workspace-theme.ts says why.
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { z } from "zod";
+import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
+import { useCallback, useMemo, useRef, useState, type CSSProperties } from "react";
 import { ArrowCounterClockwise, Check, Palette, TextAa, Trash, UploadSimple } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { confirmDanger } from "@/modules/ui/ui/confirm-dialog";
@@ -13,7 +15,7 @@ import { Select } from "@/modules/ui/ui/select";
 import { SettingGroup, SettingRow } from "@/modules/settings-kit/ui/settings-ui";
 import { CONTROL, EmptyState, SaveBar } from "@/modules/ui/ui/form-primitives";
 import { ColorPicker } from "@/modules/notebooks/ui/ink/color-picker";
-import { api } from "@/modules/ui/ui/ui";
+import { api, ApiError } from "@/modules/ui/ui/ui";
 import { idempotencyHeaders } from "@/modules/platform/idempotency-key";
 import {
   DEFAULT_LOGO,
@@ -27,19 +29,33 @@ import {
   type Mode,
   type ThemeFont,
   type WorkspaceLook,
+  workspaceThemeSchema,
   type WorkspaceTheme,
 } from "@/modules/appearance/workspace-theme";
 import { BUNDLED_FONTS, CUSTOM_PREFIX, DEFAULT_FONTS, FONT_SLOTS, SYSTEM_FONT, bundledFont, bundledFontFaces, fontStack, type FontCategory, type FontSlot } from "@/modules/appearance/theme-fonts";
-import { useUserSettings } from "../user-context";
+import { settingsHandler, settingsError, useUserSettings } from "../user-context";
 import { PublishButton } from "@/modules/editor-kit/ui/marketplace";
 import { BrandMark } from "@/modules/ui/ui/brand-mark";
 import { AccentPicker, BackgroundPicker, SWATCHES } from "./look-pickers";
 
 // Flowplan's own colours (app/globals.css), for the preview of the default.
-const DEFAULT_COLOURS: Record<Mode, { text: string; muted: string; blue: string; blueLight: string; onAccent: string }> = {
+const DEFAULT_COLOURS = {
   light: { text: "#252522", muted: "#696660", blue: "#0069c4", blueLight: "#e5f2ff", onAccent: "#ffffff" },
   dark: { text: "#f0efed", muted: "#a39f99", blue: "#62aef0", blueLight: "#22394e", onAccent: "#202020" },
-};
+} satisfies Record<Mode, { text: string; muted: string; blue: string; blueLight: string; onAccent: string }>;
+
+type PreviewStyle = CSSProperties & { [property: `--${string}`]: string | null };
+const swatchStyle = (colour: string): PreviewStyle => ({ "--swatch": colour });
+const savedLook = z.object({
+  theme: workspaceThemeSchema.nullable(),
+  fonts: z.array(z.object({
+    id: z.string(),
+    name: z.string(),
+    format: z.enum(["woff2", "woff", "truetype", "opentype"]),
+    variable: z.boolean(),
+    category: z.enum(["sans", "serif", "mono"]).optional(),
+  })),
+});
 
 const sameTheme = (a: WorkspaceTheme | null, b: WorkspaceTheme | null) => JSON.stringify(normalizeTheme(a ?? {})) === JSON.stringify(normalizeTheme(b ?? {}));
 
@@ -50,36 +66,27 @@ export default function WorkspaceLookSection() {
   const [look, setLook] = useState<WorkspaceLook>(boot.look ?? { theme: null, fonts: [] });
   const [draft, setDraft] = useState<WorkspaceTheme>(boot.look?.theme ?? {});
   const [busy, setBusy] = useState(false);
-  // The app's callbacks may change identity on every render.
-  const errorRef = useRef(onError);
-  errorRef.current = onError;
   // Every uploaded face (the bootstrap has only those in use).
-  useEffect(() => {
-    let live = true;
-    api<WorkspaceLook>("/api/command", { action: "workspace.look", workspaceId })
-      .then((result) => {
-        if (!live) return;
-        setLook(result);
-        setDraft(result.theme ?? {});
-      })
-      .catch((e) => errorRef.current((e as Error).message));
-    return () => {
-      live = false;
-    };
-  }, [workspaceId]);
-  const dirty = !sameTheme(draft, look.theme);
-  const save = async () => {
-    setBusy(true);
-    try {
-      const result = (await mutate({ action: "workspace.theme", workspaceId, theme: normalizeTheme(draft) })) as WorkspaceLook;
+  const load = useCallback((signal: AbortSignal) =>
+    api<WorkspaceLook>("/api/command", { action: "workspace.look", workspaceId }, {}, signal), [workspaceId]);
+  useAbortableTask(load, {
+    onSuccess(result) {
       setLook(result);
       setDraft(result.theme ?? {});
-    } catch (e) {
-      onError((e as Error).message);
+    },
+    onError: (cause) => onError(settingsError(cause)),
+  });
+  const dirty = !sameTheme(draft, look.theme);
+  const save = settingsHandler(async () => {
+    setBusy(true);
+    try {
+      const result = savedLook.parse(await mutate({ action: "workspace.theme", workspaceId, theme: normalizeTheme(draft) }));
+      setLook(result);
+      setDraft(result.theme ?? {});
     } finally {
       setBusy(false);
     }
-  };
+  }, onError);
   const setFont = (slot: FontSlot, value: string) => setDraft((d) => ({ ...d, fonts: { ...d.fonts, [slot]: value || undefined } }));
   const accent = draft.accent ?? null;
   // The faces the choices are shown in: downloaded only when shown.
@@ -96,7 +103,7 @@ export default function WorkspaceLookSection() {
     <form
       onSubmit={(e) => {
         e.preventDefault();
-        if (owner && dirty) void save();
+        if (owner && dirty) save();
       }}
     >
       <style dangerouslySetInnerHTML={{ __html: faces }} />
@@ -122,7 +129,7 @@ export default function WorkspaceLookSection() {
           )
         }
       >
-        <div className="look-preview-row [display:grid] gap-fixed-14 p-[theme(--spacing-fixed-4)_theme(--spacing-fixed-22)_theme(--spacing-fixed-18)]">
+        <div className="look-preview-row display-grid gap-fixed-14 p-[theme(--spacing-fixed-4)_theme(--spacing-fixed-22)_theme(--spacing-fixed-18)]">
           <LookPreview theme={draft} fonts={look.fonts} mode="light" label={t("Hell", "Light")} />
           <LookPreview theme={draft} fonts={look.fonts} mode="dark" label={t("Dunkel", "Dark")} />
         </div>
@@ -194,11 +201,11 @@ function LogoColorRow({ draft, owner, onChange }: { draft: WorkspaceTheme; owner
   const own = draft.logoColor ?? null;
   const shown = logoColorOf(draft);
   const colours = shown ? logoColors(shown) : DEFAULT_LOGO;
-  const preview = { "--logo-from": colours.from, "--logo-to": colours.to, "--logo-ink": colours.ink, "--logo-glow": `${colours.from}59` } as CSSProperties;
+  const preview: PreviewStyle = { "--logo-from": colours.from, "--logo-to": colours.to, "--logo-ink": colours.ink, "--logo-glow": `${colours.from}59` };
   const label = t("Logo-Farbe", "Logo colour");
   return (
     <SettingRow label={label} description={t("Für das Logo oben in der Seitenleiste und im Browser-Tab.", "For the logo at the top of the sidebar and in the browser tab.")} wide>
-      <div className="look-accent [display:grid] gap-fixed-12">
+      <div className="look-accent display-grid gap-fixed-12">
         <div className="look-swatches flex flex-wrap items-center gap-fixed-8" role="radiogroup" aria-label={label}>
           <span className="look-logo-preview inline-flex me-fixed-4" style={preview} aria-hidden>
             <BrandMark size={28} />
@@ -216,7 +223,7 @@ function LogoColorRow({ draft, owner, onChange }: { draft: WorkspaceTheme; owner
               aria-label={c}
               title={c}
               className={`look-swatch${own === c ? " active" : ""}`}
-              style={{ "--swatch": c } as CSSProperties}
+              style={swatchStyle(c)}
               disabled={!owner}
               onClick={() => onChange(c)}
             >
@@ -235,7 +242,7 @@ function LogoColorRow({ draft, owner, onChange }: { draft: WorkspaceTheme; owner
           </button>
         </div>
         {pickerOpen && owner && (
-          <div className="look-picker w-[min(theme(--spacing-fixed-280),_100%)]">
+          <div className="look-picker w-[min(theme(--spacing-fixed-280),100%)]">
             <ColorPicker value={own ?? shown ?? "#3b3fd8"} onChange={(c) => onChange(c)} />
           </div>
         )}
@@ -256,7 +263,7 @@ function slotDescription(slot: FontSlot, t: Say) {
       : t("Code und Codeblöcke.", "Code and code blocks.");
 }
 
-const CATEGORY_ORDER: Record<FontSlot, FontCategory[]> = { ui: ["sans", "serif", "mono"], display: ["serif", "sans", "mono"], mono: ["mono", "sans", "serif"] };
+const CATEGORY_ORDER = { ui: ["sans", "serif", "mono"], display: ["serif", "sans", "mono"], mono: ["mono", "sans", "serif"] } satisfies Record<FontSlot, FontCategory[]>;
 function FontSelect({ slot, value, fonts, disabled, onChange }: { slot: FontSlot; value: string; fonts: ThemeFont[]; disabled: boolean; onChange: (value: string) => void }) {
   const t = useT();
   const groupName = (c: FontCategory) => (c === "sans" ? t("Serifenlos", "Sans serif") : c === "serif" ? t("Mit Serifen", "Serif") : t("Monospace", "Monospace"));
@@ -296,7 +303,7 @@ function LookPreview({ theme, fonts, mode, label }: { theme: WorkspaceTheme; fon
   const s = backgroundPreset(theme.background)[mode];
   const base = DEFAULT_COLOURS[mode];
   const vars = themeVariables(normalizeTheme(theme), mode, fonts);
-  const style = {
+  const style: PreviewStyle = {
     "--bg": s.bg,
     "--surface": s.surface,
     "--sidebar": s.sidebar,
@@ -312,9 +319,9 @@ function LookPreview({ theme, fonts, mode, label }: { theme: WorkspaceTheme; fon
     "--font-mono": vars["--font-mono"] ?? fontStack("mono", DEFAULT_FONTS.mono),
     fontFeatureSettings: vars["--font-ui"] ? "normal" : undefined,
     colorScheme: mode,
-  } as CSSProperties;
+  };
   return (
-    <figure className="look-preview relative [display:grid] grid-cols-[theme(--spacing-fixed-96)_minmax(0,_1fr)] min-h-fixed-168 m-[0] overflow-hidden [background:var(--bg)] text-foreground [font-family:var(--font-ui)] text-[length:theme(--spacing-fixed-13)] [line-height:1.45]" style={style} aria-label={t(`Vorschau: ${label}`, `Preview: ${label}`)}>
+    <figure className="look-preview relative display-grid grid-cols-[theme(--spacing-fixed-96)_minmax(0,_1fr)] min-h-fixed-168 m-[0] overflow-hidden [background:var(--bg)] text-foreground [font-family:var(--font-ui)] text-[length:theme(--spacing-fixed-13)] [line-height:1.45]" style={style} aria-label={t(`Vorschau: ${label}`, `Preview: ${label}`)}>
       <div className="look-preview-sidebar flex flex-col gap-fixed-2 p-[theme(--spacing-fixed-12)_theme(--spacing-fixed-6)] [border-right:theme(--spacing-fixed-1)_solid_var(--border)] [background:var(--sidebar)]" aria-hidden>
         <span className="look-preview-item items-center gap-fixed-5 text-[length:theme(--spacing-fixed-12)] wrap-anywhere active">
           <TextAa size={13} /> {t("Projekte", "Projects")}
@@ -325,11 +332,11 @@ function LookPreview({ theme, fonts, mode, label }: { theme: WorkspaceTheme; fon
       <div className="look-preview-page flex flex-col items-start gap-fixed-7 min-w-[0] p-[theme(--spacing-fixed-12)_theme(--spacing-fixed-14)_theme(--spacing-fixed-26)]">
         <span className="look-preview-title [font-family:var(--font-display)] text-[length:theme(--spacing-fixed-23)] [line-height:1.1] [letter-spacing:-0.01em]">{t("Frühjahrsplanung", "Spring planning")}</span>
         <p>{t("Nächste Schritte und Termine", "Next steps and dates")}</p>
-        <span className="look-preview-link text-primary [text-decoration:underline] [text-underline-offset:theme(--spacing-fixed-2)]">{t("Zur Roadmap", "Open the roadmap")}</span>
+        <span className="look-preview-link text-primary [text-decoration:underline] underline-offset-2">{t("Zur Roadmap", "Open the roadmap")}</span>
         <code>{"const ready = true;"}</code>
         <span className="look-preview-actions flex flex-wrap items-center gap-fixed-8">
-          <span className="look-preview-button p-[theme(--spacing-fixed-4)_theme(--spacing-fixed-11)] rounded-[var(--radius-control)] [background:var(--blue)] text-primary-foreground [font-weight:500]">{t("Teilen", "Share")}</span>
-          <span className="look-preview-tag p-[theme(--spacing-fixed-2)_theme(--spacing-fixed-8)] rounded-[var(--radius-control)] [background:var(--blue-light)] text-primary text-[length:theme(--spacing-fixed-11.5)] [font-weight:600]">{t("In Arbeit", "In progress")}</span>
+          <span className="look-preview-button p-[theme(--spacing-fixed-4)_theme(--spacing-fixed-11)] rounded-control [background:var(--blue)] text-primary-foreground [font-weight:500]">{t("Teilen", "Share")}</span>
+          <span className="look-preview-tag p-[theme(--spacing-fixed-2)_theme(--spacing-fixed-8)] rounded-control [background:var(--blue-light)] text-primary text-[length:theme(--spacing-fixed-11.5)] [font-weight:600]">{t("In Arbeit", "In progress")}</span>
         </span>
       </div>
       <figcaption>{label}</figcaption>
@@ -352,11 +359,11 @@ function FontUploads({ workspaceId, owner, fonts, theme, onLook }: { workspaceId
       form.append("file", file);
       form.append("name", file.name.replace(/\.[^.]+$/, ""));
       const response = await fetch("/api/workspace-fonts", { method: "POST", body: form, headers: idempotencyHeaders() });
-      const body = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(body.error || t("Hochladen fehlgeschlagen.", "Upload failed."));
+      if (!response.ok) {
+        const body = await response.json();
+        throw new ApiError(body?.error || t("Hochladen fehlgeschlagen.", "Upload failed."), response.status);
+      }
       onLook(await api<WorkspaceLook>("/api/command", { action: "workspace.look", workspaceId }));
-    } catch (e) {
-      onError((e as Error).message);
     } finally {
       setBusy(false);
       if (input.current) input.current.value = "";
@@ -374,7 +381,10 @@ function FontUploads({ workspaceId, owner, fonts, theme, onLook }: { workspaceId
       actions={
         owner && (
           <>
-            <input ref={input} type="file" accept=".woff2,.woff,.ttf,.otf,font/woff2,font/woff,font/ttf,font/otf" hidden onChange={(e) => e.target.files?.[0] && void upload(e.target.files[0])} />
+            <input ref={input} type="file" accept=".woff2,.woff,.ttf,.otf,font/woff2,font/woff,font/ttf,font/otf" hidden onChange={(e) => {
+              const file = e.target.files?.[0];
+              if (file) upload(file).catch((cause) => onError(settingsError(cause)));
+            }} />
             <button type="button" className="button compact" disabled={busy} onClick={() => input.current?.click()}>
               <UploadSimple aria-hidden /> {busy ? t("Lädt hoch …", "Uploading …") : t("Schrift hochladen", "Upload font")}
             </button>
@@ -406,16 +416,10 @@ function FontUploads({ workspaceId, owner, fonts, theme, onLook }: { workspaceId
                   className="icon-button"
                   aria-label={t(`${f.name} löschen`, `Delete ${f.name}`)}
                   title={t("Löschen", "Delete")}
-                  onClick={() =>
-                    void (async () => {
-                      if (!(await confirmDanger(t(`Schrift „${f.name}“ löschen? Wo sie gewählt ist, gilt wieder die Standardschrift.`, `Delete the font “${f.name}”? Where it is chosen, the default font applies again.`), t("Löschen", "Delete")))) return;
-                      try {
-                        onLook((await mutate({ action: "workspace.font.delete", workspaceId, fontId: f.id })) as WorkspaceLook);
-                      } catch (e) {
-                        onError((e as Error).message);
-                      }
-                    })()
-                  }
+                  onClick={settingsHandler(async () => {
+                    if (!(await confirmDanger(t(`Schrift „${f.name}“ löschen? Wo sie gewählt ist, gilt wieder die Standardschrift.`, `Delete the font “${f.name}”? Where it is chosen, the default font applies again.`), t("Löschen", "Delete")))) return;
+                    onLook(savedLook.parse(await mutate({ action: "workspace.font.delete", workspaceId, fontId: f.id })));
+                  }, onError)}
                 >
                   <Trash size={16} />
                 </button>

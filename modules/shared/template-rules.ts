@@ -9,7 +9,7 @@ export type TemplateVisibility = (typeof TEMPLATE_VISIBILITIES)[number];
 // Published by an administrator for every workspace; only administrators
 // manage them.
 export const FOR_ALL_WORKSPACES = ["instance", "public"] as const;
-export const forAllWorkspaces = (visibility: string) => (FOR_ALL_WORKSPACES as readonly string[]).includes(visibility);
+export const forAllWorkspaces = (visibility: string) => FOR_ALL_WORKSPACES.some((entry) => entry === visibility);
 // The largest stored template content: saving, drafts, exchange and backups.
 export const MAX_TEMPLATE_PAYLOAD = 20_000_000;
 

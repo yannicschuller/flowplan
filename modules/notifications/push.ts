@@ -1,3 +1,4 @@
+import { errorMessage } from "@/modules/platform/error-message";
 import { notificationUrl } from "@/modules/ui/page-location";
 import { silencedNow } from "@/modules/notifications/do-not-disturb";
 import webpush from "web-push";
@@ -6,7 +7,7 @@ import { request as httpsRequest } from "node:https";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { z } from "zod";
-import { and, asc, count, eq, gte, inArray, isNull, lt, lte, or, sql as q } from "drizzle-orm";
+import { and, asc, count, eq, inArray, isNull, lt, lte, or, sql as q } from "drizzle-orm";
 import { one, run, id, nowText, sql } from "@/modules/platform/db";
 import { changes, orm } from "@/modules/platform/orm";
 import { inlineThreadsTable } from "@/modules/platform/db-schema/inline-threads";
@@ -44,10 +45,13 @@ import { encryptForDevice, plaintextJson, pushContent, relayConfig, relayTokenAa
 import { forEachAsync } from "@/modules/shared/each-async";
 import { workersPaused } from "@/modules/instance/instance-read-only";
 import { setPushDispatcher } from "./push-dispatch";
-const runtime = globalThis as unknown as {
+const runtime: typeof globalThis & {
   flowplanPushTimer?: ReturnType<typeof setInterval>;
   flowplanPushRun?: Promise<void>;
-};
+} = globalThis;
+const keyPart = z.string().optional().catch(undefined);
+const vapidKeys = z.looseObject({ publicKey: keyPart, privateKey: keyPart }).catch({});
+const readPushKeys = (file: string) => vapidKeys.parse(JSON.parse(readFileSync(file, "utf8")));
 export function pushKeys() {
   if (process.env.WEB_PUSH_PUBLIC_KEY && process.env.WEB_PUSH_PRIVATE_KEY)
     return {
@@ -60,23 +64,20 @@ export function pushKeys() {
     path = resolve(dir, "web-push-keys.json");
   mkdirSync(dir, { recursive: true });
   try {
-    return JSON.parse(readFileSync(path, "utf8")) as {
-      publicKey: string;
-      privateKey: string;
-    };
+    return readPushKeys(path);
   } catch (error) {
-    if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+    if (!(error instanceof Error) || !("code" in error) || error.code !== "ENOENT") throw error;
     const keys = webpush.generateVAPIDKeys();
     try {
       writeFileSync(path, JSON.stringify(keys), { flag: "wx", mode: 0o600 });
       return keys;
     } catch (error) {
-      if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
-      return JSON.parse(readFileSync(path, "utf8")) as typeof keys;
+      if (!(error instanceof Error) || !("code" in error) || error.code !== "EEXIST") throw error;
+      return readPushKeys(path);
     }
   }
 }
-export function validatePushSubscription(input: unknown) {
+export function validatePushSubscription(input: webpush.PushSubscription) {
   const subscription = z
     .object({
       endpoint: z.string().url().max(2048),
@@ -115,7 +116,7 @@ export function validatePushSubscription(input: unknown) {
 export async function subscribePush(
   user: Identity,
   sessionToken: string,
-  input: unknown,
+  input: webpush.PushSubscription,
 ) {
   if (
     !(await orm
@@ -144,26 +145,27 @@ export async function subscribePush(
   await orm.insert(ps).values({ id: id(), user_id: user.id, session_token: sessionToken, endpoint: sub.endpoint, p256dh: sub.keys.p256dh, auth: sub.keys.auth });
   return { ok: true };
 }
-export async function unsubscribePush(user: Identity, endpoint: unknown) {
+export async function unsubscribePush(user: Identity, endpoint: string) {
   await orm.delete(ps).where(and(eq(ps.user_id, user.id), eq(ps.endpoint, z.string().max(2048).parse(endpoint))));
   return { ok: true };
 }
+type PushReceipt = Pick<webpush.SendResult, "statusCode" | "body">;
 type Sender = (
   sub: webpush.PushSubscription,
   payload: string,
-  options: webpush.RequestOptions,
-) => Promise<unknown>;
+  options: WebPushOptions,
+) => Promise<void | Partial<PushReceipt>>;
 import { EXPO_ENDPOINT, RELAY_ENDPOINT, RING_TTL_S } from "./push-endpoints";
 import { notificationHooks } from "./notification-hooks";
 export { EXPO_ENDPOINT, RELAY_ENDPOINT };
 const isMobile = (endpoint: string) => endpoint.startsWith(EXPO_ENDPOINT) || endpoint.startsWith(RELAY_ENDPOINT);
-const RELAY_CATEGORY: Record<NotificationCategory, RelayCategory> = {
+const RELAY_CATEGORY = {
   [NOTIFICATION_CATEGORIES.task]: "task",
   [NOTIFICATION_CATEGORIES.comment]: "comment",
   [NOTIFICATION_CATEGORIES.read]: "default",
   // The relay knows only its three; the buttons come from the encrypted category.
   [NOTIFICATION_CATEGORIES.workflowApproval]: "default",
-};
+} satisfies Record<NotificationCategory, RelayCategory>;
 // What the buttons of an approval need besides the notification's id: the
 // approval's id (never a secret; the instance acts on the notification's own).
 const approvalData = async (category: NotificationCategory, notificationId: string) =>
@@ -191,10 +193,16 @@ export type ExpoMessage = {
   ttl: number;
   priority: "high";
 };
-type ExpoSender = (message: ExpoMessage) => Promise<unknown>;
+type ExpoSender = (message: ExpoMessage) => Promise<void | Partial<PushReceipt>>;
 export class PushGoneError extends Error {
   statusCode = 410;
 }
+const expoResponse = z.object({
+  data: z.object({
+    status: z.string().optional().catch(undefined),
+    details: z.object({ error: z.unknown() }).optional().catch(undefined),
+  }),
+});
 export async function sendExpoPush(message: ExpoMessage) {
   const response = await fetch("https://exp.host/--/api/v2/push/send", {
     method: "POST",
@@ -202,12 +210,20 @@ export async function sendExpoPush(message: ExpoMessage) {
     body: JSON.stringify(message),
     signal: AbortSignal.timeout(5000),
   });
-  const result = (await response.json().catch(() => ({}))) as {
-    data?: { status?: string; details?: { error?: string } };
-  };
-  if (result.data?.details?.error === "DeviceNotRegistered") throw new PushGoneError("DeviceNotRegistered");
-  if (!response.ok || result.data?.status !== "ok")
-    throw Object.assign(new Error(result.data?.details?.error || "Expo push failed"), { statusCode: response.status || 502 });
+  const result: z.JSONType = await response.json().catch(() => ({}));
+  if (result === null) throw new TypeError("Cannot read properties of null (reading 'data')");
+  const ticket = expoResponse.safeParse(result).data?.data;
+  const error = ticket?.details?.error;
+  if (error === "DeviceNotRegistered") throw new PushGoneError("DeviceNotRegistered");
+  if (!response.ok || ticket?.status !== "ok")
+    throw Object.assign(new Error(String(error || "Expo push failed")), { statusCode: response.status || 502 });
+}
+declare module "web-push" {
+  function generateRequestDetails(
+    subscription: PushSubscription,
+    payload: string,
+    options: Omit<RequestOptions, "vapidDetails"> & { vapidDetails: null },
+  ): RequestDetails;
 }
 // Sends one Web Push message like web-push's sendNotification, whose
 // request reads the endpoint with the legacy url.parse() – Node.js reports
@@ -216,9 +232,12 @@ export async function sendExpoPush(message: ExpoMessage) {
 // without VAPID, which would parse the address the same way); the VAPID
 // header gets the endpoint's origin from the WHATWG URL. Errors carry
 // statusCode as before (WebPushError).
-export function sendWebPush(sub: webpush.PushSubscription, payload: string, options: webpush.RequestOptions) {
+type WebPushOptions = Omit<webpush.RequestOptions, "vapidDetails"> & {
+  vapidDetails?: Partial<webpush.VapidKeys> & { subject: string };
+};
+export function sendWebPush(sub: webpush.PushSubscription, payload: string, options: WebPushOptions) {
   const { vapidDetails, timeout, ...rest } = options;
-  const details = webpush.generateRequestDetails(sub, payload, { ...rest, vapidDetails: null as never });
+  const details = webpush.generateRequestDetails(sub, payload, { ...rest, vapidDetails: null });
   const endpoint = new URL(details.endpoint);
   const headers: Record<string, string> = {};
   for (const [name, value] of Object.entries(details.headers)) headers[name] = String(value);
@@ -226,23 +245,24 @@ export function sendWebPush(sub: webpush.PushSubscription, payload: string, opti
     const vapid = webpush.getVapidHeaders(
       endpoint.origin,
       vapidDetails.subject,
-      vapidDetails.publicKey,
-      vapidDetails.privateKey,
+      vapidDetails.publicKey ?? "",
+      vapidDetails.privateKey ?? "",
       options.contentEncoding || "aes128gcm",
     );
     headers.Authorization = vapid.Authorization;
     if (vapid["Crypto-Key"]) headers["Crypto-Key"] = headers["Crypto-Key"] ? `${headers["Crypto-Key"]};${vapid["Crypto-Key"]}` : vapid["Crypto-Key"];
   }
-  return new Promise<{ statusCode: number; body: string }>((resolve, reject) => {
+  return new Promise<PushReceipt>((resolve, reject) => {
     const req = httpsRequest(endpoint, { method: details.method, headers, timeout }, (res) => {
       let body = "";
       res.setEncoding("utf8");
       res.on("data", (chunk: string) => (body += chunk));
       res.on("end", () => {
         const status = res.statusCode || 0;
-        if (status < 200 || status > 299)
-          reject(new webpush.WebPushError("Received unexpected response code", status, res.headers as webpush.Headers, body, details.endpoint));
-        else resolve({ statusCode: status, body });
+        if (status < 200 || status > 299) {
+          const failure = new webpush.WebPushError("Received unexpected response code", status, {}, body, details.endpoint);
+          reject(Object.assign(failure, { headers: res.headers }));
+        } else resolve({ statusCode: status, body });
       });
     });
     req.on("timeout", () => req.destroy(new Error("Socket timeout")));
@@ -251,7 +271,7 @@ export function sendWebPush(sub: webpush.PushSubscription, payload: string, opti
     req.end();
   });
 }
-function webPushOptions(keys: { publicKey: string; privateKey: string }): webpush.RequestOptions {
+function webPushOptions(keys: Partial<webpush.VapidKeys>): WebPushOptions {
   return {
     vapidDetails: {
       ...keys,
@@ -271,16 +291,20 @@ const unreadCount = async (userId: string) =>
       .where(and(eq(notificationsTable.user_id, userId), isNull(notificationsTable.read_at), isNull(notificationsTable.push_only))))[0]?.n || 0,
   );
 const backoff = (attempts: number) => Math.min(600000, 30000 * 2 ** attempts);
+function statusOf(cause: unknown) {
+  if (cause == null) throw new TypeError(`Cannot read properties of ${cause} (reading 'statusCode')`);
+  return (z.util.isObject(cause) || cause instanceof Object) && "statusCode" in cause ? Number(cause.statusCode || 0) : 0;
+}
 // Counts a Web Push or Expo answer for the push status (modules/platform/metrics.ts):
 // ok, or the failure by HTTP status (404/410 gone, 403 forbidden, 429
 // rate limited) with the status or Expo's error name as its code.
-async function countPush(channel: "web" | "expo", error?: unknown) {
+async function countPush(channel: "web" | "expo", cause?: unknown) {
   try {
-    if (error === undefined) return await notePushResult(channel, "ok");
-    const status = Number((error as { statusCode?: number })?.statusCode || 0);
+    if (cause === undefined) return await notePushResult(channel, "ok");
+    const status = cause === null ? 0 : statusOf(cause);
     const result: PushResult =
-      error instanceof PushGoneError || status === 404 || status === 410 ? "gone" : status === 403 ? "forbidden" : status === 429 ? "rate_limited" : "error";
-    const name = channel === "expo" ? expoErrorName(error) : null;
+      cause instanceof PushGoneError || status === 404 || status === 410 ? "gone" : status === 403 ? "forbidden" : status === 429 ? "rate_limited" : "error";
+    const name = channel === "expo" ? expoErrorName(cause) : null;
     await notePushResult(channel, result, name || (status ? `HTTP ${status}` : "unreachable"));
   } catch {}
 }
@@ -304,7 +328,7 @@ export async function flushPushQueue(
     .delete(pd)
     .where(inArray(pd.notification_id, orm.select({ id: notificationsTable.id }).from(notificationsTable).where(lt(notificationsTable.created_at, nowText(Date.now() - 604_800_000)))));
   const n = notificationsTable;
-  const jobs = (await orm
+  const jobs = await orm
     .select({
       id: pd.id,
       subscription_id: pd.subscription_id,
@@ -334,28 +358,7 @@ export async function flushPushQueue(
     .leftJoin(relayRows, eq(relayRows.device_id, md.id))
     .where(and(isNull(pd.delivered_at), lt(pd.attempts, 5), lte(pd.available_at, now)))
     .orderBy(asc(pd.id))
-    .limit(20)) as {
-    id: number;
-    subscription_id: string;
-    notification_id: string;
-    attempts: number;
-    user_id: string;
-    endpoint: string;
-    p256dh: string;
-    auth: string;
-    page_id: string | null;
-    row_id: string | null;
-    thread_id: string | null;
-    read_at: string | null;
-    body: string | null;
-    kind: string | null;
-    link: string | null;
-    subtype: string | null;
-    device_id: string | null;
-    relay_token: string | null;
-    public_key: string | null;
-    push_enabled: number | null;
-  }[];
+    .limit(20);
   const relay = relayConfig();
   // Test notifications from the settings (modules/notifications/push-test.ts) go first.
   await flushPushTests(send, sendExpo, sendRelay, relay);
@@ -405,7 +408,7 @@ export async function flushPushQueue(
         (job.page_id &&
           (!page ||
             page.deleted_at ||
-            !(await pageRole({ id: job.user_id } as Identity, page))))
+            !(await pageRole({ id: job.user_id, name: "", email: "", created_at: "", disabled: 0, groups: [], isAdmin: false }, page))))
       ) {
         await deleteDelivery(job.id);
         return;
@@ -467,7 +470,7 @@ export async function flushPushQueue(
             title: "K-Note",
             body: content && job.body && !(await (await lockedNotification())(job)) ? localizedMessage(job.body, locale).slice(0, 300) : (await inboxNotice(job.user_id, job.kind)),
             // A ring (#951): marked as a call, so the app can show a call screen.
-            data: { url: notificationUrl(job), notificationId: job.notification_id, ...(approvalId ? { approvalId } : {}), ...(job.subtype === "call_ring" ? ((await ringData(job)) ?? { type: "call" as const }) : {}) },
+            data: { url: notificationUrl(job), notificationId: job.notification_id, ...(!!approvalId && { approvalId }), ...(job.subtype === "call_ring" && ((await ringData(job)) ?? { type: "call" as const })) },
             categoryId,
             sound: "default",
             badge: unread,
@@ -494,7 +497,7 @@ export async function flushPushQueue(
             body: await inboxNotice(job.user_id, job.kind),
             url: notificationUrl(job),
             tag: `flowplan-${job.notification_id}`,
-            ...(job.subtype === "call_ring" ? { type: "call" } : {}),
+            ...(job.subtype === "call_ring" && { type: "call" }),
           }),
           webPushOptions(keys),
         );
@@ -502,15 +505,13 @@ export async function flushPushQueue(
         await delivered(job.id);
       } catch (error) {
         await countPush(job.endpoint.startsWith(EXPO_ENDPOINT) ? "expo" : "web", error);
-        const status = Number(
-          (error as { statusCode?: number }).statusCode || 0,
-        );
+        const status = statusOf(error);
         if (status === 404 || status === 410)
           await deleteSubscription(job.subscription_id);
         else
           await orm
             .update(pd)
-            .set({ available_at: Date.now() + backoff(job.attempts), last_error: status ? `HTTP ${status}` : "Senden fehlgeschlagen" })
+            .set({ available_at: Date.now() + backoff(job.attempts ?? 0), last_error: status ? `HTTP ${status}` : "Senden fehlgeschlagen" })
             .where(eq(pd.id, job.id));
       }
     }),
@@ -529,7 +530,7 @@ type RelayJob = {
   id: number;
   subscription_id: string;
   notification_id: string;
-  attempts: number;
+  attempts: number | null;
   user_id: string;
   endpoint: string;
   page_id: string | null;
@@ -567,9 +568,9 @@ async function relayAlert(job: RelayJob, instance: string): Promise<RelayMessage
     // screen without the web view's session.
     data:
       ring
-        ? { ...(job.kind ? { kind: job.kind } : {}), ...ring, ticket: await notificationHooks().calls.createAnswerTicket(job.user_id, job.device_id!, ring.call) }
+        ? { ...(!!job.kind && { kind: job.kind }), ...ring, ticket: await notificationHooks().calls.createAnswerTicket(job.user_id, job.device_id!, ring.call) }
         : job.kind || approvalId
-          ? { ...(job.kind ? { kind: job.kind } : {}), ...(approvalId ? { approvalId } : {}) }
+          ? { ...(!!job.kind && { kind: job.kind }), ...(!!approvalId && { approvalId }) }
           : null,
     sentAt: Math.floor(Date.now() / 1000),
   });
@@ -584,19 +585,19 @@ async function relayAlert(job: RelayJob, instance: string): Promise<RelayMessage
     badge: Math.min(9999, await unreadCount(job.user_id)),
     priority: "high",
     ttl: ring ? RING_TTL_S : 86400,
-    ...(ring ? { call: true } : {}),
+    ...(!!ring && { call: true }),
     liveActivity: null,
   };
 }
 // The call a ring's push is about (modules/chat/chat-calls.ts ringPushData), with
 // the caller's name from the notification's params.
+const ringParams = z.object({ actor: z.string() });
 async function ringData(job: { subtype?: string | null; link: string | null; notification_id: string }) {
   if (job.subtype !== "call_ring") return null;
   const [row] = await orm.select({ params: notificationsTable.params }).from(notificationsTable).where(eq(notificationsTable.id, job.notification_id)).limit(1);
   let actor: string | null = null;
   try {
-    const params = row?.params ? (JSON.parse(row.params) as { actor?: unknown }) : null;
-    actor = typeof params?.actor === "string" ? params.actor : null;
+    if (row?.params) actor = ringParams.safeParse(JSON.parse(row.params)).data?.actor ?? null;
   } catch {}
   return await notificationHooks().chat.ringPushData(job.link, actor);
 }
@@ -644,7 +645,7 @@ async function relayOutcome(job: RelayJob, result: RelayResult) {
       await dropRelay(job, result.status);
       return;
     default:
-      await orm.update(pd).set({ available_at: Date.now() + backoff(job.attempts), last_error: "Relay: error" }).where(eq(pd.id, job.id));
+      await orm.update(pd).set({ available_at: Date.now() + backoff(job.attempts ?? 0), last_error: "Relay: error" }).where(eq(pd.id, job.id));
   }
 }
 // ---- Test notifications (modules/notifications/push-test.ts) ----
@@ -671,8 +672,8 @@ async function testResult(job: TestJob, status: string, channel: string | null, 
   const t = pushTestsTable;
   await orm.update(t).set({ status, channel, detail, note: q`coalesce(${note}, ${t.note})` }).where(eq(t.id, job.id));
 }
-const expoErrorName = (error: unknown) => {
-  const message = (error as Error)?.message || "";
+const expoErrorName = (cause: unknown) => {
+  const message = errorMessage(cause) || "";
   return /^[A-Za-z]{1,40}$/.test(message) ? message : null;
 };
 async function testViaExpo(job: TestJob, sendExpo: ExpoSender, note: string | null) {
@@ -692,7 +693,7 @@ async function testViaExpo(job: TestJob, sendExpo: ExpoSender, note: string | nu
     await testResult(job, "delivered", "expo", null, note);
   } catch (error) {
     await countPush("expo", error);
-    if (error instanceof PushGoneError || Number((error as { statusCode?: number }).statusCode) === 410) {
+    if (error instanceof PushGoneError || statusOf(error) === 410) {
       // As for every notification: the app is not reachable through Expo any more.
       await deleteSubscription(job.subscription_id);
       await testResult(job, "expo-gone", "expo", null, note);
@@ -708,7 +709,7 @@ async function testViaExpo(job: TestJob, sendExpo: ExpoSender, note: string | nu
 async function flushPushTests(send: Sender, sendExpo: ExpoSender, sendRelay: RelaySender, relay: Awaited<ReturnType<typeof relayConfig>>) {
   const t = pushTestsTable;
   await orm.delete(t).where(lt(t.created_at, Date.now() - 3_600_000));
-  const tests = (await orm
+  const tests: TestJob[] = await orm
     .select({
       id: t.id,
       user_id: t.user_id,
@@ -726,7 +727,7 @@ async function flushPushTests(send: Sender, sendExpo: ExpoSender, sendRelay: Rel
     .leftJoin(relayRows, eq(relayRows.device_id, md.id))
     .where(isNull(t.status))
     .orderBy(asc(t.created_at))
-    .limit(50)) as TestJob[];
+    .limit(50);
   if (!tests.length) return;
   const viaRelay: { job: TestJob; message: RelayMessage }[] = [];
   let keys: Awaited<ReturnType<typeof pushKeys>> | undefined;
@@ -786,7 +787,7 @@ async function flushPushTests(send: Sender, sendExpo: ExpoSender, sendRelay: Rel
         await testResult(job, "delivered", "web");
       } catch (error) {
         await countPush("web", error);
-        const status = Number((error as { statusCode?: number }).statusCode || 0);
+        const status = statusOf(error);
         if (status === 404 || status === 410) {
           await deleteSubscription(job.subscription_id);
           await testResult(job, "web-gone", "web", `HTTP ${status}`);
@@ -834,13 +835,11 @@ async function flushPushTests(send: Sender, sendExpo: ExpoSender, sendRelay: Rel
 export function dispatchPush() {
   // Chat apps (modules/notifications/messengers.ts) are queued by the same notifications:
   // sent right away too, not only by their worker's next round.
-  void import("./messengers").then((m) => m.dispatchMessengers()).catch(() => {});
+  import("./messengers").then((m) => m.dispatchMessengers()).catch(() => console.error("Messenger dispatch failed"));
   if (!runtime.flowplanPushRun)
-    runtime.flowplanPushRun = flushPushQueue()
-      .catch(() => {})
-      .finally(() => {
-        runtime.flowplanPushRun = undefined;
-      });
+    runtime.flowplanPushRun = Promise.allSettled([flushPushQueue()]).then(() => {
+      runtime.flowplanPushRun = undefined;
+    });
   return runtime.flowplanPushRun;
 }
 // Registered at load for the security detection rules, which call
@@ -849,9 +848,10 @@ export function dispatchPush() {
 setPushDispatcher(dispatchPush);
 export function startPushWorker() {
   if (runtime.flowplanPushTimer) return;
-  runtime.flowplanPushTimer = setInterval(() => {
-    void dispatchPush();
-  }, 30000);
+  const runWorker = () => {
+    dispatchPush().catch(() => console.error("Push dispatch failed"));
+  };
+  runtime.flowplanPushTimer = setInterval(runWorker, 30000);
   runtime.flowplanPushTimer.unref();
-  void dispatchPush();
+  runWorker();
 }

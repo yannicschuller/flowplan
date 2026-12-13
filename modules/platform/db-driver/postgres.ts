@@ -28,7 +28,7 @@
 //     connections go to the address again – the new primary.
 import pg from "pg";
 import { afterCommit, currentTx, dbContext, endScope, type TxScope } from "./context";
-import { numberPlaceholders, postgresDialect, sqliteOnly } from "./dialect";
+import { driverError, numberPlaceholders, postgresDialect, sqliteOnly } from "./dialect";
 import { configureTypes } from "./pg-types.mjs";
 import type { Db, Param, TxOptions } from "./types";
 import { noteCommitted, noteRollback, noteTransaction, noteWriteOf } from "../db-write-notes";
@@ -111,13 +111,14 @@ export function postgresPrepare(env: Record<string, string | undefined> = proces
 // is not used again.
 const CONNECTION_CODES = new Set(["ECONNRESET", "ECONNREFUSED", "ECONNABORTED", "EPIPE", "ETIMEDOUT", "EHOSTUNREACH", "ENETUNREACH", "ENOTFOUND", "EAI_AGAIN", "57P01", "57P02", "57P03"]);
 const CONNECTION_MESSAGE = /Connection terminated|Client has encountered a connection error|Query read timeout|not queryable|socket hang up/i;
-export function isConnectionError(error: unknown): boolean {
-  const code = String((error as { code?: unknown })?.code ?? "");
-  if (CONNECTION_CODES.has(code) || /^08/.test(code)) return true;
-  return CONNECTION_MESSAGE.test(String((error as Error)?.message ?? ""));
+export function isConnectionError(cause: unknown): boolean {
+  const error = driverError(cause);
+  const code = String(error?.code ?? "");
+  if (CONNECTION_CODES.has(code) || code.startsWith("08")) return true;
+  return CONNECTION_MESSAGE.test(String(error?.message ?? ""));
 }
 // The server is (now) a read-only standby: after a failover, the old primary.
-export const isReadOnlyError = (error: unknown) => (error as { code?: unknown })?.code === "25006";
+export const isReadOnlyError = (cause: unknown) => driverError(cause)?.code === "25006";
 
 // Whether running `sql` a second time cannot change anything: a plain
 // SELECT (or WITH … SELECT) with no data-modifying part, no locking clause
@@ -141,7 +142,7 @@ const SCHEMA_CHANGE = /^\s*(ALTER|DROP|CREATE)\s/i;
 type QueryConfig = { name?: string; text: string; values?: unknown[]; query_timeout?: number; rowMode?: "array" };
 // A transaction's scope as this driver uses it.
 // wrote: a statement of the transaction wrote (noteCommitted() after COMMIT).
-type PgScope = TxScope & { queryTimeout?: number; broken?: boolean; wrote?: boolean };
+type PgScope = Extract<TxScope, { backend: "postgres" }>;
 
 export function createPostgresDb(url: string, options: PostgresOptions = {}): Db & { pool: pg.Pool } {
   const schema = options.schema || "public";
@@ -162,8 +163,8 @@ export function createPostgresDb(url: string, options: PostgresOptions = {}): Db
     application_name: (options.applicationName || "flowplan").slice(0, 63),
     // Idle connections do not keep scripts and tests alive.
     allowExitOnIdle: true,
-    ...(keepAlive > 0 ? { keepAlive: true, keepAliveInitialDelayMillis: keepAlive } : {}),
-    ...(options.idleTimeout !== undefined ? { idleTimeoutMillis: options.idleTimeout } : {}),
+    ...(keepAlive > 0 && { keepAlive: true, keepAliveInitialDelayMillis: keepAlive }),
+    ...(options.idleTimeout !== undefined && { idleTimeoutMillis: options.idleTimeout }),
   };
   const pool = options.createPool ? options.createPool(config) : new pg.Pool(config);
   pool.on("error", (error) => console.error("Postgres pool error", error));
@@ -193,10 +194,10 @@ export function createPostgresDb(url: string, options: PostgresOptions = {}): Db
   }
   // Gives a connection back – or drops it, after an error of the
   // connection or of a read-only server.
-  function giveBack(connection: pg.PoolClient, error?: unknown) {
-    if (error !== undefined && isReadOnlyError(error)) failedOver(connection);
-    const drop = error !== undefined && (isConnectionError(error) || isReadOnlyError(error));
-    connection.release(drop ? (error instanceof Error ? error : new Error(String(error))) : undefined);
+  function giveBack(connection: pg.PoolClient, cause?: unknown) {
+    if (cause !== undefined && isReadOnlyError(cause)) failedOver(connection);
+    const drop = cause !== undefined && (isConnectionError(cause) || isReadOnlyError(cause));
+    connection.release(drop ? (cause instanceof Error ? cause : new Error(String(cause))) : undefined);
   }
 
   const prepared = new Map<string, Prepared>();
@@ -219,12 +220,12 @@ export function createPostgresDb(url: string, options: PostgresOptions = {}): Db
   }
   const scopeNow = (): PgScope | null => {
     const scope = currentTx();
-    return scope?.backend === "postgres" ? (scope as PgScope) : null;
+    return scope?.backend === "postgres" ? scope : null;
   };
   // The client-side limit of a query: the pool's, or inside a transaction
   // that set its own statement_timeout (untimed()) that one's.
   const limitFor = (scope: PgScope | null) => {
-    const limit = scope?.root ? (scope.root as PgScope).queryTimeout : undefined;
+    const limit = scope?.root.queryTimeout;
     return limit === undefined ? queryTimeout : limit;
   };
   const withLimit = (config: QueryConfig, scope: PgScope | null): QueryConfig => {
@@ -235,9 +236,9 @@ export function createPostgresDb(url: string, options: PostgresOptions = {}): Db
 
   // One statement on the transaction's connection.
   async function onTx(scope: PgScope, config: QueryConfig, sql: string) {
-    const root = scope.root as PgScope;
+    const root: PgScope = scope.root;
     try {
-      const result = await (scope.client as pg.PoolClient).query(withLimit(config, scope));
+      const result = await scope.client.query(withLimit(config, scope));
       const timeout = SET_STATEMENT_TIMEOUT.exec(sql);
       if (timeout) root.queryTimeout = Number(timeout[1]) > 0 ? Number(timeout[1]) + 5_000 : 0;
       return result;
@@ -245,7 +246,7 @@ export function createPostgresDb(url: string, options: PostgresOptions = {}): Db
       // The connection is dropped when the transaction ends.
       if (isConnectionError(error) || isReadOnlyError(error)) {
         root.broken = true;
-        if (isReadOnlyError(error)) failedOver(scope.client as pg.PoolClient);
+        if (isReadOnlyError(error)) failedOver(scope.client);
       }
       throw error;
     }
@@ -268,7 +269,7 @@ export function createPostgresDb(url: string, options: PostgresOptions = {}): Db
     } catch (error) {
       giveBack(connection, error);
       if (retry && isConnectionError(error) && retrySafe(sql)) {
-        console.warn(`PostgreSQL: connection lost (${String((error as Error)?.message || error).slice(0, 120)}), the read-only statement runs once more`);
+        console.warn(`PostgreSQL: connection lost (${String(driverError(error)?.message || error).slice(0, 120)}), the read-only statement runs once more`);
         return await onPool(config, sql, false);
       }
       throw error;
@@ -283,20 +284,22 @@ export function createPostgresDb(url: string, options: PostgresOptions = {}): Db
     const s = statement(sql);
     if (noteWriteOf(sql, params)) {
       const scope = scopeNow();
-      if (scope?.backend === "postgres") (scope.root as PgScope).wrote = true;
+      if (scope?.backend === "postgres") scope.root.wrote = true;
     }
     // A schema change (ALTER/CREATE/DROP) outdates what was prepared before
     // (`SELECT *` keeps its columns): later statements are prepared anew.
     if (SCHEMA_CHANGE.test(sql)) prepared.clear();
     try {
-      return await send({ name: s.name, text: s.text, values: params.map(value), ...(rowMode ? { rowMode } : {}) }, sql);
+      return await send({ name: s.name, text: s.text, values: params.map(value), ...(!!rowMode && { rowMode }) }, sql);
     } catch (error) {
       // Prepared on this connection before a schema change made elsewhere
       // (another connection, another instance): once more, unnamed – outside
       // a transaction (inside one the failure has spoilt it).
-      if (s.name && (error as { code?: string }).code === "0A000" && /cached plan/.test(String((error as Error).message))) {
+      if (s.name && error == null) throw new TypeError(`Cannot read properties of ${String(error)} (reading 'code')`);
+      const failure = driverError(error);
+      if (s.name && failure?.code === "0A000" && /cached plan/.test(String(failure.message))) {
         prepared.delete(sql);
-        if (!currentTx()) return await send({ text: s.text, values: params.map(value), ...(rowMode ? { rowMode } : {}) }, sql);
+        if (!currentTx()) return await send({ text: s.text, values: params.map(value), ...(!!rowMode && { rowMode }) }, sql);
       }
       throw error;
     }
@@ -307,13 +310,14 @@ export function createPostgresDb(url: string, options: PostgresOptions = {}): Db
     dialect: postgresDialect,
     pool,
     async one<T>(sql: string, ...params: Param[]) {
-      return (await query(sql, params)).rows[0] as T | undefined;
+      const rows: T[] = (await query(sql, params)).rows;
+      return rows[0];
     },
-    async all<T>(sql: string, ...params: Param[]) {
-      return (await query(sql, params)).rows as T[];
+    async all<T>(sql: string, ...params: Param[]): Promise<T[]> {
+      return (await query(sql, params)).rows;
     },
     async values(sql: string, ...params: Param[]) {
-      return (await query(sql, params, "array")).rows as unknown[][];
+      return (await query(sql, params, "array")).rows;
     },
     async run(sql: string, ...params: Param[]) {
       return { changes: (await query(sql, params)).rowCount ?? 0 };
@@ -342,8 +346,7 @@ export function createPostgresDb(url: string, options: PostgresOptions = {}): Db
           throw again;
         }
       }
-      const root = { depth: 0, backend: "postgres", client: connection, savepoints: 0 } as PgScope;
-      root.root = root;
+      const root: PgScope = { depth: 0, backend: "postgres", client: connection, savepoints: 0, get root() { return root; } };
       const start = performance.now();
       let committed = false;
       let failure: unknown;
@@ -375,7 +378,7 @@ export function createPostgresDb(url: string, options: PostgresOptions = {}): Db
     },
     inTransaction: () => currentTx()?.backend === "postgres",
     async columns(table: string) {
-      const rows = (
+      const rows: { column_name: string }[] = (
         await send(
           {
             text: "SELECT column_name FROM information_schema.columns WHERE table_schema=current_schema() AND table_name=$1 ORDER BY ordinal_position",
@@ -383,7 +386,7 @@ export function createPostgresDb(url: string, options: PostgresOptions = {}): Db
           },
           "SELECT column_name FROM information_schema.columns",
         )
-      ).rows as { column_name: string }[];
+      ).rows;
       return rows.map((r) => r.column_name);
     },
     async close() {
@@ -392,8 +395,8 @@ export function createPostgresDb(url: string, options: PostgresOptions = {}): Db
   };
 }
 
-async function nested<T>(scope: TxScope, fn: () => Promise<T>, options: TxOptions): Promise<T> {
-  const connection = scope.client as pg.PoolClient;
+async function nested<T>(scope: PgScope, fn: () => Promise<T>, options: TxOptions): Promise<T> {
+  const connection = scope.client;
   const name = `sp_${++scope.root.savepoints}`;
   await connection.query(`SAVEPOINT ${name}`);
   try {
@@ -402,7 +405,7 @@ async function nested<T>(scope: TxScope, fn: () => Promise<T>, options: TxOption
     await connection.query(`RELEASE SAVEPOINT ${name}`);
     return result;
   } catch (error) {
-    await connection.query(`ROLLBACK TO SAVEPOINT ${name}`).catch(() => {});
+    await Promise.allSettled([connection.query(`ROLLBACK TO SAVEPOINT ${name}`)]);
     noteRollback();
     throw error;
   }

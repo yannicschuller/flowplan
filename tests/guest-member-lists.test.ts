@@ -5,6 +5,7 @@
 // nobody but themselves.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { createdResult } from "./helpers/created-result";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -16,20 +17,19 @@ const { command } = await import("../modules/api/api");
 const { inlineMentionCandidates } = await import("../modules/comments/inline-comments");
 const { getForm } = await import("../modules/forms/forms");
 
-async function account(name: string) {
+async function account(name: string): Promise<Identity> {
   const uid = id();
   await run("INSERT INTO users(id,subject,name,email,email_verified) VALUES(?,?,?,?,1)", uid, uid, name, `${name}@example.test`);
-  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" } as Identity;
+  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" };
 }
-type Result = { id: string } & Record<string, unknown>;
 const owner = await account("Olga"),
   colleague = await account("Carla"),
   guest = await account("Gustav");
 const wid = await createWorkspace(owner.id, "Firma");
 await run("INSERT INTO members VALUES(?,?,?)", wid, colleague.id, "editor");
-const act = async (input: Record<string, unknown>, as = owner) => (await command(as, input)) as Result;
-const team = (await act({ action: "space.create", workspaceId: wid, name: "Team" })).id;
-const page = (await act({ action: "page.create", workspaceId: wid, spaceId: team, title: "Geteilt", kind: "document" })).id;
+const act = async <Input extends { action: string }>(input: Input, as = owner) => await command(as, input);
+const team = createdResult(await act({ action: "space.create", workspaceId: wid, name: "Team" })).id;
+const page = createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: team, title: "Geteilt", kind: "document" })).id;
 await act({ action: "page.share", pageId: page, email: guest.email, role: "editor" });
 assert.ok(await one("SELECT 1 FROM workspace_guests WHERE user_id=?", guest.id));
 
@@ -42,7 +42,7 @@ test("mention choices of a guest hold nobody but the guest", async () => {
 });
 
 test("an internal form lists no member names to a guest", async () => {
-  const db = (await act({ action: "page.create", workspaceId: wid, spaceId: team, title: "Anfragen", kind: "database", databaseKind: "empty" })).id;
+  const db = createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: team, title: "Anfragen", kind: "database", databaseKind: "empty" })).id;
   await act({ action: "page.share", pageId: db, email: guest.email, role: "editor" });
   await act({ action: "form.update", pageId: db, enabled: true, internal: true });
   const token = (await one<{ token: string }>("SELECT token FROM forms WHERE page_id=?", db))!.token;

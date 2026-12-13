@@ -11,6 +11,7 @@
 // plaintext. Who may see a placeholder follows the file itself (the same
 // rules as GET /api/files/<id>); everything else is left out of the answer,
 // indistinguishable from a file that does not exist.
+import { errorMessage } from "@/modules/platform/error-message";
 import { eq, inArray } from "drizzle-orm";
 import { orm } from "@/modules/platform/orm";
 import { filesTable } from "@/modules/platform/db-schema/files";
@@ -18,7 +19,7 @@ import { pagesTable } from "@/modules/platform/db-schema/pages";
 import { userAvatarsTable } from "@/modules/platform/db-schema/user-avatars";
 import { avatarFor } from "@/modules/auth/avatars";
 import { decodeImageInSlices } from "./image-decode";
-import { isEncryptedPage } from "@/modules/auth/e2ee-server";
+import { encryptedSpace, isEncryptedPage } from "@/modules/auth/e2ee-server";
 import { requireUnlocked } from "@/modules/page-locks/page-locks";
 import { requirePage } from "@/modules/workspaces/permissions";
 import { hiddenFileIds } from "./file-containers";
@@ -42,10 +43,10 @@ export const MAX_PLACEHOLDER_IDS = 100;
 
 /** Decoding needs memory (inflated pixel data up to 64 MB, a JPEG's
  *  coefficients): one image at a time, however many uploads arrive at once. */
-const decoding = globalThis as typeof globalThis & { flowplanImageDecode?: Promise<unknown> };
+const decoding: typeof globalThis & { flowplanImageDecode?: Promise<unknown> } = globalThis;
 function oneAtATime<T>(work: () => Promise<T>): Promise<T> {
   const result = (decoding.flowplanImageDecode ?? Promise.resolve()).then(work);
-  decoding.flowplanImageDecode = result.catch(() => {});
+  decoding.flowplanImageDecode = Promise.allSettled([result]);
   return result;
 }
 
@@ -58,7 +59,7 @@ export async function computePlaceholder(data: Uint8Array): Promise<Placeholder 
   return { width: decoded.width, height: decoded.height, hash };
 }
 
-type FileRow = { id: string; page_id: string | null; mime: string; size: number; thumbhash: string | null; width: number | null; height: number | null; deleted_at?: string | null };
+type FileRow = { id: string; page_id: string | null; mime: string | null; size: number | null; thumbhash: string | null; width: number | null; height: number | null; deleted_at?: string | null };
 
 const f = filesTable;
 const avatarSize = (userId: string) =>
@@ -69,20 +70,20 @@ const avatarSize = (userId: string) =>
     .limit(1);
 
 const info = (row: { width: number | null; height: number | null; thumbhash: string | null }): PlaceholderInfo | null =>
-  row.width && row.height ? { w: row.width, h: row.height, ...(row.thumbhash ? { hash: row.thumbhash } : {}) } : null;
+  row.width && row.height ? { w: row.width, h: row.height, ...(!!row.thumbhash && { hash: row.thumbhash }) } : null;
 
 // Plaintext images only: an encrypted space's files (and anything stored as
 // a plain download) are skipped without being read.
 async function eligible(file: Pick<FileRow, "mime" | "page_id">) {
-  if (!PLACEHOLDER_TYPES.includes(file.mime) || !file.page_id) return false;
-  const [page] = (await orm.select({ space_id: pagesTable.space_id }).from(pagesTable).where(eq(pagesTable.id, file.page_id)).limit(1)) as Pick<Page, "space_id">[];
-  return !!page && !(await isEncryptedPage(page));
+  if (!file.mime || !PLACEHOLDER_TYPES.includes(file.mime) || !file.page_id) return false;
+  const [page] = await orm.select({ space_id: pagesTable.space_id }).from(pagesTable).where(eq(pagesTable.id, file.page_id)).limit(1);
+  return !!page && !(await encryptedSpace(page.space_id));
 }
 
 /** Stores what an upload computed (its bytes are at hand already). */
 export async function storePlaceholder(fileId: string, placeholder: Placeholder | null) {
   // Checked again on storing: the space may have been encrypted meanwhile.
-  const [file] = (await orm.select({ id: f.id, page_id: f.page_id, mime: f.mime }).from(f).where(eq(f.id, fileId)).limit(1)) as Pick<FileRow, "id" | "page_id" | "mime">[];
+  const [file] = await orm.select({ id: f.id, page_id: f.page_id, mime: f.mime }).from(f).where(eq(f.id, fileId)).limit(1);
   if (!file) return;
   const keep = placeholder && await eligible(file) ? placeholder : null;
   await orm
@@ -101,7 +102,7 @@ export async function placeholderForUpload(fileId: string, mime: string, pageId:
     const wanted = await eligible({ mime, page_id: pageId }) && size <= MAX_BYTES;
     await storePlaceholder(fileId, wanted ? await computePlaceholder(data instanceof Uint8Array ? data : data.read()) : null);
   } catch (error) {
-    console.error("Platzhalter konnte nicht berechnet werden:", (error as Error).message);
+    console.error("Platzhalter konnte nicht berechnet werden:", errorMessage(error) || "Unknown error");
     return null;
   }
   const [row] = await orm.select({ width: f.width, height: f.height, thumbhash: f.thumbhash }).from(f).where(eq(f.id, fileId)).limit(1);
@@ -110,21 +111,21 @@ export async function placeholderForUpload(fileId: string, mime: string, pageId:
 
 // ---- computing later (files from before, copies, imports) ----
 
-const state = globalThis as typeof globalThis & {
+const state: typeof globalThis & {
   flowplanPlaceholders?: { pending: Map<string, Promise<void>>; queue: Promise<void> };
-};
+} = globalThis;
 function queueState() {
   return (state.flowplanPlaceholders ??= { pending: new Map(), queue: Promise.resolve() });
 }
 
 async function backfillFile(fileId: string) {
-  const [file] = (await orm
+  const [file] = await orm
     .select({ id: f.id, page_id: f.page_id, mime: f.mime, size: f.size, thumbhash: f.thumbhash })
     .from(f)
     .where(eq(f.id, fileId))
-    .limit(1)) as Pick<FileRow, "id" | "page_id" | "mime" | "size" | "thumbhash">[];
+    .limit(1);
   if (!file || file.thumbhash !== null) return;
-  if (!(await eligible(file)) || file.size > MAX_BYTES) return await storePlaceholder(file.id, null);
+  if (!(await eligible(file)) || (file.size ?? 0) > MAX_BYTES) return await storePlaceholder(file.id, null);
   // Not here: gone for good, unless the bucket may still have it (asked again later).
   const data = await readUpload(file.id);
   if (!data) return storageConfig() ? undefined : (await storePlaceholder(file.id, null));
@@ -140,7 +141,7 @@ export function backfillPlaceholder(fileId: string): Promise<void> {
   const job = s.queue
     .then(() => backfillFile(fileId))
     .catch(async (error) => {
-      console.error("Platzhalter konnte nicht berechnet werden:", (error as Error).message);
+      console.error("Platzhalter konnte nicht berechnet werden:", errorMessage(error) || "Unknown error");
       try {
         await storePlaceholder(fileId, null);
       } catch {
@@ -162,10 +163,10 @@ export async function readableFileIds(user: Identity, ids: string[]): Promise<Ma
   const wanted = [...new Set(ids.filter((x) => UUID.test(x)))].slice(0, MAX_PLACEHOLDER_IDS);
   const readable = new Map<string, FileRow>();
   if (!wanted.length) return readable;
-  const files = (await orm
+  const files = await orm
     .select({ id: f.id, page_id: f.page_id, mime: f.mime, size: f.size, thumbhash: f.thumbhash, width: f.width, height: f.height, deleted_at: f.deleted_at })
     .from(f)
-    .where(inArray(f.id, wanted))) as FileRow[];
+    .where(inArray(f.id, wanted));
   const byPage = new Map<string, FileRow[]>();
   for (const file of files) if (file.page_id) byPage.set(file.page_id, [...(byPage.get(file.page_id) || []), file]);
   for (const [pageId, list] of byPage) {

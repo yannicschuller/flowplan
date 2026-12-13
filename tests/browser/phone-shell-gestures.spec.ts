@@ -27,12 +27,11 @@ async function setUp(page: Page, inApp: boolean) {
     try {
       localStorage.setItem("flowplan-app-promo", "1");
     } catch {}
-    const w = window as unknown as Record<string, unknown>;
     const edge: string[] = [];
-    w.__edge = edge;
+    Object.assign(window, { __edge: edge });
     if (inApp) {
-      w.ReactNativeWebView = { postMessage: () => {} };
-      w.FlowplanApp = {
+      Object.assign(window, { ReactNativeWebView: { postMessage: () => {} } });
+      const bridge = {
         platform: "ios",
         version: "1.4.0",
         refresh: () => {},
@@ -41,6 +40,7 @@ async function setUp(page: Page, inApp: boolean) {
         openSettings: () => {},
         edgeSwipe: (mode: string) => edge.push(mode),
       };
+      Object.assign(window, { FlowplanApp: bridge });
     }
   }, inApp);
 }
@@ -70,7 +70,11 @@ async function workspaceReady(page: Page) {
   await page.goto("/#home");
   await expect(tabBar(page)).toBeVisible();
   // The swipe handler is listening once it told the app (modules/app-shell/edge-swipe-pref.ts).
-  await expect.poll(() => page.evaluate(() => (window as unknown as { __edge: string[] }).__edge.length)).toBeGreaterThan(0);
+  await expect.poll(() => page.evaluate(() => {
+    const w: Window & { __edge?: string[] } = window;
+    if (w.__edge === undefined) throw new Error("Missing __edge");
+    return w.__edge.length;
+  })).toBeGreaterThan(0);
 }
 
 test.describe("tab bar (#682)", () => {

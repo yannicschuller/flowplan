@@ -4,9 +4,13 @@
 // account sets the instance up) and asking for a password reset link.
 //
 // Configured providers come first, followed by the password form when available.
+import { AuthNotice, authMessage, authRefusal } from "./auth-action";
 import { useHydrated } from "@tanstack/react-router";
 import { formReturnPath, loginReturnPath } from "@/modules/ui/page-location";
-import { lazy, Suspense, useEffect, useId, useRef, useState, type FormEvent, type MouseEvent } from "react";
+import { z } from "zod/mini";
+import type { AuthenticationResponseJSON } from "@simplewebauthn/browser";
+import { useSubscription } from "@/modules/ui/ui/effects";
+import { lazy, Suspense, useId, useRef, useState, type FormEvent, type MouseEvent } from "react";
 import { ArrowRight, ArrowSquareOut, EnvelopeSimple, Fingerprint, ShieldCheck, SpinnerGap } from "@phosphor-icons/react";
 import { PlainHttpNote, SetupTokenNote } from "@/modules/auth/ui/plain-http-note";
 import { useT } from "@/modules/i18n/ui/i18n";
@@ -41,8 +45,9 @@ const BEFORE_KEY = "flowplan:sign-in-before";
 // The WebAuthn library loads only when a passkey is used: the sign-in page
 // stays within its JavaScript budget (scripts/quality-check.mjs). This is
 // the same test as its browserSupportsWebAuthn().
+const credentialConstructor = z.function();
 const browserSupportsWebAuthn = () =>
-  globalThis?.PublicKeyCredential !== undefined && typeof globalThis.PublicKeyCredential === "function";
+  globalThis?.PublicKeyCredential !== undefined && credentialConstructor.safeParse(globalThis.PublicKeyCredential).success;
 function noteAttempt(way: SignInWay) {
   try {
     sessionStorage.setItem(BEFORE_KEY, readLastSignIn() || "");
@@ -73,12 +78,25 @@ type Props = Partial<LoginOptions> & {
   sourceUrl?: string;
 };
 
+class LoginRefusal extends AuthNotice {
+  dormant?: "mail" | "request";
+  request?: string;
+  constructor(message: string, readonly status: number) {
+    super(message);
+  }
+}
+
 // Sign-ins in the desktop or mobile app carry its device key: they then
 // last as long as the app's (modules/auth/app-devices.ts).
 const DEVICE_PATHS = new Set(["password", "totp-login", "register", "passkey"]);
-async function post(path: string, body?: unknown) {
+type LoginFields =
+  | { email: string; password?: string; remember?: boolean; name?: string; invite?: string; setup?: string; join?: string }
+  | { code: string }
+  | { token: string }
+  | (AuthenticationResponseJSON & { remember: boolean });
+async function post(path: string, body?: LoginFields) {
   const device = DEVICE_PATHS.has(path) ? appDeviceKey() : null;
-  const payload = device && body && typeof body === "object" ? { ...body, device } : body;
+  const payload = device && body && (z.util.isObject(body) || Array.isArray(body)) ? { ...body, device } : body;
   const response = await fetch(`/api/auth/${path}`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -92,7 +110,12 @@ async function post(path: string, body?: unknown) {
     // The status goes along: a passkey the instance does not know (401)
     // leads to the browser in the desktop app. A dormant account
     // (modules/auth/dormant-accounts.ts) says so, with a request token without e-mail.
-    throw Object.assign(new Error(serverMessage((data as { error?: string }).error) || response.statusText), { status: response.status, dormant: (data as { dormant?: string }).dormant, request: (data as { request?: string }).request });
+    const refusal = new LoginRefusal(authRefusal(response.status, serverMessage(data?.error), payload, data?.request), response.status);
+    if (response.status === 403 && (data?.dormant === "mail" || data?.dormant === "request")) {
+      refusal.dormant = data.dormant;
+      if (data.dormant === "request") refusal.request = data.request;
+    }
+    throw refusal;
   }
   return data;
 }
@@ -190,15 +213,14 @@ export default function Login({
   // Signed out (or the session ended): nothing of the last person stays in
   // the tab – recent pages, the Ask-AI conversation, history titles
   // (modules/shared/tab-storage.ts).
-  useEffect(() => {
+  const [initialError] = useState(error);
+  useSubscription(() => {
     try {
       for (let i = sessionStorage.length - 1; i >= 0; i--) {
         const key = sessionStorage.key(i);
         if (key && isAccountTabKey(key)) sessionStorage.removeItem(key);
       }
     } catch {}
-  }, []);
-  useEffect(() => {
     const params = new URLSearchParams(location.search);
     const request = params.get("desktop") || "";
     const desktopReturn = /^[A-Za-z0-9_-]{43}$/.test(request) ? `/api/auth/desktop?challenge=${request}${params.get("scheme") === "knote" ? "&scheme=knote" : ""}` : "";
@@ -222,7 +244,7 @@ export default function Login({
     setPasskeyKeychain(desktopPasskeys === "keychain" && browserSupportsWebAuthn());
     setDesktopMac(desktopOnMac());
     // Back from SSO with an error: the way before it comes first again.
-    if (error) undoAttempt();
+    if (initialError) undoAttempt();
     else
       try {
         sessionStorage.removeItem(BEFORE_KEY);
@@ -231,8 +253,7 @@ export default function Login({
     setReady(true);
     window.addEventListener("hashchange", update);
     return () => window.removeEventListener("hashchange", update);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [initialError]);
   // Signed in: back to where the visitor wanted to go. A new account keeps
   // the invitation link it came with: signed in, the page takes the
   // invitation over (app/page.tsx), as the address is not confirmed yet.
@@ -240,9 +261,9 @@ export default function Login({
     // The way that signed in comes first next time on this device.
     if (usedWay.current) writeLastSignIn(usedWay.current);
     if (location.pathname === "/share-target") return location.reload();
-    if (desktopRequest) return void location.assign(desktopRequest);
+    if (desktopRequest) return location.assign(desktopRequest);
     const form = formReturnPath(new URLSearchParams(location.search).get("form"));
-    if (form) return void location.assign(form);
+    if (form) return location.assign(form);
     const path = loginReturnPath(`/${location.hash}`);
     const query = new URLSearchParams(location.search);
     const invite = registered && query.get("invite");
@@ -252,29 +273,27 @@ export default function Login({
     history.replaceState(null, "", invite ? `/?invite=${encodeURIComponent(invite)}${path.slice(1)}` : join ? `/?join=${encodeURIComponent(join)}${path.slice(1)}` : path);
     location.reload();
   };
-  const run = async (key: string, action: () => Promise<void>) => {
+  const run = (key: string, action: () => Promise<void>) => {
     setBusy(key);
     setMessage("");
     // The link in the error goes with the error; the line under the buttons stays.
     setPasskeyFallback((was) => (was === "unknown" ? "failed" : was));
-    try {
-      await action();
-    } catch (e) {
-      const { message, dormant, request } = e as Error & { dormant?: string; request?: string };
-      if (dormant) {
+    action().catch((e) => {
+      const message = authMessage(e);
+      if (e instanceof LoginRefusal && e.dormant) {
         setMode("signin");
         setNotice(message);
-        setRequest(request || "");
+        setRequest(e.request || "");
       } else setMessage(message);
       setBusy("");
-    }
+    });
   };
   const field = (form: FormData, name: string) => String(form.get(name) || "");
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
     if (mode === "signin")
-      void run("password", async () => {
+      run("password", async () => {
         usedWay.current = "password";
         const result = await post("password", { email: field(form, "email"), password: field(form, "password"), remember: stay });
         if (result?.twoFactor) {
@@ -286,12 +305,12 @@ export default function Login({
         done();
       });
     else if (mode === "totp")
-      void run("totp", async () => {
+      run("totp", async () => {
         await post("totp-login", { code: field(form, "code") });
         done();
       });
     else if (mode === "register")
-      void run("register", async () => {
+      run("register", async () => {
         usedWay.current = "password";
         const query = new URLSearchParams(location.search);
         const invite = query.get("invite") || undefined,
@@ -308,7 +327,7 @@ export default function Login({
         done(true);
       });
     else
-      void run("forgot", async () => {
+      run("forgot", async () => {
         await post("reset-request", { email: field(form, "email") });
         setBusy("");
         setNotice(
@@ -326,7 +345,7 @@ export default function Login({
     try {
       response = await startAuthentication({ optionsJSON: options });
     } catch {
-      throw new Error(t("Anmeldung mit Passkey abgebrochen.", "Passkey sign-in was cancelled."));
+      throw new AuthNotice(t("Anmeldung mit Passkey abgebrochen.", "Passkey sign-in was cancelled."));
     }
     const result = await post("passkey", { ...response, remember: stay });
     usedWay.current = "passkey";
@@ -348,7 +367,8 @@ export default function Login({
         // or failing – the browser is offered; for a passkey the instance
         // does not know (one from the app, the Keychain's is in the browser)
         // right in the error.
-        if (passkeyInApp) setPasskeyFallback((e as { status?: number }).status === 401 ? "unknown" : "failed");
+        if (passkeyInApp && e == null) setPasskeyFallback("failed");
+        else if (passkeyInApp) setPasskeyFallback((e as { status?: number }).status === 401 ? "unknown" : "failed");
         throw e;
       }
     });
@@ -412,7 +432,7 @@ export default function Login({
   const describedBy = (way: SignInWay) => (lastUsed(way) ? lastHint : undefined);
   const lastUsedHint = (way: SignInWay) =>
     lastUsed(way) && (
-      <p id={lastHint} className="login-last-used m-[calc(-1_*_theme(--spacing-fixed-4))_0_theme(--spacing-fixed-2)] text-center [font-size:var(--text-fixed-sm)] text-muted-foreground">
+      <p id={lastHint} className="login-last-used m-[calc(-1*theme(--spacing-fixed-4))_0_theme(--spacing-fixed-2)] text-center [font-size:var(--text-fixed-sm)] text-muted-foreground">
         {t("Zuletzt verwendet", "Last used||sign-in way")}
       </p>
     );
@@ -532,7 +552,7 @@ export default function Login({
     </p>
   );
   const passwordFormBlock = passwordForm && mode !== "confirm" && mode !== "totp" && !restoring && (
-    <div className="login-password [display:grid] gap-fixed-12">
+    <div className="login-password display-grid gap-fixed-12">
       <form
         method="post"
         action="/api/auth/no-script"
@@ -563,7 +583,7 @@ export default function Login({
           {mode === "register" && invitedEmail && <small>{t("Die Einladung gilt für diese Adresse.", "The invitation is for this address.")}</small>}
         </label>
         {mode !== "forgot" && (
-          <div className="login-field [display:grid] gap-fixed-5">
+          <div className="login-field display-grid gap-fixed-5">
             {/* "Vergessen?" next to the label, outside it: not part of the field's name. */}
             <div className="login-label-row flex items-baseline justify-between">
               <label htmlFor={passwordId}>{t("Passwort", "Password")}</label>
@@ -627,7 +647,7 @@ export default function Login({
             </p>
           ) : null}
         </header>
-        <div className="login-body [display:grid] gap-fixed-10 pt-fixed-28">
+        <div className="login-body display-grid gap-fixed-10 pt-fixed-28">
           {message && (
             <div role="alert" className="error">
               {message}
@@ -655,7 +675,7 @@ export default function Login({
                   className="button compact login-request"
                   disabled={!hydrated || !!busy}
                   onClick={() =>
-                    void run("request", async () => {
+                    run("request", async () => {
                       await post("reactivation-request", { token: request });
                       setRequest("");
                       setBusy("");
@@ -686,7 +706,7 @@ export default function Login({
             </Suspense>
           )}
           {mode === "confirm" && (
-            <div className="login-confirm [display:grid] justify-items-center gap-fixed-12 m-[theme(--spacing-fixed-4)_0_theme(--spacing-fixed-18)] text-center">
+            <div className="login-confirm display-grid justify-items-center gap-fixed-12 m-[theme(--spacing-fixed-4)_0_theme(--spacing-fixed-18)] text-center">
               <EnvelopeSimple size={30} aria-hidden />
               <p>
                 {t("Wir haben einen Bestätigungslink an", "We sent a confirmation link to")} <strong>{pendingEmail}</strong>{" "}
@@ -701,7 +721,7 @@ export default function Login({
                 className="button wide"
                 disabled={!hydrated || !!busy}
                 onClick={() =>
-                  void run("resend", async () => {
+                  run("resend", async () => {
                     await post("verify-resend", { email: pendingEmail });
                     setBusy("");
                     setNotice(t("Der Link ist erneut unterwegs.", "The link is on its way again."));
@@ -745,9 +765,9 @@ export default function Login({
           )}
           {passwordForm && mode === "totp" && desktopApp && browserLink}
           {signingIn ? (
-            <div className="login-ways relative [display:grid]" data-pending={ready ? undefined : ""}>
+            <div className="login-ways relative display-grid" data-pending={ready ? undefined : ""}>
               {providers.map((provider) => (
-                <div key={provider} className="login-way-group [display:grid] gap-fixed-10">
+                <div key={provider} className="login-way-group display-grid gap-fixed-10">
                   {way(provider)}
                 </div>
               ))}

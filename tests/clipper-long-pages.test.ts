@@ -2,12 +2,13 @@
 // already there, tags on highlights, the page's context menu and the
 // message shown in the page itself. The extension's own scripts run in
 // happy-dom windows; their requests go through the route code.
-import { test } from "node:test";
+import { test, type TestContext } from "node:test";
+import { z } from "zod";
 import assert from "node:assert/strict";
 import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { Window } from "happy-dom";
+import { Document, Window } from "happy-dom";
 import type { Identity } from "../modules/shared/types";
 import { wikipediaArticle } from "./helpers/wikipedia-article";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-clipper-long-"));
@@ -22,7 +23,7 @@ const { pageTagNames } = await import("../modules/documents/page-properties-serv
 
 const uid = id();
 await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, "Aurelie", "aurelie@example.test");
-const aurelie = { id: uid, name: "Aurelie", email: "aurelie@example.test", groups: [], isAdmin: false, disabled: 0, created_at: "" } as Identity;
+const aurelie: Identity = { id: uid, name: "Aurelie", email: "aurelie@example.test", groups: [], isAdmin: false, disabled: 0, created_at: "" };
 const wid = await createWorkspace(aurelie.id, "Clips");
 const space = (await bootstrap(aurelie, wid)).spaces[0].id;
 const token = (await createApiToken(aurelie, { name: "Browser", scope: "clipper" })).token;
@@ -32,10 +33,44 @@ const WIKI = "https://en.wikipedia.org/wiki/Amazon_Prime_Video";
 const html = async (pageId: string) => (await one<{ html: string }>("SELECT html FROM documents WHERE page_id=?", pageId))!.html;
 const count = (text: string, part: string) => text.split(part).length - 1;
 const source = (file: string) => readFileSync(`extensions/browser/${file}`, "utf8");
-type Eval = { eval: (code: string) => unknown };
+type Storage = {
+  instance: string;
+  token: string;
+  tags: string;
+  target?: { workspaceId: string; spaceId: string } | { workspaceId: string; pageId: string; kind: string };
+  highlightPages?: Partial<Record<string, string>>;
+};
+type Tab = { id: number; url: string; title: string };
+type Listeners = {
+  installed: () => void;
+  menu: (info: { menuItemId: string; selectionText?: string }, tab: Tab) => void;
+  command: (command: string, tab: Tab) => Promise<void>;
+};
+const clipResponse = z.object({ error: z.string().optional(), pageId: z.string().optional(), truncated: z.boolean().optional() });
+const sentClip = z.object({ mode: z.string(), tags: z.array(z.string()).optional() });
+
+function extractArticle(page: Window) {
+  page.eval(source("extract.js"));
+  const article = z.object({
+    title: z.string(), description: z.string(), favicon: z.string(), html: z.string(), text: z.string(),
+  });
+  const api = z.object({ extractArticle: z.function().input([z.instanceof(Document)]).output(article) });
+  return z.object({ FlowplanExtract: api }).parse(page).FlowplanExtract.extractArticle(page.document);
+}
 
 // A request as the extension sends it, through the route.
-async function post(body: unknown, init: { token?: string; locale?: string } = {}) {
+type ClipRequest = {
+  mode: string;
+  target: { workspaceId: string; spaceId?: string };
+  url: string;
+  title?: string;
+  description?: string | null;
+  favicon?: string;
+  html?: string;
+  text?: string;
+  tags?: string[];
+};
+async function post(body: ClipRequest, init: { token?: string; locale?: string } = {}) {
   const response = await POST(
     new Request(`${INSTANCE}/api/clipper/save`, {
       method: "POST",
@@ -44,38 +79,43 @@ async function post(body: unknown, init: { token?: string; locale?: string } = {
     }),
     { params: Promise.resolve({ action: "save" }) },
   );
-  return { status: response.status, data: (await response.json()) as Record<string, unknown> & { error?: string; pageId?: string; rowId?: string } };
+  return { status: response.status, data: clipResponse.parse(await response.json()) };
 }
 
 // A tab with a web page in it, and the extension's background with a fake
 // browser API: injected scripts and functions run in the tab (serialised,
 // as the browser does), requests go to the route.
-function browser(pageHtml: string, url: string, storage: Record<string, unknown>) {
+function browser(t: TestContext, pageHtml: string, url: string, storage: Storage) {
   const tabWindow = new Window({ url });
   tabWindow.document.write(pageHtml);
   // The toast's shadow root is closed for the page; open here to look in.
-  const proto = (tabWindow as unknown as { HTMLElement: { prototype: { attachShadow: (init: ShadowRootInit) => ShadowRoot } } }).HTMLElement.prototype;
+  const proto = tabWindow.HTMLElement.prototype;
   const attach = proto.attachShadow;
-  proto.attachShadow = function (init: ShadowRootInit) {
+  proto.attachShadow = function (init) {
     return attach.call(this, { ...init, mode: "open" });
   };
-  const inTab = (code: string) => (tabWindow as unknown as Eval).eval(code);
+  const inTab = (code: string) => tabWindow.eval(code);
   const tab = { id: 7, url, title: tabWindow.document.title };
   const bg = new Window({ url: `${ORIGIN}/background.html` });
-  const host = bg as unknown as Record<string, unknown>;
-  const listeners: Record<string, (...args: unknown[]) => unknown> = {};
-  const state = { menus: [] as { id: string; contexts: string[] }[], sent: [] as Record<string, unknown>[], popup: 0, badge: "", busy: 0, later: 0 };
-  host.chrome = {
+  const listeners: Partial<Listeners> = {};
+  type Menu = { id: string; contexts: string[] };
+  const menus: Menu[] = [];
+  const sent: z.infer<typeof sentClip>[] = [];
+  const state = { menus, sent, menusCreated: 0, popup: 0, badge: "", busy: 0, later: 0 };
+  const chrome = {
     i18n: { getMessage: (key: string) => key, getUILanguage: () => "en" },
     storage: {
       local: {
-        get: async (keys: string | string[]) => Object.fromEntries((Array.isArray(keys) ? keys : [keys]).filter((k) => k in storage).map((k) => [k, storage[k]])),
-        set: async (values: Record<string, unknown>) => void Object.assign(storage, values),
+        get: async (keys: keyof Storage | (keyof Storage)[]) => Object.fromEntries((Array.isArray(keys) ? keys : [keys]).filter((k) => k in storage).map((k) => [k, storage[k]])),
+        set: async (values: Partial<Storage>) => {
+          Object.assign(storage, values);
+          return undefined;
+        },
         remove: async () => {},
       },
     },
     scripting: {
-      executeScript: async ({ files, func, args, injectImmediately }: { files?: string[]; func?: (...a: unknown[]) => unknown; args?: unknown[]; injectImmediately?: boolean }) => {
+      executeScript: async ({ files, func, args, injectImmediately }: { files?: string[]; func?: { toString(): string }; args?: string[]; injectImmediately?: boolean }) => {
         // Every injection runs at once, not when the page is idle (#990).
         if (!injectImmediately) state.later++;
         if (args?.[1] === "busy") state.busy++;
@@ -87,42 +127,47 @@ function browser(pageHtml: string, url: string, storage: Record<string, unknown>
       },
     },
     contextMenus: {
-      create: (item: { id: string; contexts: string[] }) => void state.menus.push(item),
-      removeAll: async () => void (state.menus.length = 0),
-      onClicked: { addListener: (f: (...args: unknown[]) => unknown) => (listeners.menu = f) },
+      create: (item: Menu) => {
+        state.menus.push(item);
+        state.menusCreated++;
+        return undefined;
+      },
+      removeAll: async () => { state.menus.length = 0; },
+      onClicked: { addListener: (f: Listeners["menu"]) => { listeners.menu = f; } },
     },
-    runtime: { onInstalled: { addListener: (f: (...args: unknown[]) => unknown) => (listeners.installed = f) } },
-    commands: { onCommand: { addListener: (f: (...args: unknown[]) => unknown) => (listeners.command = f) } },
+    runtime: { onInstalled: { addListener: (f: Listeners["installed"]) => { listeners.installed = f; } } },
+    commands: { onCommand: { addListener: (f: Listeners["command"]) => { listeners.command = f; } } },
     action: {
       setBadgeBackgroundColor: async () => {},
-      setBadgeText: async ({ text }: { text: string }) => void (text && (state.badge = text)),
-      openPopup: async () => void state.popup++,
+      setBadgeText: async ({ text }: { text: string }) => { if (text) state.badge = text; },
+      openPopup: async () => { state.popup++; },
     },
     tabs: { query: async () => [tab] },
   };
-  host.fetch = async (address: string, init: RequestInit) => {
-    const headers = { ...(init.headers as Record<string, string>), origin: ORIGIN, "accept-language": "en" };
+  const fetch = async (address: string, init: RequestInit) => {
+    const headers = { ...init.headers, origin: ORIGIN, "accept-language": "en" };
     const params = { params: Promise.resolve({ action: address.split("/").pop()! }) };
-    if (init.method === "POST") state.sent.push(JSON.parse(String(init.body)));
+    if (init.method === "POST") state.sent.push(sentClip.parse(JSON.parse(String(init.body))));
     return init.method === "POST"
       ? POST(new Request(address, { method: "POST", headers, body: init.body }), params)
       : GET(new Request(address, { headers }), params);
   };
-  (bg as unknown as Eval).eval(source("api.js"));
-  (bg as unknown as Eval).eval(source("background.js"));
+  Object.assign(bg, { chrome, fetch });
+  bg.eval(source("api.js"));
+  bg.eval(source("background.js"));
+  const { installed, menu, command } = listeners;
+  assert.ok(installed && menu && command);
   // The message in the page: text and link, once it is there.
-  const toast = async () => {
-    for (let i = 0; i < 300; i++) {
-      const el = tabWindow.document.querySelector("flowplan-clipper-toast") as unknown as { shadowRoot: ShadowRoot } | null;
+  const toast = () =>
+    t.waitFor(() => {
+      const el = tabWindow.document.querySelector("flowplan-clipper-toast");
       const box = el?.shadowRoot?.querySelector("[role]");
       // "Saving …" shows first (#990); the result replaces it.
       if (box && !box.classList.contains("busy")) {
         return { text: box.textContent || "", role: box.getAttribute("role"), link: box.querySelector("a")?.getAttribute("href") || "" };
       }
-      await new Promise((resolve) => setTimeout(resolve, 20));
-    }
-    throw new Error("no message in the page");
-  };
+      throw new Error("no message in the page");
+    }, { interval: 20, timeout: 6000 });
   const clearToast = () => tabWindow.document.querySelector("flowplan-clipper-toast")?.remove();
   const select = (selector: string) => {
     const range = tabWindow.document.createRange();
@@ -134,7 +179,7 @@ function browser(pageHtml: string, url: string, storage: Record<string, unknown>
     await bg.happyDOM.close();
     await tabWindow.happyDOM.close();
   };
-  return { tab, tabWindow, listeners, state, toast, clearToast, select, close };
+  return { tab, tabWindow, listeners: { installed, menu, command }, state, toast, clearToast, select, close };
 }
 
 test("a long Wikipedia article as the extension 0.5.0 sent it is saved, not refused (#913)", async () => {
@@ -142,8 +187,7 @@ test("a long Wikipedia article as the extension 0.5.0 sent it is saved, not refu
   // whole text (only a fallback, but unlimited).
   const page = new Window({ url: WIKI });
   page.document.write(wikipediaArticle());
-  (page as unknown as Eval).eval(source("extract.js"));
-  const article = (page as unknown as { FlowplanExtract: { extractArticle: (d: unknown) => Record<string, string> } }).FlowplanExtract.extractArticle(page.document);
+  const article = extractArticle(page);
   const container = page.document.createElement("div");
   container.innerHTML = article.html;
   const fullText = (container.textContent || "").replace(/\s+/g, " ").trim();
@@ -177,8 +221,7 @@ test("a long Wikipedia article as the extension 0.5.0 sent it is saved, not refu
 test("a page longer than the limit is shortened after a whole block, with a note (#913)", async () => {
   const page = new Window({ url: WIKI });
   page.document.write(wikipediaArticle("Very Long Article", 90));
-  (page as unknown as Eval).eval(source("extract.js"));
-  const article = (page as unknown as { FlowplanExtract: { extractArticle: (d: unknown) => Record<string, string> } }).FlowplanExtract.extractArticle(page.document);
+  const article = extractArticle(page);
   await page.happyDOM.close();
   assert.ok(article.text.length <= 20_000, "the extension sends at most 20,000 characters of text");
   const saved = await post({ mode: "page", target: { workspaceId: wid, spaceId: space }, url: WIKI, title: article.title, html: article.html, text: article.text });
@@ -267,15 +310,15 @@ test("the same passage of the same source is not highlighted twice (#913)", asyn
   assert.equal((await all("SELECT id FROM rows WHERE page_id=?", db)).length, 2);
 });
 
-test("context menu: save the page, highlight with the stored tags, see it in the page (#913)", async () => {
-  const storage: Record<string, unknown> = { instance: INSTANCE, token, target: { workspaceId: wid, spaceId: space }, tags: "bookmark, #wiki" };
-  const b = browser(wikipediaArticle(), WIKI, storage);
+test("context menu: save the page, highlight with the stored tags, see it in the page (#913)", async (t) => {
+  const storage: Storage = { instance: INSTANCE, token, target: { workspaceId: wid, spaceId: space }, tags: "bookmark, #wiki" };
+  const b = browser(t, wikipediaArticle(), WIKI, storage);
   try {
     // Both entries, created again on an update.
     b.listeners.installed();
-    await new Promise((resolve) => setTimeout(resolve, 20));
+    await t.waitFor(() => assert.equal(b.state.menusCreated, 2), { interval: 1, timeout: 20 });
     b.listeners.installed();
-    await new Promise((resolve) => setTimeout(resolve, 20));
+    await t.waitFor(() => assert.equal(b.state.menusCreated, 4), { interval: 1, timeout: 20 });
     assert.deepEqual(
       JSON.parse(JSON.stringify(b.state.menus.map((m) => [m.id, m.contexts]))),
       [
@@ -284,7 +327,7 @@ test("context menu: save the page, highlight with the stored tags, see it in the
       ],
     );
     // The whole page from the page's context menu.
-    await b.listeners.menu({ menuItemId: "flowplan-save-page" }, b.tab);
+    b.listeners.menu({ menuItemId: "flowplan-save-page" }, b.tab);
     const saved = await b.toast();
     assert.equal(saved.role, "status");
     assert.match(saved.text, /Flowplan.*saved/);
@@ -310,13 +353,13 @@ test("context menu: save the page, highlight with the stored tags, see it in the
     assert.deepEqual(await pageTagNames(pageId), ["bookmark", "wiki"]);
     // The same passage again: skipped, and said so.
     b.clearToast();
-    await b.listeners.menu({ menuItemId: "flowplan-highlight", selectionText: "x" }, b.tab);
+    b.listeners.menu({ menuItemId: "flowplan-highlight", selectionText: "x" }, b.tab);
     assert.match((await b.toast()).text, /alreadyHighlighted/);
     assert.equal(count(await html(highlightPage), "<blockquote"), 1);
     // An expired token: the error shows in the page too.
     storage.token = "fp_0000000000000000000000000000000000000000";
     b.clearToast();
-    await b.listeners.menu({ menuItemId: "flowplan-save-page" }, b.tab);
+    b.listeners.menu({ menuItemId: "flowplan-save-page" }, b.tab);
     const refused = await b.toast();
     assert.equal(refused.role, "alert");
     assert.match(refused.text, /The API token is invalid or has expired\. errorSignInAgain/);
@@ -325,7 +368,7 @@ test("context menu: save the page, highlight with the stored tags, see it in the
     storage.token = token;
     delete storage.target;
     b.clearToast();
-    await b.listeners.menu({ menuItemId: "flowplan-save-page" }, b.tab);
+    b.listeners.menu({ menuItemId: "flowplan-save-page" }, b.tab);
     assert.match((await b.toast()).text, /errorNoTargetMenu/);
     assert.equal(b.state.popup, 1);
   } finally {
@@ -333,43 +376,48 @@ test("context menu: save the page, highlight with the stored tags, see it in the
   }
 });
 
-test("the popup remembers the tags for the context menu (#913)", async () => {
-  const storage: Record<string, unknown> = { instance: INSTANCE, token, tags: "bookmark" };
+test("the popup remembers the tags for the context menu (#913)", async (t) => {
+  const storage: Storage = { instance: INSTANCE, token, tags: "bookmark" };
   const body = source("popup.html")
     .match(/<body>([\s\S]*)<\/body>/)![1]
     .replace(/<script[^>]*><\/script>/g, "");
   const window = new Window({ url: `${ORIGIN}/popup.html` });
+  t.after(() => window.happyDOM.close());
   window.document.body.innerHTML = body;
-  const host = window as unknown as Record<string, unknown>;
-  host.chrome = {
+  const chrome = {
     i18n: { getMessage: (key: string) => key, getUILanguage: () => "en" },
     storage: {
       local: {
-        get: async (keys: string | string[]) => Object.fromEntries((Array.isArray(keys) ? keys : [keys]).filter((k) => k in storage).map((k) => [k, storage[k]])),
-        set: async (values: Record<string, unknown>) => void Object.assign(storage, values),
+        get: async (keys: keyof Storage | (keyof Storage)[]) => Object.fromEntries((Array.isArray(keys) ? keys : [keys]).filter((k) => k in storage).map((k) => [k, storage[k]])),
+        set: async (values: Partial<Storage>) => {
+          Object.assign(storage, values);
+          return undefined;
+        },
         remove: async () => {},
       },
     },
     tabs: { query: async () => [{ id: 1, title: "Tab", url: WIKI }], create: async () => {} },
   };
   // happy-dom has no Option constructor.
-  host.Option = function (text: string, value: string) {
+  const Option = function (text: string, value: string) {
     const option = window.document.createElement("option");
     option.textContent = text;
     option.value = value;
     return option;
   };
-  host.fetch = async (address: string, init: RequestInit) =>
-    GET(new Request(address, { headers: { ...(init.headers as Record<string, string>), origin: ORIGIN } }), { params: Promise.resolve({ action: "targets" }) });
-  (window as unknown as Eval).eval(source("api.js"));
-  (window as unknown as Eval).eval(source("popup.js"));
-  const tags = window.document.getElementById("tags") as unknown as HTMLInputElement;
-  for (let i = 0; i < 200 && !storage.target; i++) await new Promise((resolve) => setTimeout(resolve, 10));
-  assert.ok(storage.target, `the target is remembered (${window.document.getElementById("status")!.textContent})`);
+  const fetch = async (address: string, init: RequestInit) =>
+    GET(new Request(address, { headers: { ...init.headers, origin: ORIGIN } }), { params: Promise.resolve({ action: "targets" }) });
+  Object.assign(window, { chrome, Option, fetch });
+  window.eval(source("api.js"));
+  window.eval(source("popup.js"));
+  const tags = window.document.getElementById("tags");
+  assert.ok(tags instanceof window.HTMLInputElement);
+  await t.waitFor(
+    () => assert.ok(storage.target, `the target is remembered (${window.document.getElementById("status")!.textContent})`),
+    { interval: 10, timeout: 2000 },
+  );
   assert.equal(tags.value, "bookmark", "the tags come back");
   tags.value = "bookmark, lesen";
-  tags.dispatchEvent(new window.Event("input") as unknown as Event);
-  await new Promise((resolve) => setTimeout(resolve, 10));
-  assert.equal(storage.tags, "bookmark, lesen");
-  await window.happyDOM.close();
+  tags.dispatchEvent(new window.Event("input"));
+  await t.waitFor(() => assert.equal(storage.tags, "bookmark, lesen"), { interval: 1, timeout: 10 });
 });

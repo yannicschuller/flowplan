@@ -17,11 +17,13 @@ import { workersPaused } from "@/modules/instance/instance-read-only";
 import { moduleOff } from "@/modules/feature-modules/instance-modules";
 import { latestSlot } from "./automation-schedule";
 import { databaseSettings } from "@/modules/databases/database-settings-store";
-import { doneRule, isDone } from "@/modules/database-model/database-settings-schema";
+import type { Row } from "@/modules/shared/types";
+import { doneRule, isDone, type ScheduleTrigger } from "@/modules/database-model/database-settings-schema";
 import { Temporal } from "@/modules/shared/date-values";
 import { emitWorkflowEvent } from "./events";
+import type { WorkflowNode } from "./graph";
 import { graphOf } from "./graph-store";
-import { databaseFields } from "./nodes/data";
+import { databaseFields, isWorkflowText } from "./nodes/data";
 import { workflowRetention } from "./retention";
 import { flushNotices } from "./notices";
 
@@ -73,10 +75,11 @@ export async function processWorkflowSchedules(now = Date.now()) {
   const schedules = await activeTriggers("schedule");
   for (const t of schedules) {
     const graph = await graphOf({ id: "", version_id: t.version_id });
-    const c = JSON.parse(t.config) as Record<string, unknown>;
-    const trigger = {
-      type: "schedule" as const,
-      freq: (c.freq as "daily" | "weekly" | "monthly") || "daily",
+    const c: WorkflowNode["config"] = JSON.parse(t.config);
+    const freq = c.freq || "daily";
+    const trigger: ScheduleTrigger = {
+      type: "schedule",
+      freq: freq === "daily" || freq === "weekly" ? freq : "monthly",
       interval: Number(c.interval || 1),
       weekday: Number(c.weekday || 1),
       day: Number(c.day || 1),
@@ -123,7 +126,7 @@ export async function processWorkflowSchedules(now = Date.now()) {
   const dates = await activeTriggers("record.date");
   for (const t of dates) {
     const graph = await graphOf({ id: "", version_id: t.version_id });
-    const c = JSON.parse(t.config) as { database: string; field: string; offsetDays?: number; time?: string; mode?: string };
+    const c: { database: string; field: string; offsetDays?: number; time?: string; mode?: string } = JSON.parse(t.config);
     const [db] = await orm.select({ id: pagesTable.id, deleted_at: pagesTable.deleted_at }).from(pagesTable).where(eq(pagesTable.id, c.database)).limit(1);
     if (!db || db.deleted_at) continue;
     const zone = graph?.settings.timeZone || "UTC";
@@ -134,9 +137,9 @@ export async function processWorkflowSchedules(now = Date.now()) {
     const fields = await databaseFields(db.id);
     const rule = doneRule(fields, await databaseSettings(db.id));
     for (const row of await orm.select({ id: rowsTable.id, cells: rowsTable.cells }).from(rowsTable).where(eq(rowsTable.page_id, db.id))) {
-      const cells = JSON.parse(row.cells) as Record<string, unknown>;
+      const cells: Row["cells"] = JSON.parse(row.cells);
       const value = cells[c.field];
-      if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}/.test(value)) continue;
+      if (!isWorkflowText(value) || !/^\d{4}-\d{2}-\d{2}/.test(value)) continue;
       const due = cellDay(value, zone);
       const keyOf = (day: string) => (c.mode === "overdue" ? day : `${day}${c.offsetDays ? `${c.offsetDays > 0 ? "+" : ""}${c.offsetDays}` : ""}`);
       let key: string | null = null;
@@ -170,7 +173,7 @@ export async function processWorkflowSchedules(now = Date.now()) {
   return emitted;
 }
 
-const holder = globalThis as { flowplanWorkflowSchedule?: ReturnType<typeof setInterval>; flowplanWorkflowRetentionDay?: string };
+const holder: typeof globalThis & { flowplanWorkflowSchedule?: ReturnType<typeof setInterval>; flowplanWorkflowRetentionDay?: string } = globalThis;
 // Whether the schedules' round runs: not while the instance moves, nor
 // while workflows are switched off for it (#386) – no schedule fires; once
 // on again, only the latest slot missed fires (as after a restart).

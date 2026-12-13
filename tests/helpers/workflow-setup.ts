@@ -3,6 +3,9 @@
 // "Tickets", and helpers to build graphs, save and activate them and read
 // runs. Import it after FLOWPLAN_DATA_DIR is set (the database opens on
 // first use).
+import { z } from "zod";
+import type { WorkflowNode, WorkflowSettings } from "../../modules/workflows/graph";
+import { createdResult } from "./created-result";
 import assert from "node:assert/strict";
 import type { Field, Identity } from "../../modules/shared/types";
 
@@ -24,18 +27,21 @@ export const owner = await user("owner"),
   guest = await user("guest");
 export const wid = await createWorkspace(owner.id, "Flows");
 const boot = await bootstrap(owner, wid);
-export const space = boot.spaces[0].id as string;
+export const space = boot.spaces[0].id;
 await run("INSERT INTO members VALUES(?,?,?)", wid, editor.id, "editor");
 await run("INSERT INTO members VALUES(?,?,?)", wid, viewer.id, "viewer");
 await run("INSERT INTO members VALUES(?,?,?)", wid, guest.id, "viewer");
 await run("INSERT INTO workspace_guests(workspace_id,user_id) VALUES(?,?)", wid, guest.id);
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-export const act = async (body: Record<string, unknown>, who: Identity = owner): Promise<any> => await command(who, body);
-export const get = async (path: string, who: Identity = owner) => {
+export const act = async <Input extends { action: string }>(body: Input, who: Identity = owner): Promise<any> => await command(who, body);
+function checked<T, S extends z.ZodType>(value: T, schema: S): asserts value is T & z.input<S> {
+  schema.parse(value);
+}
+export const get = async (path: string, who: Identity = owner): Promise<any> => {
   const url = new URL(`http://x/api/${path}`);
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  return (await withReadMemo(async () => await workflowGet(who, url.pathname.slice(5).split("/"), url))) as any;
+  const result = await withReadMemo(async () => await workflowGet(who, url.pathname.slice(5).split("/"), url));
+  checked(result, z.object({}));
+  return result;
 };
 
 export const fields: Field[] = [
@@ -48,7 +54,7 @@ export const fields: Field[] = [
   { id: "mail", name: "Mail", type: "email" },
 ];
 export async function makeDatabase(title: string, f: Field[] = fields) {
-  const dbId = (await act({ action: "page.create", workspaceId: wid, spaceId: space, kind: "database", title })).id as string;
+  const dbId = createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: space, kind: "database", title })).id;
   await act({ action: "database.update", pageId: dbId, version: (await database(dbId)).version, fields: f, views: (await database(dbId)).views });
   return dbId;
 }
@@ -56,8 +62,8 @@ export const cells = async (rid: string) => JSON.parse((await one<{ cells: strin
 
 let seq = 0;
 export const nid = () => `n_w${String(++seq).padStart(6, "0")}`;
-export type TestNode = { id: string; type: string; typeVersion: number; label: string; note: string; position: { x: number; y: number }; disabled: boolean; config: Record<string, unknown>; onError?: { retry: number; then: string } };
-export const node = (type: string, config: Record<string, unknown>, label?: string, extra: Partial<TestNode> = {}): TestNode => ({
+export type TestNode = { id: string; type: string; typeVersion: number; label: string; note: string; position: { x: number; y: number }; disabled: boolean; config: WorkflowNode["config"]; onError?: { retry: number; then: string } };
+export const node = (type: string, config: WorkflowNode["config"], label?: string, extra: Partial<TestNode> = {}): TestNode => ({
   id: nid(),
   type,
   typeVersion: 1,
@@ -72,16 +78,19 @@ let edgeSeq = 0;
 export const edge = (from: TestNode, to: TestNode, port = "out") => ({ id: `e_${++edgeSeq}`, from: { node: from.id, port }, to: { node: to.id, port: "in" } });
 export const chain = (...nodes: TestNode[]) => ({ nodes, edges: nodes.slice(1).map((n, i) => edge(nodes[i], n)) });
 
-export async function workflow(title: string, graph: Record<string, unknown>, who: Identity = owner, activate = true) {
-  const pageId = (await act({ action: "page.create", workspaceId: wid, spaceId: space, kind: "workflow", title }, who)).id as string;
-  const saved = await act({ action: "workflow.draft", pageId, graph }, who);
+type TestGraph = { nodes: unknown[]; edges?: unknown[]; settings?: Partial<WorkflowSettings> };
+const draftResult = z.object({ issues: z.array(z.object({ code: z.string(), level: z.string(), nodeId: z.string().optional() })) });
+export async function workflow(title: string, graph: TestGraph, who: Identity = owner, activate = true) {
+  const pageId = createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: space, kind: "workflow", title }, who)).id;
+  const saved: unknown = await act({ action: "workflow.draft", pageId, graph }, who);
   if (activate) {
     const result = await act({ action: "workflow.activate", pageId }, who);
     assert.equal(result.ok, true, JSON.stringify(result.issues));
   }
-  return { pageId, issues: saved.issues as { code: string; level: string; nodeId?: string }[] };
+  checked(saved, draftResult);
+  return { pageId, issues: saved.issues };
 }
-export async function redraft(pageId: string, graph: Record<string, unknown>, who: Identity = owner) {
+export async function redraft(pageId: string, graph: TestGraph, who: Identity = owner) {
   await act({ action: "workflow.draft", pageId, graph }, who);
   const result = await act({ action: "workflow.activate", pageId }, who);
   assert.equal(result.ok, true, JSON.stringify(result.issues));
@@ -97,7 +106,7 @@ export const outputOf = async (runId: string, nodeId: string) => {
   const s = (await stepsOf(runId)).filter((x) => x.node_id === nodeId).at(-1);
   return s?.output ? JSON.parse(s.output) : null;
 };
-export async function manual(pageId: string, inputs: Record<string, unknown> = {}, who: Identity = owner) {
+export async function manual(pageId: string, inputs: Record<string, z.JSONType> = {}, who: Identity = owner) {
   return await act({ action: "workflow.run", pageId, inputs }, who);
 }
 export const opsNotices = async (userId: string) => await all<{ body: string; page_id: string }>("SELECT body,page_id FROM notifications WHERE user_id=? AND kind='workflow_ops' ORDER BY created_at,seq", userId);

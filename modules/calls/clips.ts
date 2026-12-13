@@ -28,6 +28,7 @@
 //              and a chat clip in the chat's search (modules/chat/chat.ts
 //              searchChat). The player shows it below the video
 //              (modules/files/ui/clip-player.tsx, GET /api/clips/<file id>).
+import { errorMessage } from "@/modules/platform/error-message";
 import { readFileSync } from "node:fs";
 import { z } from "zod";
 import { HttpError } from "@/modules/platform/http-error";
@@ -75,7 +76,7 @@ export async function clipTranscriber() {
   return transcriber?.kind === "local" ? transcriber : null;
 }
 
-type FileRow = { id: string; page_id: string | null; chat_channel_id: string | null; created_by: string | null; mime: string; name: string; deleted_at?: string | null };
+type FileRow = Pick<typeof filesTable.$inferSelect, keyof typeof FILE_COLUMNS>;
 type ClipRow = { file_id: string; seconds: number; source: string; transcript: string };
 const FILE_COLUMNS = {
   id: filesTable.id,
@@ -86,7 +87,7 @@ const FILE_COLUMNS = {
   name: filesTable.name,
   deleted_at: filesTable.deleted_at,
 };
-const fileOf = async (id: string) => (await orm.select(FILE_COLUMNS).from(filesTable).where(eq(filesTable.id, id)).limit(1))[0] as FileRow | undefined;
+const fileOf = async (id: string): Promise<FileRow | undefined> => (await orm.select(FILE_COLUMNS).from(filesTable).where(eq(filesTable.id, id)).limit(1))[0];
 const clipOf = async (fileId: string): Promise<ClipRow | undefined> =>
   (
     await orm
@@ -97,14 +98,14 @@ const clipOf = async (fileId: string): Promise<ClipRow | undefined> =>
   )[0];
 
 // Where the file lives: its workspace and whether its space is encrypted.
-async function fileHome(file: FileRow): Promise<{ workspaceId: string; encrypted: boolean } | null> {
+async function fileHome(file: FileRow): Promise<{ workspaceId: string | null; encrypted: boolean } | null> {
   const { encryptedSpace } = await import("@/modules/auth/e2ee-server");
   if (file.page_id) {
-    const [page] = (await orm
+    const [page] = await orm
       .select({ workspace_id: pagesTable.workspace_id, space_id: pagesTable.space_id })
       .from(pagesTable)
       .where(eq(pagesTable.id, file.page_id))
-      .limit(1)) as { workspace_id: string; space_id: string | null }[];
+      .limit(1);
     return page ? { workspaceId: page.workspace_id, encrypted: !!(await encryptedSpace(page.space_id)) } : null;
   }
   if (file.chat_channel_id) {
@@ -124,7 +125,7 @@ const registerInput = z.object({
   source: z.enum(CLIP_SOURCES),
 });
 // POST /api/clips: the uploaded video becomes a clip.
-export async function registerClip(user: Identity, input: unknown): Promise<ClipView> {
+export async function registerClip(user: Identity, input: Parameters<typeof registerInput.parse>[0]): Promise<ClipView> {
   const b = registerInput.parse(input);
   if (!clipSecondsAllowed(b.seconds)) throw new HttpError(400, CLIP_TEXTS.tooLong);
   const { readableFile } = await import("@/modules/files/file-access");
@@ -151,9 +152,9 @@ export async function registerClip(user: Identity, input: unknown): Promise<Clip
 async function clipView(fileId: string): Promise<ClipView | null> {
   const row = await clipOf(fileId);
   if (!row) return null;
-  const state = (["pending", "done", "none", "failed"].includes(row.transcript) ? row.transcript : "none") as ClipTranscriptState;
+  const state = row.transcript === "pending" || row.transcript === "done" || row.transcript === "failed" ? row.transcript : "none";
   const text = state === "done" ? ((await orm.select({ text: fileTextsTable.text }).from(fileTextsTable).where(eq(fileTextsTable.file_id, fileId)).limit(1))[0]?.text ?? "") : null;
-  return { fileId, seconds: Number(row.seconds), source: (CLIP_SOURCES as readonly string[]).includes(row.source) ? (row.source as ClipSource) : "camera", transcript: state, text };
+  return { fileId, seconds: Number(row.seconds), source: CLIP_SOURCES.find((source) => source === row.source) ?? "camera", transcript: state, text };
 }
 
 // GET /api/clips/<file id>: the clip as whoever may read the file sees it.
@@ -176,7 +177,7 @@ export async function clipIds(fileIds: string[]) {
 // ---- The transcripts, in the background ----
 
 const RETRY_MS = 10 * 60_000;
-const runtime = globalThis as typeof globalThis & { flowplanClipTimer?: ReturnType<typeof setInterval>; flowplanClipBusy?: boolean };
+const runtime: typeof globalThis & { flowplanClipTimer?: ReturnType<typeof setInterval>; flowplanClipBusy?: boolean } = globalThis;
 
 // One round: the waiting clips, one after the other. Without the local
 // service (switched off meanwhile) they get no transcript; a failure is
@@ -212,7 +213,7 @@ export async function transcribePendingClips(limit = 3, now = Date.now()) {
       const { transcribe } = await import("@/modules/transcription/transcribe");
       const { withUploadFile } = await import("@/modules/platform/storage");
       const result = await withUploadFile(file.id, async (path) => {
-        const audio = new Blob([readFileSync(path)], { type: file.mime });
+        const audio = new Blob([readFileSync(path)], { type: String(file.mime) });
         return await transcribe(audio, file.name || "clip.webm", { endpoint: { url: transcriber.url, apiKey: transcriber.apiKey, model: transcriber.model, uploadMaxBytes: transcriber.uploadMaxBytes } });
       });
       if (!result) throw new Error("file missing");
@@ -222,7 +223,7 @@ export async function transcribePendingClips(limit = 3, now = Date.now()) {
       await run("INSERT INTO file_texts(file_id,text,status) SELECT id,?,'transcript' FROM files WHERE id=?", text, file.id);
       await orm.update(videoClipsTable).set({ transcript: "done" }).where(eq(videoClipsTable.file_id, file.id));
     } catch (error) {
-      console.error("Transcript of a clip failed:", (error as Error)?.message || error);
+      console.error("Transcript of a clip failed:", errorMessage(error) || "Unknown error");
       // Tried once before: it stays without a transcript.
       await orm
         .update(videoClipsTable)
@@ -246,7 +247,9 @@ async function round() {
 }
 // A new clip waits: the round now (on the cluster's leader only).
 export function kickClipWorker() {
-  void import("@/modules/platform/cluster/leader").then(({ leaderDuty }) => leaderDuty("clip-transcripts", round)).catch(() => {});
+  import("@/modules/platform/cluster/leader")
+    .then(({ leaderDuty }) => leaderDuty("clip-transcripts", round))
+    .catch(() => console.error("Failed to start clip transcription"));
 }
 export function startClipWorker() {
   if (runtime.flowplanClipTimer) return;

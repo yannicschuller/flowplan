@@ -1,7 +1,9 @@
 "use client";
+import { useLayoutSync } from "@/modules/ui/ui/effects";
+import type { CommandRunner } from "@/modules/platform/command-runner";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { Select } from "@/modules/ui/ui/select";
-import { Fragment, useEffect, useId, useMemo, useRef, useState } from "react";
+import { Fragment, useId, useMemo, useRef, useState } from "react";
 import { formSuggestSource } from "./form-suggest-input";
 import { Article, ChartBar, Copy, Info, ListBullets, QrCode, Rows, SlidersHorizontal, Trash } from "@phosphor-icons/react";
 import { FormQrDialog } from "@/modules/ui/ui/form-qr";
@@ -27,7 +29,6 @@ import {
   type FormBlock,
   type FormConfig,
   questionStyles,
-  type QuestionStyle,
   formSuggestionsAllowed,
   portalVisible,
   protectedForm,
@@ -80,12 +81,12 @@ export default function DatabaseForm({
   fields: Field[];
   form: Form;
   editable: boolean;
-  act: (b: Record<string, unknown>) => Promise<unknown>;
+  act: (body: Parameters<CommandRunner>[1]) => ReturnType<CommandRunner>;
 }) {
   const t = useT();
   const config = form?.config || formConfigSchema.parse({});
   const texts = localizedFormTexts(config, t);
-  const [sent, setSent] = useState<Record<string, unknown> | null>(null),
+  const [sent, setSent] = useState<Row["cells"] | null>(null),
     [done, setDone] = useState(false),
     [design, setDesign] = useState(false),
     [qr, setQr] = useState(false),
@@ -169,15 +170,17 @@ export default function DatabaseForm({
   // that can now be used instead of getting lost with the button.
   const lockedNoticeId = useId();
   const designRef = useRef<HTMLFormElement>(null);
-  const [focusSuggest, setFocusSuggest] = useState(false);
-  useEffect(() => {
-    if (!focusSuggest || !suggestionsAllowed) return;
+  const [focusRequest, requestFocus] = useState(0);
+  const focused = useRef(0);
+  useLayoutSync(() => {
+    if (focused.current === focusRequest || !suggestionsAllowed) return;
     designRef.current?.querySelector<HTMLInputElement>(".form-suggest-design input[type=checkbox]:not(:disabled)")?.focus();
-    setFocusSuggest(false);
-  }, [focusSuggest, suggestionsAllowed]);
+    focused.current = focusRequest;
+  }, [focusRequest, suggestionsAllowed]);
+  const suggestToken = form?.enabled && suggestionsAllowed ? form.token : undefined;
   const suggest = useMemo(
-    () => (form?.enabled && suggestionsAllowed && Object.keys(config.suggestions || {}).length ? formSuggestSource(form.token) : undefined),
-    [form?.enabled, form?.token, suggestionsAllowed, config.suggestions],
+    () => (suggestToken !== undefined && Object.keys(config.suggestions || {}).length ? formSuggestSource(suggestToken) : undefined),
+    [suggestToken, config.suggestions],
   );
   const builderModal = (
     <Modal sheet open={builder} onClose={() => setBuilder(false)} title={t("Umfrage bauen", "Build survey")} wide className="above-sheet:w-[min(70rem,calc(100vw-2rem))] above-sheet:max-w-[calc(100vw-var(--safe-left)-var(--safe-right)-2*var(--modal-margin))]">
@@ -413,8 +416,8 @@ export default function DatabaseForm({
           </div>
           <h3>{t("Fragen", "Questions")}</h3>
           {!suggestionsAllowed && designFields.some((f) => suggestible(f, draft) && !draft.hiddenFields.includes(f.id)) && (
-            <div className="mx-0 mt-1 mb-1.5 flex flex-wrap items-center gap-x-2.5 gap-y-2 rounded-[0.5rem] border border-border bg-hover px-3 py-2.5 text-md leading-[1.45] text-secondary-text">
-              <Info aria-hidden className="h-4.5 w-4.5 flex-none text-secondary-text" />
+            <div className="mx-0 mt-1 mb-1.5 flex flex-wrap items-center gap-x-2.5 gap-y-2 rounded-[0.5rem] border border-border bg-hover px-3 py-2.5 text-md leading-body text-secondary-text">
+              <Info aria-hidden className="size-4.5 flex-none text-secondary-text" />
               <p id={lockedNoticeId} className="m-0 flex-[1_1_15rem]">
                 {t(
                   "Frühere Antworten vorschlagen geht nur in Formularen „Nur für Mitglieder“ ohne anonyme Antworten – sonst könnte jede Person mit dem Link fremde Antworten lesen. Feste Vorschlagslisten gehen in jedem Formular.",
@@ -428,7 +431,7 @@ export default function DatabaseForm({
                   disabled={sharingPending !== null}
                   onClick={async () => {
                     await membersOnly();
-                    setFocusSuggest(true);
+                    requestFocus((request) => request + 1);
                   }}
                 >
                   {t("Auf „Nur für Mitglieder“ umstellen", "Switch to “Members only”")}
@@ -506,9 +509,9 @@ export default function DatabaseForm({
                       aria-label={t(`Fragetyp für ${f.name}`, `Question type for ${f.name}`)}
                       value={draft.questionStyles?.[f.id] || ""}
                       onChange={(e) => {
-                        const next = { ...(draft.questionStyles || {}) };
-                        if (e.target.value)
-                          next[f.id] = e.target.value as QuestionStyle;
+                        const next = { ...draft.questionStyles };
+                        const style = questionStyles(f).find((candidate) => candidate === e.target.value);
+                        if (style) next[f.id] = style;
                         else delete next[f.id];
                         setDraft({ ...draft, questionStyles: next });
                       }}
@@ -537,10 +540,10 @@ export default function DatabaseForm({
                   lockedNoticeId={lockedNoticeId}
                   lines={draft.suggestionLists?.[f.id] || []}
                   onLines={(lines) =>
-                    setDraft((d) => ({ ...d, suggestionLists: { ...(d.suggestionLists || {}), [f.id]: lines } }))
+                    setDraft((d) => ({ ...d, suggestionLists: { ...d.suggestionLists, [f.id]: lines } }))
                   }
                   onChange={(scope) => {
-                    const suggestions = { ...(draft.suggestions || {}) };
+                    const suggestions = { ...draft.suggestions };
                     if (scope) suggestions[f.id] = scope;
                     else delete suggestions[f.id];
                     setDraft({ ...draft, suggestions });
@@ -694,7 +697,10 @@ function SuggestionDesign({
           <Select
             aria-label={t(`Vorschläge für ${field.name} aus`, `Suggestions for ${field.name} from`)}
             value={scope}
-            onChange={(e) => onChange(e.target.value as SuggestionScope)}
+            onChange={(e) => {
+              const scope = e.target.value;
+              if (scope === "own" || scope === "all") onChange(scope);
+            }}
           >
             <option value="own">{t("Nur eigene Antworten", "Own answers")}</option>
             <option value="all">{t("Alle Antworten", "All answers")}</option>

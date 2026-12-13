@@ -4,22 +4,33 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import { isMainThread, workerData } from "node:worker_threads";
 
-export type TxScope = {
+import type { PoolClient } from "pg";
+import { z } from "zod";
+import type { TxOptions } from "./types";
+
+type AfterTransaction = () => void;
+type Transaction = {
   // The outermost transaction this scope belongs to.
   root: TxScope;
   depth: number;
-  backend: "sqlite" | "postgres";
-  // The Postgres connection of the transaction (a pg PoolClient).
-  client?: unknown;
   savepoints: number;
   // Set when the transaction has committed or rolled back. Callbacks queued
   // inside it (timers, microtasks) keep its scope, so they check this.
   ended?: boolean;
   // afterTransaction() callbacks, run once it has ended.
-  after?: (() => unknown)[];
+  after?: AfterTransaction[];
   // onTransactionRollback() callbacks (modules/platform/db.ts), run when it rolls back.
   rollback?: (() => void)[];
 };
+type PostgresTransaction = Transaction & {
+  backend: "postgres";
+  client: PoolClient;
+  root: PostgresTransaction;
+  queryTimeout?: number;
+  broken?: boolean;
+  wrote?: boolean;
+};
+export type TxScope = (Transaction & { backend: "sqlite" }) | PostgresTransaction;
 // What is added to every transaction of both drivers (registered by the
 // modules that provide it, so the drivers need not import the features): the
 // relation sync before the commit (modules/database-model/relation-sync.ts
@@ -29,7 +40,7 @@ export type TxScope = {
 // modules/api/data-steps.ts) – the last two registered by
 // modules/platform/db.ts.
 export type DbHooks = {
-  beforeCommit?: (actor: unknown) => Promise<void>;
+  beforeCommit?: (actor: TxOptions["actor"]) => Promise<void>;
   afterCommit?: () => Promise<void>;
   afterRollback?: () => void;
   open?: (backend: "sqlite" | "postgres") => Promise<void>;
@@ -42,7 +53,7 @@ type State = {
   sqliteDone: Promise<void> | null;
   hooks: DbHooks;
 };
-const holder = globalThis as unknown as { flowplanDbContext?: State };
+const holder: typeof globalThis & { flowplanDbContext?: State } = globalThis;
 export const dbContext: State = (holder.flowplanDbContext ??= {
   als: new AsyncLocalStorage<TxScope>(),
   sqliteActive: null,
@@ -55,7 +66,10 @@ dbContext.hooks ??= {};
 // thread's connection), PostgreSQL with read-only transactions – and runs
 // none of the opening steps, migrations or maintenance; writes stay on the
 // main thread.
-export const readerThread = () => !isMainThread && (workerData as { flowplanDbReader?: unknown } | null)?.flowplanDbReader === true;
+export const readerThread = () => {
+  const data: { flowplanDbReader?: unknown } | null = workerData;
+  return !isMainThread && data?.flowplanDbReader === true;
+};
 // The transaction the caller runs in, if it is still open.
 export const currentTx = () => {
   const scope = dbContext.als.getStore();
@@ -68,25 +82,33 @@ export const currentTx = () => {
 // counters): before the asynchronous database they relied on "transactions
 // never span an await" and a microtask; inside an asynchronous transaction
 // a microtask would still run inside it.
-export function afterTransaction(fn: () => unknown) {
+export function afterTransaction(fn: AfterTransaction) {
   const scope = currentTx();
   if (scope) (scope.root.after ??= []).push(fn);
   // Another flow's asynchronous transaction holds the one SQLite
   // connection (this callback interleaved between its awaits): after it.
-  else if (dbContext.sqliteActive && dbContext.sqliteDone) void dbContext.sqliteDone.then(() => afterTransaction(fn));
+  else if (dbContext.sqliteActive && dbContext.sqliteDone) dbContext.sqliteDone.then(() => afterTransaction(fn), reportCallbackFailure);
   else if (dbContext.als.getStore()) dbContext.als.exit(() => settle(fn));
   else settle(fn);
 }
 // Runs a callback whose failure must not disturb the caller (a rejected
 // promise of an asynchronous one is logged, not left unhandled).
-function settle(fn: () => unknown) {
+const callback = z.function();
+function reportCallbackFailure(cause: unknown) {
+  console.error("After-transaction callback failed", cause);
+}
+function settle(fn: AfterTransaction) {
   try {
-    const result = fn();
-    if (result && typeof (result as Promise<void>).catch === "function")
-      (result as Promise<void>).catch((error) => console.error("After-transaction callback failed", error));
+    const result: unknown = fn();
+    if (!result) return;
+    const pending: { catch?: unknown } = Object(result);
+    if (hasRejectionHandler(pending)) pending.catch(reportCallbackFailure);
   } catch (error) {
-    console.error("After-transaction callback failed", error);
+    reportCallbackFailure(error);
   }
+}
+function hasRejectionHandler(result: { catch?: unknown }): result is Pick<Promise<void>, "catch"> {
+  return callback.safeParse(result.catch).success;
 }
 // Called by the drivers when a transaction has ended.
 export function endScope(root: TxScope) {

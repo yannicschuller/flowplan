@@ -9,6 +9,7 @@ import { test, expect, type Page, type APIRequestContext } from "@playwright/tes
 import { rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { searchView, viewTabs } from "./database-controls";
+import { createdResult } from "../helpers/created-result";
 
 const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
 const dataDir = process.env.FLOWPLAN_DATA_DIR;
@@ -38,7 +39,7 @@ test.afterEach(async ({ request }, info) => {
 async function fixture(page: Page, kind: string, count: number) {
   await page.request.post("/api/auth/demo", { headers: { origin } });
   const boot = await (await page.request.get("/api/bootstrap")).json();
-  const command = async (data: Record<string, unknown>) => {
+  const command = async <Input extends { action: string }>(data: Input) => {
     const r = await page.request.post("/api/command", { headers: { origin }, data });
     expect(r.ok(), await r.text()).toBe(true);
     return r.json();
@@ -66,7 +67,7 @@ async function fixture(page: Page, kind: string, count: number) {
     pageId: db.id,
     rows: Array.from({ length: count }, (_, i) => ({ title: `Zeile ${String(i + 1).padStart(3, "0")}`, n: count - i, status: i % 2 ? "Offen" : "Fertig" })),
   });
-  return { id: db.id as string, name, command };
+  return { id: createdResult(db).id, name, command };
 }
 const tableRows = (page: Page) => page.locator(".data-table tbody tr:not(.more-rows-row)");
 

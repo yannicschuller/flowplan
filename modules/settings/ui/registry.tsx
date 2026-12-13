@@ -100,7 +100,7 @@ const AdminExtensionsSection = dynamic(() => loadView(() => import("./admin/exte
 const MaintenanceSection = dynamic(() => loadView(() => import("./admin/maintenance")), { ssr: false, loading: Loading });
 const ReportsSection = dynamic(() => loadView(() => import("./admin/reports")), { ssr: false, loading: Loading });
 
-export const ICONS: Record<string, Icon> = {
+export const ICONS = {
   BellRinging,
   BellSimple,
   BookmarkSimple,
@@ -138,9 +138,9 @@ export const ICONS: Record<string, Icon> = {
   Users,
   UsersThree,
   WebhooksLogo,
-};
+} satisfies Record<string, Icon>;
 
-const USER_COMPONENTS: Record<string, ComponentType> = {
+const USER_COMPONENTS = {
   usage: UsageSection,
   account: AccountSection,
   security: MySecuritySection,
@@ -168,9 +168,9 @@ const USER_COMPONENTS: Record<string, ComponentType> = {
   features: FeaturesSection,
   workspacefeatures: WorkspaceFeaturesSection,
   about: AboutSection,
-};
+} satisfies Record<string, ComponentType>;
 
-const ADMIN_COMPONENTS: Record<string, ComponentType> = {
+const ADMIN_COMPONENTS = {
   users: UsersSection,
   signin: SigninSection,
   workspaces: WorkspacesSection,
@@ -189,10 +189,12 @@ const ADMIN_COMPONENTS: Record<string, ComponentType> = {
   limits: LimitsSection,
   extensions: AdminExtensionsSection,
   maintenance: MaintenanceSection,
-};
+} satisfies Record<string, ComponentType>;
+
+const hasIcon = (name: string): name is keyof typeof ICONS => Object.hasOwn(ICONS, name);
 
 export function sectionDefs(area: SettingsArea): SectionDef[] {
-  const components = area === "admin" ? ADMIN_COMPONENTS : USER_COMPONENTS;
-  return SETTINGS_SECTIONS.filter((s) => s.area === area && components[s.id]).map((s) => ({ ...s, Icon: ICONS[s.icon] ?? SlidersHorizontal, Component: components[s.id] }));
+  const components: Record<string, ComponentType> = area === "admin" ? ADMIN_COMPONENTS : USER_COMPONENTS;
+  return SETTINGS_SECTIONS.filter((s) => s.area === area && components[s.id]).map((s) => ({ ...s, Icon: hasIcon(s.icon) ? ICONS[s.icon] : SlidersHorizontal, Component: components[s.id] }));
 }
 export const groupsOf = (area: SettingsArea) => SETTINGS_GROUPS.filter((g) => g.area === area);

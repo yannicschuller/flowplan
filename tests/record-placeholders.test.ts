@@ -14,6 +14,7 @@ import {
 } from "../modules/database-model/record-placeholders";
 import { emptyDocument } from "../modules/databases/record-template-apply";
 import { undoFor } from "../modules/app-shell/undo";
+import { createdResult } from "./helpers/created-result";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-placeholders-"));
 const { id, run, one, all } = await import("../modules/platform/db");
@@ -106,7 +107,7 @@ const owner = await user("Olivia"),
 const wid = await createWorkspace(owner.id, "Placeholders"),
   boot = await bootstrap(owner, wid);
 await run("INSERT INTO members VALUES(?,?,?)", wid, viewer.id, "viewer");
-const act = async (body: Record<string, unknown>, who = owner): Promise<any> => await command(who, body);
+const act = async <Input extends { action: string }>(body: Input, who = owner): Promise<any> => await command(who, body);
 const fields: Field[] = [
   { id: "title", name: "Title", type: "text" },
   { id: "company", name: "Company", type: "text" },
@@ -114,13 +115,13 @@ const fields: Field[] = [
   { id: "tags", name: "Tags", type: "multiselect", options: ["red", "blue"] },
   { id: "note", name: "Note", type: "text" },
 ];
-const pageId = (await act({ action: "page.create", workspaceId: wid, spaceId: boot.spaces[0].id, kind: "database", title: "Clients" })).id as string;
+const pageId = createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: boot.spaces[0].id, kind: "database", title: "Clients" })).id;
 const schema = async (next: Field[]) => await act({ action: "database.update", pageId, version: (await database(pageId)).version, fields: next, views: (await database(pageId)).views });
 await schema(fields);
 const cells = async (rid: string) => JSON.parse((await one<{ cells: string }>("SELECT cells FROM rows WHERE id=?", rid))!.cells);
 const html = async (rid: string) => (await one<{ html: string }>("SELECT html FROM row_documents WHERE row_id=?", rid))?.html || "";
 const version = async (rid: string) => (await one<{ version: number }>("SELECT version FROM rows WHERE id=?", rid))!.version;
-const update = async (rid: string, patch: Record<string, unknown>) => await act({ action: "row.update", pageId, rowId: rid, version: await version(rid), cells: patch });
+const update = async (rid: string, patch: { status: string }) => await act({ action: "row.update", pageId, rowId: rid, version: await version(rid), cells: patch });
 
 // A template built in a record: placeholders in the title, a heading and a table.
 const source = (await act({ action: "row.create", pageId, cells: { title: "Kickoff {{company}}", status: "Draft", note: "For {{Me}}" } })).id;
@@ -129,7 +130,7 @@ await replaceRowDocument(
   "<h2>Welcome {{Company}}</h2><p>Tags: {{Tags}} · {{Database}} · {{Unknown}}</p><table><tbody><tr><td><p>{{Status}}</p></td></tr></tbody></table>",
   owner.id,
 );
-const kickoff = (await act({ action: "row.template.save", pageId, rowId: source, name: "Kickoff" })).id as string;
+const kickoff = createdResult(await act({ action: "row.template.save", pageId, rowId: source, name: "Kickoff" })).id;
 
 test("saving stores properties by id", async () => {
   const t = (await one<{ html: string; cells: string }>("SELECT html,cells FROM row_templates WHERE id=?", kickoff))!;
@@ -200,17 +201,22 @@ test("by hand: empty documents only, or appended; filled properties stay", async
 });
 
 test("undo restores the text and empties what the template filled", () => {
+  const page = {
+    id: pageId, workspace_id: wid, space_id: boot.spaces[0].id, parent_id: null, title: "Clients", kind: "database" as const,
+    icon: "", cover: "", position: 0, deleted_at: null, created_by: owner.id, updated_at: "", locked: 0, public_token: null, full_width: 0, font: "",
+  };
+  const row = { id: "r1", page_id: pageId, position: 0, created_at: "", updated_at: "", created_by: owner.id, updated_by: owner.id };
   const plan = undoFor(
     { action: "row.template.apply", pageId, rowId: "r1", templateId: kickoff, snapshotId: "s1" },
     {
-      boot: boot as never,
-      data: { page: { id: pageId }, database: { fields }, rows: [{ id: "r1", version: 1, cells: { title: "X", status: "" } }] } as never,
+      boot,
+      data: { page, database: { page_id: pageId, fields, views: [], version: 1 }, rows: [{ ...row, version: 1, cells: { title: "X", status: "" } }] },
     },
   );
   assert.ok(plan);
   const commands = plan!.commands({
-    boot: boot as never,
-    data: { page: { id: pageId }, rows: [{ id: "r1", version: 2, cells: { title: "X", status: "Draft", tags: ["red"] } }] } as never,
+    boot,
+    data: { page, rows: [{ ...row, version: 2, cells: { title: "X", status: "Draft", tags: ["red"] } }] },
   });
   assert.deepEqual(commands, [
     { action: "row.snapshot.restore", pageId, rowId: "r1", snapshotId: "s1" },

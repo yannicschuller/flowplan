@@ -6,6 +6,7 @@ import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { createdResult } from "./helpers/created-result";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-canvas-"));
 const { parseObsidian } = await import("../modules/import-export/importers/obsidian");
 const { canvasBoard, canvasText, readCanvas } = await import("../modules/import-export/importers/obsidian-canvas");
@@ -17,7 +18,6 @@ enterContentLocale("de");
 
 // The smallest PNG signature the importer accepts.
 const png = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(32)]);
-const json = (value: unknown) => Buffer.from(JSON.stringify(value));
 
 function vault() {
   const canvas = {
@@ -47,8 +47,8 @@ function vault() {
   return new Map<string, Buffer>([
     [".obsidian/app.json", Buffer.from("{}")],
     ["Folder/Note.md", Buffer.from("# Note\n\n## Heading\n\nSee [[Map.canvas]] and [[Maps/Map]].\n")],
-    ["Maps/Map.canvas", json(canvas)],
-    ["Other.canvas", json({ nodes: [] })],
+    ["Maps/Map.canvas", Buffer.from(JSON.stringify(canvas))],
+    ["Other.canvas", Buffer.from(JSON.stringify({ nodes: [] }))],
     ["Broken.canvas", Buffer.from("{ not json")],
     ["assets/pic.png", png],
     ["docs/report.pdf", Buffer.from("%PDF-1.4")],
@@ -136,8 +136,8 @@ test("canvas limits: elements, text length, file size", () => {
   assert.ok(problems.some((p) => /limit|Grenze/.test(p.detail)));
   assert.ok(canvasText("a".repeat(100_000)).length <= BOARD_IMPORT_LIMITS.text);
   assert.ok("error" in readCanvas(Buffer.alloc(BOARD_IMPORT_LIMITS.bytes + 1, 32)));
-  assert.ok("error" in readCanvas(json([1, 2])));
-  assert.ok("error" in readCanvas(json({ nodes: "x" })));
+  assert.ok("error" in readCanvas(Buffer.from(JSON.stringify([1, 2]))));
+  assert.ok("error" in readCanvas(Buffer.from(JSON.stringify({ nodes: "x" }))));
   assert.deepEqual(readCanvas(Buffer.from("")), { nodes: [], edges: [] });
   // Coordinates beyond the board's range are bounded, never NaN.
   const far = canvasBoard({ nodes: [{ id: "a", type: "text", x: 1e300, y: -1e300, width: 1e300, height: 5, text: "far" }], edges: [] }, { page: () => null, file: () => null });
@@ -155,7 +155,7 @@ test("writing the import: the board's cards name the imported pages, its image i
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, "Olga", "olga@example.test");
   const owner = { id: uid, name: "Olga", email: "olga@example.test", groups: [], isAdmin: false, disabled: 0, created_at: "" };
   const wid = await createWorkspace(uid, "Vault");
-  const space = ((await command(owner, { action: "space.create", workspaceId: wid, name: "Obsidian" })) as { id: string }).id;
+  const space = createdResult(await command(owner, { action: "space.create", workspaceId: wid, name: "Obsidian" })).id;
   await writeImport(owner, wid, space, parseObsidian(vault()));
   const pageOf = async (title: string) => (await one<{ id: string; kind: string }>("SELECT id,kind FROM pages WHERE workspace_id=? AND title=? AND deleted_at IS NULL", wid, title))!;
   const map = await pageOf("Map"),

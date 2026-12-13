@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { createdResult } from "../helpers/created-result";
 
 // #870: a table searched (or filtered) down to a few rows, on a system with
 // classic scrollbars (Windows, Linux): when the page only just fits, the
@@ -14,7 +15,7 @@ import { test, expect, type Page } from "@playwright/test";
 const executablePath = process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE || undefined;
 test.use({
   launchOptions: {
-    ...(executablePath ? { executablePath } : {}),
+    ...(!!executablePath && { executablePath }),
     ignoreDefaultArgs: ["--hide-scrollbars"],
     args: ["--disable-features=OverlayScrollbar"],
   },
@@ -25,7 +26,7 @@ const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
 async function setup(page: Page) {
   await page.request.post("/api/auth/demo", { headers: { origin } });
   const boot = await (await page.request.get("/api/bootstrap")).json();
-  const command = async (data: Record<string, unknown>) => {
+  const command = async <Input extends { action: string }>(data: Input) => {
     const response = await page.request.post("/api/command", { headers: { origin }, data });
     expect(response.ok(), await response.text()).toBe(true);
     return response.json();
@@ -61,7 +62,7 @@ async function setup(page: Page) {
       pageId: db.id,
       cells: { title: `${i % 3 ? "Planung" : "Projekt"} ${i}: Aufgabe mit längerem Titel`, status: i % 2 ? "Offen" : "In Arbeit", deadline: `2026-12-${String(1 + i).padStart(2, "0")}`, done: i % 4 === 3, owner: boot.user.id },
     });
-  return db.id as string;
+  return createdResult(db).id;
 }
 
 // Everything that moves when a scrollbar comes or goes.

@@ -3,7 +3,8 @@
 // chapter), copy or move sheets into another notebook, a link on a sheet
 // (to another sheet or any page), and the deleted sheets.
 import { displayDateTime } from "@/modules/shared/display-date";
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
+import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
 import { ArrowCounterClockwise, FileText, FolderSimple, Notebook } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { api, Modal } from "@/modules/ui/ui/ui";
@@ -33,22 +34,25 @@ export function TitleDialog({
   onSave: (value: string) => void;
 }) {
   const t = useT();
-  const [value, setValue] = useState(initial);
-  useEffect(() => {
-    if (open) setValue(initial);
-  }, [open, initial]);
+  const [draft, setDraft] = useState(initial);
+  const [source, setSource] = useState(open ? initial : null);
+  const next = open ? initial : null;
+  if (source !== next) {
+    setSource(next);
+    if (open) setDraft(initial);
+  }
   return (
     <Modal sheet open={open} onClose={onClose} title={title} className="notebook-title-dialog">
       <form
-        className="notebook-paper-form [display:grid] gap-fixed-14"
+        className="notebook-paper-form display-grid gap-fixed-14"
         onSubmit={(e) => {
           e.preventDefault();
-          onSave(cleanTitle(value));
+          onSave(cleanTitle(draft));
         }}
       >
         <label className="notebook-field">
           {label}
-          <input autoFocus value={value} maxLength={200} onChange={(e) => setValue(e.target.value)} />
+          <input autoFocus value={draft} maxLength={200} onChange={(e) => setDraft(e.target.value)} />
         </label>
         {hint && <p className="notebook-insert-hint text-secondary-text [font-size:var(--text-md)]">{hint}</p>}
         <div className="modal-actions">
@@ -87,17 +91,19 @@ function PeerList({
   return (
     <div className="notebook-peers">
       <input type="search" value={query} placeholder={t("Suchen …", "Search …")} aria-label={t("Seiten durchsuchen", "Search pages")} onChange={(e) => setQuery(e.target.value)} />
-      <ul role="listbox" aria-label={label}>
-        {list.map((p) => (
-          <li key={p.id}>
-            <button type="button" role="option" aria-selected={p.id === value} className={p.id === value ? "chosen" : ""} onClick={() => onPick(p.id)}>
-              {p.kind === "notebook" ? <Notebook size={16} /> : p.kind === "document" ? <FileText size={16} /> : <FolderSimple size={16} />}
-              <span>{peerPath(peers, p)}</span>
-            </button>
-          </li>
-        ))}
-        {!list.length && <li className="notebook-peers-empty p-fixed-8 text-secondary-text [font-size:var(--text-md)]">{t("Nichts gefunden.", "Nothing found.")}</li>}
-      </ul>
+      <div role="listbox" aria-label={label}>
+        <ul role="presentation">
+          {list.map((p) => (
+            <li role="presentation" key={p.id}>
+              <button type="button" role="option" aria-selected={p.id === value} className={p.id === value ? "chosen" : ""} onClick={() => onPick(p.id)}>
+                {p.kind === "notebook" ? <Notebook size={16} /> : p.kind === "document" ? <FileText size={16} /> : <FolderSimple size={16} />}
+                <span>{peerPath(peers, p)}</span>
+              </button>
+            </li>
+          ))}
+          {!list.length && <li className="notebook-peers-empty p-fixed-8 text-secondary-text [font-size:var(--text-md)]">{t("Nichts gefunden.", "Nothing found.")}</li>}
+        </ul>
+      </div>
     </div>
   );
 }
@@ -122,13 +128,16 @@ export function TransferDialog({
   const [target, setTarget] = useState("");
   const [mode, setMode] = useState<"copy" | "move">("move");
   const [place, setPlace] = useState<"start" | "end">("end");
-  useEffect(() => {
+  const [previous, setPrevious] = useState<boolean | null>(null);
+  const permission = open ? canMove : null;
+  if (previous !== permission) {
+    setPrevious(permission);
     if (open) setMode(canMove ? "move" : "copy");
-  }, [open, canMove]);
+  }
   const writable = useMemo(() => (peers || []).filter((p) => p.writable), [peers]);
   return (
     <Modal sheet open={open} onClose={onClose} title={t(count === 1 ? "Blatt in anderes Notizbuch" : `${count} Blätter in anderes Notizbuch`, count === 1 ? "Sheet to another notebook" : `${count} sheets to another notebook`)} className="notebook-transfer-dialog">
-      <div className="notebook-paper-form [display:grid] gap-fixed-14">
+      <div className="notebook-paper-form display-grid gap-fixed-14">
         <fieldset>
           <legend>{t("Aktion", "Action")}</legend>
           <label>
@@ -154,7 +163,10 @@ export function TransferDialog({
         </div>
         <label className="notebook-insert-place">
           {t("Einfügen", "Insert")}
-          <Select value={place} onChange={(e) => setPlace(e.target.value as "start" | "end")}>
+          <Select value={place} onChange={(e) => {
+            const value = e.target.value;
+            if (value === "start" || value === "end") setPlace(value);
+          }}>
             <option value="end">{t("Am Ende", "At the end")}</option>
             <option value="start">{t("Vor dem ersten Blatt", "Before the first sheet")}</option>
           </Select>
@@ -199,20 +211,22 @@ export function LinkDialog({
   const [page, setPage] = useState("");
   const [label, setLabel] = useState("");
   const [area, setArea] = useState(false);
+  const [source, setSource] = useState({ open: false, link, sheets, sheetId });
+  if (source.open !== open || source.link !== link || source.sheets !== sheets || source.sheetId !== sheetId) {
+    setSource({ open, link, sheets, sheetId });
+    if (open) {
+      setKind(link && "page" in link.target ? "page" : "sheet");
+      setSheet(link && "sheet" in link.target ? link.target.sheet : sheets.find((s) => s.id !== sheetId)?.id || "");
+      setPage(link && "page" in link.target ? link.target.page : "");
+      setLabel(link?.label || "");
+      setArea(!!link && !link.label);
+    }
+  }
   const { peers, error } = usePeers(pageId, open && kind === "page");
-  useEffect(() => {
-    if (!open) return;
-    const others = sheets.filter((s) => s.id !== sheetId);
-    setKind(link && "page" in link.target ? "page" : "sheet");
-    setSheet(link && "sheet" in link.target ? link.target.sheet : others[0]?.id || "");
-    setPage(link && "page" in link.target ? link.target.page : "");
-    setLabel(link?.label || "");
-    setArea(!!link && !link.label);
-  }, [open, link, sheets, sheetId]);
   const target: NotebookLinkTarget | null = kind === "sheet" ? (sheet ? { sheet } : null) : page ? { page } : null;
   return (
     <Modal sheet open={open} onClose={onClose} title={link ? t("Link bearbeiten", "Edit link") : t("Link einfügen", "Insert link")} className="notebook-link-dialog">
-      <div className="notebook-paper-form [display:grid] gap-fixed-14">
+      <div className="notebook-paper-form display-grid gap-fixed-14">
         <fieldset>
           <legend>{t("Ziel", "Destination")}</legend>
           <label>
@@ -293,25 +307,32 @@ export function TrashDialog({ open, pageId, onClose, onRestore }: { open: boolea
   const t = useT();
   const [list, setList] = useState<TrashedSheet[] | null>(null);
   const [error, setError] = useState("");
-  useEffect(() => {
-    if (!open) return;
-    setList(null);
-    setError("");
-    api<{ trash: TrashedSheet[] }>(`/api/pages/${pageId}/notebook?part=trash`)
-      .then((r) => setList(r.trash))
-      .catch((e) => setError((e as Error).message));
+  const read = useCallback(async (signal: AbortSignal) => {
+    if (!open) return null;
+    const result = await api<{ trash: TrashedSheet[] }>(`/api/pages/${pageId}/notebook?part=trash`, undefined, {}, signal);
+    return result.trash;
   }, [open, pageId]);
+  useAbortableTask(read, {
+    onStart: () => {
+      if (open) {
+        setList(null);
+        setError("");
+      }
+    },
+    onSuccess: setList,
+    onError: (cause) => setError(cause.message),
+  });
   const when = (at: number) => displayDateTime(at);
   return (
     <Modal sheet open={open} onClose={onClose} title={t("Gelöschte Blätter", "Deleted sheets")} className="notebook-trash-dialog">
-      <div className="notebook-paper-form [display:grid] gap-fixed-14">
+      <div className="notebook-paper-form display-grid gap-fixed-14">
         <p className="notebook-insert-hint text-secondary-text [font-size:var(--text-md)]">{t("Gelöschte Blätter bleiben 30 Tage hier und kommen an ihre alte Stelle zurück.", "Deleted sheets stay here for 30 days and go back to their former place.")}</p>
         {error ? (
           <p className="notebook-insert-hint text-secondary-text [font-size:var(--text-md)]">{error}</p>
         ) : !list ? (
           <p className="notebook-insert-hint text-secondary-text [font-size:var(--text-md)]">{t("Wird geladen …", "Loading …")}</p>
         ) : list.length ? (
-          <ul className="notebook-trash-list [display:grid] gap-fixed-6 m-[0] p-[0] [list-style:none]">
+          <ul className="notebook-trash-list display-grid gap-fixed-6 m-[0] p-[0] [list-style:none]">
             {list.map((item) => (
               <li key={item.id}>
                 <span>

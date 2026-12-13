@@ -11,6 +11,8 @@
 // alike: INSERT … ON CONFLICT DO NOTHING when there is none, otherwise an
 // UPDATE that only applies to the exact value just read. Later writes of
 // the run only touch the row while it still carries the run's id.
+import { z } from "zod";
+import { errorMessage } from "@/modules/platform/error-message";
 import { and, eq, like } from "drizzle-orm";
 import { id } from "@/modules/platform/db";
 import { changes, orm } from "@/modules/platform/orm";
@@ -36,7 +38,7 @@ export type RunBase = {
 };
 export type RunState<P> = RunBase & P;
 
-const guard = globalThis as unknown as { flowplanRunLocks?: Set<string> };
+const guard: typeof globalThis & { flowplanRunLocks?: Set<string> } = globalThis;
 const local = () => (guard.flowplanRunLocks ??= new Set());
 
 export class RunBusyError extends HttpError {
@@ -48,8 +50,8 @@ export class RunBusyError extends HttpError {
 const parse = <P>(value: string | undefined): RunState<P> | null => {
   if (!value) return null;
   try {
-    const state = JSON.parse(value) as RunState<P>;
-    return state && typeof state.id === "string" ? state : null;
+    const state: RunState<P> = JSON.parse(value);
+    return state && z.string().safeParse(state.id).success ? state : null;
   } catch {
     return null;
   }
@@ -82,7 +84,7 @@ export async function acquireRun<P extends object>(key: string, initial: P, mess
   try {
     const now = Date.now();
     // id first: the later writes find the row by its beginning.
-    const state = { id: id(), running: true, startedAt: now, heartbeat: now, finishedAt: null, error: null, ...initial } as RunState<P>;
+    const state: RunState<P> = { id: id(), running: true, startedAt: now, heartbeat: now, finishedAt: null, error: null, ...initial };
     const value = JSON.stringify(state);
     const row = await storedValue(key);
     const before = parse<P>(row?.value);
@@ -101,14 +103,14 @@ export async function acquireRun<P extends object>(key: string, initial: P, mess
 
 function handle<P>(key: string, state: RunState<P>): RunHandle<P> {
   const mine = `{"id":${JSON.stringify(state.id)},%`;
-  let queue: Promise<unknown> = Promise.resolve();
+  let queue: Promise<void> = Promise.resolve();
   let lastWrite = 0;
   let pending: ReturnType<typeof setTimeout> | null = null;
   let lost = false;
   const write = () => {
     if (pending) clearTimeout(pending);
     pending = null;
-    if (lost) return queue;
+    if (lost) return;
     state.heartbeat = Date.now();
     lastWrite = state.heartbeat;
     const value = JSON.stringify(state);
@@ -118,18 +120,17 @@ function handle<P>(key: string, state: RunState<P>): RunHandle<P> {
         // Taken over (this run was thought dead): stop writing.
         if (n !== 1) lost = true;
       })
-      .catch((error) => console.error(`${key}: progress not saved`, (error as Error)?.message));
-    return queue;
+      .catch((error) => console.error(`${key}: progress not saved`, errorMessage(error) || "Unknown error"));
   };
-  const beat = setInterval(() => void write(), HEARTBEAT_MS);
+  const beat = setInterval(write, HEARTBEAT_MS);
   beat.unref?.();
   return {
     state,
     update(patch, now) {
       Object.assign(state, patch);
-      if (now || Date.now() - lastWrite >= WRITE_MS) void write();
+      if (now || Date.now() - lastWrite >= WRITE_MS) write();
       else if (!pending) {
-        pending = setTimeout(() => void write(), WRITE_MS);
+        pending = setTimeout(write, WRITE_MS);
         pending.unref?.();
       }
     },
@@ -137,7 +138,8 @@ function handle<P>(key: string, state: RunState<P>): RunHandle<P> {
       clearInterval(beat);
       Object.assign(state, patch ?? {}, { running: false, finishedAt: Date.now(), error });
       try {
-        await write();
+        write();
+        await queue;
       } finally {
         local().delete(key);
       }

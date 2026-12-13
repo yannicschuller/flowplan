@@ -55,9 +55,10 @@ export function emptyCalendarDraft(o: { kind?: CalendarKind; journalId?: string;
 }
 
 export type AddressProblem = "empty" | "scheme" | "invalid";
+type CalendarAddress = { url: string; problem: AddressProblem | null };
 // An iCal link as the journal stores it: https (webcal becomes https), no
 // credentials in it.
-export function icsAddress(raw: string): { url: string; problem: AddressProblem | null } {
+export function icsAddress(raw: string): CalendarAddress {
   const value = raw.trim();
   if (!value) return { url: "", problem: "empty" };
   if (!/^(https|webcal):\/\//i.test(value)) return { url: value, problem: "scheme" };
@@ -72,7 +73,7 @@ export function icsAddress(raw: string): { url: string; problem: AddressProblem 
 }
 // A CalDAV server as connectCalDav takes it: "cloud.example.org" means
 // https://cloud.example.org; no query.
-export function caldavAddress(raw: string): { url: string; problem: AddressProblem | null } {
+export function caldavAddress(raw: string): CalendarAddress {
   const value = raw.trim();
   if (!value) return { url: "", problem: "empty" };
   const url = /^[a-z][a-z0-9+.-]*:\/\//i.test(value) ? value : `https://${value}`;
@@ -150,7 +151,7 @@ export function mappingPayload(draft: CalendarDraft, o: { move?: boolean } = {})
     viewId: draft.viewId,
     calendarId: draft.calendarId,
     calendarName: draft.calendarName.slice(0, 300),
-    ...(o.move ? { move: true } : {}),
+    ...(!!o.move && { move: true }),
   };
 }
 // What goes to POST /api/calendar-sync/caldav: the address as typed (the

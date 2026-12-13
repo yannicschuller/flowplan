@@ -46,7 +46,7 @@ test("two people join a call on a whiteboard, connect and write in its chat", as
   const errors: string[] = [];
   await page.request.post("/api/auth/demo", { headers: { origin } });
   const boot = await (await page.request.get("/api/bootstrap")).json();
-  const command = async (data: Record<string, unknown>) => {
+  const command = async <Input extends { action: string }>(data: Input) => {
     const r = await page.request.post("/api/command", { data, headers: { origin } });
     expect(r.ok(), await r.text()).toBe(true);
     return r.json();
@@ -97,7 +97,7 @@ test("two people join a call on a whiteboard, connect and write in its chat", as
     await expect(otherPanel.locator(".call-badge.call-connecting")).toHaveCount(0, { timeout: 30_000 });
     await expect(panel.locator(".call-badge.call-connecting")).toHaveCount(0, { timeout: 30_000 });
     await expect
-      .poll(() => other.locator(".call-audio audio").evaluateAll((els) => els.map((el) => ((el as HTMLAudioElement).srcObject as MediaStream | null)?.getAudioTracks()[0]?.readyState ?? "none")), { timeout: 30_000 })
+      .poll(() => other.locator(".call-audio audio").evaluateAll((els: HTMLAudioElement[]) => els.map((el) => (el.srcObject as MediaStream | null)?.getAudioTracks()[0]?.readyState ?? "none")), { timeout: 30_000 })
       .toEqual(["live"]);
     // Her camera shows as video on the first side.
     await expect(panel.locator(".call-tile.has-video video")).toHaveCount(1, { timeout: 30_000 });
@@ -135,7 +135,7 @@ test("a call in a direct message rings the other person, who accepts", async ({ 
   const errors: string[] = [];
   await page.request.post("/api/auth/demo", { headers: { origin } });
   const boot = await (await page.request.get("/api/bootstrap")).json();
-  const command = async (data: Record<string, unknown>) => {
+  const command = async <Input extends { action: string }>(data: Input) => {
     const r = await page.request.post("/api/command", { data, headers: { origin } });
     expect(r.ok(), await r.text()).toBe(true);
     return r.json();

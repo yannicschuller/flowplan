@@ -3,7 +3,8 @@
 // full screen, and follows the click links of its elements (with hints
 // where one can click, back, restart and Esc). Links are set in the style
 // bar ("Bei Klick → …"); a small badge on the board shows them.
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffectEvent, useMemo, useRef, useState } from "react";
+import { useSubscription } from "@/modules/ui/ui/effects";
 import { createPortal } from "react-dom";
 import { ArrowCounterClockwise, ArrowLeft, CursorClick, X } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
@@ -49,30 +50,29 @@ export function PrototypePlayer({
   const map = useMemo(() => new Map(items.map((i) => [i.id, i])), [items]);
   const content = useMemo(() => (current ? frameContents(current, items).sort((a, b) => (a.z || 0) - (b.z || 0)) : []), [current, items]);
   const spots = useMemo(() => (current ? hotspots(current, items) : []), [current, items]);
-  useEffect(() => {
-    root.current?.focus();
-  }, []);
-  useEffect(() => {
-    if (!hint) return;
-    const timer = setTimeout(() => setHint(false), 1400);
+  const hideHint = useEffectEvent((shownAt: string[]) => {
+    if (shownAt === history) setHint(false);
+  });
+  useSubscription(() => {
+    const timer = hint ? setTimeout(() => hideHint(history), 1400) : undefined;
     return () => clearTimeout(timer);
   }, [hint, history]);
   const back = () => setHistory((h) => (h.length > 1 ? h.slice(0, -1) : h));
   const restart = () => first && setHistory([first]);
   // Keys on the whole page: buttons that become disabled (back, restart)
   // drop the focus to the page, the keys must keep working.
-  const keys = useRef({ back, restart, onClose });
-  keys.current = { back, restart, onClose };
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.defaultPrevented || (e.target as HTMLElement | null)?.closest?.("select, input, textarea")) return;
-      if (e.key === "Escape") keys.current.onClose();
-      else if (e.key === "Backspace" || e.key === "ArrowLeft") keys.current.back();
-      else if (e.key === "Home") keys.current.restart();
-      else return;
-      e.preventDefault();
-      e.stopPropagation();
-    };
+  const handleKey = useEffectEvent((e: KeyboardEvent) => {
+    if (e.defaultPrevented || (e.target instanceof Element && e.target.closest("select, input, textarea"))) return;
+    if (e.key === "Escape") onClose();
+    else if (e.key === "Backspace" || e.key === "ArrowLeft") back();
+    else if (e.key === "Home") restart();
+    else return;
+    e.preventDefault();
+    e.stopPropagation();
+  });
+  useSubscription(() => {
+    root.current?.focus();
+    const onKey = (e: KeyboardEvent) => handleKey(e);
     document.addEventListener("keydown", onKey, true);
     return () => document.removeEventListener("keydown", onKey, true);
   }, []);
@@ -115,7 +115,7 @@ export function PrototypePlayer({
           role="img"
           aria-label={title(current)}
           onPointerDown={(e) => {
-            if (!(e.target as Element).closest(".wb-hotspot")) setHint(true);
+            if (!(e.target instanceof Element && e.target.closest(".wb-hotspot"))) setHint(true);
           }}
         >
           <WhiteboardDefs />
@@ -126,7 +126,8 @@ export function PrototypePlayer({
             </g>
           ))}
           {spots.map((spot) => {
-            const target = "back" in spot.target ? t("Zurück", "Back") : title(frames.find((f) => f.id === (spot.target as { frame: string }).frame) || current);
+            const link = spot.target;
+            const target = "back" in link ? t("Zurück", "Back") : title(frames.find((f) => f.id === link.frame) || current);
             return (
               <rect
                 key={spot.id}
@@ -160,7 +161,7 @@ export function PrototypePlayer({
       </p>
     </div>
   );
-  return typeof document === "undefined" ? null : createPortal(player, document.body);
+  return globalThis.document === undefined ? null : createPortal(player, document.body);
 }
 
 // "Bei Klick → …" for the selected elements.

@@ -2,19 +2,17 @@
 // triangles, diamonds, circles) and crow's-foot ends for ER diagrams. Drawn
 // as SVG markup so the board (modules/whiteboards/ui/render.tsx) and the
 // export (modules/whiteboards/whiteboard-svg.ts) show exactly the same.
+import { isOneOf } from "@/modules/shared/is-one-of";
 import type { Point, WhiteboardItem } from "./whiteboard-model";
 import { markerKinds, type MarkerKind } from "./whiteboard-diagram-model";
 
 // The ends a connector shows. Boards from before the markers only know
 // startArrow/endArrow; a marker counts while its arrow switch is on.
-export function connectorEnds(item: Pick<WhiteboardItem, "startArrow" | "endArrow" | "startMarker" | "endMarker">): {
-  start: MarkerKind;
-  end: MarkerKind;
-} {
-  const valid = (m: unknown): m is MarkerKind => typeof m === "string" && (markerKinds as readonly string[]).includes(m);
-  const end: MarkerKind = item.endArrow === false ? "none" : valid(item.endMarker) ? item.endMarker : "arrow";
+type ConnectorEnds = { start: MarkerKind; end: MarkerKind };
+export function connectorEnds(item: Pick<WhiteboardItem, "startArrow" | "endArrow" | "startMarker" | "endMarker">): ConnectorEnds {
+  const end: MarkerKind = item.endArrow === false ? "none" : isOneOf(markerKinds, item.endMarker) ? item.endMarker : "arrow";
   const start: MarkerKind =
-    item.startArrow === false ? "none" : valid(item.startMarker) ? item.startMarker : item.startArrow ? "arrow" : "none";
+    item.startArrow === false ? "none" : isOneOf(markerKinds, item.startMarker) ? item.startMarker : item.startArrow ? "arrow" : "none";
   return { start, end };
 }
 // The properties that make a connector end show `kind`.

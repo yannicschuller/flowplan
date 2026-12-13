@@ -1,5 +1,6 @@
 "use client";
-import { useEffect, useRef, type InputHTMLAttributes } from "react";
+import { useSubscription } from "@/modules/ui/ui/effects";
+import { useCallback, useEffectEvent, useRef, type InputHTMLAttributes } from "react";
 
 // A settings field that saves what was typed on Enter, when it loses focus
 // and when it unmounts while it still has focus (a panel closed with Escape
@@ -14,17 +15,19 @@ export function DraftInput({
   onCommit: (text: string) => void;
 }) {
   const draft = useRef<string | null>(null);
-  const latest = useRef(onCommit);
-  useEffect(() => {
-    latest.current = onCommit;
-  });
-  const commit = useRef(() => {
+  const commit = useCallback(() => {
     if (draft.current === null) return;
     const text = draft.current;
     draft.current = null;
-    latest.current(text);
-  }).current;
-  useEffect(() => () => commit(), [commit]);
+    onCommit(text);
+  }, [onCommit]);
+  const finish = useEffectEvent(commit);
+  useSubscription(() => {
+    const pending = draft;
+    return () => {
+      if (pending.current !== null) finish();
+    };
+  }, []);
   return (
     <input
       {...props}

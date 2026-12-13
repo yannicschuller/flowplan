@@ -115,7 +115,7 @@ export function filePageUploads(options: {
         items = [...items, { key, name: file.name, size: file.size, loaded: 0, state: "waiting", place }];
       }
       changed();
-      void run();
+      run().catch(() => console.error("File upload queue failed"));
     },
     cancel,
     cancelAll() {
@@ -140,4 +140,4 @@ export const sendFilePage =
     sendWithProgress<Answer>("/api/upload", form, { headers: headers(), size, onProgress, onStatus });
 
 // Files of a drag from the computer (not pages or text dragged in the app).
-export const carriesFiles = (types: readonly string[] | DOMStringList) => Array.from(types as ArrayLike<string>).includes("Files");
+export const carriesFiles = (types: readonly string[] | DOMStringList) => Array.from(types).includes("Files");

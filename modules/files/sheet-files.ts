@@ -11,13 +11,14 @@ export const SHEET_PREVIEW_LIMIT = 20 * 1024 * 1024;
 export const SHEET_MAX_ROWS = 5000;
 export const SHEET_MAX_COLUMNS = 200;
 
-export type SheetKind = "csv" | "xlsx" | "xls" | "numbers";
+const extensions = ["csv", "xlsx", "xls", "numbers"] as const;
+export type SheetKind = (typeof extensions)[number];
 
 // By the name only, as for HTML files: browsers send differing types for
 // spreadsheets, and the preview reads the content itself.
 export function sheetKindOf(name: string): SheetKind | null {
-  const ext = /\.(csv|xlsx|xls|numbers)$/i.exec(name.trim())?.[1]?.toLowerCase();
-  return (ext as SheetKind | undefined) ?? null;
+  const normalized = name.trim().toLowerCase();
+  return extensions.find((ext) => normalized.endsWith(`.${ext}`)) ?? null;
 }
 export const isSheetName = (name: string) => sheetKindOf(name) !== null;
 // The files the viewer shows (an .xls is only downloaded).
@@ -80,7 +81,7 @@ export function filterRows(rows: readonly (readonly string[])[], query: string, 
 // Numbers as numbers ("1.5", "-3", "1e3", "2.000,5" stays text), else text
 // in natural order; empty cells always last.
 const NUMBER = /^[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?$/i;
-const collator = typeof Intl !== "undefined" ? new Intl.Collator(undefined, { numeric: true, sensitivity: "base" }) : null;
+const collator = globalThis.Intl !== undefined ? new Intl.Collator(undefined, { numeric: true, sensitivity: "base" }) : null;
 export function compareCells(a: string, b: string) {
   if (!a || !b) return a ? -1 : b ? 1 : 0;
   const x = a.trim(),

@@ -2,6 +2,7 @@ import { test, expect, type Browser, type Page } from "@playwright/test";
 import { randomUUID, randomBytes, createHash } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
 import { join } from "node:path";
+import { createdResult } from "../helpers/created-result";
 
 // "Zugang für jemanden anfragen" (#528, modules/workspaces/share-requests.ts) end to end:
 // a reader asks in the Share dialog for read access for a third person, the
@@ -35,7 +36,7 @@ async function as(browser: Browser, token: string) {
   });
   return page;
 }
-const post = async (page: Page, data: Record<string, unknown>) => {
+const post = async <Input extends { action: string }>(page: Page, data: Input) => {
   const response = await page.request.post("/api/command", { headers: { origin }, data });
   expect(response.ok(), await response.text()).toBe(true);
   return await response.json();
@@ -53,10 +54,10 @@ test("a reader asks for access for someone, the owner approves in the inbox, the
   const errors: string[] = [];
   const owner = await as(browser, ada.token);
   owner.on("pageerror", (e) => errors.push(e.message));
-  const workspace = (await post(owner, { action: "workspace.create", name: `Familie ${testInfo.project.name}` })).id as string;
+  const workspace = createdResult(await post(owner, { action: "workspace.create", name: `Familie ${testInfo.project.name}` })).id;
   const boot = await (await owner.request.get(`/api/bootstrap?workspace=${workspace}`)).json();
   const title = `Reiseversicherung ${Date.now()}`;
-  const pageId = (await post(owner, { action: "page.create", workspaceId: workspace, spaceId: boot.spaces[0].id, title, kind: "document" })).id as string;
+  const pageId = createdResult(await post(owner, { action: "page.create", workspaceId: workspace, spaceId: boot.spaces[0].id, title, kind: "document" })).id;
   // Rita is a member who may only read this page.
   const db = database();
   db.prepare("INSERT INTO members(workspace_id,user_id,role) VALUES(?,?,?)").run(workspace, rita.id, "viewer");

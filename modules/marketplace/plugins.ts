@@ -34,7 +34,8 @@ import {
   validatePluginSettings,
   type PluginManifest,
 } from "../document-model/plugin-protocol";
-import type { Field, Identity, Page } from "@/modules/shared/types";
+import type { CommandRunner } from "@/modules/platform/command-runner";
+import type { Field, Identity, Page, Row } from "@/modules/shared/types";
 
 const uuid = z.uuid();
 type PluginRow = {
@@ -76,10 +77,10 @@ export function manifestUrl(raw: string) {
   return url;
 }
 export async function originAllowed(origin: string) {
-  if (!/^https:\/\//.test(origin)) return false;
+  if (!String(origin).startsWith("https://")) return false;
   return envPluginOrigins().includes(origin) || (await instanceSettings()).pluginsAnyOrigin;
 }
-export function parseManifest(json: unknown): PluginManifest {
+export function parseManifest(json: Parameters<typeof pluginManifestSchema.safeParse>[0]): PluginManifest {
   const parsed = pluginManifestSchema.safeParse(json);
   if (!parsed.success) {
     const issue = parsed.error.issues[0];
@@ -151,7 +152,7 @@ async function workspacePlugins(workspaceId: string, enabledOnly: boolean): Prom
     .where(and(eq(pluginsTable.workspace_id, workspaceId), enabledOnly ? eq(pluginsTable.enabled, 1) : undefined))
     .orderBy(asc(pluginsTable.created_at));
 }
-async function requirePlugin(pluginId: unknown) {
+async function requirePlugin(pluginId: Parameters<typeof uuid.parse>[0]) {
   const [row]: (PluginRow | undefined)[] = await orm.select().from(pluginsTable).where(eq(pluginsTable.id, uuid.parse(pluginId)));
   if (!row) throw new HttpError(404, "Block-Erweiterung nicht gefunden.");
   return row;
@@ -179,10 +180,10 @@ async function grantPermissions(user: Identity, workspaceId: string, manifest: P
   return [...plain, ...[...new Set(databases)].map(databasePermission)];
 }
 
-export async function registerPlugin(user: Identity, input: unknown) {
-  const b = z
-    .object({ workspaceId: uuid, url: z.string().trim().min(8).max(2000), databases: z.array(uuid).max(20).optional() })
-    .parse(input);
+const registration = z.object({ workspaceId: uuid, url: z.string().trim().min(8).max(2000), databases: z.array(uuid).max(20).optional() });
+
+export async function registerPlugin(user: Identity, input: Parameters<typeof registration.parse>[0]) {
+  const b = registration.parse(input);
   if (user.apiScope) throw new HttpError(403, "Mit einem API-Token nicht erlaubt.");
   if (user.demo) throw new HttpError(403, "In der Demo nicht verfügbar. Registriere dich, um das zu nutzen.");
   await requireMember(user, b.workspaceId, "owner");
@@ -253,7 +254,7 @@ export async function pluginsForPage(user: Identity, pageId: string) {
   };
 }
 
-export async function updatePlugin(user: Identity, input: Record<string, unknown>) {
+export async function updatePlugin(user: Identity, input: Parameters<CommandRunner>[1]) {
   const row = await requirePlugin(input.pluginId);
   await requireMember(user, row.workspace_id, "owner");
   const b = z
@@ -275,7 +276,7 @@ export async function updatePlugin(user: Identity, input: Record<string, unknown
   await audit(user.id, "plugin.update", row.id, JSON.stringify({ enabled: b.enabled, public: b.public }));
   return pluginView(await requirePlugin(row.id));
 }
-export async function deletePlugin(user: Identity, input: Record<string, unknown>) {
+export async function deletePlugin(user: Identity, input: Parameters<CommandRunner>[1]) {
   const row = await requirePlugin(input.pluginId);
   await requireMember(user, row.workspace_id, "owner");
   await orm.delete(pluginsTable).where(eq(pluginsTable.id, row.id));
@@ -299,7 +300,7 @@ export async function publicPlugin(token: string, pluginId: string) {
 
 // The "query" request of a frame: records of a granted database, with the
 // reader's own rights – hidden records and properties stay hidden.
-export async function queryPluginDatabase(user: Identity, input: Record<string, unknown>) {
+export async function queryPluginDatabase(user: Identity, input: Parameters<CommandRunner>[1]) {
   const b = z
     .object({ pluginId: uuid, pageId: uuid, databaseId: uuid, limit: z.coerce.number().int().min(1).max(MAX_QUERY_ROWS).optional() })
     .parse(input);
@@ -316,7 +317,7 @@ export async function queryPluginDatabase(user: Identity, input: Record<string, 
   // Below a journal behind a PIN: closed until the reader enters it.
   await requireUnlocked(user, source);
   const [database] = await orm.select({ fields: databasesTable.fields }).from(databasesTable).where(eq(databasesTable.page_id, source.id));
-  const stored = JSON.parse(String(database?.fields || "[]")) as Field[];
+  const stored: Field[] = JSON.parse(String(database?.fields || "[]"));
   const fields = await visibleFields(user, source, stored);
   const shown = new Set(fields.map((f) => f.id));
   const records = (await visibleRows(
@@ -326,14 +327,17 @@ export async function queryPluginDatabase(user: Identity, input: Record<string, 
       .select({ id: rowsTable.id, access: rowsTable.access, created_by: rowsTable.created_by, cells: rowsTable.cells })
       .from(rowsTable)
       .where(eq(rowsTable.page_id, source.id))
-      .orderBy(asc(rowsTable.position))).map((r) => ({ ...r, cells: JSON.parse(r.cells) as Record<string, unknown> })),
+      .orderBy(asc(rowsTable.position))).map((r) => {
+        const cells: Row["cells"] = JSON.parse(r.cells);
+        return { ...r, cells };
+      }),
   )).slice(0, b.limit || 50);
   return {
     database: { id: source.id, title: source.title },
-    fields: fields.map((f) => ({ id: f.id, name: f.name, type: f.type, ...(f.options ? { options: f.options } : {}) })),
+    fields: fields.map((f) => ({ id: f.id, name: f.name, type: f.type, ...(!!f.options && { options: f.options }) })),
     rows: records.map((r) => ({
       id: r.id,
-      cells: Object.fromEntries(Object.entries(r.cells as Record<string, unknown>).filter(([key]) => shown.has(key))),
+      cells: Object.fromEntries(Object.entries(r.cells).filter(([key]) => shown.has(key))),
     })),
   };
 }

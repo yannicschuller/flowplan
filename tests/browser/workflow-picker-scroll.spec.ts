@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { createdResult } from "../helpers/created-result";
 
 // #182: picking a placeholder took the workflow builder down in the desktop
 // app (Electron 45, Chrome 156) – newer Chromium returns a Promise from
@@ -14,10 +15,12 @@ test("a placeholder picked with the mouse while scroll methods return a Promise"
   await context.addInitScript(() => {
     for (const name of ["scrollIntoView", "scrollTo", "scrollBy"] as const) {
       const own = Element.prototype[name] as (...args: unknown[]) => void;
-      (Element.prototype as unknown as Record<string, unknown>)[name] = function (this: Element, ...args: unknown[]) {
-        own.apply(this, args);
-        return Promise.resolve();
-      };
+      Object.assign(Element.prototype, {
+        [name]: function (this: Element, ...args: unknown[]) {
+          own.apply(this, args);
+          return Promise.resolve();
+        },
+      });
     }
   });
   const errors: string[] = [];
@@ -26,13 +29,13 @@ test("a placeholder picked with the mouse while scroll methods return a Promise"
 
   await page.request.post("/api/auth/demo", { headers: { origin } });
   const boot = await (await page.request.get("/api/bootstrap")).json();
-  const command = async (data: Record<string, unknown>) => {
+  const command = async <Input extends { action: string }>(data: Input) => {
     const response = await page.request.post("/api/command", { headers: { origin }, data });
     expect(response.ok(), await response.text()).toBe(true);
     return response.json();
   };
   const where = { workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id };
-  const workflow = (await command({ action: "page.create", ...where, title: "Platzhalter 182", kind: "workflow" })).id as string;
+  const workflow = createdResult(await command({ action: "page.create", ...where, title: "Platzhalter 182", kind: "workflow" })).id;
   await page.goto(`/#page=${workflow}`);
   expect(await page.evaluate(() => (document.body.scrollIntoView({ block: "nearest" }) as unknown) instanceof Promise)).toBe(true);
   const welcome = page.getByRole("dialog", { name: "Willkommen bei K-Note" });
@@ -56,7 +59,7 @@ test("a placeholder picked with the mouse while scroll methods return a Promise"
   await expect(panel.getByRole("heading", { name: "KI: Eigene Anweisung" })).toBeVisible();
   // Inserted, in the display form.
   await expect
-    .poll(() => panel.locator(".wf-template textarea, .wf-template input").evaluateAll((fields) => fields.map((f) => (f as HTMLInputElement).value).join("\n")))
+    .poll(() => panel.locator(".wf-template textarea, .wf-template input").evaluateAll((fields: (HTMLTextAreaElement | HTMLInputElement)[]) => fields.map((f) => f.value).join("\n")))
     .toContain("{{Neue Seite.");
   await expect(panel.getByRole("alert")).toHaveCount(0);
   expect(errors).toEqual([]);

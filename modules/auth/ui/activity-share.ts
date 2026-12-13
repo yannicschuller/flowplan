@@ -32,21 +32,21 @@ export const ROLE_WAIT_MS = 2_000;
 // A hidden tab is open, but nobody is using it.
 const HIDDEN_IDLE_MS = EVERY_MS * 2;
 
-export type ActivityEnv = {
+export type ActivityEnv<Timer = unknown> = {
   now: () => number;
   visible: () => boolean;
   // Sends the ping; resolves with the answer's status (null: no answer).
   ping: (idleMs: number) => Promise<number | null>;
   // The session ended (401).
   ended: () => void;
-  setTimeout: (fn: () => void, ms: number) => unknown;
-  clearTimeout: (t: unknown) => void;
+  setTimeout: (fn: () => void, ms: number) => Timer;
+  clearTimeout: (t: Timer) => void;
   tab?: string;
   // The tab's scope for the live stream (tests: LiveEnv.scope).
   scope?: object;
 };
 
-export function startActivityPing(userId: string, workspaceId: string, env: ActivityEnv) {
+export function startActivityPing<Timer>(userId: string, workspaceId: string, env: ActivityEnv<Timer>) {
   const tab = env.tab ?? Math.random().toString(36).slice(2);
   let usedAt = env.now(),
     sentAt = -Infinity,
@@ -54,8 +54,8 @@ export function startActivityPing(userId: string, workspaceId: string, env: Acti
     heardAt = env.now(),
     ended = false,
     role: ActivityRole | null = null,
-    loop: unknown = null,
-    soon: unknown = null;
+    loop: Timer | null = null,
+    soon: Timer | null = null;
   // The other tabs' last uses (leading tab only).
   const others = new Map<string, { at: number; visible: boolean }>();
   const idleOf = (at: number, visible: boolean, now: number) => (visible ? now - at : Math.max(now - at, HIDDEN_IDLE_MS));
@@ -74,15 +74,13 @@ export function startActivityPing(userId: string, workspaceId: string, env: Acti
     const now = env.now();
     sentAt = now;
     if (role === "lead") link.post({ kind: "pinged" });
-    void env
-      .ping(idle(now))
-      .then((status) => {
-        if (status !== 401 || ended) return;
-        ended = true;
-        stopTimers();
-        env.ended();
-      })
-      .catch(() => {});
+    const received = (status: number | null) => {
+      if (status !== 401 || ended) return;
+      ended = true;
+      stopTimers();
+      env.ended();
+    };
+    env.ping(idle(now)).then(received, () => received(null));
   };
   const report = () => {
     if (ended || role !== "follow") return;

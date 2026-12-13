@@ -1,3 +1,4 @@
+import { z } from "zod";
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import { test } from "node:test";
@@ -5,18 +6,19 @@ import { resolveSpec, scanImports } from "../scripts/modules/boundaries.mjs";
 import { loadCatalog, loadedCatalog } from "../modules/templates/template-catalog-client";
 
 test("only the catalog client and the date resolver load with the workspace shell", () => {
-  const files = new Set(readdirSync("modules", { recursive: true }).map((name) => `modules/${name}`));
+  const files = new Set(readdirSync("modules", { recursive: true }).map((name) => `modules/${String(name)}`));
   const shell = "modules/app-shell/ui/workspace-app.tsx";
   const client = "modules/templates/template-catalog-client.ts";
   const eager = new Set([shell]);
   const lazy: string[] = [];
+  const modulePath = z.string();
   // Follow static imports and re-exports, including the offline database builder.
   for (const file of eager) {
     if (!/\.[jt]sx?$/.test(file)) continue;
     for (const { kind, spec, via } of scanImports(readFileSync(file, "utf8"))) {
       if (kind !== "runtime" || !spec) continue;
-      const target = resolveSpec(files, file, spec);
-      if (typeof target !== "string") continue;
+      const target = modulePath.safeParse(resolveSpec(files, file, spec)).data;
+      if (target === undefined) continue;
       if (via === "import()") {
         if (/\/(template-catalogs|saved-templates)\.tsx?$/.test(target)) lazy.push(`${file} -> ${target}`);
       } else if (via !== "new URL") eager.add(target);

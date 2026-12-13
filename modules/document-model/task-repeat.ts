@@ -23,7 +23,7 @@ export const TASK_REPEAT_FREQS = ["daily", "weekly", "monthly", "yearly"] as con
 export type TaskRepeatFreq = (typeof TASK_REPEAT_FREQS)[number];
 export type TaskRepeat = { freq: TaskRepeatFreq; interval: number; weekdays?: number[]; day?: number; done?: boolean };
 
-const isFreq = (value: unknown): value is TaskRepeatFreq => (TASK_REPEAT_FREQS as readonly string[]).includes(value as string);
+const isFreq = (value: string | undefined): value is TaskRepeatFreq => TASK_REPEAT_FREQS.some((entry) => entry === value);
 
 // A checked, normalised rule (null when it is none).
 export function normalizeTaskRepeat(rule: Partial<TaskRepeat> | null | undefined): TaskRepeat | null {

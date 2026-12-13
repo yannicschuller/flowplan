@@ -22,6 +22,7 @@
 // text.tsx, never as HTML); e-mails get escaped HTML (notifyHtml); push,
 // chat apps, widgets and the API read the plain text (notifyPlain), stored
 // as the notification's body as before.
+import { z } from "zod";
 import { NOTIFY_TEXT, type Clean, tidy, templateRuns, cleanNotifyMessage } from "@/modules/shared/notify-template";
 export { NOTIFY_TEXT, hasNotifyMarkup, type Piece, templatePieces, templateRuns, runsTemplate, cleanNotifyMessage } from "@/modules/shared/notify-template";
 import { escapeInline, isAtom, mergeRuns, parseInline, safeHref, serializeInline, type InlineRun } from "@/modules/shared/inline-markdown";
@@ -85,13 +86,13 @@ export function renderNotifyRuns(message: string, options: { template: boolean; 
 export const notifyMarkup = (runs: InlineRun[]) => serializeInline(runs, NOTIFY_TEXT);
 // Plain text in the Markdown of a notification (a title, a record's name).
 export const notifyEscape = (text: string) => escapeInline(text, NOTIFY_TEXT);
-export const parseNotify = (markup: unknown) => tidy(parseInline(markup, NOTIFY_TEXT));
+export const parseNotify = (markup: Parameters<typeof parseInline>[0]) => tidy(parseInline(markup, NOTIFY_TEXT));
 
 // The plain text (push, chat apps, widgets, the API): a formula as its
 // LaTeX, a mention as "@Name", a link as "label (address)" unless the
 // label is the address.
 export function notifyPlain(input: string | InlineRun[]): string {
-  const runs = typeof input === "string" ? parseNotify(input) : input;
+  const runs = Array.isArray(input) ? input : parseNotify(input);
   let out = "";
   for (let i = 0; i < runs.length; ) {
     const href = runs[i].href;
@@ -145,13 +146,15 @@ export { isAtom };
 
 // The messages of a workflow's "Notify a person" steps, cleaned for
 // storing (activating, a draft from the API, the AI's workflows).
-export function cleanNotifyGraph<G extends { nodes: { type: string; config: Record<string, unknown> }[] }>(graph: G, options: Clean = {}): G {
+const notifyText = z.string();
+export function cleanNotifyGraph<G extends { nodes: { type: string; config: { message?: unknown; kind?: unknown } }[] }>(graph: G, options: Clean = {}): G {
   return {
     ...graph,
-    nodes: graph.nodes.map((n) =>
-      n.type === "notify.person" && typeof n.config?.message === "string"
-        ? { ...n, config: { ...n.config, message: cleanNotifyMessage(n.config.message, { ...options, template: n.config.kind !== "automation" }) } }
-        : n,
-    ),
+    nodes: graph.nodes.map((n) => {
+      if (n.type !== "notify.person") return n;
+      const message = notifyText.safeParse(n.config?.message);
+      if (!message.success) return n;
+      return { ...n, config: { ...n.config, message: cleanNotifyMessage(message.data, { ...options, template: n.config.kind !== "automation" }) } };
+    }),
   };
 }

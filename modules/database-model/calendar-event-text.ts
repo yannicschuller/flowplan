@@ -10,12 +10,13 @@
 //
 // Client-safe (the view settings show a preview); the values a reader may
 // see are gathered on the server (modules/calendar/calendar-event-context.ts).
+import { z } from "zod";
 import { eventTextStyles, type EventTextConfig } from "@/modules/shared/event-text-schema";
 export { ATTENDEE_SOURCES, eventTextStyles, eventTextSchema, type EventTextConfig } from "@/modules/shared/event-text-schema";
 import { cellLabel, type CellLabelContext } from "./cell-label";
 import { cellText } from "@/modules/shared/cell-text";
-import { isEmptyValue } from "./empty-value";
-import type { Field } from "@/modules/shared/types";
+import { isCellText, isEmptyValue } from "./empty-value";
+import type { Field, Row } from "@/modules/shared/types";
 
 export const MAX_ATTENDEES = 100;
 export type EventTextStyle = (typeof eventTextStyles)[number];
@@ -50,8 +51,8 @@ const EMAIL = /^[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]{1,64}@[A-Za-z0-9](?:[A-Za-z0-9-]
 export const validEmail = (value: string) => value.length <= 254 && EMAIL.test(value) && !value.startsWith(".") && !value.includes("..");
 // The entries of an e-mail cell: one or several addresses, separated by
 // commas, semicolons or line breaks.
-export function emailTokens(value: unknown): string[] {
-  if (typeof value !== "string") return [];
+export function emailTokens(value: Row["cells"][string]): string[] {
+  if (!isCellText(value)) return [];
   return value
     .split(/[,;\r\n]+/)
     .map((entry) => entry.trim())
@@ -87,15 +88,15 @@ export function cut(s: string, max: number) {
 // The values of a cell as plain text, one per entry of a list (tags, people,
 // related records); empty ones are left out, and so are related records
 // the reader cannot see.
-export function eventValues(field: Field, value: unknown, ctx: CellLabelContext = {}): string[] {
+export function eventValues(field: Field, value: Row["cells"][string], ctx: CellLabelContext = {}): string[] {
   if (isEmptyValue(value, field.type)) return [];
   if (field.type === "checklist" && Array.isArray(value)) {
-    const items = value.filter((item) => item && typeof item === "object") as { done?: boolean }[];
+    const items = value.filter((item): item is { done?: unknown } => z.util.isObject(item) || Array.isArray(item));
     return items.length ? [`${items.filter((item) => item.done).length}/${items.length}`] : [];
   }
   if (field.type === "relation" && ctx.related) {
     const known = new Set((ctx.related[field.relationPage || ""] || []).map((r) => r.id));
-    value = (Array.isArray(value) ? value : [value]).filter((id) => typeof id === "string" && known.has(id));
+    value = (Array.isArray(value) ? value : [value]).filter((id) => isCellText(id) && known.has(id));
   }
   const entries = LIST_TYPES.has(field.type) ? (Array.isArray(value) ? value : [value]) : [value];
   return entries

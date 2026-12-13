@@ -16,6 +16,7 @@
 // the target, and with a form its token – only when they may fill it in
 // (a public form: everyone signed in; a members-only one: the members of
 // its workspace). Otherwise the menu says so instead of opening a 404.
+import { z } from "zod";
 import { HttpError } from "@/modules/platform/http-error";
 import { eq } from "drizzle-orm";
 import { all, one } from "@/modules/platform/db";
@@ -32,7 +33,7 @@ import type { Identity, Page, View } from "@/modules/shared/types";
 
 export type FeedbackFormRef = { pageId: string; viewId: string };
 export type FeedbackFormProblem = "page gone" | "not a form" | "form disabled" | "forms off";
-type FormRow = { token: string | null; enabled: number; internal: number };
+type FormRow = Pick<typeof formsTable.$inferSelect, "token" | "enabled" | "internal">;
 
 type Resolved = { page: Page; view: View; form: FormRow } | { problem: FeedbackFormProblem; page?: Page };
 
@@ -45,13 +46,13 @@ async function resolveForm(ref: FeedbackFormRef | null): Promise<Resolved> {
   const [db] = await orm.select({ views: databasesTable.views }).from(databasesTable).where(eq(databasesTable.page_id, page.id)).limit(1);
   let views: View[] = [];
   try {
-    views = db ? (JSON.parse(db.views) as View[]) : [];
+    views = db ? JSON.parse(db.views) : [];
   } catch {}
   const view = Array.isArray(views) ? views.find((v) => v?.id === ref.viewId) : undefined;
   if (!view || view.type !== "form") return { problem: "not a form", page };
   if (await moduleOff("forms")) return { problem: "forms off", page };
   const f = formsTable;
-  const form = (await orm.select({ token: f.token, enabled: f.enabled, internal: f.internal }).from(f).where(eq(f.page_id, page.id)).limit(1))[0] as FormRow | undefined;
+  const [form] = await orm.select({ token: f.token, enabled: f.enabled, internal: f.internal }).from(f).where(eq(f.page_id, page.id)).limit(1);
   if (!form?.token || !form.enabled || (!form.internal && (await inPinJournal({ id: page.id })))) return { problem: "form disabled", page };
   return { page, view, form };
 }
@@ -109,12 +110,12 @@ export async function feedbackFormChoices(admin: Identity) {
   for (const row of rows) {
     let views: View[] = [];
     try {
-      views = JSON.parse(row.views) as View[];
+      views = JSON.parse(row.views);
     } catch {}
     const forms = Array.isArray(views) ? views.filter((v) => v?.type === "form") : [];
     if (!forms.length) continue;
     const { views: _views, workspace_name, ...page } = row;
-    if (!(await pageRole(admin, page as Page))) continue;
+    if (!(await pageRole(admin, page))) continue;
     for (const v of forms) out.push({ pageId: row.id, viewId: v.id, title: row.title, view: v.name, workspace: workspace_name });
   }
   return out.slice(0, 500);
@@ -123,12 +124,17 @@ export async function feedbackFormChoices(admin: Identity) {
 // Before admin.settings saves (modules/api/api.ts) and before the settings file's
 // import (modules/admin-console/settings-file.ts): a chosen form must be one this
 // administrator can read, a form view, and enabled. "form" needs a form.
-export async function feedbackSettingsInput(admin: Identity, input: unknown) {
-  if (!input || typeof input !== "object") return input;
-  const next = input as Record<string, unknown>;
+const feedbackFields = z.custom<{ feedback?: unknown; feedbackForm?: unknown }>((value) => z.util.isObject(value) || Array.isArray(value));
+const formReference = z.custom<FeedbackFormRef>((value) => {
+  if (!z.util.isObject(value) && !Array.isArray(value)) return false;
+  return "pageId" in value && z.string().safeParse(value.pageId).success && "viewId" in value && z.string().safeParse(value.viewId).success;
+});
+export async function feedbackSettingsInput(admin: Identity, input: Parameters<typeof feedbackFields.safeParse>[0]) {
+  const next = feedbackFields.safeParse(input).data;
+  if (!next) return input;
   if ("feedbackForm" in next && next.feedbackForm !== null) {
-    const ref = next.feedbackForm as Partial<FeedbackFormRef> | undefined;
-    if (!ref || typeof ref !== "object" || typeof ref.pageId !== "string" || typeof ref.viewId !== "string") throw new HttpError(400, "Ungültige Eingabe.");
+    const ref = formReference.safeParse(next.feedbackForm).data;
+    if (!ref) throw new HttpError(400, "Ungültige Eingabe.");
     const resolved = await resolveForm({ pageId: ref.pageId, viewId: ref.viewId });
     if ("problem" in resolved || !(await pageRole(admin, resolved.page))) {
       const problem = "problem" in resolved ? resolved.problem : "page gone";

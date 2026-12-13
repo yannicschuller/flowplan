@@ -80,7 +80,7 @@ export function estimateStats(values: string[], deck: string[]): EstimateStats {
     median: string | null = null,
     suggestion: string | null = null;
   if (allNumeric) {
-    const sorted = (numbers as number[]).slice().sort((a, b) => a - b);
+    const sorted = numbers.slice().sort((a, b) => a - b);
     average = Math.round((sorted.reduce((s, n) => s + n, 0) / sorted.length) * 10) / 10;
     const mid = sorted.length / 2;
     const m = sorted.length % 2 ? sorted[Math.floor(mid)] : (sorted[mid - 1] + sorted[mid]) / 2;

@@ -3,6 +3,8 @@
 // task.delete), a record in its database (row.update, row.repeat, row.delete,
 // task.complete as the widgets do it). Shown at once (modules/tasks/optimistic.ts);
 // a refusal puts the row back as it was and the toast shows the server's message.
+import { util } from "zod";
+import { errorText } from "@/modules/platform/error-message";
 import { useState, type Dispatch, type RefObject, type SetStateAction } from "react";
 import { api } from "@/modules/ui/ui/ui";
 import { showUndo } from "@/modules/ui/ui/toast";
@@ -18,7 +20,6 @@ import { useT } from "@/modules/i18n/ui/i18n";
 import { recordKey, sameRecord, sameTask, taskKey, today, type Others, type Task } from "./my-tasks-data";
 import type { RecordsResult, TaskRecord } from "./my-records";
 
-const errorText = (e: unknown) => (e as Error).message;
 const zone = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
 
 export function useTaskActions({
@@ -61,7 +62,7 @@ export function useTaskActions({
   // Lets the struck-through task be seen briefly, then folds it away.
   async function foldAway(key: string) {
     const el = list.current?.querySelector<HTMLElement>(`li[data-task-key="${CSS.escape(key)}"]`);
-    if (!el || prefersReducedMotion() || typeof el.animate !== "function") return;
+    if (!el || prefersReducedMotion() || util.getParsedType(el.animate) !== "function") return;
     await new Promise((resolve) => setTimeout(resolve, 350));
     if (!el.isConnected) return;
     el.style.overflow = "clip";
@@ -74,7 +75,9 @@ export function useTaskActions({
         { duration: DURATION.slow, easing: EASE_OUT, fill: "forwards" },
       )
       // Cancelled (the row was drawn anew): the reload follows anyway.
-      .finished.catch(() => {});
+      .finished.catch((error) => {
+        if (!(error instanceof DOMException && error.name === "AbortError")) console.warn("Task fold animation failed", errorText(error));
+      });
   }
   const putTask = (task: Task, value: Partial<Task>) => {
     setTasks((all) => all?.map((x) => (sameTask(x, task) ? { ...x, ...value } : x)) || null);
@@ -86,9 +89,9 @@ export function useTaskActions({
   // `leaving`: ticked off while completed ones are hidden – it folds away first.
   // `sent`: once the server has taken it; `reminders`: the bells and "Meine
   // Erinnerungen" show a done task's reminder paused (#1025), after the reload.
-  const send = async (
+  const send = async <Result>(
     key: string,
-    step: { apply: () => void; undo: () => void; commit: () => Promise<unknown>; reload: () => Promise<void>; leaving?: boolean; sent?: () => void; reminders?: boolean },
+    step: { apply: () => void; undo: () => void; commit: () => Promise<Result>; reload: () => Promise<void>; leaving?: boolean; sent?: () => void; reminders?: boolean },
   ) => {
     const leaving = !!step.leaving;
     setBusy(key);
@@ -135,7 +138,7 @@ export function useTaskActions({
       sent: () => {
         if (!ticking) return;
         const where = taskTarget(task);
-        const back = { kind: "task.update", ...where, status: task.status ?? "open", ...(task.repeat ? { repeat: task.repeat } : {}) };
+        const back = { kind: "task.update", ...where, status: task.status ?? "open", ...(!!task.repeat && { repeat: task.repeat }) };
         undo.remember(task.text || t("Ohne Text", "No text"), [key], task.repeat ? [{ kind: "task.delete", ...where, index: task.index + 1 }, back] : [back]);
       },
       apply: () => putTask(task, applied),
@@ -146,7 +149,7 @@ export function useTaskActions({
           ...taskTarget(task),
           ...patch,
           // A task repeating "nach Erledigung" counts from my today.
-          ...((patch.checked || patch.status === "done") && task.repeat ? { today: today() } : {}),
+          ...((patch.checked || patch.status === "done") && !!task.repeat && { today: today() }),
         }),
       reload: reloadTasks,
     });
@@ -281,7 +284,7 @@ export function useTaskActions({
   // the date property its rule moves (else its due date property), with
   // its version – the same checks as in the editor and the record view.
   // Resolves whether it was saved (the dialog stays open otherwise).
-  const saved = async (key: string, commit: () => Promise<unknown>, reload: () => Promise<void>) => {
+  const saved = async <Result>(key: string, commit: () => Promise<Result>, reload: () => Promise<void>) => {
     setBusy(key);
     try {
       await commit();

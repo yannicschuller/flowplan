@@ -1,4 +1,5 @@
 import { escapeInline, isFormattedText } from "@/modules/shared/inline-markdown";
+import { isCellText } from "@/modules/database-model/empty-value";
 import { personIds } from "@/modules/database-model/person-values";
 import { requireModule } from "@/modules/feature-modules/instance-modules";
 import { z } from "zod";
@@ -30,7 +31,7 @@ import {
   type FormConfig,
 } from "@/modules/database-model/form-settings";
 import { answerText, answersByName, fillPlaceholders } from "@/modules/database-model/form-logic";
-import type { Identity, Field, Page } from "@/modules/shared/types";
+import type { Identity, Field, Page, Row } from "@/modules/shared/types";
 import { emitWebhook } from "@/modules/notifications/webhooks";
 import { rowCreated } from "@/modules/workflows/automations";
 import { contentLocale, ct } from "@/modules/platform/content-locale";
@@ -38,26 +39,28 @@ import { translate } from "@/modules/i18n/i18n";
 import { mailConfig, queueFormConfirmationMail } from "@/modules/notifications/mail";
 import { allow, mailAllowed } from "@/modules/platform/action-limits";
 import { withDefaults } from "@/modules/database-model/field-defaults";
-import { formSettings } from "./form-settings-read";
+import { formSettings, type FormSettings } from "./form-settings-read";
 
 export { formSettings, type FormSettings } from "./form-settings-read";
 export async function getForm(token: string, user: Identity | null) {
   // Forms switched off for the instance (#386): every form is closed – the
   // public page, its answers, drafts, suggestions and fonts.
   await requireModule("forms");
-  const [f] = (await orm
+  const [stored] = await orm
     .select({ ...getTableColumns(formsTable), title: pagesTable.title, workspace_id: pagesTable.workspace_id })
     .from(formsTable)
     .innerJoin(pagesTable, eq(pagesTable.id, formsTable.page_id))
     .where(and(eq(formsTable.token, token), eq(formsTable.enabled, 1), isNull(pagesTable.deleted_at)))
-    .limit(1)) as {
+    .limit(1);
+  const f: Pick<Page, "title" | "workspace_id"> & Pick<FormSettings, "internal" | "anonymous"> & {
     page_id: string;
-    title: string;
-    workspace_id: string;
-    internal: number;
-    anonymous: number;
     config: string;
-  }[];
+  } = stored && {
+    ...stored,
+    workspace_id: stored.workspace_id!,
+    internal: stored.internal!,
+    anonymous: stored.anonymous!,
+  };
   // A public form of a database in a journal with a PIN stays closed.
   if (!f || (!f.internal && await inPinJournal({ id: f.page_id }))) throw new HttpError(404, "Formular nicht gefunden.");
   // A public form is a public link (#836): closed while publishing is off
@@ -114,7 +117,7 @@ async function exists(table: PgTable, where: SQL | undefined) {
 // The properties of a page's database, or undefined without a database.
 export async function databaseFields(pageId: string): Promise<Field[] | undefined> {
   const [db] = await orm.select({ fields: databasesTable.fields }).from(databasesTable).where(eq(databasesTable.page_id, pageId)).limit(1);
-  return db && (JSON.parse(db.fields) as Field[]);
+  return db && JSON.parse(db.fields);
 }
 // A form whose database is gone is a server error (500), not a bad answer.
 async function requireDatabaseFields(pageId: string) {
@@ -138,12 +141,12 @@ async function relationChoices(user: Identity, fields: Field[]) {
     related[target.id] = (await visibleRows(
       user,
       target,
-      (await orm
+      await orm
         .select({ id: rowsTable.id, cells: rowsTable.cells, access: rowsTable.access, created_by: rowsTable.created_by })
         .from(rowsTable)
         .where(eq(rowsTable.page_id, target.id))
         .orderBy(asc(rowsTable.position))
-        .limit(1000)) as { id: string; cells: string; access: string; created_by: string }[],
+        .limit(1000),
     )).map((r) => ({
       id: r.id,
       cells: { title: cellText(JSON.parse(r.cells)[title]) },
@@ -166,7 +169,7 @@ function submissionPosition() {
 export async function saveFormSubmission(
   pageId: string,
   user: Identity | null,
-  values: Record<string, unknown>,
+  values: Row["cells"],
   memberSubmission = false,
   options: { confirm?: boolean; sender?: string } = {},
 ) {
@@ -228,8 +231,11 @@ export async function saveFormSubmission(
   // Answers are plain text: formatted text properties (#126) store them
   // escaped, so "*" or "_" stay as typed.
   const escaped = { ...result.cells };
-  for (const f of fields)
-    if (isFormattedText(f, fields) && typeof escaped[f.id] === "string") escaped[f.id] = escapeInline(escaped[f.id] as string);
+  for (const f of fields) {
+    if (!isFormattedText(f, fields)) continue;
+    const value = escaped[f.id];
+    if (isCellText(value)) escaped[f.id] = escapeInline(value);
+  }
   // Questions hidden or left empty get the property's default (#411); "Ersteller"
   // is the person who sends it (nobody for an anonymous answer).
   const stored = withDefaults(fields, escaped, { creator: form?.anonymous ? null : user?.id || null });
@@ -263,8 +269,9 @@ export async function saveFormSubmission(
   const [workspace] = await orm.select({ workspace_id: pagesTable.workspace_id }).from(pagesTable).where(eq(pagesTable.id, pageId)).limit(1);
   if (workspace) {
     const payload = { pageId, rowId: rid, cells: stored, anonymous: !!form?.anonymous };
-    await emitWebhook(workspace.workspace_id as string, "form.submitted", payload);
-    await emitWebhook(workspace.workspace_id as string, "row.created", payload);
+    const workspaceId = workspace.workspace_id!;
+    await emitWebhook(workspaceId, "form.submitted", payload);
+    await emitWebhook(workspaceId, "row.created", payload);
   }
   return { id: rid, cells, confirmed };
 }
@@ -291,7 +298,7 @@ async function notifyTeam(page: Page, config: FormConfig, rowId: string) {
 // who may see it.
 export async function notifyRecordReaders(page: Page, rowId: string, people: Identity[], body: string) {
   for (const person of people) {
-    const who = { ...person, groups: [], isAdmin: false } as Identity;
+    const who: Identity = { ...person, groups: [], isAdmin: false };
     if (!(await pageRole(who, page)) || (await hiddenRowIds(who, page)).has(rowId)) continue;
     await orm.insert(notificationsTable).values({ id: id(), user_id: person.id, body, page_id: page.id, row_id: rowId, kind: "guest" });
   }
@@ -304,7 +311,7 @@ export function fileCountText(t: ReturnType<typeof translate>, count: number) {
 
 // The first e-mail question answered with an address that has a domain with
 // a dot: where the confirmation and the customer portal link go.
-export function answeredEmail(fields: Field[], cells: Record<string, unknown>): string | undefined {
+export function answeredEmail(fields: Field[], cells: Row["cells"]): string | undefined {
   return fields
     .filter((f) => f.type === "email")
     .map((f) => String(cells[f.id] ?? "").trim())
@@ -321,7 +328,7 @@ const HOUR = 3_600_000;
 export async function confirmFormAnswer(
   pageId: string,
   user: Identity | null,
-  cells: Record<string, unknown>,
+  cells: Row["cells"],
   options: { sender?: string; anonymous?: boolean; ticketUrl?: string } = {},
 ) {
   const form = await formSettings(pageId);
@@ -396,9 +403,11 @@ export async function formDraft(token: string, user: Identity | null) {
     .from(formDraftsTable)
     .where(and(eq(formDraftsTable.page_id, form.page_id), eq(formDraftsTable.user_id, user!.id)))
     .limit(1);
-  return draft ? { cells: JSON.parse(draft.cells) as Record<string, unknown>, page: draft.page, updatedAt: draft.updated_at } : null;
+  if (!draft) return null;
+  const cells: Row["cells"] = JSON.parse(draft.cells);
+  return { cells, page: draft.page, updatedAt: draft.updated_at };
 }
-export async function saveFormDraft(token: string, user: Identity | null, input: unknown) {
+export async function saveFormDraft(token: string, user: Identity | null, input: Parameters<typeof draftInput.parse>[0]) {
   const form = await draftForm(token, user);
   if (!allow(`form-draft:${user!.id}`, 60, 60_000)) throw new HttpError(429, "Zu viele Entwürfe in kurzer Zeit. Bitte später erneut versuchen.");
   const b = draftInput.parse(input);

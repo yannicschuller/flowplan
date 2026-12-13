@@ -4,16 +4,16 @@
 // tasks from documents. Here are a record's row and the controls that only
 // apply to records – the database, a search and the saved views
 // (modules/tasks/cross-records.ts).
-import { useEffect, useRef, useState, type LiHTMLAttributes, type MouseEvent, type ReactNode } from "react";
+import { useSubscription } from "@/modules/ui/ui/effects";
+import { useRef, useState, type LiHTMLAttributes, type MouseEvent, type ReactNode } from "react";
 import { BookmarkSimple, CalendarBlank, Database, MagnifyingGlass, X } from "@phosphor-icons/react";
 import { choiceChipClass, type OptionColor } from "@/modules/database-model/option-colors";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { Select } from "@/modules/ui/ui/select";
 import { Avatar, PageIcon } from "@/modules/ui/ui/ui";
 import { dueLabel, dueState } from "@/modules/document-model/task-due";
-import type { CrossFilter } from "@/modules/tasks/cross-records";
+import type { CrossFilter, RecordStatuses } from "@/modules/tasks/cross-records";
 import type { TaskPropertiesOfDatabase, TaskPropertyValue } from "@/modules/tasks/my-task-properties";
-import type { RecordStatuses } from "@/modules/tasks/cross-records";
 import type { TaskMenuRow } from "./my-task-menu";
 import { TaskTitleEdit } from "./task-title-edit";
 import { PEOPLE, PEOPLE_MORE, RECORD_ROW, RECORD_ROW_COMPACT, ROW_CHECK, TASK_REPEAT } from "./task-classes";
@@ -152,11 +152,11 @@ export function RecordRow({
     if (opening.current) clearTimeout(opening.current);
     opening.current = null;
   };
-  useEffect(() => waitNoMore, []);
+  useSubscription(() => waitNoMore, []);
   const onTitle = (e: MouseEvent) => !!editTitle && e.target instanceof Element && !!e.target.closest(".my-record-title");
   const click = (e: MouseEvent) => {
     waitNoMore();
-    const pointer = (e.nativeEvent as PointerEvent).pointerType;
+    const pointer = "pointerType" in e.nativeEvent ? e.nativeEvent.pointerType : undefined;
     if (!onTitle(e) || e.detail === 0 || pointer === "touch") return onOpen();
     // The second click of a double click: the field opens instead.
     if (e.detail > 1) return;
@@ -339,7 +339,7 @@ export function RecordTools({
         <MagnifyingGlass size={14} aria-hidden="true" className="absolute left-2.5 text-muted-foreground pointer-events-none" />
         <input
           type="search"
-          className={`w-full py-0 pr-2.5 pl-[1.875rem] ${TOOL_FIELD}`}
+          className={`w-full py-0 pr-2.5 pl-7.5 ${TOOL_FIELD}`}
           aria-label={t("Einträge durchsuchen", "Search records")}
           placeholder={t("Einträge durchsuchen …", "Search records …")}
           value={query}
@@ -407,7 +407,7 @@ export function RecordViews({
           </button>
           <button
             type="button"
-            className="icon-button chip-remove w-[1.375rem] h-[1.375rem] ml-[-0.25rem] tasks-touch:size-10 tasks-touch:ml-[-0.5rem]"
+            className="icon-button chip-remove w-5.5 h-5.5 ml-[-0.25rem] tasks-touch:size-10 tasks-touch:ml-[-0.5rem]"
             aria-label={t(`Ansicht ${v.name} löschen`, `Delete view ${v.name}`)}
             onClick={() => onDelete(v)}
           >

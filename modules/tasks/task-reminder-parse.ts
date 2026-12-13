@@ -36,7 +36,8 @@ export function reminderToken(text: string): ReminderToken | null {
   TOKEN.lastIndex = 0;
   for (let m = TOKEN.exec(text); m; m = TOKEN.exec(text)) {
     const amount = m[2] ? Number(m[2]) : 0;
-    const offset = amount * (m[3] ? UNIT[m[3].toLowerCase() as keyof typeof UNIT] : 0);
+    const unit = m[3]?.toLowerCase();
+    const offset = amount * (unit === "m" || unit === "h" || unit === "d" ? UNIT[unit] : 0);
     if (offset > MAX_REMINDER_OFFSET) continue;
     const start = m.index + m[1].length;
     return { offset, start, end: start + m[0].length - m[1].length, raw: m[0].slice(m[1].length) };
@@ -84,7 +85,7 @@ export function quickReminder(text: string, context: { today: string; locale?: s
   if (!token) return null;
   const rest = withoutReminder(text, token);
   const found = tokens(rest, { today: context.today, locale: context.locale }).find((t) => t.kind === "date");
-  const value = found && typeof found.value === "object" && "date" in found.value ? found.value : null;
+  const value = found?.value instanceof Object && "date" in found.value ? found.value : null;
   const date = context.due || value?.date;
   if (!date) return null;
   const time = value?.time && (!context.due || context.due === value.date) ? value.time : undefined;

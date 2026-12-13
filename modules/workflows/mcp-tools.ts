@@ -21,10 +21,31 @@ const outputPaths = (fields: OutputField[], prefix = ""): string[] =>
 const id = (what: string) => z.uuid().describe(what);
 // `openWorld`: the tool reaches beyond Flowplan (the AI provider, e-mail,
 // chat, HTTP) – MCP's openWorldHint.
-export type WorkflowTool = { name: string; title: string; description: string; input: z.ZodObject; write: boolean; openWorld?: boolean; thirdParty?: boolean; run: (user: Identity, args: never) => unknown };
+export type WorkflowTool = { name: string; title: string; description: string; input: z.ZodObject; write: boolean; openWorld?: boolean; thirdParty?: boolean; run: (user: Identity, args: never) => Promise<object> };
 
 const GRAPH_HELP =
   'Graph JSON (format "flowplan.workflow", version 1): {"nodes":[{"id":"n_abc123","type":"trigger.manual","label":"Start","config":{}}],"edges":[{"id":"e_1","from":{"node":"n_abc123","port":"out"},"to":{"node":"n_def456","port":"in"}}]}. Node ids n_ + 6–12 of [a-z0-9], unique labels without . | { } [ ]; types and config keys from get_workflow_catalog; placeholders {{<node id>.<output>}}.';
+
+const testInput = z.object({
+  pageId: id("Page ID of the workflow"),
+  mode: z.literal("dry").optional().describe("Only \"dry\": over MCP a test never acts"),
+  nodeId: z.string().max(40).optional().describe("Trigger node (default: the first)"),
+  data: z
+    .union([
+      z.object({ kind: z.literal("sample") }),
+      z.object({ kind: z.literal("last") }),
+      z.object({ kind: z.literal("record"), rowId: z.uuid() }),
+      z.object({ kind: z.literal("page"), pageId: z.uuid() }),
+      z.object({ kind: z.literal("custom"), output: z.record(z.string(), z.unknown()) }),
+    ])
+    .optional(),
+});
+
+const runInput = z.object({
+  pageId: id("Page ID of the workflow"),
+  nodeId: z.string().max(40).optional(),
+  inputs: z.record(z.string().max(60), z.unknown()).optional(),
+});
 
 export const workflowTools: WorkflowTool[] = [
   {
@@ -33,7 +54,7 @@ export const workflowTools: WorkflowTool[] = [
     description: "The workflows of a workspace you can see: page id, title, status (draft, active, paused, auto_paused), who they run as, the last run, whether they have a manual trigger.",
     input: z.object({ workspaceId: id("Workspace ID") }),
     write: false,
-    run: (async (user: Identity, a: { workspaceId: string }) => await listWorkflows(user, a.workspaceId)) as WorkflowTool["run"],
+    run: (async (user: Identity, a: { workspaceId: string }) => await listWorkflows(user, a.workspaceId)),
   },
   {
     name: "get_workflow",
@@ -46,7 +67,7 @@ export const workflowTools: WorkflowTool[] = [
       const s = await workflowState(user, a.pageId);
       // The Yjs state is for the editor, not for a client.
       return { ...s, draft: s.draft ? { graph: s.draft.graph, changed: s.draft.changed, issues: s.draft.issues } : null };
-    }) as WorkflowTool["run"],
+    }),
   },
   {
     name: "get_workflow_catalog",
@@ -58,7 +79,7 @@ export const workflowTools: WorkflowTool[] = [
       nodes: catalogJson()
         .filter((n) => !a.types?.length || a.types.includes(n.type))
         .map((n) => ({ type: n.type, category: n.category, name: n.name[1], description: n.description[1], inline: n.inline, ports: n.ports, outputs: outputPaths(n.outputs), config: n.config })),
-    })) as WorkflowTool["run"],
+    })),
   },
   {
     name: "save_workflow_draft",
@@ -77,48 +98,43 @@ export const workflowTools: WorkflowTool[] = [
       let pageId = a.pageId;
       if (!pageId) {
         if (!a.workspaceId || !a.spaceId || !a.title) throw new z.ZodError([{ code: "custom", path: ["pageId"], message: "pageId, or workspaceId, spaceId and title for a new workflow", input: undefined }]);
-        pageId = ((await registeredCommandRunner()(user, { action: "page.create", workspaceId: a.workspaceId, spaceId: a.spaceId, parentId: a.parentId, kind: "workflow", title: a.title })) as { id: string }).id;
+        const page = await registeredCommandRunner()(user, { action: "page.create", workspaceId: a.workspaceId, spaceId: a.spaceId, parentId: a.parentId, kind: "workflow", title: a.title });
+        const created = z.object({ id: z.string() }).safeParse(page);
+        if (!created.success) throw new TypeError("Invalid workflow page result");
+        pageId = created.data.id;
       }
-      const saved = (await registeredCommandRunner()(user, { action: "workflow.draft", pageId, graph: a.graph })) as { issues: unknown[] };
-      return { pageId, issues: saved.issues, note: "Saved as draft. It runs for real only once a person activates it in Flowplan." };
-    }) as WorkflowTool["run"],
+      const result = await registeredCommandRunner()(user, { action: "workflow.draft", pageId, graph: a.graph });
+      if (!z.util.isObject(result) || !Array.isArray(result.issues)) throw new TypeError("Invalid workflow draft result");
+      return { pageId, issues: result.issues, note: "Saved as draft. It runs for real only once a person activates it in Flowplan." };
+    }),
   },
   {
     name: "test_workflow",
     title: "Test a workflow draft",
     description:
       "Runs the draft once as a dry run: every node only reports what it would do – nothing is changed, no e-mail, chat message or HTTP request is sent (AI nodes do ask the instance's AI provider). Test runs that really act exist only in Flowplan itself. Data of the trigger: sample (default), the last real event, a record, a page or custom output. Read the result with get_workflow_run.",
-    input: z.object({
-      pageId: id("Page ID of the workflow"),
-      mode: z.literal("dry").optional().describe("Only \"dry\": over MCP a test never acts"),
-      nodeId: z.string().max(40).optional().describe("Trigger node (default: the first)"),
-      data: z
-        .union([
-          z.object({ kind: z.literal("sample") }),
-          z.object({ kind: z.literal("last") }),
-          z.object({ kind: z.literal("record"), rowId: z.uuid() }),
-          z.object({ kind: z.literal("page"), pageId: z.uuid() }),
-          z.object({ kind: z.literal("custom"), output: z.record(z.string(), z.unknown()) }),
-        ])
-        .optional(),
-    }),
+    input: testInput,
     write: true,
     // Its AI nodes ask the AI provider.
     openWorld: true,
-    run: (async (user: Identity, a: Record<string, unknown>) => await registeredCommandRunner()(user, { ...a, action: "workflow.test", mode: "dry", offline: true })) as WorkflowTool["run"],
+    run: (async (user: Identity, a: z.infer<typeof testInput>) => {
+      const result = await registeredCommandRunner()(user, { ...a, action: "workflow.test", mode: "dry", offline: true });
+      if (!z.util.isObject(result)) throw new TypeError("Invalid workflow test result");
+      return result;
+    }),
   },
   {
     name: "run_workflow",
     title: "Start a workflow",
     description: "Starts an active workflow that has a manual trigger, with its inputs (by name). It really runs, as a person activated it – e-mails, chat messages and HTTP requests included – as the workflow's runner; you are recorded as the one who started it.",
-    input: z.object({
-      pageId: id("Page ID of the workflow"),
-      nodeId: z.string().max(40).optional(),
-      inputs: z.record(z.string().max(60), z.unknown()).optional(),
-    }),
+    input: runInput,
     write: true,
     openWorld: true,
-    run: (async (user: Identity, a: Record<string, unknown>) => await registeredCommandRunner()(user, { ...a, action: "workflow.run", mode: "live", source: "api" })) as WorkflowTool["run"],
+    run: (async (user: Identity, a: z.infer<typeof runInput>) => {
+      const result = await registeredCommandRunner()(user, { ...a, action: "workflow.run", mode: "live", source: "api" });
+      if (!z.util.isObject(result)) throw new TypeError("Invalid workflow run result");
+      return result;
+    }),
   },
   {
     name: "list_workflow_runs",
@@ -131,7 +147,7 @@ export const workflowTools: WorkflowTool[] = [
       limit: z.number().int().min(1).max(200).optional(),
     }),
     write: false,
-    run: (async (user: Identity, a: { pageId: string; status?: string; mode?: string; limit?: number }) => await listRuns(user, a.pageId, { status: a.status, mode: a.mode, limit: a.limit })) as WorkflowTool["run"],
+    run: (async (user: Identity, a: { pageId: string; status?: string; mode?: string; limit?: number }) => await listRuns(user, a.pageId, { status: a.status, mode: a.mode, limit: a.limit })),
   },
   {
     name: "get_workflow_run",
@@ -140,6 +156,6 @@ export const workflowTools: WorkflowTool[] = [
     input: z.object({ runId: id("Run ID") }),
     write: false,
     thirdParty: true,
-    run: (async (user: Identity, a: { runId: string }) => await runDetail(user, a.runId)) as WorkflowTool["run"],
+    run: (async (user: Identity, a: { runId: string }) => await runDetail(user, a.runId)),
   },
 ];

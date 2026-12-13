@@ -1,4 +1,6 @@
 import { test, expect, type Page, type Locator } from "@playwright/test";
+import { createdResult } from "../helpers/created-result";
+import { bootstrapId } from "../helpers/bootstrap-result";
 
 // #676, #677: checkboxes and chips stand where they belong. "Select all" in
 // a table's header stands right above the rows' checkboxes (desktop and
@@ -24,7 +26,7 @@ async function fixture(page: Page) {
     } catch {}
   });
   const boot = await (await page.request.get("/api/bootstrap")).json();
-  const command = async (data: Record<string, unknown>) => {
+  const command = async <Input extends { action: string }>(data: Input) => {
     const response = await page.request.post("/api/command", { headers: { origin }, data });
     expect(response.ok(), await response.text()).toBe(true);
     return response.json();
@@ -41,13 +43,13 @@ async function centre(locator: Locator) {
 test("#676: \"select all\" stands right above the rows' checkboxes", async ({ page }) => {
   test.setTimeout(120_000);
   const { boot, command, read } = await fixture(page);
-  const id = (await command({
+  const id = createdResult(await command({
     action: "page.create",
     workspaceId: boot.workspace.id,
     spaceId: boot.spaces[0].id,
     title: `Auswahl 676 ${Date.now()}`,
     kind: "database",
-  })).id as string;
+  })).id;
   created.push(id);
   await command({
     action: "database.update",
@@ -111,7 +113,7 @@ test("#677: a checkbox with an explanation is centred on the first line", async 
 test("#677: a record in My tasks has a 16 px box on the title's first line", async ({ page }, info) => {
   test.setTimeout(90_000);
   const { boot, command } = await fixture(page);
-  const workspaceId = boot.workspace.id as string;
+  const workspaceId = bootstrapId(boot.workspace);
   const name = `Projekt 677 ${info.project.name} ${Date.now()}`;
   const db = await command({ action: "page.create", workspaceId, spaceId: boot.spaces[0].id, title: name, kind: "database", databaseKind: "tasks" });
   created.push(db.id);
@@ -141,18 +143,18 @@ test("#677: a record in My tasks has a 16 px box on the title's first line", asy
 test("#677: multi-select chips keep their height on phones, hit in 40 px", async ({ page }, info) => {
   test.setTimeout(90_000);
   const { boot, command } = await fixture(page);
-  const workspaceId = boot.workspace.id as string;
+  const workspaceId = bootstrapId(boot.workspace);
   // A page property of the multi-select type (modules/documents/ui/page-properties.tsx
   // renders it with the chips of modules/databases/ui/cell-input.tsx).
-  const id = (await command({ action: "page.create", workspaceId, spaceId: boot.spaces[0].id, title: `Chips 677 ${Date.now()}`, kind: "document" })).id as string;
+  const id = createdResult(await command({ action: "page.create", workspaceId, spaceId: boot.spaces[0].id, title: `Chips 677 ${Date.now()}`, kind: "document" })).id;
   created.push(id);
-  const property = (await command({
+  const property = createdResult(await command({
     action: "property.save",
     workspaceId,
     name: `Farben 677 ${info.project.name} ${Date.now()}`,
     type: "multiselect",
     options: ["Rot", "Blau", "Grün", "Gelb", "Violett", "Orange", "Schwarz", "Weiß", "Türkis", "Braun"],
-  })).id as string;
+  })).id;
   try {
     await command({ action: "page.properties", pageId: id, values: { [property]: ["Blau"] } });
     await page.goto(`/#page=${id}`);

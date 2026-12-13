@@ -5,6 +5,10 @@
 // are checked, and switching it off switches everything off.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import type { MarketplaceKind } from "../modules/shared/marketplace-format";
+import type { PackageMeta } from "../modules/marketplace/marketplace-package";
+import type { z } from "zod";
+import { hasStatus } from "./helpers/rejection";
 import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -26,8 +30,8 @@ const { saveInstanceSettings } = await import("../modules/instance/instance-sett
 const { saveWorkspaceLinkRules, workspaceLinkRules } = await import("../modules/editor-kit/auto-link-rules");
 const { saveBoardTemplate, listBoardTemplates } = await import("../modules/whiteboards/whiteboard-user-templates");
 
-const status = (code: number) => (e: unknown) => (e as { status?: number }).status === code;
-const meta = (title: string, extra: Record<string, unknown> = {}) => ({ titles: { en: title }, summary: { de: `${title} auf Deutsch.`, en: `${title} in English.` }, category: "projects", tags: ["test"], language: "multi", ...extra });
+const status = (code: number) => (cause: unknown) => hasStatus(cause, code);
+const meta = (title: string, extra: Partial<PackageMeta> = {}) => ({ titles: { en: title }, summary: { de: `${title} auf Deutsch.`, en: `${title} in English.` }, category: "projects", tags: ["test"], language: "multi", ...extra });
 // The other instance: its own owner and workspace.
 const other = await user("other-owner");
 const target = await createWorkspace(other.id, "Ziel");
@@ -76,7 +80,7 @@ function rawZip(entries: { name: string; data: Buffer; deflate?: boolean }[]) {
   end.writeUInt32LE(offset, 16);
   return Buffer.concat([...locals, dir, end]);
 }
-const manifestOf = (kind: string, payload: string, extra: Record<string, unknown> = {}) =>
+const manifestOf = (kind: string, payload: string, extra: Record<string, z.JSONType> = {}) =>
   Buffer.from(JSON.stringify({ format: "flowplan-marketplace-1", kind, title: "Böse", summary: { de: "x" }, category: "other", tags: [], minVersion: "0.9.4", language: "de", payload, ...extra }));
 
 /* ---------- Configuration ---------- */
@@ -128,7 +132,7 @@ test("receiver: only the configured origin and the opener, a valid message and a
   assert.equal(hand.trustedSource({ origin, source: {}, data: null }, origin, opener), false, "another window");
   assert.equal(hand.trustedSource({ origin, source: opener, data: null }, null, opener), false, "switched off");
   assert.equal(hand.trustedSource({ origin, source: null, data: null }, origin, null), false, "no opener");
-  const bytes = new TextEncoder().encode("package").buffer as ArrayBuffer;
+  const bytes = new TextEncoder().encode("package").buffer;
   const sha256 = createHash("sha256").update(Buffer.from(bytes)).digest("hex");
   const good = { type: "flowplan-marketplace-template", id: "t1", version: 2, bytes, sha256, title: "Retro", url: "javascript:alert(1)" };
   const parsed = hand.parseTemplateMessage(good);
@@ -148,7 +152,7 @@ test("receiver: only the configured origin and the opener, a valid message and a
     { ...good, version: "2" },
     { ...good, version: 1.5 },
   ])
-    assert.equal(hand.parseTemplateMessage(bad), null, JSON.stringify(bad && typeof bad === "object" ? { ...bad, bytes: undefined } : bad));
+    assert.equal(hand.parseTemplateMessage(bad), null, JSON.stringify(bad, (key, value) => key === "bytes" ? undefined : value));
   assert.deepEqual(hand.instanceReady("0.9.4"), { type: "flowplan-instance-ready", version: "0.9.4" });
   assert.equal(hand.isSubmitReady({ type: "flowplan-marketplace-ready" }), true);
   assert.equal(hand.isSubmitReady({ type: "flowplan-marketplace-package" }), false);
@@ -163,8 +167,8 @@ test("receiver: only the configured origin and the opener, a valid message and a
 
 /* ---------- Round trips per kind ---------- */
 
-async function roundTrip(kind: string, id: string | null, as = owner) {
-  const built = await pkgs.buildPackage(as, { kind: kind as never, workspaceId: wid, id }, meta(`Paket ${kind}`), [PNG]);
+async function roundTrip(kind: MarketplaceKind, id: string | null, as = owner) {
+  const built = await pkgs.buildPackage(as, { kind, workspaceId: wid, id }, meta(`Paket ${kind}`), [PNG]);
   assert.ok(built.name.endsWith(".flowplan-template"));
   const entries = await readZip(built.bytes, { foreign: true });
   const manifest = JSON.parse(entries.get("template.json")!.toString());
@@ -217,7 +221,8 @@ test("document and database templates: flowplan-template-1 inside, imported into
   assert.ok(entries.has("payload/template.zip"));
   assert.equal(preview.creates.name, "Meeting-Protokoll");
   const result = await pkgs.importPackage(other, parsed, { workspaceId: target, spaceId: targetSpace });
-  const stored = await one<{ name: string; kind: string; space_id: string }>("SELECT name,kind,space_id FROM templates WHERE id=?", result.templateId as string);
+  if (!result.templateId) throw new Error("Missing imported document template id");
+  const stored = await one<{ name: string; kind: string; space_id: string }>("SELECT name,kind,space_id FROM templates WHERE id=?", result.templateId);
   assert.deepEqual(stored, { name: "Meeting-Protokoll", kind: "document", space_id: targetSpace });
 
   const db = await setup.makeDatabase("Aufgaben");
@@ -225,7 +230,8 @@ test("document and database templates: flowplan-template-1 inside, imported into
   const d = await roundTrip("database", dbt);
   assert.ok((d.preview.creates.fields ?? 0) > 0);
   const imported = await pkgs.importPackage(other, d.parsed, { workspaceId: target, private: true });
-  assert.equal((await one<{ kind: string; visibility: string }>("SELECT kind,visibility FROM templates WHERE id=?", imported.templateId as string))?.visibility, "private");
+  if (!imported.templateId) throw new Error("Missing imported database template id");
+  assert.equal((await one<{ kind: string; visibility: string }>("SELECT kind,visibility FROM templates WHERE id=?", imported.templateId))?.visibility, "private");
 });
 
 test("workflows: the export without instance, people or secrets; imported as a paused draft", async () => {
@@ -258,9 +264,10 @@ test("workflows: the export without instance, people or secrets; imported as a p
   assert.equal(wf.email, false);
   await assert.rejects(() => pkgs.importPackage(other, parsed, { workspaceId: target }), /Bereich/);
   const result = await pkgs.importPackage(other, parsed, { workspaceId: target, spaceId: targetSpace });
-  const page = await one<{ kind: string; workspace_id: string; title: string }>("SELECT kind,workspace_id,title FROM pages WHERE id=?", result.pageId as string);
+  if (!result.pageId) throw new Error("Missing imported workflow page id");
+  const page = await one<{ kind: string; workspace_id: string; title: string }>("SELECT kind,workspace_id,title FROM pages WHERE id=?", result.pageId);
   assert.deepEqual(page, { kind: "workflow", workspace_id: target, title: "Tägliche Zusammenfassung" });
-  const state = await one<{ status: string; active_version_id: string | null }>("SELECT status,active_version_id FROM workflows WHERE page_id=?", result.pageId as string);
+  const state = await one<{ status: string; active_version_id: string | null }>("SELECT status,active_version_id FROM workflows WHERE page_id=?", result.pageId);
   assert.equal(state?.active_version_id ?? null, null, "never active");
   assert.notEqual(state?.status, "active");
 });
@@ -359,7 +366,7 @@ test("titles: the English one is required, the German one optional; `title` is t
   const page = (await act({ action: "page.create", workspaceId: wid, spaceId: space, title: "Wochenplan" })).id;
   const tpl = (await act({ action: "template.save", pageId: page, name: "Wochenplan" })).id;
   const source = { kind: "document" as const, workspaceId: wid, id: tpl };
-  const manifestOf = async (m: Record<string, unknown>) => {
+  const manifestOf = async (m: ReturnType<typeof meta>) => {
     const built = await pkgs.buildPackage(owner, source, m);
     return { name: built.name, manifest: JSON.parse((await readZip(built.bytes, { foreign: true })).get("template.json")!.toString()) };
   };
@@ -408,12 +415,12 @@ test("malicious packages are refused: zip bomb, traversal, oversized, wrong kind
   const rules = Buffer.from(JSON.stringify({ rules: [{ pattern: "X-\\d+", template: "https://x.example/{match}" }] }));
   // The baseline is fine.
   assert.equal((await pkgs.readPackage(rawZip([{ name: "template.json", data: good }, { name: "payload/link-rules.json", data: rules }]))).manifest.kind, "link-rules");
-  const refused = async (bytes: Buffer, match: RegExp | ((e: unknown) => boolean), label: string) => await assert.rejects(() => pkgs.readPackage(bytes), match, label);
+  const refused = async (bytes: Buffer, match: RegExp | ReturnType<typeof status>, label: string) => await assert.rejects(() => pkgs.readPackage(bytes), match, label);
   // A zip bomb: 200 MB of zeros in a few hundred KB.
-  await refused(rawZip([{ name: "template.json", data: good }, { name: "payload/link-rules.json", data: Buffer.alloc(200 * 1024 * 1024), deflate: true }]), (e) => [400, 413].includes((e as { status?: number }).status ?? 0), "zip bomb");
+  await refused(rawZip([{ name: "template.json", data: good }, { name: "payload/link-rules.json", data: Buffer.alloc(200 * 1024 * 1024), deflate: true }]), (e) => hasStatus(e, 400, 413), "zip bomb");
   // Path traversal and absolute paths.
-  await refused(rawZip([{ name: "template.json", data: good }, { name: "../../etc/passwd", data: rules }]), (e) => (e as { status?: number }).status === 400, "traversal");
-  await refused(rawZip([{ name: "template.json", data: good }, { name: "/abs/file", data: rules }]), (e) => (e as { status?: number }).status === 400, "absolute");
+  await refused(rawZip([{ name: "template.json", data: good }, { name: "../../etc/passwd", data: rules }]), status(400), "traversal");
+  await refused(rawZip([{ name: "template.json", data: good }, { name: "/abs/file", data: rules }]), status(400), "absolute");
   await refused(rawZip([{ name: "template.json", data: manifestOf("link-rules", "payload/../template.json") }, { name: "payload/link-rules.json", data: rules }]), /ungültig/, "payload outside payload/");
   // Too large: the file, template.json.
   await refused(Buffer.alloc(25 * 1024 * 1024 + 1), status(413), "file > 25 MB");
@@ -440,7 +447,7 @@ test("malicious packages are refused: zip bomb, traversal, oversized, wrong kind
 
 test("a nested template.zip bomb is refused before the template import", async () => {
   const inner = rawZip([{ name: "template.json", data: Buffer.from(JSON.stringify({ format: "flowplan-template-1", kind: "document", name: "x", payload: JSON.stringify({ html: "<p/>" }), files: [] })) }, { name: "files/00000000-0000-4000-8000-000000000000", data: Buffer.alloc(150 * 1024 * 1024), deflate: true }]);
-  await assert.rejects(() => pkgs.readPackage(rawZip([{ name: "template.json", data: manifestOf("document", "payload/template.zip") }, { name: "payload/template.zip", data: inner }])), (e) => [400, 413].includes((e as { status?: number }).status ?? 0));
+  await assert.rejects(() => pkgs.readPackage(rawZip([{ name: "template.json", data: manifestOf("document", "payload/template.zip") }, { name: "payload/template.zip", data: inner }])), (e) => hasStatus(e, 400, 413));
 });
 
 test("packages written with yazl by the builder read back identically", async () => {
@@ -491,7 +498,8 @@ test("official packages: every built-in template, deterministic, valid, and each
     const result = await pkgs.importPackage(other, parsed, { workspaceId: target, spaceId: targetSpace });
     imported.add(pkg.kind);
     if (pkg.kind === "workflow") {
-      const page = (await one<import("../modules/shared/types").Page>("SELECT * FROM pages WHERE id=?", result.pageId as string))!;
+      if (!result.pageId) throw new Error(`Missing imported workflow page id in ${pkg.file}`);
+      const page = (await one<import("../modules/shared/types").Page>("SELECT * FROM pages WHERE id=?", result.pageId))!;
       assert.doesNotMatch(JSON.stringify(await draftOf(page)), /\$ask:/, "open gaps are cleared");
       assert.ok((result.gaps ?? 0) > 0, "the gaps are counted");
       assert.ok((pkgs.packagePreview(parsed).creates.workflow?.gaps ?? []).length > 0, "and listed in the preview");

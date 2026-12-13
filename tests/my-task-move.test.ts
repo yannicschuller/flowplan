@@ -4,23 +4,25 @@
 // destinations offered are checked.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { z } from "zod";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Identity } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-task-move-"));
 const { run, id, one } = await import("../modules/platform/db");
 const { createWorkspace } = await import("../modules/workspaces/seed");
 const { command, bootstrap } = await import("../modules/api/api");
 const { htmlState } = await import("../modules/document-model/document-server");
 const { myTasks } = await import("../modules/tasks/doc-tasks");
-const { crossRecords } = await import("../modules/tasks/cross-records");
+const { taskMoveUndoInput } = await import("../modules/api/my-task-move");
 const { commandActionNames } = await import("../modules/api/openapi");
 
 const person = async (name: string) => {
   const uid = id();
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${name}@example.test`);
-  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" } as Identity;
+  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" } satisfies Identity;
 };
 const anna = await person("Anna");
 const ben = await person("Ben");
@@ -28,7 +30,7 @@ const wid = await createWorkspace(anna.id, "Team");
 await run("INSERT INTO members(workspace_id,user_id,role) VALUES(?,?,?)", wid, ben.id, "viewer");
 const space = (await bootstrap(anna, wid)).spaces[0].id;
 const page = async (title: string, kind = "document") =>
-  ((await command(anna, { action: "page.create", workspaceId: wid, spaceId: space, title, kind })) as { id: string }).id;
+  createdResult(await command(anna, { action: "page.create", workspaceId: wid, spaceId: space, title, kind })).id;
 const source = await page("Quelle");
 const target = await page("Ziel");
 const sync = async (pageId: string, html: string) => {
@@ -62,8 +64,14 @@ const SOURCE =
   `<li data-type="taskItem" data-checked="false" data-due="2027-03-02"><p>Bleibt hier ${mention(anna)}</p></li></ul><p>Fuß</p>`;
 const taskOf = async (text: string) => (await myTasks(anna, wid, true)).find((t) => t.text.startsWith(text))!;
 
+const moveResult = z.object({ target: z.object({ id: z.string(), kind: z.string() }), undo: taskMoveUndoInput });
+function assertMoved(result: Awaited<ReturnType<typeof command>>): asserts result is z.infer<typeof moveResult> {
+  moveResult.parse(result);
+}
+const moveChoices = z.looseObject({ targets: z.array(z.looseObject({ value: z.string(), disabled: z.boolean().optional() })) });
+
 test("the commands are documented", () => {
-  for (const action of ["task.move", "task.move.undo", "task.moveTargets"]) assert.ok((commandActionNames as readonly string[]).includes(action), action);
+  for (const action of ["task.move", "task.move.undo", "task.moveTargets"] as const) assert.ok(commandActionNames.includes(action), action);
 });
 
 test("document → document: the item with its state, date, person and subtasks; undo puts it back exactly", async () => {
@@ -71,10 +79,8 @@ test("document → document: the item with its state, date, person and subtasks;
   await sync(target, `<p>Ziel-Text</p>`);
   const before = await html(source);
   const task = await taskOf("Angebot");
-  const moved = (await command(anna, { action: "task.move", source: { kind: "task", pageId: source, index: task.index, text: task.text }, targetId: target })) as {
-    target: { id: string; kind: string };
-    undo: unknown;
-  };
+  const moved = await command(anna, { action: "task.move", source: { kind: "task", pageId: source, index: task.index, text: task.text }, targetId: target });
+  assertMoved(moved);
   assert.deepEqual([moved.target.id, moved.target.kind], [target, "document"]);
   assert.ok(!(await html(source)).includes("Angebot"));
   assert.ok((await html(source)).includes("Bleibt hier"));
@@ -85,7 +91,7 @@ test("document → document: the item with its state, date, person and subtasks;
   assert.ok(there.includes("Preise prüfen"), "subtasks come along");
   const listed = await taskOf("Angebot");
   assert.equal(listed.pageId, target);
-  await command(anna, { action: "task.move.undo", ...(moved.undo as object) });
+  await command(anna, { action: "task.move.undo", ...moved.undo });
   assert.ok(!(await html(target)).includes("Angebot"));
   assert.equal(await html(source), before, "exactly as before");
 });
@@ -94,9 +100,9 @@ test("document → database: a record with title, date, person and status; undo 
   await sync(source, SOURCE.replace('data-checked="false" data-due="2027-03-01"', 'data-checked="true" data-due="2027-03-01"'));
   const before = await html(source);
   const task = await taskOf("Angebot");
-  const moved = (await command(anna, { action: "task.move", source: { kind: "task", pageId: source, index: task.index, text: task.text }, targetId: db })) as {
-    undo: { to: { rowId: string } };
-  };
+  const moved = await command(anna, { action: "task.move", source: { kind: "task", pageId: source, index: task.index, text: task.text }, targetId: db });
+  assertMoved(moved);
+  assert.equal(moved.undo.to.kind, "record");
   const row = (await one<{ cells: string }>("SELECT cells FROM rows WHERE id=?", moved.undo.to.rowId))!;
   const cells = JSON.parse(row.cells);
   assert.equal(cells.title, "Angebot schreiben");
@@ -106,15 +112,16 @@ test("document → database: a record with title, date, person and status; undo 
   const doc = await one<{ html: string }>("SELECT html FROM row_documents WHERE row_id=?", moved.undo.to.rowId);
   assert.ok(doc?.html.includes("Preise prüfen"), "subtasks in the record's document");
   assert.ok(!(await html(source)).includes("Angebot"));
-  await command(anna, { action: "task.move.undo", ...(moved.undo as object) });
+  await command(anna, { action: "task.move.undo", ...moved.undo });
   assert.equal(await one("SELECT 1 FROM rows WHERE id=?", moved.undo.to.rowId), undefined);
   assert.equal(await html(source), before);
 });
 
 test("record → document: a task item from the record, the record in the trash; undo brings it back", async () => {
   await sync(target, `<p>Ziel</p>`);
-  const created = (await command(anna, { action: "row.create", pageId: db, cells: { title: "Rechnung", status: "Offen", who: [anna.id], due: "2027-04-01" } })) as { id: string };
-  const moved = (await command(anna, { action: "task.move", source: { kind: "record", pageId: db, rowId: created.id }, targetId: target })) as { undo: object };
+  const created = createdResult(await command(anna, { action: "row.create", pageId: db, cells: { title: "Rechnung", status: "Offen", who: [anna.id], due: "2027-04-01" } }));
+  const moved = await command(anna, { action: "task.move", source: { kind: "record", pageId: db, rowId: created.id }, targetId: target });
+  assertMoved(moved);
   assert.equal(await one("SELECT 1 FROM rows WHERE id=?", created.id), undefined);
   const there = await html(target);
   assert.match(there, /Rechnung/);
@@ -136,7 +143,7 @@ test("rights: readers, locked pages, stale text and wrong destinations are refus
   await assert.rejects(move(anna, source), /lässt sich die Aufgabe nicht/);
   await run("UPDATE pages SET locked=1 WHERE id=?", target);
   await assert.rejects(move(anna, target), /gesperrt/);
-  const { targets } = (await command(anna, { action: "task.moveTargets", workspaceId: wid, exclude: source })) as { targets: { value: string; disabled?: boolean }[] };
+  const { targets } = moveChoices.parse(await command(anna, { action: "task.moveTargets", workspaceId: wid, exclude: source }));
   const state = (pid: string) => {
     const found = targets.find((o) => o.value === `page:${pid}`);
     return found ? !!found.disabled : "missing";
@@ -145,8 +152,7 @@ test("rights: readers, locked pages, stale text and wrong destinations are refus
   assert.equal(state(source), true, "its own page");
   assert.equal(state(db), false, "a task database");
   await run("UPDATE pages SET locked=0 WHERE id=?", target);
-  const forBen = (await command(ben, { action: "task.moveTargets", workspaceId: wid })) as { targets: { value: string; disabled?: boolean }[] };
+  const forBen = moveChoices.parse(await command(ben, { action: "task.moveTargets", workspaceId: wid }));
   assert.ok(forBen.targets.every((o) => o.disabled), "a reader may write nowhere");
   assert.ok((await html(source)).includes("Angebot"), "nothing moved");
-  void crossRecords;
 });

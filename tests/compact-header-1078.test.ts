@@ -12,6 +12,7 @@ import type { Identity } from "../modules/shared/types";
 import { COMPACT_HEADER_CLASS, compactHeaderCommand, compactHeaderOn } from "../modules/database-model/compact-header";
 import { settingsSchema } from "../modules/database-model/database-settings-schema";
 import { publicPageClass } from "../modules/publishing/public-page-class";
+import { createdResult } from "./helpers/created-result";
 
 const source = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 
@@ -68,8 +69,8 @@ await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, 
 const me: Identity = { id: uid, name: "me", email: "me@test.invalid", groups: [], isAdmin: false, disabled: 0, created_at: "" };
 const wid = await createWorkspace(me.id, "Records"),
   boot = await bootstrap(me, wid);
-const act = async (body: Record<string, unknown>): Promise<any> => await command(me, body);
-const pageId = (await act({ action: "page.create", workspaceId: wid, spaceId: boot.spaces[0].id, kind: "database", title: "60k" })).id as string;
+const act = async <Input extends { action: string }>(body: Input): Promise<any> => await command(me, body);
+const pageId = createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: boot.spaces[0].id, kind: "database", title: "60k" })).id;
 
 test("switched on and off through database.settings; cover and icon are kept", async () => {
   await act({ action: "page.update", pageId, patch: { icon: "rocket", cover: "#336699" } });

@@ -10,10 +10,11 @@
 // Steps are written as in Anki: "1m 10m 1h 1d" (minutes without a unit).
 // Scheduling (#815): load balancing and easy days; reading aloud: the
 // language of each side, what is read by itself, sound on cards.
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useLocale, useT } from "@/modules/i18n/ui/i18n";
 import { localeTag } from "@/modules/i18n/i18n";
 import { Select } from "@/modules/ui/ui/select";
+import { isOneOf } from "@/modules/shared/is-one-of";
 import { SPEAK_AUTO, formatSteps, parseSteps, type DeckOptions } from "@/modules/shared/study-schema";
 
 // Languages offered for reading aloud (any BCP 47 tag is accepted by the API).
@@ -42,32 +43,15 @@ export default function DeckOptionsFields({ value, onChange, defaults }: Props) 
   const t = useT();
   const locale = useLocale();
   const own = !!defaults;
-  const [steps, setSteps] = useState({
-    learningSteps: "",
-    relearningSteps: "",
-  });
+  // Initialise on opening or resetting the dialog, keeping text as typed between changes.
+  const [steps, setSteps] = useState(() => ({
+    learningSteps: formatSteps(value.learningSteps ?? []),
+    relearningSteps: formatSteps(value.relearningSteps ?? []),
+  }));
   const [bad, setBad] = useState({
     learningSteps: false,
     relearningSteps: false,
   });
-  const learningKey = JSON.stringify(value.learningSteps ?? null),
-    relearningKey = JSON.stringify(value.relearningSteps ?? null);
-  // The texts follow the value from outside (a dialog opened again), not
-  // while they are typed.
-  useEffect(() => {
-    setSteps((s) => {
-      const sync = (key: "learningSteps" | "relearningSteps", wanted: string) => {
-        const typed = parseSteps(s[key]);
-        const same = JSON.stringify(typed && (typed.length || !own) ? typed : null) === wanted;
-        return same ? s[key] : value[key] ? formatSteps(value[key]!) : "";
-      };
-      return {
-        learningSteps: sync("learningSteps", learningKey),
-        relearningSteps: sync("relearningSteps", relearningKey),
-      };
-    });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [learningKey, relearningKey]);
   const change = (next: Partial<DeckOptions>, invalid = bad) => onChange(next, !invalid.learningSteps && !invalid.relearningSteps);
   const stepField = (key: "learningSteps" | "relearningSteps", label: string) => (
     <label>
@@ -178,12 +162,12 @@ export default function DeckOptionsFields({ value, onChange, defaults }: Props) 
       </label>
     );
   };
-  const autoNames: Record<DeckOptions["speakAuto"], string> = {
+  const autoNames = {
     off: t("Nichts", "Nothing"),
     front: t("Vorderseite", "Front"),
     back: t("Rückseite", "Back"),
     both: t("Beide Seiten", "Both sides"),
-  };
+  } satisfies Record<DeckOptions["speakAuto"], string>;
   const weekdayName = (day: number) => new Intl.DateTimeFormat(localeTag(locale), { weekday: "long", timeZone: "UTC" }).format(new Date(Date.UTC(2024, 0, day)));
   const easyDays = value.easyDays ?? (own ? defaults!.easyDays : []);
   const actionNames = {
@@ -223,7 +207,7 @@ export default function DeckOptionsFields({ value, onChange, defaults }: Props) 
             onChange={(e) => {
               const next = { ...value };
               if (!e.target.value) delete next.leechAction;
-              else next.leechAction = e.target.value as DeckOptions["leechAction"];
+              else if (e.target.value === "tag" || e.target.value === "suspend") next.leechAction = e.target.value;
               change(next);
             }}
           >
@@ -288,7 +272,7 @@ export default function DeckOptionsFields({ value, onChange, defaults }: Props) 
             onChange={(e) => {
               const next = { ...value };
               if (!e.target.value) delete next.speakAuto;
-              else next.speakAuto = e.target.value as DeckOptions["speakAuto"];
+              else if (isOneOf(SPEAK_AUTO, e.target.value)) next.speakAuto = e.target.value;
               change(next);
             }}
           >

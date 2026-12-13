@@ -12,7 +12,8 @@ import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { Identity } from "../modules/shared/types";
+import type { Field, Identity, Row } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-due-today-"));
 const { run, id, all, one } = await import("../modules/platform/db");
 const { createWorkspace } = await import("../modules/workspaces/seed");
@@ -29,7 +30,7 @@ const { quickReminder } = await import("../modules/tasks/task-reminder-parse");
 const person = async (name: string) => {
   const uid = id();
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${name}@example.test`);
-  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" } as Identity;
+  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" } satisfies Identity;
 };
 const lime = await person("Lime");
 const wid = await createWorkspace(lime.id, "Team");
@@ -40,7 +41,13 @@ const today = (() => {
 })();
 const mention = (user: Identity) => `<span data-mention="${user.id}" class="mention">@${user.name}</span>`;
 const taskList = (text: string) => `<ul data-type="taskList"><li data-type="taskItem" data-checked="false" data-due="${today}"><p>${text}</p></li></ul>`;
-type Notice = { id: string; body: string; kind: string; subtype: string | null; params: string | null; page_id: string | null; row_id: string | null; actor_id: string | null; excerpt: string | null; severity: string | null; read_at: string | null; created_at: string; markup: string | null; link: string | null };
+type Notice = Required<Parameters<typeof notificationLine>[0]>;
+const { field } = await import("../modules/databases/database-schema");
+const storedFields = async (pageId: string) => {
+  const fields: Field[] = JSON.parse((await one<{ fields: string }>("SELECT fields FROM databases WHERE page_id=?", pageId))!.fields);
+  field.array().parse(fields);
+  return fields;
+};
 const notices = () => all<Notice>("SELECT * FROM notifications WHERE user_id=? ORDER BY created_at", lime.id);
 // Everything that could notify a person about a due task, as the workers run it.
 const allWorkers = async () => {
@@ -63,7 +70,7 @@ test("'Heute fällig' is a kind of its own, only in the inbox by default; remind
 
 test("a plain document task given to oneself, due today, no reminder set: 'Heute fällig'", async () => {
   await run("DELETE FROM notifications");
-  const pageId = ((await command(lime, { action: "page.create", workspaceId: wid, spaceId: space, title: "Notes", kind: "document" })) as { id: string }).id;
+  const pageId = createdResult(await command(lime, { action: "page.create", workspaceId: wid, spaceId: space, title: "Notes", kind: "document" })).id;
   const generation = String((await one<{ generation: string }>("SELECT generation FROM documents WHERE page_id=?", pageId))!.generation);
   await run("UPDATE documents SET state=NULL,html='' WHERE page_id=?", pageId);
   await command(lime, { action: "document.sync", workspaceId: wid, pageId, generation, update: Buffer.from(htmlState(taskList(`Test ${mention(lime)}`))).toString("base64") });
@@ -74,7 +81,7 @@ test("a plain document task given to oneself, due today, no reminder set: 'Heute
   assert.equal(rest.length, 0);
   assert.equal(n.kind, "task_due");
   assert.equal(n.subtype, "task_due");
-  const line = notificationLine(n as never, en);
+  const line = notificationLine(n, en);
   assert.equal(line.title, "Due today: Test @Lime");
   assert.equal(line.place, "Notes");
   assert.match(line.detail || "", /Not a reminder/);
@@ -86,18 +93,18 @@ test("a plain document task given to oneself, due today, no reminder set: 'Heute
 
 test("a document task in a record (the reporter's case): 'Heute fällig' with the record's title", async () => {
   await run("DELETE FROM notifications");
-  const db = ((await command(lime, { action: "page.create", workspaceId: wid, spaceId: space, title: "Tasks", kind: "database" })) as { id: string }).id;
-  const rowId = ((await command(lime, { action: "row.create", pageId: db, cells: {} })) as { id: string }).id;
-  const fields = JSON.parse((await one<{ fields: string }>("SELECT fields FROM databases WHERE page_id=?", db))!.fields) as { id: string }[];
+  const db = createdResult(await command(lime, { action: "page.create", workspaceId: wid, spaceId: space, title: "Tasks", kind: "database" })).id;
+  const rowId = createdResult(await command(lime, { action: "row.create", pageId: db, cells: {} })).id;
+  const fields = await storedFields(db);
   await run("UPDATE rows SET cells=? WHERE id=?", JSON.stringify({ [fields[0].id]: "Website" }), rowId);
   const { ensureRowDocument } = await import("../modules/document-model/row-document");
-  const stored = await ensureRowDocument((await one("SELECT * FROM rows WHERE id=?", rowId)) as never);
+  const stored = await ensureRowDocument((await one<Row>("SELECT * FROM rows WHERE id=?", rowId))!);
   await command(lime, { action: "row.document.sync", pageId: db, rowId, generation: stored.generation, update: Buffer.from(htmlState(taskList(`Test ${mention(lime)}`))).toString("base64") });
   await noReminders();
   await allWorkers();
   const list = await notices();
   assert.equal(list.length, 1);
-  const line = notificationLine(list[0] as never, en);
+  const line = notificationLine(list[0], en);
   assert.equal(list[0].subtype, "task_due");
   assert.equal(list[0].row_id, rowId);
   assert.equal(line.place, "Website · Tasks");
@@ -108,8 +115,8 @@ test("a document task in a record (the reporter's case): 'Heute fällig' with th
 
 test("a record of a task database, assigned and due today, no reminder: no notification at all", async () => {
   await run("DELETE FROM notifications");
-  const db = ((await command(lime, { action: "page.create", workspaceId: wid, spaceId: space, title: "Board", kind: "database" })) as { id: string }).id;
-  const fields = JSON.parse((await one<{ fields: string }>("SELECT fields FROM databases WHERE page_id=?", db))!.fields) as { id: string; type: string; name: string }[];
+  const db = createdResult(await command(lime, { action: "page.create", workspaceId: wid, spaceId: space, title: "Board", kind: "database" })).id;
+  const fields = await storedFields(db);
   const due = { id: "due", name: "Due", type: "date" };
   const who = { id: "who", name: "Assignee", type: "person" };
   await run("UPDATE databases SET fields=? WHERE page_id=?", JSON.stringify([...fields, due, who]), db);
@@ -160,12 +167,12 @@ test("two records of one database with the same task due the same day: a notice 
   await run("DELETE FROM notifications");
   await run("DELETE FROM task_reminders");
   await run("DELETE FROM doc_tasks");
-  const db = ((await command(lime, { action: "page.create", workspaceId: wid, spaceId: space, title: "Projects", kind: "database" })) as { id: string }).id;
+  const db = createdResult(await command(lime, { action: "page.create", workspaceId: wid, spaceId: space, title: "Projects", kind: "database" })).id;
   const { ensureRowDocument } = await import("../modules/document-model/row-document");
   const rows: string[] = [];
   for (let i = 0; i < 2; i++) {
-    const rowId = ((await command(lime, { action: "row.create", pageId: db, cells: {} })) as { id: string }).id;
-    const stored = await ensureRowDocument((await one("SELECT * FROM rows WHERE id=?", rowId)) as never);
+    const rowId = createdResult(await command(lime, { action: "row.create", pageId: db, cells: {} })).id;
+    const stored = await ensureRowDocument((await one<Row>("SELECT * FROM rows WHERE id=?", rowId))!);
     await command(lime, { action: "row.document.sync", pageId: db, rowId, generation: stored.generation, update: Buffer.from(htmlState(taskList(`Review ${mention(lime)}`))).toString("base64") });
     rows.push(rowId);
   }

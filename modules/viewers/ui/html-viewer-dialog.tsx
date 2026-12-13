@@ -26,7 +26,11 @@
 // the header is missing where the box is not offered or scripts are off).
 // The server keys it to the file's content: a changed file asks again.
 // Unticking forgets it (scripts keep running for this opening).
-import { useEffect, useRef, useState } from "react";
+import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
+import { errorMessage } from "@/modules/platform/error-message";
+import { useLiveRef } from "@/modules/ui/ui/use-live-ref";
+import { useCallback, useState } from "react";
+import { useSubscription } from "@/modules/ui/ui/effects";
 import { DownloadSimple, FileHtml, Info, Play, Stop, X } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { HTML_PREVIEW_REMEMBERED_HEADER, HTML_PREVIEW_SCRIPTS_HEADER, htmlPreviewUrl } from "@/modules/files/html-files";
@@ -55,24 +59,21 @@ export default function HtmlViewerDialog({ src, title, onClose }: { src: string;
 
   // Asked first (HEAD): a file too large or gone gets a message here, not
   // an error page in the frame.
-  useEffect(() => {
-    const controller = new AbortController();
-    fetch(preview, { method: "HEAD", credentials: "same-origin", signal: controller.signal })
-      .then((response) => {
-        const allowed = response.ok && response.headers.get(HTML_PREVIEW_SCRIPTS_HEADER) === "allowed";
-        setScriptsAllowed(allowed);
-        const remembered = response.headers.get(HTML_PREVIEW_REMEMBERED_HEADER);
-        const offered = allowed && !!fileId && (remembered === "yes" || remembered === "no");
-        setAlways(offered ? remembered === "yes" : null);
-        // Remembered with this content: scripts from the start.
-        setScripts(offered && remembered === "yes");
-        setState(response.ok ? "ready" : previewProblem(response.status));
-      })
-      .catch(() => {
-        if (!controller.signal.aborted) setState("failed");
-      });
-    return () => controller.abort();
-  }, [preview, fileId]);
+  const checkPreview = useCallback((signal: AbortSignal) =>
+    fetch(preview, { method: "HEAD", credentials: "same-origin", signal }), [preview]);
+  useAbortableTask(checkPreview, {
+    onSuccess(response) {
+      const allowed = response.ok && response.headers.get(HTML_PREVIEW_SCRIPTS_HEADER) === "allowed";
+      setScriptsAllowed(allowed);
+      const remembered = response.headers.get(HTML_PREVIEW_REMEMBERED_HEADER);
+      const offered = allowed && !!fileId && (remembered === "yes" || remembered === "no");
+      setAlways(offered ? remembered === "yes" : null);
+      // Remembered with this content: scripts from the start.
+      setScripts(offered && remembered === "yes");
+      setState(response.ok ? "ready" : previewProblem(response.status));
+    },
+    onError: () => setState("failed"),
+  });
 
   const remember = async (allow: boolean) => {
     if (!fileId) return;
@@ -85,7 +86,7 @@ export default function HtmlViewerDialog({ src, title, onClose }: { src: string;
       await api("/api/command", { action: "profile.htmlScripts", fileId, allow });
     } catch (e) {
       setAlways(!allow);
-      setProblem((e as Error).message || t("Konnte nicht gespeichert werden.", "Could not be saved."));
+      setProblem(errorMessage(e) || t("Konnte nicht gespeichert werden.", "Could not be saved."));
     } finally {
       setSaving(false);
     }
@@ -102,10 +103,9 @@ export default function HtmlViewerDialog({ src, title, onClose }: { src: string;
   // so the focus comes back to the dialog at once and Escape closes. With
   // scripts running, the page may want its keys (a field, a game): it
   // keeps them, and the note says how to get out.
-  const scriptsRef = useRef(scripts);
-  scriptsRef.current = scripts;
+  const scriptsRef = useLiveRef(scripts);
   const [inFrame, setInFrame] = useState(false);
-  useEffect(() => {
+  useSubscription(() => {
     let timer = 0;
     const blur = () => {
       clearTimeout(timer);
@@ -126,7 +126,7 @@ export default function HtmlViewerDialog({ src, title, onClose }: { src: string;
       window.removeEventListener("blur", blur);
       window.removeEventListener("focus", back);
     };
-  }, [dialog]);
+  }, [dialog, scriptsRef]);
 
   const download = (
     <a className="icon-button" href={src} download={name} aria-label={t("Herunterladen", "Download")} title={t("Original herunterladen", "Download the original")}>
@@ -185,7 +185,7 @@ export default function HtmlViewerDialog({ src, title, onClose }: { src: string;
         {always !== null && scriptsAllowed && state === "ready" && (
           // "Bei dieser Datei immer zulassen" (#425): next to the button.
           <label className="inline-flex shrink-0 flex-row items-center gap-1.5 text-foreground cursor-pointer select-none" title={t("Nur für dich; ändert sich die Datei, fragt K-Note erneut.", "Only for you; if the file changes, K-Note asks again.")}>
-            <input className="m-0" type="checkbox" checked={always} disabled={saving} onChange={(event) => void remember(event.target.checked)} />
+            <input className="m-0" type="checkbox" checked={always} disabled={saving} onChange={(event) => remember(event.target.checked)} />
             {t("Bei dieser Datei immer zulassen", "Always allow for this file")}
           </label>
         )}

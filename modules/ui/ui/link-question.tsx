@@ -46,7 +46,7 @@ export function LinkQuestion({ url, onClose }: { url: string; onClose: () => voi
   const label = linkLabel(url);
   const mail = url.startsWith("mailto:");
   return createPortal(
-    <div className="link-question-scrim [position:fixed] inset-[0] z-[calc(var(--z-viewer)_+_10)] flex items-center justify-center p-fixed-16 [background:color-mix(in_srgb,_#000_45%,_transparent)]" onClick={(event) => event.target === event.currentTarget && onClose()}>
+    <div className="link-question-scrim position-fixed inset-[0] z-[calc(var(--z-viewer)+10)] flex items-center justify-center p-fixed-16 [background:theme(--color-link-confirm-backdrop)]" onClick={(event) => event.target === event.currentTarget && onClose()}>
       <div ref={box} className="link-question" role="alertdialog" aria-modal="true" aria-labelledby={`${id}-text`} aria-describedby={`${id}-url`}>
         <p id={`${id}-text`} className="link-question-text m-[0_0_theme(--spacing-fixed-6)] [font-weight:600] wrap-anywhere">
           {mail ? t(`E-Mail schreiben an ${label}?`, `Write an email to ${label}?`) : t(`Link öffnen: ${label}?`, `Open link: ${label}?`)}

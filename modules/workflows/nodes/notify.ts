@@ -3,6 +3,7 @@
 // wording) – in the app and, as chosen per node, by push, e-mail and chat
 // apps; the person's own settings per kind and channel always win. A link
 // only goes to recipients who may see the page or record.
+import { z } from "zod";
 import { and, eq, sql } from "drizzle-orm";
 import { id, nowText, one } from "@/modules/platform/db";
 import { changes, orm } from "@/modules/platform/orm";
@@ -26,28 +27,62 @@ import { mailConfig, mailEscape, mailLayout, queueMail } from "@/modules/notific
 import { queueWorkflowMessage } from "@/modules/notifications/webhook-emit";
 import { recordUrl } from "@/modules/notifications/notification-events";
 import { workflowLimits } from "@/modules/platform/limits";
-import { refId } from "./data";
+import { refId, type RecordValue } from "./data";
 import { addedPeople, personIds } from "@/modules/database-model/person-values";
 import { dryRun, StepError, type NodeImpl, type NodeRun } from "./types";
 
 const MAX_RECIPIENTS = 50;
+
+const personConfig = z.object({
+  to: z.array(z.string()),
+  title: z.string().nullish(),
+  message: z.string().nullish(),
+  link: z.string().nullish(),
+  channels: z.array(z.string()).nullish(),
+  kind: z.string().nullish(),
+  ruleName: z.string().nullish(),
+});
+const emailConfig = z.object({ to: z.array(z.string()).nullish(), subject: z.string().nullish(), message: z.string().nullish() });
+const chatConfig = z.object({ webhook: z.string(), title: z.string().nullish(), message: z.string().nullish() });
+
+function triggerCells(value: RecordValue["fields"][string]): RecordValue["fields"] | undefined {
+  if (z.util.isObject(value)) return value;
+  if (Array.isArray(value) || (value && z.util.getParsedType(value) === "string")) return Object.fromEntries(Object.entries(value));
+  return undefined;
+}
+
+function triggerValues(ctx: NodeRun) {
+  const value = ctx.scope.values[ctx.run.triggerNodeId];
+  const trigger = z.util.isObject(value) ? value : {};
+  const record = z.util.isObject(trigger.record) ? trigger.record : {};
+  const creator = z.util.isObject(record.createdBy) ? record.createdBy.id : undefined;
+  return {
+    createdBy: z.string().safeParse(creator).data ?? null,
+    fields: triggerCells(record.fields) ?? {},
+    before: triggerCells(trigger.before),
+    changed: trigger.changed,
+  };
+}
 
 // Recipients: ids, "@actor", "@creator", "@runner", "field:<id>" of the
 // triggering record, or placeholders on people.
 // A change of that very person property triggered the run (an assignment,
 // #535): only the people it added hear of it – not those who were on the
 // record before.
-export async function recipients(ctx: NodeRun, to: string[], cells: Record<string, unknown>, createdBy: string | null) {
+export async function recipients(ctx: NodeRun, to: string[], cells: RecordValue["fields"], createdBy: string | null) {
   const out: string[] = [];
-  const trigger = ctx.scope.values[ctx.run.triggerNodeId] as { before?: Record<string, unknown>; changed?: string[] } | undefined;
+  const trigger = triggerValues(ctx);
   for (const entry of to) {
-    if (entry === "@creator") createdBy && out.push(createdBy);
-    else if (entry === "@actor") ctx.actor && out.push(ctx.actor.id);
-    else if (entry === "@runner") ctx.runner && out.push(ctx.runner.id);
-    else if (entry.startsWith("field:")) {
+    if (entry === "@creator") {
+      if (createdBy) out.push(createdBy);
+    } else if (entry === "@actor") {
+      if (ctx.actor) out.push(ctx.actor.id);
+    } else if (entry === "@runner") {
+      if (ctx.runner) out.push(ctx.runner.id);
+    } else if (entry.startsWith("field:")) {
       const fieldId = entry.slice(6);
-      const assigned = !!trigger?.before && Array.isArray(trigger.changed) && trigger.changed.includes(fieldId);
-      out.push(...(assigned ? addedPeople(trigger!.before![fieldId], cells[fieldId]) : personIds(cells[fieldId])));
+      if (trigger.before && Array.isArray(trigger.changed) && trigger.changed.includes(fieldId)) out.push(...addedPeople(trigger.before[fieldId], cells[fieldId]));
+      else out.push(...personIds(cells[fieldId]));
     } else if (entry.includes("{{")) {
       const value = renderValue(entry, ctx.scope);
       for (const v of Array.isArray(value) ? value : [value]) {
@@ -60,16 +95,17 @@ export async function recipients(ctx: NodeRun, to: string[], cells: Record<strin
 }
 
 export const notifyPerson: NodeImpl = async (ctx) => {
-  const c = ctx.config as { to: string[]; title: string; message: string; link: string; channels: string[]; kind: "workflow" | "automation"; ruleName?: string };
+  const c = personConfig.parse(ctx.config);
   const inline = ctx.inline;
   const triggerPageId = ctx.trigger.pageId;
   const triggerRowId = ctx.trigger.rowId;
-  let cells = inline ? { ...inline.cells, ...inline.patch } : (((ctx.scope.values[ctx.run.triggerNodeId] as { record?: { fields?: Record<string, unknown> } })?.record?.fields || {}) as Record<string, unknown>);
+  const trigger = inline ? undefined : triggerValues(ctx);
+  let cells = inline ? { ...inline.cells, ...inline.patch } : trigger?.fields ?? {};
   // The runner's read rules apply to the immediate part as to the queued
   // one, whose trigger output leaves hidden properties out (§9.1); only the
   // database rules keep their old way.
   if (inline && !ctx.legacy) cells = ctx.runner ? stripCells(cells, await hiddenFieldsFor(ctx.runner, inline.databasePage, inline.fields)) : {};
-  const createdBy = inline ? inline.row.created_by : ((ctx.scope.values[ctx.run.triggerNodeId] as { record?: { createdBy?: { id: string } } })?.record?.createdBy?.id ?? null);
+  const createdBy = inline ? inline.row.created_by : trigger?.createdBy ?? null;
   // The message is formatted (#330): `body` is its plain text (push, chat
   // apps, widgets, the API), `markup` the inline Markdown the inbox and
   // e-mails show – only when there is formatting. Values of placeholders
@@ -115,12 +151,12 @@ export const notifyPerson: NodeImpl = async (ctx) => {
   if (!page) rowId = null;
   const people = await recipients(ctx, c.to, cells, createdBy);
   if (people.length > MAX_RECIPIENTS) throw new StepError(`Höchstens ${MAX_RECIPIENTS} Empfänger je Schritt.`, "limit");
-  if (dryRun(ctx)) return { port: "out", output: { wouldNotify: people, body: body.slice(0, 500), ...(markup ? { markup } : {}) } };
+  if (dryRun(ctx)) return { port: "out", output: { wouldNotify: people, body: body.slice(0, 500), ...(!!markup && { markup }) } };
   let notified = 0;
   for (const uid of people) {
     const member = await one<Identity>("SELECT * FROM users WHERE id=? AND disabled=0", uid);
     if (!member) continue;
-    const who = { ...member, groups: [], isAdmin: false } as Identity;
+    const who: Identity = { ...member, groups: [], isAdmin: false };
     // Recipients are members; the link only for those who may see it.
     const m = membersTable;
     if (!(await orm.select({ one: sql`1` }).from(m).where(and(eq(m.workspace_id, ctx.run.workspaceId), eq(m.user_id, uid))).limit(1)).length) continue;
@@ -169,7 +205,7 @@ function trimRuns(runs: InlineRun[]): InlineRun[] {
   while (out.length && !isAtom(out[out.length - 1]) && !(out[out.length - 1].text = out[out.length - 1].text.replace(/\s+$/, ""))) out.pop();
   return out;
 }
-export const hasRecipients = (to: unknown) => Array.isArray(to) && to.some((v) => !isEmpty(v));
+export const hasRecipients = (to: NodeRun["config"]["to"]) => Array.isArray(to) && to.some((v) => !isEmpty(v));
 
 /* ---------- Wave 2: e-mail and chat ---------- */
 
@@ -181,24 +217,30 @@ const day = () => new Date().toISOString().slice(0, 10);
 // `external`: addresses no member has; `dynamic`: those of them that came
 // from a placeholder or a property, not written in the node.
 export async function mailRecipients(ctx: NodeRun, to: string[]) {
-  const trigger = ctx.scope.values[ctx.run.triggerNodeId] as { record?: { fields?: Record<string, unknown>; createdBy?: { id: string } } } | undefined;
+  const trigger = triggerValues(ctx);
   const people = new Set<string>();
   const addresses = new Set<string>();
   const literal = new Set<string>();
-  const take = (v: unknown, written = false) => {
+  const take = (v: ReturnType<typeof renderValue>, written = false) => {
     for (const x of Array.isArray(v) ? v : [v]) {
-      if (typeof x === "string" && x.includes("@")) {
-        addresses.add(x.trim().toLowerCase());
-        if (written) literal.add(x.trim().toLowerCase());
-      } else if (x && typeof x === "object" && typeof (x as { id?: unknown }).id === "string") people.add((x as { id: string }).id);
-      else if (typeof x === "string" && /^[0-9a-f-]{36}$/i.test(x.trim())) people.add(x.trim());
+      const text = z.string().safeParse(x).data;
+      if (text?.includes("@")) {
+        addresses.add(text.trim().toLowerCase());
+        if (written) literal.add(text.trim().toLowerCase());
+      } else if ((z.util.isObject(x) || Array.isArray(x)) && "id" in x) {
+        const uid = z.string().safeParse(x.id).data;
+        if (uid !== undefined) people.add(uid);
+      } else if (text && /^[0-9a-f-]{36}$/i.test(text.trim())) people.add(text.trim());
     }
   };
   for (const entry of to) {
-    if (entry === "@runner") ctx.runner && people.add(ctx.runner.id);
-    else if (entry === "@actor") ctx.actor && people.add(ctx.actor.id);
-    else if (entry === "@creator") trigger?.record?.createdBy?.id && people.add(trigger.record.createdBy.id);
-    else if (entry.startsWith("field:")) take(trigger?.record?.fields?.[entry.slice(6)]);
+    if (entry === "@runner") {
+      if (ctx.runner) people.add(ctx.runner.id);
+    } else if (entry === "@actor") {
+      if (ctx.actor) people.add(ctx.actor.id);
+    } else if (entry === "@creator") {
+      if (trigger.createdBy) people.add(trigger.createdBy);
+    } else if (entry.startsWith("field:")) take(trigger.fields[entry.slice(6)]);
     else if (entry.includes("{{")) take(renderValue(entry, ctx.scope));
     else take(entry.trim(), true);
   }
@@ -234,7 +276,7 @@ export async function mailRecipients(ctx: NodeRun, to: string[]) {
 export const DYNAMIC_MAIL_OFF = "E-Mails an Adressen außerhalb der Mitglieder, die aus Platzhaltern oder Eigenschaften kommen, sind auf dieser Instanz abgeschaltet – nur im Knoten eingetragene Adressen.";
 
 export const notifyEmail: NodeImpl = async (ctx) => {
-  const c = ctx.config as { to: string[]; subject: string; message: string };
+  const c = emailConfig.parse(ctx.config);
   const limits = await workflowLimits();
   const { list, external, dynamic } = await mailRecipients(ctx, c.to || []);
   if (!list.length) throw new StepError("Keine Empfänger.", "validation");
@@ -270,7 +312,7 @@ export const notifyEmail: NodeImpl = async (ctx) => {
 };
 
 export const notifyChat: NodeImpl = async (ctx) => {
-  const c = ctx.config as { webhook: string; title: string; message: string };
+  const c = chatConfig.parse(ctx.config);
   const text = renderText(c.message || "", ctx.scope).trim().slice(0, 2000);
   const title = renderText(c.title || "", ctx.scope).trim().slice(0, 200);
   if (!text && !title) throw new StepError("Keine Nachricht.", "validation");

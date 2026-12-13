@@ -2,6 +2,7 @@ import { test, expect, type Page } from "@playwright/test";
 import { DatabaseSync } from "node:sqlite";
 import { join } from "node:path";
 import { keepInstanceAi } from "./instance-ai";
+import { bootstrapId } from "../helpers/bootstrap-result";
 
 keepInstanceAi();
 
@@ -20,7 +21,7 @@ const db = () => {
 async function setup(page: Page) {
   await page.request.post("/api/auth/demo", { headers: { origin } });
   const boot = await (await page.request.get("/api/bootstrap")).json();
-  const command = async (data: Record<string, unknown>) => {
+  const command = async <Input extends { action: string }>(data: Input) => {
     const r = await page.request.post("/api/command", { headers: { origin }, data });
     expect(r.ok(), await r.text()).toBe(true);
     return r.json();
@@ -35,11 +36,12 @@ async function setup(page: Page) {
   // The usage starts at nothing: the AI specs before this one on the same
   // server (ai-ask-*, ai-page-*, … against their mock provider) counted
   // tokens for the same demo account today.
+  const userId = bootstrapId(boot.user);
   const d = db();
-  d.prepare("DELETE FROM ai_quota_usage WHERE user_id=?").run(boot.user.id);
-  d.prepare("DELETE FROM ai_quota_after_usage WHERE user_id=?").run(boot.user.id);
+  d.prepare("DELETE FROM ai_quota_usage WHERE user_id=?").run(userId);
+  d.prepare("DELETE FROM ai_quota_after_usage WHERE user_id=?").run(userId);
   d.close();
-  return { command, userId: boot.user.id as string };
+  return { command, userId };
 }
 
 test("quotas: the administrator sets the default, the person sees what is left", async ({ page }, info) => {

@@ -2,30 +2,35 @@
 // The database a capture goes into, with the person's default capture
 // database preselected; "Use as default" remembers another choice.
 import { useKeyboardHints } from "@/modules/ui/keyboard-hints";
-import { useEffect, useState } from "react";
+import { useCallback, useRef, useState } from "react";
+import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { Select } from "@/modules/ui/ui/select";
-import { api } from "@/modules/ui/ui/ui";
+import { api, friendlyError, isTransient } from "@/modules/ui/ui/ui";
 import { SettingGroup, SettingRow } from "@/modules/settings-kit/ui/settings-ui";
-import { CONTROL, SaveState, useSaveState } from "@/modules/ui/ui/form-primitives";
+import { useTimeout } from "@/modules/ui/ui/browser-effects";
+import { CONTROL, SaveState, type SaveStatus } from "@/modules/ui/ui/form-primitives";
 
 export type CaptureDatabase = { id: string; title: string; icon: string; space: string };
 export type CaptureTargets = { databases: CaptureDatabase[]; default: string | null };
 
 export function useCaptureTargets(workspaceId: string) {
-  const [targets, setTargets] = useState<CaptureTargets | null>(null);
-  useEffect(() => {
-    if (!workspaceId) return;
-    let current = true;
-    setTargets(null);
-    api<CaptureTargets>(`/api/capture?workspace=${workspaceId}`)
-      .then((t) => current && setTargets(t))
-      .catch(() => current && setTargets({ databases: [], default: null }));
-    return () => {
-      current = false;
-    };
+  const [loaded, setLoaded] = useState<{ workspaceId: string; targets: CaptureTargets; offline: boolean } | null>(null);
+  const load = useCallback(async (signal: AbortSignal) => {
+    if (!workspaceId) return null;
+    const targets = await api<CaptureTargets>(`/api/capture?workspace=${workspaceId}`, undefined, {}, signal);
+    return { workspaceId, targets, offline: false };
   }, [workspaceId]);
-  return [targets, setTargets] as const;
+  useAbortableTask(load, {
+    onStart: () => setLoaded(null),
+    onSuccess: setLoaded,
+    onError: (error) => setLoaded({ workspaceId, targets: { databases: [], default: null }, offline: isTransient(error) }),
+  });
+  const current = loaded?.workspaceId === workspaceId ? loaded : null;
+  function setTargets(targets: CaptureTargets) {
+    setLoaded({ workspaceId, targets, offline: false });
+  }
+  return [current?.targets ?? null, setTargets, !!current?.offline] as const;
 }
 
 // After saving: remembers the chosen database as default when asked.
@@ -40,12 +45,14 @@ export function CaptureTargetPicker({
   onChange,
   makeDefault,
   onMakeDefault,
+  disabled = false,
 }: {
   targets: CaptureTargets | null;
   value: string;
   onChange: (id: string) => void;
   makeDefault: boolean;
   onMakeDefault: (on: boolean) => void;
+  disabled?: boolean;
 }) {
   const t = useT();
   if (!targets) return <p className="muted small">{t("Datenbanken werden geladen …", "Loading databases …")}</p>;
@@ -56,7 +63,7 @@ export function CaptureTargetPicker({
     <>
       <label>
         {t("Datenbank", "Database")}
-        <Select value={value} onChange={(e) => onChange(e.target.value)}>
+        <Select disabled={disabled} value={value} onChange={(e) => onChange(e.target.value)}>
           {targets.databases.map((d) => (
             <option key={d.id} value={d.id}>
               {d.title || t("Ohne Titel", "Untitled")}
@@ -67,7 +74,7 @@ export function CaptureTargetPicker({
       </label>
       {value && value !== targets.default && (
         <label className="checkbox-label">
-          <input type="checkbox" checked={makeDefault} onChange={(e) => onMakeDefault(e.target.checked)} />
+          <input type="checkbox" disabled={disabled} checked={makeDefault} onChange={(e) => onMakeDefault(e.target.checked)} />
           {t("Als Standard zum Erfassen verwenden", "Use as default for capturing")}
         </label>
       )}
@@ -78,10 +85,16 @@ export function CaptureTargetPicker({
 // Settings → Web-Clipper: the default capture database of this workspace,
 // as a card with one row; saves on change.
 export function CaptureDefaultSetting({ workspaceId }: { workspaceId: string }) {
+  return <DefaultDatabase key={workspaceId} workspaceId={workspaceId} />;
+}
+
+function DefaultDatabase({ workspaceId }: { workspaceId: string }) {
   const t = useT();
   const keyHints = useKeyboardHints();
   const [targets, setTargets] = useCaptureTargets(workspaceId);
-  const [status, run] = useSaveState();
+  const [status, setStatus] = useState<SaveStatus>({ state: "idle" });
+  const saving = useRef(false);
+  useTimeout(() => setStatus({ state: "idle" }), status.state === "saved" ? 3000 : null);
   if (!targets?.databases.length) return null;
   return (
     <SettingGroup id="capture" title={t("Erfassen", "Capture")}>
@@ -97,12 +110,19 @@ export function CaptureDefaultSetting({ workspaceId }: { workspaceId: string }) 
           id="capture-default"
           className={CONTROL.lg}
           value={targets.default || ""}
+          disabled={status.state === "saving"}
           onChange={(e) => {
             const pageId = e.target.value || null;
-            void run(async () => {
-              await api("/api/command", { action: "capture.target", workspaceId, pageId });
-              setTargets({ ...targets, default: pageId });
-            });
+            if (saving.current) return;
+            saving.current = true;
+            setStatus({ state: "saving" });
+            api("/api/command", { action: "capture.target", workspaceId, pageId })
+              .then(() => {
+                setTargets({ ...targets, default: pageId });
+                setStatus({ state: "saved" });
+              })
+              .catch((error) => setStatus({ state: "error", error: friendlyError(error) }))
+              .finally(() => { saving.current = false; });
           }}
         >
           <option value="">{t("Keine – als Seite speichern", "None – save as a page")}</option>

@@ -14,6 +14,8 @@ import { randomBytes } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
 import type { Identity } from "../modules/shared/types";
 import { startSftpServer } from "./helpers/sftp-server";
+import { createdResult } from "./helpers/created-result";
+import { tcpAddress } from "./helpers/tcp-address";
 
 const old = mkdtempSync(join(tmpdir(), "flowplan-setup-restore-old-"));
 process.env.FLOWPLAN_DATA_DIR = old;
@@ -33,9 +35,9 @@ const { ensureLocal } = await import("../modules/platform/storage");
 // The old instance: an account, a page and a file.
 const uid = id();
 await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, `local:${uid}`, "Ana", "ana@example.test");
-const owner = { id: uid, name: "Ana", email: "ana@example.test", groups: [], isAdmin: true, disabled: 0, created_at: "" } as Identity;
+const owner: Identity = { id: uid, name: "Ana", email: "ana@example.test", groups: [], isAdmin: true, disabled: 0, created_at: "" };
 const wid = await createWorkspace(owner.id, "Alt");
-const page = ((await command(owner, { action: "page.create", workspaceId: wid, spaceId: (await bootstrap(owner, wid)).spaces[0].id, title: "Aus der Sicherung" })) as { id: string }).id;
+const page = createdResult(await command(owner, { action: "page.create", workspaceId: wid, spaceId: (await bootstrap(owner, wid)).spaces[0].id, title: "Aus der Sicherung" })).id;
 const fid = id();
 mkdirSync(join(old, "uploads"), { recursive: true });
 writeFileSync(join(old, "uploads", fid), "Anhang der alten Instanz");
@@ -81,7 +83,7 @@ test("round trip: scheduled backup → fresh instance → restore → data prese
     assert.equal((await (await import("../modules/platform/pg-backup")).dumpSummary(file)).version, SCHEMA_VERSION);
   } else {
     const copy = new DatabaseSync(file, { readOnly: true });
-    assert.equal((copy.prepare("PRAGMA user_version").get() as { user_version: number }).user_version, SCHEMA_VERSION);
+    assert.equal(copy.prepare("PRAGMA user_version").get()!.user_version, SCHEMA_VERSION);
     copy.close();
   }
   const dir = await freshInstance();
@@ -276,10 +278,12 @@ test("from S3: a file deleted after the backup comes from .deleted/", async () =
     if (url.searchParams.get("list-type") === "2") {
       const prefix = `/bucket/${url.searchParams.get("prefix") || ""}`;
       const keys = [...objects.keys()].filter((k) => k.startsWith(prefix)).map((k) => `<Contents><Key>${k.slice("/bucket/".length)}</Key></Contents>`);
-      return void res.writeHead(200).end(`<ListBucketResult><IsTruncated>false</IsTruncated>${keys.join("")}</ListBucketResult>`);
+      res.writeHead(200).end(`<ListBucketResult><IsTruncated>false</IsTruncated>${keys.join("")}</ListBucketResult>`);
+      return undefined;
     }
     const body = objects.get(decodeURIComponent(url.pathname));
-    return void (body ? res.writeHead(200, { "content-length": body.length }).end(body) : res.writeHead(404).end());
+    if (body) res.writeHead(200, { "content-length": body.length }).end(body);
+    else res.writeHead(404).end();
   });
   await new Promise<void>((done) => s3.listen(0, "127.0.0.1", done));
   try {
@@ -290,7 +294,7 @@ test("from S3: a file deleted after the backup comes from .deleted/", async () =
     // Deleted after that backup: modules/platform/storage.ts moved it aside.
     objects.set(`/bucket/flowplan/.deleted/uploads/${fid}.${Date.UTC(2026, 10, 8, 9, 0)}`, readFileSync(join(old, "uploads", fid)));
     const dir = await freshInstance();
-    const input = { endpoint: `http://127.0.0.1:${(s3.address() as { port: number }).port}`, bucket: "bucket", accessKeyId: "a", secretAccessKey: "b" };
+    const input = { endpoint: `http://127.0.0.1:${tcpAddress(s3.address()).port}`, bucket: "bucket", accessKeyId: "a", secretAccessKey: "b" };
     restore.startRemoteRestore("s3", input, "");
     const done = await restore.setupRestoreSettled();
     assert.equal(done?.error, null);
@@ -309,17 +313,22 @@ test("an uploaded database-only backup counts the files this instance's own buck
     if (url.searchParams.get("list-type") === "2") {
       const prefix = `/bucket/${url.searchParams.get("prefix") || ""}`;
       const keys = [...objects.keys()].filter((k) => k.startsWith(prefix)).map((k) => `<Contents><Key>${k.slice("/bucket/".length)}</Key></Contents>`);
-      return void res.writeHead(200).end(`<ListBucketResult><IsTruncated>false</IsTruncated>${keys.join("")}</ListBucketResult>`);
+      res.writeHead(200).end(`<ListBucketResult><IsTruncated>false</IsTruncated>${keys.join("")}</ListBucketResult>`);
+      return undefined;
     }
-    if (req.method !== "GET") return void req.resume().on("end", () => res.writeHead(200).end());
+    if (req.method !== "GET") {
+      req.resume().on("end", () => res.writeHead(200).end());
+      return undefined;
+    }
     const body = objects.get(decodeURIComponent(url.pathname));
-    return void (body ? res.writeHead(200, { "content-length": body.length }).end(body) : res.writeHead(404).end());
+    if (body) res.writeHead(200, { "content-length": body.length }).end(body);
+    else res.writeHead(404).end();
   });
   await new Promise<void>((done) => s3.listen(0, "127.0.0.1", done));
   const result = await runScheduledBackup(Date.UTC(2026, 10, 9, 3, 0));
   const file = join(keep, result.name);
   copyFileSync(join(old, "backups", result.name), file);
-  const bucket = { S3_ENDPOINT: `http://127.0.0.1:${(s3.address() as { port: number }).port}`, S3_BUCKET: "bucket", S3_ACCESS_KEY_ID: "a", S3_SECRET_ACCESS_KEY: "b" };
+  const bucket = { S3_ENDPOINT: `http://127.0.0.1:${tcpAddress(s3.address()).port}`, S3_BUCKET: "bucket", S3_ACCESS_KEY_ID: "a", S3_SECRET_ACCESS_KEY: "b" };
   try {
     // The old instance mirrored its files to the bucket this one uses too.
     objects.set(`/bucket/flowplan/uploads/${fid}`, readFileSync(join(old, "uploads", fid)));

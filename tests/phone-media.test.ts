@@ -1,6 +1,7 @@
 // One phone breakpoint for every script (#680) and useMedia reading it on
 // the first render (#686).
 import { test } from "node:test";
+import { getEventListeners } from "node:events";
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
@@ -13,29 +14,32 @@ import { useMedia } from "../modules/ui/ui/use-media";
 
 // A window whose matchMedia answers by width, with change listeners.
 function fakeWindow(width: number) {
-  const lists = new Map<string, Set<() => void>>();
+  const lists = new Map<string, MediaQueryList>();
   const matches = (query: string) => {
     const max = /max-width:\s*([\d.]+)px/.exec(query);
     const min = /min-width:\s*([\d.]+)px/.exec(query);
     return (!max || width <= Number(max[1])) && (!min || width >= Number(min[1]));
   };
+  class QueryList extends EventTarget implements MediaQueryList {
+    constructor(readonly media: string) { super(); }
+    onchange = null;
+    addListener() { throw new Error("Unexpected legacy listener"); }
+    removeListener() { throw new Error("Unexpected legacy listener"); }
+    get matches() { return matches(this.media); }
+  }
   return {
-    matchMedia(query: string) {
-      const set = lists.get(query) ?? new Set();
-      lists.set(query, set);
-      return {
-        get matches() {
-          return matches(query);
-        },
-        addEventListener: (_: string, fn: () => void) => set.add(fn),
-        removeEventListener: (_: string, fn: () => void) => set.delete(fn),
-      } as unknown as MediaQueryList;
+    matchMedia(query: string): MediaQueryList {
+      const existing = lists.get(query);
+      if (existing) return existing;
+      const list = new QueryList(query);
+      lists.set(query, list);
+      return list;
     },
     resize(next: number) {
       width = next;
-      for (const set of lists.values()) for (const fn of set) fn();
+      for (const events of lists.values()) events.dispatchEvent(new Event("change"));
     },
-    listeners: () => [...lists.values()].reduce((n, set) => n + set.size, 0),
+    listeners: () => [...lists.values()].reduce((n, set) => n + getEventListeners(set, "change").length, 0),
   };
 }
 

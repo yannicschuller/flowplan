@@ -45,7 +45,7 @@ export default function PageCommentForm({
         setDraft({ body: "", content: null });
         const result = await act(
           keyed(
-            { action: "comment.create", pageId, ...(rowId ? { rowId } : {}), body: sent.body, content },
+            { action: "comment.create", pageId, ...(!!rowId && { rowId }), body: sent.body, content },
             draftKey(scope, JSON.stringify(content)),
           ),
         );

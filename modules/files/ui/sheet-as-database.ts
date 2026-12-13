@@ -4,6 +4,7 @@
 // modules/import-export/sheet-database.ts), which then opens; the file stays as it is. From
 // the spreadsheet viewer (modules/viewers/ui/sheet-viewer-dialog.tsx, the sheet it
 // shows) and the media library's menu (#796, the first sheet).
+import { errorText } from "@/modules/platform/error-message";
 import { showToast } from "@/modules/ui/ui/toast";
 import { api } from "@/modules/ui/ui/ui";
 
@@ -25,7 +26,7 @@ export async function sheetAsDatabase(src: string, t: T, choice = { sheet: 0, he
     });
     return true;
   } catch (e) {
-    showToast({ text: (e as Error).message, tone: "error" });
+    showToast({ text: errorText(e), tone: "error" });
     return false;
   }
 }

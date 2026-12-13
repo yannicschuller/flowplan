@@ -1,5 +1,6 @@
 import { test, expect, type CDPSession, type Locator, type Page } from "@playwright/test";
 import { openViewMenu, showsPhoneTools, viewTabs } from "./database-controls";
+import { createdResult } from "../helpers/created-result";
 
 // The menu of a view on a phone: a table view shows view chips (#1013),
 // and their menu is the desktop tab's (rename, duplicate, settings, default
@@ -13,15 +14,15 @@ const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
 async function fixture(page: Page) {
   await page.request.post("/api/auth/demo", { headers: { origin } });
   const boot = await (await page.request.get("/api/bootstrap")).json();
-  const command = async (data: Record<string, unknown>) => {
+  const command = async <Input extends { action: string }>(data: Input) => {
     const response = await page.request.post("/api/command", { headers: { origin }, data: { workspaceId: boot.workspace.id, ...data } });
     expect(response.ok(), await response.text()).toBe(true);
     return response.json();
   };
   await command({ action: "profile.onboarded" });
-  const { id } = await command({ action: "page.create", spaceId: boot.spaces[0].id, title: `Ansichten ${Date.now()}`, kind: "database" });
+  const { id } = createdResult(await command({ action: "page.create", spaceId: boot.spaces[0].id, title: `Ansichten ${Date.now()}`, kind: "database" }));
   const viewNames = async () => ((await (await page.request.get(`/api/pages/${id}`)).json()).database.views as { name: string }[]).map((v) => v.name);
-  return { boot, command, id: id as string, viewNames };
+  return { boot, command, id: id, viewNames };
 }
 
 async function longPress(cdp: CDPSession, page: Page, target: Locator) {

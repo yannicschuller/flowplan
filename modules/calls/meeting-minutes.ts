@@ -1,4 +1,5 @@
 // Meeting minutes and occurrence pages use the same rights as other page creation commands.
+import { z } from "zod";
 import { displayDateTime, displayTime } from "@/modules/shared/display-date";
 import { and, eq, isNull, sql } from "drizzle-orm";
 import { one } from "@/modules/platform/db";
@@ -65,7 +66,8 @@ async function writeDocument(pageId: string, html: string) {
 // A page in the meeting's space, by this person (their rights apply).
 async function newPage(user: Identity, m: MeetingRow, title: string, parentId: string | null) {
   const command = registeredCommandRunner();
-  return ((await command(user, { action: "page.create", workspaceId: m.workspace_id, spaceId: m.space_id, ...(parentId ? { parentId } : {}), title, kind: "document" }, true)) as { id: string }).id;
+  const created = await command(user, { action: "page.create", workspaceId: m.workspace_id, spaceId: m.space_id, ...(!!parentId && { parentId }), title, kind: "document" }, true);
+  return z.object({ id: z.string() }).parse(created).id;
 }
 
 // Members invited who cannot read the meeting's space get the page shared
@@ -79,7 +81,7 @@ async function shareWithAttendees(user: Identity, m: MeetingRow, pageId: string)
     if (!a.user_id) continue;
     const [person] = await orm.select({ id: usersTable.id, name: usersTable.name, email: usersTable.email }).from(usersTable).where(eq(usersTable.id, a.user_id)).limit(1);
     if (!person) continue;
-    const them = { ...person, groups: [], isAdmin: false } as unknown as Identity;
+    const them: Identity = { ...person, groups: [], isAdmin: false, disabled: 0, created_at: "" };
     if (await pageRole(them, page)) continue;
     try {
       await command(user, { action: "grant.set", resourceId: pageId, userId: a.user_id, role: "editor" }, true);
@@ -122,7 +124,7 @@ export async function ensureOccurrencePage(m: MeetingRow, start: number, actor: 
   const organizer = m.organizer_id
     ? (await orm.select({ id: usersTable.id, name: usersTable.name, email: usersTable.email, disabled: usersTable.disabled }).from(usersTable).where(eq(usersTable.id, m.organizer_id)).limit(1))[0]
     : null;
-  const by = organizer && !organizer.disabled ? ({ ...organizer, groups: [], isAdmin: false } as unknown as Identity) : actor;
+  const by: Identity | null = organizer && !organizer.disabled ? { ...organizer, groups: [], isAdmin: false, disabled: organizer.disabled ?? 0, created_at: "" } : actor;
   if (!by) return null;
   const date = msToLocal(start, m.time_zone).slice(0, 10);
   let pageId: string;

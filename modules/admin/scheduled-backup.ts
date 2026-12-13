@@ -11,6 +11,8 @@
 // kept backup may refer to them (modules/platform/deleted-uploads.ts).
 // One run at a time, across a cluster too (modules/admin/run-lock.ts): "Back up now"
 // while one is going on is refused (409), the worker skips its round.
+import { errorMessage } from "@/modules/platform/error-message";
+import { z } from "zod";
 import { copyFileSync, existsSync, mkdirSync, readdirSync, rmSync } from "node:fs";
 import { moveFile } from "./move-file";
 import { resolve } from "node:path";
@@ -49,7 +51,7 @@ const storeState = (key: string, value: string) =>
 
 async function lastRun(): Promise<BackupRun | null> {
   const row = await stateValue("scheduledBackup");
-  return row ? (JSON.parse(row.value) as BackupRun) : null;
+  return row ? JSON.parse(row.value) : null;
 }
 // The last runs, newest last (the start page's backup chart): the outcome
 // and size of each, no more – kept next to the last run in instance_state.
@@ -57,7 +59,7 @@ export const BACKUP_RUNS_KEEP = 30;
 export async function backupRuns(): Promise<BackupRun[]> {
   const row = await stateValue("scheduledBackupRuns");
   try {
-    const runs = row ? (JSON.parse(row.value) as BackupRun[]) : [];
+    const runs: BackupRun[] = row ? JSON.parse(row.value) : [];
     if (Array.isArray(runs) && runs.length) return runs;
   } catch {}
   // Before this version only the last run was kept.
@@ -109,12 +111,15 @@ async function purgeDeleted(prefix: string, oldest: number | null, now: number) 
 
 // The message with its cause: "fetch failed" alone hides the reset, TLS or
 // timeout below it (#518).
-export function errorText(error: unknown): string {
-  const message = String((error as Error)?.message || error);
-  const cause = (error as { cause?: unknown })?.cause;
-  if (!cause) return message;
-  const detail = String((cause as Error)?.message || (cause as { code?: string })?.code || cause);
-  return detail && !message.includes(detail) ? `${message}: ${detail}` : message;
+export function errorText(cause: unknown): string {
+  const message = errorMessage(cause) || "Unknown error";
+  try {
+    const nested = z.object({ cause: z.unknown() }).safeParse(cause).data?.cause;
+    const detail = errorMessage(nested) || z.object({ code: z.string() }).safeParse(nested).data?.code;
+    return detail && !message.includes(detail) ? `${message}: ${detail}` : message;
+  } catch {
+    return message;
+  }
 }
 
 // The run going on (modules/admin/run-lock.ts).
@@ -126,7 +131,7 @@ export async function runScheduledBackup(now = Date.now()): Promise<BackupRun> {
     result = await backupOnce(now);
     return result;
   } finally {
-    await lock.finish(result ? result.error : "Abgebrochen.").catch(() => {});
+    await Promise.allSettled([lock.finish(result ? result.error : "Abgebrochen.")]);
   }
 }
 async function backupOnce(now: number): Promise<BackupRun> {
@@ -150,7 +155,7 @@ async function backupOnce(now: number): Promise<BackupRun> {
         sealed: false,
         contentType: encrypted || made.format === "pg_dump" ? "application/octet-stream" : "application/vnd.sqlite3",
       }).catch((error) => {
-        throw new Error(`Hochladen: ${(error as Error)?.message || error}`);
+        throw new Error(`Hochladen: ${errorMessage(error) || "Unknown error"}`);
       });
       const prefix = config.prefix ? `${config.prefix}/` : "";
       const keys = (await listBucket(`${prefix}backups/`)).filter((k) => BACKUP_NAME.test(k));
@@ -158,7 +163,7 @@ async function backupOnce(now: number): Promise<BackupRun> {
       for (const key of old) await bucketFetch(key.slice(prefix.length), { method: "DELETE" });
       // Not a failed backup when this does not work; the next run tries again.
       await purgeDeleted(prefix, oldestBackup(keys.filter((k) => !old.includes(k))), now).catch((error) =>
-        console.error("Gelöschte Dateien im Bucket aufräumen fehlgeschlagen", (error as Error)?.message),
+        console.error("Gelöschte Dateien im Bucket aufräumen fehlgeschlagen", errorMessage(error) || "Unknown error"),
       );
       result = { at: now, target: "s3", name, bytes, error: null };
     } else {
@@ -214,7 +219,7 @@ async function recordAbandoned(now: number) {
   const row = await stateValue(RUN);
   let state: RunBase | null = null;
   try {
-    state = row ? (JSON.parse(row.value) as RunBase) : null;
+    state = row ? JSON.parse(row.value) : null;
   } catch {}
   if (!state?.running || !isStale(state, now)) return;
   const last = await lastRun();
@@ -238,11 +243,11 @@ export async function backupDue(now = Date.now()) {
   return !(last?.error && now - last.at < 3600_000);
 }
 
-const runtime = globalThis as unknown as { flowplanBackupTimer?: ReturnType<typeof setInterval>; flowplanBackupBusy?: boolean };
+const runtime: typeof globalThis & { flowplanBackupTimer?: ReturnType<typeof setInterval>; flowplanBackupBusy?: boolean } = globalThis;
 // What a backup round runs after the backup, from the features above admin: the
 // readable Markdown copy and the Git export of spaces (modules/api/instance-duties.ts,
 // which instrumentation.ts passes in).
-export type BackupFollowUps = { markdownExports: () => Promise<unknown>; spaceGitExports: () => Promise<unknown> };
+export type BackupFollowUps<Markdown = unknown, Git = unknown> = { markdownExports: () => Promise<Markdown>; spaceGitExports: () => Promise<Git> };
 // Checks every 10 minutes whether the next backup is due.
 export function startBackupWorker(followUps: BackupFollowUps) {
   if (runtime.flowplanBackupTimer) return;
@@ -277,7 +282,7 @@ export function startBackupWorker(followUps: BackupFollowUps) {
       runtime.flowplanBackupBusy = false;
     }
   };
-  runtime.flowplanBackupTimer = setInterval(() => void tick(), 10 * 60_000);
+  runtime.flowplanBackupTimer = setInterval(tick, 10 * 60_000);
   runtime.flowplanBackupTimer.unref?.();
-  setTimeout(() => void tick(), 60_000).unref?.();
+  setTimeout(tick, 60_000).unref?.();
 }

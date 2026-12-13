@@ -15,9 +15,10 @@ import { draftGraph } from "./draft";
 import { parseGraph } from "./graph";
 import { createWorkflowRecord, hashGraph } from "./workflow-record";
 
+const workflowStatus = z.enum(["draft", "active", "paused", "auto_paused"]).default("draft");
 export const workflowArchiveSchema = z.object({
   graph: z.unknown(),
-  status: z.enum(["draft", "active", "paused", "auto_paused"]).default("draft"),
+  status: workflowStatus,
   versions: z
     .array(z.object({ number: z.number().int().min(1), graph: z.unknown(), note: z.string().max(500).default(""), activatedAt: z.number().int() }))
     .max(1000)
@@ -25,7 +26,7 @@ export const workflowArchiveSchema = z.object({
 });
 export type WorkflowArchive = z.infer<typeof workflowArchiveSchema>;
 
-export async function workflowArchive(pageId: string): Promise<WorkflowArchive> {
+export async function workflowArchive(pageId: string): Promise<WorkflowArchive & { graph: ReturnType<typeof draftGraph> }> {
   const [draft] = await orm.select({ state: workflowDraftsTable.state }).from(workflowDraftsTable).where(eq(workflowDraftsTable.page_id, pageId)).limit(1);
   const doc = new Y.Doc();
   if (draft) Y.applyUpdate(doc, draft.state);
@@ -34,22 +35,26 @@ export async function workflowArchive(pageId: string): Promise<WorkflowArchive> 
   const [wf] = await orm.select({ status: workflowsTable.status }).from(workflowsTable).where(eq(workflowsTable.page_id, pageId)).limit(1);
   const v = workflowVersionsTable;
   const versions = await orm.select({ number: v.number, graph: v.graph, note: v.note, activated_at: v.activated_at }).from(v).where(eq(v.page_id, pageId)).orderBy(asc(v.number));
-  return { graph, status: (wf?.status as WorkflowArchive["status"] | undefined) ?? "draft", versions: versions.map((v) => ({ number: v.number, graph: JSON.parse(v.graph), note: v.note, activatedAt: v.activated_at })) };
+  const status = workflowStatus.safeParse(wf?.status ?? "draft");
+  if (!status.success) throw new TypeError("Invalid stored workflow status");
+  return { graph, status: status.data, versions: versions.map((v) => ({ number: v.number, graph: JSON.parse(v.graph), note: v.note, activatedAt: v.activated_at })) };
 }
 
 // The draft for exports (Markdown ZIP: .flowplan-workflow.json).
 export async function workflowExportGraph(page: { id: string }) {
-  return (await workflowArchive(page.id)).graph as ReturnType<typeof draftGraph>;
+  return (await workflowArchive(page.id)).graph;
 }
 
 // Ids of pages copied along, inside a graph's JSON.
-const remap = (graph: unknown, pages: Map<string, string>) =>
-  JSON.parse(JSON.stringify(graph).replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi, (m) => pages.get(m) ?? m));
+function remap(entry: WorkflowArchive | WorkflowArchive["versions"][number], pages: Map<string, string>) {
+  const json = JSON.stringify(entry.graph).replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi, (m) => pages.get(m) ?? m);
+  return parseGraph(JSON.parse(json));
+}
 
 export async function importWorkflow(pageId: string, workspaceId: string, archive: WorkflowArchive, userId: string, pages: Map<string, string> = new Map()) {
   let draft;
   try {
-    draft = parseGraph(remap(archive.graph, pages));
+    draft = remap(archive, pages);
   } catch {
     draft = undefined;
   }
@@ -58,7 +63,7 @@ export async function importWorkflow(pageId: string, workspaceId: string, archiv
   for (const v of archive.versions) {
     let graph;
     try {
-      graph = parseGraph(remap(v.graph, pages));
+      graph = remap(v, pages);
     } catch {
       continue;
     }

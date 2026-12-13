@@ -21,7 +21,7 @@ export const CALL_CONTEXT_KINDS: readonly CallContextKind[] = ["page", "channel"
 export type ContextAccess = { right: CallRight; workspaceId: string; title: string; moderate?: boolean; start?: boolean };
 
 type Resolver = (user: Identity, id: string) => Promise<ContextAccess>;
-const runtime = globalThis as { flowplanCallContexts?: Map<CallContextKind, Resolver> };
+const runtime: typeof globalThis & { flowplanCallContexts?: Map<CallContextKind, Resolver> } = globalThis;
 export const resolvers = (runtime.flowplanCallContexts ??= new Map());
 
 // A context kind of its own (the chat's channels and direct messages): the
@@ -44,7 +44,7 @@ export type CallConversation = {
   // A message in the conversation, as the person.
   post(user: Identity, channelId: string, text: string): Promise<void>;
 };
-const conversationHolder = globalThis as unknown as { flowplanCallConversation?: { conversation: CallConversation } };
+const conversationHolder: typeof globalThis & { flowplanCallConversation?: { conversation: CallConversation } } = globalThis;
 
 export function registerCallConversation(conversation: CallConversation): void {
   conversationHolder.flowplanCallConversation = { conversation };

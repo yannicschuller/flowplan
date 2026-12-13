@@ -6,6 +6,8 @@
 // once. A run started on an instance without a worker is woken on the
 // others over the bus; a schedule tick on all three at once makes one
 // event. PostgreSQL only (cluster mode needs it).
+import { z } from "zod";
+import type { InstanceMessage, InstanceRequest } from "./helpers/workflow-instance";
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
 import { spawn, type ChildProcessWithoutNullStreams } from "node:child_process";
@@ -17,11 +19,17 @@ import { createInterface } from "node:readline";
 import { onPostgres } from "./helpers/backend";
 import { startFakeRedis } from "./helpers/fake-redis";
 import type { Identity } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-wfcluster-"));
 const needsPostgres = !onPostgres && "needs DATABASE_URL=postgres://… (cluster mode)";
 
-type Instance = { child: ChildProcessWithoutNullStreams; messages: Record<string, unknown>[]; send: (c: Record<string, unknown>) => Promise<Record<string, unknown>>; waitFor: (p: (m: Record<string, unknown>) => boolean, ms?: number) => Promise<Record<string, unknown>> };
+type Instance = {
+  child: ChildProcessWithoutNullStreams;
+  messages: InstanceMessage[];
+  send: (c: InstanceRequest) => Promise<InstanceMessage>;
+  waitFor: (p: (m: InstanceMessage) => boolean, ms?: number) => Promise<InstanceMessage>;
+};
 const instances: Instance[] = [];
 let fake: Awaited<ReturnType<typeof startFakeRedis>> | null = null;
 after(async () => {
@@ -94,11 +102,11 @@ test("three instances, one killed hard: every run ends, every effect exactly onc
   const { emitWorkflowEvent } = await import("../modules/workflows/events");
   const uid = id();
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, "owner", "owner@test.invalid");
-  const owner = { id: uid, name: "owner", email: "owner@test.invalid", groups: [], isAdmin: false, disabled: 0, created_at: "" } as Identity;
-  const act = async (body: Record<string, unknown>): Promise<any> => await command(owner, body);
+  const owner: Identity = { id: uid, name: "owner", email: "owner@test.invalid", groups: [], isAdmin: false, disabled: 0, created_at: "" };
+  const act = async <Input extends { action: string }>(body: Input): Promise<any> => await command(owner, body);
   const wid = await createWorkspace(owner.id, "Cluster");
   const space = (await bootstrap(owner, wid)).spaces[0].id;
-  const db = (await act({ action: "page.create", workspaceId: wid, spaceId: space, kind: "database", title: "Effects" })).id as string;
+  const db = createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: space, kind: "database", title: "Effects" })).id;
   const nodes = [
     { id: "n_trig00", type: "trigger.manual", label: "Start", config: { inputs: [{ name: "i", type: "text" }] } },
     { id: "n_set001", type: "logic.set", label: "One", config: { values: [{ name: "a", value: "{{n_trig00.inputs.i}}" }] } },
@@ -108,7 +116,7 @@ test("three instances, one killed hard: every run ends, every effect exactly onc
     { id: "n_mark00", type: "action.record.update", label: "Mark", config: { record: "{{n_make00.record.id}}", values: { title: "{{n_set003.c}} done" } } },
   ];
   const graph = { nodes, edges: nodes.slice(1).map((n, i) => ({ id: `e_${i + 1}`, from: { node: nodes[i].id, port: "out" }, to: { node: n.id, port: "in" } })) };
-  const pageId = (await act({ action: "page.create", workspaceId: wid, spaceId: space, kind: "workflow", title: "Cluster" })).id as string;
+  const pageId = createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: space, kind: "workflow", title: "Cluster" })).id;
   await act({ action: "workflow.draft", pageId, graph });
   assert.equal((await act({ action: "workflow.activate", pageId })).ok, true);
   await run("INSERT INTO instance_settings(key,value) VALUES('workflowLimits',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value", JSON.stringify({ runsPerMinute: 1000, workspaceRunsPerMinute: 10000, parallelRuns: 100 }));
@@ -131,10 +139,11 @@ test("three instances, one killed hard: every run ends, every effect exactly onc
   for (let i = 0; i < 1500 && (await done()) < RUNS; i++) await settle(100);
   const statuses = await all<{ status: string; n: number }>("SELECT status,COUNT(*) n FROM workflow_runs WHERE page_id=? GROUP BY status", pageId);
   assert.deepEqual(statuses.map((s) => [s.status, Number(s.n)]), [["succeeded", RUNS]]);
-  const titles = (await all<{ cells: string }>("SELECT cells FROM rows WHERE page_id=?", db)).map((r) => JSON.parse(r.cells).title as string);
+  const titles = (await all<{ cells: string }>("SELECT cells FROM rows WHERE page_id=?", db)).map((r): z.JSONType | undefined => JSON.parse(r.cells).title);
   assert.equal(titles.length, RUNS, "one record per run");
   assert.equal(new Set(titles).size, RUNS);
-  assert.ok(titles.every((t) => /^R\d+-b-c done$/.test(t)), String(titles.find((t) => !/done$/.test(t))));
+  const completedTitle = z.string().regex(/^R\d+-b-c done$/);
+  assert.ok(titles.every((t) => completedTitle.safeParse(t).success), String(titles.find((t) => !String(t).endsWith("done"))));
   const perNode = await all<{ node_id: string; n: number }>("SELECT s.node_id,COUNT(*) n FROM workflow_steps s JOIN workflow_runs r ON r.id=s.run_id WHERE r.page_id=? GROUP BY s.node_id", pageId);
   assert.ok(perNode.every((s) => Number(s.n) === RUNS), JSON.stringify(perNode));
   const byInstance = await all<{ claimed_by: string; n: number }>("SELECT claimed_by,COUNT(*) n FROM workflow_steps WHERE claimed_by IS NOT NULL GROUP BY claimed_by ORDER BY claimed_by");
@@ -166,7 +175,7 @@ test("three instances, one killed hard: every run ends, every effect exactly onc
     { id: "n_tick00", type: "trigger.schedule", label: "Tick", config: { freq: "daily", interval: 1, time: "00:00", timeZone: "UTC" } },
     { id: "n_note00", type: "logic.set", label: "Note", config: { values: [{ name: "x", value: "{{n_tick00.slot.date}}" }] } },
   ];
-  const schedPage = (await act({ action: "page.create", workspaceId: wid, spaceId: space, kind: "workflow", title: "Tick" })).id as string;
+  const schedPage = createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: space, kind: "workflow", title: "Tick" })).id;
   await act({ action: "workflow.draft", pageId: schedPage, graph: { nodes: sched, edges: [{ id: "e_1", from: { node: "n_tick00", port: "out" }, to: { node: "n_note00", port: "in" } }] } });
   await act({ action: "workflow.activate", pageId: schedPage });
   const now = Date.now() + 86_400_000;

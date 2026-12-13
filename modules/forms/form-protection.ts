@@ -25,6 +25,8 @@
 //
 // Refused answers are counted per form, reason and day (form_blocked, kept
 // eight days); the form's share settings show the last seven days.
+import { isCellText } from "@/modules/database-model/empty-value";
+import { isOneOf } from "@/modules/shared/is-one-of";
 import { createHash, randomBytes } from "node:crypto";
 import { z } from "zod";
 import { HttpError } from "@/modules/platform/http-error";
@@ -92,8 +94,8 @@ export function issueChallenge(token: string, now = Date.now(), bits = FORM_POW_
 
 // The challenge's content when it is ours, for this form, not expired and
 // at least as hard as asked now; otherwise null.
-export function readChallenge(challenge: unknown, token: string, now = Date.now()): Challenge | null {
-  if (typeof challenge !== "string" || challenge.length > 400) return null;
+export function readChallenge(challenge: Parameters<typeof isCellText>[0], token: string, now = Date.now()): Challenge | null {
+  if (!isCellText(challenge) || challenge.length > 400) return null;
   const [body, signature, ...rest] = challenge.split(".");
   if (!body || !signature || rest.length || !validSignature(PURPOSE, body, signature)) return null;
   let payload: Challenge;
@@ -109,8 +111,8 @@ export function readChallenge(challenge: unknown, token: string, now = Date.now(
   return payload;
 }
 
-export function solves(challenge: string, nonce: unknown, bits: number) {
-  if (typeof nonce !== "string" || !NONCE_PATTERN.test(nonce)) return false;
+export function solves(challenge: string, nonce: Parameters<typeof isCellText>[0], bits: number) {
+  if (!isCellText(nonce) || !NONCE_PATTERN.test(nonce)) return false;
   return leadingZeroBits(createHash("sha256").update(powInput(challenge, nonce), "utf8").digest()) >= bits;
 }
 
@@ -119,18 +121,20 @@ export function solves(challenge: string, nonce: unknown, bits: number) {
 export const proofSchema = z.object({ challenge: z.string().max(400), nonce: z.string().max(16) });
 export type AnswerGuard = { challenge: Challenge; sender: string };
 
-export const honeypotFilled = (value: unknown) => typeof value === "string" ? !!value.trim() : !!value;
-
-// Before the answer is stored. Returns null when the honeypot is filled
-// (drop the answer, answer as if it was stored); throws BlockedAnswer.
-export async function checkAnonymousAnswer(input: {
+type AnonymousAnswer = {
   token: string;
   proof: unknown;
   honeypot: unknown;
   address: string;
   perSender: number;
   now?: number;
-}): Promise<AnswerGuard | null> {
+};
+
+export const honeypotFilled = (value: AnonymousAnswer["honeypot"]) => isCellText(value) ? !!value.trim() : !!value;
+
+// Before the answer is stored. Returns null when the honeypot is filled
+// (drop the answer, answer as if it was stored); throws BlockedAnswer.
+export async function checkAnonymousAnswer(input: AnonymousAnswer): Promise<AnswerGuard | null> {
   const now = input.now ?? Date.now();
   if (honeypotFilled(input.honeypot)) {
     await recordBlocked(input.token, "honeypot", now);
@@ -187,13 +191,13 @@ export async function recordBlocked(token: string, reason: BlockReason, now = Da
 export type BlockedAnswers = Awaited<ReturnType<typeof blockedAnswers>>;
 // Blocked answers of the last seven days (today included), per reason.
 export async function blockedAnswers(token: string, now = Date.now()) {
-  const counts: Record<BlockReason, number> = { pow: 0, honeypot: 0, fast: 0, rate: 0 };
+  const counts = { pow: 0, honeypot: 0, fast: 0, rate: 0 } satisfies Record<BlockReason, number>;
   const rows = await orm
     .select({ reason: formBlockedTable.reason, n: sql<number | string | null>`sum(${formBlockedTable.n})` })
     .from(formBlockedTable)
     .where(and(eq(formBlockedTable.form_token, token), gte(formBlockedTable.day, dayOf(now - (BLOCKED_DAYS - 1) * DAY))))
     .groupBy(formBlockedTable.reason);
-  for (const row of rows) if ((blockReasons as readonly string[]).includes(row.reason)) counts[row.reason as BlockReason] = Number(row.n);
+  for (const row of rows) if (isOneOf(blockReasons, row.reason)) counts[row.reason] = Number(row.n);
   return { ...counts, total: Object.values(counts).reduce((a, b) => a + b, 0) };
 }
 

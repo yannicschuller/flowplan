@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { createdResult } from "../helpers/created-result";
 
 // Apple Numbers files (#790): a .numbers dropped into a document becomes a
 // spreadsheet card, the viewer shows its sheets (each table of the file),
@@ -56,7 +57,7 @@ test("a Numbers file in a document: the card, the viewer with its sheets, Conver
     headers: { origin },
     data: { action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title: `Numbers ${info.project.name} ${Date.now()}`, kind: "document" },
   });
-  const doc = (await created.json()).id as string;
+  const doc = createdResult(await created.json()).id;
   await page.goto(`/#page=${doc}`);
   const welcome = page.getByRole("dialog", { name: "Willkommen bei K-Note" });
   await welcome.waitFor({ timeout: 3000 }).then(() => page.keyboard.press("Escape"), () => {});

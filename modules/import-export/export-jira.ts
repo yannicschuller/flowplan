@@ -41,13 +41,13 @@ export type TextExportContext = {
   whiteboard?: (pageId: string) => { title: string; url: string } | null;
   linked?: (source: string) => { title: string; url: string } | null;
   // A drawing block (or notebook sheet): its typed and recognised text.
-  ink?: (attrs: Record<string, unknown>) => { text: string } | null;
+  ink?: (attrs: Node["attrs"]) => { text: string } | null;
   captionNumbers?: boolean;
 };
 
 // Code block languages under the names Jira's and Confluence's code macro
 // know; anything else goes as it is (both fall back to plain text).
-const LANGUAGE_ALIASES: Record<string, string> = {
+const LANGUAGE_ALIASES = {
   js: "javascript",
   jsx: "javascript",
   mjs: "javascript",
@@ -73,31 +73,32 @@ const LANGUAGE_ALIASES: Record<string, string> = {
   rs: "rust",
   dockerfile: "docker",
 };
+const isLanguageAlias = (id: string): id is keyof typeof LANGUAGE_ALIASES => id in LANGUAGE_ALIASES;
 // The language for a code macro, null for none (plain text, empty).
-export function codeLanguage(value: unknown): string | null {
+export function codeLanguage(value: string | null | undefined): string | null {
   const id = String(value || "").trim().toLowerCase();
   if (!id || id === "plaintext" || id === "text" || id === "plain" || id === "txt") return null;
-  const name = LANGUAGE_ALIASES[id] || id;
+  const name = isLanguageAlias(id) ? LANGUAGE_ALIASES[id] : id;
   return /^[a-z0-9#+_-]{1,30}$/.test(name) ? name : null;
 }
 
 // The callout boxes of both: blue note and purple important as info,
 // green tip as tip, amber warning as note (yellow), red caution as warning.
-export const CALLOUT_MACROS: Record<CalloutType, "info" | "tip" | "note" | "warning"> = {
+export const CALLOUT_MACROS = {
   note: "info",
   tip: "tip",
   important: "info",
   warning: "note",
   caution: "warning",
-};
+} satisfies Record<CalloutType, "info" | "tip" | "note" | "warning">;
 // Jira's own panel in the colours of each callout (border, title bar, box).
-export const JIRA_CALLOUT_COLOURS: Record<CalloutType, { border: string; title: string; bg: string }> = {
+export const JIRA_CALLOUT_COLOURS = {
   note: { border: "#4C9AFF", title: "#B3D4FF", bg: "#DEEBFF" },
   tip: { border: "#36B37E", title: "#ABF5D1", bg: "#E3FCEF" },
   important: { border: "#8777D9", title: "#C0B6F2", bg: "#EAE6FF" },
   warning: { border: "#FFAB00", title: "#FFF0B3", bg: "#FFFAE6" },
   caution: { border: "#FF5630", title: "#FFBDAD", bg: "#FFEBE6" },
-};
+} satisfies Record<CalloutType, { border: string; title: string; bg: string }>;
 export const calloutLabel = (type: CalloutType) =>
   ({
     note: ct("Hinweis", "Note"),

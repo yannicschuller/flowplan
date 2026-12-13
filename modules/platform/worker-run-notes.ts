@@ -7,18 +7,19 @@ import { sql } from "drizzle-orm";
 import { orm } from "./orm";
 import { opsWorkersTable } from "./db-schema/ops-workers";
 import { captureWorkerError } from "./error-details";
+import { errorText } from "./error-message";
 
-const state = globalThis as unknown as { flowplanOpsWorkers?: Map<string, number> };
+const state: typeof globalThis & { flowplanOpsWorkers?: Map<string, number> } = globalThis;
 
-export async function noteWorkerRun(name: string, error?: unknown, at = Date.now()) {
+export async function noteWorkerRun(name: string, cause?: unknown, at = Date.now()) {
   // Frequent workers (every few seconds) write a success once a minute.
   const written = (state.flowplanOpsWorkers ??= new Map());
-  if (error === undefined && at - (written.get(name) ?? -Infinity) < 60_000) return;
-  written.set(name, error === undefined ? at : -Infinity);
+  if (cause === undefined && at - (written.get(name) ?? -Infinity) < 60_000) return;
+  written.set(name, cause === undefined ? at : -Infinity);
   // A failure also goes to the error details of the monitoring (modules/platform/error-details.ts).
-  if (error !== undefined) captureWorkerError(name, error);
+  if (cause !== undefined) captureWorkerError(name, cause);
   try {
-    if (error === undefined)
+    if (cause === undefined)
       await orm
         .insert(opsWorkersTable)
         .values({ name, last_run: at })
@@ -26,7 +27,7 @@ export async function noteWorkerRun(name: string, error?: unknown, at = Date.now
     else
       await orm
         .insert(opsWorkersTable)
-        .values({ name, last_run: at, last_error: String((error as Error)?.message || error).slice(0, 300), error_at: at })
+        .values({ name, last_run: at, last_error: errorText(cause).slice(0, 300), error_at: at })
         .onConflictDoUpdate({
           target: opsWorkersTable.name,
           set: { last_run: sql`excluded.last_run`, last_error: sql`excluded.last_error`, error_at: sql`excluded.error_at` },

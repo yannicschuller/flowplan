@@ -17,6 +17,7 @@
 //   (only accounts with e-mail and password are renamed here, and those
 //   always change their own name). The change is in the activity log with
 //   both names.
+import type { CommandRunner } from "@/modules/platform/command-runner";
 import { z } from "zod";
 import { and, count as countRows, eq, isNull, notLike, or, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
@@ -35,6 +36,7 @@ import { securityEvent } from "./security-events";
 import { notificationFields } from "@/modules/platform/notification-fields";
 import { translate, type Locale } from "@/modules/i18n/i18n";
 
+const nameInput = z.string();
 export const NAME_MAX = 80;
 // Control characters (tabs, line breaks, escape …) and the Unicode line and
 // paragraph separators: a name is one line of text.
@@ -44,9 +46,9 @@ export const NAME_CHANGED_LINK = "#settings/account/profile";
 
 // A display name as entered: trimmed and checked; the message in the
 // person's language.
-export function parseDisplayName(input: unknown, locale: Locale): string {
+export function parseDisplayName(input: Parameters<typeof nameInput.safeParse>[0], locale: Locale): string {
   const t = translate(locale);
-  const value = typeof input === "string" ? input.trim() : "";
+  const value = nameInput.safeParse(input).data?.trim() ?? "";
   if (!value) throw new HttpError(400, t("Bitte einen Namen angeben.", "Please enter a name."));
   if (value.length > NAME_MAX) throw new HttpError(400, t(`Der Name darf höchstens ${NAME_MAX} Zeichen lang sein.`, `The name may be at most ${NAME_MAX} characters long.`));
   if (CONTROL.test(value)) throw new HttpError(400, t("Der Name darf keine Steuerzeichen oder Zeilenumbrüche enthalten.", "The name must not contain control characters or line breaks."));
@@ -133,9 +135,9 @@ export type RenameVia = { admin: true } | { workspaceId: string };
 
 // "Namen ändern": checks who may, writes the name, the activity log and the
 // person's notification. Returns the new name.
-export async function renameMember(actor: Actor, userId: string, input: unknown, via: RenameVia, locale: Locale) {
+export async function renameMember(actor: Actor, userId: string, input: Parameters<CommandRunner>[1], via: RenameVia, locale: Locale) {
   const t = translate(locale);
-  const name = parseDisplayName(input && typeof input === "object" ? (input as { name?: unknown }).name : undefined, locale);
+  const name = parseDisplayName(z.util.isObject(input) || Array.isArray(input) ? input.name : undefined, locale);
   const previous = await db.tx(async () => {
     const u = usersTable;
     const [target] = await orm

@@ -1,4 +1,5 @@
 import { test, expect, type CDPSession, type Page } from "@playwright/test";
+import { createdResult } from "../helpers/created-result";
 
 // #100: dragging a database record showed the grab cursor until it moved,
 // then the browser's arrow (Safari): records were dragged with the browser's
@@ -21,7 +22,7 @@ async function fixture(page: Page) {
     } catch {}
   });
   const boot = await (await page.request.get("/api/bootstrap")).json();
-  const command = async (data: Record<string, unknown>) => {
+  const command = async <Input extends { action: string }>(data: Input) => {
     const response = await page.request.post("/api/command", { headers: { origin }, data });
     expect(response.ok(), await response.text()).toBe(true);
     return response.json();
@@ -60,13 +61,13 @@ async function fixture(page: Page) {
     const read = async () => (await (await page.request.get(`/api/pages/${p.id}`)).json()) as {
       rows: { id: string; cells: Record<string, unknown> }[];
     };
-    return { id: p.id as string, rows, read };
+    return { id: createdResult(p).id, rows, read };
   };
   return { command, database };
 }
 
 const order = (page: Page, selector: string) =>
-  page.locator(selector).evaluateAll((items) => items.map((i) => (i as HTMLElement).dataset.rowId));
+  page.locator(selector).evaluateAll((items) => items.map((i) => i.dataset.rowId));
 // The cursor the page shows at a point, and the cursor of the html element.
 const cursorAt = (page: Page, x: number, y: number) =>
   page.evaluate(
@@ -407,7 +408,7 @@ test("a row dropped on a group header joins that group, after its last record", 
     .poll(async () => (await db.read()).rows.find((r) => r.id === db.rows[0])?.cells.status)
     .toBe("Done");
   await expect
-    .poll(() => page.locator(".data-table tbody[aria-label='Gruppe Done'] tr[data-row-id]").evaluateAll((rows) => rows.map((r) => (r as HTMLElement).dataset.rowId)))
+    .poll(() => page.locator(".data-table tbody[aria-label='Gruppe Done'] tr[data-row-id]").evaluateAll((rows) => rows.map((r) => r.dataset.rowId)))
     .toEqual([db.rows[2], db.rows[3], db.rows[0]]);
   expect(errors).toEqual([]);
 });

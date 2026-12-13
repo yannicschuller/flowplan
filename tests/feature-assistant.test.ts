@@ -27,7 +27,7 @@ const reasons = (p: Proposal, m: FeatureModule) => p.reasons[m].map((r) => reaso
 
 function wellFormed(p: Proposal) {
   // Every switchable block exactly once; fixed blocks always on.
-  assert.deepEqual([...p.on.filter((id) => !(ALWAYS_ON as readonly string[]).includes(id)), ...p.off].sort(), [...FEATURE_MODULES].sort());
+  assert.deepEqual([...p.on.filter((id) => !ALWAYS_ON.some((fixed) => fixed === id)), ...p.off].sort(), [...FEATURE_MODULES].sort());
   for (const id of ALWAYS_ON) assert.ok(p.on.includes(id), id);
   for (const block of FEATURE_BLOCKS) assert.ok(p.reasons[block.id].length > 0, `reason for ${block.id}`);
   // Dependencies applied: whatever is on has what it needs.
@@ -48,7 +48,7 @@ test("the questions: nine for everyone, two for admins, stable ids, both languag
   }
   // Every rule names a real answer and real blocks.
   for (const r of [...RULES, ...SETTING_RULES]) assert.ok(answerOf(r.question, r.answer), `${r.question}.${r.answer}`);
-  for (const r of RULES) for (const m of [...(r.on ?? []), ...(r.off ?? [])]) assert.ok((FEATURE_MODULES as readonly string[]).includes(m), m);
+  for (const r of RULES) for (const m of [...(r.on ?? []), ...(r.off ?? [])]) assert.ok(FEATURE_MODULES.includes(m), m);
   // Only the questions about how a team keeps in touch can be skipped, and
   // only by answers that exist.
   for (const q of QUESTIONS.filter((q) => q.skipIf)) {

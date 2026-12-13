@@ -8,6 +8,7 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Identity } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-whiteboard-own-templates-"));
 const { id, run } = await import("../modules/platform/db");
@@ -19,7 +20,7 @@ const racks = await import("../modules/whiteboards/whiteboard-rack-server");
 const person = async (name: string): Promise<Identity> => {
   const uid = id();
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${name}@example.com`);
-  return { id: uid, name, email: `${name}@example.com`, groups: [], isAdmin: false } as unknown as Identity;
+  return { id: uid, name, email: `${name}@example.com`, groups: [], isAdmin: false, disabled: 0, created_at: "" };
 };
 const sticky = (text: string) => [{ id: "s", type: "sticky", x: 0, y: 0, w: 100, h: 100, text }];
 const forbidden = (e: { status?: number }) => e.status === 403;
@@ -32,7 +33,7 @@ async function setup() {
   await run("INSERT INTO members VALUES(?,?,?)", wid, editor.id, "editor");
   await run("INSERT INTO members VALUES(?,?,?)", wid, guest.id, "editor");
   const space = (await bootstrap(owner, wid)).spaces[0].id;
-  const board = String(((await command(owner, { action: "page.create", workspaceId: wid, spaceId: space, title: "Board", kind: "whiteboard" })) as { id: string }).id);
+  const board = String(createdResult(await command(owner, { action: "page.create", workspaceId: wid, spaceId: space, title: "Board", kind: "whiteboard" })).id);
   // Saved while a member, a guest afterwards (guests cannot save).
   const makeGuest = async () => {
     await run("INSERT INTO workspace_guests(workspace_id,user_id) VALUES(?,?)", wid, guest.id);
@@ -58,7 +59,7 @@ test("whiteboard templates: guests see their own, members their own and the work
 test("rack devices: guests see their own, members all, by name; only the creator or an owner deletes", async () => {
   const { owner, editor, guest, board, makeGuest } = await setup();
   const save = async (who: Identity, name: string) =>
-    ((await racks.saveRackTemplate(who, board, { name, device: { kind: "server", height: 2 } })) as { id: string }).id;
+    (await racks.saveRackTemplate(who, board, { name, device: { kind: "server", height: 2 } })).id;
   await save(editor, "switch");
   const owners = await save(owner, "Router");
   await save(guest, "ap");

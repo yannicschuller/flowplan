@@ -7,6 +7,7 @@ import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Identity } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-tplfiles-"));
 const { run, id, one } = await import("../modules/platform/db");
 const { createWorkspace } = await import("../modules/workspaces/seed");
@@ -16,19 +17,19 @@ const { exportTemplate, importTemplate } = await import("../modules/templates/te
 
 const uid = id();
 await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, "files-admin", "files-admin@example.test");
-const admin = { id: uid, name: "files-admin", email: "files-admin@example.test", groups: ["flowplan-admins"], isAdmin: true, disabled: 0, created_at: "" } as Identity;
+const admin: Identity = { id: uid, name: "files-admin", email: "files-admin@example.test", groups: ["flowplan-admins"], isAdmin: true, disabled: 0, created_at: "" };
 const wid = await createWorkspace(admin.id, "Dateien");
 
 async function templateWith(html: (fid: string) => string) {
   const spaceId = (await bootstrap(admin, wid)).spaces[0].id;
-  const page = ((await command(admin, { action: "page.create", workspaceId: wid, spaceId, title: "Mit Datei" })) as { id: string }).id;
+  const page = createdResult(await command(admin, { action: "page.create", workspaceId: wid, spaceId, title: "Mit Datei" })).id;
   const fid = id(),
     dir = join(process.env.FLOWPLAN_DATA_DIR!, "uploads");
   mkdirSync(dir, { recursive: true });
   writeFileSync(join(dir, fid), "PNGDATA");
   await run("INSERT INTO files(id,page_id,name,mime,size,created_by) VALUES(?,?,?,?,?,?)", fid, page, "plan.png", "image/png", 7, admin.id);
   await run("UPDATE documents SET html=? WHERE page_id=?", html(fid), page);
-  const template = ((await command(admin, { action: "template.save", pageId: page, name: "Mit Datei" })) as { id: string }).id;
+  const template = createdResult(await command(admin, { action: "template.save", pageId: page, name: "Mit Datei" })).id;
   return { fid, template };
 }
 

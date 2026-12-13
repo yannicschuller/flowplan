@@ -17,6 +17,7 @@ import { quietly } from "@/modules/notifications/webhooks";
 import { moduleOff } from "@/modules/feature-modules/instance-modules";
 import { claimOnce } from "@/modules/platform/replay-guard";
 import type { Identity } from "@/modules/shared/types";
+import { z } from "zod";
 
 // Slack's signature: v0=HMAC-SHA256("v0:<timestamp>:<body>"), at most five
 // minutes old.
@@ -49,19 +50,22 @@ export async function receiveSlackEvent(hookId: string, headers: Headers, body: 
   if (!hook || hook.format !== "slack" || !hook.credentials) throw new HttpError(404, "Unbekannter Webhook.");
   let secret = "";
   try {
-    secret = (JSON.parse(openSecret(hook.credentials, `webhook:${hook.id}`)) as { signingSecret?: string }).signingSecret || "";
+    const credentials: { signingSecret?: string } = JSON.parse(openSecret(hook.credentials, `webhook:${hook.id}`));
+    secret = credentials.signingSecret || "";
   } catch (error) {
-    console.warn(`Slack webhook ${hook.id}: its stored credentials cannot be read (${(error as Error).name}).`);
+    if (error == null) throw error;
+    const name = z.util.isObject(error) || error instanceof Function ? error.name : undefined;
+    console.warn(`Slack webhook ${hook.id}: its stored credentials cannot be read (${String(name)}).`);
   }
   if (!secret) throw new HttpError(404, "Unbekannter Webhook.");
   if (!verifySlackSignature(secret, headers.get("x-slack-request-timestamp"), headers.get("x-slack-signature"), body))
     throw new HttpError(401, "Ungültige Signatur.");
-  const payload = JSON.parse(body) as {
+  const payload: {
     type?: string;
     challenge?: string;
     event_id?: string;
     event?: { type?: string; subtype?: string; bot_id?: string; text?: string; ts?: string; thread_ts?: string };
-  };
+  } = JSON.parse(body);
   if (payload.type === "url_verification") return { challenge: String(payload.challenge || "") };
   // Slack retries when the first answer was slow; the comment exists already.
   if (headers.get("x-slack-retry-num")) return { ok: true, ignored: "retry" };
@@ -69,12 +73,13 @@ export async function receiveSlackEvent(hookId: string, headers: Headers, body: 
   // that window each event counts once, whoever sends it again
   // (modules/platform/replay-guard.ts).
   if (payload.type === "event_callback") {
-    if (typeof payload.event_id !== "string" || !payload.event_id) return { ok: true, ignored: "event" };
+    if (!z.string().safeParse(payload.event_id).success || !payload.event_id) return { ok: true, ignored: "event" };
     if ((await claimOnce(`slack:${hook.id}:${payload.event_id.slice(0, 100)}`, "", 10 * 60_000)) !== "new") return { ok: true, ignored: "retry" };
   }
   const event = payload.event;
   if (payload.type !== "event_callback" || event?.type !== "message" || event.subtype || event.bot_id) return { ok: true, ignored: "event" };
-  if (!event.thread_ts || event.thread_ts === event.ts || typeof event.text !== "string") return { ok: true, ignored: "not a reply" };
+  const reply = z.string().safeParse(event.text);
+  if (!event.thread_ts || event.thread_ts === event.ts || !reply.success) return { ok: true, ignored: "not a reply" };
   const [message] = await orm
     .select({ page_id: webhookMessagesTable.page_id, row_id: webhookMessagesTable.row_id })
     .from(webhookMessagesTable)
@@ -88,7 +93,7 @@ export async function receiveSlackEvent(hookId: string, headers: Headers, body: 
     groups: (await orm.select({ group_id: groupMembersTable.group_id }).from(groupMembersTable).where(eq(groupMembersTable.user_id, person.id))).map((g) => g.group_id),
     isAdmin: false,
   };
-  const text = slackToPlain(event.text).slice(0, 4990);
+  const text = slackToPlain(reply.data).slice(0, 4990);
   if (!text) return { ok: true, ignored: "empty" };
   // Comments switched off for the instance (#794): Slack is not told off.
   if (await moduleOff("comments")) return { ok: true, ignored: "comments off" };

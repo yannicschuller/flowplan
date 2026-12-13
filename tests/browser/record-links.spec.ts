@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { createdResult } from "../helpers/created-result";
 
 // Issue #22: records can be linked like pages. "@" finds them, the record
 // has "Copy link", and it lists the pages that link to it.
@@ -10,16 +11,16 @@ test("records are linked from the text, copied as link and list their backlinks"
   await context.grantPermissions(["clipboard-read", "clipboard-write"], { origin });
   await page.request.post("/api/auth/demo", { headers: { origin } });
   const boot = await (await page.request.get("/api/bootstrap")).json();
-  const command = async (data: Record<string, unknown>) => {
+  const command = async <Input extends { action: string }>(data: Input) => {
     const response = await page.request.post("/api/command", { headers: { origin }, data });
     expect(response.ok(), await response.text()).toBe(true);
     return response.json();
   };
   const tag = `${Date.now()}`;
   const create = async (title: string, kind = "document") =>
-    (await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title, kind })).id as string;
+    createdResult(await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title, kind })).id;
   const notes = await create(`Notizen ${tag}`, "database");
-  const heating = (await command({ action: "row.create", pageId: notes, cells: { title: `Heizung Wartung ${tag}` } })).id as string;
+  const heating = createdResult(await command({ action: "row.create", pageId: notes, cells: { title: `Heizung Wartung ${tag}` } })).id;
   const doc = await create(`Haus ${tag}`);
 
   // "@" in the text: the record is found by its title and inserted as link.
@@ -62,16 +63,16 @@ test("related pages and backlinks can be hidden below pages and records", async 
   const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
   await page.request.post("/api/auth/demo", { headers: { origin } });
   const boot = await (await page.request.get("/api/bootstrap")).json();
-  const command = async (data: Record<string, unknown>) => {
+  const command = async <Input extends { action: string }>(data: Input) => {
     const response = await page.request.post("/api/command", { headers: { origin }, data });
     expect(response.ok(), await response.text()).toBe(true);
     return response.json();
   };
   const tag = `${Date.now()}`;
   const create = async (title: string, kind = "document") =>
-    (await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title, kind })).id as string;
+    createdResult(await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title, kind })).id;
   const notes = await create(`Notizen ${tag}`, "database");
-  const record = (await command({ action: "row.create", pageId: notes, cells: { title: `Heizung ${tag}` } })).id as string;
+  const record = createdResult(await command({ action: "row.create", pageId: notes, cells: { title: `Heizung ${tag}` } })).id;
   const target = await create(`Ziel ${tag}`);
   const source = await create(`Quelle ${tag}`);
   const { htmlState } = await import("../../modules/document-model/document-server");

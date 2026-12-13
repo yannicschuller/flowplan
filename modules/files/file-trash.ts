@@ -13,12 +13,12 @@
 // Rights: those who may edit the file's page, full members only
 // (mayDeleteFiles in modules/files/media-library.ts); private pages and records,
 // journals behind a PIN and guests keep their protections.
+import type { CommandRunner } from "@/modules/platform/command-runner";
 import { z } from "zod";
 import { and, eq, isNotNull, lt } from "drizzle-orm";
 import { all, audit, nowText, one, transaction } from "@/modules/platform/db";
 import { orm } from "@/modules/platform/orm";
 import { filesTable } from "@/modules/platform/db-schema/files";
-import { pagesTable } from "@/modules/platform/db-schema/pages";
 import { pendingFileDeletionsTable } from "@/modules/platform/db-schema/pending-file-deletions";
 import { searchDirtyTable } from "@/modules/platform/db-schema/search-dirty";
 import { spacesTable } from "@/modules/platform/db-schema/spaces";
@@ -32,6 +32,7 @@ import { usedFileIds } from "@/modules/workspaces/file-usage";
 import type { Identity, Page } from "@/modules/shared/types";
 import { FILES_BULK_MAX } from "@/modules/shared/bulk-limits";
 
+type FileCommand = Parameters<CommandRunner>[1];
 const uuid = z.string().uuid();
 export const MAX_FILES_PER_DELETE = FILES_BULK_MAX;
 type FileRow = { id: string; page_id: string; name: string; mime: string; size: number; deleted_at: string | null };
@@ -87,7 +88,7 @@ async function requireUnused(found: { file: FileRow; page: Page }[]) {
 
 // file.delete: files into the trash, all or none. With `unusedOnly` (the
 // cover dialog's "Entfernen", #396) only while nothing refers to them.
-export async function trashFiles(user: Identity, input: Record<string, unknown>) {
+export async function trashFiles(user: Identity, input: FileCommand) {
   // Up to MAX_FILES_PER_DELETE files in one go (#675), with a message that says so.
   if (Array.isArray(input.fileIds) && input.fileIds.length > MAX_FILES_PER_DELETE)
     throw new HttpError(400, "Höchstens 500 Dateien auf einmal.");
@@ -105,7 +106,7 @@ export async function trashFiles(user: Identity, input: Record<string, unknown>)
 
 // files.deleteUnused: every unused file of the media library's current
 // filter (type, name) this person may delete, into the trash.
-export async function trashUnusedFiles(user: Identity, input: Record<string, unknown>) {
+export async function trashUnusedFiles(user: Identity, input: FileCommand) {
   const workspaceId = uuid.parse(input.workspaceId);
   await requireMember(user, workspaceId, "editor");
   const kind = z.enum(["all", "image", "video", "audio", "pdf", "model", "other"]).catch("all").parse(input.kind ?? "all");
@@ -120,7 +121,7 @@ export async function trashUnusedFiles(user: Identity, input: Record<string, unk
 }
 
 // file.restore: back from the trash, unchanged.
-export async function restoreFile(user: Identity, input: Record<string, unknown>) {
+export async function restoreFile(user: Identity, input: FileCommand) {
   const { file, page } = await visibleFile(user, uuid.parse(input.fileId), true);
   await requireDeletable(user, page);
   await orm.update(f).set({ deleted_at: null, deleted_by: null }).where(eq(f.id, file.id));
@@ -142,7 +143,7 @@ export async function purgeFiles(files: Pick<FileRow, "id" | "page_id">[]) {
 }
 
 // file.purge: one file from the trash, for good.
-export async function purgeTrashedFile(user: Identity, input: Record<string, unknown>) {
+export async function purgeTrashedFile(user: Identity, input: FileCommand) {
   const { file, page } = await visibleFile(user, uuid.parse(input.fileId), true);
   await requireDeletable(user, page);
   await transaction(async () => {

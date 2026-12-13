@@ -1,5 +1,6 @@
 import { fixedToolbarTest } from "./fixed-toolbar";
 import { test, expect, type Browser, type Page } from "@playwright/test";
+import { createdResult } from "../helpers/created-result";
 
 // Touch targets on a phone (390 px): every button, link, tab, checkbox and
 // handle can be hit in an area of at least 44 × 44 px – its own box, its
@@ -174,7 +175,7 @@ async function smallTargets(page: Page, scope = "body", dense = false, required 
 async function setup(page: Page, title = `Tabelle ${Date.now()}`) {
   const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
   await page.request.post("/api/auth/demo", { headers: { origin } });
-  const command = async (data: Record<string, unknown>) => {
+  const command = async <Input extends { action: string }>(data: Input) => {
     const response = await page.request.post("/api/command", { headers: { origin }, data });
     expect(response.ok(), await response.text()).toBe(true);
     return response.json();
@@ -195,7 +196,7 @@ async function setup(page: Page, title = `Tabelle ${Date.now()}`) {
 // (#653); `cleanup` removes the properties again.
 async function templateWithProperties(page: Page) {
   const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
-  const command = async (data: Record<string, unknown>) => {
+  const command = async <Input extends { action: string }>(data: Input) => {
     const response = await page.request.post("/api/command", { headers: { origin }, data });
     expect(response.ok(), await response.text()).toBe(true);
     return response.json();
@@ -214,7 +215,7 @@ async function templateWithProperties(page: Page) {
   const ids: string[] = [];
   const values: Record<string, unknown> = {};
   for (const [name, type, options] of kinds) {
-    const { id } = await command({ action: "property.save", workspaceId: boot.workspace.id, name: `${name} ${stamp}`, type, ...(options ? { options } : {}) });
+    const { id } = await command({ action: "property.save", workspaceId: boot.workspace.id, name: `${name} ${stamp}`, type, ...(!!options && { options }) });
     ids.push(id);
     values[id] = type === "number" ? 1 : type === "select" ? "Anfrage" : type === "multiselect" ? ["A"] : type === "date" ? "2026-12-01" : type === "checkbox" ? true : type === "person" ? boot.user.id : "ACME";
   }
@@ -224,7 +225,7 @@ async function templateWithProperties(page: Page) {
   await command({ action: "page.properties", pageId: source.id, values });
   const template = await command({ action: "template.save", pageId: source.id, name: `Vorlage ${stamp}` });
   return {
-    id: template.id as string,
+    id: createdResult(template).id,
     cleanup: async () => {
       for (const propertyId of ids) await command({ action: "property.delete", workspaceId: boot.workspace.id, propertyId });
     },

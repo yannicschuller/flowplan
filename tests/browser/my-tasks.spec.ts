@@ -87,7 +87,7 @@ fixedToolbarTest("a task gets a due date in the editor and is ticked off in Mein
 test("tasks of other workspaces follow in their own section", async ({ page }, info) => {
   const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
   await page.request.post("/api/auth/demo", { headers: { origin } });
-  const command = async (data: Record<string, unknown>) => {
+  const command = async <Input extends { action: string }>(data: Input) => {
     const response = await page.request.post("/api/command", { headers: { origin }, data });
     expect(response.ok(), await response.text()).toBe(true);
     return response.json();
@@ -207,9 +207,9 @@ test("the due date pill opens the calendar wherever it is clicked (#863)", async
   expect(imported.ok(), await imported.text()).toBe(true);
   // Count the calls of the browser's own picker.
   await page.addInitScript(() => {
-    (window as unknown as { pickerCalls: number }).pickerCalls = 0;
+    const w = Object.assign(window, { pickerCalls: 0 });
     HTMLInputElement.prototype.showPicker = function () {
-      (window as unknown as { pickerCalls: number }).pickerCalls++;
+      w.pickerCalls++;
     };
   });
   await page.goto("/#tasks");
@@ -219,5 +219,8 @@ test("the due date pill opens the calendar wherever it is clicked (#863)", async
   const box = (await pill.boundingBox())!;
   await page.mouse.click(box.x + 4, box.y + box.height / 2);
   await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
-  await expect.poll(() => page.evaluate(() => (window as unknown as { pickerCalls: number }).pickerCalls)).toBe(2);
+  await expect.poll(() => page.evaluate(() => {
+    const w: Window & { pickerCalls?: number } = window;
+    return w.pickerCalls;
+  })).toBe(2);
 });

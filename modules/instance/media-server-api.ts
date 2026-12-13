@@ -60,7 +60,7 @@ function realApi(config: MediaServerConfig): MediaServerApi {
   };
 }
 
-const runtime = globalThis as { flowplanMediaApi?: MediaServerApi | null };
+const runtime: typeof globalThis & { flowplanMediaApi?: MediaServerApi | null } = globalThis;
 // Tests: a local stand-in (null: back to LiveKit's).
 export function setMediaServerApi(api: MediaServerApi | null) {
   runtime.flowplanMediaApi = api;

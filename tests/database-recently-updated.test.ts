@@ -1,6 +1,7 @@
 // #369: changing a record counts as editing its database – the database
 // moves up in "Recently updated" on the start page (pages.updated_at),
 // as it does when a record is added.
+import { createdResult } from "./helpers/created-result";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
@@ -14,18 +15,18 @@ const { command, bootstrap } = await import("../modules/api/api");
 
 const uid = id();
 await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, "recent", "recent@example.test");
-const owner = { id: uid, name: "recent", email: "recent@example.test", groups: [], isAdmin: false, disabled: 0, created_at: "" } as Identity;
+const owner: Identity = { id: uid, name: "recent", email: "recent@example.test", groups: [], isAdmin: false, disabled: 0, created_at: "" };
 const wid = await createWorkspace(owner.id, "Haus");
 const space = (await bootstrap(owner, wid)).spaces[0].id;
-const act = async (input: Record<string, unknown>) => (await command(owner, input)) as { id: string } & Record<string, unknown>;
-const db = (await act({ action: "page.create", workspaceId: wid, spaceId: space, title: "Aufgaben", kind: "database" })).id;
+const act = async <Input extends { action: string }>(input: Input) => command(owner, input);
+const db = createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: space, title: "Aufgaben", kind: "database" })).id;
 const stamp = async () => String((await one<{ updated_at: string }>("SELECT updated_at FROM pages WHERE id=?", db))!.updated_at);
 const old = "2000-01-01 00:00:00";
 const backdate = () => run("UPDATE pages SET updated_at=? WHERE id=?", old, db);
 
 test("adding, changing, deleting and restoring a record touches its database (#369)", async () => {
   await backdate();
-  const row = (await act({ action: "row.create", pageId: db, cells: { title: "Steuer" } })).id;
+  const row = createdResult(await act({ action: "row.create", pageId: db, cells: { title: "Steuer" } })).id;
   assert.notEqual(await stamp(), old, "row.create");
 
   await backdate();

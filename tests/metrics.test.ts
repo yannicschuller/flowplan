@@ -6,9 +6,9 @@ import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createServer } from "node:http";
-import type { AddressInfo } from "node:net";
 import type { Identity } from "../modules/shared/types";
 import { mapAsync } from "../modules/shared/each-async";
+import { tcpAddress } from "./helpers/tcp-address";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-metrics-"));
 delete process.env.FLOWPLAN_METRICS;
@@ -172,7 +172,7 @@ test("AI tokens per day and feature; reported by the provider or estimated", asy
     const counted: { input?: number; output?: number } = {};
     let text = "";
     for await (const piece of streamChat(
-      { kind: "ollama", baseUrl: `http://127.0.0.1:${(server.address() as AddressInfo).port}`, model: "m", trusted: true },
+      { kind: "ollama", baseUrl: `http://127.0.0.1:${tcpAddress(server.address()).port}`, model: "m", trusted: true },
       { messages: [{ role: "user", content: "Hi" }], usage: counted },
     ))
       text += piece;
@@ -259,7 +259,7 @@ test("every request of the Node.js server is counted through the diagnostics cha
     res.end("ok");
   });
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", () => resolve()));
-  const origin = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+  const origin = `http://127.0.0.1:${tcpAddress(server.address()).port}`;
   try {
     for (const path of ["/a", "/b", "/boom", "/_next/static/x.js", "/api/health"]) await (await fetch(origin + path)).text();
     await new Promise((r) => setTimeout(r, 20));

@@ -1,14 +1,20 @@
 "use client";
+import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
 // The field for a form's or a question's description (#306): the small
 // editor of formatted text (modules/databases/ui/rich-text-editor.tsx) with
 // underline and text colours, loaded on demand. Until it is there – or if
 // it cannot load – a plain text field takes its place.
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { formTextPlain } from "@/modules/forms/form-text";
 
 const load = () => import("@/modules/databases/ui/rich-text-editor");
 let loaded: Awaited<ReturnType<typeof load>>["default"] | null = null;
+
+async function loadEditor() {
+  if (!loaded) loaded = (await load()).default;
+  return loaded;
+}
 
 export function FormTextInput({
   value,
@@ -28,20 +34,10 @@ export function FormTextInput({
   const t = useT();
   const [Editor, setEditor] = useState(() => loaded);
   const [failed, setFailed] = useState(false);
-  useEffect(() => {
-    if (Editor) return;
-    let live = true;
-    load().then(
-      (m) => {
-        loaded = m.default;
-        if (live) setEditor(() => m.default);
-      },
-      () => live && setFailed(true),
-    );
-    return () => {
-      live = false;
-    };
-  }, [Editor]);
+  useAbortableTask(loadEditor, {
+    onSuccess: (editor) => setEditor(() => editor),
+    onError: () => setFailed(true),
+  });
   return (
     <>
       {failed ? (

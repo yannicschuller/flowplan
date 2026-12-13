@@ -6,7 +6,7 @@
 // preview shows the first cards and every line that cannot become one, and
 // the records are created through rows.import – the database's own import,
 // which checks each value on the server – in batches of 1000.
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { FileArrowUp, Warning } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { Modal } from "@/modules/ui/ui/ui";
@@ -40,19 +40,19 @@ const ROW = [
   [";", "semicolon"],
 ] as const;
 
-export function StudyImport({
-  open,
+export type ImportRows = { action: "rows.import"; rows: ReturnType<typeof planImport>["records"]; timeZone: string };
+
+export function StudyImport<Result>({
   onClose,
   database,
   settings,
   act,
   onDone,
 }: {
-  open: boolean;
   onClose: () => void;
   database: Database;
   settings: StudySettings;
-  act: (b: Record<string, unknown>) => Promise<unknown>;
+  act: (b: ImportRows) => Promise<Result>;
   onDone: (count: number) => void;
 }) {
   const t = useT();
@@ -64,12 +64,6 @@ export function StudyImport({
     [busy, setBusy] = useState(false),
     [progress, setProgress] = useState(0),
     [error, setError] = useState("");
-  useEffect(() => {
-    if (!open) return;
-    setText("");
-    setError("");
-    setProgress(0);
-  }, [open]);
   const fields = database.fields.filter((f) => IMPORTABLE.has(f.type));
   const column = delimiters.column === "custom" ? custom.column : delimiters.column;
   const row = delimiters.row === "custom" ? custom.row || "\n" : delimiters.row;
@@ -88,13 +82,12 @@ export function StudyImport({
     setMapping(suggestMapping(parsed.reduce((n, r) => Math.max(n, r.length), 0), isHeader ? first : null, settings, database.fields));
   };
   // A changed separator or header keeps the mapping where it fits.
-  useEffect(() => {
-    setMapping((m) => (m.length === columns ? m : suggestMapping(columns, header ? rows[0] || [] : null, settings, database.fields)));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [columns, header]);
+  if (mapping.length !== columns) {
+    setMapping(suggestMapping(columns, header ? rows[0] || [] : null, settings, database.fields));
+  }
   const plan = useMemo(() => planImport(rows, mapping, header, settings, database.fields, t), [rows, mapping, header, settings, database.fields, t]);
   const roles = new Map(roleFields(settings, database.fields).filter((r): r is [typeof r[0], string] => !!r[1]).map(([role, id]) => [id, role]));
-  const roleName: Record<string, string> = {
+  const roleName = {
     front: t("Vorderseite", "Front"),
     back: t("Rückseite", "Back"),
     hint: t("Hinweis", "Hint"),
@@ -102,7 +95,7 @@ export function StudyImport({
     tags: "Tags",
     type: t("Kartentyp", "Card type"),
     choices: t("Antwortoptionen", "Answer options"),
-  };
+  } satisfies Record<string, string>;
   const sideField = (s: StudySettings["front"] | StudySettings["back"]) => ("field" in s ? s.field : null);
   const front = sideField(settings.front),
     back = sideField(settings.back);
@@ -119,19 +112,19 @@ export function StudyImport({
       }
       onDone(done);
     } catch (e) {
-      setError((e as Error).message);
+      setError(e instanceof Error ? e.message : String(e));
     } finally {
       setBusy(false);
     }
   };
   const preview = plan.records.slice(0, 5);
-  const cell = (cells: Record<string, unknown>, id: string | null) => {
+  const cell = (cells: ImportRows["rows"][number], id: string | null) => {
     if (!id) return "";
     const value = cells[id];
     return Array.isArray(value) ? value.join(", ") : toPlain(String(value ?? ""));
   };
   return (
-    <Modal open={open} onClose={onClose} title={t("Karten importieren", "Import cards")} wide sheet className="study-import">
+    <Modal open onClose={() => { if (!busy) onClose(); }} title={t("Karten importieren", "Import cards")} wide sheet className="study-import">
       <div className={IMPORT_BODY}>
         <p className="muted">
           {t(
@@ -289,7 +282,7 @@ export function StudyImport({
         <button type="button" className="button" onClick={onClose} disabled={busy}>
           {t("Abbrechen", "Cancel")}
         </button>
-        <button type="button" className="button primary" disabled={busy || !plan.records.length} onClick={() => void run()}>
+        <button type="button" className="button primary" disabled={busy || !plan.records.length} onClick={run}>
           {busy
             ? t(`Importiere … ${progress}/${plan.records.length}`, `Importing … ${progress}/${plan.records.length}`)
             : plan.records.length === 1

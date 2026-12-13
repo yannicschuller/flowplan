@@ -12,7 +12,7 @@ import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { ZodError } from "zod";
+import { z, ZodError } from "zod";
 import type { Identity } from "../modules/shared/types";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-content-reports-"));
@@ -79,7 +79,7 @@ async function publicForm(title: string) {
 
 let ip = 10;
 const headers = (address = `203.0.113.${ip++}`) => new Headers({ "x-forwarded-for": address });
-const valid = (target: Record<string, string>, more: Record<string, unknown> = {}) => ({
+const valid = (target: Record<string, string>, more: Parameters<typeof reports.submitReport>[0] = {}) => ({
   ...target,
   reason: "illegal",
   explanation: "Dieser Text verbreitet Hetze.",
@@ -88,7 +88,7 @@ const valid = (target: Record<string, string>, more: Record<string, unknown> = {
   goodFaith: true,
   ...more,
 });
-const refused = async (fn: () => Promise<unknown>, status: number) => {
+const refused = async <T>(fn: () => Promise<T>, status: number) => {
   try {
     await fn();
   } catch (e) {
@@ -104,7 +104,7 @@ test("a report of a published page: stored with the page, the administrators not
   const result = await withContentLocale("de", () => reports.submitReport(valid({ share: p.token }), headers()));
   assert.match(result.reference, /^R-[A-Z0-9]{4}-[A-Z0-9]{4}$/);
   assert.equal(result.mailed, true);
-  const row = await one<Record<string, unknown>>("SELECT * FROM content_reports WHERE reference=?", result.reference);
+  const row = await one<Parameters<typeof reports.outcomeMail>[0]>("SELECT * FROM content_reports WHERE reference=?", result.reference);
   assert.equal(row?.target, "publication");
   assert.equal(row?.page_id, p.page);
   assert.equal(row?.published_by, owner.id);
@@ -113,7 +113,7 @@ test("a report of a published page: stored with the page, the administrators not
   assert.equal(row?.notifier_email, "nina@example.test");
   const notes = await all<{ user_id: string; body: string; link: string; subtype: string; params: string }>("SELECT user_id,body,link,subtype,params FROM notifications WHERE kind='content_report'");
   assert.deepEqual(notes.map((n) => n.user_id), [admin.id], "only administrators");
-  assert.equal(notes[0].link, `#settings/instance/reports/report/${row?.id}`);
+  assert.equal(notes[0].link, `#settings/instance/reports/report/${String(row?.id)}`);
   assert.equal(notes[0].body, `Neue Meldung ${result.reference}: Rechtswidriger Inhalt – „Leitfaden“.`);
   assert.equal(englishMessage(notes[0].body), `New report ${result.reference}: Illegal content – “Leitfaden”.`);
   const receipt = await one<{ recipient: string; subject: string; text: string }>("SELECT recipient,subject,text FROM mail_queue WHERE recipient='nina@example.test'");
@@ -190,7 +190,7 @@ test("no IP address is stored anywhere", async () => {
   const address = "192.0.2.199";
   await reports.submitReport(valid({ share: p.token }, { email: "ip@example.test" }), headers(address));
   for (const table of await tableNames()) {
-    const rows = await all<Record<string, unknown>>(`SELECT * FROM "${table}"`).catch(() => []);
+    const rows = await all(`SELECT * FROM "${table}"`).catch(() => []);
     assert.ok(!JSON.stringify(rows).includes(address), `${table} holds the address`);
   }
 });
@@ -237,7 +237,7 @@ test("only instance administrators see and decide reports – never members or A
   await refused(() => reports.reportList(visitor), 403);
   await refused(() => reports.reportDetail(visitor, reportId), 403);
   await refused(() => reports.decideReport(visitor, { id: reportId, decision: "dismissed" }), 403);
-  await refused(() => reports.reportList({ ...admin, apiScope: "write" } as Identity), 403);
+  await refused(() => reports.reportList({ ...admin, apiScope: "write" }), 403);
   const list = await reports.reportList(admin, { q: reference });
   assert.deepEqual(list.items.map((i) => i.reference), [reference]);
   assert.ok(list.open >= 1);
@@ -251,7 +251,7 @@ test("only instance administrators see and decide reports – never members or A
   assert.equal(detail.page?.workspace, "Team");
   assert.equal(detail.page?.deleted, false);
   assert.equal(detail.owner, null, "the owner who also published is named once");
-  assert.equal(typeof detail.others, "number");
+  assert.equal(z.union([z.number(), z.nan(), z.literal([Infinity, -Infinity])]).safeParse(detail.others).success, true);
 });
 
 test("ending a publication: the page is no longer public, the owner gets the statement of reasons, the notifier the outcome, the notifier's data is deleted", async () => {
@@ -265,7 +265,7 @@ test("ending a publication: the page is no longer public, the owner gets the sta
   assert.equal((await one<{ public_token: string | null }>("SELECT public_token FROM pages WHERE id=?", p.page))?.public_token, null);
   assert.equal(await one("SELECT 1 FROM publications WHERE page_id=?", p.page), undefined);
   await refused(() => reports.resolveReportTarget({ share: p.token }), 404);
-  const row = await one<Record<string, unknown>>("SELECT * FROM content_reports WHERE id=?", reportId);
+  const row = await one<Parameters<typeof reports.outcomeMail>[0]>("SELECT * FROM content_reports WHERE id=?", reportId);
   assert.equal(row?.notifier_name, null);
   assert.equal(row?.notifier_email, null);
   assert.equal(row?.decision, "restricted");

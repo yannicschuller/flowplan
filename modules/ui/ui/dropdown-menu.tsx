@@ -34,7 +34,6 @@ import {
   isValidElement,
   useCallback,
   useContext,
-  useEffect,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -72,7 +71,7 @@ function mergeRefs<T>(...refs: (Ref<T> | undefined)[]): RefCallback<T> {
   return (node) => {
     for (const ref of refs) {
       if (typeof ref === "function") ref(node);
-      else if (ref) (ref as MutableRefObject<T | null>).current = node;
+      else if (ref) ref.current = node;
     }
   };
 }
@@ -252,7 +251,7 @@ export const Trigger = forwardRef<HTMLButtonElement, DropdownMenuTriggerProps>(f
     const isButton = element.current?.tagName === "BUTTON";
     if (element.current && isButton !== native) setNative(isButton);
   }, [native]);
-  const merged = useMergedRef<HTMLElement>(ref as Ref<HTMLElement>, element, root.trigger);
+  const merged = useMergedRef<HTMLElement>(ref, element, root.trigger);
   // A span or div keeps its own role and tab stop (Radix adds none).
   const plain = child && !native ? { role: (child.props as { role?: string }).role, tabIndex: (child.props as { tabIndex?: number }).tabIndex } : {};
   return (
@@ -263,7 +262,7 @@ export const Trigger = forwardRef<HTMLButtonElement, DropdownMenuTriggerProps>(f
       data-state={root.open ? "open" : "closed"}
       aria-expanded={root.open}
       {...plain}
-      {...(props as ComponentPropsWithoutRef<typeof Menu.Trigger>)}
+      {...props}
       onMouseDown={(event: React.MouseEvent<HTMLButtonElement> & { preventBaseUIHandler?: () => void }) => {
         onMouseDown?.(event);
         // Radix: Ctrl + main button is the macOS context-menu gesture and
@@ -465,7 +464,7 @@ export const Item = forwardRef<HTMLDivElement, DropdownMenuItemProps>(function I
       render={child}
       disabled={disabled}
       label={textValue}
-      {...(props as object)}
+      {...props}
       onClick={(event: BaseClick) => {
         onClick?.(event);
         // Radix: a click whose default was prevented selects nothing.
@@ -512,7 +511,7 @@ export const CheckboxItem = forwardRef<HTMLDivElement, DropdownMenuCheckboxItemP
         closeOnClick={false}
         data-state={mixed ? "indeterminate" : checked ? "checked" : "unchecked"}
         {...(mixed ? { "aria-checked": "mixed" as const } : {})}
-        {...(props as object)}
+        {...props}
         onClick={(event: BaseClick) => {
           onClick?.(event);
           event.preventBaseUIHandler();
@@ -544,7 +543,7 @@ export const RadioGroup = forwardRef<HTMLDivElement, DropdownMenuRadioGroupProps
   const ctx = useMemo(() => ({ value, onValueChange }), [value, onValueChange]);
   return (
     <RadioContext.Provider value={ctx}>
-      <Menu.RadioGroup ref={ref} value={value ?? null} {...(props as object)}>
+      <Menu.RadioGroup ref={ref} value={value ?? null} {...props}>
         {children}
       </Menu.RadioGroup>
     </RadioContext.Provider>
@@ -571,7 +570,7 @@ export const RadioItem = forwardRef<HTMLDivElement, DropdownMenuRadioItemProps>(
         label={textValue}
         closeOnClick={false}
         data-state={checked ? "checked" : "unchecked"}
-        {...(props as object)}
+        {...props}
         onClick={(event: BaseClick) => {
           onClick?.(event);
           event.preventBaseUIHandler();
@@ -600,11 +599,11 @@ export const ItemIndicator = forwardRef<HTMLSpanElement, DropdownMenuItemIndicat
 type IndicatorProps = Omit<ComponentPropsWithoutRef<"span">, "dir"> & { keepMounted?: boolean };
 
 const CheckboxIndicator = forwardRef<HTMLSpanElement, IndicatorProps>(function CheckboxIndicator(props, ref) {
-  return <Menu.CheckboxItemIndicator ref={ref} data-state="checked" {...(props as object)} />;
+  return <Menu.CheckboxItemIndicator ref={ref} data-state="checked" {...props} />;
 });
 
 const RadioIndicator = forwardRef<HTMLSpanElement, IndicatorProps>(function RadioIndicator(props, ref) {
-  return <Menu.RadioItemIndicator ref={ref} data-state="checked" {...(props as object)} />;
+  return <Menu.RadioItemIndicator ref={ref} data-state="checked" {...props} />;
 });
 
 // ---------------------------------------------------------------------------
@@ -615,11 +614,11 @@ export const Label = forwardRef<HTMLDivElement, DivProps & { asChild?: boolean }
 });
 
 export const Separator = forwardRef<HTMLDivElement, DivProps & { asChild?: boolean }>(function Separator({ asChild: _asChild, ...props }, ref) {
-  return <Menu.Separator ref={ref} {...(props as object)} />;
+  return <Menu.Separator ref={ref} {...props} />;
 });
 
 export const Group = forwardRef<HTMLDivElement, DivProps & { asChild?: boolean }>(function Group({ asChild: _asChild, ...props }, ref) {
-  return <Menu.Group ref={ref} {...(props as object)} />;
+  return <Menu.Group ref={ref} {...props} />;
 });
 
 // ---------------------------------------------------------------------------
@@ -673,7 +672,7 @@ export const SubTrigger = forwardRef<HTMLDivElement, DropdownMenuSubTriggerProps
   const sub = useContext(SubContext);
   const child = slotChild(asChild, children);
   return (
-    <Menu.SubmenuTrigger ref={ref} render={child} disabled={disabled} label={textValue} data-state={sub?.open ? "open" : "closed"} {...(props as object)}>
+    <Menu.SubmenuTrigger ref={ref} render={child} disabled={disabled} label={textValue} data-state={sub?.open ? "open" : "closed"} {...props}>
       {child ? undefined : children}
     </Menu.SubmenuTrigger>
   );

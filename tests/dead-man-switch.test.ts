@@ -6,6 +6,8 @@
 // tokens, the holder's e-mail on changes, the log and security events.
 import { beforeEach, test } from "node:test";
 import assert from "node:assert/strict";
+import { z } from "zod";
+import { createdResult } from "./helpers/created-result";
 import { onPostgres } from "./helpers/backend";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -16,6 +18,10 @@ process.env.APP_URL = "https://flowplan.example.test";
 process.env.SMTP_HOST = "smtp.example.test";
 process.env.SMTP_FROM = "Flowplan <noreply@flowplan.example.test>";
 const { id, run, one, all } = await import("../modules/platform/db");
+function checkResult<S extends z.ZodType>(result: Awaited<ReturnType<typeof command>>, schema: S): asserts result is z.input<S> {
+  schema.parse(result);
+}
+
 const { command } = await import("../modules/api/api");
 const { createWorkspace } = await import("../modules/workspaces/seed");
 const dm = await import("../modules/auth/dead-man-switch");
@@ -34,8 +40,9 @@ async function user(name: string): Promise<Identity> {
   await run("INSERT INTO users(id,subject,name,email,locale) VALUES(?,?,?,?,'de')", uid, uid, unique, `${unique}@example.com`);
   return { id: uid, name: unique, email: `${unique}@example.com`, groups: [], isAdmin: false, disabled: 0, created_at: "" };
 }
-const act = async (who: Identity, input: Record<string, unknown>) => (await command(who, input)) as Record<string, unknown>;
-const arm = async (who: Identity, workspaceId: string, extra: Record<string, unknown> = {}) =>
+const act = async <Input extends { action: string }>(who: Identity, input: Input) => await command(who, input);
+type ArmOptions = { periodDays?: number; recipients?: string[]; note?: string; source?: "account" | "workspace"; grantEmergency?: boolean };
+const arm = async (who: Identity, workspaceId: string, extra: ArmOptions = {}) =>
   await act(who, { action: "deadman.save", workspaceId, enabled: true, periodDays: 90, note: NOTE, recipients: ["kim@family.example", "Lou@Family.example"], ...extra });
 const row = async (switchId: string) => (await one<import("../modules/auth/dead-man-switch").SwitchRow>("SELECT * FROM deadman_switches WHERE id=?", switchId))!;
 const mailsTo = async (to: string) =>
@@ -54,10 +61,10 @@ beforeEach(async () => {
 });
 
 // A holder in a workspace of her own, armed; returns the switch and its start.
-async function armed(extra: Record<string, unknown> = {}) {
+async function armed(extra: ArmOptions = {}) {
   const alice = await user("alice");
   const wid = await createWorkspace(alice.id, "Zuhause");
-  const switchId = String((await arm(alice, wid, extra)).id);
+  const switchId = createdResult(await arm(alice, wid, extra)).id;
   return { alice, wid, switchId, start: (await row(switchId)).checkin_at };
 }
 
@@ -72,7 +79,7 @@ test("arming: validated, limited, listed back; guests, tokens and demos refused"
   await assert.rejects(arm(alice, wid, { recipients: [] }), /Notiz und mindestens einen Empfänger/);
   // Ten (after removing duplicates in any case) are fine.
   const ten = Array.from({ length: 10 }, (_, i) => `p${i}@example.org`);
-  const switchId = String((await arm(alice, wid, { recipients: [...ten, "P0@example.org"] })).id);
+  const switchId = createdResult(await arm(alice, wid, { recipients: [...ten, "P0@example.org"] })).id;
   assert.deepEqual(JSON.parse((await row(switchId)).recipients), ten);
   const overview = await dm.deadmanOverview(alice);
   assert.equal(overview.available, true);
@@ -108,7 +115,7 @@ test("arming: validated, limited, listed back; guests, tokens and demos refused"
   await assert.rejects(act({ ...alice, apiScope: "write" }, { action: "deadman.checkin" }), /API-Token/);
   await assert.rejects(dm.deadmanCommand({ ...alice, demo: true }, "deadman.save", {}), /Demo/);
   const { tokenRefusedActionPrefixes } = await import("../modules/api/openapi");
-  assert.ok((tokenRefusedActionPrefixes as readonly string[]).includes("deadman."));
+  assert.ok(tokenRefusedActionPrefixes.includes("deadman."));
 });
 
 test("warnings 7, 3 and 1 day before, once each, with an “Ich bin da” link; then sent once to each recipient", async () => {
@@ -133,7 +140,7 @@ test("warnings 7, 3 and 1 day before, once each, with an “Ich bin da” link; 
     assert.match(m.text, /Ich bin da: https:\/\/flowplan\.example\.test\/api\/deadman\/here\?token=/);
     assert.match(m.text, /kim@family\.example, lou@family\.example/);
   }
-  const inApp = (await notes(alice)).filter((n) => /^Erinnerung: Deine Nachricht bei Inaktivität für „Zuhause“/.test(n.body));
+  const inApp = (await notes(alice)).filter((n) => n.body.startsWith("Erinnerung: Deine Nachricht bei Inaktivität für „Zuhause“"));
   assert.equal(inApp.length, 3);
   assert.equal(inApp[0].link, "#settings/account/deadman");
   // Nobody heard anything yet.
@@ -165,7 +172,10 @@ test("warnings 7, 3 and 1 day before, once each, with an “Ich bin da” link; 
   assert.deepEqual(await auditOf(switchId), ["deadman.arm", "deadman.recipients", "deadman.warn", "deadman.warn", "deadman.warn", "deadman.fire"]);
   // The sender's name reaches the SMTP envelope (the address stays the instance's).
   const sent: { to: string; from?: unknown }[] = [];
-  setMailSender(async (m) => void sent.push(m));
+  setMailSender(async (m) => {
+    sent.push(m);
+    return undefined;
+  });
   try {
     await flushMailQueue();
   } finally {
@@ -223,7 +233,7 @@ test("a sign of life resets it: any use of the account by default, only the work
   const bob = await user("bob");
   const home = await createWorkspace(bob.id, "Zuhause");
   const work = await createWorkspace(bob.id, "Arbeit");
-  const ws = String((await arm(bob, home, { source: "workspace" })).id);
+  const ws = createdResult(await arm(bob, home, { source: "workspace" })).id;
   const t0 = (await row(ws)).checkin_at;
   await run("UPDATE users SET last_active_at=?,last_login_at=? WHERE id=?", t0 + 85 * DAY, t0 + 85 * DAY, bob.id);
   await recordWorkspaceActivity(bob.id, work, t0 + 85 * DAY);
@@ -307,7 +317,7 @@ test("#281: “grant emergency access” lets accepted trusted contacts in at on
     dora = await user("dora"),
     erik = await user("erik");
   const link = async (c: Identity) => {
-    const linkId = String((await act(alice, { action: "emergency.designate", email: c.email, waitDays: 7 })).id);
+    const linkId = createdResult(await act(alice, { action: "emergency.designate", email: c.email, waitDays: 7 })).id;
     await act(c, { action: "emergency.accept", linkId });
     return linkId;
   };
@@ -337,7 +347,7 @@ test("#281: “grant emergency access” lets accepted trusted contacts in at on
 
   // Without the option nobody gets access.
   const b = await armed();
-  const l2 = String((await act(b.alice, { action: "emergency.designate", email: bob.email, waitDays: 7 })).id);
+  const l2 = createdResult(await act(b.alice, { action: "emergency.designate", email: bob.email, waitDays: 7 })).id;
   await act(bob, { action: "emergency.accept", linkId: l2 });
   await run("UPDATE emergency_contacts SET accepted_at=? WHERE id=?", b.start - 30 * DAY, l2);
   for (const d of [83, 87, 89]) await dm.processDeadman(b.start + d * DAY);
@@ -347,7 +357,7 @@ test("#281: “grant emergency access” lets accepted trusted contacts in at on
 
   // With emergency access switched off for the instance: sent, nobody let in.
   const c = await armed({ grantEmergency: true });
-  const l3 = String((await act(c.alice, { action: "emergency.designate", email: bob.email, waitDays: 7 })).id);
+  const l3 = createdResult(await act(c.alice, { action: "emergency.designate", email: bob.email, waitDays: 7 })).id;
   await act(bob, { action: "emergency.accept", linkId: l3 });
   await run("UPDATE emergency_contacts SET accepted_at=? WHERE id=?", c.start - 30 * DAY, l3);
   for (const d of [83, 87, 89]) await dm.processDeadman(c.start + d * DAY);
@@ -442,7 +452,8 @@ test("the preview renders the e-mail without sending anything", async () => {
   const alice = await user("alice");
   const wid = await createWorkspace(alice.id, "Zuhause");
   const before = Number((await one<{ n: number }>("SELECT COUNT(*) n FROM mail_queue"))!.n);
-  const preview = (await act(alice, { action: "deadman.preview", workspaceId: wid, periodDays: 60, note: NOTE, recipients: ["kim@family.example"] })) as unknown as import("../modules/auth/dead-man-kinds").DeadmanPreview;
+  const preview = await act(alice, { action: "deadman.preview", workspaceId: wid, periodDays: 60, note: NOTE, recipients: ["kim@family.example"] });
+  checkResult(preview, z.object({ from: z.string(), to: z.array(z.string()), subject: z.string(), text: z.string() }));
   assert.equal(preview.from, `${alice.name} via K-Note (flowplan.example.test)`);
   assert.deepEqual(preview.to, ["kim@family.example"]);
   assert.equal(preview.subject, `Eine Nachricht von ${alice.name}`);
@@ -457,7 +468,7 @@ test("leaving the workspace removes the switch; an account deleted for inactivit
   const { alice, wid, switchId } = await armed();
   const other = await user("bob");
   await run("INSERT INTO members VALUES(?,?,?)", wid, other.id, "editor");
-  const theirs = String((await arm(other, wid)).id);
+  const theirs = createdResult(await arm(other, wid)).id;
   await run("DELETE FROM members WHERE workspace_id=? AND user_id=?", wid, other.id);
   assert.equal(await one("SELECT 1 FROM deadman_switches WHERE id=?", theirs), undefined);
   assert.ok(await one("SELECT 1 FROM deadman_switches WHERE id=?", switchId));

@@ -1,9 +1,12 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import type { z } from "zod";
+import type { automationSchema, settingsSchema } from "../modules/shared/database-settings-schema";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { Field, Identity } from "../modules/shared/types";
+import type { Field, Identity, Row } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-auto-"));
 const { id, run, one, all, transaction } = await import("../modules/platform/db");
@@ -23,7 +26,7 @@ const owner = await user("owner"),
 const wid = await createWorkspace(owner.id, "Auto"),
   boot = await bootstrap(owner, wid);
 await run("INSERT INTO members VALUES(?,?,?)", wid, editor.id, "editor");
-const act = async (body: Record<string, unknown>, who = owner): Promise<any> => await command(who, body);
+const act = async <Input extends { action: string }>(body: Input, who = owner): Promise<any> => await command(who, body);
 const fields: Field[] = [
   { id: "title", name: "Title", type: "text" },
   { id: "status", name: "Status", type: "select", options: ["Open", "Doing", "Done"] },
@@ -32,13 +35,15 @@ const fields: Field[] = [
   { id: "due", name: "Due", type: "date" },
   { id: "owner", name: "Owner", type: "person" },
 ];
-const pageId = (await act({ action: "page.create", workspaceId: wid, spaceId: boot.spaces[0].id, kind: "database", title: "Tickets" })).id as string;
+const pageId = createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: boot.spaces[0].id, kind: "database", title: "Tickets" })).id;
 await act({ action: "database.update", pageId, version: (await database(pageId)).version, fields, views: (await database(pageId)).views });
 const cells = async (rid: string) => JSON.parse((await one<{ cells: string }>("SELECT cells FROM rows WHERE id=?", rid))!.cells);
 const version = async (rid: string) => (await one<{ version: number }>("SELECT version FROM rows WHERE id=?", rid))!.version;
-const update = async (rid: string, patch: Record<string, unknown>, who = owner) =>
+const update = async (rid: string, patch: Row["cells"], who = owner) =>
   await act({ action: "row.update", pageId, rowId: rid, version: await version(rid), cells: patch }, who);
-const settings = async (patch: Record<string, unknown>) => await act({ action: "database.settings", pageId, settings: patch });
+type Settings = z.input<typeof settingsSchema>;
+type SettingsPatch = Omit<Settings, "workflow"> & { workflow?: Settings["workflow"] | null };
+const settings = async (patch: SettingsPatch | { git: { token: string; secret: string; createdAt: string } }) => await act({ action: "database.settings", pageId, settings: patch });
 
 test("done is recognised without configuration", () => {
   const rule = doneRule(fields, {});
@@ -120,7 +125,7 @@ test("scheduled rules create records from a template, once per date, as their cr
   const template = (await act({ action: "row.create", pageId, cells: { title: "Weekly report", status: "Open" } })).id;
   await update(template, { solution: "Fill in the numbers" });
   const tid = (await act({ action: "row.template.save", pageId, rowId: template, name: "Report" })).id;
-  const rule = (extra: Record<string, unknown> = {}) => ({
+  const rule = (extra: Partial<z.input<typeof automationSchema>> = {}): z.input<typeof automationSchema> => ({
     id: "weekly",
     name: "Weekly",
     trigger: { type: "schedule", freq: "daily", interval: 1, time: "00:00", timeZone: "UTC" },

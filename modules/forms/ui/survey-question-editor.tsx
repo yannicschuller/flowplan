@@ -1,8 +1,9 @@
 "use client";
+import { isOneOf } from "@/modules/shared/is-one-of";
 import { At, CalendarBlank, CaretCircleDown, CheckSquare, Clock, Gauge, GridFour, Hash, Link as LinkIcon, ListNumbers, Paperclip, Phone, Plus, RadioButton, SlidersHorizontal, Star, TextAlignLeft, TextT, ThumbsUp, Trash, DotsThreeOutline } from "@phosphor-icons/react";
 import { translate } from "@/modules/i18n/i18n";
 import { useLocale, useT } from "@/modules/i18n/ui/i18n";
-import { choiceTypes, fieldForQuestionType, newQuestion, range, storageType, type Condition, type SurveyQuestion, type SurveyType } from "@/modules/database-model/survey";
+import { surveyTypes, choiceTypes, fieldForQuestionType, newQuestion, range, storageType, type Condition, type SurveyQuestion, type SurveyType } from "@/modules/database-model/survey";
 import { cn } from "@/modules/ui/cn";
 import { Select } from "@/modules/ui/ui/select";
 import { fieldTarget, FormConditionEditor, type ConditionTarget } from "./form-logic-editor";
@@ -13,7 +14,7 @@ const OPTION = "flex gap-1.5 [&_input]:min-w-0 [&_input]:flex-1";
 
 export type Texts = Record<string, { title: string; options?: string[] }>;
 
-export const typeInfo: Record<SurveyType, { icon: typeof TextT; de: string; en: string }> = {
+export const typeInfo = {
   short: { icon: TextT, de: "Kurze Antwort", en: "Short answer" },
   long: { icon: TextAlignLeft, de: "Langer Text", en: "Long text" },
   single: { icon: RadioButton, de: "Einfachauswahl", en: "Single choice" },
@@ -33,7 +34,7 @@ export const typeInfo: Record<SurveyType, { icon: typeof TextT; de: string; en: 
   file: { icon: Paperclip, de: "Datei-Upload", en: "File upload" },
   matrix: { icon: GridFour, de: "Matrix (Likert)", en: "Matrix (Likert)" },
   ranking: { icon: ListNumbers, de: "Rangfolge", en: "Ranking" },
-};
+} satisfies Record<SurveyType, { icon: typeof TextT; de: string; en: string }>;
 
 export function QuestionEditor({
   q,
@@ -61,7 +62,7 @@ export function QuestionEditor({
       <label className="question-title">
         {t("Frage", "Question")}
         <textarea
-          className="min-h-0 resize-none rounded-none border-0 border-b border-current border-b-border [border-style:none_none_solid] bg-transparent bg-position-[0_0] px-0 pt-1 pb-2 font-display text-[1.625rem] leading-[1.2] shadow-off field-sizing-content focus:border-b-primary focus:[outline:none]"
+          className="min-h-0 resize-none rounded-none border-b border-current border-b-border [border-style:none_none_solid] bg-transparent bg-position-[0_0] px-0 pt-1 pb-2 font-display text-[1.625rem] leading-[1.2] shadow-off field-sizing-content focus:border-b-primary focus:[outline:none]"
           rows={1}
           aria-label={t("Frage", "Question")}
           placeholder={t("Wie lautet die Frage?", "What is the question?")}
@@ -91,15 +92,16 @@ export function QuestionEditor({
             value={q.type}
             disabled={disabled}
             onChange={(e) => {
-              const type = e.target.value as SurveyType;
+              const type = e.target.value;
+              if (!isOneOf(surveyTypes, type)) return;
               const fresh = newQuestion(type, de);
               onChange({ ...fresh.question, id: q.id, field: fieldForQuestionType(q, type), title: q.title, description: q.description, required: q.required, showIf: q.showIf });
               if (fresh.options && !(choiceTypes.has(q.type) && choiceTypes.has(type))) onText({ options: fresh.options });
             }}
           >
-            {(Object.keys(typeInfo) as SurveyType[]).map((type) => (
+            {Object.entries(typeInfo).map(([type, info]) => (
               <option key={type} value={type}>
-                {translate(de)(typeInfo[type].de, typeInfo[type].en)}
+                {translate(de)(info.de, info.en)}
               </option>
             ))}
           </Select>

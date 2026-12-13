@@ -2,6 +2,7 @@
 // modules/whiteboards/whiteboard-templates.ts and many more, by category, with words to
 // find them. Texts come in the reader's language: every builder gets the
 // translation function (t(German, English), like the interface).
+import { isCellText } from "@/modules/database-model/empty-value";
 import { templateItems, type WhiteboardTemplate } from "./whiteboard-templates";
 import type { WhiteboardItem } from "./whiteboard-model";
 
@@ -89,8 +90,8 @@ export const line = (
   y: 0,
   w: 0,
   h: 0,
-  from: typeof from === "string" ? { id: from, x: 0, y: 0 } : from,
-  to: typeof to === "string" ? { id: to, x: 0, y: 0 } : to,
+  from: isCellText(from) ? { id: from, x: 0, y: 0 } : from,
+  to: isCellText(to) ? { id: to, x: 0, y: 0 } : to,
   stroke: "#1f2937",
   strokeWidth: 2,
   endArrow: arrow,
@@ -104,7 +105,7 @@ export const slots = (prefix: string, x: number, y: number, count: number, fill:
 
 // The builders above are also used by the marketplace's own whiteboards
 // (modules/marketplace/marketplace-official-extra/whiteboards.ts).
-const classic = (kind: WhiteboardTemplate) => () => templateItems(kind) as Draft[];
+const classic = (kind: WhiteboardTemplate) => (): Draft[] => templateItems(kind);
 
 export const galleryTemplates: GalleryTemplate[] = [
   {

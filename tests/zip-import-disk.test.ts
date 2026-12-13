@@ -27,7 +27,7 @@ const { uploadsDir } = await import("../modules/platform/storage");
 
 const uid = id();
 await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, "disk", "disk@example.test");
-const owner = { id: uid, name: "disk", email: "disk@example.test", groups: [], isAdmin: false, disabled: 0, created_at: "" } as Identity;
+const owner: Identity = { id: uid, name: "disk", email: "disk@example.test", groups: [], isAdmin: false, disabled: 0, created_at: "" };
 const wid = await createWorkspace(owner.id, "Große Importe");
 const space = (await bootstrap(owner, wid)).spaces[0].id;
 
@@ -38,7 +38,7 @@ const fixtures = join(import.meta.dirname, "fixtures", "import");
 const walk = (dir: string): string[] =>
   readdirSync(dir).flatMap((name) => (statSync(join(dir, name)).isDirectory() ? walk(join(dir, name)) : [join(dir, name)]));
 async function fixtureZip(dir: string, name: string) {
-  const bytes = await writeZip(new Map(walk(join(fixtures, dir)).map((f) => [relative(join(fixtures, dir), f), readFileSync(f)] as [string, Buffer])));
+  const bytes = await writeZip(new Map(walk(join(fixtures, dir)).map((f): [string, Buffer] => [relative(join(fixtures, dir), f), readFileSync(f)])));
   const path = join(zips, name);
   writeFileSync(path, bytes);
   return { path, bytes };
@@ -147,11 +147,15 @@ test("lazy entries keep the zip-bomb checks: size, checksum, ratio, names, count
   assert.ok(!Buffer.isBuffer(entry) && entry.head().equals(data.subarray(0, 64)));
   // More data than the directory states: inflating stops there.
   const small = await readZipFile(write("small.zip", oneEntryZip("a.bin", data, { size: 1000 })), lazyOnly);
-  assert.throws(() => (small.get("a.bin") as { read: () => Buffer }).read(), (e: Error & { status?: number }) => e.status === 413);
+  const smallEntry = small.get("a.bin");
+  if (!smallEntry || Buffer.isBuffer(smallEntry)) throw new Error("Expected a lazy ZIP entry");
+  assert.throws(() => smallEntry.read(), (e: Error & { status?: number }) => e.status === 413);
   // A wrong checksum.
   const crc = await readZipFile(write("crc.zip", oneEntryZip("a.bin", data, { crc: 1234 })), lazyOnly);
-  assert.throws(() => (crc.get("a.bin") as { read: () => Buffer }).read(), /Beschädigtes ZIP-Archiv/);
-  const ref = (good.get("a.bin") as { zip: Parameters<typeof readZipEntrySync>[0] }).zip;
+  const crcEntry = crc.get("a.bin");
+  if (!crcEntry || Buffer.isBuffer(crcEntry)) throw new Error("Expected a lazy ZIP entry");
+  assert.throws(() => crcEntry.read(), /Beschädigtes ZIP-Archiv/);
+  const ref = entry.zip;
   assert.throws(() => readZipEntrySync({ ...ref, offset: ref.offset + 1 }), /Beschädigtes ZIP-Archiv/);
   assert.throws(() => readZipEntrySync({ ...ref, compressedSize: 10 ** 9 }), /Beschädigtes ZIP-Archiv/);
   assert.equal(readZipEntryHead(ref, 16).length, 16);
@@ -163,7 +167,7 @@ test("lazy entries keep the zip-bomb checks: size, checksum, ratio, names, count
   await assert.rejects(readZipFile(write("total.zip", oneEntryZip("a.bin", data)), { ...lazyOnly, totalBytes: 1000 }), /Größenlimit/);
   await assert.rejects(readZipFile(write("text.zip", oneEntryZip("a.md", data)), { maxEntries: 10, eager: () => true, textBytes: 1000 }), /Größenlimit/);
   // The number of entries.
-  const many = await writeZip(new Map(Array.from({ length: 12 }, (_, i) => [`n${i}.md`, Buffer.from("x")] as [string, Buffer])));
+  const many = await writeZip(new Map(Array.from({ length: 12 }, (_, i): [string, Buffer] => [`n${i}.md`, Buffer.from("x")])));
   await assert.rejects(readZipFile(write("many.zip", many), lazyOnly), /doppelte oder verschlüsselte/);
 });
 
@@ -212,7 +216,10 @@ test("a vault ZIP larger than 100 MB imports from disk with flat memory", async 
   assert.equal(stored.length, count);
   assert.ok(stored.every((f) => f.size === each && f.mime === "application/pdf"));
   const expected = createHash("sha256");
-  for await (const chunk of pdf(7)) expected.update(chunk as Buffer);
+  for await (const chunk of pdf(7)) {
+    if (!Buffer.isBuffer(chunk)) throw new Error("Expected PDF bytes");
+    expected.update(chunk);
+  }
   const seven = (await one<{ id: string }>("SELECT f.id FROM files f JOIN pages p ON p.id=f.page_id WHERE p.workspace_id=? AND f.name='Dokument 7.pdf'", wid))!;
   assert.equal(createHash("sha256").update(readFileSync(join(uploadsDir(), seven.id))).digest("hex"), expected.digest("hex"));
   // The ZIP is 144 MB; what the import held at any time stays far below.

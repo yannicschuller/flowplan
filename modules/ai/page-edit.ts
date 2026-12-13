@@ -97,14 +97,11 @@ export function pageEditPrompt(input: { title: string; outline: string; truncate
 
 // The stored document as it is now (its Yjs state, else the HTML).
 export async function storedDocument(pageId: string) {
-  const [stored] = (await orm.select({ state: documentsTable.state, html: documentsTable.html }).from(documentsTable).where(eq(documentsTable.page_id, pageId)).limit(1)) as {
-    state: Uint8Array | null;
-    html: string;
-  }[];
+  const [stored] = await orm.select({ state: documentsTable.state, html: documentsTable.html }).from(documentsTable).where(eq(documentsTable.page_id, pageId)).limit(1);
   if (!stored) throw new HttpError(404, "Dokument nicht gefunden.");
   const ydoc = new Y.Doc();
   try {
-    Y.applyUpdate(ydoc, stored.state || htmlState(stored.html));
+    Y.applyUpdate(ydoc, stored.state || htmlState(stored.html ?? ""));
     return PMNode.fromJSON(rewriteSchema(), yDocToProsemirrorJSON(ydoc, "default"));
   } finally {
     ydoc.destroy();
@@ -123,7 +120,7 @@ export type PageEditResult = {
 };
 
 // POST /api/ai/ask/suggest
-export async function suggestPageEdits(user: Identity, raw: unknown, signal?: AbortSignal): Promise<PageEditResult> {
+export async function suggestPageEdits(user: Identity, raw: Parameters<typeof pageEditInput.parse>[0], signal?: AbortSignal): Promise<PageEditResult> {
   const input = pageEditInput.parse(raw);
   // Edit rights first: people who may only read get the answer, no changes.
   const page = await requirePage(user, input.pageId, true);
@@ -143,20 +140,22 @@ export async function suggestPageEdits(user: Identity, raw: unknown, signal?: Ab
   const edits = parsePageEdits(answer).filter((e) => offered.has(e.handle));
   if (!edits.length) return { proposed: 0, applied: 0, failed: 0, reasons: [] };
   const name = (await orm.select({ name: usersTable.name }).from(usersTable).where(eq(usersTable.id, user.id)).limit(1))[0]?.name || ct("Jemand", "Someone");
-  let result: Awaited<ReturnType<typeof applyPageEdits>> | null = null;
+  let applied = 0;
+  let failed: ApplyFailure[] = [];
   const change = await rewriteDocument(page.id, null, user.id, (doc) => {
-    result = applyPageEdits(doc, edits, outline.blocks.map(snapshotOf), {
+    const result = applyPageEdits(doc, edits, outline.blocks.map(snapshotOf), {
       parse: parseMarkdown,
       author: { id: user.id, name: ct(`${name} (KI)`, `${name} (AI)`) },
     });
-    return result.applied ? result.doc : null;
+    applied = result.applied;
+    failed = result.failed;
+    return applied ? result.doc : null;
   });
   change?.publish();
-  const done = result as Awaited<ReturnType<typeof applyPageEdits>> | null;
   return {
     proposed: edits.length,
-    applied: done?.applied || 0,
-    failed: done?.failed.length || 0,
-    reasons: [...new Set(done?.failed.map((f) => f.reason) || [])],
+    applied,
+    failed: failed.length,
+    reasons: [...new Set(failed.map((f) => f.reason))],
   };
 }

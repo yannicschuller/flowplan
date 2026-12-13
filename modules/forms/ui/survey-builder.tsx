@@ -1,7 +1,13 @@
 "use client";
+import { z } from "zod";
+import { isOneOf } from "@/modules/shared/is-one-of";
+import { useSubscription } from "@/modules/ui/ui/effects";
+import { useLiveRef } from "@/modules/ui/ui/use-live-ref";
+import type { CommandRunner } from "@/modules/platform/command-runner";
 import { DatePart } from "@/modules/ui/ui/date-part";
 import { translate, type Locale } from "@/modules/i18n/i18n";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffectEvent, useMemo, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { ArrowDown, ArrowUp, Copy, Plus, Rows, Trash, Article } from "@phosphor-icons/react";
 import { useT, useLocale } from "@/modules/i18n/ui/i18n";
 import { ConditionEditor, QuestionEditor, scaleReversed, typeInfo, type Texts } from "./survey-question-editor";
@@ -36,9 +42,10 @@ const ADD_HOVER = "[&:hover]:bg-surface [&:hover]:text-foreground";
 // The line over a page break, a text block or a question in the editor.
 const EYEBROW = "m-0 flex items-center gap-1.5 text-sm font-semibold text-muted-foreground";
 type Form = FormSettings | null;
+const savedSurvey = z.object({ fields: z.record(z.string(), z.string()) });
 
 // A survey made from an existing form: its questions as survey questions.
-function surveyFromForm(fields: Field[], config: FormConfig, de: Locale): { survey: Survey; texts: Texts } {
+function surveyFromForm(fields: Field[], config: FormConfig, de: Locale) {
   if (config.survey?.items.length) {
     const texts: Texts = {};
     for (const item of config.survey.items)
@@ -51,9 +58,10 @@ function surveyFromForm(fields: Field[], config: FormConfig, de: Locale): { surv
   const survey = surveySchema.parse({ enabled: true });
   const texts: Texts = {};
   const asked = fields
-    .filter((f) => !config.hiddenFields.includes(f.id) && ["text", "number", "select", "multiselect", "email", "phone", "url", "date", "files"].includes(f.type))
+    .filter((f) => !config.hiddenFields.includes(f.id))
     .sort(byFieldOrder(config.fieldOrder));
   for (const f of asked) {
+    if (!isOneOf(["text", "number", "select", "multiselect", "email", "phone", "url", "date", "files"], f.type)) continue;
     const style = config.questionStyles?.[f.id];
     const type: SurveyType =
       f.type === "text"
@@ -72,13 +80,31 @@ function surveyFromForm(fields: Field[], config: FormConfig, de: Locale): { surv
                 : "number"
               : f.type === "files"
                 ? "file"
-                : (f.type as SurveyType);
+                : f.type;
     const { question } = newQuestion(type, de);
-    const q: SurveyQuestion = { ...question, field: f.id, title: f.name, required: config.requiredFields.includes(f.id), description: config.descriptions[f.id] || "", ...(type === "scale" ? { min: SCALE_MIN, max: SCALE_MAX, minLabel: "", maxLabel: "" } : {}) };
+    const q: SurveyQuestion = { ...question, field: f.id, title: f.name, required: config.requiredFields.includes(f.id), description: config.descriptions[f.id] || "", ...(type === "scale" && { min: SCALE_MIN, max: SCALE_MAX, minLabel: "", maxLabel: "" }) };
     survey.items.push(q);
     texts[q.id] = { title: f.name, options: f.options };
   }
   return { survey, texts };
+}
+
+function surveyProblem(items: SurveyItem[], texts: Texts, t: ReturnType<typeof useT>, followUpValid: boolean) {
+  for (const q of items.filter(isQuestion)) {
+    const text = texts[q.id];
+    const name = text?.title.trim();
+    if (!name) return t("Eine Frage hat noch keinen Text.", "A question has no text yet.");
+    if (optionTypes.has(q.type)) {
+      const options = text.options || [];
+      if (!options.length) return t(`„${name}“ braucht mindestens eine Antwort.`, `“${name}” needs at least one answer.`);
+      if (options.some((o) => !o.trim())) return t(`„${name}“ hat eine leere Antwort.`, `“${name}” has an empty answer.`);
+    }
+    if (q.type === "matrix" && (!q.rows.length || q.columns.length < 2 || q.rows.some((r) => !r.label.trim()) || q.columns.some((c) => !c.trim())))
+      return t(`„${name}“: Jede Zeile und Spalte braucht einen Text.`, `“${name}”: every row and column needs a text.`);
+    if (scaleReversed(q)) return t(`„${name}“: „Bis“ muss größer sein als „Von“.`, `“${name}”: “To” must be larger than “From”.`);
+  }
+  if (!followUpValid) return t("Die Weiterleitung braucht eine Adresse mit https://.", "The redirect needs an address starting with https://.");
+  return "";
 }
 
 // The survey builder: questions with their types and options, conditions,
@@ -99,7 +125,7 @@ export function SurveyBuilder({
   form: Form;
   rows: Row[];
   editable: boolean;
-  act: (b: Record<string, unknown>) => Promise<unknown>;
+  act: (body: Parameters<CommandRunner>[1]) => ReturnType<CommandRunner>;
   // Workspace members who can be told about new answers.
   members?: { id: string; name: string }[];
 }) {
@@ -127,19 +153,15 @@ export function SurveyBuilder({
   const [picker, setPicker] = useState(!initial.survey.items.length);
   // Saved automatically shortly after the last change; nothing is saved
   // before the first change (opening the builder alone changes nothing).
-  const [dirty, setDirtyState] = useState(false);
+  const [revision, setRevision] = useState(0);
+  const [savedRevision, setSavedRevision] = useState(0);
+  const dirty = revision !== savedRevision;
   const [status, setStatus] = useState<"saved" | "saving" | "failed">("saved");
-  const revision = useRef(0);
   const failedRevision = useRef(-1);
   const saving = useRef(false);
-  const knownVersion = useRef(version);
-  useEffect(() => {
-    if (version > knownVersion.current) knownVersion.current = version;
-  }, [version]);
-  const setDirty = (on: true) => {
-    revision.current += 1;
-    setDirtyState(on);
-  };
+  const [knownVersion, setKnownVersion] = useState(version);
+  if (version > knownVersion) setKnownVersion(version);
+  const markDirty = () => setRevision((current) => current + 1);
   const [copied, setCopied] = useState(false);
   const [copyRefused, setCopyRefused] = useState(false);
   // Sharing switches answer at once and fall back when saving fails.
@@ -156,12 +178,13 @@ export function SurveyBuilder({
   const item = items.find((i) => i.id === selected);
   const change = (next: SurveyItem[]) => {
     setSurvey({ ...survey, items: next });
-    setDirty(true);
+    markDirty();
   };
-  const update = (id: string, patch: Partial<SurveyQuestion> | Partial<SurveyItem>) => change(items.map((i) => (i.id === id ? ({ ...i, ...patch } as SurveyItem) : i)));
+  const update = (id: string, patch: Partial<Omit<SurveyQuestion, "kind">> & { body?: string }) =>
+    change(items.map((i) => (i.id === id ? { ...i, ...patch } : i)));
   const setText = (id: string, patch: Partial<{ title: string; options: string[] }>) => {
-    setTexts({ ...texts, [id]: { ...texts[id], ...patch } as { title: string; options?: string[] } });
-    setDirty(true);
+    setTexts({ ...texts, [id]: { ...texts[id], ...patch } });
+    markDirty();
   };
   const add = (type: SurveyType | "text" | "page") => {
     const at = item ? items.indexOf(item) + 1 : items.length;
@@ -192,70 +215,53 @@ export function SurveyBuilder({
   };
   // What keeps the draft from being saved (checked here, so typing does not
   // produce error messages from the server).
-  const problem = useMemo(() => {
-    for (const q of items.filter(isQuestion)) {
-      const text = texts[q.id];
-      const name = text?.title.trim();
-      if (!name) return t("Eine Frage hat noch keinen Text.", "A question has no text yet.");
-      if (optionTypes.has(q.type)) {
-        const options = text.options || [];
-        if (!options.length) return t(`„${name}“ braucht mindestens eine Antwort.`, `“${name}” needs at least one answer.`);
-        if (options.some((o) => !o.trim())) return t(`„${name}“ hat eine leere Antwort.`, `“${name}” has an empty answer.`);
-      }
-      if (q.type === "matrix" && (!q.rows.length || q.columns.length < 2 || q.rows.some((r) => !r.label.trim()) || q.columns.some((c) => !c.trim())))
-        return t(`„${name}“: Jede Zeile und Spalte braucht einen Text.`, `“${name}”: every row and column needs a text.`);
-      if (scaleReversed(q)) return t(`„${name}“: „Bis“ muss größer sein als „Von“.`, `“${name}”: “To” must be larger than “From”.`);
-    }
-    if (!followUpValid) return t("Die Weiterleitung braucht eine Adresse mit https://.", "The redirect needs an address starting with https://.");
-    return "";
-  }, [items, texts, t, followUpValid]);
+  const problem = useMemo(() => surveyProblem(items, texts, t, followUpValid), [items, texts, t, followUpValid]);
   const save = async () => {
     if (saving.current || !editable) return;
     saving.current = true;
-    const at = revision.current;
+    const at = revision;
     setStatus("saving");
     const questions = Object.fromEntries(items.filter(isQuestion).map((q) => [q.id, texts[q.id]]));
-    const result = (await act({ action: "survey.save", version: knownVersion.current, survey: { ...survey, redirect: undefined }, questions, form: formTexts })) as { fields: Record<string, string> } | null;
+    const response = await act({ action: "survey.save", version: knownVersion, survey: { ...survey, redirect: undefined }, questions, form: formTexts });
+    const result = savedSurvey.safeParse(response).data;
     saving.current = false;
     if (!result) {
       failedRevision.current = at;
       setStatus("failed");
       return;
     }
-    knownVersion.current += 1;
-    // New questions got their properties; the draft (which may have changed
-    // while saving) takes the ids over.
-    const id = (ref: string) => result.fields[ref] || ref;
-    setSurvey((now) => ({
-      ...now,
-      items: now.items.map(
-        (i) =>
-          ({
-            ...i,
-            ...(i.showIf ? { showIf: { ...i.showIf, field: id(i.showIf.field) } } : {}),
-            ...(isQuestion(i) ? { field: id(i.field), rows: i.rows.map((r) => ({ ...r, field: id(r.field) })) } : {}),
-          }) as SurveyItem,
-      ),
-    }));
-    if (revision.current === at) setDirtyState(false);
-    setStatus("saved");
+    // An immediate close must see the new version, field IDs and saved revision together.
+    flushSync(() => {
+      setKnownVersion((current) => current + 1);
+      const id = (ref: string) => result.fields[ref] || ref;
+      setSurvey((now) => ({
+        ...now,
+        items: now.items.map(
+          (i): SurveyItem =>
+            ({
+              ...i,
+              ...(!!i.showIf && { showIf: { ...i.showIf, field: id(i.showIf.field) } }),
+              ...(isQuestion(i) && { field: id(i.field), rows: i.rows.map((r) => ({ ...r, field: id(r.field) })) }),
+            }),
+        ),
+      }));
+      setSavedRevision(at);
+      setStatus("saved");
+    });
   };
-  const latestSave = useRef(save);
-  latestSave.current = save;
-  const pending = useRef({ dirty, problem });
-  pending.current = { dirty, problem };
-  useEffect(() => {
-    if (!editable || !dirty || status === "saving" || problem || failedRevision.current === revision.current) return;
-    const timer = setTimeout(() => void latestSave.current(), 900);
-    return () => clearTimeout(timer);
-  }, [survey, texts, formTexts, dirty, status, problem, editable]);
-  // Closing the builder right after typing still saves.
-  useEffect(
-    () => () => {
-      if (pending.current.dirty && !pending.current.problem) void latestSave.current();
-    },
-    [],
-  );
+  const latestSave = useEffectEvent(save);
+  const liveRevision = useLiveRef(revision);
+  useSubscription(() => {
+    const ready = editable && dirty && status !== "saving" && !problem && failedRevision.current !== revision;
+    const timer = ready ? setTimeout(() => {
+      if (liveRevision.current === revision) latestSave().catch(console.error);
+    }, 900) : undefined;
+    return () => {
+      clearTimeout(timer);
+      // Closing the builder right after typing still saves.
+      if (liveRevision.current === null && dirty && !problem) latestSave().catch(console.error);
+    };
+  }, [revision, liveRevision, dirty, status, problem, editable]);
   // Fields for the preview: saved ones plus drafts of new questions.
   const previewFields: Field[] = useMemo(() => {
     const list = [...fields];
@@ -300,7 +306,7 @@ export function SurveyBuilder({
             problem={problem}
             onRetry={() => {
               failedRevision.current = -1;
-              void save();
+              return save();
             }}
           />
         )}
@@ -323,15 +329,15 @@ export function SurveyBuilder({
                       "flex min-w-0 items-center rounded-[0.5rem]",
                       // The shared `.selected` of globals.css (blue-light, blue text) as before.
                       chosen && "selected",
-                      pageBreak && "mx-0 mt-1.5 mb-0.5 rounded-none border-t border-t-border [--tw-border-style:dashed] [&:hover]:rounded-[0.5rem]",
-                      chosen ? "rounded-[0.5rem] bg-blue-light" : "[&:hover]:bg-surface",
+                      pageBreak && "mx-0 mt-1.5 mb-0.5 rounded-none border-t border-t-border [--tw-border-style:dashed] hover-any:rounded-[0.5rem]",
+                      chosen ? "rounded-[0.5rem] bg-blue-light" : "hover-any:bg-surface",
                     )}
                   >
                     <button
                       type="button"
                       className={cn(
                         "flex min-w-0 flex-1 items-center justify-start gap-2.5 p-2 text-left text-md-plus",
-                        pageBreak && "text-xs-plus font-semibold tracking-[0.04em] text-muted-foreground uppercase",
+                        pageBreak && "text-xs-plus font-semibold tracking-label text-muted-foreground uppercase",
                         chosen && "text-accent-strong",
                       )}
                       aria-current={selected === i.id && !picker}
@@ -340,7 +346,7 @@ export function SurveyBuilder({
                         setPicker(false);
                       }}
                     >
-                      {number !== null ? <span className={cn("display-grid h-5.5 w-5.5 flex-none place-items-center rounded-control text-xs-plus font-semibold tabular-nums", chosen ? "bg-primary text-primary-foreground" : "bg-surface text-secondary-text")}>{number}</span> : <Icon aria-hidden className="w-5.5 flex-none text-muted-foreground" />}
+                      {number !== null ? <span className={cn("display-grid size-5.5 flex-none place-items-center rounded-control text-xs-plus font-semibold tabular-nums", chosen ? "bg-primary text-primary-foreground" : "bg-surface text-secondary-text")}>{number}</span> : <Icon aria-hidden className="w-5.5 flex-none text-muted-foreground" />}
                       <span className="line-clamp-2 min-w-0 flex-1 wrap-anywhere">{page !== null ? `${t(`Seite ${page}`, `Page ${page}`)}${i.title ? ` · ${i.title}` : ""}` : label || <em className="text-muted-foreground">{t("Ohne Text", "No text")}</em>}</span>
                       {i.kind === "question" && i.required && (
                         <span className={cn(REQUIRED, "text-signal")} title={t("Pflichtfrage", "Required")}>
@@ -350,7 +356,7 @@ export function SurveyBuilder({
                       {i.showIf && <span className="flex-none rounded-[0.25rem] bg-hover px-1.25 py-0 text-2xs font-semibold text-secondary-text">{t("wenn", "if")}</span>}
                     </button>
                     {editable && (
-                      <span className={cn("no-select flex flex-none opacity-0 [transition:opacity_0.15s] focus-within:opacity-100 hover-none:opacity-100 [li:hover_&]:opacity-100 [&_.icon-button]:h-6.5 [&_.icon-button]:w-6.5", chosen && "opacity-100")}>
+                      <span className={cn("no-select flex flex-none opacity-0 [transition:opacity_0.15s] focus-within:opacity-100 hover-none:opacity-100 [li:hover_&]:opacity-100 [&_.icon-button]:size-6.5", chosen && "opacity-100")}>
                         <button type="button" className="icon-button" aria-label={t(`${label} nach oben`, `${label} up`)} disabled={index === 0} onClick={() => move(i.id, -1)}>
                           <ArrowUp />
                         </button>
@@ -370,7 +376,7 @@ export function SurveyBuilder({
               <div className="position-sticky bottom-0 mt-auto display-grid gap-1.5 border-t border-t-border bg-background pt-2.5">
                 <button
                   type="button"
-                  className={cn(ADD, "border border-dashed border-border text-primary", picker ? "border-solid border-primary bg-blue-light [&:hover]:text-foreground" : "[&:hover]:bg-surface [&:hover]:text-foreground")}
+                  className={cn(ADD, "border border-dashed border-border text-primary", picker ? "border-solid border-primary bg-blue-light hover-any:text-foreground" : "hover-any:bg-surface hover-any:text-foreground")}
                   onClick={() => setPicker(true)}
                   aria-pressed={picker}
                 >
@@ -400,7 +406,7 @@ export function SurveyBuilder({
                 </div>
                 {typeGroups.map((group) => (
                   <section key={group.en} aria-label={translate(de)(group.de, group.en)}>
-                    <h4 className="mx-0 mt-0 mb-1.5 text-xs-plus font-semibold tracking-[0.04em] text-muted-foreground uppercase">{translate(de)(group.de, group.en)}</h4>
+                    <h4 className="mx-0 mt-0 mb-1.5 text-xs-plus font-semibold tracking-label text-muted-foreground uppercase">{translate(de)(group.de, group.en)}</h4>
                     <div className="display-grid grid-cols-[repeat(auto-fill,minmax(10.625rem,1fr))] gap-1.5" role="group">
                       {group.types.map((type) => {
                         const Icon = typeInfo[type].icon;
@@ -408,10 +414,10 @@ export function SurveyBuilder({
                           <button
                             key={type}
                             type="button"
-                            className="flex items-center justify-start gap-2.5 rounded-md border border-border [background:var(--bg)] px-3 py-2.5 text-left text-md-plus [transition:border-color_0.15s,background_0.15s] focus-visible:border-primary focus-visible:bg-blue-light [&:hover]:border-primary [&:hover]:bg-blue-light"
+                            className="flex items-center justify-start gap-2.5 rounded-md border border-border [background:var(--bg)] px-3 py-2.5 text-left text-md-plus [transition:border-color_0.15s,background_0.15s] focus-visible:border-primary focus-visible:bg-blue-light hover-any:border-primary hover-any:bg-blue-light"
                             onClick={() => add(type)}
                           >
-                            <Icon aria-hidden className="h-4.5 w-4.5 flex-none text-primary" />
+                            <Icon aria-hidden className="size-4.5 flex-none text-primary" />
                             {translate(de)(typeInfo[type].de, typeInfo[type].en)}
                           </button>
                         );
@@ -493,7 +499,7 @@ export function SurveyBuilder({
             <legend>{t("Titel und Abschluss", "Title and ending")}</legend>
             <label>
               {t("Titel", "Title")}
-              <input value={formTexts.title} placeholder={pageTitle} maxLength={200} onChange={(e) => (setFormTexts({ ...formTexts, title: e.target.value }), setDirty(true))} />
+              <input value={formTexts.title} placeholder={pageTitle} maxLength={200} onChange={(e) => (setFormTexts({ ...formTexts, title: e.target.value }), markDirty())} />
             </label>
             <div className={cn("field-group", TEXT_LABEL)}>
               <span>{t("Einleitung", "Introduction")}</span>
@@ -501,20 +507,20 @@ export function SurveyBuilder({
                 label={t("Einleitung", "Introduction")}
                 value={formTexts.description}
                 maxLength={3000}
-                onChange={(description) => (setFormTexts((texts) => ({ ...texts, description })), setDirty(true))}
+                onChange={(description) => (setFormTexts((texts) => ({ ...texts, description })), markDirty())}
               />
             </div>
             <label>
               {t("Beschriftung zum Absenden", "Submit button label")}
-              <input value={formTexts.submitLabel} maxLength={80} onChange={(e) => (setFormTexts({ ...formTexts, submitLabel: e.target.value }), setDirty(true))} />
+              <input value={formTexts.submitLabel} maxLength={80} onChange={(e) => (setFormTexts({ ...formTexts, submitLabel: e.target.value }), markDirty())} />
             </label>
             <label>
               {t("Dankeschön-Titel", "Thank-you title")}
-              <input value={formTexts.successTitle} maxLength={200} onChange={(e) => (setFormTexts({ ...formTexts, successTitle: e.target.value }), setDirty(true))} />
+              <input value={formTexts.successTitle} maxLength={200} onChange={(e) => (setFormTexts({ ...formTexts, successTitle: e.target.value }), markDirty())} />
             </label>
             <label>
               {t("Dankeschön-Text", "Thank-you text")}
-              <textarea rows={2} value={formTexts.successMessage} maxLength={3000} onChange={(e) => (setFormTexts({ ...formTexts, successMessage: e.target.value }), setDirty(true))} />
+              <textarea rows={2} value={formTexts.successMessage} maxLength={3000} onChange={(e) => (setFormTexts({ ...formTexts, successMessage: e.target.value }), markDirty())} />
             </label>
           </fieldset>
           <FormFollowUpSettings
@@ -522,27 +528,27 @@ export function SurveyBuilder({
             members={members}
             anonymous={share.anonymous}
             disabled={!editable}
-            onChange={(patch) => (setFormTexts({ ...formTexts, ...patch }), setDirty(true))}
+            onChange={(patch) => (setFormTexts({ ...formTexts, ...patch }), markDirty())}
           />
           <fieldset disabled={!editable}>
             <legend>{t("Ablauf", "Flow")}</legend>
             <label className="checkbox-label">
-              <input type="checkbox" checked={survey.welcome.enabled} onChange={(e) => (setSurvey({ ...survey, welcome: { ...survey.welcome, enabled: e.target.checked } }), setDirty(true))} />
+              <input type="checkbox" checked={survey.welcome.enabled} onChange={(e) => (setSurvey({ ...survey, welcome: { ...survey.welcome, enabled: e.target.checked } }), markDirty())} />
               {t("Begrüßungsseite zeigen", "Show a welcome page")}
             </label>
             {survey.welcome.enabled && (
               <>
-                <input aria-label={t("Titel der Begrüßung", "Welcome title")} placeholder={formTexts.title || pageTitle} value={survey.welcome.title} maxLength={200} onChange={(e) => (setSurvey({ ...survey, welcome: { ...survey.welcome, title: e.target.value } }), setDirty(true))} />
-                <textarea aria-label={t("Text der Begrüßung", "Welcome text")} rows={2} value={survey.welcome.text} maxLength={3000} onChange={(e) => (setSurvey({ ...survey, welcome: { ...survey.welcome, text: e.target.value } }), setDirty(true))} />
-                <input aria-label={t("Knopf der Begrüßung", "Welcome button")} placeholder={t("Los geht's", "Start||survey")} value={survey.welcome.button} maxLength={60} onChange={(e) => (setSurvey({ ...survey, welcome: { ...survey.welcome, button: e.target.value } }), setDirty(true))} />
+                <input aria-label={t("Titel der Begrüßung", "Welcome title")} placeholder={formTexts.title || pageTitle} value={survey.welcome.title} maxLength={200} onChange={(e) => (setSurvey({ ...survey, welcome: { ...survey.welcome, title: e.target.value } }), markDirty())} />
+                <textarea aria-label={t("Text der Begrüßung", "Welcome text")} rows={2} value={survey.welcome.text} maxLength={3000} onChange={(e) => (setSurvey({ ...survey, welcome: { ...survey.welcome, text: e.target.value } }), markDirty())} />
+                <input aria-label={t("Knopf der Begrüßung", "Welcome button")} placeholder={t("Los geht's", "Start||survey")} value={survey.welcome.button} maxLength={60} onChange={(e) => (setSurvey({ ...survey, welcome: { ...survey.welcome, button: e.target.value } }), markDirty())} />
               </>
             )}
             <label className="checkbox-label">
-              <input type="checkbox" checked={survey.progress} onChange={(e) => (setSurvey({ ...survey, progress: e.target.checked }), setDirty(true))} />
+              <input type="checkbox" checked={survey.progress} onChange={(e) => (setSurvey({ ...survey, progress: e.target.checked }), markDirty())} />
               {t("Fortschrittsbalken bei mehreren Seiten", "Progress bar for several pages")}
             </label>
             <label className="checkbox-label">
-              <input type="checkbox" checked={survey.onePerPerson} onChange={(e) => (setSurvey({ ...survey, onePerPerson: e.target.checked }), setDirty(true))} />
+              <input type="checkbox" checked={survey.onePerPerson} onChange={(e) => (setSurvey({ ...survey, onePerPerson: e.target.checked }), markDirty())} />
               {t("Nur eine Antwort pro Person", "One answer per person")}
             </label>
             <label>
@@ -550,12 +556,12 @@ export function SurveyBuilder({
               <DatePart
                 type="datetime-local"
                 value={survey.closesAt ? toLocal(survey.closesAt) : ""}
-                onChange={(e) => (setSurvey({ ...survey, closesAt: e.target.value ? new Date(e.target.value).toISOString() : undefined }), setDirty(true))}
+                onChange={(e) => (setSurvey({ ...survey, closesAt: e.target.value ? new Date(e.target.value).toISOString() : undefined }), markDirty())}
               />
             </label>
             <label>
               {t("Höchstens so viele Antworten (optional)", "At most this many answers (optional)")}
-              <input type="number" min={1} value={survey.limit ?? ""} onChange={(e) => (setSurvey({ ...survey, limit: e.target.value ? Math.max(1, Math.round(Number(e.target.value))) : undefined }), setDirty(true))} />
+              <input type="number" min={1} value={survey.limit ?? ""} onChange={(e) => (setSurvey({ ...survey, limit: e.target.value ? Math.max(1, Math.round(Number(e.target.value))) : undefined }), markDirty())} />
             </label>
             <div role="radiogroup" aria-label={t("Farbe", "Colour")} className="flex gap-2">
               {(["blue", "violet", "green", "orange", "rose", "slate"] as const).map((a) => (
@@ -565,8 +571,8 @@ export function SurveyBuilder({
                   role="radio"
                   aria-checked={survey.accent === a}
                   aria-label={a}
-                  className={cn("h-7.5 w-7.5 rounded-[50%] border-2 border-background [background:var(--survey)] p-0", survey.accent === a ? "shadow-swatch-on" : "shadow-swatch", SURVEY_ACCENTS[a])}
-                  onClick={() => (setSurvey({ ...survey, accent: a }), setDirty(true))} />
+                  className={cn("size-7.5 rounded-[50%] border-2 border-background [background:var(--survey)] p-0", survey.accent === a ? "shadow-swatch-on" : "shadow-swatch", SURVEY_ACCENTS[a])}
+                  onClick={() => (setSurvey({ ...survey, accent: a }), markDirty())} />
               ))}
             </div>
           </fieldset>
@@ -576,16 +582,16 @@ export function SurveyBuilder({
         <div className="display-grid gap-3 [&_label.checkbox-label]:flex">
           {dirty && problem && <p className="callout-inline">{t(`Noch nicht gespeichert – ${problem}`, `Not saved yet – ${problem}`)}</p>}
           <label className="checkbox-label">
-            <input type="checkbox" disabled={!editable} checked={share.enabled} onChange={(e) => void toggle("enabled", e.target.checked)} />
+            <input type="checkbox" disabled={!editable} checked={share.enabled} onChange={(e) => toggle("enabled", e.target.checked)} />
             {t("Umfrage ist geöffnet (Link aktiv)", "Survey is open (link active)")}
           </label>
           <label className="checkbox-label">
-            <input type="checkbox" disabled={!editable} checked={share.public} onChange={(e) => void toggle("public", e.target.checked)} />
+            <input type="checkbox" disabled={!editable} checked={share.public} onChange={(e) => toggle("public", e.target.checked)} />
             {t("Öffentlich: jede Person mit dem Link kann teilnehmen", "Public: anyone with the link can take part")}
           </label>
           {editable && !(share.enabled && share.public) && <PublicSharingNote status={sharing} />}
           <label className="checkbox-label">
-            <input type="checkbox" disabled={!editable} checked={share.anonymous} onChange={(e) => void toggle("anonymous", e.target.checked)} />
+            <input type="checkbox" disabled={!editable} checked={share.anonymous} onChange={(e) => toggle("anonymous", e.target.checked)} />
             {t("Anonym: ohne Anmeldung und ohne Namen", "Anonymous: without signing in and without names")}
           </label>
           {share.enabled && link ? (
@@ -595,13 +601,13 @@ export function SurveyBuilder({
                 type="button"
                 className="button compact"
                 onClick={async (e) => {
-                  const field = e.currentTarget.previousElementSibling as HTMLInputElement | null;
+                  const field = e.currentTarget.previousElementSibling;
                   if (await copyToClipboard(link)) {
                     setCopyRefused(false);
                     setCopied(true);
                     setTimeout(() => setCopied(false), 1500);
                   } else {
-                    field?.focus();
+                    if (field instanceof HTMLInputElement) field.focus();
                     setCopyRefused(true);
                   }
                 }}
@@ -654,7 +660,7 @@ function SaveStatus({ state, problem, onRetry }: { state: "saved" | "pending" | 
       title={state === "paused" ? problem : calm ? t("Änderungen werden automatisch gespeichert", "Changes are saved automatically") : undefined}>
       <span
         className={cn(
-          "h-1.75 w-1.75 flex-none rounded-[50%] bg-muted-foreground opacity-55 [transition:background_0.2s,opacity_0.2s,box-shadow_0.2s]",
+          "size-1.75 flex-none rounded-[50%] bg-muted-foreground opacity-55 [transition:background_0.2s,opacity_0.2s,box-shadow_0.2s]",
           state === "pending" && "bg-transparent shadow-inset-muted",
           state === "saving" && "animate-save-pulse bg-primary opacity-100 motion-reduce:animate-none",
           (state === "paused" || state === "failed") && "bg-signal opacity-100",

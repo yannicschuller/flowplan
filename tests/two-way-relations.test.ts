@@ -1,10 +1,12 @@
+import { z } from "zod";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
-import type { Field, Identity } from "../modules/shared/types";
+import type { Field, Identity, Row } from "../modules/shared/types";
 import { mapAsync } from "../modules/shared/each-async";
+import { createdResult } from "./helpers/created-result";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(
   join(tmpdir(), "flowplan-two-way-"),
 );
@@ -40,23 +42,23 @@ const owner = await user("owner"),
   wid = await createWorkspace(owner.id, "Two-way relations"),
   boot = await bootstrap(owner, wid);
 await run("INSERT INTO members VALUES(?,?,?)", wid, editor.id, "editor");
-async function action(input: Record<string, unknown>, actor = owner): Promise<any> {
+async function action<Input extends { action: string }>(input: Input, actor = owner): Promise<any> {
   return await command(actor, input);
 }
 async function create(title: string, extra = {}) {
-  return (await action({
+  return createdResult(await action({
     action: "page.create",
     workspaceId: wid,
     spaceId: boot.spaces[0].id,
     kind: "database",
     title,
     ...extra,
-  })).id as string;
+  })).id;
 }
 async function schema(
   pageId: string,
   fields: Field[],
-  relation?: Record<string, unknown>,
+  relation?: { fieldId: string; enabled: boolean; name?: string; targetVersion?: number },
   actor = owner,
 ) {
   const d = await database(pageId);
@@ -93,16 +95,17 @@ async function connect(
     (p) => p.left_page === source && p.left_field === fieldId,
   )!;
 }
-async function row(pageId: string, cells: Record<string, unknown>) {
-  return (await action({ action: "row.create", pageId, cells })).id as string;
+async function row(pageId: string, cells: Row["cells"]) {
+  return createdResult(await action({ action: "row.create", pageId, cells })).id;
 }
+const relatedIds = z.array(z.string());
 async function record(pageId: string, rowId: string) {
   return (await rows(pageId)).find((r) => r.id === rowId)!;
 }
 async function update(
   pageId: string,
   rowId: string,
-  cells: Record<string, unknown>,
+  cells: Row["cells"],
   actor = owner,
 ) {
   return await action(
@@ -151,11 +154,13 @@ test("two-way creation backfills existing links and mirrors edits from either si
     (await database(target)).fields.find((f) => f.id === inverse)!.relationPage,
     source,
   );
-  assert.equal(((await pageData(owner, source)) as any).relationPairs[0].id, pair.id);
+  const data = await pageData(owner, source);
+  if (!("relationPairs" in data) || !data.relationPairs) throw new Error("Expected relation pairs");
+  assert.equal(data.relationPairs[0].id, pair.id);
   const oldVersion = (await record(target, b)).version,
     c = await row(source, { title: "C", links: [b] });
   assert.deepEqual(
-    new Set((await record(target, b)).cells[inverse] as string[]),
+    new Set(relatedIds.parse((await record(target, b)).cells[inverse])),
     new Set([a, c]),
   );
   assert.ok((await record(target, b)).version > oldVersion);
@@ -244,7 +249,7 @@ test("bulk updates, duplicates, imports and delete/restore keep counterpart cell
     rows: [{ id: a, version: (await record(source, a)).version }],
   });
   assert.deepEqual(
-    new Set((await record(target, b)).cells[inverse] as string[]),
+    new Set(relatedIds.parse((await record(target, b)).cells[inverse])),
     new Set([a, ...result.ids]),
   );
   await action({
@@ -252,7 +257,7 @@ test("bulk updates, duplicates, imports and delete/restore keep counterpart cell
     pageId: source,
     rows: [{ title: "Imported", links: [b] }],
   });
-  assert.equal(((await record(target, b)).cells[inverse] as string[]).length, 3);
+  assert.equal((relatedIds.parse((await record(target, b)).cells[inverse])).length, 3);
   const beforeImport = await rows(source);
   await assert.rejects(
     async () =>
@@ -277,7 +282,7 @@ test("bulk updates, duplicates, imports and delete/restore keep counterpart cell
     pageId: source,
     snapshotId: saved.snapshotId,
   });
-  assert.equal(((await record(target, b)).cells[inverse] as string[]).length, 3);
+  assert.equal((relatedIds.parse((await record(target, b)).cells[inverse])).length, 3);
   const reverseSnapshot = (await action({
     action: "page.snapshot",
     pageId: target,
@@ -504,7 +509,7 @@ test("mirrored links respect the record and property write rules of the other si
   const { source, target, inverse } = await fixture();
   const cellsOf = async (rid: string) => JSON.parse((await one<{ cells: string }>("SELECT cells FROM rows WHERE id=?", rid))!.cells);
   const refused = async (p: Promise<unknown>) => await p.then(() => 0, (e: { status?: number }) => e.status ?? -1);
-  const mine = async (title: string, cells = {}) => (await action({ action: "row.create", pageId: source, cells: { title, ...cells } }, editor)).id as string;
+  const mine = async (title: string, cells = {}) => createdResult(await action({ action: "row.create", pageId: source, cells: { title, ...cells } }, editor)).id;
   // A readonly record of the other side.
   const ro = await row(target, { title: "RO" });
   await action({ action: "row.access", pageId: target, rowId: ro, access: "readonly", grants: [] });
@@ -515,7 +520,7 @@ test("mirrored links respect the record and property write rules of the other si
   assert.deepEqual((await cellsOf(a1)).links || [], []);
   // A private record linked from a record the editor may change.
   const p = await row(target, { title: "P" });
-  const a3 = (await action({ action: "row.create", pageId: source, cells: { title: "a3", links: [p] } })).id as string;
+  const a3 = createdResult(await action({ action: "row.create", pageId: source, cells: { title: "a3", links: [p] } })).id;
   await action({ action: "row.access", pageId: target, rowId: p, access: "private", grants: [] });
   assert.equal(await refused(update(source, a3, { links: [] }, editor)), 404);
   assert.deepEqual((await cellsOf(p))[inverse], [a3]);
@@ -570,7 +575,7 @@ test("records of two databases linked to the same target at the same moment both
     }, owner);
   await Promise.all([link(source, p), link(other, q)]);
   const cells = (await record(target, b)).cells;
-  assert.deepEqual(new Set(cells[inverse] as string[]), new Set([a, p]));
+  assert.deepEqual(new Set(relatedIds.parse(cells[inverse])), new Set([a, p]));
   assert.deepEqual(cells[second], [q]);
   await cleanQueue();
   await checkGraph([source, other, target]);

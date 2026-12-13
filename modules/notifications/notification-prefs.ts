@@ -1,3 +1,4 @@
+import { isOneOf } from "@/modules/shared/is-one-of";
 import { z } from "zod";
 import { and, eq, sql } from "drizzle-orm";
 import { orm } from "@/modules/platform/orm";
@@ -5,10 +6,12 @@ import { notificationPrefsTable } from "@/modules/platform/db-schema/notificatio
 import { usersTable } from "@/modules/platform/db-schema/users";
 import { HttpError } from "@/modules/platform/http-error";
 import { ct } from "@/modules/platform/content-locale";
+import type { CommandRunner } from "@/modules/platform/command-runner";
 import type { Identity } from "@/modules/shared/types";
 import {
   adminOnlyKinds,
   inboxFreeKinds,
+  kindsFor,
   incidentThresholds,
   notificationDefaults,
   notificationKinds,
@@ -19,10 +22,7 @@ import {
 export { notificationKinds, type NotificationKind, type NotificationPrefs };
 
 const np = notificationPrefsTable;
-const kindIds = Object.keys(notificationKinds) as [
-  NotificationKind,
-  ...NotificationKind[],
-];
+const kindIds = kindsFor(true);
 
 // Unset kinds follow notificationDefaults.
 export async function notificationPrefs(user: Identity): Promise<NotificationPrefs> {
@@ -32,21 +32,18 @@ export async function notificationPrefs(user: Identity): Promise<NotificationPre
       .from(np)
       .where(eq(np.user_id, user.id))).map((p) => [p.kind, p]),
   );
-  return Object.fromEntries(
-    kindIds.map((kind) => {
-      const p = stored.get(kind);
-      return [
-        kind,
-        {
-          inbox: p ? !!p.inbox : notificationDefaults[kind].inbox,
-          push: p ? !!p.push : notificationDefaults[kind].push,
-          email: p ? !!p.email : notificationDefaults[kind].email,
-          // NULL: saved before the chat apps existed – the default applies.
-          messenger: p && p.messenger !== null ? !!p.messenger : notificationDefaults[kind].messenger,
-        },
-      ];
-    }),
-  ) as NotificationPrefs;
+  const prefs = { ...notificationDefaults };
+  for (const kind of kindIds) {
+    const p = stored.get(kind);
+    prefs[kind] = {
+      inbox: p ? !!p.inbox : notificationDefaults[kind].inbox,
+      push: p ? !!p.push : notificationDefaults[kind].push,
+      email: p ? !!p.email : notificationDefaults[kind].email,
+      // NULL: saved before the chat apps existed – the default applies.
+      messenger: p && p.messenger !== null ? !!p.messenger : notificationDefaults[kind].messenger,
+    };
+  }
+  return prefs;
 }
 // The severity from which an administrator hears about incidents of the
 // instance (Settings → Notifications); "all" when never chosen.
@@ -56,10 +53,10 @@ export async function incidentThreshold(userId: string): Promise<IncidentThresho
     .from(np)
     .where(and(eq(np.user_id, userId), eq(np.kind, "incident")))
     .limit(1))[0]?.min_severity;
-  return (incidentThresholds as readonly string[]).includes(value || "") ? (value as IncidentThreshold) : "all";
+  return isOneOf(incidentThresholds, value) ? value : "all";
 }
 
-export async function setNotificationPref(user: Identity, input: unknown) {
+export async function setNotificationPref(user: Identity, input: Parameters<CommandRunner>[1]) {
   const b = z
     .object({
       kind: z.enum(kindIds),
@@ -123,8 +120,9 @@ export async function resetNotificationPrefs(user: Identity) {
 
 // E-mail summaries on (as by default: what concerns the person directly)
 // or off for every kind at once (the introduction).
-export async function setEmailForAll(user: Identity, input: unknown) {
-  const on = z.boolean().parse(input);
+const emailPreference = z.boolean();
+export async function setEmailForAll(user: Identity, input: Parameters<typeof emailPreference.parse>[0]) {
+  const on = emailPreference.parse(input);
   const prefs = await notificationPrefs(user);
   // Every kind, so the answer is uniform; incidents only reach admins anyway.
   for (const kind of kindIds)

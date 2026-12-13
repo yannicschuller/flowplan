@@ -1,3 +1,4 @@
+import type { Editor } from "@tiptap/core";
 import { test, expect } from "@playwright/test";
 
 // Issue #233: a bullet or numbered list below a task item lays out like any
@@ -25,7 +26,8 @@ test("a bullet list with a sub-list below a task stays stacked (#233)", async ({
     `<ol><li><p>Entwurf</p><ol><li><p>Gliederung</p></li></ol></li></ol>` +
     `</li></ul><p></p>`;
   await page.evaluate((content) => {
-    const dom = document.querySelector(".page-layout .ProseMirror") as HTMLElement & { editor: { commands: { insertContent: (html: string) => boolean } } };
+    const dom: (Element & { editor?: Editor }) | null = document.querySelector(".page-layout .ProseMirror");
+    if (!dom?.editor) throw new Error("Missing ProseMirror editor");
     dom.editor.commands.insertContent(content);
   }, html);
   const task = editor.locator('ul[data-type="taskList"] > li').first();

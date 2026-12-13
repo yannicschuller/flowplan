@@ -19,7 +19,7 @@ import { requireMember, spaceRole } from "@/modules/workspaces/permissions";
 import { publicFile, publicTree } from "./publication";
 import { publicField } from "@/modules/record-access/public-fields";
 import { publicHiddenFieldIds } from "@/modules/record-access/field-access";
-import { cleanHtml, cleanHtmlAsync, htmlState } from "@/modules/document-model/document-server";
+import { cleanHtmlAsync, htmlState } from "@/modules/document-model/document-server";
 import { ensureRowDocument } from "@/modules/document-model/row-document";
 import { createPage } from "@/modules/workspaces/seed";
 import { imageFileId } from "@/modules/ui/page-appearance";
@@ -35,7 +35,7 @@ import { splitViewSource, viewSource } from "@/modules/files/image-view";
 // publication shows is copied: published pages, public properties, published
 // files and record documents. Relations, people, computed properties, private
 // linked views, comments, versions and share settings stay behind.
-export async function copyPublication(user: Identity, input: unknown) {
+export async function copyPublication(user: Identity, input: { token?: string; workspaceId?: string; spaceId?: string }) {
   const b = z
     .object({
       token: z.string().min(1).max(200),
@@ -188,7 +188,7 @@ export async function copyPublication(user: Identity, input: unknown) {
     const stored = (await orm.select({ fields: databasesTable.fields, views: databasesTable.views }).from(databasesTable).where(eq(databasesTable.page_id, p.id)).limit(1))[0]!;
     // Public properties only, never one the field rules hide from public
     // readers (an AI, progress or time property reading a restricted one).
-    const defined = JSON.parse(stored.fields) as Field[];
+    const defined: Field[] = JSON.parse(stored.fields);
     const hiddenByRule = publicHiddenFieldIds(defined);
     const fields = defined.filter((f) => publicField(f) && !hiddenByRule.has(f.id));
     const kept = new Set(fields.map((f) => f.id));
@@ -210,17 +210,14 @@ export async function copyPublication(user: Identity, input: unknown) {
     await orm.update(databasesTable).set({ fields: JSON.stringify(fields), views: JSON.stringify(views) }).where(eq(databasesTable.page_id, copy));
     if (study) await storeSettings(copy, { ...(await databaseSettings(copy)), study });
     // Raw: whole records (SELECT *), read as a Row for ensureRowDocument.
-    for (const row of await all<Row & { cells: string }>(
+    for (const row of await all<Omit<Row, "cells"> & { cells: string }>(
       "SELECT * FROM rows WHERE page_id=? AND access!='private' ORDER BY position",
       p.id,
     )) {
-      const cells = Object.fromEntries(
-        Object.entries(JSON.parse(row.cells) as Record<string, unknown>).filter(
-          ([key]) => kept.has(key),
-        ),
-      );
+      const storedCells: Row["cells"] = JSON.parse(row.cells);
+      const cells = Object.fromEntries(Object.entries(storedCells).filter(([key]) => kept.has(key)));
       const content = await rewriteHtml(
-        (await ensureRowDocument({ ...row, cells: JSON.parse(row.cells) })).html,
+        (await ensureRowDocument({ ...row, cells: storedCells })).html,
       );
       const rid = id();
       await orm.insert(rowsTable).values({

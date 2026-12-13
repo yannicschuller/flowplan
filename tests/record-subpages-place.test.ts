@@ -3,12 +3,14 @@
 // server and kept by everything that copies a database's layout: versions,
 // duplicating, templates (also exported and imported), the workspace
 // archive and the JSON backup; shared records follow it.
+import { z } from "zod";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Identity } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-subpages-place-"));
 const { id, run, one } = await import("../modules/platform/db");
@@ -27,9 +29,9 @@ async function user(name: string): Promise<Identity> {
 const me = await user("me");
 const wid = await createWorkspace(me.id, "Sub-pages"),
   boot = await bootstrap(me, wid);
-const act = async (body: Record<string, unknown>): Promise<any> => await command(me, body);
-const create = async (title: string, extra: Record<string, unknown> = {}) =>
-  (await act({ action: "page.create", workspaceId: wid, spaceId: boot.spaces[0].id, kind: "database", title, ...extra })).id as string;
+const act = async <Input extends { action: string }>(body: Input): Promise<any> => await command(me, body);
+const create = async (title: string, extra: { templateId?: string } = {}) =>
+  createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: boot.spaces[0].id, kind: "database", title, ...extra })).id;
 const layout = async (pageId: string) => (await database(pageId)).recordLayout!;
 
 test("the schema defaults to bottom, takes top and bottom and refuses anything else", () => {
@@ -67,7 +69,7 @@ test("the server stores it, refuses unknown values and copies keep it", async ()
   await act({ action: "row.create", pageId, cells: { [(await database(pageId)).fields[0].id]: "Launch" } });
 
   // Duplicating the database.
-  const copy = (await act({ action: "page.duplicate", pageId })).id as string;
+  const copy = createdResult(await act({ action: "page.duplicate", pageId })).id;
   assert.equal((await layout(copy)).subpages, "top");
 
   // A version of the database brings it back.
@@ -80,7 +82,7 @@ test("the server stores it, refuses unknown values and copies keep it", async ()
 
   // A saved template, used for a new database, and exported and imported.
   const templateName = `Projects ${id()}`;
-  const template = (await act({ action: "template.save", pageId, name: templateName })).id as string;
+  const template = createdResult(await act({ action: "template.save", pageId, name: templateName })).id;
   const fromTemplate = await create("From template", { templateId: template });
   assert.equal((await layout(fromTemplate)).subpages, "top");
   assert.equal((await layout(fromTemplate)).open, "full");
@@ -90,7 +92,7 @@ test("the server stores it, refuses unknown values and copies keep it", async ()
   assert.equal((await layout(fromImported)).subpages, "top");
 
   // The JSON backup (flowplan-1) and the workspace archive.
-  const json = (await act({
+  const importedBackup = await act({
     action: "workspace.import",
     workspaceId: wid,
     spaceId: boot.spaces[0].id,
@@ -98,7 +100,8 @@ test("the server stores it, refuses unknown values and copies keep it", async ()
       format: "flowplan-1",
       pages: [{ id: pageId, parent_id: null, title: "Backup copy", kind: "database", data: { database: await database(pageId), rows: await rows(pageId) } }],
     },
-  })).pageIds[pageId] as string;
+  });
+  const json = z.string().parse(importedBackup.pageIds[pageId]);
   assert.equal((await layout(json)).subpages, "top");
   const dest = await createWorkspace(me.id, "Restored");
   const restored = (await importArchive(me, dest, await exportArchive(me, wid))).pageIds[pageId];
@@ -107,7 +110,7 @@ test("the server stores it, refuses unknown values and copies keep it", async ()
 
 test("a template without a record layout keeps the database's", async () => {
   const pageId = await create("Plain");
-  const template = (await act({ action: "template.save", pageId, name: `Plain ${id()}` })).id as string;
+  const template = createdResult(await act({ action: "template.save", pageId, name: `Plain ${id()}` })).id;
   // As saved before templates carried the layout.
   const stored = JSON.parse((await one<{ payload: string }>("SELECT payload FROM templates WHERE id=?", template))!.payload);
   delete stored.database.recordLayout;

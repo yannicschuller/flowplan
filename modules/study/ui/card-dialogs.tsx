@@ -10,15 +10,18 @@
 import { DatePart } from "@/modules/ui/ui/date-part";
 import { displayDateTime } from "@/modules/shared/display-date";
 import { handwritingText } from "@/modules/study/study-handwriting";
-import { useEffect, useState } from "react";
+import { useState } from "react";
+import { usePanelQuery } from "@/modules/ui/ui/query-boundary";
 import { Flag } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { Modal, api } from "@/modules/ui/ui/ui";
 import { LOCALE_TAG } from "@/modules/i18n/locale-tag";
 import { addDays } from "@/modules/study/study-day";
-import { FLAG_NAMES } from "@/modules/study/study-actions";
+import { FLAG_NAMES, type Flag as CardFlag } from "@/modules/study/study-actions";
 import { localZone } from "@/modules/ui/ui/format";
-import { FLAG_COLOR } from "./flag-color";
+import { z } from "zod";
+import type { StudyRating } from "@/modules/study/fsrs";
+import { FLAG_COLOR, flagOf } from "./flag-color";
 
 
 // Tailwind (unit U4+). A mark of the card (suspended, buried, leech) as a
@@ -50,13 +53,13 @@ type Info = {
   retrievability: number | null;
   suspended: boolean;
   buried: boolean;
-  flag: number;
+  flag: CardFlag;
   leech: boolean;
   reviews: {
     id: string;
     at: number;
-    rating: number;
-    stateBefore: string;
+    rating: StudyRating;
+    stateBefore: Info["state"];
     interval: number;
     stability: number;
     difficulty: number;
@@ -73,42 +76,33 @@ export function useStateNames() {
     learning: t("Lernphase", "Learning"),
     review: t("Wiederholung", "Review"),
     relearning: t("Wiederlernen", "Relearning"),
-  } as Record<string, string>;
+  } satisfies Record<Info["state"], string>;
 }
 function useFlagName() {
   const t = useT();
-  return (flag: number) => (flag >= 1 && flag <= 4 ? t(FLAG_NAMES[flag as 1].de, FLAG_NAMES[flag as 1].en) : t("Keine", "None"));
+  return (value: number) => {
+    const flag = flagOf(value);
+    return flag ? t(FLAG_NAMES[flag].de, FLAG_NAMES[flag].en) : t("Keine", "None");
+  };
 }
-export const dueText = (due: string | number | null) => (due === null ? "–" : typeof due === "string" ? due : displayDateTime(due));
+const dueEvent = z.object({ day: z.string() });
+export const dueText = (due: string | number | null) => (due === null ? "–" : Number.isFinite(due) ? displayDateTime(Number(due)) : String(due));
 const number = (n: number, digits = 1) => n.toLocaleString(LOCALE_TAG, { maximumFractionDigits: digits });
 
 export function CardInfoDialog({ pageId, rowId, sub, onClose }: { pageId: string; rowId: string; sub: string; onClose: () => void }) {
   const t = useT();
   const states = useStateNames();
   const flagName = useFlagName();
-  const [info, setInfo] = useState<Info | null>(null),
-    [error, setError] = useState("");
-  useEffect(() => {
-    let live = true;
-    api<Info>("/api/command", {
-      action: "study.info",
-      pageId,
-      rowId,
-      sub,
-      zone: localZone(),
-    })
-      .then((i) => live && setInfo(i))
-      .catch((e) => live && setError((e as Error).message));
-    return () => {
-      live = false;
-    };
-  }, [pageId, rowId, sub]);
-  const ratings: Record<number, string> = {
+  const zone = localZone();
+  const { data: info, error } = usePanelQuery(["study-info", pageId, rowId, sub, zone], (signal) =>
+    api<Info>("/api/command", { action: "study.info", pageId, rowId, sub, zone }, {}, signal),
+  );
+  const ratings = {
     1: t("Nochmal", "Again"),
     2: t("Schwer", "Hard"),
     3: t("Gut", "Good"),
     4: t("Leicht", "Easy"),
-  };
+  } satisfies Record<StudyRating, string>;
   const days = (n: number) => (n === 1 ? t("1 Tag", "1 day") : t(`${number(n)} Tage`, `${number(n)} days`));
   const interval = (d: number) => (d < 1 ? t(`${Math.max(1, Math.round(d * 1440))} Min`, `${Math.max(1, Math.round(d * 1440))} min`) : days(d));
   const eventText = (e: Info["events"][number]) => {
@@ -126,7 +120,7 @@ export function CardInfoDialog({ pageId, rowId, sub, onClose }: { pageId: string
       case "reset":
         return t("Zurückgesetzt – wieder neu", "Reset – new again");
       case "due": {
-        const day = (e.value as { day?: string } | null)?.day;
+        const day = dueEvent.safeParse(e.value).data?.day;
         return day ? t(`Fällig am ${day}`, `Due on ${day}`) : t("Fälligkeit festgelegt", "Due date set");
       }
       case "leech":
@@ -139,7 +133,7 @@ export function CardInfoDialog({ pageId, rowId, sub, onClose }: { pageId: string
     <Modal open onClose={onClose} title={t("Karteninfo", "Card info")} wide sheet className="study-over study-card-info">
       {error && (
         <p className="study-error" role="alert">
-          {error}
+          {error.message}
         </p>
       )}
       {!info && !error && <p className="muted">{t("Wird geladen …", "Loading …")}</p>}
@@ -220,7 +214,7 @@ export function CardInfoDialog({ pageId, rowId, sub, onClose }: { pageId: string
                     <tr key={r.id}>
                       <td>{displayDateTime(r.at)}</td>
                       <td>
-                        <span className={`rating-${r.rating} font-semibold text-(color:--rating)`}>{ratings[r.rating]}</span>
+                        <span className={`rating-${r.rating} font-semibold text-rating`}>{ratings[r.rating]}</span>
                       </td>
                       <td>{states[r.stateBefore] ?? r.stateBefore}</td>
                       <td>{interval(r.interval)}</td>

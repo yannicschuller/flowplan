@@ -172,7 +172,7 @@ export function withSessionCookie(cookieHeader: string | null, token: string | n
 // How proxy.ts applies a step: to the request that goes on (its Cookie
 // header, so the page and the route handlers see the new session) and to
 // the answer (Set-Cookie). null: nothing to change.
-type CookieJar = { set: (name: string, value: string, options: ReturnType<typeof sessionCookie>) => unknown; delete: (name: string) => unknown };
+type CookieJar = { set: (name: string, value: string, options: ReturnType<typeof sessionCookie>) => void; delete: (name: string) => void };
 export function proxyStepCookies(step: ProxyStep) {
   if (step.kind === "none") return null;
   return {
@@ -198,14 +198,14 @@ export async function proxySignInStep(headers: Headers, now = Date.now()): Promi
   if (headers.get("authorization")) return NONE;
   const st = sessionsTable, su = usersTable;
   const session = cookieToken
-    ? ((
+    ? (
         await orm
-          .select({ token: st.token, user_id: st.user_id, groups_json: st.groups_json, proxy_user: st.proxy_user })
+          .select({ token: st.token, user_id: su.id, groups_json: st.groups_json, proxy_user: st.proxy_user })
           .from(st)
           .innerJoin(su, eq(su.id, st.user_id))
           .where(and(eq(st.token, hash(cookieToken)), gt(st.expires, now), eq(su.disabled, 0)))
           .limit(1)
-      )[0] as { token: string; user_id: string; groups_json: string; proxy_user: string | null } | undefined)
+      )[0]
     : null;
   // Signed in another way: the headers do not matter.
   if (session && !session.proxy_user) return NONE;

@@ -5,6 +5,7 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Identity } from "../modules/shared/types";
+import { tcpAddress } from "./helpers/tcp-address";
 
 // The check for a newer release (modules/admin/update-check.ts) against a local mock
 // of GitHub's Releases API – never the network.
@@ -16,7 +17,7 @@ const { command, bootstrap } = await import("../modules/api/api");
 const { adminSummaryFor } = await import("../modules/admin/admin-summary");
 
 // The mock: answers with `reply` and notes every request (path and headers).
-let reply: { status: number; body: string } = { status: 404, body: "{}" };
+let reply = { status: 404, body: "{}" };
 const requests: { url: string; headers: IncomingHttpHeaders }[] = [];
 const server = createServer((req, res) => {
   requests.push({ url: req.url || "", headers: req.headers });
@@ -24,7 +25,7 @@ const server = createServer((req, res) => {
   res.end(reply.body);
 });
 await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
-const MOCK = `http://127.0.0.1:${(server.address() as { port: number }).port}/repos/yannicschuller/flowplan/releases/latest`;
+const MOCK = `http://127.0.0.1:${tcpAddress(server.address()).port}/repos/yannicschuller/flowplan/releases/latest`;
 after(() => server.close());
 
 const NOTES = [
@@ -43,15 +44,15 @@ const NOTES = [
   "- Something (abc1234)",
   "</details>",
 ].join("\n");
-const release = (tag: string, extra: Record<string, unknown> = {}) => ({
+const release = (tag: string, extra: { name?: string; body?: string } = {}) => ({
   status: 200,
   body: JSON.stringify({ tag_name: tag, name: tag, html_url: `https://github.com/yannicschuller/flowplan/releases/tag/${tag}`, published_at: "2026-11-28T10:00:00Z", body: "### New\n\n- A new block.", ...extra }),
 });
 
-async function account(name: string, isAdmin: boolean) {
+async function account(name: string, isAdmin: boolean): Promise<Identity> {
   const uid = id();
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${name}@example.test`);
-  return { id: uid, name, email: `${name}@example.test`, groups: isAdmin ? ["flowplan-admins"] : [], isAdmin, disabled: 0, created_at: "" } as Identity;
+  return { id: uid, name, email: `${name}@example.test`, groups: isAdmin ? ["flowplan-admins"] : [], isAdmin, disabled: 0, created_at: "" };
 }
 const admin = await account("update-admin", true);
 const other = await account("update-admin-2", true);
@@ -160,13 +161,13 @@ test("unreachable, rate-limited, nonsense or slow: silent, the last good answer 
   assert.equal((await updateStatus(fetch, now + 2 * DAY_MS))?.latest, "0.12.4");
   reply = { status: 500, body: "" };
   assert.equal((await updateStatus(fetch, now + 3 * DAY_MS))?.latest, "0.12.4");
-  const offline = (async () => {
+  const offline = async () => {
     throw new TypeError("fetch failed");
-  }) as unknown as typeof fetch;
+  };
   assert.equal((await updateStatus(offline, now + 4 * DAY_MS))?.latest, "0.12.4");
-  const slow = (async () => {
+  const slow = async () => {
     throw new DOMException("The operation was aborted due to timeout", "TimeoutError");
-  }) as unknown as typeof fetch;
+  };
   assert.equal((await updateStatus(slow, now + 5 * DAY_MS))?.latest, "0.12.4");
   // A draft, a pre-release or no version tag replace nothing either.
   reply = { status: 200, body: JSON.stringify({ tag_name: "latest" }) };

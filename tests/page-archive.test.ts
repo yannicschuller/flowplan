@@ -5,6 +5,7 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Identity } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-archive-"));
 const { id, run, one } = await import("../modules/platform/db");
@@ -30,10 +31,10 @@ const wid = await createWorkspace(owner.id, "Archive");
 await run("INSERT INTO members VALUES(?,?,?)", wid, editor.id, "editor");
 await run("INSERT INTO members VALUES(?,?,?)", wid, viewer.id, "viewer");
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-const act = async (body: Record<string, unknown>, who = owner): Promise<any> => await command(who, body);
+const act = async <Input extends { action: string }>(body: Input, who = owner): Promise<any> => await command(who, body);
 const spaceId = (await bootstrap(owner, wid)).spaces[0].id;
 const create = async (title: string, parentId?: string) =>
-  (await act({ action: "page.create", workspaceId: wid, spaceId, title, ...(parentId ? { parentId } : {}) })).id as string;
+  createdResult(await act({ action: "page.create", workspaceId: wid, spaceId, title, ...(!!parentId && { parentId }) })).id;
 const row = async (pid: string) =>
   (await one<{ archived_at: string | null; archived_by: string | null; parent_id: string | null; verified_at: string | null; verified_by: string | null }>(
     "SELECT archived_at,archived_by,parent_id,verified_at,verified_by FROM pages WHERE id=?",
@@ -71,9 +72,10 @@ test("archiving takes the sub-pages along; viewers may not; restoring brings the
   assert.equal(englishMessage("Die Seite ist nicht archiviert."), "The page is not archived.");
 });
 
-test("a sub-page archived on its own stays archived; restored without its parent it goes to the top of the space", async () => {
+test("a sub-page archived on its own stays archived; restored without its parent it goes to the top of the space", async (t) => {
+  t.mock.timers.enable({ apis: ["Date"], now: Date.now() });
   await act({ action: "page.archive", pageId: section });
-  await new Promise((done) => setTimeout(done, 1100));
+  t.mock.timers.tick(1100);
   await act({ action: "page.archive", pageId: handbook });
   await act({ action: "page.unarchive", pageId: handbook });
   assert.equal((await row(chapter)).archived_at, null);
@@ -82,7 +84,7 @@ test("a sub-page archived on its own stays archived; restored without its parent
   assert.equal((await row(section)).parent_id, chapter);
   // The parent archived (or in the trash) meanwhile: back at the top of the space.
   await act({ action: "page.archive", pageId: section });
-  await new Promise((done) => setTimeout(done, 1100));
+  t.mock.timers.tick(1100);
   await act({ action: "page.archive", pageId: chapter });
   await act({ action: "page.unarchive", pageId: section });
   assert.equal((await row(section)).parent_id, null);
@@ -241,7 +243,7 @@ test("archived pages leave the graph; the browser marks a page with its sub-page
   assert.ok((await ids()).has(handbook));
   await act({ action: "page.unarchive", pageId: chapter });
   // Optimistic: the page and everything below it, back again with unarchive.
-  const boot = (await bootstrap(owner, wid)) as unknown as import("../modules/shared/types").Bootstrap;
+  const boot = await bootstrap(owner, wid);
   const archived = commandOverlay({ action: "page.archive", pageId: handbook }, { userId: owner.id, userName: "owner" })!.boot!(boot);
   assert.deepEqual(
     archived.pages.filter((p) => p.archived_at).map((p) => p.id).sort(),

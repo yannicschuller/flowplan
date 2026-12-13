@@ -102,7 +102,7 @@ export type Delivered = Signal & { type: "signal"; from: string; name?: string; 
 export function delivered(signal: Signal, from: { id: string; name: string }, at = Date.now()): Delivered {
   // The chat and reactions name their author; the rest only their id.
   const named = signal.kind === "chat" || signal.kind === "reaction" || signal.kind === "pointer";
-  return { ...signal, type: "signal", from: from.id, ...(named ? { name: from.name.slice(0, 200) } : {}), at };
+  return { ...signal, type: "signal", from: from.id, ...(named && { name: from.name.slice(0, 200) }), at };
 }
 
 // A simple budget per sender and call: how many messages within WINDOW_MS.

@@ -3,13 +3,14 @@
 // a list with copy and a menu (edit password and end date, revoke), and
 // "Neuer Link" unfolding a compact form.
 import { DatePart } from "@/modules/ui/ui/date-part";
+import { publishingError, usePublishingAction } from "./publishing-action";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { Select } from "@/modules/ui/ui/select";
 import { useId, useState } from "react";
 import * as Dropdown from "@/modules/ui/ui/dropdown-menu";
 import { Check, Copy, DotsThree, Link as LinkIcon, PencilSimple, Plus, Trash, X } from "@phosphor-icons/react";
 import type { ShareLink } from "@/modules/publishing/share-links";
-import { ExpiryEditor, PasswordEditor, ProtectionChips, fromLocalInput } from "./link-protection";
+import { ExpiryEditor, PasswordEditor, ProtectionChips, fromLocalInput, type ProtectionPatch, type ShareResult } from "./link-protection";
 import { safeCollisionPadding } from "@/modules/ui/ui/safe-area";
 import { Hint } from "@/modules/workspaces/ui/share-hint";
 import { useFeatureModules } from "@/modules/feature-modules/feature-modules-client";
@@ -26,17 +27,26 @@ const linkUrl = (token: string) => `${clientPublicBase()}/share/${token}`;
 // their own commands (modules/publishing/record-share.ts) and include the record's
 // sub-pages as they are, also later ones ("Unterseiten einbeziehen").
 type LinkItem = Pick<ShareLink, "token" | "name" | "role" | "password" | "expires_at"> & { count?: number; includeChildren?: boolean };
+type LinkAction = "share" | "record.share";
+export type LinkCommand = { pageId: string; rowId?: string } & (
+  | ({ action: `${LinkAction}.create`; name: string; role: string; includeChildren: boolean } & ProtectionPatch)
+  | { action: `${LinkAction}.revoke`; token: string }
+  | ({ action: `${LinkAction}.protect`; token: string } & ProtectionPatch)
+);
+
 export function ShareLinks({
   pageId,
   rowId,
   links,
   act,
   sharing = null,
+  disabled = false,
 }: {
   pageId: string;
   rowId?: string;
   links: LinkItem[];
-  act: (input: Record<string, unknown>) => Promise<unknown>;
+  disabled?: boolean;
+  act: (input: LinkCommand) => Promise<ShareResult>;
   // Whether new public links are allowed now (#819, modules/publishing/public-sharing.ts).
   sharing?: PublicSharingStatus | null;
 }) {
@@ -44,15 +54,17 @@ export function ShareLinks({
   const target = rowId ? { pageId, rowId } : { pageId };
   const t = useT();
   const formId = useId();
+  const { busy: pending, begin, finish } = usePublishingAction(rowId || pageId);
+  const busy = disabled || pending;
   const [name, setName] = useState(""),
     [role, setRole] = useState("viewer"),
     [children, setChildren] = useState(false),
     [password, setPassword] = useState(""),
     [expiry, setExpiry] = useState(""),
-    [busy, setBusy] = useState(false),
     [adding, setAdding] = useState(false),
     [editing, setEditing] = useState<string | null>(null),
     [copied, setCopied] = useState<string | null>(null),
+    [error, setError] = useState(""),
     [message, setMessage] = useState("");
   // Comments hidden (#794): no new "Lesen und kommentieren"; switched off
   // for the instance, such links only read (modules/publishing/shared-content.ts).
@@ -73,8 +85,12 @@ export function ShareLinks({
   };
   async function create(e: React.FormEvent) {
     e.preventDefault();
-    setBusy(true);
+    if (!publishing || sharing?.allowed === false) return;
+    if (busy) return;
+    const signal = begin();
+    if (!signal) return;
     setMessage("");
+    setError("");
     try {
       const result = await act({
         action: `${command}.create`,
@@ -82,16 +98,18 @@ export function ShareLinks({
         name,
         role,
         includeChildren: children,
-        ...(password ? { password } : {}),
-        ...(expiry ? { expiresAt: fromLocalInput(expiry) } : {}),
+        ...(!!password && { password }),
+        ...(!!expiry && { expiresAt: fromLocalInput(expiry) }),
       });
-      if (result) {
+      if (result && !signal.aborted) {
         setMessage(t(`Link „${name}“ erstellt.`, `Link “${name}” created.`));
         reset();
         setAdding(false);
       }
+    } catch (cause) {
+      setError(publishingError(cause, password));
     } finally {
-      setBusy(false);
+      finish(signal);
     }
   }
   async function copy(link: LinkItem) {
@@ -107,14 +125,20 @@ export function ShareLinks({
     }
   }
   async function revoke(link: LinkItem) {
-    setBusy(true);
+    if (busy) return;
+    const signal = begin();
+    if (!signal) return;
+    setMessage("");
+    setError("");
     try {
       if (await act({ action: `${command}.revoke`, ...target, token: link.token })) {
         setMessage(t(`Link „${link.name}“ widerrufen.`, `Link “${link.name}” revoked.`));
         if (editing === link.token) setEditing(null);
       }
+    } catch (cause) {
+      setError(publishingError(cause, link.token));
     } finally {
-      setBusy(false);
+      finish(signal);
     }
   }
   return (
@@ -142,7 +166,7 @@ export function ShareLinks({
             const panel = `${formId}-${link.token}`;
             return (
               <li key={link.token} className="sh-link" data-open={open || undefined}>
-                <div className="sh-row flex items-center gap-fixed-11 p-[theme(--spacing-fixed-7)_theme(--spacing-fixed-6)] m-[0_calc(-1_*_theme(--spacing-fixed-6))] rounded-[var(--radius-control)]">
+                <div className="sh-row flex items-center gap-fixed-11 p-[theme(--spacing-fixed-7)_theme(--spacing-fixed-6)] m-[0_calc(-1*theme(--spacing-fixed-6))] rounded-control">
                   <span className="sh-link-icon inline-flex items-center justify-center w-fixed-32 h-fixed-32 [background:var(--surface)] text-secondary-text" aria-hidden>
                     <LinkIcon />
                   </span>
@@ -166,7 +190,7 @@ export function ShareLinks({
                     className="icon-button"
                     aria-label={t(`Link ${link.name} kopieren`, `Copy link ${link.name}`)}
                     title={t("Link kopieren", "Copy link")}
-                    onClick={() => void copy(link)}
+                    onClick={() => copy(link)}
                   >
                     {copied === link.token ? <Check /> : <Copy />}
                   </button>
@@ -181,7 +205,7 @@ export function ShareLinks({
                           {t("Passwort und Ablaufdatum", "Password and expiry date")}
                         </Dropdown.Item>
                         <Dropdown.Separator className="dropdown-separator" />
-                        <Dropdown.Item className="dropdown-item danger" onSelect={() => void revoke(link)}>
+                        <Dropdown.Item className="dropdown-item danger" onSelect={() => revoke(link)}>
                           <Trash />
                           {t("Widerrufen", "Revoke")}
                         </Dropdown.Item>
@@ -231,11 +255,11 @@ export function ShareLinks({
         <form className="sh-panel-box [background:var(--surface)] sh-link-form" method="post" action="/api/auth/no-script" onSubmit={create} aria-labelledby={`${formId}-new`}>
           <div className="sh-box-head flex items-center justify-between gap-fixed-8 mb-fixed-8 [font-size:var(--text-md-plus)]">
             <strong id={`${formId}-new`}>{t("Neuer Link", "New link")}</strong>
-            <button type="button" className="icon-button" aria-label={t("Schließen", "Close")} onClick={() => setAdding(false)}>
+            <button type="button" className="icon-button" aria-label={t("Schließen", "Close")} disabled={pending} onClick={() => setAdding(false)}>
               <X />
             </button>
           </div>
-          <div className="sh-grid-2 [display:grid]">
+          <div className="sh-grid-2 display-grid">
             <label>
               {t("Name", "Name")}
               <input
@@ -244,13 +268,14 @@ export function ShareLinks({
                 autoFocus
                 maxLength={100}
                 placeholder={t("Zum Beispiel Feedback vom Kunden", "For example customer feedback")}
+                disabled={pending}
                 value={name}
                 onChange={(e) => setName(e.target.value)}
               />
             </label>
             <label>
               {t("Berechtigung", "Permission")}
-              <Select aria-label={t("Linkberechtigung", "Link permission")} value={role} onChange={(e) => setRole(e.target.value)}>
+              <Select aria-label={t("Linkberechtigung", "Link permission")} disabled={pending} value={role} onChange={(e) => setRole(e.target.value)}>
                 <option value="viewer">{t("Lesen", "Read")}</option>
                 {!effective.includes("comments") && <option value="commenter">{t("Lesen und kommentieren", "Read and comment")}</option>}
                 <option value="editor">{commentsOff ? t("Lesen und bearbeiten", "Read and edit") : t("Lesen, kommentieren und bearbeiten", "Read, comment and edit")}</option>
@@ -280,6 +305,7 @@ export function ShareLinks({
               type="button"
               role="switch"
               className="switch"
+              disabled={pending}
               aria-checked={children}
               aria-labelledby={`${formId}-children`}
               onClick={() => setChildren(!children)}
@@ -287,7 +313,7 @@ export function ShareLinks({
               <span />
             </button>
           </div>
-          <div className="sh-grid-2 [display:grid]">
+          <div className="sh-grid-2 display-grid">
             <label>
               {t("Passwort (optional)", "Password (optional)")}
               <input
@@ -297,6 +323,7 @@ export function ShareLinks({
                 minLength={6}
                 maxLength={200}
                 placeholder={t("Ohne Passwort", "No password")}
+                disabled={pending}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
               />
@@ -306,16 +333,17 @@ export function ShareLinks({
               <DatePart
                 type="datetime-local"
                 aria-label={t("Ablaufdatum für den neuen Link", "Expiry date for the new link")}
+                disabled={pending}
                 value={expiry}
                 onChange={(e) => setExpiry(e.target.value)}
               />
             </label>
           </div>
           <div className="sh-form-actions flex flex-wrap justify-end gap-fixed-8 mt-fixed-2">
-            <button type="button" className="button compact" onClick={() => setAdding(false)}>
+            <button type="button" className="button compact" disabled={pending} onClick={() => setAdding(false)}>
               {t("Abbrechen", "Cancel")}
             </button>
-            <button className="button compact primary" disabled={busy || !name.trim() || (password.length > 0 && password.length < 6)}>
+            <button className="button compact primary" disabled={busy || !publishing || sharing?.allowed === false || !name.trim() || (password.length > 0 && password.length < 6)}>
               {t("Link erstellen", "Create link")}
             </button>
           </div>
@@ -331,6 +359,7 @@ export function ShareLinks({
           </button>
         </>
       )}
+      {error && <p role="alert" className="field-error">{error}</p>}
       <p role="status" className="sr-only">
         {message}
       </p>

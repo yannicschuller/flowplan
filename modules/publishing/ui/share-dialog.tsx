@@ -4,7 +4,7 @@
 // with their own permissions) and Web (the publication). All three stay
 // mounted while the dialog is open: their counts feed the summary, and a
 // half-filled form survives switching tabs.
-import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
+import { useId, useRef, useState, type KeyboardEvent } from "react";
 import { ArrowSquareOut, CaretRight, Check, Copy, FolderSimple, Globe, Link as LinkIcon, Users } from "@phosphor-icons/react";
 import type { Page, Role, Space } from "@/modules/shared/types";
 import type { ShareLink } from "@/modules/publishing/share-links";
@@ -14,12 +14,13 @@ import { SYSTEM_FONT, bundledFont } from "@/modules/appearance/theme-fonts";
 import { Select } from "@/modules/ui/ui/select";
 import { pageLocationHash } from "@/modules/ui/page-location";
 import { AiBlockToggle } from "@/modules/ai/ui/ai-settings";
+import { publishingError, usePublishingAction } from "./publishing-action";
 import { useT } from "@/modules/i18n/ui/i18n";
-import { ExpiryEditor, PasswordEditor, formatExpiry } from "./link-protection";
+import { ExpiryEditor, PasswordEditor, formatExpiry, type ProtectionPatch, type ShareResult } from "./link-protection";
 import { PagePeople, type Shares } from "@/modules/workspaces/ui/page-people";
 import { PublicationDomain } from "./publication-domain";
 import { Hint } from "@/modules/workspaces/ui/share-hint";
-import { ShareLinks } from "./share-links";
+import { ShareLinks, type LinkCommand } from "./share-links";
 import { Modal } from "@/modules/ui/ui/ui";
 import { PublicSharingNote, usePublicSharing } from "./public-sharing-note";
 import { clientPublicBase } from "@/modules/publishing/public-pages";
@@ -44,25 +45,12 @@ export type SharePublication = {
   expiresAt?: number | null;
 };
 
-export function ShareDialog({
-  open,
-  onClose,
-  page,
-  role,
-  editable,
-  blockedBy = null,
-  shareLinks,
-  publication,
-  workspaceId,
-  me,
-  members,
-  space,
-  spaceMembers,
-  onManageSpace,
-  act,
-  onChanged,
-  onError,
-}: {
+type PublishOptions = { enabled: boolean; includeChildren?: boolean; autoChildren?: boolean; allowCopy?: boolean; externalLinkIcon?: boolean; appearance?: PublicAppearanceChange };
+type ShareCommand =
+  | LinkCommand
+  | ({ action: "page.publish"; pageId: string } & PublishOptions)
+  | ({ action: "publication.protect"; pageId: string } & ProtectionPatch);
+type ShareDialogProps = {
   open: boolean;
   onClose: () => void;
   // Null while the page loads.
@@ -83,10 +71,58 @@ export function ShareDialog({
   spaceMembers: number | null;
   // "Bereich verwalten", for those who may.
   onManageSpace?: () => void;
-  act: (input: Record<string, unknown>) => Promise<unknown>;
+  act: (input: ShareCommand) => Promise<ShareResult>;
   onChanged: () => void;
   onError: (message: string) => void;
-}) {
+};
+
+export function ShareDialog(props: ShareDialogProps) {
+  const { open, page, me, workspaceId, onClose } = props;
+  const t = useT();
+  const opener = useRef<HTMLElement | null>(null);
+  // Who may share publicly (#819): asked once per opening.
+  const sharing = usePublicSharing(open);
+  return (
+    <Modal
+      open={open}
+      sheet
+      onClose={onClose}
+      onOpenAutoFocus={() => { opener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null; }}
+      onCloseAutoFocus={() => {
+        const from = opener.current;
+        requestAnimationFrame(() => {
+          if (document.activeElement === document.body && from?.isConnected) from.focus();
+        });
+      }}
+      title={t("Seite teilen", "Share page")}
+      className="share-dialog"
+    >
+      {open && page && (
+        <SharePanel key={JSON.stringify([me.id, workspaceId, page.id])} {...props} page={page} sharing={sharing} />
+      )}
+    </Modal>
+  );
+}
+
+function SharePanel({
+  sharing,
+  onClose,
+  page,
+  role,
+  editable,
+  blockedBy = null,
+  shareLinks,
+  publication,
+  workspaceId,
+  me,
+  members,
+  space,
+  spaceMembers,
+  onManageSpace,
+  act,
+  onChanged,
+  onError,
+}: ShareDialogProps & { page: Page; sharing: ReturnType<typeof usePublicSharing> }) {
   const t = useT();
   // Publishing hidden or switched off in this workspace (#836): nothing new
   // goes public; a published page can still be taken down.
@@ -98,25 +134,15 @@ export function ShareDialog({
     [status, setStatus] = useState(""),
     [protection, setProtection] = useState<"password" | "expiry" | null>(null);
   const tabs = useRef<HTMLDivElement>(null);
-  const opener = useRef<HTMLElement | null>(null);
-  // Who may share publicly (#819): asked once per opening.
-  const sharing = usePublicSharing(open);
   const mayShare = !sharing || sharing.allowed;
-  // Every opening starts on "Personen".
-  useEffect(() => {
-    if (!open) return;
-    setTab("people");
-    setPeople(null);
-    setProtection(null);
-    setStatus("");
-  }, [open, page?.id]);
-  const pageId = page?.id;
+  const pageId = page.id;
+  const { busy, begin, finish } = usePublishingAction(pageId);
   const links = role !== "viewer";
   const published = !!page?.public_token;
   const publicUrl = page?.public_token ? `${clientPublicBase()}/share/${page.public_token}` : "";
   const list: { key: Tab; label: string; icon: React.ReactNode; count?: number | null; dot?: boolean }[] = [
     { key: "people", label: t("Personen", "People"), icon: <Users aria-hidden />, count: people },
-    ...(links ? [{ key: "links" as Tab, label: t("Links", "Links"), icon: <LinkIcon aria-hidden />, count: shareLinks?.length ?? 0 }] : []),
+    ...(links ? [{ key: "links" as const, label: t("Links", "Links"), icon: <LinkIcon aria-hidden />, count: shareLinks?.length ?? 0 }] : []),
     { key: "web", label: t("Web", "Web"), icon: <Globe aria-hidden />, dot: published },
   ];
   const keyDown = (e: KeyboardEvent<HTMLButtonElement>) => {
@@ -139,28 +165,36 @@ export function ShareDialog({
       onError(t("Link konnte nicht kopiert werden.", "The link could not be copied."));
     }
   };
-  const publish = (patch: { enabled: boolean; includeChildren?: boolean; autoChildren?: boolean; allowCopy?: boolean; externalLinkIcon?: boolean; appearance?: PublicAppearanceChange }) => {
+  const publish = async (patch: PublishOptions) => {
     const includeChildren = patch.includeChildren ?? !!publication?.includeChildren;
-    return act({
-      action: "page.publish",
-      pageId,
-      ...(patch.enabled
-        ? {
-            enabled: true,
-            includeChildren,
-            // Only together with the sub-pages; off when they are.
-            autoChildren: includeChildren && (patch.autoChildren ?? !!publication?.autoChildren),
-            allowCopy: patch.allowCopy ?? publication?.allowCopy !== false,
-            // Left out when publishing: the server takes the publisher's
-            // own setting (modules/publishing/publication.ts).
-            ...(published || patch.externalLinkIcon !== undefined
-              ? { externalLinkIcon: patch.externalLinkIcon ?? publication?.externalLinkIcon !== false }
-              : {}),
-            // Only what was changed; the rest stays (modules/publishing/publication.ts).
-            ...(patch.appearance ? { appearance: patch.appearance } : {}),
-          }
-        : { enabled: false }),
-    });
+    if (!editable || !pageId || (!published && (!mayShare || !publishing))) return;
+    const signal = begin();
+    if (!signal) return;
+    try {
+      await act({
+        action: "page.publish",
+        pageId,
+        ...(patch.enabled
+          ? {
+              enabled: true,
+              includeChildren,
+              // Only together with the sub-pages; off when they are.
+              autoChildren: includeChildren && (patch.autoChildren ?? !!publication?.autoChildren),
+              allowCopy: patch.allowCopy ?? publication?.allowCopy !== false,
+              // Left out when publishing: the server takes the publisher's
+              // own setting (modules/publishing/publication.ts).
+              ...((published || patch.externalLinkIcon !== undefined) &&
+                  { externalLinkIcon: patch.externalLinkIcon ?? publication?.externalLinkIcon !== false }),
+              // Only what was changed; the rest stays (modules/publishing/publication.ts).
+              ...(!!patch.appearance && { appearance: patch.appearance }),
+            }
+          : { enabled: false }),
+      });
+    } catch (cause) {
+      if (!signal.aborted) onError(publishingError(cause, page?.public_token ?? ""));
+    } finally {
+      finish(signal);
+    }
   };
   const [now] = useState(() => Date.now());
   const expiresAt = publication?.expiresAt ?? null;
@@ -175,21 +209,6 @@ export function ShareDialog({
     tabIndex: 0,
   });
   return (
-    <Modal
-      open={open}
-      sheet
-      onClose={onClose}
-      onOpenAutoFocus={() => { opener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null; }}
-      onCloseAutoFocus={() => {
-        const from = opener.current;
-        requestAnimationFrame(() => {
-          if (document.activeElement === document.body && from?.isConnected) from.focus();
-        });
-      }}
-      title={t("Seite teilen", "Share page")}
-      className="share-dialog"
-    >
-      {page && (
         <div className="sh-root flex flex-col [font-size:var(--text-md-plus)]" data-published={published || undefined}>
           <p className="sh-summary flex flex-wrap items-center gap-[theme(--spacing-fixed-2)_0] m-[0_0_theme(--spacing-fixed-16)] [font-size:var(--text-md)] text-muted-foreground">
             {space && (
@@ -228,7 +247,7 @@ export function ShareDialog({
               >
                 {x.icon}
                 {x.label}
-                {x.count != null && <span className="sh-count min-w-fixed-18 p-[0_theme(--spacing-fixed-5)] rounded-[var(--radius-control)] [font-size:var(--text-xs)] leading-fixed-17 text-center [font-variant-numeric:tabular-nums]">{x.count}</span>}
+                {x.count != null && <span className="sh-count min-w-fixed-18 p-[0_theme(--spacing-fixed-5)] rounded-control [font-size:var(--text-xs)] leading-fixed-17 text-center [font-variant-numeric:tabular-nums]">{x.count}</span>}
                 {x.dot && <i className="sh-tab-dot" title={t("veröffentlicht", "published")} />}
               </button>
             ))}
@@ -267,7 +286,7 @@ export function ShareDialog({
 
           {links && (
             <section {...panel("links")}>
-              <ShareLinks pageId={page.id} links={shareLinks || []} act={act} sharing={sharing} />
+              <ShareLinks key={page.id} pageId={page.id} links={shareLinks || []} act={act} sharing={sharing} />
             </section>
           )}
 
@@ -287,8 +306,8 @@ export function ShareDialog({
                 aria-checked={published}
                 aria-labelledby={`${id}-publish`}
                 aria-describedby={`${id}-publish-note`}
-                disabled={!editable || (!published && (!mayShare || !publishing))}
-                onClick={() => void publish({ enabled: !published })}
+                disabled={busy || !editable || (!published && (!mayShare || !publishing))}
+                onClick={() => publish({ enabled: !published })}
               >
                 <span />
               </button>
@@ -308,7 +327,7 @@ export function ShareDialog({
               <>
                 <div className="sh-url flex gap-fixed-6 items-center">
                   <input readOnly aria-label={t("Öffentlicher Link", "Public link")} value={publicUrl} onFocus={(e) => e.target.select()} />
-                  <button type="button" className="button compact" onClick={() => void copy("public", publicUrl)}>
+                  <button type="button" className="button compact" onClick={() => copy("public", publicUrl)}>
                     {copied === "public" ? <Check aria-hidden /> : <Copy aria-hidden />}
                     {t("Kopieren", "Copy")}
                   </button>
@@ -329,8 +348,8 @@ export function ShareDialog({
                         className="switch"
                         aria-checked={!!publication?.includeChildren}
                         aria-labelledby={`${id}-children`}
-                        disabled={!editable}
-                        onClick={() => void publish({ enabled: true, includeChildren: !publication?.includeChildren })}
+                        disabled={busy || !editable}
+                        onClick={() => publish({ enabled: true, includeChildren: !publication?.includeChildren })}
                       >
                         <span />
                       </button>
@@ -351,15 +370,15 @@ export function ShareDialog({
                         className="switch"
                         aria-checked={!!publication?.includeChildren && !!publication?.autoChildren}
                         aria-labelledby={`${id}-auto-children`}
-                        disabled={!editable || !publication?.includeChildren}
-                        onClick={() => void publish({ enabled: true, autoChildren: !publication?.autoChildren })}
+                        disabled={busy || !editable || !publication?.includeChildren}
+                        onClick={() => publish({ enabled: true, autoChildren: !publication?.autoChildren })}
                       >
                         <span />
                       </button>
                     </div>
                     {publication?.includeChildren && !publication?.autoChildren && editable && (
                       <div className="sh-opt-panel">
-                        <button type="button" className="button compact" onClick={() => void publish({ enabled: true, includeChildren: true })}>
+                        <button type="button" className="button compact" disabled={busy} onClick={() => publish({ enabled: true, includeChildren: true })}>
                           {t("Auswahl um neue Unterseiten ergänzen", "Add new sub-pages to the selection")}
                         </button>
                       </div>
@@ -376,8 +395,8 @@ export function ShareDialog({
                       className="switch"
                       aria-checked={publication?.allowCopy !== false}
                       aria-labelledby={`${id}-copy`}
-                      disabled={!editable}
-                      onClick={() => void publish({ enabled: true, allowCopy: publication?.allowCopy === false })}
+                      disabled={busy || !editable}
+                      onClick={() => publish({ enabled: true, allowCopy: publication?.allowCopy === false })}
                     >
                       <span />
                     </button>
@@ -393,13 +412,13 @@ export function ShareDialog({
                       className="switch"
                       aria-checked={publication?.externalLinkIcon !== false}
                       aria-labelledby={`${id}-link-icon`}
-                      disabled={!editable}
-                      onClick={() => void publish({ enabled: true, externalLinkIcon: publication?.externalLinkIcon === false })}
+                      disabled={busy || !editable}
+                      onClick={() => publish({ enabled: true, externalLinkIcon: publication?.externalLinkIcon === false })}
                     >
                       <span />
                     </button>
                   </div>
-                  <PublicationLook appearance={publication?.appearance} editable={editable} onChange={(appearance) => void publish({ enabled: true, appearance })} />
+                  <PublicationLook appearance={publication?.appearance} editable={editable && !busy} onChange={(appearance) => publish({ enabled: true, appearance })} />
                   {(
                     [
                       ["password", t("Passwort", "Password"), publication?.password ? t("Festgelegt", "Set||state") : t("Ohne", "None||password")],
@@ -431,12 +450,16 @@ export function ShareDialog({
                         <div className="sh-opt-panel" id={`${id}-${key}-panel`} hidden={protection !== key}>
                           {key === "password" ? (
                             <PasswordEditor
+                              key={page.public_token}
+                              disabled={busy}
                               label={t("öffentlichen Link", "public link")}
                               password={!!publication?.password}
                               onSave={(patch) => act({ action: "publication.protect", pageId, ...patch })}
                             />
                           ) : (
                             <ExpiryEditor
+                              key={page.public_token}
+                              disabled={busy}
                               label={t("öffentlichen Link", "public link")}
                               expiresAt={expiresAt}
                               onSave={(patch) => act({ action: "publication.protect", pageId, ...patch })}
@@ -446,7 +469,7 @@ export function ShareDialog({
                       )}
                     </div>
                   ))}
-                  <PublicationDomain pageId={page.id} title={page.title} pages={count} editable={editable} password={!!publication?.password} onError={onError} />
+                  <PublicationDomain key={page.id} pageId={page.id} title={page.title} pages={count} editable={editable} password={!!publication?.password} onError={onError} />
                 </div>
                 <p className="sh-note sh-web-note flex flex-wrap items-center gap-[0_theme(--spacing-fixed-4)]">
                   {count === 1 ? t("1 Seite veröffentlicht.", "1 page published.") : t(`${count} Seiten veröffentlicht.`, `${count} pages published.`)}{" "}
@@ -457,11 +480,11 @@ export function ShareDialog({
             )}
           </section>
 
-          <div className="sh-footer [position:sticky] z-5 flex justify-between gap-fixed-8 [background:var(--bg)] [border-top:theme(--spacing-fixed-1)_solid_var(--border)]">
+          <div className="sh-footer position-sticky z-5 flex justify-between gap-fixed-8 [background:var(--bg)] [border-top:theme(--spacing-fixed-1)_solid_var(--border)]">
             <button
               type="button"
               className="button compact"
-              onClick={() => void copy("page", `${location.origin}${location.pathname}${pageLocationHash({ pageId: page.id })}`)}
+              onClick={() => copy("page", `${location.origin}${location.pathname}${pageLocationHash({ pageId: page.id })}`)}
             >
               {copied === "page" ? <Check aria-hidden /> : <LinkIcon aria-hidden />}
               {t("Link zur Seite kopieren", "Copy link to page")}
@@ -474,8 +497,6 @@ export function ShareDialog({
             {status}
           </p>
         </div>
-      )}
-    </Modal>
   );
 }
 

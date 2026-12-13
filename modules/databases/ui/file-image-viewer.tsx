@@ -7,7 +7,8 @@
 // window with the bare image and there was no way back. Shift-, ⌘/Ctrl- and
 // middle clicks still open the file as before. Mounted once in the root
 // layout, like the PDF viewer's host (modules/pdf/ui/pdf-viewer.tsx).
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useState } from "react";
+import { useSubscription } from "@/modules/ui/ui/effects";
 import { ImageViewer } from "@/modules/editor-kit/ui/image-viewer";
 
 // Marks a link of a Files value that is an image the viewer can show.
@@ -26,7 +27,7 @@ export const fileImageProps = (mime: string | undefined) => (isViewableImage(mim
 // on the link to an uploaded image.
 export function fileImageAt(event: Pick<MouseEvent, "target" | "button" | "metaKey" | "ctrlKey" | "shiftKey" | "altKey" | "defaultPrevented">) {
   if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return null;
-  const link = (event.target as Element | null)?.closest?.("a[href]") as HTMLAnchorElement | null;
+  const link = event.target && globalThis.Element && event.target instanceof Element ? event.target.closest<HTMLAnchorElement>("a[href]") : null;
   if (!link || link.hasAttribute("download") || link.closest("[contenteditable=true]")) return null;
   const href = link.getAttribute("href") || "";
   if (!OWN_FILE.test(href)) return null;
@@ -37,7 +38,7 @@ export function fileImageAt(event: Pick<MouseEvent, "target" | "button" | "metaK
 
 export function FileImageHost() {
   const [image, setImage] = useState<{ src: string; alt: string; link: Element } | null>(null);
-  useEffect(() => {
+  useSubscription(() => {
     // Before the link's own handling, which would open a tab (or, in the
     // desktop app, navigate away).
     const click = (event: MouseEvent) => {

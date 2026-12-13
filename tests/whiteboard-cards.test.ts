@@ -4,6 +4,7 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Identity } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-wb-cards-"));
 const { id, run, one } = await import("../modules/platform/db");
 const { command, bootstrap } = await import("../modules/api/api");
@@ -19,10 +20,10 @@ async function user(name: string): Promise<Identity> {
 const owner = await user("owner"),
   wid = await createWorkspace(owner.id, "Cards"),
   boot = await bootstrap(owner, wid);
-const act = async (body: Record<string, unknown>): Promise<any> => await command(owner, body);
+const act = async <Input extends { action: string }>(body: Input): Promise<any> => await command(owner, body);
 
 test("record cards send dates and numbers raw, for the reader's language", async () => {
-  const page = (await act({ action: "page.create", workspaceId: wid, spaceId: boot.spaces[0].id, title: "Projects", kind: "database" })).id as string;
+  const page = createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: boot.spaces[0].id, title: "Projects", kind: "database" })).id;
   const version = (await one<{ version: number }>("SELECT version FROM databases WHERE page_id=?", page))!.version;
   const views = JSON.parse((await one<{ views: string }>("SELECT views FROM databases WHERE page_id=?", page))!.views);
   await act({
@@ -37,8 +38,8 @@ test("record cards send dates and numbers raw, for the reader's language", async
     ],
     views,
   });
-  const named = (await act({ action: "row.create", pageId: page, cells: { title: "Launch", due: "2026-10-20", budget: 1234.5, state: "Open" } })).id as string;
-  const untitled = (await act({ action: "row.create", pageId: page, cells: { due: "2026-10-21" } })).id as string;
+  const named = createdResult(await act({ action: "row.create", pageId: page, cells: { title: "Launch", due: "2026-10-20", budget: 1234.5, state: "Open" } })).id;
+  const untitled = createdResult(await act({ action: "row.create", pageId: page, cells: { due: "2026-10-21" } })).id;
 
   const cards = await whiteboardRowCards(owner, [
     { pageId: page, rowId: named },

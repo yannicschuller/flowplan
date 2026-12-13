@@ -4,6 +4,7 @@
 // published a few at a time without leaving work running after a failure.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { z } from "zod";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -11,7 +12,7 @@ import * as Y from "yjs";
 import { yDocToProsemirrorJSON } from "y-prosemirror";
 import type { Identity } from "../modules/shared/types";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-import-progress-"));
-const { one, run, id, transaction } = await import("../modules/platform/db");
+const { run, id, transaction } = await import("../modules/platform/db");
 const { createWorkspace } = await import("../modules/workspaces/seed");
 const { bootstrap } = await import("../modules/api/api");
 const { importFromSource } = await import("../modules/import-export/importers");
@@ -22,7 +23,7 @@ const { vaultZip } = await import("./helpers/obsidian-vault");
 
 const uid = id();
 await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, "progress", "progress@example.test");
-const owner = { id: uid, name: "progress", email: "progress@example.test", groups: [], isAdmin: false, disabled: 0, created_at: "" } as Identity;
+const owner: Identity = { id: uid, name: "progress", email: "progress@example.test", groups: [], isAdmin: false, disabled: 0, created_at: "" };
 const turn = () => new Promise((resolve) => setImmediate(resolve));
 const json = (state: Uint8Array) => {
   const doc = new Y.Doc();
@@ -31,6 +32,18 @@ const json = (state: Uint8Array) => {
   doc.destroy();
   return value;
 };
+
+type Outcome = Awaited<ReturnType<typeof jobOutcome>>;
+async function pollJob(job: string, attempts: number, pending: (outcome: Outcome) => boolean) {
+  let outcome = await jobOutcome(owner, job);
+  for (let i = 0; i < attempts; i++) {
+    if (!pending(outcome)) return jobOutcome(owner, job);
+    const next = Promise.withResolvers<Outcome>();
+    setTimeout(() => next.resolve(jobOutcome(owner, job)), 10);
+    outcome = await next.promise;
+  }
+  return outcome;
+}
 
 test("a job's step travels with its progress; a new phase is reported at once, from inside a transaction only on PostgreSQL", async () => {
   let release!: () => void;
@@ -53,17 +66,16 @@ test("a job's step travels with its progress; a new phase is reported at once, f
   await done;
   // On PostgreSQL the progress goes over a connection of its own, without
   // waiting for it; on SQLite the transaction holds the one connection.
-  if (process.env.DATABASE_URL)
-    for (let i = 0; i < 100 && ((await jobOutcome(owner, job)) as { progress?: number } | null)?.progress !== 0.9; i++) await new Promise((resolve) => setTimeout(resolve, 10));
+  const progress = process.env.DATABASE_URL ? await pollJob(job, 100, (outcome) => outcome?.status !== "running" || outcome.progress !== 0.9) : await jobOutcome(owner, job);
   assert.deepEqual(
-    await jobOutcome(owner, job),
+    progress,
     process.env.DATABASE_URL
       ? { status: "running", progress: 0.9, step: { phase: "write", done: 100, total: 2046 } }
       : { status: "running", progress: 0.8, step: { phase: "create", done: 0, total: 2046 } },
   );
   release();
-  for (let i = 0; i < 50 && (await jobOutcome(owner, job))?.status === "running"; i++) await new Promise((resolve) => setTimeout(resolve, 10));
-  assert.deepEqual(await jobOutcome(owner, job), { status: "done", value: { pages: 1 } });
+  const final = await pollJob(job, 50, (outcome) => outcome?.status === "running");
+  assert.deepEqual(final, { status: "done", value: { pages: 1 } });
 });
 
 // (Saving runs in the transaction: on SQLite the poll is answered once it
@@ -78,7 +90,7 @@ test("an import in the background says which page it prepares (#594)", async () 
     const outcome = await jobOutcome(owner, job);
     if (outcome?.status !== "running") {
       assert.equal(outcome?.status, "done");
-      assert.equal((outcome as { value: { pages: number } }).value.pages, 120);
+      assert.equal(z.object({ pages: z.number() }).parse(outcome.value).pages, 120);
       break;
     }
     const now = { progress: outcome.progress, step: outcome.step };
@@ -126,17 +138,25 @@ test("files are published a few at a time; after a failure nothing new starts an
     started.push(i);
     running++;
     most = Math.max(most, running);
-    await new Promise((resolve) => setTimeout(resolve, 2));
-    running--;
+    const published = Promise.withResolvers<void>();
+    setTimeout(() => {
+      running--;
+      published.resolve();
+    }, 2);
+    await published.promise;
   });
   assert.equal(most, 4);
   assert.equal(started.length, 20);
   const finished: number[] = [];
   await assert.rejects(
     forEachLimited(Array.from({ length: 20 }, (_, i) => i), 3, async (i) => {
-      await new Promise((resolve) => setTimeout(resolve, i === 1 ? 1 : 5));
-      if (i === 1) throw new Error("bucket down");
-      finished.push(i);
+      const published = Promise.withResolvers<void>();
+      setTimeout(() => {
+        if (i === 1) return published.reject(new Error("bucket down"));
+        finished.push(i);
+        published.resolve();
+      }, i === 1 ? 1 : 5);
+      await published.promise;
     }),
     /bucket down/,
   );

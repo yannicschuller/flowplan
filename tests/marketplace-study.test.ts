@@ -7,11 +7,15 @@
 // gives a fresh deck: every card new.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import type { OcclusionMask } from "../modules/document-model/study-occlusion";
+import type { StudyMeta } from "../modules/marketplace/marketplace-study-meta";
+import type { Row } from "../modules/shared/types";
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { randomUUID } from "node:crypto";
 import { crc32, deflateSync } from "node:zlib";
+import { createdResult } from "./helpers/created-result";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-marketplace-study-"));
 const setup = await import("./helpers/workflow-setup");
@@ -52,7 +56,7 @@ function png(w: number, h: number) {
   for (let y = 0; y < h; y++) raw[y * (w + 1)] = 0;
   return Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), chunk("IHDR", ihdr), chunk("IDAT", deflateSync(raw)), chunk("IEND", Buffer.alloc(0))]);
 }
-const occlusion = (masks: unknown[]) => JSON.stringify({ v: 1, mode: "hide-one", masks }).replace(/&/g, "&amp;").replace(/"/g, "&quot;");
+const occlusion = (masks: OcclusionMask[]) => JSON.stringify({ v: 1, mode: "hide-one", masks }).replace(/&/g, "&amp;").replace(/"/g, "&quot;");
 
 test("study-meta of the built-in deck: numbers, one sample per card type, clozes as runs, masks as fractions – plain text only", () => {
   const t = templateCatalog.flashcards;
@@ -85,15 +89,13 @@ test("study-meta of the built-in deck: numbers, one sample per card type, clozes
 
 test("what is about people: records without their authors, person values, mentions and member ids gone", () => {
   const uid = randomUUID();
-  const { content, cleared } = publicDatabaseContent(
-    {
-      database: { fields: [{ id: "title", type: "text" }, { id: "who", type: "person" }, { id: "by", type: "created_by" }], views: [{ id: "v", filter: { value: uid } }] } as never,
-      rows: [{ id: "r1", cells: { title: "Hallo", who: uid, by: uid }, content: `<p>Frag <span data-mention="${uid}" class="mention">@Anna</span> morgen.</p>`, position: 2, created_by: uid, updated_by: uid, created_at: "2026-01-01" } as never],
-      rowTemplates: [{ name: "Neu", cells: { who: uid, title: "x" }, html: "", is_default: 0 } as never],
-      meta: { properties: [{ name: "Verantwortlich", type: "person", value: uid }, { name: "Stand", type: "text", value: "anna@example.org" }] as never[] },
-    },
-    { ids: new Set([uid]), emails: new Set(["anna@example.org"]) },
-  );
+  const deck = {
+    database: { fields: [{ id: "title", type: "text" }, { id: "who", type: "person" }, { id: "by", type: "created_by" }], views: [{ id: "v", filter: { value: uid } }] },
+    rows: [{ id: "r1", cells: { title: "Hallo", who: uid, by: uid }, content: `<p>Frag <span data-mention="${uid}" class="mention">@Anna</span> morgen.</p>`, position: 2, created_by: uid, updated_by: uid, created_at: "2026-01-01" }],
+    rowTemplates: [{ name: "Neu", cells: { who: uid, title: "x" }, html: "", is_default: 0 }],
+    meta: { properties: [{ name: "Verantwortlich", type: "person", value: uid }, { name: "Stand", type: "text", value: "anna@example.org" }] },
+  };
+  const { content, cleared } = publicDatabaseContent(deck, { ids: new Set([uid]), emails: new Set(["anna@example.org"]) });
   const text = JSON.stringify(content);
   assert.ok(!text.includes(uid), "no member id anywhere");
   assert.ok(!text.includes("Anna") && !text.includes("anna@example.org"));
@@ -101,7 +103,7 @@ test("what is about people: records without their authors, person values, mentio
   assert.deepEqual(content.rows![0].cells, { title: "Hallo" });
   assert.equal(content.rows![0].content, "<p>Frag @Person morgen.</p>");
   assert.deepEqual(content.rowTemplates![0].cells, { title: "x" });
-  assert.deepEqual(content.meta!.properties!.map((p) => (p as { name: string }).name), ["Stand"]);
+  assert.deepEqual(content.meta!.properties!.map((p) => "name" in p && p.name), ["Stand"]);
   assert.ok(cleared >= 6);
   assert.deepEqual(withoutMentions('<p>a<span data-cloze="1">b</span></p>'), { html: '<p>a<span data-cloze="1">b</span></p>', count: 0 }, "other spans stay");
 });
@@ -109,7 +111,7 @@ test("what is about people: records without their authors, person values, mentio
 test("a deck published to the marketplace: no learning state, no people, the picture and its masks along; installed it is a fresh deck", async () => {
   // A deck by the owner, edited by an editor: a person property, a mention,
   // an occlusion record with an uploaded picture.
-  const pageId = (await act({ action: "page.create", workspaceId: wid, spaceId: space, kind: "database", title: "", starterTemplate: "flashcards" })).id as string;
+  const pageId = createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: space, kind: "database", title: "", starterTemplate: "flashcards" })).id;
   const db = await one<{ fields: string; version: number }>("SELECT fields,version FROM databases WHERE page_id=?", pageId);
   const fields = JSON.parse(db!.fields);
   await run("UPDATE databases SET fields=? WHERE page_id=?", JSON.stringify([...fields, { id: "owner", name: "Zuständig", type: "person" }]), pageId);
@@ -124,11 +126,11 @@ test("a deck published to the marketplace: no learning state, no people, the pic
   const picture = png(64, 48);
   writeFileSync(join(process.env.FLOWPLAN_DATA_DIR!, "uploads", fid), picture);
   await run("INSERT INTO files(id,page_id,name,mime,size,created_by) VALUES(?,?,?,?,?,?)", fid, pageId, "karte.png", "image/png", picture.length, owner.id);
-  const masks = [
+  const masks: OcclusionMask[] = [
     { id: "a", shape: "rect", x: 0.1, y: 0.1, w: 0.3, h: 0.2, label: "Nord" },
     { id: "b", shape: "polygon", x: 0.5, y: 0.5, w: 0.2, h: 0.2, points: [[0.5, 0.5], [0.7, 0.5], [0.6, 0.7]] },
   ];
-  const rid = (await act({ action: "row.create", pageId, cells: { title: "Wo liegt das?", back: "", type: "Bildverdeckung" } })).id as string;
+  const rid = createdResult(await act({ action: "row.create", pageId, cells: { title: "Wo liegt das?", back: "", type: "Bildverdeckung" } })).id;
   await replaceRowDocument(rid, `<p>Wo liegt das?</p><img src="/api/files/${fid}" alt="Karte" data-occlusion="${occlusion(masks)}">`, owner.id);
   // Someone studied: their state stays where it is.
   const first = (await queue(pageId)).cards[0];
@@ -136,7 +138,7 @@ test("a deck published to the marketplace: no learning state, no people, the pic
   assert.ok(await one("SELECT 1 FROM card_states WHERE page_id=?", pageId));
   const deckCards = (await queue(pageId)).total;
 
-  const templateId = (await act({ action: "template.save", pageId, name: "Erdkunde" })).id as string;
+  const templateId = createdResult(await act({ action: "template.save", pageId, name: "Erdkunde" })).id;
   const draft = await pkgs.packageDraft(owner, { kind: "database", workspaceId: wid, id: templateId });
   const codes = draft.notes.map((n) => n.code);
   assert.ok(codes.includes("study-never"), "the dialog says learning progress stays");
@@ -147,26 +149,26 @@ test("a deck published to the marketplace: no learning state, no people, the pic
   const outer = await readZip(built.bytes, { foreign: true });
   const everything = [...outer.values()].map((b) => b.toString("latin1")).join("\n");
   const inner = await readZip(outer.get("payload/template.zip")!, { foreign: true });
-  const manifest = JSON.parse(inner.get("template.json")!.toString("utf8"));
-  const payload = manifest.payload as string;
+  const manifest: { payload: string; files: { id: string }[] } = JSON.parse(inner.get("template.json")!.toString("utf8"));
+  const payload = manifest.payload;
   for (const who of [owner, editor]) {
     assert.ok(!payload.includes(who.id) && !everything.includes(who.id), `no id of ${who.name}`);
     assert.ok(!payload.includes(who.email), `no address of ${who.name}`);
   }
   assert.ok(!payload.includes("data-mention"), "no mention");
   for (const word of ["card_states", "review_log", "stability", "difficulty", "\"due\"", "memory", "created_by", "updated_by"]) assert.ok(!payload.includes(word), `no ${word}`);
-  const content = JSON.parse(payload);
-  assert.ok(content.rows.every((r: { cells: Record<string, unknown> }) => !("owner" in r.cells)), "person values cleared");
+  const content: { rows: Pick<Row, "cells">[] } = JSON.parse(payload);
+  assert.ok(content.rows.every((r) => !("owner" in r.cells)), "person values cleared");
   assert.ok(payload.includes('data-cloze=\\"1\\"'), "the cloze mark travels");
   assert.ok(payload.includes("data-occlusion"), "the masks travel");
-  assert.ok(manifest.files.some((f: { id: string }) => f.id === fid) && inner.has(`files/${fid}`), "the picture travels");
+  assert.ok(manifest.files.some((f) => f.id === fid) && inner.has(`files/${fid}`), "the picture travels");
 
-  const meta = JSON.parse(outer.get(STUDY_META_PATH)!.toString("utf8"));
+  const meta: StudyMeta = JSON.parse(outer.get(STUDY_META_PATH)!.toString("utf8"));
   assert.equal(meta.format, STUDY_META_FORMAT);
   assert.equal(meta.cards, deckCards);
-  const masked = meta.samples.find((s: { type: string; image?: unknown }) => s.type === "occlusion" && s.image);
+  const masked = meta.samples.find((s) => s.type === "occlusion" && s.image)!;
   assert.deepEqual(masked.image, { file: fid, alt: "Karte" }, "the sample's picture is the template's attachment");
-  assert.deepEqual(masked.masks.map((m: { shape: string }) => m.shape), ["rect", "polygon"]);
+  assert.deepEqual(masked.masks!.map((m) => m.shape), ["rect", "polygon"]);
   assert.ok(!JSON.stringify(meta).includes("@editor"));
 
   // Read back and installed elsewhere: a fresh deck.
@@ -174,7 +176,7 @@ test("a deck published to the marketplace: no learning state, no people, the pic
   assert.equal(parsed.payload.kind === "database" && parsed.payload.cards, deckCards);
   assert.equal(pkgs.packagePreview(parsed).creates!.cards, deckCards);
   const result = await pkgs.importPackage(other, parsed, { workspaceId: target, spaceId: targetSpace });
-  const copy = (await act({ action: "page.create", workspaceId: target, spaceId: targetSpace, title: "Vom Marketplace", templateId: result.templateId }, other)).id as string;
+  const copy = createdResult(await act({ action: "page.create", workspaceId: target, spaceId: targetSpace, title: "Vom Marketplace", templateId: result.templateId }, other)).id;
   const q = await queue(copy, other);
   assert.equal(q.total, deckCards);
   assert.ok(q.cards.every((c: { memory: unknown }) => c.memory === null), "every card new");
@@ -189,8 +191,8 @@ test("a deck published to the marketplace: no learning state, no people, the pic
 });
 
 test("other database templates get no study-meta, but lose what is about people as well", async () => {
-  const pageId = (await act({ action: "page.create", workspaceId: wid, spaceId: space, kind: "database", title: "Liste" })).id as string;
-  const templateId = (await act({ action: "template.save", pageId, name: "Liste" })).id as string;
+  const pageId = createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: space, kind: "database", title: "Liste" })).id;
+  const templateId = createdResult(await act({ action: "template.save", pageId, name: "Liste" })).id;
   const built = await pkgs.buildPackage(owner, { kind: "database", workspaceId: wid, id: templateId }, { titles: { en: "List" }, summary: { en: "A list." }, category: "other", language: "en" }, []);
   const outer = await readZip(built.bytes, { foreign: true });
   assert.equal(outer.has(STUDY_META_PATH), false);

@@ -169,13 +169,16 @@ test("PDF viewer: ⌘/Ctrl+S without changes saves nothing; pages follow their a
 
   // ⌘/Ctrl+S: nothing saved, no notice – and no browser "Save page".
   await page.evaluate(() => {
-    (window as unknown as { saveKey: boolean | null }).saveKey = null;
+    const w = Object.assign<Window, { saveKey: boolean | null }>(window, { saveKey: null });
     window.addEventListener("keydown", (event) => {
-      if (event.key.toLowerCase() === "s" && (event.ctrlKey || event.metaKey)) (window as unknown as { saveKey: boolean }).saveKey = event.defaultPrevented;
+      if (event.key.toLowerCase() === "s" && (event.ctrlKey || event.metaKey)) w.saveKey = event.defaultPrevented;
     });
   });
   await page.keyboard.press("Control+s");
-  await expect.poll(() => page.evaluate(() => (window as unknown as { saveKey: boolean | null }).saveKey)).toBe(true);
+  await expect.poll(() => page.evaluate(() => {
+    const w: Window & { saveKey?: boolean | null } = window;
+    return w.saveKey;
+  })).toBe(true);
   // Annotating, but nothing written yet: nothing either.
   await viewer.getByRole("button", { name: "Anmerken" }).click();
   await page.keyboard.press("Control+s");

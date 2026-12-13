@@ -5,13 +5,12 @@
 // German or the English text – so ids, options and example records stay
 // the same in modules/templates/template-catalog.ts and modules/templates/template-catalog-en.ts.
 // Client-safe: plain data only.
-import type { Field, View } from "@/modules/shared/types";
+import { callout, view } from "@/modules/shared/catalog-html";
+import type { Field } from "@/modules/shared/types";
 import type { CatalogTemplate } from "@/modules/document-model/template-catalog-types";
 import type { OptionColor } from "@/modules/shared/option-colors";
 
 type W = (de: string, en: string) => string;
-const view = (id: string, name: string, type: View["type"], extra: Partial<View> = {}): View => ({ id, name, type, filters: [], sorts: [], ...extra }) as View;
-const callout = (html: string) => `<aside data-callout="true">${html}</aside>`;
 // A link to a page of the template (resolved when the template is applied).
 const pageLink = (key: string, text: string) => `<a href="/#page=@${key}">${text}</a>`;
 // A select property with a colour per option.

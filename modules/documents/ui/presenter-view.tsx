@@ -4,6 +4,7 @@
 // the time. Everything arrives over the BroadcastChannel of the presentation
 // in the other window (same origin only); steps taken here go back to it.
 import { useEffect, useRef, useState } from "react";
+import { useSubscription } from "@/modules/ui/ui/effects";
 import { ArrowLeft, ArrowRight, Timer } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { ReadOnlyDocument } from "./read-only-document";
@@ -56,7 +57,7 @@ export function PresenterView({ deckId }: { deckId: string }) {
   };
   const goRef = useRef(go);
   goRef.current = go;
-  useEffect(() => {
+  useSubscription(() => {
     const key = (e: KeyboardEvent) => {
       if (e.metaKey || e.ctrlKey || e.altKey) return;
       const at = indexRef.current;

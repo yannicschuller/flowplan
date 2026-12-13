@@ -5,8 +5,11 @@
 // changes of others are followed every few seconds, and – in the iPhone and
 // iPad app – the handwriting is recognised on the device and its text saved
 // for search (modules/notebooks/ink/recognition.ts).
-import { useCallback, useEffect, useRef, useState } from "react";
-import { api } from "@/modules/ui/ui/ui";
+import { useMemo, useSyncExternalStore } from "react";
+import { tr } from "@/modules/i18n/locale-tag";
+import { useDocumentListener, useInterval, useWindowListener } from "@/modules/ui/ui/browser-effects";
+import { useLayoutSync, useSubscription } from "@/modules/ui/ui/effects";
+import { api, ApiError, reportError } from "@/modules/ui/ui/ui";
 import type { PageSize } from "@/modules/shared/ink/coords";
 import { mergePage } from "@/modules/notebooks/ink/merge";
 import { emptyInk, parseInk, type InkDoc, type InkItem } from "@/modules/shared/ink/model";
@@ -16,8 +19,11 @@ import { isPendingPage } from "@/modules/ui/offline-pending";
 import { keepInk } from "@/modules/offline/ui/offline-uploads";
 
 export type SurfaceStatus = "saved" | "dirty" | "saving" | "error";
-type Saved = { version: number; items: InkItem[] };
+type SyncState = { status: SurfaceStatus; error: string };
+type Saved = { version: number; items: InkItem[]; conflict?: SaveAnswer["conflict"] };
 type SaveAnswer = { version: number; conflict: { by: string | null } | null; doc?: InkDoc };
+type Draft = { base: Saved; items: InkItem[]; pending?: Promise<void> };
+const accountInk = new Map<string, Draft[]>();
 const NONE: InkItem[] = [];
 const same = (a: InkItem[] | undefined, b: InkItem[] | undefined) => (a || NONE) === (b || NONE) || (!a?.length && !b?.length);
 
@@ -34,7 +40,9 @@ function pageVersions(pageId: string, url = `/api/pages/${pageId}/ink`) {
   if (cached && Date.now() - cached.at < 3000) return cached.promise;
   const promise = api<{ versions: Record<string, number> }>(url).then((r) => r.versions || {});
   versionRequests.set(url, { at: Date.now(), promise });
-  promise.catch(() => versionRequests.delete(url));
+  promise.catch(() => {
+    if (versionRequests.get(url)?.promise === promise) versionRequests.delete(url);
+  });
   return promise;
 }
 // Saves still on their way, per page (and record): a sheet or block opened
@@ -42,33 +50,22 @@ function pageVersions(pageId: string, url = `/api/pages/${pageId}/ink`) {
 // that save is through, so it shows it (#856).
 const pendingSaves = new Map<string, Set<Promise<unknown>>>();
 const pendingKey = (pageId: string, rowId?: string) => `${pageId}:${rowId || ""}`;
-function keepPending(key: string, promise: Promise<unknown>) {
+async function keepPending<T>(key: string, promise: Promise<T>) {
   const set = pendingSaves.get(key) ?? new Set();
   pendingSaves.set(key, set);
   set.add(promise);
-  void promise
-    .catch(() => undefined)
-    .finally(() => {
-      set.delete(promise);
-      if (!set.size) pendingSaves.delete(key);
-    });
+  try {
+    return await promise;
+  } finally {
+    set.delete(promise);
+    if (!set.size) pendingSaves.delete(key);
+  }
 }
 // Other addresses for the same exchange: guests of an edit link (#280,
 // app/api/share/[token]/notebook).
 export type SurfaceUrls = { versions: string; surface: (surface: string) => string };
 
-export function useSurfaceSync({
-  pageId,
-  editor,
-  canEdit,
-  sizeOf,
-  delay = 1200,
-  poll = 10000,
-  surfaces,
-  onConflict,
-  urls,
-  rowId,
-}: {
+type SyncOptions = {
   urls?: SurfaceUrls;
   pageId: string;
   // The record whose document the surfaces are in (#812).
@@ -82,228 +79,319 @@ export function useSurfaceSync({
   // Which surfaces to follow (default: those known).
   surfaces?: string[];
   onConflict?: (by: string | null) => void;
-}) {
-  const saved = useRef(new Map<string, Saved>());
-  const inflight = useRef(new Set<string>());
-  const [status, setStatus] = useState<SurfaceStatus>("saved");
-  const [error, setError] = useState("");
-  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const recognition = useRef(new Map<string, ReturnType<typeof setTimeout>>());
-  const live = useRef({ editor, canEdit, sizeOf, onConflict, surfaces, pageId, urls, rowId });
-  live.current = { editor, canEdit, sizeOf, onConflict, surfaces, pageId, urls, rowId };
+};
+
+function surfaceSync(pageId: string, rowId: string | undefined, versions: string) {
+  const key = pendingKey(pageId, rowId);
+  const saved = new Map<string, Saved>();
+  const inflight = new Map<string, Promise<void>>();
+  const recognition = new Map<string, ReturnType<typeof setTimeout>>();
+  const listeners = new Set<() => void>();
+  let snapshot: SyncState = { status: "saved", error: "" };
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let live: SyncOptions;
+  let leaving: InkDoc | undefined;
+
+  function publish(status: SurfaceStatus, error = "") {
+    if (leaving || (snapshot.status === status && snapshot.error === error)) return;
+    snapshot = { status, error };
+    for (const notify of listeners) notify();
+  }
+  function subscribe(notify: () => void) {
+    listeners.add(notify);
+    return () => {
+      listeners.delete(notify);
+    };
+  }
+  const itemsOf = (surface: string) => (leaving ?? live.editor.docRef.current).pages[surface] ?? NONE;
+  const address = (surface: string) => live.urls?.surface(surface) ?? surfaceUrl(pageId, surface, rowId);
+  const wanted = (surface: string) => !live.surfaces || live.surfaces.includes(surface);
+  const dirtySurfaces = () => [...saved.keys()].filter((surface) => !same(itemsOf(surface), saved.get(surface)?.items));
+  const unsaved = () => inflight.size > 0 || dirtySurfaces().length > 0;
 
   // The state as loaded (or created): the base of the next save.
-  const prime = useCallback((surface: string, version: number, items: InkItem[] = NONE) => {
-    saved.current.set(surface, { version, items });
-  }, []);
-  const forget = useCallback((surface: string) => {
-    saved.current.delete(surface);
-  }, []);
-  const known = (surface: string) => saved.current.get(surface)?.version ?? 0;
-
-  const dirtySurfaces = useCallback(() => {
-    const doc = live.current.editor.docRef.current;
-    const keys = new Set([...Object.keys(doc.pages), ...saved.current.keys()]);
-    return [...keys].filter((key) => saved.current.has(key) && !same(doc.pages[key], saved.current.get(key)?.items));
-  }, []);
+  function prime(surface: string, version: number, items: InkItem[] = NONE) {
+    saved.set(surface, { version, items });
+  }
+  function forget(surface: string) {
+    saved.delete(surface);
+    clearTimeout(recognition.get(surface));
+    recognition.delete(surface);
+  }
+  const known = (surface: string) => saved.get(surface)?.version ?? 0;
 
   // In the app: the text of the handwriting, for search.
-  const recognize = useCallback((surface: string, version: number) => {
-    if (!recognitionAvailable() || live.current.urls) return;
-    clearTimeout(recognition.current.get(surface));
-    recognition.current.set(
-      surface,
-      setTimeout(async () => {
-        const { sizeOf: size, pageId: page } = live.current;
-        const state = saved.current.get(surface);
-        const area = size(surface);
-        if (!state || state.version !== version || !area) return;
-        const request = recognitionRequest(recognitionId("search"), area, state.items);
-        const result = request ? await recognizeInk(request) : { text: "" };
-        if (!result || saved.current.get(surface)?.version !== version) return;
-        try {
-          await api(surfaceUrl(page, surface, live.current.rowId), { version, recognized: result.text });
-        } catch {}
-      }, 2500),
-    );
-  }, []);
+  function recognize(surface: string, state: Saved) {
+    if (leaving || !live.canEdit || live.urls || !recognitionAvailable()) return;
+    clearTimeout(recognition.get(surface));
+    const current = () => !leaving && live.canEdit && saved.get(surface) === state;
+    const run = async () => {
+      recognition.delete(surface);
+      if (!current()) return;
+      const area = live.sizeOf(surface);
+      if (!area) return;
+      const request = recognitionRequest(recognitionId("search"), area, state.items);
+      const result = request ? await recognizeInk(request) : { text: "" };
+      if (!result || !current()) return;
+      await api(surfaceUrl(pageId, surface, rowId), { version: state.version, recognized: result.text });
+    };
+    recognition.set(surface, setTimeout(() => {
+      run().catch(() => console.warn("Notebook handwriting could not be indexed"));
+    }, 2500));
+  }
 
-  const saveSurface = useCallback(
-    async (surface: string) => {
-      const { editor: ed, pageId: page } = live.current;
-      if (inflight.current.has(surface)) return;
-      const snapshot = ed.docRef.current.pages[surface] || NONE;
-      const base = saved.current.get(surface);
-      if (!base) return;
-      inflight.current.add(surface);
+  async function write(surface: string, base: Saved, sent: InkItem[]) {
+    const doc = emptyInk();
+    if (sent.length) doc.pages[surface] = sent;
+    // `knows`: this version handles pictures (the server keeps them for older ones).
+    const result = await api<SaveAnswer>(address(surface), { base: base.version, doc, knows: ["image"] });
+    versionRequests.delete(versions);
+    if (saved.get(surface) !== base) return;
+    let items = sent;
+    if (result.doc) {
+      // Someone saved in between: theirs merged with ours (server), and
+      // with what was drawn here while saving.
+      items = parseInk(result.doc).pages[surface] ?? NONE;
+      const now = itemsOf(surface);
+      const merged = now === sent ? items : mergePage(sent, now, items);
+      if (leaving) leaving.pages[surface] = merged;
+      else live.editor.applyRemote(surface, merged);
+    }
+    const state = { version: result.version, items, conflict: leaving ? result.conflict : null };
+    saved.set(surface, state);
+    if (!leaving && result.conflict) live.onConflict?.(result.conflict.by);
+    recognize(surface, state);
+  }
+
+  const refused = (cause: Error) => cause instanceof ApiError && (cause.status === 401 || cause.status === 403);
+
+  async function saveSurface(surface: string) {
+    const pending = inflight.get(surface);
+    if (pending) {
       try {
-        const doc = emptyInk();
-        if (snapshot.length) doc.pages[surface] = snapshot;
-        // `knows`: this version handles pictures (the server keeps them for older ones).
-        const request = api<SaveAnswer>(live.current.urls?.surface(surface) ?? surfaceUrl(page, surface, live.current.rowId), { base: base.version, doc, knows: ["image"] });
-        keepPending(pendingKey(page, live.current.rowId), request);
-        const result = await request;
-        // The versions asked for a moment ago no longer hold.
-        versionRequests.delete(live.current.urls?.versions ?? versionsUrl(page, live.current.rowId));
-        let items = snapshot;
-        if (result.doc) {
-          // Someone saved in between: theirs merged with ours (server), and
-          // with what was drawn here while saving.
-          const merged = parseInk(result.doc).pages[surface] || NONE;
-          const now = ed.docRef.current.pages[surface] || NONE;
-          ed.applyRemote(surface, now === snapshot ? merged : mergePage(snapshot, now, merged));
-          items = merged;
-        }
-        saved.current.set(surface, { version: result.version, items });
-        if (result.conflict) live.current.onConflict?.(result.conflict.by);
-        recognize(surface, result.version);
-      } finally {
-        inflight.current.delete(surface);
+        await pending;
+      } catch (cause) {
+        if (!leaving || (cause instanceof Error && refused(cause))) throw cause;
       }
-    },
-    [recognize],
-  );
+    }
+    const next = inflight.get(surface);
+    if (next) return next;
+    const base = saved.get(surface);
+    const items = itemsOf(surface);
+    if (!live.canEdit || !base || same(base.items, items)) return;
+    const request = write(surface, base, items);
+    inflight.set(surface, request);
+    try {
+      await request;
+    } finally {
+      inflight.delete(surface);
+    }
+  }
+
+  function schedule(delay = live.delay ?? 1200) {
+    clearTimeout(timer);
+    if (!leaving && live.canEdit) timer = setTimeout(saveNow, delay);
+  }
 
   // Saves every changed surface now; true when all are saved.
-  const flush = useCallback(async () => {
-    if (timer.current) clearTimeout(timer.current);
-    timer.current = null;
-    if (!live.current.canEdit) return true;
-    const dirty = dirtySurfaces();
-    if (!dirty.length) {
-      if (!inflight.current.size) setStatus("saved");
+  async function flush() {
+    clearTimeout(timer);
+    const final = !!leaving;
+    if (!live.canEdit) return !unsaved();
+    const dirty = new Set([...dirtySurfaces(), ...inflight.keys()]);
+    if (!dirty.size) {
+      publish("saved");
       return true;
     }
-    // A notebook made offline (#370): its handwriting stays on this device
-    // until the offline queue created the page and sends it along.
-    if (isPendingPage(live.current.pageId) && !live.current.urls && !live.current.rowId) {
-      try {
+    try {
+      // A notebook made offline (#370): its handwriting stays on this device
+      // until the offline queue created the page and sends it along.
+      if (isPendingPage(pageId) && !live.urls && !rowId) {
         for (const surface of dirty) {
-          const items = live.current.editor.docRef.current.pages[surface] || NONE;
-          keepInk(live.current.pageId, surface, items);
-          saved.current.set(surface, { version: 0, items });
+          const items = itemsOf(surface);
+          keepInk(pageId, surface, items);
+          prime(surface, 0, items);
         }
-        setError("");
-        setStatus("saved");
-        return true;
-      } catch (e) {
-        setError((e as Error).message);
-        setStatus("error");
+      } else {
+        publish("saving");
+        const batch = Promise.allSettled([...dirty].map(saveSurface));
+        const results = await keepPending(key, batch);
+        const failure = results.find((result) => result.status === "rejected");
+        if (failure) throw failure.reason;
+      }
+      if (unsaved()) {
+        publish(inflight.size ? "saving" : "dirty");
+        if (!inflight.size) schedule();
         return false;
       }
-    }
-    setStatus("saving");
-    try {
-      await Promise.all(dirty.map(saveSurface));
-      setError("");
-      const rest = dirtySurfaces();
-      setStatus(rest.length ? "dirty" : "saved");
-      if (rest.length) timer.current = setTimeout(() => void flush(), delay);
-      return !rest.length;
-    } catch (e) {
-      setError((e as Error).message);
-      setStatus("error");
-      // Tried again a little later.
-      timer.current = setTimeout(() => void flush(), 5000);
+      publish("saved");
+      return true;
+    } catch (cause) {
+      if (final) reportError(cause);
+      else if (!leaving) {
+        publish("error", cause instanceof Error && cause.message ? cause.message : tr("Nicht gespeichert", "Not saved"));
+        // Tried again a little later.
+        if (!(cause instanceof Error && refused(cause))) schedule(5000);
+      }
       return false;
     }
-  }, [delay, dirtySurfaces, saveSurface]);
-
-  // A moment after the last change.
-  const doc = editor.doc;
-  useEffect(() => {
-    if (!canEdit || !dirtySurfaces().length) return;
-    setStatus((s) => (s === "saving" ? s : "dirty"));
-    if (timer.current) clearTimeout(timer.current);
-    timer.current = setTimeout(() => void flush(), delay);
-  }, [doc, canEdit, delay, dirtySurfaces, flush]);
+  }
+  function saveNow() {
+    flush().catch((cause) => reportError(cause));
+  }
 
   // A newer saved state of a surface (from the server: following others,
   // or the page's fresh data after its kept copy was shown): taken over,
   // merged with what was drawn here since the state it was based on.
-  const adopt = useCallback((surface: string, version: number, theirs: InkItem[] = NONE) => {
-    const current = saved.current.get(surface);
-    if (!current || version <= current.version || inflight.current.has(surface)) return false;
-    const ed = live.current.editor;
-    const now = ed.docRef.current.pages[surface] || NONE;
-    ed.applyRemote(surface, now === current.items ? theirs : mergePage(current.items, now, theirs));
-    saved.current.set(surface, { version, items: theirs });
+  function adopt(surface: string, version: number, theirs: InkItem[] = NONE) {
+    const current = saved.get(surface);
+    if (leaving || !current || version <= current.version || inflight.has(surface)) return false;
+    const now = itemsOf(surface);
+    live.editor.applyRemote(surface, now === current.items ? theirs : mergePage(current.items, now, theirs));
+    prime(surface, version, theirs);
     return true;
-  }, []);
+  }
 
   // Changes of others.
-  const follow = useCallback(
-    async (always = false) => {
-      if (!always && document.visibilityState !== "visible") return;
-      const { pageId: page, surfaces: wanted } = live.current;
-      let versions: Record<string, number>;
+  async function follow(always = false) {
+    if (leaving || (!always && document.visibilityState !== "visible")) return;
+    const requested = new Map(saved);
+    const list = await pageVersions(pageId, versions);
+    for (const [surface, version] of Object.entries(list)) {
+      if (leaving) return;
+      const state = requested.get(surface);
+      if (!state || saved.get(surface) !== state || !wanted(surface) || version <= state.version || inflight.has(surface)) continue;
       try {
-        versions = await pageVersions(page, live.current.urls?.versions ?? versionsUrl(page, live.current.rowId));
+        const remote = await api<{ doc: InkDoc; version: number }>(address(surface));
+        if (!leaving && saved.get(surface) === state && wanted(surface)) adopt(surface, remote.version, parseInk(remote.doc).pages[surface] ?? NONE);
       } catch {
-        return;
+        if (!leaving) console.warn("Notebook ink could not be refreshed");
       }
-      for (const [surface, version] of Object.entries(versions)) {
-        if (wanted && !wanted.includes(surface)) continue;
-        const state = saved.current.get(surface);
-        if (!state || version <= state.version || inflight.current.has(surface)) continue;
-        try {
-          const remote = await api<{ doc: InkDoc; version: number }>(live.current.urls?.surface(surface) ?? surfaceUrl(page, surface, live.current.rowId));
-          adopt(surface, remote.version, parseInk(remote.doc).pages[surface] || NONE);
-        } catch {}
-      }
-    },
-    [adopt],
-  );
-  useEffect(() => {
-    if (!poll) return;
-    const id = setInterval(() => void follow(), poll);
-    return () => clearInterval(id);
-  }, [poll, follow]);
-  // Opened again while the save made on leaving still runs: once it is
-  // through, what it saved is shown (not only at the next poll).
-  useEffect(() => {
-    const waiting = pendingSaves.get(pendingKey(pageId, rowId));
-    if (!waiting?.size) return;
-    let alive = true;
-    void Promise.allSettled([...waiting]).then(() => {
-      if (alive) void follow(true);
+    }
+  }
+  function refresh(always = false) {
+    follow(always).catch(() => {
+      if (!leaving) console.warn("Notebook ink versions could not be refreshed");
     });
-    return () => {
-      alive = false;
+  }
+  let lastDoc: InkDoc | undefined;
+  function update(options: SyncOptions, doc: InkDoc) {
+    const before = live;
+    live = options;
+    if (before && lastDoc === doc && before.canEdit === live.canEdit && before.delay === live.delay) return;
+    lastDoc = doc;
+    clearTimeout(timer);
+    if (!live.canEdit) return;
+    if (!dirtySurfaces().length) {
+      if (!inflight.size) publish("saved");
+      return;
+    }
+    if (!inflight.size) publish("dirty");
+    schedule();
+  }
+  function suspendInk(scope: string) {
+    for (const surface of new Set([...dirtySurfaces(), ...inflight.keys()])) {
+      const base = saved.get(surface);
+      if (!base) continue;
+      const draft: Draft = { base, items: itemsOf(surface) };
+      const request = inflight.get(surface);
+      if (request) {
+        draft.pending = Promise.allSettled([request]).then(() => {
+          draft.base = saved.get(surface) ?? base;
+          draft.items = itemsOf(surface);
+          draft.pending = undefined;
+        });
+      }
+      const id = JSON.stringify([scope, surface]);
+      accountInk.set(id, [...(accountInk.get(id) ?? []), draft]);
+    }
+  }
+
+  function resumeInk(scope: string) {
+    if (!live.canEdit || !accountInk.size) return;
+    for (const [surface, current] of saved) {
+      const id = JSON.stringify([scope, surface]);
+      const drafts = accountInk.get(id);
+      if (!drafts || inflight.has(surface)) continue;
+      accountInk.delete(id);
+      const restore = (before: InkItem[]) => {
+        const latest = drafts.reduce((state, draft) => draft.base.version > state.version ? draft.base : state, current);
+        let items = latest.items;
+        for (const draft of drafts) {
+          if (same(draft.items, draft.base.items)) continue;
+          items = same(items, draft.base.items) ? draft.items : mergePage(draft.base.items, draft.items, items);
+        }
+        const now = itemsOf(surface);
+        if (!same(now, before)) items = mergePage(before, now, items);
+        saved.set(surface, latest);
+        if (leaving) leaving.pages[surface] = items;
+        else {
+          live.editor.applyRemote(surface, items);
+          const concurrent = drafts.some((draft) => draft.base.version < latest.version && !same(draft.items, draft.base.items));
+          if (latest.conflict || concurrent) live.onConflict?.(latest.conflict?.by ?? null);
+        }
+        return items;
+      };
+      const restored = restore(current.items);
+      const pending = drafts.flatMap((draft) => draft.pending ?? []);
+      if (pending.length) {
+        publish("saving");
+        const base = saved.get(surface);
+        const resumed = Promise.all(pending).then(() => {
+          if (saved.get(surface) === base) restore(restored);
+        }).finally(() => {
+          inflight.delete(surface);
+          if (!leaving && !inflight.size) {
+            const dirty = unsaved();
+            publish(dirty ? "dirty" : "saved");
+            if (dirty) schedule();
+          }
+        });
+        inflight.set(surface, resumed);
+      }
+    }
+  }
+  function mount() {
+    leaving = undefined;
+    // Opened again while the save made on leaving still runs: once it is
+    // through, what it saved is shown (not only at the next poll).
+    const waiting = pendingSaves.get(key);
+    if (waiting?.size) Promise.allSettled(waiting).then(() => refresh(true)).catch((cause) => reportError(cause));
+    return (doc: InkDoc) => {
+      clearTimeout(timer);
+      for (const id of recognition.values()) clearTimeout(id);
+      recognition.clear();
+      // Leaving the page or block: what is not saved yet goes now.
+      leaving = { ...doc, pages: { ...doc.pages } };
+      if (unsaved()) saveNow();
     };
-  }, [pageId, rowId, follow]);
+  }
+  return { update, mount, suspendInk, resumeInk, refresh, subscribe, snapshot: () => snapshot, saveNow, unsaved, flush, prime, forget, known, adopt };
+}
+
+export function useSurfaceSync(options: SyncOptions) {
+  const { pageId, rowId, poll = 10000 } = options;
+  const versions = options.urls?.versions ?? versionsUrl(pageId, rowId);
+  const sync = useMemo(() => surfaceSync(pageId, rowId, versions), [pageId, rowId, versions]);
+  const state = useSyncExternalStore(sync.subscribe, sync.snapshot, sync.snapshot);
+  const { docRef } = options.editor;
+  useLayoutSync(() => sync.update(options, docRef.current), [sync, options, docRef]);
+  useSubscription(() => {
+    const leave = sync.mount();
+    return () => leave(docRef.current);
+  }, [sync, docRef]);
+  useInterval(() => sync.refresh(), poll || null);
 
   // Unsaved strokes are not lost by leaving: saved when the tab hides or
   // the page goes (pagehide: also where visibilitychange does not come),
   // a warning before closing.
-  useEffect(() => {
-    const hide = () => {
-      if (document.visibilityState === "hidden") void flush();
-    };
-    const warn = (event: BeforeUnloadEvent) => {
-      if (dirtySurfaces().length || inflight.current.size) event.preventDefault();
-    };
-    const gone = () => void flush();
-    document.addEventListener("visibilitychange", hide);
-    window.addEventListener("pagehide", gone);
-    window.addEventListener("beforeunload", warn);
-    return () => {
-      document.removeEventListener("visibilitychange", hide);
-      window.removeEventListener("pagehide", gone);
-      window.removeEventListener("beforeunload", warn);
-    };
-  }, [flush, dirtySurfaces]);
-  useEffect(
-    () => () => {
-      if (timer.current) clearTimeout(timer.current);
-      for (const t of recognition.current.values()) clearTimeout(t);
-      // Leaving the page or block: what is not saved yet goes now.
-      void flushRef.current();
-    },
-    [],
-  );
-  const flushRef = useRef(flush);
-  flushRef.current = flush;
-
-  return { status, error, flush, prime, forget, known, adopt };
+  useDocumentListener("visibilitychange", () => {
+    if (document.visibilityState === "hidden") sync.saveNow();
+  });
+  useWindowListener("pagehide", sync.saveNow);
+  useWindowListener("beforeunload", (event) => {
+    if (sync.unsaved()) event.preventDefault();
+  });
+  const { flush, prime, forget, known, adopt, suspendInk, resumeInk } = sync;
+  return { ...state, flush, prime, forget, known, adopt, suspendInk, resumeInk };
 }

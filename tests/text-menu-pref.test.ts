@@ -4,6 +4,7 @@
 // server, validated, and comes with the bootstrap.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { statusOrZod } from "./helpers/rejection";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -14,18 +15,18 @@ const { createWorkspace } = await import("../modules/workspaces/seed");
 const { command, bootstrap } = await import("../modules/api/api");
 const pref = { ...(await import("../modules/shared/text-menu-pref")), ...(await import("../modules/documents/text-menu-pref-client")) };
 
-async function account(name: string) {
+async function account(name: string): Promise<Identity> {
   const uid = id();
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${name}@example.test`);
-  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" } as Identity;
+  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" };
 }
-const rejects = async (fn: () => Promise<unknown>, status: number) =>
-  await assert.rejects(fn, (e: unknown) => (e as { status?: number }).status === status || (status === 400 && (e as Error).name === "ZodError"));
+const rejects = async (fn: () => ReturnType<typeof command>, status: number) =>
+  await assert.rejects(fn, statusOrZod(status));
 
 // ---- The decision ----
 
 test("selecting shows the menu: always for every input, never for none, by default only for mouse and keyboard", () => {
-  const expected: Record<string, Record<string, boolean>> = {
+  const expected = {
     always: { mouse: true, keyboard: true, touch: true, pen: true },
     computer: { mouse: true, keyboard: true, touch: false, pen: false },
     never: { mouse: false, keyboard: false, touch: false, pen: false },

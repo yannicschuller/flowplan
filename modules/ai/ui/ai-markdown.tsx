@@ -3,12 +3,19 @@
 // code, quotes and links – rendered as React elements, never as HTML from
 // the answer. Plain text goes through `renderText`, which turns citations
 // like [1] into buttons (modules/ai/ui/ai-ask.tsx).
-import { Fragment, useEffect, useState, type ReactNode } from "react";
+import { copyToClipboard } from "@/modules/ui/ui/clipboard-fallback";
+import { useSubscription } from "@/modules/ui/ui/effects";
+import { Fragment, useState, type ReactNode } from "react";
 import { Check, Copy } from "@phosphor-icons/react";
-import { Marked, type Token, type Tokens } from "marked";
+import { Marked, type Token, type MarkedToken } from "marked";
 import { useT } from "@/modules/i18n/ui/i18n";
 
 const marked = new Marked({ gfm: true, breaks: true });
+const renderedTypes = new Set<string>([
+  "strong", "em", "del", "codespan", "br", "link", "text", "escape", "space",
+  "heading", "paragraph", "list", "blockquote", "code", "hr", "table",
+] satisfies MarkedToken["type"][]);
+const builtIn = (token: Token): token is MarkedToken => renderedTypes.has(token.type);
 
 // Links: only to the web and to mail addresses.
 const safeHref = (href: string) => (/^(https?:|mailto:)/i.test(href.trim()) ? href.trim() : null);
@@ -18,19 +25,20 @@ type TextRenderer = (text: string, key: string) => ReactNode;
 function inline(tokens: Token[] | undefined, renderText: TextRenderer, prefix: string): ReactNode[] {
   return (tokens || []).map((token, i) => {
     const key = `${prefix}.${i}`;
+    if (!builtIn(token)) return <Fragment key={key}>{renderText(unescape(token.raw), key)}</Fragment>;
     switch (token.type) {
       case "strong":
-        return <strong key={key}>{inline((token as Tokens.Strong).tokens, renderText, key)}</strong>;
+        return <strong key={key}>{inline(token.tokens, renderText, key)}</strong>;
       case "em":
-        return <em key={key}>{inline((token as Tokens.Em).tokens, renderText, key)}</em>;
+        return <em key={key}>{inline(token.tokens, renderText, key)}</em>;
       case "del":
-        return <del key={key}>{inline((token as Tokens.Del).tokens, renderText, key)}</del>;
+        return <del key={key}>{inline(token.tokens, renderText, key)}</del>;
       case "codespan":
-        return <code key={key}>{(token as Tokens.Codespan).text}</code>;
+        return <code key={key}>{token.text}</code>;
       case "br":
         return <br key={key} />;
       case "link": {
-        const link = token as Tokens.Link;
+        const link = token;
         const href = safeHref(link.href);
         const label = inline(link.tokens, renderText, key);
         return href ? (
@@ -42,11 +50,11 @@ function inline(tokens: Token[] | undefined, renderText: TextRenderer, prefix: s
         );
       }
       case "text": {
-        const text = token as Tokens.Text;
+        const text = token;
         return text.tokens?.length ? <Fragment key={key}>{inline(text.tokens, renderText, key)}</Fragment> : <Fragment key={key}>{renderText(unescape(text.text), key)}</Fragment>;
       }
       case "escape":
-        return <Fragment key={key}>{renderText((token as Tokens.Escape).text, key)}</Fragment>;
+        return <Fragment key={key}>{renderText(token.text, key)}</Fragment>;
       default:
         // HTML and anything unknown: as the text it is.
         return <Fragment key={key}>{renderText(unescape(token.raw), key)}</Fragment>;
@@ -61,18 +69,19 @@ const unescape = (text: string) =>
 function blocks(tokens: Token[], renderText: TextRenderer, prefix: string): ReactNode[] {
   return tokens.map((token, i) => {
     const key = `${prefix}-${i}`;
+    if (!builtIn(token)) return <p key={key}>{renderText(unescape(token.raw), key)}</p>;
     switch (token.type) {
       case "space":
         return null;
       case "heading": {
-        const heading = token as Tokens.Heading;
+        const heading = token;
         const Tag = heading.depth <= 2 ? "h3" : heading.depth === 3 ? "h4" : "h5";
         return <Tag key={key}>{inline(heading.tokens, renderText, key)}</Tag>;
       }
       case "paragraph":
-        return <p key={key}>{inline((token as Tokens.Paragraph).tokens, renderText, key)}</p>;
+        return <p key={key}>{inline(token.tokens, renderText, key)}</p>;
       case "list": {
-        const list = token as Tokens.List;
+        const list = token;
         const items = list.items.map((item, j) => (
           <li key={`${key}.${j}`}>
             {item.task && <input type="checkbox" checked={!!item.checked} readOnly disabled aria-hidden="true" />}
@@ -80,7 +89,7 @@ function blocks(tokens: Token[], renderText: TextRenderer, prefix: string): Reac
           </li>
         ));
         return list.ordered ? (
-          <ol key={key} start={typeof list.start === "number" && list.start !== 1 ? list.start : undefined}>
+          <ol key={key} start={list.start !== "" && list.start !== 1 ? list.start : undefined}>
             {items}
           </ol>
         ) : (
@@ -88,13 +97,13 @@ function blocks(tokens: Token[], renderText: TextRenderer, prefix: string): Reac
         );
       }
       case "blockquote":
-        return <blockquote key={key}>{blocks((token as Tokens.Blockquote).tokens, renderText, key)}</blockquote>;
+        return <blockquote key={key}>{blocks(token.tokens, renderText, key)}</blockquote>;
       case "code":
-        return <CodeBlock key={key} text={(token as Tokens.Code).text} />;
+        return <CodeBlock key={key} text={token.text} />;
       case "hr":
         return <hr key={key} />;
       case "table": {
-        const table = token as Tokens.Table;
+        const table = token;
         return (
           <div key={key} className="ai-md-table mt-0 mx-0 mb-fixed-8 overflow-x-auto">
             <table>
@@ -120,7 +129,7 @@ function blocks(tokens: Token[], renderText: TextRenderer, prefix: string): Reac
       }
       case "text": {
         // Text directly in a list item ("tight" lists).
-        const text = token as Tokens.Text;
+        const text = token;
         return <Fragment key={key}>{text.tokens?.length ? inline(text.tokens, renderText, key) : renderText(unescape(text.text), key)}</Fragment>;
       }
       default:
@@ -133,10 +142,9 @@ function blocks(tokens: Token[], renderText: TextRenderer, prefix: string): Reac
 // to take along – an issue, a command, a snippet – inside a code block.
 function CodeBlock({ text }: { text: string }) {
   const t = useT();
-  const [copied, setCopied] = useState(false);
-  useEffect(() => {
-    if (!copied) return;
-    const timer = window.setTimeout(() => setCopied(false), 1500);
+  const [copied, setCopied] = useState<boolean | null>(null);
+  useSubscription(() => {
+    const timer = copied === null ? undefined : window.setTimeout(() => setCopied(null), 1500);
     return () => window.clearTimeout(timer);
   }, [copied]);
   return (
@@ -149,15 +157,11 @@ function CodeBlock({ text }: { text: string }) {
         className="icon-button ai-md-code-copy"
         aria-label={copied ? t("Kopiert", "Copied") : t("Code kopieren", "Copy code")}
         title={copied ? t("Kopiert", "Copied") : t("Code kopieren", "Copy code")}
-        onClick={() => {
-          void navigator.clipboard?.writeText(text).then(
-            () => setCopied(true),
-            () => {},
-          );
-        }}
+        onClick={async () => setCopied(await copyToClipboard(text))}
       >
         {copied ? <Check size={14} aria-hidden="true" /> : <Copy size={14} aria-hidden="true" />}
       </button>
+      {copied === false && <span role="alert">{t("Kopieren nicht möglich.", "Copying failed.")}</span>}
     </div>
   );
 }

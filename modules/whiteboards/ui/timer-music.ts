@@ -6,6 +6,8 @@
 // starts once the browser allows sound (a click or key press on the page),
 // otherwise the timer offers "Ton an".
 
+import { z } from "zod";
+
 // i18n-table: 2 – [id, German, English]
 export const MUSIC_TRACKS = [
   ["calm", "Ruhig", "Calm"],
@@ -13,14 +15,15 @@ export const MUSIC_TRACKS = [
   ["lofi", "Lo-fi", "Lo-fi"],
 ] as const;
 export type MusicTrack = (typeof MUSIC_TRACKS)[number][0];
-export const isMusicTrack = (value: unknown): value is MusicTrack => MUSIC_TRACKS.some(([id]) => id === value);
+const musicTrack = z.enum(MUSIC_TRACKS.map(([id]) => id));
+export const isMusicTrack = (value: Parameters<typeof musicTrack.safeParse>[0]): value is MusicTrack => musicTrack.safeParse(value).success;
 
 export type MusicSettings = { volume: number; muted: boolean };
 const KEY = "flowplan-board-music";
 export function musicSettings(): MusicSettings {
   try {
     const saved = JSON.parse(localStorage.getItem(KEY) || "null");
-    if (saved && typeof saved.volume === "number")
+    if (saved && (Number.isFinite(saved.volume) || saved.volume === Infinity || saved.volume === -Infinity))
       return { volume: Math.max(0, Math.min(1, saved.volume)), muted: !!saved.muted };
   } catch {}
   return { volume: 0.5, muted: false };
@@ -33,15 +36,15 @@ export function saveMusicSettings(settings: MusicSettings) {
 
 const midi = (note: number) => 440 * 2 ** ((note - 69) / 12);
 // One bar per chord (MIDI notes); a loop is a few bars.
-const PATTERNS: Record<MusicTrack, { bpm: number; chords: number[][]; bass: number[]; arp?: boolean; beat?: boolean }> = {
+type Pattern = { bpm: number; chords: number[][]; bass: number[]; arp?: boolean; beat?: boolean };
+const PATTERNS = {
   // Slow pads: Cmaj7 – Am7 – Fmaj7 – G6.
   calm: { bpm: 60, chords: [[60, 64, 67, 71], [57, 60, 64, 67], [53, 57, 60, 64], [55, 59, 62, 64]], bass: [36, 33, 29, 31] },
   // A soft arpeggio in D minor pentatonic over Dm9 – Bbmaj7 – F – C.
   focus: { bpm: 96, chords: [[62, 65, 69, 72], [58, 62, 65, 69], [53, 57, 60, 65], [55, 60, 64, 67]], bass: [38, 34, 29, 36], arp: true },
   // Electric-piano chords with a quiet beat: Ebmaj7 – Dm7 – Cm7 – Bb6.
   lofi: { bpm: 78, chords: [[63, 67, 70, 74], [62, 65, 69, 72], [60, 63, 67, 70], [58, 62, 65, 67]], bass: [39, 38, 36, 34], beat: true },
-};
-
+} satisfies Record<MusicTrack, Pattern>;
 type AudioContextClass = typeof AudioContext;
 // One player for the page: the timer of any board uses it.
 class TimerMusic {
@@ -49,6 +52,7 @@ class TimerMusic {
   private master: GainNode | null = null;
   private track: MusicTrack | null = null;
   private timer: ReturnType<typeof setInterval> | null = null;
+  private playback = 0;
   private next = 0;
   private step = 0;
   private settings = musicSettings();
@@ -57,8 +61,8 @@ class TimerMusic {
 
   private context() {
     if (this.ctx) return this.ctx;
-    const Ctor = (globalThis as unknown as { AudioContext?: AudioContextClass; webkitAudioContext?: AudioContextClass }).AudioContext ||
-      (globalThis as unknown as { webkitAudioContext?: AudioContextClass }).webkitAudioContext;
+    const audio: { AudioContext?: AudioContextClass; webkitAudioContext?: AudioContextClass } = globalThis;
+    const Ctor = audio.AudioContext || audio.webkitAudioContext;
     if (!Ctor) return null;
     this.ctx = new Ctor();
     this.master = this.ctx.createGain();
@@ -74,7 +78,9 @@ class TimerMusic {
   }
   subscribe(listener: () => void) {
     this.listeners.add(listener);
-    return () => void this.listeners.delete(listener);
+    return () => {
+      this.listeners.delete(listener);
+    };
   }
   get playing() {
     return this.track;
@@ -84,6 +90,7 @@ class TimerMusic {
   async play(track: MusicTrack) {
     const ctx = this.context();
     if (!ctx) return;
+    const playback = ++this.playback;
     if (this.track !== track) {
       this.stopLoop();
       this.track = track;
@@ -94,6 +101,7 @@ class TimerMusic {
     try {
       if (ctx.state !== "running") await Promise.race([ctx.resume(), new Promise((done) => setTimeout(done, 400))]);
     } catch {}
+    if (playback !== this.playback) return;
     this.blocked = ctx.state !== "running";
     this.next = Math.max(this.next, ctx.currentTime + 0.05);
     this.emit();
@@ -102,12 +110,16 @@ class TimerMusic {
   unlock() {
     const ctx = this.context();
     if (!ctx) return;
-    void ctx.resume().then(() => {
+    const playback = this.playback;
+    const update = () => {
+      if (playback !== this.playback) return;
       this.blocked = ctx.state !== "running";
       this.emit();
-    });
+    };
+    ctx.resume().then(update, update);
   }
   stop() {
+    const playback = ++this.playback;
     this.stopLoop();
     this.track = null;
     this.blocked = false;
@@ -117,9 +129,9 @@ class TimerMusic {
       this.master.gain.setTargetAtTime(0, ctx.currentTime, 0.15);
       const master = this.master;
       setTimeout(() => {
-        if (!this.track) {
+        if (playback === this.playback) {
           master.gain.value = this.level();
-          void ctx.suspend().catch(() => {});
+          ctx.suspend().catch(() => console.warn("Whiteboard audio suspension failed"));
         }
       }, 800);
     }
@@ -144,7 +156,7 @@ class TimerMusic {
       track = this.track;
     if (!ctx || !track || !this.master) return;
     if (ctx.state === "running") this.master.gain.setTargetAtTime(this.level(), ctx.currentTime, 0.05);
-    const pattern = PATTERNS[track];
+    const pattern: Pattern = PATTERNS[track];
     const beat = 60 / pattern.bpm;
     while (this.next < ctx.currentTime + 1) {
       const bar = Math.floor(this.step / 4) % pattern.chords.length,

@@ -13,9 +13,8 @@ import { DOMParser as PMParser, DOMSerializer, Slice, type Node as PMNode } from
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-block-paste-"));
 const win = new Window({ url: "https://flowplan.test/" });
-const g = globalThis as Record<string, unknown>;
-for (const key of ["window", "document", "navigator", "Node", "HTMLElement", "Element", "getComputedStyle", "MutationObserver", "DOMParser"]) {
-  if (!(key in g)) g[key] = key === "window" ? win : (win as unknown as Record<string, unknown>)[key];
+for (const key of ["window", "document", "navigator", "Node", "HTMLElement", "Element", "getComputedStyle", "MutationObserver", "DOMParser", "KeyboardEvent"] as const) {
+  if (!(key in globalThis)) Object.assign(globalThis, { [key]: key === "window" ? win : win[key] });
 }
 after(async () => {
   await win.happyDOM.close();
@@ -27,12 +26,12 @@ const schema = documentSchema();
 const parse = (html: string) => {
   const el = document.createElement("div");
   el.innerHTML = html;
-  return PMParser.fromSchema(schema).parse(el as never);
+  return PMParser.fromSchema(schema).parse(el);
 };
 // The document as short HTML: tags and text only.
 const html = (doc: PMNode) => {
   const el = document.createElement("div");
-  el.appendChild(DOMSerializer.fromSchema(schema).serializeFragment(doc.content, { document: document as never }) as never);
+  el.appendChild(DOMSerializer.fromSchema(schema).serializeFragment(doc.content, { document }));
   return el.innerHTML.replace(/ [a-z-]+="[^"]*"/g, "").replace(/<label>.*?<\/label>/g, "");
 };
 // What the block clipboard holds: blocks, closed on both sides.
@@ -137,14 +136,25 @@ test("text, code and selections go the usual way", () => {
   assert.equal(blockPaste(EditorState.create({ schema, doc, selection: NodeSelection.create(doc, 0) }), BRAVO), null);
 });
 
-test("a key reads the caret from the page first, except while an input method composes", async () => {
+test("a key reads the caret from the page first, except while an input method composes", async (t) => {
   const { syncDomSelectionOnKey } = await import("../modules/documents/block-paste");
   let flushed = 0;
-  const view = { domObserver: { flush: () => flushed++ } } as never;
+  const { EditorView } = await import("@tiptap/pm/view");
+  const view = new EditorView(document.body, { state: EditorState.create({ schema }) });
+  t.after(() => view.destroy());
+  assert.ok("domObserver" in view && view.domObserver instanceof Object);
+  assert.ok("flush" in view.domObserver && view.domObserver.flush instanceof Function);
+  Object.assign(view.domObserver, { flush: () => flushed++ });
+  const keydown = (key: string, keyCode: number, isComposing: boolean) => {
+    const init = { key, keyCode, isComposing };
+    const event = new KeyboardEvent("keydown", init);
+    assert.deepEqual([event.key, event.keyCode, event.isComposing], [key, keyCode, isComposing]);
+    return event;
+  };
   // The key goes on to ProseMirror in every case.
-  assert.equal(syncDomSelectionOnKey(view, { key: "Enter", keyCode: 13, isComposing: false } as KeyboardEvent), false);
+  assert.equal(syncDomSelectionOnKey(view, keydown("Enter", 13, false)), false);
   assert.equal(flushed, 1);
-  assert.equal(syncDomSelectionOnKey(view, { key: "Process", keyCode: 229, isComposing: false } as KeyboardEvent), false);
-  assert.equal(syncDomSelectionOnKey(view, { key: "a", keyCode: 65, isComposing: true } as KeyboardEvent), false);
+  assert.equal(syncDomSelectionOnKey(view, keydown("Process", 229, false)), false);
+  assert.equal(syncDomSelectionOnKey(view, keydown("a", 65, true)), false);
   assert.equal(flushed, 1);
 });

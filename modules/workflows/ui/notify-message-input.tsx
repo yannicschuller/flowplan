@@ -8,19 +8,19 @@
 // members. Shown and typed in the display form (names in the reader's
 // language), stored with ids (fromDisplay). Until the editor is there – or
 // if it cannot load – the plain template field takes its place.
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { useId, useMemo, useRef, useState } from "react";
+import { errorText } from "@/modules/platform/error-message";
 import { At, BracketsCurly } from "@phosphor-icons/react";
 import { useLocale } from "@/modules/i18n/ui/i18n";
 import { fromDisplay } from "@/modules/workflows/placeholders";
 import { notifyPlain } from "@/modules/notifications/notify-text";
 import type { MentionPerson, RichTextHandle } from "@/modules/databases/ui/rich-text-editor";
+import { useNotifyEditor } from "./notify-text-input";
 import { PlaceholderPicker, TemplateInput, type PickerContext } from "./template-input";
 import { displayContext, showText, useStableT } from "./model";
 import { cn } from "@/modules/ui/cn";
 import { FIELD_CAPTION, FIELD_ERROR, TEMPLATE, TEMPLATE_ROW } from "./styles";
 
-const load = () => import("@/modules/databases/ui/rich-text-editor");
-let loaded: Awaited<ReturnType<typeof load>>["default"] | null = null;
 export const MAX_NOTIFY_MESSAGE = 2000;
 
 export function NotifyMessageInput({
@@ -48,25 +48,10 @@ export function NotifyMessageInput({
   const id = useId();
   const ctx = useMemo(() => (picker ? displayContext(picker.graph, locale, picker.ws) : null), [picker, locale]);
   const shown = useMemo(() => (ctx && template ? showText(value, ctx) : value), [value, ctx, template]);
-  const [Editor, setEditor] = useState(() => loaded);
-  const [failed, setFailed] = useState(false);
+  const { Editor, failed } = useNotifyEditor();
   const [error, setError] = useState<string | null>(null);
   const [open, setOpen] = useState(false);
   const handle = useRef<RichTextHandle | null>(null);
-  useEffect(() => {
-    if (Editor) return;
-    let live = true;
-    load().then(
-      (m) => {
-        loaded = m.default;
-        if (live) setEditor(() => m.default);
-      },
-      () => live && setFailed(true),
-    );
-    return () => {
-      live = false;
-    };
-  }, [Editor]);
   if (failed && template) return <TemplateInput label={label} value={value} picker={picker} disabled={disabled} multiline onChange={onChange} />;
   const commit = (display: string) => {
     try {
@@ -74,7 +59,7 @@ export function NotifyMessageInput({
       setError(null);
       if (stored !== value) onChange(stored);
     } catch (e) {
-      setError((e as Error).message);
+      setError(errorText(e));
     }
   };
   const chipLabel = (raw: string) => raw.replace(/^\{\{\s*|\s*\}\}$/g, "");

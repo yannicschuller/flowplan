@@ -1,3 +1,4 @@
+import { isCellText } from "@/modules/database-model/empty-value";
 import { all, run, nowText } from "@/modules/platform/db";
 import { db } from "@/modules/platform/db-driver";
 import { isEncryptedPage } from "@/modules/auth/e2ee-server";
@@ -11,7 +12,7 @@ import { cellText } from "@/modules/shared/cell-text";
 import { contextTags, listTags, workspaceTags } from "@/modules/document-model/page-meta-read";
 import { isTagField } from "@/modules/shared/tag-field";
 import { foldName } from "@/modules/shared/fold-name";
-import type { Field, FilterGroup, FilterNode, Identity, Page, View } from "@/modules/shared/types";
+import type { Field, FilterGroup, FilterNode, Identity, Page, Row, View } from "@/modules/shared/types";
 
 type TagDatabase = { page: Page; fields: Field[]; views: View[] };
 
@@ -23,8 +24,8 @@ async function tagDatabases(workspaceId: string): Promise<TagDatabase[]> {
      WHERE p.workspace_id=? AND ${db.dialect.instr("d.fields", `'"tagOptions":true'`)}>0`,
     workspaceId,
   )).flatMap(({ db_fields, db_views, ...page }) => {
-    const fields = JSON.parse(db_fields) as Field[];
-    return fields.some(isTagField) ? [{ page: page as Page, fields, views: JSON.parse(db_views) as View[] }] : [];
+    const fields: Field[] = JSON.parse(db_fields);
+    return fields.some(isTagField) ? [{ page, fields, views: JSON.parse(db_views) }] : [];
   });
 }
 
@@ -60,7 +61,7 @@ export async function syncTagFieldOptionsAsync(workspaceId: string) {
     workspaceId,
   );
   for (const { db_fields, ...page } of databases) {
-    const fields = JSON.parse(db_fields) as Field[];
+    const fields: Field[] = JSON.parse(db_fields);
     if (!fields.some(isTagField)) continue;
     const names = bySpace.get(page.space_id) ?? (await listTags(workspaceId, page.space_id ?? null)).map((t) => t.name);
     bySpace.set(page.space_id, names);
@@ -74,22 +75,22 @@ export async function syncTagFieldOptionsAsync(workspaceId: string) {
   }
 }
 
-const changedList = (values: unknown, map: (name: string) => string | null | undefined): string[] | null => {
+const changedList = (values: Row["cells"][string], map: (name: string) => string | null | undefined): string[] | null => {
   if (!Array.isArray(values)) return null;
   let changed = false;
   const out: string[] = [];
   for (const v of values) {
-    const next = typeof v === "string" ? map(v) : undefined;
+    const next = isCellText(v) ? map(v) : undefined;
     if (next !== undefined) changed = true;
     const value = next === undefined ? v : next;
     if (value === null || value === undefined) continue;
-    if (!out.some((o) => foldName(String(o)) === foldName(String(value)))) out.push(value as string);
+    if (!out.some((o) => foldName(String(o)) === foldName(String(value)))) out.push(value);
     else changed = true;
   }
   return changed ? out : null;
 };
 
-function rewriteCells(cells: Record<string, unknown>, fields: Field[], map: (name: string) => string | null | undefined) {
+function rewriteCells(cells: Row["cells"], fields: Field[], map: (name: string) => string | null | undefined) {
   let changed = false;
   for (const f of fields) {
     if (!isTagField(f)) continue;
@@ -111,7 +112,7 @@ function rewriteViews(views: View[], fields: Field[], map: (name: string) => str
     if (!tagIds.has(f.field)) return f;
     let next = f;
     const value = map(f.value);
-    if (typeof value === "string") next = { ...next, value };
+    if (isCellText(value)) next = { ...next, value };
     if (f.values) {
       const values = changedList(f.values, map);
       if (values) next = { ...next, values };
@@ -133,7 +134,7 @@ function rewriteViews(views: View[], fields: Field[], map: (name: string) => str
     } catch {
       return undefined;
     }
-    if (typeof value !== "string") return undefined;
+    if (!isCellText(value)) return undefined;
     const next = map(value);
     return next === undefined ? undefined : next === null ? null : groupKey(next);
   };
@@ -170,12 +171,11 @@ function rewriteViews(views: View[], fields: Field[], map: (name: string) => str
         const next = condition(f);
         return next ? [next] : [];
       }),
-      ...(v.filterGroup ? { filterGroup: group(v.filterGroup) } : {}),
-      ...(grouped && v.groupSettings
-        ? { groupSettings: { ...v.groupSettings, collapsed: keys(v.groupSettings.collapsed)!, ...(v.groupSettings.order ? { order: keys(v.groupSettings.order) } : {}) } }
-        : {}),
-      ...(grouped && v.wip ? { wip: record(v.wip) } : {}),
-      ...(grouped && v.groupRowOrder ? { groupRowOrder: record(v.groupRowOrder) } : {}),
+      ...(!!v.filterGroup && { filterGroup: group(v.filterGroup) }),
+      ...(grouped && !!v.groupSettings &&
+          { groupSettings: { ...v.groupSettings, collapsed: keys(v.groupSettings.collapsed)!, ...(!!v.groupSettings.order && { order: keys(v.groupSettings.order) }) } }),
+      ...(grouped && !!v.wip && { wip: record(v.wip) }),
+      ...(grouped && !!v.groupRowOrder && { groupRowOrder: record(v.groupRowOrder) }),
     };
   });
   return changed ? next : null;
@@ -194,7 +194,7 @@ export async function rewriteTagValues(user: Identity, workspaceId: string, from
     let kept = false,
       touched = false;
     for (const row of await all<{ id: string; cells: string }>("SELECT id,cells FROM rows WHERE page_id=?", db.page.id)) {
-      const cells = JSON.parse(row.cells) as Record<string, unknown>;
+      const cells: Row["cells"] = JSON.parse(row.cells);
       if (!rewriteCells(cells, db.fields, map)) continue;
       // The state before is kept as a version of the database (as bulk
       // changes of records do).
@@ -211,16 +211,16 @@ export async function rewriteTagValues(user: Identity, workspaceId: string, from
       touched = true;
     }
     for (const template of await all<{ id: string; cells: string }>("SELECT id,cells FROM row_templates WHERE page_id=?", db.page.id)) {
-      const cells = JSON.parse(template.cells) as Record<string, unknown>;
+      const cells: Row["cells"] = JSON.parse(template.cells);
       if (rewriteCells(cells, db.fields, map)) await run("UPDATE row_templates SET cells=? WHERE id=?", JSON.stringify(cells), template.id);
     }
     for (const trashed of await all<{ id: string; payload: string }>("SELECT id,payload FROM row_trash WHERE page_id=?", db.page.id)) {
-      const payload = JSON.parse(trashed.payload) as { row?: { cells?: unknown } };
+      const payload: { row?: { cells?: string | Row["cells"] } } = JSON.parse(trashed.payload);
       if (!payload.row?.cells) continue;
-      const asText = typeof payload.row.cells === "string";
-      const cells = (asText ? JSON.parse(payload.row.cells as string) : payload.row.cells) as Record<string, unknown>;
+      const stored = payload.row.cells;
+      const cells: Row["cells"] = isCellText(stored) ? JSON.parse(stored) : stored;
       if (!rewriteCells(cells, db.fields, map)) continue;
-      payload.row.cells = asText ? JSON.stringify(cells) : cells;
+      payload.row.cells = isCellText(stored) ? JSON.stringify(cells) : cells;
       await run("UPDATE row_trash SET payload=? WHERE id=?", JSON.stringify(payload), trashed.id);
     }
     const views = rewriteViews(db.views, db.fields, map);
@@ -268,13 +268,13 @@ export async function taggedRecords(user: Identity, workspaceId: string): Promis
       "SELECT id,cells,access,created_by,updated_at,icon FROM rows WHERE page_id=? ORDER BY position",
       db.page.id,
     )) {
-      const cells = JSON.parse(row.cells) as Record<string, unknown>;
+      const cells: Row["cells"] = JSON.parse(row.cells);
       const ids = new Set<string>();
       for (const f of tagFields) {
         const value = cells[f.id];
         if (Array.isArray(value))
           for (const v of value) {
-            const tagId = typeof v === "string" ? byName(db.page.space_id, foldName(v)) : undefined;
+            const tagId = isCellText(v) ? byName(db.page.space_id, foldName(v)) : undefined;
             if (tagId) ids.add(tagId);
           }
       }

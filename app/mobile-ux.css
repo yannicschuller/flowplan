@@ -27,7 +27,9 @@
     outline: none;
     border-radius: 16px 16px 0 0;
     --modal-pad-top: 0px;
-    padding: 0 calc(20px + var(--safe-right)) calc(20px + var(--safe-bottom)) calc(20px + var(--safe-left));
+    --modal-pad-left: calc(20px + var(--safe-left));
+    --modal-pad-right: calc(20px + var(--safe-right));
+    padding: 0 var(--modal-pad-right) calc(20px + var(--safe-bottom)) var(--modal-pad-left);
     overscroll-behavior-y: contain;
     /* Backwards only: a held translate would capture fixed children (#75). */
     animation: sheet-in var(--motion-slow) var(--ease-standard) backwards;

@@ -1,3 +1,4 @@
+import { isCellNumber, isCellText } from "@/modules/database-model/empty-value";
 import { columnCalculations, type ColumnCalculation, type CalculationChoice } from "@/modules/shared/column-calculations";
 export { columnCalculations, type ColumnCalculation, type CalculationChoice } from "@/modules/shared/column-calculations";
 import { LOCALE_TAG } from "@/modules/i18n/locale-tag";
@@ -17,7 +18,7 @@ import {
 // Parse entries explicitly: a record parser drops the valid imported ID __proto__.
 export const calculationsSchema = z.preprocess(
   (value) =>
-    value && typeof value === "object" && !Array.isArray(value)
+    z.util.isObject(value)
       ? Object.entries(value)
       : undefined,
   z
@@ -96,7 +97,7 @@ export type ColumnSummary = {
 };
 export function columnSummary(
   field: Field,
-  rows: Row[],
+  rows: Pick<Row, "cells">[],
   choice?: CalculationChoice,
 ): ColumnSummary | null {
   if (choice === "none") return null;
@@ -131,9 +132,9 @@ export function columnSummary(
     }
     if (numericAggregates.has(choice) && !emptyRollupValue(value)) {
       const numeric =
-        typeof value === "number"
+        isCellNumber(value)
           ? value
-          : field.type === "number" && typeof value === "string" && value.trim()
+          : field.type === "number" && isCellText(value) && value.trim()
             ? Number(value)
             : NaN;
       if (!Number.isFinite(numeric)) {
@@ -156,7 +157,7 @@ export function columnSummary(
       value = null;
     if (checkboxAggregates.has(choice)) {
       if (emptyRollupValue(value)) value = false;
-      else if (typeof value !== "boolean") {
+      else if (value !== true && value !== false) {
         errors++;
         continue;
       }
@@ -164,7 +165,7 @@ export function columnSummary(
     if (dateAggregates.has(choice) && !emptyRollupValue(value)) {
       if (
         ["created_at", "updated_at"].includes(field.type) &&
-        typeof value === "string"
+        isCellText(value)
       )
         value = sqlTimestampToIso(value);
       if (!validDateValue(value)) {
@@ -178,11 +179,11 @@ export function columnSummary(
   let value = aggregateRollup(values, choice);
   if (
     (choice === "average" || choice === "median") &&
-    typeof value === "number" &&
+    isCellNumber(value) &&
     !Number.isFinite(value)
   ) {
     const numbers = values
-      .filter((v): v is number => typeof v === "number")
+      .filter(isCellNumber)
       .sort((a, b) => a - b);
     if (numbers.length)
       value =
@@ -193,7 +194,7 @@ export function columnSummary(
             : numbers[numbers.length / 2 - 1] / 2 +
               numbers[numbers.length / 2] / 2;
   }
-  const overflow = typeof value === "number" && !Number.isFinite(value);
+  const overflow = isCellNumber(value) && !Number.isFinite(value);
   return {
     calculation: choice,
     value: overflow ? null : value,
@@ -221,17 +222,16 @@ export function summaryText(
     ? tr("Zahlenbereich überschritten")
     : result.value === null || result.value === undefined
       ? tr("Keine Werte")
-      : typeof result.value === "number" &&
+      : isCellNumber(result.value) &&
           field?.type === "number" &&
           (field.format || field.decimals !== undefined) &&
           valued
         ? formatFieldNumber(result.value, field)
-        : typeof result.value === "number"
+        : isCellNumber(result.value)
           ? new Intl.NumberFormat(LOCALE_TAG, {
               maximumFractionDigits: 4,
-              ...(percentAggregate(result.calculation)
-                ? { style: "percent" as const }
-                : {}),
+              ...(percentAggregate(result.calculation) &&
+                  { style: "percent" as const }),
             }).format(result.value) + (unit && Number.isFinite(result.value) ? UNIT_SPACE + unit : "")
           : field?.type === "date"
             ? formatFieldDate(result.value, field, "UTC")
@@ -240,7 +240,7 @@ export function summaryText(
 }
 
 // Rows must already contain computed cells and match the active filters.
-export function numericSummary(field: Field, rows: Row[]) {
+export function numericSummary(field: Field, rows: Pick<Row, "cells">[]) {
   if (!["number", "formula", "rollup"].includes(field.type)) return null;
   let sum = 0,
     count = 0,
@@ -255,7 +255,7 @@ export function numericSummary(field: Field, rows: Row[]) {
       continue;
     }
     const number = field.type === "number" ? Number(value) : value;
-    if (typeof number !== "number") return null;
+    if (!isCellNumber(number)) return null;
     if (!Number.isFinite(number)) {
       errors++;
       continue;

@@ -68,11 +68,11 @@ test("whiteboard cursors are live, leave with the person and point the way when 
   await other.mouse.move(area.x + 260, area.y + 240, { steps: 4 });
   const cursor = page.locator(".wb-cursor", { hasText: "Mira Moderation" });
   await expect(cursor).toBeVisible({ timeout: 2500 });
-  const first = await cursor.evaluate((el) => (el as HTMLElement).style.transform);
+  const first = await cursor.evaluate((el) => el.style.transform);
   const started = Date.now();
   await other.mouse.move(area.x + 500, area.y + 380, { steps: 4 });
   await expect
-    .poll(() => cursor.evaluate((el) => (el as HTMLElement).style.transform), { timeout: 2000 })
+    .poll(() => cursor.evaluate((el) => el.style.transform), { timeout: 2000 })
     .not.toBe(first);
   expect(Date.now() - started).toBeLessThan(1000);
 

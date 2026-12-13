@@ -20,7 +20,7 @@ export async function inWorkspaceOrder<T extends { id: string }>(userId: string,
 
 // The new order: the given ids of workspaces the person belongs to, then
 // the rest of theirs as before. Returns the whole order now in effect.
-export async function setWorkspaceOrder(user: Pick<Identity, "id">, input: unknown) {
+export async function setWorkspaceOrder(user: Pick<Identity, "id">, input: { workspaceIds?: unknown }) {
   const { workspaceIds } = workspaceOrderInput.parse(input);
   const mine = await orm
     .select({ id: workspacesTable.id })

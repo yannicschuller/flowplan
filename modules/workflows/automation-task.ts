@@ -16,6 +16,9 @@
 // Loops: records a rule creates in a task database run that database's
 // rules once (as the records of scheduled rules do), but task actions of
 // those rules create nothing further.
+import { isWorkflowText } from "./nodes/data";
+import { errorMessage } from "@/modules/platform/error-message";
+import { z } from "zod";
 import { AsyncLocalStorage } from "node:async_hooks";
 import * as Y from "yjs";
 import { Node as PMNode } from "@tiptap/pm/model";
@@ -41,14 +44,15 @@ import { appendTask, taskItemJson } from "@/modules/tasks/task-append";
 import { rewriteSchema } from "@/modules/document-model/document-rewrite";
 import { flushRelationChanges } from "@/modules/database-model/relation-sync";
 import { runnerIdentity } from "./runner";
-import { registeredCommandRunner } from "@/modules/platform/command-runner";
+import { registeredCommandRunner, type CommandRunner } from "@/modules/platform/command-runner";
 import type { Field, Identity, Page, Row } from "@/modules/shared/types";
 
 // How many task records deep the current change is (0: a person's own change).
 // On globalThis: the command runner may come from another bundle copy of
 // this module (instrumentation vs route chunks), and the depth must be the
 // one the record write sees.
-const taskDepth = ((globalThis as { flowplanTaskDepth?: AsyncLocalStorage<number> }).flowplanTaskDepth ??= new AsyncLocalStorage<number>());
+const runtime: typeof globalThis & { flowplanTaskDepth?: AsyncLocalStorage<number> } = globalThis;
+const taskDepth = (runtime.flowplanTaskDepth ??= new AsyncLocalStorage<number>());
 
 export type TaskRun = {
   rule: Automation;
@@ -65,6 +69,8 @@ export type TaskRun = {
   zone?: string;
 };
 
+const createdRecord = z.object({ id: z.string() });
+const withStatus = z.object({ status: z.number() });
 const ruleName = (rule: Automation) => rule.name || "Automation";
 // A visible error: the change that triggered the rule is not saved.
 const fail = (rule: Automation, message: string, status = 400) => new HttpError(status, `Regel „${ruleName(rule)}“: Aufgabe nicht erstellt – ${message}`);
@@ -81,9 +87,9 @@ export async function runTaskActions(input: TaskRun): Promise<number> {
   const owner = await runnerIdentity(rule.createdBy);
   if (!owner) throw fail(rule, "die Person, die die Regel eingerichtet hat, gibt es nicht mehr.", 409);
   // raw: the whole record (SELECT *) feeds the task's placeholders.
-  const raw = input.rowId ? await one<Row & { cells: string }>("SELECT * FROM rows WHERE id=? AND page_id=?", input.rowId, input.page.id) : undefined;
+  const raw = input.rowId ? await one<Omit<Row, "cells"> & { cells: string }>("SELECT * FROM rows WHERE id=? AND page_id=?", input.rowId, input.page.id) : undefined;
   if (input.rowId && !raw) return 0;
-  const record = raw ? { ...raw, cells: JSON.parse(raw.cells) as Record<string, unknown> } : null;
+  const record: Row | null = raw ? { ...raw, cells: JSON.parse(raw.cells) } : null;
   // The task carries the record's values: only for a record the rule's
   // creator may read (record access, journal PIN). Otherwise no task – the
   // change of whoever may see it is still saved (#489).
@@ -117,13 +123,13 @@ export async function runTaskActions(input: TaskRun): Promise<number> {
 // The heading the task goes below takes them as well (#413): "{{Status}}"
 // files each task below the heading of the record's status.
 // A heading without placeholders stays exactly as written.
-const taskText = (input: TaskRun, owner: Identity, action: TaskAction, record: (Row & { cells: Record<string, unknown> }) | null) =>
+const taskText = (input: TaskRun, owner: Identity, action: TaskAction, record: Row | null) =>
   filled(input, owner, action.text, record, 300);
-const taskHeading = async (input: TaskRun, owner: Identity, action: TaskAction, record: (Row & { cells: Record<string, unknown> }) | null) =>
+const taskHeading = async (input: TaskRun, owner: Identity, action: TaskAction, record: Row | null) =>
   action.heading.includes("{{") ? await filled(input, owner, action.heading, record, 200) : action.heading;
 // Related records' titles as the rule's creator may see them (#489);
 // {{Ich}} stays the person who triggered it.
-async function filled(input: TaskRun, owner: Identity, template: string, record: (Row & { cells: Record<string, unknown> }) | null, max: number) {
+async function filled(input: TaskRun, owner: Identity, template: string, record: Row | null, max: number) {
   if (!template.includes("{{")) return template.replace(/\s+/g, " ").trim();
   const now = new Date().toISOString().slice(0, 19).replace("T", " ");
   const source = record || { id: "", page_id: input.page.id, created_by: "", updated_by: "", created_at: now, updated_at: now, cells: {} };
@@ -132,14 +138,14 @@ async function filled(input: TaskRun, owner: Identity, template: string, record:
 }
 
 // The task's person: a member of the workspace, or nobody.
-async function assigneeOf(input: TaskRun, action: TaskAction, record: { created_by: string; cells: Record<string, unknown> } | null): Promise<Identity | null> {
+async function assigneeOf(input: TaskRun, action: TaskAction, record: Pick<Row, "created_by" | "cells"> | null): Promise<Identity | null> {
   const to = action.assignee;
   let uid: string | null = null;
   if (to === "@actor") uid = input.actor?.id ?? null;
   else if (to === "@creator") uid = record?.created_by || null;
   else if (to.startsWith("field:")) {
     const value = record?.cells[to.slice(6)];
-    uid = (Array.isArray(value) ? value : [value]).find((v): v is string => typeof v === "string" && !!v) ?? null;
+    uid = (Array.isArray(value) ? value : [value]).find((v): v is string => isWorkflowText(v) && !!v) ?? null;
   } else uid = to || null;
   if (!uid) return null;
   // raw: the whole account (u.*) becomes the assignee's Identity.
@@ -148,17 +154,17 @@ async function assigneeOf(input: TaskRun, action: TaskAction, record: { created_
     input.page.workspace_id,
     uid,
   );
-  return member ? ({ ...member, groups: [], isAdmin: false } as Identity) : null;
+  return member ? { ...member, groups: [], isAdmin: false } : null;
 }
 
 // A command as the rule's creator inside the current transaction; its
 // refusal is the rule's error.
-async function asOwner(input: TaskRun, owner: Identity, body: Record<string, unknown>) {
+async function asOwner(input: TaskRun, owner: Identity, body: Parameters<CommandRunner>[1]) {
   try {
     return await registeredCommandRunner()(owner, body, true);
   } catch (e) {
-    const status = (e as { status?: number }).status;
-    if (status && status < 500) throw fail(input.rule, (e as Error).message, status);
+    const status = withStatus.safeParse(e).data?.status;
+    if (status && status < 500) throw fail(input.rule, errorMessage(e) || "Unknown error", status);
     throw e;
   }
 }
@@ -172,8 +178,9 @@ async function intoDocument(input: TaskRun, owner: Identity, record: Row, text: 
   try {
     await requireRow(owner, page.id, record.id, true);
   } catch (e) {
-    if ((e as { status?: number }).status === 403) throw fail(rule, `${personName(owner)} darf den Eintrag nicht bearbeiten.`, 403);
-    throw fail(rule, (e as Error).message, (e as { status?: number }).status || 400);
+    const status = withStatus.safeParse(e).data?.status;
+    if (status === 403) throw fail(rule, `${personName(owner)} darf den Eintrag nicht bearbeiten.`, 403);
+    throw fail(rule, errorMessage(e) || "Unknown error", status || 400);
   }
   if (assignee && assignee.id !== owner.id)
     try {
@@ -212,9 +219,9 @@ async function intoDatabase(input: TaskRun, owner: Identity, action: TaskAction,
   if (stored.locked) throw fail(rule, `„${stored.title || "Ohne Titel"}“ ist gesperrt.`, 409);
   if (await isEncryptedPage(stored)) throw fail(rule, "die Datenbank liegt in einem verschlüsselten Bereich, dort kann der Server nichts schreiben.");
   const [storedFields] = await orm.select({ fields: databasesTable.fields }).from(databasesTable).where(eq(databasesTable.page_id, stored.id)).limit(1);
-  const fields = JSON.parse(storedFields?.fields || "[]") as Field[];
+  const fields: Field[] = JSON.parse(storedFields?.fields || "[]");
   const settings = await databaseSettings(stored.id);
-  const cells: Record<string, unknown> = {};
+  const cells: Record<string, string | string[]> = {};
   if (fields[0]) cells[fields[0].id] = text;
   // The chosen properties, else the task database's own (modules/database-model/task-database-fields.ts).
   const fallback = taskFields(fields, settings);
@@ -229,21 +236,21 @@ async function intoDatabase(input: TaskRun, owner: Identity, action: TaskAction,
     else if (field.type === "multiselect") cells[field.id] = [value];
   }
   const relation = input.rowId ? fields.find((f) => f.id === action.relation && f.type === "relation" && f.relationPage === input.page.id) : undefined;
-  if (relation) {
+  if (relation && input.rowId) {
     // Pending relation changes of the person who triggered it, with their
     // rights (as at the commit); the new link with the rule's.
     await flushRelationChanges(input.actor ?? undefined);
     cells[relation.id] = [input.rowId];
   }
   const depth = (taskDepth.getStore() ?? 0) + 1;
-  const created = (await taskDepth.run(depth, async () => await asOwner(input, owner, { action: "row.create", pageId: stored.id, cells }))) as { id: string };
+  const created = await taskDepth.run(depth, async () => await asOwner(input, owner, { action: "row.create", pageId: stored.id, cells }));
   if (relation) await flushRelationChanges(owner);
-  return created.id;
+  return createdRecord.parse(created).id;
 }
 
 // A scheduled rule whose task failed: the date counts as done (no retry
 // every five minutes), its creator finds the error in the inbox.
-export async function reportTaskFailure(page: Page, userId: string, error: unknown) {
+export async function reportTaskFailure(page: Page, userId: string, error: Parameters<typeof errorMessage>[0]) {
   const message = error instanceof Error ? error.message : String(error);
   console.error("Automation task failed", message);
   await orm.insert(notificationsTable).values({ id: id(), user_id: userId, body: message.slice(0, 500), page_id: page.id, row_id: null, kind: "automation" });

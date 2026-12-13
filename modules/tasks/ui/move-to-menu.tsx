@@ -60,7 +60,7 @@ const itemOf = (item: { due: string | null; dueAt?: string | null; canTime?: boo
 export type MoveChoice = { column: string; label: string; hint?: string; icon: ReactNode; run: () => void };
 // The choices for an item, each with what it does, and the dialog of
 // "Datum wählen …" (to be rendered by the caller).
-export function useMoveChoices(): { choicesOf: (item: MoveItem) => MoveChoice[]; picker: ReactNode } {
+export function useMoveChoices() {
   const t = useT();
   const options = usePostponeOptions();
   useClockVersion();
@@ -136,7 +136,7 @@ function PickDateDialog({ item, onClose }: { item: MoveItem; onClose: () => void
 }
 
 // One menu for a whole board or list: open(item, button) shows it below the button.
-export function useMoveMenu(): { open: (item: MoveItem, button: HTMLElement) => void; menu: ReactNode; openKey: string | null } {
+export function useMoveMenu() {
   const t = useT();
   const [state, setState] = useState<{ item: MoveItem; x: number; y: number; button: HTMLElement } | null>(null);
   const { choicesOf, picker } = useMoveChoices();
@@ -166,10 +166,10 @@ export function useMoveMenu(): { open: (item: MoveItem, button: HTMLElement) => 
               const active = document.activeElement;
               if (active && active !== document.body && active !== button) return;
               const target = button.isConnected
-                ? (button as HTMLButtonElement)
+                ? button
                 : // Its own button: a row has other menu buttons too (the reminder's bell, #973).
                   document.querySelector<HTMLButtonElement>(`[data-task-key="${CSS.escape(item.key)}"] button[data-move-to]`);
-              if (target && !target.disabled) target.focus();
+              if (target && !("disabled" in target && target.disabled)) target.focus();
               else if (Date.now() - started < 5000) setTimeout(refocus, 50);
             };
             requestAnimationFrame(refocus);

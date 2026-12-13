@@ -11,8 +11,9 @@ import type { Identity } from "@/modules/shared/types";
 
 // What the API accepts: a list of at most 10 names of at most 100
 // characters (counted after trimming and removing duplicates).
-export function parseAliases(input: unknown): string[] {
-  const list = z.array(z.string().max(1000)).max(100).parse(input);
+const aliasInput = z.array(z.string().max(1000)).max(100);
+export function parseAliases(input: Parameters<typeof aliasInput.parse>[0]): string[] {
+  const list = aliasInput.parse(input);
   if (list.some((alias) => alias.trim().length > MAX_ALIAS_LENGTH))
     throw new HttpError(400, "Ein Alias hat höchstens 100 Zeichen.");
   if (new Set(list.map((alias) => fold(alias.replace(/\s+/g, " ").trim())).filter(Boolean)).size > MAX_ALIASES)
@@ -21,8 +22,9 @@ export function parseAliases(input: unknown): string[] {
 }
 
 // Command "page.aliases": { pageId, aliases }. Needs editor rights.
-export async function setPageAliases(user: Identity, input: unknown) {
-  const b = z.object({ pageId: z.string().uuid(), aliases: z.unknown() }).parse(input);
+const pageAliasesInput = z.object({ pageId: z.string().uuid(), aliases: z.unknown() });
+export async function setPageAliases(user: Identity, input: Parameters<typeof pageAliasesInput.parse>[0]) {
+  const b = pageAliasesInput.parse(input);
   const page = await requirePage(user, b.pageId, true);
   const aliases = parseAliases(b.aliases);
   await orm.update(pagesTable).set({ aliases: storedAliases(aliases) }).where(eq(pagesTable.id, page.id));

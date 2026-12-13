@@ -11,7 +11,12 @@
 // "whiteboard" feature is usable for the person; on a board closed to the
 // AI the ones that read the board are disabled with the reason. Turning
 // notes into records works without AI.
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useSubscription } from "@/modules/ui/ui/effects";
+import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
+import { z } from "zod";
+import { errorMessage } from "@/modules/platform/error-message";
+import type { Row } from "@/modules/shared/record-types";
+import { useCallback, useMemo, useRef, useState, type ReactNode } from "react";
 import type * as Y from "yjs";
 import { ArrowSquareOut, Database, FileText, Info, Sparkle, Stop, TreeStructure, UsersFour, Warning } from "@phosphor-icons/react";
 import { aiLocale } from "@/modules/i18n/i18n";
@@ -33,7 +38,7 @@ import type { WhiteboardItem } from "@/modules/whiteboards/whiteboard-model";
 import { AiProviderFooter, useAi, useAiBlockedHint } from "@/modules/ui/ui/ai-context";
 import { useLocale, useT } from "@/modules/i18n/ui/i18n";
 import { showToast, showUndo } from "@/modules/ui/ui/toast";
-import { Modal, PageIcon, api } from "@/modules/ui/ui/ui";
+import { Modal, PageIcon, api, reportError } from "@/modules/ui/ui/ui";
 import { Select } from "@/modules/ui/ui/select";
 
 type Rect = { x: number; y: number; w: number; h: number };
@@ -67,12 +72,19 @@ const centreIn = (i: WhiteboardItem, r: Rect) => {
   return cx >= r.x && cx <= r.x + r.w && cy >= r.y && cy <= r.y + r.h;
 };
 
+const abortedRequest = z.object({ name: z.literal("AbortError") });
+type BoardAiRequest = { pageId: string; locale: ReturnType<typeof aiLocale> } & (
+  | { ids: string[]; databaseId?: string }
+  | { ids?: string[]; tasks: boolean }
+  | { prompt: string; kind: GenerateKind }
+);
+
 // POST with JSON and an abort signal; errors in the reader's language.
-async function post<T>(url: string, body: unknown, signal?: AbortSignal): Promise<T> {
+async function post<T>(url: string, body: BoardAiRequest, signal?: AbortSignal): Promise<T> {
   const response = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), signal });
   const data = await response.json().catch(() => ({}));
   if (!response.ok) throw new Error(serverMessage(data?.error || "Die KI-Anfrage ist fehlgeschlagen."));
-  return data as T;
+  return data;
 }
 
 export function useBoardAi(ctl: BoardAiControl) {
@@ -86,10 +98,13 @@ export function useBoardAi(ctl: BoardAiControl) {
   const [running, setRunning] = useState<Running | null>(null);
   const [error, setError] = useState("");
   const [retry, setRetry] = useState<(() => void) | null>(null);
-  const runningRef = useRef<Running | null>(null);
-  runningRef.current = running;
-  // A request still running when the board goes away stops.
-  useEffect(() => () => runningRef.current?.abort.abort(), []);
+  const requests = useRef(new Set<AbortController>());
+  useSubscription(() => {
+    const pending = requests.current;
+    return () => {
+      for (const request of pending) request.abort();
+    };
+  }, []);
 
   // What an action works on: the selection, a selected frame's content or –
   // without a selection – what is in view (notes) or the whole board.
@@ -127,6 +142,7 @@ export function useBoardAi(ctl: BoardAiControl) {
   // Runs a request with progress, cancel and errors in the dialog.
   async function task<T>(text: string, work: (signal: AbortSignal, report: (text: string) => void) => Promise<T>, again: () => void): Promise<T | null> {
     const abort = new AbortController();
+    requests.current.add(abort);
     setError("");
     setRetry(null);
     setRunning({ text, abort });
@@ -134,11 +150,12 @@ export function useBoardAi(ctl: BoardAiControl) {
     try {
       return await work(abort.signal, report);
     } catch (e) {
-      if (abort.signal.aborted || (e as Error).name === "AbortError") return null;
-      setError((e as Error).message || t("Die KI-Anfrage ist fehlgeschlagen.", "The AI request failed."));
+      if (abort.signal.aborted || abortedRequest.safeParse(e).success) return null;
+      setError(errorMessage(e) || t("Die KI-Anfrage ist fehlgeschlagen.", "The AI request failed."));
       setRetry(() => again);
       return null;
     } finally {
+      requests.current.delete(abort);
       setRunning((current) => (current?.abort === abort ? null : current));
     }
   }
@@ -163,7 +180,7 @@ export function useBoardAi(ctl: BoardAiControl) {
       setError(t("Wähle mindestens zwei Notizzettel aus – oder zeige sie im sichtbaren Bereich.", "Select at least two sticky notes – or bring them into view."));
       return;
     }
-    const again = () => void cluster(notes.map((n) => n.id));
+    const again = () => cluster(notes.map((n) => n.id)).catch(reportError);
     const result = await task(
       t("Die KI sucht Themen …", "The AI is looking for themes …"),
       async (signal) => {
@@ -198,9 +215,9 @@ export function useBoardAi(ctl: BoardAiControl) {
       t("Die KI liest das Board und schreibt die Seite …", "The AI is reading the board and writing the page …"),
       async (signal) => {
         await ctl.flush();
-        return post<NonNullable<typeof summaryDone>>("/api/ai/whiteboard/summarize", { pageId: ctl.pageId, ...(ids ? { ids } : {}), tasks: withTasks, locale }, signal);
+        return post<NonNullable<typeof summaryDone>>("/api/ai/whiteboard/summarize", { pageId: ctl.pageId, ...(!!ids && { ids }), tasks: withTasks, locale }, signal);
       },
-      () => void summarize(),
+      () => summarize().catch(reportError),
     );
     if (result) setSummaryDone(result);
   }
@@ -213,33 +230,33 @@ export function useBoardAi(ctl: BoardAiControl) {
     const result = await task(
       kind === "mindmap" ? t("Die KI entwirft die Mindmap …", "The AI is drafting the mind map …") : t("Die KI entwirft das Diagramm …", "The AI is drafting the diagram …"),
       (signal) => post<GeneratedStructure>("/api/ai/whiteboard/generate", { pageId: ctl.pageId, prompt: prompt.trim(), kind, locale }, signal),
-      () => void generate(),
+      () => generate().catch(reportError),
     );
     if (!result) return;
     // Checked again here: only the shapes and links the board knows.
     const parsed = generatedSchema.safeParse(result);
     if (!parsed.success || !parsed.data.nodes.length) return setError(t("Die KI hat keine verwertbare Antwort geliefert. Bitte erneut versuchen.", "The AI did not give a usable answer. Please try again."));
-    const { shapes, connectors } = structureItems(parsed.data, ctl.center());
+    const { shapes: nodeDrafts, connectors } = structureItems(parsed.data, ctl.center());
     // Not on top of what is already there: moved right to free space.
-    const left = Math.min(...shapes.map((s) => s.item.x)),
-      top = Math.min(...shapes.map((s) => s.item.y));
+    const left = Math.min(...nodeDrafts.map((s) => s.item.x)),
+      top = Math.min(...nodeDrafts.map((s) => s.item.y));
     const shift = freeSpot(
-      { x: left, y: top, w: Math.max(...shapes.map((s) => s.item.x + s.item.w)) - left, h: Math.max(...shapes.map((s) => s.item.y + s.item.h)) - top },
+      { x: left, y: top, w: Math.max(...nodeDrafts.map((s) => s.item.x + s.item.w)) - left, h: Math.max(...nodeDrafts.map((s) => s.item.y + s.item.h)) - top },
       ctl.read().filter((i) => i.type !== "connector" && i.type !== "pen"),
     );
-    for (const s of shapes) s.item.x += shift.dx;
+    for (const s of nodeDrafts) s.item.x += shift.dx;
     const created: string[] = [];
     apply(
       () => {
         const ids = new Map<string, string>();
-        for (const s of shapes) {
+        for (const s of nodeDrafts) {
           const id = ctl.addItem(s.item);
           ids.set(s.key, id);
           created.push(id);
         }
         for (const c of connectors) {
-          const a = shapes.find((s) => s.key === c.from)!.item,
-            b = shapes.find((s) => s.key === c.to)!.item;
+          const a = nodeDrafts.find((s) => s.key === c.from)!.item,
+            b = nodeDrafts.find((s) => s.key === c.to)!.item;
           ctl.addItem({
             ...c.item,
             from: { id: ids.get(c.from)!, x: a.x + a.w / 2, y: a.y + a.h / 2 },
@@ -283,7 +300,7 @@ export function useBoardAi(ctl: BoardAiControl) {
         title={readable ? undefined : blockedHint}
         onClick={() => {
           done();
-          void cluster(selectedNotes(selected).map((i) => i.id));
+          cluster(selectedNotes(selected).map((i) => i.id)).catch(reportError);
         }}
       >
         <Sparkle size={14} /> {t("Nach Thema gruppieren (KI)", "Group by theme (AI)")}
@@ -333,7 +350,7 @@ export function useBoardAi(ctl: BoardAiControl) {
     <Modal open={!!view} onClose={close} title={title} sheet className="wb-ai-dialog">
       {view === "menu" && (
         <div className="wb-ai-menu">
-          <button type="button" disabled={!readable} onClick={() => void cluster()}>
+          <button type="button" disabled={!readable} onClick={() => cluster().catch(reportError)}>
             <UsersFour size={20} aria-hidden />
             <span>
               <strong>{t("Nach Thema gruppieren (KI)", "Group by theme (AI)")}</strong>
@@ -415,7 +432,7 @@ export function useBoardAi(ctl: BoardAiControl) {
             <form
               onSubmit={(e) => {
                 e.preventDefault();
-                void summarize();
+                summarize().catch(reportError);
               }}
             >
               <p className="muted">{scopeText(summaryScope, elements(summaryScope.items.filter((i) => i.type !== "connector" && i.type !== "pen").length))}</p>
@@ -445,7 +462,7 @@ export function useBoardAi(ctl: BoardAiControl) {
           className="wb-ai-body"
           onSubmit={(e) => {
             e.preventDefault();
-            void generate();
+            generate().catch(reportError);
           }}
         >
           <div className="segmented" role="radiogroup" aria-label={t("Art", "Kind")}>
@@ -474,7 +491,7 @@ export function useBoardAi(ctl: BoardAiControl) {
               onKeyDown={(e) => {
                 if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
                   e.preventDefault();
-                  void generate();
+                  generate().catch(reportError);
                 }
               }}
             />
@@ -518,7 +535,7 @@ export function useBoardAi(ctl: BoardAiControl) {
   return { entry, arrangeItem, recordsButton, dialogs };
 }
 
-type SplitView = Record<string, { cells: Record<string, unknown>; view: { name: string; value: string }[]; problem?: string }>;
+type SplitView = Record<string, { cells: Row["cells"]; view: { name: string; value: string }[]; problem?: string }>;
 function RecordsForm({
   ctl,
   notes,
@@ -551,42 +568,45 @@ function RecordsForm({
   const [query, setQuery] = useState("");
   const [fields, setFields] = useState<DbField[] | null>(null);
   const [colorField, setColorField] = useState("");
-  const [colorOptions, setColorOptions] = useState<Record<string, string>>({});
+  const [overrides, setColorOptions] = useState<Record<string, string>>({});
   const [personField, setPersonField] = useState("");
   const [mode, setMode] = useState<"replace" | "link">("replace");
   const [split, setSplit] = useState(false);
   const [preview, setPreview] = useState<SplitView | null>(null);
   const { status } = useAi();
-  useEffect(() => {
-    void api<{ id: string; title: string; icon: string }[]>(`/api/transfer-targets?page=${ctl.pageId}`)
-      .then((list) => {
-        setTargets(list);
-        if (list.length === 1) setTarget(list[0].id);
-      })
-      .catch(() => setTargets([]));
-  }, [ctl.pageId]);
-  useEffect(() => {
+  const loadTargets = useCallback((signal: AbortSignal) =>
+    api<{ id: string; title: string; icon: string }[]>(`/api/transfer-targets?page=${ctl.pageId}`, undefined, {}, signal), [ctl.pageId]);
+  useAbortableTask(loadTargets, {
+    onSuccess: (list) => {
+      setTargets(list);
+      if (list.length === 1) chooseTarget(list[0].id);
+    },
+    onError: () => setTargets([]),
+  });
+  function chooseTarget(id: string) {
+    setTarget(id);
     setFields(null);
     setColorField("");
     setPersonField("");
     setPreview(null);
+    setColorOptions({});
+  }
+  const loadFields = useCallback(async (signal: AbortSignal) => {
     if (!target) return;
-    let alive = true;
-    void api<{ database: { fields: DbField[] } }>(`/api/pages/${target}`)
-      .then((data) => alive && setFields(data.database.fields))
-      .catch((e) => alive && setError((e as Error).message));
-    return () => {
-      alive = false;
-    };
-  }, [target, setError]);
+    const data = await api<{ database: { fields: DbField[] } }>(`/api/pages/${target}`, undefined, {}, signal);
+    return data.database.fields;
+  }, [target]);
+  useAbortableTask(loadFields, {
+    onSuccess: (list) => {
+      if (target) setFields(list ?? null);
+    },
+    onError: (error) => setError(error.message),
+  });
   const colors = useMemo(() => [...new Set(notes.map((n) => n.fill || "#fff6b6"))], [notes]);
   const selects = (fields || []).slice(1).filter((f) => f.type === "select");
   const people = (fields || []).slice(1).filter((f) => f.type === "person");
   const options = selects.find((f) => f.id === colorField)?.options || [];
-  useEffect(() => {
-    setColorOptions(Object.fromEntries(colors.map((c) => [c, guessOption(c, options)])));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [colorField, fields, colors]);
+  const colorOptions = Object.fromEntries(colors.map((c) => [c, overrides[c] ?? guessOption(c, options)]));
   const splitAllowed = aiOn && !!target && !(status?.excludedPages || []).includes(target);
   const shown = (targets || []).filter((x) => x.title.toLowerCase().includes(query.trim().toLowerCase()));
   const tooMany = notes.length > WB_AI_LIMITS.records;
@@ -611,7 +631,7 @@ function RecordsForm({
         }
         return out;
       },
-      () => void runSplit(),
+      () => runSplit().catch(reportError),
     );
     if (result) setPreview(result);
   }
@@ -626,7 +646,7 @@ function RecordsForm({
     };
     const rows = list.map((n) => {
       const cells = preview?.[n.id]?.cells;
-      return { itemId: n.id, rowId: rowId(n.id), text: n.text || "", color: n.fill || "#fff6b6", author: n.author || null, ...(cells && Object.keys(cells).length ? { cells } : {}) };
+      return { itemId: n.id, rowId: rowId(n.id), text: n.text || "", color: n.fill || "#fff6b6", author: n.author || null, ...(!!cells && Object.keys(cells).length > 0 && { cells }) };
     });
     const done: { itemId: string; rowId: string }[] = [];
     const result = await task(
@@ -638,8 +658,8 @@ function RecordsForm({
             action: "whiteboard.toRecords",
             pageId: ctl.pageId,
             databaseId: target,
-            ...(colorField ? { colorField, colorOptions: Object.fromEntries(Object.entries(colorOptions).filter(([, v]) => v)) } : {}),
-            ...(personField ? { personField } : {}),
+            ...(!!colorField && { colorField, colorOptions: Object.fromEntries(Object.entries(colorOptions).filter(([, v]) => v)) }),
+            ...(!!personField && { personField }),
             records: rows.slice(i, i + WB_AI_LIMITS.batch),
           });
           done.push(...answer.records);
@@ -647,7 +667,7 @@ function RecordsForm({
         }
         return done;
       },
-      () => void create(),
+      () => create().catch(reportError),
     );
     // Whatever was created so far goes onto the board, even after a stop.
     if (!done.length) return;
@@ -706,8 +726,8 @@ function RecordsForm({
       onSubmit={(e) => {
         e.preventDefault();
         if (!target || busy) return;
-        if (split && splitAllowed && !preview) void runSplit();
-        else void create();
+        if (split && splitAllowed && !preview) runSplit().catch(reportError);
+        else create().catch(reportError);
       }}
     >
       <p className="muted">
@@ -725,7 +745,7 @@ function RecordsForm({
         ) : (
           shown.map((x) => (
             <label key={x.id} className="transfer-target" data-active={target === x.id}>
-              <input type="radio" name="wb-records-target" checked={target === x.id} disabled={busy} onChange={() => setTarget(x.id)} />
+              <input type="radio" name="wb-records-target" checked={target === x.id} disabled={busy} onChange={() => chooseTarget(x.id)} />
               <PageIcon name={x.icon} size={16} />
               <span>{x.title || t("Ohne Titel", "Untitled")}</span>
             </label>
@@ -743,7 +763,10 @@ function RecordsForm({
           <label className="wb-ai-map-row">
             <span>{t("Farbe", "Colour")}</span>
             <span aria-hidden>→</span>
-            <Select aria-label={t("Eigenschaft für die Farbe", "Property for the colour")} value={colorField} onChange={(e) => setColorField(e.target.value)}>
+            <Select aria-label={t("Eigenschaft für die Farbe", "Property for the colour")} value={colorField} onChange={(e) => {
+              setColorField(e.target.value);
+              setColorOptions({});
+            }}>
               <option value="">{t("– nicht übernehmen –", "– do not use –")}</option>
               {selects.map((f) => (
                 <option key={f.id} value={f.id}>
@@ -759,7 +782,7 @@ function RecordsForm({
                   <i className="wb-ai-swatch" style={{ background: c }} aria-hidden /> {colorName(c)}
                 </span>
                 <span aria-hidden>→</span>
-                <Select aria-label={t(`Option für ${colorName(c)}`, `Option for ${colorName(c)}`)} value={colorOptions[c] || ""} onChange={(e) => setColorOptions({ ...colorOptions, [c]: e.target.value })}>
+                <Select aria-label={t(`Option für ${colorName(c)}`, `Option for ${colorName(c)}`)} value={colorOptions[c] || ""} onChange={(e) => setColorOptions({ ...overrides, [c]: e.target.value })}>
                   <option value="">{t("– leer –", "– empty –")}</option>
                   {options.map((o) => (
                     <option key={o} value={o}>

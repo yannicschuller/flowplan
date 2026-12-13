@@ -1,6 +1,8 @@
 // The MCP tools that change existing content: update_page, move_page,
 // trash_page, trash_record and set_task (modules/mcp/mcp.ts).
 import { test } from "node:test";
+import { z } from "zod";
+import { databaseQuery, documentFacts, mcpClient, mcpJson, type McpArguments } from "./helpers/mcp-response";
 import assert from "node:assert/strict";
 import { createHash, randomBytes } from "node:crypto";
 import { mkdtempSync } from "node:fs";
@@ -18,6 +20,8 @@ const { handleMcpMessage, mcpToolNames, appendToPage } = await import("../module
 const { watchDocument } = await import("../modules/document-model/document-live");
 const { documentKey } = await import("../modules/shared/live-key");
 import type { Identity } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
+import { tokenResult } from "./helpers/token-result";
 const { enterContentLocale } = await import("../modules/platform/content-locale");
 // German texts expected: content outside of a request in German, not in the default language.
 enterContentLocale("de");
@@ -30,26 +34,20 @@ async function person(name: string) {
   return (await identityFromToken(token))!;
 }
 async function tokenFor(user: Identity, scope: "read" | "write") {
-  const { token } = (await command(user, { action: "token.create", name: `MCP ${scope}`, scope })) as { token: string };
+  const { token } = tokenResult(await command(user, { action: "token.create", name: `MCP ${scope}`, scope }));
   return (await identityFromApiToken(`Bearer ${token}`))!;
 }
-let seq = 0;
-async function call(user: Identity, name: string, args: Record<string, unknown>) {
-  const answer = (await handleMcpMessage(user, { jsonrpc: "2.0", id: ++seq, method: "tools/call", params: { name, arguments: args } })) as unknown as {
-    result: { content: { text: string }[]; isError?: boolean };
-  };
-  return { error: !!answer.result.isError, text: answer.result.content[0].text, parts: answer.result.content.map((c) => c.text) };
-}
-const ok = async (user: Identity, name: string, args: Record<string, unknown>) => {
+const { call, list } = mcpClient(handleMcpMessage);
+const ok = async (user: Identity, name: string, args: McpArguments) => {
   const answer = await call(user, name, args);
-  assert.equal(answer.error, false, answer.text);
+  assert.equal(answer.error, false);
   return JSON.parse(answer.text);
 };
 // read_page: the Markdown and its facts (revision, headings, tasks).
 async function read(user: Identity, pageId: string) {
   const answer = await call(user, "read_page", { pageId });
-  assert.equal(answer.error, false, answer.text);
-  return { markdown: answer.parts[0], ...(JSON.parse(answer.parts[1]) as { revision: string; headings: { level: number; text: string }[]; tasks: { index: number; key: string; text: string; done: boolean; due?: string; assignees?: string[] }[] }) };
+  assert.equal(answer.error, false);
+  return { markdown: answer.parts[0], ...mcpJson(answer, documentFacts, 1) };
 }
 const html = async (pageId: string) => (await one<{ html: string }>("SELECT html FROM documents WHERE page_id=?", pageId))!.html;
 const snapshots = async (pageId: string) => Number((await one<{ n: number }>("SELECT COUNT(*) n FROM snapshots WHERE page_id=?", pageId))!.n);
@@ -72,11 +70,7 @@ test("the new write tools are listed for write tokens only, destructive ones mar
     assert.ok(mcpToolNames(benWrite).includes(name), name);
     assert.equal(mcpToolNames(benRead).includes(name), false, name);
   }
-  const listed = (
-    (await handleMcpMessage(benWrite, { jsonrpc: "2.0", id: ++seq, method: "tools/list" })) as unknown as {
-      result: { tools: { name: string; annotations: { destructiveHint: boolean; readOnlyHint: boolean } }[] };
-    }
-  ).result.tools;
+  const listed = await list(benWrite);
   const hint = (name: string) => listed.find((t) => t.name === name)!.annotations;
   assert.equal(hint("update_page").destructiveHint, true);
   assert.equal(hint("trash_page").destructiveHint, true);
@@ -197,7 +191,9 @@ test("update_page respects rights, locks, encryption and the page kind", async (
   await run("UPDATE pages SET locked=0 WHERE id=?", page);
   // Databases and whiteboards are not documents.
   const db = await createPage(wid, teamSpace, ana.id, "Tabelle", "database");
-  assert.match((await call(benWrite, "update_page", { pageId: db, title: "x" })).text, /documents only/);
+  const notDocument = await call(benWrite, "update_page", { pageId: db, title: "x" });
+  assert.equal(notDocument.error, true);
+  assert.match(notDocument.text, /documents only/);
   // End-to-end encrypted spaces are refused (no plaintext on the server).
   const vault = id();
   await run("INSERT INTO spaces(id,workspace_id,name,icon,visibility,owner_id,encrypted) VALUES(?,?,?,?,?,?,1)", vault, wid, "Tresor", "", "workspace", ana.id);
@@ -222,7 +218,9 @@ test("move_page moves like the interface and refuses cycles", async () => {
     assert.equal(cycle.error, true);
     assert.match(cycle.text, /below one of its own sub-pages/);
   }
-  assert.match((await call(benWrite, "move_page", { pageId: parent, afterId: grandchild })).text, /below one of its own/);
+  const afterChild = await call(benWrite, "move_page", { pageId: parent, afterId: grandchild });
+  assert.equal(afterChild.error, true);
+  assert.match(afterChild.text, /below one of its own/);
   assert.equal((await one<{ parent_id: string | null }>("SELECT parent_id FROM pages WHERE id=?", parent))!.parent_id, null);
   // Below another page, with what is below it.
   const moved = await ok(benWrite, "move_page", { pageId: child, parentId: other });
@@ -274,7 +272,7 @@ test("trash_page and trash_record move to the trash, restorable", async () => {
 
   // Records.
   const db = await createPage(wid, teamSpace, ana.id, "Aufgaben", "database");
-  const { id: rid } = (await command(ana, { action: "row.create", pageId: db, cells: { title: "Weg" } })) as { id: string };
+  const { id: rid } = createdResult(await command(ana, { action: "row.create", pageId: db, cells: { title: "Weg" } }));
   const record = await ok(benWrite, "trash_record", { databaseId: db, recordId: rid });
   assert.equal(record.inTrash, true);
   assert.match(record.restore, /Restore/);
@@ -283,7 +281,7 @@ test("trash_page and trash_record move to the trash, restorable", async () => {
   await command(ben, { action: "row.trash.restore", trashId: rid });
   assert.ok(await one("SELECT 1 FROM rows WHERE id=?", rid));
   // Another person's private record stays.
-  const { id: privateId } = (await command(ana, { action: "row.create", pageId: db, cells: { title: "Privat" } })) as { id: string };
+  const { id: privateId } = createdResult(await command(ana, { action: "row.create", pageId: db, cells: { title: "Privat" } }));
   await run("UPDATE rows SET access='private' WHERE id=?", privateId);
   assert.equal((await call(benWrite, "trash_record", { databaseId: db, recordId: privateId })).error, true);
   assert.ok(await one("SELECT 1 FROM rows WHERE id=?", privateId));
@@ -312,7 +310,9 @@ test("set_task ticks, dates and assigns one task without replacing the text", as
   assert.match(after.markdown, /- \[x\] Angebot schicken 👤 :mention\[Ana\]\{user=[0-9a-f-]+\} 📅 2026-12-01/);
   assert.match(after.markdown, /Vorher \*\*fett\*\*/);
   // my_tasks of Ana names it with the same reference.
-  const mine = JSON.parse((await call(anaWrite, "my_tasks", { workspaceId: wid, includeDone: true })).text).tasks as { pageId: string; index: number; key: string; done: boolean }[];
+  const mine = mcpJson(await call(anaWrite, "my_tasks", { workspaceId: wid, includeDone: true }), z.object({
+    tasks: z.array(z.object({ pageId: z.string(), index: z.number(), key: z.string(), done: z.boolean() })),
+  })).tasks;
   const listed = mine.find((t) => t.pageId === page)!;
   assert.deepEqual([listed.index, listed.key, listed.done], [0, after.tasks[0].key, true]);
   // By index and key; unticked, date and assignee cleared.
@@ -330,7 +330,9 @@ test("set_task ticks, dates and assigns one task without replacing the text", as
   assert.equal(stale.error, true);
   assert.match(stale.text, /no longer the one/);
   // Unknown people, readers and locked pages are refused.
-  assert.match((await call(benWrite, "set_task", { pageId: page, index: 1, text: "Rechnung prüfen", assignee: "niemand@example.test" })).text, /no member/);
+  const unknownAssignee = await call(benWrite, "set_task", { pageId: page, index: 1, text: "Rechnung prüfen", assignee: "niemand@example.test" });
+  assert.equal(unknownAssignee.error, true);
+  assert.match(unknownAssignee.text, /no member/);
   assert.equal((await call(cleoWrite, "set_task", { pageId: page, index: 1, text: "Rechnung prüfen", done: true })).error, true);
   await run("UPDATE pages SET locked=1 WHERE id=?", page);
   assert.equal((await call(benWrite, "set_task", { pageId: page, index: 1, text: "Rechnung prüfen", done: true })).error, true);
@@ -339,7 +341,7 @@ test("set_task ticks, dates and assigns one task without replacing the text", as
 
   // A task in a record's document.
   const db = await createPage(wid, teamSpace, ana.id, "Projekte", "database");
-  const titleField = JSON.parse((await call(benWrite, "query_database", { databaseId: db })).text).fields[0].name as string;
+  const titleField = mcpJson(await call(benWrite, "query_database", { databaseId: db }), databaseQuery).fields[0].name;
   const record = await ok(benWrite, "create_record", { databaseId: db, properties: { [titleField]: "Mit Aufgabe" }, document: "- [ ] Im Datensatz" });
   const got = await ok(benWrite, "get_record", { databaseId: db, recordId: record.id });
   assert.equal(got.tasks[0].text, "Im Datensatz");
@@ -373,7 +375,7 @@ test("Markdown written through MCP keeps only images uploaded here; remote image
   assert.doesNotMatch(await html(created.id), /<img|evil\.example/);
   // A record's document.
   const db = await createPage(wid, teamSpace, ana.id, "Bilddaten", "database");
-  const titleField = JSON.parse((await call(benWrite, "query_database", { databaseId: db })).text).fields[0].name as string;
+  const titleField = mcpJson(await call(benWrite, "query_database", { databaseId: db }), databaseQuery).fields[0].name;
   const record = await ok(benWrite, "create_record", { databaseId: db, properties: { [titleField]: "Mit Bild" }, document: "![z](https://evil.example/c.gif)" });
   const doc = (await one<{ html: string }>("SELECT html FROM row_documents WHERE row_id=?", record.id))!.html;
   assert.doesNotMatch(doc, /<img|evil\.example/);

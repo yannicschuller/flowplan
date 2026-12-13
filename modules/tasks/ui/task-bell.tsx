@@ -13,7 +13,7 @@ import * as Dropdown from "@/modules/ui/ui/dropdown-menu";
 import { Bell, BellRinging, BellSlash, CalendarPlus, Check } from "@phosphor-icons/react";
 import { useLocale, useT } from "@/modules/i18n/ui/i18n";
 import { localeTag } from "@/modules/i18n/i18n";
-import { api } from "@/modules/ui/ui/ui";
+import { api, reportError } from "@/modules/ui/ui/ui";
 import { safeCollisionPadding } from "@/modules/ui/ui/safe-area";
 import { PAGE_REMINDERS_CHANGED, openPageReminder } from "@/modules/notifications/ui/page-reminder-open";
 import { reminderWhen } from "@/modules/notifications/ui/page-reminder";
@@ -48,27 +48,31 @@ const zone = () => {
 // The choices, for the bell's menu and the row's menu alike.
 export function useBellChoices(onError: (message: string) => void) {
   const t = useT();
-  const labels: Record<(typeof BELL_OFFSETS)[number], string> = {
+  const labels = {
     0: t("Zur Fälligkeit", "At the due time"),
     10: t("10 Min. vorher", "10 min before"),
     60: t("1 Std. vorher", "1 hour before"),
     1440: t("1 Tag vorher", "1 day before"),
-  };
+  } satisfies Record<(typeof BELL_OFFSETS)[number], string>;
   const changed = () => window.dispatchEvent(new Event(PAGE_REMINDERS_CHANGED));
   return (target: BellTarget): BellChoice[] => {
-    const set = async (at: Date) => {
+    const set = async (at: Date | null) => {
       try {
-        await api("/api/command", {
-          action: "pageReminder.set",
-          ...(target.reminder ? { id: target.reminder.id } : {}),
-          pageId: target.pageId,
-          rowId: target.rowId,
-          at: at.toISOString(),
-          timeZone: zone(),
-          note: target.note,
-        });
+        if (at) {
+          await api("/api/command", {
+            action: "pageReminder.set",
+            id: target.reminder?.id,
+            pageId: target.pageId,
+            rowId: target.rowId,
+            at: at.toISOString(),
+            timeZone: zone(),
+            note: target.note,
+          });
+        } else if (target.reminder) {
+          await api("/api/command", { action: "pageReminder.delete", id: target.reminder.id });
+        }
       } catch (e) {
-        onError((e as Error).message);
+        onError(e instanceof Error ? e.message : String(e));
       }
       changed();
     };
@@ -77,7 +81,7 @@ export function useBellChoices(onError: (message: string) => void) {
     for (const offset of BELL_OFFSETS) {
       const at = reminderLocalDate(target.due, offset);
       if (!at) continue;
-      choices.push({ key: `offset-${offset}`, label: labels[offset], checked: current === at.getTime(), run: () => void set(at) });
+      choices.push({ key: `offset-${offset}`, label: labels[offset], checked: current === at.getTime(), run: () => set(at).catch(reportError) });
     }
     choices.push({
       key: "custom",
@@ -88,18 +92,14 @@ export function useBellChoices(onError: (message: string) => void) {
           rowId: target.rowId,
           title: target.title,
           note: target.note,
-          ...(target.reminder ? { edit: { id: target.reminder.id, at: target.reminder.at, note: target.reminder.note } } : {}),
+          ...(!!target.reminder && { edit: { id: target.reminder.id, at: target.reminder.at, note: target.reminder.note } }),
         }),
     });
     if (target.reminder) {
-      const id = target.reminder.id;
       choices.push({
         key: "off",
         label: t("Erinnerung aus", "Reminder off"),
-        run: () =>
-          void api("/api/command", { action: "pageReminder.delete", id })
-            .catch((e) => onError((e as Error).message))
-            .then(changed),
+        run: () => set(null).catch(reportError),
       });
     }
     return choices;
@@ -144,8 +144,8 @@ export function TaskBell({
       </Dropdown.Trigger>
       <Dropdown.Portal>
         <Dropdown.Content className="dropdown my-task-bell-menu" align="end" sideOffset={4} collisionPadding={safeCollisionPadding()} aria-label={t("Erinnerung", "Reminder")}>
-          {paused && <p className="dropdown-hint muted max-w-[15rem] mt-1 mx-2.5 mb-1.5 text-sm">{pausedText(t)}</p>}
-          {!target.due && <p className="dropdown-hint muted max-w-[15rem] mt-1 mx-2.5 mb-1.5 text-sm">{t("Ohne Fälligkeit nur zu einer eigenen Zeit.", "Without a due date only at a time of your own.")}</p>}
+          {paused && <p className="dropdown-hint muted max-w-60 mt-1 mx-2.5 mb-1.5 text-sm">{pausedText(t)}</p>}
+          {!target.due && <p className="dropdown-hint muted max-w-60 mt-1 mx-2.5 mb-1.5 text-sm">{t("Ohne Fälligkeit nur zu einer eigenen Zeit.", "Without a due date only at a time of your own.")}</p>}
           {choicesOf(target).map((choice) => (
             <Dropdown.Item key={choice.key} className={choice.key === "off" ? "dropdown-item danger" : "dropdown-item"} onSelect={choice.run}>
               {choice.key === "off" ? <BellSlash aria-hidden="true" /> : choice.key === "custom" ? <CalendarPlus aria-hidden="true" /> : choice.checked ? <Check aria-hidden="true" /> : <Bell aria-hidden="true" />}

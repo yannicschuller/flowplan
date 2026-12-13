@@ -8,7 +8,6 @@ import { linksFromChips } from "@/modules/document-model/page-chip";
 import { withLookups, type Awaitable } from "@/modules/shared/resolve-ahead";
 import { readableDatabase } from "@/modules/record-access/visible-fields";
 import { readFileSync, statSync } from "node:fs";
-import { resolve } from "node:path";
 import { eq } from "drizzle-orm";
 import { all, one, transaction } from "@/modules/platform/db";
 import { orm } from "@/modules/platform/orm";
@@ -114,7 +113,7 @@ const MAX_FILE_BYTES = 25 * 1024 * 1024,
 export const recordWord = () => ct("Eintrag", "Record||database noun");
 const unavailable = () => ct("Nicht verfügbar", "Not available");
 
-const extensions: Record<string, string> = {
+const extensions = {
   "image/png": "png",
   "image/jpeg": "jpg",
   "image/gif": "gif",
@@ -122,7 +121,8 @@ const extensions: Record<string, string> = {
   "image/svg+xml": "svg",
   "image/avif": "avif",
 };
-export const imageExtension = (mime: string) => extensions[mime] || null;
+const isImageMime = (mime: string): mime is keyof typeof extensions => mime in extensions;
+export const imageExtension = (mime: string) => isImageMime(mime) ? extensions[mime] : null;
 export const fileId = (raw: string) => {
   const match = /^(?:https?:\/\/[^/]+)?\/api\/files\/([a-f0-9-]{36})(?:[?#].*)?$/i.exec(raw.trim());
   return match ? match[1] : null;
@@ -130,7 +130,7 @@ export const fileId = (raw: string) => {
 
 // Links an export keeps: web addresses, mail, and pages of Flowplan the
 // person may read (as absolute addresses); files only when readable.
-export function exportUrl(raw: string, readable: (idOrUrl: string) => unknown, pageUrl: (id: string) => string, file?: (raw: string) => unknown) {
+export function exportUrl(raw: string, readable: ExportContent["readable"], pageUrl: ExportContent["pageUrl"], file?: ExportContent["fileInfo"]) {
   const base = appUrl();
   let url: URL;
   try {
@@ -432,7 +432,7 @@ async function collect(user: Identity, options: ExportSelection): Promise<Collec
 
 // A property as plain text, like the Markdown export shows it.
 async function propertyText(
-  value: unknown,
+  value: Row["cells"][string],
   field: Field,
   data: { related: Record<string, Row[]>; relatedSchemas: Record<string, Field[]> },
   members: Map<string, string>,
@@ -461,7 +461,7 @@ async function propertyText(
   // Created and edited time as ISO 8601 instants, like dates with time.
   if (field.type === "created_at" || field.type === "updated_at") return cellText(sqlTimestampToIso(value));
   if (field.type === "checklist")
-    return (values as { text?: string; done?: boolean }[]).map((item) => `${item?.done ? "☑" : "☐"} ${item?.text || ""}`).join("\n");
+    return values.map((item) => `${item?.done ? "☑" : "☐"} ${item?.text || ""}`).join("\n");
   if (value === "#ACCESS") return unavailable();
   return cellText(value);
 }

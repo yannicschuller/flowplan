@@ -34,7 +34,7 @@ function openDb(): Promise<IDBDatabase | null> {
   if (opening) return opening;
   opening = new Promise((done) => {
     try {
-      if (typeof indexedDB === "undefined") return done(null);
+      if (globalThis.indexedDB === undefined) return done(null);
       const request = indexedDB.open(DB, 1);
       request.onupgradeneeded = () => {
         const db = request.result;
@@ -115,7 +115,7 @@ export async function pendingSessions(userId: string, pageId: string): Promise<S
   const db = await openDb();
   if (db) {
     try {
-      const all = (await result(db.transaction(SESSIONS).objectStore(SESSIONS).getAll())) as StoredSession[] | undefined;
+      const all = await result<StoredSession[]>(db.transaction(SESSIONS).objectStore(SESSIONS).getAll());
       for (const s of all || []) if (wanted(s)) found.set(s.id, s);
     } catch {}
   }
@@ -129,7 +129,7 @@ export async function sessionBlob(id: string, mime: string): Promise<Blob> {
   let stored: { seq: number; blob: Blob }[] = [];
   if (db) {
     try {
-      stored = ((await result(db.transaction(CHUNKS).objectStore(CHUNKS).index("session").getAll(id))) as typeof stored | undefined) || [];
+      stored = (await result<typeof stored>(db.transaction(CHUNKS).objectStore(CHUNKS).index("session").getAll(id))) || [];
     } catch {}
   }
   const inMemory = memory.chunks.get(id) || [];

@@ -1,5 +1,6 @@
 "use client";
-import { useDeferredValue, useEffect, useState } from "react";
+import { useSubscription } from "@/modules/ui/ui/effects";
+import { useDeferredValue, useState } from "react";
 // The search of a database view as it is applied to the records: the
 // field shows every letter at once, the records follow. In a large
 // database (SEARCH_INSTANT_ROWS records or more) filtering 70,000 records
@@ -17,9 +18,8 @@ export function useAppliedSearch(query: string, rows: number) {
   const [settled, setSettled] = useState(query);
   // Cleared: no older search comes back while the next one waits.
   if (!query && settled) setSettled("");
-  useEffect(() => {
-    if (!delay || !query) return;
-    const timer = setTimeout(() => setSettled(query), delay);
+  useSubscription(() => {
+    const timer = delay && query ? setTimeout(() => setSettled(query), delay) : undefined;
     return () => clearTimeout(timer);
   }, [query, delay]);
   return useDeferredValue(!delay || !query ? query : settled);

@@ -23,7 +23,7 @@ export async function fixedLanguage(userId: string): Promise<Locale | null> {
   await ensureCatalog(value);
   return value;
 }
-export async function setFixedLanguage(userId: string, value: unknown): Promise<Locale | null> {
+export async function setFixedLanguage(userId: string, value: Parameters<typeof isLocale>[0]): Promise<Locale | null> {
   const language = isLocale(value) ? value : null;
   await run("UPDATE users SET language=? WHERE id=?", language, userId);
   if (language) await rememberLocale(userId, language);

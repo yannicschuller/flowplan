@@ -1,3 +1,4 @@
+import { z } from "zod";
 // Limits for actions that reach people outside: invitations, shared pages
 // and their e-mails, AI requests, sign-up and reset attempts. Counted in
 // memory (one server process); a restart starts the count again, which is
@@ -21,6 +22,7 @@ import { HttpError } from "@/modules/platform/http-error";
 import { clusterMode, instanceId, redisPrefix } from "./cluster/config";
 import { onBus, publish, redis } from "./cluster/bus";
 import { callIpc, multiProcess } from "./cluster/processes";
+import { errorMessage } from "./error-message";
 
 const hits = new Map<string, number[]>();
 // Refused until (ms), from the shared count (cluster mode).
@@ -48,13 +50,18 @@ function block(key: string, until: number) {
     for (const [k, at] of blocked) if (at <= now) blocked.delete(k);
   }
 }
-const listening = globalThis as unknown as { flowplanLimitBus?: boolean };
+const listening: typeof globalThis & { flowplanLimitBus?: boolean } = globalThis;
+const limitMessage = z.object({
+  key: z.string(),
+  until: z.custom<number>((value) => Number.isFinite(value) || Number.isNaN(value) || value === Infinity || value === -Infinity),
+});
 function listen() {
   if (listening.flowplanLimitBus) return;
   listening.flowplanLimitBus = true;
   onBus("limit", (payload) => {
-    const { key, until } = payload as { key: string; until: number };
-    if (typeof key === "string" && typeof until === "number") block(key, until);
+    if (payload == null) throw new TypeError("Missing limit message");
+    const parsed = limitMessage.safeParse(payload);
+    if (parsed.success) block(parsed.data.key, parsed.data.until);
   });
 }
 
@@ -73,14 +80,14 @@ function share(key: string, max: number, windowMs: number, now: number) {
     })
     .catch((error) => {
       if (failures++ % 100 === 0)
-        console.error(clusterMode() ? "Rate limits: Redis unavailable, counting per instance" : "Rate limits: the supervisor did not answer, counting per process", (error as Error).message);
+        console.error(clusterMode() ? "Rate limits: Redis unavailable, counting per instance" : "Rate limits: the supervisor did not answer, counting per process", errorMessage(error));
     })
     .finally(() => pending.delete(job));
   pending.add(job);
 }
 // Waits for the shared counts sent so far (tests).
 export async function settleLimits() {
-  await Promise.all([...pending]);
+  await Promise.all(pending);
 }
 
 // Whether `key` may act again: at most `max` times within `windowMs`.

@@ -44,8 +44,7 @@ export function transformItem(item: InkItem, m: Affine): InkItem {
     const at = applyPoint(m, item);
     const turn = normalRotation((item.rotation || 0) + (Math.atan2(m.b, m.a) * 180) / Math.PI);
     const { rotation: _old, ...rest } = item;
-    void _old;
-    return { ...rest, x: round2(at.x), y: round2(at.y), size: round2(Math.min(400, Math.max(2, item.size * scale))), ...(turn ? { rotation: turn } : {}) };
+    return { ...rest, x: round2(at.x), y: round2(at.y), size: round2(Math.min(400, Math.max(2, item.size * scale))), ...(!!turn && { rotation: turn }) };
   }
   if (item.type === "image") return transformImage(item, m);
   const width = round2(Math.min(200, Math.max(0.1, item.width * scale)));
@@ -72,8 +71,7 @@ function transformImage(item: InkImage, m: Affine): InkImage {
   const c = applyPoint(m, { x: item.x + item.w / 2, y: item.y + item.h / 2 });
   const turn = normalRotation((Math.atan2(ux.y, ux.x) * 180) / Math.PI);
   const { rotation: _old, ...rest } = item;
-  void _old;
-  return { ...rest, x: round2(c.x - w / 2), y: round2(c.y - h / 2), w, h, ...(turn ? { rotation: turn } : {}) };
+  return { ...rest, x: round2(c.x - w / 2), y: round2(c.y - h / 2), w, h, ...(!!turn && { rotation: turn }) };
 }
 export const transformSelected = (items: InkItem[], ids: Set<string>, m: Affine) => items.map((item) => (ids.has(item.id) ? transformItem(item, m) : item));
 
@@ -105,7 +103,7 @@ export const CORNERS: Corner[] = ["nw", "ne", "sw", "se"];
 export function cornerPoint(box: Box, corner: Corner): XY {
   return { x: corner.endsWith("w") ? box.x : box.x + box.w, y: corner.startsWith("n") ? box.y : box.y + box.h };
 }
-const opposite = (corner: Corner): Corner => ((corner[0] === "n" ? "s" : "n") + (corner[1] === "w" ? "e" : "w")) as Corner;
+const opposite = (corner: Corner): Corner => `${corner[0] === "n" ? "s" : "n"}${corner[1] === "w" ? "e" : "w"}`;
 // The rotation handle: above the middle of the box, `offset` page units up.
 export const rotateHandlePoint = (box: Box, offset: number): XY => ({ x: box.x + box.w / 2, y: box.y - offset });
 

@@ -11,7 +11,8 @@
 // all-day events above the timed ones in the calendars (modules/mobile/mobile-
 // widgets.ts sortEvents) – then those with a time, by their start in the
 // person's time zone (dueMinutes); then the order above.
-import type { Field } from "@/modules/shared/types";
+import { isCellText } from "./empty-value";
+import type { Field, Row } from "@/modules/shared/types";
 
 export type OrderedTask = {
   due: string | null;
@@ -48,8 +49,8 @@ function clockIn(zone: string) {
 // or anything that is not a date value. An instant that falls on the day
 // before or after in the zone counts below 0 or from 1440 on, so it still
 // sorts by when it happens.
-export function dueMinutes(value: unknown, zone: string, day?: string): number | null {
-  if (typeof value !== "string") return null;
+export function dueMinutes(value: Row["cells"][string], zone: string, day?: string): number | null {
+  if (!isCellText(value)) return null;
   const wall = WALL.exec(value);
   if (wall) return (dayNumber(wall[1]) - dayNumber(day ?? wall[1])) * 1440 + Number(wall[2]) * 60 + Number(wall[3]);
   if (!ZONED.test(value)) return null;
@@ -131,10 +132,10 @@ export function priorityField(fields: readonly Field[]) {
   return fields.find((field) => field.type === "select" && PRIORITY_NAME.test(field.name.trim()));
 }
 
-export function priorityRank(field: Field | undefined, value: unknown): number | null {
+export function priorityRank(field: Field | undefined, value: Row["cells"][string]): number | null {
   if (!field) return null;
   const chosen = Array.isArray(value) ? value[0] : value;
-  if (typeof chosen !== "string" || !chosen) return null;
+  if (!isCellText(chosen) || !chosen) return null;
   const options = field.options ?? [];
   if (options.some((option) => level(option) !== null)) return level(chosen);
   const index = options.indexOf(chosen);

@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
@@ -23,7 +24,7 @@ test("the counted lists are complete and free of duplicates", () => {
   assert.equal(f.questionTypes, f.names.questionTypes.length);
   // Text languages: English (US) shares the English texts (#151),
   // Traditional Chinese has its own (#1057).
-  assert.equal(f.languages, new Set(Object.keys(f.names.languages).map((code) => textLocale(code as (typeof LOCALES)[number]))).size);
+  assert.equal(f.languages, new Set(Object.keys(f.names.languages).map((code) => textLocale(z.enum(LOCALES).parse(code)))).size);
   assert.equal(f.calloutTypes, f.names.calloutTypes.length);
   assert.equal(f.exportFormats, f.names.exportFormats.length);
   assert.equal(f.templateCategories, f.names.templateCategories.length);
@@ -42,7 +43,7 @@ test("every language has a catalogue and every catalogue a language", () => {
   // Catalogues still being translated are not offered yet (IN_TRANSLATION).
   // Every catalogue stays (upstream syncs, `pnpm run i18n`), offered or not (CATALOG_LOCALES).
   assert.deepEqual(catalogues, [...CATALOG_LOCALES.filter((code) => code !== "de" && textLocale(code) === code), ...IN_TRANSLATION].sort());
-  for (const code of IN_TRANSLATION) assert.ok(!(CATALOG_LOCALES as readonly string[]).includes(code), `${code} is offered and in translation`);
+  for (const code of IN_TRANSLATION) assert.ok(!CATALOG_LOCALES.some((locale) => locale === code), `${code} is offered and in translation`);
   for (const code of LOCALES) assert.ok(code === "de" || catalogues.includes(textLocale(code)), code);
   // The fork offers Japanese and English only.
   assert.deepEqual(LOCALES, ["ja", "en", "en-US"]);

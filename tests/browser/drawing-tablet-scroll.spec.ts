@@ -1,4 +1,6 @@
+import type { Editor } from "@tiptap/core";
 import { test, expect, type CDPSession, type Locator, type Page } from "@playwright/test";
+import { createdResult } from "../helpers/created-result";
 
 // A drawing block on an Android tablet with a stylus (as in the Android
 // app's web view, landscape):
@@ -21,13 +23,13 @@ const strokes = (scope: Locator) => scope.locator(".ink-strokes > g[clip-path] >
 async function setup(page: Page) {
   await page.request.post("/api/auth/demo", { headers: { origin } });
   const boot = await (await page.request.get("/api/bootstrap")).json();
-  const command = async (data: Record<string, unknown>) => {
+  const command = async <Input extends { action: string }>(data: Input) => {
     const response = await page.request.post("/api/command", { headers: { origin }, data });
     if (!response.ok()) throw new Error(await response.text());
     return response.json();
   };
   await command({ action: "profile.onboarded" });
-  return (await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title: `Tablet ${Date.now()}`, kind: "document" })).id as string;
+  return createdResult(await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title: `Tablet ${Date.now()}`, kind: "document" })).id;
 }
 async function openEditor(page: Page, id: string) {
   await page.goto(`/#page=${id}`);
@@ -38,7 +40,9 @@ async function openEditor(page: Page, id: string) {
 const insertLines = (page: Page, from: number, count: number) =>
   page.evaluate(
     ({ from, count }) => {
-      const editor = (document.querySelector(".ProseMirror") as unknown as { editor: { commands: { insertContent: (content: unknown) => boolean } } }).editor;
+      const root: (Element & { editor?: Editor }) | null = document.querySelector(".ProseMirror");
+      if (!root?.editor) throw new Error("Missing ProseMirror editor");
+      const editor = root.editor;
       editor.commands.insertContent(Array.from({ length: count }, (_, i) => ({ type: "paragraph", content: [{ type: "text", text: `Zeile ${from + i}` }] })));
     },
     { from, count },
@@ -82,7 +86,12 @@ test("while drawing on a tablet, no touch scrolls the page; two fingers on the b
   const scroller = page.locator(".main-scroll");
   await scroller.evaluate((el) => (el.scrollTop = 40));
   const scrollTop = () => scroller.evaluate((el) => el.scrollTop);
-  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+  await page.evaluate(() => {
+    const active: (Element & { blur?(): void }) | null = document.activeElement;
+    if (active === null) return;
+    if (active.blur === undefined) throw new TypeError("Active element cannot blur");
+    return active.blur();
+  });
   await block.getByRole("button", { name: "Zeichnen" }).tap();
   await expect(block).toHaveClass(/is-active/);
   await expect(page.locator(".ink-shield")).toHaveCount(1);

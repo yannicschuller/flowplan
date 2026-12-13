@@ -78,7 +78,7 @@ test("free text, links and long values stay text; uniform numbers and dates are 
 test("an imported vault creates selects and multi-selects whose options hold every value", async () => {
   const uid = id();
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, "types", "types@example.test");
-  const owner = { id: uid, name: "types", email: "types@example.test", groups: [], isAdmin: false, disabled: 0, created_at: "" } as Identity;
+  const owner: Identity = { id: uid, name: "types", email: "types@example.test", groups: [], isAdmin: false, disabled: 0, created_at: "" };
   const wid = await createWorkspace(owner.id, "Typen");
   const space = (await bootstrap(owner, wid)).spaces[0].id;
   const note = (front: string) => Buffer.from(`---\n${front}\n---\nText\n`);

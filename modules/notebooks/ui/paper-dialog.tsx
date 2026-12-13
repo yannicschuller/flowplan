@@ -9,7 +9,7 @@
 // built-in templates the workspace's own ones ("Eigene", "Vorlage
 // hinzufügen …", modules/notebooks/ui/custom-paper.tsx); choosing a built-in
 // one clears an own template.
-import { useEffect, useId, useState } from "react";
+import { useId, useState } from "react";
 import { Check } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { Modal } from "@/modules/ui/ui/ui";
@@ -66,13 +66,15 @@ export function PaperDialog({
   // The own template chosen in this dialog (its picture for the preview).
   const [own, setOwn] = useState<TemplateEntry | null>(null);
   const noteId = useId();
-  useEffect(() => {
-    if (!open) return;
-    setDraft(paper);
-    setOwn(null);
-    setScope("sheet");
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open]);
+  const [wasOpen, setWasOpen] = useState(open);
+  if (wasOpen !== open) {
+    setWasOpen(open);
+    if (open) {
+      setDraft(paper);
+      setOwn(null);
+      setScope("sheet");
+    }
+  }
   const size = paperSize(draft);
   const ownChosen = own && draft.image?.template === own.id ? own : null;
   const ownName = draft.image ? ownChosen?.name || draft.image.name || t("Eigene Vorlage", "Own template") : null;
@@ -138,11 +140,11 @@ export function PaperDialog({
   };
   return (
     <Modal open={open} onClose={onClose} title={t("Papier", "Paper")} subtitle={sheetCount > 1 ? t(`${sheetCount} Blätter`, `${sheetCount} sheets`) : t(`Blatt ${sheetNumber}`, `Sheet ${sheetNumber}`)} className="notebook-paper-dialog" sheet>
-      <div className="paper-dialog-body [display:grid]">
+      <div className="paper-dialog-body display-grid">
         <figure className="paper-dialog-preview" aria-hidden="true">
           <span className={`paper-dialog-sheet${draft.color === "dark" ? " is-dark" : ""}`} style={{ aspectRatio: `${size.width} / ${size.height}` }}>
             {draft.image ? (
-              <PaperImageLayer image={{ ...draft.image, ...(ownChosen ? { kind: ownChosen.kind, width: ownChosen.width, height: ownChosen.height } : {}) }} src={ownChosen?.url} size={size} width={210} eager />
+              <PaperImageLayer image={{ ...draft.image, ...(!!ownChosen && { kind: ownChosen.kind, width: ownChosen.width, height: ownChosen.height }) }} src={ownChosen?.url} size={size} width={210} eager />
             ) : (
               <PaperSvg layout={paperLayout(draft)} thumb={PREVIEW} />
             )}
@@ -152,8 +154,8 @@ export function PaperDialog({
             {[draft.size === "custom" ? `${mm(custom.width)} × ${mm(custom.height)} mm` : sizeName(draft.size), orientationName(draft.orientation), colorName(draft.color)].join(" · ")}
           </figcaption>
         </figure>
-        <div className="paper-dialog-main [display:grid] gap-fixed-20 min-w-[0]">
-          <fieldset className="paper-dialog-section [display:grid] gap-fixed-8 min-w-[0] m-[0] p-[0] [border:0]">
+        <div className="paper-dialog-main display-grid gap-fixed-20 min-w-[0]">
+          <fieldset className="paper-dialog-section display-grid gap-fixed-8 min-w-[0] m-[0] p-[0] [border:0]">
             <legend>{t("Vorlage", "Template")}</legend>
             <div className="paper-dialog-templates gap-fixed-8">
               {PAPER_TEMPLATES.map((template) => (
@@ -181,7 +183,7 @@ export function PaperDialog({
               onError={onError || (() => {})}
             />
           )}
-          <div className="paper-dialog-section [display:grid] gap-fixed-8 min-w-[0] m-[0] p-[0] [border:0]">
+          <div className="paper-dialog-section display-grid gap-fixed-8 min-w-[0] m-[0] p-[0] [border:0]">
             <h3 className="paper-dialog-legend m-[0]">{t("Blatt", "Sheet")}</h3>
             <div className="paper-dialog-group">
               <div className="paper-dialog-row flex flex-wrap items-center justify-between">
@@ -191,7 +193,8 @@ export function PaperDialog({
                   aria-label={t("Format", "Size||paper")}
                   value={draft.size}
                   onChange={(e) => {
-                    const size = e.target.value as Paper["size"];
+                    const size = PAPER_SIZES.find((value) => value === e.target.value);
+                    if (!size) return;
                     setDraft(size === "custom" ? { ...draft, size, custom } : { ...draft, size });
                   }}
                 >
@@ -252,7 +255,7 @@ export function PaperDialog({
               </div>
             </div>
           </div>
-          <fieldset className="paper-dialog-section [display:grid] gap-fixed-8 min-w-[0] m-[0] p-[0] [border:0]" aria-describedby={noteId}>
+          <fieldset className="paper-dialog-section display-grid gap-fixed-8 min-w-[0] m-[0] p-[0] [border:0]" aria-describedby={noteId}>
             <legend>{t("Anwenden auf", "Apply to")}</legend>
             <div className="paper-dialog-scopes">
               {scopes.map((s) => (
@@ -260,7 +263,7 @@ export function PaperDialog({
                   <input type="radio" name="notebook-scope" checked={scope === s.value} onChange={() => setScope(s.value)} />
                   <span className="paper-dialog-scope-short">{s.short}</span>
                   <span className="paper-dialog-scope-long">{s.long}</span>
-                  <span className="paper-dialog-scope-note [grid-column:2] [font-size:var(--text-md)] [font-weight:400] text-muted-foreground">{s.note}</span>
+                  <span className="paper-dialog-scope-note col-2 [font-size:var(--text-md)] [font-weight:400] text-muted-foreground">{s.note}</span>
                 </label>
               ))}
             </div>
@@ -270,7 +273,7 @@ export function PaperDialog({
           </fieldset>
         </div>
       </div>
-      <div className="paper-dialog-foot [position:sticky] z-5 bottom-[0] flex justify-end gap-fixed-9 m-[theme(--spacing-fixed-18)_calc(-1_*_var(--pd-x))_0] [border-top:theme(--spacing-fixed-1)_solid_var(--border)] [background:var(--modal-bg,_var(--bg))]">
+      <div className="paper-dialog-foot position-sticky z-5 bottom-[0] flex justify-end gap-fixed-9 m-[theme(--spacing-fixed-18)_calc(-1*var(--pd-x))_0] [border-top:theme(--spacing-fixed-1)_solid_var(--border)] [background:var(--modal-bg,_var(--bg))]">
         <button type="button" className="button" onClick={onClose}>
           {t("Abbrechen", "Cancel")}
         </button>

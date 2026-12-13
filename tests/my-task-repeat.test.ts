@@ -10,6 +10,7 @@ import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Identity } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-my-task-repeat-"));
 const { run, id, one } = await import("../modules/platform/db");
 const { createWorkspace } = await import("../modules/workspaces/seed");
@@ -25,7 +26,7 @@ const read = (path: string) => readFileSync(new URL(`../${path}`, import.meta.ur
 const person = async (name: string) => {
   const uid = id();
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${name}@example.test`);
-  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" } as Identity;
+  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" } satisfies Identity;
 };
 
 /* ---------- The dialog's model ---------- */
@@ -98,7 +99,7 @@ const ben = await person("Ben");
 const wid = await createWorkspace(anna.id, "Team");
 await run("INSERT INTO members(workspace_id,user_id,role) VALUES(?,?,?)", wid, ben.id, "viewer");
 const space = (await bootstrap(anna, wid)).spaces[0].id;
-const pageId = ((await command(anna, { action: "page.create", workspaceId: wid, spaceId: space, title: "Haushalt", kind: "document" })) as { id: string }).id;
+const pageId = createdResult(await command(anna, { action: "page.create", workspaceId: wid, spaceId: space, title: "Haushalt", kind: "document" })).id;
 const sync = async (html: string) => {
   const generation = String((await one<{ generation: string }>("SELECT generation FROM documents WHERE page_id=?", pageId))!.generation);
   await run("UPDATE documents SET state=NULL,html='' WHERE page_id=?", pageId);
@@ -145,7 +146,7 @@ test("a task's rule: read-only people, locked pages and bad rules are refused", 
 });
 
 test("records: the rule, its property and whether it may be set; row.repeat with the dialog's payload", async () => {
-  const db = ((await command(anna, { action: "page.create", workspaceId: wid, spaceId: space, title: "Aufgaben", kind: "database" })) as { id: string }).id;
+  const db = createdResult(await command(anna, { action: "page.create", workspaceId: wid, spaceId: space, title: "Aufgaben", kind: "database" })).id;
   const version = Number((await one<{ version: number }>("SELECT version FROM databases WHERE page_id=?", db))!.version);
   const views = JSON.parse(String((await one<{ views: string }>("SELECT views FROM databases WHERE page_id=?", db))!.views));
   await command(anna, {
@@ -183,7 +184,7 @@ test("records: the rule, its property and whether it may be set; row.repeat with
 });
 
 test("records without a due date property cannot get a rule here", async () => {
-  const db = ((await command(anna, { action: "page.create", workspaceId: wid, spaceId: space, title: "Ohne Datum", kind: "database" })) as { id: string }).id;
+  const db = createdResult(await command(anna, { action: "page.create", workspaceId: wid, spaceId: space, title: "Ohne Datum", kind: "database" })).id;
   const version = Number((await one<{ version: number }>("SELECT version FROM databases WHERE page_id=?", db))!.version);
   const views = JSON.parse(String((await one<{ views: string }>("SELECT views FROM databases WHERE page_id=?", db))!.views));
   await command(anna, {

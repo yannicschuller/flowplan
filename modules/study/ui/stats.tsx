@@ -100,7 +100,7 @@ function Heatmap({ stats }: { stats: StudyStatsData }) {
 
 function StudyStats({ stats }: { stats: StudyStatsData }) {
   const t = useT();
-  const short = new Intl.DateTimeFormat(LOCALE_TAG, { day: "numeric", month: "numeric", timeZone: "UTC" });
+  const short = new Intl.DateTimeFormat(LOCALE_TAG, { day: "numeric", month: "numeric", year: "numeric", timeZone: "UTC" });
   const long = (date: Date) => displayWeekdayDate(date, LOCALE_TAG, "long", "UTC");
   const month = stats.retention.find((r) => r.days === 30);
   const monthReviews = month?.reviews || 0;

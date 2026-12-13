@@ -5,8 +5,10 @@
 // by the server, also through the API and MCP); what exists stays readable
 // and editable. Members see the same cards, read-only. Blocks the
 // administration switched off for the instance show greyed.
-import { useEffect, useRef, useState } from "react";
-import { moduleShownIn, type FeatureModule } from "@/modules/instance/feature-modules";
+import { useCallback, useRef, useState } from "react";
+import { z } from "zod";
+import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
+import { hiddenModulesOf, moduleShownIn, type FeatureModule } from "@/modules/instance/feature-modules";
 import { resolveLevels } from "@/modules/feature-modules/feature-levels";
 import { listDelta } from "@/modules/shared/list-delta";
 import { setWorkspaceModulesOff, useFeatureModules, useHiddenModules } from "@/modules/feature-modules/feature-modules-client";
@@ -14,14 +16,16 @@ import { api } from "@/modules/ui/ui/ui";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { FeatureCards, useFeatureCounts } from "@/modules/feature-modules/ui/feature-cards";
 import { SettingGroup, SettingRow } from "@/modules/settings-kit/ui/settings-ui";
-import { SaveState, useSaveState } from "@/modules/ui/ui/form-primitives";
-import { useUserSettings } from "../user-context";
+import { SaveState } from "@/modules/ui/ui/form-primitives";
+import { useSettingsSave, useUserSettings } from "../user-context";
+
+const savedModules = z.object({ workspaceOff: z.unknown(), workspaceOffBy: z.string().nullish() });
 
 export default function WorkspaceFeaturesSection() {
   const t = useT();
   const { boot, mutate, owner } = useUserSettings();
   const state = useFeatureModules();
-  const [status, run] = useSaveState();
+  const [status, , run] = useSettingsSave();
   const [local, setLocal] = useState<FeatureModule[] | null>(null);
   const queue = useRef<Promise<unknown>>(Promise.resolve());
   const workspaceId = boot.workspace.id;
@@ -33,13 +37,13 @@ export default function WorkspaceFeaturesSection() {
     // Only what changed (#945): merged on the server into the list as it is
     // stored, so a change another owner or tab made meanwhile stays.
     const { hide: turnOff, show: turnOn } = listDelta(before, next);
-    void run(async () => {
-      const done = queue.current.then(() => mutate({ action: "workspace.modules", workspaceId, turnOff, turnOn }));
-      queue.current = done.catch(() => undefined);
+    const previous = queue.current;
+    queue.current = run(async () => {
+      await previous;
       try {
-        const saved = (await done) as { workspaceOff: FeatureModule[]; workspaceOffBy: string | null };
+        const saved = savedModules.parse(await mutate({ action: "workspace.modules", workspaceId, turnOff, turnOn }));
         // Every entry point of this browser follows at once.
-        setWorkspaceModulesOff(saved.workspaceOff, saved.workspaceOffBy);
+        setWorkspaceModulesOff(hiddenModulesOf(saved.workspaceOff), saved.workspaceOffBy);
         setLocal(null);
       } catch (e) {
         setLocal(before);
@@ -75,22 +79,20 @@ export default function WorkspaceFeaturesSection() {
 // while the chat is on; the others see the choice read-only.
 const RETENTION_CHOICES = [30, 90, 180, 365, 730, 1825] as const;
 function ChatRetention({ workspaceId }: { workspaceId: string }) {
+  const chatOn = moduleShownIn(useHiddenModules(), "chat");
+  return chatOn ? <RetentionSetting key={workspaceId} workspaceId={workspaceId} /> : null;
+}
+
+type Retention = { retentionDays: number | null; mayChange: boolean };
+function RetentionSetting({ workspaceId }: { workspaceId: string }) {
   const t = useT();
   const { mutate } = useUserSettings();
-  const chatOn = moduleShownIn(useHiddenModules(), "chat");
-  const [state, setState] = useState<{ retentionDays: number | null; mayChange: boolean } | null>(null);
-  const [status, run] = useSaveState();
-  useEffect(() => {
-    if (!chatOn) return setState(null);
-    let live = true;
-    void api<{ retentionDays: number | null; mayChange: boolean }>(`/api/chat/retention?workspace=${encodeURIComponent(workspaceId)}`)
-      .then((r) => live && setState(r))
-      .catch(() => live && setState(null));
-    return () => {
-      live = false;
-    };
-  }, [chatOn, workspaceId]);
-  if (!chatOn || !state) return null;
+  const [state, setState] = useState<Retention | null>(null);
+  const [status, run] = useSettingsSave();
+  const load = useCallback((signal: AbortSignal) =>
+    api<Retention>(`/api/chat/retention?workspace=${encodeURIComponent(workspaceId)}`, undefined, {}, signal), [workspaceId]);
+  useAbortableTask(load, { onSuccess: setState, onError: () => setState(null) });
+  if (!state) return null;
   const label = (days: number) =>
     days % 365 === 0 ? (days === 365 ? t("1 Jahr", "1 year") : t(`${days / 365} Jahre`, `${days / 365} years`)) : t(`${days} Tage`, `${days} days`);
   const choices: number[] = [...RETENTION_CHOICES];
@@ -99,7 +101,7 @@ function ChatRetention({ workspaceId }: { workspaceId: string }) {
     const days = value === "" ? null : Number(value);
     const before = state;
     setState({ ...state, retentionDays: days });
-    void run(async () => {
+    run(async () => {
       try {
         await mutate({ action: "chat.retention", workspaceId, days });
       } catch (e) {

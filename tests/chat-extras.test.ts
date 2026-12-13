@@ -3,8 +3,11 @@
 // erinnern", read receipts in direct conversations (each person switches
 // them off for both ways), and encrypted channel names with notifications
 // that only say "Neue Nachricht".
+import { z } from "zod";
+import { createdResult } from "./helpers/created-result";
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { isZodRejection, rejectionStatus } from "./helpers/rejection";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -18,18 +21,18 @@ const chat = { ...(await import("../modules/chat/chat")), ...(await import("../m
 const extras = await import("../modules/chat/chat-extras");
 const { localizedMessage } = await import("../modules/i18n/i18n-errors");
 
-async function account(name: string) {
+async function account(name: string): Promise<Identity> {
   const uid = id();
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${name.toLowerCase()}@example.test`);
-  return { id: uid, name, email: `${name.toLowerCase()}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" } as Identity;
+  return { id: uid, name, email: `${name.toLowerCase()}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" };
 }
-const act = async (as: Identity, input: Record<string, unknown>) => (await api.command(as, input)) as Record<string, unknown> & { id: string };
-const status = async (fn: () => unknown) => {
+const act = async <Input extends { action: string }>(as: Identity, input: Input) => await api.command(as, input);
+const status = async <T>(fn: () => T) => {
   try {
     await fn();
     return 200;
   } catch (e) {
-    return (e as { status?: number }).status ?? ((e as Error).name === "ZodError" ? 400 : String(e));
+    return rejectionStatus(e) ?? (isZodRejection(e) ? 400 : "Missing rejection status");
   }
 };
 const olga = await account("Olga"),
@@ -41,8 +44,10 @@ await run("INSERT INTO members VALUES(?,?,?)", wid, vera.id, "viewer");
 await act(olga, { action: "workspace.modules", workspaceId: wid, turnOn: ["chat"] });
 const team = (await one<{ id: string }>("SELECT id FROM spaces WHERE workspace_id=? ORDER BY name LIMIT 1", wid))!.id;
 const general = async (as: Identity, spaceId = team) => (await chat.listChannels(as, wid)).channels.find((c) => c.general && c.spaceId === spaceId)!;
+const pins = z.object({ pinned: z.array(z.string()) });
+const sentMessage = z.object({ message: z.object({ id: z.string(), seq: z.number() }) });
 const send = async (as: Identity, channelId: string, text: string) =>
-  ((await act(as, { action: "chat.send", channelId, text })) as unknown as { message: { id: string; seq: number } }).message;
+  sentMessage.parse(await act(as, { action: "chat.send", channelId, text })).message;
 
 test("schema 171: the chat's extras", async () => {
   assert.ok(SCHEMA_VERSION >= 171);
@@ -55,17 +60,17 @@ test("schema 171: the chat's extras", async () => {
 test("pins: who may post pins, the list comes with the messages", async () => {
   const g = await general(ed);
   const m = await send(ed, g.id, "Bitte lesen");
-  assert.deepEqual((await act(vera, { action: "chat.pin", messageId: m.id })).pinned, [m.id]);
+  assert.deepEqual(pins.parse(await act(vera, { action: "chat.pin", messageId: m.id })).pinned, [m.id]);
   assert.deepEqual((await chat.channelMessages(olga, { channelId: g.id })).pinned, [m.id]);
-  assert.deepEqual((await act(ed, { action: "chat.pin", messageId: m.id, on: false })).pinned, []);
+  assert.deepEqual(pins.parse(await act(ed, { action: "chat.pin", messageId: m.id, on: false })).pinned, []);
 });
 
 test("messages sent later go as their writer, once, and lapse without the right", async () => {
   const g = await general(ed);
   const now = Date.now();
   assert.equal(await status(() => act(ed, { action: "chat.schedule", channelId: g.id, text: "zu früh", sendAt: now })), 400);
-  const planned = await act(ed, { action: "chat.schedule", channelId: g.id, text: "Guten Morgen <@" + vera.id + ">", sendAt: now + 120_000 });
-  const later = await act(vera, { action: "chat.schedule", channelId: g.id, text: "Nie", sendAt: now + 120_000 });
+  const planned = createdResult(await act(ed, { action: "chat.schedule", channelId: g.id, text: "Guten Morgen <@" + vera.id + ">", sendAt: now + 120_000 }));
+  const later = createdResult(await act(vera, { action: "chat.schedule", channelId: g.id, text: "Nie", sendAt: now + 120_000 }));
   assert.equal((await extras.scheduledMessages(ed, g.id)).scheduled.length, 1);
   // Vera loses the space before it is due.
   await run("DELETE FROM members WHERE workspace_id=? AND user_id=?", wid, vera.id);
@@ -78,18 +83,18 @@ test("messages sent later go as their writer, once, and lapse without the right"
   assert.ok(!(await one("SELECT 1 FROM chat_messages WHERE id=?", later.id)));
   await run("INSERT INTO members VALUES(?,?,?)", wid, vera.id, "viewer");
   // Cancelling: only one's own.
-  const again = await act(ed, { action: "chat.schedule", channelId: g.id, text: "x", sendAt: now + 600_000 });
+  const again = createdResult(await act(ed, { action: "chat.schedule", channelId: g.id, text: "x", sendAt: now + 600_000 }));
   assert.equal(await status(() => act(olga, { action: "chat.schedule.cancel", id: again.id })), 404);
-  assert.equal((await act(ed, { action: "chat.schedule.cancel", id: again.id })).ok, true);
+  assert.equal(z.object({ ok: z.boolean() }).parse(await act(ed, { action: "chat.schedule.cancel", id: again.id })).ok, true);
 });
 
 test("a message sent later whose file can no longer be attached lapses whole, not without the file", async () => {
   const g = await general(ed);
   const now = Date.now();
-  const page = (await act(ed, { action: "page.create", workspaceId: wid, spaceId: team, title: "Unterlagen" })).id;
+  const page = createdResult(await act(ed, { action: "page.create", workspaceId: wid, spaceId: team, title: "Unterlagen" })).id;
   const fileId = id();
   await run("INSERT INTO files(id,page_id,name,mime,size,created_by) VALUES(?,?,?,?,?,?)", fileId, page, "plan.pdf", "application/pdf", 3, ed.id);
-  const planned = await act(ed, { action: "chat.schedule", channelId: g.id, text: "Der Plan", attachments: [fileId], sendAt: now + 120_000 });
+  const planned = createdResult(await act(ed, { action: "chat.schedule", channelId: g.id, text: "Der Plan", attachments: [fileId], sendAt: now + 120_000 }));
   // The file's page is protected before the message is due.
   await run("UPDATE pages SET protected_at=? WHERE id=?", "2026-12-01 00:00:00", page);
   assert.equal(await extras.sendScheduledMessages(now + 130_000), 0);
@@ -97,7 +102,7 @@ test("a message sent later whose file can no longer be attached lapses whole, no
 });
 
 test("a message sent later in an encrypted space takes only a well-formed ciphertext", async () => {
-  const vault = (await act(olga, { action: "space.create", workspaceId: wid, name: "Tresor später" })).id;
+  const vault = createdResult(await act(olga, { action: "space.create", workspaceId: wid, name: "Tresor später" })).id;
   await run("UPDATE spaces SET encrypted=1 WHERE id=?", vault);
   const channelId = id();
   const nameCipher = JSON.stringify({ v: 1, d: Buffer.from("name").toString("base64") });
@@ -106,7 +111,7 @@ test("a message sent later in an encrypted space takes only a well-formed cipher
   const cipher = await e2ee.encryptChat(await e2ee.newSpaceKey(1), channelId, id(), "Später");
   const sendAt = Date.now() + 120_000;
   assert.equal(await status(() => act(olga, { action: "chat.schedule", channelId, cipher: "nicht verschlüsselt", sendAt })), 400);
-  assert.equal(typeof (await act(olga, { action: "chat.schedule", channelId, cipher, sendAt })).id, "string");
+  createdResult(await act(olga, { action: "chat.schedule", channelId, cipher, sendAt }));
 });
 
 test("reminders become a notification about the message while it can be read", async () => {
@@ -123,7 +128,7 @@ test("reminders become a notification about the message while it can be read", a
 });
 
 test("read receipts in direct conversations, off for both ways per person", async () => {
-  const dm = (await act(ed, { action: "chat.dm.open", workspaceId: wid, userIds: [vera.id] })).id;
+  const dm = createdResult(await act(ed, { action: "chat.dm.open", workspaceId: wid, userIds: [vera.id] })).id;
   const m = await send(ed, dm, "Hallo");
   await act(vera, { action: "chat.read", channelId: dm, seq: m.seq });
   assert.deepEqual((await chat.channelInfo(ed, dm)).receipts, [{ userId: vera.id, seq: m.seq }]);
@@ -134,7 +139,7 @@ test("read receipts in direct conversations, off for both ways per person", asyn
 });
 
 test("encrypted spaces: channel names encrypted, notifications say only 'Neue Nachricht'", async () => {
-  const vault = (await act(olga, { action: "space.create", workspaceId: wid, name: "Tresor" })).id;
+  const vault = createdResult(await act(olga, { action: "space.create", workspaceId: wid, name: "Tresor" })).id;
   await run("UPDATE spaces SET encrypted=1 WHERE id=?", vault);
   const cipher = JSON.stringify({ v: 1, d: Buffer.from("name").toString("base64") });
   assert.equal(await status(() => act(olga, { action: "chat.channel.create", spaceId: vault, name: "Klartext" })), 400);
@@ -151,7 +156,7 @@ test("encrypted spaces: channel names encrypted, notifications say only 'Neue Na
 });
 
 test("administrators: chat on in new workspaces, or now in all of them", async () => {
-  const admin = { ...(await account("Admin")), isAdmin: true } as Identity;
+  const admin: Identity = { ...(await account("Admin")), isAdmin: true };
   const { saveInstanceSettings } = await import("../modules/instance/instance-settings");
   const before = await createWorkspace(olga.id, "Ohne");
   assert.equal((await one<{ modules_on: string | null }>("SELECT modules_on FROM workspaces WHERE id=?", before))!.modules_on, null);
@@ -160,13 +165,13 @@ test("administrators: chat on in new workspaces, or now in all of them", async (
   assert.equal((await one<{ modules_on: string }>("SELECT modules_on FROM workspaces WHERE id=?", fresh))!.modules_on, '["chat"]');
   await saveInstanceSettings({ chatDefault: false });
   assert.equal(await status(() => act(olga, { action: "admin.chatOnAll" })), 403);
-  const result = (await act(admin, { action: "admin.chatOnAll" })) as unknown as { changed: number };
+  const result = z.object({ changed: z.number() }).parse(await act(admin, { action: "admin.chatOnAll" }));
   assert.ok(result.changed >= 1);
   assert.equal((await chat.listChannels(olga, before)).enabled, true);
 });
 
 test("account merge and deletion take pins, messages sent later and reminders along", async () => {
-  const admin = { ...(await account("Admin2")), isAdmin: true } as Identity;
+  const admin: Identity = { ...(await account("Admin2")), isAdmin: true };
   const { mergeAccounts } = await import("../modules/auth/account-merge");
   const { deleteAccount } = await import("../modules/auth/account-deletion");
   const { transaction } = await import("../modules/platform/db");
@@ -178,7 +183,7 @@ test("account merge and deletion take pins, messages sent later and reminders al
   await run("INSERT INTO members VALUES(?,?,?)", wid, twin.id, "editor");
   const pinned = await send(olga, g.id, "Angepinnt");
   await act(twin, { action: "chat.pin", messageId: pinned.id });
-  const planned = await act(twin, { action: "chat.schedule", channelId: g.id, text: "Später", sendAt: now + 600_000 });
+  const planned = createdResult(await act(twin, { action: "chat.schedule", channelId: g.id, text: "Später", sendAt: now + 600_000 }));
   await act(twin, { action: "chat.remind", messageId: pinned.id, at: now + 600_000 });
   await mergeAccounts(admin, twin.id, ed.id);
   assert.equal((await one<{ pinned_by: string }>("SELECT pinned_by FROM chat_messages WHERE id=?", pinned.id))!.pinned_by, ed.id);

@@ -5,6 +5,7 @@
 // decks → databases with a "Deck" property, the learning state replayed
 // through FSRS for the person importing, and the .apkg export read back.
 import { test } from "node:test";
+import { z } from "zod";
 import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -12,6 +13,7 @@ import { join } from "node:path";
 import { randomUUID } from "node:crypto";
 import type { Identity } from "../modules/shared/types";
 import { ankiPackage, sampleFixture, BASIC, CLOZE, OCCLUSION, REVERSED, TYPED, VOCAB, PNG } from "./helpers/anki-fixture";
+import { createdResult } from "./helpers/created-result";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-anki-"));
 const { id, run, one, all } = await import("../modules/platform/db");
@@ -40,28 +42,46 @@ const boot = await bootstrap(owner, wid);
 const space = boot.spaces[0].id;
 await run("INSERT INTO members(workspace_id,user_id,role) VALUES(?,?,?)", wid, reader.id, "viewer");
 const zone = "Europe/Berlin";
+const previewResult = z.object({
+  anki: z.object({
+    decks: z.array(z.object({ name: z.string(), notes: z.number(), subdecks: z.array(z.string()) })),
+    reviews: z.number(), suspended: z.number(), suspendedNew: z.number(), databases: z.number(),
+    media: z.object({ missing: z.number() }),
+    notetypes: z.array(z.object({
+      name: z.string(), samples: z.array(z.object({ front: z.string() })), mapping: z.object({ type: z.string() }),
+    })),
+  }),
+});
+const imported = z.object({ reviews: z.number() });
+function configured(queue: Awaited<ReturnType<typeof studyQueue>>) {
+  assert.equal(queue.configured, true);
+  return queue;
+}
+function noteType(fixture: typeof BASIC, stock: number, cloze: boolean) {
+  return { ...fixture, id: String(fixture.id), cloze, stock };
+}
 
 test("note types become card types; templates tell the sides of own ones", () => {
-  assert.equal(ankiKind(BASIC as never), "basic");
-  assert.equal(ankiKind(REVERSED as never), "reversed");
-  assert.equal(ankiKind(CLOZE as never), "cloze");
-  assert.equal(ankiKind(TYPED as never), "typed");
-  assert.equal(ankiKind({ ...OCCLUSION, stock: 6 } as never), "occlusion");
-  assert.equal(ankiKind({ ...OCCLUSION, stock: 0 } as never), "occlusion", "by its name too");
-  assert.equal(ankiKind(VOCAB as never), "custom");
+  assert.equal(ankiKind(noteType(BASIC, 0, false)), "basic");
+  assert.equal(ankiKind(noteType(REVERSED, 0, false)), "reversed");
+  assert.equal(ankiKind(noteType(CLOZE, 0, true)), "cloze");
+  assert.equal(ankiKind(noteType(TYPED, 0, false)), "typed");
+  assert.equal(ankiKind(noteType(OCCLUSION, 6, true)), "occlusion");
+  assert.equal(ankiKind(noteType(OCCLUSION, 0, true)), "occlusion", "by its name too");
+  assert.equal(ankiKind(noteType(VOCAB, 0, false)), "custom");
   assert.equal(ankiKind({ name: "Mein Typ", cloze: false, stock: 2, templates: [] }), "reversed", "the stock kind of schema 18 wins over the name");
   assert.deepEqual(templateRefs("{{#Hint}}{{hint:Hint}}{{/Hint}} {{text:Front}} {{FrontSide}} {{type:Back}} {{! Kommentar}}"), [
     { name: "Hint", filter: "hint" },
     { name: "Front", filter: "text" },
     { name: "Back", filter: "type" },
   ]);
-  assert.deepEqual(suggestNotetype(BASIC as never), { type: "basic", reverse: false, roles: ["front", "back"] });
-  assert.deepEqual(suggestNotetype(REVERSED as never), { type: "basic", reverse: true, roles: ["front", "back"] });
-  assert.deepEqual(suggestNotetype(TYPED as never), { type: "typed", reverse: false, roles: ["front", "back"] });
-  assert.deepEqual(suggestNotetype(CLOZE as never), { type: "cloze", reverse: false, roles: ["front", "back"] });
-  assert.deepEqual(suggestNotetype(OCCLUSION as never), { type: "occlusion", reverse: false, roles: ["skip", "front", "front", "back", "extra"] });
+  assert.deepEqual(suggestNotetype(noteType(BASIC, 0, false)), { type: "basic", reverse: false, roles: ["front", "back"] });
+  assert.deepEqual(suggestNotetype(noteType(REVERSED, 0, false)), { type: "basic", reverse: true, roles: ["front", "back"] });
+  assert.deepEqual(suggestNotetype(noteType(TYPED, 0, false)), { type: "typed", reverse: false, roles: ["front", "back"] });
+  assert.deepEqual(suggestNotetype(noteType(CLOZE, 0, true)), { type: "cloze", reverse: false, roles: ["front", "back"] });
+  assert.deepEqual(suggestNotetype(noteType(OCCLUSION, 6, true)), { type: "occlusion", reverse: false, roles: ["skip", "front", "front", "back", "extra"] });
   // Wort in front with its hint, meaning and example behind, the internal note left out.
-  assert.deepEqual(suggestNotetype(VOCAB as never), { type: "basic", reverse: false, roles: ["front", "back", "extra", "hint", "skip"] });
+  assert.deepEqual(suggestNotetype(noteType(VOCAB, 0, false)), { type: "basic", reverse: false, roles: ["front", "back", "extra", "hint", "skip"] });
 });
 
 test("fields are sanitised; media, formulas and clozes become what documents have", () => {
@@ -90,7 +110,7 @@ test("a legacy package: decks as databases, sub-decks as Deck, media, tags and t
   assert.equal(pkg.notes.length, 8);
   assert.equal(pkg.media.size, 3);
   const preview = await importFromSource(owner, wid, space, { name: "Sprachen.apkg", bytes }, { dryRun: true });
-  const anki = (preview as unknown as { anki: import("../modules/study/anki-mapping").AnkiPreview }).anki;
+  const anki = previewResult.parse(preview).anki;
   assert.deepEqual(anki.decks.map((d) => [d.name, d.notes, d.subdecks]), [
     ["Spanisch", 4, ["Lektion 1"]],
     ["Biologie", 4, []],
@@ -109,7 +129,7 @@ test("a legacy package: decks as databases, sub-decks as Deck, media, tags and t
   assert.deepEqual(decks.map((d) => d.title), ["Biologie", "Spanisch"]);
   // Not the manual change, nor the reverse card's two (the deck has no
   // reverse cards: only one of its basic notes had one).
-  assert.equal((result as { reviews?: number }).reviews, 7);
+  assert.equal(imported.parse(result).reviews, 7);
   const spanish = decks.find((d) => d.title === "Spanisch")!.id,
     biology = decks.find((d) => d.title === "Biologie")!.id;
   const es = await database(spanish);
@@ -137,7 +157,7 @@ test("a legacy package: decks as databases, sub-decks as Deck, media, tags and t
   const files = await all<{ name: string; mime: string }>("SELECT name,mime FROM files WHERE page_id=? ORDER BY name", biology);
   assert.deepEqual(files.map((f) => f.name), ["zelle.mp3", "zelle.png"], "stored once, unused media not at all");
   // The cards: cloze c1/c2, the occlusion note with its one mask.
-  const queue = (await studyQueue(owner, { pageId: biology, zone, limit: 50 })) as { total: number; states: { new: number; review: number; learning: number } };
+  const queue = configured(await studyQueue(owner, { pageId: biology, zone, limit: 50 }));
   assert.equal(queue.total, 5);
   // The learning state: only the person importing, replayed through FSRS.
   const logs = await all<{ source: string; user_id: string }>("SELECT source,user_id FROM review_log WHERE page_id IN (?,?)", spanish, biology);
@@ -176,7 +196,7 @@ test("the mapping of the wizard applies; media limits and broken files", async (
   const plan = planAnki(pkg, options, "Test", { fileBytes: 10, files: 10 });
   const spanish = plan.tree.pages.find((p) => p.title === "Spanisch")!;
   assert.equal(spanish.database!.rows[0].cells.title, "hallo", "front and back swapped");
-  assert.equal((spanish.database!.settings!.study as { reverse: boolean }).reverse, true, "two of three basic notes reversed now");
+  assert.equal(z.object({ reverse: z.boolean() }).parse(spanish.database!.settings!.study).reverse, true, "two of three basic notes reversed now");
   assert.equal(plan.preview.media.files, 0, "files above the upload limit are skipped");
   assert.equal(plan.preview.media.skipped, 2, "zelle.png and zelle.mp3, each once");
   assert.ok(plan.tree.report!.counts.file! >= 1);
@@ -189,13 +209,13 @@ test("the mapping of the wizard applies; media limits and broken files", async (
 });
 
 test("the .apkg export reads back as the same cards", async () => {
-  const pageId = ((await command(owner, { action: "page.create", workspaceId: wid, spaceId: space, kind: "database", title: "Export", databaseKind: "flashcards" })) as { id: string }).id;
+  const pageId = createdResult(await command(owner, { action: "page.create", workspaceId: wid, spaceId: space, kind: "database", title: "Export", databaseKind: "flashcards" })).id;
   const db = await database(pageId);
   await command(owner, { action: "study.settings", pageId, settings: { ...db.settings!.study, reverse: true } });
   await command(owner, { action: "row.create", pageId, cells: { title: "hola", back: "**hallo**", tags: [] } });
   await command(owner, { action: "row.create", pageId, cells: { title: "{{c1::Madrid}} ist die Hauptstadt von {{c2::Spanien}}.", back: "", type: "Lückentext" } });
   await command(owner, { action: "row.create", pageId, cells: { title: "gato", back: "Katze", type: "Antwort eintippen" } });
-  const original = (await studyQueue(owner, { pageId, zone, limit: 0 })) as { total: number };
+  const original = configured(await studyQueue(owner, { pageId, zone, limit: 0 }));
   assert.equal(original.total, 6, "two cards each: reverse, two clozes, typed with its reverse");
   const out = await studyAnkiExport(owner, { pageId, zone });
   assert.equal(out.notes, 3);
@@ -215,7 +235,7 @@ test("the .apkg export reads back as the same cards", async () => {
     ["gato", "Katze"],
   ]);
   assert.deepEqual(rows.map((r) => r.type), ["Vorder-/Rückseite", "Lückentext", "Antwort eintippen"]);
-  const reimported = (await studyQueue(owner, { pageId: back, zone, limit: 0 })) as { total: number };
+  const reimported = configured(await studyQueue(owner, { pageId: back, zone, limit: 0 }));
   // Anki's typing note type has one card: the deck's reverse brings the
   // typed reverse back (reverse stays on: one of the two basic notes).
   assert.equal(reimported.total, original.total, "card for card");
@@ -270,10 +290,10 @@ test("image occlusion: masks, groups, pixels, the learning state and the export"
   };
   const bytes = await ankiPackage(fixture);
   const preview = await importFromSource(owner, wid, space, { name: "Anatomie.apkg", bytes }, { dryRun: true });
-  assert.ok(preview.warnings.some((w) => /^1 von 3 Bildverdeckungs-Notizen haben keine lesbaren Masken/.test(w)));
+  assert.ok(preview.warnings.some((w) => w.startsWith("1 von 3 Bildverdeckungs-Notizen haben keine lesbaren Masken")));
   assert.ok(!preview.warnings.some((w) => /Formen der Bildverdeckung/.test(w)), "the text shape is no longer skipped");
   const result = await importFromSource(owner, wid, space, { name: "Anatomie.apkg", bytes }, { anki: JSON.stringify({ state: true }), zone });
-  assert.equal((result as { reviews?: number }).reviews, 3);
+  assert.equal(imported.parse(result).reviews, 3);
   const pageId = (await one<{ id: string }>("SELECT id FROM pages WHERE workspace_id=? AND kind='database' AND title='Anatomie' ORDER BY created_at DESC", wid))!.id;
   const rows = await all<{ id: string; cells: string; html: string }>("SELECT r.id,r.cells,d.html FROM rows r JOIN row_documents d ON d.row_id=r.id WHERE r.page_id=? ORDER BY r.position", pageId);
   assert.deepEqual(rows.map((r) => JSON.parse(r.cells).type), ["Bildverdeckung", "Bildverdeckung", "Bildverdeckung"]);
@@ -284,7 +304,7 @@ test("image occlusion: masks, groups, pixels, the learning state and the export"
   assert.deepEqual(first.occlusion.texts?.map((x) => [x.text, x.x, x.y]), [["Hinweis", 0.1, 0.1]], "the text shape is on the picture, not a card");
   assert.deepEqual(occludedImages(rows[1].html)[0].occlusion.masks.map((m) => [m.x, m.y, m.w, m.h]), [[0.1, 0.1, 0.2, 0.2]]);
   assert.deepEqual(occludedImages(rows[2].html), []);
-  const queue = (await studyQueue(owner, { pageId, zone, limit: 50 })) as { total: number };
+  const queue = configured(await studyQueue(owner, { pageId, zone, limit: 50 }));
   assert.equal(queue.total, 3, "two cards of the first note, one of the second");
   // The learning state: Anki's card c1 is the rectangle's, c2 the group's.
   const states = await all<{ sub: string; reps: number }>("SELECT sub,reps FROM card_states WHERE user_id=? AND page_id=?", owner.id, pageId);
@@ -314,7 +334,7 @@ test("image occlusion: masks, groups, pixels, the learning state and the export"
   // Imported again: the same cards.
   await importFromSource(owner, wid, space, { name: "Anatomie.apkg", bytes: out.bytes });
   const back = (await one<{ id: string }>("SELECT id FROM pages WHERE workspace_id=? AND kind='database' AND title='Anatomie' AND id<>?", wid, pageId))!.id;
-  assert.equal(((await studyQueue(owner, { pageId: back, zone, limit: 0 })) as { total: number }).total, 3, "card for card");
+  assert.equal(configured(await studyQueue(owner, { pageId: back, zone, limit: 0 })).total, 3, "card for card");
 });
 
 test("sub-decks as databases of their own (#341) and suspended new cards", async () => {
@@ -342,7 +362,7 @@ test("sub-decks as databases of their own (#341) and suspended new cards", async
   };
   const bytes = await ankiPackage(fixture);
   const preview = await importFromSource(owner, wid2, space2, { name: "Sammlung.apkg", bytes }, { dryRun: true });
-  const anki = (preview as unknown as { anki: import("../modules/study/anki-mapping").AnkiPreview }).anki;
+  const anki = previewResult.parse(preview).anki;
   assert.deepEqual(anki.decks.map((d) => [d.name, d.notes, d.subdecks]), [
     ["Sprachen", 3, ["Spanisch", "Spanisch::Lektion 1"]],
     ["Physik", 1, []],
@@ -359,10 +379,7 @@ test("sub-decks as databases of their own (#341) and suspended new cards", async
     ],
   );
 
-  const result = (await importFromSource(owner, wid2, space2, { name: "Sammlung.apkg", bytes }, { anki: JSON.stringify({ state: true, subdecks: "databases" }), zone })) as {
-    rootIds: string[];
-    reviews?: number;
-  };
+  const result = await importFromSource(owner, wid2, space2, { name: "Sammlung.apkg", bytes }, { anki: JSON.stringify({ state: true, subdecks: "databases" }), zone });
   const pages = await all<{ id: string; title: string; kind: string; parent_id: string | null }>(
     "SELECT id,title,kind,parent_id FROM pages WHERE workspace_id=? AND space_id=? AND deleted_at IS NULL ORDER BY title",
     wid2,
@@ -378,18 +395,18 @@ test("sub-decks as databases of their own (#341) and suspended new cards", async
   assert.deepEqual(new Set(result.rootIds), new Set([byTitle("Sprachen").id, byTitle("Physik").id]));
   const lesson = await database(byTitle("Lektion 1").id);
   assert.ok(!lesson.fields.some((f) => f.id === "deck"), "no property Deck: the database is the sub-deck");
-  assert.equal(result.reviews, 1);
+  assert.equal(imported.parse(result).reviews, 1);
 
   // The suspended new card: a row of state 0, suspended, not in the queue.
   const lessonId = byTitle("Lektion 1").id;
   const gato = (await one<{ id: string }>("SELECT id FROM rows WHERE page_id=? AND cells LIKE '%gato%'", lessonId))!.id;
   const state = await one<{ state: number; suspended: number }>("SELECT state,suspended FROM card_states WHERE user_id=? AND row_id=?", owner.id, gato);
   assert.deepEqual({ state: Number(state?.state), suspended: Number(state?.suspended) }, { state: 0, suspended: 1 });
-  const queue = (await studyQueue(owner, { pageId: lessonId, zone, limit: 50 })) as { total: number; cards: { rowId: string }[] };
+  const queue = configured(await studyQueue(owner, { pageId: lessonId, zone, limit: 50 }));
   assert.equal(queue.total, 1, "only perro");
   assert.ok(!queue.cards.some((c) => c.rowId === gato));
   const { studyStats } = await import("../modules/study/study-stats");
-  const stats = (await studyStats(owner, { pageId: lessonId, zone })) as { states: { new: number; suspended: number } };
+  const stats = await studyStats(owner, { pageId: lessonId, zone });
   assert.deepEqual([stats.states.new, stats.states.suspended], [1, 1]);
   // Rated anyway (the API) and undone: the suspension stays.
   const reviewId = randomUUID();
@@ -415,13 +432,13 @@ test("schema 105: an older card_states takes suspended new cards (state 0)", asy
   migrateSuspendedNewCards(d);
   d.exec("INSERT INTO card_states(user_id,workspace_id,page_id,row_id,sub,state,due,stability,difficulty,last_review,suspended,updated_at) VALUES('u','w','p','r2','',0,0,0,0,0,1,1)");
   assert.deepEqual(
-    (d.prepare("SELECT row_id,state,stability FROM card_states ORDER BY row_id").all() as { row_id: string; state: number; stability: number }[]).map((r) => [r.row_id, r.state, r.stability]),
+    d.prepare("SELECT row_id,state,stability FROM card_states ORDER BY row_id").all().map((r) => [r.row_id, r.state, r.stability]),
     [
       ["r", 2, 3.5],
       ["r2", 0, 0],
     ],
   );
-  const indexes = (d.prepare("SELECT name FROM sqlite_master WHERE type='index' AND tbl_name='card_states' AND name LIKE 'card_states_%'").all() as { name: string }[]).map((r) => r.name).sort();
+  const indexes = d.prepare("SELECT name FROM sqlite_master WHERE type='index' AND tbl_name='card_states' AND name LIKE 'card_states_%'").all().map((r) => r.name).sort();
   assert.deepEqual(indexes, ["card_states_due", "card_states_member", "card_states_row", "card_states_user_due"]);
   d.close();
 });

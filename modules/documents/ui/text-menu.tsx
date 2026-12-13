@@ -16,13 +16,15 @@
 // offered on right-click, so the menu over a selection stays small. In the
 // desktop app a right click on a misspelled word adds the spell checker's
 // suggestions at the top (the app's own menu does not appear over this one).
+import { documentFailed } from "./document-action";
 import { useKeyboardHints } from "@/modules/ui/keyboard-hints";
 import { desktopApp } from "@/modules/ui/native-app";
 import { longPressContext, pointerInput, showsMenuOnSelection, TOUCH_SETTLE_MS, type SelectionInput } from "@/modules/shared/text-menu-pref";
 import { textMenuPref } from "@/modules/documents/text-menu-pref-client";
 import { wordAt } from "@/modules/documents/spelling-word";
 import { useLocale, useT } from "@/modules/i18n/ui/i18n";
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { useLayoutSync } from "@/modules/ui/ui/effects";
 import type { Editor } from "@tiptap/react";
 import {
   CalendarBlank,
@@ -238,7 +240,7 @@ export function TextMenu({
       // Selected table cells have their own menu (#240, modules/documents/ui/table-controls.tsx).
       if (editor.state.selection instanceof CellSelection) return;
       if (!editor.state.doc.textBetween(from, to, " ").trim()) return;
-      setPlace({ ...selectionBox(), mode: "selection", ...(touch ? { touch } : {}) });
+      setPlace({ ...selectionBox(), mode: "selection", ...(touch && { touch }) });
     };
     // The browser reports a new selection shortly after the mouse or key is
     // released; the editor knows it only then.
@@ -419,7 +421,7 @@ export function TextMenu({
       const x = (start.left + end.right) / 2;
       const bottom = Math.max(start.bottom, end.bottom);
       if (Math.abs(y - place.y) > 1 || Math.abs(x - place.x) > 1 || Math.abs(bottom - (place.bottom ?? bottom)) > 1)
-        setPlace({ x, y, bottom, mode: place.mode, ...(place.touch ? { touch: true } : {}) });
+        setPlace({ x, y, bottom, mode: place.mode, ...(place.touch && { touch: true }) });
     };
     window.addEventListener("scroll", moved, true);
     window.addEventListener("resize", close);
@@ -444,7 +446,7 @@ export function TextMenu({
     if (hasLatexText(text)) setLatex(true);
     if (text.length > 300 || !/[\d)a-z]\s*[-+−*/×·÷:^²³=]|√|[([][^()[\]]*[;|,][^()[\]]*[)\]]/.test(text)) return;
     let current = true;
-    void Promise.all([import("@/modules/math/math-solve"), import("@/modules/math/math-analysis")]).then(([{ mathActions, functionExpression, plotVectors }, { functionActions, readFunction }]) => {
+    Promise.all([import("@/modules/math/math-solve"), import("@/modules/math/math-analysis")]).then(([{ mathActions, functionExpression, plotVectors }, { functionActions, readFunction }]) => {
       if (!current) return;
       setArrows(plotVectors(text, locale));
       setCalc(mathActions(text, locale).slice(0, 4));
@@ -458,6 +460,12 @@ export function TextMenu({
             ? text.trim().replace(/^(?:y|[a-zA-Z]\s*\(\s*x\s*\))\s*[=:]\s*/, "").replace(/=\s*$/, "")
             : null,
       );
+    }).catch(() => {
+      if (!current) return;
+      setCalc([]);
+      setAnalysis([]);
+      setGraph(null);
+      setArrows(null);
     });
     return () => {
       current = false;
@@ -468,7 +476,7 @@ export function TextMenu({
   const [shift, setShift] = useState({ x: 0, y: 0 });
   const shiftRef = useRef(shift);
   shiftRef.current = shift;
-  useLayoutEffect(() => {
+  useLayoutSync(() => {
     const el = menu.current;
     if (!place || !el) {
       setShift((s) => (s.x || s.y ? { x: 0, y: 0 } : s));
@@ -564,8 +572,10 @@ export function TextMenu({
     const question = deleteCheckedQuestion(t, removal);
     if (!(await confirmDanger(question.text, question.confirm))) return;
     if (editor.isDestroyed || !editor.isEditable) return;
-    if (!sameTasks(before, editor.state.doc, tasks))
-      return void showToast({ text: t("Die Checkliste wurde inzwischen geändert. Bitte versuch es noch einmal.", "The checklist was changed meanwhile. Please try again."), tone: "error" });
+    if (!sameTasks(before, editor.state.doc, tasks)) {
+      showToast({ text: t("Die Checkliste wurde inzwischen geändert. Bitte versuch es noch einmal.", "The checklist was changed meanwhile. Please try again."), tone: "error" });
+      return;
+    }
     const tr = deleteCheckedTasks(editor.state, tasks);
     if (tr) applyBlockChange(editor, tr);
     editor.commands.focus();
@@ -712,8 +722,7 @@ export function TextMenu({
         title={t("Ergebnis kopieren", "Copy result")}
         onClick={() => {
           const text = mathActionResult(action);
-          void navigator.clipboard
-            ?.writeText(text)
+          (navigator.clipboard?.writeText(text) ?? Promise.reject(new Error("no clipboard")))
             .then(() => showToast({ text: t("Kopiert", "Copied") }))
             .catch(() => showToast({ text: t("Kopieren nicht möglich.", "Copying failed."), tone: "error" }));
         }}
@@ -738,7 +747,7 @@ export function TextMenu({
       }}
     >
       {editable && place.mode === "context" && spelling && (
-        <div className="text-menu-calc [display:grid] gap-fixed-1 p-[theme(--spacing-fixed-4)_0] basis-full text-menu-spelling" role="group" aria-label={t("Rechtschreibung", "Spelling")}>
+        <div className="text-menu-calc display-grid gap-fixed-1 p-[theme(--spacing-fixed-4)_0] basis-full text-menu-spelling" role="group" aria-label={t("Rechtschreibung", "Spelling")}>
           {spelling.suggestions.length ? (
             spelling.suggestions.map((suggestion) => (
               <button
@@ -761,7 +770,7 @@ export function TextMenu({
           ) : (
             <span className="text-menu-note p-[theme(--spacing-fixed-5)_theme(--spacing-fixed-9)] [font-size:var(--text-fixed-md)]">{t("Keine Vorschläge", "No suggestions")}</span>
           )}
-          <button type="button" role="menuitem" onClick={run(() => void desktopApp()?.spelling?.addWord(spelling.word))}>
+          <button type="button" role="menuitem" onClick={run(() => desktopApp()?.spelling?.addWord(spelling.word).catch(documentFailed))}>
             <BookOpen size={15} />
             <span>{t("Zum Wörterbuch hinzufügen", "Add to dictionary")}</span>
           </button>
@@ -834,7 +843,7 @@ export function TextMenu({
               children: (
                 <div className="color-menu">
                   <div className="color-menu-label [font-size:var(--text-fixed-sm)] text-secondary-text m-[theme(--spacing-fixed-4)_theme(--spacing-fixed-2)]">{t("Textfarbe", "Text colour")}</div>
-                  <div className="color-swatches [display:grid] grid-cols-[repeat(9,_theme(--spacing-fixed-26))] gap-fixed-5 mb-fixed-8">
+                  <div className="color-swatches display-grid grid-cols-[repeat(9,_theme(--spacing-fixed-26))] gap-fixed-5 mb-fixed-8">
                     {textColors.map(([name, color]) => (
                       <Dropdown.Item
                         key={color}
@@ -852,7 +861,7 @@ export function TextMenu({
                     ))}
                   </div>
                   <div className="color-menu-label [font-size:var(--text-fixed-sm)] text-secondary-text m-[theme(--spacing-fixed-4)_theme(--spacing-fixed-2)]">{t("Hintergrund", "Background")}</div>
-                  <div className="color-swatches [display:grid] grid-cols-[repeat(9,_theme(--spacing-fixed-26))] gap-fixed-5 mb-fixed-8">
+                  <div className="color-swatches display-grid grid-cols-[repeat(9,_theme(--spacing-fixed-26))] gap-fixed-5 mb-fixed-8">
                     {highlightColors.map(([name, color]) => (
                       <Dropdown.Item
                         key={color}
@@ -998,7 +1007,7 @@ export function TextMenu({
         </div>
       )}
       {editable && latex && (
-        <div className="text-menu-calc [display:grid] gap-fixed-1 p-[theme(--spacing-fixed-4)_0] basis-full" role="group" aria-label={t("Formeln", "Formulas")}>
+        <div className="text-menu-calc display-grid gap-fixed-1 p-[theme(--spacing-fixed-4)_0] basis-full" role="group" aria-label={t("Formeln", "Formulas")}>
           <button
             type="button"
             role="menuitem"
@@ -1015,7 +1024,7 @@ export function TextMenu({
         </div>
       )}
       {bulk.length > 0 && (
-        <div className="text-menu-calc [display:grid] gap-fixed-1 p-[theme(--spacing-fixed-4)_0] basis-full text-menu-tasks" role="group" aria-label={t("Aufgaben", "Tasks")}>
+        <div className="text-menu-calc display-grid gap-fixed-1 p-[theme(--spacing-fixed-4)_0] basis-full text-menu-tasks" role="group" aria-label={t("Aufgaben", "Tasks")}>
           <button type="button" role="menuitem" disabled={!canBulkTasks(editor.state.doc, bulk, "open")} onClick={run(() => setAllTasks("open"))}>
             <Square size={15} />
             <span>{t("Alle als offen markieren", "Mark all as open")}</span>
@@ -1024,14 +1033,14 @@ export function TextMenu({
             <CheckSquareOffset size={15} />
             <span>{t("Alle abhaken", "Check all")}</span>
           </button>
-          <button type="button" role="menuitem" className="danger" disabled={!canDeleteChecked(editor.state.doc, bulk)} onClick={run(() => void deleteChecked())}>
+          <button type="button" role="menuitem" className="danger" disabled={!canDeleteChecked(editor.state.doc, bulk)} onClick={run(() => deleteChecked().catch(documentFailed))}>
             <ListChecks size={15} />
             <span>{t("Erledigte löschen", "Delete checked items")}</span>
           </button>
         </div>
       )}
       {(calc.length > 0 || analysis.length > 0 || graph || arrows) && (
-        <div className="text-menu-calc [display:grid] gap-fixed-1 p-[theme(--spacing-fixed-4)_0] basis-full" role="group" aria-label={t("Rechnen", "Calculate")}>
+        <div className="text-menu-calc display-grid gap-fixed-1 p-[theme(--spacing-fixed-4)_0] basis-full" role="group" aria-label={t("Rechnen", "Calculate")}>
           {graph && (
             <button
               type="button"
@@ -1149,7 +1158,7 @@ export function TextMenu({
               // all (an insecure context) counts as a failure.
               const text = editor.state.doc.textBetween(from, to, "\n");
               const write = navigator.clipboard?.writeText(text) ?? Promise.reject(new Error("no clipboard"));
-              void write
+              write
                 .then(() => showToast({ text: t("Kopiert", "Copied") }))
                 .catch(() => showToast({ text: t("Kopieren nicht möglich.", "Copying failed."), tone: "error" }));
             })}

@@ -80,7 +80,7 @@ async function personOf(userId: string): Promise<Identity | null> {
   const account = await one<Identity>("SELECT * FROM users WHERE id=? AND disabled=0 AND demo_until IS NULL", userId);
   if (!account) return null;
   const groups = (await orm.select({ group_id: groupMembersTable.group_id }).from(groupMembersTable).where(eq(groupMembersTable.user_id, userId))).map((g) => g.group_id);
-  return { ...account, groups, isAdmin: false } as Identity;
+  return { ...account, groups, isAdmin: false };
 }
 
 // Who decides: whoever may add people to the page (Share → People) and can
@@ -109,7 +109,7 @@ async function dropNotices(pageId: string, email: string) {
   const these = and(eq(n.kind, "share_request"), eq(n.page_id, pageId), eq(n.link, link));
   const users = await orm.select({ user_id: n.user_id }).from(n).where(these);
   await orm.delete(n).where(these);
-  notificationsChanged(users.map((u) => u.user_id as string));
+  notificationsChanged(users.map((u) => u.user_id));
 }
 
 // Expired requests go, with their notifications.
@@ -127,7 +127,7 @@ async function sharesAfter(user: Identity, pageId: string) {
 }
 
 // share.request: ask for read access for `email`.
-export async function requestShare(user: Identity, raw: unknown, now = Date.now()) {
+export async function requestShare(user: Identity, raw: Partial<z.input<typeof requestInput>>, now = Date.now()) {
   const b = requestInput.parse(raw);
   const page = await requirePage(user, b.pageId);
   if (user.apiScope || user.demo) throw notRequester();
@@ -208,7 +208,7 @@ export async function requestShare(user: Identity, raw: unknown, now = Date.now(
 }
 
 // share.request.withdraw: the person who asked takes their request back.
-export async function withdrawShareRequest(user: Identity, raw: unknown) {
+export async function withdrawShareRequest(user: Identity, raw: Partial<z.input<typeof withdrawInput>>) {
   const b = withdrawInput.parse(raw);
   const [row]: RequestRow[] = await orm.select(REQUEST).from(ar).where(and(eq(ar.id, b.requestId), eq(ar.requested_by, user.id))).limit(1);
   if (!row) throw gone();
@@ -221,7 +221,7 @@ export async function withdrawShareRequest(user: Identity, raw: unknown) {
 // share.request.decide: approve or decline the request for `email` – the
 // first decision wins. Approving is Share → People → View → Add; `shared`
 // is that result (the command sends its e-mail, modules/api/api.ts).
-export async function decideShareRequest(user: Identity, raw: unknown, now = Date.now()) {
+export async function decideShareRequest(user: Identity, raw: Partial<z.input<typeof decideInput>>, now = Date.now()) {
   const b = decideInput.parse(raw);
   const page = await requirePage(user, b.pageId);
   if (!(await canSharePage(user, page)))
@@ -254,7 +254,7 @@ export async function decideShareRequest(user: Identity, raw: unknown, now = Dat
   await orm.delete(ar).where(requestsFor(page.id, email));
   await dropNotices(page.id, email);
   const approved = b.decision === "approve";
-  for (const requester of [...new Set(rows.map((r) => r.requested_by))])
+  for (const requester of new Set(rows.map((r) => r.requested_by)))
     await run(
       `INSERT INTO notifications(id,user_id,body,page_id,kind,${NOTIFICATION_FIELDS}) VALUES(?,?,?,?,'share_request',${NOTIFICATION_FIELD_VALUES})`,
       id(),

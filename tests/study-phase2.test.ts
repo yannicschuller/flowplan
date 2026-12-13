@@ -4,13 +4,16 @@
 // aggregated due counts of #study and the widget, statistics, the journal's
 // line per deck, the CSV export and "Früher zeigen". Runs on SQLite and
 // PostgreSQL (test:db): the SQL is portable.
+import type { StudySettings } from "../modules/shared/study-schema";
+import { z } from "zod";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { randomUUID } from "node:crypto";
-import type { Identity } from "../modules/shared/types";
+import type { Field, Identity } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-study2-"));
 const { id, run, one } = await import("../modules/platform/db");
@@ -37,11 +40,12 @@ const reader = await user("reader");
 const wid = await createWorkspace(owner.id, "Lernen 2"),
   boot = await bootstrap(owner, wid);
 await run("INSERT INTO members(workspace_id,user_id,role) VALUES(?,?,?)", wid, reader.id, "viewer");
-const act = async (body: Record<string, unknown>): Promise<any> => await command(owner, body);
+const as = (who: Identity) => async <Input extends { action: string }>(body: Input): Promise<any> => await command(who, body);
+const act = as(owner);
 const zone = "Europe/Berlin";
 
-async function deck(title: string, settings: Record<string, unknown> = {}, extraFields: Record<string, unknown>[] = []) {
-  const pageId = (await act({ action: "page.create", workspaceId: wid, spaceId: boot.spaces[0].id, kind: "database", title })).id as string;
+async function deck(title: string, settings: Partial<StudySettings> = {}, extraFields: Field[] = []) {
+  const pageId = createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: boot.spaces[0].id, kind: "database", title })).id;
   const db = await database(pageId);
   await act({
     action: "database.update",
@@ -61,11 +65,11 @@ async function deck(title: string, settings: Record<string, unknown> = {}, extra
   await act({ action: "study.settings", pageId, settings: { version: 1, front: { field: "title" }, back: { field: "back" }, ...settings } });
   return pageId;
 }
-const card = async (pageId: string, front: string, back: string, extra: Record<string, unknown> = {}) =>
-  (await act({ action: "row.create", pageId, cells: { title: front, back, ...extra } })).id as string;
-const queue = async (who: Identity, pageId: string, more: Record<string, unknown> = {}) => (await command(who, { action: "study.queue", pageId, zone, ...more })) as any;
-const rate = async (who: Identity, pageId: string, c: { rowId: string; sub: string }, rating: number, more: Record<string, unknown> = {}) =>
-  (await command(who, { action: "study.review", pageId, rowId: c.rowId, sub: c.sub, rating, id: randomUUID(), zone, ...more })) as any;
+const card = async (pageId: string, front: string, back: string, extra: { tags?: string[] } = {}) =>
+  createdResult(await act({ action: "row.create", pageId, cells: { title: front, back, ...extra } })).id;
+const queue = async (who: Identity, pageId: string, more: { limit?: number; viewId?: string; zone?: string; ahead?: boolean } = {}) => await as(who)({ action: "study.queue", pageId, zone, ...more });
+const rate = async (who: Identity, pageId: string, c: { rowId: string; sub: string }, rating: number, more: { id?: string; durationMs?: number; reviewedAt?: number; zone?: string } = {}) =>
+  await as(who)({ action: "study.review", pageId, rowId: c.rowId, sub: c.sub, rating, id: randomUUID(), zone, ...more });
 const setDocument = async (rowId: string, html: string) => {
   const doc = await one("SELECT 1 FROM row_documents WHERE row_id=?", rowId);
   if (doc) await run("UPDATE row_documents SET html=?,state=? WHERE row_id=?", html, htmlState(html), rowId);
@@ -93,7 +97,7 @@ test("cloze cards: one per number, gaps hidden on the front and marked on the ba
   assert.deepEqual(fromDoc.context, { text: "Zelle" });
   // Both numbers are cards of their own in the index.
   assert.deepEqual(
-    ((await (await import("../modules/platform/db")).all<{ sub: string }>("SELECT sub FROM study_cards WHERE page_id=? AND row_id=? ORDER BY sub", pageId, text)) as { sub: string }[]).map((r) => r.sub),
+    ((await (await import("../modules/platform/db")).all<{ sub: string }>("SELECT sub FROM study_cards WHERE page_id=? AND row_id=? ORDER BY sub", pageId, text))).map((r) => r.sub),
     ["c1", "c2"],
   );
   const rated = await rate(owner, pageId, fromText, 4);
@@ -172,8 +176,8 @@ test("due counts of all decks come from one aggregated query and match the queue
   const workspace = await createWorkspace(owner.id, "Zählen");
   const space = (await bootstrap(owner, workspace)).spaces[0].id;
   await run("INSERT INTO members(workspace_id,user_id,role) VALUES(?,?,?)", workspace, reader.id, "viewer");
-  const make = async (title: string, settings: Record<string, unknown> = {}) => {
-    const pageId = (await act({ action: "page.create", workspaceId: workspace, spaceId: space, kind: "database", databaseKind: "flashcards", title })).id as string;
+  const make = async (title: string, settings: Partial<StudySettings> = {}) => {
+    const pageId = createdResult(await act({ action: "page.create", workspaceId: workspace, spaceId: space, kind: "database", databaseKind: "flashcards", title })).id;
     if (Object.keys(settings).length) await act({ action: "study.settings", pageId, settings: { version: 1, front: { field: "title" }, back: { field: "back" }, ...settings } });
     return pageId;
   };
@@ -203,7 +207,10 @@ test("due counts of all decks come from one aggregated query and match the queue
   assert.deepEqual((await studyDue(reader, { workspaceId: workspace, zone })).decks.map((d) => d.title), ["Alpha"]);
   // The start page's widget shows the same counts.
   const home = await homeData(owner, { workspaceId: workspace, zone, widgets: [{ id: "cards", kind: "study", config: {} }] });
-  const widget = home.widgets[0] as any;
+  const widget = z.object({
+    ok: z.boolean(),
+    data: z.object({ due: z.number(), decks: z.array(z.object({ title: z.string() })) }),
+  }).parse(home.widgets[0]);
   assert.equal(widget.ok, true);
   assert.equal(widget.data.due, alpha.new + alpha.learning + alpha.review);
   assert.equal(widget.data.decks[0].title, "Alpha");
@@ -278,7 +285,7 @@ test("journal: the cards studied per deck on the calendar day, the reader's own 
 
 test("a journal day with nothing but studying is no empty day", async () => {
   const { journalSettings } = await import("../modules/journal/journal-extras");
-  const journalId = (await act({ action: "page.create", workspaceId: wid, spaceId: boot.spaces[0].id, kind: "journal", title: "Tagebuch" })).id as string;
+  const journalId = createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: boot.spaces[0].id, kind: "journal", title: "Tagebuch" })).id;
   assert.equal((await journalSettings(journalId)).options.completed, true);
   const pageId = await deck("Tagesstapel");
   const rowId = await card(pageId, "z", "1");

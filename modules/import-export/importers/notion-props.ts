@@ -15,13 +15,14 @@
 //   Flowplan's formula language. Otherwise (and always from the export,
 //   which only has the computed values) the values become text and the
 //   property is listed in the report.
+import { importLookup } from "./types";
 import { personCell } from "@/modules/database-model/person-values";
 import { compileFormula } from "@/modules/shared/formula";
 import { importDate, inferField } from "../zip-import-fields";
 import type { RollupAggregate } from "@/modules/database-model/rollups";
 import { attr, byTag, children, find, findOne, hasClass, parseHtml } from "./html";
 import { DomUtils } from "htmlparser2";
-import type { Field } from "@/modules/shared/types";
+import type { Field, Row } from "@/modules/shared/types";
 
 export type NotionType =
   | "title"
@@ -49,7 +50,7 @@ export type NotionType =
 // Notion names the types in its HTML export by icon class (typesSelect,
 // typesMultipleSelect, …) and row class (property-row-multi_select); the
 // API by name (multi_select). All of them, folded.
-const TYPE_ALIASES: Record<string, NotionType> = {
+const TYPE_ALIASES = {
   title: "title",
   text: "rich_text",
   richtext: "rich_text",
@@ -81,9 +82,9 @@ const TYPE_ALIASES: Record<string, NotionType> = {
   lasteditedby: "last_edited_by",
   uniqueid: "unique_id",
   id: "unique_id",
-};
+} satisfies Record<string, NotionType>;
 export const notionType = (raw: string | undefined | null): NotionType | undefined =>
-  raw ? TYPE_ALIASES[raw.toLowerCase().replace(/[^a-z]/g, "")] : undefined;
+  raw ? importLookup(TYPE_ALIASES, raw.toLowerCase().replace(/[^a-z]/g, "")) : undefined;
 
 // The property types an HTML export page names: the database's table
 // (<table class="collection-content">, an icon <svg class="typesSelect"> in
@@ -180,7 +181,7 @@ const EMAIL_VALUE = /^[^\s@,]+@[^\s@,]+\.[^\s@,]+$/;
 export type CsvColumn = {
   field: Field;
   notion?: NotionType;
-  value: (raw: string) => unknown;
+  value: (raw: string) => Row["cells"][string];
   relation?: boolean;
   timestamp?: "created" | "updated";
   // Kept, but not as Notion had it (formula, rollup, person as text, …).
@@ -201,12 +202,12 @@ export function notionCsvColumns(
     const text = (approximated?: CsvColumn["approximated"]): CsvColumn => ({
       field: { id: fid, name, type: "text" },
       value: (raw) => (raw.trim() ? (i === 0 ? raw.trim().slice(0, 10000) : escapeText(raw.trim().slice(0, 10000))) : null),
-      ...(approximated ? { approximated } : {}),
+      ...(!!approximated && { approximated }),
     });
     if (i === 0) return { ...text(), notion: "title" as const };
     const notion = types.get(name);
     const options = (list: string[]) => [...new Set(list)].slice(0, 300);
-    const as = (column: Omit<CsvColumn, "notion">): CsvColumn => ({ ...column, ...(notion ? { notion } : {}) });
+    const as = (column: Omit<CsvColumn, "notion">): CsvColumn => ({ ...column, ...(!!notion && { notion }) });
     switch (notion) {
       case "number":
         return as({ field: { id: fid, name, type: "number" }, value: (raw) => notionNumber(raw) });
@@ -239,7 +240,7 @@ export function notionCsvColumns(
         // Several people in a record: "Mehrere Personen" on (#535); else one id.
         if (names.length && names.every((n) => member(n))) {
           const multiPerson = filled.some((raw) => new Set(splitList(raw)).size > 1);
-          const field: Field = { id: fid, name, type: "person", ...(multiPerson ? { multiPerson: true } : {}) };
+          const field: Field = { id: fid, name, type: "person", ...(multiPerson && { multiPerson: true }) };
           return as({ field, value: (raw) => personCell(field, splitList(raw).map((n) => member(n)!)) });
         }
         return as(text("property"));
@@ -278,7 +279,7 @@ export function notionCsvColumns(
 }
 
 // Notion's rollup functions (API) → Flowplan's aggregates.
-export const ROLLUP_FUNCTIONS: Record<string, RollupAggregate> = {
+const rollupFunctions = {
   count: "count",
   count_all: "count",
   count_values: "count_values",
@@ -307,7 +308,8 @@ export const ROLLUP_FUNCTIONS: Record<string, RollupAggregate> = {
   date_range: "date_range",
   show_original: "show_original",
   show_unique: "show_unique",
-};
+} satisfies Record<string, RollupAggregate>;
+export const ROLLUP_FUNCTIONS: typeof rollupFunctions & Record<string, RollupAggregate> = rollupFunctions;
 
 // A Notion formula in Flowplan's language, or null. Notion 2.0 writes
 // property references as {{notion:block_property:<id>:…}} (the API's

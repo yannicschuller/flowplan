@@ -24,11 +24,11 @@ export async function commentPageCandidates(user: Identity, pageId: string, rowI
     seen.add(key);
     choices.push({
       pageId: hit.id,
-      ...(hit.rowId ? { rowId: hit.rowId } : {}),
+      ...(!!hit.rowId && { rowId: hit.rowId }),
       title: (hit.title || "").slice(0, 200),
       icon: hit.icon || "",
       kind: hit.kind,
-      ...(hit.pageTitle ? { pageTitle: hit.pageTitle.slice(0, 200) } : {}),
+      ...(!!hit.pageTitle && { pageTitle: hit.pageTitle.slice(0, 200) }),
     });
     if (choices.length === COMMENT_PAGE_CHOICES) break;
   }

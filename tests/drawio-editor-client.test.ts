@@ -8,8 +8,20 @@ import { drawioEditor, drawioOpenQueued, queueDrawioOpen, setDrawioEditor, takeD
 import { drawioNodeView, type DrawioTarget } from "../modules/drawio/ui/drawio-editor";
 
 const win = new Window({ url: "https://flowplan.test/" });
-Object.assign(globalThis, { window: win, document: win.document, location: win.location });
 after(() => win.happyDOM.close());
+for (const key of ["window", "document", "location"] as const) {
+  const previous = Object.getOwnPropertyDescriptor(globalThis, key);
+  Object.defineProperty(globalThis, key, {
+    value: key === "window" ? win : win[key],
+    writable: true,
+    configurable: true,
+    enumerable: true,
+  });
+  after(() => {
+    if (previous) Object.defineProperty(globalThis, key, previous);
+    else Reflect.deleteProperty(globalThis, key);
+  });
+}
 
 test("a page queued from a template opens once and uses the bundled editor on this origin", () => {
   setDrawioEditor(drawioConfig("", "32.6.9"));
@@ -34,16 +46,16 @@ test("the editor block opens the current diagram and keeps its stored picture in
   try {
     const block = editor.view.dom.querySelector<HTMLElement>(".drawio-block")!;
     assert.equal(block.querySelector("img")?.src, drawioImageUrl(svg));
-    block.dispatchEvent(new win.KeyboardEvent("keydown", { key: "Enter" }) as unknown as KeyboardEvent);
+    block.dispatchEvent(new window.KeyboardEvent("keydown", { key: "Enter" }));
     assert.equal(opened[0]?.xml, "<diagram/>");
     assert.equal(opened[0]?.getPos?.(), 0);
     const edit = block.querySelectorAll("button")[1]!;
     let bubbled = 0;
     block.addEventListener("keydown", () => bubbled++);
     block.addEventListener("click", () => bubbled++);
-    edit.dispatchEvent(new win.KeyboardEvent("keydown", { key: "Enter", bubbles: true }) as unknown as KeyboardEvent);
-    const click = new win.MouseEvent("click", { bubbles: true, cancelable: true });
-    edit.dispatchEvent(click as unknown as MouseEvent);
+    edit.dispatchEvent(new window.KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+    const click = new window.MouseEvent("click", { bubbles: true, cancelable: true });
+    edit.dispatchEvent(click);
     assert.equal(click.defaultPrevented, true);
     assert.equal(bubbled, 0);
     assert.equal(opened.length, 2);

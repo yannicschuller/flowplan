@@ -9,6 +9,7 @@
 //
 // Texts are German and English side by side ([de, en]); the browser picks
 // one (t(de, en)).
+import { z } from "zod";
 import type { RouteStat } from "@/modules/platform/metrics";
 
 const DAY = 86_400_000;
@@ -35,7 +36,7 @@ export const RECOMMENDATION_IDS = [
 ] as const;
 export type RecommendationId = (typeof RECOMMENDATION_IDS)[number];
 export type RecommendationGroup = "load" | "setup" | "performance" | "ai" | "anomaly";
-export const RECOMMENDATION_GROUP: Record<RecommendationId, RecommendationGroup> = {
+export const RECOMMENDATION_GROUP = {
   "scale-up": "load",
   "over-provisioned": "load",
   disk: "load",
@@ -54,7 +55,7 @@ export const RECOMMENDATION_GROUP: Record<RecommendationId, RecommendationGroup>
   "memory-growth": "anomaly",
   "error-jump": "anomaly",
   restarts: "anomaly",
-};
+} satisfies Record<RecommendationId, RecommendationGroup>;
 
 // Defaults; administrators change them under Überwachung → Empfehlungen.
 export const DEFAULT_THRESHOLDS = {
@@ -95,7 +96,7 @@ export const DEFAULT_THRESHOLDS = {
   restarts: 3,
 } as const;
 export type Thresholds = { -readonly [K in keyof typeof DEFAULT_THRESHOLDS]: number };
-export const THRESHOLD_LIMITS: Record<keyof Thresholds, [number, number]> = {
+export const THRESHOLD_LIMITS = {
   cpuHigh: [0.3, 1],
   memHigh: [0.3, 1],
   highDays: [1, 7],
@@ -114,12 +115,15 @@ export const THRESHOLD_LIMITS: Record<keyof Thresholds, [number, number]> = {
   memGrowth: [0.1, 5],
   errorJump: [1.5, 50],
   restarts: [1, 50],
-};
-export function cleanThresholds(raw: unknown): Thresholds {
-  const out = { ...DEFAULT_THRESHOLDS } as Thresholds;
-  if (raw && typeof raw === "object")
-    for (const key of Object.keys(DEFAULT_THRESHOLDS) as (keyof Thresholds)[]) {
-      const v = Number((raw as Record<string, unknown>)[key]);
+} satisfies Record<keyof Thresholds, [number, number]>;
+const thresholdFields = z.custom<Partial<Record<keyof Thresholds, z.JSONType>>>((value) => z.util.isObject(value) || Array.isArray(value));
+const thresholdKeys = Object.keys(DEFAULT_THRESHOLDS).filter((key): key is keyof Thresholds => Object.hasOwn(DEFAULT_THRESHOLDS, key));
+export function cleanThresholds(input: Parameters<typeof thresholdFields.safeParse>[0]): Thresholds {
+  const raw = thresholdFields.safeParse(input).data;
+  const out: Thresholds = { ...DEFAULT_THRESHOLDS };
+  if (raw)
+    for (const key of thresholdKeys) {
+      const v = Number(raw[key]);
       const [min, max] = THRESHOLD_LIMITS[key];
       if (Number.isFinite(v)) out[key] = Math.min(max, Math.max(min, v));
     }
@@ -197,7 +201,14 @@ export type Recommendation = {
   // A page of docs.flowplan.org: German, English.
   docs: [string, string];
   // For a bug report (anomalies): numbers only.
-  debug?: Record<string, unknown>;
+  debug?: {
+    failed?: number;
+    rss?: { day: string; first: number; last: number; activePeak: number | null }[];
+    gaps?: { day: string; gaps: number; memPeak: number }[];
+    requests?: number;
+    errors?: number;
+    previous?: { requests: number; errors: number };
+  };
 };
 
 /* ---------- Wording ---------- */
@@ -246,15 +257,15 @@ type Part = string | [string, string];
 function say(de: string, en: string): [string, string];
 function say(de: Part[], en: Part[]): [string, string];
 function say(de: Part[] | string, en: Part[] | string): [string, string] {
-  if (typeof de === "string" || typeof en === "string") return [String(de), String(en)];
-  const join = (parts: Part[], i: 0 | 1) => parts.map((p) => (typeof p === "string" ? p : p[i])).join("");
+  if (!Array.isArray(de) || !Array.isArray(en)) return [String(de), String(en)];
+  const join = (parts: Part[], i: 0 | 1) => parts.map((p) => (Array.isArray(p) ? p[i] : p)).join("");
   return [join(de, 0), join(en, 1)];
 }
 
 /* ---------- The rules ---------- */
 
 type Rule = (x: RecommendationInput, t: Thresholds) => Recommendation | null;
-const make = (id: RecommendationId, level: Recommendation["level"], title: [string, string], reason: [string, string], action: [string, string], link: [string, string], debug?: Record<string, unknown>): Recommendation => ({
+const make = (id: RecommendationId, level: Recommendation["level"], title: [string, string], reason: [string, string], action: [string, string], link: [string, string], debug?: Recommendation["debug"]): Recommendation => ({
   id,
   group: RECOMMENDATION_GROUP[id],
   level,
@@ -262,7 +273,7 @@ const make = (id: RecommendationId, level: Recommendation["level"], title: [stri
   reason,
   action,
   docs: link,
-  ...(debug ? { debug } : {}),
+  ...(!!debug && { debug }),
 });
 
 // CPU or memory near the limit at peak times on several days, or answers
@@ -603,7 +614,7 @@ export const restarts: Rule = (x, t) => {
   );
 };
 
-export const RULES: Record<RecommendationId, Rule> = {
+export const RULES = {
   "scale-up": scaleUp,
   "over-provisioned": overProvisioned,
   disk,
@@ -622,7 +633,7 @@ export const RULES: Record<RecommendationId, Rule> = {
   "memory-growth": memoryGrowth,
   "error-jump": errorJump,
   restarts,
-};
+} satisfies Record<RecommendationId, Rule>;
 
 // Every rule that is not switched off, warnings first.
 export function evaluate(input: RecommendationInput, thresholds: Thresholds = { ...DEFAULT_THRESHOLDS }, off: RecommendationId[] = []): Recommendation[] {

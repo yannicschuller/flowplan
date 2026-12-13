@@ -8,6 +8,7 @@
 // trash), and for records the record's own permissions. Anything else is
 // left out of the answer – no icon, no kind, not even whether it exists.
 // No titles: the link keeps its own text.
+import { z } from "zod";
 import { and, eq } from "drizzle-orm";
 import { one } from "@/modules/platform/db";
 import { orm } from "@/modules/platform/orm";
@@ -15,7 +16,7 @@ import { rowsTable } from "@/modules/platform/db-schema/rows";
 import { pageRole } from "@/modules/workspaces/permissions";
 import { rowRoleResolver } from "@/modules/record-access/row-access";
 import { journalLocked } from "@/modules/page-locks/page-locks";
-import type { Field, Identity, Page } from "@/modules/shared/types";
+import type { Field, Identity, Page, Row } from "@/modules/shared/types";
 import { parseDatabaseSettings } from "@/modules/shared/database-settings-schema";
 import { databasesTable } from "@/modules/platform/db-schema/databases";
 import { hiddenFieldsFor } from "@/modules/record-access/field-access";
@@ -44,7 +45,7 @@ export async function linkTargets(user: Identity, keys: readonly string[]): Prom
     if (!colorFields.has(page.id)) {
       const db = databasesTable;
       const [data] = await orm.select({ fields: db.fields, settings: db.settings }).from(db).where(eq(db.page_id, page.id)).limit(1);
-      const fields = JSON.parse(data?.fields || "[]") as Field[];
+      const fields: Field[] = JSON.parse(data?.fields || "[]");
       const field = mentionColorField(fields, parseDatabaseSettings(data?.settings));
       colorFields.set(page.id, field && !(await hiddenFieldsFor(user, page, fields)).has(field.id) ? field : null);
     }
@@ -88,10 +89,14 @@ export async function linkTargets(user: Identity, keys: readonly string[]): Prom
 }
 
 // One cell of a record's stored cells (JSON text); undefined when unreadable.
-function cellValue(cells: unknown, fieldId: string): unknown {
+const cellText = z.string();
+function cellValue(cells: string | Row["cells"], fieldId: string): string | undefined {
   try {
-    const parsed = typeof cells === "string" ? JSON.parse(cells) : cells;
-    return parsed && typeof parsed === "object" ? (parsed as Record<string, unknown>)[fieldId] : undefined;
+    const text = cellText.safeParse(cells);
+    const parsed: z.JSONType | Row["cells"] = text.success ? JSON.parse(text.data) : cells;
+    if (Array.isArray(parsed)) return Object.hasOwn(parsed, fieldId) ? cellText.safeParse(parsed[Number(fieldId)]).data : undefined;
+    if (!z.util.isObject(parsed)) return undefined;
+    return cellText.safeParse(parsed[fieldId]).data;
   } catch {
     return undefined;
   }

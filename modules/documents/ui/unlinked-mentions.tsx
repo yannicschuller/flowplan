@@ -1,6 +1,7 @@
 "use client";
 // Pages and records that name this page or record without linking to it;
 // "Verlinken" turns the first mention there into a link.
+import { documentError, documentFailed, useDocumentScope } from "./document-action";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { useCallback, useEffect, useState } from "react";
 import { CaretDown, CaretRight, LinkSimple } from "@phosphor-icons/react";
@@ -28,21 +29,25 @@ export function UnlinkedMentions({
   const [mentions, setMentions] = useState<Mention[]>([]);
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState("");
+  const current = useDocumentScope(JSON.stringify([pageId, rowId]));
   const load = useCallback(
     async (first = false) => {
       const own = () =>
         api<{ mentions: Mention[] }>(rowId ? `/api/pages/${pageId}/rows/${rowId}/unlinked` : `/api/pages/${pageId}/unlinked`);
       try {
         // A record's first load comes with the record view's other parts.
-        setMentions((await (first && rowId ? recordPart(pageId, rowId, "unlinked", own) : own())).mentions);
+        const result = await (first && rowId ? recordPart(pageId, rowId, "unlinked", own) : own());
+        if (current()) setMentions(result.mentions);
       } catch {
-        setMentions([]);
+        if (current()) setMentions([]);
       }
     },
-    [pageId, rowId],
+    [pageId, rowId, current],
   );
   useEffect(() => {
-    void load(true);
+    setBusy("");
+    setMentions([]);
+    load(true).catch(documentFailed);
   }, [load]);
   if (!mentions.length) return null;
   return (
@@ -61,12 +66,12 @@ export function UnlinkedMentions({
                 {mention.alias && <span className="alias-hit text-secondary-text [font-weight:400]"> · {mention.alias}</span>}
                 {mention.pageTitle && <small className="muted">{mention.pageTitle}</small>}
               </button>
-              <span className="unlinked-snippet [grid-column:1] [font-size:var(--text-md)]">{mention.snippet}</span>
+              <span className="unlinked-snippet col-1 [font-size:var(--text-md)]">{mention.snippet}</span>
               {editable && (
                 <button
                   type="button"
                   className="button compact"
-                  disabled={busy === (mention.rowId || mention.id)}
+                  disabled={!!busy}
                   onClick={async () => {
                     setBusy(mention.rowId || mention.id);
                     try {
@@ -77,12 +82,13 @@ export function UnlinkedMentions({
                         targetId: pageId,
                         targetRowId: rowId,
                       });
+                      if (!current()) return;
                       await load();
-                      onLinked();
+                      if (current()) onLinked();
                     } catch (e) {
-                      onError((e as Error).message);
+                      if (current()) onError(documentError(e));
                     } finally {
-                      setBusy("");
+                      if (current()) setBusy("");
                     }
                   }}
                 >

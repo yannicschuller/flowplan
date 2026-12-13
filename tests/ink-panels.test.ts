@@ -1,6 +1,7 @@
 // The logic behind the tool panels: eraser kinds (modules/notebooks/ink/eraser.ts),
 // favourite pens (modules/notebooks/ink/favorites.ts) and small paper previews
 // (modules/notebooks/notebook-paper-thumb.ts).
+import { Storage } from "happy-dom";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { InkItem, InkStroke, InkText } from "../modules/shared/ink/model";
@@ -40,8 +41,10 @@ test("eraser: whole strokes, parts (split in two) and highlighter only", () => {
   // Whole strokes: everything touched goes (text too).
   assert.deepEqual(eraseWith(items, at, "stroke", 3).map((i) => i.id), []);
   // Parts: the pen line is cut in two, the left piece keeps its id.
-  const cut = eraseWith([pen], at, "partial", 5) as InkStroke[];
+  const cut = eraseWith([pen], at, "partial", 5);
   assert.equal(cut.length, 2);
+  assert.equal(cut[0].type, "pen");
+  assert.equal(cut[1].type, "pen");
   assert.equal(cut[0].id, "p");
   assert.notEqual(cut[1].id, "p");
   const xs = (s: InkStroke) => s.points.filter((_, i) => i % 3 === 0);
@@ -60,7 +63,9 @@ test("eraser: whole strokes, parts (split in two) and highlighter only", () => {
 test("eraser: a bigger size takes a wider gap out of the stroke", () => {
   const pen = stroke("p", "pen", [[0, 0], [200, 0]], 0.8);
   const gap = (radius: number) => {
-    const [a, b] = eraseWith([pen], [{ x: 100, y: 0 }], "partial", radius) as InkStroke[];
+    const [a, b] = eraseWith([pen], [{ x: 100, y: 0 }], "partial", radius);
+    assert.equal(a.type, "pen");
+    assert.equal(b.type, "pen");
     return Math.min(...b.points.filter((_, i) => i % 3 === 0)) - Math.max(...a.points.filter((_, i) => i % 3 === 0));
   };
   assert.ok(gap(20) > gap(5) + 20);
@@ -115,25 +120,26 @@ test("favourites: cleaned, compared, added, moved and removed", () => {
   assert.equal(removeFavorite(list, 7), list);
 });
 
-test("favourites: the three pens of earlier versions become the first favourites once", () => {
-  const store = new Map<string, string>();
-  const g = globalThis as unknown as { localStorage?: unknown };
-  const before = g.localStorage;
-  g.localStorage = { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => void store.set(k, v) };
-  try {
-    // Nothing stored: the defaults.
-    assert.deepEqual(loadFavorites(), DEFAULT_FAVORITES);
-    // The old three pens.
-    store.set("flowplan-ink-presets", JSON.stringify([{ type: "pen", color: "#e03131", width: 2 }, { type: "pen", color: "#1c5fd6", width: 1.6 }, { type: "highlighter", color: "#8ce99a", width: 22 }]));
-    assert.deepEqual(loadFavorites().map((f) => f.color), ["#e03131", "#1c5fd6", "#8ce99a"]);
-    // Once saved, the new list counts – also when it is empty.
-    saveFavorites([]);
-    assert.deepEqual(loadFavorites(), []);
-    // The old key stays as it was for older versions.
-    assert.ok(store.get("flowplan-ink-presets")!.includes("#e03131"));
-  } finally {
-    g.localStorage = before;
+test("favourites: the three pens of earlier versions become the first favourites once", (t) => {
+  const store = new Storage();
+  for (const [name, value] of Object.entries({ localStorage: store })) {
+    const before = Object.getOwnPropertyDescriptor(globalThis, name);
+    Object.defineProperty(globalThis, name, { configurable: true, writable: true, value });
+    t.after(() => {
+      if (before) Object.defineProperty(globalThis, name, before);
+      else Reflect.deleteProperty(globalThis, name);
+    });
   }
+  // Nothing stored: the defaults.
+  assert.deepEqual(loadFavorites(), DEFAULT_FAVORITES);
+  // The old three pens.
+  store.setItem("flowplan-ink-presets", JSON.stringify([{ type: "pen", color: "#e03131", width: 2 }, { type: "pen", color: "#1c5fd6", width: 1.6 }, { type: "highlighter", color: "#8ce99a", width: 22 }]));
+  assert.deepEqual(loadFavorites().map((f) => f.color), ["#e03131", "#1c5fd6", "#8ce99a"]);
+  // Once saved, the new list counts – also when it is empty.
+  saveFavorites([]);
+  assert.deepEqual(loadFavorites(), []);
+  // The old key stays as it was for older versions.
+  assert.ok(store.getItem("flowplan-ink-presets")!.includes("#e03131"));
 });
 
 test("paper thumbnails: lines keep a minimum width on the screen, crop shows the top left", () => {
@@ -150,8 +156,12 @@ test("paper thumbnails: lines keep a minimum width on the screen, crop shows the
   assert.equal(crop.viewBox, `0 0 ${Math.round(layout.width * 50) / 100} ${Math.round(layout.height * 50) / 100}`);
   // Large enough already: unchanged widths; the layout itself is untouched.
   const big = thumbLayout(layout, { px: 5000, minStroke: 0.5 });
-  assert.equal((big.layout.shapes[0] as { width: number }).width, (layout.shapes[0] as { width: number }).width);
-  assert.equal((layout.shapes[0] as { width: number }).width, 0.5);
+  const largeRule = big.layout.shapes[0];
+  const originalRule = layout.shapes[0];
+  assert.equal(largeRule.type, "line");
+  assert.equal(originalRule.type, "line");
+  assert.equal(largeRule.width, originalRule.width);
+  assert.equal(originalRule.width, 0.5);
   const dots = thumbLayout(paperLayout({ template: "dotted", size: "a4", orientation: "portrait", color: "dark" }), { px: 50, minStroke: 1 });
   assert.ok(dots.layout.shapes.every((s) => s.type === "dot" && s.r > 8));
 });

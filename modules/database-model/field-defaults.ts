@@ -32,10 +32,10 @@ import { fieldDefaultSchema, type FieldDefault } from "@/modules/shared/field-de
 export { fieldDefaultSchema, type FieldDefault } from "@/modules/shared/field-default-schema";
 import { isMultiPerson } from "./person-values";
 import { Temporal } from "@js-temporal/polyfill";
-import { isEmptyValue } from "./empty-value";
+import { isCellNumber, isCellText, isEmptyValue } from "./empty-value";
 import { validDateValue, validZone } from "@/modules/shared/date-values";
 import { isRequired, requiredFallback } from "./field-required";
-import type { Field } from "@/modules/shared/types";
+import type { Field, Row } from "@/modules/shared/types";
 
 export type DefaultMode = "empty" | "missing";
 
@@ -61,21 +61,21 @@ export function cleanDefault(field: Field & { defaultValue?: unknown }): FieldDe
   const v = d.value;
   switch (field.type) {
     case "text":
-      return typeof v === "string" && v.trim() ? { kind: "value", value: v } : undefined;
+      return isCellText(v) && v.trim() ? { kind: "value", value: v } : undefined;
     case "number":
-      return typeof v === "number" ? d : undefined;
+      return isCellNumber(v) ? d : undefined;
     case "checkbox":
       // Unchecked is what an empty checkbox is already.
       return v === true ? d : undefined;
     case "select":
-      return typeof v === "string" && (field.options || []).includes(v) ? d : undefined;
+      return isCellText(v) && (field.options || []).includes(v) ? d : undefined;
     case "multiselect": {
       if (!Array.isArray(v)) return undefined;
       const kept = [...new Set(v.filter((o) => (field.options || []).includes(o)))];
       return kept.length ? { kind: "value", value: kept } : undefined;
     }
     case "date":
-      if (typeof v !== "string" || !validDateValue(v)) return undefined;
+      if (!validDateValue(v)) return undefined;
       return { kind: "value", value: field.noTime ? v.slice(0, 10) : v };
   }
   return undefined;
@@ -89,18 +89,18 @@ export function cleanDefaults<T extends Field & { defaultValue?: unknown }>(fiel
     const own = renames.filter((r) => r.field === f.id);
     if (own.length) value = renameDefault(value, own);
     const clean = cleanDefault({ ...f, defaultValue: value });
-    if (clean) (f as { defaultValue?: unknown }).defaultValue = clean;
+    if (clean) f.defaultValue = clean;
     else delete f.defaultValue;
   }
   return fields;
 }
 // An option renamed in the property's settings: its default follows.
-export function renameDefault(value: unknown, renames: { from: string; to: string }[]) {
+export function renameDefault(value: Parameters<typeof fieldDefaultSchema.safeParse>[0], renames: { from: string; to: string }[]) {
   const parsed = fieldDefaultSchema.safeParse(value);
   if (!parsed.success || parsed.data.kind !== "value") return value;
   const rename = (o: string) => renames.find((r) => r.from === o)?.to ?? o;
   const v = parsed.data.value;
-  if (typeof v === "string") return { kind: "value", value: rename(v) };
+  if (isCellText(v)) return { kind: "value", value: rename(v) };
   if (Array.isArray(v)) return { kind: "value", value: [...new Set(v.map(rename))] };
   return value;
 }
@@ -127,9 +127,9 @@ export function defaultCell(field: Field & { defaultValue?: unknown }, context: 
 // option; other required properties without a default stay empty.
 export function withDefaults(
   fields: (Field & { defaultValue?: unknown })[],
-  cells: Record<string, unknown>,
+  cells: Row["cells"],
   context: { creator: string | null; now?: number; timeZone?: string; mode?: DefaultMode },
-): Record<string, unknown> {
+): Row["cells"] {
   let out = cells;
   for (const f of fields) {
     const required = isRequired(f);
@@ -145,6 +145,6 @@ export function withDefaults(
 }
 // The moment a record was made, as a client reports it (a record made
 // offline and sent later): within the last 30 days, else now.
-export function creationTime(value: unknown, now = Date.now()) {
-  return typeof value === "number" && Number.isFinite(value) && value <= now && value >= now - 30 * 86_400_000 ? value : now;
+export function creationTime(value: Row["cells"][string], now = Date.now()) {
+  return isCellNumber(value) && Number.isFinite(value) && value <= now && value >= now - 30 * 86_400_000 ? value : now;
 }

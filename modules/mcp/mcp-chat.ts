@@ -11,16 +11,17 @@ import { channelMessages, listChannels, searchChat, threadMessages } from "@/mod
 import type { ChatMessageView } from "@/modules/chat/chat-messages";
 import type { Identity } from "@/modules/shared/types";
 
-export type ChatTool = {
+export type ChatTool<Result = unknown> = {
   name: string;
   title: string;
   description: string;
   input: z.ZodObject;
   write: boolean;
   thirdParty?: boolean;
-  run: (user: Identity, args: never) => unknown;
+  run: (user: Identity, args: never) => Result;
 };
 
+const sent = z.object({ message: z.object({ id: z.string(), seq: z.number() }) });
 const id = (what: string) => z.uuid().describe(what);
 // A message as a model reads it: who, when, the text with its references
 // (<@id> people, <#page:id> pages – resolved in `refs`), no ciphertext.
@@ -29,11 +30,11 @@ const plain = (m: ChatMessageView) => ({
   author: m.author?.name ?? null,
   at: new Date(m.createdAt).toISOString(),
   ...(m.deleted ? { deleted: true } : m.cipher ? { encrypted: true } : { text: m.text }),
-  ...(m.editedAt ? { edited: true } : {}),
-  ...(m.threadId ? { threadId: m.threadId } : {}),
-  ...(m.replyCount ? { replies: m.replyCount } : {}),
-  ...(m.reactions.length ? { reactions: m.reactions.map((r) => `${r.emoji} ${r.count}`) } : {}),
-  ...(m.attachments.length ? { files: m.attachments.map((f) => f.name) } : {}),
+  ...(!!m.editedAt && { edited: true }),
+  ...(!!m.threadId && { threadId: m.threadId }),
+  ...(!!m.replyCount && { replies: m.replyCount }),
+  ...(!!m.reactions.length && { reactions: m.reactions.map((r) => `${r.emoji} ${r.count}`) }),
+  ...(!!m.attachments.length && { files: m.attachments.map((f) => f.name) }),
 });
 
 export const chatTools: ChatTool[] = [
@@ -49,13 +50,13 @@ export const chatTools: ChatTool[] = [
       const short = (c: (typeof list.channels)[number]) => ({
         id: c.id,
         ...(c.kind === "channel" ? { spaceId: c.spaceId, name: c.general ? "General" : c.name, private: c.private } : { members: c.members?.map((m) => m.name) }),
-        ...(c.encrypted ? { encrypted: true } : {}),
-        ...(c.archived ? { archived: true } : {}),
+        ...(c.encrypted && { encrypted: true }),
+        ...(c.archived && { archived: true }),
         unread: c.unread,
         mayPost: c.mayPost,
       });
       return { enabled: list.enabled, channels: list.channels.map(short), direct: list.direct.map(short) };
-    }) as ChatTool["run"],
+    }),
   },
   {
     name: "read_chat",
@@ -74,9 +75,9 @@ export const chatTools: ChatTool[] = [
       return {
         messages: page.messages.map((m) => ({ seq: m.seq, ...plain(m) })),
         refs: page.refs,
-        ...("hasOlder" in page && page.hasOlder ? { olderBefore: page.messages[0]?.seq } : {}),
+        ...("hasOlder" in page && page.hasOlder && { olderBefore: page.messages[0]?.seq }),
       };
-    }) as ChatTool["run"],
+    }),
   },
   {
     name: "read_chat_thread",
@@ -88,7 +89,7 @@ export const chatTools: ChatTool[] = [
     run: (async (user: Identity, args: { messageId: string }) => {
       const thread = await threadMessages(user, args.messageId);
       return { parent: plain(thread.parent), replies: thread.replies.map(plain), refs: thread.refs };
-    }) as ChatTool["run"],
+    }),
   },
   {
     name: "search_chat",
@@ -97,7 +98,7 @@ export const chatTools: ChatTool[] = [
     input: z.object({ workspaceId: id("Workspace ID"), query: z.string().min(1).max(200) }),
     write: false,
     thirdParty: true,
-    run: (async (user: Identity, args: { workspaceId: string; query: string }) => await searchChat(user, args.workspaceId, args.query)) as ChatTool["run"],
+    run: (async (user: Identity, args: { workspaceId: string; query: string }) => await searchChat(user, args.workspaceId, args.query)),
   },
   {
     name: "post_chat_message",
@@ -112,8 +113,8 @@ export const chatTools: ChatTool[] = [
     }),
     write: true,
     run: (async (user: Identity, args: { channelId: string; text: string; threadId?: string; alsoChannel?: boolean }) => {
-      const { message } = (await registeredCommandRunner()(user, { action: "chat.send", ...args })) as { message: ChatMessageView };
+      const { message } = sent.parse(await registeredCommandRunner()(user, { action: "chat.send", ...args }));
       return { ok: true, id: message.id, seq: message.seq };
-    }) as ChatTool["run"],
+    }),
   },
-];
+] satisfies ChatTool<Promise<object>>[];

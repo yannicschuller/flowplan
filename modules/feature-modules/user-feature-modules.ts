@@ -85,7 +85,7 @@ export async function setUserFeatureModules(user: Identity, input: { hidden?: un
 // default (their own choice goes). Choosing features for someone else is
 // left to the person.
 export const adminModulesSchema = z.object({ userId: z.uuid() });
-export async function adminResetFeatureModules(input: unknown) {
+export async function adminResetFeatureModules(input: Parameters<typeof adminModulesSchema.parse>[0]) {
   const b = adminModulesSchema.parse(input);
   if (!(await changes(orm.update(usersTable).set({ modules: null }).where(and(eq(usersTable.id, b.userId), isNull(usersTable.demo_until)))))) throw new HttpError(404, "Benutzer nicht gefunden.");
   const { standard, off } = await instanceState();

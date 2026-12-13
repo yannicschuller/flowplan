@@ -8,8 +8,12 @@
 // (modules/ai/device.ts: its text from the open editor, open tasks by guided
 // generation), the server taking over where the person may use it – in
 // end-to-end encrypted spaces only on the device.
+import { copyToClipboard } from "@/modules/ui/ui/clipboard-fallback";
+import { useLiveRef } from "@/modules/ui/ui/use-live-ref";
+import { useSubscription } from "@/modules/ui/ui/effects";
+import { aiError } from "./ai-error";
 import { AiQuotaNote } from "@/modules/admin/ui/ai-quota";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import { ArrowClockwise, CheckSquare, Copy, Info, Sparkle, Stop, X } from "@phosphor-icons/react";
 import { aiLocale } from "@/modules/i18n/i18n";
 import { streamAiFrom } from "@/modules/ai/client";
@@ -57,13 +61,13 @@ function AiSummaryBody({ target }: { target: AiSummaryTarget }) {
   // Database views always on the server; pages and records on the device
   // where it can.
   const route = useAiRoute("summarize", target.pageId, { encrypted: target.encrypted, enabled: target.kind !== "database" });
-  const routeRef = useRef(route);
-  routeRef.current = route;
+  const routeRef = useLiveRef(route);
   const [ranOn, setRanOn] = useState<"device" | "server" | null>(null);
   // The texts of the moment, without restarting the summary.
-  const tRef = useRef(t);
-  tRef.current = t;
-  const run = useCallback(async () => {
+  const tRef = useLiveRef(t);
+  const run = useCallback(() => {
+    const current = routeRef.current;
+    if (!current) return;
     controller.current?.abort();
     const abort = new AbortController();
     controller.current = abort;
@@ -73,57 +77,66 @@ function AiSummaryBody({ target }: { target: AiSummaryTarget }) {
     setRanOn(null);
     setInfo({ parts: 1, truncated: false });
     setPhase("running");
-    try {
-      const { result: text } = await runRouted(routeRef.current, {
-        device: async () => {
-          setRanOn("device");
-          const content = aiReadOpen(target.pageId, target.rowId);
-          if (content === null) throw new DeviceAiError("unavailable", "not open");
-          if (!content.trim()) throw new DeviceAiError("error", "empty");
-          // Too long for the device: the server when it may, else the beginning.
-          if (!deviceSummaryFits(content) && routeRef.current.fallback) throw new DeviceAiError("context-too-long");
-          const summary = await deviceSummary(content, { title: target.title, locale, signal: abort.signal, onPart: (_part, parts) => setInfo({ parts, truncated: false }) });
-          if (controller.current === abort) setInfo({ parts: summary.parts, truncated: summary.truncated });
-          return summary.markdown;
-        },
-        server: async () => {
-          setRanOn("server");
-          // The server reads the stored page: unsaved changes go first.
-          await flushOpenDocuments().catch(() => {});
-          return await streamAiFrom(
-            "/api/ai/summarize",
-            { pageId: target.pageId, ...(target.rowId ? { rowId: target.rowId } : {}), ...(target.rowIds ? { rowIds: target.rowIds } : {}), locale },
-            {
-              signal: abort.signal,
-              onText: (_piece, all) => setAnswer(all),
-              onResponse: (response) => {
-                const number = (name: string) => {
-                  const value = response.headers.get(name);
-                  return value === null ? undefined : Number(value);
-                };
-                setInfo({
-                  included: number("X-Flowplan-AI-Included"),
-                  total: number("X-Flowplan-AI-Total"),
-                  parts: number("X-Flowplan-AI-Parts") || 1,
-                  truncated: response.headers.get("X-Flowplan-AI-Truncated") === "1",
-                });
-              },
+    runRouted(current, {
+      device: async () => {
+        setRanOn("device");
+        const content = aiReadOpen(target.pageId, target.rowId);
+        if (content === null) throw new DeviceAiError("unavailable", "not open");
+        if (!content.trim()) throw new DeviceAiError("error", "empty");
+        // Too long for the device: the server when it may, else the beginning.
+        if (!deviceSummaryFits(content) && current.fallback) throw new DeviceAiError("context-too-long");
+        const summary = await deviceSummary(content, {
+          title: target.title, locale, signal: abort.signal,
+          onPart: (_part, parts) => {
+            if (!abort.signal.aborted) setInfo({ parts, truncated: false });
+          },
+        });
+        if (!abort.signal.aborted) setInfo({ parts: summary.parts, truncated: summary.truncated });
+        return summary.markdown;
+      },
+      server: async () => {
+        abort.signal.throwIfAborted();
+        setRanOn("server");
+        // The server reads the stored page: unsaved changes go first.
+        await flushOpenDocuments();
+        abort.signal.throwIfAborted();
+        return await streamAiFrom(
+          "/api/ai/summarize",
+          { pageId: target.pageId, ...(!!target.rowId && { rowId: target.rowId }), ...(!!target.rowIds && { rowIds: target.rowIds }), locale },
+          {
+            signal: abort.signal,
+            onText: (_piece, all) => {
+              if (!abort.signal.aborted) setAnswer(all);
             },
-          );
-        },
-      });
-      if (controller.current !== abort) return;
+            onResponse: (response) => {
+              if (abort.signal.aborted) return;
+              const number = (name: string) => {
+                const value = response.headers.get(name);
+                return value === null ? undefined : Number(value);
+              };
+              setInfo({
+                included: number("X-Flowplan-AI-Included"),
+                total: number("X-Flowplan-AI-Total"),
+                parts: number("X-Flowplan-AI-Parts") || 1,
+                truncated: response.headers.get("X-Flowplan-AI-Truncated") === "1",
+              });
+            },
+          },
+        );
+      },
+    }).then(({ result: text }) => {
+      if (controller.current !== abort || abort.signal.aborted) return;
       setAnswer(text);
       setPhase("done");
-    } catch (e) {
-      if (controller.current !== abort) return;
-      if ((e as Error).name === "AbortError") return setPhase("done");
-      setError(e instanceof DeviceAiError ? deviceErrorText(e, tRef.current) : (e as Error).message);
+    }).catch((e) => {
+      if (controller.current !== abort || !tRef.current) return;
+      if (abort.signal.aborted || (e instanceof Error && e.name === "AbortError")) return setPhase("done");
+      setError(e instanceof DeviceAiError ? deviceErrorText(e, tRef.current) : aiError(e));
       setPhase("error");
-    }
-  }, [target, locale]);
-  useEffect(() => {
-    void run();
+    });
+  }, [target, locale, routeRef, tRef]);
+  useSubscription(() => {
+    run();
     return () => controller.current?.abort();
   }, [run]);
   const preview = useMemo(() => aiMarkdownToHtml(answer), [answer]);
@@ -175,7 +188,10 @@ function AiSummaryBody({ target }: { target: AiSummaryTarget }) {
       </div>
       <div className="ai-writer-buttons flex flex-wrap gap-fixed-6">
         {phase === "running" ? (
-          <button type="button" className="button compact" onClick={() => controller.current?.abort()}>
+          <button type="button" className="button compact" onClick={() => {
+            controller.current?.abort();
+            setPhase("done");
+          }}>
             <Stop size={14} weight="fill" /> {t("Stopp", "Stop")}
           </button>
         ) : (
@@ -194,17 +210,16 @@ function AiSummaryBody({ target }: { target: AiSummaryTarget }) {
               <button
                 type="button"
                 className="button compact"
-                onClick={() =>
-                  void navigator.clipboard
-                    ?.writeText(cleanAnswer(answer))
-                    .then(() => setStatus(t("Kopiert.", "Copied.")))
-                    .catch(() => setStatus(t("Kopieren nicht möglich.", "Copying failed.")))
-                }
+                onClick={async () => {
+                  const current = controller.current;
+                  const copied = await copyToClipboard(cleanAnswer(answer));
+                  if (controller.current === current) setStatus(copied ? t("Kopiert.", "Copied.") : t("Kopieren nicht möglich.", "Copying failed."));
+                }}
               >
                 <Copy size={14} /> {t("Kopieren", "Copy")}
               </button>
             )}
-            <button type="button" className="button compact" onClick={() => void run()}>
+            <button type="button" className="button compact" onClick={run}>
               <ArrowClockwise size={14} /> {t("Erneut", "Retry")}
             </button>
           </>

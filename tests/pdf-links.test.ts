@@ -18,15 +18,13 @@ import {
   pdfPageSheet,
   resolveDest,
   safeExternalUrl,
-  type PdfDocLike,
 } from "../modules/shared/pdf-links";
 import { mergePdfOutline, type OutlineEntry } from "../modules/notebooks/notebook-organize-model";
 
-async function open(data: Uint8Array): Promise<PdfDocLike & { destroy(): Promise<void> }> {
+async function open(data: Uint8Array) {
   const pdfjs = await import("pdfjs-dist/legacy/build/pdf.mjs");
   const task = pdfjs.getDocument({ data, verbosity: 0 });
-  const doc = (await task.promise) as unknown as PdfDocLike;
-  return Object.assign(Object.create(doc), { destroy: () => task.destroy() }) as never;
+  return { doc: await task.promise, task };
 }
 
 test("only absolute http(s) and mailto addresses open; the rest is ignored", () => {
@@ -64,7 +62,8 @@ test("JavaScript, launch and attachment links are dropped even with a web addres
   assert.equal(externalTarget({ unsafeUrl: "https://evil.example/", newWindow: false }), null);
   assert.equal(externalTarget({ unsafeUrl: "https://evil.example/", attachment: { filename: "x.exe" } }), null);
   // Only the raw address counts, not pdf.js's repaired one.
-  assert.equal(externalTarget({ unsafeUrl: "www.example.com", url: "http://www.example.com/" } as never), null);
+  const repaired = { unsafeUrl: "www.example.com", url: "http://www.example.com/" };
+  assert.equal(externalTarget(repaired), null);
 });
 
 test("titles are one clean line; named page actions stay in the PDF", () => {
@@ -92,7 +91,7 @@ test("a link's rectangle becomes fractions of the page as shown", () => {
 });
 
 test("the links of a page: internal ones jump to their page, external ones are filtered", async () => {
-  const doc = await open(await linkedPdf());
+  const { doc, task } = await open(await linkedPdf());
   try {
     const links = await pageLinks(doc, 1);
     const at = ([x1, , x2, y2]: number[]) => ({ x: Math.round((x1 / 612) * 1e4) / 1e4, y: Math.round(((792 - y2) / 792) * 1e4) / 1e4, w: Math.round(((x2 - x1) / 612) * 1e4) / 1e4 });
@@ -112,22 +111,22 @@ test("the links of a page: internal ones jump to their page, external ones are f
     assert.equal(await resolveDest(doc, "x".repeat(600)), null);
     assert.deepEqual(await resolveDest(doc, [0, { name: "Fit" }]), { page: 1 });
   } finally {
-    await doc.destroy();
+    await task.destroy();
   }
 });
 
 test("a PDF with very many links: only the first ones are taken", async () => {
-  const doc = await open(await linkedPdf({ extraLinks: MAX_LINKS_PER_PAGE + 50 }));
+  const { doc, task } = await open(await linkedPdf({ extraLinks: MAX_LINKS_PER_PAGE + 50 }));
   try {
     const links = await pageLinks(doc, 1);
     assert.equal(links.length, MAX_LINKS_PER_PAGE);
   } finally {
-    await doc.destroy();
+    await task.destroy();
   }
 });
 
 test("the outline: nested, with pages; items without a page take their first child's or go", async () => {
-  const doc = await open(await linkedPdf());
+  const { doc, task } = await open(await linkedPdf());
   try {
     assert.deepEqual(await pdfOutline(doc), [
       { title: "Kapitel 1", level: 0, page: 1 },
@@ -137,13 +136,13 @@ test("the outline: nested, with pages; items without a page take their first chi
       { title: "Anhang A", level: 1, page: 3 },
     ]);
   } finally {
-    await doc.destroy();
+    await task.destroy();
   }
-  const big = await open(await linkedPdf({ extraOutline: MAX_OUTLINE_ITEMS + 100 }));
+  const { doc: big, task: bigTask } = await open(await linkedPdf({ extraOutline: MAX_OUTLINE_ITEMS + 100 }));
   try {
     assert.equal((await pdfOutline(big)).length, MAX_OUTLINE_ITEMS);
   } finally {
-    await big.destroy();
+    await bigTask.destroy();
   }
 });
 

@@ -6,10 +6,10 @@
 // a tab fetch.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { followWorkspace, noticesLive, onInstanceNotices, openLiveSource, MAX_RETRY_MS, RETRY_MS, retryDelay, type LiveEnv, type LiveEvent } from "../modules/ui/ui/workspace-live";
+import type { z } from "zod";
+import { followWorkspace, noticesLive, onInstanceNotices, openLiveSource, MAX_RETRY_MS, RETRY_MS, retryDelay, type LiveEnv, type LiveEvent, type NoticeSignal } from "../modules/ui/ui/workspace-live";
 import { startActivityPing, EVERY_MS, GATHER_MS, ROLE_WAIT_MS, SILENT_MS } from "../modules/auth/ui/activity-share";
 import { createNoticeStore, FALLBACK_POLL_MS, MOVE_POLL_MS, READY_FRESH_MS, type NoticeEnv } from "../modules/admin/ui/instance-notices";
-import type { NoticeSignal } from "../modules/ui/ui/workspace-live";
 import { BOOT_GAP_MS, LIVE_REFRESH_MS, nextAllowed, PAGE_GAP_MS, POLL_REFRESH_MS, wantedFor } from "../modules/ui/ui/use-workspace-signals";
 
 type FakeSource = { url: string; onmessage: ((e: { data: string }) => void) | null; onerror: (() => void) | null; readyState: number; closed: boolean; close(): void };
@@ -17,10 +17,12 @@ type FakeSource = { url: string; onmessage: ((e: { data: string }) => void) | nu
 // with other "tabs" made from the same world.
 function world() {
   const sources: FakeSource[] = [];
-  const timers: { fn: () => void; ms: number; cleared: boolean }[] = [];
+  type Timer = { fn: () => void; ms: number; cleared: boolean };
+  type Channel = ReturnType<NonNullable<LiveEnv["channel"]>> & { closed: boolean };
+  const timers: Timer[] = [];
   const held = new Map<string, { queue: (() => void)[]; busy: boolean }>();
-  const channels = new Map<string, Set<{ onmessage: ((e: { data: unknown }) => void) | null; closed: boolean }>>();
-  const env = (withLocks = true, scope?: object): LiveEnv => ({
+  const channels = new Map<string, Set<Channel>>();
+  const env = (withLocks = true, scope?: LiveEnv["scope"]): LiveEnv<Timer> => ({
     scope,
     source: (url) => {
       const s: FakeSource = { url, onmessage: null, onerror: null, readyState: 0, closed: false, close: () => ((s.closed = true), (s.readyState = 2)) };
@@ -33,20 +35,29 @@ function world() {
       return t;
     },
     clearTimeout: (t) => {
-      (t as { cleared: boolean }).cleared = true;
+      t.cleared = true;
     },
     locks: withLocks
       ? {
           request(name, { signal }, fn) {
             const lock = held.get(name) ?? held.set(name, { queue: [], busy: false }).get(name)!;
             return new Promise((resolve, reject) => {
+              const release = () => {
+                lock.busy = false;
+                lock.queue.shift()?.();
+              };
               const start = () => {
                 lock.busy = true;
-                void fn().then(() => {
-                  lock.busy = false;
-                  resolve(undefined);
-                  lock.queue.shift()?.();
-                });
+                fn().then(
+                  () => {
+                    resolve(undefined);
+                    release();
+                  },
+                  (error) => {
+                    reject(error);
+                    release();
+                  },
+                );
               };
               signal.addEventListener("abort", () => {
                 const i = lock.queue.indexOf(start);
@@ -62,10 +73,10 @@ function world() {
     channel: withLocks
       ? (name) => {
           const set = channels.get(name) ?? channels.set(name, new Set()).get(name)!;
-          const me = {
-            onmessage: null as ((e: { data: unknown }) => void) | null,
+          const me: Channel = {
+            onmessage: null,
             closed: false,
-            postMessage(m: unknown) {
+            postMessage(m) {
               // Like BroadcastChannel: to the others, not to itself, later.
               for (const other of set) if (other !== me && !other.closed) queueMicrotask(() => other.onmessage?.({ data: m }));
             },
@@ -81,7 +92,7 @@ function world() {
   });
   return { env, sources, timers };
 }
-const send = (s: FakeSource, data: unknown) => s.onmessage?.({ data: JSON.stringify(data) });
+const send = (s: FakeSource, data: z.JSONType) => s.onmessage?.({ data: JSON.stringify(data) });
 const flush = () => new Promise((r) => setTimeout(r, 0));
 function recorder() {
   const events: LiveEvent[] = [];
@@ -233,6 +244,9 @@ test("a signed-out tab stops its background requests (#513)", async () => {
 function clock(start = 1_000_000) {
   let now = start;
   const timers = new Set<{ at: number; fn: () => void }>();
+  const clearTimeout: NoticeEnv["clearTimeout"] = (handle) => {
+    for (const timer of timers) if (timer === handle) timers.delete(timer);
+  };
   return {
     now: () => now,
     setTimeout: (fn: () => void, ms: number) => {
@@ -240,7 +254,7 @@ function clock(start = 1_000_000) {
       timers.add(t);
       return t;
     },
-    clearTimeout: (t: unknown) => void timers.delete(t as { at: number; fn: () => void }),
+    clearTimeout,
     async advance(ms: number) {
       const end = now + ms;
       for (;;) {
@@ -257,7 +271,7 @@ function clock(start = 1_000_000) {
   };
 }
 // A tab of the activity ping: what it sent (the idle times).
-function pingTab(c: ReturnType<typeof clock>, workspaceId = "w1", status = 204, scope: object = {}) {
+function pingTab(c: ReturnType<typeof clock>, workspaceId = "w1", status = 204, scope: LiveEnv["scope"] = {}) {
   const sent: number[] = [];
   let visible = true,
     endedCalls = 0;
@@ -265,7 +279,9 @@ function pingTab(c: ReturnType<typeof clock>, workspaceId = "w1", status = 204, 
     now: c.now,
     visible: () => visible,
     ping: async (idleMs) => (sent.push(idleMs), status),
-    ended: () => void endedCalls++,
+    ended: () => {
+      endedCalls++;
+    },
     setTimeout: c.setTimeout,
     clearTimeout: c.clearTimeout,
     scope,
@@ -297,7 +313,10 @@ test("the activity ping: one per browser, sent by the tab holding the stream (#5
   // An hour: one ping a minute in all, not three.
   await c.advance(60 * EVERY_MS);
   assert.deepEqual(tabs.map((t) => t.sent.length), [61, 0, 0]);
-  for (const t of tabs) t.stop(), t.share.stop();
+  for (const t of tabs) {
+    t.stop();
+    t.share.stop();
+  }
 });
 
 test("the activity ping carries the idle time of the most recently used tab (#515)", async () => {
@@ -350,7 +369,10 @@ test("the activity ping without Web Locks, without a stream, with a silent leade
   });
   await c.advance(EVERY_MS);
   assert.deepEqual(alone.map((t) => [t.share.role, t.sent.length]), [["alone", 2], ["alone", 2]]);
-  for (const t of alone) t.stop(), t.share.stop();
+  for (const t of alone) {
+    t.stop();
+    t.share.stop();
+  }
   // No stream at all (it never started): alone after a moment.
   const lonely = pingTab(c, "w3");
   await c.advance(ROLE_WAIT_MS);
@@ -549,7 +571,11 @@ async function trafficPerHour(n: number, streamLive: boolean) {
   if (streamLive) send(w.sources[0], { type: "changed", parts: ["maintenance"] });
   await c.advance(30 * 60_000);
   count.live = w.sources.length;
-  for (const t of tabs) t.stop(), t.share.stop(), t.store.dispose();
+  for (const t of tabs) {
+    t.stop();
+    t.share.stop();
+    t.store.dispose();
+  }
   return count;
 }
 const before = (n: number) => ({ activity: 60 * n, maintenance: (60 + 12) * n });

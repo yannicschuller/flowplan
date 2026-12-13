@@ -9,17 +9,16 @@ import { join } from "node:path";
 import { Window } from "happy-dom";
 import * as Y from "yjs";
 import { EditorState, TextSelection } from "@tiptap/pm/state";
-import type { Node as PMNode } from "@tiptap/pm/model";
+import type { Attrs, Node as PMNode } from "@tiptap/pm/model";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-block-turn-"));
 process.env.APP_URL = "https://flowplan.example.test";
 
 const win = new Window({ url: "https://flowplan.test/" });
-const g = globalThis as Record<string, unknown>;
-for (const key of ["window", "document", "navigator", "Node", "HTMLElement", "Element", "getComputedStyle", "MutationObserver", "DOMParser"]) {
-  if (!(key in g)) g[key] = key === "window" ? win : (win as unknown as Record<string, unknown>)[key];
+for (const key of ["window", "document", "navigator", "Node", "HTMLElement", "Element", "getComputedStyle", "MutationObserver", "DOMParser"] as const) {
+  if (!(key in globalThis)) Object.assign(globalThis, { [key]: key === "window" ? win : win[key] });
 }
-if (!("requestAnimationFrame" in g)) g.requestAnimationFrame = (f: () => void) => setTimeout(f, 0);
+if (!("requestAnimationFrame" in globalThis)) Object.assign(globalThis, { requestAnimationFrame: (f: () => void) => setTimeout(f, 0) });
 after(async () => {
   await win.happyDOM.close();
 });
@@ -33,8 +32,8 @@ const { htmlToMarkdown } = await import("../modules/import-export/markdown");
 const { markdownToHtml } = await import("../modules/import-export/markdown-import");
 
 const schema = documentSchema();
-const p = (text: string, attrs: Record<string, unknown> | null = null) => schema.nodes.paragraph.create(attrs, text ? schema.text(text) : undefined);
-const toggle = (title: string, attrs: Record<string, unknown>, ...content: PMNode[]) =>
+const p = (text: string, attrs: Attrs | null = null) => schema.nodes.paragraph.create(attrs, text ? schema.text(text) : undefined);
+const toggle = (title: string, attrs: { blockId?: string }, ...content: PMNode[]) =>
   schema.nodes.toggle.create({ title, ...attrs }, content.length ? content : [p("")]);
 const docState = (...nodes: PMNode[]) => EditorState.create({ schema, doc: schema.nodes.doc.create(null, nodes) });
 const types = (doc: PMNode) => doc.content.content.map((n) => n.type.name);
@@ -183,7 +182,7 @@ test("block equations and columns", () => {
 // rest of the list stays as it was – one step, the caret in the text.
 test("Text on a task or list item lifts it out of its list, splitting the list around it (#464)", () => {
   const { itemsToText, turnIntoText } = itemTurn;
-  const task = (text: string, attrs: Record<string, unknown> = {}, ...sub: PMNode[]) =>
+  const task = (text: string, attrs: { blockId?: string; status?: string; due?: string } = {}, ...sub: PMNode[]) =>
     schema.nodes.taskItem.create({ checked: false, ...attrs }, [p(text), ...(sub.length ? [schema.nodes.taskList.create(null, sub)] : [])]);
   const tasks = (...items: PMNode[]) => schema.nodes.taskList.create({ blockId: "lst12345" }, items);
   const li = (text: string) => schema.nodes.listItem.create(null, p(text));

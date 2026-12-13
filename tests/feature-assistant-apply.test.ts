@@ -65,7 +65,7 @@ test("a person: only their own list, dependencies applied, what is newly hidden 
 });
 
 test("a person: blocks off for the instance or the workspace keep the person's value – never switched, never warned about", () => {
-  const levels = { instanceOff: ["whiteboards"] as FeatureModule[], workspaceOff: ["views"] as FeatureModule[] };
+  const levels = { instanceOff: ["whiteboards"], workspaceOff: ["views"] } satisfies Parameters<typeof lockedForPerson>[0];
   assert.deepEqual(lockedForPerson(levels), ["whiteboards", "views", "calendar"], "with what needs a locked block");
   // The proposal wants whiteboards and views on, flashcards off; the person
   // had hidden whiteboards before and not views.
@@ -80,7 +80,7 @@ test("a person: blocks off for the instance or the workspace keep the person's v
 });
 
 test("the instance: switched off for everyone, or hidden for new accounts with the instance's switches kept", () => {
-  const input = { chosenOff: ["views", "ai"] as FeatureModule[], modulesOff: ["journal"] as FeatureModule[], modulesDefault: ["flashcards"] as FeatureModule[] };
+  const input = { chosenOff: ["views", "ai"], modulesOff: ["journal"], modulesDefault: ["flashcards"] } satisfies Omit<Parameters<typeof instanceChange>[0], "target">;
   assert.deepEqual(instanceChange({ ...input, target: "off" }), { modulesOff: ["ai", "views", "calendar"] }, "the whole list, with dependents; journal comes back on");
   assert.deepEqual(instanceNewlyOff({ ...input, target: "off" }), ["ai", "views", "calendar"]);
   assert.deepEqual(instanceChange({ ...input, target: "default" }), { modulesDefault: ["ai", "views", "calendar"] }, "flashcards shown again for new accounts");
@@ -170,5 +170,5 @@ test("answers seeded from the goal and the admin step, never over the person's o
   assert.deepEqual(seedAnswers({}, { goal: "personal", answers: { team: ["small"], ai: ["no"] } }), { purpose: ["personal"], team: ["small"], ai: ["no"] });
   assert.deepEqual(seedAnswers({ purpose: ["club"] }, { goal: "study", answers: { purpose: ["work"] } }), { purpose: ["club"] });
   // Unknown answers are dropped.
-  assert.deepEqual(seedAnswers({}, { answers: { purpose: ["bogus"], team: ["alone", "team"] } as never }), { team: ["alone"] });
+  assert.deepEqual(seedAnswers({}, { answers: { purpose: ["bogus"], team: ["alone", "team"] } }), { team: ["alone"] });
 });

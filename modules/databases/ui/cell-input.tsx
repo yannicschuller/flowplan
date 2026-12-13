@@ -1,9 +1,12 @@
 "use client";
+import type { CommandRunner } from "@/modules/platform/command-runner";
+import { useSubscription } from "@/modules/ui/ui/effects";
+import { util } from "zod";
 import { choiceChipClass, optionColor } from "@/modules/database-model/option-colors";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { Select } from "@/modules/ui/ui/select";
-import { useState, useEffect, useRef, type ComponentProps, type KeyboardEvent, type ReactNode } from "react";
-import { isEmptyValue } from "@/modules/database-model/empty-value";
+import { useState, useEffectEvent, useRef, type ComponentProps, type KeyboardEvent, type ReactNode } from "react";
+import { isCellNumber, isEmptyValue } from "@/modules/database-model/empty-value";
 import { isRequired } from "@/modules/database-model/field-required";
 import { InlineText } from "@/modules/ui/ui/inline-text";
 import { fieldUnit, ratingMax, stripUnit } from "@/modules/database-model/field-format";
@@ -26,7 +29,7 @@ import { LinkInput } from "./link-cell";
 import { TagCellInput } from "./tag-cell-input";
 import { OptionInput, type CreateOption } from "./option-picker";
 import { isMultiPerson, personIds } from "@/modules/database-model/person-values";
-import { PageIcon } from "@/modules/ui/ui/ui";
+import { PageIcon, reportError } from "@/modules/ui/ui/ui";
 import { Cube, Eye } from "@phosphor-icons/react";
 import { isModelName } from "@/modules/files/model-formats";
 import { isHtmlName } from "@/modules/files/html-files";
@@ -36,6 +39,7 @@ import { openSheet } from "@/modules/viewers/ui/sheet-viewer";
 import { isPreviewableOffice } from "@/modules/files/office-files";
 import { openOffice } from "@/modules/viewers/ui/office-viewer";
 import { fileImageProps } from "./file-image-viewer";
+type RelationRow = Pick<Row, "id" | "cells" | "icon">;
 export type CellFile = { url: string; name: string; mime: string };
 // The editor of formatted text (#126) loads with the first text cell that
 // is edited (TipTap is shared with the comment composer's chunk). Without a
@@ -44,22 +48,26 @@ export type CellFile = { url: string; name: string; mime: string };
 // next edit tries again.
 const loadRichTextEditor = () => import("./rich-text-editor");
 let richTextEditor: Awaited<ReturnType<typeof loadRichTextEditor>>["default"] | null = null;
+function subscribeRichTextEditor(receive: (editor: typeof richTextEditor) => void) {
+  let live = true;
+  loadRichTextEditor().then(
+    (m) => {
+      richTextEditor = m.default;
+      if (live) receive(m.default);
+    },
+    () => { if (live) receive(null); },
+  );
+  return () => { live = false; };
+}
 function useRichTextEditor(wanted: boolean) {
   const [editor, setEditor] = useState(() => richTextEditor);
   const [failed, setFailed] = useState(false);
-  useEffect(() => {
-    if (!wanted || editor) return;
-    let live = true;
-    loadRichTextEditor().then(
-      (m) => {
-        richTextEditor = m.default;
-        if (live) setEditor(() => m.default);
-      },
-      () => live && setFailed(true),
-    );
-    return () => {
-      live = false;
-    };
+  useSubscription(() => {
+    const stop = wanted && !editor && subscribeRichTextEditor((loaded) => {
+      if (loaded) setEditor(() => loaded);
+      else setFailed(true);
+    });
+    return () => { if (stop) stop(); };
   }, [wanted, editor]);
   return { editor, failed };
 }
@@ -82,24 +90,35 @@ export function CellInput({ keepRequired, ...props }: ComponentProps<typeof Cell
   const t = useT();
   const { field, value, onChange } = props;
   const keep = !!keepRequired && isRequired(field) && !isEmptyValue(value, field.type);
-  const [refused, setRefused] = useState(false);
+  const [refused, setRefused] = useState<{ value: unknown } | null>(null);
   // Remounting the editor shows the stored value again.
   const [reset, setReset] = useState(0);
-  useEffect(() => setRefused(false), [value]);
-  const change = (next: unknown) => {
+  if (refused && !Object.is(refused.value, value)) setRefused(null);
+  // The pickers interpret false as a failed save. Report thrown errors here
+  // too, since the editor may already have closed when the request fails.
+  const change: typeof onChange = (next) => {
     if (keep && isEmptyValue(next, field.type)) {
-      setRefused(true);
+      setRefused({ value });
       setReset((n) => n + 1);
       return undefined;
     }
-    setRefused(false);
-    return onChange(next);
+    setRefused(null);
+    try {
+      const result = onChange(next);
+      if (result && util.getParsedType(result) === "promise") return result.catch((error) => {
+        reportError(error);
+        return false;
+      });
+    } catch (error) {
+      reportError(error);
+      return Promise.resolve(false);
+    }
   };
   return (
     <>
       <CellInputBody key={reset} {...props} keep={keep} onChange={change} />
       {refused && keep && (
-        <span className="cell-required-error block [font-size:var(--text-sm)] text-[var(--required-missing)] whitespace-normal" role="alert">
+        <span className="cell-required-error block [font-size:var(--text-sm)] text-(--required-missing) whitespace-normal" role="alert">
           {t(`„${field.name}“ ist ein Pflichtfeld und kann nicht leer sein.`, `“${field.name}” is required and cannot be empty.`)}
         </span>
       )}
@@ -154,22 +173,29 @@ function CellInputBody({
   commit?: "change" | "blur";
   field: Field;
   value: unknown;
-  members: MemberProfile[];
-  related: Record<string, Row[]>;
+  members: Pick<MemberProfile, "id" | "name">[];
+  related: Record<string, RelationRow[]>;
   disabled?: boolean;
-  onChange: (v: unknown) => void | Promise<unknown>;
+  onChange: (v: Row["cells"][string]) => void | ReturnType<CommandRunner>;
 }) {
   const t = useT();
   const sprints = useSprints();
   const inCell = useInlineCell();
   const rich = useRichTextEditor(f.type === "text" && !!formatted);
-  const [draft, setDraft] = useState(cellText(value));
+  const stored = cellText(value);
+  const [edit, setEdit] = useState<{ text: string; source: string | null } | null>(null);
+  // A previous save can arrive while the next edit is still being typed.
+  // Only follow the stored value once the current draft has been submitted.
+  if (edit && edit.source !== null && edit.source !== stored) setEdit(null);
+  const draft = edit?.text ?? stored;
   // What was typed into a plain field (commit "blur") and not saved yet.
-  const unsaved = useRef<{ value: unknown } | null>(null);
-  useEffect(() => {
-    setDraft(cellText(value));
-    unsaved.current = null;
-  }, [value]);
+  type PlainValue = string | string[] | number | null;
+  const unsaved = useRef<{ value: PlainValue } | null>(null);
+  const typed = (text: string, next: PlainValue) => {
+    setEdit({ text, source: commit === "change" ? stored : null });
+    if (commit === "change") return onChange(next);
+    unsaved.current = { value: next };
+  };
   // Plain fields saved on blur: Enter saves too and, without a change, ends
   // the edit (a table cell closes) – as in the other cell editors.
   // Escape in an edited cell (#711) drops what was typed and ends the edit.
@@ -185,24 +211,26 @@ function CellInputBody({
     if (e.key !== "Enter" || commit !== "blur") return;
     e.preventDefault();
     e.currentTarget.blur();
-    if (draft === cellText(value)) onCancel?.();
+    if (draft === stored) onCancel?.();
   };
   // They also save when they unmount: a record closed with Escape or a
   // click outside removes the field without a blur.
-  const latestChange = useRef(onChange);
-  useEffect(() => {
-    latestChange.current = onChange;
-  });
-  useEffect(
-    () => () => {
-      if (unsaved.current) void latestChange.current(unsaved.current.value);
-    },
-    [],
-  );
-  const blurred = (v: unknown) => {
+  const saveOnClose = useEffectEvent((pending: PlainValue) => onChange(pending));
+  useSubscription(() => {
+    const pending = unsaved;
+    return () => {
+      const edit = pending.current;
+      pending.current = null;
+      if (edit) saveOnClose(edit.value)?.catch((error) => reportError(error));
+    };
+  }, []);
+  const blurred = (v: PlainValue) => {
     unsaved.current = null;
     if (discarded.current) return;
-    if (commit === "blur") onChange(v);
+    if (commit === "blur") {
+      if (edit) setEdit({ text: draft, source: stored });
+      return onChange(v);
+    }
   };
   if (f.type === "date")
     return (
@@ -217,7 +245,7 @@ function CellInputBody({
     );
   if (f.type === "number" && f.rollupDisplay === "rating") {
     const max = ratingMax(f),
-      current = typeof value === "number" ? value : 0;
+      current = isCellNumber(value) ? value : 0;
     return (
       <span className="rating-input" role="radiogroup" aria-label={f.name}>
         {Array.from({ length: max }, (_, i) => i + 1).map((n) => (
@@ -230,7 +258,7 @@ function CellInputBody({
             className={n <= current ? "on" : ""}
             disabled={disabled}
             // Choosing the current rating again clears it.
-            onClick={() => void onChange(current === n ? null : n)}
+            onClick={() => onChange(current === n ? null : n)}
           >
             ★
           </button>
@@ -251,6 +279,7 @@ function CellInputBody({
   if (f.type === "files")
     return (
       <FilesInput
+        key={f.id}
         name={f.name}
         value={value}
         disabled={disabled}
@@ -265,7 +294,7 @@ function CellInputBody({
         key={f.id}
         name={f.name}
         rows={related[f.relationPage || ""]}
-        value={Array.isArray(value) ? (value as string[]) : []}
+        value={Array.isArray(value) ? value : []}
         disabled={disabled}
         single={!!f.parent}
         onChange={onChange}
@@ -373,19 +402,13 @@ function CellInputBody({
         value={draft}
         placeholder={placeholder ?? t("z. B. PAC, Pompe à chaleur", "e.g. PAC, heat pump")}
         title={t("Andere Namen, durch Kommas getrennt – @-Erwähnungen und die Suche finden den Eintrag auch darüber.", "Other names, separated by commas – @ mentions and search find the record by them too.")}
-        onChange={(e) => {
-          setDraft(e.target.value);
-          if (commit === "change") onChange(aliasList(e.target.value));
-          else unsaved.current = { value: aliasList(e.target.value) };
-        }}
+        onChange={(e) => typed(e.target.value, aliasList(e.target.value))}
         onKeyDown={enterSaves}
         onBlur={() => blurred(aliasList(draft))}
       />
     );
   if (f.type === "checklist") {
-    const items = Array.isArray(value)
-      ? (value as { text: string; done: boolean }[])
-      : [];
+    const items: { text: string; done: boolean }[] = Array.isArray(value) ? value : [];
     return (
       <div className="cell-checklist">
         {items.map((item, i) => (
@@ -409,15 +432,23 @@ function CellInputBody({
           <input
             placeholder={t("Punkt hinzufügen, dann Enter", "Add an item, then Enter")}
             onKeyDown={(e) => {
-              if (e.key === "Enter") {
-                e.preventDefault();
-                if (e.currentTarget.value)
-                  onChange([
-                    ...items,
-                    { text: e.currentTarget.value, done: false },
-                  ]);
-                e.currentTarget.value = "";
+              if (e.key !== "Enter" || e.nativeEvent.isComposing) return;
+              e.preventDefault();
+              const input = e.currentTarget, text = input.value;
+              if (!text || input.readOnly) return;
+              const result = onChange([...items, { text, done: false }]);
+              if (!result) {
+                input.value = "";
+                return;
               }
+              input.readOnly = true;
+              result.then((saved) => {
+                input.readOnly = false;
+                if (saved !== false && saved !== null && input.value === text) input.value = "";
+              }).catch((error) => {
+                input.readOnly = false;
+                reportError(error);
+              });
             }}
           />
         )}
@@ -427,7 +458,7 @@ function CellInputBody({
   if (f.type === "text" && formatted && !rich.failed)
     return rich.editor ? (
       <rich.editor
-        value={typeof value === "string" ? value : cellText(value)}
+        value={stored}
         label={f.name}
         placeholder={placeholder ?? t("Leer", "Empty")}
         disabled={disabled}
@@ -469,9 +500,7 @@ function CellInputBody({
               const n = stripped === text ? null : parseNumber(stripped);
               if (n === null) return;
               e.preventDefault();
-              setDraft(String(n));
-              if (commit === "change") onChange(n);
-              else unsaved.current = { value: n };
+              return typed(String(n), n);
             }
           : undefined
       }
@@ -492,15 +521,13 @@ function CellInputBody({
       value={draft}
       placeholder={placeholder ?? t("Leer", "Empty")}
       onChange={(e) => {
-        setDraft(e.target.value);
         const next =
           f.type === "number"
             ? e.target.value === ""
               ? null
               : Number(e.target.value)
             : e.target.value;
-        if (commit === "change") onChange(next);
-        else unsaved.current = { value: next };
+        return typed(e.target.value, next);
       }}
       onKeyDown={enterSaves}
       onBlur={() =>
@@ -514,7 +541,7 @@ function CellInputBody({
   return (
     <span className="number-unit-input flex items-center gap-fixed-6 min-w-[0]">
       {input}
-      <span className="number-unit flex-[none] text-secondary-text whitespace-nowrap" aria-hidden="true">
+      <span className="number-unit flex-none text-secondary-text whitespace-nowrap" aria-hidden="true">
         {unit}
       </span>
     </span>
@@ -530,27 +557,30 @@ function RelationPicker({
   onChange,
 }: {
   name: string;
-  rows?: Row[];
+  rows?: RelationRow[];
   value: string[];
   disabled?: boolean;
   // One record only (parent record of subtasks).
   single?: boolean;
-  onChange: (value: string[]) => void | Promise<unknown>;
+  onChange: (value: string[]) => void | ReturnType<CommandRunner>;
 }) {
   const t = useT();
   const [query, setQuery] = useState(""),
     [limit, setLimit] = useState(50);
-  const [selection, setSelection] = useState(value),
+  const key = JSON.stringify(value);
+  const [picked, setPicked] = useState<{ key: string; ids: string[] } | null>(null),
     [pending, setPending] = useState(false);
-  useEffect(() => setSelection(value), [value]);
+  if (picked && picked.key !== key) setPicked(null);
+  const selection = picked?.ids ?? value;
   async function change(next: string[]) {
-    setSelection(next);
+    setPicked({ key, ids: next });
     setPending(true);
     try {
       const result = await onChange(next);
-      if (result === null || result === false) setSelection(value);
-    } catch {
-      setSelection(value);
+      if (result === null || result === false) setPicked(null);
+    } catch (error) {
+      setPicked(null);
+      reportError(error);
     } finally {
       setPending(false);
     }
@@ -641,31 +671,77 @@ function FilesInput({
   disabled?: boolean;
   upload?: (file: File) => Promise<string>;
   files: CellFile[];
-  onChange: (v: unknown) => void | Promise<unknown>;
+  onChange: (v: string[]) => void | ReturnType<CommandRunner>;
 }) {
   const t = useT();
   const urls = fileUrls(value);
   const [link, setLink] = useState(""),
-    [busy, setBusy] = useState(false),
+    [busy, setBusy] = useState<"upload" | "save" | null>(null),
+    [unattached, setUnattached] = useState<{ urls: string[]; blocked: boolean } | null>(null),
     [error, setError] = useState("");
   const names = new Map(files.map((file) => [file.url, file.name]));
   const image = (url: string) =>
     files.find((file) => file.url === url)?.mime.startsWith("image/") ||
     (!fileIdOf(url) && /\.(png|jpe?g|gif|webp|avif)$/i.test(url));
   const full = urls.length >= MAX_CELL_FILES;
+  const limitError = t("Zu viele Dateien.", "Too many files.");
+  const saveError = t("Konnte nicht gespeichert werden.", "Could not be saved.");
+  const group = useRef<HTMLDivElement>(null);
   const fileInput = useRef<HTMLInputElement>(null);
-  async function add() {
+  function save(next: string[], done?: (saved: boolean) => void) {
+    const result = onChange(next);
+    const finish = (saved: boolean) => {
+      setBusy(null);
+      done?.(saved);
+    };
+    if (!result) return finish(true);
+    setBusy("save");
+    result.then((saved) => finish(saved !== false && saved !== null)).catch((error) => {
+      setBusy(null);
+      reportError(error);
+    });
+  }
+  // Uploads already completed before a failure need only the cell write
+  // retried. Merge with the current files in case the record has changed.
+  function attach(added: string[]) {
+    const pending = added.filter((url) => !urls.includes(url));
+    const tooMany = urls.length + pending.length > MAX_CELL_FILES;
+    if (!group.current) {
+      if (pending.length) reportError(tooMany ? limitError : saveError);
+      return;
+    }
+    const blocked = !!disabled || tooMany;
+    setUnattached(pending.length ? { urls: pending, blocked } : null);
+    if (!pending.length || blocked) {
+      setBusy(null);
+      return;
+    }
+    save([...urls, ...pending], (saved) => {
+      if (saved) setUnattached(null);
+    });
+  }
+  const attachUploaded = useRef(attach);
+  const registerGroup = (element: HTMLDivElement | null) => {
+    group.current = element;
+    if (element) attachUploaded.current = attach;
+  };
+  const missing = unattached?.urls.filter((url) => !urls.includes(url)) ?? [];
+  const overLimit = urls.length + missing.length > MAX_CELL_FILES;
+  function add() {
+    if (busy) return;
     const parsed = fileRefSchema.safeParse(link.trim());
     if (!parsed.success) {
       setError(t("Bitte einen vollständigen http(s)-Link eingeben.", "Please enter a complete http(s) link."));
       return;
     }
     setError("");
-    setLink("");
-    if (!urls.includes(parsed.data)) await onChange([...urls, parsed.data]);
+    if (urls.includes(parsed.data)) setLink("");
+    else save([...urls, parsed.data], (saved) => {
+      if (saved) setLink("");
+    });
   }
   return (
-    <div className="files-input [display:grid] gap-fixed-8 min-w-[0]" role="group" aria-label={name}>
+    <div ref={registerGroup} className="files-input display-grid gap-fixed-8 min-w-[0]" role="group" aria-label={name}>
       {urls.length > 0 && (
         <ul>
           {urls.map((url) => (
@@ -720,7 +796,8 @@ function FilesInput({
                   type="button"
                   className="icon-button"
                   aria-label={t(`${fileLabel(url, names)} entfernen`, `Remove ${fileLabel(url, names)}`)}
-                  onClick={() => onChange(urls.filter((u) => u !== url))}
+                  disabled={!!busy}
+                  onClick={() => save(urls.filter((u) => u !== url))}
                 >
                   ×
                 </button>
@@ -738,10 +815,10 @@ function FilesInput({
               <button
                 type="button"
                 className="button compact"
-                disabled={busy}
+                disabled={!!busy || !!missing.length}
                 onClick={() => fileInput.current?.click()}
               >
-                {busy ? t("Wird hochgeladen …", "Uploading …") : t("Datei hochladen", "Upload file")}
+                {busy === "upload" ? t("Wird hochgeladen …", "Uploading …") : t("Datei hochladen", "Upload file")}
               </button>
               <input
                 ref={fileInput}
@@ -749,7 +826,7 @@ function FilesInput({
                 multiple
                 hidden
                 tabIndex={-1}
-                disabled={busy}
+                disabled={!!busy || !!missing.length}
                 aria-label={t(`${name}: Datei hochladen`, `${name}: upload file`)}
                 onChange={async (event) => {
                   const chosen = [...(event.target.files || [])].slice(
@@ -758,17 +835,17 @@ function FilesInput({
                   );
                   event.target.value = "";
                   if (!chosen.length) return;
-                  setBusy(true);
+                  setBusy("upload");
                   setError("");
                   const added: string[] = [];
                   try {
                     for (const file of chosen) added.push(await upload(file));
                   } catch (e) {
-                    setError((e as Error).message);
-                  } finally {
-                    setBusy(false);
+                    const message = e instanceof Error && e.message ? e.message : t("Upload fehlgeschlagen.", "Upload failed.");
+                    if (!group.current) return reportError(message);
+                    setError(message);
                   }
-                  if (added.length) await onChange([...urls, ...added]);
+                  attachUploaded.current(added);
                 }}
               />
             </>
@@ -778,19 +855,20 @@ function FilesInput({
             aria-label={t(`${name}: Link einfügen`, `${name}: insert link`)}
             placeholder={t("Link einfügen (https://…)", "Insert link (https://…)")}
             value={link}
+            readOnly={!!busy}
             onChange={(e) => setLink(e.target.value)}
             onKeyDown={(e) => {
-              if (e.key === "Enter") {
+              if (e.key === "Enter" && !e.nativeEvent.isComposing) {
                 e.preventDefault();
-                void add();
+                add();
               }
             }}
           />
           <button
             type="button"
             className="button compact"
-            disabled={!link.trim()}
-            onClick={() => void add()}
+            disabled={!!busy || !link.trim()}
+            onClick={add}
           >
             {t("Hinzufügen", "Add")}
           </button>
@@ -800,6 +878,13 @@ function FilesInput({
         <p className="error" role="alert">
           {error}
         </p>
+      )}
+      {overLimit && <p className="error" role="alert">{limitError}</p>}
+      {disabled && unattached?.blocked && !overLimit && missing.length > 0 && <p className="error" role="alert">{saveError}</p>}
+      {!disabled && !busy && !overLimit && missing.length > 0 && (
+        <button type="button" className="button compact" onClick={() => attach(missing)}>
+          {t("Erneut versuchen", "Retry")}
+        </button>
       )}
     </div>
   );

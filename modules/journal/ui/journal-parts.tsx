@@ -1,11 +1,13 @@
 "use client";
+import { journalError } from "./journal-error";
 import { displayWeekdayDate } from "@/modules/shared/display-date";
-import { JournalDaysPanel } from "./journal-days-settings";
+import { JournalDaysPanel, JournalSwitch } from "./journal-days-settings";
 import { useAiAvailability, useAiBlockedHint } from "@/modules/ui/ui/ai-context";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { Select } from "@/modules/ui/ui/select";
 import { LOCALE_TAG, PAGE_LOCALE, tr } from "@/modules/i18n/locale-tag";
-import { useEffect, useState } from "react";
+import { useCallback, useState } from "react";
+import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
 import {
   CalendarBlank,
   CaretLeft,
@@ -23,7 +25,7 @@ import {
   Trash,
 } from "@phosphor-icons/react";
 import { api, Modal, showNotice } from "@/modules/ui/ui/ui";
-import { ChoiceCards, SettingsBlock, SettingsDialog, SettingsFooter, SettingsGroup, SettingsRow, SettingsSection, SettingsToggle, type SettingsSectionItem } from "@/modules/settings-kit/ui/settings-dialog";
+import { ChoiceCards, SettingsBlock, SettingsDialog, SettingsFooter, SettingsGroup, SettingsRow, SettingsSection, type SettingsSectionItem } from "@/modules/settings-kit/ui/settings-dialog";
 import { DEFAULT_SIDEBAR_MODE, SIDEBAR_MODES, shiftDate as shiftDay, type SidebarMode } from "@/modules/shared/journal-nav";
 import { DAY_TITLE_FORMATS, MAX_DAY_TITLE_PATTERN, dayTitle, validDayTitlePattern, type DayTitleFormat } from "@/modules/journal/journal-title";
 import type { EventSource, Tracker } from "../journal-extras";
@@ -77,7 +79,7 @@ function todayIso(now = new Date()) {
 // The template's top-level headings (their text, as the server compares it:
 // modules/journal/journal-place.ts), for "Übernommene Aufgaben".
 function templateHeadings(html: string) {
-  if (!html || typeof DOMParser === "undefined") return [];
+  if (!html || globalThis.DOMParser === undefined) return [];
   const body = new DOMParser().parseFromString(html, "text/html").body;
   const texts: string[] = [];
   for (const node of Array.from(body.children))
@@ -101,8 +103,6 @@ const hostOf = (url: string) => {
     return "";
   }
 };
-const message = (e: unknown) =>
-  e instanceof Error ? e.message : tr("Das hat nicht geklappt.", "That did not work.");
 
 export const templatePresets: { name: string; description: string; html: string }[] = [
   {
@@ -149,12 +149,21 @@ const trackerSuggestions: Omit<Tracker, "id">[] = [
   { name: tr("Energie", "Energy"), kind: "scale" },
   { name: tr("Wasser", "Water"), kind: "number", unit: tr("Gläser", "glasses") },
 ];
-const kindNames: Record<Tracker["kind"], string> = {
+const trackerKinds = ["mood", "scale", "number", "check"] as const;
+const kindNames = {
   mood: tr("Stimmung 😞–😄", "Mood 😞–😄"),
   scale: tr("Skala 1–5", "Scale 1–5"),
   number: tr("Zahl", "Number"),
   check: tr("Ja / Nein", "Yes / no"),
-};
+} satisfies Record<Tracker["kind"], string>;
+
+async function readJournal<T>(url: string, signal: AbortSignal) {
+  try {
+    return await api<T>(url, undefined, {}, signal);
+  } catch (cause) {
+    throw cause instanceof Error ? cause : new Error(journalError(cause));
+  }
+}
 
 // A saved page template offered as the daily template (#316).
 type SavedTemplate = { id: string; name: string; kind: string; deleted_at: string | null; shared?: boolean; space_id?: string | null; icon?: string };
@@ -175,7 +184,7 @@ export function JournalSettingsDialog({
   settings: JournalSettings;
   todayId?: string;
   onClose: () => void;
-  onChanged: () => Promise<unknown> | void;
+  onChanged: () => Promise<void> | void;
   onError: (message: string) => void;
 }) {
   const t = useT();
@@ -202,7 +211,7 @@ export function JournalSettingsDialog({
       const list = await api<SavedTemplate[]>(`/api/templates?workspace=${workspaceId}`);
       setSaved(list.filter((item) => !item.deleted_at && item.kind === "document" && (item.shared || !item.space_id || item.space_id === spaceId)));
     } catch (e) {
-      onError(message(e));
+      onError(journalError(e));
     } finally {
       setSavedLoading(false);
     }
@@ -213,20 +222,20 @@ export function JournalSettingsDialog({
   const [sources, setSources] = useState<EventSource[] | null>(null);
   const [sourcesError, setSourcesError] = useState("");
   const showSources = tab === "bar" && options.events;
-  useEffect(() => {
+  const loadSources = useCallback(async (signal: AbortSignal) => {
     if (!showSources || sources) return;
-    let live = true;
-    api<{ databases: EventSource[] }>(`/api/journals/${pageId}/event-sources`)
-      .then((r) => live && setSources(r.databases))
-      .catch((e) => {
-        if (!live) return;
-        setSources([]);
-        setSourcesError(message(e));
-      });
-    return () => {
-      live = false;
-    };
+    const result = await readJournal<{ databases: EventSource[] }>(`/api/journals/${pageId}/event-sources`, signal);
+    return result.databases;
   }, [showSources, sources, pageId]);
+  useAbortableTask(loadSources, {
+    onSuccess: (databases) => {
+      if (databases) setSources(databases);
+    },
+    onError: (error) => {
+      setSources([]);
+      setSourcesError(journalError(error));
+    },
+  });
   const eventsOff = options.eventsOff || [];
   const eventDates = options.eventDates || {};
   const setEventSource = async (sourceId: string, on: boolean) => {
@@ -244,20 +253,29 @@ export function JournalSettingsDialog({
     if (!(await save({ options: { eventDates: next } }))) setCurrent(before);
   };
   const trackersChanged = JSON.stringify(trackers) !== JSON.stringify(current.trackers);
-  const save = async (body: Record<string, unknown>, done?: string) => {
+  const save = async (body: {
+    template?: string;
+    templateFromDay?: string;
+    templateFromSaved?: string;
+    trackers?: Tracker[];
+    icsUrl?: string;
+    options?: Partial<JournalSettings["options"]>;
+  }, done?: string) => {
     setBusy(true);
+    let committed = false;
     try {
       const next = await api<JournalSettings>("/api/command", { action: "journal.settings", pageId, ...body });
+      committed = true;
       setCurrent(next);
       // The draft takes the saved trackers as the server wrote them (its
       // order of keys too), so "Nicht gespeichert" goes away.
-      if (body.trackers) setTrackers(next.trackers);
+      if (body.trackers) setTrackers((draft) => (draft === trackers ? next.trackers : draft));
       await onChanged();
       if (done) showNotice(done);
       return true;
     } catch (e) {
-      onError(message(e));
-      return false;
+      onError(journalError(e, ics.trim()));
+      return committed;
     } finally {
       setBusy(false);
     }
@@ -275,7 +293,10 @@ export function JournalSettingsDialog({
   const headings = templateHeadings(current.template);
   const carriedValue = carried === "heading" ? `heading:${carriedHeading}` : carried;
   const setCarried = async (value: string) => {
-    const next = value.startsWith("heading:") ? { carried: "heading" as const, carriedHeading: value.slice("heading:".length) } : { carried: value as CarriedMode, carriedHeading: "" };
+    if (value !== "top" && value !== "end" && !value.startsWith("heading:")) return;
+    const next = value === "top" || value === "end"
+      ? { carried: value, carriedHeading: "" } as const
+      : { carried: "heading", carriedHeading: value.slice("heading:".length) } as const;
     const before = current;
     setCurrent({ ...current, options: { ...options, ...next } });
     if (!(await save({ options: next }))) setCurrent(before);
@@ -294,7 +315,7 @@ export function JournalSettingsDialog({
     setCurrent({ ...current, options: { ...options, sidebar: value } });
     if (!(await save({ options: { sidebar: value } }))) setCurrent(before);
   };
-  const sidebarChoices: Record<SidebarMode, [string, string]> = {
+  const sidebarChoices = {
     none: [t("Keine", "None"), t("Das Journal zeigt in der Seitenleiste keine Tage.", "The journal shows no days in the sidebar.")],
     recent: [t("Letzte 7 Tage", "Last 7 days"), t("Heute und die letzten sieben Tage, dazu „Alle Tage …“. Voreinstellung.", "Today and the last seven days, plus “All days …”. The default.")],
     grouped: [
@@ -302,7 +323,7 @@ export function JournalSettingsDialog({
       t("Wie „Letzte 7 Tage“, ältere Tage in Ordnern nach Jahr und Monat.", "Like “Last 7 days”, older days in folders by year and month."),
     ],
     all: [t("Alle", "All"), t("Jeder Tag einzeln – bei vielen Tagen eine lange Liste.", "Every single day – a long list once there are many.")],
-  };
+  } satisfies Record<SidebarMode, [string, string]>;
   // "Titel des Tages" (#560): the automatic title of new days.
   const dayTitleFormat = options.dayTitleFormat || "long";
   const setDayTitleFormat = async (value: DayTitleFormat) => {
@@ -310,7 +331,7 @@ export function JournalSettingsDialog({
     setCurrent({ ...current, options: { ...options, dayTitleFormat: value } });
     if (!(await save({ options: { dayTitleFormat: value } }))) setCurrent(before);
   };
-  const dayTitleChoices: Record<DayTitleFormat, [string, string]> = {
+  const dayTitleChoices = {
     long: [
       t("Lang", "Long"),
       t("Wochentag und Datum ausgeschrieben, etwa „Donnerstag, 26. November 2026“. Voreinstellung.", "Weekday and date written out, such as “Thursday, 26 November 2026”. The default."),
@@ -326,11 +347,14 @@ export function JournalSettingsDialog({
       t("Etwa „Do. 2026-11-26“ – der Wochentag vorn, gut zum Überfliegen.", "Such as “Thu 2026-11-26” – the weekday first, easy to scan."),
     ],
     custom: [t("Eigenes Muster", "Custom pattern"), t("Du legst selbst fest, wie der Titel aussieht, etwa „ddd DD.MM.YYYY“.", "You decide what the title looks like, such as “ddd DD.MM.YYYY”.")],
-  };
+  } satisfies Record<DayTitleFormat, [string, string]>;
   const dayTitleCustom = options.dayTitleCustom || "";
   const dayPatternValid = validDayTitlePattern(dayPattern);
   const dayPatternPreview = dayTitle(todayIso(), PAGE_LOCALE, "custom", dayPattern);
-  const saveDayPattern = () => void save({ options: { dayTitleCustom: dayPattern.trim() } }, t("Muster gespeichert.", "Pattern saved."));
+  const saveDayPattern = () => {
+    save({ options: { dayTitleCustom: dayPattern.trim() } }, t("Muster gespeichert.", "Pattern saved."))
+      .catch((cause) => onError(journalError(cause)));
+  };
   const lock = async (next: string | null) => {
     if (next !== null && next !== pinAgain) return onError(t("Die PINs stimmen nicht überein.", "The PINs do not match."));
     setBusy(true);
@@ -339,7 +363,7 @@ export function JournalSettingsDialog({
         action: "journal.lock",
         pageId,
         pin: next,
-        ...(current.locked ? { current: oldPin } : {}),
+        ...(current.locked && { current: oldPin }),
       });
       setCurrent({ ...current, locked: next !== null });
       setPin("");
@@ -365,7 +389,7 @@ export function JournalSettingsDialog({
               : t("Journal ist mit PIN geschützt.", "Journal is protected with a PIN."),
       );
     } catch (e) {
-      onError(message(e));
+      onError(journalError(e, oldPin, pin, pinAgain));
     } finally {
       setBusy(false);
     }
@@ -421,18 +445,18 @@ export function JournalSettingsDialog({
                     className="text-button"
                     disabled={busy}
                     title={t("Der Inhalt des heutigen Tages wird zur Vorlage für jeden neuen Tag.", "Today's content becomes the template for every new day.")}
-                    onClick={() => void save({ templateFromDay: todayId }, t("Der heutige Tag ist jetzt die Vorlage.", "Today is now the template."))}
+                    onClick={() => save({ templateFromDay: todayId }, t("Der heutige Tag ist jetzt die Vorlage.", "Today is now the template."))}
                   >
                     {t("Heutigen Tag als Vorlage speichern", "Save today as template")}
                   </button>
                 )}
                 {workspaceId && (
-                  <button type="button" className="text-button" disabled={busy || savedLoading} aria-expanded={!!saved} aria-controls="journal-saved-templates" onClick={() => void openSaved()}>
+                  <button type="button" className="text-button" disabled={busy || savedLoading} aria-expanded={!!saved} aria-controls="journal-saved-templates" onClick={openSaved}>
                     {t("Aus Vorlage wählen …", "Choose from templates …")}
                   </button>
                 )}
                 {current.template && (
-                  <button type="button" className="text-button" disabled={busy} onClick={() => void save({ template: "" }, t("Vorlage entfernt.", "Template removed."))}>
+                  <button type="button" className="text-button" disabled={busy} onClick={() => save({ template: "" }, t("Vorlage entfernt.", "Template removed."))}>
                     {t("Entfernen", "Remove")}
                   </button>
                 )}
@@ -449,7 +473,7 @@ export function JournalSettingsDialog({
                   )}
                 </small>
                 {saved.length ? (
-                  <div className="journal-presets [display:grid] grid-cols-[repeat(auto-fill,_minmax(theme(--spacing-fixed-200),_1fr))] gap-fixed-8">
+                  <div className="journal-presets display-grid grid-cols-[repeat(auto-fill,_minmax(theme(--spacing-fixed-200),_1fr))] gap-fixed-8">
                     {saved.map((item) => (
                       <button
                         key={item.id}
@@ -483,7 +507,7 @@ export function JournalSettingsDialog({
               )}
               wide
             >
-              <Select id="journal-carried" value={carriedValue} disabled={busy} onChange={(e) => void setCarried(e.target.value)}>
+              <Select id="journal-carried" value={carriedValue} disabled={busy} onChange={(e) => setCarried(e.target.value)}>
                 <option value="top">{t("Oben", "At the top")}</option>
                 <option value="end">{t("Nach der Vorlage", "After the template")}</option>
                 {headings.map((text) => (
@@ -507,7 +531,7 @@ export function JournalSettingsDialog({
               )}
               wide
             >
-              <Select id="journal-carry" value={carry} disabled={busy} onChange={(e) => void setCarry(e.target.value === "copy" ? "copy" : "move")}>
+              <Select id="journal-carry" value={carry} disabled={busy} onChange={(e) => setCarry(e.target.value === "copy" ? "copy" : "move")}>
                 <option value="move">{t("Verschieben (Standard)", "Move (default)")}</option>
                 <option value="copy">{t("Kopieren", "Copy")}</option>
               </Select>
@@ -515,14 +539,14 @@ export function JournalSettingsDialog({
           </SettingsGroup>
           <SettingsGroup title={t("Fertige Vorlagen", "Ready-made templates")}>
             <SettingsBlock>
-              <div className="journal-presets [display:grid] grid-cols-[repeat(auto-fill,_minmax(theme(--spacing-fixed-200),_1fr))] gap-fixed-8">
+              <div className="journal-presets display-grid grid-cols-[repeat(auto-fill,_minmax(theme(--spacing-fixed-200),_1fr))] gap-fixed-8">
                 {templatePresets.map((preset) => (
                   <button
                     key={preset.name}
                     type="button"
                     className="journal-preset"
                     disabled={busy}
-                    onClick={() => void save({ template: preset.html }, t(`Vorlage „${preset.name}“ gesetzt.`, `Template “${preset.name}” set.`))}
+                    onClick={() => save({ template: preset.html }, t(`Vorlage „${preset.name}“ gesetzt.`, `Template “${preset.name}” set.`))}
                   >
                     <strong>{preset.name}</strong>
                     <span>{preset.description}</span>
@@ -542,7 +566,7 @@ export function JournalSettingsDialog({
           <SettingsGroup>
             <SettingsBlock>
               {trackers.length ? (
-                <ul className="js-trackers [list-style:none] m-[0] p-[0] [display:grid] gap-fixed-6">
+                <ul className="js-trackers [list-style:none] m-[0] p-[0] display-grid gap-fixed-6">
                   {trackers.map((tracker, i) => (
                     <li key={tracker.id}>
                       <input
@@ -554,9 +578,12 @@ export function JournalSettingsDialog({
                       <select
                         aria-label={t("Art", "Kind")}
                         value={tracker.kind}
-                        onChange={(e) => setTrackers(trackers.map((t, j) => (j === i ? { ...t, kind: e.target.value as Tracker["kind"] } : t)))}
+                        onChange={(e) => {
+                          const kind = trackerKinds.find((item) => item === e.target.value);
+                          if (kind) setTrackers(trackers.map((t, j) => (j === i ? { ...t, kind } : t)));
+                        }}
                       >
-                        {(Object.keys(kindNames) as Tracker["kind"][]).map((kind) => (
+                        {trackerKinds.map((kind) => (
                           <option key={kind} value={kind}>
                             {kindNames[kind]}
                           </option>
@@ -622,7 +649,7 @@ export function JournalSettingsDialog({
                   className="button primary"
                   disabled={busy || !trackersChanged || trackers.some((t) => !t.name.trim())}
                   onClick={() =>
-                    void save(
+                    save(
                       {
                         trackers: trackers.map((t) => ({
                           ...t,
@@ -648,29 +675,29 @@ export function JournalSettingsDialog({
           hint={t("Die Leiste über jedem Tag. Tracker stehen immer darin, sobald es welche gibt.", "The bar above every day. Trackers are always in it once there are some.")}
         >
           <SettingsGroup title={t("In der Leiste", "In the bar")}>
-            <SettingsToggle
-              role="switch"
+            <JournalSwitch
               label={t("Ort", "Place")}
               hint={t("Ortsangabe und Standort pro Tag", "Place and location per day")}
               checked={options.place}
-              onChange={(on) => void setOption("place", on)}
+              disabled={busy}
+              onChange={(on) => setOption("place", on)}
             />
-            <SettingsToggle
-              role="switch"
+            <JournalSwitch
               label={t("Termine", "Events")}
               hint={t("Einträge aus Datenbanken mit Datum und aus einem Kalender", "Records from databases with a date and from a calendar")}
               checked={options.events}
-              onChange={(on) => void setOption("events", on)}
+              disabled={busy}
+              onChange={(on) => setOption("events", on)}
             />
-            <SettingsToggle
-              role="switch"
+            <JournalSwitch
               label={t("An diesem Tag erledigt", "Completed this day")}
               hint={t(
                 "Unter jedem Tag die Datensätze aus Datenbanken, die an diesem Tag erledigt wurden – nur solche, die du sehen darfst. Wird nicht in den Tag kopiert.",
                 "Below each day the database records completed that day – only those you may see. Nothing is copied into the day.",
               )}
               checked={options.completed !== false}
-              onChange={(on) => void setOption("completed", on)}
+              disabled={busy}
+              onChange={(on) => setOption("completed", on)}
             />
           </SettingsGroup>
           {options.events && (
@@ -686,7 +713,7 @@ export function JournalSettingsDialog({
                     type="button"
                     className="button"
                     disabled={busy || ics === (current.icsUrl || "")}
-                    onClick={() => void save({ icsUrl: ics.trim() }, ics.trim() ? t("Kalender verbunden.", "Calendar connected.") : t("Kalender entfernt.", "Calendar removed."))}
+                    onClick={() => save({ icsUrl: ics.trim() }, ics.trim() ? t("Kalender verbunden.", "Calendar connected.") : t("Kalender entfernt.", "Calendar removed."))}
                   >
                     {t("Speichern", "Save")}
                   </button>
@@ -709,11 +736,11 @@ export function JournalSettingsDialog({
                 ) : !sources.length && !current.icsUrl ? (
                   <small className="muted">{t("Noch keine Datenbank mit Datum und kein Kalender.", "No database with a date and no calendar yet.")}</small>
                 ) : (
-                  <ul className="js-sources-list [display:grid] gap-fixed-2 m-[0] p-[0] [list-style:none] min-w-[0]">
+                  <ul className="js-sources-list display-grid gap-fixed-2 m-[0] p-[0] [list-style:none] min-w-[0]">
                     {current.icsUrl && (
                       <li>
                         <label className="js-source flex flex-[1_1_theme(--spacing-fixed-200)] items-start gap-fixed-10 min-w-[0] m-[0] [font-weight:400]">
-                          <input type="checkbox" checked={!eventsOff.includes(EVENTS_ICS)} disabled={busy} onChange={(e) => void setEventSource(EVENTS_ICS, e.target.checked)} />
+                          <input type="checkbox" checked={!eventsOff.includes(EVENTS_ICS)} disabled={busy} onChange={(e) => setEventSource(EVENTS_ICS, e.target.checked)} />
                           <span>
                             <strong>{t("Kalender (iCal-Link)", "Calendar (iCal link)")}</strong>
                             <small className="muted">{hostOf(current.icsUrl)}</small>
@@ -726,7 +753,7 @@ export function JournalSettingsDialog({
                       return (
                         <li key={source.id}>
                           <label className="js-source flex flex-[1_1_theme(--spacing-fixed-200)] items-start gap-fixed-10 min-w-[0] m-[0] [font-weight:400]">
-                            <input type="checkbox" checked={on} disabled={busy} onChange={(e) => void setEventSource(source.id, e.target.checked)} />
+                            <input type="checkbox" checked={on} disabled={busy} onChange={(e) => setEventSource(source.id, e.target.checked)} />
                             <span>
                               <strong>
                                 {source.icon && /^\p{Extended_Pictographic}/u.test(source.icon) ? `${source.icon} ` : ""}
@@ -741,7 +768,7 @@ export function JournalSettingsDialog({
                               value={eventDates[source.id] && source.dateFields.some((f) => f.id === eventDates[source.id]) ? eventDates[source.id] : source.dateField}
                               disabled={busy}
                               aria-label={t(`Datum für ${source.title}`, `Date for ${source.title}`)}
-                              onChange={(e) => void setEventDate(source, e.target.value)}
+                              onChange={(e) => setEventDate(source, e.target.value)}
                             >
                               {source.dateFields.map((field) => (
                                 <option key={field.id} value={field.id}>
@@ -805,7 +832,7 @@ export function JournalSettingsDialog({
             </SettingsBlock>
             {dayTitleFormat === "custom" && (
               <SettingsBlock>
-                <div className="js-field [display:grid] gap-fixed-6">
+                <div className="js-field display-grid gap-fixed-6">
                   <strong className="js-label [font-size:var(--text-sm)] [font-weight:650] [letter-spacing:0.04em] uppercase text-muted-foreground" id="journal-day-pattern-label">
                     {t("Muster", "Pattern")}
                   </strong>
@@ -847,12 +874,12 @@ export function JournalSettingsDialog({
             pageId={pageId}
             mode={options.create || "auto"}
             keepCompleted={!!options.keepCompleted}
-            onKeepCompleted={(value) => void setOption("keepCompleted", value)}
+            onKeepCompleted={(value) => setOption("keepCompleted", value)}
             busy={busy}
-            onMode={(create) => {
+            onMode={async (create) => {
               const before = current;
               setCurrent({ ...current, options: { ...options, create } });
-              void save({ options: { create } }).then((ok) => !ok && setCurrent(before));
+              if (!(await save({ options: { create } }))) setCurrent(before);
             }}
             onChanged={onChanged}
             onError={onError}
@@ -916,11 +943,11 @@ export function JournalSettingsDialog({
             </SettingsBlock>
             <SettingsFooter>
               {current.locked && (
-                <button type="button" className="button" disabled={busy || oldPin.length < 4} onClick={() => void lock(null)}>
+                <button type="button" className="button" disabled={busy || oldPin.length < 4} onClick={() => lock(null)}>
                   {t("Sperre entfernen", "Remove lock")}
                 </button>
               )}
-              <button type="button" className="button primary" disabled={busy || pin.length < 6 || (current.locked && oldPin.length < 4)} onClick={() => void lock(pin)}>
+              <button type="button" className="button primary" disabled={busy || pin.length < 6 || (current.locked && oldPin.length < 4)} onClick={() => lock(pin)}>
                 {current.locked ? t("PIN ändern", "Change PIN") : t("Sperren", "Lock")}
               </button>
             </SettingsFooter>
@@ -1003,7 +1030,7 @@ export function JournalReview({
   today: string;
   // May create the month summary (a page below the journal).
   editable?: boolean;
-  onChanged?: () => Promise<unknown> | void;
+  onChanged?: () => Promise<void> | void;
   onClose: () => void;
   onOpen: (id: string) => void;
   onError: (message: string) => void;
@@ -1016,14 +1043,14 @@ export function JournalReview({
   // The review of the period it was loaded for: after a switch of the
   // period the previous one's numbers never show under the new label, not
   // even for the render before the effect below starts the new load.
-  const [loaded, setLoaded] = useState<{ from: string; to: string; review: Review } | null>(null);
-  const review = loaded?.from === range.from && loaded.to === range.to ? loaded.review : null;
+  const [loaded, setLoaded] = useState<{ pageId: string; from: string; to: string; review: Review; signal: AbortSignal } | null>(null);
+  const review = loaded?.pageId === pageId && loaded.from === range.from && loaded.to === range.to ? loaded.review : null;
   // "Mit KI zusammenfassen" (#170): the period as an AI review, shown here
   // as a preview until it is saved or discarded.
   const ai = useAiAvailability("summarize", pageId);
   const aiBlockedHint = useAiBlockedHint();
   const [aiOpen, setAiOpen] = useState<string | null>(null);
-  const aiPeriod = `${range.from}:${range.to}`;
+  const aiPeriod = `${pageId}:${range.from}:${range.to}`;
   // "Monatszusammenfassung erstellen" (#49): once per month; asked again it
   // offers the page that is there (or, on purpose, a fresh one).
   const summarize = async (again = false) => {
@@ -1033,35 +1060,39 @@ export function JournalReview({
         action: "journal.summary",
         pageId,
         month: range.from.slice(0, 7),
-        ...(again ? { again: true } : {}),
+        ...(again && { again: true }),
       });
       if (result.existing) {
-        setLoaded((l) => (l ? { ...l, review: { ...l.review, summaryId: result.id } } : l));
+        setLoaded((l) => (l && l.signal === loaded?.signal ? { ...l, review: { ...l.review, summaryId: result.id } } : l));
         return;
       }
       await onChanged?.();
-      onOpen(result.id);
+      if (loaded && !loaded.signal.aborted) onOpen(result.id);
     } catch (e) {
-      onError(message(e));
+      onError(journalError(e));
     } finally {
       setCreating(false);
     }
   };
-  useEffect(() => {
-    let live = true;
-    setLoaded(null);
-    api<Review>(`/api/journals/${pageId}/review?from=${range.from}&to=${range.to}`)
-      .then((r) => live && setLoaded({ from: range.from, to: range.to, review: r }))
-      .catch((e) => onError(message(e)));
-    return () => {
-      live = false;
-    };
-  }, [pageId, range.from, range.to, onError]);
+  const loadReview = useCallback(async (signal: AbortSignal) => {
+    const review = await readJournal<Review>(`/api/journals/${pageId}/review?from=${range.from}&to=${range.to}`, signal);
+    return { pageId, from: range.from, to: range.to, review, signal };
+  }, [pageId, range.from, range.to]);
+  useAbortableTask(loadReview, {
+    onSuccess: setLoaded,
+    onError: (error) => onError(journalError(error)),
+  });
   const label =
     mode === "week"
       ? t(`Woche vom ${longDate(utc(range.from))} bis ${longDate(utc(range.to))}`, `Week from ${longDate(utc(range.from))} to ${longDate(utc(range.to))}`)
       : monthName.format(utc(range.from));
+  const chooseMode = (next: "week" | "month") => {
+    if (next === mode) return;
+    setLoaded(null);
+    setMode(next);
+  };
   const move = (n: number) => {
+    setLoaded(null);
     if (mode === "week") setAnchor(shiftDay(range.from, 7 * n));
     else {
       const d = utc(range.from);
@@ -1072,10 +1103,10 @@ export function JournalReview({
     <Modal open onClose={onClose} title={t("Rückblick", "Review")} wide sheet className="journal-review">
       <div className="journal-review-head flex items-center gap-fixed-8 flex-wrap mb-fixed-12">
         <div className="journal-layout" role="group" aria-label={t("Zeitraum", "Period")}>
-          <button type="button" className={mode === "week" ? "active" : ""} aria-pressed={mode === "week"} onClick={() => setMode("week")}>
+          <button type="button" className={mode === "week" ? "active" : ""} aria-pressed={mode === "week"} onClick={() => chooseMode("week")}>
             {t("Woche", "Week")}
           </button>
-          <button type="button" className={mode === "month" ? "active" : ""} aria-pressed={mode === "month"} onClick={() => setMode("month")}>
+          <button type="button" className={mode === "month" ? "active" : ""} aria-pressed={mode === "month"} onClick={() => chooseMode("month")}>
             {t("Monat", "Month")}
           </button>
         </div>
@@ -1096,7 +1127,7 @@ export function JournalReview({
       {!review ? (
         <p className="muted">{t("Wird zusammengestellt …", "Compiling …")}</p>
       ) : !review.days.length ? (
-        <div className="sd-empty [display:grid] justify-items-center gap-fixed-6 text-center journal-review-empty">
+        <div className="sd-empty display-grid justify-items-center gap-fixed-6 text-center journal-review-empty">
           <CalendarBlank size={28} aria-hidden />
           <strong>{t("In diesem Zeitraum gibt es keine Einträge.", "There are no entries in this period.")}</strong>
           <p className="muted">
@@ -1109,7 +1140,7 @@ export function JournalReview({
           </button>
         </div>
       ) : (
-        <div className="journal-review-body [display:grid] gap-fixed-4">
+        <div className="journal-review-body display-grid gap-fixed-4">
           <div className="journal-review-numbers">
             <span><strong>{review.days.length}</strong> {review.days.length === 1 ? t("Tag", "day") : t("Tage", "days")}</span>
             <span><strong>{review.words.toLocaleString(LOCALE_TAG)}</strong> {t("Wörter", "words")}</span>
@@ -1141,7 +1172,7 @@ export function JournalReview({
             </p>
           )}
           {review.images.length > 0 && (
-            <div className="journal-review-photos [display:grid] grid-cols-[repeat(auto-fill,_minmax(theme(--spacing-fixed-84),_1fr))] gap-fixed-6 mb-fixed-8">
+            <div className="journal-review-photos display-grid grid-cols-[repeat(auto-fill,_minmax(theme(--spacing-fixed-84),_1fr))] gap-fixed-6 mb-fixed-8">
               {review.images.map((image) => (
                 <button key={image.src} type="button" onClick={() => onOpen(image.dayId)} aria-label={t(`Tag ${image.date} öffnen`, `Open day ${image.date}`)}>
                   <img src={image.src} alt="" loading="lazy" />
@@ -1152,7 +1183,7 @@ export function JournalReview({
           {review.done.length > 0 && (
             <section>
               <h3>{t("Erledigt", "Done")}</h3>
-              <ul className="journal-review-done [list-style:none] m-[0] p-[0] [display:grid] gap-fixed-4 max-h-fixed-260 overflow-auto">
+              <ul className="journal-review-done [list-style:none] m-[0] p-[0] display-grid gap-fixed-4 max-h-fixed-260 overflow-auto">
                 {review.done.map((task, i) => (
                   <li key={`${task.dayId}-${i}`}>
                     <Check size={14} />
@@ -1178,7 +1209,7 @@ export function JournalReview({
           {mode === "month" && editable && review.summaryId && (
             <p className="journal-summary-exists flex flex-wrap items-center gap-[theme(--spacing-fixed-4)_theme(--spacing-fixed-10)] m-[0] text-secondary-text [font-size:var(--text-md)]" role="status">
               {t(`Für ${label} gibt es schon eine Monatszusammenfassung.`, `There already is a monthly summary for ${label}.`)}
-              <button type="button" className="text-button" disabled={creating} onClick={() => void summarize(true)}>
+              <button type="button" className="text-button" disabled={creating} onClick={() => summarize(true)}>
                 {t("Trotzdem neu erstellen", "Create a new one anyway")}
               </button>
             </p>
@@ -1193,7 +1224,7 @@ export function JournalReview({
               editable={editable}
               existingId={review.aiSummaryId || null}
               onSaved={async (id) => {
-                setLoaded((l) => (l ? { ...l, review: { ...l.review, aiSummaryId: id } } : l));
+                setLoaded((l) => (l && l.signal === loaded?.signal ? { ...l, review: { ...l.review, aiSummaryId: id } } : l));
                 await onChanged?.();
               }}
               onOpen={onOpen}
@@ -1219,7 +1250,7 @@ export function JournalReview({
                 </button>
               ) : (
                 editable && (
-                  <button type="button" className="button primary" disabled={creating} onClick={() => void summarize()}>
+                  <button type="button" className="button primary" disabled={creating} onClick={() => summarize()}>
                     <FileText size={16} /> {creating ? t("Wird erstellt …", "Creating …") : t("Monatszusammenfassung erstellen", "Create monthly summary")}
                   </button>
                 )

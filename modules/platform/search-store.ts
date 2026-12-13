@@ -34,7 +34,7 @@ type Param = string | number | null;
 
 // Lower case without diacritics, character by character: `map[i]` is the
 // index in the original text of the folded text's character i.
-function foldWithMap(text: string): { folded: string; map: number[] } {
+function foldWithMap(text: string) {
   let folded = "";
   const map: number[] = [];
   let i = 0;
@@ -56,9 +56,9 @@ const likePattern = (phrase: string) => `%${escapeLike(foldText(phrase))}%`;
 
 // ---- PostgreSQL structures ----
 
-const runtime = globalThis as typeof globalThis & {
+const runtime: typeof globalThis & {
   flowplanSearchStore?: { trigram: boolean; changed: number; stats: { entries: number; avgLength: number; at: number } };
-};
+} = globalThis;
 const state = (runtime.flowplanSearchStore ??= { trigram: false, changed: 0, stats: { entries: 0, avgLength: 0, at: 0 } });
 
 // What the search needs in PostgreSQL besides the translated schema, made
@@ -210,7 +210,8 @@ export function textMatch(phrases: string[], options: { titleOnly?: boolean } = 
 // around the first hit (not the whole text, up to 400,000 characters) with
 // a mark for what was cut off on either side.
 const CUT = "\u0001";
-export function snippet(phrases: string[], start: string, end: string): { sql: string; args: Param[]; finish: (value: string) => string } {
+type SearchSnippet = { sql: string; args: Param[]; finish: (value: string) => string };
+export function snippet(phrases: string[], start: string, end: string): SearchSnippet {
   if (sql.name === "sqlite") return { sql: "snippet(search_index,3,?,?,'…',40)", args: [start, end], finish: (value) => value };
   const at = `COALESCE(LEAST(${phrases.map(() => "NULLIF(strpos(s.body_folded,?),0)").join(",")}),0)`;
   // The folded text can be a little shorter or longer than the text (a

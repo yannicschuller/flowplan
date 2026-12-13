@@ -10,7 +10,7 @@ import { PluginBlock } from "@/modules/document-model/plugin-node";
 import { onEditableChange, nodeViewStopsEvent } from "./editor-editable";
 import { cn } from "@/modules/ui/cn";
 import { tr, PAGE_LOCALE } from "@/modules/i18n/locale-tag";
-import { serverMessage } from "@/modules/i18n/server-message";
+import { checkEditorResponse, editorFailure } from "./editor-refusal";
 import {
   PROTOCOL,
   blockText,
@@ -40,10 +40,17 @@ const pageCache = new Map<string, { at: number; list: Promise<PluginInfo[]> }>()
 export function pagePlugins(pageId: string): Promise<PluginInfo[]> {
   const cached = pageCache.get(pageId);
   if (cached && Date.now() - cached.at < 60_000) return cached.list;
-  const list = fetch(`/api/plugins?page=${encodeURIComponent(pageId)}`, { cache: "no-store" })
-    .then((r) => (r.ok ? r.json() : { plugins: [] }))
-    .then((data: { plugins?: PluginInfo[] }) => data.plugins || [])
-    .catch(() => [] as PluginInfo[]);
+  const list: Promise<PluginInfo[]> = fetch(`/api/plugins?page=${encodeURIComponent(pageId)}`, { cache: "no-store" })
+    .then(async (response) => {
+      await checkEditorResponse(response);
+      const data: { plugins?: PluginInfo[] } = await response.json();
+      if (!Array.isArray(data.plugins)) throw new TypeError();
+      return data.plugins;
+    })
+    .catch(() => {
+      if (pageCache.get(pageId)?.list === list) pageCache.delete(pageId);
+      return [];
+    });
   pageCache.set(pageId, { at: Date.now(), list });
   return list;
 }
@@ -101,7 +108,7 @@ export function mountPluginBlock(element: HTMLElement, options: MountOptions) {
   };
   note(tr("Wird geladen …", "Loading …"));
 
-  void (async () => {
+  async function loadBlock() {
     const plugin = options.shareToken
       ? await sharedPlugin(options.shareToken, options.pluginId)
       : options.pageId
@@ -188,10 +195,18 @@ export function mountPluginBlock(element: HTMLElement, options: MountOptions) {
         case "query": {
           const params = new URLSearchParams({ page: options.pageId || "", database: message.databaseId });
           if (message.limit) params.set("limit", String(message.limit));
-          void fetch(`/api/plugins/${encodeURIComponent(plugin.id)}/query?${params}`, { cache: "no-store" })
+          fetch(`/api/plugins/${encodeURIComponent(plugin.id)}/query?${params}`, { cache: "no-store" })
             .then(async (response) => {
-              const body = await response.json().catch(() => ({}));
-              reply(message.id, response.ok ? { ok: true, result: body } : { ok: false, error: serverMessage(body.error) || `http-${response.status}` });
+              if (destroyed) return;
+              if (!response.ok) {
+                try {
+                  await checkEditorResponse(response);
+                } catch (error) {
+                  reply(message.id, { ok: false, error: editorFailure(error, `http-${response.status}`) });
+                  return;
+                }
+              }
+              reply(message.id, { ok: true, result: await response.json() });
             })
             .catch(() => reply(message.id, { ok: false, error: "network" }));
           return;
@@ -206,7 +221,13 @@ export function mountPluginBlock(element: HTMLElement, options: MountOptions) {
     caption.textContent = `${block.icon ? block.icon + " " : ""}${block.label} · ${plugin.name}`;
     wrapper.append(frame, caption);
     element.replaceChildren(wrapper);
-  })();
+  }
+  loadBlock().catch(() => {
+    if (destroyed) return;
+    if (listener) window.removeEventListener("message", listener);
+    frame = null;
+    note(tr("Diese Erweiterung ist nicht verfügbar.", "This extension is not available."));
+  });
 
   return {
     // Data changed elsewhere (another editor, undo): the frame hears it.
@@ -217,6 +238,7 @@ export function mountPluginBlock(element: HTMLElement, options: MountOptions) {
     },
     destroy() {
       destroyed = true;
+      frame = null;
       if (listener) window.removeEventListener("message", listener);
       element.replaceChildren();
     },

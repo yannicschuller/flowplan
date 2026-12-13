@@ -22,9 +22,10 @@ const { createWorkspace } = await import("../modules/workspaces/seed");
 const { exportArchive, importArchive } = await import("../modules/import-export/archive");
 const { withPublicEmbeds } = await import("../modules/publishing/public-embeds");
 import type { Field, Identity, Page, View } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 
 const schema = documentSchema();
-const block = (source: string, blockId: string, views: unknown, extra = "") =>
+const block = (source: string, blockId: string, views: View[], extra = "") =>
   `<div data-linked-database="${blockId}" data-linked-source="${source}" data-linked-version="1" data-linked-views="${escaped(JSON.stringify(views))}"${extra}>Verknüpfte Datenbank</div>`;
 const OPTIONS = ` data-linked-compact="true" data-linked-width="full"`;
 const tags = (html: string) => [...html.matchAll(/<div[^>]*data-linked-database[^>]*>/g)].map((m) => m[0]);
@@ -37,7 +38,8 @@ test("the options are off by default and come from the stored attributes only", 
   assert.deepEqual(linkedBlockOptions(undefined), { compact: false, fullWidth: false });
   // Only the values the editor writes switch them on.
   const odd = htmlJson(cleanHtml(block("s", "b", [], ` data-linked-compact="yes" data-linked-width="wide"`)));
-  const attrs = (odd.content as { attrs: Record<string, unknown> }[])[0].attrs;
+  assert.ok(Array.isArray(odd.content));
+  const attrs = odd.content[0].attrs;
   assert.deepEqual(linkedBlockOptions(attrs), { compact: false, fullWidth: false });
   // Off, nothing is written: blocks stored before #852 stay byte for byte.
   const plain = jsonHtml(htmlJson(cleanHtml(block("s", "b", []))));
@@ -47,7 +49,8 @@ test("the options are off by default and come from the stored attributes only", 
 test("stored HTML, the sanitizer and Yjs keep both options", () => {
   const html = `<p>Lines</p>${block("s", "b1", [], OPTIONS)}${block("s", "b2", [], ` data-linked-width="full"`)}`;
   const json = htmlJson(cleanHtml(html));
-  const nodes = json.content as { type: string; attrs: Record<string, unknown> }[];
+  const nodes = json.content;
+  assert.ok(Array.isArray(nodes));
   assert.deepEqual(linkedBlockOptions(nodes[1].attrs), { compact: true, fullWidth: true });
   assert.deepEqual(linkedBlockOptions(nodes[2].attrs), { compact: false, fullWidth: true });
   const out = jsonHtml(json);
@@ -83,9 +86,9 @@ test("view changes, page copies, templates and the archive keep the options; a c
   const owner = await user("owner");
   const wid = await createWorkspace(owner.id, "Linked options"),
     boot = await bootstrap(owner, wid);
-  const act = async (body: Record<string, unknown>): Promise<any> => await command(owner, body);
+  const act = async <Input extends { action: string }>(body: Input): Promise<any> => await command(owner, body);
   const create = async (kind = "document", extra = {}) =>
-    (await act({ action: "page.create", workspaceId: wid, spaceId: boot.spaces[0].id, kind, title: "Lines", ...extra })).id as string;
+    createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: boot.spaces[0].id, kind, title: "Lines", ...extra })).id;
   const host = await create(),
     source = await create("database"),
     a = id(),
@@ -126,7 +129,7 @@ test("view changes, page copies, templates and the archive keep the options; a c
   const restoredTemplate = (await all<{ id: string }>("SELECT id FROM templates WHERE workspace_id=? AND name=?", destination, templateName))[0];
   assert.ok(restoredTemplate);
   // A public page: the compact block's table without its title line.
-  const sourcePage = { id: source, kind: "database", title: "VA Lines" } as Page;
+  const sourcePage: Page = { ...current.page, id: source, kind: "database", title: "VA Lines" };
   const published = await withPublicEmbeds(html, html, "token", [sourcePage]);
   const embeds = [...published.matchAll(/<div class="public-embed"[^>]*>[\s\S]*?<\/table>/g)].map((m) => m[0]);
   assert.equal(embeds.length, 2);

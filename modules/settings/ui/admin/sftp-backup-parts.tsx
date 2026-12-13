@@ -5,7 +5,6 @@
 // of /api/admin/sftp-backup, the running backup's progress and the space
 // text. A leaf of its own so the wizard, loaded lazily by the form, does
 // not import the form back.
-import { useEffect, useRef } from "react";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { bytes } from "@/modules/admin/ui/admin-storage";
 import { ago } from "./format";
@@ -24,6 +23,10 @@ export type SftpSettings = {
   uploads: boolean;
   hostKey: string | null;
 };
+export type SftpCommand =
+  | { action: "save"; settings: Omit<SftpSettings, "hasPassword" | "hasPrivateKey" | "hasPassphrase" | "hostKey"> & { password?: string; privateKey?: string; passphrase?: string } }
+  | { action: "trust"; fingerprint: string }
+  | { action: "test" | "run" | "space" | "remove" };
 export type SftpRunResult = { at: number; name: string; bytes: number; files: number; removed: number; purged?: number; error: string | null };
 export type SftpTest = { state: "ok" | "unknown" | "changed"; fingerprint: string; expected: string | null; backups: number };
 type Phase = "prepare" | "upload" | "cleanup" | "files";
@@ -55,7 +58,6 @@ export type SftpState = {
 // phase only when it changes, not every tick.
 export function RunProgress({ run, uploads }: { run: SftpProgressState; uploads: boolean }) {
   const t = useT();
-  const bar = useRef<HTMLSpanElement>(null);
   const phase = {
     prepare: t("Erstellt die Kopie der Datenbank …", "Preparing the database copy …"),
     upload: t("Lädt die Datenbank hoch …", "Uploading the database …"),
@@ -68,9 +70,6 @@ export function RunProgress({ run, uploads }: { run: SftpProgressState; uploads:
       : run.phase === "files" && run.filesTotal > 0
         ? Math.min(1, run.filesDone / run.filesTotal)
         : null;
-  useEffect(() => {
-    bar.current?.style.setProperty("--sftp-progress", `${Math.max(2, (share ?? 0) * 100)}%`);
-  }, [share]);
   const elapsed = Math.max(0, Math.round((Date.now() - run.startedAt) / 1000));
   const clock = `${Math.floor(elapsed / 60)}:${String(elapsed % 60).padStart(2, "0")}`;
   const detail =
@@ -94,7 +93,7 @@ export function RunProgress({ run, uploads }: { run: SftpProgressState; uploads:
         </span>
       </div>
       <span
-        ref={bar}
+        ref={(bar) => bar?.style.setProperty("--sftp-progress", `${Math.max(2, (share ?? 0) * 100)}%`)}
         className={`admin-usage-bar block rounded-[theme(--spacing-fixed-999)] [background:var(--hover)] overflow-hidden sftp-bar${share === null ? " indeterminate" : ""}`}
         role="progressbar"
         aria-label={t("Fortschritt der SFTP-Sicherung", "Progress of the SFTP backup")}

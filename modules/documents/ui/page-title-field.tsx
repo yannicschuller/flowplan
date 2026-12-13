@@ -5,12 +5,13 @@
 // is wider than a phone, a long title wider than a tablet's column (#643;
 // app/globals.css, `.page-title`). Enter adds no line break and a pasted
 // one becomes a space.
-import { useLayoutEffect, useRef, type TextareaHTMLAttributes } from "react";
+import { useRef, type TextareaHTMLAttributes } from "react";
+import { useLayoutSync } from "@/modules/ui/ui/effects";
 
 export function PageTitleField(props: Omit<TextareaHTMLAttributes<HTMLTextAreaElement>, "rows" | "value">) {
   const { onKeyDown, onInput, ...rest } = props;
   const ref = useRef<HTMLTextAreaElement>(null);
-  useLayoutEffect(() => {
+  useLayoutSync(() => {
     const el = ref.current;
     if (!el) return;
     // As high as its lines (`field-sizing` is not everywhere yet).
@@ -28,8 +29,11 @@ export function PageTitleField(props: Omit<TextareaHTMLAttributes<HTMLTextAreaEl
     observer.observe(el);
     el.addEventListener("input", fit);
     // Web fonts change the width of the text.
-    void document.fonts?.ready.then(fit);
+    let active = true;
+    const refit = () => { if (active) fit(); };
+    document.fonts?.ready.then(refit, refit);
     return () => {
+      active = false;
       observer.disconnect();
       el.removeEventListener("input", fit);
     };

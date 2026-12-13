@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { createdResult } from "../helpers/created-result";
 
 // Books are like shelves (#329 follow-up): "Neues Buch" asks for a name in
 // a small dialog that keeps its place while typing, and the new book opens
@@ -14,16 +15,16 @@ async function setup(page: Page, tag: string) {
   await page.request.post("/api/auth/demo", { headers: { origin } });
   await page.request.post("/api/command", { headers: { origin }, data: { action: "profile.onboarded" } });
   const boot = await (await page.request.get("/api/bootstrap")).json();
-  const command = async (data: Record<string, unknown>) => {
+  const command = async <Input extends { action: string }>(data: Input) => {
     const response = await page.request.post("/api/command", { headers: { origin }, data });
     expect(response.ok(), await response.text()).toBeTruthy();
     return await response.json();
   };
   const name = `Regal ${tag}`;
-  const spaceId = (await command({ action: "space.create", workspaceId: boot.workspace.id, name })).id as string;
+  const spaceId = createdResult(await command({ action: "space.create", workspaceId: boot.workspace.id, name })).id;
   await command({ action: "space.update", spaceId, name, private: false, library: true });
   // A book with a text of its own (as from BookStack) and a chapter with a page.
-  const book = (
+  const book = createdResult(
     await command({
       action: "page.import",
       workspaceId: boot.workspace.id,
@@ -32,9 +33,9 @@ async function setup(page: Page, tag: string) {
       content: "<p>Alles über den Betrieb – zuerst lesen.</p>",
       format: "html",
     })
-  ).id as string;
-  const chapter = (await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId, parentId: book, title: "Grundlagen" })).id as string;
-  const first = (await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId, parentId: chapter, title: `Erste Schritte ${tag}` })).id as string;
+  ).id;
+  const chapter = createdResult(await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId, parentId: book, title: "Grundlagen" })).id;
+  const first = createdResult(await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId, parentId: chapter, title: `Erste Schritte ${tag}` })).id;
   return { boot, spaceId, name, book, chapter, first };
 }
 const shot = async (page: Page, name: string, mobile: boolean) => {

@@ -1,4 +1,5 @@
 import { test, expect, type Locator, type Page } from "@playwright/test";
+import { bootstrapId } from "../helpers/bootstrap-result";
 
 // "In Seite verschieben" with a long task title (#1036): the title under the
 // dialog's heading takes at most two lines (full text as the tooltip), the
@@ -6,7 +7,7 @@ import { test, expect, type Locator, type Page } from "@playwright/test";
 // and nothing makes the dialog scroll sideways – with spaces in the title
 // and without, on desktop and on phones.
 const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
-async function command(page: Page, data: Record<string, unknown>) {
+async function command<Input extends { action: string }>(page: Page, data: Input) {
   const r = await page.request.post("/api/command", { headers: { origin }, data });
   expect(r.ok(), await r.text()).toBe(true);
   return r.json();
@@ -24,7 +25,7 @@ test("the move dialog stays tidy with a long task title", async ({ page }, info)
   await page.request.post("/api/auth/demo", { headers: { origin } });
   await command(page, { action: "profile.onboarded" });
   const boot = await (await page.request.get("/api/bootstrap")).json();
-  const workspaceId = boot.workspace.id as string;
+  const workspaceId = bootstrapId(boot.workspace);
   await command(page, { action: "task.target", workspaceId, databaseId: null });
   const stamp = `${info.project.name}${Date.now()}`;
   const today = new Date().toISOString().slice(0, 10);

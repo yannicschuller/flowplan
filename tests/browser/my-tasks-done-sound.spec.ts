@@ -1,5 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import { withTaskFilters } from "./my-tasks-filters";
+import { bootstrapId } from "../helpers/bootstrap-result";
 
 // "Ton beim Abhaken von Aufgaben" (#960, modules/notifications/task-done-sound.ts): ticking
 // a task off in My tasks plays a short chime (on by default) and marks the
@@ -9,7 +10,7 @@ import { withTaskFilters } from "./my-tasks-filters";
 // test server may sign every test in as the same person, so the test puts
 // the default back.
 const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
-async function command(page: Page, data: Record<string, unknown>) {
+async function command<Input extends { action: string }>(page: Page, data: Input) {
   const r = await page.request.post("/api/command", { headers: { origin }, data });
   expect(r.ok(), await r.text()).toBe(true);
   return r.json();
@@ -17,7 +18,7 @@ async function command(page: Page, data: Record<string, unknown>) {
 
 const STUB = () => {
   const counts = { plays: 0, tones: 0 };
-  (window as unknown as { __sound: typeof counts }).__sound = counts;
+  Object.assign(window, { __sound: counts });
   class Param {
     setValueAtTime() {}
     linearRampToValueAtTime() {}
@@ -49,7 +50,11 @@ const STUB = () => {
   }
   Object.assign(window, { AudioContext: FakeContext, webkitAudioContext: FakeContext });
 };
-const plays = (page: Page) => page.evaluate(() => (window as unknown as { __sound: { plays: number } }).__sound.plays);
+const plays = (page: Page) => page.evaluate(() => {
+  const w: Window & { __sound?: { plays: number } } = window;
+  if (w.__sound === undefined) throw new Error("Missing __sound");
+  return w.__sound.plays;
+});
 
 test.afterEach(async ({ page }) => {
   await page.request.post("/api/command", { headers: { origin }, data: { action: "profile.taskDoneSound", taskDoneSound: true } });
@@ -64,7 +69,7 @@ test("ticking a task off in My tasks chimes once and pops the box; unticking and
   await command(page, { action: "profile.onboarded" });
   const boot = await (await page.request.get("/api/bootstrap")).json();
   expect(boot.taskDoneSound).toBe(true);
-  const workspaceId = boot.workspace.id as string;
+  const workspaceId = bootstrapId(boot.workspace);
   await command(page, { action: "task.target", workspaceId, databaseId: null });
   const today = new Date().toISOString().slice(0, 10);
   const first = `Klang ${info.project.name} ${Date.now()}`,

@@ -1,3 +1,4 @@
+import type { Editor } from "@tiptap/core";
 import { test, expect, type Page } from "@playwright/test";
 
 // Emoji suggestions after ":" (#388): ":rak" shows a row with 🚀 chosen,
@@ -108,7 +109,8 @@ test("in a text comment “:rak” and Enter insert 🚀", async ({ page }, info
   await page.keyboard.type("Alpha Bravo Charlie");
   await expect(editor).toContainText("Alpha Bravo Charlie");
   await editor.evaluate((el) => {
-    const tiptap = (el as HTMLElement & { editor: { commands: { focus: () => void; setTextSelection: (r: { from: number; to: number }) => void } } }).editor;
+    const { editor: tiptap }: Element & { editor?: Editor } = el;
+    if (!tiptap) throw new Error("Missing ProseMirror editor");
     tiptap.commands.focus();
     tiptap.commands.setTextSelection({ from: 7, to: 12 });
   });

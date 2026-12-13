@@ -2,7 +2,6 @@
 import { displayDateTime } from "@/modules/shared/display-date";
 import { useT } from "@/modules/i18n/ui/i18n";
 import {
-  useEffect,
   useState,
   type ReactNode,
   type HTMLAttributes,
@@ -24,7 +23,7 @@ import { useFeedFolds } from "@/modules/databases/ui/feed-folds";
 import { cellText } from "@/modules/shared/cell-text";
 import type { Comment, Field, Row, MemberProfile, View } from "@/modules/shared/types";
 import { Avatar } from "@/modules/ui/ui/ui";
-function FeedEntry({
+function FeedEntry<CommentResult>({
   row,
   titleField,
   properties,
@@ -50,7 +49,7 @@ function FeedEntry({
   onEdit?: (editing: boolean) => void;
   // Inline editors provided by the database view (properties and document).
   editor?: { property: (field: Field) => ReactNode; document: ReactNode };
-  onComment?: (body: string) => Promise<unknown>;
+  onComment?: (body: string) => Promise<CommentResult>;
   row: Row;
   titleField: Field;
   properties: Field[];
@@ -95,7 +94,7 @@ function FeedEntry({
         {onFold && !editing && (
           <button
             type="button"
-            className="feed-fold w-fixed-28 h-fixed-28 p-[0] justify-center flex-[none]"
+            className="feed-fold size-fixed-28 p-[0] justify-center flex-none"
             onClick={onFold}
             aria-expanded={!folded}
             aria-label={folded ? t(`${title} ausklappen`, `Expand ${title}`) : t(`${title} einklappen`, `Collapse ${title}`)}
@@ -107,9 +106,9 @@ function FeedEntry({
         {orderHandle}
       </header>
       {editing && editor ? (
-        <div className="feed-editor [display:grid] gap-fixed-8 m-[theme(--spacing-fixed-8)_0]" aria-label={t(`${title} bearbeiten`, `Edit ${title}`)}>
+        <div className="feed-editor display-grid gap-fixed-8 m-[theme(--spacing-fixed-8)_0]" aria-label={t(`${title} bearbeiten`, `Edit ${title}`)}>
           {[titleField, ...properties].map((field) => (
-            <div className="feed-edit-property [display:grid] items-center [font-size:var(--text-md)]" key={field.id}>
+            <div className="feed-edit-property display-grid items-center [font-size:var(--text-md)]" key={field.id}>
               <span>{field.name}</span>
               {editor.property(field)}
             </div>
@@ -208,7 +207,7 @@ function FeedEntry({
     </article>
   );
 }
-export default function DatabaseFeed({
+export default function DatabaseFeed<CommentResult>({
   rows,
   fields,
   visibleFields,
@@ -235,7 +234,7 @@ export default function DatabaseFeed({
     property: (field: Field) => ReactNode;
     document: ReactNode;
   };
-  onComment?: (row: Row, body: string) => Promise<unknown>;
+  onComment?: (row: Row, body: string) => Promise<CommentResult>;
   rows: Row[];
   fields: Field[];
   visibleFields: Field[];
@@ -249,15 +248,16 @@ export default function DatabaseFeed({
   rowEvents: (row: Row) => HTMLAttributes<HTMLElement>;
 }) {
   const t = useT();
-  const [limit, setLimit] = useState(20),
-    [editingRow, setEditingRow] = useState<string | null>(null);
+  const [editingRow, setEditingRow] = useState<string | null>(null);
   const selection = JSON.stringify([
     view.filters,
     view.filterGroup,
     view.sorts,
     query,
   ]);
-  useEffect(() => setLimit(20), [selection]);
+  const [page, setPage] = useState({ selection, limit: 20 });
+  if (page.selection !== selection) setPage({ selection, limit: 20 });
+  const { limit } = page;
   const counts = new Map<string, number>();
   for (const comment of comments)
     if (comment.row_id)
@@ -311,7 +311,7 @@ export default function DatabaseFeed({
       {rows.length > limit && (
         <button
           className="button feed-more"
-          onClick={() => setLimit((n) => n + 20)}
+          onClick={() => setPage((p) => ({ ...p, limit: p.limit + 20 }))}
         >
           {t("Weitere", "More")}{" "}{Math.min(20, rows.length - limit)} {t("Einträge anzeigen", "Show records")}
         </button>

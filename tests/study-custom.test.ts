@@ -3,6 +3,7 @@
 // `query`). The guarantee: preview and cram never reschedule – study.custom
 // writes nothing, and the practice queue never computes a new memory.
 // Runs on SQLite and PostgreSQL (test:db).
+import { z } from "zod";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
@@ -10,28 +11,19 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { randomUUID } from "node:crypto";
 import type { Identity } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-study-custom-"));
 // As tests/study.test.ts: at least six hours before a study day ends.
-const { studyClock } = await import("../modules/study/study-day");
-const RealDate = Date;
-const studyClockOffset = (() => {
-  const now = RealDate.now(),
-    { end } = studyClock(now, "Europe/Berlin");
-  return end - now < 6 * 3600_000 ? end + 3600_000 - now : 0;
-})();
-if (studyClockOffset) {
-  class StudyDate extends RealDate {
-    constructor(...args: ConstructorParameters<typeof RealDate> | []) {
-      if (args.length) super(...(args as ConstructorParameters<typeof RealDate>));
-      else super(RealDate.now() + studyClockOffset);
-    }
-    static override now() {
-      return RealDate.now() + studyClockOffset;
-    }
-  }
-  globalThis.Date = StudyDate as DateConstructor;
+const { DEFAULT_DAY_START, studyClock } = await import("../modules/study/study-day");
+function studyZoneAt(now: number) {
+  const berlin = "Europe/Berlin";
+  const { end } = studyClock(now, berlin);
+  if (end - now >= 6 * 3600_000) return berlin;
+  const offset = (DEFAULT_DAY_START + 1 - new Date(now).getUTCHours() + 24) % 24;
+  return `Etc/GMT-${offset}`;
 }
+const zone = studyZoneAt(Date.now());
 const { id, run, all } = await import("../modules/platform/db");
 const { command, database, bootstrap } = await import("../modules/api/api");
 const { createWorkspace } = await import("../modules/workspaces/seed");
@@ -50,11 +42,10 @@ const wid = await createWorkspace(owner.id, "Lernen"),
   boot = await bootstrap(owner, wid);
 await createWorkspace(stranger.id, "Fremd");
 await run("INSERT INTO members(workspace_id,user_id,role) VALUES(?,?,?)", wid, reader.id, "viewer");
-const act = async (body: Record<string, unknown>): Promise<any> => await command(owner, body);
-const zone = "Europe/Berlin";
+const act = async <Input extends { action: string }>(body: Input): Promise<any> => await command(owner, body);
 
 async function deck(title: string) {
-  const pageId = (await act({ action: "page.create", workspaceId: wid, spaceId: boot.spaces[0].id, kind: "database", title })).id as string;
+  const pageId = createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: boot.spaces[0].id, kind: "database", title })).id;
   const db = await database(pageId);
   await act({
     action: "database.update",
@@ -70,9 +61,15 @@ async function deck(title: string) {
   await act({ action: "study.settings", pageId, settings: { version: 1, front: { field: "title" }, back: { field: "back" }, tags: { field: "tags" } } });
   return pageId;
 }
-const card = async (pageId: string, front: string, back: string, tags: string[] = []) => (await act({ action: "row.create", pageId, cells: { title: front, back, tags } })).id as string;
-const rate = async (who: Identity, pageId: string, rowId: string, rating: number) => (await command(who, { action: "study.review", pageId, rowId, sub: "", rating, id: randomUUID(), zone })) as any;
-const custom = async (who: Identity, pageId: string, more: Record<string, unknown>) => (await command(who, { action: "study.custom", pageId, zone, ...more })) as any;
+const card = async (pageId: string, front: string, back: string, tags: string[] = []) => createdResult(await act({ action: "row.create", pageId, cells: { title: front, back, tags } })).id;
+const rate = async (who: Identity, pageId: string, rowId: string, rating: number) => await command(who, { action: "study.review", pageId, rowId, sub: "", rating, id: randomUUID(), zone });
+type CustomOptions = { mode: string; days?: number; limit?: number; query?: string; reschedule?: boolean };
+const requestCustom = async (who: Identity, pageId: string, more: CustomOptions) => await command(who, { action: "study.custom", pageId, zone, ...more });
+const session = z.object({
+  cards: z.array(z.object({ rowId: z.string(), sub: z.string(), memory: z.unknown() })),
+  custom: z.object({ reschedule: z.boolean() }),
+});
+const custom = async (who: Identity, pageId: string, more: CustomOptions) => session.parse(await requestCustom(who, pageId, more));
 // Everything the learning state of a person is made of.
 const snapshot = async (userId: string) =>
   JSON.stringify({
@@ -97,15 +94,15 @@ test("preview and cram never reschedule: study.custom writes nothing, whatever i
   const before = await snapshot(owner.id);
   const cram = await custom(owner, pageId, { mode: "cram", query: "tag:bio", reschedule: true });
   assert.equal(cram.custom.reschedule, false, "cram is practice even when rescheduling is asked for");
-  assert.deepEqual(cram.cards.map((c: any) => c.rowId).sort(), [mito, ribo, fresh1].sort());
+  assert.deepEqual(cram.cards.map((c) => c.rowId).sort(), [mito, ribo, fresh1].sort());
   const preview = await custom(owner, pageId, { mode: "preview", reschedule: true });
   assert.equal(preview.custom.reschedule, false);
   assert.deepEqual(
-    preview.cards.map((c: any) => c.rowId),
+    preview.cards.map((c) => c.rowId),
     [fresh1, fresh2],
     "new cards in the order added",
   );
-  assert.ok(preview.cards.every((c: any) => c.memory === null));
+  assert.ok(preview.cards.every((c) => c.memory === null));
   await custom(owner, pageId, { mode: "forgotten", days: 2 });
   await custom(owner, pageId, { mode: "ahead", days: 365 });
   assert.equal(await snapshot(owner.id), before, "no learning state, log, event or preference changed");
@@ -114,9 +111,9 @@ test("preview and cram never reschedule: study.custom writes nothing, whatever i
 test("the practice queue keeps each card's memory as it was", async () => {
   const { cards } = await custom(owner, pageId, { mode: "cram", query: "is:review" });
   assert.equal(cards.length, 2);
-  const memories = JSON.stringify(cards.map((c: any) => c.memory));
+  const memories = JSON.stringify(cards.map((c) => c.memory));
   const keyOf = (c: { rowId: string; sub: string }) => cardKey(c.rowId, c.sub);
-  let state = sessionStart(cards as { rowId: string; sub: string; memory: unknown }[]);
+  let state = sessionStart(cards);
   // Again: back after the others (here: at the end); Hard too; Good/Easy: done.
   state = sessionRate(state, keyOf(cards[0]), keyOf, 1, { reschedule: false });
   assert.deepEqual(state.queue.map(keyOf), [keyOf(cards[1]), keyOf(cards[0])]);
@@ -126,19 +123,19 @@ test("the practice queue keeps each card's memory as it was", async () => {
   state = sessionRate(state, keyOf(cards[1]), keyOf, 4, { reschedule: false });
   assert.equal(state.queue.length, 0);
   assert.equal(state.done, 2);
-  assert.equal(JSON.stringify(cards.map((c: any) => c.memory)), memories, "the cards' memories are untouched");
+  assert.equal(JSON.stringify(cards.map((c) => c.memory)), memories, "the cards' memories are untouched");
 });
 
 test("forgotten and ahead reschedule by default, as in Anki; practice on request", async () => {
   const forgotten = await custom(owner, pageId, { mode: "forgotten", days: 1 });
   assert.equal(forgotten.custom.reschedule, true);
   assert.deepEqual(
-    forgotten.cards.map((c: any) => c.rowId),
+    forgotten.cards.map((c) => c.rowId),
     [ribo],
   );
   const ahead = await custom(owner, pageId, { mode: "ahead", days: 365 });
   assert.equal(ahead.custom.reschedule, true);
-  assert.deepEqual(ahead.cards.map((c: any) => c.rowId).sort(), [mito, atp].sort());
+  assert.deepEqual(ahead.cards.map((c) => c.rowId).sort(), [mito, atp].sort());
   assert.equal((await custom(owner, pageId, { mode: "ahead", days: 365, reschedule: false })).custom.reschedule, false);
   // Not due yet within one day: nothing (an Easy card waits several days).
   assert.equal((await custom(owner, pageId, { mode: "ahead", days: 1 })).cards.length, 0);
@@ -153,17 +150,17 @@ test("suspended cards only when the search asks; buried ones may be crammed", as
   const plain = await custom(owner, pageId, { mode: "cram", query: "tag:chemie" });
   assert.equal(plain.cards.length, 0);
   const asked = await custom(owner, pageId, { mode: "cram", query: "tag:chemie is:suspended" });
-  assert.deepEqual(asked.cards.map((c: any) => c.rowId), [atp]);
+  assert.deepEqual(asked.cards.map((c) => c.rowId), [atp]);
   await act({ action: "study.card", pageId, op: "unsuspend", cards: [{ rowId: atp, sub: "" }], zone });
 });
 
 test("study.custom: read access is enough, others are refused; limits are checked", async () => {
   const mine = await custom(reader, pageId, { mode: "preview" });
   assert.equal(mine.cards.length, 5, "the reader's own state: every card is new to them");
-  await assert.rejects(custom(stranger, pageId, { mode: "preview" }));
-  await assert.rejects(custom(owner, pageId, { mode: "cram", limit: 500 }));
-  await assert.rejects(custom(owner, pageId, { mode: "ahead", days: 0 }));
-  await assert.rejects(custom(owner, pageId, { mode: "nonsense" }));
+  await assert.rejects(requestCustom(stranger, pageId, { mode: "preview" }));
+  await assert.rejects(requestCustom(owner, pageId, { mode: "cram", limit: 500 }));
+  await assert.rejects(requestCustom(owner, pageId, { mode: "ahead", days: 0 }));
+  await assert.rejects(requestCustom(owner, pageId, { mode: "nonsense" }));
   assert.equal((await custom(owner, pageId, { mode: "preview", limit: 1 })).cards.length, 1);
 });
 
@@ -171,7 +168,7 @@ test("study.cards: tags, days until due and a search by learning state", async (
   const all = await act({ action: "study.cards", pageId, zone });
   const mitoRow = all.cards.find((c: any) => c.rowId === mito);
   assert.deepEqual(mitoRow.tags, ["bio"]);
-  assert.equal(typeof mitoRow.dueIn, "number");
+  assert.ok(Number.isFinite(mitoRow.dueIn));
   assert.equal(all.cards.find((c: any) => c.rowId === fresh2).dueIn, null);
   const fresh = await act({ action: "study.cards", pageId, zone, query: "is:new" });
   assert.deepEqual(fresh.cards.map((c: any) => c.rowId).sort(), [fresh1, fresh2].sort());

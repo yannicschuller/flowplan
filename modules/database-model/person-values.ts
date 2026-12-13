@@ -4,7 +4,8 @@
 // is a list of member ids. Readers accept both shapes everywhere (records
 // written before the switch, imports, the API), writers store the shape of
 // the property's mode. Client-safe (no server imports).
-import type { Field } from "@/modules/shared/types";
+import { isCellText } from "./empty-value";
+import type { Field, Row } from "@/modules/shared/types";
 
 // At most this many people on one record's property.
 export const MAX_PEOPLE = 50;
@@ -14,9 +15,9 @@ export const isMultiPerson = (field: Pick<Field, "type" | "multiPerson"> | undef
 
 // The member ids of a person value, in order, without blanks or repeats:
 // "u1" → ["u1"], ["u1", "u2", "u1"] → ["u1", "u2"], "" / null → [].
-export function personIds(value: unknown): string[] {
+export function personIds(value: Row["cells"][string]): string[] {
   const list = Array.isArray(value) ? value : [value];
-  return [...new Set(list.filter((v): v is string => typeof v === "string" && !!v.trim()))];
+  return [...new Set(list.filter((v): v is string => isCellText(v) && !!v.trim()))];
 }
 
 // The value to store for these people in the property's mode: a list with
@@ -28,7 +29,7 @@ export function personCell(field: Pick<Field, "type" | "multiPerson">, ids: read
 
 // The people a change adds (assignment notifications, #535): in `after`,
 // not in `before`.
-export function addedPeople(before: unknown, after: unknown): string[] {
+export function addedPeople(before: Row["cells"][string], after: Row["cells"][string]): string[] {
   const had = new Set(personIds(before));
   return personIds(after).filter((id) => !had.has(id));
 }
@@ -61,7 +62,7 @@ export function multiPersonSwitchedOn(
 
 // How many records have more than one person in the property – what the
 // confirmation for switching "Mehrere Personen" off names.
-export const recordsWithSeveralPeople = (rows: readonly { cells: Record<string, unknown> }[], fieldId: string) =>
+export const recordsWithSeveralPeople = (rows: readonly { cells: Row["cells"] }[], fieldId: string) =>
   rows.filter((r) => personIds(r.cells[fieldId]).length > 1).length;
 
 // The refusal of several people for a property with one (German, as the

@@ -4,6 +4,8 @@
 // workspace and tag names.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { createdResult } from "./helpers/created-result";
+import { rejectionStatus } from "./helpers/rejection";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -15,29 +17,28 @@ const { command } = await import("../modules/api/api");
 const { exportArchive } = await import("../modules/import-export/archive");
 const { readExportZip } = await import("./helpers/read-export-zip");
 
-async function account(name: string) {
+async function account(name: string): Promise<Identity> {
   const uid = id();
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${name}@example.test`);
-  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" } as Identity;
+  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" };
 }
 const owner = await account("Olga"),
   member = await account("Max");
 const wid = await createWorkspace(owner.id, "Firma");
 await run("INSERT INTO members VALUES(?,?,?)", wid, member.id, "editor");
-type Result = { id: string } & Record<string, unknown>;
-const act = async (input: Record<string, unknown>, as = owner) => (await command(as, input)) as Result;
-const team = (await act({ action: "space.create", workspaceId: wid, name: "Team" })).id;
-const secret = (await act({ action: "space.create", workspaceId: wid, name: "Geheim", private: true })).id;
+const act = async <Input extends { action: string }>(input: Input, as = owner) => await command(as, input);
+const team = createdResult(await act({ action: "space.create", workspaceId: wid, name: "Team" })).id;
+const secret = createdResult(await act({ action: "space.create", workspaceId: wid, name: "Geheim", private: true })).id;
 await act({ action: "tag.save", workspaceId: wid, name: "Übernahme", spaceId: secret });
 // Another workspace Max is not part of.
 const otherWid = await createWorkspace(owner.id, "Privat");
-const otherSpace = (await act({ action: "space.create", workspaceId: otherWid, name: "Fremd" })).id;
-const status = async (fn: () => unknown) => {
+const otherSpace = createdResult(await act({ action: "space.create", workspaceId: otherWid, name: "Fremd" })).id;
+const status = async <T>(fn: () => T) => {
   try {
     await fn();
     return 200;
   } catch (e) {
-    return (e as { status?: number }).status ?? 500;
+    return rejectionStatus(e) ?? 500;
   }
 };
 
@@ -53,7 +54,7 @@ test("page.fromShare only writes into spaces the person may write in", async () 
 });
 
 test("page.moveCheck says nothing about a space the person may not write in", async () => {
-  const own = (await act({ action: "page.create", workspaceId: wid, spaceId: team, title: "Meine Seite", kind: "document" }, member)).id;
+  const own = createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: team, title: "Meine Seite", kind: "document" }, member)).id;
   for (const spaceId of [secret, otherSpace]) {
     let leaked: unknown;
     const code = await status(async () => (leaked = await act({ action: "page.moveCheck", pageId: own, spaceId }, member)));
@@ -63,8 +64,8 @@ test("page.moveCheck says nothing about a space the person may not write in", as
 });
 
 test("template.dependencies does not list a private space's tags to outsiders", async () => {
-  const source = (await act({ action: "page.create", workspaceId: wid, spaceId: team, title: "Vorlage", kind: "document" }, member)).id;
-  const template = (await act({ action: "template.save", pageId: source, name: "Meine Vorlage" }, member)).id;
+  const source = createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: team, title: "Vorlage", kind: "document" }, member)).id;
+  const template = createdResult(await act({ action: "template.save", pageId: source, name: "Meine Vorlage" }, member)).id;
   let leaked: unknown;
   assert.equal(await status(async () => (leaked = await act({ action: "template.dependencies", workspaceId: wid, templateId: template, spaceId: secret }, member))), 403, JSON.stringify(leaked));
   assert.equal(await status(async () => await act({ action: "template.dependencies", workspaceId: wid, templateId: template, spaceId: team }, member)), 200);
@@ -85,7 +86,7 @@ test("tag.save does not reveal a private space's tag names through a name clash"
 });
 
 test("the workspace archive leaves out a private space's templates, tags and definitions", async () => {
-  const source = (await act({ action: "page.create", workspaceId: wid, spaceId: secret, title: "Vorlagenquelle", kind: "document" })).id;
+  const source = createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: secret, title: "Vorlagenquelle", kind: "document" })).id;
   await act({ action: "template.save", pageId: source, name: "Geheime Vorlage", visibility: "workspace" });
   await act({ action: "property.save", workspaceId: wid, name: "Budget intern", type: "text", options: [], spaceId: secret });
   const text = async (as: Identity) => [...(await readExportZip(await exportArchive(as, wid))).values()].map((b) => b.toString("utf8")).join("\n");

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { isCellText } from "./empty-value";
 
 // Folded records in a database's feed view (#981): a folded record shows
 // its title and properties, not its content. "Alle einklappen / Alle
@@ -24,26 +25,27 @@ export const feedViewFoldsSchema = z.object({ all: z.boolean(), rows: z.array(id
 const OPEN: FeedViewFolds = { all: false, rows: [] };
 
 // One view's state from anything stored: unknown parts count as open.
-export function feedViewFoldsOf(value: unknown): FeedViewFolds {
-  if (!value || typeof value !== "object") return OPEN;
-  const { all, rows } = value as { all?: unknown; rows?: unknown };
-  const ids = Array.isArray(rows) ? [...new Set(rows.filter((r): r is string => typeof r === "string" && r.length > 0 && r.length <= FEED_FOLD_LIMITS.id))] : [];
+export function feedViewFoldsOf(value: z.util.JSONType | undefined): FeedViewFolds {
+  if (!z.util.isObject(value) && !Array.isArray(value)) return OPEN;
+  const all = "all" in value && value.all;
+  const rows = "rows" in value ? value.rows : undefined;
+  const ids = Array.isArray(rows) ? [...new Set(rows.filter((r): r is string => id.safeParse(r).success))] : [];
   return { all: all === true, rows: ids.slice(-FEED_FOLD_LIMITS.rows) };
 }
 
 // What a stored value (a JSON text, or an object) means; views that fold
 // nothing are left out.
-export function feedFoldsOf(value: unknown): FeedFolds {
-  let data: unknown = value;
-  if (typeof value === "string") {
+export function feedFoldsOf(value: z.util.JSONType | undefined) {
+  const out: FeedFolds = {};
+  let data = value;
+  if (isCellText(value)) {
     try {
       data = JSON.parse(value);
     } catch {
-      return {};
+      return out;
     }
   }
-  if (!data || typeof data !== "object" || Array.isArray(data)) return {};
-  const out: FeedFolds = {};
+  if (!z.util.isObject(data)) return out;
   for (const [viewId, folds] of Object.entries(data).slice(-FEED_FOLD_LIMITS.views)) {
     if (!viewId || viewId.length > FEED_FOLD_LIMITS.id) continue;
     const view = feedViewFoldsOf(folds);
@@ -77,7 +79,7 @@ export function withFeedAllFolded(folded: boolean): FeedViewFolds {
 
 // The database's value with one view's state replaced (a view that folds
 // nothing is dropped; the view changed last is kept longest).
-export function withFeedViewFolds(folds: unknown, viewId: string, view: FeedViewFolds): FeedFolds {
+export function withFeedViewFolds(folds: z.util.JSONType | undefined, viewId: string, view: FeedViewFolds): FeedFolds {
   const rest = Object.entries(feedFoldsOf(folds)).filter(([key]) => key !== viewId);
   const next = feedViewFoldsOf(view);
   if (!isOpen(next)) rest.push([viewId, next]);

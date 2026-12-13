@@ -12,14 +12,16 @@ import { handwritingText } from "@/modules/study/study-handwriting";
 // columns (due, interval, lapses and, chosen under "Spalten", stability,
 // difficulty, reviews, tags) sort the list by a click on their heading.
 // The chosen columns stay on this device.
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
+import { usePanelQuery } from "@/modules/ui/ui/query-boundary";
 import * as Dropdown from "@/modules/ui/ui/dropdown-menu";
 import { CaretDown, Check, Columns, DotsThree, Flag, SortAscending, SortDescending } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { Modal, api } from "@/modules/ui/ui/ui";
 import { Select } from "@/modules/ui/ui/select";
 import { safeCollisionPadding } from "@/modules/ui/ui/safe-area";
-import { FLAGS, FLAG_NAMES } from "@/modules/study/study-actions";
+import { isOneOf } from "@/modules/shared/is-one-of";
+import { FLAGS, FLAG_NAMES, type Flag as CardFlag } from "@/modules/study/study-actions";
 import { CardMenuItems, type CardOpRequest } from "./card-menu";
 import { CardInfoDialog, DueDateDialog, dueText, useStateNames } from "./card-dialogs";
 import { type StudyOverview } from "./focus-core";
@@ -45,7 +47,7 @@ type ListedCard = {
   lapses: number;
   suspended: boolean;
   buried: boolean;
-  flag: number;
+  flag: CardFlag;
   leech: boolean;
 };
 type Listing = {
@@ -88,8 +90,8 @@ type ExtraColumn = (typeof EXTRA_COLUMNS)[number];
 const COLUMNS_KEY = "flowplan-study-list-columns";
 function storedColumns(): Set<ExtraColumn> {
   try {
-    const raw = JSON.parse(localStorage.getItem(COLUMNS_KEY) || "[]");
-    return new Set((Array.isArray(raw) ? raw : []).filter((c): c is ExtraColumn => (EXTRA_COLUMNS as readonly string[]).includes(c)));
+    const raw: unknown = JSON.parse(localStorage.getItem(COLUMNS_KEY) || "[]");
+    return new Set((Array.isArray(raw) ? raw : []).filter((c): c is ExtraColumn => isOneOf(EXTRA_COLUMNS, c)));
   } catch {
     return new Set();
   }
@@ -118,8 +120,7 @@ export default function StudyCardList({
 }) {
   const t = useT();
   const states = useStateNames();
-  const [listing, setListing] = useState<Listing | null>(null),
-    [error, setError] = useState(""),
+  const [actionError, setError] = useState(""),
     [filter, setFilter] = useState<Filter>("all"),
     [search, setSearch] = useState(""),
     [selected, setSelected] = useState<Set<string>>(new Set()),
@@ -130,25 +131,14 @@ export default function StudyCardList({
     [busy, setBusy] = useState(false),
     [sort, setSort] = useState<{ column: SortColumn; descending: boolean }>({ column: "position", descending: false }),
     [extra, setExtra] = useState<Set<ExtraColumn>>(() => storedColumns());
-  const load = useCallback(async () => {
-    try {
-      const answer = await api<Listing>("/api/command", {
-        action: "study.cards",
-        pageId,
-        zone: localZone(),
-        ...(viewId ? { viewId } : {}),
-      });
-      // Handwritten sides as "[Handschrift]" in the person's language (#812).
-      const label = t("[Handschrift]", "[Handwriting]");
-      setListing({ ...answer, cards: answer.cards.map((c) => ({ ...c, front: handwritingText(c.front, label), back: handwritingText(c.back, label) })) });
-      setError("");
-    } catch (e) {
-      setError((e as Error).message);
-    }
-  }, [pageId, viewId, t]);
-  useEffect(() => {
-    void load();
-  }, [load]);
+  const zone = localZone();
+  const { data: listing, error: loadError, refetch } = usePanelQuery(["study-cards", pageId, viewId, zone], async (signal) => {
+    const answer = await api<Listing>("/api/command", { action: "study.cards", pageId, zone, viewId }, {}, signal);
+    // Handwritten sides as "[Handschrift]" in the person's language (#812).
+    const label = t("[Handschrift]", "[Handwriting]");
+    return { ...answer, cards: answer.cards.map((c) => ({ ...c, front: handwritingText(c.front, label), back: handwritingText(c.back, label) })) };
+  });
+  const error = actionError || loadError?.message;
   const query = useMemo(() => parseCardQuery(search), [search]);
   const visible = useMemo(() => {
     const found = (listing?.cards ?? []).filter((c) => {
@@ -207,16 +197,17 @@ export default function StudyCardList({
         pageId,
         op: request.op,
         cards: cards.slice(0, 500).map((c) => ({ rowId: c.rowId, sub: c.sub })),
-        ...(request.flag !== undefined ? { flag: request.flag } : {}),
-        ...(request.due ? { due: request.due } : {}),
+        flag: request.flag,
+        due: request.due || undefined,
         zone: localZone(),
-        ...(viewId ? { viewId } : {}),
+        viewId: viewId || undefined,
       });
       onChanged(answer);
       setLast(answer.action.id ? { id: answer.action.id, text: said(request, answer.action.changed) } : { id: "", text: t("Nichts geändert.", "Nothing changed.") });
-      await load();
+      setError("");
+      await refetch();
     } catch (e) {
-      setError((e as Error).message);
+      setError(e instanceof Error ? e.message : String(e));
     } finally {
       setBusy(false);
     }
@@ -231,13 +222,14 @@ export default function StudyCardList({
           pageId,
           id: last.id,
           zone: localZone(),
-          ...(viewId ? { viewId } : {}),
+          viewId: viewId || undefined,
         }),
       );
       setLast({ id: "", text: t("Rückgängig gemacht.", "Undone.") });
-      await load();
+      setError("");
+      await refetch();
     } catch (e) {
-      setError((e as Error).message);
+      setError(e instanceof Error ? e.message : String(e));
     } finally {
       setBusy(false);
     }
@@ -262,12 +254,12 @@ export default function StudyCardList({
   const cardName = (c: ListedCard) => (c.sub === "r" ? t(`${c.front} (umgekehrt)`, `${c.front} (reverse)`) : /^c\d+$/.test(c.sub) ? `${c.front} (${c.sub})` : c.front);
   const days = (n: number) => (n === 1 ? t("1 Tag", "1 day") : t(`${n} Tage`, `${n} days`));
   const number = (n: number | null) => (n === null ? "–" : n.toLocaleString(undefined, { maximumFractionDigits: 2 }));
-  const columnNames: Record<ExtraColumn, string> = {
+  const columnNames = {
     stability: t("Stabilität", "Stability"),
     difficulty: t("Schwierigkeit", "Difficulty"),
     reps: t("Wiederholungen", "Reviews"),
     tags: t("Schlagwörter", "Tags"),
-  };
+  } satisfies Record<ExtraColumn, string>;
   // A heading that sorts by its column: first ascending, then descending,
   // then back to the order added.
   const sortHead = (column: SortColumn, label: string) => {
@@ -290,7 +282,7 @@ export default function StudyCardList({
       <div className="flex flex-wrap items-center gap-2">
         <label>
           <span className="sr-only">{t("Zeigen", "Show")}</span>
-          <Select aria-label={t("Zeigen", "Show")} value={filter} onChange={(e) => setFilter(e.target.value as Filter)}>
+          <Select aria-label={t("Zeigen", "Show")} value={filter} onChange={(e) => setFilter(filters.find(([value]) => value === e.target.value)?.[0] ?? filter)}>
             {filters.map(([value, label]) => (
               <option key={value} value={value}>
                 {label}
@@ -352,7 +344,7 @@ export default function StudyCardList({
         <p className="study-notice study-list-notice mx-0 mt-2 mb-0 text-study-good flex flex-wrap items-center gap-2" role="status">
           {last.text}{" "}
           {last.id && (
-            <button className="button compact" onClick={() => void undo()} disabled={busy}>
+            <button className="button compact" onClick={undo} disabled={busy}>
               {t("Rückgängig", "Undo")}
             </button>
           )}
@@ -361,13 +353,13 @@ export default function StudyCardList({
       {chosen.length > 0 && (
         <div className="mx-0 mt-2.5 mb-0 flex flex-wrap items-center gap-1.5 rounded-[0.5625rem] border border-border p-2 [background:var(--surface)]" role="toolbar" aria-label={t("Ausgewählte Karten", "Selected cards")}>
           <span className="mr-1.5 font-semibold">{chosen.length === 1 ? t("1 ausgewählt", "1 selected") : t(`${chosen.length} ausgewählt`, `${chosen.length} selected`)}</span>
-          <button className="button compact" disabled={busy} onClick={() => void run(chosen, { op: "suspend" })}>
+          <button className="button compact" disabled={busy} onClick={() => run(chosen, { op: "suspend" })}>
             {t("Aussetzen", "Suspend")}
           </button>
-          <button className="button compact" disabled={busy} onClick={() => void run(chosen, { op: "unsuspend" })}>
+          <button className="button compact" disabled={busy} onClick={() => run(chosen, { op: "unsuspend" })}>
             {t("Wieder aufnehmen", "Unsuspend")}
           </button>
-          <button className="button compact" disabled={busy} onClick={() => void run(chosen, { op: "bury" })}>
+          <button className="button compact" disabled={busy} onClick={() => run(chosen, { op: "bury" })}>
             {t("Zurückstellen", "Bury")}
           </button>
           <Dropdown.Root>
@@ -379,11 +371,11 @@ export default function StudyCardList({
             <Dropdown.Portal>
               <Dropdown.Content collisionPadding={safeCollisionPadding()} className="dropdown" align="start" sideOffset={4}>
                 {FLAGS.map((flag) => (
-                  <Dropdown.Item key={flag} className="dropdown-item" onSelect={() => void run(chosen, { op: "flag", flag })}>
+                  <Dropdown.Item key={flag} className="dropdown-item" onSelect={() => run(chosen, { op: "flag", flag })}>
                     <Flag aria-hidden weight="fill" className={`study-flag flag-${flag} ${FLAG_COLOR[flag]}`} /> <span>{t(FLAG_NAMES[flag].de, FLAG_NAMES[flag].en)}</span>
                   </Dropdown.Item>
                 ))}
-                <Dropdown.Item className="dropdown-item" onSelect={() => void run(chosen, { op: "flag", flag: 0 })}>
+                <Dropdown.Item className="dropdown-item" onSelect={() => run(chosen, { op: "flag", flag: 0 })}>
                   <Flag aria-hidden /> <span>{t("Markierung entfernen", "Remove flag")}</span>
                 </Dropdown.Item>
               </Dropdown.Content>
@@ -392,7 +384,7 @@ export default function StudyCardList({
           <button className="button compact" disabled={busy} onClick={() => setDue(chosen)}>
             {t("Fälligkeit …", "Due date …")}
           </button>
-          <button className="button compact" disabled={busy} onClick={() => void run(chosen, { op: "reset" })}>
+          <button className="button compact" disabled={busy} onClick={() => run(chosen, { op: "reset" })}>
             {t("Zurücksetzen", "Reset")}
           </button>
           <button className="button compact" onClick={() => setSelected(new Set())}>
@@ -456,13 +448,13 @@ export default function StudyCardList({
                     <td className={CHECK_TD}>
                       <input type="checkbox" aria-label={t(`„${cardName(c)}“ auswählen`, `Select “${cardName(c)}”`)} checked={selected.has(keyOf(c))} onChange={() => toggle(c)} />
                     </td>
-                    <td className={`${TD} min-w-[12.5rem] study-phone:min-w-0`}>
+                    <td className={`${TD} min-w-50 study-phone:min-w-0`}>
                       <span className="inline-flex items-center gap-1 wrap-anywhere [tr.is-suspended_&]:text-muted-foreground">
-                        {c.flag > 0 && (
+                        {!!c.flag && (
                           <Flag
                             weight="fill"
                             className={`study-flag flag-${c.flag} ${FLAG_COLOR[c.flag]}`}
-                            aria-label={t(`Markiert: ${t(FLAG_NAMES[c.flag as 1].de, FLAG_NAMES[c.flag as 1].en)}`, `Flagged: ${t(FLAG_NAMES[c.flag as 1].de, FLAG_NAMES[c.flag as 1].en)}`)}
+                            aria-label={t(`Markiert: ${t(FLAG_NAMES[c.flag].de, FLAG_NAMES[c.flag].en)}`, `Flagged: ${t(FLAG_NAMES[c.flag].de, FLAG_NAMES[c.flag].en)}`)}
                           />
                         )}{" "}
                         {cardName(c) || "–"}
@@ -500,7 +492,7 @@ export default function StudyCardList({
                                 suspended: c.suspended,
                                 buried: c.buried,
                               }}
-                              run={(request) => void run([c], request)}
+                              run={(request) => run([c], request)}
                               onInfo={() => setInfo(c)}
                               onEdit={onEdit ? () => onEdit(c.rowId) : undefined}
                               onDue={() => setDue([c])}

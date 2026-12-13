@@ -1,6 +1,7 @@
 import { test, expect, type CDPSession, type Page } from "@playwright/test";
 import { execFileSync } from "node:child_process";
 import { samplePdf } from "../helpers/pdf";
+import { createdResult } from "../helpers/created-result";
 
 // The docked side panel (#392, modules/app-shell/ui/side-panel.tsx): a record of a
 // timeline beside the view (the view narrows, another bar switches the
@@ -59,14 +60,14 @@ async function shoot(page: Page, name: string, project: string) {
 async function setup(page: Page) {
   await page.request.post("/api/auth/demo", { headers: { origin } });
   const boot = await (await page.request.get("/api/bootstrap")).json();
-  const command = async (data: Record<string, unknown>) => {
+  const command = async <Input extends { action: string }>(data: Input) => {
     const response = await page.request.post("/api/command", { headers: { origin }, data });
     if (!response.ok()) throw new Error(await response.text());
     return response.json();
   };
   await command({ action: "profile.onboarded" });
   const create = async (title: string, kind: string) =>
-    (await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title, kind })).id as string;
+    createdResult(await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title, kind })).id;
   const upload = async (pageId: string, name: string, lines: string[]) => {
     const uploaded = await page.request.post("/api/upload", {
       headers: { origin },

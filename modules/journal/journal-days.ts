@@ -15,6 +15,7 @@
 // moment gets the same page; if what the day starts with changed meanwhile
 // (another generation), it opens the stored day instead of merging.
 import * as Y from "yjs";
+import { z } from "zod";
 import { and, eq, isNull } from "drizzle-orm";
 import { all, audit, one, nowText } from "@/modules/platform/db";
 import { orm } from "@/modules/platform/orm";
@@ -24,10 +25,10 @@ import { HttpError } from "@/modules/platform/http-error";
 import { pageRole } from "@/modules/workspaces/permissions";
 import { isEncryptedPage } from "@/modules/auth/e2ee-server";
 import { validZone } from "@/modules/shared/date-values";
-import { journalSettings } from "./journal-extras";
+import { journalSettings, type EntryData, type Tracker, type JournalOptions } from "./journal-extras";
 import { journalLocked, lockedPageIds } from "@/modules/page-locks/page-locks";
 import { dayStart, journalDate, journalDayTitle, rollJournal } from "./journal";
-import type { Identity, Page, PageCounts } from "@/modules/shared/types";
+import type { Identity, Page, PageCounts, Role } from "@/modules/shared/types";
 import { filterAsync } from "@/modules/shared/each-async";
 import { shiftDate } from "@/modules/shared/journal-nav";
 import { seededDayState } from "./journal-day-state";
@@ -35,9 +36,26 @@ import { emptyJournalDay } from "./journal-empty-day";
 
 // ---- The draft as a page (GET /api/pages/<draft id>) ----
 
-export type DraftResult =
-  | { existing: string }
-  | { data: Record<string, unknown> };
+type DraftPageData = {
+  page: Page;
+  role: Role;
+  comments: never[];
+  snapshots: never[];
+  present: never[];
+  backlinks: never[];
+  images: never[];
+  shareLinks: never[];
+  html: string;
+  generation: string;
+} & (
+  | { locked: { journalId: string }; state: null }
+  | {
+      draft: { journalId: string; date: string };
+      state: string;
+      journalDay: { journalId: string; date: string; trackers: Tracker[]; options: JournalOptions; entry: EntryData };
+    }
+);
+export type DraftResult = { existing: string } | { data: DraftPageData };
 export async function journalDraftPage(user: Identity, pageId: string, now = new Date().toISOString().slice(0, 10)): Promise<DraftResult | null> {
   const [row] = await orm
     .select({ id: journalDraftsTable.id, journal_id: journalDraftsTable.journal_id, date: journalDraftsTable.date })
@@ -166,8 +184,11 @@ export async function journalDayLink(
 }
 
 // A time zone a client sent, when it is one (else undefined: any zone).
-export const journalZone = (value: unknown) =>
-  typeof value === "string" && value.length <= 100 && validZone(value) ? value : undefined;
+const zoneInput = z.string().max(100);
+export function journalZone(value: Parameters<typeof zoneInput.safeParse>[0]) {
+  const zone = zoneInput.safeParse(value);
+  return zone.success && validZone(zone.data) ? zone.data : undefined;
+}
 // "Leere Tage suchen": the journal's empty days (emptyJournalDay), with "An
 // diesem Tag erledigt" as `user` sees it in `zone`.
 export async function emptyJournalDays(user: Identity, journal: Page, today: string, zone?: string) {

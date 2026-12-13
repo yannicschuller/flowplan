@@ -12,6 +12,7 @@ import { randomBytes } from "node:crypto";
 import { Temporal } from "@js-temporal/polyfill";
 import type { Identity } from "../modules/shared/types";
 import { CalDavMock } from "./caldav-server-mock";
+import { createdResult } from "./helpers/created-result";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-caldav-series-"));
 process.env.APP_URL = "https://flowplan.test";
@@ -30,7 +31,9 @@ enterContentLocale("de");
 sync.calendarSyncTesting({ sleep: async () => {} });
 // What the server logs (each test mocks console.error and fills this).
 const logged: string[] = [];
-const capture = (t: import("node:test").TestContext) => t.mock.method(console, "error", (...args: unknown[]) => void logged.push(args.map(String).join(" ")));
+const capture = (t: import("node:test").TestContext) => t.mock.method(console, "error", (...args: unknown[]) => {
+  logged.push(args.map(String).join(" "));
+});
 
 /* ---------- The expander ---------- */
 
@@ -156,7 +159,7 @@ async function user(name: string): Promise<Identity> {
 const owner = await user("owner");
 const wid = await createWorkspace(owner.id, "Serien"),
   boot = await bootstrap(owner, wid);
-const act = async (body: Record<string, unknown>): Promise<any> => await command(owner, body);
+const act = async <Input extends { action: string }>(body: Input): Promise<any> => await command(owner, body);
 const cells = async (rid: string) => JSON.parse((await one<{ cells: string }>("SELECT cells FROM rows WHERE id=?", rid))!.cells);
 const version = async (rid: string) => (await one<{ version: number }>("SELECT version FROM rows WHERE id=?", rid))!.version;
 const username = `bo${randomBytes(3).toString("hex")}`,
@@ -174,7 +177,7 @@ const mondays = Array.from({ length: 6 }, (_, i) => firstMonday.add({ weeks: i }
 
 test("a series in the calendar: occurrences as records, changed or deleted one by one in both directions", async (t) => {
   capture(t);
-  const pageId = (await act({ action: "page.create", workspaceId: wid, spaceId: boot.spaces[0].id, kind: "database", title: "Jour fixe" })).id as string;
+  const pageId = createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: boot.spaces[0].id, kind: "database", title: "Jour fixe" })).id;
   await act({
     action: "database.update",
     pageId,

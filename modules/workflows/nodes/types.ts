@@ -1,6 +1,6 @@
 // What a node's execution gets and gives (modules/workflows/engine.ts and
 // modules/workflows/inline.ts call the implementations in this folder).
-import type { Field, Identity, Page } from "@/modules/shared/types";
+import type { Field, Identity, Page, Row } from "@/modules/shared/types";
 import type { ApplyMode } from "@/modules/database-model/record-placeholders";
 import type { WorkflowGraph, WorkflowNode } from "../graph";
 import type { RenderScope } from "../placeholders";
@@ -28,9 +28,9 @@ export type InlineBatch = {
   rowId: string;
   fields: Field[];
   // The record as stored when the event happened, and its computed cells.
-  row: { id: string; created_by: string | null; cells: Record<string, unknown> };
-  cells: Record<string, unknown>;
-  patch: Record<string, unknown>;
+  row: { id: string; created_by: string | null; cells: Row["cells"] };
+  cells: Row["cells"];
+  patch: Row["cells"];
   // Who set each patched field, for the status log (schema 96): a rule's
   // creator, a workflow's runner; null for nobody.
   setBy: Record<string, string | null>;
@@ -40,7 +40,7 @@ export type InlineBatch = {
 export type NodeRun = {
   graph: WorkflowGraph;
   node: WorkflowNode;
-  config: Record<string, unknown>;
+  config: WorkflowNode["config"];
   scope: RenderScope;
   // Who the run acts as; null only for database rules acting "for the database".
   runner: Identity | null;

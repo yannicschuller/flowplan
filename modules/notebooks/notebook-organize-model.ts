@@ -4,7 +4,8 @@
 // of contents, and the helpers of the page overview – search, selection,
 // moving several sheets at once and the window of a virtualised grid.
 // Plain data and pure functions: used on both sides and in tests.
-import { type NotebookLink, type OutlineEntry, TAPE_COLORS, type TapeColor, type NotebookTape } from "@/modules/document-model/notebook-types";
+import { isOneOf } from "@/modules/shared/is-one-of";
+import { type NotebookLink, type OutlineEntry, TAPE_COLORS, type NotebookTape } from "@/modules/document-model/notebook-types";
 export { type NotebookLinkTarget, type NotebookLink, type OutlineEntry, TAPE_COLORS, type TapeColor, type NotebookTape } from "@/modules/document-model/notebook-types";
 import { z } from "zod";
 
@@ -38,10 +39,10 @@ const entrySchema = z.object({
 
 // Text a person typed as a title: one line, no control or direction
 // characters, at most `max` characters.
-export function cleanTitle(value: unknown, max = SHEET_TITLE_MAX): string {
-  if (typeof value !== "string") return "";
-  return value
-    .replace(/[\u0000-\u001f\u007f-\u009f‎‏‪-‮⁦-⁩]+/g, " ")
+const titleText = z.string().catch("");
+export function cleanTitle(value: Parameters<typeof titleText.parse>[0], max = SHEET_TITLE_MAX): string {
+  return titleText.parse(value)
+    .replace(/[\p{Cc}‎‏‪-‮⁦-⁩]+/gu, " ")
     .replace(/\s+/g, " ")
     .trim()
     .slice(0, max)
@@ -51,18 +52,18 @@ const round = (n: number) => Math.round(n * 100) / 100;
 
 // The valid links of a sheet; `sheets` (when given): the sheets a link may
 // point to – links to others are dropped.
-export function cleanLinks(value: unknown, sheets?: Set<string>): NotebookLink[] {
-  if (!Array.isArray(value)) return [];
+const sheetItems = z.transform((value): unknown[] => Array.isArray(value) ? value : []);
+export function cleanLinks(value: z.input<typeof sheetItems>, sheets?: Set<string>): NotebookLink[] {
   const seen = new Set<string>();
   const out: NotebookLink[] = [];
-  for (const raw of value) {
+  for (const raw of sheetItems.parse(value)) {
     const parsed = linkSchema.safeParse(raw);
     if (!parsed.success || seen.has(parsed.data.id)) continue;
     const { id, x, y, w, h, label, target } = parsed.data;
     if ("sheet" in target && sheets && !sheets.has(target.sheet)) continue;
     seen.add(id);
     const text = cleanTitle(label, OUTLINE_TITLE_MAX);
-    out.push({ id, x: round(x), y: round(y), w: round(w), h: round(h), ...(text ? { label: text } : {}), target: "sheet" in target ? { sheet: target.sheet } : { page: target.page } });
+    out.push({ id, x: round(x), y: round(y), w: round(w), h: round(h), ...(!!text && { label: text }), target: "sheet" in target ? { sheet: target.sheet } : { page: target.page } });
     if (out.length >= MAX_LINKS) break;
   }
   return out;
@@ -87,16 +88,15 @@ const tapeSchema = z.object({
   h: z.number().finite().min(MIN_TAPE).max(20000),
   color: z.string().optional(),
 });
-export function cleanTapes(value: unknown): NotebookTape[] {
-  if (!Array.isArray(value)) return [];
+export function cleanTapes(value: z.input<typeof sheetItems>): NotebookTape[] {
   const seen = new Set<string>();
   const out: NotebookTape[] = [];
-  for (const raw of value) {
+  for (const raw of sheetItems.parse(value)) {
     const parsed = tapeSchema.safeParse(raw);
     if (!parsed.success || seen.has(parsed.data.id)) continue;
     const { id, x, y, w, h, color } = parsed.data;
     seen.add(id);
-    out.push({ id, x: round(x), y: round(y), w: round(w), h: round(h), ...(color && color !== TAPE_COLORS[0] && (TAPE_COLORS as readonly string[]).includes(color) ? { color: color as TapeColor } : {}) });
+    out.push({ id, x: round(x), y: round(y), w: round(w), h: round(h), ...(!!color && color !== TAPE_COLORS[0] && isOneOf(TAPE_COLORS, color) && { color }) });
     if (out.length >= MAX_TAPES) break;
   }
   return out;
@@ -129,11 +129,10 @@ export function tapeMasks(tapes: NotebookTape[], size: { width: number; height: 
 // levels between 0 and OUTLINE_LEVELS - 1 and never deeper than one below
 // the entry before (the first is a chapter), entries of unknown sheets
 // dropped (when `sheets` is given).
-export function cleanOutline(value: unknown, sheets?: Set<string>): OutlineEntry[] {
-  if (!Array.isArray(value)) return [];
+export function cleanOutline(value: z.input<typeof sheetItems>, sheets?: Set<string>): OutlineEntry[] {
   const seen = new Set<string>();
   const out: OutlineEntry[] = [];
-  for (const raw of value) {
+  for (const raw of sheetItems.parse(value)) {
     const parsed = entrySchema.safeParse(raw);
     if (!parsed.success || seen.has(parsed.data.id)) continue;
     const { id, sheet, y } = parsed.data;
@@ -143,7 +142,7 @@ export function cleanOutline(value: unknown, sheets?: Set<string>): OutlineEntry
     const previous = out.length ? out[out.length - 1].level : -1;
     const level = Math.max(0, Math.min(OUTLINE_LEVELS - 1, previous + 1, Math.round(parsed.data.level ?? 0)));
     seen.add(id);
-    out.push({ id, sheet, title, level, ...(y !== undefined ? { y: round(y) } : {}) });
+    out.push({ id, sheet, title, level, ...(y !== undefined && { y: round(y) }) });
     if (out.length >= MAX_OUTLINE) break;
   }
   return out;
@@ -176,6 +175,8 @@ function outlinePosition(outline: OutlineEntry[], entry: OutlineEntry, order: st
   });
   return position;
 }
+const pdfEntry = z.custom<{ title?: unknown; level?: unknown; page?: unknown; y?: unknown }>((value) => z.util.isObject(value) || Array.isArray(value));
+const pdfNumber = z.number().catch(0);
 // The outline of an imported PDF (modules/shared/pdf-links.ts pdfOutline, #813) into
 // the contents: each item on the sheet made from its page (`sheets[page -
 // 1]`, the sheets the import created), placed among the entries there
@@ -185,27 +186,29 @@ function outlinePosition(outline: OutlineEntry[], entry: OutlineEntry, order: st
 // are left out; levels deeper than the contents have are cut to its last.
 export function mergePdfOutline(
   outline: OutlineEntry[],
-  items: unknown,
+  items: z.input<typeof sheetItems>,
   sheets: string[],
   order: string[],
   newId: () => string,
 ): OutlineEntry[] {
-  if (!Array.isArray(items)) return outline;
+  const entries = sheetItems.parse(items);
+  if (!entries.length) return outline;
   const key = (sheet: string, title: string) => `${sheet}\n${searchKey(title)}`;
   const known = new Set(outline.map((e) => key(e.sheet, e.title)));
   const added: { entry: OutlineEntry; at: number }[] = [];
-  for (const raw of items.slice(0, MAX_OUTLINE)) {
+  for (const raw of entries.slice(0, MAX_OUTLINE)) {
     if (outline.length + added.length >= MAX_OUTLINE) break;
-    const item = raw as { title?: unknown; level?: unknown; page?: unknown; y?: unknown } | null;
-    if (!item || typeof item !== "object") continue;
-    const page = item.page;
-    if (typeof page !== "number" || !Number.isInteger(page) || page < 1 || page > sheets.length) continue;
+    const item = pdfEntry.safeParse(raw).data;
+    if (!item) continue;
+    const page = pdfNumber.parse(item.page);
+    if (!Number.isInteger(page) || page < 1 || page > sheets.length) continue;
     const title = cleanTitle(item.title, OUTLINE_TITLE_MAX);
     if (!title || known.has(key(sheets[page - 1], title))) continue;
     known.add(key(sheets[page - 1], title));
-    const level = typeof item.level === "number" && Number.isFinite(item.level) ? Math.max(0, Math.min(OUTLINE_LEVELS - 1, Math.round(item.level))) : 0;
-    const y = typeof item.y === "number" && Number.isFinite(item.y) && item.y > 0 && item.y <= 20000 ? round(item.y) : undefined;
-    const entry = { id: newId(), sheet: sheets[page - 1], title, level, ...(y !== undefined ? { y } : {}) };
+    const level = Math.max(0, Math.min(OUTLINE_LEVELS - 1, Math.round(pdfNumber.parse(item.level))));
+    const offset = pdfNumber.parse(item.y);
+    const y = offset > 0 && offset <= 20000 ? round(offset) : undefined;
+    const entry = { id: newId(), sheet: sheets[page - 1], title, level, ...(y !== undefined && { y }) };
     added.push({ entry, at: outlinePosition(outline, entry, order) });
   }
   if (!added.length) return outline;

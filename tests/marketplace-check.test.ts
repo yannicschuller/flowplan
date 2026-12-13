@@ -5,9 +5,13 @@
 // packages are refused, and it is rate-limited.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import type { MarketplaceKind } from "../modules/shared/marketplace-format";
+import { hasStatus, rejectionMessage } from "./helpers/rejection";
 import { mkdtempSync, readdirSync, existsSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { createdResult } from "./helpers/created-result";
+import { tokenResult } from "./helpers/token-result";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-marketplace-check-"));
 delete process.env.FLOWPLAN_MARKETPLACE_URL;
 const setup = await import("./helpers/workflow-setup");
@@ -20,11 +24,10 @@ const check = await import("../modules/marketplace/marketplace-check");
 const { identityFromApiToken } = await import("../modules/auth/api-tokens");
 const { saveWorkspaceLinkRules } = await import("../modules/editor-kit/auto-link-rules");
 
-const status = (code: number) => (e: unknown) => (e as { status?: number }).status === code;
 const meta = (title: string) => ({ titles: { en: title }, summary: { de: `${title}.`, en: `${title}.` }, category: "projects", tags: [], language: "multi" });
-const build = async (kind: string, id: string | null) => (await pkgs.buildPackage(owner, { kind: kind as never, workspaceId: wid, id }, meta(`Paket ${kind}`))).bytes;
+const build = async (kind: MarketplaceKind, id: string | null) => (await pkgs.buildPackage(owner, { kind, workspaceId: wid, id }, meta(`Paket ${kind}`))).bytes;
 const tokenFor = async (scope: "read" | "write" | "clipper", marketplaceCheck: boolean) => {
-  const { token } = (await command(owner, { action: "token.create", name: `T ${scope} ${marketplaceCheck}`, scope, marketplaceCheck })) as { token: string };
+  const { token } = tokenResult(await command(owner, { action: "token.create", name: `T ${scope} ${marketplaceCheck}`, scope, marketplaceCheck }));
   return (await identityFromApiToken(`Bearer ${token}`, { clipper: scope === "clipper" }))!;
 };
 // Everything an import could leave behind.
@@ -38,35 +41,35 @@ async function snapshot() {
 }
 
 // A document template with an attachment, a database template with records.
-const docPage = (await act({ action: "page.create", workspaceId: wid, spaceId: space, title: "Protokoll" })).id as string;
+const docPage = createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: space, title: "Protokoll" })).id;
 await run("UPDATE documents SET html=? WHERE page_id=?", "<h1>Agenda</h1><p>Punkte</p>", docPage);
-const docTemplate = (await act({ action: "template.save", pageId: docPage, name: "Meeting-Protokoll" })).id as string;
+const docTemplate = createdResult(await act({ action: "template.save", pageId: docPage, name: "Meeting-Protokoll" })).id;
 const dbPage = await setup.makeDatabase("Aufgaben");
 await act({ action: "row.create", pageId: dbPage, cells: {} });
-const dbTemplate = (await act({ action: "template.save", pageId: dbPage, name: "Aufgabenliste" })).id as string;
+const dbTemplate = createdResult(await act({ action: "template.save", pageId: dbPage, name: "Aufgabenliste" })).id;
 
 test("permission: sessions pass; tokens only with “Marketplace-Prüfung”; clipper and demo never", async () => {
   check.requireMarketplaceCheck(owner);
   for (const scope of ["read", "write"] as const) {
     const plain = await tokenFor(scope, false);
     assert.equal(plain.apiMarketplaceCheck, undefined, "off unless chosen");
-    assert.throws(() => check.requireMarketplaceCheck(plain), status(403));
-    await assert.rejects(() => check.checkPackage(plain, Buffer.from("x")), status(403));
+    assert.throws(() => check.requireMarketplaceCheck(plain), (e) => hasStatus(e, 403));
+    await assert.rejects(() => check.checkPackage(plain, Buffer.from("x")), (e) => hasStatus(e, 403));
     const allowed = await tokenFor(scope, true);
     assert.equal(allowed.apiMarketplaceCheck, true);
     check.requireMarketplaceCheck(allowed);
   }
   const clipper = await tokenFor("clipper", true);
   assert.equal(clipper.apiMarketplaceCheck, undefined, "never for clipper tokens");
-  assert.throws(() => check.requireMarketplaceCheck(clipper), status(403));
-  assert.throws(() => check.requireMarketplaceCheck({ ...owner, demo: true }), status(403));
+  assert.throws(() => check.requireMarketplaceCheck(clipper), (e) => hasStatus(e, 403));
+  assert.throws(() => check.requireMarketplaceCheck({ ...owner, demo: true }), (e) => hasStatus(e, 403));
   const row = await one<{ marketplace_check: number }>("SELECT marketplace_check FROM api_tokens WHERE name='T read true'");
   assert.equal(row?.marketplace_check, 1);
 });
 
 test("the permission never allows a real import: a read token with it is still refused by commands", async () => {
   const token = await tokenFor("read", true);
-  await assert.rejects(() => command(token, { action: "page.create", workspaceId: wid, spaceId: space, title: "x" }), status(403));
+  await assert.rejects(() => command(token, { action: "page.create", workspaceId: wid, spaceId: space, title: "x" }), (e) => hasStatus(e, 403));
 });
 
 test("good packages of every kind: ok, what would be created, nothing kept", async () => {
@@ -129,15 +132,15 @@ test("the dry run catches a broken database template that only fails on insert",
 test("malicious and broken packages are refused with a code, nothing is kept", async () => {
   const token = await tokenFor("read", true);
   const before = await snapshot();
-  const manifest = (extra: Record<string, unknown>) => Buffer.from(JSON.stringify({ format: "flowplan-marketplace-1", kind: "link-rules", title: "x", summary: { de: "x" }, category: "other", tags: [], minVersion: "0.9.4", language: "de", payload: "payload/link-rules.json", ...extra }));
+  const manifest = () => Buffer.from(JSON.stringify({ format: "flowplan-marketplace-1", kind: "link-rules", title: "x", summary: { de: "x" }, category: "other", tags: [], minVersion: "0.9.4", language: "de", payload: "payload/link-rules.json" }));
   const notZip = await check.checkPackage(token, Buffer.from("not a zip"), { workspaceId: wid });
   assert.equal(notZip.ok, false);
   assert.match(notZip.errors[0].code, /^package_/);
-  const bomb = await writeZip(new Map([["template.json", manifest({})], ["payload/link-rules.json", Buffer.alloc(80 * 1024 * 1024)]]));
+  const bomb = await writeZip(new Map([["template.json", manifest()], ["payload/link-rules.json", Buffer.alloc(80 * 1024 * 1024)]]));
   const b = await check.checkPackage(token, bomb, { workspaceId: wid });
   assert.equal(b.ok, false);
   assert.match(b.errors[0].code, /^package_/);
-  const unsafe = await writeZip(new Map([["template.json", manifest({})], ["payload/link-rules.json", Buffer.from(JSON.stringify({ rules: [{ pattern: "(a+)+$", template: "javascript:alert(1)" }] }))]]));
+  const unsafe = await writeZip(new Map([["template.json", manifest()], ["payload/link-rules.json", Buffer.from(JSON.stringify({ rules: [{ pattern: "(a+)+$", template: "javascript:alert(1)" }] }))]]));
   const u = await check.checkPackage(token, unsafe, { workspaceId: wid });
   assert.equal(u.ok, false);
   assert.equal(u.errors[0].code, "package_link_rules");
@@ -147,7 +150,7 @@ test("malicious and broken packages are refused with a code, nothing is kept", a
   const graph = chain(node("trigger.manual", {}, "Start"));
   const data = { format: "flowplan.workflow", version: 1, title: "Fremd", graph: { ...graph, nodes: [...graph.nodes, { ...graph.nodes[0], id: "n_shell001", type: "system.shell" }] }, references: {} };
   const wfPkg = await writeZip(new Map([["template.json", Buffer.from(JSON.stringify({ format: "flowplan-marketplace-1", kind: "workflow", title: "Fremd", summary: { de: "x" }, category: "other", tags: [], minVersion: "0.9.4", language: "de", payload: "payload/workflow.json" }))], ["payload/workflow.json", Buffer.from(JSON.stringify(data))]]));
-  const w = await check.checkPackage(token, wfPkg, { workspaceId: wid }).catch((e) => ({ ok: false, errors: [{ code: `thrown:${(e as Error).message}` }] }));
+  const w = await check.checkPackage(token, wfPkg, { workspaceId: wid }).catch((e) => ({ ok: false, errors: [{ code: `thrown:${rejectionMessage(e)}` }] }));
   assert.equal(w.ok, false, JSON.stringify(w));
   assert.deepEqual(await snapshot(), before);
 });
@@ -156,8 +159,8 @@ test("workspace: given ones need membership (not as a guest); without one the ca
   const token = await tokenFor("read", true);
   const bytes = await build("document", docTemplate);
   const stranger = await user("stranger");
-  await assert.rejects(() => check.checkPackage(stranger, bytes, { workspaceId: wid }), (e) => [403, 404].includes((e as { status?: number }).status ?? 0));
-  await assert.rejects(() => check.checkPackage(guest, bytes, { workspaceId: wid }), status(403));
+  await assert.rejects(() => check.checkPackage(stranger, bytes, { workspaceId: wid }), (e) => hasStatus(e, 403, 404));
+  await assert.rejects(() => check.checkPackage(guest, bytes, { workspaceId: wid }), (e) => hasStatus(e, 403));
   const auto = await check.checkPackage(token, bytes);
   assert.equal(auto.dryRun.workspace, true);
   const nowhere = await check.checkPackage(stranger, bytes);
@@ -201,5 +204,5 @@ test("official workflows with gaps pass: steps completed on import are hints, no
 test("rate limit: at most 30 checks in 10 minutes per person", async () => {
   const busy = await user("busy");
   for (let i = 0; i < 30; i++) await check.checkPackage(busy, Buffer.from("x"));
-  await assert.rejects(() => check.checkPackage(busy, Buffer.from("x")), status(429));
+  await assert.rejects(() => check.checkPackage(busy, Buffer.from("x")), (e) => hasStatus(e, 429));
 });

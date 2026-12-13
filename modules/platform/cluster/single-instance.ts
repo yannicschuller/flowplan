@@ -16,10 +16,12 @@
 // removed and the warning ends. The lock goes back when the instance stops
 // (and with its connection anyway). SQLite: one file, one process – not
 // applicable.
+import { z } from "zod";
 import { hostname } from "node:os";
 import { clusterMode, instanceId } from "./config";
 import { postgresSchema, postgresUrl } from "../db-driver/context";
 import { sessionGeneration, sessionQuery } from "./pg-session";
+import { errorText } from "../error-message";
 
 export const SINGLE_INSTANCE_CHECK_MS = 30_000;
 // A record not renewed for this long is of an instance that is gone.
@@ -28,7 +30,7 @@ const RECORD = "single_instance_conflict:";
 export const singleInstanceLockKey = () => `flowplan:single-instance:${postgresSchema()}`;
 
 type State = { held: boolean; generation: number; since: number | null; logged: number; timer?: ReturnType<typeof setInterval>; running: boolean };
-const holder = globalThis as unknown as { flowplanSingleInstance?: State };
+const holder: typeof globalThis & { flowplanSingleInstance?: State } = globalThis;
 const state = (): State => (holder.flowplanSingleInstance ??= { held: false, generation: -1, since: null, logged: 0, running: false });
 
 export const singleInstanceGuarded = () => !clusterMode() && !!postgresUrl();
@@ -81,13 +83,14 @@ export async function checkSingleInstance(now = Date.now()): Promise<boolean> {
   return false;
 }
 
+const instanceName = z.string();
 async function records(): Promise<SecondInstance[]> {
   const { rows } = await sessionQuery<{ value: string }>("SELECT value FROM flowplan_meta WHERE key LIKE $1", [`${RECORD}%`]);
   const out: SecondInstance[] = [];
   for (const row of rows)
     try {
-      const record = JSON.parse(row.value) as SecondInstance;
-      if (record && typeof record.instance === "string" && typeof record.seenAt === "number") out.push(record);
+      const record: SecondInstance = JSON.parse(row.value);
+      if (record && instanceName.safeParse(record.instance).success && z.util.getParsedType(record.seenAt) === "number") out.push(record);
     } catch {}
   return out;
 }
@@ -109,20 +112,18 @@ export async function secondInstances(now = Date.now()): Promise<SecondInstance[
 export function startSingleInstanceGuard() {
   const s = state();
   if (!singleInstanceGuarded() || s.timer) return;
-  const round = async () => {
+  const round = () => {
     if (s.running) return;
     s.running = true;
-    try {
-      await checkSingleInstance();
-    } catch (error) {
-      console.error("Flowplan: the check for a second instance failed", (error as Error)?.message || error);
-    } finally {
-      s.running = false;
-    }
+    checkSingleInstance()
+      .catch((error) => console.error("Flowplan: the check for a second instance failed", errorText(error)))
+      .finally(() => {
+        s.running = false;
+      });
   };
-  s.timer = setInterval(() => void round(), SINGLE_INSTANCE_CHECK_MS);
+  s.timer = setInterval(round, SINGLE_INSTANCE_CHECK_MS);
   s.timer.unref?.();
-  void round();
+  round();
 }
 
 // At shutdown: the lock goes back (the next instance of a rolling restart

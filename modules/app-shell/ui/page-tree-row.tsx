@@ -79,7 +79,7 @@ export function useStableActions<T extends Record<string, Handler>>(actions: T):
   const [stable] = useState(() => {
     const out: Record<string, Handler> = {};
     for (const name of Object.keys(actions))
-      out[name] = (...args: never[]) => (latest.current[name] as Handler)(...args);
+      out[name] = (...args: never[]) => latest.current[name](...args);
     return out as T;
   });
   return stable;
@@ -245,9 +245,9 @@ export const PageTreeRow = memo(function PageTreeRow({
       >
         <PageIcon name={shownPageIcon(p.icon, p.kind)} size={SIDEBAR_LIST_ICON} />
         <span className="page-nav-label">{p.title}</span>
-        {today && <span className="nav-badge flex-[none] p-[0_theme(--spacing-fixed-6)] rounded-[var(--radius-control)] [background:var(--blue-light)] text-accent-strong [font-size:var(--text-fixed-2xs)] [font-weight:600] leading-fixed-17">{t("Heute", "Today")}</span>}
+        {today && <span className="nav-badge flex-none p-[0_theme(--spacing-fixed-6)] rounded-control [background:var(--blue-light)] text-accent-strong [font-size:var(--text-fixed-2xs)] [font-weight:600] leading-fixed-17">{t("Heute", "Today")}</span>}
         {!!unsorted && (
-          <span className="nav-count flex-[none] pr-fixed-8 text-muted-foreground [font-size:var(--text-fixed-xs-plus)] [font-variant-numeric:tabular-nums] nav-unsorted" title={t(`${unsorted} ungeordnet`, `${unsorted} unsorted`)}>
+          <span className="nav-count flex-none pr-fixed-8 text-muted-foreground [font-size:var(--text-fixed-xs-plus)] [font-variant-numeric:tabular-nums] nav-unsorted" title={t(`${unsorted} ungeordnet`, `${unsorted} unsorted`)}>
             <span aria-hidden="true">{unsorted > 999 ? "999+" : unsorted}</span>
             <span className="sr-only">{t(`${unsorted} ungeordnet`, `${unsorted} unsorted`)}</span>
           </span>

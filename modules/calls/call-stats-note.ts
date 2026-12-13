@@ -13,7 +13,10 @@ import { metricsEnabled } from "@/modules/platform/metrics";
 // size so far and captions; at its end it is counted.
 export async function noteCallChanged(row: { id: string; started_at: number; captions?: string | null }, ended: boolean, now = Date.now()) {
   if (!metricsEnabled()) return;
-  if (ended) return void (await finishCall(row.id, now));
+  if (ended) {
+    await finishCall(row.id, now);
+    return;
+  }
   const members = await firstNumber(orm.select({ n: count() }).from(callMembersTable).where(eq(callMembersTable.call_id, row.id)));
   const { extraParticipants } = await import("./extras");
   const guests = (await extraParticipants(row.id).catch(() => [])).length;

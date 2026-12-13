@@ -152,8 +152,11 @@ export function liftRun(state: EditorState, run: BlockRun, { lists = false } = {
   const firstAt = listPos + parts.size;
   parts = parts.append(content);
   if (itemIndex < items.length - 1) {
-    const attrs: Record<string, unknown> = { ...list.attrs, blockId: null };
-    if (typeof list.attrs.start === "number") attrs.start = list.attrs.start + itemIndex + 1;
+    const attrs = {
+      ...list.attrs,
+      blockId: null,
+      ...(Number.isFinite(list.attrs.start) && { start: list.attrs.start + itemIndex + 1 }),
+    };
     parts = parts.addToEnd(list.type.create(attrs, items.slice(itemIndex + 1)));
   }
   const $list = state.doc.resolve(listPos);
@@ -186,11 +189,11 @@ function nestItems(state: EditorState, out: boolean): Nested | null {
   const itemsFrom = childPos(list, listPos, first);
   const itemsTo = childPos(list, listPos, last + 1);
   const trn = state.tr;
-  const plainAttrs = (start: number) => {
-    const attrs: Record<string, unknown> = { ...list.attrs, blockId: null };
-    if (typeof list.attrs.start === "number") attrs.start = start;
-    return attrs;
-  };
+  const plainAttrs = (offset: number) => ({
+    ...list.attrs,
+    blockId: null,
+    ...(Number.isFinite(list.attrs.start) && { start: list.attrs.start + offset }),
+  });
   if (!out) {
     if (first !== 0 || index === 0) return null;
     const toggle = holder.child(index - 1);
@@ -208,7 +211,7 @@ function nestItems(state: EditorState, out: boolean): Nested | null {
       at = end - 1;
       trn.insert(at, Fragment.fromArray(moved));
     } else {
-      const wrapped = list.type.create(plainAttrs(typeof list.attrs.start === "number" ? list.attrs.start : 1), moved);
+      const wrapped = list.type.create(plainAttrs(0), moved);
       if (!toggle.canReplace(toggle.childCount, toggle.childCount, Fragment.from(wrapped))) return null;
       trn.insert(end, wrapped);
       at = end + 1;
@@ -218,15 +221,14 @@ function nestItems(state: EditorState, out: boolean): Nested | null {
   if (holder.type.name !== "toggle") return null;
   const togglePos = $list.before();
   const after = togglePos + holder.nodeSize;
-  const start = typeof list.attrs.start === "number" ? list.attrs.start : 1;
-  const wrapped = list.type.create(plainAttrs(start + first), moved);
+  const wrapped = list.type.create(plainAttrs(first), moved);
   const $after = state.doc.resolve(after);
   if (!$after.parent.canReplace($after.index(), $after.index(), Fragment.from(wrapped))) return null;
   trn.insert(after, wrapped);
   // What stays in the toggle: the items before and after, as two lists.
   let rest = Fragment.empty;
   if (first > 0) rest = rest.addToEnd(list.copy(Fragment.fromArray(items.slice(0, first))));
-  if (last < items.length - 1) rest = rest.addToEnd(list.type.create(plainAttrs(start + last + 1), items.slice(last + 1)));
+  if (last < items.length - 1) rest = rest.addToEnd(list.type.create(plainAttrs(last + 1), items.slice(last + 1)));
   if (!rest.size && holder.childCount === 1) rest = Fragment.from(state.schema.nodes.paragraph.create());
   trn.replaceWith(listPos, listPos + list.nodeSize, rest);
   const at = trn.mapping.slice(1).map(after, 1) + 1;

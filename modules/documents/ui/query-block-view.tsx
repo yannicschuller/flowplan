@@ -8,6 +8,8 @@
 // The settings are declarative (modules/document-model/query-block.ts): a collection or the
 // collections' filter builder, list/table/cards, sort, group and limit;
 // or the tasks filter.
+import { useSubscription } from "@/modules/ui/ui/effects";
+import { documentError, documentFailed, useDocumentScope } from "./document-action";
 import { DatePart } from "@/modules/ui/ui/date-part";
 import { displayDate } from "@/modules/shared/display-date";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -58,7 +60,11 @@ const localToday = () => {
 const LIVE_DELAY_MS = 800,
   LIVE_GAP_MS = 4000;
 
-export default function QueryBlockView({
+export default function QueryBlockView(props: Parameters<typeof PageQuery>[0]) {
+  return <PageQuery key={props.pageId} {...props} />;
+}
+
+function PageQuery({
   pageId,
   config: stored,
   editable,
@@ -96,15 +102,18 @@ export default function QueryBlockView({
       setTicked({});
       setError("");
     } catch (e) {
-      if (mine === request.current) setError((e as Error).message);
+      if (mine === request.current) setError(documentError(e));
     } finally {
       if (mine === request.current) setLoading(false);
     }
   }, [pageId, configText, limit]);
   // Settings typed into: fetched after a short pause.
-  useEffect(() => {
-    const timer = setTimeout(() => void load(), 250);
-    return () => clearTimeout(timer);
+  useSubscription(() => {
+    const timer = setTimeout(() => load().catch(documentFailed), 250);
+    return () => {
+      request.current++;
+      clearTimeout(timer);
+    };
   }, [load]);
   // The workspace's live signal: pages or the tree changed somewhere.
   const loadRef = useRef(load);
@@ -119,7 +128,7 @@ export default function QueryBlockView({
         timer = null;
         if (document.visibilityState === "hidden") return;
         last = Date.now();
-        void loadRef.current();
+        loadRef.current().catch(documentFailed);
       }, wait);
     };
     window.addEventListener("flowplan:workspace-changed", changed);
@@ -132,6 +141,7 @@ export default function QueryBlockView({
     setPages(1);
     onChange?.(serializeQueryConfig(next));
   };
+  const current = useDocumentScope(JSON.stringify([pageId, configText, limit]));
   const tick = async (task: QueryTask, checked: boolean) => {
     setTicked((all) => ({ ...all, [task.key]: checked }));
     try {
@@ -139,14 +149,15 @@ export default function QueryBlockView({
         await api("/api/command", { action: "task.update", pageId: task.pageId, rowId: task.rowId, index: task.index, text: task.text, checked });
       else await api("/api/home/action", { action: "task.complete", source: "row", pageId: task.pageId, rowId: task.rowId, done: checked });
     } catch (e) {
+      if (!current()) return;
       setTicked((all) => {
         const { [task.key]: _gone, ...rest } = all;
         return rest;
       });
-      setError((e as Error).message);
+      setError(documentError(e));
       return;
     }
-    void load();
+    if (current()) await load();
   };
   const heading = config.title || (config.mode === "tasks" ? t("Aufgaben-Abfrage", "Task query") : result?.mode === "items" && result.collection ? result.collection.name : t("Abfrage", "Query"));
   const total = result ? result.total : null;
@@ -158,7 +169,7 @@ export default function QueryBlockView({
         </span>
         <span className="query-block-title [font-weight:600] text-foreground wrap-anywhere">{heading}</span>
         {total !== null && <span className="query-block-count text-muted-foreground [font-size:var(--text-md)] whitespace-nowrap">{total === 1 ? t("1 Treffer", "1 match") : t(`${total} Treffer`, `${total} matches`)}</span>}
-        <button type="button" className="icon-button query-block-refresh" aria-label={t("Neu laden", "Reload")} title={t("Neu laden", "Reload")} disabled={loading} onClick={() => void load()}>
+        <button type="button" className="icon-button query-block-refresh" aria-label={t("Neu laden", "Reload")} title={t("Neu laden", "Reload")} disabled={loading} onClick={load}>
           <ArrowsClockwise size={15} />
         </button>
         {editable && (
@@ -174,7 +185,7 @@ export default function QueryBlockView({
           </button>
         )}
       </div>
-      {open && editable && <QuerySettings pageId={pageId} config={config} onChange={save} onDone={() => setOpen(false)} t={t} />}
+      {open && editable && <QuerySettings key={pageId} pageId={pageId} config={config} onChange={save} onDone={() => setOpen(false)} t={t} />}
       {error && (
         <p className="query-block-error m-[theme(--spacing-fixed-6)_0] text-danger [font-size:var(--text-md)]" role="alert">
           {error}
@@ -306,12 +317,12 @@ function Results({
   );
 }
 
-const href = (item: { pageId: string; rowId?: string | null }) => pageLocationHash({ pageId: item.pageId, ...(item.rowId ? { rowId: item.rowId } : {}) });
+const href = (item: { pageId: string; rowId?: string | null }) => pageLocationHash({ pageId: item.pageId, ...(!!item.rowId && { rowId: item.rowId }) });
 
 function ItemLink({ item, t }: { item: QueryItem; t: T }) {
   return (
     <a className="query-item-link inline-flex items-center gap-fixed-6 min-w-[0] [text-decoration:none]" href={href(item)}>
-      <span className="query-item-icon inline-flex flex-[none] text-muted-foreground" aria-hidden>
+      <span className="query-item-icon inline-flex flex-none text-muted-foreground" aria-hidden>
         <PageIcon name={shownPageIcon(item.icon, item.type === "record" ? "document" : item.type)} size={14} />
       </span>
       <span className="query-item-title wrap-anywhere">{item.title || t("Ohne Titel", "Untitled")}</span>
@@ -351,9 +362,9 @@ function ItemList({ config, items, t }: { config: QueryBlockConfig; items: Query
     );
   if (config.display === "cards")
     return (
-      <ul className="query-cards [display:grid] grid-cols-[repeat(auto-fill,_minmax(theme(--spacing-fixed-190),_1fr))] gap-fixed-8">
+      <ul className="query-cards display-grid grid-cols-[repeat(auto-fill,_minmax(theme(--spacing-fixed-190),_1fr))] gap-fixed-8">
         {items.map((item) => (
-          <li key={item.key} className="query-card [display:grid] [align-content:start] gap-fixed-3 p-[theme(--spacing-fixed-10)_theme(--spacing-fixed-12)] [background:var(--surface)] min-w-[0]">
+          <li key={item.key} className="query-card display-grid [align-content:start] gap-fixed-3 p-[theme(--spacing-fixed-10)_theme(--spacing-fixed-12)] [background:var(--surface)] min-w-[0]">
             <ItemLink item={item} t={t} />
             {config.columns.map((c) => {
               const value = cellText(item, c, t);
@@ -399,7 +410,7 @@ function TaskList({ tasks, ticked, onTick, t }: { tasks: QueryTask[]; ticked: Re
               title={task.editable ? undefined : t("Du kannst diese Aufgabe nicht ändern.", "You cannot change this task.")}
               onChange={(e) => onTick(task, e.target.checked)}
             />
-            <span className="query-task-body [display:grid] gap-fixed-1 min-w-[0]">
+            <span className="query-task-body display-grid gap-fixed-1 min-w-[0]">
               <span className="query-task-text wrap-anywhere">{task.text || t("Ohne Titel", "Untitled")}</span>
               <span className="query-task-meta flex flex-wrap gap-[theme(--spacing-fixed-4)_theme(--spacing-fixed-10)] text-muted-foreground [font-size:var(--text-md)]">
                 <a href={href(task)} className="query-task-where">
@@ -422,9 +433,13 @@ function QuerySettings({ pageId, config, onChange, onDone, t }: { pageId: string
   const [options, setOptions] = useState<Options | null>(null);
   useEffect(() => {
     let alive = true;
-    void api<Options>(`/api/query-block/options?${new URLSearchParams({ page: pageId })}`)
+    api<Options>(`/api/query-block/options?${new URLSearchParams({ page: pageId })}`)
       .then((o) => alive && setOptions(o))
-      .catch(() => {});
+      .catch((error) => {
+        if (!alive) return;
+        setOptions(null);
+        documentFailed(error);
+      });
     return () => {
       alive = false;
     };
@@ -455,7 +470,7 @@ function QuerySettings({ pageId, config, onChange, onDone, t }: { pageId: string
       </label>
       {config.mode === "items" ? <ItemSettings config={config} options={options} set={set} t={t} /> : <TaskSettings config={config} options={options} setTasks={setTasks} t={t} />}
       <div className="query-settings-row flex flex-wrap items-center gap-[theme(--spacing-fixed-8)_theme(--spacing-fixed-12)] min-w-[0]">
-        <label className="query-settings-field [display:grid] gap-fixed-3 min-w-[0]">
+        <label className="query-settings-field display-grid gap-fixed-3 min-w-[0]">
           <span className="query-settings-label [font-size:var(--text-sm)] [font-weight:600] text-secondary-text">{t("Sortieren nach", "Sort by")}</span>
           <Select value={config.sort} onChange={(e) => set({ sort: e.target.value })}>
             {(config.mode === "items"
@@ -476,14 +491,14 @@ function QuerySettings({ pageId, config, onChange, onDone, t }: { pageId: string
             ))}
           </Select>
         </label>
-        <label className="query-settings-field [display:grid] gap-fixed-3 min-w-[0]">
+        <label className="query-settings-field display-grid gap-fixed-3 min-w-[0]">
           <span className="query-settings-label [font-size:var(--text-sm)] [font-weight:600] text-secondary-text">{t("Richtung", "Direction")}</span>
           <Select value={config.dir} onChange={(e) => set({ dir: e.target.value as "asc" | "desc" })}>
             <option value="asc">{t("Aufsteigend", "Ascending")}</option>
             <option value="desc">{t("Absteigend", "Descending")}</option>
           </Select>
         </label>
-        <label className="query-settings-field [display:grid] gap-fixed-3 min-w-[0]">
+        <label className="query-settings-field display-grid gap-fixed-3 min-w-[0]">
           <span className="query-settings-label [font-size:var(--text-sm)] [font-weight:600] text-secondary-text">{t("Gruppieren nach", "Group by")}</span>
           <Select value={config.group} onChange={(e) => set({ group: e.target.value })}>
             {(config.mode === "items"
@@ -510,7 +525,7 @@ function QuerySettings({ pageId, config, onChange, onDone, t }: { pageId: string
             ))}
           </Select>
         </label>
-        <label className="query-settings-field [display:grid] gap-fixed-3 min-w-[0]">
+        <label className="query-settings-field display-grid gap-fixed-3 min-w-[0]">
           <span className="query-settings-label [font-size:var(--text-sm)] [font-weight:600] text-secondary-text">{t("Anzahl", "Show")}</span>
           <Select value={String(config.limit)} onChange={(e) => set({ limit: Number(e.target.value) as QueryBlockConfig["limit"] })}>
             {QUERY_LIMITS.map((n) => (
@@ -573,7 +588,7 @@ function ItemSettings({ config, options, set, t }: { config: QueryBlockConfig; o
           </Select>
         </label>
       ) : (
-        <div className="query-filter [display:grid] gap-fixed-6 justify-items-start min-w-[0]">
+        <div className="query-filter display-grid gap-fixed-6 justify-items-start min-w-[0]">
           {!asText && options ? (
             <GroupEditor boot={options} group={tree} depth={0} onChange={editTree} t={t} />
           ) : (
@@ -658,7 +673,7 @@ function TaskSettings({ config, options, setTasks, t }: { config: QueryBlockConf
   const tags = [...new Set((options?.taxonomy?.tags ?? []).map((tag) => tag.name))];
   return (
     <div className="query-settings-row flex flex-wrap items-center gap-[theme(--spacing-fixed-8)_theme(--spacing-fixed-12)] min-w-[0]">
-      <label className="query-settings-field [display:grid] gap-fixed-3 min-w-[0]">
+      <label className="query-settings-field display-grid gap-fixed-3 min-w-[0]">
         <span className="query-settings-label [font-size:var(--text-sm)] [font-weight:600] text-secondary-text">{t("Status", "Status")}</span>
         <Select value={f.status} onChange={(e) => setTasks({ status: e.target.value as QueryTaskFilter["status"] })}>
           <option value="open">{t("Offen", "Open")}</option>
@@ -666,7 +681,7 @@ function TaskSettings({ config, options, setTasks, t }: { config: QueryBlockConf
           <option value="all">{t("Alle", "All")}</option>
         </Select>
       </label>
-      <label className="query-settings-field [display:grid] gap-fixed-3 min-w-[0]">
+      <label className="query-settings-field display-grid gap-fixed-3 min-w-[0]">
         <span className="query-settings-label [font-size:var(--text-sm)] [font-weight:600] text-secondary-text">{t("Fällig", "Due")}</span>
         <Select value={f.due} onChange={(e) => setTasks({ due: e.target.value as QueryTaskFilter["due"] })}>
           <option value="any">{t("Egal", "Any time")}</option>
@@ -680,17 +695,17 @@ function TaskSettings({ config, options, setTasks, t }: { config: QueryBlockConf
       </label>
       {f.due === "range" && (
         <>
-          <label className="query-settings-field [display:grid] gap-fixed-3 min-w-[0]">
+          <label className="query-settings-field display-grid gap-fixed-3 min-w-[0]">
             <span className="query-settings-label [font-size:var(--text-sm)] [font-weight:600] text-secondary-text">{t("Von", "From")}</span>
             <DatePart className="query-input" type="date" value={f.from} onChange={(e) => setTasks({ from: e.target.value })} />
           </label>
-          <label className="query-settings-field [display:grid] gap-fixed-3 min-w-[0]">
+          <label className="query-settings-field display-grid gap-fixed-3 min-w-[0]">
             <span className="query-settings-label [font-size:var(--text-sm)] [font-weight:600] text-secondary-text">{t("Bis", "To")}</span>
             <DatePart className="query-input" type="date" value={f.to} onChange={(e) => setTasks({ to: e.target.value })} />
           </label>
         </>
       )}
-      <label className="query-settings-field [display:grid] gap-fixed-3 min-w-[0]">
+      <label className="query-settings-field display-grid gap-fixed-3 min-w-[0]">
         <span className="query-settings-label [font-size:var(--text-sm)] [font-weight:600] text-secondary-text">{t("Zugewiesen an", "Assigned to")}</span>
         <Select value={f.assignee} onChange={(e) => setTasks({ assignee: e.target.value })}>
           <option value="any">{t("Alle", "Anyone")}</option>
@@ -704,7 +719,7 @@ function TaskSettings({ config, options, setTasks, t }: { config: QueryBlockConf
           ))}
         </Select>
       </label>
-      <label className="query-settings-field [display:grid] gap-fixed-3 min-w-[0]">
+      <label className="query-settings-field display-grid gap-fixed-3 min-w-[0]">
         <span className="query-settings-label [font-size:var(--text-sm)] [font-weight:600] text-secondary-text">{t("Tag der Seite", "Tag of the page")}</span>
         <Select value={f.tag} onChange={(e) => setTasks({ tag: e.target.value })}>
           <option value="">{t("Egal", "Any")}</option>
@@ -716,7 +731,7 @@ function TaskSettings({ config, options, setTasks, t }: { config: QueryBlockConf
           ))}
         </Select>
       </label>
-      <label className="query-settings-field [display:grid] gap-fixed-3 min-w-[0]">
+      <label className="query-settings-field display-grid gap-fixed-3 min-w-[0]">
         <span className="query-settings-label [font-size:var(--text-sm)] [font-weight:600] text-secondary-text">{t("Wo", "Where")}</span>
         <Select value={f.scope} onChange={(e) => setTasks({ scope: e.target.value as QueryTaskFilter["scope"], scopeId: "" })}>
           <option value="workspace">{t("Im ganzen Arbeitsbereich", "Whole workspace")}</option>
@@ -726,7 +741,7 @@ function TaskSettings({ config, options, setTasks, t }: { config: QueryBlockConf
         </Select>
       </label>
       {(f.scope === "space" || f.scope === "page") && (
-        <label className="query-settings-field [display:grid] gap-fixed-3 min-w-[0]">
+        <label className="query-settings-field display-grid gap-fixed-3 min-w-[0]">
           <span className="query-settings-label [font-size:var(--text-sm)] [font-weight:600] text-secondary-text">{f.scope === "space" ? t("Bereich", "Space") : t("Seite", "Page")}</span>
           <Select value={f.scopeId} onChange={(e) => setTasks({ scopeId: e.target.value })}>
             <option value="">{t("Wählen …", "Choose …")}</option>
@@ -738,7 +753,7 @@ function TaskSettings({ config, options, setTasks, t }: { config: QueryBlockConf
           </Select>
         </label>
       )}
-      <label className="query-settings-field [display:grid] gap-fixed-3 min-w-[0]">
+      <label className="query-settings-field display-grid gap-fixed-3 min-w-[0]">
         <span className="query-settings-label [font-size:var(--text-sm)] [font-weight:600] text-secondary-text">{t("Priorität", "Priority")}</span>
         <Select value={f.priority} onChange={(e) => setTasks({ priority: e.target.value as QueryTaskFilter["priority"] })}>
           <option value="any">{t("Egal", "Any")}</option>
@@ -747,7 +762,7 @@ function TaskSettings({ config, options, setTasks, t }: { config: QueryBlockConf
           <option value="low">{t("Niedrig", "Low")}</option>
         </Select>
       </label>
-      <label className="query-settings-field [display:grid] gap-fixed-3 min-w-[0]">
+      <label className="query-settings-field display-grid gap-fixed-3 min-w-[0]">
         <span className="query-settings-label [font-size:var(--text-sm)] [font-weight:600] text-secondary-text">{t("Aus", "From")}</span>
         <Select value={f.sources} onChange={(e) => setTasks({ sources: e.target.value as QueryTaskFilter["sources"] })}>
           <option value="all">{t("Dokumenten und Datenbanken", "Documents and databases")}</option>

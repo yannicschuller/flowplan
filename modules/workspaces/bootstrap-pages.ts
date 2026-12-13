@@ -41,13 +41,13 @@ type Kept<T> = { list: T[]; json?: string };
 // workspace's page index (one per workspace and "roles" version, shared by
 // everyone) – a few hundred bytes per person instead of a set of ids.
 type Readable = { index: ReadonlyMap<string, number>; bits: Uint8Array };
-const store = globalThis as {
+const store: typeof globalThis & {
   flowplanWorkspacePages?: VersionedCache<readonly Page[]>;
   flowplanPageLists?: VersionedCache<Kept<Page>>;
   flowplanReadablePages?: VersionedCache<Readable>;
   flowplanPageIndexes?: VersionedCache<ReadonlyMap<string, number>>;
   flowplanMemberLists?: VersionedCache<Kept<Member>>;
-};
+} = globalThis;
 // Stored rows shared by everyone: frozen, so a caller that changed one
 // would fail loudly instead of changing it for others.
 const workspacePages = (store.flowplanWorkspacePages ??= new VersionedCache<readonly Page[]>(50));
@@ -59,7 +59,7 @@ const memberLists = (store.flowplanMemberLists ??= new VersionedCache<Kept<Membe
 // A kept part of an answer: where it is kept, under which version.
 type PartTag = { key: string; version: string };
 type Part = "pages" | "members";
-const lists: Record<Part, VersionedCache<Kept<unknown>>> = { pages: pageLists as VersionedCache<Kept<unknown>>, members: memberLists as VersionedCache<Kept<unknown>> };
+const isPart = (key: string): key is Part => key === "pages" || key === "members";
 // The answers of bootstrap() with kept parts.
 const answerTags = new WeakMap<object, Partial<Record<Part, PartTag>>>();
 
@@ -137,14 +137,14 @@ export async function sidebarPages(user: Identity, workspaceId: string, guest: b
 export async function workspaceMembers(user: Identity, workspaceId: string, guest: boolean): Promise<{ members: Member[]; tag: PartTag | null }> {
   const load = async () =>
     (
-      (await orm
+      await orm
         .select({
           id: usersTable.id,
           name: usersTable.name,
           email: usersTable.email,
-          disabled: usersTable.disabled,
+          disabled: sql<Member["disabled"]>`${usersTable.disabled}`,
           avatar: usersTable.avatar,
-          role: membersTable.role,
+          role: sql<Role>`${membersTable.role}`,
           guest: sql<number>`${exists(
             orm
               .select({ one: sql`1` })
@@ -154,7 +154,7 @@ export async function workspaceMembers(user: Identity, workspaceId: string, gues
         })
         .from(usersTable)
         .innerJoin(membersTable, eq(membersTable.user_id, usersTable.id))
-        .where(eq(membersTable.workspace_id, workspaceId))) as Member[]
+        .where(eq(membersTable.workspace_id, workspaceId))
     ).map((m) => Object.freeze(m));
   const only = (members: Member[]) => (guest ? members.filter((m) => m.id === user.id) : members);
   if (inTransaction()) return { members: only(await load()), tag: null };
@@ -167,7 +167,11 @@ export async function workspaceMembers(user: Identity, workspaceId: string, gues
 
 // Marks a bootstrap answer whose parts came from the functions above.
 export function withKeptParts<T extends { pages: Page[]; members: Member[] }>(answer: T, tags: Partial<Record<Part, PartTag | null>>): T {
-  const kept = Object.fromEntries(Object.entries(tags).filter(([, tag]) => !!tag)) as Partial<Record<Part, PartTag>>;
+  const kept: Partial<Record<Part, PartTag>> = {};
+  for (const part of Object.keys(tags).filter(isPart)) {
+    const tag = tags[part];
+    if (tag) kept[part] = tag;
+  }
   if (Object.keys(kept).length) answerTags.set(answer, kept);
   return answer;
 }
@@ -175,10 +179,10 @@ export function withKeptParts<T extends { pages: Page[]; members: Member[] }>(an
 // The bootstrap as JSON with an ETag over the rest of the answer and the
 // names of the kept parts; 304 when the browser has exactly that. An
 // answer without kept parts is hashed whole (modules/platform/etag.ts).
-export function bootstrapResponse(req: Request, answer: Record<string, unknown>) {
+export function bootstrapResponse(req: Request, answer: { pages?: Page[]; members?: Member[] }) {
   const tags = answerTags.get(answer);
   if (!tags) return jsonWithTag(req, answer);
-  const parts = Object.keys(tags) as Part[];
+  const parts = Object.keys(tags).filter(isPart);
   const rest = { ...answer };
   for (const part of parts) delete rest[part];
   const restJson = JSON.stringify(rest);
@@ -192,7 +196,7 @@ export function bootstrapResponse(req: Request, answer: Record<string, unknown>)
   // list's is not – one per person would hold the whole tree per person.
   const json = parts.map((part) => {
     const value = answer[part];
-    const kept = part === "members" ? lists.members.get(tags[part]!.key, tags[part]!.version) : undefined;
+    const kept = part === "members" ? memberLists.get(tags[part]!.key, tags[part]!.version) : undefined;
     return `${JSON.stringify(part)}:${kept && kept.list === value ? (kept.json ??= JSON.stringify(value)) : JSON.stringify(value)}`;
   });
   return new Response(`{${json.join(",")}${restJson === "{}" ? "" : `,${restJson.slice(1)}`}`, { status: 200, headers });

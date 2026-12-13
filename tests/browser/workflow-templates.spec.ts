@@ -1,8 +1,9 @@
 import { test, expect, type Page } from "@playwright/test";
 import { keepInstanceAi } from "./instance-ai";
 import { createServer, type Server } from "node:http";
-import type { AddressInfo } from "node:net";
 import { mkdirSync } from "node:fs";
+import { createdResult } from "../helpers/created-result";
+import { tcpAddress } from "../helpers/tcp-address";
 
 keepInstanceAi();
 
@@ -44,7 +45,7 @@ async function startMock(): Promise<Mock> {
     });
   });
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", () => resolve()));
-  mock.base = `http://127.0.0.1:${(server.address() as AddressInfo).port}/v1`;
+  mock.base = `http://127.0.0.1:${tcpAddress(server.address()).port}/v1`;
   mock.close = () => new Promise((resolve) => server.close(() => resolve()));
   return mock;
 }
@@ -52,7 +53,7 @@ async function startMock(): Promise<Mock> {
 async function setup(page: Page, mock: Mock | null) {
   await page.request.post("/api/auth/demo", { headers: { origin } });
   const boot = await (await page.request.get("/api/bootstrap")).json();
-  const command = async (data: Record<string, unknown>) => {
+  const command = async <Input extends { action: string }>(data: Input) => {
     const r = await page.request.post("/api/command", { headers: { origin }, data });
     expect(r.ok(), await r.text()).toBe(true);
     return r.json();
@@ -80,7 +81,7 @@ test("every template: created through its assistant, dry-run and activated", asy
     page.on("pageerror", (e) => errors.push(e.message));
     const { command, where } = await setup(page, mock);
     const stamp = Date.now().toString(36);
-    const dbId = (await command({ action: "page.create", ...where, kind: "database", title: `Tickets ${stamp}`, databaseKind: "empty" })).id as string;
+    const dbId = createdResult(await command({ action: "page.create", ...where, kind: "database", title: `Tickets ${stamp}`, databaseKind: "empty" })).id;
     const db = (await (await page.request.get(`/api/pages/${dbId}`)).json()).database as { version: number; views: unknown[]; fields: { id: string }[] };
     const titleId = db.fields[0].id;
     await command({
@@ -100,9 +101,9 @@ test("every template: created through its assistant, dry-run and activated", asy
     });
     await command({ action: "form.update", pageId: dbId, enabled: true, internal: true });
     // A real record for the record-triggered templates' dry runs.
-    const record = (await command({ action: "row.create", pageId: dbId, cells: { [titleId]: "Drucker kaputt", status: "Offen", due: "2030-01-10" } })).id as string;
-    const overview = (await command({ action: "page.create", ...where, kind: "document", title: `Compose-Übersicht ${stamp}` })).id as string;
-    const reports = (await command({ action: "page.create", ...where, kind: "document", title: `Berichte ${stamp}` })).id as string;
+    const record = createdResult(await command({ action: "row.create", pageId: dbId, cells: { [titleId]: "Drucker kaputt", status: "Offen", due: "2030-01-10" } })).id;
+    const overview = createdResult(await command({ action: "page.create", ...where, kind: "document", title: `Compose-Übersicht ${stamp}` })).id;
+    const reports = createdResult(await command({ action: "page.create", ...where, kind: "document", title: `Berichte ${stamp}` })).id;
 
     const templates: [string, string, (dialog: ReturnType<Page["getByRole"]>) => Promise<void>][] = [
       [
@@ -164,7 +165,7 @@ test("every template: created through its assistant, dry-run and activated", asy
       ],
     ];
     for (const [id, name, fill] of templates) {
-      const workflow = (await command({ action: "page.create", ...where, kind: "workflow", title: `${name} ${stamp}` })).id as string;
+      const workflow = createdResult(await command({ action: "page.create", ...where, kind: "workflow", title: `${name} ${stamp}` })).id;
       await open(page, workflow);
       await expect(page.getByRole("heading", { name: "Wie soll der Workflow beginnen?" })).toBeVisible({ timeout: 20_000 });
       if (id === "subpages-overview") await shot(page, "templates-gallery");
@@ -210,7 +211,7 @@ test("the AI builder drafts from a sentence for review and never activates", asy
   try {
     const { command, where } = await setup(page, mock);
     const stamp = Date.now().toString(36);
-    const overview = (await command({ action: "page.create", ...where, kind: "document", title: `Docker ${stamp}` })).id as string;
+    const overview = createdResult(await command({ action: "page.create", ...where, kind: "document", title: `Docker ${stamp}` })).id;
     mock.builder = (user) => {
       const id = new RegExp(`Docker ${stamp} \\(([0-9a-f-]{36})`).exec(user)?.[1] || "";
       return {
@@ -227,7 +228,7 @@ test("the AI builder drafts from a sentence for review and never activates", asy
         ],
       };
     };
-    const workflow = (await command({ action: "page.create", ...where, kind: "workflow", title: `KI-Entwurf ${stamp}` })).id as string;
+    const workflow = createdResult(await command({ action: "page.create", ...where, kind: "workflow", title: `KI-Entwurf ${stamp}` })).id;
     await open(page, workflow);
     await page.getByRole("button", { name: "Mit KI entwerfen" }).click();
     const dialog = page.getByRole("dialog", { name: "Mit KI entwerfen" });
@@ -258,13 +259,13 @@ test("the workflow button on a page starts a run", async ({ page }, info) => {
   test.setTimeout(120_000);
   const { command, where } = await setup(page, null);
   const stamp = Date.now().toString(36);
-  const notes = (await command({ action: "page.create", ...where, kind: "document", title: `Notizen ${stamp}` })).id as string;
-  const workflow = (await command({ action: "page.create", ...where, kind: "workflow", title: `Knopf ${stamp}` })).id as string;
+  const notes = createdResult(await command({ action: "page.create", ...where, kind: "document", title: `Notizen ${stamp}` })).id;
+  const workflow = createdResult(await command({ action: "page.create", ...where, kind: "workflow", title: `Knopf ${stamp}` })).id;
   const t = { id: "n_button01", type: "trigger.manual", typeVersion: 1, label: "Knopf", note: "", position: { x: 0, y: 0 }, disabled: false, config: { inputs: [{ name: "Notiz", type: "text", required: true }] } };
   const a = { id: "n_append01", type: "action.page.append", typeVersion: 1, label: "Anhängen", note: "", position: { x: 300, y: 0 }, disabled: false, config: { page: notes, blocks: [{ type: "bullet", text: "Vom Knopf: {{n_button01.inputs.Notiz}}" }] } };
   await command({ action: "workflow.draft", pageId: workflow, graph: { nodes: [t, a], edges: [{ id: "e_1", from: { node: t.id, port: "out" }, to: { node: a.id, port: "in" } }] } });
   expect((await command({ action: "workflow.activate", pageId: workflow })).ok).toBe(true);
-  const host = (await command({ action: "page.create", ...where, kind: "document", title: `Mit Knopf ${stamp}` })).id as string;
+  const host = createdResult(await command({ action: "page.create", ...where, kind: "document", title: `Mit Knopf ${stamp}` })).id;
   await open(page, host);
   const editor = page.locator(".ProseMirror").first();
   await editor.click();
@@ -291,7 +292,7 @@ test("phones: the approval from the approvals tab, the runs and the switch", asy
   test.setTimeout(120_000);
   const { command, where } = await setup(page, null);
   const stamp = Date.now().toString(36);
-  const workflow = (await command({ action: "page.create", ...where, kind: "workflow", title: `Freigabe ${stamp}` })).id as string;
+  const workflow = createdResult(await command({ action: "page.create", ...where, kind: "workflow", title: `Freigabe ${stamp}` })).id;
   const t = { id: "n_start001", type: "trigger.manual", typeVersion: 1, label: "Start", note: "", position: { x: 0, y: 0 }, disabled: false, config: {} };
   const ap = { id: "n_approve1", type: "logic.approval", typeVersion: 1, label: "Freigeben", note: "", position: { x: 300, y: 0 }, disabled: false, config: { approvers: ["@runner"], message: "Darf der Server neu starten?" } };
   const n = { id: "n_tellme01", type: "notify.person", typeVersion: 1, label: "Bescheid", note: "", position: { x: 600, y: 0 }, disabled: false, config: { to: ["@runner"], title: "Genehmigt" } };

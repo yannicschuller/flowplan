@@ -67,7 +67,7 @@ export const TRIMMED_MARKS = ["bold", "italic", "strike", "code", "underline", "
 function runRules(view: EditorView, from: number, to: number, text: string) {
   const deflt = () => view.state.tr.insertText(text, from, to);
   return view.state.plugins.some((plugin) => {
-    const handler = (plugin.spec as { isInputRules?: boolean }).isInputRules ? plugin.props.handleTextInput : undefined;
+    const handler = plugin.spec.isInputRules ? plugin.props.handleTextInput : undefined;
     return !!handler?.call(plugin, view, from, to, text, deflt);
   });
 }
@@ -237,12 +237,13 @@ export const MarkShortcuts = Extension.create({
           },
           handleDOMEvents: {
             compositionend(view, event) {
-              const split = splitClosingDelimiter((event as CompositionEvent).data || "");
+              const split = splitClosingDelimiter(event.data || "");
               // After Tiptap's own check at the end of a composition.
               setTimeout(() => {
                 if (view.isDestroyed || view.composing) return;
                 if (split) {
-                  const { $cursor } = view.state.selection as TextSelection;
+                  const { selection } = view.state;
+                  const $cursor = selection instanceof TextSelection ? selection.$cursor : null;
                   const piece = split.head.slice(-1) + split.tail;
                   if ($cursor && $cursor.parentOffset >= piece.length && $cursor.parent.textBetween($cursor.parentOffset - piece.length, $cursor.parentOffset) === piece) {
                     // The delimiter typed anew over itself: the rules see

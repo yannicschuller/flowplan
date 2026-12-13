@@ -34,7 +34,7 @@ import { aiUserSettingsTable } from "@/modules/platform/db-schema/ai-user-settin
 import { usersTable } from "@/modules/platform/db-schema/users";
 import { requireAdmin } from "@/modules/workspaces/permissions";
 import type { Identity } from "@/modules/shared/types";
-import { AI_DEFAULTS, AI_FEATURE_IDS, AI_PROVIDER_KINDS, DEVICE_AI_MODES, FEATURE_DEFAULTS, REASONING_EFFORT_MAX, reasoningEffortValue, withFeatureDefaults, withoutDerivedFeatures, type AiFeature, type AiProviderKind } from "@/modules/shared/features";
+import { AI_DEFAULTS, DEVICE_AI_MODES, FEATURE_DEFAULTS, withoutDerivedFeatures, type AiFeature, type AiProviderKind } from "@/modules/shared/features";
 import { keyHint, openSecret, sealSecret, secretsKeySource } from "@/modules/platform/secrets";
 import { userAiKeyAad } from "@/modules/platform/sealed-values";
 import { checkAiUrl } from "./transport";
@@ -59,8 +59,8 @@ export const priceRank = (prices: AiPrice[], model: string) => costOf(prices, mo
 
 // API keys go into HTTP headers: printable ASCII only, no spaces.
 const apiKeySchema = z.string().trim().min(8).max(1000).regex(/^[\x21-\x7e]+$/, "Ungültiger API-Schlüssel.");
-const sameEndpoint = (a: { kind: string; baseUrl: string }, b: { kind: string; baseUrl: string }) =>
-  a.kind === b.kind && normalizeUrl(a.kind as AiProviderKind, a.baseUrl) === normalizeUrl(b.kind as AiProviderKind, b.baseUrl);
+const sameEndpoint = (a: AiProviderSettings, b: AiProviderSettings) =>
+  a.kind === b.kind && normalizeUrl(a.kind, a.baseUrl) === normalizeUrl(b.kind, b.baseUrl);
 export const normalizeUrl = (kind: AiProviderKind, url: string) => (url.trim() || AI_DEFAULTS[kind].baseUrl).replace(/\/+$/, "").toLowerCase();
 
 // ---- Environment ----
@@ -85,8 +85,10 @@ export const featureAllowed = (settings: AiInstanceSettings, feature: AiFeature)
 // The feature switches as saved (without those that only follow another).
 function storedFeatures(config: string | undefined): object | undefined {
   try {
-    const features = JSON.parse(config || "{}").features;
-    return features && typeof features === "object" ? features : undefined;
+    const saved: z.JSONType = JSON.parse(config || "{}");
+    if (!z.util.isObject(saved)) return undefined;
+    const features = saved.features;
+    return z.util.isObject(features) || Array.isArray(features) ? features : undefined;
   } catch {
     return undefined;
   }
@@ -114,7 +116,7 @@ export async function instanceKey(): Promise<{ key: string; source: "stored" | "
 // removes it, absent keeps it; another kind or address drops the stored key,
 // so a key never goes to another host.
 function nextKey(row: Pick<Row, "key_cipher" | "key_hint"> | undefined, apiKey: string | null | undefined, before: AiProviderSettings | null, after: AiProviderSettings | null, aad: string) {
-  if (typeof apiKey === "string") {
+  if (apiKey != null) {
     if (!after) throw new HttpError(400, "Bitte zuerst einen KI-Anbieter wählen.");
     return { cipher: sealSecret(apiKey, aad), hint: keyHint(apiKey), change: "replaced" as const };
   }
@@ -138,17 +140,24 @@ const adminInput = z.object({
   // A new key, null to remove it, absent to keep it.
   apiKey: apiKeySchema.nullable().optional(),
 });
-export async function saveInstanceAi(user: Identity, raw: unknown) {
+export async function saveInstanceAi(user: Identity, raw: z.input<typeof adminInput>) {
   assertSettingsCaller(user);
   requireAdmin(user);
   const b = adminInput.parse(raw);
   const current = await instanceAiSettings();
-  const incoming = (b.settings && typeof b.settings === "object" ? b.settings : {}) as Record<string, unknown>;
+  const incoming = z.util.isObject(b.settings) ? b.settings : {};
+  const flags = incoming.features;
+  const explicit = z.util.isObject(flags) || Array.isArray(flags) ? flags : undefined;
   const row = await instanceRow();
+  const stored = storedFeatures(row?.config);
+  if (flags && !explicit) {
+    const missing = Object.keys(FEATURE_DEFAULTS).find((id) => !stored || !(id in stored));
+    if (missing) throw new TypeError(`Cannot use 'in' operator to search for '${missing}' in ${String(flags)}`);
+  }
   const next = aiInstanceSchema.parse({
     ...current,
     ...incoming,
-    features: withoutDerivedFeatures({ ...current.features, ...((incoming.features as object) || {}) }, storedFeatures(row?.config), incoming.features as object | undefined),
+    features: withoutDerivedFeatures({ ...current.features, ...explicit }, stored, explicit),
   });
   if (next.provider?.baseUrl) checkAiUrl(next.provider.baseUrl, true);
   const key = nextKey(row, b.apiKey, current.provider, next.provider, INSTANCE_KEY_AAD);
@@ -158,7 +167,7 @@ export async function saveInstanceAi(user: Identity, raw: unknown) {
 }
 
 // Who may use AI when access is "selected".
-export async function setUserAiPolicy(user: Identity, raw: unknown) {
+export async function setUserAiPolicy(user: Identity, raw: { userId?: string; allowed?: boolean }) {
   assertSettingsCaller(user);
   requireAdmin(user);
   const b = z.object({ userId: z.uuid().or(z.string().min(1).max(100)), allowed: z.boolean() }).parse(raw);
@@ -242,7 +251,7 @@ export async function storeUserAiPrefs(userId: string, prefs: z.infer<typeof use
   const next = userSchema.parse({
     ...current,
     ...Object.fromEntries(Object.entries(prefs).filter(([, v]) => v !== undefined)),
-    features: withoutDerivedFeatures({ ...current.features, ...(prefs.features || {}) }, storedFeatures(row?.config), prefs.features),
+    features: withoutDerivedFeatures({ ...current.features, ...prefs.features }, storedFeatures(row?.config), prefs.features),
   });
   await saveUserRow(userId, next, row?.key_cipher ?? null, row?.key_hint ?? "");
 }
@@ -253,7 +262,7 @@ const providerInput = z.object({
 });
 // The person's own provider (only when the administration allows it).
 // Removing it is always possible.
-export async function saveUserAiProvider(user: Identity, raw: unknown) {
+export async function saveUserAiProvider(user: Identity, raw: Partial<z.input<typeof providerInput>>) {
   assertSettingsCaller(user);
   const b = providerInput.parse(raw);
   const current = await userAiSettings(user.id);
@@ -263,7 +272,7 @@ export async function saveUserAiProvider(user: Identity, raw: unknown) {
   // Own providers are only reached through public https addresses.
   if (b.provider) checkAiUrl(b.provider.baseUrl || AI_DEFAULTS[b.provider.kind].baseUrl, false);
   const key = nextKey(row, b.apiKey, current.provider, b.provider, userAiKeyAad(user.id));
-  const next = { ...current, provider: b.provider, ...(b.provider ? {} : { source: "instance" as const }) };
+  const next = { ...current, provider: b.provider, ...(!b.provider && { source: "instance" as const }) };
   await saveUserRow(user.id, next, key.cipher, key.hint);
   await audit(user.id, "ai.provider", user.id, JSON.stringify({ provider: b.provider?.kind || null, key: key.change }));
   return { ok: true };

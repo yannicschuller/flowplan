@@ -36,7 +36,7 @@ import { hiddenRowIds } from "@/modules/record-access/row-access";
 import { workspaceTags, workspaceTaxonomy } from "./page-properties-server";
 import { foldName } from "@/modules/shared/fold-name";
 import { tagIdsWithinName } from "@/modules/shared/tag-paths";
-import { ISO_DAY, inDueRange, type DueRange } from "@/modules/shared/due-range";
+import { ISO_DAY, inDueRange } from "@/modules/shared/due-range";
 import { compareTasks, dueGroup } from "@/modules/database-model/task-order";
 import { archivedPageIds } from "@/modules/document-model/page-archive";
 import { taskStatusOf } from "@/modules/document-model/task-status";
@@ -186,11 +186,11 @@ async function runItems(user: Identity, host: Page, config: QueryBlockConfig, li
     const item = {
       key: i.rowId ? `${i.pageId}:${i.rowId}` : i.pageId,
       pageId: i.pageId,
-      ...(i.rowId ? { rowId: i.rowId } : {}),
+      ...(!!i.rowId && { rowId: i.rowId }),
       type: i.type,
       title: i.title,
       icon: i.icon,
-      ...(i.database !== undefined ? { database: i.database } : {}),
+      ...(i.database !== undefined && { database: i.database }),
       space: spaces.get(i.spaceId) ?? "",
       tags: i.tags.map((id) => tags.get(id)).filter((name): name is string => !!name),
       createdAt: i.createdAt,
@@ -270,7 +270,7 @@ async function runTasks(user: Identity, host: Page, config: QueryBlockConfig, li
     for (const part of chunks(ids))
       for (const link of await orm.select({ page_id: pageTagLinksTable.page_id }).from(pageTagLinksTable).where(inArray(pageTagLinksTable.tag_id, part))) tagged.add(link.page_id);
   }
-  const range = f.due === "range" ? null : (f.due as DueRange);
+  const range = f.due === "range" ? null : f.due;
   const dueOk = (due: string | null, done: boolean) =>
     range ? inDueRange(due, done, range, today) : !!due && (!f.from || due >= f.from) && (!f.to || due <= f.to);
   const statusOk = (done: boolean) => f.status === "all" || (f.status === "done") === done;
@@ -297,7 +297,7 @@ async function runTasks(user: Identity, host: Page, config: QueryBlockConfig, li
   // Tasks written in documents and records' documents.
   if (f.sources !== "databases" && f.priority === "any") {
     const t = docTasksTable;
-    const rows = (await orm
+    const rows = await orm
       .select({ page_id: t.page_id, row_id: t.row_id, idx: t.idx, text: t.text, checked: t.checked, status: t.status, assignee: t.assignee, due: t.due })
       .from(t)
       .innerJoin(pagesTable, eq(pagesTable.id, t.page_id))
@@ -314,7 +314,7 @@ async function runTasks(user: Identity, host: Page, config: QueryBlockConfig, li
         ),
       )
       .orderBy(asc(t.page_id), asc(t.row_id), asc(t.idx))
-      .limit(20000)) as { page_id: string; row_id: string; idx: number; text: string; checked: number; status: string | null; assignee: string | null; due: string | null }[];
+      .limit(20000);
     if (rows.length >= 20000) capped = true;
     // One entry per task, with everyone it is given to.
     const tasks = new Map<string, (typeof rows)[number] & { people: string[] }>();

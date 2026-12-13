@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { after, test } from "node:test";
 import { Window } from "happy-dom";
 
 const win = new Window({ url: "https://flowplan.test/" });
 win.document.documentElement.lang = "de";
-Object.assign(globalThis, {
+for (const [key, value] of Object.entries({
   window: win, document: win.document, HTMLElement: win.HTMLElement,
   HTMLInputElement: win.HTMLInputElement, HTMLSelectElement: win.HTMLSelectElement,
   HTMLOptGroupElement: win.HTMLOptGroupElement, Element: win.Element,
@@ -13,7 +13,14 @@ Object.assign(globalThis, {
   requestAnimationFrame: win.requestAnimationFrame.bind(win),
   cancelAnimationFrame: win.cancelAnimationFrame.bind(win),
   IS_REACT_ACT_ENVIRONMENT: true,
-});
+})) {
+  const original = Object.getOwnPropertyDescriptor(globalThis, key);
+  Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+  after(() => {
+    if (original) Object.defineProperty(globalThis, key, original);
+    else Reflect.deleteProperty(globalThis, key);
+  });
+}
 
 const { act, createElement } = await import("react");
 const { createRoot } = await import("react-dom/client");
@@ -23,7 +30,8 @@ test("the recurrence panel saves on Escape with the current row version and rest
   const host = document.createElement("div");
   document.body.append(host);
   const root = createRoot(host);
-  const commands: Record<string, unknown>[] = [];
+  type Command = Parameters<Parameters<typeof RecordRecurrence>[0]["act"]>[0];
+  const commands: Command[] = [];
   const rule = { freq: "weekly", interval: 2, count: 5 };
   const render = (editable: boolean, version: number) => act(async () => root.render(
     createElement(RecordRecurrence, {
@@ -42,7 +50,7 @@ test("the recurrence panel saves on Escape with the current row version and rest
     await render(true, 4);
     interval.value = "101";
     await act(async () => {
-      interval.dispatchEvent(new win.KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }) as unknown as Event);
+      interval.dispatchEvent(new window.KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
       await new Promise((resolve) => win.requestAnimationFrame(resolve));
     });
     assert.deepEqual(commands, [{

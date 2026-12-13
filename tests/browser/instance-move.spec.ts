@@ -3,6 +3,8 @@ import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
+import { bootstrapId } from "../helpers/bootstrap-result";
+import { createdResult } from "../helpers/created-result";
 
 // Instance move end to end with two instances (two data folders, two
 // ports): a workspace with a page and an upload moves from the source to
@@ -35,7 +37,7 @@ function adminSession(dir: string, name: string) {
 const call = async (origin: string, cookie: string, path: string, body?: unknown) => {
   const response = await fetch(`${origin}${path}`, {
     method: body === undefined ? "GET" : "POST",
-    headers: { cookie, origin, "accept-language": "de", ...(body === undefined ? {} : { "content-type": "application/json" }) },
+    headers: { cookie, origin, "accept-language": "de", ...(body !== undefined && { "content-type": "application/json" }) },
     body: body === undefined ? undefined : JSON.stringify(body),
   });
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -57,9 +59,9 @@ test("phase 1: prepare on the source, pull, pre-flight, final sync and apply on 
   const cookie = adminSession(sourceDir, "Quelle Admin");
   // Opening the app creates the person's workspace.
   await fetch(`${source}/`, { headers: { cookie } });
-  const boot = (await call(source, cookie, "/api/bootstrap")).data as { workspace: { id: string }; spaces: { id: string }[] };
+  const boot = (await call(source, cookie, "/api/bootstrap")).data;
   const title = `Umzug ${randomUUID().slice(0, 8)}`;
-  const page = (await call(source, cookie, "/api/command", { action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title })).data as { id: string };
+  const page = createdResult((await call(source, cookie, "/api/command", { action: "page.create", workspaceId: bootstrapId(boot.workspace), spaceId: bootstrapId(boot.spaces[0]), title })).data);
   const content = randomBytes(256 * 1024);
   const form = new FormData();
   form.set("pageId", page.id);

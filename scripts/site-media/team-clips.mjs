@@ -49,7 +49,7 @@ const exact = (de, en) => new RegExp(`^(${de}|${en})$`);
 // Chromium's fake camera (a moving test pattern) and microphone, allowed
 // without asking.
 const browser = await chromium.launch({
-  ...(process.env.CHROMIUM ? { executablePath: process.env.CHROMIUM } : {}),
+  ...(!!process.env.CHROMIUM && { executablePath: process.env.CHROMIUM }),
   args: ["--no-sandbox", "--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream", "--autoplay-policy=no-user-gesture-required"],
 });
 const MEDIA = { extra: { permissions: ["camera", "microphone"] } };
@@ -108,7 +108,7 @@ async function freshChannel(owner, lang, space) {
   }
 }
 
-async function chatScene(page, lang, dark) {
+async function chatScene(page, lang) {
   const t = tr(lang);
   const { space } = await prepareWorkspace(page, lang);
   const { id } = await freshChannel(page, lang, space);

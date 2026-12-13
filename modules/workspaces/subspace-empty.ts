@@ -4,7 +4,7 @@
 // (./workspace-lifecycle.ts manageSpace) need not load the sub-space
 // commands (cards, overview, e2ee).
 import { and, eq, isNull, max, sql as q } from "drizzle-orm";
-import { all, one, sql } from "@/modules/platform/db";
+import { all, one } from "@/modules/platform/db";
 import { orm } from "@/modules/platform/orm";
 import { pagesTable } from "@/modules/platform/db-schema/pages";
 import { spacesTable } from "@/modules/platform/db-schema/spaces";
@@ -13,9 +13,7 @@ import { spaceRole } from "./permissions";
 import { spaceContentSteps } from "./space-content-registry";
 import { requireProtectedMovable } from "./protected-move";
 import type { Identity, Page, Space } from "@/modules/shared/types";
-import { storedDescendants } from "./subspace-descendants";
 
-const json = (list: string[]) => JSON.stringify(list);
 const writes = (role: string | null) => role === "editor" || role === "owner";
 // A space's parent set, its version counted up.
 const setParent = (parentId: string | null) => ({ parent_id: parentId, version: q`${spacesTable.version} + 1` });

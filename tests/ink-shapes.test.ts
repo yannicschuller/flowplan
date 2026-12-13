@@ -5,26 +5,26 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { PDFDocument } from "pdf-lib";
-import { recognizeShape, dragShape, followPen } from "../modules/notebooks/ink/shape-recognize";
+import { recognizeShape as recognizeFigure, dragShape as dragFigure, followPen } from "../modules/notebooks/ink/shape-recognize";
 import {
-  cleanShape,
+  cleanShape as cleanFigure,
   dragHandle,
-  magnetShape,
-  shapeAnchors,
-  shapeHandles,
-  shapeOutline,
-  shapeParts,
-  shapePoints,
-  shapeVertices,
+  magnetShape as magnetFigure,
+  shapeAnchors as figureAnchors,
+  shapeHandles as figureHandles,
+  shapeOutline as figureOutline,
+  shapeParts as figureParts,
+  shapePoints as figurePoints,
+  shapeVertices as figureVertices,
   snapAngle,
   snapLineEnd,
-  affineShape,
-  type InkShape,
+  affineShape as transformFigure,
+  type InkShape as InkFigure,
   type XY,
 } from "../modules/shared/ink/shapes";
-import { erasePartial, hitItem, itemBounds, snapShape, snapStroke, toFreehand, transformItems, withShape } from "../modules/notebooks/ink/geometry";
+import { erasePartial, hitItem, itemBounds, snapShape as snapFigure, snapStroke, toFreehand, transformItems, withShape as withFigure } from "../modules/notebooks/ink/geometry";
 import { parseInk, serializeInk, type InkDoc, type InkStroke } from "../modules/shared/ink/model";
-import { keepShapes, mergeInk } from "../modules/notebooks/ink/merge";
+import { keepShapes as keepFigures, mergeInk } from "../modules/notebooks/ink/merge";
 import { inkSvg } from "../modules/notebooks/ink/svg";
 import { drawInk, inkPdfContext } from "../modules/notebooks/ink/pdf-export";
 import {
@@ -46,7 +46,7 @@ import {
   unwrapAngle,
   type RulerState,
 } from "../modules/notebooks/ink/ruler";
-import { cornerScale, isShape, itemAt, pinchTransform, rotation, setItemsWidth, transformSelected, translation } from "../modules/notebooks/ink/selection";
+import { cornerScale, isShape as isFigure, itemAt, pinchTransform, rotation, setItemsWidth, transformSelected, translation } from "../modules/notebooks/ink/selection";
 import { eraseWith } from "../modules/notebooks/ink/eraser";
 
 // ---- Synthetic hand drawing ----
@@ -109,7 +109,7 @@ test("recognises lines, arrows, circles, ellipses, rectangles, triangles, diamon
     let hits = 0;
     for (let run = 0; run < 12; run++) {
       seed = 1000 + run * 7919;
-      const r = recognizeShape(draw(3));
+      const r = recognizeFigure(draw(3));
       if (r?.name === name || (name === "circle" && r?.name === "circle")) hits++;
     }
     assert.ok(hits >= 10, `${name}: ${hits}/12`);
@@ -121,33 +121,33 @@ test("leaves scribbles, zigzags, spirals and open arcs as drawn", () => {
   const zigzag = along([{ x: 0, y: 0 }, { x: 50, y: 60 }, { x: 100, y: 0 }, { x: 150, y: 60 }], false);
   const spiral = Array.from({ length: 200 }, (_, i) => ({ x: 100 + Math.cos(i / 10) * (20 + i / 2), y: 100 + Math.sin(i / 10) * (20 + i / 2) }));
   const arc = ellipse(100, 100, 60, 60, 0, 0.7);
-  for (const pts of [scribble, zigzag, spiral, arc]) assert.equal(recognizeShape(pts), null);
+  for (const pts of [scribble, zigzag, spiral, arc]) assert.equal(recognizeFigure(pts), null);
   // Too small to mean a shape.
-  assert.equal(recognizeShape([{ x: 0, y: 0 }, { x: 3, y: 1 }, { x: 6, y: 0 }]), null);
+  assert.equal(recognizeFigure([{ x: 0, y: 0 }, { x: 3, y: 1 }, { x: 6, y: 0 }]), null);
 });
 
 test("tidies: perfect circles and squares within 8 %, straight edges, 15° lines, regular polygons", () => {
   seed = 42;
-  const circle = recognizeShape(wobble(ellipse(100, 100, 60, 64, 0, 1.04), 2))!;
+  const circle = recognizeFigure(wobble(ellipse(100, 100, 60, 64, 0, 1.04), 2))!;
   assert.equal(circle.name, "circle");
   assert.equal(circle.shape.box![2], circle.shape.box![3]);
-  const square = recognizeShape(along([{ x: 0, y: 0 }, { x: 100, y: 1 }, { x: 101, y: 96 }, { x: 1, y: 95 }]))!;
+  const square = recognizeFigure(along([{ x: 0, y: 0 }, { x: 100, y: 1 }, { x: 101, y: 96 }, { x: 1, y: 95 }]))!;
   assert.equal(square.name, "square");
   assert.equal(square.shape.kind, "rect");
   assert.equal(square.shape.box![2], square.shape.box![3]);
   assert.equal(square.shape.box![4], 0);
   // An ellipse clearly wider than high stays one.
-  assert.equal(recognizeShape(ellipse(100, 100, 80, 50, 0, 1.02))!.name, "ellipse");
+  assert.equal(recognizeFigure(ellipse(100, 100, 80, 50, 0, 1.02))!.name, "ellipse");
   // A rectangle turned by 44° lies at 45°.
-  const turned = recognizeShape(along([{ x: 100, y: 0 }, { x: 200, y: 100 }, { x: 150, y: 150 }, { x: 50, y: 50 }]))!;
+  const turned = recognizeFigure(along([{ x: 100, y: 0 }, { x: 200, y: 100 }, { x: 150, y: 150 }, { x: 50, y: 50 }]))!;
   assert.equal(turned.shape.box![4], 45);
   // A line at 43° goes to 45°, its start stays.
-  const line = recognizeShape(along([{ x: 0, y: 0 }, { x: 100, y: 93.25 }], false))!;
+  const line = recognizeFigure(along([{ x: 0, y: 0 }, { x: 100, y: 93.25 }], false))!;
   const [x1, y1, x2, y2] = line.shape.pts!;
   assert.equal(round((Math.atan2(y2 - y1, x2 - x1) * 180) / Math.PI), 45);
   // A rough hexagon becomes a regular one.
-  const hex = recognizeShape(along(regularPts(6, 80, 0.03).map((p, i) => ({ x: p.x + (i % 2) * 2, y: p.y })), true))!;
-  const v = shapeVertices(hex.shape);
+  const hex = recognizeFigure(along(regularPts(6, 80, 0.03).map((p, i) => ({ x: p.x + (i % 2) * 2, y: p.y })), true))!;
+  const v = figureVertices(hex.shape);
   const sides = v.map((p, i) => Math.hypot(p.x - v[(i + 1) % 6].x, p.y - v[(i + 1) % 6].y));
   assert.ok(Math.max(...sides) - Math.min(...sides) < 0.01);
   // Rounded corners are kept as a radius.
@@ -155,12 +155,12 @@ test("tidies: perfect circles and squares within 8 %, straight edges, 15° lines
   const rounded: XY[] = [];
   for (const [cx, cy, s] of [[200 - r, r, -90], [200 - r, 120 - r, 0], [r, 120 - r, 90], [r, r, 180]])
     for (let k = 0; k <= 10; k++) rounded.push({ x: cx + Math.cos(((s + k * 9) * Math.PI) / 180) * r, y: cy + Math.sin(((s + k * 9) * Math.PI) / 180) * r });
-  const rr = recognizeShape(along(rounded, true, 3))!;
+  const rr = recognizeFigure(along(rounded, true, 3))!;
   assert.equal(rr.name, "rounded");
   assert.ok(Math.abs(rr.shape.radius! - r) < 6);
   // A pentagram drawn in one go is a star.
   const pentagram = [0, 2, 4, 1, 3].map((i) => ({ x: 100 + Math.cos(-Math.PI / 2 + (i * 2 * Math.PI) / 5) * 90, y: 100 + Math.sin(-Math.PI / 2 + (i * 2 * Math.PI) / 5) * 90 }));
-  const star = recognizeShape(along(pentagram, true, 25))!;
+  const star = recognizeFigure(along(pentagram, true, 25))!;
   assert.equal(star.shape.kind, "star");
   assert.equal(star.shape.n, 5);
 });
@@ -172,28 +172,28 @@ test("snapping helpers: angles, line ends, magnets", () => {
   const end = snapLineEnd({ x: 0, y: 0 }, { x: 100, y: 3 });
   assert.equal(round(end.y), 0);
   assert.equal(round(end.x), 100);
-  const line: InkShape = { kind: "line", pts: [0, 0, 98, 2] };
-  assert.deepEqual(magnetShape(line, [{ x: 100, y: 0 }], 5).pts, [0, 0, 100, 0]);
-  assert.equal(magnetShape(line, [{ x: 200, y: 0 }], 5), line);
-  const rect: InkShape = { kind: "rect", box: [50, 50, 100, 60, 0] };
-  assert.deepEqual(shapeAnchors(rect).map((p) => [round(p.x), round(p.y)]), [[0, 20], [100, 20], [100, 80], [0, 80]]);
+  const line: InkFigure = { kind: "line", pts: [0, 0, 98, 2] };
+  assert.deepEqual(magnetFigure(line, [{ x: 100, y: 0 }], 5).pts, [0, 0, 100, 0]);
+  assert.equal(magnetFigure(line, [{ x: 200, y: 0 }], 5), line);
+  const rect: InkFigure = { kind: "rect", box: [50, 50, 100, 60, 0] };
+  assert.deepEqual(figureAnchors(rect).map((p) => [round(p.x), round(p.y)]), [[0, 20], [100, 20], [100, 80], [0, 80]]);
   // The stroke snaps onto a corner of another shape.
   const pen = (pts: XY[]): InkStroke => ({ id: "s", type: "pen", color: "#1f1f1f", width: 2, points: pts.flatMap((p) => [p.x, p.y, 0.5]) });
-  const snapped = snapStroke(pen(along([{ x: 3, y: 18 }, { x: 0, y: 150 }], false)), { anchors: shapeAnchors(rect), tolerance: 6 })!;
+  const snapped = snapStroke(pen(along([{ x: 3, y: 18 }, { x: 0, y: 150 }], false)), { anchors: figureAnchors(rect), tolerance: 6 })!;
   assert.deepEqual(snapped.shape!.pts!.slice(0, 2), [0, 20]);
-  assert.equal(snapShape(pen(along([{ x: 3, y: 18 }, { x: 0, y: 150 }], false)))!.name, "line");
+  assert.equal(snapFigure(pen(along([{ x: 3, y: 18 }, { x: 0, y: 150 }], false)))!.name, "line");
 });
 
 test("the shape tool: drags from corner to corner", () => {
-  const rect = dragShape("rect", { x: 10, y: 10 }, { x: 110, y: 70 });
+  const rect = dragFigure("rect", { x: 10, y: 10 }, { x: 110, y: 70 });
   assert.deepEqual(rect.box, [60, 40, 100, 60, 0]);
   // Almost square: square.
-  assert.deepEqual(dragShape("ellipse", { x: 0, y: 0 }, { x: 100, y: 95 }).box!.slice(2, 4), [100, 100]);
+  assert.deepEqual(dragFigure("ellipse", { x: 0, y: 0 }, { x: 100, y: 95 }).box!.slice(2, 4), [100, 100]);
   // Dragged up and left.
-  assert.deepEqual(dragShape("rect", { x: 100, y: 100 }, { x: 40, y: 70 }).box, [70, 85, 60, 30, 0]);
-  assert.equal(dragShape("double", { x: 0, y: 0 }, { x: 50, y: 1 }).arrow, "both");
-  assert.equal(shapeVertices(dragShape("hexagon", { x: 0, y: 0 }, { x: 100, y: 80 })).length, 6);
-  assert.equal(dragShape("star", { x: 0, y: 0 }, { x: 100, y: 100 }).kind, "star");
+  assert.deepEqual(dragFigure("rect", { x: 100, y: 100 }, { x: 40, y: 70 }).box, [70, 85, 60, 30, 0]);
+  assert.equal(dragFigure("double", { x: 0, y: 0 }, { x: 50, y: 1 }).arrow, "both");
+  assert.equal(figureVertices(dragFigure("hexagon", { x: 0, y: 0 }, { x: 100, y: 80 })).length, 6);
+  assert.equal(dragFigure("star", { x: 0, y: 0 }, { x: 100, y: 100 }).kind, "star");
   // Moving on after snapping: lines follow with their end, shapes grow.
   const grown = followPen({ kind: "ellipse", box: [0, 0, 20, 20, 0] }, { x: 10, y: 0 }, { x: 20, y: 0 });
   assert.deepEqual(grown.box!.slice(2, 4), [40, 40]);
@@ -202,91 +202,105 @@ test("the shape tool: drags from corner to corner", () => {
 });
 
 test("editing: corners resize (squares within 8 %), rotate snaps to 15°, ends move with magnets", () => {
-  const rect: InkShape = { kind: "rect", box: [50, 50, 100, 60, 0] };
+  const rect: InkFigure = { kind: "rect", box: [50, 50, 100, 60, 0] };
   // Bottom right corner dragged by (20, 10): the top left stays.
   const bigger = dragHandle(rect, "c2", { x: 100, y: 80 }, { x: 120, y: 90 });
   assert.deepEqual(bigger.box, [60, 55, 120, 70, 0]);
   const square = dragHandle(rect, "c2", { x: 100, y: 80 }, { x: 100, y: 116 });
   assert.equal(square.box![2], square.box![3]);
   // Rotating by about 43°: 45°.
-  const handle = shapeHandles(rect, 20).find((h) => h.id === "rotate")!;
+  const handle = figureHandles(rect, 20).find((h) => h.id === "rotate")!;
   const c = { x: 50, y: 50 };
   const a = (43 * Math.PI) / 180;
   const to = { x: c.x + (handle.x - c.x) * Math.cos(a) - (handle.y - c.y) * Math.sin(a), y: c.y + (handle.x - c.x) * Math.sin(a) + (handle.y - c.y) * Math.cos(a) };
   assert.equal(dragHandle(rect, "rotate", handle, to).box![4], 45);
-  const line: InkShape = { kind: "line", pts: [0, 0, 100, 0] };
+  const line: InkFigure = { kind: "line", pts: [0, 0, 100, 0] };
   assert.deepEqual(dragHandle(line, "v1", { x: 100, y: 0 }, { x: 100, y: 4 }).pts!.map((v) => round(v)), [0, 0, 100.1, 0]);
   assert.deepEqual(dragHandle(line, "v1", { x: 100, y: 0 }, { x: 140, y: 38 }, { anchors: [{ x: 142, y: 40 }], tolerance: 5 }).pts, [0, 0, 142, 40]);
   // Moving the whole shape pulls a corner onto an anchor nearby.
   const moved = dragHandle(rect, "move", { x: 0, y: 0 }, { x: 10, y: 10 }, { anchors: [{ x: 12, y: 32 }], tolerance: 5 });
   assert.deepEqual(moved.box!.slice(0, 2), [62, 62]);
-  const tri: InkShape = { kind: "polygon", pts: [0, 0, 100, 0, 50, 80] };
+  const tri: InkFigure = { kind: "polygon", pts: [0, 0, 100, 0, 50, 80] };
   assert.deepEqual(dragHandle(tri, "v2", { x: 50, y: 80 }, { x: 60, y: 90 }).pts, [0, 0, 100, 0, 60, 90]);
-  assert.equal(shapeHandles(tri, 20).length, 5);
+  assert.equal(figureHandles(tri, 20).length, 5);
 });
 
 test("stored form: a pen stroke with `shape`; older versions keep the outline", () => {
-  const shape: InkShape = { kind: "rect", box: [50, 50, 100, 60, 0], fill: "#1c5fd6", dash: "dash", radius: 8 };
-  const stroke = withShape({ id: "r1", type: "pen", color: "#e03131", width: 2, points: [] }, shape);
+  const roundedRect: InkFigure = { kind: "rect", box: [50, 50, 100, 60, 0], fill: "#1c5fd6", dash: "dash", radius: 8 };
+  const stroke = withFigure({ id: "r1", type: "pen", color: "#e03131", width: 2, points: [] }, roundedRect);
   assert.ok(stroke.points.length > 12);
   const doc = parseInk(serializeInk({ format: "flowplan-ink", version: 1, unit: "pt", pages: { "1": [stroke] } }));
   assert.deepEqual(doc.pages["1"][0], stroke);
   // Junk in a shape: the stroke stays, without the shape.
   const junk = parseInk({ pages: { "1": [{ ...stroke, shape: { kind: "blob" } }] } });
-  assert.equal((junk.pages["1"][0] as InkStroke).shape, undefined);
-  assert.equal((junk.pages["1"][0] as InkStroke).points.length, stroke.points.length);
+  const fallback = junk.pages["1"][0];
+  assert.equal(fallback.type, "pen");
+  assert.equal(fallback.shape, undefined);
+  assert.equal(fallback.points.length, stroke.points.length);
   // A highlighter carries no shape.
-  assert.equal((parseInk({ pages: { "1": [{ ...stroke, type: "highlighter" }] } }).pages["1"][0] as InkStroke).shape, undefined);
-  assert.equal(cleanShape({ kind: "polygon", pts: [0, 0, 1, 1] }), undefined);
-  assert.equal(cleanShape({ kind: "star", box: [0, 0, 10, 10, 370], n: 50 })!.n, 12);
-  assert.equal(cleanShape({ kind: "star", box: [0, 0, 10, 10, 370] })!.box![4], 10);
+  const highlighter = parseInk({ pages: { "1": [{ ...stroke, type: "highlighter" }] } }).pages["1"][0];
+  assert.equal(highlighter.type, "highlighter");
+  assert.equal(highlighter.shape, undefined);
+  assert.equal(cleanFigure({ kind: "polygon", pts: [0, 0, 1, 1] }), undefined);
+  assert.equal(cleanFigure({ kind: "star", box: [0, 0, 10, 10, 370], n: 50 })!.n, 12);
+  assert.equal(cleanFigure({ kind: "star", box: [0, 0, 10, 10, 370] })!.box![4], 10);
   // The outline runs closed; arrow heads are drawn there and back.
-  const outline = shapeOutline({ kind: "line", pts: [0, 0, 100, 0], arrow: "both" });
+  const outline = figureOutline({ kind: "line", pts: [0, 0, 100, 0], arrow: "both" });
   assert.equal(outline.length, 2 + 3 + 4);
-  assert.equal(shapePoints({ kind: "rect", box: [0, 0, 10, 10, 0] }).length, 5 * 3);
+  assert.equal(figurePoints({ kind: "rect", box: [0, 0, 10, 10, 0] }).length, 5 * 3);
 });
 
 test("a save from a version without shapes gets them back when the stroke is unchanged", () => {
-  const shaped = withShape({ id: "r1", type: "pen", color: "#e03131", width: 2, points: [] }, { kind: "ellipse", box: [50, 50, 40, 40, 0], fill: "#2f9e44" });
-  const stored: InkDoc = { format: "flowplan-ink", version: 1, unit: "pt", pages: { s: [shaped] } };
-  const { shape: _shape, ...plain } = shaped;
-  void _shape;
+  const ellipseStroke = withFigure({ id: "r1", type: "pen", color: "#e03131", width: 2, points: [] }, { kind: "ellipse", box: [50, 50, 40, 40, 0], fill: "#2f9e44" });
+  const stored: InkDoc = { format: "flowplan-ink", version: 1, unit: "pt", pages: { s: [ellipseStroke] } };
+  const { shape: _discardedFigure, ...plain } = ellipseStroke;
   const old: InkDoc = { ...stored, pages: { s: [plain, { id: "n1", type: "pen", color: "#1f1f1f", width: 1, points: [0, 0, 0.5, 5, 5, 0.5] }] } };
-  const kept = keepShapes(stored, old);
-  assert.deepEqual((kept.pages.s[0] as InkStroke).shape, shaped.shape);
+  const kept = keepFigures(stored, old);
+  const restored = kept.pages.s[0];
+  assert.equal(restored.type, "pen");
+  assert.deepEqual(restored.shape, ellipseStroke.shape);
   assert.equal(kept.pages.s.length, 2);
   // Moved by the older version: stays a plain stroke at the new place.
   const moved = { ...plain, points: plain.points.map((v, i) => (i % 3 === 0 ? v + 10 : v)) };
-  assert.equal((keepShapes(stored, { ...stored, pages: { s: [moved] } }).pages.s[0] as InkStroke).shape, undefined);
-  assert.equal(keepShapes(null, old), old);
+  const relocated = keepFigures(stored, { ...stored, pages: { s: [moved] } }).pages.s[0];
+  assert.equal(relocated.type, "pen");
+  assert.equal(relocated.shape, undefined);
+  assert.equal(keepFigures(null, old), old);
   // Merging keeps shape edits as whole items.
-  const edited = withShape(shaped, { ...shaped.shape!, fill: "#7048e8" });
+  const edited = withFigure(ellipseStroke, { ...ellipseStroke.shape!, fill: "#7048e8" });
   const merged = mergeInk(stored, { ...stored, pages: { s: [edited] } }, stored);
-  assert.equal((merged.pages.s[0] as InkStroke).shape!.fill, "#7048e8");
+  const mergedStroke = merged.pages.s[0];
+  assert.equal(mergedStroke.type, "pen");
+  assert.equal(mergedStroke.shape!.fill, "#7048e8");
 });
 
 test("shapes move, scale, erase, hit and export like strokes", async () => {
-  const shaped = withShape({ id: "r1", type: "pen", color: "#e03131", width: 2, points: [] }, { kind: "rect", box: [50, 50, 100, 60, 0], fill: "#1c5fd6", dash: "dot" });
-  const [scaled] = transformItems([shaped], new Set(["r1"]), { scale: 2, ox: 0, oy: 0, dx: 5 }) as InkStroke[];
+  const rectStroke = withFigure({ id: "r1", type: "pen", color: "#e03131", width: 2, points: [] }, { kind: "rect", box: [50, 50, 100, 60, 0], fill: "#1c5fd6", dash: "dot" });
+  const [scaled] = transformItems([rectStroke], new Set(["r1"]), { scale: 2, ox: 0, oy: 0, dx: 5 });
+  assert.equal(scaled.type, "pen");
   assert.deepEqual(scaled.shape!.box, [105, 100, 200, 120, 0]);
   assert.equal(scaled.width, 4);
   assert.deepEqual(scaled.points.slice(0, 2), [5, 40]);
   // Filled: a tap inside hits; unfilled: only the outline.
-  assert.ok(hitItem(shaped, { x: 50, y: 50 }, 2));
-  assert.ok(!hitItem(toFreehand(shaped), { x: 50, y: 50 }, 2));
-  assert.deepEqual(itemBounds(shaped).w > 100, true);
+  assert.ok(hitItem(rectStroke, { x: 50, y: 50 }, 2));
+  assert.ok(!hitItem(toFreehand(rectStroke), { x: 50, y: 50 }, 2));
+  assert.deepEqual(itemBounds(rectStroke).w > 100, true);
   // The partial eraser leaves freehand pieces.
-  const pieces = erasePartial([shaped], [{ x: 50, y: 20 }], 5) as InkStroke[];
-  assert.ok(pieces.length >= 1 && pieces.every((p) => !p.shape));
-  const svg = inkSvg([shaped, withShape({ id: "l", type: "pen", color: "#1f1f1f", width: 1, points: [] }, { kind: "line", pts: [0, 0, 50, 50], arrow: "end" })], { width: 200, height: 200 });
+  const pieces = erasePartial([rectStroke], [{ x: 50, y: 20 }], 5);
+  assert.ok(pieces.length >= 1);
+  for (const piece of pieces) {
+    assert.equal(piece.type, "pen");
+    assert.ok(!piece.shape);
+  }
+  const svg = inkSvg([rectStroke, withFigure({ id: "l", type: "pen", color: "#1f1f1f", width: 1, points: [] }, { kind: "line", pts: [0, 0, 50, 50], arrow: "end" })], { width: 200, height: 200 });
   assert.match(svg, /fill="#1c5fd6" fill-opacity="0.25"/);
   assert.match(svg, /stroke-dasharray="0\.01 /);
   assert.equal(svg.match(/<path/g)!.length, 3);
   const pdf = await PDFDocument.create();
   const page = pdf.addPage([200, 200]);
-  await drawInk(inkPdfContext(pdf), page, [shaped], [1, 0, 0, -1, 0, 200]);
+  await drawInk(inkPdfContext(pdf), page, [rectStroke], [1, 0, 0, -1, 0, 200]);
   assert.ok((await pdf.save()).length > 500);
-  assert.equal(shapeParts({ kind: "star", box: [0, 0, 10, 10, 0], n: 6, inner: 0.5 }).body.length, 12);
+  assert.equal(figureParts({ kind: "star", box: [0, 0, 10, 10, 0], n: 6, inner: 0.5 }).body.length, 12);
 });
 
 test("ruler: edges, straightening along them, angles, scale in the paper's units", () => {
@@ -319,8 +333,8 @@ test("ruler: edges, straightening along them, angles, scale in the paper's units
 
 test("protractor: angles between lines through the zero point", () => {
   const segments = straightSegments([
-    withShape({ id: "a", type: "pen", color: "#1f1f1f", width: 1, points: [] }, { kind: "line", pts: [0, 100, 200, 100] }),
-    withShape({ id: "b", type: "pen", color: "#1f1f1f", width: 1, points: [] }, { kind: "line", pts: [100, 100, 150, 100 - 50 * Math.tan(Math.PI / 3)] }),
+    withFigure({ id: "a", type: "pen", color: "#1f1f1f", width: 1, points: [] }, { kind: "line", pts: [0, 100, 200, 100] }),
+    withFigure({ id: "b", type: "pen", color: "#1f1f1f", width: 1, points: [] }, { kind: "line", pts: [100, 100, 150, 100 - 50 * Math.tan(Math.PI / 3)] }),
     // A freehand straight stroke counts too; a curve does not.
     { id: "c", type: "pen", color: "#1f1f1f", width: 1, points: [0, 0, 0.5, 50, 1, 0.5, 100, 2, 0.5] },
     { id: "d", type: "pen", color: "#1f1f1f", width: 1, points: [0, 0, 0.5, 50, 40, 0.5, 100, 0, 0.5] },
@@ -344,49 +358,58 @@ test("compass: arcs without jumps, radius in millimetres", () => {
 });
 
 test("the lasso's selection moves, scales and turns shapes as shapes", () => {
-  const rect = withShape({ id: "r", type: "pen", color: "#1f1f1f", width: 2, points: [] }, { kind: "rect", box: [100, 100, 80, 40, 0], radius: 6 });
-  const line = withShape({ id: "l", type: "pen", color: "#1f1f1f", width: 2, points: [] }, { kind: "line", pts: [0, 0, 40, 0], arrow: "end" });
+  const rect = withFigure({ id: "r", type: "pen", color: "#1f1f1f", width: 2, points: [] }, { kind: "rect", box: [100, 100, 80, 40, 0], radius: 6 });
+  const line = withFigure({ id: "l", type: "pen", color: "#1f1f1f", width: 2, points: [] }, { kind: "line", pts: [0, 0, 40, 0], arrow: "end" });
   const ids = new Set(["r", "l"]);
   // Turned by 30° around (100, 100): the box keeps its size, the turn goes into its rotation.
-  const [r1, l1] = transformSelected([rect, line], ids, rotation(Math.PI / 6, { x: 100, y: 100 })) as InkStroke[];
+  const [r1, l1] = transformSelected([rect, line], ids, rotation(Math.PI / 6, { x: 100, y: 100 }));
+  assert.equal(r1.type, "pen");
+  assert.equal(l1.type, "pen");
   assert.deepEqual(r1.shape!.box, [100, 100, 80, 40, 30]);
   assert.equal(r1.shape!.radius, 6);
   assert.equal(r1.shape!.kind, "rect");
   assert.ok(l1.shape!.arrow === "end" && l1.shape!.pts!.length === 4);
   // The outline follows the shape.
-  assert.deepEqual(r1.points, withShape(r1, r1.shape!).points);
+  assert.deepEqual(r1.points, withFigure(r1, r1.shape!).points);
   // A corner drag scales the upright frame; a turned box takes the scale along its own axes.
   const box = { x: 60, y: 80, w: 80, h: 40 };
-  const [r2] = transformSelected([rect], new Set(["r"]), cornerScale(box, "se", { x: 220, y: 120 }, false)) as InkStroke[];
+  const [r2] = transformSelected([rect], new Set(["r"]), cornerScale(box, "se", { x: 220, y: 120 }, false));
+  assert.equal(r2.type, "pen");
   assert.deepEqual(r2.shape!.box, [140, 100, 160, 40, 0]);
   assert.equal(r2.shape!.radius, 6);
-  const [r3] = transformSelected([r1], new Set(["r"]), translation(10, -5)) as InkStroke[];
+  const [r3] = transformSelected([r1], new Set(["r"]), translation(10, -5));
+  assert.equal(r3.type, "pen");
   assert.deepEqual(r3.shape!.box, [110, 95, 80, 40, 30]);
   // Pinch: uniform scale and turn.
-  const pinched = affineShape({ kind: "ellipse", box: [0, 0, 20, 10, 0] }, pinchTransform([{ x: -10, y: 0 }, { x: 10, y: 0 }], [{ x: 0, y: -20 }, { x: 0, y: 20 }]));
+  const pinched = transformFigure({ kind: "ellipse", box: [0, 0, 20, 10, 0] }, pinchTransform([{ x: -10, y: 0 }, { x: 10, y: 0 }], [{ x: 0, y: -20 }, { x: 0, y: 20 }]));
   assert.deepEqual(pinched.box, [0, 0, 40, 20, 90]);
   // Width steps redraw the outline (arrow heads depend on the width).
-  const [wide] = setItemsWidth([line], new Set(["l"]), 2) as InkStroke[];
+  const [wide] = setItemsWidth([line], new Set(["l"]), 2);
+  assert.equal(wide.type, "pen");
   assert.ok(wide.shape && wide.width !== line.width);
-  assert.deepEqual(wide.points, withShape(wide, wide.shape!).points);
+  assert.deepEqual(wide.points, withFigure(wide, wide.shape!).points);
 });
 
 test("one picking for lasso taps and the shape tool; eraser kinds and shapes", () => {
-  const rect = withShape({ id: "r", type: "pen", color: "#1f1f1f", width: 2, points: [] }, { kind: "rect", box: [100, 100, 80, 40, 0] });
+  const rect = withFigure({ id: "r", type: "pen", color: "#1f1f1f", width: 2, points: [] }, { kind: "rect", box: [100, 100, 80, 40, 0] });
   const stroke: InkStroke = { id: "s", type: "pen", color: "#1f1f1f", width: 2, points: [60, 80, 0.5, 140, 80, 0.5] };
   const mark: InkStroke = { id: "h", type: "highlighter", color: "#ffd43b", width: 12, points: [60, 120, 0.5, 140, 120, 0.5] };
   const items = [rect, stroke, mark];
   // The stroke lies on the rectangle's top edge and on top of it: the lasso takes it, the shape tool the shape.
   assert.equal(itemAt(items, { x: 100, y: 80 }, 4), "s");
-  assert.equal(itemAt(items, { x: 100, y: 80 }, 4, isShape), "r");
-  assert.equal(itemAt(items, { x: 100, y: 100 }, 4, isShape), null);
+  assert.equal(itemAt(items, { x: 100, y: 80 }, 4, isFigure), "r");
+  assert.equal(itemAt(items, { x: 100, y: 100 }, 4, isFigure), null);
   const path = [{ x: 140, y: 100 }];
   // Whole strokes: the shape goes as a whole.
   assert.deepEqual(eraseWith(items, path, "stroke", 3).map((i) => i.id), ["s", "h"]);
   // Highlighter only: the shape stays.
   assert.equal(eraseWith(items, path, "highlighter", 3), items);
   // Parts: what is left of the shape is freehand.
-  const parts = eraseWith(items, path, "partial", 3) as InkStroke[];
+  const parts = eraseWith(items, path, "partial", 3);
   const rest = parts.filter((i) => i.id !== "s" && i.id !== "h");
-  assert.ok(rest.length >= 1 && rest.every((i) => !i.shape && i.type === "pen"));
+  assert.ok(rest.length >= 1);
+  for (const piece of rest) {
+    assert.equal(piece.type, "pen");
+    assert.ok(!piece.shape);
+  }
 });

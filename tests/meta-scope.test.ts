@@ -2,6 +2,8 @@
 // names per scope, visibility and rights per space, promoting and demoting
 // with their references, moving pages with map/copy/remove (nothing lost
 // silently), templates of one space used in another, and the API.
+import { z } from "zod";
+import { createdResult } from "./helpers/created-result";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
@@ -20,10 +22,10 @@ const { contextOf, inScope, parseSearchTokens } = await import("../modules/docum
 const { choiceFor, defaultChoice, metaKey, planFrom } = await import("../modules/document-model/meta-scope");
 const { commandActionNames } = await import("../modules/api/openapi");
 
-async function account(name: string) {
+async function account(name: string): Promise<Identity> {
   const uid = id();
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${name}@example.test`);
-  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" } as Identity;
+  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" };
 }
 const owner = await account("Olga"),
   editor = await account("Emil"),
@@ -31,19 +33,22 @@ const owner = await account("Olga"),
   outsider = await account("Otto");
 const wid = await createWorkspace(owner.id, "Agentur");
 for (const u of [editor, manager, outsider]) await run("INSERT INTO members VALUES(?,?,?)", wid, u.id, "editor");
-type Result = { id: string } & Record<string, unknown>;
-const act = async (input: Record<string, unknown>, as = owner) => (await command(as, input)) as Result;
+const act = async <Input extends { action: string }>(input: Input, as = owner) => await command(as, input);
 // Space A (team, managed by Mia), space B (team), space P (private, Olga's).
-const spaceA = (await act({ action: "space.create", workspaceId: wid, name: "Vertrieb" }, manager)).id;
-const spaceB = (await act({ action: "space.create", workspaceId: wid, name: "Entwicklung" })).id;
-const spaceP = (await act({ action: "space.create", workspaceId: wid, name: "Geheim", private: true })).id;
-const page = async (title: string, spaceId: string, kind = "document", as = owner) => (await act({ action: "page.create", workspaceId: wid, spaceId, title, kind }, as)).id;
-const meta = async (pageId: string) => ((await pageData(owner, pageId)) as { properties?: { tags: string[]; values: Record<string, unknown> } }).properties!;
+const spaceA = createdResult(await act({ action: "space.create", workspaceId: wid, name: "Vertrieb" }, manager)).id;
+const spaceB = createdResult(await act({ action: "space.create", workspaceId: wid, name: "Entwicklung" })).id;
+const spaceP = createdResult(await act({ action: "space.create", workspaceId: wid, name: "Geheim", private: true })).id;
+const page = async (title: string, spaceId: string, kind = "document", as = owner) => createdResult(await act({ action: "page.create", workspaceId: wid, spaceId, title, kind }, as)).id;
+const meta = async (pageId: string) => {
+  const data = await pageData(owner, pageId);
+  assert.ok("properties" in data && data.properties);
+  return data.properties;
+};
 const tagRow = async (tagId: string) => await one<{ name: string; space_id: string | null }>("SELECT name,space_id FROM page_tags WHERE id=?", tagId);
 const tagsNamed = async (name: string) => await all<{ id: string; space_id: string | null }>("SELECT id,space_id FROM page_tags WHERE workspace_id=? AND lower(name)=lower(?)", wid, name);
-const tag = async (name: string, spaceId: string | null, as = owner) => (await act({ action: "tag.save", workspaceId: wid, name, spaceId }, as)).id;
+const tag = async (name: string, spaceId: string | null, as = owner) => createdResult(await act({ action: "tag.save", workspaceId: wid, name, spaceId }, as)).id;
 const property = async (name: string, type: string, spaceId: string | null, options: string[] = [], as = owner) =>
-  (await act({ action: "property.save", workspaceId: wid, name, type, options, spaceId }, as)).id;
+  createdResult(await act({ action: "property.save", workspaceId: wid, name, type, options, spaceId }, as)).id;
 
 test("schema 91: existing tags, definitions and templates stay workspace-wide; per-scope unique indexes", async () => {
   // A database as it was before #136 (schema 82): no space_id, unique names per workspace.
@@ -60,8 +65,8 @@ test("schema 91: existing tags, definitions and templates stay workspace-wide; p
   migrateMetaScopes(old);
   migrateMetaScopes(old); // idempotent
   for (const table of ["page_tags", "page_property_defs", "templates"])
-    assert.equal((old.prepare(`SELECT space_id FROM ${table}`).get() as { space_id: string | null }).space_id, null, table);
-  const indexes = (old.prepare("SELECT name FROM sqlite_master WHERE type='index'").all() as { name: string }[]).map((i) => i.name);
+    assert.equal(z.object({ space_id: z.string().nullable() }).parse(old.prepare(`SELECT space_id FROM ${table}`).get()).space_id, null, table);
+  const indexes = z.array(z.object({ name: z.string() })).parse(old.prepare("SELECT name FROM sqlite_master WHERE type='index'").all()).map((i) => i.name);
   assert.ok(!indexes.includes("page_tags_name") && indexes.includes("page_tags_scope_name"));
   // Same name in two spaces: fine; twice in one scope: refused.
   old.exec("INSERT INTO spaces VALUES('a'),('b')");
@@ -176,7 +181,7 @@ test("promoting and demoting with references: block, copy, remove, merge", async
     inB = await page("Kunde B", spaceB);
   await act({ action: "page.properties", pageId: inA, addTags: [kunde] });
   await act({ action: "page.properties", pageId: inB, addTags: [kunde] });
-  const usage = (await act({ action: "meta.usage", workspaceId: wid, kind: "tag", id: kunde, spaceId: spaceA })) as unknown as { usage: { spaceId: string; pages: number }[] };
+  const usage = z.object({ usage: z.array(z.object({ spaceId: z.string(), pages: z.number() })) }).parse(await act({ action: "meta.usage", workspaceId: wid, kind: "tag", id: kunde, spaceId: spaceA }));
   assert.deepEqual(usage.usage.map((u) => [u.spaceId, u.pages]), [[spaceB, 1]]);
   // Demote to A: blocked while B uses it …
   await assert.rejects(async () => await act({ action: "tag.scope", workspaceId: wid, tagId: kunde, spaceId: spaceA }), /außerhalb des Zielbereichs/);
@@ -211,13 +216,13 @@ test("moving pages: check, refusal without a choice, map / copy / remove, record
   const kunde = (await tagsNamed("Kunde"))[0].id;
   const root = await page("Projekt X", spaceA);
   await act({ action: "page.properties", pageId: root, addTags: [urgentA, kunde, "Lead"], values: { Phase: "Offen", Region: "Nord" } });
-  const db = (await act({ action: "page.create", workspaceId: wid, spaceId: spaceA, parentId: root, title: "Aufgaben", kind: "database" })).id;
+  const db = createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: spaceA, parentId: root, title: "Aufgaben", kind: "database" })).id;
   const d = await database(db);
-  await act({ action: "database.update", pageId: db, version: d.version, fields: [...d.fields, { id: "themen", name: "Themen", type: "multiselect", tagOptions: true, options: [] } as Field], views: d.views });
-  const row = (await act({ action: "row.create", pageId: db, cells: { [d.fields[0].id]: "Eins", themen: ["Lead", "Kunde"] } })).id;
-  const cells = async () => JSON.parse((await one<{ cells: string }>("SELECT cells FROM rows WHERE id=?", row))!.cells).themen;
+  await act({ action: "database.update", pageId: db, version: d.version, fields: [...d.fields, { id: "themen", name: "Themen", type: "multiselect", tagOptions: true, options: [] } satisfies Field], views: d.views });
+  const row = createdResult(await act({ action: "row.create", pageId: db, cells: { [d.fields[0].id]: "Eins", themen: ["Lead", "Kunde"] } })).id;
+  const cells = async () => z.object({ themen: z.array(z.string()) }).parse(JSON.parse((await one<{ cells: string }>("SELECT cells FROM rows WHERE id=?", row))!.cells)).themen;
   // What moving to B brings: A's tags and definitions, not the workspace's.
-  const check = (await act({ action: "page.moveCheck", pageId: root, spaceId: spaceB })) as unknown as { foreign: { kind: string; id: string; name: string; sameName: string | null; records: number }[] };
+  const check = z.object({ foreign: z.array(z.object({ kind: z.string(), id: z.string(), name: z.string(), sameName: z.string().nullable(), records: z.number() })) }).parse(await act({ action: "page.moveCheck", pageId: root, spaceId: spaceB }));
   const names = check.foreign.map((f) => `${f.kind}:${f.name}`).sort();
   assert.deepEqual(names, ["property:Phase", "property:Region", "tag:Lead", "tag:Urgent"]);
   assert.equal(check.foreign.find((f) => f.name === "Urgent")?.sameName, urgentB);
@@ -273,28 +278,28 @@ test("templates: scope on saving, workspace templates without a space's tags, us
   const urgentB = (await tagsNamed("urgent")).find((t) => t.space_id === spaceB)!.id;
   await act({ action: "page.properties", pageId: source, addTags: [urgentA, "Kunde", "Lead"], values: { Phase: "Offen" } });
   // By default for the page's space; only visible to who may open it.
-  const own = (await act({ action: "template.save", pageId: source, name: "Angebot A" }, editor)).id;
+  const own = createdResult(await act({ action: "template.save", pageId: source, name: "Angebot A" }, editor)).id;
   assert.equal((await one<{ space_id: string }>("SELECT space_id FROM templates WHERE id=?", own))?.space_id, spaceA);
-  const listed = (await listPageTemplates(editor, wid)).find((t) => t.id === own) as unknown as { space_id: string; space_name: string };
+  const listed = (await listPageTemplates(editor, wid)).find((t) => t.id === own);
+  assert.ok(listed);
   assert.deepEqual([listed.space_id, listed.space_name], [spaceA, "Vertrieb"]);
   // For the whole workspace: owners only, and without the space's tags.
   await assert.rejects(async () => await act({ action: "template.save", pageId: source, name: "Global", spaceId: null }, editor), /Eigentümer/);
   await assert.rejects(async () => await act({ action: "template.save", pageId: source, name: "Global", spaceId: null }), /#Urgent/);
-  const global = (await act({ action: "template.save", pageId: source, name: "Global", spaceId: null, spaceMeta: "remove" })).id;
-  const payload = JSON.parse((await one<{ payload: string }>("SELECT payload FROM templates WHERE id=?", global))!.payload);
+  const global = createdResult(await act({ action: "template.save", pageId: source, name: "Global", spaceId: null, spaceMeta: "remove" })).id;
+  const payload = z.object({ meta: z.object({ tags: z.array(z.object({ name: z.string() })) }) }).parse(JSON.parse((await one<{ payload: string }>("SELECT payload FROM templates WHERE id=?", global))!.payload));
   assert.deepEqual(payload.meta.tags.map((t: { name: string }) => t.name), ["Kunde"]);
   // Private space templates stay hidden from those who cannot open it.
   const secretPage = await page("Geheimvorlage", spaceP);
-  const secret = (await act({ action: "template.save", pageId: secretPage, name: "Geheim" })).id;
+  const secret = createdResult(await act({ action: "template.save", pageId: secretPage, name: "Geheim" })).id;
   assert.ok(!(await listPageTemplates(editor, wid)).some((t) => t.id === secret));
   await assert.rejects(async () => await act({ action: "page.create", workspaceId: wid, spaceId: spaceB, title: "x", templateId: secret }, editor), /anderen Bereichs/);
   // Used in B: Urgent → B's (same name), Lead copied, Phase removed.
-  const deps = (await act({ action: "template.dependencies", workspaceId: wid, templateId: own, spaceId: spaceB })) as unknown as {
-    items: { id: string; name: string; sameName: string | null }[];
-  };
+  const dependencies = z.object({ items: z.array(z.object({ id: z.string(), name: z.string(), sameName: z.string().nullable() })) });
+  const deps = dependencies.parse(await act({ action: "template.dependencies", workspaceId: wid, templateId: own, spaceId: spaceB }));
   assert.deepEqual(deps.items.map((i) => i.id).sort(), ["property:phase", "tag:lead", "tag:urgent"]);
   assert.equal(deps.items.find((i) => i.name === "Urgent")?.sameName, urgentB);
-  const made = (await act({
+  const made = createdResult(await act({
     action: "page.create",
     workspaceId: wid,
     spaceId: spaceB,
@@ -307,17 +312,17 @@ test("templates: scope on saving, workspace templates without a space's tags, us
   assert.deepEqual((await meta(made)).tags.sort(), [urgentB, (await tagsNamed("Kunde"))[0].id, leadCopy].sort());
   assert.deepEqual((await meta(made)).values, {});
   // Without a plan: the same-named ones, else copies (Phase: B's is text, so a copy).
-  const auto = (await act({ action: "page.create", workspaceId: wid, spaceId: spaceB, title: "Auto", templateId: own })).id;
+  const auto = createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: spaceB, title: "Auto", templateId: own })).id;
   const values = await mapAsync(Object.entries((await meta(auto)).values), async ([pid, value]) => ({ value, ...(await one<{ name: string; space_id: string; type: string }>("SELECT name,space_id,type FROM page_property_defs WHERE id=?", pid)) }));
   assert.equal(values.length, 1);
   assert.match(values[0].name!, /^Phase \(/);
   assert.deepEqual([values[0].space_id, values[0].type, values[0].value], [spaceB, "select", "Offen"]);
   assert.ok((await meta(auto)).tags.includes((await tagsNamed("Lead")).find((t) => t.space_id === spaceB)!.id));
   // A copy of the template for B, its tags resolved there.
-  const copied = (await act({ action: "template.copy", workspaceId: wid, templateId: own, spaceId: spaceB, meta: "auto" }, editor)).id;
+  const copied = createdResult(await act({ action: "template.copy", workspaceId: wid, templateId: own, spaceId: spaceB, meta: "auto" }, editor)).id;
   assert.equal((await one<{ space_id: string }>("SELECT space_id FROM templates WHERE id=?", copied))?.space_id, spaceB);
   assert.deepEqual(
-    ((await act({ action: "template.dependencies", workspaceId: wid, templateId: copied, spaceId: spaceB })) as unknown as { items: unknown[] }).items,
+    (dependencies.parse(await act({ action: "template.dependencies", workspaceId: wid, templateId: copied, spaceId: spaceB }))).items,
     [],
   );
   // Promoting a space template: refused while it uses the space's tags.
@@ -337,19 +342,19 @@ test("copies of pages into another space bring their space's tags along by name"
   const urgentA = (await tagsNamed("urgent")).find((t) => t.space_id === spaceA)!.id;
   const original = await page("Original", spaceA);
   await act({ action: "page.properties", pageId: original, addTags: [urgentA, "Kunde"] });
-  const copy = (await act({ action: "page.duplicate", pageId: original })).id;
+  const copy = createdResult(await act({ action: "page.duplicate", pageId: original })).id;
   assert.deepEqual((await meta(copy)).tags.sort(), (await meta(original)).tags.sort());
 });
 
 test("the API lists the scope actions", () => {
   for (const action of ["tag.scope", "property.scope", "meta.usage", "page.moveCheck", "template.copy", "template.dependencies"])
-    assert.ok((commandActionNames as readonly string[]).includes(action), action);
+    assert.ok(commandActionNames.some((name) => name === action), action);
 });
 
 test("a space deleted for good leaves its templates to their creators, privately", async () => {
-  const gone = (await act({ action: "space.create", workspaceId: wid, name: "Weg" })).id;
+  const gone = createdResult(await act({ action: "space.create", workspaceId: wid, name: "Weg" })).id;
   const source = await page("Vorlagenquelle", gone);
-  const kept = (await act({ action: "template.save", pageId: source, name: "Bleibt" }, editor)).id;
+  const kept = createdResult(await act({ action: "template.save", pageId: source, name: "Bleibt" }, editor)).id;
   const version = async () => (await one<{ version: number }>("SELECT version FROM spaces WHERE id=?", gone))!.version;
   await act({ action: "space.delete", spaceId: gone, version: await version(), confirmName: "Weg" });
   await act({ action: "space.purge", spaceId: gone, version: await version(), confirmName: "Weg" });

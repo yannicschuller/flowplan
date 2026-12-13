@@ -90,7 +90,7 @@ export function visibleViewTabs<V extends { id: string }>(
   views: V[],
   activeId: string,
   max = MAX_VIEW_TABS,
-): { shown: V[]; more: V[] } {
+) {
   if (views.length <= max) return { shown: views, more: [] };
   const shown = views.slice(0, max);
   const active = views.find((v) => v.id === activeId);

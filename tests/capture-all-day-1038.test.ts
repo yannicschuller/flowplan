@@ -8,12 +8,14 @@
 // Against the local CalDAV mock (tests/caldav-server-mock.ts), 127.0.0.1 only.
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
+import { z } from "zod";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { randomBytes } from "node:crypto";
 import type { Field, Identity, View } from "../modules/shared/types";
 import { CalDavMock } from "./caldav-server-mock";
+import { createdResult } from "./helpers/created-result";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-capture-all-day-"));
 process.env.APP_URL = "https://flowplan.test";
@@ -33,10 +35,10 @@ sync.calendarSyncTesting({ sleep: async () => {} });
 
 const uid = id();
 await run("INSERT INTO users(id,subject,name,email,locale) VALUES(?,?,?,?,'de')", uid, uid, "owner", "owner@test.invalid");
-const owner: Identity = { id: uid, name: "owner", email: "owner@test.invalid", groups: [], isAdmin: false, disabled: 0, created_at: "" } as Identity;
+const owner: Identity = { id: uid, name: "owner", email: "owner@test.invalid", groups: [], isAdmin: false, disabled: 0, created_at: "" } satisfies Identity;
 const wid = await createWorkspace(owner.id, "Capture");
 const sid = (await bootstrap(owner, wid)).spaces[0].id;
-const act = async (body: Record<string, unknown>): Promise<any> => await command(owner, body);
+const act = async <Input extends { action: string }>(body: Input): Promise<any> => await command(owner, body);
 const TODAY = new Date().toISOString().slice(0, 10);
 const shift = (n: number) => {
   const d = new Date(`${TODAY}T00:00:00Z`);
@@ -44,8 +46,8 @@ const shift = (n: number) => {
   return d.toISOString().slice(0, 10);
 };
 const compact = (day: string) => day.replace(/-/g, "");
-const cells = async (rowId: string) => JSON.parse((await one<{ cells: string }>("SELECT cells FROM rows WHERE id=?", rowId))!.cells) as Record<string, unknown>;
-const save = (body: Record<string, unknown>) => withContentLocale("en", () => D.desktopCaptureSave(owner, { today: TODAY, timeZone: "Europe/Berlin", locale: "en", ...body }));
+const cells = async (rowId: string) => z.record(z.string(), z.json()).parse(JSON.parse((await one<{ cells: string }>("SELECT cells FROM rows WHERE id=?", rowId))!.cells));
+const save = <Input extends { text: string }>(body: Input) => withContentLocale("en", () => D.desktopCaptureSave(owner, { today: TODAY, timeZone: "Europe/Berlin", locale: "en", ...body }));
 
 // Throwaway credentials, made up for this run.
 const username = `anna${randomBytes(3).toString("hex")}`;
@@ -56,10 +58,10 @@ after(async () => await mock.stop());
 mock.addCalendar("deadlines", { name: "Fristen" });
 mock.addCalendar("single", { name: "Einzeln" });
 mock.addCalendar("tasks2", { name: "Aufgaben-Kalender" });
-const connectionId = (await sync.connectCalDav(owner, { url: mock.origin, username, password })).id as string;
+const connectionId = (await sync.connectCalDav(owner, { url: mock.origin, username, password })).id;
 
 async function makeDatabase(title: string, fields: Field[], view?: Partial<View>) {
-  const pageId = (await act({ action: "page.create", workspaceId: wid, spaceId: sid, kind: "database", title })).id as string;
+  const pageId = createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: sid, kind: "database", title })).id;
   const current = await database(pageId);
   const views = view ? [...current.views, { id: "cal", name: "Kalender", type: "calendar", filters: [], sorts: [], calendar: { mode: "month", timeZone: "Europe/Berlin" }, ...view }] : current.views;
   await act({ action: "database.update", pageId, version: current.version, fields, views });
@@ -72,7 +74,7 @@ async function pushedIcs(rowId: string, calendar: string) {
   return mock.event(calendar, item.event_id.split("/").pop()!)!.ics.replace(/\r\n /g, "");
 }
 const map = async (pageId: string, calendar: string, viewId = "cal") =>
-  (await act({ action: "calendarSync.map", connectionId, pageId, viewId, calendarId: mock.calendarUrl(calendar), calendarName: calendar })).id as string;
+  createdResult(await act({ action: "calendarSync.map", connectionId, pageId, viewId, calendarId: mock.calendarUrl(calendar), calendarName: calendar })).id;
 
 test("Quick Capture \"task tomorrow\" into Start/End with calendar sync: the end is the same day, the event all-day", async () => {
   const pageId = await makeDatabase(
@@ -113,8 +115,8 @@ test("Quick Capture \"task tomorrow\" into Start/End with calendar sync: the end
   assert.deepEqual([longer.start, longer.end], [shift(1), shift(4)]);
   // The apps' capture with a day (capture.note's `due`): the same.
   const { widgetAction } = await import("../modules/mobile/mobile-widget-actions");
-  const note = (await withContentLocale("en", () => widgetAction(owner, { action: "capture.note", targetId: pageId, title: "From the phone", due: shift(2) }))) as { rowId: string };
-  const fromPhone = await cells(note.rowId);
+  const note = await withContentLocale("en", () => widgetAction(owner, { action: "capture.note", targetId: pageId, title: "From the phone", due: shift(2) }));
+  const fromPhone = await cells(z.string().parse(note.rowId));
   assert.deepEqual([fromPhone.start, fromPhone.end], [shift(2), shift(2)]);
 });
 
@@ -161,7 +163,7 @@ test("a database with a single date property: only that date, still an all-day e
 });
 
 test("My tasks into a task database whose calendar has an end property: the same day as both ends", async () => {
-  const pageId = (await act({ action: "page.create", workspaceId: wid, spaceId: sid, kind: "database", title: "Projekt", databaseKind: "tasks" })).id as string;
+  const pageId = createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: sid, kind: "database", title: "Projekt", databaseKind: "tasks" })).id;
   const current = await database(pageId);
   const due = current.fields.find((f) => f.type === "date")!;
   await act({

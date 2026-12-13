@@ -4,6 +4,8 @@
 // code as a helpful text (modules/calls/ui/call-extras.tsx noticeText) –
 // never the browser's own English ("Permission denied"). Pure
 // (tests/call-media-errors.test.ts).
+import { z } from "zod";
+
 export type MediaKind = "microphone" | "camera" | "screen";
 export type MediaProblem = "denied" | "missing" | "busy" | "failed";
 // Where the page runs: the desktop app, and whether that app knows calls
@@ -14,9 +16,11 @@ const PREFIX = "media:";
 
 // The notice code of a failed start, or null when nothing went wrong worth
 // saying (the person cancelled the screen picker).
-export function mediaNoticeCode(kind: MediaKind, error: unknown, env: MediaEnv): string | null {
-  const name = (error as { name?: unknown })?.name;
-  const message = String((error as { message?: unknown })?.message ?? "");
+const mediaFailure = z.custom<{ name?: unknown; message?: unknown }>((value) => z.util.isObject(value) || Array.isArray(value) || z.function().safeParse(value).success);
+export function mediaNoticeCode(kind: MediaKind, error: Parameters<typeof mediaFailure.safeParse>[0], env: MediaEnv): string | null {
+  const failure = mediaFailure.safeParse(error).data;
+  const name = failure?.name;
+  const message = String(failure?.message ?? "");
   let problem: MediaProblem;
   if (name === "AbortError") return null;
   if (name === "NotAllowedError" || name === "SecurityError" || name === "PermissionDeniedError") {
@@ -37,13 +41,13 @@ type T = (de: string, en: string) => string;
 // The text of a media notice code, or null for any other notice.
 export function mediaNoticeText(t: T, code: string): string | null {
   if (!code.startsWith(PREFIX)) return null;
-  const [kind, problem, update] = code.slice(PREFIX.length).split(":") as [MediaKind, MediaProblem, string | undefined];
+  const [kind, problem, update] = code.slice(PREFIX.length).split(":");
   const text = problemText(t, kind, problem);
   if (!text) return null;
   return update === "update" ? `${text} ${t("Aktualisiere die Desktop-App, um Kamera und Bildschirm zu teilen.", "Update the desktop app to share your camera and screen.")}` : text;
 }
 
-function problemText(t: T, kind: MediaKind, problem: MediaProblem): string | null {
+function problemText(t: T, kind: string, problem: string | undefined): string | null {
   if (kind === "microphone") {
     if (problem === "denied")
       return t(

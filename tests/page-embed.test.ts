@@ -5,9 +5,11 @@
 // Markdown export's Obsidian syntax, backlinks, published pages and copies.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { z } from "zod";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { createdResult } from "./helpers/created-result";
 import type { Identity } from "../modules/shared/types";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-page-embed-"));
 process.env.APP_URL = "https://flowplan.example.test";
@@ -27,10 +29,10 @@ const { enterContentLocale } = await import("../modules/platform/content-locale"
 // German texts expected: content outside of a request in German, not in the default language.
 enterContentLocale("de");
 
-async function account(name: string) {
+async function account(name: string): Promise<Identity> {
   const uid = id();
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${name}@example.test`);
-  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" } as Identity;
+  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" };
 }
 const anna = await account("Anna"),
   ben = await account("Ben"),
@@ -39,11 +41,10 @@ const wid = await createWorkspace(anna.id, "Agentur");
 await run("INSERT INTO members VALUES(?,?,?)", wid, ben.id, "editor");
 // Olga has a workspace of her own, not Anna's.
 await createWorkspace(olga.id, "Anderswo");
-type Result = { id: string } & Record<string, unknown>;
-const act = async (input: Record<string, unknown>, as = anna) => (await command(as, input)) as Result;
+const act = async <Input extends { action: string }>(input: Input, as = anna) => await command(as, input);
 const team = (await bootstrap(anna, wid)).spaces[0].id;
-const secret = (await act({ action: "space.create", workspaceId: wid, name: "Leitung", private: true })).id;
-const page = async (title: string, spaceId = team, kind = "document") => (await act({ action: "page.create", workspaceId: wid, spaceId, title, kind })).id;
+const secret = createdResult(await act({ action: "space.create", workspaceId: wid, name: "Leitung", private: true })).id;
+const page = async (title: string, spaceId = team, kind = "document") => createdResult(await act({ action: "page.create", workspaceId: wid, spaceId, title, kind })).id;
 const sync = async (pageId: string, html: string, as = anna) => {
   const generation = String((await one<{ generation: string }>("SELECT generation FROM documents WHERE page_id=?", pageId))!.generation);
   await run("UPDATE documents SET state=NULL,html='' WHERE page_id=?", pageId);
@@ -68,14 +69,25 @@ const gone = await page("Gelöscht");
 await act({ action: "page.delete", pageId: gone });
 const board = await page("Tafel", team, "whiteboard");
 
+const embedDocument = z.object({
+  content: z.array(z.object({ type: z.string(), attrs: z.object({
+    pageId: z.string().optional(), sectionId: z.string().optional(), heading: z.string().optional(),
+  }).optional() })),
+});
+function assertDocument(json: ReturnType<typeof htmlJson>): asserts json is z.infer<typeof embedDocument> {
+  embedDocument.parse(json);
+}
+
 test("stored as a div with the source's address: schema, sanitizer and block ids keep it", () => {
   const html = embed(handbook, "h-setup", "Einrichtung");
   const clean = cleanHtml(`<p>a</p>${html}`);
   assert.ok(clean.includes(`data-page-embed="/#page=${handbook}"`), clean);
   assert.ok(clean.includes('data-embed-block="h-setup"') && clean.includes('data-embed-heading="Einrichtung"') && clean.includes('data-embed-v="1"'));
   // Through the editor's schema and back (Yjs and undo use the same nodes).
-  const json = htmlJson(clean) as { content: { type: string; attrs: Record<string, unknown> }[] };
-  const node = json.content.find((n) => n.type === "pageEmbed")!;
+  const json = htmlJson(clean);
+  assertDocument(json);
+  const node = json.content.find((n) => n.type === "pageEmbed");
+  assert.ok(node?.attrs);
   assert.deepEqual({ pageId: node.attrs.pageId, sectionId: node.attrs.sectionId, heading: node.attrs.heading }, { pageId: handbook, sectionId: "h-setup", heading: "Einrichtung" });
   // The block's own id (block links) is another attribute.
   assert.ok(cleanHtml(jsonHtml(htmlJson(clean.replace("<div ", '<div data-block-id="own1" ')))).includes('data-block-id="own1"'));
@@ -187,7 +199,7 @@ test("exports show the content inline, at most two levels deep, and never loop",
   const loop = await expandPageEmbeds(anna, d, await stored(d));
   assert.ok(loop.includes("<p>a</p>") && loop.includes("<p>b</p>") && !loop.includes("<p>c</p>"));
   // Unexpanded (Word, Jira, Confluence fall back to a note).
-  assert.match(documentXhtml(embed(handbook), { link: () => null } as never), /Eingebettete Seite \(nur in K-Note\)/);
+  assert.match(documentXhtml(embed(handbook), { url: () => null, image: () => null }), /Eingebettete Seite \(nur in K-Note\)/);
 });
 
 test("Markdown: Obsidian's ![[Title#Section]], which the Obsidian import reads back", () => {

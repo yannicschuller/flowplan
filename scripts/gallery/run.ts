@@ -225,7 +225,7 @@ async function main() {
     const api = await request.newContext({
       baseURL: origin,
       extraHTTPHeaders: { "Accept-Language": LANGUAGE.acceptLanguage },
-      ...(session ? { storageState: session.storageState } : {}),
+      ...(!!session && { storageState: session.storageState }),
     });
     if (!session) console.log(`Seeding the gallery account on ${origin} …`);
     const ids: Ids = session ? session.ids : await seedGallery(api, origin!, { fresh: !options.url, dataDir: server?.data });
@@ -295,7 +295,7 @@ async function main() {
       const phone = variant.device === "phone";
       const context = await (await liveBrowser()).newContext({
         ...(phone ? PHONE : DESKTOP),
-        ...(scene.viewport ? { viewport: scene.viewport } : {}),
+        ...(!!scene.viewport && { viewport: scene.viewport }),
         colorScheme: variant.theme,
         reducedMotion: "reduce",
         locale: LANGUAGE.locale,

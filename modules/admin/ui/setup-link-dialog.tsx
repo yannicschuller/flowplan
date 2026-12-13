@@ -20,6 +20,7 @@
 // Signed out, the link waits for the sign-in (modules/ui/page-location.ts
 // loginReturnPath).
 import { useMemo, useState } from "react";
+import { errorMessage } from "@/modules/platform/error-message";
 import { EyeSlash } from "@phosphor-icons/react";
 import { decodeSetupConfig, personPart, type SetupConfig, type SetupLinkError } from "@/modules/feature-modules/feature-assistant/setup-link";
 import { featureBlock } from "@/modules/feature-modules/feature-blocks";
@@ -34,7 +35,7 @@ import { FEATURE_ICONS, blockLabel, contentPhrase, contentWarning, useFeatureCou
 import { FeatureAssistantDialog, setupSourceText } from "@/modules/feature-modules/ui/feature-assistant";
 
 type T = (de: string, en: string) => string;
-type Mutate = (b: Record<string, unknown>) => Promise<unknown>;
+type Mutate = Parameters<typeof useFeatureCounts>[0];
 
 export function setupErrorText(t: T, error: SetupLinkError): string {
   switch (error.code) {
@@ -130,7 +131,7 @@ function PersonNote({ config, mutate, onClose }: { config: SetupConfig; mutate: 
       showToast({ text: n === 1 ? t("1 Funktion für dich ausgeblendet.", "1 feature hidden for you.") : t(`${n} Funktionen für dich ausgeblendet.`, `${n} features hidden for you.`) });
       onClose();
     } catch (e) {
-      setError((e as Error).message);
+      setError(errorMessage(e) ?? "");
     } finally {
       setBusy(false);
     }
@@ -176,7 +177,7 @@ function PersonNote({ config, mutate, onClose }: { config: SetupConfig; mutate: 
           {t("Schließen", "Close")}
         </button>
         {part.newlyHidden.length > 0 && (
-          <button type="button" className="button primary" disabled={busy} onClick={() => void apply()}>
+          <button type="button" className="button primary" disabled={busy} onClick={apply}>
             <EyeSlash size={15} aria-hidden /> {t("Für mich ausblenden", "Hide for me")}
           </button>
         )}

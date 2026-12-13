@@ -1,6 +1,8 @@
 "use client";
 import { formatDateTime } from "@/modules/ui/clock";
-import { useEffect, useState } from "react";
+import { useCallback, useState } from "react";
+import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
+import { errorMessage } from "@/modules/platform/error-message";
 import { Copy, GithubLogo, Plus, Trash } from "@phosphor-icons/react";
 import { LOCALE_TAG } from "@/modules/i18n/locale-tag";
 import { serverMessage } from "@/modules/i18n/server-message";
@@ -48,28 +50,32 @@ const when = (at?: number | null) => (at ? formatDateTime(new Date(at), LOCALE_T
 // Settings → Kalender & Issues: GitHub, GitLab and Forgejo/Gitea
 // connections for the issue sync (modules/issues/issue-sync.ts). Owners and
 // administrators only; others see nothing.
-export function IssueSyncSettings({ workspaceId, onError }: { workspaceId: string; onError: (message: string) => void }) {
+type SettingsProps = { workspaceId: string; onError: (message: string) => void };
+export function IssueSyncSettings(props: SettingsProps) {
+  return <WorkspaceIssueSettings key={props.workspaceId} {...props} />;
+}
+
+function WorkspaceIssueSettings({ workspaceId, onError }: SettingsProps) {
   const t = useT();
   const [overview, setOverview] = useState<Overview | null>(null);
   const [draft, setDraft] = useState<Draft | null>(null);
   const [busy, setBusy] = useState(false);
   const [tested, setTested] = useState("");
   const [copied, setCopied] = useState("");
-  const load = () =>
-    api<Overview>(`/api/issue-sync?workspace=${workspaceId}`)
-      .then(setOverview)
-      .catch(() => setOverview(null));
-  useEffect(() => {
-    void load();
-  }, [workspaceId]);
+  const request = useCallback(
+    (signal?: AbortSignal) => api<Overview>(`/api/issue-sync?workspace=${workspaceId}`, undefined, {}, signal),
+    [workspaceId],
+  );
+  useAbortableTask(request, { onSuccess: setOverview, onError: () => setOverview(null) });
+  const load = () => request().then(setOverview).catch(() => setOverview(null));
   if (!overview?.available) return null;
-  const work = async (fn: () => Promise<unknown>) => {
+  const work = async (fn: () => Promise<void>) => {
     setBusy(true);
     try {
       await fn();
       return true;
     } catch (error) {
-      onError(serverMessage((error as Error).message));
+      onError(serverMessage(errorMessage(error) ?? ""));
       return false;
     } finally {
       setBusy(false);
@@ -80,7 +86,7 @@ export function IssueSyncSettings({ workspaceId, onError }: { workspaceId: strin
     provider: d.provider,
     baseUrl: d.baseUrl.trim(),
     repo: d.repo.trim(),
-    ...(d.token.trim() ? { token: d.token.trim() } : {}),
+    ...(!!d.token.trim() && { token: d.token.trim() }),
     people: parsePeople(d.people),
   });
   const test = (d: Draft) =>
@@ -98,18 +104,18 @@ export function IssueSyncSettings({ workspaceId, onError }: { workspaceId: strin
     });
   const remove = async (c: Connection) => {
     if (!(await confirmDanger(t("Verbindung entfernen? Die Synchronisierung der verbundenen Datenbanken endet; Einträge und Issues bleiben.", "Remove the connection? The sync of the connected databases ends; records and issues stay."), t("Entfernen", "Remove")))) return;
-    void work(async () => {
+    await work(async () => {
       await api("/api/command", { action: "issueSync.disconnect", workspaceId, id: c.id });
       await load();
     });
   };
   // A refused clipboard (#747): the field gets the focus, which selects it.
-  const copy = async (field: HTMLInputElement | null, text: string, what: string) => {
+  const copy = async (field: Element | null, text: string, what: string) => {
     if (await copyToClipboard(text)) {
       setCopied(what);
       setTimeout(() => setCopied(""), 1500);
     } else {
-      field?.focus();
+      if (field instanceof HTMLInputElement) field.focus();
       onError(copyRefusedText(t));
     }
   };
@@ -143,7 +149,7 @@ export function IssueSyncSettings({ workspaceId, onError }: { workspaceId: strin
     <SettingRow wide id={id} label={label}>
       <div className="copy-field flex gap-fixed-6">
         <input id={id} readOnly value={value} onFocus={(e) => e.target.select()} />
-        <button type="button" className="button" onClick={(e) => void copy(e.currentTarget.previousElementSibling as HTMLInputElement | null, value, what)}>
+        <button type="button" className="button" onClick={(e) => copy(e.currentTarget.previousElementSibling, value, what)}>
           <Copy aria-hidden /> {copied === what ? t("Kopiert", "Copied") : t("Kopieren", "Copy")}
         </button>
       </div>
@@ -253,10 +259,10 @@ export function IssueSyncSettings({ workspaceId, onError }: { workspaceId: strin
             </p>
           )}
           <div className="account-form-actions flex flex-wrap gap-fixed-8">
-            <button type="button" className="button" disabled={busy || !draft.repo.trim() || (!draft.token.trim() && !draft.id) || (forgejo && !draft.baseUrl.trim())} onClick={() => void test(draft)}>
+            <button type="button" className="button" disabled={busy || !draft.repo.trim() || (!draft.token.trim() && !draft.id) || (forgejo && !draft.baseUrl.trim())} onClick={() => test(draft)}>
               {t("Verbindung testen", "Test connection")}
             </button>
-            <button type="button" className="button primary" disabled={busy || (!draft.token.trim() && !draft.id) || (forgejo && !draft.baseUrl.trim())} onClick={() => void save(draft)}>
+            <button type="button" className="button primary" disabled={busy || (!draft.token.trim() && !draft.id) || (forgejo && !draft.baseUrl.trim())} onClick={() => save(draft)}>
               {t("Speichern", "Save")}
             </button>
             <button type="button" className="button" disabled={busy} onClick={() => setDraft(null)}>

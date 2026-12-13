@@ -10,6 +10,7 @@
 //
 // The page uploads the audio and inserts the text as with a recording in
 // the browser. Safe for the browser: no server imports.
+import { z } from "zod";
 import type { Transcript, TranscriptSegment } from "@/modules/shared/transcription";
 import { nativeApp } from "@/modules/ui/native-app";
 
@@ -33,13 +34,24 @@ type Detail = {
   summarize?: unknown;
   error?: unknown;
 };
+declare global {
+  interface WindowEventMap {
+    "flowplan:voice-note": CustomEvent<Detail>;
+  }
+}
 type Store = Record<string, string[] | undefined>;
 const store = () => {
-  const w = window as unknown as { __flowplanVoice?: Store };
+  const w: Window & { __flowplanVoice?: Store } = window;
   return (w.__flowplanVoice ??= {});
 };
 
-export const canRecordInApp = () => typeof nativeApp()?.recordVoiceNote === "function";
+const recorder = z.function();
+export const canRecordInApp = () => recorder.safeParse(nativeApp()?.recordVoiceNote).success;
+
+const voiceText = z.string();
+const isText = (value: Parameters<typeof voiceText.safeParse>[0]): value is string => voiceText.safeParse(value).success;
+const isTime = (value: NonNullable<Detail["transcript"]>["duration"]): value is number =>
+  Number.isFinite(value) || Number.isNaN(value) || value === Infinity || value === -Infinity;
 
 function bytes(pieces: string[]) {
   const binary = atob(pieces.join(""));
@@ -50,13 +62,13 @@ function bytes(pieces: string[]) {
 
 // What the app sent as transcript, checked.
 export function parseTranscript(value: Detail["transcript"]): Transcript | null {
-  if (!value || typeof value.text !== "string" || !value.text.trim()) return null;
+  if (!value || !isText(value.text) || !value.text.trim()) return null;
   const segments: TranscriptSegment[] = Array.isArray(value.segments)
     ? value.segments
-        .filter((s): s is TranscriptSegment => !!s && typeof s.text === "string" && typeof s.start === "number" && typeof s.end === "number")
+        .filter((s): s is TranscriptSegment => !!s && isText(s.text) && isTime(s.start) && isTime(s.end))
         .map((s) => ({ start: s.start, end: s.end, text: s.text }))
     : [];
-  return { text: value.text, segments, speakers: false, ...(typeof value.duration === "number" ? { duration: value.duration } : {}) };
+  return { text: value.text, segments, speakers: false, ...(isTime(value.duration) && { duration: value.duration }) };
 }
 
 // Asks the app to record; null when the person cancelled (or it failed:
@@ -66,19 +78,18 @@ export function recordInApp(options: { summarize: boolean; serverTranscription: 
   if (!app?.recordVoiceNote) return Promise.resolve(null);
   const id = crypto.randomUUID();
   return new Promise<NativeVoiceNote | null>((resolve) => {
-    const finish = (event: Event) => {
-      const detail = ((event as CustomEvent).detail || {}) as Detail;
-      if (detail.id !== id) return;
+    const finish = ({ detail }: CustomEvent<Detail>) => {
+      if (detail?.id !== id) return;
       removeEventListener("flowplan:voice-note", finish);
       const pieces = store()[id] || [];
       delete store()[id];
       if (detail.status !== "done" || !pieces.length) {
-        if (detail.status === "failed" && typeof detail.error === "string" && detail.error) onError(detail.error);
+        if (detail.status === "failed" && isText(detail.error) && detail.error) onError(detail.error);
         return resolve(null);
       }
       try {
-        const mime = typeof detail.mime === "string" && detail.mime ? detail.mime : "audio/mp4";
-        const name = typeof detail.name === "string" && detail.name ? detail.name : "voice-note.m4a";
+        const mime = isText(detail.mime) && detail.mime ? detail.mime : "audio/mp4";
+        const name = isText(detail.name) && detail.name ? detail.name : "voice-note.m4a";
         const transcript = parseTranscript(detail.transcript);
         resolve({ file: new File([bytes(pieces)], name, { type: mime }), transcript, text: detail.text === true || !!transcript, summarize: detail.summarize === true });
       } catch {

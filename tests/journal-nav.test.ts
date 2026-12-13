@@ -27,6 +27,11 @@ const daysBack = (from: string, n: number) =>
     return { id: `d-${date}`, journal_date: date };
   });
 type Day = { id: string; journal_date: string };
+function yearEntry(entries: SidebarEntry<Day>[], year: string) {
+  const entry = entries.find((e) => e.kind === "year" && e.year === year);
+  assert.ok(entry?.kind === "year");
+  return entry;
+}
 const kinds = (entries: SidebarEntry<Day>[]) => entries.map((e) => (e.kind === "day" ? e.day.journal_date : e.kind === "year" ? `year ${e.year}` : e.kind));
 
 test("the short journal: today, the last 7 days, then all days", () => {
@@ -43,8 +48,9 @@ test("the short journal: today, the last 7 days, then all days", () => {
     "2026-10-20",
     "all",
   ]);
-  assert.equal((entries[0] as { day: Day }).day.id, "d-2026-10-27");
-  assert.equal((entries.at(-1) as { count: number }).count, 30);
+  assert.equal(entries[0].kind === "today" && entries[0].day?.id, "d-2026-10-27");
+  const last = entries.at(-1);
+  assert.equal(last?.kind === "all" && last.count, 30);
 });
 
 test("today shows without a page; gaps are not filled", () => {
@@ -54,7 +60,7 @@ test("today shows without a page; gaps are not filled", () => {
   ];
   const entries = journalSidebar(days, { journalId: J, mode: "recent", today });
   assert.deepEqual(kinds(entries), ["today", "2026-10-25", "all"]);
-  assert.equal((entries[0] as { day: Day | null }).day, null);
+  assert.equal(entries[0].kind === "today" && entries[0].day, null);
   assert.ok(shownTreeIds(entries, J).has(todayKey(J)));
   assert.ok(shownTreeIds(entries, J).has(allDaysKey(J)));
 });
@@ -73,14 +79,14 @@ test("grouped: older days in closed year and month folders with counts", () => {
   const days = [...daysBack(today, 40), ...daysBack("2025-12-31", 31)];
   const entries = journalSidebar(days, { journalId: J, mode: "grouped", today });
   assert.deepEqual(kinds(entries).slice(-3), ["year 2026", "year 2025", "all"]);
-  const y2026 = entries.find((e) => e.kind === "year" && e.year === "2026") as Extract<SidebarEntry<Day>, { kind: "year" }>;
+  const y2026 = yearEntry(entries, "2026");
   // 40 days back from 27 Oct, minus today and the 7 recent ones.
   assert.equal(y2026.count, 32);
   assert.equal(y2026.open, false);
   assert.deepEqual(y2026.months, []);
   // Opened by hand: months newest first, still without days until opened.
   const opened = journalSidebar(days, { journalId: J, mode: "grouped", today, expanded: new Set([yearKey(J, "2026")]) });
-  const year = opened.find((e) => e.kind === "year" && e.year === "2026") as Extract<SidebarEntry<Day>, { kind: "year" }>;
+  const year = yearEntry(opened, "2026");
   assert.deepEqual(
     year.months.map((m) => [m.month, m.count, m.days.length]),
     [
@@ -88,30 +94,30 @@ test("grouped: older days in closed year and month folders with counts", () => {
       ["2026-09", 13, 0],
     ],
   );
-  const month = journalSidebar(days, {
+  const month = yearEntry(journalSidebar(days, {
     journalId: J,
     mode: "grouped",
     today,
     expanded: new Set([yearKey(J, "2026"), monthKey(J, "2026-09")]),
-  }).find((e) => e.kind === "year" && e.year === "2026") as Extract<SidebarEntry<Day>, { kind: "year" }>;
+  }), "2026");
   assert.equal(month.months[1].days.length, 13);
   assert.equal(month.months[1].days[0].journal_date, "2026-09-30");
   assert.equal(month.months[0].days.length, 0);
   // A month folder inside a closed year stays closed.
   const closedYear = journalSidebar(days, { journalId: J, mode: "grouped", today, expanded: new Set([monthKey(J, "2026-09")]) });
-  assert.deepEqual((closedYear.find((e) => e.kind === "year" && e.year === "2026") as { months: unknown[] }).months, []);
+  assert.deepEqual(yearEntry(closedYear, "2026").months, []);
 });
 
 test("grouped: the open day unfolds its year and month, unless closed by hand", () => {
   const days = [...daysBack(today, 40), ...daysBack("2025-12-31", 31)];
   const entries = journalSidebar(days, { journalId: J, mode: "grouped", today, openId: "d-2025-12-24" });
-  const year = entries.find((e) => e.kind === "year" && e.year === "2025") as Extract<SidebarEntry<Day>, { kind: "year" }>;
+  const year = yearEntry(entries, "2025");
   assert.equal(year.open, true);
   assert.equal(year.months[0].open, true);
   assert.ok(year.months[0].days.some((d) => d.id === "d-2025-12-24"));
   assert.ok(shownTreeIds(entries, J).has("d-2025-12-24"));
   const closed = journalSidebar(days, { journalId: J, mode: "grouped", today, openId: "d-2025-12-24", collapsed: new Set([yearKey(J, "2025")]) });
-  assert.equal((closed.find((e) => e.kind === "year" && e.year === "2025") as { open: boolean }).open, false);
+  assert.equal(yearEntry(closed, "2025").open, false);
 });
 
 test("none and all", () => {

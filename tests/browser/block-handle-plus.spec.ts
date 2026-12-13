@@ -8,7 +8,7 @@ import { test, expect, type Page } from "@playwright/test";
 async function fixture(page: Page, title: string, html: string) {
   const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
   await page.request.post("/api/auth/demo", { headers: { origin } });
-  const command = async (data: Record<string, unknown>) => {
+  const command = async <Input extends { action: string }>(data: Input) => {
     const response = await page.request.post("/api/command", { headers: { origin }, data });
     expect(response.ok(), await response.text()).toBe(true);
     return response.json();
@@ -41,11 +41,11 @@ test("“+” adds a block below or above with the slash menu, the handle keeps 
   await expect(grip).toHaveAttribute("title", "Ziehen zum Verschieben · Klicken für Menü");
   const plus = page.getByRole("button", { name: /^Block darunter einfügen: .*Bravo/ });
   await expect(plus).toBeVisible();
-  const text = (await bravo.evaluate((p) => {
+  const text = await bravo.evaluate((p) => {
     const range = document.createRange();
     range.selectNodeContents(p);
     return range.getBoundingClientRect().left;
-  })) as number;
+  });
   const g = (await grip.boundingBox())!,
     p = (await plus.boundingBox())!;
   expect(text - (g.x + g.width)).toBeGreaterThanOrEqual(12);

@@ -27,7 +27,7 @@ import { activeAfter, afterSchema, amountOf, checkedAfter, cleanLimits, instance
 import { allGroupKeys, groupChoices } from "@/modules/auth/person-groups";
 import { directoryName, isDirectoryKey } from "@/modules/instance/group-keys";
 import { allowedByRule, chooseModel, choiceRanges, modelRules } from "./model-policy";
-import { MODEL_DEFAULTS, MODEL_RULE_SCOPES, QUOTA_PERIODS, type ModelPolicy, type ModelRule, type QuotaPeriod, type QuotaRole, type QuotaRule } from "@/modules/shared/quota-shared";
+import { MODEL_DEFAULTS, MODEL_RULE_SCOPES, QUOTA_PERIODS, type ModelPolicy, type ModelRule, type QuotaPeriod, type QuotaRole, type QuotaLimits } from "@/modules/shared/quota-shared";
 
 const target = z.string().trim().min(1).max(210);
 const scopeInput = z.object({ scope: z.enum(MODEL_RULE_SCOPES), target });
@@ -52,12 +52,12 @@ function rulePolicy(rule: ModelRule | null, scope: "group" | "role", id: string,
   // "Standard: kleinstes Modell": the cheapest of the set is the default.
   const smallest = rule.defaultModel === "smallest";
   const standard = smallest ? allowed[allowed.length - 1] : rule.model;
-  return { model: standard, source: scope, target: id, default: provider.model, allowed, standard, ...(smallest ? { smallest: true } : {}) };
+  return { model: standard, source: scope, target: id, default: provider.model, allowed, standard, ...(smallest && { smallest: true }) };
 }
 
 export type AiRuleUsage = { period: QuotaPeriod; used: number; limit: number | null; resetAt: number };
 
-export async function aiRuleView(user: Identity, raw: unknown, now = Date.now()) {
+export async function aiRuleView(user: Identity, raw: { scope: string | null; target: string | null }, now = Date.now()) {
   requireAdmin(user);
   const { scope, target: id } = scopeInput.parse(raw);
   await requireTarget(scope, id);
@@ -131,7 +131,7 @@ export async function aiRuleView(user: Identity, raw: unknown, now = Date.now())
       settings.unit,
       ai.prices,
     ),
-    limit: typeof limitsNow?.[p] === "number" ? (limitsNow[p] as number) : null,
+    limit: limitsNow?.[p] ?? null,
     resetAt,
   }));
   for (const source of [effectiveModel, inheritedModel])
@@ -184,12 +184,21 @@ const saveInput = scopeInput.extend({
   quota: z.object({ exempt: z.boolean().default(false), limits: limitsSchema.default({}), after: afterSchema, afterLimits: limitsSchema.nullable().optional() }).nullable().optional(),
 });
 
+type RuleAudit = {
+  scope: ModelRule["scope"];
+  choice?: boolean;
+  defaultModel?: ModelRule["defaultModel"];
+  model?: string;
+  after?: string;
+  quota?: "inherited" | "exempt" | QuotaLimits;
+};
+
 // admin.aiRule: the model and/or the limits of one person, group or role.
-export async function saveAiRule(user: Identity, raw: unknown) {
+export async function saveAiRule(user: Identity, raw: Partial<z.input<typeof saveInput>>) {
   requireAdmin(user);
   const b = saveInput.parse(raw);
   await requireTarget(b.scope, b.target);
-  const detail: Record<string, unknown> = { scope: b.scope };
+  const detail: RuleAudit = { scope: b.scope };
   if (b.model !== undefined) {
     const m = aiModelRulesTable;
     if (b.model === null) await orm.delete(m).where(and(eq(m.scope, b.scope), eq(m.target, b.target)));
@@ -243,7 +252,7 @@ export async function saveAiRule(user: Identity, raw: unknown) {
             limits: excluded("limits"),
             after_model: excluded("after_model"),
             after_kind: excluded("after_kind"),
-            ...(afterLimits === undefined ? {} : { after_limits: excluded("after_limits") }),
+            ...(afterLimits !== undefined && { after_limits: excluded("after_limits") }),
             updated_at: excluded("updated_at"),
           },
         });
@@ -258,7 +267,7 @@ export async function saveAiRule(user: Identity, raw: unknown) {
 // The model column of the limits table and the person table (Administration
 // → KI → Kontingente): the rules, the instance's default, the options and,
 // per person, what applies.
-async function quotaModelView(people: { id: string; roles: QuotaRule["target"][]; groups: string[] }[]) {
+async function quotaModelView(people: { id: string; roles: QuotaRole[]; groups: string[] }[]) {
   const ai = await instanceAiSettings();
   const models = await modelRules();
   const provider = ai.provider?.model.trim() ? { kind: ai.provider.kind, model: ai.provider.model } : null;
@@ -268,7 +277,7 @@ async function quotaModelView(people: { id: string; roles: QuotaRule["target"][]
     modelRules: models.map((r) => ({ ...r, active: !!provider && r.kind === provider.kind })),
     modelOptions: options,
     modelRanges: choiceRanges(options, ai.prices),
-    effective: new Map(people.map((p) => [p.id, provider ? chooseModel(models, { userId: p.id, roles: p.roles as never, groups: p.groups }, provider, ai.prices, options) : null])),
+    effective: new Map(people.map((p) => [p.id, provider ? chooseModel(models, { userId: p.id, roles: p.roles, groups: p.groups }, provider, ai.prices, options) : null])),
   };
 }
 
@@ -339,7 +348,7 @@ export async function adminQuotaView(period: QuotaPeriod = "month", now = Date.n
     models: [...models].map(([model, list]) => ({ model, used: amountOf(list, settings.unit, ai.prices), tokens: tokens(list), cost: priced(list), priced: costOf(ai.prices, model, 0, 0) !== null })),
   };
 }
-export async function saveQuotaConfig(user: Identity, raw: unknown) {
+export async function saveQuotaConfig(user: Identity, raw: Parameters<typeof storeQuotaConfig>[1]) {
   await storeQuotaConfig(user, raw);
   return await adminQuotaView();
 }

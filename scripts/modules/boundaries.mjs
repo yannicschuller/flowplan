@@ -83,7 +83,7 @@ export function moduleOf(file) {
 // (same length, so offsets stay valid); ${…} inside templates stays code.
 // Strings and regexes end at a line break at the latest, which limits the
 // damage of a stray quote in JSX text to one line.
-const REGEX_BEFORE = new Set([..."(,=:[!&|?{};+-*%<>~^"]);
+const REGEX_BEFORE = new Set("(,=:[!&|?{};+-*%<>~^");
 const REGEX_KEYWORDS = /\b(return|typeof|case|do|else|in|of|void|yield|await|delete|throw|new)$/;
 export function mask(src) {
   const out = src.split("");
@@ -348,7 +348,7 @@ export function analyze({ layersFile = LAYERS_FILE } = {}) {
   // A runtime edge makes the same type edge redundant.
   for (const [f, ts] of edges.type) {
     const rt = edges.runtime.get(f);
-    if (rt) for (const t of [...ts]) if (rt.has(t)) ts.delete(t);
+    if (rt) for (const t of ts) if (rt.has(t)) ts.delete(t);
   }
 
   // Module graphs.

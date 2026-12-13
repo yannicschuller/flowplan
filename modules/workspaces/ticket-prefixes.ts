@@ -12,16 +12,16 @@ import type { Field } from "@/modules/shared/types";
 // A copied or restored database whose prefix another live database already
 // uses gets a free one (WEB → WEB2, WEB3, …), so prefixes stay unique.
 export async function claimTicketPrefix(pageId: string) {
-  const [page] = (await orm
+  const [page] = await orm
     .select({ workspace_id: pagesTable.workspace_id, fields: databasesTable.fields })
     .from(pagesTable)
     .innerJoin(databasesTable, eq(databasesTable.page_id, pagesTable.id))
     .where(and(eq(pagesTable.id, pageId), isNull(pagesTable.deleted_at)))
-    .limit(1)) as { workspace_id: string; fields: string }[];
+    .limit(1);
   if (!page) return;
-  const fields = JSON.parse(page.fields) as Field[];
+  const fields: Field[] = JSON.parse(page.fields);
   const field = fields.find((f) => f.type === "id" && f.prefix);
-  if (!field) return;
+  if (!field || page.workspace_id === null) return;
   const taken = new Set((await prefixes(page.workspace_id)).filter((p) => p.pageId !== pageId).map((p) => p.prefix));
   if (!taken.has(field.prefix!)) return;
   const base = field.prefix!.replace(/\d+$/, "");
@@ -45,7 +45,8 @@ export async function prefixes(workspaceId: string) {
       .innerJoin(databasesTable, eq(databasesTable.page_id, pagesTable.id))
       .where(and(eq(pagesTable.workspace_id, workspaceId), isNull(pagesTable.deleted_at), like(databasesTable.fields, '%"type":"id"%')))
   ).flatMap((p) => {
-    const field = (JSON.parse(p.fields) as Field[]).find((f) => f.type === "id" && f.prefix);
+    const fields: Field[] = JSON.parse(p.fields);
+    const field = fields.find((f) => f.type === "id" && f.prefix);
     return field ? [{ pageId: p.id, title: p.title, prefix: field.prefix!, field }] : [];
   });
 }

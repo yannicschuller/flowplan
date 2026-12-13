@@ -1,5 +1,7 @@
+import { z } from "zod";
 import { stopStorage } from "./storage-state";
-import { DatabaseSync, type StatementSync } from "node:sqlite";
+import { DatabaseSync, type SQLOutputValue, type StatementSync } from "node:sqlite";
+import type { Row } from "./db-driver/types";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { existsSync, mkdirSync, statSync, unlinkSync } from "node:fs";
 import { applyPendingRestore } from "@/modules/platform/instance-restore-apply";
@@ -30,11 +32,12 @@ export function database() {
   return getDatabase(sqliteDriver);
 }
 
-const globalDb = globalThis as unknown as {
+const globalDb: typeof globalThis & {
   flowplanDb?: DatabaseSync;
   flowplanSchema?: number;
+  flowplanStatements?: WeakMap<DatabaseSync, Map<string, Cached>>;
   flowplanRollback?: (() => void)[];
-};
+} = globalThis;
 // While an asynchronous transaction (modules/platform/db-driver/sqlite.ts) holds the one
 // SQLite connection, synchronous writes from elsewhere would land in it
 // (and be rolled back with it): they are refused. Reads are allowed.
@@ -73,6 +76,12 @@ export const SEQ_TABLES = [
   "webhook_deliveries",
   "spaces",
 ] as const;
+
+function pragmaColumnNames(d: DatabaseSync, pragma: `PRAGMA table_info(${string})`) {
+  const columnName = z.string({ error: `Invalid column name in ${pragma}` });
+  return d.prepare(pragma).all().map((row) => columnName.parse(row.name));
+}
+
 function migrate(d: DatabaseSync) {
   if (globalDb.flowplanSchema === SCHEMA_VERSION) return;
   // Columns change below: cached `SELECT *` statements would keep the old ones.
@@ -88,23 +97,19 @@ function migrate(d: DatabaseSync) {
     CREATE INDEX IF NOT EXISTS row_templates_page ON row_templates(page_id);
     CREATE INDEX IF NOT EXISTS row_snapshots_row ON row_snapshots(row_id);
   `);
-  const templateColumns = d.prepare("PRAGMA table_info(templates)").all() as {
-    name: string;
-  }[];
-  if (!templateColumns.some((c) => c.name === "visibility"))
+  const templateColumns = pragmaColumnNames(d, "PRAGMA table_info(templates)");
+  if (!templateColumns.includes("visibility"))
     d.exec(
       "ALTER TABLE templates ADD COLUMN visibility TEXT NOT NULL DEFAULT 'workspace'",
     );
-  const formColumns = d.prepare("PRAGMA table_info(forms)").all() as {
-    name: string;
-  }[];
-  if (!formColumns.some((c) => c.name === "config"))
+  const formColumns = pragmaColumnNames(d, "PRAGMA table_info(forms)");
+  if (!formColumns.includes("config"))
     d.exec("ALTER TABLE forms ADD COLUMN config TEXT NOT NULL DEFAULT '{}'");
-  if (!templateColumns.some((c) => c.name === "version"))
+  if (!templateColumns.includes("version"))
     d.exec(
       "ALTER TABLE templates ADD COLUMN version INTEGER NOT NULL DEFAULT 1",
     );
-  if (!templateColumns.some((c) => c.name === "deleted_at"))
+  if (!templateColumns.includes("deleted_at"))
     d.exec("ALTER TABLE templates ADD COLUMN deleted_at TEXT");
   d.exec(
     "CREATE TABLE IF NOT EXISTS template_files(id TEXT PRIMARY KEY,template_id TEXT NOT NULL REFERENCES templates(id) ON DELETE CASCADE,original_id TEXT NOT NULL,name TEXT NOT NULL,mime TEXT NOT NULL,data BLOB NOT NULL,UNIQUE(template_id,original_id))",
@@ -140,38 +145,32 @@ function migrate(d: DatabaseSync) {
       INSERT INTO relation_changes VALUES(OLD.id,OLD.page_id,OLD.cells,NULL,OLD.version) ON CONFLICT(row_id) DO UPDATE SET new_cells=NULL;
     END;
   `);
-  const pageColumns = d.prepare("PRAGMA table_info(pages)").all() as {
-    name: string;
-  }[];
-  if (!pageColumns.some((column) => column.name === "cover_position"))
+  const pageColumns = pragmaColumnNames(d, "PRAGMA table_info(pages)");
+  if (!pageColumns.includes("cover_position"))
     d.exec(
       "ALTER TABLE pages ADD COLUMN cover_position REAL NOT NULL DEFAULT 50",
     );
-  if (!pageColumns.some((column) => column.name === "icon_size"))
+  if (!pageColumns.includes("icon_size"))
     d.exec("ALTER TABLE pages ADD COLUMN icon_size TEXT NOT NULL DEFAULT ''");
-  if (!pageColumns.some((column) => column.name === "journal_date"))
+  if (!pageColumns.includes("journal_date"))
     d.exec("ALTER TABLE pages ADD COLUMN journal_date TEXT");
   d.exec(
     "CREATE INDEX IF NOT EXISTS pages_journal_days ON pages(parent_id,journal_date) WHERE journal_date IS NOT NULL",
   );
-  const snapshotColumns = d.prepare("PRAGMA table_info(snapshots)").all() as {
-    name: string;
-  }[];
-  if (!snapshotColumns.some((column) => column.name === "appearance"))
+  const snapshotColumns = pragmaColumnNames(d, "PRAGMA table_info(snapshots)");
+  if (!snapshotColumns.includes("appearance"))
     d.exec("ALTER TABLE snapshots ADD COLUMN appearance TEXT");
   d.exec(`CREATE TRIGGER IF NOT EXISTS capture_snapshot_appearance AFTER INSERT ON snapshots WHEN NEW.appearance IS NULL BEGIN
     UPDATE snapshots SET appearance=(SELECT json_object('cover',cover,'coverPosition',cover_position) FROM pages WHERE id=NEW.page_id) WHERE id=NEW.id;
   END;`);
-  const spaceColumns = d.prepare("PRAGMA table_info(spaces)").all() as {
-    name: string;
-  }[];
-  if (!spaceColumns.some((column) => column.name === "deleted_at"))
+  const spaceColumns = pragmaColumnNames(d, "PRAGMA table_info(spaces)");
+  if (!spaceColumns.includes("deleted_at"))
     d.exec("ALTER TABLE spaces ADD COLUMN deleted_at TEXT");
-  if (!spaceColumns.some((column) => column.name === "version"))
+  if (!spaceColumns.includes("version"))
     d.exec("ALTER TABLE spaces ADD COLUMN version INTEGER NOT NULL DEFAULT 1");
   d.exec(`CREATE TABLE IF NOT EXISTS space_trash_pages(space_id TEXT NOT NULL REFERENCES spaces(id) ON DELETE CASCADE,page_id TEXT NOT NULL REFERENCES pages(id) ON DELETE CASCADE,PRIMARY KEY(space_id,page_id));
     CREATE TABLE IF NOT EXISTS pending_file_deletions(id TEXT PRIMARY KEY);`);
-  if (!spaceColumns.some((column) => column.name === "icon_color"))
+  if (!spaceColumns.includes("icon_color"))
     d.exec(
       "ALTER TABLE spaces ADD COLUMN icon_color TEXT NOT NULL DEFAULT 'none'",
     );
@@ -195,13 +194,7 @@ function migrate(d: DatabaseSync) {
     message_id TEXT NOT NULL REFERENCES inline_messages(id) ON DELETE CASCADE,user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
     emoji TEXT NOT NULL,PRIMARY KEY(message_id,user_id,emoji));
     CREATE INDEX IF NOT EXISTS editor_presence_seen ON editor_presence(seen);`);
-  if (
-    !(
-      d.prepare("PRAGMA table_info(inline_messages)").all() as {
-        name: string;
-      }[]
-    ).some((c) => c.name === "imported_reactions")
-  )
+  if (!pragmaColumnNames(d, "PRAGMA table_info(inline_messages)").includes("imported_reactions"))
     d.exec(
       "ALTER TABLE inline_messages ADD COLUMN imported_reactions TEXT NOT NULL DEFAULT '[]'",
     );
@@ -247,17 +240,13 @@ function migrate(d: DatabaseSync) {
     observed_value TEXT,armed_at INTEGER NOT NULL,fired_value TEXT,
     created_at TEXT DEFAULT CURRENT_TIMESTAMP,PRIMARY KEY(user_id,row_id,field_id));
     CREATE INDEX IF NOT EXISTS date_reminders_page ON date_reminders(page_id,user_id);`);
-  if (
-    !(
-      d.prepare("PRAGMA table_info(workspaces)").all() as { name: string }[]
-    ).some((c) => c.name === "quota_mb")
-  )
+  if (!pragmaColumnNames(d, "PRAGMA table_info(workspaces)").includes("quota_mb"))
     d.exec("ALTER TABLE workspaces ADD COLUMN quota_mb INTEGER");
   // Limits per account (JSON, see modules/admin/user-limits.ts).
-  if (!(d.prepare("PRAGMA table_info(users)").all() as { name: string }[]).some((c) => c.name === "limits"))
+  if (!pragmaColumnNames(d, "PRAGMA table_info(users)").includes("limits"))
     d.exec("ALTER TABLE users ADD COLUMN limits TEXT");
   // The language chosen in the profile (NULL = from the browser).
-  if (!(d.prepare("PRAGMA table_info(users)").all() as { name: string }[]).some((c) => c.name === "language"))
+  if (!pragmaColumnNames(d, "PRAGMA table_info(users)").includes("language"))
     d.exec("ALTER TABLE users ADD COLUMN language TEXT");
   d.exec(`CREATE TABLE IF NOT EXISTS row_trash(
     id TEXT PRIMARY KEY,page_id TEXT NOT NULL REFERENCES pages(id) ON DELETE CASCADE,
@@ -282,11 +271,7 @@ function migrate(d: DatabaseSync) {
     token TEXT NOT NULL,
     created_at INTEGER NOT NULL);`);
   // Template gallery category; visibility may also be 'instance' (admins).
-  if (
-    !(
-      d.prepare("PRAGMA table_info(templates)").all() as { name: string }[]
-    ).some((c) => c.name === "category")
-  )
+  if (!pragmaColumnNames(d, "PRAGMA table_info(templates)").includes("category"))
     d.exec(
       "ALTER TABLE templates ADD COLUMN category TEXT NOT NULL DEFAULT ''",
     );
@@ -295,26 +280,22 @@ function migrate(d: DatabaseSync) {
     workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
     user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
     PRIMARY KEY(workspace_id,user_id));`);
-  if (
-    !(d.prepare("PRAGMA table_info(invites)").all() as { name: string }[]).some(
-      (c) => c.name === "guest",
-    )
-  )
+  if (!pragmaColumnNames(d, "PRAGMA table_info(invites)").includes("guest"))
     d.exec("ALTER TABLE invites ADD COLUMN guest INTEGER NOT NULL DEFAULT 0");
   // Whether an account's address is proven (confirmation link, an
   // administrator, the SSO provider): only then do invitations and shared
   // pages for that address reach it. Invitations also carry a secret link.
-  if (!(d.prepare("PRAGMA table_info(users)").all() as { name: string }[]).some((c) => c.name === "email_verified")) {
+  if (!pragmaColumnNames(d, "PRAGMA table_info(users)").includes("email_verified")) {
     d.exec("ALTER TABLE users ADD COLUMN email_verified INTEGER NOT NULL DEFAULT 0");
     if (d.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='local_accounts'").get())
       d.exec("UPDATE users SET email_verified=1 WHERE id IN (SELECT user_id FROM local_accounts WHERE email_verified=1)");
   }
-  if (!(d.prepare("PRAGMA table_info(invites)").all() as { name: string }[]).some((c) => c.name === "token")) {
+  if (!pragmaColumnNames(d, "PRAGMA table_info(invites)").includes("token")) {
     d.exec("ALTER TABLE invites ADD COLUMN token TEXT");
     d.exec("CREATE UNIQUE INDEX IF NOT EXISTS invites_token ON invites(token)");
   }
   // When an invitation went out (shown in Settings → Members).
-  if (!(d.prepare("PRAGMA table_info(invites)").all() as { name: string }[]).some((c) => c.name === "created_at"))
+  if (!pragmaColumnNames(d, "PRAGMA table_info(invites)").includes("created_at"))
     d.exec("ALTER TABLE invites ADD COLUMN created_at INTEGER");
   // Pages shared with an e-mail address that has no account yet; applied
   // when the invitation is accepted (modules/workspaces/page-share.ts, modules/auth/auth.ts).
@@ -334,9 +315,7 @@ function migrate(d: DatabaseSync) {
     created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP);
     CREATE INDEX IF NOT EXISTS saved_searches_user ON saved_searches(user_id,workspace_id);`);
   // Publication metadata and whether visitors may copy the publication.
-  const publicationColumns = d
-    .prepare("PRAGMA table_info(publications)")
-    .all() as { name: string }[];
+  const publicationColumns = pragmaColumnNames(d, "PRAGMA table_info(publications)");
   for (const [column, type] of [
     ["published_at", "TEXT"],
     ["published_by", "TEXT"],
@@ -352,35 +331,25 @@ function migrate(d: DatabaseSync) {
     // older version ignores the column, so the schema number stays.
     ["external_link_icon", "INTEGER NOT NULL DEFAULT 1"],
   ])
-    if (!publicationColumns.some((c) => c.name === column))
+    if (!publicationColumns.includes(column))
       d.exec(`ALTER TABLE publications ADD COLUMN ${column} ${type}`);
   // Manual versions are kept; automatic ones follow the retention rules.
-  if (
-    !(
-      d.prepare("PRAGMA table_info(snapshots)").all() as { name: string }[]
-    ).some((c) => c.name === "kind")
-  )
+  if (!pragmaColumnNames(d, "PRAGMA table_info(snapshots)").includes("kind"))
     d.exec(
       "ALTER TABLE snapshots ADD COLUMN kind TEXT NOT NULL DEFAULT 'auto'",
     );
-  if (
-    !(
-      d.prepare("PRAGMA table_info(row_snapshots)").all() as { name: string }[]
-    ).some((c) => c.name === "kind")
-  )
+  if (!pragmaColumnNames(d, "PRAGMA table_info(row_snapshots)").includes("kind"))
     d.exec(
       "ALTER TABLE row_snapshots ADD COLUMN kind TEXT NOT NULL DEFAULT 'auto'",
     );
-  const rowColumns = d.prepare("PRAGMA table_info(rows)").all() as {
-    name: string;
-  }[];
+  const rowColumns = pragmaColumnNames(d, "PRAGMA table_info(rows)");
   // Record pages have their own icon and cover (image of the database page or color).
   for (const column of ["icon", "cover", "recurrence"])
-    if (!rowColumns.some((c) => c.name === column))
+    if (!rowColumns.includes(column))
       d.exec(`ALTER TABLE rows ADD COLUMN ${column} TEXT NOT NULL DEFAULT ''`);
   // Ticket numbers: every record gets the next number of its database when
   // it is created (any insert path), shown by an "ID" property as WEB-123.
-  if (!rowColumns.some((c) => c.name === "number")) {
+  if (!rowColumns.includes("number")) {
     d.exec("ALTER TABLE rows ADD COLUMN number INTEGER");
     d.exec(
       "UPDATE rows SET number=(SELECT count(*) FROM rows r2 WHERE r2.page_id=rows.page_id AND (r2.created_at<rows.created_at OR (r2.created_at=rows.created_at AND r2.rowid<=rows.rowid)))",
@@ -395,7 +364,7 @@ function migrate(d: DatabaseSync) {
       UPDATE rows SET number=(SELECT last FROM row_counters WHERE page_id=NEW.page_id) WHERE id=NEW.id;
     END;`);
   // Per record access: inherited, read-only or private, plus grants.
-  if (!rowColumns.some((c) => c.name === "access"))
+  if (!rowColumns.includes("access"))
     d.exec(
       "ALTER TABLE rows ADD COLUMN access TEXT NOT NULL DEFAULT 'inherit'",
     );
@@ -419,13 +388,9 @@ function migrate(d: DatabaseSync) {
   d.exec(`CREATE TABLE IF NOT EXISTS git_links(id TEXT PRIMARY KEY,page_id TEXT NOT NULL REFERENCES pages(id) ON DELETE CASCADE,row_id TEXT NOT NULL,kind TEXT NOT NULL,ref TEXT NOT NULL,title TEXT NOT NULL,url TEXT NOT NULL,author TEXT NOT NULL DEFAULT '',state TEXT NOT NULL DEFAULT '',at INTEGER NOT NULL,UNIQUE(row_id,url));`);
   // Optional database settings: done rule, workflow, automations, sprints,
   // time tracking, Git (modules/databases/database-settings.ts).
-  if (!(d.prepare("PRAGMA table_info(databases)").all() as { name: string }[]).some((c) => c.name === "settings"))
+  if (!pragmaColumnNames(d, "PRAGMA table_info(databases)").includes("settings"))
     d.exec("ALTER TABLE databases ADD COLUMN settings TEXT NOT NULL DEFAULT '{}'");
-  if (
-    !(
-      d.prepare("PRAGMA table_info(databases)").all() as { name: string }[]
-    ).some((c) => c.name === "record_layout")
-  )
+  if (!pragmaColumnNames(d, "PRAGMA table_info(databases)").includes("record_layout"))
     d.exec(
       "ALTER TABLE databases ADD COLUMN record_layout TEXT NOT NULL DEFAULT '{}'",
     );
@@ -465,11 +430,9 @@ function migrate(d: DatabaseSync) {
     group_id TEXT NOT NULL DEFAULT '',
     role TEXT NOT NULL CHECK(role IN ('viewer','editor')),
     PRIMARY KEY(row_id,user_id,group_id))`);
-  const notificationColumns = d
-    .prepare("PRAGMA table_info(notifications)")
-    .all() as { name: string }[];
+  const notificationColumns = pragmaColumnNames(d, "PRAGMA table_info(notifications)");
   for (const column of ["row_id", "thread_id", "kind"])
-    if (!notificationColumns.some((c) => c.name === column))
+    if (!notificationColumns.includes(column))
       d.exec(`ALTER TABLE notifications ADD COLUMN ${column} TEXT`);
   // Per person and kind: whether notifications reach the inbox and push.
   d.exec(`CREATE TABLE IF NOT EXISTS notification_prefs(
@@ -493,26 +456,24 @@ function migrate(d: DatabaseSync) {
     END;`);
   // Chat apps (modules/notifications/messengers.ts): a fourth channel per kind. A person's
   // rows saved before it existed keep NULL there, i.e. the default.
-  if (!(d.prepare("PRAGMA table_info(notification_defaults)").all() as { name: string }[]).some((c) => c.name === "messenger"))
+  if (!pragmaColumnNames(d, "PRAGMA table_info(notification_defaults)").includes("messenger"))
     d.exec("ALTER TABLE notification_defaults ADD COLUMN messenger INTEGER NOT NULL DEFAULT 0");
-  if (!(d.prepare("PRAGMA table_info(notification_prefs)").all() as { name: string }[]).some((c) => c.name === "messenger"))
+  if (!pragmaColumnNames(d, "PRAGMA table_info(notification_prefs)").includes("messenger"))
     d.exec("ALTER TABLE notification_prefs ADD COLUMN messenger INTEGER");
   for (const [kind, on] of Object.entries(notificationDefaults))
     d.prepare(
       "INSERT INTO notification_defaults(kind,inbox,push,email,messenger) VALUES(?,?,?,?,?) ON CONFLICT(kind) DO UPDATE SET inbox=excluded.inbox,push=excluded.push,email=excluded.email,messenger=excluded.messenger",
     ).run(kind, on.inbox ? 1 : 0, on.push ? 1 : 0, on.email ? 1 : 0, on.messenger ? 1 : 0);
-  const flowColumns = d.prepare("PRAGMA table_info(oidc_flows)").all() as {
-    name: string;
-  }[];
-  if (!flowColumns.some((c) => c.name === "return_to"))
+  const flowColumns = pragmaColumnNames(d, "PRAGMA table_info(oidc_flows)");
+  if (!flowColumns.includes("return_to"))
     d.exec("ALTER TABLE oidc_flows ADD COLUMN return_to TEXT");
   // "Stay signed in on this device" through SSO: remembered for the callback.
-  if (!flowColumns.some((c) => c.name === "remember"))
+  if (!flowColumns.includes("remember"))
     d.exec("ALTER TABLE oidc_flows ADD COLUMN remember INTEGER NOT NULL DEFAULT 0");
   // Sessions: when they began, whether they slide while used ("stay signed
   // in"), whether SSO groups came with them, and the device for the list of
   // one's own sessions.
-  const sessionColumns = (d.prepare("PRAGMA table_info(sessions)").all() as { name: string }[]).map((c) => c.name);
+  const sessionColumns = pragmaColumnNames(d, "PRAGMA table_info(sessions)");
   for (const [name, type] of [
     ["created_at", "INTEGER"],
     ["remember", "INTEGER NOT NULL DEFAULT 0"],
@@ -536,21 +497,13 @@ function migrate(d: DatabaseSync) {
     d.exec("ALTER TABLE sessions ADD COLUMN app INTEGER NOT NULL DEFAULT 0");
     d.exec("UPDATE sessions SET app=1,remember=1 WHERE agent LIKE '%FlowplanMobile/%' OR agent LIKE '%FlowplanDesktop/%'");
   }
-  if (
-    !(
-      d.prepare("PRAGMA table_info(inline_messages)").all() as {
-        name: string;
-      }[]
-    ).some((c) => c.name === "rich_body")
-  )
+  if (!pragmaColumnNames(d, "PRAGMA table_info(inline_messages)").includes("rich_body"))
     d.exec("ALTER TABLE inline_messages ADD COLUMN rich_body TEXT");
-  const userColumns = d.prepare("PRAGMA table_info(users)").all() as {
-    name: string;
-  }[];
-  if (!userColumns.some((c) => c.name === "avatar"))
+  const userColumns = pragmaColumnNames(d, "PRAGMA table_info(users)");
+  if (!userColumns.includes("avatar"))
     d.exec("ALTER TABLE users ADD COLUMN avatar TEXT");
   // Public demo accounts: when they end at the latest (null for real ones).
-  if (!userColumns.some((c) => c.name === "demo_until"))
+  if (!userColumns.includes("demo_until"))
     d.exec("ALTER TABLE users ADD COLUMN demo_until INTEGER");
   d.exec(
     "CREATE TABLE IF NOT EXISTS demo_starts(address TEXT NOT NULL,at INTEGER NOT NULL); CREATE INDEX IF NOT EXISTS demo_starts_address ON demo_starts(address,at);",
@@ -566,9 +519,9 @@ function migrate(d: DatabaseSync) {
   d.exec(
     "CREATE TABLE IF NOT EXISTS mail_queue(id TEXT PRIMARY KEY,recipient TEXT NOT NULL,subject TEXT NOT NULL,text TEXT NOT NULL,html TEXT NOT NULL,attempts INTEGER NOT NULL DEFAULT 0,next_at INTEGER NOT NULL,sent_at INTEGER,error TEXT); CREATE INDEX IF NOT EXISTS mail_queue_due ON mail_queue(sent_at,next_at);",
   );
-  if (!(d.prepare("PRAGMA table_info(notifications)").all() as { name: string }[]).some((c) => c.name === "emailed_at"))
+  if (!pragmaColumnNames(d, "PRAGMA table_info(notifications)").includes("emailed_at"))
     d.exec("ALTER TABLE notifications ADD COLUMN emailed_at TEXT");
-  if (!(d.prepare("PRAGMA table_info(notification_prefs)").all() as { name: string }[]).some((c) => c.name === "email"))
+  if (!pragmaColumnNames(d, "PRAGMA table_info(notification_prefs)").includes("email"))
     d.exec("ALTER TABLE notification_prefs ADD COLUMN email INTEGER NOT NULL DEFAULT 1");
   // Calendar subscriptions, API tokens, webhooks, instance state.
   d.exec(`CREATE TABLE IF NOT EXISTS calendar_feeds(id TEXT PRIMARY KEY,user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,page_id TEXT NOT NULL REFERENCES pages(id) ON DELETE CASCADE,view_id TEXT NOT NULL,token_hash TEXT NOT NULL UNIQUE,created_at INTEGER NOT NULL);
@@ -578,14 +531,14 @@ function migrate(d: DatabaseSync) {
     CREATE INDEX IF NOT EXISTS webhook_deliveries_due ON webhook_deliveries(delivered_at,next_at);
     CREATE TABLE IF NOT EXISTS instance_state(key TEXT PRIMARY KEY,value TEXT NOT NULL);`);
   // Last sign-in, for inactive accounts in the administration.
-  if (!(d.prepare("PRAGMA table_info(users)").all() as { name: string }[]).some((c) => c.name === "last_login_at"))
+  if (!pragmaColumnNames(d, "PRAGMA table_info(users)").includes("last_login_at"))
     d.exec("ALTER TABLE users ADD COLUMN last_login_at INTEGER");
   // Language of the last visit, for e-mails and push notifications.
-  if (!(d.prepare("PRAGMA table_info(users)").all() as { name: string }[]).some((c) => c.name === "locale"))
+  if (!pragmaColumnNames(d, "PRAGMA table_info(users)").includes("locale"))
     d.exec("ALTER TABLE users ADD COLUMN locale TEXT");
   // The short introduction after creating an account. Accounts that existed
   // before it was added count as introduced.
-  if (!(d.prepare("PRAGMA table_info(users)").all() as { name: string }[]).some((c) => c.name === "onboarded_at")) {
+  if (!pragmaColumnNames(d, "PRAGMA table_info(users)").includes("onboarded_at")) {
     d.exec("ALTER TABLE users ADD COLUMN onboarded_at INTEGER");
     d.prepare("UPDATE users SET onboarded_at=?").run(Date.now());
   }
@@ -607,10 +560,10 @@ function migrate(d: DatabaseSync) {
   // Emoji reactions on page and record comments.
   d.exec(`CREATE TABLE IF NOT EXISTS comment_reactions(comment_id TEXT NOT NULL REFERENCES comments(id) ON DELETE CASCADE,user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,emoji TEXT NOT NULL,created_at INTEGER NOT NULL,PRIMARY KEY(comment_id,user_id,emoji));`);
   // Synced blocks: document pages outside the page tree, embedded elsewhere.
-  if (!(d.prepare("PRAGMA table_info(pages)").all() as { name: string }[]).some((c) => c.name === "synced"))
+  if (!pragmaColumnNames(d, "PRAGMA table_info(pages)").includes("synced"))
     d.exec("ALTER TABLE pages ADD COLUMN synced INTEGER NOT NULL DEFAULT 0");
   // Journals: which parts the bar above a day shows (place, appointments).
-  if (!(d.prepare("PRAGMA table_info(journal_settings)").all() as { name: string }[]).some((c) => c.name === "options"))
+  if (!pragmaColumnNames(d, "PRAGMA table_info(journal_settings)").includes("options"))
     d.exec("ALTER TABLE journal_settings ADD COLUMN options TEXT NOT NULL DEFAULT '{}'");
   // Sign-in without an identity provider: e-mail and password, passkeys.
   d.exec(`CREATE TABLE IF NOT EXISTS local_accounts(user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,email TEXT NOT NULL UNIQUE COLLATE NOCASE,password_hash TEXT NOT NULL,is_admin INTEGER NOT NULL DEFAULT 0,email_verified INTEGER NOT NULL DEFAULT 0,created_at INTEGER NOT NULL);
@@ -622,7 +575,7 @@ function migrate(d: DatabaseSync) {
     CREATE TABLE IF NOT EXISTS auth_tokens(id TEXT PRIMARY KEY,user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,kind TEXT NOT NULL,expires INTEGER NOT NULL);`);
   // Accounts registered while the instance sends e-mail confirm their
   // address before the first sign-in (older accounts are not affected).
-  if (!(d.prepare("PRAGMA table_info(local_accounts)").all() as { name: string }[]).some((c) => c.name === "verify_required"))
+  if (!pragmaColumnNames(d, "PRAGMA table_info(local_accounts)").includes("verify_required"))
     d.exec("ALTER TABLE local_accounts ADD COLUMN verify_required INTEGER NOT NULL DEFAULT 0");
   // The apps for iPhone, iPad and Android: one entry per installation and
   // account, bound to the sign-in session (signing out removes it). Its token
@@ -681,9 +634,9 @@ function migrate(d: DatabaseSync) {
   // Links with their own permissions and publications: optional password
   // (scrypt hash) and end (ms since epoch).
   for (const table of ["share_links", "publications"]) {
-    const columns = d.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[];
-    if (!columns.some((c) => c.name === "password_hash")) d.exec(`ALTER TABLE ${table} ADD COLUMN password_hash TEXT`);
-    if (!columns.some((c) => c.name === "expires_at")) d.exec(`ALTER TABLE ${table} ADD COLUMN expires_at INTEGER`);
+    const columns = pragmaColumnNames(d, `PRAGMA table_info(${table})`);
+    if (!columns.includes("password_hash")) d.exec(`ALTER TABLE ${table} ADD COLUMN password_hash TEXT`);
+    if (!columns.includes("expires_at")) d.exec(`ALTER TABLE ${table} ADD COLUMN expires_at INTEGER`);
   }
   // Two-factor sign-in with an authenticator app (modules/auth/two-factor.ts): the
   // secret sealed with modules/platform/secret-box.ts, the last accepted time step (no
@@ -692,7 +645,7 @@ function migrate(d: DatabaseSync) {
     CREATE TABLE IF NOT EXISTS recovery_codes(user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,code_hash TEXT NOT NULL,used_at INTEGER,PRIMARY KEY(user_id,code_hash));`);
   // Passkeys sign in on their own; a code from the app after the passkey
   // only when the person turned that on.
-  if (!(d.prepare("PRAGMA table_info(user_totp)").all() as { name: string }[]).some((c) => c.name === "after_passkey"))
+  if (!pragmaColumnNames(d, "PRAGMA table_info(user_totp)").includes("after_passkey"))
     d.exec("ALTER TABLE user_totp ADD COLUMN after_passkey INTEGER NOT NULL DEFAULT 0");
   // Who wrote what: the person behind each editor session (Yjs client) of
   // a document, noted as their changes arrive (modules/document-model/document-authors.ts).
@@ -720,12 +673,12 @@ function migrate(d: DatabaseSync) {
   // already announced to the owner. Repeating records (modules/database-model/repeat-records.ts):
   // the rule that creates the next record once this one is done.
   {
-    const columns = (d.prepare("PRAGMA table_info(pages)").all() as { name: string }[]).map((c) => c.name);
+    const columns = pragmaColumnNames(d, "PRAGMA table_info(pages)");
     if (!columns.includes("owner_id")) d.exec("ALTER TABLE pages ADD COLUMN owner_id TEXT");
     if (!columns.includes("review_at")) d.exec("ALTER TABLE pages ADD COLUMN review_at TEXT");
     if (!columns.includes("review_every_days")) d.exec("ALTER TABLE pages ADD COLUMN review_every_days INTEGER");
     if (!columns.includes("review_notified")) d.exec("ALTER TABLE pages ADD COLUMN review_notified TEXT");
-    if (!(d.prepare("PRAGMA table_info(rows)").all() as { name: string }[]).some((c) => c.name === "repeat"))
+    if (!pragmaColumnNames(d, "PRAGMA table_info(rows)").includes("repeat"))
       d.exec("ALTER TABLE rows ADD COLUMN repeat TEXT NOT NULL DEFAULT ''");
     d.exec("CREATE INDEX IF NOT EXISTS pages_review ON pages(review_at) WHERE review_at IS NOT NULL");
   }
@@ -748,7 +701,7 @@ function migrate(d: DatabaseSync) {
   // Slack bot token and signing secret), the local day of the last digest,
   // and Slack messages by ts so thread replies become record comments.
   {
-    const columns = (d.prepare("PRAGMA table_info(webhooks)").all() as { name: string }[]).map((c) => c.name);
+    const columns = pragmaColumnNames(d, "PRAGMA table_info(webhooks)");
     if (!columns.includes("format")) d.exec("ALTER TABLE webhooks ADD COLUMN format TEXT NOT NULL DEFAULT 'json'");
     if (!columns.includes("templates")) d.exec("ALTER TABLE webhooks ADD COLUMN templates TEXT NOT NULL DEFAULT '{}'");
     if (!columns.includes("config")) d.exec("ALTER TABLE webhooks ADD COLUMN config TEXT NOT NULL DEFAULT '{}'");
@@ -771,7 +724,7 @@ function migrate(d: DatabaseSync) {
   migrateIssueProviders(d);
   // Aliases of pages (modules/shared/aliases.ts): a JSON array of other names, kept in
   // the search index next to the title.
-  if (!(d.prepare("PRAGMA table_info(pages)").all() as { name: string }[]).some((c) => c.name === "aliases"))
+  if (!pragmaColumnNames(d, "PRAGMA table_info(pages)").includes("aliases"))
     d.exec("ALTER TABLE pages ADD COLUMN aliases TEXT");
   d.exec(
     "CREATE TRIGGER IF NOT EXISTS search_page_aliases AFTER UPDATE OF aliases ON pages BEGIN INSERT INTO search_dirty SELECT NEW.id,'' WHERE NOT EXISTS(SELECT 1 FROM search_dirty WHERE page_id=NEW.id AND row_id=''); END;",
@@ -805,14 +758,14 @@ function migrate(d: DatabaseSync) {
     CREATE TABLE IF NOT EXISTS meeting_notes(journal_id TEXT NOT NULL REFERENCES pages(id) ON DELETE CASCADE,event_key TEXT NOT NULL,page_id TEXT NOT NULL REFERENCES pages(id) ON DELETE CASCADE,created_by TEXT,created_at INTEGER NOT NULL,PRIMARY KEY(journal_id,event_key));`);
   {
     // Columns added after the first version of these tables.
-    const columns = (d.prepare("PRAGMA table_info(calendar_sync_items)").all() as { name: string }[]).map((c) => c.name);
+    const columns = pragmaColumnNames(d, "PRAGMA table_info(calendar_sync_items)");
     if (!columns.includes("attendees")) d.exec("ALTER TABLE calendar_sync_items ADD COLUMN attendees TEXT NOT NULL DEFAULT '[]'");
   }
   // Time reports (modules/timetracking/time-reports.ts): the billing status of each entry
   // (open, billed, unbillable), who billed it and when, hourly rates per
   // person or project of a workspace and the workspace's currency.
   {
-    const columns = (d.prepare("PRAGMA table_info(time_entries)").all() as { name: string }[]).map((c) => c.name);
+    const columns = pragmaColumnNames(d, "PRAGMA table_info(time_entries)");
     if (!columns.includes("billing")) d.exec("ALTER TABLE time_entries ADD COLUMN billing TEXT NOT NULL DEFAULT 'open'");
     if (!columns.includes("billed_at")) d.exec("ALTER TABLE time_entries ADD COLUMN billed_at INTEGER");
     if (!columns.includes("billed_by")) d.exec("ALTER TABLE time_entries ADD COLUMN billed_by TEXT");
@@ -869,12 +822,12 @@ function migrate(d: DatabaseSync) {
   // sealed for each member, and documents as an append-only log of
   // encrypted Yjs updates plus one encrypted snapshot.
   {
-    const spaces = (d.prepare("PRAGMA table_info(spaces)").all() as { name: string }[]).map((c) => c.name);
+    const spaces = pragmaColumnNames(d, "PRAGMA table_info(spaces)");
     if (!spaces.includes("encrypted")) d.exec("ALTER TABLE spaces ADD COLUMN encrypted INTEGER NOT NULL DEFAULT 0");
     if (!spaces.includes("key_version")) d.exec("ALTER TABLE spaces ADD COLUMN key_version INTEGER NOT NULL DEFAULT 0");
     if (!spaces.includes("encrypt_titles")) d.exec("ALTER TABLE spaces ADD COLUMN encrypt_titles INTEGER NOT NULL DEFAULT 0");
     if (!spaces.includes("rotate_pending")) d.exec("ALTER TABLE spaces ADD COLUMN rotate_pending INTEGER NOT NULL DEFAULT 0");
-    if (!(d.prepare("PRAGMA table_info(pages)").all() as { name: string }[]).some((c) => c.name === "title_cipher"))
+    if (!pragmaColumnNames(d, "PRAGMA table_info(pages)").includes("title_cipher"))
       d.exec("ALTER TABLE pages ADD COLUMN title_cipher TEXT");
   }
   // The triggers are the last line of defence: whatever code path tries to
@@ -907,7 +860,7 @@ function migrate(d: DatabaseSync) {
   // Browser extension tokens (modules/capture/clipper.ts): the scope "clipper" only
   // reaches the clipper endpoints. Older databases get the wider CHECK.
   {
-    const table = d.prepare("SELECT sql FROM sqlite_master WHERE type='table' AND name='api_tokens'").get() as { sql?: string } | undefined;
+    const table: { sql?: string } | undefined = d.prepare("SELECT sql FROM sqlite_master WHERE type='table' AND name='api_tokens'").get();
     if (table?.sql && !table.sql.includes("'clipper'"))
       d.exec(`SAVEPOINT api_token_scopes;
         CREATE TABLE api_tokens_scoped(id TEXT PRIMARY KEY,user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,name TEXT NOT NULL,scope TEXT NOT NULL CHECK(scope IN ('read','write','clipper')),token_hash TEXT NOT NULL UNIQUE,prefix TEXT NOT NULL,created_at INTEGER NOT NULL,last_used_at INTEGER,expires_at INTEGER);
@@ -941,7 +894,7 @@ function migrate(d: DatabaseSync) {
   //   (paper override, imported PDF page as background);
   // - page_ink keeps the ink of a page's surfaces – a notebook sheet or a
   //   drawing block in a document – with every save as a version.
-  if (!(d.prepare("PRAGMA table_info(file_ink)").all() as { name: string }[]).some((c) => c.name === "recognized"))
+  if (!pragmaColumnNames(d, "PRAGMA table_info(file_ink)").includes("recognized"))
     d.exec("ALTER TABLE file_ink ADD COLUMN recognized TEXT NOT NULL DEFAULT ''");
   d.exec(`DROP TRIGGER IF EXISTS search_file_ink;
     CREATE TRIGGER search_file_ink AFTER UPDATE OF text,recognized ON file_ink BEGIN INSERT INTO search_dirty SELECT f.page_id,'f:'||f.id FROM files f WHERE f.id=NEW.file_id AND f.page_id IS NOT NULL AND NOT EXISTS(SELECT 1 FROM search_dirty WHERE page_id=f.page_id AND row_id='f:'||f.id); END;
@@ -962,10 +915,10 @@ function migrate(d: DatabaseSync) {
   // with their ink for 30 days (undo, restore). Older versions ignore the
   // columns and keep them as they are.
   {
-    const sheetColumns = (d.prepare("PRAGMA table_info(notebook_sheets)").all() as { name: string }[]).map((c) => c.name);
+    const sheetColumns = pragmaColumnNames(d, "PRAGMA table_info(notebook_sheets)");
     for (const [column, type] of [["title", "TEXT NOT NULL DEFAULT ''"], ["bookmark", "INTEGER NOT NULL DEFAULT 0"], ["links", "TEXT NOT NULL DEFAULT '[]'"]])
       if (!sheetColumns.includes(column)) d.exec(`ALTER TABLE notebook_sheets ADD COLUMN ${column} ${type}`);
-    if (!(d.prepare("PRAGMA table_info(notebooks)").all() as { name: string }[]).some((c) => c.name === "outline"))
+    if (!pragmaColumnNames(d, "PRAGMA table_info(notebooks)").includes("outline"))
       d.exec("ALTER TABLE notebooks ADD COLUMN outline TEXT NOT NULL DEFAULT '[]'");
     d.exec(`CREATE TABLE IF NOT EXISTS notebook_sheet_trash(id TEXT PRIMARY KEY,page_id TEXT NOT NULL REFERENCES pages(id) ON DELETE CASCADE,position INTEGER NOT NULL,sheet TEXT NOT NULL,deleted_by TEXT,deleted_at INTEGER NOT NULL);
       CREATE INDEX IF NOT EXISTS notebook_sheet_trash_page ON notebook_sheet_trash(page_id,deleted_at);`);
@@ -981,7 +934,7 @@ function migrate(d: DatabaseSync) {
     CREATE TABLE IF NOT EXISTS push_live_queue(device_id TEXT NOT NULL REFERENCES mobile_devices(id) ON DELETE CASCADE,kind TEXT NOT NULL,available_at INTEGER NOT NULL,attempts INTEGER NOT NULL DEFAULT 0,PRIMARY KEY(device_id,kind,available_at));`);
   // The app's texts for its Live Activity views (language, time zone, the
   // labels – modules/mobile/live-activity-push.ts); databases from before had none.
-  if (!(d.prepare("PRAGMA table_info(mobile_live_activities)").all() as { name: string }[]).some((c) => c.name === "labels"))
+  if (!pragmaColumnNames(d, "PRAGMA table_info(mobile_live_activities)").includes("labels"))
     d.exec("ALTER TABLE mobile_live_activities ADD COLUMN labels TEXT");
   // Schema 62 – the personal start page (modules/home/home-layout.ts): a layout per
   // person and workspace ('' = the person's default for every workspace)
@@ -1014,7 +967,7 @@ function migrate(d: DatabaseSync) {
   // profile pictures. thumbhash NULL: not computed yet (filled in when first
   // asked for); '': nothing to show (no image we read, encrypted space).
   for (const table of ["files", "user_avatars"]) {
-    const columns = (d.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[]).map((c) => c.name);
+    const columns = pragmaColumnNames(d, `PRAGMA table_info(${table})`);
     for (const [column, type] of [["width", "INTEGER"], ["height", "INTEGER"], ["thumbhash", "TEXT"]])
       if (!columns.includes(column)) d.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${type}`);
   }
@@ -1022,7 +975,7 @@ function migrate(d: DatabaseSync) {
   // fractional sort key per workspace like pages.position. Filled once in
   // the order so far (creation, rowid); every list of spaces shown to people
   // sorts by position, rowid.
-  if (!(d.prepare("PRAGMA table_info(spaces)").all() as { name: string }[]).some((c) => c.name === "position")) {
+  if (!pragmaColumnNames(d, "PRAGMA table_info(spaces)").includes("position")) {
     d.exec("ALTER TABLE spaces ADD COLUMN position REAL");
     d.exec("UPDATE spaces SET position=(SELECT COUNT(*) FROM spaces o WHERE o.workspace_id IS spaces.workspace_id AND o.rowid<spaces.rowid)+1");
   }
@@ -1057,14 +1010,14 @@ function migrate(d: DatabaseSync) {
   // Schema 73 – who is here right now (modules/admin/user-activity.ts): when the app
   // was last open and when someone last used it.
   {
-    const columns = (d.prepare("PRAGMA table_info(users)").all() as { name: string }[]).map((c) => c.name);
+    const columns = pragmaColumnNames(d, "PRAGMA table_info(users)");
     if (!columns.includes("last_open_at")) d.exec("ALTER TABLE users ADD COLUMN last_open_at INTEGER");
     if (!columns.includes("last_active_at")) d.exec("ALTER TABLE users ADD COLUMN last_active_at INTEGER");
   }
   // Schema 74 – deleting inactive accounts (modules/auth/inactive-accounts.ts):
   // when the notice and the reminder went out and the day of deletion.
   {
-    const columns = (d.prepare("PRAGMA table_info(users)").all() as { name: string }[]).map((c) => c.name);
+    const columns = pragmaColumnNames(d, "PRAGMA table_info(users)");
     for (const column of ["deletion_notice_at", "deletion_reminder_at", "deletion_due_at"])
       if (!columns.includes(column)) d.exec(`ALTER TABLE users ADD COLUMN ${column} INTEGER`);
   }
@@ -1096,8 +1049,8 @@ function migrate(d: DatabaseSync) {
     CREATE TABLE IF NOT EXISTS security_blocks(id TEXT PRIMARY KEY,kind TEXT NOT NULL,value TEXT NOT NULL,label TEXT NOT NULL DEFAULT '',reason TEXT NOT NULL DEFAULT '',created_by TEXT,created_at INTEGER NOT NULL,until INTEGER,UNIQUE(kind,value));`);
   // Schema 78 – what a detection rule saw beyond its events (JSON), e.g. the
   // refused paths of probing.
-  const incidentColumns = d.prepare("PRAGMA table_info(security_incidents)").all() as { name: string }[];
-  if (!incidentColumns.some((c) => c.name === "evidence")) d.exec("ALTER TABLE security_incidents ADD COLUMN evidence TEXT NOT NULL DEFAULT ''");
+  const incidentColumns = pragmaColumnNames(d, "PRAGMA table_info(security_incidents)");
+  if (!incidentColumns.includes("evidence")) d.exec("ALTER TABLE security_incidents ADD COLUMN evidence TEXT NOT NULL DEFAULT ''");
   // Schema 79 – notifications to chat apps (#63, modules/notifications/messengers.ts): one
   // connection per person and service (Telegram, Gotify, ntfy, Matrix) with
   // its credentials sealed, the person's choices (text or only a hint,
@@ -1170,9 +1123,9 @@ function migrate(d: DatabaseSync) {
   // "incident" row). Until now incidents came as "security"; whoever
   // switched channels off there keeps them off for incidents – copied once,
   // together with adding the column.
-  if (!(d.prepare("PRAGMA table_info(notifications)").all() as { name: string }[]).some((c) => c.name === "link"))
+  if (!pragmaColumnNames(d, "PRAGMA table_info(notifications)").includes("link"))
     d.exec("ALTER TABLE notifications ADD COLUMN link TEXT");
-  if (!(d.prepare("PRAGMA table_info(notification_prefs)").all() as { name: string }[]).some((c) => c.name === "min_severity"))
+  if (!pragmaColumnNames(d, "PRAGMA table_info(notification_prefs)").includes("min_severity"))
     d.exec(`ALTER TABLE notification_prefs ADD COLUMN min_severity TEXT;
       INSERT OR IGNORE INTO notification_prefs(user_id,kind,inbox,push,email,messenger)
         SELECT user_id,'incident',inbox,push,email,messenger FROM notification_prefs WHERE kind='security';`);
@@ -1194,7 +1147,7 @@ function migrate(d: DatabaseSync) {
     CREATE TRIGGER IF NOT EXISTS search_page_value_add AFTER INSERT ON page_property_values BEGIN INSERT INTO search_dirty SELECT NEW.page_id,'' WHERE NOT EXISTS(SELECT 1 FROM search_dirty WHERE page_id=NEW.page_id AND row_id=''); END;
     CREATE TRIGGER IF NOT EXISTS search_page_value_change AFTER UPDATE ON page_property_values BEGIN INSERT INTO search_dirty SELECT NEW.page_id,'' WHERE NOT EXISTS(SELECT 1 FROM search_dirty WHERE page_id=NEW.page_id AND row_id=''); END;
     CREATE TRIGGER IF NOT EXISTS search_page_value_remove AFTER DELETE ON page_property_values BEGIN INSERT INTO search_dirty SELECT OLD.page_id,'' WHERE EXISTS(SELECT 1 FROM pages WHERE id=OLD.page_id) AND NOT EXISTS(SELECT 1 FROM search_dirty WHERE page_id=OLD.page_id AND row_id=''); END;`);
-  if (!(d.prepare("PRAGMA table_info(pages)").all() as { name: string }[]).some((c) => c.name === "created_at"))
+  if (!pragmaColumnNames(d, "PRAGMA table_info(pages)").includes("created_at"))
     d.exec("ALTER TABLE pages ADD COLUMN created_at TEXT");
   d.exec(`CREATE TRIGGER IF NOT EXISTS pages_created_at AFTER INSERT ON pages WHEN NEW.created_at IS NULL BEGIN
       UPDATE pages SET created_at=CURRENT_TIMESTAMP WHERE id=NEW.id;
@@ -1207,7 +1160,7 @@ function migrate(d: DatabaseSync) {
     CREATE INDEX IF NOT EXISTS page_view_prefs_page ON page_view_prefs(page_id);`);
   // Schema 84 – numbered captions of images, tables and code blocks (#84,
   // modules/document-model/block-captions.ts), switched on per page.
-  if (!(d.prepare("PRAGMA table_info(pages)").all() as { name: string }[]).some((c) => c.name === "caption_numbers"))
+  if (!pragmaColumnNames(d, "PRAGMA table_info(pages)").includes("caption_numbers"))
     d.exec("ALTER TABLE pages ADD COLUMN caption_numbers INTEGER NOT NULL DEFAULT 0");
   // Schema 85 – collections (#86, modules/search/collections.ts): saved queries in
   // the sidebar, private or shared with the workspace, each person's order
@@ -1283,15 +1236,15 @@ function migrate(d: DatabaseSync) {
   // explicit `seq`: SQLite fills it with the rowid (existing rows once, new
   // ones by a trigger), PostgreSQL makes it an identity column.
   for (const table of SEQ_TABLES)
-    if (!(d.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[]).some((c) => c.name === "seq"))
+    if (!pragmaColumnNames(d, `PRAGMA table_info(${table})`).includes("seq"))
       d.exec(`ALTER TABLE ${table} ADD COLUMN seq INTEGER; UPDATE ${table} SET seq=rowid;`);
   for (const table of SEQ_TABLES)
     d.exec(`CREATE TRIGGER IF NOT EXISTS ${table}_seq AFTER INSERT ON ${table} WHEN NEW.seq IS NULL BEGIN UPDATE ${table} SET seq=NEW.rowid WHERE rowid=NEW.rowid; END;`);
   // Pages too, in the update that already gives a new page its created_at
   // (one statement per insert, as before).
-  if (!(d.prepare("PRAGMA table_info(pages)").all() as { name: string }[]).some((c) => c.name === "seq"))
+  if (!pragmaColumnNames(d, "PRAGMA table_info(pages)").includes("seq"))
     d.exec("ALTER TABLE pages ADD COLUMN seq INTEGER; UPDATE pages SET seq=rowid;");
-  if (!/seq/.test((d.prepare("SELECT sql FROM sqlite_master WHERE type='trigger' AND name='pages_created_at'").get() as { sql: string } | undefined)?.sql || ""))
+  if (!/seq/.test(String(d.prepare("SELECT sql FROM sqlite_master WHERE type='trigger' AND name='pages_created_at'").get()?.sql || "")))
     d.exec(`DROP TRIGGER IF EXISTS pages_created_at;
       CREATE TRIGGER pages_created_at AFTER INSERT ON pages WHEN NEW.created_at IS NULL OR NEW.seq IS NULL BEGIN
         UPDATE pages SET created_at=COALESCE(NEW.created_at,CURRENT_TIMESTAMP),seq=COALESCE(NEW.seq,NEW.rowid) WHERE rowid=NEW.rowid;
@@ -1349,95 +1302,95 @@ function migrate(d: DatabaseSync) {
   // "Menü bei Textauswahl" per person (#200, modules/shared/text-menu-pref.ts):
   // users.text_menu, NULL = the default. An older version ignores the
   // column, so the schema number stays.
-  if (!(d.prepare("PRAGMA table_info(users)").all() as { name: string }[]).some((c) => c.name === "text_menu"))
+  if (!pragmaColumnNames(d, "PRAGMA table_info(users)").includes("text_menu"))
     d.exec("ALTER TABLE users ADD COLUMN text_menu TEXT");
   // "Seitensymbol" per person (#214, modules/shared/page-icon-pref.ts): users.page_icon,
   // NULL = the default (above the title). An older version ignores the
   // column, so the schema number stays.
-  if (!(d.prepare("PRAGMA table_info(users)").all() as { name: string }[]).some((c) => c.name === "page_icon"))
+  if (!pragmaColumnNames(d, "PRAGMA table_info(users)").includes("page_icon"))
     d.exec("ALTER TABLE users ADD COLUMN page_icon TEXT");
   // "Symbol bei externen Links" per person (#217,
   // modules/document-model/external-link-icon-pref.ts): users.external_link_icon, NULL = the
   // default (on), 0 = off, 1 = on. An older version ignores the column, so
   // the schema number stays.
-  if (!(d.prepare("PRAGMA table_info(users)").all() as { name: string }[]).some((c) => c.name === "external_link_icon"))
+  if (!pragmaColumnNames(d, "PRAGMA table_info(users)").includes("external_link_icon"))
     d.exec("ALTER TABLE users ADD COLUMN external_link_icon INTEGER");
   // "`>` erzeugt" per person (#230, modules/shared/quote-shortcut-pref.ts):
   // users.quote_shortcut, NULL = the default ('toggle'), or 'quote'. An
   // older version ignores the column, so the schema number stays.
-  if (!(d.prepare("PRAGMA table_info(users)").all() as { name: string }[]).some((c) => c.name === "quote_shortcut"))
+  if (!pragmaColumnNames(d, "PRAGMA table_info(users)").includes("quote_shortcut"))
     d.exec("ALTER TABLE users ADD COLUMN quote_shortcut TEXT");
   // "Formatierungsleiste" per person (#235, modules/shared/toolbar-pref.ts):
   // users.formatting_toolbar, NULL = the default ('show'), or 'hide'. An
   // older version ignores the column, so the schema number stays.
-  if (!(d.prepare("PRAGMA table_info(users)").all() as { name: string }[]).some((c) => c.name === "formatting_toolbar"))
+  if (!pragmaColumnNames(d, "PRAGMA table_info(users)").includes("formatting_toolbar"))
     d.exec("ALTER TABLE users ADD COLUMN formatting_toolbar TEXT");
   // "Formatierungsleiste anpassen" per person (#292, modules/shared/toolbar-layout.ts):
   // users.toolbar_layout, NULL = the default, or the layout as JSON. An
   // older version ignores the column, so the schema number stays.
-  if (!(d.prepare("PRAGMA table_info(users)").all() as { name: string }[]).some((c) => c.name === "toolbar_layout"))
+  if (!pragmaColumnNames(d, "PRAGMA table_info(users)").includes("toolbar_layout"))
     d.exec("ALTER TABLE users ADD COLUMN toolbar_layout TEXT");
   // "Animationen" per person (#260, modules/shared/motion-pref.ts): users.motion,
   // NULL = the default ('normal'), 'reduced' or 'off'. An older version
   // ignores the column, so the schema number stays.
-  if (!(d.prepare("PRAGMA table_info(users)").all() as { name: string }[]).some((c) => c.name === "motion"))
+  if (!pragmaColumnNames(d, "PRAGMA table_info(users)").includes("motion"))
     d.exec("ALTER TABLE users ADD COLUMN motion TEXT");
   // "Seiten in voller Breite anzeigen" per person (#257,
   // modules/document-model/page-width-pref.ts): users.full_width_pages, NULL = the default
   // (off), 0 or 1. An older version ignores the column, so the schema number
   // stays.
-  if (!(d.prepare("PRAGMA table_info(users)").all() as { name: string }[]).some((c) => c.name === "full_width_pages"))
+  if (!pragmaColumnNames(d, "PRAGMA table_info(users)").includes("full_width_pages"))
     d.exec("ALTER TABLE users ADD COLUMN full_width_pages INTEGER");
   // "Textkommentare: am Rand / unter dem Dokument" per person (#387,
   // modules/comments/comment-margin-pref.ts): users.comment_margin, NULL = the default
   // (the margin), 0 or 1. An older version ignores the column, so the
   // schema number stays.
-  if (!(d.prepare("PRAGMA table_info(users)").all() as { name: string }[]).some((c) => c.name === "comment_margin"))
+  if (!pragmaColumnNames(d, "PRAGMA table_info(users)").includes("comment_margin"))
     d.exec("ALTER TABLE users ADD COLUMN comment_margin INTEGER");
   // "Whiteboard-Fläche" per person (#399, modules/shared/whiteboard-canvas-pref.ts):
   // users.whiteboard_canvas, NULL = the default (the canvas follows the
   // colour scheme) or 'light'. Only the interface reads it – an older
   // version ignores the column – so the schema number stays.
-  if (!(d.prepare("PRAGMA table_info(users)").all() as { name: string }[]).some((c) => c.name === "whiteboard_canvas"))
+  if (!pragmaColumnNames(d, "PRAGMA table_info(users)").includes("whiteboard_canvas"))
     d.exec("ALTER TABLE users ADD COLUMN whiteboard_canvas TEXT");
   // "Ton bei neuen Benachrichtigungen" per person (#401,
   // modules/shared/notification-sound.ts): users.notification_sound, NULL = the default
   // ('soft'), 'off', 'clear' or 'bell'. Only the interface reads it – an
   // older version ignores the column – so the schema number stays.
-  if (!(d.prepare("PRAGMA table_info(users)").all() as { name: string }[]).some((c) => c.name === "notification_sound"))
+  if (!pragmaColumnNames(d, "PRAGMA table_info(users)").includes("notification_sound"))
     d.exec("ALTER TABLE users ADD COLUMN notification_sound TEXT");
   // "Beim Öffnen auf dem Handy" per person (modules/shared/start-screen.ts):
   // users.start_screen, NULL = the default ('home') or 'capture'. An older
   // version ignores the column, so the schema number stays.
-  if (!(d.prepare("PRAGMA table_info(users)").all() as { name: string }[]).some((c) => c.name === "start_screen"))
+  if (!pragmaColumnNames(d, "PRAGMA table_info(users)").includes("start_screen"))
     d.exec("ALTER TABLE users ADD COLUMN start_screen TEXT");
   // The settings level per person (#294, modules/settings-kit/settings-level.ts):
   // users.settings_level, NULL = the instance's default, or 'beginner',
   // 'normal', 'expert'. Accounts from before get 'expert' once
   // (modules/api/data-steps.ts). An older version ignores the column, so the schema
   // number stays.
-  if (!(d.prepare("PRAGMA table_info(users)").all() as { name: string }[]).some((c) => c.name === "settings_level"))
+  if (!pragmaColumnNames(d, "PRAGMA table_info(users)").includes("settings_level"))
     d.exec("ALTER TABLE users ADD COLUMN settings_level TEXT");
   // Switched-off features per person (#378, modules/instance/feature-modules.ts):
   // users.modules, NULL = the instance's default, or the hidden features as
   // JSON. Accounts from before get "[]" once (modules/api/data-steps.ts). Only the
   // interface reads it – an older version ignores the column – so the
   // schema number stays.
-  if (!(d.prepare("PRAGMA table_info(users)").all() as { name: string }[]).some((c) => c.name === "modules"))
+  if (!pragmaColumnNames(d, "PRAGMA table_info(users)").includes("modules"))
     d.exec("ALTER TABLE users ADD COLUMN modules TEXT");
   // "Bei dieser Datei immer zulassen" per person (#425,
   // modules/viewers/html-scripts-trust.ts): users.html_scripts, NULL = none, or the
   // HTML files whose scripts run on opening as JSON (file id and content
   // hash, at most 500). Only the viewer reads it – an older version
   // ignores the column and asks every time – so the schema number stays.
-  if (!(d.prepare("PRAGMA table_info(users)").all() as { name: string }[]).some((c) => c.name === "html_scripts"))
+  if (!pragmaColumnNames(d, "PRAGMA table_info(users)").includes("html_scripts"))
     d.exec("ALTER TABLE users ADD COLUMN html_scripts TEXT");
   // "Neuigkeiten nach Updates" per person (#223, modules/admin/user-update-notes.ts):
   // users.update_notes (the level, NULL = all) and users.seen_version (the
   // last version whose notes were seen, NULL = not tracked yet). An older
   // version ignores the columns, so the schema number stays.
   {
-    const columns = (d.prepare("PRAGMA table_info(users)").all() as { name: string }[]).map((c) => c.name);
+    const columns = pragmaColumnNames(d, "PRAGMA table_info(users)");
     if (!columns.includes("update_notes")) d.exec("ALTER TABLE users ADD COLUMN update_notes TEXT");
     if (!columns.includes("seen_version")) d.exec("ALTER TABLE users ADD COLUMN seen_version TEXT");
   }
@@ -1445,20 +1398,20 @@ function migrate(d: DatabaseSync) {
   // 'cancelled' or 'deferred', NULL for open and done (`checked` says
   // which; cancelled counts as checked). An older version writes NULL and
   // reads `checked` as before, so the schema number stays.
-  if (!(d.prepare("PRAGMA table_info(doc_tasks)").all() as { name: string }[]).some((c) => c.name === "status"))
+  if (!pragmaColumnNames(d, "PRAGMA table_info(doc_tasks)").includes("status"))
     d.exec("ALTER TABLE doc_tasks ADD COLUMN status TEXT");
   // Automatic link rules of a workspace (#202, modules/editor-kit/auto-link-rules.ts):
   // workspaces.link_rules (JSON, NULL = none). An older version ignores the
   // column (nothing is linked automatically), so the schema number stays.
-  if (!(d.prepare("PRAGMA table_info(workspaces)").all() as { name: string }[]).some((c) => c.name === "link_rules"))
+  if (!pragmaColumnNames(d, "PRAGMA table_info(workspaces)").includes("link_rules"))
     d.exec("ALTER TABLE workspaces ADD COLUMN link_rules TEXT");
   // Print options and presets (#215, modules/import-export/print-settings.ts): a person's
   // last choice and own presets (users.print_settings), a workspace's
   // presets (workspaces.print_presets), JSON, NULL = none. An older version
   // ignores the columns (prints as before), so the schema number stays.
-  if (!(d.prepare("PRAGMA table_info(users)").all() as { name: string }[]).some((c) => c.name === "print_settings"))
+  if (!pragmaColumnNames(d, "PRAGMA table_info(users)").includes("print_settings"))
     d.exec("ALTER TABLE users ADD COLUMN print_settings TEXT");
-  if (!(d.prepare("PRAGMA table_info(workspaces)").all() as { name: string }[]).some((c) => c.name === "print_presets"))
+  if (!pragmaColumnNames(d, "PRAGMA table_info(workspaces)").includes("print_presets"))
     d.exec("ALTER TABLE workspaces ADD COLUMN print_presets TEXT");
   // Personal tasks (#208, modules/tasks/personal-tasks.ts): the person's own task
   // page per workspace ("Aufgabe hinzufügen" in My tasks), when a task was
@@ -1472,27 +1425,27 @@ function migrate(d: DatabaseSync) {
     CREATE INDEX IF NOT EXISTS personal_task_pages_page ON personal_task_pages(page_id);
     CREATE TABLE IF NOT EXISTS task_done_log(id TEXT PRIMARY KEY,page_id TEXT NOT NULL REFERENCES pages(id) ON DELETE CASCADE,row_id TEXT NOT NULL DEFAULT '',text TEXT NOT NULL,user_id TEXT,workspace_id TEXT NOT NULL,at INTEGER NOT NULL);
     CREATE INDEX IF NOT EXISTS task_done_log_at ON task_done_log(workspace_id,at);`);
-  if (!(d.prepare("PRAGMA table_info(doc_tasks)").all() as { name: string }[]).some((c) => c.name === "assigned_at"))
+  if (!pragmaColumnNames(d, "PRAGMA table_info(doc_tasks)").includes("assigned_at"))
     d.exec("ALTER TABLE doc_tasks ADD COLUMN assigned_at INTEGER");
-  if (!(d.prepare("PRAGMA table_info(users)").all() as { name: string }[]).some((c) => c.name === "tasks_seen_at"))
+  if (!pragmaColumnNames(d, "PRAGMA table_info(users)").includes("tasks_seen_at"))
     d.exec("ALTER TABLE users ADD COLUMN tasks_seen_at INTEGER");
   // Why a meeting's processing failed, for administrators (#225,
   // modules/meetings/meetings.ts): meetings.error_detail next to the message people
   // see. An older version ignores the column, so the schema number stays.
-  if (!(d.prepare("PRAGMA table_info(meetings)").all() as { name: string }[]).some((c) => c.name === "error_detail"))
+  if (!pragmaColumnNames(d, "PRAGMA table_info(meetings)").includes("error_detail"))
     d.exec("ALTER TABLE meetings ADD COLUMN error_detail TEXT");
   // The people the AI summary gave a task to and nobody has told yet
   // (modules/meetings/meetings.ts confirmMeetingAssignees): JSON ids, NULL = none. Tasks
   // from the summary notify only once a person confirms. An older version
   // ignores the column (and notifies at once, as before), so the schema
   // number stays.
-  if (!(d.prepare("PRAGMA table_info(meetings)").all() as { name: string }[]).some((c) => c.name === "assignees_pending"))
+  if (!pragmaColumnNames(d, "PRAGMA table_info(meetings)").includes("assignees_pending"))
     d.exec("ALTER TABLE meetings ADD COLUMN assignees_pending TEXT");
   // The "Marketplace-Prüfung" permission of an API token (modules/auth/api-tokens.ts,
   // modules/marketplace/marketplace-check.ts): 1 = the token may run the import check of
   // marketplace packages. An older version ignores the column (its tokens
   // just can't run the check), so the schema number stays.
-  if (!(d.prepare("PRAGMA table_info(api_tokens)").all() as { name: string }[]).some((c) => c.name === "marketplace_check"))
+  if (!pragmaColumnNames(d, "PRAGMA table_info(api_tokens)").includes("marketplace_check"))
     d.exec("ALTER TABLE api_tokens ADD COLUMN marketplace_check INTEGER NOT NULL DEFAULT 0");
   // Sharing and publishing a single record (#231, modules/publishing/record-share.ts):
   // record_shares holds the record's links (kind 'link', with role,
@@ -1521,7 +1474,7 @@ function migrate(d: DatabaseSync) {
   // erledigt"), found by this id. NULL for tasks without an id and those
   // stored before. An older version ignores the column, so the schema
   // number stays.
-  if (!(d.prepare("PRAGMA table_info(doc_tasks)").all() as { name: string }[]).some((c) => c.name === "block_id"))
+  if (!pragmaColumnNames(d, "PRAGMA table_info(doc_tasks)").includes("block_id"))
     d.exec("ALTER TABLE doc_tasks ADD COLUMN block_id TEXT");
   // Schema 104 – sub-pages under records (#231, part 3): a page whose
   // parent is a database page may name one of its records in
@@ -1533,7 +1486,7 @@ function migrate(d: DatabaseSync) {
   // a record in the trash is not in rows, its sub-pages wait in the trash
   // with it (modules/databases/row-trash.ts). An older version would show them as
   // sub-pages of the database, hence the new number.
-  if (!(d.prepare("PRAGMA table_info(pages)").all() as { name: string }[]).some((c) => c.name === "parent_row_id"))
+  if (!pragmaColumnNames(d, "PRAGMA table_info(pages)").includes("parent_row_id"))
     d.exec("ALTER TABLE pages ADD COLUMN parent_row_id TEXT");
   d.exec("CREATE INDEX IF NOT EXISTS pages_parent_row ON pages(parent_row_id) WHERE parent_row_id IS NOT NULL");
   // Emergency access for trusted contacts (#281, modules/auth/emergency-access.ts):
@@ -1568,7 +1521,7 @@ function migrate(d: DatabaseSync) {
     CREATE INDEX IF NOT EXISTS deadman_switches_workspace ON deadman_switches(workspace_id);
     CREATE TABLE IF NOT EXISTS workspace_activity(user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,at INTEGER NOT NULL,PRIMARY KEY(user_id,workspace_id));
     CREATE INDEX IF NOT EXISTS workspace_activity_workspace ON workspace_activity(workspace_id);`);
-  if (!(d.prepare("PRAGMA table_info(mail_queue)").all() as { name: string }[]).some((c) => c.name === "from_name"))
+  if (!pragmaColumnNames(d, "PRAGMA table_info(mail_queue)").includes("from_name"))
     d.exec("ALTER TABLE mail_queue ADD COLUMN from_name TEXT");
   // The groups an SSO provider sent at a person's latest OpenID Connect
   // sign-in (#289, modules/auth/sso-group-report.ts), for Administration → Users:
@@ -1603,14 +1556,14 @@ function migrate(d: DatabaseSync) {
   // space as a library of books instead of its whole tree in the sidebar.
   // An older version ignores the column (the space shows as before), so
   // the schema number stays.
-  if (!(d.prepare("PRAGMA table_info(spaces)").all() as { name: string }[]).some((c) => c.name === "library"))
+  if (!pragmaColumnNames(d, "PRAGMA table_info(spaces)").includes("library"))
     d.exec("ALTER TABLE spaces ADD COLUMN library INTEGER NOT NULL DEFAULT 0");
   // Formatted notification messages (#330, modules/notifications/notify-text.ts):
   // notifications.markup holds the inline Markdown of a workflow's or a
   // rule's message (with the title) when it has formatting; `body` stays
   // its plain text for every other channel. A nullable column only – an
   // older version reads the plain body – so the schema number stays.
-  if (!(d.prepare("PRAGMA table_info(notifications)").all() as { name: string }[]).some((c) => c.name === "markup"))
+  if (!pragmaColumnNames(d, "PRAGMA table_info(notifications)").includes("markup"))
     d.exec("ALTER TABLE notifications ADD COLUMN markup TEXT");
   migrateFlashcards(d);
   migrateStudyReminders(d);
@@ -1625,7 +1578,7 @@ function migrate(d: DatabaseSync) {
   // per sub-deck and card type (JSON). A nullable column only – an older
   // version ignores it (those cards then use the deck's weights) – so the
   // schema number stays.
-  if (!(d.prepare("PRAGMA table_info(study_prefs)").all() as { name: string }[]).some((c) => c.name === "group_params"))
+  if (!pragmaColumnNames(d, "PRAGMA table_info(study_prefs)").includes("group_params"))
     d.exec("ALTER TABLE study_prefs ADD COLUMN group_params TEXT");
   // Schema 106 – indexes for the permission checks and the page tree
   // (#383): the groups and workspaces of a person (every grant check asks
@@ -1937,7 +1890,7 @@ function migrate(d: DatabaseSync) {
   // whiteboard_card_dirty with its triggers.
   migrateWhiteboardCards(d);
   // A database from a newer version keeps its number.
-  if (Number((d.prepare("PRAGMA user_version").get() as { user_version: number }).user_version) < SCHEMA_VERSION)
+  if (Number(d.prepare("PRAGMA user_version").get()!.user_version) < SCHEMA_VERSION)
     d.exec(`PRAGMA user_version=${SCHEMA_VERSION}`);
   forgetStatements(d);
   globalDb.flowplanSchema = SCHEMA_VERSION;
@@ -1963,7 +1916,7 @@ function migrateErrorDigest(d: DatabaseSync) {
 // bis <review_at>" until the review date passes. An older version would
 // show archived pages in its tree, hence the number.
 function migratePageArchive(d: DatabaseSync) {
-  const columns = (d.prepare("PRAGMA table_info(pages)").all() as { name: string }[]).map((c) => c.name);
+  const columns = pragmaColumnNames(d, "PRAGMA table_info(pages)");
   if (!columns.includes("archived_at")) d.exec("ALTER TABLE pages ADD COLUMN archived_at TEXT");
   if (!columns.includes("archived_by")) d.exec("ALTER TABLE pages ADD COLUMN archived_by TEXT");
   if (!columns.includes("verified_at")) d.exec("ALTER TABLE pages ADD COLUMN verified_at TEXT");
@@ -2002,7 +1955,7 @@ function migratePageArchive(d: DatabaseSync) {
 //   their notification, so each goes out once. Going with the page (purge,
 //   workspace deletion) and the person (account deletion).
 function migrateTaskRepeatAndReminders(d: DatabaseSync) {
-  if (!(d.prepare("PRAGMA table_info(doc_tasks)").all() as { name: string }[]).some((c) => c.name === "repeat"))
+  if (!pragmaColumnNames(d, "PRAGMA table_info(doc_tasks)").includes("repeat"))
     d.exec("ALTER TABLE doc_tasks ADD COLUMN repeat TEXT");
   d.exec(`CREATE TABLE IF NOT EXISTS page_reminders(id TEXT PRIMARY KEY,user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,page_id TEXT NOT NULL REFERENCES pages(id) ON DELETE CASCADE,row_id TEXT,at INTEGER NOT NULL,time_zone TEXT NOT NULL DEFAULT 'UTC',note TEXT NOT NULL DEFAULT '',created_at INTEGER NOT NULL);
     CREATE INDEX IF NOT EXISTS page_reminders_at ON page_reminders(at);
@@ -2020,7 +1973,7 @@ function migrateTaskRepeatAndReminders(d: DatabaseSync) {
 // version would show any record's drawing to every reader of the
 // database, hence the number.
 function migrateRecordInk(d: DatabaseSync) {
-  if (!(d.prepare("PRAGMA table_info(page_ink)").all() as { name: string }[]).some((c) => c.name === "row_id"))
+  if (!pragmaColumnNames(d, "PRAGMA table_info(page_ink)").includes("row_id"))
     d.exec("ALTER TABLE page_ink ADD COLUMN row_id TEXT NOT NULL DEFAULT ''");
   d.exec(`CREATE INDEX IF NOT EXISTS page_ink_row ON page_ink(page_id,row_id);
     DROP TRIGGER IF EXISTS search_page_ink_insert;
@@ -2048,7 +2001,7 @@ function migrateMyTaskProperties(d: DatabaseSync) {
 // (JSON array, NULL: none) and who changed them last (gone with the
 // account: NULL).
 export function migrateWorkspaceModules(d: DatabaseSync) {
-  const columns = (d.prepare("PRAGMA table_info(workspaces)").all() as { name: string }[]).map((c) => c.name);
+  const columns = pragmaColumnNames(d, "PRAGMA table_info(workspaces)");
   if (!columns.includes("modules_off")) d.exec("ALTER TABLE workspaces ADD COLUMN modules_off TEXT");
   if (!columns.includes("modules_off_by")) d.exec("ALTER TABLE workspaces ADD COLUMN modules_off_by TEXT REFERENCES users(id) ON DELETE SET NULL");
 }
@@ -2101,7 +2054,7 @@ export function migrateInboxSort(d: DatabaseSync) {
 // colour. An older version would insert tags without the flag and drop
 // icons from archives, hence the number.
 function migrateTagLook(d: DatabaseSync) {
-  const columns = (d.prepare("PRAGMA table_info(page_tags)").all() as { name: string }[]).map((c) => c.name);
+  const columns = pragmaColumnNames(d, "PRAGMA table_info(page_tags)");
   if (!columns.includes("color_auto")) d.exec("ALTER TABLE page_tags ADD COLUMN color_auto INTEGER NOT NULL DEFAULT 1");
   if (!columns.includes("icon")) d.exec("ALTER TABLE page_tags ADD COLUMN icon TEXT");
 }
@@ -2114,7 +2067,7 @@ function migrateTagLook(d: DatabaseSync) {
 // shows it (modules/files/file-links.ts). An older version ignores both: files of
 // other pages show as missing there, hence the number.
 export function migrateFileReuse(d: DatabaseSync) {
-  if (!(d.prepare("PRAGMA table_info(files)").all() as { name: string }[]).some((c) => c.name === "sha256"))
+  if (!pragmaColumnNames(d, "PRAGMA table_info(files)").includes("sha256"))
     d.exec("ALTER TABLE files ADD COLUMN sha256 TEXT");
   d.exec(`CREATE INDEX IF NOT EXISTS files_sha256 ON files(sha256) WHERE sha256 IS NOT NULL;
     CREATE TABLE IF NOT EXISTS file_links(file_id TEXT NOT NULL REFERENCES files(id) ON DELETE CASCADE,page_id TEXT NOT NULL REFERENCES pages(id) ON DELETE CASCADE,created_by TEXT,created_at TEXT DEFAULT CURRENT_TIMESTAMP,PRIMARY KEY(file_id,page_id));
@@ -2163,7 +2116,7 @@ export function migrateFileReuse(d: DatabaseSync) {
 // files.chat_channel_id – a file uploaded into a conversation (page_id NULL):
 //   readable for who may read the conversation, deleted with its message.
 export function migrateChatExtras(d: DatabaseSync) {
-  const cols = (table: string) => (d.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[]).map((c) => c.name);
+  const cols = (table: string) => pragmaColumnNames(d, `PRAGMA table_info(${table})`);
   if (!cols("chat_channels").includes("name_cipher")) d.exec("ALTER TABLE chat_channels ADD COLUMN name_cipher TEXT");
   const messages = cols("chat_messages");
   if (!messages.includes("pinned_at")) d.exec("ALTER TABLE chat_messages ADD COLUMN pinned_at INTEGER");
@@ -2215,7 +2168,7 @@ export function migrateChatExtras(d: DatabaseSync) {
 // users.chat_typing – 0: this person's typing is not shown to the others
 // (modules/chat/chat-typing.ts; NULL: shown).
 export function migrateChatImport(d: DatabaseSync) {
-  const cols = (table: string) => (d.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[]).map((c) => c.name);
+  const cols = (table: string) => pragmaColumnNames(d, `PRAGMA table_info(${table})`);
   if (!cols("chat_channels").includes("import_key")) d.exec("ALTER TABLE chat_channels ADD COLUMN import_key TEXT");
   const messages = cols("chat_messages");
   if (!messages.includes("import_key")) d.exec("ALTER TABLE chat_messages ADD COLUMN import_key TEXT");
@@ -2244,7 +2197,7 @@ export function migrateChatImport(d: DatabaseSync) {
 //   notifications but personal mentions) until they join again.
 // An older version would not know the table, hence the number.
 export function migrateChatSettings(d: DatabaseSync) {
-  const cols = (table: string) => (d.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[]).map((c) => c.name);
+  const cols = (table: string) => pragmaColumnNames(d, `PRAGMA table_info(${table})`);
   const channels = cols("chat_channels");
   for (const [name, type] of [
     ["icon", "TEXT"],
@@ -2281,7 +2234,7 @@ export function migrateChatSettings(d: DatabaseSync) {
 export function migrateCallGuestLinks(d: DatabaseSync) {
   d.exec(`CREATE TABLE IF NOT EXISTS call_guest_links(id TEXT PRIMARY KEY,call_id TEXT NOT NULL UNIQUE REFERENCES calls(id) ON DELETE CASCADE,workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,nonce TEXT NOT NULL,title TEXT NOT NULL DEFAULT '',share TEXT,created_by TEXT REFERENCES users(id) ON DELETE SET NULL,created_at INTEGER NOT NULL);
     CREATE INDEX IF NOT EXISTS call_guest_links_workspace ON call_guest_links(workspace_id);`);
-  const table = d.prepare("SELECT sql FROM sqlite_master WHERE type='table' AND name='sched_guests'").get() as { sql?: string } | undefined;
+  const table: { sql?: string } | undefined = d.prepare("SELECT sql FROM sqlite_master WHERE type='table' AND name='sched_guests'").get();
   if (!table?.sql || table.sql.includes("link_id")) return;
   const columns = "id,meeting_id,name,state,client_id,call_id,media,created_at,seen_at";
   const consents = "recording_id,guest_id,agreed,at";
@@ -2304,14 +2257,14 @@ export function migrateCallGuestLinks(d: DatabaseSync) {
   d.exec("RELEASE call_guest_links");
 }
 export function migrateTaskDoneSound(d: DatabaseSync) {
-  if (!(d.prepare("PRAGMA table_info(users)").all() as { name: string }[]).some((c) => c.name === "task_done_sound"))
+  if (!pragmaColumnNames(d, "PRAGMA table_info(users)").includes("task_done_sound"))
     d.exec("ALTER TABLE users ADD COLUMN task_done_sound INTEGER");
 }
 // Schema 179 – users.my_tasks_folded (#961, modules/shared/my-tasks-folded.ts): the
 // due groups of My tasks the person folded, as a JSON list of their keys
 // (NULL: none). An older version would ignore it, hence the number.
 export function migrateMyTasksFolded(d: DatabaseSync) {
-  if (!(d.prepare("PRAGMA table_info(users)").all() as { name: string }[]).some((c) => c.name === "my_tasks_folded"))
+  if (!pragmaColumnNames(d, "PRAGMA table_info(users)").includes("my_tasks_folded"))
     d.exec("ALTER TABLE users ADD COLUMN my_tasks_folded TEXT");
 }
 // Schema 176 – a person in a call on more than one device (modules/calls/
@@ -2328,13 +2281,13 @@ export function migrateCallDevices(d: DatabaseSync) {
     CREATE INDEX IF NOT EXISTS call_devices_seen ON call_devices(seen_at);`);
 }
 export function migrateCallMedia(d: DatabaseSync) {
-  const callColumns = (d.prepare("PRAGMA table_info(calls)").all() as { name: string }[]).map((c) => c.name);
+  const callColumns = pragmaColumnNames(d, "PRAGMA table_info(calls)");
   if (!callColumns.includes("webinar")) d.exec("ALTER TABLE calls ADD COLUMN webinar INTEGER NOT NULL DEFAULT 0");
   if (!callColumns.includes("breakout")) d.exec("ALTER TABLE calls ADD COLUMN breakout TEXT");
   if (!callColumns.includes("removed")) d.exec("ALTER TABLE calls ADD COLUMN removed TEXT");
-  if (!(d.prepare("PRAGMA table_info(call_members)").all() as { name: string }[]).some((c) => c.name === "room"))
+  if (!pragmaColumnNames(d, "PRAGMA table_info(call_members)").includes("room"))
     d.exec("ALTER TABLE call_members ADD COLUMN room INTEGER NOT NULL DEFAULT 0");
-  if (!(d.prepare("PRAGMA table_info(call_members)").all() as { name: string }[]).some((c) => c.name === "moderator"))
+  if (!pragmaColumnNames(d, "PRAGMA table_info(call_members)").includes("moderator"))
     d.exec("ALTER TABLE call_members ADD COLUMN moderator INTEGER NOT NULL DEFAULT 0");
   d.exec(`CREATE TABLE IF NOT EXISTS call_recordings(id TEXT PRIMARY KEY,call_id TEXT NOT NULL,workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,context_kind TEXT NOT NULL,context_id TEXT NOT NULL,title TEXT NOT NULL DEFAULT '',kind TEXT NOT NULL CHECK(kind IN ('av','audio')),transcript INTEGER NOT NULL DEFAULT 0,status TEXT NOT NULL,requested_by TEXT REFERENCES users(id) ON DELETE SET NULL,requested_at INTEGER NOT NULL,started_at INTEGER,ended_at INTEGER,egress_id TEXT,audio_egress_id TEXT,egress_done TEXT,file_id TEXT REFERENCES files(id) ON DELETE SET NULL,page_id TEXT REFERENCES pages(id) ON DELETE SET NULL,error TEXT,delete_at INTEGER);
     CREATE INDEX IF NOT EXISTS call_recordings_call ON call_recordings(call_id);
@@ -2379,7 +2332,7 @@ export function migrateAppCalls(d: DatabaseSync) {
     CREATE TABLE IF NOT EXISTS call_rings(call_id TEXT NOT NULL,user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,by_id TEXT,at INTEGER NOT NULL,quiet INTEGER NOT NULL DEFAULT 0,ended_at INTEGER,PRIMARY KEY(call_id,user_id));
     CREATE INDEX IF NOT EXISTS call_rings_user ON call_rings(user_id);
     CREATE INDEX IF NOT EXISTS call_rings_at ON call_rings(at);`);
-  if (!(d.prepare("PRAGMA table_info(mobile_devices)").all() as { name: string }[]).some((c) => c.name === "share_token_hash")) {
+  if (!pragmaColumnNames(d, "PRAGMA table_info(mobile_devices)").includes("share_token_hash")) {
     d.exec("ALTER TABLE mobile_devices ADD COLUMN share_token_hash TEXT");
     d.exec("CREATE UNIQUE INDEX IF NOT EXISTS mobile_devices_share_token ON mobile_devices(share_token_hash) WHERE share_token_hash IS NOT NULL");
   }
@@ -2407,12 +2360,12 @@ export function migrateGuestConsents(d: DatabaseSync) {
 // Who is online is never stored (modules/chat/chat-presence.ts keeps it in memory).
 // An older version would not know the table, hence the number.
 export function migrateChatStatus(d: DatabaseSync) {
-  if (!(d.prepare("PRAGMA table_info(chat_messages)").all() as { name: string }[]).some((c) => c.name === "call_id"))
+  if (!pragmaColumnNames(d, "PRAGMA table_info(chat_messages)").includes("call_id"))
     d.exec("ALTER TABLE chat_messages ADD COLUMN call_id TEXT");
   // Files of a conversation have no page: the search's triggers on files
   // leave them out (they were made for page files only before).
   for (const [name, when] of [["search_file_insert", "NEW"], ["search_file_delete", "OLD"]] as const) {
-    const stored = (d.prepare("SELECT sql FROM sqlite_master WHERE type='trigger' AND name=?").get(name) as { sql: string } | undefined)?.sql ?? "";
+    const stored = z.string().parse(d.prepare("SELECT sql FROM sqlite_master WHERE type='trigger' AND name=?").get(name)?.sql ?? "");
     if (stored && !stored.includes(`WHEN ${when}.page_id IS NOT NULL`)) {
       d.exec(`DROP TRIGGER ${name}`);
       d.exec(
@@ -2425,7 +2378,7 @@ export function migrateChatStatus(d: DatabaseSync) {
   d.exec(`CREATE TABLE IF NOT EXISTS user_status(user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,emoji TEXT,text TEXT,expires_at INTEGER,dnd_until INTEGER,quiet_from INTEGER,quiet_to INTEGER,time_zone TEXT,updated_at INTEGER NOT NULL);`);
 }
 export function migrateChat(d: DatabaseSync) {
-  const columns = (d.prepare("PRAGMA table_info(workspaces)").all() as { name: string }[]).map((c) => c.name);
+  const columns = pragmaColumnNames(d, "PRAGMA table_info(workspaces)");
   if (!columns.includes("modules_on")) d.exec("ALTER TABLE workspaces ADD COLUMN modules_on TEXT");
   if (!columns.includes("chat_retention_days")) d.exec("ALTER TABLE workspaces ADD COLUMN chat_retention_days INTEGER");
   d.exec(`CREATE TABLE IF NOT EXISTS chat_channels(id TEXT PRIMARY KEY,workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,space_id TEXT REFERENCES spaces(id) ON DELETE CASCADE,kind TEXT NOT NULL CHECK(kind IN ('channel','direct')),name TEXT,topic TEXT,private INTEGER NOT NULL DEFAULT 0,general INTEGER NOT NULL DEFAULT 0,dm_key TEXT,created_by TEXT REFERENCES users(id) ON DELETE SET NULL,created_at INTEGER NOT NULL,archived_at INTEGER,last_seq INTEGER NOT NULL DEFAULT 0,last_message_at INTEGER);
@@ -2474,7 +2427,7 @@ export function migrateChat(d: DatabaseSync) {
 // users.freebusy_off – the person keeps their busy times out of "finding a
 //   time".
 export function migrateScheduling(d: DatabaseSync) {
-  if (!(d.prepare("PRAGMA table_info(users)").all() as { name: string }[]).some((c) => c.name === "freebusy_off"))
+  if (!pragmaColumnNames(d, "PRAGMA table_info(users)").includes("freebusy_off"))
     d.exec("ALTER TABLE users ADD COLUMN freebusy_off INTEGER NOT NULL DEFAULT 0");
   d.exec(`CREATE TABLE IF NOT EXISTS sched_meetings(id TEXT PRIMARY KEY,workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,space_id TEXT REFERENCES spaces(id) ON DELETE SET NULL,organizer_id TEXT REFERENCES users(id) ON DELETE SET NULL,title TEXT NOT NULL,agenda TEXT NOT NULL DEFAULT '',start_local TEXT NOT NULL,time_zone TEXT NOT NULL,duration_min INTEGER NOT NULL,rrule TEXT,starts_at INTEGER NOT NULL,ends_at INTEGER,uid TEXT NOT NULL UNIQUE,sequence INTEGER NOT NULL DEFAULT 0,status TEXT NOT NULL DEFAULT 'scheduled',page_id TEXT REFERENCES pages(id) ON DELETE SET NULL,db_page_id TEXT REFERENCES pages(id) ON DELETE SET NULL,row_id TEXT,remind_min INTEGER NOT NULL DEFAULT 10,guest_nonce TEXT,guest_share TEXT,created_at INTEGER NOT NULL,updated_at INTEGER NOT NULL);
     CREATE INDEX IF NOT EXISTS sched_meetings_workspace ON sched_meetings(workspace_id,starts_at);
@@ -2495,7 +2448,7 @@ export function migrateScheduling(d: DatabaseSync) {
     CREATE INDEX IF NOT EXISTS sched_actions_meeting ON sched_actions(meeting_id);
     CREATE TABLE IF NOT EXISTS sched_sent(meeting_id TEXT NOT NULL REFERENCES sched_meetings(id) ON DELETE CASCADE,start_ms INTEGER NOT NULL,PRIMARY KEY(meeting_id,start_ms));`);
   // Invitations carry an iCalendar part (METHOD:REQUEST/CANCEL) – mail_queue.ics.
-  if (!(d.prepare("PRAGMA table_info(mail_queue)").all() as { name: string }[]).some((c) => c.name === "ics"))
+  if (!pragmaColumnNames(d, "PRAGMA table_info(mail_queue)").includes("ics"))
     d.exec("ALTER TABLE mail_queue ADD COLUMN ics TEXT");
 }
 // Schema 170 (#952, modules/calls/store.ts): calls without a media server.
@@ -2513,7 +2466,7 @@ export function migrateScheduling(d: DatabaseSync) {
 //   (chat, #951) already; kept here for a database that skipped it.
 // An older version would not know the tables, hence the number.
 export function migrateCalls(d: DatabaseSync) {
-  const columns = (d.prepare("PRAGMA table_info(workspaces)").all() as { name: string }[]).map((c) => c.name);
+  const columns = pragmaColumnNames(d, "PRAGMA table_info(workspaces)");
   if (!columns.includes("modules_on")) d.exec("ALTER TABLE workspaces ADD COLUMN modules_on TEXT");
   d.exec(`CREATE TABLE IF NOT EXISTS calls(id TEXT PRIMARY KEY,workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,context_kind TEXT NOT NULL,context_id TEXT NOT NULL,started_by TEXT REFERENCES users(id) ON DELETE SET NULL,started_at INTEGER NOT NULL,UNIQUE(context_kind,context_id));
     CREATE INDEX IF NOT EXISTS calls_workspace ON calls(workspace_id);
@@ -2532,7 +2485,7 @@ export function migrateCalls(d: DatabaseSync) {
 // person for account deletion and merging. An older version would deliver
 // protected pages to everyone with access, hence the number.
 export function migrateProtectedPages(d: DatabaseSync) {
-  if (!(d.prepare("PRAGMA table_info(pages)").all() as { name: string }[]).some((c) => c.name === "protected_at"))
+  if (!pragmaColumnNames(d, "PRAGMA table_info(pages)").includes("protected_at"))
     d.exec("ALTER TABLE pages ADD COLUMN protected_at TEXT");
   d.exec(`CREATE INDEX IF NOT EXISTS pages_protected ON pages(workspace_id) WHERE protected_at IS NOT NULL;
     CREATE TABLE IF NOT EXISTS space_protection(space_id TEXT PRIMARY KEY REFERENCES spaces(id) ON DELETE CASCADE,hash TEXT NOT NULL,set_by TEXT REFERENCES users(id) ON DELETE SET NULL,set_at INTEGER NOT NULL);
@@ -2566,7 +2519,7 @@ function migrateTranscriptionUsage(d: DatabaseSync) {
 // would let people join without the groups, hence the number.
 function migrateInviteGroups(d: DatabaseSync) {
   for (const table of ["invite_links", "invites"])
-    if (!(d.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[]).some((c) => c.name === "group_ids"))
+    if (!pragmaColumnNames(d, `PRAGMA table_info(${table})`).includes("group_ids"))
       d.exec(`ALTER TABLE ${table} ADD COLUMN group_ids TEXT`);
 }
 // Schema 164 (#938, modules/shared/page-mode.ts): users.page_mode – whether the
@@ -2577,15 +2530,15 @@ function migrateInviteGroups(d: DatabaseSync) {
 // space's settings, hence the number.
 export function migratePageMode(d: DatabaseSync) {
   for (const table of ["users", "spaces"])
-    if (!(d.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[]).some((c) => c.name === "page_mode"))
+    if (!pragmaColumnNames(d, `PRAGMA table_info(${table})`).includes("page_mode"))
       d.exec(`ALTER TABLE ${table} ADD COLUMN page_mode TEXT`);
 }
 function migrateSpaceCardFields(d: DatabaseSync) {
-  if (!(d.prepare("PRAGMA table_info(spaces)").all() as { name: string }[]).some((c) => c.name === "card_fields"))
+  if (!pragmaColumnNames(d, "PRAGMA table_info(spaces)").includes("card_fields"))
     d.exec("ALTER TABLE spaces ADD COLUMN card_fields TEXT");
 }
 function migrateSubspaces(d: DatabaseSync) {
-  const columns = (d.prepare("PRAGMA table_info(spaces)").all() as { name: string }[]).map((c) => c.name);
+  const columns = pragmaColumnNames(d, "PRAGMA table_info(spaces)");
   if (!columns.includes("parent_id")) d.exec("ALTER TABLE spaces ADD COLUMN parent_id TEXT REFERENCES spaces(id)");
   if (!columns.includes("description")) d.exec("ALTER TABLE spaces ADD COLUMN description TEXT NOT NULL DEFAULT ''");
   if (!columns.includes("overview")) d.exec("ALTER TABLE spaces ADD COLUMN overview TEXT NOT NULL DEFAULT 'wiki'");
@@ -2601,21 +2554,21 @@ function migrateSubspaces(d: DatabaseSync) {
 // strip is revealed is the viewer's, never stored. An older version would
 // lose the tapes of sheets it copies or restores, hence the number.
 function migrateSheetTapes(d: DatabaseSync) {
-  if (!(d.prepare("PRAGMA table_info(notebook_sheets)").all() as { name: string }[]).some((c) => c.name === "tapes"))
+  if (!pragmaColumnNames(d, "PRAGMA table_info(notebook_sheets)").includes("tapes"))
     d.exec("ALTER TABLE notebook_sheets ADD COLUMN tapes TEXT NOT NULL DEFAULT '[]'");
 }
 function migrateCardActions(d: DatabaseSync) {
-  const columns = (d.prepare("PRAGMA table_info(card_states)").all() as { name: string }[]).map((c) => c.name);
+  const columns = pragmaColumnNames(d, "PRAGMA table_info(card_states)");
   if (!columns.includes("flag")) d.exec("ALTER TABLE card_states ADD COLUMN flag INTEGER NOT NULL DEFAULT 0");
   if (!columns.includes("leech")) d.exec("ALTER TABLE card_states ADD COLUMN leech INTEGER NOT NULL DEFAULT 0");
-  if (!(d.prepare("PRAGMA table_info(study_prefs)").all() as { name: string }[]).some((c) => c.name === "options")) d.exec("ALTER TABLE study_prefs ADD COLUMN options TEXT");
+  if (!pragmaColumnNames(d, "PRAGMA table_info(study_prefs)").includes("options")) d.exec("ALTER TABLE study_prefs ADD COLUMN options TEXT");
   d.exec(`CREATE TABLE IF NOT EXISTS card_events(id TEXT PRIMARY KEY,user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,page_id TEXT NOT NULL,row_id TEXT NOT NULL,sub TEXT NOT NULL,batch TEXT NOT NULL,kind TEXT NOT NULL CHECK(kind IN ('suspend','unsuspend','bury','unbury','flag','reset','due','leech')),value TEXT,before TEXT NOT NULL,at INTEGER NOT NULL,day TEXT NOT NULL,undone_at INTEGER);
     CREATE INDEX IF NOT EXISTS card_events_card ON card_events(user_id,row_id,sub,at);
     CREATE INDEX IF NOT EXISTS card_events_batch ON card_events(batch);
     CREATE INDEX IF NOT EXISTS card_events_workspace ON card_events(workspace_id);`);
 }
 function migrateMyTaskTargetKind(d: DatabaseSync) {
-  if (!(d.prepare("PRAGMA table_info(my_task_targets)").all() as { name: string }[]).some((c) => c.name === "kind"))
+  if (!pragmaColumnNames(d, "PRAGMA table_info(my_task_targets)").includes("kind"))
     d.exec("ALTER TABLE my_task_targets ADD COLUMN kind TEXT NOT NULL DEFAULT 'database'");
 }
 // Schema 146 – access_requests (#528, modules/workspaces/share-requests.ts): a reader of a
@@ -2637,7 +2590,7 @@ function migrateShareRequests(d: DatabaseSync) {
 // the workspace's look, 1: Flowplan's own). An older version would read 2
 // as Flowplan's own look and never show the colours, hence the number.
 function migratePersonalLook(d: DatabaseSync) {
-  if (!(d.prepare("PRAGMA table_info(users)").all() as { name: string }[]).some((c) => c.name === "personal_look"))
+  if (!pragmaColumnNames(d, "PRAGMA table_info(users)").includes("personal_look"))
     d.exec("ALTER TABLE users ADD COLUMN personal_look TEXT");
 }
 // Schema 144 – users.disabled_reason (modules/auth/dormant-accounts.ts): 'inactive'
@@ -2649,7 +2602,7 @@ function migratePersonalLook(d: DatabaseSync) {
 // disabled before as 'admin', so nothing locked on purpose is reopened. An
 // older version would ignore the reason, hence the number.
 function migrateDisabledReason(d: DatabaseSync) {
-  if (!(d.prepare("PRAGMA table_info(users)").all() as { name: string }[]).some((c) => c.name === "disabled_reason"))
+  if (!pragmaColumnNames(d, "PRAGMA table_info(users)").includes("disabled_reason"))
     d.exec("ALTER TABLE users ADD COLUMN disabled_reason TEXT");
 }
 // Schema 143 – content_reports (modules/publishing/content-reports.ts): what visitors
@@ -2673,7 +2626,7 @@ function migrateContentReports(d: DatabaseSync) {
 // every symbol shown). An older version would show every symbol, hence
 // the number.
 function migrateSidebarToolsPref(d: DatabaseSync) {
-  if (!(d.prepare("PRAGMA table_info(users)").all() as { name: string }[]).some((c) => c.name === "sidebar_tools"))
+  if (!pragmaColumnNames(d, "PRAGMA table_info(users)").includes("sidebar_tools"))
     d.exec("ALTER TABLE users ADD COLUMN sidebar_tools TEXT");
 }
 // Schema 140 – workspaces.navigation (#564, modules/workspaces/workspace-navigation.ts):
@@ -2681,7 +2634,7 @@ function migrateSidebarToolsPref(d: DatabaseSync) {
 // the sidebar shown. An older version would show the spaces as they are
 // set and every place, hence the number.
 function migrateWorkspaceNavigation(d: DatabaseSync) {
-  if (!(d.prepare("PRAGMA table_info(workspaces)").all() as { name: string }[]).some((c) => c.name === "navigation"))
+  if (!pragmaColumnNames(d, "PRAGMA table_info(workspaces)").includes("navigation"))
     d.exec("ALTER TABLE workspaces ADD COLUMN navigation TEXT");
 }
 // Schema 139 – ai_model_rules.default_model (modules/ai/model-policy.ts): on a
@@ -2691,7 +2644,7 @@ function migrateWorkspaceNavigation(d: DatabaseSync) {
 // 'largest', so nothing changes for them. An older version would ignore it
 // and give everyone the most capable, hence the number.
 function migrateModelRuleDefault(d: DatabaseSync) {
-  if (!(d.prepare("PRAGMA table_info(ai_model_rules)").all() as { name: string }[]).some((c) => c.name === "default_model"))
+  if (!pragmaColumnNames(d, "PRAGMA table_info(ai_model_rules)").includes("default_model"))
     d.exec("ALTER TABLE ai_model_rules ADD COLUMN default_model TEXT");
 }
 // Schema 138 – ai_model_rules.choice (#538, modules/ai/model-policy.ts): 1
@@ -2702,7 +2655,7 @@ function migrateModelRuleDefault(d: DatabaseSync) {
 // (modules/api/data-steps.ts MODEL_CHOICE_STEP). An older version would ignore
 // the mark and give everyone the rule's model, hence the number.
 function migrateModelRuleChoice(d: DatabaseSync) {
-  if (!(d.prepare("PRAGMA table_info(ai_model_rules)").all() as { name: string }[]).some((c) => c.name === "choice"))
+  if (!pragmaColumnNames(d, "PRAGMA table_info(ai_model_rules)").includes("choice"))
     d.exec("ALTER TABLE ai_model_rules ADD COLUMN choice INTEGER NOT NULL DEFAULT 0");
 }
 // Schema 137 – today_favorites (#537, modules/journal/today-favorites.ts): a journal
@@ -2725,7 +2678,7 @@ function migrateTodayFavorites(d: DatabaseSync) {
 // German text for push, e-mail, chat apps and older rows. An older version
 // would show only `body` again, hence the number.
 function migrateNotificationFields(d: DatabaseSync) {
-  const columns = (d.prepare("PRAGMA table_info(notifications)").all() as { name: string }[]).map((c) => c.name);
+  const columns = pragmaColumnNames(d, "PRAGMA table_info(notifications)");
   for (const column of ["actor_id", "subtype", "severity", "params", "excerpt"])
     if (!columns.includes(column)) d.exec(`ALTER TABLE notifications ADD COLUMN ${column} TEXT`);
 }
@@ -2738,7 +2691,7 @@ function migrateNotificationFields(d: DatabaseSync) {
 // visitors the defaults again, hence the number.
 function migratePublicAppearance(d: DatabaseSync) {
   for (const table of ["publications", "share_links", "record_shares"])
-    if (!(d.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[]).some((c) => c.name === "appearance"))
+    if (!pragmaColumnNames(d, `PRAGMA table_info(${table})`).includes("appearance"))
       d.exec(`ALTER TABLE ${table} ADD COLUMN appearance TEXT`);
 }
 // Schema 134 – upstream_failures (#514, modules/platform/error-details.ts): 5xx answers
@@ -2759,7 +2712,7 @@ function migrateUpstreamFailures(d: DatabaseSync) {
 // default, normal; otherwise small, large or x-large). An older version
 // would ignore it, hence the number.
 function migrateTextSize(d: DatabaseSync) {
-  if (!(d.prepare("PRAGMA table_info(users)").all() as { name: string }[]).some((c) => c.name === "text_size"))
+  if (!pragmaColumnNames(d, "PRAGMA table_info(users)").includes("text_size"))
     d.exec("ALTER TABLE users ADD COLUMN text_size TEXT");
 }
 // Schema 133 – users.ui_font (#512, modules/appearance/personal-font.ts): the typeface
@@ -2767,7 +2720,7 @@ function migrateTextSize(d: DatabaseSync) {
 // interface font or Flowplan's own –, otherwise an id of PERSONAL_FONTS).
 // An older version would ignore it, hence the number.
 function migratePersonalFont(d: DatabaseSync) {
-  if (!(d.prepare("PRAGMA table_info(users)").all() as { name: string }[]).some((c) => c.name === "ui_font"))
+  if (!pragmaColumnNames(d, "PRAGMA table_info(users)").includes("ui_font"))
     d.exec("ALTER TABLE users ADD COLUMN ui_font TEXT");
 }
 // Schema 132 – users.my_tasks_unassigned (#511, modules/tasks/unassigned-tasks-pref.ts):
@@ -2775,7 +2728,7 @@ function migratePersonalFont(d: DatabaseSync) {
 // the person created (NULL: never chosen, off; 0: off; 1: on). An older
 // version would ignore it, hence the number.
 function migrateUnassignedTasksPref(d: DatabaseSync) {
-  if (!(d.prepare("PRAGMA table_info(users)").all() as { name: string }[]).some((c) => c.name === "my_tasks_unassigned"))
+  if (!pragmaColumnNames(d, "PRAGMA table_info(users)").includes("my_tasks_unassigned"))
     d.exec("ALTER TABLE users ADD COLUMN my_tasks_unassigned INTEGER");
 }
 // Schema 131 – the staged parts of unfinished uploads per person (#493–#495,
@@ -2798,7 +2751,7 @@ function migrateStagedUploads(d: DatabaseSync) {
 // column moves the "roles" version (modules/platform/cache-versions.ts). An older
 // version would show drafts to everyone in the space, hence the number.
 function migrateTemplateDrafts(d: DatabaseSync) {
-  if (!(d.prepare("PRAGMA table_info(pages)").all() as { name: string }[]).some((c) => c.name === "template_draft"))
+  if (!pragmaColumnNames(d, "PRAGMA table_info(pages)").includes("template_draft"))
     d.exec("ALTER TABLE pages ADD COLUMN template_draft TEXT");
   const roles = "INSERT INTO cache_versions(name,version) SELECT 'roles',0 WHERE NOT EXISTS(SELECT 1 FROM cache_versions WHERE name='roles'); UPDATE cache_versions SET version=(random() % 9007199254740991) WHERE name='roles';";
   d.exec(`CREATE INDEX IF NOT EXISTS pages_template_draft ON pages(template_draft) WHERE template_draft IS NOT NULL;
@@ -2811,7 +2764,7 @@ function migrateTemplateDrafts(d: DatabaseSync) {
 // so every older thread stays as it was. An older version would show every
 // thread yellow and drop the colour on its next write, hence the number.
 function migrateInlineThreadColor(d: DatabaseSync) {
-  if (!(d.prepare("PRAGMA table_info(inline_threads)").all() as { name: string }[]).some((c) => c.name === "color"))
+  if (!pragmaColumnNames(d, "PRAGMA table_info(inline_threads)").includes("color"))
     d.exec("ALTER TABLE inline_threads ADD COLUMN color TEXT");
 }
 // Schema 123 – directory group memberships made by hand by an administrator
@@ -2831,7 +2784,7 @@ function migrateInlineThreadColor(d: DatabaseSync) {
 // groups would lose their limits, SCIM ones would lose their marker),
 // hence the number.
 function migrateDirectoryGroupMembers(d: DatabaseSync) {
-  const columns = (d.prepare("PRAGMA table_info(scim_group_members)").all() as { name: string }[]).map((c) => c.name);
+  const columns = pragmaColumnNames(d, "PRAGMA table_info(scim_group_members)");
   if (!columns.includes("added_by")) d.exec("ALTER TABLE scim_group_members ADD COLUMN added_by TEXT");
   if (!columns.includes("added_at")) d.exec("ALTER TABLE scim_group_members ADD COLUMN added_at INTEGER");
   d.exec(`CREATE TABLE IF NOT EXISTS directory_group_members(name TEXT NOT NULL,user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,added_by TEXT,added_at INTEGER NOT NULL,PRIMARY KEY(name,user_id));
@@ -2867,7 +2820,7 @@ function migrateDirectoryGroupMembers(d: DatabaseSync) {
 function migrateMyTaskTarget(d: DatabaseSync) {
   d.exec(`CREATE TABLE IF NOT EXISTS my_task_targets(user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,database_id TEXT NOT NULL REFERENCES pages(id) ON DELETE CASCADE,updated_at INTEGER NOT NULL,PRIMARY KEY(user_id,workspace_id));
     CREATE INDEX IF NOT EXISTS my_task_targets_database ON my_task_targets(database_id);`);
-  if (!(d.prepare("PRAGMA table_info(users)").all() as { name: string }[]).some((c) => c.name === "strike_done_tasks"))
+  if (!pragmaColumnNames(d, "PRAGMA table_info(users)").includes("strike_done_tasks"))
     d.exec("ALTER TABLE users ADD COLUMN strike_done_tasks INTEGER");
 }
 // Schema 128 – calendar sync with CalDAV servers (#460, modules/calendar/calendar-sync.ts):
@@ -2877,7 +2830,7 @@ function migrateMyTaskTarget(d: DatabaseSync) {
 // (their APIs need none) and for every item synced before. An older version
 // would leave it stale, hence the number.
 function migrateCalendarSyncEtags(d: DatabaseSync) {
-  if (!(d.prepare("PRAGMA table_info(calendar_sync_items)").all() as { name: string }[]).some((c) => c.name === "etag"))
+  if (!pragmaColumnNames(d, "PRAGMA table_info(calendar_sync_items)").includes("etag"))
     d.exec("ALTER TABLE calendar_sync_items ADD COLUMN etag TEXT");
 }
 function migrateBoardMentionNotices(d: DatabaseSync) {
@@ -2892,7 +2845,7 @@ function migrateBoardMentionNotices(d: DatabaseSync) {
 // last edited ("bearbeitet"; NULL: never). Deleting removes the row. An
 // older version would ignore both, hence the number.
 function migrateCommentEdits(d: DatabaseSync) {
-  const columns = (d.prepare("PRAGMA table_info(comments)").all() as { name: string }[]).map((c) => c.name);
+  const columns = pragmaColumnNames(d, "PRAGMA table_info(comments)");
   if (!columns.includes("version")) d.exec("ALTER TABLE comments ADD COLUMN version INTEGER NOT NULL DEFAULT 1");
   if (!columns.includes("edited_at")) d.exec("ALTER TABLE comments ADD COLUMN edited_at TEXT");
 }
@@ -2904,11 +2857,11 @@ function migrateCommentEdits(d: DatabaseSync) {
 // older version shows such a comment as its plain text without the files,
 // hence the number.
 function migrateCommentRichBody(d: DatabaseSync) {
-  if (!(d.prepare("PRAGMA table_info(comments)").all() as { name: string }[]).some((c) => c.name === "rich_body"))
+  if (!pragmaColumnNames(d, "PRAGMA table_info(comments)").includes("rich_body"))
     d.exec("ALTER TABLE comments ADD COLUMN rich_body TEXT");
 }
 function migrateAiAfterLimits(d: DatabaseSync) {
-  if (!(d.prepare("PRAGMA table_info(ai_quota_rules)").all() as { name: string }[]).some((c) => c.name === "after_limits"))
+  if (!pragmaColumnNames(d, "PRAGMA table_info(ai_quota_rules)").includes("after_limits"))
     d.exec("ALTER TABLE ai_quota_rules ADD COLUMN after_limits TEXT");
   d.exec(`CREATE TABLE IF NOT EXISTS ai_quota_after_usage(day TEXT NOT NULL,user_id TEXT NOT NULL,model TEXT NOT NULL DEFAULT '',requests INTEGER NOT NULL DEFAULT 0,tokens_in INTEGER NOT NULL DEFAULT 0,tokens_out INTEGER NOT NULL DEFAULT 0,PRIMARY KEY(day,user_id,model));
     CREATE INDEX IF NOT EXISTS ai_quota_after_usage_user ON ai_quota_after_usage(user_id,day);`);
@@ -2938,7 +2891,7 @@ function migrateUnconfirmedDeletions(d: DatabaseSync) {
 //   number.
 function migrateGroupLimits(d: DatabaseSync) {
   d.exec("CREATE TABLE IF NOT EXISTS group_limits(target TEXT PRIMARY KEY,limits TEXT NOT NULL DEFAULT '{}',updated_at INTEGER NOT NULL)");
-  const columns = (d.prepare("PRAGMA table_info(ai_quota_rules)").all() as { name: string }[]).map((c) => c.name);
+  const columns = pragmaColumnNames(d, "PRAGMA table_info(ai_quota_rules)");
   if (!columns.includes("after_model")) d.exec("ALTER TABLE ai_quota_rules ADD COLUMN after_model TEXT");
   if (!columns.includes("after_kind")) d.exec("ALTER TABLE ai_quota_rules ADD COLUMN after_kind TEXT");
 }
@@ -2949,7 +2902,7 @@ function migrateGroupLimits(d: DatabaseSync) {
 // opened. An older version ignores the column (and the kinds), but its
 // link would then confirm nothing – hence the number.
 function migrateEmailChange(d: DatabaseSync) {
-  if (!(d.prepare("PRAGMA table_info(auth_tokens)").all() as { name: string }[]).some((c) => c.name === "email"))
+  if (!pragmaColumnNames(d, "PRAGMA table_info(auth_tokens)").includes("email"))
     d.exec("ALTER TABLE auth_tokens ADD COLUMN email TEXT");
 }
 // Schema 118 – what the sidebar shows of a space (its place in the order,
@@ -2983,7 +2936,7 @@ export function migrateAiModelRules(d: DatabaseSync) {
 // sheets. An older version ignores the column, but would drop the list
 // when it copies or restores a notebook – hence the new number.
 function migrateNotebookAttachments(d: DatabaseSync) {
-  if (!(d.prepare("PRAGMA table_info(notebooks)").all() as { name: string }[]).some((c) => c.name === "attachments"))
+  if (!pragmaColumnNames(d, "PRAGMA table_info(notebooks)").includes("attachments"))
     d.exec("ALTER TABLE notebooks ADD COLUMN attachments TEXT NOT NULL DEFAULT '[]'");
 }
 // Schema 115 – widget pushes (modules/mobile/widget-push.ts, iOS 26 WidgetKit push
@@ -3006,7 +2959,7 @@ function migrateNotebookAttachments(d: DatabaseSync) {
 // An older version would send notifications to `push: false` installations,
 // hence the new number.
 function migrateWidgetPush(d: DatabaseSync) {
-  if (!(d.prepare("PRAGMA table_info(mobile_devices)").all() as { name: string }[]).some((c) => c.name === "push_enabled"))
+  if (!pragmaColumnNames(d, "PRAGMA table_info(mobile_devices)").includes("push_enabled"))
     d.exec("ALTER TABLE mobile_devices ADD COLUMN push_enabled INTEGER NOT NULL DEFAULT 1");
   const guard = "EXISTS(SELECT 1 FROM mobile_widget_push)";
   const person = (user: string) =>
@@ -3183,7 +3136,7 @@ function migrateFlashcards(d: DatabaseSync) {
 // entry before. The rows from before are of documents (row_id ''); at
 // worst a record's task due on the day of the update is announced again.
 export function migrateTaskRemindersRow(d: DatabaseSync) {
-  if ((d.prepare("PRAGMA table_info(task_reminders)").all() as { name: string }[]).some((c) => c.name === "row_id")) return;
+  if (pragmaColumnNames(d, "PRAGMA table_info(task_reminders)").includes("row_id")) return;
   d.exec("SAVEPOINT task_reminders_row");
   try {
     d.exec(`CREATE TABLE task_reminders_197(user_id TEXT NOT NULL,page_id TEXT NOT NULL,row_id TEXT NOT NULL DEFAULT '',text TEXT NOT NULL,due TEXT NOT NULL,PRIMARY KEY(user_id,page_id,row_id,text,due));
@@ -3197,7 +3150,7 @@ export function migrateTaskRemindersRow(d: DatabaseSync) {
   d.exec("RELEASE task_reminders_row");
 }
 export function migrateSuspendedNewCards(d: DatabaseSync) {
-  const table = d.prepare("SELECT sql FROM sqlite_master WHERE type='table' AND name='card_states'").get() as { sql?: string } | undefined;
+  const table: { sql?: string } | undefined = d.prepare("SELECT sql FROM sqlite_master WHERE type='table' AND name='card_states'").get();
   if (!table?.sql || table.sql.includes("state IN (0,1,2,3)")) return;
   const columns = "user_id,workspace_id,page_id,row_id,sub,state,step,due,due_day,stability,difficulty,reps,lapses,last_review,suspended,buried_day,orphaned_at,version,updated_at";
   d.exec("SAVEPOINT card_states_new");
@@ -3230,9 +3183,9 @@ export function migrateSuspendedNewCards(d: DatabaseSync) {
 // would list a push-only reminder in its inbox, nothing worse) – so the
 // schema number stays.
 function migrateStudyReminders(d: DatabaseSync) {
-  if (!(d.prepare("PRAGMA table_info(notifications)").all() as { name: string }[]).some((c) => c.name === "push_only"))
+  if (!pragmaColumnNames(d, "PRAGMA table_info(notifications)").includes("push_only"))
     d.exec("ALTER TABLE notifications ADD COLUMN push_only INTEGER");
-  if (!(d.prepare("PRAGMA table_info(study_prefs)").all() as { name: string }[]).some((c) => c.name === "reminder_paused_at"))
+  if (!pragmaColumnNames(d, "PRAGMA table_info(study_prefs)").includes("reminder_paused_at"))
     d.exec("ALTER TABLE study_prefs ADD COLUMN reminder_paused_at INTEGER");
   d.exec("CREATE INDEX IF NOT EXISTS study_prefs_reminders ON study_prefs(remind_at) WHERE page_id='' AND remind_at IS NOT NULL");
 }
@@ -3263,7 +3216,7 @@ function migrateServerMetrics(d: DatabaseSync) {
   // row belongs to (its processes share the container, counted once), the
   // process number and pid, its uptime, the heaps of its worker threads and
   // the container's memory split into anonymous memory and file cache.
-  const serverColumns = new Set((d.prepare("PRAGMA table_info(metrics_server)").all() as { name: string }[]).map((c) => c.name));
+  const serverColumns = new Set(pragmaColumnNames(d, "PRAGMA table_info(metrics_server)"));
   for (const [name, type] of [
     ["host", "TEXT NOT NULL DEFAULT ''"],
     ["process_index", "INTEGER NOT NULL DEFAULT 0"],
@@ -3276,7 +3229,7 @@ function migrateServerMetrics(d: DatabaseSync) {
   ])
     if (!serverColumns.has(name)) d.exec(`ALTER TABLE metrics_server ADD COLUMN ${name} ${type}`);
   for (const table of ["metrics_minute", "metrics_hour"])
-    if (!(d.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[]).some((c) => c.name === "client_errors"))
+    if (!pragmaColumnNames(d, `PRAGMA table_info(${table})`).includes("client_errors"))
       d.exec(`ALTER TABLE ${table} ADD COLUMN client_errors INTEGER NOT NULL DEFAULT 0`);
   d.exec(`CREATE TABLE IF NOT EXISTS metrics_ai_usage(day TEXT NOT NULL,model TEXT NOT NULL DEFAULT '',source TEXT NOT NULL DEFAULT '',workspace_id TEXT NOT NULL DEFAULT '',user_id TEXT NOT NULL DEFAULT '',feature TEXT NOT NULL,requests INTEGER NOT NULL DEFAULT 0,tokens_in INTEGER NOT NULL DEFAULT 0,tokens_out INTEGER NOT NULL DEFAULT 0,errors INTEGER NOT NULL DEFAULT 0,timeouts INTEGER NOT NULL DEFAULT 0,ms_total INTEGER NOT NULL DEFAULT 0,hist TEXT NOT NULL DEFAULT '',PRIMARY KEY(day,model,source,workspace_id,user_id,feature));
     CREATE INDEX IF NOT EXISTS metrics_ai_usage_user ON metrics_ai_usage(user_id);`);
@@ -3326,7 +3279,7 @@ function migrateErrorDetails(d: DatabaseSync) {
 // New columns with defaults and a new table only – an older version leaves
 // them alone – so the schema number stays.
 function migrateSharedJobState(d: DatabaseSync) {
-  const jobColumns = new Set((d.prepare("PRAGMA table_info(background_jobs)").all() as { name: string }[]).map((c) => c.name));
+  const jobColumns = new Set(pragmaColumnNames(d, "PRAGMA table_info(background_jobs)"));
   if (!jobColumns.has("launched")) d.exec("ALTER TABLE background_jobs ADD COLUMN launched INTEGER NOT NULL DEFAULT 0");
   if (!jobColumns.has("instance")) d.exec("ALTER TABLE background_jobs ADD COLUMN instance TEXT NOT NULL DEFAULT ''");
   if (!jobColumns.has("outcome")) d.exec("ALTER TABLE background_jobs ADD COLUMN outcome TEXT");
@@ -3356,9 +3309,9 @@ function migrateRestartEvents(d: DatabaseSync) {
 // and per person users.plain_look (1 = Flowplan's own look everywhere).
 // An older version would ignore the look, hence the new number.
 function migrateWorkspaceTheme(d: DatabaseSync) {
-  if (!(d.prepare("PRAGMA table_info(workspaces)").all() as { name: string }[]).some((c) => c.name === "theme"))
+  if (!pragmaColumnNames(d, "PRAGMA table_info(workspaces)").includes("theme"))
     d.exec("ALTER TABLE workspaces ADD COLUMN theme TEXT");
-  if (!(d.prepare("PRAGMA table_info(users)").all() as { name: string }[]).some((c) => c.name === "plain_look"))
+  if (!pragmaColumnNames(d, "PRAGMA table_info(users)").includes("plain_look"))
     d.exec("ALTER TABLE users ADD COLUMN plain_look INTEGER NOT NULL DEFAULT 0");
   d.exec(`CREATE TABLE IF NOT EXISTS workspace_fonts(id TEXT PRIMARY KEY,workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,name TEXT NOT NULL,mime TEXT NOT NULL,format TEXT NOT NULL CHECK(format IN ('woff2','woff','truetype','opentype')),variable INTEGER NOT NULL DEFAULT 0,data BLOB NOT NULL,created_by TEXT REFERENCES users(id) ON DELETE SET NULL,created_at INTEGER NOT NULL);
     CREATE INDEX IF NOT EXISTS workspace_fonts_workspace ON workspace_fonts(workspace_id);`);
@@ -3379,9 +3332,9 @@ function migrateMeetings(d: DatabaseSync) {
   d.exec(`CREATE TABLE IF NOT EXISTS meetings(id TEXT PRIMARY KEY,workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,page_id TEXT NOT NULL REFERENCES pages(id) ON DELETE CASCADE,row_id TEXT,created_by TEXT REFERENCES users(id) ON DELETE SET NULL,status TEXT NOT NULL DEFAULT 'new',error TEXT,sessions TEXT NOT NULL DEFAULT '[]',duration_ms INTEGER NOT NULL DEFAULT 0,audio TEXT NOT NULL DEFAULT '[]',audio_until INTEGER,consent_by TEXT REFERENCES users(id) ON DELETE SET NULL,consent_at INTEGER,created_at INTEGER NOT NULL,updated_at INTEGER NOT NULL,summarized_at INTEGER);
     CREATE INDEX IF NOT EXISTS meetings_page ON meetings(page_id);
     CREATE INDEX IF NOT EXISTS meetings_audio_until ON meetings(audio_until);`);
-  if (!(d.prepare("PRAGMA table_info(workspaces)").all() as { name: string }[]).some((c) => c.name === "meeting_settings"))
+  if (!pragmaColumnNames(d, "PRAGMA table_info(workspaces)").includes("meeting_settings"))
     d.exec("ALTER TABLE workspaces ADD COLUMN meeting_settings TEXT");
-  if (!(d.prepare("PRAGMA table_info(api_tokens)").all() as { name: string }[]).some((c) => c.name === "ai"))
+  if (!pragmaColumnNames(d, "PRAGMA table_info(api_tokens)").includes("ai"))
     d.exec("ALTER TABLE api_tokens ADD COLUMN ai INTEGER NOT NULL DEFAULT 0");
   // The reminder when the calendar event of a meeting block starts
   // (modules/meetings/meeting-reminders.ts): one per block, for whoever linked the event;
@@ -3435,17 +3388,17 @@ export function migrateWorkflows(d: DatabaseSync) {
     CREATE TABLE IF NOT EXISTS workflow_mail_usage(page_id TEXT NOT NULL REFERENCES pages(id) ON DELETE CASCADE,day TEXT NOT NULL,mails INTEGER NOT NULL DEFAULT 0,PRIMARY KEY(page_id,day));
     CREATE TABLE IF NOT EXISTS workflow_notices(page_id TEXT NOT NULL REFERENCES pages(id) ON DELETE CASCADE,kind TEXT NOT NULL,sent_at INTEGER NOT NULL DEFAULT 0,pending INTEGER NOT NULL DEFAULT 0,detail TEXT NOT NULL DEFAULT '',PRIMARY KEY(page_id,kind));`);
   // Wave 2: the kind of a run's failure (limit failures do not count towards the auto-pause).
-  if (!(d.prepare("PRAGMA table_info(workflow_runs)").all() as { name: string }[]).some((c) => c.name === "error_kind"))
+  if (!pragmaColumnNames(d, "PRAGMA table_info(workflow_runs)").includes("error_kind"))
     d.exec("ALTER TABLE workflow_runs ADD COLUMN error_kind TEXT");
   // "Approve" on the apps' push notifications (§11.8): the verifier of the
   // installation's confirmation key – SHA-256 of a secret that only Face ID
   // / Touch ID / the fingerprint opens on the phone (modules/mobile/mobile-devices.ts).
-  if (!(d.prepare("PRAGMA table_info(mobile_devices)").all() as { name: string }[]).some((c) => c.name === "approval_key"))
+  if (!pragmaColumnNames(d, "PRAGMA table_info(mobile_devices)").includes("approval_key"))
     d.exec("ALTER TABLE mobile_devices ADD COLUMN approval_key TEXT");
   // Insertion order (schema 94): created with seq above; databases from
   // before seq existed on these tables get it like the others.
   for (const table of WORKFLOW_SEQ_TABLES) {
-    if (!(d.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[]).some((c) => c.name === "seq"))
+    if (!pragmaColumnNames(d, `PRAGMA table_info(${table})`).includes("seq"))
       d.exec(`ALTER TABLE ${table} ADD COLUMN seq INTEGER; UPDATE ${table} SET seq=rowid;`);
     d.exec(`CREATE TRIGGER IF NOT EXISTS ${table}_seq AFTER INSERT ON ${table} WHEN NEW.seq IS NULL BEGIN UPDATE ${table} SET seq=NEW.rowid WHERE rowid=NEW.rowid; END;`);
   }
@@ -3455,7 +3408,7 @@ export function migrateWorkflows(d: DatabaseSync) {
 // mappings that reference it (ON DELETE CASCADE), so they are kept aside
 // and put back.
 export function migrateIssueProviders(d: DatabaseSync) {
-  const table = d.prepare("SELECT sql FROM sqlite_master WHERE type='table' AND name='issue_connections'").get() as { sql?: string } | undefined;
+  const table: { sql?: string } | undefined = d.prepare("SELECT sql FROM sqlite_master WHERE type='table' AND name='issue_connections'").get();
   if (!table?.sql || table.sql.includes("'forgejo'")) return;
   const columns = "id,workspace_id,provider,base_url,repo,token,hook_token,hook_secret,people,state,created_by,created_at";
   const maps = "page_id,connection_id,repo,config,state,created_by,created_at";
@@ -3476,13 +3429,13 @@ export function migrateIssueProviders(d: DatabaseSync) {
   d.exec("RELEASE issue_providers");
 }
 export function migrateStatusLogUser(d: DatabaseSync) {
-  if (!(d.prepare("PRAGMA table_info(row_status_log)").all() as { name: string }[]).some((c) => c.name === "user_id"))
+  if (!pragmaColumnNames(d, "PRAGMA table_info(row_status_log)").includes("user_id"))
     d.exec("ALTER TABLE row_status_log ADD COLUMN user_id TEXT");
-  if (!(d.prepare("PRAGMA table_info(page_view_prefs)").all() as { name: string }[]).some((c) => c.name === "completed_mine"))
+  if (!pragmaColumnNames(d, "PRAGMA table_info(page_view_prefs)").includes("completed_mine"))
     d.exec("ALTER TABLE page_view_prefs ADD COLUMN completed_mine INTEGER");
 }
 export function migrateRecordPropertyPrefs(d: DatabaseSync) {
-  const columns = (d.prepare("PRAGMA table_info(page_view_prefs)").all() as { name: string }[]).map((c) => c.name);
+  const columns = pragmaColumnNames(d, "PRAGMA table_info(page_view_prefs)");
   if (!columns.includes("record_properties_phone")) d.exec("ALTER TABLE page_view_prefs ADD COLUMN record_properties_phone INTEGER");
   if (!columns.includes("record_properties_desktop")) d.exec("ALTER TABLE page_view_prefs ADD COLUMN record_properties_desktop INTEGER");
 }
@@ -3492,7 +3445,7 @@ export function migrateRecordPropertyPrefs(d: DatabaseSync) {
 // users.page_open (#859, modules/database-model/page-open-pref.ts): NULL = the default
 // ("full"), or 'center' / 'side'. Only the interface reads it.
 export function migratePageOpenPref(d: DatabaseSync) {
-  if (!(d.prepare("PRAGMA table_info(users)").all() as { name: string }[]).some((c) => c.name === "page_open"))
+  if (!pragmaColumnNames(d, "PRAGMA table_info(users)").includes("page_open"))
     d.exec("ALTER TABLE users ADD COLUMN page_open TEXT");
 }
 // page_reminders.paused_at (#1025, modules/notifications/page-reminders.ts): when the worker
@@ -3500,7 +3453,7 @@ export function migratePageOpenPref(d: DatabaseSync) {
 // A paused reminder is kept – un-ticking the task brings it back – and is
 // looked at again in turns, oldest check first.
 export function migratePageReminderPaused(d: DatabaseSync) {
-  if (!(d.prepare("PRAGMA table_info(page_reminders)").all() as { name: string }[]).some((c) => c.name === "paused_at"))
+  if (!pragmaColumnNames(d, "PRAGMA table_info(page_reminders)").includes("paused_at"))
     d.exec("ALTER TABLE page_reminders ADD COLUMN paused_at INTEGER");
 }
 // Schema 198 – files(page_id) (#1055): workspaceBytes() (every upload's quota
@@ -3530,7 +3483,7 @@ export function migrateFilesPageIndex(d: DatabaseSync) {
 // time, as JSON; NULL = the defaults. An older version would offer its own
 // fixed choices, hence the number.
 export function migratePostponeOptions(d: DatabaseSync) {
-  if (!(d.prepare("PRAGMA table_info(users)").all() as { name: string }[]).some((c) => c.name === "postpone_options"))
+  if (!pragmaColumnNames(d, "PRAGMA table_info(users)").includes("postpone_options"))
     d.exec("ALTER TABLE users ADD COLUMN postpone_options TEXT");
 }
 // Schema 189 – users.clock (#986, modules/shared/clock-pref.ts): times of day in 24 hours
@@ -3538,14 +3491,14 @@ export function migratePostponeOptions(d: DatabaseSync) {
 // an app reports it, else the language's). An older version would ignore
 // it, hence the number.
 export function migrateClockPref(d: DatabaseSync) {
-  if (!(d.prepare("PRAGMA table_info(users)").all() as { name: string }[]).some((c) => c.name === "clock"))
+  if (!pragmaColumnNames(d, "PRAGMA table_info(users)").includes("clock"))
     d.exec("ALTER TABLE users ADD COLUMN clock TEXT");
 }
 // Schema 186 – page_view_prefs.feed_folds (#981, modules/database-model/feed-folds.ts): the
 // person's folded records in the database's feed views, a JSON object per
 // view ({ all, rows }); NULL = none folded.
 export function migrateFeedFolds(d: DatabaseSync) {
-  if (!(d.prepare("PRAGMA table_info(page_view_prefs)").all() as { name: string }[]).some((c) => c.name === "feed_folds"))
+  if (!pragmaColumnNames(d, "PRAGMA table_info(page_view_prefs)").includes("feed_folds"))
     d.exec("ALTER TABLE page_view_prefs ADD COLUMN feed_folds TEXT");
 }
 // Schema 187 – users.workspace_order (#991, modules/workspaces/user-workspace-order.ts):
@@ -3553,7 +3506,7 @@ export function migrateFeedFolds(d: DatabaseSync) {
 // array of workspace ids; NULL = never arranged (oldest first). Workspaces
 // not in it follow in the order they were created.
 export function migrateWorkspaceOrder(d: DatabaseSync) {
-  if (!(d.prepare("PRAGMA table_info(users)").all() as { name: string }[]).some((c) => c.name === "workspace_order"))
+  if (!pragmaColumnNames(d, "PRAGMA table_info(users)").includes("workspace_order"))
     d.exec("ALTER TABLE users ADD COLUMN workspace_order TEXT");
 }
 // Schema 188 – voice rooms and video clips (calls package).
@@ -3569,7 +3522,7 @@ export function migrateWorkspaceOrder(d: DatabaseSync) {
 //   'failed'.
 // An older version would not know the table, hence the number.
 export function migrateVoiceRoomsAndClips(d: DatabaseSync) {
-  if (!(d.prepare("PRAGMA table_info(chat_channels)").all() as { name: string }[]).some((c) => c.name === "voice"))
+  if (!pragmaColumnNames(d, "PRAGMA table_info(chat_channels)").includes("voice"))
     d.exec("ALTER TABLE chat_channels ADD COLUMN voice INTEGER NOT NULL DEFAULT 0");
   d.exec(`CREATE TABLE IF NOT EXISTS video_clips(file_id TEXT PRIMARY KEY REFERENCES files(id) ON DELETE CASCADE,seconds INTEGER NOT NULL,source TEXT NOT NULL,transcript TEXT NOT NULL,created_by TEXT REFERENCES users(id) ON DELETE SET NULL,created_at INTEGER NOT NULL,tried_at INTEGER);
     CREATE INDEX IF NOT EXISTS video_clips_pending ON video_clips(transcript) WHERE transcript='pending';`);
@@ -3582,7 +3535,7 @@ export function migrateVoiceRoomsAndClips(d: DatabaseSync) {
 // html as before. An older version would find a database version without
 // content, hence the number.
 export function migrateVersionCompression(d: DatabaseSync) {
-  const columns = (d.prepare("PRAGMA table_info(snapshots)").all() as { name: string }[]).map((c) => c.name);
+  const columns = pragmaColumnNames(d, "PRAGMA table_info(snapshots)");
   if (!columns.includes("html_gzip")) d.exec("ALTER TABLE snapshots ADD COLUMN html_gzip BLOB");
   if (!columns.includes("html_bytes")) d.exec("ALTER TABLE snapshots ADD COLUMN html_bytes INTEGER");
 }
@@ -3642,9 +3595,9 @@ export function migrateRowOrder(d: DatabaseSync) {
 // workspace's owners (NULL: all on). An older version would show panels a
 // person switched off, hence the number.
 export function migrateDiscoveryPanels(d: DatabaseSync) {
-  if (!(d.prepare("PRAGMA table_info(users)").all() as { name: string }[]).some((c) => c.name === "discovery_panels"))
+  if (!pragmaColumnNames(d, "PRAGMA table_info(users)").includes("discovery_panels"))
     d.exec("ALTER TABLE users ADD COLUMN discovery_panels TEXT");
-  if (!(d.prepare("PRAGMA table_info(workspaces)").all() as { name: string }[]).some((c) => c.name === "discovery_panels"))
+  if (!pragmaColumnNames(d, "PRAGMA table_info(workspaces)").includes("discovery_panels"))
     d.exec("ALTER TABLE workspaces ADD COLUMN discovery_panels TEXT");
 }
 // Schema 192 – statistics of chat and calls (Administration → Überwachung →
@@ -3669,7 +3622,7 @@ export function migrateCommsStats(d: DatabaseSync) {
 // calls.spotlight: the tile a moderator put large for everyone – a
 // person's id or "screen:<peer>" (NULL: none).
 export function migrateCallSpotlight(d: DatabaseSync) {
-  if (!(d.prepare("PRAGMA table_info(calls)").all() as { name: string }[]).some((c) => c.name === "spotlight"))
+  if (!pragmaColumnNames(d, "PRAGMA table_info(calls)").includes("spotlight"))
     d.exec("ALTER TABLE calls ADD COLUMN spotlight TEXT");
 }
 // Schema 191 – calls.media_route: how a call's media travels, decided when
@@ -3679,7 +3632,7 @@ export function migrateCallSpotlight(d: DatabaseSync) {
 // setup. An older version would start every call over the media server
 // again, hence the number.
 export function migrateCallMediaRoute(d: DatabaseSync) {
-  if (!(d.prepare("PRAGMA table_info(calls)").all() as { name: string }[]).some((c) => c.name === "media_route"))
+  if (!pragmaColumnNames(d, "PRAGMA table_info(calls)").includes("media_route"))
     d.exec("ALTER TABLE calls ADD COLUMN media_route TEXT");
 }
 // Schema 190 – in-call features with server state (calls package):
@@ -3707,10 +3660,10 @@ export function migrateCallMediaRoute(d: DatabaseSync) {
 //   they declined. Kept CALL_HISTORY_DAYS.
 // An older version would not know the tables, hence the number.
 export function migrateCallFeatures(d: DatabaseSync) {
-  const callColumns = (d.prepare("PRAGMA table_info(calls)").all() as { name: string }[]).map((c) => c.name);
+  const callColumns = pragmaColumnNames(d, "PRAGMA table_info(calls)");
   if (!callColumns.includes("co_moderators")) d.exec("ALTER TABLE calls ADD COLUMN co_moderators TEXT");
   if (!callColumns.includes("captions")) d.exec("ALTER TABLE calls ADD COLUMN captions TEXT");
-  if (!(d.prepare("PRAGMA table_info(share_links)").all() as { name: string }[]).some((c) => c.name === "call_id")) d.exec("ALTER TABLE share_links ADD COLUMN call_id TEXT");
+  if (!pragmaColumnNames(d, "PRAGMA table_info(share_links)").includes("call_id")) d.exec("ALTER TABLE share_links ADD COLUMN call_id TEXT");
   d.exec(`CREATE INDEX IF NOT EXISTS share_links_call ON share_links(call_id) WHERE call_id IS NOT NULL;
     CREATE TABLE IF NOT EXISTS call_polls(id TEXT PRIMARY KEY,call_id TEXT NOT NULL,question TEXT NOT NULL,options TEXT NOT NULL,multiple INTEGER NOT NULL DEFAULT 0,anonymous INTEGER NOT NULL DEFAULT 0,closed INTEGER NOT NULL DEFAULT 0,created_by TEXT REFERENCES users(id) ON DELETE SET NULL,created_at INTEGER NOT NULL,closed_at INTEGER);
     CREATE INDEX IF NOT EXISTS call_polls_call ON call_polls(call_id);
@@ -3731,11 +3684,11 @@ export function migrateCallFeatures(d: DatabaseSync) {
     CREATE INDEX IF NOT EXISTS call_history_rings_user ON call_history_rings(user_id);`);
 }
 export function migrateRelatedPref(d: DatabaseSync) {
-  if (!(d.prepare("PRAGMA table_info(page_view_prefs)").all() as { name: string }[]).some((c) => c.name === "related_collapsed"))
+  if (!pragmaColumnNames(d, "PRAGMA table_info(page_view_prefs)").includes("related_collapsed"))
     d.exec("ALTER TABLE page_view_prefs ADD COLUMN related_collapsed INTEGER");
 }
 export function migrateGrantKinds(d: DatabaseSync) {
-  const columns = (d.prepare("PRAGMA table_info(grants)").all() as { name: string }[]).map((c) => c.name);
+  const columns = pragmaColumnNames(d, "PRAGMA table_info(grants)");
   if (!columns.includes("resource_kind")) d.exec("ALTER TABLE grants ADD COLUMN resource_kind TEXT");
   if (!columns.includes("workspace_id")) d.exec("ALTER TABLE grants ADD COLUMN workspace_id TEXT");
   // A grant written without them (an older instance during a rolling
@@ -3747,7 +3700,7 @@ export function migrateGrantKinds(d: DatabaseSync) {
     END;`);
 }
 export function migrateFileTrash(d: DatabaseSync) {
-  const columns = (d.prepare("PRAGMA table_info(files)").all() as { name: string }[]).map((c) => c.name);
+  const columns = pragmaColumnNames(d, "PRAGMA table_info(files)");
   if (!columns.includes("deleted_at")) d.exec("ALTER TABLE files ADD COLUMN deleted_at TEXT");
   if (!columns.includes("deleted_by")) d.exec("ALTER TABLE files ADD COLUMN deleted_by TEXT");
   d.exec(`CREATE INDEX IF NOT EXISTS files_trashed ON files(page_id) WHERE deleted_at IS NOT NULL;
@@ -3762,7 +3715,7 @@ export function migrateFileTrash(d: DatabaseSync) {
 // the commands. The unique indexes of schema 82 (per workspace) give way.
 export function migrateMetaScopes(d: DatabaseSync) {
   for (const table of ["page_tags", "page_property_defs", "templates"])
-    if (!(d.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[]).some((c) => c.name === "space_id"))
+    if (!pragmaColumnNames(d, `PRAGMA table_info(${table})`).includes("space_id"))
       // A deleted space takes its tags and definitions along (its pages are
       // gone); its templates stay as their creators' private ones
       // (keepSpaceTemplates in modules/workspaces/workspace-lifecycle.ts, SET NULL as the
@@ -3772,7 +3725,7 @@ export function migrateMetaScopes(d: DatabaseSync) {
   // SQLite, which folds ASCII in both; PostgreSQL has no NOCASE): queries
   // compare `lower(name)=lower(?)` and use the index.
   for (const index of ["page_tags_scope_name", "page_property_defs_scope_name"])
-    if (/NOCASE/i.test((d.prepare("SELECT sql FROM sqlite_master WHERE type='index' AND name=?").get(index) as { sql: string } | undefined)?.sql || ""))
+    if (/NOCASE/i.test(String(d.prepare("SELECT sql FROM sqlite_master WHERE type='index' AND name=?").get(index)?.sql || "")))
       d.exec(`DROP INDEX ${index}`);
   d.exec(`DROP INDEX IF EXISTS page_tags_name;
     DROP INDEX IF EXISTS page_property_defs_name;
@@ -3797,7 +3750,7 @@ export function migrateIdentities(d: DatabaseSync) {
   d.exec(`CREATE TABLE IF NOT EXISTS user_identities(id TEXT PRIMARY KEY,user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,provider TEXT NOT NULL DEFAULT 'oidc',issuer TEXT NOT NULL,subject TEXT NOT NULL,email TEXT NOT NULL DEFAULT '',created_at INTEGER NOT NULL,last_used_at INTEGER,UNIQUE(issuer,subject));
     CREATE INDEX IF NOT EXISTS user_identities_user ON user_identities(user_id);
     CREATE TABLE IF NOT EXISTS oidc_pending_links(id TEXT PRIMARY KEY,user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,issuer TEXT NOT NULL,subject TEXT NOT NULL,email TEXT NOT NULL,name TEXT NOT NULL,picture TEXT,groups_json TEXT NOT NULL DEFAULT '[]',remember INTEGER NOT NULL DEFAULT 0,return_to TEXT,second_factor TEXT,expires INTEGER NOT NULL,created_at INTEGER NOT NULL);`);
-  const flows = (d.prepare("PRAGMA table_info(oidc_flows)").all() as { name: string }[]).map((c) => c.name);
+  const flows = pragmaColumnNames(d, "PRAGMA table_info(oidc_flows)");
   if (!flows.includes("link_user_id")) d.exec("ALTER TABLE oidc_flows ADD COLUMN link_user_id TEXT REFERENCES users(id) ON DELETE CASCADE");
   if (!flows.includes("link_session")) d.exec("ALTER TABLE oidc_flows ADD COLUMN link_session TEXT");
   // Existing SSO accounts get their identity in a data step
@@ -3830,7 +3783,7 @@ async function cleanDeletedFiles() {
           resolve(/*turbopackIgnore: true*/ process.env.FLOWPLAN_DATA_DIR || "./data", "uploads", fileId),
         );
       } catch (error) {
-        if ((error as NodeJS.ErrnoException).code !== "ENOENT") continue;
+        if (!z.util.isObject(error) || error.code !== "ENOENT") continue;
       }
       await run("DELETE FROM pending_file_deletions WHERE id=?", fileId);
     }
@@ -3841,7 +3794,7 @@ async function cleanDeletedFiles() {
 // a timer: in cluster mode they wait until this instance leads
 // (modules/platform/cluster/leader.ts). Outside cluster mode they run at once, as before.
 // (Moved here from modules/platform/cluster/duties.ts, which re-exports it.)
-const holder = globalThis as unknown as { flowplanRestoreDeferred?: boolean };
+const holder: typeof globalThis & { flowplanRestoreDeferred?: boolean } = globalThis;
 
 // A staged restore (a pg_dump or SQLite backup in <data>/restore-pending)
 // truncates and refills the whole database: one instance at a time, the
@@ -3853,6 +3806,7 @@ export function deferRestoreToLeader() {
   if (holder.flowplanRestoreDeferred) return;
   holder.flowplanRestoreDeferred = true;
   let running = false;
+  const failed = (cause: unknown) => console.error("Wiederherstellung fehlgeschlagen", cause);
   const apply = async () => {
     if (running || !isLeader()) return;
     running = true;
@@ -3868,15 +3822,15 @@ export function deferRestoreToLeader() {
         await registeredDataSteps().runDataSteps();
       }
     } catch (error) {
-      console.error("Wiederherstellung fehlgeschlagen", error);
+      failed(error);
     } finally {
       running = false;
     }
   };
   onLeadership((leader) => {
-    if (leader) void apply();
+    if (leader) apply().catch(failed);
   });
-  void apply();
+  apply().catch(failed);
   if (!isLeader() && existsSync(resolve(/* turbopackIgnore: true */ process.env.FLOWPLAN_DATA_DIR || "./data", "restore-pending", "READY")))
     console.warn("Cluster: a restore is staged on this instance; it is applied once this instance leads (stop the other instances to restore now).");
 }
@@ -3951,11 +3905,11 @@ const OPTIMIZE_EVERY = 6 * 3600_000;
 // the asynchronous driver (it waits for a transaction that holds the
 // connection). Once per process; SQLite only.
 function scheduleOptimize() {
-  const runtime = globalThis as { flowplanOptimizeTimer?: NodeJS.Timeout };
+  const runtime: typeof globalThis & { flowplanOptimizeTimer?: NodeJS.Timeout } = globalThis;
   if (runtime.flowplanOptimizeTimer) return;
   runtime.flowplanOptimizeTimer = setInterval(() => {
     if (!globalDb.flowplanDb || database().backend !== "sqlite") return;
-    void database()
+    database()
       .exec("PRAGMA optimize") // sqlite-only
       .catch((error) => console.error("PRAGMA optimize failed", error));
   }, OPTIMIZE_EVERY);
@@ -4020,7 +3974,7 @@ export function db() {
   // After the open, through the asynchronous helpers (also on PostgreSQL,
   // dbContext.hooks.openPostgres below): uploads whose deletion was queued,
   // the object storage queue.
-  void (async () => {
+  (async () => {
     await cleanDeletedFiles();
     await registeredDataSteps().setupStorage(d);
   })().catch((error) => console.error("Dateispeicher: Einrichtung fehlgeschlagen", error));
@@ -4051,7 +4005,7 @@ export function migrateFile(d: DatabaseSync) {
 // the instance has no accounts yet (modules/admin/setup-restore.ts): nothing else holds
 // the old handle then.
 export async function reopenDatabase() {
-  await stopStorage();
+  await Promise.resolve(stopStorage());
   // PostgreSQL: the next use connects anew – to the schema configured now
   // (tests: another instance) – and loads a staged restore
   // (dbContext.hooks.openPostgres, modules/platform/db-restore.ts).
@@ -4084,11 +4038,12 @@ const STATEMENT_CACHE_SIZE = 500;
 // once per statement, when first needed (modules/platform/kept-answers.ts).
 type Cached = { statement: StatementSync; reads: boolean; names: string[] | null; tables?: readonly string[]; writes?: readonly string[] | null };
 function statementCaches() {
-  return ((globalThis as { flowplanStatements?: WeakMap<DatabaseSync, Map<string, Cached>> }).flowplanStatements ??= new WeakMap());
+  return (globalDb.flowplanStatements ??= new WeakMap<DatabaseSync, Map<string, Cached>>());
 }
 // `values`: the statement of sqliteValues(), whose rows are always arrays;
 // cached apart from the same SQL's statement for objects.
 const VALUES_KEY = "\0values\0";
+const arrayModeSetter = z.function();
 function statement(sql: string, values = false): Cached {
   const d = db();
   const caches = statementCaches();
@@ -4106,8 +4061,8 @@ function statement(sql: string, values = false): Cached {
   // Rows come as arrays and are built into objects here (rowObject below);
   // not for a column called __proto__ (an assignment would not make it a
   // property), unless they stay arrays (sqliteValues).
-  const arrays = typeof (prepared as { setReturnArrays?: unknown }).setReturnArrays === "function" && (values || !columnNames(prepared).includes("__proto__"));
-  if (arrays) (prepared as StatementSync & { setReturnArrays(on: boolean): void }).setReturnArrays(true);
+  const arrays = arrayModeSetter.safeParse(prepared.setReturnArrays).success && (values || !columnNames(prepared).includes("__proto__"));
+  if (arrays) prepared.setReturnArrays(true);
   cached = { statement: prepared, reads: READ_ONLY.test(sql), names: arrays ? columnNames(prepared) : null };
   cache.set(key, cached);
   if (cache.size > STATEMENT_CACHE_SIZE) cache.delete(cache.keys().next().value!);
@@ -4118,7 +4073,7 @@ function statement(sql: string, values = false): Cached {
 // prepared with, see migrate()).
 function forgetStatements(d: DatabaseSync) {
   statementCaches().delete(d);
-  schemaShapes.delete(d);
+  schemaDependencies.delete(d);
 }
 // Writes of other connections to the SQLite file (scripts, the command
 // line): PRAGMA data_version moves when one of them commits.
@@ -4127,7 +4082,7 @@ export function sqliteDataVersion(): number {
   const d = db();
   let statement = dataVersions.get(d);
   if (!statement) dataVersions.set(d, (statement = d.prepare("PRAGMA data_version")));
-  return Number((statement.get() as { data_version: number }).data_version);
+  return Number(statement.get()!.data_version);
 }
 
 // The tables of the schema, and per table what a write to it changes as
@@ -4136,22 +4091,25 @@ export function sqliteDataVersion(): number {
 // ON DELETE action (CASCADE, SET NULL, SET DEFAULT); for any write those
 // with an ON UPDATE action. Keyed "d:<table>" (rows deleted) and
 // "w:<table>" (inserted or updated).
-type SchemaShape = { tables: Set<string>; closure: Map<string, string[]> };
-const schemaShapes = new WeakMap<DatabaseSync, SchemaShape>();
+type SchemaDependencies = { tables: Set<string>; closure: Map<string, string[]> };
+const schemaDependencies = new WeakMap<DatabaseSync, SchemaDependencies>();
 const WRITE_TARGET = /\b(INSERT(?:\s+OR\s+\w+)?\s+INTO|REPLACE\s+INTO|UPDATE(?:\s+OR\s+\w+)?|DELETE\s+FROM)\s+["`[]?([A-Za-z_][A-Za-z0-9_]*)/gi;
 // The tables a statement writes, with "d:" when it may delete rows.
 const writeTargets = (sqlText: string) =>
   [...sqlText.matchAll(WRITE_TARGET)].map((m) => `${/DELETE|REPLACE/i.test(m[1]) ? "d" : "w"}:${m[2].toLowerCase()}`);
 const NO_ACTION = new Set(["NO ACTION", "RESTRICT"]);
-function schemaShape(d: DatabaseSync): SchemaShape {
-  let shape = schemaShapes.get(d);
-  if (shape) return shape;
+function schemaDependenciesFor(d: DatabaseSync): SchemaDependencies {
+  const cached = schemaDependencies.get(d);
+  if (cached) return cached;
+  const name = z.string();
   const tables = new Set(
-    (d.prepare("SELECT lower(name) name FROM sqlite_master WHERE type IN ('table','view') AND name NOT LIKE 'sqlite_%'").all() as { name: string }[]).map((t) => t.name),
+    d.prepare("SELECT lower(name) name FROM sqlite_master WHERE type IN ('table','view') AND name NOT LIKE 'sqlite_%'").all().map((t) => name.parse(t.name)),
   );
   const edges = new Map<string, Set<string>>();
   const add = (from: string, to: string) => (edges.get(from) ?? edges.set(from, new Set()).get(from)!).add(to);
-  for (const t of d.prepare("SELECT lower(tbl_name) tbl, sql FROM sqlite_master WHERE type='trigger' AND sql IS NOT NULL").all() as { tbl: string; sql: string }[]) {
+  const trigger = z.object({ tbl: name, sql: z.string() });
+  for (const row of d.prepare("SELECT lower(tbl_name) tbl, sql FROM sqlite_master WHERE type='trigger' AND sql IS NOT NULL").all()) {
+    const t = trigger.parse(row);
     // What the trigger's body writes (after its BEGIN: "AFTER UPDATE OF x ON t" is no write).
     const begin = t.sql.search(/\bBEGIN\b/i);
     for (const target of writeTargets(begin >= 0 ? t.sql.slice(begin) : t.sql))
@@ -4160,8 +4118,10 @@ function schemaShape(d: DatabaseSync): SchemaShape {
         add(`d:${t.tbl}`, target);
       }
   }
+  const foreignKey = z.object({ table: name, on_update: z.string(), on_delete: z.string() });
   for (const table of tables)
-    for (const fk of d.prepare(`PRAGMA foreign_key_list("${table}")`).all() as { table: string; on_update: string; on_delete: string }[]) {
+    for (const row of d.prepare(`PRAGMA foreign_key_list("${table}")`).all()) {
+      const fk = foreignKey.parse(row);
       const parent = fk.table.toLowerCase();
       if (!NO_ACTION.has(fk.on_delete.toUpperCase())) add(`d:${parent}`, `${fk.on_delete.toUpperCase() === "CASCADE" ? "d" : "w"}:${table}`);
       if (!NO_ACTION.has(fk.on_update.toUpperCase())) {
@@ -4174,11 +4134,18 @@ function schemaShape(d: DatabaseSync): SchemaShape {
     for (const start of [`w:${table}`, `d:${table}`]) {
       const seen = new Set([start]);
       const stack = [start];
-      while (stack.length) for (const next of edges.get(stack.pop()!) ?? []) if (!seen.has(next)) seen.add(next), stack.push(next);
+      while (stack.length) {
+        for (const next of edges.get(stack.pop()!) ?? []) {
+          if (seen.has(next)) continue;
+          seen.add(next);
+          stack.push(next);
+        }
+      }
       closure.set(start, [...new Set([...seen].map((n) => n.slice(2)))]);
     }
-  schemaShapes.set(d, (shape = { tables, closure }));
-  return shape;
+  const dependencies = { tables, closure };
+  schemaDependencies.set(d, dependencies);
+  return dependencies;
 }
 const IDENTIFIER = /[A-Za-z_][A-Za-z0-9_]*/g;
 // PRAGMA statements that only report (table_info, data_version, …) or
@@ -4186,13 +4153,13 @@ const IDENTIFIER = /[A-Za-z_][A-Za-z0-9_]*/g;
 const QUIET_PRAGMA = /^\s*PRAGMA\s+[\w.]+\s*(\([^)]*\))?\s*;?\s*$/i;
 function statementTables(cached: Cached, sqlText: string): readonly string[] {
   if (cached.tables) return cached.tables;
-  const { tables } = schemaShape(db());
+  const { tables } = schemaDependenciesFor(db());
   return (cached.tables = [...new Set((sqlText.match(IDENTIFIER) ?? []).map((w) => w.toLowerCase()).filter((w) => tables.has(w)))]);
 }
 function statementWrites(cached: Cached, sqlText: string): readonly string[] | null {
   if (cached.writes !== undefined) return cached.writes;
   if (QUIET_PRAGMA.test(sqlText)) return (cached.writes = []);
-  const { tables, closure } = schemaShape(db());
+  const { tables, closure } = schemaDependenciesFor(db());
   const targets = writeTargets(sqlText);
   if (!targets.length || targets.some((t) => !tables.has(t.slice(2)))) return (cached.writes = null);
   return (cached.writes = [...new Set(targets.flatMap((t) => closure.get(t) ?? [t.slice(2)]))]);
@@ -4219,25 +4186,29 @@ const SCHEMA_CHANGE = /^\s*(ALTER|DROP|CREATE)\s/i;
 // copying them (`{ ...row }`) and JSON.stringify() cost two to three times
 // as much. A column name that comes twice keeps its last value, as
 // node:sqlite's own objects do.
-const asPlain = (row: object) => Object.setPrototypeOf(row, Object.prototype) as object;
+type SqliteRecord = Record<string, SQLOutputValue>;
+type SqliteRow = SqliteRecord | SQLOutputValue[];
 function columnNames(statement: StatementSync): string[] {
-  return (statement as StatementSync & { columns(): { name: string }[] }).columns().map((c) => c.name);
+  return statement.columns().map((c) => c.name);
 }
-function rowObject(cached: Cached, row: unknown): object {
-  if (!cached.names) return asPlain(row as object);
-  const values = row as unknown[];
+function rowObject(cached: Cached, row: SqliteRow) {
+  if (!Array.isArray(row)) {
+    Object.setPrototypeOf(row, Object.prototype);
+    return row;
+  }
   // The columns of a statement changed with the schema (SQLite prepares it
   // anew by itself): their names once more.
-  if (values.length !== cached.names.length) cached.names = columnNames(cached.statement);
+  if (row.length !== cached.names?.length) cached.names = columnNames(cached.statement);
   const names = cached.names;
-  const out: Record<string, unknown> = {};
-  for (let i = 0; i < names.length; i++) out[names[i]] = values[i];
+  const out: SqliteRecord = {};
+  for (let i = 0; i < names.length; i++) out[names[i]] = row[i];
   return out;
 }
 // The synchronous SQLite statements behind the asynchronous SQLite driver
 // (modules/platform/db-driver/sqlite.ts) – only for it and SQLite-only code (the
 // migrations, the file checks). Everything else uses one/all/run below.
-export function sqliteOne<T = Record<string, unknown>>(sql: string, ...params: Param[]): T | undefined {
+export function sqliteOne<T = Row>(sql: string, ...params: Param[]): T | undefined;
+export function sqliteOne(sql: string, ...params: Param[]) {
   const start = runtimeMetricsOn ? performance.now() : 0;
   const cached = statement(sql);
   if (dbContext.sqliteActive) outsideAsyncTransaction(!cached.reads);
@@ -4248,24 +4219,29 @@ export function sqliteOne<T = Record<string, unknown>>(sql: string, ...params: P
     noteNotificationInsert(sql, params);
   }
   if (runtimeMetricsOn) noteStatement(start);
-  return row ? (rowObject(cached, row) as T) : undefined;
+  return row ? rowObject(cached, row) : undefined;
 }
-export function sqliteAll<T = Record<string, unknown>>(sql: string, ...params: Param[]): T[] {
-  return sqliteRows(sql, params, rowObject) as T[];
+export function sqliteAll<T = Row>(sql: string, ...params: Param[]): T[];
+export function sqliteAll(sql: string, ...params: Param[]) {
+  return sqliteRows(sql, params, false);
 }
 // The rows as arrays of their values in the order of the columns (a column
 // name that comes twice keeps both values): for the query builder
 // (modules/platform/orm.ts), which reads joins by position.
 export function sqliteValues(sql: string, ...params: Param[]): unknown[][] {
-  return sqliteRows(sql, params, rowValues, true) as unknown[][];
+  return sqliteRows(sql, params, true);
 }
-const rowValues = (cached: Cached, row: unknown): unknown[] => (cached.names ? (row as unknown[]) : Object.values(row as object));
-function sqliteRows(sql: string, params: Param[], shape: (cached: Cached, row: unknown) => unknown, values = false): unknown[] {
+function sqliteRows(sql: string, params: Param[], values: true): SQLOutputValue[][];
+function sqliteRows(sql: string, params: Param[], values: false): SqliteRecord[];
+function sqliteRows(sql: string, params: Param[], values: boolean) {
   const start = runtimeMetricsOn ? performance.now() : 0;
   const cached = statement(sql, values);
   if (dbContext.sqliteActive) outsideAsyncTransaction(!cached.reads);
-  const rows = cached.statement.all(...params) as unknown[];
-  for (let i = 0; i < rows.length; i++) rows[i] = shape(cached, rows[i]);
+  const rows: SqliteRow[] = cached.statement.all(...params);
+  for (let i = 0; i < rows.length; i++) {
+    const row = rows[i];
+    rows[i] = values ? (Array.isArray(row) ? row : Object.values(row)) : rowObject(cached, row);
+  }
   noteStatementRead(cached, sql);
   if (!cached.reads) {
     noteWrite(statementWrites(cached, sql));
@@ -4292,10 +4268,10 @@ export function sqliteRun(sql: string, ...params: Param[]) {
 
 // The database of this instance (modules/platform/db-driver): SQLite, or PostgreSQL with
 // DATABASE_URL=postgres://…. The first row, or undefined.
-export function one<T = Record<string, unknown>>(sql: string, ...params: Param[]): Promise<T | undefined> {
+export function one<T = Row>(sql: string, ...params: Param[]): Promise<T | undefined> {
   return database().one<T>(sql, ...params);
 }
-export function all<T = Record<string, unknown>>(sql: string, ...params: Param[]): Promise<T[]> {
+export function all<T = Row>(sql: string, ...params: Param[]): Promise<T[]> {
   return database().all<T>(sql, ...params);
 }
 // A write; `changes` is the number of rows it touched.
@@ -4319,7 +4295,7 @@ export async function tableNames(): Promise<string[]> {
     )
   )
     .map((t) => t.name)
-    .filter((name) => !/^search_index_/.test(name));
+    .filter((name) => !name.startsWith("search_index_"));
 }
 export async function tableColumns(table: string): Promise<string[]> {
   if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(table)) throw new Error(`Not a table name: ${table}`);
@@ -4454,13 +4430,15 @@ export async function inSavepoint<T>(fn: () => T | Promise<T>): Promise<T> {
 }
 // Text PostgreSQL cannot hold – a NUL character (SQLite stores it): a
 // value the sender made up, never one Flowplan writes; a 400, not a 500.
-export const isUnstorableText = (e: unknown) => {
-  const code = (e as { code?: unknown } | null)?.code;
+export const isUnstorableText = (cause: unknown) => {
+  const error: { code?: unknown } | undefined = cause == null ? undefined : Object(cause);
+  const code = error?.code;
   return code === "22021" || code === "22P05";
 };
-const isUniqueViolation = (e: unknown) => {
-  const error = e as { code?: string; message?: string } | null;
-  return !!error && (error.code === "23505" || /UNIQUE constraint failed/.test(error.message || ""));
+const isUniqueViolation = (cause: unknown) => {
+  if (!cause) return false;
+  const error: { code?: unknown; message?: unknown } = Object(cause);
+  return error.code === "23505" || /UNIQUE constraint failed/.test(String(error.message || ""));
 };
 // `UPDATE <table> SET <set> WHERE <where>` that leaves the rows a unique
 // key refuses as they are – what SQLite's UPDATE OR IGNORE does, on both
@@ -4502,7 +4480,7 @@ type AuditListener = (actor: string, action: string, resource: string, detail: s
 // copy registers again – the last one replaces the others, so an entry is
 // handled once (not once per bundle: duplicated security events).
 export function auditListeners() {
-  const holder = globalThis as { flowplanAuditHandlers?: Map<string, AuditListener> };
+  const holder: typeof globalThis & { flowplanAuditHandlers?: Map<string, AuditListener> } = globalThis;
   return (holder.flowplanAuditHandlers ??= new Map());
 }
 export function onAudit(name: string, listener: AuditListener) {
@@ -4512,7 +4490,7 @@ export function onAudit(name: string, listener: AuditListener) {
 // of its job go back with the result, and the main thread writes them
 // once the job has succeeded (writeAudits).
 export type AuditEntry = [actor: string, action: string, resource: string, detail: string];
-const auditHolder = globalThis as { flowplanAuditCollector?: AsyncLocalStorage<AuditEntry[]> };
+const auditHolder: typeof globalThis & { flowplanAuditCollector?: AsyncLocalStorage<AuditEntry[]> } = globalThis;
 const auditCollector = (auditHolder.flowplanAuditCollector ??= new AsyncLocalStorage<AuditEntry[]>());
 export async function collectingAudits<T>(fn: () => Promise<T>): Promise<{ value: T; audits: AuditEntry[] }> {
   const audits: AuditEntry[] = [];
@@ -4581,24 +4559,24 @@ export async function refuseKeeping(error: Error, ...writes: KeptWrite[]): Promi
   throw error;
 }
 export async function transactionKeepingRefusals<T>(fn: () => T | Promise<T>, actor?: Identity, locks: string[] = []): Promise<T> {
-  let refusal: { error: unknown } | null = null;
-  const value = await transaction(async () => {
+  const outcome = await transaction(async () => {
     const scope = currentTx();
     // Only the outermost transaction can commit the writes.
     if (scope && scope.depth === 0) keepingRoots.add(scope.root);
     for (const key of locks) await lockFor(key);
     try {
-      return await database().tx(async () => fn());
+      const value = await database().tx(async () => fn());
+      return { ok: true as const, value };
     } catch (error) {
-      const writes = error && typeof error === "object" ? keptWrites.get(error) : undefined;
-      if (!writes) throw error;
+      const key: object = Object(error);
+      const writes = keptWrites.get(key);
+      if (!writes || z.function().safeParse(error).success) throw error;
       for (const [statement, ...params] of writes) await run(statement, ...params);
-      refusal = { error };
-      return undefined as T;
+      return { ok: false as const, error };
     }
   }, actor);
-  if (refusal) throw (refusal as { error: unknown }).error;
-  return value;
+  if (!outcome.ok) throw outcome.error;
+  return outcome.value;
 }
 // Undoes something outside the database (a written upload) when the
 // current transaction rolls back.

@@ -25,6 +25,7 @@ import { quoteIdent } from "@/modules/platform/db-driver/pg-ddl.mjs";
 import { extensionSchema } from "@/modules/platform/pg-extensions";
 import { isLeader, onLeadership } from "@/modules/platform/cluster/leader";
 import { VECTOR_FUNCTIONS, VECTOR_TABLE, VECTOR_TRIGGER } from "./vector-names";
+import { errorMessage } from "./error-message";
 
 // The objects of pgvector's side, by name (modules/platform/vector-names.ts),
 // re-exported for the existing callers.
@@ -33,9 +34,9 @@ export { VECTOR_FUNCTIONS, VECTOR_TABLE, VECTOR_TRIGGER };
 // HNSW indexes take vectors of up to 2,000 dimensions; larger ones are
 // searched exactly (in SQL).
 const MAX_INDEXED = 2000;
-const runtime = globalThis as typeof globalThis & {
+const runtime: typeof globalThis & {
   flowplanVectorStore?: { ext: string | null; complete: boolean; indexed: Set<number>; filling: Promise<void> | null };
-};
+} = globalThis;
 const state = (runtime.flowplanVectorStore ??= { ext: null, complete: false, indexed: new Set(), filling: null });
 const disabled = () => sql.name === "sqlite" || /^(off|0|false|no)$/i.test(process.env.FLOWPLAN_PGVECTOR || "");
 export const vectorStoreActive = () => !!state.ext && !disabled();
@@ -58,8 +59,7 @@ export async function ensureVectorStore(): Promise<boolean> {
   if (sql.name === "sqlite") return false;
   if (disabled()) {
     // Switched off: the trigger would only cost time.
-    await db.exec(`DROP TRIGGER IF EXISTS ${VECTOR_TRIGGER} ON ai_embeddings`).catch(() => {});
-    return false;
+    return await db.exec(`DROP TRIGGER IF EXISTS ${VECTOR_TRIGGER} ON ai_embeddings`).then(() => false, () => false);
   }
   await db.tx(
     async () => {
@@ -107,7 +107,7 @@ END $f$`);
   }
   // Filled in after the opening, not during it (a large instance takes a
   // while: about 0.4 ms per vector of 768 dimensions).
-  setImmediate(() => void syncVectors());
+  setImmediate(syncVectors);
   return true;
 }
 
@@ -156,7 +156,7 @@ export function syncVectors(): Promise<void> {
       for (const r of await all<{ dims: number }>(`SELECT DISTINCT dims FROM ${VECTOR_TABLE}`)) await ensureVectorIndex(Number(r.dims));
       state.complete = true;
     } catch (error) {
-      console.error("pgvector: filling in the vectors failed", (error as Error)?.message);
+      console.error("pgvector: filling in the vectors failed", errorMessage(error));
     }
   })().finally(() => {
     state.filling = null;
@@ -177,26 +177,29 @@ async function checkComplete() {
       state.complete = true;
     }
   } catch (error) {
-    console.error("pgvector: checking the vectors failed", (error as Error)?.message);
+    console.error("pgvector: checking the vectors failed", errorMessage(error));
   }
 }
 // The instance that becomes leader fills in what is missing (the opening
 // ran before the election).
-const leadership = globalThis as unknown as { flowplanVectorLeadership?: boolean };
+const leadership: typeof globalThis & { flowplanVectorLeadership?: boolean } = globalThis;
 if (!leadership.flowplanVectorLeadership) {
   leadership.flowplanVectorLeadership = true;
   onLeadership((leader) => {
-    if (leader) void syncVectors();
+    if (leader) syncVectors().catch((error) => console.error("pgvector: sync failed", errorMessage(error)));
   });
 }
 
 // New sizes get their index (modules/ai/semantic.ts after storing vectors).
 export async function vectorsStored(dims: number) {
-  if (vectorStoreActive() && !state.indexed.has(dims)) await ensureVectorIndex(dims).catch((error) => console.error("pgvector: index not made", (error as Error)?.message));
+  if (vectorStoreActive() && !state.indexed.has(dims)) await ensureVectorIndex(dims).catch((error) => console.error("pgvector: index not made", errorMessage(error)));
 }
 // Whether every stored vector is in pgvector's table (tests, status).
 export async function vectorStoreStatus() {
-  if (!vectorStoreActive()) return { active: false as const, complete: false, indexed: [] as number[] };
+  if (!vectorStoreActive()) {
+    const indexed: number[] = [];
+    return { active: false as const, complete: false, indexed };
+  }
   await state.filling;
   const missing = !!(await one(`SELECT 1 FROM ai_embeddings e WHERE length(e.vector)>=4 AND NOT EXISTS(SELECT 1 FROM ${VECTOR_TABLE} v WHERE ${sameRow}) LIMIT 1`));
   return { active: true as const, complete: state.complete && !missing, indexed: [...state.indexed].sort((a, b) => a - b) };

@@ -1,3 +1,6 @@
+import { isCellText } from "./empty-value";
+import type { Row } from "@/modules/shared/types";
+
 // Link-like database properties (url, email, phone) shown as links that open
 // (issue #67). Only http(s), mailto and tel are followed; anything else –
 // javascript:, data:, relative paths, half-typed addresses – stays plain text.
@@ -38,8 +41,8 @@ export function telHref(raw: string): string | null {
   return `tel:${value.startsWith("+") ? "+" : ""}${digits}`;
 }
 // Where a cell of this type links to, or null to show it as plain text.
-export function cellHref(type: string, value: unknown): string | null {
-  if (typeof value !== "string" || !value.trim()) return null;
+export function cellHref(type: string, value: Row["cells"][string]): string | null {
+  if (!isCellText(value) || !value.trim()) return null;
   if (type === "url") return webHref(value);
   if (type === "email") return mailHref(value.replace(/^mailto:/i, ""));
   if (type === "phone") return telHref(value);
@@ -49,12 +52,12 @@ export function cellHref(type: string, value: unknown): string | null {
 // http(s) address shows as a link, like a URL property. Only http(s) – no
 // mailto:, no relative paths; anything else stays plain text.
 export const LINK_FORMAT = "link";
-export function formulaLinkHref(value: unknown): string | null {
-  if (typeof value !== "string" || !/^\s*https?:\/\//i.test(value)) return null;
+export function formulaLinkHref(value: Row["cells"][string]): string | null {
+  if (!isCellText(value) || !/^\s*https?:\/\//i.test(value)) return null;
   return webHref(value);
 }
 // Where a formula cell links to: only with the format "Link", else null.
-export function formulaHref(field: { type: string; format?: string }, value: unknown): string | null {
+export function formulaHref(field: { type: string; format?: string }, value: Row["cells"][string]): string | null {
   return field.type === "formula" && field.format === LINK_FORMAT ? formulaLinkHref(value) : null;
 }
 // The shortened text of a link: host (without "www.") and path, without a
@@ -96,7 +99,7 @@ export const linkIconOffered = (field: { type: string; format?: string }) =>
 export const showsLinkIcon = (field: LinkDisplayField) => field.linkDisplay === "icon" && linkIconOffered(field);
 // Where an icon of this property links to: an http(s) address only (a
 // mailto: of a URL property stays a link as today); else null.
-export function linkIconHref(field: LinkDisplayField, value: unknown): string | null {
+export function linkIconHref(field: LinkDisplayField, value: Row["cells"][string]): string | null {
   if (!showsLinkIcon(field)) return null;
   const href = field.type === "url" ? cellHref("url", value) : formulaLinkHref(value);
   return href && /^https?:/i.test(href) ? href : null;
@@ -112,7 +115,7 @@ export type LinkIconKind =
   | "audio"
   | "video"
   | "link";
-const EXTENSIONS: Record<Exclude<LinkIconKind, "link">, string[]> = {
+const EXTENSIONS = {
   pdf: ["pdf"],
   image: ["png", "jpg", "jpeg", "jfif", "gif", "webp", "avif", "svg", "bmp", "tif", "tiff", "heic", "heif", "ico"],
   document: ["doc", "docx", "docm", "dot", "dotx", "odt", "ott", "rtf", "txt", "md", "pages"],
@@ -121,10 +124,14 @@ const EXTENSIONS: Record<Exclude<LinkIconKind, "link">, string[]> = {
   archive: ["zip", "rar", "7z", "tar", "gz", "tgz", "bz2", "tbz2", "xz", "txz", "zst"],
   audio: ["mp3", "wav", "ogg", "oga", "opus", "m4a", "aac", "flac", "wma", "aif", "aiff"],
   video: ["mp4", "m4v", "mov", "webm", "mkv", "avi", "wmv", "ogv", "mpg", "mpeg", "3gp"],
-};
-const KIND_OF = new Map<string, LinkIconKind>(
-  Object.entries(EXTENSIONS).flatMap(([kind, list]) => list.map((ext) => [ext, kind as LinkIconKind] as const)),
-);
+} satisfies Record<Exclude<LinkIconKind, "link">, string[]>;
+function isExtensionKind(kind: string): kind is keyof typeof EXTENSIONS {
+  return Object.hasOwn(EXTENSIONS, kind);
+}
+const KIND_OF = new Map<string, LinkIconKind>();
+for (const kind of Object.keys(EXTENSIONS))
+  if (isExtensionKind(kind))
+    for (const ext of EXTENSIONS[kind]) KIND_OF.set(ext, kind);
 // The file extension of an address's last path segment, in lower case –
 // without query string and fragment; "" when it has none.
 export function linkExtension(href: string): string {

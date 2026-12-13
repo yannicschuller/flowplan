@@ -18,7 +18,7 @@ import { isFormattedText, toPlain } from "@/modules/shared/inline-markdown";
 import { databaseFields, getForm } from "./forms";
 import { formSuggestionsAllowed, suggestionScope } from "@/modules/database-model/form-settings";
 import { suggestionKey, SUGGESTION_MIN_CHARS, SUGGESTION_SHOWN } from "@/modules/database-model/form-suggestion-list";
-import type { Identity, Page } from "@/modules/shared/types";
+import type { Identity, Page, Row } from "@/modules/shared/types";
 
 // Longer values are not suggested; the query is cut to this length too.
 export const SUGGESTION_MAX_LENGTH = 200;
@@ -68,12 +68,12 @@ export async function formSuggestions(token: string, user: Identity | null, fiel
   // Raw: the whole row, read as a Page.
   const page = await one<Page>("SELECT * FROM pages WHERE id=? AND deleted_at IS NULL", form.page_id);
   if (!page || await journalLocked(user, page)) return [];
-  const rows = (await orm
+  const rows = await orm
     .select({ id: rowsTable.id, cells: rowsTable.cells, access: rowsTable.access, created_by: rowsTable.created_by })
     .from(rowsTable)
     .where(and(eq(rowsTable.page_id, page.id), scope === "own" ? eq(rowsTable.created_by, user.id) : undefined))
     .orderBy(desc(rowsTable.created_at), desc(rowsTable.position))
-    .limit(SCAN_ROWS)) as { id: string; cells: string; access: string; created_by: string | null }[];
+    .limit(SCAN_ROWS);
   // Records the person may not see drop out, hidden properties lose their
   // cells (the asked property has no read rule, but the schema may change).
   const readable = await visibleRows(user, page, rows);
@@ -82,7 +82,8 @@ export async function formSuggestions(token: string, user: Identity | null, fiel
   if (!stored || stored.type !== "text") return [];
   const formatted = isFormattedText(stored, fields);
   const values = readable.flatMap((r) => {
-    const value = (JSON.parse(r.cells) as Record<string, unknown>)[field.id];
+    const cells: Row["cells"] = JSON.parse(r.cells);
+    const value = cells[field.id];
     if (value === undefined || value === null || value === "") return [];
     const text = formatted ? toPlain(value) : cellText(value);
     return text.includes("\n") ? [] : [text];

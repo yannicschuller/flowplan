@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { namedBootstrapEntry } from "../helpers/bootstrap-result";
 
 // Finding tags by typing in the quick search (#328): the tag filter is a
 // combobox that filters while typing, and `#` in the search input suggests
@@ -22,14 +23,14 @@ async function setup(page: Page) {
   const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
   await page.request.post("/api/auth/demo", { headers: { origin } });
   const boot = await (await page.request.get("/api/bootstrap")).json();
-  const command = async (data: Record<string, unknown>) => {
+  const command = async <Input extends { action: string }>(data: Input) => {
     const response = await page.request.post("/api/command", { headers: { origin }, data: { workspaceId: boot.workspace.id, ...data } });
     expect(response.ok(), await response.text()).toBe(true);
     return response.json();
   };
   // Letters only, so the tags are this run's alone.
   const s = Array.from({ length: 6 }, () => String.fromCharCode(97 + Math.floor(Math.random() * 26))).join("");
-  const home = boot.spaces[0] as { id: string; name: string };
+  const home = namedBootstrapEntry(boot.spaces[0]);
   for (const name of [`${s}projekt`, `${s}pro`, `Alt ${s}prozess`, `${s}archiv`]) await command({ action: "tag.save", name, spaceId: home.id });
   for (const title of [`Notiz ${s} eins`, `Notiz ${s} zwei`]) await command({ action: "page.create", spaceId: home.id, title, kind: "document" });
   return { s, home };

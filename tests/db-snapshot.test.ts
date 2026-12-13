@@ -24,8 +24,8 @@ test("a snapshot holds every row of a table larger than a batch; a restore bring
   await snapshotDatabase(file);
   const copy = new DatabaseSync(file, { readOnly: true });
   try {
-    assert.equal((copy.prepare("SELECT COUNT(*) n FROM sessions").get() as { n: number }).n, ROWS);
-    assert.equal((copy.prepare("SELECT name FROM users WHERE id=?").get(uid) as { name: string }).name, "Ada");
+    assert.equal(copy.prepare("SELECT COUNT(*) n FROM sessions").get()!.n, ROWS);
+    assert.equal(copy.prepare("SELECT name FROM users WHERE id=?").get(uid)!.name, "Ada");
   } finally {
     copy.close();
   }

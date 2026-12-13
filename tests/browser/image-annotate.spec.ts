@@ -1,3 +1,4 @@
+import type { Editor } from "@tiptap/core";
 import { test, expect } from "@playwright/test";
 
 // Marking up a photo in a document: draw, save as a new image, open again
@@ -36,7 +37,8 @@ test("mark up an image with the pen and remove the markings again", async ({ pag
   expect(upload.ok(), await upload.text()).toBe(true);
   const original = (await upload.json()).url as string;
   await page.evaluate((src) => {
-    const el = document.querySelector(".ProseMirror") as HTMLElement & { editor: { chain: () => { focus: () => { setImage: (a: object) => { run: () => void } } } } };
+    const el: (Element & { editor?: Editor }) | null = document.querySelector(".ProseMirror");
+    if (!el?.editor) throw new Error("Missing ProseMirror editor");
     el.editor.chain().focus().setImage({ src, alt: "foto.png" }).run();
   }, original);
   const image = editor.locator("img").first();

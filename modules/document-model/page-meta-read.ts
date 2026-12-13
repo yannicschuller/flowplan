@@ -1,3 +1,5 @@
+import type { z } from "zod";
+import { isOneOf } from "@/modules/shared/is-one-of";
 import { and, asc, desc, eq, sql as q } from "drizzle-orm";
 import { all } from "@/modules/platform/db";
 import { db, type Dialect } from "@/modules/platform/db-driver";
@@ -16,7 +18,6 @@ import {
   type PagePropertyDef,
   type PagePropertyType,
   type PageTag,
-  type PageTagColor,
 } from "./page-properties";
 import { cleanTagIcon } from "@/modules/document-model/tag-look";
 
@@ -28,21 +29,21 @@ const tg = pageTagsTable,
   pv = pagePropertyValuesTable;
 
 export type TagRow = { id: string; workspace_id: string; space_id: string | null; name: string; color: string; position: number; color_auto?: number | null; icon?: string | null };
-export type DefRow = { id: string; workspace_id: string; space_id: string | null; name: string; type: string; options: string; position: number };
+export type DefRow = { id: string; workspace_id: string; space_id: string | null; name: string; type: PagePropertyType; options: string; position: number };
 
 export const asTag = (t: TagRow): PageTag => ({
   id: t.id,
   name: t.name,
-  color: (PAGE_TAG_COLORS as readonly string[]).includes(t.color) ? (t.color as PageTagColor) : "gray",
+  color: isOneOf(PAGE_TAG_COLORS, t.color) ? t.color : "gray",
   position: t.position,
   spaceId: t.space_id ?? null,
-  ...(t.icon && cleanTagIcon(t.icon) ? { icon: t.icon } : {}),
+  ...(!!t.icon && !!cleanTagIcon(t.icon) && { icon: t.icon }),
 });
 export const asDef = (d: DefRow): PagePropertyDef => ({
   id: d.id,
   spaceId: d.space_id ?? null,
   name: d.name,
-  type: d.type as PagePropertyType,
+  type: d.type,
   options: (() => {
     try {
       const list = JSON.parse(d.options);
@@ -80,7 +81,7 @@ export async function contextProperties(workspaceId: string, spaceId: string | n
   )).map(asDef);
 }
 
-export function storedValue(raw: string): unknown {
+export function storedValue(raw: string): z.JSONType {
   try {
     return JSON.parse(raw);
   } catch {
@@ -125,7 +126,7 @@ export async function pageMeta(pageId: string): Promise<PageMeta> {
   };
 }
 
-export async function setPageValue(pageId: string, propertyId: string, value: unknown) {
+export async function setPageValue(pageId: string, propertyId: string, value: PageMeta["values"][string]) {
   if (value === null || isEmptyValue(value)) await orm.delete(pv).where(and(eq(pv.page_id, pageId), eq(pv.property_id, propertyId)));
   else
     await orm

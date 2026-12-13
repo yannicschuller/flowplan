@@ -49,5 +49,6 @@ export async function hasCalDavAccess(user: Identity, pageId: string, viewId: st
 
 export async function viewOf(pageId: string, viewId: string) {
   const [raw] = await orm.select({ views: databasesTable.views }).from(databasesTable).where(eq(databasesTable.page_id, pageId)).limit(1);
-  return (JSON.parse(raw?.views || "[]") as View[]).find((v) => v.id === viewId && v.type === "calendar");
+  const views: View[] = JSON.parse(raw?.views || "[]");
+  return views.find((v) => v.id === viewId && v.type === "calendar");
 }

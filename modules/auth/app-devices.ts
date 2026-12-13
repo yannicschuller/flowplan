@@ -28,6 +28,7 @@
 // into the page). Nothing short of platform attestation could; it is their
 // own account and session, so nobody gains rights – it only takes more than
 // switching the user agent.
+import { z } from "zod";
 import { createHash, timingSafeEqual } from "node:crypto";
 import { and, desc, eq, notInArray } from "drizzle-orm";
 import { orm } from "@/modules/platform/orm";
@@ -43,12 +44,23 @@ export const MAX_APP_DEVICES = 50;
 
 const digest = (secret: string) => createHash("sha256").update(`flowplan-app-device:${secret}`).digest();
 
+const deviceId = z.string().regex(ID);
+const deviceSecret = z.string().regex(SECRET);
+
+type FormProof = Extract<AppProof, { via: "form" }>;
+function hasDeviceFields(value: FormProof["input"]): value is { device?: unknown; id?: unknown; secret?: unknown } {
+  return z.util.isObject(value) || Array.isArray(value);
+}
+
 // The key from a sign-in form's body ({ device: { id, secret } }), checked.
-export function appDeviceKey(input: unknown): AppDeviceKey | null {
-  const device = input && typeof input === "object" ? (input as { device?: unknown }).device : null;
-  if (!device || typeof device !== "object") return null;
-  const { id, secret } = device as { id?: unknown; secret?: unknown };
-  return typeof id === "string" && typeof secret === "string" && ID.test(id) && SECRET.test(secret) ? { id, secret } : null;
+export function appDeviceKey(input: FormProof["input"]): AppDeviceKey | null {
+  const device = hasDeviceFields(input) ? input.device : null;
+  if (!hasDeviceFields(device)) return null;
+  const { id, secret } = device;
+  const parsedId = deviceId.safeParse(id);
+  if (!parsedId.success) return null;
+  const parsedSecret = deviceSecret.safeParse(secret);
+  return parsedSecret.success ? { id: parsedId.data, secret: parsedSecret.data } : null;
 }
 
 export type AppDeviceResult = "registered" | "known" | "mismatch" | "none";

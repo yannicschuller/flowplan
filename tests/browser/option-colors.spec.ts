@@ -1,5 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import { viewTabs } from "./database-controls";
+import { createdResult } from "../helpers/created-result";
 
 // Colours of select options (#242): set in the property settings, shown in
 // the table and on the board; a new option gets one by itself; "Assign
@@ -17,7 +18,7 @@ async function database(page: Page, name: string) {
     headers: { origin },
     data: { action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title: name, kind: "database", starterTemplate: "project" },
   });
-  return (await response.json()).id as string;
+  return createdResult(await response.json()).id;
 }
 const statusOf = async (page: Page, pageId: string) =>
   (await (await page.request.get(`/api/pages/${pageId}`)).json()).database.fields.find((f: { id: string }) => f.id === "status") as {

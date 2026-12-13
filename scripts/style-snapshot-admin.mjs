@@ -35,15 +35,15 @@ export function pinLiveAdmin(pathname, json) {
     const charts = Object.fromEntries(Object.entries(json.charts ?? {}).map(([k, v]) => [k, series(v, `charts.${k}`)]));
     const storage = json.storage && { ...json.storage, databaseBytes: 6 * 1048576, uploadBytes: 2 * 1048576, bytes: 8 * 1048576 };
     const push = json.push && { ...json.push, hourly: series(json.push.hourly, "push.hourly") };
-    return { ...json, charts, ...(storage ? { storage } : {}), ...(push ? { push } : {}) };
+    return { ...json, charts, ...(!!storage && { storage }), ...(!!push && { push }) };
   }
   if (pathname === "/api/admin") {
     const metrics = json.metrics && { ...json.metrics, databaseBytes: 6 * 1048576, uploadBytes: 2 * 1048576 };
     const userUsage = Array.isArray(json.userUsage) ? json.userUsage.map((u, i) => ({ ...u, bytes: (1 + i) * 1048576 })) : json.userUsage;
-    return { ...json, ...(metrics ? { metrics } : {}), userUsage };
+    return { ...json, ...(!!metrics && { metrics }), userUsage };
   }
   if (pathname === "/api/admin/storage") return pinTree(json, "storage", "");
   if (pathname === "/api/admin/monitoring")
-    return { ...json, ...(json.server ? { server: pinTree(json.server, "server", "server") } : {}), ...(json.system ? { system: pinTree(json.system, "system", "system") } : {}) };
+    return { ...json, ...(!!json.server && { server: pinTree(json.server, "server", "server") }), ...(!!json.system && { system: pinTree(json.system, "system", "system") }) };
   return json;
 }

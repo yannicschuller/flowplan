@@ -6,6 +6,7 @@
 //   (suspended, buried, a flag, a leech; schema 105, 148) keeps a row of
 //   state 0 so the mark has a place.
 // - Study data is private: only `user_id = the person` is ever read.
+import { z } from "zod";
 import { randomUUID } from "node:crypto";
 import { and, eq, gte, inArray, isNotNull, isNull, ne, not, or, sql } from "drizzle-orm";
 import { orm } from "@/modules/platform/orm";
@@ -14,7 +15,7 @@ import { cardEventsTable } from "./db-schema/card-events";
 import { cardStatesTable } from "./db-schema/card-states";
 import { isLeech, type FoldEvent } from "./study-actions";
 import { addDays } from "./study-day";
-import type { Memory, StudyRating } from "./fsrs";
+import { ratings, type Memory } from "./fsrs";
 import type { DeckOptions } from "@/modules/shared/study-schema";
 import type { Identity, Page } from "@/modules/shared/types";
 
@@ -44,10 +45,14 @@ export const MEMORY = {
   lapses: cardStatesTable.lapses,
   last_review: cardStatesTable.last_review,
 };
+function memoryState(state: number): Memory["state"] {
+  if (state === 1 || state === 2 || state === 3) return state;
+  throw new Error("Invalid stored card state");
+}
 export const memoryOf = (s: MemoryRow): Memory | null =>
   s.state
     ? {
-        state: s.state as Memory["state"],
+        state: memoryState(s.state),
         step: Number(s.step),
         due: Number(s.due),
         dueDay: s.due_day,
@@ -181,7 +186,12 @@ export async function ratingsOf(userId: string, rowId: string, sub: string) {
     .select({ id: reviewLogTable.id, rating: reviewLogTable.rating, reviewed_at: reviewLogTable.reviewed_at, zone: reviewLogTable.zone, due: reviewLogTable.due })
     .from(reviewLogTable)
     .where(and(eq(reviewLogTable.user_id, userId), eq(reviewLogTable.row_id, rowId), eq(reviewLogTable.sub, sub), isNull(reviewLogTable.undone_at)));
-  return rows.map((l) => ({ id: l.id, rating: Number(l.rating) as StudyRating, reviewedAt: Number(l.reviewed_at), zone: l.zone, due: l.due == null ? null : Number(l.due) }));
+  return rows.map((l) => {
+    const value = Number(l.rating);
+    const rating = ratings.find((r) => r === value);
+    if (rating === undefined) throw new Error("Invalid stored review rating");
+    return { id: l.id, rating, reviewedAt: Number(l.reviewed_at), zone: l.zone, due: l.due == null ? null : Number(l.due) };
+  });
 }
 // The resets and due dates of a card (not undone), for the fold.
 export async function foldEvents(userId: string, rowId: string, sub: string): Promise<FoldEvent[]> {
@@ -192,13 +202,13 @@ export async function foldEvents(userId: string, rowId: string, sub: string): Pr
       and(eq(cardEventsTable.user_id, userId), eq(cardEventsTable.row_id, rowId), eq(cardEventsTable.sub, sub), inArray(cardEventsTable.kind, ["reset", "due"]), isNull(cardEventsTable.undone_at)),
     );
   return rows.map((r) => {
-    let value: { day?: string; zone?: string } = {};
+    let value: Pick<FoldEvent, "day" | "zone"> = {};
     try {
       value = r.value ? JSON.parse(r.value) : {};
     } catch (error) {
       console.warn("study: unreadable card event value", r.id, error);
     }
-    return { id: r.id, kind: r.kind as FoldEvent["kind"], at: Number(r.at), day: value.day, zone: value.zone };
+    return { id: r.id, kind: r.kind === "reset" ? "reset" : "due", at: Number(r.at), day: value.day, zone: value.zone };
   });
 }
 
@@ -222,7 +232,9 @@ export const snapshot = (s: StateRow | null) =>
       }
     : null;
 export type Snapshot = ReturnType<typeof snapshot>;
-export async function logEvent(user: Identity, page: Page, rowId: string, sub: string, batch: string, kind: string, value: unknown, before: Snapshot, day: string) {
+const eventText = z.string();
+export async function logEvent(user: Identity, page: Page, rowId: string, sub: string, batch: string, kind: string, value: Parameters<typeof eventText.safeParse>[0], before: Snapshot, day: string) {
+  const text = eventText.safeParse(value);
   await orm.insert(cardEventsTable).values({
     id: randomUUID(),
     user_id: user.id,
@@ -232,7 +244,7 @@ export async function logEvent(user: Identity, page: Page, rowId: string, sub: s
     sub,
     batch,
     kind,
-    value: value === undefined || value === null ? null : typeof value === "string" ? value : JSON.stringify(value),
+    value: value === undefined || value === null ? null : text.success ? text.data : JSON.stringify(value),
     before: JSON.stringify(before),
     at: Date.now(),
     day,
@@ -250,7 +262,7 @@ export async function markLeech(user: Identity, page: Page, rowId: string, sub: 
   const suspend = options.leechAction === "suspend";
   await orm
     .update(cardStatesTable)
-    .set({ leech: 1, ...(suspend ? { suspended: 1 } : {}), version: VERSION_UP, updated_at: Date.now() })
+    .set({ leech: 1, ...(suspend && { suspended: 1 }), version: VERSION_UP, updated_at: Date.now() })
     .where(theCard(user.id, rowId, sub));
   await logEvent(user, page, rowId, sub, reviewId, "leech", options.leechAction, snapshot(before), day);
   return { action: options.leechAction, suspended: suspend };
@@ -260,7 +272,7 @@ export async function undoLeech(user: Identity, reviewId: string) {
     .select({ id: cardEventsTable.id, row_id: cardEventsTable.row_id, sub: cardEventsTable.sub, before: cardEventsTable.before })
     .from(cardEventsTable)
     .where(and(eq(cardEventsTable.user_id, user.id), eq(cardEventsTable.batch, reviewId), eq(cardEventsTable.kind, "leech"), isNull(cardEventsTable.undone_at)))) {
-    const before = JSON.parse(e.before || "null") as Snapshot;
+    const before: Snapshot = JSON.parse(e.before || "null");
     await orm
       .update(cardStatesTable)
       .set({ leech: before?.leech ?? 0, suspended: before?.suspended ?? 0, updated_at: Date.now() })

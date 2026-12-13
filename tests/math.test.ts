@@ -10,6 +10,8 @@ import { MAX_MATH_LENGTH } from "../modules/shared/latex-pattern";
 import { ensureCatalog } from "../modules/i18n/i18n-catalogs-server";
 import { documentPreview } from "../modules/document-model/document-preview";
 import type { Identity } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
+import { tokenResult } from "./helpers/token-result";
 const html =
   '<p>Die Gleichung <span data-math="E = mc^2" class="math-inline">E = mc^2</span> bleibt im Satz.</p><div data-math="\\frac{a}{b}" class="math-block">\\frac{a}{b}</div>';
 function roundtrip(source: string) {
@@ -91,17 +93,18 @@ const owner: Identity = {
 };
 const wid = await createWorkspace(uid, "Math workspace"),
   boot = await bootstrap(owner, wid);
-const act = async (body: Record<string, unknown>): Promise<any> => await command(owner, body);
+const act = <Input extends { action: string }>(body: Input) => command(owner, body);
 const create = async (kind = "document") =>
-  (await act({
+  createdResult(await act({
     action: "page.create",
     workspaceId: wid,
     spaceId: boot.spaces[0].id,
     title: "Mathematik",
     kind,
-  })).id as string;
+  })).id;
 const check = async (pid: string) => {
-  const data = (await pageData(owner, pid)) as { html: string; state: string };
+  const data = await pageData(owner, pid);
+  assert.ok("html" in data && data.html !== undefined && "state" in data && data.state != null);
   assert.match(data.html, /class="math-inline"/);
   assert.match(data.html, /class="math-block"/);
   assert.match(roundtrip(data.html), /bleibt im Satz/);
@@ -120,14 +123,14 @@ test("math survives document and record copies, templates, ZIP, restore and perm
   );
   await check(pid);
   await act({ action: "page.snapshot", pageId: pid });
-  await check((await act({ action: "page.duplicate", pageId: pid })).id);
-  const template = (await act({
+  await check(createdResult(await act({ action: "page.duplicate", pageId: pid })).id);
+  const template = createdResult(await act({
     action: "template.save",
     pageId: pid,
     name: "Math template",
   })).id;
   await check(
-    (await act({
+    createdResult(await act({
       action: "page.create",
       workspaceId: wid,
       spaceId: boot.spaces[0].id,
@@ -136,14 +139,15 @@ test("math survives document and record copies, templates, ZIP, restore and perm
     })).id,
   );
   const db = await create("database");
-  const row = (await act({
+  const row = createdResult(await act({
     action: "row.create",
     pageId: db,
     cells: { title: "Math row" },
   })).id;
   await replaceRowDocument(row, html, uid);
-  const dbCopy = (await act({ action: "page.duplicate", pageId: db })).id;
-  const copied = (await pageData(owner, dbCopy)) as any;
+  const dbCopy = createdResult(await act({ action: "page.duplicate", pageId: db })).id;
+  const copied = await pageData(owner, dbCopy);
+  assert.ok("rows" in copied && copied.rows[0].preview);
   assert.match(copied.rows[0].preview.html, /math-inline/);
   const destination = await createWorkspace(uid, "Math restore");
   const imported = await importArchive(
@@ -165,13 +169,13 @@ test("math survives document and record copies, templates, ZIP, restore and perm
   );
   await act({ action: "snapshot.restore", pageId: restored, snapshotId: snapshot });
   await check(restored);
-  const read = (await act({
+  const read = tokenResult(await act({
     action: "share.create",
     pageId: pid,
     name: "Read math",
     role: "viewer",
   })).token;
-  const edit = (await act({
+  const edit = tokenResult(await act({
     action: "share.create",
     pageId: pid,
     name: "Edit math",
@@ -188,7 +192,7 @@ test("math survives document and record copies, templates, ZIP, restore and perm
   };
   await assert.rejects(
     async () => await mutateSharedContent(read, mutation),
-    (error: unknown) => (error as { status: number }).status === 403,
+    { status: 403 },
   );
   await mutateSharedContent(edit, mutation);
   assert.match((await sharedContent(read)).html, /mc\^3/);

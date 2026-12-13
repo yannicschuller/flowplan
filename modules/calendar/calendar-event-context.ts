@@ -77,7 +77,7 @@ export async function eventDecor(user: Identity, page: Page, fields: Field[], vi
       .where(eq(membersTable.workspace_id, page.workspace_id));
   if (used.some((f) => f.type === "sprint")) ctx.sprints = (await databaseSettings(page.id)).sprints || [];
   const computes = used.some((f) => COMPUTED.has(f.type));
-  const cellsOf = new WeakMap<Row, Record<string, unknown>>();
+  const cellsOf = new WeakMap<Row, Row["cells"]>();
   const cells = (row: Row) => {
     let c = cellsOf.get(row);
     if (!c) {

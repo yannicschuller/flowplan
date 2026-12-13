@@ -11,7 +11,7 @@ import { WorkflowButton } from "@/modules/document-model/workflow-button-node";
 import { onEditableChange, nodeViewStopsEvent } from "./editor-editable";
 import { cn } from "@/modules/ui/cn";
 import { tr } from "@/modules/i18n/locale-tag";
-import { serverMessage } from "@/modules/i18n/server-message";
+import { checkEditorResponse, editorFailure } from "./editor-refusal";
 
 type StartInfo = { pageId: string; title: string | null; status: string; nodeId: string | null; inputs: { name: string; type: string; required: boolean }[]; may: boolean; canEdit: boolean };
 type MountOptions = {
@@ -33,9 +33,8 @@ const el = <K extends keyof HTMLElementTagNameMap>(tag: K, props: Record<string,
 };
 async function request<T>(url: string, body?: unknown): Promise<T> {
   const res = await fetch(url, body ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : {});
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw Object.assign(new Error(serverMessage(String((data as { error?: string }).error || res.statusText))), { status: res.status });
-  return data as T;
+  await checkEditorResponse(res);
+  return await res.json();
 }
 
 // The button's parts (unit U4+, Tailwind); the block keeps .workflow-button-block
@@ -68,7 +67,16 @@ export function mountWorkflowButton(element: HTMLElement, options: MountOptions)
       for (const w of startable) select.append(el("option", { value: w.pageId, selected: w.pageId === options.workflow }, w.title || tr("Ohne Titel", "Untitled")));
       if (!startable.length) note.textContent = tr("Kein aktiver Workflow mit dem Auslöser „Manuell starten“.", "No active workflow with the trigger “Start manually”.");
     } catch (e) {
-      note.textContent = (e as Error).message;
+      note.textContent = editorFailure(e);
+      save.textContent = tr("Erneut versuchen", "Retry");
+      save.onclick = () => {
+        save.disabled = true;
+        configure().catch(unavailable);
+      };
+      if (!alive) return;
+      element.dataset.state = "config";
+      element.replaceChildren(el("div", { className: CONFIG }, note, save));
+      return;
     }
     save.onclick = () => {
       if (!select.value) return;
@@ -112,7 +120,7 @@ export function mountWorkflowButton(element: HTMLElement, options: MountOptions)
       button.disabled = true;
       status.textContent = tr("Nur Bearbeitende des Workflows können ihn starten.", "Only editors of the workflow can start it.");
     }
-    button.onclick = async () => {
+    button.onclick = () => {
       const inputs: Record<string, unknown> = {};
       for (const input of fields) {
         if (input.required && !input.value && input.type !== "checkbox") {
@@ -125,31 +133,43 @@ export function mountWorkflowButton(element: HTMLElement, options: MountOptions)
       }
       button.disabled = true;
       status.textContent = tr("Startet …", "Starting …");
-      try {
-        await request("/api/command", { action: "workflow.run", pageId: info.pageId, inputs, source: "block", host: options.hostPageId });
-        status.replaceChildren(tr("Gestartet.", "Started."));
-        if (info.canEdit) {
-          const runs = el("button", { type: "button", className: cn("text-button") }, tr("Läufe ansehen", "View the runs"));
-          runs.onclick = () => (window.location.hash = `page=${info.pageId}`);
-          status.append(" ", runs);
-        }
-        for (const input of fields) if (input.type !== "checkbox") input.value = "";
-      } catch (e) {
-        status.textContent = (e as Error).message;
-      } finally {
-        button.disabled = false;
-      }
+      request("/api/command", { action: "workflow.run", pageId: info.pageId, inputs, source: "block", host: options.hostPageId })
+        .then(() => {
+          if (!alive) return;
+          status.replaceChildren(tr("Gestartet.", "Started."));
+          if (info.canEdit) {
+            const runs = el("button", { type: "button", className: cn("text-button") }, tr("Läufe ansehen", "View the runs"));
+            runs.onclick = () => (window.location.hash = `page=${info.pageId}`);
+            status.append(" ", runs);
+          }
+          for (const input of fields) if (input.type !== "checkbox") input.value = "";
+        })
+        .catch((error) => {
+          if (alive) status.textContent = editorFailure(error);
+        })
+        .finally(() => { button.disabled = false; });
     };
     element.dataset.state = "ready";
     const row = el("div", { className: FORM }, ...fields, button);
     if (options.editable && info.canEdit) {
       const change = el("button", { type: "button", className: cn("text-button ml-1") }, tr("Ändern", "Change"));
-      change.onclick = () => void configure();
+      change.onclick = () => {
+        change.disabled = true;
+        configure().catch(unavailable);
+      };
       row.append(change);
     }
     element.replaceChildren(row, status);
   };
-  void show();
+  function unavailable(cause: unknown) {
+    if (!alive) return;
+    element.dataset.state = "hidden";
+    if (options.editable) {
+      element.dataset.state = "config";
+      element.replaceChildren(el("small", { className: NOTE }, editorFailure(cause)));
+    }
+  }
+  show().catch(unavailable);
   return {
     destroy: () => {
       alive = false;

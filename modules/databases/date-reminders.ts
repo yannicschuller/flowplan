@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { all, id, lockFor, one, run, transaction } from "@/modules/platform/db";
+import type { CommandRunner } from "@/modules/platform/command-runner";
 import { HttpError } from "@/modules/platform/http-error";
 import { pageRole } from "@/modules/workspaces/permissions";
 import { rowRole } from "@/modules/record-access/row-access";
@@ -20,7 +21,7 @@ import {
 } from "@/modules/database-model/date-reminder-options";
 import { rememberTaskTarget } from "@/modules/notifications/notification-targets";
 import { doneRule, isDone, settingsSchema, type DatabaseSettings } from "@/modules/database-model/database-settings-schema";
-import type { Field, Identity, Page } from "@/modules/shared/types";
+import type { Field, Identity, Page, Row } from "@/modules/shared/types";
 import { leaderDuty } from "@/modules/platform/cluster/leader";
 import { workersPaused } from "@/modules/instance/instance-read-only";
 import { NOTIFICATION_FIELDS, NOTIFICATION_FIELD_VALUES, notificationFields } from "@/modules/platform/notification-fields";
@@ -46,15 +47,15 @@ async function dateField(pageId: string, fieldId: string) {
     "SELECT fields FROM databases WHERE page_id=?",
     pageId,
   );
-  const field = stored
-    ? (JSON.parse(stored.fields) as Field[]).find((f) => f.id === fieldId)
-    : undefined;
+  if (!stored) return undefined;
+  const fields: Field[] = JSON.parse(stored.fields);
+  const field = fields.find((f) => f.id === fieldId);
   return field?.type === "date" ? field : undefined;
 }
 
 // Reminders are personal: anyone who can read the database may set their own,
 // including viewers and locked pages, without changing the record itself.
-export async function setDateReminder(user: Identity, input: unknown) {
+export async function setDateReminder(user: Identity, input: Parameters<CommandRunner>[1]) {
   const parsed = setSchema.parse(input);
   const { row, page } = await requireRow(user, parsed.pageId, parsed.rowId);
   const field = await dateField(parsed.pageId, parsed.fieldId);
@@ -77,10 +78,7 @@ export async function setDateReminder(user: Identity, input: unknown) {
   }
   if (!validZone(parsed.timeZone))
     throw new HttpError(400, "Ungültige Zeitzone.");
-  const cells = JSON.parse(row.cells as unknown as string) as Record<
-    string,
-    unknown
-  >;
+  const cells: Row["cells"] = JSON.parse(String(row.cells));
   const value = cells[parsed.fieldId];
   if (!validDateValue(value))
     throw new HttpError(400, "Bitte zuerst ein Datum eintragen.");
@@ -185,9 +183,9 @@ export const REMINDER_ROUND_BUDGET_MS = 10000;
 const OLDEST_OCCURRENCE_MS = 366 * 86400000;
 const reminderKey = (r: Pick<Due, "user_id" | "row_id" | "field_id">) =>
   `${r.user_id}\u0000${r.row_id}\u0000${r.field_id}`;
-const cursor = globalThis as typeof globalThis & {
+const cursor: typeof globalThis & {
   flowplanReminderCursor?: string | null;
-};
+} = globalThis;
 
 // Returns the number of created inbox notifications. Inserting a notification
 // queues push deliveries through the existing trigger.
@@ -239,9 +237,8 @@ export async function processDateReminders(
       );
       continue;
     }
-    const raw = (JSON.parse(reminder.cells) as Record<string, unknown>)[
-      field.id
-    ];
+    const cells: Row["cells"] = JSON.parse(reminder.cells);
+    const raw = cells[field.id];
     const value = validDateValue(raw) ? raw : null;
     let armed = reminder.armed_at;
     if (value !== reminder.observed_value) {
@@ -286,13 +283,13 @@ export async function processDateReminders(
     // A done record (#1025: its status or checkbox, by the database's done
     // rule) is not reminded of. Nothing is marked: once it is open again,
     // the occurrence still due goes out.
-    if (isDone(done.get(reminder.page_id) ?? null, JSON.parse(reminder.cells) as Record<string, unknown>)) continue;
+    if (isDone(done.get(reminder.page_id) ?? null, cells)) continue;
     const page = await one<Page>(
       "SELECT * FROM pages WHERE id=? AND deleted_at IS NULL",
       reminder.page_id,
     );
     // Missing access keeps the reminder; it may fire after access returns.
-    const person = { id: reminder.user_id } as Identity;
+    const person: Identity = { id: reminder.user_id, disabled: reminder.disabled, groups: [], isAdmin: false, name: "", email: "", created_at: "" };
     const role = page ? await pageRole(person, page) : null;
     if (!page || !role) continue;
     // Likewise while the record is hidden from the person (made private).
@@ -307,7 +304,6 @@ export async function processDateReminders(
     if (!hiddenFor.has(hiddenKey))
       hiddenFor.set(hiddenKey, await hiddenFieldsFor(person, page, fields.get(reminder.page_id)!, role));
     if (hiddenFor.get(hiddenKey)!.has(field.id)) continue;
-    const cells = JSON.parse(reminder.cells) as Record<string, unknown>;
     const titleField = fields.get(reminder.page_id)![0];
     const title =
       (titleField && cellText(cells[titleField.id]).slice(0, 200)) ||
@@ -341,10 +337,10 @@ export async function processDateReminders(
   return fired;
 }
 
-const runtime = globalThis as typeof globalThis & {
+const runtime: typeof globalThis & {
   flowplanReminderTimer?: ReturnType<typeof setInterval>;
   flowplanReminderRound?: boolean;
-};
+} = globalThis;
 // One worker round; false when it was left out because the previous one
 // still runs. In cluster mode leaderDuty already leaves such a tick out;
 // outside it this keeps rounds from piling up (#492).

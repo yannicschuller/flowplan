@@ -8,7 +8,7 @@ async function createShare(owner: APIRequestContext, origin: string, kind: "docu
   const headers = { origin };
   await expect(await owner.post("/api/auth/demo", { headers })).toBeOK();
   const { workspace, spaces } = await (await owner.get("/api/bootstrap")).json();
-  const command = async (data: Record<string, unknown>) => {
+  const command = async <Input extends { action: string }>(data: Input) => {
     const response = await owner.post("/api/command", { headers, data });
     await expect(response).toBeOK();
     return response.json();
@@ -45,7 +45,7 @@ function waitForSave(guest: Page, token: string, action: "live" | "save") {
 
 const draftKey = "flowplan-share-save";
 type SaveMarker = { scope: string; id: string };
-type SaveWindow = typeof window & { pendingSave: { marker: SaveMarker; draft: string | null } };
+type SaveWindow = Window & { pendingSave?: { marker: SaveMarker; draft: string | null } };
 
 async function expectConsumed(guest: Page) {
   expect(await guest.evaluate((key) => ({
@@ -57,17 +57,22 @@ async function expectConsumed(guest: Page) {
 async function saveAndReload(guest: Page, expected: Record<string, string>) {
   // Observe the new document before hydration consumes the one-use draft.
   await guest.addInitScript((key) => {
-    (window as SaveWindow).pendingSave = {
+    const w: SaveWindow = window;
+    w.pendingSave = {
       marker: history.state?.shareSaved,
       draft: sessionStorage.getItem(key),
     };
   }, draftKey);
   await guest.getByRole("button", { name: "Save changes", exact: true }).click();
   await expect(guest.getByRole("status")).toHaveText("Changes saved");
-  const { navigation, pending } = await guest.evaluate(() => ({
-    navigation: (performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming).type,
-    pending: (window as SaveWindow).pendingSave,
-  }));
+  const { navigation, pending } = await guest.evaluate(() => {
+    const w: SaveWindow = window;
+    if (!w.pendingSave) throw new Error("Missing pending save snapshot");
+    return {
+      navigation: (performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming).type,
+      pending: w.pendingSave,
+    };
+  });
   expect(navigation).toBe("reload");
   expect(pending.marker).toMatchObject({ scope: expect.any(String), id: expect.any(String) });
   expect(pending.draft && JSON.parse(pending.draft)).toMatchObject({ ...expected, id: pending.marker.id });

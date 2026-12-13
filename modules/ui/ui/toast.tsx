@@ -124,7 +124,7 @@ export function Toaster() {
     const hadFocus = ref.current?.contains(document.activeElement);
     dismissToast(shown.id);
     shown.action?.run();
-    if (hadFocus) document.querySelector<HTMLElement>("main")?.focus({ preventScroll: true });
+    if (hadFocus) document.querySelector("main")?.focus({ preventScroll: true });
   }
   const combo = keyHints.keys(UNDO_COMBO);
   const body = toast && (
@@ -136,7 +136,7 @@ export function Toaster() {
       onPointerLeave={() => setPaused(false)}
       onFocus={() => setPaused(true)}
       onBlur={(e) => {
-        if (!e.currentTarget.contains(e.relatedTarget as Node)) setPaused(false);
+        if (!e.currentTarget.contains(e.relatedTarget)) setPaused(false);
       }}
     >
       {toast.tone === "error" ? (

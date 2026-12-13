@@ -3,10 +3,13 @@
 // is Share → People → View → Add, the first decision wins.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { z } from "zod";
+import { createdResult } from "./helpers/created-result";
+import { rejectionStatus } from "./helpers/rejection";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { Identity, User } from "../modules/shared/types";
+import type { Identity } from "../modules/shared/types";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-share-requests-"));
 const { run, one, all, id } = await import("../modules/platform/db");
 const { createWorkspace } = await import("../modules/workspaces/seed");
@@ -22,7 +25,7 @@ enterContentLocale("de");
 async function person(name: string): Promise<Identity> {
   const uid = id();
   await run("INSERT INTO users(id,subject,name,email,email_verified) VALUES(?,?,?,?,1)", uid, uid, name, `${name.toLowerCase()}@example.test`);
-  return { id: uid, name, email: `${name.toLowerCase()}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" } as Identity;
+  return { id: uid, name, email: `${name.toLowerCase()}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" };
 }
 // Ada owns the workspace, Olaf too; Rita reads, Eddi edits; Gus is a guest.
 const ada = await person("Ada"),
@@ -35,10 +38,20 @@ const wid = await createWorkspace(ada.id, "Familie");
 await run("INSERT INTO members VALUES(?,?,?)", wid, olaf.id, "owner");
 await run("INSERT INTO members VALUES(?,?,?)", wid, rita.id, "viewer");
 await run("INSERT INTO members VALUES(?,?,?)", wid, eddi.id, "editor");
-const as = (user: Identity) => async (b: Record<string, unknown>) => (await command(user, { workspaceId: wid, ...b })) as Record<string, unknown>;
+const as = (user: Identity) => async <Input extends { action: string }>(b: Input) => await command(user, { workspaceId: wid, ...b });
+const requestReply = z.object({
+  status: z.string(),
+  mine: z.array(z.object({ id: z.string(), email: z.string() })),
+  people: z.array(z.object({ email: z.string().nullish() })),
+  requests: z.array(z.unknown()),
+  pending: z.array(z.unknown()),
+});
+function assertRequestReply(value: Awaited<ReturnType<typeof command>>): asserts value is z.infer<typeof requestReply> {
+  requestReply.parse(value);
+}
 const team = (await bootstrap(ada, wid)).spaces[0].id;
-const insurance = String((await as(ada)({ action: "page.create", spaceId: team, title: "Reiseversicherung", kind: "document" })).id);
-const other = String((await as(ada)({ action: "page.create", spaceId: team, title: "Steuer", kind: "document" })).id);
+const insurance = createdResult(await as(ada)({ action: "page.create", spaceId: team, title: "Reiseversicherung", kind: "document" })).id;
+const other = createdResult(await as(ada)({ action: "page.create", spaceId: team, title: "Steuer", kind: "document" })).id;
 await as(ada)({ action: "page.share", pageId: other, email: gus.email, role: "viewer" });
 const canRead = async (user: Identity, pageId: string) => {
   try {
@@ -55,7 +68,8 @@ const notes = async (user: Identity) =>
   );
 
 test("who may ask: members who read but don't share – not guests, owners or tokens", async () => {
-  const page = (await one("SELECT * FROM pages WHERE id=?", insurance)) as Parameters<typeof requests.mayRequestShare>[1];
+  const page = await one<Parameters<typeof requests.mayRequestShare>[1]>("SELECT * FROM pages WHERE id=?", insurance);
+  assert.ok(page);
   assert.equal(await requests.mayRequestShare(rita, page), true);
   assert.equal(await requests.mayRequestShare(eddi, page), true, "an editor can't add people either");
   assert.equal(await requests.mayRequestShare(ada, page), false, "owners add people themselves");
@@ -66,7 +80,7 @@ test("who may ask: members who read but don't share – not guests, owners or to
   // A guest can't ask, not even for the page shared with them.
   assert.equal((await pageShares(gus, other)).mayRequest, false);
   await assert.rejects(async () => await as(gus)({ action: "share.request", pageId: other, email: sam.email }), /Gäste|Guests/);
-  await assert.rejects(async () => await command({ ...rita, apiScope: "write" } as Identity, { workspaceId: wid, action: "share.request", pageId: insurance, email: sam.email }));
+  await assert.rejects(async () => await command({ ...rita, apiScope: "write" }, { workspaceId: wid, action: "share.request", pageId: insurance, email: sam.email }));
   // Nobody outside, and never more than viewing.
   await assert.rejects(async () => await as(sam)({ action: "share.request", pageId: insurance, email: "x@example.test" }));
   await assert.rejects(async () => await as(rita)({ action: "share.request", pageId: insurance, email: sam.email, role: "editor" }));
@@ -75,11 +89,12 @@ test("who may ask: members who read but don't share – not guests, owners or to
 
 test("a request reaches those who may share, approving is Share → People → View", async () => {
   const result = await as(rita)({ action: "share.request", pageId: insurance, email: "SAM@example.test", message: "Er  reist nächste Woche." });
+  assertRequestReply(result);
   assert.equal(result.status, "requested");
   // Rita sees her own request – and nothing of the access list's addresses.
-  assert.deepEqual((result.mine as { email: string }[]).map((r) => r.email), [sam.email]);
+  assert.deepEqual(result.mine.map((r) => r.email), [sam.email]);
   assert.deepEqual(result.requests, []);
-  assert.ok((result.people as { email: string }[]).every((p) => !p.email));
+  assert.ok(result.people.every((p) => !p.email));
   // Both owners are told, with the address and the message; Rita and Eddi not.
   for (const owner of [ada, olaf]) {
     const [n] = await notes(owner);
@@ -97,6 +112,7 @@ test("a request reaches those who may share, approving is Share → People → V
   await assert.rejects(async () => await as(rita)({ action: "share.request.decide", pageId: insurance, email: sam.email, decision: "approve" }), /Nur Eigentümer/);
   assert.ok(!(await canRead(sam, insurance)));
   const decided = await as(olaf)({ action: "share.request.decide", pageId: insurance, email: sam.email, decision: "approve" });
+  assert.ok(decided instanceof Object && "decision" in decided);
   assert.equal(decided.decision, "approve");
   assert.equal("shared" in decided, false, "the mail details stay in the command");
   // As after Share → People → View → Add: a guest with this page, viewing only.
@@ -124,7 +140,7 @@ test("an address without an account gets the invitation; a decline changes nothi
   await as(ada)({ action: "share.request.decide", pageId: insurance, email: "tom@example.test", decision: "approve" });
   assert.deepEqual((await pageShares(ada, insurance)).pending, [{ email: "tom@example.test", role: "viewer" }]);
   const tom = await person("Tom");
-  await acceptInvites({ ...(tom as unknown as User) }, true);
+  await acceptInvites({ ...tom }, true);
   assert.ok(await canRead(tom, insurance));
   // Declined: no access, Rita is told.
   await as(rita)({ action: "share.request", pageId: insurance, email: "una@example.test" });
@@ -138,6 +154,7 @@ test("an address without an account gets the invitation; a decline changes nothi
 test("someone with access keeps it: approving never narrows an editor to viewing", async () => {
   await as(rita)({ action: "share.request", pageId: insurance, email: eddi.email });
   const result = await as(ada)({ action: "share.request.decide", pageId: insurance, email: eddi.email, decision: "approve" });
+  assert.ok(result instanceof Object && "already" in result);
   assert.equal(result.already, true);
   assert.ok(await requirePage(eddi, insurance, true));
   assert.equal(await one("SELECT 1 FROM grants WHERE resource_id=? AND user_id=?", insurance, eddi.id), undefined);
@@ -160,25 +177,30 @@ test("duplicates merge: one notification, one decision, everyone who asked hears
 });
 
 test("the person asking can withdraw; the last withdrawal removes the notifications", async () => {
-  const mine = (await as(rita)({ action: "share.request", pageId: insurance, email: "wim@example.test" })).mine as { id: string; email: string }[];
+  const reply = await as(rita)({ action: "share.request", pageId: insurance, email: "wim@example.test" });
+  assertRequestReply(reply);
+  const { mine } = reply;
   const request = mine.find((r) => r.email === "wim@example.test")!;
   assert.equal((await notes(ada)).length, 1);
   await assert.rejects(async () => await as(eddi)({ action: "share.request.withdraw", requestId: request.id }), /schon entschieden|already been decided/);
   const after = await as(rita)({ action: "share.request.withdraw", requestId: request.id });
+  assert.ok(after instanceof Object && "mine" in after);
   assert.deepEqual(after.mine, []);
   assert.equal((await notes(ada)).length, 0);
   assert.deepEqual((await pageShares(ada, insurance)).requests, []);
 });
 
 test("limits: a few open requests per page and per hour", async () => {
-  const doc = String((await as(ada)({ action: "page.create", spaceId: team, title: "Limits", kind: "document" })).id);
+  const doc = createdResult(await as(ada)({ action: "page.create", spaceId: team, title: "Limits", kind: "document" })).id;
   for (const n of [1, 2, 3]) await as(eddi)({ action: "share.request", pageId: doc, email: `l${n}@example.test` });
   await assert.rejects(async () => await as(eddi)({ action: "share.request", pageId: doc, email: "l4@example.test" }), (e: { status?: number }) => e.status === 429);
   // Asking again for one already open is no new request.
-  assert.equal((await as(eddi)({ action: "share.request", pageId: doc, email: "l1@example.test" })).status, "requested");
+  const reply = await as(eddi)({ action: "share.request", pageId: doc, email: "l1@example.test" });
+  assertRequestReply(reply);
+  assert.equal(reply.status, "requested");
   // Per hour, across pages.
   const pages = await Promise.all(
-    [1, 2, 3, 4].map(async (n) => String((await as(ada)({ action: "page.create", spaceId: team, title: `Stunde ${n}`, kind: "document" })).id)),
+    [1, 2, 3, 4].map(async (n) => createdResult(await as(ada)({ action: "page.create", spaceId: team, title: `Stunde ${n}`, kind: "document" })).id),
   );
   let refused = 0;
   for (const p of pages)
@@ -186,7 +208,7 @@ test("limits: a few open requests per page and per hour", async () => {
       try {
         await as(eddi)({ action: "share.request", pageId: p, email: `h${n}@example.test` });
       } catch (e) {
-        if ((e as { status?: number }).status === 429) refused++;
+        if (rejectionStatus(e) === 429) refused++;
       }
   assert.ok(refused > 0, "the hourly limit applies");
   assert.ok(Number((await one<{ n: number }>("SELECT COUNT(*) n FROM access_requests WHERE requested_by=?", eddi.id))!.n) <= requests.SHARE_REQUESTS_PER_HOUR + 1);
@@ -208,11 +230,13 @@ test("requests expire after 30 days, with their notifications", async () => {
 test("the person asking never learns who has access or whether the address has an account", async () => {
   // Sam has access since the first test, Zoe has no account: the same answer.
   const known = await as(rita)({ action: "share.request", pageId: insurance, email: sam.email });
+  assertRequestReply(known);
   const unknown = await as(rita)({ action: "share.request", pageId: insurance, email: "zoe@example.test" });
+  assertRequestReply(unknown);
   assert.deepEqual(Object.keys(known).sort(), Object.keys(unknown).sort());
   assert.equal(known.status, unknown.status);
   assert.deepEqual(known.pending, []);
-  assert.ok((known.people as { email: string }[]).every((p) => !p.email));
+  assert.ok(known.people.every((p) => !p.email));
   // Other people's requests stay with them and the deciders.
   assert.deepEqual(((await pageShares(eddi, insurance)).mine).map((r) => r.email), []);
   for (const email of [sam.email, "zoe@example.test"]) await as(ada)({ action: "share.request.decide", pageId: insurance, email, decision: "decline" });
@@ -220,7 +244,7 @@ test("the person asking never learns who has access or whether the address has a
 
 test("encrypted spaces, journals behind a PIN and removed accounts", async () => {
   // A request of an account that is deleted goes with it.
-  const doc = String((await as(ada)({ action: "page.create", spaceId: team, title: "Weg", kind: "document" })).id);
+  const doc = createdResult(await as(ada)({ action: "page.create", spaceId: team, title: "Weg", kind: "document" })).id;
   const leo = await person("Leo");
   await run("INSERT INTO members VALUES(?,?,?)", wid, leo.id, "viewer");
   await as(leo)({ action: "share.request", pageId: doc, email: "yan@example.test" });
@@ -229,15 +253,15 @@ test("encrypted spaces, journals behind a PIN and removed accounts", async () =>
   await deleteAccount({ ...ada, isAdmin: true }, leo.id);
   assert.equal(await one("SELECT 1 FROM access_requests WHERE requested_by=?", leo.id), undefined);
   // Pages of an encrypted space can't be asked for (their dialog is "Mitglieder").
-  const vault = String((await as(ada)({ action: "space.create", name: "Tresor" })).id);
-  const secret = String((await as(ada)({ action: "page.create", spaceId: vault, title: "Geheim", kind: "document" })).id);
+  const vault = createdResult(await as(ada)({ action: "space.create", name: "Tresor" })).id;
+  const secret = createdResult(await as(ada)({ action: "page.create", spaceId: vault, title: "Geheim", kind: "document" })).id;
   await as(ada)({ action: "grant.set", resourceId: vault, userId: rita.id, role: "viewer" });
   assert.ok(await canRead(rita, secret));
   await run("UPDATE spaces SET encrypted=1 WHERE id=?", vault);
   await assert.rejects(async () => await requests.requestShare(rita, { pageId: secret, email: "enc@example.test" }), /verschlüsselt|encrypted/);
   assert.equal((await pageShares(rita, secret)).mayRequest, false);
   // A journal behind a PIN Rita has not entered: no request.
-  const journal = String((await as(ada)({ action: "page.create", spaceId: team, title: "Tagebuch", kind: "journal" })).id);
+  const journal = createdResult(await as(ada)({ action: "page.create", spaceId: team, title: "Tagebuch", kind: "journal" })).id;
   await as(ada)({ action: "journal.lock", pageId: journal, pin: "123456" });
   await assert.rejects(
     async () => await as(rita)({ action: "share.request", pageId: journal, email: "pin@example.test" }),

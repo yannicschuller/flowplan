@@ -4,6 +4,7 @@
 // task now – in the person's time zone, across the clock changes – which
 // options are left out (past, not this week, no time to keep), the rule for
 // all-day and timed tasks, and the server's validation.
+import { z } from "zod";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync, readFileSync } from "node:fs";
@@ -25,7 +26,7 @@ const BERLIN = "Europe/Berlin";
 // A moment as a wall time in a zone.
 const at = (local: string, zone = BERLIN) => p.wallInstant(local.slice(0, 10), local.slice(11, 16), zone).epochMilliseconds;
 const allOn = p.DEFAULT_POSTPONE_OPTIONS.map((o) => ({ ...o, on: true }));
-const opt = <K extends PostponeKind>(kind: K) => p.postponeOptionsOf(allOn).find((o) => o.kind === kind) as Extract<PostponeOption, { kind: K }>;
+const opt = <K extends PostponeKind>(kind: K) => p.postponeOptionsOf(allOn).find((o): o is Extract<PostponeOption, { kind: K }> => o.kind === kind)!;
 const docTask = (due: string | null): PostponeItem => ({ due, dueAt: null, canTime: false });
 const allDay = (due: string | null): PostponeItem => ({ due, dueAt: null, canTime: true });
 const timed = (dueAt: string): PostponeItem => ({ due: dueAt.slice(0, 10), dueAt, canTime: true });
@@ -59,7 +60,7 @@ test("the stored list: every option once, in order, defaults for what is missing
 });
 
 test("validation: known kinds, each once, real times, hours, days and weekdays", () => {
-  const ok = (value: unknown) => p.postponeOptionsSchema.safeParse(value).success;
+  const ok = (value: readonly object[] | string | null) => p.postponeOptionsSchema.safeParse(value).success;
   assert.equal(ok(null), true);
   assert.equal(ok([]), true);
   assert.equal(ok(allOn), true);
@@ -241,7 +242,7 @@ test("profile.postponeOptions: stored per person, delivered with the bootstrap, 
   const person = async (name: string) => {
     const uid = id();
     await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${name}@example.test`);
-    return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" } as Identity;
+    return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" } satisfies Identity;
   };
   const anna = await person("anna");
   const ben = await person("ben");
@@ -249,7 +250,7 @@ test("profile.postponeOptions: stored per person, delivered with the bootstrap, 
   await createWorkspace(ben.id, "Ben");
   assert.deepEqual((await bootstrap(anna, wid)).postponeOptions, p.postponeOptionsOf(null));
   const mine = [{ kind: "thisEvening", on: true, time: "19:00" }, { kind: "inAWeek", on: false }];
-  const answer = (await command(anna, { action: "profile.postponeOptions", postponeOptions: mine })) as { postponeOptions: PostponeOption[] };
+  const answer = z.object({ postponeOptions: z.array(z.looseObject({ kind: z.string() })) }).parse(await command(anna, { action: "profile.postponeOptions", postponeOptions: mine }));
   assert.equal(answer.postponeOptions.length, p.POSTPONE_KINDS.length);
   assert.deepEqual(answer.postponeOptions.find((o) => o.kind === "thisEvening"), { kind: "thisEvening", on: true, time: "19:00" });
   assert.deepEqual((await bootstrap(anna, wid)).postponeOptions, answer.postponeOptions);

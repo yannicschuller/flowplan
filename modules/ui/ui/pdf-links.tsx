@@ -14,7 +14,7 @@ import { loadPdf, type PdfDocument } from "@/modules/ui/ui/pdf-loader";
 import { LinkQuestion } from "@/modules/ui/ui/link-question";
 import { isPlace, linkLabel, pageLinks, pdfOutline, type PdfDocLike, type PdfLink, type PdfOutlineItem, type PdfPlace } from "@/modules/shared/pdf-links";
 
-const asDoc = (doc: PdfDocument) => doc as unknown as PdfDocLike;
+const asDoc = (doc: PdfDocument) => doc as PdfDocLike;
 
 // The contents beside the pages (the viewer, the side panel): a list over
 // them on narrow screens.

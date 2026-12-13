@@ -10,6 +10,7 @@
 // Paths inside the ZIP carry ids, so unpacked into a Git working copy the
 // diff between two runs stays clean. With FLOWPLAN_ENCRYPTION_KEY the ZIPs
 // are encrypted (….zip.enc); the copy pushed to Git is not.
+import { errorMessage } from "@/modules/platform/error-message";
 import { z } from "zod";
 import { and, eq, isNull, sql } from "drizzle-orm";
 import { orm } from "@/modules/platform/orm";
@@ -27,9 +28,9 @@ export type ExportRun = { pageId: string; name: string; at: number; bytes: numbe
 
 export async function state<T>(key: string): Promise<T | null> {
   const [row] = await orm.select({ value: instanceStateTable.value }).from(instanceStateTable).where(eq(instanceStateTable.key, key)).limit(1);
-  return row ? (JSON.parse(row.value) as T) : null;
+  return row ? JSON.parse(row.value) : null;
 }
-export async function store(key: string, value: unknown) {
+export async function store(key: string, value: Config | ExportRun[] | GitRun) {
   await orm
     .insert(instanceStateTable)
     .values({ key, value: JSON.stringify(value) })
@@ -37,13 +38,14 @@ export async function store(key: string, value: unknown) {
 }
 
 // The administrator who saves the choice is the one the export reads as.
-export async function setMarkdownExport(admin: Identity, input: unknown) {
+const pageSelection = z.array(z.uuid()).max(50);
+export async function setMarkdownExport(admin: Identity, input: Parameters<typeof pageSelection.parse>[0]) {
   if (!admin.isAdmin) throw new HttpError(403, "Administrator-Gruppe erforderlich.");
   if (admin.apiScope) throw new HttpError(403, "Mit einem API-Token nicht möglich.");
   // Pages that were deleted since the choice was made drop out silently
   // (a page restored later has to be chosen again); the rest still has to
   // be readable by the administrator.
-  const pageIds = await filterAsync([...new Set(z.array(z.uuid()).max(50).parse(input))], async (pageId) =>
+  const pageIds = await filterAsync([...new Set(pageSelection.parse(input))], async (pageId) =>
     (await orm.select({ id: pagesTable.id }).from(pagesTable).where(and(eq(pagesTable.id, pageId), isNull(pagesTable.deleted_at))).limit(1)).length > 0,
   );
   for (const pageId of pageIds) await requirePage(admin, pageId);
@@ -72,7 +74,7 @@ async function gitStatus() {
   try {
     config = gitConfig();
   } catch (error) {
-    problem = (error as Error).message;
+    problem = errorMessage(error) || "Unknown error";
   }
   return {
     configured: !!config,

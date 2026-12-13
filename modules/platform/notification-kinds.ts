@@ -1,5 +1,5 @@
 // Kinds of notifications people can switch per channel (client-safe).
-import { notificationKinds, type NotificationKind, type NotificationChannel, type NotificationChannels, type IncidentThreshold } from "@/modules/shared/notification-kinds-types";
+import { notificationKinds, type NotificationKind, type NotificationChannel, type NotificationPrefs, type IncidentThreshold } from "@/modules/shared/notification-kinds-types";
 export { notificationKinds, type NotificationKind, type NotificationChannel, type NotificationChannels, type NotificationPrefs, incidentThresholds, type IncidentThreshold } from "@/modules/shared/notification-kinds-types";
 // Kinds only administrators get and see in the settings.
 export const adminOnlyKinds: readonly NotificationKind[] = ["incident", "ai_quota", "error_digest", "content_report"];
@@ -9,8 +9,10 @@ export const adminOnlyKinds: readonly NotificationKind[] = ["incident", "ai_quot
 // carry what the inbox holds.
 export const inboxFreeKinds: readonly NotificationKind[] = ["study", "chat"];
 export const kindsFor = (admin: boolean) =>
-  (Object.keys(notificationKinds) as NotificationKind[]).filter((kind) => admin || !adminOnlyKinds.includes(kind));
-export const notificationDefaults: Record<NotificationKind, NotificationChannels> = {
+  Object.keys(notificationKinds)
+    .filter((kind): kind is NotificationKind => Object.hasOwn(notificationKinds, kind))
+    .filter((kind) => admin || !adminOnlyKinds.includes(kind));
+export const notificationDefaults: NotificationPrefs = {
   mention: { inbox: true, push: true, email: true, messenger: true },
   share: { inbox: true, push: true, email: true, messenger: true },
   share_request: { inbox: true, push: true, email: true, messenger: true },
@@ -41,10 +43,10 @@ export function notificationOn(channel: NotificationChannel, user: string, kind:
   return `COALESCE((SELECT np.${channel} FROM notification_prefs np WHERE np.user_id=${user} AND np.kind=${kind}),(SELECT nd.${channel} FROM notification_defaults nd WHERE nd.kind=${kind}),1)=1`;
 }
 
-const severityRank = { info: 0, warn: 1, critical: 2 } as const;
+const severityRank: Readonly<Record<string, number>> = Object.freeze({ info: 0, warn: 1, critical: 2 });
 export function incidentPasses(threshold: IncidentThreshold, severity: string) {
   if (threshold === "all") return true;
-  return (severityRank[severity as keyof typeof severityRank] ?? 2) >= severityRank[threshold];
+  return (severityRank[severity] ?? 2) >= severityRank[threshold];
 }
 
 // What a notification is within its kind (notifications.subtype): the
@@ -84,8 +86,8 @@ export const notificationSubtypes = [
   "call_missed", // a call rang and nobody answered (calls package, modules/calls/history.ts)
 ] as const;
 export type NotificationSubtype = (typeof notificationSubtypes)[number];
-export const isNotificationSubtype = (value: unknown): value is NotificationSubtype =>
-  typeof value === "string" && (notificationSubtypes as readonly string[]).includes(value);
+export const isNotificationSubtype = <T>(value: T): value is T & NotificationSubtype =>
+  notificationSubtypes.some((entry) => entry === value);
 
 // The groups of the inbox: what concerns you most first.
 export const notificationCategories = ["share", "task", "mention", "comment", "security", "system"] as const;

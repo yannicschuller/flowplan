@@ -24,7 +24,6 @@ import { hiddenFileIds } from "@/modules/databases/row-files";
 import { lockedPageIds } from "@/modules/page-locks/page-locks";
 import { parseRecurrence, parseRepeat } from "@/modules/shared/recurrence";
 import { quotaCheckpoint } from "@/modules/instance/workspace-quota";
-import { instanceSettings } from "@/modules/instance/instance-settings";
 import { mapFileCell } from "@/modules/database-model/file-cells";
 import { spaceColorSchema } from "@/modules/workspaces/space-appearance";
 import { MAX_WORKSPACE_IMAGE, workspaceImage } from "@/modules/workspaces/workspace-icon";
@@ -56,7 +55,7 @@ import {
 import { formConfigSchema } from "@/modules/database-model/form-settings";
 import { indexPageTasks } from "@/modules/tasks/doc-tasks";
 import {
-  databaseExtrasShape,
+  databaseExtras,
   exportDatabaseExtras,
   exportFileInk,
   exportHomeLayout,
@@ -67,7 +66,7 @@ import {
   importFileInk,
   importHomeLayout,
   importPageExtras,
-  pageExtrasShape,
+  pageExtras,
   remapBlockAttributes,
   rowAccessSchema,
 } from "./archive-extras";
@@ -221,7 +220,7 @@ const databaseSchema = z.object({
     )
     .max(500)
     .default([]),
-  ...databaseExtrasShape,
+  ...databaseExtras,
 });
 // The handwriting of a document's drawing blocks still in it.
 async function inkBlocksArchive(pageId: string) {
@@ -229,14 +228,14 @@ async function inkBlocksArchive(pageId: string) {
   const blocks = new Set(inkBlockIds(html));
   const inkBlocks: Record<string, { ink: string; recognized?: string }> = {};
   for (const [surface, ink] of await pageInkDocs(pageId))
-    if (blocks.has(surface) && hasInk(ink.doc)) inkBlocks[surface] = { ink: serializeInk(ink.doc), ...(ink.recognized ? { recognized: ink.recognized } : {}) };
+    if (blocks.has(surface) && hasInk(ink.doc)) inkBlocks[surface] = { ink: serializeInk(ink.doc), ...(!!ink.recognized && { recognized: ink.recognized }) };
   return Object.keys(inkBlocks).length ? { inkBlocks } : {};
 }
 // The handwriting of a record's drawing blocks (#812).
 async function recordInkArchive(pageId: string, rowId: string) {
   const inkBlocks: Record<string, { ink: string; recognized?: string }> = {};
   for (const [surface, ink] of await pageInkDocs(pageId, rowId))
-    if (hasInk(ink.doc)) inkBlocks[surface] = { ink: serializeInk(ink.doc), ...(ink.recognized ? { recognized: ink.recognized } : {}) };
+    if (hasInk(ink.doc)) inkBlocks[surface] = { ink: serializeInk(ink.doc), ...(!!ink.recognized && { recognized: ink.recognized }) };
   return Object.keys(inkBlocks).length ? { inkBlocks } : {};
 }
 export const archiveSchema = z.object({
@@ -415,7 +414,7 @@ export const archiveSchema = z.object({
           })
           .nullable()
           .optional(),
-        ...pageExtrasShape,
+        ...pageExtras,
         snapshots: z.array(snapshot).max(1000).default([]),
         inlineThreads: archivedThreadsSchema.default([]),
         comments: z
@@ -456,8 +455,8 @@ export const archiveSchema = z.object({
 });
 // A version as stored: a database's compressed or not (schema 195,
 // modules/document-model/version-payload.ts); in the archive always plain.
-type StoredVersion = { html: string | null; html_gzip: Uint8Array | null; title: string | null; created_at: string; appearance: string | null };
-type ArchivedVersion = { html: string; title: string; created_at: string; appearance: unknown };
+type StoredVersion = { html: string | null; html_gzip: Uint8Array | null; title: string | null; created_at: string | null; appearance: string | null };
+type ArchivedVersion = { html: string; title: string; created_at: string | null; appearance: unknown };
 type VersionSize = { id: string; page_id: string; bytes: number; created_at: string };
 const archivedVersion = ({ html_gzip, ...s }: StoredVersion): ArchivedVersion => ({
   ...s,
@@ -481,7 +480,7 @@ async function addDatabaseVersions(
   for (const v of [...versions].sort((a, b) => b.created_at.localeCompare(a.created_at))) {
     if (v.bytes + 1024 > room) continue;
     const s = snapshotsTable;
-    const [stored] = (await orm.select({ html: s.html, html_gzip: s.html_gzip, title: s.title, created_at: s.created_at, appearance: s.appearance }).from(s).where(eq(s.id, v.id)).limit(1)) as StoredVersion[];
+    const [stored] = await orm.select({ html: s.html, html_gzip: s.html_gzip, title: s.title, created_at: s.created_at, appearance: s.appearance }).from(s).where(eq(s.id, v.id)).limit(1);
     if (!stored) continue;
     const version = archivedVersion(stored);
     const cost = Buffer.byteLength(JSON.stringify(version)) + 16;
@@ -489,7 +488,11 @@ async function addDatabaseVersions(
     room -= cost;
     byId.get(v.page_id)!.snapshots.push(version);
   }
-  for (const p of manifest.pages) p.snapshots.sort((a, b) => a.created_at.localeCompare(b.created_at));
+  for (const p of manifest.pages)
+    p.snapshots.sort((a, b) => {
+      if (a.created_at === null) throw new TypeError("Missing snapshot date");
+      return a.created_at.localeCompare(String(b.created_at));
+    });
 }
 // A document's HTML.
 async function documentHtml(pageId: string) {
@@ -503,18 +506,10 @@ async function workspaceNameIcon(wid: string) {
 async function archivedTemplates(wid: string, userId: string, guest: boolean) {
   const t = templatesTable;
   const own = eq(t.created_by, userId);
-  return (await orm
+  return await orm
     .select({ id: t.id, name: t.name, kind: t.kind, payload: t.payload, deleted_at: t.deleted_at, space_id: t.space_id, created_by: t.created_by })
     .from(t)
-    .where(and(eq(t.workspace_id, wid), inArray(t.kind, ["document", "database", "notebook"]), guest ? own : or(eq(t.visibility, "workspace"), own)))) as {
-    id: string;
-    name: string;
-    kind: string;
-    payload: string;
-    deleted_at: string | null;
-    space_id: string | null;
-    created_by: string | null;
-  }[];
+    .where(and(eq(t.workspace_id, wid), inArray(t.kind, ["document", "database", "notebook"]), guest ? own : or(eq(t.visibility, "workspace"), own)));
 }
 const updatePage = (pageId: string, values: Partial<typeof pagesTable.$inferInsert>) => orm.update(pagesTable).set(values).where(eq(pagesTable.id, pageId));
 function digest(bytes: Buffer) {
@@ -569,60 +564,62 @@ async function snapshotFor(user: Identity, wid: string) {
     exportedBy: user.id,
     workspace: await workspaceNameIcon(wid),
     // Guests export only what their pages carry.
-    ...((await isGuest(user, wid))
-      ? {}
-      : {
-          pageTaxonomy: {
-            // With the icon and whether the colour is automatic (#948).
-            tags: await (async () => {
-              const auto = new Set(
-                (await orm.select({ id: pageTagsTable.id }).from(pageTagsTable).where(and(eq(pageTagsTable.workspace_id, wid), eq(pageTagsTable.color_auto, 1)))).map((r) => r.id),
-              );
-              return (await filterAsync(await workspaceTags(wid), async (t) => await canOpenSpace(t.spaceId))).map((t) => ({
-                name: t.name,
-                color: t.color,
-                autoColor: auto.has(t.id),
-                ...(t.icon ? { icon: t.icon } : {}),
-                ...(t.spaceId ? { spaceId: t.spaceId } : {}),
-              }));
-            })(),
-            properties: (await filterAsync(await workspaceProperties(wid), async (d) => await canOpenSpace(d.spaceId))).map((d) => ({ name: d.name, type: d.type, ...(d.options.length ? { options: d.options } : {}), ...(d.spaceId ? { spaceId: d.spaceId } : {}) })),
-          },
-        }),
+    ...(!(await isGuest(user, wid)) && {
+      pageTaxonomy: {
+        // With the icon and whether the colour is automatic (#948).
+        tags: await (async () => {
+          const auto = new Set(
+            (await orm.select({ id: pageTagsTable.id }).from(pageTagsTable).where(and(eq(pageTagsTable.workspace_id, wid), eq(pageTagsTable.color_auto, 1)))).map((r) => r.id),
+          );
+          return (await filterAsync(await workspaceTags(wid), async (t) => await canOpenSpace(t.spaceId))).map((t) => ({
+            name: t.name,
+            color: t.color,
+            autoColor: auto.has(t.id),
+            ...(!!t.icon && { icon: t.icon }),
+            ...(!!t.spaceId && { spaceId: t.spaceId }),
+          }));
+        })(),
+        properties: (await filterAsync(await workspaceProperties(wid), async (d) => await canOpenSpace(d.spaceId))).map((d) => ({ name: d.name, type: d.type, ...(!!d.options.length && { options: d.options }), ...(!!d.spaceId && { spaceId: d.spaceId }) })),
+      },
+    }),
     ...(await exportHomeLayout(user.id, wid)),
     // The look, for members (guests export only what their pages carry).
-    ...((await isGuest(user, wid))
-      ? {}
-      : await (async () => {
-          const look = await exportLook(wid);
-          if (!look.theme && !look.fonts.length) return {};
-          return {
-            look: {
-              theme: look.theme,
-              fonts: look.fonts.map((f) => {
-                bytes += f.data.length;
-                binaries.set(`fonts/${f.id}`, f.data);
-                return { id: f.id, name: f.name, size: f.data.length, sha256: digest(f.data) };
-              }),
-            },
-          };
-        })()),
+    ...(await (async () => {
+      if (await isGuest(user, wid)) return {};
+      const look = await exportLook(wid);
+      if (!look.theme && !look.fonts.length) return {};
+      return {
+        look: {
+          theme: look.theme,
+          fonts: look.fonts.map((f) => {
+            bytes += f.data.length;
+            binaries.set(`fonts/${f.id}`, f.data);
+            return { id: f.id, name: f.name, size: f.data.length, sha256: digest(f.data) };
+          }),
+        },
+      };
+    })()),
     // The automatic link rules, for members (#202).
-    ...((await isGuest(user, wid))
-      ? {}
-      : await (async () => {
-          const rules = await workspaceLinkRules(wid);
-          return rules.length ? { linkRules: rules } : {};
-        })()),
+    ...(await (async () => {
+      if (!(await isGuest(user, wid))) {
+        const rules = await workspaceLinkRules(wid);
+        if (rules.length) return { linkRules: rules };
+      }
+      return {};
+    })()),
     // The print presets, for members (#215).
-    ...((await isGuest(user, wid))
-      ? {}
-      : await (async () => {
-          const print = await workspacePrintPresets(wid);
-          return print.presets.length ? { printPresets: print } : {};
-        })()),
+    ...(await (async () => {
+      if (!(await isGuest(user, wid))) {
+        const print = await workspacePrintPresets(wid);
+        if (print.presets.length) return { printPresets: print };
+      }
+      return {};
+    })()),
     // The workspace as a library (#564), for members.
-    ...((await isGuest(user, wid)) ? {} : await exportNavigation(wid)),
+    ...(await (async () => {
+      if (await isGuest(user, wid)) return {};
+      return exportNavigation(wid);
+    })()),
     // The chat channels the exporter may read, with their messages (#951,
     // modules/chat/chat-archive.ts): members only, no direct conversations, nothing of
     // encrypted spaces. Kept for reading; an import leaves it out.
@@ -701,14 +698,14 @@ async function snapshotFor(user: Identity, wid: string) {
         name: s.name,
         icon: s.icon,
         icon_color: s.icon_color || "none",
-        ...(s.library ? { library: true } : {}),
+        ...(!!s.library && { library: true }),
         visibility: s.visibility,
         position: i + 1,
         // Sub-spaces (#818): the parent only when it is in the archive too.
-        ...(s.parent_id && kept.has(s.parent_id) ? { parent_id: s.parent_id } : {}),
-        ...(s.description ? { description: s.description } : {}),
-        ...(s.overview && s.overview !== "wiki" && s.overview !== "page" ? { overview: s.overview as "cards" | "list" } : {}),
-        ...(spacePageModeOf(s.page_mode) ? { page_mode: spacePageModeOf(s.page_mode)! } : {}),
+        ...(!!s.parent_id && kept.has(s.parent_id) && { parent_id: s.parent_id }),
+        ...(!!s.description && { description: s.description }),
+        ...(!!s.overview && s.overview !== "wiki" && s.overview !== "page" && { overview: s.overview }),
+        ...(!!spacePageModeOf(s.page_mode) && { page_mode: spacePageModeOf(s.page_mode)! }),
       }));
     })(),
     pages: await mapAsync(pages, async (p) => {
@@ -726,7 +723,7 @@ async function snapshotFor(user: Identity, wid: string) {
         id: p.id,
         space_id: p.space_id,
         parent_id: p.parent_id && pageIds.has(p.parent_id) ? p.parent_id : null,
-        ...(p.parent_row_id && p.parent_id && pageIds.has(p.parent_id) ? { parent_row_id: p.parent_row_id } : {}),
+        ...(!!p.parent_row_id && !!p.parent_id && pageIds.has(p.parent_id) && { parent_row_id: p.parent_row_id }),
         title: p.title,
         icon: p.icon,
         cover: p.cover,
@@ -739,19 +736,19 @@ async function snapshotFor(user: Identity, wid: string) {
         updated_at: p.updated_at,
         review_at: p.review_at ?? null,
         review_every_days: p.review_every_days ?? null,
-        ...(p.archived_at ? { archived_at: p.archived_at } : {}),
-        ...(pageAliases(p).length ? { aliases: pageAliases(p) } : {}),
-        ...((await portableMeta(p.id)) ? { meta: await portableMeta(p.id) } : {}),
+        ...(!!p.archived_at && { archived_at: p.archived_at }),
+        ...(!!pageAliases(p).length && { aliases: pageAliases(p) }),
+        ...(!!(await portableMeta(p.id)) && { meta: await portableMeta(p.id) }),
         locked: p.locked,
         full_width: p.full_width,
-        ...(p.caption_numbers ? { caption_numbers: 1 } : {}),
+        ...(!!p.caption_numbers && { caption_numbers: 1 }),
         font: p.font,
         form: await (async () => {
-          const [form] = (await orm
+          const [form] = await orm
             .select({ internal: formsTable.internal, anonymous: formsTable.anonymous, config: formsTable.config })
             .from(formsTable)
             .where(eq(formsTable.page_id, p.id))
-            .limit(1)) as { internal: number; anonymous: number; config: string }[];
+            .limit(1);
           return form
             ? {
                 ...form,
@@ -769,7 +766,7 @@ async function snapshotFor(user: Identity, wid: string) {
                 rows: await mapAsync(await visibleRows(
                   user,
                   p,
-                  (await orm
+                  await orm
                     .select({
                       id: rowsTable.id,
                       cells: rowsTable.cells,
@@ -786,16 +783,7 @@ async function snapshotFor(user: Identity, wid: string) {
                     })
                     .from(rowsTable)
                     .where(eq(rowsTable.page_id, p.id))
-                    .orderBy(asc(rowsTable.position))) as {
-                    id: string;
-                    cells: string;
-                    content: string;
-                    position: number;
-                    created_at: string;
-                    updated_at: string;
-                    access: string;
-                    created_by: string;
-                  }[],
+                    .orderBy(asc(rowsTable.position)),
                 ), 
                   async ({
                     created_by: _by,
@@ -812,10 +800,10 @@ async function snapshotFor(user: Identity, wid: string) {
                     ...(await recordInkArchive(p.id, r.id)),
                   }),
                 ),
-                templates: await mapAsync((await orm
+                templates: await mapAsync(await orm
                   .select({ id: rowTemplatesTable.id, name: rowTemplatesTable.name, cells: rowTemplatesTable.cells, html: rowTemplatesTable.html, is_default: rowTemplatesTable.is_default })
                   .from(rowTemplatesTable)
-                  .where(eq(rowTemplatesTable.page_id, p.id))) as { id: string; name: string; cells: string; html: string; is_default: number }[],
+                  .where(eq(rowTemplatesTable.page_id, p.id)),
                   // Without the values of properties hidden from this person.
                   async (t) => ({ ...t, cells: await readableTemplateCells(user, p, t.cells) })),
                 ...(await exportDatabaseExtras(
@@ -825,10 +813,10 @@ async function snapshotFor(user: Identity, wid: string) {
                       await visibleRows(
                         user,
                         p,
-                        (await orm
+                        await orm
                           .select({ id: rowsTable.id, access: rowsTable.access, created_by: rowsTable.created_by })
                           .from(rowsTable)
-                          .where(eq(rowsTable.page_id, p.id))) as { id: string; access: string; created_by: string }[],
+                          .where(eq(rowsTable.page_id, p.id)),
                       )
                     ).map((r) => r.id),
                   ),
@@ -839,23 +827,24 @@ async function snapshotFor(user: Identity, wid: string) {
               html:
                 (await documentHtml(p.id))?.html ||
                 "",
-              ...(p.kind === "whiteboard"
-                ? { whiteboard: (await whiteboardData(p)).state }
-                : {}),
-              ...(p.kind === "dashboard" ? { dashboard: await dashboardTiles(p.id) } : {}),
-              ...(p.kind === "notebook" ? { notebook: await notebookArchive(p.id) } : {}),
-              ...(p.kind === "workflow" ? { workflow: await workflowArchive(p.id) } : {}),
-              ...(p.kind === "document" || p.kind === "journal" ? (await inkBlocksArchive(p.id)) : {}),
+              ...(p.kind === "whiteboard" && { whiteboard: (await whiteboardData(p)).state }),
+              ...(p.kind === "dashboard" && { dashboard: await dashboardTiles(p.id) }),
+              ...(p.kind === "notebook" && { notebook: await notebookArchive(p.id) }),
+              ...(p.kind === "workflow" && { workflow: await workflowArchive(p.id) }),
+              ...(await (async () => {
+                if (p.kind === "document" || p.kind === "journal") return inkBlocksArchive(p.id);
+                return {};
+              })()),
             }),
         // Versions of a database hold all its records: only for those who
         // see every record anyway, and added below as far as they fit.
         snapshots: p.kind === "database"
           ? (await laterVersions(p))
-          : ((await orm
+          : (await orm
               .select({ html: snapshotsTable.html, html_gzip: snapshotsTable.html_gzip, title: snapshotsTable.title, created_at: snapshotsTable.created_at, appearance: snapshotsTable.appearance })
               .from(snapshotsTable)
               .where(eq(snapshotsTable.page_id, p.id))
-              .orderBy(asc(snapshotsTable.created_at), asc(snapshotsTable.seq))) as StoredVersion[]).map(archivedVersion),
+              .orderBy(asc(snapshotsTable.created_at), asc(snapshotsTable.seq))).map(archivedVersion),
         inlineThreads: (await exportInlineComments(p.id)).filter((t) => shown(p.id, t.row_id)),
         // Raw: UNION ALL with the guests' comments.
         comments: (await all<{ row_id: string | null; rich_body: string | null }>(
@@ -869,10 +858,10 @@ async function snapshotFor(user: Identity, wid: string) {
       };
     }),
     files: await flatMapAsync(pages, async (p) =>
-      await mapAsync(((await orm
+      await mapAsync((await orm
         .select({ id: filesTable.id, page_id: filesTable.page_id, name: filesTable.name, mime: filesTable.mime, size: filesTable.size })
         .from(filesTable)
-        .where(eq(filesTable.page_id, p.id))) as { id: string; page_id: string; name: string; mime: string; size: number }[]).filter((f) => !hiddenFiles.has(f.id)), async (f) => {
+        .where(eq(filesTable.page_id, p.id))).filter((f) => !hiddenFiles.has(f.id)), async (f) => {
         const path = (await uploadSource(f.id));
         let size: number;
         try {
@@ -924,7 +913,9 @@ export async function jsonExportWorkspace(wid: string) {
 export async function exportArchiveStream(user: Identity, wid: string) {
   const entries = await transaction(async () => await snapshotFor(user, wid));
   await audit(user.id, "workspace.archive.export", wid);
-  return zipFile(entries).outputStream as Readable;
+  const { outputStream } = zipFile(entries);
+  if (!(outputStream instanceof Readable)) throw new TypeError("Expected a readable ZIP stream");
+  return outputStream;
 }
 export async function exportArchive(user: Identity, wid: string) {
   const entries = await transaction(async () => await snapshotFor(user, wid));
@@ -972,7 +963,7 @@ export async function readArchiveFile(
           failed = false,
           current: string | undefined;
         const result = new Map<string, ArchiveEntry>();
-        const fail = (e: unknown) => {
+        const fail = (e: Parameters<typeof zipError>[0]) => {
           if (failed) return;
           failed = true;
           zip.close();
@@ -1094,7 +1085,7 @@ export async function readZipFile(path: string, options: ZipFileOptions): Promis
         count = 0,
         failed = false;
       const result = new Map<string, ZipEntryRef>();
-      const fail = (e: unknown) => {
+      const fail = (e: Parameters<typeof zipError>[0]) => {
         if (failed) return;
         failed = true;
         zip.close();
@@ -1134,7 +1125,7 @@ export async function readZipFile(path: string, options: ZipFileOptions): Promis
   for (const [name, ref] of refs) entries.set(name, options.eager(name) ? readZipEntrySync(ref) : lazyZipEntry(ref));
   return entries;
 }
-function validateArchive(input: unknown, files: Map<string, ArchiveEntry>) {
+function validateArchive(input: Parameters<typeof archiveSchema.parse>[0], files: Map<string, ArchiveEntry>) {
   const data = archiveSchema.parse(input),
     seen = new Set<string>(),
     pages = new Map(data.pages.map((p) => [p.id, p]));
@@ -1240,10 +1231,16 @@ function validateArchive(input: unknown, files: Map<string, ArchiveEntry>) {
   }
   // Files of the chat (#951, chat-files/<id>): kept for reading like the
   // chat itself, never imported – only those the chat names count.
+  const channels = z.util.isObject(data.chat) ? data.chat.channels ?? [] : [];
+  if (!Array.isArray(channels)) throw new TypeError("Invalid archive chat channels");
   const chatFiles = new Set(
-    ((data.chat as { channels?: { messages?: { files?: { id?: unknown }[] }[] }[] } | undefined)?.channels ?? []).flatMap((c) =>
-      (Array.isArray(c?.messages) ? c.messages : []).flatMap((m) => (Array.isArray(m?.files) ? m.files : []).map((f) => `chat-files/${String(f?.id)}`)),
-    ),
+    channels.flatMap((c) => {
+      if (!z.util.isObject(c) || !Array.isArray(c.messages)) return [];
+      return c.messages.flatMap((m) => {
+        if (!z.util.isObject(m) || !Array.isArray(m.files)) return [];
+        return m.files.map((f) => `chat-files/${String(z.util.isObject(f) ? f.id : undefined)}`);
+      });
+    }),
   );
   const chatFileCount = [...files.keys()].filter((name) => name.startsWith("chat-files/") && chatFiles.has(name)).length;
   if (files.size !== data.files.length + templateFileCount + (data.look?.fonts.length ?? 0) + chatFileCount + 1)
@@ -1303,7 +1300,7 @@ async function importEntries(
         fileMap = new Map(data.files.map((f) => [f.id, id()])),
         spaceMap = new Map(data.spaces.map((s) => [s.id, id()]));
       const pairIds = new Map<string, string>();
-      const remapPairs = (input: unknown) =>
+      const remapPairs = (input: typeof data.relationPairs) =>
         z
           .array(relationPairSchema)
           .max(20000)
@@ -1388,18 +1385,17 @@ async function importEntries(
       const rewriteFields = (fields: Field[]) =>
         fields.map((f) => ({
           ...f,
-          ...(f.relationPage
-            ? { relationPage: pageMap.get(f.relationPage) }
-            : {}),
+          ...(!!f.relationPage && { relationPage: pageMap.get(f.relationPage) }),
         }));
-      const rewriteCells = (values: Record<string, unknown>, fields: Field[]) =>
+      const isText = (value: z.infer<typeof cells>[string]): value is string => z.util.getParsedType(value) === "string";
+      const rewriteCells = (values: z.infer<typeof cells>, fields: Field[]) =>
         Object.fromEntries(
           Object.entries(values).map(([key, value]) => {
             const f = fields.find((f) => f.id === key);
             if (f?.type === "relation") {
               const ids = Array.isArray(value)
                 ? value
-                : typeof value === "string"
+                : isText(value)
                   ? [value]
                   : [];
               const mapped = ids
@@ -1410,15 +1406,15 @@ async function importEntries(
             }
             // Several people (#535): each one that is a member.
             if (f?.type === "person" && Array.isArray(value))
-              return [key, value.filter((v): v is string => typeof v === "string" && members.has(v)).map((v) => person(v))];
+              return [key, value.filter((v): v is string => isText(v) && members.has(v)).map((v) => person(v))];
             if (f?.type === "person")
               return [
                 key,
-                typeof value === "string" && members.has(value) ? person(value) : "",
+                isText(value) && members.has(value) ? person(value) : "",
               ];
             if (f?.type === "files")
               return [key, mapFileCell(value, rewriteUrl)];
-            if (!data.formattedText && typeof value === "string" && isFormattedText(f, fields))
+            if (!data.formattedText && isText(value) && isFormattedText(f, fields))
               return [key, escapeInline(value)];
             return [key, value];
           }),
@@ -1614,7 +1610,7 @@ async function importEntries(
                 mapSrc,
                 (pageId, rowId) =>
                   pageMap.has(pageId) && (!rowId || rowMap.has(rowId))
-                    ? { pageId: pageMap.get(pageId)!, ...(rowId ? { rowId: rowMap.get(rowId)! } : {}) }
+                    ? { pageId: pageMap.get(pageId)!, ...(!!rowId && { rowId: rowMap.get(rowId)! }) }
                     : null,
               )
             : null;
@@ -1669,7 +1665,7 @@ async function importEntries(
               payload.rows = payload.rows.map(
                 (r: {
                   id: string;
-                  cells: Record<string, unknown>;
+                  cells: z.infer<typeof cells>;
                   content?: string;
                 }) => ({
                   ...r,
@@ -1699,11 +1695,11 @@ async function importEntries(
               delete payload.issueSyncStatus;
               if (Array.isArray(payload.comments))
                 payload.comments = payload.comments.map(
-                  (c: Record<string, unknown>) => ({
+                  (c: { row_id?: unknown; body?: unknown; resolved?: unknown; created_at?: unknown }) => ({
                     id: id(),
                     page_id: pid,
                     row_id:
-                      typeof c.row_id === "string"
+                      isText(c.row_id)
                         ? rowMap.get(c.row_id) || null
                         : null,
                     author_id: user.id,

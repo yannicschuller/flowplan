@@ -112,8 +112,8 @@ export function meetingRule(draft: Pick<MeetingDraft, "freq" | "interval" | "unt
   return {
     freq: draft.freq,
     interval: Math.max(1, Math.min(99, Math.round(draft.interval) || 1)),
-    ...(draft.until ? { until: draft.until } : {}),
-    ...(draft.count && !draft.until ? { count: Math.max(2, Math.min(1000, Number(draft.count))) } : {}),
+    ...(!!draft.until && { until: draft.until }),
+    ...(!!draft.count && !draft.until && { count: Math.max(2, Math.min(1000, Number(draft.count))) }),
   };
 }
 
@@ -172,7 +172,7 @@ export function meetingPayload(draft: MeetingDraft, o: { workspaceId: string; ca
     emails: o.mail ? draft.emails.slice(0, MEETING_LIMITS.emails) : [],
     remindMin: draft.remind,
     spaceId: draft.spaceId || null,
-    ...(o.calendar ? { calendar: o.calendar } : {}),
-    ...(draft.guestLink && o.guestLinks ? { guestLink: true as const } : {}),
+    ...(!!o.calendar && { calendar: o.calendar }),
+    ...(draft.guestLink && o.guestLinks && { guestLink: true as const }),
   };
 }

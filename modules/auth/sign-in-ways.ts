@@ -4,12 +4,15 @@
 // proxy and single sign-on come first where the instance has them, then
 // passkeys, then e-mail and password. Ways
 // the instance has turned off are not offered at all.
-export type SignInWay = "proxy" | "sso" | "passkey" | "password";
+import { z } from "zod/mini";
+
+const signInWay = z.enum(["proxy", "sso", "passkey", "password"]);
+export type SignInWay = z.infer<typeof signInWay>;
 
 export const LAST_SIGN_IN_KEY = "flowplan:last-sign-in";
-const ORDER: SignInWay[] = ["proxy", "sso", "passkey", "password"];
+const ORDER = signInWay.options;
 
-export const isSignInWay = (value: unknown): value is SignInWay => ORDER.includes(value as SignInWay);
+export const isSignInWay = (value: Parameters<typeof signInWay.safeParse>[0]): value is SignInWay => signInWay.safeParse(value).success;
 
 // What the instance and this browser allow:
 // - proxy: the portal of a reverse proxy (AUTH_PROXY_LOGIN_URL, modules/auth/proxy-auth.ts);
@@ -30,7 +33,7 @@ export type SignInChoice = {
   secondary: SignInWay[];
 };
 
-export function chooseSignInWays(available: SignInWay[], last: unknown): SignInChoice {
+export function chooseSignInWays(available: SignInWay[], last: Parameters<typeof isSignInWay>[0]): SignInChoice {
   const remembered = isSignInWay(last) && available.includes(last) ? last : null;
   const main = remembered || available[0] || null;
   return {

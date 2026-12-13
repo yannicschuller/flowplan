@@ -2,6 +2,7 @@ import { test, expect, type Page } from "@playwright/test";
 import { DatabaseSync } from "node:sqlite";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { join } from "node:path";
+import { createdResult } from "../helpers/created-result";
 
 // Flashcards (docs/specs/flashcards.md): a database becomes a deck in the
 // setup dialog, the view "Lernen" counts what is left today within the daily
@@ -13,7 +14,7 @@ const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
 async function signedIn(page: Page) {
   await page.request.post("/api/auth/demo", { headers: { origin } });
   const boot = await (await page.request.get("/api/bootstrap")).json();
-  const command = async (data: Record<string, unknown>) => {
+  const command = async <Input extends { action: string }>(data: Input) => {
     const response = await page.request.post("/api/command", { headers: { origin }, data });
     expect(response.ok(), await response.text()).toBe(true);
     return response.json();
@@ -39,7 +40,7 @@ test("a database is set up as a deck and studied with keys or swipes, with limit
   const { boot, command } = await signedIn(page);
   const mobile = info.project.name === "mobile";
   const created = await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title: `Vokabeln ${info.project.name} ${Date.now()}`, kind: "database", databaseKind: "empty" });
-  const pageId = created.id as string;
+  const pageId = createdResult(created).id;
   const db = (await (await page.request.get(`/api/pages/${pageId}`)).json()).database;
   await command({
     action: "database.update",
@@ -141,7 +142,7 @@ test("a reader studies with their own state but cannot set up the cards", async 
   test.setTimeout(120_000);
   const { boot, command } = await signedIn(page);
   const created = await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title: `Lesend ${info.project.name} ${Date.now()}`, kind: "database", databaseKind: "flashcards" });
-  const pageId = created.id as string;
+  const pageId = createdResult(created).id;
   await command({ action: "row.create", pageId, cells: { title: "uno", back: "eins" } });
   const db = new DatabaseSync(join(process.env.FLOWPLAN_DATA_DIR!, "flowplan.sqlite"));
   db.exec("PRAGMA busy_timeout=5000;");

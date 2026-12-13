@@ -11,12 +11,12 @@ import { afterTransaction } from "@/modules/platform/db-driver/context";
 export const opsEventKinds = ["login_failure", "rate_limited", "anonymous_refused", "login_success"] as const;
 export type OpsEventKind = (typeof opsEventKinds)[number];
 
-const state = globalThis as unknown as { flowplanOpsPending?: { kind: OpsEventKind; at: number }[]; flowplanOpsFlush?: boolean; flowplanOpsWriting?: Promise<void> };
+const state: typeof globalThis & { flowplanMetrics?: { enabled?: boolean }; flowplanOpsPending?: { kind: OpsEventKind; at: number }[]; flowplanOpsFlush?: boolean; flowplanOpsWriting?: Promise<void> } = globalThis;
 
 export function recordOpsEvent(kind: OpsEventKind, at = Date.now()) {
   // Successful sign-ins are usage statistics: not kept while they are
   // switched off (modules/platform/metrics.ts).
-  if (kind === "login_success" && (globalThis as { flowplanMetrics?: { enabled?: boolean } }).flowplanMetrics?.enabled === false) return;
+  if (kind === "login_success" && state.flowplanMetrics?.enabled === false) return;
   const pending = (state.flowplanOpsPending ??= []);
   // A flood of refusals must not grow memory without bound.
   if (pending.length < 10_000) pending.push({ kind, at });

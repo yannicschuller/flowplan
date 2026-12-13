@@ -3,6 +3,7 @@ import { DatabaseSync } from "node:sqlite";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { join } from "node:path";
 import { mkdirSync } from "node:fs";
+import { createdResult } from "../helpers/created-result";
 
 // Back and forward at the top left (#125, modules/settings-kit/history-nav.ts): A → B → C,
 // back twice with the arrow, forward, the disabled ends, ⌘[ / Alt+← (not
@@ -23,7 +24,7 @@ async function setup(page: Page) {
   db.prepare("INSERT INTO sessions(token,user_id,groups_json,expires) VALUES(?,?,?,?)").run(createHash("sha256").update(token).digest("hex"), uid, "[]", Date.now() + 3_600_000);
   db.close();
   await page.context().addCookies([{ name: "flowplan_session", value: token, url: origin, httpOnly: true, sameSite: "Lax" }]);
-  const command = async (data: Record<string, unknown>) => {
+  const command = async <Input extends { action: string }>(data: Input) => {
     const response = await page.request.post("/api/command", { headers: { origin }, data });
     expect(response.ok(), await response.text()).toBe(true);
     return response.json();
@@ -31,12 +32,12 @@ async function setup(page: Page) {
   await command({ action: "workspace.create", name: "Verlauf" });
   const boot = await (await page.request.get("/api/bootstrap")).json();
   const create = async (title: string, kind = "document") =>
-    (await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title, kind })).id as string;
+    createdResult(await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title, kind })).id;
   const a = await create("Seite A"),
     b = await create("Seite B"),
     c = await create("Seite C"),
     table = await create("Liste", "database");
-  const row = (await command({ action: "row.create", pageId: table, cells: { title: "Eintrag Eins" } })).id as string;
+  const row = createdResult(await command({ action: "row.create", pageId: table, cells: { title: "Eintrag Eins" } })).id;
   return { a, b, c, table, row };
 }
 
@@ -44,7 +45,12 @@ const title = (page: Page) => page.locator(".page-title");
 const back = (page: Page) => page.locator(".topbar .history-button[data-direction=back]");
 const forward = (page: Page) => page.locator(".topbar .history-button[data-direction=forward]");
 // Nothing focused: the shortcuts outside of text.
-const blur = (page: Page) => page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+const blur = (page: Page) => page.evaluate(() => {
+  const active: (Element & { blur?(): void }) | null = document.activeElement;
+  if (active === null) return;
+  if (active.blur === undefined) throw new TypeError("Active element cannot blur");
+  return active.blur();
+});
 const open = async (page: Page, hash: string, expected: string) => {
   await page.evaluate((h) => (location.hash = h), hash);
   await expect(title(page)).toHaveValue(expected);

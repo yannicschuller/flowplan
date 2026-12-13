@@ -45,6 +45,8 @@
 // limits: the person's own rule, else the most generous of their groups
 // and roles that go on (a period one of them leaves open is open), else
 // the default.
+import { errorMessage } from "@/modules/platform/error-message";
+import { isOneOf } from "@/modules/shared/is-one-of";
 import { displayDateTime } from "@/modules/shared/display-date";
 import { z } from "zod";
 import { and, asc, eq, gte, inArray, lt, notExists, sql } from "drizzle-orm";
@@ -132,7 +134,7 @@ export function periodBounds(period: QuotaPeriod, ms: number, zone: string, week
 /* ---------- Settings and rules ---------- */
 
 const limitValue = z.number().min(0).max(1e12).nullable().optional();
-export const limitsSchema = z.object(Object.fromEntries(QUOTA_PERIODS.map((p) => [p, limitValue])) as Record<QuotaPeriod, typeof limitValue>).strict();
+export const limitsSchema = z.object({ day: limitValue, week: limitValue, month: limitValue, year: limitValue } satisfies Record<QuotaPeriod, typeof limitValue>).strict();
 export const quotaSettingsSchema = z.object({
   unit: z.enum(["tokens", "cost"]),
   timeZone: z.string().trim().max(100).refine((zone) => validZone(zone), "Unbekannte Zeitzone."),
@@ -155,15 +157,23 @@ export async function quotaSettings(): Promise<QuotaSettings> {
 }
 
 // Only the periods with a number; tokens are whole.
-export function cleanLimits(raw: unknown, unit: QuotaUnit): QuotaLimits {
+export function cleanLimits(raw: QuotaLimits | z.JSONType, unit: QuotaUnit): QuotaLimits {
   const parsed = limitsSchema.safeParse(raw ?? {});
   const out: QuotaLimits = {};
   if (!parsed.success) return out;
   for (const p of QUOTA_PERIODS) {
     const v = parsed.data[p];
-    if (typeof v === "number" && Number.isFinite(v)) out[p] = unit === "tokens" ? Math.round(v) : Math.round(v * 100) / 100;
+    if (v != null && Number.isFinite(v)) out[p] = unit === "tokens" ? Math.round(v) : Math.round(v * 100) / 100;
   }
   return out;
+}
+function storedLimits(text: string | null, unit: QuotaUnit): QuotaLimits {
+  if (!text) return {};
+  try {
+    return cleanLimits(JSON.parse(text), unit);
+  } catch {
+    return {};
+  }
 }
 export async function quotaRules(unit?: QuotaUnit): Promise<QuotaRule[]> {
   const u = unit ?? (await quotaSettings()).unit;
@@ -175,24 +185,18 @@ export async function quotaRules(unit?: QuotaUnit): Promise<QuotaRule[]> {
         .from(q)
         .orderBy(asc(q.scope), asc(q.target))
     ).flatMap((r) => {
-      if (!(QUOTA_SCOPES as readonly string[]).includes(r.scope)) return [];
-      let limits: unknown = {};
-      let afterLimits: unknown = {};
-      try {
-        limits = JSON.parse(r.limits);
-      } catch {}
-      try {
-        afterLimits = r.after_limits ? JSON.parse(r.after_limits) : {};
-      } catch {}
-      const kept = cleanLimits(afterLimits, u);
-      const after = r.after_model && !r.exempt && r.scope !== "instance" ? { after: r.after_model, afterKind: r.after_kind || "", ...(hasLimit(kept) ? { afterLimits: kept } : {}) } : {};
-      return [{ scope: r.scope as QuotaRule["scope"], target: r.target, exempt: !!r.exempt, limits: cleanLimits(limits, u), ...after }];
+      if (!isOneOf(QUOTA_SCOPES, r.scope)) return [];
+      const limits = storedLimits(r.limits, u);
+      const kept = storedLimits(r.after_limits, u);
+      const after = r.after_model && !r.exempt && r.scope !== "instance" ? { after: r.after_model, afterKind: r.after_kind || "", ...(hasLimit(kept) && { afterLimits: kept }) } : {};
+      return [{ scope: r.scope, target: r.target, exempt: !!r.exempt, limits, ...after }];
     });
   } catch {
     return [];
   }
 }
-export const hasLimit = (limits: QuotaLimits | null | undefined) => !!limits && QUOTA_PERIODS.some((p) => typeof limits[p] === "number");
+const isLimit = (value: QuotaLimits[QuotaPeriod]): value is number => z.util.getParsedType(value) === "number" || Number.isNaN(value);
+export const hasLimit = (limits: QuotaLimits | null | undefined) => !!limits && QUOTA_PERIODS.some((p) => isLimit(limits[p]));
 
 /* ---------- Which limits apply ---------- */
 
@@ -214,26 +218,26 @@ function mostCapableAfter(list: QuotaAfter[], prices: AiPrice[]) {
 // per period (a period one of them leaves open is open), else the default.
 export function personalLimits(rules: QuotaRule[], who: QuotaPerson, prices: AiPrice[] = []): PersonalLimits {
   const own = rules.find((r) => r.scope === "user" && r.target === who.userId);
-  if (own) return own.exempt ? { limits: null, exempt: true, source: "user", after: null } : { limits: own.limits, exempt: false, source: "user", after: afterOf(own), ...(own.after && own.afterLimits ? { afterLimits: own.afterLimits } : {}) };
-  const groups = rules.filter((r) => (r.scope === "group" && who.groups.includes(r.target)) || (r.scope === "role" && who.roles.includes(r.target as QuotaRole)));
+  if (own) return own.exempt ? { limits: null, exempt: true, source: "user", after: null } : { limits: own.limits, exempt: false, source: "user", after: afterOf(own), ...(!!own.after && !!own.afterLimits && { afterLimits: own.afterLimits }) };
+  const groups = rules.filter((r) => (r.scope === "group" && who.groups.includes(r.target)) || (r.scope === "role" && who.roles.some((role) => role === r.target)));
   if (groups.length) {
     if (groups.some((r) => r.exempt)) return { limits: null, exempt: true, source: "group", after: null };
     const limits: QuotaLimits = {};
     for (const p of QUOTA_PERIODS) {
       const values = groups.map((r) => r.limits[p]);
-      if (values.every((v): v is number => typeof v === "number")) limits[p] = Math.max(...values);
+      if (values.every(isLimit)) limits[p] = Math.max(...values);
     }
     // The continuation's limit: the most generous of those that go on.
     const going = groups.filter((r) => r.after);
     let afterLimits: QuotaLimits | null = null;
     for (const p of QUOTA_PERIODS) {
       const values = going.map((r) => r.afterLimits?.[p]);
-      if (going.length && values.every((v): v is number => typeof v === "number")) (afterLimits ??= {})[p] = Math.max(...values);
+      if (going.length && values.every(isLimit)) (afterLimits ??= {})[p] = Math.max(...values);
     }
-    return { limits, exempt: false, source: "group", after: mostCapableAfter(groups.flatMap((r) => afterOf(r) ?? []), prices), ...(afterLimits ? { afterLimits } : {}) };
+    return { limits, exempt: false, source: "group", after: mostCapableAfter(groups.flatMap((r) => afterOf(r) ?? []), prices), ...(!!afterLimits && { afterLimits }) };
   }
   const fallback = rules.find((r) => r.scope === "default");
-  return fallback ? { limits: fallback.limits, exempt: false, source: "default", after: afterOf(fallback), ...(fallback.after && fallback.afterLimits ? { afterLimits: fallback.afterLimits } : {}) } : { limits: null, exempt: false, source: "none", after: null };
+  return fallback ? { limits: fallback.limits, exempt: false, source: "default", after: afterOf(fallback), ...(!!fallback.after && !!fallback.afterLimits && { afterLimits: fallback.afterLimits }) } : { limits: null, exempt: false, source: "none", after: null };
 }
 // The model after the quota for the instance's provider now (null: none,
 // or chosen for another provider kind).
@@ -260,7 +264,7 @@ const fullMember = async (userId: string) =>
 
 // The target of a rule exists: a role of QUOTA_ROLES, a group, an account.
 export async function requireTarget(scope: QuotaScope, id: string) {
-  if (scope === "role" && !(QUOTA_ROLES as readonly string[]).includes(id)) throw new HttpError(400, "Unbekannte Rolle.");
+  if (scope === "role" && !isOneOf(QUOTA_ROLES, id)) throw new HttpError(400, "Unbekannte Rolle.");
   if (scope === "group" && !(await validGroupKey(id))) throw new HttpError(404, "Gruppe nicht gefunden.");
   if (scope === "user" && !(await orm.select({ one: sql`1` }).from(usersTable).where(eq(usersTable.id, id)).limit(1)).length) throw new HttpError(404, "Benutzer nicht gefunden.");
 }
@@ -276,7 +280,10 @@ export function amountOf(rows: Pick<UsageRow, "model" | "tokens_in" | "tokens_ou
   return unit === "cost" ? Math.round(sum * 1e6) / 1e6 : sum;
 }
 
-const swept = globalThis as unknown as { flowplanQuotaSwept?: number };
+declare global {
+  var flowplanQuotaSwept: number | undefined;
+  var flowplanQuotaReserved: Map<string, number> | undefined;
+}
 // One answered request with the instance's provider (modules/ai/run.ts,
 // modules/ai/providers.ts). Never throws: counting must not break an answer.
 // `after`: sent with the model after the quota – counted for its limit too.
@@ -309,14 +316,14 @@ export async function recordQuotaUsage(input: { userId?: string | null; kind: Us
           target: [afterUsage.day, afterUsage.user_id, afterUsage.model],
           set: { requests: sql`${afterUsage.requests} + 1`, tokens_in: sql`${afterUsage.tokens_in} + ${excluded("tokens_in")}`, tokens_out: sql`${afterUsage.tokens_out} + ${excluded("tokens_out")}` },
         });
-    if (now - (swept.flowplanQuotaSwept ?? 0) > DAY) {
-      swept.flowplanQuotaSwept = now;
+    if (now - (globalThis.flowplanQuotaSwept ?? 0) > DAY) {
+      globalThis.flowplanQuotaSwept = now;
       await orm.delete(usage).where(lt(usage.day, quotaDay(now - QUOTA_KEEP_DAYS * DAY, settings.timeZone)));
       await orm.delete(afterUsage).where(lt(afterUsage.day, quotaDay(now - QUOTA_KEEP_DAYS * DAY, settings.timeZone)));
     }
     await alertInstance(settings, now);
   } catch (error) {
-    console.error("KI-Kontingent: Nutzung nicht gezählt", (error as Error)?.message || error);
+    console.error("KI-Kontingent: Nutzung nicht gezählt", errorMessage(error) || "Unknown error");
   }
 }
 
@@ -344,21 +351,21 @@ async function usageSince(since: string, scope: { userId: string } | { instance:
     .groupBy(usage.day, usage.model, usage.kind);
 }
 async function periodStates(level: "person" | "instance", limits: QuotaLimits, settings: QuotaSettings, prices: AiPrice[], scope: Parameters<typeof usageSince>[1], now: number): Promise<QuotaPeriodState[]> {
-  const active = QUOTA_PERIODS.filter((p) => typeof limits[p] === "number");
-  if (!active.length) return [];
-  const bounds = active.map((p) => ({ p, ...periodBounds(p, now, settings.timeZone, settings.weekStart) }));
+  const bounds = QUOTA_PERIODS.flatMap((p) => {
+    const limit = limits[p];
+    return isLimit(limit) ? [{ p, limit, ...periodBounds(p, now, settings.timeZone, settings.weekStart) }] : [];
+  });
+  if (!bounds.length) return [];
   const rows = await usageSince(bounds.reduce((a, b) => (b.start < a ? b.start : a), bounds[0].start), scope);
-  return bounds.map(({ p, start, resetAt }) => {
+  return bounds.map(({ p, limit, start, resetAt }) => {
     const used = amountOf(rows.filter((r) => r.day >= start), settings.unit, prices);
-    const limit = limits[p] as number;
     return { level, period: p, limit, used, left: Math.max(0, Math.round((limit - used) * 1e6) / 1e6), resetAt };
   });
 }
 
 /* ---------- Reservations of running requests (this process) ---------- */
 
-const holder = globalThis as unknown as { flowplanQuotaReserved?: Map<string, number> };
-const reserved = (holder.flowplanQuotaReserved ??= new Map<string, number>());
+const reserved = (globalThis.flowplanQuotaReserved ??= new Map<string, number>());
 function reserve(keys: string[], amount: number) {
   for (const k of keys) reserved.set(k, (reserved.get(k) || 0) + amount);
   let done = false;
@@ -376,7 +383,7 @@ function reserve(keys: string[], amount: number) {
 /* ---------- The refusal ---------- */
 
 // i18n-table: 1 – [German, English] pairs
-const HEADS: Record<string, readonly [string, string]> = {
+const HEADS = {
   "person.day.used": ["Dein KI-Kontingent für heute ist aufgebraucht.", "Your AI quota for today is used up."],
   "person.week.used": ["Dein KI-Kontingent für diese Woche ist aufgebraucht.", "Your AI quota for this week is used up."],
   "person.month.used": ["Dein KI-Kontingent für diesen Monat ist aufgebraucht.", "Your AI quota for this month is used up."],
@@ -393,7 +400,7 @@ const HEADS: Record<string, readonly [string, string]> = {
   "instance.week.cross": ["Für diese Anfrage reicht das KI-Kontingent dieser Instanz für diese Woche nicht mehr.", "This instance's AI quota for this week is not enough for this request."],
   "instance.month.cross": ["Für diese Anfrage reicht das KI-Kontingent dieser Instanz für diesen Monat nicht mehr.", "This instance's AI quota for this month is not enough for this request."],
   "instance.year.cross": ["Für diese Anfrage reicht das KI-Kontingent dieser Instanz für dieses Jahr nicht mehr.", "This instance's AI quota for this year is not enough for this request."],
-};
+} as const;
 // i18n-table: 1 – [German, English] pairs
 const ALTERNATIVES = {
   both: ["Bis dahin kannst du einen eigenen KI-Anbieter (Einstellungen → KI) oder die KI auf dem Gerät nutzen.", "Until then you can use your own AI provider (Settings → AI) or on-device AI."],
@@ -564,7 +571,7 @@ export async function quotaStatus(user: Pick<Identity, "id" | "isAdmin">, source
 
 // Stored in German like every notification; modules/i18n/i18n-errors.ts has the
 // other languages.
-const PERIOD_WORDS: Record<QuotaPeriod, string> = { day: "heute", week: "diese Woche", month: "diesen Monat", year: "dieses Jahr" };
+const PERIOD_WORDS = { day: "heute", week: "diese Woche", month: "diesen Monat", year: "dieses Jahr" } satisfies Record<QuotaPeriod, string>;
 export const instanceAlertText = (period: QuotaPeriod, level: number, resetDay: string) =>
   level >= 100
     ? `Das KI-Kontingent der Instanz für ${PERIOD_WORDS[period]} ist aufgebraucht – bis ${resetDay} ist KI über den Anbieter der Instanz gesperrt.`
@@ -632,7 +639,7 @@ const saveInput = z.object({
     .max(5000)
     .optional(),
 });
-export async function storeQuotaConfig(user: Identity, raw: unknown) {
+export async function storeQuotaConfig(user: Identity, raw: z.input<typeof saveInput>) {
   requireAdmin(user);
   const b = saveInput.parse(raw);
   const current = await quotaSettings();

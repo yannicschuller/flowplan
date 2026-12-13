@@ -14,11 +14,10 @@ import type { Node as PMNode } from "@tiptap/pm/model";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-block-indent-"));
 
 const win = new Window({ url: "https://flowplan.test/" });
-const g = globalThis as Record<string, unknown>;
-for (const key of ["window", "document", "navigator", "Node", "HTMLElement", "Element", "getComputedStyle", "MutationObserver", "DOMParser", "KeyboardEvent"]) {
-  if (!(key in g)) g[key] = key === "window" ? win : (win as unknown as Record<string, unknown>)[key];
+for (const key of ["window", "document", "navigator", "Node", "HTMLElement", "Element", "getComputedStyle", "MutationObserver", "DOMParser", "KeyboardEvent"] as const) {
+  if (!(key in globalThis)) Object.assign(globalThis, { [key]: key === "window" ? win : win[key] });
 }
-if (!("requestAnimationFrame" in g)) g.requestAnimationFrame = (f: () => void) => setTimeout(f, 0);
+if (!("requestAnimationFrame" in globalThis)) Object.assign(globalThis, { requestAnimationFrame: (f: () => void) => setTimeout(f, 0) });
 after(async () => {
   await win.happyDOM.close();
 });
@@ -29,9 +28,9 @@ const { documentBlocks } = await import("../modules/documents/document-blocks");
 const { Editor } = await import("@tiptap/core");
 
 function editorWith(html: string) {
-  const element = win.document.createElement("div");
-  win.document.body.appendChild(element);
-  return new Editor({ element: element as unknown as HTMLElement, extensions: documentExtensions, content: html });
+  const element = document.createElement("div");
+  document.body.appendChild(element);
+  return new Editor({ element, extensions: documentExtensions, content: html });
 }
 function at(doc: PMNode, text: string, offset = 1) {
   let found = -1;
@@ -51,10 +50,10 @@ const DOC =
   "<details><summary>T</summary><div><p>inside</p></div></details><p>afterToggle</p>" +
   "<pre><code>codeText</code></pre>" +
   "<table><tbody><tr><td><p>cellA</p></td><td><p>cellB</p></td></tr></tbody></table><p>end</p>";
-const WORDS = ["one", "two", "deep", "taskA", "taskB", "plain", "title", "deepest", "inside", "afterToggle", "codeText", "cellA", "end"];
+const WORDS = ["one", "two", "deep", "taskA", "taskB", "plain", "title", "deepest", "inside", "afterToggle", "codeText", "cellA", "end"] as const;
 
 test("the check says exactly when Tab / Shift+Tab move something, at every kind of block", () => {
-  const expected: Record<string, [boolean, boolean]> = {
+  const expected = {
     // [indent, outdent]
     one: [true, true], // the first item cannot sink: its whole list moves in; a top-level item lifts out of its list
     two: [true, true],
@@ -69,7 +68,7 @@ test("the check says exactly when Tab / Shift+Tab move something, at every kind 
     codeText: [false, false],
     cellA: [false, false],
     end: [true, false],
-  };
+  } satisfies Record<(typeof WORDS)[number], [boolean, boolean]>;
   for (const word of WORDS)
     for (const out of [false, true]) {
       const editor = editorWith(DOC);

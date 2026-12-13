@@ -2,6 +2,8 @@ import { test, expect, type Browser } from "@playwright/test";
 import { randomUUID, randomBytes, createHash } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
 import { join } from "node:path";
+import { createdResult } from "../helpers/created-result";
+import { bootstrapId } from "../helpers/bootstrap-result";
 
 // A channel's settings (#951, modules/chat/ui/channel-settings.tsx): Olga
 // opens the dialog of her channel, goes through its sections, renames it,
@@ -27,7 +29,7 @@ test("channel settings: sections, rules enforced in the composer, linked page", 
   const open = async (b: Browser, session: string) => {
     const context = await b.newContext({
       locale: "de-DE",
-      ...(phone ? {} : { viewport: { width: 1280, height: 860 } }),
+      ...(!phone && { viewport: { width: 1280, height: 860 } }),
       storageState: { cookies: [], origins: [{ origin, localStorage: [{ name: "flowplan-offline-offer", value: "never" }] }] },
     });
     await context.addCookies([{ name: "flowplan_session", value: session, url: origin, httpOnly: true, sameSite: "Lax" }]);
@@ -44,9 +46,9 @@ test("channel settings: sections, rules enforced in the composer, linked page", 
     await o.page.goto(`${origin}/#home`);
     await expect(o.page.locator(".workspace-switch").first()).toBeAttached({ timeout: 60_000 });
     const boot = await (await o.page.request.get("/api/bootstrap")).json();
-    const wid = boot.workspace.id as string;
+    const wid = bootstrapId(boot.workspace);
     db.prepare("INSERT INTO members VALUES(?,?,?)").run(wid, benUser.uid, "editor");
-    const command = async (data: Record<string, unknown>) => {
+    const command = async <Input extends { action: string }>(data: Input) => {
       const answer = await o.page.request.post("/api/command", { headers: { origin }, data });
       expect(answer.ok(), await answer.text()).toBe(true);
       return await answer.json();
@@ -63,8 +65,8 @@ test("channel settings: sections, rules enforced in the composer, linked page", 
       await expect(nav).toBeVisible({ timeout: 60_000 });
       await nav.getByRole("link", { name }).click();
     };
-    const channelId = (await command({ action: "chat.channel.create", spaceId: space.id, name: "projekt" })).id as string;
-    const pageId = (await command({ action: "page.create", workspaceId: wid, spaceId: space.id, title: "Projektplan" })).id as string;
+    const channelId = createdResult(await command({ action: "chat.channel.create", spaceId: space.id, name: "projekt" })).id;
+    const pageId = createdResult(await command({ action: "page.create", workspaceId: wid, spaceId: space.id, title: "Projektplan" })).id;
 
     // Olga: the dialog with its five sections.
     await enter(o.page, /^projekt/);

@@ -1,5 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import { syntheticReviews } from "../helpers/fsrs-synthetic";
+import { createdResult } from "../helpers/created-result";
 
 // Flashcards phase 8 (docs/specs/flashcards.md §23): "Parameter optimieren"
 // from "Meine Einstellungen" – below 1000 ratings a clear message; with a
@@ -24,7 +25,7 @@ async function shot(page: Page, name: string, project: string) {
 async function signedIn(page: Page) {
   await page.request.post("/api/auth/demo", { headers: { origin } });
   const boot = await (await page.request.get("/api/bootstrap")).json();
-  const command = async (data: Record<string, unknown>) => {
+  const command = async <Input extends { action: string }>(data: Input) => {
     const response = await page.request.post("/api/command", { headers: { origin }, data });
     expect(response.ok(), await response.text()).toBe(true);
     return response.json();
@@ -38,7 +39,7 @@ test("FSRS parameters are optimised from the own log, applied, shown and reset",
   page.on("pageerror", (e) => errors.push(e.message));
   const { boot, command } = await signedIn(page);
   const created = await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title: `Optimieren ${info.project.name} ${Date.now()}`, kind: "database", databaseKind: "empty" });
-  const pageId = created.id as string;
+  const pageId = createdResult(created).id;
   const db = (await (await page.request.get(`/api/pages/${pageId}`)).json()).database;
   await command({
     action: "database.update",

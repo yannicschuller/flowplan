@@ -19,6 +19,7 @@ const { command } = await import("../modules/api/api");
 const { withContentLocale } = await import("../modules/platform/content-locale");
 const { rowDocumentData } = await import("../modules/document-model/row-document");
 import type { Identity } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 const { enterContentLocale } = await import("../modules/platform/content-locale");
 // German texts expected: content outside of a request in German, not in the default language.
 enterContentLocale("de");
@@ -72,7 +73,7 @@ test("a page document grows up to the cap, then a sync that grows it is refused 
 
 test("a record's document has the same cap", async () => {
   const db = await createPage(wid, space, owner.id, "Tabelle", "database");
-  const row = (await command(owner, { action: "row.create", pageId: db, cells: { title: "Eintrag" } })) as { id: string };
+  const row = createdResult(await command(owner, { action: "row.create", pageId: db, cells: { title: "Eintrag" } }));
   const first = await rowDocumentData(editor, db, row.id);
   const push = client(Buffer.from(first.state, "base64"));
   const stored = async () => (await one<{ state: Uint8Array }>("SELECT state FROM row_documents WHERE row_id=?", row.id))!.state.byteLength;

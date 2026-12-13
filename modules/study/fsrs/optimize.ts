@@ -38,6 +38,7 @@
 // - The workload (#344): a year of the deck's own cards at each desired
 //   retention within its daily limits and a time budget (simulateDeck,
 //   workload) – cards and minutes per day, and the recommended retention.
+import { z } from "zod";
 import { FSRS6_DEFAULT_WEIGHTS, FSRS6_MODEL_BOUNDS, clipFSRS6Parameters } from "ts-fsrs/models/fsrs-6";
 
 const WEIGHT_COUNT = 21;
@@ -67,7 +68,8 @@ export const clampWeights = (w: readonly number[]) =>
     const x = Number(w[i]);
     return Math.min(hi, Math.max(lo, Number.isFinite(x) ? x : DEFAULT_WEIGHTS[i]));
   });
-export const validWeights = (w: unknown): w is number[] => Array.isArray(w) && w.length === WEIGHT_COUNT && w.every((x) => typeof x === "number" && Number.isFinite(x));
+const weightVector = z.custom<number[]>((w) => Array.isArray(w) && w.length === WEIGHT_COUNT && w.every(Number.isFinite));
+export const validWeights = (w: Parameters<typeof weightVector.safeParse>[0]): w is number[] => weightVector.safeParse(w).success;
 
 // ---- Dual numbers: a value and its partial derivatives by the weights ----
 
@@ -423,7 +425,7 @@ export function smoothAndFill(stability: Map<number, number>, counts: Map<number
   const w1 = 0.41,
     w2 = 0.54;
   const pow = Math.pow;
-  const r = [undefined, s.get(1), s.get(2), s.get(3), s.get(4)] as (number | undefined)[];
+  const r = [undefined, s.get(1), s.get(2), s.get(3), s.get(4)];
   const has = (i: number) => r[i] !== undefined;
   let out: number[];
   if (s.size === 0) return null;
@@ -461,7 +463,7 @@ export function smoothAndFill(stability: Map<number, number>, counts: Map<number
       else if (!has(3)) r[3] = pow(r[2]!, 1 - w2) * pow(r[4]!, w2);
       else if (!has(4)) r[4] = pow(r[2]!, 1 - 1 / w2) * pow(r[3]!, 1 / w2);
     }
-    out = r.slice(1) as number[];
+    out = r.slice(1).map(Number);
   }
   return out.map((v) => Math.min(INIT_S_MAX, Math.max(S_MIN, v)));
 }

@@ -27,8 +27,9 @@ const appUrl = () => (process.env.APP_URL || "http://localhost:3000").replace(/\
 async function calendarView(pageId: string, viewId: string) {
   const [db] = await orm.select({ fields: databasesTable.fields, views: databasesTable.views }).from(databasesTable).where(eq(databasesTable.page_id, pageId)).limit(1);
   if (!db) throw new HttpError(404, "Datenbank nicht gefunden.");
-  const fields = JSON.parse(db.fields) as Field[];
-  const view = (JSON.parse(db.views) as View[]).find((v) => v.id === viewId);
+  const fields: Field[] = JSON.parse(db.fields);
+  const views: View[] = JSON.parse(db.views);
+  const view = views.find((v) => v.id === viewId);
   if (!view || view.type !== "calendar")
     throw new HttpError(404, "Kalenderansicht nicht gefunden.");
   return { fields, view };
@@ -71,14 +72,12 @@ export async function calendarFeed(token: string) {
     feed.user_id,
   );
   if (!account) throw new HttpError(404, "Unbekannter Kalender.");
-  const user = { ...account, groups: [], isAdmin: false } as Identity;
+  const user: Identity = { ...account, groups: [], isAdmin: false };
   const page = await one<Page>("SELECT * FROM pages WHERE id=? AND deleted_at IS NULL", feed.page_id);
   // Behind a journal PIN the feed stays closed like any other way in.
   if (!page || !(await pageRole(user, page)) || await journalLocked(user, page)) throw new HttpError(404, "Unbekannter Kalender.");
   const { fields, view } = await calendarView(page.id, feed.view_id);
-  const zone = calendarSchema.safeParse(view.calendar).success
-    ? (view.calendar as { timeZone: string }).timeZone
-    : "UTC";
+  const zone = calendarSchema.safeParse(view.calendar).data?.timeZone ?? "UTC";
   // The view's filter on the server (modules/databases/database-query.ts); no related
   // records, as before.
   const shown = (await queryDatabaseRows(user, page, fields, view, { related: { related: {}, relatedSchemas: {} } })).rows;

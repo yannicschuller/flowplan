@@ -6,12 +6,13 @@
 // references: counted once against the quota. "Rückgängig" (rows.bulk
 // delete, modules/app-shell/ui/workspace-app.tsx) still removes the records.
 import { test } from "node:test";
+import { createdResult } from "./helpers/created-result";
 import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { randomUUID } from "node:crypto";
-import type { Field, Identity } from "../modules/shared/types";
+import type { Field, Identity, Row } from "../modules/shared/types";
 
 const dir = mkdtempSync(join(tmpdir(), "flowplan-file-records-doc-"));
 process.env.FLOWPLAN_DATA_DIR = dir;
@@ -27,17 +28,17 @@ const { shownBlockOf } = await import("../modules/databases/file-records");
 async function person(name: string): Promise<Identity> {
   const uid = id();
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${name}@example.test`);
-  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" } as unknown as Identity;
+  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" };
 }
 const anna = await person("anna");
 const wid = await createWorkspace(anna.id, "Dropped");
 const sid = (await bootstrap(anna, wid)).spaces[0].id;
-const act = async (b: Record<string, unknown>) => (await command(anna, { workspaceId: wid, ...b })) as Record<string, unknown>;
+const act = async <Input extends { action: string }>(b: Input) => command(anna, { workspaceId: wid, ...b });
 const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==", "base64");
 const pdf = Buffer.from("%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n");
 const zip = Buffer.from("PK\u0005\u0006" + "\0".repeat(18), "latin1");
 const database = async (title: string) => {
-  const db = String((await act({ action: "page.create", spaceId: sid, title, kind: "database", databaseKind: "empty" })).id);
+  const db = createdResult(await act({ action: "page.create", spaceId: sid, title, kind: "database", databaseKind: "empty" })).id;
   const fields: Field[] = [
     { id: "title", name: "Name", type: "text" },
     { id: "files0", name: "Files", type: "files" },
@@ -46,18 +47,16 @@ const database = async (title: string) => {
   return db;
 };
 const form = (map: Record<string, string>) => ({ get: (k: string) => map[k], has: (k: string) => k in map });
-const dropped = (db: string, name: string, type: string, bytes: Buffer) => {
+const dropped = async (db: string, name: string, type: string, bytes: Buffer) => {
   mkdirSync(join(dir, "uploads"), { recursive: true });
   const path = join(dir, "uploads", `incoming-${randomUUID()}`);
   writeFileSync(path, bytes);
-  return acceptUpload(anna, form({ purpose: "record", pageId: db }), { name, type, path, size: bytes.length, head: bytes.subarray(0, 64) }) as Promise<{
-    id: string;
-    url: string;
-    record: { pageId: string; rowId: string; fileField: string };
-  }>;
+  const result = await acceptUpload(anna, form({ purpose: "record", pageId: db }), { name, type, path, size: bytes.length, head: bytes.subarray(0, 64) });
+  assert.ok("record" in result && result.record);
+  return result;
 };
 const documentOf = async (rid: string) => String((await one<{ html: string }>("SELECT html FROM row_documents WHERE row_id=?", rid))?.html ?? "");
-const cellsOf = async (rid: string) => JSON.parse((await one<{ cells: string }>("SELECT cells FROM rows WHERE id=?", rid))!.cells) as Record<string, unknown>;
+const cellsOf = async (rid: string): Promise<Row["cells"]> => JSON.parse((await one<{ cells: string }>("SELECT cells FROM rows WHERE id=?", rid))!.cells);
 const refs = (html: string) => [...html.matchAll(/\/api\/files\/([0-9a-f-]{36})/g)].map((m) => m[1]);
 
 test("a dropped picture: the record's document shows it, the same file, counted once", async () => {
@@ -89,9 +88,9 @@ test("a PDF gets its card, a zip stays in the Files property only", async () => 
 
 test("the default record template's text stays below the picture", async () => {
   const db = await database("Templated");
-  const source = String((await act({ action: "row.create", pageId: db, templateId: null, cells: { title: "Template" } })).id);
+  const source = createdResult(await act({ action: "row.create", pageId: db, templateId: null, cells: { title: "Template" } })).id;
   await replaceRowDocument(source, "<h2>Notes</h2><p>Where and when?</p>", anna.id);
-  const template = String((await act({ action: "row.template.save", pageId: db, rowId: source, name: "Photo" })).id);
+  const template = createdResult(await act({ action: "row.template.save", pageId: db, rowId: source, name: "Photo" })).id;
   await act({ action: "row.template.default", pageId: db, templateId: template, enabled: true });
   const made = await dropped(db, "Dunes.png", "image/png", png);
   const html = await documentOf(made.record.rowId);

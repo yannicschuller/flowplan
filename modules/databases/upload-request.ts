@@ -7,6 +7,7 @@
 // record, chat), rowId, fileId; with purpose
 // "record" (files dropped on a database view, #905) also fileField and
 // createFileField.
+import { isOneOf } from "@/modules/shared/is-one-of";
 import { readFileSync, statSync } from "node:fs";
 import { z } from "zod";
 import { HttpError } from "@/modules/platform/http-error";
@@ -111,7 +112,7 @@ export async function checkUploadStart(user: Identity, fields: UploadFields, fil
   } else {
     const { p } = await uploadTarget(user, fields);
     await enforceQuota(p.workspace_id, file.size);
-    if (fields.get("purpose") === "cover" && !imageMimes.includes(file.type as (typeof imageMimes)[number])) throw new HttpError(400, COVER_TYPES);
+    if (fields.get("purpose") === "cover" && !isOneOf(imageMimes, file.type)) throw new HttpError(400, COVER_TYPES);
   }
   await enforceUserStorage(user, file.size);
 }
@@ -145,7 +146,7 @@ export async function acceptUpload(user: Identity, fields: UploadFields, file: U
       url: `/api/files/${fid}`,
       name,
       mime,
-      ...(placeholder ? { placeholder } : {}),
+      ...(!!placeholder && { placeholder }),
       page: { id: page.pageId, title: page.title, spaceId: place.spaceId, parentId: place.parentId },
     };
   }
@@ -177,7 +178,7 @@ export async function acceptUpload(user: Identity, fields: UploadFields, file: U
       { id: fid, name, mime, size: file.size, path: file.path, sha256 },
     );
     const placeholder = await placeholderForUpload(fid, mime, p.id, { size: file.size, read: () => readFileSync(uploadPath(fid)) });
-    return { id: fid, url: `/api/files/${fid}`, name, mime, ...(placeholder ? { placeholder } : {}), record: { pageId: p.id, rowId: made.rowId, fileField: made.fileField } };
+    return { id: fid, url: `/api/files/${fid}`, name, mime, ...(!!placeholder && { placeholder }), record: { pageId: p.id, rowId: made.rowId, fileField: made.fileField } };
   }
   const { p, encrypted } = await uploadTarget(user, fields);
   const pageId = p.id;
@@ -186,7 +187,7 @@ export async function acceptUpload(user: Identity, fields: UploadFields, file: U
   if (file.size > maxUpload * 1024 * 1024) throw uploadTooLarge(maxUpload, user);
   await enforceQuota(p.workspace_id, file.size);
   await enforceUserStorage(user, file.size);
-  if (purpose === "cover" && !imageMimes.includes(file.type as (typeof imageMimes)[number])) throw new HttpError(400, COVER_TYPES);
+  if (purpose === "cover" && !isOneOf(imageMimes, file.type)) throw new HttpError(400, COVER_TYPES);
   // Uploaded later of a picture or file added offline (#370): the
   // document refers to it by the id the device chose; sent again, the
   // stored file answers (claimFileId below).
@@ -218,20 +219,24 @@ export async function acceptUpload(user: Identity, fields: UploadFields, file: U
   let placeholder = null;
   if (encrypted) await storePlaceholder(fid, null);
   else placeholder = await placeholderForUpload(fid, mime, pageId, { size: file.size, read: () => readFileSync(uploadPath(fid)) });
-  return { id: fid, url: `/api/files/${fid}`, name, mime, ...(placeholder ? { placeholder } : {}) };
+  return { id: fid, url: `/api/files/${fid}`, name, mime, ...(!!placeholder && { placeholder }) };
 }
 
 // A file id from the device (an upload made offline, #370, the other ids:
 // modules/offline/client-ids.ts): the picture is in the document under
 // /api/files/<id> before it is uploaded. Taken only when it is a UUID nobody
 // uses yet; `existing`: this person's upload of this page arrived already.
-export async function claimFileId(user: Identity, pageId: string, raw: unknown): Promise<{ id: string; existing: { name: string; mime: string } | null }> {
+export async function claimFileId(
+  user: Identity,
+  pageId: string,
+  raw: ReturnType<UploadFields["get"]>,
+): Promise<{ id: string; existing: Pick<typeof filesTable.$inferSelect, "name" | "mime"> | null }> {
   const fid = z.string().uuid().parse(raw).toLowerCase();
-  const [file] = (await orm
+  const [file] = await orm
     .select({ page_id: filesTable.page_id, created_by: filesTable.created_by, name: filesTable.name, mime: filesTable.mime })
     .from(filesTable)
     .where(eq(filesTable.id, fid))
-    .limit(1)) as { page_id: string; created_by: string; name: string; mime: string }[];
+    .limit(1);
   if (!file) return { id: fid, existing: null };
   if (file.page_id === pageId && file.created_by === user.id) return { id: fid, existing: { name: file.name, mime: file.mime } };
   throw new HttpError(409, "Diese Kennung ist bereits vergeben.");

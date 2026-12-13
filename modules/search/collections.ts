@@ -59,11 +59,10 @@ import {
   type ItemType,
   type QueryNode,
 } from "./collection-query";
-import { isComputedProperty, matchesPropertyFilter, propertyFilter, type PagePropertyDef, type PagePropertyType } from "@/modules/document-model/page-properties";
+import { PAGE_PROPERTY_TYPES, isComputedProperty, matchesPropertyFilter, propertyFilter, inScope, type PagePropertyDef, type PagePropertyType } from "@/modules/document-model/page-properties";
 import { isTagField } from "@/modules/shared/tag-field";
 import { foldName } from "@/modules/shared/fold-name";
 import { workspaceProperties, workspaceTags } from "@/modules/documents/page-properties-server";
-import { inScope } from "@/modules/document-model/page-properties";
 import type { Field, Identity, Page, Space } from "@/modules/shared/types";
 import { everyAsync, filterAsync, forEachAsync, mapAsync, someAsync } from "@/modules/shared/each-async";
 
@@ -218,10 +217,9 @@ async function setPosition(userId: string, collectionId: string, position: numbe
     .values({ user_id: userId, collection_id: collectionId, position })
     .onConflictDoUpdate({ target: [o.user_id, o.collection_id], set: { position: q`excluded.position` } });
 }
-export async function createCollection(user: Identity, raw: unknown) {
-  const b = z
-    .object({ workspaceId: z.uuid(), name: nameSchema, query: z.string(), icon: iconSchema.optional(), shared: z.boolean().optional() })
-    .parse(raw);
+const createInput = z.object({ workspaceId: z.uuid(), name: nameSchema, query: z.string(), icon: iconSchema.optional(), shared: z.boolean().optional() });
+export async function createCollection(user: Identity, raw: Parameters<typeof createInput.parse>[0]) {
+  const b = createInput.parse(raw);
   await requireMember(user, b.workspaceId);
   const query = cleanQuery(b.query);
   await checkLimits(user, b.workspaceId, !!b.shared);
@@ -244,10 +242,9 @@ export async function createCollection(user: Identity, raw: unknown) {
   if (b.shared) await audit(user.id, "collection.share", cid, b.name);
   return { id: cid, query };
 }
-export async function updateCollection(user: Identity, raw: unknown) {
-  const b = z
-    .object({ collectionId: z.uuid(), name: nameSchema.optional(), query: z.string().optional(), icon: iconSchema.optional(), shared: z.boolean().optional() })
-    .parse(raw);
+const updateInput = z.object({ collectionId: z.uuid(), name: nameSchema.optional(), query: z.string().optional(), icon: iconSchema.optional(), shared: z.boolean().optional() });
+export async function updateCollection(user: Identity, raw: Parameters<typeof updateInput.parse>[0]) {
+  const b = updateInput.parse(raw);
   const c = await requireCollection(user, b.collectionId, true);
   const query = b.query === undefined ? c.query : cleanQuery(b.query);
   if (b.shared !== undefined && b.shared !== !!c.shared) {
@@ -262,41 +259,43 @@ export async function updateCollection(user: Identity, raw: unknown) {
     .where(eq(collectionsTable.id, c.id));
   return { id: c.id, query };
 }
-export async function deleteCollection(user: Identity, collectionId: unknown) {
-  const c = await requireCollection(user, z.uuid().parse(collectionId), true);
+const collectionIdSchema = z.uuid();
+export async function deleteCollection(user: Identity, collectionId: Parameters<typeof collectionIdSchema.parse>[0]) {
+  const c = await requireCollection(user, collectionIdSchema.parse(collectionId), true);
   await orm.update(collectionsTable).set({ deleted_at: Date.now() }).where(eq(collectionsTable.id, c.id));
   return { id: c.id };
 }
-export async function restoreCollection(user: Identity, collectionId: unknown) {
-  const c = await requireCollection(user, z.uuid().parse(collectionId), true, true);
+export async function restoreCollection(user: Identity, collectionId: Parameters<typeof collectionIdSchema.parse>[0]) {
+  const c = await requireCollection(user, collectionIdSchema.parse(collectionId), true, true);
   await checkLimits(user, c.workspace_id, !!c.shared && c.owner_id === user.id, c.id);
   await orm.update(collectionsTable).set({ deleted_at: null }).where(eq(collectionsTable.id, c.id));
   return { id: c.id };
 }
-export async function duplicateCollection(user: Identity, raw: unknown) {
-  const b = z.object({ collectionId: z.uuid(), name: nameSchema.optional() }).parse(raw);
+const duplicateInput = z.object({ collectionId: z.uuid(), name: nameSchema.optional() });
+export async function duplicateCollection(user: Identity, raw: Parameters<typeof duplicateInput.parse>[0]) {
+  const b = duplicateInput.parse(raw);
   const c = await requireCollection(user, b.collectionId);
   return await createCollection(user, { workspaceId: c.workspace_id, name: b.name ?? c.name, query: c.query, icon: c.icon, shared: false });
 }
 // The person's order of the collections they see.
-export async function reorderCollections(user: Identity, raw: unknown) {
-  const b = z.object({ workspaceId: z.uuid(), order: z.array(z.uuid()).max(MAX_COLLECTIONS + MAX_SHARED_COLLECTIONS + 50) }).parse(raw);
+const reorderInput = z.object({ workspaceId: z.uuid(), order: z.array(z.uuid()).max(MAX_COLLECTIONS + MAX_SHARED_COLLECTIONS + 50) });
+export async function reorderCollections(user: Identity, raw: Parameters<typeof reorderInput.parse>[0]) {
+  const b = reorderInput.parse(raw);
   const visible = new Set((await listCollections(user, b.workspaceId)).map((c) => c.id));
   // (command() runs this in its transaction.)
   await forEachAsync(b.order
     .filter((cid) => visible.has(cid)), async (cid, i) => await setPosition(user.id, cid, i + 1));
 }
 // search.save (before #86): the kind and the space become part of the query.
-export async function saveSearchAsCollection(user: Identity, raw: unknown) {
-  const b = z
-    .object({
-      workspaceId: z.uuid(),
-      name: nameSchema,
-      query: z.string().trim().min(1).max(500),
-      kind: z.enum(["all", "document", "database", "whiteboard", "row", "comment", "file"]),
-      spaceId: z.uuid().nullish(),
-    })
-    .parse(raw);
+const savedSearchInput = z.object({
+  workspaceId: z.uuid(),
+  name: nameSchema,
+  query: z.string().trim().min(1).max(500),
+  kind: z.enum(["all", "document", "database", "whiteboard", "row", "comment", "file"]),
+  spaceId: z.uuid().nullish(),
+});
+export async function saveSearchAsCollection(user: Identity, raw: Parameters<typeof savedSearchInput.parse>[0]) {
+  const b = savedSearchInput.parse(raw);
   await requireMember(user, b.workspaceId);
   let query = b.query;
   if (["document", "database", "whiteboard", "row"].includes(b.kind)) query += ` type:${b.kind === "row" ? "record" : b.kind}`;
@@ -316,7 +315,7 @@ type Item = CollectionItem & {
   page: Page;
   updatedBy: string | null;
   // Records: the cells and fields the reader may see.
-  cells?: Record<string, unknown>;
+  cells?: Record<string, z.JSONType>;
   fields?: Field[];
 };
 
@@ -364,7 +363,18 @@ const validZone = (zone: string | undefined) => {
     return "UTC";
   }
 };
-const PAGE_TYPES: Record<string, ItemType> = { document: "document", database: "database", whiteboard: "whiteboard", journal: "journal", dashboard: "dashboard", notebook: "notebook" };
+const PAGE_TYPES = {
+  document: "document",
+  database: "database",
+  whiteboard: "whiteboard",
+  journal: "journal",
+  dashboard: "dashboard",
+  notebook: "notebook",
+  workflow: "document",
+} satisfies Record<Page["kind"], ItemType>;
+const isComputed = (type: PagePropertyType): type is "created_at" | "updated_at" | "created_by" | "updated_by" => isComputedProperty(type);
+const searchText = z.string();
+const isText = (value: z.JSONType | QueryNode | undefined): value is string => searchText.safeParse(value).success;
 const typeMatches = (item: ItemType, wanted: ItemType | null) =>
   !!wanted && (item === wanted || (wanted === "document" && (item === "journal" || item === "dashboard" || item === "notebook")));
 
@@ -400,7 +410,7 @@ async function textMatches(workspaceId: string, phrase: string): Promise<Set<str
 // the permission filter runs before, and the order is total (ties by key),
 // so consecutive pages neither repeat nor skip a match (#270).
 export async function evaluateQuery(user: Identity, workspaceId: string, input: string | QueryNode | null, options: EvalOptions = {}): Promise<CollectionResults> {
-  const node = typeof input === "string" ? parseQuery(input).node : input;
+  const node = isText(input) ? parseQuery(input).node : input;
   const timeZone = validZone(options.timeZone);
   const now = options.now ?? new Date();
   const limit = Math.max(0, Math.floor(options.limit ?? COLLECTION_RESULTS));
@@ -496,7 +506,7 @@ export async function evaluateQuery(user: Identity, workspaceId: string, input: 
       createdBy: p.created_by ?? null,
       creatorName: (p.created_by && people(p.created_by)) || "",
       updatedBy: editors.get(p.id) ?? p.created_by ?? null,
-      ...(p.journal_date ? { journalDate: p.journal_date } : {}),
+      ...(!!p.journal_date && { journalDate: p.journal_date }),
       page: p,
     });
   }
@@ -506,7 +516,7 @@ export async function evaluateQuery(user: Identity, workspaceId: string, input: 
       if (p.kind !== "database") continue;
       const [stored] = await orm.select({ fields: databasesTable.fields }).from(databasesTable).where(eq(databasesTable.page_id, p.id));
       if (!stored) continue;
-      const fields = JSON.parse(stored.fields) as Field[];
+      const fields: Field[] = JSON.parse(stored.fields);
       const role = roles.get(p.id)!;
       const hidden = await hiddenFieldsFor(user, p, fields, role);
       const shown = hidden.size ? fields.filter((f) => !hidden.has(f.id)) : fields;
@@ -514,19 +524,19 @@ export async function evaluateQuery(user: Identity, workspaceId: string, input: 
       const tagFields = shown.filter(isTagField);
       const resolve = await rowRoleResolver(user, p, role);
       const r = rowsTable;
-      const records = (await orm
+      const records = await orm
         .select({ id: r.id, cells: r.cells, access: r.access, created_by: r.created_by, updated_by: r.updated_by, created_at: r.created_at, updated_at: r.updated_at, icon: r.icon })
         .from(r)
-        .where(eq(r.page_id, p.id))) as { id: string; cells: string; access: string; created_by: string | null; updated_by: string | null; created_at: string; updated_at: string; icon: string | null }[];
+        .where(eq(r.page_id, p.id));
       for (const row of records) {
         if (!resolve(row)) continue;
-        const cells = JSON.parse(row.cells) as Record<string, unknown>;
+        const cells: Record<string, z.JSONType> = JSON.parse(row.cells);
         const own = new Set<string>();
         for (const f of tagFields) {
           const value = cells[f.id];
           if (Array.isArray(value))
             for (const v of value) {
-              const tagId = typeof v === "string" ? tagIn(p.space_id, foldName(v)) : undefined;
+              const tagId = isText(v) ? tagIn(p.space_id, foldName(v)) : undefined;
               if (tagId) own.add(tagId);
             }
         }
@@ -556,7 +566,7 @@ export async function evaluateQuery(user: Identity, workspaceId: string, input: 
   const texts = new Map<string, Set<string>>();
   for (const c of conds) if (c.type === "text" && !texts.has(c.value)) texts.set(c.value, await textMatches(workspaceId, c.value));
   // Page property values, by property.
-  const values = new Map<string, Map<string, unknown>>();
+  const values = new Map<string, Map<string, z.JSONType>>();
   const valuesOf = async (def: PagePropertyDef) => {
     if (!values.has(def.id))
       values.set(
@@ -568,7 +578,7 @@ export async function evaluateQuery(user: Identity, workspaceId: string, input: 
               .from(pagePropertyValuesTable)
               .where(eq(pagePropertyValuesTable.property_id, def.id))
           ).map((v) => {
-            let value: unknown = null;
+            let value: z.JSONType = null;
             try {
               value = JSON.parse(v.value);
             } catch {}
@@ -594,31 +604,30 @@ export async function evaluateQuery(user: Identity, workspaceId: string, input: 
     const name = foldName(c.name ?? "");
     // A record's own property of that name first.
     const record = recordProperty(item, name);
-    if (record) return valueMatches({ type: (record.type as PagePropertyType) ?? "text" }, record.value, c);
-    const def = defIn((item.page as Page).space_id, name);
+    if (record) return valueMatches(record.type ?? "text", record.value, c);
+    const def = defIn(item.page.space_id, name);
     if (!def) return defByName.has(name) ? false : null;
-    let value: unknown;
-    if (isComputedProperty(def.type)) {
+    let value: z.JSONType | undefined;
+    if (isComputed(def.type)) {
       // A record has its database's (as before #86).
-      const page = item.page as Page & { created?: string | null };
+      const page: Page & { created?: string | null } = item.page;
       const of = item.rowId
         ? { created_at: page.created ?? null, updated_at: page.updated_at, created_by: page.created_by ?? null, updated_by: editors.get(page.id) ?? page.created_by ?? null }
         : { created_at: item.createdAt, updated_at: item.updatedAt, created_by: item.createdBy, updated_by: item.updatedBy };
-      value = of[def.type as keyof typeof of];
+      value = of[def.type];
     } else value = (await valuesOf(def)).get(item.pageId);
-    return valueMatches(def, value, c);
+    return valueMatches(def.type, value, c);
   };
-  const valueMatches = (def: Pick<PagePropertyDef, "type">, value: unknown, c: Cond) => {
-    const dateLike = def.type === "date" || def.type === "created_at" || def.type === "updated_at";
+  const valueMatches = (fieldType: Field["type"] | PagePropertyType, value: z.JSONType | undefined, c: Cond) => {
+    const dateLike = fieldType === "date" || fieldType === "created_at" || fieldType === "updated_at";
     if (dateLike && isRelativeDate(c.value) && !["*", "-", ""].includes(c.value)) {
       const range = rangeOf(c.value);
-      return !!range && typeof value === "string" && inDateRange(value, range, timeZone);
+      return !!range && isText(value) && inDateRange(value, range, timeZone);
     }
-    const known = (["text", "number", "date", "select", "multiselect", "checkbox", "person", "url", "email", "phone", "created_at", "updated_at", "created_by", "updated_by"] as string[]).includes(def.type);
-    const type = (known ? def.type : "text") as PagePropertyType;
+    const type = PAGE_PROPERTY_TYPES.find((entry) => entry === fieldType) ?? "text";
     const filter = propertyFilter("", type, c.value.trim(), !!c.quoted);
     if (!filter) return false;
-    const plain = type === "text" && value !== null && typeof value === "object" && !Array.isArray(value) ? cellText(value) : value;
+    const plain = type === "text" && z.util.isObject(value) ? cellText(value) : value;
     return matchesPropertyFilter({ type }, plain, filter, people, user.id);
   };
   const test = async (item: Item, n: QueryNode): Promise<boolean> => {
@@ -688,10 +697,10 @@ export async function evaluateQuery(user: Identity, workspaceId: string, input: 
   // property of that name first, else the page property (as filtering).
   const valueTexts = new Map<string, Record<string, string>>();
   if (options.values?.length) {
-    const text = (type: string, value: unknown): string => {
+    const text = (type: string, value: z.JSONType | undefined): string => {
       if (value === null || value === undefined || value === "") return "";
       if (type === "person" || type === "created_by" || type === "updated_by")
-        return (Array.isArray(value) ? value : [value]).map((v) => (typeof v === "string" ? (people(v) ?? "") : "")).filter(Boolean).join(", ");
+        return (Array.isArray(value) ? value : [value]).map((v) => (isText(v) ? (people(v) ?? "") : "")).filter(Boolean).join(", ");
       if (type === "checkbox") return value === true || value === "true" ? "✓" : "";
       return cellText(value);
     };
@@ -706,9 +715,9 @@ export async function evaluateQuery(user: Identity, workspaceId: string, input: 
         }
         const def = defIn(item.spaceId, name);
         if (!def) continue;
-        if (isComputedProperty(def.type)) {
+        if (isComputed(def.type)) {
           const of = { created_at: item.createdAt, updated_at: item.updatedAt, created_by: item.createdBy, updated_by: item.updatedBy };
-          out[wanted] = text(def.type, of[def.type as keyof typeof of]);
+          out[wanted] = text(def.type, of[def.type]);
         } else if (!item.rowId) out[wanted] = text(def.type, (await valuesOf(def)).get(item.pageId));
       }
       valueTexts.set(item.key, out);
@@ -718,19 +727,19 @@ export async function evaluateQuery(user: Identity, workspaceId: string, input: 
     items: shown.map(
       (i): CollectionItem => ({
         pageId: i.pageId,
-        ...(i.rowId ? { rowId: i.rowId } : {}),
+        ...(!!i.rowId && { rowId: i.rowId }),
         type: i.type,
         title: i.title,
         icon: i.icon,
         spaceId: i.spaceId,
-        ...(i.database !== undefined ? { database: i.database } : {}),
+        ...(i.database !== undefined && { database: i.database }),
         tags: i.tags,
         createdAt: i.createdAt,
         updatedAt: i.updatedAt,
         createdBy: i.createdBy,
         creatorName: i.creatorName,
-        ...(i.journalDate ? { journalDate: i.journalDate } : {}),
-        ...(valueTexts.has(i.key) ? { values: valueTexts.get(i.key) } : {}),
+        ...(!!i.journalDate && { journalDate: i.journalDate }),
+        ...(valueTexts.has(i.key) && { values: valueTexts.get(i.key) }),
       }),
     ),
     total: matched.length,

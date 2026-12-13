@@ -5,12 +5,13 @@
 // chip before saving. Phones: the long press's menu opens the bottom sheet.
 import { test, expect, type Page } from "@playwright/test";
 import { chooseSource } from "./my-tasks-filters";
+import { createdResult } from "../helpers/created-result";
 
 const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
 const shots = process.env.TEST_SHOTS || "";
 async function signIn(page: Page) {
   await page.request.post("/api/auth/demo", { headers: { origin } });
-  const command = async (data: Record<string, unknown>) => {
+  const command = async <Input extends { action: string }>(data: Input) => {
     const response = await page.request.post("/api/command", { headers: { origin }, data });
     expect(response.ok(), await response.text()).toBe(true);
     return response.json();
@@ -122,7 +123,7 @@ test("A record: its rule through its menu, shown with 🔁", async ({ page }, in
   page.on("pageerror", (e) => errors.push(e.message));
   const { command, boot } = await signIn(page);
   const stamp = `${Date.now()}`;
-  const db = (await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, kind: "database", title: `Haus ${stamp}` })).id as string;
+  const db = createdResult(await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, kind: "database", title: `Haus ${stamp}` })).id;
   const schema = (await (await page.request.get(`/api/pages/${db}`)).json()).database;
   await command({
     action: "database.update",
@@ -137,7 +138,7 @@ test("A record: its rule through its menu, shown with 🔁", async ({ page }, in
     views: schema.views,
   });
   const title = `Miete überweisen ${stamp}`;
-  const rowId = (await command({ action: "row.create", pageId: db, cells: { title, status: "Offen", who: boot.user.id, due: "2030-01-31" } })).id as string;
+  const rowId = createdResult(await command({ action: "row.create", pageId: db, cells: { title, status: "Offen", who: boot.user.id, due: "2030-01-31" } })).id;
   const stored = async () => {
     const data = await (await page.request.get(`/api/pages/${db}`)).json();
     return (data.rows as { id: string; repeat?: string }[]).find((x) => x.id === rowId)?.repeat || "";

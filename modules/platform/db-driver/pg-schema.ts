@@ -8,7 +8,7 @@
 // foreign keys are added (never dropped). Triggers and the FTS5 search index
 // are not translated (listed under `skipped`); Postgres gets its own search
 // (tsvector) and queue design.
-import type { DatabaseSync } from "node:sqlite";
+import type { DatabaseSync, SQLOutputValue } from "node:sqlite";
 import type { Db } from "./types";
 import { postgresDialect } from "./dialect";
 import { translateTrigger, type PgTrigger } from "./pg-triggers";
@@ -105,8 +105,25 @@ const SEARCH_INDEX: PgTable = {
 };
 
 type Info = { cid: number; name: string; type: string; notnull: number; dflt_value: string | null; pk: number };
+type CatalogEntry = { type: string; name: string; tbl_name: string; sql: string | null };
+type IndexInfo = { name: string; unique: number; origin: string };
+type IndexColumn = { name: string | null; coll: string; key: number };
+type ForeignKey = { id: number; seq: number; table: string; from: string; to: string | null; on_update: string; on_delete: string };
+type SeedRow = PgSchema["seed"][number]["rows"][number];
+
+function schemaRows(d: DatabaseSync, sql: "SELECT type,name,tbl_name,sql FROM sqlite_master ORDER BY rowid"): CatalogEntry[];
+function schemaRows(d: DatabaseSync, sql: `PRAGMA table_info("${string}")`): Info[];
+function schemaRows(d: DatabaseSync, sql: `PRAGMA index_list("${string}")`): IndexInfo[];
+function schemaRows(d: DatabaseSync, sql: `PRAGMA index_xinfo("${string}")`): IndexColumn[];
+function schemaRows(d: DatabaseSync, sql: `PRAGMA foreign_key_list("${string}")`): ForeignKey[];
+function schemaRows(d: DatabaseSync, sql: `SELECT * FROM "${string}"`): SeedRow[];
+function schemaRows(d: DatabaseSync, sql: string): Record<string, SQLOutputValue>[] {
+  return d.prepare(sql).all();
+}
+
+const isTimestamp = (v: SeedRow[string]): v is number => Number.isFinite(v);
 export function translateSqliteSchema(d: DatabaseSync): PgSchema {
-  const objects = d.prepare("SELECT type,name,tbl_name,sql FROM sqlite_master ORDER BY rowid").all() as { type: string; name: string; tbl_name: string; sql: string | null }[];
+  const objects = schemaRows(d, "SELECT type,name,tbl_name,sql FROM sqlite_master ORDER BY rowid");
   const skipped: PgSchema["skipped"] = [];
   const virtual = new Set(objects.filter((o) => o.type === "table" && /^CREATE VIRTUAL TABLE/i.test(o.sql || "")).map((o) => o.name));
   const shadow = (name: string) => [...virtual].some((v) => name.startsWith(`${v}_`));
@@ -116,7 +133,7 @@ export function translateSqliteSchema(d: DatabaseSync): PgSchema {
   for (const o of objects) {
     if (o.type === "trigger") {
       // `<table>_seq` fills SQLite's insertion order; Postgres has an identity.
-      if (/_seq$/.test(o.name) && /SET seq=NEW\.rowid/.test(o.sql || ""))
+      if (o.name.endsWith("_seq") && /SET seq=NEW\.rowid/.test(o.sql || ""))
         skipped.push({ kind: "trigger", name: o.name, reason: "seq is an identity column in Postgres" });
       else triggers.push(translateTrigger(o.sql!));
     }
@@ -127,7 +144,7 @@ export function translateSqliteSchema(d: DatabaseSync): PgSchema {
     }
     if (shadow(o.name) || o.name.startsWith("sqlite_")) continue;
     const sql = o.sql || "";
-    const info = d.prepare(`PRAGMA table_info("${o.name}")`).all() as Info[];
+    const info = schemaRows(d, `PRAGMA table_info("${o.name}")`);
     const pk = info.filter((c) => c.pk).sort((a, b) => a.pk - b.pk);
     const autoincrement = /AUTOINCREMENT/i.test(sql);
     const columns: PgColumn[] = info.map((c) => {
@@ -140,9 +157,9 @@ export function translateSqliteSchema(d: DatabaseSync): PgSchema {
     // Unique constraints (not the primary key), with their collation: a
     // NOCASE one becomes a unique index on lower(…).
     const uniques: string[][] = [];
-    const indexes = d.prepare(`PRAGMA index_list("${o.name}")`).all() as { name: string; unique: number; origin: string }[];
+    const indexes = schemaRows(d, `PRAGMA index_list("${o.name}")`);
     for (const index of indexes.filter((i) => i.origin === "u")) {
-      const cols = (d.prepare(`PRAGMA index_xinfo("${index.name}")`).all() as { name: string | null; coll: string; key: number }[]).filter((c) => c.key && c.name);
+      const cols = schemaRows(d, `PRAGMA index_xinfo("${index.name}")`).filter((c) => c.key && c.name);
       if (cols.some((c) => c.coll.toUpperCase() === "NOCASE"))
         nocaseIndexes.push({
           name: `${o.name}_${cols.map((c) => c.name).join("_")}_nocase`,
@@ -151,7 +168,7 @@ export function translateSqliteSchema(d: DatabaseSync): PgSchema {
         });
       else uniques.push(cols.map((c) => c.name!));
     }
-    const fks = d.prepare(`PRAGMA foreign_key_list("${o.name}")`).all() as { id: number; seq: number; table: string; from: string; to: string | null; on_update: string; on_delete: string }[];
+    const fks = schemaRows(d, `PRAGMA foreign_key_list("${o.name}")`);
     const foreignKeys: PgForeignKey[] = [];
     for (const fk of fks) {
       let entry = foreignKeys[fk.id];
@@ -168,12 +185,12 @@ export function translateSqliteSchema(d: DatabaseSync): PgSchema {
     t.foreignKeys = t.foreignKeys.filter((fk) => {
       const target = byName.get(fk.table);
       if (!target) {
-        skipped.push({ kind: "foreign key", name: `${t.name}(${fk.columns}) → ${fk.table}`, reason: "target table missing" });
+        skipped.push({ kind: "foreign key", name: `${t.name}(${fk.columns.join(",")}) → ${fk.table}`, reason: "target table missing" });
         return false;
       }
       if (!fk.to.length) fk.to = target.primaryKey;
       const keyed = [target.primaryKey, ...target.uniques].some((k) => k.length === fk.to.length && k.every((c) => fk.to.includes(c)));
-      if (!keyed) skipped.push({ kind: "foreign key", name: `${t.name}(${fk.columns}) → ${fk.table}(${fk.to})`, reason: "target columns are not a key" });
+      if (!keyed) skipped.push({ kind: "foreign key", name: `${t.name}(${fk.columns.join(",")}) → ${fk.table}(${fk.to.join(",")})`, reason: "target columns are not a key" });
       return keyed;
     });
   const indexes: PgIndex[] = nocaseIndexes;
@@ -184,7 +201,7 @@ export function translateSqliteSchema(d: DatabaseSync): PgSchema {
     }
     indexes.push({ name: o.name, table: o.tbl_name, sql: translateExpression(o.sql!.replace(/^CREATE\s+(UNIQUE\s+)?INDEX\s+(IF NOT EXISTS\s+)?/i, (_m, u) => `CREATE ${u || ""}INDEX IF NOT EXISTS `)) });
   }
-  const version = Number((d.prepare("PRAGMA user_version").get() as { user_version: number }).user_version);
+  const version = Number(d.prepare("PRAGMA user_version").get()!.user_version);
   const sqlite = objects
     .filter((o) => o.sql && !o.name.startsWith("sqlite_") && !shadow(o.name))
     .map((o) => ({ type: o.type, name: o.name, table: o.tbl_name, sql: o.sql! }));
@@ -195,11 +212,11 @@ export function translateSqliteSchema(d: DatabaseSync): PgSchema {
   const now = Date.now();
   for (const t of tables) {
     if (t.name === "search_index") continue;
-    const rows = d.prepare(`SELECT * FROM "${t.name}"`).all() as Record<string, string | number | null>[];
+    const rows = schemaRows(d, `SELECT * FROM "${t.name}"`);
     if (rows.length)
       seed.push({
         table: t.name,
-        rows: rows.map((r) => Object.fromEntries(Object.entries(r).map(([k, v]) => [k, typeof v === "number" && Math.abs(v - now) < 86_400_000 ? "now" : v]))),
+        rows: rows.map((r) => Object.fromEntries(Object.entries(r).map(([k, v]) => [k, isTimestamp(v) && Math.abs(v - now) < 86_400_000 ? "now" : v]))),
       });
   }
   return { sqliteVersion: version, tables, indexes, triggers, seed, skipped, sqlite };

@@ -7,7 +7,9 @@ import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import type { RecentConfig, SubPagesConfig } from "../modules/document-model/page-blocks";
 import type { Identity, Page } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-page-blocks-"));
 const { one, run, id } = await import("../modules/platform/db");
 const { createWorkspace } = await import("../modules/workspaces/seed");
@@ -28,16 +30,16 @@ enterContentLocale("de");
 const person = async (name: string) => {
   const uid = id();
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${name.toLowerCase()}@example.test`);
-  return { id: uid, name, email: `${name.toLowerCase()}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" } as Identity;
+  return { id: uid, name, email: `${name.toLowerCase()}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" } satisfies Identity;
 };
 const anna = await person("Anna"),
   ben = await person("Ben");
 const wid = await createWorkspace(anna.id, "Wiki");
 await run("INSERT INTO members VALUES(?,?,?)", wid, ben.id, "editor");
 const space = (await bootstrap(anna, wid)).spaces[0].id;
-const act = async (user: Identity, body: Record<string, unknown>) => (await command(user, body)) as { id: string };
+const act = async <Input extends { action: string }>(user: Identity, body: Input) => await command(user, body);
 const page = async (title: string, parentId?: string, user = anna, spaceId = space) =>
-  (await act(user, { action: "page.create", workspaceId: wid, spaceId, title, kind: "document", ...(parentId ? { parentId } : {}) })).id;
+  createdResult(await act(user, { action: "page.create", workspaceId: wid, spaceId, title, kind: "document", ...(!!parentId && { parentId }) })).id;
 const touch = async (pid: string, at: string) => await run("UPDATE pages SET updated_at=? WHERE id=?", at, pid);
 
 const handbook = await page("Handbuch");
@@ -74,7 +76,7 @@ test("the blocks survive the document schema (editor state and back)", () => {
 });
 
 test("sub-pages: depth, sort, archived pages left out, tag filter", async () => {
-  const list = async (config: Record<string, unknown>, user = anna) =>
+  const list = async (config: Partial<SubPagesConfig>, user = anna) =>
     (await pageList(user, { page: handbook, kind: "sub-pages", config: JSON.stringify(config) })).items.map((i) => `${i.depth}:${i.title}`);
   assert.deepEqual(await list({}), ["0:Zeta", "0:Alpha"], "tree order, archived page left out");
   assert.deepEqual(await list({ sort: "title" }), ["0:Alpha", "0:Zeta"]);
@@ -91,11 +93,11 @@ test("sub-pages: depth, sort, archived pages left out, tag filter", async () => 
 
 test("permissions: the reader sees only what they may open", async () => {
   // A private space of Anna's: its pages never show for Ben.
-  const own = (await act(anna, { action: "space.create", workspaceId: wid, name: "Privat", private: true })).id;
+  const own = createdResult(await act(anna, { action: "space.create", workspaceId: wid, name: "Privat", private: true })).id;
   const secret = await page("Geheim", undefined, anna, own);
   const hostInPrivate = await page("Notizen", undefined, anna, own);
   await touch(secret, "2030-01-01 00:00:00");
-  const recentFor = async (user: Identity, host: string, config: Record<string, unknown>) =>
+  const recentFor = async (user: Identity, host: string, config: Partial<RecentConfig>) =>
     (await pageList(user, { page: host, kind: "recent", config: JSON.stringify(config) })).items;
   assert.equal((await recentFor(anna, handbook, { scope: "workspace" }))[0].title, "Geheim");
   assert.ok(!(await recentFor(ben, handbook, { scope: "workspace" })).some((i) => i.title === "Geheim"));
@@ -106,7 +108,7 @@ test("permissions: the reader sees only what they may open", async () => {
 test("recently updated: newest first, with the editor, without the page itself, archived or journal days", async () => {
   await run("INSERT INTO page_edits(page_id,user_id,at) VALUES(?,?,?)", zeta, ben.id, Date.now());
   await touch(zeta, "2031-01-01 00:00:00");
-  const journal = (await act(anna, { action: "page.create", workspaceId: wid, spaceId: space, title: "Journal", kind: "journal" })).id;
+  const journal = createdResult(await act(anna, { action: "page.create", workspaceId: wid, spaceId: space, title: "Journal", kind: "journal" })).id;
   const day = await page("2031-02-02", journal);
   await run("UPDATE pages SET journal_date='2031-02-02',updated_at='2032-01-01 00:00:00' WHERE id=?", day);
   const items = (await pageList(anna, { page: handbook, kind: "recent", config: '{"limit":5}' })).items;

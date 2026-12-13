@@ -2,13 +2,15 @@
 // blocks, map-reduce for long content, and the two endpoints' checks –
 // against a provider on this machine.
 import { test } from "node:test";
+import type { AiInstanceSettings } from "../modules/ai/settings";
+import { z } from "zod";
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
-import type { AddressInfo } from "node:net";
 import { createHash, randomBytes } from "node:crypto";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { tcpAddress } from "./helpers/tcp-address";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-ai-assist-"));
 process.env.APP_URL = "https://flowplan.example.test";
@@ -31,6 +33,8 @@ const { aiWriteResponse } = await import("../modules/ai/write");
 const { htmlText } = await import("../modules/ai/content");
 import type { Identity } from "../modules/shared/types";
 import type { Node as ProseMirrorNode } from "@tiptap/pm/model";
+import { createdResult } from "./helpers/created-result";
+import { tokenResult } from "./helpers/token-result";
 
 // ---- Prompts ----
 
@@ -303,9 +307,9 @@ const tasks = await createPage(wid, space, admin.id, "Aufgaben", "database");
 const document = async (pageId: string, html: string) => await run("UPDATE documents SET html=?,state=? WHERE page_id=?", html, htmlState(html), pageId);
 await document(notes, "<h1>Planung</h1><p>Wir müssen bis Freitag die Folien fertig machen. INHALT-NOTIZEN</p>");
 await document(secretPage, "<p>GEHEIMER-INHALT</p>");
-const rowA = ((await command(ben, { action: "row.create", pageId: tasks, cells: { title: "Login reparieren" } })) as { id: string }).id;
-const rowB = ((await command(ben, { action: "row.create", pageId: tasks, cells: { title: "Release vorbereiten" } })) as { id: string }).id;
-const rowPrivate = ((await command(admin, { action: "row.create", pageId: tasks, cells: { title: "PRIVATER-EINTRAG" } })) as { id: string }).id;
+const rowA = createdResult(await command(ben, { action: "row.create", pageId: tasks, cells: { title: "Login reparieren" } })).id;
+const rowB = createdResult(await command(ben, { action: "row.create", pageId: tasks, cells: { title: "Release vorbereiten" } })).id;
+const rowPrivate = createdResult(await command(admin, { action: "row.create", pageId: tasks, cells: { title: "PRIVATER-EINTRAG" } })).id;
 await run("UPDATE rows SET access='private' WHERE id=?", rowPrivate);
 
 // An OpenAI-compatible provider that remembers what it was asked.
@@ -315,7 +319,9 @@ const server = createServer((req, res) => {
   req.on("data", (c) => (body += c));
   req.on("end", () => {
     const parsed = JSON.parse(body || "{}");
-    const messages = (parsed.messages || []) as { role: string; content: string }[];
+    const messages = parsed.messages || [];
+    assert.ok(Array.isArray(messages));
+    assert.ok(z.array(z.object({ role: z.string(), content: z.string() })).safeParse(messages).success);
     asked.push({ system: messages.find((m) => m.role === "system")?.content || "", user: messages.find((m) => m.role === "user")?.content || "" });
     res.writeHead(200, { "content-type": "text/event-stream" });
     const answer = "## Zusammenfassung\\nAlles gut.\\n## Kernpunkte\\n- Punkt\\n## Offene Aufgaben\\n- [ ] Folien";
@@ -324,15 +330,15 @@ const server = createServer((req, res) => {
   });
 });
 await new Promise<void>((r) => server.listen(0, "127.0.0.1", () => r()));
-const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}/v1`;
+const base = `http://127.0.0.1:${tcpAddress(server.address()).port}/v1`;
 // Not closed in an after() hook: node:test may run a top-level hook while
 // the file still awaits between tests, and later tests would find the
 // server gone. unref() lets the process end without it.
 server.unref();
-const setAi = async (settings: Record<string, unknown>) => await command(admin, { action: "admin.ai", settings });
+const setAi = async (settings: Partial<AiInstanceSettings>) => await command(admin, { action: "admin.ai", settings });
 const never = new AbortController().signal;
-const write = (user: Identity, body: Record<string, unknown>) => aiWriteResponse(user, { pageId: notes, action: "improve", text: "Das ist ein Satz.", locale: "de", ...body }, never);
-const summarize = (user: Identity, body: Record<string, unknown>) => aiSummaryResponse(user, { pageId: notes, locale: "de", ...body }, never);
+const write = (user: Identity, body: { pageId?: string; action?: string; text?: string; instruction?: string; language?: string; context?: boolean }) => aiWriteResponse(user, { pageId: notes, action: "improve", text: "Das ist ein Satz.", locale: "de", ...body }, never);
+const summarize = (user: Identity, body: { pageId?: string; text?: string; rowId?: string; rowIds?: string[] }) => aiSummaryResponse(user, { pageId: notes, locale: "de", ...body }, never);
 
 test("both endpoints refuse while AI or the feature is off", async () => {
   await assert.rejects(write(ben, {}), /ausgeschaltet/);
@@ -382,7 +388,7 @@ test("refused: pages excluded for the AI, pages without read permission, API tok
   // Another person's private record.
   await assert.rejects(summarize(ben, { pageId: tasks, rowId: rowPrivate }), (e: Error & { status?: number }) => e.status === 403 || e.status === 404);
   // API tokens.
-  const { token } = (await command(ben, { action: "token.create", name: "Skript", scope: "write" })) as { token: string };
+  const { token } = tokenResult(await command(ben, { action: "token.create", name: "Skript", scope: "write" }));
   const viaToken = (await identityFromApiToken(`Bearer ${token}`))!;
   await assert.rejects(write(viaToken, {}), /API-Token/);
   await assert.rejects(summarize(viaToken, {}), /API-Token/);

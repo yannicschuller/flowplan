@@ -7,9 +7,11 @@ import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { createECDH, randomBytes } from "node:crypto";
 import { mkdtempSync, readFileSync } from "node:fs";
+import type { IncomingHttpHeaders } from "node:http";
 import { createServer, globalAgent } from "node:https";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { tcpAddress } from "./helpers/tcp-address";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-web-push-"));
 const { sendWebPush, pushKeys } = await import("../modules/notifications/push");
 
@@ -38,7 +40,7 @@ test("sendWebPush sends the encrypted message with VAPID for the endpoint's orig
   const warnings: string[] = [];
   const onWarning = (warning: Error & { code?: string }) => warnings.push(warning.code || warning.name);
   process.on("warning", onWarning);
-  const seen: { method?: string; url?: string; headers?: Record<string, unknown>; length?: number }[] = [];
+  const seen: { method?: string; url?: string; headers?: IncomingHttpHeaders; length?: number }[] = [];
   let status = 201;
   const server = createServer(tls!, (req, res) => {
     const chunks: Buffer[] = [];
@@ -53,7 +55,7 @@ test("sendWebPush sends the encrypted message with VAPID for the endpoint's orig
   const before = globalAgent.options.ca;
   globalAgent.options.ca = tls!.cert;
   try {
-    const origin = `https://localhost:${(server.address() as { port: number }).port}`;
+    const origin = `https://localhost:${tcpAddress(server.address()).port}`;
     const keys = pushKeys();
     const options = {
       vapidDetails: { ...keys, subject: "https://flowplan.example.test" },

@@ -22,9 +22,8 @@ const { quotaRules, quotaSettings } = await import("../modules/ai/quota");
 const { modelRules } = await import("../modules/ai/model-policy");
 const { saveSftpBackup, sftpBackupSettings } = await import("../modules/admin/sftp-backup");
 import type { Identity } from "../modules/shared/types";
-import type { SettingsImportResult } from "../modules/admin-console/settings-file";
+import { z } from "zod";
 
-type Json = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 async function person(name: string, groups: string[] = []): Promise<Identity> {
   const uid = id();
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${uid}@example.test`);
@@ -58,8 +57,56 @@ await command(admin, { action: "admin.settings", settings: { name: "Muster", ann
 await command(admin, { action: "admin.aiQuotas", rules: [{ scope: "default", limits: { month: 100_000 } }, { scope: "role", target: "guest", limits: { day: 1000 } }, { scope: "user", target: member.id, exempt: true }] });
 await command(admin, { action: "admin.aiRule", scope: "role", target: "admin", model: MODELS.sonnet });
 
-const exportFile = async (who: Identity = admin) => (await command(who, { action: "admin.settingsExport" })) as Json;
-const importFile = async (file: unknown, dryRun: boolean, who: Identity = admin) => (await command(who, { action: "admin.settingsImport", file, dryRun })) as SettingsImportResult;
+function assertRawReply<T, S extends z.ZodObject>(reply: T, schema: S): asserts reply is T & z.input<S> {
+  schema.parse(reply);
+}
+
+const issue = z.object({ path: z.string(), code: z.string(), allowed: z.array(z.string()).optional(), value: z.string().optional() });
+const settingsFile = z.object({
+  format: z.string(), version: z.number(),
+  instance: z.object({
+    name: z.string(), trashDays: z.number(), starterSpace: z.undefined().optional(),
+    starterBy: z.undefined().optional(), maintenance: z.undefined().optional(), sftpBackup: z.object({}),
+  }),
+  ai: z.object({
+    apiKey: z.object({ set: z.boolean() }), provider: z.object({ kind: z.string(), model: z.string() }),
+    quota: z.object({ unit: z.string() }),
+    quotaRules: z.array(z.object({
+      scope: z.string(), group: z.string().optional(), role: z.string().optional(), exempt: z.boolean().optional(),
+      limits: z.object({ month: z.number().optional(), day: z.number().optional() }).optional(),
+      after: z.string().nullish(), afterLimits: z.object({ month: z.number().optional() }).nullish(),
+    })),
+    modelRules: z.array(z.object({
+      scope: z.string(), group: z.string().optional(), role: z.string().optional(), model: z.string(),
+      choice: z.boolean().optional(), default: z.string().optional(),
+    })),
+  }),
+  limits: z.object({
+    version: z.number(), flowplan: z.object({ defaults: z.object({}) }),
+    plans: z.array(z.object({ group: z.string() })),
+  }),
+});
+const imported = z.object({
+  ok: z.boolean(), applied: z.boolean(), errors: z.array(issue), notes: z.array(issue), secrets: z.array(z.string()),
+  changes: z.array(z.discriminatedUnion("section", [
+    z.object({ section: z.enum(["instance", "ai"]), path: z.string(), before: z.json(), after: z.json() }),
+    z.object({ section: z.literal("limits"), change: z.discriminatedUnion("area", [
+      z.object({ area: z.literal("limits"), field: z.string(), after: z.union([z.number(), z.boolean(), z.string(), z.null()]) }),
+      z.object({ area: z.literal("quota"), after: z.object({ after: z.string().nullable() }).nullable() }),
+      z.object({ area: z.enum(["model", "setting", "limitsRemoved"]) }),
+    ]) }),
+  ])),
+});
+const exportFile = async (who: Identity = admin) => {
+  const file = await command(who, { action: "admin.settingsExport" });
+  assertRawReply(file, settingsFile);
+  return file;
+};
+const importFile = async <File extends string | { version: number }>(file: File, dryRun: boolean, who: Identity = admin) => {
+  const result = await command(who, { action: "admin.settingsImport", file, dryRun });
+  assertRawReply(result, imported);
+  return result;
+};
 const header = { format: "flowplan-settings", version: 1 };
 const snapshot = async () => ({
   settings: await all("SELECT key,value FROM instance_settings WHERE key NOT IN ('limitsFile','securityPepper') ORDER BY key"),
@@ -293,7 +340,8 @@ test("the limits section is checked against the AI section of the same file", as
   const newModel = "claude-sonnet-9";
   const limits = { version: 1, plans: [{ group: "Team", kind: "plan", storageMb: 100, aiTokens: 50_000, aiAfter: newModel }] };
   // Alone, the instance does not know the model.
-  const alone = (await command(admin, { action: "admin.limitsImport", file: limits, dryRun: true })) as { errors: { path: string; code: string }[] };
+  const alone = await command(admin, { action: "admin.limitsImport", file: limits, dryRun: true });
+  assertRawReply(alone, z.object({ errors: z.array(issue) }));
   assert.ok(alone.errors.some((e) => e.path === "plans[0].aiAfter" && e.code === "unknown_model"), JSON.stringify(alone.errors));
   // With the price list of the same file it does.
   const current = await instanceAiSettings();
@@ -312,14 +360,13 @@ test("the limits section is checked against the AI section of the same file", as
 });
 
 test("quota and model rules: the file's replace those of its scopes, single accounts stay", async () => {
-  const file = await exportFile();
+  const { limits: _limits, ...file } = await exportFile();
   file.ai.quotaRules = [{ scope: "group", group: "Plus", limits: { month: 7 } }];
   file.ai.modelRules = [];
-  delete file.limits;
   const check = await importFile(file, true);
   assert.equal(check.ok, true, JSON.stringify(check.errors));
   const paths = check.changes.map((c) => ("path" in c ? c.path : ""));
-  for (const p of ["ai.quotaRules[default:]", "ai.quotaRules[role:guest]", "ai.quotaRules[group:Plus]", "ai.modelRules[role:admin]"]) assert.ok(paths.includes(p), `${p} in ${paths}`);
+  for (const p of ["ai.quotaRules[default:]", "ai.quotaRules[role:guest]", "ai.quotaRules[group:Plus]", "ai.modelRules[role:admin]"]) assert.ok(paths.includes(p), `${p} in ${paths.join(",")}`);
   await importFile(file, false);
   const rules = await quotaRules();
   assert.ok(rules.some((r) => r.scope === "user" && r.target === member.id && r.exempt), "the person's own rule stays");
@@ -340,7 +387,7 @@ test("the limits section carries the transcription and public-sharing keys (#817
   assert.deepEqual(JSON.parse((await one<{ limits: string }>("SELECT limits FROM group_limits WHERE target='dir:Transkript'"))!.limits), { transcriptionMinutes: 900, recordingMaxMinutes: 90, liveTranscription: false, publicMinAgeDays: 3, publicDaily: 10 });
   // Exported in the limits section, and the round trip has no changes.
   const exported = await exportFile();
-  const plan = exported.limits.plans.find((p: Json) => p.group === "Transkript");
+  const plan = exported.limits.plans.find((p) => p.group === "Transkript");
   assert.deepEqual(plan, { group: "Transkript", kind: "plan", transcribeMinutes: 900, transcribeMaxMinutes: 90, transcribeLive: false, publicMinAgeDays: 3, publicDaily: 10 });
   assert.deepEqual((await importFile(exported, true)).changes, []);
   // A wrong value: its path inside the limits section.
@@ -352,7 +399,7 @@ test("the limits section carries the transcription and public-sharing keys (#817
 test("administrators only, never with an API token", async () => {
   await assert.rejects(command(member, { action: "admin.settingsExport" }), (e: { status?: number }) => e.status === 403);
   await assert.rejects(command(member, { action: "admin.settingsImport", file: header, dryRun: true }), (e: { status?: number }) => e.status === 403);
-  const token = { ...admin, apiScope: "write" } as Identity;
+  const token: Identity = { ...admin, apiScope: "write" };
   await assert.rejects(command(token, { action: "admin.settingsExport" }), (e: { status?: number }) => e.status === 403);
   await assert.rejects(command(token, { action: "admin.settingsImport", file: header, dryRun: true }), (e: { status?: number }) => e.status === 403);
 });
@@ -362,11 +409,10 @@ test("administrators only, never with an API token", async () => {
 // query builder without changing either.
 test("byte-identical: the rows an import with another unit stores, and the export after it", async () => {
   await run("INSERT INTO ai_quota_rules(scope,target,exempt,limits,after_model,after_kind,after_limits,updated_at) VALUES('group','dir:Alt',0,?,?,?,?,1)", JSON.stringify({ month: 9 }), MODELS.haiku, "anthropic", JSON.stringify({ month: 3 }));
-  const file = await exportFile();
+  const { limits: _limits, ...file } = await exportFile();
   file.ai.quota = { ...file.ai.quota, unit: "tokens" };
   file.ai.quotaRules = [{ scope: "group", group: "Gold", limits: { month: 5000 }, after: MODELS.haiku, afterLimits: { month: 200 } }, { scope: "role", role: "guest", exempt: true }];
   file.ai.modelRules = [{ scope: "group", group: "Gold", model: MODELS.sonnet, choice: true, default: "smallest" }, { scope: "role", role: "guest", model: MODELS.haiku }];
-  delete file.limits;
   const check = await importFile(file, true);
   assert.equal(check.ok, true, JSON.stringify(check.errors));
   await importFile(file, false);

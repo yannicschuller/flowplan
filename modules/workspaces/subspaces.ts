@@ -22,8 +22,8 @@
 //   parent is in the trash comes back with the parent.
 import { z } from "zod";
 import { HttpError } from "@/modules/platform/http-error";
-import { and, eq, inArray, isNotNull, isNull, max, or, sql as q } from "drizzle-orm";
-import { all, one, sql } from "@/modules/platform/db";
+import { and, eq, inArray, isNull, or, sql as q } from "drizzle-orm";
+import { all, one } from "@/modules/platform/db";
 import { orm } from "@/modules/platform/orm";
 import { pagePropertyDefsTable } from "@/modules/platform/db-schema/page-property-defs";
 import { pagePropertyValuesTable } from "@/modules/platform/db-schema/page-property-values";
@@ -71,12 +71,12 @@ async function storedHeight(spaceId: string): Promise<number> {
 
 // The parent of a new sub-space, checked: in the workspace, not in the
 // trash, writable for the person, not encrypted and not too deep.
-export async function subspaceParent(user: Identity, workspaceId: string, parentId: unknown): Promise<Space> {
+export async function subspaceParent(user: Identity, workspaceId: string, parentId: Parameters<typeof uuid.parse>[0]): Promise<Space> {
   const parent = await one<Space>("SELECT * FROM spaces WHERE id=? AND workspace_id=?", uuid.parse(parentId), workspaceId);
   if (!parent || parent.deleted_at) throw new HttpError(404, "Bereich nicht gefunden.");
   if (!writes(await spaceRole(user, parent))) throw new HttpError(403, "Keine Schreibrechte im Zielbereich.");
   const above = await storedAncestors(parent);
-  if ([parent, ...above].some((s) => (s as { encrypted?: number }).encrypted))
+  if ([parent, ...above].some((s) => "encrypted" in s && s.encrypted))
     throw new HttpError(409, "Verschlüsselte Bereiche haben keine Unterbereiche.");
   if (above.length + 1 > SUBSPACE_DEPTH) throw new HttpError(409, "Unterbereiche gehen höchstens drei Ebenen tief.");
   return parent;
@@ -86,9 +86,9 @@ export async function subspaceParent(user: Identity, workspaceId: string, parent
 // workspace (or a sub-space to the top level with parentId null) – by its
 // managers who can see it and may write in the new parent. Never below
 // itself, never deeper than SUBSPACE_DEPTH.
-export async function moveSubspace(user: Identity, space: Space, parentId: unknown) {
+export async function moveSubspace(user: Identity, space: Space, parentId: string | null) {
   if (space.deleted_at) throw new HttpError(409, "Den Bereich zuerst wiederherstellen.");
-  if ((space as { encrypted?: number }).encrypted) throw new HttpError(409, "Verschlüsselte Bereiche haben keine Unterbereiche.");
+  if ("encrypted" in space && space.encrypted) throw new HttpError(409, "Verschlüsselte Bereiche haben keine Unterbereiche.");
   if (!(await spaceRole(user, space))) throw new HttpError(403, "Nur wer den Bereich sehen darf, kann ihn verschieben.");
   if (parentId === null) {
     if (!space.parent_id) return { ok: true };
@@ -111,7 +111,7 @@ export async function moveSubspace(user: Identity, space: Space, parentId: unkno
 // must be readable pages of the sub-space; the properties the cards show
 // (#858) must be page properties of the workspace or of this space, not
 // one of the computed ones (the cards' date covers those).
-export async function saveSpaceOverview(user: Identity, b: Record<string, unknown>) {
+export async function saveSpaceOverview(user: Identity, b: { spaceId?: unknown; description?: unknown; overview?: unknown; overviewPage?: unknown; pinned?: unknown; cards?: unknown }) {
   const space = await one<Space>("SELECT * FROM spaces WHERE id=?", uuid.parse(b.spaceId));
   if (!space || space.deleted_at) throw new HttpError(404, "Bereich nicht gefunden.");
   if (!writes(await spaceRole(user, space))) throw new HttpError(403, "Keine Schreibrechte in diesem Bereich.");
@@ -164,7 +164,8 @@ export async function saveSpaceOverview(user: Identity, b: Record<string, unknow
 // property id; empty ones left out. Properties named must be ones the
 // space's pages can have (of the workspace or this space); others are
 // left out.
-export async function spaceCardValues(user: Identity, spaceId: string, named?: string[]): Promise<{ values: Record<string, Record<string, unknown>> }> {
+type CardValues = Record<string, Record<string, z.util.JSONType>>;
+export async function spaceCardValues(user: Identity, spaceId: string, named?: string[]): Promise<{ values: CardValues }> {
   const space = await one<Space>("SELECT * FROM spaces WHERE id=?", spaceId);
   if (!space || space.deleted_at) throw new HttpError(404, "Bereich nicht gefunden.");
   await requireMember(user, space.workspace_id);
@@ -172,7 +173,7 @@ export async function spaceCardValues(user: Identity, spaceId: string, named?: s
   for (const propertyId of named ? new Set(z.array(uuid).max(MAX_CARD_PROPERTIES).parse(named)) : cardFieldsOf(space.card_fields).properties)
     if (await spaceProperty(propertyId, space))
       properties.push(propertyId);
-  const values: Record<string, Record<string, unknown>> = {};
+  const values: CardValues = {};
   if (!properties.length || (await isEncryptedPage({ space_id: space.id }))) return { values };
   const locked = await lockedPageIds(user, space.workspace_id);
   const pages = await all<Page>(

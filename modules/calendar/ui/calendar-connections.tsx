@@ -4,11 +4,14 @@
 // (modules/calendar/calendar-sync.ts) and the database views synced with them. CalDAV
 // connects with server address, username and app password (no sign-in page).
 // A new connection is made in "Kalender verbinden" (modules/calendar/ui/calendar-wizard.tsx).
-import { useCallback, useEffect, useState } from "react";
+import { useWindowListener } from "@/modules/ui/ui/browser-effects";
+import { calendarError } from "./calendar-error";
+import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
+import { useCallback, useState } from "react";
 import { CalendarBlank, CalendarCheck } from "@phosphor-icons/react";
 import { serverMessage } from "@/modules/i18n/server-message";
 import { SettingGroup, SettingRow } from "@/modules/settings-kit/ui/settings-ui";
-import { CONTROL, EmptyState, StatusBadge } from "@/modules/ui/ui/form-primitives";
+import { EmptyState, StatusBadge } from "@/modules/ui/ui/form-primitives";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { confirmDanger } from "@/modules/ui/ui/confirm-dialog";
 import { api } from "@/modules/ui/ui/ui";
@@ -19,33 +22,37 @@ import { mappingState, providerName, type CalendarSyncStatus } from "@/modules/c
 export function CalendarConnections({ onError }: { onError: (message: string) => void }) {
   const t = useT();
   const [status, setStatus] = useState<CalendarSyncStatus | null>(null);
-  const [busy, setBusy] = useState(false);
-  const load = useCallback(
-    () =>
-      api<CalendarSyncStatus>("/api/calendar-sync/status")
-        .then(setStatus)
-        .catch(() => setStatus(null)),
-    [],
-  );
-  useEffect(() => {
-    void load();
-    // "Kalender verbinden" (modules/calendar/ui/calendar-wizard.tsx) closed: connections may have changed.
-    const again = () => void load();
-    window.addEventListener(CALENDAR_CHANGED_EVENT, again);
-    return () => window.removeEventListener(CALENDAR_CHANGED_EVENT, again);
-  }, [load]);
+  const [acting, setActing] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
+  const busy = acting || refreshing;
+  const [reload, setReload] = useState(0);
+  const load = () => setReload((n) => n + 1);
+  const readStatus = useCallback((signal: AbortSignal) => api<CalendarSyncStatus>("/api/calendar-sync/status", undefined, {}, signal), []);
+  useAbortableTask(readStatus, {
+    reload,
+    onSuccess: (result) => {
+      setStatus(result);
+      setRefreshing(false);
+    },
+    onError: (e) => {
+      setRefreshing(false);
+      onError(calendarError(e));
+    },
+  });
+  // "Kalender verbinden" (modules/calendar/ui/calendar-wizard.tsx) closed: connections may have changed.
+  useWindowListener(CALENDAR_CHANGED_EVENT, load);
   if (!status) return null;
   const configured = status.providers.filter((p) => p.configured);
   const act = async (body: Record<string, unknown>, path = "/api/command") => {
-    setBusy(true);
+    setActing(true);
     try {
       await api(path, body);
-      await load();
     } catch (e) {
-      onError((e as Error).message);
-      await load();
+      onError(calendarError(e instanceof Error ? e : undefined));
     } finally {
-      setBusy(false);
+      setActing(false);
+      setRefreshing(true);
+      load();
     }
   };
   const run = (body: { id: string }) => act(body, "/api/calendar-sync/run");
@@ -86,11 +93,11 @@ export function CalendarConnections({ onError }: { onError: (message: string) =>
                     {/* Here too, for a database that is gone, locked or no longer editable (#964). */}
                     <span className="flex flex-wrap gap-3">
                       {mappingState(m) !== "paused" && (
-                        <button type="button" className="text-button" disabled={busy} onClick={() => void run({ id: m.id })}>
+                        <button type="button" className="text-button" disabled={busy} onClick={() => run({ id: m.id })}>
                           {t("Jetzt synchronisieren", "Sync now")}
                         </button>
                       )}
-                      <button type="button" className="text-button" disabled={busy} onClick={() => void act({ action: "calendarSync.unmap", id: m.id })}>
+                      <button type="button" className="text-button" disabled={busy} onClick={() => act({ action: "calendarSync.unmap", id: m.id })}>
                         {t("Synchronisierung beenden", "Stop syncing")}
                       </button>
                     </span>
@@ -104,9 +111,14 @@ export function CalendarConnections({ onError }: { onError: (message: string) =>
             <button
               type="button"
               className="button"
+              disabled={busy}
               onClick={async () => {
-                if (await confirmDanger(t("Verbindung trennen? Die Synchronisierung aller verbundenen Ansichten endet.", "Disconnect? The sync of all connected views ends."), t("Trennen", "Disconnect")))
-                  void act({ action: "calendarSync.disconnect", connectionId: c.id });
+                try {
+                  if (await confirmDanger(t("Verbindung trennen? Die Synchronisierung aller verbundenen Ansichten endet.", "Disconnect? The sync of all connected views ends."), t("Trennen", "Disconnect")))
+                    await act({ action: "calendarSync.disconnect", connectionId: c.id });
+                } catch (e) {
+                  onError(calendarError(e instanceof Error ? e : undefined));
+                }
               }}
             >
               {t("Trennen", "Disconnect")}

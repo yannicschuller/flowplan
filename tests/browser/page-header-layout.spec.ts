@@ -1,4 +1,5 @@
 import { test, expect, type Browser, type Page } from "@playwright/test";
+import { createdResult } from "../helpers/created-result";
 
 // The head and the margins of a document page on touch screens.
 // - #643: in the iPad app the title shrank to 16 px with the sidebar hidden –
@@ -15,7 +16,7 @@ const APP_STYLE = "input:not([type=checkbox]):not([type=radio]):not([type=range]
 
 async function asApp(page: Page) {
   await page.addInitScript((css) => {
-    (window as unknown as { FlowplanApp: unknown }).FlowplanApp = { platform: "ios", version: "1.1.9", refresh() {}, haptic() {} };
+    Object.assign(window, { FlowplanApp: { platform: "ios", version: "1.1.9", refresh() {}, haptic() {} } });
     const style = document.createElement("style");
     style.textContent = css;
     const add = () => (document.head || document.documentElement).append(style);
@@ -26,7 +27,7 @@ async function asApp(page: Page) {
 
 async function openPage(page: Page, place: "above" | "inline", title = LONG_TITLE) {
   await page.request.post("/api/auth/demo", { headers: { origin } });
-  const command = async (data: Record<string, unknown>) => {
+  const command = async <Input extends { action: string }>(data: Input) => {
     const response = await page.request.post("/api/command", { headers: { origin }, data });
     expect(response.ok(), await response.text()).toBe(true);
     return response.json();
@@ -48,7 +49,7 @@ async function openPage(page: Page, place: "above" | "inline", title = LONG_TITL
   await page.goto(`/#page=${created.id}`);
   await expect(page.getByLabel("Dokumentinhalt", { exact: true }).locator(":scope > p", { hasText: "replaced" })).toBeVisible({ timeout: 30_000 });
   await expect(page.locator(".split-primary .block-editor-surface.with-block-handles")).toBeVisible();
-  return { id: created.id as string, command };
+  return { id: createdResult(created).id, command };
 }
 
 // The title's size, whether its text fits into the field, and the field

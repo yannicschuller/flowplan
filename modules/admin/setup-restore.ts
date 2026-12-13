@@ -18,9 +18,11 @@
 // token when FLOWPLAN_SETUP_TOKEN is set (and only with it when password
 // sign-in is off), with the origin check and a limit per address. Once an
 // account exists, every endpoint refuses.
+import { errorMessage } from "@/modules/platform/error-message";
 import { copyFileSync, createWriteStream, mkdirSync, openSync, readSync, closeSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { Readable, Transform } from "node:stream";
+import { ReadableStream as NodeReadableStream } from "node:stream/web";
 import { pipeline } from "node:stream/promises";
 import { DatabaseSync } from "node:sqlite";
 import { AwsClient } from "aws4fetch";
@@ -43,7 +45,7 @@ export const SETUP_RESTORE_LIMIT = INSTANCE_ARCHIVE_LIMIT;
 
 // RestoreResult and RestoreProgress: modules/shared/restore-types.ts, re-exported for its callers.
 export type { RestoreResult, RestoreProgress };
-const runtime = globalThis as unknown as { flowplanSetupRestore?: RestoreProgress | null };
+const runtime: typeof globalThis & { flowplanSetupRestore?: RestoreProgress | null } = globalThis;
 const running = () => {
   const p = runtime.flowplanSetupRestore;
   return !!p && p.phase !== "done" && p.phase !== "error";
@@ -64,10 +66,10 @@ export class KeyRequired extends HttpError {
 
 // ---- Who may ----
 
-export async function setupRestoreOpen(token?: unknown) {
+export async function setupRestoreOpen(token?: Parameters<typeof setupAllowed>[0]) {
   return await firstAccount() && (localLoginEnabled() || !!setupToken()) && setupAllowed(token);
 }
-export async function requireSetupRestore(token: unknown) {
+export async function requireSetupRestore(token: Parameters<typeof setupAllowed>[0]) {
   if (!(await firstAccount())) throw new HttpError(403, "Diese Instanz ist schon eingerichtet. Wiederherstellen geht hier nur über die Administration.");
   if (!setupAllowed(token) || (!localLoginEnabled() && !setupToken()))
     throw new HttpError(403, "Diese Instanz wird mit einem Einrichtungslink eingerichtet. Frag die Person, die sie betreibt.");
@@ -104,8 +106,10 @@ export async function sharedSetupRestoreStatus() {
 
 // ---- The file ----
 
-export function keysFrom(text: unknown): Key[] {
-  if (typeof text !== "string" || !text.trim()) return [];
+const restoreText = z.string();
+export function keysFrom(input: Parameters<typeof restoreText.safeParse>[0]): Key[] {
+  const text = restoreText.safeParse(input).data;
+  if (!text?.trim()) return [];
   try {
     return [parseKey(text, "Schlüssel")];
   } catch {
@@ -125,8 +129,9 @@ const SQLITE = Buffer.from("SQLite format 3\0");
 const ZIP = Buffer.from([0x50, 0x4b, 0x03, 0x04]);
 
 // flowplan-2026-11-06-03-00.sqlite → when the scheduled backup was made.
-export function dateFromName(name: unknown) {
-  const m = typeof name === "string" ? /flowplan-(\d{4}-\d{2}-\d{2})-(\d{2})-(\d{2})\.(sqlite|dump)/.exec(name) : null;
+export function dateFromName(input: Parameters<typeof restoreText.safeParse>[0]) {
+  const name = restoreText.safeParse(input).data;
+  const m = name ? /flowplan-(\d{4}-\d{2}-\d{2})-(\d{2})-(\d{2})\.(sqlite|dump)/.exec(name) : null;
   return m ? `${m[1]}T${m[2]}:${m[3]}:00.000Z` : "";
 }
 
@@ -168,7 +173,7 @@ export async function restoreBackupFile(path: string, keys: Key[], progress: Res
         checked = checkBackupDatabase(database);
         const reader = new DatabaseSync(database, { readOnly: true });
         try {
-          ids = (reader.prepare("SELECT id FROM files").all() as { id: string }[]).map((r) => String(r.id)).filter((n) => UPLOAD.test(n));
+          ids = reader.prepare("SELECT id FROM files").all().map((r) => String(r.id)).filter((n) => UPLOAD.test(n));
         } finally {
           reader.close();
         }
@@ -193,7 +198,7 @@ export async function restoreBackupFile(path: string, keys: Key[], progress: Res
         // An uploaded database-only backup brings no files: what this
         // instance's own bucket (S3_*) does not have is missing.
         const there = await bucketUploads().catch((error) => {
-          console.error("Wiederherstellung beim Einrichten: Bucket nicht lesbar", (error as Error)?.message);
+          console.error("Wiederherstellung beim Einrichten: Bucket nicht lesbar", errorMessage(error) || "Unknown error");
           return new Set<string>();
         });
         missingFiles = ids.filter((name) => !there.has(name)).length;
@@ -233,7 +238,7 @@ async function bucketUploads() {
 }
 
 // An uploaded file (the request streams it to disk first).
-export async function restoreUpload(path: string, keyText: unknown, fileName?: unknown) {
+export async function restoreUpload(path: string, keyText: Parameters<typeof keysFrom>[0], fileName?: Parameters<typeof dateFromName>[0]) {
   if (running()) throw new HttpError(409, "Es läuft schon eine Wiederherstellung.");
   const keys = keysFrom(keyText);
   const size = statSync(path).size;
@@ -283,7 +288,7 @@ const sftpSchema = z.object({
   fingerprint: z.string().max(200).optional(),
 });
 
-function s3Target(input: unknown) {
+function s3Target(input: Parameters<typeof s3Schema.safeParse>[0]) {
   const parsed = s3Schema.safeParse(input);
   if (!parsed.success) throw new HttpError(400, "Bitte Adresse, Bucket und Zugangsschlüssel des S3-Speichers angeben.");
   const b = parsed.data;
@@ -296,7 +301,7 @@ function s3Target(input: unknown) {
   const key = (path: string) => [prefix, path].filter(Boolean).join("/");
   return { aws, base, key, prefix };
 }
-function sftpTarget(input: unknown) {
+function sftpTarget(input: Parameters<typeof sftpSchema.safeParse>[0]) {
   const parsed = sftpSchema.safeParse(input);
   if (!parsed.success) throw new HttpError(400, "Bitte Server, Benutzer und Anmeldung des SFTP-Ziels angeben.");
   const b = parsed.data;
@@ -311,7 +316,7 @@ function sftpTarget(input: unknown) {
 
 // The SFTP server's host key, without signing in: shown in the form to be
 // compared and confirmed before credentials are sent.
-export async function probeSftp(input: unknown) {
+export async function probeSftp(input: Parameters<typeof sftpTarget>[0]) {
   const { login } = sftpTarget(input);
   try {
     const session = await connectSftp({ ...login, password: undefined, privateKey: undefined }, null, 15_000);
@@ -335,7 +340,9 @@ async function saveBody(response: Response, target: string, progress: RestorePro
       done(null, chunk);
     },
   });
-  await pipeline(Readable.fromWeb(response.body as never), count, createWriteStream(target, { flags: "wx" }));
+  const body = response.body;
+  if (!(body instanceof NodeReadableStream)) throw new TypeError("Expected a web stream");
+  await pipeline(Readable.fromWeb(body), count, createWriteStream(target, { flags: "wx" }));
 }
 
 // All keys under a prefix, page by page.
@@ -353,7 +360,7 @@ async function listS3(aws: AwsClient, base: string, prefix: string) {
   return keys;
 }
 
-async function fromS3(input: unknown, keys: Key[], progress: RestoreProgress) {
+async function fromS3(input: Parameters<typeof s3Target>[0], keys: Key[], progress: RestoreProgress) {
   const { aws, base, key } = s3Target(input);
   progress.phase = "connect";
   const list = await aws.fetch(`${base}?list-type=2&prefix=${encodeURIComponent(key("backups/"))}`).catch(() => {
@@ -387,7 +394,14 @@ async function fromS3(input: unknown, keys: Key[], progress: RestoreProgress) {
         );
         return deleted.get(name);
       };
-      const get = (path: string) => aws.fetch(`${base}/${key(path).split("/").map(encodeURIComponent).join("/")}`).catch(() => null);
+      const get = async (path: string) => {
+        const request = aws.fetch(`${base}/${key(path).split("/").map(encodeURIComponent).join("/")}`);
+        try {
+          return await request;
+        } catch {
+          return null;
+        }
+      };
       let missing = 0;
       for (const name of ids) {
         let object = await get(`uploads/${name}`);
@@ -417,7 +431,7 @@ async function fromS3(input: unknown, keys: Key[], progress: RestoreProgress) {
   }
 }
 
-async function fromSftp(input: unknown, keys: Key[], progress: RestoreProgress) {
+async function fromSftp(input: Parameters<typeof sftpTarget>[0], keys: Key[], progress: RestoreProgress) {
   const { login, directory, fingerprint } = sftpTarget(input);
   if (!fingerprint) throw new HttpError(400, "Bitte zuerst den Hostschlüssel des SFTP-Servers prüfen und bestätigen.");
   progress.phase = "connect";
@@ -481,7 +495,7 @@ async function fromSftp(input: unknown, keys: Key[], progress: RestoreProgress) 
 
 // Starts fetching and restoring in the background; the setup screen asks
 // for the progress (setupRestoreStatus).
-export function startRemoteRestore(source: "s3" | "sftp", input: unknown, keyText: unknown) {
+export function startRemoteRestore(source: "s3" | "sftp", input: Parameters<typeof s3Target | typeof sftpTarget>[0], keyText: Parameters<typeof keysFrom>[0]) {
   if (running()) throw new HttpError(409, "Es läuft schon eine Wiederherstellung.");
   const keys = keysFrom(keyText);
   // Checked now, so the form shows mistakes right away.
@@ -500,7 +514,7 @@ export function startRemoteRestore(source: "s3" | "sftp", input: unknown, keyTex
     result: null,
   };
   runtime.flowplanSetupRestore = progress;
-  void (source === "s3" ? fromS3(input, keys, progress) : fromSftp(input, keys, progress))
+  (source === "s3" ? fromS3(input, keys, progress) : fromSftp(input, keys, progress))
     .then((result) => {
       progress.result = result;
       progress.phase = "done";
@@ -510,7 +524,7 @@ export function startRemoteRestore(source: "s3" | "sftp", input: unknown, keyTex
       progress.needsKey = error instanceof KeyRequired;
       progress.error = error instanceof HttpError ? error.message : "Wiederherstellung fehlgeschlagen.";
       // Never the error object: it could carry what was entered.
-      if (!(error instanceof HttpError)) console.error("Wiederherstellung beim Einrichten fehlgeschlagen:", (error as Error)?.message);
+      if (!(error instanceof HttpError)) console.error("Wiederherstellung beim Einrichten fehlgeschlagen:", errorMessage(error) || "Unknown error");
     });
   return progress;
 }

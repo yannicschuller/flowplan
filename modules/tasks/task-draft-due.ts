@@ -17,7 +17,7 @@ export function draftDue(draft: string, context: { today: string; locale?: strin
   const token = reminderToken(draft);
   const { text, rule } = repeatInText(token ? withoutReminder(draft, token) : draft);
   const found = tokens(text, { today: context.today, locale: context.locale }).find((t) => t.kind === "date");
-  const value = found && typeof found.value === "object" && found.value && "date" in found.value ? (found.value as { date: string; time?: string }) : null;
+  const value = found?.value instanceof Object && "date" in found.value ? found.value : null;
   if (value?.date) return { date: value.date, time: value.time || null, fromRepeat: false };
   if (rule) return { date: firstTaskDue(rule, context.today), time: null, fromRepeat: true };
   return null;

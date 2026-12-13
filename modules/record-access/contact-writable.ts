@@ -2,6 +2,8 @@
 // the directory's values (modules/contacts/contacts-ldap.ts): a change to
 // one of those properties is refused, here for the automations
 // (modules/workflows/automations.ts).
+import type { Row } from "@/modules/shared/types";
+import { z } from "zod";
 import { and, eq } from "drizzle-orm";
 import { orm } from "@/modules/platform/orm";
 import { contactLdapLinksTable } from "@/modules/platform/db-schema/contact-ldap-links";
@@ -9,7 +11,7 @@ import { contactLdapSourcesTable } from "@/modules/platform/db-schema/contact-ld
 import { HttpError } from "@/modules/platform/http-error";
 
 // A record's cells (property id → value).
-export type ContactCells = Record<string, unknown>;
+export type ContactCells = Row["cells"];
 
 // The properties the directory keeps in a contacts database (its LDAP
 // source's field list; none without a source).
@@ -18,7 +20,8 @@ export async function keptFields(pageId: string): Promise<string[]> {
   if (!source) return [];
   try {
     const fields: unknown = JSON.parse(source.fields);
-    return Array.isArray(fields) ? fields.filter((f): f is string => typeof f === "string") : [];
+    const fieldId = z.string();
+    return Array.isArray(fields) ? fields.filter((f): f is string => fieldId.safeParse(f).success) : [];
   } catch (e) {
     console.error("LDAP contacts: the kept fields of", pageId, "do not parse", e instanceof Error ? e.message : e);
     return [];

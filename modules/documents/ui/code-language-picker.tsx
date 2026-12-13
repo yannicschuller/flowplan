@@ -158,7 +158,7 @@ export function CodeLanguagePicker({
           <div
             ref={panel}
             data-layer=""
-            className={`code-language-panel [position:fixed] z-1000 flex flex-col max-h-[min(theme(--spacing-fixed-360),_60vh)] p-fixed-6 [background:var(--bg)] [box-shadow:0_theme(--spacing-fixed-10)_theme(--spacing-fixed-30)_#14244426,_0_theme(--spacing-fixed-2)_theme(--spacing-fixed-6)_#1424440f] [font-family:var(--font-ui)] [font-size:var(--text-md)]${place.up ? " up" : ""}`}
+            className={`code-language-panel position-fixed z-1000 flex flex-col max-h-[min(theme(--spacing-fixed-360),60vh)] p-fixed-6 [background:var(--bg)] [box-shadow:theme(--code-language-panel-shadow)] [font-family:var(--font-ui)] [font-size:var(--text-md)]${place.up ? " up" : ""}`}
             style={{ top: place.top, left: place.left, width: place.width }}
           >
             <input

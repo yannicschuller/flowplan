@@ -27,7 +27,7 @@ test("OIDC callback preserves an internal row thread and rejects external return
   ).toBeEnabled();
   const boot = await (await page.request.get("/api/bootstrap")).json();
   expect(boot.user.isAdmin).toBe(true);
-  async function command(data: Record<string, unknown>) {
+  async function command<Input extends { action: string }>(data: Input) {
     const response = await page.request.post("/api/command", {
       headers: { origin },
       data,

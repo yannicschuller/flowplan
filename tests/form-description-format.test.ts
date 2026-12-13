@@ -10,6 +10,7 @@ import { join } from "node:path";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import type { Identity } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-form-description-"));
 process.env.APP_URL = "https://flowplan.example.test";
 const { id, run } = await import("../modules/platform/db");
@@ -131,7 +132,7 @@ test("form.update stores cleaned descriptions", async () => {
   const owner = await user("owner");
   const wid = await createWorkspace(owner.id, "Forms");
   const space = (await bootstrap(owner, wid)).spaces[0].id;
-  const table = (await command(owner, { action: "page.create", workspaceId: wid, spaceId: space, title: "Anfragen", kind: "database" })) as { id: string };
+  const table = createdResult(await command(owner, { action: "page.create", workspaceId: wid, spaceId: space, title: "Anfragen", kind: "database" }));
   await command(owner, {
     action: "form.update",
     pageId: table.id,

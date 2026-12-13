@@ -1,6 +1,8 @@
 // Ink tools, colours, widths and the per-device choices: the three favourite
 // pens of earlier versions (now favorites.ts), the text style, own colours used lately and what the Apple
 // Pencil's double-tap or squeeze does.
+import { z } from "zod";
+import { isOneOf } from "@/modules/shared/is-one-of";
 import type { PencilAction } from "../stylus";
 import { isInkFont, type InkFont } from "@/modules/shared/ink/fonts";
 import { cleanTextLook, type InkText } from "@/modules/shared/ink/model";
@@ -48,7 +50,7 @@ const SCRATCH_KEY = "flowplan-ink-scratch";
 // pen's pressure (as before), "ball" draws one width, "brush" tapers.
 export const PEN_STYLES = ["fountain", "ball", "brush"] as const;
 export type PenStyle = (typeof PEN_STYLES)[number];
-export const isPenStyle = (v: unknown): v is PenStyle => typeof v === "string" && (PEN_STYLES as readonly string[]).includes(v);
+export const isPenStyle = <T>(v: T): v is T & PenStyle => isOneOf(PEN_STYLES, v);
 
 function read(key: string) {
   try {
@@ -79,10 +81,11 @@ export const savePresets = (presets: InkPreset[]) => write(PRESETS_KEY, JSON.str
 
 // Own colours (the colour picker), most recent first, on this device.
 export const RECENT_COLORS = 8;
+const recentColor = z.string().regex(COLOR);
 export function loadRecentColors(): string[] {
   try {
     const list = JSON.parse(read(COLORS_KEY) || "[]");
-    if (Array.isArray(list)) return [...new Set(list.filter((c) => typeof c === "string" && COLOR.test(c)).map((c: string) => c.toLowerCase()))].slice(0, RECENT_COLORS);
+    if (Array.isArray(list)) return [...new Set(list.filter((c): c is string => recentColor.safeParse(c).success).map((c) => c.toLowerCase()))].slice(0, RECENT_COLORS);
   } catch {}
   return [];
 }
@@ -102,7 +105,7 @@ export function loadTextStyle(): TextStyle | null {
   try {
     const s = JSON.parse(read(TEXT_KEY) || "null");
     if (s && COLOR.test(s.color) && Number.isFinite(s.width))
-      return { color: s.color, width: clampWidth("text", s.width), ...(isInkFont(s.font) ? { font: s.font } : {}), ...cleanTextLook(s) };
+      return { color: s.color, width: clampWidth("text", s.width), ...(isInkFont(s.font) && { font: s.font }), ...cleanTextLook(s) };
   } catch {}
   return null;
 }

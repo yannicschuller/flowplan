@@ -1,5 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import { boardView } from "./whiteboard-ui";
+import { createdResult } from "../helpers/created-result";
 
 // A whiteboard page fills the whole area below the app's top bar (#994):
 // no frame around the board, no page that scrolls; title, icon, tags and
@@ -16,7 +17,7 @@ async function boardPage(page: Page, title: string) {
     data: { action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title, kind: "whiteboard" },
   });
   expect(created.ok(), await created.text()).toBe(true);
-  return (await created.json()) as { id: string };
+  return createdResult(await created.json());
 }
 
 test("a whiteboard page fills the page, its title card collapses and edits the title", async ({ page }, info) => {

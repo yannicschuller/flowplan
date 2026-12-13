@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { and, eq, inArray, or, sql } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { audit } from "@/modules/platform/db";
 import { orm } from "@/modules/platform/orm";
 import { rowsTable } from "@/modules/platform/db-schema/rows";
@@ -15,7 +15,7 @@ import { rowAccessModes } from "@/modules/shared/row-access-modes";
 export { combine, restrictedGrants, roleWithGrants, subPageRecordRole } from "@/modules/workspaces/permissions";
 export { rowRole, rowRoleResolver, type RowGrant };
 import { hiddenFieldsFor, stripCells } from "./field-access";
-import type { Identity, Page, Role } from "@/modules/shared/types";
+import type { Identity, Page } from "@/modules/shared/types";
 
 // Record permissions on top of the database page role. "readonly" records
 // are changed only by their managers and editor grants, "private" records
@@ -40,7 +40,7 @@ export async function visibleRows<T extends AccessRow>(
   if (!shown.some((r) => "cells" in r)) return shown;
   const hidden = await hiddenFieldsFor(user, page, undefined, role);
   return hidden.size
-    ? shown.map((r) => ("cells" in r ? { ...r, cells: stripCells((r as { cells: unknown }).cells, hidden) } : r))
+    ? shown.map((r) => ("cells" in r ? { ...r, cells: stripCells(r.cells, hidden) } : r))
     : shown;
 }
 // Ids of records hidden from a person in a database (for filters in queries).
@@ -84,11 +84,11 @@ export async function assertRowsWritable(
   }
 }
 export async function rowGrants(rowId: string) {
-  return (await orm
-    .select(GRANT)
+  return await orm
+    .select({ ...GRANT, role: sql<RowGrant["role"]>`${GRANT.role}` })
     .from(rowGrantsTable)
     .where(eq(rowGrantsTable.row_id, rowId))
-    .orderBy(rowGrantsTable.user_id, rowGrantsTable.group_id)) as RowGrant[];
+    .orderBy(rowGrantsTable.user_id, rowGrantsTable.group_id);
 }
 export async function canManageRow(user: Identity, page: Page, row: AccessRow) {
   const role = await pageRole(user, page);
@@ -108,7 +108,7 @@ const accessInput = z.object({
     )
     .max(200),
 });
-export async function setRowAccess(user: Identity, raw: unknown) {
+export async function setRowAccess(user: Identity, raw: Parameters<typeof accessInput.parse>[0]) {
   const b = accessInput.parse(raw);
   const page = await requirePage(user, b.pageId, true);
   if (page.locked) throw new HttpError(409, "Diese Seite ist gesperrt.");

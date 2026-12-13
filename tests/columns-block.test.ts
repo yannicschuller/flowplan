@@ -38,10 +38,11 @@ const stateOf = (html: string) => EditorState.create({ schema, doc: node(html) }
 const col = (inner: string, width?: number) => `<div data-column="true"${width ? ` data-width="${width}"` : ""}>${inner}</div>`;
 const cols = (...columns: string[]) => `<div data-columns="true">${columns.join("")}</div>`;
 // The document as nested names and texts.
-const shape = (doc: PMNode): unknown =>
-  doc.content.content.map(function map(n: PMNode): unknown {
+type BlockTree = string | { [name: string]: BlockTree[] };
+const blockTree = (doc: PMNode) =>
+  doc.content.content.map(function map(n: PMNode): BlockTree {
     if (n.isTextblock) return n.textContent;
-    const children: unknown[] = [];
+    const children: BlockTree[] = [];
     n.forEach((c) => children.push(map(c)));
     return { [n.type.name]: children };
   });
@@ -104,18 +105,18 @@ test("the layout stays valid: no columns in columns, at least two columns, a par
   const nested = stateOf(cols(col(`<p>A</p>${cols(col("<p>x</p>"), col("<p>y</p>"))}`), col("<p>B</p>")));
   assert.equal(hasNestedColumns(nested.doc), true);
   const flat = nested.apply(tidyColumns(nested)!);
-  assert.deepEqual(shape(flat.doc), [{ columns: [{ column: ["A", "x", "y"] }, { column: ["B"] }] }]);
+  assert.deepEqual(blockTree(flat.doc), [{ columns: [{ column: ["A", "x", "y"] }, { column: ["B"] }] }]);
   assert.equal(hasNestedColumns(flat.doc), false);
   // Also in a callout inside a column.
   const deep = stateOf(cols(col(`<aside data-callout="note">${cols(col("<p>x</p>"), col("<p>y</p>"))}</aside>`), col("<p>B</p>")));
   // (and the column, holding only the callout now, gets its paragraph).
-  assert.deepEqual(shape(deep.apply(tidyColumns(deep)!).doc), [{ columns: [{ column: [{ callout: ["x", "y"] }, ""] }, { column: ["B"] }] }]);
+  assert.deepEqual(blockTree(deep.apply(tidyColumns(deep)!).doc), [{ columns: [{ column: [{ callout: ["x", "y"] }, ""] }, { column: ["B"] }] }]);
   // A layout with one column left (as Yjs can leave it) dissolves.
   const one = EditorState.create({
     schema,
     doc: schema.nodes.doc.create(null, [schema.nodes.columns.create(null, [schema.nodes.column.create(null, [schema.nodes.paragraph.create(null, schema.text("Only"))])])]),
   });
-  assert.deepEqual(shape(one.apply(tidyColumns(one)!).doc), ["Only"]);
+  assert.deepEqual(blockTree(one.apply(tidyColumns(one)!).doc), ["Only"]);
   // A column with only a PDF gets a line to write in below it.
   const pdf = '<div data-pdf="/api/files/00000000-0000-4000-8000-000000000001" data-title="a.pdf"><a href="/api/files/00000000-0000-4000-8000-000000000001">a.pdf</a></div>';
   const files = stateOf(cols(col(pdf), col("<p>B</p>")));
@@ -137,7 +138,7 @@ test("the tidying plugin fixes this person's changes, not other people's", async
   // Pasted into a column: flattened right away.
   const own = s.applyTransaction(s.tr.insert(at, inner)).state;
   assert.equal(hasNestedColumns(own.doc), false);
-  assert.deepEqual(shape(own.doc), [{ columns: [{ column: ["A", "x", "y"] }, { column: ["B"] }] }]);
+  assert.deepEqual(blockTree(own.doc), [{ columns: [{ column: ["A", "x", "y"] }, { column: ["B"] }] }]);
   // The same change from someone else (Yjs) stays as it came.
   const remote = s.applyTransaction(s.tr.insert(at, inner).setMeta(ySyncPluginKey, { isChangeOrigin: true })).state;
   assert.equal(hasNestedColumns(remote.doc), true);
@@ -158,7 +159,7 @@ test("Backspace in an empty column removes it; with one column left the blocks f
   });
   const merged = press(at(two, emptyAt));
   assert.equal(merged.done, true);
-  assert.deepEqual(shape(merged.state.doc), ["Vor", "A", "A2", "Nach"]);
+  assert.deepEqual(blockTree(merged.state.doc), ["Vor", "A", "A2", "Nach"]);
   assert.equal(merged.state.selection.$from.parent.textContent, "A2");
   // Three columns: the middle one goes, the others stay with their widths.
   const three = stateOf(cols(col("<p>A</p>", 25), col("<p></p>", 25), col("<p>C</p>", 50)));
@@ -167,7 +168,7 @@ test("Backspace in an empty column removes it; with one column left the blocks f
     if (n.type.name === "paragraph" && !n.content.size && middle < 0) middle = pos + 1;
   });
   const removed = press(at(three, middle));
-  assert.deepEqual(shape(removed.state.doc), [{ columns: [{ column: ["A"] }, { column: ["C"] }] }]);
+  assert.deepEqual(blockTree(removed.state.doc), [{ columns: [{ column: ["A"] }, { column: ["C"] }] }]);
   assert.deepEqual(columnShares(removed.state.doc.firstChild!).map(Math.round), [33, 67]);
   // Not in a column with text, nor outside columns.
   assert.equal(press(at(three, textPos(three.doc, "A"))).done, false);
@@ -192,7 +193,7 @@ test("columns are never nested by dropping beside a block or turning blocks into
   const target = documentBlocks(resized.doc).find((b) => b.node.textContent === "B" && b.node.type.name === "paragraph")!;
   const cBlock = documentBlocks(resized.doc).find((b) => b.node.textContent === "C")!;
   const added = resized.apply(columnBlocks(resized, [cBlock.pos], target.pos, "right"));
-  assert.deepEqual(shape(added.doc), [{ columns: [{ column: ["A"] }, { column: ["B"] }, { column: ["C"] }] }]);
+  assert.deepEqual(blockTree(added.doc), [{ columns: [{ column: ["A"] }, { column: ["B"] }, { column: ["C"] }] }]);
   assert.doesNotMatch(jsonHtml(added.doc.toJSON()), /data-width/);
 });
 
@@ -237,10 +238,10 @@ function editor(base: Uint8Array, client: number) {
   ydoc.clientID = client;
   Y.applyUpdate(ydoc, base);
   const type = ydoc.getXmlFragment("default");
-  const meta = { mapping: new Map(), isOMark: new Map() } as unknown as Parameters<typeof updateYFragment>[3];
+  const meta: Parameters<typeof updateYFragment>[3] = { mapping: new Map(), isOMark: new Map() };
   let state = EditorState.create({ schema, doc: yXmlFragmentToProseMirrorRootNode(type, schema) });
   const updates: Uint8Array[] = [];
-  ydoc.on("update", (update: Uint8Array, origin: unknown) => {
+  ydoc.on("update", (update, origin) => {
     if (origin !== "remote") updates.push(update);
   });
   return {
@@ -279,7 +280,7 @@ test("Yjs: two editors writing in different columns both keep their text", () =>
   b.receive(a.updates);
   assert.equal(a.html(), html);
   assert.equal(b.html(), html);
-  assert.deepEqual(shape(node(html)), ["Vor", { columns: [{ column: ["Links von A"] }, { column: ["Rechts von B", "Neu"] }] }]);
+  assert.deepEqual(blockTree(node(html)), ["Vor", { columns: [{ column: ["Links von A"] }, { column: ["Rechts von B", "Neu"] }] }]);
 });
 
 test("Yjs: one editor resizes while the other types – both changes stay, in any order", () => {

@@ -3,8 +3,10 @@
 // and as an HTML table (rich editors such as a Flowplan document). Values are
 // written as people read them in the table – names instead of ids, formatted
 // numbers and dates. Client-safe and pure.
+import { isCellNumber } from "@/modules/database-model/empty-value";
+import { z } from "zod";
 import { CSV_FORMULA, cellText } from "@/modules/shared/cell-text";
-import { fieldUnit, formatFieldDate, formatFieldNumber, formatTimestamp, formulaNumberFormat } from "@/modules/database-model/field-format";
+import { formatFieldDate, formatFieldNumber, formatTimestamp, formulaNumberFormat } from "@/modules/database-model/field-format";
 import { fileLabel, fileUrls } from "@/modules/database-model/file-cells";
 import { formatDuration } from "@/modules/shared/durations";
 import { LOCALE_TAG } from "@/modules/i18n/locale-tag";
@@ -32,17 +34,17 @@ export type ClipboardContext = {
 // spreadsheet, so they keep a leading "-" without an apostrophe.
 const NON_TEXT: Field["type"][] = ["number", "date", "checkbox", "created_at", "updated_at", "id", "progress", "time", "rollup"];
 
-const list = (value: unknown) => (Array.isArray(value) ? value : value === null || value === undefined || value === "" ? [] : [value]);
+const list = (value: Row["cells"][string]) => (Array.isArray(value) ? value : value === null || value === undefined || value === "" ? [] : [value]);
 
 // One cell as text, as the table shows it.
 // `formatted`: a formatted text property (#126) – copied as plain text.
-export function clipboardCell(field: Field, value: unknown, ctx: ClipboardContext, formatted = false): string {
+export function clipboardCell(field: Field, value: Row["cells"][string], ctx: ClipboardContext, formatted = false): string {
   if (formatted) return toPlain(cellText(value));
   switch (field.type) {
     case "checkbox":
       return value ? ctx.yes : ctx.no;
     case "number":
-      if (typeof value !== "number") return cellText(value);
+      if (!isCellNumber(value)) return cellText(value);
       return formatFieldNumber(value, field);
     case "date":
       return value ? formatFieldDate(value, field, ctx.zone) : "";
@@ -72,25 +74,21 @@ export function clipboardCell(field: Field, value: unknown, ctx: ClipboardContex
     case "sprint":
       return ctx.sprints?.find((s) => s.id === value)?.name || "";
     case "time":
-      return typeof value === "number" && value ? formatDuration(value) : "";
+      return isCellNumber(value) && value ? formatDuration(value) : "";
     case "progress":
-      return typeof value === "number" ? `${Math.round(value * 100)} %` : "";
+      return isCellNumber(value) ? `${Math.round(value * 100)} %` : "";
     case "rollup":
-      if (typeof value !== "number") return cellText(value);
+      if (!isCellNumber(value)) return cellText(value);
       return new Intl.NumberFormat(LOCALE_TAG, {
         maximumFractionDigits: 2,
-        ...(percentAggregate(field.aggregate) ? { style: "percent" as const } : {}),
+        ...(percentAggregate(field.aggregate) && { style: "percent" as const }),
       }).format(value);
     case "formula":
-      return typeof value === "number" && formulaNumberFormat(field) ? formatFieldNumber(value, field) : cellText(value);
+      return isCellNumber(value) && formulaNumberFormat(field) ? formatFieldNumber(value, field) : cellText(value);
     case "checklist":
       return list(value)
-        .map((item) =>
-          item && typeof item === "object"
-            ? `${(item as { done?: boolean }).done ? "[x]" : "[ ]"} ${String((item as { text?: unknown }).text ?? "")}`
-            : "",
-        )
-        .filter(Boolean)
+        .filter((item): item is { done?: unknown; text?: unknown } => z.util.isObject(item) || Array.isArray(item))
+        .map((item) => `${item.done ? "[x]" : "[ ]"} ${String(item.text ?? "")}`)
         .join("; ");
   }
   return cellText(value);
@@ -105,7 +103,7 @@ export function clipboardTable(fields: Field[], rows: Pick<Row, "cells">[], ctx:
     header: fields.map((f) => f.name),
     rows: rows.map((r) => fields.map((f) => clipboardCell(f, r.cells[f.id], ctx, isFormattedText(f, fields)))),
     numeric: rows.map((r) =>
-      fields.map((f) => NON_TEXT.includes(f.type) || (f.type === "formula" && typeof r.cells[f.id] === "number")),
+      fields.map((f) => NON_TEXT.includes(f.type) || (f.type === "formula" && isCellNumber(r.cells[f.id]))),
     ),
   };
 }

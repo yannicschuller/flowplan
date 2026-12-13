@@ -10,7 +10,8 @@
 // caret onto an older line. Keys are taken only while the chip shows and no
 // IME composes (Android keyboards, #916), and a pick waits for a running
 // composition to end before the text changes.
-import { useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useLayoutSync } from "@/modules/ui/ui/effects";
+import { useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import { Extension } from "@tiptap/core";
 import { Plugin } from "@tiptap/pm/state";
@@ -47,13 +48,16 @@ export class TaskDateSuggestController {
     if (!view || !wanted) return;
     const apply = (attempt: number) => {
       if (view.isDestroyed) return;
-      if (view.composing && attempt < 20) return void window.setTimeout(() => apply(attempt + 1), 50);
+      if (view.composing && attempt < 20) {
+        window.setTimeout(() => apply(attempt + 1), 50);
+        return;
+      }
       const now = taskDateAt(view.state, this.locale);
       if (!now || now.from !== wanted.from || now.hit.due !== wanted.hit.due || now.hit.repeat !== wanted.hit.repeat) return this.set(null);
       const task = view.state.doc.nodeAt(now.taskPos);
       if (task?.type.name !== "taskItem") return this.set(null);
       const tr = view.state.tr.delete(now.from, now.to);
-      tr.setNodeMarkup(now.taskPos, undefined, { ...task.attrs, due: now.hit.due, ...(now.hit.repeat ? { repeat: now.hit.repeat } : {}) });
+      tr.setNodeMarkup(now.taskPos, undefined, { ...task.attrs, due: now.hit.due, ...(!!now.hit.repeat && { repeat: now.hit.repeat }) });
       view.dispatch(tr.scrollIntoView());
       this.set(null);
       view.focus();
@@ -97,8 +101,8 @@ function taskDateExtension(controller: TaskDateSuggestController) {
           state: {
             init: () => null,
             apply: (tr, value) => {
-              const meta = tr.getMeta(taskDateKey);
-              if (meta !== undefined) return meta as TaskDateDismissed;
+              const meta: TaskDateDismissed | undefined = tr.getMeta(taskDateKey);
+              if (meta !== undefined) return meta;
               return value && tr.docChanged ? { ...value, from: tr.mapping.map(value.from) } : value;
             },
           },
@@ -140,8 +144,15 @@ function taskDateExtension(controller: TaskDateSuggestController) {
 // The extension for the editor and the chip to render next to it.
 export function useTaskDateSuggest() {
   const locale = useLocale();
-  const [controller] = useState(() => new TaskDateSuggestController());
-  controller.locale = locale;
+  const [controller] = useState(() => {
+    const initial = new TaskDateSuggestController();
+    initial.locale = locale;
+    return initial;
+  });
+  const controllerRef = useRef(controller);
+  useLayoutSync(() => {
+    controllerRef.current.locale = locale;
+  }, [locale]);
   const extension = useMemo(() => taskDateExtension(controller), [controller]);
   const suggestion = useSyncExternalStore(controller.subscribe, controller.get, () => null);
   return { extension, controller, suggestion };
@@ -160,16 +171,14 @@ export function TaskDateSuggest({ suggest }: { suggest: ReturnType<typeof useTas
 
 function TaskDateChip({ controller, suggestion, container }: { controller: TaskDateSuggestController; suggestion: TaskDateSuggestion; container: HTMLElement | null }) {
   const t = useT();
-  const box = useRef<HTMLButtonElement>(null);
   const { hit } = suggestion;
   const date = dueLabel(hit.due);
   const repeat = hit.rule ? taskRepeatText(hit.rule, t) : "";
   const label = [date, repeat].filter(Boolean).join(" · ");
   // Below the words (above when there is no room), placed through the
   // element's style object (strict CSP), as the emoji row.
-  useLayoutEffect(() => {
-    const el = box.current,
-      view = controller.view;
+  const placeChip = (el: HTMLButtonElement | null) => {
+    const view = controller.view;
     if (!el || !view || view.isDestroyed) return;
     let caret: { left: number; top: number; bottom: number };
     try {
@@ -180,10 +189,10 @@ function TaskDateChip({ controller, suggestion, container }: { controller: TaskD
     const place = placeAtCaret(caret, el.offsetHeight, popoverArea(el), { max: 60 });
     el.style.left = `${Math.max(8, Math.min(caret.left, window.innerWidth - el.offsetWidth - 8))}px`;
     el.style.top = `${place.top}px`;
-  });
+  };
   return createPortal(
     <button
-      ref={box}
+      ref={placeChip}
       type="button"
       className="task-date-suggest position-fixed z-400 inline-flex items-center gap-1.5 max-w-[min(22.5rem,calc(100vw-1rem))] py-1 pr-1.5 pl-2.5 [border:0] rounded-control [background:var(--bg)] text-foreground shadow-date-suggest text-md font-[550] whitespace-nowrap cursor-pointer origin-top-left animate-menu-in hover-any:[background:var(--hover)]"
       data-no-edge-swipe=""

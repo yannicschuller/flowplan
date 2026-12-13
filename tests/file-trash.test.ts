@@ -1,6 +1,7 @@
 // Deleting files from the media library (#164): into the trash, restored,
 // deleted for good with everything derived from them; unused files; rights.
 import { test } from "node:test";
+import { z } from "zod";
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
 import { existsSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
@@ -8,6 +9,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import * as Y from "yjs";
 import type { Identity, Page } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
+import { tcpAddress } from "./helpers/tcp-address";
 
 // A minimal S3 stand-in (path-style objects in memory), as in storage.test.ts.
 const objects = new Map<string, Buffer>();
@@ -17,21 +20,31 @@ const server = createServer((req, res) => {
   req.on("end", () => {
     const path = decodeURIComponent(req.url || "");
     const source = req.headers["x-amz-copy-source"];
-    if (req.method === "PUT" && typeof source === "string") {
+    if (req.method === "PUT" && source !== undefined && !Array.isArray(source)) {
       const body = objects.get(decodeURIComponent(source));
-      if (!body) return void res.writeHead(404).end();
+      if (!body) {
+        res.writeHead(404).end();
+        return undefined;
+      }
       objects.set(path, body);
-      return void res.writeHead(200).end("<CopyObjectResult/>");
+      res.writeHead(200).end("<CopyObjectResult/>");
+      return undefined;
     }
     if (req.method === "PUT") objects.set(path, Buffer.concat(chunks));
     if (req.method === "DELETE") objects.delete(path);
     if (req.method === "GET") {
       const url = new URL(req.url || "", "http://x");
-      if (url.searchParams.get("list-type") === "2")
-        return void res.writeHead(200).end("<ListBucketResult><IsTruncated>false</IsTruncated></ListBucketResult>");
+      if (url.searchParams.get("list-type") === "2") {
+        res.writeHead(200).end("<ListBucketResult><IsTruncated>false</IsTruncated></ListBucketResult>");
+        return undefined;
+      }
       const body = objects.get(path);
-      if (!body) return void res.writeHead(404).end();
-      return void res.writeHead(200).end(body);
+      if (!body) {
+        res.writeHead(404).end();
+        return undefined;
+      }
+      res.writeHead(200).end(body);
+      return undefined;
     }
     res.writeHead(200).end();
   });
@@ -40,7 +53,7 @@ await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
 server.unref();
 const dir = mkdtempSync(join(tmpdir(), "flowplan-file-trash-"));
 process.env.FLOWPLAN_DATA_DIR = dir;
-process.env.S3_ENDPOINT = `http://127.0.0.1:${(server.address() as { port: number }).port}`;
+process.env.S3_ENDPOINT = `http://127.0.0.1:${tcpAddress(server.address()).port}`;
 process.env.S3_BUCKET = "bucket";
 process.env.S3_ACCESS_KEY_ID = "key";
 process.env.S3_SECRET_ACCESS_KEY = "secret";
@@ -73,7 +86,7 @@ await run("INSERT INTO members VALUES(?,?,?)", wid, guest.id, "editor");
 await run("INSERT INTO workspace_guests(workspace_id,user_id) VALUES(?,?)", wid, guest.id);
 const team = (await bootstrap(owner, wid)).spaces[0].id;
 const page = async (title: string, kind = "document", actor = owner, spaceId = team) =>
-  ((await command(actor, { action: "page.create", workspaceId: wid, spaceId, title, kind })) as { id: string }).id;
+  createdResult(await command(actor, { action: "page.create", workspaceId: wid, spaceId, title, kind })).id;
 const uploads = join(dir, "uploads");
 mkdirSync(uploads, { recursive: true });
 async function file(pageId: string, name = "bild.png", mime = "image/png", actor = owner) {
@@ -84,14 +97,25 @@ async function file(pageId: string, name = "bild.png", mime = "image/png", actor
 }
 const object = (fid: string) => `/bucket/flowplan/uploads/${fid}`;
 const until = async (check: () => boolean, label: string) => {
-  for (let i = 0; i < 250; i++) {
-    if (check()) return;
-    await new Promise((r) => setTimeout(r, 20));
-  }
+  const reached = await new Promise<boolean>((resolve, reject) => {
+    let remaining = 250;
+    function poll() {
+      try {
+        if (remaining-- === 0) return resolve(false);
+        if (check()) return resolve(true);
+        setTimeout(poll, 20);
+      } catch (error) {
+        reject(error);
+      }
+    }
+    poll();
+  });
+  if (reached) return;
   assert.fail(`timed out: ${label}`);
 };
 const listed = async (as: Identity, options = {}) => (await mediaLibrary(as, wid, options)).items;
-const act = async (as: Identity, input: Record<string, unknown>) => (await command(as, input)) as Record<string, unknown>;
+const act = async <Input extends { action: string }>(as: Identity, input: Input) => await command(as, input);
+const fileCount = z.object({ files: z.number() });
 
 test("a deleted file goes to the trash, is no longer served, and comes back unchanged", async () => {
   const doc = await page("Bilder");
@@ -116,8 +140,9 @@ test("a deleted file goes to the trash, is no longer served, and comes back unch
   );
   assert.equal((await trashCounts(owner, wid)).files, 1);
   assert.ok(existsSync(join(uploads, fid)));
-  await new Promise((r) => setTimeout(r, 100));
-  assert.ok(objects.has(object(fid)));
+  const retained = Promise.withResolvers<boolean>();
+  setTimeout(() => retained.resolve(objects.has(object(fid))), 100);
+  assert.ok(await retained.promise);
   // Only once; the audit log has it.
   await assert.rejects(act(editor, { action: "file.delete", fileIds: [fid] }), { status: 404 });
   assert.ok(await one("SELECT 1 FROM audit WHERE action='file.trashed' AND resource_id=? AND actor_id=?", fid, editor.id));
@@ -169,7 +194,7 @@ test("deleting for good removes the upload, the bucket copy and everything deriv
     expired = await file(doc, "alt.png"),
     recent = await file(doc, "neu.png");
   await act(owner, { action: "file.delete", fileIds: [emptied] });
-  const result = (await act(owner, { action: "trash.empty", workspaceId: wid })) as { files: number };
+  const result = fileCount.parse(await act(owner, { action: "trash.empty", workspaceId: wid }));
   assert.equal(result.files, 1);
   assert.equal(await one("SELECT 1 FROM files WHERE id=?", emptied), undefined);
   await until(() => !existsSync(join(uploads, emptied)), "emptied upload removed");
@@ -211,7 +236,7 @@ test("files no current content refers to are marked unused; version history does
   const thread = id();
   await run("INSERT INTO inline_threads(id,page_id,anchor) VALUES(?,?,?)", thread, doc, "{}");
   await run("INSERT INTO inline_messages(id,thread_id,author_name,body) VALUES(?,?,?,?)", id(), thread, "O", `![](/api/files/${inThread})`);
-  const row = (await act(owner, { action: "row.create", pageId: table, cells: { title: "Eintrag" } })) as { id: string };
+  const row = createdResult(await act(owner, { action: "row.create", pageId: table, cells: { title: "Eintrag" } }));
   await run("UPDATE rows SET icon=? WHERE id=?", `/api/files/${inRecord}`, row.id);
   await run(
     "INSERT INTO row_documents(row_id,state,html,generation) VALUES(?,?,?,?)",
@@ -260,7 +285,7 @@ test("files no current content refers to are marked unused; version history does
   assert.deepEqual(before.items.map((i) => i.name), ["alt.png"]);
   assert.deepEqual(await act(owner, { action: "files.deleteUnused", workspaceId: wid, query: "alt" }), { ok: true, files: 1 });
   assert.ok(await one("SELECT 1 FROM files WHERE id=? AND deleted_at IS NOT NULL", onlyInVersion));
-  const result = (await act(owner, { action: "files.deleteUnused", workspaceId: wid })) as { files: number };
+  const result = fileCount.parse(await act(owner, { action: "files.deleteUnused", workspaceId: wid }));
   assert.ok(result.files >= 4);
   for (const fid of [inDoc, linked, shared, orphan]) assert.ok(await one("SELECT 1 FROM files WHERE id=? AND deleted_at IS NOT NULL", fid));
   for (const fid of [cover, inComment, inThread, onBoard, background, inRecord, inRecordDoc])
@@ -292,11 +317,11 @@ test("only people who may edit the page delete files; private files stay invisib
   await assert.rejects(act(guest, { action: "files.deleteUnused", workspaceId: wid }), { status: 403 });
   assert.equal((await listed(guest)).find((i) => i.id === fid)?.canDelete, false);
   // A read-only token neither.
-  await assert.rejects(act({ ...owner, apiScope: "read" } as Identity, { action: "file.delete", fileIds: [fid] }), { status: 403 });
+  await assert.rejects(act({ ...owner, apiScope: "read" }, { action: "file.delete", fileIds: [fid] }), { status: 403 });
   assert.ok(await one("SELECT 1 FROM files WHERE id=? AND deleted_at IS NULL", fid));
   // All or none: one file the person may not delete stops the whole batch.
   const mine = await file(doc, "meins.png");
-  const privateSpace = ((await command(owner, { action: "space.create", workspaceId: wid, name: "Privat", private: true })) as { id: string }).id;
+  const privateSpace = createdResult(await command(owner, { action: "space.create", workspaceId: wid, name: "Privat", private: true })).id;
   const secret = await file(await page("Geheim", "document", owner, privateSpace), "geheim.png");
   assert.ok(!(await listed(editor)).some((i) => i.id === secret));
   await assert.rejects(act(editor, { action: "file.delete", fileIds: [mine, secret] }), { status: 404 });
@@ -369,7 +394,7 @@ test("a replaced cover is unused in the cover dialog's list and goes to the tras
 });
 
 test("end-to-end encrypted spaces: never marked unused, never removed as unused (#396)", async () => {
-  const space = ((await command(owner, { action: "space.create", workspaceId: wid, name: "Tresor" })) as { id: string }).id;
+  const space = createdResult(await command(owner, { action: "space.create", workspaceId: wid, name: "Tresor" })).id;
   const doc = await page("Verschlüsselt", "document", owner, space);
   const fid = await file(doc, "alt.png");
   await run("UPDATE spaces SET encrypted=1 WHERE id=?", space);

@@ -4,7 +4,7 @@
 // is switched off (the dialog said how many records lose people).
 import { all, run } from "@/modules/platform/db";
 import { multiPersonSwitchedOff, multiPersonSwitchedOn, personCell, personIds } from "@/modules/database-model/person-values";
-import type { Field } from "@/modules/shared/types";
+import type { Field, Row } from "@/modules/shared/types";
 
 export async function convertPersonValues(pageId: string, before: Field[], after: Field[]) {
   const off = multiPersonSwitchedOff(after, before),
@@ -13,7 +13,7 @@ export async function convertPersonValues(pageId: string, before: Field[], after
   const changes = [...off.map((id) => ({ id, multi: false })), ...on.map((id) => ({ id, multi: true }))];
   for (const table of ["rows", "row_templates"] as const)
     for (const row of await all<{ id: string; cells: string }>(`SELECT id,cells FROM ${table} WHERE page_id=?`, pageId)) {
-      const cells = JSON.parse(row.cells || "{}") as Record<string, unknown>;
+      const cells: Row["cells"] = JSON.parse(row.cells || "{}");
       let changed = false;
       for (const { id, multi } of changes) {
         if (!(id in cells)) continue;

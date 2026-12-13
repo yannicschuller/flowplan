@@ -62,14 +62,14 @@ function Segmented<V extends string>({
 
 // The names and hints of the filters' choices.
 function filterTexts(t: (de: string, en: string) => string) {
-  const rangeNames: Record<DueRange, [string, string]> = {
+  const rangeNames = {
     any: [t("Beliebig", "Any date"), t("Mit und ohne Datum", "With or without a date")],
     overdue: [t("Überfällig", "Overdue"), t("Fällig vor heute und noch offen", "Due before today and still open")],
     today: [t("Heute", "Today"), t("Heute fällig, dazu alles Überfällige", "Due today, plus everything overdue")],
     week: [t("Nächste 7 Tage", "Next 7 days"), t("Bis in 7 Tagen fällig, dazu alles Überfällige", "Due within 7 days, plus everything overdue")],
     dated: [t("Mit Datum", "With a date"), t("Alles mit Fälligkeit", "Everything with a due date")],
     undated: [t("Ohne Datum", "No date"), t("Alles ohne Fälligkeit", "Everything without a due date")],
-  };
+  } satisfies Record<DueRange, [string, string]>;
   const sourceOptions: [TaskSource, string, string][] = [
     ["all", t("Alle", "All"), t("Aufgaben aus Dokumenten und Einträge aus Datenbanken", "Tasks from documents and records from databases")],
     ["documents", t("Dokumente", "Documents"), t("Aufgaben mit Kästchen in Dokumenten, Journalen und deiner Seite „Aufgaben“", "Tasks with a checkbox in documents, journals and your page “Tasks”")],
@@ -150,7 +150,7 @@ export function MyTasksFilterRow({
   // The filters that differ from the default: the count on "Filter" and
   // the chips below the row, each with its text and how it goes.
   const active = activeTaskFilters({ everywhere, source, person, range, done, unassigned, database, query, records: wantRecords });
-  const chipOf: Record<TaskFilterKey, () => [string, () => void]> = {
+  const chipOf = {
     scope: () => [t("Alle Arbeitsbereiche", "All workspaces"), () => onScope("here")],
     source: () => [t(`Quelle: ${nameOf(sourceOptions, source)}`, `Source: ${nameOf(sourceOptions, source)}`), () => onFilters({ source: "all" })],
     person: () => [t(`Person: ${nameOf(personOptions, person)}`, `Person: ${nameOf(personOptions, person)}`), () => onFilters({ person: "mine" })],
@@ -159,7 +159,7 @@ export function MyTasksFilterRow({
     unassigned: () => [t("Ohne Person aus meinen Seiten", "Unassigned from my pages"), () => onUnassigned(false)],
     database: () => [t(`Datenbank: ${databaseName(database)}`, `Database: ${databaseName(database)}`), () => onDatabase("")],
     query: () => [t(`Suche: „${query.trim()}“`, `Search: “${query.trim()}”`), () => onQuery("")],
-  };
+  } satisfies Record<TaskFilterKey, () => [string, () => void]>;
   // A removed chip hands the focus to the one now in its place, the last
   // one or "Filter", so the keyboard does not land on the page.
   const refocus = (index: number) =>
@@ -332,7 +332,7 @@ export function MyTasksFilterRow({
               <button
                 key={key}
                 type="button"
-                className="toolbar-chip my-tasks-active-filter inline-flex items-center gap-1.5 max-w-[16.25rem] [&>span]:overflow-hidden [&>span]:text-ellipsis [&>span]:whitespace-nowrap [&>svg]:flex-none [&>svg]:text-muted-foreground [&:hover>svg]:text-foreground tasks-touch:h-10"
+                className="toolbar-chip my-tasks-active-filter inline-flex items-center gap-1.5 max-w-65 [&>span]:overflow-hidden [&>span]:text-ellipsis [&>span]:whitespace-nowrap [&>svg]:flex-none [&>svg]:text-muted-foreground [&:hover>svg]:text-foreground tasks-touch:h-10"
                 aria-label={t(`Filter entfernen: ${text}`, `Remove filter: ${text}`)}
                 disabled={key === "unassigned" && unassignedBusy}
                 onClick={() => {

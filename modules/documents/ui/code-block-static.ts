@@ -54,8 +54,10 @@ export function enhanceCodeBlock(code: HTMLElement, isUnmounted: () => boolean) 
   // Plain text until the language's grammar has loaded.
   draw(renderCode(text, null));
   if (numbered) pre.dataset.lineNumbers = "true";
-  void loadLanguage(language).then((highlighted) => {
+  loadLanguage(language).then((highlighted) => {
     if (highlighted && !isUnmounted() && code.isConnected) draw(renderCode(text, language));
+  }).catch(() => {
+    if (!isUnmounted() && code.isConnected) draw(renderCode(text, null));
   });
   // Already set up (the same root drawn again): its preview starts again.
   const again = started.get(pre);

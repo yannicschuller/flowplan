@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { createdResult } from "../helpers/created-result";
 
 // The favourites' digit shortcut: holding Ctrl + Alt (⌥ ⌘ on the Mac)
 // shows numbers beside the first nine entries of "Favoriten", Ctrl + Alt +
@@ -9,7 +10,7 @@ const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
 
 async function setUp(page: Page) {
   await page.request.post("/api/auth/demo", { headers: { origin } });
-  const command = async (data: Record<string, unknown>) => {
+  const command = async <Input extends { action: string }>(data: Input) => {
     const response = await page.request.post("/api/command", { headers: { origin }, data });
     expect(response.ok(), await response.text()).toBe(true);
     return response.json();
@@ -20,7 +21,7 @@ async function setUp(page: Page) {
   const stamp = Date.now();
   const ids: string[] = [];
   for (const title of [`Favorit A ${stamp}`, `Favorit B ${stamp}`]) {
-    const id = (await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title, kind: "document" })).id as string;
+    const id = createdResult(await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title, kind: "document" })).id;
     await command({ action: "favorite", pageId: id, value: true });
     ids.push(id);
   }

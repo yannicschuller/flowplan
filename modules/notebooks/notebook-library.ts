@@ -18,10 +18,12 @@
 // storage), so sheets keep their pictures and paper when a sticker or
 // template is deleted, and share links, publications, copies and exports
 // treat them like every other file of the page.
+import { isOneOf } from "@/modules/shared/is-one-of";
 import { PDFDocument } from "pdf-lib";
 import { z } from "zod";
-import { and, count, desc, eq, inArray, isNull, sql } from "drizzle-orm";
+import { and, count, desc, eq, getTableColumns, inArray, isNull, sql } from "drizzle-orm";
 import { id } from "@/modules/platform/db";
+import type { CommandRunner } from "@/modules/platform/command-runner";
 import { orm } from "@/modules/platform/orm";
 import { filesTable } from "@/modules/platform/db-schema/files";
 import { usersTable } from "@/modules/platform/db-schema/users";
@@ -64,7 +66,7 @@ const PX = 0.75;
 
 // A notebook page the person writes on (pictures, stickers and paper go
 // onto it): editable, unlocked, journal PIN entered, not end-to-end encrypted.
-export async function notebookForWriting(user: Identity, pageId: unknown) {
+export async function notebookForWriting(user: Identity, pageId: Parameters<typeof uuid.parse>[0]) {
   const page = await requirePage(user, uuid.parse(pageId), true);
   await requireUnlocked(user, page);
   if (page.kind !== "notebook") throw new HttpError(400, "Kein Notizbuch.");
@@ -72,7 +74,7 @@ export async function notebookForWriting(user: Identity, pageId: unknown) {
   if (await isEncryptedPage(page)) throw new HttpError(409, "Für verschlüsselte Seiten nicht verfügbar.");
   return page;
 }
-async function notebookForReading(user: Identity, pageId: unknown) {
+async function notebookForReading(user: Identity, pageId: Parameters<typeof uuid.parse>[0]) {
   const page = await requirePage(user, uuid.parse(pageId));
   await requireUnlocked(user, page);
   if (page.kind !== "notebook") throw new HttpError(400, "Kein Notizbuch.");
@@ -85,19 +87,25 @@ const PICTURE_TYPES = ["image/png", "image/jpeg", "image/webp", "image/gif", "im
 export type NotebookPicture = { id: string; name: string; mime: string; url: string; width: number | null; height: number | null };
 // The pictures attached to the notebook page that this person may see
 // (not in the trash; files of hidden records never apply here).
-export async function notebookPictures(user: Identity, pageId: unknown): Promise<NotebookPicture[]> {
+export async function notebookPictures(user: Identity, pageId: Parameters<typeof uuid.parse>[0]): Promise<NotebookPicture[]> {
   const page = await notebookForReading(user, pageId);
   if (await isEncryptedPage(page)) return [];
   const hidden = await hiddenFileIds(user, page);
   const rows = await orm
-    .select({ id: filesTable.id, name: filesTable.name, mime: filesTable.mime, w: filesTable.width, h: filesTable.height })
+    .select({
+      id: filesTable.id,
+      name: sql<NotebookPicture["name"]>`${filesTable.name}`,
+      mime: sql<NotebookPicture["mime"]>`${filesTable.mime}`,
+      w: filesTable.width,
+      h: filesTable.height,
+    })
     .from(filesTable)
     .where(and(eq(filesTable.page_id, page.id), isNull(filesTable.deleted_at), inArray(filesTable.mime, PICTURE_TYPES)))
     .orderBy(desc(filesTable.created_at), desc(filesTable.seq))
     .limit(500);
   return rows
     .filter((f) => !hidden.has(f.id))
-    .map((f) => ({ id: f.id, name: f.name as string, mime: f.mime as string, url: `/api/files/${f.id}`, width: f.w ?? null, height: f.h ?? null }));
+    .map((f) => ({ id: f.id, name: f.name, mime: f.mime, url: `/api/files/${f.id}`, width: f.w ?? null, height: f.h ?? null }));
 }
 
 // A copy of bytes as an attachment of the page – or the attachment that
@@ -134,7 +142,8 @@ export type StickerEntry = { id: string; name: string; kind: "image" | "ink"; wi
 
 const parseItems = (json: string | null): InkItem[] => {
   try {
-    return (JSON.parse(json || "[]") as unknown[]).map(cleanItem).filter((i): i is InkItem => !!i);
+    const items: unknown = JSON.parse(json || "[]");
+    return Array.isArray(items) ? items.map(cleanItem).filter((i): i is InkItem => !!i) : [];
   } catch {
     return [];
   }
@@ -148,16 +157,16 @@ function stickerEntry(row: StickerRow): StickerEntry {
     width: row.width,
     height: row.height,
     url: ink ? null : `/api/notebook-library/${row.id}`,
-    ...(ink ? { items: parseItems(row.items) } : {}),
+    ...(ink && { items: parseItems(row.items) }),
   };
 }
-async function ownSticker(user: Identity, stickerId: unknown) {
+async function ownSticker(user: Identity, stickerId: Parameters<typeof uuid.parse>[0]) {
   const row = await stickerOf(and(eq(notebookStickersTable.id, uuid.parse(stickerId)), eq(notebookStickersTable.user_id, user.id)));
   if (!row) throw new HttpError(404, "Sticker nicht gefunden.");
   await requireMember(user, row.workspace_id);
   return row;
 }
-export async function listStickers(user: Identity, pageId: unknown) {
+export async function listStickers(user: Identity, pageId: Parameters<typeof uuid.parse>[0]) {
   const page = await notebookForReading(user, pageId);
   await requireMember(user, page.workspace_id);
   return (
@@ -184,8 +193,9 @@ async function roomForSticker(user: Identity, workspaceId: string, bytes: number
 }
 // Ink as a sticker: its items moved to the top left (0, 0). Pictures of
 // files are left out (their file belongs to a page); built-in stickers stay.
-export function stickerInk(raw: unknown): { items: InkItem[]; width: number; height: number } {
-  const list = z.array(z.unknown()).min(1).max(NOTEBOOK_LIBRARY_LIMITS.stickerItems).parse(raw);
+const stickerItems = z.array(z.unknown()).min(1).max(NOTEBOOK_LIBRARY_LIMITS.stickerItems);
+export function stickerInk(raw: Parameters<typeof stickerItems.parse>[0]) {
+  const list = stickerItems.parse(raw);
   // Without recording marks: a sticker is placed anywhere, any time.
   const items = withoutRec(list.map(cleanItem).filter((i): i is InkItem => !!i && !(i.type === "image" && i.file)));
   const box = unionBox(items.map(itemBounds));
@@ -194,7 +204,7 @@ export function stickerInk(raw: unknown): { items: InkItem[]; width: number; hei
   return { items: moved, width: r2(Math.max(1, box.w)), height: r2(Math.max(1, box.h)) };
 }
 // "Save as sticker": a picture of the notebook page (fileId) or ink items.
-export async function saveSticker(user: Identity, b: Record<string, unknown>) {
+export async function saveSticker(user: Identity, b: Parameters<CommandRunner>[1]) {
   const page = await notebookForReading(user, b.pageId);
   await requireMember(user, page.workspace_id);
   if (user.apiScope === "read") throw new HttpError(403, "Dieses API-Token darf nur lesen.");
@@ -209,7 +219,7 @@ export async function saveSticker(user: Identity, b: Record<string, unknown>) {
       .where(and(eq(filesTable.id, fileId), eq(filesTable.page_id, page.id), isNull(filesTable.deleted_at)))
       .limit(1);
     if (!file || (await hiddenFileIds(user, page)).has(file.id)) throw new HttpError(404, "Datei fehlt.");
-    if (!(STICKER_IMAGE_TYPES as readonly (string | null)[]).includes(file.mime)) throw new HttpError(400, "Bitte PNG, JPEG, GIF oder WebP verwenden.");
+    if (!isOneOf(STICKER_IMAGE_TYPES, file.mime)) throw new HttpError(400, "Bitte PNG, JPEG, GIF oder WebP verwenden.");
     if (Number(file.size) > NOTEBOOK_LIBRARY_LIMITS.stickerBytes) throw new HttpError(413, "Das Bild ist zu groß für einen Sticker (höchstens 5 MB).");
     const data = await readUpload(file.id);
     const info = imageInfo(data);
@@ -220,7 +230,7 @@ export async function saveSticker(user: Identity, b: Record<string, unknown>) {
       workspace_id: page.workspace_id,
       user_id: user.id,
       name,
-      mime: file.mime as string,
+      mime: file.mime,
       data,
       items: null,
       width: info.width,
@@ -247,19 +257,19 @@ export async function saveSticker(user: Identity, b: Record<string, unknown>) {
   }
   return stickerEntry((await stickerOf(eq(notebookStickersTable.id, stickerId)))!);
 }
-export async function renameSticker(user: Identity, b: Record<string, unknown>) {
+export async function renameSticker(user: Identity, b: Parameters<CommandRunner>[1]) {
   const row = await ownSticker(user, b.stickerId);
   await orm.update(notebookStickersTable).set({ name: nameSchema.parse(b.name) }).where(eq(notebookStickersTable.id, row.id));
   return { ok: true };
 }
-export async function deleteSticker(user: Identity, b: Record<string, unknown>) {
+export async function deleteSticker(user: Identity, b: Parameters<CommandRunner>[1]) {
   const row = await ownSticker(user, b.stickerId);
   await orm.delete(notebookStickersTable).where(eq(notebookStickersTable.id, row.id));
   return { ok: true };
 }
 // A sticker onto a notebook page: pictures become an attachment of the page
 // (a copy), ink comes back as items to place.
-export async function insertSticker(user: Identity, b: Record<string, unknown>) {
+export async function insertSticker(user: Identity, b: Parameters<CommandRunner>[1]) {
   const page = await notebookForWriting(user, b.pageId);
   const row = await ownSticker(user, b.stickerId);
   if (row.workspace_id !== page.workspace_id) throw new HttpError(404, "Sticker nicht gefunden.");
@@ -271,43 +281,35 @@ export async function insertSticker(user: Identity, b: Record<string, unknown>) 
 
 // ---- Paper templates ----
 
-type TemplateRow = {
-  id: string;
-  workspace_id: string;
-  name: string;
-  kind: "image" | "pdf";
-  mime: string;
-  data: Uint8Array;
-  width: number;
-  height: number;
-  fit: PaperFit;
-  created_by: string | null;
-  created_at: number;
+const templateColumns = {
+  ...getTableColumns(notebookTemplatesTable),
+  kind: sql<TemplateEntry["kind"]>`${notebookTemplatesTable.kind}`,
+  fit: sql<PaperFit>`${notebookTemplatesTable.fit}`,
 };
 // A whole template (with its bytes).
 const templateOf = async (where: ReturnType<typeof and>) =>
-  (await orm.select().from(notebookTemplatesTable).where(where).limit(1))[0] as TemplateRow | undefined;
+  (await orm.select(templateColumns).from(notebookTemplatesTable).where(where).limit(1))[0];
 export type TemplateEntry = { id: string; name: string; kind: "image" | "pdf"; width: number; height: number; fit: PaperFit; url: string; author: string; canEdit: boolean };
 
-async function mayManage(user: Identity, row: Pick<TemplateRow, "workspace_id" | "created_by">) {
+async function mayManage(user: Identity, row: Pick<typeof notebookTemplatesTable.$inferSelect, "workspace_id" | "created_by">) {
   const role = await requireMember(user, row.workspace_id);
   if (await isGuest(user, row.workspace_id)) return false;
   return row.created_by === user.id || role === "owner";
 }
-export async function listTemplates(user: Identity, pageId: unknown): Promise<TemplateEntry[]> {
+export async function listTemplates(user: Identity, pageId: Parameters<typeof uuid.parse>[0]): Promise<TemplateEntry[]> {
   const page = await notebookForReading(user, pageId);
   await requireMember(user, page.workspace_id);
   const t = notebookTemplatesTable;
-  const rows = (await orm
+  const rows = await orm
     .select({
       id: t.id,
       workspace_id: t.workspace_id,
       name: t.name,
-      kind: t.kind,
+      kind: templateColumns.kind,
       mime: t.mime,
       width: t.width,
       height: t.height,
-      fit: t.fit,
+      fit: templateColumns.fit,
       created_by: t.created_by,
       created_at: t.created_at,
       author: usersTable.name,
@@ -315,7 +317,7 @@ export async function listTemplates(user: Identity, pageId: unknown): Promise<Te
     .from(t)
     .leftJoin(usersTable, eq(usersTable.id, t.created_by))
     .where(eq(t.workspace_id, page.workspace_id))
-    .orderBy(sql`lower(${t.name})`, t.created_at)) as (Omit<TemplateRow, "data"> & { author: string | null })[];
+    .orderBy(sql`lower(${t.name})`, t.created_at);
   const out: TemplateEntry[] = [];
   for (const row of rows)
     out.push({
@@ -358,7 +360,7 @@ export async function createTemplate(user: Identity, input: { pageId: unknown; n
   const maxUpload = Math.min(NOTEBOOK_LIBRARY_LIMITS.templateBytes, (await maxUploadMbFor(user)) * 1024 * 1024);
   if (input.file.bytes.length > maxUpload) throw new HttpError(413, `Maximal ${Math.round(maxUpload / 1024 / 1024)} MB pro Vorlage.`);
   const mime = verifiedMime(input.file.type, input.file.bytes);
-  if (!(TEMPLATE_TYPES as readonly string[]).includes(mime)) throw new HttpError(400, "Bitte ein Bild (PNG, JPEG, WebP) oder ein PDF wählen.");
+  if (!isOneOf(TEMPLATE_TYPES, mime)) throw new HttpError(400, "Bitte ein Bild (PNG, JPEG, WebP) oder ein PDF wählen.");
   let data: Buffer, width: number, height: number;
   const kind = mime === "application/pdf" ? "pdf" : "image";
   if (kind === "pdf") ({ data, width, height } = await pdfTemplatePage(input.file.bytes, Number(input.pdfPage ?? 1)));
@@ -376,7 +378,7 @@ export async function createTemplate(user: Identity, input: { pageId: unknown; n
   await enforceUserStorage(user, data.length);
   const templateId = id();
   const name = nameSchema.catch(sanitizeFileName(input.file.name).replace(/\.[^.]+$/, "").slice(0, 120) || "Vorlage").parse(input.name);
-  const fit = PAPER_FITS.includes(input.fit as PaperFit) ? (input.fit as PaperFit) : "stretch";
+  const fit = isOneOf(PAPER_FITS, input.fit) ? input.fit : "stretch";
   await orm.insert(notebookTemplatesTable).values({
     id: templateId,
     workspace_id: page.workspace_id,
@@ -392,7 +394,7 @@ export async function createTemplate(user: Identity, input: { pageId: unknown; n
   });
   return (await listTemplates(user, page.id)).find((t) => t.id === templateId)!;
 }
-async function managedTemplate(user: Identity, templateId: unknown) {
+async function managedTemplate(user: Identity, templateId: Parameters<typeof uuid.parse>[0]) {
   const [row] = await orm
     .select({ id: notebookTemplatesTable.id, workspace_id: notebookTemplatesTable.workspace_id, created_by: notebookTemplatesTable.created_by })
     .from(notebookTemplatesTable)
@@ -402,14 +404,14 @@ async function managedTemplate(user: Identity, templateId: unknown) {
   if (!(await mayManage(user, row))) throw new HttpError(403, "Nur wer die Vorlage angelegt hat oder ein Besitzer darf sie ändern.");
   return row;
 }
-export async function updateTemplate(user: Identity, b: Record<string, unknown>) {
+export async function updateTemplate(user: Identity, b: Parameters<CommandRunner>[1]) {
   const row = await managedTemplate(user, b.templateId);
   if (b.name !== undefined) await orm.update(notebookTemplatesTable).set({ name: nameSchema.parse(b.name) }).where(eq(notebookTemplatesTable.id, row.id));
   if (b.fit !== undefined) await orm.update(notebookTemplatesTable).set({ fit: z.enum(PAPER_FITS).parse(b.fit) }).where(eq(notebookTemplatesTable.id, row.id));
   return { ok: true };
 }
 // Sheets that use the template keep their copy on the page.
-export async function deleteTemplate(user: Identity, b: Record<string, unknown>) {
+export async function deleteTemplate(user: Identity, b: Parameters<CommandRunner>[1]) {
   const row = await managedTemplate(user, b.templateId);
   await orm.delete(notebookTemplatesTable).where(eq(notebookTemplatesTable.id, row.id));
   return { ok: true };
@@ -418,7 +420,7 @@ export async function deleteTemplate(user: Identity, b: Record<string, unknown>)
 // The paper image to store: a template chosen in the dialog becomes a copy
 // on the page (one copy per template and page, reused while it is there);
 // a file must be an attachment of the page. null: no own paper.
-export async function resolvePaperImage(user: Identity, page: Page, raw: unknown): Promise<PaperImage | null | undefined> {
+export async function resolvePaperImage(user: Identity, page: Page, raw: Parameters<typeof cleanPaperImage>[0]): Promise<PaperImage | null | undefined> {
   if (raw === undefined) return undefined;
   if (raw === null) return null;
   const image = cleanPaperImage(raw);
@@ -437,7 +439,7 @@ export async function resolvePaperImage(user: Identity, page: Page, raw: unknown
   await requireMember(user, row.workspace_id);
   const content = Buffer.from(row.data);
   const fileId = await attach(user, page, { name: sanitizeFileName(`${row.name}.${extension(row.mime)}`, "vorlage"), mime: row.mime, content });
-  return { file: fileId, template: row.id, name: row.name, kind: row.kind, width: row.width, height: row.height, fit: raw && typeof raw === "object" && "fit" in raw ? image.fit : row.fit };
+  return { file: fileId, template: row.id, name: row.name, kind: row.kind, width: row.width, height: row.height, fit: (z.util.isObject(raw) || Array.isArray(raw)) && "fit" in raw ? image.fit : row.fit };
 }
 
 // The bytes of a sticker or template for its picture in the panels

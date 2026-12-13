@@ -4,6 +4,7 @@
 // their gaps, and no value of a node's settings ever goes in.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import type { WorkflowMeta } from "../modules/marketplace/marketplace-workflow-meta";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -36,12 +37,12 @@ test("official workflow packages: meta with exactly the node types used, gaps in
   for (const pkg of packages) {
     const entries = await readZip(pkg.bytes, { foreign: true });
     const workflow = JSON.parse(entries.get("payload/workflow.json")!.toString());
-    const meta = JSON.parse(entries.get(WORKFLOW_META_PATH)!.toString());
+    const meta: WorkflowMeta = JSON.parse(entries.get(WORKFLOW_META_PATH)!.toString());
     assert.equal(meta.format, "flowplan.workflow-meta");
     assert.equal(meta.version, 1);
     const used = [...new Set(workflow.graph.nodes.map((n: { type: string }) => n.type))].sort();
     assert.deepEqual(Object.keys(meta.nodes).sort(), used, pkg.file);
-    for (const [type, n] of Object.entries(meta.nodes) as [string, { name: { de: string; en: string }; icon: string; group: string; ai?: boolean }][]) {
+    for (const [type, n] of Object.entries(meta.nodes)) {
       assert.ok(n.name.de && n.name.en, `${pkg.file} ${type}`);
       assert.match(n.icon, PATH_DATA);
       assert.equal(n.group, NODE_TYPES.find((s) => s.type === type)!.category);
@@ -49,12 +50,12 @@ test("official workflow packages: meta with exactly the node types used, gaps in
     }
     // The gaps the import asks for (modules/marketplace/marketplace-package.ts), each with an English label.
     const parsed = await readPackage(pkg.bytes);
-    assert.deepEqual(meta.gaps.map((g: { id: string }) => g.id).sort(), parsed.payload.kind === "workflow" ? parsed.payload.gaps.map((g) => g.id).sort() : null, pkg.file);
+    assert.deepEqual(meta.gaps.map((g) => g.id).sort(), parsed.payload.kind === "workflow" ? parsed.payload.gaps.map((g) => g.id).sort() : null, pkg.file);
     for (const g of meta.gaps) {
       assert.ok(g.label.de && g.label.en, `${pkg.file} ${g.id}`);
       assert.ok(JSON.stringify(workflow.graph).includes(`$ask:${g.id}`), `${pkg.file}: gap ${g.id} is used`);
     }
-    assert.ok(meta.gaps.some((g: { label: { de: string; en: string } }) => g.label.de !== g.label.en), `${pkg.file}: English labels`);
+    assert.ok(meta.gaps.some((g) => g.label.de !== g.label.en), `${pkg.file}: English labels`);
   }
 });
 
@@ -79,7 +80,7 @@ test("meta never holds a setting's value; reference gaps without people's names"
       "22222222-2222-4222-8222-222222222222": { kind: "database" as const, title: "Aufgaben", fields: [{ id: "f_used", name: "Status", type: "select" }, { id: "f_unused", name: "Geheim", type: "text" }] },
     },
   };
-  (graph.nodes[2].config as Record<string, unknown>).values = { f_used: "x" };
+  graph.nodes[2].config.values = { f_used: "x" };
   const meta = workflowMeta(graph, referenceGaps(data, graph));
   const text = JSON.stringify(meta);
   for (const value of ["dummy-token-000", "pw=dummy", "hooks.example.com", "Hallo", "Erika", "Geheim", "Rufen"]) assert.ok(!text.includes(value), value);

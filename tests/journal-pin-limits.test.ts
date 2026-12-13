@@ -6,19 +6,21 @@
 // refuses (modules/platform/db.ts refuseKeeping), and parallel attempts take turns.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { rejectionStatus } from "./helpers/rejection";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Identity } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-journal-pin-limits-"));
 const { run, id, one } = await import("../modules/platform/db");
 const { createWorkspace } = await import("../modules/workspaces/seed");
 const api = await import("../modules/api/api");
 
-async function account(name: string) {
+async function account(name: string): Promise<Identity> {
   const uid = id();
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${name}@example.test`);
-  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" } as Identity;
+  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" };
 }
 const owner = await account("Olga"),
   editor = await account("Eddi"),
@@ -26,18 +28,18 @@ const owner = await account("Olga"),
 const wid = await createWorkspace(owner.id, "Firma");
 await run("INSERT INTO members VALUES(?,?,?)", wid, editor.id, "editor");
 await run("INSERT INTO members VALUES(?,?,?)", wid, writer.id, "editor");
-const act = async (input: Record<string, unknown>, as = owner) => (await api.command(as, input)) as { id: string };
-const status = async (fn: () => unknown) => {
+const act = async <Input extends { action: string }>(input: Input, as = owner) => await api.command(as, input);
+const status = async <T>(fn: () => T) => {
   try {
     await fn();
     return 200;
   } catch (e) {
-    return (e as { status?: number }).status ?? String(e);
+    return rejectionStatus(e) ?? "Missing rejection status";
   }
 };
-const team = ((await api.bootstrap(owner, wid)) as { spaces: { id: string }[] }).spaces[0].id;
+const team = (await api.bootstrap(owner, wid)).spaces[0].id;
 async function lockedJournal(title: string) {
-  const journal = (await act({ action: "page.create", workspaceId: wid, spaceId: team, title, kind: "journal" }, writer)).id;
+  const journal = createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: team, title, kind: "journal" }, writer)).id;
   await act({ action: "journal.lock", pageId: journal, pin: "135790" }, writer);
   return journal;
 }

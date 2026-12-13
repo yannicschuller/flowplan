@@ -9,6 +9,7 @@
 //   details (page properties) → the page's properties, the table stays
 //   detailssummary (report) → sub-page list (depth 3) filtered by the label
 import { attr, byTag, children, esc, find, hasClass, isElement, text, type ChildNode, type Element } from "./html";
+import { importLookup } from "./types";
 import type { FrontmatterValue } from "../frontmatter";
 
 export type MacroParam = (name: string) => string;
@@ -26,7 +27,7 @@ export function subPagesHtml(param: MacroParam, fixed: { depth?: number; tag?: s
   const asked = param("all") === "true" ? 3 : Number(param("depth"));
   const depth = fixed.depth ?? (asked >= 3 ? 3 : asked === 2 ? 2 : 1);
   const sort = { title: "title", modified: "updated" }[param("sort").toLowerCase()] || "tree";
-  return `<div data-sub-pages="${esc(JSON.stringify({ depth, sort, ...(fixed.tag ? { tag: fixed.tag } : {}) }))}"></div>`;
+  return `<div data-sub-pages="${esc(JSON.stringify({ depth, sort, ...(!!fixed.tag && { tag: fixed.tag }) }))}"></div>`;
 }
 export function recentHtml(param: MacroParam) {
   const max = Number(param("max")) || 15;
@@ -34,9 +35,9 @@ export function recentHtml(param: MacroParam) {
   const scope = /@all|\*/.test(param("spaces") || param("spaceKeys")) ? "workspace" : "space";
   return `<div data-recent-pages="${esc(JSON.stringify({ scope, limit, journal: false }))}"></div>`;
 }
-const COLOURS: Record<string, string> = { grey: "gray", gray: "gray", red: "red", yellow: "yellow", green: "green", blue: "blue", purple: "purple" };
+const COLOURS = { grey: "gray", gray: "gray", red: "red", yellow: "yellow", green: "green", blue: "blue", purple: "purple" };
 export function statusHtml(title: string, colour: string) {
-  const color = COLOURS[colour.trim().toLowerCase()] || "gray";
+  const color = importLookup(COLOURS, colour.trim().toLowerCase()) || "gray";
   return `<span data-status-badge="${color}">${esc(title.trim() || colour.trim() || "Status")}</span>`;
 }
 // The label a page properties report lists: its `label` parameter or the
@@ -68,8 +69,8 @@ export function pagePropertiesOf(containers: Element[]): Record<string, Frontmat
     const rows = find(table, byTag("tr")).map((tr) => children(tr).filter((c) => c.name === "th" || c.name === "td"));
     const headed = rows.length >= 2 && rows[0].length > 1 && rows[0].every((c) => c.name === "th") && !rows[1].some((c) => c.name === "th");
     const pairs: [Element, Element][] = headed
-      ? rows[0].map((head, i) => [head, rows[1][i]] as [Element, Element]).filter(([, value]) => !!value)
-      : rows.filter((cells) => cells.length >= 2).map((cells) => [cells[0], cells[1]] as [Element, Element]);
+      ? rows[0].map((head, i): [Element, Element] => [head, rows[1][i]]).filter(([, value]) => !!value)
+      : rows.filter((cells) => cells.length >= 2).map((cells) => [cells[0], cells[1]]);
     for (const [head, value] of pairs) {
       const key = clean(text(head)).slice(0, 100);
       if (key && !(key in properties)) properties[key] = clean(valueText(value)).slice(0, 2000);

@@ -2,6 +2,7 @@
 // sum, average, minimum or maximum of a number property – over all records
 // or those a view shows (its filters). Only for people who can read the
 // database; private records count only when they can see them.
+import { isCellNumber, isCellText } from "@/modules/database-model/empty-value";
 import { z } from "zod";
 import { all, one } from "@/modules/platform/db";
 import { HttpError } from "@/modules/platform/http-error";
@@ -41,14 +42,14 @@ export async function computeMetric(user: Identity, query: MetricQuery) {
     user,
     page,
     fields,
-    view || ({ id: "all", name: "", type: "table", filters: [], sorts: [] } as unknown as View),
+    view || ({ id: "all", name: "", type: "table", filters: [], sorts: [] } satisfies View),
     { countOnly: query.aggregate === "count" },
   );
   let value: number | null = shown.total;
   if (query.aggregate !== "count" && field) {
     const numbers = shown.rows
       .map((r) => r.cells[field.id])
-      .map((v) => (typeof v === "number" ? v : typeof v === "string" && v.trim() !== "" ? Number(v) : NaN))
+      .map((v) => (isCellNumber(v) ? v : isCellText(v) && v.trim() !== "" ? Number(v) : NaN))
       .filter((n) => Number.isFinite(n));
     value = !numbers.length
       ? null
@@ -90,13 +91,17 @@ export async function metricSources(user: Identity, workspaceId: string) {
       } catch {
         return [];
       }
-    }), async (p) => ({
-      id: p.id,
-      title: p.title,
-      views: (JSON.parse(p.views) as View[]).filter((v) => v.type !== "form").map((v) => ({ id: v.id, name: v.name })),
-      // Without properties hidden from this person.
-      numbers: (await visibleFields(user, p.page, JSON.parse(p.fields) as Field[]))
-        .filter((f) => ["number", "formula", "rollup"].includes(f.type))
-        .map((f) => ({ id: f.id, name: f.name })),
-    }));
+    }), async (p) => {
+      const views: View[] = JSON.parse(p.views);
+      const fields: Field[] = JSON.parse(p.fields);
+      return {
+        id: p.id,
+        title: p.title,
+        views: views.filter((v) => v.type !== "form").map((v) => ({ id: v.id, name: v.name })),
+        // Without properties hidden from this person.
+        numbers: (await visibleFields(user, p.page, fields))
+          .filter((f) => ["number", "formula", "rollup"].includes(f.type))
+          .map((f) => ({ id: f.id, name: f.name })),
+      };
+    });
 }

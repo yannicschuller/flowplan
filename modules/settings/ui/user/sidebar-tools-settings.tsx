@@ -9,12 +9,12 @@ import { SIDEBAR_TOOL_IDS, setSidebarToolShown, type SidebarToolId } from "@/mod
 import { saveHiddenSidebarTools, useHiddenSidebarTools } from "@/modules/ui/sidebar-tools-pref-client";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { SettingGroup, SettingRow } from "@/modules/settings-kit/ui/settings-ui";
-import { SaveState, useSaveState } from "@/modules/ui/ui/form-primitives";
-import { useUserSettings } from "../user-context";
+import { SaveState } from "@/modules/ui/ui/form-primitives";
+import { useSettingsSave, useUserSettings } from "../user-context";
 
 type Say = (de: string, en: string) => string;
 // The names and symbols of the row (as in modules/app-shell/ui/workspace-app.tsx).
-export function sidebarToolNames(t: Say): Record<SidebarToolId, { label: string; icon: Icon }> {
+export function sidebarToolNames(t: Say) {
   return {
     templates: { label: t("Vorlagen", "Templates"), icon: SquaresFour },
     media: { label: t("Medien", "Media"), icon: Images },
@@ -24,16 +24,16 @@ export function sidebarToolNames(t: Say): Record<SidebarToolId, { label: string;
     trash: { label: t("Papierkorb", "Trash"), icon: Trash },
     settings: { label: t("Einstellungen", "Settings"), icon: GearSix },
     shortcuts: { label: t("Hilfe & Feedback", "Help & feedback"), icon: Question },
-  };
+  } satisfies Record<SidebarToolId, { label: string; icon: Icon }>;
 }
 
 export function SidebarToolsSettings() {
   const t = useT();
   const { mutate } = useUserSettings();
   const hidden = useHiddenSidebarTools();
-  const [status, run] = useSaveState();
+  const [status, run] = useSettingsSave();
   const names = sidebarToolNames(t);
-  const save = (next: SidebarToolId[]) => void run(() => saveHiddenSidebarTools(next, (delta) => mutate({ action: "profile.sidebarTools", ...delta })));
+  const save = (next: SidebarToolId[]) => run(() => saveHiddenSidebarTools(next, (delta) => mutate({ action: "profile.sidebarTools", ...delta })));
   return (
     <SettingGroup id="sidebar" title={t("Seitenleiste", "Sidebar")}>
       <SettingRow
@@ -45,7 +45,7 @@ export function SidebarToolsSettings() {
           "What you untick leaves the toolbar – or right-click a symbol (long-press it on touch screens) and choose “Hide from toolbar”. It stays reachable through the quick search, and “Settings” then shows in the menu at the top left and on phones under “More”. Applies on all devices.",
         )}
       >
-        <div className="sidebar-tools-choice [display:grid] gap-fixed-10">
+        <div className="sidebar-tools-choice display-grid gap-fixed-10">
           <ul role="group" aria-label={t("Symbole unten in der Seitenleiste", "Symbols at the bottom of the sidebar")}>
             {SIDEBAR_TOOL_IDS.map((id) => {
               const { label, icon: ToolIcon } = names[id];

@@ -67,14 +67,16 @@ export function embedSection(html: string, target: { block?: string; heading?: s
     end = nodes.length,
     section: EmbedHeading | null = null;
   if (block || wanted) {
-    const byId = block ? nodes.findIndex((node) => level(node) > 0 && (node as Element).attribs["data-block-id"] === block) : -1;
+    const byId = block ? nodes.findIndex((node) => isElement(node) && level(node) > 0 && node.attribs["data-block-id"] === block) : -1;
     const at = byId >= 0 ? byId : wanted ? nodes.findIndex((node) => level(node) > 0 && norm(DomUtils.textContent(node)) === wanted) : -1;
     if (at < 0) return null;
-    const own = level(nodes[at]);
+    const heading = nodes[at];
+    if (!isElement(heading)) return null;
+    const own = level(heading);
     start = at;
     end = at + 1;
     while (end < nodes.length && !(level(nodes[end]) > 0 && level(nodes[end]) <= own)) end++;
-    section = headingOf(nodes[at] as Element);
+    section = headingOf(heading);
   }
   const picked = nodes.slice(start, end);
   const truncated = picked.length > EMBED_MAX_BLOCKS;

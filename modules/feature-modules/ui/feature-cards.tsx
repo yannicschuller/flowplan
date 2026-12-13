@@ -19,7 +19,11 @@
 // opened; its loop plays while the row is hovered or focused, or after a
 // tap (#837, modules/feature-modules/feature-media.ts); a block without pictures has nothing to
 // open. No inline styles (strict CSP): app/feature-cards.css.
-import { useEffect, useId, useRef, useState } from "react";
+import { useCallback, useEffectEvent, useId, useMemo, useRef, useState } from "react";
+import { useHydrated } from "@tanstack/react-router";
+import { z } from "zod";
+import { useSubscription } from "@/modules/ui/ui/effects";
+import type { setOwnSettingsLevel } from "@/modules/settings-kit/settings-level-client";
 import {
   BookOpen,
   CalendarBlank,
@@ -54,7 +58,7 @@ import { blockLabel, blockText } from "@/modules/feature-modules/feature-block-t
 import { cardState, type FeatureLevel, type ResolvedLevels } from "@/modules/feature-modules/feature-levels";
 import { featureMedia, featureStill, featureVideo, mediaLocaleOf } from "@/modules/feature-modules/feature-media";
 import type { MotionPref } from "@/modules/shared/motion-pref";
-import type { FeatureModule } from "@/modules/instance/feature-modules";
+import { isFeatureModule, type FeatureModule } from "@/modules/instance/feature-modules";
 import { useMotionPref } from "@/modules/ui/motion-pref-client";
 import { prefersReducedMotion } from "@/modules/ui/motion";
 import { useDarkTheme } from "@/modules/ui/dark-theme";
@@ -62,7 +66,10 @@ import { useLocale, useT } from "@/modules/i18n/ui/i18n";
 import { confirmDanger } from "@/modules/ui/ui/confirm-dialog";
 import { Switch } from "@/modules/ui/ui/form-primitives";
 
-export const FEATURE_ICONS: Record<string, Icon> = {
+interface FeatureIcons {
+  [name: string]: Icon;
+}
+export const FEATURE_ICONS: FeatureIcons = {
   BookOpen,
   CalendarBlank,
   Cards,
@@ -116,16 +123,24 @@ const FEATURE_COUNTS_TIMEOUT_MS = 5_000;
 // null while the requested scope is loading. A failed or timed-out count allows
 // switching off, with a question that makes no claim about the amount.
 type ContentCounts = Partial<Record<FeatureModule, number>> & { unavailable?: true };
-export function useFeatureCounts(mutate: (b: Record<string, unknown>) => Promise<unknown>, body: Record<string, unknown> | null) {
+type Mutate = Parameters<typeof setOwnSettingsLevel>[0];
+export function useFeatureCounts(mutate: Mutate, body: Parameters<Mutate>[0] | null) {
   const [result, setResult] = useState<{ key: string; counts: ContentCounts } | null>(null);
   const key = body ? JSON.stringify(body) : "";
   // The latest mutate without asking again when only its identity changed
   // (the introduction passes a new function on every render).
-  const send = useRef(mutate);
-  send.current = mutate;
-  useEffect(() => {
-    setResult(null);
-    if (!key) return;
+  const send = useEffectEvent((scope: Parameters<Mutate>[0], finish: (counts?: ContentCounts) => void) => {
+    mutate({ action: "features.counts", ...scope })
+      .then((reply) => {
+        const counts = z.util.isObject(reply) ? reply.counts : undefined;
+        if (counts == null) return finish();
+        finish(z.util.isObject(counts) ? counts : {});
+      })
+      .catch(() => finish());
+  });
+  if (result && result.key !== key) setResult(null);
+  useSubscription(() => {
+    if (!key) return () => {};
     let live = true;
     const timer = setTimeout(() => finish(), FEATURE_COUNTS_TIMEOUT_MS);
     const cancel = () => {
@@ -137,9 +152,7 @@ export function useFeatureCounts(mutate: (b: Record<string, unknown>) => Promise
       cancel();
       setResult({ key, counts: counts ?? { unavailable: true } });
     };
-    void send.current({ action: "features.counts", ...JSON.parse(key) })
-      .then((r) => finish((r as { counts?: ContentCounts })?.counts))
-      .catch(() => finish());
+    send(JSON.parse(key), finish);
     return cancel;
   }, [key]);
   return result?.key === key ? result.counts : null;
@@ -151,8 +164,9 @@ export function useFeatureCounts(mutate: (b: Record<string, unknown>) => Promise
 type NetworkInformation = { saveData?: boolean; effectiveType?: string };
 export function stillOnly(motion: MotionPref): boolean {
   if (motion !== "normal" || prefersReducedMotion()) return true;
-  if (typeof navigator === "undefined" || typeof document === "undefined") return true;
-  const connection = (navigator as Navigator & { connection?: NetworkInformation }).connection;
+  if (!globalThis.navigator || !globalThis.document) return true;
+  const browser: Navigator & { connection?: NetworkInformation } = navigator;
+  const { connection } = browser;
   if (connection?.saveData || /(^|-)2g$/.test(connection?.effectiveType ?? "")) return true;
   return !document.createElement("video").canPlayType('video/webm; codecs="vp9"');
 }
@@ -175,32 +189,31 @@ export function FeatureMediaSlot({ id, active = false, onTap }: { id: BlockId; a
   const block = featureBlock(id);
   const Icon = FEATURE_ICONS[block.icon] ?? Sparkle;
   const frame = useRef<HTMLSpanElement>(null);
-  const video = useRef<HTMLVideoElement>(null);
   const [onScreen, setOnScreen] = useState(true);
   const [started, setStarted] = useState(false);
   const [playing, setPlaying] = useState(false);
-  const [canMove, setCanMove] = useState(false);
+  const [failed, setFailed] = useState<MotionPref | null>(null);
   const lastPointer = useRef("");
   // Read in the browser only: the server renders the still.
-  useEffect(() => setCanMove(!!media?.video && !stillOnly(motion)), [media?.video, motion]);
+  const hydrated = useHydrated();
+  const available = useMemo(() => hydrated && !!media?.video && !stillOnly(motion), [hydrated, media?.video, motion]);
+  if (failed !== null && (failed !== motion || !media?.video)) setFailed(null);
+  const canMove = available && failed === null;
   const run = active && canMove && onScreen;
-  useEffect(() => {
-    if (run) setStarted(true);
-  }, [run]);
-  useEffect(() => {
+  if (run && !started) setStarted(true);
+  useSubscription(() => {
     const el = frame.current;
-    if (!el || !started || typeof IntersectionObserver === "undefined") return;
+    if (!el || !started || !globalThis.IntersectionObserver) return () => {};
     const observer = new IntersectionObserver(([entry]) => setOnScreen(entry.isIntersecting));
     observer.observe(el);
     return () => observer.disconnect();
   }, [started]);
-  useEffect(() => {
-    const el = video.current;
+  const video = useCallback((el: HTMLVideoElement | null) => {
     if (!el) return;
     el.muted = true;
     if (run) el.play().catch(() => setPlaying(false));
     else el.pause();
-  }, [run, started]);
+  }, [run]);
   if (!media?.still)
     return (
       <span className="feature-card-media icon" aria-hidden>
@@ -229,7 +242,7 @@ export function FeatureMediaSlot({ id, active = false, onTap }: { id: BlockId; a
           aria-hidden
           onPlaying={() => setPlaying(true)}
           onPause={() => setPlaying(false)}
-          onError={() => setCanMove(false)}
+          onError={() => setFailed(motion)}
         />
       )}
     </span>
@@ -365,24 +378,24 @@ function FeatureCard({
       onPointerEnter={(e) => e.pointerType !== "touch" && setHovered(true)}
       onPointerLeave={(e) => e.pointerType !== "touch" && setHovered(false)}
       // Focus on the row's controls – not a tap on the picture.
-      onFocus={(e) => !(e.target as Element).closest(".feature-card-media") && setFocused(true)}
-      onBlur={(e) => !e.currentTarget.contains(e.relatedTarget as Node | null) && setFocused(false)}
+      onFocus={(e) => !e.target.closest(".feature-card-media") && setFocused(true)}
+      onBlur={(e) => !e.currentTarget.contains(e.relatedTarget) && setFocused(false)}
     >
       <div
-        className={`feature-card-row [display:grid] grid-cols-[auto_minmax(0,_1fr)_auto] min-h-fixed-48${canOpen ? " openable" : ""}`}
-        onClick={canOpen ? (e) => !(e.target as Element).closest("button, a, input, label") && setOpen((v) => !v) : undefined}
+        className={`feature-card-row display-grid grid-cols-[auto_minmax(0,_1fr)_auto] min-h-fixed-48${canOpen ? " openable" : ""}`}
+        onClick={canOpen ? (e) => e.target instanceof Element && !e.target.closest("button, a, input, label") && setOpen((v) => !v) : undefined}
       >
-        <span className="feature-card-icon [display:grid] place-items-center w-fixed-32 h-fixed-32 rounded-[theme(--spacing-fixed-8)]" aria-hidden>
+        <span className="feature-card-icon display-grid place-items-center w-fixed-32 h-fixed-32 rounded-[theme(--spacing-fixed-8)]" aria-hidden>
           <Icon size={20} weight="duotone" />
         </span>
         <div className="feature-card-body [align-content:start] gap-fixed-1 min-w-[0]">
           <strong>{label}</strong>
           <p id={descId}>{blockText(t, block.description)}</p>
           {!!notes?.length && (
-            <ul className="feature-card-notes [display:grid] gap-fixed-3 m-[theme(--spacing-fixed-4)_0_0] p-[0] [list-style:none] [font-size:var(--text-sm-plus)] [line-height:1.4]">
+            <ul className="feature-card-notes display-grid gap-fixed-3 m-[theme(--spacing-fixed-4)_0_0] p-[0] [list-style:none] [font-size:var(--text-sm-plus)] [line-height:1.4]">
               {notes.map((note, i) => (
                 <li key={i} data-ai={note.ai || undefined}>
-                  {note.ai && <span className="feature-card-ai inline-flex items-center gap-fixed-4 mr-fixed-6 p-[theme(--spacing-fixed-1)_theme(--spacing-fixed-7)] rounded-[var(--radius-control)] [background:color-mix(in_srgb,_var(--blue)_14%,_transparent)] text-primary [font-size:var(--text-sm)] [font-weight:600] whitespace-nowrap">{t("Vorschlag der KI", "Suggested by AI")}</span>}
+                  {note.ai && <span className="feature-card-ai inline-flex items-center gap-fixed-4 mr-fixed-6 p-[theme(--spacing-fixed-1)_theme(--spacing-fixed-7)] rounded-control [background:color-mix(in_srgb,_var(--blue)_14%,_transparent)] text-primary [font-size:var(--text-sm)] [font-weight:600] whitespace-nowrap">{t("Vorschlag der KI", "Suggested by AI")}</span>}
                   {note.text}
                 </li>
               ))}
@@ -404,13 +417,13 @@ function FeatureCard({
               label={label}
               describedBy={descId}
               disabled={disabled || !!state.lockedBy || (loadingCounts && on && !!block.content)}
-              onChange={(next) => onToggle(block.id as FeatureModule, next)}
+              onChange={(next) => isFeatureModule(block.id) && onToggle(block.id, next)}
             />
           )}
           {canOpen && (
             <button
               type="button"
-              className="feature-card-more [display:grid] place-items-center w-fixed-40 h-fixed-40 p-[0]"
+              className="feature-card-more display-grid place-items-center w-fixed-40 h-fixed-40 p-[0]"
               aria-expanded={open}
               aria-controls={open ? previewId : undefined}
               aria-label={preview}

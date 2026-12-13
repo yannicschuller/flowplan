@@ -6,6 +6,7 @@
 // activity log.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { z } from "zod";
 import { createHash, randomBytes } from "node:crypto";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -18,6 +19,10 @@ delete process.env.SMTP_HOST;
 delete process.env.OIDC_ISSUER;
 delete process.env.FLOWPLAN_LOCAL_LOGIN;
 const { id, one, all, run } = await import("../modules/platform/db");
+function checkResult<S extends z.ZodType>(result: Awaited<ReturnType<typeof command>>, schema: S): asserts result is z.input<S> {
+  schema.parse(result);
+}
+
 const { command } = await import("../modules/api/api");
 const { identityFromToken } = await import("../modules/auth/auth");
 const { HttpError } = await import("../modules/platform/http-error");
@@ -53,9 +58,9 @@ async function account(name: string, options: { admin?: boolean; verified?: bool
   const token = randomBytes(16).toString("hex");
   await run("INSERT INTO sessions(token,user_id,groups_json,expires) VALUES(?,?,?,?)", createHash("sha256").update(token).digest("hex"), uid, "[]", Date.now() + 3600_000);
   const identity = (await identityFromToken(token))!;
-  return { ...identity, isAdmin: !!options.admin, email } as Identity & { email: string };
+  return { ...identity, isAdmin: !!options.admin, email };
 }
-const status = async (fn: () => Promise<unknown>) => {
+const status = async <T>(fn: () => Promise<T>) => {
   try {
     await fn();
     return 200;
@@ -69,7 +74,12 @@ const linkIn = (text: string) => /https:\/\/\S+\/api\/auth\/verify\?token=([\w-]
 const exists = async (userId: string) => !!(await one("SELECT 1 FROM users WHERE id=? AND subject NOT LIKE 'deleted:%'", userId));
 const marked = async (userId: string) => (await one<{ due_at: number }>("SELECT due_at FROM unconfirmed_deletions WHERE user_id=? AND cancelled_at IS NULL", userId))?.due_at ?? null;
 const auditOf = async (action: string, userId: string) => await all<{ actor_id: string | null; detail: string }>("SELECT actor_id,detail FROM audit WHERE action=? AND resource_id=?", action, userId);
-const markCmd = (by: Identity, userIds: string[]) => command(by, { action: "admin.unconfirmedMark", userIds }) as Promise<{ marked: string[]; due: number }>;
+const deletionPlan = z.object({ count: z.number(), skipped: z.number(), shared: z.number(), due: z.number() });
+const markCmd = async (by: Identity, userIds: string[]) => {
+  const result = await command(by, { action: "admin.unconfirmedMark", userIds });
+  checkResult(result, z.object({ marked: z.array(z.string()), due: z.number() }));
+  return result;
+};
 
 const admin = await account("Admin", { admin: true, verified: true });
 const member = await account("Member", { verified: true });
@@ -91,8 +101,8 @@ test("only administrators mark – never members, never an API token", async () 
   withMail();
   const spam = await account("Spam2");
   assert.equal(await status(() => markCmd(member, [spam.id])), 403);
-  assert.equal(await status(() => markCmd({ ...admin, apiScope: "write" } as Identity, [spam.id])), 403);
-  assert.equal(await status(() => command({ ...admin, apiScope: "write" } as Identity, { action: "admin.unconfirmedCancel", userId: spam.id })), 403);
+  assert.equal(await status(() => markCmd({ ...admin, apiScope: "write" }, [spam.id])), 403);
+  assert.equal(await status(() => command({ ...admin, apiScope: "write" }, { action: "admin.unconfirmedCancel", userId: spam.id })), 403);
   assert.equal(await marked(spam.id), null);
 });
 
@@ -115,7 +125,8 @@ test("exempt: admins, the acting admin, confirmed, SSO/LDAP/SCIM accounts and in
   for (const x of [confirmed, sso, ldap, invited]) assert.ok(!overview.ids.includes(x.id), "does not count as unconfirmed");
   assert.ok(overview.markable.includes(expiredInvite.id));
   assert.ok(!overview.markable.includes(otherAdmin.id) && !overview.markable.includes(unconfirmedAdmin.id));
-  const plan = (await command(unconfirmedAdmin, { action: "admin.unconfirmedPlan", userIds: ids })) as { count: number; skipped: number };
+  const plan = await command(unconfirmedAdmin, { action: "admin.unconfirmedPlan", userIds: ids });
+  checkResult(plan, deletionPlan);
   assert.deepEqual([plan.count, plan.skipped], [1, 6]);
   const result = await markCmd(unconfirmedAdmin, ids);
   assert.deepEqual(result.marked, [expiredInvite.id]);
@@ -132,7 +143,8 @@ test("marking: the dialog's numbers, an e-mail with the day and a link, the list
   await run("INSERT INTO workspaces(id,name) VALUES(?,?)", wid, "Gemeinsam");
   await run("INSERT INTO members(workspace_id,user_id,role) VALUES(?,?,'editor'),(?,?,'owner')", wid, tom.id, wid, member.id);
   await run("INSERT INTO pages(id,workspace_id,title,created_by) VALUES(?,?,?,?)", id(), wid, "Notiz", tom.id);
-  const plan = (await command(admin, { action: "admin.unconfirmedPlan", userIds: [lena.id, tom.id] })) as { count: number; shared: number; due: number };
+  const plan = await command(admin, { action: "admin.unconfirmedPlan", userIds: [lena.id, tom.id] });
+  checkResult(plan, deletionPlan);
   assert.equal(plan.count, 2);
   assert.equal(plan.shared, 1);
   assert.ok(Math.abs(plan.due - (now + 14 * DAY)) < 60_000);

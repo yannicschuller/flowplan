@@ -1,7 +1,9 @@
 "use client";
+import { useLayoutSync, useSubscription } from "@/modules/ui/ui/effects";
+import { reportDatabaseError } from "./database-action";
 import { useThisRecord } from "./this-record-context";
 import { resolveThisRecord } from "@/modules/database-model/this-record";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffectEvent, useMemo, useRef, useState } from "react";
 import {
   Columns,
   Funnel,
@@ -49,7 +51,7 @@ type GroupSettings = NonNullable<View["groupSettings"]>;
 // The chips of a database view: filter, sort, group, properties and search.
 // Each chip opens a small panel below it that applies changes at once; the
 // view settings dialog keeps what does not fit a chip (name, columns, …).
-export function DatabaseToolbarChips({
+export function DatabaseToolbarChips<Result, FilterResult>({
   view,
   fields,
   rows,
@@ -75,8 +77,8 @@ export function DatabaseToolbarChips({
   members: Pick<User, "id" | "name">[];
   editable: boolean;
   groupSettings: GroupSettings;
-  updateView: (patch: Partial<View>) => Promise<unknown>;
-  saveFilters: (group: FilterGroup) => Promise<unknown>;
+  updateView: (patch: Partial<View>) => Promise<Result>;
+  saveFilters: (group: FilterGroup) => Promise<FilterResult>;
   onAdvancedFilters: () => void;
   onConfigure: () => void;
   query: string;
@@ -199,7 +201,7 @@ export function DatabaseToolbarChips({
 
 // Filters: one flat list of conditions, saved shortly after each change.
 // Nested groups (AND inside OR) belong to the full editor.
-export function FilterChipBody({
+export function FilterChipBody<Result>({
   view,
   fields,
   rows,
@@ -218,7 +220,7 @@ export function FilterChipBody({
   relatedSchemas?: Record<string, Field[]>;
   members: Pick<User, "id" | "name">[];
   editable: boolean;
-  save: (group: FilterGroup) => Promise<unknown>;
+  save: (group: FilterGroup) => Promise<Result>;
   onAdvanced: () => void;
   // The bottom sheet on phones (#992): each condition as a card headed by
   // its sentence, "Zurücksetzen" and "Fertig" at the sheet's foot.
@@ -230,27 +232,30 @@ export function FilterChipBody({
   const dirty = useRef(false),
     latest = useRef(draft),
     timer = useRef<ReturnType<typeof setTimeout> | null>(null),
-    saveRef = useRef(save);
-  saveRef.current = save;
-  // The view changed elsewhere: shown unless a change of ours is pending.
-  useEffect(() => {
+    saveRef = useRef(save),
+    lastRemote = useRef(remote);
+  // Keep the committed save handler for the debounce and unmount cleanup.
+  useLayoutSync(() => {
+    saveRef.current = save;
+    if (remote === lastRemote.current) return;
+    lastRemote.current = remote;
     if (!dirty.current) {
-      const next = JSON.parse(remote) as FilterGroup;
+      const next: FilterGroup = JSON.parse(remote);
       latest.current = next;
       setDraft(next);
     }
-  }, [remote]);
-  const flush = () => {
+  }, [remote, save]);
+  const flush = useCallback(() => {
     if (timer.current) clearTimeout(timer.current);
     timer.current = null;
     if (!dirty.current) return;
     const next = latest.current;
     if (!filterGroupSchema.safeParse(next).success) return;
     dirty.current = false;
-    void saveRef.current(next);
-  };
+    saveRef.current(next).catch(reportDatabaseError);
+  }, []);
   // Closing the panel saves what is still pending.
-  useEffect(() => flush, []);
+  useSubscription(() => flush, [flush]);
   const change = (next: FilterGroup) => {
     latest.current = next;
     dirty.current = true;
@@ -284,7 +289,7 @@ export function FilterChipBody({
   const clear = () => change({ kind: "group", join: "and", rules: [] });
   const status = t(`${preview} von ${rows.length} Einträgen`, `${preview} of ${rows.length} records`);
   const footer = phone && (
-    <div className="phone-sheet-footer [position:sticky] z-4 flex items-center justify-end gap-fixed-8 [border-top:theme(--spacing-fixed-1)_solid_var(--border)] [background:var(--modal-bg,_var(--bg))]">
+    <div className="phone-sheet-footer position-sticky z-4 flex items-center justify-end gap-fixed-8 [border-top:theme(--spacing-fixed-1)_solid_var(--border)] [background:var(--modal-bg,_var(--bg))]">
       <span className="phone-sheet-footer-text mr-auto text-muted-foreground [font-size:var(--text-md)] [font-variant-numeric:tabular-nums]" role="status">
         {status}
       </span>
@@ -341,7 +346,10 @@ export function FilterChipBody({
           className="chip-join"
           aria-label={t("Verknüpfung", "Link")}
           value={draft.join}
-          onChange={(e) => change({ ...draft, join: e.target.value as "and" | "or" })}
+          onChange={(e) => {
+            const join = e.target.value;
+            if (join === "and" || join === "or") change({ ...draft, join });
+          }}
         >
           <option value="and">{t("Alle Bedingungen treffen zu (UND)", "All conditions apply (AND)")}</option>
           <option value="or">{t("Mindestens eine trifft zu (ODER)", "At least one applies (OR)")}</option>
@@ -474,7 +482,7 @@ export function FilterChipBody({
 }
 
 // Sorting: property and direction per rule, several rules in order.
-export function SortChipBody({
+export function SortChipBody<Result>({
   view,
   fields,
   editable,
@@ -483,7 +491,7 @@ export function SortChipBody({
   view: View;
   fields: Field[];
   editable: boolean;
-  updateView: (patch: Partial<View>) => Promise<unknown>;
+  updateView: (patch: Partial<View>) => Promise<Result>;
 }) {
   const t = useT();
   const unused = fields.find((f) => !view.sorts.some((s) => s.field === f.id)) || fields[0];
@@ -515,13 +523,11 @@ export function SortChipBody({
           <Select
             value={s.direction}
             aria-label={t("Sortierrichtung", "Sort direction")}
-            onChange={(e) =>
-              updateView({
-                sorts: view.sorts.map((x, j) =>
-                  j === i ? { ...x, direction: e.target.value as "asc" | "desc" } : x,
-                ),
-              })
-            }
+            onChange={(e) => {
+              const direction = e.target.value;
+              if (direction !== "asc" && direction !== "desc") return;
+              return updateView({ sorts: view.sorts.map((x, j) => j === i ? { ...x, direction } : x) });
+            }}
           >
             <option value="asc">{t("Aufsteigend", "Ascending")}</option>
             <option value="desc">{t("Absteigend", "Descending")}</option>
@@ -560,7 +566,7 @@ export function SortChipBody({
 
 // Grouping: the property, sub-groups, empty groups and their order. Deeper
 // levels live in the view settings.
-export function GroupChipBody({
+export function GroupChipBody<Result>({
   view,
   fields,
   editable,
@@ -572,7 +578,7 @@ export function GroupChipBody({
   fields: Field[];
   editable: boolean;
   groupSettings: GroupSettings;
-  updateView: (patch: Partial<View>) => Promise<unknown>;
+  updateView: (patch: Partial<View>) => Promise<Result>;
   onConfigure: () => void;
 }) {
   const t = useT();
@@ -581,9 +587,9 @@ export function GroupChipBody({
   const pick = (value: string) =>
     updateView({
       groupBy: value,
-      ...(view.subGroupBy === value || !value ? { subGroupBy: undefined, groupLevels: undefined } : {}),
+      ...((view.subGroupBy === value || !value) && { subGroupBy: undefined, groupLevels: undefined }),
       // A grouped table is no tree any more.
-      ...(value && view.tree ? { tree: undefined } : {}),
+      ...(!!value && view.tree && { tree: undefined }),
       groupSettings: { ...groupSettings, collapsed: [], order: [] },
     });
   return (
@@ -616,9 +622,8 @@ export function GroupChipBody({
               onChange={(e) =>
                 updateView({
                   subGroupBy: e.target.value || undefined,
-                  ...(!e.target.value || view.groupLevels?.includes(e.target.value)
-                    ? { groupLevels: undefined }
-                    : {}),
+                  ...((!e.target.value || view.groupLevels?.includes(e.target.value)) &&
+                      { groupLevels: undefined }),
                   groupSettings: {
                     ...groupSettings,
                     // Subgroup collapse keys are only meaningful per field.
@@ -652,11 +657,11 @@ export function GroupChipBody({
             <Select
               aria-label={t("Gruppen sortieren", "Sort groups")}
               value={groupSettings.sort}
-              onChange={(e) =>
-                updateView({
-                  groupSettings: { ...groupSettings, sort: e.target.value as "manual" | "asc" | "desc" },
-                })
-              }
+              onChange={(e) => {
+                const sort = e.target.value;
+                if (sort !== "manual" && sort !== "asc" && sort !== "desc") return;
+                return updateView({ groupSettings: { ...groupSettings, sort } });
+              }}
             >
               <option value="manual">
                 {groupSettings.order?.length ? t("Eigene Reihenfolge", "Custom order") : t("Eigenschaftsreihenfolge", "Property order")}
@@ -688,7 +693,7 @@ export function GroupChipBody({
 }
 
 // Visible properties of the view; order and widths stay in the settings.
-function PropertiesChipBody({
+function PropertiesChipBody<Result>({
   view,
   fields,
   editable,
@@ -698,7 +703,7 @@ function PropertiesChipBody({
   view: View;
   fields: Field[];
   editable: boolean;
-  updateView: (patch: Partial<View>) => Promise<unknown>;
+  updateView: (patch: Partial<View>) => Promise<Result>;
   onConfigure: () => void;
 }) {
   const t = useT();
@@ -713,7 +718,7 @@ function PropertiesChipBody({
   });
   return (
     <fieldset className="chip-panel" disabled={!editable}>
-      <div className="chip-property-list [display:grid] gap-fixed-6 max-h-fixed-280 overflow-auto p-fixed-2">
+      <div className="chip-property-list display-grid gap-fixed-6 max-h-fixed-280 overflow-auto p-fixed-2">
         {ordered.map((f) => (
           <label className="checkbox-label" key={f.id}>
             <input
@@ -777,7 +782,7 @@ export function SearchChip({
   };
   const input = useRef<HTMLInputElement>(null);
   const expanded = open || !!query;
-  useEffect(() => {
+  useLayoutSync(() => {
     if (open) input.current?.focus();
   }, [open]);
   // An empty field folds back into the chip when it loses focus. When a
@@ -787,8 +792,9 @@ export function SearchChip({
   // under the pointer before the click.
   const pressing = useRef(false);
   const foldAfterPress = useRef(false);
-  useEffect(() => {
-    if (!expanded) return;
+  const foldWhenReleased = useEffectEvent(fold);
+  useSubscription(() => {
+    if (!expanded) return () => {};
     const down = () => {
       pressing.current = true;
     };
@@ -798,7 +804,7 @@ export function SearchChip({
       foldAfterPress.current = false;
       // After the click that belongs to this press.
       setTimeout(() => {
-        if (document.activeElement !== input.current && !input.current?.value) fold();
+        if (document.activeElement !== input.current && !input.current?.value) foldWhenReleased();
       });
     };
     document.addEventListener("pointerdown", down, true);

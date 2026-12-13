@@ -11,6 +11,7 @@
 // by their id) and mpims.json (group messages, folders named by their
 // name). Files are links that need a Slack sign-in – unless the ZIP carries
 // them (some tools put them under a folder named by the file's id).
+import { z } from "zod";
 import iamcal from "emojibase-data/en/shortcodes/iamcal.json";
 
 export type SlackUser = { id: string; name: string; email: string | null; bot: boolean; deleted: boolean };
@@ -41,9 +42,12 @@ export type SlackMessage = {
   reactions: SlackReaction[];
 };
 
-const str = (v: unknown) => (typeof v === "string" ? v : null);
-const arr = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
-const obj = (v: unknown): Record<string, unknown> => (v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : {});
+const slackList = z.custom<unknown[]>(Array.isArray);
+type SlackValue = z.infer<typeof slackList>[number];
+const isText = (v: SlackValue): v is string => z.util.getParsedType(v) === "string";
+const str = (v: SlackValue) => isText(v) ? v : null;
+const arr = (v: Parameters<typeof slackList.safeParse>[0]) => v == null ? [] : slackList.safeParse(v).data ?? [];
+const obj = (v: SlackValue) => z.util.isObject(v) ? v : {};
 const SLACK_ID = /^[A-Z0-9]{2,30}$/;
 
 // The export's root: the folder holding users.json (Slack's ZIP has none,
@@ -59,7 +63,7 @@ export function exportRoot(names: Iterable<string>): string | null {
   return best;
 }
 
-export function parseUsers(json: unknown): SlackUser[] {
+export function parseUsers(json: Parameters<typeof arr>[0]): SlackUser[] {
   return arr(json)
     .map((raw) => {
       const u = obj(raw);
@@ -73,13 +77,13 @@ export function parseUsers(json: unknown): SlackUser[] {
     .filter((u): u is SlackUser => !!u);
 }
 
-export function parseConversations(json: unknown, kind: SlackConversationKind): SlackConversation[] {
+export function parseConversations(json: Parameters<typeof arr>[0], kind: SlackConversationKind): SlackConversation[] {
   return arr(json)
     .map((raw) => {
       const c = obj(raw);
       const id = str(c.id);
       if (!id || !SLACK_ID.test(id)) return null;
-      const members = arr(c.members).filter((m): m is string => typeof m === "string" && SLACK_ID.test(m));
+      const members = arr(c.members).filter((m): m is string => isText(m) && SLACK_ID.test(m));
       // Direct messages have no name: their folder is their id.
       const name = kind === "dm" ? id : str(c.name) || id;
       if (/[/\\]|^\.\.?$/.test(name)) return null;
@@ -99,7 +103,7 @@ export function parseConversations(json: unknown, kind: SlackConversationKind): 
 }
 
 // One daily file's messages.
-export function parseMessages(json: unknown): SlackMessage[] {
+export function parseMessages(json: Parameters<typeof arr>[0]): SlackMessage[] {
   const out: SlackMessage[] = [];
   for (const raw of arr(json)) {
     const m = obj(raw);
@@ -126,7 +130,7 @@ export function parseMessages(json: unknown): SlackMessage[] {
         .map((r) => {
           const reaction = obj(r);
           const name = str(reaction.name);
-          return name ? { name, users: arr(reaction.users).filter((u): u is string => typeof u === "string") } : null;
+          return name ? { name, users: arr(reaction.users).filter(isText) } : null;
         })
         .filter((r): r is SlackReaction => !!r),
     });
@@ -175,7 +179,7 @@ export function compareTs(a: string, b: string) {
 // for channel names, modules/chat/chat.ts).
 export function cleanName(value: string, max = 80) {
   return value
-    .replace(/[\u0000-\u001f\u007f<>]/g, " ")
+    .replace(/[^ -\uffff]|[\u007f<>]/g, " ")
     .replace(/\s+/g, " ")
     .trim()
     .slice(0, max)
@@ -199,7 +203,7 @@ let shortcodes: Map<string, string> | null = null;
 export function slackEmoji(name: string): string | null {
   if (!shortcodes) {
     shortcodes = new Map();
-    for (const [hexcode, codes] of Object.entries(iamcal as Record<string, string | string[]>)) {
+    for (const [hexcode, codes] of Object.entries(iamcal)) {
       const emoji = String.fromCodePoint(...hexcode.split("-").map((h) => parseInt(h, 16)));
       for (const code of Array.isArray(codes) ? codes : [codes]) if (!shortcodes.has(code)) shortcodes.set(code, emoji);
     }
@@ -238,9 +242,11 @@ export function slackToMarkdown(text: string, refs: MrkdwnRefs): string {
     .replace(/\r\n?/g, "\n")
     .trim();
 }
+const tokenBoundary = "\0";
+const tokenPattern = new RegExp(`${tokenBoundary}(\\d+)${tokenBoundary}`, "g");
 function outsideCode(text: string, refs: MrkdwnRefs) {
   const tokens: string[] = [];
-  const keep = (value: string) => `\u0000${tokens.push(value) - 1}\u0000`;
+  const keep = (value: string) => `${tokenBoundary}${tokens.push(value) - 1}${tokenBoundary}`;
   let out = text.replace(/<([^<>\n]{1,2000})>/g, (_, inner: string) => {
     const [target, label] = splitLabel(inner);
     if (target.startsWith("@")) {
@@ -270,7 +276,7 @@ function outsideCode(text: string, refs: MrkdwnRefs) {
     .replace(/(^|[\s(>_~])\*([^*\n]+?)\*(?=$|[\s.,!?;:)_~])/g, "$1**$2**")
     .replace(/(^|[\s(>_*])~([^~\n]+?)~(?=$|[\s.,!?;:)_*])/g, "$1~~$2~~")
     .replace(/:([a-z0-9_+'-]+(?:::skin-tone-[2-6])?):/gi, (whole, name: string) => slackEmoji(name) ?? whole);
-  return out.replace(/\u0000(\d+)\u0000/g, (_, n: string) => tokens[Number(n)]);
+  return out.replace(tokenPattern, (_, n: string) => tokens[Number(n)]);
 }
 function splitLabel(inner: string): [string, string | null] {
   const bar = inner.indexOf("|");

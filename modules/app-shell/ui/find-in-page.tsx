@@ -5,6 +5,7 @@
 // keyboard). Matches are painted with the CSS Custom Highlight API, so the
 // document (and the editor's DOM) stays untouched; without it the current
 // match is only scrolled to. The text follows changes while the bar is open.
+import { useSubscription } from "@/modules/ui/ui/effects";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { CaretDown, CaretUp, X } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
@@ -14,8 +15,8 @@ const MAX = 2000;
 const SKIP = "script, style, noscript, textarea, input, select, .find-bar, [aria-hidden='true'], [hidden]";
 
 type HighlightRegistry = { set: (name: string, h: unknown) => void; delete: (name: string) => void };
-const registry = () => (globalThis.CSS as unknown as { highlights?: HighlightRegistry } | undefined)?.highlights;
-const Highlight = () => (globalThis as unknown as { Highlight?: new (...r: Range[]) => unknown }).Highlight;
+const registry = () => (globalThis.CSS as { highlights?: HighlightRegistry } | undefined)?.highlights;
+const Highlight = () => (globalThis as { Highlight?: new (...r: Range[]) => unknown }).Highlight;
 
 // Where to look: the open screen, not the sidebar or the bars around it.
 function findRoot() {
@@ -97,7 +98,7 @@ function scrollTo(range: Range | undefined) {
   const box = range!.getBoundingClientRect();
   // Only when it is not already comfortably in view.
   if (box.top < 80 || box.bottom > window.innerHeight - 80 || box.height === 0)
-    element.scrollIntoView({ block: "center", behavior: "instant" as ScrollBehavior });
+    element.scrollIntoView({ block: "center", behavior: "instant" });
 }
 
 export function FindInPage({ open, onClose, focusKey }: { open: boolean; onClose: () => void; focusKey: number }) {
@@ -156,7 +157,7 @@ export function FindInPage({ open, onClose, focusKey }: { open: boolean; onClose
     if (open) paint(ranges, current);
     else clearPaint();
   }, [open, ranges, current]);
-  useEffect(() => clearPaint, []);
+  useSubscription(() => clearPaint, []);
 
   if (!open) return null;
   const step = (by: number) => {

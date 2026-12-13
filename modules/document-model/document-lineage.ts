@@ -13,7 +13,7 @@ import { maxDocumentMb } from "./document-size";
 // The state for `html` on top of `current`. A fresh state only without a
 // current one, when it cannot be carried over, or when the history would
 // grow the document beyond the size cap (modules/document-model/document-size.ts).
-export function replacedState(current: Uint8Array | null | undefined, html: string): { state: Uint8Array; html: string } {
+export function replacedState(current: Uint8Array | null | undefined, html: string) {
   if (current?.byteLength) {
     const doc = new Y.Doc();
     try {
@@ -89,9 +89,9 @@ function lostText(device: Y.Doc, merged: Y.Doc, update: Uint8Array) {
     let clock = struct.id.clock;
     while (clock < end) {
       if (++steps > 200_000) return true;
-      const there = Y.getItem(device.store, Y.createID(client, clock)) as Y.Item | Y.GC;
-      const here = Y.getItem(merged.store, Y.createID(client, clock)) as Y.Item | Y.GC;
-      if (!there.deleted && (there as Y.Item).countable && here.deleted) return true;
+      const there = Y.getItem(device.store, Y.createID(client, clock));
+      const here = Y.getItem(merged.store, Y.createID(client, clock));
+      if (!there.deleted && there.countable && here.deleted) return true;
       clock = Math.min(there.id.clock + there.length, here.id.clock + here.length, end);
     }
   }

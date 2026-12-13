@@ -6,7 +6,8 @@
 // ink, change its opacity, duplicate, delete or save it as a sticker. All
 // with pen, finger or mouse; one undo step per gesture. Keyboard: arrows
 // move (Shift: further), Delete, ⌘D, Escape (useInkShortcuts).
-import { createContext, memo, useContext, useEffect, useRef, useState } from "react";
+import { useLiveRef } from "@/modules/ui/ui/use-live-ref";
+import { createContext, memo, useContext, useRef, useState } from "react";
 import { ArrowsClockwise, Check, CopySimple, Crop, DropHalf, SelectionBackground, SelectionForeground, Sticker, Trash } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { clientToPage, type PageSize } from "@/modules/shared/ink/coords";
@@ -115,14 +116,14 @@ export function ImageFrame({
   const t = useT();
   const shared = useFileSrc();
   const src = given ?? shared;
-  const [cropping, setCropping] = useState(false);
+  const [cropId, setCropId] = useState<string | null>(null);
+  const cropping = cropId === item.id;
   const [alpha, setAlpha] = useState<number | null>(null);
   const drag = useRef<Drag | null>(null);
   const [dragging, setDragging] = useState(false);
-  const latest = useRef<InkImage>(item);
-  latest.current = item;
+  const latest = useLiveRef(item);
   // A picture that is not cropped any more leaves crop mode as it is.
-  useEffect(() => setCropping(false), [item.id]);
+  if (cropId !== null && !cropping) setCropId(null);
 
   const toPage = (e: { clientX: number; clientY: number }) => clientToPage(e.clientX, e.clientY, root.current!.getBoundingClientRect(), size);
   const show = (next: InkImage) => onPreview(replaceItem(items, next));
@@ -138,7 +139,7 @@ export function ImageFrame({
     if (e.pointerType === "mouse" && e.button !== 0) return;
     e.preventDefault();
     e.stopPropagation();
-    (e.currentTarget as Element).setPointerCapture?.(e.pointerId);
+    e.currentTarget.setPointerCapture?.(e.pointerId);
     drag.current = next;
     setDragging(true);
   }
@@ -159,7 +160,7 @@ export function ImageFrame({
     setDragging(false);
     if (cancelled) return onPreview(null);
     // The preview holds the last state (latest follows the shown items).
-    commit(latest.current);
+    commit(latest.current ?? item);
   }
   const handlers = { onPointerMove: move, onPointerUp: (e: React.PointerEvent) => end(e), onPointerCancel: (e: React.PointerEvent) => end(e, true) };
 
@@ -189,7 +190,7 @@ export function ImageFrame({
   // The opacity slider shows while it moves and is stored when let go.
   const commitAlpha = () => {
     if (alpha === null) return;
-    const next: InkImage = { ...latest.current };
+    const next: InkImage = { ...(latest.current ?? item) };
     if (alpha >= 1) delete next.opacity;
     else next.opacity = alpha;
     setAlpha(null);
@@ -224,7 +225,7 @@ export function ImageFrame({
         ))}
         {!cropping && (
           <span
-            className="ink-image-rotate [display:grid] place-items-center cursor-grab"
+            className="ink-image-rotate display-grid place-items-center cursor-grab"
             role="presentation"
             title={t("Drehen (Umschalt: in 15°-Schritten)", "Rotate (Shift: in 15° steps)")}
             onPointerDown={(e) => begin(e, { kind: "rotate", pointer: e.pointerId, base: item })}
@@ -240,14 +241,14 @@ export function ImageFrame({
               <button type="button" className="ink-image-text" onClick={() => change(replaceItem(items, uncropImage(item)))} disabled={!item.crop}>
                 {t("Zurücksetzen", "Reset")}
               </button>
-              <button type="button" className="ink-image-text" onClick={() => setCropping(false)}>
+              <button type="button" className="ink-image-text" onClick={() => setCropId(null)}>
                 <Check size={16} /> {t("Fertig", "Done")}
               </button>
             </>
           ) : (
             <>
               {item.file && (
-                <button type="button" aria-label={t("Zuschneiden", "Crop")} title={t("Zuschneiden", "Crop")} onClick={() => setCropping(true)}>
+                <button type="button" aria-label={t("Zuschneiden", "Crop")} title={t("Zuschneiden", "Crop")} onClick={() => setCropId(item.id)}>
                   <Crop size={17} />
                 </button>
               )}

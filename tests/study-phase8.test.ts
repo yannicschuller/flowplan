@@ -5,6 +5,9 @@
 // (study.params), scheduling, undo, the offline deck and the statistics with
 // them, the memory states computed again, and the note to optimise (again).
 // Runs on SQLite and PostgreSQL (test:db).
+import { z } from "zod";
+import { mcpResult, toolResult, type McpArguments } from "./helpers/mcp-response";
+import type { Fit } from "../modules/study/fsrs/optimize";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
@@ -12,6 +15,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { randomUUID } from "node:crypto";
 import type { Identity } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
+import { tokenResult } from "./helpers/token-result";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-study8-"));
 const { id, run, one, all } = await import("../modules/platform/db");
@@ -34,11 +39,11 @@ const reader = await user("reader");
 const wid = await createWorkspace(owner.id, "Lernen 8"),
   boot = await bootstrap(owner, wid);
 await run("INSERT INTO members(workspace_id,user_id,role) VALUES(?,?,?)", wid, reader.id, "viewer");
-const act = async (body: Record<string, unknown>): Promise<any> => await command(owner, body);
+const act = async <Input extends { action: string }>(body: Input): Promise<any> => await command(owner, body);
 const zone = "Europe/Berlin";
 
 async function deck(title: string) {
-  const pageId = (await act({ action: "page.create", workspaceId: wid, spaceId: boot.spaces[0].id, kind: "database", title })).id as string;
+  const pageId = createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: boot.spaces[0].id, kind: "database", title })).id;
   const db = await database(pageId);
   await act({
     action: "database.update",
@@ -53,7 +58,7 @@ async function deck(title: string) {
   await act({ action: "study.settings", pageId, settings: { version: 1, front: { field: "title" }, back: { field: "back" } } });
   return pageId;
 }
-const card = async (pageId: string, front: string) => (await act({ action: "row.create", pageId, cells: { title: front, back: `${front}!` } })).id as string;
+const card = async (pageId: string, front: string) => createdResult(await act({ action: "row.create", pageId, cells: { title: front, back: `${front}!` } })).id;
 // A log written straight into review_log (fast): synthetic cards of
 // modules/study/fsrs's model, a day per unit of t, ending before today.
 async function seedLog(who: Identity, pageId: string, cards: { t: number[]; r: number[] }[], source = "web", start = "2025-01-06", rowIds?: string[]) {
@@ -92,8 +97,8 @@ async function seedLog(who: Identity, pageId: string, cards: { t: number[]; r: n
   }
   return n;
 }
-const history = async (who: Identity, pageId: string, scope?: string): Promise<any> => await command(who, { action: "study.history", pageId, zone, ...(scope ? { scope } : {}) });
-const params = async (who: Identity, body: Record<string, unknown>): Promise<any> => await command(who, { action: "study.params", zone, ...body });
+const history = async (who: Identity, pageId: string, scope?: string): Promise<any> => await command(who, { action: "study.history", pageId, zone, ...(!!scope && { scope }) });
+const params = async (who: Identity, body: { pageId: string; weights: number[] | null; scope?: "all"; reviews?: number; fit?: { before: Fit; after: Fit } }): Promise<any> => await command(who, { action: "study.params", zone, ...body });
 const overview = async (who: Identity, pageId: string): Promise<any> => await command(who, { action: "study.queue", pageId, zone, limit: 0 });
 
 test("the log for the optimiser: cards with their ratings and study days in order (pure)", () => {
@@ -220,9 +225,9 @@ test("study.params: weights for a deck schedule its cards, offline too; reset go
   assert.deepEqual(offline.params.weights, fit.weights);
   assert.equal(offline.model.source, "deck");
   // The statistics name them.
-  const stats = await command(owner, { action: "study.stats", pageId, zone });
-  assert.equal((stats as any).model.source, "deck");
-  assert.equal((stats as any).model.reviews, data.reviews);
+  const stats = await act({ action: "study.stats", pageId, zone });
+  assert.equal(stats.model.source, "deck");
+  assert.equal(stats.model.reviews, data.reviews);
   // Another person keeps the defaults.
   assert.equal((await overview(reader, pageId)).params.weights, undefined);
   // Reset: the defaults again, the card's state with them.
@@ -235,7 +240,7 @@ test("study.params: weights for a deck schedule its cards, offline too; reset go
     fsrsCardId(rowId, ""),
     (await all<{ id: string; rating: number; reviewed_at: number; zone: string }>("SELECT id,rating,reviewed_at,zone FROM review_log WHERE user_id=? AND row_id=? AND undone_at IS NULL", owner.id, rowId)).map((r) => ({
       id: r.id,
-      rating: Number(r.rating) as 3,
+      rating: z.literal([1, 2, 3, 4]).parse(Number(r.rating)),
       reviewedAt: Number(r.reviewed_at),
       zone: r.zone,
     })),
@@ -298,7 +303,7 @@ test("the note to optimise again: 1000 new ratings, or a month and some", async 
 // card type, and the optimiser on the server (study.optimize) with the
 // workload curve.
 test("parts of a deck: weights per sub-deck, the optimiser on the server, the workload", async () => {
-  const pageId = (await act({ action: "page.create", workspaceId: wid, spaceId: boot.spaces[0].id, kind: "database", title: "Teile" })).id as string;
+  const pageId = createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: boot.spaces[0].id, kind: "database", title: "Teile" })).id;
   const db = await database(pageId);
   await act({
     action: "database.update",
@@ -319,7 +324,7 @@ test("parts of a deck: weights per sub-deck, the optimiser on the server, the wo
   await act({ action: "study.settings", pageId, settings: { version: 1, front: { field: "title" }, back: { field: "back" }, subdeck: { field: "deck" } } });
   const inA: string[] = [];
   for (let i = 0; i < 130; i++) inA.push((await act({ action: "row.create", pageId, cells: { title: `a${i}`, back: `A${i}`, deck: "A" } })).id);
-  const inB = (await act({ action: "row.create", pageId, cells: { title: "b", back: "B", deck: "B" } })).id as string;
+  const inB = createdResult(await act({ action: "row.create", pageId, cells: { title: "b", back: "B", deck: "B" } })).id;
   const log = syntheticLog(TRUE_WEIGHTS, 130, 31, 10);
   // Their logs start in the past and leave every card due some day.
   const reviews = await seedLog(owner, pageId, log, "web", "2025-03-03", inA);
@@ -357,7 +362,7 @@ test("parts of a deck: weights per sub-deck, the optimiser on the server, the wo
   const partA: any = await command(owner, { action: "study.history", pageId, group: "subdeck:A", zone });
   assert.equal(partA.reviews, reviews);
   assert.equal(partA.group, "subdeck:A");
-  assert.equal((await command(owner, { action: "study.history", pageId, group: "subdeck:B", zone }) as any).cards.length, 0, "too few");
+  assert.equal((await act({ action: "study.history", pageId, group: "subdeck:B", zone })).cards.length, 0, "too few");
   await assert.rejects(command(owner, { action: "study.history", pageId, group: "subdeck:C", zone }), /Teil des Stapels/);
 
   // On the server: the same optimiser, a result without storing it …
@@ -388,7 +393,7 @@ test("parts of a deck: weights per sub-deck, the optimiser on the server, the wo
   const offline: any = await command(owner, { action: "study.queue", pageId, zone, limit: 0 });
   assert.equal(offline.params.weights, undefined);
   // A rating of a card in A is scheduled with A's weights.
-  const rowId = shownA.rowId as string;
+  const rowId = z.string().parse(shownA.rowId);
   const id = randomUUID();
   const reviewedAt = Date.now() - 1000;
   await run("UPDATE card_states SET stability=5,difficulty=5 WHERE user_id=? AND row_id=?", owner.id, rowId);
@@ -406,10 +411,10 @@ test("parts of a deck: weights per sub-deck, the optimiser on the server, the wo
   const { handleMcpMessage } = await import("../modules/mcp/mcp");
   const { identityFromApiToken } = await import("../modules/auth/api-tokens");
   const tokenFor = async (scope: "read" | "write") =>
-    (await identityFromApiToken(`Bearer ${((await command(owner, { action: "token.create", name: `MCP ${scope}`, scope })) as { token: string }).token}`))!;
-  const tool = async (who: Identity, name: string, args: Record<string, unknown>) => {
-    const answer = (await handleMcpMessage(who, { jsonrpc: "2.0", id: 1, method: "tools/call", params: { name, arguments: args } })) as unknown as { result: { content: { text: string }[]; isError?: boolean } };
-    return { error: !!answer.result.isError, text: answer.result.content[0].text };
+    (await identityFromApiToken(`Bearer ${tokenResult(await command(owner, { action: "token.create", name: `MCP ${scope}`, scope })).token}`))!;
+  const tool = async (who: Identity, name: string, args: McpArguments) => {
+    const answer = mcpResult(await handleMcpMessage(who, { jsonrpc: "2.0", id: 1, method: "tools/call", params: { name, arguments: args } }), 1, toolResult);
+    return { error: !!answer.isError, text: answer.content[0].text };
   };
   const readToken = await tokenFor("read"),
     writeToken = await tokenFor("write");

@@ -3,9 +3,11 @@
 // names, loaded once per database while the editor is open (GET
 // /api/pages/{id}); the pickers of the side panel and the names of the
 // placeholders come from them.
-import { useEffect, useMemo, useState } from "react";
-import { api } from "@/modules/ui/ui/ui";
-import type { Field } from "@/modules/shared/types";
+import { useCallback, useMemo, useState } from "react";
+import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
+import { isConfigText } from "@/modules/workflows/node-schema";
+import { api, reportError } from "@/modules/ui/ui/ui";
+import type { Field, Row } from "@/modules/shared/types";
 import type { WorkflowGraph } from "@/modules/workflows/graph";
 
 export type DatabaseInfo = { fields: Field[]; templates: { id: string; name: string }[]; rows: { id: string; title: string }[] };
@@ -14,7 +16,7 @@ const cache = new Map<string, Promise<DatabaseInfo | null>>();
 function load(pageId: string) {
   let p = cache.get(pageId);
   if (!p) {
-    p = api<{ database?: { fields: Field[] }; rows?: { id: string; cells: Record<string, unknown> }[]; rowTemplates?: { id: string; name: string }[] }>(`/api/pages/${pageId}`)
+    p = api<{ database?: { fields: Field[] }; rows?: Pick<Row, "id" | "cells">[]; rowTemplates?: { id: string; name: string }[] }>(`/api/pages/${pageId}`)
       .then((d) => {
         if (!d.database) return null;
         const title = d.database.fields[0]?.id || "title";
@@ -35,28 +37,26 @@ function load(pageId: string) {
 
 export function databasesOf(graph: WorkflowGraph) {
   const ids = new Set<string>();
-  for (const n of graph.nodes) if (typeof n.config.database === "string" && n.config.database) ids.add(n.config.database);
+  for (const n of graph.nodes) if (isConfigText(n.config.database) && n.config.database) ids.add(n.config.database);
   return [...ids].sort();
 }
 
 export function useDatabases(ids: string[]) {
   const [info, setInfo] = useState<Map<string, DatabaseInfo>>(new Map());
-  const key = ids.join(",");
-  useEffect(() => {
-    let live = true;
-    void Promise.all(ids.map(async (id) => [id, await load(id)] as const)).then((pairs) => {
-      if (!live) return;
+  const [requested, setRequested] = useState(ids);
+  if (ids.length !== requested.length || ids.some((id, i) => id !== requested[i])) setRequested(ids);
+  // Requests are shared across editors. Cancel only this consumer's subscription.
+  const loadAll = useCallback(() => Promise.all(requested.map(async (id) => [id, await load(id)] as const)), [requested]);
+  useAbortableTask(loadAll, {
+    onSuccess: (pairs) => {
       setInfo((before) => {
         const next = new Map(before);
         for (const [id, d] of pairs) if (d) next.set(id, d);
         return next;
       });
-    });
-    return () => {
-      live = false;
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key]);
+    },
+    onError: reportError,
+  });
   const fields = useMemo(() => new Map([...info].map(([id, d]) => [id, d.fields])), [info]);
   return { info, fields };
 }

@@ -12,7 +12,7 @@ import { confirmDanger } from "@/modules/ui/ui/confirm-dialog";
 import { post, StepUpDialog, type Pending } from "@/modules/auth/ui/sign-in-methods";
 import type { StepUpMethods } from "@/modules/auth/step-up";
 
-const message = (e: unknown) =>
+const message = (e: Error | undefined) =>
   e instanceof Error ? e.message : tr("Das hat nicht geklappt.", "That did not work.");
 
 export function JournalLockScreen({
@@ -23,7 +23,7 @@ export function JournalLockScreen({
   journalId: string;
   // Owners of the workspace remove a PIN nobody knows any more.
   canReset?: boolean;
-  onUnlocked: () => Promise<unknown> | void;
+  onUnlocked: () => Promise<void> | void;
 }) {
   const t = useT();
   const [pin, setPin] = useState("");
@@ -54,7 +54,7 @@ export function JournalLockScreen({
         },
       });
     } catch (err) {
-      setError(message(err));
+      setError(message(err instanceof Error ? err : undefined));
     } finally {
       setBusy(false);
     }
@@ -64,7 +64,7 @@ export function JournalLockScreen({
     <form
       method="post"
       action="/api/auth/no-script"
-      className="journal-lock [display:grid] justify-items-center gap-fixed-10 m-[theme(--spacing-fixed-48)_auto] p-fixed-28 text-center [background:var(--surface)]"
+      className="journal-lock display-grid justify-items-center gap-fixed-10 m-[theme(--spacing-fixed-48)_auto] p-fixed-28 text-center [background:var(--surface)]"
       onSubmit={async (e) => {
         e.preventDefault();
         setBusy(true);
@@ -73,7 +73,7 @@ export function JournalLockScreen({
           await api("/api/command", { action: "journal.unlock", pageId: journalId, pin });
           await onUnlocked();
         } catch (err) {
-          setError(message(err));
+          setError(message(err instanceof Error ? err : undefined));
           setPin("");
         } finally {
           setBusy(false);
@@ -101,7 +101,7 @@ export function JournalLockScreen({
           type="button"
           className="button compact"
           disabled={busy}
-          onClick={() => void reset()}
+          onClick={reset}
         >
           {t("PIN zurücksetzen", "Reset PIN")}
         </button>
@@ -114,7 +114,7 @@ export function JournalLockScreen({
         onClose={() => setStepUp(null)}
         onDone={() => {
           setStepUp(null);
-          void onUnlocked();
+          Promise.resolve(onUnlocked()).catch((e) => setError(message(e instanceof Error ? e : undefined)));
         }}
       />
     )}

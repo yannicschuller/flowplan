@@ -1,8 +1,10 @@
 "use client";
 import { useHydrated } from "@tanstack/react-router";
-import { serverMessage } from "@/modules/i18n/server-message";
+import { checkShareResponse, publishingError, usePublishingAction } from "./publishing-action";
 import { useT } from "@/modules/i18n/ui/i18n";
-import { useEffect, useState, type CSSProperties } from "react";
+import { z } from "zod";
+import type { Row } from "@/modules/shared/types";
+import { useState, type CSSProperties } from "react";
 import { ArrowsLeftRight } from "@phosphor-icons/react";
 
 export type PublicCalendarEntry = {
@@ -55,35 +57,41 @@ export function PublicCalendarGrid({
 }) {
   const t = useT();
   const hydrated = useHydrated();
-  const [busy, setBusy] = useState(false),
-    [error, setError] = useState(""),
+  const { busy, begin, finish, cancel } = usePublishingAction(JSON.stringify([pageId, token, editable]));
+  const [writing, setWriting] = useState(false);
+  const [error, setError] = useState(""),
     [over, setOver] = useState<string | null>(null),
-    [moving, setMoving] = useState<PublicCalendarEntry | null>(null),
-    // Today is marked once in the browser (#740): the server does not know
-    // the visitor's time zone, and the marker must not differ on hydration.
-    [today, setToday] = useState("");
-  useEffect(() => setToday(localToday()), []);
+    [movingId, setMoving] = useState<string | null>(null);
+  // Today is marked once in the browser (#740): the server does not know
+  // the visitor's time zone, and the marker must not differ on hydration.
+  const [localDay] = useState(localToday);
+  const today = hydrated ? localDay : "";
+  const moving = entries.find((entry) => entry.rowId === movingId && !entry.occurrence);
+  const gridStyle: CSSProperties & { "--calendar-weekdays": number } = { "--calendar-weekdays": weekends ? 7 : 5 };
   async function move(entry: PublicCalendarEntry, day: string) {
-    if (entry.occurrence || day === entry.start) return;
-    setBusy(true);
+    if (!editable || entry.occurrence || day === entry.start) return;
+    const signal = begin();
+    if (!signal) return;
     setError("");
     try {
       const query = new URLSearchParams({ pageId, rowId: entry.rowId });
       const current = await fetch(`/api/share/${token}?${query}`, {
-        cache: "no-store",
+        cache: "no-store", signal,
       });
       const data = await current.json();
-      if (!current.ok) throw new Error(serverMessage(data.error));
+      if (signal.aborted) return;
+      checkShareResponse(current, data);
       const offset = between(entry.start, day);
-      const keep = (value: unknown) =>
-        typeof value === "string" && /^\d{4}-\d{2}-\d{2}/.test(value)
-          ? shift(value.slice(0, 10), offset) + value.slice(10)
-          : value;
-      const cells: Record<string, unknown> = {
+      const keep = (value: Row["cells"][string]) => {
+        const date = z.string().regex(/^\d{4}-\d{2}-\d{2}/).safeParse(value);
+        return date.success ? shift(date.data.slice(0, 10), offset) + date.data.slice(10) : value;
+      };
+      const cells: Row["cells"] = {
         [startField]: keep(data.cells[startField]),
       };
       if (endField && data.cells[endField])
         cells[endField] = keep(data.cells[endField]);
+      setWriting(true);
       const response = await fetch(`/api/share/${token}`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -96,20 +104,22 @@ export function PublicCalendarGrid({
         }),
       });
       const result = await response.json();
-      if (!response.ok) throw new Error(serverMessage(result.error));
+      if (signal.aborted) return;
+      checkShareResponse(response, result);
       setMoving(null);
       location.reload();
     } catch (e) {
-      setError((e as Error).message);
+      if (!signal.aborted) setError(publishingError(e, token));
     } finally {
-      setBusy(false);
+      if (!signal.aborted) setWriting(false);
+      finish(signal);
     }
   }
   return (
     <>
       <div
         className="public-calendar-grid"
-        style={{ "--calendar-weekdays": weekends ? 7 : 5 } as CSSProperties}
+        style={gridStyle}
       >
         {labels.map((d) => (
           <div key={d} className="public-calendar-weekday [font-size:var(--text-sm)] text-secondary-text text-center">
@@ -128,7 +138,7 @@ export function PublicCalendarGrid({
               setOver(day);
             }}
             onDragLeave={() => setOver((d) => (d === day ? null : d))}
-            onDrop={(e) => {
+            onDrop={async (e) => {
               e.preventDefault();
               setOver(null);
               const entry = entries.find(
@@ -136,7 +146,7 @@ export function PublicCalendarGrid({
                   x.rowId === e.dataTransfer.getData("text/x-flowplan-row") &&
                   !x.occurrence,
               );
-              if (entry) void move(entry, day);
+              if (entry) await move(entry, day);
             }}
           >
             <span className="public-calendar-date [font-size:var(--text-sm)]">{Number(day.slice(8))}</span>
@@ -164,7 +174,7 @@ export function PublicCalendarGrid({
                       aria-label={t(`${e.title} verschieben`, `Move ${e.title}`)}
                       title={t("Verschieben", "Move")}
                       disabled={!hydrated || busy}
-                      onClick={() => setMoving(e)}
+                      onClick={() => setMoving(e.rowId)}
                     >
                       <ArrowsLeftRight size={14} aria-hidden="true" />
                     </button>
@@ -174,21 +184,23 @@ export function PublicCalendarGrid({
           </div>
         ))}
       </div>
-      {moving && (
+      {editable && moving && (
         <form
+          key={moving.rowId}
           className="public-calendar-dialog flex flex-wrap [align-items:end] gap-fixed-8 mt-fixed-10 p-fixed-10"
           role="dialog"
           aria-label={t(`${moving.title} verschieben`, `Move ${moving.title}`)}
-          onSubmit={(e) => {
+          onSubmit={async (e) => {
             e.preventDefault();
             const value = new FormData(e.currentTarget).get("day");
-            if (typeof value === "string" && value) void move(moving, value);
+            if (value && !(value instanceof File)) await move(moving, value);
           }}
         >
           <label>
             {t("Neuer Beginn", "New start")}
             <input
               type="date"
+              disabled={busy}
               name="day"
               defaultValue={moving.start}
               required
@@ -200,7 +212,11 @@ export function PublicCalendarGrid({
           <button
             type="button"
             className="button"
-            onClick={() => setMoving(null)}
+            disabled={busy && writing}
+            onClick={() => {
+              cancel();
+              setMoving(null);
+            }}
           >
             {t("Abbrechen", "Cancel")}
           </button>

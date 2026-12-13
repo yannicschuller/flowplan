@@ -2,12 +2,14 @@
 // Mermaid code arriving with its diagram shown (#95).
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { z } from "zod";
 import * as Y from "yjs";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { EditorState } from "@tiptap/pm/state";
 import {
+  type CodeBlockOptions,
   effectiveView,
   fenceMeta,
   formatLineRanges,
@@ -189,7 +191,7 @@ test("pasted Markdown with a mermaid fence becomes a code block showing the diag
 test("line numbers and highlighted lines are decorations of the editor, never document content", () => {
   assert.deepEqual(lineStarts("ab\ncd\n\ne"), [0, 3, 6, 7]);
   const schema = documentSchema();
-  const make = (attrs: Record<string, unknown>, text = "one\ntwo\nthree") =>
+  const make = (attrs: Partial<CodeBlockOptions>, text = "one\ntwo\nthree") =>
     schema.nodes.doc.create(null, [schema.nodes.codeBlock.create({ language: "javascript", ...attrs }, schema.text(text))]);
   let byDefault = false;
   const listeners = new Set<() => void>();
@@ -207,7 +209,7 @@ test("line numbers and highlighted lines are decorations of the editor, never do
   // Widgets at the start of each line (positions inside the block).
   assert.deepEqual(numbered.map((d) => d.from), [1, 5, 9]);
   assert.deepEqual(
-    numbered.map((d) => (d.spec as { key: string }).key),
+    numbered.map((d) => z.string().parse(d.spec.key)),
     ["line:7:1:0", "line:8:1:0", "line:9:1:0"],
   );
   // A highlighted line without numbers: a marker and its text marked.

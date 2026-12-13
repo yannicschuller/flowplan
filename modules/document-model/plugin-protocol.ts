@@ -81,8 +81,9 @@ export const pluginManifestSchema = z
 export type PluginManifest = z.infer<typeof pluginManifestSchema>;
 
 // Settings an owner stores for a plugin, checked against its manifest.
-export function validatePluginSettings(manifest: PluginManifest, input: unknown) {
-  const values = z.record(z.string(), z.unknown()).parse(input ?? {});
+const pluginSettings = z.preprocess((input) => input ?? {}, z.record(z.string(), z.unknown()));
+export function validatePluginSettings(manifest: PluginManifest, input: z.input<typeof pluginSettings>) {
+  const values = pluginSettings.parse(input);
   const out: Record<string, string | number | boolean> = {};
   for (const [key, field] of Object.entries(manifest.settings)) {
     const value = values[key] ?? field.default;
@@ -98,7 +99,7 @@ export function validatePluginSettings(manifest: PluginManifest, input: unknown)
 
 export const byteLength = (text: string) => new TextEncoder().encode(text).length;
 // Data as stored in the block: JSON text of at most 64 KB.
-export function encodeBlockData(data: unknown) {
+export function encodeBlockData(data: Extract<PluginMessage, { type: "setData" }>["data"]) {
   let text: string | undefined;
   try {
     text = JSON.stringify(data ?? null);
@@ -109,7 +110,7 @@ export function encodeBlockData(data: unknown) {
   if (byteLength(text) > MAX_BLOCK_DATA) throw new Error("Die Blockdaten sind größer als 64 KB.");
   return text;
 }
-export function decodeBlockData(text: string | null | undefined): unknown {
+export function decodeBlockData(text: string | null | undefined): z.JSONType {
   if (!text || byteLength(text) > MAX_BLOCK_DATA) return null;
   try {
     return JSON.parse(text);
@@ -118,16 +119,19 @@ export function decodeBlockData(text: string | null | undefined): unknown {
   }
 }
 // Stored attribute values that are too large or not JSON fall back to empty.
-export function storedBlockData(text: unknown) {
-  if (typeof text !== "string" || !text) return "null";
+const blockAttribute = z.string().catch("");
+export function storedBlockData(raw: Parameters<typeof blockAttribute.parse>[0]) {
+  const text = blockAttribute.parse(raw);
+  if (!text) return "null";
   return decodeBlockData(text) === null && text !== "null" ? "null" : text;
 }
-export const blockText = (text: unknown) =>
-  typeof text === "string" ? text.replace(/\s+/g, " ").trim().slice(0, MAX_BLOCK_TEXT) : "";
+export const blockText = (text: Parameters<typeof blockAttribute.parse>[0]) =>
+  blockAttribute.parse(text).replace(/\s+/g, " ").trim().slice(0, MAX_BLOCK_TEXT);
 
-export function clampFrameHeight(height: unknown, maxHeight = MAX_FRAME_HEIGHT) {
+const frameHeight = z.number().finite().catch(DEFAULT_FRAME_HEIGHT);
+export function clampFrameHeight(height: Parameters<typeof frameHeight.parse>[0], maxHeight = MAX_FRAME_HEIGHT) {
   const cap = Math.min(Math.max(maxHeight, MIN_FRAME_HEIGHT), MAX_FRAME_HEIGHT);
-  const value = typeof height === "number" && Number.isFinite(height) ? Math.round(height) : DEFAULT_FRAME_HEIGHT;
+  const value = Math.round(frameHeight.parse(height));
   return Math.min(Math.max(value, MIN_FRAME_HEIGHT), cap);
 }
 
@@ -157,7 +161,7 @@ export type PluginMessage = z.infer<typeof pluginMessageSchema>;
 
 // A message from a frame, or null when it is not one of ours: wrong shape,
 // wrong protocol or a nonce other than the one this frame was given.
-export function parsePluginMessage(raw: unknown, nonce: string): PluginMessage | null {
+export function parsePluginMessage(raw: Parameters<typeof pluginMessageSchema.safeParse>[0], nonce: string): PluginMessage | null {
   const parsed = pluginMessageSchema.safeParse(raw);
   if (!parsed.success || parsed.data.nonce !== nonce) return null;
   return parsed.data;
@@ -200,8 +204,8 @@ export function pluginContext(
     locale: input.locale,
     readOnly: input.readOnly,
     blockType: input.blockType,
-    ...(permissions.includes("read:page") ? { page: { title: input.title.slice(0, 500) } } : {}),
-    ...(permissions.includes("read:selection") ? { selection: (input.selection || "").slice(0, 5000) } : {}),
+    ...(permissions.includes("read:page") && { page: { title: input.title.slice(0, 500) } }),
+    ...(permissions.includes("read:selection") && { selection: (input.selection || "").slice(0, 5000) }),
   };
 }
 

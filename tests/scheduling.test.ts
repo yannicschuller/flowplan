@@ -9,6 +9,7 @@ import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { z } from "zod";
 import type { Identity } from "../modules/shared/types";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-scheduling-"));
 process.env.APP_URL = "https://flowplan.example.test";
@@ -33,7 +34,10 @@ enterContentLocale("de");
 
 type Mail = { to: string; subject: string; text: string; html: string; icalEvent?: { method: string; content: string } };
 const sent: Mail[] = [];
-setMailSender(async (m) => void sent.push(m as Mail));
+setMailSender(async (m) => {
+  sent.push(m);
+  return undefined;
+});
 async function mails() {
   await flushMailQueue(Date.now() + 1000);
   return sent.splice(0);
@@ -42,11 +46,11 @@ async function mails() {
 async function user(name: string): Promise<Identity> {
   const uid = id();
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${name.toLowerCase()}@example.com`);
-  return { id: uid, name, email: `${name.toLowerCase()}@example.com`, groups: [], isAdmin: false, disabled: 0, created_at: "" } as Identity;
+  return { id: uid, name, email: `${name.toLowerCase()}@example.com`, groups: [], isAdmin: false, disabled: 0, created_at: "" };
 }
-const fails = async (fn: () => unknown, status: number) =>
+const fails = async <Result>(fn: () => Result, status: number) =>
   assert.rejects(async () => fn(), (e: { status?: number; name?: string }) => e.status === status || (status === 400 && e.name === "ZodError"));
-const act = async (who: Identity, body: Record<string, unknown>): Promise<any> => await command(who, body);
+const act = async <Input extends { action: string }>(who: Identity, body: Input): Promise<any> => await command(who, body);
 
 const anna = await user("Anna"),
   ben = await user("Ben"),
@@ -199,7 +203,7 @@ test("a series: each occurrence gets its own minutes page; one occurrence cancel
   const s = await act(anna, { action: "scheduling.create", workspaceId: wid, spaceId: space, title: "Standup", start: future(1, "09:00"), timeZone: zone, duration: 15, rule: { freq: "daily", interval: 1, count: 5 }, members: [ben.id] });
   assert.ok(s.rule && s.pageId);
   assert.match((await one<{ title: string }>("SELECT title FROM pages WHERE id=?", s.pageId))!.title, /Standup \(Serie\)|Standup \(series\)/);
-  const first = s.next as number;
+  const first = z.number().parse(s.next);
   const opened = await act(ben, { action: "scheduling.minutes", meetingId: s.id, occurrence: first });
   const page = await one<{ parent_id: string; title: string }>("SELECT parent_id,title FROM pages WHERE id=?", opened.pageId);
   assert.equal(page?.parent_id, s.pageId, "under the series page");
@@ -265,7 +269,7 @@ test("poll: members and addresses vote, the organiser picks, then the invitation
 });
 
 test("guest links: their own switch, a waiting room, moderators admit, guests reach only the call", async () => {
-  const m = (await meetings.meetingRow(meetingId))!;
+  assert.ok(await meetings.meetingRow(meetingId));
   await fails(() => act(anna, { action: "scheduling.guestLink", meetingId, mode: "on" }), 403);
   await act(anna, { action: "workspace.modules", workspaceId: wid, turnOn: ["guestlinks"] });
   const link = await act(anna, { action: "scheduling.guestLink", meetingId, mode: "on" });
@@ -324,7 +328,8 @@ test("guest links: their own switch, a waiting room, moderators admit, guests re
   assert.deepEqual((await callStore.callViewOf(joined.call.id))!.people[1].media, { mic: true, cam: true, screen: false });
   // The guest's link reaches nothing else: not another meeting's call…
   const other = await act(anna, { action: "scheduling.create", workspaceId: wid, title: "Private", start: future(2), timeZone: zone, duration: 30, members: [ben.id] });
-  await fails(() => meetings.requireMeeting({ id: g.guest } as Identity, other.id), 404);
+  const guest: Identity = { id: g.guest, name: g.name, email: "", disabled: 0, created_at: "", groups: [], isAdmin: false };
+  await fails(() => meetings.requireMeeting(guest, other.id), 404);
   // …nor a page or the workspace's API (no session, no account).
   assert.equal(await one("SELECT 1 FROM users WHERE id=?", g.guest), undefined);
   // Sent out: out of the call at once, the key worthless.
@@ -347,7 +352,6 @@ test("guest links: their own switch, a waiting room, moderators admit, guests re
   await act(anna, { action: "workspace.modules", workspaceId: wid, turnOff: ["guestlinks"] });
   await fails(() => guests.guestLanding(freshToken), 404);
   await act(anna, { action: "workspace.modules", workspaceId: wid, turnOn: ["guestlinks"] });
-  void m;
 });
 
 test("the waiting room is rate limited per address and per meeting", async () => {
@@ -405,19 +409,18 @@ test("cancel: CANCEL to everyone, the meeting and its addresses gone; minutes pa
   assert.ok(await one("SELECT 1 FROM pages WHERE id=? AND deleted_at IS NULL", pageId));
   const note = await one<{ subtype: string }>("SELECT subtype FROM notifications WHERE user_id=? AND subtype='meeting_cancel'", ben.id);
   assert.ok(note);
-  void otherWid;
 });
 
 test("MCP: list and plan meetings with the token owner's rights", async () => {
   const { handleMcpMessage } = await import("../modules/mcp/mcp");
-  const mcp = async (who: Identity, name: string, args: Record<string, unknown>) =>
+  const mcp = async (who: Identity, name: string, args: { workspaceId: string; days?: number } | { workspaceId: string; title: string; start: string; timeZone: string; duration: number; members?: string[] }) =>
     JSON.stringify(await handleMcpMessage(who, { jsonrpc: "2.0", id: 1, method: "tools/call", params: { name, arguments: args } }));
-  const writer = { ...anna, apiScope: "write" } as Identity;
-  const reader = { ...ben, apiScope: "read" } as Identity;
+  const writer: Identity = { ...anna, apiScope: "write" };
+  const reader: Identity = { ...ben, apiScope: "read" };
   const created = await mcp(writer, "create_scheduled_meeting", { workspaceId: wid, title: "From MCP", start: future(4, "15:00"), timeZone: zone, duration: 45, members: [ben.id] });
   assert.match(created, /From MCP/);
   assert.match(await mcp(reader, "list_scheduled_meetings", { workspaceId: wid, days: 10 }), /From MCP/);
-  assert.ok(!(await mcp({ ...cleo, apiScope: "read" } as Identity, "list_scheduled_meetings", { workspaceId: wid })).includes("From MCP"));
+  assert.ok(!(await mcp({ ...cleo, apiScope: "read" }, "list_scheduled_meetings", { workspaceId: wid })).includes("From MCP"));
   assert.match(await mcp(reader, "create_scheduled_meeting", { workspaceId: wid, title: "No", start: future(4), timeZone: zone, duration: 30 }), /isError/);
   // Switched off for the workspace: nothing new; what exists stays readable.
   await act(anna, { action: "workspace.modules", workspaceId: wid, turnOff: ["scheduling"] });
@@ -430,7 +433,9 @@ test("schema 173 and the PostgreSQL schema know the tables", async () => {
   const { SCHEMA_VERSION } = await import("../modules/platform/db");
   assert.ok(SCHEMA_VERSION >= 173);
   const { readFileSync } = await import("node:fs");
-  const schema = JSON.parse(readFileSync("modules/platform/db-driver/postgres-schema.json", "utf8")) as { tables: { name: string }[] };
+  const schema = z.object({ tables: z.array(z.object({ name: z.string() })) }).parse(
+    JSON.parse(readFileSync("modules/platform/db-driver/postgres-schema.json", "utf8")),
+  );
   for (const name of ["sched_meetings", "sched_attendees", "sched_occurrences", "sched_poll_slots", "sched_poll_votes", "sched_guests", "sched_actions", "sched_sent"])
     assert.ok(schema.tables.some((t) => t.name === name), name);
 });

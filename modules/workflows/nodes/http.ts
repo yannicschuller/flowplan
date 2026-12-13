@@ -7,6 +7,8 @@
 // redirects, each checked; a credential goes to its own host only and is
 // never in the run's data (answers that echo it are redacted). The
 // Idempotency-Key is the same on every retry (§8.5).
+import { errorMessage } from "@/modules/platform/error-message";
+import { z } from "zod";
 import { and, eq } from "drizzle-orm";
 import { orm } from "@/modules/platform/orm";
 import { workflowCredentialsTable } from "../db-schema/workflow-credentials";
@@ -97,7 +99,7 @@ export function pinnedHosts(graph: NodeRun["graph"], protocol = "https:"): Set<s
   const out = new Set<string>();
   for (const n of graph.nodes) {
     if (n.type !== "http.request") continue;
-    const host = fixedHost(String((n.config as { url?: unknown }).url || ""));
+    const host = fixedHost(String(n.config.url || ""));
     if (!host) continue;
     try {
       out.add(new URL(`${protocol}//${host}/`).host.toLowerCase());
@@ -110,7 +112,7 @@ export function pinnedHosts(graph: NodeRun["graph"], protocol = "https:"): Set<s
 export function renderJsonBody(template: string, ctx: Pick<NodeRun, "scope">): string {
   const segments = parseTemplate(template);
   const text =
-    segments.length === 1 && typeof segments[0] !== "string"
+    segments.length === 1 && z.util.isObject(segments[0])
       ? JSON.stringify(renderTemplate(template, ctx.scope, { whole: true }) ?? null)
       : String(renderTemplate(template, ctx.scope, { encode: (s) => JSON.stringify(s).slice(1, -1) }));
   try {
@@ -121,21 +123,24 @@ export function renderJsonBody(template: string, ctx: Pick<NodeRun, "scope">): s
   return text;
 }
 
+type WorkflowHeaders = { "user-agent": string; "idempotency-key": string; accept: string; "x-flowplan-depth"?: string };
+const requestEntry = z.object({ name: z.string(), value: z.string().nullish() });
+const requestConfig = z.object({
+  method: z.enum(["GET", "POST", "PUT", "PATCH", "DELETE"]),
+  url: z.string(),
+  query: z.array(requestEntry).nullish(),
+  headers: z.array(requestEntry).nullish(),
+  bodyKind: z.string().nullish(),
+  body: z.string().nullish(),
+  credential: z.string().nullish(),
+  failOnStatus: z.boolean().nullish(),
+  runInDry: z.boolean().nullish(),
+});
+
 export const httpRequest: NodeImpl = async (ctx) => {
-  const c = ctx.config as {
-    method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
-    url: string;
-    query: { name: string; value: string }[];
-    headers: { name: string; value: string }[];
-    bodyKind: "none" | "json" | "form" | "text";
-    body: string;
-    credential: string;
-    timeoutSeconds: number;
-    failOnStatus: boolean;
-    runInDry: boolean;
-  };
   const limits = await workflowLimits();
   if (!limits.http) throw new StepError("HTTP-Anfragen sind auf dieser Instanz abgeschaltet.", "permission");
+  const c = requestConfig.parse(ctx.config);
   const url = renderUrl(c.url, ctx, limits.httpAllowPrivate);
   const host = url.host.toLowerCase();
   // The hosts a workflow may call are the ones written in its HTTP nodes,
@@ -168,11 +173,11 @@ export const httpRequest: NodeImpl = async (ctx) => {
   // Dry runs: GET only, and only when the node says so (§10.3) – never in
   // an offline dry run (MCP).
   if (dryRun(ctx) && (c.method !== "GET" || !c.runInDry || offlineRun(ctx))) return { port: "out", output: { wouldRequest: { method: c.method, url: shown } } };
-  const credential = await credentialOf(ctx, c.credential);
+  const credential = await credentialOf(ctx, c.credential ?? "");
   if (credential && credential.host !== host) throw new StepError(`Diese Zugangsdaten gelten nur für ${credential.host}.`, "permission");
   // Load on others (§9.10): 60 a minute per workflow, 120 per host on the instance.
   if (!allow(`wf-http:${ctx.run.pageId}`, 60, 60_000) || !allow(`wf-http-host:${host}`, 120, 60_000)) throw new StepError("Zu viele HTTP-Anfragen in der letzten Minute.", "transient", 30_000);
-  const base: Record<string, string> = { "user-agent": "Flowplan-Workflow/1.0", "idempotency-key": `${ctx.run.id}:${ctx.node.id}:${ctx.iteration}`, accept: "application/json, text/*;q=0.9, */*;q=0.5" };
+  const base: WorkflowHeaders = { "user-agent": "Flowplan-Workflow/1.0", "idempotency-key": `${ctx.run.id}:${ctx.node.id}:${ctx.iteration}`, accept: "application/json, text/*;q=0.9, */*;q=0.5" };
   // A call to this instance's own webhooks carries the cascade depth, so a
   // workflow calling itself stops at the depth limit (§8.8).
   try {
@@ -192,9 +197,10 @@ export const httpRequest: NodeImpl = async (ctx) => {
     // The credential only to its own host (a redirect elsewhere goes without it).
     withCredential(target, sent, credential);
     try {
-      answer = await safeSend(target.href, method === "GET" ? "" : payload, sent, { method, allowPrivate: limits.httpAllowPrivate, timeout: c.timeoutSeconds * 1000, totalTimeout: c.timeoutSeconds * 1000, maxBytes: MAX_BYTES + 1 });
+      const timeout = Number(ctx.config.timeoutSeconds) * 1000;
+      answer = await safeSend(target.href, method === "GET" ? "" : payload, sent, { method, allowPrivate: limits.httpAllowPrivate, timeout, totalTimeout: timeout, maxBytes: MAX_BYTES + 1 });
     } catch (error) {
-      const message = redactSecrets(String((error as Error)?.message || error), secrets);
+      const message = redactSecrets(errorMessage(error) || z.string().safeParse(error).data || "Unknown error", secrets);
       if (/Interne Adressen|Nur https/.test(message)) throw new StepError(message, "permission");
       throw new StepError(`Anfrage fehlgeschlagen: ${message}`, "transient");
     }
@@ -214,7 +220,7 @@ export const httpRequest: NodeImpl = async (ctx) => {
       // 303 (and 301/302 after a POST …) become a GET; 307/308 keep the
       // method, but the body goes to the node's own origin only.
       const after = redirectHop(answer.status, url, next, method, payload);
-      method = after.method as typeof method;
+      if (after.method === "GET") method = "GET";
       payload = after.body;
       current = next;
       continue;
@@ -231,7 +237,7 @@ export const httpRequest: NodeImpl = async (ctx) => {
   }
   const kept: Record<string, string> = {};
   for (const [k, v] of Object.entries(answer.headers)) if (ANSWER_HEADERS.has(k.toLowerCase())) kept[k.toLowerCase()] = redactSecrets(v, secrets).slice(0, 1000);
-  let json: unknown = null;
+  let json: z.core.util.JSONType = null;
   if (/json/i.test(answer.headers["content-type"] || "") || /^\s*[[{]/.test(text))
     try {
       json = JSON.parse(text);

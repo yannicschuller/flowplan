@@ -14,7 +14,7 @@
 
 export type ModelFormat = "stl" | "obj" | "gltf" | "glb" | "3mf" | "step" | "iges" | "dxf" | "dwg";
 
-const EXTENSIONS: Record<string, ModelFormat> = {
+const EXTENSIONS = {
   stl: "stl",
   obj: "obj",
   gltf: "gltf",
@@ -26,7 +26,7 @@ const EXTENSIONS: Record<string, ModelFormat> = {
   igs: "iges",
   dxf: "dxf",
   dwg: "dwg",
-};
+} satisfies Record<string, ModelFormat>;
 // The extensions, for file pickers (accept=…) and the documentation.
 export const MODEL_EXTENSIONS = Object.keys(EXTENSIONS).map((ext) => `.${ext}`);
 
@@ -34,7 +34,7 @@ export const MODEL_EXTENSIONS = Object.keys(EXTENSIONS).map((ext) => `.${ext}`);
 // and DWG are registered as image/vnd.dxf and image/vnd.dwg; Flowplan
 // stores them under model/ like the other CAD files, so they are never
 // taken for pictures and are listed with them in the media library.
-export const MODEL_MIMES: Record<ModelFormat, string> = {
+export const MODEL_MIMES = {
   stl: "model/stl",
   obj: "model/obj",
   gltf: "model/gltf+json",
@@ -44,9 +44,9 @@ export const MODEL_MIMES: Record<ModelFormat, string> = {
   iges: "model/iges",
   dxf: "model/vnd.dxf",
   dwg: "model/vnd.dwg",
-};
+} satisfies Record<ModelFormat, string>;
 // Older or vendor names browsers and systems send for the same files.
-const MIME_ALIASES: Record<string, ModelFormat> = {
+const MIME_ALIASES = {
   "application/sla": "stl",
   "application/vnd.ms-pki.stl": "stl",
   "model/x.stl-binary": "stl",
@@ -65,20 +65,24 @@ const MIME_ALIASES: Record<string, ModelFormat> = {
   "application/x-acad": "dwg",
   "application/dwg": "dwg",
   "application/x-dwg": "dwg",
-};
+} satisfies Record<string, ModelFormat>;
+
+function lookup<T>(table: Readonly<Record<string, T>>, key: string): T | undefined {
+  return table[key];
+}
 
 // The format of a file name (by its extension), or null.
 export function modelFormatOf(name: string): ModelFormat | null {
   const match = /\.([a-z0-9]+)$/i.exec((name || "").trim());
-  return match ? EXTENSIONS[match[1].toLowerCase()] || null : null;
+  return match ? lookup(EXTENSIONS, match[1].toLowerCase()) || null : null;
 }
 export const isModelName = (name: string) => modelFormatOf(name) !== null;
 
 // The format of a stored type, or null.
 export function modelFormatOfMime(mime: string): ModelFormat | null {
   const type = (mime || "").toLowerCase().split(";")[0].trim();
-  for (const [format, known] of Object.entries(MODEL_MIMES)) if (known === type) return format as ModelFormat;
-  return MIME_ALIASES[type] || null;
+  for (const format of Object.values(EXTENSIONS)) if (MODEL_MIMES[format] === type) return format;
+  return lookup(MIME_ALIASES, type) || null;
 }
 // A file the viewer opens: by its type, else by its name.
 export const modelFormatOfFile = (file: { name: string; mime?: string | null }) =>
@@ -90,7 +94,7 @@ export const isCadFormat = (format: ModelFormat) => format === "step" || format 
 export const isDrawingFormat = (format: ModelFormat | null | undefined): format is "dxf" | "dwg" => format === "dxf" || format === "dwg";
 
 // Short names for the interface.
-export const MODEL_FORMAT_LABELS: Record<ModelFormat, string> = {
+export const MODEL_FORMAT_LABELS = {
   stl: "STL",
   obj: "OBJ",
   gltf: "glTF",
@@ -100,7 +104,7 @@ export const MODEL_FORMAT_LABELS: Record<ModelFormat, string> = {
   iges: "IGES",
   dxf: "DXF",
   dwg: "DWG",
-};
+} satisfies Record<ModelFormat, string>;
 
 // The largest file the viewer reads: a mesh is held in memory a few times
 // over while it is read (file, parsed arrays, GPU buffers); a CAD file is
@@ -141,7 +145,7 @@ export function looksLikeModel(format: ModelFormat, head: Uint8Array): boolean {
     case "dxf":
       // Text: group code 0, then SECTION (after comments, 999) – or the
       // sentinel of binary DXF.
-      return /^AutoCAD Binary DXF/.test(text(0, 18)) || /(^|\n)\s*0\s*\r?\n\s*SECTION\s*(\r?\n|$)/.test(start);
+      return text(0, 18).startsWith("AutoCAD Binary DXF") || /(^|\n)\s*0\s*\r?\n\s*SECTION\s*(\r?\n|$)/.test(start);
     case "dwg":
       // The version: "AC1032" (2018) … "AC1009" (R11/R12) and older ones.
       return /^(AC\d{4}|AC[12]\.\d{1,2}|MC0\.0)/.test(text(0, 6));
@@ -166,11 +170,12 @@ export function modelUploadMime(name: string, head: Uint8Array): string | null {
 // unit in the file (millimetres by default); STL and OBJ store none – CAD
 // and slicer programs write millimetres, so that is assumed (and said).
 export type LengthUnit = "µm" | "mm" | "cm" | "m" | "in" | "ft";
-export function modelUnit(format: ModelFormat, declared?: string | null): { unit: LengthUnit; assumed: boolean } {
+type ModelUnit = { unit: LengthUnit; assumed: boolean };
+export function modelUnit(format: ModelFormat, declared?: string | null): ModelUnit {
   if (format === "gltf" || format === "glb") return { unit: "m", assumed: false };
   if (format === "3mf") {
-    const units: Record<string, LengthUnit> = { micron: "µm", millimeter: "mm", centimeter: "cm", meter: "m", inch: "in", foot: "ft" };
-    return { unit: units[(declared || "millimeter").toLowerCase()] || "mm", assumed: false };
+    const units = { micron: "µm", millimeter: "mm", centimeter: "cm", meter: "m", inch: "in", foot: "ft" } satisfies Record<string, LengthUnit>;
+    return { unit: lookup(units, (declared || "millimeter").toLowerCase()) || "mm", assumed: false };
   }
   if (format === "stl" || format === "obj") return { unit: "mm", assumed: true };
   return { unit: "mm", assumed: false };

@@ -10,6 +10,7 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Identity } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-workspace-library-"));
 const { id, one, run } = await import("../modules/platform/db");
 const { bootstrap, command } = await import("../modules/api/api");
@@ -23,7 +24,7 @@ async function user(name: string): Promise<Identity> {
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${uid}@example.test`);
   return { id: uid, name, email: `${uid}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" };
 }
-const act = (actor: Identity, input: Record<string, unknown>): Promise<any> => command(actor, input);
+const act = <Input extends { action: string }>(actor: Identity, input: Input): Promise<any> => command(actor, input);
 
 const owner = await user("Owner"),
   editor = await user("Editor"),
@@ -33,9 +34,9 @@ await run("INSERT INTO members VALUES(?,?,?)", wid, editor.id, "editor");
 await run("INSERT INTO members VALUES(?,?,?)", wid, viewer.id, "viewer");
 const first = (await one<{ id: string }>("SELECT id FROM spaces WHERE workspace_id=?", wid))!.id;
 // One space already a library of its own, one not.
-const manual = (await act(owner, { action: "space.create", workspaceId: wid, name: "Handbuch", private: false })).id as string;
+const manual = createdResult(await act(owner, { action: "space.create", workspaceId: wid, name: "Handbuch", private: false })).id;
 await act(owner, { action: "space.update", spaceId: manual, name: "Handbuch", private: false, library: true });
-const book = (await act(owner, { action: "page.create", workspaceId: wid, spaceId: first, title: "Urlaubsregeln", kind: "document" })).id as string;
+const book = createdResult(await act(owner, { action: "page.create", workspaceId: wid, spaceId: first, title: "Urlaubsregeln", kind: "document" })).id;
 
 const spacesOf = async (actor: Identity) => new Map((await bootstrap(actor, wid)).spaces.map((s) => [s.id, s]));
 const stored = async (sid: string) => (await one<{ library: number }>("SELECT library FROM spaces WHERE id=?", sid))!.library;
@@ -74,7 +75,7 @@ test("only owners change it; members see it; bad input is refused", async () => 
 test("on: every space a library, also one created later; the spaces' own choice stays; off restores it", async () => {
   const result = await act(owner, { action: "workspace.update", workspaceId: wid, library: true, hidden: ["journal", "tasks"] });
   assert.deepEqual(result, { ok: true, navigation: { library: true, hidden: ["tasks", "journal"] } });
-  const later = (await act(owner, { action: "space.create", workspaceId: wid, name: "Später", private: false })).id as string;
+  const later = createdResult(await act(owner, { action: "space.create", workspaceId: wid, name: "Später", private: false })).id;
   for (const actor of [owner, editor, viewer]) {
     const boot = await bootstrap(actor, wid);
     assert.deepEqual(boot.navigation, { library: true, hidden: ["tasks", "journal"] });

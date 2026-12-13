@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { CALLOUT_TYPES, type CalloutType } from "@/modules/document-model/callout-kinds";
 export { CALLOUT_TYPES, type CalloutType } from "@/modules/document-model/callout-kinds";
 import { DrawBlock } from "@/modules/document-model/draw-block-node";
@@ -14,7 +15,7 @@ import { fileBlockDisplay } from "@/modules/files/file-blocks";
 import { TagMention } from "./tag-mention";
 import { Decoration, DecorationSet, type EditorView } from "@tiptap/pm/view";
 import { AddMarkStep } from "@tiptap/pm/transform";
-import type { DOMOutputSpec } from "@tiptap/pm/model";
+import type { DOMOutputSpec, Node as PMNode } from "@tiptap/pm/model";
 import { embedProvider } from "./embed-providers";
 import StarterKit from "@tiptap/starter-kit";
 import TaskList from "@tiptap/extension-task-list";
@@ -37,7 +38,6 @@ import {
   taskSymbolOf,
 } from "@/modules/document-model/task-status";
 import type { TaskItemOptions } from "@tiptap/extension-task-item";
-import type { Node as PMNode } from "@tiptap/pm/model";
 import {
   Table,
   TableCell,
@@ -76,8 +76,8 @@ import { Column, Columns } from "./columns-block";
 import { DateChip } from "./date-chip-node";
 import { PLAIN_VIEW, cropAttribute, parseCrop, parseFlip, parseRotation, viewAttrs } from "@/modules/files/image-view";
 export const IMAGE_ALIGNS = ["center", "right"] as const;
-export const imageAlign = (value: unknown): (typeof IMAGE_ALIGNS)[number] | null =>
-  IMAGE_ALIGNS.includes(value as (typeof IMAGE_ALIGNS)[number]) ? (value as (typeof IMAGE_ALIGNS)[number]) : null;
+const alignment = z.transform((value) => IMAGE_ALIGNS.find((entry) => entry === value) ?? null);
+export const imageAlign = (value: z.input<typeof alignment>) => alignment.parse(value);
 // Images that were marked up keep their original and the markings
 // (modules/documents/ui/image-annotator.tsx), so they can be edited again. A caption
 // (modules/document-model/block-captions.ts) makes the image a <figure> with <figcaption>.
@@ -145,7 +145,7 @@ export const AnnotatedImage = Image.extend({
     return [
       ...(this.parent?.() || []),
       // The figure's caption is the image's (read by its attribute).
-      { tag: "figcaption", ignore: true, getAttrs: (el) => (blockFigcaption(el as HTMLElement) ? null : false) },
+      { tag: "figcaption", ignore: true, getAttrs: (el) => (blockFigcaption(el) ? null : false) },
     ];
   },
   renderHTML({ node, HTMLAttributes }) {
@@ -163,18 +163,20 @@ export const CaptionedTable = Table.extend({
     return [...(this.parent?.() || []), { tag: "caption", ignore: true }];
   },
   renderHTML(props) {
-    const spec = this.parent?.(props) as DOMOutputSpec;
+    if (!this.parent) throw new Error("Missing table renderer");
+    const spec = this.parent(props);
     const caption = captionText(props.node.attrs.caption);
     if (!caption || !Array.isArray(spec)) return spec;
     // [table, attrs, colgroup, tbody] (or a wrapper around it).
     const withCaption = (table: readonly unknown[]): DOMOutputSpec =>
-      [table[0], table[1], ["caption", {}, caption], ...table.slice(2)] as unknown as DOMOutputSpec;
-    return spec[0] === "table" ? withCaption(spec) : ([...spec.slice(0, 2), withCaption(spec[2] as unknown[])] as unknown as DOMOutputSpec);
+      ["table", table[1], ["caption", {}, caption], ...table.slice(2)];
+    if (spec[0] === "table") return withCaption(spec);
+    return [spec[0], spec[1], withCaption(spec[2])];
   },
 });
 
-export const calloutType = (value: unknown): CalloutType =>
-  CALLOUT_TYPES.includes(value as CalloutType) ? (value as CalloutType) : "note";
+const calloutKind = z.transform((value) => CALLOUT_TYPES.find((entry) => entry === value) ?? "note");
+export const calloutType = (value: z.input<typeof calloutKind>): CalloutType => calloutKind.parse(value);
 export const Callout = Node.create({
   name: "callout",
   group: "block",
@@ -213,9 +215,18 @@ export const Callout = Node.create({
   ],
 });
 // The heading level of a toggle heading (1–4), or null.
-export function toggleHeading(value: unknown): number | null {
+const headingLevel = z.transform((value) => {
   const level = Number(value);
   return Number.isInteger(level) && level >= 1 && level <= 4 ? level : null;
+});
+export function toggleHeading(value: z.input<typeof headingLevel>): number | null {
+  return headingLevel.parse(value);
+}
+function isElement(node: globalThis.Node): node is Element {
+  return node.nodeType === 1;
+}
+function isDiv(node: ChildNode): node is HTMLDivElement {
+  return isElement(node) && node.tagName === "DIV";
 }
 // The content of a <details>: as stored (renderHTML below), the <div> after
 // its <summary>. A <details> from elsewhere – a clipped web page, pasted
@@ -225,9 +236,9 @@ export function toggleHeading(value: unknown): number | null {
 // failed with a 500).
 export function toggleContent(dom: HTMLElement): HTMLElement {
   const parts = [...dom.childNodes].filter(
-    (node) => !(node.nodeType === 1 && (node as Element).tagName === "SUMMARY") && !(node.nodeType === 3 && !node.textContent?.trim()) && node.nodeType !== 8,
+    (node) => !(isElement(node) && node.tagName === "SUMMARY") && !(node.nodeType === 3 && !node.textContent?.trim()) && node.nodeType !== 8,
   );
-  if (parts.length === 1 && parts[0].nodeType === 1 && (parts[0] as Element).tagName === "DIV") return parts[0] as HTMLElement;
+  if (parts.length === 1 && isDiv(parts[0])) return parts[0];
   const wrap = dom.ownerDocument.createElement("div");
   for (const part of parts) wrap.appendChild(part.cloneNode(true));
   return wrap;
@@ -318,7 +329,7 @@ export const MathBlock = Node.create({
     {
       tag: "div[data-math]",
       getAttrs: (e) => ({
-        expression: (e as HTMLElement).getAttribute("data-math"),
+        expression: e.getAttribute("data-math"),
       }),
     },
   ],
@@ -340,7 +351,7 @@ export const MathInline = Node.create({
     {
       tag: "span[data-math]",
       getAttrs: (element) => ({
-        expression: (element as HTMLElement).getAttribute("data-math") || "",
+        expression: element.getAttribute("data-math") || "",
       }),
     },
   ],
@@ -373,7 +384,7 @@ export const LinkedDatabase = Node.create({
     {
       tag: "div[data-linked-database]",
       getAttrs: (element) => {
-        const el = element as HTMLElement;
+        const el = element;
         return {
           id: el.getAttribute("data-linked-database"),
           source: el.getAttribute("data-linked-source"),
@@ -392,8 +403,8 @@ export const LinkedDatabase = Node.create({
       "data-linked-source": node.attrs.source,
       "data-linked-views": node.attrs.views,
       "data-linked-version": node.attrs.version,
-      ...(node.attrs.compact === true ? { "data-linked-compact": "true" } : {}),
-      ...(node.attrs.fullWidth === true ? { "data-linked-width": "full" } : {}),
+      ...(node.attrs.compact === true && { "data-linked-compact": "true" }),
+      ...(node.attrs.fullWidth === true && { "data-linked-width": "full" }),
       class: "linked-database-placeholder",
     },
     "Verknüpfte Datenbank · Zugriff im Arbeitsbereich erforderlich",
@@ -415,7 +426,7 @@ export const WhiteboardEmbed = Node.create({
     {
       tag: "div[data-whiteboard]",
       getAttrs: (element) => {
-        const el = element as HTMLElement;
+        const el = element;
         const height = Number(el.getAttribute("data-whiteboard-height"));
         return {
           pageId: el.getAttribute("data-whiteboard"),
@@ -451,7 +462,7 @@ export const SyncedBlock = Node.create({
     {
       tag: "div[data-synced-block]",
       getAttrs: (element) => {
-        const id = (element as HTMLElement).getAttribute("data-synced-block") || "";
+        const id = element.getAttribute("data-synced-block") || "";
         return /^[0-9a-f-]{36}$/i.test(id) ? { pageId: id } : false;
       },
     },
@@ -478,7 +489,7 @@ type FlowTaskItemOptions = TaskItemOptions & {
 export const FlowTaskItem = TaskItem.extend<FlowTaskItemOptions>({
   addOptions() {
     return {
-      ...(this.parent?.() as TaskItemOptions),
+      ...(this.parent?.() ?? TaskItem.options),
       onStatusMenu: null,
       translate: (_de: string, en: string) => en.split("||")[0],
       readOnlyHint: null,
@@ -497,13 +508,14 @@ export const FlowTaskItem = TaskItem.extend<FlowTaskItemOptions>({
     if (!parent) return null;
     const options = this.options;
     return (props) => {
-      const view = parent(props) as {
-        dom: HTMLElement;
-        update?: (node: PMNode, ...rest: never[]) => boolean;
+      const view = parent(props);
+      const position = () => {
+        const pos = z.util.getParsedType(props.getPos) === "function" ? props.getPos() : undefined;
+        return Number.isFinite(pos) ? pos : undefined;
       };
       const label = view.dom.querySelector<HTMLElement>(":scope > label");
-      const box = label?.querySelector<HTMLInputElement>("input");
-      const hidden = label?.querySelector<HTMLElement>("span");
+      const box = label?.querySelector("input");
+      const hidden = label?.querySelector("span");
       // "Weitergeführt am 26. November 2026" of a continued journal task
       // (#536): the ➔ badge's tooltip and part of the box's name.
       let continuedTitle = "";
@@ -551,8 +563,8 @@ export const FlowTaskItem = TaskItem.extend<FlowTaskItemOptions>({
         // The editor can switch while the item stays (setEditable emits
         // "update"); checked again before a click or key counts.
         props.editor.on("update", sync);
-        const destroy = (view as { destroy?: () => void }).destroy;
-        (view as { destroy?: () => void }).destroy = () => {
+        const destroy = view.destroy;
+        view.destroy = () => {
           props.editor.off("update", sync);
           destroy?.call(view);
         };
@@ -568,9 +580,9 @@ export const FlowTaskItem = TaskItem.extend<FlowTaskItemOptions>({
             // A continued journal task (#536) is ticked as the state it
             // shows – an open or in-progress box becomes done, a done one
             // open again – and stays closed and marked as continued.
-            const pos = typeof props.getPos === "function" ? props.getPos() : undefined;
-            const node = typeof pos === "number" ? props.editor.state.doc.nodeAt(pos) : null;
-            if (typeof pos !== "number" || node?.type.name !== "taskItem" || !continuedOn(node.attrs)) return;
+            const pos = position();
+            const node = pos === undefined ? null : props.editor.state.doc.nodeAt(pos);
+            if (pos === undefined || node?.type.name !== "taskItem" || !continuedOn(node.attrs)) return;
             event.preventDefault();
             event.stopPropagation();
             const next = shownStatusOf(node.attrs) === "done" ? "open" : "done";
@@ -583,8 +595,8 @@ export const FlowTaskItem = TaskItem.extend<FlowTaskItemOptions>({
         let timer: ReturnType<typeof setTimeout> | null = null,
           pressed = 0;
         const open = () => {
-          const pos = typeof props.getPos === "function" ? props.getPos() : undefined;
-          if (typeof pos !== "number" || !options.onStatusMenu || !props.editor.isEditable) return false;
+          const pos = position();
+          if (pos === undefined || !options.onStatusMenu || !props.editor.isEditable) return false;
           options.onStatusMenu(pos, box.getBoundingClientRect());
           return true;
         };
@@ -606,9 +618,9 @@ export const FlowTaskItem = TaskItem.extend<FlowTaskItemOptions>({
           "change",
           (event) => {
             if (event.target !== box || !props.editor.isEditable) return;
-            const pos = typeof props.getPos === "function" ? props.getPos() : undefined;
-            const node = typeof pos === "number" ? props.editor.state.doc.nodeAt(pos) : null;
-            if (typeof pos !== "number" || node?.type.name !== "taskItem") return;
+            const pos = position();
+            const node = pos === undefined ? null : props.editor.state.doc.nodeAt(pos);
+            if (pos === undefined || node?.type.name !== "taskItem") return;
             event.stopPropagation();
             props.editor.view.dispatch(props.editor.state.tr.setNodeMarkup(pos, undefined, { ...node.attrs, checked: box.checked }));
           },
@@ -658,7 +670,7 @@ export const FlowTaskItem = TaskItem.extend<FlowTaskItemOptions>({
           if (kept) describe(node);
           return kept;
         };
-      return view as ReturnType<typeof parent>;
+      return view;
     };
   },
   // Enter at the very start of a task adds an empty task above it; the task
@@ -942,10 +954,11 @@ export const Indent = Extension.create({
   addKeyboardShortcuts() {
     // Caret moves by the browser (arrow keys) reach the editor a moment
     // later; take them over before reading the selection.
-    const syncSelection = () =>
-      (
-        this.editor.view as unknown as { domObserver?: { flush?: () => void } }
-      ).domObserver?.flush?.();
+    const syncSelection = () => {
+      const { view } = this.editor;
+      const observer = "domObserver" in view ? view.domObserver : undefined;
+      if (z.util.isObject(observer) && observer.flush instanceof Function) observer.flush();
+    };
     const shift = (by: number) => () => {
       // Read-only text moves nothing: Tab goes on to the next control.
       if (!this.editor.isEditable) return false;
@@ -1089,9 +1102,9 @@ export const Mention = Node.create({
     {
       tag: "span[data-mention]",
       getAttrs: (el) => ({
-        userId: (el as HTMLElement).getAttribute("data-mention"),
+        userId: el.getAttribute("data-mention"),
         // Without the guards of the editor on Android (#916, modules/document-model/ime-guard.ts).
-        label: (el as HTMLElement).textContent?.replace(/\u200b/g, "").replace(/^@/, ""),
+        label: el.textContent?.replace(/\u200b/g, "").replace(/^@/, ""),
       }),
     },
   ],
@@ -1122,7 +1135,7 @@ export const PageLink = Node.create({
     };
   },
   // Before the link mark's "a[href]": page links with plain text are chips.
-  parseHTML: () => [{ tag: "a[href]", priority: 60, getAttrs: (el) => (chipFromElement(el as HTMLElement) ? null : false) }],
+  parseHTML: () => [{ tag: "a[href]", priority: 60, getAttrs: (el) => (chipFromElement(el) ? null : false) }],
   renderHTML: ({ node }) => [
     "a",
     // target and rel as the link mark writes them: read-only views open
@@ -1130,7 +1143,7 @@ export const PageLink = Node.create({
     {
       href: isPageChipHref(node.attrs.href) ? node.attrs.href : "#",
       "data-page-link": "",
-      ...(chipDisplay(node.attrs.display) === "card" ? { "data-display": "card" } : {}),
+      ...(chipDisplay(node.attrs.display) === "card" && { "data-display": "card" }),
       target: "_blank",
       rel: "noopener noreferrer",
     },
@@ -1186,8 +1199,15 @@ export const PageLink = Node.create({
               if (!(step instanceof AddMarkStep) || step.mark.type !== link) return;
               let from = step.from,
                 to = step.to;
-              for (let k = j + 1; k < tr.steps.length; k++) ((from = tr.steps[k].getMap().map(from, 1)), (to = tr.steps[k].getMap().map(to, -1)));
-              for (const later of transactions.slice(i + 1)) ((from = later.mapping.map(from, 1)), (to = later.mapping.map(to, -1)));
+              for (let k = j + 1; k < tr.steps.length; k++) {
+                const map = tr.steps[k].getMap();
+                from = map.map(from, 1);
+                to = map.map(to, -1);
+              }
+              for (const later of transactions.slice(i + 1)) {
+                from = later.mapping.map(from, 1);
+                to = later.mapping.map(to, -1);
+              }
               if (from < to) ranges.push([from, to]);
             }),
           );
@@ -1206,8 +1226,8 @@ export const PageLink = Node.create({
 function directionAt(view: EditorView, pos: number) {
   try {
     const { node } = view.domAtPos(pos);
-    const el = node.nodeType === 1 ? (node as Element) : node.parentElement;
-    return el && typeof getComputedStyle === "function" ? getComputedStyle(el).direction : "ltr";
+    const el = isElement(node) ? node : node.parentElement;
+    return el ? getComputedStyle(el).direction : "ltr";
   } catch {
     return "ltr";
   }
@@ -1217,17 +1237,15 @@ export { Column, Columns } from "./columns-block";
 export const MEDIA_WIDTHS = [25, 50, 75, 100] as const;
 function mediaWidth(style: string | null) {
   const value = Number(/(?:^|;)\s*width\s*:\s*(\d+)%/i.exec(style || "")?.[1]);
-  return MEDIA_WIDTHS.includes(value as (typeof MEDIA_WIDTHS)[number])
-    ? value
-    : 100;
+  return MEDIA_WIDTHS.find((width) => width === value) ?? 100;
 }
-export const widthStyle = (width: unknown) =>
-  MEDIA_WIDTHS.includes(Number(width) as (typeof MEDIA_WIDTHS)[number]) &&
-  Number(width) !== 100
-    ? { style: `width: ${Number(width)}%` }
-    : {};
+const widthAttribute = z.transform((value) => Number(value));
+export const widthStyle = (width: z.input<typeof widthAttribute>) => {
+  const value = widthAttribute.parse(width);
+  return value !== 100 && MEDIA_WIDTHS.some((size) => size === value) ? { style: "width: " + value + "%" } : {};
+};
 // data-display="full" on a file card shown at full width (#1000).
-const fullDisplay = (display: unknown) => (fileBlockDisplay(display) === "full" ? { "data-display": "full" } : {});
+const fullDisplay = (display: Parameters<typeof fileBlockDisplay>[0]) => (fileBlockDisplay(display) === "full" ? { "data-display": "full" } : {});
 export const Media = Node.create({
   name: "media",
   group: "block",
@@ -1258,29 +1276,29 @@ export const Media = Node.create({
       tag: "video[data-clip]",
       priority: 60,
       getAttrs: (el) => ({
-        src: (el as HTMLElement).getAttribute("src"),
+        src: el.getAttribute("src"),
         kind: "clip",
-        title: (el as HTMLElement).getAttribute("data-title") || "",
+        title: el.getAttribute("data-title") || "",
       }),
     },
     {
       tag: "video",
       getAttrs: (el) => ({
-        src: (el as HTMLElement).getAttribute("src"),
+        src: el.getAttribute("src"),
         kind: "video",
       }),
     },
     {
       tag: "audio",
       getAttrs: (el) => ({
-        src: (el as HTMLElement).getAttribute("src"),
+        src: el.getAttribute("src"),
         kind: "audio",
       }),
     },
     {
       tag: "iframe",
       getAttrs: (el) => ({
-        src: (el as HTMLElement).getAttribute("src"),
+        src: el.getAttribute("src"),
         kind: "embed",
       }),
     },
@@ -1289,9 +1307,9 @@ export const Media = Node.create({
       tag: "div[data-pdf]",
       priority: 60,
       getAttrs: (el) => ({
-        src: (el as HTMLElement).getAttribute("data-pdf"),
+        src: el.getAttribute("data-pdf"),
         kind: "pdf",
-        title: (el as HTMLElement).getAttribute("data-title") || "",
+        title: el.getAttribute("data-title") || "",
       }),
     },
     // A 3D or CAD file (#384) as a card that opens the 3D viewer
@@ -1301,9 +1319,9 @@ export const Media = Node.create({
       tag: "div[data-model]",
       priority: 60,
       getAttrs: (el) => ({
-        src: (el as HTMLElement).querySelector("a[href]")?.getAttribute("href") || (el as HTMLElement).getAttribute("data-model"),
+        src: el.querySelector("a[href]")?.getAttribute("href") || el.getAttribute("data-model"),
         kind: "model",
-        title: (el as HTMLElement).getAttribute("data-title") || "",
+        title: el.getAttribute("data-title") || "",
       }),
     },
     // An HTML file (#398) as a card that opens the sandboxed preview
@@ -1313,9 +1331,9 @@ export const Media = Node.create({
       tag: "div[data-html-file]",
       priority: 60,
       getAttrs: (el) => ({
-        src: (el as HTMLElement).querySelector("a[href]")?.getAttribute("href") || "",
+        src: el.querySelector("a[href]")?.getAttribute("href") || "",
         kind: "html",
-        title: (el as HTMLElement).getAttribute("data-title") || "",
+        title: el.getAttribute("data-title") || "",
       }),
     },
     // A spreadsheet (#402: .csv, .xlsx, .numbers – an .xls only for download) as a
@@ -1325,9 +1343,9 @@ export const Media = Node.create({
       tag: "div[data-sheet-file]",
       priority: 60,
       getAttrs: (el) => ({
-        src: (el as HTMLElement).querySelector("a[href]")?.getAttribute("href") || "",
+        src: el.querySelector("a[href]")?.getAttribute("href") || "",
         kind: "sheet",
-        title: (el as HTMLElement).getAttribute("data-title") || "",
+        title: el.getAttribute("data-title") || "",
       }),
     },
     // A presentation or text document (#562: .pptx, .odp, .docx, .odt – a
@@ -1338,9 +1356,9 @@ export const Media = Node.create({
       tag: "div[data-office-file]",
       priority: 60,
       getAttrs: (el) => ({
-        src: (el as HTMLElement).querySelector("a[href]")?.getAttribute("href") || "",
+        src: el.querySelector("a[href]")?.getAttribute("href") || "",
         kind: "office",
-        title: (el as HTMLElement).getAttribute("data-title") || "",
+        title: el.getAttribute("data-title") || "",
       }),
     },
   ],
@@ -1467,7 +1485,7 @@ export const LinkCard = Node.create({
     {
       tag: "div[data-link-card]",
       getAttrs: (element) => {
-        const el = element as HTMLElement;
+        const el = element;
         const url = httpsOnly(el.getAttribute("data-link-card"));
         if (!url) return false;
         return {

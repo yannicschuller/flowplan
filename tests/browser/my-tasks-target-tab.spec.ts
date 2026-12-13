@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { bootstrapId } from "../helpers/bootstrap-result";
 
 // Tab in "Aufgabe hinzufügen …" (#1023, modules/capture/capture-target-keys.ts): as in
 // quick capture, Tab opens the destination search with the focus in it,
@@ -7,7 +8,7 @@ import { test, expect, type Page } from "@playwright/test";
 // The text typed so far stays. A test server may sign every test in as the
 // same person, so the test puts the default back.
 const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
-async function command(page: Page, data: Record<string, unknown>) {
+async function command<Input extends { action: string }>(page: Page, data: Input) {
   const r = await page.request.post("/api/command", { headers: { origin }, data });
   expect(r.ok(), await r.text()).toBe(true);
   return r.json();
@@ -21,7 +22,7 @@ test("Tab in Aufgabe hinzufügen searches the destination, as in quick capture",
   await page.request.post("/api/auth/demo", { headers: { origin } });
   await command(page, { action: "profile.onboarded" });
   const boot = await (await page.request.get("/api/bootstrap")).json();
-  const workspaceId = boot.workspace.id as string;
+  const workspaceId = bootstrapId(boot.workspace);
   await command(page, { action: "task.target", workspaceId, databaseId: null });
   const stamp = Date.now();
   const first = `Tabziel Alpha ${stamp}`;

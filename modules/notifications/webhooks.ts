@@ -18,6 +18,7 @@
 // A webhook speaks for the person who set it up: it only receives what
 // they may read (pages, private spaces, private records); properties with
 // a read rule are never sent at all.
+import { errorMessage } from "@/modules/platform/error-message";
 import type { WebhookEvent } from "@/modules/notifications/webhook-events";
 export { webhookEvents, type WebhookEvent } from "@/modules/notifications/webhook-events";
 import { createHmac, randomBytes } from "node:crypto";
@@ -49,11 +50,10 @@ import {
   templatesSchema,
   type ChatFormat,
   type HookConfig,
-  type Notice,
   type Templates,
 } from "./notification-templates";
 import { dueItems, localClock, recordUrl } from "./notification-events";
-import { hookReader, parseConfig, queueDelivery, registerMentionEvent, registerWebhookDispatch, requireHookPage, requireOwner, runtime } from "./webhook-emit";
+import { type DeliveryEnvelope, hookReader, parseConfig, queueDelivery, registerMentionEvent, registerWebhookDispatch, requireHookPage, requireOwner, runtime } from "./webhook-emit";
 import type { Identity } from "@/modules/shared/types";
 import { mapAsync } from "@/modules/shared/each-async";
 import { notificationHooks } from "./notification-hooks";
@@ -69,7 +69,7 @@ registerWebhookDispatch(dispatchWebhooks);
 registerMentionEvent((pageId, rowId, userId, actorId) => notificationHooks().workflows.mentionEvent(pageId, rowId, userId, actorId));
 export { emitWebhook, mentionWebhook, queueWorkflowMessage, quietly } from "./webhook-emit";
 
-const eventIds = noticeEvents as unknown as [WebhookEvent, ...WebhookEvent[]];
+const eventIds = noticeEvents;
 const allowPrivate = () => process.env.FLOWPLAN_WEBHOOK_ALLOW_PRIVATE === "true";
 
 type Credentials = { token?: string; signingSecret?: string };
@@ -87,10 +87,10 @@ type HookRow = {
 const w = webhooksTable,
   wd = webhookDeliveriesTable;
 // Every column of HookRow.
-const HOOK_ROW = { id: w.id, workspace_id: w.workspace_id, created_by: w.created_by, url: w.url, secret: w.secret, format: w.format, config: w.config, templates: w.templates, credentials: w.credentials };
+const HOOK_ROW = { id: w.id, workspace_id: w.workspace_id, created_by: w.created_by, url: w.url, secret: w.secret, format: sql<ChatFormat>`${w.format}`, config: w.config, templates: w.templates, credentials: w.credentials };
 // A workspace's webhook as HookRow.
-const hookOf = async (hookId: string, workspaceId: string) =>
-  (await orm.select(HOOK_ROW).from(w).where(and(eq(w.id, hookId), eq(w.workspace_id, workspaceId))).limit(1))[0] as HookRow | undefined;
+const hookOf = async (hookId: string, workspaceId: string): Promise<HookRow | undefined> =>
+  (await orm.select(HOOK_ROW).from(w).where(and(eq(w.id, hookId), eq(w.workspace_id, workspaceId))).limit(1))[0];
 
 // Address and signing secret; unsealed values from before are read as
 // they are. Throws when they were sealed with a key that is not here.
@@ -126,7 +126,7 @@ const sealedFor = (hookId: string) => `webhook:${hookId}`;
 function openCredentials(hook: { id: string; credentials: string | null }): Credentials {
   if (!hook.credentials) return {};
   try {
-    return JSON.parse(openSecret(hook.credentials, sealedFor(hook.id))) as Credentials;
+    return JSON.parse(openSecret(hook.credentials, sealedFor(hook.id)));
   } catch {
     return {};
   }
@@ -185,7 +185,7 @@ function storedCredentials(format: ChatFormat, credentials: Credentials) {
   return kept;
 }
 
-export async function createWebhook(user: Identity, input: unknown) {
+export async function createWebhook(user: Identity, input: Parameters<typeof createInput.parse>[0]) {
   const b = createInput.parse(input);
   // Write tokens of an owner may register webhooks (e.g. the n8n trigger
   // node registers and removes its own); read tokens may not.
@@ -221,7 +221,7 @@ export async function createWebhook(user: Identity, input: unknown) {
 
 // Changes events, format, templates, settings, credentials and (checked
 // again) the address of a webhook; its secret stays.
-export async function updateWebhook(user: Identity, input: unknown) {
+export async function updateWebhook(user: Identity, input: Parameters<typeof updateInput.parse>[0]) {
   const b = updateInput.parse(input);
   if (user.apiScope === "read") throw new HttpError(403, "Dieses API-Token darf nur lesen.");
   await requireOwner(user, b.workspaceId);
@@ -263,11 +263,11 @@ export async function updateWebhook(user: Identity, input: unknown) {
 const appBase = () => (process.env.APP_URL || "http://localhost:3000").replace(/\/$/, "");
 export async function listWebhooks(user: Identity, workspaceId: string) {
   await requireOwner(user, workspaceId);
-  const hooks = (await orm
+  const hooks = await orm
     .select({ ...HOOK_ROW, events: w.events, page_id: w.page_id, created_at: w.created_at })
     .from(w)
     .where(eq(w.workspace_id, workspaceId))
-    .orderBy(asc(w.created_at))) as (HookRow & { events: string; page_id: string | null; created_at: number })[];
+    .orderBy(asc(w.created_at));
   return await mapAsync(hooks, async (h) => {
     const [last] = await orm
       .select({ status: wd.status, error: wd.error, delivered_at: wd.delivered_at })
@@ -282,10 +282,11 @@ export async function listWebhooks(user: Identity, workspaceId: string) {
       .orderBy(desc(wd.created_at))
       .limit(1);
     const credentials = openCredentials(h);
+    const events: WebhookEvent[] = JSON.parse(h.events);
     return {
       id: h.id,
       url: shownUrl(h),
-      events: JSON.parse(h.events) as WebhookEvent[],
+      events,
       page_id: h.page_id,
       created_at: h.created_at,
       format: h.format,
@@ -300,20 +301,24 @@ export async function listWebhooks(user: Identity, workspaceId: string) {
   });
 }
 
-export async function deleteWebhook(user: Identity, input: unknown) {
-  const b = z.object({ workspaceId: z.uuid(), id: z.string() }).parse(input);
+const deleteInput = z.object({ workspaceId: z.uuid(), id: z.string() });
+export async function deleteWebhook(user: Identity, input: Parameters<typeof deleteInput.parse>[0]) {
+  const b = deleteInput.parse(input);
   await requireOwner(user, b.workspaceId);
   await orm.delete(w).where(and(eq(w.id, b.id), eq(w.workspace_id, b.workspaceId)));
 }
 
 type Delivery = HookRow & { delivery_id: string; body: string; attempts: number };
 
+type DeliveryResult = { status: number | null; error: string | null };
+type SlackReply = { ok?: boolean; error?: string; ts?: string };
+
 // Sends one delivery; resolves with the status and an error text (or null).
-async function deliver(delivery: Delivery): Promise<{ status: number | null; error: string | null }> {
-  const envelope = JSON.parse(delivery.body) as { event: string; data: Record<string, unknown>; notice?: Notice };
+async function deliver(delivery: Delivery): Promise<DeliveryResult> {
+  const envelope: DeliveryEnvelope = JSON.parse(delivery.body);
   const credentials = openCredentials(delivery);
   const secret = openWebhookSecret(delivery);
-  const headers: Record<string, string> = { "Content-Type": "application/json; charset=utf-8", "User-Agent": "Flowplan-Webhook/1.0" };
+  const headers: Parameters<typeof safeSend>[2] = { "Content-Type": "application/json; charset=utf-8", "User-Agent": "Flowplan-Webhook/1.0" };
   const address = hookUrl(delivery);
   let url = address,
     body = delivery.body,
@@ -349,13 +354,13 @@ async function deliver(delivery: Delivery): Promise<{ status: number | null; err
   if (response.status < 200 || response.status >= 300) return { status: response.status, error: `HTTP ${response.status}` };
   if (slackApi) {
     // chat.postMessage answers 200 with ok:false on errors.
-    let answer: { ok?: boolean; error?: string; ts?: string } = {};
+    let answer: SlackReply = {};
     try {
       answer = JSON.parse(response.body);
     } catch {}
     if (!answer.ok) return { status: response.status, error: `Slack: ${String(answer.error || "unknown_error").slice(0, 100)}` };
-    const pageId = envelope.data?.pageId;
-    if (answer.ts && typeof pageId === "string" && credentials.signingSecret && envelope.event !== "digest.due" && envelope.event !== "test")
+    const pageId = z.string().safeParse(envelope.data?.pageId).data;
+    if (answer.ts && pageId !== undefined && credentials.signingSecret && envelope.event !== "digest.due" && envelope.event !== "test")
       // One row when the page exists (pages.id is its key).
       await orm
         .insert(webhookMessagesTable)
@@ -365,7 +370,7 @@ async function deliver(delivery: Delivery): Promise<{ status: number | null; err
               webhook_id: sql<string>`${delivery.id}`.as("webhook_id"),
               ts: sql<string>`${answer.ts}`.as("ts"),
               page_id: pagesTable.id,
-              row_id: sql<string | null>`${typeof envelope.data.rowId === "string" ? envelope.data.rowId : null}`.as("row_id"),
+              row_id: sql<string | null>`${z.string().safeParse(envelope.data.rowId).data ?? null}`.as("row_id"),
               created_at: sql<number>`${Date.now()}`.as("created_at"),
             })
             .from(pagesTable)
@@ -377,11 +382,11 @@ async function deliver(delivery: Delivery): Promise<{ status: number | null; err
 }
 
 async function deliverAndRecord(delivery: Delivery) {
-  let result: { status: number | null; error: string | null };
+  let result: DeliveryResult;
   try {
     result = await deliver(delivery);
   } catch (e) {
-    result = { status: null, error: String((e as Error).message || e).slice(0, 300) };
+    result = { status: null, error: (errorMessage(e) || "Unknown error").slice(0, 300) };
   }
   if (!result.error)
     await orm.update(wd).set({ delivered_at: Date.now(), status: result.status, error: null }).where(eq(wd.id, delivery.delivery_id));
@@ -399,10 +404,10 @@ const deliveryColumns = { delivery_id: wd.id, body: wd.body, attempts: wd.attemp
 const deliveries = () => orm.select(deliveryColumns).from(wd).innerJoin(w, eq(w.id, wd.webhook_id));
 export async function flushWebhooks(now = Date.now()) {
   if (await workersPaused()) return;
-  const due = (await deliveries()
+  const due = await deliveries()
     .where(and(isNull(wd.delivered_at), lt(wd.attempts, 6), lte(wd.next_at, now)))
     .orderBy(asc(wd.next_at))
-    .limit(50)) as Delivery[];
+    .limit(50);
   for (const delivery of due) {
     // Claimed first, so parallel runs never deliver twice.
     if (!(await changes(orm.update(wd).set({ next_at: Date.now() + 10 * 60_000 }).where(and(eq(wd.id, delivery.delivery_id), isNull(wd.delivered_at), lte(wd.next_at, now))))))
@@ -414,8 +419,9 @@ export async function flushWebhooks(now = Date.now()) {
 }
 
 // "Testnachricht senden": a sample message, sent right away and not retried.
-export async function testWebhook(user: Identity, input: unknown) {
-  const b = z.object({ workspaceId: z.uuid(), id: z.string().max(60) }).parse(input);
+const testInput = z.object({ workspaceId: z.uuid(), id: z.string().max(60) });
+export async function testWebhook(user: Identity, input: Parameters<typeof testInput.parse>[0]) {
+  const b = testInput.parse(input);
   if (user.apiScope === "read") throw new HttpError(403, "Dieses API-Token darf nur lesen.");
   await requireOwner(user, b.workspaceId);
   const hook = await hookOf(b.id, b.workspaceId);
@@ -431,7 +437,7 @@ export async function testWebhook(user: Identity, input: unknown) {
   }));
   // Only this attempt: a failed test is not retried.
   await orm.update(wd).set({ attempts: 5, next_at: Date.now() + 10 * 60_000 }).where(eq(wd.id, deliveryId));
-  const delivery = ((await deliveries().where(eq(wd.id, deliveryId)).limit(1)) as Delivery[])[0]!;
+  const [delivery] = await deliveries().where(eq(wd.id, deliveryId)).limit(1);
   const result = await deliverAndRecord(delivery);
   return { ok: !result.error, status: result.status, error: result.error };
 }
@@ -444,7 +450,8 @@ export async function processDigests(now = Date.now()) {
     .select({ id: w.id, workspace_id: w.workspace_id, page_id: w.page_id, events: w.events, format: w.format, config: w.config, digest_day: w.digest_day, created_by: w.created_by })
     .from(w)
     .where(like(w.events, "%digest.due%"))) {
-    if (!(JSON.parse(hook.events) as string[]).includes("digest.due")) continue;
+    const events: WebhookEvent[] = JSON.parse(hook.events);
+    if (!events.includes("digest.due")) continue;
     const config = parseConfig(hook.config);
     const clock = localClock(now, config.timeZone);
     if (clock.time < config.digestTime || hook.digest_day === clock.day) continue;
@@ -454,7 +461,7 @@ export async function processDigests(now = Date.now()) {
     if (!reader) continue;
     const items = await dueItems(hook.workspace_id, hook.page_id, clock.day, 100, reader);
     if (!items.length) continue;
-    const data = { date: clock.day, ...(hook.page_id ? { pageId: hook.page_id } : {}), items };
+    const data = { date: clock.day, ...(!!hook.page_id && { pageId: hook.page_id }), items };
     await queueDelivery(hook, hook.workspace_id, "digest.due", data, () => ({
       event: "digest.due",
       title: "",
@@ -489,7 +496,7 @@ export function startWebhookWorker() {
     } catch (error) {
       console.error("Webhook-Übersicht fehlgeschlagen", error);
     }
-    void dispatchWebhooks();
+    await dispatchWebhooks();
   }, 30_000);
   runtime.flowplanHookTimer.unref?.();
 }
@@ -503,7 +510,7 @@ export async function workflowChatHooks(workspaceId: string) {
     .map((r) => {
       let host = "";
       try {
-        host = new URL(hookUrl(r as never)).hostname;
+        host = new URL(hookUrl(r)).hostname;
       } catch {}
       return { id: r.id, format: r.format, host };
     });

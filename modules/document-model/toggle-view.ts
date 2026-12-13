@@ -18,6 +18,8 @@
 // modules/document-model/toggle-memory.ts), so they stay closed after a reload; a toggle
 // without one (imported, written through the API) gets its id the first
 // time it is closed – a document change like any other, synced and saved.
+import { z } from "zod";
+import type { getRenderedAttributes } from "@tiptap/core";
 import type { Node as PMNode } from "@tiptap/pm/model";
 import { Plugin, PluginKey, Selection, TextSelection, type EditorState, type Transaction } from "@tiptap/pm/state";
 import { Decoration, DecorationSet, type EditorView, type NodeView, type ViewMutationRecord } from "@tiptap/pm/view";
@@ -46,8 +48,8 @@ type ToggleMeta = { toggle: number; focusTitle?: boolean } | { open: number[]; t
 export const toggleKey = new PluginKey<ToggleState>("toggleBlocks");
 
 // How a toggle is known: its block id, or its position ("@12").
-export const toggleIdentity = (node: PMNode, pos: number) =>
-  typeof node.attrs.blockId === "string" && node.attrs.blockId ? node.attrs.blockId : `@${pos}`;
+const toggleId = z.string().nullish().catch(null);
+export const toggleIdentity = (node: PMNode, pos: number) => toggleId.parse(node.attrs.blockId) || `@${pos}`;
 
 // The toggles around a position (innermost last) whose content holds it.
 export function togglesAround(doc: PMNode, pos: number): { node: PMNode; pos: number }[] {
@@ -158,7 +160,7 @@ export function toggleBlocksPlugin({ storageKey = null }: { storageKey?: string 
         // A change from elsewhere (Yjs: the document arriving, others'
         // edits, undo) replaces the whole document, which mapping would
         // lose the closed toggles' decorations through: drawn anew.
-        const sync = trn.getMeta("y-sync$") as { isChangeOrigin?: boolean; isUndoRedoOperation?: boolean } | undefined;
+        const sync: { isChangeOrigin?: boolean; isUndoRedoOperation?: boolean } | undefined = trn.getMeta("y-sync$");
         const remote = !!sync?.isChangeOrigin;
         let rebuild = trn.docChanged && remote && closed.size > 0;
         // Remembered toggles showing up (the document loading): drawn closed.
@@ -175,7 +177,7 @@ export function toggleBlocksPlugin({ storageKey = null }: { storageKey?: string 
         let focusTitle: number | null =
           trn.getMeta("appendedTransaction") && value.focusTitle !== null ? trn.mapping.map(value.focusTitle) : null;
         let focusOffset = focusTitle === null ? null : value.focusOffset;
-        const meta = trn.getMeta(toggleKey) as ToggleMeta | undefined;
+        const meta: ToggleMeta | undefined = trn.getMeta(toggleKey);
         if (meta && "toggle" in meta) {
           const node = trn.doc.nodeAt(meta.toggle);
           if (node?.type.name === "toggle") {
@@ -195,7 +197,7 @@ export function toggleBlocksPlugin({ storageKey = null }: { storageKey?: string 
           focusTitle = meta.title;
           focusOffset = meta.offset ?? null;
         } else if (meta && "open" in meta) {
-          if (typeof meta.title === "number") {
+          if (meta.title !== undefined) {
             focusTitle = meta.title;
             focusOffset = meta.offset ?? null;
           }
@@ -292,7 +294,7 @@ export function toggleBlocksPlugin({ storageKey = null }: { storageKey?: string 
           // to the title – again after a focus of the editor still to come
           // (Tiptap focuses in the next frame).
           const pos = value.focusTitle;
-          if (typeof pos !== "number") return;
+          if (pos == null) return;
           const title = titleElement(view, pos);
           if (!title) return;
           const offset = value.focusOffset;
@@ -412,7 +414,7 @@ export function toggleNodeView({
   getPos: () => number | undefined;
   decorations: readonly Decoration[];
   // The node's HTML attributes (block id, direction …).
-  attributesOf: (node: PMNode) => Record<string, unknown>;
+  attributesOf: (node: PMNode) => ReturnType<typeof getRenderedAttributes>;
 }): NodeView {
   let node = initial;
   const dom = document.createElement("details");
@@ -462,7 +464,7 @@ export function toggleNodeView({
     arrow.setAttribute("aria-label", label);
     arrow.title = label;
   };
-  const closedIn = (decos: readonly Decoration[]) => decos.some((d) => (d as Decoration & { spec: { toggleClosed?: boolean } }).spec?.toggleClosed);
+  const closedIn = (decos: readonly Decoration[]) => decos.some((d) => d.spec?.toggleClosed);
   setOpen(!closedIn(decorations));
   const editable = () => view.editable;
   // Only when it changes: setting it again blurs a focused title.
@@ -488,7 +490,7 @@ export function toggleNodeView({
 
   const flip = (focusTitle = false) => {
     const pos = getPos();
-    if (typeof pos === "number") toggleOpen(view, pos, focusTitle);
+    if (pos != null) toggleOpen(view, pos, focusTitle);
   };
   // The caret stays where it is; the arrow opens or closes.
   arrow.addEventListener("mousedown", (e) => e.preventDefault());
@@ -506,20 +508,20 @@ export function toggleNodeView({
   // the arrow does, and in a read-only document the whole line.
   summary.addEventListener("click", (e) => {
     e.preventDefault();
-    if (!editable() && !arrow.contains(e.target as globalThis.Node)) flip();
+    if (!editable() && !(e.target instanceof Node && arrow.contains(e.target))) flip();
   });
   // Opened from outside (find in the page, a jump to a block in it).
   dom.addEventListener("toggle", () => {
     if (dom.open === open) return;
     const pos = getPos();
-    if (typeof pos !== "number") return;
+    if (pos == null) return;
     if (dom.open) openToggles(view, [pos]);
     else toggleOpen(view, pos);
   });
 
   const commit = () => {
     const pos = getPos();
-    if (typeof pos !== "number" || !editable()) return;
+    if (pos == null || !editable()) return;
     const text = (title.textContent || "").replace(/\s*\n\s*/g, " ");
     if (text !== title.textContent) title.textContent = text;
     const current = view.state.doc.nodeAt(pos);
@@ -530,7 +532,7 @@ export function toggleNodeView({
     if (!editable()) e.preventDefault();
   });
   title.addEventListener("input", (e) => {
-    if ((e as InputEvent).isComposing) return;
+    if (e.isComposing) return;
     commit();
   });
   title.addEventListener("compositionend", commit);
@@ -541,7 +543,7 @@ export function toggleNodeView({
   });
   title.addEventListener("keydown", (e) => {
     const pos = getPos();
-    if (typeof pos !== "number") return;
+    if (pos == null) return;
     // ⌘⌥↵ / Ctrl+Alt+Enter: open or close, as inside the toggle.
     if (e.key === "Enter" && (e.metaKey || e.ctrlKey) && e.altKey) {
       e.preventDefault();
@@ -630,7 +632,7 @@ export function toggleNodeView({
       setOpen(!closedIn(decos));
       return true;
     },
-    stopEvent: (event) => summary.contains(event.target as globalThis.Node),
+    stopEvent: (event) => event.target instanceof Node && summary.contains(event.target),
     ignoreMutation: (mutation: ViewMutationRecord) => {
       if (mutation.type === "selection") return summary.contains(mutation.target);
       if (summary.contains(mutation.target)) return true;

@@ -58,7 +58,7 @@ export function trailingTaskDate(text: string, context: { today: string; locale?
     }
     if (!due) {
       const date = tokens(rest, { today: context.today, locale: context.locale }).find((t) => t.kind === "date" && !t.timeOnly && t.end === rest.length);
-      const value = date?.value as { date: string; time?: string } | undefined;
+      const value = date?.value instanceof Object && "date" in date.value ? date.value : undefined;
       if (date && value?.date) {
         due = value.date;
         time = value.time;
@@ -78,7 +78,7 @@ export function trailingTaskDate(text: string, context: { today: string; locale?
     due: due || firstTaskDue(rule!, context.today),
     repeat: rule ? formatTaskRepeat(rule) : null,
     rule,
-    ...(time ? { time } : {}),
+    ...(!!time && { time }),
   };
 }
 

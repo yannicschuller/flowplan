@@ -5,6 +5,7 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Identity } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(
   join(tmpdir(), "flowplan-history-"),
 );
@@ -14,7 +15,7 @@ const { command, bootstrap, database } = await import("../modules/api/api");
 const { snapshotChanges, pruneSnapshots, htmlParagraphs, retentionDays } =
   await import("../modules/documents/version-history");
 
-async function account(name: string) {
+async function account(name: string): Promise<Identity> {
   const uid = id();
   await run(
     "INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)",
@@ -31,21 +32,21 @@ async function account(name: string) {
     isAdmin: false,
     disabled: 0,
     created_at: "",
-  } as Identity;
+  };
 }
 const owner = await account("history-owner"),
   stranger = await account("history-stranger");
 const wid = await createWorkspace(owner.id, "Verlauf");
 const space = (await bootstrap(owner, wid)).spaces[0].id;
 const create = async (title: string, kind = "document") =>
-  (
-    (await command(owner, {
+  createdResult(
+    await command(owner, {
       action: "page.create",
       workspaceId: wid,
       spaceId: space,
       title,
       kind,
-    })) as { id: string }
+    }),
   ).id;
 const setHtml = async (pageId: string, html: string) =>
   await run("UPDATE documents SET html=? WHERE page_id=?", html, pageId);
@@ -62,9 +63,7 @@ test("paragraph extraction keeps block boundaries and decodes entities", () => {
 test("document versions compare to the current text with word-level changes", async () => {
   const page = await create("Protokoll");
   await setHtml(page, "<p>Der Hund bellt laut</p><p>Ende</p>");
-  const snapshot = (
-    (await command(owner, { action: "page.snapshot", pageId: page })) as { id: string }
-  ).id;
+  const snapshot = createdResult(await command(owner, { action: "page.snapshot", pageId: page })).id;
   assert.equal(
     (await one<{ kind: string }>("SELECT kind FROM snapshots WHERE id=?", snapshot))!
       .kind,
@@ -110,12 +109,12 @@ test("databases snapshot automatically at the start of an editing session and su
     fields: [...d.fields, { id: "note", name: "Notiz", type: "text" }],
     views: d.views,
   });
-  const first = (
-    (await command(owner, {
+  const first = createdResult(
+    await command(owner, {
       action: "row.create",
       pageId: page,
       cells: { title: "Alt", note: "x" },
-    })) as { id: string }
+    }),
   ).id;
   const snapshots = async () =>
     await all<{ id: string; kind: string }>(
@@ -203,11 +202,7 @@ test("two saved versions compare with each other, also for record documents", as
   const { replaceRowDocument } = await import("../modules/document-model/row-document");
   const page = await create("Zwei Versionen");
   const save = async () =>
-    (
-      (await command(owner, { action: "page.snapshot", pageId: page })) as {
-        id: string;
-      }
-    ).id;
+    createdResult(await command(owner, { action: "page.snapshot", pageId: page })).id;
   await setHtml(page, "<p>eins</p>");
   const first = await save();
   await setHtml(page, "<p>eins zwei</p>");
@@ -229,19 +224,15 @@ test("two saved versions compare with each other, also for record documents", as
   );
 
   const db = await create("Datensatzversionen", "database");
-  const row = (
-    (await command(owner, {
+  const row = createdResult(
+    await command(owner, {
       action: "row.create",
       pageId: db,
       cells: { title: "A" },
-    })) as { id: string }
+    }),
   ).id;
   await replaceRowDocument(row, "<p>Alt</p>", owner.id);
-  const version = (
-    (await command(owner, { action: "row.snapshot", pageId: db, rowId: row })) as {
-      id: string;
-    }
-  ).id;
+  const version = createdResult(await command(owner, { action: "row.snapshot", pageId: db, rowId: row })).id;
   await replaceRowDocument(row, "<p>Neu</p>", owner.id);
   const changes = (await rowSnapshotChanges(owner, db, row, version)).changes!;
   assert.deepEqual(

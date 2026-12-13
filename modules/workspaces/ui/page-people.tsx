@@ -2,12 +2,16 @@
 // The share dialog's people: who has access to exactly this page, and adding
 // someone by e-mail – an existing account right away (as a guest of the
 // workspace if they are not a member), anyone else with an invitation.
-import { useEffect, useState } from "react";
+import { useCallback, useState } from "react";
+import { errorText } from "@/modules/platform/error-message";
+import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
+import { useLiveRef } from "@/modules/ui/ui/use-live-ref";
+import { isOneOf } from "@/modules/shared/is-one-of";
 import type { Role } from "@/modules/shared/types";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { Select } from "@/modules/ui/ui/select";
 import { Hint } from "./share-hint";
-import { ShareRequestForm, ShareRequests, type MyShareRequest, type ShareRequestEntry } from "./share-request";
+import { ShareRequestForm, ShareRequests, type MyShareRequest, type ShareRequestCommand, type ShareRequestEntry } from "./share-request";
 import { Avatar, api } from "@/modules/ui/ui/ui";
 
 export type Shares = {
@@ -20,6 +24,12 @@ export type Shares = {
   mayRequest?: boolean;
   mine?: MyShareRequest[];
 };
+
+type ShareRole = "viewer" | "editor";
+type ShareCommand =
+  | ShareRequestCommand
+  | { action: "page.share"; email: string; role: ShareRole }
+  | ({ action: "page.shareUpdate"; role: ShareRole | "remove" } & ({ userId: string } | { email: string }));
 
 export function PagePeople({
   pageId,
@@ -45,37 +55,25 @@ export function PagePeople({
   const t = useT();
   const [shares, setSharesState] = useState<Shares | null>(null);
   const [email, setEmail] = useState("");
-  const [role, setRole] = useState<"viewer" | "editor">("viewer");
+  const [role, setRole] = useState<ShareRole>("viewer");
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState("");
   const setShares = (next: Shares) => {
     setSharesState(next);
     onShares?.(next);
   };
-  useEffect(() => {
-    let active = true;
-    api<Shares>(`/api/pages/${pageId}/shares`)
-      .then((r) => {
-        if (!active) return;
-        setSharesState(r);
-        onShares?.(r);
-      })
-      .catch((e) => onError((e as Error).message));
-    return () => {
-      active = false;
-    };
-    // onShares is a state setter of the dialog.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [pageId, onError]);
-  const command = async (body: Record<string, unknown>) => {
+  const currentPage = useLiveRef(pageId);
+  const load = useCallback((signal: AbortSignal) => api<Shares>(`/api/pages/${pageId}/shares`, undefined, {}, signal), [pageId]);
+  useAbortableTask(load, { onSuccess: setShares, onError: (error) => onError(error.message) });
+  const command = async (body: ShareCommand) => {
     setBusy(true);
     try {
       const result = await api<Shares & { status?: "added" | "invited"; name?: string }>("/api/command", { workspaceId, pageId, ...body });
-      setShares(result);
+      if (currentPage.current === pageId) setShares(result);
       onChanged();
-      return result;
+      return currentPage.current === pageId ? result : null;
     } catch (e) {
-      onError((e as Error).message);
+      if (currentPage.current === pageId) onError(errorText(e));
       return null;
     } finally {
       setBusy(false);
@@ -83,8 +81,10 @@ export function PagePeople({
   };
   const roleLabel = (value: Role) =>
     value === "owner" ? t("Eigentümer", "Owner") : value === "editor" ? t("Bearbeiten", "Edit") : t("Ansehen", "View||role");
-  const roleSelect = (value: string, label: string, onChange: (value: string) => void) => (
-    <Select className="sh-role" aria-label={label} value={value} disabled={busy} onChange={(e) => onChange(e.target.value)}>
+  const roleSelect = (value: ShareRole, label: string, onChange: (value: ShareRole | "remove") => Promise<Shares | null>) => (
+    <Select className="sh-role" aria-label={label} value={value} disabled={busy} onChange={async (e) => {
+      if (isOneOf(["viewer", "editor", "remove"], e.target.value)) await onChange(e.target.value);
+    }}>
       <option value="editor">{t("Bearbeiten", "Edit")}</option>
       <option value="viewer">{t("Ansehen", "View||role")}</option>
       <option value="remove">{t("Entfernen", "Remove")}</option>
@@ -105,7 +105,7 @@ export function PagePeople({
       </div>
       {shares?.manage && (
         <form
-          className="page-people-add [display:grid] gap-fixed-8"
+          className="page-people-add display-grid gap-fixed-8"
           onSubmit={async (e) => {
             e.preventDefault();
             const value = email.trim();
@@ -137,7 +137,9 @@ export function PagePeople({
               </option>
             ))}
           </datalist>
-          <Select aria-label={t("Rolle", "Role")} value={role} onChange={(e) => setRole(e.target.value as "viewer" | "editor")}>
+          <Select aria-label={t("Rolle", "Role")} value={role} onChange={(e) => {
+            if (isOneOf(["viewer", "editor"], e.target.value)) setRole(e.target.value);
+          }}>
             <option value="viewer">{t("Ansehen", "View||role")}</option>
             <option value="editor">{t("Bearbeiten", "Edit")}</option>
           </Select>
@@ -154,7 +156,7 @@ export function PagePeople({
       {shares?.manage && <ShareRequests requests={shares.requests || []} busy={busy} command={command} />}
       <ul className="sh-list [list-style:none] p-[0] sh-people" aria-labelledby="page-people-title">
         {shares && !listed && (
-          <li className="sh-row flex items-center gap-fixed-11 p-[theme(--spacing-fixed-7)_theme(--spacing-fixed-6)] m-[0_calc(-1_*_theme(--spacing-fixed-6))] rounded-[var(--radius-control)]">
+          <li className="sh-row flex items-center gap-fixed-11 p-[theme(--spacing-fixed-7)_theme(--spacing-fixed-6)] m-[0_calc(-1*theme(--spacing-fixed-6))] rounded-control">
             <Avatar name={me.name} userId={me.id} />
             <span className="sh-who flex min-w-[0]">
               <strong>
@@ -162,11 +164,11 @@ export function PagePeople({
               </strong>
               {me.email && <small>{me.email}</small>}
             </span>
-            <span className="sh-role-fixed flex-[none] p-[theme(--spacing-fixed-5)_theme(--spacing-fixed-8)] [font-size:var(--text-md)] text-muted-foreground">{roleLabel(myRole)}</span>
+            <span className="sh-role-fixed flex-none p-[theme(--spacing-fixed-5)_theme(--spacing-fixed-8)] [font-size:var(--text-md)] text-muted-foreground">{roleLabel(myRole)}</span>
           </li>
         )}
         {shares?.people.map((p) => (
-          <li className="sh-row flex items-center gap-fixed-11 p-[theme(--spacing-fixed-7)_theme(--spacing-fixed-6)] m-[0_calc(-1_*_theme(--spacing-fixed-6))] rounded-[var(--radius-control)]" key={p.id}>
+          <li className="sh-row flex items-center gap-fixed-11 p-[theme(--spacing-fixed-7)_theme(--spacing-fixed-6)] m-[0_calc(-1*theme(--spacing-fixed-6))] rounded-control" key={p.id}>
             <Avatar name={p.name} userId={p.id} />
             <span className="sh-who flex min-w-[0]">
               <strong>
@@ -177,20 +179,20 @@ export function PagePeople({
               {p.email && <small>{p.email}</small>}
             </span>
             {shares.manage ? (
-              roleSelect(p.role, t(`Seitenrechte für ${p.name}`, `Page permissions for ${p.name}`), (value) => void command({ action: "page.shareUpdate", userId: p.id, role: value }))
+              roleSelect(p.role, t(`Seitenrechte für ${p.name}`, `Page permissions for ${p.name}`), (value) => command({ action: "page.shareUpdate", userId: p.id, role: value }))
             ) : (
-              <span className="sh-role-fixed flex-[none] p-[theme(--spacing-fixed-5)_theme(--spacing-fixed-8)] [font-size:var(--text-md)] text-muted-foreground">{roleLabel(p.role)}</span>
+              <span className="sh-role-fixed flex-none p-[theme(--spacing-fixed-5)_theme(--spacing-fixed-8)] [font-size:var(--text-md)] text-muted-foreground">{roleLabel(p.role)}</span>
             )}
           </li>
         ))}
         {shares?.pending.map((p) => (
-          <li className="sh-row flex items-center gap-fixed-11 p-[theme(--spacing-fixed-7)_theme(--spacing-fixed-6)] m-[0_calc(-1_*_theme(--spacing-fixed-6))] rounded-[var(--radius-control)]" key={p.email}>
+          <li className="sh-row flex items-center gap-fixed-11 p-[theme(--spacing-fixed-7)_theme(--spacing-fixed-6)] m-[0_calc(-1*theme(--spacing-fixed-6))] rounded-control" key={p.email}>
             <Avatar name={p.email} userId={null} />
             <span className="sh-who flex min-w-[0]">
               <strong>{p.email}</strong>
               <small>{t("Eingeladen, noch kein Konto", "Invited, no account yet")}</small>
             </span>
-            {roleSelect(p.role, t(`Seitenrechte für ${p.email}`, `Page permissions for ${p.email}`), (value) => void command({ action: "page.shareUpdate", email: p.email, role: value }))}
+            {roleSelect(p.role, t(`Seitenrechte für ${p.email}`, `Page permissions for ${p.email}`), (value) => command({ action: "page.shareUpdate", email: p.email, role: value }))}
           </li>
         ))}
       </ul>

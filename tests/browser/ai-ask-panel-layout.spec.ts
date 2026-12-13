@@ -4,8 +4,8 @@ import { keepInstanceAi } from "./instance-ai";
 import { DatabaseSync } from "node:sqlite";
 import { randomUUID } from "node:crypto";
 import { createServer, type Server } from "node:http";
-import type { AddressInfo } from "node:net";
 import { join } from "node:path";
+import { tcpAddress } from "../helpers/tcp-address";
 
 keepInstanceAi();
 
@@ -37,7 +37,7 @@ async function startMock() {
   });
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", () => resolve()));
   return {
-    base: `http://127.0.0.1:${(server.address() as AddressInfo).port}/v1`,
+    base: `http://127.0.0.1:${tcpAddress(server.address()).port}/v1`,
     close: () => new Promise<void>((resolve) => server.close(() => resolve())),
   };
 }
@@ -49,7 +49,7 @@ async function setup(page: Page, tag: string) {
   const mock = await startMock();
   await page.request.post("/api/auth/demo", { headers: { origin } });
   const boot = await (await page.request.get("/api/bootstrap")).json();
-  const command = async (data: Record<string, unknown>) => {
+  const command = async <Input extends { action: string }>(data: Input) => {
     const r = await page.request.post("/api/command", { headers: { origin }, data: { workspaceId: boot.workspace.id, ...data } });
     expect(r.ok(), await r.text()).toBe(true);
     return r.json();

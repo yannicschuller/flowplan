@@ -1,4 +1,5 @@
 import { test } from "node:test";
+import type { z } from "zod";
 import assert from "node:assert/strict";
 import { createHmac } from "node:crypto";
 import { mkdtempSync } from "node:fs";
@@ -6,6 +7,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Identity } from "../modules/shared/types";
 import type { IssueHttpRequest, IssueHttpResponse } from "../modules/issues/provider-api";
+import { createdResult } from "./helpers/created-result";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-issues-"));
 delete process.env.ISSUE_SYNC_ALLOWED_HOSTS;
@@ -94,7 +96,7 @@ class FakeProvider {
       this.next = null;
       return answer;
     }
-    const ok = (data: unknown, status = 200) => ({ status, headers: {}, body: JSON.stringify(data) });
+    const ok = <Payload>(data: Payload, status = 200) => ({ status, headers: {}, body: JSON.stringify(data) });
     const url = new URL(request.url);
     const gh = this.kind === "github";
     const base = gh ? `/repos/${this.repo}` : `/api/v4/projects/${encodeURIComponent(this.repo)}`;
@@ -166,9 +168,9 @@ const wid = await createWorkspace(owner.id, "Dev"),
   boot = await bootstrap(owner, wid);
 await run("INSERT INTO members VALUES(?,?,?)", wid, editor.id, "editor");
 await run("INSERT INTO members VALUES(?,?,?)", wid, other.id, "editor");
-const act = async (body: Record<string, unknown>, who: Identity = owner): Promise<any> => await command(who, body);
+const act = async <Input extends { action: string }>(body: Input, who: Identity = owner): Promise<any> => await command(who, body);
 async function makeDatabase(title: string) {
-  const pageId = (await act({ action: "page.create", workspaceId: wid, spaceId: boot.spaces[0].id, kind: "database", title })).id as string;
+  const pageId = createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: boot.spaces[0].id, kind: "database", title })).id;
   await act({
     action: "database.update",
     pageId,
@@ -187,7 +189,7 @@ async function makeDatabase(title: string) {
   });
   return pageId;
 }
-const config = (extra: Record<string, unknown> = {}) => ({
+const config = (extra: Record<string, z.JSONType> = {}) => ({
   direction: "both",
   title: "title",
   body: "notes",
@@ -212,7 +214,7 @@ const cells = async (rid: string) => JSON.parse((await one<{ cells: string }>("S
 const rowsOf = async (pageId: string) => await all<{ id: string; cells: string }>("SELECT id,cells FROM rows WHERE page_id=? ORDER BY position", pageId);
 const rowByTitle = async (pageId: string, title: string) => (await rowsOf(pageId)).find((r) => JSON.parse(r.cells).title === title)!.id;
 const version = async (rid: string) => (await one<{ version: number }>("SELECT version FROM rows WHERE id=?", rid))!.version;
-const update = async (pageId: string, rid: string, patch: Record<string, unknown>, who = owner) => await act({ action: "row.update", pageId, rowId: rid, version: await version(rid), cells: patch }, who);
+const update = async (pageId: string, rid: string, patch: Record<string, string | string[]>, who = owner) => await act({ action: "row.update", pageId, rowId: rid, version: await version(rid), cells: patch }, who);
 
 const github = new FakeProvider("github", "acme/web");
 setIssueSyncTransport(github.handle);
@@ -398,7 +400,12 @@ test("records the connecting person may not read are skipped", async () => {
 
 test("webhooks: signature checked, the matching database is named", async () => {
   const row = (await one<{ hook_token: string }>("SELECT hook_token FROM issue_connections WHERE id=?", connectionId))!;
-  const secret = (await issueSyncOverview(owner, wid)).available ? ((await issueSyncOverview(owner, wid)) as any).connections[0].hookSecret : "";
+  let secret = "";
+  if ((await issueSyncOverview(owner, wid)).available) {
+    const overview = await issueSyncOverview(owner, wid);
+    assert.ok(overview.available);
+    secret = overview.connections[0].hookSecret;
+  }
   const payload = JSON.stringify({ action: "edited", repository: { full_name: "acme/web" }, issue: { number: 1 } });
   const signature = `sha256=${createHmac("sha256", secret).update(payload).digest("hex")}`;
   await assert.rejects(async () => await receiveIssueWebhook(row.hook_token, new Headers({ "x-github-event": "issues", "x-hub-signature-256": "sha256=00" }), payload), /Signatur/);
@@ -598,7 +605,7 @@ class FakeForgejo {
       return answer;
     }
     if (request.headers.authorization !== "token fj_secret") return { status: 401, headers: {}, body: JSON.stringify({ message: "token is required" }) };
-    const ok = (data: unknown, status = 200, headers: Record<string, string> = {}) => ({ status, headers, body: JSON.stringify(data) });
+    const ok = <Payload>(data: Payload, status = 200, headers: Record<string, string> = {}) => ({ status, headers, body: JSON.stringify(data) });
     const url = new URL(request.url);
     const base = `/api/v1/repos/${this.repo}`;
     const path = url.pathname;
@@ -609,8 +616,8 @@ class FakeForgejo {
       const last = Math.max(1, Math.ceil(all.length / limit));
       const link = page < last ? `<${url.origin}${url.pathname}?page=${page + 1}&limit=${limit}>; rel="next",<${url.origin}${url.pathname}?page=${last}&limit=${limit}>; rel="last"` : "";
       return ok(all.slice((page - 1) * limit, page * limit), 200, {
-        ...(this.totalHeader ? { "X-Total-Count": String(all.length) } : {}),
-        ...(link ? { Link: link } : {}),
+        ...(this.totalHeader && { "X-Total-Count": String(all.length) }),
+        ...(!!link && { Link: link }),
       });
     };
     if (url.origin !== this.host) return ok({ message: "wrong host" }, 400);
@@ -650,7 +657,7 @@ class FakeForgejo {
       if (!issue) return ok({ message: "not found" }, 404);
       if (match[3] === "labels") {
         assert.equal(request.method, "PUT");
-        issue.labels = (body.labels as number[]).map((lid) => [...this.labels, ...(this.orgLabels || [])].find((l) => l.id === lid)!.name);
+        issue.labels = body.labels.map((lid: number) => [...this.labels, ...(this.orgLabels || [])].find((l) => l.id === lid)!.name);
         issue.updated = this.tick();
         return ok(issue.labels.map((name) => this.label(name)));
       }
@@ -874,8 +881,9 @@ test("Forgejo/Gitea: comments both ways, remote changes win when later", async (
 
 test("Forgejo/Gitea webhooks: X-Forgejo-Signature or X-Gitea-Signature, HMAC of the body", async () => {
   const row = (await one<{ hook_token: string }>("SELECT hook_token FROM issue_connections WHERE id=?", forgeConnection))!;
-  const overview = (await issueSyncOverview(owner, wid)) as any;
-  const secret = overview.connections.find((c: any) => c.id === forgeConnection).hookSecret;
+  const overview = await issueSyncOverview(owner, wid);
+  assert.ok(overview.available);
+  const secret = overview.connections.find((c) => c.id === forgeConnection)!.hookSecret;
   const sign = (text: string) => createHmac("sha256", secret).update(text).digest("hex");
   const payload = JSON.stringify({ action: "edited", repository: { full_name: "team/forge" }, issue: { number: 1 } });
   const forgejo = await receiveIssueWebhook(row.hook_token, new Headers({ "x-forgejo-event": "issues", "x-forgejo-signature": sign(payload) }), payload);
@@ -978,7 +986,7 @@ test("Forgejo/Gitea: many changed issues – window by `before`, all pages, olde
 
 test("saving a mapping again keeps its state, start and links; another repository starts over", async () => {
   // A connection of its own, so the test also runs alone (--test-name-pattern).
-  const connectionId = (await act({ action: "issueSync.connect", workspaceId: wid, provider: "github", repo: "acme/remap", token: "ghp_remap" })).id as string;
+  const connectionId = createdResult(await act({ action: "issueSync.connect", workspaceId: wid, provider: "github", repo: "acme/remap", token: "ghp_remap" })).id;
   const dbId = await makeDatabase("Remap");
   await act({ action: "issueSync.map", pageId: dbId, connectionId, repo: "acme/remap", config: config() });
   const rid = id();

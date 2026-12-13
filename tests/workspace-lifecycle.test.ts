@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { z } from "zod";
 import {
   mkdtempSync,
   mkdirSync,
@@ -11,6 +12,8 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Identity, Space, Page } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
+import { tokenResult } from "./helpers/token-result";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(
   join(tmpdir(), "flowplan-lifecycle-"),
 );
@@ -54,13 +57,13 @@ async function fixture() {
     wid,
   ))!.id;
   const space = async (privateSpace = false, actor = owner, name = "Area") =>
-    (
-      (await command(actor, {
+    createdResult(
+      await command(actor, {
         action: "space.create",
         workspaceId: wid,
         name,
         private: privateSpace,
-      })) as { id: string }
+      }),
     ).id;
   const page = async (
     spaceId = sid,
@@ -69,25 +72,29 @@ async function fixture() {
     actor = owner,
     parentId?: string,
   ) =>
-    (
-      (await command(actor, {
+    createdResult(
+      await command(actor, {
         action: "page.create",
         workspaceId: wid,
         spaceId,
         title,
         kind,
         parentId,
-      })) as { id: string }
+      }),
     ).id;
   return { owner, editor, viewer, stranger, wid, sid, space, page };
 }
 const spaceData = async (sid: string) =>
   (await one<Space>("SELECT * FROM spaces WHERE id=?", sid))!;
+const departure = z.object({ nextWorkspaceId: z.string().nullable() });
+function assertDeparture(value: Awaited<ReturnType<typeof command>>): asserts value is z.infer<typeof departure> {
+  departure.parse(value);
+}
 async function spaceAction(
   actor: Identity,
   action: string,
   sid: string,
-  extra: Record<string, unknown> = {},
+  extra: { version?: number; confirmName?: string } = {},
 ) {
   const space = await spaceData(sid);
   return await command(actor, {
@@ -200,7 +207,7 @@ test("owners manage other members' private spaces but cannot open them through g
       denied,
     );
   // Nor for a group, nor for someone else.
-  const group = ((await command(f.owner, { action: "group.create", workspaceId: f.wid, name: "G" })) as { id: string }).id;
+  const group = createdResult(await command(f.owner, { action: "group.create", workspaceId: f.wid, name: "G" })).id;
   await command(f.owner, { action: "group.member", groupId: group, userId: f.owner.id, enabled: true });
   await assert.rejects(
     async () => await command(f.owner, { action: "grant.set", workspaceId: f.wid, resourceId: sid, groupId: group, role: "viewer" }),
@@ -212,7 +219,7 @@ test("owners manage other members' private spaces but cannot open them through g
   );
   // A group with a grant on the private space (set while someone who could
   // see it did): the owner manages its members but cannot join it.
-  const shared = ((await command(f.owner, { action: "group.create", workspaceId: f.wid, name: "Shared" })) as { id: string }).id;
+  const shared = createdResult(await command(f.owner, { action: "group.create", workspaceId: f.wid, name: "Shared" })).id;
   await run(
     "INSERT INTO grants(resource_id,user_id,group_id,role,resource_kind,workspace_id) VALUES(?,?,?,?,?,?)",
     sid, "", shared, "viewer", "space", f.wid,
@@ -253,12 +260,12 @@ test("trashing a space revokes publications, guest links, forms and pending noti
     "SELECT * FROM pages WHERE id=?",
     root,
   ))!.public_token!;
-  const share = (await command(f.owner, {
+  const share = tokenResult(await command(f.owner, {
     action: "share.create",
     pageId: root,
     name: "Editor link",
     role: "editor",
-  })) as { token: string };
+  }));
   await command(f.owner, {
     action: "form.update",
     pageId: table,
@@ -311,11 +318,11 @@ test("permanent space deletion cleans records, references, grants and uploads wi
     outside = await f.page(f.sid, "Keep"),
     asset = await file(table, f.owner),
     keep = await file(outside, f.owner);
-  const row = (await command(f.owner, {
+  const row = createdResult(await command(f.owner, {
     action: "row.create",
     pageId: table,
     cells: { title: "Deleted" },
-  })) as { id: string };
+  }));
   const db = await database(other);
   await command(f.owner, {
     action: "database.update",
@@ -328,11 +335,11 @@ test("permanent space deletion cleans records, references, grants and uploads wi
     ],
     views: db.views,
   });
-  const retained = (await command(f.owner, {
+  const retained = createdResult(await command(f.owner, {
     action: "row.create",
     pageId: other,
     cells: { title: "Keep", rel: [row.id], note: row.id },
-  })) as { id: string };
+  }));
   const connected = await database(other);
   await command(f.owner, {
     action: "database.update",
@@ -357,11 +364,11 @@ test("permanent space deletion cleans records, references, grants and uploads wi
   );
   await run("UPDATE pages SET locked=1 WHERE id=?", other);
   await run("UPDATE pages SET cover=? WHERE id=?", `/api/files/${asset.fid}`, table);
-  const template = (await command(f.owner, {
+  const template = createdResult(await command(f.owner, {
     action: "template.save",
     pageId: table,
     name: "Independent template",
-  })) as { id: string };
+  }));
   await run("INSERT INTO grants(resource_id,user_id,group_id,role) VALUES(?,?,?,?)", table, f.viewer.id, "", "viewer");
   await assert.rejects(async () => await spaceAction(f.owner, "space.purge", sid), {
     status: 409,
@@ -506,11 +513,12 @@ test("workspace deletion requires owner, exact name and another workspace; remov
       }),
     { status: 409 },
   );
-  const result = (await command(f.owner, {
+  const result = await command(f.owner, {
     action: "workspace.delete",
     workspaceId: f.wid,
     confirmName: "Lifecycle",
-  })) as { nextWorkspaceId: string };
+  });
+  assertDeparture(result);
   assert.equal(result.nextWorkspaceId, other);
   for (const table of [
     "workspaces",
@@ -604,12 +612,13 @@ test("leaving transfers owned private areas explicitly and removes only this mem
     email: f.owner.email,
     role: "editor",
   });
-  const result = (await command(f.owner, {
+  const result = await command(f.owner, {
     action: "workspace.leave",
     workspaceId: f.wid,
     confirmName: "Lifecycle",
     transferTo: f.editor.id,
-  })) as { nextWorkspaceId: string };
+  });
+  assertDeparture(result);
   assert.equal(result.nextWorkspaceId, other);
   assert.equal((await spaceData(sid)).owner_id, f.editor.id);
   assert.equal((await requirePage(f.editor, root)).id, root);
@@ -653,11 +662,12 @@ test("leaving transfers owned private areas explicitly and removes only this mem
       f.owner.id,
     ),
   );
-  const left = (await command(f.viewer, {
+  const left = await command(f.viewer, {
     action: "workspace.leave",
     workspaceId: f.wid,
     confirmName: "Lifecycle",
-  })) as { nextWorkspaceId: null };
+  });
+  assertDeparture(left);
   assert.equal(left.nextWorkspaceId, null);
 });
 

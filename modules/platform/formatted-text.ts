@@ -1,22 +1,26 @@
+import { z } from "zod";
 // Formatted text properties (#126) on the server: the one-time migration
 // that keeps every existing value showing as before (schema 90) and the
 // conversion when a property becomes or stops being formatted text (a type
 // change, a different title). Values themselves: modules/shared/inline-markdown.ts.
 import { escapeInline, isFormattedText, toPlain } from "@/modules/shared/inline-markdown";
-import type { Field } from "@/modules/shared/types";
+import type { Field, Row } from "@/modules/shared/types";
 import { all, run } from "@/modules/platform/db";
 
-type Cells = Record<string, unknown>;
+type Cells = Row["cells"];
+type Conversion = { cells: Cells; changed: boolean };
+const text = z.string();
+const isText = (value: Cells[string]): value is string => text.safeParse(value).success;
 const SPECIAL = /[\\*_~`[\]]/;
 
 // Plain strings → inline Markdown in the formatted text properties of
 // `fields`. Values without * _ ~ ` [ ] \ stay the same string.
-export function escapeFormattedCells(cells: Cells, fields: Field[]): { cells: Cells; changed: boolean } {
+export function escapeFormattedCells(cells: Cells, fields: Field[]): Conversion {
   let changed = false;
   const out = { ...cells };
   for (const f of fields) {
     const value = out[f.id];
-    if (!isFormattedText(f, fields) || typeof value !== "string" || !SPECIAL.test(value)) continue;
+    if (!isFormattedText(f, fields) || !isText(value) || !SPECIAL.test(value)) continue;
     out[f.id] = escapeInline(value);
     changed = true;
   }
@@ -37,19 +41,19 @@ export function formattedChanges(before: Field[], after: Field[]) {
   };
 }
 
-export function convertCells(cells: Cells, change: { escape: string[]; plain: string[] }): { cells: Cells; changed: boolean } {
+export function convertCells(cells: Cells, change: { escape: string[]; plain: string[] }): Conversion {
   let changed = false;
   const out = { ...cells };
   for (const id of change.escape) {
     const value = out[id];
-    if (typeof value === "string" && SPECIAL.test(value)) {
+    if (isText(value) && SPECIAL.test(value)) {
       out[id] = escapeInline(value);
       changed = true;
     }
   }
   for (const id of change.plain) {
     const value = out[id];
-    if (typeof value === "string" && SPECIAL.test(value)) {
+    if (isText(value) && SPECIAL.test(value)) {
       out[id] = toPlain(value);
       changed = true;
     }

@@ -6,6 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createECDH, randomBytes } from "node:crypto";
 import type { Identity } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-push-"));
 const { one, run, id } = await import("../modules/platform/db");
 const {
@@ -43,7 +44,7 @@ async function account(name: string) {
       isAdmin: false,
       disabled: 0,
       created_at: "",
-    } as Identity,
+    } satisfies Identity,
     token,
   };
 }
@@ -182,18 +183,18 @@ test("push opens exact row threads and drops deleted or mismatched destinations"
   const wid = await createWorkspace(owner.user.id, "Thread push");
   await run("INSERT INTO members VALUES(?,?,?)", wid, recipient.user.id, "viewer");
   const boot = await bootstrap(owner.user, wid);
-  const page = (await command(owner.user, {
+  const page = createdResult(await command(owner.user, {
     action: "page.create",
     workspaceId: wid,
     spaceId: boot.spaces[0].id,
     title: "Private title",
     kind: "database",
-  })) as { id: string };
-  const row = (await command(owner.user, {
+  }));
+  const row = createdResult(await command(owner.user, {
     action: "row.create",
     pageId: page.id,
     cells: { title: "Secret entry" },
-  })) as { id: string };
+  }));
   await command(recipient.user, { action: "page.follow", pageId: page.id, follow: true });
   const { rowDocumentData } = await import("../modules/document-model/row-document");
   const { htmlState } = await import("../modules/document-model/document-server");

@@ -7,7 +7,9 @@ import { createHmac } from "node:crypto";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import type { CallView } from "../modules/document-model/call-view";
 import type { Identity } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-calls-"));
 process.env.APP_URL = "https://flowplan.example.test";
 delete process.env.TURN_URLS;
@@ -29,7 +31,7 @@ async function user(name: string): Promise<Identity> {
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${uid}@example.com`);
   return { id: uid, name, email: `${uid}@example.com`, groups: [], isAdmin: false, disabled: 0, created_at: "" };
 }
-const fails = async (fn: () => unknown, status: number) =>
+const fails = async <Result>(fn: () => Result, status: number) =>
   assert.rejects(async () => fn(), (e: { status?: number; name?: string }) => e.status === status || (status === 400 && e.name === "ZodError"));
 
 const mara = await user("Mara"),
@@ -41,7 +43,7 @@ const mara = await user("Mara"),
   boot = await bootstrap(mara, wid);
 await run("INSERT INTO members VALUES(?,?,?)", wid, ben.id, "editor");
 await run("INSERT INTO members VALUES(?,?,?)", wid, vera.id, "viewer");
-const page = ((await command(mara, { action: "page.create", workspaceId: wid, spaceId: boot.spaces[0].id, title: "Planning", kind: "whiteboard" })) as { id: string }).id;
+const page = createdResult(await command(mara, { action: "page.create", workspaceId: wid, spaceId: boot.spaces[0].id, title: "Planning", kind: "whiteboard" })).id;
 // Gus: a guest of the workspace with this one page shared to read.
 await run("INSERT INTO members VALUES(?,?,?)", wid, gus.id, "viewer");
 await run("INSERT INTO workspace_guests(workspace_id,user_id) VALUES(?,?)", wid, gus.id);
@@ -51,7 +53,7 @@ const client = () => id();
 
 // A participant's tab: the events its stream receives.
 function tab(callId: string, who: Identity, clientId: string) {
-  const events: Record<string, unknown>[] = [];
+  const events: { type: string; call?: CallView; kind?: string; from?: string; name?: string; text?: string; x?: number }[] = [];
   const stop = watchCall(callId, who.id, clientId, (chunk) => {
     for (const line of chunk.split("\n")) if (line.startsWith("data: ")) events.push(JSON.parse(line.slice(6)));
   });
@@ -138,15 +140,9 @@ test("ICE servers: STUN by default, TURN credentials in coturn's REST style from
     "turns:t.example:5349",
   ]);
   // Addresses without the secret: no TURN (and no password to hand out).
-  const warn = console.warn;
-  console.warn = () => {};
-  try {
-    const noSecret = iceConfig({ TURN_URLS: "turn:t.example:3478" });
-    assert.equal(noSecret.turn, false);
-    assert.deepEqual(noSecret.iceServers, [{ urls: [DEFAULT_STUN] }]);
-  } finally {
-    console.warn = warn;
-  }
+  const noSecret = iceConfig({ TURN_URLS: "turn:t.example:3478" });
+  assert.equal(noSecret.turn, false);
+  assert.deepEqual(noSecret.iceServers, [{ urls: [DEFAULT_STUN] }]);
   const now = Date.UTC(2026, 11, 7, 12);
   const config = iceConfig({ TURN_URLS: "turn:t.example:3478?transport=udp,turns:t.example:5349", TURN_SECRET: "s3cret", TURN_TTL: "3600" }, now);
   assert.equal(config.turn, true);
@@ -212,7 +208,7 @@ test("joining: who may start, who listens, who is let speak, and the relay betwe
   assert.equal(got.kind, "offer");
   assert.equal(gTab.of("signal").length, 0);
   // A forged sender in the message is overwritten.
-  await store.relaySignal(mara, callId, mc, { kind: "ice", to: ben.id, candidate: null, from: gus.id } as never);
+  await store.relaySignal(mara, callId, mc, { kind: "ice", to: ben.id, candidate: null, from: gus.id });
   assert.equal(bTab.of("signal").at(-1)!.from, mara.id);
   // Someone not in the call, or the wrong tab, sends nothing.
   await fails(() => store.relaySignal(vera, callId, client(), { kind: "chat", text: "hi" }), 409);
@@ -235,10 +231,10 @@ test("joining: who may start, who listens, who is let speak, and the relay betwe
 
   // Hand up; only those who may speak let someone speak.
   await store.raiseHand(gus, callId, gc, true);
-  assert.ok((mTab.of("state").at(-1)!.call as { people: { id: string; hand: number | null }[] }).people.find((p) => p.id === gus.id)!.hand);
+  assert.ok(mTab.of("state").at(-1)!.call!.people.find((p) => p.id === gus.id)!.hand);
   await fails(() => store.allowSpeaking(gus, callId, gc, gus.id, true), 403);
   await store.allowSpeaking(ben, callId, bc, gus.id, true);
-  const admitted = (mTab.of("state").at(-1)!.call as { people: { id: string; speaker: boolean; admitted: boolean; hand: number | null }[] }).people.find((p) => p.id === gus.id)!;
+  const admitted = mTab.of("state").at(-1)!.call!.people.find((p) => p.id === gus.id)!;
   assert.deepEqual([admitted.speaker, admitted.admitted, admitted.hand], [true, true, null]);
   await store.relaySignal(gus, callId, gc, { kind: "answer", to: mara.id, sdp: offer("sendrecv") });
   await store.setMedia(gus, callId, gc, { mic: true, cam: false, screen: false });
@@ -247,14 +243,14 @@ test("joining: who may start, who listens, who is let speak, and the relay betwe
   await store.relaySignal(gus, callId, gc, { kind: "chat", text: "Thanks" });
   // Taken back: the microphone goes off, sending is refused again.
   await store.allowSpeaking(mara, callId, mc, gus.id, false);
-  const back = (mTab.of("state").at(-1)!.call as { people: { id: string; speaker: boolean; media: { mic: boolean } }[] }).people.find((p) => p.id === gus.id)!;
+  const back = mTab.of("state").at(-1)!.call!.people.find((p) => p.id === gus.id)!;
   assert.deepEqual([back.speaker, back.media.mic], [false, false]);
   await fails(() => store.relaySignal(gus, callId, gc, { kind: "answer", to: mara.id, sdp: offer("sendrecv") }), 403);
 
   // Up to three shared screens at a time (with their sound); pointers only onto a shared screen.
   await fails(() => store.relaySignal(ben, callId, bc, { kind: "pointer", screen: mara.id, x: 0.2, y: 0.3 }), 409);
   await store.setMedia(mara, callId, mc, { mic: true, cam: true, screen: true, screenAudio: true, screenStream: "screen-1" });
-  const sharing = (mTab.of("state").at(-1)!.call as { people: { id: string; media: { screenAudio?: boolean } }[] }).people.find((p) => p.id === mara.id)!;
+  const sharing = mTab.of("state").at(-1)!.call!.people.find((p) => p.id === mara.id)!;
   assert.equal(sharing.media.screenAudio, true);
   await store.setMedia(ben, callId, bc, { mic: true, cam: false, screen: true });
   // A third share (Gus, as the database has it) and a fourth person: refused.
@@ -321,7 +317,10 @@ test("a full call, audio only from 7, and ringing only people with access", asyn
   // Ringing: the outsider and those already in the call are left out; the
   // hook (a push, a notification – the chat and app add theirs) hears it.
   const heard: { to: string[]; by: string; context: string }[] = [];
-  const forget = store.registerCallRingHook((ring) => void heard.push({ to: ring.to, by: ring.by.name, context: `${ring.context.kind}:${ring.context.id}` }));
+  const forget = store.registerCallRingHook((ring) => {
+    heard.push({ to: ring.to, by: ring.by.name, context: `${ring.context.kind}:${ring.context.id}` });
+    return undefined;
+  });
   const rung = await store.ringCall(first, state.call!.id, clients.get(first.id)!, [mara.id, out.id, people[1].id]);
   assert.equal(rung.rung, 1);
   assert.deepEqual(heard, [{ to: [mara.id], by: "P0", context: `page:${page}` }]);
@@ -335,7 +334,7 @@ test("failed connections are counted per day, once per pair, only by participant
   const a = await user("Fa"),
     b = await user("Fb");
   for (const p of [a, b]) await run("INSERT INTO members VALUES(?,?,?)", wid, p.id, "editor");
-  const other = ((await command(mara, { action: "page.create", workspaceId: wid, spaceId: boot.spaces[0].id, title: "Failures" })) as { id: string }).id;
+  const other = createdResult(await command(mara, { action: "page.create", workspaceId: wid, spaceId: boot.spaces[0].id, title: "Failures" })).id;
   const ac = client(),
     bc = client();
   const { call } = await store.joinCall(a, { kind: "page", id: other }, ac);
@@ -365,7 +364,7 @@ test("the workspace's live signal: who may read the page hears of its call; a ri
   const { tick, callsChanged, ringPeople } = await import("../modules/workspaces/workspace-live");
   const { watchWorkspace } = await import("../modules/app-shell/watch-workspace");
   const listen = (person: Identity) => {
-    const got: Record<string, unknown>[] = [];
+    const got: { type: string; by?: string }[] = [];
     const stop = watchWorkspace(person, wid, (event) => got.push(JSON.parse(event.replace(/^data: /, "").trim())));
     return { got, stop };
   };
@@ -377,7 +376,7 @@ test("the workspace's live signal: who may read the page hears of its call; a ri
   await tick();
   assert.deepEqual(v.got.find((e) => e.type === "changed"), { type: "changed", parts: ["calls"], calls: [`page:${page}`] });
   assert.equal(v.got.filter((e) => e.type === "ring").length, 1);
-  assert.equal((v.got.find((e) => e.type === "ring") as { by: string }).by, "Mara");
+  assert.equal(v.got.find((e) => e.type === "ring")!.by, "Mara");
   // Olaf is no member: neither the call nor the ring.
   assert.deepEqual(o.got.filter((e) => e.type !== "ready"), []);
   v.stop();
@@ -388,7 +387,7 @@ test("a refusal thrown by another copy of modules/auth/auth (the server renderin
   const { contextAccess, contextRight, registerCallContext } = await import("../modules/calls/rights");
   const { HttpError } = await import("../modules/platform/http-error");
   // The resolvers are shared on globalThis by every copy of modules/calls/rights.
-  const resolvers = (globalThis as { flowplanCallContexts?: Map<string, unknown> }).flowplanCallContexts!;
+  const { resolvers } = await import("../modules/calls/call-context-registry");
   const before = resolvers.get("direct");
   class OtherHttpError extends Error {
     constructor(

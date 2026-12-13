@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { execFileSync, spawn } from "node:child_process";
 import { hasGitHttpBackend } from "./helpers/git-http-backend";
 import type { Identity } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-git-export-"));
 process.env.APP_URL = "https://flowplan.example.test";
 const { run, one, id } = await import("../modules/platform/db");
@@ -23,24 +24,24 @@ enterContentLocale("de");
 async function person(name: string, admin = false): Promise<Identity> {
   const uid = id();
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${name}@example.test`);
-  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: admin, disabled: 0, created_at: "" } as Identity;
+  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: admin, disabled: 0, created_at: "" };
 }
 const admin = await person("Ada", true);
 const wid = await createWorkspace(admin.id, "Familie");
 const space = (await bootstrap(admin, wid)).spaces[0].id;
-const act = async (b: Record<string, unknown>) => (await command(admin, { workspaceId: wid, ...b })) as Record<string, unknown>;
-const house = String((await act({ action: "page.create", spaceId: space, title: "Haus", kind: "document" })).id);
+const act = async <Input extends { action: string }>(b: Input) => command(admin, { workspaceId: wid, ...b });
+const house = createdResult(await act({ action: "page.create", spaceId: space, title: "Haus", kind: "document" })).id;
 const write = async (pageId: string, html: string) => await run("UPDATE documents SET html=?,state=? WHERE page_id=?", html, htmlState(html), pageId);
 await write(house, "<p>Heizung im Keller.</p>");
 await act({ action: "page.snapshot", pageId: house });
 await write(house, "<p>Heizung im Keller, Wartung im Herbst.</p>");
 await act({ action: "comment.create", pageId: house, body: "Termin vereinbaren" });
-const notes = String((await act({ action: "page.create", spaceId: space, title: "Notizen", kind: "database", databaseKind: "documents", parentId: house })).id);
-const record = String((await act({ action: "row.create", pageId: notes, cells: { title: "Versicherung" } })).id);
+const notes = createdResult(await act({ action: "page.create", spaceId: space, title: "Notizen", kind: "database", databaseKind: "documents", parentId: house })).id;
+const record = createdResult(await act({ action: "row.create", pageId: notes, cells: { title: "Versicherung" } })).id;
 
 test("the ZIP export can carry comments and earlier versions", async () => {
   const { bytes } = await exportMarkdown(admin, { pageId: house, format: "zip", includeSubpages: true, history: true });
-  const files = await readExportZip(bytes as Buffer);
+  const files = await readExportZip(bytes);
   const comments = files.get("index.comments.md")?.toString("utf8") || "";
   assert.match(comments, /# Kommentare – Haus/);
   assert.match(comments, /## Ada · .*\n\nTermin vereinbaren/);
@@ -48,7 +49,7 @@ test("the ZIP export can carry comments and earlier versions", async () => {
   assert.equal(versions.length, 1);
   assert.match(files.get(versions[0])!.toString("utf8"), /Heizung im Keller\./);
   // Without the option, neither is there.
-  const plain = await readExportZip((await exportMarkdown(admin, { pageId: house, format: "zip", includeSubpages: true })).bytes as Buffer);
+  const plain = await readExportZip((await exportMarkdown(admin, { pageId: house, format: "zip", includeSubpages: true })).bytes);
   assert.ok(![...plain.keys()].some((name) => /\.comments\.md$|\.versions\//.test(name)));
 });
 
@@ -71,7 +72,7 @@ test("the scheduled export writes ZIPs next to the backups and keeps as many", a
 });
 
 test("a chosen page that went to the trash drops out of the choice instead of blocking it (#38)", async () => {
-  const second = (await act({ action: "page.create", spaceId: space, title: "Garten" })).id as string;
+  const second = createdResult(await act({ action: "page.create", spaceId: space, title: "Garten" })).id;
   await setMarkdownExport(admin, [house, second]);
   await act({ action: "page.delete", pageId: second });
   // The status still lists it, without a title.
@@ -139,9 +140,9 @@ test("exports are pushed to Git, and changes made there come back", { skip: !has
 });
 
 test("a repository cannot read server files or reach pages it was not given", { skip: !hasGitHttpBackend && "git http-backend missing" }, async () => {
-  const other = String((await act({ action: "page.create", spaceId: space, title: "Nicht exportiert", kind: "document" })).id);
+  const other = createdResult(await act({ action: "page.create", spaceId: space, title: "Nicht exportiert", kind: "document" })).id;
   await write(other, "<p>Bleibt so.</p>");
-  const otherDb = String((await act({ action: "page.create", spaceId: space, title: "Andere Datenbank", kind: "database" })).id);
+  const otherDb = createdResult(await act({ action: "page.create", spaceId: space, title: "Andere Datenbank", kind: "database" })).id;
   const before = (await one<{ n: number }>("SELECT count(*) n FROM rows WHERE page_id=?", otherDb))!.n;
   const clone = mkdtempSync(join(tmpdir(), "flowplan-git-attack-"));
   execFileSync("git", ["clone", "-q", `http://flowplan:secret-token@127.0.0.1:${port}/notes.git`, clone]);

@@ -31,9 +31,13 @@ export default function HiddenFeatureHintBody({ module, className = "" }: { modu
       </div>
     );
   if (!levels.person.includes(module)) return null;
-  const turnOn = () => {
+  const turnOn = async () => {
     const { off } = switchBlock(state.hidden, module, true);
-    void saveFeatureModules((body) => api("/api/command", body), off).catch(() => undefined);
+    try {
+      await saveFeatureModules((body) => api("/api/command", body), off);
+    } catch {
+      return;
+    }
   };
   return (
     <div className={`hidden-feature-hint ${className}`.trim()} role="note" data-block={module}>

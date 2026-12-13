@@ -7,12 +7,15 @@
 // never the network).
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
+import { z } from "zod";
 import { mkdtempSync } from "node:fs";
 import { createServer, type Server } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Identity } from "../modules/shared/types";
 import { onPostgres } from "./helpers/backend";
+import { createdResult } from "./helpers/created-result";
+import { tcpAddress } from "./helpers/tcp-address";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-calls-features-"));
 process.env.APP_URL = "https://flowplan.example.test";
 for (const key of ["LIVEKIT_URL", "LIVEKIT_API_KEY", "LIVEKIT_API_SECRET", "WHISPER_URL", "WHISPER_API_KEY", "CALLS_WHISPER_URL", "CALLS_TRANSCRIBE_URL", "CALLS_TRANSCRIBE_API_KEY", "MEETING_LIVE_TRANSCRIPTION"]) delete process.env[key];
@@ -28,7 +31,7 @@ const whisper: Server = createServer((req, res) => {
   });
 });
 await new Promise<void>((resolve) => whisper.listen(0, "127.0.0.1", resolve));
-const whisperUrl = `http://127.0.0.1:${(whisper.address() as { port: number }).port}`;
+const whisperUrl = `http://127.0.0.1:${tcpAddress(whisper.address()).port}`;
 after(() => whisper.close());
 
 const { id, run, one, all, tableNames, tableColumns } = await import("../modules/platform/db");
@@ -55,13 +58,12 @@ const { watchCall } = await import("../modules/calls/hub");
 async function user(name: string): Promise<Identity> {
   const uid = id();
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${uid}@example.com`);
-  return { id: uid, name, email: `${uid}@example.com`, groups: [], isAdmin: false, disabled: 0, created_at: "" } as Identity;
+  return { id: uid, name, email: `${uid}@example.com`, groups: [], isAdmin: false, disabled: 0, created_at: "" };
 }
-const fails = async (fn: () => unknown, status: number) =>
+const fails = async <Result>(fn: () => Result, status: number) =>
   assert.rejects(async () => fn(), (e: { status?: number; name?: string }) => e.status === status || (status === 400 && e.name === "ZodError"));
-const act = async (who: Identity, body: Record<string, unknown>): Promise<any> => await command(who, body);
 function tab(callId: string, who: string, clientId: string) {
-  const events: Record<string, unknown>[] = [];
+  const events: { type: string; what?: string; by?: string; from?: string; name?: string; text?: string }[] = [];
   const stop = watchCall(callId, who, clientId, (chunk) => {
     for (const line of chunk.split("\n")) if (line.startsWith("data: ")) events.push(JSON.parse(line.slice(6)));
   });
@@ -80,8 +82,8 @@ await run("INSERT INTO members VALUES(?,?,?)", wid, vera.id, "viewer");
 await run("INSERT INTO members VALUES(?,?,?)", wid, ida.id, "viewer");
 await setWorkspaceModules(mara, { workspaceId: wid, turnOn: ["calls", "chat", "scheduling", "guestlinks"] });
 const team = boot.spaces[0].id;
-const secret = (await act(mara, { action: "space.create", workspaceId: wid, name: "Leitung", private: true })).id as string;
-const newPage = async (title: string, spaceId = team, kind = "document") => (await act(mara, { action: "page.create", workspaceId: wid, spaceId, title, kind })).id as string;
+const secret = createdResult(await command(mara, { action: "space.create", workspaceId: wid, name: "Leitung", private: true })).id;
+const newPage = async (title: string, spaceId = team, kind = "document") => createdResult(await command(mara, { action: "page.create", workspaceId: wid, spaceId, title, kind })).id;
 const roleOf = async (who: Identity, pageId: string) => await pageRole(who, (await one<any>("SELECT * FROM pages WHERE id=?", pageId))!);
 
 // ---- Sharing a page in a call ----
@@ -104,10 +106,10 @@ test("a shared page: everyone in the call gets the right – while in it and whi
   assert.equal(await roleOf(vera, plan), "viewer");
   await requirePage(vera, plan);
   await fails(() => requirePage(vera, plan, true), 403);
-  await fails(() => act(vera, { action: "comment.create", pageId: plan, body: "Hallo" }), 403);
+  await fails(() => command(vera, { action: "comment.create", pageId: plan, body: "Hallo" }), 403);
   // Ida is not in the call: nothing; an API token of Vera's: nothing.
   assert.equal(await roleOf(ida, plan), null);
-  assert.equal(await roleOf({ ...vera, apiScope: "write" } as Identity, plan), null);
+  assert.equal(await roleOf({ ...vera, apiScope: "write" }, plan), null);
   // "Bearbeiten": Vera writes; a new share replaces the old.
   await pageShare.startPageShare(mara, call.id, mc, { page: plan, role: "editor" });
   await requirePage(vera, plan, true);
@@ -123,7 +125,7 @@ test("a shared page: everyone in the call gets the right – while in it and whi
   // "Kommentieren" again, then the call ends: gone.
   await pageShare.startPageShare(mara, call.id, mc, { page: plan, role: "commenter" });
   assert.equal(await roleOf(vera, plan), "viewer");
-  await act(vera, { action: "comment.create", pageId: plan, body: "Gute Idee" });
+  await command(vera, { action: "comment.create", pageId: plan, body: "Gute Idee" });
   await store.leaveCall(vera, call.id, vc);
   await store.leaveCall(mara, call.id, mc);
   assert.equal(await store.callViewOf(call.id), null);
@@ -139,12 +141,12 @@ test("a shared page: everyone in the call gets the right – while in it and whi
 
 test("a shared page: never from an encrypted space, never another workspace's", async () => {
   const room = await newPage("Raum");
-  const vault = (await act(mara, { action: "space.create", workspaceId: wid, name: "Tresor" })).id as string;
+  const vault = createdResult(await command(mara, { action: "space.create", workspaceId: wid, name: "Tresor" })).id;
   const hidden = await newPage("Geheim", vault);
   await run("UPDATE spaces SET encrypted=1 WHERE id=?", vault);
   const other = await createWorkspace(mara.id, "Anderswo");
   const otherBoot = await bootstrap(mara, other);
-  const elsewhere = (await act(mara, { action: "page.create", workspaceId: other, spaceId: otherBoot.spaces[0].id, title: "Fremd" })).id as string;
+  const elsewhere = createdResult(await command(mara, { action: "page.create", workspaceId: other, spaceId: otherBoot.spaces[0].id, title: "Fremd" })).id;
   const mc = id();
   const { call } = await store.joinCall(mara, { kind: "page", id: room }, mc);
   await fails(() => pageShare.startPageShare(mara, call.id, mc, { page: hidden, role: "viewer" }), 409);
@@ -288,7 +290,7 @@ test("polls: at most POLLS_OPEN_MAX open at a time, POLLS_MAX in a call – clos
 });
 
 test("polls in a conversation: the result goes into it as a message at the end", async () => {
-  const dm = (await act(mara, { action: "chat.dm.open", workspaceId: wid, userIds: [ben.id] })).id as string;
+  const dm = createdResult(await command(mara, { action: "chat.dm.open", workspaceId: wid, userIds: [ben.id] })).id;
   const mc = id(),
     bc = id();
   const { call } = await store.joinCall(mara, { kind: "direct", id: dm }, mc);
@@ -350,11 +352,11 @@ test("co-moderation for this call, and asking to switch on – never switched re
 test("attendance of a meeting: names, join, leave and duration – for its organiser and editors only", async () => {
   const DAY = 86_400_000;
   const start = new Date(Date.now() + DAY).toISOString().slice(0, 10) + "T10:00";
-  const m = await act(mara, { action: "scheduling.create", workspaceId: wid, title: "Planung", start, timeZone: "Europe/Berlin", duration: 30, members: [vera.id] });
-  const link = await act(mara, { action: "scheduling.guestLink", meetingId: m.id, mode: "on" });
+  const m = createdResult(await command(mara, { action: "scheduling.create", workspaceId: wid, title: "Planung", start, timeZone: "Europe/Berlin", duration: 30, members: [vera.id] }));
+  const link = z.object({ url: z.string() }).parse(await command(mara, { action: "scheduling.guestLink", meetingId: m.id, mode: "on" }));
   const token = tokenOf(link.url);
   const g = await guests.knock(token, "Gast Gerda", "addr-m");
-  await act(mara, { action: "scheduling.guest", meetingId: m.id, guestId: g.guest, allow: true });
+  await command(mara, { action: "scheduling.guest", meetingId: m.id, guestId: g.guest, allow: true });
   const t0 = Date.now();
   const mc = id(),
     vc = id(),
@@ -392,7 +394,7 @@ test("attendance of a meeting: names, join, leave and duration – for its organ
 });
 
 test("the call log: missed and declined rings, only for who took part or was rung", async () => {
-  const dm = (await act(mara, { action: "chat.dm.open", workspaceId: wid, userIds: [ben.id, vera.id] })).id as string;
+  const dm = createdResult(await command(mara, { action: "chat.dm.open", workspaceId: wid, userIds: [ben.id, vera.id] })).id;
   const mc = id();
   const { call } = await store.joinCall(mara, { kind: "direct", id: dm }, mc);
   await store.ringInCall(mara, call.id, [ben.id, vera.id]);
@@ -432,10 +434,10 @@ test("captions: only through the local Whisper – shown to everyone, nothing st
   await fails(() => captions.setCaptions(vera, call.id, vc, true), 409);
   // An external service for recordings is never used for captions.
   process.env.CALLS_TRANSCRIBE_URL = "https://transcribe.example.test";
-  await saveInstanceSettings({ callTranscription: "external" } as never);
+  await saveInstanceSettings({ callTranscription: "external" });
   process.env.CALLS_WHISPER_URL = whisperUrl;
   assert.equal((await store.callViewOf(call.id))!.captionsAvailable, false);
-  await saveInstanceSettings({ callTranscription: "local" } as never);
+  await saveInstanceSettings({ callTranscription: "local" });
   assert.equal((await store.callViewOf(call.id))!.captionsAvailable, true);
   // Anyone switches them on; everyone sees who did.
   await captions.setCaptions(vera, call.id, vc, true);
@@ -463,18 +465,16 @@ test("captions: only through the local Whisper – shown to everyone, nothing st
     for (const c of text) assert.equal(await one(`SELECT 1 x FROM "${table}" WHERE CAST("${c}" AS TEXT) LIKE '%wir fangen an%'`), undefined, `${table}.${c}`);
   }
   // Not in an encrypted space.
-  const vault = (await act(mara, { action: "space.create", workspaceId: wid, name: "Tresor2" })).id as string;
+  const vault = createdResult(await command(mara, { action: "space.create", workspaceId: wid, name: "Tresor2" })).id;
   const locked = await newPage("Verschlüsselt", vault);
   await run("UPDATE spaces SET encrypted=1 WHERE id=?", vault);
   await store.leaveCall(vera, call.id, vc);
   await store.leaveCall(mara, call.id, mc);
   const ec = id();
-  const encrypted = await store.joinCall(mara, { kind: "page", id: locked }, ec).catch(() => null);
-  if (encrypted) {
-    assert.equal(encrypted.call.captionsAvailable, false);
-    await fails(() => captions.setCaptions(mara, encrypted.call.id, ec, true), 409);
-    await store.leaveCall(mara, encrypted.call.id, ec);
-  }
+  const encrypted = await store.joinCall(mara, { kind: "page", id: locked }, ec);
+  assert.equal(encrypted.call.captionsAvailable, false);
+  await fails(() => captions.setCaptions(mara, encrypted.call.id, ec, true), 409);
+  await store.leaveCall(mara, encrypted.call.id, ec);
   delete process.env.CALLS_WHISPER_URL;
   delete process.env.CALLS_TRANSCRIBE_URL;
 });

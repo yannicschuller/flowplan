@@ -1,3 +1,4 @@
+import { debuglog } from "node:util";
 // Request bodies read with a limit. `req.text()` and `req.json()` buffer
 // the whole body before any check, and requests that carry a body are not
 // seen by proxy.ts (its matcher skips them), so Next's own body cap never
@@ -6,10 +7,13 @@
 // – also for chunked bodies without Content-Length.
 import { HttpError } from "@/modules/platform/http-error";
 
+const debug = debuglog("flowplan-request-body");
+const cancellationFailed = () => debug("Failed to cancel oversized request body");
+
 export async function readBodyLimited(req: Request, maxBytes: number, message = "Anfrage zu groß."): Promise<Buffer> {
   const header = req.headers.get("content-length");
   if (header && /^\d+$/.test(header) && Number(header) > maxBytes) {
-    void req.body?.cancel().catch(() => undefined);
+    req.body?.cancel().catch(cancellationFailed);
     throw new HttpError(413, message);
   }
   if (!req.body) return Buffer.alloc(0);
@@ -21,7 +25,7 @@ export async function readBodyLimited(req: Request, maxBytes: number, message = 
     if (done) break;
     size += value.byteLength;
     if (size > maxBytes) {
-      void reader.cancel().catch(() => undefined);
+      reader.cancel().catch(cancellationFailed);
       throw new HttpError(413, message);
     }
     chunks.push(value);
@@ -35,9 +39,10 @@ export async function readTextLimited(req: Request, maxBytes: number, message?: 
 
 // JSON with a limit; an empty body is `{}`. Malformed JSON throws a
 // SyntaxError, as `req.json()` does.
-export async function readJsonLimited(req: Request, maxBytes: number, message?: string): Promise<unknown> {
+type JsonBody = string | number | boolean | null | object;
+export async function readJsonLimited(req: Request, maxBytes: number, message?: string): Promise<JsonBody> {
   const text = await readTextLimited(req, maxBytes, message);
-  return JSON.parse(text || "{}") as unknown;
+  return JSON.parse(text || "{}");
 }
 
 // A multipart (or urlencoded) form. A body that is no such form – a cut
@@ -61,7 +66,7 @@ export async function readFormData(req: Request): Promise<FormData> {
 export function limitedRequest(req: Request, maxBytes: number, message = "Anfrage zu groß."): Request {
   const header = req.headers.get("content-length");
   if (header && /^\d+$/.test(header) && Number(header) > maxBytes) {
-    void req.body?.cancel().catch(() => undefined);
+    req.body?.cancel().catch(cancellationFailed);
     throw new HttpError(413, message);
   }
   if (!req.body) return req;
@@ -73,5 +78,6 @@ export function limitedRequest(req: Request, maxBytes: number, message = "Anfrag
       else controller.enqueue(chunk);
     },
   });
-  return new Request(req, { body: req.body.pipeThrough(limit), duplex: "half" } as RequestInit);
+  const init = { body: req.body.pipeThrough(limit), duplex: "half" } satisfies RequestInit & { duplex: "half" };
+  return new Request(req, init);
 }

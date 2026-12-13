@@ -52,7 +52,7 @@ export function polylinePath(points: XY[]) {
   return `M${points.map((p) => `${f1(p.x)} ${f1(p.y)}`).join("L")}`;
 }
 // The SVG path of a stroke and whether it is filled (outline) or stroked.
-export function strokePath(stroke: InkStroke): { d: string; fill: boolean } {
+export function strokePath(stroke: InkStroke) {
   const points = strokePoints(stroke);
   if (variesInWidth(stroke)) return { d: penPath(strokeOutline(points, stroke.width)), fill: true };
   return { d: polylinePath(points), fill: false };
@@ -177,8 +177,7 @@ export function erasePartial(items: InkItem[], path: XY[], radius: number) {
     }
     if (run.length) pieces.push(run);
     // What is left of a shape is freehand.
-    const { shape: _shape, ...stroke } = item;
-    void _shape;
+    const stroke = toFreehand(item);
     pieces
       .filter((piece) => piece.length > 1)
       .forEach((piece, i) => out.push({ ...stroke, id: i ? inkId() : item.id, points: flatPoints(piece) }));
@@ -257,19 +256,14 @@ export const copyItems = (items: InkItem[], dx = 0, dy = 0) =>
 
 // A pen stroke as the shape (its outline as `points`, pressure kept even);
 // a highlighter only takes the outline – it has no editable shapes.
-export function withShape(stroke: InkStroke, shape: InkShape, pressure = 0.5): InkStroke {
-  const points = shapePoints(shape, stroke.width, round2(pressure));
-  if (stroke.type !== "pen") {
-    const { shape: _shape, ...rest } = stroke;
-    void _shape;
-    return { ...rest, points };
-  }
-  return { ...stroke, shape, points };
+export function withShape(stroke: InkStroke, figure: InkShape, pressure = 0.5): InkStroke {
+  const points = shapePoints(figure, stroke.width, round2(pressure));
+  if (stroke.type !== "pen") return { ...toFreehand(stroke), points };
+  return { ...stroke, shape: figure, points };
 }
 // A shape back to freehand: the outline stays as a plain stroke.
 export function toFreehand(stroke: InkStroke): InkStroke {
-  const { shape: _shape, ...rest } = stroke;
-  void _shape;
+  const { shape: _figure, ...rest } = stroke;
   return rest;
 }
 // The stroke straightened into the shape it looks like (modules/notebooks/ink/shape-recognize.ts),
@@ -281,8 +275,8 @@ export function snapShape(stroke: InkStroke, { anchors = [], tolerance = 0, minS
   const recognized = recognizeShape(pts, { minSize });
   if (!recognized) return null;
   const pressure = pts.reduce((s, p) => s + p.p, 0) / pts.length || 0.5;
-  const shape = magnetShape(recognized.shape, anchors, tolerance);
-  return { stroke: withShape(stroke, shape, pressure), name: recognized.name };
+  const snappedFigure = magnetShape(recognized.shape, anchors, tolerance);
+  return { stroke: withShape(stroke, snappedFigure, pressure), name: recognized.name };
 }
 export const snapStroke = (stroke: InkStroke, options?: SnapOptions) => snapShape(stroke, options)?.stroke ?? null;
 // Where ends and corners snap to: the corners and ends of the shapes on the page.

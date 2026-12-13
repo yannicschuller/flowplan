@@ -120,7 +120,7 @@ export async function printLook(workspaceId: string): Promise<PrintLook> {
 export function printHtml(content: ExportContent, author: string, options: PrintOptions = DEFAULT_PRINT_OPTIONS, look?: PrintLook) {
   const locale = contentLocale();
   const anchors = new Map(content.pages.map((entry) => [entry.page.id, `#p-${entry.page.id}`]));
-  const image = (raw: string) => (content.fileInfo(raw) ? raw.replace(/^https?:\/\/[^/]+/, "") : /^https:\/\//.test(raw) ? raw : null);
+  const image = (raw: string) => (content.fileInfo(raw) ? raw.replace(/^https?:\/\/[^/]+/, "") : raw.startsWith("https://") ? raw : null);
   const url = (raw: string) => {
     const target = content.readable(raw);
     if (target && anchors.has(target.id) && /#page=/.test(raw)) return anchors.get(target.id)!;

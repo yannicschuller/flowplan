@@ -5,11 +5,13 @@
 // they may read, asked again when the content changes, ignored while the
 // instance switches scripts off, at most 500 files.
 import { test } from "node:test";
+import { isZodRejection } from "./helpers/rejection";
 import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Identity } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 
 const dir = mkdtempSync(join(tmpdir(), "flowplan-html-trust-"));
 process.env.FLOWPLAN_DATA_DIR = dir;
@@ -34,7 +36,7 @@ const anna = await user("Anna"),
 const wid = await createWorkspace(anna.id, "HTML");
 await run("INSERT INTO members VALUES(?,?,?)", wid, ben.id, "viewer");
 const team = (await bootstrap(anna, wid)).spaces[0].id;
-const doc = ((await command(anna, { action: "page.create", workspaceId: wid, spaceId: team, title: "Seiten", kind: "document" })) as { id: string }).id;
+const doc = createdResult(await command(anna, { action: "page.create", workspaceId: wid, spaceId: team, title: "Seiten", kind: "document" })).id;
 const uploads = join(dir, "uploads");
 mkdirSync(uploads, { recursive: true });
 async function file(name: string, content: string, mime = "application/octet-stream") {
@@ -50,7 +52,7 @@ const allow = async (as: Identity, fileId: string, on = true) => await command(a
 const head = async (as: Identity, fid: string) =>
   (await htmlPreviewResponse(new Request("http://localhost/api/files/x/html", { method: "HEAD" }), await readableFile(as, fid), async () => await htmlScriptsRemembered(as, fid))).headers.get(HTML_PREVIEW_REMEMBERED_HEADER);
 const refused = async (promise: Promise<unknown>, status: number) =>
-  await assert.rejects(promise, (e: unknown) => (e instanceof HttpError && e.status === status) || (status === 400 && (e as Error).name === "ZodError"));
+  await assert.rejects(promise, (e) => (e instanceof HttpError && e.status === status) || (status === 400 && isZodRejection(e)));
 const stored = async (as: Identity) => htmlScriptsEntries((await one<{ html_scripts: string | null }>("SELECT html_scripts FROM users WHERE id=?", as.id))?.html_scripts);
 
 test("the commands are documented for the API and the SDKs", () => {

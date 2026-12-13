@@ -28,7 +28,7 @@ function decorate(doc: PMNode, prefixes: Set<string>, titles: Map<string, string
           Decoration.inline(pos + match.index!, pos + match.index! + match[0].length, {
             class: "ticket-ref",
             "data-ticket": match[0],
-            ...(titles.get(match[0]) ? { title: titles.get(match[0])! } : {}),
+            ...(!!titles.get(match[0]) && { title: titles.get(match[0])! }),
           }),
         );
   });

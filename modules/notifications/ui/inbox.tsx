@@ -4,7 +4,7 @@
 // similar ones collapsed, the action that fits as a button, read/unread and
 // remove on hover (one ⋯ menu by touch), and older ones page by page.
 import { formatDateTime } from "@/modules/ui/clock";
-import { Fragment, useMemo, useState } from "react";
+import { Fragment, useMemo, useRef, useState } from "react";
 import * as Dropdown from "@/modules/ui/ui/dropdown-menu";
 import {
   Alarm,
@@ -30,7 +30,7 @@ import {
   Wrench,
   type Icon,
 } from "@phosphor-icons/react";
-import { api, Avatar } from "@/modules/ui/ui/ui";
+import { api, Avatar, friendlyError } from "@/modules/ui/ui/ui";
 import { safeCollisionPadding } from "@/modules/ui/ui/safe-area";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { NotificationText } from "./notification-text";
@@ -47,7 +47,7 @@ type Item = { n: Note; line: NotificationLine; unread: boolean; date: Date };
 type Day = "today" | "yesterday" | "week" | "older";
 const DAYS: Day[] = ["today", "yesterday", "week", "older"];
 
-const subtypeIcon: Partial<Record<string, Icon>> = {
+const subtypeIcon = new Map<string, Icon>(Object.entries({
   mention: At,
   record_mention: At,
   comment_mention: At,
@@ -63,15 +63,15 @@ const subtypeIcon: Partial<Record<string, Icon>> = {
   approval: Stamp,
   incident: ShieldWarning,
   change: PencilSimple,
-};
-const categoryIcon: Record<NotificationCategory, Icon> = {
+} satisfies Partial<Record<NonNullable<NotificationLine["subtype"]>, Icon>>));
+const categoryIcon = {
   mention: At,
   comment: ChatCircle,
   task: CheckSquare,
   share: Stamp,
   security: ShieldWarning,
   system: Wrench,
-};
+} satisfies Record<NotificationCategory, Icon>;
 // The styles of the inbox (Tailwind, unit U4+; formerly app/inbox.css).
 // A row (li, `group`): hover and focus show its tools in place of the time;
 // by touch (hover-none) the ⋯ menu instead. In a main area of 640px and
@@ -96,17 +96,17 @@ const FACE =
 // A micro badge on the face (fixed on phones too, #639): the type, or how many.
 const BADGE =
   "absolute -right-1.25 -bottom-1.25 min-w-4.25 h-4.25 px-0.75 rounded-control inline-flex items-center justify-center border-2 border-background text-[0.59375rem] font-bold group-hover-any:border-hover group-focus-within:border-hover";
-const TONES: Partial<Record<NotificationCategory, string>> = {
+const TONES = {
   mention: "text-accent-strong bg-blue-light",
   comment: "text-accent-strong bg-blue-light",
   task: "text-inbox-green bg-inbox-green-bg",
   share: "text-inbox-violet bg-inbox-violet-bg",
   security: "text-inbox-amber bg-inbox-amber-bg",
-};
-const PLAIN_TONE = "text-secondary-text bg-surface";
+  system: "text-secondary-text bg-surface",
+} satisfies Record<NotificationCategory, string>;
 const CRITICAL_TONE = "text-inbox-red bg-inbox-red-bg";
 const WARN_TONE = "text-inbox-amber bg-inbox-amber-bg";
-const toneOf = (category: NotificationCategory, severity?: string) => (severity === "critical" ? CRITICAL_TONE : TONES[category] || PLAIN_TONE);
+const toneOf = (category: NotificationCategory, severity?: string) => (severity === "critical" ? CRITICAL_TONE : TONES[category]);
 const SEVERITY = "inline-flex items-center mr-1.5 px-1.5 rounded-control text-xs font-bold tracking-[0.03em] uppercase";
 const CTA =
   "flex-none flex gap-1.5 inbox-narrow:order-3 inbox-narrow:basis-full inbox-narrow:-mt-0.5 inbox-narrow:pt-0 inbox-narrow:pr-0 inbox-narrow:pb-2 inbox-narrow:pl-17 pointer-coarse:[&>button]:min-h-11";
@@ -116,7 +116,7 @@ const FILTER =
 const COUNT =
   "inbox-count inline-flex min-w-4.5 h-4.5 px-1.25 rounded-control items-center justify-center text-[0.6875rem] font-semibold bg-hover text-secondary-text";
 
-const iconOf = (line: NotificationLine) => (line.subtype && subtypeIcon[line.subtype]) || categoryIcon[line.category] || Bell;
+const iconOf = (line: NotificationLine) => (line.subtype && subtypeIcon.get(line.subtype)) || categoryIcon[line.category] || Bell;
 
 const parseTime = (value: string) => new Date(/(?:Z|[+-]\d{2}:\d{2})$/.test(value) ? value : value.replace(" ", "T") + "Z");
 function dayOf(date: Date, now: number): Day {
@@ -137,6 +137,13 @@ function groupBy<K extends string>(items: Item[], key: (i: Item) => K, order: re
 const lineText = (line: NotificationLine) =>
   [line.actor ? `${line.actor.name} ${line.title}` : line.title, line.place].filter(Boolean).join(" · ");
 
+type InboxCommand =
+  | { action: "notification.read" }
+  | { action: "notification.mark"; notificationId: string; read: boolean }
+  | { action: "notification.delete"; notificationId: string }
+  | { action: "notification.bulk"; notificationIds: string[]; op: "read" | "unread" | "delete" }
+  | { action: "share.request.decide"; pageId: string | null; email?: string; decision: "approve" | "decline" };
+
 export type InboxProps = {
   notifications: Note[];
   more: boolean;
@@ -145,7 +152,7 @@ export type InboxProps = {
   workspaces: Bootstrap["workspaces"];
   clock: number | null;
   locale: Locale;
-  act: (b: Record<string, unknown>) => Promise<unknown>;
+  act: (b: InboxCommand) => Promise<object | null>;
   onOpen: (n: Note) => void;
   // Added to a workspace (#320): open it, or leave it.
   onWorkspace: (n: Note, workspaceId: string, hash?: string) => void;
@@ -161,7 +168,11 @@ export function Inbox(props: InboxProps) {
   const [older, setOlder] = useState<Note[]>([]);
   const [olderMore, setOlderMore] = useState<boolean | null>(null);
   const [loading, setLoading] = useState(false);
+  const [markingAll, setMarkingAll] = useState(false);
   const [error, setError] = useState(false);
+  const [commandError, setCommandError] = useState("");
+  const pending = useRef(new Set<string>());
+  const paging = useRef(false);
   const now = props.clock ?? Date.now();
   const all = useMemo(() => {
     const seen = new Set(props.notifications.map((n) => n.id));
@@ -180,31 +191,48 @@ export function Inbox(props: InboxProps) {
         ? list.filter((n) => !ids.has(n.id))
         : list.map((n) => (ids.has(n.id) ? { ...n, read_at: op === "read" ? n.read_at || new Date().toISOString() : null } : n)),
     );
+  const command = async (ids: string[], body: InboxCommand, apply: () => void) => {
+    const active = pending.current;
+    const allRows = body.action === "notification.read";
+    if (active.has("*") || (allRows && (active.size || paging.current)) || ids.some((id) => active.has(id))) return;
+    if (allRows) setMarkingAll(true);
+    ids.forEach((id) => active.add(id));
+    setCommandError("");
+    try {
+      if (await props.act(body)) apply();
+      else setCommandError(friendlyError(null));
+    } catch {
+      setCommandError(friendlyError(null));
+    } finally {
+      ids.forEach((id) => active.delete(id));
+      if (allRows) setMarkingAll(false);
+    }
+  };
   // One or several at once: one command (notification.bulk).
   const change = (list: Item[], op: "read" | "unread" | "delete") => {
     const target = op === "read" ? list.filter((i) => i.unread) : op === "unread" ? list.filter((i) => !i.unread) : list;
     if (!target.length) return;
     const ids = target.map((i) => i.n.id);
-    patchOlder(new Set(ids), op);
-    void props.act(
+    return command(ids,
       ids.length === 1 && op !== "delete"
         ? { action: "notification.mark", notificationId: ids[0], read: op === "read" }
         : ids.length === 1
           ? { action: "notification.delete", notificationId: ids[0] }
           : { action: "notification.bulk", notificationIds: ids, op },
+      () => patchOlder(new Set(ids), op),
     );
   };
   const open = (i: Item) => {
     if (i.unread) patchOlder(new Set([i.n.id]), "read");
     props.onOpen(i.n);
   };
-  const markAll = () => {
+  const markAll = () => command(["*"], { action: "notification.read" }, () => {
     setOlder((list) => list.map((n) => (n.read_at ? n : { ...n, read_at: new Date().toISOString() })));
-    void props.act({ action: "notification.read" });
-  };
+  });
   const loadMore = async () => {
     const last = all[all.length - 1];
-    if (!last || loading) return;
+    if (!last || paging.current || pending.current.has("*")) return;
+    paging.current = true;
     setLoading(true);
     setError(false);
     try {
@@ -214,6 +242,7 @@ export function Inbox(props: InboxProps) {
     } catch {
       setError(true);
     } finally {
+      paging.current = false;
       setLoading(false);
     }
   };
@@ -232,7 +261,7 @@ export function Inbox(props: InboxProps) {
     // Someone asks for access for a person (#528): decided right here.
     const request = i.line.subtype === "share_request" && i.n.page_id ? notificationParams(i.n).email : undefined;
     const decide = (decision: "approve" | "decline") =>
-      void props.act({ action: "share.request.decide", pageId: i.n.page_id, email: request, decision }).then((done) => done && patchOlder(new Set([i.n.id]), "delete"));
+      command([i.n.id], { action: "share.request.decide", pageId: i.n.page_id, email: request, decision }, () => patchOlder(new Set([i.n.id]), "delete"));
     const face = (
       <span className={cn(FACE, toneOf(i.line.category, i.line.severity))} data-category={i.line.category} data-severity={i.line.severity}>
         {i.line.actor ? <Avatar name={i.line.actor.name} userId={i.line.actor.id} /> : <Glyph size={17} weight="bold" aria-hidden />}
@@ -285,7 +314,7 @@ export function Inbox(props: InboxProps) {
             className={cn("notification-row", ROW, "cursor-pointer")}
             data-notification-formatted
             onClick={(e) => {
-              if ((e.target as Element).closest("a, button, [data-mention], .math-inline") || window.getSelection()?.toString()) return;
+              if (!(e.target instanceof Element) || e.target.closest("a, button, [data-mention], .math-inline") || window.getSelection()?.toString()) return;
               open(i);
             }}
           >
@@ -483,13 +512,14 @@ export function Inbox(props: InboxProps) {
             </button>
           </div>
           {unreadTotal > 0 && (
-            <button type="button" className="button compact border-transparent bg-transparent text-secondary-text hover-any:bg-hover hover-any:text-foreground pointer-coarse:min-h-11" onClick={markAll}>
+            <button type="button" className="button compact border-transparent bg-transparent text-secondary-text hover-any:bg-hover hover-any:text-foreground pointer-coarse:min-h-11" disabled={loading || markingAll} onClick={markAll}>
               <Checks aria-hidden />
               {t("Alle als gelesen markieren", "Mark all as read")}
             </button>
           )}
         </div>
       </header>
+      {commandError && <p role="alert">{commandError}</p>}
       {groupBy(shown, (i) => dayOf(i.date, now), DAYS).map(([day, list]) => (
         <section key={day} className="[&+&]:mt-6.5" aria-labelledby={`inbox-day-${day}`}>
           <h2 id={`inbox-day-${day}`} className="mx-0 mt-0 mb-1.5 pb-1.5 border-b border-b-border text-md font-semibold">{dayLabel(day)}</h2>
@@ -534,7 +564,7 @@ export function Inbox(props: InboxProps) {
       )}
       {more && !!items.length && (
         <div className="flex flex-col items-center gap-1.5 mt-5.5">
-          <button type="button" className="button" onClick={() => void loadMore()} disabled={loading} aria-busy={loading}>
+          <button type="button" className="button" onClick={loadMore} disabled={loading || markingAll} aria-busy={loading}>
             {loading ? t("Lädt …", "Loading …") : t("Ältere laden", "Load older")}
           </button>
           {error && <p className="muted" role="status">{t("Konnte nicht geladen werden. Bitte noch einmal versuchen.", "Could not load. Please try again.")}</p>}

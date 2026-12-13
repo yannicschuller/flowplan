@@ -448,7 +448,7 @@ export function setErrorToaster(show: (e: ShownError) => void) {
 export function errorView(kind: ErrorKind, detail?: string, retry?: () => void): ShownError {
   // Errors thrown in the browser (date, timeline, comment checks) carry the
   // server's German texts too: shown in the reader's language.
-  return { kind, ...describeError({ kind, detail: serverMessage(detail) }, tr), ...(retry ? { retry } : {}) };
+  return { kind, ...describeError({ kind, detail: serverMessage(detail) }, tr), ...(!!retry && { retry }) };
 }
 // The topmost open dialog the reader is working in, if any.
 function activeDialog() {
@@ -605,8 +605,8 @@ export function PageSkeleton({
             {cover && <span className="sk page-cover" />}
             <div className={`sk-heading${inlineIcon ? " inline-icon" : ""}${cover ? " has-cover" : ""}`}>
               <span className="sk sk-icon" />
-              <span className="sk-title-slot [display:grid] flex-[1] min-w-[0] [font-weight:700] [line-height:1.2] [letter-spacing:-0.025em] wrap-anywhere" data-known-title={knownTitle}>
-                <span className="sk sk-title min-h-[1.2em] [mask-image:repeating-linear-gradient(to_bottom,_transparent,_transparent_0.16em,_black_0.16em,_black_1.04em,_transparent_1.04em,_transparent_1.2em)]" />
+              <span className="sk-title-slot display-grid flex-1 min-w-[0] [font-weight:700] [line-height:1.2] [letter-spacing:-0.025em] wrap-anywhere" data-known-title={knownTitle}>
+                <span className="sk sk-title min-h-compact-line [mask-image:repeating-linear-gradient(to_bottom,_transparent,_transparent_0.16em,_black_0.16em,_black_1.04em,_transparent_1.04em,_transparent_1.2em)]" />
               </span>
             </div>
             <div className="sk-meta">
@@ -626,7 +626,7 @@ export function PageSkeleton({
             <ViewShapeBody type={view} />
           </>
         ) : (
-          <div className="sk-document [display:grid] gap-fixed-12">
+          <div className="sk-document display-grid gap-fixed-12">
             {!compact && (
               <div className="sk-editor-toolbar items-center gap-fixed-12 h-fixed-64 mb-fixed-12 [border-block:theme(--spacing-fixed-1)_solid_var(--border)]">
                 <span className="sk" />
@@ -790,7 +790,7 @@ const tagged = new Map<string, { tag: string; data: unknown }>();
 export async function apiIfChanged<T = Record<string, unknown>>(url: string, headers: Record<string, string> = {}): Promise<T> {
   const known = tagged.get(url);
   if (heldBySession(url)) throw new ApiError(signedOutMessage(), 401);
-  const r = await fetch(url, { cache: "no-store", headers: { ...headers, ...(known ? { "If-None-Match": known.tag } : {}) } });
+  const r = await fetch(url, { cache: "no-store", headers: { ...headers, ...(!!known && { "If-None-Match": known.tag }) } });
   if (r.status === 304 && known) {
     noticeBuild(r.headers);
     return known.data as T;
@@ -816,7 +816,7 @@ export async function api<T = Record<string, unknown>>(
   const init: RequestInit = body
     ? {
         method: "POST",
-        headers: { "Content-Type": "application/json", ...(key ? { [IDEMPOTENCY_HEADER]: key } : {}), ...headers },
+        headers: { "Content-Type": "application/json", ...(!!key && { [IDEMPOTENCY_HEADER]: key }), ...headers },
         body: JSON.stringify(body),
       }
     : { cache: "no-store", headers };

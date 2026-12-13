@@ -2,6 +2,7 @@ import { copyFileSync, existsSync, mkdirSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { PLAIN_VIEW } from "./image-view";
 import { drawImageView, turnedJpeg } from "./image-view-render";
+import type { ChildOcr } from "./file-text-child";
 import { workerDir } from "./pdf-text";
 
 // Text recognition for scanned PDFs and images. The language data ships
@@ -14,7 +15,7 @@ export const OCR_LANGUAGES = ["deu", "eng", "fra", "chi_sim"] as const;
 type Language = (typeof OCR_LANGUAGES)[number];
 const DEFAULT_LANGUAGES: Language[] = ["deu", "eng"];
 const isLanguage = (value: string): value is Language =>
-  (OCR_LANGUAGES as readonly string[]).includes(value);
+  OCR_LANGUAGES.some((entry) => entry === value);
 // Unknown codes are ignored (they also name files); nothing valid left
 // means the default.
 export function ocrLanguages(setting = process.env.FLOWPLAN_OCR_LANGS): Language[] {
@@ -29,11 +30,11 @@ export function ocrLanguages(setting = process.env.FLOWPLAN_OCR_LANGS): Language
   return chosen.length ? chosen : DEFAULT_LANGUAGES;
 }
 type Worker = Awaited<ReturnType<typeof import("tesseract.js").createWorker>>;
-const runtime = globalThis as typeof globalThis & {
+const runtime: typeof globalThis & {
   flowplanOcr?: Promise<Worker>;
   flowplanOcrIdle?: ReturnType<typeof setTimeout>;
   flowplanOcrBusy?: number;
-};
+} = globalThis;
 // Tesseract's WebAssembly memory grows to the largest picture it read and
 // never shrinks (#1054: +600 MB after a 37-megapixel photo, for as long as
 // the worker lived). The file texts recognise in a child process
@@ -77,7 +78,7 @@ async function worker() {
       gzip: true,
       // Its worker thread loads the LSTM core: tesseract.js's own loads the
       // legacy one, missing in the standalone build (tesseract-worker.mjs).
-      ...(existsSync(workerScript) ? { workerPath: workerScript } : {}),
+      ...(existsSync(workerScript) && { workerPath: workerScript }),
       logger: () => undefined,
       errorHandler: () => undefined,
     });
@@ -115,7 +116,7 @@ export async function ocrImage(image: Buffer) {
     runtime.flowplanOcrBusy = (runtime.flowplanOcrBusy ?? 1) - 1;
     if (!runtime.flowplanOcrBusy) {
       runtime.flowplanOcrIdle = setTimeout(() => {
-        if (!runtime.flowplanOcrBusy) void stopOcrWorker().catch(() => {});
+        if (!runtime.flowplanOcrBusy) stopOcrWorker().catch(() => console.error("Failed to stop the OCR worker."));
       }, OCR_IDLE_MS);
       runtime.flowplanOcrIdle.unref?.();
     }
@@ -136,7 +137,7 @@ export async function stopOcr() {
 }
 // What the child process needs to recognise as this process would: the
 // languages and the folder of their data (copied there on first use).
-export function ocrSetup(): { languages: string[]; dir: string } {
+export function ocrSetup(): NonNullable<ChildOcr> {
   const languages = ocrLanguages();
   return { languages, dir: languageDir(languages) };
 }

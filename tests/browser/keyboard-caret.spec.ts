@@ -1,3 +1,4 @@
+import type { Editor } from "@tiptap/core";
 import { test, expect, type Page } from "@playwright/test";
 
 // #181: typing on in a new document on an iPhone, the lines went behind the
@@ -44,7 +45,8 @@ async function fakeIosKeyboard(page: Page, { safari = false } = {}) {
     Object.defineProperty(window, "innerHeight", { configurable: true, get: () => fullHeight() - (safari || state.height === null ? 0 : state.offsetTop) });
     // `silent`: iOS sometimes reports the keyboard's final size (or the moved
     // visible area) without a resize or scroll event.
-    (window as unknown as { __keyboard: (height: number, offsetTop?: number, silent?: boolean) => void }).__keyboard = (height, offsetTop = 0, silent = false) => {
+    const w: Window & { __keyboard?: (height: number, offsetTop?: number, silent?: boolean) => void } = window;
+    w.__keyboard = (height, offsetTop = 0, silent = false) => {
       state.height = height ? fullHeight() - height : null;
       state.offsetTop = height ? offsetTop : 0;
       if (silent) return;
@@ -55,7 +57,11 @@ async function fakeIosKeyboard(page: Page, { safari = false } = {}) {
 }
 const keyboard = (page: Page, height: number, offsetTop = 0, silent = false) =>
   page.evaluate(
-    ([h, o, s]) => (window as unknown as { __keyboard: (h: number, o: number, s: boolean) => void }).__keyboard(h as number, o as number, s as boolean),
+    ([h, o, s]) => {
+      const w: Window & { __keyboard?: (h: number, o: number, s: boolean) => void } = window;
+      if (w.__keyboard === undefined) throw new Error("Missing __keyboard");
+      return w.__keyboard(h, o, s);
+    },
     [height, offsetTop, silent] as const,
   );
 
@@ -86,7 +92,7 @@ const caretAndRoom = (page: Page) =>
   page.evaluate(() => {
     const selection = window.getSelection()!;
     const node = selection.focusNode!;
-    const block = (node.nodeType === 1 ? (node as Element) : node.parentElement!).closest("p, li, h1, h2, h3, pre, blockquote")!;
+    const block = (node instanceof Element ? node : node.parentElement!).closest("p, li, h1, h2, h3, pre, blockquote")!;
     const line = block.getBoundingClientRect();
     const vv = window.visualViewport!;
     const toolbar = document.querySelector(".page-layout .editor-toolbar")!.getBoundingClientRect();
@@ -177,9 +183,8 @@ async function openLongDocument(page: Page, lines: number) {
   // the pane room to scroll on their own.
   const editor = await openNewPage(page, Array.from({ length: 3 }, () => Math.random().toString(36).slice(2, 7)).join(" "));
   await page.evaluate((n) => {
-    const dom = document.querySelector(".page-layout .ProseMirror") as HTMLElement & {
-      editor: { commands: { insertContent: (html: string) => boolean } };
-    };
+    const dom: (Element & { editor?: Editor }) | null = document.querySelector(".page-layout .ProseMirror");
+    if (!dom?.editor) throw new Error("Missing ProseMirror editor");
     dom.editor.commands.insertContent(Array.from({ length: n }, (_, i) => `<p>Absatz ${i + 1} mit etwas Text</p>`).join(""));
   }, lines);
   await expect(editor.locator("p")).toHaveCount(lines);
@@ -197,9 +202,10 @@ const geometry = (page: Page) =>
     const toolbar = document.querySelector(".page-layout .editor-toolbar")!.getBoundingClientRect();
     const selection = window.getSelection()!;
     const node = selection.focusNode;
-    const block = node ? (node.nodeType === 1 ? (node as Element) : node.parentElement!).closest("p") : null;
+    const block = node ? (node instanceof Element ? node : node.parentElement!).closest("p") : null;
     const line = block?.getBoundingClientRect();
-    const pane = document.querySelector(".main-scroll") as HTMLElement;
+    const pane = document.querySelector(".main-scroll");
+    if (!pane) throw new Error("Missing scroll pane");
     return {
       visibleTop: vv.offsetTop,
       visibleEnd: vv.offsetTop + vv.height,

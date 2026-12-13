@@ -21,7 +21,7 @@ const nbsp = (s: string) => s.replace(/\u00a0/g, " ");
 const u = (s: string) => s.replace(/ (\S+)$/, `${UNIT_SPACE}$1`);
 const number = (extra: Partial<Field> = {}): Field => ({ id: "n", name: "Gewicht", type: "number", ...extra });
 const rows = (...values: unknown[]): Row[] =>
-  values.map((v, i) => ({ id: `r${i}`, page_id: "p", position: i, cells: { n: v } }) as unknown as Row);
+  values.map((v, i) => ({ id: `r${i}`, page_id: "p", position: i, cells: { n: v }, created_at: "", updated_at: "", created_by: "", updated_by: "", version: 1 }));
 
 test("the unit follows the number with a narrow no-break space in the property's format", () => {
   assert.equal(formatFieldNumber(12.5, number({ unit: "kg" })), u("12,5 kg"));
@@ -94,7 +94,7 @@ test("group labels, the clipboard and the CSV import know the unit; the CSV expo
     groups.filter((g) => g.rows.length).map((g) => g.label).sort(),
     [`12.5${UNIT_SPACE}kg`, `3${UNIT_SPACE}kg`].sort(),
   );
-  assert.equal(clipboardCell(f, 12.5, { yes: "Ja", no: "Nein", untitled: "", unavailable: "" } as never), u("12,5 kg"));
+  assert.equal(clipboardCell(f, 12.5, { yes: "Ja", no: "Nein", untitled: "", unavailable: "" }), u("12,5 kg"));
   // Typed or pasted with the unit, the number reads.
   assert.equal(stripUnit("12 kg", f), "12");
   assert.equal(stripUnit("12,5KG", f), "12,5");
@@ -103,11 +103,11 @@ test("group labels, the clipboard and the CSV import know the unit; the CSV expo
   assert.equal(stripUnit("kg", f), "kg");
   assert.equal(stripUnit("12 kg", number({ unit: "kg", format: "eur" })), "12 kg");
   const title: Field = { id: "title", name: "Name", type: "text" };
-  const read = csvImporter([title, f], [title, f], { untitled: "", unavailable: "" } as never);
+  const read = csvImporter([title, f], [title, f], { untitled: "", unavailable: "" });
   assert.equal(read({ Name: "A", Gewicht: "12,5 kg" }).n, 12.5);
   assert.equal(read({ Name: "A", Gewicht: "7" }).n, 7);
   assert.equal(read({ Name: "A", Gewicht: "7 m" }).n, "7 m");
   // The export writes the stored number.
-  const csv = databaseCsv([title, f], [title, f], [{ cells: { title: "A", n: 12.5 } }], { untitled: "", unavailable: "" } as never);
+  const csv = databaseCsv([title, f], [title, f], [{ cells: { title: "A", n: 12.5 } }], { untitled: "", unavailable: "" });
   assert.ok(!String(csv).includes("kg"), String(csv));
 });

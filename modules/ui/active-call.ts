@@ -5,7 +5,7 @@
 // sees "in no call". On globalThis because bundles may hold this module more than once and a
 // reader must see what the writer published (as in modules/ui/host-slots.ts).
 type Holder = { value: unknown; listeners: Set<() => void> };
-const holder = globalThis as unknown as { flowplanActiveCall?: Holder };
+const holder: typeof globalThis & { flowplanActiveCall?: Holder } = globalThis;
 const state = (): Holder => (holder.flowplanActiveCall ??= { value: null, listeners: new Set() });
 
 export const subscribeActiveCall = (listener: () => void) => {

@@ -18,6 +18,8 @@
 //   and the registered devices per channel.
 // - Deliveries of the last 24 hours by channel and result, the last
 //   success and the last failure (modules/platform/metrics.ts).
+import { errorMessage } from "@/modules/platform/error-message";
+import { z } from "zod";
 import { existsSync } from "node:fs";
 import { resolve } from "node:path";
 import { and, count as countRows, eq, gt, gte, isNull, like, lt, notLike, type SQL } from "drizzle-orm";
@@ -75,11 +77,13 @@ function checkable(url: string) {
   }
 }
 
-function errorCode(error: unknown): ProbeError {
-  const e = error as { name?: string; message?: string; code?: string; cause?: { code?: string; name?: string } };
+const networkError = z.object({ name: z.string().catch(""), code: z.string().catch("") });
+const probeFailure = networkError.extend({ cause: networkError.optional().catch(undefined) });
+function errorCode(cause: unknown): ProbeError {
+  const e = probeFailure.safeParse(cause).data;
   if (e?.name === "TimeoutError" || e?.name === "AbortError" || e?.cause?.name === "TimeoutError") return "timeout";
-  if (e?.message === "too-large") return "too-large";
-  const code = String(e?.cause?.code || e?.code || "");
+  if (errorMessage(cause) === "too-large") return "too-large";
+  const code = e?.cause?.code || e?.code || "";
   if (code === "ECONNREFUSED") return "refused";
   if (code === "ENOTFOUND" || code === "EAI_AGAIN" || code === "EAI_NONAME") return "dns";
   if (/^(ERR_TLS|ERR_SSL|CERT_|UNABLE_TO_|DEPTH_ZERO|SELF_SIGNED|ERR_SSL)/.test(code) || /CERT|TLS|SSL/.test(code)) return "tls";
@@ -97,7 +101,7 @@ async function readLimited(response: Response, max: number) {
     if (done) break;
     size += value.byteLength;
     if (size > max) {
-      await reader.cancel().catch(() => {});
+      await Promise.allSettled([reader.cancel()]);
       throw Object.assign(new Error("too-large"), { name: "TooLarge" });
     }
     chunks.push(value);
@@ -108,7 +112,7 @@ async function readLimited(response: Response, max: number) {
 export type ProbeOptions = { timeoutMs?: number };
 // One GET: the status, the time and the parsed JSON (null when it is none).
 // Exported for tests.
-export async function probeJson(url: string, maxBytes: number, options: ProbeOptions = {}): Promise<{ probe: Probe; json: unknown }> {
+export async function probeJson(url: string, maxBytes: number, options: ProbeOptions = {}): Promise<{ probe: Probe; json: z.JSONType }> {
   const started = Date.now();
   const base = { ms: null, httpStatus: null, version: null, at: started };
   if (!checkable(url)) return { probe: { ...base, ok: false, error: "insecure" }, json: null };
@@ -123,14 +127,14 @@ export async function probeJson(url: string, maxBytes: number, options: ProbeOpt
     });
     const ms = Date.now() - started;
     if (response.status >= 300 && response.status < 400) {
-      await response.body?.cancel().catch(() => {});
+      if (response.body) await Promise.allSettled([response.body.cancel()]);
       return { probe: { ...base, ok: false, ms, httpStatus: response.status, error: "redirect" }, json: null };
     }
-    let json: unknown = null;
+    let json: z.JSONType = null;
     try {
       json = JSON.parse(await readLimited(response, maxBytes));
     } catch (error) {
-      if ((error as Error)?.message === "too-large") return { probe: { ...base, ok: false, ms, httpStatus: response.status, error: "too-large" }, json: null };
+      if (errorMessage(error) === "too-large") return { probe: { ...base, ok: false, ms, httpStatus: response.status, error: "too-large" }, json: null };
       if (!(error instanceof SyntaxError)) throw error;
     }
     return { probe: { ...base, ok: response.ok, ms, httpStatus: response.status, error: response.ok ? null : "http" }, json };
@@ -140,14 +144,20 @@ export async function probeJson(url: string, maxBytes: number, options: ProbeOpt
   }
 }
 
+const healthDocument = z.object({
+  status: z.literal("ok"),
+  version: z.string().regex(/^[0-9A-Za-z][0-9A-Za-z.+_-]{0,31}$/).nullable().catch(null),
+});
+const keyDocument = z.object({ version: z.literal(1), keys: z.array(z.unknown()) });
+const publishedKey = z.object({ id: z.string() });
+
 // GET <relay>/healthz: reachable when it answers 200 {"status":"ok"}.
 export async function checkRelayHealth(relay: string, options: ProbeOptions = {}): Promise<Probe> {
   const { probe, json } = await probeJson(`${relay}/healthz`, HEALTH_MAX_BYTES, options);
   if (!probe.ok) return probe;
-  const doc = json as { status?: unknown; version?: unknown } | null;
-  if (!doc || doc.status !== "ok") return { ...probe, ok: false, error: "response" };
-  const version = typeof doc.version === "string" && /^[0-9A-Za-z][0-9A-Za-z.+_-]{0,31}$/.test(doc.version) ? doc.version : null;
-  return { ...probe, version };
+  const doc = healthDocument.safeParse(json);
+  if (!doc.success) return { ...probe, ok: false, error: "response" };
+  return { ...probe, version: doc.data.version };
 }
 
 // This instance's key document at its public address, as the relay fetches
@@ -155,16 +165,16 @@ export async function checkRelayHealth(relay: string, options: ProbeOptions = {}
 export async function checkWellKnown(instance: string, signingKid: string | null, options: ProbeOptions = {}): Promise<Probe> {
   const { probe, json } = await probeJson(`${instance}${WELL_KNOWN_PATH}`, WELL_KNOWN_MAX_BYTES, options);
   if (!probe.ok) return probe;
-  const doc = json as { version?: unknown; keys?: unknown } | null;
-  if (!doc || doc.version !== 1 || !Array.isArray(doc.keys)) return { ...probe, ok: false, error: "response" };
-  if (signingKid && !doc.keys.some((k) => (k as { id?: unknown })?.id === signingKid)) return { ...probe, ok: false, error: "mismatch" };
+  const doc = keyDocument.safeParse(json);
+  if (!doc.success) return { ...probe, ok: false, error: "response" };
+  if (signingKid && !doc.data.keys.some((k) => publishedKey.safeParse(k).data?.id === signingKid)) return { ...probe, ok: false, error: "mismatch" };
   return probe;
 }
 
 /* ---------- Cache (a minute, one check at a time per address) ---------- */
 
 type Entry = { probe?: Probe; pending?: Promise<Probe> };
-const holder = globalThis as unknown as { flowplanPushProbes?: Map<string, Entry> };
+const holder: typeof globalThis & { flowplanPushProbes?: Map<string, Entry> } = globalThis;
 const probes = () => (holder.flowplanPushProbes ??= new Map());
 
 function cachedProbe(key: string, check: () => Promise<Probe>, force: boolean, now: number): Promise<Probe> {
@@ -397,7 +407,7 @@ export type PushSummary = Awaited<ReturnType<typeof pushSummary>>;
 export async function warmPushChecks(budgetMs = 1500) {
   let timer: ReturnType<typeof setTimeout> | undefined;
   await Promise.race([
-    pushStatus().catch(() => null),
+    Promise.allSettled([pushStatus()]),
     new Promise((resolve) => {
       timer = setTimeout(resolve, budgetMs);
       timer.unref?.();

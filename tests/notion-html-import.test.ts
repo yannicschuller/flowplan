@@ -20,9 +20,9 @@ const { cleanHtml } = await import("../modules/document-model/document-server");
 // colours as highlight-… and block-color-… classes.
 const FIXTURE = new URL("./fixtures/import/notion-html/", import.meta.url).pathname;
 function fixtureFiles(dir = FIXTURE): [string, Buffer][] {
-  return readdirSync(dir).flatMap((name) => {
+  return readdirSync(dir).flatMap<[string, Buffer]>((name) => {
     const path = join(dir, name);
-    return statSync(path).isDirectory() ? fixtureFiles(path) : [[relative(FIXTURE, path), readFileSync(path)] as [string, Buffer]];
+    return statSync(path).isDirectory() ? fixtureFiles(path) : [[relative(FIXTURE, path), readFileSync(path)]];
   });
 }
 const page = (body: string) => `<html><body><article class="page sans"><header><h1 class="page-title">Seite</h1></header><div class="page-body">${body}</div></article></body></html>`;
@@ -99,10 +99,10 @@ test("Notion HTML detection is linear and still finds Notion's page files", () =
   assert.equal(isNotionHtml('<html><body><article class="other page"><div class="body">page-body</div></article></body></html>'), false);
 });
 
-async function account(name: string) {
+async function account(name: string): Promise<Identity> {
   const uid = id();
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${name}@example.test`);
-  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" } as Identity;
+  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" };
 }
 
 test("a Notion HTML export ZIP becomes pages, subpages, files and a database with record pages", async () => {

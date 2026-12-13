@@ -4,7 +4,8 @@
 // on Android). Not inside the apps, and not while the introduction runs;
 // "Not now" and "Get the app" both end it. The links stay in Settings →
 // Offline & devices → Apps.
-import { useEffect, useState } from "react";
+import { useState } from "react";
+import { useSubscription } from "@/modules/ui/ui/effects";
 import {
   ANDROID_APK_URL,
   DOWNLOAD_URL,
@@ -22,15 +23,15 @@ const SEEN = "flowplan-app-promo";
 export function AppPromo({ paused }: { paused: boolean }) {
   const t = useT();
   const [system, setSystem] = useState<PhoneSystem | null>(null);
-  useEffect(() => {
+  useSubscription(() => {
     if (paused || nativeApp() || inDesktopApp() || "FlowplanApp" in window)
-      return;
+      return () => {};
     const found = phoneSystem(navigator.userAgent, navigator.maxTouchPoints);
-    if (!found) return;
+    if (!found) return () => {};
     try {
-      if (localStorage.getItem(SEEN)) return;
+      if (localStorage.getItem(SEEN)) return () => {};
     } catch {
-      return;
+      return () => {};
     }
     // A moment after the workspace is there, not over its first paint.
     const timer = window.setTimeout(() => setSystem(found), 1500);

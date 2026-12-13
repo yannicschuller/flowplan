@@ -5,11 +5,11 @@
 // modules/workspaces/workspace-live.ts), so platform reads them from there and
 // imports neither: a hub that has not loaded in this process holds nothing.
 type Listeners = Map<string, Set<unknown>>;
-const hubs = globalThis as unknown as {
+const hubs: typeof globalThis & {
   flowplanDocuments?: Listeners;
   flowplanDocumentPrefixes?: Listeners;
   flowplanWorkspaceLive?: { listeners: Set<unknown> };
-};
+} = globalThis;
 
 export function liveHubCounts() {
   const documents = hubs.flowplanDocuments;

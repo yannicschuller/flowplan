@@ -28,9 +28,10 @@ import { rewriteDocument, rewriteReferences, rewriteSchema, rewriteStoredDocumen
 import { relinkDocument } from "./page-to-record";
 import { createPage } from "@/modules/workspaces/seed";
 import { cellText } from "@/modules/shared/cell-text";
+import { isCellText } from "@/modules/database-model/empty-value";
 import { fileUrls } from "@/modules/database-model/file-cells";
 import { ct } from "@/modules/platform/content-locale";
-import type { Field, Identity, Page, Space } from "@/modules/shared/types";
+import type { Field, Identity, Page, Row, Space } from "@/modules/shared/types";
 import { applyPortableMeta } from "./record-hooks";
 import { isTagField } from "@/modules/shared/tag-field";
 import { filterAsync, mapAsync } from "@/modules/shared/each-async";
@@ -63,7 +64,7 @@ export async function pageTargets(user: Identity, workspaceId: string): Promise<
 
 type Property = { name: string; text: string; html: string };
 // The record's properties as readable text (and HTML with links).
-async function recordProperties(user: Identity, database: Page, fields: Field[], cells: Record<string, unknown>): Promise<Property[]> {
+async function recordProperties(user: Identity, database: Page, fields: Field[], cells: Row["cells"]): Promise<Property[]> {
   const out: Property[] = [];
   const link = (href: string, label: string) => `<a href="${escaped(href)}">${escaped(label)}</a>`;
   for (const field of fields.slice(1)) {
@@ -77,7 +78,7 @@ async function recordProperties(user: Identity, database: Page, fields: Field[],
       const text = value === true ? ct("Ja", "Yes") : ct("Nein", "No");
       parts = [{ text, html: escaped(text) }];
     } else if (field.type === "checklist")
-      parts = (list as { text?: string; done?: boolean }[]).map((item) => {
+      parts = list.map((item: { text?: string; done?: boolean }) => {
         const text = `[${item?.done ? "x" : " "}] ${item?.text || ""}`;
         return { text, html: escaped(text) };
       });
@@ -96,8 +97,8 @@ async function recordProperties(user: Identity, database: Page, fields: Field[],
         continue;
       }
       const hidden = await hiddenRowIds(user, related);
-      const titleField =
-        (JSON.parse((await one<{ fields: string }>("SELECT fields FROM databases WHERE page_id=?", related.id))?.fields || "[]") as Field[])[0]?.id || "title";
+      const relatedFields: Field[] = JSON.parse((await one<{ fields: string }>("SELECT fields FROM databases WHERE page_id=?", related.id))?.fields || "[]");
+      const titleField = relatedFields[0]?.id || "title";
       parts = (await mapAsync(list, async (rid) => (hidden.has(String(rid)) ? undefined : (await one<{ id: string; cells: string }>("SELECT id,cells FROM rows WHERE id=? AND page_id=?", String(rid), related.id)))))
         .filter((r): r is { id: string; cells: string } => !!r)
         .map((r) => {
@@ -111,11 +112,13 @@ async function recordProperties(user: Identity, database: Page, fields: Field[],
         return { text, html: link(url, text) };
       });
     else if (field.type === "date") {
-      const text = typeof value === "string" ? value.replace("T", " ").replace(/( \d{2}:\d{2}):\d{2}(?:\.\d+)?/, "$1") : cellText(value);
+      const text = isCellText(value) ? value.replace("T", " ").replace(/( \d{2}:\d{2}):\d{2}(?:\.\d+)?/, "$1") : cellText(value);
       parts = [{ text, html: escaped(text) }];
     } else if (field.type === "url" && /^https?:\/\//i.test(String(value))) parts = [{ text: String(value), html: link(String(value), String(value)) }];
-    else if (field.type === "email") parts = [{ text: String(value), html: link(`mailto:${value}`, String(value)) }];
-    else {
+    else if (field.type === "email") {
+      const text = String(value);
+      parts = [{ text, html: link(`mailto:${text}`, text) }];
+    } else {
       const text = cellText(value);
       parts = text ? [{ text, html: escaped(text) }] : [];
     }
@@ -131,12 +134,12 @@ export async function recordToPagePlan(user: Identity, databaseId: string, rowId
   await requireUnlocked(user, database);
   // Creating pages is for full members (as "New page").
   await requireMember(user, database.workspace_id, "editor");
-  const fields = JSON.parse((await one<{ fields: string }>("SELECT fields FROM databases WHERE page_id=?", database.id))!.fields) as Field[];
+  const fields: Field[] = JSON.parse((await one<{ fields: string }>("SELECT fields FROM databases WHERE page_id=?", database.id))!.fields);
   // The page would show (and the record lose) properties hidden from this
   // person (modules/record-access/field-access.ts).
   if ((await hiddenFieldsFor(user, database, fields)).size)
     throw new HttpError(403, "Dieser Eintrag hat Eigenschaften, die du nicht sehen darfst.");
-  const cells = (typeof row.cells === "string" ? JSON.parse(row.cells) : row.cells) as Record<string, unknown>;
+  const cells: Row["cells"] = isCellText(row.cells) ? JSON.parse(row.cells) : row.cells;
   const count = async (sql: string, ...args: string[]) => (await one<{ n: number }>(sql, ...args))!.n;
   const targets = await pageTargets(user, database.workspace_id);
   // By default the page goes where the database is.
@@ -229,8 +232,8 @@ export async function recordToPage(
   const pageId = await createPage(database.workspace_id, target.spaceId, user.id, plan.title, "document", target.parentId);
   // The record's aliases stay the page's aliases.
   {
-    const fields = JSON.parse((await one<{ fields: string }>("SELECT fields FROM databases WHERE page_id=?", database.id))!.fields) as Field[];
-    const cells = (typeof row.cells === "string" ? JSON.parse(row.cells) : row.cells) as Record<string, unknown>;
+    const fields: Field[] = JSON.parse((await one<{ fields: string }>("SELECT fields FROM databases WHERE page_id=?", database.id))!.fields);
+    const { cells } = plan;
     const aliases = recordAliases(fields, cells);
     if (aliases.length) await run("UPDATE pages SET aliases=? WHERE id=?", storedAliases(aliases), pageId);
     // The tags of its tag-backed properties (those the person reads) become
@@ -238,8 +241,11 @@ export async function recordToPage(
     const hidden = await hiddenFieldsFor(user, database, fields);
     const tags = fields
       .filter((f) => isTagField(f) && !hidden.has(f.id))
-      .flatMap((f) => (Array.isArray(cells[f.id]) ? (cells[f.id] as unknown[]) : []))
-      .filter((v): v is string => typeof v === "string");
+      .flatMap((f) => {
+        const values = cells[f.id];
+        return Array.isArray(values) ? values : [];
+      })
+      .filter(isCellText);
     if (tags.length) {
       const page = (await one<Page>("SELECT * FROM pages WHERE id=?", pageId))!;
       await applyPortableMeta(user, page, { tags: tags.map((name) => ({ name })) }, { createTags: false });

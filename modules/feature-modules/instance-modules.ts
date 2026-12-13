@@ -27,7 +27,7 @@ import { withDependents } from "./feature-blocks";
 import type { Field, PageKind, View } from "@/modules/shared/types";
 
 // The refusal per feature (English in modules/i18n/i18n-errors.ts).
-export const MODULE_OFF_TEXT: Record<FeatureModule, string> = {
+export const MODULE_OFF_TEXT = {
   flashcards: "Lernkarten sind auf dieser Instanz ausgeschaltet.",
   whiteboards: "Whiteboards sind auf dieser Instanz ausgeschaltet.",
   notebooks: "Notizbücher sind auf dieser Instanz ausgeschaltet.",
@@ -50,7 +50,7 @@ export const MODULE_OFF_TEXT: Record<FeatureModule, string> = {
   scheduling: "Meetings sind auf dieser Instanz ausgeschaltet.",
   guestlinks: "Gastlinks sind auf dieser Instanz ausgeschaltet.",
   calls: "Anrufe sind auf dieser Instanz ausgeschaltet.",
-};
+} satisfies Record<FeatureModule, string>;
 export const moduleOffError = (module: FeatureModule) => new HttpError(403, MODULE_OFF_TEXT[module]);
 
 // What is off for the instance: the stored list with every block that needs
@@ -65,10 +65,12 @@ export async function moduleOff(module: FeatureModule | undefined): Promise<bool
 export async function requireModule(module: FeatureModule | undefined) {
   if (module && (await moduleOff(module))) throw moduleOffError(module);
 }
-export const kindModule = (kind: PageKind | string | null | undefined) => (kind ? PAGE_KIND_MODULE[kind as PageKind] : undefined);
+const pageModules: Partial<Record<string, FeatureModule>> = PAGE_KIND_MODULE;
+const viewModules: Partial<Record<string, FeatureModule>> = VIEW_MODULE;
+export const kindModule = (kind: PageKind | string | null | undefined) => (kind ? pageModules[kind] : undefined);
 // The feature a page belongs to: its kind's, a journal's day its journal's.
 export const pageModule = (page: { kind: PageKind | string; journal_date?: string | null }) => (page.journal_date ? "journal" : kindModule(page.kind));
-export const viewModule = (type: View["type"] | string | null | undefined) => (type ? VIEW_MODULE[type as View["type"]] : undefined);
+export const viewModule = (type: View["type"] | string | null | undefined) => (type ? viewModules[type] : undefined);
 
 // The commands of POST /api/command that belong to a feature. Deleting,
 // restoring, moving and exporting pages are general commands and stay.
@@ -86,7 +88,7 @@ const COMMAND_PREFIXES: [string, FeatureModule][] = [
   // have their own switch, checked where they are made.
   ["scheduling.", "scheduling"],
 ];
-const COMMANDS: Record<string, FeatureModule> = {
+const COMMANDS = {
   "whiteboard.sync": "whiteboards",
   "whiteboard.toRecords": "whiteboards",
   "dashboard.save": "dashboards",
@@ -114,9 +116,12 @@ const COMMANDS: Record<string, FeatureModule> = {
   "calendar.caldav": "calendar",
   "calendarSync.map": "calendar",
   "plugin.update": "marketplace",
-};
+} satisfies Record<string, FeatureModule>;
+export function moduleForCommand(commands: Partial<Record<string, FeatureModule>>, action: string) {
+  return commands[action];
+}
 export function commandModule(action: string): FeatureModule | undefined {
-  return COMMANDS[action] ?? COMMAND_PREFIXES.find(([prefix]) => action.startsWith(prefix))?.[1];
+  return moduleForCommand(COMMANDS, action) ?? COMMAND_PREFIXES.find(([prefix]) => action.startsWith(prefix))?.[1];
 }
 export async function refuseOffCommand(action: string) {
   await requireModule(commandModule(action));

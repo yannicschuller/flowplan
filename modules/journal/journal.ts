@@ -198,7 +198,7 @@ export async function rollJournal(
     return {
       dayId: existing!.id,
       changed: true,
-      ...(options.write ? { generation: await generationOf(existing!.id) } : {}),
+      ...(!!options.write && { generation: await generationOf(existing!.id) }),
     };
   if (existing && existing.deleted_at && recreate) {
     // The deleted page stays in the trash as an ordinary page.
@@ -219,7 +219,7 @@ export async function rollJournal(
       dayId: existing.id,
       changed: false,
       trashed: !!existing.deleted_at,
-      ...(options.write ? { generation: await generationOf(existing.id) } : {}),
+      ...(!!options.write && { generation: await generationOf(existing.id) }),
     };
   }
   // Created on the first write: nothing is stored yet, carried tasks stay
@@ -253,7 +253,7 @@ export async function rollJournal(
   // After the new day is stored: the tasks it took over are there. A
   // workflow leaves the day before alone (it may still append to it).
   await sweepEmptyDays(user, journal, today, dayId, [previous?.id], options.zone);
-  return { dayId, changed: true, ...(options.write ? { generation } : {}) };
+  return { dayId, changed: true, ...(!!options.write && { generation }) };
 }
 // Stores a new day page with `doc` and announces it (page tree, My tasks,
 // workflows with a journal-day trigger).

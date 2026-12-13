@@ -11,18 +11,19 @@ import {
 import { computedCells, queryRows } from "../modules/database-model/database";
 import { databaseGroups, groupCellValue } from "../modules/database-model/database-groups";
 import type { Field, Row, Identity } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(
   join(tmpdir(), "flowplan-rollups-"),
 );
 const { id, run } = await import("../modules/platform/db");
-const { command, database, rows, pageData, bootstrap } =
+const { command, database, pageData, bootstrap } =
   await import("../modules/api/api");
 const { createWorkspace } = await import("../modules/workspaces/seed");
 const { exportArchive, importArchive } = await import("../modules/import-export/archive");
 const makeRow = (
   id: string,
   page_id: string,
-  cells: Record<string, unknown>,
+  cells: Row["cells"],
 ): Row => ({
   id,
   page_id,
@@ -38,22 +39,22 @@ const makeRow = (
 test("rollups distinguish blanks, zeroes, unique values, booleans and dates across all calculations", () => {
   assert.equal(rollupAggregates.length, 22);
   const values = [10, null, 0, 20, ""];
-  for (const [op, result] of Object.entries({
-    count: 5,
-    count_values: 3,
-    count_unique: 3,
-    count_empty: 2,
-    count_not_empty: 3,
-    percent_empty: 0.4,
-    percent_not_empty: 0.6,
-    sum: 30,
-    average: 10,
-    median: 10,
-    min: 0,
-    max: 20,
-    range: 20,
-  }))
-    assert.equal(aggregateRollup(values, op as any), result, op);
+  for (const [op, result] of [
+    ["count", 5],
+    ["count_values", 3],
+    ["count_unique", 3],
+    ["count_empty", 2],
+    ["count_not_empty", 3],
+    ["percent_empty", 0.4],
+    ["percent_not_empty", 0.6],
+    ["sum", 30],
+    ["average", 10],
+    ["median", 10],
+    ["min", 0],
+    ["max", 20],
+    ["range", 20],
+  ] as const)
+    assert.equal(aggregateRollup(values, op), result, op);
   assert.equal(aggregateRollup([2, 4], "median"), 3);
   assert.equal(aggregateRollup([], "average"), null);
   assert.equal(aggregateRollup([], "sum"), 0);
@@ -272,15 +273,15 @@ const owner = await user("owner"),
   boot = await bootstrap(owner, wid);
 await run("INSERT INTO members VALUES(?,?,?)", wid, editor.id, "editor");
 async function create(title: string, extra = {}) {
-  return (
-    (await command(owner, {
+  return createdResult(
+    await command(owner, {
       action: "page.create",
       workspaceId: wid,
       spaceId: boot.spaces[0].id,
       kind: "database",
       title,
       ...extra,
-    })) as { id: string }
+    }),
   ).id;
 }
 async function schema(pageId: string, fields: Field[]) {
@@ -347,30 +348,32 @@ test("rollup configuration validates actual target properties and related data r
       ),
     /Berechnung/,
   );
-  const task = (await command(owner, {
+  const task = createdResult(await command(owner, {
     action: "row.create",
     pageId: target,
     cells: { title: "Secret task", hours: 8 },
-  })) as { id: string };
-  const project = (await command(owner, {
+  }));
+  const project = createdResult(await command(owner, {
     action: "row.create",
     pageId: source,
     cells: { title: "Project", linked: [task.id] },
-  })) as { id: string };
-  const before = (await pageData(editor, source)) as any;
+  }));
+  const before = await pageData(editor, source);
+  assert.ok("database" in before);
   assert.equal(
     computedCells(before.rows[0], fields, before.related, before.relatedSchemas)
       .total,
     8,
   );
-  const privateSpace = (await command(owner, {
+  const privateSpace = createdResult(await command(owner, {
     action: "space.create",
     workspaceId: wid,
     name: "Private",
     private: true,
-  })) as { id: string };
+  }));
   await run("UPDATE pages SET space_id=? WHERE id=?", privateSpace.id, target);
-  const after = (await pageData(editor, source)) as any;
+  const after = await pageData(editor, source);
+  assert.ok("database" in after);
   assert.equal(after.related[target], undefined);
   assert.equal(after.relatedSchemas[target], undefined);
   assert.equal(
@@ -407,12 +410,13 @@ test("related records carry their icon for relation cells and pickers (#190)", a
     { id: "title", name: "Title", type: "text" },
     { id: "customer", name: "Customer", type: "relation", relationPage: customers },
   ]);
-  const acme = (await command(owner, { action: "row.create", pageId: customers, cells: { title: "Acme" } })) as { id: string };
-  const plain = (await command(owner, { action: "row.create", pageId: customers, cells: { title: "Plain" } })) as { id: string };
+  const acme = createdResult(await command(owner, { action: "row.create", pageId: customers, cells: { title: "Acme" } }));
+  const plain = createdResult(await command(owner, { action: "row.create", pageId: customers, cells: { title: "Plain" } }));
   await command(owner, { action: "row.appearance", pageId: customers, rowId: acme.id, version: 1, icon: "🚀" });
   await command(owner, { action: "row.create", pageId: tasks, cells: { title: "Call", customer: [acme.id, plain.id] } });
-  const data = (await pageData(editor, tasks)) as any;
-  const related = data.related[customers] as Row[];
+  const data = await pageData(editor, tasks);
+  assert.ok("database" in data);
+  const related = data.related[customers];
   assert.equal(related.find((r) => r.id === acme.id)?.icon, "🚀");
   assert.ok(!related.find((r) => r.id === plain.id)?.icon);
 });
@@ -438,11 +442,11 @@ test("rollup settings and computed results survive archive round trips", async (
       rollupMax: 1,
     },
   ]);
-  const a = (await command(owner, {
+  const a = createdResult(await command(owner, {
     action: "row.create",
     pageId: to,
     cells: { title: "A", done: true },
-  })) as { id: string };
+  }));
   await command(owner, {
     action: "row.create",
     pageId: from,
@@ -454,7 +458,8 @@ test("rollup settings and computed results survive archive round trips", async (
     dest,
     await exportArchive(owner, wid),
   );
-  const restored = (await pageData(owner, result.pageIds[from])) as any;
+  const restored = await pageData(owner, result.pageIds[from]);
+  assert.ok("database" in restored);
   assert.equal(restored.database.fields[2].aggregate, "percent_checked");
   assert.equal(restored.database.fields[2].rollupDisplay, "bar");
   assert.equal(

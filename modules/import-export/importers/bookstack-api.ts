@@ -32,6 +32,7 @@
 // X-RateLimit-Reset say (at most a minute each, ten minutes in all).
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { randomUUID } from "node:crypto";
+import { z } from "zod";
 import { isIP } from "node:net";
 import { resolve } from "node:path";
 import { HttpError } from "@/modules/platform/http-error";
@@ -43,7 +44,12 @@ import { markdownToRawHtml } from "../markdown-html";
 import { attr, esc, fileRef, find, hasClass, isElement, isImage, mimeOf, pageRef, parseHtml, renderNodes, text, type Element, type Rule } from "./html";
 import { importReport, isoDate, maxImportFiles, maxImportPages, tooManyFiles, tooManyPages, warningList, type ImportFile, type ImportPage, type ImportReport, type ImportTree } from "./types";
 
-type Json = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
+type BookStackItem = Record<string, z.JSONType>;
+const textField = z.string();
+const itemFields = (value: z.JSONType): BookStackItem => {
+  if (value === null) throw new TypeError("Missing BookStack item");
+  return z.util.isObject(value) ? value : {};
+};
 
 export const BOOKSTACK_PAGE_SIZE = 500;
 const MAX_LIST_ITEMS = 200_000;
@@ -66,8 +72,9 @@ export type BookStackOptions = { sleep?: (ms: number) => Promise<void> };
 // The instance's address as the API's base: https (http only where
 // internal addresses are allowed), no credentials, query or fragment, a
 // trailing "/api" or slash dropped; a path (BookStack below /wiki) stays.
-export function bookStackBase(raw: unknown): string {
-  if (typeof raw !== "string" || !raw.trim()) throw new HttpError(400, "Bitte gib die Adresse deiner BookStack-Instanz an.");
+export function bookStackBase(input: Parameters<typeof textField.safeParse>[0]): string {
+  const raw = textField.safeParse(input).data;
+  if (!raw?.trim()) throw new HttpError(400, "Bitte gib die Adresse deiner BookStack-Instanz an.");
   if (raw.length > 500) throw new HttpError(400, "Die Adresse der BookStack-Instanz ist ungültig.");
   let value = raw.trim();
   if (!/^[a-z][a-z0-9+.-]*:\/\//i.test(value)) value = `https://${value}`;
@@ -90,12 +97,12 @@ export function bookStackBase(raw: unknown): string {
 }
 
 // Token ID and secret (BookStack makes both 32 letters and digits).
-const TOKEN_PART = /^[A-Za-z0-9._~-]{8,200}$/;
+const TOKEN_PART = z.string().trim().regex(/^[A-Za-z0-9._~-]{8,200}$/);
 export function bookStackCredentials(input: { url?: unknown; tokenId?: unknown; tokenSecret?: unknown }): BookStackCredentials {
   const base = bookStackBase(input.url);
-  const tokenId = typeof input.tokenId === "string" ? input.tokenId.trim() : "";
-  const tokenSecret = typeof input.tokenSecret === "string" ? input.tokenSecret.trim() : "";
-  if (!TOKEN_PART.test(tokenId) || !TOKEN_PART.test(tokenSecret))
+  const tokenId = TOKEN_PART.safeParse(input.tokenId).data;
+  const tokenSecret = TOKEN_PART.safeParse(input.tokenSecret).data;
+  if (!tokenId || !tokenSecret)
     throw new HttpError(400, "Bitte gib Token-ID und Token-Secret eines BookStack-API-Tokens an (BookStack: Profil → API-Tokens).");
   return { base, tokenId, tokenSecret };
 }
@@ -149,7 +156,7 @@ export function bookStackClient(credentials: BookStackCredentials, options: Book
       try {
         response = await safeFetch(url, { headers: { authorization, "user-agent": USER_AGENT }, accept, maxBytes, timeout: 30_000, allowPrivate });
       } catch (error) {
-        const message = String((error as Error)?.message || "");
+        const message = z.util.isObject(error) && "message" in error ? String(error.message || "") : "";
         if (/Interne Adressen/.test(message)) throw new HttpError(400, BOOKSTACK_PRIVATE);
         if (/zu groß/.test(message)) throw new BookStackTooLarge();
         if (attempt < 2) {
@@ -171,28 +178,28 @@ export function bookStackClient(credentials: BookStackCredentials, options: Book
       return response;
     }
   }
-  async function call(path: string, maxBytes = MAX_JSON_BYTES): Promise<Json> {
+  async function call(path: string, maxBytes = MAX_JSON_BYTES) {
     const response = await send(`${base}/api${path}`, "application/json", maxBytes);
     if (response.status === 401) throw new HttpError(400, "BookStack hat das API-Token abgelehnt. Bitte prüfe Token-ID und Token-Secret.");
     if (response.status === 403 || response.status === 404) throw new BookStackMissing(response.status);
     if (response.status === 429) throw new HttpError(429, "BookStack begrenzt gerade die Anfragen. Bitte versuche es später erneut.");
     if (response.status < 200 || response.status >= 300) throw new HttpError(502, response.status >= 300 && response.status < 400 ? NOT_BOOKSTACK : "BookStack hat die Anfrage nicht beantwortet. Bitte versuche es später erneut.", { service: "bookstack", host: base });
     try {
-      const data = JSON.parse(response.body);
-      if (data && typeof data === "object") return data as Json;
+      const data: z.JSONType = JSON.parse(response.body);
+      if (z.util.isObject(data) || Array.isArray(data)) return data;
     } catch {}
     throw new HttpError(502, NOT_BOOKSTACK, { service: "bookstack", host: base });
   }
   // Every item of a list endpoint, 500 at a time.
-  async function list(path: string): Promise<Json[]> {
-    const items: Json[] = [];
+  async function list(path: string) {
+    const items: z.JSONType[] = [];
     for (let offset = 0; items.length < MAX_LIST_ITEMS; ) {
       const page = await call(`${path}${path.includes("?") ? "&" : "?"}count=${BOOKSTACK_PAGE_SIZE}&offset=${offset}&sort=%2Bid`);
-      const data = Array.isArray(page.data) ? (page.data as Json[]) : null;
-      if (!data) throw new HttpError(502, NOT_BOOKSTACK, { service: "bookstack", host: base });
+      const { data, total } = itemFields(page);
+      if (!Array.isArray(data)) throw new HttpError(502, NOT_BOOKSTACK, { service: "bookstack", host: base });
       items.push(...data);
       offset += data.length;
-      if (!data.length || offset >= Number(page.total ?? 0)) break;
+      if (!data.length || offset >= Number(total ?? 0)) break;
     }
     return items;
   }
@@ -227,15 +234,15 @@ export function bookStackClient(credentials: BookStackCredentials, options: Book
   }
   // A file attachment's content (base64 in the answer).
   async function attachment(id: number, maxBytes: number): Promise<{ data: Buffer } | { link: string } | { error: "size" | "failed" }> {
-    let detail: Json;
+    let detail: BookStackItem;
     try {
-      detail = await call(`/attachments/${id}`, Math.ceil((maxBytes * 4) / 3) + 1_000_000);
+      detail = itemFields(await call(`/attachments/${id}`, Math.ceil((maxBytes * 4) / 3) + 1_000_000));
     } catch (error) {
       if (error instanceof BookStackTooLarge) return { error: "size" };
       if (error instanceof BookStackMissing) return { error: "failed" };
       throw error;
     }
-    const content = typeof detail.content === "string" ? detail.content : "";
+    const content = textField.safeParse(detail.content).data ?? "";
     if (detail.external) return /^(https?:|mailto:)/i.test(content.trim()) ? { link: content.trim() } : { error: "failed" };
     const data = Buffer.from(content, "base64");
     if (!data.length) return { error: "failed" };
@@ -246,15 +253,24 @@ export function bookStackClient(credentials: BookStackCredentials, options: Book
 }
 export type BookStackClient = ReturnType<typeof bookStackClient>;
 
-const num = (value: unknown) => (typeof value === "number" && Number.isInteger(value) ? value : Number.isInteger(Number(value)) ? Number(value) : -1);
-const nameOf = (item: Json) => String(item.name ?? "").trim().slice(0, 500) || ct("Ohne Titel", "Untitled");
+const num = (value: z.JSONType | undefined) => {
+  const number = Number(value);
+  return Number.isInteger(number) ? number : -1;
+};
+const itemDate = (value: z.JSONType | undefined) => {
+  if (!value) return undefined;
+  const date = textField.safeParse(value);
+  if (!date.success) throw new TypeError("Invalid BookStack date");
+  return isoDate(date.data);
+};
+const nameOf = (item: BookStackItem) => String(item.name ?? "").trim().slice(0, 500) || ct("Ohne Titel", "Untitled");
 const byName = (a: { name: string }, b: { name: string }) => a.name.localeCompare(b.name, "de");
 
 // Shelves (with their books, in the shelf's order) and the books.
-type Shelf = { id: number; name: string; slug: string; books: number[]; detail: Json };
+type Shelf = { id: number; name: string; slug: string; books: number[]; detail: BookStackItem };
 type Book = { id: number; name: string; slug: string };
 async function readShelvesAndBooks(client: BookStackClient) {
-  let shelfItems: Json[];
+  let shelfItems: z.JSONType[];
   try {
     shelfItems = await client.list("/shelves");
   } catch (error) {
@@ -262,15 +278,16 @@ async function readShelvesAndBooks(client: BookStackClient) {
     throw error;
   }
   const shelves: Shelf[] = [];
-  for (const item of shelfItems) {
+  for (const shelf of shelfItems) {
+    const item = itemFields(shelf);
     try {
-      const detail = await client.call(`/shelves/${num(item.id)}`);
-      shelves.push({ id: num(item.id), name: nameOf(item), slug: String(item.slug || ""), books: (Array.isArray(detail.books) ? detail.books : []).map((b: Json) => num(b.id)), detail });
+      const detail = itemFields(await client.call(`/shelves/${num(item.id)}`));
+      shelves.push({ id: num(item.id), name: nameOf(item), slug: String(item.slug || ""), books: (Array.isArray(detail.books) ? detail.books : []).map((b) => num(itemFields(b).id)), detail });
     } catch (error) {
       if (!(error instanceof BookStackMissing)) throw error;
     }
   }
-  const books: Book[] = (await client.list("/books")).map((b) => ({ id: num(b.id), name: nameOf(b), slug: String(b.slug || "") }));
+  const books: Book[] = (await client.list("/books")).map(itemFields).map((b) => ({ id: num(b.id), name: nameOf(b), slug: String(b.slug || "") }));
   shelves.sort(byName);
   return { shelves, books };
 }
@@ -323,7 +340,8 @@ type Context = {
   links: { pageById: Map<number, string>; pageBySlug: Map<string, string>; chapterBySlug: Map<string, string>; bookBySlug: Map<string, string>; shelfBySlug: Map<string, string> };
 };
 
-const CALLOUTS: Record<string, string> = { info: "note", success: "tip", warning: "warning", danger: "caution" };
+const CALLOUTS = { info: "note", success: "tip", warning: "warning", danger: "caution" };
+const isCallout = (name: string): name is keyof typeof CALLOUTS => name in CALLOUTS;
 const decode = (part: string) => {
   try {
     return decodeURIComponent(part);
@@ -461,7 +479,7 @@ function convertBookStackHtml(ctx: Context, html: string, self: string): string 
   const rule: Rule = (el, inner, render) => {
     const tag = el.name.toLowerCase();
     if ((tag === "p" || tag === "div" || tag === "blockquote") && hasClass(el, "callout")) {
-      const kind = (el.attribs.class || "").split(/\s+/).find((c) => CALLOUTS[c]);
+      const kind = (el.attribs.class || "").split(/\s+/).find(isCallout);
       return `<aside data-callout="${CALLOUTS[kind || "info"]}">${renderNodes(el.children, { rule }) || "<p></p>"}</aside>`;
     }
     if (tag === "input") return "";
@@ -469,7 +487,7 @@ function convertBookStackHtml(ctx: Context, html: string, self: string): string 
       const items = el.children.filter(isElement).filter((li) => li.name.toLowerCase() === "li");
       return `<ul data-type="taskList">${items
         .map((li) => {
-          const box = li.children.find((c) => isElement(c) && c.name.toLowerCase() === "input") as Element | undefined;
+          const box = li.children.find((c): c is Element => isElement(c) && c.name.toLowerCase() === "input");
           const checked = !!box && box.attribs.checked !== undefined;
           return `<li data-type="taskItem" data-checked="${checked}">${renderNodes(li.children.filter((c) => c !== box), { rule }) || "<p></p>"}</li>`;
         })
@@ -501,10 +519,10 @@ const isTaskList = (el: Element) =>
 const outsideCode = (markdown: string) => markdown.replace(/^\s{0,3}(`{3,}|~{3,})[^\n]*\n[\s\S]*?^\s{0,3}\1[^\n]*$/gm, "").replace(/`+[^`\n]*`+/g, "");
 const hasHtml = (markdown: string) => /<\/?[a-z][a-z0-9-]*(?:\s[^>]*)?\/?>/i.test(outsideCode(markdown));
 
-function descriptionHtml(ctx: Context, detail: Json, self: string) {
-  const html = typeof detail.description_html === "string" ? detail.description_html : "";
+function descriptionHtml(ctx: Context, detail: BookStackItem, self: string) {
+  const html = textField.safeParse(detail.description_html).data ?? "";
   if (html.trim()) return convertBookStackHtml(ctx, html, self);
-  const plain = typeof detail.description === "string" ? detail.description.trim() : "";
+  const plain = textField.safeParse(detail.description).data?.trim() ?? "";
   return plain
     ? plain
         .split(/\n{2,}/)
@@ -513,10 +531,11 @@ function descriptionHtml(ctx: Context, detail: Json, self: string) {
     : "";
 }
 // "name: value" or "name", as the page's tags.
-const tagsOf = (detail: Json) => [
+const tagsOf = (detail: BookStackItem) => [
   ...new Set(
-    (Array.isArray(detail.tags) ? (detail.tags as Json[]) : [])
-      .map((t) => {
+    (Array.isArray(detail.tags) ? detail.tags : [])
+      .map((tag) => {
+        const t = z.util.isObject(tag) ? tag : undefined;
         const name = String(t?.name ?? "").trim();
         const value = String(t?.value ?? "").trim();
         return name ? (value ? `${name}: ${value}` : name) : "";
@@ -566,8 +585,8 @@ export async function readBookStack(credentials: BookStackCredentials, selection
         if (!first) home.set(id, shelf);
         else ctx.warnings.add(`Das Buch „${bookById.get(id)!.name}“ steht in mehreren Regalen und wird nur einmal unter „${first.name}“ importiert.`);
       }
-    const chapterItems = (await client.list("/chapters")).filter((c) => chosenBooks.has(num(c.book_id)));
-    const pageItems = (await client.list("/pages")).filter((p) => chosenBooks.has(num(p.book_id)) && !p.draft);
+    const chapterItems = (await client.list("/chapters")).map(itemFields).filter((c) => chosenBooks.has(num(c.book_id)));
+    const pageItems = (await client.list("/pages")).map(itemFields).filter((p) => chosenBooks.has(num(p.book_id)) && !p.draft);
     await jobProgress(0.06);
     const chapterIds = new Set(chapterItems.map((c) => num(c.id)));
     const counts: BookStackCounts = { shelves: chosenShelves.length, books: chosenBooks.size, chapters: chapterItems.length, pages: pageItems.length, images: 0, attachments: 0, links: 0, tags: 0 };
@@ -582,40 +601,40 @@ export async function readBookStack(credentials: BookStackCredentials, selection
       pageKey = (id: number) => `page-${id}`;
     for (const shelf of chosenShelves) if (shelf.slug) ctx.links.shelfBySlug.set(shelf.slug, shelfKey(shelf.id));
     for (const id of chosenBooks) if (bookById.get(id)!.slug) ctx.links.bookBySlug.set(bookById.get(id)!.slug, bookKey(id));
-    for (const c of chapterItems) ctx.links.chapterBySlug.set(`${bookById.get(num(c.book_id))!.slug}/${c.slug}`, chapterKey(num(c.id)));
+    for (const c of chapterItems) ctx.links.chapterBySlug.set(`${bookById.get(num(c.book_id))!.slug}/${String(c.slug)}`, chapterKey(num(c.id)));
     for (const p of pageItems) {
       ctx.links.pageById.set(num(p.id), pageKey(num(p.id)));
-      ctx.links.pageBySlug.set(`${bookById.get(num(p.book_id))!.slug}/${p.slug}`, pageKey(num(p.id)));
+      ctx.links.pageBySlug.set(`${bookById.get(num(p.book_id))!.slug}/${String(p.slug)}`, pageKey(num(p.id)));
     }
 
     // The tree's order: shelves by name with their books in the shelf's
     // order, then the books on no chosen shelf by name; in a book its
     // chapters and pages by priority, in a chapter its pages.
     const pages: ImportPage[] = [];
-    const entry = (key: string, parent: string | null, item: Json): ImportPage => ({
+    const entry = (key: string, parent: string | null, item: BookStackItem): ImportPage => ({
       key,
       parent,
       title: nameOf(item),
       html: "",
       folder: true,
-      created: isoDate(item.created_at),
-      updated: isoDate(item.updated_at),
+      created: itemDate(item.created_at),
+      updated: itemDate(item.updated_at),
     });
     const ordered: { kind: "shelf" | "book" | "chapter" | "page"; id: number; page: ImportPage }[] = [];
     const add = (kind: "shelf" | "book" | "chapter" | "page", id: number, page: ImportPage) => {
       pages.push(page);
       ordered.push({ kind, id, page });
     };
-    const order = (a: Json, b: Json) => num(a.priority) - num(b.priority) || num(a.id) - num(b.id);
+    const order = (a: BookStackItem, b: BookStackItem) => num(a.priority) - num(b.priority) || num(a.id) - num(b.id);
     const addBook = (id: number, parent: string | null) => {
       const book = bookById.get(id)!;
       add("book", id, entry(bookKey(id), parent, book));
       const inBook = [
-        ...chapterItems.filter((c) => num(c.book_id) === id).map((c): Json => ({ ...c, __kind: "chapter" })),
-        ...pageItems.filter((p) => num(p.book_id) === id && !chapterIds.has(num(p.chapter_id))).map((p): Json => ({ ...p, __kind: "page" })),
-      ].sort((a, b) => order(a, b) || (a.__kind === b.__kind ? 0 : a.__kind === "chapter" ? -1 : 1));
-      for (const item of inBook) {
-        if (item.__kind === "page") {
+        ...chapterItems.filter((c) => num(c.book_id) === id).map((item) => ({ item, kind: "chapter" })),
+        ...pageItems.filter((p) => num(p.book_id) === id && !chapterIds.has(num(p.chapter_id))).map((item) => ({ item, kind: "page" })),
+      ].sort((a, b) => order(a.item, b.item) || (a.kind === b.kind ? 0 : a.kind === "chapter" ? -1 : 1));
+      for (const { item, kind } of inBook) {
+        if (kind === "page") {
           add("page", num(item.id), { ...entry(pageKey(num(item.id)), bookKey(id), item), folder: false });
           continue;
         }
@@ -643,9 +662,10 @@ export async function readBookStack(credentials: BookStackCredentials, selection
     if (total > limit) return { tree: { ...tree(), tooMany: true }, counts };
 
     // Attachments of the chosen pages, by page in BookStack's order.
-    const attachments = new Map<number, Json[]>();
+    const attachments = new Map<number, BookStackItem[]>();
     if (pageItems.length)
-      for (const a of await client.list("/attachments")) {
+      for (const attachment of await client.list("/attachments")) {
+        const a = itemFields(attachment);
         const page = num(a.uploaded_to);
         if (!ctx.links.pageById.has(page)) continue;
         if (!attachments.has(page)) attachments.set(page, []);
@@ -659,9 +679,9 @@ export async function readBookStack(credentials: BookStackCredentials, selection
     for (const { kind, id, page } of ordered) {
       done++;
       await jobProgress(0.06 + (0.84 * done) / ordered.length);
-      let detail: Json;
+      let detail: BookStackItem;
       try {
-        detail = kind === "shelf" ? chosenShelves.find((s) => s.id === id)!.detail : await client.call(`/${kind}s/${id}`);
+        detail = kind === "shelf" ? chosenShelves.find((s) => s.id === id)!.detail : itemFields(await client.call(`/${kind}s/${id}`));
       } catch (error) {
         if (!(error instanceof BookStackMissing)) throw error;
         ctx.warnings.add("Ein Eintrag ist für das Token nicht (mehr) sichtbar und wurde nur mit seinem Titel übernommen.");
@@ -676,8 +696,8 @@ export async function readBookStack(credentials: BookStackCredentials, selection
         continue;
       }
       if (detail.draft) continue;
-      const html = typeof detail.html === "string" ? detail.html : "";
-      const markdown = typeof detail.markdown === "string" ? detail.markdown : "";
+      const html = textField.safeParse(detail.html).data ?? "";
+      const markdown = textField.safeParse(detail.markdown).data ?? "";
       // Attachments first: links to them in the text lead to the files.
       const appended: string[] = [];
       for (const a of attachments.get(id) || []) {

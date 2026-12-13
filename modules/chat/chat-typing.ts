@@ -34,8 +34,8 @@ export const TYPING_PER_MINUTE = 40;
 const QUIET_MS = 1_500;
 
 type Entry = { chat: string; thread: string | null; user: string; until: number; told: number };
-const runtime = globalThis as { flowplanChatTyping?: Map<string, Entry>; flowplanChatTypingBus?: boolean };
-const typing = (runtime.flowplanChatTyping ??= new Map());
+const runtime: typeof globalThis & { flowplanChatTyping?: Map<string, Entry>; flowplanChatTypingBus?: boolean } = globalThis;
+const typing = (runtime.flowplanChatTyping ??= new Map<string, Entry>());
 const keyOf = (chat: string, thread: string | null, user: string) => `${chat}|${thread ?? ""}|${user}`;
 
 function sweep(now: number) {
@@ -103,20 +103,22 @@ export async function typingShown(userId: string) {
   return row?.chat_typing !== 0;
 }
 // chat.showTyping {on}
-export async function setTypingShown(user: Identity, input: unknown) {
-  const b = z.object({ on: z.boolean() }).parse(input);
+const setTypingShownInput = z.object({ on: z.boolean() });
+export async function setTypingShown(user: Identity, input: Parameters<typeof setTypingShownInput.parse>[0]) {
+  const b = setTypingShownInput.parse(input);
   await orm.update(usersTable).set({ chat_typing: b.on ? null : 0 }).where(eq(usersTable.id, user.id));
   // Off: what the others see of it now ends at once.
   if (!b.on)
-    for (const entry of [...typing.values()]) if (entry.user === user.id) stopTypingIn(user.id, entry.chat);
+    for (const entry of typing.values()) if (entry.user === user.id) stopTypingIn(user.id, entry.chat);
   return { showTyping: b.on };
 }
 
 // chat.typing {channelId, threadId?, on}: the person writes (or stopped) in
 // the conversation, or in the thread of `threadId`. Answers whether it was
 // passed on.
-export async function setTyping(user: Identity, input: unknown, now = Date.now()) {
-  const b = z.object({ channelId: uuid, threadId: uuid.nullable().optional(), on: z.boolean() }).parse(input);
+const setTypingInput = z.object({ channelId: uuid, threadId: uuid.nullable().optional(), on: z.boolean() });
+export async function setTyping(user: Identity, input: Parameters<typeof setTypingInput.parse>[0], now = Date.now()) {
+  const b = setTypingInput.parse(input);
   const { channel, access } = await requireChannel(user, b.channelId);
   if (!access.post) throw new HttpError(403, CHAT_TEXTS.noPost);
   const thread = b.threadId ?? null;
@@ -131,13 +133,13 @@ export async function setTyping(user: Identity, input: unknown, now = Date.now()
   if (b.on && !(await typingShown(user.id))) return { sent: false };
   if (b.on && !allow(`chat-typing:${user.id}`, TYPING_PER_MINUTE, 60_000, now)) return { sent: false };
   if (!noteTyping({ chat: channel.id, thread, user: user.id, on: b.on }, now)) return { sent: false };
-  typingChanged([{ chat: channel.id, thread, user: user.id, at: now, ...(b.on ? {} : { stop: true }) }]);
+  typingChanged([{ chat: channel.id, thread, user: user.id, at: now, ...(!b.on && { stop: true }) }]);
   return { sent: true };
 }
 
 // GET /api/chat/typing?channel=: who writes there now (not oneself) – for a
 // tab that opens the conversation while someone writes.
-export async function channelTyping(user: Identity, channelId: unknown, now = Date.now()) {
+export async function channelTyping(user: Identity, channelId: Parameters<typeof uuid.parse>[0], now = Date.now()) {
   const { channel } = await requireChannel(user, channelId);
   return { typing: typingIn(channel.id, now).filter((t) => t.userId !== user.id) };
 }

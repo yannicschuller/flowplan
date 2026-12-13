@@ -7,14 +7,18 @@
 // pause (and listens again); the leader election learns that its lock is
 // gone.
 import pg from "pg";
+import { z } from "zod";
 import { postgresSchema, postgresSessionUrl } from "../db-driver/context";
 import { configureTypes } from "../db-driver/pg-types.mjs";
+import { errorMessage } from "../error-message";
 
 configureTypes(pg);
 
+const readOnlyFailure = z.object({ code: z.literal("25006") });
+
 type Listener = (payload: string) => void;
 type State = {
-  name: string;
+  name: Name;
   client: pg.Client | null;
   connecting: Promise<pg.Client> | null;
   listeners: Map<string, Set<Listener>>;
@@ -33,7 +37,7 @@ type State = {
 // own, so that losing the leader's connection does not also drop the lock
 // of a round still running on it.
 type Name = "session" | "duties";
-const holder = globalThis as unknown as { flowplanPgSession?: State; flowplanPgSessions?: Map<Name, State> };
+const holder: typeof globalThis & { flowplanPgSession?: State; flowplanPgSessions?: Map<Name, State> } = globalThis;
 const fresh = (name: Name): State => ({ name, client: null, connecting: null, listeners: new Map(), generation: 0, attempt: 0, closed: false, lastError: null, busy: 0 });
 const state = (name: Name = "session"): State => {
   const all = (holder.flowplanPgSessions ??= new Map());
@@ -93,18 +97,14 @@ async function open(s: State): Promise<pg.Client> {
     s.client = null;
     if (s.closed) return;
     const pause = Math.min(10_000, 250 * 2 ** s.attempt++);
-    s.timer = setTimeout(() => void sessionClient(s.name as Name).catch((error) => (s.lastError = (error as Error).message)), pause);
-    s.timer.unref?.();
+    reconnect(s, pause);
   });
   try {
     await client.connect();
   } catch (error) {
-    s.lastError = (error as Error).message;
+    s.lastError = errorMessage(error) ?? "PostgreSQL connection failed";
     const pause = Math.min(10_000, 250 * 2 ** s.attempt++);
-    if (s.listeners.size && !s.closed) {
-      s.timer = setTimeout(() => void sessionClient(s.name as Name).catch(() => {}), pause);
-      s.timer.unref?.();
-    }
+    if (s.listeners.size && !s.closed) reconnect(s, pause);
     throw error;
   }
   for (const channel of s.listeners.keys()) await client.query(`LISTEN ${quote(channel)}`);
@@ -116,6 +116,15 @@ async function open(s: State): Promise<pg.Client> {
   s.attempt = 0;
   s.lastError = null;
   return client;
+}
+
+function reconnect(s: State, pause: number) {
+  s.timer = setTimeout(() => {
+    sessionClient(s.name).catch((error) => {
+      s.lastError = errorMessage(error) ?? "PostgreSQL connection failed";
+    });
+  }, pause);
+  s.timer.unref?.();
 }
 
 // Calls `listener` for every NOTIFY on `channel` (the full name, see
@@ -132,7 +141,7 @@ export async function listen(channel: string, listener: Listener): Promise<() =>
     set.delete(listener);
     if (!set.size) {
       s.listeners.delete(channel);
-      void s.client?.query(`UNLISTEN ${quote(channel)}`).catch(() => {});
+      s.client?.query(`UNLISTEN ${quote(channel)}`).catch(() => console.error("PostgreSQL UNLISTEN failed"));
     }
   };
 }
@@ -163,16 +172,19 @@ async function on<T>(name: Name, fn: (client: pg.Client) => Promise<T>): Promise
   try {
     return await fn(client);
   } catch (error) {
-    if ((error as { code?: string }).code === "25006") {
-      state(name).lastError = (error as Error).message;
-      void client.end().catch(() => {});
+    if (readOnlyFailure.safeParse(error).success) {
+      s.lastError = errorMessage(error) ?? "PostgreSQL session is read-only";
+      client.end().catch(() => console.error("Failed to close read-only PostgreSQL session"));
     }
     throw error;
   } finally {
     if (!--s.busy) for (const c of new Set([client, s.client])) if (c) socket(c)?.unref?.();
   }
 }
-const socket = (client: pg.Client) => (client as unknown as { connection?: { stream?: { ref?: () => void; unref?: () => void } } }).connection?.stream;
+function socket(client: pg.Client) {
+  const stream: pg.Connection["stream"] & { ref?: () => void; unref?: () => void } = client.connection?.stream;
+  return stream;
+}
 export const dutySessionGeneration = () => state("duties").generation;
 
 // Closes both connections (graceful shutdown, tests).
@@ -185,7 +197,7 @@ export async function closeSession() {
       const client = s.client;
       s.client = null;
       s.listeners.clear();
-      await client?.end().catch(() => {});
+      await client?.end().catch(() => console.error("Failed to close PostgreSQL session"));
     }),
   );
 }

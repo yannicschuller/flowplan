@@ -68,9 +68,9 @@ export default function ChatNav({
   onNewDirect: () => void;
 }) {
   const t = useT();
-  const { list } = useChatList(workspaceId);
+  const { list } = useChatList(workspaceId, userId);
   // Who of the direct conversations is online (#951, modules/chat/ui/presence.tsx).
-  const presence = usePresence(workspaceId);
+  const presence = usePresence(workspaceId, { viewer: userId });
   const [status, setStatus] = useState(false);
   // Voice rooms: only while calls are on; this tab's call marks its room.
   const callsShown = moduleShownIn(useHiddenModules(), "calls");
@@ -186,7 +186,7 @@ export default function ChatNav({
               )}
               aria-label={mine ? t(`Zum Sprachraum ${title}`, `Go to the voice room ${title}`) : t(`Sprachraum ${title} beitreten`, `Join the voice room ${title}`)}
               title={mine ? t("Zum Sprachraum", "Go to the voice room") : t("Beitreten", "Join")}
-              onClick={() => void enterVoiceRoom(c.id, { id: userId, name: userName })}
+              onClick={() => enterVoiceRoom(c.id, { id: userId, name: userName })}
             >
               <PhoneCall size={14} weight={mine ? "fill" : "regular"} />
             </button>
@@ -291,7 +291,7 @@ export default function ChatNav({
           </div>
         ) : null}
       </Collapse>
-      {status && <StatusDialog workspaceId={workspaceId} onClose={() => setStatus(false)} />}
+      {status && <StatusDialog key={userId} workspaceId={workspaceId} onClose={() => setStatus(false)} />}
     </section>
   );
 }

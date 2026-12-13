@@ -9,19 +9,23 @@
 // shows its phase and progress, polling every 2 s while the tab is visible.
 // The space on the target is shown here and in the "Usage" tab.
 import { formatDateTime } from "@/modules/ui/clock";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useState } from "react";
+import { useLiveRef } from "@/modules/ui/ui/use-live-ref";
+import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
 import { CloudArrowUp, MagicWand, PlugsConnected, ShieldCheck, Warning } from "@phosphor-icons/react";
 import { LOCALE_TAG } from "@/modules/i18n/locale-tag";
+import { useSubscription } from "@/modules/ui/ui/effects";
+import { adminRequestError } from "../admin-directory";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { confirmDanger } from "@/modules/ui/ui/confirm-dialog";
-import { api } from "@/modules/ui/ui/ui";
+import { api, ApiError } from "@/modules/ui/ui/ui";
 import { SettingGroup, SettingRow, SwitchRow } from "@/modules/settings-kit/ui/settings-ui";
 import { StatusBadge } from "@/modules/ui/ui/form-primitives";
 import { bytes } from "@/modules/admin/ui/admin-storage";
 import { Select } from "@/modules/ui/ui/select";
 import { useDocs } from "./parts";
 import { ago } from "./format";
-import { RunProgress, SpaceText, type SftpSettings, type SftpSpaceState, type SftpState, type SftpTest } from "./sftp-backup-parts";
+import { RunProgress, SpaceText, type SftpCommand, type SftpSettings, type SftpSpaceState, type SftpState, type SftpTest } from "./sftp-backup-parts";
 import dynamic from "@/modules/ui/ui/lazy-view";
 // The setup wizard loads when it opens (the settings bundle stays small).
 const BackupTargetWizard = dynamic(() => import("../backup-target-wizard").then((m) => ({ default: m.BackupTargetWizard })), { ssr: false });
@@ -42,60 +46,76 @@ export function SftpBackup({ onError, onChange }: { onError: (message: string) =
   const [note, setNote] = useState("");
   // "Backup-Ziel einrichten …" (modules/settings/ui/backup-target-wizard.tsx).
   const [wizard, setWizard] = useState(false);
-  const load = useCallback(async () => {
-    try {
-      const next = await api<SftpState>("/api/admin/sftp-backup");
-      setState(next);
-      setForm(next.settings);
-    } catch (e) {
-      onError((e as Error).message);
-    }
-  }, [onError]);
-  useEffect(() => void load(), [load]);
+  const load = useCallback(async (signal?: AbortSignal) => {
+    const next = await api<SftpState>("/api/admin/sftp-backup", undefined, {}, signal);
+    if (signal?.aborted) return;
+    setState(next);
+    setForm(next.settings);
+  }, []);
+  const refresh = useCallback((signal?: AbortSignal) => {
+    load(signal).catch((e) => {
+      if (!signal?.aborted) onError(adminRequestError(e, t));
+    });
+  }, [load, onError, t]);
+  useSubscription(() => {
+    const controller = new AbortController();
+    refresh(controller.signal);
+    return () => controller.abort();
+  }, [refresh]);
   const running = !!state?.status.run?.running;
   // While a run is going on: its progress every 2 s, only while the tab is
   // visible; at its end the outcome (and the status line of the page).
   const runId = running ? state?.status.run?.id : null;
-  const changed = useRef(onChange);
-  useEffect(() => {
-    changed.current = onChange;
-  }, [onChange]);
-  useEffect(() => {
-    if (!runId) return;
+  const changed = useLiveRef(onChange);
+  const notifyChange = useCallback(async () => {
+    try {
+      await changed.current?.();
+    } catch (e) {
+      onError(adminRequestError(e, t));
+    }
+  }, [changed, onError, t]);
+  useSubscription(() => {
     let timer: ReturnType<typeof setTimeout> | null = null;
     let stopped = false;
-    const poll = async () => {
+    let pending = false;
+    const schedule = () => {
+      pending = false;
+      if (!stopped && !document.hidden) timer = setTimeout(poll, POLL_MS);
+    };
+    const poll = () => {
       timer = null;
-      if (stopped || document.hidden) return;
-      try {
-        const next = await api<SftpState>("/api/admin/sftp-backup");
-        if (stopped) return;
-        // Only the status: the form may hold what is being typed.
-        setState((before) => (before ? { ...before, status: next.status } : next));
-        if (!next.status.run?.running) {
-          void changed.current?.();
-          return;
-        }
-      } catch {
-        // A hiccup of the network: the next round tries again.
-      }
-      if (!stopped && !document.hidden) timer = setTimeout(() => void poll(), POLL_MS);
+      if (stopped || pending || document.hidden) return;
+      pending = true;
+      api<SftpState>("/api/admin/sftp-backup")
+        .then((next) => {
+          if (stopped) return;
+          // Only the status: the form may hold what is being typed.
+          setState((before) => (before ? { ...before, status: next.status } : next));
+          if (next.status.run?.running) schedule();
+          else {
+            stopped = true;
+            return notifyChange();
+          }
+        })
+        .catch(schedule);
     };
     const visible = () => {
       if (document.hidden) {
         if (timer) clearTimeout(timer);
         timer = null;
-      } else if (!timer) void poll();
+      } else if (!timer) poll();
     };
-    timer = setTimeout(() => void poll(), POLL_MS);
-    document.addEventListener("visibilitychange", visible);
+    if (runId) {
+      schedule();
+      document.addEventListener("visibilitychange", visible);
+    }
     return () => {
       stopped = true;
       if (timer) clearTimeout(timer);
       document.removeEventListener("visibilitychange", visible);
     };
-  }, [runId]);
-  const act = async (key: string, body: Record<string, unknown>) => {
+  }, [runId, notifyChange]);
+  const act = async (key: string, body: SftpCommand) => {
     setBusy(key);
     setNote("");
     try {
@@ -103,7 +123,8 @@ export function SftpBackup({ onError, onChange }: { onError: (message: string) =
       setState(next);
       return next;
     } catch (e) {
-      onError((e as Error).message);
+      const echoed = e instanceof ApiError && [password, privateKey, passphrase].some((value) => value && e.message.includes(value));
+      onError(adminRequestError(echoed ? undefined : e, t));
       return null;
     } finally {
       setBusy("");
@@ -125,9 +146,9 @@ export function SftpBackup({ onError, onChange }: { onError: (message: string) =
         directory: form.directory,
         keep: form.keep,
         uploads: form.uploads,
-        ...(password ? { password } : {}),
-        ...(privateKey ? { privateKey } : {}),
-        ...(passphrase ? { passphrase } : {}),
+        ...(!!password && { password }),
+        ...(!!privateKey && { privateKey }),
+        ...(!!passphrase && { passphrase }),
       },
     });
     if (!next) return;
@@ -181,7 +202,7 @@ export function SftpBackup({ onError, onChange }: { onError: (message: string) =
             type="button"
             className="button primary"
             disabled={!!busy || running || !state.settings.hostKey}
-            onClick={() => void act("run", { action: "run" })}
+            onClick={() => act("run", { action: "run" })}
           >
             <CloudArrowUp size={16} aria-hidden /> {busy === "run" || running ? t("Sichert …", "Backing up …") : t("Jetzt sichern", "Back up now")}
           </button>
@@ -192,8 +213,8 @@ export function SftpBackup({ onError, onChange }: { onError: (message: string) =
         <BackupTargetWizard
           onClose={() => {
             setWizard(false);
-            void load();
-            void changed.current?.();
+            refresh();
+            return notifyChange();
           }}
         />
       )}
@@ -229,7 +250,7 @@ export function SftpBackup({ onError, onChange }: { onError: (message: string) =
       )}
       {saved && (
         <SettingRow label={t("Platz auf dem SFTP-Ziel", "Space on the SFTP target")} description={<SpaceText space={state.status.space} />}>
-          <button type="button" className="button compact" disabled={!!busy || running || !state.settings.hostKey} onClick={() => void act("space", { action: "space" })}>
+          <button type="button" className="button compact" disabled={!!busy || running || !state.settings.hostKey} onClick={() => act("space", { action: "space" })}>
             {busy === "space" ? t("Liest …", "Reading …") : t("Aktualisieren", "Refresh")}
           </button>
         </SettingRow>
@@ -250,7 +271,7 @@ export function SftpBackup({ onError, onChange }: { onError: (message: string) =
                     "Compare the fingerprint with the server's (ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub). K-Note signs in only after you confirm.",
                   )}
             </p>
-            <dl className="move-facts [display:grid] grid-cols-[max-content_minmax(0,_1fr)] gap-[theme(--spacing-fixed-4)_theme(--spacing-fixed-12)] m-[0] [font-size:var(--text-md)]">
+            <dl className="move-facts display-grid grid-cols-[max-content_minmax(0,_1fr)] gap-[theme(--spacing-fixed-4)_theme(--spacing-fixed-12)] m-[0] [font-size:var(--text-md)]">
               {test.expected && (
                 <>
                   <dt>{t("Bisher", "Before")}</dt>
@@ -265,7 +286,7 @@ export function SftpBackup({ onError, onChange }: { onError: (message: string) =
               </dd>
             </dl>
             <div className="move-inline flex-wrap items-center mt-fixed-4">
-              <button type="button" className={`button ${test.state === "changed" ? "danger" : "primary"}`} disabled={!!busy} onClick={() => void trust(test.fingerprint)}>
+              <button type="button" className={`button ${test.state === "changed" ? "danger" : "primary"}`} disabled={!!busy} onClick={() => trust(test.fingerprint)}>
                 {test.state === "changed" ? t("Neuen Schlüssel annehmen", "Accept the new key") : t("Schlüssel vertrauen", "Trust this key")}
               </button>
               <button type="button" className="button" onClick={() => setTest(null)}>
@@ -281,10 +302,10 @@ export function SftpBackup({ onError, onChange }: { onError: (message: string) =
         className="setting-row wide move-form sftp-form"
         onSubmit={(e) => {
           e.preventDefault();
-          void save();
+          return save();
         }}
       >
-        <div className="sftp-grid [display:grid] gap-[theme(--spacing-fixed-8)_theme(--spacing-fixed-12)] max-w-fixed-480">
+        <div className="sftp-grid display-grid gap-[theme(--spacing-fixed-8)_theme(--spacing-fixed-12)] max-w-fixed-480">
           <label>
             {t("Server", "Server")}
             <input value={form.host} onChange={(e) => set({ host: e.currentTarget.value })} placeholder="backup.example.org" required autoComplete="off" spellCheck={false} />
@@ -299,7 +320,10 @@ export function SftpBackup({ onError, onChange }: { onError: (message: string) =
           </label>
           <label>
             {t("Anmeldung", "Sign-in")}
-            <Select value={form.auth} onChange={(e) => set({ auth: e.currentTarget.value as SftpSettings["auth"] })}>
+            <Select value={form.auth} onChange={(e) => {
+              const auth = e.currentTarget.value;
+              if (auth === "password" || auth === "key") set({ auth });
+            }}>
               <option value="password">{t("Passwort", "Password")}</option>
               <option value="key">{t("Privater Schlüssel", "Private key")}</option>
             </Select>
@@ -344,7 +368,7 @@ export function SftpBackup({ onError, onChange }: { onError: (message: string) =
             </label>
           </>
         )}
-        <div className="sftp-grid [display:grid] gap-[theme(--spacing-fixed-8)_theme(--spacing-fixed-12)] max-w-fixed-480">
+        <div className="sftp-grid display-grid gap-[theme(--spacing-fixed-8)_theme(--spacing-fixed-12)] max-w-fixed-480">
           <label>
             {t("Ordner auf dem Server", "Folder on the server")}
             <input value={form.directory} onChange={(e) => set({ directory: e.currentTarget.value })} placeholder="flowplan-backups" spellCheck={false} />
@@ -390,7 +414,7 @@ export function SftpBackup({ onError, onChange }: { onError: (message: string) =
             {busy === "save" ? t("Speichert …", "Saving …") : t("Speichern", "Save")}
           </button>
           {saved && (
-            <button type="button" className="button" disabled={!!busy} onClick={() => void check()}>
+            <button type="button" className="button" disabled={!!busy} onClick={check}>
               <PlugsConnected size={16} aria-hidden /> {busy === "test" ? t("Prüft …", "Checking …") : t("Verbindung testen", "Test connection")}
             </button>
           )}
@@ -400,11 +424,15 @@ export function SftpBackup({ onError, onChange }: { onError: (message: string) =
               className="button"
               disabled={!!busy}
               onClick={async () => {
-                if (!(await confirmDanger(t("SFTP-Ziel entfernen? Die Sicherungen auf dem Server bleiben.", "Remove the SFTP target? The backups on the server stay."), t("Entfernen", "Remove")))) return;
-                const next = await act("remove", { action: "remove" });
-                if (next) {
-                  setForm(next.settings);
-                  setTest(null);
+                try {
+                  if (!(await confirmDanger(t("SFTP-Ziel entfernen? Die Sicherungen auf dem Server bleiben.", "Remove the SFTP target? The backups on the server stay."), t("Entfernen", "Remove")))) return;
+                  const next = await act("remove", { action: "remove" });
+                  if (next) {
+                    setForm(next.settings);
+                    setTest(null);
+                  }
+                } catch (e) {
+                  onError(adminRequestError(e, t));
                 }
               }}
             >
@@ -421,30 +449,31 @@ export function SftpBackup({ onError, onChange }: { onError: (message: string) =
 // (never read here – that takes a connection).
 export function SftpSpaceRow() {
   const t = useT();
+  const [error, setError] = useState("");
   const [space, setSpace] = useState<SftpSpaceState | null | undefined>(undefined);
-  const bar = useRef<HTMLSpanElement>(null);
-  useEffect(() => {
-    let gone = false;
-    api<SftpState>("/api/admin/sftp-backup")
-      .then((next) => {
-        if (!gone) setSpace(next.settings.host ? next.status.space : undefined);
-      })
-      .catch(() => {});
-    return () => {
-      gone = true;
-    };
-  }, []);
+  const readSpace = useCallback(async (signal: AbortSignal) => {
+    try {
+      return await api<SftpState>("/api/admin/sftp-backup", undefined, {}, signal);
+    } catch (e) {
+      throw new Error(adminRequestError(e, t));
+    }
+  }, [t]);
+  useAbortableTask(readSpace, {
+    onSuccess(next) {
+      setError("");
+      setSpace(next.settings.host ? next.status.space : undefined);
+    },
+    onError: (e) => setError(e.message),
+  });
   const share = space && space.total ? Math.min(1, Math.max(0, (space.total - (space.free ?? 0)) / space.total)) : null;
-  useEffect(() => {
-    bar.current?.style.setProperty("--sftp-progress", `${Math.max(2, (share ?? 0) * 100)}%`);
-  }, [share]);
+  if (error) return <p role="alert">{error}</p>;
   if (space === undefined) return null;
   return (
     <SettingGroup id="sftp-space" title={t("SFTP-Ziel", "SFTP target")}>
       <SettingRow label={t("Platz auf dem SFTP-Ziel", "Space on the SFTP target")} description={<SpaceText space={space} />}>
         {share !== null && (
           <span
-            ref={bar}
+            ref={(bar) => bar?.style.setProperty("--sftp-progress", `${Math.max(2, share * 100)}%`)}
             className="admin-usage-bar block rounded-[theme(--spacing-fixed-999)] [background:var(--hover)] overflow-hidden sftp-bar sftp-space-bar max-w-full"
             role="meter"
             aria-label={t("Belegt auf dem SFTP-Ziel", "Used on the SFTP target")}

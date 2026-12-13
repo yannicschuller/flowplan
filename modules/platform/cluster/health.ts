@@ -10,6 +10,7 @@
 //   (modules/platform/cluster/runtime.ts).
 import { one } from "../db";
 import { registeredDataSteps } from "../data-steps-registry";
+import { errorText } from "../error-message";
 import { clusterMode } from "./config";
 import { redis } from "./bus";
 import { shuttingDown } from "./runtime";
@@ -17,7 +18,7 @@ import { bucketFetch, storageConfig } from "@/modules/platform/storage";
 
 export type Check = { ok: boolean; ms: number; error?: string };
 
-async function timed(fn: () => Promise<unknown>, timeoutMs = 3000): Promise<Check> {
+async function timed<T>(fn: () => Promise<T>, timeoutMs = 3000): Promise<Check> {
   const start = performance.now();
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
@@ -29,7 +30,7 @@ async function timed(fn: () => Promise<unknown>, timeoutMs = 3000): Promise<Chec
     ]);
     return { ok: true, ms: Math.round(performance.now() - start) };
   } catch (error) {
-    return { ok: false, ms: Math.round(performance.now() - start), error: String((error as Error)?.message || error).slice(0, 200) };
+    return { ok: false, ms: Math.round(performance.now() - start), error: errorText(error).slice(0, 200) };
   } finally {
     clearTimeout(timer);
   }
@@ -72,7 +73,7 @@ export function readinessRequires(env: Record<string, string | undefined> = proc
 // replacing working ones). Failed data steps are tried again at most once
 // a minute; the database's schema must be at least this version's
 // (FLOWPLAN_PG_SCHEMA_AUTO=off leaves it to the migration Job).
-const retry = globalThis as unknown as { flowplanStepRetry?: number };
+const retry: typeof globalThis & { flowplanStepRetry?: number } = globalThis;
 export async function checkOpening(now = Date.now()): Promise<Check> {
   const start = performance.now();
   const ms = () => Math.round(performance.now() - start);
@@ -90,7 +91,7 @@ export async function checkOpening(now = Date.now()): Promise<Check> {
   if (failed.size) {
     if (now - (retry.flowplanStepRetry ?? 0) > 60_000) {
       retry.flowplanStepRetry = now;
-      void runDataSteps([...failed.keys()]).catch(() => {});
+      runDataSteps([...failed.keys()]).catch(() => console.error("Data step retry failed"));
     }
     const [name, error] = [...failed.entries()][0];
     return { ok: false, ms: ms(), error: `data step ${name} failed: ${error}` };
@@ -107,7 +108,7 @@ export async function readiness() {
   const checks: Record<string, Check> = {};
   // While the opening steps run, a query would only wait for them: the
   // database is checked once they are done.
-  checks.opening = await checkOpening().catch((error) => ({ ok: false, ms: 0, error: String((error as Error)?.message || error).slice(0, 200) }));
+  checks.opening = await checkOpening().catch((error) => ({ ok: false, ms: 0, error: errorText(error).slice(0, 200) }));
   const { openingState } = await import("../db-driver");
   if (openingState().state === "done" || openingState().state === "failed") checks.database = await checkDatabase();
   if (clusterMode()) {

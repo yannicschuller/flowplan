@@ -6,7 +6,8 @@
 // whoever reads the page (modules/documents/query-block-server.ts), with their own rights.
 //
 // This module is shared by the server (sanitizer, evaluation) and the
-// browser (the block's settings): no dependencies.
+// browser (the block's settings).
+import { z } from "zod";
 
 export const QUERY_BLOCK_VERSION = 1;
 // What one page of the block shows; "Mehr anzeigen" adds another one, up
@@ -106,15 +107,29 @@ export function defaultQueryConfig(mode: "items" | "tasks" = "items"): QueryBloc
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
-const isObject = (value: unknown): value is Record<string, unknown> => !!value && typeof value === "object" && !Array.isArray(value);
-const oneOf = <T extends string>(list: readonly T[], value: unknown, fallback: T): T => (list.includes(value as T) ? (value as T) : fallback);
+const queryJson = z.string().max(QUERY_CONFIG_MAX * 2);
+const queryInput = z.transform((raw) => {
+  if (z.util.isObject(raw)) return raw;
+  const text = queryJson.safeParse(raw);
+  if (!text.success) return {};
+  try {
+    const data: z.JSONType = JSON.parse(text.data);
+    return z.util.isObject(data) ? data : {};
+  } catch {
+    return {};
+  }
+});
+const oneOf = <T extends string | number, V>(list: readonly T[], value: V, fallback: T): T => list.find((entry) => Object.is(entry, value)) ?? fallback;
+const textField = z.string().catch("");
+const controls = /(?=\p{ASCII})\p{Cc}/gu;
 // Plain text on one line, without control characters, within a length.
-const line = (value: unknown, max: number) =>
-  typeof value === "string" ? value.replace(/[\u0000-\u001f\u007f]/g, " ").replace(/\s+/g, " ").trim().slice(0, max) : "";
+const line = (value: Parameters<typeof textField.parse>[0], max: number) =>
+  textField.parse(value).replace(controls, " ").replace(/\s+/g, " ").trim().slice(0, max);
 // A property column, sort or group: "prop:<name>".
-const propKey = (value: unknown) => {
-  if (typeof value !== "string" || !value.startsWith("prop:")) return null;
-  const name = line(value.slice(5), 120);
+const propKey = (value: Parameters<typeof textField.parse>[0]) => {
+  const text = textField.parse(value);
+  if (!text.startsWith("prop:")) return null;
+  const name = line(text.slice(5), 120);
   return name ? `prop:${name}` : null;
 };
 export const isPropKey = (key: string) => key.startsWith("prop:");
@@ -122,47 +137,44 @@ export const propName = (key: string) => key.slice(5);
 
 // Any stored or sent value as a valid configuration: unknown fields are
 // dropped, wrong values become the defaults. Never throws.
-export function normalizeQueryConfig(raw: unknown): QueryBlockConfig {
-  let data: unknown = raw;
-  if (typeof raw === "string") {
-    try {
-      data = raw.length <= QUERY_CONFIG_MAX * 2 ? JSON.parse(raw) : null;
-    } catch {
-      data = null;
-    }
-  }
-  const input = isObject(data) ? data : {};
+export function normalizeQueryConfig(raw: z.input<typeof queryInput>): QueryBlockConfig {
+  const input = queryInput.parse(raw);
   const mode = input.mode === "tasks" ? "tasks" : "items";
   const base = defaultQueryConfig(mode);
-  const t = isObject(input.tasks) ? input.tasks : {};
+  const t = z.util.isObject(input.tasks) ? input.tasks : {};
   const columns = Array.isArray(input.columns)
-    ? [...new Set(input.columns.map((c) => ((QUERY_BUILTIN_COLUMNS as readonly unknown[]).includes(c) ? (c as string) : propKey(c))).filter((c): c is string => !!c))].slice(0, QUERY_COLUMNS_MAX)
+    ? [...new Set(input.columns.map((c) => QUERY_BUILTIN_COLUMNS.find((column) => column === c) ?? propKey(c)).filter((c): c is string => !!c))].slice(0, QUERY_COLUMNS_MAX)
     : base.columns;
-  const sortable = mode === "items" ? (QUERY_ITEM_SORTS as readonly string[]) : (QUERY_TASK_SORTS as readonly string[]);
-  const groupable = mode === "items" ? (QUERY_ITEM_GROUPS as readonly string[]) : (QUERY_TASK_GROUPS as readonly string[]);
-  const sort = sortable.includes(input.sort as string) ? (input.sort as string) : (mode === "items" && propKey(input.sort)) || base.sort;
-  const group = groupable.includes(input.group as string) ? (input.group as string) : (mode === "items" && propKey(input.group)) || base.group;
-  const assignee = typeof t.assignee === "string" && (["any", "me", "none"].includes(t.assignee) || UUID.test(t.assignee)) ? t.assignee.toLowerCase() : DEFAULT_TASK_FILTER.assignee;
+  const sortable = mode === "items" ? QUERY_ITEM_SORTS : QUERY_TASK_SORTS;
+  const groupable = mode === "items" ? QUERY_ITEM_GROUPS : QUERY_TASK_GROUPS;
+  const sort = sortable.find((entry) => entry === input.sort) ?? ((mode === "items" && propKey(input.sort)) || base.sort);
+  const group = groupable.find((entry) => entry === input.group) ?? ((mode === "items" && propKey(input.group)) || base.group);
+  const assigned = textField.parse(t.assignee);
+  const assignee = ["any", "me", "none"].includes(assigned) || UUID.test(assigned) ? assigned.toLowerCase() : DEFAULT_TASK_FILTER.assignee;
   const scope = oneOf(QUERY_TASK_SCOPES, t.scope, "workspace");
-  const scopeId = (scope === "space" || scope === "page") && typeof t.scopeId === "string" && UUID.test(t.scopeId) ? t.scopeId.toLowerCase() : "";
+  const target = textField.parse(t.scopeId);
+  const scopeId = (scope === "space" || scope === "page") && UUID.test(target) ? target.toLowerCase() : "";
+  const collection = textField.parse(input.collection);
+  const from = textField.parse(t.from);
+  const to = textField.parse(t.to);
   return {
     v: QUERY_BLOCK_VERSION,
     mode,
     title: line(input.title, 120),
     source: input.source === "collection" ? "collection" : "filter",
-    collection: typeof input.collection === "string" && UUID.test(input.collection) ? input.collection.toLowerCase() : "",
-    query: typeof input.query === "string" ? input.query.replace(/[\u0000-\u001f\u007f]/g, " ").trim().slice(0, QUERY_TEXT_MAX) : "",
+    collection: UUID.test(collection) ? collection.toLowerCase() : "",
+    query: textField.parse(input.query).replace(controls, " ").trim().slice(0, QUERY_TEXT_MAX),
     display: oneOf(QUERY_DISPLAYS, input.display, "list"),
     columns,
     sort,
     dir: input.dir === "asc" || input.dir === "desc" ? input.dir : base.dir,
     group,
-    limit: (QUERY_LIMITS as readonly unknown[]).includes(input.limit) ? (input.limit as QueryBlockConfig["limit"]) : 10,
+    limit: oneOf(QUERY_LIMITS, input.limit, 10),
     tasks: {
       status: oneOf(QUERY_TASK_STATUS, t.status, "open"),
       due: oneOf(QUERY_TASK_DUE, t.due, "any"),
-      from: typeof t.from === "string" && ISO_DAY.test(t.from) ? t.from : "",
-      to: typeof t.to === "string" && ISO_DAY.test(t.to) ? t.to : "",
+      from: ISO_DAY.test(from) ? from : "",
+      to: ISO_DAY.test(to) ? to : "",
       tag: line(t.tag, 200),
       assignee,
       // A space or page not chosen yet: the whole workspace until it is (modules/documents/query-block-server.ts).

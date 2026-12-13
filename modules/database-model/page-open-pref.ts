@@ -8,7 +8,7 @@ export const DEFAULT_PAGE_OPEN: PageOpenPref = "full";
 export const pageOpenSchema = z.enum(PAGE_OPEN_PREFS);
 
 // What a stored value means: anything unknown is the default.
-export function pageOpenOf(value: unknown): PageOpenPref {
+export function pageOpenOf(value: Parameters<typeof pageOpenSchema.parse>[0]): PageOpenPref {
   return value === "center" || value === "side" ? value : DEFAULT_PAGE_OPEN;
 }
 

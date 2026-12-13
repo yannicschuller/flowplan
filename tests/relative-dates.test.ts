@@ -178,7 +178,7 @@ test("relative predicates are typed, reject empty dates for both operators and r
     ),
     false,
   );
-  const row = {
+  const row: Row = {
     id: "r",
     page_id: "p",
     created_at: "",
@@ -188,7 +188,7 @@ test("relative predicates are typed, reject empty dates for both operators and r
     version: 1,
     cells: { title: "Alpha", date: "2026-03-28" },
     position: 0,
-  } as Row;
+  };
   assert.equal(
     queryRows([row], fields, { ...view, filterGroup: tree }, "", {}, {}, before)
       .length,
@@ -256,7 +256,7 @@ const owner = await user("owner"),
   wid = await createWorkspace(owner.id, "Relative dates"),
   boot = await bootstrap(owner, wid);
 await run("INSERT INTO members VALUES(?,?,?)", wid, viewer.id, "viewer");
-const act = async (body: Record<string, unknown>, as = owner): Promise<any> =>
+const act = async <Input extends { action: string }>(body: Input, as = owner): Promise<any> =>
   await command(as, body);
 test("relative settings survive copies, templates, JSON, ZIP and snapshots with rights and optimistic versions intact", async () => {
   const page = (await act({

@@ -1,5 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { z } from "zod";
+import { createdResult } from "./helpers/created-result";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -16,16 +18,17 @@ const { queueNotificationDigests } = await import("../modules/notifications/mail
 async function person(name: string): Promise<Identity> {
   const uid = id();
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${name.toLowerCase()}@example.test`);
-  return { id: uid, name, email: `${name.toLowerCase()}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" } as Identity;
+  return { id: uid, name, email: `${name.toLowerCase()}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" };
 }
 const ada = await person("Ada"),
   ben = await person("Ben");
 const wid = await createWorkspace(ada.id, "Familie");
 await run("INSERT INTO members VALUES(?,?,?)", wid, ben.id, "editor");
-const as = (user: Identity) => async (b: Record<string, unknown>) => (await command(user, { workspaceId: wid, ...b })) as Record<string, unknown>;
+const as = (user: Identity) => <Input extends { action: string }>(b: Input) => command(user, { workspaceId: wid, ...b });
+const preferences = z.record(z.string(), z.object({ email: z.boolean() }));
 const space = (await bootstrap(ada, wid)).spaces[0].id;
 // Ada creates the page and so follows it.
-const page = String((await as(ada)({ action: "page.create", spaceId: space, title: "Einkauf", kind: "document" })).id);
+const page = String(createdResult(await as(ada)({ action: "page.create", spaceId: space, title: "Einkauf", kind: "document" })).id);
 const later = (minutes: number) => Date.now() + minutes * 60_000;
 
 test("by default, changes on followed pages reach the inbox only", async () => {
@@ -42,7 +45,7 @@ test("by default, changes on followed pages reach the inbox only", async () => {
   await queueNotificationDigests(later(30));
   assert.equal((await all("SELECT 1 FROM mail_queue WHERE recipient=?", ada.email)).length, 1);
   // Back to the defaults.
-  const reset = (await as(ada)({ action: "notification.reset" })) as Record<string, { email: boolean }>;
+  const reset = preferences.parse(await as(ada)({ action: "notification.reset" }));
   assert.equal(reset.change.email, false);
   assert.equal(await one("SELECT 1 FROM notification_prefs WHERE user_id=?", ada.id), undefined);
 });
@@ -54,7 +57,7 @@ test("a kind turned off in the inbox does not arrive at all", async () => {
 });
 
 test("the introduction's e-mail switch keeps edits out of the e-mail", async () => {
-  const prefs = (await as(ben)({ action: "notification.email", email: true })) as Record<string, { email: boolean }>;
+  const prefs = preferences.parse(await as(ben)({ action: "notification.email", email: true }));
   assert.equal(prefs.mention.email, true);
   assert.equal(prefs.change.email, false);
   assert.equal(prefs.automation.email, false);

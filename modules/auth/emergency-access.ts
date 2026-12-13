@@ -25,8 +25,9 @@
 // Timers: the end of the waiting period is stored (grant_at) and applied
 // when anything reads the link (settle) as well as by the worker every few
 // minutes, so a restart never loses or delays a grant.
+import type { CommandRunner } from "@/modules/platform/command-runner";
 import { z } from "zod";
-import { and, asc, eq, gt, inArray, isNotNull, isNull, lte, ne, notLike, or, sql } from "drizzle-orm";
+import { and, asc, eq, getTableColumns, gt, inArray, isNotNull, isNull, lte, ne, notLike, or, sql } from "drizzle-orm";
 import { all, audit, id, lockFor, nowText, one, transaction } from "@/modules/platform/db";
 import { changes, orm } from "@/modules/platform/orm";
 import { e2eeIdentitiesTable } from "@/modules/auth/db-schema/e2ee-identities";
@@ -84,7 +85,7 @@ export type EmergencyLink = {
   reminded: number;
   keys_released: number;
 };
-type Person = { id: string; name: string; email: string; disabled: number; created_at: string };
+type Person = Pick<typeof usersTable.$inferSelect, "id" | "name" | "email" | "disabled" | "created_at">;
 
 const ec = emergencyContactsTable,
   ek = emergencyKeysTable,
@@ -93,11 +94,11 @@ const ec = emergencyContactsTable,
   ident = e2eeIdentitiesTable;
 const personColumns = { id: u.id, name: u.name, email: u.email, disabled: u.disabled, created_at: u.created_at };
 const uuid = z.string().uuid();
-const person = async (userId: string) => ((await orm.select(personColumns).from(u).where(eq(u.id, userId)).limit(1)) as Person[])[0];
+const person = async (userId: string) => (await orm.select(personColumns).from(u).where(eq(u.id, userId)).limit(1))[0];
 // Every column of the link: the rows stay inside this module (EmergencyLink).
 const links = async (where: ReturnType<typeof and>, ordered = false) => {
-  const query = orm.select().from(ec).where(where);
-  return (await (ordered ? query.orderBy(asc(ec.created_at), asc(ec.id)) : query)) as unknown as EmergencyLink[];
+  const query = orm.select({ ...getTableColumns(ec), status: sql<EmergencyStatus>`${ec.status}` }).from(ec).where(where);
+  return await (ordered ? query.orderBy(asc(ec.created_at), asc(ec.id)) : query);
 };
 const linkRow = async (linkId: string) => (await links(eq(ec.id, linkId)))[0];
 const publicKeyOf = async (userId: string) => (await orm.select({ public_key: ident.public_key }).from(ident).where(eq(ident.user_id, userId)).limit(1))[0];
@@ -219,7 +220,13 @@ export async function emergencySpaces(holderId: string) {
     holderId,
   );
 }
-const holderIdentity = (holder: Person): Identity => ({ ...holder, groups: [], isAdmin: false });
+const holderIdentity = (holder: Person): Identity => ({
+  ...holder,
+  disabled: holder.disabled ?? 0,
+  created_at: holder.created_at ?? "",
+  groups: [],
+  isAdmin: false,
+});
 
 // Pages of those spaces the holder may read, without journals behind a PIN
 // (whether or not the holder entered it lately) and what is below them.
@@ -283,7 +290,7 @@ export async function emergencyContent(user: Identity, linkId: string): Promise<
     })),
     pages: pages.map((p) => ({
       id: p.id,
-      spaceId: p.space_id as string,
+      spaceId: p.space_id,
       parentId: p.parent_id,
       title: p.title,
       titleCipher: p.title_cipher ?? null,
@@ -385,12 +392,12 @@ export async function emergencyOverview(user: Identity, now = Date.now()): Promi
   for (const l of mineOrForMe)
     for (const uid of [l.holder_id, l.contact_id])
       if (!people.has(uid)) {
-        const [p] = (await orm
+        const [p] = await orm
           .select({ ...personColumns, public_key: ident.public_key })
           .from(u)
           .leftJoin(ident, eq(ident.user_id, u.id))
           .where(eq(u.id, uid))
-          .limit(1)) as (Person & { public_key: string | null })[];
+          .limit(1);
         if (p) people.set(uid, p);
       }
   const common = (l: EmergencyLink) => {
@@ -483,17 +490,17 @@ const designateInput = z.object({
   waitDays: z
     .number()
     .int()
-    .refine((d) => (EMERGENCY_WAIT_DAYS as readonly number[]).includes(d), "Ungültige Eingabe.")
+    .refine((d) => EMERGENCY_WAIT_DAYS.some((days) => days === d), "Ungültige Eingabe.")
     .default(EMERGENCY_DEFAULT_WAIT),
   accessDays: z
     .number()
     .int()
-    .refine((d) => (EMERGENCY_ACCESS_DAYS as readonly number[]).includes(d), "Ungültige Eingabe.")
+    .refine((d) => EMERGENCY_ACCESS_DAYS.some((days) => days === d), "Ungültige Eingabe.")
     .nullable()
     .default(null),
 });
 
-export async function emergencyCommand(user: Identity, action: string, b: Record<string, unknown>): Promise<unknown> {
+export async function emergencyCommand(user: Identity, action: string, b: Parameters<CommandRunner>[1]) {
   requireSession(user);
   const now = Date.now();
   // Ending something never needs the feature: the holder can always remove,
@@ -589,15 +596,15 @@ export async function emergencyCommand(user: Identity, action: string, b: Record
   throw new HttpError(400, "Unbekannte Aktion.");
 }
 
-async function designate(user: Identity, b: Record<string, unknown>, now: number) {
+async function designate(user: Identity, b: Parameters<CommandRunner>[1], now: number) {
   const data = designateInput.parse(b);
   if (!allow(`emergency-designate:${user.id}`, 10, HOUR)) throw new HttpError(429, "Zu viele Anfragen in kurzer Zeit. Bitte später erneut versuchen.");
   await lockFor(`emergency-holder:${user.id}`);
-  const matches = (await orm
+  const matches = await orm
     .select(personColumns)
     .from(u)
     .where(and(sql`lower(${u.email}) = lower(${data.email})`, eq(u.disabled, 0), isNull(u.demo_until), notLike(u.subject, "deleted:%")))
-    .limit(2)) as Person[];
+    .limit(2);
   // Several accounts with one address: none of them is meant for sure.
   if (matches.length !== 1) throw new HttpError(404, "Auf dieser Instanz gibt es kein Konto mit dieser E-Mail-Adresse.");
   const contact = matches[0];
@@ -646,7 +653,7 @@ const keysInput = z.object({
   publicKey: z.string().max(100),
   keys: z.array(z.object({ spaceId: uuid, version: z.number().int().min(1), sealed: sealedKey })).min(1).max(1000),
 });
-async function storeKeys(user: Identity, link: EmergencyLink, b: Record<string, unknown>, now: number) {
+async function storeKeys(user: Identity, link: EmergencyLink, b: Parameters<CommandRunner>[1], now: number) {
   const data = keysInput.parse(b);
   const identity = await publicKeyOf(link.contact_id);
   if (!identity) throw new HttpError(409, "Diese Person hat die Verschlüsselung noch nicht eingerichtet.");
@@ -685,8 +692,8 @@ async function storeKeys(user: Identity, link: EmergencyLink, b: Record<string, 
 // shortly before (say, after an account takeover) is not let in faster than
 // a request of theirs would be. The reason is in the activity log
 // ("deadman:<switch>"); the holder can end each access as usual.
-export async function grantForInactivity(holderId: string, switchId: string, now = Date.now()) {
-  if (!(await emergencyEnabled())) return [] as string[];
+export async function grantForInactivity(holderId: string, switchId: string, now = Date.now()): Promise<string[]> {
+  if (!(await emergencyEnabled())) return [];
   const holder = await person(holderId);
   if (!holder) return [];
   const names: string[] = [];
@@ -840,7 +847,7 @@ export async function processEmergency(now = Date.now()) {
   return changed;
 }
 
-const runtime = globalThis as unknown as { flowplanEmergencyTimer?: ReturnType<typeof setInterval> };
+const runtime: typeof globalThis & { flowplanEmergencyTimer?: ReturnType<typeof setInterval> } = globalThis;
 export function startEmergencyWorker(onChanged: () => void = () => {}) {
   if (runtime.flowplanEmergencyTimer) return;
   const tick = () => leaderDuty("emergency-access", async () => {

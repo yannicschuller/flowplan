@@ -123,7 +123,7 @@ const owner = await user("owner"),
   wid = await createWorkspace(owner.id, "Feed"),
   boot = await bootstrap(owner, wid);
 await run("INSERT INTO members VALUES(?,?,?)", wid, viewer.id, "viewer");
-const act = async (body: Record<string, unknown>, as = owner): Promise<any> =>
+const act = async <Input extends { action: string }>(body: Input, as = owner): Promise<any> =>
   await command(as, body);
 async function fixture() {
   const page = (await act({
@@ -168,13 +168,17 @@ test("API previews prefer canonical documents, respect page permissions and neve
   const count = async () =>
     (await one<{ n: number }>("SELECT COUNT(*) n FROM row_documents"))!.n;
   const before = await count();
-  const data = (await pageData(viewer, page)) as any;
+  const data = await pageData(viewer, page);
+  assert.ok("database" in data);
+  const canonicalPreview = data.rows.find((r: Row) => r.id === row)?.preview;
+  const legacyPreview = data.rows.find((r: Row) => r.id === legacy)?.preview;
+  assert.ok(canonicalPreview && legacyPreview);
   assert.match(
-    data.rows.find((r: Row) => r.id === row).preview.html,
+    canonicalPreview.html,
     /Canonical document/,
   );
   assert.doesNotMatch(
-    data.rows.find((r: Row) => r.id === legacy).preview.html,
+    legacyPreview.html,
     /onerror/,
   );
   assert.equal(await count(), before);
@@ -197,9 +201,11 @@ test("API previews prefer canonical documents, respect page permissions and neve
 test("feed preferences, rich previews, property visibility and contents survive copies, templates, ZIP and snapshots", async () => {
   const { page } = await fixture();
   const check = async (target: string) => {
-    const d = (await pageData(owner, target)) as any;
+    const d = await pageData(owner, target);
+    assert.ok("database" in d);
     assert.deepEqual(d.database.views[0].feed, view.feed);
     assert.deepEqual(d.database.views[0].hiddenFields, ["status"]);
+    assert.ok(d.rows[0].preview);
     assert.equal(d.rows[0].preview.text, "Canonical document Searchable body");
   };
   await act({ action: "page.snapshot", pageId: page });
@@ -243,7 +249,7 @@ test("feed preferences, rich previews, property visibility and contents survive 
 
 test("previews come from a cache keyed by the source and are copies", () => {
   const first = documentPreview("<p>Gleich</p>");
-  (first as { text: string }).text = "verändert";
+  first.text = "verändert";
   assert.equal(documentPreview("<p>Gleich</p>").text, "Gleich");
   assert.notEqual(documentPreview(""), documentPreview(""));
   assert.deepEqual(documentPreview(""), documentPreview(""));

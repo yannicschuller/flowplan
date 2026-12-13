@@ -1,3 +1,4 @@
+import type { Editor } from "@tiptap/core";
 import { test, expect, type Page } from "@playwright/test";
 
 // #307: in the iPad app, writing a note with the docked on-screen keyboard,
@@ -41,7 +42,8 @@ async function fakeIosKeyboard(page: Page) {
     const innerHeight = Object.getOwnPropertyDescriptor(window, "innerHeight") ?? Object.getOwnPropertyDescriptor(Window.prototype, "innerHeight");
     const fullHeight = () => (innerHeight?.get ? innerHeight.get.call(window) : document.documentElement.clientHeight);
     Object.defineProperty(window, "innerHeight", { configurable: true, get: () => fullHeight() - (state.height === null ? 0 : state.offsetTop) });
-    (window as unknown as { __keyboard: (height: number, offsetTop?: number) => void }).__keyboard = (height, offsetTop = 0) => {
+    const w: Window & { __keyboard?: (height: number, offsetTop?: number) => void } = window;
+    w.__keyboard = (height, offsetTop = 0) => {
       state.height = height ? fullHeight() - height : null;
       state.offsetTop = height ? offsetTop : 0;
       target.dispatchEvent(new Event("resize"));
@@ -50,7 +52,11 @@ async function fakeIosKeyboard(page: Page) {
   });
 }
 const keyboard = (page: Page, height: number, offsetTop = 0) =>
-  page.evaluate(([h, o]) => (window as unknown as { __keyboard: (h: number, o: number) => void }).__keyboard(h, o), [height, offsetTop] as const);
+  page.evaluate(([h, o]) => {
+    const w: Window & { __keyboard?: (h: number, o: number) => void } = window;
+    if (w.__keyboard === undefined) throw new Error("Missing __keyboard");
+    return w.__keyboard(h, o);
+  }, [height, offsetTop] as const);
 
 // The visible area, the top bar and the caret's line (the block it is in, so
 // an empty new line counts too), in the page's coordinates.
@@ -59,7 +65,7 @@ const geometry = (page: Page) =>
     const vv = window.visualViewport!;
     const bar = document.querySelector(".topbar")!.getBoundingClientRect();
     const node = window.getSelection()!.focusNode!;
-    const line = (node.nodeType === 1 ? (node as Element) : node.parentElement!).closest("p, li, h1, h2, h3")!.getBoundingClientRect();
+    const line = (node instanceof Element ? node : node.parentElement!).closest("p, li, h1, h2, h3")!.getBoundingClientRect();
     return { visibleTop: vv.offsetTop, visibleEnd: vv.offsetTop + vv.height, barTop: bar.top, barBottom: bar.bottom, lineTop: line.top, lineBottom: line.bottom };
   });
 
@@ -125,9 +131,8 @@ test("iPad: with the keyboard open the top bar stays in view while typing new bl
   // The caret going to a line the bar now covers (arrow keys, a search hit):
   // the pane brings it out from under the bar.
   const hidden = await page.evaluate(() => {
-    const dom = document.querySelector(".page-layout .ProseMirror") as HTMLElement & {
-      editor: { view: { posAtDOM: (node: Node, offset: number) => number }; chain: () => { setTextSelection: (pos: number) => { scrollIntoView: () => { run: () => boolean } } } };
-    };
+    const dom: (Element & { editor?: Editor }) | null = document.querySelector(".page-layout .ProseMirror");
+    if (!dom) throw new Error("Missing ProseMirror root");
     const vv = window.visualViewport!;
     const barBottom = document.querySelector(".topbar")!.getBoundingClientRect().bottom;
     const line = [...dom.querySelectorAll("p")].find((p) => {
@@ -135,6 +140,7 @@ test("iPad: with the keyboard open the top bar stays in view while typing new bl
       return r.top >= vv.offsetTop && r.top < barBottom - 10;
     });
     if (!line) return null;
+    if (!dom.editor) throw new Error("Missing ProseMirror editor");
     dom.editor.chain().setTextSelection(dom.editor.view.posAtDOM(line, 0) + 1).scrollIntoView().run();
     return line.textContent;
   });
@@ -156,7 +162,12 @@ test("iPad: with the keyboard open the top bar stays in view while typing new bl
   await expectVisibleLine("the first line below the bar");
 
   // The keyboard goes: the bar is back in its place.
-  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+  await page.evaluate(() => {
+    const active: (Element & { blur?(): void }) | null = document.activeElement;
+    if (active === null) return;
+    if (active.blur === undefined) throw new TypeError("Active element cannot blur");
+    return active.blur();
+  });
   await keyboard(page, 0);
   await expect(page.locator(".app-shell")).not.toHaveClass(/keyboard-open/);
   await expect.poll(async () => (await bar.boundingBox())!.y).toBe(before.y);
@@ -187,7 +198,7 @@ test.describe("the saving state", () => {
     type Sample = { text: string; iconLeft: number; textRight: number };
     await page.evaluate(() => {
       const seen: Sample[] = [];
-      (window as unknown as { __seen: Sample[] }).__seen = seen;
+      Object.assign(window, { __seen: seen });
       const sample = () => {
         const shown = document.querySelector(".topbar .save-status > span:not(.cross-fade-out)");
         const icon = shown?.querySelector("svg")?.getBoundingClientRect();
@@ -201,10 +212,18 @@ test.describe("the saving state", () => {
     });
     await editor.click();
     await page.keyboard.type("Etwas Text");
-    await expect.poll(() => page.evaluate(() => new Set((window as unknown as { __seen: Sample[] }).__seen.map((s) => s.text)).size)).toBeGreaterThan(1);
+    await expect.poll(() => page.evaluate(() => {
+      const w: Window & { __seen?: Sample[] } = window;
+      if (w.__seen === undefined) throw new Error("Missing __seen");
+      return new Set(w.__seen.map((s) => s.text)).size;
+    })).toBeGreaterThan(1);
     await expect(status).toContainText("Gespeichert", { timeout: 15_000 });
     await page.waitForTimeout(400);
-    const seen = await page.evaluate(() => (window as unknown as { __seen: Sample[] }).__seen);
+    const seen = await page.evaluate(() => {
+      const w: Window & { __seen?: Sample[] } = window;
+      if (w.__seen === undefined) throw new Error("Missing __seen");
+      return w.__seen;
+    });
     const states = [...new Set(seen.map((s) => `${s.text} @ ${s.iconLeft}`))];
     expect(new Set(seen.map((s) => s.iconLeft)).size, states.join(" | ")).toBe(1);
     expect(seen.every((s) => s.textRight <= s.iconLeft)).toBe(true);

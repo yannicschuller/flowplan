@@ -1,10 +1,12 @@
 "use client";
+import { useLayoutSync, useSubscription } from "@/modules/ui/ui/effects";
+import { errorMessage } from "@/modules/platform/error-message";
 // An ordinary form for the person answering it: questions with conditions,
 // text blocks, pages with a progress bar, and – for signed-in people – a
 // draft to continue later (form-draft.tsx). Also the parts surveys share:
 // the thank-you screen (placeholders, redirect), the page flow and the
 // buttons under a page.
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { useHydrated } from "@tanstack/react-router";
 import { DraftControls, type Draft } from "./form-draft";
 import { ArrowLeft, ArrowRight, Check } from "@phosphor-icons/react";
@@ -13,7 +15,7 @@ import FormQuestions from "./form-questions";
 import type { SuggestSource } from "./form-suggest-input";
 import { formItems, formLogicItems, validateFormValues, type FormConfig, type FormItem } from "@/modules/database-model/form-settings";
 import { answersByName, evaluateLogic, fillPlaceholders, logicPages, redirectTarget } from "@/modules/database-model/form-logic";
-import type { Field } from "@/modules/shared/types";
+import type { Field, Row } from "@/modules/shared/types";
 import { cn } from "@/modules/ui/cn";
 import { DONE_CHECK, NAV, PROGRESS, PROGRESS_BAR, STEP, SURVEY_TEXT, SURVEY_TEXT_BODY, WELCOME, WELCOME_TITLE } from "./survey-parts";
 
@@ -37,7 +39,7 @@ function focusFirstError(root: HTMLElement | null) {
 export function useFocusFirstError() {
   const root = useRef<HTMLFormElement>(null);
   const [attempt, setAttempt] = useState(0);
-  useEffect(() => {
+  useLayoutSync(() => {
     if (attempt) focusFirstError(root.current);
   }, [attempt]);
   return { root, failed: () => setAttempt((n) => n + 1) };
@@ -60,7 +62,7 @@ export function FormThanks({
   title: string;
   message: string;
   fields: Field[];
-  values: Record<string, unknown>;
+  values: Row["cells"];
   redirect?: { url: string; delay: number };
   preview?: boolean;
   heading?: "h2" | "h3";
@@ -70,9 +72,8 @@ export function FormThanks({
   const answer = useMemo(() => answersByName(fields, values), [fields, values]);
   const target = redirect?.url ? redirectTarget(redirect.url, answer) : null;
   const delay = redirect?.delay ?? 3;
-  useEffect(() => {
-    if (!target || preview) return;
-    const timer = setTimeout(() => location.assign(target), delay * 1000);
+  useSubscription(() => {
+    const timer = target && !preview ? setTimeout(() => location.assign(target), delay * 1000) : undefined;
     return () => clearTimeout(timer);
   }, [target, delay, preview]);
   const Heading = heading;
@@ -83,7 +84,7 @@ export function FormThanks({
           <Check weight="bold" />
         </span>
       ) : (
-        <Check className="h-10 w-10" />
+        <Check className="size-10" />
       )}
       <Heading className={survey && heading === "h2" ? WELCOME_TITLE : undefined}>{fillPlaceholders(title, answer)}</Heading>
       {message && <p className="whitespace-pre-wrap">{fillPlaceholders(message, answer)}</p>}
@@ -166,7 +167,7 @@ export function FlowNav({
   );
 }
 
-function useFormPages(fields: Field[], config: FormConfig, values: Record<string, unknown>, internal: boolean) {
+function useFormPages(fields: Field[], config: FormConfig, values: Row["cells"], internal: boolean) {
   const items = useMemo(() => formItems(fields, config, internal), [fields, config, internal]);
   const logic = evaluateLogic(formLogicItems(items), values);
   const pages = logicPages(items, logic).map((p) => ({ key: p.brk?.id ?? "", title: p.brk?.kind === "page" ? p.brk.title : "", items: p.shown }));
@@ -197,14 +198,14 @@ export function FormFlow({
   disabled?: boolean;
   submitLabel: string;
   // Gets the answers of shown questions; throws with a message on failure.
-  onSubmit: (values: Record<string, unknown>) => Promise<void>;
+  onSubmit: (values: Row["cells"]) => Promise<void>;
   initial?: Draft;
-  draft?: { status: string; save: (values: Record<string, unknown>, page: number) => Promise<void> };
+  draft?: { status: string; save: (values: Row["cells"], page: number) => Promise<void> };
 }) {
   // Only React can collect files and date drafts. Disable editing until it
   // takes over. The dialog method also prevents a native GET on requestSubmit().
   const hydrated = useHydrated();
-  const [values, setValues] = useState<Record<string, unknown>>(initial?.cells || {});
+  const [values, setValues] = useState<Row["cells"]>(initial?.cells || {});
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -280,7 +281,7 @@ export function FormFlow({
         try {
           await onSubmit(Object.fromEntries(Object.entries(values).filter(([key]) => !logic.hiddenFields.has(key))));
         } catch (err) {
-          setError((err as Error).message);
+          setError(errorMessage(err) ?? "");
         } finally {
           setBusy(false);
         }
@@ -303,7 +304,7 @@ export function FormFlow({
         submitLabel={submitLabel}
         onBack={() => go(at - 1)}
         draft={draft}
-        onSaveDraft={() => void draft?.save(values, at).catch(() => {})}
+        onSaveDraft={() => draft?.save(values, at).catch(() => console.error("The form draft could not be saved"))}
       />
     </form>
   );

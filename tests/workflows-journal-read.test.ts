@@ -10,6 +10,7 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Identity, Page } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-wf-journal-read-"));
 process.env.FLOWPLAN_AI_REQUESTS_PER_HOUR = "100000";
@@ -41,7 +42,7 @@ const runIt = async (pageId: string) => {
 };
 
 async function tasksDatabase(title: string, parentId?: string) {
-  const pageId = (await act({ action: "page.create", workspaceId: wid, spaceId: space, kind: "database", title, databaseKind: "empty", ...(parentId ? { parentId } : {}) })).id as string;
+  const pageId = createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: space, kind: "database", title, databaseKind: "empty", ...(!!parentId && { parentId }) })).id;
   await act({
     action: "database.update",
     pageId,
@@ -55,7 +56,7 @@ async function tasksDatabase(title: string, parentId?: string) {
   return pageId;
 }
 async function done(pageId: string, title: string, as: Identity = owner) {
-  const rowId = (await act({ action: "row.create", pageId, cells: { title, status: "Offen" } }, as)).id as string;
+  const rowId = createdResult(await act({ action: "row.create", pageId, cells: { title, status: "Offen" } }, as)).id;
   const version = (await one<{ version: number }>("SELECT version FROM rows WHERE id=?", rowId))!.version;
   await act({ action: "row.update", pageId, rowId, version, cells: { status: "Erledigt" } }, as);
   return rowId;
@@ -67,7 +68,7 @@ await done(tasks, "Emils Aufgabe", editor);
 // A private record of the owner: Emil does not see it, so his runs do not either.
 const hidden = await done(tasks, "Olgas Geheimnis");
 await act({ action: "row.access", pageId: tasks, rowId: hidden, access: "private", grants: [] });
-const journalId = (await act({ action: "page.create", workspaceId: wid, spaceId: space, title: "Journal", kind: "journal" })).id as string;
+const journalId = createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: space, title: "Journal", kind: "journal" })).id;
 const { dayId } = await rollJournal(owner, await page(journalId), today, today);
 await run("UPDATE documents SET html=?,state=? WHERE page_id=?", "<p>Langer Arbeitstag.</p>", htmlState("<p>Langer Arbeitstag.</p>"), dayId);
 // The owner's choice below the day: "Alle".
@@ -79,7 +80,7 @@ test("the catalogue lists the node; the check finds what is missing", async () =
   assert.deepEqual(spec.name, ["Journaltag lesen", "Read journal day"]);
   assert.deepEqual(spec.outputs.map((o) => o.key), ["content", "completed", "day", "date", "journal", "found"]);
   assert.match(compactCatalog(), /action\.journal\.read \[out\]/);
-  const doc = (await act({ action: "page.create", workspaceId: wid, spaceId: space, title: "Kein Journal" })).id as string;
+  const doc = createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: space, title: "Kein Journal" })).id;
   const t = node("trigger.manual", {});
   const empty = await workflow("Leer", chain(t, node("action.journal.read", { journal: "", day: "date", date: "" })), owner, false);
   assert.deepEqual(empty.issues.filter((i) => i.level === "error").map((i) => i.code).sort(), ["no_journal", "no_journal_date"]);

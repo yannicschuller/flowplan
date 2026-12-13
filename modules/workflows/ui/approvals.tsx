@@ -4,33 +4,35 @@
 // comment (also on a phone; the notification opens this page). The first
 // decision wins; a cancelled run says "no longer needed".
 import { displayDateTime } from "@/modules/shared/display-date";
-import { useCallback, useEffect, useId, useState } from "react";
+import { useInterval } from "@/modules/ui/ui/browser-effects";
+import { usePanelQuery, useQuerySession } from "@/modules/ui/ui/query-boundary";
+import { useId, useState } from "react";
 import { Check, X } from "@phosphor-icons/react";
+import type { WorkflowErrorHandler } from "./workflow-error-handler";
 import { api } from "@/modules/ui/ui/ui";
 import { StatusBadge } from "@/modules/ui/ui/form-primitives";
 import { type Approval, useStableT, type T } from "./model";
 import { cn } from "@/modules/ui/cn";
 import { FIELD, FIELD_LABEL } from "./styles";
 
-const SECTION_TITLE = cn("mx-0 mt-3.5 mb-1.5 text-md font-[650] text-muted-foreground");
+const SECTION_TITLE = cn("mx-0 mt-3.5 mb-1.5 text-md font-demibold text-muted-foreground");
 // A decision button: half the row each on a phone, a large target.
 const DECIDE = cn("button wf-phone:min-h-11 wf-phone:flex-1 wf-phone:justify-center");
 
-export function useApprovals(pageId: string, onError: (e: unknown) => void) {
-  const [approvals, setApprovals] = useState<Approval[] | null>(null);
-  const load = useCallback(async () => {
+export function useApprovals(pageId: string, onError: WorkflowErrorHandler) {
+  const session = useQuerySession();
+  const { data, refetch } = usePanelQuery(["workflow.approvals", pageId], async (signal) => {
     try {
-      setApprovals((await api<{ approvals: Approval[] }>(`/api/workflows/${pageId}/approvals`)).approvals);
-    } catch (e) {
-      onError(e);
+      return await api<{ approvals: Approval[] }>(`/api/workflows/${pageId}/approvals`, undefined, {}, signal);
+    } catch (error) {
+      if (!signal.aborted) onError(error);
+      throw error;
     }
-  }, [pageId, onError]);
-  useEffect(() => {
-    void load();
-    const timer = setInterval(() => document.visibilityState === "visible" && void load(), 10_000);
-    return () => clearInterval(timer);
-  }, [load]);
-  return { approvals, reload: load };
+  });
+  useInterval(() => {
+    if (document.visibilityState === "visible") return refetch({ cancelRefetch: false });
+  }, session ? 10_000 : null);
+  return { approvals: data?.approvals ?? null, reload: refetch };
 }
 
 const decisionText = (a: Approval, t: T) =>
@@ -44,7 +46,7 @@ const decisionText = (a: Approval, t: T) =>
           ? t("Nicht mehr nötig", "No longer needed")
           : t("Offen", "Open");
 
-export function ApprovalList({ approvals, onDecided, onOpenRun, onError }: { approvals: Approval[]; onDecided: () => void; onOpenRun: (runId: string) => void; onError: (e: unknown) => void }) {
+export function ApprovalList({ approvals, onDecided, onOpenRun, onError }: { approvals: Approval[]; onDecided: () => void; onOpenRun: (runId: string) => void; onError: WorkflowErrorHandler }) {
   const t = useStableT();
   const mine = approvals.filter((a) => a.canDecide);
   const rest = approvals.filter((a) => !a.canDecide);
@@ -63,7 +65,7 @@ export function ApprovalList({ approvals, onDecided, onOpenRun, onError }: { app
   );
 }
 
-function ApprovalCard({ approval: a, onDecided, onOpenRun, onError }: { approval: Approval; onDecided: () => void; onOpenRun: (runId: string) => void; onError: (e: unknown) => void }) {
+function ApprovalCard({ approval: a, onDecided, onOpenRun, onError }: { approval: Approval; onDecided: () => void; onOpenRun: (runId: string) => void; onError: WorkflowErrorHandler }) {
   const t = useStableT();
   const id = useId();
   const [comment, setComment] = useState("");

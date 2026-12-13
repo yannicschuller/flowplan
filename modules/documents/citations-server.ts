@@ -24,7 +24,7 @@ const DOI_CACHE_DAYS = 30;
 
 // Metadata of a DOI as CSL-JSON (DOI content negotiation: Crossref,
 // DataCite, mEDRA …), cached; only through the SSRF-safe fetch.
-export async function resolveDoi(raw: unknown, fetcher = safeFetch): Promise<Omit<CslItem, "id">> {
+export async function resolveDoi(raw: Parameters<typeof normalizeDoi>[0], fetcher = safeFetch): Promise<Omit<CslItem, "id">> {
   const doi = normalizeDoi(raw);
   if (!doi) throw new HttpError(400, "Keine gültige DOI (z. B. 10.1000/xyz123).");
   const key = doi.toLowerCase();
@@ -57,7 +57,7 @@ export async function resolveDoi(raw: unknown, fetcher = safeFetch): Promise<Omi
 export async function bibliographyForDoi(user: Identity, workspaceId: string, data: Omit<CslItem, "id">) {
   await requireMember(user, workspaceId, "editor");
   const known = (await orm.select({ item: bibliographyTable.item }).from(bibliographyTable).where(eq(bibliographyTable.workspace_id, workspaceId)))
-    .map((r) => JSON.parse(r.item) as CslItem)
+    .map((r): CslItem => JSON.parse(r.item))
     .find((item) => item.DOI && data.DOI && item.DOI.toLowerCase() === data.DOI.toLowerCase());
   if (known) return known;
   const key = await uniqueKey(suggestKey(data), async (k) =>

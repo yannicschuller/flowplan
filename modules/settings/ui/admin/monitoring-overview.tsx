@@ -4,6 +4,7 @@
 // first – the warnings, the health of each part, five key figures (each
 // leads to its tab), the recommendations, the latest events and the quick
 // actions. Loaded only while this tab is open (monitoring.tsx).
+import { errorMessage } from "@/modules/platform/error-message";
 import { monitoringNote, monitoringWarning, noteText } from "./monitoring-note";
 import { useState } from "react";
 import dynamic from "@/modules/ui/ui/lazy-view";
@@ -31,7 +32,7 @@ import type { SystemOverview } from "@/modules/admin/cluster/system";
 import { settingsHash } from "@/modules/settings-kit/settings-sections";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { api } from "@/modules/ui/ui/ui";
-import { EmptyState, SaveState, useSaveState, type Tone } from "@/modules/ui/ui/form-primitives";
+import { EmptyState, SaveState, useSaveState } from "@/modules/ui/ui/form-primitives";
 import { useAdmin } from "../admin-context";
 import { HealthTiles, type HealthTile } from "./monitoring-health";
 import { useLive } from "./use-live";
@@ -41,13 +42,13 @@ import { Kpis } from "./monitoring-kpis";
 import { Recommendations } from "./monitoring-advice";
 import { useDocs } from "./parts";
 import { EventList } from "./monitoring-event-list";
-import { Card, Grid, TabFrame, TONE_WORD, useOps, workerName, type Ops } from "./monitoring-parts";
+import { Card, Grid, monitoringLabel, TabFrame, TONE_WORD, useOps, workerName, type Ops } from "./monitoring-parts";
 
 export default function OverviewTab() {
   const t = useT();
   const live = useLive<MonitoringOverviewTab>("/api/admin/monitoring?view=overview");
   const ops = useOps(false);
-  const reload = () => void live.reload();
+  const { reload } = live;
   return (
     <TabFrame live={live}>
       {(d) => (
@@ -102,7 +103,7 @@ function Health({ d }: { d: MonitoringOverviewTab }) {
   const t = useT();
   const h = d.health;
   const diskShare = h.uploads.disk ? 1 - h.uploads.disk.free / h.uploads.disk.total : null;
-  const aiName = h.ai.provider ? ({ ollama: "Ollama", openai: t("OpenAI-kompatibel", "OpenAI-compatible"), anthropic: "Anthropic", gemini: "Gemini" } as Record<string, string>)[h.ai.provider] || h.ai.provider : "";
+  const aiName = h.ai.provider ? monitoringLabel({ ollama: "Ollama", openai: t("OpenAI-kompatibel", "OpenAI-compatible"), anthropic: "Anthropic", gemini: "Gemini" }, h.ai.provider) || h.ai.provider : "";
   const backupStale = h.backup.lastAt !== null && Date.now() - h.backup.lastAt > (h.backup.hourly ? 3 : 36) * 3_600_000;
   const tiles: HealthTile[] = [
     {
@@ -185,13 +186,13 @@ function Health({ d }: { d: MonitoringOverviewTab }) {
           {
             key: "media",
             title: t("Medienserver", "Media server"),
-            tone: (h.mediaServer.reachable ? "ok" : "error") as Tone,
+            tone: h.mediaServer.reachable ? "ok" : "error",
             detail: h.mediaServer.reachable
               ? [h.mediaServer.host, h.mediaServer.version ? `v${h.mediaServer.version}` : null, t(`${num(h.mediaServer.rooms ?? 0)} Räume`, `${num(h.mediaServer.rooms ?? 0)} rooms`), h.mediaServer.recording ? t("Aufzeichnung an", "recording on") : null].filter(Boolean).join(" · ")
               : `${h.mediaServer.host} · ${h.mediaServer.error || t("nicht erreichbar", "not reachable")}`,
             href: settingsHash({ area: "admin", section: "general" }),
             icon: VideoCamera,
-          },
+          } satisfies HealthTile,
         ]
       : []),
     {
@@ -221,13 +222,13 @@ function Actions({ d, ops, reload }: { d: MonitoringOverviewTab; ops: Ops; reloa
   const { onError } = useAdmin();
   const [status, run] = useSaveState();
   const [busy, setBusy] = useState("");
-  const act = async (key: string, fn: () => Promise<unknown>) => {
+  const act = async <Result,>(key: string, fn: () => Promise<Result>) => {
     setBusy(key);
     await run(async () => {
       try {
         await fn();
       } catch (e) {
-        onError((e as Error).message);
+        onError(errorMessage(e) ?? "");
         throw e;
       }
     });
@@ -237,23 +238,23 @@ function Actions({ d, ops, reload }: { d: MonitoringOverviewTab; ops: Ops; reloa
   return (
     <Card id="actions" wide title={t("Schnellzugriff", "Quick actions")} description={t("Häufige Handgriffe bei einer Störung.", "Common steps when something is wrong.")}>
       <div className="mon-actions display-grid grid-cols-2 gap-2 mb-1.5 health-compact:grid-cols-1">
-        <button type="button" className="button justify-start text-foreground" disabled={!!busy} onClick={() => void act("backup", () => api("/api/admin/backup-run", {}))}>
+        <button type="button" className="button justify-start text-foreground" disabled={!!busy} onClick={() => act("backup", () => api("/api/admin/backup-run", {}))}>
           <ArrowClockwise size={16} aria-hidden />
           {t("Jetzt sichern", "Back up now")}
         </button>
         {d.health.ai.configured && (
-          <button type="button" className="button justify-start text-foreground" disabled={!!busy} onClick={() => void act("ai", () => api("/api/admin/monitoring", { action: "ai.ping" }))}>
+          <button type="button" className="button justify-start text-foreground" disabled={!!busy} onClick={() => act("ai", () => api("/api/admin/monitoring", { action: "ai.ping" }))}>
             <Sparkle size={16} aria-hidden />
             {t("KI-Anbieter prüfen", "Check AI provider")}
           </button>
         )}
         {(ops.data ? !!ops.data.alerts.url : d.alertsConfigured) && (
           <>
-            <button type="button" className="button justify-start text-foreground" disabled={!!busy || ops.busy} onClick={() => void ops.send({ action: "alerts.check" })}>
+            <button type="button" className="button justify-start text-foreground" disabled={!!busy || ops.busy} onClick={() => ops.send({ action: "alerts.check" })}>
               <WarningCircle size={16} aria-hidden />
               {t("Warnungen prüfen", "Check alerts")}
             </button>
-            <button type="button" className="button justify-start text-foreground" disabled={!!busy || ops.busy} onClick={() => void ops.send({ action: "alerts.test" })}>
+            <button type="button" className="button justify-start text-foreground" disabled={!!busy || ops.busy} onClick={() => ops.send({ action: "alerts.test" })}>
               <PaperPlaneTilt size={16} aria-hidden />
               {t("Testwarnung senden", "Send test alert")}
             </button>

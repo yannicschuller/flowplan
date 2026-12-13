@@ -73,7 +73,7 @@ test("a long press selects the word; the text menu follows after the finger lift
     sel.addRange(range);
     const context = new PointerEvent("contextmenu", { pointerType: "touch", bubbles: true, cancelable: true, clientX: x, clientY: y });
     p.dispatchEvent(context);
-    (window as unknown as { heldTouch: Touch }).heldTouch = touch;
+    Object.assign(window, { heldTouch: touch });
     return context.defaultPrevented;
   });
   // The browser's selection, handles and bar stay.
@@ -86,7 +86,9 @@ test("a long press selects the word; the text menu follows after the finger lift
   // The finger lifts: the selection stays, the menu follows below it.
   await page.evaluate(() => {
     const p = document.querySelectorAll(".ProseMirror p")[1];
-    const touch = (window as unknown as { heldTouch: Touch }).heldTouch;
+    const w: Window & { heldTouch?: Touch } = window;
+    const touch = w.heldTouch;
+    if (!touch) throw new Error("Missing held touch");
     p.dispatchEvent(new TouchEvent("touchend", { touches: [], changedTouches: [touch], bubbles: true }));
   });
   await expect(menu).toBeVisible();

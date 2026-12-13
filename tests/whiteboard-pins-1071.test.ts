@@ -6,11 +6,14 @@
 // boards the reader may open.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import type { WhiteboardItem } from "../modules/whiteboards/whiteboard-model";
+import { z } from "zod";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import * as Y from "yjs";
 import type { Field, Identity } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-wb-pins-"));
 const { id, run, one, all } = await import("../modules/platform/db");
 const { createWorkspace } = await import("../modules/workspaces/seed");
@@ -70,10 +73,10 @@ test("colour, glyph and label of a pin", () => {
   assert.ok(svg.includes(pins.PIN_COLORS.red));
 });
 
-async function account(name: string) {
+async function account(name: string): Promise<Identity> {
   const uid = id();
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${name}@example.test`);
-  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" } as Identity;
+  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" };
 }
 const owner = await account("Olga"),
   viewer = await account("Vera"),
@@ -81,9 +84,9 @@ const owner = await account("Olga"),
 const wid = await createWorkspace(owner.id, "Weltenbau");
 await run("INSERT INTO members VALUES(?,?,?)", wid, viewer.id, "viewer");
 const team = (await bootstrap(owner, wid)).spaces[0].id;
-const privateSpace = ((await command(owner, { action: "space.create", workspaceId: wid, name: "Privat", private: true })) as { id: string }).id;
-const act = async (input: Record<string, unknown>, as = owner) => (await command(as, input)) as Record<string, unknown>;
-const page = async (title: string, kind = "document", spaceId = team) => ((await act({ action: "page.create", workspaceId: wid, spaceId, title, kind })) as { id: string }).id;
+const privateSpace = createdResult(await command(owner, { action: "space.create", workspaceId: wid, name: "Privat", private: true })).id;
+const act = async <Input extends { action: string }>(input: Input, as = owner) => await command(as, input);
+const page = async (title: string, kind = "document", spaceId = team) => createdResult(await act({ action: "page.create", workspaceId: wid, spaceId, title, kind })).id;
 const places = await page("Orte", "database");
 const fields: Field[] = [
   { id: "title", name: "Name", type: "text" },
@@ -94,7 +97,7 @@ const fields: Field[] = [
   const d = await database(places);
   await act({ action: "database.update", pageId: places, version: d.version, fields, views: d.views });
 }
-const row = async (cells: Record<string, unknown>) => ((await act({ action: "row.create", pageId: places, cells })) as { id: string }).id;
+const row = async (cells: { title: string; kind: string; secret?: string }) => createdResult(await act({ action: "row.create", pageId: places, cells })).id;
 const harbour = await row({ title: "Hafenstadt", kind: "Stadt", secret: "Ja" });
 const ruin = await row({ title: "Alte Feste", kind: "Ruine" });
 await run("UPDATE rows SET icon=? WHERE id=?", "⚓", harbour);
@@ -125,13 +128,15 @@ test("record cards carry the icon and the mention colour, only for readers of th
 const b64 = (u: Uint8Array) => Buffer.from(u).toString("base64");
 // A client of a board: sets elements and syncs them.
 async function client(pageId: string, user: Identity = owner) {
-  const data = (await pageData(user, pageId)) as { whiteboard: { state: string; generation: string } };
+  const { whiteboard, page } = await pageData(user, pageId);
+  if (!whiteboard) throw new Error("Expected whiteboard data");
   const doc = new Y.Doc();
-  Y.applyUpdate(doc, Buffer.from(data.whiteboard.state, "base64"));
+  Y.applyUpdate(doc, Buffer.from(whiteboard.state, "base64"));
   let sent = Y.encodeStateVector(doc);
   const items = doc.getMap<Y.Map<unknown>>("items");
   return {
-    set(key: string, props: Record<string, unknown>) {
+    page,
+    set(key: string, props: Partial<WhiteboardItem>) {
       let map = items.get(key);
       if (!map) {
         map = new Y.Map<unknown>();
@@ -147,12 +152,12 @@ async function client(pageId: string, user: Identity = owner) {
       const vector = Y.encodeStateVector(doc);
       const update = Y.encodeStateAsUpdate(doc, sent);
       sent = vector;
-      const result = (await command(user, { action: "whiteboard.sync", pageId, generation: data.whiteboard.generation, update: b64(update), vector: b64(vector) })) as { state: string };
+      const result = z.object({ state: z.string() }).parse(await command(user, { action: "whiteboard.sync", pageId, generation: whiteboard.generation, update: b64(update), vector: b64(vector) }));
       Y.applyUpdate(doc, Buffer.from(result.state, "base64"), "remote");
     },
   };
 }
-const card = (props: Record<string, unknown>) => ({ type: "card", x: 0, y: 0, w: 260, h: 110, z: 1, ...props });
+const card = (props: Partial<WhiteboardItem>): Partial<WhiteboardItem> => ({ type: "card", x: 0, y: 0, w: 260, h: 110, z: 1, ...props });
 
 test("a pin is an ordinary card element with its look stored, drawn as a pin in the export", async () => {
   const map = await page("Weltkarte", "whiteboard");
@@ -160,7 +165,7 @@ test("a pin is an ordinary card element with its look stored, drawn as a pin in 
   c.set("pin1", card({ pageId: places, rowId: harbour, fill: "#e0782c" }));
   c.set("pin1", pins.cardStylePatch({ type: "card", rowId: harbour }, "pin", "Hafenstadt"));
   await c.sync();
-  const stored = (await whiteboardSnapshotItems({ id: map } as never)).find((i) => i.id === "pin1")!;
+  const stored = (await whiteboardSnapshotItems(c.page)).find((i) => i.id === "pin1")!;
   assert.equal(stored.cardStyle, "pin");
   assert.equal(stored.h, pins.PIN_MARKER);
   assert.equal(stored.rowId, harbour);
@@ -175,7 +180,7 @@ test("a pin is an ordinary card element with its look stored, drawn as a pin in 
   // Back to the card.
   c.set("pin1", pins.cardStylePatch(stored, "card", "Hafenstadt"));
   await c.sync();
-  const back = (await whiteboardSnapshotItems({ id: map } as never)).find((i) => i.id === "pin1")!;
+  const back = (await whiteboardSnapshotItems(c.page)).find((i) => i.id === "pin1")!;
   assert.equal(back.cardStyle, undefined);
   assert.equal(back.w, 260);
   await act({ action: "page.delete", pageId: map });
@@ -184,10 +189,11 @@ test("a pin is an ordinary card element with its look stored, drawn as a pin in 
 test("which elements count as cards of a page or record", () => {
   const P = "00000000-0000-4000-8000-000000000001",
     R = "00000000-0000-4000-8000-000000000002";
+  const pin = { id: "b", type: "card", pageId: P, rowId: R, cardStyle: "pin" } as const;
   assert.deepEqual(
     boardCardRefs([
       { id: "a", type: "card", pageId: P },
-      { id: "b", type: "card", pageId: P, rowId: R, cardStyle: "pin" } as never,
+      pin,
       { id: "c", type: "card", pageId: P, covered: true },
       { id: "d", type: "sticky", pageId: P },
       { id: "e", type: "card", pageId: "nope" },
@@ -232,7 +238,8 @@ test("a page and a record list the boards with a card of them – only boards th
   assert.deepEqual((await boardBacklinks(owner, places, ruin)).map((b) => b.title), ["Atlas"]);
   // The record view's context carries the part.
   const context = await recordContext(viewer, places, harbour);
-  assert.deepEqual((context.whiteboards as { boards: { title: string }[] }).boards.map((b) => b.title), ["Atlas"]);
+  const { boards } = z.object({ boards: z.array(z.object({ title: z.string() })) }).parse(context.whiteboards);
+  assert.deepEqual(boards.map((b) => b.title), ["Atlas"]);
 
   // Not for people who may not read the page or record.
   await assert.rejects(boardBacklinks(stranger, places, harbour), /nicht gefunden|Berechtigung/);

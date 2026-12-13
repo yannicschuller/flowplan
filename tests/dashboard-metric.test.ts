@@ -4,6 +4,7 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Field, Identity, View } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-metric-"));
 const { id, run } = await import("../modules/platform/db");
@@ -20,9 +21,9 @@ const owner = await user("owner"),
   stranger = await user("stranger");
 const wid = await createWorkspace(owner.id, "Dashboards"),
   boot = await bootstrap(owner, wid);
-const act = async (body: Record<string, unknown>): Promise<any> => await command(owner, body);
-const source = (await act({ action: "page.create", workspaceId: wid, spaceId: boot.spaces[0].id, kind: "database", title: "Tickets" }))
-  .id as string;
+const act = async <Input extends { action: string }>(body: Input): Promise<any> => await command(owner, body);
+const source = createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: boot.spaces[0].id, kind: "database", title: "Tickets" }))
+  .id;
 const fields: Field[] = [
   { id: "title", name: "Name", type: "text" },
   { id: "status", name: "Status", type: "select", options: ["Open", "Done"] },

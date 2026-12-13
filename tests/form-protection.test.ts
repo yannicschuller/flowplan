@@ -4,12 +4,14 @@
 // sender (keyed hashes only) and per hour, the counters of blocked answers
 // and that forms for members or with a sign-in are not affected.
 import { test } from "node:test";
+import type { z } from "zod";
 import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createHash, randomUUID } from "node:crypto";
 import type { Identity } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-form-protection-"));
 process.env.APP_URL = "https://flowplan.example.test";
@@ -49,23 +51,23 @@ async function account(name: string) {
     cookie = randomUUID();
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${name}@example.test`);
   await run("INSERT INTO sessions(token,user_id,groups_json,expires) VALUES(?,?,?,?)", sha(cookie), uid, "[]", Date.now() + 3600_000);
-  const user = { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" } as unknown as Identity;
+  const user: Identity = { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" };
   return { user, cookie: `flowplan_session=${cookie}` };
 }
 const owner = await account("spam-owner"),
   stranger = await account("spam-stranger");
 const wid = await createWorkspace(owner.user.id, "Spam");
 const sid = (await bootstrap(owner.user, wid)).spaces[0].id;
-const act = async (body: Record<string, unknown>): Promise<any> => await command(owner.user, body);
-async function newForm(title: string, sharing: Record<string, unknown>) {
-  const pageId = (await act({ action: "page.create", workspaceId: wid, spaceId: sid, kind: "database", title })).id as string;
+const act = async <Input extends { action: string }>(body: Input): Promise<any> => await command(owner.user, body);
+async function newForm(title: string, sharing: { internal: boolean; anonymous: boolean }) {
+  const pageId = createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: sid, kind: "database", title })).id;
   const d = await database(pageId);
   await act({ action: "database.update", pageId, version: d.version, fields: [...d.fields, { id: "note", name: "Notiz", type: "text" }, { id: "att", name: "Anhang", type: "files" }], views: d.views });
   await act({ action: "form.update", pageId, enabled: true, ...sharing });
   return { pageId, token: (await formSettings(pageId))!.token };
 }
 const origin = "https://flowplan.example.test";
-const post = (token: string, body: unknown, headers: Record<string, string> = {}) => {
+const post = (token: string, body: Record<string, z.JSONType>, headers: Record<string, string> = {}) => {
   const text = JSON.stringify(body);
   return route.POST(
     new Request(`${origin}/api/forms/${token}`, {
@@ -77,7 +79,10 @@ const post = (token: string, body: unknown, headers: Record<string, string> = {}
   );
 };
 const rowCount = async (pageId: string) => Number((await one<{ n: number }>("SELECT COUNT(*) n FROM rows WHERE page_id=?", pageId))!.n);
-const errorOf = async (response: Response) => ((await response.json()) as { error?: string }).error;
+const errorOf = async (response: Response) => {
+  const body: { error?: string } = await response.json();
+  return body.error;
+};
 
 /* ---------- SHA-256 and the solver of the browser ---------- */
 
@@ -158,7 +163,7 @@ test("the challenge endpoint answers anonymous public forms only", async () => {
   const response = await get(open.token);
   assert.equal(response.status, 200);
   assert.equal(response.headers.get("cache-control"), "no-store");
-  const issued = (await response.json()) as { challenge: string; difficulty: number };
+  const issued: { challenge: string; difficulty: number } = await response.json();
   assert.ok(readChallenge(issued.challenge, open.token));
   assert.equal(issued.difficulty, FORM_POW_BITS);
   assert.deepEqual(await (await get(signIn.token, { cookie: stranger.cookie })).json(), { challenge: null });
@@ -222,7 +227,7 @@ test("each challenge is taken once; an answer refused for its content keeps it",
 
 test("multipart answers carry the solution in their payload", async () => {
   const form = await newForm("Mit Datei", { internal: false, anonymous: true });
-  const send = async (payload: Record<string, unknown>) => {
+  const send = async (payload: { cells: { title: string }; proof?: Awaited<ReturnType<typeof solvedProof>> }) => {
     const data = new FormData();
     data.set("payload", JSON.stringify(payload));
     data.append("file:att", new File([Buffer.from("hallo")], "notiz.txt", { type: "text/plain" }));
@@ -397,7 +402,8 @@ test("owners and editors see the blocked answers with the form's settings, viewe
   assert.equal((await withBlockedAnswers(settings, "viewer"))?.blocked, undefined);
   assert.equal(await withBlockedAnswers(null, "owner"), null);
   // The page's data carries them.
-  const page = (await pageData(owner.user, form.pageId)) as { form?: { blocked?: { total: number } } };
+  const page = await pageData(owner.user, form.pageId);
+  assert.ok("form" in page);
   assert.equal(page.form?.blocked?.total, 1);
   // Members-only forms have none.
   const members = await newForm("Intern", { internal: true, anonymous: true });

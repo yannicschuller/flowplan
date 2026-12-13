@@ -160,13 +160,14 @@ function scrollable(el: Element, axis: "x" | "y") {
     (axis === "x" ? el.scrollWidth > el.clientWidth + 1 : el.scrollHeight > el.clientHeight + 1)
   );
 }
+type ScrollBoxes = { x: Element[]; y: Element[] };
 // The boxes that scroll near their edges, per axis: the ancestors of the
 // dragged element that scroll that way, innermost first, then the page.
 function scrollers(from: Element | null) {
-  const list = { x: [] as HTMLElement[], y: [] as HTMLElement[] };
+  const list: ScrollBoxes = { x: [], y: [] };
   for (let el = from?.parentElement; el && el !== document.body; el = el.parentElement)
     for (const axis of ["x", "y"] as const) if (scrollable(el, axis)) list[axis].push(el);
-  const page = document.scrollingElement as HTMLElement | null;
+  const page = document.scrollingElement;
   if (page) {
     const style = getComputedStyle(page);
     if (!list.x.includes(page) && style.overflowX !== "hidden" && page.scrollWidth > page.clientWidth + 1)
@@ -182,7 +183,7 @@ const viewport = (): Rect => ({
   right: window.innerWidth,
   bottom: window.innerHeight,
 });
-function boxOf(el: HTMLElement): Rect {
+function boxOf(el: Element): Rect {
   if (el === document.scrollingElement) return viewport();
   const r = el.getBoundingClientRect(),
     v = viewport();
@@ -365,7 +366,7 @@ export function startPointerDrag(
   let preview: Awaited<ReturnType<typeof makePreview>> | null = null;
   let frame = 0;
   const reach = options.scrollReach ?? SCROLL_EDGE;
-  let boxes: Awaited<ReturnType<typeof scrollers>> = { x: [], y: [] };
+  let boxes: ScrollBoxes = { x: [], y: [] };
   let timer = 0;
   let roamed = false;
   let lowered: (() => void) | null = null;

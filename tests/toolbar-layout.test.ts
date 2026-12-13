@@ -3,8 +3,10 @@
 // is read leniently (unknown buttons dropped, new buttons at their default
 // place, dividers tidied), saved strictly per person and delivered with the
 // bootstrap.
+import { z } from "zod";
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { statusOrZod } from "./helpers/rejection";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -51,7 +53,7 @@ test("buttons missing from a stored layout (added in a later version) appear at 
   // to the end.
   const old = L.DEFAULT_TOOLBAR_ORDER.filter((e) => e !== "spoiler" && e !== "suggest" && e !== "bold");
   const layout = L.toolbarLayoutOf({ order: [...old, "bold"], hidden: ["underline"] });
-  const at = (e: string) => layout.order.indexOf(e as never);
+  const at = (e: (typeof layout.order)[number]) => layout.order.indexOf(e);
   assert.equal(at("spoiler"), at("subscript") + 1, "after the button it follows by default");
   assert.equal(at("cloze"), at("spoiler") + 1);
   assert.equal(at("suggest"), at("cloze") + 1);
@@ -106,7 +108,7 @@ test("indent and outdent (#302): a layout stored before them stays valid, they c
   const before = { order: L.DEFAULT_TOOLBAR_ORDER.filter((e) => e !== "list" && e !== "indent" && e !== "outdent"), hidden: ["italic"] };
   assert.ok(L.toolbarLayoutSchema.safeParse(before).success, "still a valid layout to save");
   const layout = L.toolbarLayoutOf(before);
-  const at = (e: string) => layout.order.indexOf(e as never);
+  const at = (e: (typeof layout.order)[number]) => layout.order.indexOf(e);
   assert.equal(at("list"), at("heading") + 1, "the list menu at its default place");
   assert.equal(at("indent"), at("list") + 1, "at their default place");
   assert.equal(at("outdent"), at("indent") + 1);
@@ -181,7 +183,7 @@ test("groups: read leniently, rendered as one entry, a button once across groups
     "unknown, ungroupable and repeated buttons leave a group; one left is a button",
   );
   assert.deepEqual([...items(layout.order)].sort(), [...L.TOOLBAR_BUTTONS].sort());
-  assert.equal(layout.order.indexOf("color" as never) >= 0, true, "an ungroupable button is put back on its own");
+  assert.equal(layout.order.indexOf("color") >= 0, true, "an ungroupable button is put back on its own");
   // A missing button follows the group holding its default predecessor.
   const at = L.entryIndexOf(layout.order, "subscript");
   assert.equal(at, L.entryIndexOf(layout.order, "superscript") + 1);
@@ -232,7 +234,7 @@ test("group edits: with the next, out of the group, within it, ungroup, presets"
 });
 
 test("the server accepts only known buttons, each once, bounded", () => {
-  const ok = (v: unknown) => L.toolbarLayoutSchema.safeParse(v).success;
+  const ok = (v: z.util.JSONType | undefined) => L.toolbarLayoutSchema.safeParse(v).success;
   assert.ok(ok(null));
   assert.ok(ok({ order: ["bold", "|", "italic"], hidden: ["bold"] }));
   assert.ok(ok(L.defaultToolbarLayout()));
@@ -257,13 +259,13 @@ test("marks taken out of the toolbar are offered in the text menu", () => {
   assert.deepEqual(textMenuMarks(false, ["underline"]), ["bold", "italic", "underline", "strike", "highlight", "code"]);
 });
 
-async function account(name: string) {
+async function account(name: string): Promise<Identity> {
   const uid = id();
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${name}@example.test`);
-  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" } as Identity;
+  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" };
 }
-const rejects = async (fn: () => Promise<unknown>) =>
-  await assert.rejects(fn, (e: unknown) => (e as { status?: number }).status === 400 || (e as Error).name === "ZodError");
+const rejects = async (fn: () => ReturnType<typeof command>) =>
+  await assert.rejects(fn, statusOrZod(400));
 
 test("each person saves a layout; it comes with the bootstrap, is validated, and null resets", async () => {
   const anna = await account("layout-anna"),
@@ -272,7 +274,9 @@ test("each person saves a layout; it comes with the bootstrap, is validated, and
   await run("INSERT INTO members VALUES(?,?,?)", wid, ben.id, "editor");
   assert.ok(L.isDefaultToolbarLayout((await bootstrap(anna, wid)).toolbarLayout!), "never chosen: the default");
   const mine = { order: ["bold", "|", "italic", "undo"], hidden: ["undo"] };
-  const saved = (await command(anna, { action: "profile.toolbarLayout", toolbarLayout: mine })) as { toolbarLayout: { order: string[]; hidden: string[] } };
+  const saved = z.object({ toolbarLayout: L.toolbarLayoutSchema.unwrap() }).parse(
+    await command(anna, { action: "profile.toolbarLayout", toolbarLayout: mine }),
+  );
   assert.deepEqual(saved.toolbarLayout.order.slice(0, 3), ["bold", "|", "italic"]);
   assert.deepEqual(saved.toolbarLayout.hidden, ["undo", "cloze", "bulletList", "orderedList", "taskList"], "left out, the lists keep their default: hidden");
   assert.equal(items(saved.toolbarLayout.order).length, L.TOOLBAR_BUTTONS.length, "the rest at their default places");

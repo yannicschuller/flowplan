@@ -3,11 +3,13 @@
 // something public, overridable per group, never for admins.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { rejectionStatus } from "./helpers/rejection";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { randomUUID } from "node:crypto";
 import type { Identity } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-public-sharing-"));
 const { id, one, run } = await import("../modules/platform/db");
@@ -30,15 +32,15 @@ async function person(name: string, { daysOld = 30, verified = true, admin = fal
     sqlTime(Date.now() - daysOld * DAY_MS),
     verified ? 1 : 0,
   );
-  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: admin, disabled: 0, created_at: "" } as Identity;
+  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: admin, disabled: 0, created_at: "" };
 }
-const settings = async (patch: Record<string, unknown>) => saveInstanceSettings({ ...(await instanceSettings()), ...patch });
-const status = async (fn: () => Promise<unknown>) => {
+const settings = async (patch: Partial<Awaited<ReturnType<typeof instanceSettings>>>) => saveInstanceSettings({ ...(await instanceSettings()), ...patch });
+const status = async <T>(fn: () => Promise<T>) => {
   try {
     await fn();
     return 200;
   } catch (e) {
-    return (e as { status?: number }).status ?? 500;
+    return rejectionStatus(e) ?? 500;
   }
 };
 
@@ -46,8 +48,8 @@ const status = async (fn: () => Promise<unknown>) => {
 async function place(who: Identity) {
   const wid = await createWorkspace(who.id, `Space of ${who.name}`);
   const space = (await bootstrap(who, wid)).spaces[0].id;
-  const create = async (extra: Record<string, unknown>) =>
-    ((await command(who, { action: "page.create", workspaceId: wid, spaceId: space, title: "Page", ...extra })) as { id: string }).id;
+  const create = async (extra: { kind?: string; title?: string }) =>
+    createdResult(await command(who, { action: "page.create", workspaceId: wid, spaceId: space, title: "Page", ...extra })).id;
   const doc = await create({});
   const db = await create({ kind: "database", title: "Table" });
   const row = id();

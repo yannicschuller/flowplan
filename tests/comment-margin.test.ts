@@ -5,6 +5,7 @@
 // bootstrap.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { statusOrZod } from "./helpers/rejection";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -106,13 +107,13 @@ test("the margin reaches to the lowest card", () => {
   assert.equal(marginExtent([], []), 0);
 });
 
-async function account(name: string) {
+async function account(name: string): Promise<Identity> {
   const uid = id();
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${name}@example.test`);
-  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" } as Identity;
+  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" };
 }
-const rejects = async (fn: () => Promise<unknown>) =>
-  await assert.rejects(fn, (e: unknown) => (e as { status?: number }).status === 400 || (e as Error).name === "ZodError");
+const rejects = async (fn: () => ReturnType<typeof command>) =>
+  await assert.rejects(fn, statusOrZod(400));
 
 test("the margin is the default; only an explicit 'below' counts", () => {
   for (const value of [null, undefined, 1, "1", true, "", 2]) assert.equal(pref.commentMarginOf(value), true, String(value));

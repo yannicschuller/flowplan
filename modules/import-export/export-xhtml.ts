@@ -37,7 +37,7 @@ export type XhtmlContext = {
   // A linked database: title and link.
   linked?: (source: string) => { title: string; url: string } | null;
   // A drawing block (or notebook sheet): its picture (address) and text.
-  ink?: (attrs: Record<string, unknown>) => { image: string | null; text: string } | null;
+  ink?: (attrs: Node["attrs"]) => { image: string | null; text: string } | null;
   // The address of a picture given as SVG text (draw.io diagrams); a data:
   // address without it.
   svg?: (svg: string) => string;
@@ -66,7 +66,7 @@ export type XhtmlRender = {
   footnote: (note: string) => number;
 };
 export const xml = (text: string) =>
-  text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, "");
+  text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/[^\t\n\r\u0020-\uFFFF]/g, "");
 const attr = (name: string, value: string | null | undefined) => (value ? ` ${name}="${xml(value)}"` : "");
 // The attribution of a cover from the image library (#831): "Photo by
 // <photographer> on Pexels", for the cover of a chapter (PDF, EPUB).

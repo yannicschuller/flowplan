@@ -34,7 +34,7 @@ import { hiddenRowIds } from "@/modules/record-access/row-access";
 import { appendHtmlToPage } from "@/modules/documents/append-html";
 import { ct } from "@/modules/platform/content-locale";
 import { encryptedSpace, requirePlaintext, requirePlaintextSpace } from "@/modules/auth/e2ee-server";
-import type { Field, Identity, Page, Space } from "@/modules/shared/types";
+import type { Field, Identity, Page, Row, Space } from "@/modules/shared/types";
 import { filterAsync, mapAsync } from "@/modules/shared/each-async";
 
 // chrome-extension://<32 letters> (Chrome, Edge, Brave, Opera),
@@ -42,16 +42,17 @@ import { filterAsync, mapAsync } from "@/modules/shared/each-async";
 const EXTENSION_ORIGIN = /^(chrome-extension|moz-extension|safari-web-extension):\/\/[a-z0-9-]{16,64}$/i;
 export const isExtensionOrigin = (origin: string | null) => !!origin && EXTENSION_ORIGIN.test(origin);
 
-export function clipperCors(origin: string | null): Record<string, string> {
-  if (!isExtensionOrigin(origin)) return { Vary: "Origin" };
-  return {
-    "Access-Control-Allow-Origin": origin!,
-    "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
-    "Access-Control-Allow-Headers": "Authorization, Content-Type, Idempotency-Key",
-    "Access-Control-Expose-Headers": "Idempotent-Replayed, Retry-After",
-    "Access-Control-Max-Age": "600",
-    Vary: "Origin",
-  };
+export function clipperCors(origin: string | null) {
+  const headers: Record<string, string> = {};
+  if (origin && isExtensionOrigin(origin)) {
+    headers["Access-Control-Allow-Origin"] = origin;
+    headers["Access-Control-Allow-Methods"] = "GET, POST, OPTIONS";
+    headers["Access-Control-Allow-Headers"] = "Authorization, Content-Type, Idempotency-Key";
+    headers["Access-Control-Expose-Headers"] = "Idempotent-Replayed, Retry-After";
+    headers["Access-Control-Max-Age"] = "600";
+  }
+  headers.Vary = "Origin";
+  return headers;
 }
 
 // Only a bearer token counts here; a browser session cookie is ignored, so
@@ -111,7 +112,7 @@ const storedFields = async (pageId: string) =>
 const storedCells = async (rowId: string) => (await orm.select({ cells: rowsTable.cells }).from(rowsTable).where(eq(rowsTable.id, rowId)).limit(1))[0]!.cells;
 const setFields = async (pageId: string, fields: Field[]) =>
   await orm.update(databasesTable).set({ fields: JSON.stringify(fields) }).where(eq(databasesTable.page_id, pageId));
-const setCells = async (rowId: string, cells: Record<string, unknown>) => await orm.update(rowsTable).set({ cells: JSON.stringify(cells) }).where(eq(rowsTable.id, rowId));
+const setCells = async (rowId: string, cells: Row["cells"]) => await orm.update(rowsTable).set({ cells: JSON.stringify(cells) }).where(eq(rowsTable.id, rowId));
 const setDocument = async (pageId: string, html: string) =>
   await orm.update(documentsTable).set({ html, state: htmlState(html) }).where(eq(documentsTable.page_id, pageId));
 
@@ -147,7 +148,7 @@ export function clipContent(html: string, baseUrl: string) {
     // Wikipedia's mobile pages: a placeholder until the picture loads.
     if (el.name === "span" && /(^|\s)lazy-image-placeholder(\s|$)/.test(el.attribs.class || "") && el.attribs["data-src"]) {
       el.name = "img";
-      el.attribs = { src: el.attribs["data-src"], alt: el.attribs["data-alt"] || "", ...(el.attribs["data-srcset"] ? { srcset: el.attribs["data-srcset"] } : {}) };
+      el.attribs = { src: el.attribs["data-src"], alt: el.attribs["data-alt"] || "", ...(!!el.attribs["data-srcset"] && { srcset: el.attribs["data-srcset"] }) };
       el.children = [];
     }
   }
@@ -396,7 +397,7 @@ async function targetPage(user: Identity, workspaceId: string, pageId: string) {
 async function tagRecord(user: Identity, page: Page, rowId: string, tags: string[], create = false) {
   if (!tags.length) return;
   const stored = await storedFields(page.id);
-  const fields = JSON.parse(stored) as Field[];
+  const fields: Field[] = JSON.parse(stored);
   let field = fields.find((f) => ["multiselect", "select"].includes(f.type) && /^(tags?|schlagw(ö|oe)rter|stichw(ö|oe)rter|labels?)$/i.test(f.name.trim()));
   if (field && (await unwritableFieldIds(user, page, fields)).has(field.id)) return;
   if (!field && create) {
@@ -408,10 +409,10 @@ async function tagRecord(user: Identity, page: Page, rowId: string, tags: string
   for (const tag of tags) if (!options.some((o) => o.toLowerCase() === tag.toLowerCase()) && options.length < 300) options.push(tag);
   field.options = options;
   const chosen = tags.map((tag) => options.find((o) => o.toLowerCase() === tag.toLowerCase())).filter((t): t is string => !!t);
-  const cells = JSON.parse(await storedCells(rowId)) as Record<string, unknown>;
+  const cells: Row["cells"] = JSON.parse(await storedCells(rowId));
   cells[field.id] = field.type === "select" ? chosen[0] : [...new Set(chosen)];
   // New tags get colours in turn (#242).
-  colorOptions(fields, JSON.parse(stored) as Field[]);
+  colorOptions(fields, JSON.parse(stored));
   await setFields(page.id, fields);
   await setCells(rowId, cells);
 }
@@ -452,7 +453,7 @@ function sourceLink(html: string) {
   return a ? clipUrlKey(a.attribs.href) : null;
 }
 
-export async function saveClip(user: Identity, raw: unknown) {
+export async function saveClip(user: Identity, raw: Parameters<typeof clipSchema.parse>[0]) {
   const input = clipSchema.parse(raw);
   const { workspaceId } = input.target;
   // Without tracking parameters and fragment (#990).
@@ -482,7 +483,7 @@ export async function saveClip(user: Identity, raw: unknown) {
       const favicon = input.favicon && /^https:\/\//i.test(input.favicon) ? input.favicon : "";
       if (favicon) {
         // The site's icon as a link property (added on first use).
-        const fields = JSON.parse(await storedFields(db)) as Field[];
+        const fields: Field[] = JSON.parse(await storedFields(db));
         if (!fields.some((f) => f.id === "bm_favicon")) {
           fields.push({ id: "bm_favicon", name: ct("Favicon", "Favicon"), type: "url" });
           await setFields(db, fields);
@@ -566,11 +567,11 @@ export async function saveClip(user: Identity, raw: unknown) {
   if (saved.append) await appendHtmlToPage(user, { pageId: saved.pageId, html: saved.append });
   return {
     pageId: saved.pageId,
-    ...(saved.rowId ? { rowId: saved.rowId } : {}),
+    ...(!!saved.rowId && { rowId: saved.rowId }),
     url: openUrl(saved.pageId, saved.rowId),
     // The extension says so: "already highlighted", "shortened" (#913).
-    ...(saved.duplicate ? { duplicate: true } : {}),
-    ...(saved.truncated ? { truncated: true } : {}),
+    ...(!!saved.duplicate && { duplicate: true }),
+    ...(!!saved.truncated && { truncated: true }),
   };
 }
 
@@ -612,7 +613,7 @@ function hasTag(html: string, tag: string) {
   // Text nodes apart, so "…/zitate" and "#tag" in the next paragraph do not
   // run together.
   const text = DomUtils.filter(isText, parseDocument(html, { decodeEntities: true }).children)
-    .map((node) => (node as Text).data)
+    .map((node) => DomUtils.textContent(node))
     .join(" ");
   const literal = tag.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   return new RegExp(`(^|[^\\p{L}\\p{N}_#])#${literal}(?![\\p{L}\\p{N}_-])`, "iu").test(text);

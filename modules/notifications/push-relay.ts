@@ -110,7 +110,11 @@ export function validDeviceKey(base64url: string) {
   }
 }
 
-const rawX25519 = (key: KeyObject) => Buffer.from(key.export({ format: "jwk" }).x as string, "base64url");
+const rawX25519 = (key: KeyObject) => {
+  const { x } = key.export({ format: "jwk" });
+  if (!x) throw new Error("invalid key");
+  return Buffer.from(x, "base64url");
+};
 
 // HKDF info and AES-GCM additional data (§6.9, v1.1): bound to the instance
 // origin exactly as sent in Flowplan-Instance, so a payload made for one
@@ -137,7 +141,7 @@ export function encryptForDevice(
   if (iv.length !== 12) throw new Error("invalid nonce");
   const cipher = createCipheriv("aes-256-gcm", key, iv);
   cipher.setAAD(context);
-  const body = Buffer.concat([cipher.update(typeof plaintext === "string" ? Buffer.from(plaintext, "utf8") : plaintext), cipher.final(), cipher.getAuthTag()]);
+  const body = Buffer.concat([cipher.update(plaintext instanceof Uint8Array ? plaintext : Buffer.from(plaintext, "utf8")), cipher.final(), cipher.getAuthTag()]);
   key.fill(0);
   shared.fill(0);
   return Buffer.concat([Buffer.from([PAYLOAD_VERSION]), ePublic, iv, body]).toString("base64url");
@@ -152,7 +156,7 @@ export type PushPlaintext = {
   url: string | null;
   id: string;
   category: string | null;
-  data: Record<string, unknown> | null;
+  data: Record<string, string> | null;
   sentAt: number;
 };
 // Serialised so that it fits the relay's limit: the body is shortened
@@ -192,7 +196,7 @@ export type RelayMessage = {
   call?: boolean;
   liveActivity: {
     event: "update" | "end";
-    contentState: Record<string, unknown>;
+    contentState: { name?: string; props?: string };
     staleDate: number | null;
     dismissalDate: number | null;
   } | null;
@@ -218,7 +222,7 @@ const resultsSchema = z.object({
     }),
   ),
 });
-const retrySeconds = (value: unknown) => {
+const retrySeconds = (value: number | string | null | undefined) => {
   const n = Number(value);
   return Number.isFinite(n) && n > 0 ? Math.min(3600, Math.ceil(n)) : 60;
 };
@@ -247,7 +251,7 @@ async function readLimited(response: Response) {
     if (done) break;
     size += value.byteLength;
     if (size > MAX_RESPONSE_BYTES) {
-      await reader.cancel().catch(() => {});
+      await Promise.allSettled([reader.cancel()]);
       throw new Error("response too large");
     }
     chunks.push(value);
@@ -258,7 +262,7 @@ async function readLimited(response: Response) {
 export const sendToRelay: RelaySender = async (messages) => {
   const config = relayConfig();
   const failed = (status: RelayStatus, retryAfter?: number, reason?: RelayFailure, httpStatus?: number): RelayResult[] =>
-    messages.map(() => ({ status, ...(retryAfter ? { retryAfter } : {}), ...(reason ? { reason } : {}), ...(httpStatus ? { httpStatus } : {}) }));
+    messages.map(() => ({ status, ...(!!retryAfter && { retryAfter }), ...(!!reason && { reason }), ...(!!httpStatus && { httpStatus }) }));
   if (!config.enabled) return failed("error", undefined, "off");
   try {
     const request = await relayRequest(config, messages);
@@ -272,7 +276,7 @@ export const sendToRelay: RelaySender = async (messages) => {
       signal: AbortSignal.timeout(TIMEOUT_MS),
     });
     if (response.status === 429) {
-      await response.body?.cancel().catch(() => {});
+      if (response.body) await Promise.allSettled([response.body.cancel()]);
       return failed("rate_limited", retrySeconds(response.headers.get("retry-after")));
     }
     if (!response.ok) {
@@ -282,25 +286,26 @@ export const sendToRelay: RelaySender = async (messages) => {
       let code = "";
       if (response.status === 502) {
         try {
-          const body = JSON.parse(await readLimited(response)) as { error?: unknown };
-          if (typeof body.error === "string") code = body.error;
+          const body = z.object({ error: z.string() }).safeParse(JSON.parse(await readLimited(response)));
+          if (body.success) code = body.data.error;
         } catch {}
       }
-      await response.body?.cancel().catch(() => {});
+      if (response.body) await Promise.allSettled([response.body.cancel()]);
       // Whole-request errors (§6.6) never drop registrations – a fault of
       // this instance (400, 413, 415), a key the relay does not know yet
       // (401), a blocked instance (403), a replay (409) or Apple/Google (502)
       // says nothing about a device. All are retried with the backoff.
-      const reasons: Record<number, string> = {
-        400: "invalid request",
-        401: "signature not accepted (is /.well-known/flowplan-push reachable at APP_URL?)",
-        403: "this instance is blocked by the relay",
-        409: "request replayed",
-        413: "request too large",
-        415: "not JSON",
-        502: code === "instance_keys_unavailable" ? "the relay could not fetch /.well-known/flowplan-push from APP_URL" : "upstream push service failed",
-      };
-      warnOnce(`the relay answered HTTP ${response.status}${reasons[response.status] ? ` (${reasons[response.status]})` : ""}`);
+      const reasons = new Map([
+        [400, "invalid request"],
+        [401, "signature not accepted (is /.well-known/flowplan-push reachable at APP_URL?)"],
+        [403, "this instance is blocked by the relay"],
+        [409, "request replayed"],
+        [413, "request too large"],
+        [415, "not JSON"],
+        [502, code === "instance_keys_unavailable" ? "the relay could not fetch /.well-known/flowplan-push from APP_URL" : "upstream push service failed"],
+      ]);
+      const description = reasons.get(response.status);
+      warnOnce(`the relay answered HTTP ${response.status}${description ? ` (${description})` : ""}`);
       const reason: RelayFailure =
         response.status === 401 ? "signature" : response.status === 403 ? "blocked" : response.status === 502 ? (code === "instance_keys_unavailable" ? "keys" : "upstream") : response.status >= 500 ? "unreachable" : "rejected";
       return failed("error", undefined, reason, response.status);

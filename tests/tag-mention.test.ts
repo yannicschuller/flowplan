@@ -1,5 +1,6 @@
 // Tags in the text (#984, modules/document-model/tag-mention.ts): when "#" opens the tag list,
 // what it offers, and how a tag chip is stored, read back and exported.
+import { z } from "zod";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { EditorState, TextSelection } from "@tiptap/pm/state";
@@ -24,6 +25,16 @@ const p = (...content: Node[]) => schema.nodes.paragraph.create(null, content);
 const ID = "0b7a8c1e-2d3f-4a5b-8c6d-7e8f9a0b1c2d";
 const tag = (name: string, i: number, color: PageTag["color"] = "blue"): PageTag => ({ id: `00000000-0000-4000-8000-00000000000${i}`, name, color, position: i });
 const TAGS = [tag("Projekt", 1), tag("Projektplanung", 2), tag("Kunde A", 3), tag("Urgent", 4)];
+
+const documentContent = z.array(z.object({ content: z.array(z.object({ type: z.string(), attrs: z.record(z.string(), z.unknown()).optional() })) }));
+function checkContent(json: ReturnType<typeof htmlJson>): asserts json is { content: z.infer<typeof documentContent> } {
+  documentContent.parse(json.content);
+}
+function parsedDocument(html: string) {
+  const json = htmlJson(html);
+  checkContent(json);
+  return json;
+}
 
 test("“#” opens the list after a space, a bracket or another chip, with what was typed", () => {
   assert.deepEqual(tagQuery("Siehe #pro"), { at: 6, query: "pro" });
@@ -91,17 +102,17 @@ test("each editor offers the tags of its own page's space (split view), the work
 
 test("a chip is stored as a span with the tag's id and name and read back", () => {
   const html = `<p>Siehe <span data-tag="${ID}" class="tag-mention">#Kunde A</span> heute</p>`;
-  const json = htmlJson(cleanHtml(html)) as { content: { content: { type: string; attrs?: Record<string, unknown> }[] }[] };
+  const json = parsedDocument(cleanHtml(html));
   const chip = json.content[0].content[1];
   assert.equal(chip.type, TAG_MENTION);
   assert.deepEqual({ ...chip.attrs }, { id: ID, name: "Kunde A" });
   const again = jsonHtml(json);
   assert.match(again, new RegExp(`<span data-tag="${ID}" class="tag-mention">#Kunde A</span>`));
   // Copy and paste of the editor's own element (with Android's guards).
-  const pasted = htmlJson(`<p><span data-tag="${ID}" class="tag-mention page-tag">​#Urgent​</span></p>`) as typeof json;
+  const pasted = parsedDocument(`<p><span data-tag="${ID}" class="tag-mention page-tag">​#Urgent​</span></p>`);
   assert.deepEqual({ ...pasted.content[0].content[0].attrs }, { id: ID, name: "Urgent" });
   // A foreign or broken id keeps the name; an empty name is no chip.
-  const odd = htmlJson(cleanHtml(`<p><span data-tag="x" class="tag-mention">#Alt</span><span data-tag="${ID}"></span></p>`)) as typeof json;
+  const odd = parsedDocument(cleanHtml(`<p><span data-tag="x" class="tag-mention">#Alt</span><span data-tag="${ID}"></span></p>`));
   assert.deepEqual(odd.content[0].content.map((n) => ({ ...n.attrs })), [{ id: "", name: "Alt" }]);
   // Its text in the plain text of the document (search, AI, task lines).
   const doc = schema.nodeFromJSON(json);

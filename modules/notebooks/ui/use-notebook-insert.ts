@@ -1,5 +1,9 @@
 "use client";
-import { useCallback, useEffect, useRef } from "react";
+import { useCallback } from "react";
+import { useEventListener } from "@/modules/ui/ui/browser-effects";
+import { useLiveRef } from "@/modules/ui/ui/use-live-ref";
+import { errorMessage } from "@/modules/platform/error-message";
+import { reportError } from "@/modules/ui/ui/ui";
 import { useT } from "@/modules/i18n/ui/i18n";
 import type { InkEditor } from "@/modules/notebooks/ui/ink/use-ink-editor";
 import { clientToPage, type PageSize } from "@/modules/shared/ink/coords";
@@ -40,6 +44,7 @@ export function useNotebookInsert({
   onClip?: (clip: PdfClip, sheetId: string, at: XY | null) => void;
 }) {
   const t = useT();
+  const active = useLiveRef({ pageId, canEdit, refuse, onBusy, onError });
   // The middle of what is visible of a sheet, in its page units.
   const visibleCentre = useCallback((sheetId: string): XY | null => {
     const layer = document.querySelector<HTMLElement>(`.notebook-sheet[data-sheet="${CSS.escape(sheetId)}"] .ink-layer`);
@@ -69,7 +74,8 @@ export function useNotebookInsert({
   // Files from the picker, the camera, the clipboard or a drop.
   const insertFiles = useCallback(
     async (files: File[], sheetId = current(), at?: XY | null) => {
-      if (!canEdit || !sheetId) return;
+      const available = () => active.current?.pageId === pageId && active.current.canEdit && !active.current.refuse;
+      if (!canEdit || !sheetId || active.current?.pageId !== pageId) return;
       if (refuse) return onError(refuse);
       const pdf = files.find((f) => f.type === "application/pdf" || /\.pdf$/i.test(f.name));
       if (pdf && onPdf) onPdf(pdf);
@@ -77,10 +83,13 @@ export function useNotebookInsert({
       if (!pictures.length && !pdf) onError(t("Bitte ein Bild wählen (PNG, JPEG, WebP, GIF, HEIC).", "Please choose a picture (PNG, JPEG, WebP, GIF, HEIC)."));
       let offset = 0;
       for (const file of pictures.slice(0, 20)) {
+        if (!available()) return;
         onBusy(t("Bild wird hochgeladen …", "Uploading picture …"));
         try {
           const ready = await preparePicture(file);
+          if (!available()) return;
           const uploaded = await uploadToPage(pageId, ready.file);
+          if (!available()) return;
           if (!uploaded.mime.startsWith("image/")) throw new Error(t("Dieses Bild kann K-Note nicht anzeigen.", "K-Note cannot show this picture."));
           const width = ready.width || uploaded.placeholder?.w || 400,
             height = ready.height || uploaded.placeholder?.h || 300;
@@ -88,32 +97,24 @@ export function useNotebookInsert({
           place(sheetId, { file: uploaded.id }, { width: width * PX, height: height * PX }, spot);
           offset += 18;
         } catch (e) {
-          onError((e as Error).message || t("Das Bild konnte nicht hochgeladen werden.", "The picture could not be uploaded."));
+          if (available()) active.current?.onError(errorMessage(e) || t("Das Bild konnte nicht hochgeladen werden.", "The picture could not be uploaded."));
         } finally {
-          onBusy("");
+          if (active.current?.pageId === pageId) active.current.onBusy("");
         }
       }
     },
-    [canEdit, current, onBusy, onError, onPdf, pageId, place, refuse, t],
+    [active, canEdit, current, onBusy, onError, onPdf, pageId, place, refuse, t],
   );
 
   // ⌘V with a picture on the clipboard (copied ink goes first, see useInkShortcuts).
-  const filesRef = useRef(insertFiles);
-  filesRef.current = insertFiles;
-  useEffect(() => {
-    if (!canEdit) return;
-    const paste = (event: ClipboardEvent) => {
-      const target = event.target as HTMLElement | null;
-      if (target?.closest?.("input, textarea, [contenteditable=true], [role=dialog]")) return;
-      if (!document.querySelector(".notebook-view")) return;
-      const files = [...(event.clipboardData?.files || [])].filter((f) => isPicture(f) || f.type === "application/pdf");
-      if (!files.length) return;
-      event.preventDefault();
-      void filesRef.current(files);
-    };
-    window.addEventListener("paste", paste);
-    return () => window.removeEventListener("paste", paste);
-  }, [canEdit]);
+  useEventListener(canEdit ? globalThis.window : null, "paste", (event) => {
+    if (event.target instanceof Element && event.target.closest("input, textarea, [contenteditable=true], [role=dialog]")) return;
+    if (!document.querySelector(".notebook-view")) return;
+    const files = [...(event.clipboardData?.files || [])].filter((f) => isPicture(f) || f.type === "application/pdf");
+    if (!files.length) return;
+    event.preventDefault();
+    insertFiles(files).catch((cause) => reportError(cause));
+  });
 
   // Dropping files onto a sheet: where they land.
   const dropProps = canEdit
@@ -129,13 +130,16 @@ export function useNotebookInsert({
           const clip = onClip ? getClip(e.dataTransfer.getData(CLIP_TYPE)) : null;
           if (!files.length && !clip) return;
           e.preventDefault();
-          const sheet = (e.target as Element).closest<HTMLElement>(".notebook-sheet");
+          const sheet = e.target instanceof Element ? e.target.closest<HTMLElement>(".notebook-sheet") : null;
           const sheetId = sheet?.dataset.sheet || current();
           const layer = sheet?.querySelector<HTMLElement>(".ink-layer");
           const size = sizeOf(sheetId);
           const at = layer && size ? clientToPage(e.clientX, e.clientY, layer.getBoundingClientRect(), size) : null;
-          if (clip) return void onClip!(clip, sheetId, at);
-          void insertFiles(files, sheetId, at);
+          if (clip && onClip) {
+            onClip(clip, sheetId, at);
+            return;
+          }
+          insertFiles(files, sheetId, at).catch((cause) => reportError(cause));
         },
       }
     : {};

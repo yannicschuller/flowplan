@@ -46,7 +46,7 @@ export function channelRules(row: {
   retention_days?: number | null;
   voice?: number | null;
 }): ChannelRules {
-  const pick = <T extends string>(value: string | null | undefined, list: readonly T[], fallback: T) => (list.includes(value as T) ? (value as T) : fallback);
+  const pick = <T extends string>(value: string | null | undefined, list: readonly T[], fallback: T) => list.find((rule) => rule === value) ?? fallback;
   return {
     post: pick(row.post_rule, POST_RULES, "all"),
     mention: pick(row.mention_rule, MENTION_RULES, "all"),

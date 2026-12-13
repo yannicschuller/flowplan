@@ -16,6 +16,7 @@ import { createCipheriv, createDecipheriv, createHash, randomBytes } from "node:
 import { closeSync, createReadStream, createWriteStream, openSync, readFileSync, readSync, statSync } from "node:fs";
 import { Readable, Transform, type TransformCallback } from "node:stream";
 import { pipeline } from "node:stream/promises";
+import { errorMessage } from "./error-message";
 
 const MAGIC = Buffer.from("FPE1");
 const ID_BYTES = 8,
@@ -37,7 +38,7 @@ export function parseKey(text: string, name: string): Key {
 }
 
 // Read on every use, like the other settings from the environment.
-export function encryptionKeys(): { current: Key | null; all: Key[] } {
+export function encryptionKeys() {
   let text = process.env.FLOWPLAN_ENCRYPTION_KEY?.trim() || "";
   const file = process.env.FLOWPLAN_ENCRYPTION_KEY_FILE?.trim();
   if (!text && file) {
@@ -159,7 +160,7 @@ export async function unsealFile(source: string, target: string, extra: Key[] = 
     const body = size > OVERHEAD ? createReadStream(source, { start: HEADER_BYTES, end: size - TAG_BYTES - 1 }) : Readable.from([]);
     await pipeline(body, decipher, createWriteStream(target, { flags: "wx" }));
   } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === "EEXIST") throw error;
+    if (error instanceof Error && "code" in error && error.code === "EEXIST") throw error;
     throw broken();
   }
 }
@@ -188,12 +189,13 @@ export function fileKeyKnown(path: string, extra: Key[] = []) {
 }
 
 // For the Admin page: which key, which earlier ones, or what is wrong.
-export function encryptionKeyStatus() {
+type KeyStatus = { enabled: boolean; keyId: string | null; previous: string[]; problem: string | null };
+export function encryptionKeyStatus(): KeyStatus {
   try {
     const { current, all } = encryptionKeys();
-    return { enabled: !!current, keyId: current ? hex(current.id) : null, previous: all.filter((k) => k !== current).map((k) => hex(k.id)), problem: null as string | null };
+    return { enabled: !!current, keyId: current ? hex(current.id) : null, previous: all.filter((k) => k !== current).map((k) => hex(k.id)), problem: null };
   } catch (error) {
-    return { enabled: false, keyId: null, previous: [] as string[], problem: (error as Error).message };
+    return { enabled: false, keyId: null, previous: [], problem: errorMessage(error) ?? "Verschlüsselungsschlüssel konnte nicht gelesen werden." };
   }
 }
 export const currentKeyId = () => {

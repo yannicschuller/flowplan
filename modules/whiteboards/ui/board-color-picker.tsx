@@ -5,7 +5,8 @@
 // (modules/notebooks/ink/presets.ts). In the style bar it opens as a small menu under the
 // bar; in a tool's options (pen, notes) it unfolds in place.
 import { ARRANGE_ANCHOR, ARRANGE_COLOUR_MENU } from "./arrange-styles";
-import { useEffect, useRef, useState } from "react";
+import { useEventListener } from "@/modules/ui/ui/browser-effects";
+import { useRef, useState } from "react";
 import { Plus } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { ColorPicker } from "@/modules/notebooks/ui/ink/color-picker";
@@ -37,26 +38,16 @@ export function BoardColorPicker({
   const anchor = useRef<HTMLSpanElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const own = isOwn(value, presets);
-  useEffect(() => {
-    if (!open) return;
-    setRecent(loadRecentColors());
-    if (inline) return;
-    const close = (event: PointerEvent) => {
-      if (!anchor.current?.contains(event.target as Node)) setOpen(false);
-    };
-    const key = (event: KeyboardEvent) => {
-      if (event.key !== "Escape") return;
-      event.stopPropagation();
-      setOpen(false);
-      trigger.current?.focus();
-    };
-    document.addEventListener("pointerdown", close, true);
-    window.addEventListener("keydown", key, true);
-    return () => {
-      document.removeEventListener("pointerdown", close, true);
-      window.removeEventListener("keydown", key, true);
-    };
-  }, [open, inline]);
+  const popup = open && !inline;
+  useEventListener(popup ? globalThis.document : null, "pointerdown", (event) => {
+    if (!(event.target instanceof Node && anchor.current?.contains(event.target))) setOpen(false);
+  }, true);
+  useEventListener(popup ? globalThis.window : null, "keydown", (event) => {
+    if (event.key !== "Escape") return;
+    event.stopPropagation();
+    setOpen(false);
+    trigger.current?.focus();
+  }, true);
   const commit = (color: string) => {
     onPick(color, true);
     if (!presets.some((p) => p.toLowerCase() === color.toLowerCase())) setRecent(rememberColor(color));
@@ -76,7 +67,10 @@ export function BoardColorPicker({
         aria-haspopup="dialog"
         aria-pressed={own}
         onMouseDown={(e) => e.preventDefault()}
-        onClick={() => setOpen((o) => !o)}
+        onClick={() => {
+          if (!open) setRecent(loadRecentColors());
+          setOpen(!open);
+        }}
       >
         {own ? <span className="wb-own-color-dot" ref={(el) => el?.style.setProperty("--own-color", value!)} /> : <Plus size={12} weight="bold" />}
       </button>

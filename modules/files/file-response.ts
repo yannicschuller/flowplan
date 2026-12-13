@@ -50,7 +50,7 @@ export async function fileResponse(
       /^(image\/(png|jpeg|gif|webp|avif)|video\/(mp4|webm)|audio\/(mpeg|ogg|wav|mp4|webm))$/.test(
         file.mime,
       );
-    const headers: Record<string, string> = {
+    const headers: HeadersInit = {
       "Content-Type": inline ? file.mime : "application/octet-stream",
       "Content-Disposition": `${inline ? "inline" : "attachment"}; filename*=UTF-8''${encodeURIComponent(file.name)}`,
       "Cache-Control": "private, no-store",

@@ -24,6 +24,7 @@ import { randomUUID } from "node:crypto";
 import { clusterMode, redisPrefix } from "@/modules/platform/cluster/config";
 import { redis } from "@/modules/platform/cluster/bus";
 import { callIpc, multiProcess } from "@/modules/platform/cluster/processes";
+import { errorText } from "./error-message";
 
 export const SLOT_TTL_MS = 120_000;
 const RENEW_MS = 30_000;
@@ -45,7 +46,7 @@ end
 return 1`;
 
 type State = { local: Map<string, number>; redisDown: boolean; downAt: number };
-const holder = globalThis as unknown as { flowplanAiSlots?: State };
+const holder: typeof globalThis & { flowplanAiSlots?: State } = globalThis;
 const state = (): State => (holder.flowplanAiSlots ??= { local: new Map(), redisDown: false, downAt: 0 });
 const keyOf = (name: string) => `${redisPrefix()}${name}`;
 
@@ -64,12 +65,12 @@ function takeLocal(userId: string, max: number): (() => void) | null {
   };
 }
 
-function redisFailed(error: unknown) {
+function redisFailed(cause: unknown) {
   const s = state();
   s.downAt = Date.now();
   if (s.redisDown) return;
   s.redisDown = true;
-  console.error("AI: Redis unavailable, parallel AI answers are counted per instance", (error as Error)?.message || error);
+  console.error("AI: Redis unavailable, parallel AI answers are counted per instance", errorText(cause));
 }
 
 // A slot for one answer of the person, or null when `max` run already.
@@ -97,7 +98,7 @@ export async function takeSlot(userId: string, max: number, now = Date.now()): P
       taken = Number(await Promise.race([asked, late])) === 1;
     } catch (error) {
       // A slot taken after all, too late: given back.
-      void asked.then((answer) => (Number(answer) === 1 ? redis().command("ZREM", key, slot) : null)).catch(() => {});
+      asked.then((answer) => (Number(answer) === 1 ? redis().command("ZREM", key, slot) : null)).catch(() => console.error("Failed to release late Redis slot"));
       throw error;
     } finally {
       clearTimeout(timer);
@@ -112,9 +113,9 @@ export async function takeSlot(userId: string, max: number, now = Date.now()): P
   }
   if (!taken) return null;
   const renew = setInterval(() => {
-    void redis()
+    redis()
       .eval(RENEW, [key], [Date.now() + SLOT_TTL_MS, slot, SLOT_TTL_MS])
-      .catch(() => {});
+      .catch(() => console.error("Failed to renew Redis slot"));
   }, RENEW_MS);
   renew.unref?.();
   let released = false;
@@ -123,9 +124,9 @@ export async function takeSlot(userId: string, max: number, now = Date.now()): P
     released = true;
     clearInterval(renew);
     // If this fails, the entry lapses after SLOT_TTL_MS.
-    void redis()
+    redis()
       .command("ZREM", key, slot)
-      .catch(() => {});
+      .catch(() => console.error("Failed to release Redis slot"));
   };
 }
 
@@ -140,13 +141,15 @@ async function takeShared(userId: string, max: number): Promise<(() => void) | n
     return takeLocal(userId, max);
   }
   if (!taken) return null;
-  const renew = setInterval(() => void callIpc("ai-renew", { key, slot, ttl: SLOT_TTL_MS }, ANSWER_MS).catch(() => {}), RENEW_MS);
+  const renew = setInterval(() => {
+    callIpc("ai-renew", { key, slot, ttl: SLOT_TTL_MS }, ANSWER_MS).catch(() => console.error("Failed to renew supervisor slot"));
+  }, RENEW_MS);
   renew.unref?.();
   let released = false;
   return () => {
     if (released) return;
     released = true;
     clearInterval(renew);
-    void callIpc("ai-release", { key, slot }, ANSWER_MS).catch(() => {});
+    callIpc("ai-release", { key, slot }, ANSWER_MS).catch(() => console.error("Failed to release supervisor slot"));
   };
 }

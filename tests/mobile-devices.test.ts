@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { randomUUID } from "node:crypto";
 import type { Identity } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-mobile-"));
 const { id, one, run } = await import("../modules/platform/db");
@@ -21,7 +22,7 @@ async function account(name: string) {
     token = id();
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${name}@example.test`);
   await run("INSERT INTO sessions(token,user_id,groups_json,expires) VALUES(?,?,?,?)", token, uid, "[]", Date.now() + 3600000);
-  const user = { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" } as Identity;
+  const user: Identity = { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" };
   return { user, token };
 }
 const pushToken = () => `ExponentPushToken[${randomUUID().replaceAll("-", "").slice(0, 22)}]`;
@@ -91,7 +92,7 @@ test("the summary shows unread notifications, due tasks and the running timer", 
   const { user, token } = await account("summary-owner");
   const wid = await createWorkspace(user.id, "Summary"),
     boot = await bootstrap(user, wid);
-  const docId = ((await command(user, { action: "page.create", workspaceId: wid, spaceId: boot.spaces[0].id, title: "Plan", kind: "document" })) as { id: string }).id;
+  const docId = createdResult(await command(user, { action: "page.create", workspaceId: wid, spaceId: boot.spaces[0].id, title: "Plan", kind: "document" })).id;
   const generation = String((await one<{ generation: string }>("SELECT generation FROM documents WHERE page_id=?", docId))!.generation);
   const task = (text: string, due: string) => `<li data-type="taskItem" data-checked="false" data-due="${due}"><p>${text}</p></li>`;
   await command(user, {
@@ -101,7 +102,7 @@ test("the summary shows unread notifications, due tasks and the running timer", 
     generation,
     update: Buffer.from(htmlState(`<ul data-type="taskList">${task("Late", "2026-01-02")}${task("Today", "2026-03-04")}${task("Later", "2026-05-06")}</ul>`)).toString("base64"),
   });
-  const dbId = ((await command(user, { action: "page.create", workspaceId: wid, spaceId: boot.spaces[0].id, kind: "database", title: "Work" })) as { id: string }).id;
+  const dbId = createdResult(await command(user, { action: "page.create", workspaceId: wid, spaceId: boot.spaces[0].id, kind: "database", title: "Work" })).id;
   await command(user, {
     action: "database.update",
     pageId: dbId,
@@ -112,7 +113,7 @@ test("the summary shows unread notifications, due tasks and the running timer", 
     ],
     views: (await database(dbId)).views,
   });
-  const rowId = ((await command(user, { action: "row.create", pageId: dbId, cells: { title: "Write offer" } })) as { id: string }).id;
+  const rowId = createdResult(await command(user, { action: "row.create", pageId: dbId, cells: { title: "Write offer" } })).id;
   await command(user, { action: "time.start", pageId: dbId, rowId, fieldId: "spent" });
   await run("INSERT INTO notifications(id,user_id,body) VALUES(?,?,?)", id(), user.id, "Hallo");
 

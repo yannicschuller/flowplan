@@ -170,14 +170,18 @@
 // document changes its day only. On a selected card every selected task
 // moves, each by the same rule (tasks.batch with each item's own `due`).
 // Dragging to a group keeps the group's dates (modules/tasks/board-due.ts).
-import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
+import { useDocumentListener } from "@/modules/ui/ui/browser-effects";
+import { useLayoutSync, useSubscription } from "@/modules/ui/ui/effects";
+import { useLiveRef } from "@/modules/ui/ui/use-live-ref";
+import { useCallback, useId, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import dynamic from "@/modules/ui/ui/lazy-view";
 import { CaretRight, MagnifyingGlass } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { loadView } from "@/modules/ui/ui/view-fallback";
 import { WorkspaceIcon } from "@/modules/workspaces/ui/workspace-icon";
 import { prefersReducedMotion } from "@/modules/ui/motion";
-import { api, SHEET_MEDIA } from "@/modules/ui/ui/ui";
+import { api, reportError, SHEET_MEDIA } from "@/modules/ui/ui/ui";
 import { showUndo } from "@/modules/ui/ui/toast";
 import { ListSkeleton } from "@/modules/ui/ui/skeleton";
 import type { TaskStatus } from "@/modules/document-model/task-status";
@@ -186,7 +190,7 @@ import { FOLDABLE_GROUPS, isFoldableGroup } from "@/modules/shared/my-tasks-fold
 import { matchesSearch } from "@/modules/tasks/task-search";
 import { assignEditable, menuSections, recordStatusChoices, titleEditable } from "@/modules/tasks/my-task-menu";
 import { foldGroup, useFoldedGroups } from "@/modules/tasks/my-tasks-folded-client";
-import { DROP_TARGETS, TASK_DRAG_TYPE, canDrag, dropDue, takesDrop, type BoardColumn } from "@/modules/tasks/board-due";
+import { DROP_TARGETS, TASK_DRAG_TYPE, canDrag, dropDue, takesDrop } from "@/modules/tasks/board-due";
 import { compareTimes, dueMinutes } from "@/modules/database-model/task-order";
 import type { TaskPropertyField } from "@/modules/tasks/my-task-properties";
 import { dueGroupName, groupByDue } from "@/modules/tasks/due-groups";
@@ -221,7 +225,7 @@ import { RowTools, TaskRow } from "./my-tasks-row";
 type AssignTarget = { kind: "task"; key: string; task: Task } | { kind: "record"; key: string; record: TaskRecord };
 
 // A workspace's chip above the list in "Alle Arbeitsbereiche".
-const WORKSPACE_CHIP = "inline-flex items-center max-w-[13.75rem] phone-sheet:flex-none phone-sheet:h-8";
+const WORKSPACE_CHIP = "inline-flex items-center max-w-55 phone-sheet:flex-none phone-sheet:h-8";
 const GROUP_LIST = "list-none m-0 p-0 border-t border-t-border";
 // A due group of the list (and of "Aus anderen Arbeitsbereichen").
 const GROUP = "my-tasks-group rounded-md [transition:background-color_0.12s_ease,opacity_0.12s_ease] motion-reduce:[transition:none]";
@@ -293,8 +297,7 @@ export function MyTasks({
   const { ready, scope, layout, chosen } = choices;
   // #1029: the widget's filters come from its settings.
   const filters = widget ? widget.filters : choices.filters;
-  const widgetFilters = useRef(filters);
-  widgetFilters.current = filters;
+  const widgetFiltersRef = useLiveRef({ ...filters });
   // Ids and radio groups of their own: a start page may hold two widgets.
   const rid = useId();
   const uid = (name: string) => (compact ? `${name}${rid}` : name);
@@ -333,12 +336,12 @@ export function MyTasks({
   // elsewhere, every few minutes) – the widget's list loads again.
   const refresh = widget?.refresh ?? 0;
   const lastRefresh = useRef(refresh);
-  useEffect(() => {
+  const refreshWidget = useCallback(async () => {
     if (refresh === lastRefresh.current) return;
     lastRefresh.current = refresh;
-    void reloadTasks();
-    void loadRecords();
+    await Promise.all([reloadTasks(), loadRecords()]);
   }, [refresh, reloadTasks, loadRecords]);
+  useAbortableTask(refreshWidget, { onError: reportError });
   const undo = useTickUndo({
     list,
     compact,
@@ -367,8 +370,8 @@ export function MyTasks({
     if (!keepView) setView("");
     if (widget) {
       // Into the widget's settings; several changes in a row add up.
-      const next = { ...widgetFilters.current, ...patch };
-      widgetFilters.current = next;
+      const next = { ...(widgetFiltersRef.current ?? filters), ...patch };
+      widgetFiltersRef.current = next;
       widget.onFilters(next);
       return;
     }
@@ -428,17 +431,12 @@ export function MyTasks({
   };
   // Esc empties the selection (not while typing or in a dialog).
   const anySelected = selected.size > 0;
-  useEffect(() => {
-    if (!anySelected) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key !== "Escape" || e.defaultPrevented) return;
-      const el = e.target instanceof HTMLElement ? e.target : null;
-      if (el && (/^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName) || el.closest('[role="dialog"], [role="menu"]'))) return;
-      clearSelection();
-    };
-    document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
-  }, [anySelected, clearSelection]);
+  useDocumentListener("keydown", (e) => {
+    if (!anySelected || e.key !== "Escape" || e.defaultPrevented) return;
+    const el = e.target instanceof HTMLElement ? e.target : null;
+    if (el && (/^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName) || el.closest('[role="dialog"], [role="menu"]'))) return;
+    clearSelection();
+  });
   // #961: the due groups folded (the person's, from the server).
   const folded = useFoldedGroups();
   // #864: the row being dragged and the group it is over; "Verschieben nach …".
@@ -455,10 +453,10 @@ export function MyTasks({
     const el = list.current?.querySelector<HTMLElement>(`li[data-task-key="${CSS.escape(key)}"]`);
     anchor.current = el ? { key, top: el.getBoundingClientRect().top } : null;
   };
-  useLayoutEffect(() => {
+  useLayoutSync(() => {
     const was = anchor.current;
     anchor.current = null;
-    if (!was) return;
+    if (!was || (dragging && dragging !== was.key)) return;
     const el = list.current?.querySelector<HTMLElement>(`li[data-task-key="${CSS.escape(was.key)}"]`);
     if (!el) return;
     const shift = el.getBoundingClientRect().top - was.top;
@@ -471,7 +469,7 @@ export function MyTasks({
       // A record: shown with the records.
       if (source === "documents") setFilters({ source: "all" }, true);
       if (person === "own") setFilters({ person: "mine" }, true);
-      if (!everywhere) void loadRecords();
+      if (!everywhere) loadRecords().catch(reportError);
     } else {
       if (source === "databases") setFilters({ source: "all" }, true);
       // Today's journal day is not the own page: "Eigene" would hide it.
@@ -491,7 +489,7 @@ export function MyTasks({
       onChanged();
     } catch (e) {
       setUnassigned(!on);
-      onError((e as Error).message);
+      onError(e instanceof Error ? e.message : String(e));
     } finally {
       setUnassignedBusy(false);
     }
@@ -511,8 +509,8 @@ export function MyTasks({
       await api("/api/command", { action: "tasks.properties", databaseId, fields });
       await reloadRecords();
     } catch (e) {
-      onError((e as Error).message);
-      void reloadRecords();
+      onError(e instanceof Error ? e.message : String(e));
+      await reloadRecords();
     } finally {
       setPropsBusy(false);
     }
@@ -540,11 +538,11 @@ export function MyTasks({
       try {
         await api("/api/command", { action: "task.move.undo", ...result.undo });
       } catch (e) {
-        onError((e as Error).message);
+        onError(e instanceof Error ? e.message : String(e));
       }
-      await reloadBoth();
+      await reloadBoth().catch(reportError);
     });
-    void reloadBoth();
+    reloadBoth().catch(reportError);
   };
   const moveTask = (task: Task) =>
     setMoving({
@@ -594,14 +592,18 @@ export function MyTasks({
       setView(saved.id);
       return true;
     } catch (e) {
-      onError((e as Error).message);
+      onError(e instanceof Error ? e.message : String(e));
       return false;
     }
   };
   const deleteView = async (v: RecordView) => {
-    await api("/api/command", { action: "recordView.delete", viewId: v.id }).catch((e) => onError((e as Error).message));
-    if (view === v.id) setView("");
-    void loadRecords();
+    try {
+      await api("/api/command", { action: "recordView.delete", viewId: v.id });
+      setView((current) => (current === v.id ? "" : current));
+    } catch (e) {
+      onError(e instanceof Error ? e.message : String(e));
+    }
+    await loadRecords();
   };
   // The record tools change the records' choice: the saved view no longer applies.
   const chooseDatabase = (id: string) => {
@@ -674,15 +676,15 @@ export function MyTasks({
       onMouseDown: (e: React.MouseEvent<HTMLElement>) => {
         if (e.shiftKey && !(e.target instanceof Element && e.target.closest("input, textarea"))) e.preventDefault();
       },
-    } as TaskMenuRow;
+    };
   }
   // The batch (#971): one command, one "Rückgängig".
   const batchItem = (entry: Entry, due?: string | null) =>
     entry.kind === "task"
-      ? { kind: "task" as const, pageId: entry.task.pageId, rowId: entry.task.rowId, index: entry.task.index, text: entry.task.text, ...(due !== undefined ? { due } : {}) }
-      : { kind: "record" as const, pageId: entry.record.pageId, rowId: entry.record.rowId, ...(due !== undefined ? { due } : {}) };
+      ? { kind: "task" as const, pageId: entry.task.pageId, rowId: entry.task.rowId, index: entry.task.index, text: entry.task.text, ...(due !== undefined && { due }) }
+      : { kind: "record" as const, pageId: entry.record.pageId, rowId: entry.record.rowId, ...(due !== undefined && { due }) };
   const runBatch = async (op: BatchOp, items: { entry: Entry; due?: string | null }[], targetTitle = "") => {
-    if (!items.length || batchBusy) return;
+    if (!items.length || batchBusy) return false;
     setBatchBusy(true);
     try {
       const r = await api<{ done: number; skipped: number; undo: unknown[] }>("/api/command", {
@@ -692,7 +694,7 @@ export function MyTasks({
       });
       clearSelection();
       setBatchMove(false);
-      await reloadBoth();
+      await reloadBoth().catch(reportError);
       const n = r.done;
       const what =
         op.kind === "due"
@@ -711,12 +713,14 @@ export function MyTasks({
           try {
             await api("/api/command", { action: "tasks.batch.undo", undo: r.undo });
           } catch (e) {
-            onError((e as Error).message);
+            onError(e instanceof Error ? e.message : String(e));
           }
-          await reloadBoth();
+          await reloadBoth().catch(reportError);
         });
+      return n > 0;
     } catch (e) {
-      onError((e as Error).message);
+      onError(e instanceof Error ? e.message : String(e));
+      return false;
     } finally {
       setBatchBusy(false);
     }
@@ -737,7 +741,7 @@ export function MyTasks({
         op: { kind: "assign", people },
       });
     } catch (e) {
-      onError((e as Error).message);
+      onError(e instanceof Error ? e.message : String(e));
       return false;
     }
     // Nothing to change (the same people): just closed.
@@ -760,10 +764,10 @@ export function MyTasks({
     const mine = (x: AssignTarget) => (x.kind === "task" ? x.task.assigned : x.record.people.some((p) => p.id === self));
     const leaving = people.includes(self) ? [] : targets.filter(mine).map((x) => x.key);
     // After the dialog closed: the rows that leave fold away, then the list reloads.
-    void (async () => {
+    const finishAssignment = async () => {
       clearSelection();
-      await Promise.all(leaving.map(actions.foldAway));
-      await reloadBoth();
+      await Promise.all(leaving.map((key) => actions.foldAway(key).catch(reportError)));
+      await reloadBoth().catch(reportError);
       // Still listed (mine some other way): shown again.
       for (const key of leaving) {
         const el = list.current?.querySelector<HTMLElement>(`li[data-task-key="${CSS.escape(key)}"]`);
@@ -775,11 +779,12 @@ export function MyTasks({
         try {
           await api("/api/command", { action: "tasks.batch.undo", undo: r.undo });
         } catch (e) {
-          onError((e as Error).message);
+          onError(e instanceof Error ? e.message : String(e));
         }
-        await reloadBoth();
+        await reloadBoth().catch(reportError);
       });
-    })();
+    };
+    finishAssignment().catch(reportError);
     return true;
   };
   const assignTask = (task: Task) => setAssigning({ key: taskKey(task), title: task.text || t("Ohne Text", "No text"), targets: [{ kind: "task", key: taskKey(task), task }] });
@@ -798,7 +803,7 @@ export function MyTasks({
     }
     setAssigning({ key: null, title: t(`${targets.length} Aufgaben`, `${targets.length} tasks`), targets });
   };
-  const batchAll = (op: BatchOp, targetTitle = "") => void runBatch(op, picked().map((entry) => ({ entry })), targetTitle);
+  const batchAll = (op: BatchOp, targetTitle = "") => runBatch(op, picked().map((entry) => ({ entry })), targetTitle).catch(reportError);
   const filtered = source !== MY_TASKS_DEFAULTS.source || person !== MY_TASKS_DEFAULTS.person || range !== MY_TASKS_DEFAULTS.range || !!database || !!query;
 
   // The workspace a task or record is from, in "Alle Arbeitsbereiche".
@@ -830,7 +835,7 @@ export function MyTasks({
         checked: task.checked || settlingNow,
         busy: busy === entry.key,
         movable: task.editable !== false,
-        onMove: (due) => void actions.change(task, { due }),
+        onMove: (due) => actions.change(task, { due }).catch(reportError),
       };
     }
     const record = entry.record;
@@ -845,7 +850,7 @@ export function MyTasks({
       busy: busy === entry.key,
       // Only with a due date property to write and a version to write it with.
       movable: !!record.dueField && record.version !== undefined && record.editable !== false && record.dueEditable !== false,
-      onMove: (due) => void actions.moveRecord(record, due),
+      onMove: (due) => actions.moveRecord(record, due).catch(reportError),
     };
   };
   // The menu of a task or record (#882): only what the person may do.
@@ -857,7 +862,7 @@ export function MyTasks({
     return {
       key,
       title: task.text || t("Ohne Text", "No text"),
-      status: parts.status ? { kind: "task", current, onChoose: (status) => void actions.change(task, { status }) } : undefined,
+      status: parts.status ? { kind: "task", current, onChoose: (status) => actions.change(task, { status }).catch(reportError) } : undefined,
       move: parts.move && m ? m : undefined,
       onOpen: () => onOpen(task.pageId, task.rowId),
       // In the list only: the board's cards have no field for it.
@@ -867,7 +872,7 @@ export function MyTasks({
       remind: remindOf(bellOfTask(task)),
       repeat: repeatEditable({ kind: "task", editable: task.editable }) && !task.checked ? () => repeatTask(task) : undefined,
       assign: assignEditable({ kind: "task", editable: task.editable }) ? () => assignTask(task) : undefined,
-      remove: parts.remove ? { kind: "task", run: () => void actions.removeTask(task) } : undefined,
+      remove: parts.remove ? { kind: "task", run: () => actions.removeTask(task).catch(reportError) } : undefined,
     };
   };
   const recordMenuTarget = (record: TaskRecord, m: Mover): TaskMenuTarget => {
@@ -890,7 +895,7 @@ export function MyTasks({
               kind: "record",
               current: record.status,
               options,
-              onChoose: (name) => void actions.setRecordStatus(record, statuses.field, options.find((o) => o.name === name) ?? { name, color: null }),
+              onChoose: (name) => actions.setRecordStatus(record, statuses.field, options.find((o) => o.name === name) ?? { name, color: null }).catch(reportError),
             }
           : undefined,
       move: parts.move ? m : undefined,
@@ -901,7 +906,7 @@ export function MyTasks({
       remind: remindOf(bellOfRecord(record)),
       repeat: repeatEditable({ kind: "record", ...record }) && !record.done ? () => repeatRecord(record) : undefined,
       assign: assignEditable({ kind: "record", ...record }) ? () => assignRecord(record) : undefined,
-      remove: parts.remove ? { kind: "record", run: () => void actions.trashRecord(record) } : undefined,
+      remove: parts.remove ? { kind: "record", run: () => actions.trashRecord(record).catch(reportError) } : undefined,
     };
   };
   const menuOf = (entry: Entry): TaskMenuRow =>
@@ -962,7 +967,7 @@ export function MyTasks({
     start: () => setEditing(key),
     save: (title: string) => {
       setEditing(null);
-      void save(title);
+      save(title).catch(reportError);
     },
     cancel: () => setEditing(null),
   });
@@ -979,7 +984,7 @@ export function MyTasks({
         busy={busy === key}
         settling={settling.has(key)}
         fresh={fresh.has(key)}
-        onChange={(patch) => void actions.change(task, patch)}
+        onChange={(patch) => actions.change(task, patch).catch(reportError)}
         onOpen={() => onOpen(task.pageId, task.rowId)}
         onSource={task.editable !== false ? () => moveTask(task) : undefined}
         workspace={workspaceLabel(task.workspaceId)}
@@ -1005,7 +1010,7 @@ export function MyTasks({
         checked={entry.record.done || settling.has(entry.key)}
         busy={busy === entry.key}
         settling={settling.has(entry.key)}
-        onToggle={(checked) => void actions.tick(entry.record, checked)}
+        onToggle={(checked) => actions.tick(entry.record, checked).catch(reportError)}
         onOpen={() => onOpen(entry.record.pageId, entry.record.rowId)}
         workspace={workspaceLabel(entry.record.workspaceId, "record")}
         properties={compact ? null : recordProperties(entry.record)}
@@ -1032,11 +1037,11 @@ export function MyTasks({
     return {
       ...base,
       selected: true,
-      onMove: (due) => void runBatch({ kind: "due", due }, picked().filter((e) => !e.checked).map((e) => ({ entry: e }))),
+      onMove: (due) => runBatch({ kind: "due", due }, picked().filter((e) => !e.checked).map((e) => ({ entry: e }))).catch(reportError),
       // "Verschieben nach …" (#1031): each selected task with the value the
       // choice gives it – its own day and time rule.
       onMoveEach: (valueOf) =>
-        void runBatch(
+        runBatch(
           { kind: "due" },
           picked()
             .filter((e) => !e.checked)
@@ -1044,7 +1049,7 @@ export function MyTasks({
               const m = mover(e);
               return { entry: e, due: valueOf({ due: m.due, dueAt: m.dueAt ?? null, canTime: !!m.canTime }) };
             }),
-        ),
+        ).catch(reportError),
     };
   };
   const cardOf = (entry: Entry): BoardCard => {
@@ -1054,13 +1059,13 @@ export function MyTasks({
         ...mover(entry),
         flash: flash === entry.key,
         title: task.text,
-        source: { title: task.title, icon: task.icon, ...(task.rowId && task.record ? { record: task.record } : {}) },
+        source: { title: task.title, icon: task.icon, ...(!!task.rowId && !!task.record && { record: task.record }) },
         workspace: workspaceLabel(task.workspaceId, "card"),
         people: [],
         menu: menuOf(entry),
         menuOpen: taskMenu.openKey === entry.key,
         onOpen: () => onOpen(task.pageId, task.rowId),
-        onToggle: (checked) => void actions.change(task, { checked }),
+        onToggle: (checked) => actions.change(task, { checked }).catch(reportError),
       };
     }
     const record = entry.record;
@@ -1075,13 +1080,13 @@ export function MyTasks({
       menu: menuOf(entry),
       menuOpen: taskMenu.openKey === entry.key,
       onOpen: () => onOpen(record.pageId, record.rowId),
-      onToggle: (checked) => void actions.tick(record, checked),
+      onToggle: (checked) => actions.tick(record, checked).catch(reportError),
     };
   };
 
   // The dragged row (#864).
-  const draggedMover = () => {
-    const entry = dragged.current ? entries.find((e) => e.key === dragged.current) : undefined;
+  const draggedMover = (key: string | null) => {
+    const entry = key ? entries.find((e) => e.key === key) : undefined;
     return entry && mover(entry);
   };
   const dropOn = (name: string) => (e: React.DragEvent) => {
@@ -1100,7 +1105,7 @@ export function MyTasks({
         .filter((e) => !e.checked)
         .map((e) => ({ entry: e, due: dropDue(name, e.due, day) }))
         .filter((x): x is { entry: Entry; due: string | null } => x.due !== undefined);
-      void runBatch({ kind: "due" }, items);
+      runBatch({ kind: "due" }, items).catch(reportError);
       return;
     }
     const m = mover(entry);
@@ -1111,7 +1116,7 @@ export function MyTasks({
   // can go to as well, as places to drop it.
   const listGroups = (): [string, Entry[]][] => {
     const groups = groupByDue(found);
-    const m = dragging ? draggedMover() : undefined;
+    const m = draggedMover(dragging);
     if (!m) return groups;
     const order = ["Überfällig", ...DROP_TARGETS, "Erledigt"];
     const drops = DROP_TARGETS.filter((name) => !groups.some(([g]) => g === name) && takesDrop(name, m.due, day)).map((name): [string, Entry[]] => [name, []]);
@@ -1121,10 +1126,14 @@ export function MyTasks({
   // A similar task chosen below "Aufgabe hinzufügen …" (#865): shown in the
   // list or on the board – the search no longer hides it – and highlighted.
   const flashTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const cancelFlash = useCallback(() => {
+    if (flashTimer.current) clearTimeout(flashTimer.current);
+  }, []);
+  useSubscription(() => cancelFlash, [cancelFlash]);
   const showEntry = (key: string) => {
     if (search.searching) search.clear();
     setFlash(key);
-    if (flashTimer.current) clearTimeout(flashTimer.current);
+    cancelFlash();
     flashTimer.current = setTimeout(() => setFlash(null), 2000);
     requestAnimationFrame(() =>
       list.current
@@ -1132,7 +1141,6 @@ export function MyTasks({
         ?.scrollIntoView({ block: "center", behavior: prefersReducedMotion() ? "auto" : "smooth" }),
     );
   };
-  useEffect(() => () => void (flashTimer.current && clearTimeout(flashTimer.current)), []);
 
   // Why the list is empty, in the words of the filters that made it so.
   const empty = () => {
@@ -1260,7 +1268,7 @@ export function MyTasks({
         onScope={setScope}
         unassigned={unassigned}
         unassignedBusy={unassignedBusy}
-        onUnassigned={(on) => void chooseUnassigned(on)}
+        onUnassigned={(on) => chooseUnassigned(on).catch(reportError)}
         wantRecords={wantRecords}
         databases={records?.databases ?? []}
         database={database}
@@ -1273,7 +1281,7 @@ export function MyTasks({
           !everywhere && <RecordTools databases={records.databases} database={database} query={query} onDatabase={chooseDatabase} onQuery={chooseQuery} onSave={saveView} />
         }
         pageLink={pageLink}
-        properties={wantRecords && propertyChoices.length > 0 ? { choices: propertyChoices, busy: propsBusy, onChange: (id, fields) => void chooseProperties(id, fields) } : null}
+        properties={wantRecords && propertyChoices.length > 0 ? { choices: propertyChoices, busy: propsBusy, onChange: (id, fields) => chooseProperties(id, fields).catch(reportError) } : null}
         search={search.field}
         layout={layout}
         onLayout={choices.setLayout}
@@ -1300,7 +1308,7 @@ export function MyTasks({
       )}
       {wantRecords && records && !everywhere && records.views.length > 0 && (
         <div className="my-tasks-records mt-2.5 mx-0 mb-0.5 pt-2.5 border-t border-t-border [--tw-border-style:dashed]">
-          <RecordViews views={records.views} active={view} onPick={pickView} onDelete={(v) => void deleteView(v)} />
+          <RecordViews views={records.views} active={view} onPick={pickView} onDelete={(v) => deleteView(v).catch(reportError)} />
         </div>
       )}
       {!everywhere && <MyReminders workspaceId={workspaceId} onOpen={onOpen} onError={onError} />}
@@ -1313,9 +1321,9 @@ export function MyTasks({
           workspaceId={workspaceId}
           onClose={() => setBatchMove(false)}
           onDone={() => setBatchMove(false)}
-          onChoose={async (targetId, label, journal) => {
+          onChoose={(targetId, label, journal) => {
             const name = label || t("Ohne Titel", "Untitled");
-            await runBatch({ kind: "move", targetId, ...(journal ? journalDay() : {}) }, picked().map((entry) => ({ entry })), name);
+            return runBatch({ kind: "move", targetId, ...(journal && journalDay()) }, picked().map((entry) => ({ entry })), name);
           }}
         />
       )}
@@ -1340,11 +1348,11 @@ export function MyTasks({
         <MyTasksBoard cards={found.map(card)} touch={phone} />
       ) : (
         listGroups().map(([name, group]) => {
-          const target = DROP_TARGETS.includes(name as BoardColumn);
+          const target = DROP_TARGETS.some((column) => column === name);
           // #961: folded – unless a row in it is shown on request or edited.
           const foldable = isFoldableGroup(name) && group.length > 0;
           const isFolded = foldable && folded.includes(name) && !group.some((entry) => entry.key === flash || entry.key === editing);
-          const listId = `my-tasks-group-${FOLDABLE_GROUPS.indexOf(name as (typeof FOLDABLE_GROUPS)[number])}`;
+          const listId = `my-tasks-group-${FOLDABLE_GROUPS.findIndex((groupName) => groupName === name)}`;
           return (
             <section
               key={name}
@@ -1353,7 +1361,7 @@ export function MyTasks({
               onDragOver={
                 target && !phone
                   ? (e) => {
-                      const m = draggedMover();
+                      const m = draggedMover(dragged.current);
                       // Its own group: nothing to reorder (the order is by date).
                       if (!m || !takesDrop(name, m.due, day)) return;
                       e.preventDefault();
@@ -1363,11 +1371,11 @@ export function MyTasks({
                   : undefined
               }
               onDragLeave={(e) => {
-                if (!e.currentTarget.contains(e.relatedTarget as Node)) setOver((o) => (o === name ? null : o));
+                if (!(e.relatedTarget instanceof Node && e.currentTarget.contains(e.relatedTarget))) setOver((o) => (o === name ? null : o));
               }}
               onDrop={target && !phone ? dropOn(name) : undefined}
             >
-              <h2 className={`${GROUP_HEADING} mt-[1.125rem] mx-0 mb-1.5 ${name === "Überfällig" ? "text-danger" : "text-muted-foreground"}`}>
+              <h2 className={`${GROUP_HEADING} mt-4.5 mx-0 mb-1.5 ${name === "Überfällig" ? "text-danger" : "text-muted-foreground"}`}>
                 {foldable ? (
                   <button
                     type="button"
@@ -1375,7 +1383,7 @@ export function MyTasks({
                     aria-expanded={!isFolded}
                     aria-controls={listId}
                     title={isFolded ? t("Aufklappen", "Expand") : t("Zuklappen", "Collapse")}
-                    onClick={() => void foldGroup(name, !isFolded, (body) => api("/api/command", body), (e) => onError((e as Error).message))}
+                    onClick={() => foldGroup(name, !isFolded, (body) => api("/api/command", body), (e) => onError(e instanceof Error ? e.message : String(e))).catch(reportError)}
                   >
                     <CaretRight
                       className="shrink-0 self-center [transform:rotate(90deg)] [transition:transform_0.15s_ease] motion-reduce:[transition:none] [[aria-expanded=false]>&]:[transform:none]"
@@ -1418,13 +1426,13 @@ export function MyTasks({
         </p>
       )}
       {!everywhere && otherShown.length > 0 && (
-        <section className="my-tasks-others mt-9 pt-[1.125rem] border-t border-t-border" aria-labelledby="my-tasks-others">
-          <h2 id="my-tasks-others" className="m-0 text-lg font-[650] text-foreground">
+        <section className="my-tasks-others mt-9 pt-4.5 border-t border-t-border" aria-labelledby="my-tasks-others">
+          <h2 id="my-tasks-others" className="m-0 text-lg font-demibold text-foreground">
             {t("Aus anderen Arbeitsbereichen", "From other workspaces")}
           </h2>
           {otherShown.map((w) => (
             <section key={w.workspaceId} className={GROUP} aria-label={w.name}>
-              <h3 className={`${GROUP_HEADING} mt-[1.125rem] mx-0 mb-1.5 text-muted-foreground`}>
+              <h3 className={`${GROUP_HEADING} mt-4.5 mx-0 mb-1.5 text-muted-foreground`}>
                 {w.name} <small>{w.tasks.length}</small>
               </h3>
               <ul className={GROUP_LIST}>{w.tasks.map((task) => taskItem(task))}</ul>

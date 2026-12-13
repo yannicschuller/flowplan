@@ -3,7 +3,9 @@ import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import type { BlockChange } from "../modules/document-model/text-diff";
 import type { Identity } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-restore-"));
 const { id, run, one } = await import("../modules/platform/db");
@@ -20,8 +22,8 @@ async function user(name: string): Promise<Identity> {
 const owner = await user("owner");
 const wid = await createWorkspace(owner.id, "History"),
   boot = await bootstrap(owner, wid);
-const act = async (body: Record<string, unknown>): Promise<any> => await command(owner, body);
-const pageId = (await act({ action: "page.create", workspaceId: wid, spaceId: boot.spaces[0].id, kind: "document", title: "Notes" })).id as string;
+const act = async <Input extends { action: string }>(body: Input): Promise<any> => await command(owner, body);
+const pageId = createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: boot.spaces[0].id, kind: "document", title: "Notes" })).id;
 const seed = async (html: string) => await run("UPDATE documents SET html=?,state=? WHERE page_id=?", html, htmlState(html), pageId);
 const html = async () => (await one<{ html: string }>("SELECT html FROM documents WHERE page_id=?", pageId))!.html;
 
@@ -30,7 +32,7 @@ test("single paragraphs come back from an older version", async () => {
   await act({ action: "page.snapshot", pageId });
   const snapshotId = (await one<{ id: string }>("SELECT id FROM snapshots WHERE page_id=? ORDER BY created_at DESC", pageId))!.id;
   await seed("<p>Intro</p><p>Middle text changed</p><p>End</p>");
-  const changes = (await snapshotChanges(owner, pageId, snapshotId)).changes as { type: string }[];
+  const changes = await documentChanges(snapshotId);
   assert.deepEqual(changes.map((c) => c.type), ["same", "removed", "changed", "same"]);
   // The removed paragraph returns after "Intro", with its formatting.
   await act({ action: "snapshot.restoreBlock", pageId, snapshotId, text: "Keep this one", after: "Intro" });
@@ -42,14 +44,19 @@ test("single paragraphs come back from an older version", async () => {
 });
 
 // What the version history sends for a change (modules/documents/ui/version-changes.tsx).
-type Change = { type: string; text?: string; parts?: { type: string; text: string }[] };
-const oldText = (c: Change) => (c.type === "changed" ? c.parts!.filter((p) => p.type !== "added").map((p) => p.text).join("") : c.type === "added" ? null : c.text!);
-const newText = (c: Change) => (c.type === "changed" ? c.parts!.filter((p) => p.type !== "removed").map((p) => p.text).join("") : null);
+async function documentChanges(snapshotId: string) {
+  const result = await snapshotChanges(owner, pageId, snapshotId);
+  assert.equal(result.kind, "document");
+  assert.ok(result.changes);
+  return result.changes;
+}
+const oldText = (c: BlockChange) => (c.type === "changed" ? c.parts.filter((p) => p.type !== "added").map((p) => p.text).join("") : c.type === "added" ? null : c.text);
+const newText = (c: BlockChange) => (c.type === "changed" ? c.parts.filter((p) => p.type !== "removed").map((p) => p.text).join("") : null);
 async function restoreFirst(old: string, now: string) {
   await seed(old);
-  const snapshotId = (await act({ action: "page.snapshot", pageId })).id as string;
+  const snapshotId = createdResult(await act({ action: "page.snapshot", pageId })).id;
   await seed(now);
-  const changes = (await snapshotChanges(owner, pageId, snapshotId)).changes as Change[];
+  const changes = await documentChanges(snapshotId);
   const i = changes.findIndex((c) => c.type === "removed" || c.type === "changed");
   let after: string | null = null;
   for (let j = i - 1; j >= 0 && !after; j--) after = oldText(changes[j]);
@@ -80,7 +87,7 @@ test("paragraphs with line breaks or formulas, list items and repeated text are 
 // table order (oldest first on SQLite, any order on PostgreSQL), so "the
 // newest version" in the history could be an older one. seq breaks the tie.
 test("versions saved within one second are listed newest first", async () => {
-  const page = (await act({ action: "page.create", workspaceId: wid, spaceId: boot.spaces[0].id, kind: "document", title: "Quick saves" })).id as string;
+  const page = createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: boot.spaces[0].id, kind: "document", title: "Quick saves" })).id;
   const made: string[] = [];
   for (const text of ["one", "two", "three"]) {
     await run("UPDATE documents SET html=?,state=? WHERE page_id=?", `<p>${text}</p>`, htmlState(`<p>${text}</p>`), page);
@@ -88,6 +95,6 @@ test("versions saved within one second are listed newest first", async () => {
   }
   await run("UPDATE snapshots SET created_at='2026-11-07 12:00:00' WHERE page_id=?", page);
   const { pageData } = await import("../modules/api/api");
-  const listed = ((await pageData(owner, page)) as { snapshots: { id: string }[] }).snapshots.map((s) => s.id);
+  const listed = (await pageData(owner, page)).snapshots.map((s) => s.id);
   assert.deepEqual(listed, [...made].reverse());
 });

@@ -1,9 +1,12 @@
+import { z } from "zod";
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { rejectionStatus } from "./helpers/rejection";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Identity } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-domains-"));
 process.env.APP_URL = "https://app.example.org";
@@ -21,17 +24,20 @@ const { proxy } = await import("./helpers/http-proxy");
 async function person(name: string): Promise<Identity> {
   const uid = id();
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${name}@example.test`);
-  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" } as Identity;
+  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" };
 }
-const status = async (fn: () => unknown) => {
+const addedDomain = z.object({
+  domain: z.object({ host: z.string(), verified: z.boolean(), record: z.object({ name: z.string(), value: z.string() }) }),
+});
+const status = async <T>(fn: () => T) => {
   try {
     await fn();
   } catch (error) {
-    return (error as { status?: number }).status ?? 400;
+    return rejectionStatus(error) ?? 400;
   }
   return 200;
 };
-async function rejectsWith(fn: () => Promise<unknown>, code: number) {
+async function rejectsWith<T>(fn: () => Promise<T>, code: number) {
   await assert.rejects(fn, (error: { status?: number }) => error.status === code);
 }
 const owner = await person("domain-owner"),
@@ -40,7 +46,7 @@ const wid = await createWorkspace(owner.id, "Wiki");
 await run("INSERT INTO members VALUES(?,?,?)", wid, viewer.id, "viewer");
 const space = (await one<{ id: string }>("SELECT id FROM spaces WHERE workspace_id=?", wid))!.id;
 const create = async (title: string, parentId?: string) =>
-  ((await command(owner, { action: "page.create", workspaceId: wid, spaceId: space, title, parentId })) as { id: string }).id;
+  createdResult(await command(owner, { action: "page.create", workspaceId: wid, spaceId: space, title, parentId })).id;
 const root = await create("Handbuch");
 const child = await create("Kapitel 1", root);
 const other = await create("Anderes");
@@ -67,7 +73,7 @@ test("adding a domain: switched on by admins, published pages, editors only", as
   assert.equal(await status(async () => await command(owner, { action: "domain.add", pageId: root, host: "docs.example.org" })), 400, "not published");
   await command(owner, { action: "page.publish", pageId: root, enabled: true, includeChildren: true });
   assert.equal(await status(async () => await command(viewer, { action: "domain.add", pageId: root, host: "docs.example.org" })), 403);
-  const added = (await command(owner, { action: "domain.add", pageId: root, host: "Docs.Example.org" })) as Awaited<ReturnType<typeof domains.domainSettings>>;
+  const added = addedDomain.parse(await command(owner, { action: "domain.add", pageId: root, host: "Docs.Example.org" }));
   assert.equal(added.domain?.host, "docs.example.org");
   assert.equal(added.domain?.verified, false);
   assert.equal(added.domain?.record.name, "_flowplan-verify.docs.example.org");
@@ -82,7 +88,7 @@ test("adding a domain: switched on by admins, published pages, editors only", as
   assert.equal((await domains.domainSettings(viewer, root)).domain?.host, "docs.example.org");
 });
 
-test("verification: only the TXT record (also chunked)", async () => {
+test("verification: only the TXT record (also chunked)", async (t) => {
   const value = (await domains.domainSettings(owner, root)).domain!.record.value;
   assert.equal("file" in (await domains.domainSettings(owner, root)).domain!, false, "no verification file is offered");
   // Unverified: nothing is served under the host, least of all the token.
@@ -97,12 +103,13 @@ test("verification: only the TXT record (also chunked)", async () => {
   assert.equal(failed.domain?.verified, false);
   assert.ok(failed.domain?.lastError);
   txt.set("_flowplan-verify.docs.example.org", [["v=other"], [value.slice(0, 20), value.slice(20)]]);
+  t.mock.timers.enable({ apis: ["Date"], now: Date.now() });
   const verified = await domains.verifyDomain(owner, { pageId: root });
   assert.equal(verified.method, "dns");
   assert.equal(verified.domain?.verified, true);
   assert.equal(verified.domain?.lastError, null);
   // A later check keeps the first verification time.
-  await new Promise((resolve) => setTimeout(resolve, 5));
+  t.mock.timers.tick(5);
   const again = await domains.verifyDomain(owner, { pageId: root });
   assert.equal(again.domain?.verifiedAt, verified.domain?.verifiedAt);
   assert.ok(again.domain!.checkedAt! > verified.domain!.verifiedAt!);
@@ -113,7 +120,7 @@ test("verification: only the TXT record (also chunked)", async () => {
   assert.equal(await domains.domainAllowed(""), false);
 });
 
-test("a host that already points at the instance cannot verify itself over HTTP", async () => {
+test("a host that already points at the instance cannot verify itself over HTTP", async (t) => {
   await command(owner, { action: "publication.protect", pageId: other, password: null });
   await command(owner, { action: "domain.add", pageId: other, host: "other.example.org" });
   const otherValue = (await domains.domainSettings(owner, other)).domain!.record.value;
@@ -123,21 +130,18 @@ test("a host that already points at the instance cannot verify itself over HTTP"
   assert.ok(!(await served.text()).includes(otherValue));
   // … and even a file with the token under the host verifies nothing: no
   // HTTP request is made at all.
-  const realFetch = globalThis.fetch;
-  let fetched = 0;
-  globalThis.fetch = (async () => {
-    fetched++;
-    return new Response(otherValue, { status: 200, headers: { "Content-Type": "text/plain" } });
-  }) as typeof fetch;
+  const requests = t.mock.method(globalThis, "fetch", async () =>
+    new Response(otherValue, { status: 200, headers: { "Content-Type": "text/plain" } }),
+  );
   try {
     const result = await domains.verifyDomain(owner, { pageId: other });
     assert.equal(result.method, null);
     assert.equal(result.domain?.verified, false);
     assert.equal(result.domain?.lastError, "Kein passender TXT-Eintrag gefunden.");
   } finally {
-    globalThis.fetch = realFetch;
+    requests.mock.restore();
   }
-  assert.equal(fetched, 0);
+  assert.equal(requests.mock.callCount(), 0);
   assert.equal(await domains.domainAllowed("other.example.org"), false);
   // The TXT record does it.
   txt.set("_flowplan-verify.other.example.org", [[otherValue]]);
@@ -287,7 +291,7 @@ test("an unverified claim expires: a squatter cannot keep the rightful owner out
   const squatter = await person("domain-squatter");
   const theirs = await createWorkspace(squatter.id, "Squat");
   const theirSpace = (await one<{ id: string }>("SELECT id FROM spaces WHERE workspace_id=?", theirs))!.id;
-  const squat = ((await command(squatter, { action: "page.create", workspaceId: theirs, spaceId: theirSpace, title: "Squat" })) as { id: string }).id;
+  const squat = createdResult(await command(squatter, { action: "page.create", workspaceId: theirs, spaceId: theirSpace, title: "Squat" })).id;
   await command(squatter, { action: "page.publish", pageId: squat, enabled: true });
   const mine = await create("Firmenseite");
   await command(owner, { action: "page.publish", pageId: mine, enabled: true });
@@ -307,7 +311,7 @@ test("an unverified claim expires: a squatter cannot keep the rightful owner out
   // … and adding it again takes over an expired claim even before the sweep.
   await command(squatter, { action: "domain.add", pageId: squat, host: "brand.example.org" });
   await run("UPDATE custom_domains SET created_at=? WHERE host=?", Date.now() - week - 60_000, "brand.example.org");
-  const added = (await command(owner, { action: "domain.add", pageId: mine, host: "brand.example.org" })) as Awaited<ReturnType<typeof domains.domainSettings>>;
+  const added = addedDomain.parse(await command(owner, { action: "domain.add", pageId: mine, host: "brand.example.org" }));
   assert.equal(added.domain?.host, "brand.example.org");
   assert.equal(added.domain?.verified, false);
   assert.equal((await domains.domainSettings(squatter, squat)).domain, null);

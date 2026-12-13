@@ -9,7 +9,7 @@ import { connectorGeometry } from "../modules/whiteboards/whiteboard-geometry";
 import { libraryDraft, poolBand, poolInner } from "../modules/whiteboards/whiteboard-shapes-library";
 import { placeDrafts } from "../modules/whiteboards/whiteboard-import";
 import { GRID_FULL_PX, GRID_MIN_PX, gridDotRadius, gridLevels } from "../modules/whiteboards/whiteboard-grid";
-import { insertLibraryShape } from "../modules/whiteboards/ui/shape-library";
+import { insertLibraryShape as insertLibrarySymbol } from "../modules/whiteboards/ui/shape-library";
 import type { BoardApi } from "../modules/whiteboards/ui/board-context";
 
 const t = (de: string, en: string) => en || de;
@@ -126,16 +126,21 @@ test("new library shapes – pools and lanes too – go in front of everything",
   const existing: WhiteboardItem[] = [item({ id: "pool", lib: "bpmn:pool", z: 5 }), item({ id: "x", z: 9 })];
   const calls: unknown[] = [];
   let placed: WhiteboardItem[] = [];
-  const board = {
-    items: existing,
+  const unexpected = (): never => { throw new Error("Unexpected board operation during insertion"); };
+  const board: BoardApi = {
+    pageId: "board", editable: true, zoom: 1, dock: false,
+    items: existing, byId: map(...existing), selection: new Set(), pages: [],
+    live: unexpected, select: unexpected, add: unexpected, remove: unexpected,
+    stopCapturing: unexpected, fit: unexpected, center: unexpected, onError: unexpected,
+    open: unexpected, close: unexpected,
     insertDrafts: (drafts: Parameters<typeof placeDrafts>[0]) => {
       placed = placeDrafts(drafts, { newId: () => "new", topZ: Math.max(...existing.map((i) => i.z)), bottomZ: Math.min(...existing.map((i) => i.z)) });
       return placed;
     },
     transact: (f: () => void) => f(),
     setProps: (...args: unknown[]) => calls.push(args),
-  } as unknown as BoardApi;
-  const lane = insertLibraryShape(board, "bpmn:lane", t);
+  };
+  const lane = insertLibrarySymbol(board, "bpmn:lane", t);
   assert.equal(lane?.z, 10, "above the pool and everything else");
   assert.deepEqual(calls, [], "not moved below afterwards");
   assert.equal(libraryDraft("bpmn:lane", t)?.w, poolInner({ x: 0, y: 0, w: 720, h: 220 }).w, "a new lane fits a new pool");

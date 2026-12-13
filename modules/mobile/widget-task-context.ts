@@ -20,6 +20,7 @@
 // pages behind a journal PIN. Looked up only for the tasks sent (at most
 // MAX_ITEMS); both fields are optional and left out when empty, so app
 // builds without them read the answer as before.
+import { z } from "zod";
 import { one } from "@/modules/platform/db";
 import { cellText } from "@/modules/shared/cell-text";
 import { hiddenFieldsFor } from "@/modules/record-access/field-access";
@@ -29,7 +30,7 @@ import { pageTagNames } from "@/modules/documents/page-properties-server";
 import { hiddenRowIds } from "@/modules/record-access/row-access";
 import { taskRecordContexts } from "@/modules/tasks/task-record-context";
 import { clip, pageAccess, untitled, type Access } from "./widget-page-access";
-import type { Field, Identity, Page } from "@/modules/shared/types";
+import type { Field, Identity, Page, Row } from "@/modules/shared/types";
 
 export const MAX_TAGS = 3;
 const CONTEXT = 40;
@@ -40,10 +41,13 @@ export type WidgetTaskContext = { title: string; database: string };
 export type WidgetTaskDetails = { context?: WidgetTaskContext; tags?: string[] };
 type TaskRef = { source: "doc" | "row"; pageId: string; rowId: string | null };
 
-const parseJson = <T>(text: unknown, fallback: T): T => {
-  if (typeof text !== "string") return (text as T) ?? fallback;
+const textValue = z.string();
+const isText = (value: Row["cells"][string]): value is string => textValue.safeParse(value).success;
+
+const parseJson = <T>(text: string | T | null | undefined, fallback: T): T => {
+  if (!isText(text)) return text ?? fallback;
   try {
-    return JSON.parse(text) as T;
+    return JSON.parse(text);
   } catch {
     return fallback;
   }
@@ -64,8 +68,8 @@ export function tagNames(values: unknown[], max = MAX_TAGS): string[] {
   return out;
 }
 
-const relationIds = (value: unknown): string[] =>
-  (Array.isArray(value) ? value : typeof value === "string" ? [value] : []).filter((v): v is string => typeof v === "string" && !!v);
+const relationIds = (value: Row["cells"][string]): string[] =>
+  (Array.isArray(value) ? value : [value]).filter((v): v is string => isText(v) && !!v);
 
 type Database = { access: Access; fields: Field[]; shown: Field[]; hiddenRows: Set<string> };
 
@@ -92,7 +96,7 @@ export async function widgetTaskDetails(user: Identity, tasks: readonly TaskRef[
     return databases.get(pageId)!;
   };
   const cellsOf = async (pageId: string, rowId: string) =>
-    parseJson<Record<string, unknown>>((await one<{ cells: string }>("SELECT cells FROM rows WHERE id=? AND page_id=?", rowId, pageId))?.cells, {});
+    parseJson<Row["cells"]>((await one<{ cells: string }>("SELECT cells FROM rows WHERE id=? AND page_id=?", rowId, pageId))?.cells, {});
 
   // The title of a related record, when the person may open it and read its title.
   const relatedTitle = async (from: Page, targetId: string, rowIds: string[]): Promise<WidgetTaskContext | null> => {
@@ -104,7 +108,7 @@ export async function widgetTaskDetails(user: Identity, tasks: readonly TaskRef[
       if (target.hiddenRows.has(rowId)) continue;
       const row = await one<{ cells: string }>("SELECT cells FROM rows WHERE id=? AND page_id=?", rowId, targetId);
       if (!row) continue;
-      const title = cellText(parseJson<Record<string, unknown>>(row.cells, {})[titleField.id]).replace(/\s+/g, " ").trim();
+      const title = cellText(parseJson<Row["cells"]>(row.cells, {})[titleField.id]).replace(/\s+/g, " ").trim();
       return { title: clip(title || untitled(), CONTEXT), database: clip(target.access.page.title || untitled(), DATABASE) };
     }
     return null;
@@ -130,7 +134,10 @@ export async function widgetTaskDetails(user: Identity, tasks: readonly TaskRef[
         continue;
       }
       const cells = await cellsOf(task.pageId, task.rowId);
-      const tags = tagNames(db.shown.filter(isTagField).flatMap((f) => (Array.isArray(cells[f.id]) ? (cells[f.id] as unknown[]) : [])));
+      const tags = tagNames(db.shown.filter(isTagField).flatMap((f) => {
+        const value = cells[f.id];
+        return Array.isArray(value) ? value : [];
+      }));
       if (tags.length) details.tags = tags;
       if (task.source === "doc") {
         const record = records.get(`${task.pageId}:${task.rowId}`);

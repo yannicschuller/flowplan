@@ -5,7 +5,9 @@
 // import in batches with progress and cancel (modules/databases/import-batches.ts). Kept
 // apart from the view so the assistant does not load the database code.
 const pending = new Map<string, File>();
-export const queueDatabaseImport = (pageId: string, file: File) => void pending.set(pageId, file);
+export const queueDatabaseImport = (pageId: string, file: File) => {
+  pending.set(pageId, file);
+};
 export function takeDatabaseImport(pageId: string) {
   const file = pending.get(pageId);
   pending.delete(pageId);

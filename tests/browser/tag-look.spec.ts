@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { namedBootstrapEntry } from "../helpers/bootstrap-result";
 
 // A tag's colour and icon (#948): a tag named like a colour gets that
 // colour, a new tag's colour can be picked in the tag picker, and "Farbe
@@ -9,7 +10,7 @@ async function setup(page: Page) {
   const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
   await page.request.post("/api/auth/demo", { headers: { origin } });
   const boot = await (await page.request.get("/api/bootstrap")).json();
-  const command = async (data: Record<string, unknown>) => {
+  const command = async <Input extends { action: string }>(data: Input) => {
     const response = await page.request.post("/api/command", { headers: { origin }, data: { workspaceId: boot.workspace.id, ...data } });
     expect(response.ok(), await response.text()).toBe(true);
     return response.json();
@@ -17,7 +18,7 @@ async function setup(page: Page) {
   await command({ action: "profile.onboarded" });
   const tags = async () =>
     ((await (await page.request.get(`/api/tags?workspace=${boot.workspace.id}`)).json()) as { tags: { id: string; name: string; color: string; icon?: string }[] }).tags;
-  return { boot, command, tags, home: boot.spaces[0] as { id: string; name: string } };
+  return { boot, command, tags, home: namedBootstrapEntry(boot.spaces[0]) };
 }
 
 test("tag colours from names, chosen in the picker, and a tag's colour and icon", async ({ page }, info) => {

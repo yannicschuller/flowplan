@@ -16,7 +16,7 @@
 // (a failure: process again); "continue recording" lives in the menu.
 import { useMeetingSettings, useMeetingTextField } from "./meeting-settings-query";
 import { displayWeekdayDate } from "@/modules/shared/display-date";
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, Fragment } from "react";
+import { useCallback, useEffectEvent, useMemo, useRef, useState, useSyncExternalStore, Fragment } from "react";
 import { createPortal } from "react-dom";
 import { NodeViewContent, NodeViewWrapper, ReactNodeViewRenderer, type NodeViewProps } from "@tiptap/react";
 import {
@@ -61,6 +61,7 @@ import {
   MEETING_COPY_CODE,
   MEETING_LANGUAGE_NAMES,
   MEETING_PRESETS,
+  MEETING_TRACKS,
   MEETING_PRESET_LABELS,
   meetingAttendees,
   meetingEventKey,
@@ -104,7 +105,11 @@ import { streamAiFrom } from "@/modules/ai/client";
 import { BlockMenu, type BlockMenuClose, type BlockMenuItem, type BlockMenuView } from "@/modules/documents/ui/block-menu";
 import { AnchoredPopover } from "@/modules/ui/ui/meeting-popover";
 import { layerHost } from "@/modules/ui/ui/layer-host";
-import { Modal } from "@/modules/ui/ui/ui";
+import { Modal, reportError } from "@/modules/ui/ui/ui";
+import { z } from "zod";
+import { isOneOf } from "@/modules/shared/is-one-of";
+import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
+import { useSubscription } from "@/modules/ui/ui/effects";
 import { AiMarkdown } from "@/modules/ai/ui/ai-markdown";
 import { cn } from "@/modules/ui/cn";
 import { CAPTURE_HINT } from "@/modules/meetings/ui/meeting-parts";
@@ -169,7 +174,7 @@ const useTranscriptUnlocked = (meetingId: string) =>
 function MeetingView({ node, updateAttributes, editor, extension, getPos }: NodeViewProps) {
   const t = useT();
   const locale = useLocale();
-  const context = (extension.options as { context: () => MeetingContext }).context();
+  const context: MeetingContext = extension.options.context();
   const hostEditable = useEditorEditable(editor);
   const canEdit = hostEditable && context.editable;
   const meetingId = String(node.attrs.meetingId || "");
@@ -207,64 +212,52 @@ function MeetingView({ node, updateAttributes, editor, extension, getPos }: Node
   const root = useRef<HTMLDivElement>(null);
   const audio = useRef<HTMLAudioElement>(null);
   const files = useRef<HTMLInputElement>(null);
-  const gear = useRef<HTMLButtonElement>(null);
-  const plus = useRef<HTMLButtonElement>(null);
-  const calendar = useRef<HTMLButtonElement>(null);
+  const [gear, setGear] = useState<HTMLButtonElement | null>(null);
+  const [plus, setPlus] = useState<HTMLButtonElement | null>(null);
+  const [calendar, setCalendar] = useState<HTMLButtonElement | null>(null);
   const system = useMemo(() => systemAudioSupport(), []);
   const unlocked = useTranscriptUnlocked(meetingId);
-  const language = (MEETING_LANGUAGES as readonly string[]).includes(String(node.attrs.language)) ? (node.attrs.language as MeetingLanguage) : null;
+  const language: MeetingLanguage | null = isOneOf(MEETING_LANGUAGES, String(node.attrs.language)) ? node.attrs.language : null;
   // The language menu offers the workspace's meeting languages (#778; all
   // when it has none), and the block's own one.
   const workspaceLanguages = settings?.languages;
   const offeredLanguages = workspaceLanguages?.length ? MEETING_LANGUAGES.filter((l) => workspaceLanguages.includes(l) || l === language) : MEETING_LANGUAGES;
   // The spoken language: Traditional Chinese (zh-Hant, #1057) speaks "zh".
   const spoken = language || textLocale(locale).split("-")[0];
-  const position = () => (typeof getPos === "function" ? getPos() : undefined);
+  const position = () => (z.util.getParsedType(getPos) === "function" ? getPos() : undefined);
 
   // A block without id (old paste) or a copy of another block: its own id.
   const renew = useCallback(() => updateAttributes({ meetingId: crypto.randomUUID() }), [updateAttributes]);
-  useEffect(() => {
-    if (!validMeetingId(meetingId) && canEdit) renew();
-  }, [meetingId, canEdit, renew]);
+  const repairId = !validMeetingId(meetingId) && canEdit ? renew : null;
+  useSubscription(() => {
+    if (!validMeetingId(meetingId)) repairId?.();
+    return () => clearTimeout(focusTimer.current);
+  }, [meetingId, repairId]);
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (signal?: AbortSignal) => {
     if (!validMeetingId(meetingId)) return;
     try {
       // A block nobody recorded with yet answers an empty status ("new").
-      setStatus(await getJson<Status>(`/api/meetings/${meetingId}`));
-    } catch (error) {
-      console.warn("Besprechung: Status nicht geladen", meetingId, (error as Error)?.message);
+      const next = await getJson<Status>(`/api/meetings/${meetingId}`, signal);
+      if (!signal?.aborted) setStatus(next);
+    } catch {
+      if (signal?.aborted) return;
+      console.warn("Besprechung: Status nicht geladen");
       setStatus(null);
     }
   }, [meetingId]);
-  useEffect(() => void load(), [load]);
+  useAbortableTask(load, { onError: reportError });
   // While the server works: ask again every few seconds.
-  useEffect(() => {
-    if (!status || !meetingProcessing(status.status)) return;
-    const timer = setInterval(() => void load(), 3000);
-    return () => clearInterval(timer);
+  useSubscription(() => {
+    const controller = new AbortController();
+    const timer = status && meetingProcessing(status.status) ? setInterval(() => {
+      load(controller.signal).catch(reportError);
+    }, 3000) : undefined;
+    return () => {
+      clearInterval(timer);
+      controller.abort();
+    };
   }, [status, load]);
-  // A recording that runs on while this view is drawn again.
-  useEffect(() => {
-    const running = recorder || activeRecorder(meetingId);
-    if (!running) return;
-    if (!recorder) setRecorder(running);
-    return running.subscribe(setRecording);
-  }, [recorder, meetingId]);
-  // Its levels per source, and a source that stays silent (the warning
-  // goes once that source has sound again).
-  useEffect(() => {
-    if (!recorder) return;
-    return recorder.subscribeLevels(
-      (next) => {
-        const read = normalizeLevels(next);
-        setLevels((current) => ({ ...current, ...read }));
-        setSilent((quiet) => (quiet && (read[quiet] || 0) > SOUND ? null : quiet));
-      },
-      (source) => setSilent(source),
-    );
-  }, [recorder]);
-
   // ---- Citation chips: hover and click (they are document content) ----
   const segmentElement = useCallback((sid: string) => root.current?.querySelector<HTMLElement>(`[data-meeting-part="transcript"] [data-segment="${CSS.escape(sid)}"]`) || null, []);
   const openSegment = useCallback(
@@ -282,29 +275,29 @@ function MeetingView({ node, updateAttributes, editor, extension, getPos }: Node
         focusTimer.current = setTimeout(() => setFocus(""), 2600);
         // Kept audio plays from there.
         const session = Number(el.getAttribute("data-session")) || 1;
-        const track = (el.getAttribute("data-track") || "me") as MeetingTrack;
+        const track = el.getAttribute("data-track") || "me";
         const kept = status?.audio.find((a) => a.session === session && a.track === track) || status?.audio.find((a) => a.session === session);
         if (kept && audio.current) {
           // The file of a later session starts at that session's offset.
-          const at = Math.max(0, Number(el.getAttribute("data-start")) - sessionOffset(session));
+          const offset = (status?.sessions.find((s) => s.n === session)?.offsetMs || 0) / 1000;
+          const at = Math.max(0, Number(el.getAttribute("data-start")) - offset);
           if (!audio.current.src.endsWith(kept.url)) audio.current.src = kept.url;
           audio.current.currentTime = at;
-          void audio.current.play().catch(() => {});
+          audio.current.play().catch((error) => {
+            if (error instanceof Error && error.name === "AbortError") return;
+            console.warn("Meeting audio playback failed");
+          });
         }
       });
     },
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [status, segmentElement],
+    [status, segmentElement, setTab, setShowHidden],
   );
-  // Where each session's audio starts in the transcript's time.
-  const sessionOffset = (n: number) => (status?.sessions.find((s) => s.n === n)?.offsetMs || 0) / 1000;
-  useEffect(() => {
+  useSubscription(() => {
     const el = root.current;
-    if (!el) return;
-    const chip = (target: EventTarget | null) => (target as HTMLElement | null)?.closest?.<HTMLElement>("sup[data-meeting-cite]") || null;
+    const chip = (target: EventTarget | null) => target instanceof Element ? target.closest<HTMLElement>("sup[data-meeting-cite]") : null;
     const over = (event: MouseEvent) => {
       const c = chip(event.target);
-      if (!c) return setHover(null);
+      if (!el || !c) return setHover(null);
       const segment = segmentElement(c.getAttribute("data-meeting-cite") || "");
       const box = c.getBoundingClientRect(),
         host = el.getBoundingClientRect();
@@ -324,11 +317,11 @@ function MeetingView({ node, updateAttributes, editor, extension, getPos }: Node
       setHover(null);
       openSegment(c.getAttribute("data-meeting-cite") || "");
     };
-    el.addEventListener("mouseover", over);
-    el.addEventListener("click", click, true);
+    el?.addEventListener("mouseover", over);
+    el?.addEventListener("click", click, true);
     return () => {
-      el.removeEventListener("mouseover", over);
-      el.removeEventListener("click", click, true);
+      el?.removeEventListener("mouseover", over);
+      el?.removeEventListener("click", click, true);
     };
   }, [segmentElement, openSegment, t]);
 
@@ -340,24 +333,22 @@ function MeetingView({ node, updateAttributes, editor, extension, getPos }: Node
   const transcription = settings?.transcription ?? status?.transcription ?? true;
   const owner = context.members.find((m) => m.id === context.userId)?.role;
   const mayChangeWorkspace = owner === undefined || owner === "owner";
-  const handle = (error: unknown) => {
-    const e = error as Error & { code?: string };
-    if (e.code === MEETING_COPY_CODE) {
+  const handle = (error: Error | undefined) => {
+    if (error instanceof Error && "code" in error && error.code === MEETING_COPY_CODE) {
       renew();
       context.onError(t("Dieser Block war eine Kopie und hat eine eigene Aufnahme bekommen. Bitte erneut starten.", "This block was a copy and got a recording of its own. Please start again."));
       return;
     }
-    context.onError(e.message);
+    context.onError(error instanceof Error && error.message.trim() ? error.message : t("Unbekannter Fehler.", "Unknown error."));
+  };
+  const run = (action: Promise<void>) => {
+    action.catch(handle);
   };
   // In Chrome/Edge everyone can be recorded through the screen sharing's
   // sound; elsewhere in a browser only the microphone.
   const browserAll = !system.supported && !!system.browser?.supported;
-  const [captureAll, setCaptureAll] = useState(false);
-  const [mix, setMix] = useState(false);
-  useEffect(() => {
-    setCaptureAll(readPref(PREF_BROWSER));
-    setMix(readPref(PREF_MIX));
-  }, []);
+  const [captureAll, setCaptureAll] = useState(() => readPref(PREF_BROWSER));
+  const [mix, setMix] = useState(() => readPref(PREF_MIX));
   const begin = async (everyone = browserAll && captureAll) => {
     if (needsConsent) return setConsentOpen(true);
     setConsentOpen(false);
@@ -387,7 +378,7 @@ function MeetingView({ node, updateAttributes, editor, extension, getPos }: Node
       await load();
     } catch (error) {
       setRecording(null);
-      handle(error);
+      handle(error instanceof Error ? error : undefined);
     }
   };
   const systemNotice = (reason?: string) =>
@@ -411,15 +402,15 @@ function MeetingView({ node, updateAttributes, editor, extension, getPos }: Node
                   "No sound server found for the system sound (PulseAudio or PipeWire) – only the microphone is recorded.",
                 )
               : t("Systemton ist auf diesem System nicht verfügbar – es wird nur das Mikrofon aufgenommen.", "System sound is not available on this system – only the microphone is recorded.");
-  const stop = async (atLimit = false) => {
-    if (!recorder) return;
+  const stop = async (atLimit = false, current = recorder) => {
+    if (!current) return;
     // Ending means: transcribe, summarise, done – asked once (not when the
     // longest recording is reached, #817).
     if (!atLimit && !(await confirmDanger(t("Besprechung beenden? Danach wird transkribiert und zusammengefasst.", "End the meeting? It is then transcribed and summarised."), t("Beenden", "End")))) return;
     try {
-      await recorder.stop(spoken);
+      await current.stop(spoken);
     } catch (error) {
-      handle(error);
+      handle(error instanceof Error ? error : undefined);
     }
     setRecorder(null);
     setRecording(null);
@@ -430,13 +421,38 @@ function MeetingView({ node, updateAttributes, editor, extension, getPos }: Node
   };
   // The longest recording reached (#817): ended without asking.
   const ending = useRef(false);
-  useEffect(() => {
-    if (!recording || recording.phase !== "recording" || !recording.limitMs || recording.elapsedMs < recording.limitMs || ending.current) return;
+  const finishAtLimit = useEffectEvent((current: MeetingRecorder) => {
+    if (ending.current) return;
     ending.current = true;
     context.onError(t("Die längste mögliche Aufnahme ist erreicht – die Besprechung wird beendet.", "The longest possible recording is reached – the meeting is being ended."));
-    void stop(true).finally(() => (ending.current = false));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [recording]);
+    run(stop(true, current).finally(() => {
+      ending.current = false;
+    }));
+  });
+  // A recording that runs on while this view is drawn again.
+  useSubscription(() => {
+    const running = recorder || activeRecorder(meetingId);
+    if (running && !recorder) setRecorder(running);
+    const unsubscribe = running?.subscribe((next) => {
+      setRecording(next);
+      if (next.phase === "recording" && next.limitMs && next.elapsedMs >= next.limitMs) finishAtLimit(running);
+    });
+    return () => unsubscribe?.();
+  }, [recorder, meetingId]);
+  // Its levels per source, and a source that stays silent (the warning
+  // goes once that source has sound again).
+  useSubscription(() => {
+    const unsubscribe = recorder?.subscribeLevels(
+      (next) => {
+        const read = normalizeLevels(next);
+        setLevels((current) => ({ ...current, ...read }));
+        setSilent((quiet) => (quiet && (read[quiet] || 0) > SOUND ? null : quiet));
+      },
+      (source) => setSilent(source),
+    );
+    return () => unsubscribe?.();
+  }, [recorder]);
+
   const quota = settings?.transcriptionQuota;
   const quotaText = quota ? minutesLeftText(quota, t) : null;
   const quotaUsedUp = minutesUsedUp(quota);
@@ -455,14 +471,14 @@ function MeetingView({ node, updateAttributes, editor, extension, getPos }: Node
       await uploadMeetingFiles({ meetingId, pageId: context.pageId, rowId: context.rowId, consent, language: spoken, files: chosen }, setUpload);
       await load();
     } catch (error) {
-      handle(error);
+      handle(error instanceof Error ? error : undefined);
     } finally {
       setUpload(null);
       if (files.current) files.current.value = "";
     }
   };
   const playConsent = () => {
-    if (typeof speechSynthesis === "undefined") return;
+    if (globalThis.speechSynthesis === undefined) return;
     const utterance = new SpeechSynthesisUtterance(consentText);
     utterance.lang = locale === "de" ? "de-DE" : locale === "pl" ? "pl-PL" : locale === "pt" ? "pt-PT" : locale === "fr" ? "fr-FR" : locale === "zh" ? "zh-CN" : locale === "zh-Hant" ? "zh-TW" : locale === "ru" ? "ru-RU" : locale === "ja" ? "ja-JP" : "en-US";
     speechSynthesis.cancel();
@@ -474,7 +490,7 @@ function MeetingView({ node, updateAttributes, editor, extension, getPos }: Node
       await postJson(`/api/meetings/${meetingId}/summarize`, { instructions: instructions ?? node.attrs.instructions, prompt: node.attrs.prompt, language: spoken });
       setTab("summary");
     } catch (error) {
-      handle(error);
+      handle(error instanceof Error ? error : undefined);
     }
     await load();
   };
@@ -487,7 +503,7 @@ function MeetingView({ node, updateAttributes, editor, extension, getPos }: Node
     try {
       setStatus(await postJson<Status>(`/api/meetings/${meetingId}/assignees`, { notify }));
     } catch (error) {
-      handle(error);
+      handle(error instanceof Error ? error : undefined);
     }
     setTelling(false);
   };
@@ -495,7 +511,7 @@ function MeetingView({ node, updateAttributes, editor, extension, getPos }: Node
     try {
       await postJson(`/api/meetings/${meetingId}/retry`, { language: spoken });
     } catch (error) {
-      handle(error);
+      handle(error instanceof Error ? error : undefined);
     }
     await load();
   };
@@ -508,16 +524,16 @@ function MeetingView({ node, updateAttributes, editor, extension, getPos }: Node
         const { edited } = await postJson<{ edited?: number }>(`/api/meetings/${meetingId}/retranscribe`, { language: spoken, dryRun: true });
         if (edited) return setCorrected(edited);
       } catch (error) {
-        return handle(error);
+        return handle(error instanceof Error ? error : undefined);
       }
       if (!(await confirmAsk(t("Erneut transkribieren? Transkript und Zusammenfassung werden neu erstellt.", "Transcribe again? The transcript and the summary are created anew."), t("Erneut transkribieren", "Transcribe again")))) return;
     }
     setCorrected(0);
     try {
       setStatus((s) => (s ? { ...s, status: "transcribing" } : s));
-      await postJson(`/api/meetings/${meetingId}/retranscribe`, { language: spoken, ...(force ? { force: true } : {}) });
+      await postJson(`/api/meetings/${meetingId}/retranscribe`, { language: spoken, ...(force && { force: true }) });
     } catch (error) {
-      handle(error);
+      handle(error instanceof Error ? error : undefined);
     }
     await load();
   };
@@ -526,7 +542,7 @@ function MeetingView({ node, updateAttributes, editor, extension, getPos }: Node
     try {
       await postJson(`/api/meetings/${meetingId}/audio/delete`, {});
     } catch (error) {
-      handle(error);
+      handle(error instanceof Error ? error : undefined);
     }
     await load();
   };
@@ -559,7 +575,7 @@ function MeetingView({ node, updateAttributes, editor, extension, getPos }: Node
       );
       setAnswer({ text, sids });
     } catch (error) {
-      handle(error);
+      handle(error instanceof Error ? error : undefined);
     } finally {
       setAsking(false);
     }
@@ -597,7 +613,7 @@ function MeetingView({ node, updateAttributes, editor, extension, getPos }: Node
       setEvents((await getJson<{ events: DayEvent[] }>(`/api/meetings/events?workspaceId=${context.workspaceId}&date=${date || localDate()}&zone=${encodeURIComponent(zone)}`)).events);
     } catch (error) {
       setEvents([]);
-      handle(error);
+      handle(error instanceof Error ? error : undefined);
     }
   };
   const chooseEvent = (event: DayEvent) => {
@@ -617,9 +633,9 @@ function MeetingView({ node, updateAttributes, editor, extension, getPos }: Node
       eventStart: event.start,
     });
     setPicker("");
-    calendar.current?.focus({ preventScroll: true });
+    calendar?.focus({ preventScroll: true });
     // The reminder when the event starts goes to whoever linked it.
-    void postJson(`/api/meetings/${meetingId}/event`, {
+    postJson(`/api/meetings/${meetingId}/event`, {
       pageId: context.pageId,
       rowId: context.rowId || null,
       event: key,
@@ -640,7 +656,7 @@ function MeetingView({ node, updateAttributes, editor, extension, getPos }: Node
   const dateLabel = date
     ? displayWeekdayDate(new Date(`${date}T12:00:00Z`), locale, "short", "UTC")
     : t("Ohne Datum", "No date");
-  const instructions = (MEETING_PRESETS as readonly string[]).includes(String(node.attrs.instructions)) ? (node.attrs.instructions as MeetingPreset) : "auto";
+  const instructions: MeetingPreset = isOneOf(MEETING_PRESETS, String(node.attrs.instructions)) ? node.attrs.instructions : "auto";
   const summaryEmpty = node.firstChild?.textContent.trim() === "";
   const transcriptEmpty = !node.child(2)?.childCount;
   const notesEmpty = node.child(1)?.textContent.trim() === "" && (node.child(1)?.childCount || 0) <= 1;
@@ -652,16 +668,16 @@ function MeetingView({ node, updateAttributes, editor, extension, getPos }: Node
   // ---- The settings menu (#229 A) ----
   const closeMenu = (reason?: BlockMenuClose) => {
     setMenu(null);
-    if (reason !== "away") gear.current?.focus({ preventScroll: true });
+    if (reason !== "away") gear?.focus({ preventScroll: true });
   };
   const presetLabel = (p: MeetingPreset) => t(MEETING_PRESET_LABELS[p][0], MEETING_PRESET_LABELS[p][1]);
-  const views: Record<string, BlockMenuView> = {
+  const views = {
     main: {
       title: t("Besprechung", "Meeting"),
       items: tidy([
-        canEdit && transcription && recorded && !live && !busy && { icon: <span className="mx-0.75 my-0 h-2.5 w-2.5 flex-none rounded-[50%] meeting-rec" aria-hidden />, label: t("Weiter aufnehmen", "Continue recording"), run: () => void begin() },
-        canEdit && recorded && !transcriptEmpty && { icon: <ArrowClockwise />, label: t("Zusammenfassung neu erstellen", "Re-generate summary"), run: () => void regenerate(), disabled: busy || live },
-        canEdit && transcription && canRetranscribe(status) && { icon: <ArrowsClockwise />, label: t("Erneut transkribieren", "Transcribe again"), run: () => void retranscribe(), disabled: busy || live },
+        canEdit && transcription && recorded && !live && !busy && { icon: <span className="mx-0.75 my-0 size-2.5 flex-none rounded-[50%] meeting-rec" aria-hidden />, label: t("Weiter aufnehmen", "Continue recording"), run: () => run(begin()) },
+        canEdit && recorded && !transcriptEmpty && { icon: <ArrowClockwise />, label: t("Zusammenfassung neu erstellen", "Re-generate summary"), run: () => run(regenerate()), disabled: busy || live },
+        canEdit && transcription && canRetranscribe(status) && { icon: <ArrowsClockwise />, label: t("Erneut transkribieren", "Transcribe again"), run: () => run(retranscribe()), disabled: busy || live },
         "separator",
         canEdit && { icon: <Globe />, label: t("Sprache", "Language"), value: language ? MEETING_LANGUAGE_NAMES[language] : t("Automatisch", "Automatic"), view: "language" },
         canEdit && { icon: <NotePencil />, label: t("Anweisungen", "Instructions"), value: presetLabel(instructions), view: "instructions" },
@@ -691,7 +707,7 @@ function MeetingView({ node, updateAttributes, editor, extension, getPos }: Node
           },
         },
         "separator",
-        canEdit && !!status?.audio.length && { icon: <Trash />, label: t("Audio jetzt löschen …", "Delete audio now …"), danger: true, run: () => void deleteAudio() },
+        canEdit && !!status?.audio.length && { icon: <Trash />, label: t("Audio jetzt löschen …", "Delete audio now …"), danger: true, run: () => run(deleteAudio()) },
         canEdit && !transcriptEmpty && { icon: <Trash />, label: t("Transkript löschen …", "Delete transcript …"), danger: true, run: deleteTranscript, disabled: busy || live },
       ]),
     },
@@ -714,10 +730,10 @@ function MeetingView({ node, updateAttributes, editor, extension, getPos }: Node
     },
     custom: {
       title: t("Eigene Anweisung", "Custom instructions"),
-      items: tidy([canEdit && recorded && !transcriptEmpty && { icon: <ArrowClockwise />, label: t("Zusammenfassung damit neu erstellen", "Re-generate the summary with it"), run: () => void regenerate("custom"), disabled: busy || live }]),
+      items: tidy([canEdit && recorded && !transcriptEmpty && { icon: <ArrowClockwise />, label: t("Zusammenfassung damit neu erstellen", "Re-generate the summary with it"), run: () => run(regenerate("custom")), disabled: busy || live }]),
       content: (
         <textarea
-          className="box-border w-full min-w-0 resize-y rounded-control border border-border focus:border-ring [background:var(--bg)] px-2 py-1.5 font-ui text-md max-phone:[.modal_&]:text-[1rem] leading-[1.45] font-normal text-foreground [font-feature-settings:normal] [font-variant-ligatures:normal]"
+          className="box-border w-full min-w-0 resize-y rounded-control border border-border focus:border-ring [background:var(--bg)] px-2 py-1.5 font-ui text-md max-phone:[.modal_&]:text-[1rem] leading-body font-normal text-foreground [font-feature-settings:normal] [font-variant-ligatures:normal]"
           autoFocus
           value={String(node.attrs.prompt || "")}
           maxLength={4000}
@@ -744,7 +760,7 @@ function MeetingView({ node, updateAttributes, editor, extension, getPos }: Node
       content: mayChangeWorkspace ? (
         <ConsentText key={context.workspaceId} preferences={preferences} label={t("Hinweistext", "Notice text")} />
       ) : (
-        <p className="m-0 text-sm-plus leading-[1.45] text-secondary-text">{consentText}</p>
+        <p className="m-0 text-sm-plus leading-body text-secondary-text">{consentText}</p>
       ),
       note: t("Gilt für alle Besprechungen dieses Arbeitsbereichs.", "Applies to every meeting in this workspace."),
     },
@@ -756,7 +772,7 @@ function MeetingView({ node, updateAttributes, editor, extension, getPos }: Node
         "M4A, MP3, WAV, AAC or WebM – one file with everyone, or two files (the microphone first, then the meeting's sound).",
       ),
     },
-  };
+  } satisfies Record<string, BlockMenuView>;
 
   // ---- Transcript: find and replace ----
   const glossary = glossaryOf(settings);
@@ -771,7 +787,7 @@ function MeetingView({ node, updateAttributes, editor, extension, getPos }: Node
   };
 
   const trackLabel = (track: MeetingTrack) => (track === "others" ? t("Systemton", "System sound") : track === "mixed" ? t("Alle", "Everyone") : t("Mikrofon", "Microphone"));
-  const levelTracks = (Object.keys(levels) as MeetingTrack[]).filter((k) => recorder?.tracks.includes(k) ?? true);
+  const levelTracks = Object.keys(levels).filter((k): k is MeetingTrack => isOneOf(MEETING_TRACKS, k) && (recorder?.tracks.includes(k) ?? true));
   const quiet = silent;
 
   return (
@@ -789,10 +805,10 @@ function MeetingView({ node, updateAttributes, editor, extension, getPos }: Node
       <div className="meeting-head display-grid gap-2" contentEditable={false}>
         <div className="meeting-head-row flex min-w-0 items-center gap-2">
           <button
-            ref={calendar}
+            ref={setCalendar}
             type="button"
             className="inline-flex cursor-pointer items-center gap-0.5 rounded-control border border-border [background:var(--surface)] px-1.5 py-1 text-secondary-text hover:[background:var(--hover)] disabled:cursor-not-allowed"
-            onClick={() => void openEvents()}
+            onClick={() => run(openEvents())}
             disabled={!canEdit}
             title={t("Termin aus dem Kalender wählen", "Choose an event from the calendar")}
             aria-label={t("Termin aus dem Kalender wählen", "Choose an event from the calendar")}
@@ -816,7 +832,7 @@ function MeetingView({ node, updateAttributes, editor, extension, getPos }: Node
             </button>
             {(canEdit || context.copyLink) && (
               <button
-                ref={gear}
+                ref={setGear}
                 type="button"
                 className={`icon-button${menu ? " active" : ""}`}
                 onClick={(e) => setMenu(menu ? null : e.currentTarget.getBoundingClientRect())}
@@ -847,9 +863,9 @@ function MeetingView({ node, updateAttributes, editor, extension, getPos }: Node
           ))}
           {canEdit && (
             <button
-              ref={plus}
+              ref={setPlus}
               type="button"
-              className="no-select m-0 box-border inline-flex h-6 flex-row items-center justify-center gap-0.75 rounded-[0.375rem] p-0 align-middle text-md leading-none font-[450] w-6 cursor-pointer rounded-[50%] border border-dashed border-border [background:none] text-secondary-text hover:border-solid hover:text-foreground touch-hover:border-solid touch-hover:text-foreground aria-expanded:border-solid aria-expanded:text-foreground"
+              className="no-select m-0 box-border inline-flex size-6 flex-row items-center justify-center gap-0.75 p-0 align-middle text-md leading-none font-[450] cursor-pointer rounded-[50%] border border-dashed border-border [background:none] text-secondary-text hover:border-solid hover:text-foreground touch-hover:border-solid touch-hover:text-foreground aria-expanded:border-solid aria-expanded:text-foreground"
               onClick={() => setPicker(picker === "attendees" ? "" : "attendees")}
               aria-label={t("Teilnehmende hinzufügen", "Add attendees")}
               aria-haspopup="dialog"
@@ -862,7 +878,7 @@ function MeetingView({ node, updateAttributes, editor, extension, getPos }: Node
         <div className="flex min-h-8.5 flex-wrap items-center gap-2 [&_.button]:inline-flex [&_.button]:items-center [&_.button]:gap-1.25" aria-live="polite">
           {live && recording ? (
             <>
-              <span className={cn("h-2.5 w-2.5 rounded-[50%]", recording.phase === "recording" ? "meeting-rec animate-meeting-pulse" : "[background:var(--muted)]")} aria-hidden />
+              <span className={cn("size-2.5 rounded-[50%]", recording.phase === "recording" ? "meeting-rec animate-meeting-pulse" : "[background:var(--muted)]")} aria-hidden />
               <span className="[font-family:var(--font-mono)] text-base [line-height:normal] font-semibold tabular-nums [font-feature-settings:normal] [font-variant-ligatures:normal]">{formatTimestamp(recording.elapsedMs / 1000)}</span>
               <span className="muted meeting-record-state inline-flex items-center gap-1.5 text-md">
                 {recording.phase === "paused"
@@ -883,7 +899,7 @@ function MeetingView({ node, updateAttributes, editor, extension, getPos }: Node
                     <span key={track} className="inline-flex items-center gap-1.25 text-sm text-muted-foreground">
                       <span>{trackLabel(track)}</span>
                       <span
-                        className="relative h-1.5 w-12 overflow-hidden rounded-[0.1875rem] [background:var(--surface)] [box-shadow:inset_0_0_0_0.0625rem_var(--border)]"
+                        className="relative h-1.5 w-12 overflow-hidden rounded-[0.1875rem] [background:var(--surface)] shadow-inset-border"
                         role="meter"
                         aria-label={t(`Pegel ${trackLabel(track)}`, `Level ${trackLabel(track)}`)}
                         aria-valuemin={0}
@@ -908,7 +924,7 @@ function MeetingView({ node, updateAttributes, editor, extension, getPos }: Node
                   </button>
                 )}
                 {(recording.phase === "recording" || recording.phase === "paused") && (
-                  <button type="button" className="button danger" onClick={() => void stop()}>
+                  <button type="button" className="button danger" onClick={() => run(stop())}>
                     <Stop size={14} /> {t("Beenden", "Stop")}
                   </button>
                 )}
@@ -918,7 +934,7 @@ function MeetingView({ node, updateAttributes, editor, extension, getPos }: Node
             <span className="muted meeting-record-state inline-flex items-center gap-1.5 text-md">{t(`Wird hochgeladen … ${Math.round(upload * 100)} %`, `Uploading … ${Math.round(upload * 100)} %`)}</span>
           ) : calm.kind === "busy" ? (
             <span className="muted meeting-record-state inline-flex items-center gap-1.5 text-md">
-              <span className="h-3 w-3 animate-meeting-spin rounded-[50%] border-2 border-border border-t-primary" aria-hidden />
+              <span className="size-3 animate-meeting-spin rounded-[50%] border-2 border-border border-t-primary" aria-hidden />
               {status!.status === "transcribing" ? t("Wird transkribiert …", "Transcribing …") : t("Zusammenfassung wird erstellt …", "Writing the summary …")}
             </span>
           ) : calm.kind === "failed" ? (
@@ -926,21 +942,21 @@ function MeetingView({ node, updateAttributes, editor, extension, getPos }: Node
               <Warning size={15} aria-hidden />
               <span>{serverMessage(calm.error) || t("Die Verarbeitung ist fehlgeschlagen.", "Processing failed.")}</span>
               {canEdit && (
-                <button type="button" className="button primary" onClick={() => void retry()}>
+                <button type="button" className="button primary" onClick={() => run(retry())}>
                   <ArrowClockwise size={14} /> {t("Erneut verarbeiten", "Process again")}
                 </button>
               )}
             </span>
           ) : calm.kind === "elsewhere" ? (
             <span className="muted meeting-record-state inline-flex items-center gap-1.5 text-md">
-              <span className="h-2.5 w-2.5 rounded-[50%] meeting-rec animate-meeting-pulse" aria-hidden />
+              <span className="size-2.5 rounded-[50%] meeting-rec animate-meeting-pulse" aria-hidden />
               {calm.name ? t(`${calm.name} nimmt gerade auf …`, `${calm.name} is recording …`) : t("Wird gerade aufgenommen …", "Recording …")}
             </span>
           ) : calm.kind === "interrupted" ? (
             <span className="meeting-status inline-flex flex-wrap items-center gap-2 text-md">
               <span className="muted">{t("Aufnahme vorzeitig beendet – fortsetzen?", "Recording stopped early – continue?")}</span>
               {canEdit && transcription && (
-                <button type="button" className="button" onClick={() => void begin()}>
+                <button type="button" className="button" onClick={() => run(begin())}>
                   <Microphone size={14} /> {t("Fortsetzen", "Continue")}
                 </button>
               )}
@@ -957,7 +973,7 @@ function MeetingView({ node, updateAttributes, editor, extension, getPos }: Node
             </span>
           ) : canEdit && transcription ? (
             <>
-              <button type="button" className="button primary" onClick={() => void begin(false)} disabled={quotaUsedUp}>
+              <button type="button" className="button primary" onClick={() => run(begin(false))} disabled={quotaUsedUp}>
                 <Microphone size={14} /> {t("Aufnahme starten", "Start recording")}
               </button>
               {quotaText && (
@@ -967,7 +983,7 @@ function MeetingView({ node, updateAttributes, editor, extension, getPos }: Node
               )}
               {browserAll ? (
                 <>
-                  <button type="button" className="button" onClick={() => void begin(true)} title={t("Chrome oder Edge fragen nach einem Tab oder dem Bildschirm – dort „Tab-Audio teilen“ ankreuzen.", "Chrome or Edge ask for a tab or the screen – tick “Share tab audio” there.")}>
+                  <button type="button" className="button" onClick={() => run(begin(true))} title={t("Chrome oder Edge fragen nach einem Tab oder dem Bildschirm – dort „Tab-Audio teilen“ ankreuzen.", "Chrome or Edge ask for a tab or the screen – tick “Share tab audio” there.")}>
                     <UsersThree size={14} /> {t("Alle Teilnehmenden aufnehmen", "Record all participants")}
                   </button>
                   {/* "Start recording" hears only this microphone: the others
@@ -984,7 +1000,7 @@ function MeetingView({ node, updateAttributes, editor, extension, getPos }: Node
             <span className="muted">{t("Transkription ist auf diesem Server nicht eingerichtet.", "Transcription is not set up on this server.")}</span>
           ) : null}
         </div>
-        {detail && calm.kind === "failed" && <p className="meeting-error-detail rounded-[0.5rem] [background:var(--surface)] px-2.5 py-1.5 [font-family:var(--font-mono)] text-sm leading-[1.45] font-normal text-secondary-text wrap-anywhere [font-feature-settings:normal] [font-variant-ligatures:normal]">{t(`Details für Admins: ${detail}`, `Details for admins: ${detail}`)}</p>}
+        {detail && calm.kind === "failed" && <p className="meeting-error-detail rounded-[0.5rem] [background:var(--surface)] px-2.5 py-1.5 [font-family:var(--font-mono)] text-sm leading-body font-normal text-secondary-text wrap-anywhere [font-feature-settings:normal] [font-variant-ligatures:normal]">{t(`Details für Admins: ${detail}`, `Details for admins: ${detail}`)}</p>}
         {calm.kind === "done" && calm.note && !live && <p className="meeting-notice rounded-[0.5rem] [background:color-mix(in_srgb,var(--signal)_10%,var(--bg))] px-2.5 py-1.5 text-md text-foreground">{serverMessage(calm.note)}</p>}
         {quiet && live && (
           <p className="meeting-notice rounded-[0.5rem] [background:color-mix(in_srgb,var(--signal)_10%,var(--bg))] px-2.5 py-1.5 text-md text-foreground flex items-center gap-1.5" role="alert">
@@ -1001,7 +1017,7 @@ function MeetingView({ node, updateAttributes, editor, extension, getPos }: Node
               ["summary", t("Zusammenfassung", "Summary")],
               ["agenda", t("Notizen", "Notes")],
               ["transcript", t("Transkript", "Transcript")],
-            ] as [Tab, string][]
+            ] satisfies [Tab, string][]
           ).map(([id, label]) => (
             <button key={id} type="button" role="tab" aria-selected={tab === id} className={cn("inline-flex cursor-pointer items-center gap-1.25 rounded-control border-b-2 [background:none] px-2.5 py-1.5 font-ui text-md [line-height:normal] font-medium [font-feature-settings:normal] [font-variant-ligatures:normal]", tab === id ? "border-b-primary text-foreground" : "border-b-transparent text-secondary-text")} onClick={() => setTab(id)}>
               {label}
@@ -1019,7 +1035,7 @@ function MeetingView({ node, updateAttributes, editor, extension, getPos }: Node
               className="flex gap-1.5"
               onSubmit={(e) => {
                 e.preventDefault();
-                void ask();
+                run(ask());
               }}
             >
               <input className="w-full min-w-0 rounded-control border border-border [background:var(--bg)] px-2 py-1.5 text-foreground" value={question} onChange={(e) => setQuestion(e.target.value)} placeholder={t("z. B. „Was wurde zum Budget entschieden?“", "e.g. “What was decided about the budget?”")} />
@@ -1050,10 +1066,10 @@ function MeetingView({ node, updateAttributes, editor, extension, getPos }: Node
               )}
             </span>
             <span className="no-select inline-flex flex-wrap items-center gap-1">
-              <button type="button" className="button" disabled={telling} onClick={() => void confirmAssignees(true)}>
+              <button type="button" className="button" disabled={telling} onClick={() => run(confirmAssignees(true))}>
                 <BellRinging size={14} aria-hidden /> {t("Zuständige benachrichtigen", "Notify assignees")}
               </button>
-              <button type="button" className="inline-flex h-6.5 cursor-pointer items-center gap-1.25 rounded-control border px-2 py-0 font-ui text-sm-plus [line-height:normal] font-medium [font-feature-settings:normal] [font-variant-ligatures:normal] disabled:cursor-not-allowed border-transparent [background:none] text-secondary-text hover:[background:var(--hover)] hover:text-foreground touch-hover:[background:var(--hover)] touch-hover:text-foreground" disabled={telling} onClick={() => void confirmAssignees(false)}>
+              <button type="button" className="inline-flex h-6.5 cursor-pointer items-center gap-1.25 rounded-control border px-2 py-0 font-ui text-sm-plus [line-height:normal] font-medium [font-feature-settings:normal] [font-variant-ligatures:normal] disabled:cursor-not-allowed border-transparent [background:none] text-secondary-text hover:[background:var(--hover)] hover:text-foreground touch-hover:[background:var(--hover)] touch-hover:text-foreground" disabled={telling} onClick={() => run(confirmAssignees(false))}>
                 {t("Nicht benachrichtigen", "Don’t notify")}
               </button>
             </span>
@@ -1119,28 +1135,46 @@ function MeetingView({ node, updateAttributes, editor, extension, getPos }: Node
       {focus && <style>{`.meeting-block [data-segment="${CSS.escape(focus)}"]{background:color-mix(in srgb,var(--blue) 14%,var(--bg))}`}</style>}
       <NodeViewContent className="mt-1" />
       {hover && (
-        <div className="meeting-cite-popover pointer-events-none absolute z-20 max-w-[min(22.5rem,calc(100vw-3rem))] [transform:translateX(-50%)] rounded-md border border-border [background:var(--bg)] px-2.5 py-2 text-md leading-[1.45] shadow-raised meeting-narrow:left-[50%]!" contentEditable={false} style={{ left: hover.x, top: hover.y }} role="tooltip">
+        <div className="meeting-cite-popover pointer-events-none absolute z-20 max-w-[min(22.5rem,calc(100vw-3rem))] [transform:translateX(-50%)] rounded-md border border-border [background:var(--bg)] px-2.5 py-2 text-md leading-body shadow-raised meeting-narrow:left-[50%]!" contentEditable={false} style={{ left: hover.x, top: hover.y }} role="tooltip">
           <span className="mb-0.5 block text-xs-plus text-muted-foreground">
             {hover.label}
           </span>
           {hover.text}
         </div>
       )}
-      <audio ref={audio} className="meeting-audio mt-2 h-8.5 w-full [&[hidden]]:hidden" controls hidden={!status?.audio.length} preload="none" />
-      <input ref={files} type="file" hidden multiple accept="audio/*,.m4a,.mp3,.wav,.aac,.webm,.ogg" onChange={(e) => void uploadFiles(e.target.files)} />
+      <audio ref={audio} className="meeting-audio mt-2 h-8.5 w-full [&[hidden]]:hidden" controls hidden={!status?.audio.length} preload="none"
+        onPlay={({ currentTarget }) => {
+          const captions = currentTarget.textTracks[0];
+          if (!captions || !globalThis.VTTCue) return;
+          if (captions.mode === "disabled") captions.mode = "hidden";
+          for (const cue of Array.from(captions.cues ?? [])) captions.removeCue(cue);
+          const kept = status?.audio.find((a) => currentTarget.src.endsWith(a.url));
+          if (!kept) return;
+          const offset = (status?.sessions.find((s) => s.n === kept.session)?.offsetMs || 0) / 1000;
+          node.child(2).forEach((part) => {
+            const { session, track, start, end, hallucination } = part.attrs;
+            if (session !== kept.session || (kept.track !== "mixed" && track !== kept.track) || hallucination) return;
+            const from = Math.max(0, start - offset), to = end - offset;
+            if (Number.isFinite(from) && Number.isFinite(to) && to > from) captions.addCue(new VTTCue(from, to, part.textContent.replaceAll("&", "&amp;").replaceAll("<", "&lt;")));
+          });
+        }}
+      >
+        <track kind="captions" srcLang={spoken} label={t("Transkript", "Transcript")} />
+      </audio>
+      <input ref={files} type="file" hidden multiple accept="audio/*,.m4a,.mp3,.wav,.aac,.webm,.ogg" onChange={(e) => run(uploadFiles(e.target.files))} />
       {menu &&
         createPortal(
-          <BlockMenu anchor={menu} owner={gear.current} placement="below" views={views} label={t("Einstellungen der Besprechung", "Meeting settings")} className="meeting-menu" onClose={closeMenu} />,
+          <BlockMenu anchor={menu} owner={gear} placement="below" views={views} label={t("Einstellungen der Besprechung", "Meeting settings")} className="meeting-menu" onClose={closeMenu} />,
           // In a record's dialog the menu stays in the dialog (#232).
-          layerHost(gear.current),
+          layerHost(gear),
         )}
       {picker === "attendees" && (
-        <AnchoredPopover anchor={plus.current} label={t("Teilnehmende hinzufügen", "Add attendees")} onClose={() => setPicker("")}>
+        <AnchoredPopover anchor={plus} label={t("Teilnehmende hinzufügen", "Add attendees")} onClose={() => setPicker("")}>
           <AttendeePicker members={context.members} taken={attendees} onPick={addAttendee} />
         </AnchoredPopover>
       )}
       {picker === "events" && (
-        <AnchoredPopover anchor={calendar.current} label={t("Termin wählen", "Choose an event")} onClose={() => setPicker("")}>
+        <AnchoredPopover anchor={calendar} label={t("Termin wählen", "Choose an event")} onClose={() => setPicker("")}>
           <EventPicker events={events} dateLabel={dateLabel} onPick={chooseEvent} />
         </AnchoredPopover>
       )}
@@ -1150,10 +1184,10 @@ function MeetingView({ node, updateAttributes, editor, extension, getPos }: Node
         title={t("Erneut transkribieren", "Transcribe again")}
         actions={
           <>
-            <button type="button" className="button danger" onClick={() => void retranscribe(true)}>
+            <button type="button" className="button danger" onClick={() => run(retranscribe(true))}>
               {t("Ersetzen", "Replace")}
             </button>
-            <button type="button" className="button primary" onClick={() => void retranscribe(false)} autoFocus>
+            <button type="button" className="button primary" onClick={() => run(retranscribe(false))} autoFocus>
               {corrected === 1 ? t("Korrigierte Stelle behalten", "Keep the corrected passage") : t(`${corrected} korrigierte Stellen behalten`, `Keep ${corrected} corrected passages`)}
             </button>
           </>
@@ -1180,7 +1214,7 @@ function MeetingView({ node, updateAttributes, editor, extension, getPos }: Node
             <button type="button" className="button" onClick={playConsent}>
               <SpeakerHigh size={14} /> {t("Einwilligungshinweis abspielen", "Play consent notice")}
             </button>
-            <button type="button" className="button primary" disabled={!consent} onClick={() => void begin()}>
+            <button type="button" className="button primary" disabled={!consent} onClick={() => run(begin())}>
               <Microphone size={14} /> {t("Aufnahme starten", "Start recording")}
             </button>
           </>
@@ -1201,7 +1235,7 @@ function ConsentText({ preferences, label }: { preferences: ReturnType<typeof us
   const text = useMeetingTextField(preferences, "consentText");
   return (
     <textarea
-      className="box-border w-full min-w-0 resize-y rounded-control border border-border focus:border-ring [background:var(--bg)] px-2 py-1.5 font-ui text-md max-phone:[.modal_&]:text-[1rem] leading-[1.45] font-normal text-foreground [font-feature-settings:normal] [font-variant-ligatures:normal]"
+      className="box-border w-full min-w-0 resize-y rounded-control border border-border focus:border-ring [background:var(--bg)] px-2 py-1.5 font-ui text-md max-phone:[.modal_&]:text-[1rem] leading-body font-normal text-foreground [font-feature-settings:normal] [font-variant-ligatures:normal]"
       {...text}
       rows={4}
       maxLength={2000}
@@ -1219,7 +1253,7 @@ export const meetingNode = (context: () => MeetingContext) =>
     addNodeView() {
       return ReactNodeViewRenderer(MeetingView, {
         // The header's inputs and buttons handle their own events.
-        stopEvent: ({ event }) => !!(event.target as HTMLElement)?.closest?.(".meeting-head, .meeting-cite-popover, .meeting-audio"),
+        stopEvent: ({ event }) => event.target instanceof Element && !!event.target.closest(".meeting-head, .meeting-cite-popover, .meeting-audio"),
       });
     },
     addProseMirrorPlugins() {
@@ -1236,7 +1270,7 @@ export const MeetingTranscriptView = MeetingTranscript.extend({
       dom.setAttribute("data-meeting-part", "transcript");
       dom.className = "meeting-part meeting-transcript";
       const meetingId = () => {
-        const pos = typeof getPos === "function" ? getPos() : undefined;
+        const pos = z.util.getParsedType(getPos) === "function" ? getPos() : undefined;
         if (pos === undefined || pos > editor.state.doc.content.size) return "";
         return String(editor.state.doc.resolve(pos).parent.attrs.meetingId || "");
       };
@@ -1277,7 +1311,7 @@ export const MeetingCiteView = MeetingCite.extend({
       let current = node;
       const segment = () => {
         try {
-          const pos = typeof getPos === "function" ? getPos() : undefined;
+          const pos = z.util.getParsedType(getPos) === "function" ? getPos() : undefined;
           if (pos === undefined || pos > editor.state.doc.content.size) return null;
           const $pos = editor.state.doc.resolve(pos);
           for (let depth = $pos.depth; depth >= 0; depth--) {

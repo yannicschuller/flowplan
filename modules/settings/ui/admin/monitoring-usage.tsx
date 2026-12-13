@@ -14,7 +14,7 @@ import { EmptyState, UsageMeter } from "@/modules/ui/ui/form-primitives";
 import { Traffic } from "./monitoring-traffic";
 import { useLive } from "./use-live";
 import { bytes, compact, dateTime, longDay, num, shortDay, weekday } from "./monitoring-format";
-import { Card, Grid, ShareBar, TabFrame, type Range } from "./monitoring-parts";
+import { Card, Grid, monitoringLabel, ShareBar, TabFrame, type Range } from "./monitoring-parts";
 
 export default function UsageTab({ range, onRange, onPickErrors }: { range: Range; onRange: (range: Range) => void; onPickErrors: (from: number, to: number) => void }) {
   const live = useLive<MonitoringUsageTab>(`/api/admin/monitoring?view=usage&range=${range}`);
@@ -121,7 +121,7 @@ function AiUsage({ d }: { d: MonitoringUsageTab }) {
 
 function Storage({ d }: { d: Pick<MonitoringUsageTab, "storage"> }) {
   const t = useT();
-  const names: Record<string, string> = {
+  const names = {
     database: t("Datenbank", "Database"),
     images: t("Bilder", "Images"),
     documents: t("Dokumente", "Documents"),
@@ -130,7 +130,7 @@ function Storage({ d }: { d: Pick<MonitoringUsageTab, "storage"> }) {
     other: t("Sonstige Dateien", "Other files"),
   };
   const order = ["database", "images", "documents", "video", "audio", "other"];
-  const segments = [...d.storage.byType].sort((a, b) => order.indexOf(a.key) - order.indexOf(b.key)).map((s) => ({ key: s.key, label: names[s.key] || s.key, value: s.bytes, color: Math.max(0, order.indexOf(s.key)) }));
+  const segments = [...d.storage.byType].sort((a, b) => order.indexOf(a.key) - order.indexOf(b.key)).map((s) => ({ key: s.key, label: monitoringLabel(names, s.key) || s.key, value: s.bytes, color: Math.max(0, order.indexOf(s.key)) }));
   const disk = d.storage.disk;
   return (
     <Card id="storage" title={t("Speicher", "Storage")} description={t(`${bytes(d.storage.total)} · nach Art und größte Arbeitsbereiche`, `${bytes(d.storage.total)} · by kind and largest workspaces`)} actions={<a className="button compact" href={settingsHash({ area: "admin", section: "storage" })}>{t("Details", "Details")}</a>}>

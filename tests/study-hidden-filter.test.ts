@@ -3,12 +3,14 @@
 // database query does – so the flashcards tell nothing about its values.
 // And database.update leaves out new conditions on hidden properties
 // while keeping the ones a view already had.
+import { z } from "zod";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { Field, Identity, Page, View } from "../modules/shared/types";
+import type { Filter, Identity, Page, View } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-study-hidden-filter-"));
 const { id, run, one } = await import("../modules/platform/db");
 const { command, database, bootstrap } = await import("../modules/api/api");
@@ -19,11 +21,11 @@ const { queryDatabaseRows } = await import("../modules/databases/database-query"
 async function person(name: string): Promise<Identity> {
   const uid = id();
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${name}@example.test`);
-  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" } as Identity;
+  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" };
 }
 const zone = "Europe/Berlin";
-type Cards = { cards: { rowId: string }[] };
-const rowIds = (r: unknown) => [...new Set((r as Cards).cards.map((c) => c.rowId))].sort();
+const cards = z.object({ cards: z.array(z.object({ rowId: z.string() })) });
+const rowIds = (r: Awaited<ReturnType<typeof command>>) => [...new Set(cards.parse(r).cards.map((c) => c.rowId))].sort();
 
 test("study views do not filter on properties hidden from the person", async () => {
   const owner = await person("owner"),
@@ -33,9 +35,9 @@ test("study views do not filter on properties hidden from the person", async () 
   const boot = await bootstrap(owner, wid);
   await run("INSERT INTO members(workspace_id,user_id,role) VALUES(?,?,?)", wid, editor.id, "editor");
   await run("INSERT INTO members(workspace_id,user_id,role) VALUES(?,?,?)", wid, viewer.id, "viewer");
-  const pageId = ((await command(owner, { action: "page.create", workspaceId: wid, spaceId: boot.spaces[0].id, kind: "database", title: "Deck" })) as { id: string }).id;
+  const pageId = createdResult(await command(owner, { action: "page.create", workspaceId: wid, spaceId: boot.spaces[0].id, kind: "database", title: "Deck" })).id;
   let db = await database(pageId);
-  const ownerFilter = { field: "secret", op: "eq", value: "on-exam" };
+  const ownerFilter: Filter = { field: "secret", op: "eq", value: "on-exam" };
   await command(owner, {
     action: "database.update",
     pageId,
@@ -53,7 +55,7 @@ test("study views do not filter on properties hidden from the person", async () 
   await command(owner, { action: "study.settings", pageId, settings: { version: 1, front: { field: "title" }, back: { field: "back" } } });
   const ids: Record<string, string> = {};
   for (const [front, secret] of [["Q1", "on-exam"], ["Q2", "skip"], ["Q3", "on-exam"], ["Q4", "skip"]])
-    ids[front] = ((await command(owner, { action: "row.create", pageId, cells: { title: front, back: "A", secret } })) as { id: string }).id;
+    ids[front] = createdResult(await command(owner, { action: "row.create", pageId, cells: { title: front, back: "A", secret } })).id;
   const page = (await one<Page>("SELECT * FROM pages WHERE id=?", pageId))!;
   const exam = [ids.Q1, ids.Q3].sort();
 
@@ -64,7 +66,7 @@ test("study views do not filter on properties hidden from the person", async () 
   // A probe view on the hidden property (as a client could have stored it):
   // for the editor the flashcards select what the database view selects.
   db = await database(pageId);
-  const probe = { id: "probe", name: "Probe", type: "study", filters: [{ field: "secret", op: "contains", value: "exam" }], sorts: [] };
+  const probe: View = { id: "probe", name: "Probe", type: "study", filters: [{ field: "secret", op: "contains", value: "exam" }], sorts: [] };
   await run("UPDATE databases SET views=? WHERE page_id=?", JSON.stringify([...db.views, probe]), pageId);
   for (const [who, viewId, filter] of [
     [editor, "probe", probe.filters],
@@ -73,7 +75,7 @@ test("study views do not filter on properties hidden from the person", async () 
   ] as const) {
     const seen = await visibleFields(who, page, db.fields);
     assert.ok(!seen.some((f) => f.id === "secret"));
-    const regular = (await queryDatabaseRows(who, page, seen as Field[], { filters: filter, sorts: [] } as unknown as View)).rows.map((r) => r.id).sort();
+    const regular = (await queryDatabaseRows(who, page, seen, { filters: [...filter], sorts: [] })).rows.map((r) => r.id).sort();
     assert.deepEqual(regular, []);
     assert.deepEqual(rowIds(await command(who, { action: "study.cards", pageId, zone, viewId })), regular, `${who.name} ${viewId}: study.cards`);
     assert.deepEqual(rowIds(await command(who, { action: "study.queue", pageId, zone, viewId })), regular, `${who.name} ${viewId}: study.queue`);
@@ -89,9 +91,9 @@ test("database.update keeps a view's conditions on hidden properties but adds no
   const wid = await createWorkspace(owner.id, "Kurs 2");
   const boot = await bootstrap(owner, wid);
   await run("INSERT INTO members(workspace_id,user_id,role) VALUES(?,?,?)", wid, editor.id, "editor");
-  const pageId = ((await command(owner, { action: "page.create", workspaceId: wid, spaceId: boot.spaces[0].id, kind: "database", title: "Deck" })) as { id: string }).id;
+  const pageId = createdResult(await command(owner, { action: "page.create", workspaceId: wid, spaceId: boot.spaces[0].id, kind: "database", title: "Deck" })).id;
   let db = await database(pageId);
-  const ownerFilter = { field: "secret", op: "eq", value: "on-exam" };
+  const ownerFilter: Filter = { field: "secret", op: "eq", value: "on-exam" };
   await command(owner, {
     action: "database.update",
     pageId,

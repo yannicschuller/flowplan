@@ -6,6 +6,7 @@
 // ancestors; renaming a tag renames the tags below it; suggestions offer
 // the tags right below first.
 import { test } from "node:test";
+import { createdResult } from "./helpers/created-result";
 import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -109,26 +110,25 @@ test("filters: has (any_of, all_of, none_of) counts the tags below, is (eq) stay
 
 // ---- People, a workspace, a database ----
 
-async function person(name: string) {
+async function person(name: string): Promise<Identity> {
   const uid = id();
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${name.toLowerCase()}@example.test`);
-  return { id: uid, name, email: `${name.toLowerCase()}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" } as unknown as Identity;
+  return { id: uid, name, email: `${name.toLowerCase()}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" };
 }
 const owner = await person("Olga");
 const wid = await createWorkspace(owner.id, "Nested");
 const space = (await bootstrap(owner, wid)).spaces[0].id;
-type Result = { id: string } & Record<string, unknown>;
-const act = async (input: Record<string, unknown>) => (await command(owner, input)) as Result;
+const act = async <Input extends { action: string }>(input: Input) => command(owner, input);
 const tagNames = async () => (await all<{ name: string }>("SELECT name FROM page_tags WHERE workspace_id=? ORDER BY name", wid)).map((t) => t.name);
 const tagId = async (name: string) => (await one<{ id: string }>("SELECT id FROM page_tags WHERE workspace_id=? AND name=?", wid, name))?.id;
 
 // ---- Filters: SQL and JavaScript agree ----
 
 test("filters: SQL narrows exactly as JavaScript decides, with % and _ in names", async () => {
-  const pid = (await act({ action: "page.create", workspaceId: wid, spaceId: space, title: "Lesezeichen", kind: "database" })).id;
+  const pid = createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: space, title: "Lesezeichen", kind: "database" })).id;
   const fields: Field[] = [{ id: "title", name: "Name", type: "text" }, { ...tagField }, { id: "own", name: "Own", type: "multiselect", options: [] }];
   await run("UPDATE databases SET fields=? WHERE page_id=?", JSON.stringify(fields), pid);
-  const values: unknown[] = [
+  const values = [
     ["Health/Skin/Eczema"],
     ["Health"],
     ["health/teeth", "Work"],
@@ -148,8 +148,7 @@ test("filters: SQL narrows exactly as JavaScript decides, with % and _ in names"
   for (const [i, v] of values.entries()) {
     const rid = id();
     ids.push(rid);
-    const cells: Record<string, unknown> = { title: `R${i}`, own: Array.isArray(v) ? v : [] };
-    if (v !== null) cells.t = v;
+    const cells = { title: `R${i}`, own: Array.isArray(v) ? v : [], ...(v !== null && { t: v }) };
     await run("INSERT INTO rows(id,page_id,cells,position,created_by) VALUES(?,?,?,?,?)", rid, pid, JSON.stringify(cells), i, owner.id);
   }
   const rows = await all<{ id: string; cells: string }>("SELECT id,cells FROM rows WHERE page_id=? ORDER BY position", pid);
@@ -163,18 +162,18 @@ test("filters: SQL narrows exactly as JavaScript decides, with % and _ in names"
   for (const f of filters) {
     const js = rows.filter((r) => matchesFilterGroup(JSON.parse(r.cells), group(f), fields)).map((r) => r.id);
     const where = filterSql(group(f), fields);
-    assert.ok(where, `${f.op} ${f.values} is judged in SQL`);
+    assert.ok(where, `${f.op} ${String(f.values)} is judged in SQL`);
     const bySql = (await all<{ id: string }>(`SELECT r.id FROM ${from} AND (${where.sql}) ORDER BY r.position`, pid, ...where.params)).map((r) => r.id);
     // ASCII names: SQL decides exactly; a non-ASCII item only may pass.
     const sure = (rid: string) => rid !== ids[10];
     assert.deepEqual(bySql.filter(sure), js.filter(sure), `${f.field} ${f.op} ${JSON.stringify(f.values)}`);
-    for (const rid of js) assert.ok(bySql.includes(rid), `SQL keeps what JavaScript keeps (${f.op} ${f.values})`);
+    for (const rid of js) assert.ok(bySql.includes(rid), `SQL keeps what JavaScript keeps (${f.op} ${String(f.values)})`);
   }
   // Spot checks of the meaning.
   const keep = async (f: Filter) => {
     const page = (await one<Page>("SELECT * FROM pages WHERE id=?", pid))!;
     const { rows: found } = await queryDatabaseRows(owner, page, fields, { filters: [], filterGroup: group(f), sorts: [] });
-    return found.map((r) => String((r.cells as Record<string, unknown>).title)).sort();
+    return found.map((r) => String((r.cells).title)).sort();
   };
   assert.deepEqual(await keep({ field: "t", op: "any_of", value: "", values: ["Health"] }), ["R0", "R1", "R12", "R2"]);
   assert.deepEqual(await keep({ field: "t", op: "any_of", value: "", values: ["Sale 50%"] }), ["R5"]);
@@ -194,7 +193,7 @@ test("new paths are normalised and bring their ancestors", async () => {
   for (const name of ["Health", "Health/Skin", "Health/Skin/Eczema"]) assert.ok(names.includes(name), name);
   assert.ok(!names.some((n) => n.includes(" /")));
   // Tagging a page with a new path does the same.
-  const page = (await act({ action: "page.create", workspaceId: wid, spaceId: space, title: "Zahnarzt", kind: "document" })).id;
+  const page = createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: space, title: "Zahnarzt", kind: "document" })).id;
   await act({ action: "page.properties", pageId: page, addTags: ["Health/Teeth"] });
   assert.ok((await tagNames()).includes("Health/Teeth"));
   // An existing tag is found with spaces around "/".
@@ -202,15 +201,15 @@ test("new paths are normalised and bring their ancestors", async () => {
   assert.equal((await tagNames()).filter((n) => n.toLowerCase() === "health/teeth").length, 1);
 });
 
-const article = (await act({ action: "page.create", workspaceId: wid, spaceId: space, title: "Neue Ekzem-Behandlung", kind: "document" })).id;
-const recipe = (await act({ action: "page.create", workspaceId: wid, spaceId: space, title: "Rezept", kind: "document" })).id;
-const links = (await act({ action: "page.create", workspaceId: wid, spaceId: space, title: "Links", kind: "database" })).id;
+const article = createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: space, title: "Neue Ekzem-Behandlung", kind: "document" })).id;
+const recipe = createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: space, title: "Rezept", kind: "document" })).id;
+const links = createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: space, title: "Links", kind: "database" })).id;
 
 test("pages and records with a tag below one count for it: search, exclusion, tag view", async () => {
   await act({ action: "page.properties", pageId: article, addTags: ["Health/Skin/Eczema", "Research"] });
   await act({ action: "page.properties", pageId: recipe, addTags: ["Food"] });
   const db = await database(links);
-  const fields = [...db.fields, { id: "labels", name: "Labels", type: "multiselect", options: [], tagOptions: true } as Field];
+  const fields = [...db.fields, { id: "labels", name: "Labels", type: "multiselect", options: [], tagOptions: true } satisfies Field];
   await act({ action: "database.update", pageId: links, version: db.version, fields, views: db.views });
   const title = fields[0].id;
   await act({ action: "row.create", pageId: links, cells: { [title]: "Studie", labels: ["Health/Skin/Eczema"] } });
@@ -236,8 +235,8 @@ test("pages and records with a tag below one count for it: search, exclusion, ta
   assert.equal(virtual.tags[0]?.tagId, "x");
   // The tag view: the list of Health holds the pages and records below,
   // the counts include them (each once).
-  type Listing = { tags: { id: string; name: string; pages: number; records: number; pagesWithin: number; recordsWithin: number }[]; pages: { id: string }[]; records: { title: string }[] };
-  const listing = (await tagListing(owner, wid, (await tagId("Health"))!)) as unknown as Listing;
+  const listing = await tagListing(owner, wid, (await tagId("Health"))!);
+  assert.ok(listing.pages && listing.records);
   assert.deepEqual(listing.pages.map((p) => p.id).sort(), [article, (await one<{ id: string }>("SELECT id FROM pages WHERE title='Zahnarzt'"))!.id].sort());
   assert.deepEqual(listing.records.map((r) => r.title), ["Studie"]);
   const healthId = await tagId("Health");
@@ -247,7 +246,7 @@ test("pages and records with a tag below one count for it: search, exclusion, ta
   assert.equal(health.recordsWithin, 1);
   // The page with both Health/Skin/Eczema and Research counts once for Health.
   await act({ action: "page.properties", pageId: article, addTags: ["Health"] });
-  const again = (await tagListing(owner, wid)) as unknown as Listing;
+  const again = await tagListing(owner, wid);
   assert.equal(again.tags.find((t) => t.name === "Health")!.pagesWithin, 2);
 });
 
@@ -279,7 +278,7 @@ test("renaming a tag renames the tags below it, in pages and records", async () 
 test("tags without a path are unaffected", async () => {
   const hits = async (q: string) => (await searchWorkspace(owner, wid, q)).map((h) => h.title);
   assert.deepEqual((await hits("#Food")).sort(), ["Kochbuch", "Rezept"]);
-  const listing = (await tagListing(owner, wid)) as unknown as { tags: { name: string; pages: number; pagesWithin: number }[] };
+  const listing = await tagListing(owner, wid);
   const food = listing.tags.find((t) => t.name === "Food")!;
   assert.equal(food.pages, food.pagesWithin);
 });

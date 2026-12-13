@@ -2,7 +2,9 @@
 // Aliases of a page: other names by which @ mentions, the search and
 // unlinked mentions find it ("PAC" for "Chauffage"). The page menu opens
 // the dialog with the event "flowplan:page-aliases".
-import { useEffect, useState } from "react";
+import { documentFailed, useDocumentScope } from "./document-action";
+import { useState } from "react";
+import { useSubscription } from "@/modules/ui/ui/effects";
 import { Tag, X } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { Modal } from "@/modules/ui/ui/ui";
@@ -15,12 +17,12 @@ export const openPageAliases = (pageId: string) => window.dispatchEvent(new Cust
 
 export function PageAliases({ page, editable, act }: { page: Page; editable: boolean; act: Act }) {
   const [open, setOpen] = useState(false);
-  useEffect(() => {
+  useSubscription(() => {
     const listen = (e: Event) => (e as CustomEvent<string>).detail === page.id && setOpen(true);
     window.addEventListener("flowplan:page-aliases", listen);
     return () => window.removeEventListener("flowplan:page-aliases", listen);
   }, [page.id]);
-  return open ? <PageAliasesDialog page={page} editable={editable} act={act} onClose={() => setOpen(false)} /> : null;
+  return open ? <PageAliasesDialog key={page.id} page={page} editable={editable} act={act} onClose={() => setOpen(false)} /> : null;
 }
 
 function PageAliasesDialog({ page, editable, act, onClose }: { page: Page; editable: boolean; act: Act; onClose: () => void }) {
@@ -34,11 +36,15 @@ function PageAliasesDialog({ page, editable, act, onClose }: { page: Page; edita
     setAliases((list) => aliasList([...list, ...draft.split(",")]));
     setDraft("");
   };
+  const current = useDocumentScope(page.id);
   const save = async () => {
+    if (busy) return;
     setBusy(true);
     try {
       const list = aliasList([...aliases, ...draft.split(",")]);
-      if (await act({ action: "page.aliases", pageId: page.id, aliases: list })) onClose();
+      if (await act({ action: "page.aliases", pageId: page.id, aliases: list }) && current()) onClose();
+    } catch (error) {
+      documentFailed(error);
     } finally {
       setBusy(false);
     }
@@ -46,10 +52,10 @@ function PageAliasesDialog({ page, editable, act, onClose }: { page: Page; edita
   return (
     <Modal open sheet title={t("Aliasse", "Aliases")} onClose={onClose}>
       <form
-        className="page-aliases-form [display:grid] gap-fixed-12"
+        className="page-aliases-form display-grid gap-fixed-12"
         onSubmit={(e) => {
           e.preventDefault();
-          void save();
+          save().catch(documentFailed);
         }}
       >
         <p className="muted">
@@ -68,6 +74,7 @@ function PageAliasesDialog({ page, editable, act, onClose }: { page: Page; edita
                     type="button"
                     className="icon-button"
                     aria-label={t(`„${alias}“ entfernen`, `Remove “${alias}”`)}
+                    disabled={busy}
                     onClick={() => setAliases((list) => list.filter((a) => a !== alias))}
                   >
                     <X size={12} />
@@ -83,11 +90,11 @@ function PageAliasesDialog({ page, editable, act, onClose }: { page: Page; edita
             <input
               value={draft}
               maxLength={MAX_ALIAS_LENGTH * 3}
-              disabled={full}
+              disabled={full || busy}
               placeholder={full ? t("Höchstens 10 Aliasse", "At most 10 aliases") : t("z. B. PAC, dann Enter", "e.g. PAC, then Enter")}
               onChange={(e) => setDraft(e.target.value)}
               onKeyDown={(e) => {
-                if (e.key === "Enter" && draft.trim()) {
+                if (e.key === "Enter" && !e.nativeEvent.isComposing && draft.trim()) {
                   e.preventDefault();
                   add();
                 }

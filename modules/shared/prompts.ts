@@ -29,7 +29,7 @@ export const WRITE_ACTIONS = [
 // The fixed actions on a selection, the free instruction on a selection
 // ("custom") and the free prompt at the caret ("prompt", /ki).
 export type WriteAction = (typeof WRITE_ACTIONS)[number][0] | "custom" | "prompt";
-export const WRITE_ACTION_IDS = [...WRITE_ACTIONS.map((a) => a[0]), "custom", "prompt"] as WriteAction[];
+export const WRITE_ACTION_IDS: WriteAction[] = [...WRITE_ACTIONS.map((a) => a[0]), "custom", "prompt"];
 
 // i18n-table: 2 – [id, German, English]
 export const WRITE_TONES = [
@@ -38,11 +38,11 @@ export const WRITE_TONES = [
   ["casual", "Locker", "Casual"],
 ] as const;
 export type WriteTone = (typeof WRITE_TONES)[number][0];
-const TONE_TEXT: Record<WriteTone, string> = {
+const TONE_TEXT = {
   neutral: "factual, neutral and professional",
   friendly: "friendly, warm and polite",
   casual: "casual, relaxed and conversational",
-};
+} satisfies Record<WriteTone, string>;
 
 // Target languages for "Übersetzen": [code, German name, English name].
 // i18n-table: 2 – [code, German, English]
@@ -67,13 +67,13 @@ export const languageName = (code: string) => WRITE_LANGUAGES.find((l) => l[0] =
 
 // ---- Which language a text is in ----
 
-const STOPWORDS: Record<"de" | "en" | "fr" | "pl" | "pt", Set<string>> = {
+const STOPWORDS = {
   pl: new Set("i oraz ale jest nie to na w z do się dla jako przez lub czy że jak ten ta te być są mam mamy można trzeba twoje twoja który która tego więc oraz".split(" ")),
   pt: new Set("o a os as um uma uns umas de do da dos das em no na nos nas por para com sem que não se é são foi foram ser está estão como mais mas ou também já muito este esta isto esse essa isso aqui onde quando porque qual quais".split(" ")),
   de: new Set("der die das und ist nicht ein eine einen mit für auf ich wir sie es zu den dem des von im sich auch wird werden sind bei oder aber wie noch nach über wenn dass kann man".split(" ")),
   en: new Set("the and is are not a an with for on i we you it to of in this that be will can or but as at by from have has was were if what which our your there".split(" ")),
   fr: new Set("le la les et est pas un une des du de avec pour sur je nous vous il elle ce cette qui que dans au aux sont être ou mais comme par plus se".split(" ")),
-};
+} satisfies Record<"de" | "en" | "fr" | "pl" | "pt", Set<string>>;
 // Characters only Chinese writes: simplified forms whose Japanese form
 // differs (们, 说 for 説, 发 for 発 …), traditional 們 這, and particles (吗 呢 吧).
 const CHINESE_ONLY = /[们們这這说个么麼发请读关应该样东车见实现进过开对头为时题问还吗呢吧嗎馈欢]/gu;
@@ -215,7 +215,7 @@ export const CAPTURE_RULES = [
   "Do not add headings, lists, bold or other formatting the note did not have; keep it a short note.",
 ];
 
-const TASKS: Record<Exclude<WriteAction, "custom" | "prompt" | "tone" | "translate">, string> = {
+const TASKS = {
   improve:
     "Correct spelling, grammar and punctuation of the text. Change as little as possible: keep the wording, style, meaning and formatting. If the text is already correct, return it unchanged.",
   rephrase: "Rephrase the text: say the same with different words, clear and natural. Keep the meaning, the facts and roughly the length.",
@@ -227,7 +227,7 @@ const TASKS: Record<Exclude<WriteAction, "custom" | "prompt" | "tone" | "transla
   list: "Turn the text into a well-structured Markdown list: bullet points, nested where it helps, numbered when the order matters. Keep all information.",
   table:
     "Turn the text into one Markdown table with a header row and sensible columns. Keep all information. Answer with the table only.",
-};
+} satisfies Record<Exclude<WriteAction, "custom" | "prompt" | "tone" | "translate">, string>;
 
 export function writePrompt(request: WriteRequest): AiRunInput {
   const text = (request.text || "").trim();
@@ -307,14 +307,14 @@ export const SUMMARY_HEADINGS: Record<TextLanguage, { summary: string; points: s
   ja: { summary: "要約", points: "要点", tasks: "未完了のタスク", none: "なし" },
 };
 
-const KIND_TEXT: Record<SummaryKind, string> = {
+const KIND_TEXT = {
   page: "a page (document)",
   record: "a database record (its properties and its document)",
   database: "records of a database (one view, with its filters)",
   transcript: "the transcript of a voice note",
   journal: "the entries of a journal for one period (each day's text, completed tasks, trackers and tasks still open)",
-};
-const KIND_HINT: Record<SummaryKind, string> = {
+} satisfies Record<SummaryKind, string>;
+const KIND_HINT = {
   page: "",
   record: "Properties come first, then the record's document.",
   database:
@@ -322,7 +322,7 @@ const KIND_HINT: Record<SummaryKind, string> = {
   transcript: "The transcript comes from speech recognition and may contain recognition errors; correct obvious ones silently.",
   journal:
     "Sections about the whole period come first (completed tasks with their day, tracker averages, tasks still open); then each day starts with ### and its date, followed by its trackers and place and the day's text. Tasks marked [x] are done, [ ] still open.",
-};
+} satisfies Record<SummaryKind, string>;
 
 // The language of a summary: that of the content when clear, else the
 // interface's.

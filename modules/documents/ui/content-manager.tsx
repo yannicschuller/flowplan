@@ -7,8 +7,10 @@
 // change are skipped and counted). Opened from a space's "…" menu
 // ("Inhaltspflege …", "Archiv"), the space settings and Settings →
 // Arbeitsbereich. Loaded only when opened (modules/app-shell/ui/workspace-app.tsx).
+import { useSubscription } from "@/modules/ui/ui/effects";
+import { documentError, documentFailed, useDocumentScope } from "./document-action";
 import { DatePart } from "@/modules/ui/ui/date-part";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import { Archive, ArrowCounterClockwise, CalendarCheck, CalendarX, ClockCounterClockwise, SealCheck, UserCircle } from "@phosphor-icons/react";
 import { useLocale, useT } from "@/modules/i18n/ui/i18n";
 import { Select } from "@/modules/ui/ui/select";
@@ -82,28 +84,38 @@ export default function ContentManager({
   const spaceName = useMemo(() => new Map(spaces.map((s) => [s.id, s.name])), [spaces]);
   const candidates = members.filter((m) => !m.guest && !m.disabled);
 
+  const scope = useDocumentScope(JSON.stringify([workspaceId, spaceId, filter, months]));
+  const request = useRef(0);
   const load = useCallback(
     async (offset: number) => {
+      const mine = ++request.current;
       setLoading(true);
       setError("");
       try {
         const params = new URLSearchParams({ workspace: workspaceId, filter, months: String(months), offset: String(offset) });
         if (spaceId) params.set("space", spaceId);
         const answer = await api<Answer>(`/api/content?${params}`);
+        if (mine !== request.current) return;
         setItems((list) => (offset ? [...list, ...answer.items] : answer.items));
         setTotal(answer.total);
         setNext(answer.next);
       } catch (e) {
-        setError((e as Error).message);
+        if (mine === request.current) setError(documentError(e));
       } finally {
-        setLoading(false);
+        if (mine === request.current) setLoading(false);
       }
     },
     [workspaceId, spaceId, filter, months],
   );
-  useEffect(() => {
+  useSubscription(() => {
     setSelected(new Set());
-    void load(0);
+    setItems([]);
+    setTotal(0);
+    setNext(null);
+    setStatus("");
+    setBusy(false);
+    load(0).catch(documentFailed);
+    return () => { request.current++; };
   }, [load]);
 
   const editable = items.filter((i) => i.editable);
@@ -122,7 +134,7 @@ export default function ContentManager({
     setStatus("");
     try {
       const result = (await act({ action: "pages.bulk", workspaceId, operation, pageIds: ids, ...extra })) as { count?: number; skipped?: number } | null;
-      if (!result) return;
+      if (!scope() || !result) return;
       const count = result.count ?? 0,
         skipped = result.skipped ?? 0;
       const done =
@@ -136,8 +148,10 @@ export default function ContentManager({
       setStatus(skipped ? `${done} ${t(`${pagesLabel(skipped)} ohne Bearbeitungsrechte übersprungen.`, `${pagesLabel(skipped)} without edit rights skipped.`)}` : done);
       setSelected(new Set());
       await load(0);
+    } catch (error) {
+      if (scope()) setError(documentError(error));
     } finally {
-      setBusy(false);
+      if (scope()) setBusy(false);
     }
   };
 
@@ -203,15 +217,15 @@ export default function ContentManager({
   // The actions for the chosen pages: a bar at the dialog's foot while
   // something is chosen.
   const actions = selected.size > 0 && (
-    <div className="content-manager-bulk [display:grid] grid-cols-[minmax(0,_1fr)_auto] items-center gap-[theme(--spacing-fixed-8)_theme(--spacing-fixed-12)] pt-fixed-12 [font-size:var(--text-md)]" role="toolbar" aria-label={t("Aktionen für die Auswahl", "Actions for the selection")}>
+    <div className="content-manager-bulk display-grid grid-cols-[minmax(0,_1fr)_auto] items-center gap-[theme(--spacing-fixed-8)_theme(--spacing-fixed-12)] pt-fixed-12 [font-size:var(--text-md)]" role="toolbar" aria-label={t("Aktionen für die Auswahl", "Actions for the selection")}>
       <span className="content-manager-chosen [font-weight:600]">{t(`${selected.size} ausgewählt`, `${selected.size} selected`)}</span>
       {filter === "archived" ? (
-        <button type="button" className="button compact" disabled={!selected.size || busy} onClick={() => void bulk("unarchive")}>
+        <button type="button" className="button compact" disabled={!selected.size || busy} onClick={() => bulk("unarchive")}>
           <ArrowCounterClockwise size={14} aria-hidden /> {t("Wiederherstellen", "Restore")}
         </button>
       ) : (
         <>
-          <button type="button" className="button compact" disabled={!selected.size || busy} onClick={() => void bulk("archive")}>
+          <button type="button" className="button compact" disabled={!selected.size || busy} onClick={() => bulk("archive")}>
             <Archive size={14} aria-hidden /> {t("Archivieren", "Archive")}
           </button>
           <div className="content-manager-sets flex flex-wrap col-span-full gap-[theme(--spacing-fixed-8)_theme(--spacing-fixed-16)]">
@@ -224,13 +238,13 @@ export default function ContentManager({
                   </option>
                 ))}
               </Select>
-              <button type="button" className="button compact" disabled={!selected.size || !ownerId || busy} onClick={() => void bulk("owner", { ownerId })}>
+              <button type="button" className="button compact" disabled={!selected.size || !ownerId || busy} onClick={() => bulk("owner", { ownerId })}>
                 <UserCircle size={14} aria-hidden /> {t("Besitzer festlegen", "Set owner")}
               </button>
             </span>
             <span className="content-manager-set inline-flex items-center gap-fixed-6 min-w-[0]">
               <DatePart type="date" aria-label={t("Prüfdatum", "Review date")} value={reviewAt} disabled={busy} onChange={(e) => setReviewAt(e.target.value)} />
-              <button type="button" className="button compact" disabled={!selected.size || !reviewAt || busy} onClick={() => void bulk("review", { reviewAt })}>
+              <button type="button" className="button compact" disabled={!selected.size || !reviewAt || busy} onClick={() => bulk("review", { reviewAt })}>
                 <CalendarCheck size={14} aria-hidden /> {t("Prüfdatum festlegen", "Set review date")}
               </button>
             </span>
@@ -256,7 +270,7 @@ export default function ContentManager({
         </SettingsGroup>
       )}
       {status && (
-        <p className="content-manager-status m-[0] p-[theme(--spacing-fixed-8)_theme(--spacing-fixed-12)] rounded-[var(--radius-control)] [background:var(--hover)] [font-size:var(--text-sm-plus)]" role="status">
+        <p className="content-manager-status m-[0] p-[theme(--spacing-fixed-8)_theme(--spacing-fixed-12)] rounded-control [background:var(--hover)] [font-size:var(--text-sm-plus)]" role="status">
           {status}
         </p>
       )}
@@ -275,7 +289,7 @@ export default function ContentManager({
         {!error && !loading && !items.length && <p className="muted content-manager-empty">{empty}</p>}
         {loading && !items.length && <p className="muted content-manager-empty">{t("Wird geladen …", "Loading …")}</p>}
         {items.length > 0 && (
-          <ul className="content-manager-list [display:grid] m-[0] p-[0] [list-style:none]">
+          <ul className="content-manager-list display-grid m-[0] p-[0] [list-style:none]">
             {items.map((item) => (
               <li key={item.id} className="content-manager-item flex items-center gap-fixed-12 min-w-[0] p-[theme(--spacing-fixed-10)_theme(--spacing-fixed-16)]">
                 {editable.length > 0 && (
@@ -287,7 +301,7 @@ export default function ContentManager({
                     onChange={() => toggle(item.id)}
                   />
                 )}
-                <div className="content-manager-main [display:grid] flex-[1_1_auto] justify-items-start gap-fixed-2 min-w-[0]">
+                <div className="content-manager-main display-grid flex-[1_1_auto] justify-items-start gap-fixed-2 min-w-[0]">
                   <button type="button" className="content-manager-title inline-flex items-center justify-start [justify-self:start] gap-fixed-8 min-w-[0] max-w-full p-[0] text-left" onClick={() => onOpen(item.id)}>
                     <PageIcon name={item.icon} size={16} />
                     <span>{item.title || t("Ohne Titel", "Untitled")}</span>
@@ -295,13 +309,13 @@ export default function ContentManager({
                   <span className="content-manager-meta wrap-anywhere text-left muted">{meta(item)}</span>
                 </div>
                 {item.verifiedAt && item.reviewAt && filter !== "overdue" && (
-                  <span className="content-manager-verified flex-[none] text-ok" title={t("Vom Besitzer geprüft", "Verified by the owner")}>
+                  <span className="content-manager-verified flex-none text-ok" title={t("Vom Besitzer geprüft", "Verified by the owner")}>
                     <SealCheck size={14} weight="fill" aria-hidden />
                     <span className="sr-only">{t("Geprüft", "Verified")}</span>
                   </span>
                 )}
                 {filter === "archived" && item.editable && (
-                  <button type="button" className="button compact" disabled={busy} onClick={() => void bulk("unarchive", {}, [item.id])}>
+                  <button type="button" className="button compact" disabled={busy} onClick={() => bulk("unarchive", {}, [item.id])}>
                     {t("Wiederherstellen", "Restore")}
                   </button>
                 )}
@@ -311,7 +325,7 @@ export default function ContentManager({
         )}
       </SettingsGroup>
       {next !== null && items.length > 0 && (
-        <button type="button" className="button content-manager-more" disabled={loading} onClick={() => void load(next)}>
+        <button type="button" className="button content-manager-more" disabled={loading} onClick={() => load(next)}>
           {t("Mehr laden", "Load more")}
         </button>
       )}

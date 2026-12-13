@@ -101,7 +101,8 @@ async function fakeVisualViewport(page: Page) {
     });
     real.addEventListener("resize", () => target.dispatchEvent(new Event("resize")));
     Object.defineProperty(window, "visualViewport", { configurable: true, get: () => fake });
-    (window as unknown as { __keyboard: (height: number, offsetTop?: number) => void }).__keyboard = (height, offsetTop = 0) => {
+    const w: Window & { __keyboard?: (height: number, offsetTop?: number) => void } = window;
+    w.__keyboard = (height, offsetTop = 0) => {
       state.height = height ? window.innerHeight - height : null;
       state.offsetTop = offsetTop;
       target.dispatchEvent(new Event("resize"));
@@ -110,7 +111,11 @@ async function fakeVisualViewport(page: Page) {
   });
 }
 const keyboard = (page: Page, height: number, offsetTop = 0) =>
-  page.evaluate(([h, o]) => (window as unknown as { __keyboard: (h: number, o: number) => void }).__keyboard(h, o), [height, offsetTop]);
+  page.evaluate(([h, o]) => {
+    const w: Window & { __keyboard?: (h: number, o: number) => void } = window;
+    if (w.__keyboard === undefined) throw new Error("Missing __keyboard");
+    return w.__keyboard(h, o);
+  }, [height, offsetTop]);
 // Where the keyboard would be, so the screenshot shows what a phone shows.
 const drawKeyboard = (page: Page, top: number) =>
   page.evaluate((top) => {
@@ -189,7 +194,7 @@ test("app: the toolbar sits above a keyboard that resizes the web view", async (
 // the keyboard (modules/app-shell/ui/hide-keyboard-button.tsx); a record's content
 // docks its formatting toolbar above the keyboard like a document.
 const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
-async function command(page: Page, data: Record<string, unknown>) {
+async function command<Input extends { action: string }>(page: Page, data: Input) {
   const response = await page.request.post("/api/command", { headers: { origin }, data });
   expect(response.ok(), await response.text()).toBe(true);
   return response.json();

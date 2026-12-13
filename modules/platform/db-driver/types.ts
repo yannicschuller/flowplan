@@ -6,7 +6,8 @@
 import type { Dialect } from "./dialect";
 
 export type Param = string | number | null | Uint8Array;
-export type Row = Record<string, unknown>;
+type PositionalRow = unknown[];
+export type Row = Record<string, PositionalRow[number]>;
 export type RunResult = { changes: number };
 export type Backend = "sqlite" | "postgres";
 
@@ -30,7 +31,7 @@ export interface Db {
   // Every row as an array of its values, in the order of the columns (a
   // column name that comes twice keeps both): for the query builder
   // (modules/platform/orm.ts), which reads joins by position.
-  values(sql: string, ...params: Param[]): Promise<unknown[][]>;
+  values(sql: string, ...params: Param[]): Promise<PositionalRow[]>;
   // A write; `changes` is the number of rows it touched.
   run(sql: string, ...params: Param[]): Promise<RunResult>;
   // Several statements without parameters (schema, maintenance).

@@ -6,6 +6,7 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Identity } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-reminder-limits-"));
 const { one, all, run, id } = await import("../modules/platform/db");
 const { createWorkspace } = await import("../modules/workspaces/seed");
@@ -13,10 +14,10 @@ const { command, bootstrap, database } = await import("../modules/api/api");
 const { processDateReminders, dateReminderRound, listDateReminders } = await import("../modules/databases/date-reminders");
 const { occurrenceDates } = await import("../modules/shared/recurrence");
 
-async function account(name: string) {
+async function account(name: string): Promise<Identity> {
   const uid = id();
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${name}@example.test`);
-  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" } as Identity;
+  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" };
 }
 const owner = await account("limits-owner"),
   viewer = await account("limits-viewer");
@@ -24,7 +25,7 @@ const wid = await createWorkspace(owner.id, "Limits workspace");
 await run("INSERT INTO members VALUES(?,?,?)", wid, viewer.id, "viewer");
 const space = (await bootstrap(owner, wid)).spaces[0];
 const newDatabase = async (title: string, fields: unknown[]) => {
-  const page = (await command(owner, { action: "page.create", workspaceId: wid, spaceId: space.id, title, kind: "database" })) as { id: string };
+  const page = createdResult(await command(owner, { action: "page.create", workspaceId: wid, spaceId: space.id, title, kind: "database" }));
   await command(owner, {
     action: "database.update",
     pageId: page.id,
@@ -45,11 +46,11 @@ test("a date property hidden by a read rule cannot be reminded of, and reminders
     { id: "secret", name: "Geheimdatum", type: "date", access: { read: "editors" } },
   ]);
   const now = Date.now();
-  const rowId = ((await command(owner, {
+  const rowId = createdResult(await command(owner, {
     action: "row.create",
     pageId: pid,
     cells: { title: "Rec", open: iso(now + 60000), secret: "2026-01-02T03:04:00Z" },
-  })) as { id: string }).id;
+  })).id;
   const set = (fieldId: string, offset: number | null, user = viewer) =>
     command(user, { action: "reminder.set", pageId: pid, rowId, fieldId, offset, timeZone: "UTC" });
 
@@ -109,7 +110,7 @@ test("a round with reminders on ancient repeating records stays fast and does no
     { id: "due", name: "Fällig", type: "date" },
   ]);
   for (let i = 0; i < 5; i++) {
-    const rowId = ((await command(owner, { action: "row.create", pageId: pid, cells: { title: `Alt ${i}`, due: "0001-01-15" } })) as { id: string }).id;
+    const rowId = createdResult(await command(owner, { action: "row.create", pageId: pid, cells: { title: `Alt ${i}`, due: "0001-01-15" } })).id;
     const version = (await one<{ version: number }>("SELECT version FROM rows WHERE id=?", rowId))!.version;
     await command(owner, { action: "row.recurrence", pageId: pid, rowId, version, recurrence: { freq: i % 2 ? "yearly" : "monthly", interval: 1 } });
     await command(owner, { action: "reminder.set", pageId: pid, rowId, fieldId: "due", offset: 0, timeZone: "UTC" });
@@ -135,7 +136,7 @@ test("a round out of time goes on where it stopped", async () => {
   const now = Date.now();
   const rows: string[] = [];
   for (let i = 0; i < 3; i++) {
-    const rowId = ((await command(owner, { action: "row.create", pageId: pid, cells: { title: `B${i}`, due: iso(now + 60000) } })) as { id: string }).id;
+    const rowId = createdResult(await command(owner, { action: "row.create", pageId: pid, cells: { title: `B${i}`, due: iso(now + 60000) } })).id;
     await command(viewer, { action: "reminder.set", pageId: pid, rowId, fieldId: "due", offset: 0, timeZone: "UTC" });
     rows.push(rowId);
   }

@@ -4,12 +4,14 @@
 // and capture.note / capture.task with `parse` saving the same reading into
 // a database or a document. Without `parse` the title stays as typed.
 import { test } from "node:test";
+import { z } from "zod";
 import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { randomUUID } from "node:crypto";
 import type { Field, Identity } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-capture-parse-"));
 const { id, one, all, run } = await import("../modules/platform/db");
@@ -30,13 +32,13 @@ const uid = id(),
   session = id();
 await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, "Lime", "lime@example.test");
 await run("INSERT INTO sessions(token,user_id,groups_json,expires) VALUES(?,?,?,?)", session, uid, "[]", Date.now() + 3600000);
-const lime = { id: uid, name: "Lime", email: "lime@example.test", groups: [], isAdmin: false, disabled: 0, created_at: "" } as unknown as Identity;
+const lime: Identity = { id: uid, name: "Lime", email: "lime@example.test", groups: [], isAdmin: false, disabled: 0, created_at: "" };
 const { deviceToken } = await registerMobileDevice(lime, session, { installationId: randomUUID(), platform: "android" });
 const device = (await W.widgetUser(`Bearer ${deviceToken}`))!;
 const wid = await createWorkspace(uid, "Team");
 const sid = (await bootstrap(lime, wid)).spaces[0].id;
 
-const backlog = ((await command(lime, { action: "page.create", workspaceId: wid, spaceId: sid, kind: "database", title: "Backlog" })) as { id: string }).id;
+const backlog = createdResult(await command(lime, { action: "page.create", workspaceId: wid, spaceId: sid, kind: "database", title: "Backlog" })).id;
 {
   const current = await database(backlog);
   const fields: Field[] = [
@@ -45,9 +47,9 @@ const backlog = ((await command(lime, { action: "page.create", workspaceId: wid,
   ];
   await command(lime, { action: "database.update", pageId: backlog, version: current.version, fields, views: current.views });
 }
-const plan = ((await command(lime, { action: "page.create", workspaceId: wid, spaceId: sid, title: "Plan", kind: "document" })) as { id: string }).id;
-const act = (body: Record<string, unknown>) => withContentLocale("en", () => widgetAction(device, body));
-const cells = async (rowId: string) => JSON.parse((await one<{ cells: string }>("SELECT cells FROM rows WHERE id=?", rowId))!.cells) as Record<string, unknown>;
+const plan = createdResult(await command(lime, { action: "page.create", workspaceId: wid, spaceId: sid, title: "Plan", kind: "document" })).id;
+const act = (body: Record<string, string | boolean>) => withContentLocale("en", () => widgetAction(device, body));
+const cells = async (rowId: string): Promise<{ title?: string; due?: string }> => JSON.parse((await one<{ cells: string }>("SELECT cells FROM rows WHERE id=?", rowId))!.cells);
 
 test("the draft: title without the shorthand, and the three chips as task.add reads them", () => {
   const draft = captureDraft("Call Anna tomorrow 3pm every Friday !1h", { today, locale: "en" });
@@ -75,11 +77,11 @@ test("the draft: title without the shorthand, and the three chips as task.add re
 });
 
 test("POST /api/mobile/capture/parse: only with the device token, the draft as JSON", async () => {
-  const post = (body: unknown, authorization?: string) =>
+  const post = (body: { text: string; today: string; locale?: string }, authorization?: string) =>
     route.POST(
       new Request("http://localhost/api/mobile/capture/parse", {
         method: "POST",
-        headers: { "content-type": "application/json", ...(authorization ? { authorization } : {}) },
+        headers: { "content-type": "application/json", ...(!!authorization && { authorization }) },
         body: JSON.stringify(body),
       }),
       { params: Promise.resolve({ action: "parse" }) },
@@ -88,19 +90,19 @@ test("POST /api/mobile/capture/parse: only with the device token, the draft as J
   const response = await post({ text: "Pay rent tomorrow !", today, locale: "en-GB" }, `Bearer ${deviceToken}`);
   assert.equal(response.status, 200);
   assert.equal(response.headers.get("cache-control"), "no-store");
-  const body = (await response.json()) as ReturnType<typeof captureDraft>;
+  const body: ReturnType<typeof captureDraft> = await response.json();
   assert.deepEqual(body, captureDraft("Pay rent tomorrow !", { today, locale: "en" }));
   assert.equal(body.title, "Pay rent");
   assert.deepEqual(body.reminder, { at: `${tomorrow}T09:00`, offset: 0 });
   // A language the parser does not read: English and German words still work.
-  const polish = (await (await post({ text: "Rachunek morgen", today, locale: "pl" }, `Bearer ${deviceToken}`)).json()) as ReturnType<typeof captureDraft>;
+  const polish: ReturnType<typeof captureDraft> = await (await post({ text: "Rachunek morgen", today, locale: "pl" }, `Bearer ${deviceToken}`)).json();
   assert.equal(polish.due?.date, tomorrow);
   assert.equal((await post({ text: "x".repeat(301), today }, `Bearer ${deviceToken}`)).status, 400);
 });
 
 test("capture.task with parse into a database: the record's title, due date, repeat and reminder", async () => {
   const saved = await act({ action: "capture.task", targetId: backlog, title: "Call Anna tomorrow every Friday !1h", text: "Ask about the offer", parse: true, today, locale: "en", zone: "Europe/Berlin" });
-  const rowId = saved.rowId as string;
+  const rowId = z.string().parse(saved.rowId);
   assert.ok(rowId);
   const row = await cells(rowId);
   assert.equal(row.title, "Call Anna");
@@ -108,17 +110,17 @@ test("capture.task with parse into a database: the record's title, due date, rep
   const reminders = await all<{ row_id: string; note: string; time_zone: string }>("SELECT row_id,note,time_zone FROM page_reminders WHERE page_id=?", backlog);
   assert.deepEqual(reminders.map((r) => [r.row_id, r.note, r.time_zone]), [[rowId, "Call Anna", "Europe/Berlin"]]);
   // Tomorrow 08:00 in Berlin: an hour before 09:00, the time of a day without one.
-  assert.equal(typeof saved.reminder, "string");
+  assert.ok(z.string().safeParse(saved.reminder).success);
   assert.match((await one<{ repeat: string }>("SELECT repeat FROM rows WHERE id=?", rowId))!.repeat, /weekly/, "the record repeats");
 });
 
 test("'Due today' wins over a date in the text; without parse the title stays as typed", async () => {
   const over = await act({ action: "capture.task", targetId: backlog, title: "Report Friday", parse: true, today, locale: "en", due: today });
-  assert.equal(String((await cells(over.rowId as string)).due).slice(0, 10), today);
-  assert.equal((await cells(over.rowId as string)).title, "Report");
+  assert.equal(String((await cells(z.string().parse(over.rowId))).due).slice(0, 10), today);
+  assert.equal((await cells(z.string().parse(over.rowId))).title, "Report");
   const raw = await act({ action: "capture.task", targetId: backlog, title: "Report tomorrow !" });
-  assert.equal((await cells(raw.rowId as string)).title, "Report tomorrow !");
-  assert.equal((await cells(raw.rowId as string)).due, undefined);
+  assert.equal((await cells(z.string().parse(raw.rowId))).title, "Report tomorrow !");
+  assert.equal((await cells(z.string().parse(raw.rowId))).due, undefined);
 });
 
 test("capture.task with parse into a document: a task with its due date and repeat", async () => {
@@ -130,12 +132,12 @@ test("capture.task with parse into a document: a task with its due date and repe
   assert.match(html, /weekly\/1\/d=1/);
   // A note into a document stays a sub page, its title as typed.
   const note = await act({ action: "capture.note", targetId: plan, title: "Idea for tomorrow", parse: true, today, locale: "en" });
-  assert.equal((await one<{ title: string }>("SELECT title FROM pages WHERE id=?", note.pageId as string))?.title, "Idea for tomorrow");
+  assert.equal((await one<{ title: string }>("SELECT title FROM pages WHERE id=?", z.string().parse(note.pageId)))?.title, "Idea for tomorrow");
 });
 
 test("quick capture in the app opens its own sheet; browsers and older apps keep the dialog", async () => {
   const { nativeQuickCapture } = await import("../modules/ui/native-app");
-  const global = globalThis as { window?: unknown };
+  const global: { window?: object } = globalThis;
   assert.equal(nativeQuickCapture(), false, "no window: the dialog");
   let opened = 0;
   try {

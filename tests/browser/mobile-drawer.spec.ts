@@ -1,5 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import { openSidebarTool } from "./sidebar-tools";
+import { createdResult } from "../helpers/created-result";
 
 // The navigation drawer on phones, as the iOS app shows it: "Navigation" in
 // the bottom bar, then "Einstellungen" in the drawer, then "Navigation"
@@ -24,8 +25,8 @@ async function setUp(page: Page, inApp: boolean) {
     } catch {}
     if (inApp) {
       // The app's web view (flowplan-app, src/bridge-script.ts).
-      (window as unknown as { ReactNativeWebView: unknown }).ReactNativeWebView = { postMessage: () => {} };
-      (window as unknown as { FlowplanApp: unknown }).FlowplanApp = {
+      Object.assign(window, { ReactNativeWebView: { postMessage: () => {} } });
+      const bridge = {
         platform: "ios",
         version: "1.4.0",
         refresh: () => {},
@@ -33,6 +34,7 @@ async function setUp(page: Page, inApp: boolean) {
         backState: () => {},
         openSettings: () => {},
       };
+      Object.assign(window, { FlowplanApp: bridge });
     }
     // The dev server's badge sits on "Start" in the bar.
     const hideDevBadge = () => {
@@ -45,8 +47,8 @@ async function setUp(page: Page, inApp: boolean) {
     // Every view transition the page starts, and whether the drawer was open
     // or still sliding at that moment.
     const log: { drawer: boolean }[] = [];
-    (window as unknown as { __transitions: typeof log }).__transitions = log;
-    const doc = document as Document & { startViewTransition?: (update: () => void) => unknown };
+    Object.assign(window, { __transitions: log });
+    const doc: Document & { startViewTransition?: (update: () => void) => unknown } = document;
     const start = doc.startViewTransition?.bind(document);
     if (start)
       doc.startViewTransition = (update: () => void) => {
@@ -57,7 +59,7 @@ async function setUp(page: Page, inApp: boolean) {
       };
   }, inApp);
   const boot = await (await page.request.get("/api/bootstrap")).json();
-  const command = async (data: Record<string, unknown>) => {
+  const command = async <Input extends { action: string }>(data: Input) => {
     const response = await page.request.post("/api/command", { headers: { origin }, data });
     expect(response.ok(), await response.text()).toBe(true);
     return response.json();
@@ -65,7 +67,7 @@ async function setUp(page: Page, inApp: boolean) {
   const create = async (kind: string, name: string) => {
     const title = `${name} ${Date.now()}`;
     const created = await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title, kind });
-    return { id: created.id as string, title };
+    return { id: createdResult(created).id, title };
   };
   return { create, command };
 }
@@ -89,7 +91,11 @@ async function expectDrawer(page: Page, open: boolean) {
 }
 
 const transitionsWithDrawer = (page: Page) =>
-  page.evaluate(() => (window as unknown as { __transitions: { drawer: boolean }[] }).__transitions.filter((t) => t.drawer).length);
+  page.evaluate(() => {
+    const w: Window & { __transitions?: { drawer: boolean }[] } = window;
+    if (w.__transitions === undefined) throw new Error("Missing __transitions");
+    return w.__transitions.filter((t) => t.drawer).length;
+  });
 
 for (const inApp of [true, false]) {
   test.describe(inApp ? "in the iOS app" : "in the phone's browser", () => {

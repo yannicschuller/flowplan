@@ -11,7 +11,7 @@ async function openCube(page: Page, project: string) {
   const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
   await page.request.post("/api/auth/demo", { headers: { origin } });
   const boot = await (await page.request.get("/api/bootstrap")).json();
-  const command = async (data: Record<string, unknown>) => {
+  const command = async <Input extends { action: string }>(data: Input) => {
     const response = await page.request.post("/api/command", { headers: { origin }, data });
     if (!response.ok()) throw new Error(await response.text());
     return response.json();
@@ -75,7 +75,7 @@ test("the view cube turns the camera, the View menu and keys do the same, Maße 
   expect(box.y).toBeGreaterThanOrEqual(stage.y);
   expect(box.y + box.height).toBeLessThan(stage.y + stage.height / 3);
   // The cube itself (the box leaves room for it turned): small on a phone.
-  const edge = await cube.locator(".viewcube-body").evaluate((el) => (el as HTMLElement).offsetWidth);
+  const edge = await cube.locator(".viewcube-body").evaluate((el: HTMLElement) => el.offsetWidth);
   expect(edge).toBeLessThanOrEqual(mobile ? 60 : 80);
   expect(box.width).toBeLessThanOrEqual(edge * 1.8);
   const viewport = page.viewportSize()!;

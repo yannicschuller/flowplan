@@ -1,6 +1,7 @@
 // Skipped branches, loops and approvals (#893): a node without an "out"
 // port that is switched off or fails with "continue" goes on through the
 // port where nothing was chosen or done, instead of ending the run there.
+import { onErrorSchema } from "../modules/workflows/node-schema";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
@@ -26,7 +27,8 @@ test("the skip port of every node is one of its ports", () => {
 test("an approval that fails with continue goes on through rejected", async () => {
   const t = node("trigger.manual", { inputs: [{ name: "who", type: "text", required: false }] }, "Start");
   // No valid approver: the step fails with a validation error.
-  const ask = node("logic.approval", { approvers: [`{{${t.id}.inputs.who}}`], message: "?" }, "Freigabe", { onError: { retry: 0, then: "continue" } });
+  const errorAction = onErrorSchema.keyof().enum.then;
+  const ask = node("logic.approval", { approvers: [`{{${t.id}.inputs.who}}`], message: "?" }, "Freigabe", { onError: { retry: 0, [errorAction]: "continue" } });
   const no = node("logic.set", { values: [{ name: "x", value: "no", type: "text" }] }, "Abgelehnt");
   const { pageId, issues } = await workflow("Skip approval", { nodes: [t, ask, no], edges: [edge(t, ask), edge(ask, no, "rejected")] });
   assert.ok(!issues.some((i) => i.level === "error"), JSON.stringify(issues));

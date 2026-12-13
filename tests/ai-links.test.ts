@@ -6,6 +6,7 @@
 // exported as Markdown links – against a provider on this machine.
 import { nowText } from "../modules/platform/db-driver/dialect";
 import { test, after } from "node:test";
+import type { AiInstanceSettings } from "../modules/ai/settings";
 import assert from "node:assert/strict";
 import { createHash, randomBytes } from "node:crypto";
 import { mkdtempSync } from "node:fs";
@@ -87,7 +88,7 @@ const FORBIDDEN_TITLES = ["Umzug Geheimplan", "Umzug Personalakte", "Umzug Tageb
 
 const mock = await startOllamaMock();
 after(() => mock.close());
-const setAi = async (settings: Record<string, unknown>) => await command(admin, { action: "admin.ai", settings });
+const setAi = async (settings: Partial<AiInstanceSettings>) => await command(admin, { action: "admin.ai", settings });
 await setAi({ enabled: true, provider: { kind: "ollama", baseUrl: mock.base, model: "chat", embeddingModel: "" } });
 const QUERY = "Schreib eine Einleitung über den Umzug ins neue Büro und das Umzugsbudget.";
 const candidates = (user: Identity, query = QUERY, pageId = current) => findLinkCandidates(user, { workspaceId: wid, pageId, query });
@@ -224,13 +225,14 @@ test("only offered handles become page links; invented handles and addresses sta
 });
 
 test("the header is checked: handles, page ids and titles only", () => {
-  const header = encodeLinkTargets([
+  const candidates = [
     ...targets,
     { handle: "P3", pageId: "javascript:alert(1)", title: "x" },
     { handle: "../P4", pageId: secret, title: "x" },
-    { handle: "P5", pageId: secret } as never,
-  ]);
-  assert.deepEqual(decodeLinkTargets(header), targets);
+  ];
+  assert.deepEqual(decodeLinkTargets(encodeLinkTargets(candidates)), targets);
+  const missingTitle = Buffer.from(JSON.stringify([...candidates, { handle: "P5", pageId: secret }])).toString("base64");
+  assert.deepEqual(decodeLinkTargets(missingTitle), targets);
   assert.deepEqual(decodeLinkTargets("%%%"), []);
   assert.deepEqual(decodeLinkTargets(Buffer.from('{"a":1}').toString("base64")), []);
 });
@@ -263,6 +265,7 @@ test("inserted links are page links: in backlinks, renamed with their page, in t
   assert.match(await storedHtml(current), />die Liste<\/a>/, "own wording stays");
   // … and the Markdown export writes it as a link to the page.
   const { bytes } = await exportMarkdown(ben, { pageId: current, format: "markdown", includeSubpages: false });
-  const markdown = Buffer.from(bytes as Uint8Array).toString("utf8");
+  assert.ok(bytes instanceof Uint8Array);
+  const markdown = Buffer.from(bytes).toString("utf8");
   assert.ok(markdown.includes(`[Umzugsbudget 2027](<https://flowplan.example.test/#page=${budget}>)`), markdown);
 });

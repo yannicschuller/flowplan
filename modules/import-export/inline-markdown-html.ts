@@ -7,9 +7,9 @@ import { htmlNodesToInline, type HtmlNode } from "@/modules/shared/inline-markdo
 export function domToHtmlNodes(nodes: ChildNode[]): HtmlNode[] {
   const out: HtmlNode[] = [];
   for (const node of nodes) {
-    if (node.type === "text") out.push({ type: "text", text: (node as { data: string }).data });
+    if (node.type === "text") out.push({ type: "text", text: node.data });
     else if (node.type === "tag" || node.type === "script" || node.type === "style") {
-      const el = node as unknown as { name: string; attribs: Record<string, string>; children: ChildNode[] };
+      const el: { name: string; attribs: Record<string, string>; children: ChildNode[] } = node;
       out.push({ type: "element", name: el.name, attrs: el.attribs || {}, children: domToHtmlNodes(el.children || []) });
     }
   }

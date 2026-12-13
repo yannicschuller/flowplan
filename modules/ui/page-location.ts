@@ -58,15 +58,15 @@ export function parsePageLocation(hash: string): PageLocation | null {
     return null;
   return {
     pageId,
-    ...(rowId ? { rowId } : {}),
-    ...(threadId ? { threadId } : {}),
-    ...(itemId ? { itemId } : {}),
-    ...(blockId ? { blockId } : {}),
-    ...(full ? { full: true } : {}),
-    ...(viewId ? { viewId } : {}),
-    ...(study ? { study: true } : {}),
-    ...(edit ? { edit: true } : {}),
-    ...(properties ? { properties: true } : {}),
+    ...(!!rowId && { rowId }),
+    ...(!!threadId && { threadId }),
+    ...(!!itemId && { itemId }),
+    ...(!!blockId && { blockId }),
+    ...(!!full && { full: true }),
+    ...(!!viewId && { viewId }),
+    ...(!!study && { study: true }),
+    ...(!!edit && { edit: true }),
+    ...(!!properties && { properties: true }),
   };
 }
 export function pageLocationHash(target: PageLocation): string {
@@ -112,7 +112,7 @@ export function notificationUrl(notification: {
   // A block of the page (a meeting's reminder, modules/meetings/meeting-reminders.ts): "block:<id>".
   const block = notification.page_id && typeof notification.link === "string" ? /^block:([\w-]{1,64})$/.exec(notification.link)?.[1] : undefined;
   return notification.page_id
-    ? `/${pageLocationHash({ pageId: notification.page_id, rowId: notification.row_id || undefined, threadId: notification.thread_id || undefined, ...(block ? { blockId: block } : {}) })}`
+    ? `/${pageLocationHash({ pageId: notification.page_id, rowId: notification.row_id || undefined, threadId: notification.thread_id || undefined, ...(!!block && { blockId: block }) })}`
     : "/#inbox";
 }
 

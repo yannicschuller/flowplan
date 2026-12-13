@@ -7,7 +7,7 @@ import { CONTROL } from "@/modules/ui/ui/form-primitives";
 
 
 // The providers as the settings and the database dialog name them.
-export const ISSUE_PROVIDER_NAMES: Record<IssueProvider, string> = { github: "GitHub", gitlab: "GitLab", forgejo: "Forgejo / Gitea" };
+export const ISSUE_PROVIDER_NAMES = { github: "GitHub", gitlab: "GitLab", forgejo: "Forgejo / Gitea" } satisfies Record<IssueProvider, string>;
 
 export function IssueProviderLogo({ provider }: { provider: IssueProvider }) {
   if (provider === "github") return <GithubLogo aria-hidden />;
@@ -37,7 +37,10 @@ export function ProviderServerFields({
     <>
       <label>
         {t("Anbieter", "Provider")}
-        <Select className={CONTROL.md} value={provider} onChange={(e) => onChange({ provider: e.target.value as IssueProvider })} disabled={busy}>
+        <Select className={CONTROL.md} value={provider} onChange={(e) => {
+          const selected = ISSUE_PROVIDERS.find((value) => value === e.target.value);
+          if (selected) onChange({ provider: selected });
+        }} disabled={busy}>
           {ISSUE_PROVIDERS.map((value) => (
             <option key={value} value={value}>
               {ISSUE_PROVIDER_NAMES[value]}

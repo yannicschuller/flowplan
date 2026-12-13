@@ -1,14 +1,14 @@
 // The destination picker of "Verschieben" (#929, modules/documents/ui/move-target-picker.tsx)
 // in a small DOM: "Zuletzt benutzt" above the tree, typing filters with the
 // path and marks, the keys move and choose, Escape empties the search first.
-import { test } from "node:test";
+import { after, test } from "node:test";
 import assert from "node:assert/strict";
 import { Window } from "happy-dom";
 
 const win = new Window({ url: "https://flowplan.test/" });
 // A German page: the texts below are the German ones, not the default language.
 win.document.documentElement.lang = "de";
-Object.assign(globalThis, {
+const browser = {
   window: win,
   document: win.document,
   HTMLElement: win.HTMLElement,
@@ -16,8 +16,16 @@ Object.assign(globalThis, {
   Element: win.Element,
   Node: win.Node,
   localStorage: win.localStorage,
-});
-(globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+};
+for (const [name, value] of Object.entries({ ...browser, IS_REACT_ACT_ENVIRONMENT: true })) {
+  const previous = Object.getOwnPropertyDescriptor(globalThis, name);
+  Object.defineProperty(globalThis, name, { configurable: true, enumerable: true, writable: true, value });
+  after(() => {
+    if (previous) Object.defineProperty(globalThis, name, previous);
+    else Reflect.deleteProperty(globalThis, name);
+  });
+}
+after(() => win.happyDOM.close());
 const React = await import("react");
 const { act } = React;
 const { createRoot } = await import("react-dom/client");
@@ -57,14 +65,15 @@ function setup(value = "space:s1") {
       ),
     );
   render(value);
-  const input = host.querySelector("input") as unknown as HTMLInputElement;
+  const input = host.querySelector("input");
+  assert.ok(input);
   const type = (text: string) =>
     act(() => {
       Object.getOwnPropertyDescriptor(win.HTMLInputElement.prototype, "value")!.set!.call(input, text);
-      input.dispatchEvent(new win.Event("input", { bubbles: true }) as unknown as Event);
+      input.dispatchEvent(new window.Event("input", { bubbles: true }));
     });
   const key = (k: string) => {
-    const event = new win.KeyboardEvent("keydown", { key: k, bubbles: true, cancelable: true }) as unknown as KeyboardEvent;
+    const event = new window.KeyboardEvent("keydown", { key: k, bubbles: true, cancelable: true });
     act(() => {
       input.dispatchEvent(event);
     });
@@ -134,7 +143,7 @@ test("typing: a flat list with paths and marks as text, Enter chooses, Escape em
 test("Escape keeps the dialog open only while the search has text", () => {
   const { input, type, done } = setup();
   const escape = () => {
-    const event = new win.KeyboardEvent("keydown", { key: "Escape", cancelable: true }) as unknown as KeyboardEvent;
+    const event = new window.KeyboardEvent("keydown", { key: "Escape", cancelable: true });
     Object.defineProperty(event, "target", { value: input });
     searchHoldsEscape(event);
     return event.defaultPrevented;
@@ -147,11 +156,11 @@ test("Escape keeps the dialog open only while the search has text", () => {
 
 test("a click chooses without confirming; the focus stays in the search", () => {
   const { host, changes, confirmed, done } = setup();
-  const option = [...host.querySelectorAll('[role="option"]')].find((o) => o.textContent?.includes("Kunden"))!;
-  const down = new win.MouseEvent("mousedown", { bubbles: true, cancelable: true }) as unknown as MouseEvent;
+  const option = [...host.querySelectorAll<HTMLElement>('[role="option"]')].find((o) => o.textContent?.includes("Kunden"))!;
+  const down = new window.MouseEvent("mousedown", { bubbles: true, cancelable: true });
   act(() => {
     option.dispatchEvent(down);
-    (option as unknown as HTMLElement).click();
+    option.click();
   });
   assert.equal(down.defaultPrevented, true);
   assert.deepEqual(changes, ["page:db"]);

@@ -20,10 +20,11 @@
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { and, desc, eq, gt, inArray, isNull, ne, sql } from "drizzle-orm";
+import type { CommandRunner } from "@/modules/platform/command-runner";
 import { orm } from "@/modules/platform/orm";
 import { HttpError } from "@/modules/platform/http-error";
 import { allow } from "@/modules/platform/action-limits";
-import { fsrsCardId, retrievability, type Memory, type StudyRating } from "./fsrs";
+import { fsrsCardId, retrievability, type Memory } from "./fsrs";
 import { CARD_OPS, dueDayOf, foldCard, isBuried, withDueDay } from "./study-actions";
 import { addDays, daysBetween, studyClock, studyDay } from "./study-day";
 import { MAX_QUERY, matchesCardQuery, parseCardQuery, type SearchableCard } from "./study-search";
@@ -33,7 +34,7 @@ import { cardKey } from "./study-queue";
 import type { Identity, Page } from "@/modules/shared/types";
 import { cardsOfRows, deckOf, drainStudyCards, requireCard, requireDeck, rowsOf, studyable, type Deck } from "./study-deck";
 import { cardParams, effective, zoneFor, zoneInput } from "./study-personal";
-import { STATE_COLUMNS, UNDO_WINDOW, VERSION_UP, ensureRow, foldEvents, logEvent, memoryOf, snapshot, stateOf, storeState, theCard, tidy, type Snapshot } from "./study-state";
+import { STATE_COLUMNS, UNDO_WINDOW, VERSION_UP, ensureRow, foldEvents, logEvent, memoryOf, ratingsOf, snapshot, stateOf, storeState, theCard, tidy, type Snapshot } from "./study-state";
 import { overviewOf } from "./study-session";
 import { cardEventsTable } from "./db-schema/card-events";
 import { cardStatesTable } from "./db-schema/card-states";
@@ -46,9 +47,8 @@ const MAX_CARD_ACTION = 500;
 // At most this many cards in the list (like the offline copy).
 const MAX_CARD_LIST = 5000;
 
-async function setMark(user: Identity, page: Page, rowId: string, sub: string, column: "suspended" | "buried_day" | "flag" | "leech", value: number | string | null) {
+async function setMark(user: Identity, page: Page, rowId: string, sub: string, mark: { suspended: number } | { buried_day: string | null } | { flag: number }) {
   await ensureRow(user, page, rowId, sub);
-  const mark = { [column]: value } as Partial<typeof cardStatesTable.$inferInsert>;
   await orm
     .update(cardStatesTable)
     .set({ ...mark, version: VERSION_UP, updated_at: Date.now() })
@@ -132,7 +132,7 @@ export async function listedCards(
 // Every card of the deck (or view) the person may study – suspended ones
 // too – with its front as plain text and the person's own state; with
 // `query` only the cards the search finds (modules/study/study-search.ts).
-export async function studyCards(user: Identity, raw: unknown) {
+export async function studyCards(user: Identity, raw: Parameters<CommandRunner>[1]) {
   const input = listInput.parse(raw);
   if (!allow(`study-cards:${user.id}`, 60, 60_000)) throw new HttpError(429, "Zu viele Anfragen in kurzer Zeit. Bitte später erneut versuchen.");
   const deck = await deckOf(user, input.pageId);
@@ -150,7 +150,7 @@ export async function studyCards(user: Identity, raw: unknown) {
     blocked: listed.blocked,
     total: listed.total,
     truncated: listed.truncated,
-    ...(query ? { query: input.query!.trim() } : {}),
+    ...(!!query && { query: input.query!.trim() }),
     cards,
   };
 }
@@ -166,7 +166,7 @@ const actionInput = z.object({
   zone: zoneInput,
   viewId: z.string().max(100).optional(),
 });
-export async function studyCardAction(user: Identity, raw: unknown) {
+export async function studyCardAction(user: Identity, raw: Parameters<CommandRunner>[1]) {
   const input = actionInput.parse(raw);
   if (!allow(`study-card:${user.id}`, 120, 60_000)) throw new HttpError(429, "Zu viele Anfragen in kurzer Zeit. Bitte später erneut versuchen.");
   if (input.op === "flag" && input.flag === undefined) throw new HttpError(400, "Welche Markierung? Gib eine Farbe an.");
@@ -195,7 +195,7 @@ export async function studyCardAction(user: Identity, raw: unknown) {
     const snap = snapshot(before);
     const memory = before ? memoryOf(before) : null;
     let kind: string = input.op,
-      value: unknown = null;
+      value: string | { day: string | null; zone: string } | null = null;
     switch (input.op) {
       case "suspend":
       case "unsuspend": {
@@ -204,7 +204,7 @@ export async function studyCardAction(user: Identity, raw: unknown) {
           skipped++;
           continue;
         }
-        await setMark(user, deck.page, c.rowId, c.sub, "suspended", on);
+        await setMark(user, deck.page, c.rowId, c.sub, { suspended: on });
         break;
       }
       case "bury":
@@ -214,7 +214,7 @@ export async function studyCardAction(user: Identity, raw: unknown) {
           skipped++;
           continue;
         }
-        await setMark(user, deck.page, c.rowId, c.sub, "buried_day", on ? today.day : null);
+        await setMark(user, deck.page, c.rowId, c.sub, { buried_day: on ? today.day : null });
         value = on ? today.day : null;
         break;
       }
@@ -223,7 +223,7 @@ export async function studyCardAction(user: Identity, raw: unknown) {
           skipped++;
           continue;
         }
-        await setMark(user, deck.page, c.rowId, c.sub, "flag", input.flag!);
+        await setMark(user, deck.page, c.rowId, c.sub, { flag: input.flag! });
         value = String(input.flag);
         break;
       }
@@ -279,7 +279,7 @@ type EventRow = {
 // Takes back one action (all its cards): marks return to what they were; a
 // reset or due date gives the card its state before – or, when the card
 // was rated or changed since, the fold of its log without it.
-export async function studyCardUndo(user: Identity, raw: unknown) {
+export async function studyCardUndo(user: Identity, raw: Parameters<CommandRunner>[1]) {
   const input = undoInput.parse(raw);
   const events: EventRow[] = await orm
     .select({
@@ -306,12 +306,12 @@ export async function studyCardUndo(user: Identity, raw: unknown) {
   const cards: { rowId: string; sub: string }[] = [];
   for (const e of events) {
     if (e.undone_at) continue;
-    const before = JSON.parse(e.before || "null") as Snapshot;
+    const before: Snapshot = JSON.parse(e.before || "null");
     await orm.update(cardEventsTable).set({ undone_at: now }).where(eq(cardEventsTable.id, e.id));
     cards.push({ rowId: e.row_id, sub: e.sub });
-    if (e.kind === "suspend" || e.kind === "unsuspend") await setMark(user, deck.page, e.row_id, e.sub, "suspended", before?.suspended ?? 0);
-    else if (e.kind === "bury" || e.kind === "unbury") await setMark(user, deck.page, e.row_id, e.sub, "buried_day", before?.buried_day ?? null);
-    else if (e.kind === "flag") await setMark(user, deck.page, e.row_id, e.sub, "flag", before?.flag ?? 0);
+    if (e.kind === "suspend" || e.kind === "unsuspend") await setMark(user, deck.page, e.row_id, e.sub, { suspended: before?.suspended ?? 0 });
+    else if (e.kind === "bury" || e.kind === "unbury") await setMark(user, deck.page, e.row_id, e.sub, { buried_day: before?.buried_day ?? null });
+    else if (e.kind === "flag") await setMark(user, deck.page, e.row_id, e.sub, { flag: before?.flag ?? 0 });
     else {
       // reset, due: nothing since – the state before; else the fold.
       await stateOf(user.id, e.row_id, e.sub);
@@ -343,18 +343,7 @@ export async function studyCardUndo(user: Identity, raw: unknown) {
       if (!later && before) memory = before.state ? memoryOf(before) : null;
       else if (!later) memory = null;
       else {
-        const history = (
-          await orm
-            .select({ id: reviewLogTable.id, rating: reviewLogTable.rating, reviewed_at: reviewLogTable.reviewed_at, zone: reviewLogTable.zone, due: reviewLogTable.due })
-            .from(reviewLogTable)
-            .where(and(eq(reviewLogTable.user_id, user.id), eq(reviewLogTable.row_id, e.row_id), eq(reviewLogTable.sub, e.sub), isNull(reviewLogTable.undone_at)))
-        ).map((l) => ({
-          id: l.id,
-          rating: Number(l.rating) as StudyRating,
-          reviewedAt: Number(l.reviewed_at),
-          zone: l.zone,
-          due: l.due == null ? null : Number(l.due),
-        }));
+        const history = await ratingsOf(user.id, e.row_id, e.sub);
         memory = foldCard(fsrsCardId(e.row_id, e.sub), history, await foldEvents(user.id, e.row_id, e.sub), await cardParams(deck.page.id, settings, mine, e.row_id, e.sub), clock.dayStart);
       }
       await storeState(user, deck.page, e.row_id, e.sub, memory);
@@ -376,7 +365,7 @@ const MAX_INFO_REVIEWS = 500;
 // One card: its sides, the person's state (due, interval, stability,
 // difficulty, retrievability, lapses, marks) and history – the ratings
 // (undone ones left out) and the manual changes, newest first.
-export async function studyCardInfo(user: Identity, raw: unknown) {
+export async function studyCardInfo(user: Identity, raw: Parameters<CommandRunner>[1]) {
   const input = infoInput.parse(raw);
   if (!allow(`study-cards:${user.id}`, 60, 60_000)) throw new HttpError(429, "Zu viele Anfragen in kurzer Zeit. Bitte später erneut versuchen.");
   const deck = await deckOf(user, input.pageId);

@@ -4,7 +4,8 @@ import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { Identity, Page } from "../modules/shared/types";
+import type { Identity, Page, Row } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-calendar-sync-"));
 process.env.APP_URL = "https://flowplan.test";
@@ -37,9 +38,9 @@ const owner = await user("owner"),
 const wid = await createWorkspace(owner.id, "Sync"),
   boot = await bootstrap(owner, wid);
 await run("INSERT INTO members VALUES(?,?,?)", wid, viewer.id, "viewer");
-const act = async (body: Record<string, unknown>, who = owner): Promise<any> => await command(who, body);
+const act = async <Input extends { action: string }>(body: Input, who = owner): Promise<any> => await command(who, body);
 async function calendarDatabase(title: string) {
-  const pageId = (await act({ action: "page.create", workspaceId: wid, spaceId: boot.spaces[0].id, kind: "database", title })).id as string;
+  const pageId = createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: boot.spaces[0].id, kind: "database", title })).id;
   await act({
     action: "database.update",
     pageId,
@@ -77,7 +78,7 @@ sync.calendarSyncTesting({
     waits.push(ms);
   },
 });
-const idToken = (claims: Record<string, unknown>) =>
+const idToken = (claims: { iss: string; aud: string; nonce: string; exp: number; email?: string; preferred_username?: string }) =>
   ["e30", Buffer.from(JSON.stringify(claims)).toString("base64url"), "sig"].join(".");
 let tokenCount = 0;
 // The token endpoints of both providers.
@@ -148,7 +149,17 @@ test("connecting: PKCE, state and nonce are checked; the refresh token is sealed
 
 /* ---------- Google ---------- */
 
-type GoogleEvent = Record<string, any>;
+type GoogleTime = { date?: string; dateTime?: string; timeZone?: string };
+type GoogleEvent = {
+  id: string;
+  status: "confirmed" | "cancelled";
+  summary: string;
+  description?: string;
+  updated?: string;
+  start: GoogleTime;
+  end: GoogleTime;
+  extendedProperties?: { private: { flowplanRow: string } };
+};
 function fakeGoogle() {
   const events = new Map<string, GoogleEvent>();
   const changed = new Set<string>();
@@ -230,6 +241,7 @@ test("Google: records go out, events come in, changes and deletions both ways", 
   const pushed = [...google.events.values()].find((e) => e.summary === "Planung")!;
   assert.equal(pushed.start.dateTime, `${day}T08:00:00Z`);
   assert.equal(pushed.start.timeZone, "Europe/Berlin");
+  assert.ok(pushed.extendedProperties && pushed.description);
   assert.equal(pushed.extendedProperties.private.flowplanRow, planning);
   assert.ok(pushed.description.endsWith(`— Flowplan: https://flowplan.test/#page=${pageId}&row=${planning}`));
 
@@ -322,7 +334,14 @@ test("a description changed in the calendar never replaces the record's document
   const mapping = (await act({ action: "calendarSync.map", connectionId: cid, pageId, viewId: "cal", calendarId: "primary" })).id;
   let result = await sync.syncCalendarMapping(mapping);
   assert.equal(result.pushed, 1);
-  const eventOf = () => [...google.events.values()].find((e) => e.extendedProperties.private.flowplanRow === rid)!;
+  const eventOf = () => {
+    const event = [...google.events.values()].find((e) => {
+      assert.ok(e.extendedProperties);
+      return e.extendedProperties.private.flowplanRow === rid;
+    });
+    assert.ok(event);
+    return event;
+  };
   const sent = eventOf().description;
   const quiet = async () => {
     for (let i = 0; i < 2; i++) {
@@ -358,7 +377,9 @@ test("a description changed in the calendar never replaces the record's document
   result = await sync.syncCalendarMapping(mapping);
   assert.deepEqual([result.updated, result.conflicts, result.pushed], [0, 0, 1]);
   assert.equal(await html(), "<p>Neuer <strong>Plan</strong></p>");
-  assert.match(eventOf().description, /^Neuer Plan/);
+  const changedDescription = eventOf().description;
+  assert.ok(changedDescription !== undefined);
+  assert.match(changedDescription, /^Neuer Plan/);
   await quiet();
   assert.equal(await one("SELECT 1 FROM audit WHERE action='calendar.sync.conflict' AND resource_id=?", rid), undefined);
 
@@ -469,9 +490,9 @@ test("an event that comes in takes the view's filter values and stays in the vie
   const rid = (await one<{ row_id: string }>("SELECT row_id FROM calendar_sync_items WHERE event_id='f1' AND mapping_id=?", mapping))!.row_id;
   assert.deepEqual([(await cells(rid)).title, (await cells(rid)).people], ["Workshop", owner.id]);
   const { queryRows } = await import("../modules/database-model/database");
-  const stored = await all<{ id: string; cells: string }>("SELECT * FROM rows WHERE page_id=?", pageId);
+  const stored = await all<Omit<Row, "cells"> & { cells: string }>("SELECT * FROM rows WHERE page_id=?", pageId);
   const view = (await database(pageId)).views.find((v) => v.id === "cal")!;
-  assert.ok(queryRows(stored.map((r) => ({ ...r, cells: JSON.parse(r.cells) })) as never[], (await database(pageId)).fields, view).some((r) => (r as { id: string }).id === rid));
+  assert.ok(queryRows(stored.map((r): Row => ({ ...r, cells: JSON.parse(r.cells) })), (await database(pageId)).fields, view).some((r) => r.id === rid));
 });
 
 /* ---------- Microsoft ---------- */
@@ -479,8 +500,19 @@ test("an event that comes in takes the view's filter values and stays in the vie
 test("Microsoft Graph: delta link, UTC times, all-day events and removals", async () => {
   const pageId = await calendarDatabase("Termine Outlook");
   const cid = await connect("microsoft");
-  const events = new Map<string, Record<string, any>>();
-  let delta: Record<string, any>[] = [];
+  type GraphTime = { dateTime: string; timeZone: string };
+  type GraphEvent = {
+    id: string;
+    subject: string;
+    body: { contentType: string; content: string };
+    isAllDay: boolean;
+    start: GraphTime;
+    end: GraphTime;
+    lastModifiedDateTime: string;
+    attendees?: { emailAddress: { address: string; name: string }; type?: string }[];
+  };
+  const events = new Map<string, GraphEvent>();
+  let delta: (GraphEvent | { id: string; "@removed": { reason: "deleted" } })[] = [];
   let n = 0;
   const graph: Handler = (r) => {
     if (!r.url.startsWith("https://graph.microsoft.com/v1.0/")) return;

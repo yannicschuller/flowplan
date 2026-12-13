@@ -1,6 +1,7 @@
 // Back-link comments of the Git connection (#184, modules/issues/git-backlinks.ts):
 // a stub API per provider (GitHub, GitLab, Gitea/Forgejo) behind the issue
 // sync's transport.
+import { z } from "zod";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createHmac } from "node:crypto";
@@ -9,6 +10,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Identity } from "../modules/shared/types";
 import type { IssueHttpRequest, IssueHttpResponse } from "../modules/issues/provider-api";
+import { createdResult } from "./helpers/created-result";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-backlinks-"));
 process.env.APP_URL = "https://flowplan.example";
@@ -16,11 +18,12 @@ delete process.env.ISSUE_SYNC_ALLOWED_HOSTS;
 delete process.env.ISSUE_SYNC_ALLOW_PRIVATE;
 
 // Everything written to the console, to check that no token shows up.
+const logText = z.string();
 const logged: string[] = [];
 for (const level of ["log", "info", "warn", "error"] as const) {
   const original = console[level].bind(console);
   console[level] = (...args: unknown[]) => {
-    logged.push(args.map((a) => (a instanceof Error ? `${a.message} ${a.stack}` : typeof a === "string" ? a : JSON.stringify(a))).join(" "));
+    logged.push(args.map((a) => (a instanceof Error ? `${a.message} ${a.stack}` : logText.safeParse(a).success ? a : JSON.stringify(a))).join(" "));
     original(...args);
   };
 }
@@ -34,6 +37,7 @@ const { gitBackLinksSettled, gitBackLinksWaiting, setGitBackLinkLimit } = await 
 
 /* ---------- A comment API in memory ---------- */
 
+const commentBody = z.object({ body: z.string() });
 class StubApi {
   requests: IssueHttpRequest[] = [];
   comments = new Map<string, { path: string; body: string }>();
@@ -43,10 +47,10 @@ class StubApi {
   handle = async (request: IssueHttpRequest): Promise<IssueHttpResponse> => {
     this.requests.push(request);
     if (this.hold) await this.hold;
-    const json = (data: unknown, status = 200) => ({ status, headers: {}, body: JSON.stringify(data) });
+    const json = (data: { message: string } | { id: number; body: string }, status = 200) => ({ status, headers: {}, body: JSON.stringify(data) });
     if (this.fail) return json({ message: "nope" }, this.fail);
     const url = new URL(request.url);
-    const body = JSON.parse(request.body || "{}") as { body: string };
+    const body = commentBody.parse(JSON.parse(request.body || "{}"));
     if (request.method === "POST") {
       const commentId = String(++this.next);
       this.comments.set(commentId, { path: url.pathname, body: body.body });
@@ -77,9 +81,9 @@ const owner = await user("owner");
 const wid = await createWorkspace(owner.id, "Dev"),
   boot = await bootstrap(owner, wid);
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-const act = async (body: Record<string, unknown>): Promise<any> => await command(owner, body);
+const act = async <Input extends { action: string }>(body: Input): Promise<any> => await command(owner, body);
 async function ticketDatabase(title: string, prefix: string) {
-  const pageId = (await act({ action: "page.create", workspaceId: wid, spaceId: boot.spaces[0].id, kind: "database", title })).id as string;
+  const pageId = createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: boot.spaces[0].id, kind: "database", title })).id;
   await act({
     action: "database.update",
     pageId,
@@ -90,18 +94,18 @@ async function ticketDatabase(title: string, prefix: string) {
     ],
     views: (await database(pageId)).views,
   });
-  const { token, secret } = await act({ action: "git.setup", pageId });
-  return { pageId, token: token as string, secret: secret as string };
+  const { token, secret } = z.object({ token: z.string(), secret: z.string() }).parse(await act({ action: "git.setup", pageId }));
+  return { pageId, token, secret };
 }
 const web = await ticketDatabase("Web", "WEB");
 const pageId = web.pageId;
-const login = (await act({ action: "row.create", pageId, cells: { title: "Login *fast* @team" } })).id as string;
-const logout = (await act({ action: "row.create", pageId, cells: { title: "Logout" } })).id as string;
-const secretRow = (await act({ action: "row.create", pageId, cells: { title: "Secret plan" } })).id as string;
+const login = createdResult(await act({ action: "row.create", pageId, cells: { title: "Login *fast* @team" } })).id;
+const logout = createdResult(await act({ action: "row.create", pageId, cells: { title: "Logout" } })).id;
+const secretRow = createdResult(await act({ action: "row.create", pageId, cells: { title: "Secret plan" } })).id;
 await run("UPDATE rows SET access='private' WHERE id=?", secretRow);
 
 const sign = (secret: string, body: string) => createHmac("sha256", secret).update(body).digest("hex");
-async function send(provider: "github" | "gitlab" | "gitea", payload: unknown, connection = web) {
+async function send(provider: "github" | "gitlab" | "gitea", payload: ReturnType<typeof githubPr | typeof gitlabMr | typeof giteaPr>, connection = web) {
   const body = JSON.stringify(payload);
   const headers: Record<string, string> =
     provider === "github"
@@ -173,7 +177,7 @@ test("GitHub: opened, edited, merged → one comment, then updated", async () =>
   const first = stub.requests[0];
   assert.equal(first.headers.authorization, `Bearer ${TOKENS[0]}`);
   assert.equal(first.allowPrivate, false);
-  const body = JSON.parse(first.body!).body as string;
+  const body = commentBody.parse(JSON.parse(first.body!)).body;
   // Markdown and mentions of the title are neutralised.
   assert.equal(body, `<!-- flowplan-backlink -->\nLinked in Flowplan: [WEB-1 Login \\*fast\\* @⁠team](${link(login)})`);
 
@@ -210,7 +214,7 @@ test("a private record shows only its ticket number", async () => {
   stub.reset();
   await send("github", githubPr(7, "WEB-3 and WEB-2"));
   await gitBackLinksSettled();
-  const body = JSON.parse(stub.requests[0].body!).body as string;
+  const body = commentBody.parse(JSON.parse(stub.requests[0].body!)).body;
   assert.ok(body.includes(`[WEB-3](${link(secretRow)})`));
   assert.ok(!body.includes("Secret plan"));
   assert.ok(body.includes("[WEB-2 Logout]"));
@@ -303,7 +307,13 @@ test("a slow or failing provider neither slows nor fails the webhook", { timeout
     // The provider has not answered: the webhook answers all the same.
     const result = await send("github", githubPr(20, "WEB-2 slow"));
     assert.equal(result.linked, 1);
-    while (!stub.requests.length) await new Promise((resolve) => setTimeout(resolve, 10));
+    const started = Promise.withResolvers<void>();
+    function checkRequest() {
+      if (stub.requests.length) started.resolve();
+      else setTimeout(checkRequest, 10);
+    }
+    checkRequest();
+    await started.promise;
   } finally {
     stub.hold = null;
     release();

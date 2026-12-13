@@ -5,12 +5,14 @@
 // whiteboards, document authors, publishing with sub-pages, calendar and
 // issue sync, webhooks and the text of notifications. Without the PIN none
 // of them gives anything away; after journal.unlock they work again.
+import { createdResult } from "./helpers/created-result";
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { rejectionStatus } from "./helpers/rejection";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { Identity } from "../modules/shared/types";
+import type { Identity, Page } from "../modules/shared/types";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-journal-pin-readers-"));
 process.env.APP_URL = "https://flowplan.example.test";
 process.env.SMTP_HOST = "smtp.example.invalid";
@@ -42,35 +44,26 @@ const { createWebhook } = await import("../modules/notifications/webhooks");
 const { notificationFeed } = await import("../modules/notifications/notification-feed");
 const { queueNotificationDigests } = await import("../modules/notifications/mail");
 
-async function account(name: string) {
+async function account(name: string): Promise<Identity> {
   const uid = id();
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${name}@example.test`);
-  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" } as Identity;
+  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" };
 }
-type Result = { id: string } & Record<string, unknown>;
 const owner = await account("Olga"),
   member = await account("Max");
 const wid = await createWorkspace(owner.id, "Firma");
 await run("INSERT INTO members VALUES(?,?,?)", wid, member.id, "editor");
-const act = async (input: Record<string, unknown>, as = owner) => (await api.command(as, input)) as Result;
-const status = async (fn: () => unknown) => {
+const act = async <Input extends { action: string }>(input: Input, as = owner) => await api.command(as, input);
+const status = async <T>(fn: () => T) => {
   try {
     await fn();
     return 200;
   } catch (e) {
-    return (e as { status?: number }).status ?? String(e);
+    return rejectionStatus(e) ?? "Missing rejection status";
   }
 };
-const statusAsync = async (fn: () => Promise<unknown>) => {
-  try {
-    await fn();
-    return 200;
-  } catch (e) {
-    return (e as { status?: number }).status ?? String(e);
-  }
-};
-const create = async (input: Record<string, unknown>, as = owner) => (await act({ action: "page.create", workspaceId: wid, spaceId: team, ...input }, as)).id;
-const team = (await act({ action: "space.create", workspaceId: wid, name: "Team" })).id;
+const create = async (input: { title: string; parentId?: string; kind?: string; databaseKind?: string }, as = owner) => createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: team, ...input }, as)).id;
+const team = createdResult(await act({ action: "space.create", workspaceId: wid, name: "Team" })).id;
 
 // A parent page with the journal below it; below the journal a database,
 // a document, a whiteboard, a contacts database and a synced block.
@@ -94,12 +87,14 @@ await act({
 });
 d = await api.database(db);
 const openTitle = (await api.database(open)).fields[0].id;
-const target = (await act({ action: "row.create", pageId: open, cells: { [openTitle]: "Offenes Ziel" } })).id;
-const rid = (await act({ action: "row.create", pageId: db, cells: { [title]: "SECRET-ROW-TITLE", points: 42, rel: [target] } })).id;
+const target = createdResult(await act({ action: "row.create", pageId: open, cells: { [openTitle]: "Offenes Ziel" } })).id;
+const rid = createdResult(await act({ action: "row.create", pageId: db, cells: { [title]: "SECRET-ROW-TITLE", points: 42, rel: [target] } })).id;
 await run("UPDATE rows SET number=1 WHERE id=?", rid);
 const doc = await create({ title: "Notiz", parentId: journal });
 await run("UPDATE documents SET state=?,html=? WHERE page_id=?", htmlState("<p>SECRET-DOC</p>"), "<p>SECRET-DOC</p>", doc);
 const board = await create({ title: "Tafel", kind: "whiteboard", parentId: journal });
+const boardPage = await one<Page>("SELECT * FROM pages WHERE id=?", board);
+assert.ok(boardPage);
 const contacts = await create({ title: "Kontakte", kind: "database", databaseKind: "contacts", parentId: journal });
 const contactTitle = (await api.database(contacts)).fields[0].id;
 await act({ action: "row.create", pageId: contacts, cells: { [contactTitle]: "SECRET-CONTACT" } });
@@ -169,7 +164,7 @@ await act({ action: "journal.relock", pageId: journal });
 const hook = await createWebhook(owner, { workspaceId: wid, url: "http://127.0.0.1:9/hook", events: ["row.created", "row.updated"] });
 
 const leaks = async () => {
-  const has = (value: unknown) => JSON.stringify(value ?? null).includes("SECRET");
+  const has = <T>(value: T) => JSON.stringify(value ?? null).includes("SECRET");
   return {
     metric: (await status(async () => await computeMetric(member, { source: db, view: "", aggregate: "sum", field: "points" }))) === 200,
     sources: (await metricSources(member, wid)).some((s) => s.id === db),
@@ -189,7 +184,7 @@ const leaks = async () => {
     profile: (await status(async () => await createCardDavProfileLink(member, contacts))) === 200,
     vcardImport: (await status(async () => await importVCards(member, contacts, "BEGIN:VCARD\r\nVERSION:3.0\r\nFN:Import Probe\r\nEND:VCARD\r\n"))) === 200,
     authors: (await status(async () => await documentAuthors(member, doc))) === 200,
-    board: (await status(async () => await syncWhiteboard(member, { pageId: board, generation: (await whiteboardData({ id: board } as never)).generation }))) === 200,
+    board: (await status(async () => await syncWhiteboard(member, { pageId: board, generation: (await whiteboardData(boardPage)).generation }))) === 200,
     facilitation: (await status(async () => await facilitationState(member, board))) === 200,
     inbox: has((await api.bootstrap(member, wid)).notifications),
     feed: has(await notificationFeed(member, null)),
@@ -230,10 +225,10 @@ test("without the PIN nothing below the journal comes through these ways", async
   await act({ action: "page.publish", pageId: parent, enabled: false }, member);
   // Calendar and issue sync stay closed, setting them up as well.
   assert.equal(await status(async () => await saveCalendarMapping(member, { connectionId: connection, pageId: db, viewId: d.views[0].id, calendarId: "other" })), 423);
-  assert.equal(await statusAsync(() => syncCalendarMapping(mapping)), 423);
+  assert.equal(await status(() => syncCalendarMapping(mapping)), 423);
   const sync = await syncIssues(db);
   assert.equal(sync.ok, false);
-  assert.equal((sync as { error?: string }).error, "Dieses Journal ist gesperrt.");
+  assert.equal("error" in sync && sync.error, "Dieses Journal ist gesperrt.");
   // The e-mail digest names no record either.
   assert.equal(await queueNotificationDigests(Date.now()), 1);
   const mail = await all<{ text: string; html: string; subject: string }>("SELECT subject,text,html FROM mail_queue");

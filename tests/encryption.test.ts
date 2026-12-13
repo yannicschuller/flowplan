@@ -9,6 +9,7 @@ import { randomBytes } from "node:crypto";
 import { pipeline } from "node:stream/promises";
 import { DatabaseSync } from "node:sqlite";
 import type { Identity } from "../modules/shared/types";
+import { tcpAddress } from "./helpers/tcp-address";
 
 // A minimal S3 stand-in: path-style objects in memory, with listing.
 const objects = new Map<string, Buffer>();
@@ -21,13 +22,16 @@ const server = createServer((req, res) => {
     if (req.method === "GET" && url.searchParams.get("list-type") === "2") {
       const prefix = `/bucket/${url.searchParams.get("prefix") || ""}`;
       const keys = [...objects.keys()].filter((k) => k.startsWith(prefix)).map((k) => `<Contents><Key>${k.slice("/bucket/".length)}</Key></Contents>`);
-      return void res.writeHead(200).end(`<ListBucketResult>${keys.join("")}</ListBucketResult>`);
+      res.writeHead(200).end(`<ListBucketResult>${keys.join("")}</ListBucketResult>`);
+      return;
     }
     if (req.method === "PUT") objects.set(path, Buffer.concat(chunks));
     if (req.method === "DELETE") objects.delete(path);
     if (req.method === "GET") {
       const body = objects.get(path);
-      return void (body ? res.writeHead(200).end(body) : res.writeHead(404).end());
+      if (body) res.writeHead(200).end(body);
+      else res.writeHead(404).end();
+      return;
     }
     res.writeHead(200).end();
   });
@@ -43,7 +47,7 @@ process.env.FLOWPLAN_DATA_DIR = dir;
 // The scheduled backups here are the portable SQLite copy on PostgreSQL too
 // (the pg_dump archives: tests/pg-backup.test.ts).
 process.env.FLOWPLAN_BACKUP_FORMAT = "sqlite";
-process.env.S3_ENDPOINT = `http://127.0.0.1:${(server.address() as { port: number }).port}`;
+process.env.S3_ENDPOINT = `http://127.0.0.1:${tcpAddress(server.address()).port}`;
 process.env.S3_BUCKET = "bucket";
 process.env.S3_ACCESS_KEY_ID = "key";
 process.env.S3_SECRET_ACCESS_KEY = "secret";
@@ -69,20 +73,26 @@ const useKey = (current?: string, previous?: string) => {
 
 const uid = id();
 await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, "Ada", "ada@example.test");
-const admin = { id: uid, name: "Ada", email: "ada@example.test", groups: [], isAdmin: true, disabled: 0, created_at: "" } as unknown as Identity;
+const admin: Identity = { id: uid, name: "Ada", email: "ada@example.test", groups: [], isAdmin: true, disabled: 0, created_at: "" };
 const workspace = await createWorkspace(uid, "Tresor");
 const space = String((await one<{ id: string }>("SELECT id FROM spaces WHERE workspace_id=?", workspace))!.id);
 const page = await createPage(workspace, space, uid, "Unterlagen");
 const uploads = join(dir, "uploads");
 mkdirSync(uploads, { recursive: true });
 const object = (key: string) => `/bucket/flowplan/uploads/${key}`;
-const until = async (check: () => boolean | Promise<boolean>, label: string) => {
-  for (let i = 0; i < 250; i++) {
-    if (await check()) return;
-    await new Promise((r) => setTimeout(r, 20));
-  }
-  assert.fail(`timed out: ${label}`);
-};
+const until = (check: () => boolean | Promise<boolean>, label: string) =>
+  new Promise<void>((resolve, reject) => {
+    let attempts = 0;
+    const poll = async () => {
+      if (attempts++ === 250) assert.fail(`timed out: ${label}`);
+      if (await check()) resolve();
+      else setTimeout(runCheck, 20);
+    };
+    const runCheck = () => {
+      poll().catch(reject);
+    };
+    runCheck();
+  });
 async function addFile(content: string) {
   const fid = id();
   writeFileSync(join(uploads, fid), content);
@@ -181,7 +191,7 @@ test("scheduled backups and Markdown exports are encrypted; the emergency script
   const out = execFileSync(process.execPath, [script, file], { env: { ...process.env, FLOWPLAN_ENCRYPTION_KEY: "", FLOWPLAN_ENCRYPTION_KEY_PREVIOUS: `${second},${first}` } });
   assert.equal(String(out).trim(), file.slice(0, -4));
   const db = new DatabaseSync(file.slice(0, -4), { readOnly: true });
-  assert.equal((db.prepare("SELECT name FROM users WHERE id=?").get(uid) as { name: string }).name, "Ada");
+  assert.equal(db.prepare("SELECT name FROM users WHERE id=?").get(uid)!.name, "Ada");
   db.close();
   const wrong = spawnSync(process.execPath, [script, file, join(dir, "wrong.sqlite")], { env: { ...process.env, FLOWPLAN_ENCRYPTION_KEY: second } });
   assert.equal(wrong.status, 1);

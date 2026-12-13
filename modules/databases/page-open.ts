@@ -20,7 +20,8 @@
 // preview made anew): the same function on the request thread. The links
 // table of the backlinks, which typing elsewhere keeps marking, is brought
 // up to date here first (modules/document-model/text-links.ts).
-import { registeredPageDataReader, type PageRowsOptions } from "@/modules/platform/page-data-reader";
+import { z } from "zod";
+import { registeredPageDataReader, type PageDataSlot, type PageRowsOptions } from "@/modules/platform/page-data-reader";
 import { requirePage } from "@/modules/workspaces/permissions";
 import { notePresence, pagePresence } from "@/modules/document-model/page-presence";
 import { withActivity } from "@/modules/document-model/page-activity";
@@ -38,15 +39,23 @@ export type OpenedDatabase = { body: Uint8Array; etag: string; rows: RowsKind | 
 // What the app's answer with `rows` holds (modules/databases/row-delta.ts), for its
 // header X-Flowplan-Rows; null for the API's answer.
 export type RowsKind = "all" | "delta" | "window";
-export function rowsKind(data: unknown): RowsKind | null {
-  if (!data || typeof data !== "object" || !("rowsCursor" in data)) return null;
+type PageAnswer = Awaited<ReturnType<PageDataSlot["read"]>>;
+type VisitedPage = Extract<Awaited<ReturnType<typeof withActivity>>, { following: boolean }>;
+export function rowsKind(data: PageAnswer): RowsKind | null {
+  if (!(z.util.isObject(data) || Array.isArray(data)) || !("rowsCursor" in data)) return null;
   return "rowsDelta" in data ? "delta" : "rowsPaged" in data ? "window" : "all";
 }
 // `present`: who is on the page; `activity`: the fields withActivity() adds.
 // null: not the plain answer of a database after all.
 // `rows`: the app's records (modules/databases/row-delta.ts), as the request asked.
-export async function openedDatabaseJson(user: Identity, pageId: string, present: unknown, activity: Record<string, unknown>, rows: PageRowsOptions = {}): Promise<OpenedDatabase | null> {
-  const data = (await registeredPageDataReader()(user, pageId, { presence: false, ...rows })) as Record<string, unknown> & { page: { kind: string } };
+export async function openedDatabaseJson(
+  user: Identity,
+  pageId: string,
+  present: Awaited<ReturnType<typeof pagePresence>>,
+  activity: Partial<Pick<VisitedPage, "sinceVisit" | "readers" | "following" | "followers">>,
+  rows: PageRowsOptions = {},
+): Promise<OpenedDatabase | null> {
+  const data = await registeredPageDataReader()(user, pageId, { presence: false, ...rows });
   if (data.page.kind !== "database" || !("database" in data) || !("present" in data) || "locked" in data) return null;
   // An existing key keeps its place; the activity's come last, as with
   // withActivity()'s spread.
@@ -64,7 +73,7 @@ export async function openDatabase(user: Identity, pageId: string, presence: boo
   if (page.kind !== "database" || (await lockingJournal(user, page)) || (await isEncryptedPage(page)) || (await underProtection(page.id))) return null;
   const present = await pagePresence(pageId, Date.now(), user.id);
   if (presence) await notePresence(pageId, user.id);
-  const { page: _page, ...activity } = (await withActivity(user, { page }, true)) as Record<string, unknown>;
+  const { page: _page, ...activity } = await withActivity(user, { page }, true);
   // The backlinks' table brought up to date here (it writes; the worker
   // takes it as it is).
   await drainTextLinks();

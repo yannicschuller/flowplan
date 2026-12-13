@@ -1,3 +1,5 @@
+import { z } from "zod";
+import { PAGE_PROPERTY_TYPES } from "../modules/shared/page-properties";
 // #653 follow-up: the "New page" dialog lists a template's page properties
 // (template.properties) and page.create takes the values typed there
 // (`properties`) – set over the template's, checked like page.properties,
@@ -8,10 +10,15 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Identity } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-page-template-values-"));
 const { id, one, run } = await import("../modules/platform/db");
 const { command, bootstrap } = await import("../modules/api/api");
+function checkReply<S extends z.ZodType>(reply: Awaited<ReturnType<typeof command>>, schema: S): asserts reply is z.input<S> {
+  schema.parse(reply);
+}
+
 const { createWorkspace } = await import("../modules/workspaces/seed");
 const { enterContentLocale } = await import("../modules/platform/content-locale");
 // German texts expected: content outside of a request in German, not in the default language.
@@ -30,14 +37,23 @@ const wid = await createWorkspace(owner.id, "Template values");
 await run("INSERT INTO members VALUES(?,?,?)", wid, editor.id, "editor");
 await run("INSERT INTO members VALUES(?,?,?)", wid, viewer.id, "viewer");
 const space = (await bootstrap(owner, wid)).spaces[0];
-const act = async (body: Record<string, unknown>, who: Identity = owner): Promise<any> => await command(who, body);
+const act = async <Input extends { action: string }>(body: Input, who: Identity = owner) => await command(who, body);
 const titleOf = async (pageId: string) => (await one<{ title: string }>("SELECT title FROM pages WHERE id=?", pageId))!.title;
 const htmlOf = async (pageId: string) => (await one<{ html: string }>("SELECT html FROM documents WHERE page_id=?", pageId))!.html;
-const valuesOf = async (pageId: string) => (await act({ action: "page.properties", pageId })).values as Record<string, unknown>;
+async function valuesOf(pageId: string) {
+  const reply = await act({ action: "page.properties", pageId });
+  checkReply(reply, z.object({ values: z.record(z.string(), z.json()) }));
+  return reply.values;
+}
+const propertyReply = z.object({
+  properties: z.array(z.object({
+    key: z.string(), id: z.string().nullable(), name: z.string(), type: z.enum(PAGE_PROPERTY_TYPES), options: z.array(z.string()), value: z.unknown(),
+  })),
+});
 const pageCount = async () => (await one<{ n: number }>("SELECT COUNT(*) n FROM pages WHERE workspace_id=?", wid))!.n;
 
 const property = async (name: string, type: string, options?: string[], spaceId?: string) =>
-  ((await act({ action: "property.save", workspaceId: wid, name, type, ...(options ? { options } : {}), ...(spaceId ? { spaceId } : {}) })) as { id: string }).id;
+  createdResult(await act({ action: "property.save", workspaceId: wid, name, type, ...(!!options && { options }), ...(!!spaceId && { spaceId }) })).id;
 const customer = await property("Customer", "text");
 const budget = await property("Budget", "number");
 const due = await property("Due", "date");
@@ -51,19 +67,19 @@ const phone = await property("Phone", "phone");
 const created = await property("Created", "created_at");
 await property("Unused", "text");
 
-const source = (await act({ action: "page.create", workspaceId: wid, spaceId: space.id, title: "Kickoff {{Customer}}", kind: "document" })).id as string;
+const source = createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: space.id, title: "Kickoff {{Customer}}", kind: "document" })).id;
 await run("UPDATE documents SET html=? WHERE page_id=?", "<p>{{Customer}} pays {{Budget}} at stage {{Stage}} ({{Labels}}), lead {{Lead}}, {{Site}}</p>", source);
 await act({
   action: "page.properties",
   pageId: source,
   values: { Stage: "Lead", Customer: "ACME", Budget: 1500, Due: "2026-12-01", Labels: ["A"], Signed: true, Lead: owner.id, Site: "https://acme.test", Mail: "a@acme.test", Phone: "+49 30 1" },
 });
-const template = (await act({ action: "template.save", pageId: source, name: "Kickoff", private: false })) as { id: string };
+const template = createdResult(await act({ action: "template.save", pageId: source, name: "Kickoff", private: false }));
 
 test("template.properties lists the template's properties in their order, with its values, without the computed ones", async () => {
-  const { properties } = (await act({ action: "template.properties", workspaceId: wid, templateId: template.id, spaceId: space.id })) as {
-    properties: { key: string; id: string | null; name: string; type: string; options: string[]; value: unknown }[];
-  };
+  const reply = await act({ action: "template.properties", workspaceId: wid, templateId: template.id, spaceId: space.id });
+  checkReply(reply, propertyReply);
+  const { properties } = reply;
   const byName = Object.fromEntries(properties.map((p) => [p.name, p]));
   assert.ok(!byName.Created && !byName.Unused, JSON.stringify(properties));
   assert.deepEqual(
@@ -93,7 +109,7 @@ test("template.properties needs write rights in the space", async () => {
 });
 
 test("values typed in the dialog become the page's values and fill the placeholders", async () => {
-  const page = (
+  const page = createdResult(
     await act(
       {
         action: "page.create",
@@ -115,7 +131,7 @@ test("values typed in the dialog become the page's values and fill the placehold
       },
       editor,
     )
-  ).id as string;
+  ).id;
   const values = await valuesOf(page);
   assert.equal(values[customer], "Globex");
   assert.equal(values[budget], 2500.5);
@@ -135,27 +151,27 @@ test("values typed in the dialog become the page's values and fill the placehold
 });
 
 test("the title's placeholders take the typed values too", async () => {
-  const page = (await act({ action: "page.create", workspaceId: wid, spaceId: space.id, templateId: template.id, title: "Kickoff {{Customer}}", properties: { [customer]: "Initech" } })).id as string;
+  const page = createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: space.id, templateId: template.id, title: "Kickoff {{Customer}}", properties: { [customer]: "Initech" } })).id;
   assert.equal(await titleOf(page), "Kickoff Initech");
 });
 
 test("without `properties`, or with only some, the template's values stay", async () => {
-  const plain = (await act({ action: "page.create", workspaceId: wid, spaceId: space.id, templateId: template.id })).id as string;
+  const plain = createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: space.id, templateId: template.id })).id;
   const values = await valuesOf(plain);
   assert.equal(values[customer], "ACME");
   assert.equal(values[budget], 1500);
   assert.ok((await htmlOf(plain)).includes("ACME pays 1.500 at stage Lead (A), lead Ada Lovelace"));
-  const some = (await act({ action: "page.create", workspaceId: wid, spaceId: space.id, templateId: template.id, properties: { [customer]: "Umbrella" } })).id as string;
+  const some = createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: space.id, templateId: template.id, properties: { [customer]: "Umbrella" } })).id;
   const after = await valuesOf(some);
   assert.equal(after[customer], "Umbrella");
   assert.equal(after[budget], 1500);
   assert.equal(after[stage], "Lead");
-  const empty = (await act({ action: "page.create", workspaceId: wid, spaceId: space.id, templateId: template.id, properties: {} })).id as string;
+  const empty = createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: space.id, templateId: template.id, properties: {} })).id;
   assert.equal((await valuesOf(empty))[customer], "ACME");
 });
 
 test("null (or an empty text) removes the template's value; the placeholder becomes empty", async () => {
-  const page = (await act({ action: "page.create", workspaceId: wid, spaceId: space.id, templateId: template.id, properties: { [customer]: null, [budget]: "" } })).id as string;
+  const page = createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: space.id, templateId: template.id, properties: { [customer]: null, [budget]: "" } })).id;
   const values = await valuesOf(page);
   assert.equal(values[customer], undefined);
   assert.equal(values[budget], undefined);
@@ -163,7 +179,7 @@ test("null (or an empty text) removes the template's value; the placeholder beco
 });
 
 test("a refused value creates nothing", async () => {
-  const cases: [Record<string, unknown>, RegExp][] = [
+  const cases: [Record<string, string | string[]>, RegExp][] = [
     [{ [budget]: "lots" }, /Budget: Ungültiger Wert/],
     [{ [stage]: "Maybe" }, /Stage: Unbekannte Auswahl/],
     [{ [labels]: ["A", "Z"] }, /Labels: Unbekannte Auswahl/],
@@ -189,7 +205,7 @@ test("a refused value creates nothing", async () => {
 
 test("the same rights as page.properties: viewers create nothing, a property of another space is not the page's", async () => {
   await assert.rejects(act({ action: "page.create", workspaceId: wid, spaceId: space.id, templateId: template.id, properties: { [customer]: "X" } }, viewer), { status: 403 });
-  const other = (await act({ action: "space.create", workspaceId: wid, name: "Elsewhere" })).id as string;
+  const other = createdResult(await act({ action: "space.create", workspaceId: wid, name: "Elsewhere" })).id;
   const foreign = await property("Region", "text", undefined, other);
   const before = await pageCount();
   await assert.rejects(act({ action: "page.create", workspaceId: wid, spaceId: space.id, templateId: template.id, properties: { [foreign]: "North" } }), /Unbekannte Eigenschaft/);
@@ -197,33 +213,35 @@ test("the same rights as page.properties: viewers create nothing, a property of 
 });
 
 test("properties work without a template as well, and for database templates", async () => {
-  const plain = (await act({ action: "page.create", workspaceId: wid, spaceId: space.id, title: "Plain", kind: "document", properties: { Customer: "Hooli" } })).id as string;
+  const plain = createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: space.id, title: "Plain", kind: "document", properties: { Customer: "Hooli" } })).id;
   assert.equal((await valuesOf(plain))[customer], "Hooli");
-  const db = (await act({ action: "page.create", workspaceId: wid, spaceId: space.id, title: "Deals", kind: "database" })).id as string;
+  const db = createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: space.id, title: "Deals", kind: "database" })).id;
   await act({ action: "page.properties", pageId: db, values: { Stage: "Lost" } });
-  const dbTemplate = (await act({ action: "template.save", pageId: db, name: "Deals", private: false })) as { id: string };
-  const fromDb = (await act({ action: "page.create", workspaceId: wid, spaceId: space.id, templateId: dbTemplate.id, properties: { [stage]: "Won" } })).id as string;
+  const dbTemplate = createdResult(await act({ action: "template.save", pageId: db, name: "Deals", private: false }));
+  const fromDb = createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: space.id, templateId: dbTemplate.id, properties: { [stage]: "Won" } })).id;
   assert.equal((await valuesOf(fromDb))[stage], "Won");
 });
 
 test("a template of another space: a property copied there is keyed by its name", async () => {
-  const sales = (await act({ action: "space.create", workspaceId: wid, name: "Sales" })).id as string;
-  const target = (await act({ action: "space.create", workspaceId: wid, name: "Support" })).id as string;
+  const sales = createdResult(await act({ action: "space.create", workspaceId: wid, name: "Sales" })).id;
+  const target = createdResult(await act({ action: "space.create", workspaceId: wid, name: "Support" })).id;
   await property("Tier", "select", ["Gold", "Silver"], sales);
-  const p = (await act({ action: "page.create", workspaceId: wid, spaceId: sales, title: "Account {{Tier}}", kind: "document" })).id as string;
+  const p = createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: sales, title: "Account {{Tier}}", kind: "document" })).id;
   await act({ action: "page.properties", pageId: p, values: { Tier: "Gold" } });
-  const t = (await act({ action: "template.save", pageId: p, name: "Account", private: false, spaceId: sales })) as { id: string };
-  const { properties } = (await act({ action: "template.properties", workspaceId: wid, templateId: t.id, spaceId: target, meta: "copy" })) as {
-    properties: { key: string; id: string | null; name: string; value: unknown; options: string[] }[];
-  };
+  const t = createdResult(await act({ action: "template.save", pageId: p, name: "Account", private: false, spaceId: sales }));
+  const reply = await act({ action: "template.properties", workspaceId: wid, templateId: t.id, spaceId: target, meta: "copy" });
+  checkReply(reply, propertyReply);
+  const { properties } = reply;
   const tier = properties.find((x) => x.name === "Tier")!;
   assert.equal(tier.id, null);
   assert.equal(tier.key, "Tier");
   assert.equal(tier.value, "Gold");
   assert.deepEqual(tier.options, ["Gold", "Silver"]);
-  const page = (await act({ action: "page.create", workspaceId: wid, spaceId: target, templateId: t.id, title: "Account {{Tier}}", meta: "copy", properties: { [tier.key]: "Silver" } })).id as string;
+  const page = createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: target, templateId: t.id, title: "Account {{Tier}}", meta: "copy", properties: { [tier.key]: "Silver" } })).id;
   assert.equal(await titleOf(page), "Account Silver");
-  const copied = (await act({ action: "template.properties", workspaceId: wid, templateId: t.id, spaceId: target })).properties as { name: string; id: string | null }[];
+  const copyReply = await act({ action: "template.properties", workspaceId: wid, templateId: t.id, spaceId: target });
+  checkReply(copyReply, propertyReply);
+  const copied = copyReply.properties;
   // Now the copy exists there: "auto" maps to it, by its id.
   assert.ok(copied.find((x) => x.name === "Tier")?.id);
 });

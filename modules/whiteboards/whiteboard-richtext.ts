@@ -16,6 +16,7 @@
 // client shows their text as plain text:
 //   [text](size:s|l|xl)  small, large or extra large (0.8, 1.35, 1.7 em)
 //   [Name](icon:Name:#colour)  a symbol of the icon library, as text size
+import { isOneOf } from "@/modules/shared/is-one-of";
 import { mentionHref, parseMention, safeHref, type Mention } from "./whiteboard-links";
 import { parseLibraryIcon } from "@/modules/ui/icon-library";
 import { hasOwnIcon, iconType } from "@/modules/document-model/page-link-icons";
@@ -23,7 +24,7 @@ import { hasOwnIcon, iconType } from "@/modules/document-model/page-link-icons";
 export const TEXT_SIZES = ["s", "l", "xl"] as const;
 export type TextSize = (typeof TEXT_SIZES)[number];
 // The factor of each size, as .wb-size-* in app/whiteboard-board.css.
-export const SIZE_SCALE: Record<TextSize, number> = { s: 0.8, l: 1.35, xl: 1.7 };
+export const SIZE_SCALE = { s: 0.8, l: 1.35, xl: 1.7 } satisfies Record<TextSize, number>;
 export type Span = { text: string; bold?: boolean; italic?: boolean; underline?: boolean; href?: string; size?: TextSize; icon?: string };
 export type Block =
   | { kind: "p"; spans: Span[]; heading?: true }
@@ -45,7 +46,7 @@ const LINK_RE = /\[([^\]\n]{1,500})\]\(([^()\s]{1,2000})\)/;
 const URL_RE = /\bhttps?:\/\/[^\s<>()[\]"']*[^\s<>()[\]"'.,;:!?]/;
 type Found = { marks: Marks; inner: string; literal?: boolean };
 const PATTERNS: { re: RegExp; mark: (m: RegExpExecArray) => Found | null }[] = [
-  { re: SIZE_RE, mark: (m) => ({ marks: { size: m[2] as TextSize }, inner: m[1] }) },
+  { re: SIZE_RE, mark: (m) => isOneOf(TEXT_SIZES, m[2]) ? { marks: { size: m[2] }, inner: m[1] } : null },
   { re: ICON_RE, mark: (m) => (parseLibraryIcon(m[2]) ? { marks: { icon: m[2] }, inner: m[1], literal: true } : null) },
   {
     re: LINK_RE,
@@ -345,7 +346,7 @@ function sizeRuns(line: string) {
       runs.push({ text: line.slice(at, m.index) });
       content += m.index - at;
     }
-    runs.push({ text: m[1], size: m[2] as TextSize });
+    runs.push({ text: m[1], size: isOneOf(TEXT_SIZES, m[2]) ? m[2] : undefined });
     bounds.push({ raw: m.index, inner: m.index + 1, end: m.index + m[0].length, content, length: m[1].length });
     content += m[1].length;
     at = m.index + m[0].length;

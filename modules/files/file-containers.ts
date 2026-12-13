@@ -20,7 +20,7 @@ export type FileContainers = {
   readableChatFile(user: Identity, file: ChatFileRow): Promise<boolean>;
   readableThroughChat(user: Identity, fileId: string, ownerPageId: string): Promise<boolean>;
   chatMediaItems(user: Identity, workspaceId: string, options?: { kindSql?: string; query?: string }): Promise<ChatMediaItem[]>;
-  chatUploadTarget(user: Identity, channelId: unknown): Promise<ChatChannelRef>;
+  chatUploadTarget(user: Identity, channelId: string | undefined): Promise<ChatChannelRef>;
   storeChatUpload(
     user: Identity,
     channel: ChatChannelRef,
@@ -30,7 +30,7 @@ export type FileContainers = {
   hiddenRowFileIds(user: Identity, page: PageRef): Promise<Set<string>>;
 };
 
-const holder = globalThis as unknown as { flowplanFileContainers?: { containers: FileContainers } };
+const holder: typeof globalThis & { flowplanFileContainers?: { containers: FileContainers } } = globalThis;
 
 export function registerFileContainers(containers: FileContainers): void {
   holder.flowplanFileContainers = { containers };

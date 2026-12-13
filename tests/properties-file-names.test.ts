@@ -56,7 +56,7 @@ const fileName = fc.oneof(
 const CONTROL = /[\u0000-\u001f\u007f-\u009f]/;
 
 test("property: sanitizeFileName gives one safe, well-formed name, and is idempotent", () => {
-  check(
+  return check(
     fc.property(fileName, (name) => {
       const clean = sanitizeFileName(name);
       assert.ok(clean.length > 0 && clean.length <= 200, JSON.stringify(clean));
@@ -76,7 +76,7 @@ test("property: sanitizeFileName gives one safe, well-formed name, and is idempo
 });
 
 test("property: uploadMime never keeps a type a browser could run", () => {
-  check(
+  return check(
     fc.property(
       fc.oneof(fc.constantFrom("text/html", "image/svg+xml", "TEXT/HTML; charset=utf-8", "application/xhtml+xml", "text/javascript", "image/png", "application/pdf", ""), nastyText(3)),
       fileName,
@@ -92,7 +92,7 @@ test("property: uploadMime never keeps a type a browser could run", () => {
 });
 
 test("property: a page made from a file is named without the extension, never empty or cut in a character", () => {
-  check(
+  return check(
     fc.property(fileName, (name) => {
       const title = filePageTitle(name);
       assert.ok(title.length <= 300);
@@ -119,7 +119,7 @@ const zipName = fc
   .filter((name) => !validateFileName(name) && name.isWellFormed());
 
 test("property: ZIP names from macOS (raw UTF-8, decomposed) and with bit 11 come out as the same NFC name", () => {
-  check(
+  return check(
     fc.property(zipName, fc.boolean(), fc.constantFrom<"NFC" | "NFD">("NFC", "NFD"), (name, utf8Flag, form) => {
       const raw = Buffer.from(name.normalize(form), "utf8");
       const read = zipEntryName(entry(raw, utf8Flag));
@@ -134,7 +134,7 @@ test("property: ZIP names from macOS (raw UTF-8, decomposed) and with bit 11 com
 });
 
 test("property: ZIP names that are no UTF-8 are read as CP437 and never throw for safe names", () => {
-  check(
+  return check(
     fc.property(fc.uint8Array({ minLength: 1, maxLength: 24 }), (bytes) => {
       const raw = Buffer.from(bytes);
       const cp437 = getFileNameLowLevel(0, raw, [], true);

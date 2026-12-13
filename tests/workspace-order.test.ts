@@ -5,10 +5,11 @@
 // digit key; the numbers while the keys are held.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { statusOrZod } from "./helpers/rejection";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { Identity } from "../modules/shared/types";
+import type { Bootstrap, Identity } from "../modules/shared/types";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-workspace-order-"));
 const { run, id, one } = await import("../modules/platform/db");
 const { createWorkspace } = await import("../modules/workspaces/seed");
@@ -19,13 +20,13 @@ const { DEFAULT_KEYMAP, resolveKeymap } = await import("../modules/ui/keymap");
 const { commandActions } = await import("../modules/api/openapi");
 const { commandOverlay } = await import("../modules/app-shell/optimistic-commands");
 
-async function account(name: string) {
+async function account(name: string): Promise<Identity> {
   const uid = id();
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${name}@example.test`);
-  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" } as Identity;
+  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" };
 }
-const rejects = async (fn: () => Promise<unknown>) =>
-  await assert.rejects(fn, (e: unknown) => (e as { status?: number }).status === 400 || (e as Error).name === "ZodError");
+const rejects = async <T>(fn: () => Promise<T>) =>
+  await assert.rejects(fn, statusOrZod(400));
 const ids = async (user: Identity) => (await bootstrap(user)).workspaces.map((w) => w.id);
 
 test("the stored order: readable ids only, unique, bounded", () => {
@@ -116,7 +117,9 @@ test("the command is documented and shown at once", () => {
   assert.equal(doc!.input.safeParse({ action: "profile.workspaceOrder", workspaceIds: [uuid] }).success, true);
   assert.equal(doc!.input.safeParse({ action: "profile.workspaceOrder", workspaceIds: ["x"] }).success, false);
   const overlay = commandOverlay({ action: "profile.workspaceOrder", workspaceIds: ["c", "a"] }, { userId: "u", userName: "U", data: null });
-  const boot = { workspaces: ["a", "b", "c"].map((x) => ({ id: x, name: x, icon: "", role: "owner", guest: 0 })) } as unknown as Parameters<NonNullable<NonNullable<typeof overlay>["boot"]>>[0];
+  const workspaces: Bootstrap["workspaces"] = ["a", "b", "c"].map((x) => ({ id: x, name: x, icon: "", role: "owner", guest: 0 }));
+  const user: Identity = { id: "u", name: "U", email: "u@example.test", groups: [], isAdmin: false, disabled: 0, created_at: "" };
+  const boot: Bootstrap = { user, workspace: workspaces[0], workspaces, spaces: [], pages: [], favorites: [], members: [], notifications: [] };
   assert.deepEqual(overlay!.boot!(boot).workspaces.map((w) => w.id), ["c", "a", "b"]);
 });
 
@@ -189,7 +192,8 @@ test("holding: shown after the timer, gone with any other key and until all keys
   s = keys.holdElapsed(s);
   assert.equal(s.shown, "workspaces");
   // Ctrl + Shift + 2: the numbers go.
-  s = keys.holdKeyDown(s, { ...ctrlShift, key: "@", code: "Digit2" } as never, false, false);
+  const digit = { ...ctrlShift, key: "@", code: "Digit2" };
+  s = keys.holdKeyDown(s, digit, false, false);
   assert.deepEqual([s.armed, s.shown, s.spoiled], [null, null, true]);
   s = keys.holdKeyDown(s, ctrlShift, false, false);
   assert.equal(s.armed, null, "still held after another key: no numbers again");

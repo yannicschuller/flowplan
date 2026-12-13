@@ -25,6 +25,7 @@ import {
   TextUnderline,
   Copy,
 } from "@phosphor-icons/react";
+import { reportError } from "@/modules/ui/ui/ui";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { safeHref } from "@/modules/whiteboards/whiteboard-links";
 import { startsWithHeading, type TextSize } from "@/modules/whiteboards/whiteboard-richtext";
@@ -426,7 +427,7 @@ function MoreMenu(props: Props & { close: () => void }) {
             onChange={(e) => {
               const file = e.target.files?.[0];
               e.target.value = "";
-              if (file) void textStyle.uploadCover(cover.id, file);
+              if (file) textStyle.uploadCover(cover.id, file).catch(reportError);
               props.close();
             }}
           />

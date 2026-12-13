@@ -6,12 +6,15 @@
 // server; keys are made up at runtime. Never the network.
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
+import { z } from "zod";
 import { createHash, randomBytes } from "node:crypto";
 import { existsSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { createServer, type Server } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Identity } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
+import { tcpAddress } from "./helpers/tcp-address";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-calls-media-"));
 process.env.APP_URL = "https://flowplan.example.test";
 for (const key of ["LIVEKIT_URL", "LIVEKIT_API_KEY", "LIVEKIT_API_SECRET", "LIVEKIT_API_URL", "LIVEKIT_EGRESS", "LIVEKIT_EGRESS_DIR", "CALLS_MAX_PARTICIPANTS", "WHISPER_URL", "WHISPER_API_KEY", "CALLS_WHISPER_URL", "CALLS_TRANSCRIBE_URL", "CALLS_TRANSCRIBE_API_KEY", "FLOWPLAN_AI"]) delete process.env[key];
@@ -82,7 +85,7 @@ const whisper: Server = createServer((req, res) => {
   });
 });
 await new Promise<void>((resolve) => whisper.listen(0, "127.0.0.1", resolve));
-const whisperUrl = `http://127.0.0.1:${(whisper.address() as { port: number }).port}`;
+const whisperUrl = `http://127.0.0.1:${tcpAddress(whisper.address()).port}`;
 after(() => whisper.close());
 
 async function user(name: string): Promise<Identity> {
@@ -90,11 +93,11 @@ async function user(name: string): Promise<Identity> {
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${uid}@example.com`);
   return { id: uid, name, email: `${uid}@example.com`, groups: [], isAdmin: false, disabled: 0, created_at: "" };
 }
-const fails = async (fn: () => unknown, status: number) =>
+const fails = async <Result>(fn: () => Result, status: number) =>
   assert.rejects(async () => fn(), (e: { status?: number; name?: string }) => e.status === status || (status === 400 && e.name === "ZodError"));
 const client = () => id();
 function tab(callId: string, who: Identity, clientId: string) {
-  const events: Record<string, unknown>[] = [];
+  const events: { type: string }[] = [];
   const stop = watchCall(callId, who.id, clientId, (chunk) => {
     for (const line of chunk.split("\n")) if (line.startsWith("data: ")) events.push(JSON.parse(line.slice(6)));
   });
@@ -113,7 +116,7 @@ await run("INSERT INTO members VALUES(?,?,?)", wid, ida.id, "viewer");
 await setWorkspaceModules(mara, { workspaceId: wid, turnOn: ["calls"] });
 // Without comments, readers (Vera, Ida) listen in calls; editors speak.
 await setWorkspaceModules(mara, { workspaceId: wid, turnOff: ["comments"] });
-const newPage = async (title: string) => ((await command(mara, { action: "page.create", workspaceId: wid, spaceId: boot.spaces[0].id, title })) as { id: string }).id;
+const newPage = async (title: string) => createdResult(await command(mara, { action: "page.create", workspaceId: wid, spaceId: boot.spaces[0].id, title })).id;
 
 // ---- Configuration ----
 
@@ -426,14 +429,13 @@ test("only moderators ask for a recording; speaking is not enough", async () => 
 
 test("meeting guests answer recording requests on the guest page; nothing starts without them", async () => {
   mediaServerOn();
-  const meetings = await import("../modules/calls/meetings");
+  await import("../modules/calls/meetings");
   const guests = await import("../modules/calls/guests");
   const guestCall = await import("../modules/calls/guest-call");
   await setWorkspaceModules(mara, { workspaceId: wid, turnOn: ["scheduling", "guestlinks"] });
   const start = new Date(Date.now() + 2 * 86_400_000).toISOString().slice(0, 16);
-  const m = (await command(mara, { action: "scheduling.create", workspaceId: wid, spaceId: boot.spaces[0].id, title: "With guests", start, timeZone: "Europe/Berlin", duration: 60, members: [ida.id] })) as { id: string };
-  void meetings;
-  const link = (await command(mara, { action: "scheduling.guestLink", meetingId: m.id, mode: "on" })) as { url: string };
+  const m = createdResult(await command(mara, { action: "scheduling.create", workspaceId: wid, spaceId: boot.spaces[0].id, title: "With guests", start, timeZone: "Europe/Berlin", duration: 60, members: [ida.id] }));
+  const link = z.object({ url: z.string() }).parse(await command(mara, { action: "scheduling.guestLink", meetingId: m.id, mode: "on" }));
   const token = /\/meet\/([A-Za-z0-9_.-]+)$/.exec(link.url)![1];
   const admit = async (name: string, address: string) => {
     const g = await guests.knock(token, name, address);
@@ -524,7 +526,7 @@ test("a request lapses after two minutes; the last one left completes it", async
   mediaServerOff();
 });
 
-test("the finished recording becomes a file of the page, with transcript; retention deletes it", async () => {
+test("the finished recording becomes a file of the page, with transcript; retention deletes it", async (t) => {
   mediaServerOn();
   process.env.CALLS_WHISPER_URL = whisperUrl;
   await saveInstanceSettings({ callRecordingDays: 7 });
@@ -547,8 +549,23 @@ test("the finished recording becomes a file of the page, with transcript; retent
   assert.deepEqual(await recording.onMediaEvent(ended("EG_unknown", "../../etc/passwd")), { handled: false });
   assert.deepEqual(await recording.onMediaEvent(ended(row.audio_egress_id, `${r.id}-audio.ogg`)), { handled: true, processing: true });
   // The work runs in the background: wait for it.
-  for (let i = 0; i < 100 && (await one<{ status: string }>("SELECT status FROM call_recordings WHERE id=?", r.id))!.status === "processing"; i++) await new Promise((done) => setTimeout(done, 50));
-  const done = (await one<{ status: string; file_id: string; page_id: string; delete_at: number; error: string | null }>("SELECT * FROM call_recordings WHERE id=?", r.id))!;
+  const timeout = 5000;
+  const deadline = performance.now() + timeout;
+  const result = await t.waitFor(async () => {
+    if (performance.now() >= deadline) return { cause: new Error("Recording processing timed out") };
+    let row;
+    try {
+      row = await one<{ status: string; file_id: string; page_id: string; delete_at: number; error: string | null }>("SELECT * FROM call_recordings WHERE id=?", r.id);
+    } catch (cause) {
+      return { cause };
+    }
+    if (row?.status === "processing" && !row.error) throw new Error("Recording still processing");
+    return { row };
+  }, { timeout });
+  if ("cause" in result) throw result.cause;
+  const done = result.row;
+  if (!done) throw new Error("Recording disappeared while processing");
+  if (done.error) throw new Error(done.error);
   assert.equal(done.status, "done", done.error ?? "");
   const file = (await one<{ page_id: string; mime: string; created_by: string }>("SELECT page_id,mime,created_by FROM files WHERE id=?", done.file_id))!;
   assert.deepEqual(file, { page_id: page, mime: "video/mp4", created_by: mara.id });
@@ -727,7 +744,7 @@ test("schema 175 and the PostgreSQL schema know the tables and columns", async (
   const { SCHEMA_VERSION } = await import("../modules/platform/db");
   assert.ok(SCHEMA_VERSION >= 175);
   const { readFileSync } = await import("node:fs");
-  const schema = JSON.parse(readFileSync("modules/platform/db-driver/postgres-schema.json", "utf8")) as { tables: { name: string; sql?: string }[] };
+  const schema = z.object({ tables: z.array(z.object({ name: z.string() })) }).parse(JSON.parse(readFileSync("modules/platform/db-driver/postgres-schema.json", "utf8")));
   for (const name of ["call_recordings", "call_consents", "call_guest_consents", "call_questions", "call_question_votes"])
     assert.ok(schema.tables.some((t) => t.name === name), name);
   const { tableColumns } = await import("../modules/platform/db");

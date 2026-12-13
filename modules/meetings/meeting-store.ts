@@ -2,6 +2,7 @@
 // stored document's content (meetings.ts processes it, meeting-reminders.ts
 // checks it is still there), the members who may become attendees or owners, and the
 // refusal for a block copied to another page or record.
+import { isOneOf } from "@/modules/shared/is-one-of";
 import * as Y from "yjs";
 import { Node as PMNode } from "@tiptap/pm/model";
 import { yDocToProsemirrorJSON } from "y-prosemirror";
@@ -29,8 +30,8 @@ export type StoredDocument = { state: Uint8Array | null; html: string };
 
 // A page's stored document (a record's is rowDocumentsTable's), or none.
 export async function storedPageDocument(pageId: string): Promise<StoredDocument | undefined> {
-  const [stored] = (await orm.select({ state: documentsTable.state, html: documentsTable.html }).from(documentsTable).where(eq(documentsTable.page_id, pageId)).limit(1)) as StoredDocument[];
-  return stored;
+  const [stored] = await orm.select({ state: documentsTable.state, html: documentsTable.html }).from(documentsTable).where(eq(documentsTable.page_id, pageId)).limit(1);
+  return stored && { state: stored.state, html: stored.html ?? "" };
 }
 
 export function documentNode(stored: StoredDocument) {
@@ -43,7 +44,7 @@ export function documentNode(stored: StoredDocument) {
   }
 }
 
-export function findMeeting(doc: PMNode, meetingId: string) {
+export function findMeeting(doc: PMNode, meetingId: string): { node: PMNode; pos: number } | null {
   let found: { node: PMNode; pos: number } | null = null;
   doc.descendants((node, pos) => {
     if (found) return false;
@@ -53,18 +54,14 @@ export function findMeeting(doc: PMNode, meetingId: string) {
     }
     return true;
   });
-  return found as { node: PMNode; pos: number } | null;
+  return found;
 }
-export const partOf = (meeting: PMNode, name: string) => {
-  let offset = -1,
-    found: PMNode | null = null;
-  meeting.forEach((child, childOffset) => {
-    if (child.type.name === name) {
-      found = child;
-      offset = childOffset;
-    }
+export const partOf = (meeting: PMNode, name: string): { node: PMNode; offset: number } | null => {
+  let found: { node: PMNode; offset: number } | null = null;
+  meeting.forEach((node, offset) => {
+    if (node.type.name === name) found = { node, offset };
   });
-  return found ? { node: found as PMNode, offset } : null;
+  return found;
 };
 export function segmentsOf(meeting: PMNode): MeetingSegment[] {
   const part = partOf(meeting, "meetingTranscript");
@@ -76,11 +73,11 @@ export function segmentsOf(meeting: PMNode): MeetingSegment[] {
       end: Number(s.attrs.end) || 0,
       text: s.textContent,
       speaker: String(s.attrs.speaker || ""),
-      track: (MEETING_TRACKS as readonly string[]).includes(s.attrs.track) ? s.attrs.track : "mixed",
+      track: isOneOf(MEETING_TRACKS, s.attrs.track) ? s.attrs.track : "mixed",
       session: Number(s.attrs.session) || 1,
-      ...(s.attrs.hallucination ? { hallucination: true } : {}),
-      ...(s.attrs.edited ? { edited: true } : {}),
-      ...(s.attrs.hash ? { hash: String(s.attrs.hash) } : {}),
+      ...(!!s.attrs.hallucination && { hallucination: true }),
+      ...(!!s.attrs.edited && { edited: true }),
+      ...(!!s.attrs.hash && { hash: String(s.attrs.hash) }),
     }),
   );
   return list;

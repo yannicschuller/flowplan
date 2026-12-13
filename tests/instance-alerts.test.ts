@@ -11,8 +11,9 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createServer } from "node:http";
-import type { AddressInfo } from "node:net";
 import type { Identity } from "../modules/shared/types";
+import { tcpAddress } from "./helpers/tcp-address";
+import { createdResult } from "./helpers/created-result";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-instance-alerts-"));
 process.env.FLOWPLAN_WEBHOOK_ALLOW_PRIVATE = "true";
@@ -35,7 +36,7 @@ await saveInstanceSettings({ allowSignup: true });
 async function account(name: string, admin = false): Promise<Identity> {
   const { user } = await localAuth.register({ name, email: `${name.toLowerCase()}@example.test`, password: `${name}-passwort-123` }, "de");
   await run("UPDATE local_accounts SET is_admin=? WHERE user_id=?", admin ? 1 : 0, user.id);
-  return { id: user.id, name, email: `${name.toLowerCase()}@example.test`, groups: admin ? [adminGroup()] : [], isAdmin: admin, disabled: 0, created_at: "" } as Identity;
+  return { id: user.id, name, email: `${name.toLowerCase()}@example.test`, groups: admin ? [adminGroup()] : [], isAdmin: admin, disabled: 0, created_at: "" };
 }
 const root = await account("Root", true),
   vera = await account("Vera", true),
@@ -58,7 +59,7 @@ const server = createServer((req, res) => {
 });
 await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
 after(() => server.close());
-await ops.saveAlertSettings(root.id, { url: `http://127.0.0.1:${(server.address() as AddressInfo).port}/alerts`, events: ["security"] });
+await ops.saveAlertSettings(root.id, { url: `http://127.0.0.1:${tcpAddress(server.address()).port}/alerts`, events: ["security"] });
 
 const pause = () => new Promise((resolve) => setTimeout(resolve, 20));
 // The events are written after the command, the report after the incident.
@@ -79,7 +80,8 @@ beforeEach(async () => {
   await run("DELETE FROM notifications");
   await run("DELETE FROM notification_prefs");
   received.length = 0;
-  (globalThis as { flowplanSecurityReports?: number[] }).flowplanSecurityReports = [];
+  const state: typeof globalThis & { flowplanSecurityReports?: number[] } = globalThis;
+  state.flowplanSecurityReports = [];
 });
 
 test("removing admin rights is critical: incident, every admin notified, webhook payload", async () => {
@@ -190,7 +192,7 @@ test("emergency access granted or exported through is a warning, once a day per 
 });
 
 test("SSO group mappings are an event and a warning; several count on one incident", async () => {
-  const added = (await command(root, { action: "admin.ssoMapping.add", workspaceId: wid, ssoGroup: "staff", role: "owner" })) as { id: string };
+  const added = createdResult(await command(root, { action: "admin.ssoMapping.add", workspaceId: wid, ssoGroup: "staff", role: "owner" }));
   await command(root, { action: "admin.ssoMapping.add", workspaceId: wid, ssoGroup: "interns", role: "viewer" });
   await command(root, { action: "admin.ssoMapping.delete", workspaceId: wid, id: added.id });
   await settled(reported("instance_policy_change"));
@@ -252,11 +254,14 @@ test("each admin's threshold: critical only gets the critical alerts", async () 
 test("the security log modes: the new events leave the address out when anonymous, none when off", async () => {
   const lines: string[] = [];
   const write = process.stdout.write.bind(process.stdout);
-  process.stdout.write = ((chunk: string | Uint8Array, ...rest: unknown[]) => {
+  type Written = (err?: Error | null) => void;
+  process.stdout.write = (chunk: string | Uint8Array, encoding?: BufferEncoding | Written, callback?: Written) => {
     if (String(chunk).includes('"flowplan.security"')) lines.push(String(chunk));
-    else return (write as (...a: unknown[]) => boolean)(chunk, ...rest);
+    else if (encoding === undefined) return write(chunk, callback);
+    else if (encoding instanceof Function) return write(chunk, encoding);
+    else return write(chunk, encoding, callback);
     return true;
-  }) as typeof process.stdout.write;
+  };
   try {
     process.env.FLOWPLAN_SECURITY_LOG = "anonymous";
     events.securityEvent("admin.sso_mapping_changed", { actorId: root.id, address: "203.0.113.9", detail: "added x" });

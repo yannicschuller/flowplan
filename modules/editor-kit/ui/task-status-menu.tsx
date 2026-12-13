@@ -27,7 +27,7 @@ export function TaskStatusItems({ current, onChoose }: { current: TaskStatus; on
       {TASK_STATUSES.map((status) => (
         <Dropdown.RadioItem key={status} value={status} className="dropdown-item task-status-item">
           <TaskStatusIcon status={status} />
-          <span className="task-status-name flex-[1]">{statusName(t, status)}</span>
+          <span className="task-status-name flex-1">{statusName(t, status)}</span>
           <kbd className="task-status-symbol text-muted-foreground [background:none] [border:0] p-[0]">[{STATUS_SYMBOL[status]}]</kbd>
           <Dropdown.ItemIndicator className="task-status-check">
             <Check size={14} weight="bold" />
@@ -61,7 +61,7 @@ export function TaskStatusMenu({ editor, target, onClose }: { editor: Editor | n
       <Dropdown.Trigger asChild>
         <span
           aria-hidden
-          className="task-status-anchor [position:fixed] pointer-events-none"
+          className="task-status-anchor position-fixed pointer-events-none"
           style={{ left: anchor.left, top: anchor.top, width: anchor.width, height: anchor.height }}
         />
       </Dropdown.Trigger>

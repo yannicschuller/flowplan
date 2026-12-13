@@ -1,5 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import { join } from "node:path";
+import { createdResult } from "../helpers/created-result";
 
 // The workspace as a library (#564): Settings → Arbeitsbereich → Allgemein →
 // "Arbeitsbereich als Bibliothek". Switching it on asks which places to
@@ -11,7 +12,7 @@ const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
 
 async function setup(page: Page, tag: string) {
   await page.request.post("/api/auth/demo", { headers: { origin } });
-  const command = async (data: Record<string, unknown>) => {
+  const command = async <Input extends { action: string }>(data: Input) => {
     const response = await page.request.post("/api/command", { headers: { origin }, data });
     expect(response.ok(), await response.text()).toBeTruthy();
     return await response.json();
@@ -20,7 +21,7 @@ async function setup(page: Page, tag: string) {
   const boot = await (await page.request.get("/api/bootstrap")).json();
   await command({ action: "workspace.update", workspaceId: boot.workspace.id, library: false, hidden: [] });
   const name = `Richtlinien ${tag}`;
-  const spaceId = (await command({ action: "space.create", workspaceId: boot.workspace.id, name })).id as string;
+  const spaceId = createdResult(await command({ action: "space.create", workspaceId: boot.workspace.id, name })).id;
   await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId, title: `Urlaub ${tag}` });
   return { boot, command, spaceId, name };
 }

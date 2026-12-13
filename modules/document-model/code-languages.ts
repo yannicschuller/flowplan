@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { bundledLanguagesInfo } from "shiki/langs";
 import { tr } from "@/modules/i18n/locale-tag";
 
@@ -16,7 +17,7 @@ const PLAIN_ALIASES = ["plaintext", "text", "txt", "plain"];
 // highlight.js ids and aliases (the editor before Shiki) that Shiki names
 // differently, plus file extensions for the search. Languages Shiki does not
 // know stay as they are (shown as "imported", without highlighting).
-const LEGACY: Record<string, string> = {
+const LEGACY = {
   as: "actionscript-3",
   apacheconf: "apache",
   osascript: "applescript",
@@ -142,7 +143,7 @@ const LEGACY: Record<string, string> = {
   conf: "ini",
   cfg: "ini",
   env: "dotenv",
-};
+} satisfies Record<string, string>;
 
 export type CodeLanguage = {
   id: string;
@@ -236,12 +237,13 @@ export function fenceLanguage(language: string | null | undefined): string {
 // recent blocks of the slash menu, modules/editor-kit/slash-commands.ts).
 export const MAX_RECENT_LANGUAGES = 5;
 const RECENTS_KEY = "flowplan.code-languages";
+const languageId = z.string();
 export function readRecentLanguages(): string[] {
   try {
     const stored = JSON.parse(localStorage.getItem(RECENTS_KEY) || "[]");
     return Array.isArray(stored)
       ? stored
-          .filter((id): id is string => typeof id === "string" && isKnownLanguage(id))
+          .filter((id): id is string => languageId.safeParse(id).success && isKnownLanguage(id))
           .map(canonicalLanguage)
           .slice(0, MAX_RECENT_LANGUAGES)
       : [];

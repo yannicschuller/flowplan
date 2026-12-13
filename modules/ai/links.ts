@@ -16,7 +16,9 @@
 // Unknown handles stay plain text; a page address the model writes itself
 // (an id or URL with "#page=") is never linked – it could name any page.
 
-export type LinkTarget = { handle: string; pageId: string; title: string };
+import { z } from "zod";
+
+export type LinkTarget = z.infer<typeof linkTarget>;
 // What the prompt shows of a page (modules/shared/ai-run-types.ts): no id.
 export type { PromptLink } from "@/modules/shared/ai-run-types";
 
@@ -29,6 +31,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 // Up to P999: the pages resolved from plain titles (modules/ai/title-links.ts)
 // follow the offered ones.
 const HANDLE = /^P[1-9]\d{0,2}$/;
+const linkTarget = z.object({ handle: z.string().regex(HANDLE), pageId: z.string().regex(UUID), title: z.string() });
 export const linkHandle = (n: number) => `P${n}`;
 const pageHref = (pageId: string) => `/#page=${pageId}`;
 
@@ -40,9 +43,10 @@ export function decodeLinkTargets(header: string | null | undefined): LinkTarget
     const bytes = Uint8Array.from(atob(header), (c) => c.charCodeAt(0));
     const list = JSON.parse(new TextDecoder().decode(bytes));
     if (!Array.isArray(list)) return [];
-    return list
-      .filter((t) => t && typeof t.handle === "string" && HANDLE.test(t.handle) && typeof t.pageId === "string" && UUID.test(t.pageId) && typeof t.title === "string")
-      .map((t) => ({ handle: t.handle, pageId: t.pageId, title: t.title }));
+    return list.flatMap((entry) => {
+      const target = linkTarget.safeParse(entry);
+      return target.success ? [target.data] : [];
+    });
   } catch {
     return [];
   }

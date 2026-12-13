@@ -1,9 +1,11 @@
 // Markdown from the editor's document (ProseMirror JSON), in the browser:
 // the decrypted export of an encrypted page never passes the server.
 // Covers what the encrypted editor offers; unknown blocks keep their text.
+import { z } from "zod";
 import { markdownSymbol } from "@/modules/shared/task-status";
-type Mark = { type: string; attrs?: Record<string, unknown> };
-export type JsonNode = { type: string; text?: string; attrs?: Record<string, unknown>; marks?: Mark[]; content?: JsonNode[] };
+const linkHref = z.string();
+type Mark = { type: string; attrs?: Record<string, z.JSONType | undefined> };
+export type JsonNode = { type: string; text?: string; attrs?: Record<string, z.JSONType | undefined>; marks?: Mark[]; content?: JsonNode[] };
 
 const escapeText = (text: string) => text.replace(/([\\`*_[\]<>|])/g, "\\$1").replace(/^(\s*)([#>+-]|\d+\.)(?=\s)/gm, "$1\\$2");
 
@@ -24,7 +26,7 @@ function inline(nodes: JsonNode[] = []): string {
         else if (mark.type === "italic") text = `*${text}*`;
         else if (mark.type === "strike") text = `~~${text}~~`;
         else if (mark.type === "highlight") text = `==${text}==`;
-        else if (mark.type === "link" && typeof mark.attrs?.href === "string") text = `[${text}](<${String(mark.attrs.href).replace(/[<>\s]/g, encodeURIComponent)}>)`;
+        else if (mark.type === "link" && mark.attrs && linkHref.safeParse(mark.attrs.href).success) text = `[${text}](<${String(mark.attrs.href).replace(/[<>\s]/g, encodeURIComponent)}>)`;
       }
       return text;
     })

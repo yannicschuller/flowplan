@@ -8,7 +8,7 @@
 //   as "Name 2" ….
 // - The first column is the title; every other column is typed by its
 //   values (empty cells do not count): number, date, checkbox, URL, else text.
-import type { Field, FieldType } from "@/modules/shared/types";
+import type { Field, FieldType, Row } from "@/modules/shared/types";
 import { escapeInline } from "@/modules/shared/inline-markdown";
 
 // The limits of a document's table that becomes a database (written in one
@@ -20,7 +20,7 @@ export const TABLE_DATABASE_LIMITS = { rows: 5000, columns: 80, name: 200, text:
 // `markdown`: the cell's text with its inline formatting (#126) – kept in
 // text properties; the title and other types read `text`.
 export type TableCell = { text: string; href?: string; markdown?: string };
-export type TableDatabase = { fields: Field[]; rows: Record<string, unknown>[] };
+export type TableDatabase = { fields: Field[]; rows: Row["cells"][] };
 
 // Numbers in German or English writing: 12, -3, 1,5, 1.5, .5, 1.234,56,
 // 1,234.56, 1.234.567. Two different separators: the last one is the
@@ -111,7 +111,7 @@ export function headerNames(first: TableCell[], columns: number, label = (n: num
   return names;
 }
 
-export function cellValue(type: FieldType, cell: TableCell, formatted = false): unknown {
+export function cellValue(type: FieldType, cell: TableCell, formatted = false): Row["cells"][string] {
   const text = cell.text.trim();
   if (formatted && type === "text") {
     if (!text) return null;

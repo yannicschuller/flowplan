@@ -2,7 +2,10 @@
 // Writing a comment or reply (page, record and text comments, #314/#450):
 // formatting, "@" for people and for pages and records, attachments (button,
 // drag & drop, paste) and previews of the first links.
-import { postUpload } from "@/modules/ui/upload-progress";
+import { checkEditorResponse, editorFailure } from "./editor-refusal";
+import { useLayoutSync } from "@/modules/ui/ui/effects";
+import { UnreadableFile } from "@/modules/ui/unreadable-file";
+import { isCancelled, postUpload } from "@/modules/ui/upload-progress";
 import { resolveDropped, takeDropped, type Dropped } from "@/modules/files/dropped-files";
 import { useKeyboardHints } from "@/modules/ui/keyboard-hints";
 import { serverMessage } from "@/modules/i18n/server-message";
@@ -32,6 +35,7 @@ import {
   Paperclip,
 } from "@phosphor-icons/react";
 import {
+  attachmentFileId,
   normalizeCommentContent,
   plainCommentContent,
   commentText,
@@ -63,8 +67,8 @@ const Mention = Node.create({
       tag: "span[data-comment-mention]",
       getAttrs: (el) => ({
         userId:
-          (el as HTMLElement).getAttribute("data-comment-mention") || null,
-        label: (el as HTMLElement).textContent?.replace(/^@/, ""),
+          el.getAttribute("data-comment-mention") || null,
+        label: el.textContent?.replace(/^@/, ""),
       }),
     },
   ],
@@ -90,9 +94,9 @@ const PageMention = Node.create({
     {
       tag: "span[data-comment-page]",
       getAttrs: (el) => ({
-        pageId: (el as HTMLElement).getAttribute("data-comment-page"),
-        rowId: (el as HTMLElement).getAttribute("data-comment-row") || null,
-        label: (el as HTMLElement).textContent || "",
+        pageId: el.getAttribute("data-comment-page"),
+        rowId: el.getAttribute("data-comment-row") || null,
+        label: el.textContent || "",
       }),
     },
   ],
@@ -100,7 +104,7 @@ const PageMention = Node.create({
     "span",
     {
       "data-comment-page": node.attrs.pageId || "",
-      ...(node.attrs.rowId ? { "data-comment-row": node.attrs.rowId } : {}),
+      ...(!!node.attrs.rowId && { "data-comment-row": node.attrs.rowId }),
       class: `comment-page-mention${node.attrs.noAccess ? " no-access" : ""}`,
     },
     node.attrs.noAccess ? "🔒" : node.attrs.label || "…",
@@ -117,8 +121,8 @@ function contentLinks(node: CommentNode, out: string[] = []) {
   return out;
 }
 const withoutAttrs = (node: CommentNode): CommentNode => {
-  const { attrs: _attrs, ...rest } = node;
-  void _attrs;
+  const rest = { ...node };
+  delete rest.attrs;
   return rest;
 };
 type MentionRange = {
@@ -160,6 +164,7 @@ export function CommentComposer({
     [choices, setChoices] = useState<MentionChoice[]>([]),
     [choice, setChoice] = useState(0),
     [loading, setLoading] = useState(false),
+    [searchError, setSearchError] = useState(""),
     [link, setLink] = useState<string | null>(null),
     [, render] = useState(0);
   // Attachments and link previews live in the doc node's attrs (#450).
@@ -175,9 +180,8 @@ export function CommentComposer({
       shown = next.previews ?? live.current.previews;
     const value: CommentNode = {
       ...withoutAttrs(doc),
-      ...(attachments.length || shown.length
-        ? { attrs: { ...(attachments.length ? { attachments } : {}), ...(shown.length ? { previews: shown } : {}) } }
-        : {}),
+      ...((!!attachments.length || !!shown.length) &&
+        { attrs: { ...(!!attachments.length && { attachments }), ...(!!shown.length && { previews: shown }) } }),
     };
     live.current.content = value;
     live.current.files = attachments;
@@ -210,7 +214,7 @@ export function CommentComposer({
                   normalizeCommentContent(transaction.doc.toJSON());
                   return true;
                 } catch (e) {
-                  queueMicrotask(() => setError(serverMessage((e as Error).message)));
+                  queueMicrotask(() => setError(e instanceof Error && e.constructor === Error ? serverMessage(e.message) : editorFailure(e)));
                   return false;
                 }
               },
@@ -228,10 +232,9 @@ export function CommentComposer({
         role: "textbox",
         "aria-autocomplete": "list",
         "aria-expanded": mention ? "true" : "false",
-        ...(mention ? { "aria-controls": listId } : {}),
-        ...(mention && choices[choice]
-          ? { "aria-activedescendant": `${listId}-${choices[choice].id}` }
-          : {}),
+        ...(!!mention && { "aria-controls": listId }),
+        ...(!!mention && !!choices[choice] &&
+          { "aria-activedescendant": `${listId}-${choices[choice].id}` }),
         "aria-label": label,
         "aria-multiline": "true",
       },
@@ -245,7 +248,7 @@ export function CommentComposer({
         return true;
       },
       handleDrop(_view, event) {
-        const dropped = takeDropped((event as DragEvent).dataTransfer);
+        const dropped = takeDropped(event.dataTransfer);
         if (!dropped.length || !attachments) return false;
         event.preventDefault();
         uploadDropped.current(dropped);
@@ -375,49 +378,83 @@ export function CommentComposer({
   }, [editor, body, content]);
   // Uploads go one after the other to the comment's page (POST /api/upload,
   // purpose=comment): the same checks and limits as every upload.
-  const upload = useRef<(picked: File[]) => Promise<void>>(async () => {});
-  const uploadDropped = useRef((dropped: Dropped) =>
-    void resolveDropped(dropped).then(({ files, errors }) => {
-      if (errors.length) setError(errors.map((e) => e.message).join(" "));
-      return upload.current(files);
-    }),
-  );
-  upload.current = async (picked: File[]) => {
-    if (!editor || disabled || !picked.length) return;
-    const room = MAX_COMMENT_ATTACHMENTS - live.current.files.length - uploading.length;
+  const uploadScope = useRef<{ pageId: string; rowId?: string; signal: AbortSignal } | null>(null);
+  const reserved = useRef(0);
+  useLayoutSync(() => {
+    const controller = new AbortController();
+    uploadScope.current = attachments ? { pageId, rowId, signal: controller.signal } : null;
+    reserved.current = 0;
+    return () => controller.abort();
+  }, [pageId, rowId, attachments]);
+  const uploadFailed = t("Die Datei konnte nicht hochgeladen werden.", "The file could not be uploaded.");
+  const uploadDropped = useRef<(dropped: Dropped) => void>(() => {});
+  uploadDropped.current = (dropped) => {
+    const scope = uploadScope.current;
+    if (!scope || scope.signal.aborted || disabled) return;
+    const { signal } = scope;
+    setError("");
+    resolveDropped(dropped)
+      .then(({ files, errors }) => {
+        if (signal.aborted) return;
+        if (errors.length) setError(errors.map((e) => e instanceof Error ? e.message : uploadFailed).join(" "));
+        return upload(files, scope);
+      })
+      .catch(() => {
+        if (!signal.aborted) setError(uploadFailed);
+      });
+  };
+  async function upload(picked: File[], scope = uploadScope.current) {
+    if (!editor || editor.isDestroyed || !scope || scope.signal.aborted || disabled || !picked.length) return;
+    const { pageId, rowId, signal } = scope;
+    const room = MAX_COMMENT_ATTACHMENTS - live.current.files.length - reserved.current;
     if (picked.length > room) {
       setError(t(`Höchstens ${MAX_COMMENT_ATTACHMENTS} Anhänge pro Kommentar.`, `At most ${MAX_COMMENT_ATTACHMENTS} attachments per comment.`));
       picked = picked.slice(0, Math.max(0, room));
     }
+    reserved.current += picked.length;
+    setUploading((now) => [...now, ...picked.map((file) => file.name)]);
     for (const file of picked) {
-      setUploading((now) => [...now, file.name]);
       try {
+        if (signal.aborted || editor.isDestroyed) continue;
         const form = new FormData();
         form.set("pageId", pageId);
         if (rowId) form.set("rowId", rowId);
         form.set("purpose", "comment");
         form.set("file", file);
-        const response = await postUpload(form, { headers: idempotencyHeaders() });
-        const data = await response.json().catch(() => ({}));
-        if (!response.ok) throw new Error(serverMessage(data.error) || t("Die Datei konnte nicht hochgeladen werden.", "The file could not be uploaded."));
+        const response = await postUpload(form, { headers: idempotencyHeaders(), signal });
+        await checkEditorResponse(response);
+        const data = await response.json();
+        if (signal.aborted || editor.isDestroyed) continue;
+        const id = attachmentFileId(data?.url);
+        if (!id || live.current.files.some((file) => attachmentFileId(file.src) === id)) {
+          setError(uploadFailed);
+          continue;
+        }
         const attachment: CommentAttachment = { src: data.url, name: data.name || file.name, mime: data.mime || file.type, size: file.size };
-        if (!editor.isDestroyed) emit(normalizeCommentContent(editor.getJSON()), { files: [...live.current.files, attachment] });
+        emit(normalizeCommentContent(editor.getJSON()), { files: [...live.current.files, attachment] });
       } catch (e) {
-        setError((e as Error).message);
+        if (!signal.aborted && !isCancelled(e)) setError(e instanceof UnreadableFile ? e.message : editorFailure(e, uploadFailed));
       } finally {
+        if (!signal.aborted) reserved.current--;
         setUploading((now) => {
           const at = now.indexOf(file.name);
           return at < 0 ? now : [...now.slice(0, at), ...now.slice(at + 1)];
         });
       }
     }
-  };
-  const started = useRef(false);
+  }
+  const initialDrop = useRef<{ pageId: string; rowId?: string; started: boolean } | null>(null);
   useEffect(() => {
-    if (!editor || started.current || !initialFiles?.length || !attachments) return;
-    started.current = true;
-    uploadDropped.current(initialFiles);
-  }, [editor, initialFiles, attachments]);
+    const scope = uploadScope.current;
+    if (!editor || !scope || !initialFiles?.length || !attachments || disabled) return;
+    const drop = initialDrop.current ??= { pageId, rowId, started: false };
+    if (drop.pageId !== pageId || drop.rowId !== rowId || drop.started) return;
+    queueMicrotask(() => {
+      if (scope.signal.aborted || drop.started) return;
+      drop.started = true;
+      uploadDropped.current(initialFiles);
+    });
+  }, [editor, initialFiles, attachments, disabled, pageId, rowId]);
   const removeFile = (index: number) => {
     if (!editor) return;
     emit(normalizeCommentContent(editor.getJSON()), { files: live.current.files.filter((_, i) => i !== index) });
@@ -433,39 +470,42 @@ export function CommentComposer({
     const missing = wanted.filter((url) => !kept.some((p) => p.url === url));
     if (!missing.length) return;
     let active = true;
-    const timer = setTimeout(async () => {
+    const loadPreviews = async () => {
       const found: CommentLinkPreview[] = [];
       for (const url of missing) {
+        if (!active || editor.isDestroyed) return;
         try {
           const response = await fetch(`/api/embed?url=${encodeURIComponent(url)}`, { cache: "no-store" });
           if (!response.ok) continue;
           const card = await response.json();
-          let host = url;
-          try {
-            host = new URL(url).hostname;
-          } catch {}
+          const host = new URL(url).hostname;
           found.push(
             card.kind === "card"
               ? { url, title: String(card.title || ""), site: String(card.provider || host), description: String(card.description || ""), image: String(card.image || "") }
               : { url, title: String(card.provider || host), site: host, description: "", image: "" },
           );
-        } catch {}
+        } catch {
+          continue;
+        }
       }
       if (!active || editor.isDestroyed || !found.length) return;
       const now = contentLinks(normalizeCommentContent(editor.getJSON()));
       const next = [...live.current.previews, ...found.filter((p) => now.includes(p.url) && !live.current.previews.some((q) => q.url === p.url))]
         .sort((a, b) => now.indexOf(a.url) - now.indexOf(b.url))
         .slice(0, MAX_COMMENT_PREVIEWS);
-      try {
-        emit(normalizeCommentContent(editor.getJSON()), { previews: normalizeCommentContent({ type: "doc", content: [{ type: "paragraph" }], attrs: { previews: next } }).attrs?.previews || [] });
-      } catch {}
+      emit(normalizeCommentContent(editor.getJSON()), { previews: normalizeCommentContent({ type: "doc", content: [{ type: "paragraph" }], attrs: { previews: next } }).attrs?.previews || [] });
+    };
+    const timer = setTimeout(() => {
+      loadPreviews().catch((error) => {
+        if (active && !editor.isDestroyed) setError(editorFailure(error));
+      });
     }, 700);
     return () => {
       active = false;
       clearTimeout(timer);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [editor, links]);
+  }, [editor, links, pageId, rowId]);
   const removePreview = (url: string) => {
     if (!editor) return;
     dismissed.current.add(url);
@@ -477,9 +517,7 @@ export function CommentComposer({
   // Not a document editor: without tiptap's class (its styles and the
   // document's lookups), also when the view is mounted again later.
   useEffect(() => {
-    try {
-      if (editor && !editor.isDestroyed) editor.view.dom.classList.remove("tiptap");
-    } catch {}
+    if (editor && !editor.isDestroyed) editor.view.dom.classList.remove("tiptap");
   });
   useEffect(() => {
     if (!mention) {
@@ -488,35 +526,39 @@ export function CommentComposer({
     }
     const controller = new AbortController();
     setLoading(true);
+    setSearchError("");
     setChoice(0);
     setChoices([]);
     const timeout = setTimeout(() => {
       controller.abort();
       setLoading(false);
-      setError(t("Die Personensuche hat zu lange gedauert. Bitte erneut suchen.", "The person search took too long. Please search again."));
+      setSearchError(t("Die Personensuche hat zu lange gedauert. Bitte erneut suchen.", "The person search took too long. Please search again."));
     }, 8000);
     const timer = setTimeout(() => {
       const query = `page=${pageId}${rowId ? `&row=${rowId}` : ""}&q=${encodeURIComponent(mention.query)}`;
-      const load = async <T,>(path: string, failed: string) => {
+      const load = async <T,>(path: string): Promise<T> => {
         const r = await fetch(`${path}?${query}`, { signal: controller.signal, cache: "no-store" });
-        const data = await r.json();
-        if (!r.ok) throw new Error(serverMessage(data.error) || failed);
-        return data as T;
+        await checkEditorResponse(r);
+        return await r.json();
       };
       // People with access, then pages and records the author may read (#450).
-      void Promise.all([
-        load<PersonChoice[]>("/api/threads/mentions", t("Personen konnten nicht geladen werden.", "People could not be loaded.")),
-        load<PageChoice[]>("/api/threads/pages", t("Seiten konnten nicht geladen werden.", "Pages could not be loaded.")).catch(() => [] as PageChoice[]),
+      Promise.allSettled([
+        load<PersonChoice[]>("/api/threads/mentions"),
+        load<PageChoice[]>("/api/threads/pages"),
       ])
         .then(([people, pages]) => {
-          if (!controller.signal.aborted)
-            setChoices([
-              ...people.map((p) => ({ kind: "person" as const, ...p })),
-              ...pages.map(({ kind, ...p }) => ({ ...p, kind: "page" as const, pageKind: kind, id: p.rowId ? `${p.pageId}-${p.rowId}` : p.pageId })),
-            ]);
+          if (controller.signal.aborted) return;
+          const failures: string[] = [];
+          if (people.status === "rejected") failures.push(editorFailure(people.reason, t("Personen konnten nicht geladen werden.", "People could not be loaded.")));
+          if (pages.status === "rejected") failures.push(editorFailure(pages.reason, t("Seiten konnten nicht geladen werden.", "Pages could not be loaded.")));
+          setSearchError(failures.join(" "));
+          setChoices([
+            ...(people.status === "fulfilled" ? people.value : []).map((p) => ({ kind: "person" as const, ...p })),
+            ...(pages.status === "fulfilled" ? pages.value : []).map(({ kind, ...p }) => ({ ...p, kind: "page" as const, pageKind: kind, id: p.rowId ? `${p.pageId}-${p.rowId}` : p.pageId })),
+          ]);
         })
-        .catch((e) => {
-          if (!controller.signal.aborted) setError(e.message);
+        .catch((error) => {
+          if (!controller.signal.aborted) setSearchError(editorFailure(error));
         })
         .finally(() => {
           if (!controller.signal.aborted) setLoading(false);
@@ -591,7 +633,7 @@ export function CommentComposer({
     <fieldset className="comment-composer" disabled={disabled}>
       <span className="comment-input-label block p-[theme(--spacing-fixed-10)_theme(--spacing-fixed-12)_theme(--spacing-fixed-4)] [font-size:var(--text-sm)] [font-weight:600]">{label}</span>
       <div
-        className="comment-format-tools flex flex-wrap gap-[var(--action-gap)] p-[theme(--spacing-fixed-4)_theme(--spacing-fixed-8)] [border-bottom:theme(--spacing-fixed-1)_solid_var(--border)]"
+        className="comment-format-tools flex flex-wrap gap-(--action-gap) p-[theme(--spacing-fixed-4)_theme(--spacing-fixed-8)] [border-bottom:theme(--spacing-fixed-1)_solid_var(--border)]"
         role="toolbar"
         aria-label={`${label}: Formatierung`}
       >
@@ -659,7 +701,8 @@ export function CommentComposer({
               onChange={(e) => {
                 const picked = [...(e.target.files || [])];
                 e.target.value = "";
-                void upload.current(picked);
+                if (picked.length) setError("");
+                upload(picked).catch(() => setError(uploadFailed));
               }}
             />
           </>
@@ -838,9 +881,10 @@ export function CommentComposer({
           </div>
           {loading ? (
             <p role="status">{t("Personen und Seiten werden geladen …", "Loading people and pages …")}</p>
-          ) : !choices.length ? (
+          ) : !choices.length && !searchError ? (
             <p role="status">{t("Keine Person oder Seite gefunden.", "No person or page found.")}</p>
           ) : null}
+          {searchError && <p role="alert">{searchError}</p>}
           <button
             type="button"
             className="text-button"
@@ -851,7 +895,7 @@ export function CommentComposer({
         </div>
       )}
       {error && (
-        <p className="inline-comment-error text-[#b42335]" role="alert">
+        <p className="inline-comment-error text-comment-error" role="alert">
           {error}
         </p>
       )}

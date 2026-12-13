@@ -4,11 +4,13 @@
 // (GET /api/files checks hiddenFileIds). Now a reference in a visible record
 // does not open a file uploaded for a hidden one (modules/databases/row-files.ts).
 import { test } from "node:test";
+import { z } from "zod";
 import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Identity } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-private-file-ref-"));
 const { run, id } = await import("../modules/platform/db");
 const { createWorkspace } = await import("../modules/workspaces/seed");
@@ -16,10 +18,10 @@ const { command, bootstrap, database, pageData } = await import("../modules/api/
 const { requirePage } = await import("../modules/workspaces/permissions");
 const { hiddenFileIds } = await import("../modules/databases/row-files");
 
-async function account(name: string) {
+async function account(name: string): Promise<Identity> {
   const uid = id();
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${name}@example.test`);
-  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" } as Identity;
+  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" };
 }
 const owner = await account("owner"),
   editor = await account("editor"),
@@ -30,7 +32,7 @@ await run("INSERT INTO members VALUES(?,?,?)", wid, editor.id, "editor");
 await run("INSERT INTO members VALUES(?,?,?)", wid, helper.id, "editor");
 await run("INSERT INTO members VALUES(?,?,?)", wid, viewer.id, "viewer");
 const team = (await bootstrap(owner, wid)).spaces[0].id;
-const dbId = ((await command(owner, { action: "page.create", workspaceId: wid, spaceId: team, title: "HR", kind: "database" })) as { id: string }).id;
+const dbId = createdResult(await command(owner, { action: "page.create", workspaceId: wid, spaceId: team, title: "HR", kind: "database" })).id;
 await command(owner, {
   action: "database.update",
   pageId: dbId,
@@ -47,12 +49,16 @@ async function upload(u: Identity, name: string) {
   return fid;
 }
 async function record(u: Identity, title: string, files: string[], access?: "private", grants: unknown[] = []) {
-  const rowId = ((await command(u, { action: "row.create", pageId: dbId, cells: { title, att: files.map((f) => `/api/files/${f}`) } })) as { id: string }).id;
+  const rowId = createdResult(await command(u, { action: "row.create", pageId: dbId, cells: { title, att: files.map((f) => `/api/files/${f}`) } })).id;
   if (access) await command(u, { action: "row.access", pageId: dbId, rowId, access, grants });
   return rowId;
 }
 const hiddenFor = async (u: Identity) => await hiddenFileIds(u, await requirePage(u, dbId));
-const listed = async (u: Identity) => ((await pageData(u, dbId)) as unknown as { files: { id: string }[] }).files.map((f) => f.id);
+const listed = async (u: Identity) => {
+  const data = await pageData(u, dbId);
+  assert.ok("files" in data && data.files);
+  return data.files.map((f) => f.id);
+};
 
 test("a private record's file is not opened by a reference written into a visible record", async () => {
   const secret = await upload(owner, "salaries.pdf");
@@ -132,7 +138,7 @@ async function stored(u: Identity, name: string) {
   writeFileSync(join(process.env.FLOWPLAN_DATA_DIR!, "uploads", fid), "secret bytes");
   return fid;
 }
-const otherDb = ((await command(owner, { action: "page.create", workspaceId: wid, spaceId: team, title: "Archiv", kind: "database" })) as { id: string }).id;
+const otherDb = createdResult(await command(owner, { action: "page.create", workspaceId: wid, spaceId: team, title: "Archiv", kind: "database" })).id;
 await command(owner, {
   action: "database.update",
   pageId: otherDb,
@@ -159,8 +165,9 @@ test("turning a record into a page does not copy a hidden record's file", async 
   await record(owner, "Private page", [secret], "private");
   const own = await stored(editor, "page-own.txt");
   const bait = await record(editor, "Bait page", [secret, own]);
-  const moved = (await command(editor, { action: "record.toPage", pageId: dbId, rowId: bait, spaceId: team, parentId: null })) as { id?: string; pageId?: string };
-  const pageId = moved.pageId || moved.id!;
+  const moved = await command(editor, { action: "record.toPage", pageId: dbId, rowId: bait, spaceId: team, parentId: null });
+  assert.ok(moved instanceof Object);
+  const pageId = z.string().parse(("pageId" in moved && moved.pageId) || createdResult(moved).id);
   const copies = await all<{ name: string }>("SELECT name FROM files WHERE page_id=?", pageId);
   assert.deepEqual(copies.map((c) => c.name), ["page-own.txt"]);
 });
@@ -169,9 +176,9 @@ test("saving a template does not capture a hidden record's file by reference", a
   const secret = await stored(owner, "tpl-secret.pdf");
   await record(owner, "Private tpl", [secret], "private");
   const own = await stored(editor, "tpl-own.txt");
-  const doc = ((await command(editor, { action: "page.create", workspaceId: wid, spaceId: team, title: "Köder" })) as { id: string }).id;
+  const doc = createdResult(await command(editor, { action: "page.create", workspaceId: wid, spaceId: team, title: "Köder" })).id;
   await run("UPDATE documents SET html=? WHERE page_id=?", `<p><a href="/api/files/${secret}">a</a> <a href="/api/files/${own}">b</a></p>`, doc);
-  const tpl = ((await command(editor, { action: "template.save", pageId: doc, name: "Köder" })) as { id: string }).id;
+  const tpl = createdResult(await command(editor, { action: "template.save", pageId: doc, name: "Köder" })).id;
   const captured = await all<{ original_id: string }>("SELECT original_id FROM template_files WHERE template_id=?", tpl);
   assert.deepEqual(captured.map((c) => c.original_id), [own]);
 });

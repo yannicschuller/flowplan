@@ -7,7 +7,7 @@ import { computedCells } from "../modules/database-model/database";
 import { sqlTimestampToIso } from "../modules/shared/date-values";
 import type { Field, Row } from "../modules/shared/types";
 
-const record = (id: string, page_id: string, created_at: string, updated_at: string, cells: Record<string, unknown> = {}): Row => ({
+const record = (id: string, page_id: string, created_at: string, updated_at: string, cells: Row["cells"] = {}): Row => ({
   id,
   page_id,
   cells,
@@ -73,5 +73,5 @@ test("rollups over Created time return UTC instants regardless of the server's z
   assert.equal(cells.last, "2026-11-05T23:30:00Z");
   assert.equal(cells.span, 2.5);
   assert.equal(cells.day, "2026-11-03");
-  assert.equal(Date.parse(cells.last as string), Date.UTC(2026, 10, 5, 23, 30));
+  assert.equal(Date.parse(cells.last), Date.UTC(2026, 10, 5, 23, 30));
 });

@@ -5,7 +5,7 @@
 // in-progress task ticked is done; a continued journal task (#536) unticked
 // stays closed and shows open.
 import { Plugin, PluginKey, TextSelection, type EditorState, type Transaction } from "@tiptap/pm/state";
-import { Fragment, type Node as PMNode, type NodeType } from "@tiptap/pm/model";
+import { Fragment, type Node as PMNode } from "@tiptap/pm/model";
 import { AttrStep, ReplaceAroundStep } from "@tiptap/pm/transform";
 import { wrapInList } from "@tiptap/pm/schema-list";
 import { ySyncPluginKey } from "@tiptap/y-tiptap";
@@ -56,8 +56,8 @@ function listItemsToTasks(state: EditorState, dispatch: Dispatch) {
   const list = $from.node(depth),
     listPos = $from.before(depth);
   const schema = state.schema;
-  const taskList = schema.nodes.taskList as NodeType,
-    taskItem = schema.nodes.taskItem as NodeType;
+  const taskList = schema.nodes.taskList,
+    taskItem = schema.nodes.taskItem;
   const picked: number[] = [];
   list.forEach((item, offset, index) => {
     const start = listPos + 1 + offset,
@@ -78,8 +78,9 @@ function listItemsToTasks(state: EditorState, dispatch: Dispatch) {
       null,
       items(first, last + 1).map((item) => {
         // What both kinds of item know (block id, direction …) stays.
-        const attrs: Record<string, unknown> = {};
-        for (const name of Object.keys(taskItem.spec.attrs || {})) if (name in item.attrs) attrs[name] = item.attrs[name];
+        const attrs = Object.fromEntries(
+          Object.keys(taskItem.spec.attrs || {}).filter((name) => name in item.attrs).map((name) => [name, item.attrs[name]]),
+        );
         return taskItem.createChecked({ ...attrs, ...statusAttrs("open") }, item.content);
       }),
     );

@@ -1,6 +1,7 @@
 import { test, expect, type Locator, type Page } from "@playwright/test";
 import { rmSync, writeFileSync } from "node:fs";
 import { adminContext, devices, shot, shots } from "./setup-wizards";
+import { createdResult } from "../helpers/created-result";
 
 // "Eigene Domain einrichten" (modules/publishing/ui/domain-wizard.tsx) from the share
 // dialog's "Web" tab. DNS answers come from <data dir>.dns.json, which the
@@ -15,11 +16,11 @@ import { adminContext, devices, shot, shots } from "./setup-wizards";
 // after, desktop and phone, light and dark.
 const dnsFile = () => `${process.env.FLOWPLAN_DATA_DIR}.dns.json`;
 
-async function publishedPage(command: (d: Record<string, unknown>) => Promise<Record<string, unknown>>, page: Page, title: string) {
+async function publishedPage(command: Awaited<ReturnType<typeof adminContext>>["command"], page: Page, title: string) {
   await command({ action: "admin.settings", settings: { customDomains: true } });
-  const ws = (await command({ action: "workspace.create", name: `Domains ${Date.now()}` })) as { id: string };
+  const ws = createdResult(await command({ action: "workspace.create", name: `Domains ${Date.now()}` }));
   const boot = await (await page.request.get(`/api/bootstrap?workspace=${ws.id}`)).json();
-  const created = (await command({ action: "page.create", workspaceId: ws.id, spaceId: boot.spaces[0].id, title, kind: "document" })) as { id: string };
+  const created = createdResult(await command({ action: "page.create", workspaceId: ws.id, spaceId: boot.spaces[0].id, title, kind: "document" }));
   await command({ action: "page.publish", pageId: created.id, enabled: true });
   return created.id;
 }

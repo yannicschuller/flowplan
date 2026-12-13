@@ -2,6 +2,7 @@
 // The page behind the links of a change of the e-mail address (#405): the
 // one to the new address confirms it, the one to the old address cancels
 // the pending change. Nothing happens before the button.
+import { authMessage } from "./auth-action";
 import { useState } from "react";
 import { SpinnerGap } from "@phosphor-icons/react";
 import { AuthScreen, authRequest, type AuthFrame } from "./auth-screen";
@@ -18,7 +19,7 @@ export default function EmailChangeLink({ token, cancel, ...frame }: AuthFrame &
     try {
       setDone(await authRequest<{ email?: string; cancelled?: boolean }>(t, cancel ? "email-cancel" : "email-confirm", { token }));
     } catch (e) {
-      setMessage((e as Error).message);
+      setMessage(authMessage(e));
     } finally {
       setBusy(false);
     }
@@ -62,7 +63,7 @@ export default function EmailChangeLink({ token, cancel, ...frame }: AuthFrame &
               {message}
             </div>
           )}
-          <button type="button" className={`button wide ${cancel ? "danger-solid" : "primary"}`} disabled={busy} onClick={() => void go()}>
+          <button type="button" className={`button wide ${cancel ? "danger-solid" : "primary"}`} disabled={busy} onClick={go}>
             {busy ? <SpinnerGap className="spin" aria-hidden /> : null}
             {cancel ? t("Änderung abbrechen", "Cancel the change") : t("Adresse bestätigen", "Confirm address")}
           </button>

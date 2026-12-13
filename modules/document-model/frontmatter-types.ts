@@ -4,16 +4,22 @@
 // (inferPropertyTypes): Obsidian's own type registry `.obsidian/types.json`
 // first, else what the values of all notes have in common. Pure, so the
 // tests call it without a database.
+import { z } from "zod";
 import { validDateValue } from "@/modules/shared/date-values";
 import type { FrontmatterValue } from "@/modules/shared/frontmatter";
-import { cleanName, MAX_OPTION_LENGTH, MAX_OPTIONS, type PagePropertyType } from "@/modules/document-model/page-properties";
+import { cleanName, MAX_OPTION_LENGTH, MAX_OPTIONS, type PageMeta, type PagePropertyType } from "@/modules/document-model/page-properties";
 import { foldName } from "@/modules/shared/fold-name";
+
+const propertyText = z.string();
+function isPropertyNumber(value: PageMeta["values"][string]): value is number {
+  return Number.isFinite(value) || Number.isNaN(value) || value === Infinity || value === -Infinity;
+}
 
 // A single value's type: booleans, numbers, lists, dates, links and
 // e-mail addresses; any other text is text.
-export function guessPropertyType(raw: unknown): PagePropertyType {
-  if (typeof raw === "boolean") return "checkbox";
-  if (typeof raw === "number") return "number";
+export function guessPropertyType(raw: PageMeta["values"][string]): PagePropertyType {
+  if (raw === true || raw === false) return "checkbox";
+  if (isPropertyNumber(raw)) return "number";
   if (Array.isArray(raw)) return "multiselect";
   const text = String(raw);
   if (validDateValue(text)) return "date";
@@ -45,8 +51,8 @@ export const SELECT_MAX_OPTIONS = 12,
 // A value that may become an option as it is: short, one line, no
 // [[wiki link]], Markdown link or URL, and exactly what an option keeps
 // (cleanName does not change it: no surrounding or repeated spaces).
-function choice(value: unknown): string | null {
-  if (typeof value !== "string" && typeof value !== "number" && typeof value !== "boolean") return null;
+function choice(value: FrontmatterValue): string | null {
+  if (value !== true && value !== false && !isPropertyNumber(value) && !propertyText.safeParse(value).success) return null;
   const text = String(value);
   if (!text || text.length > MAX_CHOICE_LENGTH || text.length > MAX_OPTION_LENGTH || /[\r\n]/.test(text)) return null;
   if (/\[\[|\]\(|:\/\//.test(text)) return null;
@@ -55,7 +61,7 @@ function choice(value: unknown): string | null {
 // The distinct values in first-seen order, or null when one of them cannot
 // be an option or two differ only in case (an option matches values case
 // blind: "Done" and "done" would both be stored as the first).
-function options(values: unknown[], max: number): string[] | null {
+function options(values: FrontmatterValue[], max: number): string[] | null {
   const out: string[] = [],
     seen = new Map<string, string>();
   for (const value of values) {
@@ -82,7 +88,7 @@ function multiselect(values: FrontmatterValue[]): PropertyHint {
 // Obsidian's property types (.obsidian/types.json, {"types": {name: type}})
 // as ours. "aliases" and "tags" have no entry here: the importer already
 // reads the keys aliases/tags as the page's aliases and tags.
-const OBSIDIAN_TYPES: Record<string, PagePropertyType> = {
+const OBSIDIAN_TYPES = {
   text: "text",
   multitext: "multiselect",
   number: "number",
@@ -90,7 +96,11 @@ const OBSIDIAN_TYPES: Record<string, PagePropertyType> = {
   date: "date",
   // A date with time: our date type keeps the time ("2026-01-02T10:30").
   datetime: "date",
-};
+} satisfies Record<string, PagePropertyType>;
+function isObsidianType(value: PageMeta["values"][string]): value is keyof typeof OBSIDIAN_TYPES {
+  const key = propertyText.safeParse(value);
+  return key.success && Object.hasOwn(OBSIDIAN_TYPES, key.data);
+}
 export function obsidianTypes(source: string | undefined): Map<string, PagePropertyType> {
   const out = new Map<string, PagePropertyType>();
   if (!source) return out;
@@ -100,10 +110,10 @@ export function obsidianTypes(source: string | undefined): Map<string, PagePrope
   } catch {
     return out;
   }
-  const types = parsed && typeof parsed === "object" && "types" in parsed ? (parsed as { types: unknown }).types : parsed;
-  if (!types || typeof types !== "object" || Array.isArray(types)) return out;
+  const types = z.util.isObject(parsed) && "types" in parsed ? parsed.types : parsed;
+  if (!z.util.isObject(types)) return out;
   for (const [name, type] of Object.entries(types))
-    if (typeof type === "string" && Object.hasOwn(OBSIDIAN_TYPES, type)) out.set(foldName(name), OBSIDIAN_TYPES[type]);
+    if (isObsidianType(type)) out.set(foldName(name), OBSIDIAN_TYPES[type]);
   return out;
 }
 
@@ -112,9 +122,13 @@ export function obsidianTypes(source: string | undefined): Map<string, PagePrope
 function fits(type: PagePropertyType, values: FrontmatterValue[]) {
   switch (type) {
     case "number":
-      return values.every((v) => typeof v === "number" || (typeof v === "string" && v.trim() !== "" && Number.isFinite(Number(v.replace(",", ".")))));
+      return values.every((v) => {
+        if (isPropertyNumber(v)) return true;
+        const text = propertyText.safeParse(v).data;
+        return text !== undefined && text.trim() !== "" && Number.isFinite(Number(text.replace(",", ".")));
+      });
     case "checkbox":
-      return values.every((v) => typeof v === "boolean" || (typeof v === "string" && /^(true|false)$/i.test(v.trim())));
+      return values.every((v) => v === true || v === false || /^(true|false)$/i.test(propertyText.safeParse(v).data?.trim() ?? ""));
     case "date":
       return values.every((v) => validDateValue(v));
     default:
@@ -130,7 +144,7 @@ export function inferPropertyTypes(notes: Record<string, FrontmatterValue>[], re
   const values = new Map<string, FrontmatterValue[]>();
   for (const data of notes)
     for (const [key, raw] of Object.entries(data)) {
-      if (raw === null || (typeof raw === "object" && !Array.isArray(raw))) continue;
+      if (raw === null || z.util.isObject(raw)) continue;
       // "Name (id)" as the export writes a name that clashes.
       const name = foldName(key.replace(/ \([0-9a-f-]{36}\)$/i, ""));
       const list = values.get(name);

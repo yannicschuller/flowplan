@@ -1,3 +1,6 @@
+import { z } from "zod";
+import { isOneOf } from "@/modules/shared/is-one-of";
+
 // The API's route table (app/api/[...path]/route.ts): every handler module
 // under app/api is reached through that one catch-all route instead of
 // being a route file – a server entry with its own copy of the shared core –
@@ -14,7 +17,7 @@ export const HTTP_METHODS = ["GET", "HEAD", "OPTIONS", "POST", "PUT", "DELETE", 
 export type HttpMethod = (typeof HTTP_METHODS)[number];
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- every handler declares its own params
 export type RouteHandler = (request: any, context: any) => Response | Promise<Response>;
-export type RouteModule = Partial<Record<HttpMethod, RouteHandler>> & Record<string, unknown>;
+export type RouteModule = Partial<Record<HttpMethod, RouteHandler>>;
 export type RouteParams = Record<string, string | string[]>;
 
 type Segment =
@@ -91,6 +94,8 @@ export function matchApiRoute(routes: ApiRoute[], path: string[]): { route: ApiR
   return null;
 }
 
+const handler = z.function();
+const isHandler = (value: RouteHandler | undefined): value is RouteHandler => handler.safeParse(value).success;
 const methodNotAllowed = () => new Response(null, { status: 405 });
 
 // The handler for a method as Next.js makes it for a route file
@@ -98,11 +103,11 @@ const methodNotAllowed = () => new Response(null, { status: 405 });
 // module's own, HEAD from GET, OPTIONS answering 204 with the methods in
 // Allow, otherwise 405 without a body.
 export function routeMethod(module: RouteModule, method: string): RouteHandler {
-  const own = (HTTP_METHODS as readonly string[]).includes(method) ? module[method as HttpMethod] : undefined;
-  if (typeof own === "function") return own;
-  if (method === "HEAD" && typeof module.GET === "function") return module.GET;
+  const own = isOneOf(HTTP_METHODS, method) ? module[method] : undefined;
+  if (isHandler(own)) return own;
+  if (method === "HEAD" && isHandler(module.GET)) return module.GET;
   if (method === "OPTIONS") {
-    const implemented = HTTP_METHODS.filter((m) => typeof module[m] === "function");
+    const implemented = HTTP_METHODS.filter((m) => isHandler(module[m]));
     const allow: string[] = ["OPTIONS", ...implemented];
     if (!implemented.includes("HEAD") && implemented.includes("GET")) allow.push("HEAD");
     const headers = { Allow: allow.sort().join(", ") };

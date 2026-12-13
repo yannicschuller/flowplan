@@ -1,5 +1,5 @@
 "use client";
-import { serverMessage } from "@/modules/i18n/server-message";
+import { actionMessage, checkResponse, reportActionError } from "./action-error";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { Select } from "@/modules/ui/ui/select";
 import { useId, useState } from "react";
@@ -66,8 +66,7 @@ export function PageExportDialog({
         history: format === "zip" && history,
       }),
     });
-    if (!response.ok)
-      throw new Error(serverMessage((await response.json().catch(() => ({}))).error) || t("Export fehlgeschlagen.", "Export failed."));
+    await checkResponse(response);
     return response;
   }
   async function run() {
@@ -82,7 +81,7 @@ export function PageExportDialog({
         showToast({ text: t("In die Zwischenablage kopiert.", "Copied to the clipboard.") });
         onClose();
       } catch (error) {
-        setError(error instanceof Error ? error.message : t("Kopieren fehlgeschlagen.", "Copying failed."));
+        setError(actionMessage(error, t("Kopieren fehlgeschlagen.", "Copying failed.")));
       } finally {
         setBusy(false);
       }
@@ -107,7 +106,7 @@ export function PageExportDialog({
       else downloadBlob(`${exportName(page.title)}.${format === "zip" ? "zip" : "md"}`, await (await markdown()).blob());
       onClose();
     } catch (error) {
-      setError(error instanceof Error ? error.message : t("Export fehlgeschlagen.", "Export failed."));
+      setError(actionMessage(error, t("Export fehlgeschlagen.", "Export failed.")));
     } finally {
       setBusy(false);
     }
@@ -123,7 +122,7 @@ export function PageExportDialog({
       <form
         onSubmit={(event) => {
           event.preventDefault();
-          void run();
+          if (!busy) run().catch(reportActionError);
         }}
       >
         <label>

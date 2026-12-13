@@ -2,6 +2,7 @@ import { test, expect, type Browser } from "@playwright/test";
 import { randomUUID, randomBytes, createHash } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
 import { join } from "node:path";
+import { bootstrapId } from "../helpers/bootstrap-result";
 
 // The chat (#951) with two members of one workspace: Olga switches chat on
 // and writes in the space's "Allgemein", mentioning Ben through the "@"
@@ -40,7 +41,7 @@ test("two members chat: post, mention, unread, reaction, thread and a direct mes
     await o.page.goto(`${origin}/#home`);
     await expect(o.page.locator(".workspace-switch").first()).toBeAttached({ timeout: 60_000 });
     const boot = await (await o.page.request.get("/api/bootstrap")).json();
-    const wid = boot.workspace.id as string;
+    const wid = bootstrapId(boot.workspace);
     db.prepare("INSERT INTO members VALUES(?,?,?)").run(wid, benUser.uid, "editor");
     expect((await o.page.request.post("/api/command", { headers: { origin }, data: { action: "workspace.modules", workspaceId: wid, turnOn: ["chat"] } })).ok()).toBe(true);
 

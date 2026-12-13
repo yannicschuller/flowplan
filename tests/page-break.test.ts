@@ -1,11 +1,13 @@
 // The page break block (#216): schema, storage, Markdown export and import,
 // Word, the combined print view and e-books.
+import { z } from "zod";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Identity } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-page-break-"));
 process.env.APP_URL = "https://flowplan.example.test";
 const { run, id } = await import("../modules/platform/db");
@@ -28,12 +30,22 @@ const ctx = { url: (url: string) => url, linked: () => null };
 
 const uid = id();
 await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, "Autorin", "autorin@example.test");
-const owner = { id: uid, name: "Autorin", email: "autorin@example.test", groups: [], isAdmin: false, disabled: 0, created_at: "" } as unknown as Identity;
+const owner: Identity = { id: uid, name: "Autorin", email: "autorin@example.test", groups: [], isAdmin: false, disabled: 0, created_at: "" };
 const wid = await createWorkspace(owner.id, "Umbruch");
-const space = ((await command(owner, { action: "space.create", workspaceId: wid, name: "Texte" })) as { id: string }).id;
-const page = ((await command(owner, { action: "page.create", workspaceId: wid, spaceId: space, title: "Bericht", kind: "document" })) as { id: string }).id;
+const space = createdResult(await command(owner, { action: "space.create", workspaceId: wid, name: "Texte" })).id;
+const page = createdResult(await command(owner, { action: "page.create", workspaceId: wid, spaceId: space, title: "Bericht", kind: "document" })).id;
 const html = `<p>Erste Seite</p><div data-page-break="" class="page-break"></div><p>Zweite Seite</p>`;
 await run("UPDATE documents SET html=?,state=? WHERE page_id=?", html, htmlState(html), page);
+
+const documentContent = z.array(z.object({ type: z.string() }));
+function checkContent(json: ReturnType<typeof htmlJson>): asserts json is { content: z.infer<typeof documentContent> } {
+  documentContent.parse(json.content);
+}
+function parsedDocument(html: string) {
+  const json = htmlJson(html);
+  checkContent(json);
+  return json;
+}
 
 test("the page break is an atom block of the document schema and survives storage and collaboration", () => {
   const schema = documentSchema();
@@ -41,7 +53,7 @@ test("the page break is an atom block of the document schema and survives storag
   assert.ok(type, "pageBreak is in the schema");
   assert.equal(type.isAtom, true);
   assert.equal(type.isBlock, true);
-  const json = htmlJson(cleanHtml(html)) as { content: { type: string }[] };
+  const json = parsedDocument(cleanHtml(html));
   assert.deepEqual(json.content.map((n) => n.type), ["paragraph", "pageBreak", "paragraph"]);
   assert.match(jsonHtml(json), BREAK);
   // Through the Yjs state (collaborative editing) and back.
@@ -53,7 +65,7 @@ test("the page break is an atom block of the document schema and survives storag
 test("pasted or imported HTML with a page break style becomes the block", () => {
   for (const style of ["page-break-after: always", "page-break-before:always", "break-after: page"]) {
     const cleaned = cleanHtml(`<p>A</p><div style="${style}"></div><p>B</p>`);
-    const json = htmlJson(cleaned) as { content: { type: string }[] };
+    const json = parsedDocument(cleaned);
     assert.deepEqual(json.content.map((n) => n.type), ["paragraph", "pageBreak", "paragraph"], style);
   }
   assert.equal(isPageBreakStyle("page-break-after: avoid"), false);
@@ -67,7 +79,7 @@ test("Markdown export writes the page break div, the import reads it and \\pageb
   const back = markdownToHtml(md);
   assert.match(back, BREAK);
   for (const source of ["Eins\n\n\\pagebreak\n\nZwei", "Eins\n\n\\newpage\n\nZwei", "Eins\n\n<div style=\"page-break-before: always\"></div>\n\nZwei"]) {
-    const json = htmlJson(markdownToHtml(source)) as { content: { type: string }[] };
+    const json = parsedDocument(markdownToHtml(source));
     assert.deepEqual(json.content.map((n) => n.type), ["paragraph", "pageBreak", "paragraph"], source);
   }
   // In code it stays text.
@@ -91,7 +103,7 @@ test("Word gets a real page break, the print view and e-books a break after the 
 
   const epub = await exportEpub(owner, { pageId: page });
   const book = await readExportZip(epub.bytes);
-  const chapter = [...book.entries()].find(([name]) => /\.xhtml$/.test(name) && /Erste Seite/.test(name === "" ? "" : book.get(name)!.toString("utf8")));
+  const chapter = [...book.entries()].find(([name]) => name.endsWith(".xhtml") && /Erste Seite/.test(name === "" ? "" : book.get(name)!.toString("utf8")));
   assert.ok(chapter, "a chapter holds the text");
   const text = chapter[1].toString("utf8");
   assertWellFormedXml(text, chapter[0]);

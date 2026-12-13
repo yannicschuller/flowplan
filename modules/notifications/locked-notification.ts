@@ -28,7 +28,8 @@ export async function lockedNotification() {
     if (!known.has(key)) {
       // Raw: read as a Page.
       const page = await one<Page>("SELECT * FROM pages WHERE id=?", n.page_id);
-      known.set(key, !!page && await journalLocked({ id: userId } as Identity, page));
+      const recipient: Identity = { id: userId, name: "", email: "", disabled: 0, created_at: "", groups: [], isAdmin: false };
+      known.set(key, !!page && await journalLocked(recipient, page));
     }
     return known.get(key)!;
   };

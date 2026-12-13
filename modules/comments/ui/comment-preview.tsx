@@ -67,7 +67,7 @@ export default function CommentPreview({
         <Avatar name={first?.name || "?"} small />
         <strong>{first?.name || t("Unbekannt", "Unknown")}</strong>
         {!!thread.resolved && (
-          <span className="comment-preview-resolved inline-flex items-center gap-fixed-3 ml-auto py-0 px-fixed-6 rounded-[var(--radius-control)] text-sm whitespace-nowrap">
+          <span className="comment-preview-resolved inline-flex items-center gap-fixed-3 ml-auto py-0 px-fixed-6 rounded-control text-sm whitespace-nowrap">
             <Check size={12} /> {t("Erledigt", "Resolved")}
           </span>
         )}

@@ -39,7 +39,7 @@ import { localeTag } from "@/modules/i18n/i18n";
 import { displayTime, displayWeekdayDate } from "@/modules/shared/display-date";
 import { validZone } from "@/modules/shared/date-values";
 import { task, tasks } from "@/modules/shared/catalog-html";
-import type { Field, Identity, Page } from "@/modules/shared/types";
+import type { Field, Identity, Page, Row } from "@/modules/shared/types";
 import { mapAsync } from "@/modules/shared/each-async";
 
 // The appointment on a given day: records by id (a repeating record has a
@@ -144,7 +144,7 @@ function meetingNoteHtml(o: { when: string; attendees: Person[]; link?: { href: 
 }
 
 // Creates the note (or returns the one already there).
-export async function createMeetingNote(user: Identity, input: unknown) {
+export async function createMeetingNote(user: Identity, input: Parameters<typeof meetingNoteInput.parse>[0]) {
   const b = meetingNoteInput.parse(input);
   const day = await requirePage(user, b.pageId);
   if (!day.journal_date || !day.parent_id) throw new HttpError(400, "Kein Journaltag.");
@@ -162,13 +162,17 @@ export async function createMeetingNote(user: Identity, input: unknown) {
     if (!b.event.pageId) throw new HttpError(400, "Datensatz nicht gefunden.");
     const { page, row } = await requireRow(user, b.event.pageId, b.event.rowId);
     // Only properties the person may read.
-    const declared = JSON.parse((await orm.select({ fields: databasesTable.fields }).from(databasesTable).where(eq(databasesTable.page_id, page.id)).limit(1))[0]!.fields) as Field[];
+    const declared: Field[] = JSON.parse((await orm.select({ fields: databasesTable.fields }).from(databasesTable).where(eq(databasesTable.page_id, page.id)).limit(1))[0]!.fields);
     const fields = await visibleFields(user, page, declared);
-    const cells = JSON.parse(row.cells as unknown as string) as Record<string, unknown>;
+    const encoded = z.string().safeParse(row.cells);
+    const cells: Row["cells"] = encoded.success ? JSON.parse(encoded.data) : row.cells;
     if (declared[0] && fields.includes(declared[0])) title = cellText(cells[declared[0].id]) || title;
     for (const f of fields.filter((f) => f.type === "person")) {
       const value = cells[f.id];
-      for (const v of Array.isArray(value) ? value : [value]) if (typeof v === "string" && v) userIds.push(v);
+      for (const v of Array.isArray(value) ? value : [value]) {
+        const id = z.string().safeParse(v).data;
+        if (id) userIds.push(id);
+      }
     }
     attendees = await syncedAttendees(row.id);
     link = { href: `/#page=${page.id}&row=${row.id}`, label: ct("Eintrag öffnen", "Open record") };

@@ -3,9 +3,11 @@ import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { z } from "zod";
 import * as Y from "yjs";
 import { initProseMirrorDoc } from "@tiptap/y-tiptap";
 import type { Identity } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-authorship-"));
 const { id, run, all } = await import("../modules/platform/db");
 const { command, bootstrap, pageData } = await import("../modules/api/api");
@@ -34,7 +36,14 @@ const paragraph = (text: string) => {
   p.insert(0, [t]);
   return p;
 };
-const textOf = (doc: Y.Doc, index = 0) => (doc.getXmlFragment("default").get(index) as Y.XmlElement).get(0) as Y.XmlText;
+function textOf(doc: Y.Doc, index = 0) {
+  const block = doc.getXmlFragment("default").get(index);
+  if (!(block instanceof Y.XmlElement)) throw new Error("Expected paragraph");
+  const text = block.get(0);
+  if (!(text instanceof Y.XmlText)) throw new Error("Expected paragraph text");
+  return text;
+}
+const documentGeneration = z.object({ generation: z.string() });
 const b64 = (u: Uint8Array) => Buffer.from(u).toString("base64");
 
 test("text is split into runs per editor session and mapped onto editor positions", () => {
@@ -56,7 +65,11 @@ test("text is split into runs per editor session and mapped onto editor position
   const fragment = merged.getXmlFragment("default");
   const { doc, mapping } = initProseMirrorDoc(fragment, documentSchema());
   assert.equal(doc.textContent, "allo schöne Welt!Punkt");
-  const runs = authorRuns(fragment, doc, mapping as never);
+  const elements = new Map<Y.XmlElement, typeof doc | (typeof doc)[]>();
+  for (const [child, node] of mapping) {
+    if (child instanceof Y.XmlElement) elements.set(child, node);
+  }
+  const runs = authorRuns(fragment, doc, elements);
   const text = (r: { from: number; to: number }) => doc.textBetween(r.from, r.to);
   assert.deepEqual(
     runs.map((r) => [text(r), r.client]),
@@ -85,10 +98,11 @@ test("text is split into runs per editor session and mapped onto editor position
     attributeRuns(runs, {}).map((r) => r.userId),
     [null, null],
   );
-  assert.deepEqual(authorShares(ranges), [
+  const shares: [string, number][] = [
     ["anna", 9],
     ["ben", 13],
-  ].sort((a, b) => (b[1] as number) - (a[1] as number)));
+  ];
+  assert.deepEqual(authorShares(ranges), shares.sort((a, b) => b[1] - a[1]));
   // The document itself is untouched by all of this.
   assert.equal(merged.getXmlFragment("default").length, 2);
 });
@@ -117,9 +131,9 @@ test("the server notes who sent which session and keeps it per document", async 
   await run("INSERT INTO members VALUES(?,?,?)", wid, editor.id, "editor");
   await run("INSERT INTO members VALUES(?,?,?)", wid, reader.id, "viewer");
   const space = (await bootstrap(owner, wid)).spaces[0].id;
-  const pageId = ((await command(owner, { action: "page.create", workspaceId: wid, spaceId: space, title: "Text" })) as { id: string }).id;
+  const pageId = createdResult(await command(owner, { action: "page.create", workspaceId: wid, spaceId: space, title: "Text" })).id;
   const sync = async (who: Identity, doc: Y.Doc) => {
-    const { generation } = (await pageData(who, pageId)) as { generation: string };
+    const { generation } = documentGeneration.parse(await pageData(who, pageId));
     await command(who, { action: "document.sync", pageId, generation, update: b64(Y.encodeStateAsUpdate(doc)) });
   };
   const anna = session(1111);
@@ -142,13 +156,13 @@ test("the server notes who sent which session and keeps it per document", async 
   const snapshot = (await all<{ id: string }>("SELECT id FROM snapshots WHERE page_id=? ORDER BY created_at DESC", pageId))[0];
   await command(owner, { action: "snapshot.restore", pageId, snapshotId: snapshot.id });
   assert.deepEqual((await documentAuthors(owner, pageId)).clients, {});
-  const fresh = session(3333, Buffer.from(((await pageData(owner, pageId)) as { state: string }).state, "base64"));
+  const fresh = session(3333, Buffer.from(z.object({ state: z.string() }).parse(await pageData(owner, pageId)).state, "base64"));
   fresh.getXmlFragment("default").insert(0, [paragraph("Neu")]);
   await sync(editor, fresh);
   assert.deepEqual((await documentAuthors(owner, pageId)).clients, { "3333": editor.id });
   assert.equal((await all("SELECT 1 FROM document_authors WHERE page_id=?", pageId)).length, 1);
   // A session belongs to whoever sent it first, even if others resend it.
-  const generation = ((await pageData(owner, pageId)) as { generation: string }).generation;
+  const generation = documentGeneration.parse(await pageData(owner, pageId)).generation;
   await recordDocumentAuthors(pageId, null, generation, owner.id, Y.encodeStateVector(session(1)), Y.encodeStateVector(fresh));
   assert.equal((await documentAuthors(owner, pageId)).clients["3333"], editor.id);
 });
@@ -157,8 +171,8 @@ test("record documents note their authors too", async () => {
   const owner = await user("Eva");
   const wid = await createWorkspace(owner.id, "Records");
   const space = (await bootstrap(owner, wid)).spaces[0].id;
-  const db = ((await command(owner, { action: "page.create", workspaceId: wid, spaceId: space, title: "DB", kind: "database" })) as { id: string }).id;
-  const rowId = ((await command(owner, { action: "row.create", pageId: db, cells: { title: "Eintrag" } })) as { id: string }).id;
+  const db = createdResult(await command(owner, { action: "page.create", workspaceId: wid, spaceId: space, title: "DB", kind: "database" })).id;
+  const rowId = createdResult(await command(owner, { action: "row.create", pageId: db, cells: { title: "Eintrag" } })).id;
   const initial = await rowDocumentData(owner, db, rowId);
   const doc = session(4444, Buffer.from(initial.state, "base64"));
   doc.getXmlFragment("default").insert(0, [paragraph("Notiz")]);

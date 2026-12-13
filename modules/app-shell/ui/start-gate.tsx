@@ -8,6 +8,7 @@
 // is not needed for it and loads in the background –, anything else (a deep
 // link, a larger screen) the workspace as always. In the shell, not in
 // capture: it loads the workspace.
+import { useEventListener, useTimeout } from "@/modules/ui/ui/browser-effects";
 import dynamic from "@/modules/ui/ui/lazy-view";
 import { useEffect, useState, type ComponentProps } from "react";
 import { startDecision } from "@/modules/shared/start-screen";
@@ -60,21 +61,14 @@ export function StartGate(props: WorkspaceProps) {
     // Only the first decision counts (a fresh start).
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-  useEffect(() => {
-    if (mode !== "capture") return;
-    // A place handed over while the capture shows (the app opens a
-    // notification or a quick action in the loaded page): the workspace.
-    const leave = () => {
-      if (location.hash && location.hash !== "#") setMode("app");
-    };
-    window.addEventListener("hashchange", leave);
-    // The workspace's files in the background, so "Zur App" is quick.
-    const timer = setTimeout(() => void loadWorkspace().catch(() => undefined), 1500);
-    return () => {
-      window.removeEventListener("hashchange", leave);
-      clearTimeout(timer);
-    };
-  }, [mode]);
+  const capturing = mode === "capture";
+  // A place handed over while the capture shows (the app opens a
+  // notification or a quick action in the loaded page): the workspace.
+  useEventListener(capturing ? globalThis.window : null, "hashchange", () => {
+    if (location.hash && location.hash !== "#") setMode("app");
+  });
+  // The workspace's files in the background, so "Zur App" is quick.
+  useTimeout(() => void loadWorkspace().catch(() => undefined), capturing ? 1500 : null);
   if (mode === "app") return <WorkspaceApp {...props} />;
   if (mode === "pending") return <StartSplash motion={props.initial.motion} />;
   return <StartCapture initial={props.initial} onApp={() => setMode("app")} />;

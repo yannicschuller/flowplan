@@ -1,3 +1,5 @@
+import { z } from "zod";
+import type { groupsClaimMissing } from "./sso-group-report";
 import { cookies, headers } from "@/modules/platform/http-context";
 import { randomBytes, createHash } from "node:crypto";
 import { and, desc, eq, isNull, ne, sql, type AnyColumn } from "drizzle-orm";
@@ -42,18 +44,18 @@ export { hash };
 // without importing all of this file; re-exported here for the
 // remaining callers.
 export { adminGroup, adminUserIds } from "@/modules/instance/admin-ids";
-export function extractGroups(claims: Record<string, unknown>): string[] {
+type ProviderClaims = Parameters<typeof groupsClaimMissing>[0];
+const groupName = z.string();
+function isClaimContainer(value: ProviderClaims[string]): value is ProviderClaims {
+  return z.util.isObject(value) || Array.isArray(value);
+}
+
+export function extractGroups(claims: ProviderClaims): string[] {
   const val = (process.env.OIDC_GROUPS_CLAIM || "groups")
     .split(".")
-    .reduce<unknown>(
-      (a, k) =>
-        a && typeof a === "object"
-          ? (a as Record<string, unknown>)[k]
-          : undefined,
-      claims,
-    );
+    .reduce<ProviderClaims[string]>((a, k) => isClaimContainer(a) ? a[k] : undefined, claims);
   return Array.isArray(val)
-    ? val.filter((g): g is string => typeof g === "string")
+    ? val.filter((g): g is string => groupName.safeParse(g).success)
     : [];
 }
 // How long sessions last: modules/auth/session-policy.ts (Administration → Anmeldung
@@ -117,7 +119,7 @@ export async function identityFromToken(token: string, requestHeaders?: Headers)
     demo: !!s.demo_until,
     groups,
     isAdmin: !s.demo_until && groups.includes(adminGroup()),
-    ...(!s.demo_until && await needsTwoFactorSetup(s.id) ? { twoFactorSetup: true } : {}),
+    ...(!s.demo_until && await needsTwoFactorSetup(s.id) && { twoFactorSetup: true }),
     // Spaces with protected pages unlock per session (#950).
     unlockKey: sessionUnlockKey(hash(token)),
   };
@@ -437,9 +439,10 @@ export async function acceptInvite(user: Pick<User, "id">, inv: Invite) {
 // the invitation over, whatever their address – the link is the proof. This
 // is the way in on instances without e-mail, where an address cannot be
 // confirmed. Returns the workspace, or null for an unknown or used link.
-export const inviteTokenShape = /^[A-Za-z0-9_-]{20,64}$/;
+const inviteTokenPattern = /^[A-Za-z0-9_-]{20,64}$/;
+export { inviteTokenPattern as inviteTokenShape };
 export async function acceptInviteToken(user: User, token: string) {
-  if (!inviteTokenShape.test(token)) return null;
+  if (!inviteTokenPattern.test(token)) return null;
   // Raw: a whole-row read of invites (the Invite handed on).
   const inv = await one<Invite>("SELECT * FROM invites WHERE token=?", token);
   if (!inv) return null;

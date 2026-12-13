@@ -1,11 +1,12 @@
 import { test, expect, type Page } from "@playwright/test";
+import { bootstrapId } from "../helpers/bootstrap-result";
 
 // #1043: editing an open task's title in My tasks (#962) and selecting its
 // text showed it struck through, in a field 100 px high. Neither the field
 // nor the text around it nor the selection may carry a line-through, the
 // field is about one line high, and the saved title has no strike mark.
 const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
-async function command(page: Page, data: Record<string, unknown>) {
+async function command<Input extends { action: string }>(page: Page, data: Input) {
   const r = await page.request.post("/api/command", { headers: { origin }, data });
   expect(r.ok(), await r.text()).toBe(true);
   return r.json();
@@ -19,7 +20,7 @@ test("editing a title: no line-through on the field or the selection, one line h
   await page.request.post("/api/auth/demo", { headers: { origin } });
   await command(page, { action: "profile.onboarded" });
   const boot = await (await page.request.get("/api/bootstrap")).json();
-  const workspaceId = boot.workspace.id as string;
+  const workspaceId = bootstrapId(boot.workspace);
   await command(page, { action: "task.target", workspaceId, databaseId: null });
   const today = new Date().toISOString().slice(0, 10);
   const text = `Durchgestrichen ${info.project.name} ${Date.now()}`;
@@ -34,8 +35,8 @@ test("editing a title: no line-through on the field or the selection, one line h
   await expect(field).toBeFocused();
   await field.press("ControlOrMeta+a");
 
-  const style = await field.evaluate((el) => {
-    const area = el as HTMLTextAreaElement;
+  const style = await field.evaluate((el: HTMLTextAreaElement) => {
+    const area = el;
     const lines: Record<string, string> = {};
     // The field, the text it sits in, and every box up to the row: a
     // decoration of any of them would reach the field's text.

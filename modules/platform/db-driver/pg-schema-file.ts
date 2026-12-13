@@ -11,6 +11,8 @@ import type { PgSchema } from "./pg-schema";
 export const PG_SCHEMA_FILE = "modules/platform/db-driver/postgres-schema.json";
 let cached: PgSchema | null = null;
 export function pgSchemaJson(): PgSchema {
-  cached ??= JSON.parse(readFileSync(join(/*turbopackIgnore: true*/ process.cwd(), PG_SCHEMA_FILE), "utf8")) as PgSchema;
-  return cached;
+  if (cached !== null) return cached;
+  const schema: PgSchema = JSON.parse(readFileSync(join(/*turbopackIgnore: true*/ process.cwd(), PG_SCHEMA_FILE), "utf8"));
+  cached = schema;
+  return schema;
 }

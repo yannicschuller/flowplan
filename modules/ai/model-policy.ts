@@ -48,26 +48,33 @@
 // The person's own choice beats the default. Workflows always run with the
 // most capable allowed model, whatever the default (modelPolicyFor's
 // `workflow`) – as before the default was configurable.
+import { isOneOf } from "@/modules/shared/is-one-of";
 import { asc, eq, sql } from "drizzle-orm";
 import { orm } from "@/modules/platform/orm";
 import { aiModelRulesTable } from "@/modules/platform/db-schema/ai-model-rules";
 import { assertSettingsCaller, instanceAiSettings, priceRank, storeUserAiPrefs, userAiPrefsInput, userAiSettings, type AiPrice } from "./settings";
 import { HttpError } from "@/modules/platform/http-error";
 import { hasLimit, instanceModelOptions, personalLimits, quotaPerson, quotaRules, quotaSettings, type QuotaPerson } from "./quota";
-import { MODEL_RULE_SCOPES, type ModelPolicy, type ModelRule, type ModelTier, type QuotaRole } from "@/modules/shared/quota-shared";
+import { MODEL_RULE_SCOPES, type ModelPolicy, type ModelRule, type ModelTier } from "@/modules/shared/quota-shared";
 import type { Identity } from "@/modules/shared/types";
 
 export async function modelRules(): Promise<ModelRule[]> {
   try {
     const m = aiModelRulesTable;
     return (
-      (await orm
+      await orm
         .select({ scope: m.scope, target: m.target, model: m.model, kind: m.kind, choice: m.choice, default_model: m.default_model })
         .from(m)
-        .orderBy(asc(m.scope), asc(m.target))) as (Omit<ModelRule, "choice" | "defaultModel"> & { choice: number | null; default_model: string | null })[]
-    )
-      .filter((r) => (MODEL_RULE_SCOPES as readonly string[]).includes(r.scope))
-      .map(({ choice, default_model, ...r }): ModelRule => (choice && r.scope !== "user" ? { ...r, choice: true, ...(default_model === "smallest" ? { defaultModel: "smallest" as const } : {}) } : r));
+        .orderBy(asc(m.scope), asc(m.target))
+    ).flatMap(({ choice, default_model, ...r }): ModelRule[] => {
+      if (!isOneOf(MODEL_RULE_SCOPES, r.scope)) return [];
+      const rule: ModelRule = { ...r, scope: r.scope };
+      if (choice && rule.scope !== "user") {
+        rule.choice = true;
+        if (default_model === "smallest") rule.defaultModel = "smallest";
+      }
+      return [rule];
+    });
   } catch {
     return [];
   }
@@ -117,7 +124,7 @@ export function allowedByRule(rule: Pick<ModelRule, "model" | "choice">, options
 // The options of a model choice in the admin's selects: per model, what
 // "Bis … – frei wählbar" would allow (only models where that is more than
 // the model itself).
-export function choiceRanges(options: string[], prices: AiPrice[]): Record<string, string[]> {
+export function choiceRanges(options: string[], prices: AiPrice[]) {
   const out: Record<string, string[]> = {};
   for (const m of options) {
     const list = allowedByRule({ model: m, choice: true }, options, prices);
@@ -135,7 +142,7 @@ export function chooseModel(rules: ModelRule[], who: QuotaPerson, instance: { ki
   const base: ModelPolicy = { model: instance.model, source: "instance", target: null, default: instance.model };
   const own = active.find((r) => r.scope === "user" && r.target === who.userId);
   if (own) return { ...base, model: own.model || instance.model, source: "user", target: own.target };
-  const groups = active.filter((r) => r.model && ((r.scope === "group" && who.groups.includes(r.target)) || (r.scope === "role" && who.roles.includes(r.target as QuotaRole))));
+  const groups = active.filter((r) => r.model && ((r.scope === "group" && who.groups.includes(r.target)) || (r.scope === "role" && who.roles.some((role) => role === r.target))));
   if (!groups.length) return base;
   const model = mostCapable(
     groups.map((r) => r.model),
@@ -217,7 +224,7 @@ export async function modelChoiceView(user: Pick<Identity, "id" | "isAdmin">, po
 
 // Settings → KI: the person's preferences; a model choice only among the
 // models their rules allow, the default stored as ''.
-export async function saveUserAiPrefs(user: Identity, raw: unknown) {
+export async function saveUserAiPrefs(user: Identity, raw: Parameters<typeof storeUserAiPrefs>[1]) {
   assertSettingsCaller(user);
   const b = userAiPrefsInput.parse(raw);
   if (b.instanceModel === null) b.instanceModel = "";

@@ -12,7 +12,6 @@ const { mySessions, endMySessions } = await import("../modules/auth/my-sessions"
 const { mySecurity } = await import("../modules/auth/my-security");
 
 const DAY = 86_400_000;
-const HOUR = 3_600_000;
 
 // The public id both listings show for a session: derived from the stored
 // token hash, so neither listing can be used to sign in or to recover it.
@@ -22,7 +21,7 @@ const publicIdOf = (token: string) =>
 test("the security check and the devices list name a session the same way", async () => {
   const uid = id();
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, "Mara", "mara@example.test");
-  const me = { id: uid, name: "Mara", email: "mara@example.test", groups: [], isAdmin: false, disabled: 0, created_at: "" } as Identity;
+  const me: Identity = { id: uid, name: "Mara", email: "mara@example.test", groups: [], isAdmin: false, disabled: 0, created_at: "" };
   const now = Date.now();
   const session = (token: string, created: number, lastSeen: number) =>
     run(

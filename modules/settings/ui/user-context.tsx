@@ -2,11 +2,46 @@
 // What every section of the (user) settings needs: the bootstrap, saving,
 // errors and – for workspace owners – the workspace's invitations, groups,
 // grants and SSO mappings (/api/settings), loaded once for all sections.
-import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useState, type ReactNode } from "react";
+import type { setOwnSettingsLevel } from "@/modules/settings-kit/settings-level-client";
+import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
+import { useLiveRef } from "@/modules/ui/ui/use-live-ref";
 import type { ThemeChoice } from "@/modules/appearance/theme";
 import type { Bootstrap } from "@/modules/shared/types";
-import { api } from "@/modules/ui/ui/ui";
+import { redactSecrets } from "@/modules/platform/redact";
+import { classifyError } from "@/modules/shared/error-kinds";
+import { useSaveState } from "@/modules/ui/ui/form-primitives";
+import { api, ApiError, friendlyError, isOfflineNotice, offlineNotice, reportError } from "@/modules/ui/ui/ui";
 import type { SsoMappingRow } from "@/modules/auth/ui/sso-mappings";
+
+export function settingsError(cause: unknown) {
+  if (isOfflineNotice(cause)) return offlineNotice();
+  const { kind, detail } = classifyError(cause instanceof Error ? cause : null);
+  if (cause instanceof ApiError && !cause.transient && cause.status >= 400 && cause.status < 500 && detail) {
+    const token = cause.data?.token;
+    const privateDetail = /https?:\/\/|\S+@\S+|[?&#](?:invite|share|code|token|key)=|(?:password|secret|token)\s*[:=]|fpscim_/i.test(detail);
+    if (!privateDetail && !(token && detail.includes(String(token))) && redactSecrets(detail) === detail) return detail;
+  }
+  return friendlyError({ kind });
+}
+
+export function settingsHandler<Args extends unknown[], Result>(action: (...args: Args) => Promise<Result>, onError: (message: string) => void = reportError) {
+  return (...args: Args) => {
+    action(...args).catch((cause) => onError(settingsError(cause)));
+  };
+}
+
+export function useSettingsSave() {
+  const [status, run] = useSaveState();
+  const save = <T,>(write: () => Promise<T>) => run(async () => {
+    try {
+      return await write();
+    } catch (cause) {
+      throw new Error(settingsError(cause));
+    }
+  });
+  return [status, settingsHandler(save), save] as const;
+}
 
 export type InviteLinkRow = {
   id: string;
@@ -43,17 +78,19 @@ export type WorkspaceSettingsData = {
 
 export type UserSettingsProps = {
   boot: Bootstrap;
-  mutate: (b: Record<string, unknown>) => Promise<unknown>;
+  mutate: Parameters<typeof setOwnSettingsLevel>[0];
   // Failures only; confirmations go to showToast().
   onError: (s: string) => void;
-  onRefresh: () => Promise<unknown>;
-  onWorkspaceExit: (id: string | null) => Promise<unknown> | void;
+  onRefresh: () => Promise<void>;
+  onWorkspaceExit: (id: string | null) => Promise<void> | void;
   theme: ThemeChoice;
   setTheme: (choice: ThemeChoice) => void;
   // How a place of the history reads: the back button of a section opened
   // from another place names it (#775, modules/settings/ui/shell.tsx).
   describePlace?: (hash: string) => { title: string };
 };
+
+export type SettingsCommand = Parameters<UserSettingsProps["mutate"]>[0];
 
 type Ctx = UserSettingsProps & {
   owner: boolean;
@@ -62,38 +99,46 @@ type Ctx = UserSettingsProps & {
   reload: () => Promise<void>;
   // A workspace command, then a reload; false when it failed (the error is
   // shown already).
-  act: (body: Record<string, unknown>) => Promise<boolean>;
+  act: (body: SettingsCommand) => Promise<boolean>;
 };
 
 const UserSettingsContext = createContext<Ctx | null>(null);
 
-export function UserSettingsProvider({ children, ...props }: UserSettingsProps & { children: ReactNode }) {
+type ProviderProps = UserSettingsProps & { children: ReactNode };
+
+export function UserSettingsProvider(props: ProviderProps) {
+  return <UserSettingsSession key={JSON.stringify([props.boot.user.id, props.boot.workspace.id])} {...props} />;
+}
+
+function UserSettingsSession({ children, ...props }: ProviderProps) {
   const { boot, mutate, onError } = props;
   const owner = boot.workspace.role === "owner";
   const [workspace, setWorkspace] = useState<WorkspaceSettingsData | null>(null);
-  const reload = useCallback(async () => {
-    if (owner) setWorkspace(await api(`/api/settings?workspace=${boot.workspace.id}`));
+  const read = useCallback(async (signal?: AbortSignal) => {
+    if (!owner) return null;
+    return api<WorkspaceSettingsData>(`/api/settings?workspace=${boot.workspace.id}`, undefined, {}, signal);
   }, [owner, boot.workspace.id]);
-  // The callbacks of the app may change identity on every render.
-  const errorRef = useRef(onError);
-  errorRef.current = onError;
-  useEffect(() => {
-    void reload().catch((e) => errorRef.current((e as Error).message));
-  }, [reload]);
+  useAbortableTask(read, { onSuccess: setWorkspace, onError: (cause) => onError(settingsError(cause)) });
+  const currentRead = useLiveRef(read);
+  const reload = useCallback(async () => {
+    if (!owner || currentRead.current !== read) return;
+    const data = await read();
+    if (currentRead.current === read) setWorkspace(data);
+  }, [owner, currentRead, read]);
   const act = useCallback(
-    async (b: Record<string, unknown>) => {
+    async (b: SettingsCommand) => {
       try {
         await mutate({ workspaceId: boot.workspace.id, ...b });
         await reload();
         return true;
       } catch (e) {
-        onError((e as Error).message);
+        onError(settingsError(e));
         return false;
       }
     },
     [mutate, boot.workspace.id, reload, onError],
   );
-  return <UserSettingsContext.Provider value={{ ...props, owner, workspace, reload, act }}>{children}</UserSettingsContext.Provider>;
+  return <UserSettingsContext.Provider value={{ ...props, owner, workspace: owner ? workspace : null, reload, act }}>{children}</UserSettingsContext.Provider>;
 }
 
 export function useUserSettings() {

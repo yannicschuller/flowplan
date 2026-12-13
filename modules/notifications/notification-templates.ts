@@ -6,6 +6,7 @@
 // Markdown subset (**bold**, _italic_, `code`, [text](url), "- " lists and
 // "> " quotes) that is converted to each platform's own markup.
 // Client-safe: the settings show a live preview with the same renderers.
+import { isOneOf } from "@/modules/shared/is-one-of";
 import { displayDateTime } from "@/modules/shared/display-date";
 import { z } from "zod";
 import { DEFAULT_LOCALE, LOCALES, isLocale, translate, type Locale } from "@/modules/i18n/i18n";
@@ -55,7 +56,7 @@ const validZone = (zone: string) => {
 export const hookConfigSchema = z.object({
   // A stored language the fork no longer offers (de, fr …) reads as the
   // default, the other settings kept (a test build's extra languages pass).
-  language: z.enum(LOCALES as [Locale, ...Locale[]]).default(DEFAULT_LOCALE).catch((ctx) => (isLocale(ctx.input) ? ctx.input : DEFAULT_LOCALE)),
+  language: z.enum(LOCALES).default(DEFAULT_LOCALE).catch((ctx) => (isLocale(ctx.input) ? ctx.input : DEFAULT_LOCALE)),
   // The daily digest of due records: local time and time zone.
   digestTime: z.string().regex(timePattern).default("08:00"),
   timeZone: z.string().max(100).refine(validZone).default("Europe/Berlin"),
@@ -429,7 +430,7 @@ function listMarkdown(notice: Notice, lang: Locale) {
 // {changes} is a Markdown list. Unknown placeholders stay as they are.
 export function fillTemplate(template: string, notice: Notice, lang: Locale) {
   const say = translate(lang);
-  const values: Record<string, string> = {
+  const values = {
     title: escapeMarkdown(cap(notice.title || say("Ohne Titel", "Untitled"), CAP.title)),
     actor: escapeMarkdown(cap(notice.actor || "K-Note", CAP.actor)),
     page: escapeMarkdown(cap(notice.page, CAP.page)),
@@ -439,7 +440,7 @@ export function fillTemplate(template: string, notice: Notice, lang: Locale) {
     count: String(notice.items?.length ?? notice.changes.length),
     changes: listMarkdown(notice, lang),
   };
-  return cap(template, TEMPLATE_MAX).replace(/\{(\w+)\}/g, (all, key: string) => (Object.hasOwn(values, key) ? values[key] : all));
+  return cap(template, TEMPLATE_MAX).replace(/\{(\w+)\}/g, (all, key: string) => (isOneOf(placeholders, key) ? values[key] : all));
 }
 
 export type RenderOptions = { templates?: Templates; config?: Partial<HookConfig> };
@@ -461,11 +462,14 @@ const contextLine = (notice: Notice, timeZone?: string) =>
 const header = (notice: Notice, lang: Locale) =>
   notice.page && notice.event !== "digest.due" && notice.event !== "test" ? `${notice.event === "workflow.message" && notice.title ? notice.title : eventLabel(notice.event, lang)} · ${notice.page}` : eventLabel(notice.event, lang);
 
+type SlackText = { type: "plain_text" | "mrkdwn"; text: string; emoji?: boolean };
+type SlackBlock = { type: "header" | "section" | "context"; text?: SlackText; fields?: SlackText[]; elements?: SlackText[] };
+
 export function renderSlack(notice: Notice, options: RenderOptions = {}) {
   const lang = options.config?.language || DEFAULT_LOCALE;
   const { markdown, structured } = messageMarkdown(notice, options);
   const mrkdwn = cap(toSlack(markdown), 3000);
-  const blocks: Record<string, unknown>[] = [
+  const blocks: SlackBlock[] = [
     { type: "header", text: { type: "plain_text", text: cap(header(notice, lang), 150), emoji: true } },
     { type: "section", text: { type: "mrkdwn", text: mrkdwn } },
   ];
@@ -501,11 +505,22 @@ export function renderMatrix(notice: Notice, options: RenderOptions = {}) {
   return { msgtype: "m.notice", body, format: "org.matrix.custom.html", formatted_body: html };
 }
 
+type CardBlock = {
+  type: "TextBlock" | "FactSet";
+  text?: string;
+  weight?: "Bolder";
+  size?: "Medium" | "Small";
+  wrap?: boolean;
+  isSubtle?: boolean;
+  spacing?: "Small";
+  facts?: { title: string; value: string }[];
+};
+
 export function renderTeams(notice: Notice, options: RenderOptions = {}) {
   const lang = options.config?.language || DEFAULT_LOCALE;
   const say = translate(lang);
   const { markdown, structured } = messageMarkdown(notice, options);
-  const body: Record<string, unknown>[] = [
+  const body: CardBlock[] = [
     { type: "TextBlock", text: cap(teamsEscape(header(notice, lang)), 400), weight: "Bolder", size: "Medium", wrap: true },
     { type: "TextBlock", text: cap(toTeams(markdown), 4000), wrap: true },
   ];
@@ -520,7 +535,7 @@ export function renderTeams(notice: Notice, options: RenderOptions = {}) {
     type: "AdaptiveCard",
     version: "1.4",
     body,
-    ...(notice.url ? { actions: [{ type: "Action.OpenUrl", title: say("In K-Note öffnen", "Open in K-Note"), url: notice.url }] } : {}),
+    ...(!!notice.url && { actions: [{ type: "Action.OpenUrl", title: say("In K-Note öffnen", "Open in K-Note"), url: notice.url }] }),
   };
   return { type: "message", attachments: [{ contentType: "application/vnd.microsoft.card.adaptive", contentUrl: null, content: card }] };
 }
@@ -529,22 +544,23 @@ export function renderDiscord(notice: Notice, options: RenderOptions = {}) {
   const lang = options.config?.language || DEFAULT_LOCALE;
   const { markdown, structured } = messageMarkdown(notice, options);
   // Discord allows 6000 characters per message across all embed texts.
-  const embed: Record<string, unknown> = {
+  const embed = {
     title: cap(header(notice, lang), 256),
     description: cap(toDiscord(markdown), 2500),
     color: 0x4f6bed,
     footer: { text: cap(notice.actor || "K-Note", CAP.actor) },
     timestamp: new Date(notice.at).toISOString(),
+    ...(!!notice.url && { url: notice.url }),
+    ...(structured && {
+      fields: notice.changes.slice(0, CAP.changes).map((c) => ({ name: cap(c.name, CAP.name), value: cap(c.value || "–", CAP.value), inline: true })),
+    }),
   };
-  if (notice.url) embed.url = notice.url;
-  if (structured)
-    embed.fields = notice.changes.slice(0, CAP.changes).map((c) => ({ name: cap(c.name, CAP.name), value: cap(c.value || "–", CAP.value), inline: true }));
   return { username: "K-Note", embeds: [embed], allowed_mentions: { parse: [] } };
 }
 
 // The body a webhook of the given format receives. JSON webhooks get the
 // event envelope unchanged (modules/notifications/webhooks.ts builds it).
-export function renderPayload(format: Exclude<ChatFormat, "json">, notice: Notice, options: RenderOptions = {}): Record<string, unknown> {
+export function renderPayload(format: Exclude<ChatFormat, "json">, notice: Notice, options: RenderOptions = {}) {
   switch (format) {
     case "slack":
       return renderSlack(notice, options);

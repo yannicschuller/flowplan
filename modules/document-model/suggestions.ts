@@ -14,6 +14,9 @@ export const SUGGESTION_SKIP = "suggestionInternal";
 export type SuggestionKind = "insert" | "delete";
 export type SuggestionAttrs = { id: string; kind: SuggestionKind; author: string; name: string; at: number };
 
+type SuggestionMark = PMMark & { attrs: SuggestionAttrs };
+const isSuggestion = (mark: PMMark): mark is SuggestionMark => mark.type.name === "suggestion";
+
 export const Suggestion = Mark.create({
   name: "suggestion",
   inclusive: false,
@@ -34,7 +37,7 @@ export const Suggestion = Mark.create({
     return [{ tag: "span[data-suggestion]" }];
   },
   renderHTML({ mark }) {
-    const a = mark.attrs as SuggestionAttrs;
+    const a = mark.attrs;
     return [
       "span",
       mergeAttributes({
@@ -59,8 +62,8 @@ export function suggestionGroups(doc: PMNode) {
   doc.descendants((node, pos) => {
     if (!node.isText) return true;
     for (const mark of node.marks) {
-      if (mark.type.name !== "suggestion") continue;
-      const a = mark.attrs as SuggestionAttrs;
+      if (!isSuggestion(mark)) continue;
+      const a = mark.attrs;
       const key = `${a.id}:${a.kind}`;
       const g = groups.get(key);
       if (g) {
@@ -100,11 +103,11 @@ export function changesSuggestions(transactions: readonly Transaction[]) {
   return false;
 }
 function ranges(doc: PMNode, test: (a: SuggestionAttrs) => boolean) {
-  const out: { from: number; to: number; mark: PMMark }[] = [];
+  const out: { from: number; to: number; mark: SuggestionMark }[] = [];
   doc.descendants((node, pos) => {
     if (!node.isText) return true;
     for (const mark of node.marks)
-      if (mark.type.name === "suggestion" && test(mark.attrs as SuggestionAttrs))
+      if (isSuggestion(mark) && test(mark.attrs))
         out.push({ from: pos, to: pos + node.nodeSize, mark });
     return true;
   });
@@ -138,8 +141,8 @@ function removeEmptied(tr: Transaction, pos: number) {
 export function resolveSuggestions(state: EditorState, accept: boolean, test: (a: SuggestionAttrs) => boolean) {
   const tr = state.tr;
   const list = ranges(state.doc, test);
-  const removed = (r: { mark: PMMark }) => {
-    const a = r.mark.attrs as SuggestionAttrs;
+  const removed = (r: { mark: SuggestionMark }) => {
+    const a = r.mark.attrs;
     return accept ? a.kind !== "insert" : a.kind !== "delete";
   };
   const emptied: number[] = [];
@@ -176,10 +179,10 @@ function neighbour(doc: PMNode, pos: number, author: string, kind: SuggestionKin
   const $pos = doc.resolve(Math.max(0, Math.min(doc.content.size, pos)));
   for (const node of [$pos.nodeBefore, $pos.nodeAfter]) {
     const mark = node?.marks.find(
-      (m) => m.type.name === "suggestion" && m.attrs.author === author && m.attrs.kind === kind,
+      (m): m is SuggestionMark => isSuggestion(m) && m.attrs.author === author && m.attrs.kind === kind,
     );
     // The whole mark (with its time), so neighbouring pieces merge.
-    if (mark) return mark.attrs as SuggestionAttrs;
+    if (mark) return mark.attrs;
   }
   return null;
 }
@@ -238,7 +241,7 @@ export function suggestTransaction(
             | { kind: "restore"; pos: number; slice: Slice };
           const ops: Op[] = [];
           tr.steps.forEach((step, i) => {
-            const s = step as ReplaceStep & { from: number; to: number; slice: Slice };
+            const s: ReplaceStep & { from: number; to: number; slice: Slice } = step;
             const before = tr.docs[i];
             const after = tr.mapping.slice(i + 1);
             if (s.to > s.from) {

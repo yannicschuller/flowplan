@@ -5,7 +5,7 @@
 // owners define for everyone (members use them, the dialog marks them).
 import { useT } from "@/modules/i18n/ui/i18n";
 import { SettingGroup } from "@/modules/settings-kit/ui/settings-ui";
-import { useUserSettings } from "../user-context";
+import { settingsError, useUserSettings } from "../user-context";
 import { PresetManager, savePresets } from "@/modules/import-export/ui/print-dialog";
 import type { PrintPreset, WorkspacePrintPresets } from "@/modules/shared/print-options";
 
@@ -20,7 +20,7 @@ export function PrintSection() {
       await onRefresh();
       return true;
     } catch (e) {
-      onError((e as Error).message);
+      onError(settingsError(e));
       return false;
     }
   };
@@ -60,7 +60,7 @@ export function WorkspacePrintSection() {
       await onRefresh();
       return true;
     } catch (e) {
-      onError((e as Error).message);
+      onError(settingsError(e));
       return false;
     }
   };

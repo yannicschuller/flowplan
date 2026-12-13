@@ -32,6 +32,7 @@ const theme = await import("../modules/appearance/workspace-theme");
 const { BUNDLED_FONT_IDS } = await import("../modules/appearance/theme-fonts");
 const { ruleProblems, compileRules, findAutoLinks } = await import("../modules/editor-kit/auto-link");
 import type { Field } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 
 const root = new URL("..", import.meta.url).pathname;
 const all1 = await officialPackages("0.9.4");
@@ -85,7 +86,7 @@ test("documents and databases import and create valid pages", async () => {
     const parsed = await pkgs.readPackage(p.bytes);
     const result = await pkgs.importPackage(owner, parsed, { workspaceId: wid, spaceId: space });
     assert.ok(result.templateId, p.file);
-    const page = (await act({ action: "page.create", workspaceId: wid, spaceId: space, templateId: result.templateId })).id as string;
+    const page = createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: space, templateId: result.templateId })).id;
     const x = extraOfficial.find((e) => e.kind === p.kind && e.id === p.id)!;
     if (x.kind === "document") {
       // The HTML survives the editor schema: every longer word is still there.
@@ -133,9 +134,9 @@ const fields: Field[] = [
 ];
 const dbId = await makeDatabase("Anfragen", fields);
 await act({ action: "form.update", pageId: dbId, enabled: true, internal: true });
-const minutes = (await act({ action: "page.create", workspaceId: wid, spaceId: space, kind: "document", title: "Protokolle" })).id as string;
-const journal = (await act({ action: "page.create", workspaceId: wid, spaceId: space, kind: "journal", title: "Tagebuch" })).id as string;
-const answers: Record<string, string> = { database: dbId, status: "status", assignee: "owner", due: "due", done: "Erledigt", person: owner.id, parent: minutes, host: owner.id, journal, email: "mail", team: owner.id };
+const minutes = createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: space, kind: "document", title: "Protokolle" })).id;
+const journal = createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: space, kind: "journal", title: "Tagebuch" })).id;
+const answers = { database: dbId, status: "status", assignee: "owner", due: "due", done: "Erledigt", person: owner.id, parent: minutes, host: owner.id, journal, email: "mail", team: owner.id };
 
 test("workflows: only catalogue nodes, gaps filled they check without errors, cleared they import as a draft", async () => {
   for (const p of extras.filter((e) => e.kind === "workflow")) {
@@ -153,7 +154,7 @@ test("workflows: only catalogue nodes, gaps filled they check without errors, cl
     const graph = fillTokens(parseGraph(raw.graph), answers);
     assert.doesNotMatch(JSON.stringify(graph.nodes), /\$ask:/);
     assert.deepEqual(checkGraph(graph).filter((i) => i.level === "error"), [], p.file);
-    const pageId = (await act({ action: "page.create", workspaceId: wid, spaceId: space, kind: "workflow", title: x.title.de })).id as string;
+    const pageId = createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: space, kind: "workflow", title: x.title.de })).id;
     const saved = await act({ action: "workflow.draft", pageId, graph });
     assert.deepEqual(saved.issues.filter((i: { level: string }) => i.level === "error"), [], `${p.file}: ${JSON.stringify(saved.issues)}`);
     // A dry run with sample data goes through (the journal's sample day is
@@ -180,7 +181,7 @@ test("workflows: only catalogue nodes, gaps filled they check without errors, cl
     const result = await pkgs.importPackage(owner, parsed, { workspaceId: wid, spaceId: space });
     assert.ok(result.pageId, p.file);
     assert.equal(result.gaps, x.gaps.length, `${p.file}: gaps listed`);
-    const imported = await one<{ status: string }>("SELECT status FROM workflows WHERE page_id=?", result.pageId as string);
+    const imported = await one<{ status: string }>("SELECT status FROM workflows WHERE page_id=?", result.pageId);
     if (imported) assert.notEqual(imported.status, "active", `${p.file}: not active after the import`);
   }
 });
@@ -215,7 +216,7 @@ test("looks: bundled faces only, readable accents in light and dark on their bac
 });
 
 // A text per rule package and links it must produce.
-const samples: Record<string, [string, string[]]> = {
+const samples = {
   "jira-issues": ["Siehe ABC-123 und XYZ-7, nicht ISO-9001.", ["https://jira.example.com/browse/ABC-123", "https://jira.example.com/browse/XYZ-7"]],
   "github-references": ["Behoben in acme/web#42, Folge von #7 (commit 1a2b3c4d).", ["https://github.com/acme/web/issues/42", "https://github.com/OWNER/REPO/issues/7", "https://github.com/OWNER/REPO/commit/1a2b3c4d"]],
   "gitlab-references": ["Review in team/app!12, Ursache team/app#3.", ["https://gitlab.com/team/app/-/merge_requests/12", "https://gitlab.com/team/app/-/issues/3"]],
@@ -227,11 +228,12 @@ const samples: Record<string, [string, string[]]> = {
   "wikipedia-links": ["Mehr unter [[w:Kanban]] und [[en:Kanban (development)]].", ["https://de.wikipedia.org/wiki/Kanban", "https://en.wikipedia.org/wiki/Kanban%20(development)"]],
   "german-laws": ["Nach § 312g BGB und Art. 5 GG, außerdem §433 HGB.", ["https://www.gesetze-im-internet.de/bgb/__312g.html", "https://www.gesetze-im-internet.de/gg/art_5.html", "https://www.gesetze-im-internet.de/hgb/__433.html"]],
   "zendesk-tickets": ["Kunde meldet sich zu Ticket #12345 erneut.", ["https://example.zendesk.com/agent/tickets/12345"]],
-};
+} satisfies Record<string, [string, string[]]>;
 
 test("link rules: valid, they link what they promise, and they import", async () => {
   const rulePackages = extras.filter((e) => e.kind === "link-rules");
   assert.deepEqual(rulePackages.map((p) => p.id).sort(), Object.keys(samples).sort());
+  const samplesById = new Map(Object.entries(samples));
   for (const p of rulePackages) {
     const parsed = await pkgs.readPackage(p.bytes);
     assert.equal(parsed.payload.kind, "link-rules");
@@ -239,7 +241,7 @@ test("link rules: valid, they link what they promise, and they import", async ()
     assert.equal(parsed.payload.invalid, 0, p.file);
     for (const r of parsed.payload.rules) assert.deepEqual(ruleProblems(r), [], `${p.file}: ${r.name}`);
     const compiled = compileRules(parsed.payload.rules.map((r, i) => ({ id: String(i), name: r.name ?? "", pattern: r.pattern, template: r.template, enabled: r.enabled ?? true })));
-    const [text, hrefs] = samples[p.id];
+    const [text, hrefs] = samplesById.get(p.id)!;
     assert.deepEqual(findAutoLinks(text, compiled).map((m) => m.href), hrefs, p.file);
     const ws = await createWorkspace(owner.id, `Links ${p.id}`);
     const result = await pkgs.importPackage(owner, parsed, { workspaceId: ws, spaceId: null });

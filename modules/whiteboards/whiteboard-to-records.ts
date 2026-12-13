@@ -11,6 +11,7 @@
 // use it; values are checked like every edit (validateCellPatch: field
 // permissions, options, members). At most WB_AI_LIMITS.batch records per
 // command; the browser sends larger selections in batches.
+import type { z } from "zod";
 import { HttpError } from "@/modules/platform/http-error";
 import { and, eq, sql } from "drizzle-orm";
 import { orm } from "@/modules/platform/orm";
@@ -28,7 +29,7 @@ import type { Identity } from "@/modules/shared/types";
 
 export type ToRecordsResult = { records: { itemId: string; rowId: string; created: boolean }[] };
 
-export async function notesToRecords(user: Identity, raw: unknown): Promise<ToRecordsResult> {
+export async function notesToRecords(user: Identity, raw: Partial<z.input<typeof toRecordsInput>>): Promise<ToRecordsResult> {
   const b = toRecordsInput.parse(raw);
   const board = await requirePage(user, b.pageId, true);
   if (board.kind !== "whiteboard") throw new HttpError(400, "Kein Whiteboard.");
@@ -53,7 +54,7 @@ export async function notesToRecords(user: Identity, raw: unknown): Promise<ToRe
       continue;
     }
     const { title: text, body } = noteTitle(note.text);
-    const given: Record<string, unknown> = { ...(note.cells || {}) };
+    const given = { ...note.cells };
     delete given[title.id];
     if (colorField) {
       const option = note.color ? b.colorOptions?.[note.color] : undefined;

@@ -57,7 +57,7 @@ export function requireClusterConfig(env: Record<string, string | undefined> = p
 // restarted container is a new instance. One of several processes of the
 // host (FLOWPLAN_PROCESSES, modules/platform/cluster/processes.ts) adds its number:
 // "-p2".
-const holder = globalThis as unknown as { flowplanInstanceId?: string };
+const holder: typeof globalThis & { flowplanInstanceId?: string } = globalThis;
 export function instanceId(): string {
   const index = Number(process.env.FLOWPLAN_PROCESS_INDEX);
   const p = Number(process.env.FLOWPLAN_PROCESSES_TOTAL) > 1 && Number.isInteger(index) && index > 0 ? `-p${index}` : "";

@@ -1,4 +1,5 @@
-import { Window } from "happy-dom";
+import { Window, Document as HappyDocument, HTMLElement as HappyElement, type Node as HappyNode } from "happy-dom";
+import { z } from "zod";
 import * as HappyDom from "happy-dom/lib/PropertySymbol.js";
 import { DOMParser as SchemaParser, DOMSerializer, Node as PMNode, type Schema } from "@tiptap/pm/model";
 import { embedHosts, embedProvider } from "./embed-providers";
@@ -46,7 +47,7 @@ export async function cleanHtmlAsync(
   const results: { tagName: string; attribs: sanitize.Attributes }[] = [];
   for (const [tagName, attribs] of tags) results.push(await transform(tagName, attribs));
   let next = 0;
-  return cleanHtml(html, (tagName, attribs) => {
+  return cleanHtml(html, (tagName, _attribs) => {
     const result = results[next++];
     if (!result || tags[next - 1][0] !== tagName) throw new Error("cleanHtmlAsync: the second pass met other tags");
     return result;
@@ -54,7 +55,7 @@ export async function cleanHtmlAsync(
 }
 // The knowledge-base blocks' settings (#807) only as modules/document-model/page-blocks.ts
 // writes them, each on its own tag.
-const PAGE_BLOCK_ATTRS: [string, string, (raw: unknown) => string][] = [
+const PAGE_BLOCK_ATTRS: [string, string, (raw: string) => string][] = [
   ["data-toc-block", "div", (raw) => String(tocLevel(raw))],
   ["data-sub-pages", "div", subPagesAttribute],
   ["data-recent-pages", "div", recentAttribute],
@@ -81,7 +82,6 @@ function pageBlockAttributes(tagName: string, attribs: sanitize.Attributes) {
 const HIDDEN_REF = /^\/share\/[\w-]+\/hidden\/[0-9a-f]{24}$/;
 function embedAttributesOf(result: { tagName: string; attribs: Record<string, string> }) {
   const { "data-page-embed": source, "data-embed-block": block, "data-embed-heading": heading, "data-embed-v": _version, ...rest } = result.attribs;
-  void _version;
   if (result.tagName !== "div" || source === undefined) return rest;
   const keep = (value: string | undefined, clean: (value: string) => string) => (value && HIDDEN_REF.test(value) ? value : clean(value || ""));
   const pageId = embedPageId(source);
@@ -90,8 +90,8 @@ function embedAttributesOf(result: { tagName: string; attribs: Record<string, st
   return {
     ...rest,
     "data-page-embed": HIDDEN_REF.test(source) ? source : pageId ? `/#page=${pageId}` : "",
-    ...(cleanBlock ? { "data-embed-block": cleanBlock } : {}),
-    ...(cleanHeading ? { "data-embed-heading": cleanHeading } : {}),
+    ...(!!cleanBlock && { "data-embed-block": cleanBlock }),
+    ...(!!cleanHeading && { "data-embed-heading": cleanHeading }),
     "data-embed-v": String(PAGE_EMBED_VERSION),
   };
 }
@@ -352,7 +352,7 @@ export function cleanHtml(html: string, transform?: sanitize.Transformer) {
           color = calloutColor(rawColor);
         return {
           tagName,
-          attribs: { ...rest, ...(icon ? { "data-callout-icon": icon } : {}), ...(color ? { "data-callout-color": color } : {}) },
+          attribs: { ...rest, ...(!!icon && { "data-callout-icon": icon }), ...(!!color && { "data-callout-color": color }) },
         };
       },
     },
@@ -408,17 +408,17 @@ function serverDom() {
 // position remembered and their siblings answered from it (checked on every
 // call, so a parse rule that moves nodes still gets the right answer);
 // shorter lists keep happy-dom's own lookup.
-type DomNode = Record<PropertyKey, unknown>;
+type DomNode = HappyNode & { [SIBLING_INDEX]?: number };
 const LONG_CHILD_LIST = 64;
 const SIBLING_INDEX = Symbol("siblingIndex");
 function siblingOf(node: DomNode, offset: 1 | -1) {
-  const parent = node[HappyDom.parentNode] as DomNode | null;
-  const list = parent?.[HappyDom.nodeArray] as DomNode[] | undefined;
+  const parent = node[HappyDom.parentNode];
+  const list = parent?.[HappyDom.nodeArray];
   if (!list) return null;
-  const self = (node[HappyDom.proxy] as DomNode | undefined) || node;
-  let index = node[SIBLING_INDEX] as number;
+  const self = node[HappyDom.proxy] || node;
+  let index = node[SIBLING_INDEX] ?? -1;
   if (list[index] !== self) {
-    for (let i = 0; i < list.length; i++) list[i][SIBLING_INDEX] = i;
+    for (let i = 0; i < list.length; i++) rememberIndex(list[i], i);
     index = list.indexOf(self);
     if (index < 0) return null;
   }
@@ -441,23 +441,29 @@ const fastSiblings: PropertyDescriptorMap = {
 // Whether this happy-dom keeps children as we expect (its internals); if
 // not, everything falls back to its public API.
 function happyDomInternals(node: DomNode) {
-  return Array.isArray(node[HappyDom.nodeArray]) && typeof node[HappyDom.destroy] === "function";
+  return Array.isArray(node[HappyDom.nodeArray]) && z.util.getParsedType(node[HappyDom.destroy]) === "function";
+}
+function rememberIndex(node: DomNode, index: number) {
+  node[SIBLING_INDEX] = index;
 }
 function indexLongChildLists(root: DomNode) {
   const stack = [root];
   while (stack.length) {
-    const list = stack.pop()![HappyDom.nodeArray] as DomNode[];
+    const list = stack.pop()![HappyDom.nodeArray];
     const long = list.length > LONG_CHILD_LIST;
     for (let i = 0; i < list.length; i++) {
       const child = list[i];
       if (long) {
-        child[SIBLING_INDEX] = i;
+        rememberIndex(child, i);
         Object.defineProperties(child, fastSiblings);
       }
-      if ((child[HappyDom.nodeArray] as DomNode[]).length) stack.push(child);
+      if (child[HappyDom.nodeArray].length) stack.push(child);
     }
   }
 }
+const serverElement = z.custom<HTMLElement>((node) => node instanceof HappyElement);
+const serverDocument = z.custom<Document>((node) => node instanceof HappyDocument);
+type DocumentJson = { type?: string; content?: unknown };
 // What @tiptap/html/server's generateJSON(html, documentExtensions) gives.
 // The parsed nodes are taken apart afterwards: happy-dom keeps query results
 // (querySelector, as parse rules of figures and details use it) in WeakRefs,
@@ -466,37 +472,34 @@ function indexLongChildLists(root: DomNode) {
 // own teardown (the one its window runs when it closes) unlinks every node
 // in one pass; removing the children one by one would again search the
 // parent's list for each.
-export function htmlJson(html: string): Record<string, unknown> {
+export function htmlJson(html: string): DocumentJson {
   const { window, schema } = serverDom();
   const body = window.document.createElement("body");
   body.innerHTML = html;
-  const internals = happyDomInternals(body as unknown as DomNode);
+  const internals = happyDomInternals(body);
   try {
-    if (internals) indexLongChildLists(body as unknown as DomNode);
-    return SchemaParser.fromSchema(schema).parse(body as unknown as globalThis.Node).toJSON();
+    if (internals) indexLongChildLists(body);
+    return SchemaParser.fromSchema(schema).parse(serverElement.parse(body)).toJSON();
   } finally {
-    if (internals) (body as unknown as { [HappyDom.destroy]: () => void })[HappyDom.destroy]();
+    if (internals) body[HappyDom.destroy]();
     else {
-      const stack: { lastChild: unknown; removeChild: (child: never) => unknown }[] = [body];
+      const stack: HappyNode[] = [body];
       while (stack.length) {
         const node = stack.pop()!;
         for (let child = node.lastChild; child; child = node.lastChild) {
-          node.removeChild(child as never);
-          stack.push(child as (typeof stack)[number]);
+          node.removeChild(child);
+          stack.push(child);
         }
       }
     }
   }
 }
 // What generateHTML(json, documentExtensions) gives.
-export function jsonHtml(json: Record<string, unknown>) {
+export function jsonHtml(json: DocumentJson) {
   const { window, schema } = serverDom();
-  const wrap = window.document.createElement("div");
-  DOMSerializer.fromSchema(schema).serializeFragment(
-    PMNode.fromJSON(schema, json).content,
-    { document: window.document as unknown as Document },
-    wrap as unknown as HTMLElement,
-  );
+  const document = serverDocument.parse(window.document);
+  const wrap = document.createElement("div");
+  DOMSerializer.fromSchema(schema).serializeFragment(PMNode.fromJSON(schema, json).content, { document }, wrap);
   const html = wrap.innerHTML;
   wrap.innerHTML = "";
   return html;
@@ -614,11 +617,11 @@ function rebuiltBlank(doc: Y.Doc, update: Uint8Array, at: Y.ID) {
     // Done writing as that client (Yjs warns when an update brings its own id).
     scratch.clientID = at.client ? 0 : 1;
     Y.applyUpdate(scratch, update);
-    const pending = (doc.store as unknown as { pendingStructs: { update: Uint8Array } | null; pendingDs: Uint8Array | null });
+    const pending = doc.store;
     if (pending.pendingStructs) Y.applyUpdate(scratch, pending.pendingStructs.update);
     if (pending.pendingDs) Y.applyUpdate(scratch, pending.pendingDs);
     const visible = paragraph.toArray().some((child) => !(child instanceof Y.XmlText) || child.length > 0);
-    return visible ? (paragraph.clone() as Y.XmlElement) : null;
+    return visible ? paragraph.clone() : null;
   } finally {
     scratch.destroy();
   }
@@ -638,9 +641,9 @@ function liveBefore(fragment: Y.XmlFragment, at: Y.ID) {
 // without any keeps the blank paragraph.
 function independentUpdate(doc: Y.Doc, update: Uint8Array) {
   const known = Y.decodeStateVector(Y.encodeStateVector(doc));
-  const ours = (id: unknown) => id instanceof Y.ID && known.has(id.client);
+  const ours = (id: Y.Item["parent"]) => id instanceof Y.ID && known.has(id.client);
   const { structs, ds } = Y.decodeUpdate(update);
-  if (!structs.some((s) => s instanceof Y.Item && (s.parent as unknown) === "default")) return false;
+  if (!structs.some((s) => s instanceof Y.Item && Object.is(s.parent, "default"))) return false;
   if ([...ds.clients.keys()].some((client) => known.has(client))) return false;
   return structs.every(
     (s) =>

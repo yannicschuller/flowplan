@@ -6,6 +6,7 @@
 // export must keep every block's text. Below them, the bugs they found.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { z } from "zod";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -140,20 +141,32 @@ test("regression: code with \"\\|\" in a table cell comes back as code", () => {
 
 // Each block's text in document order (whitespace collapsed): what the
 // export must keep.
+const documentNode = z.object({
+  type: z.string(),
+  text: z.string().optional(),
+  get content(): z.ZodOptional<z.ZodArray<typeof documentNode>> {
+    return z.array(documentNode).optional();
+  },
+});
+function assertDocument(node: ReturnType<typeof htmlJson>): asserts node is z.input<typeof documentNode> {
+  documentNode.parse(node);
+}
 function blockTexts(html: string) {
   const texts: string[] = [];
-  const walk = (node: { type: string; text?: string; content?: unknown[] }): string => {
+  const walk = (node: z.infer<typeof documentNode>): string => {
     if (node.type === "text") return node.text || "";
-    const inner = (node.content || []).map((child) => walk(child as typeof node)).join("");
+    const inner = (node.content || []).map(walk).join("");
     if (["paragraph", "heading", "codeBlock"].includes(node.type) && inner.trim()) texts.push(inner.replace(/\s+/g, " ").trim());
     return inner;
   };
-  walk(htmlJson(html) as { type: string });
+  const doc = htmlJson(html);
+  assertDocument(doc);
+  walk(doc);
   return texts;
 }
 
 test("property: the source view gives every document back as it was", () => {
-  check(
+  return check(
     fc.property(documentHtml({ markdown: true }), (html) => {
       const { before, markdown, back } = sourceView(html);
       assert.equal(back, before, `Markdown:\n${markdown}`);
@@ -163,7 +176,7 @@ test("property: the source view gives every document back as it was", () => {
 });
 
 test("property: the Markdown export keeps the text of every block", () => {
-  check(
+  return check(
     fc.property(documentHtml({ markdown: true }), (html) => {
       const { before, markdown, back } = exported(html);
       assert.deepEqual(blockTexts(back), blockTexts(before), `Markdown:\n${markdown}`);
@@ -173,7 +186,7 @@ test("property: the Markdown export keeps the text of every block", () => {
 });
 
 test("property: pasted chat text never throws and gives clean HTML", () => {
-  check(
+  return check(
     fc.property(fc.array(nastyText(8), { maxLength: 6 }).map((lines) => lines.join("\n")), (pasted) => {
       looksLikeChatText(pasted);
       const html = chatTextToHtml(pasted);

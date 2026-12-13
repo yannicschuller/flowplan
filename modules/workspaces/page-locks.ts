@@ -4,7 +4,7 @@
 // (modules/journal/journal-extras.ts), the protection password with
 // ./protected-pages.ts.
 import { and, eq, gt, inArray, isNotNull, notExists, sql } from "drizzle-orm";
-import { all, one } from "@/modules/platform/db";
+import { all } from "@/modules/platform/db";
 import { orm } from "@/modules/platform/orm";
 import { journalSettingsTable } from "@/modules/platform/db-schema/journal-settings";
 import { journalUnlocksTable } from "@/modules/platform/db-schema/journal-unlocks";
@@ -15,7 +15,7 @@ import { someAsync } from "@/modules/shared/each-async";
 import { JOURNAL_TREE } from "./lock-descendants";
 import { enclosingLocks } from "./lock-ancestors";
 import { journalLocked, requireUnlocked, settingsRow, type PageLock, journalUnlock, lockingJournal, pageLock } from "./page-lock-check";
-import { anyProtected, lockedProtectedRoots, protectedTreeIds } from "./protected-tree";
+import { lockedProtectedRoots, protectedTreeIds } from "./protected-tree";
 
 // The lock checks themselves (a page's lock, a journal PIN's unlock) live in
 // modules/page-locks/page-lock-check.ts, which the record and comment

@@ -23,6 +23,7 @@
 // Stub provider (tests/helpers/ai-mock.ts) – no real model is called.
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
+import { isZodRejection, rejectionStatus } from "./helpers/rejection";
 import { createHash, randomBytes } from "node:crypto";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -76,7 +77,7 @@ const status = async (p: Promise<unknown>) => {
     return 200;
   } catch (error) {
     // A ZodError is a 400 at the route (app/api/ai/[...path]/handler.ts).
-    return (error as { status?: number }).status ?? ((error as Error).name === "ZodError" ? 400 : 500);
+    return rejectionStatus(error) ?? (isZodRejection(error) ? 400 : 500);
   }
 };
 const TEXT = "Wir sind ein Sportverein: Termine planen, Protokolle schreiben, Anmeldungen per Formular. Kein Lernen.";
@@ -142,7 +143,7 @@ test("the answer: known switchable ids only, each once, no extra fields, a clean
   assert.equal(parsed[2].reason, "");
   assert.ok(parsed[3].reason.length <= FEATURE_SUGGEST_LIMITS.reason);
   assert.ok(parsed[3].reason.startsWith("Zeile eins zwei lang"));
-  assert.ok(!/[\u0000-\u001f‮]/.test(parsed[3].reason));
+  assert.ok([...parsed[3].reason].every((char) => char.charCodeAt(0) > 31 && char !== "\u202e"));
   assert.deepEqual(parseFeatureBlocks(null), []);
   assert.deepEqual(parseFeatureBlocks({ blocks: "forms" }), []);
   assert.deepEqual(parseFeatureBlocks([{ id: "forms", on: true }]), []);
@@ -258,7 +259,7 @@ test("a person's proposal changes only their own list – the instance and the w
   assert.deepEqual((await instanceSettings()).modulesOff, ["whiteboards"], "the instance unchanged");
   assert.deepEqual((await instanceSettings()).modulesDefault, instanceBefore.modulesDefault);
   // Hidden only: the ways in are gone, the effective list says so.
-  const boot = (await bootstrap(ben, wid)) as { modules: { hidden: string[] } };
+  const boot = await bootstrap(ben, wid);
   assert.ok(boot.modules.hidden.includes("workflows"));
   await command(admin, { action: "admin.settings", settings: { modulesOff: [] } });
   await command(admin, { action: "workspace.modules", workspaceId: wid, off: [] });
@@ -275,7 +276,8 @@ test("an administrator's proposal: modulesOff or modulesDefault, protective sett
   const hide = instanceChange({ chosenOff: proposalOff(proposal), target: "default", modulesOff: current.modulesOff, modulesDefault: current.modulesDefault });
   await command(admin, { action: "admin.settings", settings: { ...hide, ...confirmedSettings(items, []) } });
   let saved = await instanceSettings();
-  assert.deepEqual(saved.modulesDefault, (hide as { modulesDefault: string[] }).modulesDefault);
+  assert.ok("modulesDefault" in hide);
+  assert.deepEqual(saved.modulesDefault, hide.modulesDefault);
   assert.deepEqual(saved.modulesOff, []);
   assert.equal(saved.allowSignup, false, "not ticked: unchanged");
   assert.equal(saved.publicMinAgeDays, 0);
@@ -285,7 +287,8 @@ test("an administrator's proposal: modulesOff or modulesDefault, protective sett
   const auditBefore = (await all<{ id: string }>("SELECT id FROM audit WHERE action='admin.modulesOff'")).length;
   await command(admin, { action: "admin.settings", settings: { ...off, ...confirmedSettings(items, ["publicMinAgeDays", "publicDailyLimit"]) } });
   saved = await instanceSettings();
-  assert.deepEqual(saved.modulesOff, (off as { modulesOff: string[] }).modulesOff);
+  assert.ok("modulesOff" in off);
+  assert.deepEqual(saved.modulesOff, off.modulesOff);
   assert.ok(saved.modulesOff.includes("workflows") && saved.modulesOff.includes("ai"));
   assert.equal(saved.allowSignup, false, "sign-up not ticked");
   assert.equal(saved.publicMinAgeDays, 7);
@@ -302,10 +305,10 @@ test("an administrator's proposal: modulesOff or modulesDefault, protective sett
 test("the introduction: a new account sees it once – finished or skipped, it does not come back", async () => {
   const nora = await person("Nora");
   const ws = await createWorkspace(nora.id, "Nora");
-  assert.equal(((await bootstrap(nora, ws)) as { onboarding: boolean }).onboarding, true, "a new account");
+  assert.equal((await bootstrap(nora, ws)).onboarding, true, "a new account");
   // Skipping the introduction (or the step and then closing) ends it alike.
   await command(nora, { action: "profile.onboarded" });
-  assert.equal(((await bootstrap(nora, ws)) as { onboarding: boolean }).onboarding, false);
+  assert.equal((await bootstrap(nora, ws)).onboarding, false);
   // Nothing about the features was stored by skipping.
   const modules = await userFeatureModules(nora.id);
   assert.equal(modules.own, false);

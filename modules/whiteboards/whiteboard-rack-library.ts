@@ -77,7 +77,7 @@ export function deviceItem(device: DeviceData, name: string, at: { x: number; y:
     h: device.height * RACK_U,
     text: name,
     device: { ...device, ports: device.ports.map((p) => ({ ...p })) },
-    ...(fill ? { fill } : {}),
+    ...(!!fill && { fill }),
   };
 }
 export const rackPresets = [42, 24, 12] as const;

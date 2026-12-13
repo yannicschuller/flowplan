@@ -40,7 +40,7 @@ async function completedThatDay(user: Identity, day: Page, settings: JournalSett
     dayId: day.id,
     mine,
     limit: 1,
-    ...(known ? {} : { window: { start: midnight - 14 * 3600e3, end: midnight + 36 * 3600e3 } }),
+    ...(!known && { window: { start: midnight - 14 * 3600e3, end: midnight + 36 * 3600e3 } }),
   });
   return list.items.length > 0;
 }

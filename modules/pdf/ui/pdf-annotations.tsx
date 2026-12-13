@@ -7,10 +7,14 @@
 // locked pages: the server says `canEdit`). Both show the same annotations;
 // there is no second store.
 import { formatDateTime } from "@/modules/ui/clock";
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useRef, useState, type ReactNode } from "react";
 import { Check, ClockCounterClockwise, FloppyDisk, X } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { cn } from "@/modules/ui/cn";
+import { errorMessage } from "@/modules/platform/error-message";
+import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
+import { useEventListener } from "@/modules/ui/ui/browser-effects";
+import { useNearOnce } from "@/modules/ui/ui/observer-effects";
 import { api, downloadBlob } from "@/modules/ui/ui/ui";
 import { InkLayer } from "@/modules/notebooks/ui/ink/ink-layer";
 import { InkToolbar } from "@/modules/notebooks/ui/ink/ink-toolbar";
@@ -45,20 +49,16 @@ const aspectOf = (size: PageSize | null | undefined) => (size ? `${size.width} /
 // undefined while it is asked for, null when it could not be read.
 export function useFirstPageSize(doc: PdfDocument | null): PageSize | null | undefined {
   const [size, setSize] = useState<{ doc: PdfDocument; size: PageSize | null } | null>(null);
-  useEffect(() => {
-    if (!doc) return;
-    let alive = true;
-    doc
-      .getPage(1)
-      .then((page) => {
-        const { width, height } = page.getViewport({ scale: 1 });
-        if (alive) setSize({ doc, size: width > 0 && height > 0 ? { width, height } : null });
-      })
-      .catch(() => alive && setSize({ doc, size: null }));
-    return () => {
-      alive = false;
-    };
+  const readSize = useCallback(async () => {
+    if (!doc) return null;
+    const page = await doc.getPage(1);
+    const { width, height } = page.getViewport({ scale: 1 });
+    return { doc, size: width > 0 && height > 0 ? { width, height } : null };
   }, [doc]);
+  useAbortableTask(readSize, {
+    onSuccess: (result) => { if (result) setSize(result); },
+    onError: () => { if (doc) setSize({ doc, size: null }); },
+  });
   if (!doc) return null;
   return size && size.doc === doc ? size.size : undefined;
 }
@@ -83,55 +83,42 @@ export function ViewerPage({
   placeholder?: PageSize | null;
 }) {
   const canvas = useRef<HTMLCanvasElement>(null);
-  const [visible, setVisible] = useState(number <= 2);
+  const visible = useNearOnce(canvas, { rootMargin: "800px 0px", initiallyNear: number <= 2, fallback: "skip", entries: "first" });
   const [size, setSize] = useState<PageSize | null>(null);
-  useEffect(() => {
-    const el = canvas.current;
-    if (!el || visible) return;
-    const io = new IntersectionObserver(([entry]) => entry.isIntersecting && setVisible(true), { rootMargin: "800px 0px" });
-    io.observe(el);
-    return () => io.disconnect();
-  }, [visible]);
-  useEffect(() => {
+  const draw = useCallback(async (signal: AbortSignal) => {
     if (!visible || !canvas.current) return;
-    let alive = true;
     // Drawn aside and copied over when done: after a zoom the page shown
     // before stays (stretched) until the sharp one is there, no blank flash.
     const aside = document.createElement("canvas");
-    renderPage(doc, number, aside, width)
-      .then(() => {
-        const el = canvas.current;
-        if (!alive || !el || !aside.width) return;
-        el.width = aside.width;
-        el.height = aside.height;
-        el.getContext("2d")?.drawImage(aside, 0, 0);
-        aside.width = aside.height = 0;
-      })
-      .catch(() => {});
-    return () => {
-      alive = false;
-    };
+    try {
+      await renderPage(doc, number, aside, width);
+      const el = canvas.current;
+      if (signal.aborted || !el || !aside.width) return;
+      el.width = aside.width;
+      el.height = aside.height;
+      el.getContext("2d")?.drawImage(aside, 0, 0);
+    } finally {
+      aside.width = aside.height = 0;
+    }
   }, [doc, number, width, visible]);
+  useAbortableTask(draw, { onError: () => console.warn("PDF page rendering failed") });
   // The page size (for the ink) once the page comes near: large PDFs do
   // not load every page up front.
   const { onSize } = ink;
-  useEffect(() => {
-    if (!visible) return;
-    let alive = true;
-    doc
-      .getPage(number)
-      .then((page) => {
-        const { width: w, height: h } = page.getViewport({ scale: 1 });
-        if (alive) {
-          setSize({ width: w, height: h });
-          onSize(String(number), { width: w, height: h });
-        }
-      })
-      .catch(() => {});
-    return () => {
-      alive = false;
-    };
-  }, [doc, number, visible, onSize]);
+  const measure = useCallback(async () => {
+    if (!visible) return null;
+    const page = await doc.getPage(number);
+    const { width, height } = page.getViewport({ scale: 1 });
+    return { width, height };
+  }, [doc, number, visible]);
+  useAbortableTask(measure, {
+    onSuccess: (measured) => {
+      if (!measured) return;
+      setSize(measured);
+      onSize(String(number), measured);
+    },
+    onError: () => console.warn("PDF page dimensions unavailable"),
+  });
   return (
     <div className="pdf-page-wrap relative max-w-none shrink-0 leading-[0]" data-page={number} style={{ width }}>
       <canvas
@@ -171,25 +158,26 @@ export function usePdfAnnotations(src: string, title: string, annotating: boolea
   const [exporting, setExporting] = useState(false);
   const [notice, setNotice] = useState<PdfNoticeText | null>(null);
   const [versions, setVersions] = useState<InkVersion[] | null>(null);
-  useEffect(() => {
-    let alive = true;
-    api<{ doc: InkDoc; version: number; canEdit: boolean }>(inkUrl)
-      .then((data) => {
-        if (!alive) return;
-        // Hidden for this person (#836): no "Anmerken" for a PDF without
-        // annotations; ones that exist stay editable.
-        const doc = parseInk(data.doc);
-        reset(doc);
-        setInk({ version: data.version, canEdit: data.canEdit && (moduleShown("pdf") || hasInk(doc)) });
-      })
-      // Without ink (older server, no access to it) the PDF still shows.
-      .catch(() => alive && setInk({ version: 0, canEdit: false }));
-    return () => {
-      alive = false;
-    };
-  }, [inkUrl, reset]);
   const inkRef = useRef(ink);
-  inkRef.current = ink;
+  const [canRecognize, setCanRecognize] = useState(false);
+  const loadInk = useCallback((signal: AbortSignal) =>
+    api<{ doc: InkDoc; version: number; canEdit: boolean }>(inkUrl, undefined, {}, signal), [inkUrl]);
+  useAbortableTask(loadInk, {
+    onStart: () => setCanRecognize(recognitionAvailable()),
+    onSuccess(data) {
+      // Hidden for this person (#836): no "Anmerken" for a PDF without
+      // annotations; ones that exist stay editable.
+      const doc = parseInk(data.doc);
+      reset(doc);
+      inkRef.current = { version: data.version, canEdit: data.canEdit && (moduleShown("pdf") || hasInk(doc)) };
+      setInk(inkRef.current);
+    },
+    // Without ink (older server, no access to it) the PDF still shows.
+    onError() {
+      inkRef.current = { version: 0, canEdit: false };
+      setInk(inkRef.current);
+    },
+  });
 
   // In the app: the handwriting of changed pages recognised on the device,
   // its text saved with the ink for search (modules/notebooks/ink/recognition.ts).
@@ -231,7 +219,7 @@ export function usePdfAnnotations(src: string, title: string, annotating: boolea
       editor.markSaved(snapshot);
       // PDFs on whiteboards show the new ink (#455, modules/whiteboards/ui/pdf-board-page.tsx).
       window.dispatchEvent(new CustomEvent(PDF_INK_EVENT, { detail: { src } }));
-      void recognizeSaved(snapshot, result.version);
+      recognizeSaved(snapshot, result.version).catch(() => console.warn("PDF handwriting recognition failed"));
       setVersions(null);
       if (result.conflict) {
         const by = result.conflict.by || t("Jemand", "Someone");
@@ -244,15 +232,13 @@ export function usePdfAnnotations(src: string, title: string, annotating: boolea
       } else setNotice(null);
       return true;
     } catch (e) {
-      setNotice({ text: (e as Error).message || t("Die Anmerkungen konnten nicht gespeichert werden.", "The annotations could not be saved."), error: true });
+      setNotice({ text: errorMessage(e) || t("Die Anmerkungen konnten nicht gespeichert werden.", "The annotations could not be saved."), error: true });
       return false;
     } finally {
       busy.current = false;
       setSaving(false);
     }
   }
-  const [canRecognize, setCanRecognize] = useState(false);
-  useEffect(() => setCanRecognize(recognitionAvailable()), []);
   async function convert(size: PageSize) {
     const result = await convertSelection(editor, size);
     if (result === "empty") setNotice({ text: t("In der Auswahl wurde kein Text erkannt.", "No text was recognised in the selection.") });
@@ -264,7 +250,7 @@ export function usePdfAnnotations(src: string, title: string, annotating: boolea
       const data = await api<{ versions: InkVersion[] }>(`${inkUrl}?versions=1`);
       setVersions(data.versions);
     } catch (e) {
-      setNotice({ text: (e as Error).message, error: true });
+      setNotice({ text: errorMessage(e) ?? "", error: true });
     }
   }
   async function loadVersion(version: number) {
@@ -274,7 +260,7 @@ export function usePdfAnnotations(src: string, title: string, annotating: boolea
       editor.commit(parseInk(data.doc));
       setNotice({ text: t(`Version ${version} geladen. Speichern stellt sie wieder her.`, `Version ${version} loaded. Saving restores it.`) });
     } catch (e) {
-      setNotice({ text: (e as Error).message, error: true });
+      setNotice({ text: errorMessage(e) ?? "", error: true });
     }
   }
   // The PDF with the ink drawn into it (vectors, original pages).
@@ -286,11 +272,11 @@ export function usePdfAnnotations(src: string, title: string, annotating: boolea
       const { flattenInk } = await import("@/modules/notebooks/ink/pdf-export");
       const bytes = await flattenInk(new Uint8Array(await response.arrayBuffer()), editor.docRef.current);
       const base = (title || "document.pdf").replace(/\.pdf$/i, "");
-      downloadBlob(`${base} (${t("mit Anmerkungen", "annotated")}).pdf`, new Blob([bytes as BlobPart], { type: "application/pdf" }));
+      downloadBlob(`${base} (${t("mit Anmerkungen", "annotated")}).pdf`, new Blob([bytes.slice()], { type: "application/pdf" }));
     } catch (e) {
       setNotice({
         text:
-          (e as Error).message === "encrypted"
+          errorMessage(e) === "encrypted"
             ? t("Dieses PDF ist geschützt; es lässt sich nur ohne Anmerkungen herunterladen.", "This PDF is protected; it can only be downloaded without annotations.")
             : t("Das PDF mit Anmerkungen konnte nicht erstellt werden.", "The PDF with annotations could not be created."),
         error: true,
@@ -299,22 +285,17 @@ export function usePdfAnnotations(src: string, title: string, annotating: boolea
       setExporting(false);
     }
   }
-  const onSize = useCallback((page: string, size: PageSize) => void sizes.current.set(page, size), []);
+  const onSize = useCallback((page: string, size: PageSize) => { sizes.current.set(page, size); }, []);
   const pageInk: PageInk = {
     editor,
     editing: annotating,
     show: !!ink,
     onSize,
-    convert: annotating && canRecognize ? (size) => void convert(size) : undefined,
+    convert: annotating && canRecognize ? (size) => { convert(size).catch(() => console.warn("PDF handwriting conversion failed")); } : undefined,
   };
   // Unsaved ink is not lost by closing the tab unnoticed.
   const dirty = annotating && editor.dirty;
-  useEffect(() => {
-    if (!dirty) return;
-    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
-    window.addEventListener("beforeunload", warn);
-    return () => window.removeEventListener("beforeunload", warn);
-  }, [dirty]);
+  useEventListener(dirty ? globalThis.window : null, "beforeunload", (event) => event.preventDefault());
   return {
     editor,
     ink,
@@ -346,14 +327,14 @@ export function AnnotateBar({ ann, onDone }: { ann: PdfAnnotations; onDone?: () 
         {ann.saving ? t("Wird gespeichert …", "Saving …") : editor.dirty ? t("Nicht gespeichert", "Not saved") : t("Gespeichert", "Saved")}
       </span>
       <div className="ink-menu-anchor relative">
-        <button type="button" aria-label={t("Versionen", "Versions")} title={t("Versionen", "Versions")} aria-expanded={!!versions} onClick={() => void ann.showVersions()}>
+        <button type="button" aria-label={t("Versionen", "Versions")} title={t("Versionen", "Versions")} aria-expanded={!!versions} onClick={() => { ann.showVersions().catch(() => console.warn("PDF annotation action failed")); }}>
           <ClockCounterClockwise size={19} />
         </button>
         {versions && (
           <div ref={placeMenu} className="ink-menu ink-versions max-h-half-screen overflow-y-auto" role="menu" aria-label={t("Versionen", "Versions")}>
             {!versions.length && <span className="ink-menu-hint -mt-fixed-4 mr-0 mb-fixed-4 ml-fixed-26">{t("Noch keine gespeicherte Version.", "No saved version yet.")}</span>}
             {versions.map((v) => (
-              <button key={v.version} type="button" role="menuitem" onClick={() => void ann.loadVersion(v.version)}>
+              <button key={v.version} type="button" role="menuitem" onClick={() => { ann.loadVersion(v.version).catch(() => console.warn("PDF annotation action failed")); }}>
                 <strong>{t(`Version ${v.version}`, `Version ${v.version}`)}</strong>
                 <span>{[v.by, formatDateTime(new Date(v.at), undefined), t(`${v.items} Elemente`, `${v.items} items`)].filter(Boolean).join(" · ")}</span>
               </button>
@@ -361,7 +342,7 @@ export function AnnotateBar({ ann, onDone }: { ann: PdfAnnotations; onDone?: () 
           </div>
         )}
       </div>
-      <button type="button" aria-label={t("Speichern", "Save")} title={t("Speichern", "Save") + keyHints.suffix("Mod+S")} disabled={ann.saving || !editor.dirty} onClick={() => void ann.save()}>
+      <button type="button" aria-label={t("Speichern", "Save")} title={t("Speichern", "Save") + keyHints.suffix("Mod+S")} disabled={ann.saving || !editor.dirty} onClick={() => { ann.save().catch(() => console.warn("PDF annotation action failed")); }}>
         <FloppyDisk size={19} />
       </button>
       {onDone && (

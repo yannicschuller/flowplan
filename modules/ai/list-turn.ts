@@ -17,9 +17,8 @@ const isList = (node: PMNode) => LISTS.has(node.type.name);
 
 // Attributes that carry over to the other node type where it has them.
 function carried(node: PMNode, type: PMNode["type"], skip: string[] = []) {
-  const attrs: Record<string, unknown> = {};
-  for (const key of Object.keys(type.spec.attrs || {})) if (key in node.attrs && !skip.includes(key)) attrs[key] = node.attrs[key];
-  return attrs;
+  const keys = Object.keys(type.spec.attrs || {}).filter((key) => key in node.attrs && !skip.includes(key));
+  return Object.fromEntries<unknown>(keys.map((key) => [key, node.attrs[key]]));
 }
 
 function itemType(schema: Schema, kind: ListKind) {
@@ -88,9 +87,11 @@ export function listTurnTransaction(state: EditorState, range: { from: number; t
     if (first > 0) replacement.push(list.copy(items(0, first)));
     replacement.push(middle);
     if (last + 1 < list.childCount) {
-      const attrs: Record<string, unknown> = { ...list.attrs, blockId: null };
-      // A numbered list continues with its number.
-      if (list.type.name === "orderedList") attrs.start = (Number(list.attrs.start) || 1) + last + 1;
+      const attrs = {
+        ...list.attrs,
+        blockId: null,
+        ...(list.type.name === "orderedList" && { start: (Number(list.attrs.start) || 1) + last + 1 }),
+      };
       replacement.push(list.type.createChecked(attrs, items(last + 1, list.childCount)));
     }
   } else {

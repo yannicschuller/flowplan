@@ -4,9 +4,9 @@ import { orm } from "@/modules/platform/orm";
 import { rowStatusLogTable } from "@/modules/platform/db-schema/row-status-log";
 import { usersTable } from "@/modules/platform/db-schema/users";
 import { doneRule, isDone, type DatabaseSettings } from "@/modules/database-model/database-settings-schema";
-import type { Field } from "@/modules/shared/types";
+import type { Field, Row } from "@/modules/shared/types";
 
-type Cells = Record<string, unknown>;
+type Cells = Row["cells"];
 
 // When a record became done or open again, for sprint charts, and who did
 // it (schema 96, "Nur meine" below a journal day, modules/journal/journal-completed.ts):

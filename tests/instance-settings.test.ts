@@ -6,6 +6,7 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Identity } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(
   join(tmpdir(), "flowplan-instance-"),
 );
@@ -17,7 +18,7 @@ const { command, bootstrap } = await import("../modules/api/api");
 const { defaultQuotaMb } = await import("../modules/instance/workspace-quota");
 const { retentionDays } = await import("../modules/documents/version-history");
 
-async function account(name: string, isAdmin = false) {
+async function account(name: string, isAdmin = false): Promise<Identity> {
   const uid = id();
   await run(
     "INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)",
@@ -34,7 +35,7 @@ async function account(name: string, isAdmin = false) {
     isAdmin,
     disabled: 0,
     created_at: "",
-  } as Identity;
+  };
 }
 const admin = await account("inst-admin", true),
   person = await account("inst-person");
@@ -94,11 +95,7 @@ test("admins configure the instance; stored values override the environment", as
     /nur Admins/,
   );
   assert.ok(
-    (
-      (await command(admin, { action: "workspace.create", name: "Admin-Bereich" })) as {
-        id: string;
-      }
-    ).id,
+    createdResult(await command(admin, { action: "workspace.create", name: "Admin-Bereich" })).id,
   );
   // Empty values fall back to the environment again.
   await command(admin, {
@@ -113,11 +110,11 @@ test("admins configure the instance; stored values override the environment", as
   assert.equal(await defaultQuotaMb(), 50);
   assert.equal(await retentionDays(), 30);
   assert.ok(
-    (
-      (await command(person, {
+    createdResult(
+      await command(person, {
         action: "workspace.create",
         name: "Jetzt erlaubt",
-      })) as { id: string }
+      }),
     ).id,
   );
   delete process.env.FLOWPLAN_WORKSPACE_QUOTA_MB;

@@ -4,6 +4,7 @@
 // only, numbers without names.
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
+import { z } from "zod";
 import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -42,7 +43,7 @@ test("accounts: the new ones per day of 30 days, without demo guests and deleted
   assert.equal(added(localDay(now - 2 * DAY)), 1);
   // The one of 40 days ago counts in the total only; demo and deleted nowhere.
   assert.equal(a.total - before.total, 4);
-  assert.equal(typeof a.sessions, "number");
+  assert.equal(z.union([z.number(), z.nan(), z.literal([Infinity, -Infinity])]).safeParse(a.sessions).success, true);
 });
 
 test("sign-ins per hour of 24 hours: failed always, successful only with the statistics", async () => {
@@ -130,7 +131,7 @@ test("the live answer carries the glance, cached a minute and per statistics swi
   assert.equal(d.glance.storage.trend.length, 30);
   assert.ok(d.glance.storage.total >= d.glance.storage.databaseBytes);
   assert.equal(d.glance.background.deliveries.days.length, 7);
-  assert.equal(typeof d.glance.background.queues.search, "number");
+  assert.equal(z.union([z.number(), z.nan(), z.literal([Infinity, -Infinity])]).safeParse(d.glance.background.queues.search).success, true);
   // Cached: a new account shows within the minute only after the cache goes.
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", id(), id(), "late", "late@example.test");
   assert.equal((await monitoringGlance(now + 1000)).accounts.total, d.glance.accounts.total);

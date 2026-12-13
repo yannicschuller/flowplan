@@ -24,34 +24,32 @@ export type OptimizeMessage =
   | { type: "workload"; retention: number; curve: WorkloadPoint[] }
   | { type: "error"; message: string };
 
-const post = (message: OptimizeMessage) => (self as unknown as { postMessage: (m: OptimizeMessage) => void }).postMessage(message);
-self.addEventListener("message", (event: MessageEvent<OptimizeJob>) => {
-  void (async () => {
-    try {
-      const job = event.data;
-      if (job.kind === "workload") {
-        const { curve, recommended } = await workload(job.weights, job.deck, job.costs, job.maxInterval);
-        post({ type: "workload", retention: recommended, curve });
-        return;
-      }
-      const { cards, current, costs, maxInterval, deck } = job;
-      post({ type: "progress", value: 0.02 });
-      // 85 % of the time is the fit; the rest the workload's simulation.
-      const result = optimize(cards, { onProgress: (done) => post({ type: "progress", value: 0.05 + done * 0.8 }) });
-      let simulated = 0;
-      const { curve, recommended } = await workload(result.weights, deck, costs, maxInterval, async () => {
-        simulated++;
-        post({ type: "progress", value: 0.85 + (simulated / 26) * 0.15 });
-      });
-      post({
-        type: "done",
-        weights: result.weights,
-        fits: { defaults: result.before, current: current ? evaluate(cards, current) : null, fitted: result.after },
-        retention: recommended,
-        curve,
-      });
-    } catch (error) {
-      post({ type: "error", message: error instanceof Error ? error.message : String(error) });
+const post = (message: OptimizeMessage) => self.postMessage(message);
+self.addEventListener("message", async (event: MessageEvent<OptimizeJob>) => {
+  try {
+    const job = event.data;
+    if (job.kind === "workload") {
+      const { curve, recommended } = await workload(job.weights, job.deck, job.costs, job.maxInterval);
+      post({ type: "workload", retention: recommended, curve });
+      return;
     }
-  })();
+    const { cards, current, costs, maxInterval, deck } = job;
+    post({ type: "progress", value: 0.02 });
+    // 85 % of the time is the fit; the rest the workload's simulation.
+    const result = optimize(cards, { onProgress: (done) => post({ type: "progress", value: 0.05 + done * 0.8 }) });
+    let simulated = 0;
+    const { curve, recommended } = await workload(result.weights, deck, costs, maxInterval, async () => {
+      simulated++;
+      post({ type: "progress", value: 0.85 + (simulated / 26) * 0.15 });
+    });
+    post({
+      type: "done",
+      weights: result.weights,
+      fits: { defaults: result.before, current: current ? evaluate(cards, current) : null, fitted: result.after },
+      retention: recommended,
+      curve,
+    });
+  } catch (error) {
+    post({ type: "error", message: error instanceof Error ? error.message : String(error) });
+  }
 });

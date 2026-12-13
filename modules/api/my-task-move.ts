@@ -56,17 +56,18 @@ import { appendTask, taskItemJson } from "@/modules/tasks/task-append";
 import { collectTasks, notesHtml, TITLE_MAX } from "@/modules/tasks/tasks-to-database";
 import type { JsonNode } from "@/modules/tasks/tasks-to-database-schema";
 import { doneRule, dueField, isDone } from "@/modules/database-model/database-settings-schema";
+import type { DoneDueSettings } from "@/modules/shared/done-rule";
 import { hiddenFieldsFor } from "@/modules/record-access/field-access";
 import { cellText } from "@/modules/shared/cell-text";
 import { newBlockId, validBlockId } from "@/modules/document-model/block-ids";
-import { taskStatusAttrs } from "@/modules/document-model/task-status";
+import { statusAttrs } from "@/modules/document-model/task-status";
 import { moveTargets, type MoveTarget } from "@/modules/database-model/move-targets";
 import { TASK_TEXT_MAX } from "@/modules/tasks/task-text-max";
 import { journalTargetProblem } from "@/modules/tasks/my-task-target";
 import { moduleOffIn } from "@/modules/feature-modules/workspace-modules";
 import { validZone } from "@/modules/shared/date-values";
 import type { CommandRunner } from "@/modules/platform/command-runner";
-import type { Field, Identity, Page, Space as BareSpace } from "@/modules/shared/types";
+import type { Field, Identity, Page, Row, Space as BareSpace } from "@/modules/shared/types";
 
 type Space = BareSpace & { encrypted?: number };
 
@@ -110,14 +111,14 @@ const encryptedRefused = () =>
   new HttpError(409, "Aufgaben in verschlüsselten Bereichen lassen sich nicht verschieben – der Server kann ihren Inhalt nicht lesen.");
 const changed = () => new HttpError(409, "Die Aufgabe wurde inzwischen geändert. Bitte neu laden.");
 
-type Database = { fields: Field[]; settings: Record<string, unknown> | undefined };
+type Database = { fields: Field[]; settings: DoneDueSettings | undefined };
 async function databaseOf(pageId: string): Promise<Database> {
   const [raw] = await orm.select({ fields: databasesTable.fields, settings: databasesTable.settings }).from(databasesTable).where(eq(databasesTable.page_id, pageId)).limit(1);
   if (!raw) throw new HttpError(404, "Datenbank nicht gefunden.");
-  return { fields: JSON.parse(raw.fields) as Field[], settings: raw.settings ? JSON.parse(raw.settings) : undefined };
+  return { fields: JSON.parse(raw.fields), settings: raw.settings ? JSON.parse(raw.settings) : undefined };
 }
 // A database counts for My tasks: it knows "done" (a status or checkbox).
-const holdsTasks = (db: Database) => !!doneRule(db.fields, db.settings as never);
+const holdsTasks = (db: Database) => !!doneRule(db.fields, db.settings);
 
 // The destination, checked: a document or a task database the person may
 // write to, unlocked, not encrypted, in the source's workspace.
@@ -143,6 +144,9 @@ export function todayIn(zone: string | undefined, today: string | undefined) {
   return today || new Date().toISOString().slice(0, 10);
 }
 
+const journalRollResult = z.object({ dayId: z.string().optional(), trashed: z.boolean().optional() });
+const createdRow = z.object({ id: z.string() });
+
 // Today's day of a journal as a destination (#1037): the journal checked
 // as "Journal · heute" checks it (journalTargetProblem: writable, not
 // locked, no PIN pending, not encrypted) and switched on, then the day made
@@ -155,9 +159,10 @@ async function journalToday(user: Identity, journal: Page, workspaceId: string, 
   if (problem || (await moduleOffIn("journal", workspaceId))) throw refusedTarget();
   const zone = day.zone && validZone(day.zone) ? day.zone : undefined;
   const today = todayIn(zone, day.today);
-  type Rolled = { dayId: string; trashed?: boolean };
-  const roll = (recreate: boolean) =>
-    command(user, { action: "journal.roll", pageId: journal.id, date: today, write: true, recreate, ...(zone ? { zone } : {}) }, true) as Promise<Rolled>;
+  const roll = async (recreate: boolean) => {
+    const result = await command(user, { action: "journal.roll", pageId: journal.id, date: today, write: true, recreate, ...(!!zone && { zone }) }, true);
+    return journalRollResult.parse(result);
+  };
   let rolled = await roll(false);
   if (rolled.trashed) rolled = await roll(true);
   if (!rolled.dayId) throw refusedTarget();
@@ -185,7 +190,7 @@ async function journalTargets(user: Identity, workspaceId: string, spaces: Space
     const [day] = exclude
       ? await orm.select({ id: pagesTable.id }).from(pagesTable).where(and(eq(pagesTable.parent_id, j.id), eq(pagesTable.journal_date, today), isNull(pagesTable.deleted_at))).limit(1)
       : [];
-    out.push({ value: `journal:${j.id}`, label, path: [j.space, title].filter(Boolean), level: 0, kind: "journal", ...(day && day.id === exclude ? { disabled: true } : {}) });
+    out.push({ value: `journal:${j.id}`, label, path: [j.space, title].filter(Boolean), level: 0, kind: "journal", ...(!!day && day.id === exclude && { disabled: true }) });
   }
   return out;
 }
@@ -216,7 +221,7 @@ export async function taskMoveTargets(user: Identity, workspaceId: string, exclu
   // members' private spaces and their pages ("Aufgaben") among them.
   const { visibleSpaces } = await import("@/modules/workspaces/space-order");
   // Whole space and page rows go to moveTargets() and pageRole(): raw.
-  const visible = (await visibleSpaces(user, workspaceId)) as Space[];
+  const visible: Space[] = await visibleSpaces(user, workspaceId);
   const spaces = await spaceLabels(user, visible.filter((s) => !s.deleted_at && !s.encrypted));
   const open = new Set(spaces.map((s) => s.id));
   const pages: Page[] = [];
@@ -250,14 +255,16 @@ function indexOfBlock(doc: PMNode, blockId: string) {
   return found;
 }
 
-async function rewrite(user: Identity, page: Page, rowId: string | null, change: (doc: PMNode) => PMNode | null, afterCommit: (() => unknown)[]) {
+async function rewrite(user: Identity, page: Page, rowId: string | null, change: (doc: PMNode) => PMNode | null, afterCommit: (() => void)[]) {
   const result = await rewriteDocument(page.id, rowId, user.id, change);
   if (!result) throw changed();
   await syncDocTasks(user, page, rowId, result.ydoc);
   afterCommit.push(result.publish);
 }
 
-export async function moveMyTask(user: Identity, raw: unknown, afterCommit: (() => unknown)[], command: CommandRunner) {
+type TaskTransfer = { item?: PMNode; removed?: RemovedTask };
+
+export async function moveMyTask(user: Identity, raw: Parameters<CommandRunner>[1], afterCommit: (() => void)[], command: CommandRunner) {
   const { source, targetId, today, zone } = taskMoveInput.parse(raw);
   const day = { today, zone };
   if (source.kind === "task") {
@@ -267,8 +274,7 @@ export async function moveMyTask(user: Identity, raw: unknown, afterCommit: (() 
     const target = await checkTarget(user, targetId, page.workspace_id, command, day);
     if (target.id === page.id && !rowId) throw refusedTarget();
     // Out of its document; the item as it was, with a block id to find it by.
-    let item: PMNode | null = null;
-    let removed: RemovedTask | null = null;
+    const transfer: TaskTransfer = {};
     await rewrite(
       user,
       page,
@@ -277,21 +283,22 @@ export async function moveMyTask(user: Identity, raw: unknown, afterCommit: (() 
         const path = taskItemPath(doc, source.index);
         const found = path && nodeAtPath(doc, path);
         if (!found || !sameTaskLine(found, source.text)) throw changed();
-        item = found;
         const out = removeTaskAt(doc, source.index, () => true);
         if (!out) throw changed();
-        removed = out.removed;
+        transfer.item = found;
+        transfer.removed = out.removed;
         return out.doc;
       },
       afterCommit,
     );
-    const moved = item as unknown as PMNode;
-    const from = { kind: "task" as const, pageId: page.id, rowId, removed: removed as unknown as RemovedTask };
+    const { item, removed } = transfer;
+    if (!item || !removed) throw changed();
+    const from = { kind: "task" as const, pageId: page.id, rowId, removed };
     if (target.kind === "document") {
-      const json = moved.toJSON() as JsonNode;
+      const json: JsonNode = item.toJSON();
       const blockId = validBlockId(json.attrs?.blockId) || newBlockId();
       json.attrs = { ...json.attrs, blockId };
-      await rewrite(user, target, null, (doc) => appendTask(doc, doc.type.schema, json as never), afterCommit);
+      await rewrite(user, target, null, (doc) => appendTask(doc, doc.type.schema, json), afterCommit);
       return { target: { id: target.id, kind: "document" as const, title: target.title }, undo: { from, to: { kind: "task" as const, pageId: target.id, blockId } } };
     }
     // Into a database: one record.
@@ -301,16 +308,16 @@ export async function moveMyTask(user: Identity, raw: unknown, afterCommit: (() 
     const title = db.fields[0];
     if (!title) throw new HttpError(400, "Eigenschaft fehlt.");
     const person = shown(db.fields.find((f) => f.type === "person"));
-    const itemJson = moved.toJSON() as JsonNode;
+    const itemJson: JsonNode = item.toJSON();
     const [task] = collectTasks({ type: "doc", content: [{ type: "taskList", content: [itemJson] }] }, !!person);
-    const cells: Record<string, unknown> = { [title.id]: task.title.slice(0, TITLE_MAX) };
-    const rule = doneRule(db.fields, db.settings as never);
+    const cells: Row["cells"] = { [title.id]: task.title.slice(0, TITLE_MAX) };
+    const rule = doneRule(db.fields, db.settings);
     if (rule && shown(rule.field) && task.closed) cells[rule.field.id] = rule.field.type === "checkbox" ? true : rule.values[0];
-    const due = shown(dueField(db.fields, db.settings as never));
+    const due = shown(dueField(db.fields, db.settings));
     if (due && task.due) cells[due.id] = task.due;
     const assignee = task.assignees[0];
     if (person && assignee && (await orm.select({ user_id: membersTable.user_id }).from(membersTable).where(and(eq(membersTable.workspace_id, target.workspace_id), eq(membersTable.user_id, assignee))).limit(1)).length) cells[person.id] = [assignee];
-    const row = (await command(user, { action: "row.create", pageId: target.id, cells }, true)) as { id: string };
+    const row = createdRow.parse(await command(user, { action: "row.create", pageId: target.id, cells }, true));
     // Notes and subtasks: the record's document.
     const rest = (itemJson.content || []).slice(itemJson.content?.[0]?.type === "paragraph" ? 1 : 0);
     if (rest.length) await replaceRowDocument(row.id, notesHtml(rest), user.id);
@@ -325,15 +332,18 @@ export async function moveMyTask(user: Identity, raw: unknown, afterCommit: (() 
   const { fields, settings } = await databaseOf(db.id);
   const hidden = await hiddenFieldsFor(user, db, fields);
   const shown = (f: Field | undefined) => (f && !hidden.has(f.id) ? f : undefined);
-  const cells = (typeof row.cells === "string" ? JSON.parse(row.cells) : row.cells) as Record<string, unknown>;
+  const encoded = z.string().safeParse(row.cells);
+  const cells: Row["cells"] = encoded.success ? JSON.parse(encoded.data) : row.cells;
   const title = shown(fields[0]) ? cellText(cells[fields[0].id]).replace(/\s+/g, " ").trim() : "";
-  const dueProp = shown(dueField(fields, settings as never));
-  const due = dueProp && typeof cells[dueProp.id] === "string" && /^\d{4}-\d{2}-\d{2}/.test(String(cells[dueProp.id])) ? String(cells[dueProp.id]).slice(0, 10) : null;
-  const rule = doneRule(fields, settings as never);
+  const dueProp = shown(dueField(fields, settings));
+  const date = dueProp && z.string().safeParse(cells[dueProp.id]).data;
+  const due = date && /^\d{4}-\d{2}-\d{2}/.test(date) ? date.slice(0, 10) : null;
+  const rule = doneRule(fields, settings);
   const done = !!rule && !!shown(rule.field) && isDone(rule, cells);
   const personProp = shown(fields.find((f) => f.type === "person"));
   const value = personProp ? cells[personProp.id] : undefined;
-  const firstPerson = (Array.isArray(value) ? value : [value]).find((v): v is string => typeof v === "string" && !!v);
+  const people: readonly unknown[] = Array.isArray(value) ? value : [value];
+  const firstPerson = people.find((v): v is string => !!v && z.string().safeParse(v).success);
   const assignee = firstPerson
     ? ((
         await orm
@@ -345,9 +355,9 @@ export async function moveMyTask(user: Identity, raw: unknown, afterCommit: (() 
       )[0])
     : null;
   const blockId = newBlockId();
-  const json = taskItemJson(title ? [{ type: "text", text: title }] : [], { due, assignee }) as JsonNode;
-  json.attrs = { ...json.attrs, blockId, ...(done ? taskStatusAttrs({ checked: false }, "done") : {}) };
-  await rewrite(user, target, null, (doc) => appendTask(doc, doc.type.schema, json as never), afterCommit);
+  const json = taskItemJson(title ? [{ type: "text", text: title }] : [], { due, assignee });
+  json.attrs = { ...json.attrs, blockId, ...(done && statusAttrs("done")) };
+  await rewrite(user, target, null, (doc) => appendTask(doc, doc.type.schema, json), afterCommit);
   await command(user, { action: "row.delete", pageId: db.id, rowId: row.id }, true);
   return {
     target: { id: target.id, kind: "document" as const, title: target.title },
@@ -356,7 +366,7 @@ export async function moveMyTask(user: Identity, raw: unknown, afterCommit: (() 
 }
 
 // "Rückgängig": out of the destination, the original back.
-export async function undoMoveMyTask(user: Identity, raw: unknown, afterCommit: (() => unknown)[], command: CommandRunner) {
+export async function undoMoveMyTask(user: Identity, raw: Parameters<CommandRunner>[1], afterCommit: (() => void)[], command: CommandRunner) {
   const { from, to } = taskMoveUndoInput.parse(raw);
   if (to.kind === "task") {
     const page = await writableTaskDocument(user, to.pageId, null);

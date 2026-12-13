@@ -1,3 +1,4 @@
+import { errorMessage } from "@/modules/platform/error-message";
 import { ensureLocal } from "@/modules/platform/storage";
 import { isPagesName } from "./office-files";
 import { closeSync, openSync, readFileSync, readSync, statSync } from "node:fs";
@@ -12,10 +13,10 @@ import { leaderDuty } from "@/modules/platform/cluster/leader";
 
 const MAX_PDF_BYTES = 50 * 1024 * 1024,
   TIMEOUT = 30000;
-const runtime = globalThis as typeof globalThis & {
+const runtime: typeof globalThis & {
   flowplanFileTextTimer?: ReturnType<typeof setInterval>;
   flowplanFileTextBusy?: boolean;
-};
+} = globalThis;
 
 function withTimeout<T>(promise: Promise<T>, ms = TIMEOUT) {
   let timer: ReturnType<typeof setTimeout>;
@@ -135,7 +136,7 @@ export async function extractPendingFileTexts(limit = 5) {
       status = "error";
       console.error(
         `Text extraction failed for file ${file.id}:`,
-        (error as Error).message,
+        errorMessage(error) || "Unknown error",
       );
     }
     // The file may have been deleted meanwhile; then nothing is stored.
@@ -151,7 +152,9 @@ export async function extractPendingFileTexts(limit = 5) {
 
 export function startFileTextWorker() {
   if (runtime.flowplanFileTextTimer) return;
-  const tick = () => leaderDuty("file-text", round);
+  const tick = () => {
+    leaderDuty("file-text", round).catch((error) => console.error("PDF text extraction failed", error));
+  };
   const round = async () => {
     // Cluster mode: the leader only (modules/platform/cluster/leader.ts).
     if (runtime.flowplanFileTextBusy) return;
@@ -164,7 +167,7 @@ export function startFileTextWorker() {
       runtime.flowplanFileTextBusy = false;
     }
   };
-  runtime.flowplanFileTextTimer = setInterval(() => void tick(), 10000);
+  runtime.flowplanFileTextTimer = setInterval(tick, 10000);
   runtime.flowplanFileTextTimer.unref();
-  void tick();
+  tick();
 }

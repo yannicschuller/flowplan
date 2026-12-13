@@ -14,45 +14,50 @@
 // with it) unless the workflow's setting `untrustedTargets` ("KI und
 // Auslöser-Daten dürfen Empfänger und Ziele bestimmen") allows it – then a
 // warning. Client-safe.
+import { z } from "zod";
+import { isConfigText } from "./node-schema";
 import { AI_TYPES, isTrigger } from "./catalog";
-import { configTexts, innermostLoops, type GraphIssue, type WorkflowGraph } from "./graph";
+import { configTexts, innermostLoops, type GraphIssue, type WorkflowGraph, type WorkflowNode } from "./graph";
 import { parseTemplate, type Path } from "./placeholders";
 
+type TargetSetting = { keys: string[]; what: "recipients" | "target" };
+const hasFields = (value: WorkflowNode["config"][string]): value is WorkflowNode["config"] => z.util.isObject(value) || Array.isArray(value);
+
 // The parts of a trigger's output that come from outside (path prefixes).
-export const UNTRUSTED_TRIGGER_DATA: Record<string, string[][]> = {
-  "trigger.form.submitted": [["answers"], ["record", "fields"], ["record", "title"]],
-  "trigger.webhook": [["body"], ["query"], ["headers"]],
-  "trigger.mail.received": [["mail"]],
-  "trigger.comment.created": [["comment", "text"]],
-};
+export const UNTRUSTED_TRIGGER_DATA = Object.fromEntries<string[][]>([
+  ["trigger.form.submitted", [["answers"], ["record", "fields"], ["record", "title"]]],
+  ["trigger.webhook", [["body"], ["query"], ["headers"]]],
+  ["trigger.mail.received", [["mail"]]],
+  ["trigger.comment.created", [["comment", "text"]]],
+]);
 // Nodes whose record or page output is the one named by these settings.
-const IDENTITY: Record<string, string[]> = {
-  "action.record.create": ["database"],
-  "action.record.update": ["record"],
-  "action.record.template": ["record"],
-  "action.page.create": ["parent"],
-  "action.page.append": ["page"],
-  "action.page.tag": ["page"],
-  "action.page.move": ["page"],
-  "action.task.create": ["page"],
-};
+const IDENTITY = Object.fromEntries<string[]>([
+  ["action.record.create", ["database"]],
+  ["action.record.update", ["record"]],
+  ["action.record.template", ["record"]],
+  ["action.page.create", ["parent"]],
+  ["action.page.append", ["page"]],
+  ["action.page.tag", ["page"]],
+  ["action.page.move", ["page"]],
+  ["action.task.create", ["page"]],
+]);
 // The settings that choose recipients, approvers and targets.
-export const CHOOSING_SETTINGS: Record<string, { keys: string[]; what: "recipients" | "target" }[]> = {
-  "notify.email": [{ keys: ["to"], what: "recipients" }],
-  "notify.person": [{ keys: ["to"], what: "recipients" }],
-  "logic.approval": [{ keys: ["approvers"], what: "recipients" }],
-  "action.task.create": [
+export const CHOOSING_SETTINGS = Object.fromEntries<TargetSetting[]>([
+  ["notify.email", [{ keys: ["to"], what: "recipients" }]],
+  ["notify.person", [{ keys: ["to"], what: "recipients" }]],
+  ["logic.approval", [{ keys: ["approvers"], what: "recipients" }]],
+  ["action.task.create", [
     { keys: ["page"], what: "target" },
     { keys: ["assignee"], what: "recipients" },
-  ],
-  "action.page.append": [{ keys: ["page"], what: "target" }],
-  "action.page.create": [{ keys: ["parent"], what: "target" }],
-  "action.page.move": [{ keys: ["page", "parent"], what: "target" }],
-  "action.page.tag": [{ keys: ["page"], what: "target" }],
-  "action.record.update": [{ keys: ["record"], what: "target" }],
-  "action.record.template": [{ keys: ["record"], what: "target" }],
-  "ai.title": [{ keys: ["record", "page"], what: "target" }],
-};
+  ]],
+  ["action.page.append", [{ keys: ["page"], what: "target" }]],
+  ["action.page.create", [{ keys: ["parent"], what: "target" }]],
+  ["action.page.move", [{ keys: ["page", "parent"], what: "target" }]],
+  ["action.page.tag", [{ keys: ["page"], what: "target" }]],
+  ["action.record.update", [{ keys: ["record"], what: "target" }]],
+  ["action.record.template", [{ keys: ["record"], what: "target" }]],
+  ["ai.title", [{ keys: ["record", "page"], what: "target" }]],
+]);
 
 export type Origin = { nodeId: string; kind: "ai" | "http" | "trigger" };
 
@@ -74,7 +79,7 @@ export function untrustedOrigin(graph: WorkflowGraph, nodeId: string, texts: str
       const outside = UNTRUSTED_TRIGGER_DATA[n.type];
       return outside && (!keys.length || outside.some((prefix) => startsWith(keys, prefix))) ? { nodeId: id, kind: "trigger" } : null;
     }
-    const config = n.config as Record<string, unknown>;
+    const config = n.config;
     const target = () => (IDENTITY[n.type] || []).flatMap((k) => configTexts(config[k]));
     // One property of a record a node wrote: that value (and which record).
     const field = (n.type === "action.record.create" || n.type === "action.record.update") && keys[0] === "record" && keys[1] === "fields" && keys.length > 2 ? keys[2] : null;
@@ -82,14 +87,19 @@ export function untrustedOrigin(graph: WorkflowGraph, nodeId: string, texts: str
     const key = `${id}:${scope}`;
     if (seen.has(key)) return null;
     seen.add(key);
-    const values = (config.values as Record<string, unknown>) || {};
+    if (scope === "id") return fromTexts(target(), id);
+    if (field === null) return fromTexts(configTexts(config), id);
+    const values = config.values || {};
     // A property the update leaves as it is on the triggering record: what the trigger brought.
-    if (field !== null && n.type === "action.record.update" && !String(config.record || "").trim() && !(field in values)) {
-      const o = fromPath({ root: "$trigger", keys }, id);
-      if (o) return o;
+    if (n.type === "action.record.update" && !String(config.record || "").trim()) {
+      if (!hasFields(values)) throw new TypeError("Invalid record values");
+      if (!(field in values)) {
+        const o = fromPath({ root: "$trigger", keys }, id);
+        if (o) return o;
+      }
     }
-    const texts = scope === "id" ? target() : field !== null ? [...configTexts(values[field]), ...target()] : configTexts(config);
-    return fromTexts(texts, id);
+    const cell = hasFields(values) ? values[field] : undefined;
+    return fromTexts([...configTexts(cell), ...target()], id);
   };
   const fromPath = (p: Path, at: string): Origin | null => {
     const keys = p.keys.map(String);
@@ -118,7 +128,7 @@ export function untrustedOrigin(graph: WorkflowGraph, nodeId: string, texts: str
         continue;
       }
       for (const s of segments) {
-        if (typeof s === "string") continue;
+        if (isConfigText(s)) continue;
         for (const p of [s.path, ...s.filters.flatMap((f) => f.args.flatMap((a) => (a.kind === "path" ? [a.value] : [])))]) {
           const o = fromPath(p, at);
           if (o) return o;
@@ -131,10 +141,13 @@ export function untrustedOrigin(graph: WorkflowGraph, nodeId: string, texts: str
 }
 
 // The texts of a setting: strings, list entries, and `{ value }` entries.
-function settingTexts(value: unknown): string[] {
-  if (typeof value === "string") return [value];
-  if (Array.isArray(value)) return value.flatMap((x) => (typeof x === "string" ? [x] : typeof (x as { value?: unknown })?.value === "string" ? [String((x as { value: string }).value)] : []));
-  return [];
+function settingTexts(value: WorkflowNode["config"][string]): string[] {
+  if (isConfigText(value)) return [value];
+  if (!Array.isArray(value)) return [];
+  return value.flatMap((entry: WorkflowNode["config"][string]) => {
+    if (isConfigText(entry)) return [entry];
+    return hasFields(entry) && isConfigText(entry.value) ? [entry.value] : [];
+  });
 }
 
 // The check's findings: per node and kind, an error – or a warning when
@@ -148,7 +161,7 @@ export function untrustedTargetIssues(graph: WorkflowGraph): GraphIssue[] {
   for (const n of graph.nodes) {
     if (n.disabled) continue;
     for (const { keys, what } of CHOOSING_SETTINGS[n.type] || []) {
-      const texts = keys.flatMap((k) => settingTexts((n.config as Record<string, unknown>)[k]));
+      const texts = keys.flatMap((k) => settingTexts(n.config[k]));
       const origin =
         untrustedOrigin(graph, n.id, texts) ?? (formTrigger && what === "recipients" && texts.some((t) => t.startsWith("field:")) ? { nodeId: formTrigger.id, kind: "trigger" as const } : null);
       if (!origin) continue;
@@ -162,10 +175,14 @@ export function untrustedTargetIssues(graph: WorkflowGraph): GraphIssue[] {
 // An e-mail recipient entry whose address is not written in the node: a
 // placeholder or a property of the triggering record (the instance switch
 // `externalMailDynamic`, modules/platform/limits.ts, ./nodes/notify.ts).
-export const dynamicMailEntry = (entry: unknown) => typeof entry === "string" && (entry.includes("{{") || entry.startsWith("field:"));
+export const dynamicMailEntry = (entry: WorkflowNode["config"][string]) => isConfigText(entry) && (entry.includes("{{") || entry.startsWith("field:"));
 // Whether a graph mails addresses that are not written in it.
-export const mailsDynamically = (graph: { nodes: { type: string; disabled?: boolean; config: Record<string, unknown> }[] }) =>
-  graph.nodes.some((n) => n.type === "notify.email" && !n.disabled && ((n.config.to as unknown[]) || []).some(dynamicMailEntry));
+export const mailsDynamically = (graph: { nodes: { type: string; disabled?: boolean; config: WorkflowNode["config"] }[] }) =>
+  graph.nodes.some((n) => {
+    if (n.type !== "notify.email" || n.disabled || !n.config.to) return false;
+    if (!Array.isArray(n.config.to)) throw new TypeError("Invalid mail recipients");
+    return n.config.to.some(dynamicMailEntry);
+  });
 
 // Whether a graph lets outside data choose recipients or targets – the
 // active version of a workflow activated before the check knew it keeps

@@ -60,10 +60,10 @@ export function renderTypst(source: string, line: (n: number) => string = (n) =>
   const result = queue.then(async () => {
     const { compiler, renderer } = await load();
     compiler.addSource("/main.typ", PAGE + source);
-    const compiled = (await compiler.compile({ mainFilePath: "/main.typ", diagnostics: "full" })) as {
+    const compiled: {
       result?: Uint8Array;
       diagnostics?: Diagnostic[];
-    };
+    } = (await compiler.compile({ mainFilePath: "/main.typ", diagnostics: "full" }));
     if (!compiled.result) throw new Error(typstError(compiled.diagnostics, line) || "Typst");
     return renderer.runWithSession(async (session) => {
       renderer.manipulateData({ renderSession: session, action: "reset", data: compiled.result! });

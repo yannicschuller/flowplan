@@ -107,7 +107,7 @@ export const AI_FEATURES = [
 ] as const;
 
 export type AiFeature = (typeof AI_FEATURES)[number]["id"];
-export const AI_FEATURE_IDS = AI_FEATURES.map((f) => f.id) as AiFeature[];
+export const AI_FEATURE_IDS = AI_FEATURES.map((f) => f.id);
 // Features newer than a stored choice: while not set themselves, they take
 // the switch of an older one – who turned the writing assistant off has
 // title suggestions off too.
@@ -117,7 +117,7 @@ export function withFeatureDefaults<T extends Partial<Record<AiFeature, boolean>
   for (const [id, from] of Object.entries(FEATURE_DEFAULTS) as [AiFeature, AiFeature][])
     if (!stored || !(id in stored)) {
       if (features[from] === undefined) delete next[id];
-      else (next as Record<AiFeature, boolean>)[id] = features[from] as boolean;
+      else (next as Record<AiFeature, boolean>)[id] = features[from];
     }
   return next;
 }

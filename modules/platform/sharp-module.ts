@@ -14,14 +14,17 @@ export function setUpSharp(sharp: Pick<Sharp, "cache" | "concurrency">) {
     sharp.concurrency(1);
   } catch {}
 }
+async function loadSharp() {
+  let m;
+  try {
+    m = await import("sharp");
+  } catch {
+    return null;
+  }
+  const sharp = m.default ?? m;
+  setUpSharp(sharp);
+  return sharp;
+}
 export function sharpModule(): Promise<Sharp | null> {
-  loaded ??= import("sharp").then(
-    (m) => {
-      const sharp = m.default ?? (m as unknown as Sharp);
-      setUpSharp(sharp);
-      return sharp;
-    },
-    () => null,
-  );
-  return loaded;
+  return (loaded ??= loadSharp());
 }

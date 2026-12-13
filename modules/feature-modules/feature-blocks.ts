@@ -41,7 +41,7 @@ export type FeatureBlock = BlockCore & {
   content?: { one: Text; other: Text };
 };
 
-export const GROUP_TEXTS: Record<FeatureGroup, { title: Text; description: Text }> = {
+export const GROUP_TEXTS = {
   writing: {
     title: { de: "Schreiben", en: "Writing" },
     description: { de: "Seiten, Handschrift, PDFs und Zeichnungen.", en: "Pages, handwriting, PDFs and drawings." },
@@ -62,11 +62,12 @@ export const GROUP_TEXTS: Record<FeatureGroup, { title: Text; description: Text 
     title: { de: "Teilen & Erweitern", en: "Sharing & extending" },
     description: { de: "Veröffentlichen, automatisieren, erweitern und KI.", en: "Publishing, automating, extending and AI." },
   },
-};
+} satisfies Record<FeatureGroup, { title: Text; description: Text }>;
 
 // Picture, sentence and count of each block; ids, groups, names and
 // requirements are in modules/feature-modules/feature-block-graph.ts.
-const BLOCK_DETAILS: Record<BlockId, Pick<FeatureBlock, "icon" | "description" | "content">> = {
+type BlockDetails = { [Id in BlockId]: Pick<FeatureBlock, "icon" | "description" | "content"> };
+const BLOCK_DETAILS: BlockDetails = {
   // ---- Writing
   documents: {
     icon: "FileText",
@@ -190,7 +191,7 @@ const BLOCK_DETAILS: Record<BlockId, Pick<FeatureBlock, "icon" | "description" |
 
 export const FEATURE_BLOCKS: readonly FeatureBlock[] = BLOCK_CORE.map(({ id, group, fixed, requires, label }) => {
   const { icon, description, content } = BLOCK_DETAILS[id];
-  return { id, group, ...(fixed ? { fixed } : {}), icon, requires, label, description, ...(content ? { content } : {}) };
+  return { id, group, ...(!!fixed && { fixed }), icon, requires, label, description, ...(!!content && { content }) };
 });
 
 const byId = new Map<string, FeatureBlock>(FEATURE_BLOCKS.map((b) => [b.id, b]));

@@ -16,6 +16,7 @@ import { rowTemplatesTable } from "@/modules/platform/db-schema/row-templates";
 import { rowsTable } from "@/modules/platform/db-schema/rows";
 import { spacesTable } from "@/modules/platform/db-schema/spaces";
 import { usersTable } from "@/modules/platform/db-schema/users";
+import type { CommandRunner } from "@/modules/platform/command-runner";
 import { HttpError } from "@/modules/platform/http-error";
 import { pageRole } from "@/modules/workspaces/permissions";
 import { hiddenRowIds } from "@/modules/record-access/row-access";
@@ -24,9 +25,9 @@ import { contentLocale } from "@/modules/platform/content-locale";
 import { localeTag } from "@/modules/i18n/i18n";
 import { browserZone, Temporal, validZone } from "@/modules/shared/date-values";
 import { cellText } from "@/modules/shared/cell-text";
-import { isEmptyValue } from "@/modules/database-model/empty-value";
+import { isCellText, isEmptyValue } from "@/modules/database-model/empty-value";
 import { publicHiddenFieldIds } from "@/modules/record-access/field-access";
-import type { RowTemplate } from "./row-documents";
+import { selectedRowTemplate, type RowTemplate } from "./row-documents";
 import { ensureRowDocument, replaceRowDocument } from "@/modules/document-model/row-document";
 import { requireRow } from "@/modules/record-access/require-row";
 import {
@@ -46,11 +47,11 @@ import {
 } from "@/modules/database-model/record-placeholders";
 import type { Field, Identity, Page, Row } from "@/modules/shared/types";
 
-type Cells = Record<string, unknown>;
+type Cells = Row["cells"];
 const applyModeSchema = z.enum(APPLY_MODES).default("empty");
 
-const fieldsOf = async (pageId: string) =>
-  JSON.parse((await orm.select({ fields: databasesTable.fields }).from(databasesTable).where(eq(databasesTable.page_id, pageId)).limit(1))[0]?.fields || "[]") as Field[];
+const fieldsOf = async (pageId: string): Promise<Field[]> =>
+  JSON.parse((await orm.select({ fields: databasesTable.fields }).from(databasesTable).where(eq(databasesTable.page_id, pageId)).limit(1))[0]?.fields || "[]");
 
 /* ---------- Storing and editing templates ---------- */
 
@@ -64,7 +65,7 @@ function showTemplatePlaceholders(html: string, cells: Cells, fields: Field[]) {
 
 // A template as a draft record to edit (row.create with rawTemplate).
 export function rawTemplate(template: RowTemplate, fields: Field[]) {
-  const shown = showTemplatePlaceholders(template.html, JSON.parse(template.cells) as Cells, fields);
+  const shown = showTemplatePlaceholders(template.html, JSON.parse(template.cells), fields);
   return { html: shown.html, cells: JSON.stringify(shown.cells) };
 }
 
@@ -78,7 +79,7 @@ export async function storeTemplateNames(pageId: string, fields: Field[]) {
     .where(eq(rowTemplatesTable.page_id, pageId))) {
     if (!t.html.includes("{{") && !t.cells.includes("{{")) continue;
     const html = mapHtmlPlaceholders(t.html, store);
-    const cells = JSON.stringify(mapTextCells(JSON.parse(t.cells) as Cells, fields, (text) => mapPlaceholders(text, store)));
+    const cells = JSON.stringify(mapTextCells(JSON.parse(t.cells), fields, (text) => mapPlaceholders(text, store)));
     if (html !== t.html || cells !== t.cells) await orm.update(rowTemplatesTable).set({ html, cells }).where(eq(rowTemplatesTable.id, t.id));
   }
 }
@@ -187,7 +188,7 @@ export function builtinValue(builtin: Builtin, values: BuiltinValues, fmt: Place
 }
 
 function placeholderResolver(page: Page, fields: Field[], record: PlaceholderRecord, actor: Identity | null, tz: string, space: string, fmt: PlaceholderFormat) {
-  const row = { ...record, number: record.number ?? null } as Row;
+  const row: Row = { position: 0, version: 0, ...record, number: record.number ?? null };
   const values = computedCells(row, fields);
   const blank = publicHiddenFieldIds(fields);
   const builtins: BuiltinValues = {
@@ -215,10 +216,12 @@ function placeholderResolver(page: Page, fields: Field[], record: PlaceholderRec
 // Text properties from a template with their placeholders filled.
 function fillCells(cells: Cells, keys: Set<string>, fields: Field[], resolve: (key: string) => string | undefined) {
   const next = { ...cells };
-  for (const f of fields)
-    if (keys.has(f.id) && f.type === "text" && typeof next[f.id] === "string")
+  for (const f of fields) {
+    if (!keys.has(f.id) || f.type !== "text") continue;
+    const text = next[f.id];
+    if (isCellText(text))
       next[f.id] = mapPlaceholders(
-        next[f.id] as string,
+        text,
         isFormattedText(f, fields)
           ? (key) => {
               const value = resolve(key);
@@ -226,6 +229,7 @@ function fillCells(cells: Cells, keys: Set<string>, fields: Field[], resolve: (k
             }
           : resolve,
       );
+  }
   return next;
 }
 
@@ -237,10 +241,10 @@ function fillCells(cells: Cells, keys: Set<string>, fields: Field[], resolve: (k
 export async function fillNewRecord(input: { page: Page; rowId: string; template: RowTemplate; actor: Identity | null; zone?: string }) {
   const fields = await fieldsOf(input.page.id);
   // Raw: read as a Row.
-  const raw = await one<Row & { cells: string }>("SELECT * FROM rows WHERE id=?", input.rowId);
+  const raw = await one<Omit<Row, "cells"> & { cells: string }>("SELECT * FROM rows WHERE id=?", input.rowId);
   if (!raw) return input.template.html;
-  const cells = JSON.parse(raw.cells) as Cells;
-  const fromTemplate = JSON.parse(input.template.cells) as Cells;
+  const cells: Cells = JSON.parse(raw.cells);
+  const fromTemplate: Cells = JSON.parse(input.template.cells);
   const keys = new Set(Object.keys(fromTemplate).filter((k) => cells[k] === fromTemplate[k]));
   const record = { ...raw, cells };
   const filled = await withPlaceholders(input.page, fields, record, input.actor, input.zone, (resolve) => fillCells(cells, keys, fields, resolve));
@@ -295,14 +299,14 @@ export async function applyTemplate(input: {
   actor: Identity | null;
   mode: ApplyMode;
   zone?: string;
-  keep?: (field: Field, value: unknown) => unknown | undefined;
+  keep?: (field: Field, value: Cells[string]) => Cells[string] | Promise<Cells[string]>;
   snapshotId?: string;
   strict?: boolean;
 }): Promise<ApplyResult> {
   const { page, row, template } = input;
   const fields = await fieldsOf(page.id);
-  const current = (typeof row.cells === "string" ? JSON.parse(row.cells) : row.cells) as Cells;
-  const fromTemplate = JSON.parse(template.cells) as Cells;
+  const current: Cells = isCellText(row.cells) ? JSON.parse(row.cells) : row.cells;
+  const fromTemplate: Cells = JSON.parse(template.cells);
   let patch: Cells = {};
   for (const [key, value] of Object.entries(fromTemplate)) {
     const field = fields.find((f) => f.id === key);
@@ -345,22 +349,14 @@ const applyCommandSchema = z.object({
   // The version of the previous text, so "Undo" can bring it back.
   snapshotId: z.uuid().optional(),
 });
-async function templateForApply(pageId: string, templateId: string) {
-  // The old row type: a stored record template has its page and is_default (DEFAULT 0).
-  const [template] = (await orm
-    .select()
-    .from(rowTemplatesTable)
-    .where(and(eq(rowTemplatesTable.id, templateId), eq(rowTemplatesTable.page_id, pageId)))
-    .limit(1)) as RowTemplate[];
-  if (!template) throw new HttpError(404, "Datensatzvorlage nicht gefunden.");
-  return template;
-}
-export async function prepareManualApply(user: Identity, pageId: string, body: unknown) {
+export async function prepareManualApply(user: Identity, pageId: string, body: Parameters<CommandRunner>[1]) {
   const input = applyCommandSchema.parse(body);
   if (input.snapshotId && (await orm.select({ one: sql`1` }).from(rowSnapshotsTable).where(eq(rowSnapshotsTable.id, input.snapshotId)).limit(1)).length)
     throw new HttpError(409, "Diese Kennung ist bereits vergeben.");
   const { page, row } = await requireRow(user, pageId, input.rowId, true);
-  return { input, page, row, template: await templateForApply(page.id, input.templateId) };
+  const template = await selectedRowTemplate(page.id, input.templateId);
+  if (!template) throw new HttpError(404, "Datensatzvorlage nicht gefunden.");
+  return { input, page, row, template };
 }
 
 // Recorded in the audit log with the template's name.

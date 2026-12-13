@@ -3,13 +3,13 @@
 // of which must hold. A query that needs more (OR, NOT, groups, other keys,
 // words, properties, a parse error) has no simple view: the editor then
 // shows it only under "Erweitert" and leaves the stored text as it is.
-import { isGroup, parseQuery, queryText, type Cond, type CondType } from "./collection-query";
+import { isGroup, parseQuery, queryText, type CondType } from "./collection-query";
 
 export const SIMPLE_KINDS = ["tag", "in", "type", "updated", "creator"] as const satisfies readonly CondType[];
 export type SimpleKind = (typeof SIMPLE_KINDS)[number];
 export type SimpleCond = { type: SimpleKind; value: string };
 
-const isSimpleKind = (type: string): type is SimpleKind => (SIMPLE_KINDS as readonly string[]).includes(type);
+const isSimpleKind = (type: string): type is SimpleKind => SIMPLE_KINDS.some((entry) => entry === type);
 
 // The simple conditions of a query, or null when the simple view cannot
 // show it. An empty query is no condition at all ([]).
@@ -24,7 +24,7 @@ export function simpleConditions(input: string): SimpleCond[] | null {
   const out: SimpleCond[] = [];
   for (const item of items) {
     if (isGroup(item)) return null;
-    const cond = item as Cond;
+    const cond = item;
     if (cond.not || cond.quoted || !isSimpleKind(cond.type) || !cond.value.trim()) return null;
     out.push({ type: cond.type, value: cond.value });
   }
@@ -52,7 +52,7 @@ export const removeSimple = (conds: SimpleCond[], index: number) => conds.filter
 
 // How the editor starts: the stored text unchanged, its simple view (null:
 // none) and whether "Erweitert" opens with it.
-export function editorStart(query: string): { text: string; simple: SimpleCond[] | null; advanced: boolean } {
+export function editorStart(query: string) {
   const simple = simpleConditions(query);
   return { text: query, simple, advanced: simple === null };
 }

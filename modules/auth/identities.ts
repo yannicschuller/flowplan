@@ -204,7 +204,7 @@ export async function linkCandidate(email: string) {
   const address = email.trim();
   if (!address) return null;
   const u = usersTable, a = localAccountsTable, p = passkeysTable, l = ldapAccountsTable;
-  const rows = (await orm
+  const rows = await orm
     .selectDistinct({ id: u.id, disabled: u.disabled, disabled_reason: u.disabled_reason })
     .from(u)
     .leftJoin(a, eq(a.user_id, u.id))
@@ -226,6 +226,8 @@ export async function linkCandidate(email: string) {
           ),
         ),
       ),
-    )) as { id: string; disabled: number; disabled_reason: string | null }[];
-  return rows.length === 1 && !lockedOut(rows[0]) ? rows[0].id : null;
+    );
+  if (rows.length !== 1) return null;
+  const [candidate] = rows;
+  return lockedOut({ disabled: candidate.disabled ?? 0, disabled_reason: candidate.disabled_reason }) ? null : candidate.id;
 }

@@ -1,4 +1,6 @@
 import { test, expect } from "@playwright/test";
+import { createdResult } from "../helpers/created-result";
+import { namedBootstrapEntry } from "../helpers/bootstrap-result";
 
 // Databases of the same title in two spaces (#520): the relation's
 // "Verknüpfte Datenbank" groups them by space, the chosen one names its
@@ -11,15 +13,15 @@ test("same-named databases in two spaces are told apart in the pickers", async (
   const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
   await page.request.post("/api/auth/demo", { headers: { origin } });
   const boot = await (await page.request.get("/api/bootstrap")).json();
-  const command = async (data: Record<string, unknown>) => {
+  const command = async <Input extends { action: string }>(data: Input) => {
     const response = await page.request.post("/api/command", { headers: { origin }, data });
     expect(response.ok(), await response.text()).toBe(true);
     return response.json();
   };
   const stamp = Date.now();
-  const home = boot.spaces[0] as { id: string; name: string };
+  const home = namedBootstrapEntry(boot.spaces[0]);
   const family = `Familie ${stamp}`;
-  const familyId = (await command({ action: "space.create", workspaceId: boot.workspace.id, name: family, private: false })).id as string;
+  const familyId = createdResult(await command({ action: "space.create", workspaceId: boot.workspace.id, name: family, private: false })).id;
   const create = (spaceId: string, title: string) => command({ action: "page.create", workspaceId: boot.workspace.id, spaceId, title, kind: "database" });
   const source = await create(home.id, `Projekte ${stamp}`);
   const mine = await create(home.id, `Notes ${stamp}`);
@@ -33,8 +35,8 @@ test("same-named databases in two spaces are told apart in the pickers", async (
   await property.getByLabel("Eigenschaftstyp", { exact: true }).selectOption("relation");
   const linked = property.getByLabel("Verknüpfte Datenbank", { exact: true });
   const groupOf = (id: string) =>
-    linked.evaluate((el, value) => {
-      const option = [...(el as HTMLSelectElement).options].find((o) => o.value === value);
+    linked.evaluate((el: HTMLSelectElement, value) => {
+      const option = [...el.options].find((o) => o.value === value);
       return { group: option?.parentElement instanceof HTMLOptGroupElement ? option.parentElement.label : null, text: option?.textContent };
     }, id);
   expect(await groupOf(mine.id)).toEqual({ group: home.name, text: `Notes ${stamp}` });

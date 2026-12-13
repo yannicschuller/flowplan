@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { createdResult } from "../helpers/created-result";
 
 // A workflow's dry run in the English interface (#849): the step's error,
 // stored in German by the server, shows in English in the test bar and in
@@ -11,7 +12,7 @@ async function signIn(page: Page) {
   await page.context().addCookies([{ name: "flowplan-lang", value: "en", url: origin }]);
   await page.request.post("/api/auth/demo", { headers: { origin } });
   const boot = await (await page.request.get("/api/bootstrap")).json();
-  const command = async (data: Record<string, unknown>) => {
+  const command = async <Input extends { action: string }>(data: Input) => {
     const response = await page.request.post("/api/command", { headers: { origin }, data });
     expect(response.ok(), await response.text()).toBe(true);
     return response.json();
@@ -32,7 +33,7 @@ test("a dry run's errors are English in the English interface", async ({ page },
   const tag = Date.now();
 
   // 1. A page from the trigger's input that does not exist: "Page not found."
-  const missing = (await command({ action: "page.create", ...where, title: `Missing page ${tag}`, kind: "workflow" })).id as string;
+  const missing = createdResult(await command({ action: "page.create", ...where, title: `Missing page ${tag}`, kind: "workflow" })).id;
   await command({
     action: "workflow.draft",
     pageId: missing,
@@ -59,8 +60,8 @@ test("a dry run's errors are English in the English interface", async ({ page },
   await expect(page.locator("body")).not.toContainText("Seite nicht gefunden");
 
   // 2. A page from the trigger's example data: what to pick instead.
-  const brief = (await command({ action: "page.create", ...where, title: `Brief ${tag}`, kind: "document" })).id as string;
-  const sample = (await command({ action: "page.create", ...where, title: `Example data ${tag}`, kind: "workflow" })).id as string;
+  const brief = createdResult(await command({ action: "page.create", ...where, title: `Brief ${tag}`, kind: "document" })).id;
+  const sample = createdResult(await command({ action: "page.create", ...where, title: `Example data ${tag}`, kind: "workflow" })).id;
   await command({
     action: "workflow.draft",
     pageId: sample,

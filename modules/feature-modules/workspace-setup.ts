@@ -1,3 +1,4 @@
+import type { CommandRunner } from "@/modules/platform/command-runner";
 import { z } from "zod";
 import { FEATURE_MODULES, type FeatureModule } from "@/modules/instance/feature-modules";
 import { withDependents } from "./feature-block-graph";
@@ -56,7 +57,20 @@ export const workspaceSetupSchema = z
   .strict();
 export type WorkspaceSetup = z.infer<typeof workspaceSetupSchema>;
 
-export type SetupStep = { step: SetupStepName; body: Record<string, unknown> };
+type WorkspaceUpdate = Pick<WorkspaceSetup, "icon" | "library" | "hidden">;
+type SetupCommand = WorkspaceUpdate & {
+  action: "space.update" | "space.create" | "workspace.modules" | "workspace.update" | "workspace.theme" | "inviteLink.create" | "member.invite";
+  workspaceId?: string;
+  spaceId?: string;
+  name?: string;
+  turnOff?: FeatureModule[];
+  turnOn?: FeatureModule[];
+  theme?: { accent: string };
+  role?: z.infer<typeof role>;
+  expires?: "7d";
+  email?: string;
+};
+export type SetupStep = { step: SetupStepName; body: SetupCommand };
 export type SetupStepName = "spaces" | "modules" | "workspace" | "look" | "inviteLink" | "invites";
 
 // The commands that apply a setup to the new workspace `workspaceId`,
@@ -75,7 +89,7 @@ export function setupSteps(workspaceId: string, spaceId: string, setup: Workspac
     const on = FEATURE_MODULES.filter((m: FeatureModule) => !off.includes(m));
     steps.push({ step: "modules", body: { action: "workspace.modules", workspaceId, turnOff: off, turnOn: on } });
   }
-  const update: Record<string, unknown> = {};
+  const update: WorkspaceUpdate = {};
   if (setup.icon) update.icon = setup.icon;
   if (setup.library !== undefined || setup.hidden !== undefined) {
     update.library = setup.library ?? false;
@@ -93,19 +107,25 @@ export function setupSteps(workspaceId: string, spaceId: string, setup: Workspac
 export type SetupResult = { id: string; inviteLink?: string };
 // Creates the workspace and runs the steps (modules/api/api.ts: `run` is a command
 // inside the caller's transaction, which rolls back on any error).
+const inviteResult = z.custom<{ url?: unknown }>((value) => Object(value) === value);
+const inviteUrl = z.string();
 export async function applyWorkspaceSetup(
   io: {
     create: () => Promise<string>;
     firstSpace: (workspaceId: string) => Promise<string>;
-    run: (body: Record<string, unknown>) => Promise<unknown>;
+    run: (body: SetupCommand) => ReturnType<CommandRunner>;
   },
   setup: WorkspaceSetup,
 ): Promise<SetupResult> {
   const id = await io.create();
   const result: SetupResult = { id };
   for (const { step, body } of setupSteps(id, await io.firstSpace(id), setup)) {
-    const value = (await io.run(body)) as { url?: unknown } | undefined;
-    if (step === "inviteLink" && typeof value?.url === "string") result.inviteLink = value.url;
+    const value = await io.run(body);
+    if (step === "inviteLink") {
+      const reply = inviteResult.safeParse(value);
+      const url = inviteUrl.safeParse(reply.data?.url);
+      if (url.success) result.inviteLink = url.data;
+    }
   }
   return result;
 }

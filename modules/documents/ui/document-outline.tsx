@@ -8,7 +8,9 @@
 // open text comments in the margin)
 // the list gives way: its button opens it as a popover that closes again
 // on a heading, Escape or a click elsewhere (useOutline).
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useMediaQuery } from "@/modules/ui/ui/use-media-query";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { useLayoutSync } from "@/modules/ui/ui/effects";
 import type { Editor } from "@tiptap/react";
 import { ArrowsInLineVertical, ArrowsOutLineVertical, Link as LinkIcon, TreeView, X } from "@phosphor-icons/react";
 import { setAllFolded } from "@/modules/editor-kit/heading-folds-plugin";
@@ -47,24 +49,19 @@ export const outlineFits = (column: number) => column >= OUTLINE_SIDE_MIN;
 // Whether the list must give way (a popover instead of a list beside the
 // text), for the page of the element `anchor` is in. False until measured.
 export function useOutlineNarrow(anchor: HTMLElement | null) {
-  const [narrow, setNarrow] = useState(false);
-  useLayoutEffect(() => {
+  const [columnNarrow, setColumnNarrow] = useState<boolean | null>(false);
+  const windowNarrow = useMediaQuery(anchor && columnNarrow === null ? `(max-width: ${OUTLINE_WINDOW_MIN - 1}px)` : null, "immediate");
+  useLayoutSync(() => {
     if (!anchor) return;
-    const column = anchor.closest(".main") ? anchor.closest<HTMLElement>(".page-content") : null;
-    if (column && typeof ResizeObserver !== "undefined") {
-      const measure = () => setNarrow(!outlineFits(column.getBoundingClientRect().width));
-      measure();
-      const observer = new ResizeObserver(measure);
-      observer.observe(column);
-      return () => observer.disconnect();
-    }
-    const media = matchMedia(`(max-width: ${OUTLINE_WINDOW_MIN - 1}px)`);
-    const update = () => setNarrow(media.matches);
-    update();
-    media.addEventListener("change", update);
-    return () => media.removeEventListener("change", update);
+    const column = window.ResizeObserver && anchor.closest(".main") ? anchor.closest<HTMLElement>(".page-content") : null;
+    const measure = () => setColumnNarrow(column ? !outlineFits(column.getBoundingClientRect().width) : null);
+    measure();
+    if (!column) return;
+    const observer = new window.ResizeObserver(measure);
+    observer.observe(column);
+    return () => observer.disconnect();
   }, [anchor]);
-  return narrow;
+  return columnNarrow ?? windowNarrow;
 }
 
 // Open beside the text (remembered) or, where it gives way, as a popover
@@ -98,7 +95,7 @@ export function useOutline(giveWay = false) {
 // The popover's place: below its button, right-aligned with it (window
 // coordinates for the fixed list; CSS keeps phones at the bottom edge).
 function usePopoverPlace(nav: HTMLElement | null, button: HTMLElement | null | undefined) {
-  useLayoutEffect(() => {
+  useLayoutSync(() => {
     if (!nav || !button) return;
     let frame = 0;
     const set = () => {
@@ -193,7 +190,7 @@ export function DocumentOutline({
     // Two frames: the current heading is marked in the first one.
     let frame = requestAnimationFrame(() => {
       frame = requestAnimationFrame(() =>
-        (nav.querySelector<HTMLElement>('li button[aria-current="location"]') || nav.querySelector<HTMLElement>("li > button") || nav.querySelector<HTMLElement>("button"))?.focus({ preventScroll: true }),
+        (nav.querySelector<HTMLElement>('li button[aria-current="location"]') || nav.querySelector<HTMLElement>("li > button") || nav.querySelector("button"))?.focus({ preventScroll: true }),
       );
     });
     const key = (e: KeyboardEvent) => {
@@ -271,7 +268,7 @@ export function DocumentOutline({
             }
       }
     >
-      <div className="document-outline-head [position:sticky] -top-fixed-12 z-1 flex items-center justify-between m-[calc(-1_*_theme(--spacing-fixed-12))_0_0] p-[theme(--spacing-fixed-12)_0_theme(--spacing-fixed-6)] [background:var(--bg)]">
+      <div className="document-outline-head position-sticky -top-fixed-12 z-1 flex items-center justify-between m-[calc(-1*theme(--spacing-fixed-12))_0_0] p-[theme(--spacing-fixed-12)_0_theme(--spacing-fixed-6)] [background:var(--bg)]">
         <strong>
           <TreeView aria-hidden /> {t("Inhalt", "Contents")}
         </strong>

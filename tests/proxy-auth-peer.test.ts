@@ -7,6 +7,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import http from "node:http";
 import { connect } from "node:net";
+import { tcpAddress } from "./helpers/tcp-address";
 const config = await import("../modules/auth/proxy-auth-config");
 
 test("a real HTTP server stamps the connection's address and drops a forged value", async () => {
@@ -14,12 +15,14 @@ test("a real HTTP server stamps the connection's address and drops a forged valu
   // Next.js has created its server: the prototype patch reaches it.
   const seen: (string | undefined)[] = [];
   const server = http.createServer((req, res) => {
-    seen.push(req.headers[config.peerHeaderName()!] as string | undefined);
+    const peer = req.headers[config.peerHeaderName()!];
+    if (Array.isArray(peer)) throw new TypeError("Expected one peer address");
+    seen.push(peer);
     res.end("ok");
   });
   const name = config.installPeerStamp(http.Server);
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
-  const { port } = server.address() as { port: number };
+  const { port } = tcpAddress(server.address());
   try {
     // A client that knows the name (it cannot: random per process) still
     // gets the real address.

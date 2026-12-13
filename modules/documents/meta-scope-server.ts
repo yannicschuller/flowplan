@@ -261,7 +261,7 @@ export async function moveForeignMeta(pageIds: string[], target: MoveTarget): Pr
       id: tag.id,
       name: tag.name,
       color: asTag(tag).color,
-      ...(asTag(tag).icon ? { icon: asTag(tag).icon } : {}),
+      ...(!!asTag(tag).icon && { icon: asTag(tag).icon }),
       spaceId: tag.space_id,
       spaceName: await spaceName(tag.space_id),
       pages: tag.n,
@@ -520,7 +520,7 @@ export async function templateDependencies(template: { space_id?: string | null;
       kind: "tag",
       id: key,
       name: cleanTagName(tag.name),
-      ...(tag.color ? { color: asTag({ color: tag.color } as TagRow).color } : {}),
+      ...(!!tag.color && { color: asTag({ color: tag.color } as TagRow).color }),
       ...from,
       pages: tag.records ? 0 : 1,
       records: records.get(foldName(tag.name))?.records ?? 0,
@@ -558,7 +558,7 @@ export async function resolveTemplatePayload(payload: string, items: ForeignMeta
     const name = choice.action === "copy" ? (await copyName(item)) : (mapped?.name ?? item.name);
     if (item.kind === "tag") {
       tagNames.set(foldName(item.name), choice.action === "remove" ? null : name);
-      if (choice.action === "copy") copies.push({ kind: "tag", name, ...(item.color ? { color: item.color } : {}) });
+      if (choice.action === "copy") copies.push({ kind: "tag", name, ...(!!item.color && { color: item.color }) });
     } else {
       const own = data.meta?.properties?.find((p) => foldName(p.name) === foldName(item.name));
       if (data.meta?.properties) {

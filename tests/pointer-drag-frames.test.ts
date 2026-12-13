@@ -17,7 +17,10 @@ function fakeFrames() {
       queue.set(id, callback);
       return id;
     },
-    unschedule: (id: number) => void queue.delete(id),
+    unschedule: (id: number) => {
+      queue.delete(id);
+      return undefined;
+    },
     run() {
       const due = [...queue.values()];
       queue.clear();
@@ -56,11 +59,9 @@ test("frameBatch: one run per frame however often it is asked, a flush runs a wa
 function dom() {
   const window = new Window({ width: 800, height: 600 });
   const frames = fakeFrames();
-  const g = globalThis as Record<string, unknown>;
-  const saved = Object.fromEntries(
-    ["window", "document", "getComputedStyle", "requestAnimationFrame", "cancelAnimationFrame", "HTMLElement", "HTMLTableRowElement", "HTMLTableCellElement"].map((k) => [k, g[k]]),
-  );
-  Object.assign(g, {
+  const keys = ["window", "document", "getComputedStyle", "requestAnimationFrame", "cancelAnimationFrame", "HTMLElement", "HTMLTableRowElement", "HTMLTableCellElement"] as const;
+  const saved = Object.fromEntries(keys.map((key) => [key, globalThis[key]] as const));
+  Object.assign(globalThis, {
     window,
     document: window.document,
     getComputedStyle: window.getComputedStyle.bind(window),
@@ -75,7 +76,7 @@ function dom() {
   card.appendChild(handle);
   window.document.body.appendChild(card);
   let hits = 0;
-  (window.document as unknown as { elementFromPoint: () => unknown }).elementFromPoint = () => {
+  window.document.elementFromPoint = () => {
     hits++;
     return card;
   };
@@ -89,7 +90,7 @@ function dom() {
     pointer,
     hits: () => hits,
     restore: () => {
-      Object.assign(g, saved);
+      Object.assign(globalThis, saved);
       void window.happyDOM.close();
     },
   };
@@ -107,7 +108,7 @@ test("startPointerDrag: onMove and the copy's transform at most once per frame, 
     // Past the threshold: the drag starts and hears of its first point.
     d.pointer("pointermove", 110, 100);
     assert.equal(moves.length, 1);
-    const preview = d.window.document.querySelector(".pointer-drag-preview") as unknown as HTMLElement;
+    const preview = d.window.document.querySelector<typeof d.card>(".pointer-drag-preview");
     assert.ok(preview, "a copy follows the pointer");
     const placed = preview.style.transform;
     // A burst of events within one frame: nothing measured, nothing told.

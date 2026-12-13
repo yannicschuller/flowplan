@@ -20,7 +20,7 @@ function keyName(property: ESTree.Node) {
   return property.key.type === "Literal" ? String(property.key.value) : null
 }
 
-function rootIdentifier(initial: ESTree.Node) {
+function rootIdentifier(initial: ESTree.CallExpression["callee"]) {
   let node = initial
 
   while (node.type === "MemberExpression" || node.type === "CallExpression") {
@@ -30,44 +30,27 @@ function rootIdentifier(initial: ESTree.Node) {
   return node.type === "Identifier" ? node : null
 }
 
-function rootName(initial: ESTree.Node) {
-  return rootIdentifier(initial)?.name ?? null
-}
-
-function importedFromNodeTest(source: SourceCode, identifier: ESTree.Node & { name: string }) {
+function runnerBinding(source: SourceCode, identifier: ESTree.IdentifierReference) {
   for (let scope: Scope | null = source.getScope(identifier); scope !== null; scope = scope.upper) {
     const variable = scope.set.get(identifier.name)
 
-    if (variable) {
-      return variable.defs.some(
-        ({ node, parent }) =>
-          (node.type === "ImportSpecifier" || node.type === "ImportDefaultSpecifier") &&
-          parent?.type === "ImportDeclaration" &&
-          nodeTestModules.has(parent.source.value),
-      )
-    }
+    if (variable) return variable
   }
 
-  return false
+  return null
 }
 
 function memberName(node: ESTree.Node) {
   return node.type === "MemberExpression" && !node.computed && node.property.type === "Identifier" ? node.property.name : null
 }
 
-function testCall(node: ESTree.CallExpression) {
-  const name = rootName(node.callee)
+function testRoot(node: ESTree.CallExpression) {
+  const root = rootIdentifier(node.callee)
   const member = memberName(node.callee)
 
-  return (
-    name !== null &&
-    testFunctions.has(name) &&
-    member !== "each" &&
-    member !== "for" &&
-    member !== "extend" &&
-    member !== "scoped" &&
-    member !== "override"
-  )
+  if (!root || !testFunctions.has(root.name)) return null
+  if (member === "each" || member === "for" || member === "extend" || member === "scoped" || member === "override") return null
+  return root
 }
 
 function configCall(node: ESTree.CallExpression) {
@@ -122,12 +105,27 @@ export const noFlakeMasking = defineRule({
           return
         }
 
-        if (!testCall(node)) {
+        const root = testRoot(node)
+        if (!root) return
+
+        const binding = runnerBinding(source, root)
+        if (
+          node.callee === root &&
+          binding?.defs.length === 1 &&
+          binding.defs[0].type === "FunctionName" &&
+          binding.defs[0].node.type === "FunctionDeclaration" &&
+          !binding.references.some((reference) => reference.isWrite())
+        ) {
           return
         }
 
-        const root = rootIdentifier(node.callee)
-        const nodeTest = root !== null && importedFromNodeTest(source, root)
+        const nodeTest =
+          binding?.defs.some(
+            ({ node, parent }) =>
+              (node.type === "ImportSpecifier" || node.type === "ImportDefaultSpecifier") &&
+              parent?.type === "ImportDeclaration" &&
+              nodeTestModules.has(parent.source.value),
+          ) ?? false
         if (node.callee.type === "MemberExpression" && node.callee.object === root && root.name === "test") {
           const method = memberName(node.callee)
           const [condition] = node.arguments

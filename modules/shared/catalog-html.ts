@@ -15,4 +15,4 @@ export const table = (rows: string[][]) =>
     .map((r, i) => `<tr>${r.map((c) => (i === 0 ? `<th><p>${c}</p></th>` : `<td><p>${c}</p></td>`)).join("")}</tr>`)
     .join("")}</tbody></table>`;
 export const view = (id: string, name: string, type: View["type"], extra: Partial<View> = {}): View =>
-  ({ id, name, type, filters: [], sorts: [], ...extra }) as View;
+  ({ id, name, type, filters: [], sorts: [], ...extra });

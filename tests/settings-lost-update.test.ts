@@ -17,6 +17,8 @@
 // The older whole-value forms keep working (API additive).
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { z } from "zod";
+import { isZodRejection, rejectionStatus } from "./helpers/rejection";
 import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -28,7 +30,7 @@ const { command, bootstrap } = await import("../modules/api/api");
 const { listDelta, applyListDelta } = await import("../modules/shared/list-delta");
 const { pendingPatch } = await import("../modules/shared/pending-patch");
 const { shortcutChange } = await import("../modules/ui/keymap");
-const { defaultToolbarLayout, setToolbarItemShown } = await import("../modules/shared/toolbar-layout");
+const { defaultToolbarLayout, setToolbarItemShown, toolbarLayoutSchema } = await import("../modules/shared/toolbar-layout");
 const modulesClient = await import("../modules/feature-modules/feature-modules-client");
 const toolsClient = await import("../modules/ui/sidebar-tools-pref-client");
 const toolbarClient = await import("../modules/documents/toolbar-layout-client");
@@ -37,17 +39,20 @@ const { watchWorkspace } = await import("../modules/app-shell/watch-workspace");
 const { wantedFor } = await import("../modules/ui/ui/use-workspace-signals");
 const { commandActions } = await import("../modules/api/openapi");
 
-async function account(name: string) {
+async function account(name: string): Promise<Identity> {
   const uid = id();
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${name}@example.test`);
-  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" } as Identity;
+  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" };
 }
-const status = async (fn: () => Promise<unknown>) => {
+function checkReply<S extends z.ZodObject>(reply: Awaited<ReturnType<typeof command>>, schema: S): asserts reply is z.input<S> {
+  schema.parse(reply);
+}
+const status = async <T>(fn: () => Promise<T>) => {
   try {
     await fn();
     return 200;
   } catch (e) {
-    return (e as { status?: number }).status ?? ((e as Error).name === "ZodError" ? 400 : 500);
+    return rejectionStatus(e) ?? (isZodRejection(e) ? 400 : 500);
   }
 };
 const anna = await account("anna"),
@@ -93,7 +98,7 @@ test("personal look: a pending colour is sent when the dialog closes, changes pu
   const sent: object[] = [];
   const patcher = pendingPatch<{ accent?: string; background?: string }>((patch) => sent.push(patch), {
     set: (fn) => (timers.set(++next, fn), next),
-    clear: (t) => timers.delete(t as number),
+    clear: (t) => timers.delete(z.number().parse(t)),
   });
   // Dragging the accent picker: saved 400 ms after it rests.
   patcher.change({ accent: "#111111" }, 400);
@@ -124,7 +129,7 @@ test("features: hiding one in a stale tab keeps one hidden in another tab", asyn
   modulesClient.setFeatureModulesFromServer({ hidden: [], own: true, standard: [] });
   await command(anna, { action: "profile.modules", hide: ["whiteboards"] });
   // Tab B hides flashcards through the store, which sends only the change.
-  const sent: Record<string, unknown>[] = [];
+  const sent: Parameters<Parameters<typeof modulesClient.saveFeatureModules>[0]>[0][] = [];
   await modulesClient.saveFeatureModules(async (body) => {
     sent.push(body);
     return await command(anna, body);
@@ -162,7 +167,8 @@ test("workspace features: two owners switching different features off", async ()
   const stale: string[] = [];
   await command(anna, { action: "workspace.modules", workspaceId: wid, turnOff: ["whiteboards"] });
   const { hide: turnOff, show: turnOn } = listDelta(stale, ["flashcards"]);
-  const saved = (await command(ben, { action: "workspace.modules", workspaceId: wid, turnOff, turnOn })) as { workspaceOff: string[] };
+  const saved = await command(ben, { action: "workspace.modules", workspaceId: wid, turnOff, turnOn });
+  checkReply(saved, z.object({ workspaceOff: z.array(z.string()) }));
   assert.deepEqual([...saved.workspaceOff].sort(), ["flashcards", "whiteboards"]);
   await command(ben, { action: "workspace.modules", workspaceId: wid, turnOn: ["flashcards", "whiteboards"] });
   assert.deepEqual((await boot()).modules.workspaceOff ?? [], []);
@@ -222,14 +228,19 @@ test("formatting toolbar: a write on an older layout is refused, the client relo
     409,
   );
   // Tab B hides "code" through the store: refused, reloaded, made again.
-  const bodies: Record<string, unknown>[] = [];
+  const reload = async () => {
+    const state = await command(anna, { action: "profile.toolbarLayoutState" });
+    checkReply(state, z.object({ toolbarLayout: toolbarLayoutSchema, standard: toolbarLayoutSchema, custom: z.boolean() }));
+    return state;
+  };
+  const bodies: { action: string; toolbarLayout: typeof start; base: typeof start }[] = [];
   await toolbarClient.saveToolbarLayout(setToolbarItemShown(start, "code", false), {
     save: async (layout, base) => {
       const body = { action: "profile.toolbarLayout", toolbarLayout: layout, base };
       bodies.push(body);
       return await command(anna, body);
     },
-    reload: async () => (await command(anna, { action: "profile.toolbarLayoutState" })) as never,
+    reload,
     redo: (fresh) => setToolbarItemShown(fresh, "code", false),
   });
   assert.equal(bodies.length, 2, "refused once, then sent again");
@@ -242,11 +253,11 @@ test("formatting toolbar: a write on an older layout is refused, the client relo
   const refused = await toolbarClient
     .saveToolbarLayout(setToolbarItemShown(toolbarClient.toolbarLayout(), "bold", false), {
       save: async (layout, base) => await command(anna, { action: "profile.toolbarLayout", toolbarLayout: layout, base }),
-      reload: async () => (await command(anna, { action: "profile.toolbarLayoutState" })) as never,
+      reload,
     })
     .then(
       () => 200,
-      (e) => (e as { status?: number }).status,
+      rejectionStatus,
     );
   assert.equal(refused, 409);
   assert.equal(toolbarClient.toolbarLayout().hidden.includes("strike"), false, "shows the server's layout");
@@ -269,8 +280,9 @@ test("live: a change of one's own settings reaches one's own tabs – in every w
   const settle = async (done: () => boolean) => {
     const deadline = Date.now() + 10_000;
     while (Date.now() < deadline && !done()) {
-      await new Promise((r) => setTimeout(r, 5));
-      await tick();
+      await new Promise<boolean>((resolve, reject) => {
+        setTimeout(() => { tick().then(resolve, reject); }, 5);
+      });
     }
   };
   for (const body of [

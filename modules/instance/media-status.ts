@@ -6,6 +6,7 @@
 // LiveKit's server API does not tell its version; the browsers learn it
 // when they connect (the join answer's server info) and report it
 // (POST /api/calls/server-info) – kept here as "x.y.z" only.
+import { z } from "zod";
 import { eq, inArray, sql } from "drizzle-orm";
 import { orm } from "@/modules/platform/orm";
 import { callRecordingsTable } from "@/modules/platform/db-schema/call-recordings";
@@ -17,11 +18,13 @@ import { effectiveTranscription, transcriptionOptions, type CallTranscription } 
 const PING_EVERY_MS = 60_000;
 const KEY = "calls-media-version";
 type Ping = { at: number; ok: boolean; ms: number; rooms: number | null; error: string | null };
-const runtime = globalThis as { flowplanMediaPing?: Ping; flowplanMediaVersion?: string | null };
+const runtime: typeof globalThis & { flowplanMediaPing?: Ping; flowplanMediaVersion?: string | null } = globalThis;
 
 export const VERSION = /^v?(\d{1,3}\.\d{1,3}\.\d{1,4})$/;
-export async function noteMediaServerVersion(value: unknown) {
-  const m = typeof value === "string" ? VERSION.exec(value.trim()) : null;
+const versionText = z.string();
+export async function noteMediaServerVersion(value: Parameters<typeof versionText.safeParse>[0]) {
+  const text = versionText.safeParse(value);
+  const m = text.success ? VERSION.exec(text.data.trim()) : null;
   if (!m || runtime.flowplanMediaVersion === m[1]) return false;
   runtime.flowplanMediaVersion = m[1];
   await orm
@@ -33,8 +36,9 @@ export async function noteMediaServerVersion(value: unknown) {
 async function version() {
   if (runtime.flowplanMediaVersion !== undefined) return runtime.flowplanMediaVersion;
   try {
-    const stored = JSON.parse((await orm.select({ value: instanceSettingsTable.value }).from(instanceSettingsTable).where(eq(instanceSettingsTable.key, KEY)).limit(1))[0]?.value || "null");
-    runtime.flowplanMediaVersion = typeof stored === "string" && VERSION.test(stored) ? stored : null;
+    const [row] = await orm.select({ value: instanceSettingsTable.value }).from(instanceSettingsTable).where(eq(instanceSettingsTable.key, KEY)).limit(1);
+    const stored = versionText.safeParse(JSON.parse(row?.value || "null"));
+    runtime.flowplanMediaVersion = stored.success && VERSION.test(stored.data) ? stored.data : null;
   } catch {
     runtime.flowplanMediaVersion = null;
   }
@@ -52,7 +56,8 @@ async function ping(now: number): Promise<Ping> {
     const answer = await Promise.race([api.ping(), new Promise<never>((_, reject) => setTimeout(() => reject(new Error("no answer within 5 s")), 5000).unref?.())]);
     result = { at: now, ok: true, ms: Date.now() - started, rooms: answer.rooms, error: null };
   } catch (error) {
-    result = { at: now, ok: false, ms: Date.now() - started, rooms: null, error: String((error as Error)?.message || error).slice(0, 200) };
+    const failure: { message?: unknown } | undefined = error == null ? undefined : Object(error);
+    result = { at: now, ok: false, ms: Date.now() - started, rooms: null, error: String(failure?.message || error).slice(0, 200) };
   }
   runtime.flowplanMediaPing = result;
   return result;

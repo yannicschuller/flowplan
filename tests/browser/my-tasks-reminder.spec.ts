@@ -4,7 +4,7 @@ import { test, expect, type Page } from "@playwright/test";
 // chip and sets a reminder at the due time; the row's bell then shows it
 // and turns it off again, then sets one "10 Min. vorher".
 const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
-async function command(page: Page, data: Record<string, unknown>) {
+async function command<Input extends { action: string }>(page: Page, data: Input) {
   const r = await page.request.post("/api/command", { headers: { origin }, data });
   expect(r.ok(), await r.text()).toBe(true);
   return r.json();

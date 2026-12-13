@@ -1,5 +1,6 @@
 // The function graph in the editor: drawn and edited in place; changes are
 // saved to the block a moment after typing stops.
+import { z } from "zod";
 import { FunctionPlot } from "@/modules/document-model/function-plot-node";
 import { parsePlot, plotJson, type PlotConfig } from "@/modules/math/plot-config";
 import { onEditableChange, nodeViewStopsEvent } from "@/modules/editor-kit/ui/editor-editable";
@@ -12,13 +13,13 @@ export const FunctionPlotView = FunctionPlot.extend({
       dom.className = "function-plot";
       dom.contentEditable = "false";
       let handle: { update: (c: PlotConfig) => void; destroy: () => void } | null = null;
-      let saved = node.attrs.plot as string;
+      let saved = z.string().safeParse(node.attrs.plot).data;
       let timer: ReturnType<typeof setTimeout> | undefined;
       const save = (json: string) => {
         clearTimeout(timer);
         timer = setTimeout(() => {
-          const pos = typeof getPos === "function" ? getPos() : undefined;
-          if (typeof pos !== "number" || !editor.isEditable) return;
+          const pos = getPos();
+          if (pos === undefined || !editor.isEditable) return;
           const at = editor.state.doc.nodeAt(pos);
           if (at?.type.name !== "functionPlot" || at.attrs.plot === json) return;
           saved = json;
@@ -26,15 +27,16 @@ export const FunctionPlotView = FunctionPlot.extend({
         }, 400);
       };
       let destroyed = false;
-      const mount = () =>
-        void import("@/modules/math/function-plot").then(({ mountPlot }) => {
+      const mount = () => {
+        import("@/modules/math/function-plot").then(({ mountPlot }) => {
           if (destroyed) return;
           handle?.destroy();
           handle = mountPlot(dom, parsePlot(current.attrs.plot), {
             editable: editor.isEditable,
             onChange: (config) => save(plotJson(config)),
           });
-        });
+        }).catch(console.error);
+      };
       mount();
       // Reading mode on or off: the inputs come and go (issue #67).
       const unsubscribe = onEditableChange(editor, mount);

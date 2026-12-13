@@ -1,6 +1,9 @@
 "use client";
 import { useLocale, useT } from "@/modules/i18n/ui/i18n";
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useRef, useState, type ReactNode } from "react";
+import { useLayoutSync, useSubscription } from "@/modules/ui/ui/effects";
+import { useDocumentListener } from "@/modules/ui/ui/browser-effects";
+import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
 import type { MathAction } from "@/modules/math/math-solve";
 import { mathActionResult } from "@/modules/math/math-action";
 import { tr } from "@/modules/i18n/locale-tag";
@@ -77,9 +80,9 @@ export function mathNodeViews(onEdit: (target: MathTarget) => void) {
             });
           };
           dom.addEventListener("click", edit);
-          dom.addEventListener("keydown", (input) => {
-            const event = input as KeyboardEvent;
-            if (event.key === "Enter" || event.key === " ") edit(event);
+          const activates = (event: Event) => "key" in event && (event.key === "Enter" || event.key === " ");
+          dom.addEventListener("keydown", (event) => {
+            if (activates(event)) edit(event);
           });
           render();
           return {
@@ -92,8 +95,7 @@ export function mathNodeViews(onEdit: (target: MathTarget) => void) {
             },
             stopEvent: (event) =>
               event.type === "click" ||
-              (event.type === "keydown" &&
-                ["Enter", " "].includes((event as KeyboardEvent).key)),
+              (event.type === "keydown" && activates(event)),
             ignoreMutation: () => true,
           };
         };
@@ -157,9 +159,7 @@ function MathPopover({
   children: ReactNode;
 }) {
   const root = useRef<HTMLElement>(null);
-  const place = useRef(() => {});
-  place.current = () => {
-    const el = root.current;
+  const place = useCallback((el: HTMLElement | null) => {
     if (!el || editor.isDestroyed) return;
     const node = anchor();
     // Not drawn (scrolled away in a long list, say): at the text's top.
@@ -169,15 +169,15 @@ function MathPopover({
     el.dataset.side = p.side;
     el.style.setProperty("--popover-max-height", `${Math.round(p.maxHeight)}px`);
     placeFixed(el, p.left, p.top);
-  };
-  useLayoutEffect(() => place.current(), []);
-  useEffect(() => {
+  }, [anchor, editor]);
+  useLayoutSync(() => place(root.current), [place]);
+  useSubscription(() => {
     let frame = 0;
     const again = () => {
       cancelAnimationFrame(frame);
-      frame = requestAnimationFrame(() => place.current());
+      frame = requestAnimationFrame(() => place(root.current));
     };
-    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(again);
+    const observer = globalThis.ResizeObserver && new ResizeObserver(again);
     if (root.current) observer?.observe(root.current);
     editor.on("transaction", again);
     window.addEventListener("scroll", again, true);
@@ -193,20 +193,14 @@ function MathPopover({
       window.visualViewport?.removeEventListener("resize", again);
       window.visualViewport?.removeEventListener("scroll", again);
     };
-  }, [editor]);
-  const outside = useRef(onOutside);
-  outside.current = onOutside;
-  useEffect(() => {
-    const down = (event: PointerEvent) => {
-      const target = event.target as Element | null;
-      if (!target?.closest || !root.current || root.current.contains(target)) return;
-      // The formula itself (its click opens it again), other dialogs.
-      if (anchor()?.contains(target) || target.closest(".modal, [role=dialog], [role=menu], [role=listbox]")) return;
-      outside.current();
-    };
-    document.addEventListener("pointerdown", down, true);
-    return () => document.removeEventListener("pointerdown", down, true);
-  }, [anchor]);
+  }, [editor, place]);
+  useDocumentListener("pointerdown", (event) => {
+    const target = event.target;
+    if (!(target instanceof Element) || !root.current || root.current.contains(target)) return;
+    // The formula itself (its click opens it again), other dialogs.
+    if (anchor()?.contains(target) || target.closest(".modal, [role=dialog], [role=menu], [role=listbox]")) return;
+    onOutside();
+  }, true);
   return (
     <section ref={root} className={POPOVER} role="dialog" aria-modal={false} aria-label={label}>
       {children}
@@ -241,48 +235,48 @@ export function MathEditorDialog({
   const [expression, setExpression] = useState(target.expression);
   // KaTeX for the check and the preview (modules/ui/math-render-lazy.ts).
   const [math, setMath] = useState(mathLoaded);
-  useEffect(() => {
-    // A failed load is logged by loadMath(): no check and no preview then.
-    if (!math) void loadMath().then(setMath, () => {});
-  }, [math]);
+  // A failed load is logged by loadMath(): no check and no preview then.
+  useAbortableTask(loadMath, { onSuccess: setMath, onError: () => setMath(null) });
   // The formula as it was when the dialog opened (modules/editor-kit/node-target.ts).
   const [opened] = useState(() => (editor ? openedNode(editor.state, target) : null));
   const input = useRef<HTMLTextAreaElement>(null);
-  const [narrow] = useState(() => typeof window !== "undefined" && window.matchMedia(NARROW).matches);
+  const [narrow] = useState(() => globalThis.window?.matchMedia(NARROW).matches ?? false);
+  const [initialCaret] = useState(target.caret);
   const anchored = !!editor && !!target.getPos && !narrow;
   // The caret in the LaTeX: at its start or end when opened from the
   // keyboard, else at the end. Right away (the popover is placed before:
   // its layout effect runs first), so the next key typed lands in the
   // field; again after the dialog's own focus.
-  useLayoutEffect(() => {
-    const focus = (again: boolean) => {
-      const area = input.current;
-      if (!area || (again && document.activeElement === area)) return;
+  useLayoutSync(() => {
+    const area = input.current;
+    if (!area) return;
+    const focus = () => {
       area.focus({ preventScroll: true });
-      const at = target.caret === "start" ? 0 : area.value.length;
+      const at = initialCaret === "start" ? 0 : area.value.length;
       area.setSelectionRange(at, at);
     };
-    focus(false);
-    const frame = requestAnimationFrame(() => focus(true));
+    focus();
+    const frame = requestAnimationFrame(() => {
+      if (input.current === area && document.activeElement !== area) focus();
+    });
     return () => cancelAnimationFrame(frame);
-    // Once, on opening.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [initialCaret]);
   // Results of the formula (fractions, binomial formulas, equations).
   const [calc, setCalc] = useState<MathAction[]>([]);
-  useEffect(() => {
-    let current = true;
-    const timer = setTimeout(() => {
-      void import("@/modules/math/math-solve").then(({ latexToExpression, mathActions }) => {
-        const written = latexToExpression(expression.replace(/=\s*$/, ""));
-        if (current) setCalc(written ? mathActions(written, locale).slice(0, 4) : []);
-      });
-    }, 250);
-    return () => {
-      current = false;
-      clearTimeout(timer);
-    };
+  const calculate = useCallback(async (signal: AbortSignal) => {
+    const { latexToExpression, mathActions } = await import("@/modules/math/math-solve");
+    if (signal.aborted) return [];
+    const written = latexToExpression(expression.replace(/=\s*$/, ""));
+    return written ? mathActions(written, locale).slice(0, 4) : [];
   }, [expression, locale]);
+  useAbortableTask(calculate, {
+    delay: 250,
+    onSuccess: setCalc,
+    onError(error) {
+      console.error("Formula calculation failed", error);
+      setCalc([]);
+    },
+  });
   function insertSnippet(snippet: string) {
     const area = input.current;
     const start = area?.selectionStart ?? expression.length,
@@ -307,8 +301,9 @@ export function MathEditorDialog({
   function currentPosition() {
     if (!editor || !target.getPos) return undefined;
     const pos = nodeTargetPosition(editor.state, target, opened);
-    const current = typeof pos === "number" ? editor.state.doc.nodeAt(pos) : null;
-    return typeof pos === "number" && current?.type.name === target.type && current.attrs.expression === target.expression
+    if (pos === undefined) return undefined;
+    const current = editor.state.doc.nodeAt(pos);
+    return current?.type.name === target.type && current.attrs.expression === target.expression
       ? { pos, node: current }
       : undefined;
   }
@@ -355,12 +350,12 @@ export function MathEditorDialog({
   // Esc, "Cancel" and a click beside the dialog.
   const dismiss = target.getPos ? cancel : onClose;
   // The formula's element in the text, for the popover.
-  const anchorElement = useRef(() => {
+  const anchorElement = useCallback(() => {
     if (!editor || editor.isDestroyed) return null;
     const pos = nodeTargetPosition(editor.state, target, opened);
-    const dom = typeof pos === "number" ? editor.view.nodeDOM(pos) : null;
+    const dom = pos === undefined ? null : editor.view.nodeDOM(pos);
     return dom instanceof HTMLElement ? dom : null;
-  });
+  }, [editor, opened, target]);
   const title = inline ? t("Inline-Formel", "Inline formula") : t("Mathematische Formel", "Math formula");
   const form = (
     <form
@@ -496,7 +491,7 @@ export function MathEditorDialog({
       <MathPopover
         editor={editor}
         label={title}
-        anchor={anchorElement.current}
+        anchor={anchorElement}
         // A click elsewhere saves like leaving the formula (an invalid
         // formula too: it shows as such in the text); the click places the
         // caret itself. Changed meanwhile, it stays open with the draft

@@ -1,4 +1,6 @@
 "use client";
+import { isCellText } from "@/modules/database-model/empty-value";
+import { useLayoutSync, useSubscription } from "@/modules/ui/ui/effects";
 import { cn } from "@/modules/ui/cn";
 // A form's one-line text question (#374). With `options` (the author's
 // fixed list, #385, any form) or `suggest` (members-only forms where the
@@ -9,7 +11,7 @@ import { cn } from "@/modules/ui/cn";
 // fixed list), Enter takes one, Escape closes, a tap picks. Without it the browser's own form history may offer
 // what was typed on this device before: the field keeps a stable name per
 // question and autocomplete on – nothing is stored by Flowplan.
-import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from "react";
+import { useId, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { matchSuggestionList, mergeSuggestions, SUGGESTION_BROWSE, SUGGESTION_MIN_CHARS } from "@/modules/database-model/form-suggestion-list";
 import type { Field } from "@/modules/shared/types";
@@ -50,7 +52,7 @@ export function FormSuggestInput({
 }) {
   const t = useT();
   const listId = `${useId()}-suggestions`;
-  const text = typeof value === "string" ? value : "";
+  const text = isCellText(value) ? value : "";
   const [earlier, setItems] = useState<string[]>([]),
     [open, setOpen] = useState(false),
     // ArrowDown in an empty field: the start of the fixed list.
@@ -60,27 +62,24 @@ export function FormSuggestInput({
   // Answers per query, for this question while the page is open.
   const cache = useRef(new Map<string, string[]>());
   const query = text.trim();
-  useEffect(() => {
-    if (!suggest || !focused || query.length < SUGGESTION_MIN_CHARS) {
-      setItems([]);
-      return;
-    }
+  useSubscription(() => {
+    let live = true;
+    let timer: ReturnType<typeof setTimeout> | undefined;
     const key = query.toLocaleLowerCase();
     const known = cache.current.get(key);
-    if (known) {
-      setItems(known);
-      return;
+    if (!suggest || !focused || query.length < SUGGESTION_MIN_CHARS) setItems([]);
+    else if (known) setItems(known);
+    else {
+      timer = setTimeout(() => {
+        suggest(field.id, query).then(
+          (list) => {
+            cache.current.set(key, list);
+            if (live) setItems(list);
+          },
+          () => live && setItems([]),
+        );
+      }, 180);
     }
-    let live = true;
-    const timer = setTimeout(() => {
-      suggest(field.id, query).then(
-        (list) => {
-          cache.current.set(key, list);
-          if (live) setItems(list);
-        },
-        () => live && setItems([]),
-      );
-    }, 180);
     return () => {
       live = false;
       clearTimeout(timer);
@@ -102,7 +101,7 @@ export function FormSuggestInput({
     setActive(-1);
   };
   // The highlighted option stays in view in a long list.
-  useEffect(() => {
+  useLayoutSync(() => {
     if (expanded && current >= 0) document.getElementById(`${listId}-${current}`)?.scrollIntoView?.({ block: "nearest" });
   }, [expanded, current, listId]);
   const keyDown = (e: KeyboardEvent<HTMLInputElement>) => {
@@ -202,7 +201,7 @@ export function FormSuggestInput({
               onPointerEnter={(e) => e.pointerType === "mouse" && setActive(i)}
               onClick={() => pick(item)}
             >
-              <span className="[&_strong]:font-[650]">
+              <span className="[&_strong]:font-demibold">
                 <Highlight text={item} query={query} />
               </span>
             </div>
@@ -221,7 +220,7 @@ export function formSuggestSource(token: string): SuggestSource {
   return async (fieldId, query) => {
     const response = await fetch(`${formApiPath(token, "/suggestions")}?${new URLSearchParams({ field: fieldId, q: query })}`, { cache: "no-store" });
     if (!response.ok) return [];
-    const data = (await response.json().catch(() => ({}))) as { suggestions?: unknown };
-    return Array.isArray(data.suggestions) ? data.suggestions.filter((s): s is string => typeof s === "string") : [];
+    const data: { suggestions?: unknown } = await response.json().catch(() => ({}));
+    return Array.isArray(data.suggestions) ? data.suggestions.filter(isCellText) : [];
   };
 }

@@ -23,6 +23,7 @@
 //
 // tests/database-query.test.ts compares this with queryRows() for a broad
 // matrix of filters, sorts and pages on SQLite and PostgreSQL.
+import { isCellNumber } from "@/modules/database-model/empty-value";
 import { all, sql } from "@/modules/platform/db";
 import type { Param } from "@/modules/platform/db-driver/types";
 import { computedCells, needsRelatedRows, queryRows, rowComparator, type QueryLabels } from "@/modules/database-model/database";
@@ -46,12 +47,12 @@ type Related = { related: Record<string, Row[]>; relatedSchemas: Record<string, 
 // never judged in SQL, and a filter or sort on them needs computed cells.
 const COMPUTED = new Set<Field["type"]>(["formula", "rollup", "progress"]);
 // Properties whose value is a column of the record (computedCells()).
-const COLUMN = new Set<Field["type"]>(["created_at", "updated_at", "created_by", "updated_by", "id"]);
+const isColumn = (type: Field["type"]) =>
+  type === "created_at" || type === "updated_at" || type === "created_by" || type === "updated_by" || type === "id";
 // Field ids that can be written into a JSON path literal.
 const SAFE_ID = /^[A-Za-z0-9_-]{1,200}$/;
 const MAX_SAFE = Number.MAX_SAFE_INTEGER;
-const ASCII = /^[\x00-\x7f]*$/;
-const DATE = /^\d{4}-\d{2}-\d{2}$/;
+const ASCII = /^\p{ASCII}*$/u;
 
 // The SQL of one database dialect for a cell: its JSON type (named as
 // SQLite's json_type() names them, 'missing' for an absent key), its text,
@@ -140,7 +141,7 @@ function plainMarkdown(d: Dialect, x: string) {
 // One condition as SQL that is true for every record matches() keeps (see
 // the top). null: not judged here.
 function condition(d: Dialect, f: Filter, field: Field, fields: Field[]): Fragment | null {
-  if (COMPUTED.has(field.type) || COLUMN.has(field.type) || !SAFE_ID.test(field.id)) return null;
+  if (COMPUTED.has(field.type) || isColumn(field.type) || !SAFE_ID.test(field.id)) return null;
   const c = d.cell(field.id);
   const T = c.type,
     V = c.text,
@@ -310,8 +311,8 @@ function and(parts: (Fragment | null)[]): Fragment | null {
   return { sql: known.map((p) => `(${p.sql})`).join(" AND "), params: known.flatMap((p) => p.params) };
 }
 function or(parts: (Fragment | null)[]): Fragment | null {
-  if (parts.some((p) => !p)) return null;
-  const known = (parts as Fragment[]).filter((p) => p !== FALSE);
+  if (!parts.every((p) => p !== null)) return null;
+  const known = parts.filter((p) => p !== FALSE);
   if (!known.length) return FALSE;
   return { sql: known.map((p) => `(${p.sql})`).join(" OR "), params: known.flatMap((p) => p.params) };
 }
@@ -383,17 +384,27 @@ type Light = {
   [key: `c${number}`]: string | null;
 };
 
+type QueryView = Pick<View, "filters" | "filterGroup" | "sorts" | "rowOrder">;
+type ProjectedRow = Pick<Row, "id" | "position" | "cells">;
+type QueryResult<T> = Promise<{ total: number; rows: T[] }>;
+
 // What queryRows(visibleRows(rows), fields, view, query, related, …) gives,
 // sliced to [offset, offset + limit): the records with computed cells, and
 // how many there are in all. `fields`: the properties as the caller passes
 // them to queryRows() (the visible ones, or all with hidden cells empty).
+export function queryDatabaseRows(
+  user: Identity, page: Page, fields: Field[], view: QueryView, options: DatabaseQuery & { cells: string[] },
+): QueryResult<ProjectedRow>;
+export function queryDatabaseRows(
+  user: Identity, page: Page, fields: Field[], view: QueryView, options?: DatabaseQuery,
+): QueryResult<Row & { role: Role }>;
 export async function queryDatabaseRows(
   user: Identity,
   page: Page,
   fields: Field[],
-  view: Pick<View, "filters" | "filterGroup" | "sorts" | "rowOrder">,
+  view: QueryView,
   options: DatabaseQuery = {},
-): Promise<{ total: number; rows: (Row & { role: Role })[] }> {
+): QueryResult<ProjectedRow> {
   const d = dialect();
   const now = options.now || new Date();
   const query = options.query || "";
@@ -409,12 +420,16 @@ export async function queryDatabaseRows(
   const reads = filterFieldIds(group);
   for (const s of sorts) reads.add(s.field);
   const only = options.cells?.filter((id) => byId.has(id)) ?? null;
-  const cellsOnly = !!only && !only.some((id) => COMPUTED.has(byId.get(id)!.type));
-  if (cellsOnly) for (const id of only!) reads.add(id);
+  const isComputed = (id: string) => {
+    const field = byId.get(id);
+    return !!field && COMPUTED.has(field.type);
+  };
+  const cellsOnly = only && !only.some(isComputed);
+  if (cellsOnly) for (const id of only) reads.add(id);
   // Computed cells, a search, or a sort by the titles of related records.
   const computed =
     !!query ||
-    [...reads].some((id) => COMPUTED.has(byId.get(id)?.type as Field["type"])) ||
+    [...reads].some(isComputed) ||
     sorts.some((s) => byId.get(s.field)?.type === "relation");
   let related = options.related;
   const loadRelated = async () => (related ??= needsRelatedRows(fields, view, query) ? await relatedData(user, page) : { related: {}, relatedSchemas: {} });
@@ -423,9 +438,9 @@ export async function queryDatabaseRows(
   // Whole records of the database (`filter`: more conditions on `id`), as
   // visibleRows() gives them.
   const full = async (filter: string, filterParams: Param[], tail = "") =>
-    (await all<Row & { cells: string }>(`SELECT * FROM rows WHERE page_id=?${filter} ORDER BY position${tail}`, page.id, ...filterParams)).flatMap((r) => {
+    (await all<Omit<Row, "cells"> & { cells: string }>(`SELECT * FROM rows WHERE page_id=?${filter} ORDER BY position${tail}`, page.id, ...filterParams)).flatMap((r) => {
       const rowRole = resolve(r);
-      return rowRole ? [{ ...r, cells: stripCells(JSON.parse(r.cells) as Row["cells"], hidden), role: rowRole }] : [];
+      return rowRole ? [{ ...r, cells: stripCells<Row["cells"]>(JSON.parse(r.cells), hidden), role: rowRole }] : [];
     });
   const compute = async (rows: (Row & { role: Role })[]) => {
     if (options.stored) return rows;
@@ -445,7 +460,8 @@ export async function queryDatabaseRows(
       for (const r of rows) r.preview = previews.get(r.id) ?? r.preview;
     }
     const { related: rel, relatedSchemas } = await loadRelated();
-    const shown = queryRows(rows, fields, view as View, query, rel, relatedSchemas, now, options.labels);
+    const queryView: View = { id: "", name: "", type: "table", ...view };
+    const shown = queryRows(rows, fields, queryView, query, rel, relatedSchemas, now, options.labels);
     if (options.countOnly) return { total: shown.length, rows: [] };
     if (!options.stored) return { total: shown.length, rows: slice(shown) };
     const byId = new Map(rows.map((r) => [r.id, r]));
@@ -473,7 +489,10 @@ export async function queryDatabaseRows(
   }
 
   // The cells the filter and the sorts read, nothing else.
-  const ids = [...reads].filter((id) => !hidden.has(id) && !COLUMN.has(byId.get(id)?.type as Field["type"]));
+  const ids = [...reads].filter((id) => {
+    const field = byId.get(id);
+    return !hidden.has(id) && (!field || !isColumn(field.type));
+  });
   const safe = ids.every((id) => SAFE_ID.test(id));
   const columns = safe ? ids.map((id, i) => `,${d.extract(id)} AS c${i}`).join("") : ",r.cells";
   const light = await all<Light & { cells?: string }>(
@@ -481,23 +500,23 @@ export async function queryDatabaseRows(
     ...params,
   );
   const fieldIds = new Set(fields.map((f) => f.id));
-  const candidates: (Pick<Row, "id" | "position" | "cells">)[] = [];
+  const candidates: ProjectedRow[] = [];
   for (const r of light) {
     if (!resolve(r)) continue;
-    const cells: Record<string, unknown> = {};
-    const all = safe ? null : (JSON.parse(r.cells || "{}") as Record<string, unknown>);
+    const cells: Row["cells"] = {};
+    const all: Row["cells"] | null = safe ? null : JSON.parse(r.cells || "{}");
     ids.forEach((id, i) => {
       const raw = safe ? r[`c${i}`] : all![id] === undefined ? null : JSON.stringify(all![id]);
       if (raw === null || raw === undefined) return;
-      let value = JSON.parse(raw) as unknown;
+      let value: Row["cells"][string] = JSON.parse(raw);
       // computedCells(): a number that is not finite is an error.
-      if (typeof value === "number" && !Number.isFinite(value) && fieldIds.has(id)) value = "#ERROR";
+      if (isCellNumber(value) && !Number.isFinite(value) && fieldIds.has(id)) value = "#ERROR";
       cells[id] = value;
     });
     for (const id of reads) {
       const field = byId.get(id);
-      if (field && COLUMN.has(field.type))
-        cells[id] = field.type === "id" ? ticketId(field, r.number) : r[field.type as "created_at"];
+      if (field && isColumn(field.type))
+        cells[id] = field.type === "id" ? ticketId(field, r.number) : r[field.type];
     }
     candidates.push({ id: r.id, position: r.position, cells });
   }
@@ -505,7 +524,7 @@ export async function queryDatabaseRows(
   if (options.countOnly) return { total: matched.length, rows: [] };
   if (sorts.length || view.rowOrder?.length) matched.sort(rowComparator(fields, view, {}, {}, options.labels));
   // The cells asked for (and those the filter and sorts read), of every record.
-  if (cellsOnly) return { total: matched.length, rows: matched as (Row & { role: Role })[] };
+  if (cellsOnly) return { total: matched.length, rows: matched };
   const wanted = slice(matched).map((r) => r.id);
   if (!wanted.length) return { total: matched.length, rows: [] };
   const loaded = new Map(

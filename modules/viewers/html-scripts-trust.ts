@@ -27,6 +27,7 @@ import type { Identity } from "@/modules/shared/types";
 import type { RememberedHtmlFile } from "@/modules/auth/my-security";
 
 export const HTML_SCRIPTS_MAX = 500;
+type HtmlScriptsInput = { fileId?: unknown; allow?: unknown };
 type Entry = { id: string; hash: string; at: number };
 const entrySchema = z.object({ id: z.uuid(), hash: z.string().regex(/^[0-9a-f]{64}$/), at: z.number() });
 
@@ -58,7 +59,7 @@ export async function htmlFileHash(fileId: string): Promise<string | null> {
   const path = await storedPath(fileId);
   try {
     const hash = createHash("sha256");
-    for await (const chunk of createReadStream(path)) hash.update(chunk as Buffer);
+    for await (const chunk of createReadStream(path)) hash.update(chunk);
     return hash.digest("hex");
   } catch {
     return null;
@@ -78,16 +79,16 @@ async function previewableHash(file: StoredFile & { size?: number | null }) {
 // What allowing needs: scripts allowed on the instance, a file the person
 // may read, an HTML file within the preview's limit – and its hash. Read
 // from disk, so modules/api/api.ts calls it before the command's transaction.
-export async function htmlScriptsHash(user: Identity, input: Record<string, unknown>) {
+export async function htmlScriptsHash(user: Identity, input: HtmlScriptsInput) {
   const fileId = z.uuid().parse(input.fileId);
   if (!htmlPreviewScriptsAllowed()) throw new HttpError(409, ct("Skripte in HTML-Vorschauen sind auf dieser Instanz abgeschaltet.", "Scripts in HTML previews are switched off on this instance."));
   // readableFile reads the whole row, the size included.
-  return await previewableHash((await readableFile(user, fileId)) as StoredFile & { size?: number | null });
+  return await previewableHash(await readableFile(user, fileId));
 }
 
 // profile.htmlScripts: { fileId, allow }. Allowing needs a file the person
 // may read; forgetting always works (also for a file that is gone).
-export async function setHtmlScripts(user: Identity, input: Record<string, unknown>, hash?: string, now = Date.now()) {
+export async function setHtmlScripts(user: Identity, input: HtmlScriptsInput, hash?: string, now = Date.now()) {
   const fileId = z.uuid().parse(input.fileId);
   const allow = z.boolean().parse(input.allow);
   const entries = (await entriesOf(user.id)).filter((e) => e.id !== fileId);

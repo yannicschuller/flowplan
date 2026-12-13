@@ -3,10 +3,13 @@
 // writing) the calendar after the token is revoked – as CardDAV refuses.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { z } from "zod";
 import { createHash, randomBytes } from "node:crypto";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { tokenResult } from "./helpers/token-result";
+import { createdResult } from "./helpers/created-result";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-caldav-token-"));
 process.env.APP_URL = "https://flowplan.test";
@@ -23,7 +26,7 @@ await run("INSERT INTO sessions(token,user_id,groups_json,expires) VALUES(?,?,?,
 const owner = (await identityFromToken(st))!;
 const wid = await createWorkspace(owner.id, "Cal"),
   boot = await bootstrap(owner, wid);
-const pageId = ((await command(owner, { action: "page.create", workspaceId: wid, spaceId: boot.spaces[0].id, kind: "database", title: "Termine" })) as { id: string }).id;
+const pageId = createdResult(await command(owner, { action: "page.create", workspaceId: wid, spaceId: boot.spaces[0].id, kind: "database", title: "Termine" })).id;
 await command(owner, {
   action: "database.update",
   pageId,
@@ -35,8 +38,13 @@ await command(owner, {
   views: [{ id: "cal", name: "Kalender", type: "calendar", dateField: "start", calendar: { mode: "month", timeZone: "UTC" }, filters: [], sorts: [] }],
 });
 
+async function issueFeedUrl() {
+  const feed = await command(owner, { action: "calendar.feed", pageId, viewId: "cal" });
+  return z.object({ url: z.string() }).parse(feed).url;
+}
+
 test("a write API token cannot create a CalDAV access or a calendar feed", async () => {
-  const minted = (await command(owner, { action: "token.create", name: "script", scope: "write" })) as { id: string; token: string };
+  const minted = tokenResult(await command(owner, { action: "token.create", name: "script", scope: "write" }));
   const tokenUser = (await identityFromApiToken(`Bearer ${minted.token}`))!;
   assert.equal(tokenUser.apiScope, "write");
   for (const action of ["calendar.caldav", "calendar.feed"])
@@ -48,16 +56,16 @@ test("a write API token cannot create a CalDAV access or a calendar feed", async
   assert.equal(await one("SELECT 1 x FROM caldav_accesses WHERE page_id=?", pageId), undefined);
   assert.equal(await one("SELECT 1 x FROM calendar_feeds WHERE page_id=?", pageId), undefined);
   // Signed in in the browser it still works.
-  assert.ok(((await command(owner, { action: "calendar.caldav", pageId, viewId: "cal" })) as { password: string }).password);
-  assert.match(((await command(owner, { action: "calendar.feed", pageId, viewId: "cal" })) as { url: string }).url, /\/api\/calendar\/.+\.ics$/);
+  assert.ok(z.object({ password: z.string() }).parse(await command(owner, { action: "calendar.caldav", pageId, viewId: "cal" })).password);
+  assert.match(await issueFeedUrl(), /\/api\/calendar\/.+\.ics$/);
 });
 
 test("a new feed link replaces the old one; revoking ends it", async () => {
   const { calendarFeed } = await import("../modules/calendar/calendar-feed");
   const token = (url: string) => decodeURIComponent(url.split("/").pop()!.replace(/\.ics$/, ""));
-  const first = token(((await command(owner, { action: "calendar.feed", pageId, viewId: "cal" })) as { url: string }).url);
+  const first = token(await issueFeedUrl());
   assert.ok(await calendarFeed(first));
-  const second = token(((await command(owner, { action: "calendar.feed", pageId, viewId: "cal" })) as { url: string }).url);
+  const second = token(await issueFeedUrl());
   await assert.rejects(calendarFeed(first), (e: { status?: number }) => e.status === 404);
   assert.ok(await calendarFeed(second));
   await command(owner, { action: "calendar.feed.revoke", pageId, viewId: "cal" });

@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { createdResult } from "../helpers/created-result";
 
 // The collection editor's quick conditions: a new collection with a tag
 // chip, saved, lists the tagged page; the stored query is the plain #tag.
@@ -10,9 +11,9 @@ test("a new collection from a tag chip lists the tagged page", async ({ page }, 
   await page.request.post("/api/auth/demo", { headers: { origin } });
   await page.request.post("/api/command", { headers: { origin }, data: { action: "profile.onboarded" } });
   const boot = await (await page.request.get("/api/bootstrap")).json();
-  const command = async (data: Record<string, unknown>) => (await page.request.post("/api/command", { headers: { origin }, data })).json();
+  const command = async <Input extends { action: string }>(data: Input) => (await page.request.post("/api/command", { headers: { origin }, data })).json();
   const tag = `Chip${testInfo.project.name}${Date.now()}`;
-  const tagged = (await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title: `Mit Tag ${tag}` })).id as string;
+  const tagged = createdResult(await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title: `Mit Tag ${tag}` })).id;
   await command({ action: "page.properties", pageId: tagged, addTags: [tag] });
   await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title: `Ohne Tag ${tag}` });
   if (phone) await command({ action: "sidebar.state", workspaceId: boot.workspace.id, changes: { "go:collections": true } });

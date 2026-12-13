@@ -1,5 +1,6 @@
 import { test, expect, type Locator, type Page } from "@playwright/test";
 import { withTaskFilters } from "./my-tasks-filters";
+import { bootstrapId } from "../helpers/bootstrap-result";
 
 // "Erledigte Aufgaben durchstreichen" (#458, modules/ui/done-strike-pref.ts): on by
 // default. Off in Settings → Darstellung & Sprache → Editor, a class on
@@ -8,7 +9,7 @@ import { withTaskFilters } from "./my-tasks-filters";
 // unchanged. A test server may sign every test in as the same person, so
 // the test puts the default back.
 const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
-async function command(page: Page, data: Record<string, unknown>) {
+async function command<Input extends { action: string }>(page: Page, data: Input) {
   const r = await page.request.post("/api/command", { headers: { origin }, data });
   expect(r.ok(), await r.text()).toBe(true);
   return r.json();
@@ -27,7 +28,7 @@ test("done tasks are struck through by default and only faded with the setting o
   await command(page, { action: "profile.onboarded" });
   await command(page, { action: "profile.strikeDoneTasks", strikeDoneTasks: true });
   const boot = await (await page.request.get("/api/bootstrap")).json();
-  const workspaceId = boot.workspace.id as string;
+  const workspaceId = bootstrapId(boot.workspace);
   await command(page, { action: "task.target", workspaceId, databaseId: null });
   // A done task of the own page (My tasks) and its document.
   const text = `Erledigt ${info.project.name} ${Date.now()}`;

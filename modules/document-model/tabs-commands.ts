@@ -2,6 +2,7 @@
 // transactions – one undo step each – shared by the tab strip
 // (modules/document-model/tabs-view.ts), the block menu and tests. A tabs block holds one or
 // more tabs; each tab a title and any blocks.
+import { z } from "zod";
 import { Fragment, type Node as PMNode, type Schema } from "@tiptap/pm/model";
 import { Selection, type Transaction } from "@tiptap/pm/state";
 import { newBlockId, validBlockId } from "./block-ids";
@@ -11,8 +12,9 @@ export const MAX_TABS = 30;
 export const MAX_TAB_TITLE = 200;
 
 // A title as stored: one line, trimmed, bounded.
-export const tabTitle = (value: unknown) =>
-  String(value ?? "")
+const titleAttribute = z.transform((value) => String(value ?? ""));
+export const tabTitle = (value: z.input<typeof titleAttribute>) =>
+  titleAttribute.parse(value)
     .replace(/\s+/g, " ")
     .trim()
     .slice(0, MAX_TAB_TITLE);

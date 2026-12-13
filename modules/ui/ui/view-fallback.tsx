@@ -4,8 +4,8 @@
 // is not in the offline copy cannot load (#47). Instead of taking the whole
 // interface down, the part shows a message with "Try again", and tries
 // again by itself once the connection is back.
-import { createElement, useCallback, useEffect, useState, type ComponentType, type ReactNode } from "react";
-import { Component } from "react";
+import { useWindowListener } from "@/modules/ui/ui/browser-effects";
+import { createElement, useCallback, useState, type ComponentType, type ReactNode, Component } from "react";
 import { CloudSlash, WarningCircle } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { CHECK_EVENT, STALE_CHUNK_EVENT } from "@/modules/platform/stale-copy";
@@ -19,20 +19,13 @@ const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 export function ViewUnavailable({ onRetry, busy = false }: { onRetry: () => void; busy?: boolean }) {
   const t = useT();
   const [offline, setOffline] = useState(!online());
-  useEffect(() => {
-    const update = () => setOffline(!online());
-    // Back online: try again without a tap.
-    const back = () => {
-      update();
-      onRetry();
-    };
-    window.addEventListener("online", back);
-    window.addEventListener("offline", update);
-    return () => {
-      window.removeEventListener("online", back);
-      window.removeEventListener("offline", update);
-    };
-  }, [onRetry]);
+  const update = () => setOffline(!online());
+  // Back online: try again without a tap.
+  useWindowListener("online", () => {
+    update();
+    onRetry();
+  });
+  useWindowListener("offline", update);
   return (
     <div className="empty-state text-center items-center small view-unavailable" role="alert" data-offline={offline || undefined}>
       {offline ? <CloudSlash size={28} aria-hidden /> : <WarningCircle size={28} aria-hidden />}
@@ -78,7 +71,7 @@ export function loadView<M extends { default: ComponentType<never> }>(load: () =
     const again = () =>
       (pending ??= load()
         .then((mod) => {
-          loaded = mod.default as unknown as ComponentType<Props>;
+          loaded = mod.default as ComponentType<Props>;
         })
         .finally(() => {
           pending = null;

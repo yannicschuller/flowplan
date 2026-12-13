@@ -52,7 +52,7 @@ async function postChatFile(user: Identity, contextId: string, file: RecordingFi
     }, user);
   } catch (error) {
     rmSync(path, { force: true });
-    await unpublishUpload(fileId).catch(() => {});
+    await unpublishUpload(fileId).catch(() => console.error("Chat recording: failed to unpublish upload during rollback"));
     throw error;
   } finally {
     rmSync(copy.path, { force: true });

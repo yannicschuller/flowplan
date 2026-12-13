@@ -12,6 +12,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Identity, Space, Page, Field } from "../modules/shared/types";
 import { mapAsync } from "../modules/shared/each-async";
+import { createdResult } from "./helpers/created-result";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(
   join(tmpdir(), "flowplan-space-copy-"),
 );
@@ -42,7 +43,7 @@ async function user(): Promise<Identity> {
     created_at: "",
   };
 }
-async function act(actor: Identity, input: Record<string, unknown>): Promise<any> {
+async function act<Input extends { action: string }>(actor: Identity, input: Input): Promise<any> {
   return await command(actor, input);
 }
 async function fixture() {
@@ -61,14 +62,14 @@ async function fixture() {
     iconColor: "blue",
   })).id;
   const page = async (title: string, kind = "document", parentId?: string) =>
-    (await act(owner, {
+    createdResult(await act(owner, {
       action: "page.create",
       workspaceId: wid,
       spaceId: sid,
       title,
       kind,
       parentId,
-    })).id as string;
+    })).id;
   const copy = async (actor = owner, extra = {}) =>
     await act(actor, {
       action: "space.duplicate",

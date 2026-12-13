@@ -1,13 +1,17 @@
 // Guests editing whiteboards and notebooks through an edit link (#280,
 // modules/publishing/share-canvas.ts): who may, what reaches the board, what never
 // leaves it, and that uploads stay closed.
+import { z } from "zod";
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { rejectionStatus } from "./helpers/rejection";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import * as Y from "yjs";
 import type { Identity } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
+import { tokenResult } from "./helpers/token-result";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-share-canvas-"));
 const { id, run, one, all } = await import("../modules/platform/db");
 const { command, bootstrap } = await import("../modules/api/api");
@@ -27,25 +31,25 @@ const owner = await user("owner"),
   boot = await bootstrap(owner, wid);
 const space = boot.spaces[0].id;
 const b64 = (u: Uint8Array) => Buffer.from(u).toString("base64");
-const status = async (fn: () => unknown) => {
+const status = async <T>(fn: () => T) => {
   try {
     await fn();
     return 200;
   } catch (e) {
-    return (e as { status?: number }).status ?? 500;
+    return rejectionStatus(e) ?? 500;
   }
 };
 const page = async (kind: string, title = kind, parentId?: string) =>
-  ((await command(owner, { action: "page.create", workspaceId: wid, spaceId: space, title, kind, ...(parentId ? { parentId } : {}) })) as { id: string }).id;
-const share = async (pageId: string, role: "viewer" | "commenter" | "editor", extra: Record<string, unknown> = {}) =>
-  ((await command(owner, { action: "share.create", pageId, role, name: "Workshop", ...extra })) as { token: string }).token;
+  createdResult(await command(owner, { action: "page.create", workspaceId: wid, spaceId: space, title, kind, ...(!!parentId && { parentId }) })).id;
+const share = async (pageId: string, role: "viewer" | "commenter" | "editor", extra: { includeChildren?: boolean } = {}) =>
+  tokenResult(await command(owner, { action: "share.create", pageId, role, name: "Workshop", ...extra })).token;
 const pageRow = async (pid: string) => (await one<Parameters<typeof whiteboardSnapshotItems>[0]>("SELECT * FROM pages WHERE id=?", pid))!;
 const boardItems = async (pid: string) => await whiteboardSnapshotItems(await pageRow(pid));
 
 // A member edit through the normal board sync.
 async function memberBoard(pid: string, edit: (items: Y.Map<Y.Map<unknown>>) => void) {
   await whiteboardData(await pageRow(pid));
-  const data = (await command(owner, { action: "whiteboard.sync", pageId: pid, generation: (await one<{ generation: string }>("SELECT generation FROM whiteboards WHERE page_id=?", pid))?.generation || "" })) as { state: string };
+  const data = z.object({ state: z.string() }).parse(await command(owner, { action: "whiteboard.sync", pageId: pid, generation: (await one<{ generation: string }>("SELECT generation FROM whiteboards WHERE page_id=?", pid))?.generation || "" }));
   const doc = new Y.Doc();
   Y.applyUpdate(doc, Buffer.from(data.state, "base64"));
   const before = Y.encodeStateVector(doc);
@@ -53,7 +57,7 @@ async function memberBoard(pid: string, edit: (items: Y.Map<Y.Map<unknown>>) => 
   const generation = (await one<{ generation: string }>("SELECT generation FROM whiteboards WHERE page_id=?", pid))!.generation;
   await command(owner, { action: "whiteboard.sync", pageId: pid, generation, update: b64(Y.encodeStateAsUpdate(doc, before)) });
 }
-const item = (props: Record<string, unknown>) => new Y.Map<unknown>(Object.entries({ x: 0, y: 0, w: 100, h: 100, z: 1, ...props }));
+const item = <Item extends { type: string }>(props: Item) => new Y.Map<unknown>(Object.entries({ x: 0, y: 0, w: 100, h: 100, z: 1, ...props }));
 
 // A guest's browser: its own Yjs document, synchronised like the board does.
 async function guest(token: string, pid: string) {
@@ -70,7 +74,7 @@ async function guest(token: string, pid: string) {
     Y.applyUpdate(doc, Buffer.from(result.state, "base64"), "remote");
   };
   const items = () => doc.getMap<Y.Map<unknown>>("items");
-  const shown = () => Object.fromEntries([...items().entries()].map(([k, v]) => [k, v.toJSON() as Record<string, unknown>]));
+  const shown = () => Object.fromEntries([...items().entries()].map(([k, v]) => [k, v.toJSON()]));
   return { doc, sync, items, shown };
 }
 

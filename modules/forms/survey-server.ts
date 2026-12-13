@@ -30,16 +30,16 @@ const inputSchema = z.object({
       submitLabel: z.string().min(1).max(80),
       successTitle: z.string().min(1).max(200),
       successMessage: z.string().max(3000).default(""),
-      // Redirect, confirmation e-mail and team notification.
-      ...formFollowUpSchema.shape,
     })
+    // Redirect, confirmation e-mail and team notification.
+    .merge(formFollowUpSchema)
     .partial()
     .default({}),
 });
 
-export async function saveSurvey(page: Pick<Page, "id">, raw: unknown) {
+export async function saveSurvey(page: Pick<Page, "id">, raw: Parameters<typeof inputSchema.parse>[0]) {
   const b = inputSchema.parse(raw);
-  const sentForm = ((raw as { form?: unknown }).form && typeof (raw as { form?: unknown }).form === "object" ? (raw as { form: object }).form : {}) as object;
+  const sentForm = z.util.isObject(raw) && z.util.isObject(raw.form) ? raw.form : {};
   const [db] = await orm
     .select({ fields: databasesTable.fields, version: databasesTable.version })
     .from(databasesTable)
@@ -58,7 +58,7 @@ export async function saveSurvey(page: Pick<Page, "id">, raw: unknown) {
       refs.set(ref, existing.id);
       return;
     }
-    const created: Field = { id: `q${id().slice(0, 7)}`, name: unique(name, fields), type, ...(options ? { options: [...new Set(options)] } : {}) };
+    const created: Field = { id: `q${id().slice(0, 7)}`, name: unique(name, fields), type, ...(!!options && { options: [...new Set(options)] }) };
     fields.push(created);
     refs.set(ref, created.id);
   };

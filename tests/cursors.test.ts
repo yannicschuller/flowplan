@@ -1,3 +1,5 @@
+import { isZodRejection } from "./helpers/rejection";
+import type { onBus } from "../modules/platform/cluster/bus";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
@@ -5,6 +7,7 @@ import { join } from "node:path";
 import { tmpdir } from "node:os";
 import * as Y from "yjs";
 import {
+  type CursorRequest,
   cursorRequestSchema,
   relativePositionSchema,
   CURSOR_LEASE_MS,
@@ -53,7 +56,7 @@ async function fixture() {
         disabled: 0,
         groups: [],
         isAdmin: false,
-      } as Identity,
+      } satisfies Identity,
     };
   };
   const alice = await user("Alice <script>"),
@@ -113,7 +116,7 @@ async function fixture() {
     cursor,
     ...extra,
   });
-  const send = async (u: typeof alice, input: unknown, time = now) =>
+  const send = async (u: typeof alice, input: CursorRequest, time = now) =>
     await editorPresence(u.identity, u.token, input, time);
   return {
     now,
@@ -327,7 +330,7 @@ test("presence: every accepted update brings the cursor for the others' editors;
   const f = await fixture();
   const a = f.request();
   const first = await f.send(f.alice, a);
-  assert.deepEqual(first.peer, { id: (first.peer as { id: string }).id, userId: f.alice.identity.id, name: "Alice <script>", cursor, expiresInMs: CURSOR_LEASE_MS });
+  assert.deepEqual(first.peer, { id: first.peer!.id, userId: f.alice.identity.id, name: "Alice <script>", cursor, expiresInMs: CURSOR_LEASE_MS });
   // A heartbeat at the same place soon after: nothing on the live channel
   // (the others' own requests renew the lease), but the lease is renewed.
   const quiet = await f.send(f.alice, { ...a, sequence: a.sequence + 1 }, f.now + 1000);
@@ -397,7 +400,7 @@ test("presence: moves stay home while nobody else has the document open; pushed 
 test("audience: each live stream hears whether anyone else is in its room", async () => {
   const { joinAudience, audienceOthers } = await import("../modules/platform/live-audience");
   const room = `doc:${id()}:`;
-  const heard: Record<"a" | "b" | "a2", boolean[]> = { a: [], b: [], a2: [] };
+  const heard = { a: new Array<boolean>(), b: new Array<boolean>(), a2: new Array<boolean>() };
   const leaveA = joinAudience(room, "a", (o) => heard.a.push(o));
   assert.deepEqual(heard.a, [false]);
   assert.equal(audienceOthers(room, "a"), false);
@@ -414,10 +417,12 @@ test("audience: each live stream hears whether anyone else is in its room", asyn
   assert.equal(audienceOthers(room, "b"), false);
 });
 
-test("audience: streams on other instances count (cluster bus); a stale instance is forgotten", async () => {
+test("audience: streams on other instances count (cluster bus); a stale instance is forgotten", async (t) => {
   const { joinAudience } = await import("../modules/platform/live-audience");
-  const bus = (globalThis as unknown as { flowplanBus?: { handlers: Map<string, Set<(p: unknown, o: string) => void>> } }).flowplanBus;
-  const deliver = (payload: unknown, origin: string) => {
+  type Handler = Parameters<typeof onBus>[1];
+  const holder: typeof globalThis & { flowplanBus?: { handlers: Map<string, Set<Handler>> } } = globalThis;
+  const bus = holder.flowplanBus;
+  const deliver = (payload: { k: "join" | "leave" | "here"; room: string; ids: string[] }, origin: string) => {
     for (const handler of bus?.handlers.get("audience") ?? []) handler(payload, origin);
   };
   assert.ok(bus?.handlers.get("audience")?.size, "listening on the bus");
@@ -430,11 +435,11 @@ test("audience: streams on other instances count (cluster bus); a stale instance
   deliver({ k: "leave", room, ids: ["you"] }, "other");
   assert.deepEqual(heard, [false, true, false]);
   // A "here" without a "leave" lasts a minute.
-  const realNow = Date.now;
+  t.mock.timers.enable({ apis: ["Date"], now: Date.now() });
   try {
     deliver({ k: "here", room, ids: ["you"] }, "third");
     assert.deepEqual(heard, [false, true, false, true]);
-    Date.now = () => realNow() + 61_000;
+    t.mock.timers.tick(61_000);
     const late: boolean[] = [];
     const leaveLate = joinAudience(room, "late", (o) => late.push(o));
     // "me" is still here, "you" is forgotten.
@@ -444,7 +449,7 @@ test("audience: streams on other instances count (cluster bus); a stale instance
     deliver({ k: "leave", room, ids: ["x"] }, "fourth");
     assert.equal(heard.at(-1), false);
   } finally {
-    Date.now = realNow;
+    t.mock.timers.reset();
   }
   leave();
 });
@@ -464,7 +469,7 @@ test("a save carries the cursor: presence updated and sent to the others like a 
     const edit = new Y.Doc();
     edit.getXmlFragment("default").insert(0, [new Y.XmlElement("paragraph")]);
     const a = f.request();
-    const body: Record<string, unknown> = {
+    const body = {
       action: "document.sync",
       pageId: f.page,
       generation: "g1",
@@ -506,11 +511,11 @@ test("a save carries the cursor: presence updated and sent to the others like a 
 test("a carried cursor is checked like a presence request: invalid ones refuse the save, rights and session still count", async () => {
   const { carriedPresence, presenceAfterSync } = await import("../modules/documents/editor-presence");
   const f = await fixture();
-  const sync = (presence: unknown, extra = {}) => ({ action: "document.sync", pageId: f.page, generation: "g1", update: "", presence, ...extra });
-  const refused = (body: unknown, status = 400) =>
+  const sync = (presence: (CursorRequest & { padding?: string }) | string | null, extra = {}) => ({ action: "document.sync", pageId: f.page, generation: "g1", update: "", presence, ...extra });
+  const refused = (body: ReturnType<typeof sync> & { rowId?: string }, status = 400) =>
     assert.throws(
       () => carriedPresence(body),
-      (e: unknown) => (e instanceof HttpError ? e.status === status : status === 400 && (e as Error).name === "ZodError"),
+      (e) => (e instanceof HttpError ? e.status === status : status === 400 && isZodRejection(e)),
     );
   // The same schema as /api/presence.
   for (const extra of [{ name: "Spoof" }, { sequence: 1.5 }, { clientId: "bad" }, { cursor: { anchor: { tname: "secret" }, head: position } }])
@@ -542,7 +547,7 @@ test("a guest's cursor rides along its live save, checked like its presence requ
   const clientId = id(),
     pageId = "00000000-0000-4000-8000-000000000001",
     text = { anchor: { b: 0, o: 1 }, head: { b: 0, o: 3 } };
-  const body: Record<string, unknown> = { action: "live", pageId, update: "", presence: { clientId, text } };
+  const body = { action: "live", pageId, update: "", presence: { clientId, text } };
   assert.deepEqual(carriedGuestPresence(body), { action: "presence", pageId, rowId: undefined, clientId, text });
   assert.equal("presence" in body, false);
   assert.equal(carriedGuestPresence({ action: "live", pageId }), null);
@@ -588,7 +593,7 @@ test("presence: a document, record or session that goes during the heartbeat is 
   const ticks = async (n: number) => {
     for (let i = 0; i < n; i++) await Promise.resolve();
   };
-  const cases: [string, (f: Fixture) => Promise<unknown>, (f: Fixture) => object][] = [
+  const cases: [string, (f: Fixture) => ReturnType<typeof run>, (f: Fixture) => object][] = [
     ["record", async (f) => await run("DELETE FROM rows WHERE id=?", f.row), (f) => ({ pageId: f.database, rowId: f.row, generation: "r1" })],
     ["page", async (f) => await run("DELETE FROM pages WHERE id=?", f.page), () => ({})],
     ["session", async (f) => await run("DELETE FROM sessions WHERE token=?", f.bob.token), () => ({})],
@@ -603,7 +608,7 @@ test("presence: a document, record or session that goes during the heartbeat is 
       if (n % 2) await f.send(f.bob, { ...request, sequence: 1 });
       const result = f.send(f.bob, request).then(
         () => null,
-        (e: unknown) => e,
+        (e) => e,
       );
       await ticks(n);
       await remove(f);

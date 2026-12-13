@@ -36,7 +36,8 @@ await template("Guest own", "notebook", guest, "private");
 
 const names = async (who: Identity) => {
   const entries = await readZip(await exportArchive(who, wid));
-  return (JSON.parse(entries.get("flowplan.json")!.toString()).templates as { name: string }[]).map((t) => t.name).sort();
+  const manifest: { templates: { name: string }[] } = JSON.parse(entries.get("flowplan.json")!.toString());
+  return manifest.templates.map((t) => t.name).sort();
 };
 
 test("a member exports shared templates and their own, of the kinds an archive carries", async () => {

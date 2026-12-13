@@ -77,7 +77,7 @@ export function Root({
         }}
       >
         <SheetMenu.Provider value={() => setOpen(false)}>
-          <div className="page-menu-sheet-list [display:grid] gap-fixed-2 m-[0_calc(-1_*_theme(--spacing-fixed-12))]" role="menu" aria-label={label} onKeyDown={moveFocus}>
+          <div className="page-menu-sheet-list display-grid gap-fixed-2 m-[0_calc(-1*theme(--spacing-fixed-12))]" role="menu" aria-label={label} onKeyDown={moveFocus}>
             {children}
           </div>
         </SheetMenu.Provider>

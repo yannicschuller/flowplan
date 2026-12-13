@@ -1,7 +1,8 @@
 import { test, expect, type Page } from "@playwright/test";
 import { createServer, type Server } from "node:http";
-import type { AddressInfo } from "node:net";
+import { tcpAddress } from "../helpers/tcp-address";
 import { keepInstanceAi } from "./instance-ai";
+import { createdResult } from "../helpers/created-result";
 
 keepInstanceAi();
 
@@ -35,45 +36,48 @@ async function startMock(answer: string): Promise<Mock> {
     });
   });
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", () => resolve()));
-  mock.base = `http://127.0.0.1:${(server.address() as AddressInfo).port}/v1`;
+  mock.base = `http://127.0.0.1:${tcpAddress(server.address()).port}/v1`;
   mock.close = () => new Promise((resolve) => server.close(() => resolve()));
   return mock;
 }
 
+type DevicePrompt = { instructions?: string; prompt: string };
+
 async function stubDevice(page: Page, answer: string) {
   await page.addInitScript((answer: string) => {
-    (window as unknown as Record<string, unknown>).__devicePrompts = [];
-    (window as unknown as Record<string, unknown>).FlowplanApp = {
+    const w = Object.assign(window, { __devicePrompts: new Array<DevicePrompt>() });
+    const bridge = {
       platform: "ios",
       version: "test",
       ai: {
         version: 1,
         availability: async () => ({ available: true, languages: ["de", "en", "fr"] }),
         generate: async () => ({ text: answer }),
-        stream: async (request: { instructions?: string; prompt: string }, onChunk: (text: string) => void) => {
-          ((window as unknown as Record<string, unknown>).__devicePrompts as unknown[]).push(request);
+        stream: async (request: DevicePrompt, onChunk: (text: string) => void) => {
+          w.__devicePrompts.push(request);
           onChunk(answer);
           return { text: answer };
         },
         cancel: () => {},
       },
     };
+    Object.assign(window, { FlowplanApp: bridge });
   }, answer);
 }
 
 // A page with a bulleted list "Milch, Brot", the list selected; the AI on
 // the server set up as given (or off).
-async function setup(page: Page, ai: Record<string, unknown>) {
+async function setup(page: Page, ai: { enabled: false } | { enabled: true; provider: { kind: "openai"; baseUrl: string; model: string; embeddingModel: string } }) {
   await page.request.post("/api/auth/demo", { headers: { origin } });
   const boot = await (await page.request.get("/api/bootstrap")).json();
-  const command = async (data: Record<string, unknown>) => {
+  const command = async <Input extends { action: string }>(data: Input) => {
     const response = await page.request.post("/api/command", { headers: { origin }, data });
     if (!response.ok()) throw new Error(await response.text());
     return response.json();
   };
   await command({ action: "profile.onboarded" });
   await command({ action: "admin.ai", settings: ai });
-  const id = (await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title: `Einkauf ${Date.now()}`, kind: "document" })).id as string;
+  const id = createdResult(await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title: `Einkauf ${Date.now()}`, kind: "document" })).id;
   const aiRequests: string[] = [];
   page.on("request", (request) => {
     if (new URL(request.url()).pathname.startsWith("/api/ai/") && request.method() === "POST") aiRequests.push(new URL(request.url()).pathname);
@@ -143,7 +147,11 @@ test("on-device AI: checkboxes written as “☐ …” become task items", asyn
   await page.keyboard.press("Enter");
   await expect(writer.locator(".ai-device-chip")).toHaveText("Auf diesem Gerät");
   await expect(writer.locator('.ai-preview ul[data-type="taskList"] > li')).toHaveCount(2);
-  const [request] = await page.evaluate(() => (window as unknown as { __devicePrompts: { instructions: string; prompt: string }[] }).__devicePrompts);
+  const [request] = await page.evaluate(() => {
+    const w: Window & { __devicePrompts?: DevicePrompt[] } = window;
+    if (w.__devicePrompts === undefined) throw new Error("Missing __devicePrompts");
+    return w.__devicePrompts;
+  });
   expect(request.prompt).toContain("Text:\n- Milch\n- Brot");
   expect(request.instructions).toContain("„- [ ] Aufgabe“");
   await writer.getByRole("button", { name: "Ersetzen" }).click();
@@ -171,5 +179,9 @@ test("Umwandeln in → Aufgaben, then → Nummerierte Liste: locally, no AI requ
   await expect(editor.locator("ol > li")).toHaveCount(2);
   await expect(editor.locator('ul[data-type="taskList"]')).toHaveCount(0);
   expect(aiRequests).toEqual([]);
-  expect(await page.evaluate(() => (window as unknown as { __devicePrompts: unknown[] }).__devicePrompts.length)).toBe(0);
+  expect(await page.evaluate(() => {
+    const w: Window & { __devicePrompts?: DevicePrompt[] } = window;
+    if (w.__devicePrompts === undefined) throw new Error("Missing __devicePrompts");
+    return w.__devicePrompts.length;
+  })).toBe(0);
 });

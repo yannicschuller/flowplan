@@ -56,7 +56,7 @@ export function parseLayout(value: string | undefined | null): StoredLayout | nu
     ask: ask ? Math.max(ASK_MIN, ask) : null,
     askPinned: match[3] === "1",
     collapsed: match[4] === "1",
-    ...(match[5] ? { doclist: match[5] === "1", doclistWidth: doclistWidth ? clampDoclist(doclistWidth) : null } : {}),
+    ...(!!match[5] && { doclist: match[5] === "1", doclistWidth: doclistWidth ? clampDoclist(doclistWidth) : null }),
   };
 }
 

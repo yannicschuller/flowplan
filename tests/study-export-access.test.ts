@@ -3,13 +3,15 @@
 // hidden from the person, the Anki media leave out files of others' private
 // records and trashed files, and the optimiser's groups and workload
 // simulation count only cards of records the person may see.
+import type { StudySettings } from "../modules/shared/study-schema";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { inflateRawSync } from "node:zlib";
-import type { Identity } from "../modules/shared/types";
+import type { Field, Identity } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-study-access-"));
 const { id, run } = await import("../modules/platform/db");
@@ -31,9 +33,9 @@ const boot = await bootstrap(owner, wid);
 await run("INSERT INTO members(workspace_id,user_id,role) VALUES(?,?,?)", wid, reader.id, "viewer");
 await run("INSERT INTO members(workspace_id,user_id,role) VALUES(?,?,?)", wid, editor.id, "editor");
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-const act = async (who: Identity, body: Record<string, unknown>): Promise<any> => await command(who, body);
-async function deck(title: string, fields: unknown[], settings: unknown) {
-  const pageId = (await act(owner, { action: "page.create", workspaceId: wid, spaceId: boot.spaces[0].id, kind: "database", title })).id as string;
+const act = async <Input extends { action: string }>(who: Identity, body: Input): Promise<any> => await command(who, body);
+async function deck(title: string, fields: Field[], settings: Pick<StudySettings, "version" | "front" | "back" | "tags" | "subdeck">) {
+  const pageId = createdResult(await act(owner, { action: "page.create", workspaceId: wid, spaceId: boot.spaces[0].id, kind: "database", title })).id;
   const db = await database(pageId);
   await act(owner, { action: "database.update", pageId, version: db.version, fields, views: [{ id: "study", name: "Lernen", type: "study", filters: [], sorts: [] }] });
   await act(owner, { action: "study.settings", pageId, settings });

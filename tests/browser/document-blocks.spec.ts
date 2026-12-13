@@ -4,7 +4,7 @@ async function fixture(page: Page, title: string, kind = "document") {
   const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
   await page.request.post("/api/auth/demo", { headers: { origin } });
   const boot = await (await page.request.get("/api/bootstrap")).json();
-  const command = async (data: Record<string, unknown>) => {
+  const command = async <Input extends { action: string }>(data: Input) => {
     const response = await page.request.post("/api/command", {
       headers: { origin },
       data,
@@ -491,8 +491,7 @@ test("handles stay centred on large headings after a move and tasks adapt when d
   await cdp.send("Animation.setPlaybackRate", { playbackRate: 0.25 });
   // Sample every frame around the drop: the handle travels with the heading.
   await page.evaluate(() => {
-    const w = window as unknown as { glide: number[] };
-    w.glide = [];
+    const w = Object.assign(window, { glide: new Array<number>() });
     const until = performance.now() + 6000;
     const tick = () => {
       const h = [...document.querySelectorAll("h1")].find((e) =>
@@ -522,7 +521,11 @@ test("handles stay centred on large headings after a move and tasks adapt when d
   await cdp.detach();
   expect(await centred()).toBeLessThan(4);
   const glide = await page.evaluate(
-    () => (window as unknown as { glide: number[] }).glide,
+    () => {
+      const w: Window & { glide?: number[] } = window;
+      if (w.glide === undefined) throw new Error("Missing glide");
+      return w.glide;
+    },
   );
   expect(glide.length).toBeGreaterThan(3);
   // The handle plays the heading's own glide: no lag in any frame.

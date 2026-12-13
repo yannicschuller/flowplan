@@ -1,4 +1,6 @@
 import { test } from "node:test";
+import { z } from "zod";
+import { createdResult } from "./helpers/created-result";
 import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -21,22 +23,30 @@ enterContentLocale("de");
 async function person(name: string): Promise<Identity> {
   const uid = id();
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${name.toLowerCase()}@example.test`);
-  return { id: uid, name, email: `${name.toLowerCase()}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" } as Identity;
+  return { id: uid, name, email: `${name.toLowerCase()}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" };
 }
 const anna = await person("Anna"),
   ben = await person("Ben");
 const wid = await createWorkspace(anna.id, "Familie");
 await run("INSERT INTO members VALUES(?,?,?)", wid, ben.id, "viewer");
 const space = (await bootstrap(anna, wid)).spaces[0].id;
-const act = async (user: Identity, b: Record<string, unknown>) => (await command(user, { workspaceId: wid, ...b })) as Record<string, unknown>;
+function assertReply<S extends z.ZodObject>(result: Awaited<ReturnType<typeof command>>, schema: S): asserts result is z.input<S> {
+  schema.parse(result);
+}
+const act = async <Input extends { action: string }>(user: Identity, b: Input) => command(user, { workspaceId: wid, ...b });
+const { field, view } = await import("../modules/databases/database-schema");
 const schema = async (pageId: string) => {
   const db = (await one<{ fields: string; views: string; record_layout: string }>("SELECT fields,views,record_layout FROM databases WHERE page_id=?", pageId))!;
-  return { fields: JSON.parse(db.fields) as Field[], views: JSON.parse(db.views) as View[], layout: JSON.parse(db.record_layout) };
+  const fields: Field[] = JSON.parse(db.fields);
+  const views: View[] = JSON.parse(db.views);
+  field.array().parse(fields);
+  view.array().parse(views);
+  return { fields, views, layout: JSON.parse(db.record_layout) };
 };
 const rowsOf = async (pageId: string) =>
   ((await one<{ n: number }>("SELECT COUNT(*) n FROM rows WHERE page_id=?", pageId))!.n);
 const newDatabase = async (title: string, databaseKind?: string) =>
-  String((await act(anna, { action: "page.create", spaceId: space, title, kind: "database", ...(databaseKind ? { databaseKind } : {}) })).id);
+  createdResult(await act(anna, { action: "page.create", spaceId: space, title, kind: "database", ...(!!databaseKind && { databaseKind }) })).id;
 
 test("a new database starts as tasks, documents or with only a title", async () => {
   const tasks = await schema(await newDatabase("Aufgaben"));
@@ -76,7 +86,7 @@ test("frontmatter is read as Obsidian writes it and written back readable", () =
 });
 
 const areas = await newDatabase("Bereiche", "documents");
-const house = String((await act(anna, { action: "row.create", pageId: areas, cells: { title: "House" } })).id);
+const house = createdResult(await act(anna, { action: "row.create", pageId: areas, cells: { title: "House" } })).id;
 const notes = await newDatabase("Notizen PARA", "documents");
 const notesSchema = await schema(notes);
 notesSchema.fields.push({ id: "area", name: "Area", type: "relation", relationPage: areas }, { id: "para", name: "PARA", type: "select", options: ["Resource", "Project"] });
@@ -117,7 +127,7 @@ test("an Obsidian note becomes a record with its properties", async () => {
 
 test("records are exported with frontmatter and come back with their properties", async () => {
   const { bytes } = await exportMarkdown(anna, { pageId: notes, format: "zip", includeSubpages: false });
-  const files = await readExportZip(bytes as Buffer);
+  const files = await readExportZip(bytes);
   const record = [...files].find(([name]) => name.startsWith("records/"))!;
   const text = record[1].toString("utf8");
   const { data, body } = splitFrontmatter(text);
@@ -127,8 +137,8 @@ test("records are exported with frontmatter and come back with their properties"
   assert.deepEqual(data.Area, ["House"]);
   // Computed values only below "flowplan:", with the record id.
   assert.ok(!("Erstellt" in data) && !("Bearbeitet" in data));
-  const flowplan = data.flowplan as Record<string, unknown>;
-  assert.equal(typeof flowplan.id, "string");
+  const flowplan = data.flowplan;
+  assertReply(flowplan, z.object({ id: z.string() }));
   assert.ok("Erstellt" in flowplan);
   assert.match(body, /^\n?# Heating – maintenance\n/);
   assert.match(body, /\*\*autumn\*\*/);
@@ -171,6 +181,7 @@ test("captured items become records in the chosen or default database", async ()
 
   const rowId = id();
   const captured = await act(anna, { action: "capture.record", pageId: inbox, rowId, title: "Idee", text: "Erst später sortieren\nhttps://example.org/a" });
+  assertReply(captured, z.object({ rowId: z.string() }));
   assert.equal(captured.rowId, rowId);
   // Sent twice (offline queue): still one record.
   await act(anna, { action: "capture.record", pageId: inbox, rowId, title: "Idee" });
@@ -181,7 +192,8 @@ test("captured items become records in the chosen or default database", async ()
 
   // Share and web clipper: "as a record".
   const shared = await act(anna, { action: "page.fromShare", spaceId: space, as: "record", databaseId: areas, title: "Artikel", url: "https://example.org/b", article: "<p>Volltext</p>" });
-  const sharedRow = (await one<{ cells: string; content: string }>("SELECT cells,content FROM rows WHERE id=?", String(shared.rowId)))!;
+  assertReply(shared, z.object({ rowId: z.string() }));
+  const sharedRow = (await one<{ cells: string; content: string }>("SELECT cells,content FROM rows WHERE id=?", shared.rowId))!;
   assert.equal(JSON.parse(sharedRow.cells).title, "Artikel");
   // No URL property there: the link goes into the text.
   assert.match(sharedRow.content, /href="https:\/\/example.org\/b"/);
@@ -210,7 +222,8 @@ test("one record is exported with frontmatter, and a re-import updates it", asyn
   assert.match(single.name, /^Heating . maintenance\.md$/);
   const text = single.bytes.toString("utf8");
   const { data } = splitFrontmatter(text);
-  assert.equal((data.flowplan as Record<string, unknown>).id, row.id);
+  assertReply(data.flowplan, z.object({ id: z.string() }));
+  assert.equal(data.flowplan.id, row.id);
   assert.match(text, /\n# Heating – maintenance\n/);
   assert.doesNotMatch(text, /\| Eigenschaft/);
   await assert.rejects(() => exportMarkdown(anna, { pageId: notes, format: "markdown", includeSubpages: false, rowId: id() }), /fehlt/);
@@ -237,7 +250,7 @@ test("one record is exported with frontmatter, and a re-import updates it", asyn
 
 test("a page moves into a database with its content, links and comments", async () => {
   const create = async (title: string, parentId?: string) =>
-    String((await act(anna, { action: "page.create", spaceId: space, title, kind: "document", ...(parentId ? { parentId } : {}) })).id);
+    createdResult(await act(anna, { action: "page.create", spaceId: space, title, kind: "document", ...(!!parentId && { parentId }) })).id;
   const parent = await create("Haus");
   const guide = await create("Heizung entlüften", parent);
   const child = await create("Fotos", guide);
@@ -263,7 +276,8 @@ test("a page moves into a database with its content, links and comments", async 
   await assert.rejects(async () => await act(anna, { action: "page.toRecord", pageId: notes, databaseId: areas }), /Datenbank lässt sich nicht/);
 
   const moved = await act(anna, { action: "page.toRecord", pageId: guide, databaseId: notes });
-  const rid = String(moved.rowId);
+  assertReply(moved, z.object({ rowId: z.string() }));
+  const rid = moved.rowId;
   const record = (await one<{ cells: string; content: string }>("SELECT cells,content FROM rows WHERE id=? AND page_id=?", rid, notes))!;
   assert.equal(JSON.parse(record.cells).title, "Heizung entlüften");
   assert.match(record.content, /<strong>vorsichtig<\/strong>/);
@@ -287,10 +301,10 @@ test("a record turns into a page with its content, links, comments and versions"
   const { htmlState } = await import("../modules/document-model/document-server");
   const { recordToPagePlan } = await import("../modules/databases/record-to-page");
   const { all } = await import("../modules/platform/db");
-  const parent = String((await act(anna, { action: "page.create", spaceId: space, title: "Wissen", kind: "document" })).id);
+  const parent = createdResult(await act(anna, { action: "page.create", spaceId: space, title: "Wissen", kind: "document" })).id;
   await run("UPDATE pages SET parent_id=? WHERE id=?", parent, notes);
   const make = async (title: string) =>
-    String((await act(anna, { action: "row.create", pageId: notes, cells: { title, para: "Resource", area: [house], tags: ["heating"] } })).id);
+    createdResult(await act(anna, { action: "row.create", pageId: notes, cells: { title, para: "Resource", area: [house], tags: ["heating"] } })).id;
   const rid = await make("Wasser nachfüllen");
   const fid = id();
   const uploads = join(process.env.FLOWPLAN_DATA_DIR!, "uploads");
@@ -309,7 +323,7 @@ test("a record turns into a page with its content, links, comments and versions"
   await run("INSERT INTO inline_threads(id,page_id,row_id,author_id,anchor) VALUES(?,?,?,?,?)", thread, notes, rid, anna.id, "{}");
   await run("INSERT INTO row_favorites(user_id,row_id,page_id) VALUES(?,?,?)", anna.id, rid, notes);
   // Links from a page and from another record.
-  const overview = String((await act(anna, { action: "page.create", spaceId: space, title: "Hausübersicht", kind: "document" })).id);
+  const overview = createdResult(await act(anna, { action: "page.create", spaceId: space, title: "Hausübersicht", kind: "document" })).id;
   const link = `/#page=${notes}&amp;row=${rid}`;
   await run("UPDATE documents SET html=?,state=? WHERE page_id=?", `<p><a href="${link}">Wasser</a></p>`, htmlState(`<p><a href="${link}">Wasser</a></p>`), overview);
   const other = await make("Heizung");
@@ -332,7 +346,7 @@ test("a record turns into a page with its content, links, comments and versions"
   await assert.rejects(async () => await act(anna, { action: "record.toPage", pageId: notes, rowId: rid, spaceId: space, parentId: notes }), /diesen Ort/);
 
   const moved = await act(anna, { action: "record.toPage", pageId: notes, rowId: rid, spaceId: space, parentId: parent });
-  const pageId = String(moved.id);
+  const pageId = createdResult(moved).id;
   const page = (await one<{ title: string; icon: string; cover: string; parent_id: string; kind: string }>("SELECT title,icon,cover,parent_id,kind FROM pages WHERE id=?", pageId))!;
   assert.deepEqual({ ...page }, { title: "Wasser nachfüllen", icon: "drop", cover: "#3366ff", parent_id: parent, kind: "document" });
   const doc = (await one<{ html: string; generation: string }>("SELECT html,generation FROM documents WHERE page_id=?", pageId))!;
@@ -376,7 +390,7 @@ test("a record turns into a page with its content, links, comments and versions"
 
   // Without properties: the content stays as it is; the top of the space works too.
   const plain = await make("Ohne Eigenschaften");
-  const bare = String((await act(anna, { action: "record.toPage", pageId: notes, rowId: plain, spaceId: space, parentId: null, keepProperties: false })).id);
+  const bare = createdResult(await act(anna, { action: "record.toPage", pageId: notes, rowId: plain, spaceId: space, parentId: null, keepProperties: false })).id;
   assert.doesNotMatch((await one<{ html: string }>("SELECT html FROM documents WHERE page_id=?", bare))!.html, /PARA/);
   assert.equal((await one<{ parent_id: string | null }>("SELECT parent_id FROM pages WHERE id=?", bare))!.parent_id, null);
 });

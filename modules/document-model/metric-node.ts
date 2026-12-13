@@ -11,7 +11,7 @@ export const MetricBlock = Node.create({
     return { metric: { default: "{}" } };
   },
   parseHTML: () => [
-    { tag: "div[data-metric]", getAttrs: (element) => ({ metric: (element as HTMLElement).getAttribute("data-metric") || "{}" }) },
+    { tag: "div[data-metric]", getAttrs: (element) => ({ metric: element.getAttribute("data-metric") || "{}" }) },
   ],
   renderHTML: ({ node, HTMLAttributes }) => ["div", { ...blockIdOf(HTMLAttributes), "data-metric": node.attrs.metric, class: "metric-block" }],
 });

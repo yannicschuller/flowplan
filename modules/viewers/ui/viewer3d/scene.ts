@@ -47,6 +47,14 @@ const DIMENSION = 0x2f7de1;
 const LABEL_PX = 26;
 const vec = (v: THREE.Vector3): Vec3 => [v.x, v.y, v.z];
 
+function isStandardView(view: ViewName): view is StandardView {
+  return view in VIEW_KEYS;
+}
+
+function isMesh(child: THREE.Object3D): child is THREE.Mesh {
+  return "isMesh" in child && !!child.isMesh;
+}
+
 export class ModelScene {
   readonly renderer: THREE.WebGLRenderer;
   readonly camera = new THREE.PerspectiveCamera(FOV, 1, 0.1, 1000);
@@ -210,7 +218,7 @@ export class ModelScene {
   }
   // The cube key of a view's name (the inverse of cubeViewName).
   private keyOf(view: ViewName): CubeKey {
-    if (view in VIEW_KEYS) return VIEW_KEYS[view as StandardView];
+    if (isStandardView(view)) return VIEW_KEYS[view];
     const parts = view.split("-");
     const has = (a: string, b: string) => (parts.includes(a) ? 1 : parts.includes(b) ? -1 : 0);
     return [has("right", "left"), has("front", "back"), has("top", "bottom")];
@@ -252,10 +260,11 @@ export class ModelScene {
   }
 
   setWireframe(on: boolean) {
-    this.model.traverse((child) => {
-      const mesh = child as THREE.Mesh;
-      if (!mesh.isMesh) return;
-      for (const material of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) (material as THREE.MeshStandardMaterial).wireframe = on;
+    this.model.traverse((mesh) => {
+      if (!isMesh(mesh)) return;
+      for (const material of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) {
+        if ("wireframe" in material) material.wireframe = on;
+      }
     });
     this.requestRender();
   }
@@ -469,11 +478,11 @@ function labelSprite(text: string) {
 }
 
 function dispose(root: THREE.Object3D) {
-  root.traverse((child) => {
-    const item = child as THREE.Mesh;
+  root.traverse((item) => {
+    if (!isMesh(item) && !(item instanceof THREE.Line || item instanceof THREE.Points || item instanceof THREE.Sprite)) return;
     item.geometry?.dispose();
     for (const material of Array.isArray(item.material) ? item.material : item.material ? [item.material] : []) {
-      (material as THREE.SpriteMaterial).map?.dispose();
+      if ("map" in material && material.map instanceof THREE.Texture) material.map.dispose();
       material.dispose();
     }
   });

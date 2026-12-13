@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
@@ -5,6 +6,8 @@ import { createHash, createHmac, randomBytes } from "node:crypto";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { createdResult } from "./helpers/created-result";
+import { tcpAddress } from "./helpers/tcp-address";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-chat-notifications-"));
 process.env.APP_URL = "https://flowplan.example.test";
@@ -14,12 +17,14 @@ const { identityFromToken } = await import("../modules/auth/auth");
 const { command } = await import("../modules/api/api");
 const templates = await import("../modules/notifications/notification-templates");
 const { createWebhook, updateWebhook, listWebhooks, flushWebhooks, processDigests, testWebhook } = await import("../modules/notifications/webhooks");
+const { runtime } = await import("../modules/notifications/webhook-emit");
 const { receiveSlackEvent, verifySlackSignature, slackToPlain } = await import("../modules/api/slack-replies");
 const { localClock } = await import("../modules/notifications/notification-events");
 const { enterContentLocale } = await import("../modules/platform/content-locale");
 // German texts expected: content outside of a request in German, not in the default language.
 enterContentLocale("de");
 
+const slackText = z.object({ text: z.string() });
 type Notice = import("../modules/notifications/notification-templates").Notice;
 const { renderSlack, renderMatrix, renderTeams, renderDiscord, fillTemplate, toSlack, toMatrixHtml, toPlain, toTeams, toDiscord, sampleNotice } = templates;
 
@@ -87,10 +92,11 @@ test("values and lists are capped", () => {
   assert.ok(lines[1].length < 320);
   assert.equal(templates.cap("abcdef", 4), "abc…");
   const slack = renderSlack(long, { config: { language: "de" } });
-  const header = (slack.blocks[0] as { text: { text: string } }).text.text;
+  const header = slackText.parse(slack.blocks[0].text).text;
   assert.ok(Array.from(header).length <= 150);
-  const embed = renderDiscord({ ...long, title: "t".repeat(9000) }, {}).embeds[0] as { description: string; fields: unknown[] };
-  assert.ok(embed.description.length <= 2500);
+  const embed = renderDiscord({ ...long, title: "t".repeat(9000) }, {}).embeds[0];
+  assert.ok(Array.isArray(embed.fields));
+  assert.ok(z.string().parse(embed.description).length <= 2500);
   assert.equal(embed.fields.length, 10);
 });
 
@@ -98,14 +104,14 @@ test("values and lists are capped", () => {
 
 test("Slack: header, section with the record as link, fields for the changes, context", () => {
   const payload = renderSlack(notice, { config: { language: "de", timeZone: "Europe/Berlin" } });
-  const [header, section, fields, context] = payload.blocks as Record<string, unknown>[];
+  const [header, section, fields, context] = payload.blocks;
   assert.deepEqual(header, { type: "header", text: { type: "plain_text", text: "Eintrag geändert · Projekte", emoji: true } });
-  assert.equal((section.text as { text: string }).text, "Ana hat <https://flowplan.example.test/#page=p&amp;row=r|Launch *beta* &lt;now&gt;> in *Projekte* geändert.");
+  assert.equal(slackText.parse(section.text).text, "Ana hat <https://flowplan.example.test/#page=p&amp;row=r|Launch *beta* &lt;now&gt;> in *Projekte* geändert.");
   assert.deepEqual(
-    (fields.fields as { text: string }[]).map((f) => f.text),
+    slackText.array().parse(fields.fields).map((f) => f.text),
     ["*Status*\nIn Arbeit", "*Fällig am*\n2026-10-22"],
   );
-  const contextText = (context.elements as { text: string }[])[0].text;
+  const contextText = slackText.array().parse(context.elements)[0].text;
   assert.match(contextText, /^Ana · <!date\^1792571400\^\{date_short_pretty\} \{time\}\|2026-10-21 10:30>$/);
   assert.match(payload.text, /^Ana hat Launch \*beta\* <now> \(https:/);
   // With {changes} in the template there are no extra fields.
@@ -130,7 +136,8 @@ test("Matrix: HTML subset and plain body; Teams: Adaptive Card; Discord: embed",
   const attachment = teams.attachments[0];
   assert.equal(teams.type, "message");
   assert.equal(attachment.contentType, "application/vnd.microsoft.card.adaptive");
-  const card = attachment.content as { type: string; version: string; body: Record<string, unknown>[]; actions: { url: string }[] };
+  const card = attachment.content;
+  assert.ok(card.actions);
   assert.equal(card.type, "AdaptiveCard");
   assert.deepEqual(card.body.map((b) => b.type), ["TextBlock", "TextBlock", "FactSet", "TextBlock"]);
   assert.equal(card.body[1].text, "Ana changed [Launch \\*beta\\* <now>](https://flowplan.example.test/#page=p&row=r) in **Projekte**.");
@@ -141,12 +148,13 @@ test("Matrix: HTML subset and plain body; Teams: Adaptive Card; Discord: embed",
   assert.equal(card.actions[0].url, notice.url);
 
   const discord = renderDiscord(notice, { config: { language: "en" } });
-  const embed = discord.embeds[0] as Record<string, unknown>;
+  const embed = discord.embeds[0];
   assert.equal(embed.title, "Record changed · Projekte");
   assert.equal(embed.url, notice.url);
   assert.equal(embed.description, "Ana changed [Launch \\*beta\\* <now>](https://flowplan.example.test/#page=p&row=r) in **Projekte**.");
   assert.deepEqual(discord.allowed_mentions, { parse: [] });
-  assert.equal((embed.fields as unknown[]).length, 2);
+  assert.ok(Array.isArray(embed.fields));
+  assert.equal(embed.fields.length, 2);
 });
 
 test("every event has a default template and a sample that renders in every format", async () => {
@@ -193,22 +201,17 @@ await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
 // the file still awaits between tests, and later tests would find the
 // server gone. unref() lets the process end without it.
 server.unref();
-const base = `http://127.0.0.1:${(server.address() as { port: number }).port}`;
+const base = `http://127.0.0.1:${tcpAddress(server.address()).port}`;
 process.env.FLOWPLAN_WEBHOOK_ALLOW_PRIVATE = "true";
-// Waits until the automatic dispatch started by an event has finished: a
-// delivery it claimed carries a next_at ten minutes ahead until it is done.
-// A fixed pause was too short on a busy machine.
-const settle = async () => {
-  await new Promise((r) => setTimeout(r, 50));
-  for (let i = 0; i < 200; i++) {
-    const inFlight = (await one<{ n: number }>(
-      "SELECT COUNT(*) n FROM webhook_deliveries WHERE delivered_at IS NULL AND next_at>?",
-      Date.now() + 5 * 60_000,
-    ))?.n;
-    if (!inFlight) return;
-    await new Promise((r) => setTimeout(r, 50));
+async function settle() {
+  const deadline = Promise.withResolvers<never>();
+  const timer = setTimeout(() => deadline.reject(new Error("Webhook dispatch did not finish")), 10_050);
+  try {
+    while (runtime.flowplanHookRun) await Promise.race([runtime.flowplanHookRun, deadline.promise]);
+  } finally {
+    clearTimeout(timer);
   }
-};
+}
 const lastBody = async (hookId: string) =>
   JSON.parse((await one<{ body: string }>("SELECT body FROM webhook_deliveries WHERE webhook_id=? ORDER BY seq DESC LIMIT 1", hookId))!.body);
 
@@ -221,7 +224,7 @@ test("chat webhooks render at delivery; record done, comments and the test messa
     templates: { "comment.created": "{actor} sagt: {text}" },
     config: { language: "de" },
   });
-  const row = ((await command(ana, { action: "row.create", pageId: db, cells: { title: "Angebot", status: "In Arbeit" } })) as { id: string }).id;
+  const row = createdResult(await command(ana, { action: "row.create", pageId: db, cells: { title: "Angebot", status: "In Arbeit" } })).id;
   const version = (await one<{ version: number }>("SELECT version FROM rows WHERE id=?", row))!.version;
   await command(ana, { action: "row.update", pageId: db, rowId: row, version, cells: { status: "Erledigt" } });
   await settle();
@@ -268,7 +271,7 @@ test("JSON webhooks keep the signed envelope; Matrix uses the client API with a 
   assert.ok(!(await one<{ credentials: string }>("SELECT credentials FROM webhooks WHERE id=?", matrix.id))!.credentials.includes("syt_secret_token"));
   assert.ok(!JSON.stringify(await listWebhooks(ana, wid)).includes("syt_secret_token"));
   assert.deepEqual((await listWebhooks(ana, wid)).find((h) => h.id === matrix.id)!.credentials, { token: true, signingSecret: false });
-  const row = ((await command(ana, { action: "row.create", pageId: db, cells: { title: "Neu", status: "Erledigt" } })) as { id: string }).id;
+  const row = createdResult(await command(ana, { action: "row.create", pageId: db, cells: { title: "Neu", status: "Erledigt" } })).id;
   const version = (await one<{ version: number }>("SELECT version FROM rows WHERE id=?", row))!.version;
   await command(ana, { action: "row.update", pageId: db, rowId: row, version, cells: { status: "In Arbeit" } });
   await command(ana, { action: "row.update", pageId: db, rowId: row, version: version + 1, cells: { status: "Erledigt" } });
@@ -316,7 +319,7 @@ test("the daily digest lists due and overdue open records once per day after its
     ["Erledigt", "2026-10-19", "Erledigt"],
     ["Privat", "2026-10-18", ""],
   ])
-    await command(ana, { action: "row.create", pageId: db, cells: { title, date, ...(status ? { status } : {}) } });
+    await command(ana, { action: "row.create", pageId: db, cells: { title, date, ...(!!status && { status }) } });
   await run("UPDATE rows SET access='private' WHERE page_id=? AND cells LIKE '%Privat%'", db);
   // 07:59 in Berlin: too early.
   assert.equal(await transaction(async () => await processDigests(Date.parse("2026-10-21T05:59:00Z"))), 0);
@@ -348,7 +351,7 @@ test("Slack thread replies become comments when the signature is valid", async (
   const listed = (await listWebhooks(ana, wid)).find((h) => h.id === hookId)!;
   assert.equal(listed.url, templates.SLACK_POST_MESSAGE);
   assert.equal(listed.repliesUrl, `https://flowplan.example.test/api/webhooks/slack/${hookId}`);
-  const row = ((await command(ana, { action: "row.create", pageId: db, cells: { title: "Thread" } })) as { id: string }).id;
+  const row = createdResult(await command(ana, { action: "row.create", pageId: db, cells: { title: "Thread" } })).id;
   await run("INSERT INTO webhook_messages(webhook_id,ts,page_id,row_id,created_at) VALUES(?,?,?,?,?)", hookId, "1700000000.000100", db, row, Date.now());
   const secret = "8f742231b10e8888abcd99yyyzzz85a5";
   const signed = (body: string, ts = String(Math.floor(Date.now() / 1000))) =>
@@ -373,15 +376,15 @@ test("Slack thread replies become comments when the signature is valid", async (
   assert.equal((await all("SELECT 1 FROM webhook_deliveries WHERE webhook_id=?", hookId)).length, before, "no echo into its own channel");
   // Bot messages, other threads and retries are ignored.
   const bot = JSON.stringify({ type: "event_callback", event: { type: "message", bot_id: "B1", text: "x", ts: "2", thread_ts: "1700000000.000100" } });
-  assert.equal(((await transaction(async () => await receiveSlackEvent(hookId, signed(bot), bot))) as { ignored?: string }).ignored, "event");
+  assert.equal((await transaction(async () => await receiveSlackEvent(hookId, signed(bot), bot))).ignored, "event");
   const retry = signed(reply);
   retry.set("x-slack-retry-num", "1");
-  assert.equal(((await transaction(async () => await receiveSlackEvent(hookId, retry, reply))) as { ignored?: string }).ignored, "retry");
+  assert.equal((await transaction(async () => await receiveSlackEvent(hookId, retry, reply))).ignored, "retry");
   // The same signed event sent again without the retry header (a replay
   // within the signature's five minutes) counts once as well.
-  assert.equal(((await transaction(async () => await receiveSlackEvent(hookId, signed(reply), reply))) as { ignored?: string }).ignored, "retry");
+  assert.equal((await transaction(async () => await receiveSlackEvent(hookId, signed(reply), reply))).ignored, "retry");
   const noId = JSON.stringify({ type: "event_callback", event: { type: "message", text: "x", ts: "3", thread_ts: "1700000000.000100" } });
-  assert.equal(((await transaction(async () => await receiveSlackEvent(hookId, signed(noId), noId))) as { ignored?: string }).ignored, "event");
+  assert.equal((await transaction(async () => await receiveSlackEvent(hookId, signed(noId), noId))).ignored, "event");
   assert.equal((await all("SELECT 1 FROM comments WHERE row_id=?", row)).length, 1);
 });
 

@@ -6,6 +6,7 @@
 // not hidden from them (modules/record-access/field-access.ts) – a hidden property is never
 // followed, a hidden record never shown, not even as a step in between.
 // The walk itself is modules/whiteboards/whiteboard-relation-graph.ts.
+import { isCellText } from "@/modules/database-model/empty-value";
 import { all, one } from "@/modules/platform/db";
 import { HttpError } from "@/modules/platform/http-error";
 import { pageRole, requirePage } from "@/modules/workspaces/permissions";
@@ -23,10 +24,10 @@ import {
   type RowRef,
   type TraverseOptions,
 } from "./whiteboard-relation-graph";
-import type { Field, Identity, Page } from "@/modules/shared/types";
+import type { Field, Identity, Page, Row as DatabaseRow } from "@/modules/shared/types";
 
 type Database = { page: Page; fields: Field[]; visible: (row: { id: string; access?: string; created_by?: string | null }) => boolean };
-type Row = { id: string; cells: Record<string, unknown> };
+type Row = Pick<DatabaseRow, "id" | "cells">;
 // Links per record and property, at most (a relation cell can be long).
 const MAX_LINKS = 500;
 
@@ -43,7 +44,7 @@ function reader(user: Identity, workspaceId: string) {
           if (!page || page.workspace_id !== workspaceId) return null;
           const role = await pageRole(user, page);
           if (!role || (await journalLocked(user, page))) return null;
-          const stored = JSON.parse((await one<{ fields: string }>("SELECT fields FROM databases WHERE page_id=?", pageId))?.fields || "[]") as Field[];
+          const stored: Field[] = JSON.parse((await one<{ fields: string }>("SELECT fields FROM databases WHERE page_id=?", pageId))?.fields || "[]");
           const resolve = await rowRoleResolver(user, page, role);
           return { page, fields: await visibleFields(user, page, stored), visible: (r) => !!resolve(r) };
         })(),
@@ -51,7 +52,7 @@ function reader(user: Identity, workspaceId: string) {
     return databases.get(pageId)!;
   };
   const remember = (db: Database, r: { id: string; cells: string; access: string; created_by: string | null }) => {
-    const row = db.visible(r) ? { id: r.id, cells: JSON.parse(r.cells) as Record<string, unknown> } : null;
+    const row: Row | null = db.visible(r) ? { id: r.id, cells: JSON.parse(r.cells) } : null;
     rows.set(`${db.page.id}:${r.id}`, row);
     return row;
   };
@@ -77,7 +78,7 @@ function reader(user: Identity, workspaceId: string) {
     const field = db?.fields.find((f) => f.id === fieldId && f.type === "relation" && f.relationPage);
     return db && field ? { db, field } : null;
   };
-  const ids = (value: unknown) => (Array.isArray(value) ? value.filter((v): v is string => typeof v === "string").slice(0, MAX_LINKS) : []);
+  const ids = (value: Row["cells"][string]) => (Array.isArray(value) ? value.filter(isCellText).slice(0, MAX_LINKS) : []);
   const source: RelationSource = {
     async outgoing(ref, spec) {
       if (ref.pageId !== spec.pageId) return [];

@@ -4,12 +4,14 @@
 // attachments, the ink of records gone for good, recognised text of an old
 // state, the search text of sheets in their order and surfaces moving to
 // another page.
+import { z } from "zod";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Identity, Page } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-notebook-sql-"));
 const { run, id, one, all } = await import("../modules/platform/db");
 const { createWorkspace } = await import("../modules/workspaces/seed");
@@ -19,16 +21,16 @@ const store = await import("../modules/notebooks/page-ink-store");
 const library = await import("../modules/notebooks/notebook-library");
 const { emptyInk, withPage } = await import("../modules/shared/ink/model");
 
-async function account(name: string) {
+async function account(name: string): Promise<Identity> {
   const uid = id();
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${name}@example.test`);
-  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" } as Identity;
+  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" };
 }
 const owner = await account("sql-owner");
 const wid = await createWorkspace(owner.id, "SQL");
 const team = (await bootstrap(owner, wid)).spaces[0].id;
 const create = async (title: string, kind = "notebook") =>
-  ((await command(owner, { action: "page.create", workspaceId: wid, spaceId: team, title, kind })) as { id: string }).id;
+  createdResult(await command(owner, { action: "page.create", workspaceId: wid, spaceId: team, title, kind })).id;
 const pageOf = async (pid: string) => (await one<Page>("SELECT * FROM pages WHERE id=?", pid))!;
 const pen = (n: number) => ({ id: `s${n}`, type: "pen" as const, color: "#1f1f1f", width: 1.6, points: [n, n, 0.5, n + 10, n + 2, 0.6] });
 const on = (surface: string, ...items: Parameters<typeof withPage>[2]) => withPage(emptyInk(), surface, items);
@@ -70,7 +72,9 @@ test("recognised text of a state that is no longer current is dropped", async ()
 test("search text of a notebook follows the order of its sheets", async () => {
   const pid = await create("Reihenfolge");
   const first = (await notebookSheets(pid))[0].id;
-  const added = (await command(owner, { action: "notebook.sheet.add", pageId: pid, at: "start" })) as { created: string[] };
+  const added = z.object({ created: z.array(z.string()) }).parse(
+    await command(owner, { action: "notebook.sheet.add", pageId: pid, at: "start" }),
+  );
   const second = added.created[0];
   await store.writeSurface(pid, first, on(first, pen(1)), "zweites");
   await store.writeSurface(pid, second, on(second, pen(2)), "erstes");
@@ -119,7 +123,7 @@ test("attachments in the trash are not shown", async () => {
 
 test("ink of records gone for good goes; the page's own and live records' ink stay", async () => {
   const pid = await create("Tabelle", "database");
-  const live = ((await command(owner, { action: "row.create", pageId: pid, cells: {} })) as { id: string }).id;
+  const live = createdResult(await command(owner, { action: "row.create", pageId: pid, cells: {} })).id;
   const gone = id();
   await store.writeSurface(pid, "own", on("own", pen(1)), "", owner.id, Date.now(), "");
   await store.writeSurface(pid, "live", on("live", pen(2)), "", owner.id, Date.now(), live);

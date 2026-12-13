@@ -12,7 +12,7 @@ export const FunctionPlot = Node.create({
   parseHTML: () => [
     {
       tag: "div[data-function-plot]",
-      getAttrs: (element) => ({ plot: (element as HTMLElement).getAttribute("data-function-plot") || '{"functions":[]}' }),
+      getAttrs: (element) => ({ plot: element.getAttribute("data-function-plot") || '{"functions":[]}' }),
     },
   ],
   renderHTML: ({ node }) => ["div", { "data-function-plot": node.attrs.plot, class: "function-plot" }],

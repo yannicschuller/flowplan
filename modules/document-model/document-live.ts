@@ -7,22 +7,28 @@
 import { onBus, publish } from "@/modules/platform/cluster/bus";
 import { pagesChanged } from "@/modules/workspaces/workspace-live";
 import { audienceEvent, documentRoom, joinAudience } from "@/modules/platform/live-audience";
-import type { CursorPeer } from "./cursor-protocol";
+import { z } from "zod";
+import { cursorSchema, textCursorSchema, type CursorPeer } from "./cursor-protocol";
 import { documentPrefix } from "@/modules/shared/live-key";
 
 type Listener = { clientId: string; send: (event: string) => void };
 
-const hub = globalThis as unknown as {
+const hub: typeof globalThis & {
   flowplanDocuments?: Map<string, Set<Listener>>;
   flowplanDocumentPrefixes?: Map<string, Set<Listener>>;
-};
+} = globalThis;
 const documents = (hub.flowplanDocuments ??= new Map());
 // Guests on share links follow a document without its Yjs identity: they
 // get "check" (fetch your projection) and "presence" signals.
 const prefixes = (hub.flowplanDocumentPrefixes ??= new Map());
 
+type Broadcast = { type: "check" | "presence" | "threads" } | { type: "update"; update: string };
+type EventPayload =
+  | Broadcast
+  | { type: "e2ee"; seq: number; version: number; data: string }
+  | { type: "cursor"; peer: CursorPeer | { id: string; cursor: null } };
 
-function send(listeners: Set<Listener>, payload: unknown, except?: string) {
+function send(listeners: Set<Listener>, payload: EventPayload, except?: string) {
   const event = `data: ${JSON.stringify(payload)}\n\n`;
   for (const listener of listeners)
     if (listener.clientId !== except)
@@ -37,25 +43,43 @@ function notifyPrefix(key: string, type: "check" | "presence", except?: string) 
   const listeners = prefixes.get(prefix);
   if (listeners) send(listeners, { type }, except);
 }
-function broadcast(key: string, payload: { type: string; [key: string]: unknown }, except?: string) {
+function broadcast(key: string, payload: Broadcast, except?: string) {
   notifyPrefix(key, payload.type === "presence" ? "presence" : "check", except);
   const listeners = documents.get(key);
   if (listeners) send(listeners, payload, except);
 }
 
 // What the other instances may ask this hub to deliver (cluster mode).
-type Signal =
-  | { k: "update"; key: string; update: string; from?: string }
-  | { k: "e2ee"; key: string; update: { seq: number; version: number; data: string }; from?: string }
-  | { k: "presence"; key: string; from?: string }
-  | { k: "cursor"; key: string; peer: CursorPeer | { id: string; cursor: null }; from?: string; guests?: boolean }
-  | { k: "changed"; pageId: string; rowId?: string | null; except?: string }
-  | { k: "presenceFor"; pageId: string; rowId?: string | null; from?: string }
-  | { k: "threads"; pageId: string; rowId?: string | null };
-const bus = globalThis as unknown as { flowplanDocumentBus?: boolean };
+const channel = { key: z.string(), from: z.string().optional() };
+const address = { pageId: z.string(), rowId: z.string().nullish() };
+const cursorPeer = z.union([
+  z.object({ id: z.string(), cursor: z.null() }),
+  z.object({
+    id: z.string(),
+    userId: z.string(),
+    name: z.string(),
+    cursor: cursorSchema.optional(),
+    text: textCursorSchema.optional(),
+    expiresInMs: z.number(),
+  }),
+]);
+const documentSignal = z.discriminatedUnion("k", [
+  z.object({ k: z.literal("update"), ...channel, update: z.string() }),
+  z.object({ k: z.literal("e2ee"), ...channel, update: z.object({ seq: z.number(), version: z.number(), data: z.string() }) }),
+  z.object({ k: z.literal("presence"), ...channel }),
+  z.object({ k: z.literal("cursor"), ...channel, peer: cursorPeer, guests: z.boolean().optional() }),
+  z.object({ k: z.literal("changed"), ...address, except: z.string().optional() }),
+  z.object({ k: z.literal("presenceFor"), ...address, from: z.string().optional() }),
+  z.object({ k: z.literal("threads"), ...address }),
+]);
+type Signal = z.infer<typeof documentSignal>;
+const bus: typeof globalThis & { flowplanDocumentBus?: boolean } = globalThis;
 if (!bus.flowplanDocumentBus) {
   bus.flowplanDocumentBus = true;
-  onBus("document", (payload) => deliver(payload as Signal));
+  onBus("document", (payload) => {
+    const signal = documentSignal.safeParse(payload);
+    if (signal.success) deliver(signal.data);
+  });
 }
 function deliver(signal: Signal) {
   switch (signal.k) {
@@ -111,7 +135,7 @@ export function publishPresence(key: string, from?: string) {
 // same place stays home (the others' requests renew its lease). `guests`: the text address changed, the
 // guests of share links ask again.
 export function publishCursor(key: string, peer: CursorPeer | { id: string; cursor: null }, from?: string, guests = false) {
-  signal({ k: "cursor", key, peer, from, ...(guests ? { guests } : {}) });
+  signal({ k: "cursor", key, peer, from, ...(guests && { guests }) });
 }
 
 // Stored some other way (guest link, journal, version restore, linked

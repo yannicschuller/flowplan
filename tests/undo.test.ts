@@ -1,23 +1,31 @@
 // "Rückgängig" (modules/app-shell/undo.ts, modules/ui/ui/toast.tsx): the inverse commands of
 // destructive and bulk changes, and the toast that offers them – a button,
 // Mod+Z while it shows (not while typing), a live region, about 6 seconds.
-import { test } from "node:test";
+import { after, test } from "node:test";
 import assert from "node:assert/strict";
 import { Window } from "happy-dom";
 import { placeOf, undoFor, type UndoState } from "../modules/app-shell/undo";
-import type { Bootstrap, Database, Page, Row } from "../modules/shared/types";
+import type { Database, Page, Row } from "../modules/shared/types";
 
 const page = (id: string, parent: string | null, extra: Partial<Page> = {}): Page =>
-  ({ id, parent_id: parent, space_id: "s", title: id.toUpperCase(), kind: "document", deleted_at: null, position: 0, ...extra }) as Page;
+  ({ workspace_id: "w", icon: "", cover: "", created_by: "u", updated_at: "", locked: 0, public_token: null, full_width: 0, font: "",
+    id, parent_id: parent, space_id: "s", title: id.toUpperCase(), kind: "document", deleted_at: null, position: 0, ...extra });
 const pages = [page("a", null), page("b", null), page("c", null), page("a1", "a"), page("a2", "a")];
-const fields = [
+const fields: Database["fields"] = [
   { id: "title", name: "Name", type: "text" },
   { id: "due", name: "Fällig", type: "date" },
   { id: "status", name: "Status", type: "select", options: ["Offen", "Erledigt"] },
-] as Database["fields"];
-const row = (id: string, cells: Record<string, unknown>, version = 1): Row => ({ id, page_id: "db", cells, version }) as Row;
+];
+const row = (id: string, cells: Row["cells"], version = 1): Row => ({
+  id, page_id: "db", cells, version, position: 0, created_at: "", updated_at: "", created_by: "u", updated_by: "u",
+});
+const workspace = { id: "w", name: "Workspace", icon: "", role: "owner" as const };
 const state = (rows: Row[] = [row("r1", { title: "Eins", due: "2026-11-01", status: "Offen" }), row("r2", { title: "Zwei" })]): UndoState => ({
-  boot: { pages, spaces: [{ id: "s" }] } as unknown as Bootstrap,
+  boot: {
+    pages, workspace, workspaces: [workspace], favorites: [], members: [], notifications: [],
+    user: { id: "u", name: "User", email: "u@example.test", groups: [], isAdmin: false, disabled: 0, created_at: "" },
+    spaces: [{ id: "s", workspace_id: "w", name: "Space", icon: "", visibility: "team", owner_id: "u" }],
+  },
   data: {
     page: page("db", null, { kind: "database" }),
     database: { page_id: "db", version: 4, fields, views: [] },
@@ -106,17 +114,13 @@ test("a card moved to another column, a removed property, a resolved comment", (
 
 // ---------------------------------------------------------------- the toast
 const win = new Window();
-Object.assign(globalThis, {
-  window: win,
-  document: win.document,
-  HTMLElement: win.HTMLElement,
-  Element: win.Element,
-  Node: win.Node,
-  KeyboardEvent: win.KeyboardEvent,
+for (const key of ["window", "document", "HTMLElement", "Element", "Node", "KeyboardEvent", "matchMedia"] as const) {
+  Object.assign(globalThis, { [key]: key === "window" ? win : win[key] });
+}
+Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
+after(async () => {
+  await win.happyDOM.close();
 });
-(globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
-(win as unknown as { matchMedia: unknown }).matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} });
-(globalThis as unknown as { matchMedia: unknown }).matchMedia = (win as unknown as { matchMedia: unknown }).matchMedia;
 const React = await import("react");
 const { act } = React;
 const { createRoot } = await import("react-dom/client");
@@ -125,7 +129,7 @@ const { isMacPlatform } = await import("../modules/ui/keymap");
 const mod = isMacPlatform() ? { metaKey: true } : { ctrlKey: true };
 const sleep = (ms: number) => new Promise((done) => setTimeout(done, ms));
 const press = (target: EventTarget, init: { key: string; code: string; ctrlKey?: boolean; metaKey?: boolean }) =>
-  target.dispatchEvent(new win.KeyboardEvent("keydown", { bubbles: true, cancelable: true, ...init }) as unknown as Event);
+  target.dispatchEvent(new window.KeyboardEvent("keydown", { bubbles: true, cancelable: true, ...init }));
 
 test("the undo toast: a focusable button, Mod+Z, live regions, not while typing", async () => {
   const host = document.createElement("div");
@@ -141,7 +145,10 @@ test("the undo toast: a focusable button, Mod+Z, live regions, not while typing"
 
   let undone = 0;
   const since = toastSerial();
-  act(() => void showUndo("„Notizen“ in den Papierkorb gelegt", () => void undone++));
+  act(() => {
+    showUndo("„Notizen“ in den Papierkorb gelegt", () => { undone++; });
+    return undefined;
+  });
   assert.ok(undoShownSince(since));
   assert.match(polite.textContent || "", /„Notizen“ in den Papierkorb gelegt/);
   const button = [...polite.querySelectorAll("button")].find((b) => b.textContent?.startsWith("Rückgängig"))!;
@@ -151,30 +158,48 @@ test("the undo toast: a focusable button, Mod+Z, live regions, not while typing"
   const input = document.createElement("input");
   document.body.append(input);
   input.focus();
-  act(() => void press(input, { key: "z", code: "KeyZ", ...mod }));
+  act(() => {
+    press(input, { key: "z", code: "KeyZ", ...mod });
+    return undefined;
+  });
   assert.equal(undone, 0);
   input.blur();
-  act(() => void press(document.body, { key: "z", code: "KeyZ", ...mod }));
+  act(() => {
+    press(document.body, { key: "z", code: "KeyZ", ...mod });
+    return undefined;
+  });
   assert.equal(undone, 1, "Mod+Z takes the change back");
   assert.equal(polite.textContent, "", "and the toast goes");
   // Pressing again does nothing more.
-  act(() => void press(document.body, { key: "z", code: "KeyZ", ...mod }));
+  act(() => {
+    press(document.body, { key: "z", code: "KeyZ", ...mod });
+    return undefined;
+  });
   assert.equal(undone, 1);
 
   // The button does the same; only once.
-  act(() => void showUndo("2 Einträge geändert", () => void undone++));
+  act(() => {
+    showUndo("2 Einträge geändert", () => { undone++; });
+    return undefined;
+  });
   const again = [...polite.querySelectorAll("button")].find((b) => b.textContent?.startsWith("Rückgängig"))!;
-  act(() => (again as unknown as HTMLElement).click());
+  act(() => again.click());
   assert.equal(undone, 2);
 
   // Errors go to the assertive region; a toast goes after its time.
-  act(() => void showToast({ text: "Nicht gespeichert", tone: "error", duration: 30 }));
+  act(() => {
+    showToast({ text: "Nicht gespeichert", tone: "error", duration: 30 });
+    return undefined;
+  });
   assert.match(assertive.textContent || "", /Nicht gespeichert/);
   assert.equal(polite.textContent, "");
   await act(() => sleep(80));
   assert.equal(assertive.textContent, "");
   // Dismissed by hand.
-  act(() => void showToast({ text: "x", tone: "undo", action: { label: "Rückgängig", run: () => {} } }));
+  act(() => {
+    showToast({ text: "x", tone: "undo", action: { label: "Rückgängig", run: () => {} } });
+    return undefined;
+  });
   assert.match(polite.textContent || "", /x/);
   act(() => dismissToast());
   assert.equal(polite.textContent, "");

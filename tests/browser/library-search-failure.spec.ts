@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { createdResult } from "../helpers/created-result";
 
 // A failed library search (#735) is not "Nichts gefunden.": it says the
 // search failed and can be tried again – in the library's start (all
@@ -11,14 +12,14 @@ test("a failed library search shows an error with a retry, not empty results", a
   await page.request.post("/api/auth/demo", { headers: { origin } });
   await page.request.post("/api/command", { headers: { origin }, data: { action: "profile.onboarded" } });
   const boot = await (await page.request.get("/api/bootstrap")).json();
-  const command = async (data: Record<string, unknown>) => {
+  const command = async <Input extends { action: string }>(data: Input) => {
     const response = await page.request.post("/api/command", { headers: { origin }, data });
     expect(response.ok(), await response.text()).toBeTruthy();
     return response.json();
   };
   const tag = `${info.project.name}${Date.now()}`;
   const name = `Wissen ${tag}`;
-  const spaceId = (await command({ action: "space.create", workspaceId: boot.workspace.id, name, private: false })).id as string;
+  const spaceId = createdResult(await command({ action: "space.create", workspaceId: boot.workspace.id, name, private: false })).id;
   await command({ action: "space.update", spaceId, name, private: false, library: true });
   await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId, title: `Anleitung ${tag}` });
 

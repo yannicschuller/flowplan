@@ -3,10 +3,12 @@
 // placeholders – and the template's name only when no title is given.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import type { WorkflowNode } from "../modules/workflows/graph";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Identity } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-template-title-"));
 const { id, one, run } = await import("../modules/platform/db");
@@ -21,13 +23,13 @@ await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, 
 const owner: Identity = { id: uid, name: "owner", email: "owner@test.invalid", groups: [], isAdmin: false, disabled: 0, created_at: "" };
 const wid = await createWorkspace(owner.id, "Template titles");
 const space = (await bootstrap(owner, wid)).spaces[0].id;
-const act = async (body: Record<string, unknown>): Promise<any> => await command(owner, body);
+const act = async <Input extends { action: string }>(body: Input): Promise<any> => await command(owner, body);
 const titleOf = async (pageId: string) => (await one<{ title: string }>("SELECT title FROM pages WHERE id=?", pageId))!.title;
 const htmlOf = async (pageId: string) => (await one<{ html: string }>("SELECT html FROM documents WHERE page_id=?", pageId))!.html;
 
-const source = (await act({ action: "page.create", workspaceId: wid, spaceId: space, title: "Meeting source", kind: "document" })).id as string;
+const source = createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: space, title: "Meeting source", kind: "document" })).id;
 await run("UPDATE documents SET html=? WHERE page_id=?", "<p>Agenda from the template</p>", source);
-const template = (await act({ action: "template.save", pageId: source, name: "Weekly meeting", private: false })) as { id: string };
+const template = createdResult(await act({ action: "template.save", pageId: source, name: "Weekly meeting", private: false }));
 assert.ok(template.id);
 
 test("page.create with a template keeps the given title and falls back to the template's name", async () => {
@@ -36,7 +38,7 @@ test("page.create with a template keeps the given title and falls back to the te
   assert.match(await htmlOf(named), /Agenda from the template/);
   // No title, or only blanks: the template's name.
   for (const title of [undefined, "", "   "]) {
-    const created = (await act({ action: "page.create", workspaceId: wid, spaceId: space, templateId: template.id, ...(title === undefined ? {} : { title }) })).id;
+    const created = (await act({ action: "page.create", workspaceId: wid, spaceId: space, templateId: template.id, ...(title !== undefined && { title }) })).id;
     assert.equal(await titleOf(created), "Weekly meeting", JSON.stringify(title));
   }
   // A built-in template the same way.
@@ -51,12 +53,12 @@ test("page.create with a template keeps the given title and falls back to the te
 });
 
 let seq = 0;
-const node = (type: string, config: Record<string, unknown>) => ({ id: `n_t${String(++seq).padStart(5, "0")}`, type, typeVersion: 1, label: `Step ${seq}`, note: "", position: { x: seq * 10, y: 0 }, disabled: false, config });
+const node = (type: string, config: WorkflowNode["config"]) => ({ id: `n_t${String(++seq).padStart(5, "0")}`, type, typeVersion: 1, label: `Step ${seq}`, note: "", position: { x: seq * 10, y: 0 }, disabled: false, config });
 async function runCreate(title: string, inputs: Record<string, string>) {
-  const parent = (await act({ action: "page.create", workspaceId: wid, spaceId: space, title: `Reports ${seq}`, kind: "document" })).id as string;
+  const parent = createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: space, title: `Reports ${seq}`, kind: "document" })).id;
   const trigger = node("trigger.manual", { inputs: [{ name: "Name", type: "text" }] });
   const create = node("action.page.create", { parent, title: title.replaceAll("TRIGGER", trigger.id), template: template.id });
-  const pageId = (await act({ action: "page.create", workspaceId: wid, spaceId: space, kind: "workflow", title: `Flow ${seq}` })).id as string;
+  const pageId = createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: space, kind: "workflow", title: `Flow ${seq}` })).id;
   await act({ action: "workflow.draft", pageId, graph: { nodes: [trigger, create], edges: [{ id: "e_1", from: { node: trigger.id, port: "out" }, to: { node: create.id, port: "in" } }] } });
   const activated = await act({ action: "workflow.activate", pageId });
   assert.equal(activated.ok, true, JSON.stringify(activated.issues));

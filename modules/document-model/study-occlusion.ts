@@ -21,6 +21,7 @@
 //   text/scale/fs, the latter as {{c0::…}}); read and written here for the
 //   import and the export.
 // Client-safe and pure (tests/study-occlusion.test.ts).
+import { z } from "zod";
 import { Parser } from "htmlparser2";
 
 export const OCCLUSION_MODES = ["hide-all", "hide-one"] as const;
@@ -56,15 +57,22 @@ export const MIN_SIZE = 0.005;
 const ID = /^[A-Za-z0-9-]{1,36}$/;
 
 const round = (n: number) => Math.round(n * 10_000) / 10_000;
-const unit = (n: unknown) => (typeof n === "number" && Number.isFinite(n) ? round(Math.min(1, Math.max(0, n))) : null);
-const cleanLabel = (value: unknown) =>
-  typeof value === "string"
-    ? value
-        .replace(/[\u0000-\u001f\u007f]+/g, " ")
-        .replace(/\s+/g, " ")
-        .trim()
-        .slice(0, MAX_LABEL)
-    : "";
+const coordinate = z.number().transform((n) => round(Math.min(1, Math.max(0, n))));
+const unit = (n: Parameters<typeof coordinate.safeParse>[0]) => coordinate.safeParse(n).data ?? null;
+const identifier = z.string().regex(ID);
+const maskText = z.string();
+const textSize = z.number().transform((n) => round(Math.min(TEXT_SIZE.max, Math.max(TEXT_SIZE.min, n)))).catch(TEXT_SIZE.fallback);
+const cleanLabel = (value: Parameters<typeof maskText.safeParse>[0]) =>
+  maskText.safeParse(value).data
+    ?.replace(/(?=\p{ASCII})\p{Cc}/gu, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, MAX_LABEL) ?? "";
+const occlusionObject = z.custom<{
+  id?: unknown; group?: unknown; label?: unknown; points?: unknown;
+  x?: unknown; y?: unknown; w?: unknown; h?: unknown; text?: unknown; size?: unknown;
+  mode?: unknown; masks?: unknown; texts?: unknown;
+}>((value) => z.util.isObject(value) || Array.isArray(value)).nullable().catch(null);
 
 // A polygon's bounding box.
 export function boundsOf(points: OcclusionPoint[]) {
@@ -77,15 +85,16 @@ export function boundsOf(points: OcclusionPoint[]) {
 
 // One mask as stored, or null when it is not one (anything unexpected is
 // dropped, positions are kept within the picture).
-export function cleanMask(raw: unknown): OcclusionMask | null {
-  if (!raw || typeof raw !== "object") return null;
-  const m = raw as Record<string, unknown>;
-  if (typeof m.id !== "string" || !ID.test(m.id)) return null;
+export function cleanMask(raw: Parameters<typeof occlusionObject.parse>[0]): OcclusionMask | null {
+  const m = occlusionObject.parse(raw);
+  if (!m) return null;
+  const id = identifier.safeParse(m.id).data;
+  if (!id || !("shape" in m)) return null;
   const shape = OCCLUSION_SHAPES.find((s) => s === m.shape);
   if (!shape) return null;
-  const group = typeof m.group === "string" && ID.test(m.group) ? m.group : undefined;
+  const group = identifier.safeParse(m.group).data;
   const label = cleanLabel(m.label);
-  const extra = { ...(group ? { group } : {}), ...(label ? { label } : {}) };
+  const extra = { ...(!!group && { group }), ...(!!label && { label }) };
   if (shape === "polygon") {
     if (!Array.isArray(m.points)) return null;
     const points = m.points
@@ -95,7 +104,7 @@ export function cleanMask(raw: unknown): OcclusionMask | null {
     if (points.length < 3) return null;
     const box = boundsOf(points);
     if (box.w < MIN_SIZE || box.h < MIN_SIZE) return null;
-    return { id: m.id, shape, ...box, points, ...extra };
+    return { id, shape, ...box, points, ...extra };
   }
   const x = unit(m.x),
     y = unit(m.y);
@@ -103,17 +112,20 @@ export function cleanMask(raw: unknown): OcclusionMask | null {
   const w = unit(Math.min(Number(m.w), 1 - x)),
     h = unit(Math.min(Number(m.h), 1 - y));
   if (w === null || h === null || w < MIN_SIZE || h < MIN_SIZE) return null;
-  return { id: m.id, shape, x, y, w, h, ...extra };
+  return { id, shape, x, y, w, h, ...extra };
 }
 
 // One text on the picture as stored, or null (lines kept, at most ten).
-export function cleanText(raw: unknown): OcclusionText | null {
-  if (!raw || typeof raw !== "object") return null;
-  const m = raw as Record<string, unknown>;
-  if (typeof m.id !== "string" || !ID.test(m.id) || typeof m.text !== "string") return null;
-  const text = m.text
+export function cleanText(raw: Parameters<typeof occlusionObject.parse>[0]): OcclusionText | null {
+  const m = occlusionObject.parse(raw);
+  if (!m) return null;
+  const id = identifier.safeParse(m.id).data;
+  if (!id) return null;
+  const content = maskText.safeParse(m.text).data;
+  if (!content) return null;
+  const text = content
     .replace(/\r\n?/g, "\n")
-    .replace(/[\u0000-\u0009\u000b-\u001f\u007f]+/g, " ")
+    .replace(/(?!\n)(?=\p{ASCII})\p{Cc}/gu, " ")
     .split("\n")
     .map((line) => line.replace(/\s+/g, " ").trim())
     .filter(Boolean)
@@ -123,24 +135,25 @@ export function cleanText(raw: unknown): OcclusionText | null {
   const x = unit(m.x),
     y = unit(m.y);
   if (!text || x === null || y === null) return null;
-  const size = typeof m.size === "number" && Number.isFinite(m.size) ? round(Math.min(TEXT_SIZE.max, Math.max(TEXT_SIZE.min, m.size))) : TEXT_SIZE.fallback;
-  return { id: m.id, x, y, text, size };
+  const size = textSize.parse(m.size);
+  return { id, x, y, text, size };
 }
 
 // The stored attribute (JSON text or an object) as masks; null when there
 // is no mask (texts alone are no card).
-export function parseOcclusion(raw: unknown): Occlusion | null {
-  let value = raw;
-  if (typeof value === "string") {
-    if (!value.trim() || value.length > 200_000) return null;
-    try {
-      value = JSON.parse(value);
-    } catch {
-      return null;
-    }
+const storedOcclusion = z.preprocess((raw) => {
+  if (z.util.isObject(raw) || Array.isArray(raw)) return raw;
+  const text = maskText.safeParse(raw).data;
+  if (!text || text.length > 200_000 || !text.trim()) return null;
+  try {
+    return JSON.parse(text);
+  } catch {
+    return null;
   }
-  if (!value || typeof value !== "object" || !Array.isArray((value as { masks?: unknown }).masks)) return null;
-  const v = value as { mode?: unknown; masks: unknown[] };
+}, occlusionObject);
+export function parseOcclusion(raw: z.input<typeof storedOcclusion>): Occlusion | null {
+  const v = storedOcclusion.parse(raw);
+  if (!v || !Array.isArray(v.masks)) return null;
   const seen = new Set<string>();
   const masks: OcclusionMask[] = [];
   for (const raw of v.masks.slice(0, MAX_MASKS)) {
@@ -151,7 +164,7 @@ export function parseOcclusion(raw: unknown): Occlusion | null {
   }
   if (!masks.length) return null;
   const texts: OcclusionText[] = [];
-  const storedTexts = (value as { texts?: unknown }).texts;
+  const storedTexts = v.texts;
   for (const item of Array.isArray(storedTexts) ? storedTexts.slice(0, MAX_TEXTS) : []) {
     const text = cleanText(item);
     if (text && !seen.has(text.id)) {
@@ -159,10 +172,10 @@ export function parseOcclusion(raw: unknown): Occlusion | null {
       texts.push(text);
     }
   }
-  return { v: 1, mode: OCCLUSION_MODES.find((m) => m === v.mode) ?? "hide-all", masks, ...(texts.length ? { texts } : {}) };
+  return { v: 1, mode: OCCLUSION_MODES.find((m) => m === v.mode) ?? "hide-all", masks, ...(!!texts.length && { texts }) };
 }
 // The attribute as stored: cleaned, or null (the attribute goes).
-export function occlusionAttribute(raw: unknown): string | null {
+export function occlusionAttribute(raw: z.input<typeof storedOcclusion>): string | null {
   const parsed = parseOcclusion(raw);
   return parsed ? JSON.stringify(parsed) : null;
 }
@@ -343,7 +356,7 @@ export function fromAnkiOcclusion(field: string, newId: () => string, size?: { w
           : s.shape === "ellipse"
             ? { id: newId(), shape: "ellipse", x: left, y: top, w: (2 * num(s.props.rx)) / sx, h: (2 * num(s.props.ry)) / sy }
             : { id: newId(), shape: "rect", x: left, y: top, w: num(s.props.width) / sx, h: num(s.props.height) / sy };
-      const mask = cleanMask({ ...raw, ...(group ? { group } : {}) });
+      const mask = cleanMask({ ...raw, ...(!!group && { group }) });
       if (!mask) {
         skipped++;
         continue;
@@ -364,7 +377,7 @@ export function fromAnkiOcclusion(field: string, newId: () => string, size?: { w
     }
   const limited = masks.slice(0, MAX_MASKS);
   return {
-    occlusion: limited.length ? { v: 1, mode: hideAll ? "hide-all" : "hide-one", masks: limited, ...(texts.length ? { texts } : {}) } : null,
+    occlusion: limited.length ? { v: 1, mode: hideAll ? "hide-all" : "hide-one", masks: limited, ...(!!texts.length && { texts }) } : null,
     numbers,
     skipped: skipped + masks.length - limited.length + (limited.length ? 0 : texts.length),
     texts: limited.length ? texts.length : 0,

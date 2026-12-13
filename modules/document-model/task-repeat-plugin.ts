@@ -13,7 +13,7 @@ import { nextRepeatTask } from "./task-repeat-node";
 
 export const taskRepeatKey = new PluginKey("taskRepeat");
 
-const isDone = (attrs: Record<string, unknown>) => taskStatusOf(attrs) === "done";
+const isDone = (attrs: Parameters<typeof taskStatusOf>[0]) => taskStatusOf(attrs) === "done";
 
 // The change to append, or null. Exported for tests.
 export function repeatTicked(

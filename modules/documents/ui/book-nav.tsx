@@ -39,7 +39,7 @@ export function BookNav({ space, pages, pageId }: { space: Space; pages: Page[];
       </ol>
       {/* A book's or chapter's own text in the editor: no place in the reading order. */}
       {nav.position > 0 && (
-      <span className="book-nav-steps inline-flex flex-[none] items-center gap-fixed-2">
+      <span className="book-nav-steps inline-flex flex-none items-center gap-fixed-2">
         <span className="book-nav-position mr-fixed-6 whitespace-nowrap [font-variant-numeric:tabular-nums]">{t(`Seite ${nav.position} von ${nav.total}`, `Page ${nav.position} of ${nav.total}`)}</span>
         {nav.previous ? (
           <a className="book-nav-step inline-flex items-center justify-center w-fixed-30 h-fixed-30" href={pageLocationHash({ pageId: nav.previous.id })} rel="prev" aria-label={t(`Vorherige Seite: ${title(nav.previous)}`, `Previous page: ${title(nav.previous)}`)} title={title(nav.previous)}>
@@ -72,7 +72,7 @@ export function BookNext({ space, pages, pageId }: { space: Space; pages: Page[]
   if (!nav || !nav.position || (!nav.next && !nav.previous)) return null;
   const title = (p: Page) => p.title || t("Ohne Titel", "Untitled");
   return (
-    <nav className="book-next [display:grid] gap-fixed-12 m-[theme(--spacing-fixed-36)_0_theme(--spacing-fixed-8)]" aria-label={t("Weiterlesen", "Continue reading")}>
+    <nav className="book-next display-grid gap-fixed-12 m-[theme(--spacing-fixed-36)_0_theme(--spacing-fixed-8)]" aria-label={t("Weiterlesen", "Continue reading")}>
       {nav.previous ? (
         <a className="book-next-link flex flex-col gap-fixed-3 min-w-[0] p-[theme(--spacing-fixed-12)_theme(--spacing-fixed-14)] [text-decoration:none] previous" href={pageLocationHash({ pageId: nav.previous.id })}>
           <span className="book-next-label inline-flex items-center gap-fixed-4 [font-size:var(--text-sm-plus)]">

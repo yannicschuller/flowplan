@@ -1,10 +1,14 @@
+import { z } from "zod";
+import { mcpClient } from "./helpers/mcp-response";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createHash, randomBytes } from "node:crypto";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { Field, Identity } from "../modules/shared/types";
+import type { Field, Identity, Row } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
+import { tokenResult } from "./helpers/token-result";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-field-access-"));
 const { id, run, one } = await import("../modules/platform/db");
 const { command, pageData, publicRows, database } = await import("../modules/api/api");
@@ -33,7 +37,7 @@ async function person(name: string): Promise<Identity> {
   );
   return (await identityFromToken(token))!;
 }
-const fails = async (fn: () => unknown, status: number, message?: RegExp) =>
+const fails = async <T>(fn: () => Promise<T>, status: number, message?: RegExp) =>
   assert.rejects(async () => fn(), (e: { status?: number; message?: string }) => e.status === status && (!message || message.test(e.message || "")));
 
 // Ana owns the workspace; Ben and Dora are editors, Cara reads. Dora is in
@@ -50,9 +54,7 @@ const hr = id();
 await run("INSERT INTO groups(id,workspace_id,name) VALUES(?,?,?)", hr, wid, "HR");
 await run("INSERT INTO group_members(group_id,user_id) VALUES(?,?)", hr, dora.id);
 const space = (await one<{ id: string }>("SELECT id FROM spaces WHERE workspace_id=?", wid))!.id;
-const pid = (
-  (await command(ana, { action: "page.create", workspaceId: wid, spaceId: space, title: "Personal", kind: "database" })) as { id: string }
-).id;
+const pid = createdResult(await command(ana, { action: "page.create", workspaceId: wid, spaceId: space, title: "Personal", kind: "database" })).id;
 const page = async () => (await one<import("../modules/shared/types").Page>("SELECT * FROM pages WHERE id=?", pid))!;
 
 const fields: Field[] = [
@@ -72,22 +74,19 @@ const schema = async (who: Identity, next: Field[]) =>
     views: (await database(pid)).views,
   });
 await schema(ana, fields);
-const rowId = (
-  (await command(ana, {
+const rowId = createdResult(
+  await command(ana, {
     action: "row.create",
     pageId: pid,
     cells: { title: "Erika", salary: 987654, note: "vertraulich-xyz", role: "Entwicklerin" },
-  })) as { id: string }
+  }),
 ).id;
 const version = async () => Number((await one<{ version: number }>("SELECT version FROM rows WHERE id=?", rowId))!.version);
-const update = async (who: Identity, cells: Record<string, unknown>) =>
+const update = async (who: Identity, cells: Row["cells"]) =>
   await command(who, { action: "row.update", pageId: pid, rowId, version: await version(), cells });
 const view = async (who: Identity) => {
-  const data = (await pageData(who, pid)) as unknown as {
-    database: { fields: Field[] };
-    rows: { id: string; cells: Record<string, unknown> }[];
-    readOnlyFields: string[];
-  };
+  const data = await pageData(who, pid);
+  assert.ok("database" in data && data.database && "readOnlyFields" in data);
   return {
     fields: data.database.fields.map((f) => f.id),
     cells: data.rows.find((r) => r.id === rowId)!.cells,
@@ -155,7 +154,9 @@ test("write paths refuse properties the person may not change", async () => {
 
 test("schema changes keep hidden properties; only owners set rules", async () => {
   // Ben saves the schema as he sees it: the hidden ones stay.
-  const seen = ((await pageData(ben, pid)) as unknown as { database: { fields: Field[] } }).database.fields;
+  const data = await pageData(ben, pid);
+  assert.ok("database" in data && data.database);
+  const seen = data.database.fields;
   await schema(ben, seen.map((f) => (f.id === "role" ? { ...f, name: "Funktion" } : f)));
   const stored = (await database(pid)).fields;
   assert.deepEqual(
@@ -187,9 +188,7 @@ test("formulas reading a hidden property are hidden as well", async () => {
 });
 
 test("rollups over a hidden property in another database are hidden", async () => {
-  const projects = (
-    (await command(ana, { action: "page.create", workspaceId: wid, spaceId: space, title: "Projekte", kind: "database" })) as { id: string }
-  ).id;
+  const projects = createdResult(await command(ana, { action: "page.create", workspaceId: wid, spaceId: space, title: "Projekte", kind: "database" })).id;
   const target = await database(projects);
   await command(ana, {
     action: "database.update",
@@ -209,7 +208,8 @@ test("rollups over a hidden property in another database are hidden", async () =
   assert.ok(!hidden.has("roles"));
   assert.ok(!(await hiddenFieldsFor(dora, projectPage)).has("budget"));
   // The related rows Ben gets for computing rollups lack the cells too.
-  const data = (await pageData(ben, projects)) as unknown as { related: Record<string, { cells: Record<string, unknown> }[]>; relatedSchemas: Record<string, Field[]> };
+  const data = await pageData(ben, projects);
+  assert.ok("related" in data && "relatedSchemas" in data);
   assert.ok(data.related[pid].every((r) => r.cells.salary === undefined));
   assert.ok(!data.relatedSchemas[pid].some((f) => f.id === "salary"));
 });
@@ -235,7 +235,7 @@ test("exports leave hidden properties out", async () => {
 });
 
 test("share links and publications never show restricted properties", async () => {
-  const token = ((await command(ana, { action: "share.create", pageId: pid, role: "editor", includeChildren: false, name: "Gäste" })) as { token: string }).token;
+  const token = tokenResult(await command(ana, { action: "share.create", pageId: pid, role: "editor", includeChildren: false, name: "Gäste" })).token;
   const shared = await sharedContent(token, pid, rowId);
   assert.ok(!shared.fields.some((f) => ["salary", "note", "double"].includes(f.id)));
   assert.equal(JSON.stringify(shared).includes("987654"), false);
@@ -258,16 +258,10 @@ test("forms never ask for restricted properties", async () => {
 
 test("MCP tools read and write only what the person may", async () => {
   const tokenFor = async (user: Identity) => {
-    const { token } = (await command(user, { action: "token.create", name: "MCP", scope: "write" })) as { token: string };
+    const { token } = tokenResult(await command(user, { action: "token.create", name: "MCP", scope: "write" }));
     return (await identityFromApiToken(`Bearer ${token}`))!;
   };
-  let seq = 0;
-  const call = async (user: Identity, name: string, args: Record<string, unknown>) => {
-    const answer = (await handleMcpMessage(user, { jsonrpc: "2.0", id: ++seq, method: "tools/call", params: { name, arguments: args } })) as unknown as {
-      result: { content: { text: string }[]; isError?: boolean };
-    };
-    return { error: !!answer.result.isError, text: answer.result.content[0].text };
-  };
+  const { call } = mcpClient(handleMcpMessage);
   const benToken = await tokenFor(ben),
     anaToken = await tokenFor(ana);
   const query = await call(benToken, "query_database", { databaseId: pid });
@@ -294,7 +288,7 @@ test("AI sources leave restricted properties out", async () => {
 });
 
 test("share links, guest writes and publication copies leave out properties derived from a restricted one", async () => {
-  const db = ((await command(ana, { action: "page.create", workspaceId: wid, spaceId: space, title: "Bewertungen", kind: "database" })) as { id: string }).id;
+  const db = createdResult(await command(ana, { action: "page.create", workspaceId: wid, spaceId: space, title: "Bewertungen", kind: "database" })).id;
   const defs: Field[] = [
     { id: "title", name: "Name", type: "text" },
     { id: "secret", name: "Intern", type: "text", access: { read: "owners" } },
@@ -302,10 +296,10 @@ test("share links, guest writes and publication copies leave out properties deri
     { id: "open", name: "Offen", type: "text" },
   ];
   await command(ana, { action: "database.update", pageId: db, version: (await database(db)).version, fields: defs, views: (await database(db)).views });
-  const rid = ((await command(ana, { action: "row.create", pageId: db, cells: { title: "Erika", secret: "geheim-123", open: "sichtbar" } })) as { id: string }).id;
+  const rid = createdResult(await command(ana, { action: "row.create", pageId: db, cells: { title: "Erika", secret: "geheim-123", open: "sichtbar" } })).id;
   await run("UPDATE rows SET cells=? WHERE id=?", JSON.stringify({ title: "Erika", secret: "geheim-123", summary: "abgeleitet-456", open: "sichtbar" }), rid);
   assert.ok(publicHiddenFieldIds(defs).has("summary"));
-  const token = ((await command(ana, { action: "share.create", pageId: db, role: "editor", includeChildren: false, name: "Gäste" })) as { token: string }).token;
+  const token = tokenResult(await command(ana, { action: "share.create", pageId: db, role: "editor", includeChildren: false, name: "Gäste" })).token;
   const shared = await sharedContent(token, db, rid);
   assert.ok(!shared.fields.some((f) => f.id === "summary" || f.id === "secret"));
   assert.ok(shared.fields.some((f) => f.id === "open"));
@@ -321,8 +315,8 @@ test("share links, guest writes and publication copies leave out properties deri
   const visitorWorkspace = await createWorkspace(ben.id, "Besuch");
   const visitorSpace = (await one<{ id: string }>("SELECT id FROM spaces WHERE workspace_id=?", visitorWorkspace))!.id;
   const publicToken = (await one<{ public_token: string }>("SELECT public_token FROM pages WHERE id=?", db))!.public_token;
-  const copy = ((await command(ben, { action: "publication.copy", token: publicToken, workspaceId: visitorWorkspace, spaceId: visitorSpace })) as { id: string }).id;
-  const copied = JSON.parse((await one<{ fields: string }>("SELECT fields FROM databases WHERE page_id=?", copy))!.fields) as Field[];
+  const copy = createdResult(await command(ben, { action: "publication.copy", token: publicToken, workspaceId: visitorWorkspace, spaceId: visitorSpace })).id;
+  const copied = z.array(z.object({ id: z.string() })).parse(JSON.parse((await one<{ fields: string }>("SELECT fields FROM databases WHERE page_id=?", copy))!.fields));
   assert.deepEqual(copied.map((f) => f.id), ["title", "open"]);
   const copiedCells = (await one<{ cells: string }>("SELECT cells FROM rows WHERE page_id=?", copy))!.cells;
   assert.doesNotMatch(copiedCells, /abgeleitet-456|geheim-123/);
@@ -330,7 +324,7 @@ test("share links, guest writes and publication copies leave out properties deri
 });
 
 test("capturing a record leaves out the title and URL properties the person may not change", async () => {
-  const db = ((await command(ana, { action: "page.create", workspaceId: wid, spaceId: space, title: "Eingang", kind: "database" })) as { id: string }).id;
+  const db = createdResult(await command(ana, { action: "page.create", workspaceId: wid, spaceId: space, title: "Eingang", kind: "database" })).id;
   const defs: Field[] = [
     { id: "title", name: "Name", type: "text", access: { write: "owners" } },
     { id: "link", name: "Link", type: "url", access: { write: "owners" } },
@@ -339,13 +333,13 @@ test("capturing a record leaves out the title and URL properties the person may 
   await command(ana, { action: "database.update", pageId: db, version: (await database(db)).version, fields: defs, views: (await database(db)).views });
   const cellsOf = async (rid: string) => JSON.parse((await one<{ cells: string }>("SELECT cells FROM rows WHERE id=?", rid))!.cells);
   await fails(async () => await command(ben, { action: "row.create", pageId: db, cells: { title: "X" } }), 403);
-  const asBen = (await command(ben, { action: "capture.record", pageId: db, title: "CAPTURED-BY-BEN", url: "https://example.test/b" })) as { rowId: string };
+  const asBen = z.object({ rowId: z.string() }).parse(await command(ben, { action: "capture.record", pageId: db, title: "CAPTURED-BY-BEN", url: "https://example.test/b" }));
   const ben1 = await cellsOf(asBen.rowId);
   assert.equal(ben1.title, undefined);
   assert.equal(ben1.link, undefined);
   assert.equal(ben1.alt, "https://example.test/b");
   // The title stays in the text.
   assert.match((await one<{ content: string }>("SELECT content FROM rows WHERE id=?", asBen.rowId))!.content, /CAPTURED-BY-BEN/);
-  const asAna = (await command(ana, { action: "capture.record", pageId: db, title: "Von Ana", url: "https://example.test/a" })) as { rowId: string };
+  const asAna = z.object({ rowId: z.string() }).parse(await command(ana, { action: "capture.record", pageId: db, title: "Von Ana", url: "https://example.test/a" }));
   assert.deepEqual(await cellsOf(asAna.rowId), { title: "Von Ana", link: "https://example.test/a" });
 });

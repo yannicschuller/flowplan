@@ -3,6 +3,7 @@
 // route (app/api/banners/handler.ts) ask for. Managing banners (list, save,
 // pause, reset, delete, dismiss) stays in modules/admin/instance-banners.ts,
 // which re-exports everything here.
+import { isOneOf } from "@/modules/shared/is-one-of";
 import { BANNER_TONES, type Banner } from "@/modules/shared/banner-types";
 export { BANNER_TONES, BANNER_AUDIENCES, BANNER_SURFACES, type Banner } from "@/modules/shared/banner-types";
 import { and, desc, eq, gt, isNull, lte, notExists, or, sql as q } from "drizzle-orm";
@@ -53,7 +54,7 @@ export const toBanner = (r: BannerRow): Banner => ({
   message: r.message,
   linkUrl: r.link_url,
   linkLabel: r.link_label,
-  tone: (BANNER_TONES as readonly string[]).includes(r.tone) ? (r.tone as Banner["tone"]) : "info",
+  tone: isOneOf(BANNER_TONES, r.tone) ? r.tone : "info",
   audience: r.audience === "admins" ? "admins" : "all",
   surface: r.surface === "browser" ? "browser" : "everywhere",
   startsAt: r.starts_at,

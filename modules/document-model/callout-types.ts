@@ -1,3 +1,4 @@
+import { z } from "zod";
 import type { CalloutType } from "@/modules/document-model/callout-kinds";
 
 type T = (de: string, en: string) => string;
@@ -5,20 +6,20 @@ type T = (de: string, en: string) => string;
 // commands, and the title line of a callout (modules/documents/content-labels.ts, #695).
 // Keys of their own: the terms of GitHub's alerts, apart from "Note" (a
 // note one writes) or "Warning" (a status).
-export const calloutLabels = (t: T): Record<CalloutType, string> => ({
+export const calloutLabels = (t: T) => ({
   note: t("Hinweis", "Note||callout"),
   tip: t("Tipp", "Tip||callout"),
   important: t("Wichtig", "Important||callout"),
   warning: t("Warnung", "Warning||callout"),
   caution: t("Achtung", "Caution||callout"),
-});
-export const calloutDescriptions = (t: T): Record<CalloutType, string> => ({
+} satisfies Record<CalloutType, string>);
+export const calloutDescriptions = (t: T) => ({
   note: t("Nützliche Information", "Useful information"),
   tip: t("Hilfreicher Rat", "Helpful advice"),
   important: t("Das Wichtigste auf einen Blick", "Key information"),
   warning: t("Braucht Aufmerksamkeit", "Needs attention"),
   caution: t("Risiko oder unerwünschte Folge", "Risk or negative outcome"),
-});
+} satisfies Record<CalloutType, string>);
 
 // A callout's own colour (issue #72): one of the text colours of the editor
 // (modules/document-model/text-marks.ts), stored as a name (data-callout-color="green"), never
@@ -35,10 +36,14 @@ export const CALLOUT_COLORS = {
   red: "#e03131",
 } as const;
 export type CalloutColor = keyof typeof CALLOUT_COLORS;
-export const CALLOUT_COLOR_NAMES = Object.keys(CALLOUT_COLORS) as CalloutColor[];
-export const calloutColor = (value: unknown): CalloutColor | null =>
-  typeof value === "string" && Object.hasOwn(CALLOUT_COLORS, value) ? (value as CalloutColor) : null;
-export const calloutColorLabels = (t: T): Record<CalloutColor, string> => ({
+const isCalloutColor = (name: string): name is CalloutColor => Object.hasOwn(CALLOUT_COLORS, name);
+export const CALLOUT_COLOR_NAMES = Object.keys(CALLOUT_COLORS).filter(isCalloutColor);
+const calloutAttribute = z.preprocess((value) => value ?? null, z.string().nullable().catch(null));
+export const calloutColor = (value: z.input<typeof calloutAttribute>): CalloutColor | null => {
+  const name = calloutAttribute.parse(value);
+  return name !== null && isCalloutColor(name) ? name : null;
+};
+export const calloutColorLabels = (t: T) => ({
   gray: t("Grau", "Grey"),
   brown: t("Braun", "Brown"),
   orange: t("Orange", "Orange"),
@@ -48,20 +53,19 @@ export const calloutColorLabels = (t: T): Record<CalloutColor, string> => ({
   purple: t("Lila", "Purple"),
   pink: t("Pink", "Pink"),
   red: t("Rot", "Red"),
-});
+} satisfies Record<CalloutColor, string>);
 
 const graphemes = (text: string) =>
-  typeof Intl.Segmenter === "function"
+  z.util.getParsedType(Intl.Segmenter) === "function"
     ? [...new Intl.Segmenter(undefined, { granularity: "grapheme" }).segment(text)].length
     : Array.from(text).length;
 // A callout's own symbol in place of the kind's icon: a single emoji or a
 // symbol (★, →, ✓, a flag, a keycap) – one character as seen on screen, no
 // letters, digits, punctuation, spaces or markup. Anything else is dropped.
-export function calloutIcon(value: unknown): string | null {
-  if (typeof value !== "string") return null;
-  const icon = value.trim();
+export function calloutIcon(value: z.input<typeof calloutAttribute>): string | null {
+  const icon = calloutAttribute.parse(value)?.trim();
   if (!icon || icon.length > 32) return null;
-  if (/[<>&"'`\\\s\u0000-\u001f\u007f-\u009f\u2028\u2029]/.test(icon)) return null;
+  if (/[<>&"'`\\\s\p{Cc}]/u.test(icon)) return null;
   // Something pictographic or a symbol sign; keycaps end in the
   // combining enclosing keycap.
   if (!/[\p{Extended_Pictographic}\p{S}\u20e3]/u.test(icon)) return null;

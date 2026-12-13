@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
@@ -8,10 +9,18 @@ process.env.APP_URL = "https://flowplan.example.test";
 const { openApiDocument, commandActionNames, commandActions, commandSchemaName, tokenRefusedActionPrefixes, routesOutsideSpec } = await import("../modules/api/openapi");
 const { generateSdks, outputs } = await import("../scripts/generate-sdk.mjs");
 
-type Json = Record<string, unknown>;
+const jsonObject = z.custom<object>(z.util.isObject);
+const operation = z.object({
+  operationId: z.string(),
+  tags: z.array(z.string()),
+  responses: jsonObject,
+  security: z.unknown(),
+  parameters: z.array(z.object({ name: z.unknown(), in: z.unknown() })).optional(),
+  "x-write-token": z.unknown().optional(),
+});
 const doc = openApiDocument();
-const paths = doc.paths as Record<string, Record<string, Json>>;
-const schemas = (doc.components as { schemas: Record<string, Json> }).schemas;
+const paths = z.record(z.string(), z.record(z.string(), operation)).parse(doc.paths);
+const schemas = z.object({ schemas: z.record(z.string(), jsonObject) }).parse(doc.components).schemas;
 const operations = Object.entries(paths).flatMap(([path, item]) => Object.entries(item).map(([method, op]) => ({ path, method, op })));
 
 const walk = (dir: string): string[] =>
@@ -20,35 +29,33 @@ const walk = (dir: string): string[] =>
 test("the document is OpenAPI 3.1 with the instance address and bearer tokens", () => {
   assert.equal(doc.openapi, "3.1.0");
   assert.deepEqual(doc.servers, [{ url: "https://flowplan.example.test", description: "This instance" }]);
-  const security = (doc.components as { securitySchemes: Record<string, Json> }).securitySchemes;
+  const security = z.object({ securitySchemes: z.object({ bearerAuth: z.object({ scheme: z.unknown() }) }) }).parse(doc.components).securitySchemes;
   assert.equal(security.bearerAuth.scheme, "bearer");
-  assert.ok(String((doc.info as Json).description).includes("429"));
+  assert.ok(String(z.object({ description: z.unknown() }).parse(doc.info).description).includes("429"));
   // The document survives JSON (no functions, no cycles) and stays below a megabyte.
   assert.ok(JSON.stringify(doc).length < 1_000_000);
 });
 
 test("every operation has a unique operationId, a known tag, responses and resolvable references", () => {
   const ids = new Set<string>();
-  const tags = new Set((doc.tags as { name: string }[]).map((t) => t.name));
+  const tags = new Set(z.array(z.object({ name: z.string() })).parse(doc.tags).map((t) => t.name));
   for (const { path, method, op } of operations) {
     assert.match(method, /^(get|post|put|delete)$/, path);
     const id = String(op.operationId);
     assert.ok(id && !ids.has(id), `${method} ${path}: operationId ${id}`);
     ids.add(id);
-    assert.ok((op.tags as string[]).every((t) => tags.has(t)), `${id}: tag`);
-    assert.ok(Object.keys(op.responses as Json).some((s) => s.startsWith("2")), `${id}: success response`);
+    assert.ok(op.tags.every((t) => tags.has(t)), `${id}: tag`);
+    assert.ok(Object.keys(op.responses).some((s) => s.startsWith("2")), `${id}: success response`);
     assert.ok(Array.isArray(op.security), `${id}: security`);
     // Every path parameter is declared.
     for (const [, name] of path.matchAll(/\{([^}]+)\}/g))
-      assert.ok(((op.parameters as Json[]) || []).some((p) => p.name === name && p.in === "path"), `${id}: parameter ${name}`);
+      assert.ok((op.parameters || []).some((p) => p.name === name && p.in === "path"), `${id}: parameter ${name}`);
   }
   const refs: string[] = [];
-  const collect = (node: unknown) => {
-    if (Array.isArray(node)) return node.forEach(collect);
-    if (!node || typeof node !== "object") return;
+  const collect = (node: ReturnType<typeof openApiDocument> | unknown[]) => {
     for (const [key, value] of Object.entries(node)) {
       if (key === "$ref") refs.push(String(value));
-      else collect(value);
+      else if (Array.isArray(value) || z.util.isObject(value)) collect(value);
     }
   };
   collect(doc);
@@ -67,18 +74,20 @@ test("the command endpoint describes every action a token may send", () => {
   assert.ok(inCode.size > 100);
   assert.deepEqual([...commandActionNames].sort(), [...inCode].sort());
   // Each documented action has a schema in the oneOf; the rest sit in CommandOther.
-  const variants = (schemas.Command.oneOf as Json[]).map((v) => String(v.$ref).split("/").pop());
+  const variants = z.object({ oneOf: z.array(z.object({ $ref: z.string() })) }).parse(schemas.Command).oneOf.map((v) => String(v.$ref).split("/").pop());
+  const actionNames: readonly string[] = commandActionNames;
+  const actionSchema = z.object({ properties: z.object({ action: z.object({ const: z.unknown() }) }) });
   for (const a of commandActions) {
-    assert.ok(commandActionNames.includes(a.action as (typeof commandActionNames)[number]), a.action);
+    assert.ok(actionNames.includes(a.action), a.action);
     assert.ok(variants.includes(commandSchemaName(a.action)), a.action);
-    assert.equal((schemas[commandSchemaName(a.action)].properties as Record<string, Json>).action.const, a.action);
+    assert.equal(actionSchema.parse(schemas[commandSchemaName(a.action)]).properties.action.const, a.action);
   }
-  const other = ((schemas.CommandOther.properties as Record<string, Json>).action.enum as string[]);
+  const other = z.object({ properties: z.object({ action: z.object({ enum: z.array(z.string()) }) }) }).parse(schemas.CommandOther).properties.action.enum;
   assert.ok(!other.some((name) => commandActions.some((a) => a.action === name)));
   assert.equal(other.length + commandActions.length, commandActionNames.length);
   const command = paths["/api/command"].post;
   assert.equal(command["x-write-token"], true);
-  assert.ok("429" in (command.responses as Json));
+  assert.ok("429" in command.responses);
 });
 
 test("every route handler under app/api (behind its one catch-all route) is described or named as outside the token API", () => {
@@ -108,9 +117,9 @@ test("GET /api/openapi.json answers with the document when public, 401 for visit
     const response = await GET(request());
     assert.equal(response.status, 200);
     assert.match(response.headers.get("Content-Type") || "", /^application\/json/);
-    const body = (await response.json()) as Json;
+    const body = z.object({ openapi: z.unknown(), paths: z.record(z.string(), z.unknown()) }).parse(await response.json());
     assert.equal(body.openapi, "3.1.0");
-    assert.ok((body.paths as Json)["/api/command"]);
+    assert.ok(body.paths["/api/command"]);
   } finally {
     delete process.env.FLOWPLAN_PUBLIC_API_DOCS;
   }
@@ -119,8 +128,9 @@ test("GET /api/openapi.json answers with the document when public, 401 for visit
 const generated = generateSdks(doc);
 
 test("the committed SDKs are what the generator produces from the document", () => {
+  const sdks: Record<string, string> = generated;
   for (const [language, file] of Object.entries(outputs))
-    assert.equal(readFileSync(file, "utf8"), generated[language as keyof typeof generated], `${file} differs: run pnpm run sdk`);
+    assert.equal(readFileSync(file, "utf8"), sdks[language], `${file} differs: run pnpm run sdk`);
 });
 
 test("the TypeScript SDK compiles under strict settings and types the command results", () => {

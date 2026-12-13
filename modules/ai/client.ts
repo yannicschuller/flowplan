@@ -1,8 +1,11 @@
 // Browser side of the AI core: is a feature usable, may the AI read this
 // page, and streaming an answer from POST /api/ai/run (see modules/ai/index.ts).
+import { z } from "zod";
+import type { WriteRequest } from "@/modules/shared/prompts";
+import type { ProposeCardsInput, addCardsInput } from "./flashcards";
 import { serverMessage } from "@/modules/i18n/server-message";
 import { AiRequestError, postJson, recognizeHandwritingAi } from "@/modules/ui/ai-request";
-import { AI_REASON_TEXT, AI_STREAM_ERROR_MARK as MARK, type AiFeature, type AiReason, type AiStatus } from "@/modules/shared/features";
+import { AI_REASON_TEXT, AI_STREAM_ERROR_MARK as MARK, type AiFeature, type AiReason } from "@/modules/shared/features";
 import type { DatabaseNote } from "./database-note";
 import type { ResolvedTitle } from "./title-links";
 
@@ -44,12 +47,27 @@ export async function streamAi({ signal, onText, ...body }: StreamAiOptions): Pr
   return streamAiFrom("/api/ai/run", body, { signal, onText });
 }
 
+type StreamBody =
+  | Omit<StreamAiOptions, "signal" | "onText">
+  | Omit<AskOptions, "signal" | "onText" | "onSources">
+  | { question: string }
+  | { journalId: string; from: string; to: string; locale: string }
+  | (Partial<Pick<WriteRequest, "action" | "text" | "instruction" | "tone" | "language">> & {
+      pageId?: string;
+      rowId?: string;
+      rowIds?: string[];
+      locale?: string;
+      context?: boolean;
+      capture?: boolean;
+      links?: boolean;
+    });
+
 // The same for the other AI endpoints that answer with a text stream
 // (/api/ai/write, /api/ai/summarize). `onResponse` sees the response
 // before the text (headers such as X-Flowplan-AI-Included).
 export async function streamAiFrom(
   url: string,
-  body: Record<string, unknown>,
+  body: StreamBody,
   { signal, onText, onResponse }: { signal?: AbortSignal; onText?: (piece: string, text: string) => void; onResponse?: (response: Response) => void } = {},
 ): Promise<string> {
   const response = await fetch(url, {
@@ -123,8 +141,9 @@ function decodeSources(header: string | null): AskSource[] {
   if (!header) return [];
   try {
     const bytes = Uint8Array.from(atob(header), (c) => c.charCodeAt(0));
-    const list = JSON.parse(new TextDecoder().decode(bytes));
-    return Array.isArray(list) ? list.filter((s) => s && typeof s.n === "number" && typeof s.pageId === "string" && typeof s.title === "string") : [];
+    const list: z.JSONType = JSON.parse(new TextDecoder().decode(bytes));
+    if (!Array.isArray(list)) return [];
+    return list.filter((s): s is AskSource => z.util.isObject(s) && z.util.getParsedType(s.n) === "number" && z.util.getParsedType(s.pageId) === "string" && z.util.getParsedType(s.title) === "string");
   } catch {
     return [];
   }
@@ -181,7 +200,7 @@ export function citationParts(text: string, sources: AskSource[]): ({ text: stri
 // view, the others go behind a toggle; an answer that cites none shows the
 // first few. Both keep the order (and so the [n] numbers) of the sources.
 export const SOURCES_SHOWN = 3;
-export function splitSources(text: string, sources: AskSource[]): { shown: AskSource[]; hidden: AskSource[] } {
+export function splitSources(text: string, sources: AskSource[]) {
   if (sources.length <= SOURCES_SHOWN) return { shown: sources, hidden: [] };
   const cited = new Set(citationParts(text, sources).flatMap((p) => ("cite" in p ? [p.cite] : [])));
   const visible = cited.size ? (s: AskSource) => cited.has(s.n) : (_: AskSource, i: number) => i < SOURCES_SHOWN;
@@ -217,11 +236,11 @@ export async function runAiActions(workspaceId: string, actions: unknown[]) {
 }
 
 // Flashcards (modules/ai/flashcards.ts): suggestions to review, nothing added yet.
-export async function proposeAiFlashcards(body: Record<string, unknown>, signal?: AbortSignal) {
+export async function proposeAiFlashcards(body: Omit<ProposeCardsInput, "source"> & { source: ProposeCardsInput["source"] | null }, signal?: AbortSignal) {
   return await postJson<import("@/modules/shared/flashcards-shared").ProposeCardsResult>("/api/ai/flashcards/propose", body, signal);
 }
 // Adds the confirmed cards (checked again on the server).
-export async function addAiFlashcards(body: Record<string, unknown>) {
+export async function addAiFlashcards(body: z.input<typeof addCardsInput>) {
   return await postJson<{ deckId: string; title: string; added: number }>("/api/ai/flashcards/add", body);
 }
 

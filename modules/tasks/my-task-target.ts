@@ -60,9 +60,9 @@ export const taskTargetInput = z.object({
   journalId: z.uuid().nullable().optional(),
 });
 
-async function fieldsOf(pageId: string) {
+async function fieldsOf(pageId: string): Promise<Field[] | null> {
   const [raw] = await orm.select({ fields: databasesTable.fields }).from(databasesTable).where(eq(databasesTable.page_id, pageId)).limit(1);
-  return raw ? (JSON.parse(raw.fields) as Field[]) : null;
+  return raw ? JSON.parse(raw.fields) : null;
 }
 
 // Whether the database can take this person's tasks: null when it can.
@@ -77,7 +77,7 @@ export async function taskTargetProblem(user: Identity, page: Page | undefined, 
   return null;
 }
 
-const rank: Record<string, number> = { viewer: 1, commenter: 1, editor: 2, owner: 3 };
+const rank = { viewer: 1, commenter: 1, editor: 2, owner: 3 } satisfies Record<string, number>;
 // Whether the journal can take this person's tasks (#803): null when it can.
 export async function journalTargetProblem(user: Identity, page: Page | undefined, workspaceId: string): Promise<TaskTargetProblem | null> {
   if (!page || page.deleted_at || page.kind !== "journal" || page.workspace_id !== workspaceId) return "missing";
@@ -139,7 +139,7 @@ export async function myTaskTarget(user: Identity, workspaceId: string): Promise
 const canRead = async (user: Identity, page: Page) => !!(await pageRole(user, page));
 
 // The command `task.target`.
-export async function setMyTaskTarget(user: Identity, raw: unknown): Promise<{ target: TaskTarget }> {
+export async function setMyTaskTarget(user: Identity, raw: Parameters<typeof taskTargetInput.parse>[0]): Promise<{ target: TaskTarget }> {
   const input = taskTargetInput.parse(raw);
   await requireMember(user, input.workspaceId, "editor");
   if (input.databaseId && input.journalId) throw new HttpError(400, "Entweder eine Datenbank oder ein Journal.");

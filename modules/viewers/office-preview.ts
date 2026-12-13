@@ -192,7 +192,7 @@ type PptPara = { text: string; level: number; list?: "bullet" | "number" | "none
 // One slide (or, with `notes`, its notes page).
 export function pptxSlide(xml: string, images: (rId: string) => string | null, out: Collector, notes = false) {
   const slide: OfficeSlide = { title: "", blocks: [], notes: [] };
-  let shape: { ph: string | null; paras: PptPara[] } | null = null;
+  let slideText: { ph: string | null; paras: PptPara[] } | null = null;
   let para: PptPara | null = null;
   let table: Table | null = null;
   let tables = 0;
@@ -200,8 +200,8 @@ export function pptxSlide(xml: string, images: (rId: string) => string | null, o
   walk(xml, {
     open(name, attrs) {
       if (PPT_SKIP.has(name)) return false;
-      if (name === "sp") shape = { ph: null, paras: [] };
-      else if (name === "ph" && shape) shape.ph = attrs.type || "body";
+      if (name === "sp") slideText = { ph: null, paras: [] };
+      else if (name === "ph" && slideText) slideText.ph = attrs.type || "body";
       else if (name === "p") para = { text: "", level: 0 };
       else if (name === "pPr" && para) para.level = Math.min(8, Math.max(0, Number(attrs.lvl) || 0));
       else if (para && (name === "buNone" || name === "buChar" || name === "buAutoNum" || name === "buBlip"))
@@ -227,16 +227,16 @@ export function pptxSlide(xml: string, images: (rId: string) => string | null, o
         const done = para;
         para = null;
         if (table?.cell != null) table.cell += (table.cell ? "\n" : "") + done.text;
-        else if (shape) shape.paras.push(done);
+        else if (slideText) slideText.paras.push(done);
       } else if (name === "tc" && table && tables === 1) tableCell(table, out);
       else if (name === "tr" && table && tables === 1) tableRow(table, out);
       else if (name === "tbl" && !notes && !--tables && table) {
         const block = tableBlock(table);
         table = null;
         if (block) out.add(slide.blocks, block);
-      } else if (name === "sp" && shape) {
-        const { ph, paras } = shape;
-        shape = null;
+      } else if (name === "sp" && slideText) {
+        const { ph, paras } = slideText;
+        slideText = null;
         if (ph && PPT_LAYOUT.has(ph)) return;
         if (notes) {
           if (ph === "body") for (const p of paras) if (!out.full) {

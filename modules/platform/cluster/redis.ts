@@ -13,6 +13,7 @@
 // when it dropped fail. A subscriber subscribes again after reconnecting.
 import net from "node:net";
 import tls from "node:tls";
+import { errorMessage } from "../error-message";
 
 export type RedisValue = string | number | null | RedisValue[];
 export class RedisError extends Error {}
@@ -99,6 +100,10 @@ export function encodeCommand(args: (string | number)[]): Buffer {
   return Buffer.concat(parts);
 }
 
+function isPublishedMessage(reply: RedisValue[]): reply is ["message", string, string] {
+  return reply[0] === "message";
+}
+
 export class RedisClient {
   readonly target: RedisTarget;
   private socket: net.Socket | null = null;
@@ -150,7 +155,7 @@ export class RedisClient {
     socket.setNoDelay(true);
     socket.setKeepAlive(true, 30_000);
     this.buffer = Buffer.alloc(0);
-    socket.once(this.target.tls ? "secureConnect" : "connect", () => void this.handshake(socket));
+    socket.once(this.target.tls ? "secureConnect" : "connect", () => this.handshake(socket));
     socket.on("data", (chunk: Buffer) => this.receive(chunk));
     socket.on("error", (error) => {
       this.lastError = error.message;
@@ -164,7 +169,7 @@ export class RedisClient {
       const { username, password, db } = this.target;
       if (password) await this.send(username ? ["AUTH", username, password] : ["AUTH", password], true);
       if (db) await this.send(["SELECT", db], true);
-      if (this.options.name) await this.send(["CLIENT", "SETNAME", this.options.name], true).catch(() => {});
+      if (this.options.name) await this.send(["CLIENT", "SETNAME", this.options.name], true).catch(() => console.error("Failed to set Redis client name"));
       for (const channel of this.channels.keys()) socket.write(encodeCommand(["SUBSCRIBE", channel]));
       this.ready = true;
       // Once open, neither a subscriber nor an idle client keeps the process
@@ -175,9 +180,13 @@ export class RedisClient {
       this.connecting = null;
       for (const resolve of this.waiting.splice(0)) resolve();
     } catch (error) {
-      this.lastError = (error as Error).message;
-      this.options.onError?.(error as Error);
-      socket.destroy();
+      const failure = error instanceof Error ? error : new RedisError(errorMessage(error) ?? "Redis handshake failed");
+      this.lastError = failure.message;
+      try {
+        this.options.onError?.(failure);
+      } finally {
+        socket.destroy();
+      }
     }
   }
 
@@ -205,7 +214,7 @@ export class RedisClient {
       try {
         reply = parseReply(this.buffer, at);
       } catch (error) {
-        this.lastError = (error as Error).message;
+        this.lastError = errorMessage(error) ?? "Invalid Redis reply";
         this.socket?.destroy();
         return;
       }
@@ -219,8 +228,8 @@ export class RedisClient {
   private dispatch(value: RedisValue | RedisError) {
     // Pushed messages of a subscriber; the confirmations need no answer.
     if (this.options.subscriber && Array.isArray(value)) {
-      const [kind, channel, message] = value as string[];
-      if (kind === "message") {
+      if (isPublishedMessage(value)) {
+        const [, channel, message] = value;
         for (const handler of this.channels.get(channel) ?? [])
           try {
             handler(message);
@@ -229,6 +238,7 @@ export class RedisClient {
           }
         return;
       }
+      const [kind] = value;
       if (kind === "subscribe" || kind === "unsubscribe" || kind === "pong") {
         if (kind === "pong") this.pending.shift()?.resolve("PONG");
         return;
@@ -262,6 +272,8 @@ export class RedisClient {
   }
 
   // One command; waits for the connection if it is being (re)opened.
+  command(command: "HGETALL", key: string): Promise<string[] | null>;
+  command(...args: (string | number)[]): Promise<RedisValue>;
   async command(...args: (string | number)[]): Promise<RedisValue> {
     if (this.options.subscriber && !/^(PING)$/i.test(String(args[0]))) throw new RedisError("A subscriber connection only subscribes");
     if (!this.ready) await this.connect();

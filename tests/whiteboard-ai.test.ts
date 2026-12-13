@@ -3,6 +3,7 @@
 // notes into records (modules/whiteboards/whiteboard-to-records.ts).
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
+import { z } from "zod";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -24,6 +25,7 @@ const wbAi = await import("../modules/whiteboards/whiteboard-ai");
 const { aiStatus } = await import("../modules/ai/resolve");
 const { startOllamaMock } = await import("./helpers/ai-mock");
 import type { Identity } from "../modules/shared/types";
+import type { AiInstanceSettings } from "../modules/ai/settings";
 import type { WhiteboardItem } from "../modules/whiteboards/whiteboard-model";
 const { enterContentLocale } = await import("../modules/platform/content-locale");
 // German texts expected: content outside of a request in German, not in the default language.
@@ -62,7 +64,7 @@ const sticky = (n: number, text: string, extra: Partial<WhiteboardItem> = {}): N
 
 const mock = await startOllamaMock();
 after(() => mock.close());
-const setAi = async (settings: Record<string, unknown>) => await command(admin, { action: "admin.ai", settings });
+const setAi = async (settings: Partial<AiInstanceSettings>) => await command(admin, { action: "admin.ai", settings });
 
 const retro = await board("Retro", [
   sticky(1, "Deployments dauern zu lange"),
@@ -124,10 +126,10 @@ test("mind maps and flowcharts stay within the limits and are laid out", () => {
   assert.ok(map.dropped > 0);
   assert.ok(!map.nodes.some((n) => n.text === "zu tief"));
   assert.equal(map.links.length, map.nodes.length - 1);
-  const placed = wbAi.structureItems(map, { x: 1000, y: 500 });
-  const root = placed.shapes[0].item;
-  assert.ok(placed.shapes.slice(1).every((s) => s.item.x > root.x), "branches to the right of the centre");
-  const xs = placed.shapes.map((s) => [s.item.x, s.item.x + s.item.w]).flat();
+  const { "shapes": branches } = wbAi.structureItems(map, { x: 1000, y: 500 });
+  const root = branches[0].item;
+  assert.ok(branches.slice(1).every((s) => s.item.x > root.x), "branches to the right of the centre");
+  const xs = branches.flatMap(({ item }) => [item.x, item.x + item.w]);
   assert.ok(Math.abs((Math.min(...xs) + Math.max(...xs)) / 2 - 1000) <= 1, "centred on the view");
 
   const chart = wbAi.flowchartStructure(
@@ -150,7 +152,7 @@ test("mind maps and flowcharts stay within the limits and are laid out", () => {
       ],
     }),
   );
-  assert.deepEqual(chart.nodes.map((n) => n.shape), ["ellipse", "rounded", "diamond", "ellipse", "rounded"]);
+  assert.deepEqual(chart.nodes.map(({ "shape": symbol }) => symbol), ["ellipse", "rounded", "diamond", "ellipse", "rounded"]);
   assert.equal(chart.links.length, 4, "edges to unknown nodes and duplicates are dropped");
   const layout = wbAi.flowchartLayout(chart.nodes, chart.links);
   assert.ok(layout.get("1")!.y < layout.get("2")!.y && layout.get("2")!.y < layout.get("3")!.y && layout.get("3")!.y < layout.get("4")!.y, "top to bottom, loops ignored");
@@ -277,7 +279,7 @@ test("linked pages the AI may not read stay out of the board text", async () => 
   const text = await boardText(ben, [
     { id: "c1", type: "card", pageId: secret, x: 0, y: 0, w: 10, h: 10, z: 0 },
     { id: "c2", type: "card", pageId: open, x: 0, y: 20, w: 10, h: 10, z: 1 },
-  ] as WhiteboardItem[]);
+  ]);
   assert.ok(!text.text.includes("Geheimprojekt"));
   assert.match(text.text, /\[linked page\] Roadmap/);
 });
@@ -317,7 +319,12 @@ test("notes become records: title, document, colour option and author; repeating
       { rowId: rowB, itemId: "s2", text: "Tests sind langsam", color: "#a5d8ff", author: "jemand-anderes", cells: { priority: "Hoch" } },
     ],
   };
-  const result = (await command(ben, input)) as { records: { itemId: string; rowId: string; created: boolean }[] };
+  const conversion = z.object({ records: z.array(z.object({ itemId: z.string(), rowId: z.string(), created: z.boolean() })) });
+  function assertConversion(result: Awaited<ReturnType<typeof command>>): asserts result is z.input<typeof conversion> {
+    conversion.parse(result);
+  }
+  const result = await command(ben, input);
+  assertConversion(result);
   assert.deepEqual(result.records.map((r) => r.created), [true, true]);
   const a = JSON.parse((await one<{ cells: string }>("SELECT cells FROM rows WHERE id=?", rowA))!.cells);
   assert.deepEqual(a, { farbe: "Gelb", assignee: ben.id, title: "Deployments dauern zu lange" });
@@ -326,13 +333,14 @@ test("notes become records: title, document, colour option and author; repeating
   assert.deepEqual(b, { priority: "Hoch", title: "Tests sind langsam" }, "unmapped colour and non-members stay empty");
   const count = async () => Number((await one<{ n: number }>("SELECT count(*) n FROM rows WHERE page_id=?", db))!.n);
   const before = await count();
-  const again = (await command(ben, input)) as { records: { created: boolean }[] };
+  const again = await command(ben, input);
+  assertConversion(again);
   assert.deepEqual(again.records.map((r) => r.created), [false, false]);
   assert.equal(await count(), before, "idempotent");
 });
 
 test("notes → records checks rights, values and limits", async () => {
-  const one_ = (extra: Record<string, unknown> = {}) => ({
+  const one_ = (extra: Partial<z.input<typeof wbAi.toRecordsInput>> = {}) => ({
     action: "whiteboard.toRecords",
     pageId: retro,
     databaseId: db,
@@ -375,6 +383,6 @@ test("split with AI: values are normalised per property, wrong ones reported", a
 
 test("the command is documented for the API", async () => {
   const { commandActionNames, commandActions } = await import("../modules/api/openapi");
-  assert.ok((commandActionNames as readonly string[]).includes("whiteboard.toRecords"));
+  assert.ok(commandActionNames.includes("whiteboard.toRecords"));
   assert.ok(commandActions.some((a) => a.action === "whiteboard.toRecords"));
 });

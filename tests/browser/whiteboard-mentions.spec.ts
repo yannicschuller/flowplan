@@ -1,5 +1,6 @@
 import { test, expect } from "@playwright/test";
 import * as Y from "yjs";
+import { createdResult } from "../helpers/created-result";
 
 // #567: "@" in the text of a sticky note opens the mention dialog of
 // documents; the page picked goes into the text as a link, the note shows
@@ -14,14 +15,14 @@ test("@ in a sticky note links a page, which lists the board", async ({ page }, 
   page.on("pageerror", (e) => errors.push(e.message));
   await page.request.post("/api/auth/demo", { headers: { origin } });
   const boot = await (await page.request.get("/api/bootstrap")).json();
-  const command = async (data: Record<string, unknown>) => {
+  const command = async <Input extends { action: string }>(data: Input) => {
     const r = await page.request.post("/api/command", { headers: { origin }, data });
     expect(r.ok(), await r.text()).toBe(true);
     return r.json();
   };
   const tag = `${info.project.name}${Date.now()}`;
   const create = async (title: string, kind = "document") =>
-    (await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title, kind })).id as string;
+    createdResult(await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title, kind })).id;
   const target = await create(`Projektplan ${tag}`);
   const board = await create(`Board ${tag}`, "whiteboard");
   // A note on the board, in the middle of the view.

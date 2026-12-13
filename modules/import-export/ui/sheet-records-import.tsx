@@ -17,8 +17,11 @@
 // reads the file and keeps nothing), one after the other; a workbook with
 // several sheets asks which one (SheetPicker). The other files go the file
 // pages' way (modules/files/ui/file-page-uploads.tsx).
-import { useEffect, useRef, useState, type ReactNode } from "react";
-import { serverMessage } from "@/modules/i18n/server-message";
+import { z } from "zod";
+import { useLiveRef } from "@/modules/ui/ui/use-live-ref";
+import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
+import { useCallback, useRef, useState, type ReactNode } from "react";
+import { importMessage, importResponse, reportActionError } from "./action-error";
 import type { CreatedFilePage, FilePagePlace } from "@/modules/files/file-page-uploads";
 import type { SheetPreview } from "@/modules/files/sheet-files";
 import { sheetRecords } from "@/modules/import-export/sheet-records";
@@ -27,14 +30,14 @@ import { Modal } from "@/modules/ui/ui/ui";
 
 export type SheetImport = ReturnType<typeof sheetRecords> & { truncated: boolean };
 
-async function readSheet(pageId: string, file: File, sheet: number) {
+async function readSheet(pageId: string, file: File, sheet: number, signal?: AbortSignal): Promise<SheetPreview> {
   const body = new FormData();
   body.append("file", file);
   body.set("sheet", String(sheet));
-  const response = await fetch(`/api/pages/${pageId}/import-sheet`, { method: "POST", body });
-  const result = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(serverMessage(result.error) || "Import failed.");
-  return result as SheetPreview;
+  const response = await fetch(`/api/pages/${pageId}/import-sheet`, { method: "POST", body, signal });
+  const result = await importResponse(response);
+  if (!Array.isArray(result.sheets) || !Array.isArray(result.rows)) throw new Error();
+  return result;
 }
 const records = (preview: SheetPreview): SheetImport => ({ ...sheetRecords(preview.rows), truncated: preview.truncated });
 
@@ -62,9 +65,10 @@ export function SheetPicker({
 }) {
   const t = useT();
   const [chosen, setChosen] = useState(0);
+  const submitting = useRef(false);
   const [busy, setBusy] = useState(false);
   return (
-    <Modal sheet open onClose={onClose} title={title}>
+    <Modal sheet open onClose={() => { if (!submitting.current) onClose(); }} title={title}>
       {!sheets ? (
         <p className="muted" role="status">
           {t("Arbeitsmappe wird gelesen …", "Reading the workbook …")}
@@ -74,16 +78,21 @@ export function SheetPicker({
           className="sheet-import"
           onSubmit={async (e) => {
             e.preventDefault();
+            if (submitting.current) return;
+            submitting.current = true;
             setBusy(true);
             try {
               await onChoose(chosen);
+            } catch (error) {
+              reportActionError(error);
             } finally {
+              submitting.current = false;
               setBusy(false);
             }
           }}
         >
           {sheets.length > 1 && (
-            <fieldset className="sheet-import-sheets [display:grid] gap-fixed-6 m-[0_0_theme(--spacing-fixed-12)] p-[0] [border:0]">
+            <fieldset className="sheet-import-sheets display-grid gap-fixed-6 m-[0_0_theme(--spacing-fixed-12)] p-[0] [border:0]">
               <legend>{t("Welches Tabellenblatt?", "Which sheet?")}</legend>
               {sheets.map((name, i) => (
                 <label key={i} className="checkbox-label">
@@ -96,7 +105,7 @@ export function SheetPicker({
           {children}
           <p className="muted small">{hint}</p>
           <div className="modal-actions">
-            <button type="button" className="button" onClick={onClose}>
+            <button type="button" className="button" onClick={onClose} disabled={busy}>
               {t("Abbrechen", "Cancel")}
             </button>
             <button className="button primary" disabled={busy}>
@@ -125,27 +134,25 @@ export default function SheetRecordsImport({
 }) {
   const t = useT();
   const [first, setFirst] = useState<SheetPreview | null>(null);
-  useEffect(() => {
-    let current = true;
-    readSheet(pageId, file, 0)
-      .then(async (preview) => {
-        if (!current) return;
-        // One sheet: nothing to ask.
-        if (preview.sheets.length <= 1) {
-          await onRows(records(preview));
-          onClose();
-        } else setFirst(preview);
-      })
-      .catch((e) => {
-        if (!current) return;
-        onError((e as Error).message);
-        onClose();
-      });
-    return () => {
-      current = false;
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [pageId, file]);
+  const importRows = useLiveRef(onRows);
+  const load = useCallback(async (signal: AbortSignal) => {
+    const rows = importRows.current;
+    const preview = await readSheet(pageId, file, 0, signal);
+    if (signal.aborted || preview.sheets.length > 1) return preview;
+    // One sheet: nothing to ask.
+    await rows?.(records(preview));
+    return null;
+  }, [pageId, file, importRows]);
+  useAbortableTask(load, {
+    onSuccess: (preview) => {
+      if (preview) setFirst(preview);
+      else onClose();
+    },
+    onError: (cause) => {
+      onError(importMessage(cause, null));
+      onClose();
+    },
+  });
   return (
     <SheetPicker
       title={/\.numbers$/i.test(file.name) ? t("Numbers importieren", "Import Numbers") : t("Excel importieren", "Import Excel")}
@@ -161,7 +168,7 @@ export default function SheetRecordsImport({
           await onRows(records(chosen === first!.sheet ? first! : await readSheet(pageId, file, chosen)));
           onClose();
         } catch (error) {
-          onError((error as Error).message);
+          onError(importMessage(error, null));
         }
       }}
     />
@@ -179,9 +186,9 @@ async function sendSheet(file: File, place: FilePagePlace, sheet?: number): Prom
   if (sheet !== undefined) body.set("sheet", String(sheet));
   body.set("file", file);
   const response = await fetch("/api/import/sheet-database", { method: "POST", body });
-  const result = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(serverMessage(result.error) || "Upload failed.");
-  return result as Answer;
+  const result = await importResponse(response);
+  if (sheet === undefined && Array.isArray(result.sheets) && result.sheets.length) return { sheets: result.sheets };
+  return z.object({ id: z.string().min(1), title: z.string().optional() }).parse(result);
 }
 
 export function SheetDatabaseUpload({
@@ -194,7 +201,7 @@ export function SheetDatabaseUpload({
   files: File[];
   place: FilePagePlace;
   // A database was made (the caller shows and opens it).
-  onCreated: (page: CreatedFilePage) => void;
+  onCreated: (page: CreatedFilePage) => void | Promise<void>;
   // Every file is through (made, refused or cancelled).
   onDone: () => void;
   onError: (message: string) => void;
@@ -204,40 +211,45 @@ export function SheetDatabaseUpload({
   // The sheets of the current workbook, once the server asks which one.
   const [sheets, setSheets] = useState<string[] | null>(null);
   const file = files[index];
-  const latest = useRef({ onCreated, onDone, onError });
-  latest.current = { onCreated, onDone, onError };
+  const pending = useRef<{ index: number; request: Promise<Answer> } | null>(null);
   const next = () => {
     setSheets(null);
-    setIndex((i) => i + 1);
+    setIndex((i) => i === index ? i + 1 : i);
   };
-  const created = (answer: Answer) => {
-    if (answer.id) latest.current.onCreated({ id: answer.id, title: answer.title || file.name, spaceId: place.spaceId, parentId: place.parentId });
+  const created = async (answer: Answer) => {
+    if (!answer.id) return;
+    try {
+      await onCreated({ id: answer.id, title: answer.title || file.name, spaceId: place.spaceId, parentId: place.parentId });
+    } catch (cause) {
+      reportActionError(cause);
+    }
   };
-  useEffect(() => {
-    if (!file) {
-      latest.current.onDone();
+  const activeUpload = useLiveRef({ file, place, created, onDone });
+  const upload = useCallback(async (signal: AbortSignal, index: number) => {
+    const item = activeUpload.current;
+    if (!item) return;
+    if (!item.file) {
+      item.onDone();
       return;
     }
-    let current = true;
-    sendSheet(file, place)
-      .then((answer) => {
-        if (!current) return;
-        if (answer.sheets) setSheets(answer.sheets);
-        else {
-          created(answer);
-          next();
-        }
-      })
-      .catch((e) => {
-        if (!current) return;
-        latest.current.onError((e as Error).message);
-        next();
-      });
-    return () => {
-      current = false;
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [index]);
+    if (pending.current?.index !== index) pending.current = { index, request: sendSheet(item.file, item.place) };
+    const answer = await pending.current.request;
+    if (signal.aborted) return;
+    if (answer.sheets) return answer.sheets;
+    await activeUpload.current?.created(answer);
+    return null;
+  }, [activeUpload]);
+  useAbortableTask(upload, {
+    reload: index,
+    onSuccess: (names) => {
+      if (names) setSheets(names);
+      else if (names === null) next();
+    },
+    onError: (cause) => {
+      onError(importMessage(cause, null));
+      next();
+    },
+  });
   if (!file) return null;
   return (
     <SheetPicker
@@ -252,11 +264,11 @@ export function SheetDatabaseUpload({
       onClose={next}
       onChoose={async (sheet) => {
         try {
-          created(await sendSheet(file, place, sheet));
+          await created(await sendSheet(file, place, sheet));
+          next();
         } catch (e) {
-          onError((e as Error).message);
+          onError(importMessage(e, null));
         }
-        next();
       }}
     />
   );

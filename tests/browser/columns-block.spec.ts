@@ -1,5 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import { samplePdf } from "../helpers/pdf";
+import { createdResult } from "../helpers/created-result";
 
 // The columns block: "/Spalten" inserts two columns, a PDF goes into each,
 // the gap between them resizes them, and after a reload they are still side
@@ -11,7 +12,7 @@ async function setup(page: Page, title: string) {
   const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
   await page.request.post("/api/auth/demo", { headers: { origin } });
   const boot = await (await page.request.get("/api/bootstrap")).json();
-  const command = async (data: Record<string, unknown>) => {
+  const command = async <Input extends { action: string }>(data: Input) => {
     const response = await page.request.post("/api/command", { headers: { origin }, data });
     expect(response.ok(), await response.text()).toBe(true);
     return response.json();
@@ -25,7 +26,7 @@ async function setup(page: Page, title: string) {
     return (await response.json()).url as string;
   };
   const read = async () => (await page.request.get(`/api/pages/${created.id}`)).json();
-  return { id: created.id as string, command, upload, read };
+  return { id: createdResult(created).id, command, upload, read };
 }
 const box = async (page: Page, selector: string, index: number) => (await page.locator(selector).nth(index).boundingBox())!;
 // Whether a PDF card's preview is drawn at its size. A canvas is 300 px wide

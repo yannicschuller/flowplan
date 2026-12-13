@@ -138,7 +138,7 @@ test("followShifts reads the view's mode and rangePatch keeps times and lengths"
     { id: "a", cells: { start: "2026-11-02", end: "2026-11-06" } },
     { id: "b", cells: { start: "2026-11-09T09:00", end: "2026-11-10", deps: ["a"] } },
   ];
-  const view = { id: "t", name: "T", type: "timeline", filters: [], sorts: [], dateField: "start", endDateField: "end" } as View;
+  const view: View = { id: "t", name: "T", type: "timeline", filters: [], sorts: [], dateField: "start", endDateField: "end" };
   const moved = { id: "a", range: r("2026-11-02", "2026-11-09") };
   assert.equal(followShifts(rows, fields[3], fields[1], fields[2], { scale: "month", showWeekends: true }, moved, 3)!.size, 0);
   assert.deepEqual(keys(followShifts(rows, fields[3], fields[1], fields[2], { scale: "month", showWeekends: true, moveSuccessors: true }, moved, 3)), { b: "2026-11-12..2026-11-13" });
@@ -259,18 +259,24 @@ test("the outline: parents, groups, collapsing, summary periods and links", () =
     ["y", 1, 0],
   ]);
   // Summary periods: from the earliest start to the latest end below.
-  const dates: Record<string, { start: number; end: number }> = { p1: { start: 0, end: 1 }, a: { start: 5, end: 8 }, a1: { start: 3, end: 12 }, b: { start: 9, end: 10 } };
-  const sums = summaryRanges(open.childrenOf, (id) => dates[id]);
+  const dates = new Map(Object.entries({ p1: { start: 0, end: 1 }, a: { start: 5, end: 8 }, a1: { start: 3, end: 12 }, b: { start: 9, end: 10 } }));
+  const sums = summaryRanges(open.childrenOf, (id) => dates.get(id));
   assert.deepEqual(sums.get("p1"), { start: 3, end: 12 });
   assert.deepEqual(sums.get("a"), { start: 3, end: 12 });
   assert.equal(sums.has("b"), false);
-  assert.deepEqual(groupRange(["a", "b", "zz"], (id) => dates[id]), { start: 5, end: 10 });
-  assert.equal(groupRange(["zz"], (id) => dates[id]), null);
+  assert.deepEqual(groupRange(["a", "b", "zz"], (id) => dates.get(id)), { start: 5, end: 10 });
+  assert.equal(groupRange(["zz"], (id) => dates.get(id)), null);
 });
 
 test("collapsed parents are kept per view on the device", () => {
   const store = new Map<string, string>();
-  const storage = { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => void store.set(k, v) };
+  const storage = {
+    getItem: (k: string) => store.get(k) ?? null,
+    setItem: (k: string, v: string) => {
+      store.set(k, v);
+      return undefined;
+    },
+  };
   writeCollapsed(storage, "p:v", new Set(["a", "group:x"]));
   assert.deepEqual([...readCollapsed(storage, "p:v")], ["a", "group:x"]);
   assert.equal(readCollapsed(storage, "other").size, 0);
@@ -286,7 +292,7 @@ test("groups and colours by a property", () => {
     { id: "1", cells: { level: "Phase", tags: ["y", "x"] } },
     { id: "2", cells: { level: "Aktivität" } },
     { id: "3", cells: {} },
-  ] as unknown as Row[];
+  ].map((row): Row => ({ ...row, page_id: "timeline", position: 0, version: 1, created_at: "", updated_at: "", created_by: "", updated_by: "" }));
   assert.equal(barColor(level, rows[0]), "purple");
   // Without a colour of its own: the colour it would be given (#868).
   assert.equal(barColor(level, rows[1]), "orange");
@@ -296,10 +302,10 @@ test("groups and colours by a property", () => {
   // A tag-backed property (#868): the tag's colour, as its chip in tables;
   // grey without the tags (as an unknown tag's chip).
   const tagField: Field = { id: "tags", name: "Tags", type: "multiselect", tagOptions: true, options: ["x", "y"] };
-  const tagColors: Record<string, "teal" | "pink"> = { y: "teal", x: "pink" };
-  assert.equal(barColor(tagField, rows[0], (name) => tagColors[name]), "teal");
+  const tagColors = new Map<string, "teal" | "pink">([["y", "teal"], ["x", "pink"]]);
+  assert.equal(barColor(tagField, rows[0], (name) => tagColors.get(name)!), "teal");
   assert.equal(barColor(tagField, rows[0]), "gray");
-  assert.equal(barColor(tagField, rows[1], (name) => tagColors[name]), undefined);
+  assert.equal(barColor(tagField, rows[1], (name) => tagColors.get(name)!), undefined);
   const grouped = timelineGroups(rows, tags, (de) => de);
   assert.deepEqual(grouped.groups.map((g) => g.label), ["x", "y", "Ohne Gruppe"]);
   assert.equal(grouped.keyOf.get("1"), JSON.stringify("y"));

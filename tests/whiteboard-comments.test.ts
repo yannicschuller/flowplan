@@ -5,11 +5,14 @@
 // comments go to the file trash, and the pin's colour.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import type { CommentNode } from "../modules/shared/comment-content-types";
+import { z } from "zod";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import * as Y from "yjs";
 import type { Identity, Page } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-whiteboard-comments-"));
 const { one, all, run, id } = await import("../modules/platform/db");
 const { createWorkspace } = await import("../modules/workspaces/seed");
@@ -48,7 +51,7 @@ await run("INSERT INTO members VALUES(?,?,?)", wid, editor.id, "editor");
 const space = (await one<{ id: string }>("SELECT id FROM spaces WHERE workspace_id=?", wid))!.id;
 const privateSpace = id();
 await run("INSERT INTO spaces(id,workspace_id,name,visibility,owner_id) VALUES(?,?,?,?,?)", privateSpace, wid, "Privat", "private", owner.id);
-const create = async (input: Record<string, unknown>) => ((await command(owner, input)) as { id: string }).id;
+const create = async <Input extends { action: string }>(input: Input) => createdResult(await command(owner, input)).id;
 const board = await create({ action: "page.create", workspaceId: wid, spaceId: space, title: "Workshop", kind: "whiteboard" });
 const roadmap = await create({ action: "page.create", workspaceId: wid, spaceId: space, title: "Roadmap" });
 const secret = await create({ action: "page.create", workspaceId: wid, spaceId: privateSpace, title: "Secret budget" });
@@ -57,9 +60,10 @@ const b64 = (u: Uint8Array) => Buffer.from(u).toString("base64");
 
 // A browser on the board: its Yjs document and the sync.
 async function browser(who: Identity) {
-  const data = (await pageData(who, board)) as { whiteboard: { state: string; generation: string } };
+  const { whiteboard } = await pageData(who, board);
+  if (!whiteboard) throw new Error("Expected whiteboard data");
   const doc = new Y.Doc();
-  Y.applyUpdate(doc, Buffer.from(data.whiteboard.state, "base64"));
+  Y.applyUpdate(doc, Buffer.from(whiteboard.state, "base64"));
   let vector = Y.encodeStateVector(doc);
   return {
     doc,
@@ -67,12 +71,12 @@ async function browser(who: Identity) {
     async sync() {
       const update = Y.encodeStateAsUpdate(doc, vector);
       vector = Y.encodeStateVector(doc);
-      const result = (await command(who, { action: "whiteboard.sync", pageId: board, generation: data.whiteboard.generation, update: b64(update) })) as { state: string };
+      const result = z.object({ state: z.string() }).parse(await command(who, { action: "whiteboard.sync", pageId: board, generation: whiteboard.generation, update: b64(update) }));
       Y.applyUpdate(doc, Buffer.from(result.state, "base64"), "remote");
     },
   };
 }
-const doc = (...inline: unknown[]) => ({ type: "doc", content: [{ type: "paragraph", content: inline }] });
+const doc = (...inline: CommentNode[]) => ({ type: "doc", content: [{ type: "paragraph", content: inline }] });
 
 test("a formatted message is read back rebuilt; anything invalid shows as its plain text", () => {
   const content = doc({ type: "text", text: "Bitte ", marks: [{ type: "bold" }] }, { type: "text", text: "prüfen", marks: [{ type: "link", attrs: { href: "https://example.org" } }] });
@@ -85,7 +89,7 @@ test("a formatted message is read back rebuilt; anything invalid shows as its pl
 
 test("page mentions are stored without their title and shown per reader", () => {
   const written = doc({ type: "text", text: "Siehe " }, { type: "pageMention", attrs: { pageId: secret, label: "Secret budget" } });
-  const stored = storedBoardMessage(written as never);
+  const stored = storedBoardMessage(written);
   assert.ok(!JSON.stringify(stored.content).includes("Secret budget"));
   assert.equal(stored.text, "Siehe @…");
   assert.deepEqual(boardMentionKeys([stored.content]), [secret]);
@@ -115,7 +119,7 @@ test("a mentioned person hears of a new message once, if they may read the board
   pin.set("messages", messages);
   b.items.set("pin-1", pin);
   const content = doc({ type: "mention", attrs: { userId: owner.id, label: "Olga Owner" } }, { type: "mention", attrs: { userId: outsider.id, label: "Otto" } }, { type: "text", text: " schau mal" });
-  const stored = storedBoardMessage(content as never);
+  const stored = storedBoardMessage(content);
   messages.push([{ id: "m-1", author: editor.id, name: editor.name, text: stored.text, at: Date.now(), content: stored.content }]);
   // Someone else's message never notifies on their behalf.
   messages.push([{ id: "m-2", author: owner.id, name: owner.name, text: "x", at: Date.now(), content: stored.content }]);
@@ -150,7 +154,7 @@ test("an edited message tells only the people it newly mentions, once", async ()
   pin.set("messages", messages);
   b.items.set("pin-edit", pin);
   const mention = (u: Identity) => ({ type: "mention", attrs: { userId: u.id, label: u.name } });
-  const first = storedBoardMessage(doc(mention(owner), { type: "text", text: " bitte prüfen" }) as never);
+  const first = storedBoardMessage(doc(mention(owner), { type: "text", text: " bitte prüfen" }));
   const at = Date.now() - NOTIFY_WINDOW_MS - 1000;
   const message = { id: "e-1", author: editor.id, name: editor.name, text: first.text, at: Date.now(), content: first.content };
   messages.push([message]);
@@ -159,7 +163,7 @@ test("an edited message tells only the people it newly mentions, once", async ()
   const ownerBefore = await count(owner.id);
   assert.equal(await notifyBoardMentions(editor, board, "pin-edit", "e-1"), 1);
   // The author edits it and mentions a third person too: only she hears.
-  const second = storedBoardMessage(doc(mention(owner), mention(third), { type: "text", text: " bitte prüfen" }) as never);
+  const second = storedBoardMessage(doc(mention(owner), mention(third), { type: "text", text: " bitte prüfen" }));
   const edited = editedBoardMessage(message, second.text, second.content);
   assert.ok(edited.edited && edited.id === "e-1");
   messages.delete(0, 1);
@@ -171,7 +175,7 @@ test("an edited message tells only the people it newly mentions, once", async ()
   assert.equal(await notifyBoardMentions(editor, board, "pin-edit", "e-1"), 0);
   // An old message (written and edited long ago) tells nobody.
   messages.delete(0, 1);
-  const late = storedBoardMessage(doc(mention(outsider), mention(await user("Late Lou"))) as never);
+  const late = storedBoardMessage(doc(mention(outsider), mention(await user("Late Lou"))));
   messages.insert(0, [{ ...edited, at, edited: at, content: late.content, text: late.text }]);
   await b.sync();
   assert.equal(await notifyBoardMentions(editor, board, "pin-edit", "e-1"), 0);

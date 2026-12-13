@@ -6,11 +6,12 @@
 // opened (modules/notifications/ui/page-reminder-open.ts).
 import { DatePart } from "@/modules/ui/ui/date-part";
 import { displayTime, displayWeekdayDate } from "@/modules/shared/display-date";
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { BellRinging, Trash } from "@phosphor-icons/react";
 import { useLocale, useT } from "@/modules/i18n/ui/i18n";
 import { localeTag } from "@/modules/i18n/i18n";
-import { Modal, api } from "@/modules/ui/ui/ui";
+import { useSubscription } from "@/modules/ui/ui/effects";
+import { Modal, api, ApiError, friendlyError } from "@/modules/ui/ui/ui";
 import { PAGE_REMINDERS_CHANGED, type PageReminderTarget } from "./page-reminder-open";
 import type { PageReminder } from "@/modules/notifications/page-reminders";
 
@@ -44,7 +45,14 @@ export const reminderWhen = (at: string | Date, tag: string) => {
   return `${displayWeekdayDate(date, tag, "short")} ${displayTime(date)}`;
 };
 
-export default function PageReminderDialog({ target, onClose }: { target: PageReminderTarget; onClose: () => void }) {
+type ReminderProps = { target: PageReminderTarget; onClose: () => void };
+
+export default function PageReminderDialog(props: ReminderProps) {
+  const { pageId, rowId, edit, note } = props.target;
+  return <ReminderForm key={JSON.stringify([pageId, rowId, edit, note])} {...props} />;
+}
+
+function ReminderForm({ target, onClose }: ReminderProps) {
   const t = useT();
   const tag = localeTag(useLocale());
   const editing = target.edit;
@@ -54,11 +62,33 @@ export default function PageReminderDialog({ target, onClose }: { target: PageRe
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [mine, setMine] = useState<PageReminder[] | null>(null);
-  const load = () =>
-    void api<{ reminders: PageReminder[] }>("/api/command", { action: "pageReminder.list", pageId: target.pageId, rowId: target.rowId })
-      .then((r) => setMine(r.reminders))
-      .catch(() => setMine([]));
-  useEffect(load, [target.pageId, target.rowId]);
+  const active = useRef(false);
+  const fail = (cause: unknown) => {
+    setError(friendlyError(cause instanceof ApiError && cause.status >= 400 && cause.status < 500 ? cause : null));
+  };
+  useSubscription(() => {
+    active.current = true;
+    let request: AbortController | undefined;
+    const load = () => {
+      request?.abort();
+      const controller = new AbortController();
+      request = controller;
+      api<{ reminders: PageReminder[] }>("/api/command", { action: "pageReminder.list", pageId: target.pageId, rowId: target.rowId }, {}, controller.signal)
+        .then((r) => {
+          if (!controller.signal.aborted) setMine(r.reminders);
+        })
+        .catch((cause) => {
+          if (!controller.signal.aborted) fail(cause);
+        });
+    };
+    load();
+    window.addEventListener(PAGE_REMINDERS_CHANGED, load);
+    return () => {
+      active.current = false;
+      window.removeEventListener(PAGE_REMINDERS_CHANGED, load);
+      request?.abort();
+    };
+  }, [target.pageId, target.rowId]);
   const quick = useMemo(
     () =>
       [
@@ -76,7 +106,7 @@ export default function PageReminderDialog({ target, onClose }: { target: PageRe
     try {
       await api("/api/command", {
         action: "pageReminder.set",
-        ...(editing ? { id: editing.id } : {}),
+        ...(!!editing && { id: editing.id }),
         pageId: target.pageId,
         rowId: target.rowId,
         at: at.toISOString(),
@@ -84,20 +114,20 @@ export default function PageReminderDialog({ target, onClose }: { target: PageRe
         note: note.trim(),
       });
       window.dispatchEvent(new Event(PAGE_REMINDERS_CHANGED));
-      onClose();
-    } catch (e) {
-      setError((e as Error).message);
+      if (active.current) onClose();
     } finally {
       setBusy(false);
     }
   };
   const remove = async (id: string) => {
+    setBusy(true);
+    setError("");
     try {
       await api("/api/command", { action: "pageReminder.delete", id });
       window.dispatchEvent(new Event(PAGE_REMINDERS_CHANGED));
-      load();
-    } catch (e) {
-      setError((e as Error).message);
+      setMine((current) => current?.filter((item) => item.id !== id) ?? null);
+    } finally {
+      setBusy(false);
     }
   };
   const others = (mine || []).filter((r) => r.id !== editing?.id);
@@ -111,18 +141,18 @@ export default function PageReminderDialog({ target, onClose }: { target: PageRe
     >
       <div className="flex flex-wrap gap-1.5 mb-3" role="radiogroup" aria-label={t("Wann?", "When?")}>
         {quick.map(([key, label]) => (
-          <button key={key} type="button" role="radio" aria-checked={choice === key} className={CHIP} onClick={() => setChoice(key)}>
+          <button key={key} type="button" disabled={busy} role="radio" aria-checked={choice === key} className={CHIP} onClick={() => setChoice(key)}>
             {label}
           </button>
         ))}
-        <button type="button" role="radio" aria-checked={choice === "custom"} className={CHIP} onClick={() => setChoice("custom")}>
+        <button type="button" disabled={busy} role="radio" aria-checked={choice === "custom"} className={CHIP} onClick={() => setChoice("custom")}>
           {t("Eigene Zeit …", "Custom …")}
         </button>
       </div>
       {choice === "custom" && (
         <label className={FIELD}>
           {t("Datum und Uhrzeit", "Date and time")}
-          <DatePart type="datetime-local" className={INPUT} value={custom} min={localInput(new Date())} onChange={(e) => setCustom(e.target.value)} />
+          <DatePart disabled={busy} type="datetime-local" className={INPUT} value={custom} min={localInput(new Date())} onChange={(e) => setCustom(e.target.value)} />
         </label>
       )}
       {at && !Number.isNaN(at.getTime()) && (
@@ -133,7 +163,7 @@ export default function PageReminderDialog({ target, onClose }: { target: PageRe
       )}
       <label className={FIELD}>
         {t("Notiz (optional)", "Note (optional)")}
-        <input type="text" className={INPUT} maxLength={300} value={note} onChange={(e) => setNote(e.target.value)} placeholder={t("Woran erinnern?", "What about?")} />
+        <input disabled={busy} type="text" className={INPUT} maxLength={300} value={note} onChange={(e) => setNote(e.target.value)} placeholder={t("Woran erinnern?", "What about?")} />
       </label>
       <p className="muted mx-0 mt-0 mb-2">
         {t(
@@ -150,14 +180,14 @@ export default function PageReminderDialog({ target, onClose }: { target: PageRe
         <button type="button" className="button" onClick={onClose}>
           {t("Abbrechen", "Cancel")}
         </button>
-        <button type="button" className="button primary" disabled={busy || !at} onClick={() => void save()}>
+        <button type="button" className="button primary" disabled={busy || !at} onClick={() => save().catch(fail)}>
           <BellRinging size={15} aria-hidden />
           {editing ? t("Speichern", "Save") : t("Erinnern", "Remind me")}
         </button>
       </div>
       {others.length > 0 && (
         <section aria-label={t("Deine Erinnerungen hier", "Your reminders here")}>
-          <h3 className="mx-0 mt-3.5 mb-1 text-sm font-[650]">{t("Deine Erinnerungen hier", "Your reminders here")}</h3>
+          <h3 className="mx-0 mt-3.5 mb-1 text-sm font-demibold">{t("Deine Erinnerungen hier", "Your reminders here")}</h3>
           <ul className="m-0 p-0 list-none">
             {others.map((r) => (
               <li key={r.id} className="flex items-center justify-between gap-2 min-h-8 text-sm">
@@ -165,7 +195,7 @@ export default function PageReminderDialog({ target, onClose }: { target: PageRe
                   {reminderWhen(r.at, tag)}
                   {r.note && <span className="muted"> · {r.note}</span>}
                 </span>
-                <button type="button" className="icon-button" aria-label={t(`Erinnerung am ${reminderWhen(r.at, tag)} löschen`, `Delete reminder on ${reminderWhen(r.at, tag)}`)} onClick={() => void remove(r.id)}>
+                <button type="button" className="icon-button" aria-label={t(`Erinnerung am ${reminderWhen(r.at, tag)} löschen`, `Delete reminder on ${reminderWhen(r.at, tag)}`)} disabled={busy} onClick={() => remove(r.id).catch(fail)}>
                   <Trash size={14} />
                 </button>
               </li>

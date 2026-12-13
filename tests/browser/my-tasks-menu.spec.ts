@@ -9,12 +9,13 @@ import { DatabaseSync } from "node:sqlite";
 import { randomUUID, randomBytes, createHash } from "node:crypto";
 import { join } from "node:path";
 import { chooseSource } from "./my-tasks-filters";
+import { createdResult } from "../helpers/created-result";
 
 const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
 const shots = process.env.TEST_SHOTS || "";
 async function signIn(page: Page) {
   await page.request.post("/api/auth/demo", { headers: { origin } });
-  const command = async (data: Record<string, unknown>) => {
+  const command = async <Input extends { action: string }>(data: Input) => {
     const response = await page.request.post("/api/command", { headers: { origin }, data });
     expect(response.ok(), await response.text()).toBe(true);
     return response.json();
@@ -59,7 +60,7 @@ test("A document task: states, keyboard, delete and undo", async ({ page }, info
     ]),
     format: "html",
   });
-  const pageId = created.id as string;
+  const pageId = createdResult(created).id;
   const html = async () => (await (await page.request.get(`/api/pages/${pageId}`)).json()).html as string;
   const serverTask = async (text: string) =>
     ((await (await page.request.get(`/api/tasks?workspace=${boot.workspace.id}&done=1`)).json()).tasks as { text: string; status?: string }[]).find((t) =>
@@ -133,7 +134,7 @@ test("A record: its status, moving on the board, the trash and undo", async ({ p
   const { command, boot } = await signIn(page);
   const stamp = `${Date.now()}`;
   const today = await localToday(page);
-  const db = (await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, kind: "database", title: `Bauteile ${stamp}` })).id as string;
+  const db = createdResult(await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, kind: "database", title: `Bauteile ${stamp}` })).id;
   const schema = (await (await page.request.get(`/api/pages/${db}`)).json()).database;
   await command({
     action: "database.update",
@@ -148,7 +149,7 @@ test("A record: its status, moving on the board, the trash and undo", async ({ p
     views: schema.views,
   });
   const title = `Türen prüfen ${stamp}`;
-  const rowId = (await command({ action: "row.create", pageId: db, cells: { title, status: "Offen", who: boot.user.id, due: today } })).id as string;
+  const rowId = createdResult(await command({ action: "row.create", pageId: db, cells: { title, status: "Offen", who: boot.user.id, due: today } })).id;
   const cells = async () => {
     const data = await (await page.request.get(`/api/pages/${db}`)).json();
     return (data.rows as { id: string; cells: Record<string, unknown> }[]).find((x) => x.id === rowId)?.cells ?? null;
@@ -278,7 +279,7 @@ test("Phones: a long press opens the menu below the row, with fingers' targets",
   await expect(row(page, text).locator('.my-task-status[data-status="progress"]')).toBeVisible({ timeout: 10_000 });
 
   // A record: its status options, the trash.
-  const db = (await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, kind: "database", title: `Material ${stamp}` })).id as string;
+  const db = createdResult(await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, kind: "database", title: `Material ${stamp}` })).id;
   const schema = (await (await page.request.get(`/api/pages/${db}`)).json()).database;
   await command({
     action: "database.update",

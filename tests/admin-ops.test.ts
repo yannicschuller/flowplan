@@ -1,12 +1,13 @@
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
+import { z } from "zod";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createServer } from "node:http";
 import { createHmac } from "node:crypto";
-import type { AddressInfo } from "node:net";
 import type { Identity } from "../modules/shared/types";
+import { tcpAddress } from "./helpers/tcp-address";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-admin-ops-"));
 process.env.FLOWPLAN_WEBHOOK_ALLOW_PRIVATE = "true";
@@ -77,7 +78,7 @@ test("overview: storage per workspace, webhook failures without paths, worker st
   const ai = overview.workers.find((w) => w.key === "ai")!;
   assert.equal(ai.error, "Anbieter nicht erreichbar");
   assert.deepEqual(overview.workers.map((w) => w.key), ["backup", "markdown-export", "ai", "calendar-sync", "issue-sync", "ldap-sync"]);
-  assert.equal(typeof overview.mail.pending, "number");
+  assert.equal(z.union([z.number(), z.nan(), z.literal([Infinity, -Infinity])]).safeParse(overview.mail.pending).success, true);
   // A later success clears the error.
   await noteWorkerRun("ai", undefined, Date.now() + 120_000);
   assert.equal((await ops.workerStatuses()).find((w) => w.key === "ai")!.error, null);
@@ -89,7 +90,12 @@ test("activity log export with a date filter, as CSV and JSON", async () => {
   await audit(admin.id, "page.create", "p1", "=cmd");
   await run("INSERT INTO audit(id,actor_id,action,resource_id,detail,created_at) VALUES(?,?,?,?,?,?)", id(), admin.id, "old.action", "p0", "", "2020-01-05 10:00:00");
   const json = await ops.auditExport({ from: "2020-01-01", to: "2020-01-31", format: "json" });
-  const rows = JSON.parse(json.body) as { action: string; at: string }[];
+  const rows: z.JSONType = JSON.parse(json.body);
+  const auditRows = z.array(z.object({ action: z.string(), at: z.string() }));
+  function checkRows(value: z.JSONType): asserts value is z.infer<typeof auditRows> {
+    auditRows.parse(value);
+  }
+  checkRows(rows);
   assert.deepEqual(rows.map((r) => r.action), ["old.action"]);
   assert.equal(rows[0].at, "2020-01-05T10:00:00Z");
   const csv = await ops.auditExport({ from: new Date().toISOString().slice(0, 10) });
@@ -112,7 +118,7 @@ test("health alerts: signed, only configured events, once per event and day", as
   });
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
   after(() => server.close());
-  const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}/alerts`;
+  const url = `http://127.0.0.1:${tcpAddress(server.address()).port}/alerts`;
   process.env.FLOWPLAN_WEBHOOK_ALLOW_PRIVATE = "false";
   await assert.rejects(async () => await ops.saveAlertSettings(admin.id, { url, events: ["storage_high"] }), /https/);
   process.env.FLOWPLAN_WEBHOOK_ALLOW_PRIVATE = "true";

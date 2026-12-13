@@ -8,6 +8,7 @@ import dns from "node:dns";
 import { syncBuiltinESMExports } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { tcpAddress } from "./helpers/tcp-address";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-ssrf-"));
 const { safeFetch, safeSend } = await import("../modules/platform/safe-fetch");
 
@@ -36,7 +37,7 @@ test("an untrusted request never reuses a connection a trusted one opened to an 
   const previous = process.env.NODE_TLS_REJECT_UNAUTHORIZED;
   process.env.NODE_TLS_REJECT_UNAUTHORIZED = "0";
   try {
-    const url = `https://localhost:${(server.address() as { port: number }).port}/`;
+    const url = `https://localhost:${tcpAddress(server.address()).port}/`;
     await assert.rejects(safeFetch(url), /Interne/);
     // What is checked is the connection count, not the speed: a busy CI
     // runner once paused this local TLS exchange past the default 5 s.
@@ -75,7 +76,7 @@ test("a name with an IPv6 and an IPv4 address connects when the server answers o
   dns.lookup = fake;
   syncBuiltinESMExports();
   try {
-    const port = (server.address() as { port: number }).port;
+    const port = tcpAddress(server.address()).port;
     const answer = await safeSend(`http://dual.flowplan.test:${port}/`, "", {}, { method: "GET", allowPrivate: true, maxBytes: 100 });
     assert.equal(answer.body, "v4");
     // The check still covers every address: an internal one refuses the name.

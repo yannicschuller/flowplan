@@ -10,10 +10,7 @@ import { startFakeS3 } from "./helpers/fake-s3";
 
 const s3 = await startFakeS3();
 after(() => s3.close());
-const { replicaPrefixFrom, resetReplica } = (await import("../scripts/litestream-replica-reset.mjs")) as {
-  replicaPrefixFrom: (env: Record<string, string | undefined>) => { prefix?: string; error?: string };
-  resetReplica: (env: Record<string, string | undefined>, log?: (line: string) => void) => Promise<{ deleted: number; prefix: string }>;
-};
+const { replicaPrefixFrom, resetReplica } = await import("../scripts/litestream-replica-reset.mjs");
 
 const env = (extra: Record<string, string | undefined> = {}) => ({
   S3_BUCKET: "bucket",
@@ -27,7 +24,7 @@ const env = (extra: Record<string, string | undefined> = {}) => ({
 // The command as the entrypoint runs it: exit code and output.
 function runScript(vars: Record<string, string | undefined>) {
   return new Promise<{ code: number | null; text: string }>((resolve) => {
-    const child = spawn(process.execPath, ["scripts/litestream-replica-reset.mjs"], { env: { ...vars, PATH: process.env.PATH } as unknown as NodeJS.ProcessEnv, stdio: ["ignore", "pipe", "pipe"] });
+    const child = spawn(process.execPath, ["scripts/litestream-replica-reset.mjs"], { env: { ...vars, PATH: process.env.PATH }, stdio: ["ignore", "pipe", "pipe"] });
     let text = "";
     child.stdout.on("data", (d) => (text += d));
     child.stderr.on("data", (d) => (text += d));

@@ -68,8 +68,14 @@ test("the hidden sidebar is kept in storage too, and storage failures are ignore
   const map = new Map<string, string>();
   const store = {
     getItem: (k: string) => map.get(k) ?? null,
-    setItem: (k: string, v: string) => void map.set(k, v),
-    removeItem: (k: string) => void map.delete(k),
+    setItem: (k: string, v: string) => {
+      map.set(k, v);
+      return undefined;
+    },
+    removeItem: (k: string) => {
+      map.delete(k);
+      return undefined;
+    },
   };
   assert.equal(readSidebarCollapsed(store), false);
   writeSidebarCollapsed(true, store);
@@ -95,8 +101,14 @@ const memory = (entries: Record<string, string> = {}) => {
   const map = new Map(Object.entries(entries));
   return {
     getItem: (k: string) => map.get(k) ?? null,
-    setItem: (k: string, v: string) => void map.set(k, v),
-    removeItem: (k: string) => void map.delete(k),
+    setItem: (k: string, v: string) => {
+      map.set(k, v);
+      return undefined;
+    },
+    removeItem: (k: string) => {
+      map.delete(k);
+      return undefined;
+    },
   };
 };
 const defaults = { sidebar: null, ask: null, askPinned: false, collapsed: false };

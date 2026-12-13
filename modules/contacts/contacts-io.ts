@@ -63,9 +63,9 @@ export async function contactsAsVCards(user: Identity, page: Page, rows: Row[], 
 export async function readableContactRows(user: Identity, page: Page, rowIds?: string[]) {
   const wanted = rowIds ? new Set(rowIds) : null;
   // Raw: SELECT * read as a Row.
-  const rows = (await all<Row & { cells: string }>("SELECT * FROM rows WHERE page_id=? ORDER BY position", page.id))
+  const rows = (await all<Omit<Row, "cells"> & { cells: string }>("SELECT * FROM rows WHERE page_id=? ORDER BY position", page.id))
     .filter((r) => !wanted || wanted.has(r.id))
-    .map((r) => ({ ...r, cells: JSON.parse(r.cells as unknown as string) }) as Row);
+    .map((r): Row => ({ ...r, cells: JSON.parse(r.cells) }));
   return await visibleRows(user, page, rows);
 }
 
@@ -117,7 +117,7 @@ export async function importVCards(user: Identity, pageId: string, text: string)
           continue;
         }
         const { row } = await requireRow(user, page.id, existing.id, true);
-        const before = JSON.parse(row.cells as unknown as string);
+        const before: Row["cells"] = JSON.parse(String(row.cells));
         const after = deriveContactCells(fields, before, { ...before, ...cells }, Object.keys(cells));
         await orm
           .update(rowsTable)
@@ -159,7 +159,8 @@ export async function contactCard(user: Identity, pageId: string, rowId: string)
   const { page, row } = await requireRow(user, pageId, rowId);
   if (!(await isContactsDatabase(page.id))) return null;
   const fields = await visibleFields(user, page, await contactFields(page.id));
-  const v = contactValues(JSON.parse(row.cells as unknown as string) as Record<string, unknown>, fields);
+  const cells: Row["cells"] = JSON.parse(String(row.cells));
+  const v = contactValues(cells, fields);
   const [link] = await orm.select({ missing_at: contactLdapLinksTable.missing_at }).from(contactLdapLinksTable).where(eq(contactLdapLinksTable.row_id, row.id)).limit(1);
   return {
     pageId: page.id,

@@ -4,7 +4,9 @@
 // account for each (modules/calendar/caldav-profile.ts). In the app the profile opens in
 // Safari (window.FlowplanApp.openInBrowser), on Apple devices the link
 // downloads it, elsewhere a QR code carries it to the phone.
-import { useEffect, useMemo, useState } from "react";
+import { calendarError } from "./calendar-error";
+import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
+import { useCallback, useMemo, useState } from "react";
 import { DeviceMobile, DownloadSimple } from "@phosphor-icons/react";
 import { nativeApp } from "@/modules/ui/native-app";
 import { qrModules, qrPath } from "@/modules/shared/qr";
@@ -38,15 +40,15 @@ export function CalDavProfile({ onError }: { onError: (message: string) => void 
   const [chosen, setChosen] = useState<Set<string>>(new Set());
   const [busy, setBusy] = useState(false);
   const [link, setLink] = useState("");
-  useEffect(() => {
-    void api<{ calendars: Calendar[] }>("/api/calendar-profile")
-      .then((r) => {
-        setCalendars(r.calendars);
-        // Calendars synced already are chosen to begin with.
-        setChosen(new Set(r.calendars.filter((c) => c.syncing).map(key)));
-      })
-      .catch(() => setCalendars(null));
-  }, []);
+  const load = useCallback((signal: AbortSignal) => api<{ calendars: Calendar[] }>("/api/calendar-profile", undefined, {}, signal), []);
+  useAbortableTask(load, {
+    onSuccess: (r) => {
+      setCalendars(r.calendars);
+      // Calendars synced already are chosen to begin with.
+      setChosen(new Set(r.calendars.filter((c) => c.syncing).map(key)));
+    },
+    onError: (e) => onError(calendarError(e)),
+  });
   const qr = useMemo(() => {
     if (!link) return null;
     try {
@@ -64,7 +66,7 @@ export function CalDavProfile({ onError }: { onError: (message: string) => void 
     try {
       setLink((await installProfile(calendars.filter((c) => chosen.has(key(c))).map(({ pageId, viewId }) => ({ pageId, viewId })))) || "");
     } catch (e) {
-      onError((e as Error).message);
+      onError(calendarError(e instanceof Error ? e : undefined));
     } finally {
       setBusy(false);
     }
@@ -106,7 +108,7 @@ export function CalDavProfile({ onError }: { onError: (message: string) => void 
                 </label>
               ))}
             </fieldset>
-            <button type="button" className="button primary" disabled={busy || !chosen.size} onClick={() => void create()}>
+            <button type="button" className="button primary" disabled={busy || !chosen.size} onClick={create}>
               <DownloadSimple size={15} /> {app ? t("In Apple Kalender einrichten", "Set up in Apple Calendar") : t("Profil laden", "Download profile")}
             </button>
             <p className="muted small">

@@ -15,6 +15,7 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Identity } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-scheduling-wizards-"));
 process.env.APP_URL = "https://flowplan.example.test";
 const { id, run, one, all } = await import("../modules/platform/db");
@@ -98,7 +99,7 @@ test("meeting: the payload – once, a series, a poll; addresses only with mail,
 async function user(name: string): Promise<Identity> {
   const uid = id();
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${name.toLowerCase()}@example.com`);
-  return { id: uid, name, email: `${name.toLowerCase()}@example.com`, groups: [], isAdmin: false, disabled: 0, created_at: "" } as Identity;
+  return { id: uid, name, email: `${name.toLowerCase()}@example.com`, groups: [], isAdmin: false, disabled: 0, created_at: "" };
 }
 const future = (days: number, time = "10:00") => `${new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10)}T${time}`;
 
@@ -111,7 +112,7 @@ test("meeting: the server takes the wizard's payload whole – and leaves nothin
   await command(anna, { action: "workspace.modules", workspaceId: wid, turnOn: ["scheduling", "calls", "guestlinks"] });
   const ctx = { workspaceId: wid, guestLinks: true, mail: false };
   const base = wizard.defaultMeetingDraft({ start: future(3), zone: "Europe/Berlin", spaceId: space });
-  const made = (await command(anna, wizard.meetingPayload({ ...base, title: "Planung", members: [ben.id], agenda: "Rückblick\nAusblick", guestLink: true }, ctx))) as { id: string };
+  const made = createdResult(await command(anna, wizard.meetingPayload({ ...base, title: "Planung", members: [ben.id], agenda: "Rückblick\nAusblick", guestLink: true }, ctx)));
   const row = await one<{ page_id: string | null; status: string; remind_min: number; guest_nonce: string | null }>("SELECT page_id,status,remind_min,guest_nonce FROM sched_meetings WHERE id=?", made.id);
   assert.equal(row?.status, "scheduled");
   assert.equal(row?.remind_min, 10);
@@ -119,7 +120,7 @@ test("meeting: the server takes the wizard's payload whole – and leaves nothin
   assert.ok(row?.guest_nonce, "the guest link");
   assert.equal((await all("SELECT 1 FROM sched_attendees WHERE meeting_id=?", made.id)).length, 1);
   // A poll from the defaults' proposals.
-  const poll = (await command(anna, wizard.meetingPayload({ ...base, kind: "poll", title: "Wann?", slots: wizard.defaultProposals(future(3)) }, ctx))) as { id: string };
+  const poll = createdResult(await command(anna, wizard.meetingPayload({ ...base, kind: "poll", title: "Wann?", slots: wizard.defaultProposals(future(3)) }, ctx)));
   assert.equal((await all("SELECT 1 FROM sched_poll_slots WHERE meeting_id=?", poll.id)).length, 3);
   // A member of another workspace: refused, and no meeting, page or slot is left.
   const olaf = await user("Olaf");
@@ -226,6 +227,6 @@ test("calendar: the iCal test counts events, refuses what is no calendar, the de
   await assert.rejects(() => testIcsCalendar(anna, { url: "https://cal.example.org/page" }, answer("<html></html>")), /keinen Kalender/);
   await assert.rejects(() => testIcsCalendar(anna, { url: "http://cal.example.org/a.ics" }, answer(ics)));
   await assert.rejects(() => testIcsCalendar(anna, { url: "" }, answer(ics)), /Adresse/);
-  await assert.rejects(() => testIcsCalendar({ ...anna, demo: true } as Identity, { url: "https://cal.example.org/a.ics" }, answer(ics)), (e: { status?: number }) => e.status === 403);
+  await assert.rejects(() => testIcsCalendar({ ...anna, demo: true }, { url: "https://cal.example.org/a.ics" }, answer(ics)), (e: { status?: number }) => e.status === 403);
   assert.equal(asked.length, 2, "the other refusals ask nobody");
 });

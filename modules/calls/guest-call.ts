@@ -11,6 +11,9 @@
 // again every 15 s – sent out or link withdrawn, they are out at once.
 // The guests of a running call's own link (#974) take part the same way;
 // their link ends with that call.
+import type { answerGuestConsent } from "./recording";
+import type { castVote } from "./polls";
+import type { guestCaption } from "./captions";
 import { z } from "zod";
 import { HttpError } from "@/modules/platform/http-error";
 import { and, desc, eq, inArray, sql } from "drizzle-orm";
@@ -113,7 +116,7 @@ export async function guestLeaveCall(auth: Auth, callId: string, clientId: strin
 
 // A recording request (#954): the guest's answer – declining stays
 // anonymous, as for members.
-export async function guestConsent(auth: Auth, callId: string, clientId: string, recordingId: unknown, agree: boolean) {
+export async function guestConsent(auth: Auth, callId: string, clientId: string, recordingId: Parameters<typeof answerGuestConsent>[2], agree: boolean) {
   const { guest } = await inCall(auth, callId, clientId);
   const { answerGuestConsent } = await import("./recording");
   return await answerGuestConsent(guest.id, callId, recordingId, agree);
@@ -126,7 +129,7 @@ export async function guestStopRecording(auth: Auth, callId: string, clientId: s
 }
 
 const budgets = new Map<string, number[]>();
-export async function guestSignal(auth: Auth, callId: string, clientId: string, body: unknown, now = Date.now()) {
+export async function guestSignal(auth: Auth, callId: string, clientId: string, body: Parameters<typeof signalSchema.parse>[0], now = Date.now()) {
   const signal = signalSchema.parse(body);
   const { guest } = await inCall(auth, callId, clientId);
   if (signal.kind === "chat" || signal.kind === "pointer") fail(403, GUEST_CALL_TEXTS.only);
@@ -144,12 +147,12 @@ export async function guestSignal(auth: Auth, callId: string, clientId: string, 
       ? null
       : (await orm.select({ x: sql`1` }).from(schedGuestsTable).where(and(eq(schedGuestsTable.call_id, callId), eq(schedGuestsTable.id, signal.to), eq(schedGuestsTable.state, "incall"))).limit(1))[0];
     if (!target && !other) fail(409, "Diese Person ist nicht mehr im Anruf.");
-    deliver({ callId, to: target?.user ?? signal.to, ...(target?.client ? { client: target.client } : {}), payload: message });
+    deliver({ callId, to: target?.user ?? signal.to, ...(!!target?.client && { client: target.client }), payload: message });
   } else deliver({ callId, except: guest.id, payload: message });
   return { ok: true };
 }
 
-export async function guestMedia(auth: Auth, callId: string, clientId: string, body: unknown) {
+export async function guestMedia(auth: Auth, callId: string, clientId: string, body: Parameters<typeof mediaSchema.parse>[0]) {
   const media = mediaSchema.parse(body);
   const { guest, call } = await inCall(auth, callId, clientId);
   const { extraParticipants } = await import("./extras");
@@ -175,7 +178,7 @@ export const guestCallBody = z.object({ call: z.uuid(), client: z.uuid() });
 
 // A guest votes in a poll like everyone in the call (anonymous polls keep
 // no name, modules/calls/polls.ts).
-export async function guestVote(auth: Auth, callId: string, clientId: string, pollId: unknown, choices: unknown) {
+export async function guestVote(auth: Auth, callId: string, clientId: string, pollId: Parameters<typeof castVote>[2], choices: Parameters<typeof castVote>[3]) {
   const { guest } = await inCall(auth, callId, clientId);
   const { castVote } = await import("./polls");
   return await castVote((await callRow(callId))!, { id: guest.id, name: guest.name }, pollId, choices);
@@ -187,7 +190,7 @@ export async function guestCaptions(auth: Auth, callId: string, clientId: string
   const { switchCaptions } = await import("./captions");
   return await switchCaptions((await callRow(callId))!, { id: null, name: guest.name }, on);
 }
-export async function guestCaptionChunk(auth: Auth, callId: string, clientId: string, body: unknown) {
+export async function guestCaptionChunk(auth: Auth, callId: string, clientId: string, body: Parameters<typeof guestCaption>[2]) {
   const { guest } = await inCall(auth, callId, clientId);
   const { guestCaption } = await import("./captions");
   return await guestCaption((await callRow(callId))!, { id: guest.id, name: guest.name }, body);

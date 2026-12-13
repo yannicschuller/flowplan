@@ -23,7 +23,10 @@ import { publicFieldIds } from "@/modules/record-access/public-fields";
 import { cellLabel } from "@/modules/database-model/cell-label";
 import { timelineSettings } from "@/modules/database-model/timeline-plan";
 import { barColor, timelineColorField, timelineGroupField, timelineGroups } from "@/modules/databases/timeline-groups";
+import { z } from "zod";
 import type { Field, Row, View } from "@/modules/shared/types";
+
+const parentId = z.string();
 
 export function publicTimelineData(pageId: string, records: Row[], fields: Field[], view: View, t?: (de: string, en: string) => string) {
   const config = view.timeline || defaultTimeline;
@@ -49,7 +52,7 @@ export function publicTimelineData(pageId: string, records: Row[], fields: Field
     rows: records.map((row) => {
       const range = rowRange(row, start, end);
       const rawParent = hierarchy ? row.cells[hierarchy.id] : undefined;
-      const parent = (Array.isArray(rawParent) ? rawParent : []).find((v): v is string => typeof v === "string" && v !== row.id && shown.has(v));
+      const parent = (Array.isArray(rawParent) ? rawParent : []).find((v): v is string => parentId.safeParse(v).success && v !== row.id && shown.has(v));
       const tint = barColor(color, row);
       return {
         row,
@@ -59,16 +62,14 @@ export function publicTimelineData(pageId: string, records: Row[], fields: Field
           .map((f) => cellLabel(f, row.cells[f.id], { fields, zone: "UTC", t }))
           .filter(Boolean)
           .join(" · "),
-        ...(parent ? { parent } : {}),
-        ...(grouping ? { group: grouping.keyOf.get(row.id) } : {}),
-        ...(tint ? { color: tint } : {}),
-        ...(range
-          ? {
-              start: range.start,
-              end: range.end,
-              label: range.end > range.start ? `${dayKey(range.start)} – ${dayKey(range.end)}` : dayKey(range.start),
-            }
-          : {}),
+        ...(!!parent && { parent }),
+        ...(!!grouping && { group: grouping.keyOf.get(row.id) }),
+        ...(!!tint && { color: tint }),
+        ...(!!range && {
+          start: range.start,
+          end: range.end,
+          label: range.end > range.start ? `${dayKey(range.start)} – ${dayKey(range.end)}` : dayKey(range.start),
+        }),
       };
     }),
     links,
@@ -78,7 +79,7 @@ export function publicTimelineData(pageId: string, records: Row[], fields: Field
     dayWidth: config.dayWidth,
     scale: config.scale,
     weekends: config.showWeekends,
-    ...(grouping ? { groups: grouping.groups } : {}),
+    ...(!!grouping && { groups: grouping.groups }),
     arrows: { visibility: settings.arrowVisibility, overlap: settings.arrowOverlap, routing: settings.arrowRouting },
     milestoneOnly: !!config.milestoneOnlyField,
     summaryBaseline: !!config.summaryBaseline && !!hierarchy,

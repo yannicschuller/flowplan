@@ -1,4 +1,5 @@
 "use client";
+import { reportDatabaseError, useDatabaseAction } from "./database-action";
 import { usePanelQuery } from "@/modules/ui/ui/query-boundary";
 import { DatePart } from "@/modules/ui/ui/date-part";
 import { personIds } from "@/modules/database-model/person-values";
@@ -14,6 +15,14 @@ import { usePointerDrag, type DragPoint } from "@/modules/ui/ui/pointer-drag";
 import { keyboardStep } from "@/modules/ui/pointer-drag";
 import type { Database, Row, User } from "@/modules/shared/types";
 
+type SprintCommand =
+  | { action: "sprint.setup" | "sprint.create" }
+  | { action: "sprint.points"; pointsField: string | null }
+  | { action: "sprint.start" | "sprint.delete"; sprintId: string }
+  | ({ action: "sprint.update"; sprintId: string } & Pick<Sprint, "name" | "start" | "end" | "goal">)
+  | { action: "sprint.complete"; sprintId: string; moveTo: string }
+  | { action: "row.update"; rowId: string; version: number; cells: Row["cells"] };
+
 type Charts = {
   sprint: Sprint;
   unit: string | null;
@@ -28,7 +37,7 @@ type Charts = {
 // pointer-drag.ts: the mouse on the record, by touch a long press on its
 // handle), with the keyboard (Space on the handle, arrows, Space) or the
 // "move to" choice.
-export function DatabaseSprints({
+export function DatabaseSprints<Result>({
   pageId,
   database,
   rows,
@@ -42,7 +51,7 @@ export function DatabaseSprints({
   rows: Row[];
   members: Pick<User, "id" | "name">[];
   editable: boolean;
-  act: (b: Record<string, unknown>) => Promise<unknown>;
+  act: (b: SprintCommand) => Promise<Result>;
   onOpen: (rowId: string) => void;
 }) {
   const t = useT();
@@ -61,15 +70,8 @@ export function DatabaseSprints({
   const [lifted, setLifted] = useState<{ id: string; at: number } | null>(null);
   const [status, setStatus] = useState("");
   const startDrag = usePointerDrag();
-  const [busy, setBusy] = useState(false);
-  const run = async (b: Record<string, unknown>) => {
-    setBusy(true);
-    try {
-      return await act(b);
-    } finally {
-      setBusy(false);
-    }
-  };
+  const { busy, run: perform } = useDatabaseAction();
+  const run = (body: SprintCommand) => perform(async () => editable && await act(body));
   if (!field)
     return (
       <div className="sprint-setup">
@@ -82,7 +84,7 @@ export function DatabaseSprints({
           )}
         </p>
         {editable && (
-          <button className="button primary" disabled={busy} onClick={() => void run({ action: "sprint.setup" })}>
+          <button className="button primary" disabled={busy} onClick={() => run({ action: "sprint.setup" })}>
             {t("Sprints einrichten", "Set up sprints")}
           </button>
         )}
@@ -98,8 +100,8 @@ export function DatabaseSprints({
   const closedIds = new Set(sprints.filter((s) => s.state === "closed").map((s) => s.id));
   const backlog = rows.filter((r) => !sprintOf(r) || (closedIds.has(sprintOf(r)) && !isDone(rule, r.cells)));
   const move = async (row: Row, target: string) => {
-    if (target === sprintOf(row)) return;
-    await run({ action: "row.update", rowId: row.id, version: row.version, cells: { [field.id]: target } });
+    if (!editable || row.role === "viewer" || target === sprintOf(row)) return;
+    return await run({ action: "row.update", rowId: row.id, version: row.version, cells: { [field.id]: target } });
   };
   // The sections in order: the open sprints, then the backlog.
   const zones = [...open.map((s) => ({ key: s.id, name: s.name })), { key: "backlog", name: t("Backlog", "Backlog") }];
@@ -108,9 +110,9 @@ export function DatabaseSprints({
     point.target?.closest<HTMLElement>("[data-sprint-zone]")?.dataset.sprintZone ?? null;
   const dropZone = (key: string) => ({ "data-sprint-zone": key });
   function beginDrag(e: React.PointerEvent<HTMLElement>, row: Row, touch: "hold" | "none") {
-    if (!editable || busy) return;
-    if ((e.target as Element).closest("select")) return;
-    const item = e.currentTarget.closest<HTMLElement>("li");
+    if (!editable || row.role === "viewer" || busy) return;
+    if (e.target instanceof Element && e.target.closest("select")) return;
+    const item = e.currentTarget.closest("li");
     startDrag(e, {
       touch,
       preview: item,
@@ -120,7 +122,7 @@ export function DatabaseSprints({
       onDrop: (point) => {
         setOver(null);
         const key = zoneAt(point);
-        if (key) void move(row, key === "backlog" ? "" : key);
+        if (key) move(row, key === "backlog" ? "" : key).catch(reportDatabaseError);
       },
       onCancel: () => setOver(null),
     });
@@ -152,8 +154,10 @@ export function DatabaseSprints({
       setStatus(step.command === "cancel" ? t(`Verschieben von ${name} abgebrochen.`, `Moving ${name} cancelled.`) : t(`${name} bleibt in „${zones[lifted.at].name}“.`, `${name} stays in “${zones[lifted.at].name}”.`));
       return;
     }
-    setStatus(t(`${name} nach „${zones[lifted.at].name}“ verschoben.`, `${name} moved to “${zones[lifted.at].name}”.`));
-    void move(row, key === "backlog" ? "" : key);
+    setStatus("");
+    move(row, key === "backlog" ? "" : key).then((saved) => {
+      if (saved) setStatus(t(`${name} nach „${zones[lifted.at].name}“ verschoben.`, `${name} moved to “${zones[lifted.at].name}”.`));
+    }).catch(reportDatabaseError);
   }
   const list = (items: Row[]) =>
     items.length ? (
@@ -167,7 +171,7 @@ export function DatabaseSprints({
               if (e.pointerType !== "touch") beginDrag(e, r, "none");
             }}
           >
-            {editable && (
+            {editable && r.role !== "viewer" && (
               <button
                 type="button"
                 className="sprint-row-handle"
@@ -202,8 +206,8 @@ export function DatabaseSprints({
             {rule && <span className="sprint-row-status">{cellText(r.cells[rule.field.id])}</span>}
             {person && <span className="muted sprint-row-person">{personIds(r.cells[person.id]).map((id) => members.find((m) => m.id === id)?.name).filter(Boolean).join(", ")}</span>}
             {pointsField && <span className="sprint-row-points">{pts(r) || "–"}</span>}
-            {editable && (
-              <Select aria-label={t("Verschieben nach", "Move to")} className="sprint-row-move" value={closedIds.has(sprintOf(r)) ? "" : sprintOf(r)} onChange={(e) => void move(r, e.target.value)}>
+            {editable && r.role !== "viewer" && (
+              <Select disabled={busy} aria-label={t("Verschieben nach", "Move to")} className="sprint-row-move" value={closedIds.has(sprintOf(r)) ? "" : sprintOf(r)} onChange={(e) => move(r, e.target.value)}>
                 <option value="">{t("Backlog", "Backlog")}</option>
                 {open.map((s) => (
                   <option key={s.id} value={s.id}>
@@ -226,7 +230,7 @@ export function DatabaseSprints({
         {editable && (
           <label>
             {t("Umfang messen in", "Measure size in")}
-            <Select value={pointsField?.id || ""} onChange={(e) => void run({ action: "sprint.points", pointsField: e.target.value || null })}>
+            <Select disabled={busy} value={pointsField?.id || ""} onChange={(e) => run({ action: "sprint.points", pointsField: e.target.value || null })}>
               <option value="">{t("Anzahl Einträge", "Number of records")}</option>
               {fields
                 .filter((f) => f.type === "number")
@@ -239,7 +243,7 @@ export function DatabaseSprints({
           </label>
         )}
         {editable && (
-          <button className="button compact" disabled={busy} onClick={() => void run({ action: "sprint.create" })}>
+          <button className="button compact" disabled={busy} onClick={() => run({ action: "sprint.create" })}>
             <Plus /> {t("Sprint", "Sprint")}
           </button>
         )}
@@ -263,7 +267,7 @@ export function DatabaseSprints({
               {editable && (
                 <div className="sprint-actions">
                   {s.state === "planned" && (
-                    <button className="button compact" disabled={busy || sprints.some((x) => x.state === "active")} onClick={() => void run({ action: "sprint.start", sprintId: s.id })}>
+                    <button className="button compact" disabled={busy || sprints.some((x) => x.state === "active")} onClick={() => run({ action: "sprint.start", sprintId: s.id })}>
                       <Play /> {t("Starten", "Start||action")}
                     </button>
                   )}
@@ -276,7 +280,7 @@ export function DatabaseSprints({
                     <PencilSimple />
                   </button>
                   {s.state === "planned" && (
-                    <button className="icon-button" aria-label={t(`${s.name} löschen`, `Delete ${s.name}`)} disabled={busy} onClick={() => void run({ action: "sprint.delete", sprintId: s.id })}>
+                    <button className="icon-button" aria-label={t(`${s.name} löschen`, `Delete ${s.name}`)} disabled={busy} onClick={() => run({ action: "sprint.delete", sprintId: s.id })}>
                       <Trash />
                     </button>
                   )}
@@ -304,7 +308,7 @@ export function DatabaseSprints({
       <p role="status" className="sr-only">
         {status}
       </p>
-      <Modal sheet open={!!editing} onClose={() => setEditing(null)} title={t("Sprint bearbeiten", "Edit sprint")}>
+      <Modal sheet open={editable && !!editing} onClose={() => !busy && setEditing(null)} title={t("Sprint bearbeiten", "Edit sprint")}>
         {editing && (
           <SprintForm
             sprint={editing}
@@ -315,7 +319,7 @@ export function DatabaseSprints({
           />
         )}
       </Modal>
-      <Modal sheet open={!!completing} onClose={() => setCompleting(null)} title={t("Sprint abschließen", "Complete sprint")}>
+      <Modal sheet open={editable && !!completing} onClose={() => !busy && setCompleting(null)} title={t("Sprint abschließen", "Complete sprint")}>
         {completing && (
           <CompleteSprint
             sprint={completing}
@@ -371,7 +375,7 @@ function CompleteSprint({ sprint, open, targets, busy, onComplete }: { sprint: S
   const t = useT();
   const [target, setTarget] = useState(targets.find((s) => s.state === "planned")?.id || "backlog");
   return (
-    <div className="complete-sprint [display:grid] gap-fixed-12">
+    <div className="complete-sprint display-grid gap-fixed-12">
       <p>
         {open
           ? t(`${open} Einträge in „${sprint.name}“ sind noch nicht erledigt. Wohin damit?`, `${open} records in “${sprint.name}” are not done yet. Where should they go?`)

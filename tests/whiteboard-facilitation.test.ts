@@ -3,12 +3,14 @@
 // planning poker hides cards until the reveal, "Alle zu mir holen" reaches
 // everyone else once.
 import { after, test } from "node:test";
+import { z } from "zod";
 import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import * as Y from "yjs";
 import type { Identity } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-facilitation-"));
 process.env.APP_URL = "https://flowplan.example.test";
 const { id, run, one, all } = await import("../modules/platform/db");
@@ -35,16 +37,24 @@ const mara = await user("Mara"),
 await run("INSERT INTO members VALUES(?,?,?)", wid, ben.id, "editor");
 await run("INSERT INTO members VALUES(?,?,?)", wid, vera.id, "viewer");
 const b64 = (u: Uint8Array) => Buffer.from(u).toString("base64");
-const fails = async (fn: () => unknown, status: number) =>
+const fails = async <Result>(fn: () => Promise<Result>, status: number) =>
   assert.rejects(async () => fn(), (e: { status?: number; name?: string }) => e.status === status || (status === 400 && e.name === "ZodError"));
 const create = async (title: string, kind = "whiteboard") =>
-  ((await command(mara, { action: "page.create", workspaceId: wid, spaceId: boot.spaces[0].id, title, kind })) as { id: string }).id;
+  createdResult(await command(mara, { action: "page.create", workspaceId: wid, spaceId: boot.spaces[0].id, title, kind })).id;
+
+const sessionResult = z.object({ id: z.string() });
+const privateResult = z.object({ clients: z.array(z.number()), state: z.string(), revealed: z.boolean() });
+async function boardData(who: Identity, pageId: string) {
+  const { whiteboard } = await pageData(who, pageId);
+  assert.ok(whiteboard);
+  return whiteboard;
+}
 
 // A browser: its document, the shared sync and its private sync.
 async function browser(pageId: string, who: Identity) {
-  const data = (await pageData(who, pageId)) as { whiteboard: { state: string; generation: string } };
+  const data = await boardData(who, pageId);
   const doc = new Y.Doc();
-  Y.applyUpdate(doc, Buffer.from(data.whiteboard.state, "base64"));
+  Y.applyUpdate(doc, Buffer.from(data.state, "base64"));
   const items = doc.getMap<Y.Map<unknown>>("items");
   installPrivateRouting(doc, items);
   let vector: Uint8Array | null = Y.encodeStateVector(doc);
@@ -54,7 +64,7 @@ async function browser(pageId: string, who: Identity) {
   return {
     doc,
     items,
-    add(props: Record<string, unknown>) {
+    add(props: { type: string; x: number; y: number; w: number; h: number; z: number; text?: string; pageId?: string; rowId?: string }) {
       const key = crypto.randomUUID();
       const map = new Y.Map<unknown>();
       for (const [k, v] of Object.entries(props)) map.set(k, v);
@@ -64,8 +74,8 @@ async function browser(pageId: string, who: Identity) {
     async sync() {
       const update = sharedUpdate(doc, vector);
       vector = Y.encodeStateVector(doc);
-      const result = (await command(who, { action: "whiteboard.sync", pageId, generation: data.whiteboard.generation, update: b64(update) })) as { state: string };
-      Y.applyUpdate(doc, Buffer.from(result.state, "base64"), "remote");
+      const result = await command(who, { action: "whiteboard.sync", pageId, generation: data.generation, update: b64(update) });
+      Y.applyUpdate(doc, Buffer.from(z.object({ state: z.string() }).parse(result).state, "base64"), "remote");
       return result;
     },
     joinPrivate(sid: string) {
@@ -77,7 +87,7 @@ async function browser(pageId: string, who: Identity) {
     async privateSync() {
       const update = privateUpdate(doc, [client], acked);
       acked.set(client, Y.getState(doc.store, client));
-      return (await facilitate(who, pageId, { action: "private.sync", session, client, update: b64(update) })) as { clients: number[]; rev: number; state?: string; revealed: boolean };
+      return await facilitate(who, pageId, { action: "private.sync", session, client, update: b64(update) });
     },
     leavePrivate() {
       setPrivateRouting(doc, { client: null });
@@ -85,7 +95,7 @@ async function browser(pageId: string, who: Identity) {
   };
 }
 const SECRET = "Kündigungswelle im Vertrieb";
-const raw = (value: unknown) => JSON.stringify(value);
+const raw = JSON.stringify;
 
 test("private mode: others' private notes reach no other person by any path until revealed", async () => {
   const board = await create("Retro");
@@ -99,7 +109,7 @@ test("private mode: others' private notes reach no other person by any path unti
   // Viewers cannot start it; editors can, once.
   await fails(async () => await facilitate(vera, board, { action: "private.start" }), 403);
   await fails(async () => await facilitate(ben, board, { action: "private.start", frame: "keiner" }), 400);
-  const { id: session } = (await facilitate(mara, board, { action: "private.start", frame })) as { id: string };
+  const { id: session } = sessionResult.parse(await facilitate(mara, board, { action: "private.start", frame }));
   await fails(async () => await facilitate(ben, board, { action: "private.start" }), 409);
   assert.equal((await facilitationState(ben, board)).private?.frame, frame);
 
@@ -108,14 +118,14 @@ test("private mode: others' private notes reach no other person by any path unti
   const idea = b.add({ type: "sticky", x: 100, y: 100, w: 100, h: 100, z: 2, text: SECRET });
   b.items.get(idea)!.set("text", `${SECRET}!`);
   await b.sync();
-  const answer = await b.privateSync();
+  const answer = privateResult.parse(await b.privateSync());
   assert.equal(answer.revealed, false);
   assert.ok(answer.state, "his own private notes come back for his other tabs");
   // A client that sends everything with the normal sync: stripped.
   await command(ben, {
     action: "whiteboard.sync",
     pageId: board,
-    generation: ((await pageData(ben, board)) as { whiteboard: { generation: string } }).whiteboard.generation,
+    generation: (await boardData(ben, board)).generation,
     update: b64(Y.encodeStateAsUpdate(b.doc)),
   });
 
@@ -133,10 +143,10 @@ test("private mode: others' private notes reach no other person by any path unti
   assert.doesNotMatch(raw(await pageData(mara, board)), /Kündigung/);
   assert.ok(!(await searchWorkspace(mara, wid, "Kündigungswelle")).some((r) => r.id === board));
   assert.doesNotMatch(raw(await whiteboardSnapshotItems((await one<never>("SELECT * FROM pages WHERE id=?", board))!)), /Kündigung/);
-  const files = await readExportZip((await exportMarkdown(mara, { pageId: board, format: "zip", includeSubpages: true })).bytes as Buffer);
+  const files = await readExportZip((await exportMarkdown(mara, { pageId: board, format: "zip", includeSubpages: true })).bytes);
   for (const [name, bytes] of files) assert.doesNotMatch(bytes.toString("utf8"), /Kündigung/, name);
   for (const table of ["whiteboards", "documents", "snapshots"])
-    for (const row of await all<Record<string, unknown>>(`SELECT * FROM ${table} WHERE page_id=?`, board))
+    for (const row of await all(`SELECT * FROM ${table} WHERE page_id=?`, board))
       for (const value of Object.values(row)) assert.doesNotMatch(Buffer.from(value instanceof Uint8Array ? value : String(value ?? "")).toString("latin1"), /Kündigung/, table);
 
   // Nobody else may write or read under Ben's private writer.
@@ -151,12 +161,13 @@ test("private mode: others' private notes reach no other person by any path unti
   Y.applyUpdate(piggy, Y.encodeStateAsUpdate(b.doc));
   const before = Y.encodeStateVector(piggy);
   piggy.getMap<Y.Map<unknown>>("items").get(idea)!.set("text", "Huckepack");
+  const { generation } = await boardData(ben, board);
   await fails(
     async () =>
       await command(ben, {
         action: "whiteboard.sync",
         pageId: board,
-        generation: ((await pageData(ben, board)) as { whiteboard: { generation: string } }).whiteboard.generation,
+        generation,
         update: b64(Y.encodeStateAsUpdate(piggy, before)),
       }),
     409,
@@ -183,7 +194,7 @@ test("private mode: others' private notes reach no other person by any path unti
 
 test("private mode: reloads get their own notes back, the facilitator leaving changes nothing", async () => {
   const board = await create("Brainstorming");
-  const { id: session } = (await facilitate(ben, board, { action: "private.start" })) as { id: string };
+  const { id: session } = sessionResult.parse(await facilitate(ben, board, { action: "private.start" }));
   const first = await browser(board, mara);
   first.joinPrivate(session);
   const note = first.add({ type: "sticky", x: 0, y: 0, w: 100, h: 100, z: 1, text: "Meins" });
@@ -192,9 +203,9 @@ test("private mode: reloads get their own notes back, the facilitator leaving ch
   const second = await browser(board, mara);
   assert.equal(second.items.has(note), false);
   second.joinPrivate(session);
-  const back = await second.privateSync();
+  const back = privateResult.parse(await second.privateSync());
   assert.equal(back.clients.length, 2);
-  Y.applyUpdate(second.doc, Buffer.from(back.state!, "base64"));
+  Y.applyUpdate(second.doc, Buffer.from(back.state, "base64"));
   assert.equal(second.items.get(note)?.get("text"), "Meins");
   // Ben, who started it and left, still only sees the count.
   assert.equal((await facilitationState(ben, board)).private?.others, 1);
@@ -214,16 +225,16 @@ test("planning poker: cards stay hidden until the reveal, the result goes onto t
     views: current.views,
     fields: [...current.fields, { id: "pts", name: "Story Points", type: "number" }, { id: "size", name: "Größe", type: "select", options: ["S", "M", "L"] }],
   });
-  const row = (await command(mara, { action: "row.create", pageId: db, cells: {} })) as { id: string };
+  const row = createdResult(await command(mara, { action: "row.create", pageId: db, cells: {} }));
   const a = await browser(board, mara);
   const sticky = a.add({ type: "sticky", x: 0, y: 0, w: 100, h: 100, z: 1, text: "Login" });
   const card = a.add({ type: "card", x: 200, y: 0, w: 200, h: 100, z: 2, pageId: db, rowId: row.id });
-  const shape = a.add({ type: "shape", x: 400, y: 0, w: 100, h: 100, z: 3 });
+  const ineligibleItemId = a.add({ type: "shape", x: 400, y: 0, w: 100, h: 100, z: 3 });
   await a.sync();
 
-  await fails(async () => await facilitate(mara, board, { action: "estimate.start", items: [shape], deck: { kind: "fibonacci", values: ["1", "2"] } }), 400);
+  await fails(async () => await facilitate(mara, board, { action: "estimate.start", items: [ineligibleItemId], deck: { kind: "fibonacci", values: ["1", "2"] } }), 400);
   await fails(async () => await facilitate(mara, board, { action: "estimate.start", items: [sticky], deck: { kind: "custom", values: ["1"] } }), 400);
-  const started = (await facilitate(mara, board, { action: "estimate.start", items: [shape, sticky, card], deck: { kind: "fibonacci", values: ["1", "2", "3", "5", "8", "13", "21", "?", "☕"] } })) as { items: string[]; round: string };
+  const started = z.object({ items: z.array(z.string()), round: z.string() }).parse(await facilitate(mara, board, { action: "estimate.start", items: [ineligibleItemId, sticky, card], deck: { kind: "fibonacci", values: ["1", "2", "3", "5", "8", "13", "21", "?", "☕"] } }));
   assert.deepEqual(started.items, [sticky, card]);
   const round = started.round;
   await fails(async () => await facilitate(vera, board, { action: "estimate.vote", round, value: "3" }), 403);
@@ -278,7 +289,7 @@ test("Alle zu mir holen: everyone else gets one jump, late joiners see it a minu
   await fails(async () => await facilitate(vera, board, { action: "gather", view: { x: 0, y: 0, w: 800, h: 600 } }), 403);
   await fails(async () => await facilitate(mara, board, { action: "gather", view: { x: 0, y: 0, w: 0, h: 600 } }), 400);
   await fails(async () => await facilitate(mara, board, { action: "gather", view: { x: Infinity, y: 0, w: 10, h: 10 } }), 400);
-  const gather = (await facilitate(mara, board, { action: "gather", view: { x: 100, y: 50, w: 1200, h: 800 } })) as { id: string; name: string };
+  const gather = z.object({ id: z.string(), name: z.string() }).parse(await facilitate(mara, board, { action: "gather", view: { x: 100, y: 50, w: 1200, h: 800 } }));
   const events = (who: Identity) => (got.get(who.id) || []).map((e) => JSON.parse(e.replace(/^data: /, ""))).filter((e) => e.type === "gather");
   assert.deepEqual(events(ben).map((e) => [e.id, e.name, e.view.w]), [[gather.id, "Mara", 1200]]);
   assert.equal(events(mara).length, 0, "not to the one who gathers");
@@ -312,24 +323,35 @@ async function waitingBehind(blocker: number) {
   const behind = new Set([blocker]);
   for (let grew = true; grew; ) {
     grew = false;
-    for (const row of rows)
-      if (!behind.has(row.pid) && row.by.some((pid) => behind.has(pid))) behind.add(row.pid), (grew = true);
+    for (const row of rows) {
+      if (!behind.has(row.pid) && row.by.some((pid) => behind.has(pid))) {
+        behind.add(row.pid);
+        grew = true;
+      }
+    }
   }
   return behind.size - 1;
 }
 async function untilWaiting(blocker: number, n: number) {
   const deadline = Date.now() + 5000;
-  while (Date.now() < deadline) {
-    if ((await waitingBehind(blocker)) >= n) return;
-    await new Promise((resolve) => setTimeout(resolve, 10));
-  }
-  assert.fail(`${n} transactions should wait behind the blocker within 5 s`);
+  const ready = await new Promise<boolean>((resolve, reject) => {
+    function check() {
+      if (Date.now() >= deadline) return resolve(false);
+      waitingBehind(blocker).then((count) => {
+        if (count >= n) resolve(true);
+        else setTimeout(check, 10);
+      }, reject);
+    }
+    check();
+  });
+  if (!ready) assert.fail(`${n} transactions should wait behind the blocker within 5 s`);
 }
+type BeforeCommit = () => ReturnType<typeof run>;
 // Holds `lockSql` in a transaction until released; `beforeCommit` runs in it
 // just before it commits.
 async function blocker(lockSql: string, ...params: string[]) {
-  let release!: (beforeCommit?: () => Promise<unknown>) => void;
-  const gate = new Promise<(() => Promise<unknown>) | undefined>((resolve) => (release = resolve));
+  let release!: (beforeCommit?: BeforeCommit) => void;
+  const gate = new Promise<BeforeCommit | undefined>((resolve) => (release = resolve));
   let pid!: (value: number) => void;
   const started = new Promise<number>((resolve) => (pid = resolve));
   const done = transaction(async () => {
@@ -337,23 +359,24 @@ async function blocker(lockSql: string, ...params: string[]) {
     pid((await one<{ pid: number }>("SELECT pg_backend_pid() AS pid"))!.pid);
     await (await gate)?.();
   });
-  return { pid: await started, release: async (beforeCommit?: () => Promise<unknown>) => (release(beforeCommit), await done) };
+  return { pid: await started, release: async (beforeCommit?: BeforeCommit) => (release(beforeCommit), await done) };
 }
 // Starts each writer once the ones before wait behind the blocker, then
 // releases it – also when a writer never waits, so nothing hangs.
-async function overlap(lock: Awaited<ReturnType<typeof blocker>>, writers: (() => Promise<unknown>)[], beforeCommit?: () => Promise<unknown>) {
-  const running: Promise<unknown>[] = [];
+async function overlap<Result>(lock: Awaited<ReturnType<typeof blocker>>, writers: (() => Promise<Result>)[], beforeCommit?: BeforeCommit) {
+  const running: Promise<Result>[] = [];
+  const settled: Promise<PromiseSettledResult<Result>[]>[] = [];
   try {
     for (const writer of writers) {
       const write = writer();
       // Handled at once: a writer may fail while the blocker commits.
-      write.catch(() => {});
+      settled.push(Promise.allSettled([write]));
       running.push(write);
       await untilWaiting(lock.pid, running.length);
     }
   } finally {
     await lock.release(beforeCommit);
-    await Promise.allSettled(running);
+    await Promise.all(settled);
   }
   return await Promise.all(running);
 }
@@ -361,7 +384,7 @@ const boardRow = async (pageId: string) => (await one<never>("SELECT * FROM page
 
 test("a reveal and a normal save at the same time: both changes stay on the board", { skip: pgOnly }, async () => {
   const board = await create("Gleichzeitig aufdecken");
-  const { id: session } = (await facilitate(ben, board, { action: "private.start" })) as { id: string };
+  const { id: session } = sessionResult.parse(await facilitate(ben, board, { action: "private.start" }));
   const tab = await browser(board, mara);
   tab.joinPrivate(session);
   const secret = tab.add({ type: "sticky", x: 0, y: 0, w: 100, h: 100, z: 1, text: "Privat" });
@@ -377,7 +400,7 @@ test("a reveal and a normal save at the same time: both changes stay on the boar
 
 test("two tabs of one person sync private notes at the same time: both notes are kept", { skip: pgOnly }, async () => {
   const board = await create("Zwei Tabs");
-  const { id: session } = (await facilitate(ben, board, { action: "private.start" })) as { id: string };
+  const { id: session } = sessionResult.parse(await facilitate(ben, board, { action: "private.start" }));
   const first = await browser(board, mara),
     second = await browser(board, mara);
   first.joinPrivate(session);
@@ -396,7 +419,7 @@ test("two tabs of one person sync private notes at the same time: both notes are
 
 test("an account merge moves the private part while a sync waits for it: the sync is refused, not acknowledged", { skip: pgOnly }, async () => {
   const board = await create("Zusammenführen");
-  const { id: session } = (await facilitate(ben, board, { action: "private.start" })) as { id: string };
+  const { id: session } = sessionResult.parse(await facilitate(ben, board, { action: "private.start" }));
   const tab = await browser(board, mara);
   tab.joinPrivate(session);
   tab.add({ type: "sticky", x: 0, y: 0, w: 100, h: 100, z: 1, text: "Schon da" });
@@ -412,7 +435,7 @@ test("an account merge moves the private part while a sync waits for it: the syn
 
 test("a private sync while the reveal runs: the note reaches the board", { skip: pgOnly }, async () => {
   const board = await create("Aufdecken beim Tippen");
-  const { id: session } = (await facilitate(ben, board, { action: "private.start" })) as { id: string };
+  const { id: session } = sessionResult.parse(await facilitate(ben, board, { action: "private.start" }));
   const tab = await browser(board, mara);
   tab.joinPrivate(session);
   await tab.privateSync();

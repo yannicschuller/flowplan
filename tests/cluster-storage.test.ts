@@ -32,10 +32,11 @@ const { command } = await import("../modules/api/api");
 const audio = await import("../modules/notebooks/notebook-audio");
 const imports = await import("../modules/import-export/importers/upload");
 import type { Identity } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 
 const uid = id();
 await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, "Kim", "kim@example.test");
-const user = { id: uid, name: "Kim", email: "kim@example.test", groups: [], isAdmin: false, disabled: 0, created_at: "" } as Identity;
+const user: Identity = { id: uid, name: "Kim", email: "kim@example.test", groups: [], isAdmin: false, disabled: 0, created_at: "" };
 const workspace = await createWorkspace(uid, "Cluster");
 const space = String((await one<{ id: string }>("SELECT id FROM spaces WHERE workspace_id=?", workspace))!.id);
 const pageId = await createPage(workspace, space, uid, "Dateien");
@@ -170,7 +171,7 @@ test("staging in the bucket: parts sealed, listed with their plain size, removed
 });
 
 test("a notebook recording in chunks across instances: every chunk in the bucket, the file published when finished", async () => {
-  const notebook = ((await command(user, { action: "page.create", workspaceId: workspace, spaceId: space, title: "Heft", kind: "notebook" })) as { id: string }).id;
+  const notebook = createdResult(await command(user, { action: "page.create", workspaceId: workspace, spaceId: space, title: "Heft", kind: "notebook" })).id;
   const rec = randomUUID();
   const head = Buffer.concat([Buffer.from([0, 0, 0, 24]), Buffer.from("ftypM4A "), Buffer.alloc(12)]);
   const file = Buffer.concat([head, randomBytes(4000)]);

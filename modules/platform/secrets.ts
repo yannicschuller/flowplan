@@ -58,7 +58,7 @@ function fileKey(create: boolean): Buffer | null {
     writeFileSync(path, randomBytes(32).toString("base64") + "\n", { mode: 0o600, flag: "wx" });
   } catch (error) {
     // Another process was faster: use its key.
-    if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
+    if (!(error instanceof Error && "code" in error && error.code === "EEXIST")) throw error;
   }
   try {
     chmodSync(path, 0o600);

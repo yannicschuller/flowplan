@@ -1,15 +1,19 @@
 // Quick edits of one record (#104): they run in order and the later one
 // carries the version the earlier save produced.
+import { z } from "zod";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createRowChanges, createRowQueue, currentVersion, rowVersionKey } from "../modules/databases/row-queue";
 
-test("changes of one record run one after the other and know they follow", async () => {
+type QueueBody = Parameters<typeof rowVersionKey>[0];
+
+test("changes of one record run one after the other and know they follow", { timeout: 20 }, async () => {
+  const release = Promise.withResolvers<void>();
   const run = createRowQueue();
   const log: string[] = [];
   const slow = run("a", async (fresh) => {
     log.push(`start1 ${fresh}`);
-    await new Promise((r) => setTimeout(r, 20));
+    await release.promise;
     log.push("end1");
     return 1;
   });
@@ -21,6 +25,9 @@ test("changes of one record run one after the other and know they follow", async
     log.push(`other ${fresh}`);
     return 3;
   });
+  assert.equal(await other, 3);
+  assert.deepEqual(log, ["start1 false", "other false"]);
+  release.resolve();
   assert.deepEqual(await Promise.all([slow, next, other]), [1, 2, 3]);
   assert.deepEqual(log, ["start1 false", "other false", "end1", "start2 true"]);
 });
@@ -30,7 +37,7 @@ test("a failed change does not block the next one", async () => {
   const failed = run("a", async () => {
     throw new Error("no");
   });
-  await assert.rejects(failed);
+  await assert.rejects(failed, { message: "no" });
   assert.equal(await run("a", async () => "ok"), "ok");
 });
 
@@ -58,13 +65,14 @@ test("which property of a command holds the record's version", () => {
 
 // #104: the title is saved, the status follows at once – before the page
 // was reloaded, or with a reload that answered late with the old record.
-test("a change carries the version the server answered the previous one with", async () => {
+test("a change carries the version the server answered the previous one with", { timeout: 5 }, async () => {
+  const titleSaved = Promise.withResolvers<void>();
   const changes = createRowChanges();
-  const sent: Record<string, unknown>[] = [];
+  const sent: QueueBody[] = [];
   let server = 1;
-  const send = async (body: Record<string, unknown>) => {
+  const send = async (body: QueueBody) => {
     sent.push(body);
-    await new Promise((r) => setTimeout(r, 5));
+    await titleSaved.promise;
     if (body.version !== server) throw new Error("Datensatz wurde geändert.");
     return { ok: true, rowVersion: ++server };
   };
@@ -72,6 +80,8 @@ test("a change carries the version the server answered the previous one with", a
   const shown = () => 1;
   const title = changes.run({ action: "row.update", rowId: "r", version: 1, cells: { title: "test" } }, shown, send);
   const status = changes.run({ action: "row.update", rowId: "r", version: 1, cells: { status: "In Arbeit" } }, shown, send);
+  assert.deepEqual(sent, [{ action: "row.update", rowId: "r", version: 1, cells: { title: "test" } }]);
+  titleSaved.resolve();
   assert.deepEqual(await Promise.all([title, status]), [
     { ok: true, rowVersion: 2 },
     { ok: true, rowVersion: 3 },
@@ -87,10 +97,10 @@ test("a change carries the version the server answered the previous one with", a
 
 test("row.move keeps the database's version and gets the record's", async () => {
   const changes = createRowChanges();
-  const sent: Record<string, unknown>[] = [];
-  const send = async (body: Record<string, unknown>) => {
+  const sent: QueueBody[] = [];
+  const send = async (body: QueueBody) => {
     sent.push(body);
-    return { ok: true, rowVersion: ((body.action === "row.move" ? body.rowVersion : body.version) as number) + 1 };
+    return { ok: true, rowVersion: z.number().parse(body.action === "row.move" ? body.rowVersion : body.version) + 1 };
   };
   await changes.run({ action: "row.update", rowId: "r", version: 4, cells: {} }, () => 4, send);
   await changes.run({ action: "row.move", rowId: "r", version: 17, rowVersion: 4, viewId: "v" }, () => 4, send);
@@ -100,9 +110,9 @@ test("row.move keeps the database's version and gets the record's", async () => 
 test("the shown data wins once it caught up or moved on, not when it is older", async () => {
   const changes = createRowChanges();
   const sent: unknown[] = [];
-  const send = async (body: Record<string, unknown>) => {
+  const send = async (body: QueueBody) => {
     sent.push(body.version);
-    return { ok: true, rowVersion: (body.version as number) + 1 };
+    return { ok: true, rowVersion: z.number().parse(body.version) + 1 };
   };
   await changes.run({ action: "row.update", rowId: "r", version: 1, cells: {} }, () => 1, send);
   assert.equal(changes.known("r"), 2);
@@ -117,13 +127,13 @@ test("the shown data wins once it caught up or moved on, not when it is older", 
 test("after a refusal the next change starts from the shown data", async () => {
   const changes = createRowChanges();
   const sent: unknown[] = [];
-  const send = async (body: Record<string, unknown>) => {
+  const send = async (body: QueueBody) => {
     sent.push(body.version);
-    if (body.cells && (body.cells as { fail?: boolean }).fail) throw new Error("no");
+    if (z.object({ fail: z.boolean().optional() }).parse(body.cells).fail) throw new Error("no");
     return { ok: true, rowVersion: 9 };
   };
   await changes.run({ action: "row.update", rowId: "r", version: 1, cells: {} }, () => 1, send);
-  await assert.rejects(changes.run({ action: "row.update", rowId: "r", version: 1, cells: { fail: true } }, () => 1, send));
+  await assert.rejects(changes.run({ action: "row.update", rowId: "r", version: 1, cells: { fail: true } }, () => 1, send), { message: "no" });
   assert.equal(changes.known("r"), undefined);
   await changes.run({ action: "row.update", rowId: "r", version: 1, cells: {} }, () => 1, send);
   assert.deepEqual(sent, [1, 9, 1]);
@@ -142,10 +152,10 @@ test("commands of other kinds pass unchanged and unqueued", async () => {
 test("changes of a record being created wait for its creation", async () => {
   const changes = createRowChanges();
   const log: string[] = [];
-  let finish: (value: unknown) => void = () => {};
-  const send = async (body: Record<string, unknown>) => {
+  const creation = Promise.withResolvers<{ id: string }>();
+  const send = async (body: QueueBody) => {
     log.push(String(body.action));
-    if (body.action === "row.create") return new Promise((resolve) => (finish = resolve));
+    if (body.action === "row.create") return creation.promise;
     return { ok: true, rowVersion: 2 };
   };
   const created = changes.run({ action: "row.create", rowId: "n", cells: {} }, () => undefined, send);
@@ -155,7 +165,7 @@ test("changes of a record being created wait for its creation", async () => {
   // Another record is not held up.
   await changes.run({ action: "comment.create", rowId: "other", body: "x" }, () => 1, send);
   assert.deepEqual(log, ["row.create", "comment.create"]);
-  finish({ id: "n" });
+  creation.resolve({ id: "n" });
   assert.deepEqual(await created, { id: "n" });
   await title;
   await comment;
@@ -166,7 +176,7 @@ test("changes of a record being created wait for its creation", async () => {
 test("a refused creation takes the changes made meanwhile along", async () => {
   const changes = createRowChanges();
   const log: string[] = [];
-  const send = async (body: Record<string, unknown>) => {
+  const send = async (body: QueueBody) => {
     log.push(String(body.action));
     if (body.action === "row.create") throw new Error("Keine Berechtigung");
     return { ok: true };

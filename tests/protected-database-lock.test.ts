@@ -8,6 +8,7 @@
 // schiefgelaufen." instead of the password field.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { createdResult } from "./helpers/created-result";
 import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -21,14 +22,13 @@ const { sessionUnlockKey } = await import("../modules/auth/auth");
 
 const uid = id();
 await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, "Olga", "olga@example.test");
-const olga = { id: uid, name: "Olga", email: "olga@example.test", groups: [], isAdmin: false, disabled: 0, created_at: "", unlockKey: sessionUnlockKey(`${uid}-a`) } as unknown as Identity;
+const olga: Identity = { id: uid, name: "Olga", email: "olga@example.test", groups: [], isAdmin: false, disabled: 0, created_at: "", unlockKey: sessionUnlockKey(`${uid}-a`) };
 const wid = await createWorkspace(uid, "Firma");
-type Result = { id: string } & Record<string, unknown>;
-const act = async (input: Record<string, unknown>) => (await api.command(olga, input)) as Result;
-const space = (await act({ action: "space.create", workspaceId: wid, name: "Team" })).id;
-const create = async (input: Record<string, unknown>) => (await act({ action: "page.create", workspaceId: wid, spaceId: space, ...input })).id;
+const act = async <Input extends { action: string }>(input: Input) => await api.command(olga, input);
+const space = createdResult(await act({ action: "space.create", workspaceId: wid, name: "Team" })).id;
+const create = async (input: { title: string; kind?: string; databaseKind?: string; parentId?: string }) => createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: space, ...input })).id;
 type Data = { locked?: { journalId: string; protected?: { spaceId: string; password: boolean } }; rows?: unknown[]; database?: unknown; whiteboard?: unknown; notebook?: unknown; dashboard?: unknown };
-const data = async (pageId: string) => (await api.pageData(olga, pageId)) as unknown as Data;
+const data = (pageId: string): Promise<Data> => api.pageData(olga, pageId);
 
 const db = await create({ title: "Gehälter", kind: "database", databaseKind: "empty" });
 const titleField = (await api.database(db)).fields[0].id;

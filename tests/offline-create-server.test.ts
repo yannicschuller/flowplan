@@ -1,10 +1,12 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { rejectionStatus } from "./helpers/rejection";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { randomUUID } from "node:crypto";
 import type { Identity } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-offline-create-"));
 const { id, one, all, run } = await import("../modules/platform/db");
 const { command, bootstrap, pageData } = await import("../modules/api/api");
@@ -24,21 +26,23 @@ const owner = await user("owner"),
 const wid = await createWorkspace(owner.id, "Offline");
 await run("INSERT INTO members VALUES(?,?,?)", wid, alice.id, "editor");
 const space = (await bootstrap(owner, wid)).spaces[0].id;
-const create = (who: Identity, extra: Record<string, unknown>) => command(who, { action: "page.create", workspaceId: wid, spaceId: space, title: "Offline", ...extra }) as Promise<{ id: string }>;
+type PageOptions = { pageId?: string; title?: string; parentId?: string; kind?: "database" | "notebook"; starterTemplate?: string; rowIds?: string[]; sheetId?: string };
+const create = (who: Identity, extra: PageOptions) =>
+  command(who, { action: "page.create", workspaceId: wid, spaceId: space, title: "Offline", ...extra });
 const status = async (promise: Promise<unknown>) => {
   try {
     await promise;
     return 200;
   } catch (e) {
-    return (e as { status?: number }).status ?? 500;
+    return rejectionStatus(e) ?? 500;
   }
 };
 
 test("page.create takes the device's id once; the same page sent again is created once", async () => {
   const pid = randomUUID();
-  assert.equal((await create(owner, { pageId: pid })).id, pid);
+  assert.equal(createdResult(await create(owner, { pageId: pid })).id, pid);
   // Again (the answer was lost, the Idempotency-Key expired): nothing new.
-  assert.equal((await create(owner, { pageId: pid, title: "Zweimal" })).id, pid);
+  assert.equal(createdResult(await create(owner, { pageId: pid, title: "Zweimal" })).id, pid);
   assert.equal((await all("SELECT id FROM pages WHERE id=?", pid)).length, 1);
   assert.equal((await one<{ title: string }>("SELECT title FROM pages WHERE id=?", pid))?.title, "Offline");
   // Someone else's id, or the same id in another place: refused.
@@ -55,7 +59,8 @@ test("a database from a template gets its example records under the ids sent", a
   const pid = randomUUID();
   const rows = (templateCatalog.project.rows || []).map(() => randomUUID());
   await create(owner, { pageId: pid, kind: "database", starterTemplate: "project", rowIds: rows });
-  const data = (await pageData(owner, pid)) as { rows: { id: string }[] };
+  const data = await pageData(owner, pid);
+  if (!("rows" in data) || !data.rows) throw new Error("Missing database rows");
   assert.deepEqual(data.rows.map((r) => r.id).sort(), [...rows].sort());
   // Records made offline in it fit (their own ids, the template's fields).
   await command(owner, { action: "row.create", pageId: pid, rowId: randomUUID(), cells: { title: "Offline" } });
@@ -75,7 +80,7 @@ test("a notebook made offline keeps its first sheet's id", async () => {
 });
 
 test("an upload's id from the device: new, the same upload again, someone else's", async () => {
-  const pid = (await create(owner, {})).id;
+  const pid = createdResult(await create(owner, {})).id;
   const fid = randomUUID();
   assert.deepEqual(await claimFileId(owner, pid, fid), { id: fid, existing: null });
   await run("INSERT INTO files(id,page_id,name,mime,size,created_by) VALUES(?,?,?,?,?,?)", fid, pid, "bild.png", "image/png", 3, owner.id);
@@ -88,7 +93,7 @@ test("an upload's id from the device: new, the same upload again, someone else's
 test("a record made offline gets a blank document with the generation the device chose; its offline text merges in (#370)", async () => {
   const Y = await import("yjs");
   const { rowDocumentData } = await import("../modules/document-model/row-document");
-  const pid = (await create(owner, { kind: "database" })).id;
+  const pid = createdResult(await create(owner, { kind: "database" })).id;
   const rid = randomUUID();
   await command(owner, { action: "row.create", pageId: pid, rowId: rid, cells: {}, templateId: null, documentGeneration: rid });
   // Sent again (lost answer): still one record, the same document.
@@ -105,6 +110,6 @@ test("a record made offline gets a blank document with the generation the device
   // Without a device id the generation is not taken; not a UUID: refused.
   const other = randomUUID();
   assert.notEqual(await status(command(owner, { action: "row.create", pageId: pid, rowId: other, cells: {}, templateId: null, documentGeneration: "nope" })), 200);
-  const plain = (await command(owner, { action: "row.create", pageId: pid, cells: {}, templateId: null, documentGeneration: other })) as { id: string };
+  const plain = createdResult(await command(owner, { action: "row.create", pageId: pid, cells: {}, templateId: null, documentGeneration: other }));
   assert.notEqual((await rowDocumentData(owner, pid, plain.id)).generation, other);
 });

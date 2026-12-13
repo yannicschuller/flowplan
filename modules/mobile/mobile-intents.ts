@@ -38,7 +38,7 @@ const clip = (text: string, max = TITLE) => {
   const clean = text.replace(/\s+/g, " ").trim();
   return clean.length > max ? `${clean.slice(0, max - 1)}…` : clean;
 };
-const url = (pageId: string, rowId?: string | null) => `/${pageLocationHash({ pageId, ...(rowId ? { rowId } : {}) })}`;
+const url = (pageId: string, rowId?: string | null) => `/${pageLocationHash({ pageId, ...(!!rowId && { rowId }) })}`;
 const untitled = () => ct("Ohne Titel", "Untitled");
 
 export const pagesQuery = z.object({
@@ -85,7 +85,7 @@ async function visible(user: Identity, candidates: Candidate[], max: number) {
       workspace: clip(page.workspace_name, 40),
       workspaceId: page.workspace_id,
       url: url(page.id),
-      ...(locked.get(page.workspace_id)!.has(page.id) ? { locked: true as const } : {}),
+      ...(locked.get(page.workspace_id)!.has(page.id) && { locked: true as const }),
     });
   }
   return out;
@@ -94,13 +94,13 @@ async function visible(user: Identity, candidates: Candidate[], max: number) {
 // Pages by id (Shortcuts resolving a saved choice), by title (Siri asking
 // "which page?"), or – without either – the person's favorites and the pages
 // they opened last.
-export async function intentPages(user: Identity, input: unknown) {
+export async function intentPages(user: Identity, input: Parameters<typeof pagesQuery.parse>[0]) {
   const { q, ids } = pagesQuery.parse(input);
   if (ids?.length) {
     const found = await all<Candidate>(`${CANDIDATE} AND p.id IN (${ids.map(() => "?").join(",")})`, user.id, ...KINDS, ...ids);
     return { pages: await visible(user, ids.map((id) => found.find((p) => p.id === id)).filter((p): p is Candidate => !!p), MAX_PAGES) };
   }
-  const text = (q || "").replace(/[\u0000-\u001f]/g, " ").trim();
+  const text = Array.from(q || "", (c) => c.charCodeAt(0) < 32 ? " " : c).join("").trim();
   if (!text) {
     const candidates = await all<Candidate>(
       `${CANDIDATE} ORDER BY EXISTS(SELECT 1 FROM favorites f WHERE f.user_id=? AND f.page_id=p.id) DESC,
@@ -151,7 +151,7 @@ const workspacesOf = async (user: Identity) =>
 
 // The full-text search of the web app in every workspace of the person, the
 // best hits of each in turn; snippets as plain text.
-export async function intentSearch(user: Identity, input: unknown) {
+export async function intentSearch(user: Identity, input: Parameters<typeof searchQuery.parse>[0]) {
   const { q } = searchQuery.parse(input);
   const lists = await mapAsync(await workspacesOf(user), async (w) => ({
     workspace: w,
@@ -165,9 +165,9 @@ export async function intentSearch(user: Identity, input: unknown) {
       if (results.some((r) => r.id === hit.id && r.rowId === hit.rowId)) continue;
       results.push({
         id: hit.id,
-        ...(hit.rowId ? { rowId: hit.rowId } : {}),
+        ...(!!hit.rowId && { rowId: hit.rowId }),
         title: clip(hit.title || untitled()),
-        ...(hit.pageTitle ? { page: clip(hit.pageTitle || untitled(), 60) } : {}),
+        ...(!!hit.pageTitle && { page: clip(hit.pageTitle || untitled(), 60) }),
         kind: hit.kind,
         snippet: clip(hit.snippet.replaceAll(MARK_START, "").replaceAll(MARK_END, ""), 160),
         workspace: clip(workspace.name, 40),

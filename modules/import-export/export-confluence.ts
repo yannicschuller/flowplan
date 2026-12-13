@@ -23,14 +23,14 @@ import { exportImageSource } from "@/modules/files/image-view";
 
 // Text inside <![CDATA[ … ]]>: only "]]>" ends it, so it is split there.
 export const cdata = (text: string) =>
-  `<![CDATA[${text.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, "").replace(/\]\]>/g, "]]]]><![CDATA[>")}]]>`;
+  `<![CDATA[${text.replace(/[^\t\n\r\u0020-\uFFFF]/g, "").replace(/\]\]>/g, "]]]]><![CDATA[>")}]]>`;
 const parameter = (name: string, value: string) => `<ac:parameter ac:name="${name}">${xml(value)}</ac:parameter>`;
 const macro = (name: string, params: string, body: string) => `<ac:structured-macro ac:name="${name}">${params}${body}</ac:structured-macro>`;
 const richBody = (body: string) => `<ac:rich-text-body>${body || "<p></p>"}</ac:rich-text-body>`;
 export const codeMacro = (text: string, language: string | null) =>
   macro("code", language ? parameter("language", language) : "", `<ac:plain-text-body>${cdata(text)}</ac:plain-text-body>`);
 // The lozenge colours Confluence knows; the others come closest.
-const CONFLUENCE_COLOURS: Record<string, string> = { gray: "Grey", blue: "Blue", green: "Green", red: "Red", yellow: "Yellow", orange: "Yellow", purple: "Purple", pink: "Red", teal: "Green" };
+const CONFLUENCE_COLOURS = { gray: "Grey", blue: "Blue", green: "Green", red: "Red", yellow: "Yellow", orange: "Yellow", purple: "Purple", pink: "Red", teal: "Green" };
 const placeholder = (text: string) => `<p><em>${xml(text)}</em></p>`;
 
 export function documentConfluence(html: string, context: TextExportContext): string {

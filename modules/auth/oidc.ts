@@ -1,3 +1,4 @@
+import { z } from "zod";
 import * as oidc from "openid-client";
 import { HttpError } from "@/modules/platform/http-error";
 export async function oidcConfig() {
@@ -26,18 +27,20 @@ export async function oidcConfig() {
     oidc.enableNonRepudiationChecks(config);
   return config;
 }
-export const symmetricOnly = (algs: unknown) =>
-  Array.isArray(algs) && algs.length > 0 && algs.every((alg) => typeof alg === "string" && alg.startsWith("HS"));
+const signingAlgorithm = z.string().startsWith("HS");
+export const symmetricOnly = (algs: ReturnType<oidc.Configuration["serverMetadata"]>["id_token_signing_alg_values_supported"]) =>
+  Array.isArray(algs) && algs.length > 0 && algs.every((alg) => signingAlgorithm.safeParse(alg).success);
 
 // Why a sign-in failed, for the server log: the error's kind and code and,
 // from the provider, its error and description – never tokens or secrets.
-export function oidcFailure(e: unknown) {
+const failurePart = z.string();
+export function oidcFailure(e: ErrorOptions["cause"]) {
   if (!(e instanceof Error)) return "Error";
-  const extra = e as Error & { code?: unknown; error?: unknown; error_description?: unknown };
+  const extra: Error & { code?: unknown; error?: unknown; error_description?: unknown } = e;
   // openid-client wraps the reason (e.g. an unexpected "alg") in its cause.
-  const cause = extra.cause instanceof Error ? (extra.cause as Error & { code?: unknown }) : undefined;
+  const cause: (Error & { code?: unknown }) | undefined = extra.cause instanceof Error ? extra.cause : undefined;
   return [e.name, extra.code, e.message, extra.error, extra.error_description, cause?.code, cause?.message]
-    .filter((part, i, all) => typeof part === "string" && part && all.indexOf(part) === i)
+    .filter((part, i, all) => failurePart.safeParse(part).success && part && all.indexOf(part) === i)
     .join(" – ")
     .slice(0, 500);
 }

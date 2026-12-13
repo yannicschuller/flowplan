@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { createdResult } from "../helpers/created-result";
 
 // #1030: starting a timer shows "Timer gestartet: <title> · Rückgängig";
 // "Rückgängig" (or Ctrl+Z, not while typing) stops it, deletes its entry and
@@ -12,7 +13,7 @@ test("#1030: undo a started timer", async ({ page }, info) => {
   const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
   await page.request.post("/api/auth/demo", { headers: { origin } });
   const boot = await (await page.request.get("/api/bootstrap")).json();
-  const command = async (data: Record<string, unknown>) => {
+  const command = async <Input extends { action: string }>(data: Input) => {
     const response = await page.request.post("/api/command", { headers: { origin }, data });
     expect(response.ok(), await response.text()).toBe(true);
     return response.json();
@@ -30,8 +31,8 @@ test("#1030: undo a started timer", async ({ page }, info) => {
     ],
     views: [{ id: "table", name: "Tabelle", type: "table", filters: [], sorts: [], timerField: "spent" }],
   });
-  const offer = (await command({ action: "row.create", pageId: db.id, cells: { title: "Angebot" } })).id as string;
-  const invoice = (await command({ action: "row.create", pageId: db.id, cells: { title: "Rechnung" } })).id as string;
+  const offer = createdResult(await command({ action: "row.create", pageId: db.id, cells: { title: "Angebot" } })).id;
+  const invoice = createdResult(await command({ action: "row.create", pageId: db.id, cells: { title: "Rechnung" } })).id;
   const running = async () => (await (await page.request.get("/api/time-entries/running")).json()).running;
   const entries = async (rowId: string) =>
     (await (await page.request.get(`/api/time-entries?page=${db.id}&row=${rowId}&field=spent`)).json()).entries as { end: number | null }[];

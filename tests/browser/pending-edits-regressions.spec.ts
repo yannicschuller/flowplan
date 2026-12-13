@@ -1,3 +1,4 @@
+import type { Editor } from "@tiptap/core"
 import { randomUUID } from "node:crypto"
 import { expect, test, type Page } from "@playwright/test"
 
@@ -7,7 +8,7 @@ async function start(page: Page, kind: "database" | "document") {
   const headers = { origin: process.env.TEST_BASE_URL || "http://127.0.0.1:3000" }
   await expect(await page.request.post("/api/auth/demo", { headers })).toBeOK()
   const { workspace, spaces } = await (await page.request.get("/api/bootstrap")).json()
-  const command = async (data: Record<string, unknown>) => {
+  const command = async <Input extends { action: string }>(data: Input) => {
     const response = await page.request.post("/api/command", { headers, data })
     await expect(response).toBeOK()
     return response.json()
@@ -73,7 +74,8 @@ test("two rapid consent changes in a meeting block restore the original choice",
   const editor = page.getByLabel("Dokumentinhalt", { exact: true })
   await editor.click()
   await editor.evaluate((element, meetingId) => {
-    const dom = element as HTMLElement & { editor: { commands: { insertContent: (html: string) => void } } }
+    const dom: Element & { editor?: Editor } = element
+    if (!dom.editor) throw new Error("Missing ProseMirror editor")
     dom.editor.commands.insertContent(`<div data-meeting="${meetingId}" data-meeting-title="Interview" data-meeting-date="2026-11-11" class="meeting-block"><p class="meeting-title">Interview</p><div class="meeting-parts"><div data-meeting-part="summary"><p>Inhalt</p></div><div data-meeting-part="agenda"><p>Agenda</p></div><div data-meeting-part="transcript"><p>Interview</p></div></div></div><p></p>`)
   }, meeting)
   await page.getByRole("button", { name: "Einstellungen der Besprechung" }).click()

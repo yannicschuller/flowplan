@@ -4,6 +4,7 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Identity } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-review-"));
 const { id, run, one, all } = await import("../modules/platform/db");
@@ -24,8 +25,8 @@ const owner = await user("owner"),
 const wid = await createWorkspace(owner.id, "Reviews");
 await run("INSERT INTO members VALUES(?,?,?)", wid, editor.id, "editor");
 await run("INSERT INTO members VALUES(?,?,?)", wid, viewer.id, "viewer");
-const act = async (body: Record<string, unknown>, who = owner): Promise<any> => await command(who, body);
-const pageId = (await act({ action: "page.create", workspaceId: wid, spaceId: (await bootstrap(owner, wid)).spaces[0].id, title: "Handbuch" })).id as string;
+const act = async <Input extends { action: string }>(body: Input, who = owner): Promise<any> => await command(who, body);
+const pageId = createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: (await bootstrap(owner, wid)).spaces[0].id, title: "Handbuch" })).id;
 const page = async () =>
   (await one<{ owner_id: string | null; review_at: string | null; review_every_days: number | null }>(
     "SELECT owner_id,review_at,review_every_days FROM pages WHERE id=?",

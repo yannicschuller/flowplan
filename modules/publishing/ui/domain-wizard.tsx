@@ -29,6 +29,7 @@ import { useRef, useState, type RefObject } from "react";
 import { ArrowSquareOut, Globe, LockSimple, MagnifyingGlass } from "@phosphor-icons/react";
 import { REGISTRARS, dnsRecords, domainInput, domainProblem, domainStage, zoneOf, type DnsRecord, type Registrar } from "@/modules/publishing/domain-setup";
 import { useT } from "@/modules/i18n/ui/i18n";
+import { publishingError, usePublishingAction } from "./publishing-action";
 import { api } from "@/modules/ui/ui/ui";
 import { StepDialog, type StepDialogStep } from "@/modules/ui/ui/step-dialog";
 import { showToast } from "@/modules/ui/ui/toast";
@@ -80,28 +81,33 @@ export function DomainWizard({
   const [state, setState] = useState<DomainState>(initial);
   const [host, setHost] = useState(initial.domain?.host ?? "");
   const [step, setStep] = useState(initial.domain ? 1 : 0);
+  const { begin, finish } = usePublishingAction(pageId);
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
   const [touched, setTouched] = useState(false);
   const field = useRef<HTMLInputElement>(null);
-  const appHost = state.appHost || (typeof window === "undefined" ? "" : window.location.hostname);
+  const appHost = state.appHost || globalThis.window?.location.hostname || "";
   const parsed = domainInput(host, appHost);
   const domain = state.domain;
   const update = (next: DomainState) => {
     setState(next);
     onChange(next);
   };
-  const call = async (key: string, url: string, body: Record<string, unknown>) => {
+  const call = async (key: string, url: string, body: { pageId: string; action?: "domain.add"; host?: string }) => {
+    const signal = begin();
+    if (!signal) return null;
     setBusy(key);
     setError("");
     try {
       const next = await api<DomainState>(url, body);
+      if (signal.aborted) return null;
       update(next);
       return next;
     } catch (e) {
-      setError((e as Error).message);
+      if (!signal.aborted) setError(publishingError(e, state.domain?.record.value ?? ""));
       return null;
     } finally {
+      finish(signal);
       setBusy("");
     }
   };
@@ -140,7 +146,7 @@ export function DomainWizard({
       id: "check",
       label: t("Prüfen", "Check"),
       skippable: true,
-      content: <CheckStep domain={domain} busy={busy} error={error} onVerify={() => void verify()} />,
+      content: <CheckStep domain={domain} busy={busy} error={error} onVerify={verify} />,
     },
     { id: "https", label: "HTTPS", skippable: true, content: <HttpsStep domain={domain} /> },
     { id: "page", label: t("Seite", "Page"), content: <PageStep domain={domain} title={title} pages={pages} /> },
@@ -207,7 +213,7 @@ function DomainStep({
   const t = useT();
   const problem = "problem" in parsed ? parsed.problem : null;
   return (
-    <div className="setup-step [display:grid] gap-fixed-14 min-w-[0]">
+    <div className="setup-step display-grid gap-fixed-14 min-w-[0]">
       <label className="setup-field">
         {t("Domain", "Domain")}
         <input ref={field} autoFocus value={host} spellCheck={false} autoComplete="off" inputMode="url" placeholder="docs.example.org" onChange={(e) => setHost(e.target.value)} />
@@ -234,9 +240,9 @@ function DomainStep({
 function RecordView({ record }: { record: DnsRecord }) {
   const t = useT();
   return (
-    <div className="setup-record [display:grid] gap-[theme(--spacing-fixed-6)_theme(--spacing-fixed-10)] p-[theme(--spacing-fixed-10)_theme(--spacing-fixed-12)] [background:var(--surface)]" data-type={record.type}>
-      <span className="setup-record-type [align-self:start] [justify-self:start] p-[theme(--spacing-fixed-1)_theme(--spacing-fixed-6)] rounded-[var(--radius-control)] [background:var(--blue-light)] text-primary [font-family:var(--font-mono)] [font-size:var(--text-sm)] [font-weight:600]">{record.type}</span>
-      <div className="setup-record-rows [display:grid] gap-fixed-6 min-w-[0]">
+    <div className="setup-record display-grid gap-[theme(--spacing-fixed-6)_theme(--spacing-fixed-10)] p-[theme(--spacing-fixed-10)_theme(--spacing-fixed-12)] [background:var(--surface)]" data-type={record.type}>
+      <span className="setup-record-type [align-self:start] [justify-self:start] p-[theme(--spacing-fixed-1)_theme(--spacing-fixed-6)] rounded-control [background:var(--blue-light)] text-primary [font-family:var(--font-mono)] [font-size:var(--text-sm)] [font-weight:600]">{record.type}</span>
+      <div className="setup-record-rows display-grid gap-fixed-6 min-w-[0]">
         <CopyValue label={t("Name", "Name")} value={record.short} copyLabel={t(`Name des ${record.type}-Eintrags kopieren`, `Copy the name of the ${record.type} record`)} />
         <CopyValue label={t("Wert", "Value")} value={record.value} copyLabel={t(`Wert des ${record.type}-Eintrags kopieren`, `Copy the value of the ${record.type} record`)} />
         <small>
@@ -260,21 +266,21 @@ function DnsStep({ domain, appHost }: { domain: DomainState["domain"]; appHost: 
   const records = dnsRecords(domain.host, appHost, domain.record);
   const { zone } = zoneOf(domain.host);
   return (
-    <div className="setup-step [display:grid] gap-fixed-14 min-w-[0]">
+    <div className="setup-step display-grid gap-fixed-14 min-w-[0]">
       <p className="wizard-hint text-secondary-text [font-size:var(--text-sm-plus)] [line-height:1.45]">
         {t(
           `Lege diese zwei Einträge bei dem Anbieter an, der die DNS-Zone ${zone} verwaltet. Die Namen stehen hier ohne „.${zone}“ – so wollen es die meisten Anbieter; wer den vollen Namen will, bekommt ihn unten.`,
           `Create these two records at the provider that manages the DNS zone ${zone}. The names are shown without “.${zone}” – as most providers want them; the full name is below.`,
         )}
       </p>
-      <div className="setup-records [display:grid] gap-fixed-8">
+      <div className="setup-records display-grid gap-fixed-8">
         {records.map((r) => (
           <RecordView key={r.type} record={r} />
         ))}
       </div>
       <details className="setup-registrars">
         <summary>{t("Wo trage ich das ein?", "Where do I enter this?")}</summary>
-        <ul className="setup-list m-[0] pl-fixed-18 [display:grid] gap-fixed-5 [font-size:var(--text-sm-plus)] [line-height:1.45]">
+        <ul className="setup-list m-[0] pl-fixed-18 display-grid gap-fixed-5 [font-size:var(--text-sm-plus)] [line-height:1.45]">
           {REGISTRARS.map((r) => (
             <li key={r}>{registrarLine(t, r)}</li>
           ))}
@@ -291,7 +297,7 @@ function CheckStep({ domain, busy, error, onVerify }: { domain: DomainState["dom
   const stage = domainStage(domain);
   const problem = domainProblem(domain.lastError);
   return (
-    <div className="setup-step [display:grid] gap-fixed-14 min-w-[0]">
+    <div className="setup-step display-grid gap-fixed-14 min-w-[0]">
       <p className="wizard-hint text-secondary-text [font-size:var(--text-sm-plus)] [line-height:1.45]">{t("K-Note sucht den TXT-Eintrag. Erst wenn er gefunden ist, zeigt die Domain die Veröffentlichung.", "K-Note looks for the TXT record. Only once it is found does the domain show the publication.")}</p>
       <div className="setup-inline flex flex-wrap items-center gap-fixed-8">
         <button type="button" className="button primary" disabled={!!busy || stage === "verified"} onClick={onVerify}>
@@ -330,7 +336,7 @@ function HttpsStep({ domain }: { domain: DomainState["domain"] }) {
   const t = useT();
   const verified = !!domain?.verified;
   return (
-    <div className="setup-step [display:grid] gap-fixed-14 min-w-[0]">
+    <div className="setup-step display-grid gap-fixed-14 min-w-[0]">
       <SetupNote tone={verified ? "ok" : "info"} title={verified ? t("Das Zertifikat kommt beim ersten Aufruf.", "The certificate comes with the first visit.") : t("Erst nach der Bestätigung", "Only after the verification")}>
         <p>
           {verified
@@ -364,7 +370,7 @@ function HttpsStep({ domain }: { domain: DomainState["domain"] }) {
 function PageStep({ domain, title, pages }: { domain: DomainState["domain"]; title: string; pages: number }) {
   const t = useT();
   return (
-    <div className="setup-step [display:grid] gap-fixed-14 min-w-[0]">
+    <div className="setup-step display-grid gap-fixed-14 min-w-[0]">
       <SetupNote tone="info" title={t(`Die Domain zeigt „${title}“`, `The domain shows “${title}”`)}>
         <p>
           {pages === 1
@@ -400,7 +406,7 @@ function SummaryStep({ domain, title, pages, appHost }: { domain: DomainState["d
       ]
     : [{ label: t("Domain", "Domain"), value: t("Nicht eingetragen", "Not added"), state: "warn" }];
   return (
-    <div className="setup-step [display:grid] gap-fixed-14 min-w-[0]">
+    <div className="setup-step display-grid gap-fixed-14 min-w-[0]">
       <SetupSummary rows={rows} />
       <p className="wizard-hint text-secondary-text [font-size:var(--text-sm-plus)] [line-height:1.45]">
         <Globe size={14} aria-hidden />{" "}

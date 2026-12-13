@@ -4,7 +4,7 @@
 // Some sources bring more than documents (AFFiNE): whiteboards, databases
 // and journal days are pages with a kind of their own.
 import type { ImportedBoard } from "@/modules/document-model/whiteboard-model-types";
-import type { Field, View } from "@/modules/shared/types";
+import type { Database, Field, Row, View } from "@/modules/shared/types";
 import type { FrontmatterValue } from "../frontmatter";
 import type { PropertyHints } from "../frontmatter-types";
 import type { ZipData, ZipEntryRef } from "../zip-file";
@@ -59,7 +59,7 @@ export function importReport() {
       if (seen.has(key)) return;
       seen.add(key);
       counts[kind] = (counts[kind] || 0) + 1;
-      if (entries.length < MAX_REPORT) entries.push({ kind, detail: clean, ...(page ? { page } : {}), ...(row ? { row } : {}) });
+      if (entries.length < MAX_REPORT) entries.push({ kind, detail: clean, ...(!!page && { page }), ...(!!row && { row }) });
     },
   };
 }
@@ -79,10 +79,10 @@ export type ImportDatabase = {
   // icon is an emoji, as a page's.
   // `id`: the record's id chosen by the importer (Anki: to replay the
   // learning state onto it afterwards).
-  rows: { cells: Record<string, unknown>; html: string; created?: string; updated?: string; key?: string; icon?: string; id?: string }[];
+  rows: { cells: Row["cells"]; html: string; created?: string; updated?: string; key?: string; icon?: string; id?: string }[];
   // Stored settings of the database (modules/database-model/database-settings-schema.ts), e.g.
   // the card mapping `study` of a flashcard deck (Anki).
-  settings?: Record<string, unknown>;
+  settings?: Database["settings"];
 };
 
 export type ImportPage = {
@@ -198,6 +198,10 @@ export type ImportTree = {
 };
 
 export const MAX_IMPORT_ROWS = 5000;
+
+export function importLookup<T>(table: Readonly<Record<string, T>>, key: string): T | undefined {
+  return table[key];
+}
 
 // Limits of one import (#82), the same for every importer (also the
 // Markdown/Notion ZIP import, modules/import-export/zip-import.ts). An instance sets them with

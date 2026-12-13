@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { createdResult } from "../helpers/created-result";
 
 // Coloured mentions of records (#1066): the database's ⋯ menu "Erwähnungen
 // färben nach …" names a select property; a page-link chip of a record in a
@@ -10,17 +11,17 @@ const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
 async function setup(page: Page, name: string) {
   await page.request.post("/api/auth/demo", { headers: { origin } });
   await page.request.post("/api/command", { headers: { origin }, data: { action: "profile.onboarded" } });
-  const command = async (data: Record<string, unknown>) => {
+  const command = async <Input extends { action: string }>(data: Input) => {
     const response = await page.request.post("/api/command", { headers: { origin }, data });
     expect(response.ok(), await response.text()).toBe(true);
     return response.json();
   };
   const boot = await (await page.request.get("/api/bootstrap")).json();
-  const db = (await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title: name, kind: "database", starterTemplate: "project" })).id as string;
+  const db = createdResult(await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title: name, kind: "database", starterTemplate: "project" })).id;
   const read = await (await page.request.get(`/api/pages/${db}`)).json();
   const status = read.database.fields.find((f: { id: string }) => f.id === "status") as { options: string[]; optionColors: Record<string, string> };
-  const row = (await command({ action: "row.create", pageId: db, cells: { title: "Aurelie", status: status.options[0] } })) as { id: string; version?: number };
-  const doc = (await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title: `${name} Notizen`, kind: "document" })).id as string;
+  const row = createdResult(await command({ action: "row.create", pageId: db, cells: { title: "Aurelie", status: status.options[0] } }));
+  const doc = createdResult(await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title: `${name} Notizen`, kind: "document" })).id;
   const { htmlState } = await import("../../modules/document-model/document-server");
   const generation = (await (await page.request.get(`/api/pages/${doc}`)).json()).generation;
   await command({

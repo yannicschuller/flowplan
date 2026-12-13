@@ -48,6 +48,8 @@ import { randomUUID } from "node:crypto";
 import { request as httpRequest } from "node:http";
 import { request as httpsRequest } from "node:https";
 import { Readable } from "node:stream";
+import { ReadableStream as NodeReadableStream } from "node:stream/web";
+import { z } from "zod";
 import { HttpError } from "@/modules/platform/http-error";
 
 export const transcribeMaxBytes = () => Math.max(1, Number(process.env.WHISPER_MAX_MB) || 200) * 1024 * 1024;
@@ -59,40 +61,44 @@ export function transcriptionEnabled() {
 }
 
 const on = (value: string | undefined) => /^(1|on|true|yes)$/i.test(value?.trim() || "");
-const seconds = (value: unknown) => (typeof value === "number" && Number.isFinite(value) && value >= 0 ? value : null);
+const transcriptionBody = z.transform((value) => z.util.isObject(value) ? value : null);
+const metric = z.transform((value) => Number.isFinite(value) ? Number(value) : undefined);
+function seconds(value: z.input<typeof metric>) {
+  const n = metric.parse(value);
+  return n !== undefined && n >= 0 ? n : null;
+}
 
 // The service's answer as text and segments (verbose_json, diarized_json or
 // json of OpenAI-compatible servers; Mistral's answer with `speaker_id` and
 // the audio's length in `usage.prompt_audio_seconds`).
-export function parseTranscription(data: unknown): Transcript {
-  const body = (data && typeof data === "object" ? data : {}) as { text?: unknown; segments?: unknown; duration?: unknown; usage?: { prompt_audio_seconds?: unknown } };
+export function parseTranscription(data: z.input<typeof transcriptionBody>): Transcript {
+  const body = transcriptionBody.parse(data);
   const segments: TranscriptSegment[] = [];
-  if (Array.isArray(body.segments))
-    for (const raw of body.segments.slice(0, MAX_SEGMENTS)) {
-      if (!raw || typeof raw !== "object") continue;
-      const s = raw as { start?: unknown; end?: unknown; text?: unknown; speaker?: unknown; speaker_id?: unknown; no_speech_prob?: unknown; avg_logprob?: unknown; compression_ratio?: unknown };
-      const text = typeof s.text === "string" ? s.text.replace(/\s+/g, " ").trim() : "";
+  if (Array.isArray(body?.segments))
+    for (const s of body.segments.slice(0, MAX_SEGMENTS)) {
+      if (!z.util.isObject(s)) continue;
+      const text = z.util.getParsedType(s.text) === "string" ? String(s.text).replace(/\s+/g, " ").trim() : "";
       const start = seconds(s.start);
       if (!text || start === null || start > TRANSCRIBE_MAX_SECONDS) continue;
       const who = s.speaker ?? s.speaker_id;
-      const speaker = typeof who === "string" || typeof who === "number" ? String(who).trim().slice(0, 60) : "";
-      const metric = (value: unknown) => (typeof value === "number" && Number.isFinite(value) ? value : undefined);
-      const noSpeechProb = metric(s.no_speech_prob),
-        avgLogprob = metric(s.avg_logprob),
-        compressionRatio = metric(s.compression_ratio);
+      const kind = z.util.getParsedType(who);
+      const speaker = kind === "string" || kind === "number" || kind === "nan" ? String(who).trim().slice(0, 60) : "";
+      const noSpeechProb = metric.parse(s.no_speech_prob),
+        avgLogprob = metric.parse(s.avg_logprob),
+        compressionRatio = metric.parse(s.compression_ratio);
       segments.push({
         start,
         end: seconds(s.end) ?? start,
         text: text.slice(0, 5000),
-        ...(speaker ? { speaker } : {}),
-        ...(noSpeechProb !== undefined ? { noSpeechProb } : {}),
-        ...(avgLogprob !== undefined ? { avgLogprob } : {}),
-        ...(compressionRatio !== undefined ? { compressionRatio } : {}),
+        ...(!!speaker && { speaker }),
+        ...(noSpeechProb !== undefined && { noSpeechProb }),
+        ...(avgLogprob !== undefined && { avgLogprob }),
+        ...(compressionRatio !== undefined && { compressionRatio }),
       });
     }
-  const text = (typeof body.text === "string" ? body.text.trim() : segments.map((s) => s.text).join(" ")).slice(0, MAX_TEXT);
-  const duration = seconds(body.duration) ?? seconds(body.usage?.prompt_audio_seconds);
-  return { text, segments, ...(duration !== null ? { duration } : {}), speakers: segments.some((s) => s.speaker) };
+  const text = (z.util.getParsedType(body?.text) === "string" ? String(body?.text).trim() : segments.map((s) => s.text).join(" ")).slice(0, MAX_TEXT);
+  const duration = seconds(body?.duration) ?? seconds(z.util.isObject(body?.usage) ? body.usage.prompt_audio_seconds : undefined);
+  return { text, segments, ...(duration !== null && { duration }), speakers: segments.some((s) => s.speaker) };
 }
 
 // How long the service may take for a file of `bytes`: a minute per
@@ -166,6 +172,8 @@ function post(url: URL, fields: [string, string][], audio: Blob, name: string, t
     audio,
     `\r\n--${boundary}--\r\n`,
   ]);
+  const stream = body.stream();
+  if (!(stream instanceof NodeReadableStream)) throw new TypeError("Expected a web stream");
   return new Promise<WhisperAnswer>((resolvePost, reject) => {
     let done = false;
     const finish = (error: Error | null, answer?: WhisperAnswer) => {
@@ -183,7 +191,7 @@ function post(url: URL, fields: [string, string][], audio: Blob, name: string, t
         headers: {
           "content-type": `multipart/form-data; boundary=${boundary}`,
           "content-length": String(body.size),
-          ...(apiKey ? { authorization: `Bearer ${apiKey}` } : {}),
+          ...(!!apiKey && { authorization: `Bearer ${apiKey}` }),
         },
         agent: false,
       },
@@ -201,7 +209,7 @@ function post(url: URL, fields: [string, string][], audio: Blob, name: string, t
     );
     const timer = setTimeout(() => req.destroy(Object.assign(new Error(`no answer within ${Math.round(timeoutMs / 1000)} s`), { code: "TIMEOUT" })), timeoutMs);
     req.on("error", (error) => finish(error));
-    Readable.fromWeb(body.stream() as never)
+    Readable.fromWeb(stream)
       .on("error", (error) => req.destroy(error))
       .pipe(req);
   });
@@ -337,7 +345,7 @@ export function joinTranscripts(parts: { transcript: Transcript; start: number }
     if (transcript.text) texts.push(transcript.text);
     end = Math.max(end, start + (transcript.duration ?? transcript.segments.at(-1)?.end ?? 0));
   }
-  return { text: texts.join(" ").slice(0, MAX_TEXT), segments, ...(end ? { duration: end } : {}), speakers: segments.some((s) => s.speaker) };
+  return { text: texts.join(" ").slice(0, MAX_TEXT), segments, ...(!!end && { duration: end }), speakers: segments.some((s) => s.speaker) };
 }
 
 export type TranscribeOptions = {
@@ -394,9 +402,9 @@ async function transcribeOne(url: URL, provider: WhisperProvider, audio: Blob, n
     });
   } catch (error) {
     if (error instanceof HttpError) throw error;
-    const e = error as Error & { code?: string; cause?: { code?: string } };
-    const code = e.code || e.cause?.code || "";
-    const detail = `${code ? `${code}: ` : ""}${e.message || "unknown error"} (${(audio.size / 1_000_000).toFixed(1)} MB, limit ${Math.round(timeout / 1000)} s)`;
+    const e = z.util.isObject(error) ? error : {};
+    const code = e.code || (z.util.isObject(e.cause) && e.cause.code) || "";
+    const detail = `${code ? `${String(code)}: ` : ""}${String(e.message || "unknown error")} (${(audio.size / 1_000_000).toFixed(1)} MB, limit ${Math.round(timeout / 1000)} s)`;
     console.error("Transkription fehlgeschlagen:", detail);
     throw new TranscribeError(code === "TIMEOUT" ? 504 : 502, code === "TIMEOUT" ? TOO_SLOW : UNREACHABLE, detail.slice(0, 500), url);
   }
@@ -405,10 +413,12 @@ async function transcribeOne(url: URL, provider: WhisperProvider, audio: Blob, n
     console.error("Transkription fehlgeschlagen:", detail);
     throw new TranscribeError(502, `Transkription fehlgeschlagen (${response.status}).`, detail, url);
   }
-  let data: unknown = {};
+  let data: z.JSONType;
   try {
     data = JSON.parse(response.body);
-  } catch {}
+  } catch {
+    return parseTranscription({});
+  }
   return parseTranscription(data);
 }
 
@@ -467,7 +477,9 @@ export async function transcribe(audio: Blob, name = "sprachnotiz.webm", options
     }
     return result;
   } catch (error) {
-    if (reservation) await releaseTranscription(reservation).catch(() => {});
+    if (reservation) await releaseTranscription(reservation).catch(() => {
+      console.warn("Failed to release transcription reservation");
+    });
     throw error;
   }
 }

@@ -14,7 +14,7 @@ let current: NotificationSound = DEFAULT_NOTIFICATION_SOUND;
 export function notificationSound(): NotificationSound {
   return current;
 }
-export function setNotificationSoundLocal(value: unknown) {
+export function setNotificationSoundLocal(value: NotificationSound | null | undefined) {
   const next = notificationSoundOf(value);
   if (next === current) return;
   current = next;
@@ -34,8 +34,8 @@ type AudioContextClass = typeof AudioContext;
 let context: AudioContext | null = null;
 let armed = false;
 const audioClass = (): AudioContextClass | null => {
-  if (typeof window === "undefined") return null;
-  const w = window as unknown as { AudioContext?: AudioContextClass; webkitAudioContext?: AudioContextClass };
+  if (!globalThis.window) return null;
+  const w: { AudioContext?: AudioContextClass; webkitAudioContext?: AudioContextClass } = window;
   return w.AudioContext || w.webkitAudioContext || null;
 };
 // Inside a gesture: the context is made (or resumed) and may then play.
@@ -44,7 +44,7 @@ export function unlockAudio(): AudioContext | null {
   if (!Audio) return null;
   try {
     context ??= new Audio();
-    if (context.state === "suspended") void context.resume().catch(() => {});
+    if (context.state === "suspended") context.resume().catch(() => console.debug("Notification audio could not resume"));
   } catch {
     context = null;
   }
@@ -52,7 +52,7 @@ export function unlockAudio(): AudioContext | null {
 }
 // Waits for the page's first gesture (once per page).
 export function armAudioUnlock() {
-  if (armed || typeof window === "undefined" || !audioClass()) return;
+  if (armed || !audioClass()) return;
   armed = true;
   const events = ["pointerdown", "keydown", "touchend"] as const;
   const unlock = () => {

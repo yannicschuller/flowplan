@@ -78,11 +78,11 @@ export const LINE_HEIGHT = { default: 1.25, min: 0.8, max: 3 };
 export function cleanTextLook(raw: Record<string, unknown>): Pick<InkText, "bold" | "italic" | "underline" | "align" | "lineHeight"> {
   const lh = finite(raw.lineHeight) ? round2(clamp(raw.lineHeight, LINE_HEIGHT.min, LINE_HEIGHT.max)) : LINE_HEIGHT.default;
   return {
-    ...(raw.bold === true ? { bold: true as const } : {}),
-    ...(raw.italic === true ? { italic: true as const } : {}),
-    ...(raw.underline === true ? { underline: true as const } : {}),
-    ...(raw.align === "center" || raw.align === "right" ? { align: raw.align } : {}),
-    ...(lh !== LINE_HEIGHT.default ? { lineHeight: lh } : {}),
+    ...(raw.bold === true && { bold: true as const }),
+    ...(raw.italic === true && { italic: true as const }),
+    ...(raw.underline === true && { underline: true as const }),
+    ...((raw.align === "center" || raw.align === "right") && { align: raw.align }),
+    ...(lh !== LINE_HEIGHT.default && { lineHeight: lh }),
   };
 }
 // A picture on the page: a file attached to the page (`file`) or one of the
@@ -176,8 +176,8 @@ export function cleanItem(raw: unknown): InkItem | null {
       points.push(round2(clamp(x, -1e5, 1e5)), round2(clamp(y, -1e5, 1e5)), round2(clamp(p, 0, 1)));
     }
     if (!points.length) return null;
-    const shape = item.type === "pen" ? cleanShape(item.shape) : undefined;
-    return { id, type: item.type, color, width: round2(clamp(item.width, 0.1, 200)), points, ...(shape ? { shape } : {}), ...withRec(item) };
+    const figure = item.type === "pen" ? cleanShape(item.shape) : undefined;
+    return { id, type: item.type, color, width: round2(clamp(item.width, 0.1, 200)), points, ...(!!figure && { shape: figure }), ...withRec(item) };
   }
   if (item.type === "text") {
     if (typeof item.text !== "string" || !item.text.trim() || !finite(item.x) || !finite(item.y) || !finite(item.size)) return null;
@@ -189,9 +189,9 @@ export function cleanItem(raw: unknown): InkItem | null {
       x: round2(clamp(item.x, -1e5, 1e5)),
       y: round2(clamp(item.y, -1e5, 1e5)),
       text: item.text.slice(0, INK_LIMITS.textLength),
-      ...(isInkFont(item.font) ? { font: item.font } : {}),
+      ...(isInkFont(item.font) && { font: item.font }),
       ...cleanTextLook(item),
-      ...(finite(item.rotation) && normalRotation(item.rotation) ? { rotation: normalRotation(item.rotation) } : {}),
+      ...(finite(item.rotation) && !!normalRotation(item.rotation) && { rotation: normalRotation(item.rotation) }),
       ...withRec(item),
     };
   }
@@ -297,7 +297,7 @@ export function mapInkFiles(doc: InkDoc, map: (file: string) => string | null | 
       // The PDF a region came from: the copy's, or no caption.
       const { source, ...rest } = item;
       const pdf = source ? map(source.file) : null;
-      return [{ ...rest, file, ...(source && pdf ? { source: { ...source, file: pdf } } : {}) }];
+      return [{ ...rest, file, ...(!!source && !!pdf && { source: { ...source, file: pdf } }) }];
     });
     if (items.length) pages[key] = items;
   }

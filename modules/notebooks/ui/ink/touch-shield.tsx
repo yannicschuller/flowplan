@@ -17,7 +17,10 @@
 // no longer be cancelled – does not carry it on under the pen.
 // Placed through CSS variables on the shield (as the outline popover does);
 // modals stay above it.
-import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
+import { isFunction } from "@tiptap/core";
+import { useLiveRef } from "@/modules/ui/ui/use-live-ref";
+import { useRef, useState, type RefObject } from "react";
+import { useLayoutSync, useSubscription } from "@/modules/ui/ui/effects";
 import { createPortal } from "react-dom";
 import { Check } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
@@ -49,17 +52,12 @@ export function InkTouchShield({ block: blockRef, onDone }: { block: RefObject<H
   const shield = useRef<HTMLDivElement>(null);
   const [hint] = useState(() => !hinted);
   const [mounted, setMounted] = useState(false);
-  useEffect(() => {
-    hinted = true;
-    setMounted(true);
-  }, []);
   const press = useRef<{ at: number; palm: boolean } | null>(null);
-  const done = useRef(onDone);
-  done.current = onDone;
+  const done = useLiveRef(onDone);
 
   // The hole follows the block: scrolling inside it, its height, the
   // toolbar wrapping, menus opening, the window turning.
-  useLayoutEffect(() => {
+  useLayoutSync(() => {
     const root = shield.current,
       block = blockRef.current;
     if (!mounted || !root || !block) return;
@@ -122,16 +120,19 @@ export function InkTouchShield({ block: blockRef, onDone }: { block: RefObject<H
   // scrolling (two fingers, page-scroll.ts scrollPageBy), the wheel and the
   // keys move it. Drags anywhere else that the panels did not get (a touch
   // that began before the shield) are cancelled while they still can be.
-  useEffect(() => {
-    const root = shield.current,
-      block = blockRef.current;
-    if (!mounted || !root || !block) return;
+  useSubscription(() => {
+    hinted = true;
+    setMounted(true);
+    const block = blockRef.current;
+    if (!block) return () => {};
     let ownUntil = 0;
-    const away = () => root.classList.contains("is-away");
+    const away = () => shield.current?.classList.contains("is-away") ?? true;
     const release = holdPage(scrollerOf(block), () => away() || Date.now() < ownUntil);
-    const own = () => void (ownUntil = Date.now() + OWN_SCROLL);
+    const own = () => {
+      ownUntil = Date.now() + OWN_SCROLL;
+    };
     const move = (event: TouchEvent) => {
-      if (!event.cancelable || away() || (event.target as Element | null)?.closest?.(OWN_SCROLLERS)) return;
+      if (!event.cancelable || away() || (event.target instanceof Element && event.target.closest(OWN_SCROLLERS))) return;
       event.preventDefault();
     };
     window.addEventListener("wheel", own, { capture: true, passive: true });
@@ -143,17 +144,17 @@ export function InkTouchShield({ block: blockRef, onDone }: { block: RefObject<H
       window.removeEventListener("keydown", own, true);
       document.removeEventListener("touchmove", move, { capture: true });
     };
-  }, [mounted, blockRef]);
+  }, [blockRef]);
 
   // The pill's Done is the way out while the block's own Done is out of
   // sight (scrolled away, under the top bar); with that one on screen there
   // is only one Done. Escape works either way.
-  useEffect(() => {
+  useSubscription(() => {
     const root = shield.current,
       button = blockRef.current?.querySelector(".ink-done");
-    if (!mounted || !root) return;
+    if (!mounted || !root) return () => {};
     root.classList.toggle("is-done-hidden", !!button);
-    if (!button || typeof IntersectionObserver !== "function") return;
+    if (!button || !isFunction(globalThis.IntersectionObserver)) return () => {};
     // What the top bar covers does not count as seen.
     const bar = document.querySelector(".topbar")?.getBoundingClientRect();
     const covered = bar && bar.top <= 0 ? Math.max(0, Math.round(bar.bottom)) : 0;
@@ -172,9 +173,9 @@ export function InkTouchShield({ block: blockRef, onDone }: { block: RefObject<H
   // the long-press callout (touchstart cancelled, so not passive – which
   // React's own touch handlers are). Pens and fingers stay put; a mouse
   // ends drawing.
-  useEffect(() => {
+  useSubscription(() => {
     const root = shield.current;
-    if (!mounted || !root) return;
+    if (!mounted || !root) return () => {};
     const panels = [...root.querySelectorAll<HTMLElement>(".ink-shield-panel")];
     const cancel = (event: Event) => {
       if (root.classList.contains("is-away")) return;
@@ -184,7 +185,7 @@ export function InkTouchShield({ block: blockRef, onDone }: { block: RefObject<H
     const pointer = (event: PointerEvent) => {
       if (root.classList.contains("is-away")) return;
       cancel(event);
-      if (event.pointerType === "mouse" && event.button === 0) done.current();
+      if (event.pointerType === "mouse" && event.button === 0) done.current?.();
     };
     const types = ["touchstart", "touchmove", "touchend", "mousedown", "click", "dblclick", "contextmenu", "wheel", "gesturestart", "dragstart"];
     for (const panel of panels) {
@@ -201,7 +202,7 @@ export function InkTouchShield({ block: blockRef, onDone }: { block: RefObject<H
         for (const type of types) panel.removeEventListener(type, cancel);
       }
     };
-  }, [mounted]);
+  }, [mounted, done]);
 
   if (!mounted) return null;
   return createPortal(
@@ -211,7 +212,7 @@ export function InkTouchShield({ block: blockRef, onDone }: { block: RefObject<H
       <div className="ink-shield-panel is-right" />
       <div className="ink-shield-panel is-bottom" />
       <div className="ink-shield-pill">
-        {hint && <span className="ink-shield-hint p-[theme(--spacing-fixed-6)_theme(--spacing-fixed-12)] rounded-[var(--radius-control)] [background:var(--bg)] text-secondary-text [box-shadow:0_theme(--spacing-fixed-2)_theme(--spacing-fixed-8)_#0002] min-w-[0] [font-size:var(--text-md)] whitespace-nowrap overflow-hidden text-ellipsis">{t("Berührungen außerhalb der Zeichnung werden ignoriert", "Touches outside the drawing are ignored")}</span>}
+        {hint && <span className="ink-shield-hint p-[theme(--spacing-fixed-6)_theme(--spacing-fixed-12)] rounded-control [background:var(--bg)] text-secondary-text [box-shadow:theme(--ink-shield-hint-shadow)] min-w-[0] [font-size:var(--text-md)] whitespace-nowrap overflow-hidden text-ellipsis">{t("Berührungen außerhalb der Zeichnung werden ignoriert", "Touches outside the drawing are ignored")}</span>}
         <button
           type="button"
           className="ink-shield-done items-center h-fixed-40 [font-weight:600] pointer-events-auto touch-manipulation [user-select:none]"
@@ -224,7 +225,7 @@ export function InkTouchShield({ block: blockRef, onDone }: { block: RefObject<H
             const p = press.current;
             press.current = null;
             if (p && (p.palm || e.timeStamp - p.at > LONG_PRESS)) return;
-            done.current();
+            onDone();
           }}
         >
           <Check size={16} />

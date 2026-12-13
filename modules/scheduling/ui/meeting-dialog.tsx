@@ -47,12 +47,10 @@ export function MeetingDialog({ ctx, meeting, onClose, onSaved }: { ctx: Meeting
         duration: time.duration,
         ...invitees,
         remindMin: remind,
-        ...(poll ? {} : { start: time.start }),
-        ...(!poll && changed ? { rule } : {}),
+        ...(!poll && { start: time.start }),
+        ...(!poll && changed && { rule }),
       });
       onSaved(meeting.id);
-    } catch (e) {
-      reportError(e);
     } finally {
       setBusy(false);
     }
@@ -71,7 +69,7 @@ export function MeetingDialog({ ctx, meeting, onClose, onSaved }: { ctx: Meeting
         className="flex flex-col gap-4 [--meeting-pad:var(--modal-pad,1.4375rem)] at-sheet:min-h-[calc(100%-4rem)] at-sheet:[--meeting-pad:1.25rem] at-sheet:[&>:not(:first-child)_:is(input,select,textarea)]:text-[1rem]"
         onSubmit={(e) => {
           e.preventDefault();
-          if (valid) void save();
+          if (valid && !busy) save().catch(reportError);
         }}
       >
         <input

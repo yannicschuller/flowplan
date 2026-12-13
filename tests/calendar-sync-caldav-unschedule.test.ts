@@ -8,6 +8,7 @@ import { join } from "node:path";
 import { randomBytes } from "node:crypto";
 import type { Identity } from "../modules/shared/types";
 import { CalDavMock } from "./caldav-server-mock";
+import { createdResult } from "./helpers/created-result";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-calendar-unschedule-"));
 process.env.APP_URL = "https://flowplan.test";
@@ -27,9 +28,9 @@ async function user(name: string): Promise<Identity> {
 const owner = await user("owner");
 const wid = await createWorkspace(owner.id, "Unschedule"),
   boot = await bootstrap(owner, wid);
-const act = async (body: Record<string, unknown>): Promise<any> => await command(owner, body);
+const act = async <Input extends { action: string }>(body: Input): Promise<any> => await command(owner, body);
 async function tasksDatabase(title: string) {
-  const pageId = (await act({ action: "page.create", workspaceId: wid, spaceId: boot.spaces[0].id, kind: "database", title })).id as string;
+  const pageId = createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: boot.spaces[0].id, kind: "database", title })).id;
   await act({
     action: "database.update",
     pageId,
@@ -60,12 +61,12 @@ async function setup(title: string) {
   const cal = `cal${randomBytes(3).toString("hex")}`;
   mock.addCalendar(cal, { name: title });
   const day = soon(5);
-  const rid = (await act({ action: "row.create", pageId, cells: { title: "Carnation", start: `${day}T08:00Z`, end: `${day}T09:00Z` } })).id as string;
-  const mapping = (await act({ action: "calendarSync.map", connectionId, pageId, viewId: "cal", calendarId: mock.calendarUrl(cal), calendarName: title })).id as string;
+  const rid = createdResult(await act({ action: "row.create", pageId, cells: { title: "Carnation", start: `${day}T08:00Z`, end: `${day}T09:00Z` } })).id;
+  const mapping = createdResult(await act({ action: "calendarSync.map", connectionId, pageId, viewId: "cal", calendarId: mock.calendarUrl(cal), calendarName: title })).id;
   const result = await sync.syncCalendarMapping(mapping);
   assert.equal(result.pushed, 1);
   const file = fileOf((await one<{ event_id: string }>("SELECT event_id FROM calendar_sync_items WHERE row_id=?", rid))!.event_id);
-  const update = async (cells: Record<string, unknown>) => await act({ action: "row.update", pageId, rowId: rid, version: await version(rid), cells });
+  const update = async (cells: { start: string; end: string }) => await act({ action: "row.update", pageId, rowId: rid, version: await version(rid), cells });
   const lastError = async () => (await sync.calendarSyncStatus(owner, pageId)).mappings[0].lastError;
   return { pageId, cal, day, rid, mapping, file, update, lastError, event: () => mock.event(cal, file) };
 }

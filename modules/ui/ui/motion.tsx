@@ -4,6 +4,35 @@
 // cross-fade between two states of a small label.
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { DURATION, EASE_OUT, motionAllowed, prefersReducedMotion } from "@/modules/ui/motion";
+import { useLayoutSync } from "./effects";
+
+function animateCollapse(el: HTMLDivElement, open: boolean, onClosed: () => void) {
+  const height = open ? el.scrollHeight : el.offsetHeight;
+  const expanded = { height: `${height}px`, opacity: 1 };
+  const collapsed = { height: "0px", opacity: 0 };
+  const overflow = el.style.overflow;
+  el.style.overflow = "clip";
+  const animation = el.animate(open ? [collapsed, expanded] : [expanded, collapsed], {
+    duration: DURATION.base,
+    easing: EASE_OUT,
+    fill: open ? "none" : "forwards",
+  });
+  let active = true;
+  const settle = () => {
+    if (!active) return;
+    active = false;
+    el.style.overflow = overflow;
+    if (!open) onClosed();
+  };
+  animation.finished.then(settle, settle);
+  return () => {
+    if (active) {
+      active = false;
+      el.style.overflow = overflow;
+    }
+    animation.cancel();
+  };
+}
 
 /**
  * Children that unfold and fold (height and opacity) instead of appearing
@@ -26,46 +55,19 @@ export function Collapse({
   const [was, setWas] = useState(open);
   if (was !== open) {
     setWas(open);
-    setClosing(!open && motionAllowed());
+    setClosing(!open && motionAllowed() && !!window.Element.prototype.animate);
   }
   // The state the last run of the effect saw: only a real change animates,
   // not the first render nor a replay of the effect (Strict Mode, a subtree
   // shown again) while nothing changed.
   const shown = useRef<boolean | null>(null);
-  useLayoutEffect(() => {
+  useLayoutSync(() => {
     const before = shown.current;
     shown.current = open;
     if (before === null || (before === open && !closing)) return;
     const el = ref.current;
-    if (!el || typeof el.animate !== "function") return;
-    if (open) {
-      if (!motionAllowed()) return;
-      const height = el.scrollHeight;
-      el.style.overflow = "clip";
-      el.animate(
-        [
-          { height: "0px", opacity: 0 },
-          { height: `${height}px`, opacity: 1 },
-        ],
-        { duration: DURATION.base, easing: EASE_OUT },
-      )
-        .finished.catch(() => {})
-        .then(() => (el.style.overflow = ""));
-    } else if (closing) {
-      el.style.overflow = "clip";
-      const animation = el.animate(
-        [
-          { height: `${el.offsetHeight}px`, opacity: 1 },
-          { height: "0px", opacity: 0 },
-        ],
-        { duration: DURATION.base, easing: EASE_OUT, fill: "forwards" },
-      );
-      animation.finished.then(
-        () => setClosing(false),
-        () => {},
-      );
-      return () => animation.cancel();
-    }
+    if (!el?.animate || (open && !motionAllowed())) return;
+    return animateCollapse(el, open, () => setClosing(false));
   }, [open, closing]);
   if (!open && !closing) return null;
   return (

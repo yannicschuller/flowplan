@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { createdResult } from "../helpers/created-result";
 
 // "KI: Titel erzeugen" (#845) in the workflow editor: added from the
 // palette behind a manual trigger, set to a page from a placeholder, the
@@ -20,13 +21,13 @@ test("the title node: added from the palette, its settings checked and saved wit
   page.on("pageerror", (e) => errors.push(e.message));
   await page.request.post("/api/auth/demo", { headers: { origin } });
   const boot = await (await page.request.get("/api/bootstrap")).json();
-  const command = async (data: Record<string, unknown>) => {
+  const command = async <Input extends { action: string }>(data: Input) => {
     const response = await page.request.post("/api/command", { headers: { origin }, data });
     expect(response.ok(), await response.text()).toBe(true);
     return response.json();
   };
   const where = { workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id };
-  const workflow = (await command({ action: "page.create", ...where, title: "Seiten benennen", kind: "workflow" })).id as string;
+  const workflow = createdResult(await command({ action: "page.create", ...where, title: "Seiten benennen", kind: "workflow" })).id;
   const start = { id: "n_start001", type: "trigger.manual", typeVersion: 1, label: "Start", note: "", position: { x: 0, y: 0 }, disabled: false, config: { inputs: [{ name: "seite", type: "text", required: true }] } };
   await command({ action: "workflow.draft", pageId: workflow, graph: { nodes: [start], edges: [] } });
   await open(page, workflow);

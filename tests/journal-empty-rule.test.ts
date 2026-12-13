@@ -5,12 +5,14 @@
 // the journal, a workflow ("An Journaltag anhängen"), the day picker. Here
 // the reporter's journals – a template, carried tasks, days made without
 // anyone opening them – and a set of variants on which both must agree.
+import type { JournalOptions } from "../modules/document-model/journal-options";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Identity, Page } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-journal-empty-rule-"));
 const { id, run, one, all } = await import("../modules/platform/db");
@@ -23,12 +25,12 @@ const { emptyJournalDays } = await import("../modules/journal/journal-days");
 async function account(name: string): Promise<Identity> {
   const uid = id();
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${name}@test.invalid`);
-  return { id: uid, name, email: `${name}@test.invalid`, groups: [], isAdmin: false, disabled: 0, created_at: "" } as Identity;
+  return { id: uid, name, email: `${name}@test.invalid`, groups: [], isAdmin: false, disabled: 0, created_at: "" };
 }
 const lena = await account("Lena");
 const wid = await createWorkspace(lena.id, "Tagebuch");
 const space = (await bootstrap(lena, wid)).spaces[0].id;
-const act = async (body: Record<string, unknown>): Promise<any> => await command(lena, { workspaceId: wid, ...body });
+const act = async <Input extends { action: string }>(body: Input): Promise<any> => await command(lena, { workspaceId: wid, ...body });
 const BERLIN = "Europe/Berlin";
 
 const pageOf = async (pid: string) => (await one<Page>("SELECT * FROM pages WHERE id=?", pid))!;
@@ -54,16 +56,16 @@ const searched = async (jid: string, today: string) => (await emptyJournalDays(l
 const kept = async (jid: string) =>
   (await all<Page>("SELECT * FROM pages WHERE parent_id=? AND journal_date IS NOT NULL AND deleted_at IS NULL ORDER BY journal_date", jid)).map((d) => d.journal_date);
 let n = 0;
-async function journal(template = "", options: Record<string, unknown> = {}) {
-  const jid = (await act({ action: "page.create", spaceId: space, title: `Journal ${++n}`, kind: "journal" })).id as string;
+async function journal(template = "", options: Partial<JournalOptions> = {}) {
+  const jid = createdResult(await act({ action: "page.create", spaceId: space, title: `Journal ${++n}`, kind: "journal" })).id;
   if (template || Object.keys(options).length)
-    await act({ action: "journal.settings", pageId: jid, ...(template ? { template } : {}), ...(Object.keys(options).length ? { options } : {}) });
+    await act({ action: "journal.settings", pageId: jid, ...(!!template && { template }), ...(Object.keys(options).length > 0 && { options }) });
   return jid;
 }
 // A task in an ordinary page, ticked off by Lena at `iso`.
 async function tickedElsewhere(iso: string) {
   const text = `Woanders erledigt ${++n}`;
-  const pid = (await act({ action: "page.create", spaceId: space, title: `Notizen ${n}`, kind: "document" })).id as string;
+  const pid = createdResult(await act({ action: "page.create", spaceId: space, title: `Notizen ${n}`, kind: "document" })).id;
   await sync(pid, list(item(text)));
   await sync(pid, list(item(text, true)));
   await run("UPDATE task_done_log SET at=? WHERE page_id=?", Date.parse(iso), pid);
@@ -170,7 +172,7 @@ test("switching it on later keeps a done-that-day day the search had listed; off
 
 // ---- Both ways, one rule ----
 
-type Variant = { name: string; template?: string; options?: Record<string, unknown>; set: (day: string, jid: string, date: string) => Promise<void>; empty: boolean };
+type Variant = { name: string; template?: string; options?: Partial<JournalOptions>; set: (day: string, jid: string, date: string) => Promise<void>; empty: boolean };
 const variants: Variant[] = [
   { name: "nothing at all", set: async () => {}, empty: true },
   { name: "the template only", template: TEMPLATE, set: async () => {}, empty: true },
@@ -180,15 +182,15 @@ const variants: Variant[] = [
   { name: "only a task that is copied on", options: { carry: "copy" }, set: async (day) => await sync(day, list(item("Kopiert"))), empty: false },
   { name: "text", template: TEMPLATE, set: async (day) => await sync(day, `${TEMPLATE}<p>Ein Satz</p>`), empty: false },
   { name: "a template task ticked off", template: TEMPLATE, set: async (day) => await sync(day, TEMPLATE.replace(item("Meditieren"), item("Meditieren", true))), empty: false },
-  { name: "a tracker value", set: async (day) => void (await act({ action: "journal.entry", pageId: day, entry: { values: { mood: 3 } } })), empty: false },
-  { name: "a comment", set: async (day) => void (await run("INSERT INTO comments(id,page_id,author_id,body) VALUES(?,?,?,?)", id(), day, lena.id, "Notiz")), empty: false },
-  { name: "a new title", set: async (day) => void (await run("UPDATE pages SET title='Urlaub' WHERE id=?", day)), empty: false },
-  { name: "a title in other capitals", set: async (day) => void (await run("UPDATE pages SET title=lower(title) WHERE id=?", day)), empty: true },
-  { name: "a favourite", set: async (day) => void (await run("INSERT INTO favorites(user_id,page_id) VALUES(?,?)", lena.id, day)), empty: false },
+  { name: "a tracker value", set: async (day) => { await act({ action: "journal.entry", pageId: day, entry: { values: { mood: 3 } } }); }, empty: false },
+  { name: "a comment", set: async (day) => { await run("INSERT INTO comments(id,page_id,author_id,body) VALUES(?,?,?,?)", id(), day, lena.id, "Notiz"); }, empty: false },
+  { name: "a new title", set: async (day) => { await run("UPDATE pages SET title='Urlaub' WHERE id=?", day); }, empty: false },
+  { name: "a title in other capitals", set: async (day) => { await run("UPDATE pages SET title=lower(title) WHERE id=?", day); }, empty: true },
+  { name: "a favourite", set: async (day) => { await run("INSERT INTO favorites(user_id,page_id) VALUES(?,?)", lena.id, day); }, empty: false },
   {
     name: "a link from another page",
     set: async (day) => {
-      const pid = (await act({ action: "page.create", spaceId: space, title: `Verweis ${++n}`, kind: "document" })).id as string;
+      const pid = createdResult(await act({ action: "page.create", spaceId: space, title: `Verweis ${++n}`, kind: "document" })).id;
       await sync(pid, `<p><a href="/#page=${day}">Der Tag</a></p>`);
     },
     empty: false,
@@ -208,7 +210,7 @@ const variants: Variant[] = [
 ];
 // A record (a row of some page of the workspace), with a document of its own when given.
 async function record(input: { cells?: string; content?: string; document?: string }) {
-  const pid = (await act({ action: "page.create", spaceId: space, title: `Sammlung ${++n}`, kind: "document" })).id as string;
+  const pid = createdResult(await act({ action: "page.create", spaceId: space, title: `Sammlung ${++n}`, kind: "document" })).id;
   const rid = id();
   await run("INSERT INTO rows(id,page_id,cells,content) VALUES(?,?,?,?)", rid, pid, input.cells ?? "{}", input.content ?? "");
   if (input.document)

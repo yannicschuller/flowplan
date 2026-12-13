@@ -27,12 +27,11 @@ async function setUp(page: Page) {
       localStorage.setItem("flowplan-app-promo", "1");
     } catch {}
     // The app's web view (flowplan-app, src/bridge-script.ts).
-    const w = window as unknown as Record<string, unknown>;
-    w.ReactNativeWebView = { postMessage: () => {} };
-    w.FlowplanApp = { platform: "ios", version: "1.1.13", refresh: () => {}, haptic: () => {}, backState: () => {}, openSettings: () => {} };
+    Object.assign(window, { ReactNativeWebView: { postMessage: () => {} } });
+    Object.assign(window, { FlowplanApp: { platform: "ios", version: "1.1.13", refresh: () => {}, haptic: () => {}, backState: () => {}, openSettings: () => {} } });
   });
   const boot = await (await page.request.get("/api/bootstrap")).json();
-  const command = async (data: Record<string, unknown>) => {
+  const command = async <Input extends { action: string }>(data: Input) => {
     const response = await page.request.post("/api/command", { headers: { origin }, data });
     expect(response.ok(), await response.text()).toBe(true);
     return response.json();
@@ -81,7 +80,7 @@ type Frame = {
 function record(page: Page, titles: string[]) {
   return page.evaluate((titles) => {
     const frames: Frame[] = [];
-    (window as unknown as { __frames: Frame[] }).__frames = frames;
+    Object.assign(window, { __frames: frames });
     const t0 = performance.now();
     const snap = () => {
       const drawer = document.querySelector(".app-shell > .sidebar")!;
@@ -115,7 +114,11 @@ function record(page: Page, titles: string[]) {
     requestAnimationFrame(snap);
   }, titles);
 }
-const frames = (page: Page) => page.evaluate(() => (window as unknown as { __frames: Frame[] }).__frames.slice());
+const frames = (page: Page) => page.evaluate(() => {
+  const w: Window & { __frames?: Frame[] } = window;
+  if (w.__frames === undefined) throw new Error("Missing __frames");
+  return w.__frames.slice();
+});
 
 const touch = (cdp: CDPSession, type: "touchStart" | "touchEnd", at?: { x: number; y: number }) =>
   cdp.send("Input.dispatchTouchEvent", { type, touchPoints: at ? [{ x: at.x, y: at.y, id: 1 }] : [] });

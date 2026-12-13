@@ -13,7 +13,7 @@ async function setup(page: Page, title: string, initial: Record<string, unknown>
   await page.request.post("/api/auth/demo", { headers: { origin } });
   await page.request.post("/api/command", { headers: { origin }, data: { action: "profile.onboarded" } });
   const boot = await (await page.request.get("/api/bootstrap")).json();
-  const command = async (data: Record<string, unknown>) => {
+  const command = async <Input extends { action: string }>(data: Input) => {
     const response = await page.request.post("/api/command", { headers: { origin }, data });
     expect(response.ok(), await response.text()).toBe(true);
     return response.json();
@@ -295,7 +295,7 @@ test("a phone: the record's select opens without the keyboard and stays open whe
   // search, and the list stays.
   await search.tap();
   await expect(search).toBeFocused();
-  await search.evaluate((el) => (el as HTMLInputElement).blur());
+  await search.evaluate((el) => el.blur());
   await page.waitForTimeout(300);
   await expect(search).not.toBeFocused();
   await expect(list).toBeVisible();
@@ -355,7 +355,8 @@ for (const mode of ["ios", "resize"] as const)
         });
         Object.defineProperty(window, "visualViewport", { configurable: true, get: () => fake });
         const inner = Object.getOwnPropertyDescriptor(window, "innerHeight")!.get!;
-        (window as unknown as { __keyboard: (height: number, offsetTop: number) => void }).__keyboard = (height, offsetTop) => {
+        const w: Window & { __keyboard?: (height: number, offsetTop: number) => void } = window;
+        w.__keyboard = (height, offsetTop) => {
           const full = inner.call(window);
           state.height = full - height;
           state.offsetTop = offsetTop;
@@ -382,7 +383,11 @@ for (const mode of ["ios", "resize"] as const)
       // keyboard with some room (here at most 186 px, iOS 26's figure).
       const box = (await search.boundingBox())!;
       const move = Math.max(0, Math.min(186, Math.ceil(box.y + box.height + 120 - (height - KEYBOARD))));
-      await page.evaluate(([h, o]) => (window as unknown as { __keyboard: (h: number, o: number) => void }).__keyboard(h, o), [KEYBOARD, move]);
+      await page.evaluate(([h, o]) => {
+        const w: Window & { __keyboard?: (h: number, o: number) => void } = window;
+        if (w.__keyboard === undefined) throw new Error("Missing __keyboard");
+        return w.__keyboard(h, o);
+      }, [KEYBOARD, move]);
     } else {
       await page.setViewportSize({ width, height: height - KEYBOARD });
       await page.evaluate((short) => {

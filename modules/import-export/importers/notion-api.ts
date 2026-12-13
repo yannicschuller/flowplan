@@ -23,6 +23,7 @@
 // external files stay links.
 import { personCell } from "@/modules/database-model/person-values";
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { z } from "zod";
 import { randomUUID } from "node:crypto";
 import { resolve } from "node:path";
 import { HttpError } from "@/modules/platform/http-error";
@@ -30,13 +31,12 @@ import { safeFetch } from "@/modules/platform/safe-fetch";
 import { jobProgress } from "@/modules/platform/background-jobs";
 import { ct } from "@/modules/platform/content-locale";
 import { escapeInline } from "@/modules/shared/inline-markdown";
-import { calloutIcon } from "@/modules/document-model/callout-types";
-import { CALLOUT_COLORS } from "@/modules/document-model/callout-types";
+import { calloutIcon, CALLOUT_COLORS } from "@/modules/document-model/callout-types";
 import { codeBlockHtml, esc, fileRef, pageRef } from "./html";
 import { colored, notionColorName, notionOptionColor } from "./notion-html";
-import { notionFormula, notionType, ROLLUP_FUNCTIONS } from "./notion-props";
+import { notionFormula, ROLLUP_FUNCTIONS } from "./notion-props";
 import { importReport, MAX_IMPORT_ROWS, maxImportPages, type ImportFile, type ImportPage, type ImportReport, type ImportTree, type ReportKind } from "./types";
-import type { Field, View } from "@/modules/shared/types";
+import type { Field } from "@/modules/shared/types";
 
 export const NOTION_API = "https://api.notion.com/v1";
 export const NOTION_VERSION = "2022-06-28";
@@ -60,17 +60,38 @@ const MAX_DEPTH = 30;
 
 // An internal integration token: "ntn_…" (current) or "secret_…" (older).
 export const NOTION_TOKEN = /^(?:ntn_|secret_)[A-Za-z0-9_-]{20,200}$/;
-export function checkNotionToken(token: unknown): string {
-  if (typeof token !== "string" || !NOTION_TOKEN.test(token.trim()))
+const notionToken = z.string().trim().regex(NOTION_TOKEN);
+export function checkNotionToken(input: Parameters<typeof notionToken.safeParse>[0]): string {
+  const token = notionToken.safeParse(input);
+  if (!token.success)
     throw new HttpError(400, "Das sieht nicht nach einem Notion-Integrations-Token aus (es beginnt mit „ntn_“ oder „secret_“).");
-  return token.trim();
+  return token.data;
 }
 
 // Test hooks only: the mock server's address, no waiting. Not reachable
 // through any request or setting.
 export type NotionClientOptions = { base?: string; minIntervalMs?: number; sleep?: (ms: number) => Promise<void> };
 
-type Json = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
+type Value = z.JSONType | undefined;
+type Fields = Record<string, z.JSONType>;
+type NotionItem = Fields & { created_time?: string; last_edited_time?: string };
+const isText = (value: Value): value is string => z.util.getParsedType(value) === "string";
+const isNumber = (value: Value): value is number => z.util.getParsedType(value) === "number";
+const fields = (value: Value): Fields => z.util.isObject(value) ? value : {};
+function entry(value: z.JSONType) {
+  if (value === null) throw new TypeError("Missing Notion item");
+  return fields(value);
+}
+function repeated(value: Value): z.JSONType[] {
+  if (!value) return [];
+  if (!Array.isArray(value)) throw new TypeError("Expected a Notion array");
+  return value;
+}
+function colorName(value: Value) {
+  if (!value) return null;
+  if (!isText(value)) throw new TypeError("Invalid Notion color");
+  return value;
+}
 
 // 403/404: not shared with the integration (callers skip it).
 export class NotionMissing extends Error {}
@@ -90,12 +111,12 @@ export class NotionRequestFailed extends Error {
     return this.status === 0 || this.status === 429 || this.status >= 500;
   }
 }
-const notionCode = (data: Json) => (typeof data.code === "string" && /^[a-z_]{1,40}$/.test(data.code) ? data.code : "");
+const notionCode = (data: Fields) => (isText(data.code) && /^[a-z_]{1,40}$/.test(data.code) ? data.code : "");
 const UNREACHABLE = "Notion ist gerade nicht erreichbar. Bitte versuche es später erneut.";
 
 // Options of one request: `shrink` gives the body with a smaller page
 // size when Notion answers 502/504 (null when there is none).
-type CallOptions = { shrink?: () => unknown | null };
+type CallOptions<Body> = { shrink?: () => Body | null };
 
 export function notionClient(token: string, options: NotionClientOptions = {}) {
   const base = (options.base || NOTION_API).replace(/\/$/, "");
@@ -106,7 +127,7 @@ export function notionClient(token: string, options: NotionClientOptions = {}) {
   let requests = 0;
   let outage = 0;
   const backoff = (attempt: number) => Math.min(MAX_BACKOFF_MS, Math.round(1000 * 2 ** attempt * (0.8 + 0.4 * Math.random())));
-  const retryAfter = (value: unknown) => {
+  const retryAfter = (value: string | undefined) => {
     const after = Number(value);
     return Math.min(MAX_RETRY_AFTER_S, Number.isFinite(after) && after > 0 ? after : 1) * 1000;
   };
@@ -115,7 +136,8 @@ export function notionClient(token: string, options: NotionClientOptions = {}) {
     if (error.passing && ++outage >= MAX_OUTAGE) return new HttpError(502, UNREACHABLE, { service: "notion", host: "api.notion.com" });
     return error;
   };
-  async function call(method: "GET" | "POST", path: string, body?: unknown, callOptions: CallOptions = {}): Promise<Json> {
+  async function call<Body, Smaller>(method: "GET" | "POST", path: string, initial?: Body, callOptions: CallOptions<Smaller> = {}) {
+    let body: Body | Smaller | undefined = initial;
     let waited = 0;
     for (let attempt = 0; ; attempt++) {
       const wait = last + interval - Date.now();
@@ -138,7 +160,7 @@ export function notionClient(token: string, options: NotionClientOptions = {}) {
             "notion-version": NOTION_VERSION,
             "content-type": "application/json",
           },
-          ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
+          ...(body !== undefined && { body: JSON.stringify(body) }),
           accept: "application/json",
           maxBytes: 20_000_000,
           timeout: 30_000,
@@ -151,7 +173,7 @@ export function notionClient(token: string, options: NotionClientOptions = {}) {
       }
       const status = response.status;
       if (status === 401) throw new HttpError(400, "Notion hat das Integrations-Token abgelehnt. Bitte prüfe es und versuche es erneut.");
-      let data: Json = {};
+      let data: NotionItem = {};
       try {
         data = JSON.parse(response.body || "{}");
       } catch {}
@@ -181,11 +203,11 @@ export function notionClient(token: string, options: NotionClientOptions = {}) {
     }
   }
   // All results of a paginated list (start_cursor / next_cursor), at most `max`.
-  async function* list(method: "GET" | "POST", path: string, body: Json = {}, max = Infinity) {
+  async function* list<T extends object>(method: "GET" | "POST", path: string, body?: T, max = Infinity) {
     let cursor: string | undefined;
     let count = 0;
     let size = 0;
-    const post = () => ({ ...body, page_size: PAGE_SIZES[size], ...(cursor ? { start_cursor: cursor } : {}) });
+    const post = () => ({ ...body, page_size: PAGE_SIZES[size], ...(!!cursor && { start_cursor: cursor }) });
     // Database queries and the search: smaller pages on 502/504.
     const shrink = () => (size + 1 < PAGE_SIZES.length ? (size++, post()) : null);
     do {
@@ -193,11 +215,11 @@ export function notionClient(token: string, options: NotionClientOptions = {}) {
         method === "GET"
           ? await call("GET", `${path}${path.includes("?") ? "&" : "?"}page_size=100${cursor ? `&start_cursor=${encodeURIComponent(cursor)}` : ""}`)
           : await call("POST", path, post(), { shrink });
-      for (const item of (page.results as Json[]) || []) {
+      for (const item of isText(page.results) ? page.results : repeated(page.results)) {
         if (count++ >= max) return;
         yield item;
       }
-      cursor = page.has_more && typeof page.next_cursor === "string" ? page.next_cursor : undefined;
+      cursor = page.has_more && isText(page.next_cursor) ? page.next_cursor : undefined;
     } while (cursor);
   }
   // A file Notion hosts (an S3 address valid for an hour): only from its
@@ -219,7 +241,7 @@ export function notionClient(token: string, options: NotionClientOptions = {}) {
         if (file.status >= 200 && file.status < 300) return { data: file.data, mime: file.type.split(";")[0].trim().toLowerCase() };
         status = file.status;
       } catch (error) {
-        if (/zu groß/.test(String((error as Error).message))) return { error: "size" as const };
+        if (z.util.isObject(error) && /zu groß/.test(String(error.message))) return { error: "size" as const };
       }
       if ((status === 0 || status >= 500) && attempt < 2) {
         await sleep(backoff(attempt));
@@ -233,37 +255,46 @@ export function notionClient(token: string, options: NotionClientOptions = {}) {
 export type NotionClient = ReturnType<typeof notionClient>;
 const NOTION_FILE_HOSTS = /(^|\.)(amazonaws\.com|notion\.so|notion\.site|notion-static\.com|notionusercontent\.com)$/i;
 
-const bareId = (id: unknown) => (typeof id === "string" ? id.replaceAll("-", "").toLowerCase() : "");
-const plain = (rich: unknown) => (Array.isArray(rich) ? rich.map((r: Json) => String(r?.plain_text ?? "")).join("") : "");
-const titleOf = (object: Json) => {
+const bareId = (id: Value) => (isText(id) ? id.replaceAll("-", "").toLowerCase() : "");
+const plain = (rich: Value) => (Array.isArray(rich) ? rich.map((r) => String(fields(r).plain_text ?? "")).join("") : "");
+const titleOf = (object: Fields) => {
   if (object.object === "database") return plain(object.title).trim();
-  for (const value of Object.values((object.properties || {}) as Record<string, Json>)) if (value?.type === "title") return plain(value.title).trim();
+  for (const value of Object.values(propertiesOf(object))) {
+    const prop = fields(value);
+    if (prop.type === "title") return plain(prop.title).trim();
+  }
   return "";
 };
-const emojiIcon = (object: Json) => (object.icon?.type === "emoji" && typeof object.icon.emoji === "string" ? object.icon.emoji : undefined);
+const emojiIcon = (object: Fields) => {
+  const icon = fields(object.icon);
+  return icon.type === "emoji" && isText(icon.emoji) ? icon.emoji : undefined;
+};
 
 // What the token sees, for the choice: pages and databases whose parent is
 // the workspace or not shared with the integration.
 export type NotionRoot = { id: string; title: string; kind: "page" | "database"; icon?: string };
 export async function listNotionRoots(token: string, options: NotionClientOptions = {}): Promise<NotionRoot[]> {
   const client = notionClient(token, options);
-  const found = new Map<string, Json>();
+  const found = new Map<string, { item: NotionItem; kind: NotionRoot["kind"] }>();
   try {
-    for await (const item of client.list("POST", "/search", {}, 5000)) if (item.object === "page" || item.object === "database") found.set(bareId(item.id), item);
+    for await (const result of client.list("POST", "/search", {}, 5000)) {
+      const item = entry(result);
+      if (item.object === "page" || item.object === "database") found.set(bareId(item.id), { item, kind: item.object });
+    }
   } catch (error) {
     // Without the listing there is nothing to choose: this one stops.
     if (error instanceof NotionRequestFailed) throw notionFailure(error, "search");
     throw error;
   }
   const roots: NotionRoot[] = [];
-  for (const [id, item] of found) {
-    const parent = item.parent || {};
+  for (const [id, { item, kind }] of found) {
+    const parent = fields(item.parent);
     const parentId = bareId(parent.page_id || parent.database_id || parent.block_id);
     if (parent.type !== "workspace" && parentId && found.has(parentId)) continue;
     // Records of a database the integration does not see stay out.
     if (parent.type === "database_id") continue;
     if (item.archived || item.in_trash) continue;
-    roots.push({ id, title: titleOf(item).slice(0, 300) || ct("Ohne Titel", "Untitled"), kind: item.object, ...(emojiIcon(item) ? { icon: emojiIcon(item) } : {}) });
+    roots.push({ id, title: titleOf(item).slice(0, 300) || ct("Ohne Titel", "Untitled"), kind, ...(!!emojiIcon(item) && { icon: emojiIcon(item) }) });
   }
   return roots.sort((a, b) => a.title.localeCompare(b.title, "de")).slice(0, 1000);
 }
@@ -272,7 +303,7 @@ type Context = {
   client: NotionClient;
   report: ImportReport;
   files: Map<string, ImportFile>;
-  member: (person: { name?: string; email?: string }) => string | undefined;
+  member(person: { name?: Value; email?: Value }): string | undefined;
   maxFileBytes: number;
   tmp: string;
   // Pages and databases to read, and what was read.
@@ -288,6 +319,7 @@ type Context = {
   lastFailure?: NotionRequestFailed;
 };
 const TITLE_MARK = (id: string) => `\u0001${id}\u0001`;
+const titlePattern = new RegExp(TITLE_MARK("([0-9a-f]{32})"), "g");
 
 // The error that stops everything when a request every item needs failed:
 // it names what and the HTTP status (modules/i18n/i18n-errors.ts has the English).
@@ -322,16 +354,17 @@ function skip(ctx: Context, what: Skipped, title: string | undefined, error: Not
   ctx.report.add("skipped", detail, at);
 }
 
-async function fileFor(ctx: Context, page: string, value: Json | undefined, fallbackName: string) {
-  if (!value) return null;
-  if (value.type === "external") return { external: String(value.external?.url || "") };
-  if (value.type !== "file" || typeof value.file?.url !== "string") return null;
-  const url = value.file.url as string;
+async function fileFor(ctx: Context, page: string, source: Value, fallbackName: string) {
+  if (!source) return null;
+  const value = fields(source);
+  if (value.type === "external") return { external: String(fields(value.external).url || "") };
+  const url = fields(value.file).url;
+  if (value.type !== "file" || !isText(url)) return null;
   let name = fallbackName;
   try {
     name = decodeURIComponent(new URL(url).pathname.split("/").pop() || "") || fallbackName;
   } catch {}
-  name = typeof value.name === "string" && value.name.trim() ? value.name.trim() : name;
+  name = isText(value.name) && value.name.trim() ? value.name.trim() : name;
   const got = await ctx.client.download(url, ctx.maxFileBytes);
   if ("error" in got) {
     ctx.report.add(
@@ -354,36 +387,37 @@ async function fileFor(ctx: Context, page: string, value: Json | undefined, fall
 }
 
 // Rich text with its annotations, colours, links and mentions.
-function richText(ctx: Context, rich: unknown): string {
+function richText(ctx: Context, rich: Value): string {
   if (!Array.isArray(rich)) return "";
   return rich
-    .map((item: Json) => {
+    .map((part) => {
+      const item = entry(part);
       let html: string;
-      let href: string | null = null;
-      if (item.type === "equation") html = `<code>${esc(String(item.equation?.expression ?? item.plain_text ?? ""))}</code>`;
+      let href: Value = null;
+      if (item.type === "equation") html = `<code>${esc(String(fields(item.equation).expression ?? item.plain_text ?? ""))}</code>`;
       else if (item.type === "mention") {
-        const m = item.mention || {};
+        const m = fields(item.mention);
         if (m.type === "page" || m.type === "database") {
-          const id = bareId(m.page?.id || m.database?.id);
+          const id = bareId(fields(m.page).id || fields(m.database).id);
           href = id ? pageRef(id) : null;
           html = esc(String(item.plain_text || ""));
           if (id && item.plain_text) ctx.titles.set(id, ctx.titles.get(id) || String(item.plain_text));
         } else if (m.type === "link_preview" || m.type === "link_mention") {
-          href = String(m.link_preview?.url || m.link_mention?.href || item.href || "");
+          href = String(fields(m.link_preview).url || fields(m.link_mention).href || item.href || "");
           html = esc(String(item.plain_text || href));
-        } else if (m.type === "user") html = esc(`@${String(m.user?.name || item.plain_text || "").replace(/^@/, "")}`);
+        } else if (m.type === "user") html = esc(`@${String(fields(m.user).name || item.plain_text || "").replace(/^@/, "")}`);
         else html = esc(String(item.plain_text || ""));
       } else {
-        html = esc(String(item.text?.content ?? item.plain_text ?? ""));
-        href = item.text?.link?.url || item.href || null;
+        html = esc(String(fields(item.text).content ?? item.plain_text ?? ""));
+        href = fields(fields(item.text).link).url || item.href || null;
       }
-      const a = item.annotations || {};
+      const a = fields(item.annotations);
       if (a.code && item.type !== "equation") html = `<code>${html}</code>`;
       if (a.strikethrough) html = `<s>${html}</s>`;
       if (a.underline) html = `<u>${html}</u>`;
       if (a.italic) html = `<em>${html}</em>`;
       if (a.bold) html = `<strong>${html}</strong>`;
-      html = colored(html, notionColorName(a.color));
+      html = colored(html, notionColorName(colorName(a.color)));
       const target = href ? linkTarget(String(href)) : null;
       return target ? `<a href="${esc(target)}">${html}</a>` : html;
     })
@@ -401,10 +435,10 @@ function linkTarget(href: string) {
 // A block's children. With `page` (a block within a page or record) a
 // failed request leaves out these children only and goes into the report;
 // without (a page's own blocks) the caller skips the page.
-async function blockChildren(ctx: Context, id: string, page?: string) {
-  const blocks: Json[] = [];
+async function blockChildren(ctx: Context, id: Value, page?: string) {
+  const blocks: z.JSONType[] = [];
   try {
-    for await (const block of ctx.client.list("GET", `/blocks/${id}/children`)) blocks.push(block);
+    for await (const block of ctx.client.list("GET", `/blocks/${String(id)}/children`)) blocks.push(block);
   } catch (error) {
     if (error instanceof NotionRequestFailed && page !== undefined) {
       skip(ctx, "blocks", undefined, error, page);
@@ -417,18 +451,18 @@ async function blockChildren(ctx: Context, id: string, page?: string) {
 
 // A page's (or record's) blocks as editor HTML. `page` is the key the
 // report names.
-async function renderBlocks(ctx: Context, blocks: Json[], page: string, depth = 0, top = false): Promise<string> {
+async function renderBlocks(ctx: Context, blocks: z.JSONType[], page: string, depth = 0, top = false): Promise<string> {
   const out: string[] = [];
   for (let i = 0; i < blocks.length; i++) {
-    const block = blocks[i];
-    const type = block.type as string;
+    const block = entry(blocks[i]);
+    const type = block.type;
     // Neighbouring list items form one list.
     if (type === "bulleted_list_item" || type === "numbered_list_item" || type === "to_do") {
       const items: string[] = [];
       let j = i;
-      while (j < blocks.length && blocks[j].type === type) {
-        const item = blocks[j];
-        const data = item[type] || {};
+      while (j < blocks.length && entry(blocks[j]).type === type) {
+        const item = entry(blocks[j]);
+        const data = fields(item[type]);
         const body = `<p>${colorBlock(richText(ctx, data.rich_text), data.color)}</p>${item.has_children && depth < MAX_DEPTH ? await renderBlocks(ctx, await blockChildren(ctx, item.id, page), page, depth + 1) : ""}`;
         items.push(type === "to_do" ? `<li data-type="taskItem" data-checked="${!!data.checked}">${body}</li>` : `<li>${body}</li>`);
         j++;
@@ -440,28 +474,29 @@ async function renderBlocks(ctx: Context, blocks: Json[], page: string, depth = 
     // Toggle headings at the top of the page become headings (which fold in
     // Flowplan) when their content is exactly the heading's section – as
     // with the export (modules/import-export/importers/notion-html.ts) –, else toggles.
-    const heading = /^heading_([123])$/.exec(type);
-    if (heading && block[type]?.is_toggleable) {
+    const heading = /^heading_([123])$/.exec(String(type));
+    const headingData = heading ? fields(block[String(type)]) : {};
+    if (heading && headingData.is_toggleable) {
       const level = Number(heading[1]);
       const inner = block.has_children && depth < MAX_DEPTH ? await blockChildren(ctx, block.id, page) : [];
       const next = blocks[i + 1];
-      const nextLevel = next && /^heading_([123])$/.exec(next.type)?.[1];
-      const fits = top && (!next || (nextLevel && Number(nextLevel) <= level)) && !inner.some((b: Json) => Number(/^heading_([123])$/.exec(b.type)?.[1] || 9) <= level);
+      const nextLevel = next && /^heading_([123])$/.exec(String(entry(next).type))?.[1];
+      const fits = top && (!next || (nextLevel && Number(nextLevel) <= level)) && !inner.some((b) => Number(/^heading_([123])$/.exec(String(entry(b).type))?.[1] || 9) <= level);
       const content = await renderBlocks(ctx, inner, page, depth + 1);
-      out.push(fits ? `<h${level}>${richText(ctx, block[type].rich_text)}</h${level}>${content}` : `<details><summary>${esc(plain(block[type].rich_text))}</summary><div>${content || "<p></p>"}</div></details>`);
+      out.push(fits ? `<h${level}>${richText(ctx, headingData.rich_text)}</h${level}>${content}` : `<details><summary>${esc(plain(headingData.rich_text))}</summary><div>${content || "<p></p>"}</div></details>`);
       continue;
     }
     out.push(await renderBlock(ctx, block, page, depth));
   }
   return out.join("");
 }
-const colorBlock = (html: string, color: unknown) => colored(html, notionColorName(typeof color === "string" ? color : null));
+const colorBlock = (html: string, color: Value) => colored(html, notionColorName(isText(color) ? color : null));
 
-async function renderBlock(ctx: Context, block: Json, page: string, depth: number): Promise<string> {
-  const type = block.type as string;
-  const data = block[type] || {};
+async function renderBlock(ctx: Context, block: Fields, page: string, depth: number): Promise<string> {
+  const type = block.type;
+  const data = fields(block[String(type)]);
   const kids = async () => (block.has_children && depth < MAX_DEPTH ? await renderBlocks(ctx, await blockChildren(ctx, block.id, page), page, depth + 1) : "");
-  const caption = (value: Json) => plain(value?.caption).trim();
+  const caption = (value: Fields) => plain(value?.caption).trim();
   const note = (kind: ReportKind, detail: string) => ctx.report.add(kind, detail, page);
   switch (type) {
     case "paragraph": {
@@ -479,13 +514,14 @@ async function renderBlock(ctx: Context, block: Json, page: string, depth: numbe
     case "quote":
       return `<blockquote><p>${richText(ctx, data.rich_text)}</p>${await kids()}</blockquote>`;
     case "callout": {
-      const icon = data.icon?.type === "emoji" ? calloutIcon(data.icon.emoji) : null;
-      const color = notionColorName(data.color);
+      const blockIcon = fields(data.icon);
+      const icon = blockIcon.type === "emoji" ? calloutIcon(blockIcon.emoji) : null;
+      const color = notionColorName(colorName(data.color));
       const own = (icon ? ` data-callout-icon="${esc(icon)}"` : "") + (color && color.color in CALLOUT_COLORS ? ` data-callout-color="${color.color}"` : "");
       return `<aside data-callout="note"${own}><p>${richText(ctx, data.rich_text)}</p>${await kids()}</aside>`;
     }
     case "code":
-      return codeBlockHtml(plain(data.rich_text), typeof data.language === "string" ? data.language.replace(/\s+/g, "") : null);
+      return codeBlockHtml(plain(data.rich_text), isText(data.language) ? data.language.replace(/\s+/g, "") : null);
     case "equation":
       return `<div data-math="${esc(String(data.expression || ""))}"></div>`;
     case "divider":
@@ -495,9 +531,10 @@ async function renderBlock(ctx: Context, block: Json, page: string, depth: numbe
       const header = !!data.has_column_header,
         rowHeader = !!data.has_row_header;
       const body = rows
-        .filter((r: Json) => r.type === "table_row")
-        .map((r: Json, ri: number) => {
-          const cells = ((r.table_row?.cells as unknown[]) || []).map((cell, ci) => {
+        .map(entry)
+        .filter((r) => r.type === "table_row")
+        .map((r, ri) => {
+          const cells = repeated(fields(r.table_row).cells).map((cell, ci) => {
             const tag = (header && ri === 0) || (rowHeader && ci === 0) ? "th" : "td";
             return `<${tag}><p>${richText(ctx, cell)}</p></${tag}>`;
           });
@@ -508,7 +545,7 @@ async function renderBlock(ctx: Context, block: Json, page: string, depth: numbe
     case "image": {
       const text = caption(data);
       if (data.type === "external") {
-        const url = String(data.external?.url || "");
+        const url = String(fields(data.external).url || "");
         return /^https:\/\//i.test(url) ? (text ? `<figure><img src="${esc(url)}" alt="${esc(text)}"><figcaption>${esc(text)}</figcaption></figure>` : `<img src="${esc(url)}">`) : "";
       }
       const file = await fileFor(ctx, page, data, ct("Bild", "Image"));
@@ -559,7 +596,7 @@ async function renderBlock(ctx: Context, block: Json, page: string, depth: numbe
     }
     case "synced_block": {
       // The original shows its children; a copy those of the original.
-      const original = bareId(data.synced_from?.block_id);
+      const original = bareId(fields(data.synced_from).block_id);
       if (!original) return await kids();
       if (depth >= MAX_DEPTH) return "";
       const blocks = await blockChildren(ctx, original, page);
@@ -579,7 +616,9 @@ async function renderBlock(ctx: Context, block: Json, page: string, depth: numbe
       note("block", type === "breadcrumb" ? ct("Brotkrumen-Navigation", "Breadcrumb") : ct("Inhaltsverzeichnis", "Table of contents"));
       return "";
     default:
-      note("block", type || "unsupported");
+      if (!type) note("block", "unsupported");
+      else if (isText(type)) note("block", type);
+      else throw new TypeError("Invalid Notion block type");
       return await kids();
   }
 }
@@ -597,15 +636,15 @@ function enqueue(ctx: Context, id: string, kind: "page" | "database", parent: st
 
 // A record's (or page's) properties: Flowplan's cells, by the database's
 // field map.
-type FieldPlan = { field: Field; notionId: string; notionName: string; notionType: string; convert: (value: Json) => unknown; relation?: string; rollup?: Json };
+type FieldPlan = { field: Field; notionId: string; notionName: string; notionType: Value; convert: (value: Fields) => Value; relation?: string; rollup?: Fields };
 type DatabasePlan = { key: string; plans: FieldPlan[]; byNotionId: Map<string, FieldPlan> };
 
-async function propertyItems(ctx: Context, page: string, prop: Json, propId: string) {
+async function propertyItems(ctx: Context, page: Value, prop: Fields, propId: string) {
   // More than 25 relations: the property's own list.
   if (prop.type === "relation" && prop.has_more) {
-    const items: Json[] = [];
+    const items: z.JSONType[] = [];
     try {
-      for await (const item of ctx.client.list("GET", `/pages/${page}/properties/${encodeURIComponent(propId)}`)) items.push(item);
+      for await (const item of ctx.client.list("GET", `/pages/${String(page)}/properties/${encodeURIComponent(propId)}`)) items.push(item);
     } catch (error) {
       // The first 25 the record brought stay.
       if (!(error instanceof NotionRequestFailed) && !(error instanceof NotionMissing)) throw error;
@@ -615,13 +654,18 @@ async function propertyItems(ctx: Context, page: string, prop: Json, propId: str
       }
       return prop;
     }
-    return { ...prop, relation: items.map((i) => i.relation).filter(Boolean) };
+    return { ...prop, relation: items.map((i) => entry(i).relation).filter(Boolean) };
   }
   return prop;
 }
 
-function planDatabase(ctx: Context, key: string, database: Json): DatabasePlan {
-  const props = Object.entries((database.properties || {}) as Record<string, Json>);
+function propertiesOf(item: Fields): Fields {
+  const properties = item.properties;
+  return Array.isArray(properties) || isText(properties) ? Object.fromEntries(Object.entries(properties)) : fields(properties);
+}
+
+function planDatabase(ctx: Context, key: string, database: Fields): DatabasePlan {
+  const props = Object.entries(propertiesOf(database)).map(([name, value]): [string, Fields] => [name, entry(value)]);
   const names = new Map(props.map(([name, p]) => [String(p.id), name]));
   // The title first, then Notion's order.
   props.sort(([, a], [, b]) => (a.type === "title" ? -1 : b.type === "title" ? 1 : 0));
@@ -630,23 +674,26 @@ function planDatabase(ctx: Context, key: string, database: Json): DatabasePlan {
   for (const [rawName, prop] of props) {
     const name = rawName.slice(0, 200);
     const fid = prop.type === "title" ? "title" : `n${++n}`;
-    const textOf = (value: Json) => propertyText(value);
-    const plan = (field: Omit<Field, "id" | "name">, convert: (v: Json) => unknown, relation?: string): FieldPlan => ({
-      field: { id: fid, name, ...field } as Field,
+    const plan = (field: Omit<Field, "id" | "name">, convert: FieldPlan["convert"], relation?: string): FieldPlan => ({
+      field: { id: fid, name, ...field },
       notionId: String(prop.id),
       notionName: rawName,
       notionType: prop.type,
       convert,
-      ...(relation ? { relation } : {}),
+      ...(!!relation && { relation }),
     });
-    const options = (list: Json[] | undefined) => {
-      const opts = (list || []).map((o) => String(o.name || "").slice(0, 500)).filter(Boolean);
-      const colors = Object.fromEntries((list || []).flatMap((o) => (notionOptionColor(o.color) && o.name ? [[String(o.name).slice(0, 500), notionOptionColor(o.color)!]] : [])));
-      return { options: [...new Set(opts)], ...(Object.keys(colors).length ? { optionColors: colors } : {}) };
+    const options = (value: Value) => {
+      const list = repeated(value).map(entry);
+      const opts = list.map((o) => String(o.name || "").slice(0, 500)).filter(Boolean);
+      const colors = Object.fromEntries(list.flatMap((o) => {
+        const color = notionOptionColor(colorName(o.color));
+        return color && o.name ? [[String(o.name).slice(0, 500), color]] : [];
+      }));
+      return { options: [...new Set(opts)], ...(Object.keys(colors).length > 0 && { optionColors: colors }) };
     };
     const approximate = (kind: "formula" | "rollup" | "property", detail: string) => {
       ctx.report.add(kind, detail, key);
-      return plan({ type: "text" }, (v) => escapeInline(textOf(v).slice(0, 10000)) || null);
+      return plan({ type: "text" }, textCell);
     };
     switch (prop.type) {
       case "title":
@@ -656,29 +703,36 @@ function planDatabase(ctx: Context, key: string, database: Json): DatabasePlan {
         plans.push(plan({ type: "text" }, (v) => escapeInline(plain(v.rich_text).slice(0, 10000)) || null));
         break;
       case "number":
-        plans.push(plan({ type: "number" }, (v) => (typeof v.number === "number" ? v.number : null)));
+        plans.push(plan({ type: "number" }, (v) => (isNumber(v.number) ? v.number : null)));
         break;
       case "select":
-      case "status":
-        plans.push(plan({ type: "select", ...options(prop[prop.type]?.options) }, (v) => v[prop.type]?.name?.slice(0, 500) || null));
+      case "status": {
+        const type = prop.type;
+        plans.push(plan({ type: "select", ...options(fields(prop[type]).options) }, (v) => {
+          const label = fields(v[type]).name;
+          if (label == null) return null;
+          if (!isText(label) && !Array.isArray(label)) throw new TypeError("Invalid Notion option name");
+          return label.slice(0, 500) || null;
+        }));
         break;
+      }
       case "multi_select":
-        plans.push(plan({ type: "multiselect", ...options(prop.multi_select?.options) }, (v) => ((v.multi_select as Json[]) || []).map((o) => String(o.name).slice(0, 500))));
+        plans.push(plan({ type: "multiselect", ...options(fields(prop.multi_select).options) }, (v) => repeated(v.multi_select).map((o) => String(entry(o).name).slice(0, 500))));
         break;
       case "date":
-        plans.push(plan({ type: "date" }, (v) => notionApiDate(v.date?.start)));
+        plans.push(plan({ type: "date" }, (v) => notionApiDate(fields(v.date).start)));
         break;
       case "checkbox":
         plans.push(plan({ type: "checkbox" }, (v) => !!v.checkbox));
         break;
       case "url":
-        plans.push(plan({ type: "url" }, (v) => (typeof v.url === "string" ? v.url.slice(0, 2000) : null)));
+        plans.push(plan({ type: "url" }, (v) => (isText(v.url) ? v.url.slice(0, 2000) : null)));
         break;
       case "email":
-        plans.push(plan({ type: "email" }, (v) => (typeof v.email === "string" ? v.email.slice(0, 500) : null)));
+        plans.push(plan({ type: "email" }, (v) => (isText(v.email) ? v.email.slice(0, 500) : null)));
         break;
       case "phone_number":
-        plans.push(plan({ type: "phone" }, (v) => (typeof v.phone_number === "string" ? v.phone_number.slice(0, 100) : null)));
+        plans.push(plan({ type: "phone" }, (v) => (isText(v.phone_number) ? v.phone_number.slice(0, 100) : null)));
         break;
       case "created_time":
         plans.push(plan({ type: "created_at" }, () => undefined));
@@ -690,20 +744,19 @@ function planDatabase(ctx: Context, key: string, database: Json): DatabasePlan {
       case "created_by":
       case "last_edited_by":
         // Decided once the records are read: person when all are members.
-        plans.push(plan({ type: "person" }, (v) => {
-          const people = (prop.type === "people" ? (v.people as Json[]) || [] : [v[prop.type]]).filter(Boolean);
-          return people.map((p) => ({ name: p.name, email: p.person?.email }));
-        }));
+        plans.push(plan({ type: "person" }, () => undefined));
         break;
-      case "relation":
-        plans.push(plan({ type: "relation", relationPage: pageRef(bareId(prop.relation?.database_id)) }, (v) => ((v.relation as Json[]) || []).map((r) => bareId(r.id)), bareId(prop.relation?.database_id)));
+      case "relation": {
+        const target = bareId(fields(prop.relation).database_id);
+        plans.push(plan({ type: "relation", relationPage: pageRef(target) }, relationIds, target));
         break;
+      }
       case "rollup":
         // Checked once every database is read (rollupPlan).
         plans.push(plan({ type: "rollup" }, (v) => propertyText(v)));
         break;
       case "formula": {
-        const formula = notionFormula(String(prop.formula?.expression || ""), names);
+        const formula = notionFormula(String(fields(prop.formula).expression || ""), names);
         if (formula) plans.push(plan({ type: "formula", formula }, () => undefined));
         else plans.push(approximate("formula", ct(`Formel „${name}“: Werte als Text übernommen`, `Formula “${name}”: values kept as text`)));
         break;
@@ -721,32 +774,53 @@ function planDatabase(ctx: Context, key: string, database: Json): DatabasePlan {
   // Rollup configuration kept for the check after reading.
   for (const p of plans) {
     const prop = props.find(([, v]) => String(v.id) === p.notionId)?.[1];
-    if (p.notionType === "rollup" && prop) p.rollup = prop.rollup;
+    if (p.notionType === "rollup" && prop) p.rollup = fields(prop.rollup);
   }
   return { key, plans, byNotionId: new Map(plans.map((p) => [p.notionId, p])) };
 }
 
-const notionApiDate = (value: unknown) => {
-  if (typeof value !== "string") return null;
+const notionApiDate = (value: Value) => {
+  if (!isText(value)) return null;
   const m = /^(\d{4}-\d{2}-\d{2})(?:T(\d{2}:\d{2}))?/.exec(value);
   return m ? (m[2] && !/T00:00:00(\.000)?(Z|[+-]00:00)?$/.test(value) ? `${m[1]}T${m[2]}` : m[1]) : null;
 };
+function relationIds(value: Fields) {
+  return repeated(value.relation).map((r) => bareId(entry(r).id));
+}
+
+function notionPeople(value: Fields, type: Value) {
+  const people = type === "people" ? repeated(value.people) : [value[String(type)]];
+  return people.filter(Boolean).map((person) => {
+    const { name, person: details } = fields(person);
+    const email = fields(details).email;
+    return { name, email };
+  });
+}
+
+function textCell(value: Fields) {
+  const text = propertyText(value);
+  if (!isText(text)) throw new TypeError("Invalid Notion property text");
+  return escapeInline(text.slice(0, 10000)) || null;
+}
+
 // Any property value as text (formulas, rollups, files, unique ids).
-function propertyText(value: Json | undefined): string {
+function propertyText(value: Fields | undefined): z.JSONType {
   if (!value) return "";
   switch (value.type) {
     case "title":
     case "rich_text":
       return plain(value[value.type]);
     case "number":
-      return typeof value.number === "number" ? String(value.number) : "";
+      return isNumber(value.number) ? String(value.number) : "";
     case "select":
     case "status":
-      return value[value.type]?.name || "";
+      return fields(value[value.type]).name || "";
     case "multi_select":
-      return ((value.multi_select as Json[]) || []).map((o) => o.name).join(", ");
-    case "date":
-      return value.date?.start ? [value.date.start, value.date.end].filter(Boolean).join(" → ") : "";
+      return repeated(value.multi_select).map((o) => entry(o).name).join(", ");
+    case "date": {
+      const date = fields(value.date);
+      return date.start ? [date.start, date.end].filter(Boolean).join(" → ") : "";
+    }
     case "checkbox":
       return value.checkbox ? "✓" : "";
     case "url":
@@ -754,28 +828,30 @@ function propertyText(value: Json | undefined): string {
     case "phone_number":
       return value[value.type] || "";
     case "files":
-      return ((value.files as Json[]) || []).map((f) => f.name || f.external?.url || "").filter(Boolean).join(", ");
+      return repeated(value.files).map(entry).map((f) => f.name || fields(f.external).url || "").filter(Boolean).join(", ");
     case "people":
-      return ((value.people as Json[]) || []).map((p) => p.name || p.person?.email || "").filter(Boolean).join(", ");
+      return repeated(value.people).map(entry).map((p) => p.name || fields(p.person).email || "").filter(Boolean).join(", ");
     case "created_by":
     case "last_edited_by":
-      return value[value.type]?.name || "";
+      return fields(value[value.type]).name || "";
     case "created_time":
     case "last_edited_time":
       return value[value.type] || "";
-    case "unique_id":
-      return value.unique_id?.number != null ? `${value.unique_id.prefix ? `${value.unique_id.prefix}-` : ""}${value.unique_id.number}` : "";
+    case "unique_id": {
+      const id = fields(value.unique_id);
+      return id.number != null ? `${id.prefix ? `${String(id.prefix)}-` : ""}${String(id.number)}` : "";
+    }
     case "formula": {
-      const f = value.formula || {};
-      return f.type === "boolean" ? (f.boolean ? "✓" : "") : f.type === "date" ? f.date?.start || "" : f[f.type] != null ? String(f[f.type]) : "";
+      const f = fields(value.formula);
+      return f.type === "boolean" ? (f.boolean ? "✓" : "") : f.type === "date" ? fields(f.date).start || "" : f[String(f.type)] != null ? String(f[String(f.type)]) : "";
     }
     case "rollup": {
-      const r = value.rollup || {};
-      if (r.type === "array") return ((r.array as Json[]) || []).map(propertyText).filter(Boolean).join(", ");
-      return r.type === "date" ? r.date?.start || "" : r[r.type] != null ? String(r[r.type]) : "";
+      const r = fields(value.rollup);
+      if (r.type === "array") return repeated(r.array).map((item) => propertyText(fields(item))).filter(Boolean).join(", ");
+      return r.type === "date" ? fields(r.date).start || "" : r[String(r.type)] != null ? String(r[String(r.type)]) : "";
     }
     case "relation":
-      return ((value.relation as Json[]) || []).map((r) => bareId(r.id)).join(", ");
+      return relationIds(value).join(", ");
   }
   return "";
 }
@@ -807,7 +883,7 @@ export async function parseNotionApi(token: string, chosen: { id: string; kind: 
   };
   try {
     for (const item of chosen) enqueue(ctx, bareId(item.id), item.kind, null);
-    const databases: (DatabasePlan & { page: ImportPage; raw: Json[] })[] = [];
+    const databases: (DatabasePlan & { page: ImportPage; raw: NotionRow[] })[] = [];
     let done = 0;
     while (ctx.queue.length) {
       const item = ctx.queue.shift()!;
@@ -842,7 +918,7 @@ export async function parseNotionApi(token: string, chosen: { id: string; kind: 
     for (const p of ctx.pages) ctx.titles.set(p.key, p.title);
     const fix = (html: string) =>
       html
-        .replace(/\u0001([0-9a-f]{32})\u0001/g, (_, id: string) => esc(ctx.titles.get(id) || ct("Seite in Notion", "Page in Notion")))
+        .replace(titlePattern, (_, id: string) => esc(ctx.titles.get(id) || ct("Seite in Notion", "Page in Notion")))
         .replace(/fp-import:\/\/page\/([0-9a-f]{32})/g, (all, id: string) => (imported.has(id) || rows.has(id) ? all : `https://www.notion.so/${id}`));
     for (const p of ctx.pages) {
       p.html = fix(p.html);
@@ -866,8 +942,8 @@ export async function parseNotionApi(token: string, chosen: { id: string; kind: 
 // A page with its blocks; when Notion does not deliver the page or its
 // blocks, it is left out (with what is below it) and reported.
 async function readPage(ctx: Context, id: string, parent: string | null) {
-  let page: Json;
-  let blocks: Json[];
+  let page: NotionItem;
+  let blocks: z.JSONType[];
   try {
     page = await ctx.client.call("GET", `/pages/${id}`);
   } catch (error) {
@@ -898,7 +974,7 @@ async function readPage(ctx: Context, id: string, parent: string | null) {
 // its records, it is left out (with what is below it) and reported. A
 // record whose text does not come stays without it.
 async function readDatabase(ctx: Context, id: string, parent: string | null) {
-  let database: Json;
+  let database: NotionItem;
   try {
     database = await ctx.client.call("GET", `/databases/${id}`);
   } catch (error) {
@@ -916,7 +992,7 @@ async function readDatabase(ctx: Context, id: string, parent: string | null) {
   const icon = emojiIcon(database);
   if (icon) page.icon = icon;
   ctx.pages.push(page);
-  const raw: Json[] = [];
+  const raw: NotionRow[] = [];
   let skipped = 0;
   try {
     await readRecords(ctx, id, key, raw, () => skipped++);
@@ -933,20 +1009,26 @@ async function readDatabase(ctx: Context, id: string, parent: string | null) {
   return { ...plan, page, raw };
 }
 
-async function readRecords(ctx: Context, id: string, key: string, raw: Json[], skipped: () => void) {
-  for await (const row of ctx.client.list("POST", `/databases/${id}/query`, {})) {
+type NotionRow = NotionItem & { __html: string };
+
+async function readRecords(ctx: Context, id: string, key: string, raw: NotionRow[], skipped: () => void) {
+  for await (const result of ctx.client.list("POST", `/databases/${id}/query`, {})) {
     if (raw.length >= MAX_IMPORT_ROWS) {
       skipped();
       continue;
     }
+    const row = entry(result);
     if (row.archived || row.in_trash) continue;
     const rowKey = bareId(row.id);
     // Properties with more than 25 relations come in full from their own list.
-    for (const [name, value] of Object.entries((row.properties || {}) as Record<string, Json>))
-      if (value?.type === "relation" && value.has_more) row.properties[name] = await propertyItems(ctx, row.id, value, String(value.id));
+    const properties = propertiesOf(row);
+    for (const [name, item] of Object.entries(properties)) {
+      const value = fields(item);
+      if (value.type === "relation" && value.has_more) properties[name] = await propertyItems(ctx, row.id, value, String(value.id));
+    }
     // The record's text; sub-pages of a record go below the database.
     const html = await renderBlocks(ctx, await blockChildren(ctx, row.id, rowKey), rowKey, 0, true);
-    raw.push({ ...row, __html: html });
+    raw.push({ ...row, properties, __html: html });
     for (const p of ctx.pages) if (p.parent === rowKey) p.parent = key;
     for (const q of ctx.queue) if (q.parent === rowKey) q.parent = key;
   }
@@ -955,33 +1037,33 @@ async function readRecords(ctx: Context, id: string, key: string, raw: Json[], s
 // Once every database is read: relations to imported databases, rollups
 // whose relation and property came along, people who are members; then
 // the records' cells.
-function finishDatabases(ctx: Context, databases: (DatabasePlan & { page: ImportPage; raw: Json[] })[]) {
+function finishDatabases(ctx: Context, databases: (DatabasePlan & { page: ImportPage; raw: NotionRow[] })[]) {
   const byKey = new Map(databases.map((d) => [d.key, d]));
   const rowsOf = new Map(databases.map((d) => [d.key, new Set(d.raw.map((r) => bareId(r.id)))]));
   for (const db of databases) {
-    const fields: Field[] = [];
-    const convertors: { plan: FieldPlan; to: (value: Json, row: Json) => unknown }[] = [];
+    const importedFields: Field[] = [];
+    const convertors: { plan: FieldPlan; to: (value: Fields, row: NotionRow) => Value }[] = [];
     for (const plan of db.plans) {
       const name = plan.field.name;
       const textPlan = (kind: ReportKind, detail: string) => {
         ctx.report.add(kind, detail, db.key);
-        fields.push({ ...plan.field, type: "text", relationPage: undefined } as Field);
-        convertors.push({ plan, to: (value) => escapeInline(propertyText(value).slice(0, 10000)) || null });
+        importedFields.push({ ...plan.field, type: "text", relationPage: undefined });
+        convertors.push({ plan, to: textCell });
       };
       if (plan.field.type === "relation") {
         const target = plan.relation || "";
         if (!byKey.has(target)) {
           // Its database is not part of the import: the records' ids as Notion links.
           ctx.report.add("relation", ct(`„${name}“ verknüpft eine Datenbank, die nicht importiert wird`, `“${name}” relates to a database that is not imported`), db.key);
-          fields.push({ id: plan.field.id, name, type: "text" });
-          convertors.push({ plan, to: (value) => ((value.relation as Json[]) || []).map((r) => `https://www.notion.so/${bareId(r.id)}`).join(", ") || null });
+          importedFields.push({ id: plan.field.id, name, type: "text" });
+          convertors.push({ plan, to: (value) => relationIds(value).map((id) => `https://www.notion.so/${id}`).join(", ") || null });
           continue;
         }
-        fields.push(plan.field);
+        importedFields.push(plan.field);
         convertors.push({
           plan,
           to: (value, row) => {
-            const ids = ((value.relation as Json[]) || []).map((r) => bareId(r.id));
+            const ids = relationIds(value);
             const known = ids.filter((rid) => rowsOf.get(target)!.has(rid));
             if (known.length < ids.length)
               ctx.report.add("relation", ct(`„${name}“: ${ids.length - known.length} verknüpfte Einträge sind nicht Teil des Imports`, `“${name}”: ${ids.length - known.length} related records are not part of the import`), bareId(row.id));
@@ -997,43 +1079,45 @@ function finishDatabases(ctx: Context, databases: (DatabasePlan & { page: Import
         const targetField = targetDb?.plans.find((p) => p.notionId === String(config.rollup_property_id) || p.notionName === config.rollup_property_name);
         const aggregate = ROLLUP_FUNCTIONS[String(config.function)];
         if (relation && targetDb && targetField && aggregate) {
-          fields.push({ id: plan.field.id, name, type: "rollup", relationField: relation.field.id, rollupField: targetField.field.id, aggregate });
+          importedFields.push({ id: plan.field.id, name, type: "rollup", relationField: relation.field.id, rollupField: targetField.field.id, aggregate });
           convertors.push({ plan, to: () => undefined });
         } else textPlan("rollup", ct(`Rollup „${name}“: Werte als Text übernommen`, `Rollup “${name}”: values kept as text`));
         continue;
       }
       if (plan.field.type === "person") {
-        const all = db.raw.flatMap((row) => plan.convert(row.properties?.[plan.notionName] || {}) as { name?: string; email?: string }[]);
+        const people = (value: Fields) => notionPeople(value, plan.notionType);
+        const all = db.raw.flatMap((row) => people(fields(propertiesOf(row)[plan.notionName])));
         if (all.every((p) => ctx.member(p))) {
-          const ids = (value: unknown) => [...new Set((plan.convert(value as never) as { name?: string; email?: string }[]).map((p) => ctx.member(p)!))];
+          const ids = (value: Fields) => [...new Set(people(value).map((p) => ctx.member(p)!))];
           // Several people in a record: "Mehrere Personen" on (#535); else one id.
-          const field: Field = db.raw.some((row) => ids(row.properties?.[plan.notionName] || {}).length > 1) ? { ...plan.field, multiPerson: true } : plan.field;
-          fields.push(field);
+          const field: Field = db.raw.some((row) => ids(fields(propertiesOf(row)[plan.notionName])).length > 1) ? { ...plan.field, multiPerson: true } : plan.field;
+          importedFields.push(field);
           convertors.push({ plan, to: (value) => personCell(field, ids(value)) });
         } else textPlan("property", ct(`Personen in „${name}“ sind keine Mitglieder des Arbeitsbereichs: als Text`, `People in “${name}” are no members of the workspace: as text`));
         continue;
       }
-      fields.push(plan.field);
+      importedFields.push(plan.field);
       convertors.push({ plan, to: (value) => plan.convert(value) });
     }
     db.page.database = {
-      fields,
-      views: [{ id: randomUUID(), name: ct("Tabelle", "Table"), type: "table", filters: [], sorts: [] } as unknown as View],
+      fields: importedFields,
+      views: [{ id: randomUUID(), name: ct("Tabelle", "Table"), type: "table", filters: [], sorts: [] }],
       rows: db.raw.map((row) => {
-        const cells: Record<string, unknown> = {};
+        const cells: Record<string, z.JSONType> = {};
+        const properties = propertiesOf(row);
         for (const { plan, to } of convertors) {
-          const value = row.properties?.[plan.notionName] ?? Object.values((row.properties || {}) as Record<string, Json>).find((v) => String(v?.id) === plan.notionId);
-          const cell = to(value || {}, row);
+          const value = properties[plan.notionName] ?? Object.values(properties).find((v) => String(fields(v).id) === plan.notionId);
+          const cell = to(fields(value), row);
           if (cell !== undefined) cells[plan.field.id] = cell;
         }
-        if (typeof cells.title !== "string") cells.title = "";
+        if (!isText(cells.title)) cells.title = "";
         return {
           cells,
           html: row.__html || "",
           key: bareId(row.id),
           created: row.created_time,
           updated: row.last_edited_time,
-          ...(emojiIcon(row) ? { icon: emojiIcon(row) } : {}),
+          ...(!!emojiIcon(row) && { icon: emojiIcon(row) }),
         };
       }),
     };

@@ -4,11 +4,13 @@
 // and everything a person has staged counts against their storage room.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { rejectionStatus } from "./helpers/rejection";
 import { mkdtempSync, readdirSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { randomUUID } from "node:crypto";
 import type { Identity } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-staging-quota-"));
 process.env.APP_URL = "https://flowplan.example.test";
@@ -24,10 +26,10 @@ const { storeTranscribeChunk } = await import("../modules/transcription/transcri
 const { meetingHtml } = await import("../modules/document-model/meeting-schema");
 const { htmlState } = await import("../modules/document-model/document-server");
 
-async function account(name: string) {
+async function account(name: string): Promise<Identity> {
   const uid = id();
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${name}@example.test`);
-  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" } as Identity;
+  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" };
 }
 const owner = await account("sq-owner");
 const wid = await createWorkspace(owner.id, "Staging");
@@ -38,7 +40,7 @@ async function editor(name: string, storageMb?: number) {
   if (storageMb) await setUserLimits(user.id, { storageMb });
   return user;
 }
-const notebook = ((await command(owner, { action: "page.create", workspaceId: wid, spaceId: space, title: "NB", kind: "notebook" })) as { id: string }).id;
+const notebook = createdResult(await command(owner, { action: "page.create", workspaceId: wid, spaceId: space, title: "NB", kind: "notebook" })).id;
 const plain = await createPage(wid, space, owner.id, "Diktat");
 
 const el = (h: string, c: Buffer) => Buffer.concat([Buffer.from(h, "hex"), Buffer.from([0x80 | c.length]), c]);
@@ -53,8 +55,7 @@ const dirBytes = (dir: string): number => {
   } catch {}
   return n;
 };
-const status = (e: unknown) => (e as { status?: number })?.status;
-const outcome = <T>(p: Promise<T>) => p.then(() => 200, (e) => status(e) ?? String(e));
+const outcome = <T>(p: Promise<T>) => p.then(() => 200, (e) => rejectionStatus(e) ?? "Missing rejection status");
 const staged = async (userId: string) => Number((await one<{ n: number | null }>("SELECT SUM(bytes) n FROM staged_uploads WHERE user_id=?", userId))?.n || 0);
 
 test("#493 notebook: parallel first chunks open at most three uploads; staged bytes count against the room", async () => {

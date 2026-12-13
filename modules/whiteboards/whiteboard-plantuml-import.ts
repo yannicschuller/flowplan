@@ -3,7 +3,7 @@
 // syntax), sequence, class, use case and component diagrams and mind maps
 // (@startmindmap). Styling (skinparam, themes) is left out silently; any
 // other line that is not understood is reported.
-import type { MarkerKind } from "./whiteboard-diagram-model";
+import { diagramEntry, type MarkerKind } from "./whiteboard-diagram-model";
 import type { LayoutDirection } from "./whiteboard-autolayout";
 import {
   DiagramImportError,
@@ -11,7 +11,6 @@ import {
   cleanLabel,
   sourceLines,
   type DiagramEdge,
-  type DiagramGraph,
   type DiagramGroup,
   type DiagramNode,
   type DiagramSkip,
@@ -63,11 +62,12 @@ export function parsePlantUml(text: string): ParsedDiagram {
   }
 }
 
-type Kind = "activity" | "sequence" | "class" | "usecase" | "component";
+const kinds = ["activity", "sequence", "class", "usecase", "component"] as const;
+type Kind = (typeof kinds)[number];
 function detect(lines: Line[]): Kind {
-  const score: Record<Kind, number> = { activity: 0, sequence: 0, class: 0, usecase: 0, component: 0 };
+  const score = { activity: 0, sequence: 0, class: 0, usecase: 0, component: 0 } satisfies Record<Kind, number>;
   for (const { text: s } of lines) {
-    if (/^(start|stop|end|fork|fork again|end fork|repeat|endif|endwhile|detach|kill)$/.test(s) || /^:.*[;|<>\]/}]$/.test(s) || /^(if|while|elseif)\s*\(/.test(s) || /^repeat while\b/.test(s) || /^:/.test(s)) score.activity += 3;
+    if (/^(start|stop|end|fork|fork again|end fork|repeat|endif|endwhile|detach|kill)$/.test(s) || /^:.*[;|<>\]/}]$/.test(s) || /^(if|while|elseif)\s*\(/.test(s) || /^repeat while\b/.test(s) || s.startsWith(":")) score.activity += 3;
     if (/^(participant|boundary|control|collections|queue)\b/.test(s) || /^(alt|loop|opt|par|group|critical|break)\b/.test(s) || /^(activate|deactivate|return)\b/.test(s)) score.sequence += 3;
     if (/^[\w"]+\s*-+>>?\s*[\w"]+\s*:/.test(s)) score.sequence += 1;
     if (/^(abstract\s+class|abstract|class|interface|enum|annotation|struct|protocol)\s/.test(s) || /(<\|--|--\|>|\*--|--\*|o--|--o|\.\.\|>|<\|\.\.)/.test(s)) score.class += 3;
@@ -78,7 +78,7 @@ function detect(lines: Line[]): Kind {
     }
     if (/^\[[^\]]+\]/.test(s) || /^(component|node|database|cloud|folder|frame|artifact|storage|port)\b/.test(s) || /\[[^\]]+\]\s*[-.]/.test(s) || /^\(\)\s/.test(s)) score.component += 2;
   }
-  const best = (Object.keys(score) as Kind[]).sort((a, b) => score[b] - score[a])[0];
+  const best = kinds.reduce((a, b) => score[b] > score[a] ? b : a);
   return score[best] ? best : "sequence";
 }
 
@@ -94,7 +94,7 @@ function activity(lines: Line[]): ParsedDiagram {
     | { kind: "if"; decision: string; branches: Tail[][]; pending: string | null; hasElse: boolean }
     | { kind: "while"; decision: string; exitLabel?: string }
     | { kind: "repeat"; start: string }
-    | { kind: "fork"; bar: string; branches: Tail[][]; split: boolean };
+    | { kind: "fork"; bar: string; start: Tail[]; branches: Tail[][]; split: boolean };
   const frames: Frame[] = [];
   const add = (node: Omit<DiagramNode, "id">) => {
     const id = `a${nodes.length}`;
@@ -103,7 +103,7 @@ function activity(lines: Line[]): ParsedDiagram {
     return id;
   };
   const connect = (to: string, from: Tail[] = tails) => {
-    for (const t of from) edges.push({ from: t.id, to, end: "arrow", ...(t.label ? { label: t.label } : {}) });
+    for (const t of from) edges.push({ from: t.id, to, end: "arrow", ...(!!t.label && { label: t.label }) });
   };
   const step = (node: Omit<DiagramNode, "id">) => {
     const id = add(node);
@@ -216,15 +216,13 @@ function activity(lines: Line[]): ParsedDiagram {
         continue;
       }
       const decision = step({ label: cleanLabel(m[1]), lib: "flow:decision" });
-      edges.push({ from: decision, to: frame.start, end: "arrow", ...(m[2] ? { label: cleanLabel(m[2]) } : {}) });
+      edges.push({ from: decision, to: frame.start, end: "arrow", ...(!!m[2] && { label: cleanLabel(m[2]) }) });
       tails = [{ id: decision, label: cleanLabel(m[3] || "") || undefined }];
       continue;
     }
     if (s === "fork" || s === "split") {
       const bar = s === "fork" ? step({ label: "", lib: "uml:fork" }) : "";
-      frames.push({ kind: "fork", bar, branches: [], split: s === "split" });
-      if (s === "split") frames[frames.length - 1] = { kind: "fork", bar: "", branches: [], split: true };
-      (frames[frames.length - 1] as { start?: Tail[] }).start = tails;
+      frames.push({ kind: "fork", bar, branches: [], split: s === "split", start: tails });
       continue;
     }
     if (s === "fork again" || s === "split again") {
@@ -234,7 +232,7 @@ function activity(lines: Line[]): ParsedDiagram {
         continue;
       }
       frame.branches.push(tails);
-      tails = frame.bar ? [{ id: frame.bar }] : (frame as { start?: Tail[] }).start || [];
+      tails = frame.bar ? [{ id: frame.bar }] : frame.start;
       continue;
     }
     if (/^end\s*(fork|merge|split)(\s*\{.*\})?$/.test(s)) {
@@ -271,7 +269,7 @@ function sequence(lines: Line[]): ParsedDiagram {
     const id = name(raw);
     let p = participants.get(id);
     if (!p) {
-      p = { id, label: label || id, ...(actor ? { actor: true } : {}) };
+      p = { id, label: label || id, ...(!!actor && { actor: true }) };
       participants.set(id, p);
     }
     return p;
@@ -348,7 +346,7 @@ function sequence(lines: Line[]): ParsedDiagram {
         label: cleanLabel(label || ""),
         dashed: dashes === "--",
         end: reversed ? head(left, leftExtra) : head(right, rightExtra),
-        ...(!reversed && (left || leftExtra) ? { start: head(left, leftExtra) } : {}),
+        ...(!reversed && !!(left || leftExtra) && { start: head(left, leftExtra) }),
       });
       continue;
     }
@@ -364,8 +362,9 @@ function sequence(lines: Line[]): ParsedDiagram {
 // ---- class, use case and component diagrams ----
 
 type Element = { id: string; name: string; lib: string; stereotype?: string; fields: string[]; methods: string[]; group?: string };
-const LEFT_HEAD: Record<string, MarkerKind> = { "<|": "triangle", "*": "filledDiamond", o: "diamond", "<": "open", "#": "diamond", x: "cross", "}": "many", "+": "circle", "^": "triangle" };
-const RIGHT_HEAD: Record<string, MarkerKind> = { "|>": "triangle", "*": "filledDiamond", o: "diamond", ">": "open", "#": "diamond", x: "cross", "{": "many", "+": "circle", "^": "triangle" };
+type RelationHeads = Record<string, MarkerKind>;
+const LEFT_HEAD = { "<|": "triangle", "*": "filledDiamond", o: "diamond", "<": "open", "#": "diamond", x: "cross", "}": "many", "+": "circle", "^": "triangle" } satisfies RelationHeads;
+const RIGHT_HEAD = { "|>": "triangle", "*": "filledDiamond", o: "diamond", ">": "open", "#": "diamond", x: "cross", "{": "many", "+": "circle", "^": "triangle" } satisfies RelationHeads;
 const OPERAND = String.raw`(\[[^\]]+\]|\([^)]+\)|:[^:]+:|\(\)\s*"?[^"\s-]+"?|"[^"]+"|[\w.$]+(?:<[^>]*>)?)`;
 const RELATION = new RegExp(
   String.raw`^${OPERAND}\s*(?:"([^"]*)"\s*)?(<\||\*|o|<|#|x|\}|\+|\^)?(-+|\.+)(?:(?:\[[^\]]*\])?(?:up|down|left|right|u|d|l|r)?(?:\[[^\]]*\])?(-+|\.+))?(\|>|\*|o|>|#|x|\{|\+|\^)?\s*(?:"([^"]*)"\s*)?${OPERAND}\s*(?::\s*(.*))?$`,
@@ -388,7 +387,7 @@ function structure(lines: Line[], kind: "class" | "usecase" | "component", leftT
     if (/^\[.*\]$/.test(token)) {
       token = token.slice(1, -1);
       kindLib ||= "uml:component";
-    } else if (/^\(\)/.test(token)) {
+    } else if (token.startsWith("()")) {
       token = token.slice(2).trim();
       kindLib ||= "erd:attribute";
     } else if (/^\(.*\)$/.test(token)) {
@@ -402,14 +401,14 @@ function structure(lines: Line[], kind: "class" | "usecase" | "component", leftT
     const id = aliases.get(token) || token;
     let e = elements.get(id);
     if (!e) {
-      e = { id, name: label || token, lib: kindLib || defaultLib, fields: [], methods: [], ...(group() ? { group: group() } : {}) };
+      e = { id, name: label || token, lib: kindLib || defaultLib, fields: [], methods: [], ...(!!group() && { group: group() }) };
       elements.set(id, e);
       checkCounts(elements.size, edges.length);
     } else if (lib) e.lib = lib;
     if (label) e.name = label;
     return e;
   };
-  const DECL: Record<string, string> = {
+  const DECL = {
     class: "uml:class",
     "abstract class": "uml:class",
     abstract: "uml:class",
@@ -463,7 +462,7 @@ function structure(lines: Line[], kind: "class" | "usecase" | "component", leftT
         continue;
       }
       const id = `group:${m[3] || label}:${groups.length}`;
-      groups.push({ id, label, ...(group() ? { parent: group() } : {}) });
+      groups.push({ id, label, ...(!!group() && { parent: group() }) });
       containers.push(id);
       continue;
     }
@@ -505,7 +504,7 @@ function structure(lines: Line[], kind: "class" | "usecase" | "component", leftT
         id = rest.replace(/^[[(:"]|[\])"]$|:$/g, "");
         label = undefined;
       }
-      const e = element(id, DECL[declaration[1].replace(/\s+/, " ")], label);
+      const e = element(id, diagramEntry(DECL, declaration[1].replace(/\s+/, " ")), label);
       if (declaration[1].startsWith("abstract")) e.stereotype = "abstract";
       if (stereo) e.stereotype = stereo[1];
       if (open) body = e;
@@ -533,9 +532,9 @@ function structure(lines: Line[], kind: "class" | "usecase" | "component", leftT
         from: from.id,
         to: to.id,
         dashed,
-        start: (left && LEFT_HEAD[left]) || "none",
-        end: (right && RIGHT_HEAD[right]) || "none",
-        ...(text ? { label: text } : {}),
+        start: (left && diagramEntry(LEFT_HEAD, left)) || "none",
+        end: (right && diagramEntry(RIGHT_HEAD, right)) || "none",
+        ...(!!text && { label: text }),
       });
       checkCounts(elements.size, edges.length);
       continue;
@@ -559,8 +558,8 @@ function structure(lines: Line[], kind: "class" | "usecase" | "component", leftT
             ? `«${e.stereotype}»\n${e.name}`
             : e.name,
     lib: e.lib,
-    ...(e.lib === "uml:note" ? { fill: "#fff9db" } : {}),
-    ...(e.group ? { group: e.group } : {}),
+    ...(e.lib === "uml:note" && { fill: "#fff9db" }),
+    ...(!!e.group && { group: e.group }),
   }));
   const direction: LayoutDirection = leftToRight || kind === "usecase" ? "LR" : "TB";
   return { source: "plantuml", diagram: { kind, direction, nodes, edges, groups }, skipped };
@@ -590,7 +589,7 @@ function mindmap(lines: Line[]): ParsedDiagram {
   for (const line of lines) {
     const s = line.text;
     if (open) {
-      if (/;$/.test(s)) {
+      if (s.endsWith(";")) {
         open.text.push(s.slice(0, -1));
         addNode(open.depth, open.text.join("\n"), open.n);
         open = null;
@@ -610,5 +609,5 @@ function mindmap(lines: Line[]): ParsedDiagram {
     addNode(m[1].length, m[4], line.n);
   }
   if (!nodes.length) throw new DiagramImportError("empty");
-  return { source: "plantuml", diagram: { kind: "mindmap", direction: "LR", nodes, edges, groups: [] } as DiagramGraph, skipped };
+  return { source: "plantuml", diagram: { kind: "mindmap", direction: "LR", nodes, edges, groups: [] }, skipped };
 }

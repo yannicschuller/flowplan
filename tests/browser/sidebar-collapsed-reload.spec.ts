@@ -17,10 +17,9 @@ async function setUp(page: Page, inApp = false) {
     try {
       localStorage.setItem("flowplan-app-promo", "1");
     } catch {}
-    const w = window as unknown as Record<string, unknown>;
     if (inApp) {
-      w.ReactNativeWebView = { postMessage: () => {} };
-      w.FlowplanApp = { platform: "ios", version: "1.1.0", refresh: () => {}, haptic: () => {}, backState: () => {}, edgeSwipe: () => {} };
+      Object.assign(window, { ReactNativeWebView: { postMessage: () => {} } });
+      Object.assign(window, { FlowplanApp: { platform: "ios", version: "1.1.0", refresh: () => {}, haptic: () => {}, backState: () => {}, edgeSwipe: () => {} } });
     }
     // The app shell's classes as the browser parses it, before any script
     // of the app ran.
@@ -28,14 +27,17 @@ async function setUp(page: Page, inApp = false) {
       const shell = document.querySelector<HTMLElement>(".app-shell");
       if (!shell) return;
       seen.disconnect();
-      w.__firstShell = shell.className;
+      Object.assign(window, { __firstShell: shell.className });
     });
     seen.observe(document, { childList: true, subtree: true });
   }, inApp);
 }
 
 const layoutCookie = async (page: Page) => (await page.context().cookies()).find((c) => c.name === "flowplan-layout")?.value;
-const firstShell = (page: Page) => page.evaluate(() => (window as unknown as { __firstShell?: string }).__firstShell ?? "");
+const firstShell = (page: Page) => page.evaluate(() => {
+  const w: Window & { __firstShell?: string } = window;
+  return w.__firstShell ?? "";
+});
 const shell = (page: Page) => page.locator(".app-shell");
 const sidebar = (page: Page) => page.locator(".app-shell > .sidebar");
 

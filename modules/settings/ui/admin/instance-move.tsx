@@ -5,12 +5,14 @@
 // copy with progress, pre-flight check, last state with the source
 // read-only, and the hand-over to the restore on the next start.
 import { displayDateTime } from "@/modules/shared/display-date";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useState } from "react";
 import { ArrowsClockwise, Truck } from "@phosphor-icons/react";
 import type { PreflightItem } from "@/modules/admin/instance-move";
 import type { MoveProgress } from "@/modules/admin/instance-move-pull";
+import { useSubscription } from "@/modules/ui/ui/effects";
+import { adminRequestError } from "../admin-directory";
 import { useT } from "@/modules/i18n/ui/i18n";
-import { api } from "@/modules/ui/ui/ui";
+import { api, ApiError } from "@/modules/ui/ui/ui";
 import { DangerZone, SettingGroup, SettingRow, SwitchRow } from "@/modules/settings-kit/ui/settings-ui";
 import { StatusBadge } from "@/modules/ui/ui/form-primitives";
 import { FreshSecret } from "@/modules/settings-kit/ui/fresh-secret";
@@ -38,24 +40,33 @@ export function InstanceMove({ onChange, onError }: { onChange: () => Promise<vo
   const t = useT();
   const guide = useDocs()("move-instance");
   const [status, setStatus] = useState<Status | null>(null);
-  const load = useCallback(async () => {
-    try {
-      setStatus(await api<Status>("/api/admin/instance-move"));
-    } catch (e) {
-      onError((e as Error).message);
-    }
-  }, [onError]);
-  useEffect(() => void load(), [load]);
+  const load = useCallback(async (signal?: AbortSignal) => {
+    const next = await api<Status>("/api/admin/instance-move", undefined, {}, signal);
+    if (!signal?.aborted) setStatus(next);
+  }, []);
+  const refresh = useCallback((signal?: AbortSignal) => {
+    load(signal).catch((e) => {
+      if (!signal?.aborted) onError(adminRequestError(e, t));
+    });
+  }, [load, onError, t]);
+  useSubscription(() => {
+    const controller = new AbortController();
+    refresh(controller.signal);
+    return () => controller.abort();
+  }, [refresh]);
   // While a transfer runs: its progress every second.
   const running = !!status?.target.job;
-  useEffect(() => {
-    if (!running) return;
-    const timer = setInterval(() => void load(), 1000);
-    return () => clearInterval(timer);
-  }, [running, load]);
-  const act = async (body: Record<string, unknown>) => {
-    const result = await api<Partial<Status> & Record<string, unknown>>("/api/admin/instance-move", body);
-    setStatus((s) => (s ? { ...s, ...(result.source ? { source: result.source } : {}), ...(result.target ? { target: result.target } : {}) } : s));
+  useSubscription(() => {
+    const controller = new AbortController();
+    const timer = running ? setInterval(() => refresh(controller.signal), 1000) : undefined;
+    return () => {
+      clearInterval(timer);
+      controller.abort();
+    };
+  }, [running, refresh]);
+  const act = async (body: MoveCommand) => {
+    const result = await api<MoveResult>("/api/admin/instance-move", body);
+    setStatus((s) => (s ? { ...s, ...(!!result.source && { source: result.source }), ...(!!result.target && { target: result.target }) } : s));
     return result;
   };
   if (!status) return null;
@@ -83,7 +94,33 @@ export function InstanceMove({ onChange, onError }: { onChange: () => Promise<vo
   );
 }
 
-type Act = (body: Record<string, unknown>) => Promise<Partial<Status> & Record<string, unknown>>;
+type MoveCommand = {
+  action: "prepare" | "redirect" | "revoke" | "unfreeze" | "start" | "cancel" | "resume" | "preflight" | "final" | "apply";
+  password?: string;
+  token?: string;
+  url?: string;
+  confirm?: boolean;
+  on?: boolean;
+};
+type MoveResult = Partial<Status> & { token?: string; url?: string; expiresAt?: number; items?: PreflightItem[]; notified?: boolean };
+type Act = (body: MoveCommand) => Promise<MoveResult>;
+
+function useMoveAction(act: Act, onError: (message: string) => void) {
+  const t = useT();
+  const [busy, setBusy] = useState(false);
+  const run = async (body: MoveCommand) => {
+    setBusy(true);
+    try {
+      return await act(body);
+    } catch (e) {
+      const echoed = e instanceof ApiError && (/fpmove_[a-z0-9_-]+/i.test(e.message) || [body.password, body.token].some((value) => value && e.message.includes(String(value))));
+      onError(adminRequestError(echoed ? undefined : e, t));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return { busy, run };
+}
 
 // The old instance: token, read-only state, "moved to".
 function SourceSide({ status, act, onError }: { status: Status; act: Act; onError: (m: string) => void }) {
@@ -91,18 +128,8 @@ function SourceSide({ status, act, onError }: { status: Status; act: Act; onErro
   const s = status.source;
   const [asking, setAsking] = useState(false);
   const [password, setPassword] = useState("");
-  const [busy, setBusy] = useState(false);
   const [fresh, setFresh] = useState<{ token: string; url: string; expiresAt: number } | null>(null);
-  const run = async (body: Record<string, unknown>) => {
-    setBusy(true);
-    try {
-      return await act(body);
-    } catch (e) {
-      onError((e as Error).message);
-    } finally {
-      setBusy(false);
-    }
-  };
+  const { busy, run } = useMoveAction(act, onError);
   const prepare = async () => {
     const result = await run({ action: "prepare", password });
     if (result?.token) {
@@ -127,7 +154,7 @@ function SourceSide({ status, act, onError }: { status: Status; act: Act; onErro
             description={t("Wer diese Instanz im Browser öffnet, landet direkt auf der neuen Adresse.", "Whoever opens this instance in the browser goes straight to the new address.")}
             checked={s.redirect}
             disabled={busy}
-            onChange={(on) => void run({ action: "redirect", on })}
+            onChange={(on) => run({ action: "redirect", on })}
           />
         </>
       ) : (
@@ -139,7 +166,7 @@ function SourceSide({ status, act, onError }: { status: Status; act: Act; onErro
           )} ${status.stepUp === "password" ? t("Zur Sicherheit mit deinem Passwort bestätigen.", "Confirm with your password for safety.") : t("Zur Sicherheit muss deine Anmeldung höchstens 15 Minuten alt sein.", "For safety, your sign-in must be at most 15 minutes old.")}`}
         >
           {!asking && (
-            <button type="button" className="button" disabled={busy} onClick={() => (status.stepUp === "password" ? setAsking(true) : void prepare())}>
+            <button type="button" className="button" disabled={busy} onClick={() => (status.stepUp === "password" ? setAsking(true) : prepare())}>
               <Truck size={16} aria-hidden /> {token?.active ? t("Neues Token", "New token") : t("Umzug vorbereiten", "Prepare the move")}
             </button>
           )}
@@ -152,7 +179,7 @@ function SourceSide({ status, act, onError }: { status: Status; act: Act; onErro
           className="setting-row wide move-step-up"
           onSubmit={(e) => {
             e.preventDefault();
-            void prepare();
+            return prepare();
           }}
         >
           <label htmlFor="move-password">{t("Passwort bestätigen", "Confirm password")}</label>
@@ -169,7 +196,7 @@ function SourceSide({ status, act, onError }: { status: Status; act: Act; onErro
       )}
       {fresh && (
         <div className="setting-row wide move-fresh">
-          <dl className="move-facts [display:grid] grid-cols-[max-content_minmax(0,_1fr)] gap-[theme(--spacing-fixed-4)_theme(--spacing-fixed-12)] m-[0] [font-size:var(--text-md)]">
+          <dl className="move-facts display-grid grid-cols-[max-content_minmax(0,_1fr)] gap-[theme(--spacing-fixed-4)_theme(--spacing-fixed-12)] m-[0] [font-size:var(--text-md)]">
             <dt>{t("Übertragungsadresse", "Transfer address")}</dt>
             <dd>
               <code>{fresh.url}</code>
@@ -204,7 +231,7 @@ function SourceSide({ status, act, onError }: { status: Status; act: Act; onErro
         >
           <StatusBadge tone={token.active ? "ok" : "off"}>{token.active ? t("Aktiv", "Active") : t("Ungültig", "Invalid")}</StatusBadge>
           {token.active && (
-            <button type="button" className="button" disabled={busy} onClick={() => void run({ action: "revoke" })}>
+            <button type="button" className="button" disabled={busy} onClick={() => run({ action: "revoke" })}>
               {t("Widerrufen", "Revoke")}
             </button>
           )}
@@ -217,8 +244,7 @@ function SourceSide({ status, act, onError }: { status: Status; act: Act; onErro
             className="button"
             disabled={busy}
             onClick={async () => {
-              await run({ action: "revoke" });
-              setFresh(null);
+              if (await run({ action: "revoke" })) setFresh(null);
             }}
           >
             {t("Widerrufen", "Revoke")}
@@ -242,7 +268,7 @@ function SourceSide({ status, act, onError }: { status: Status; act: Act; onErro
                   )
           }
         >
-          <button type="button" className="button" disabled={busy} onClick={() => void run({ action: "unfreeze" })}>
+          <button type="button" className="button" disabled={busy} onClick={() => run({ action: "unfreeze" })}>
             {t("Schreibschutz aufheben", "Lift read-only")}
           </button>
         </SettingRow>
@@ -266,7 +292,7 @@ function ProgressView({ progress, kind }: { progress: MoveProgress | null; kind:
   const eta = progress?.etaSeconds ?? null;
   const left = eta === null || eta <= 0 ? "" : eta >= 3600 ? `${Math.floor(eta / 3600)} h ${Math.round((eta % 3600) / 60)} min` : eta >= 60 ? `${Math.round(eta / 60)} min` : `${eta} s`;
   return (
-    <div className="move-progress [display:grid] gap-fixed-6 [font-size:var(--text-md)]" role="status" aria-live="polite">
+    <div className="move-progress display-grid gap-fixed-6 [font-size:var(--text-md)]" role="status" aria-live="polite">
       <div className="move-progress-head flex flex-wrap justify-between gap-fixed-8">
         <strong>{kind === "copy" ? t("Erste Kopie", "First copy") : t("Letzter Stand", "Last state")}</strong>
         <span>{phase}</span>
@@ -292,19 +318,9 @@ function TargetSide({ status, act, load, onChange, onError }: { status: Status; 
   const [url, setUrl] = useState("");
   const [token, setToken] = useState("");
   const [confirm, setConfirm] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [checks, setChecks] = useState<{ checkedAt: number; items: PreflightItem[] } | null>(null);
+  const [checks, setChecks] = useState<PreflightItem[] | null>(null);
   const [applied, setApplied] = useState<{ notified: boolean } | null>(null);
-  const run = async (body: Record<string, unknown>) => {
-    setBusy(true);
-    try {
-      return await act(body);
-    } catch (e) {
-      onError((e as Error).message);
-    } finally {
-      setBusy(false);
-    }
-  };
+  const { busy, run } = useMoveAction(act, onError);
   const job = target.job;
   const step = (done: boolean, active: boolean) => <StatusBadge tone={done ? "ok" : active ? "info" : "off"}>{done ? t("Erledigt", "Done") : active ? t("Läuft", "Running") : t("Offen", "Open")}</StatusBadge>;
   return (
@@ -323,7 +339,7 @@ function TargetSide({ status, act, load, onChange, onError }: { status: Status; 
           className="setting-row wide move-form"
           onSubmit={(e) => {
             e.preventDefault();
-            void run({ action: "start", url, token, confirm });
+            return run({ action: "start", url, token, confirm });
           }}
         >
           <label htmlFor="move-url">{t("Adresse der alten Instanz", "Address of the old instance")}</label>
@@ -363,7 +379,7 @@ function TargetSide({ status, act, load, onChange, onError }: { status: Status; 
               className="button"
               disabled={busy}
               onClick={async () => {
-                await run({ action: "cancel" });
+                if (!(await run({ action: "cancel" }))) return;
                 setChecks(null);
                 setApplied(null);
               }}
@@ -381,7 +397,7 @@ function TargetSide({ status, act, load, onChange, onError }: { status: Status; 
               label={t("Unterbrochen", "Interrupted")}
               description={<span role="alert">{incoming.error || t("Die Übertragung wurde unterbrochen, etwa durch einen Neustart. Sie geht dort weiter, wo sie stand.", "The transfer was interrupted, for example by a restart. It continues where it stopped.")}</span>}
             >
-              <button type="button" className="button primary" disabled={busy} onClick={() => void run({ action: "resume" })}>
+              <button type="button" className="button primary" disabled={busy} onClick={() => run({ action: "resume" })}>
                 <ArrowsClockwise size={16} aria-hidden /> {t("Fortsetzen", "Resume")}
               </button>
             </SettingRow>
@@ -409,13 +425,13 @@ function TargetSide({ status, act, load, onChange, onError }: { status: Status; 
               disabled={busy}
               onClick={async () => {
                 const result = await run({ action: "preflight" });
-                if (result?.items) setChecks(result as unknown as { checkedAt: number; items: PreflightItem[] });
+                if (result?.items) setChecks(result.items);
               }}
             >
               {checks ? t("Erneut prüfen", "Check again") : t("Prüfen", "Check")}
             </button>
           </SettingRow>
-          {checks && <PreflightList items={checks.items} />}
+          {checks && <PreflightList items={checks} />}
           <SettingRow
             label={t("3. Quelle schreibschützen und letzten Stand holen", "3. Make the source read-only and fetch the last state")}
             description={
@@ -430,7 +446,7 @@ function TargetSide({ status, act, load, onChange, onError }: { status: Status; 
             {incoming.finalAt || job?.kind === "final" ? (
               step(!!incoming.finalAt, job?.kind === "final")
             ) : (
-              <button type="button" className="button primary" disabled={busy || !!job || !incoming.firstCopyAt} onClick={() => void run({ action: "final" })}>
+              <button type="button" className="button primary" disabled={busy || !!job || !incoming.firstCopyAt} onClick={() => run({ action: "final" })}>
                 {t("Schreibschützen und holen", "Make read-only and fetch")}
               </button>
             )}
@@ -461,8 +477,12 @@ function TargetSide({ status, act, load, onChange, onError }: { status: Status; 
                   const result = await run({ action: "apply" });
                   if (result) {
                     setApplied({ notified: !!result.notified });
-                    await load();
-                    await onChange();
+                    try {
+                      await load().catch((e) => onError(adminRequestError(e, t)));
+                      await onChange();
+                    } catch (e) {
+                      onError(adminRequestError(e, t));
+                    }
                   }
                 }}
               >
@@ -480,14 +500,14 @@ function TargetSide({ status, act, load, onChange, onError }: { status: Status; 
 // means for the move.
 function PreflightList({ items }: { items: PreflightItem[] }) {
   const t = useT();
-  const groups: Record<string, string> = {
+  const groups = new Map(Object.entries({
     oidc: t("OIDC-Anmeldung", "OIDC sign-in"),
     s3: t("S3-Speicher und Litestream", "S3 storage and Litestream"),
     smtp: t("E-Mail (SMTP)", "E-mail (SMTP)"),
     push: t("Push und Apps", "Push and apps"),
     ai: t("KI", "AI"),
     other: t("Weitere Einstellungen", "Other settings"),
-  };
+  }));
   const list = (names?: string[]) => (names || []).join(", ");
   const text = (item: PreflightItem): [string, string] => {
     const { source = "", target = "", message = "" } = item;
@@ -574,7 +594,7 @@ function PreflightList({ items }: { items: PreflightItem[] }) {
         item.differs?.length ? t(`anderer Wert: ${list(item.differs)}`, `different value: ${list(item.differs)}`) : "",
         item.added?.length ? t(`nur hier: ${list(item.added)}`, `only here: ${list(item.added)}`) : "",
       ].filter(Boolean);
-      return [groups[item.code.slice(4)] || item.code, parts.length ? parts.join(" · ") : t(`Gleich: ${list(item.names)}`, `Same: ${list(item.names)}`)];
+      return [groups.get(item.code.slice(4)) || item.code, parts.length ? parts.join(" · ") : t(`Gleich: ${list(item.names)}`, `Same: ${list(item.names)}`)];
     }
     return [item.code, message];
   };
@@ -590,7 +610,7 @@ function PreflightList({ items }: { items: PreflightItem[] }) {
             ? t(`Keine Fehler, ${counts.warn} Warnungen.`, `No errors, ${counts.warn} warnings.`)
             : t("Alles in Ordnung.", "Everything is fine.")}
       </p>
-      <ul className="move-checks [display:grid] gap-fixed-6 m-[0] p-[0] [list-style:none]">
+      <ul className="move-checks display-grid gap-fixed-6 m-[0] p-[0] [list-style:none]">
         {items.map((item) => {
           const [title, detail] = text(item);
           return (

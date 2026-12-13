@@ -1,6 +1,7 @@
 // Running a prompt for a feature: resolve the provider, check what may be
 // read, limit size and rate, stream the answer – and stop the provider as
 // soon as the person goes away.
+import { errorMessage } from "@/modules/platform/error-message";
 import { z } from "zod";
 import { HttpError } from "@/modules/platform/http-error";
 import { limitAi } from "@/modules/platform/action-limits";
@@ -70,10 +71,10 @@ const inputSchema = z.object({
 
 // A failed provider call as the statistics count it: a timeout (no answer
 // in time: 504/408 or the transport's timeout) or another error.
-export function aiFailureKind(error: unknown): "error" | "timeout" {
-  const status = (error as { status?: number })?.status;
-  const message = String((error as Error)?.message || "");
-  return status === 504 || status === 408 || message === AI_MESSAGES.timeout || (error as Error)?.name === "TimeoutError" ? "timeout" : "error";
+export function aiFailureKind(error: { status?: unknown; name?: unknown; message?: unknown } | null): "error" | "timeout" {
+  const status = z.object({ status: z.number() }).safeParse(error).data?.status;
+  if (status === 504 || status === 408 || errorMessage(error) === AI_MESSAGES.timeout) return "timeout";
+  return z.object({ name: z.literal("TimeoutError") }).safeParse(error).success ? "timeout" : "error";
 }
 
 // Throws the reason when the feature is not available for this person.
@@ -120,7 +121,7 @@ export async function* aiStream(user: Identity, feature: AiFeature, raw: AiRunIn
     }
   } catch (error) {
     // A request the person cancelled is no failure of the provider.
-    if (!options.signal?.aborted) failure = aiFailureKind(error);
+    if (!options.signal?.aborted) failure = aiFailureKind(z.util.isObject(error) ? error : null);
     throw error;
   } finally {
     area();
@@ -186,7 +187,6 @@ export async function aiStreamResponse(
   } finally {
     clearTimeout(timer);
   }
-  if (!first) pending.catch(() => {});
   const encoder = new TextEncoder();
   const clean = (text: string) => text.replaceAll(AI_STREAM_ERROR_MARK, "");
   let done = !!first?.done;
@@ -221,14 +221,14 @@ export async function aiStreamResponse(
           return;
         }
         const message = error instanceof HttpError ? error.message : "Die KI-Anfrage ist fehlgeschlagen.";
-        if (!(error instanceof HttpError)) console.error("KI-Anfrage fehlgeschlagen:", redactSecrets(String((error as Error)?.message || error)));
+        if (!(error instanceof HttpError)) console.error("KI-Anfrage fehlgeschlagen:", redactSecrets(errorMessage(error) || z.string().safeParse(error).data || "Unknown error"));
         c.enqueue(encoder.encode(AI_STREAM_ERROR_MARK + JSON.stringify({ error: message })));
         c.close();
       }
     },
     cancel() {
       controller.abort();
-      void iterator.return?.(undefined);
+      iterator.return?.(undefined).catch(() => console.error("KI-Stream konnte nicht beendet werden."));
     },
   });
   return new Response(stream, {

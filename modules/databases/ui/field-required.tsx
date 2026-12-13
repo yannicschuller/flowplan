@@ -32,6 +32,7 @@ export function FieldRequiredEditor({
     >
       <SettingsToggle
         role="switch"
+        aria-checked={on}
         label={t("Darf nicht leer sein", "Cannot be empty")}
         hint={
           hasDefault

@@ -13,6 +13,8 @@ import { BACKGROUND_PRESETS, derivePalette, type BackgroundId } from "@/modules/
 // A few accents to start from; any other colour through the picker.
 export const SWATCHES = ["#3b3fd8", "#2563eb", "#0e7490", "#0f766e", "#15803d", "#a16207", "#c2410c", "#be123c", "#be185d", "#7c3aed", "#475569"];
 
+const swatchStyle = (color: string): CSSProperties & { "--swatch": string } => ({ "--swatch": color });
+
 type Say = (de: string, en: string) => string;
 export function backgroundName(id: string, t: Say) {
   return id === "neutral" ? t("Neutral", "Neutral") : id === "cool" ? t("Kühl", "Cool") : id === "sepia" ? t("Sepia", "Sepia") : t("Standard (warm)", "Standard (warm)");
@@ -39,7 +41,7 @@ export function AccentPicker({
   const palettes = useMemo(() => (value ? { light: derivePalette(value, "light", background), dark: derivePalette(value, "dark", background) } : null), [value, background]);
   const own = !!value && !SWATCHES.includes(value);
   return (
-    <div className="look-accent [display:grid] gap-fixed-12">
+    <div className="look-accent display-grid gap-fixed-12">
       <div className="look-swatches flex flex-wrap items-center gap-fixed-8" role="radiogroup" aria-label={t("Akzentfarbe", "Accent colour")}>
         {withDefault && (
           <button
@@ -63,7 +65,7 @@ export function AccentPicker({
             aria-label={c}
             title={c}
             className={`look-swatch${value === c ? " active" : ""}`}
-            style={{ "--swatch": c } as CSSProperties}
+            style={swatchStyle(c)}
             disabled={disabled}
             onClick={() => onChange(c)}
           >
@@ -76,7 +78,7 @@ export function AccentPicker({
         </button>
       </div>
       {customOpen && !disabled && (
-        <div className="look-picker w-[min(theme(--spacing-fixed-280),_100%)]">
+        <div className="look-picker w-[min(theme(--spacing-fixed-280),100%)]">
           <ColorPicker value={value ?? SWATCHES[0]} onChange={(c) => onChange(c)} />
         </div>
       )}
@@ -93,7 +95,7 @@ export function AccentPicker({
               .map((mode) => (
                 <span key={mode} className="look-adjusted-value inline-flex items-center gap-fixed-5 ml-fixed-10 whitespace-nowrap">
                   {mode === "light" ? t("Hell", "Light") : t("Dunkel", "Dark")}{" "}
-                  <span className="look-chip-swatch inline-block w-fixed-11 h-fixed-11 [vertical-align:calc(-1_*_theme(--spacing-fixed-1))] rounded-[50%] [background:var(--swatch)] [box-shadow:inset_0_0_0_theme(--spacing-fixed-1)_#0003]" style={{ "--swatch": palettes[mode].blue } as CSSProperties} /> <code>{palettes[mode].blue}</code>
+                  <span className="look-chip-swatch inline-block w-fixed-11 h-fixed-11 align-[calc(-1*theme(--spacing-fixed-1))] rounded-[50%] [background:var(--swatch)] [box-shadow:theme(--look-swatch-shadow)]" style={swatchStyle(palettes[mode].blue)} /> <code>{palettes[mode].blue}</code>
                 </span>
               ))}
           </span>
@@ -111,8 +113,8 @@ export function BackgroundPicker({ value, disabled = false, onChange }: { value:
       {BACKGROUND_PRESETS.map((p) => {
         const active = (value ?? "standard") === p.id;
         return (
-          <button key={p.id} type="button" role="radio" aria-checked={active} className={`look-background gap-fixed-6${active ? " active" : ""}`} disabled={disabled} onClick={() => onChange(p.id as BackgroundId)}>
-            <span className="look-background-sample [display:grid] grid-cols-[theme(--spacing-fixed-14)_theme(--spacing-fixed-34)_theme(--spacing-fixed-14)_theme(--spacing-fixed-34)] h-fixed-30 overflow-hidden rounded-[theme(--spacing-fixed-6)] [box-shadow:inset_0_0_0_theme(--spacing-fixed-1)_#0002]" aria-hidden>
+          <button key={p.id} type="button" role="radio" aria-checked={active} className={`look-background gap-fixed-6${active ? " active" : ""}`} disabled={disabled} onClick={() => onChange(p.id)}>
+            <span className="look-background-sample display-grid grid-cols-[theme(--spacing-fixed-14)_theme(--spacing-fixed-34)_theme(--spacing-fixed-14)_theme(--spacing-fixed-34)] h-fixed-30 overflow-hidden rounded-[theme(--spacing-fixed-6)] [box-shadow:theme(--look-background-shadow)]" aria-hidden>
               <span style={{ background: p.light.sidebar }} />
               <span style={{ background: p.light.bg, borderColor: p.light.border }} />
               <span style={{ background: p.dark.sidebar }} />

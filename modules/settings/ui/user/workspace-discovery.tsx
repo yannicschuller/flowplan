@@ -8,15 +8,15 @@ import type { DiscoveryPanel } from "@/modules/shared/discovery-panels";
 import { saveWorkspaceDiscoveryPanels, useDiscoveryPanelsState } from "@/modules/document-model/discovery-panels-prefs";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { SettingGroup, SettingRow, SwitchRow } from "@/modules/settings-kit/ui/settings-ui";
-import { SaveState, useSaveState } from "@/modules/ui/ui/form-primitives";
-import { useUserSettings } from "../user-context";
+import { SaveState } from "@/modules/ui/ui/form-primitives";
+import { useSettingsSave, useUserSettings } from "../user-context";
 
 export function WorkspaceDiscoverySettings() {
   const t = useT();
   const { boot, owner, mutate } = useUserSettings();
   const { workspace } = useDiscoveryPanelsState();
-  const [status, run] = useSaveState();
-  const change = (panel: DiscoveryPanel, on: boolean) => void run(() => saveWorkspaceDiscoveryPanels(mutate, boot.workspace.id, { ...workspace, [panel]: on }));
+  const [status, run] = useSettingsSave();
+  const change = (panel: DiscoveryPanel, on: boolean) => run(() => saveWorkspaceDiscoveryPanels(mutate, boot.workspace.id, { ...workspace, [panel]: on }));
   const rows: { panel: DiscoveryPanel; anchor: string; label: string; description: string }[] = [
     { panel: "related", anchor: "workspace-discovery-related", label: t("Verwandte Seiten", "Related pages"), description: t("Seiten mit ähnlichem Inhalt, gemeinsamen Verweisen oder Tags.", "Pages with similar content, shared links or tags.") },
     {

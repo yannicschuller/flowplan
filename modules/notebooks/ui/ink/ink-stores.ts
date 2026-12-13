@@ -3,6 +3,7 @@
 // the ruler on the page (modules/notebooks/ink/ruler.ts) and the shape tool's choices.
 // Outside React state on purpose: the ink layers of all pages and the
 // toolbar read them without passing them through the editor.
+import { z } from "zod";
 import { useSyncExternalStore } from "react";
 import type { RulerMode, RulerState, RulerUnit } from "@/modules/notebooks/ink/ruler";
 import { SHAPE_TOOL_KINDS, type ShapeToolKind } from "@/modules/notebooks/ink/shape-recognize";
@@ -14,7 +15,7 @@ function store<T>(initial: T, load?: () => T) {
   const listeners = new Set<() => void>();
   return {
     get: () => {
-      if (pending && typeof window !== "undefined") {
+      if (pending && globalThis.window !== undefined) {
         pending = false;
         value = load!();
       }
@@ -39,7 +40,7 @@ function read(key: string) {
     return null;
   }
 }
-function write(key: string, value: unknown) {
+function write(key: string, value: RulerPrefs | typeof figureToolDefaults) {
   try {
     localStorage.setItem(key, JSON.stringify(value));
   } catch {}
@@ -82,22 +83,23 @@ export const chosenUnit = () => rulerPrefs().unit;
 // `fillColor`: the fill of new closed shapes while `fill` is on; null: the
 // line's colour.
 export type ShapeToolSettings = { kind: ShapeToolKind; fill: boolean; fillColor: string | null; dash: "solid" | "dash" | "dot" };
-const SHAPE_KEY = "flowplan-ink-shape";
-const shapeDefaults: ShapeToolSettings = { kind: "auto", fill: false, fillColor: null, dash: "solid" };
-const shapeSettings = store<ShapeToolSettings>(shapeDefaults, () => {
-  const s = read(SHAPE_KEY);
-  if (!s) return shapeDefaults;
+const FIGURE_TOOL_KEY = "flowplan-ink-shape";
+const figureToolDefaults: ShapeToolSettings = { kind: "auto", fill: false, fillColor: null, dash: "solid" };
+const fillHex = z.string().regex(/^#[0-9a-f]{6}$/i);
+const figureToolStore = store<ShapeToolSettings>(figureToolDefaults, () => {
+  const s = read(FIGURE_TOOL_KEY);
+  if (!s) return figureToolDefaults;
   return {
     kind: SHAPE_TOOL_KINDS.includes(s.kind) ? s.kind : "auto",
     fill: s.fill === true,
-    fillColor: typeof s.fillColor === "string" && /^#[0-9a-f]{6}$/i.test(s.fillColor) ? s.fillColor.toLowerCase() : null,
+    fillColor: fillHex.safeParse(s.fillColor).data?.toLowerCase() ?? null,
     dash: s.dash === "dash" || s.dash === "dot" ? s.dash : "solid",
   };
 });
-export const useShapeSettings = () => useSyncExternalStore(shapeSettings.subscribe, shapeSettings.get, () => shapeDefaults);
-export const getShapeSettings = shapeSettings.get;
+export const useShapeSettings = () => useSyncExternalStore(figureToolStore.subscribe, figureToolStore.get, () => figureToolDefaults);
+export const getShapeSettings = figureToolStore.get;
 export function setShapeSettings(patch: Partial<ShapeToolSettings>) {
-  const next = { ...shapeSettings.get(), ...patch };
-  shapeSettings.set(next);
-  write(SHAPE_KEY, next);
+  const next = { ...figureToolStore.get(), ...patch };
+  figureToolStore.set(next);
+  write(FIGURE_TOOL_KEY, next);
 }

@@ -3,6 +3,7 @@ import { keepInstanceAi } from "./instance-ai";
 import { readFileSync } from "node:fs";
 import { PDFDocument } from "pdf-lib";
 import { samplePdf } from "../helpers/pdf";
+import { createdResult } from "../helpers/created-result";
 
 keepInstanceAi();
 
@@ -44,7 +45,7 @@ async function lasso(page: Page, box: { x: number; y: number; width: number; hei
 async function setup(page: Page) {
   await page.request.post("/api/auth/demo", { headers: { origin } });
   const boot = await (await page.request.get("/api/bootstrap")).json();
-  const command = async (data: Record<string, unknown>) => {
+  const command = async <Input extends { action: string }>(data: Input) => {
     const response = await page.request.post("/api/command", { headers: { origin }, data });
     if (!response.ok()) throw new Error(await response.text());
     return response.json();
@@ -56,7 +57,7 @@ async function setup(page: Page) {
   // recognition.
   await command({ action: "admin.ai", settings: { enabled: false } });
   const create = async (title: string, kind: string) =>
-    (await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title, kind })).id as string;
+    createdResult(await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title, kind })).id;
   return { boot, command, create };
 }
 const sheet = (page: Page, n: number) => page.locator(".notebook-sheet").nth(n);
@@ -242,14 +243,14 @@ test("drawing block in a document: /zeichnen, the pen draws, it is saved and com
 
 // The iPad app's recognition, stubbed: answers every request with text;
 // "convert" requests with "Hallo Welt", search requests with "Zebrastreifen".
+type InkRequest = { id: string; width: number; height: number; strokes: { points: [number, number][] }[] };
 async function stubRecognition(page: Page) {
   await page.addInitScript(() => {
-    const w = window as unknown as { __inkRequests: unknown[]; FlowplanApp: unknown };
-    w.__inkRequests = [];
-    w.FlowplanApp = {
+    const w = Object.assign(window, { __inkRequests: new Array<InkRequest>() });
+    const bridge = {
       platform: "ios",
       version: "test",
-      recognizeInk(request: { id: string; strokes: { points: [number, number][] }[] }) {
+      recognizeInk(request: InkRequest) {
         w.__inkRequests.push(request);
         const xs = request.strokes.flatMap((s) => s.points.map((p) => p[0]));
         const ys = request.strokes.flatMap((s) => s.points.map((p) => p[1]));
@@ -258,6 +259,7 @@ async function stubRecognition(page: Page) {
         setTimeout(() => window.dispatchEvent(new CustomEvent("flowplan:ink-recognized", { detail: { id: request.id, text, lines: [{ text, box }] } })), 30);
       },
     };
+    Object.assign(window, { FlowplanApp: bridge });
   });
 }
 
@@ -274,8 +276,13 @@ test("handwriting recognition: search finds it, Convert to text replaces the str
   await expect(controls.getByRole("status")).toHaveText("Gespeichert", { timeout: 10_000 });
 
   // After saving, the app was asked (pen strokes in pt of the sheet) and its text is searchable.
-  const request = await page.waitForFunction(() => (window as unknown as { __inkRequests: { id: string }[] }).__inkRequests.find((r) => r.id.startsWith("search")));
-  const sent = (await request.jsonValue()) as { id: string; width: number; height: number; strokes: { points: number[][] }[] };
+  const request = await page.waitForFunction(() => {
+    const w: Window & { __inkRequests?: InkRequest[] } = window;
+    if (w.__inkRequests === undefined) throw new Error("Missing __inkRequests");
+    return w.__inkRequests.find((r) => r.id.startsWith("search"));
+  });
+  const sent = await request.jsonValue();
+  if (!sent) throw new Error("Missing ink search request");
   expect(sent.width).toBe(595.28);
   expect(sent.height).toBe(841.89);
   expect(sent.strokes).toHaveLength(1);

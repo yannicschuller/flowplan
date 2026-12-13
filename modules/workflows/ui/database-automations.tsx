@@ -7,8 +7,9 @@ import { Select } from "@/modules/ui/ui/select";
 import { NotifyTextInput } from "./notify-text-input";
 import type { Automation, AutomationAction, DatabaseSettings } from "@/modules/database-model/database-settings-schema";
 import { doneRule, dueField } from "@/modules/database-model/database-settings-schema";
+import { isOneOf } from "@/modules/shared/is-one-of";
 import { browserZone } from "@/modules/shared/date-values";
-import { conditionTimeZone } from "@/modules/database-model/database-filters";
+import { conditionTimeZone, filterOperators } from "@/modules/database-model/database-filters";
 import type { Field, User } from "@/modules/shared/types";
 import { ScheduleFields, CreateActionFields, scheduleLabel, scheduledTrigger, createAction, type RowTemplateRef } from "./automation-schedule";
 import { TaskActionFields, taskAction, taskLabel, taskProblems, type DatabaseRef } from "./automation-task";
@@ -27,10 +28,11 @@ type Props = {
   // The workspace's databases, for "Aufgabe erstellen" into one (#380).
   databases?: DatabaseRef[];
 };
+type SetValue = Extract<AutomationAction, { type: "set" }>["value"];
 type Condition = Automation["conditions"][number];
 const newId = () => crypto.randomUUID().slice(0, 12);
 // The natural first value of a "set" action for a property.
-const startValue = (f: Field | undefined): unknown =>
+const startValue = (f: Field | undefined): string | boolean =>
   !f ? "" : f.type === "date" ? "@today" : f.type === "person" ? "@actor" : f.type === "checkbox" ? true : f.type === "select" ? f.options?.[0] || "" : "";
 const settable = (f: Field) => !["formula", "rollup", "created_at", "updated_at", "created_by", "updated_by", "id", "files", "relation", "checklist", "aliases"].includes(f.type);
 
@@ -185,10 +187,11 @@ export function DatabaseAutomations({ fields, settings, members, editable, save,
                     <input
                       type="checkbox"
                       role="switch"
+                      aria-checked={rule.enabled}
                       aria-label={t(`${rule.name || t("Regel", "Rule")} aktiv`, `${rule.name || t("Regel", "Rule")} active`)}
                       checked={rule.enabled}
                       disabled={busy}
-                      onChange={(e) => void store(rules.map((r) => (r.id === rule.id ? { ...r, enabled: e.target.checked } : r)))}
+                      onChange={(e) => store(rules.map((r) => (r.id === rule.id ? { ...r, enabled: e.target.checked } : r))).catch(reportError)}
                     />
                   </label>
                   <button type="button" className="icon-button" aria-label={t("Bearbeiten", "Edit")} onClick={() => setDraft(rule)}>
@@ -225,7 +228,7 @@ export function DatabaseAutomations({ fields, settings, members, editable, save,
                     className="icon-button"
                     aria-label={t("Löschen", "Delete")}
                     disabled={busy}
-                    onClick={() => void store(rules.filter((r) => r.id !== rule.id))}
+                    onClick={() => store(rules.filter((r) => r.id !== rule.id)).catch(reportError)}
                   >
                     <Trash />
                   </button>
@@ -292,13 +295,13 @@ function describe(rule: Automation, fields: Field[], members: Pick<User, "id" | 
   const only = rule.conditions.length ? t(` (Bedingungen: ${rule.conditions.length})`, ` (conditions: ${rule.conditions.length})`) : "";
   return `${when}${only} → ${then}`;
 }
-function valueLabel(value: unknown, members: Pick<User, "id" | "name">[], t: (de: string, en: string) => string) {
+function valueLabel(value: SetValue, members: Pick<User, "id" | "name">[], t: (de: string, en: string) => string) {
   if (value === "@today") return t("heute", "today");
   if (value === "@now") return t("jetzt", "now");
   if (value === "@actor") return t("auslösende Person", "person who triggered it");
   if (value === "@creator") return t("Ersteller", "creator");
   if (value === "@clear") return t("leer", "empty");
-  if (typeof value === "boolean") return value ? "✓" : "–";
+  if (value === true || value === false) return value ? "✓" : "–";
   return members.find((m) => m.id === value)?.name || String(value ?? "");
 }
 function whoLabel(to: string, fields: Field[], members: Pick<User, "id" | "name">[], t: (de: string, en: string) => string) {
@@ -383,7 +386,7 @@ function AutomationEditor({
   };
   return (
     <form
-      className="automation-editor display-grid gap-3.5 [&_fieldset]:m-0 [&_fieldset]:display-grid [&_fieldset]:min-w-0 [&_fieldset]:gap-2.5 [&_fieldset]:rounded-[0.75rem] [&_fieldset]:border [&_fieldset]:border-border [&_fieldset]:bg-background [&_fieldset]:px-4 [&_fieldset]:pt-3 [&_fieldset]:pb-4 [&_legend]:float-left [&_legend]:m-0 [&_legend]:w-full [&_legend]:p-0 [&_legend]:text-xs-plus [&_legend]:font-semibold [&_legend]:tracking-[0.04em] [&_legend]:text-muted-foreground [&_legend]:uppercase [&_legend+*]:clear-both"
+      className="automation-editor display-grid gap-3.5 [&_fieldset]:m-0 [&_fieldset]:display-grid [&_fieldset]:min-w-0 [&_fieldset]:gap-2.5 [&_fieldset]:rounded-[0.75rem] [&_fieldset]:border [&_fieldset]:border-border [&_fieldset]:bg-background [&_fieldset]:px-4 [&_fieldset]:pt-3 [&_fieldset]:pb-4 [&_legend]:float-left [&_legend]:m-0 [&_legend]:w-full [&_legend]:p-0 [&_legend]:text-xs-plus [&_legend]:font-semibold [&_legend]:tracking-label [&_legend]:text-muted-foreground [&_legend]:uppercase [&_legend+*]:clear-both"
       onSubmit={(e) => {
         e.preventDefault();
         setTried(true);
@@ -400,7 +403,8 @@ function AutomationEditor({
           aria-label={t("Auslöser", "Trigger")}
           value={trigger.type}
           onChange={(e) => {
-            const type = e.target.value as Automation["trigger"]["type"];
+            const type = e.target.value;
+            if (!isOneOf(["created", "form", "changed", "overdue", "schedule"], type)) return;
             const firstDate = fields.find((f) => f.type === "date")?.id || fields[0].id;
             // Scheduled rules create records or tasks (into a database); the
             // other rules create no records.
@@ -443,7 +447,7 @@ function AutomationEditor({
           <Select
             aria-label={t("Eigenschaft des Auslösers", "Trigger property")}
             value={trigger.field}
-            onChange={(e) => setR({ ...r, trigger: { ...trigger, field: e.target.value, ...(trigger.type === "changed" ? { to: undefined } : {}) } })}
+            onChange={(e) => setR({ ...r, trigger: { ...trigger, field: e.target.value, ...(trigger.type === "changed" && { to: undefined }) } })}
           >
             {(trigger.type === "overdue" ? fields.filter((f) => f.type === "date") : watchable).map((f) => (
               <option key={f.id} value={f.id}>
@@ -480,7 +484,10 @@ function AutomationEditor({
                   </option>
                 ))}
               </Select>
-              <Select aria-label={t("Vergleich", "Comparison")} value={c.op} onChange={(e) => setCondition(i, { ...c, op: e.target.value as Condition["op"] })}>
+              <Select aria-label={t("Vergleich", "Comparison")} value={c.op} onChange={(e) => {
+                const op = e.target.value;
+                if (isOneOf(filterOperators, op)) setCondition(i, { ...c, op });
+              }}>
                 <option value="eq">{t("ist", "is")}</option>
                 <option value="neq">{t("ist nicht", "is not")}</option>
                 <option value="contains">{t("enthält", "contains")}</option>
@@ -651,9 +658,9 @@ function ValueInput({
   label: string;
   field: Field;
   members: Pick<User, "id" | "name">[];
-  value: unknown;
+  value: SetValue;
   plain?: boolean;
-  onChange: (value: unknown) => void;
+  onChange: (value: string | string[] | boolean | number | null) => void;
 }) {
   const t = useT();
   const v = value === undefined || value === null ? "" : value;

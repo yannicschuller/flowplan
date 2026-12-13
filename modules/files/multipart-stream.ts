@@ -104,13 +104,13 @@ export async function readMultipartStream(body: ReadableStream<Uint8Array> | nul
   const fields = new Map<string, string>();
   let file: StreamedFile | null = null;
   let path: string | null = null;
-  let handle: FileHandle | null = null;
   const discard = () => {
     if (path) rmSync(path, { force: true });
   };
 
   type State = "preamble" | "after" | "headers" | "body" | "done";
-  let state = "preamble" as State;
+  type Parser = { state: State; handle: FileHandle | null };
+  const parser: Parser = { state: "preamble", handle: null };
   let buffer: Buffer = Buffer.from("\r\n", "latin1");
   let part: { name: string; filename: string | null; type: string } | null = null;
   let fieldChunks: Buffer[] = [];
@@ -121,11 +121,11 @@ export async function readMultipartStream(body: ReadableStream<Uint8Array> | nul
   let pending: Buffer[] = [];
   let pendingSize = 0;
   const flush = async () => {
-    if (!handle || !pendingSize) return;
+    if (!parser.handle || !pendingSize) return;
     const block = pending.length === 1 ? pending[0] : Buffer.concat(pending, pendingSize);
     pending = [];
     pendingSize = 0;
-    await handle.write(block);
+    await parser.handle.write(block);
   };
 
   const emit = async (data: Buffer) => {
@@ -175,7 +175,7 @@ export async function readMultipartStream(body: ReadableStream<Uint8Array> | nul
     const dir = incomingDir(options.uploads);
     mkdirSync(dir, { recursive: true });
     path = resolve(dir, `${randomBytes(12).toString("hex")}.upload`);
-    handle = await open(path, "wx", 0o600);
+    parser.handle = await open(path, "wx", 0o600);
     file = { field: name, name: filename, type, path, size: 0, head: Buffer.alloc(0) };
   };
   const endPart = async () => {
@@ -184,8 +184,8 @@ export async function readMultipartStream(body: ReadableStream<Uint8Array> | nul
       if (!fields.has(part.name)) fields.set(part.name, Buffer.concat(fieldChunks).toString("utf8"));
     } else if (file) {
       await flush();
-      await handle!.close();
-      handle = null;
+      await parser.handle!.close();
+      parser.handle = null;
       file.head = Buffer.concat(headBytes);
       headBytes = [];
     }
@@ -194,7 +194,7 @@ export async function readMultipartStream(body: ReadableStream<Uint8Array> | nul
 
   // One step over the buffer: false when more data is needed.
   const step = async (): Promise<boolean> => {
-    switch (state) {
+    switch (parser.state) {
       case "preamble": {
         const at = buffer.indexOf(delimiter);
         if (at < 0) {
@@ -203,14 +203,14 @@ export async function readMultipartStream(body: ReadableStream<Uint8Array> | nul
           return false;
         }
         buffer = buffer.subarray(at + delimiter.length);
-        state = "after";
+        parser.state = "after";
         return true;
       }
       case "after": {
         if (buffer.length < 2) return false;
         const two = buffer.subarray(0, 2).toString("latin1");
         if (two === "--") {
-          state = "done";
+          parser.state = "done";
           return false;
         }
         // Transport padding after the boundary, then CRLF.
@@ -221,7 +221,7 @@ export async function readMultipartStream(body: ReadableStream<Uint8Array> | nul
         }
         if (buffer.subarray(0, eol).toString("latin1").trim()) throw new HttpError(400, "Ungültige Eingabe.");
         buffer = buffer.subarray(eol + 2);
-        state = "headers";
+        parser.state = "headers";
         return true;
       }
       case "headers": {
@@ -232,7 +232,7 @@ export async function readMultipartStream(body: ReadableStream<Uint8Array> | nul
         }
         await startPart(buffer.subarray(0, end).toString("utf8"));
         buffer = buffer.subarray(end + 4);
-        state = "body";
+        parser.state = "body";
         return true;
       }
       case "body": {
@@ -247,7 +247,7 @@ export async function readMultipartStream(body: ReadableStream<Uint8Array> | nul
         await emit(buffer.subarray(0, at));
         await endPart();
         buffer = buffer.subarray(at + delimiter.length);
-        state = "after";
+        parser.state = "after";
         return true;
       }
       default:
@@ -257,13 +257,13 @@ export async function readMultipartStream(body: ReadableStream<Uint8Array> | nul
 
   try {
     for await (const chunk of Readable.fromWeb(body as import("node:stream/web").ReadableStream<Uint8Array>)) {
-      if (state === "done") continue;
-      buffer = buffer.length ? Buffer.concat([buffer, chunk as Buffer]) : Buffer.from(chunk as Uint8Array);
+      if (parser.state === "done") continue;
+      buffer = buffer.length ? Buffer.concat([buffer, chunk]) : Buffer.from(chunk);
       while (await step());
     }
-    if (state !== "done") throw new HttpError(400, "Ungültige Eingabe.");
+    if (parser.state !== "done") throw new HttpError(400, "Ungültige Eingabe.");
   } catch (error) {
-    if (handle) await (handle as FileHandle).close().catch(() => {});
+    if (parser.handle) await parser.handle.close().catch(() => console.error("Failed to close incoming upload"));
     discard();
     throw error;
   }

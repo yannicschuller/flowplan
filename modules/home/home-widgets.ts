@@ -57,19 +57,18 @@ import {
   widgetOptions,
   writerOf,
   type Context,
-  type WidgetTask,
 } from "@/modules/mobile/mobile-widgets";
 import { widgetAction } from "@/modules/mobile/mobile-widget-actions";
 import { searchTimeTargets, timeSuggestions } from "./time-targets";
 import { MAX_HOME_WIDGETS, serverWidgetKinds, widgetConfigs, type ServerWidgetKind, type WidgetConfig } from "@/modules/shared/home-layout-schema";
-import type { Field, Identity, Page } from "@/modules/shared/types";
+import type { Field, Identity, Page, Row } from "@/modules/shared/types";
 import { filterAsync, findAsync, mapAsync } from "@/modules/shared/each-async";
 
 // Bytes per widget answer (the phone's widgets get 2 KB).
 export const HOME_WIDGET_BYTES = 12_000;
 const uuid = z.uuid();
 const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
-const rank: Record<string, number> = { viewer: 1, editor: 2, owner: 3 };
+const rank = { viewer: 1, editor: 2, owner: 3 } satisfies Record<string, number>;
 const clip = (text: string, max: number) => {
   const clean = text.replace(/\s+/g, " ").trim();
   return clean.length > max ? `${clean.slice(0, max - 1)}…` : clean;
@@ -120,8 +119,6 @@ function editableIn(user: Identity) {
 
 // ---- Builders ----
 
-type Builder<K extends ServerWidgetKind> = (ctx: Context, scope: Scope, config: WidgetConfig<K>) => Record<string, unknown> | Promise<Record<string, unknown>>;
-
 // Records of end-to-end encrypted spaces stay out of the lists that show
 // titles: the server cannot show them.
 async function shownRecords<R extends { spaceId: string }>(records: R[]) {
@@ -132,7 +129,7 @@ async function shownRecords<R extends { spaceId: string }>(records: R[]) {
   });
 }
 
-const tasks: Builder<"tasks"> = async (ctx, scope, config) => {
+const tasks = async (ctx: Context, scope: Scope, config: WidgetConfig<"tasks">) => {
   const { today } = ctx;
   const keep = (due: string | null) =>
     config.filter === "open" ? true : config.filter === "today" ? due === today : config.filter === "overdue" ? !!due && due < today : !!due && due <= today;
@@ -141,7 +138,7 @@ const tasks: Builder<"tasks"> = async (ctx, scope, config) => {
     await scope.need(config.pageId);
     // The phone's filters know "today", "overdue" and "open"; "due" is both.
     const data = await widgetData(ctx, "tasks", { source: "view", pageId: config.pageId, viewId: config.viewId, filter: config.filter === "due" ? "open" : config.filter, max: 10, details: false }, HOME_WIDGET_BYTES);
-    const items = ((data.items as WidgetTask[] | undefined) || []).filter((t) => keep(t.due));
+    const items = (data.items || []).filter((t) => keep(t.due));
     return { ...data, items: items.slice(0, config.max), total: config.filter === "due" ? items.length : data.total };
   }
   // What My tasks lists (#1019): the tasks from documents and the open
@@ -194,17 +191,19 @@ const tasks: Builder<"tasks"> = async (ctx, scope, config) => {
   };
 };
 
-const calendar: Builder<"calendar"> = async (ctx, scope, config) => {
+const calendar = async (ctx: Context, scope: Scope, config: WidgetConfig<"calendar">) => {
   const sources = (await filterAsync(config.sources.length ? config.sources : await calendarSourceList(ctx.user, 60), (s) => scope.inside(s.pageId)))
     .slice(0, 10)
-    .map((s) => ({ pageId: s.pageId, ...(s.viewId ? { viewId: s.viewId } : {}) }));
+    .map((s) => ({ pageId: s.pageId, ...(!!s.viewId && { viewId: s.viewId }) }));
   const length = config.range === "today" ? 1 : config.range === "3days" ? 3 : 7;
   const last = Temporal.PlainDate.from(ctx.today).add({ days: length - 1 }).toString();
   // No calendar here: an empty source list would mean "all workspaces".
   const data = sources.length
     ? (await widgetData(ctx, "calendar", { sources, range: config.range, tasks: false, max: 10 }, HOME_WIDGET_BYTES))
-    : { from: ctx.today, to: last, items: [] as Record<string, unknown>[], total: 0 };
-  const items = [...((data.items as Record<string, unknown>[]) || [])];
+    : { from: ctx.today, to: last, items: [], total: 0 };
+  type CalendarItem = (typeof data.items)[number];
+  type TaskItem = Omit<CalendarItem, "url"> & { type: "task"; pageId: string; rowId: string | null; url?: never };
+  const items: (CalendarItem | TaskItem)[] = [...(data.items || [])];
   // My tasks of these days, as My tasks lists them (#1019): the tasks from
   // documents and the records of task databases given to the person.
   if (config.tasks) {
@@ -229,14 +228,14 @@ async function defaultJournal(user: Identity, workspaceId: string) {
   // Raw: read as a Page.
   return (await findAsync(await all<Page>("SELECT * FROM pages WHERE workspace_id=? AND kind='journal' AND deleted_at IS NULL ORDER BY (created_by=?) DESC, position", workspaceId, user.id), async (p) => await pageRole(user, p)))?.id;
 }
-const journal: Builder<"journal"> = async (ctx, scope, config) => {
+const journal = async (ctx: Context, scope: Scope, config: WidgetConfig<"journal">) => {
   const journalId = config.journalId ?? await defaultJournal(ctx.user, scope.workspaceId);
   if (!journalId) return { journal: null };
   await scope.need(journalId);
-  const data = (await widgetData(ctx, "journal", { journalId }, HOME_WIDGET_BYTES)) as { journal: Record<string, unknown> | null };
+  const data = await widgetData(ctx, "journal", { journalId }, HOME_WIDGET_BYTES);
   const entry = data.journal;
   let excerpt = "";
-  if (entry && !entry.locked && !entry.encrypted) {
+  if (entry && !entry.locked && !("encrypted" in entry && entry.encrypted)) {
     // Raw: read as a Page.
     const today = await one<Page>("SELECT * FROM pages WHERE parent_id=? AND journal_date=? AND deleted_at IS NULL", journalId, ctx.today);
     if (today && await pageRole(ctx.user, today)) {
@@ -247,13 +246,13 @@ const journal: Builder<"journal"> = async (ctx, scope, config) => {
   return { journal: entry ? { ...entry, excerpt } : null };
 };
 
-const database: Builder<"database"> = async (ctx, scope, config) => {
+const database = async (ctx: Context, scope: Scope, config: WidgetConfig<"database">) => {
   if (!config.pageId) return { unconfigured: true, items: [], total: 0 };
   await scope.need(config.pageId);
   return await widgetData(ctx, "pinned", { mode: "page", pageId: config.pageId, viewId: config.viewId, properties: config.properties, max: config.max }, HOME_WIDGET_BYTES);
 };
 
-const pinned: Builder<"pinned"> = async (ctx, scope, config) => {
+const pinned = async (ctx: Context, scope: Scope, config: WidgetConfig<"pinned">) => {
   if (!config.pageId) return { unconfigured: true };
   await scope.need(config.pageId);
   const access = await pageAccess(ctx.user, config.pageId);
@@ -271,29 +270,29 @@ const pinned: Builder<"pinned"> = async (ctx, scope, config) => {
     cover: access.page.cover,
     updatedAt: access.page.updated_at,
     excerpt: preview?.excerpt || "",
-    ...(children ? { total: children.total, items: children.items, properties: children.properties } : {}),
+    ...(!!children && { total: children.total, items: children.items, properties: children.properties }),
   };
 };
 
-const focus: Builder<"focus"> = async (ctx, scope) => {
+const focus = async (ctx: Context, scope: Scope) => {
   const state = await widgetData(ctx, "focus", {}, HOME_WIDGET_BYTES);
   const time = await widgetData(ctx, "time", {}, HOME_WIDGET_BYTES);
-  const timer = time.timer as { rowId: string } | null;
+  const timer = time.timer;
   // "Worauf buchen?" (#966): what is scheduled now, next today, tracked
   // recently – records of this workspace the person may track on.
   const suggestions = await timeSuggestions(scope.user, scope.workspaceId, { today: ctx.today, zone: ctx.zone, now: ctx.now, running: timer });
   return { ...state, timer, today: time.today, week: time.week, todaySeconds: time.todaySeconds, weekSeconds: time.weekSeconds, recent: time.recent, suggestions };
 };
 
-const habits: Builder<"habits"> = async (ctx, scope, config) => {
+const habits = async (ctx: Context, scope: Scope, config: WidgetConfig<"habits">) => {
   const pageId = config.pageId ?? (await findAsync(await habitDatabases(ctx.user), (d) => scope.inside(d.id)))?.id;
   if (!pageId) return { habits: null };
   await scope.need(pageId);
   // The journal part is not needed; any readable journal keeps it cheap.
-  return { habits: ((await widgetData(ctx, "journal", { habitsId: pageId }, HOME_WIDGET_BYTES)) as { habits: unknown }).habits };
+  return { habits: (await widgetData(ctx, "journal", { habitsId: pageId }, HOME_WIDGET_BYTES)).habits };
 };
 
-const counter: Builder<"counter"> = async (ctx, scope, config) => {
+const counter = async (ctx: Context, scope: Scope, config: WidgetConfig<"counter">) => {
   if (!config.pageId) return { unconfigured: true };
   await scope.need(config.pageId);
   return await widgetData(ctx, "counter", { ...config, pageId: config.pageId }, HOME_WIDGET_BYTES);
@@ -301,7 +300,7 @@ const counter: Builder<"counter"> = async (ctx, scope, config) => {
 
 // Who changed what lately: page edits (modules/documents/page-activity.ts) and records,
 // only where the person may read, never behind a PIN or encrypted.
-const activity: Builder<"activity"> = async (ctx, scope, config) => {
+const activity = async (ctx: Context, scope: Scope, config: WidgetConfig<"activity">) => {
   const { user, workspaceId } = scope;
   const hidden = await lockedPageIds(user, workspaceId);
   const readable = new Map<string, Page | null>();
@@ -348,14 +347,14 @@ const activity: Builder<"activity"> = async (ctx, scope, config) => {
       if (!p || p.kind !== "database") continue;
       if (!fieldsOf.has(p.id)) {
         const [db] = await orm.select({ fields: databasesTable.fields }).from(databasesTable).where(eq(databasesTable.page_id, p.id)).limit(1);
-        const fields = JSON.parse(db?.fields || "[]") as Field[];
+        const fields: Field[] = JSON.parse(db?.fields || "[]");
         fieldsOf.set(p.id, { fields, shown: await visibleFields(user, p, fields), hidden: await hiddenRowIds(user, p) });
       }
       const { fields, shown, hidden: privateRows } = fieldsOf.get(p.id)!;
       // Private records of others stay hidden.
       if (privateRows.has(r.id)) continue;
       const first = fields[0];
-      let cells: Record<string, unknown> = {};
+      let cells: Row["cells"] = {};
       try {
         cells = JSON.parse(r.cells);
       } catch {}
@@ -370,7 +369,7 @@ const activity: Builder<"activity"> = async (ctx, scope, config) => {
 };
 
 // This week in numbers (Monday to today, in the person's time zone).
-const stats: Builder<"stats"> = async (ctx, scope) => {
+const stats = async (ctx: Context, scope: Scope) => {
   const { user, workspaceId } = scope;
   const today = Temporal.PlainDate.from(ctx.today);
   const monday = today.subtract({ days: today.dayOfWeek - 1 });
@@ -400,7 +399,7 @@ const stats: Builder<"stats"> = async (ctx, scope) => {
     if (!hiddenRows.has(pageId)) {
       // Raw: read as a Page.
       const p = (await one<Page & { fields: string | null }>("SELECT p.*,d.fields FROM pages p LEFT JOIN databases d ON d.page_id=p.id WHERE p.id=?", pageId))!;
-      const fields = JSON.parse(p.fields || "[]") as Field[];
+      const fields: Field[] = JSON.parse(p.fields || "[]");
       const rule = doneRule(fields, await databaseSettings(pageId));
       const statusHidden = !rule || (await hiddenFieldsFor(user, p, fields)).has(rule.field.id);
       hiddenRows.set(pageId, statusHidden ? null : await hiddenRowIds(user, p));
@@ -420,7 +419,7 @@ const stats: Builder<"stats"> = async (ctx, scope) => {
   const lists = await myTaskLists(user, workspaceId, "any", ctx.today);
   const open = [...lists.tasks, ...lists.records];
   // The same sum as the focus widget and the mobile widget (#1044).
-  const time = (await widgetData(ctx, "time", {}, HOME_WIDGET_BYTES)) as { week?: number; weekSeconds?: number };
+  const time = await widgetData(ctx, "time", {}, HOME_WIDGET_BYTES);
   return {
     from: monday.toString(),
     pagesEdited: new Set(edits.map((e) => e.page_id)).size,
@@ -433,17 +432,17 @@ const stats: Builder<"stats"> = async (ctx, scope) => {
   };
 };
 
-const instance: Builder<"instance"> = async (ctx) => await widgetData(ctx, "incident", {}, HOME_WIDGET_BYTES);
+const instance = async (ctx: Context) => await widgetData(ctx, "incident", {}, HOME_WIDGET_BYTES);
 
 // The person's own pages created and edited (modules/home/my-activity.ts): only
 // their numbers, never anyone else's.
-const myActivity: Builder<"myActivity"> = async (ctx, scope, config) => await myActivityData(scope.user, scope.workspaceId, ctx.today, ctx.zone, config.period);
+const myActivity = async (ctx: Context, scope: Scope, config: WidgetConfig<"myActivity">) => await myActivityData(scope.user, scope.workspaceId, ctx.today, ctx.zone, config.period);
 
 // "Fällige Karten": what is left today per deck (modules/study/study-stats.ts, the
 // same counts as #study), the person's own; at most 8 decks.
-const study: Builder<"study"> = async (ctx, scope, config) => {
+const study = async (ctx: Context, scope: Scope, config: WidgetConfig<"study">) => {
   const { studyDue } = await import("@/modules/study/study-stats");
-  const due = await studyDue(scope.user, { workspaceId: scope.workspaceId, zone: ctx.zone, ...(config.pageIds.length ? { pageIds: config.pageIds } : {}) });
+  const due = await studyDue(scope.user, { workspaceId: scope.workspaceId, zone: ctx.zone, ...(!!config.pageIds.length && { pageIds: config.pageIds }) });
   const decks = due.decks.filter((d) => d.total > 0);
   return {
     due: decks.reduce((sum, d) => sum + d.new + d.learning + d.review, 0),
@@ -453,7 +452,11 @@ const study: Builder<"study"> = async (ctx, scope, config) => {
   };
 };
 
-const builders: { [K in ServerWidgetKind]: Builder<K> } = { tasks, calendar, journal, database, pinned, focus, habits, counter, activity, stats, instance, myActivity, study };
+const builders = { tasks, calendar, journal, database, pinned, focus, habits, counter, activity, stats, instance, myActivity, study };
+type BuilderResults = { [K in ServerWidgetKind]: ReturnType<(typeof builders)[K]> };
+type WidgetBuilders = { [K in ServerWidgetKind]: (ctx: Context, scope: Scope, config: WidgetConfig<K>) => BuilderResults[K] };
+const build: WidgetBuilders = builders;
+const configs: { [K in ServerWidgetKind]: z.ZodType<WidgetConfig<K>> } = widgetConfigs;
 
 export const homeDataSchema = z.object({
   workspaceId: uuid,
@@ -466,19 +469,20 @@ export const homeDataSchema = z.object({
 });
 
 // Each widget answers on its own: one that fails does not take the others.
-export async function homeData(user: Identity, input: unknown, now = Date.now()) {
+export async function homeData(user: Identity, input: Parameters<typeof homeDataSchema.parse>[0], now = Date.now()) {
   const request = homeDataSchema.parse(input);
   await requireMember(user, request.workspaceId);
   limit(user, "data");
   const ctx = widgetContext(user, request.today, request.zone, now);
   const scope = scopeOf(user, request.workspaceId);
+  const dataFor = <K extends ServerWidgetKind>(kind: K, config: (typeof request.widgets)[number]["config"]) =>
+    build[kind](ctx, scope, configs[kind].parse(config));
   return {
     at: now,
     today: ctx.today,
     widgets: await mapAsync(request.widgets, async (w) => {
       try {
-        const config = widgetConfigs[w.kind].parse(w.config);
-        return { id: w.id, kind: w.kind, ok: true as const, data: await (builders[w.kind] as Builder<typeof w.kind>)(ctx, scope, config as never) };
+        return { id: w.id, kind: w.kind, ok: true as const, data: await dataFor(w.kind, w.config) };
       } catch (error) {
         const status = error instanceof HttpError ? error.status : error instanceof z.ZodError ? 400 : serverError(error);
         if (status === 500) console.error("Home widget", w.kind, error);
@@ -487,7 +491,7 @@ export async function homeData(user: Identity, input: unknown, now = Date.now())
           kind: w.kind,
           ok: false as const,
           status,
-          error: status === 500 ? ct("Fehler", "Error") : error instanceof z.ZodError ? ct("Ungültige Einstellung.", "Invalid setting.") : (error as Error).message,
+          error: status !== 500 && error instanceof HttpError ? error.message : error instanceof z.ZodError ? ct("Ungültige Einstellung.", "Invalid setting.") : ct("Fehler", "Error"),
         };
       }
     }),
@@ -506,7 +510,8 @@ async function writeJournal(user: Identity, input: z.infer<typeof journalNote>) 
   if (!access || access.page.kind !== "journal") throw new HttpError(404, ct("Seite nicht gefunden.", "Page not found."));
   if (access.encrypted) throw new HttpError(409, ct("Für verschlüsselte Seiten nicht verfügbar.", "Not available for encrypted pages."));
   if (access.locked) throw new HttpError(423, ct("Dieses Journal ist gesperrt.", "This journal is locked."));
-  const { dayId } = (await registeredCommandRunner()(writer, { action: "journal.roll", pageId: input.journalId, date: input.today, write: true })) as { dayId: string };
+  const rolled = await registeredCommandRunner()(writer, { action: "journal.roll", pageId: input.journalId, date: input.today, write: true });
+  const { dayId } = z.object({ dayId: z.string() }).parse(rolled);
   const dayPage = await requirePage(writer, dayId, true);
   await requireUnlocked(writer, dayPage);
   if (dayPage.locked) throw new HttpError(409, ct("Diese Seite ist gesperrt.", "This page is locked."));
@@ -532,8 +537,9 @@ async function writeJournal(user: Identity, input: z.infer<typeof journalNote>) 
   return { ok: true, action: "journal.note", dayId };
 }
 
-export async function homeAction(user: Identity, input: unknown) {
-  const { action } = z.object({ action: z.enum(homeActions) }).passthrough().parse(input);
+const actionSchema = z.object({ action: z.enum(homeActions) }).passthrough();
+export async function homeAction(user: Identity, input: Parameters<typeof actionSchema.parse>[0]) {
+  const { action } = actionSchema.parse(input);
   limit(user, "action");
   if (user.apiScope === "read") throw new HttpError(403, "Dieses API-Token darf nur lesen.");
   if (action === "journal.note") return await writeJournal(user, journalNote.parse(input));
@@ -563,7 +569,8 @@ export async function homeOptions(user: Identity, query: { workspaceId: string |
     case "database": {
       // Views and properties of one database.
       const pageId = await scope.need(uuid.parse(query.pageId));
-      return { database: ((await widgetOptions(user, "pinned", { pageId })) as { database: unknown }).database };
+      const options = await widgetOptions(user, "pinned", { pageId });
+      return { database: "database" in options ? options.database : undefined };
     }
     default:
       throw new HttpError(400, ct("Ungültige Anfrage.", "Invalid request."));

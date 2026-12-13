@@ -53,11 +53,11 @@ const en = (_de: string, en: string) => en;
 const template = (key: string) => templateDevice(deviceTemplates.find((d) => d.key === key)!);
 let n = 0;
 const rack = (id: string, u = 42, extra: Partial<WhiteboardItem> = {}): WhiteboardItem =>
-  ({ id, type: "rack", x: 0, y: 0, w: 0, h: 0, z: -10, text: id, rack: { u, width: 19 }, ...extra }) as WhiteboardItem;
+  ({ id, type: "rack", x: 0, y: 0, w: 0, h: 0, z: -10, text: id, rack: { u, width: 19 }, ...extra });
 const device = (id: string, device: DeviceData, extra: Partial<WhiteboardItem> = {}): WhiteboardItem =>
-  ({ id, type: "device", x: 0, y: 0, w: 0, h: 0, z: ++n, text: id, device, ...extra }) as WhiteboardItem;
+  ({ id, type: "device", x: 0, y: 0, w: 0, h: 0, z: ++n, text: id, device, ...extra });
 const cable = (id: string, a: [string, string], b: [string, string], extra: Partial<WhiteboardItem> = {}): WhiteboardItem =>
-  ({ id, type: "connector", x: 0, y: 0, w: 0, h: 0, z: ++n, from: { id: a[0], port: a[1], x: 0, y: 0 }, to: { id: b[0], port: b[1], x: 0, y: 0 }, cable: { type: "cat6a" }, ...extra }) as WhiteboardItem;
+  ({ id, type: "connector", x: 0, y: 0, w: 0, h: 0, z: ++n, from: { id: a[0], port: a[1], x: 0, y: 0 }, to: { id: b[0], port: b[1], x: 0, y: 0 }, cable: { type: "cat6a" }, ...extra });
 const portId = (d: DeviceData, name: string) => d.ports.find((p) => p.name === name)!.id;
 
 test("layout: racks are sized by their units, devices sit at their U", () => {
@@ -170,8 +170,8 @@ test("cables: ends, connections per port, doubled ports, loose ends, routes", ()
     device("srv", srv, { rackId: "r2", u: 30 }),
     cable("c1", ["sw", portId(sw, "1")], ["srv", portId(srv, "eth1")], { cable: { type: "cat6a", label: "A-001", vlan: "20", length: 3 } }),
     cable("c2", ["sw", portId(sw, "1")], ["srv", portId(srv, "eth2")]),
-    { id: "c3", type: "connector", x: 0, y: 0, w: 0, h: 0, z: 99, from: { id: "sw", port: portId(sw, "2"), x: 0, y: 0 }, to: { x: 5, y: 5 }, cable: { type: "cat6" } } as WhiteboardItem,
-    { id: "plain", type: "connector", x: 0, y: 0, w: 0, h: 0, z: 100, from: { id: "sw", x: 0, y: 0 }, to: { id: "srv", x: 0, y: 0 } } as WhiteboardItem,
+    { id: "c3", type: "connector", x: 0, y: 0, w: 0, h: 0, z: 99, from: { id: "sw", port: portId(sw, "2"), x: 0, y: 0 }, to: { x: 5, y: 5 }, cable: { type: "cat6" } },
+    { id: "plain", type: "connector", x: 0, y: 0, w: 0, h: 0, z: 100, from: { id: "sw", x: 0, y: 0 }, to: { id: "srv", x: 0, y: 0 } },
   ]);
   const resolved = resolveCables(items);
   assert.deepEqual(resolved.map((c) => c.item.id), ["c1", "c2", "c3"]);
@@ -264,7 +264,7 @@ test("JSON: export and import keep racks, devices, ports and cables", () => {
     device("srv", srv, { rackId: "r1", u: 10 }),
     device("loose", srv, { x: 1200, y: 400 }),
     cable("c1", ["sw", portId(sw, "3")], ["srv", portId(srv, "eth1")], { cable: { type: "cat6", label: "X1", length: 1.5, color: "#e03131" } }),
-    { id: "note", type: "sticky", x: 0, y: 0, w: 10, h: 10, z: 1, text: "nicht dabei" } as WhiteboardItem,
+    { id: "note", type: "sticky", x: 0, y: 0, w: 10, h: 10, z: 1, text: "nicht dabei" },
   ]);
   const json = racksJson(board);
   assert.equal(json.racks.length, 1);
@@ -277,9 +277,9 @@ test("JSON: export and import keep racks, devices, ports and cables", () => {
   const laid = applyRackLayout(placed);
   const again = racksJson(laid);
   const strip = (j: typeof json) => ({
-    racks: j.racks.map(({ id: _, ...r }) => r),
-    devices: j.devices.map(({ id: _, rack: __, ...d }) => d),
-    cables: j.cables.map(({ id: _, a, b, ...c }) => ({ ...c, a: a.port, b: b.port })),
+    racks: j.racks.map(({ id: _id, ...r }) => r),
+    devices: j.devices.map(({ id: _id, rack: __, ...d }) => d),
+    cables: j.cables.map(({ id: _id, a, b, ...c }) => ({ ...c, a: a.port, b: b.port })),
   });
   assert.deepEqual(strip(again), strip(json));
   const c = resolveCables(laid)[0];
@@ -298,7 +298,7 @@ test("JSON: export and import keep racks, devices, ports and cables", () => {
 });
 
 test("checking: board data from clients is cleaned before use", () => {
-  const raw = {
+  const raw: Partial<WhiteboardItem> = {
     id: "x",
     type: "device",
     x: 0,
@@ -308,10 +308,12 @@ test("checking: board data from clients is cleaned before use", () => {
     z: 0,
     rackId: "../evil",
     u: Infinity,
+  };
+  Object.assign(raw, {
     device: { kind: "toaster", height: 99, ports: Array.from({ length: 300 }, (_, i) => ({ id: `p${i}`, type: "rj45" })), powerW: -5, notes: 5 },
     from: { id: "a", x: 0, y: 0, port: "<x>" },
     cable: "nope",
-  } as unknown as WhiteboardItem;
+  });
   const clean = cleanRackFields(raw);
   assert.equal(clean.rackId, undefined);
   assert.equal(clean.u, undefined);
@@ -338,7 +340,7 @@ test("copies: a device copied alone goes to the next free place of its rack", ()
 test("library: every device is valid and sized in whole units", () => {
   for (const d of deviceTemplates) {
     const data = templateDevice(d);
-    const cleaned = cleanRackFields({ type: "device", device: data } as WhiteboardItem).device!;
+    const cleaned = cleanRackFields({ type: "device", device: data }).device!;
     assert.deepEqual(cleaned, data, d.key);
     assert.equal(new Set(data.ports.map((p) => p.id)).size, data.ports.length, d.key);
   }
@@ -408,11 +410,11 @@ test("templates: own board templates keep racks, devices and port ends", () => {
   assert.equal(stored.find((d) => d.id === "sw")!.rackId, "r");
   assert.equal(stored.find((d) => d.id === "r")!.rack?.u, 12);
   // Placing them keeps devices in the placed rack.
-  const placed = applyRackLayout(placeDrafts(stored as never, { newId: () => `n${++n}` }));
+  const placed = applyRackLayout(placeDrafts(stored, { newId: () => `n${++n}` }));
   const newRack = placed.find((i) => i.type === "rack")!;
   assert.ok(placed.filter((i) => i.type === "device").every((d) => d.rackId === newRack.id));
   // Without the rack, a device lies freely.
-  const alone = placeDrafts([stored.find((d) => d.id === "sw")!] as never, { newId: () => "x" });
+  const alone = placeDrafts([stored.find((d) => d.id === "sw")!], { newId: () => "x" });
   assert.equal(alone[0].rackId, undefined);
   assert.equal(alone[0].u, undefined);
 });
@@ -484,7 +486,7 @@ test("NetBox: the API address, token header, paging and errors", async () => {
   assert.equal(netboxBase("https://example.com/netbox/api/"), "https://example.com/netbox/api");
   assert.throws(() => netboxBase("https://user:pw@example.com"));
   const calls: { url: string; auth: string }[] = [];
-  const pages: Record<string, unknown> = {
+  const pages = {
     racks: { results: [{ id: 1, name: "R1", u_height: 10 }], next: "https://nb.example/api/dcim/racks/?limit=1000&offset=1000" },
     racks2: { results: [], next: null },
     devices: { results: [{ id: 5, name: "d", device_type: { id: 3 }, rack: { id: 1 }, position: 2 }], next: null },
@@ -503,10 +505,10 @@ test("NetBox: the API address, token header, paging and errors", async () => {
   assert.ok(calls.some((c) => c.url.includes("dcim/device-types/?id=3")));
   assert.ok(calls.some((c) => c.url.includes("dcim/interfaces/?device_id=5")));
   const bearer: string[] = [];
-  await fetchNetbox({ url: "https://nb.example", token: "nbt_abcdefgh.secret" }, async (url, headers) => {
+  await assert.rejects(fetchNetbox({ url: "https://nb.example", token: "nbt_abcdefgh.secret" }, async (url, headers) => {
     bearer.push(headers.Authorization);
     return { status: 200, body: JSON.stringify(url.includes("racks") ? pages.racks2 : pages.empty) };
-  }).catch(() => {});
+  }), /keine passenden Racks/);
   assert.equal(bearer[0], "Bearer nbt_abcdefgh.secret");
   await assert.rejects(fetchNetbox({ url: "https://nb.example", token: "0123456789abcdef" }, async () => ({ status: 403, body: "" })), /Token abgelehnt/);
   await assert.rejects(fetchNetbox({ url: "https://nb.example", token: "0123456789abcdef" }, async () => ({ status: 200, body: "<html>" })), /kein JSON/);
@@ -608,13 +610,16 @@ test("cables across free units go straight unless a device is in the way (#111)"
 test("drawings: a device's stored w/h never become markup", () => {
   const payload = '1"/><style>:root body{background:red}</style><rect x="0" width="1';
   for (const face of [{}, { mount: "left" as const }]) {
-    const raw = device("x", { ...template("server-1u"), ...face }, { w: payload as unknown as number, h: "<b>" as unknown as number, text: "S" });
+    const raw = device("x", { ...template("server-1u"), ...face }, { text: "S" });
+    Object.assign(raw, { w: payload, h: "<b>" });
     const map = new Map([[raw.id, raw]]);
     const markup = deviceSvg(raw, map, rackContext([raw]), en);
     assert.ok(!markup.includes("<style"), markup);
     assert.ok(!markup.includes("<b>"));
     assert.ok(!markup.includes(payload));
   }
-  const laid = applyRackLayout([device("y", template("server-1u"), { w: payload as unknown as number })]);
-  assert.equal(typeof laid[0].w, "number");
+  const stored = device("y", template("server-1u"));
+  Reflect.set(stored, "w", payload);
+  const laid = applyRackLayout([stored]);
+  assert.equal(Number.isFinite(laid[0].w), true);
 });

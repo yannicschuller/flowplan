@@ -32,7 +32,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { FEATURE_MODULES, type FeatureModule } from "../modules/instance/feature-modules";
+import { FEATURE_MODULES } from "../modules/instance/feature-modules";
 import { QUESTIONS } from "../modules/feature-modules/feature-assistant/questions";
 import { confirmedSettings, exportedConfig, linkStart, protectiveChecklist } from "../modules/feature-modules/feature-assistant";
 import {
@@ -51,16 +51,18 @@ import {
 import { loginReturnPath } from "../modules/ui/page-location";
 
 // The code of any JSON, as a tampered or foreign link would carry it.
-const raw = (value: unknown, prefix = SETUP_LINK_PREFIX) => prefix + Buffer.from(typeof value === "string" ? value : JSON.stringify(value), "utf8").toString("base64url");
+const rawText = (text: string, prefix = SETUP_LINK_PREFIX) => prefix + Buffer.from(text, "utf8").toString("base64url");
+type LinkValue = string | number | boolean | null | readonly LinkValue[] | { [key: string]: LinkValue };
+const raw = (value: LinkValue, prefix = SETUP_LINK_PREFIX) => rawText(JSON.stringify(value), prefix);
 const decoded = (code: string) => {
   const result = decodeSetupConfig(code);
   assert.equal(result.ok, true, JSON.stringify(result));
-  return result as Extract<typeof result, { ok: true }>;
+  return result;
 };
 const refused = (code: string) => {
   const result = decodeSetupConfig(code);
   assert.equal(result.ok, false, JSON.stringify(result));
-  return (result as Extract<typeof result, { ok: false }>).error;
+  return (result).error;
 };
 const every: SetupConfig = {
   level: "instance-off",
@@ -71,12 +73,13 @@ const every: SetupConfig = {
 };
 
 test("round trip: every field comes back as written; the wire form is compact base64url JSON", () => {
-  for (const config of [
+  const configs: SetupConfig[] = [
     every,
     { level: "default-hidden", off: [], settings: {}, answers: {} },
     { level: "default-hidden", off: ["flashcards", "views"], settings: { allowSignup: false }, answers: { purpose: ["study"] }, source: "mcp" },
     { level: "instance-off", off: ["ai"], settings: { publicDailyLimit: 0 }, answers: { team: ["alone"] }, source: "app" },
-  ] as SetupConfig[]) {
+  ];
+  for (const config of configs) {
     const code = encodeSetupConfig(config);
     assert.match(code, /^v1\.[A-Za-z0-9_-]+$/, "base64url without padding");
     const back = decoded(code);
@@ -123,9 +126,9 @@ test("tampering: every broken or foreign code is a clear error, nothing half-rea
   assert.equal(refused(`${good}=`).code, "encoding", "padding");
   assert.equal(refused(good.slice(0, -5)).code, "encoding", "cut off");
   assert.equal(refused(`v1.${Buffer.from([0xff, 0xfe, 0xfd]).toString("base64url")}`).code, "encoding", "no UTF-8");
-  assert.equal(refused(raw("not json")).code, "encoding");
+  assert.equal(refused(rawText("not json")).code, "encoding");
   assert.deepEqual(refused(raw([1, 2])), { code: "invalid", field: "" });
-  assert.deepEqual(refused(raw("null")), { code: "invalid", field: "" });
+  assert.deepEqual(refused(rawText("null")), { code: "invalid", field: "" });
   assert.deepEqual(refused(raw({})), { code: "invalid", field: "level" });
   assert.deepEqual(refused(raw({ level: "everything-off" })), { code: "invalid", field: "level" });
   assert.deepEqual(refused(raw({ level: "default-hidden", extra: 1 })), { code: "invalid", field: "extra" }, "unknown top-level field");
@@ -167,7 +170,7 @@ test("secrets: a field naming one makes the link invalid, anywhere and whatever 
   // The same through the check the MCP tool uses.
   assert.equal(checkSetupConfig({ level: "default-hidden", settings: { password: "x" } }).ok, false);
   // The encoder writes only the known fields: an extra property never gets in.
-  const sneaky = { level: "default-hidden", off: [], settings: {}, answers: {}, apiKey: "secret" } as unknown as SetupConfig;
+  const sneaky = { level: "default-hidden", off: [], settings: {}, answers: {}, apiKey: "secret" } satisfies SetupConfig & { apiKey: string };
   const code = encodeSetupConfig(sneaky);
   assert.ok(!Buffer.from(code.slice(3), "base64url").toString("utf8").includes("secret"));
   // Ordinary names that contain no secret word stay fine.
@@ -223,7 +226,7 @@ test("the fragment and the sign-in: #setup?config=… is read and kept through t
 });
 
 test("a person's part: only a default-hidden link, only hiding, never what a level above has", () => {
-  const link = { level: "default-hidden" as const, off: ["views", "flashcards"] as FeatureModule[] };
+  const link: Pick<SetupConfig, "level" | "off"> = { level: "default-hidden", off: ["views", "flashcards"] };
   assert.deepEqual(personPart(link, { hidden: [] }), { hidden: ["flashcards", "views", "calendar"], newlyHidden: ["flashcards", "views", "calendar"] }, "with what needs a block");
   // Already hidden ones count once; the person's other hidden blocks stay.
   assert.deepEqual(personPart(link, { hidden: ["flashcards", "journal"] }), { hidden: ["flashcards", "journal", "views", "calendar"], newlyHidden: ["views", "calendar"] });
@@ -290,7 +293,9 @@ test("the settings file of a proposal: only its keys, the right list per level, 
   assert.equal(file.format, "flowplan-settings");
   assert.equal(file.version, 1);
   assert.ok(String(file._comment).length > 0, "a comment the import ignores (a key starting with _)");
-  assert.deepEqual((setupSettingsFile({ level: "instance-off", off: [], settings: {}, answers: {} }).instance as Record<string, unknown>).modulesOff, []);
+  const { instance } = setupSettingsFile({ level: "instance-off", off: [], settings: {}, answers: {} });
+  assert.ok(instance instanceof Object && "modulesOff" in instance);
+  assert.deepEqual(instance.modulesOff, []);
   assert.ok(!/apiKey|password|secret/i.test(JSON.stringify(file)));
 });
 

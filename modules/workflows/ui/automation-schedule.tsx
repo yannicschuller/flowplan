@@ -2,6 +2,7 @@
 // Scheduled automation rules: when they run ("every Monday at 09:00",
 // "monthly on the 1st", "every 3 days") and the record they create from a
 // record template, with dates relative to the run ("Due: +3 days").
+import { isOneOf } from "@/modules/shared/is-one-of";
 import { DatePart } from "@/modules/ui/ui/date-part";
 import type { ReactNode } from "react";
 import { Trash } from "@phosphor-icons/react";
@@ -64,7 +65,10 @@ export function ScheduleFields({ trigger, onChange }: { trigger: ScheduleTrigger
   const t = useT();
   return (
     <div className="flex flex-wrap items-center gap-2 [&_input[type=number]]:w-17.5 [&_label]:inline-flex [&_label]:items-center [&_label]:gap-1.5 [&_label]:text-md [&_p]:m-0 [&_p]:basis-full [&_p]:text-sm [.modal_&_p.muted]:text-md">
-      <Select aria-label={t("Rhythmus", "Frequency")} value={trigger.freq} onChange={(e) => onChange({ ...trigger, freq: e.target.value as ScheduleTrigger["freq"] })}>
+      <Select aria-label={t("Rhythmus", "Frequency")} value={trigger.freq} onChange={(e) => {
+        const freq = e.target.value;
+        if (isOneOf(["daily", "weekly", "monthly"], freq)) onChange({ ...trigger, freq });
+      }}>
         <option value="daily">{t("täglich / alle N Tage", "daily / every N days")}</option>
         <option value="weekly">{t("wöchentlich", "weekly")}</option>
         <option value="monthly">{t("monatlich", "monthly")}</option>

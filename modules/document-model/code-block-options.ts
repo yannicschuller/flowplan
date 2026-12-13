@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { canonicalLanguage } from "./code-languages";
 
 // The per-block options of code blocks (#92 preview, #93 line numbers,
@@ -9,8 +10,8 @@ import { canonicalLanguage } from "./code-languages";
 // ------------------------------------------------------------- preview (#92)
 export type CodeView = "code" | "preview" | "split";
 export const CODE_VIEWS: CodeView[] = ["code", "preview", "split"];
-export const codeView = (value: unknown): CodeView | null =>
-  typeof value === "string" && (CODE_VIEWS as string[]).includes(value) ? (value as CodeView) : null;
+const viewAttribute = z.transform((value) => CODE_VIEWS.find((view) => view === value) ?? null);
+export const codeView = (value: z.input<typeof viewAttribute>) => viewAttribute.parse(value);
 
 export type PreviewKind = "html" | "svg" | "markdown" | "mermaid" | "latex" | "typst";
 // An SVG picture (Shiki has no language of its own for it: ```svg fences
@@ -68,7 +69,7 @@ export const previewFirst = (language: string | null | undefined) => PREVIEW_FIR
 
 // The view a block shows: its own setting; without one, readers see the
 // preview where there is one, editors the code.
-export function effectiveView(view: unknown, kind: PreviewKind | null, editable: boolean): CodeView {
+export function effectiveView(view: z.input<typeof viewAttribute>, kind: PreviewKind | null, editable: boolean): CodeView {
   if (!kind) return "code";
   return codeView(view) ?? (editable ? "code" : "preview");
 }
@@ -76,20 +77,24 @@ export function effectiveView(view: unknown, kind: PreviewKind | null, editable:
 // ------------------------------------------------------- line numbers (#93)
 export const MAX_LINE_NUMBER = 1_000_000;
 export const lineCount = (text: string) => (text ? text.replace(/\n$/, "").split("\n").length : 1);
-export const startLine = (value: unknown) => {
+const firstLine = z.transform((value) => {
   const n = Math.trunc(Number(value));
   return Number.isFinite(n) && n >= 0 && n <= MAX_LINE_NUMBER ? n : 1;
-};
+});
+export const startLine = (value: z.input<typeof firstLine>) => firstLine.parse(value);
 
 // Highlighted lines as written ("3-5, 8"): ranges of line numbers, counted
 // from 1 for the block's first line whatever its start number (as Markdown
 // fences count them). Kept normalised: "3-5,8".
 const MAX_RANGES = 100;
 export type LineRange = [number, number];
-export function parseLineRanges(value: unknown, offset = 0): LineRange[] {
-  if (typeof value !== "string") return [];
+const rangeParts = z.preprocess(
+  (value) => value ?? "",
+  z.string().transform((text) => text.replace(/\s*[-–]\s*/g, "-").split(/[,;\s]+/)).catch(() => []),
+);
+export function parseLineRanges(value: z.input<typeof rangeParts>, offset = 0): LineRange[] {
   const ranges: LineRange[] = [];
-  for (const part of value.replace(/\s*[-–]\s*/g, "-").split(/[,;\s]+/)) {
+  for (const part of rangeParts.parse(value)) {
     const match = /^(\d{1,7})(?:\s*[-–]\s*(\d{1,7}))?$/.exec(part.trim());
     if (!match) continue;
     let from = Number(match[1]) - offset,
@@ -113,8 +118,8 @@ export function parseLineRanges(value: unknown, offset = 0): LineRange[] {
 export const formatLineRanges = (ranges: LineRange[], offset = 0) =>
   ranges.map(([from, to]) => (from === to ? `${from + offset}` : `${from + offset}-${to + offset}`)).join(",");
 // The stored form of what someone typed (numbers as shown, from `start`).
-export const normalizeLineRanges = (value: unknown, start = 1) => formatLineRanges(parseLineRanges(value, start - 1));
-export function highlightedLines(value: unknown): Set<number> {
+export const normalizeLineRanges = (value: z.input<typeof rangeParts>, start = 1) => formatLineRanges(parseLineRanges(value, start - 1));
+export function highlightedLines(value: z.input<typeof rangeParts>): Set<number> {
   const lines = new Set<number>();
   for (const [from, to] of parseLineRanges(value)) for (let n = from; n <= to && lines.size < 10_000; n++) lines.add(n);
   return lines;
@@ -126,14 +131,16 @@ export function highlightedLines(value: unknown): Set<number> {
 export const DEFAULT_COLLAPSED_LINES = 10;
 export const AUTO_COLLAPSE_LINES = 25;
 export const COLLAPSED_LINE_CHOICES = [5, 10, 15, 20, 30];
-export const collapsedLines = (value: unknown) => {
+const collapseLimit = z.transform((value) => {
   const n = Math.trunc(Number(value));
   return Number.isFinite(n) && n >= 3 && n <= 200 ? n : DEFAULT_COLLAPSED_LINES;
-};
+});
+export const collapsedLines = (value: z.input<typeof collapseLimit>) => collapseLimit.parse(value);
+const collapseSetting = z.preprocess((value) => value ?? null, z.boolean().nullable().catch(null));
 // Collapsed or not: the block's own setting, otherwise by its length.
-export function isCollapsed(collapsed: unknown, lines: number, limit: unknown) {
+export function isCollapsed(collapsed: z.input<typeof collapseSetting>, lines: number, limit: z.input<typeof collapseLimit>) {
   if (lines <= collapsedLines(limit)) return false;
-  return typeof collapsed === "boolean" ? collapsed : lines > AUTO_COLLAPSE_LINES;
+  return collapseSetting.parse(collapsed) ?? (lines > AUTO_COLLAPSE_LINES);
 }
 
 // ------------------------------------------------------- the stored values
@@ -166,16 +173,16 @@ export function optionsFromAttributes(get: (name: string) => string | null | und
 }
 // The data-… attributes for a <pre>: only what differs from the defaults
 // (an explicit view always, so a block keeps it through copy and paste).
-export function optionAttributes(options: Partial<CodeBlockOptions>): Record<string, string> {
+export function optionAttributes(options: Partial<CodeBlockOptions>) {
   const attrs: Record<string, string> = {};
   const view = codeView(options.view);
   if (view) attrs["data-code-view"] = view;
-  if (typeof options.lineNumbers === "boolean") attrs["data-line-numbers"] = String(options.lineNumbers);
+  if (options.lineNumbers === true || options.lineNumbers === false) attrs["data-line-numbers"] = String(options.lineNumbers);
   const start = startLine(options.startLine);
   if (start !== 1) attrs["data-start-line"] = String(start);
   const lines = normalizeLineRanges(options.highlightLines || "");
   if (lines) attrs["data-highlight-lines"] = lines;
-  if (typeof options.collapsed === "boolean") attrs["data-collapsed"] = String(options.collapsed);
+  if (options.collapsed === true || options.collapsed === false) attrs["data-collapsed"] = String(options.collapsed);
   if (options.collapsedLines != null) attrs["data-collapsed-lines"] = String(collapsedLines(options.collapsedLines));
   return attrs;
 }

@@ -25,18 +25,22 @@ const running = (mark: Locator) =>
 // Style refusals of the page's CSP, collected from the first script on.
 async function watchCsp(page: Page) {
   await page.addInitScript(() => {
-    (window as unknown as { cspRefusals: string[] }).cspRefusals = [];
-    document.addEventListener("securitypolicyviolation", (e) => (window as unknown as { cspRefusals: string[] }).cspRefusals.push(e.violatedDirective));
+    const w = Object.assign(window, { cspRefusals: new Array<string>() });
+    document.addEventListener("securitypolicyviolation", (e) => w.cspRefusals.push(e.violatedDirective));
   });
 }
-const cspRefusals = (page: Page) => page.evaluate(() => (window as unknown as { cspRefusals: string[] }).cspRefusals.filter((d) => d.startsWith("style")));
+const cspRefusals = (page: Page) => page.evaluate(() => {
+  const w: Window & { cspRefusals?: string[] } = window;
+  if (w.cspRefusals === undefined) throw new Error("Missing cspRefusals");
+  return w.cspRefusals.filter((d) => d.startsWith("style"));
+});
 
 test.describe("the workspace's start splash", () => {
   test.use({ userAgent: IPHONE });
 
   async function splash(page: Page, motion: "normal" | "off" = "normal") {
     await page.request.post("/api/auth/demo", { headers: { origin } });
-    const command = async (data: Record<string, unknown>) => {
+    const command = async <Input extends { action: string }>(data: Input) => {
       const response = await page.request.post("/api/command", { headers: { origin }, data });
       expect(response.ok(), await response.text()).toBe(true);
     };

@@ -3,11 +3,14 @@
 // alle ausfüllen", "Neu berechnen" in a record, "Mit KI ausfüllen" for
 // selected records, the queue status with a short highlight of freshly
 // filled cells, and "Mit KI erstellen" when a database is created.
+import { aiError } from "./ai-error";
 import { displayDateTime } from "@/modules/shared/display-date";
-import { useEffect, useRef, useState } from "react";
+import type { AiCellValue } from "@/modules/ai/database-fields";
+import { useCallback, useEffectEvent, useRef, useState } from "react";
+import { useSubscription } from "@/modules/ui/ui/effects";
 import { ArrowClockwise, Sparkle, Trash } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
-import { api, Modal } from "@/modules/ui/ui/ui";
+import { api, ApiError, Modal, reportError } from "@/modules/ui/ui/ui";
 import { Select } from "@/modules/ui/ui/select";
 import { aiProviderLabel, type AiStatus } from "@/modules/shared/features";
 import { contentReferenceFor, isContentReferenceName } from "@/modules/ai/content-references";
@@ -65,7 +68,10 @@ export function AiFieldEditor({
           aria-label={t("Art des Ergebnisses", "Kind of result")}
           value={draft.type}
           disabled={disabled}
-          onChange={(e) => onChange({ type: e.target.value as FieldType })}
+          onChange={(e) => {
+            const type = AI_OUTPUT_TYPES.find((candidate) => candidate === e.target.value);
+            if (type) onChange({ type });
+          }}
         >
           <option value="text">{t("Text", "Text")}</option>
           <option value="select">{t("Auswahl (nur vorhandene Optionen)", "Select (existing options only)")}</option>
@@ -124,83 +130,90 @@ export function AiFieldEditor({
 
 // Polls the queue while values are pending; cells whose value was just
 // computed are returned in `fresh` for a short highlight.
-export function useAiDatabaseStatus(pageId: string, active: boolean, onRefresh: () => Promise<unknown>) {
+export function useAiDatabaseStatus<Result>(pageId: string, active: boolean, onRefresh: () => Promise<Result>) {
   const [status, setStatus] = useState<AiDatabaseStatus | null>(null);
   const [fresh, setFresh] = useState<Set<string>>(new Set());
-  const previous = useRef<Meta | null>(null);
-  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  // The timer that ends the highlight of fresh cells (#754): kept so that
-  // unmounting and restarting the polling clear it.
-  const freshTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const mounted = useRef(true);
-  const clearFresh = () => {
-    if (freshTimer.current) clearTimeout(freshTimer.current);
-    freshTimer.current = null;
-  };
-  useEffect(() => {
-    mounted.current = true;
-    return () => {
-      mounted.current = false;
-      clearFresh();
+  const queued = useRef<string | null>(null);
+  const refresh = useEffectEvent(onRefresh);
+  const watcher = useRef<{ pageId: string; reload: () => Promise<AiDatabaseStatus | null>; watch: () => void } | null>(null);
+  useSubscription(() => {
+    let previous: AiDatabaseStatus | null = null;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let freshTimer: ReturnType<typeof setTimeout> | undefined;
+    let request: AbortController | undefined;
+    const clearFresh = () => {
+      clearTimeout(freshTimer);
+      setFresh(new Set());
     };
-  }, []);
-  const load = async () => {
-    try {
-      const next = await api<AiDatabaseStatus>(`/api/ai/database/status?page=${pageId}`);
-      const before = previous.current;
-      previous.current = next.meta;
-      setStatus((current) => {
-        if (current && (current.pending !== next.pending || JSON.stringify(current.meta) !== JSON.stringify(next.meta))) void onRefresh().catch(() => {});
-        return next;
-      });
+    const read = async (current: AbortController) => {
+      const next = await api<AiDatabaseStatus>(`/api/ai/database/status?page=${pageId}`, undefined, {}, current.signal);
+      if (current.signal.aborted) return null;
+      const before = previous;
+      if (queued.current === pageId || (before && (before.pending !== next.pending || JSON.stringify(before.meta) !== JSON.stringify(next.meta)))) {
+        await refresh();
+        if (current.signal.aborted) return null;
+        queued.current = null;
+      }
+      previous = next;
+      setStatus(next);
       if (before) {
         const changed = new Set<string>();
         for (const [rowId, fields] of Object.entries(next.meta))
-          for (const [fieldId, m] of Object.entries(fields)) if (m.status === "ok" && (before[rowId]?.[fieldId]?.at || 0) < m.at) changed.add(`${rowId}:${fieldId}`);
-        if (changed.size && mounted.current) {
-          clearFresh();
+          for (const [fieldId, m] of Object.entries(fields)) if (m.status === "ok" && (before.meta[rowId]?.[fieldId]?.at || 0) < m.at) changed.add(`${rowId}:${fieldId}`);
+        if (changed.size) {
+          clearTimeout(freshTimer);
           setFresh(changed);
-          freshTimer.current = setTimeout(() => {
-            freshTimer.current = null;
-            setFresh(new Set());
-          }, 1400);
+          freshTimer = setTimeout(clearFresh, 1400);
         }
       }
+      if (next.pending) timer = setTimeout(poll, 2500);
       return next;
-    } catch {
-      return null;
-    }
-  };
-  useEffect(() => {
-    if (!active) return;
-    let stopped = false;
-    const poll = async () => {
-      const next = await load();
-      if (!stopped && next?.pending) timer.current = setTimeout(poll, 2500);
     };
-    void poll();
-    return () => {
-      stopped = true;
-      if (timer.current) clearTimeout(timer.current);
+    const load = async () => {
+      clearTimeout(timer);
+      request?.abort();
+      const current = new AbortController();
+      request = current;
+      try {
+        return await read(current);
+      } catch (error) {
+        if (current.signal.aborted) return null;
+        if (error instanceof ApiError && error.status < 500 && !error.transient) {
+          setStatus(null);
+          queued.current = null;
+          throw error;
+        }
+        timer = setTimeout(poll, 2500);
+        return null;
+      }
+    };
+    const poll = () => {
+      load().catch((error) => reportError(error, { background: true }));
+    };
+    const watch = () => {
+      request?.abort();
+      clearTimeout(timer);
       clearFresh();
-      setFresh(new Set());
+      timer = setTimeout(poll, 1200);
+    };
+    watcher.current = { pageId, reload: load, watch };
+    if (active) poll();
+    return () => {
+      request?.abort();
+      watcher.current = null;
+      clearTimeout(timer);
+      clearFresh();
+      setStatus(null);
     };
   }, [pageId, active]);
-  // After queuing: poll until the queue is empty.
   const watch = () => {
-    if (timer.current) clearTimeout(timer.current);
-    clearFresh();
-    setFresh(new Set());
-    const poll = async () => {
-      const next = await load();
-      if (next?.pending) timer.current = setTimeout(poll, 2500);
-    };
-    timer.current = setTimeout(poll, 1200);
+    if (watcher.current?.pageId !== pageId) return;
+    queued.current = pageId;
+    watcher.current.watch();
   };
-  return { status, fresh, reload: load, watch };
+  const reload = () => watcher.current?.pageId === pageId ? watcher.current.reload() : Promise.resolve(null);
+  return { status, fresh, reload, watch };
 }
-
-const errorText = (e: unknown) => (e as Error).message;
 
 // "Für alle ausfüllen" for an AI property (in the property dialog).
 export function AiFillAll({ pageId, field, onQueued, onError }: { pageId: string; field: Field; onQueued: (n: number) => void; onError: (m: string) => void }) {
@@ -217,7 +230,7 @@ export function AiFillAll({ pageId, field, onQueued, onError }: { pageId: string
           const r = await api<{ queued: number }>("/api/ai/database/queue", { pageId, fieldId: field.id, mode: "compute" });
           onQueued(r.queued);
         } catch (e) {
-          onError(errorText(e));
+          onError(aiError(e));
         } finally {
           setBusy(false);
         }
@@ -274,7 +287,7 @@ export function AiCellControl({
               await api("/api/ai/database/cell", { pageId, fieldId: field.id, rowId, mode: "compute" });
               onDone();
             } catch (e) {
-              onError(errorText(e));
+              onError(aiError(e));
             } finally {
               setBusy(false);
             }
@@ -318,14 +331,14 @@ export function AiFillDialog({
         <form
           onSubmit={async (e) => {
             e.preventDefault();
-            if (!chosen) return;
+            if (!chosen || busy) return;
             setBusy(true);
             try {
               const r = await api<{ queued: number; skipped: number }>("/api/ai/database/queue", { pageId, fieldId: chosen.id, rowIds, mode: "fill" });
               onQueued(r.queued, r.skipped);
               onClose();
             } catch (err) {
-              onError(errorText(err));
+              onError(aiError(err));
             } finally {
               setBusy(false);
             }
@@ -372,12 +385,12 @@ export function AiFillDialog({
 export type DatabaseProposal = {
   title: string;
   fields: { name: string; type: string; options?: string[] }[];
-  rows: Record<string, unknown>[];
+  rows: Record<string, AiCellValue>[];
   // Unticked in the review: no example records.
   useRows?: boolean;
 };
 // i18n-table: 1 – [German, English] pairs
-const TYPE_NAMES: Record<string, [string, string]> = {
+const TYPE_NAMES = {
   text: ["Text", "Text"],
   number: ["Zahl", "Number"],
   date: ["Datum", "Date"],
@@ -387,8 +400,9 @@ const TYPE_NAMES: Record<string, [string, string]> = {
   url: ["URL", "URL"],
   email: ["E-Mail", "Email"],
   phone: ["Telefon", "Phone"],
-};
-const valueText = (v: unknown) => (Array.isArray(v) ? v.join(", ") : typeof v === "boolean" ? (v ? "✓" : "–") : String(v ?? ""));
+} satisfies Record<string, [string, string]>;
+const typeName = (key: string): key is keyof typeof TYPE_NAMES => Object.hasOwn(TYPE_NAMES, key);
+const valueText = (v: AiCellValue | undefined) => (Array.isArray(v) ? v.join(", ") : v === true || v === false ? (v ? "✓" : "–") : String(v ?? ""));
 
 // Describe → proposal → review (rename, remove, examples on/off). The
 // reviewed proposal is what the creation sends; the server checks it again.
@@ -411,22 +425,28 @@ export function AiDatabaseCreator({
   const [description, setDescription] = useState("");
   const [busy, setBusy] = useState(false);
   const controller = useRef<AbortController | null>(null);
-  useEffect(() => () => controller.current?.abort(), []);
+  const attach = useCallback((element: HTMLDivElement | null) => {
+    if (element) return () => controller.current?.abort();
+  }, []);
   const propose = async () => {
+    const current = new AbortController();
+    controller.current?.abort();
+    controller.current = current;
     setBusy(true);
     try {
-      const r = await api<{ proposal: DatabaseProposal }>("/api/ai/database/propose", { workspaceId, description });
+      const r = await api<{ proposal: DatabaseProposal }>("/api/ai/database/propose", { workspaceId, description }, {}, current.signal);
+      if (current.signal.aborted) return;
       onProposal(r.proposal);
       if (r.proposal.title) onTitle(r.proposal.title);
     } catch (e) {
-      onError(errorText(e));
+      if (!current.signal.aborted) onError(aiError(e));
     } finally {
-      setBusy(false);
+      if (controller.current === current) setBusy(false);
     }
   };
   const update = (next: DatabaseProposal) => onProposal(next);
   return (
-    <div className="flex flex-col gap-2">
+    <div key={workspaceId} ref={attach} className="flex flex-col gap-2">
       <label>
         {t("Beschreibe die Datenbank", "Describe the database")}
         <textarea
@@ -435,11 +455,15 @@ export function AiDatabaseCreator({
           maxLength={2000}
           value={description}
           placeholder={t("z. B. Leseliste mit Autor, Genre, Status, Bewertung", "e.g. Reading list with author, genre, status, rating")}
-          onChange={(e) => setDescription(e.target.value)}
+          onChange={(e) => {
+            controller.current?.abort();
+            setBusy(false);
+            setDescription(e.target.value);
+          }}
         />
       </label>
       <div className="ai-database-creator-actions">
-        <button type="button" className="button compact" disabled={busy || description.trim().length < 3} onClick={() => void propose()}>
+        <button type="button" className="button compact" disabled={busy || description.trim().length < 3} onClick={propose}>
           <Sparkle size={14} /> {busy ? t("Schlägt vor …", "Proposing …") : proposal ? t("Neu vorschlagen", "Propose again") : t("Vorschlag erstellen", "Create proposal")}
         </button>
         <small className="muted">{aiProviderLabel(ai?.provider ?? null, t)}</small>
@@ -466,7 +490,7 @@ export function AiDatabaseCreator({
                     });
                   }}
                 />
-                <span className="chip">{t(...(TYPE_NAMES[f.type] || [f.type, f.type]))}</span>
+                <span className="chip">{typeName(f.type) ? t(...TYPE_NAMES[f.type]) : t(f.type, f.type)}</span>
                 {f.options && <small className="muted basis-full">{f.options.join(", ")}</small>}
                 {i > 0 && (
                   <button

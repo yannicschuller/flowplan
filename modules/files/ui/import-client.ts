@@ -3,6 +3,7 @@
 // modules/onboarding/ui/onboarding-import.tsx): sending a file with upload progress and
 // waiting for a background import (#163). The work itself is the server's
 // (modules/import-export/importers, modules/import-export/zip-import.ts).
+import { z } from "zod";
 import { serverMessage } from "@/modules/i18n/server-message";
 import { importRefusal } from "@/modules/files/import-limit";
 import { deviceOffline, OfflineNotice } from "@/modules/ui/ui/ui";
@@ -11,7 +12,14 @@ import { needsParts } from "@/modules/ui/upload-progress";
 import { explainFailure } from "@/modules/ui/unreadable-file";
 
 export { importErrorText, importLimitLine, importLimitOf, importTooLargeText, ImportRefused, type ImportLimit } from "@/modules/files/import-limit";
-const refusal = (status: number, data: unknown) => importRefusal(status, data, serverMessage);
+type SourceResult = Partial<ImportOutcome> & { folders?: number; whiteboards?: number; databases?: number; notebooks?: number; wrapper?: string };
+type SourceReply = SourceResult & { job?: string; ok?: boolean; upload?: string };
+type JobReply = { error?: string } & (
+  | { status: "running"; progress?: number | null; step?: JobStep }
+  | { status: "done"; result: SourceResult }
+  | { status: "failed"; code?: number }
+);
+const refusal = (status: number, data: { error?: string } | null) => importRefusal(status, data, serverMessage);
 
 // Warnings carry a count ("… (3×)"); the text before it is translated.
 export const warningText = (warning: string) => {
@@ -29,7 +37,12 @@ async function sendInParts(file: File, fields: Record<string, string>, onProgres
   const sent = uploading();
   try {
     const response = await uploadInParts(file, { purpose: "import", fields, onProgress: ({ loaded, total }) => onProgress(total ? loaded / total : 0) });
-    const data = (await response.json().catch(() => null)) as { upload?: string } | null;
+    let data: { upload?: string; error?: string } | null;
+    try {
+      data = await response.json();
+    } catch {
+      throw refusal(response.status, null);
+    }
     if (!response.ok || !data?.upload) throw refusal(response.status, data);
     return data.upload;
   } finally {
@@ -38,7 +51,7 @@ async function sendInParts(file: File, fields: Record<string, string>, onProgres
 }
 
 // POST /api/import/source with the file as the raw body (#76).
-export async function sendImport(query: URLSearchParams, body: File | null, onProgress: (share: number) => void): Promise<unknown> {
+export async function sendImport(query: URLSearchParams, body: File | null, onProgress: (share: number) => void): Promise<SourceReply> {
   // Imports need the server (#333): offline the calm note instead.
   if (deviceOffline()) throw new OfflineNotice();
   if (body && needsParts(body.size)) {
@@ -47,7 +60,7 @@ export async function sendImport(query: URLSearchParams, body: File | null, onPr
     query.set("upload", upload);
     body = null;
   }
-  return new Promise<unknown>((resolve, reject) => {
+  return new Promise<SourceReply>((resolve, reject) => {
     const request = new XMLHttpRequest();
     request.open("POST", `/api/import/source?${query}`);
     request.setRequestHeader("Content-Type", "application/octet-stream");
@@ -59,7 +72,7 @@ export async function sendImport(query: URLSearchParams, body: File | null, onPr
       else reject(refusal(request.status, request.response));
     };
     // A file that cannot be read (#799) fails like a lost connection.
-    request.onerror = () => void explainFailure(new Error("network"), body).then(reject);
+    request.onerror = () => explainFailure(new Error("network"), body).then(reject, reject);
     // Until the file is sent, leaving the page asks first (modules/files/ui/import-state.ts).
     if (body) {
       const sent = uploading();
@@ -95,11 +108,17 @@ export async function waitForJob(job: string, onProgress: (share: number | null,
     }
     failures = 0;
     lastAnswer = Date.now();
-    const data = (await response.json().catch(() => null)) as { status?: string; progress?: number | null; step?: JobStep; result?: unknown; error?: string; code?: number } | null;
+    let data: JobReply | null;
+    try {
+      data = await response.json();
+    } catch {
+      data = null;
+    }
     if (!response.ok) throw refusal(response.status, data);
     if (data?.status === "done") return data.result;
     if (data?.status === "failed") throw new Error(serverMessage(data.error) || String(data.code || 500));
-    onProgress(typeof data?.progress === "number" ? data.progress : null, data?.step);
+    const share = data?.progress;
+    onProgress(share != null && (z.util.getParsedType(share) === "number" || Number.isNaN(share)) ? share : null, data?.step);
   }
 }
 
@@ -115,19 +134,9 @@ export async function importSourceFile(
 ): Promise<ImportOutcome> {
   const query = new URLSearchParams({ workspaceId: input.workspaceId, spaceId: input.spaceId, source: input.source, mode: "pages", name: input.file.name, background: "1" });
   onProgress({ phase: "upload", share: 0 });
-  const { job } = (await sendImport(query, input.file, (share) => onProgress(share >= 1 ? { phase: "work", share: null } : { phase: "upload", share }))) as { job: string };
+  const { job } = await sendImport(query, input.file, (share) => onProgress(share >= 1 ? { phase: "work", share: null } : { phase: "upload", share }));
   onProgress({ phase: "work", share: null });
-  const result = (await waitForJob(job, (share) => onProgress({ phase: "work", share }))) as {
-    rootIds?: string[];
-    pages?: number;
-    folders?: number;
-    whiteboards?: number;
-    databases?: number;
-    notebooks?: number;
-    wrapper?: string;
-    rows?: number;
-    files?: number;
-  };
+  const result = await waitForJob(String(job), (share) => onProgress({ phase: "work", share }));
   const extra = (result.whiteboards || 0) + (result.databases || 0) + (result.notebooks || 0) + (result.wrapper ? 1 : 0);
   return { rootIds: result.rootIds || [], pages: (result.pages || 0) + (result.folders || 0) + extra, rows: result.rows || 0, files: result.files || 0 };
 }
@@ -157,9 +166,9 @@ export async function importZipFile(input: { workspaceId: string; spaceId: strin
     request.upload.onprogress = (e) => e.lengthComputable && onProgress(e.loaded >= e.total ? { phase: "work", share: null } : { phase: "upload", share: e.loaded / e.total });
     request.upload.onload = () => onProgress({ phase: "work", share: null });
     request.onload = () => {
-      const data = request.response as Partial<ImportOutcome> | null;
+      const data: (Partial<ImportOutcome> & { error?: string }) | null = request.response;
       if (request.status >= 200 && request.status < 300)
-        resolve({ rootIds: data?.rootIds || [], pages: data?.pages || 0, rows: data?.rows || 0, files: data?.files || 0, ...(data?.report ? { report: data.report } : {}) });
+        resolve({ rootIds: data?.rootIds || [], pages: data?.pages || 0, rows: data?.rows || 0, files: data?.files || 0, ...(!!data?.report && { report: data.report }) });
       else reject(refusal(request.status, data));
     };
     request.onerror = () => reject(new Error("network"));

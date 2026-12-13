@@ -35,7 +35,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ token: 
     const result = await receiveWorkflowHook({ token, headers: req.headers, body, query: new URL(req.url).searchParams });
     if (!result.runId && result.status >= 400)
       return Response.json({ error: result.status === 409 ? "Der Workflow ist pausiert." : "Zu viele Läufe. Bitte später erneut versuchen." }, { status: result.status });
-    return Response.json({ runId: result.runId, ...(result.duplicate ? { duplicate: true } : {}) }, { status: result.status });
+    return Response.json({ runId: result.runId, ...(result.duplicate && { duplicate: true }) }, { status: result.status });
   } catch (e) {
     if (!(e instanceof HttpError)) console.error(e);
     return Response.json({ error: e instanceof HttpError ? e.message : "Der Webhook konnte nicht verarbeitet werden." }, { status: e instanceof HttpError ? e.status : serverError(e) });

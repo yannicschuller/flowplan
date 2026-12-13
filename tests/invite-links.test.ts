@@ -2,6 +2,7 @@
 // accounts (#320, modules/workspaces/invite-links.ts, member.invite in modules/api/api.ts).
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { z } from "zod";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -29,17 +30,22 @@ for (const level of ["log", "info", "warn", "error", "debug"] as const) {
 }
 
 const { user: admin } = await auth.register({ name: "Ada", email: "ada@example.test", password: "ein-langes-passwort" }, "de");
-async function account(name: string, verified = true) {
+async function account(name: string, verified = true): Promise<Identity> {
   const uid = id();
   await run("INSERT INTO users(id,subject,name,email,email_verified) VALUES(?,?,?,?,?)", uid, `local:${uid}`, name, `${name.toLowerCase()}@example.test`, verified ? 1 : 0);
-  return { id: uid, name, email: `${name.toLowerCase()}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" } as Identity;
+  return { id: uid, name, email: `${name.toLowerCase()}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" };
 }
-const owner = { ...admin, groups: [], isAdmin: false } as unknown as Identity;
+const owner: Identity = { ...admin, groups: [], isAdmin: false };
 const wid = await createWorkspace(owner.id, "Team Nord");
 const editor = await account("Edda");
 await run("INSERT INTO members VALUES(?,?,?)", wid, editor.id, "editor");
-const as = (user: Identity) => (input: Record<string, unknown>) => command(user, { workspaceId: wid, ...input });
-const create = (input: Record<string, unknown> = {}, user = owner) => as(user)({ action: "inviteLink.create", role: "editor", expires: "7d", ...input }) as Promise<{ id: string; url: string; expiresAt: number }>;
+const as = (user: Identity) => <Input extends { action: string }>(input: Input) => command(user, { workspaceId: wid, ...input });
+const inviteLink = z.object({ id: z.string(), url: z.string(), expiresAt: z.number() });
+function assertInviteLink(value: Awaited<ReturnType<typeof command>>): asserts value is z.infer<typeof inviteLink> {
+  inviteLink.parse(value);
+}
+const create = (input: { role?: string; expires?: string; maxUses?: number; guest?: boolean } = {}, user = owner) =>
+  as(user)({ action: "inviteLink.create", role: "editor", expires: "7d", ...input });
 const tokenOf = (url: string) => new URL(url).searchParams.get("join")!;
 const membership = (uid: string, w = wid) => one<{ role: string }>("SELECT role FROM members WHERE workspace_id=? AND user_id=?", w, uid);
 const isGuest = async (uid: string, w = wid) => !!(await one("SELECT 1 FROM workspace_guests WHERE workspace_id=? AND user_id=?", w, uid));
@@ -51,6 +57,7 @@ test("only owners create links, with editor or viewer – never owner – and a 
   await assert.rejects(create({ maxUses: 0 }));
   const before = Date.now();
   const link = await create({ expires: "24h", maxUses: 3 });
+  assertInviteLink(link);
   assert.match(link.url, /^https:\/\/flowplan\.example\.test\/\?join=[A-Za-z0-9_-]{43}$/);
   assert.ok(Math.abs(link.expiresAt - (before + 24 * 3_600_000)) < 5_000);
   // Stored as a hash; the sealed copy does not contain it either.
@@ -68,7 +75,9 @@ test("only owners create links, with editor or viewer – never owner – and a 
 
 test("joining: the link's role, guests as guests, twice is a no-op", async () => {
   const viewerLink = await create({ role: "viewer" });
+  assertInviteLink(viewerLink);
   const guestLink = await create({ role: "editor", guest: true });
+  assertInviteLink(guestLink);
   const bo = await account("Bo"),
     cy = await account("Cy");
   assert.deepEqual(await links.acceptInviteLink(bo, tokenOf(viewerLink.url)), { status: "joined", workspaceId: wid });
@@ -92,6 +101,7 @@ test("joining: the link's role, guests as guests, twice is a no-op", async () =>
 
 test("max uses, expiry and revoking each refuse with their own reason", async () => {
   const limited = await create({ maxUses: 2 });
+  assertInviteLink(limited);
   const [p1, p2, p3] = [await account("Pia"), await account("Pit"), await account("Pol")];
   assert.equal((await links.acceptInviteLink(p1, tokenOf(limited.url))).status, "joined");
   assert.equal((await links.acceptInviteLink(p2, tokenOf(limited.url))).status, "joined");
@@ -100,9 +110,11 @@ test("max uses, expiry and revoking each refuse with their own reason", async ()
   assert.equal((await links.listInviteLinks(wid)).find((l) => l.id === limited.id)!.usedUp, true);
   // Expired: 24 hours later.
   const short = await create({ expires: "24h" });
+  assertInviteLink(short);
   assert.deepEqual(await links.acceptInviteLink(p3, tokenOf(short.url), "", Date.now() + 25 * 3_600_000), { status: "refused", reason: "expired" });
   // Revoked: refused, and gone from the list; who joined before stays.
   const revoked = await create();
+  assertInviteLink(revoked);
   assert.equal((await links.acceptInviteLink(p3, tokenOf(revoked.url))).status, "joined");
   await as(owner)({ action: "inviteLink.revoke", linkId: revoked.id });
   const p4 = await account("Pam");
@@ -111,6 +123,7 @@ test("max uses, expiry and revoking each refuse with their own reason", async ()
   assert.equal((await membership(p3.id))?.role, "editor");
   // Only owners revoke, and only links of their workspace.
   const other = await create();
+  assertInviteLink(other);
   await assert.rejects(as(editor)({ action: "inviteLink.revoke", linkId: other.id }), /Berechtigung/);
   await assert.rejects(as(owner)({ action: "inviteLink.revoke", linkId: id() }), /nicht gefunden/);
   // Unknown and malformed tokens.
@@ -123,6 +136,7 @@ test("max uses, expiry and revoking each refuse with their own reason", async ()
 test("closed sign-ups: a valid link opens sign-up for any address and joins", async () => {
   assert.equal((await instanceSettings()).allowSignup, false);
   const link = await create({ role: "viewer", maxUses: 5 });
+  assertInviteLink(link);
   const token = tokenOf(link.url);
   assert.equal(await auth.signupOpen(), false);
   assert.equal(await auth.signupOpen(undefined, undefined, token), true);
@@ -146,6 +160,7 @@ test("closed sign-ups: a valid link opens sign-up for any address and joins", as
 
 test("switched off by the administration (or FLOWPLAN_INVITE_LINKS=off): nothing is created or opened", async () => {
   const link = await create();
+  assertInviteLink(link);
   const token = tokenOf(link.url);
   const zoe = await account("Zoe");
   await saveInstanceSettings({ inviteLinks: false });
@@ -173,6 +188,7 @@ test("switched off by the administration (or FLOWPLAN_INVITE_LINKS=off): nothing
 
 test("joining is rate-limited per person and per address", async () => {
   const link = await create();
+  assertInviteLink(link);
   const eager = await account("Eager");
   for (let i = 0; i < 20; i++) assert.equal((await links.acceptInviteLink(eager, "z".repeat(43))).status, "refused");
   assert.deepEqual(await links.acceptInviteLink(eager, tokenOf(link.url)), { status: "refused", reason: "limited" });
@@ -185,6 +201,7 @@ test("joining is rate-limited per person and per address", async () => {
 
 test("security events: created, used, refused, revoked – never the token", async () => {
   const link = await create({ maxUses: 1 });
+  assertInviteLink(link);
   const token = tokenOf(link.url);
   await links.acceptInviteLink(await account("Una"), token);
   await links.acceptInviteLink(await account("Udo"), token);

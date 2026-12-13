@@ -5,11 +5,12 @@
 // again. Not while typing in a field.
 import { test, expect, type Page } from "@playwright/test";
 import { chooseSource } from "./my-tasks-filters";
+import { createdResult } from "../helpers/created-result";
 
 const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
 async function signIn(page: Page) {
   await page.request.post("/api/auth/demo", { headers: { origin } });
-  const command = async (data: Record<string, unknown>) => {
+  const command = async <Input extends { action: string }>(data: Input) => {
     const response = await page.request.post("/api/command", { headers: { origin }, data });
     expect(response.ok(), await response.text()).toBe(true);
     return response.json();
@@ -43,7 +44,7 @@ test("Ctrl+Z brings back a record and a document task ticked off too soon", asyn
     format: "html",
   });
   // A record "In Arbeit", given to me, due today.
-  const db = (await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, kind: "database", title: `Projekte ${stamp}` })).id as string;
+  const db = createdResult(await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, kind: "database", title: `Projekte ${stamp}` })).id;
   const schema = (await (await page.request.get(`/api/pages/${db}`)).json()).database;
   await command({
     action: "database.update",
@@ -58,7 +59,7 @@ test("Ctrl+Z brings back a record and a document task ticked off too soon", asyn
     views: schema.views,
   });
   const recordTitle = `Website-Relaunch ${stamp}`;
-  const rowId = (await command({ action: "row.create", pageId: db, cells: { title: recordTitle, status: "In Arbeit", who: boot.user.id, due: today } })).id as string;
+  const rowId = createdResult(await command({ action: "row.create", pageId: db, cells: { title: recordTitle, status: "In Arbeit", who: boot.user.id, due: today } })).id;
   const status = async () => {
     const data = await (await page.request.get(`/api/pages/${db}`)).json();
     return (data.rows as { id: string; cells: Record<string, unknown> }[]).find((x) => x.id === rowId)?.cells.status ?? null;

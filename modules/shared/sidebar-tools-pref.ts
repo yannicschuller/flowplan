@@ -22,7 +22,7 @@ export type SidebarToolId = (typeof SIDEBAR_TOOL_IDS)[number];
 // the phone's "Mehr" sheet.
 export const SETTINGS_TOOL: SidebarToolId = "settings";
 
-export const isSidebarToolId = (value: unknown): value is SidebarToolId => typeof value === "string" && (SIDEBAR_TOOL_IDS as readonly string[]).includes(value);
+export const isSidebarToolId = (value: unknown): value is SidebarToolId => SIDEBAR_TOOL_IDS.some((entry) => entry === value);
 
 // The hidden symbols as sent: known ids only (repeats are dropped when
 // stored, hiddenSidebarToolsOf).

@@ -7,7 +7,9 @@ import assert from "node:assert/strict";
 import { mkdtempSync, writeFileSync, mkdirSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { z } from "zod";
 import type { Identity } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-nb-organize-"));
 const { run, id, one } = await import("../modules/platform/db");
 const { createWorkspace } = await import("../modules/workspaces/seed");
@@ -18,10 +20,10 @@ const model = await import("../modules/notebooks/notebook-organize-model");
 const store = await import("../modules/notebooks/page-ink-store");
 const { emptyInk, withPage } = await import("../modules/shared/ink/model");
 
-async function account(name: string) {
+async function account(name: string): Promise<Identity> {
   const uid = id();
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${name}@example.test`);
-  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" } as Identity;
+  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" };
 }
 const owner = await account("org-owner"),
   editor = await account("org-editor"),
@@ -32,15 +34,28 @@ await run("INSERT INTO members VALUES(?,?,?)", wid, editor.id, "editor");
 await run("INSERT INTO members VALUES(?,?,?)", wid, viewer.id, "viewer");
 const team = (await bootstrap(owner, wid)).spaces[0].id;
 const create = async (title: string, kind = "notebook", parentId?: string) =>
-  ((await command(owner, { action: "page.create", workspaceId: wid, spaceId: team, title, kind, ...(parentId ? { parentId } : {}) })) as { id: string }).id;
-type Answer = {
-  sheets: { id: string; title?: string; bookmark?: boolean; links?: { id: string; target: Record<string, string> }[]; paper: Record<string, string>; background: { file: string } | null }[];
-  outline: { id: string; sheet: string; title: string; level: number }[];
-  created?: string[];
-  trashed?: string[];
-  ink?: Record<string, { doc: { pages: Record<string, unknown[]> } }>;
+  createdResult(await command(owner, { action: "page.create", workspaceId: wid, spaceId: team, title, kind, ...(!!parentId && { parentId }) })).id;
+const notebookAnswer = z.object({
+  sheets: z.array(z.object({
+    id: z.string(),
+    title: z.string().optional(),
+    bookmark: z.boolean().optional(),
+    links: z.array(z.object({ id: z.string() })).optional(),
+  })),
+  outline: z.array(z.object({ id: z.string(), sheet: z.string(), title: z.string(), level: z.number() })),
+  created: z.array(z.string()).optional(),
+  trashed: z.array(z.string()).optional(),
+  copied: z.number().optional(),
+  ink: z.record(z.string(), z.object({ doc: z.object({ pages: z.record(z.string(), z.array(z.unknown())) }) })).optional(),
+});
+function assertNotebookAnswer(result: Awaited<ReturnType<typeof command>>): asserts result is z.infer<typeof notebookAnswer> {
+  notebookAnswer.parse(result);
+}
+const nb = async <Input extends { action: string }>(user: Identity, data: Input) => {
+  const result = await command(user, data);
+  assertNotebookAnswer(result);
+  return result;
 };
-const nb = async (user: Identity, data: Record<string, unknown>) => (await command(user, data)) as Answer;
 const pen = (n: number) => ({ id: `s${n}`, type: "pen" as const, color: "#1f1f1f", width: 1.6, points: [n, n, 0.5, n + 10, n + 2, 0.6] });
 const on = (surface: string, ...items: Parameters<typeof withPage>[2]) => withPage(emptyInk(), surface, items);
 const threeSheets = async (title: string) => {
@@ -153,7 +168,8 @@ test("titles and bookmarks: editors set them, readers see them, viewers cannot c
   await assert.rejects(async () => await nb(owner, { action: "notebook.sheet.meta", pageId: pid, sheetIds: ids, title: "x" }), { status: 400 });
   await assert.rejects(async () => await nb(owner, { action: "notebook.sheet.meta", pageId: pid, sheetIds: ["nope"], bookmark: true }), { status: 404 });
   await assert.rejects(async () => await nb(viewer, { action: "notebook.sheet.meta", pageId: pid, sheetIds: [ids[0]], bookmark: false }), { status: 403 });
-  const data = (await pageData(viewer, pid)) as { notebook: { sheets: { title?: string; bookmark?: boolean }[] } };
+  const data = await pageData(viewer, pid);
+  assert.ok("notebook" in data && data.notebook);
   assert.equal(data.notebook.sheets[1].title, "Kapitel 2");
   assert.equal(data.notebook.sheets[0].bookmark, true);
 });
@@ -274,7 +290,7 @@ test("copy and move sheets into another notebook: rights on both, ink, paper as 
   const doc = await create("Dokument", "document");
   await assert.rejects(async () => await nb(owner, { action: "notebook.sheets.transfer", pageId: from, targetPageId: doc, sheetIds: [ids[1]], mode: "copy" }), { status: 400 });
 
-  const copied = (await command(editor, { action: "notebook.sheets.transfer", pageId: from, targetPageId: to, sheetIds: [ids[1], ids[2]], mode: "copy", after: null })) as Answer & { copied: number };
+  const copied = await nb(editor, { action: "notebook.sheets.transfer", pageId: from, targetPageId: to, sheetIds: [ids[1], ids[2]], mode: "copy", after: null });
   assert.equal(copied.copied, 2);
   assert.equal(copied.sheets.length, 3, "copying leaves the source as it was");
   const target = await notebookSheets(to);
@@ -283,9 +299,10 @@ test("copy and move sheets into another notebook: rights on both, ink, paper as 
   const [a, b] = [target[1], target[2]];
   // The source's default paper (lined) stays lined in a grid notebook; the
   // own template and the picture come along as copies on the target page.
-  const { image: ownPaper, ...lines } = a.paper as Record<string, unknown> & { image?: { file: string } };
+  const { image: ownPaper, ...lines } = a.paper;
   assert.deepEqual(lines, { template: "lined-college" });
   assert.ok(ownPaper && ownPaper.file !== paperFile);
+  assert.ok(ownPaper.file);
   assert.equal((await one<{ page_id: string }>("SELECT page_id FROM files WHERE id=?", ownPaper.file))?.page_id, to);
   const pic = (await store.readPageInk(owner, to, a.id)).doc.pages[a.id].find((i) => i.type === "image");
   assert.ok(pic && pic.type === "image" && pic.file !== picture);
@@ -299,7 +316,7 @@ test("copy and move sheets into another notebook: rights on both, ink, paper as 
 
   // Moving needs writing the source as well.
   await assert.rejects(async () => await nb(viewer, { action: "notebook.sheets.transfer", pageId: from, targetPageId: to, sheetIds: [ids[0]], mode: "move" }), { status: 403 });
-  const moved = (await command(owner, { action: "notebook.sheets.transfer", pageId: from, targetPageId: to, sheetIds: [ids[0]], mode: "move", at: "start" })) as Answer;
+  const moved = await nb(owner, { action: "notebook.sheets.transfer", pageId: from, targetPageId: to, sheetIds: [ids[0]], mode: "move", at: "start" });
   assert.deepEqual(moved.sheets.map((s) => s.id), [ids[1], ids[2]]);
   assert.equal((await notebookSheets(to))[0].paper.template, "lined-college");
   await assert.rejects(
@@ -342,7 +359,7 @@ test("duplicates and archives keep titles, bookmarks, links and the contents, po
     assert.deepEqual(sheets[0].links?.[0].target, { sheet: sheets[2].id });
     assert.deepEqual((await notebookOutline(copy)).map((e) => [e.title, e.sheet]), [["Schluss", sheets[2].id]]);
   };
-  await check(((await command(owner, { action: "page.duplicate", pageId: pid })) as { id: string }).id);
+  await check(createdResult(await command(owner, { action: "page.duplicate", pageId: pid })).id);
   const archive = await notebookArchive(pid);
   assert.deepEqual(archive.sheets[0].links, [{ id: "x", x: 0, y: 0, w: 30, h: 30, target: { sheet: "_2" } }]);
   const target = await create("Import");

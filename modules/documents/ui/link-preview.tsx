@@ -1,8 +1,10 @@
 "use client";
+import { documentError } from "./document-action";
 import { pdfPageLink } from "@/modules/ui/pdf-clip";
 import { serverMessage } from "@/modules/i18n/server-message";
 import { useT } from "@/modules/i18n/ui/i18n";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { useLayoutSync, useSubscription } from "@/modules/ui/ui/effects";
 import { api, PageIcon } from "@/modules/ui/ui/ui";
 import { shownPageIcon } from "@/modules/document-model/page-link-icons";
 import { linkTargetInfo } from "@/modules/editor-kit/ui/page-link-icons-store";
@@ -75,7 +77,7 @@ export function LinkPreview({
 }) {
   const t = useT();
   const [card, setCard] = useState<Card | null>(null);
-  const cache = useRef(new Map<string, Preview | string>());
+  const cache = useRef(new Map<string, Preview>());
   // Block links (#88): the block's text in place of the page's beginning.
   const blocks = useRef(new Map<string, { text: string; found: boolean } | null>());
   // Records: their contact card, or null for records of other databases.
@@ -118,7 +120,7 @@ export function LinkPreview({
         const href = target.getAttribute("href") || target.getAttribute("data-page-preview") || "";
         if (isIssueLink(target) && !href.includes("#page=")) {
           setCard({ kind: "issue", rect, result: issuePreviewOf(href) ?? null });
-          const result = await loadIssuePreview(href);
+          const result = await loadIssuePreview(href).catch(() => ({ url: href, error: "unavailable" as const }));
           if (current.current === target) setCard({ kind: "issue", rect, result: result ?? { url: href, error: "unavailable" } });
           return;
         }
@@ -128,10 +130,13 @@ export function LinkPreview({
           const key = `${location.pageId}:${location.rowId}`;
           let contact = contacts.current.get(key);
           if (contact === undefined) {
-            contact = await api<{ card: ContactCardData | null }>(`/api/contacts?view=card&page=${location.pageId}&row=${location.rowId}`)
-              .then((r) => r.card)
-              .catch(() => null);
-            contacts.current.set(key, contact);
+            try {
+              const data = await api<{ card: ContactCardData | null }>(`/api/contacts?view=card&page=${location.pageId}&row=${location.rowId}`);
+              contact = data.card;
+              contacts.current.set(key, contact);
+            } catch {
+              contact = null;
+            }
           }
           if (contact) {
             if (current.current === target) setCard({ kind: "contact", rect, contact });
@@ -143,36 +148,34 @@ export function LinkPreview({
           const key = `${location.pageId}:${location.rowId || ""}:${location.blockId}`;
           let block = blocks.current.get(key);
           if (block === undefined) {
-            block = await api<{ text: string; found: boolean; encrypted?: boolean }>(
-              `/api/pages/${location.pageId}/blocks/${encodeURIComponent(location.blockId)}${location.rowId ? `?row=${location.rowId}` : ""}`,
-            )
-              .then((r) => (r.encrypted ? null : { text: r.text, found: r.found }))
-              .catch(() => null);
-            blocks.current.set(key, block);
+            try {
+              const data = await api<{ text: string; found: boolean; encrypted?: boolean }>(
+                `/api/pages/${location.pageId}/blocks/${encodeURIComponent(location.blockId)}${location.rowId ? `?row=${location.rowId}` : ""}`,
+              );
+              block = data.encrypted ? null : { text: data.text, found: data.found };
+              blocks.current.set(key, block);
+            } catch {
+              return preview;
+            }
           }
           if (!block) return preview;
           return { ...preview, excerpt: block.found ? block.text : t("Dieser Block existiert nicht mehr.", "This block no longer exists.") };
         };
         const cached = cache.current.get(location.pageId);
-        if (cached && typeof cached !== "string") {
+        if (cached) {
           const shown = await withBlock(cached);
           if (current.current === target) setCard({ kind: "page", rect, preview: shown });
           return;
         }
         setCard({ kind: "page", rect, preview: null });
         try {
-          const preview =
-            cached === undefined
-              ? await api<Preview>(`/api/pages/${location.pageId}/preview`)
-              : null;
-          if (!preview) throw new Error(String(cached));
+          const preview = await api<Preview>(`/api/pages/${location.pageId}/preview`);
           cache.current.set(location.pageId, preview);
           const shown = await withBlock(preview);
           if (current.current === target)
             setCard({ kind: "page", rect, preview: shown });
         } catch (e) {
-          const message = (e as Error).message || t("Nicht verfügbar", "Not available");
-          cache.current.set(location.pageId, message);
+          const message = documentError(e);
           if (current.current === target)
             setCard({ kind: "page", rect, preview: null, error: message });
         }
@@ -189,8 +192,8 @@ export function LinkPreview({
       if (!target || target.closest(".sidebar, .link-preview")) return;
       show(target);
     };
-    const out = (event: Event) => {
-      const related = (event as MouseEvent).relatedTarget as Element | null;
+    const out = (event: MouseEvent | FocusEvent) => {
+      const related = event.relatedTarget as Element | null;
       if (current.current && related && current.current.contains(related))
         return;
       // A contact card can be entered (its links are clickable).
@@ -283,7 +286,7 @@ export function LinkPreview({
     };
   }, []);
   // Issue links in view: their status (#654).
-  useEffect(() => enableIssueLinks(), []);
+  useSubscription(() => enableIssueLinks(), []);
   if (!card) return null;
   const top = Math.min(card.rect.bottom + 6, window.innerHeight - (card.kind === "contact" ? 220 : card.kind === "issue" ? 260 : 170)),
     left = Math.max(8, Math.min(card.rect.left, window.innerWidth - 328));
@@ -355,7 +358,7 @@ export function LinkPreview({
 // The card of an issue link (#654): placed through custom properties.
 function IssueCard({ top, left, result }: { top: number; left: number; result: IssuePreviewResult | null }) {
   const ref = useRef<HTMLDivElement>(null);
-  useLayoutEffect(() => {
+  useLayoutSync(() => {
     ref.current?.style.setProperty("--preview-top", `${top}px`);
     ref.current?.style.setProperty("--preview-left", `${left}px`);
   }, [top, left]);

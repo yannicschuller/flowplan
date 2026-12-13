@@ -38,7 +38,7 @@ export function tlsIdentity(host: string, servername: string | undefined, reject
   return {
     servername: isIP(name) ? undefined : name,
     // An own name: checked against it, whatever address the connection uses.
-    ...(servername ? { checkServerIdentity: (_host: string, cert: PeerCertificate) => checkServerIdentity(name, cert) } : {}),
+    ...(!!servername && { checkServerIdentity: (_host: string, cert: PeerCertificate) => checkServerIdentity(name, cert) }),
     rejectUnauthorized,
   };
 }
@@ -60,7 +60,7 @@ export function tlsWarnings() {
       `Flowplan: ${s}_TLS_REJECT_UNAUTHORIZED=false – the certificate of the ${s} server is NOT verified. Anyone on the network path can pose as the server and read the ${s} password. Prefer ${s}_TLS_CA (own CA) and ${s}_TLS_SERVERNAME (name in the certificate) (https://docs.flowplan.org/en/${s === "SMTP" ? "configuration-integrations" : "scim-and-ldap"}).`,
   );
 }
-const runtime = globalThis as unknown as { flowplanTlsWarned?: boolean };
+const runtime: typeof globalThis & { flowplanTlsWarned?: boolean } = globalThis;
 export function warnUnverifiedTlsOnce(log: (line: string) => void = console.warn) {
   if (runtime.flowplanTlsWarned) return 0;
   runtime.flowplanTlsWarned = true;

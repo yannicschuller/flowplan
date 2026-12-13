@@ -5,6 +5,7 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Identity } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-search-drain-"));
 const { all, one, run, id } = await import("../modules/platform/db");
 const { createWorkspace } = await import("../modules/workspaces/seed");
@@ -16,10 +17,10 @@ const { searchWorkspace, refreshSearchIndex, drainSearchIndex } = await import("
 
 const uid = id();
 await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, "Drain", "drain@example.test");
-const owner = { id: uid, name: "Drain", email: "drain@example.test", groups: [], isAdmin: false, disabled: 0, created_at: "" } as Identity;
+const owner: Identity = { id: uid, name: "Drain", email: "drain@example.test", groups: [], isAdmin: false, disabled: 0, created_at: "" };
 const wid = await createWorkspace(owner.id, "Index");
 const space = (await bootstrap(owner, wid)).spaces[0];
-const db = ((await command(owner, { action: "page.create", workspaceId: wid, spaceId: space.id, title: "Import", kind: "database" })) as { id: string }).id;
+const db = createdResult(await command(owner, { action: "page.create", workspaceId: wid, spaceId: space.id, title: "Import", kind: "database" })).id;
 await command(owner, {
   action: "database.update",
   pageId: db,

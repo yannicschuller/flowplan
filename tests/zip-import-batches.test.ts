@@ -8,6 +8,7 @@
 // import behind.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { z } from "zod";
 import { createWriteStream, existsSync, mkdtempSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -37,7 +38,7 @@ const general = await import("../app/api/[...path]/handler");
 const APP = "https://flowplan.example.test";
 const uid = id();
 await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, "batches", "batches@example.test");
-const owner = { id: uid, name: "batches", email: "batches@example.test", groups: [], isAdmin: false, disabled: 0, created_at: "" } as Identity;
+const owner: Identity = { id: uid, name: "batches", email: "batches@example.test", groups: [], isAdmin: false, disabled: 0, created_at: "" };
 const wid = await createWorkspace(owner.id, "Importe nebenher");
 const spaces = (await bootstrap(owner, wid)).spaces;
 const space = spaces[0].id;
@@ -72,7 +73,7 @@ async function postZip(path: string, fields: Record<string, string>, extraHeader
     body,
     headers: { origin: APP, cookie: `${cookieName}=${token}`, "content-type": probe.headers.get("content-type")!, "content-length": String(body.length), ...extraHeaders },
   });
-  const { value } = await inRequestScope(req, () => general.POST(req as never, { params: Promise.resolve({ path: ["import", "zip"] }) }));
+  const { value } = await inRequestScope(req, () => general.POST(req, { params: Promise.resolve({ path: ["import", "zip"] }) }));
   return value;
 }
 
@@ -83,7 +84,7 @@ test("POST /api/import/zip streams the form to disk, imports from there and leav
   });
   const res = await postZip(path, { workspaceId: wid, spaceId: space });
   assert.equal(res.status, 200, await res.clone().text());
-  const result = (await res.json()) as { pages: number; rootIds: string[] };
+  const result = z.object({ pages: z.number() }).parse(await res.json());
   assert.equal(result.pages, 2);
   assert.deepEqual(leftovers(), [], "the upload is removed after the import");
   assert.equal(await runRecords(), 0);
@@ -93,7 +94,7 @@ test("POST /api/import/zip streams the form to disk, imports from there and leav
     const big = await zipOnDisk("Groß.zip", (zip) => zip.addBuffer(Buffer.alloc(3 * 1024 * 1024, 7), "Groß/daten.bin", { compress: false }));
     const refused = await postZip(big, { workspaceId: wid, spaceId: space });
     assert.equal(refused.status, 413);
-    assert.match(((await refused.json()) as { error: string }).error, /FLOWPLAN_IMPORT_MAX_MB/);
+    assert.match(z.object({ error: z.string() }).parse(await refused.json()).error, /FLOWPLAN_IMPORT_MAX_MB/);
     // Without the declared size the limit holds while the form is read.
     const streamed = await postZip(big, { workspaceId: wid, spaceId: space }, { "content-length": "1000" });
     assert.ok([400, 413].includes(streamed.status), String(streamed.status));
@@ -205,18 +206,20 @@ function sameProcessWriter() {
   const waits: number[] = [];
   const errors: string[] = [];
   let running = true;
-  const loop = (async () => {
-    for (let i = 0; running; i++) {
+  const loop = new Promise<void>((resolve, reject) => {
+    async function write(i: number) {
+      if (!running) return resolve();
       const start = performance.now();
       try {
         await run("INSERT INTO instance_state(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value", "same-writer", String(i));
       } catch (error) {
-        errors.push(String((error as Error).message));
+        errors.push(error instanceof Error ? error.message : String(error));
       }
       waits.push(performance.now() - start);
-      await new Promise((resolve) => setTimeout(resolve, 20));
+      setTimeout(() => write(i + 1).catch(reject), 20);
     }
-  })();
+    write(0).catch(reject);
+  });
   return {
     async finish() {
       running = false;
@@ -238,9 +241,9 @@ const summary = (name: string, w: { waits: number[]; errors: string[] }) =>
 const markdownZip = (pages: number) =>
   writeZip(
     new Map(
-      Array.from({ length: pages }, (_, i) => {
+      Array.from({ length: pages }, (_, i): [string, Buffer] => {
         const folder = `Ordner ${Math.floor(i / 50)}`;
-        return [`${folder}/Seite ${i}.md`, Buffer.from(`# Seite ${i}\n\nAbsatz mit **fett** und [Link](Seite%20${(i + 1) % 50 + Math.floor(i / 50) * 50}.md).\n\n- Punkt eins\n- Punkt zwei\n\n## Abschnitt\n\nNoch ein Absatz ${i}.\n`)] as [string, Buffer];
+        return [`${folder}/Seite ${i}.md`, Buffer.from(`# Seite ${i}\n\nAbsatz mit **fett** und [Link](Seite%20${(i + 1) % 50 + Math.floor(i / 50) * 50}.md).\n\n- Punkt eins\n- Punkt zwei\n\n## Abschnitt\n\nNoch ein Absatz ${i}.\n`)];
       }),
     ),
   );
@@ -288,7 +291,7 @@ test("imports through writeImport (Obsidian, Confluence, AFFiNE …) write in ba
   assert.equal(await runRecords(), 0);
 });
 
-test("a ZIP import that fails midway leaves no page, record or file of it behind", async () => {
+test("a ZIP import that fails midway leaves no page, record or file of it behind", async (t) => {
   const target = (await bootstrap(owner, wid)).spaces[0].id;
   const before = await pagesIn(target);
   const filesBefore = readdirSync(uploadsDir()).length;
@@ -305,8 +308,13 @@ test("a ZIP import that fails midway leaves no page, record or file of it behind
   assert.equal(await pagesIn(target), before, "the pages made before the failure are gone");
   assert.equal(await runRecords(), 0);
   // The stored picture goes with its page (removed after the commit).
-  await new Promise((resolve) => setTimeout(resolve, 50));
-  assert.equal(readdirSync(uploadsDir()).length, filesBefore);
+  const checkUploads = () => assert.equal(readdirSync(uploadsDir()).length, filesBefore);
+  try {
+    await t.waitFor(checkUploads, { interval: 5, timeout: 50 });
+  } catch (error) {
+    if (!(error instanceof Error && error.cause instanceof assert.AssertionError)) throw error;
+    checkUploads();
+  }
 });
 
 test("a CSV of the ZIP with more than 5,000 records becomes one database with all of them", async () => {

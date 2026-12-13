@@ -17,10 +17,11 @@ import type { Identity } from "@/modules/shared/types";
 
 const headers = { "Cache-Control": "no-store" };
 
-export function deviceFailure(e: unknown, locale: Locale) {
-  const status = e instanceof HttpError ? e.status : e instanceof ZodError || e instanceof SyntaxError ? 400 : serverError(e);
-  if (status === 500) console.error(e);
-  const message = status === 500 ? "Fehler" : e instanceof ZodError || e instanceof SyntaxError ? "Ungültige Anfrage." : (e as Error).message;
+export function deviceFailure(cause: unknown, locale: Locale) {
+  const invalid = cause instanceof ZodError || cause instanceof SyntaxError;
+  const status = cause instanceof HttpError ? cause.status : invalid ? 400 : serverError(cause);
+  if (status === 500) console.error(cause);
+  const message = status === 500 ? "Fehler" : cause instanceof HttpError ? cause.message : "Ungültige Anfrage.";
   return Response.json({ error: localizedMessage(message, locale) }, { status, headers });
 }
 

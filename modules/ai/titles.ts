@@ -25,7 +25,7 @@ import { databasesTable } from "@/modules/platform/db-schema/databases";
 import { requireUnlocked } from "@/modules/page-locks/page-locks";
 import { requirePage } from "@/modules/workspaces/permissions";
 import { requireRow } from "@/modules/record-access/require-row";
-import type { Identity, Page } from "@/modules/shared/types";
+import type { Field, Identity, Page, Row } from "@/modules/shared/types";
 import { aiPageMarkdown } from "./content";
 import { DATA_RULE, fence, languageName, summaryLanguage, type AiLocale, type TextLanguage } from "./prompts";
 import { deviceGate } from "./resolve";
@@ -56,11 +56,13 @@ async function target(user: Identity, pageId: string, rowId?: string) {
   return { page, title: page.title };
 }
 // A record's title: the text of its first property.
-async function recordTitle(page: Page, cells: unknown) {
+async function recordTitle(page: Page, cells: string | Row["cells"]) {
   const [schema] = await orm.select({ fields: databasesTable.fields }).from(databasesTable).where(eq(databasesTable.page_id, page.id)).limit(1);
-  const first = (JSON.parse(schema?.fields || "[]") as { id: string }[])[0]?.id || "title";
-  const values = (typeof cells === "string" ? JSON.parse(cells || "{}") : cells || {}) as Record<string, unknown>;
-  return typeof values[first] === "string" ? (values[first] as string) : "";
+  const fields: Pick<Field, "id">[] = JSON.parse(schema?.fields || "[]");
+  const first = fields[0]?.id || "title";
+  const stored = z.string().safeParse(cells);
+  const values: Row["cells"] = stored.success ? JSON.parse(stored.data || "{}") : cells || {};
+  return z.string().safeParse(values[first]).data ?? "";
 }
 
 // The document (without its title) and the text of its files, within
@@ -126,11 +128,11 @@ export function deviceTitlePrompt(request: { title: string; content: string; lan
 
 const NOTHING = () => ct("Hier steht noch nichts, woraus sich ein Titel ableiten ließe.", "There is nothing here yet to derive a title from.");
 
-export async function suggestTitles(user: Identity, raw: unknown, signal?: AbortSignal) {
+export async function suggestTitles(user: Identity, raw: Parameters<typeof titlesInput.parse>[0], signal?: AbortSignal) {
   const b = titlesInput.parse(raw);
   const { page, title } = await target(user, b.pageId, b.rowId);
   const options: AiRunOptions = { workspaceId: page.workspace_id, pageId: page.id, rowId: b.rowId, signal };
-  const locale = b.locale as AiLocale;
+  const locale: AiLocale = b.locale;
   if (b.device) {
     const reason = await deviceGate(user, "titles", { workspaceId: page.workspace_id });
     if (reason) throw new HttpError(403, ct("KI auf dem Gerät ist ausgeschaltet.", "On-device AI is switched off."));

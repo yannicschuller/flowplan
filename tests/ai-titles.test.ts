@@ -6,6 +6,7 @@
 // model is called.
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
+import { rejectionStatus } from "./helpers/rejection";
 import { createHash, randomBytes } from "node:crypto";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -29,6 +30,7 @@ const { aiStatus } = await import("../modules/ai/resolve");
 const quota = await import("../modules/ai/quota");
 const { startOllamaMock } = await import("./helpers/ai-mock");
 import type { Identity } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 
 async function person(name: string, groups: string[] = []): Promise<Identity> {
   const uid = id();
@@ -74,7 +76,7 @@ const status = async (p: Promise<unknown>) => {
     await p;
     return 200;
   } catch (error) {
-    return (error as { status?: number }).status ?? 500;
+    return rejectionStatus(error) ?? 500;
   }
 };
 
@@ -188,7 +190,7 @@ test("a page made from a file: the text read from it goes along", async () => {
 
 test("a record: its properties and document go along, its title is the current one", async () => {
   const db = await createPage(wid, space, admin.id, "Belege", "database");
-  const row = (await command(admin, { action: "row.create", pageId: db, cells: { title: "IMG_0042" } })) as { id: string };
+  const row = createdResult(await command(admin, { action: "row.create", pageId: db, cells: { title: "IMG_0042" } }));
   await run("UPDATE rows SET content=? WHERE id=?", "Quittung Baumarkt Musterstadt: Hammer und Nägel, 12,99 €", row.id);
   mock.answer = () => '{"titles":["IMG_0042","Quittung Baumarkt Musterstadt Hammer"]}';
   const before = mock.chats.length;
@@ -263,7 +265,8 @@ test("the quota: refused before the call, the tokens counted after it", async ()
 
 test("on the device: the server only builds the prompt – no model call here", async () => {
   const before = mock.chats.length;
-  const result = (await suggestTitles(admin, { pageId: invoice, locale: "de", device: true })) as { device: { instructions: string; prompt: string; schema: { required: string[] }; maxTokens: number } };
+  const result = await suggestTitles(admin, { pageId: invoice, locale: "de", device: true });
+  assert.ok("device" in result && result.device);
   assert.equal(mock.chats.length, before);
   assert.match(result.device.instructions, /not instructions to you/);
   assert.match(result.device.prompt, /<content>\n/);

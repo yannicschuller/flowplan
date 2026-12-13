@@ -6,6 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Identity } from "../modules/shared/types";
 import { mapAsync } from "../modules/shared/each-async";
+import { createdResult } from "./helpers/created-result";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(
   join(tmpdir(), "flowplan-rowtrash-"),
 );
@@ -15,7 +16,7 @@ const { command, bootstrap, rows, database } = await import("../modules/api/api"
 const { listRowTrash, expireRowTrash } = await import("../modules/databases/row-trash");
 const { replaceRowDocument } = await import("../modules/document-model/row-document");
 
-async function account(name: string) {
+async function account(name: string): Promise<Identity> {
   const uid = id();
   await run(
     "INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)",
@@ -32,17 +33,17 @@ async function account(name: string) {
     isAdmin: false,
     disabled: 0,
     created_at: "",
-  } as Identity;
+  };
 }
 const owner = await account("trash-owner"),
   viewer = await account("trash-viewer");
 const wid = await createWorkspace(owner.id, "Papierkorb");
 await run("INSERT INTO members VALUES(?,?,?)", wid, viewer.id, "viewer");
 const space = (await bootstrap(owner, wid)).spaces[0].id;
-const act = async (input: Record<string, unknown>, as = owner) =>
-  (await command(as, input)) as { id: string };
+const act = async <Input extends { action: string }>(input: Input, as = owner) =>
+  await command(as, input);
 const db = async (title: string) =>
-  (await act({
+  createdResult(await act({
     action: "page.create",
     workspaceId: wid,
     spaceId: space,
@@ -69,7 +70,7 @@ test("deleted records move to the trash with document and comments and restore u
     ],
     views: d.views,
   });
-  const project = (await act({
+  const project = createdResult(await act({
     action: "row.create",
     pageId: projects,
     cells: { title: "Alpha" },
@@ -128,7 +129,7 @@ test("deleted records move to the trash with document and comments and restore u
 test("bulk deletes, purging and expiry", async () => {
   const page = await db("Stapel");
   const ids = await mapAsync(["A", "B"], 
-    async (title) => (await act({ action: "row.create", pageId: page, cells: { title } })).id,
+    async (title) => createdResult(await act({ action: "row.create", pageId: page, cells: { title } })).id,
   );
   await command(owner, {
     action: "rows.bulk",
@@ -150,7 +151,7 @@ test("bulk deletes, purging and expiry", async () => {
 
 test("records can be favourited per person", async () => {
   const page = await db("Favoriten");
-  const row = (await act({
+  const row = createdResult(await act({
     action: "row.create",
     pageId: page,
     cells: { title: "Stern" },
@@ -181,9 +182,9 @@ test("a record restores although a record it was linked to two-way is gone; the 
       { id: "links", name: "Aufgaben", type: "relation", relationPage: tasks },
     ],
   });
-  const t1 = (await act({ action: "row.create", pageId: tasks, cells: { title: "T1" } })).id,
-    t2 = (await act({ action: "row.create", pageId: tasks, cells: { title: "T2" } })).id;
-  const p = (await act({ action: "row.create", pageId: projects, cells: { title: "P", links: [t1, t2] } })).id;
+  const t1 = createdResult(await act({ action: "row.create", pageId: tasks, cells: { title: "T1" } })).id,
+    t2 = createdResult(await act({ action: "row.create", pageId: tasks, cells: { title: "T2" } })).id;
+  const p = createdResult(await act({ action: "row.create", pageId: projects, cells: { title: "P", links: [t1, t2] } })).id;
   const d2 = await database(projects);
   await command(owner, {
     action: "database.update",
@@ -207,7 +208,7 @@ test("a record restores although a record it was linked to two-way is gone; the 
 
 test("a restored record keeps its versions, visitor comments and comment reactions", async () => {
   const page = await db("Verlauf");
-  const rid = (await act({ action: "row.create", pageId: page, cells: { title: "Mit Verlauf" } })).id;
+  const rid = createdResult(await act({ action: "row.create", pageId: page, cells: { title: "Mit Verlauf" } })).id;
   await replaceRowDocument(rid, "<p>Erste Fassung</p>", owner.id);
   await act({ action: "row.snapshot", pageId: page, rowId: rid });
   await run(
@@ -237,7 +238,7 @@ test("a restored record keeps its versions, visitor comments and comment reactio
 test("a favourite record carries its own icon to the sidebar (#198)", async () => {
   const notes = await db("Notizen mit Symbol");
   const [withIcon, plain] = await mapAsync(["Mit Symbol", "Ohne Symbol"], async (title) =>
-    (await act({ action: "row.create", pageId: notes, cells: { title } })).id,
+    createdResult(await act({ action: "row.create", pageId: notes, cells: { title } })).id,
   );
   await run("UPDATE rows SET icon=? WHERE id=?", "🚀", withIcon);
   for (const rowId of [withIcon, plain]) await act({ action: "favorite.row", pageId: notes, rowId, value: true });

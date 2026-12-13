@@ -58,16 +58,17 @@ export function guestCursors(scope: { token: string; pageId: string; rowId?: str
                 ? toTextCursor(view.state.doc, view.state.selection.anchor, view.state.selection.head)
                 : null,
             });
+            const reportSendFailure = () => console.debug("Guest cursor update failed");
             const later = (delay: number, force = false) => {
               clearTimeout(timer);
               due = Date.now() + delay;
-              timer = setTimeout(() => void send(force), delay);
+              timer = setTimeout(() => send(force).catch(reportSendFailure), delay);
             };
             const finish = () => {
               sending = false;
               if (again) {
                 again = false;
-                void send();
+                send().catch(reportSendFailure);
               }
             };
             const send = async (force = false) => {
@@ -87,7 +88,10 @@ export function guestCursors(scope: { token: string; pageId: string; rowId?: str
                   headers: { "Content-Type": "application/json" },
                   body: JSON.stringify({ action: "presence", pageId: scope.pageId, rowId: scope.rowId, ...presence() }),
                 });
-                if (response.ok) show(((await response.json()) as { peers: CursorPeer[] }).peers);
+                if (response.ok) {
+                  const data: { peers: CursorPeer[] } = await response.json();
+                  show(data.peers);
+                }
               } catch {
                 /* The next move or heartbeat tries again. */
               } finally {
@@ -108,16 +112,16 @@ export function guestCursors(scope: { token: string; pageId: string; rowId?: str
                   if (peers) return (show(peers), finish());
                   // Not taken by the server: it goes alone at once.
                   sending = again = false;
-                  void send(true);
+                  send(true).catch(reportSendFailure);
                 },
               };
             });
             const ping = (event: Event) => {
-              if ((event as CustomEvent<string>).detail === liveKey) schedule(0);
+              if ("detail" in event && event.detail === liveKey) schedule(0);
             };
             // Heartbeat keeps the cursor alive for the others and expires theirs.
             const heartbeat = setInterval(() => {
-              if (!document.hidden) void send();
+              if (!document.hidden) send().catch(reportSendFailure);
             }, 5000);
             window.addEventListener(PRESENCE_EVENT, ping);
             view.dom.addEventListener("focusin", () => schedule(0));
@@ -129,7 +133,7 @@ export function guestCursors(scope: { token: string; pageId: string; rowId?: str
             return {
               update() {
                 cancelAnimationFrame(frame);
-                frame = requestAnimationFrame(() => followCarets(view.dom as HTMLElement, carets));
+                frame = requestAnimationFrame(() => followCarets(view.dom, carets));
                 const next = JSON.stringify([view.state.selection.anchor, view.state.selection.head, view.hasFocus()]);
                 if (next !== last) {
                   last = next;
@@ -143,12 +147,12 @@ export function guestCursors(scope: { token: string; pageId: string; rowId?: str
                 clearTimeout(timer);
                 clearInterval(heartbeat);
                 window.removeEventListener(PRESENCE_EVENT, ping);
-                void fetch(`/api/share/${scope.token}`, {
+                fetch(`/api/share/${scope.token}`, {
                   method: "POST",
                   headers: { "Content-Type": "application/json" },
                   body: JSON.stringify({ action: "presence", pageId: scope.pageId, rowId: scope.rowId, clientId: scope.clientId, text: null }),
                   keepalive: true,
-                }).catch(() => {});
+                }).catch(reportSendFailure);
               },
             };
           },

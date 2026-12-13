@@ -8,6 +8,7 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Bootstrap, Identity } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-notification-inbox-"));
 const { one, all, run, id, db } = await import("../modules/platform/db");
 const { createWorkspace } = await import("../modules/workspaces/seed");
@@ -20,6 +21,7 @@ const { inboxNotifications, unreadNotifications } = await import("../modules/not
 const { commandOverlay } = await import("../modules/app-shell/optimistic-commands");
 
 type Note = Bootstrap["notifications"][number];
+const noteDefaults = { row_id: null, thread_id: null, page_id: null, read_at: null, created_at: "" };
 async function user(name: string): Promise<Identity> {
   const uid = id();
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${uid}@example.test`);
@@ -39,12 +41,12 @@ await (await import("../modules/i18n/i18n-catalogs-server")).ensureCatalog("fr")
 const fr = translate("fr");
 
 test("schema 136 adds the structured columns to notifications", async () => {
-  const columns = (db().prepare("PRAGMA table_info(notifications)").all() as { name: string }[]).map((c) => c.name);
+  const columns = db().prepare("PRAGMA table_info(notifications)").all().map((c) => c.name);
   for (const column of ["actor_id", "subtype", "severity", "params", "excerpt"]) assert.ok(columns.includes(column), column);
 });
 
 test("a comment notifies with its author, type, page and first words", async () => {
-  const pageId = ((await command(owner, { action: "page.create", workspaceId: wid, spaceId: space, title: "Q1-Roadmap" })) as { id: string }).id;
+  const pageId = createdResult(await command(owner, { action: "page.create", workspaceId: wid, spaceId: space, title: "Q1-Roadmap" })).id;
   const long = `Budget  für März\nbitte ${"sehr ".repeat(60)}gründlich prüfen`;
   await command(jonas, { action: "comment.create", pageId, body: long });
   const [n] = await rowsOf(owner.id);
@@ -69,9 +71,7 @@ test("a comment notifies with its author, type, page and first words", async () 
 });
 
 test("an incident carries its rule and severity; old rows show their body", async () => {
-  const [incident] = [
-    { id: "i1", body: "Kritischer Sicherheitsvorfall: …", kind: "incident", subtype: "incident", severity: "critical", params: JSON.stringify({ rule: "login_after_failures", detail: "23 Fehlversuche" }) },
-  ] as unknown as Note[];
+  const incident: Note = { ...noteDefaults, id: "i1", body: "Kritischer Sicherheitsvorfall: …", kind: "incident", subtype: "incident", severity: "critical", params: JSON.stringify({ rule: "login_after_failures", detail: "23 Fehlversuche" }) };
   const line = notificationLine(incident, en);
   assert.deepEqual(
     { title: line.title, detail: line.detail, severity: line.severity, category: line.category },
@@ -79,15 +79,15 @@ test("an incident carries its rule and severity; old rows show their body", asyn
   );
   assert.equal(notificationActionLabel(line, de), "Zum Vorfall");
   // Two incidents of one rule are "the same"; other notifications stand alone.
-  const other = { ...incident, id: "i2" } as Note;
+  const other: Note = { ...incident, id: "i2" };
   assert.equal(similarKey(incident, line), similarKey(other, notificationLine(other, en)));
   // An older row (no subtype) and an unknown rule: the body as it is.
-  const old = { id: "o", body: "Lea Hoffmann kommentiert „Plan“", kind: "comment" } as Note;
+  const old: Note = { ...noteDefaults, id: "o", body: "Lea Hoffmann kommentiert „Plan“", kind: "comment" };
   assert.deepEqual([notificationLine(old, en).title, notificationLine(old, en).plain], ["Lea Hoffmann kommentiert „Plan“", true]);
-  const unknown = { ...incident, params: JSON.stringify({ rule: "nope" }) } as Note;
+  const unknown: Note = { ...incident, params: JSON.stringify({ rule: "nope" }) };
   assert.equal(notificationLine(unknown, en).title, incident.body);
   // A person's action without a known person: the body.
-  const nobody = { id: "x", body: "Text", kind: "share", subtype: "share", params: "{}" } as Note;
+  const nobody: Note = { ...noteDefaults, id: "x", body: "Text", kind: "share", subtype: "share", params: "{}" };
   assert.equal(notificationLine(nobody, en).title, "Text");
 });
 
@@ -170,15 +170,16 @@ test("the bootstrap has the newest 100 and the unread count; older ones come pag
   await run("DELETE FROM notifications");
 });
 
-test("the optimistic overlay of notification.bulk moves the unread count", () => {
-  const boot = {
+test("the optimistic overlay of notification.bulk moves the unread count", async () => {
+  const boot: Bootstrap = {
+    ...(await bootstrap(owner, wid)),
     notifications: [
-      { id: "a", read_at: null },
-      { id: "b", read_at: null },
-      { id: "c", read_at: "2026-11-01 00:00:00" },
+      { ...noteDefaults, body: "", id: "a", read_at: null },
+      { ...noteDefaults, body: "", id: "b", read_at: null },
+      { ...noteDefaults, body: "", id: "c", read_at: "2026-11-01 00:00:00" },
     ],
     notificationsUnread: 120,
-  } as unknown as Bootstrap;
+  };
   const ctx = { userId: "u", userName: "Ada", now: new Date("2026-11-25T10:00:00Z") };
   const read = commandOverlay({ action: "notification.bulk", notificationIds: ["a", "c"], op: "read" }, ctx)!.boot!(boot);
   assert.deepEqual([read.notifications.map((n) => !!n.read_at), read.notificationsUnread], [[true, false, true], 119]);

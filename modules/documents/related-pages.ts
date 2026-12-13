@@ -223,7 +223,7 @@ export async function relatedPages(user: Identity, pageId: string, rowId: string
     const target = (await seen.page(entry.pageId))!;
     items.push({
       pageId: entry.pageId,
-      ...(entry.rowId ? { rowId: entry.rowId, pageTitle: target.title } : {}),
+      ...(!!entry.rowId && { rowId: entry.rowId, pageTitle: target.title }),
       title: entry.rowId ? recordTitle(await fieldsOf(entry.pageId), await cellsOf(entry.rowId)) : target.title,
       // Records their own icon (#96); empty: the client's record symbol.
       icon: entry.rowId ? (await orm.select({ icon: rowsTable.icon }).from(rowsTable).where(eq(rowsTable.id, entry.rowId)).limit(1))[0]?.icon || "" : target.icon || "file",
@@ -309,7 +309,7 @@ export async function similarTitles(
     .sort((a, b) => b.score - a.score), async (r) => await seen.visible(r.page_id, r.row_id || null)))
     .slice(0, limit), async (r) => ({
       pageId: r.page_id,
-      ...(r.row_id ? { rowId: r.row_id, pageTitle: (await seen.page(r.page_id))!.title } : {}),
+      ...(!!r.row_id && { rowId: r.row_id, pageTitle: (await seen.page(r.page_id))!.title }),
       title: r.title,
       score: Math.round(r.score * 100) / 100,
     }));

@@ -6,14 +6,17 @@
 // network).
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import type { WhiteboardItem } from "../modules/whiteboards/whiteboard-model";
 import { createServer } from "node:http";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { AddressInfo } from "node:net";
 import * as Y from "yjs";
 import sharp from "sharp";
-import type { Identity } from "../modules/shared/types";
+import type { Identity, Page } from "../modules/shared/types";
+import { tcpAddress } from "./helpers/tcp-address";
+import { tokenResult } from "./helpers/token-result";
+import { createdResult } from "./helpers/created-result";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-link-pictures-"));
 const { one, all, run, id } = await import("../modules/platform/db");
 const { createWorkspace } = await import("../modules/workspaces/seed");
@@ -91,7 +94,7 @@ await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
 // Open until the process ends (a root `after` may run before tests that
 // were registered after awaiting the database).
 server.unref();
-const site = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+const site = `http://127.0.0.1:${tcpAddress(server.address()).port}`;
 served.set("/cover.jpg", { type: "image/jpeg", body: photo });
 served.set("/favicon.ico", { type: "image/x-icon", body: ico(iconPng) });
 served.set("/page.html", { type: "text/html", body: Buffer.from("<html></html>") });
@@ -115,14 +118,14 @@ test("a picture of another site is fetched with the checks of link previews", as
 async function user(name: string, demo = false): Promise<Identity> {
   const uid = id();
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${uid}@example.test`);
-  return { id: uid, name, email: `${uid}@example.test`, disabled: 0, created_at: "", groups: [], isAdmin: false, ...(demo ? { demo: true } : {}) } as Identity;
+  return { id: uid, name, email: `${uid}@example.test`, disabled: 0, created_at: "", groups: [], isAdmin: false, ...(demo && { demo: true }) };
 }
 const owner = await user("Olga Owner"),
   viewer = await user("Vera Viewer");
 const wid = await createWorkspace(owner.id, "Links");
 await run("INSERT INTO members VALUES(?,?,?)", wid, viewer.id, "viewer");
 const space = (await one<{ id: string }>("SELECT id FROM spaces WHERE workspace_id=?", wid))!.id;
-const create = async (input: Record<string, unknown>) => ((await command(owner, input)) as { id: string }).id;
+const create = async <Input extends { action: string }>(input: Input) => createdResult(await command(owner, input)).id;
 const board = await create({ action: "page.create", workspaceId: wid, spaceId: space, title: "Board", kind: "whiteboard" });
 const resolve = async (raw: string) =>
   raw.includes("youtube")
@@ -196,7 +199,9 @@ test("stored previews show only files of the board", () => {
     provider: "YouTube",
     thumbnail: "/api/files/f9",
   });
-  assert.equal((cellLink("https://youtu.be/dQw4w9WgXcQ", { "https://youtu.be/dQw4w9WgXcQ": { title: "Y", site: "Y", image: "https://i.ytimg.com/x.jpg" } }) as { thumbnail?: string }).thumbnail, undefined);
+  const player = cellLink("https://youtu.be/dQw4w9WgXcQ", { "https://youtu.be/dQw4w9WgXcQ": { title: "Y", site: "Y", image: "https://i.ytimg.com/x.jpg" } });
+  if (player?.kind !== "player") throw new Error("Expected a video player");
+  assert.equal(player.thumbnail, undefined);
   assert.deepEqual(tablePageLinks(table), ["https://youtu.be/dQw4w9WgXcQ", "https://example.org/"]);
   const stored = withValidExtras({ ...table, links: { "https://youtu.be/dQw4w9WgXcQ": { title: "YouTube", site: "YouTube", image: "/api/files/f9" } } });
   assert.deepEqual(keptLinks(stored), { "https://youtu.be/dQw4w9WgXcQ": { title: "YouTube", site: "YouTube", image: "/api/files/f9" } });
@@ -205,7 +210,7 @@ test("stored previews show only files of the board", () => {
 test("share links show the board's pictures through the link; copies and templates carry them right", async () => {
   const fid = id(),
     other = id();
-  const page = (await one("SELECT * FROM pages WHERE id=?", board)) as never;
+  const page = (await one<Page>("SELECT * FROM pages WHERE id=?", board))!;
   const ctx = { token: "tok123", page, shared: new Set<string>(), files: new Map([[fid, true], [other, false]]) };
   const raw = {
     type: "embed",
@@ -226,7 +231,9 @@ test("share links show the board's pictures through the link; copies and templat
   await copyWhiteboard(board, copy, undefined, (value) => value.replace(`/api/files/${fid}`, "/api/files/new-file"));
   const copied = new Y.Doc();
   Y.applyUpdate(copied, (await one<{ state: Uint8Array }>("SELECT state FROM whiteboards WHERE page_id=?", copy))!.state);
-  assert.equal((copied.getMap<Y.Map<unknown>>("items").get("card-1")!.get("preview") as { image: string }).image, "/api/files/new-file");
+  const preview = copied.getMap<Y.Map<unknown>>("items").get("card-1")!.get("preview");
+  if (!preview || !(preview instanceof Object) || !("image" in preview)) throw new Error("Missing copied preview image");
+  assert.equal(preview.image, "/api/files/new-file");
 
   // Templates for other instances keep the text, not the pictures.
   const { items } = portableTemplateItems([
@@ -250,7 +257,7 @@ test("shared and published boards serve the pictures of link cards and table pre
   const [image, icon, cellImage, cellIcon, unused] = [await file(shared), await file(shared), await file(shared), await file(shared), await file(shared)];
   const foreign = await file(other);
   const state = new Y.Doc();
-  const put = (key: string, props: Record<string, unknown>) => {
+  const put = (key: string, props: Omit<WhiteboardItem, "id" | "z">) => {
     const map = new Y.Map<unknown>();
     for (const [k, v] of Object.entries(props)) map.set(k, v);
     state.getMap("items").set(key, map);
@@ -269,11 +276,11 @@ test("shared and published boards serve the pictures of link cards and table pre
     },
   });
   await writeWhiteboard(shared, Y.encodeStateAsUpdate(state));
-  const token = ((await command(owner, { action: "share.create", pageId: shared, role: "viewer", includeChildren: false, name: "viewer" })) as { token: string }).token;
+  const token = tokenResult(await command(owner, { action: "share.create", pageId: shared, role: "viewer", includeChildren: false, name: "viewer" })).token;
   for (const fid of [image, icon, cellImage, cellIcon]) assert.equal((await publicFile(token, fid)).id, fid);
   // Not on the board, or not a file of it: not served.
   for (const fid of [unused, foreign]) await assert.rejects(() => publicFile(token, fid), { status: 404 });
-  const page = (await one("SELECT * FROM pages WHERE id=?", shared)) as never;
+  const page = (await one<Page>("SELECT * FROM pages WHERE id=?", shared))!;
   const items = new Map((await Promise.all((await whiteboardSnapshotItems(page)).map((item) => publicBoardItem(token, item)))).map((item) => [item.id, item]));
   assert.deepEqual(items.get("card")!.preview, { title: "T", site: "S", image: `/api/share/${token}/files/${image}`, icon: `/api/share/${token}/files/${icon}` });
   assert.deepEqual(items.get("table")!.links, {

@@ -3,6 +3,8 @@ import { keepInstanceAi } from "./instance-ai";
 import { DatabaseSync } from "node:sqlite";
 import { randomUUID, randomBytes, createHash } from "node:crypto";
 import { join } from "node:path";
+import { createdResult } from "../helpers/created-result";
+import { bootstrapId } from "../helpers/bootstrap-result";
 
 keepInstanceAi();
 
@@ -61,18 +63,18 @@ test("sort the capture inbox without AI: rule, accept, change destination, skip,
   const { context, page } = await person(browser, boot.workspace.id, mobile);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
-  const command = async (data: Record<string, unknown>) => {
+  const command = async <Input extends { action: string }>(data: Input) => {
     const response = await page.request.post("/api/command", { headers: { origin }, data });
     expect(response.ok(), await response.text()).toBe(true);
     return response.json();
   };
   try {
     const tag = `${info.project.name}${Date.now()}`;
-    const workspaceId = boot.workspace.id as string,
-      spaceId = boot.spaces[0].id as string;
-    const inbox = (await command({ action: "page.create", workspaceId, spaceId, title: `Eingang ${tag}`, kind: "database" })).id as string;
-    const finance = (await command({ action: "page.create", workspaceId, spaceId, title: `Finanzen ${tag}`, kind: "database" })).id as string;
-    const projects = (await command({ action: "page.create", workspaceId, spaceId, title: `Projekte ${tag}`, kind: "document" })).id as string;
+    const workspaceId = bootstrapId(boot.workspace),
+      spaceId = bootstrapId(boot.spaces[0]);
+    const inbox = createdResult(await command({ action: "page.create", workspaceId, spaceId, title: `Eingang ${tag}`, kind: "database" })).id;
+    const finance = createdResult(await command({ action: "page.create", workspaceId, spaceId, title: `Finanzen ${tag}`, kind: "database" })).id;
+    const projects = createdResult(await command({ action: "page.create", workspaceId, spaceId, title: `Projekte ${tag}`, kind: "document" })).id;
     await command({ action: "capture.target", workspaceId, pageId: inbox });
     await command({ action: "inbox.rules", workspaceId, rules: [{ id: "r1", field: "title", contains: "rechnung", target: `page:${finance}` }] });
     const bill = (await command({ action: "capture.record", pageId: inbox, title: "Stromrechnung März", text: "Bis Freitag zahlen" })).rowId as string;

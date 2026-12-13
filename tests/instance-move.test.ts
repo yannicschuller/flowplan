@@ -5,14 +5,16 @@
 // apply on restart, and internal addresses.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { z } from "zod";
 import { createServer, type Server } from "node:http";
 import { spawn } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
-import type { AddressInfo } from "node:net";
 import type { Identity } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
+import { tcpAddress } from "./helpers/tcp-address";
 
 const dir = mkdtempSync(join(tmpdir(), "flowplan-instance-move-"));
 process.env.FLOWPLAN_DATA_DIR = dir;
@@ -33,12 +35,12 @@ const { handleCalDav } = await import("../modules/calendar/caldav");
 async function admin(name = "admin"): Promise<Identity> {
   const uid = id();
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, `${name}:${uid}`, name, `${uid}@example.test`);
-  return { id: uid, name, email: `${uid}@example.test`, groups: ["flowplan-admins"], isAdmin: true, disabled: 0, created_at: "" } as Identity;
+  return { id: uid, name, email: `${uid}@example.test`, groups: ["flowplan-admins"], isAdmin: true, disabled: 0, created_at: "" };
 }
 const owner = await admin("owner");
 const wid = await createWorkspace(owner.id, "Umzug");
 const space = (await bootstrap(owner, wid)).spaces[0].id;
-const pageId = ((await command(owner, { action: "page.create", workspaceId: wid, spaceId: space, title: "Vor dem Umzug" })) as { id: string }).id;
+const pageId = createdResult(await command(owner, { action: "page.create", workspaceId: wid, spaceId: space, title: "Vor dem Umzug" })).id;
 const uploads = join(dir, "uploads");
 mkdirSync(uploads, { recursive: true });
 const big = Buffer.alloc(300_000, 7);
@@ -57,31 +59,39 @@ async function serve(): Promise<Served> {
     const url = new URL(req.url!, "http://127.0.0.1");
     const path = url.pathname.replace(/^\/api\/move\//, "").split("/").filter(Boolean);
     const chunks: Buffer[] = [];
-    for await (const c of req) chunks.push(c as Buffer);
+    for await (const c of req) {
+      if (!Buffer.isBuffer(c)) throw new TypeError("Expected a request buffer");
+      chunks.push(c);
+    }
     const headers = new Headers();
-    for (const [k, v] of Object.entries(req.headers)) if (typeof v === "string") headers.set(k, v);
+    for (const [k, v] of Object.entries(req.headers)) if (v !== undefined && !Array.isArray(v)) headers.set(k, v);
     const request = new Request(`http://127.0.0.1${req.url}`, { method: req.method, headers, body: req.method === "POST" ? Buffer.concat(chunks) : undefined });
     const response = await (req.method === "POST" ? route.POST : route.GET)(request, { params: Promise.resolve({ path }) });
     const record = { path: url.pathname, range: String(req.headers.range || ""), bytes: 0 };
     requests.push(record);
     res.writeHead(response.status, Object.fromEntries(response.headers));
-    if (response.body)
-      for await (const chunk of response.body as unknown as AsyncIterable<Uint8Array>) {
+    if (response.body) {
+      for await (const chunk of response.body) {
         record.bytes += chunk.length;
         res.write(chunk);
       }
+    }
     res.end();
   });
   await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
-  const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+  const url = `http://127.0.0.1:${tcpAddress(server.address()).port}`;
   return { server, url, requests, close: () => new Promise((done) => server.close(() => done())) };
 }
 const asSource = (url: string, token: string) => ({ url, token, allowHttp: true });
-const call = (method: "GET" | "POST", path: string, token = "", extra: Record<string, string> = {}, body?: string) =>
-  (method === "POST" ? route.POST : route.GET)(
-    new Request(`http://127.0.0.1/api/move/${path}`, { method, headers: { ...(token ? { authorization: `Bearer ${token}` } : {}), ...extra }, body }),
+const call = (method: "GET" | "POST", path: string, token = "", extra: Record<string, string> = {}, body?: string) => {
+  const headers = { ...(!!token && { authorization: `Bearer ${token}` }), ...extra };
+  const init: RequestInit = { method, headers };
+  if (body !== undefined) init.body = body;
+  return (method === "POST" ? route.POST : route.GET)(
+    new Request(`http://127.0.0.1/api/move/${path}`, init),
     { params: Promise.resolve({ path: path.split("?")[0].split("/") }) },
   );
+};
 
 test("move tokens: stored only as hash, one at a time, expire, revocable, used up by the move", async () => {
   const first = await move.prepareMove(owner);
@@ -135,7 +145,7 @@ test("move endpoints answer only to a valid move token and lock out guessing", a
   const s = JSON.parse((await one<{ value: string }>("SELECT value FROM instance_settings WHERE key=?", MOVE_KEY))!.value);
   const req = () => new Request("http://x/", { headers: { authorization: `Bearer ${token}`, "x-forwarded-for": "203.0.113.70" } });
   for (let i = 0; i < 30; i++) await move.authorizeMove(req(), "manifest", s.createdAt + 1000);
-  await assert.rejects(async () => await move.authorizeMove(req(), "manifest", s.createdAt + 1000), (e: unknown) => e instanceof HttpError && e.status === 429);
+  await assert.rejects(async () => await move.authorizeMove(req(), "manifest", s.createdAt + 1000), (e) => e instanceof HttpError && e.status === 429);
 });
 
 test("files are served with ranges; the transfer resumes and checks every checksum", async () => {
@@ -186,7 +196,7 @@ test("the whole pull: snapshot without the move state, resumable, final sync fet
     // The snapshot leaves out the token and the read-only state.
     const copy = new DatabaseSync(join(staging, "flowplan.sqlite"), { readOnly: true });
     assert.equal(copy.prepare("SELECT count(*) n FROM instance_settings WHERE key=?").get(MOVE_KEY)!.n, 0);
-    assert.equal((copy.prepare("SELECT title FROM pages WHERE id=?").get(pageId) as { title: string }).title, "Vor dem Umzug");
+    assert.equal(copy.prepare("SELECT title FROM pages WHERE id=?").get(pageId)!.title, "Vor dem Umzug");
     copy.close();
     // Interrupted in the middle of a file: only the rest is fetched again.
     rmSync(join(staging, "uploads", bigId));
@@ -211,7 +221,7 @@ test("the whole pull: snapshot without the move state, resumable, final sync fet
     const summary = pull.checkStagedDatabase(staging, final.manifest, served.url);
     assert.deepEqual([summary.files, summary.kind], [2, "move"]);
     const again = new DatabaseSync(join(staging, "flowplan.sqlite"), { readOnly: true });
-    assert.equal((again.prepare("SELECT title FROM pages WHERE id=?").get(pageId) as { title: string }).title, "Kurz vor dem Umzug");
+    assert.equal(again.prepare("SELECT title FROM pages WHERE id=?").get(pageId)!.title, "Kurz vor dem Umzug");
     assert.equal(again.prepare("SELECT count(*) n FROM instance_settings WHERE key=?").get(MOVE_KEY)!.n, 0, "the copy is not read-only");
     again.close();
     // Applied on the next start of the target, keeping a pre-move copy.
@@ -245,7 +255,7 @@ test("the configuration report holds names and keyed hashes – never a value", 
   const env = { APP_URL: "https://old.example.test", S3_SECRET_ACCESS_KEY: secret, S3_BUCKET: "bucket", S3_ENDPOINT: "https://fsn1.your-objectstorage.com", SMTP_PASSWORD: secret, OIDC_ISSUER: "https://id.example.test", OIDC_CLIENT_ID: "flowplan", SESSION_INGRESS_URL: "https://other", HOME: "/root" };
   const logs: string[] = [];
   const original = { log: console.log, warn: console.warn, error: console.error };
-  for (const k of ["log", "warn", "error"] as const) console[k] = (...a: unknown[]) => void logs.push(a.map(String).join(" "));
+  for (const k of ["log", "warn", "error"] as const) console[k] = (...a: unknown[]) => { logs.push(a.map(String).join(" ")); };
   let report;
   try {
     report = await move.envReport("fpmove_one", env);
@@ -320,9 +330,9 @@ test("read-only mode refuses changes with 423 and lets reads and sign-in through
   for (const free of ["/api/auth/login", "/api/auth/logout", "/api/auth/callback", "/api/admin/instance-move", "/api/move/finish", "/api/presence"]) assert.equal(await readOnlyRefusal(free), null, free);
   for (const blocked of ["/api/auth/password-change", "/api/files", "/api/forms/x", "/api/mobile/capture/save"]) assert.ok(await readOnlyRefusal(blocked), blocked);
   const request = (path: string, headers: Record<string, string> = { origin: "https://old.example.test" }) => new Request(`https://old.example.test${path}`, { method: "POST", headers });
-  await assert.rejects(async () => await checkOrigin(request("/api/command")), (e: unknown) => e instanceof HttpError && e.status === 423);
+  await assert.rejects(async () => await checkOrigin(request("/api/command")), (e) => e instanceof HttpError && e.status === 423);
   // API tokens too.
-  await assert.rejects(async () => await checkOrigin(request("/api/command", { authorization: "Bearer fp_x" })), (e: unknown) => e instanceof HttpError && e.status === 423);
+  await assert.rejects(async () => await checkOrigin(request("/api/command", { authorization: "Bearer fp_x" })), (e) => e instanceof HttpError && e.status === 423);
   await assert.doesNotReject(async () => await checkOrigin(request("/api/auth/login")));
   // Reads still work.
   assert.equal((await bootstrap(owner, wid)).spaces.length > 0, true);
@@ -365,7 +375,7 @@ test("step-up: password for password accounts, a fresh sign-in for SSO, never an
   await run("INSERT INTO local_accounts(user_id,email,password_hash,is_admin,email_verified,created_at) VALUES(?,?,?,?,?,?)", local.id, local.email, await hashPassword("korrekt-pferd-batterie"), 1, 1, Date.now());
   const req = (cookie = "") => new Request("https://old.example.test/api/admin/instance-move", { headers: cookie ? { cookie } : {} });
   await assert.rejects(move.requireStepUp(local, req(), "", "de"), /Passwort/);
-  await assert.rejects(move.requireStepUp(local, req(), "falsch", "de"), (e: unknown) => e instanceof HttpError && e.status === 401);
+  await assert.rejects(move.requireStepUp(local, req(), "falsch", "de"), (e) => e instanceof HttpError && e.status === 401);
   assert.equal(await move.requireStepUp(local, req(), "korrekt-pferd-batterie", "de"), "password");
   assert.equal(await move.stepUpKind(local), "password");
   const sso = await admin("sso");
@@ -398,7 +408,15 @@ test("the target refuses internal addresses unless FLOWPLAN_MOVE_ALLOW_PRIVATE=t
     });
     child.once("exit", (code) => fail(new Error(`source exited with ${code}`)));
   });
-  const sourceState = async () => (await (await fetch(`${other.url}/state`)).json()) as { readOnly: boolean; movedTo: string | null };
+  const state = z.object({ readOnly: z.boolean(), movedTo: z.string().nullable() });
+  function checkState(value: z.JSONType): asserts value is z.infer<typeof state> {
+    state.parse(value);
+  }
+  const sourceState = async () => {
+    const value: z.JSONType = await (await fetch(`${other.url}/state`)).json();
+    checkState(value);
+    return value;
+  };
   const target = await admin("target");
   try {
     delete process.env.FLOWPLAN_MOVE_ALLOW_PRIVATE;
@@ -439,7 +457,7 @@ test("the target refuses internal addresses unless FLOWPLAN_MOVE_ALLOW_PRIVATE=t
     assert.ok(existsSync(join(dir, "restore-pending", "READY")) && existsSync(join(dir, "restore-pending", "MOVE")));
     assert.equal(readFileSync(join(dir, "restore-pending", "uploads", other.fileId), "utf8"), "Datei der Quelle");
     const staged = new DatabaseSync(join(dir, "restore-pending", "flowplan.sqlite"), { readOnly: true });
-    assert.equal((staged.prepare("SELECT title FROM pages WHERE id=?").get(other.pageId) as { title: string }).title, "Auf der Quelle");
+    assert.equal(staged.prepare("SELECT title FROM pages WHERE id=?").get(other.pageId)!.title, "Auf der Quelle");
     staged.close();
     assert.equal((await sourceState()).movedTo, "https://old.example.test", "the source learnt the target's address");
     assert.ok(await one("SELECT 1 FROM audit WHERE action='instance.move.applied'"));

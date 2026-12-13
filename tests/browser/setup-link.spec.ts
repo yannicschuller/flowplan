@@ -72,7 +72,7 @@ async function context(browser: Browser, info: TestInfo, language: "de" | "en" =
   page.on("pageerror", (e) => errors.push(e.message));
   return { context: ctx, page, errors };
 }
-const command = async (page: Page, data: Record<string, unknown>) => {
+const command = async <Input extends { action: string }>(page: Page, data: Input) => {
   const response = await page.request.post(`${origin}/api/command`, { headers: { origin }, data });
   expect(response.ok(), await response.text()).toBe(true);
   return response.json();

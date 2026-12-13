@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { sqliteOnly } from "./helpers/backend";
 import type { Identity } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-search-383-"));
 const { all, run, id } = await import("../modules/platform/db");
 const { createWorkspace } = await import("../modules/workspaces/seed");
@@ -16,10 +17,10 @@ const { searchWorkspace, refreshSearchIndex, drainSearchIndex, SEARCH_LIMIT, MAR
 // same results as before.
 const uid = id();
 await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, "Sucher", "sucher@example.test");
-const owner = { id: uid, name: "Sucher", email: "sucher@example.test", groups: [], isAdmin: false, disabled: 0, created_at: "" } as Identity;
+const owner: Identity = { id: uid, name: "Sucher", email: "sucher@example.test", groups: [], isAdmin: false, disabled: 0, created_at: "" };
 const wid = await createWorkspace(owner.id, "Suche 383");
 const space = (await bootstrap(owner, wid)).spaces[0];
-const act = async (input: Record<string, unknown>) => (await command(owner, input)) as { id: string };
+const act = async <Input extends { action: string }>(input: Input) => createdResult(await command(owner, input));
 const pages: string[] = [];
 for (let i = 0; i < 70; i++) {
   const pageId = (await act({ action: "page.create", workspaceId: wid, spaceId: space.id, title: `Bericht ${String(i).padStart(2, "0")}`, kind: "document" })).id;

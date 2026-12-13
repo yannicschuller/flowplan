@@ -1,3 +1,4 @@
+import { isFeatureModule } from "../modules/instance/feature-modules";
 // The feature tools of the MCP server (#839, modules/feature-modules/feature-assistant/
 // mcp-tools.ts) and the setup link's settings file:
 //   - tools/list: list_features and propose_instance_features for every
@@ -25,6 +26,7 @@
 //   - the settings file of a proposal imports (check, then apply) into
 //     exactly the proposed instance settings.
 import { test } from "node:test";
+import { mcpClient, type McpArguments } from "./helpers/mcp-response";
 import assert from "node:assert/strict";
 import { createHash, randomBytes } from "node:crypto";
 import { mkdtempSync } from "node:fs";
@@ -52,7 +54,7 @@ async function account(name: string, admin = false) {
   const token = randomBytes(16).toString("hex");
   await run("INSERT INTO sessions(token,user_id,groups_json,expires) VALUES(?,?,?,?)", createHash("sha256").update(token).digest("hex"), uid, "[]", Date.now() + 3600_000);
   const identity = (await identityFromToken(token))!;
-  return { ...identity, isAdmin: admin } as Identity;
+  return { ...identity, isAdmin: admin };
 }
 const admin = await account("Admin", true);
 const anna = await account("Anna");
@@ -61,28 +63,22 @@ const wid = await createWorkspace(anna.id, "Schule");
 const bobsOwn = await createWorkspace(bob.id, "Bob privat");
 await run("INSERT INTO members VALUES(?,?,?)", wid, bob.id, "editor");
 const space = (await bootstrap(anna, wid)).spaces[0].id;
-const write = (user: Identity) => ({ ...user, apiScope: "write" }) as Identity;
-const read = (user: Identity) => ({ ...user, apiScope: "read" }) as Identity;
+const write = (user: Identity): Identity => ({ ...user, apiScope: "write" });
+const read = (user: Identity): Identity => ({ ...user, apiScope: "read" });
 
-type Result = { isError?: boolean; content: { text: string }[] };
 // A tool call in English (the MCP client's language).
-async function call(user: Identity, name: string, args: Record<string, unknown> = {}) {
-  const answer = (await withContentLocale("en", () => handleMcpMessage(user, { jsonrpc: "2.0", id: 1, method: "tools/call", params: { name, arguments: args } }))) as unknown as { result: Result };
-  return answer.result;
-}
-async function ok(user: Identity, name: string, args: Record<string, unknown> = {}): Promise<any> {
-  const result = await call(user, name, args);
-  assert.notEqual(result.isError, true, result.content[0]?.text);
+const { call, list: listed } = mcpClient((user, input) => withContentLocale("en", () => handleMcpMessage(user, input)));
+async function ok(user: Identity, name: string, args: McpArguments = {}): Promise<any> {
+  const { result } = await call(user, name, args);
+  assert.notEqual(result.isError, true);
   return JSON.parse(result.content[0].text);
 }
-async function error(user: Identity, name: string, args: Record<string, unknown> = {}) {
-  const result = await call(user, name, args);
-  assert.equal(result.isError, true, result.content[0]?.text);
+async function error(user: Identity, name: string, args: McpArguments = {}) {
+  const { result } = await call(user, name, args);
+  assert.equal(result.isError, true);
   return result.content[0].text;
 }
 const stored = async (user: Identity) => (await one<{ modules: string | null }>("SELECT modules FROM users WHERE id=?", user.id))!.modules;
-const listed = async (user: Identity) =>
-  ((await withContentLocale("en", () => handleMcpMessage(user, { jsonrpc: "2.0", id: 1, method: "tools/list" }))) as unknown as { result: { tools: { name: string; annotations: { readOnlyHint: boolean } }[] } }).result.tools;
 // Everything a tool might change, for "changes nothing".
 async function snapshot() {
   return JSON.stringify({
@@ -104,7 +100,10 @@ test("tools/list: the three tools, set_my_features only for write tokens; none o
   assert.equal(tools.find((t) => t.name === "propose_instance_features")?.annotations.readOnlyHint, true, "a proposal changes nothing");
   assert.equal(tools.find((t) => t.name === "set_my_features")?.annotations.readOnlyHint, false);
   // Every block off for the instance: the tools stay (they report it).
-  await saveInstanceSettings({ modulesOff: FEATURE_BLOCKS.filter((b) => !b.fixed).map((b) => b.id) as never });
+  await saveInstanceSettings({ modulesOff: FEATURE_BLOCKS.filter((b) => !b.fixed).map((b) => {
+    if (!isFeatureModule(b.id)) throw new Error(b.id);
+    return b.id;
+  }) });
   const names = (await listed(write(anna))).map((t) => t.name);
   for (const name of ["list_features", "set_my_features", "propose_instance_features"]) assert.ok(names.includes(name), name);
   await saveInstanceSettings({ modulesOff: [] });

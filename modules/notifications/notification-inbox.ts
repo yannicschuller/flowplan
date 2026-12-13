@@ -9,6 +9,7 @@ import { notificationsTable } from "@/modules/platform/db-schema/notifications";
 import { HttpError } from "@/modules/platform/http-error";
 import { LOCKED_NOTICE, lockedNotification } from "./locked-notification";
 import { mapAsync } from "@/modules/shared/each-async";
+import type { CommandRunner } from "@/modules/platform/command-runner";
 import type { Bootstrap, Identity } from "@/modules/shared/types";
 
 type InboxRow = Bootstrap["notifications"][number];
@@ -65,7 +66,7 @@ export const notificationBulkSchema = z.object({
   notificationIds: z.array(z.string().min(1).max(100)).min(1).max(500),
   op: z.enum(["read", "unread", "delete"]),
 });
-export async function notificationBulk(user: Identity, input: unknown) {
+export async function notificationBulk(user: Identity, input: Parameters<CommandRunner>[1]) {
   const { notificationIds, op } = notificationBulkSchema.parse(input);
   const ids = [...new Set(notificationIds)];
   const mine = and(eq(n.user_id, user.id), inArray(n.id, ids));

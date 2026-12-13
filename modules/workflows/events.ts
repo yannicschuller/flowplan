@@ -3,6 +3,7 @@
 // them into runs is ./dispatch.ts). Cheap when nobody listens: before anything else one
 // indexed lookup in workflow_triggers (which only holds the triggers of
 // active versions), remembered for the request (modules/platform/read-memo.ts).
+import { z } from "zod";
 import { and, eq, inArray, isNull, sql as q } from "drizzle-orm";
 import { id } from "@/modules/platform/db";
 import { orm } from "@/modules/platform/orm";
@@ -14,7 +15,7 @@ import { noteWorkflow } from "./monitoring";
 import { wakeAfterCommit } from "./wake";
 import { moduleOff } from "@/modules/feature-modules/instance-modules";
 
-const holder = globalThis as { flowplanWorkflowLookups?: number };
+const holder: typeof globalThis & { flowplanWorkflowLookups?: number } = globalThis;
 // How many trigger lookups ran (the "≤ 1 index lookup per event" measurement).
 export const triggerLookups = () => holder.flowplanWorkflowLookups ?? 0;
 
@@ -38,12 +39,14 @@ export async function listening(workspaceId: string, kinds: string[], scopeId = 
   return kinds.some((k) => (inline ? l.inline : l.queued).has(k));
 }
 
+const eventPayload = z.record(z.string(), z.unknown());
+
 export type EmitInput = {
   workspaceId: string;
   scopeId?: string;
   pageId?: string | null;
   rowId?: string | null;
-  payload?: Record<string, unknown>;
+  payload?: z.infer<typeof eventPayload>;
   actorId?: string | null;
   // Once only per key (a message id, a schedule slot …).
   dedupeKey?: string;

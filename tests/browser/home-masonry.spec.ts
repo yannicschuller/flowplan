@@ -29,7 +29,7 @@ async function boxes(page: Page, selector: string) {
   return await page.locator(selector).evaluateAll((els) =>
     els.map((el) => {
       const r = el.getBoundingClientRect();
-      return { id: (el as HTMLElement).dataset.widgetId || el.className, x: r.x, y: r.y, w: r.width, h: r.height };
+      return { id: el.dataset.widgetId || el.className, x: r.x, y: r.y, w: r.width, h: r.height };
     }),
   );
 }
@@ -80,7 +80,7 @@ test("widgets of different heights leave no gap larger than the gutter; the orde
   // other spec left a date for today in this data directory.
   await expect(page.locator('[data-widget-id="dates"]')).toContainText(/Heute|Keine Termine in diesem Zeitraum|Noch kein Kalender/);
   // DOM order (Tab, screen readers) = configured order.
-  expect(await page.locator(".home-grid > .home-widget").evaluateAll((els) => els.map((el) => (el as HTMLElement).dataset.widgetId))).toEqual(ids);
+  expect(await page.locator(".home-grid > .home-widget").evaluateAll((els) => els.map((el) => el.dataset.widgetId))).toEqual(ids);
   const gutter = await grid.evaluate((el) => parseFloat(getComputedStyle(el).rowGap));
   const top = (await grid.boundingBox())!.y;
 

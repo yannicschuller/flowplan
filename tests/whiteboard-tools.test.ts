@@ -47,8 +47,8 @@ test("align, distribute and stack", () => {
 });
 
 test("sticky notes cluster by colour and author, or sort by votes", () => {
-  const note = (id: string, fill: string, author: string, votes = 0, x = 0) =>
-    ({ id, type: "sticky", x, y: 0, w: 100, h: 100, z: 0, fill, author, votes: Object.fromEntries(Array.from({ length: votes }, (_, i) => [`u${i}`, true])) }) as WhiteboardItem;
+  const note = (id: string, fill: string, author: string, votes = 0, x = 0): WhiteboardItem =>
+    ({ id, type: "sticky", x, y: 0, w: 100, h: 100, z: 0, fill, author, votes: Object.fromEntries(Array.from({ length: votes }, (_, i) => [`u${i}`, true])) });
   const list = [note("1", "yellow", "anna", 1, 0), note("2", "pink", "ben", 3, 300), note("3", "yellow", "ben", 0, 600)];
   const byColor = clusterItems(list, "color");
   const x = (id: string) => byColor.positions.find((p) => p.id === id)!.x;
@@ -87,15 +87,23 @@ test("drawn strokes become lines and shapes", () => {
   const line = Array.from({ length: 20 }, (_, i) => ({ x: i * 10, y: i * 2 + (i % 2) }));
   assert.equal(recognizeStroke(line)?.kind, "line");
   const circle = Array.from({ length: 40 }, (_, i) => ({ x: 100 + 50 * Math.cos((i / 40) * 2 * Math.PI), y: 100 + 50 * Math.sin((i / 40) * 2 * Math.PI) }));
-  assert.equal((recognizeStroke(circle) as { shape: string }).shape, "ellipse");
+  const circleResult = recognizeStroke(circle);
+  assert.equal(circleResult?.kind, "shape");
+  assert.equal(circleResult.shape, "ellipse");
   const edge = (a: { x: number; y: number }, b: { x: number; y: number }) =>
     Array.from({ length: 10 }, (_, i) => ({ x: a.x + ((b.x - a.x) * i) / 10, y: a.y + ((b.y - a.y) * i) / 10 }));
   const rect = [...edge({ x: 0, y: 0 }, { x: 200, y: 0 }), ...edge({ x: 200, y: 0 }, { x: 200, y: 100 }), ...edge({ x: 200, y: 100 }, { x: 0, y: 100 }), ...edge({ x: 0, y: 100 }, { x: 0, y: 2 })];
-  assert.equal((recognizeStroke(rect) as { shape: string }).shape, "rectangle");
+  const rectResult = recognizeStroke(rect);
+  assert.equal(rectResult?.kind, "shape");
+  assert.equal(rectResult.shape, "rectangle");
   const tri = [...edge({ x: 100, y: 0 }, { x: 200, y: 150 }), ...edge({ x: 200, y: 150 }, { x: 0, y: 150 }), ...edge({ x: 0, y: 150 }, { x: 98, y: 3 })];
-  assert.equal((recognizeStroke(tri) as { shape: string }).shape, "triangle");
+  const triResult = recognizeStroke(tri);
+  assert.equal(triResult?.kind, "shape");
+  assert.equal(triResult.shape, "triangle");
   const diamond = [...edge({ x: 100, y: 0 }, { x: 200, y: 80 }), ...edge({ x: 200, y: 80 }, { x: 100, y: 160 }), ...edge({ x: 100, y: 160 }, { x: 0, y: 80 }), ...edge({ x: 0, y: 80 }, { x: 99, y: 2 })];
-  assert.equal((recognizeStroke(diamond) as { shape: string }).shape, "diamond");
+  const diamondResult = recognizeStroke(diamond);
+  assert.equal(diamondResult?.kind, "shape");
+  assert.equal(diamondResult.shape, "diamond");
   const scribble = Array.from({ length: 30 }, (_, i) => ({ x: (i * 37) % 100, y: (i * 53) % 90 }));
   assert.equal(recognizeStroke(scribble), null);
 });

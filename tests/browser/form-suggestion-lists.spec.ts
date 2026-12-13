@@ -12,7 +12,7 @@ test("the designer explains the members-only rule and a public form suggests the
   const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
   await page.request.post("/api/auth/demo", { headers: { origin } });
   const boot = await (await page.request.get("/api/bootstrap")).json();
-  const command = async (data: Record<string, unknown>) => {
+  const command = async <Input extends { action: string }>(data: Input) => {
     const response = await page.request.post("/api/command", { headers: { origin }, data });
     expect(response.ok(), await response.text()).toBe(true);
     return response.json();
@@ -80,7 +80,7 @@ test("the designer explains the members-only rule and a public form suggests the
   // Public and anonymous: a visitor without an account gets the fixed list.
   await command({ action: "form.update", pageId: db.id, internal: false, anonymous: true });
   const token = (await read()).form.token;
-  const visitor = await browser.newContext({ locale: "de-DE", ...(info.project.name === "mobile" ? { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true } : {}) });
+  const visitor = await browser.newContext({ locale: "de-DE", ...(info.project.name === "mobile" && { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }) });
   const form = await visitor.newPage();
   form.on("pageerror", (e) => errors.push(e.message));
   await form.goto(`${origin}/forms/${token}`);

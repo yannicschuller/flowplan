@@ -27,7 +27,7 @@ const COLOR = /^#[0-9a-f]{6}$/i;
 const r2 = (n: number) => Math.round(n * 100) / 100;
 
 // The default ink colour on dark paper shows light (as on the screen).
-export const DARK_INK: Record<string, string> = { "#1f1f1f": "#f1f3f5" };
+export const DARK_INK = Object.fromEntries<string>([["#1f1f1f", "#f1f3f5"]]);
 
 // A picture or sticker: the whole picture placed where it lies, cut to the
 // shown part (a nested <svg> clips without ids), turned around its centre.

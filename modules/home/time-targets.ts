@@ -23,7 +23,7 @@ import { pageAccess, rank, recentTimers, sourceEvents, url, type WidgetEvent } f
 import { archivedPageIds } from "@/modules/document-model/page-archive";
 import { rowRoleResolver } from "@/modules/record-access/row-access";
 import { searchWorkspace } from "@/modules/search/search-index";
-import type { Field, Identity, Page, Role, View } from "@/modules/shared/types";
+import type { Field, Identity, Page, Role, Row, View } from "@/modules/shared/types";
 
 export type TimeTarget = {
   pageId: string;
@@ -65,7 +65,7 @@ export async function trackableDatabase(user: Identity, pageId: string, archived
   if (!access || access.page.kind !== "database" || access.locked || access.encrypted || access.page.locked) return null;
   if (rank[access.role] < 2 || archived?.has(pageId)) return null;
   const [raw] = await orm.select({ fields: databasesTable.fields, views: databasesTable.views }).from(databasesTable).where(eq(databasesTable.page_id, pageId)).limit(1);
-  const fields = JSON.parse(raw?.fields || "[]") as Field[];
+  const fields: Field[] = JSON.parse(raw?.fields || "[]");
   const shown = await visibleFields(user, access.page, fields);
   const unwritable = await unwritableFieldIds(user, access.page, fields);
   const time = shown.find((f) => f.type === "time" && !unwritable.has(f.id));
@@ -77,7 +77,7 @@ export async function trackableDatabase(user: Identity, pageId: string, archived
     fieldId: time.id,
     fields,
     title,
-    views: JSON.parse(raw?.views || "[]") as View[],
+    views: JSON.parse(raw?.views || "[]"),
     writable: (row) => {
       const role: Role | null = resolve(row);
       return !!role && rank[role] >= 2;
@@ -131,7 +131,7 @@ export function rankTimeSuggestions(input: {
   const add = (t: Omit<TimeTarget, "reason">, reason: TimeTarget["reason"]) => {
     if (out.length >= max || seen.has(t.rowId)) return;
     seen.add(t.rowId);
-    out.push({ pageId: t.pageId, rowId: t.rowId, fieldId: t.fieldId, title: t.title, database: t.database, url: t.url, reason, ...(t.startMs != null ? { startMs: t.startMs } : {}) });
+    out.push({ pageId: t.pageId, rowId: t.rowId, fieldId: t.fieldId, title: t.title, database: t.database, url: t.url, reason, ...(t.startMs != null && { startMs: t.startMs }) });
   };
   for (const e of current) add(e, "now");
   for (const e of next) add(e, "next");
@@ -168,7 +168,8 @@ export async function timeSuggestions(
       const row = byRow.get(e.rowId);
       if (!row || !db.writable(row)) continue;
       // Done is done: nothing more to track.
-      if (isDone(rule, JSON.parse(row.cells || "{}") as Record<string, unknown>)) continue;
+      const cells: Row["cells"] = JSON.parse(row.cells || "{}");
+      if (isDone(rule, cells)) continue;
       events.push({
         pageId: db.page.id,
         rowId: e.rowId,
@@ -228,7 +229,8 @@ export async function searchTimeTargets(user: Identity, workspaceId: string, que
       .where(and(eq(rowsTable.id, hit.rowId!), eq(rowsTable.page_id, db.page.id)))
       .limit(1);
     if (!row || !db.writable(row)) continue;
-    const title = db.title ? clip(cellText((JSON.parse(row.cells || "{}") as Record<string, unknown>)[db.title.id]), 80) : "";
+    const cells: Row["cells"] = db.title ? JSON.parse(row.cells || "{}") : {};
+    const title = db.title ? clip(cellText(cells[db.title.id]), 80) : "";
     out.push({
       pageId: db.page.id,
       rowId: row.id,

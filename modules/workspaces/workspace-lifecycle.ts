@@ -10,47 +10,29 @@ import { z } from "zod";
 import { and, asc, count, eq, inArray, isNull, ne, or, sql } from "drizzle-orm";
 import { all, one, run, id, nowText, lockMembership } from "@/modules/platform/db";
 import { orm } from "@/modules/platform/orm";
-import { aiAccessRulesTable } from "@/modules/platform/db-schema/ai-access-rules";
-import { aiBlocksTable } from "@/modules/platform/db-schema/ai-blocks";
 import { collectionsTable } from "@/modules/platform/db-schema/collections";
-import { databasesTable } from "@/modules/platform/db-schema/databases";
-import { filesTable } from "@/modules/platform/db-schema/files";
-import { formSubmissionsTable } from "@/modules/platform/db-schema/form-submissions";
-import { formsTable } from "@/modules/platform/db-schema/forms";
 import { grantsTable } from "@/modules/platform/db-schema/grants";
 import { groupMembersTable } from "@/modules/platform/db-schema/group-members";
 import { groupsTable } from "@/modules/platform/db-schema/groups";
-import { inboundMessagesTable } from "@/modules/platform/db-schema/inbound-messages";
 import { inviteGrantsTable } from "@/modules/platform/db-schema/invite-grants";
 import { inviteLinksTable } from "@/modules/platform/db-schema/invite-links";
 import { invitesTable } from "@/modules/platform/db-schema/invites";
 import { membersTable } from "@/modules/platform/db-schema/members";
-import { notificationsTable } from "@/modules/platform/db-schema/notifications";
 import { pagesTable } from "@/modules/platform/db-schema/pages";
-import { pendingFileDeletionsTable } from "@/modules/platform/db-schema/pending-file-deletions";
-import { presenceTable } from "@/modules/platform/db-schema/presence";
-import { publicationPagesTable } from "@/modules/platform/db-schema/publication-pages";
-import { publicationsTable } from "@/modules/platform/db-schema/publications";
 import { rowGrantsTable } from "@/modules/platform/db-schema/row-grants";
 import { rowsTable } from "@/modules/platform/db-schema/rows";
 import { schedAttendeesTable } from "@/modules/platform/db-schema/sched-attendees";
 import { schedMeetingsTable } from "@/modules/platform/db-schema/sched-meetings";
-import { searchDirtyTable } from "@/modules/platform/db-schema/search-dirty";
-import { shareLinkPagesTable } from "@/modules/platform/db-schema/share-link-pages";
-import { shareLinksTable } from "@/modules/platform/db-schema/share-links";
 import { spacesTable } from "@/modules/platform/db-schema/spaces";
 import { ssoSourcesTable } from "@/modules/platform/db-schema/sso-sources";
 import { templatesTable } from "@/modules/platform/db-schema/templates";
-import { timeRatesTable } from "@/modules/platform/db-schema/time-rates";
-import { twoWayRelationsTable } from "@/modules/platform/db-schema/two-way-relations";
 import { usersTable } from "@/modules/platform/db-schema/users";
 import { workspaceGuestsTable } from "@/modules/platform/db-schema/workspace-guests";
 import { workspacesTable } from "@/modules/platform/db-schema/workspaces";
 import { spaceTrashPagesTable } from "./db-schema/space-trash-pages";
-import { removePages } from "@/modules/platform/search-store";
 import { HttpError } from "@/modules/platform/http-error";
 import { requireMember, spaceRole } from "./permissions";
-import type { Field, Identity, Page, Space } from "@/modules/shared/types";
+import type { Identity, Page, Space } from "@/modules/shared/types";
 import { emptyIntoParent } from "./subspace-empty";
 import { storedDescendants } from "./subspace-descendants";
 import { canManageSpace, storedAncestors } from "./space-manage";
@@ -63,7 +45,7 @@ const uuid = z.string().uuid();
 const pagesOf = (wid: string) => orm.select({ id: pagesTable.id }).from(pagesTable).where(eq(pagesTable.workspace_id, wid));
 const spacesOf = (wid: string) => orm.select({ id: spacesTable.id }).from(spacesTable).where(eq(spacesTable.workspace_id, wid));
 // A space with its version counted up.
-const bumped = <T extends Record<string, unknown>>(set: T) => ({ ...set, version: sql`${spacesTable.version} + 1` });
+const bumped = (set: { deleted_at: string | null } | { owner_id: string }) => ({ ...set, version: sql`${spacesTable.version} + 1` });
 export async function requireSpaceManager(user: Identity, spaceId: string) {
   const space = await one<Space>("SELECT * FROM spaces WHERE id=?", spaceId);
   if (!space) throw new HttpError(404, "Bereich nicht gefunden.");
@@ -74,8 +56,9 @@ export async function requireSpaceManager(user: Identity, spaceId: string) {
     );
   return space;
 }
-function confirmName(input: unknown, name: string) {
-  if (z.string().max(500).parse(input) !== name)
+const confirmation = z.string().max(500);
+function confirmName(input: Parameters<typeof confirmation.parse>[0], name: string) {
+  if (confirmation.parse(input) !== name)
     throw new HttpError(
       409,
       "Der Name stimmt nicht mehr überein. Bitte neu laden und den aktuellen Namen bestätigen.",
@@ -138,7 +121,7 @@ async function restoreSpace(space: Space) {
   for (const p of await trashed()) await claimTicketPrefix(p.page_id);
   await orm.delete(st).where(eq(st.space_id, space.id));
 }
-export async function manageSpace(user: Identity, input: Record<string, unknown>) {
+export async function manageSpace(user: Identity, input: { spaceId?: unknown; version?: unknown; action?: unknown; confirmName?: unknown; pagesTo?: unknown }) {
   const space = await requireSpaceManager(user, uuid.parse(input.spaceId));
   if (z.number().int().positive().parse(input.version) !== space.version)
     throw new HttpError(
@@ -196,7 +179,7 @@ export async function manageSpace(user: Identity, input: Record<string, unknown>
 }
 export async function manageWorkspace(
   user: Identity,
-  input: Record<string, unknown>,
+  input: { workspaceId?: unknown; action?: unknown; confirmName?: unknown; transferTo?: unknown },
 ) {
   const wid = uuid.parse(input.workspaceId);
   // Leaving checks that another owner remains, then removes: owners leaving
@@ -292,7 +275,7 @@ export async function removeFromWorkspace(userId: string, wid: string, spacesTo?
   await orm.delete(membersTable).where(and(eq(membersTable.workspace_id, wid), eq(membersTable.user_id, userId)));
 }
 
-export async function duplicateSpace(user: Identity, input: Record<string, unknown>) {
+export async function duplicateSpace(user: Identity, input: { spaceId?: unknown; version?: unknown; name?: unknown; visibility?: unknown }) {
   const space = await requireSpaceManager(
     user,
     z.string().uuid().parse(input.spaceId),

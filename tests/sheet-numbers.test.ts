@@ -8,14 +8,16 @@
 // Numbers files are written by SheetJS at test time
 // (tests/helpers/numbers-fixture.ts); the crafted zips by yazl.
 import { test } from "node:test";
+import { z } from "zod";
 import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { deflateRawSync } from "node:zlib";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { ZipFile } from "yazl";
-import type { Field, Identity } from "../modules/shared/types";
+import type { Identity } from "../modules/shared/types";
 import { NUMBERS_BOOK, numbersFile } from "./helpers/numbers-fixture";
+import { createdResult } from "./helpers/created-result";
 
 const dir = mkdtempSync(join(tmpdir(), "flowplan-sheet-numbers-"));
 process.env.FLOWPLAN_DATA_DIR = dir;
@@ -43,7 +45,7 @@ const wid = await createWorkspace(owner.id, "Tabellen");
 await run("INSERT INTO members VALUES(?,?,?)", wid, viewer.id, "viewer");
 const team = (await bootstrap(owner, wid)).spaces[0].id;
 const create = async (title: string, kind = "document", parentId?: string) =>
-  ((await command(owner, { action: "page.create", workspaceId: wid, spaceId: team, title, kind, ...(parentId ? { parentId } : {}) })) as { id: string }).id;
+  createdResult(await command(owner, { action: "page.create", workspaceId: wid, spaceId: team, title, kind, ...(!!parentId && { parentId }) })).id;
 const folder = await create("Projekte");
 const doc = await create("Haushalt", "document", folder);
 const uploads = join(dir, "uploads");
@@ -55,14 +57,17 @@ async function file(name: string, content: Buffer, page = doc) {
   return fid;
 }
 const refused = async (promise: Promise<unknown>, status: number | number[]) =>
-  await assert.rejects(promise, (e: unknown) => e instanceof HttpError && [status].flat().includes(e.status));
+  await assert.rejects(promise, (e) => e instanceof HttpError && [status].flat().includes(e.status));
 
 async function zip(entries: Record<string, Buffer>, options: { compress?: boolean } = {}) {
   const z = new ZipFile();
   for (const [name, content] of Object.entries(entries)) z.addBuffer(content, name, { compress: options.compress ?? true });
   z.end();
   const chunks: Buffer[] = [];
-  for await (const chunk of z.outputStream) chunks.push(chunk as Buffer);
+  for await (const chunk of z.outputStream) {
+    if (!Buffer.isBuffer(chunk)) throw new TypeError("Expected ZIP bytes");
+    chunks.push(chunk);
+  }
   return Buffer.concat(chunks);
 }
 // An IWA file of one Snappy chunk: [0, length (3 bytes), varint, ops].
@@ -167,7 +172,7 @@ test("the guard: zip and Snappy bombs refused by their real size before SheetJS;
   lying.writeUInt32LE(100, local + 22);
   await refused(readNumbers(lying, 0, small), [413, 422]);
   // Too many entries.
-  const many: Record<string, Buffer> = { "Index/Document.iwa": snappyBomb(1) };
+  const many: Parameters<typeof zip>[0] = { "Index/Document.iwa": snappyBomb(1) };
   for (let i = 0; i < 30; i++) many[`Data/${i}.png`] = Buffer.from([i]);
   await refused(readNumbers(await zip(many), 0, { ...NUMBERS_LIMITS, entries: 20 }), 413);
   // A Snappy stream that unpacks to far more than the .iwa holds.
@@ -175,7 +180,7 @@ test("the guard: zip and Snappy bombs refused by their real size before SheetJS;
   assert.ok(bomb.length < 70_000);
   assert.equal(snappyLength(bomb, Infinity), 1 + 20_000 * 64);
   await refused(readNumbers(await zip({ "Index/Document.iwa": bomb }), 0, small), 413);
-  assert.throws(() => snappyLength(bomb, 1024 * 1024), (e: unknown) => e instanceof HttpError && e.status === 413);
+  assert.throws(() => snappyLength(bomb, 1024 * 1024), (e) => e instanceof HttpError && e.status === 413);
   // Snappy that SheetJS would refuse: a reference before the start, a wrong length.
   assert.throws(() => snappyLength(iwa([0xfe, 0x01, 0x00], 64), Infinity));
   assert.throws(() => snappyLength(iwa([0x00, 0x61], 2), Infinity));
@@ -209,7 +214,7 @@ test("the preview route: the download's permissions; .numbers read, the preview'
   const res = await sheetPreviewResponse(new Request(`http://x/api/files/${fid}/sheet?sheet=1`), stored);
   assert.equal(res.status, 200);
   assert.equal(res.headers.get("cache-control"), "private, no-store");
-  const body = (await res.json()) as { kind: string; sheets: string[]; sheet: number; rows: string[][] };
+  const body = z.object({ kind: z.string(), sheets: z.array(z.string()), sheet: z.number() }).parse(await res.json());
   assert.equal(body.kind, "numbers");
   assert.deepEqual(body.sheets, ["Budget", "Kunden"]);
   assert.equal(body.sheet, 1);
@@ -242,7 +247,8 @@ test("As database and Convert to table: the shown sheet as a typed database, the
   assert.equal(made.rows, 3);
   const page = (await one<{ kind: string; parent_id: string | null }>("SELECT kind,parent_id FROM pages WHERE id=?", made.id))!;
   assert.deepEqual(page, { kind: "database", parent_id: folder });
-  const fields = JSON.parse((await one<{ fields: string }>("SELECT fields FROM databases WHERE page_id=?", made.id))!.fields) as Field[];
+  const rawFields = (await one<{ fields: string }>("SELECT fields FROM databases WHERE page_id=?", made.id))!.fields;
+  const fields = z.array(z.object({ id: z.string(), name: z.string(), type: z.string() })).parse(JSON.parse(rawFields));
   assert.deepEqual(
     fields.map((f) => [f.name, f.type]),
     [
@@ -254,7 +260,8 @@ test("As database and Convert to table: the shown sheet as a typed database, the
       ["Notiz", "text"],
     ],
   );
-  const cells = (await all<{ cells: string }>("SELECT cells FROM rows WHERE page_id=? ORDER BY position", made.id)).map((r) => JSON.parse(r.cells) as Record<string, unknown>);
+  const rowCells = z.record(z.string(), z.json());
+  const cells = (await all<{ cells: string }>("SELECT cells FROM rows WHERE page_id=? ORDER BY position", made.id)).map((r) => rowCells.parse(JSON.parse(r.cells)));
   assert.deepEqual(
     cells.map((c) => [c.title, c[fields[1].id], c[fields[2].id], c[fields[3].id], c[fields[4].id], c[fields[5].id]]),
     [
@@ -284,7 +291,8 @@ test("the database import and Neue Seite → Datenbank → upload take .numbers;
 
   const filesBefore = Number((await one<{ n: number }>("SELECT COUNT(*) n FROM files"))!.n);
   assert.deepEqual(await uploadedSheetToDatabase(owner, upload("Haushalt 2026.numbers"), { spaceId: team, parentId: folder, sheet: null }), { sheets: ["Budget", "Kunden"] });
-  const made = (await uploadedSheetToDatabase(owner, upload("Haushalt 2026.numbers"), { spaceId: team, parentId: folder, sheet: "1" })) as { id: string; title: string; rows: number };
+  const made = await uploadedSheetToDatabase(owner, upload("Haushalt 2026.numbers"), { spaceId: team, parentId: folder, sheet: "1" });
+  if (!("id" in made)) throw new Error("Expected a database for the chosen sheet");
   assert.equal(made.title, "Haushalt 2026 – Kunden");
   assert.equal(made.rows, 1);
   assert.equal(Number((await one<{ n: number }>("SELECT COUNT(*) n FROM files"))!.n), filesBefore);

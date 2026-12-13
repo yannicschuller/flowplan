@@ -1,4 +1,6 @@
 "use client";
+import type { Hosts } from "@/modules/ui/host-slots";
+import { useDatabaseAction } from "./database-action";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { Select } from "@/modules/ui/ui/select";
 import { useState } from "react";
@@ -30,18 +32,18 @@ export function RowAccess({
   row: Row;
   members: MemberProfile[];
   groups: { id: string; name: string }[];
-  act: (b: Record<string, unknown>) => Promise<unknown>;
+  act: Parameters<Hosts["databaseView"]["default"]>[0]["mutate"];
 }) {
   const t = useT();
-  const [busy, setBusy] = useState(false),
-    [access, setAccess] = useState<RowAccessMode>(row.access || "inherit"),
+  const { busy, run } = useDatabaseAction();
+  const [access, setAccess] = useState<RowAccessMode>(row.access || "inherit"),
     [grants, setGrants] = useState<Grant[]>(
       (row.grants || []).map((g) => ({
         ...(g.user_id ? { userId: g.user_id } : { groupId: g.group_id }),
         role: g.role,
       })),
     ),
-    [status, setStatus] = useState("");
+    [saved, setSaved] = useState<{ access: RowAccessMode; grants: Grant[] } | null>(null);
   const key = (g: Grant) => (g.userId ? `u:${g.userId}` : `g:${g.groupId}`);
   const name = (g: Grant) =>
     g.userId
@@ -56,22 +58,20 @@ export function RowAccess({
       .map((x) => ({ value: `g:${x.id}`, label: t(`Gruppe ${x.name}`, `Group ${x.name}`) })),
   ];
   async function save() {
-    setBusy(true);
-    setStatus("");
-    const result = await act({
+    setSaved(null);
+    const result = await run(() => act({
       action: "row.access",
       rowId: row.id,
       access,
       grants: access === "inherit" ? [] : grants,
-    });
-    setBusy(false);
-    if (result) setStatus(t("Rechte gespeichert", "Permissions saved"));
+    }));
+    if (result) setSaved({ access, grants });
   }
   return (
     <div className="row-access">
       {(
         <div
-          className="row-access-panel [display:grid] gap-fixed-8 max-w-fixed-560 p-fixed-12"
+          className="row-access-panel display-grid gap-fixed-8 max-w-fixed-560 p-fixed-12"
           role="group"
           aria-label={t("Eintragsrechte", "Record permissions")}
         >
@@ -80,7 +80,10 @@ export function RowAccess({
             <Select
               value={access}
               disabled={busy}
-              onChange={(e) => setAccess(e.target.value as RowAccessMode)}
+              onChange={(e) => {
+                const mode = rowAccessModes.find((item) => item === e.target.value);
+                if (mode) setAccess(mode);
+              }}
             >
               {rowAccessModes.map((mode) => (
                 <option key={mode} value={mode}>
@@ -104,15 +107,11 @@ export function RowAccess({
                     aria-label={t(`Recht für ${name(g)}`, `Permission for ${name(g)}`)}
                     value={g.role}
                     disabled={busy}
-                    onChange={(e) =>
-                      setGrants(
-                        grants.map((x) =>
-                          key(x) === key(g)
-                            ? { ...x, role: e.target.value as Grant["role"] }
-                            : x,
-                        ),
-                      )
-                    }
+                    onChange={(e) => {
+                      const role = e.target.value;
+                      if (role === "viewer" || role === "editor")
+                        setGrants(grants.map((x) => key(x) === key(g) ? { ...x, role } : x));
+                    }}
                   >
                     <option value="viewer">{t("Ansehen", "View||role")}</option>
                     <option value="editor">{t("Bearbeiten", "Edit")}</option>
@@ -161,11 +160,11 @@ export function RowAccess({
               type="button"
               className="button primary"
               disabled={busy}
-              onClick={() => void save()}
+              onClick={save}
             >
               {t("Rechte speichern", "Save permissions")}
             </button>
-            {status && <span role="status">{status}</span>}
+            {saved?.access === access && saved.grants === grants && <span role="status">{t("Rechte gespeichert", "Permissions saved")}</span>}
           </div>
         </div>
       )}

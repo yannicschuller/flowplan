@@ -9,11 +9,14 @@ import { sources, type ExtraParticipant } from "./call-extras-registry";
 export { registerCallExtras } from "./call-extras-registry";
 export type { ExtraParticipant, ExtraSource } from "./call-extras-registry";
 
-let loaded: Promise<unknown> | null = null;
+let loaded: Promise<typeof import("./guest-extras") | null> | null = null;
 export async function extraParticipants(callId: string): Promise<ExtraParticipant[]> {
   // The meetings' guests register on first use (any instance may serve a
   // member's request while the guest is connected to another).
-  await (loaded ??= import("./guest-extras").catch(() => null));
+  await (loaded ??= import("./guest-extras").catch((error) => {
+    console.error("Call guest registration failed", error);
+    return null;
+  }));
   const out: ExtraParticipant[] = [];
   for (const source of sources) out.push(...(await source.list(callId)));
   return out;

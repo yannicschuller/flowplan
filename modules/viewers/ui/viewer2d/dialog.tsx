@@ -5,7 +5,10 @@
 // white or dark paper, the size of the drawing and measuring distances
 // between ends and vertices in the drawing's unit. DWG files load the
 // DWG reader (LibreDWG, WebAssembly) only now.
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
+import { useLayoutSync } from "@/modules/ui/ui/effects";
+import { useLiveRef } from "@/modules/ui/ui/use-live-ref";
+import { useCallback, useMemo, useRef, useState } from "react";
 import { ArrowsIn, Blueprint, DownloadSimple, MagnifyingGlassMinus, MagnifyingGlassPlus, Moon, Ruler, Stack, Sun, Trash, X } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { useViewerDialog } from "@/modules/ui/ui/use-viewer-dialog";
@@ -19,7 +22,7 @@ import { DrawingCanvas, type Measurement, type Paper } from "./canvas";
 import { cn } from "@/modules/ui/cn";
 import { ViewerBar, ViewerDialog, ViewerDistance, ViewerDivider, ViewerHint, ViewerInfo, ViewerMeasurements, ViewerMessage, ViewerStage, ViewerTool, ViewerTools } from "@/modules/ui/ui/viewer-parts";
 
-const prefersDark = () => typeof document !== "undefined" && document.documentElement.dataset.theme === "dark";
+const prefersDark = () => globalThis.document?.documentElement.dataset.theme === "dark";
 
 export default function DrawingViewerDialog({ src, title, format, onClose }: { src: string; title: string; format: "dxf" | "dwg"; onClose: () => void }) {
   const t = useT();
@@ -38,55 +41,51 @@ export default function DrawingViewerDialog({ src, title, format, onClose }: { s
   const name = title || MODEL_FORMAT_LABELS[format];
   const unit = drawingUnit(scene?.units);
   const symbol = unit?.symbol || "";
-  const symbolRef = useRef(symbol);
-  symbolRef.current = symbol;
-  const paperRef = useRef(paper);
-  paperRef.current = paper;
+  const symbolRef = useLiveRef(symbol);
+  const paperRef = useLiveRef(paper);
 
-  useEffect(() => {
-    const controller = new AbortController();
-    let view: DrawingCanvas | null = null;
-    let observer: ResizeObserver | null = null;
-    loadDrawing(src, format, controller.signal)
-      .then((loaded) => {
-        if (controller.signal.aborted || !canvas.current || !stage.current) return;
-        view = new DrawingCanvas(canvas.current, loaded.scene, {
-          onMeasurements: setMeasurements,
-          onPending: setPending,
-          label: (distance) => formatLength(distance, symbolRef.current, LOCALE_TAG),
-        });
-        view.setPaper(paperRef.current);
-        viewRef.current = view;
-        const box = stage.current;
-        const measure = () => view?.resize(box.clientWidth, box.clientHeight);
-        measure();
-        observer = new ResizeObserver(measure);
-        observer.observe(box);
-        setScene(loaded.scene);
-        setRelease(loaded.release);
-        setVisible(initialVisibility(loaded.scene.layers));
-      })
-      .catch((error) => {
-        if (controller.signal.aborted) return;
-        setProblem(error instanceof DrawingLoadError ? error.problem : { kind: "parse" });
-      });
-    return () => {
-      controller.abort();
+  const load = useCallback(async (signal: AbortSignal) => {
+    const loaded = await loadDrawing(src, format, signal);
+    if (signal.aborted || !canvas.current || !stage.current) return;
+    const view = new DrawingCanvas(canvas.current, loaded.scene, {
+      onMeasurements: setMeasurements,
+      onPending: setPending,
+      label: (distance) => formatLength(distance, symbolRef.current ?? "", LOCALE_TAG),
+    });
+    let observer: ResizeObserver | undefined;
+    signal.addEventListener("abort", () => {
       observer?.disconnect();
-      view?.dispose();
+      view.dispose();
       viewRef.current = null;
+    }, { once: true });
+    if (paperRef.current) view.setPaper(paperRef.current);
+    viewRef.current = view;
+    const box = stage.current;
+    const measure = () => {
+      if (!signal.aborted) view.resize(box.clientWidth, box.clientHeight);
     };
-  }, [src, format]);
+    measure();
+    observer = new ResizeObserver(measure);
+    observer.observe(box);
+    setScene(loaded.scene);
+    setRelease(loaded.release);
+    setVisible(initialVisibility(loaded.scene.layers));
+  }, [src, format, paperRef, symbolRef]);
+  useAbortableTask(load, {
+    onError(error) {
+      setProblem(error instanceof DrawingLoadError ? error.problem : { kind: "parse" });
+    },
+  });
 
-  useEffect(() => viewRef.current?.setVisible(visible), [visible]);
-  useEffect(() => viewRef.current?.setPaper(paper), [paper]);
+  useLayoutSync(() => viewRef.current?.setVisible(visible), [visible]);
+  useLayoutSync(() => viewRef.current?.setPaper(paper), [paper]);
 
   // Keys, focus in and back to the opener, the page held (#727).
   const dialog = useViewerDialog((event) => {
     if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return;
     if (event.key === "Escape") return onClose();
     const view = viewRef.current;
-    if (!view || (event.target as HTMLElement | null)?.closest?.("input, textarea, [contenteditable=true]")) return;
+    if (!view || (event.target instanceof Element && event.target.closest("input, textarea, [contenteditable=true]"))) return;
     if (event.key === "+" || event.key === "=") view.zoom(1);
     else if (event.key === "-") view.zoom(-1);
     else if (event.key === "0" || event.key === "Home") view.fit();
@@ -101,9 +100,9 @@ export default function DrawingViewerDialog({ src, title, format, onClose }: { s
     view()?.setMeasuring(next);
   };
   const counts = useMemo(() => (scene ? layerCounts(scene) : []), [scene]);
-  const size = useMemo(() => {
+  const size = useMemo((): [number, number] | null => {
     const box = scene ? shownBounds(scene, visible) : null;
-    return box ? ([box[2] - box[0], box[3] - box[1]] as [number, number]) : null;
+    return box ? [box[2] - box[0], box[3] - box[1]] : null;
   }, [scene, visible]);
   const skipped = scene ? Object.values(scene.skipped).reduce((a, b) => a + b, 0) : 0;
   const ready = !!scene && !problem;

@@ -2,13 +2,15 @@
 // The weekly digest e-mail (modules/notifications/weekly-digest.ts): on or off, and – only
 // while AI summaries are usable for this person – with a short AI summary.
 // The browser's time zone is saved with it (Monday 07:00 local time).
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { aiUsable } from "@/modules/shared/ai-usable";
 import type { AiStatus } from "@/modules/shared/features";
 import type { WeeklyDigestPrefs } from "@/modules/notifications/weekly-digest";
 import { SettingGroup, SwitchRow } from "@/modules/settings-kit/ui/settings-ui";
-import { SaveState, StatusBadge, useSaveState } from "@/modules/ui/ui/form-primitives";
+import { SaveState, StatusBadge } from "@/modules/ui/ui/form-primitives";
+
+import { useNotificationSaves } from "./notification-settings";
 
 export function WeeklyDigestSettings({
   prefs,
@@ -23,20 +25,20 @@ export function WeeklyDigestSettings({
   save: (body: Record<string, unknown>) => Promise<unknown>;
 }) {
   const t = useT();
-  const [status, run] = useSaveState();
-  const [local, setLocal] = useState<WeeklyDigestPrefs>(prefs || { enabled: false, aiSummary: false, timeZone: "UTC" });
-  useEffect(() => {
-    if (prefs) setLocal(prefs);
-  }, [prefs]);
+  const { status, enqueue, saving } = useNotificationSaves();
+  const [draft, setDraft] = useState<WeeklyDigestPrefs>(prefs || { enabled: false, aiSummary: false, timeZone: "UTC" });
+  const local = saving || !prefs ? draft : prefs;
   const aiOk = aiUsable(ai, "summarize");
   const change = (next: Partial<WeeklyDigestPrefs>) => {
     const value = { ...local, ...next };
-    setLocal(value);
+    setDraft(value);
     let timeZone = value.timeZone;
     try {
       timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone || timeZone;
-    } catch {}
-    void run(() => save({ action: "notification.weekly", enabled: value.enabled, aiSummary: value.aiSummary, timeZone }));
+    } catch {
+      timeZone = value.timeZone;
+    }
+    enqueue("weekly", () => save({ action: "notification.weekly", enabled: value.enabled, aiSummary: value.aiSummary, timeZone }));
   };
   return (
     <SettingGroup

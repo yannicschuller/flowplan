@@ -71,7 +71,7 @@ export async function processShots(out: string, shots: Shot[], { webp }: { webp:
       thumbWidth: 0,
       thumbHeight: 0,
       hash: "",
-      ...(shot.error ? { error: shot.error } : {}),
+      ...(!!shot.error && { error: shot.error }),
       pageErrors: shot.pageErrors,
       ms: shot.ms,
     };
@@ -210,7 +210,7 @@ export async function compareWithPrevious(out: string, shots: ManifestShot[], so
   console.log(`Compared with ${prev.commitShort} (${prev.generated}): ${changed.length} changed, ${added.length} new, ${removedKept.length} removed, ${unchanged + candidates.length - changed.length - failed} unchanged${failed ? `, ${failed} not compared` : ""}.`);
   return {
     previous: { generated: prev.generated, commit: prev.commit, commitShort: prev.commitShort, version: prev.version },
-    ...(failed ? { note: `${failed} screenshots could not be compared (download failed).` } : {}),
+    ...(!!failed && { note: `${failed} screenshots could not be compared (download failed).` }),
     changed: sortChanges(changed, shots),
     added: added.map((s) => ({ scene: s.scene, variant: s.variant })),
     removed: removedKept,

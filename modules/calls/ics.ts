@@ -31,16 +31,24 @@ export type IcsInput = MeetingTime & {
 };
 
 // TEXT values: backslash, semicolon, comma and line breaks escaped.
+function cleanText(value: string, parameter: boolean) {
+  let text = "";
+  for (const char of value) {
+    const code = char.charCodeAt(0);
+    if (code === 127 || (code < 32 && (parameter || (char !== "\t" && char !== "\n")))) continue;
+    if (parameter && char === '"') continue;
+    text += char;
+  }
+  return text;
+}
 export const icsText = (value: string) =>
-  value
-    .replace(/\r\n?/g, "\n")
-    .replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, "")
+  cleanText(value.replace(/\r\n?/g, "\n"), false)
     .replace(/\\/g, "\\\\")
     .replace(/;/g, "\\;")
     .replace(/,/g, "\\,")
     .replace(/\n/g, "\\n");
 // A parameter value (a name in CN=…): quoted, without quotes or controls.
-const paramText = (value: string) => `"${value.replace(/["\u0000-\u001f\u007f]/g, "").replace(/[\\;,:]/g, " ").slice(0, 200)}"`;
+const paramText = (value: string) => `"${cleanText(value, true).replace(/[\\;,:]/g, " ").slice(0, 200)}"`;
 // mailto: with an address that cannot break the line.
 const mailto = (email: string) => `mailto:${email.replace(/[^\w.!#$%&'*+/=?^`{|}~@-]/g, "")}`;
 

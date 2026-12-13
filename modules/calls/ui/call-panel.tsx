@@ -8,7 +8,10 @@
 // both. Everything it shows comes from the session (modules/calls/ui/
 // call-session.ts); no inline styles: positions go through CSS custom
 // properties set from script (modules/calls/ui/calls.css).
-import { Suspense, useEffect, useRef, useState, useSyncExternalStore, type KeyboardEvent } from "react";
+import { Suspense, useCallback, useRef, useState, useSyncExternalStore, type KeyboardEvent, type RefObject } from "react";
+import { useLayoutSync, useSubscription } from "@/modules/ui/ui/effects";
+import { useLiveRef } from "@/modules/ui/ui/use-live-ref";
+import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
 import {
   Aperture,
   Check,
@@ -38,7 +41,7 @@ import {
 import { REACTIONS } from "@/modules/calls/signal";
 import { CALL_AUDIO_ONLY_FROM, CALL_MAX_SCREENS, CALL_REDUCED_FROM, videoAllowed } from "@/modules/shared/limits";
 import { useT } from "@/modules/i18n/ui/i18n";
-import { Avatar } from "@/modules/ui/ui/ui";
+import { showError } from "@/modules/ui/ui/ui";
 import { SidePanel } from "@/modules/settings-kit/ui/side-panel";
 import { activeCall, closeCall, reclaimCall, serverActiveCall, showCall, subscribeActiveCall } from "./call-store";
 import { devicePeers, screensShared, type CallSession, type Notice, type SessionView } from "./call-session";
@@ -66,7 +69,7 @@ import { useHiddenModules } from "@/modules/feature-modules/feature-modules-clie
 // the shell registers it as a slot (modules/app-shell/ui/host-registration.ts),
 // read when the chat shows – a missing registration throws then.
 function ConversationCallChat(props: { channelId: string; self: { id: string; name: string }; mayWrite: boolean }) {
-  const Chat = slot("ConversationCallChat");
+  const [Chat] = useState(() => slot("ConversationCallChat"));
   return (
     <Suspense fallback={null}>
       <Chat {...props} />
@@ -115,7 +118,7 @@ export function CallScreen({ self }: { self: Self }) {
       {view && session && <CaptionSender view={view} session={session} />}
       <CallWaitingNotice room={room} />
       {active.docked ? (
-        <CallPanel session={session} view={view} self={self} pageId={active.context.kind === "page" ? active.context.id : null} room={room} />
+        <CallPanel session={session} view={view} self={self} room={room} />
       ) : (
         <CallBar session={session} view={view} pageId={active.context.kind === "page" ? active.context.id : null} waiting={room.on ? room.guests.filter((g) => g.state === "waiting").length : 0} />
       )}
@@ -129,49 +132,77 @@ export function CallScreen({ self }: { self: Self }) {
 // until its sound is switched on (no echo when it is in the same room as
 // the main one).
 function RemoteAudio({ view }: { view: SessionView }) {
+  const host = useRef<HTMLDivElement>(null);
   const peers = devicePeers(view.call?.people ?? [], view.peer).filter((d) => d.person.speaker);
   const speakers = new Set(peers.filter((d) => d.media.mic).map((d) => d.id));
   const sharing = new Set(peers.filter((d) => d.media.screen && d.media.screenAudio).map((d) => d.id));
   if (!view.sound) return null;
   return (
-    <div className="call-audio hidden" aria-hidden>
+    <div ref={host} className="call-audio hidden" aria-hidden>
       {view.remote
         .filter((r) => r.audio && speakers.has(r.userId))
         .map((r) => (
-          <Audio key={r.userId} stream={r.audio!} sink={view.choice.audiooutput} />
+          <Audio host={host} key={r.userId} stream={r.audio!} sink={view.choice.audiooutput} />
         ))}
       {view.remote
         .filter((r) => r.screenAudio && sharing.has(r.userId))
         .map((r) => (
-          <Audio key={`${r.userId}-screen`} stream={r.screenAudio!} sink={view.choice.audiooutput} />
+          <Audio host={host} key={`${r.userId}-screen`} stream={r.screenAudio!} sink={view.choice.audiooutput} />
         ))}
     </div>
   );
 }
-function Audio({ stream, sink }: { stream: MediaStream; sink?: string }) {
-  const ref = useRef<HTMLAudioElement | null>(null);
-  useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    if (el.srcObject !== stream) el.srcObject = stream;
-    void el.play().catch(() => {});
-  }, [stream]);
-  useEffect(() => {
-    if (ref.current) void playOn(ref.current, sink);
-  }, [sink]);
-  return <audio ref={ref} autoPlay />;
+function routeAudio(el: HTMLAudioElement, sink?: string) {
+  playOn(el, sink).catch(() => console.warn("Call audio output unavailable"));
 }
+
+function Audio({ host, stream, sink }: { host: RefObject<HTMLDivElement | null>; stream: MediaStream; sink?: string }) {
+  const player = useRef<HTMLAudioElement | null>(null);
+  const output = useLiveRef(sink);
+  useSubscription(() => {
+    const el = document.createElement("audio");
+    el.autoplay = true;
+    host.current?.appendChild(el);
+    player.current = el;
+    routeAudio(el, output.current ?? undefined);
+    return () => {
+      player.current = null;
+      el.srcObject = null;
+      el.remove();
+    };
+  }, [host, output]);
+  useLayoutSync(() => {
+    if (player.current) routeAudio(player.current, sink);
+  }, [sink]);
+  useSubscription(() => {
+    const el = player.current;
+    if (!el) return () => {};
+    return playStream(el, stream);
+  }, [stream]);
+  return null;
+}
+
+function playStream(el: HTMLAudioElement, stream: MediaStream) {
+  el.srcObject = stream;
+  el.play().catch(() => {
+    if (el.isConnected && el.srcObject === stream) console.warn("Call audio playback unavailable");
+  });
+  return () => {
+    el.srcObject = null;
+  };
+}
+
 function statusText(t: ReturnType<typeof useT>, view: SessionView | null) {
   if (!view || view.status === "joining") return t("Verbinde …", "Connecting …");
   if (view.status === "replaced") return t("Auf ein anderes Gerät übertragen.", "Transferred to another device.");
   if (view.status === "choose") return null;
-  if (view.status === "error") return view.error || t("Beitreten hat nicht geklappt.", "Joining did not work.");
+  if (view.status === "error") return t("Beitreten hat nicht geklappt.", "Joining did not work.");
   if (view.status === "ended") return t("Der Anruf ist für dich beendet.", "The call has ended for you.");
   if (view.status === "removed") return t("Du wurdest aus dem Anruf entfernt.", "You were removed from the call.");
   return null;
 }
 
-function CallPanel({ session, view, self, pageId, room }: { session: CallSession | null; view: SessionView | null; self: Self; pageId: string | null; room: ReturnType<typeof useCallWaitingRoom> }) {
+function CallPanel({ session, view, self, room }: { session: CallSession | null; view: SessionView | null; self: Self; room: ReturnType<typeof useCallWaitingRoom> }) {
   const t = useT();
   const [settings, setSettings] = useState(false);
   const [tab, setTab] = useCallTab();
@@ -210,7 +241,7 @@ function CallPanel({ session, view, self, pageId, room }: { session: CallSession
         ) : null
       }
       // Closing the column keeps the call: it goes on as the small bar.
-      onClose={() => (joined ? showCall(false) : void closeCall())}
+      onClose={() => (joined ? showCall(false) : closeCall().catch(() => showError("unknown")))}
     >
       <div className={PANEL} data-call-status={view?.status ?? "joining"} data-side={full && !side ? "closed" : "open"}>
         <div className={PANEL_MAIN}>
@@ -219,12 +250,12 @@ function CallPanel({ session, view, self, pageId, room }: { session: CallSession
               <div className="flex flex-col items-start gap-2 text-muted-foreground [&_p]:m-0" role="status">
                 <p>{status}</p>
                 {view?.status === "replaced" && (
-                  <button type="button" className="button compact primary" onClick={() => void reclaimCall(self)}>
+                  <button type="button" className="button compact primary" onClick={() => reclaimCall(self).catch(() => showError("unknown"))}>
                     {t("Hierher zurückholen", "Bring it back here")}
                   </button>
                 )}
                 {view && view.status !== "joining" && view.status !== "joined" && view.status !== "consent" && (
-                  <button type="button" className="button compact" onClick={() => void closeCall()}>
+                  <button type="button" className="button compact" onClick={() => closeCall().catch(() => showError("unknown"))}>
                     {t("Schließen", "Close")}
                   </button>
                 )}
@@ -300,7 +331,7 @@ function PromotedPrompt({ view, session }: { view: SessionView; session: CallSes
             className="button compact"
             onClick={() => {
               session.answerPromoted(true);
-              void session.toggleMic();
+              session.toggleMic().catch(() => showError("unknown"));
             }}
           >
             {t("Ton und Mikrofon an", "Sound and microphone on")}
@@ -338,7 +369,7 @@ function DeviceChoiceGate({ view, session }: { view: SessionView; session: CallS
         <button type="button" className={`button compact${options.includes("add") ? "" : " primary"}`} onClick={() => session.chooseDevice("transfer")}>
           {t("Hierher übertragen", "Transfer here")}
         </button>
-        <button type="button" className="button compact" onClick={() => void closeCall()}>
+        <button type="button" className="button compact" onClick={() => closeCall().catch(() => showError("unknown"))}>
           {t("Abbrechen", "Cancel")}
         </button>
       </div>
@@ -353,10 +384,10 @@ function CallNotice({ notice }: { notice: Notice | null }) {
   const [closed, setClosed] = useState(0);
   const [, setTick] = useState(0);
   const sticky = !!notice?.text.startsWith("media:") || notice?.text === "effect:unavailable";
-  useEffect(() => {
-    if (!notice || sticky) return;
+  useSubscription(() => {
+    if (!notice || sticky) return () => {};
     const left = notice.at + 8000 - Date.now();
-    if (left <= 0) return;
+    if (left <= 0) return () => {};
     const timer = window.setTimeout(() => setTick((n) => n + 1), left);
     return () => window.clearTimeout(timer);
   }, [notice, sticky]);
@@ -446,14 +477,14 @@ function Controls({
       <div className="flex min-w-0 flex-auto flex-nowrap items-center gap-1.5 [.call-full_&]:justify-center">
         {view.speaker && supported && (
           <>
-            <button type="button" className={control({ on: view.mic, toolbar: true })} aria-pressed={view.mic} title={view.mic ? t("Stummschalten", "Mute") : t("Mikrofon an", "Unmute")} aria-label={view.mic ? t("Stummschalten", "Mute") : t("Mikrofon an", "Unmute")} onClick={() => void session.toggleMic()}>
+            <button type="button" className={control({ on: view.mic, toolbar: true })} aria-pressed={view.mic} title={view.mic ? t("Stummschalten", "Mute") : t("Mikrofon an", "Unmute")} aria-label={view.mic ? t("Stummschalten", "Mute") : t("Mikrofon an", "Unmute")} onClick={() => session.toggleMic().catch(() => showError("unknown"))}>
               {view.mic ? <Microphone size={20} /> : <MicrophoneSlash size={20} />}
             </button>
-            <button type="button" className={control({ on: view.cam, toolbar: true })} aria-pressed={view.cam} disabled={!video} title={video ? (view.cam ? t("Kamera aus", "Camera off") : t("Kamera an", "Camera on")) : t("Nur Audio in diesem Anruf", "Audio only in this call")} aria-label={view.cam ? t("Kamera aus", "Camera off") : t("Kamera an", "Camera on")} onClick={() => void session.toggleCam()}>
+            <button type="button" className={control({ on: view.cam, toolbar: true })} aria-pressed={view.cam} disabled={!video} title={video ? (view.cam ? t("Kamera aus", "Camera off") : t("Kamera an", "Camera on")) : t("Nur Audio in diesem Anruf", "Audio only in this call")} aria-label={view.cam ? t("Kamera aus", "Camera off") : t("Kamera an", "Camera on")} onClick={() => session.toggleCam().catch(() => showError("unknown"))}>
               {view.cam ? <VideoCamera size={20} /> : <VideoCameraSlash size={20} />}
             </button>
             {screenSupported() && (
-              <button type="button" className={control({ on: view.screen, toolbar: true })} aria-pressed={view.screen} disabled={!video || screensFull} title={screensFull ? t("Es teilen schon drei ihren Bildschirm – mehr gehen nicht gleichzeitig.", "Three people are already sharing their screen – no more at the same time.") : view.screen ? t("Teilen beenden", "Stop sharing") : t("Bildschirm teilen", "Share screen")} aria-label={view.screen ? t("Teilen beenden", "Stop sharing") : t("Bildschirm teilen", "Share screen")} onClick={() => void session.toggleScreen()}>
+              <button type="button" className={control({ on: view.screen, toolbar: true })} aria-pressed={view.screen} disabled={!video || screensFull} title={screensFull ? t("Es teilen schon drei ihren Bildschirm – mehr gehen nicht gleichzeitig.", "Three people are already sharing their screen – no more at the same time.") : view.screen ? t("Teilen beenden", "Stop sharing") : t("Bildschirm teilen", "Share screen")} aria-label={view.screen ? t("Teilen beenden", "Stop sharing") : t("Bildschirm teilen", "Share screen")} onClick={() => session.toggleScreen().catch(() => showError("unknown"))}>
                 <MonitorArrowUp size={20} />
               </button>
             )}
@@ -473,7 +504,7 @@ function Controls({
           </button>
         )}
       </div>
-      <button type="button" className={control({ leave: true, toolbar: true })} title={t("Auflegen", "Leave")} aria-label={t("Auflegen", "Leave")} onClick={() => void closeCall()}>
+      <button type="button" className={control({ leave: true, toolbar: true })} title={t("Auflegen", "Leave")} aria-label={t("Auflegen", "Leave")} onClick={() => closeCall().catch(() => showError("unknown"))}>
         <PhoneDisconnect size={20} weight="fill" />
       </button>
     </div>
@@ -503,7 +534,7 @@ function ReactMenu({ view, session }: { view: SessionView; session: CallSession 
                 role="menuitem"
                 className={cn(REACTION, "h-9.5 w-auto")}
                 onClick={() => {
-                  void session.react(emoji);
+                  session.react(emoji).catch(() => showError("unknown"));
                   setOpen(false);
                 }}
               >
@@ -516,7 +547,7 @@ function ReactMenu({ view, session }: { view: SessionView; session: CallSession 
             role="menuitem"
             className={MENU_ITEM}
             onClick={() => {
-              void session.toggleHand();
+              session.toggleHand().catch(() => showError("unknown"));
               setOpen(false);
             }}
           >
@@ -550,12 +581,12 @@ function MoreMenu({ view, session, settings, onSettings, onTools }: { view: Sess
       {open && (
         <div ref={menu.ref} className={cn(POPOVER, "call-popover right-2")} role="menu" aria-label={t("Mehr", "More")} onKeyDown={menu.onKeyDown}>
           {view.speaker && mediaSupported() && (
-            <button type="button" role="menuitemcheckbox" aria-checked={view.blur} disabled={!video} className={MENU_ITEM} onClick={pick(() => void session.toggleBlur())}>
+            <button type="button" role="menuitemcheckbox" aria-checked={view.blur} disabled={!video} className={MENU_ITEM} onClick={pick(() => session.toggleBlur().catch(() => showError("unknown")))}>
               <Aperture size={18} aria-hidden /> <span className={MENU_TEXT}>{background}</span>
               <Check size={16} className={MENU_CHECK} aria-hidden />
             </button>
           )}
-          <button type="button" role="menuitemcheckbox" aria-checked={view.audioOnly} className={MENU_ITEM} onClick={pick(() => void session.setAudioOnly(!view.audioOnly))}>
+          <button type="button" role="menuitemcheckbox" aria-checked={view.audioOnly} className={MENU_ITEM} onClick={pick(() => session.setAudioOnly(!view.audioOnly).catch(() => showError("unknown")))}>
             <WifiLow size={18} aria-hidden /> <span className={MENU_TEXT}>{t("Nur Ton", "Audio only")}</span>
             <Check size={16} className={MENU_CHECK} aria-hidden />
           </button>
@@ -589,16 +620,15 @@ function Floating({ view }: { view: SessionView }) {
 // "Geräte und Einstellungen" (from "Mehr"), below the stage.
 function Settings({ view, session, onClose }: { view: SessionView; session: CallSession; onClose: () => void }) {
   const t = useT();
-  const box = useRef<HTMLElement | null>(null);
-  useEffect(() => {
-    box.current?.scrollIntoView?.({ block: "nearest" });
+  const box = useCallback((node: HTMLElement | null) => {
+    node?.scrollIntoView?.({ block: "nearest" });
   }, []);
   const of = (kind: Device["kind"]) => view.devices.filter((d) => d.kind === kind);
   const choose = (kind: Device["kind"], label: string, list: Device[]) =>
     list.length > 0 && (
       <label className={DEVICE}>
         <span>{label}</span>
-        <select className={DEVICE_SELECT} value={view.choice[kind] ?? ""} onChange={(e) => void session.choose(kind, e.target.value)}>
+        <select className={DEVICE_SELECT} value={view.choice[kind] ?? ""} onChange={(e) => session.choose(kind, e.target.value).catch(() => showError("unknown"))}>
           <option value="">{t("Standard", "Default")}</option>
           {list.map((d) => (
             <option key={d.id} value={d.id}>
@@ -638,20 +668,23 @@ function Settings({ view, session, onClose }: { view: SessionView; session: Call
 function CallChat({ view, session, active }: { view: SessionView; session: CallSession; active: boolean }) {
   const chatOn = moduleShownIn(useHiddenModules(), "chat");
   const conversation = view.context.kind !== "page" && chatOn ? view.context.id : null;
-  const [takes, setTakes] = useState<boolean | null>(conversation ? null : false);
-  useEffect(() => {
-    if (!conversation) return setTakes(false);
-    let live = true;
-    void fetch(`/api/chat/channel?id=${encodeURIComponent(conversation)}`, { cache: "no-store" })
-      .then(async (answer) => {
-        const channel = answer.ok ? ((await answer.json()) as { encrypted?: boolean }) : null;
-        if (live) setTakes(!!channel && !channel.encrypted);
-      })
-      .catch(() => live && setTakes(false));
-    return () => {
-      live = false;
-    };
+  const [access, setAccess] = useState<{ conversation: string | null; allowed: boolean | null }>({ conversation, allowed: null });
+  if (conversation !== access.conversation) {
+    setAccess({ conversation, allowed: conversation && access.conversation ? null : false });
+  }
+  const check = useCallback(async (signal: AbortSignal) => {
+    if (!conversation) return false;
+    const answer = await fetch("/api/chat/channel?id=" + encodeURIComponent(conversation), { cache: "no-store", signal });
+    const channel: { encrypted?: boolean } | null = answer.ok ? await answer.json() : null;
+    return !!channel && !channel.encrypted;
   }, [conversation]);
+  useAbortableTask(check, {
+    onSuccess: (allowed) => {
+      if (conversation) setAccess({ conversation, allowed });
+    },
+    onError: () => setAccess({ conversation, allowed: false }),
+  });
+  const takes = conversation ? access.allowed : false;
   if (takes === null) return null;
   if (takes && conversation) return <ConversationCallChat channelId={conversation} self={view.self} mayWrite={view.speaker} />;
   return <Chat view={view} session={session} active={active} />;
@@ -663,22 +696,25 @@ function Chat({ view, session, active }: { view: SessionView; session: CallSessi
   const t = useT();
   const [text, setText] = useState("");
   const list = useRef<HTMLOListElement | null>(null);
-  useEffect(() => {
+  useLayoutSync(() => {
     if (!active) return;
-    list.current?.lastElementChild?.scrollIntoView({ block: "nearest" });
+    if (view.chat.length) list.current?.lastElementChild?.scrollIntoView({ block: "nearest" });
     session.readChat();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [view.chat.length, active]);
-  const submit = async () => {
+  }, [view.chat.length, active, session]);
+  const [sending, setSending] = useState(false);
+  const submit = () => {
     const line = text.trim();
-    if (!line) return;
-    setText("");
-    await session.say(line);
+    if (!line || sending || !view.speaker) return;
+    setSending(true);
+    session.say(line)
+      .then(() => setText((draft) => draft === text ? "" : draft))
+      .finally(() => setSending(false))
+      .catch(() => showError("unknown"));
   };
   const key = (e: KeyboardEvent<HTMLTextAreaElement>) => {
     if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
       e.preventDefault();
-      void submit();
+      submit();
     }
   };
   return (
@@ -697,11 +733,11 @@ function Chat({ view, session, active }: { view: SessionView; session: CallSessi
           className={CHAT_FORM}
           onSubmit={(e) => {
             e.preventDefault();
-            void submit();
+            submit();
           }}
         >
           <textarea className={CHAT_FIELD} value={text} rows={1} maxLength={2000} placeholder={t("Nachricht an alle im Anruf", "Message to everyone in the call")} aria-label={t("Nachricht an alle im Anruf", "Message to everyone in the call")} onChange={(e) => setText(e.target.value)} onKeyDown={key} />
-          <button type="submit" className="icon-button" aria-label={t("Senden", "Send")} title={t("Senden", "Send")} disabled={!text.trim()}>
+          <button type="submit" className="icon-button" aria-label={t("Senden", "Send")} title={t("Senden", "Send")} disabled={sending || !text.trim()}>
             <PaperPlaneRight size={18} />
           </button>
         </form>
@@ -728,7 +764,7 @@ function CallBar({ session, view, pageId, waiting = 0 }: { session: CallSession 
             {t("Öffnen", "Open")}
           </button>
         )}
-        <button type="button" className="button compact" onClick={() => void closeCall()}>
+        <button type="button" className="button compact" onClick={() => closeCall().catch(() => showError("unknown"))}>
           {t("Schließen", "Close")}
         </button>
       </div>
@@ -743,7 +779,7 @@ function CallBar({ session, view, pageId, waiting = 0 }: { session: CallSession 
         </span>
       )}
       {view.speaker && (
-        <button type="button" className={control({ on: view.mic, small: true })} aria-pressed={view.mic} aria-label={view.mic ? t("Stummschalten", "Mute") : t("Mikrofon an", "Unmute")} title={view.mic ? t("Stummschalten", "Mute") : t("Mikrofon an", "Unmute")} onClick={() => void session.toggleMic()}>
+        <button type="button" className={control({ on: view.mic, small: true })} aria-pressed={view.mic} aria-label={view.mic ? t("Stummschalten", "Mute") : t("Mikrofon an", "Unmute")} title={view.mic ? t("Stummschalten", "Mute") : t("Mikrofon an", "Unmute")} onClick={() => session.toggleMic().catch(() => showError("unknown"))}>
           {view.mic ? <Microphone size={18} /> : <MicrophoneSlash size={18} />}
         </button>
       )}
@@ -760,7 +796,7 @@ function CallBar({ session, view, pageId, waiting = 0 }: { session: CallSession 
       <button type="button" className="button compact" onClick={() => showCall(true)}>
         {t("Öffnen", "Open")}
       </button>
-      <button type="button" className={control({ leave: true, small: true })} aria-label={t("Auflegen", "Leave")} title={t("Auflegen", "Leave")} onClick={() => void closeCall()}>
+      <button type="button" className={control({ leave: true, small: true })} aria-label={t("Auflegen", "Leave")} title={t("Auflegen", "Leave")} onClick={() => closeCall().catch(() => showError("unknown"))}>
         <PhoneDisconnect size={18} />
       </button>
     </div>

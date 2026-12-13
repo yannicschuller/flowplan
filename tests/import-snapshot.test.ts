@@ -30,7 +30,7 @@ const SNAPSHOT = join(import.meta.dirname, "fixtures", "import", "obsidian-synth
 
 const uid = id();
 await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, "snapshot", "snapshot@example.test");
-const owner = { id: uid, name: "snapshot", email: "snapshot@example.test", groups: [], isAdmin: false, disabled: 0, created_at: "" } as Identity;
+const owner: Identity = { id: uid, name: "snapshot", email: "snapshot@example.test", groups: [], isAdmin: false, disabled: 0, created_at: "" };
 
 type PageRow = { id: string; parent_id: string | null; title: string; kind: string; icon: string; position: number; aliases: string | null; cover: string | null };
 const sha = (text: string) => createHash("sha256").update(text).digest("hex").slice(0, 16);

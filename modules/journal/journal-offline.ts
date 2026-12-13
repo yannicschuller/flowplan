@@ -9,6 +9,9 @@
 // that text to it (`append`, modules/api/api.ts). Pure functions over the list kept
 // in localStorage, so the flow is testable.
 
+import { z } from "zod";
+import { isCellNumber, isCellText } from "@/modules/database-model/empty-value";
+
 export type OfflineJournalEntry = {
   // The local page's id (the editor keeps its text in IndexedDB under it).
   id: string;
@@ -30,27 +33,25 @@ const ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 // The text the server accepts with `append` (modules/api/api.ts).
 export const OFFLINE_JOURNAL_MAX = 1_000_000;
 
-function valid(value: unknown): value is OfflineJournalEntry {
-  const e = value as OfflineJournalEntry | null;
+function valid(e: z.JSONType): e is OfflineJournalEntry {
   return (
-    !!e &&
-    typeof e === "object" &&
-    typeof e.id === "string" &&
+    z.util.isObject(e) &&
+    isCellText(e.id) &&
     ID.test(e.id) &&
-    typeof e.journalId === "string" &&
+    isCellText(e.journalId) &&
     ID.test(e.journalId) &&
-    typeof e.date === "string" &&
+    isCellText(e.date) &&
     DATE.test(e.date) &&
-    typeof e.html === "string" &&
-    typeof e.key === "string" &&
-    typeof e.at === "number"
+    isCellText(e.html) &&
+    isCellText(e.key) &&
+    isCellNumber(e.at)
   );
 }
 // The stored list; anything unreadable counts as nothing.
 export function parseOfflineJournal(text: string | null | undefined): OfflineJournalEntry[] {
   if (!text) return [];
   try {
-    const list = JSON.parse(text);
+    const list: z.JSONType = JSON.parse(text);
     return Array.isArray(list) ? list.filter(valid) : [];
   } catch {
     return [];
@@ -77,7 +78,7 @@ export function offlineEntryHasText(html: string) {
 // today's day the usual way (with its template and carried tasks, also when
 // today's page was moved to the trash meanwhile – the text asks for a page),
 // an earlier day as the day picker creates one (modules/journal/journal.ts openJournalDay).
-export function offlineEntryCommand(entry: OfflineJournalEntry, today: string): Record<string, unknown> {
+export function offlineEntryCommand(entry: OfflineJournalEntry, today: string) {
   const base = { action: "journal.roll", pageId: entry.journalId, date: today, append: entry.html };
   return entry.date < today ? { ...base, day: entry.date } : { ...base, write: true, recreate: true };
 }
@@ -94,7 +95,7 @@ export function todayRollFailure(
   offline: boolean,
   transient: boolean,
   failures: number,
-): { offline: boolean; retryIn: number | null } {
+) {
   if (!offline && !transient) return { offline: false, retryIn: null };
   return { offline: true, retryIn: offline ? null : Math.min(60_000, 2_000 * 2 ** Math.max(0, failures - 1)) };
 }

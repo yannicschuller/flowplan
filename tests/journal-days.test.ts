@@ -1,6 +1,7 @@
 // Journal days that do not flood lists (#49): days created on the first
 // write (drafts), the template a day was created from, "Leere Tage
 // entfernen", "@heute" links, search ranking, the graph and the counts.
+import { z } from "zod";
 import { test } from "node:test";
 import { onPostgres } from "./helpers/backend";
 import assert from "node:assert/strict";
@@ -10,13 +11,14 @@ import { join } from "node:path";
 import * as Y from "yjs";
 import type { Identity, Page } from "../modules/shared/types";
 import { mapAsync } from "../modules/shared/each-async";
+import { createdResult } from "./helpers/created-result";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-journal-days-"));
 const { run, id, one, all } = await import("../modules/platform/db");
 const { createWorkspace } = await import("../modules/workspaces/seed");
 const { command, bootstrap, pageData } = await import("../modules/api/api");
 const { htmlState, stateHtml } = await import("../modules/document-model/document-server");
 const { rollJournal, rollJournals } = await import("../modules/journal/journal");
-const { journalDraftPage, journalDayLink, emptyJournalDays, removeEmptyJournalDays, pageCounts } = await import(
+const { journalDraftPage, journalDayLink, emptyJournalDays, pageCounts } = await import(
   "../modules/journal/journal-days"
 );
 const { dayTemplateHtml } = await import(
@@ -32,14 +34,14 @@ enterContentLocale("de");
 async function person(name: string): Promise<Identity> {
   const uid = id();
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${name.toLowerCase()}@example.test`);
-  return { id: uid, name, email: `${name.toLowerCase()}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" } as Identity;
+  return { id: uid, name, email: `${name.toLowerCase()}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" };
 }
 const owner = await person("Lena");
 const wid = await createWorkspace(owner.id, "Tagebuch");
 const space = (await bootstrap(owner, wid)).spaces[0].id;
-const act = async (b: Record<string, unknown>, who = owner) => (await command(who, { workspaceId: wid, ...b })) as Record<string, unknown>;
-const cmd = async (b: Record<string, unknown>) => (await command(owner, b)) as { id: string };
-const createJournal = async (title: string, spaceId = space) => String((await act({ action: "page.create", spaceId, title, kind: "journal" })).id);
+const act = async <Input extends { action: string }>(b: Input, who = owner) => await command(who, { workspaceId: wid, ...b });
+const cmd = async <Input extends { action: string }>(b: Input) => createdResult(await command(owner, b));
+const createJournal = async (title: string, spaceId = space) => createdResult(await act({ action: "page.create", spaceId, title, kind: "journal" })).id;
 const page = async (pageId: string) => (await one<Page>("SELECT * FROM pages WHERE id=?", pageId))!;
 const html = async (pageId: string) => String((await one<{ html: string }>("SELECT html FROM documents WHERE page_id=?", pageId))?.html || "");
 const write = async (pageId: string, body: string) => await run("UPDATE documents SET state=?,html=? WHERE page_id=?", htmlState(body), body, pageId);
@@ -80,7 +82,9 @@ test("unreadable and invalid stored options use the same defaults as a new journ
 test("a journal set to 'beim ersten Schreiben' shows a draft and creates the day only on the first write", async () => {
   const journal = await createJournal("Entwurfsjournal");
   // Automatic is the default: nothing changes for existing journals.
-  assert.equal(((await pageData(owner, journal)) as { journal: { settings: { options: { create: string } } } }).journal.settings.options.create, "auto");
+  const initial = await pageData(owner, journal);
+  assert.ok("journal" in initial && initial.journal);
+  assert.equal(initial.journal.settings.options.create, "auto");
   await act({ action: "journal.settings", pageId: journal, template: "<h3>Heute</h3><p></p>" });
   const monday = (await roll(journal, "2026-10-26")).dayId;
   await write(monday, `<h3>Heute</h3>${tasks(task("Steuer"), task("Joggen", true))}`);
@@ -99,7 +103,12 @@ test("a journal set to 'beim ersten Schreiben' shows a draft and creates the day
   // The draft as a page: template plus carried task, not stored.
   const draft = await journalDraftPage(owner, first.dayId, "2026-10-27");
   assert.ok(draft && "data" in draft);
-  const data = draft.data as { page: Page; state: string; generation: string; draft: { journalId: string; date: string } };
+  const data = z.object({
+    page: z.object({ journal_date: z.string() }),
+    state: z.string(),
+    generation: z.string(),
+    draft: z.unknown(),
+  }).parse(draft.data);
   assert.equal(data.page.journal_date, "2026-10-27");
   assert.deepEqual(data.draft, { journalId: journal, date: "2026-10-27" });
   const local = new Y.Doc();
@@ -144,7 +153,9 @@ test("a draft whose start changed meanwhile is not merged into the day", async (
   const yesterday = (await rollJournal(owner, await page(journal), "2026-10-26", "2026-10-26", false, { write: true })).dayId;
   await write(yesterday, tasks(task("Anrufen")));
   const draft = await roll(journal, "2026-10-27");
-  const before = ((await journalDraftPage(owner, draft.dayId, "2026-10-27")) as { data: { generation: string } }).data.generation;
+  const shown = await journalDraftPage(owner, draft.dayId, "2026-10-27");
+  assert.ok(shown && "data" in shown);
+  const before = z.string().parse(shown.data.generation);
   // Another device ticks yesterday's task before today is written.
   await write(yesterday, tasks(task("Anrufen", true)));
   const created = await roll(journal, "2026-10-27", { write: true });
@@ -216,7 +227,7 @@ test("'Leere Tage entfernen' previews conservatively and moves only those days t
   const tracked = await at("2026-09-04");
   await act({ action: "journal.entry", pageId: tracked, entry: { values: { mood: 3 } } });
   const linked = await at("2026-09-05");
-  const other = String((await act({ action: "page.create", spaceId: space, title: "Verweis" })).id);
+  const other = createdResult(await act({ action: "page.create", spaceId: space, title: "Verweis" })).id;
   await write(other, `<p><a href="/#page=${linked}">Tag</a></p>`);
   const renamed = await at("2026-09-06");
   await run("UPDATE pages SET title='Urlaubsbeginn' WHERE id=?", renamed);
@@ -236,7 +247,7 @@ test("'Leere Tage entfernen' previews conservatively and moves only those days t
   await run("INSERT INTO members(workspace_id,user_id,role) VALUES(?,?,'viewer')", wid, viewer.id);
   await assert.rejects(async () => await act({ action: "journal.removeEmpty", pageId: journal, dayIds: preview, today: "2026-10-27" }, viewer), /Berechtigung/);
   await write(blank, "<p>Doch etwas.</p>");
-  const result = (await act({ action: "journal.removeEmpty", pageId: journal, dayIds: [...preview, written], today: "2026-10-27" })) as { removed: number };
+  const result = z.object({ removed: z.number() }).parse(await act({ action: "journal.removeEmpty", pageId: journal, dayIds: [...preview, written], today: "2026-10-27" }));
   assert.equal(result.removed, 2);
   assert.ok((await page(empty)).deleted_at, "in the trash …");
   assert.ok((await page(trivially)).deleted_at);

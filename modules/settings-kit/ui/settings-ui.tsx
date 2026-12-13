@@ -40,7 +40,7 @@ export function SettingGroup({
   return (
     <section className={`setting-group${tone === "danger" ? " danger-zone" : ""}`} id={id} aria-labelledby={id ? `${id}-title` : undefined}>
       <header>
-        <div className={gate.level ? "setting-group-title [display:grid] grid-cols-[auto_minmax(0,_1fr)] items-center gap-x-fixed-8" : undefined}>
+        <div className={gate.level ? "setting-group-title display-grid grid-cols-[auto_minmax(0,_1fr)] items-center gap-x-fixed-8" : undefined}>
           {gate.level && <LevelDot level={gate.level} />}
           <h2 id={id ? `${id}-title` : undefined}>{title}</h2>
           {description && <p>{description}</p>}
@@ -92,7 +92,7 @@ export function SettingRow({
   if (gate.hidden) return <LevelHidden />;
   return (
     <div className={`setting-row${wide ? " wide" : ""}`} id={anchor}>
-      <div className="setting-text [display:grid] min-w-[0]">
+      <div className="setting-text display-grid min-w-[0]">
         {gate.own && gate.level && <LevelDot level={gate.level} />}
         {id ? <label htmlFor={id}>{label}</label> : <span className="setting-label">{label}</span>}
         {description && <small>{description}</small>}

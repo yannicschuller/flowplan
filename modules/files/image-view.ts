@@ -8,6 +8,10 @@
 // (CSS custom properties), the crop dialog and the exports (sharp,
 // modules/files/image-view-render.ts) share it.
 
+import { z } from "zod";
+
+type ImageAttributes = { crop?: unknown; rotate?: unknown; flip?: unknown };
+const attributeText = z.string().catch("");
 export type Rotation = 0 | 90 | 180 | 270;
 export type CropRect = { x: number; y: number; w: number; h: number };
 export type ImageView = { crop: CropRect | null; rotate: Rotation; flipH: boolean; flipV: boolean };
@@ -20,8 +24,9 @@ const clamp = (n: number, min: number, max: number) => Math.min(max, Math.max(mi
 
 // A crop rectangle from "x,y,w,h" (or its parts), null when it is none or
 // the whole picture.
-export function parseCrop(value: unknown): CropRect | null {
-  const parts = typeof value === "string" ? value.split(",") : [];
+export function parseCrop(value: ImageAttributes["crop"]): CropRect | null {
+  if (value == null) return null;
+  const parts = attributeText.parse(value).split(",");
   if (parts.length !== 4 || parts.some((part) => !/^\s*(0|1|0?\.\d+|1\.0*)\s*$/.test(part))) return null;
   const [x, y, w, h] = parts.map(Number);
   return normalCrop({ x, y, w, h });
@@ -41,23 +46,23 @@ export const cropAttribute = (rect: CropRect | null): string | null => {
   return crop ? `${crop.x},${crop.y},${crop.w},${crop.h}` : null;
 };
 // "90", "180" or "270" (also as numbers); anything else is no turn.
-export const parseRotation = (value: unknown): Rotation => {
+export const parseRotation = (value: ImageAttributes["rotate"]): Rotation => {
   const n = Number(value);
   return n === 90 || n === 180 || n === 270 ? n : 0;
 };
 // "h", "v" or "hv".
-export const parseFlip = (value: unknown) => {
-  const text = typeof value === "string" ? value : "";
+export const parseFlip = (text: ImageAttributes["flip"]) => {
   return { flipH: text === "h" || text === "hv", flipV: text === "v" || text === "hv" };
 };
 const flipName = (view: ImageView) => (view.flipH ? (view.flipV ? "hv" : "h") : view.flipV ? "v" : null);
 
 // The view of an image node's attributes, and back.
-export function viewOf(attrs: { crop?: unknown; rotate?: unknown; flip?: unknown } | null | undefined): ImageView {
+export function viewOf(attrs: ImageAttributes | null | undefined): ImageView {
   if (!attrs) return PLAIN_VIEW;
-  return { crop: typeof attrs.crop === "string" ? parseCrop(attrs.crop) : null, rotate: parseRotation(attrs.rotate), ...parseFlip(attrs.flip) };
+  return { crop: parseCrop(attrs.crop), rotate: parseRotation(attrs.rotate), ...parseFlip(attrs.flip) };
 }
-export function viewAttrs(view: ImageView): { crop: string | null; rotate: Rotation | null; flip: string | null } {
+type ViewAttrs = { crop: string | null; rotate: Rotation | null; flip: string | null };
+export function viewAttrs(view: ImageView): ViewAttrs {
   return { crop: cropAttribute(view.crop), rotate: view.rotate || null, flip: flipName(view) };
 }
 export const isPlainView = (view: ImageView) => !view.crop && !view.rotate && !view.flipH && !view.flipV;
@@ -67,7 +72,7 @@ export const sameView = (a: ImageView, b: ImageView) =>
 // Turned by 90° (1: clockwise, -1: counter-clockwise): the crop turns with
 // the picture, a single mirroring changes its axis.
 export function rotateView(view: ImageView, direction: 1 | -1): ImageView {
-  const rotate = (((view.rotate + direction * 90) % 360) + 360) % 360 as Rotation;
+  const rotate = parseRotation((((view.rotate + direction * 90) % 360) + 360) % 360);
   const c = view.crop;
   const crop = c ? (direction === 1 ? { x: 1 - c.y - c.h, y: c.x, w: c.h, h: c.w } : { x: c.y, y: 1 - c.x - c.w, w: c.h, h: c.w }) : null;
   const swap = view.flipH !== view.flipV;
@@ -136,7 +141,7 @@ export function viewFromParams(params: URLSearchParams): ImageView {
 const VIEW_KEYS = /^(crop|rotate|flip)=/;
 // An address and the view it carries in its query or fragment (only these
 // keys); `src` without them.
-export function splitViewSource(raw: string): { src: string; view: ImageView } {
+export function splitViewSource(raw: string) {
   const match = /^([^?#]*)(?:\?([^#]*))?(?:#(.*))?$/.exec(raw);
   if (!match) return { src: raw, view: PLAIN_VIEW };
   const [, path, query, fragment] = match;
@@ -160,7 +165,7 @@ export function viewSource(src: string, view: ImageView, separator: "?" | "#") {
 // An image block's address for the exports: an uploaded picture with a
 // view as "/api/files/<id>?crop=…", which the server draws (modules/import-export/export-
 // content.ts, modules/files/file-response.ts); other pictures as they are.
-export function exportImageSource(attrs: { src?: unknown; crop?: unknown; rotate?: unknown; flip?: unknown }) {
+export function exportImageSource(attrs: ImageAttributes & { src?: unknown }) {
   const src = String(attrs.src || "");
   const view = viewOf(attrs);
   return !isPlainView(view) && /^\/api\/files\/[0-9a-f-]{36}$/i.test(src) ? viewSource(src, view, "?") : src;

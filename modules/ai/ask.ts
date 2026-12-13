@@ -28,6 +28,7 @@
 //
 // Conversations live in the browser (session storage); the server keeps
 // nothing but the usual rate-limit counters.
+import { errorMessage } from "@/modules/platform/error-message";
 import { z } from "zod";
 import { HttpError } from "@/modules/platform/http-error";
 import { limitAi } from "@/modules/platform/action-limits";
@@ -324,7 +325,7 @@ export async function prepareAsk(user: Identity, raw: AskInput, signal?: AbortSi
   } catch (error) {
     // A failing embedding model only loses meaning search.
     if (error instanceof HttpError && error.status === 429) throw error;
-    console.error("Semantische Suche fehlgeschlagen:", (error as Error)?.message);
+    console.error("Semantische Suche fehlgeschlagen:", errorMessage(error) || "Unknown error");
   }
 
   // What the AI may read – before any text is loaded.
@@ -380,14 +381,14 @@ export async function prepareAsk(user: Identity, raw: AskInput, signal?: AbortSi
         title = origin.title;
       }
     }
-    const workspaceId = across ? ((await orm.select({ workspace_id: pagesTable.workspace_id }).from(pagesTable).where(eq(pagesTable.id, linkPage)).limit(1))[0]?.workspace_id as string | undefined) : undefined;
+    const workspaceId = across ? (await orm.select({ workspace_id: pagesTable.workspace_id }).from(pagesTable).where(eq(pagesTable.id, linkPage)).limit(1))[0]?.workspace_id : undefined;
     meta.set(k, {
       pageId: linkPage,
-      ...(c.rowId ? { rowId: c.rowId } : {}),
+      ...(!!c.rowId && { rowId: c.rowId }),
       title: title || ct("Ohne Titel", "Untitled"),
-      ...(source.pageTitle ? { pageTitle: source.pageTitle } : {}),
+      ...(!!source.pageTitle && { pageTitle: source.pageTitle }),
       kind: source.kind,
-      ...(workspaceId ? { workspaceId, workspaceName: workspaceNames.get(workspaceId) || "" } : {}),
+      ...(!!workspaceId && { workspaceId, workspaceName: workspaceNames.get(workspaceId) || "" }),
     });
     const chunks = source.chunks.length ? source.chunks : [title];
     if (recent && dates.has(c.pageId)) datedText.set(k, fold([title, ...chunks].join("\n")));
@@ -460,7 +461,7 @@ export async function prepareAsk(user: Identity, raw: AskInput, signal?: AbortSi
     const k = key(d.pageId, "");
     records.set(k, d);
     if (!order.includes(k)) order.push(k);
-    meta.set(k, { ...(meta.get(k) || {}), pageId: d.pageId, title: d.title || ct("Ohne Titel", "Untitled"), kind: "database" });
+    meta.set(k, { ...meta.get(k), pageId: d.pageId, title: d.title || ct("Ohne Titel", "Untitled"), kind: "database" });
   }
   const sources: AskSource[] = order.map((k, i) => ({ n: i + 1, ...meta.get(k)! }));
   const blocks = order.map((k, i) => {
@@ -488,7 +489,7 @@ export async function prepareAsk(user: Identity, raw: AskInput, signal?: AbortSi
     semantic,
     // A page in full: room for a rewritten section or code block.
     maxTokens: data.length || current ? ANSWER_TOKENS.data : ANSWER_TOKENS.plain,
-    ...(current ? { page: { pageId: current.page.id, truncated: current.truncated } } : {}),
+    ...(!!current && { page: { pageId: current.page.id, truncated: current.truncated } }),
   };
 }
 

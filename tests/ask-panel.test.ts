@@ -24,8 +24,16 @@ function store(broken = false) {
   return {
     data,
     getItem: (k: string) => (guard(), data.get(k) ?? null),
-    setItem: (k: string, v: string) => (guard(), void data.set(k, v)),
-    removeItem: (k: string) => (guard(), void data.delete(k)),
+    setItem: (k: string, v: string) => {
+      guard();
+      data.set(k, v);
+      return undefined;
+    },
+    removeItem: (k: string) => {
+      guard();
+      data.delete(k);
+      return undefined;
+    },
   };
 }
 

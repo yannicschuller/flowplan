@@ -4,6 +4,7 @@
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
 import { Window } from "happy-dom";
+import { z } from "zod";
 import { findDollarMath, dollarMathAtEnd } from "../modules/math/math-dollars";
 import { markdownToHtml } from "../modules/import-export/markdown-import";
 import { chatTextToHtml, looksLikeChatText } from "../modules/documents/chat-paste";
@@ -92,9 +93,8 @@ test("pasted text: $…$ by the rule and only when it looks like LaTeX, $$…$$ 
 // ---- The editor ----
 
 const win = new Window({ url: "https://flowplan.test/" });
-const g = globalThis as Record<string, unknown>;
-for (const key of ["window", "document", "navigator", "Node", "HTMLElement", "Element", "getComputedStyle", "MutationObserver", "DOMParser", "KeyboardEvent"]) {
-  if (!(key in g)) g[key] = key === "window" ? win : (win as unknown as Record<string, unknown>)[key];
+for (const key of ["window", "document", "navigator", "Node", "HTMLElement", "Element", "getComputedStyle", "MutationObserver", "DOMParser", "KeyboardEvent"] as const) {
+  if (!(key in globalThis)) Object.assign(globalThis, { [key]: key === "window" ? win : win[key] });
 }
 after(async () => {
   await win.happyDOM.close();
@@ -105,11 +105,10 @@ async function editorWith(content: string) {
   const { documentExtensions } = await import("../modules/document-model/document-schema");
   const { MathDollars, outsideDollarMath } = await import("../modules/math/math-input");
   const { default: Typography } = await import("@tiptap/extension-typography");
-  const element = win.document.createElement("div");
-  win.document.body.appendChild(element);
+  const element = document.body.appendChild(document.createElement("div"));
   const opened = { count: 0 };
   const editor = new Editor({
-    element: element as unknown as HTMLElement,
+    element,
     extensions: [...documentExtensions, outsideDollarMath(Typography), MathDollars.configure({ openBlock: () => opened.count++ })],
     content,
   });
@@ -127,11 +126,18 @@ async function editorWith(content: string) {
   const press = (key: string, mod = false) => {
     const view = editor.view;
     const mac = /Mac|iP(hone|[oa]d)/.test(navigator.platform);
-    const event = new win.KeyboardEvent("keydown", { key, ctrlKey: mod && !mac, metaKey: mod && mac, bubbles: true }) as unknown as KeyboardEvent;
+    const event = new window.KeyboardEvent("keydown", { key, ctrlKey: mod && !mac, metaKey: mod && mac, bubbles: true });
     return view.someProp("handleKeyDown", (f) => f(view, event));
   };
-  const blocks = () => (editor.getJSON().content || []) as { type: string; attrs?: Record<string, unknown>; content?: { type: string; text?: string; attrs?: Record<string, unknown> }[] }[];
-  const inlineOf = (index = 0) => (blocks()[index]?.content || []).map((n) => (n.type === "text" ? n.text : `[${n.attrs?.expression}]`)).join("");
+  const blocks = () => editor.getJSON().content ?? [];
+  const inlineOf = (index = 0) => (blocks()[index]?.content ?? []).map((node) => {
+    if (node.type === "text") {
+      assert.ok("text" in node);
+      return node.text;
+    }
+    assert.equal(node.type, "mathInline");
+    return `[${z.string().parse(node.attrs?.expression)}]`;
+  }).join("");
   return { editor, type, press, blocks, inlineOf, opened };
 }
 const wait = () => new Promise((resolve) => setTimeout(resolve, 10));

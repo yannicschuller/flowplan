@@ -4,6 +4,7 @@
 // the setting saved per person and delivered with the bootstrap.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { statusOrZod } from "./helpers/rejection";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -21,10 +22,10 @@ const ANDROID_TABLET = "Mozilla/5.0 (Linux; Android 15; Pixel Tablet) AppleWebKi
 const IPAD = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Safari/605.1.15";
 const DESKTOP = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36";
 
-async function account(name: string) {
+async function account(name: string): Promise<Identity> {
   const uid = id();
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${name}@example.test`);
-  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" } as Identity;
+  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" };
 }
 
 const phone = { setting: "capture" as const, pathname: "/", search: "", hash: "", shortSide: 390, navigation: "navigate" };
@@ -87,7 +88,7 @@ test("each person saves the choice; it comes with the bootstrap; values are vali
   for (const bad of ["last", "", null, true])
     await assert.rejects(
       () => command(anna, { action: "profile.startScreen", startScreen: bad }),
-      (e: unknown) => (e as { status?: number }).status === 400 || (e as Error).name === "ZodError",
+      statusOrZod(400),
     );
   assert.equal((await bootstrap(anna, wid)).startScreen, "capture", "a refused value changes nothing");
   await command(anna, { action: "profile.startScreen", startScreen: "home" });

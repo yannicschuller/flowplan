@@ -3,14 +3,18 @@
 // RTCStatsReports – a mesh connection's, or the receivers of one person's
 // tracks through the media server – become one sample of cumulative
 // counters.
+import { z } from "zod";
 import type { StatsSample } from "@/modules/calls/quality";
 
-type Entry = Record<string, unknown> & {
-  type?: string;
-  kind?: string;
+type Entry = Partial<RTCInboundRtpStreamStats & RTCIceCandidatePairStats & RTCTransportStats> & {
+  fractionLost?: number;
+  roundTripTime?: number;
   mediaType?: string;
+  selected?: boolean;
 };
-const num = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : 0);
+const candidateId = z.string();
+const num = (v: number | undefined) => (v !== undefined && Number.isFinite(v) ? v : 0);
+const metric = (v: number | undefined): v is number => z.util.getParsedType(v) === "number" || Number.isNaN(v);
 
 // Whether the connection runs over a TURN relay: the selected candidate
 // pair (a transport's selectedCandidatePairId, else a pair marked selected
@@ -22,16 +26,22 @@ export function relayOf(reports: Iterable<RTCStatsReport | undefined | null>): b
   for (const report of reports) {
     if (!report) continue;
     const pairs: Entry[] = [];
-    report.forEach((value) => {
-      const s = value as Entry;
-      if (s.type === "transport" && typeof s.selectedCandidatePairId === "string") {
-        const pair = report.get(s.selectedCandidatePairId) as Entry | undefined;
+    report.forEach((s: Entry) => {
+      if (s.type === "transport") {
+        const selected = candidateId.safeParse(s.selectedCandidatePairId);
+        if (!selected.success) return;
+        const pair: Entry | undefined = report.get(selected.data);
         if (pair) pairs.push(pair);
       } else if (s.type === "candidate-pair" && (s.selected || s.nominated) && s.state === "succeeded") pairs.push(s);
     });
     for (const pair of pairs) {
       found = true;
-      const side = (id: unknown) => (typeof id === "string" ? (report.get(id) as Entry | undefined)?.candidateType : undefined);
+      const side = (id: string | undefined) => {
+        const key = candidateId.safeParse(id);
+        if (!key.success) return undefined;
+        const candidate: { candidateType?: RTCIceCandidateType } | undefined = report.get(key.data);
+        return candidate?.candidateType;
+      };
       if (side(pair.localCandidateId) === "relay" || side(pair.remoteCandidateId) === "relay") return true;
     }
   }
@@ -49,8 +59,7 @@ export function sampleOf(reports: Iterable<RTCStatsReport | undefined | null>, a
     any = false;
   for (const report of reports) {
     if (!report) continue;
-    report.forEach((value) => {
-      const s = value as Entry;
+    report.forEach((s: Entry) => {
       any = true;
       if (s.type === "inbound-rtp") {
         packetsReceived += num(s.packetsReceived);
@@ -58,9 +67,9 @@ export function sampleOf(reports: Iterable<RTCStatsReport | undefined | null>, a
         bytesReceived += num(s.bytesReceived);
         if ((s.kind ?? s.mediaType) === "video") video = true;
       } else if (s.type === "remote-inbound-rtp") {
-        if (typeof s.fractionLost === "number") outLoss = Math.max(outLoss ?? 0, Math.max(0, s.fractionLost));
-        if (typeof s.roundTripTime === "number") rtt = Math.max(rtt ?? 0, s.roundTripTime);
-      } else if (s.type === "candidate-pair" && (s.nominated || s.selected) && s.state === "succeeded" && typeof s.currentRoundTripTime === "number") {
+        if (metric(s.fractionLost)) outLoss = Math.max(outLoss ?? 0, Math.max(0, s.fractionLost));
+        if (metric(s.roundTripTime)) rtt = Math.max(rtt ?? 0, s.roundTripTime);
+      } else if (s.type === "candidate-pair" && (s.nominated || s.selected) && s.state === "succeeded" && metric(s.currentRoundTripTime)) {
         pairRtt = Math.max(pairRtt ?? 0, s.currentRoundTripTime);
       }
     });

@@ -7,6 +7,8 @@
 //
 // Writes on the triggering record are collected and made in one update at
 // the end; they cause no further rules or immediate parts (no loops).
+import { z } from "zod";
+import { errorMessage } from "@/modules/platform/error-message";
 import { DEFAULT_LOCALE } from "@/modules/i18n/i18n";
 import { eq, sql } from "drizzle-orm";
 import { nowText, one } from "@/modules/platform/db";
@@ -30,8 +32,8 @@ import type { RecordEventKind } from "./hooks";
 import type { RenderScope } from "./placeholders";
 import type { TaskRun } from "./automation-task";
 
-type Cells = Record<string, unknown>;
-const text = (v: unknown) => (typeof v === "boolean" ? String(v) : cellText(v));
+type Cells = Row["cells"];
+const text = (v: Cells[string]) => (v === true || v === false ? String(v) : cellText(v));
 
 function ruleTriggered(a: Automation, event: RecordEventKind, before: Cells | null, after: Cells, fields: Field[]) {
   const t = a.trigger;
@@ -46,19 +48,19 @@ function ruleTriggered(a: Automation, event: RecordEventKind, before: Cells | nu
 }
 
 // A node of the immediate part failed (the workflow's run records it).
-export class InlineFailure extends Error {
-  constructor(readonly node: WorkflowNode, readonly error: Error, readonly via: string) {
-    super(error.message);
+export class InlineFailure<Cause = unknown> extends Error {
+  constructor(readonly node: WorkflowNode, readonly error: Cause, readonly via: string) {
+    super(errorMessage(error) || "Unknown error");
   }
 }
 type Walk = {
   graph: WorkflowGraph;
   base: Omit<NodeRun, "node" | "config" | "graph" | "iteration" | "attempt">;
-  values: Record<string, unknown>;
+  values: RenderScope["values"];
   // A node that cannot run inline: queued (workflows), or an error (rules never have one).
   queue?: (node: WorkflowNode, viaNode: string) => void;
   // Each node that ran (workflows record them as steps).
-  record?: (node: WorkflowNode, port: string, output: unknown, viaNode: string) => void;
+  record?: (node: WorkflowNode, port: string, output: RenderScope["values"][string], viaNode: string) => void;
 };
 // Runs the nodes behind `fromNode`'s port, depth first in edge order (the
 // rules' actions run in their order).
@@ -80,11 +82,13 @@ async function walk(w: Walk, fromNode: string, port: string): Promise<{ stopped?
     const spec = nodeSpec(node.type)!;
     let result;
     try {
-      const ctx: NodeRun = { ...w.base, graph: w.graph, node, config: spec.config.parse(node.config) as Record<string, unknown>, iteration: "", attempt: 0 };
+      const config = spec.config.parse(node.config);
+      if (!z.util.isObject(config)) throw new TypeError("Invalid workflow node settings");
+      const ctx: NodeRun = { ...w.base, graph: w.graph, node, config, iteration: "", attempt: 0 };
       result = await registeredNodeImpls()[node.type](ctx);
     } catch (error) {
       if (error instanceof InlineFailure) throw error;
-      throw new InlineFailure(node, error as Error, fromNode);
+      throw new InlineFailure(node, error, fromNode);
     }
     if ("stop" in result) {
       w.record?.(node, "", result.output ?? { message: result.message }, fromNode);
@@ -103,11 +107,11 @@ async function walk(w: Walk, fromNode: string, port: string): Promise<{ stopped?
 // Loads the record and makes the batch the immediate part writes into.
 async function batchFor(page: Page, rowId: string): Promise<InlineBatch | null> {
   // raw: the whole record row goes to computedCells (database-model).
-  const raw = await one<Row & { cells: string }>("SELECT * FROM rows WHERE id=? AND page_id=?", rowId, page.id);
+  const raw = await one<Omit<Row, "cells"> & { cells: string }>("SELECT * FROM rows WHERE id=? AND page_id=?", rowId, page.id);
   if (!raw) return null;
   const row: Row = { ...raw, cells: JSON.parse(raw.cells) };
   const [db] = await orm.select({ fields: databasesTable.fields }).from(databasesTable).where(eq(databasesTable.page_id, page.id)).limit(1);
-  const fields = JSON.parse(db!.fields) as Field[];
+  const fields: Field[] = JSON.parse(db!.fields);
   return { databasePage: page, rowId, fields, row: { id: row.id, created_by: row.created_by || null, cells: row.cells }, cells: computedCells(row, fields), patch: {}, setBy: {}, templates: [] };
 }
 // The collected writes: one update, the status history, then the templates
@@ -127,7 +131,7 @@ async function flush(batch: InlineBatch, actor: Identity | null) {
   for (const t of batch.templates) await applyTemplateOnce(batch.databasePage, batch.rowId, t.key, t.label, t.template, t.mode, actor, batch.fields, t.by);
 }
 
-const scopeOf = (values: Record<string, unknown>, timeZone: string, locale: RenderScope["locale"]): RenderScope => ({
+const scopeOf = (values: RenderScope["values"], timeZone: string, locale: RenderScope["locale"]): RenderScope => ({
   values,
   timeZone,
   locale,
@@ -147,14 +151,14 @@ export const builtins = (timeZone: string, at = Date.now()) => ({ $today: zonedT
 export async function runRuleAutomations(input: { page: Page; rowId: string; actor: Identity | null; event: RecordEventKind; before?: Cells | null; only?: string }) {
   const settings = await databaseSettings(input.page.id);
   const automations = (settings.automations || []).filter((a) => a.enabled && (!input.only || a.id === input.only) && !a.workflow);
-  if (!automations.length) return { fired: 0, tasks: [] as TaskRun[] };
-  const batch = await batchFor(input.page, input.rowId);
-  if (!batch) return { fired: 0, tasks: [] as TaskRun[] };
-  let fired = 0;
   // Rules with "Aufgabe erstellen" that fired: their tasks run after the
   // batch (below), handed back to the caller, which runs them through
   // ./automation-task.ts right after this returns (./automations.ts).
   const tasks: TaskRun[] = [];
+  if (!automations.length) return { fired: 0, tasks };
+  const batch = await batchFor(input.page, input.rowId);
+  if (!batch) return { fired: 0, tasks };
+  let fired = 0;
   const record = { id: batch.rowId, database: { id: input.page.id }, fields: batch.cells };
   for (const a of automations) {
     if (!ruleTriggered(a, input.event, input.before ?? null, batch.row.cells, batch.fields)) continue;
@@ -166,7 +170,7 @@ export async function runRuleAutomations(input: { page: Page; rowId: string; act
       input.event === "updated" && input.before
         ? { before: input.before, changed: batch.fields.map((f) => f.id).filter((k) => text(input.before![k]) !== text(batch.row.cells[k])) }
         : {};
-    const values: Record<string, unknown> = { [trigger.id]: { record, ...change }, $trigger: { record }, ...builtins("UTC") };
+    const values = { [trigger.id]: { record, ...change }, $trigger: { record }, ...builtins("UTC") };
     // A rule that does not get past its conditions did not fire.
     let passed = !a.conditions.length;
     const w: Walk = {
@@ -210,14 +214,14 @@ export async function runScheduledRule(a: Automation, page: Page, who: Identity,
   const graph = automationToGraph(a, page.id);
   const trigger = graph.nodes[0];
   const output = { slot: { date: slot.date, time: slot.key.slice(11), key: slot.key } };
-  const values: Record<string, unknown> = { [trigger.id]: output, $trigger: output, ...builtins("UTC") };
+  const values = { [trigger.id]: output, $trigger: output, ...builtins("UTC") };
   const before = created.ids.length;
   // Created records run through the rules of their database like before.
   const w: Walk = {
     graph,
     values,
     base: {
-      scope: scopeOf(values, (trigger.config.timeZone as string) || "UTC", await runnerLocale(who.id)),
+      scope: scopeOf(values, graph.settings.timeZone || "UTC", await runnerLocale(who.id)),
       runner: who,
       actor: who,
       run: { id: "", pageId: page.id, workspaceId: page.workspace_id, mode: "live", depth: 0, triggerNodeId: trigger.id },
@@ -234,7 +238,9 @@ export async function runScheduledRule(a: Automation, page: Page, who: Identity,
     const edge = outgoing(graph, current, "out")[0];
     const node = edge && nodes.get(edge.to.node);
     if (!node) break;
-    const ctx: NodeRun = { ...w.base, graph, node, config: nodeSpec(node.type)!.config.parse(node.config) as Record<string, unknown>, iteration: "", attempt: 0 };
+    const config = nodeSpec(node.type)!.config.parse(node.config);
+    if (!z.util.isObject(config)) throw new TypeError("Invalid workflow node settings");
+    const ctx: NodeRun = { ...w.base, graph, node, config, iteration: "", attempt: 0 };
     try {
       await registeredNodeImpls()[node.type](ctx);
     } catch (error) {
@@ -251,11 +257,11 @@ export async function walkInline(input: {
   graph: WorkflowGraph;
   triggerNode: WorkflowNode;
   triggerValue: unknown;
-  values: Record<string, unknown>;
+  values: RenderScope["values"];
   base: Walk["base"];
   batch: InlineBatch;
 }) {
-  const ran: { node: WorkflowNode; port: string; output: unknown; via: string }[] = [];
+  const ran: { node: WorkflowNode; port: string; output: RenderScope["values"][string]; via: string }[] = [];
   const queued: { node: WorkflowNode; via: string }[] = [];
   let failure: InlineFailure | null = null;
   let stopped: { result: string; message: string } | undefined;

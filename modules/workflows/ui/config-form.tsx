@@ -6,17 +6,23 @@
 // something in the workspace get the matching picker (database, property,
 // page, space, person, record template), conditions their own editor.
 import { formatDateTime } from "@/modules/ui/clock";
-import { useEffect, useId, useMemo, useState, type ReactNode } from "react";
+import { useId, useMemo, useReducer, useRef, useState, type ReactNode } from "react";
+import { useIsMutating, useMutation, useQueryClient } from "@tanstack/react-query";
+import { usePanelKey, usePanelQuery, useQuerySession } from "@/modules/ui/ui/query-boundary";
+import { copyToClipboard } from "@/modules/ui/ui/clipboard-fallback";
 import { Plus, Trash, Copy, ArrowsClockwise, Warning } from "@phosphor-icons/react";
 import { z } from "zod";
 import { Select } from "@/modules/ui/ui/select";
+import { errorText } from "@/modules/platform/error-message";
+import { isOneOf } from "@/modules/shared/is-one-of";
+import { isConfigText } from "@/modules/workflows/node-schema";
 import { nodeSpec } from "@/modules/workflows/catalog";
 import { operatorNames, operatorsFor, valuelessOperators } from "@/modules/database-model/database-filters";
 import type { WorkflowNode } from "@/modules/workflows/graph";
 import type { Field } from "@/modules/shared/types";
 import { NotifyMessageInput } from "./notify-message-input";
 import { TemplateInput, type PickerContext } from "./template-input";
-import { isUuid, recipientName, displayContext, type Credential, type Resources, type T, type Workspace, useStableT } from "./model";
+import { isUuid, recipientName, displayContext, type Credential, type Resources, type T, type Workspace, type WorkflowLabels, useStableT } from "./model";
 import { api, Modal } from "@/modules/ui/ui/ui";
 import type { DatabaseInfo } from "./use-databases";
 import { useLocale } from "@/modules/i18n/ui/i18n";
@@ -28,41 +34,29 @@ import { CHECK, CHECKS, DIALOG, FIELD, FIELD_CAPTION, FIELD_ERROR, FIELD_LABEL, 
 const BOX = cn("flex gap-1.5 rounded-[0.5rem] border border-border p-2");
 const CHIPS = cn("no-select m-0 flex list-none flex-wrap gap-1.5 p-0");
 const CHIP = cn("inline-flex items-center gap-0.5 rounded-control border border-border bg-surface py-px pr-0.5 pl-2.25 text-sm-plus");
-const CHIP_REMOVE = cn("icon-button h-5.5 w-5.5 p-0.75");
+const CHIP_REMOVE = cn("icon-button size-5.5 p-0.75");
 const LIST_ITEM = cn("flex items-start gap-1.5 [&>:first-child]:min-w-0 [&>:first-child]:flex-1");
 
-type Schema = {
-  type?: string | string[];
-  properties?: Record<string, Schema>;
-  required?: string[];
-  items?: Schema;
-  enum?: string[];
-  const?: string;
-  oneOf?: Schema[];
-  anyOf?: Schema[];
-  default?: unknown;
-  minimum?: number;
-  maximum?: number;
-  maxLength?: number;
-  minLength?: number;
-  additionalProperties?: Schema | boolean;
-  propertyNames?: Schema;
-};
+type NodeConfig = WorkflowNode["config"];
+type Schema = z.core.JSONSchema.BaseSchema;
+const properties = (schema: Schema) =>
+  Object.entries(schema.properties ?? {}).filter((entry): entry is [string, Schema] => z.util.isObject(entry[1]));
+
 const schemas = new Map<string, Schema>();
 export function configSchema(type: string): Schema {
   let s = schemas.get(type);
   if (!s) {
     const spec = nodeSpec(type);
-    s = spec ? (z.toJSONSchema(spec.config, { io: "input", unrepresentable: "any" }) as Schema) : {};
+    s = spec ? z.toJSONSchema(spec.config, { io: "input", unrepresentable: "any" }) : {};
     schemas.set(type, s);
   }
   return s;
 }
 // A new node's settings: the schema's defaults and a sensible start.
-export function initialConfig(type: string, context: { database?: string } = {}): Record<string, unknown> {
+export function initialConfig(type: string, context: { database?: string } = {}): NodeConfig {
   const s = configSchema(type);
-  const out: Record<string, unknown> = {};
-  for (const [k, p] of Object.entries(s.properties || {})) if (p.default !== undefined) out[k] = structuredClone(p.default);
+  const out: NodeConfig = {};
+  for (const [k, p] of properties(s)) if (p.default !== undefined) out[k] = structuredClone(p.default);
   if (s.properties?.database && context.database && type.startsWith("trigger.record") ) out.database = context.database;
   if (type === "action.page.append") out.blocks = [{ type: "bullet", text: "" }];
   if (type === "notify.person") out.to = ["@actor"];
@@ -84,7 +78,7 @@ export function initialConfig(type: string, context: { database?: string } = {})
 export const newCaseId = () => Math.random().toString(36).slice(2, 10);
 
 // i18n-table: 1 – [German, English] pairs (names of the settings)
-const KEY_TEXT: Record<string, [string, string]> = {
+const KEY_TEXT: WorkflowLabels = {
   database: ["Datenbank", "Database"],
   includeForm: ["Auch Formularantworten", "Form answers too"],
   fields: ["Nur bei diesen Eigenschaften", "Only for these properties"],
@@ -185,7 +179,7 @@ const KEY_TEXT: Record<string, [string, string]> = {
 };
 // Names that mean something else in another node.
 // i18n-table: 1 – [German, English] pairs (names per node type)
-const TYPE_KEY_TEXT: Record<string, [string, string]> = {
+const TYPE_KEY_TEXT: WorkflowLabels = {
   "ai.extract:fields": ["Felder", "Fields"],
   "ai.prompt:fields": ["Felder der JSON-Antwort", "Fields of the JSON answer"],
   "trigger.webhook:fields": ["Erwartete Felder (für die Platzhalter)", "Expected fields (for placeholders)"],
@@ -216,7 +210,7 @@ const TYPE_KEY_TEXT: Record<string, [string, string]> = {
   "ai.title:language": ["Sprache des Titels", "Language of the title"],
 };
 // i18n-table: 1 – [German, English] pairs (choices)
-const ENUM_TEXT: Record<string, [string, string]> = {
+const ENUM_TEXT: WorkflowLabels = {
   "mode.reached": ["Erreicht", "Reached"],
   "mode.overdue": ["Überfällig", "Overdue"],
   "freq.daily": ["Täglich", "Daily"],
@@ -312,14 +306,14 @@ const ENUM_TEXT: Record<string, [string, string]> = {
   "overwrite.always": ["Immer", "Always"],
 };
 // i18n-table: 1 – [German, English] pairs (page types)
-const KIND_TEXT: Record<string, [string, string]> = {
+const KIND_TEXT = {
   document: ["Dokument", "Document"],
   database: ["Datenbank", "Database"],
   whiteboard: ["Whiteboard", "Whiteboard"],
   journal: ["Journal", "Journal"],
   dashboard: ["Dashboard", "Dashboard"],
   notebook: ["Notizbuch", "Notebook"],
-};
+} satisfies Record<string, [string, string]>;
 // i18n-table: 1 – [German, English] pairs (weekdays)
 const WEEKDAYS: [string, string][] = [
   ["Montag", "Monday"],
@@ -357,13 +351,13 @@ export type FormContext = {
   disabled: boolean;
 };
 
-export function ConfigForm({ ctx, onChange }: { ctx: FormContext; onChange: (config: Record<string, unknown>) => void }) {
+export function ConfigForm({ ctx, onChange }: { ctx: FormContext; onChange: (config: NodeConfig) => void }) {
   const t = useStableT();
   const schema = configSchema(ctx.node.type);
-  const config = ctx.node.config as Record<string, unknown>;
+  const config = ctx.node.config;
   return (
     <div className="flex flex-col gap-3">
-      {Object.entries(schema.properties || {}).map(([key, s]) =>
+      {properties(schema).map(([key, s]) =>
         HIDDEN.has(`${ctx.node.type}:${key}`) || !visible(ctx.node.type, key, config) ? null : (
           <Property key={key} name={key} schema={s} value={config[key]} ctx={ctx} config={config} required={schema.required?.includes(key)} t={t} onChange={(v) => onChange(v === undefined ? omit(config, key) : { ...config, [key]: v })} />
         ),
@@ -371,9 +365,9 @@ export function ConfigForm({ ctx, onChange }: { ctx: FormContext; onChange: (con
     </div>
   );
 }
-const omit = (o: Record<string, unknown>, key: string) => Object.fromEntries(Object.entries(o).filter(([k]) => k !== key));
+const omit = (o: NodeConfig, key: string) => Object.fromEntries(Object.entries(o).filter(([k]) => k !== key));
 // Settings that only matter for some choices.
-function visible(type: string, key: string, c: Record<string, unknown>) {
+function visible(type: string, key: string, c: NodeConfig) {
   if (type === "trigger.schedule") {
     if (key === "weekday") return c.freq === "weekly";
     if (key === "day") return c.freq === "monthly";
@@ -412,18 +406,23 @@ function visible(type: string, key: string, c: Record<string, unknown>) {
   return true;
 }
 
-function Property({ name, schema, value, onChange, ctx, config, required, t }: { name: string; schema: Schema; value: unknown; onChange: (v: unknown) => void; ctx: FormContext; config: Record<string, unknown>; required?: boolean; t: T }) {
+// Drafts can be incomplete. Read only the fields a control needs and retain siblings on edits.
+const draft = (value: NodeConfig[string]): NodeConfig => z.util.isObject(value) ? value : {};
+const list = (value: NodeConfig[string]): NodeConfig[string][] => Array.isArray(value) ? value : [];
+const text = (value: NodeConfig[string]) => isConfigText(value) ? value : "";
+
+function Property({ name, schema, value, onChange, ctx, config, required, t }: { name: string; schema: Schema; value: NodeConfig[string]; onChange: (v: NodeConfig[string]) => void; ctx: FormContext; config: NodeConfig; required?: boolean; t: T }) {
   const id = useId();
   const type = ctx.node.type;
   const label = keyLabel(name, t, type) + (required ? " *" : "");
-  const db = (typeof config.database === "string" && config.database) || ctx.triggerDatabase || "";
+  const db = (isConfigText(config.database) && config.database) || ctx.triggerDatabase || "";
   const info = ctx.databases.get(db);
   // Pickers for references.
   if (name === "database") return <Labeled id={id} label={label}><DatabaseSelect id={id} value={String(value || "")} ws={ctx.ws} disabled={ctx.disabled} onChange={onChange} t={t} /></Labeled>;
   if (name === "field" && type === "trigger.record.date")
     return <Labeled id={id} label={label}><FieldSelect id={id} fields={(info?.fields || []).filter((f) => ["date", "created_at", "updated_at"].includes(f.type))} value={String(value || "")} disabled={ctx.disabled} onChange={onChange} t={t} /></Labeled>;
   if (name === "fields" && type === "trigger.record.changed")
-    return <CheckList label={label} options={(info?.fields || []).map((f) => [f.id, f.name])} value={(value as string[]) || []} disabled={ctx.disabled} onChange={onChange} />;
+    return <CheckList label={label} options={(info?.fields || []).map((f) => [f.id, f.name])} value={list(value)} disabled={ctx.disabled} onChange={onChange} />;
   if (name === "template" && (type === "action.record.create" || type === "action.record.template"))
     return (
       <Labeled id={id} label={label}>
@@ -434,19 +433,19 @@ function Property({ name, schema, value, onChange, ctx, config, required, t }: {
       </Labeled>
     );
   if (name === "template" && type === "action.page.create") return <PageTemplateSelect id={id} label={label} value={String(value || "")} ctx={ctx} onChange={onChange} t={t} />;
-  if (name === "scope") return <ScopeEditor value={value as Scope} ws={ctx.ws} disabled={ctx.disabled} onChange={onChange} t={t} />;
+  if (name === "scope") return <ScopeEditor value={value} ws={ctx.ws} disabled={ctx.disabled} onChange={onChange} t={t} />;
   // Wave 2 (§6): their own editors.
-  if (name === "cases" && type === "logic.switch") return <CasesEditor label={label} value={(value as Case[]) || []} ctx={ctx} onChange={onChange} t={t} />;
-  if (name === "approvers" && type === "logic.approval") return <Recipients label={label} value={(value as string[]) || []} ctx={ctx} fields={info?.fields || []} onChange={onChange} t={t} noActor={false} />;
-  if (name === "deadline" && type === "logic.approval") return <DeadlineEditor label={label} value={value as Deadline | undefined} disabled={ctx.disabled} onChange={onChange} t={t} />;
-  if (name === "to" && type === "notify.email") return <Recipients label={label} value={(value as string[]) || []} ctx={ctx} fields={info?.fields || []} onChange={onChange} t={t} addresses />;
+  if (name === "cases" && type === "logic.switch") return <CasesEditor label={label} value={list(value)} ctx={ctx} onChange={onChange} t={t} />;
+  if (name === "approvers" && type === "logic.approval") return <Recipients label={label} value={list(value)} ctx={ctx} fields={info?.fields || []} onChange={onChange} t={t} noActor={false} />;
+  if (name === "deadline" && type === "logic.approval") return <DeadlineEditor label={label} value={value} disabled={ctx.disabled} onChange={onChange} t={t} />;
+  if (name === "to" && type === "notify.email") return <Recipients label={label} value={list(value)} ctx={ctx} fields={info?.fields || []} onChange={onChange} t={t} addresses />;
   if (name === "webhook" && type === "notify.chat") return <ResourceSelect id={id} label={label} kind="chatHooks" value={String(value || "")} ctx={ctx} onChange={onChange} t={t} />;
   if (name === "address" && type === "trigger.mail.received") return <ResourceSelect id={id} label={label} kind="addresses" value={String(value || "")} ctx={ctx} onChange={onChange} t={t} />;
   if (name === "journal" && type === "trigger.journal.day") return <ResourceSelect id={id} label={label} kind="journals" value={String(value || "")} ctx={ctx} onChange={onChange} t={t} />;
   // One journal to write into (#250): no "any journal".
   if (name === "journal" && (type === "action.journal.append" || type === "action.journal.read"))
     return <ResourceSelect id={id} label={label} kind="journals" value={String(value || "")} ctx={ctx} onChange={onChange} t={t} empty={t("Journal wählen …", "Choose a journal …")} />;
-  if (name === "credential" && type === "http.request") return <CredentialSelect id={id} label={label} value={String(value || "")} url={String(config.url || "")} ctx={ctx} onChange={onChange} t={t} />;
+  if (name === "credential" && type === "http.request") return <CredentialSelect key={JSON.stringify([ctx.ws.workspaceId, ctx.pageId, ctx.node.id])} id={id} label={label} value={String(value || "")} url={String(config.url || "")} ctx={ctx} onChange={onChange} t={t} />;
   if (name === "wait" && type === "trigger.page.changed") return <PageChangedWait id={id} label={label} value={value} what={config.what} disabled={ctx.disabled} onChange={onChange} t={t} />;
   if (name === "mode" && type === "trigger.webhook")
     return (
@@ -457,12 +456,14 @@ function Property({ name, schema, value, onChange, ctx, config, required, t }: {
             <Warning aria-hidden /> {t("Wer die Adresse kennt, kann den Workflow starten. Nur wählen, wenn der Sender nicht signieren kann; höchstens 10 Aufrufe je Minute.", "Anyone who knows the address can start the workflow. Choose it only when the sender cannot sign; at most 10 calls a minute.")}
           </p>
         )}
-        <HookBox ctx={ctx} t={t} mode={value === "token" ? "token" : "signed"} />
+        {!ctx.disabled && ctx.pageId && (
+          <HookBox key={JSON.stringify([ctx.pageId, ctx.node.id])} pageId={ctx.pageId} nodeId={ctx.node.id} t={t} mode={value === "token" ? "token" : "signed"} />
+        )}
       </>
     );
   // The properties a title is made from: all of the record's but the title.
   if (name === "fields" && type === "ai.title")
-    return <CheckList label={label} options={(info?.fields || []).slice(1).map((f) => [f.id, f.name])} value={(value as string[]) || []} disabled={ctx.disabled} onChange={onChange} />;
+    return <CheckList label={label} options={(info?.fields || []).slice(1).map((f) => [f.id, f.name])} value={list(value)} disabled={ctx.disabled} onChange={onChange} />;
   if (name === "pattern" && type === "ai.title")
     return (
       <>
@@ -472,9 +473,9 @@ function Property({ name, schema, value, onChange, ctx, config, required, t }: {
     );
   if (name === "field" && type === "ai.classify")
     return <Labeled id={id} label={label}><FieldSelect id={id} fields={(info?.fields || []).filter((f) => f.type === "select" || f.type === "multiselect")} value={String(value || "")} disabled={ctx.disabled} onChange={onChange} t={t} /></Labeled>;
-  if (name === "tags" && (type === "action.page.tag" || type === "trigger.page.tagged")) return <TagPicker label={keyLabel("tags", t).replace(/ \(IDs\)| \(ids\)/, "")} value={(value as string[]) || []} ctx={ctx} onChange={onChange} t={t} />;
-  if (name === "kinds") return <CheckList label={label} options={Object.entries(KIND_TEXT).map(([k, v]) => [k, t(v[0], v[1])])} value={(value as string[]) || []} disabled={ctx.disabled} onChange={onChange} />;
-  if (name === "people") return <CheckList label={label} options={ctx.ws.members.map((m) => [m.id, m.name])} value={(value as string[]) || []} disabled={ctx.disabled} onChange={onChange} />;
+  if (name === "tags" && (type === "action.page.tag" || type === "trigger.page.tagged")) return <TagPicker label={keyLabel("tags", t).replace(/ \(IDs\)| \(ids\)/, "")} value={list(value)} ctx={ctx} onChange={onChange} t={t} />;
+  if (name === "kinds") return <CheckList label={label} options={Object.entries(KIND_TEXT).map(([k, v]) => [k, t(v[0], v[1])])} value={list(value)} disabled={ctx.disabled} onChange={onChange} />;
+  if (name === "people") return <CheckList label={label} options={ctx.ws.members.map((m) => [m.id, m.name])} value={list(value)} disabled={ctx.disabled} onChange={onChange} />;
   if (name === "weekday")
     return (
       <Labeled id={id} label={label}>
@@ -484,44 +485,45 @@ function Property({ name, schema, value, onChange, ctx, config, required, t }: {
       </Labeled>
     );
   if ((name === "condition" && type === "logic.if") || (name === "filter" && type === "action.record.find"))
-    return <ConditionEditor label={label} value={value as Group} fields={name === "filter" ? info?.fields || [] : null} ctx={ctx} onChange={onChange} t={t} />;
+    return <ConditionEditor label={label} value={value} fields={name === "filter" ? info?.fields || [] : null} ctx={ctx} onChange={onChange} t={t} />;
   if (name === "values" && (type === "action.record.create" || type === "action.record.update"))
-    return <ValuesEditor label={label} value={(value as Record<string, unknown>) || {}} fields={info?.fields || []} ctx={ctx} onChange={onChange} t={t} />;
-  if (name === "blocks") return <BlocksEditor label={label} value={(value as Block[]) || []} ctx={ctx} onChange={onChange} t={t} />;
+    return <ValuesEditor label={label} value={draft(value)} fields={info?.fields || []} ctx={ctx} onChange={onChange} t={t} />;
+  if (name === "blocks") return <BlocksEditor label={label} value={list(value)} ctx={ctx} onChange={onChange} t={t} />;
   // A formatted message with mentions and formulas (#330).
   if (name === "message" && type === "notify.person")
     return <NotifyMessageInput label={label} value={String(value ?? "")} picker={ctx.picker} members={ctx.ws.members} disabled={ctx.disabled} template={config.kind !== "automation"} onChange={onChange} />;
-  if (name === "to" && type === "notify.person") return <Recipients label={label} value={(value as string[]) || []} ctx={ctx} fields={info?.fields || []} onChange={onChange} t={t} />;
+  if (name === "to" && type === "notify.person") return <Recipients label={label} value={list(value)} ctx={ctx} fields={info?.fields || []} onChange={onChange} t={t} />;
   // One person at most (#208).
   if (name === "assignee" && type === "action.task.create")
-    return <Recipients label={label} value={(value as string[]) || []} ctx={ctx} fields={info?.fields || []} onChange={onChange} t={t} single />;
+    return <Recipients label={label} value={list(value)} ctx={ctx} fields={info?.fields || []} onChange={onChange} t={t} single />;
   if ((name === "page" || name === "parent") && typeOf(schema) === "string")
     return <PageRef label={label} value={String(value ?? "")} ctx={ctx} onChange={onChange} t={t} />;
   if (name === "where" && type === "action.page.append") {
-    const w = (value as { kind?: string; heading?: string } | undefined) || { kind: "end" };
+    const w = draft(value);
     return (
       <>
         <Labeled id={id} label={label}>
-          <Select id={id} value={w.kind || "end"} disabled={ctx.disabled} onChange={(e) => onChange({ ...w, kind: e.target.value })}>
+          <Select id={id} value={text(w.kind) || "end"} disabled={ctx.disabled} onChange={(e) => onChange({ ...w, kind: e.target.value })}>
             {["end", "start", "heading"].map((k) => <option key={k} value={k}>{enumLabel("kind", k, t)}</option>)}
           </Select>
         </Labeled>
         {w.kind === "heading" && (
           <Labeled id={`${id}-heading`} label={keyLabel("heading", t)}>
-            <input id={`${id}-heading`} type="text" value={w.heading || ""} maxLength={200} disabled={ctx.disabled} onChange={(e) => onChange({ ...w, heading: e.target.value })} />
+            <input id={`${id}-heading`} type="text" value={text(w.heading)} maxLength={200} disabled={ctx.disabled} onChange={(e) => onChange({ ...w, heading: e.target.value })} />
           </Labeled>
         )}
       </>
     );
   }
   if (name === "sort" && type === "action.record.find") {
-    const s = (value as { field?: string; direction?: string } | undefined) || undefined;
+    const s = draft(value);
+    const direction = text(s.direction) || "asc";
     return (
       <Labeled id={id} label={label}>
         <div className={INLINE}>
-          <FieldSelect id={id} fields={info?.fields || []} value={s?.field || ""} disabled={ctx.disabled} empty={t("Nicht sortieren", "Do not sort")} onChange={(f) => onChange(f ? { field: f, direction: s?.direction || "asc" } : undefined)} t={t} />
-          {s?.field && (
-            <Select aria-label={keyLabel("direction", t)} value={s.direction || "asc"} disabled={ctx.disabled} onChange={(e) => onChange({ ...s, direction: e.target.value })}>
+          <FieldSelect id={id} fields={info?.fields || []} value={text(s.field)} disabled={ctx.disabled} empty={t("Nicht sortieren", "Do not sort")} onChange={(f) => onChange(f ? { field: f, direction } : undefined)} t={t} />
+          {text(s.field) && (
+            <Select aria-label={keyLabel("direction", t)} value={direction} disabled={ctx.disabled} onChange={(e) => onChange({ ...s, direction: e.target.value })}>
               <option value="asc">{enumLabel("direction", "asc", t)}</option>
               <option value="desc">{enumLabel("direction", "desc", t)}</option>
             </Select>
@@ -545,10 +547,10 @@ export function Labeled({ id, label, children }: { id: string; label: string; ch
 }
 
 // Any other property by its schema.
-function Generic({ name, label, schema, value, ctx, onChange, t }: { name: string; label: string; schema: Schema; value: unknown; ctx: FormContext; onChange: (v: unknown) => void; t: T }) {
+function Generic({ name, label, schema, value, ctx, onChange, t }: { name: string; label: string; schema: Schema; value: NodeConfig[string]; ctx: FormContext; onChange: (v: NodeConfig[string]) => void; t: T }) {
   const id = useId();
   const type = typeOf(schema);
-  if (schema.enum && type === "string")
+  if (schema.enum?.every(isConfigText) && type === "string")
     return (
       <Labeled id={id} label={label}>
         <Select id={id} value={String(value ?? schema.default ?? "")} disabled={ctx.disabled} onChange={(e) => onChange(e.target.value)}>
@@ -597,10 +599,10 @@ function Generic({ name, label, schema, value, ctx, onChange, t }: { name: strin
       </Labeled>
     );
   }
-  if (type === "array" && schema.items) {
-    const items = (value as unknown[]) || [];
-    if (schema.items.enum)
-      return <CheckList label={label} options={schema.items.enum.map((v) => [v, enumLabel(name, v, t)])} value={items as string[]} disabled={ctx.disabled} onChange={onChange} />;
+  if (type === "array" && z.util.isObject(schema.items)) {
+    const items = list(value);
+    if (schema.items.enum?.every(isConfigText))
+      return <CheckList label={label} options={schema.items.enum.map((v) => [v, enumLabel(name, v, t)])} value={items} disabled={ctx.disabled} onChange={onChange} />;
     const item = schema.items;
     return (
       <fieldset className={LIST_GROUP}>
@@ -609,8 +611,8 @@ function Generic({ name, label, schema, value, ctx, onChange, t }: { name: strin
           <div className={LIST_ITEM} key={i}>
             {typeOf(item) === "object" ? (
               <div className={GROUP}>
-                {Object.entries(item.properties || {}).map(([k, s]) => (
-                  <Generic key={k} name={k} label={keyLabel(k, t, ctx.node.type)} schema={s} value={(v as Record<string, unknown>)?.[k]} ctx={ctx} onChange={(x) => onChange(items.map((y, j) => (j === i ? { ...(y as object), [k]: x } : y)))} t={t} />
+                {properties(item).map(([k, s]) => (
+                  <Generic key={k} name={k} label={keyLabel(k, t, ctx.node.type)} schema={s} value={draft(v)[k]} ctx={ctx} onChange={(x) => onChange(items.map((y, j) => (j === i ? { ...draft(y), [k]: x } : y)))} t={t} />
                 ))}
               </div>
             ) : (
@@ -635,8 +637,8 @@ function Generic({ name, label, schema, value, ctx, onChange, t }: { name: strin
     return (
       <fieldset className={GROUP}>
         <legend>{label}</legend>
-        {Object.entries(schema.properties).map(([k, s]) => (
-          <Generic key={k} name={k} label={keyLabel(k, t)} schema={s} value={(value as Record<string, unknown>)?.[k]} ctx={ctx} onChange={(x) => onChange({ ...((value as object) || {}), [k]: x })} t={t} />
+        {properties(schema).map(([k, s]) => (
+          <Generic key={k} name={k} label={keyLabel(k, t)} schema={s} value={draft(value)[k]} ctx={ctx} onChange={(x) => onChange({ ...draft(value), [k]: x })} t={t} />
         ))}
       </fieldset>
     );
@@ -659,12 +661,12 @@ function Generic({ name, label, schema, value, ctx, onChange, t }: { name: strin
   );
 }
 function defaults(s: Schema) {
-  const out: Record<string, unknown> = {};
-  for (const [k, p] of Object.entries(s.properties || {})) out[k] = p.default ?? (typeOf(p) === "string" ? "" : undefined);
+  const out: NodeConfig = {};
+  for (const [k, p] of properties(s)) out[k] = p.default ?? (typeOf(p) === "string" ? "" : undefined);
   return out;
 }
 
-function CheckList({ label, options, value, disabled, onChange }: { label: string; options: [string, string][]; value: string[]; disabled: boolean; onChange: (v: string[]) => void }) {
+function CheckList({ label, options, value, disabled, onChange }: { label: string; options: [string, string][]; value: NodeConfig[string][]; disabled: boolean; onChange: (v: NodeConfig[string][]) => void }) {
   return (
     <fieldset className={CHECKS}>
       <legend>{label}</legend>
@@ -700,16 +702,15 @@ export function FieldSelect({ id, fields, value, disabled, onChange, t, empty }:
   );
 }
 
-type Scope = { kind: "workspace" } | { kind: "space"; spaceId: string } | { kind: "below"; pageId: string; depth?: "children" | "all" };
-function ScopeEditor({ value, ws, disabled, onChange, t }: { value: Scope | undefined; ws: Workspace; disabled: boolean; onChange: (v: Scope) => void; t: T }) {
+function ScopeEditor({ value, ws, disabled, onChange, t }: { value: NodeConfig["scope"]; ws: Workspace; disabled: boolean; onChange: (v: NodeConfig) => void; t: T }) {
   const id = useId();
-  const v = value || { kind: "workspace" };
+  const v = draft(value);
   return (
     <fieldset className={GROUP}>
       <legend>{keyLabel("scope", t)}</legend>
       <Select
         aria-label={keyLabel("scope", t)}
-        value={v.kind}
+        value={text(v.kind) || "workspace"}
         disabled={disabled}
         onChange={(e) => {
           const kind = e.target.value;
@@ -722,7 +723,7 @@ function ScopeEditor({ value, ws, disabled, onChange, t }: { value: Scope | unde
       </Select>
       {v.kind === "space" && (
         <Labeled id={id} label={t("Bereich", "Space")}>
-          <Select id={id} value={v.spaceId} disabled={disabled} onChange={(e) => onChange({ kind: "space", spaceId: e.target.value })}>
+          <Select id={id} value={text(v.spaceId)} disabled={disabled} onChange={(e) => onChange({ kind: "space", spaceId: e.target.value })}>
             {ws.spaces.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
           </Select>
         </Labeled>
@@ -730,9 +731,9 @@ function ScopeEditor({ value, ws, disabled, onChange, t }: { value: Scope | unde
       {v.kind === "below" && (
         <>
           <Labeled id={id} label={t("Seite", "Page")}>
-            <PageSelect id={id} value={v.pageId} ws={ws} disabled={disabled} onChange={(pageId) => onChange({ ...v, pageId })} t={t} />
+            <PageSelect id={id} value={text(v.pageId)} ws={ws} disabled={disabled} onChange={(pageId) => onChange({ ...v, pageId })} t={t} />
           </Labeled>
-          <Select aria-label={t("Tiefe", "Depth")} value={v.depth || "children"} disabled={disabled} onChange={(e) => onChange({ ...v, depth: e.target.value as "children" | "all" })}>
+          <Select aria-label={t("Tiefe", "Depth")} value={text(v.depth) || "children"} disabled={disabled} onChange={(e) => onChange({ ...v, depth: e.target.value === "all" ? "all" : "children" })}>
             <option value="children">{enumLabel("depth", "children", t)}</option>
             <option value="all">{enumLabel("depth", "all", t)}</option>
           </Select>
@@ -799,12 +800,10 @@ function PageRef({ label, value, ctx, onChange, t }: { label: string; value: str
   );
 }
 
-type Condition = { kind: "condition"; left: string; op: string; value?: string; values?: string[] };
-type Group = { kind: "group"; join: "and" | "or"; rules: (Condition | Group)[] };
 // Conditions with groups inside (and/or, two levels below the top, as the
 // schema allows): each group has its own combination.
-function ConditionEditor({ label, value, fields, ctx, onChange, t }: { label: string; value: Group | undefined; fields: Field[] | null; ctx: FormContext; onChange: (v: Group) => void; t: T }) {
-  const g: Group = value || { kind: "group", join: "and", rules: [] };
+function ConditionEditor({ label, value, fields, ctx, onChange, t }: { label: string; value: NodeConfig["condition"]; fields: Field[] | null; ctx: FormContext; onChange: (v: NodeConfig) => void; t: T }) {
+  const g = z.util.isObject(value) ? value : { kind: "group", join: "and", rules: [] };
   return (
     <fieldset className={GROUP}>
       <legend>{label}</legend>
@@ -812,14 +811,16 @@ function ConditionEditor({ label, value, fields, ctx, onChange, t }: { label: st
     </fieldset>
   );
 }
-function GroupEditor({ group: g, depth, path, fields, ctx, onChange, onRemove, t }: { group: Group; depth: number; path: number[]; fields: Field[] | null; ctx: FormContext; onChange: (v: Group) => void; onRemove?: () => void; t: T }) {
-  const set = (i: number, c: Condition | Group) => onChange({ ...g, rules: g.rules.map((r, j) => (j === i ? c : r)) });
+function GroupEditor({ group: g, depth, path, fields, ctx, onChange, onRemove, t }: { group: NodeConfig; depth: number; path: number[]; fields: Field[] | null; ctx: FormContext; onChange: (v: NodeConfig) => void; onRemove?: () => void; t: T }) {
+  const rules = list(g.rules);
+  const join = text(g.join) || "and";
+  const set = (i: number, c: NodeConfig) => onChange({ ...g, rules: rules.map((r, j) => (j === i ? c : r)) });
   const name = (i: number) => [...path, i + 1].join(".");
   return (
     <div className={cn("wf-cond-group flex flex-col gap-2", `depth-${depth}`, (depth === 1 || depth === 2) && "border-s-2 border-s-primary py-2 pr-0 pl-2.5")}>
-      {(g.rules.length > 1 || depth > 0) && (
+      {(rules.length > 1 || depth > 0) && (
         <div className={INLINE}>
-          <Select aria-label={depth ? t(`Gruppe ${path.join(".")}: Verknüpfung`, `Group ${path.join(".")}: combination`) : t("Verknüpfung", "Combination")} value={g.join} disabled={ctx.disabled} onChange={(e) => onChange({ ...g, join: e.target.value as "and" | "or" })}>
+          <Select aria-label={depth ? t(`Gruppe ${path.join(".")}: Verknüpfung`, `Group ${path.join(".")}: combination`) : t("Verknüpfung", "Combination")} value={join} disabled={ctx.disabled} onChange={(e) => onChange({ ...g, join: e.target.value === "or" ? "or" : "and" })}>
             <option value="and">{enumLabel("join", "and", t)}</option>
             <option value="or">{enumLabel("join", "or", t)}</option>
           </Select>
@@ -830,28 +831,28 @@ function GroupEditor({ group: g, depth, path, fields, ctx, onChange, onRemove, t
           )}
         </div>
       )}
-      {g.rules.map((r, i) =>
+      {rules.map(draft).map((r, i) =>
         r.kind === "group" ? (
-          <GroupEditor key={i} group={r} depth={depth + 1} path={[...path, i + 1]} fields={fields} ctx={ctx} onChange={(x) => set(i, x)} onRemove={() => onChange({ ...g, rules: g.rules.filter((_, j) => j !== i) })} t={t} />
+          <GroupEditor key={i} group={r} depth={depth + 1} path={[...path, i + 1]} fields={fields} ctx={ctx} onChange={(x) => set(i, x)} onRemove={() => onChange({ ...g, rules: rules.filter((_, j) => j !== i) })} t={t} />
         ) : (
           <div key={i} className={cn(BOX, "flex-wrap items-start [&>.wf-template]:flex-[1_1_100%]")}>
             {fields ? (
-              <FieldSelect fields={fields} value={r.left} disabled={ctx.disabled} onChange={(left) => set(i, { ...r, left })} t={t} />
+              <FieldSelect fields={fields} value={text(r.left)} disabled={ctx.disabled} onChange={(left) => set(i, { ...r, left })} t={t} />
             ) : (
-              <TemplateInput label={t(`Bedingung ${name(i)}: Wert`, `Condition ${name(i)}: value`)} value={r.left} picker={ctx.picker} disabled={ctx.disabled} onChange={(left) => set(i, { ...r, left })} />
+              <TemplateInput label={t(`Bedingung ${name(i)}: Wert`, `Condition ${name(i)}: value`)} value={text(r.left)} picker={ctx.picker} disabled={ctx.disabled} onChange={(left) => set(i, { ...r, left })} />
             )}
-            <Select aria-label={t(`Bedingung ${name(i)}: Vergleich`, `Condition ${name(i)}: comparison`)} value={r.op} disabled={ctx.disabled} onChange={(e) => set(i, { ...r, op: e.target.value })}>
-              {(fields ? operatorsFor(fields.find((f) => f.id === r.left)) : (Object.keys(operatorNames) as (keyof typeof operatorNames)[])).map((op) => (
+            <Select aria-label={t(`Bedingung ${name(i)}: Vergleich`, `Condition ${name(i)}: comparison`)} value={text(r.op)} disabled={ctx.disabled} onChange={(e) => set(i, { ...r, op: e.target.value })}>
+              {(fields ? operatorsFor(fields.find((f) => f.id === r.left)).map((op) => [op, operatorNames[op]]) : Object.entries(operatorNames)).map(([op, label]) => (
                 <option key={op} value={op}>
-                  {t(operatorNames[op])}
+                  {t(label)}
                 </option>
               ))}
             </Select>
-            {!valuelessOperators.has(r.op) && (
-              <TemplateInput label={t(`Bedingung ${name(i)}: Vergleichswert`, `Condition ${name(i)}: compared with`)} value={r.value || ""} picker={ctx.picker} disabled={ctx.disabled} onChange={(v) => set(i, { ...r, value: v })} />
+            {!valuelessOperators.has(text(r.op)) && (
+              <TemplateInput label={t(`Bedingung ${name(i)}: Vergleichswert`, `Condition ${name(i)}: compared with`)} value={text(r.value)} picker={ctx.picker} disabled={ctx.disabled} onChange={(v) => set(i, { ...r, value: v })} />
             )}
             {!ctx.disabled && (
-              <button type="button" className="icon-button" aria-label={t(`Bedingung ${name(i)} entfernen`, `Remove condition ${name(i)}`)} onClick={() => onChange({ ...g, rules: g.rules.filter((_, j) => j !== i) })}>
+              <button type="button" className="icon-button" aria-label={t(`Bedingung ${name(i)} entfernen`, `Remove condition ${name(i)}`)} onClick={() => onChange({ ...g, rules: rules.filter((_, j) => j !== i) })}>
                 <Trash />
               </button>
             )}
@@ -860,11 +861,11 @@ function GroupEditor({ group: g, depth, path, fields, ctx, onChange, onRemove, t
       )}
       {!ctx.disabled && (
         <div className={INLINE}>
-          <button type="button" className="button compact" onClick={() => onChange({ ...g, rules: [...g.rules, { kind: "condition", left: "", op: "eq", value: "" }] })}>
+          <button type="button" className="button compact" onClick={() => onChange({ ...g, rules: [...rules, { kind: "condition", left: "", op: "eq", value: "" }] })}>
             <Plus /> {t("Bedingung", "Condition")}
           </button>
           {depth < 2 && (
-            <button type="button" className="button compact" onClick={() => onChange({ ...g, rules: [...g.rules, { kind: "group", join: g.join === "and" ? "or" : "and", rules: [{ kind: "condition", left: "", op: "eq", value: "" }] }] })}>
+            <button type="button" className="button compact" onClick={() => onChange({ ...g, rules: [...rules, { kind: "group", join: join === "and" ? "or" : "and", rules: [{ kind: "condition", left: "", op: "eq", value: "" }] }] })}>
               <Plus /> {t("Gruppe", "Group")}
             </button>
           )}
@@ -875,7 +876,7 @@ function GroupEditor({ group: g, depth, path, fields, ctx, onChange, onRemove, t
 }
 
 // Property → value, values with placeholders (fixed values of rules stay).
-function ValuesEditor({ label, value, fields, ctx, onChange, t }: { label: string; value: Record<string, unknown>; fields: Field[]; ctx: FormContext; onChange: (v: Record<string, unknown>) => void; t: T }) {
+function ValuesEditor({ label, value, fields, ctx, onChange, t }: { label: string; value: NodeConfig; fields: Field[]; ctx: FormContext; onChange: (v: NodeConfig) => void; t: T }) {
   const free = fields.filter((f) => !(f.id in value) && !["formula", "rollup", "created_at", "updated_at", "created_by", "updated_by", "id"].includes(f.type));
   return (
     <fieldset className={GROUP}>
@@ -885,7 +886,7 @@ function ValuesEditor({ label, value, fields, ctx, onChange, t }: { label: strin
         const name = fields.find((f) => f.id === fid)?.name || fid;
         return (
           <div key={fid} className={LIST_ITEM}>
-            {typeof v === "string" ? (
+            {isConfigText(v) ? (
               <TemplateInput label={name} value={v} picker={ctx.picker} disabled={ctx.disabled} onChange={(x) => onChange({ ...value, [fid]: x })} />
             ) : (
               <p className="m-0 text-md">
@@ -910,17 +911,16 @@ function ValuesEditor({ label, value, fields, ctx, onChange, t }: { label: strin
   );
 }
 
-type Block = { type: string; text?: string; level?: number; page?: string; checked?: boolean };
-function BlocksEditor({ label, value, ctx, onChange, t }: { label: string; value: Block[]; ctx: FormContext; onChange: (v: Block[]) => void; t: T }) {
-  const set = (i: number, b: Block) => onChange(value.map((x, j) => (j === i ? b : x)));
+function BlocksEditor({ label, value, ctx, onChange, t }: { label: string; value: NodeConfig[string][]; ctx: FormContext; onChange: (v: NodeConfig[string][]) => void; t: T }) {
+  const set = (i: number, b: NodeConfig) => onChange(value.map((x, j) => (j === i ? b : x)));
   const types = ["paragraph", "heading", "bullet", "task", "link", "divider"];
   return (
     <fieldset className={GROUP}>
       <legend>{label}</legend>
-      {value.map((b, i) => (
+      {value.map(draft).map((b, i) => (
         <div key={i} className={cn(BOX, "flex-col [&_.wf-inline]:items-center [&_.wf-inline]:justify-between")}>
           <div className={INLINE}>
-            <Select aria-label={t(`Block ${i + 1}: Art`, `Block ${i + 1}: kind`)} value={b.type} disabled={ctx.disabled} onChange={(e) => set(i, { ...b, type: e.target.value })}>
+            <Select aria-label={t(`Block ${i + 1}: Art`, `Block ${i + 1}: kind`)} value={text(b.type)} disabled={ctx.disabled} onChange={(e) => set(i, { ...b, type: e.target.value })}>
               {types.map((x) => <option key={x} value={x}>{enumLabel("type", x, t)}</option>)}
             </Select>
             {!ctx.disabled && (
@@ -930,9 +930,9 @@ function BlocksEditor({ label, value, ctx, onChange, t }: { label: string; value
             )}
           </div>
           {b.type === "link" ? (
-            <TemplateInput label={t(`Block ${i + 1}: Seite`, `Block ${i + 1}: page`)} value={b.page || ""} picker={ctx.picker} disabled={ctx.disabled} onChange={(page) => set(i, { ...b, page })} />
+            <TemplateInput label={t(`Block ${i + 1}: Seite`, `Block ${i + 1}: page`)} value={text(b.page)} picker={ctx.picker} disabled={ctx.disabled} onChange={(page) => set(i, { ...b, page })} />
           ) : b.type !== "divider" ? (
-            <TemplateInput label={t(`Block ${i + 1}: Text`, `Block ${i + 1}: text`)} value={b.text || ""} picker={ctx.picker} disabled={ctx.disabled} multiline onChange={(text) => set(i, { ...b, text })} />
+            <TemplateInput label={t(`Block ${i + 1}: Text`, `Block ${i + 1}: text`)} value={text(b.text)} picker={ctx.picker} disabled={ctx.disabled} multiline onChange={(text) => set(i, { ...b, text })} />
           ) : null}
         </div>
       ))}
@@ -945,7 +945,7 @@ function BlocksEditor({ label, value, ctx, onChange, t }: { label: string; value
   );
 }
 
-function Recipients({ label, value, ctx, fields, onChange, t, addresses = false, single = false }: { label: string; value: string[]; ctx: FormContext; fields: Field[]; onChange: (v: string[]) => void; t: T; addresses?: boolean; noActor?: boolean; single?: boolean }) {
+function Recipients({ label, value, ctx, fields, onChange, t, addresses = false, single = false }: { label: string; value: NodeConfig[string][]; ctx: FormContext; fields: Field[]; onChange: (v: NodeConfig[string][]) => void; t: T; addresses?: boolean; noActor?: boolean; single?: boolean }) {
   // `single`: one person (a task's assignee); remove it to choose another.
   const adding = !ctx.disabled && !(single && value.length >= 1);
   const locale = useLocale();
@@ -963,7 +963,7 @@ function Recipients({ label, value, ctx, fields, onChange, t, addresses = false,
     <fieldset className={GROUP}>
       <legend>{label}</legend>
       <ul className={CHIPS}>
-        {value.map((r) => (
+        {value.filter(isConfigText).map((r) => (
           <li key={r} className={CHIP}>
             <span>{options.find((o) => o[0] === r)?.[1] || recipientName(r, ctx.ws, dctx, t)}</span>
             {!ctx.disabled && (
@@ -1001,21 +1001,20 @@ function Recipients({ label, value, ctx, fields, onChange, t, addresses = false,
 
 /* ---------- Wave 2 editors ---------- */
 
-type Case = { id: string; label: string; op: string; value: string };
 // The cases of "Switch": a label, a comparison and a value each, in order.
-function CasesEditor({ label, value, ctx, onChange, t }: { label: string; value: Case[]; ctx: FormContext; onChange: (v: Case[]) => void; t: T }) {
-  const set = (i: number, c: Case) => onChange(value.map((x, j) => (j === i ? c : x)));
+function CasesEditor({ label, value, ctx, onChange, t }: { label: string; value: NodeConfig[string][]; ctx: FormContext; onChange: (v: NodeConfig[string][]) => void; t: T }) {
+  const set = (i: number, c: NodeConfig) => onChange(value.map((x, j) => (j === i ? c : x)));
   return (
     <fieldset className={GROUP}>
       <legend>{label}</legend>
-      {value.map((c, i) => (
-        <div key={c.id} className={cn(BOX, "flex-col")}>
+      {value.map(draft).map((c, i) => (
+        <div key={text(c.id) || i} className={cn(BOX, "flex-col")}>
           <div className={INLINE}>
-            <input className="flex-[1_1_6.25rem]" aria-label={t(`Fall ${i + 1}: Bezeichnung`, `Case ${i + 1}: label`)} placeholder={t(`Fall ${i + 1}`, `Case ${i + 1}`)} value={c.label} maxLength={60} disabled={ctx.disabled} onChange={(e) => set(i, { ...c, label: e.target.value })} />
-            <Select aria-label={t(`Fall ${i + 1}: Vergleich`, `Case ${i + 1}: comparison`)} value={c.op} disabled={ctx.disabled} onChange={(e) => set(i, { ...c, op: e.target.value })}>
-              {(Object.keys(operatorNames) as (keyof typeof operatorNames)[]).map((op) => (
+            <input className="flex-[1_1_6.25rem]" aria-label={t(`Fall ${i + 1}: Bezeichnung`, `Case ${i + 1}: label`)} placeholder={t(`Fall ${i + 1}`, `Case ${i + 1}`)} value={text(c.label)} maxLength={60} disabled={ctx.disabled} onChange={(e) => set(i, { ...c, label: e.target.value })} />
+            <Select aria-label={t(`Fall ${i + 1}: Vergleich`, `Case ${i + 1}: comparison`)} value={text(c.op)} disabled={ctx.disabled} onChange={(e) => set(i, { ...c, op: e.target.value })}>
+              {Object.entries(operatorNames).map(([op, label]) => (
                 <option key={op} value={op}>
-                  {t(operatorNames[op])}
+                  {t(label)}
                 </option>
               ))}
             </Select>
@@ -1025,7 +1024,7 @@ function CasesEditor({ label, value, ctx, onChange, t }: { label: string; value:
               </button>
             )}
           </div>
-          {!valuelessOperators.has(c.op) && <TemplateInput label={t(`Fall ${i + 1}: Vergleichswert`, `Case ${i + 1}: compared with`)} value={c.value} picker={ctx.picker} disabled={ctx.disabled} onChange={(v) => set(i, { ...c, value: v })} />}
+          {!valuelessOperators.has(text(c.op)) && <TemplateInput label={t(`Fall ${i + 1}: Vergleichswert`, `Case ${i + 1}: compared with`)} value={text(c.value)} picker={ctx.picker} disabled={ctx.disabled} onChange={(v) => set(i, { ...c, value: v })} />}
         </div>
       ))}
       {!ctx.disabled && value.length < 20 && (
@@ -1038,9 +1037,9 @@ function CasesEditor({ label, value, ctx, onChange, t }: { label: string; value:
   );
 }
 
-type Deadline = { amount: number; unit: "minutes" | "hours" | "days" };
-function DeadlineEditor({ label, value, disabled, onChange, t }: { label: string; value: Deadline | undefined; disabled: boolean; onChange: (v: Deadline | undefined) => void; t: T }) {
+function DeadlineEditor({ label, value: deadline, disabled, onChange, t }: { label: string; value: NodeConfig["deadline"]; disabled: boolean; onChange: (v: NodeConfig | undefined) => void; t: T }) {
   const id = useId();
+  const value = z.util.isObject(deadline) ? deadline : undefined;
   return (
     <fieldset className={GROUP}>
       <legend>{label}</legend>
@@ -1050,8 +1049,11 @@ function DeadlineEditor({ label, value, disabled, onChange, t }: { label: string
       </label>
       {value && (
         <div className={INLINE}>
-          <input id={id} aria-label={t("Frist: Dauer", "Deadline: duration")} type="number" className="max-w-30" min={1} value={value.amount} disabled={disabled} onChange={(e) => onChange({ ...value, amount: Math.max(1, Number(e.target.value) || 1) })} />
-          <Select aria-label={t("Frist: Einheit", "Deadline: unit")} value={value.unit} disabled={disabled} onChange={(e) => onChange({ ...value, unit: e.target.value as Deadline["unit"] })}>
+          <input id={id} aria-label={t("Frist: Dauer", "Deadline: duration")} type="number" className="max-w-30" min={1} value={String(value.amount ?? "")} disabled={disabled} onChange={(e) => onChange({ ...value, amount: Math.max(1, Number(e.target.value) || 1) })} />
+          <Select aria-label={t("Frist: Einheit", "Deadline: unit")} value={text(value.unit)} disabled={disabled} onChange={(e) => {
+            const unit = e.target.value;
+            if (isOneOf(["minutes", "hours", "days"], unit)) onChange({ ...value, unit });
+          }}>
             {["minutes", "hours", "days"].map((u) => <option key={u} value={u}>{enumLabel("unit", u, t)}</option>)}
           </Select>
         </div>
@@ -1060,22 +1062,11 @@ function DeadlineEditor({ label, value, disabled, onChange, t }: { label: string
   );
 }
 
-// What the editor may pick, per workflow page (loaded once, refreshed on demand).
-const resourceCache = new Map<string, Promise<Resources>>();
 export function useResources(pageId: string | undefined) {
-  const [res, setRes] = useState<Resources | null>(null);
-  const [tick, setTick] = useState(0);
-  useEffect(() => {
-    if (!pageId) return;
-    let live = true;
-    if (tick) resourceCache.delete(pageId);
-    if (!resourceCache.has(pageId)) resourceCache.set(pageId, api<Resources>(`/api/workflows/${pageId}/resources`).catch(() => ({ chatHooks: [], addresses: [], journals: [] })));
-    void resourceCache.get(pageId)!.then((r) => live && setRes(r));
-    return () => {
-      live = false;
-    };
-  }, [pageId, tick]);
-  return { res, reload: () => setTick((n) => n + 1) };
+  const [revision, reload] = useReducer((current: number) => current + 1, 0);
+  const resources = usePanelQuery(["workflow.resources", pageId, revision], (signal) =>
+    api<Resources>(`/api/workflows/${pageId}/resources`, undefined, {}, signal), !!pageId);
+  return { res: resources.data ?? null, reload };
 }
 function ResourceSelect({ id, label, kind, value, ctx, onChange, t, empty: emptyText }: { id: string; label: string; kind: keyof Resources; value: string; ctx: FormContext; onChange: (v: string) => void; t: T; empty?: string }) {
   const { res } = useResources(ctx.pageId);
@@ -1109,52 +1100,67 @@ function ResourceSelect({ id, label, kind, value, ctx, onChange, t, empty: empty
 // Credentials of the HTTP node: chosen by name; set and changed in a dialog,
 // never shown again (§9.5).
 function CredentialSelect({ id, label, value, url, ctx, onChange, t }: { id: string; label: string; value: string; url: string; ctx: FormContext; onChange: (v: string) => void; t: T }) {
-  const [list, setList] = useState<Credential[] | null>(null);
-  const [editing, setEditing] = useState<Credential | "new" | null>(null);
-  const load = async () => {
-    if (!ctx.pageId) return;
-    try {
-      setList((await api<{ credentials: Credential[] }>(`/api/workflows/${ctx.pageId}/credentials`)).credentials);
-    } catch {
-      setList([]);
-    }
-  };
-  useEffect(() => {
-    void load();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ctx.pageId]);
+  const session = useQuerySession();
+  const client = useQueryClient();
+  const key = ["workflow.credentials", ctx.pageId];
+  const queryKey = usePanelKey(key);
+  const scope = queryKey[2];
+  const [editing, setEditing] = useState<{ credential: Credential | null; scope: typeof scope } | null>(null);
+  const [selection, setSelection] = useState<string | null>(null);
+  if (editing && (!session || editing.scope !== scope)) setEditing(null);
+  // Once replaced, the draft never selects itself again, even if the owner
+  // changes the node back before the request finishes.
+  if (editing && selection !== null && selection !== value) setSelection(null);
+  const activeForm = useRef<{ editing: typeof editing; apply: ((id: string) => void) | null } | null>(null);
+  const credentials = usePanelQuery(key, (signal) =>
+    api<{ credentials: Credential[] }>(`/api/workflows/${ctx.pageId}/credentials`, undefined, {}, signal), !!ctx.pageId);
+  const list = credentials.isError ? [] : credentials.data?.credentials;
   const host = /^https?:\/\/([^/?#{}]+)/i.exec(url.trim())?.[1]?.toLowerCase() || "";
   const chosen = list?.find((c) => c.id === value);
   return (
     <Labeled id={id} label={label}>
-      <div className={INLINE}>
+      <div className={INLINE} ref={(element) => {
+        // A late response belongs to the dialog that started it. Use the latest
+        // node config only while the original choice is still editable.
+        activeForm.current = element && editing ? { editing, apply: !ctx.disabled && selection !== null ? onChange : null } : null;
+      }}>
         <Select id={id} value={value} disabled={ctx.disabled} onChange={(e) => onChange(e.target.value)}>
           <option value="">{t("Keine", "None")}</option>
-          {value && list && !chosen && <option value={value}>{t("Nicht (mehr) da", "Gone")}</option>}
+          {value && !chosen && <option value={value}>{list ? t("Nicht (mehr) da", "Gone") : ""}</option>}
           {(list || []).map((c) => (
             <option key={c.id} value={c.id}>
               {c.name} · {c.host}
             </option>
           ))}
         </Select>
-        {!ctx.disabled && (
-          <button type="button" className="button compact" onClick={() => setEditing(chosen || "new")}>
+        {session && !ctx.disabled && ctx.pageId && (
+          <button type="button" className="button compact" onClick={() => {
+            setEditing({ credential: chosen ?? null, scope });
+            setSelection(value);
+          }}>
             {chosen ? t("Ändern", "Change") : t("Neu", "New")}
           </button>
         )}
       </div>
       {chosen && host && chosen.host !== host && <small className={FIELD_ERROR}>{t(`Diese Zugangsdaten gelten nur für ${chosen.host}.`, `This credential only applies to ${chosen.host}.`)}</small>}
-      {editing && (
+      {editing && session && ctx.pageId && (
         <CredentialDialog
-          pageId={ctx.pageId!}
-          credential={editing === "new" ? null : editing}
+          pageId={ctx.pageId}
+          credential={editing.credential}
+          disabled={ctx.disabled}
+          selectionChanged={selection === null}
+          signal={session.signal}
           host={host}
           onClose={() => setEditing(null)}
-          onSaved={async (cid) => {
+          onSaved={(cid) => {
+            const current = activeForm.current;
+            if (current?.editing !== editing || session.signal.aborted) return;
             setEditing(null);
-            await load();
-            if (cid) onChange(cid);
-            else onChange("");
+            current.apply?.(cid || "");
+          }}
+          refresh={async () => {
+            await client.cancelQueries({ queryKey });
+            await client.invalidateQueries({ queryKey });
           }}
           t={t}
         />
@@ -1162,7 +1168,19 @@ function CredentialSelect({ id, label, value, url, ctx, onChange, t }: { id: str
     </Labeled>
   );
 }
-function CredentialDialog({ pageId, credential, host: suggested, onClose, onSaved, t }: { pageId: string; credential: Credential | null; host: string; onClose: () => void; onSaved: (id: string | null) => void; t: T }) {
+function CredentialDialog({ pageId, credential, disabled, selectionChanged, signal, host: suggested, onClose, onSaved, refresh, t }: {
+  pageId: string;
+  credential: Credential | null;
+  disabled: boolean;
+  selectionChanged: boolean;
+  signal: AbortSignal;
+  host: string;
+  onClose: () => void;
+  onSaved: (id: string | null) => void;
+  refresh: () => Promise<void>;
+  t: T;
+}) {
+  const [pending, setPending] = useState(false);
   const ids = { name: useId(), kind: useId(), host: useId(), a: useId(), b: useId() };
   const [name, setName] = useState(credential?.name || "");
   const [kind, setKind] = useState(credential?.kind || "bearer");
@@ -1170,29 +1188,34 @@ function CredentialDialog({ pageId, credential, host: suggested, onClose, onSave
   const [a, setA] = useState("");
   const [b, setB] = useState("");
   const [error, setError] = useState<string | null>(null);
+  if (disabled) return null;
   const hostChanged = !!credential && (credential.host !== host.trim().toLowerCase() || credential.kind !== kind);
   const secret = kind === "bearer" ? { token: a } : kind === "basic" ? { username: a, password: b } : { name: a, value: b };
   const filled = kind === "bearer" ? !!a : kind === "basic" ? !!(a || b) : !!(a && b);
   const save = async () => {
+    setPending(true);
     setError(null);
     try {
-      const r = await api<{ id: string }>("/api/command", { action: "workflow.credential.set", pageId, id: credential?.id, name, kind, host: host.trim().toLowerCase(), ...(filled ? { secret } : {}) });
+      const r = await api<{ id: string }>("/api/command", { action: "workflow.credential.set", pageId, id: credential?.id, name, kind, host: host.trim().toLowerCase(), ...(filled && { secret }) }, {}, signal);
       onSaved(r.id);
+      await refresh();
     } catch (e) {
-      setError((e as Error).message);
+      setError(errorText(e));
+      setPending(false);
     }
   };
   return (
     <Modal sheet open onClose={onClose} title={credential ? t("Zugangsdaten ändern", "Change the credential") : t("Neue Zugangsdaten", "New credential")}>
       <div className={DIALOG}>
+        {selectionChanged && <p role="status" className={WARNING_BOX}>{t("Die Auswahl hat sich geändert. Speichern ändert die Auswahl nicht.", "The selection changed. Saving will keep the new selection.")}</p>}
         <p className="muted small">{t("Wird versiegelt gespeichert und nur an diesen Host gesendet; niemand sieht das Geheimnis wieder. Ein neuer Host braucht das Geheimnis neu.", "Stored sealed and sent to this host only; nobody sees the secret again. A new host needs the secret again.")}</p>
         <div className={FIELD}>
           <label className={FIELD_LABEL} htmlFor={ids.name}>{t("Name", "Name")}</label>
-          <input id={ids.name} value={name} maxLength={80} onChange={(e) => setName(e.target.value)} />
+          <input disabled={pending} id={ids.name} value={name} maxLength={80} onChange={(e) => setName(e.target.value)} />
         </div>
         <div className={FIELD}>
           <label className={FIELD_LABEL} htmlFor={ids.kind}>{t("Art", "Kind")}</label>
-          <Select id={ids.kind} value={kind} onChange={(e) => setKind(e.target.value)}>
+          <Select disabled={pending} id={ids.kind} value={kind} onChange={(e) => setKind(e.target.value)}>
             <option value="bearer">{t("Bearer-Token", "Bearer token")}</option>
             <option value="basic">{t("Benutzer und Passwort (Basic)", "User and password (Basic)")}</option>
             <option value="header">{t("Eigener Header", "Own header")}</option>
@@ -1201,16 +1224,16 @@ function CredentialDialog({ pageId, credential, host: suggested, onClose, onSave
         </div>
         <div className={FIELD}>
           <label className={FIELD_LABEL} htmlFor={ids.host}>{t("Host (z. B. api.github.com)", "Host (e.g. api.github.com)")}</label>
-          <input id={ids.host} value={host} maxLength={260} autoComplete="off" onChange={(e) => setHost(e.target.value)} />
+          <input disabled={pending} id={ids.host} value={host} maxLength={260} autoComplete="off" onChange={(e) => setHost(e.target.value)} />
         </div>
         <div className={FIELD}>
           <label className={FIELD_LABEL} htmlFor={ids.a}>{kind === "bearer" ? t("Token", "Token") : kind === "basic" ? t("Benutzer", "User") : t("Name", "Name")}</label>
-          <input id={ids.a} type={kind === "bearer" ? "password" : "text"} value={a} autoComplete="off" placeholder={credential ? t("unverändert", "unchanged") : ""} onChange={(e) => setA(e.target.value)} />
+          <input disabled={pending} id={ids.a} type={kind === "bearer" ? "password" : "text"} value={a} autoComplete="off" placeholder={credential ? t("unverändert", "unchanged") : ""} onChange={(e) => setA(e.target.value)} />
         </div>
         {kind !== "bearer" && (
           <div className={FIELD}>
             <label className={FIELD_LABEL} htmlFor={ids.b}>{kind === "basic" ? t("Passwort", "Password") : t("Wert", "Value")}</label>
-            <input id={ids.b} type="password" value={b} autoComplete="new-password" placeholder={credential ? t("unverändert", "unchanged") : ""} onChange={(e) => setB(e.target.value)} />
+            <input disabled={pending} id={ids.b} type="password" value={b} autoComplete="new-password" placeholder={credential ? t("unverändert", "unchanged") : ""} onChange={(e) => setB(e.target.value)} />
           </div>
         )}
         {error && <p className={STEP_ERROR}>{error}</p>}
@@ -1219,12 +1242,16 @@ function CredentialDialog({ pageId, credential, host: suggested, onClose, onSave
             <button
               type="button"
               className="button danger"
+              disabled={pending}
               onClick={async () => {
+                setPending(true);
                 try {
-                  await api("/api/command", { action: "workflow.credential.remove", pageId, id: credential.id });
+                  await api("/api/command", { action: "workflow.credential.remove", pageId, id: credential.id }, {}, signal);
                   onSaved(null);
+                  await refresh();
                 } catch (e) {
-                  setError((e as Error).message);
+                  setError(errorText(e));
+                  setPending(false);
                 }
               }}
             >
@@ -1232,7 +1259,7 @@ function CredentialDialog({ pageId, credential, host: suggested, onClose, onSave
             </button>
           )}
           <button type="button" className="button" onClick={onClose}>{t("Abbrechen", "Cancel")}</button>
-          <button type="button" className="button primary" disabled={!name.trim() || !host.trim() || ((!credential || hostChanged) && !filled)} onClick={save}>
+          <button type="button" className="button primary" disabled={pending || !name.trim() || !host.trim() || ((!credential || hostChanged) && !filled)} onClick={save}>
             {t("Speichern", "Save")}
           </button>
         </div>
@@ -1241,29 +1268,33 @@ function CredentialDialog({ pageId, credential, host: suggested, onClose, onSave
   );
 }
 
-// The address of a webhook trigger, its signing secret and how to sign.
-function HookBox({ ctx, t, mode }: { ctx: FormContext; t: T; mode: "signed" | "token" }) {
-  const [hook, setHook] = useState<{ url: string | null; secret: string | null; lastUsedAt: number | null; lastError: string | null } | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const call = async (rotate: boolean) => {
-    if (!ctx.pageId) return;
-    setBusy(true);
-    setError(null);
-    try {
-      setHook((await api<{ hook: typeof hook }>("/api/command", { action: "workflow.hook", pageId: ctx.pageId, nodeId: ctx.node.id, rotate })).hook);
-    } catch (e) {
-      setError((e as Error).message);
-    } finally {
-      setBusy(false);
-    }
+type HookAddress = { url: string | null; secret: string | null; lastUsedAt: number | null; lastError: string | null };
+
+function HookBox({ pageId, nodeId, t, mode }: { pageId: string; nodeId: string; t: T; mode: "signed" | "token" }) {
+  const client = useQueryClient();
+  const session = useQuerySession();
+  const key = ["workflow.hook", pageId, nodeId];
+  const queryKey = usePanelKey(key);
+  const rotating = useIsMutating({ mutationKey: queryKey }) > 0;
+  const request = async (rotate: boolean, signal: AbortSignal) => {
+    const result = await api<{ hook: HookAddress }>("/api/command", { action: "workflow.hook", pageId, nodeId, rotate }, {}, signal);
+    return result.hook;
   };
-  useEffect(() => {
-    if (!ctx.disabled) void call(false);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ctx.node.id, ctx.pageId]);
-  const copy = (v: string) => void navigator.clipboard?.writeText(v).catch(() => {});
-  if (ctx.disabled) return null;
+  const address = usePanelQuery(key, (signal) => request(false, signal));
+  const rotation = useMutation({
+    mutationKey: queryKey,
+    mutationFn: async () => {
+      if (!session) throw new Error("Session ended");
+      const updated = await request(true, session.signal);
+      await client.cancelQueries({ queryKey });
+      if (!session.signal.aborted && client.getQueryState(queryKey)) client.setQueryData(queryKey, updated);
+    },
+    gcTime: 0,
+    retry: false,
+    networkMode: "always",
+  });
+  const hook = rotation.isPending || rotating || !address.isSuccess || address.isFetching ? null : address.data;
+  const error = (rotation.error || address.error)?.message;
   return (
     <div className="flex flex-col gap-2 rounded-[0.5rem] border border-border bg-surface px-2.5 py-2.25">
       {error && <p className={STEP_ERROR}>{error}</p>}
@@ -1273,7 +1304,7 @@ function HookBox({ ctx, t, mode }: { ctx: FormContext; t: T; mode: "signed" | "t
             <span className={FIELD_CAPTION}>{t("Adresse (POST)", "Address (POST)")}</span>
             <div className="flex items-center gap-1.5">
               <code className="min-w-0 flex-1 rounded-[0.3125rem] bg-background px-1.5 py-1 text-xs-plus wrap-anywhere">{hook.url}</code>
-              <button type="button" className="icon-button" aria-label={t("Adresse kopieren", "Copy the address")} onClick={() => copy(hook.url!)}>
+              <button type="button" className="icon-button" aria-label={t("Adresse kopieren", "Copy the address")} onClick={() => copyToClipboard(hook.url!)}>
                 <Copy />
               </button>
             </div>
@@ -1283,7 +1314,7 @@ function HookBox({ ctx, t, mode }: { ctx: FormContext; t: T; mode: "signed" | "t
               <span className={FIELD_CAPTION}>{t("Signiergeheimnis", "Signing secret")}</span>
               <div className="flex items-center gap-1.5">
                 <code className="min-w-0 flex-1 rounded-[0.3125rem] bg-background px-1.5 py-1 text-xs-plus wrap-anywhere">{hook.secret}</code>
-                <button type="button" className="icon-button" aria-label={t("Geheimnis kopieren", "Copy the secret")} onClick={() => copy(hook.secret!)}>
+                <button type="button" className="icon-button" aria-label={t("Geheimnis kopieren", "Copy the secret")} onClick={() => copyToClipboard(hook.secret!)}>
                   <Copy />
                 </button>
               </div>
@@ -1299,7 +1330,7 @@ function HookBox({ ctx, t, mode }: { ctx: FormContext; t: T; mode: "signed" | "t
             {hook.lastUsedAt ? t(`Zuletzt aufgerufen: ${formatDateTime(new Date(hook.lastUsedAt), undefined)}`, `Last called: ${formatDateTime(new Date(hook.lastUsedAt), undefined)}`) : t("Noch nicht aufgerufen.", "Not called yet.")}
             {hook.lastError ? ` · ${hook.lastError}` : ""}
           </p>
-          <button type="button" className="button compact" disabled={busy} onClick={() => void call(true)}>
+          <button type="button" className="button compact" disabled={rotation.isPending} onClick={() => rotation.mutate()}>
             <ArrowsClockwise /> {t("Adresse neu erzeugen (die alte gilt sofort nicht mehr)", "New address (the old one stops working at once)")}
           </button>
         </>
@@ -1310,25 +1341,12 @@ function HookBox({ ctx, t, mode }: { ctx: FormContext; t: T; mode: "signed" | "t
 
 // The saved document templates of "Create page" by name (stored by id). The
 // configured title wins over the template's name (#213).
-const pageTemplateCache = new Map<string, Promise<{ id: string; name: string }[]>>();
 function PageTemplateSelect({ id, label, value, ctx, onChange, t }: { id: string; label: string; value: string; ctx: FormContext; onChange: (v: string) => void; t: T }) {
-  const [templates, setTemplates] = useState<{ id: string; name: string }[] | null>(null);
   const workspaceId = ctx.ws.workspaceId;
-  useEffect(() => {
-    if (!workspaceId) return;
-    let live = true;
-    if (!pageTemplateCache.has(workspaceId))
-      pageTemplateCache.set(
-        workspaceId,
-        api<{ id: string; name: string; kind: string }[]>(`/api/templates?workspace=${workspaceId}`)
-          .then((list) => list.filter((x) => x.kind === "document").map(({ id, name }) => ({ id, name })))
-          .catch(() => []),
-      );
-    void pageTemplateCache.get(workspaceId)!.then((r) => live && setTemplates(r));
-    return () => {
-      live = false;
-    };
-  }, [workspaceId]);
+  const { data: templates } = usePanelQuery(["workflow.templates", workspaceId], async (signal) => {
+    const list = await api<{ id: string; name: string; kind: string }[]>(`/api/templates?workspace=${workspaceId}`, undefined, {}, signal);
+    return list.filter((item) => item.kind === "document");
+  }, !!workspaceId);
   return (
     <Labeled id={id} label={label}>
       <Select id={id} value={value} disabled={ctx.disabled} onChange={(e) => onChange(e.target.value)}>
@@ -1347,25 +1365,18 @@ function PageTemplateSelect({ id, label, value, ctx, onChange, t }: { id: string
 }
 
 // Tags by name (stored by id).
-const tagCache = new Map<string, Promise<{ id: string; name: string }[]>>();
-function TagPicker({ label, value, ctx, onChange, t }: { label: string; value: string[]; ctx: FormContext; onChange: (v: string[]) => void; t: T }) {
-  const [tags, setTags] = useState<{ id: string; name: string }[]>([]);
+function TagPicker({ label, value, ctx, onChange, t }: { label: string; value: NodeConfig[string][]; ctx: FormContext; onChange: (v: NodeConfig[string][]) => void; t: T }) {
   const workspaceId = ctx.ws.workspaceId;
-  useEffect(() => {
-    if (!workspaceId) return;
-    let live = true;
-    if (!tagCache.has(workspaceId)) tagCache.set(workspaceId, api<{ tags: { id: string; name: string }[] }>(`/api/tags?workspaceId=${workspaceId}`).then((r) => r.tags || []).catch(() => []));
-    void tagCache.get(workspaceId)!.then((r) => live && setTags(r));
-    return () => {
-      live = false;
-    };
-  }, [workspaceId]);
+  const { data: tags = [] } = usePanelQuery(["workflow.tags", workspaceId], async (signal) => {
+    const result = await api<{ tags: { id: string; name: string }[] }>(`/api/tags?workspaceId=${workspaceId}`, undefined, {}, signal);
+    return result.tags || [];
+  }, !!workspaceId);
   const name = (id: string) => tags.find((x) => x.id === id)?.name || t("Tag ohne Zugriff", "Tag without access");
   return (
     <fieldset className={GROUP}>
       <legend>{label}</legend>
       <ul className={CHIPS}>
-        {value.map((id) => (
+        {value.filter(isConfigText).map((id) => (
           <li key={id} className={CHIP}>
             <span>{name(id)}</span>
             {!ctx.disabled && (
@@ -1388,8 +1399,8 @@ function TagPicker({ label, value, ctx, onChange, t }: { label: string; value: s
 
 // "Wait after the last change" of a page-changed trigger (#829): empty is the
 // default (10 s while only the title changed, 2 minutes once the content did).
-function PageChangedWait({ id, label, value, what, disabled, onChange, t }: { id: string; label: string; value: unknown; what: unknown; disabled: boolean; onChange: (v: unknown) => void; t: T }) {
-  const watched = Array.isArray(what) && what.length ? (what as string[]) : ["title", "content"];
+function PageChangedWait({ id, label, value, what, disabled, onChange, t }: { id: string; label: string; value: NodeConfig["wait"]; what: NodeConfig["what"]; disabled: boolean; onChange: (v: number | undefined) => void; t: T }) {
+  const watched = Array.isArray(what) && what.length ? what : ["title", "content"];
   const standard = !watched.includes("content")
     ? t("Standard (10 Sek.)", "Default (10 s)")
     : !watched.includes("title")
@@ -1404,7 +1415,7 @@ function PageChangedWait({ id, label, value, what, disabled, onChange, t }: { id
   ];
   return (
     <Labeled id={id} label={label}>
-      <Select id={id} value={typeof value === "number" ? String(value) : ""} disabled={disabled} onChange={(e) => onChange(e.target.value === "" ? undefined : Number(e.target.value))}>
+      <Select id={id} value={Number.isFinite(value) ? String(value) : ""} disabled={disabled} onChange={(e) => onChange(e.target.value === "" ? undefined : Number(e.target.value))}>
         <option value="">{standard}</option>
         {choices.map(([v, text]) => <option key={v} value={v}>{text}</option>)}
       </Select>

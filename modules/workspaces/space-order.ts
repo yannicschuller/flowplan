@@ -67,7 +67,7 @@ export function reorderPositions(slots: Slot[], order: string[]): Map<string, nu
   const values = order.map((id) => position.get(id)!);
   // Longest strictly increasing subsequence (patience sorting).
   const tails: number[] = [],
-    previous: number[] = new Array(values.length).fill(-1);
+    previous: number[] = values.map(() => -1);
   values.forEach((value, i) => {
     let lo = 0,
       hi = tails.length;
@@ -137,7 +137,7 @@ const reorderInput = z.object({
   workspaceId: z.uuid(),
   order: z.array(z.uuid()).min(1).max(1000),
 });
-export async function reorderSpaces(user: Identity, input: unknown) {
+export async function reorderSpaces(user: Identity, input: { workspaceId?: unknown; order?: unknown }) {
   const { workspaceId, order } = reorderInput.parse(input);
   await requireMember(user, workspaceId, "owner");
   if (new Set(order).size !== order.length) throw new HttpError(400, "Ein Bereich steht mehrfach in der Reihenfolge.");
@@ -162,7 +162,7 @@ const reorderChildrenInput = z.object({
   parentId: z.uuid(),
   order: z.array(z.uuid()).min(1).max(1000),
 });
-export async function reorderChildSpaces(user: Identity, input: unknown) {
+export async function reorderChildSpaces(user: Identity, input: { parentId?: unknown; order?: unknown }) {
   const { parentId, order } = reorderChildrenInput.parse(input);
   const parent = await one<Space>("SELECT * FROM spaces WHERE id=?", parentId);
   const role = parent && !parent.deleted_at ? await spaceRole(user, parent) : null;
@@ -190,8 +190,8 @@ export async function reorderChildSpaces(user: Identity, input: unknown) {
 // A duplicate goes right after its original (before the next space, seen or
 // not). Called right after the copy's row exists.
 export async function placeAfter(spaceId: string, originalId: string) {
-  const [original] = (await orm.select({ workspace_id: spacesTable.workspace_id }).from(spacesTable).where(eq(spacesTable.id, originalId)).limit(1)) as { workspace_id: string }[];
-  if (!original) return;
+  const [original] = await orm.select({ workspace_id: spacesTable.workspace_id }).from(spacesTable).where(eq(spacesTable.id, originalId)).limit(1);
+  if (!original || original.workspace_id === null) return;
   let list = (await slots(original.workspace_id)).filter((s) => s.id !== spaceId);
   let at = list.findIndex((s) => s.id === originalId);
   const between = () => {

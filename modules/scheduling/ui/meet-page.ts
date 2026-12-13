@@ -5,9 +5,11 @@ import { cn } from "@/modules/ui/cn";
 
 // A request of these pages to /api/meet: GET without a body, POST with one.
 // A refusal throws the server's message with its HTTP status.
-export async function ask<T>(url: string, body?: unknown): Promise<T> {
-  const r = await fetch(url, body ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : { cache: "no-store" });
-  const data = (await r.json().catch(() => ({}))) as T & { error?: string };
+export async function ask<T>(url: string, body?: { t: string; name?: string; response?: string; votes?: Record<string, string> }, signal?: AbortSignal): Promise<T> {
+  const init: RequestInit = body ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : { cache: "no-store" };
+  if (signal) init.signal = signal;
+  const r = await fetch(url, init);
+  const data = await r.json().catch(() => ({}));
   if (!r.ok) throw Object.assign(new Error(data.error || `HTTP ${r.status}`), { status: r.status });
   return data;
 }

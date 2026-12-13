@@ -9,6 +9,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import * as Y from "yjs";
 import type { Identity } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-version-restore-"));
 const { id, run, one } = await import("../modules/platform/db");
@@ -25,11 +26,12 @@ async function user(name: string): Promise<Identity> {
 const owner = await user("owner");
 const wid = await createWorkspace(owner.id, "Versions"),
   boot = await bootstrap(owner, wid);
-const act = async (body: Record<string, unknown>): Promise<any> => await command(owner, body);
+const act = async <Input extends { action: string }>(body: Input): Promise<any> => await command(owner, body);
 
 // The page's text replaced through the collaboration path, as an editor does.
 async function write(pageId: string, text: string) {
-  const data = (await pageData(owner, pageId)) as { state: string; generation: string };
+  const data = await pageData(owner, pageId);
+  assert.ok("state" in data && data.state != null && "generation" in data);
   const doc = new Y.Doc();
   Y.applyUpdate(doc, Buffer.from(data.state, "base64"));
   const before = Y.encodeStateVector(doc);
@@ -38,7 +40,10 @@ async function write(pageId: string, text: string) {
   const fragment = doc.getXmlFragment("default");
   doc.transact(() => {
     fragment.delete(0, fragment.length);
-    fragment.insert(0, fresh.getXmlFragment("default").toArray().map((n) => (n as Y.XmlElement).clone()));
+    fragment.insert(0, fresh.getXmlFragment("default").toArray().map((n) => {
+      assert.ok(n instanceof Y.XmlElement || n instanceof Y.XmlText);
+      return n.clone();
+    }));
   });
   await act({
     action: "document.sync",
@@ -50,7 +55,7 @@ async function write(pageId: string, text: string) {
 const html = async (pageId: string) => (await one<{ html: string }>("SELECT html FROM documents WHERE page_id=?", pageId))!.html;
 
 test("an older version chosen from the history is the one restored, however quickly the versions were saved", async () => {
-  const pageId = (await act({ action: "page.create", workspaceId: wid, spaceId: boot.spaces[0].id, kind: "document", title: "Quick versions" })).id as string;
+  const pageId = createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: boot.spaces[0].id, kind: "document", title: "Quick versions" })).id;
   // Five manual versions (and the automatic one before the first change),
   // all within a second or two.
   const versions: { id: string; text: string }[] = [];
@@ -61,7 +66,9 @@ test("an older version chosen from the history is the one restored, however quic
   await write(pageId, "Aktueller Stand");
   // As in a migrated instance: every version has the same second.
   await run("UPDATE snapshots SET created_at=? WHERE page_id=?", "2026-11-07 17:38:05", pageId);
-  const listed = ((await pageData(owner, pageId)) as { snapshots: { id: string; kind: string }[] }).snapshots;
+  const data = await pageData(owner, pageId);
+  assert.ok("snapshots" in data);
+  const listed = data.snapshots;
   const manual = listed.filter((s) => s.kind === "manual").map((s) => s.id);
   // Newest first, as the history shows them.
   assert.deepEqual(manual, versions.map((v) => v.id).reverse());
@@ -76,8 +83,8 @@ test("an older version chosen from the history is the one restored, however quic
 });
 
 test("record versions saved within one second are listed newest first and restored by id", async () => {
-  const db = (await act({ action: "page.create", workspaceId: wid, spaceId: boot.spaces[0].id, kind: "database", title: "Quick records" })) as { id: string };
-  const rowId = (await act({ action: "row.create", pageId: db.id, cells: {} })).id as string;
+  const db = createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: boot.spaces[0].id, kind: "database", title: "Quick records" }));
+  const rowId = createdResult(await act({ action: "row.create", pageId: db.id, cells: {} })).id;
   await rowDocumentData(owner, db.id, rowId); // the record's text exists from here on
   const versions: { id: string; text: string }[] = [];
   for (const text of ["Notiz eins", "Notiz zwei", "Notiz drei"]) {

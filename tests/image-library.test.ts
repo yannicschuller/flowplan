@@ -5,11 +5,13 @@
 // limits. Pexels is the local mock (tests/pexels-mock.ts), never the network.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { isZodRejection, rejectionStatus } from "./helpers/rejection";
 import { existsSync, mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Identity } from "../modules/shared/types";
 import { EXIF_MARK, pexelsMock, photo } from "./pexels-mock";
+import { createdResult } from "./helpers/created-result";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-image-library-"));
 delete process.env.PEXELS_API_KEY;
@@ -32,19 +34,19 @@ const admin = await user("admin", { isAdmin: true }),
 const wid = await createWorkspace(owner.id, "Covers"),
   boot = await bootstrap(owner, wid);
 await run("INSERT INTO members VALUES(?,?,?)", wid, viewer.id, "viewer");
-const pageId = (await command(owner, { action: "page.create", workspaceId: wid, spaceId: boot.spaces[0].id, title: "Mountain trip", kind: "document" }) as { id: string }).id;
+const pageId = createdResult(await command(owner, { action: "page.create", workspaceId: wid, spaceId: boot.spaces[0].id, title: "Mountain trip", kind: "document" })).id;
 const KEY = "pexelsTestKey0123456789abcdefABCDEF0123456789";
 const mock = pexelsMock();
 lib.setPexelsFetch(mock.fetch);
 
 // The status the route would answer (invalid input: 400, as the handler).
-const status = async (_u: Identity, fn: () => Promise<unknown>) => {
+const status = async <T>(_u: Identity, fn: () => Promise<T>) => {
   try {
     await fn();
     return 200;
   } catch (error) {
-    if ((error as Error).name === "ZodError") return 400;
-    return (error as { status?: number }).status ?? 500;
+    if (isZodRejection(error)) return 400;
+    return rejectionStatus(error) ?? 500;
   }
 };
 
@@ -65,7 +67,8 @@ test("the key: from PEXELS_API_KEY, or saved by an administrator (sealed, never 
   assert.equal(await status(owner, () => command(owner, { action: "admin.imageLibrary", apiKey: KEY })), 403, "only administrators");
   assert.equal(await status(admin, () => command(admin, { action: "admin.imageLibrary", apiKey: "short" })), 400);
   assert.equal(await status(admin, () => command(admin, { action: "admin.imageLibrary", apiKey: "with space and; header\r\nx" })), 400);
-  const view = (await command(admin, { action: "admin.imageLibrary", apiKey: KEY })) as Record<string, unknown>;
+  const view = await command(admin, { action: "admin.imageLibrary", apiKey: KEY });
+  if (!(view instanceof Object) || !("source" in view) || !("hint" in view)) throw new Error("Expected image library settings");
   assert.equal(view.source, "stored");
   assert.equal(view.hint, KEY.slice(-4));
   assert.ok(!JSON.stringify(view).includes(KEY), "the answer never carries the key");
@@ -162,7 +165,7 @@ test("choosing a photo stores it as a file of the page, without metadata, with i
   assert.deepEqual(await fileCredit(result.id), { provider: "pexels", author: "Photographer 102", authorUrl: "https://www.pexels.com/@photographer-102", sourceUrl: "https://www.pexels.com/photo/test-102/" });
   // Chosen as the cover, the page's images carry the credit.
   await command(owner, { action: "page.update", pageId, patch: { cover: result.url, cover_position: 50 } });
-  const data = (await pageData(owner, pageId)) as { page: { cover: string }; images: { id: string; credit?: unknown }[] };
+  const data = await pageData(owner, pageId);
   assert.equal(data.page.cover, result.url);
   assert.deepEqual(data.images.find((i) => i.id === result.id)?.credit, await fileCredit(result.id));
   // Deleting the file takes its credit along.
@@ -171,8 +174,8 @@ test("choosing a photo stores it as a file of the page, without metadata, with i
 });
 
 test("a record's cover: the record is checked, the photo goes to its database", async () => {
-  const db = (await command(owner, { action: "page.create", workspaceId: wid, spaceId: boot.spaces[0].id, title: "Projects", kind: "database" }) as { id: string }).id;
-  const row = (await command(owner, { action: "row.create", pageId: db }) as { id: string }).id;
+  const db = createdResult(await command(owner, { action: "page.create", workspaceId: wid, spaceId: boot.spaces[0].id, title: "Projects", kind: "database" })).id;
+  const row = createdResult(await command(owner, { action: "row.create", pageId: db })).id;
   const result = await lib.importPhoto(owner, { pageId: db, rowId: row, photoId: 101 });
   assert.equal((await one<{ page_id: string }>("SELECT page_id FROM files WHERE id=?", result.id))?.page_id, db);
   assert.equal(await status(owner, () => lib.importPhoto(owner, { pageId: db, rowId: id(), photoId: 101 })), 404);

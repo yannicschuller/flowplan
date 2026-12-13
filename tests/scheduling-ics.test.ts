@@ -135,7 +135,7 @@ test("signed links: scope, meeting, nonce and end are bound; changes and other s
 test("free/busy: blocks merged and clipped; free slots on weekdays within working hours", () => {
   assert.deepEqual(mergeBlocks([[5, 10], [0, 3], [3, 4], [9, 12], [20, 30]], 1, 25), [[1, 4], [5, 12], [20, 25]]);
   const monday = localToMs("2026-12-07T00:00", "Europe/Berlin");
-  const busy = [[[localToMs("2026-12-07T08:00", "Europe/Berlin"), localToMs("2026-12-07T12:00", "Europe/Berlin")]]] as [number, number][][];
+  const busy: [number, number][][] = [[[localToMs("2026-12-07T08:00", "Europe/Berlin"), localToMs("2026-12-07T12:00", "Europe/Berlin")]]];
   const slots = freeSlots(busy, monday, monday + 7 * D, 60, "Europe/Berlin", { max: 3 });
   assert.deepEqual(slots.map((s) => msToLocal(s, "Europe/Berlin")), ["2026-12-07T12:00", "2026-12-07T12:30", "2026-12-07T13:00"]);
   const saturday = localToMs("2026-12-12T00:00", "Europe/Berlin");

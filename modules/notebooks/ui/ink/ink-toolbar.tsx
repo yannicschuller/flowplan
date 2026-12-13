@@ -7,7 +7,9 @@
 // the ruler has its button in the row. `page`: the page the
 // person looks at (the eraser's "clear page"; else the last one drawn on).
 // `children` go at the end (save, done, …).
-import { useEffect, useRef, useState } from "react";
+import { useEventListener } from "@/modules/ui/ui/browser-effects";
+import { swatchStyle } from "./panel-parts";
+import { useId, useRef, useState } from "react";
 import {
   ArrowArcLeft,
   ArrowArcRight,
@@ -46,35 +48,24 @@ export function InkToolbar({
   page?: string;
 }) {
   const t = useT();
+  const hintId = useId();
   const keyHints = useKeyboardHints();
   // The open panel: under the tool in hand, or under the gear.
   const [panel, setPanel] = useState<"tool" | "gear" | null>(null);
   const anchor = useRef<HTMLElement | null>(null);
   const opener = useRef<HTMLButtonElement | null>(null);
-  useEffect(() => {
-    if (!panel) return;
-    const close = (event: PointerEvent) => {
-      if (!anchor.current?.contains(event.target as Node)) setPanel(null);
-    };
-    // Escape closes the panel, not what the toolbar is in.
-    const key = (event: KeyboardEvent) => {
-      if (event.key !== "Escape") return;
-      event.stopPropagation();
-      setPanel(null);
-      opener.current?.focus();
-    };
-    document.addEventListener("pointerdown", close, true);
-    window.addEventListener("keydown", key, true);
-    return () => {
-      document.removeEventListener("pointerdown", close, true);
-      window.removeEventListener("keydown", key, true);
-    };
-  }, [panel]);
+  useEventListener(panel ? globalThis.document : null, "pointerdown", (event) => {
+    if (!(event.target instanceof Node) || !anchor.current?.contains(event.target)) setPanel(null);
+  }, true);
+  useEventListener(panel ? globalThis.window : null, "keydown", (event) => {
+    if (event.key !== "Escape") return;
+    event.stopPropagation();
+    setPanel(null);
+    opener.current?.focus();
+  }, true);
   // The tool panel follows the tool in hand (a favourite, keys, Pencil
   // double-tap) and closes for a tool without one.
-  useEffect(() => {
-    if (!PANEL_TOOLS.includes(editor.tool)) setPanel((p) => (p === "tool" ? null : p));
-  }, [editor.tool]);
+  if (panel === "tool" && !PANEL_TOOLS.includes(editor.tool)) setPanel(null);
   const panelFor = (align: "start" | "end") => (
     <InkPanel editor={editor} page={page || editor.lastPage.current} fromGear={panel === "gear"} align={align} onClose={() => (setPanel(null), opener.current?.focus())} />
   );
@@ -107,8 +98,7 @@ export function InkToolbar({
               role="radio"
               aria-checked={on}
               aria-label={label}
-              aria-haspopup={hasPanel ? "dialog" : undefined}
-              aria-expanded={hasPanel ? panel === "tool" : undefined}
+              aria-describedby={hasPanel ? hintId : undefined}
               title={label + toolKey(id) + (hasPanel ? ` – ${t("noch einmal tippen für Einstellungen", "tap again for settings")}` : "")}
               className={`${on ? "active" : ""}${hasPanel && panel === "tool" ? " is-open" : ""}`}
               onClick={(e) => {
@@ -130,6 +120,7 @@ export function InkToolbar({
               }}
             >
               {button}
+              <span hidden id={hintId}>{panel === "tool" ? t("Schließen", "Close") : t("noch einmal tippen für Einstellungen", "tap again for settings")}</span>
               {panel === "tool" && panelFor("start")}
             </span>
           ) : (
@@ -153,7 +144,7 @@ export function InkToolbar({
                 aria-checked={editor.style.color === c}
                 aria-label={t(`Farbe ${c}`, `Colour ${c}`)}
                 className={`ink-swatch${editor.style.color === c ? " active" : ""}`}
-                style={{ "--swatch": c } as React.CSSProperties}
+                style={swatchStyle(c)}
                 onClick={() => editor.setStyle({ color: c })}
               />
             ))}

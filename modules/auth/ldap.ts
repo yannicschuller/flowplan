@@ -27,6 +27,7 @@
 import { connect as netConnect, type Socket } from "node:net";
 import { connect as tlsConnect, type TLSSocket } from "node:tls";
 import { readFileSync } from "node:fs";
+import { z } from "zod";
 import { certificateProblem, hostnameProblem, tlsIdentity, tlsServername, tlsVerifyOff } from "@/modules/platform/tls-trust";
 import { ct } from "@/modules/platform/content-locale";
 
@@ -58,11 +59,14 @@ function integerBytes(value: number) {
   if (value < 0 && !(bytes[0] & 0x80)) bytes.unshift(0xff);
   return Buffer.from(bytes);
 }
+function isBerText(value: string | Buffer): value is string {
+  return z.util.getParsedType(value) === "string";
+}
 export const ber = {
   int: (value: number, tag = 0x02) => tlv(tag, integerBytes(value)),
   enumerated: (value: number) => tlv(0x0a, integerBytes(value)),
   bool: (value: boolean, tag = 0x01) => tlv(tag, Buffer.from([value ? 0xff : 0])),
-  str: (value: string | Buffer, tag = 0x04) => tlv(tag, typeof value === "string" ? Buffer.from(value, "utf8") : value),
+  str: (value: string | Buffer, tag = 0x04) => tlv(tag, isBerText(value) ? Buffer.from(value, "utf8") : value),
   seq: (tag: number, ...children: Buffer[]) => tlv(tag, Buffer.concat(children)),
 };
 
@@ -117,7 +121,7 @@ export function escapeFilterValue(value: string) {
 export function escapeDnValue(value: string) {
   let out = value.replace(/[\\",+;<>=\0]/g, (c) => (c === "\0" ? "\\00" : `\\${c}`));
   if (/^[ #]/.test(out)) out = `\\${out}`;
-  if (/ $/.test(out)) out = `${out.slice(0, -1)}\\ `;
+  if (out.endsWith(" ")) out = `${out.slice(0, -1)}\\ `;
   return out;
 }
 // The value of the first RDN of a DN ("cn=Team A,ou=groups" → "Team A"),
@@ -180,7 +184,7 @@ function extensibleItem(left: string, raw: string): LdapFilter {
   if (!attr && !rule) throw new LdapError("Extensible LDAP filter needs an attribute or a matching rule");
   const values = unescapeParts(raw);
   if (values.length > 1) throw new LdapError("No wildcard in an extensible LDAP filter");
-  return { type: "extensible", ...(attr ? { attr } : {}), ...(rule ? { rule } : {}), dnAttributes, value: values[0] };
+  return { type: "extensible", ...(!!attr && { attr }), ...(!!rule && { rule }), dnAttributes, value: values[0] };
 }
 // "\2a" escapes become bytes; "*" outside an escape splits substrings.
 function unescapeParts(raw: string) {
@@ -244,9 +248,9 @@ export function parseLdapFilter(input: string): LdapFilter {
           result = {
             type: "substrings",
             attr,
-            ...(initial.length ? { initial } : {}),
+            ...(!!initial.length && { initial }),
             any: parts.slice(1, -1).filter((p) => p.length),
-            ...(final.length ? { final } : {}),
+            ...(!!final.length && { final }),
           };
         }
       }
@@ -455,24 +459,24 @@ export function ldapTlsOptions(host: string, config: Pick<LdapConfig, "tlsCa" | 
 }
 
 type Pending = { onMessage: (op: Tlv) => void; fail: (e: Error) => void };
-const RESULT_NAMES: Record<number, string> = {
-  1: "operationsError",
-  2: "protocolError",
-  3: "timeLimitExceeded",
-  4: "sizeLimitExceeded",
-  7: "authMethodNotSupported",
-  8: "strongerAuthRequired",
-  11: "adminLimitExceeded",
-  13: "confidentialityRequired",
-  32: "noSuchObject",
-  34: "invalidDNSyntax",
-  48: "inappropriateAuthentication",
-  49: "invalidCredentials",
-  50: "insufficientAccessRights",
-  51: "busy",
-  52: "unavailable",
-  53: "unwillingToPerform",
-};
+const RESULT_NAMES = new Map<number, string>([
+  [1, "operationsError"],
+  [2, "protocolError"],
+  [3, "timeLimitExceeded"],
+  [4, "sizeLimitExceeded"],
+  [7, "authMethodNotSupported"],
+  [8, "strongerAuthRequired"],
+  [11, "adminLimitExceeded"],
+  [13, "confidentialityRequired"],
+  [32, "noSuchObject"],
+  [34, "invalidDNSyntax"],
+  [48, "inappropriateAuthentication"],
+  [49, "invalidCredentials"],
+  [50, "insufficientAccessRights"],
+  [51, "busy"],
+  [52, "unavailable"],
+  [53, "unwillingToPerform"],
+]);
 function ldapResult(op: Tlv) {
   const [code, , message] = children(op.value);
   return { code: readInt(code.value), message: message ? message.value.toString("utf8") : "" };
@@ -585,7 +589,7 @@ export class LdapConnection {
     await this.request<void>(ber.seq(0x77, ber.str("1.3.6.1.4.1.1466.20037", 0x80)), (op, done) => {
       if (op.tag !== 0x78) throw new LdapError("Unexpected answer to StartTLS");
       const result = ldapResult(op);
-      if (result.code !== 0) throw new LdapError(`StartTLS refused: ${result.message || RESULT_NAMES[result.code] || result.code}`, result.code);
+      if (result.code !== 0) throw new LdapError(`StartTLS refused: ${result.message || RESULT_NAMES.get(result.code) || result.code}`, result.code);
       done();
     });
     const plain = this.socket;
@@ -614,7 +618,7 @@ export class LdapConnection {
     await this.request<void>(ber.seq(0x60, ber.int(3), ber.str(dn), ber.str(password, 0x80)), (op, done) => {
       if (op.tag !== 0x61) throw new LdapError("Unexpected answer to bind");
       const result = ldapResult(op);
-      if (result.code !== 0) throw new LdapError(`LDAP bind failed: ${RESULT_NAMES[result.code] || result.code}`, result.code);
+      if (result.code !== 0) throw new LdapError(`LDAP bind failed: ${RESULT_NAMES.get(result.code) || result.code}`, result.code);
       done();
     });
   }
@@ -652,7 +656,7 @@ export class LdapConnection {
           const result = ldapResult(op);
           if (result.code === 0 || result.code === 4) done(entries);
           else if (result.code === 32) done([]);
-          else throw new LdapError(`LDAP search failed: ${RESULT_NAMES[result.code] || result.code}`, result.code);
+          else throw new LdapError(`LDAP search failed: ${RESULT_NAMES.get(result.code) || result.code}`, result.code);
         } else if (op.tag !== 0x73) throw new LdapError("Unexpected answer to search");
       },
     );
@@ -771,7 +775,7 @@ const USER_PLACEHOLDER = "{user}";
 // What an administrator should do about an error of the connection test
 // (#793), in the language of the request. Errors without a known cause keep
 // their technical text (certificate errors carry caHint already).
-export function ldapTestMessage(e: unknown, config: Pick<LdapConfig, "bindDn" | "bindPassword" | "baseDn">): string {
+export function ldapTestMessage(e: ErrorOptions["cause"], config: Pick<LdapConfig, "bindDn" | "bindPassword" | "baseDn">): string {
   const message = e instanceof Error ? e.message : "LDAP error";
   if (!(e instanceof LdapError)) return message;
   if (e.problem === "filter") {
@@ -789,8 +793,8 @@ export function ldapTestMessage(e: unknown, config: Pick<LdapConfig, "bindDn" | 
       : ct("LDAP_BIND_DN ist gesetzt, LDAP_BIND_PASSWORD aber leer.", "LDAP_BIND_DN is set but LDAP_BIND_PASSWORD is empty.");
   if (e.code === 7 || e.code === 8 || e.code === 13)
     return ct(
-      `Der Verzeichnisdienst verlangt eine verschlüsselte Verbindung (${RESULT_NAMES[e.code]}) – nutze ldaps:// in LDAP_URL oder LDAP_STARTTLS=true.`,
-      `The directory requires an encrypted connection (${RESULT_NAMES[e.code]}) – use ldaps:// in LDAP_URL or LDAP_STARTTLS=true.`,
+      `Der Verzeichnisdienst verlangt eine verschlüsselte Verbindung (${RESULT_NAMES.get(e.code)}) – nutze ldaps:// in LDAP_URL oder LDAP_STARTTLS=true.`,
+      `The directory requires an encrypted connection (${RESULT_NAMES.get(e.code)}) – use ldaps:// in LDAP_URL or LDAP_STARTTLS=true.`,
     );
   if (e.code === 50 || (e.code === 1 && !config.bindDn))
     return config.bindDn
@@ -804,8 +808,8 @@ export function ldapTestMessage(e: unknown, config: Pick<LdapConfig, "bindDn" | 
         );
   if (e.code === 4 || e.code === 11)
     return ct(
-      `Der Verzeichnisdienst begrenzt die Zahl der Treffer (${RESULT_NAMES[e.code]}) – grenze den Basis-DN ein oder erhöhe die Grenze für das Suchkonto.`,
-      `The directory limits the number of results (${RESULT_NAMES[e.code]}) – narrow the base DN or raise the limit for the search account.`,
+      `Der Verzeichnisdienst begrenzt die Zahl der Treffer (${RESULT_NAMES.get(e.code)}) – grenze den Basis-DN ein oder erhöhe die Grenze für das Suchkonto.`,
+      `The directory limits the number of results (${RESULT_NAMES.get(e.code)}) – narrow the base DN or raise the limit for the search account.`,
     );
   if (message === "LDAP_BASE_DN not found")
     return ct(

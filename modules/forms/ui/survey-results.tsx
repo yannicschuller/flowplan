@@ -21,6 +21,7 @@ export function SurveyResults({ survey, fields, rows }: { survey: Survey; fields
   const locale = useLocale();
   const tag = localeTag(locale);
   const data = surveyResults(survey, fields, rows);
+  const heat = (share: number): React.CSSProperties & { "--heat": number } => ({ "--heat": share });
   const pct = (share: number) => `${Math.round(share * 100)} %`;
   const num = (n: number | null) => (n === null ? "–" : n.toLocaleString(tag));
   const peak = Math.max(1, ...data.timeline.map(([, n]) => n));
@@ -130,7 +131,7 @@ export function SurveyResults({ survey, fields, rows }: { survey: Survey; fields
                     <tr key={row.label}>
                       <th scope="row" className={cn(CELL, "text-left font-medium")}>{row.label}</th>
                       {row.counts.map((n, i) => (
-                        <td key={i} className={cn(CELL, "bg-heat")} style={{ "--heat": n / total } as React.CSSProperties}>
+                        <td key={i} className={cn(CELL, "bg-heat")} style={heat(n / total)}>
                           {n}
                         </td>
                       ))}

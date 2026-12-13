@@ -52,7 +52,7 @@ export function tagFragmentAt(value: string, caret: number): TagFragment | null 
 
 // The query with the fragment replaced by the tag's token (quoted where the
 // name needs it) and one space after it; `caret` is just after that space.
-export function insertTagToken(value: string, fragment: TagFragment, name: string): { value: string; caret: number } {
+export function insertTagToken(value: string, fragment: TagFragment, name: string) {
   const token = `${fragment.exclude ? "-" : ""}${tagToken(name)}`;
   const after = value.slice(fragment.end);
   const head = value.slice(0, fragment.start) + token + " ";

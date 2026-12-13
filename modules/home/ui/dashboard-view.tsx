@@ -4,7 +4,9 @@
 // mode to add, configure, resize and reorder tiles (drag or menu); viewers
 // only read.
 import { displayDate } from "@/modules/shared/display-date";
-import { useEffect, useRef, useState } from "react";
+import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
+import { useCallback, useRef, useState } from "react";
+import { isNumber } from "@tiptap/core";
 import dynamic from "@/modules/ui/ui/lazy-view";
 import { ViewBoundary, loadView } from "@/modules/ui/ui/view-fallback";
 import { loadHost } from "@/modules/ui/host-slots";
@@ -23,7 +25,7 @@ import {
 } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { useMasonry } from "./use-masonry";
-import { Modal, PageIcon, api } from "@/modules/ui/ui/ui";
+import { Modal, PageIcon, api, friendlyError, reportError } from "@/modules/ui/ui/ui";
 import { Select } from "@/modules/ui/ui/select";
 import { ContextMenu, type ContextMenuItem } from "@/modules/ui/ui/context-menu";
 import { currentStreak, localDay } from "@/modules/journal/ui/journal-view";
@@ -87,7 +89,7 @@ export default function DashboardView({
   userId: string;
   members: MemberProfile[];
   pages: Page[];
-  onRefresh: () => Promise<unknown>;
+  onRefresh: () => Promise<void>;
   onError: (message: string) => void;
 }) {
   const t = useT();
@@ -98,8 +100,12 @@ export default function DashboardView({
     [dragged, setDragged] = useState<string | null>(null),
     [saving, setSaving] = useState(false);
   // The server's tiles win whenever they change (reload, someone else saved).
-  useEffect(() => setTiles(dashboard.tiles), [dashboard.tiles]);
-  const typeNames: Record<TileType, string> = {
+  const [sourceTiles, setSourceTiles] = useState(dashboard.tiles);
+  if (dashboard.tiles !== sourceTiles) {
+    setSourceTiles(dashboard.tiles);
+    setTiles(dashboard.tiles);
+  }
+  const typeNames = {
     view: t("Datenbankansicht", "Database view"),
     number: t("Kennzahl", "Metric"),
     chart: t("Diagramm", "Chart"),
@@ -107,13 +113,13 @@ export default function DashboardView({
     tasks: t("Meine fälligen Aufgaben", "My due tasks"),
     recent: t("Zuletzt geändert", "Recently changed"),
     text: t("Text", "Text"),
-  };
-  const sizeNames: Record<TileSize, string> = {
+  } satisfies Record<TileType, string>;
+  const sizeNames = {
     small: t("Klein", "Small"),
     medium: t("Mittel", "Medium"),
     large: t("Groß", "Large"),
     full: t("Volle Breite", "Full width"),
-  };
+  } satisfies Record<TileSize, string>;
   async function save(next: Tile[]) {
     const previous = tiles;
     setTiles(next);
@@ -123,7 +129,7 @@ export default function DashboardView({
       await onRefresh();
     } catch (error) {
       setTiles(previous);
-      onError((error as Error).message);
+      onError(error instanceof Error ? error.message : friendlyError(error));
     } finally {
       setSaving(false);
     }
@@ -133,7 +139,7 @@ export default function DashboardView({
     const next = [...tiles];
     const [tile] = next.splice(from, 1);
     next.splice(to, 0, tile);
-    void save(next);
+    save(next).catch(reportError);
   };
   const canEdit = editable && editing;
   // Short tiles next to a tall one fill the gap below them (#218).
@@ -181,7 +187,7 @@ export default function DashboardView({
           )}
         </div>
       )}
-      <div className={`dashboard-grid [display:grid] gap-fixed-14 [align-items:start]${canEdit ? " editing" : ""}`} ref={gridRef}>
+      <div className={`dashboard-grid display-grid gap-fixed-14 [align-items:start]${canEdit ? " editing" : ""}`} ref={gridRef}>
         {tiles.map((tile, index) => (
           <section
             key={tile.id}
@@ -252,14 +258,14 @@ export default function DashboardView({
                 icon: <ArrowsOutLineHorizontal size={16} />,
                 label: (menuTile.size === size ? "✓ " : "") + sizeNames[size],
                 disabled: menuTile.size === size,
-                run: () => void save(tiles.map((x) => (x.id === menuTile.id ? { ...x, size } : x))),
+                run: () => save(tiles.map((x) => (x.id === menuTile.id ? { ...x, size } : x))).catch(reportError),
               }),
             ),
             "separator",
             { icon: <ArrowUp size={16} />, label: t("Nach vorne", "Move earlier"), disabled: menuIndex <= 0, run: () => move(menuIndex, menuIndex - 1) },
             { icon: <ArrowDown size={16} />, label: t("Nach hinten", "Move later"), disabled: menuIndex >= tiles.length - 1, run: () => move(menuIndex, menuIndex + 1) },
             "separator",
-            { icon: <Trash size={16} />, label: t("Entfernen", "Remove"), danger: true, run: () => void save(tiles.filter((x) => x.id !== menuTile.id)) },
+            { icon: <Trash size={16} />, label: t("Entfernen", "Remove"), danger: true, run: () => save(tiles.filter((x) => x.id !== menuTile.id)).catch(reportError) },
           ]}
         />
       )}
@@ -274,7 +280,7 @@ export default function DashboardView({
           onSave={(tile) => {
             setConfiguring(null);
             const exists = tiles.some((x) => x.id === tile.id);
-            void save(exists ? tiles.map((x) => (x.id === tile.id ? tile : x)) : [...tiles, tile]);
+            save(exists ? tiles.map((x) => (x.id === tile.id ? tile : x)) : [...tiles, tile]).catch(reportError);
           }}
         />
       )}
@@ -339,14 +345,14 @@ function TileBody({
               </small>
             </>
           )}
-          <small className="dashboard-muted">{[data.source, data.view as string, data.field].filter(Boolean).join(" · ")}</small>
+          <small className="dashboard-muted">{[data.source, data.view, data.field].filter(Boolean).join(" · ")}</small>
         </div>
       );
     case "chart":
-      return data.view && data.fields && data.rows ? (
+      return data.view && data.view instanceof Object && data.fields && data.rows ? (
         <div className="dashboard-chart">
           <DatabaseChart
-            view={data.view as View}
+            view={data.view}
             version={0}
             fields={data.fields}
             rows={data.rows}
@@ -410,7 +416,7 @@ function TileBody({
         </>
       );
     case "view":
-      return <ViewTile tile={tile} data={data} userId={userId} members={members} pages={pages} onError={onError} />;
+      return <ViewTile key={tile.source} tile={tile} data={data} userId={userId} members={members} pages={pages} onError={onError} />;
   }
 }
 
@@ -470,23 +476,22 @@ function ViewTile({
   const t = useT();
   const [source, setSource] = useState<(DatabaseData & { page: Page; role: Role }) | null>(null),
     [failed, setFailed] = useState(false);
-  const alive = useRef(true);
-  async function load() {
+  const active = useRef<AbortSignal | null>(null);
+  const load = useCallback(async (signal: AbortSignal) => {
+    active.current = signal;
+    const next = await api<DatabaseData & { page: Page; role: Role }>(`/api/pages/${tile.source}`, undefined, {}, signal);
+    if (!signal.aborted) setSource(next);
+  }, [tile.source]);
+  useAbortableTask(load, { onError: () => setFailed(true) });
+  async function refresh() {
+    const signal = active.current;
+    if (!signal || signal.aborted) return;
     try {
-      const next = await api<DatabaseData & { page: Page; role: Role }>(`/api/pages/${tile.source}`);
-      if (alive.current) setSource(next);
+      await load(signal);
     } catch {
-      if (alive.current) setFailed(true);
+      if (!signal.aborted) setFailed(true);
     }
   }
-  useEffect(() => {
-    alive.current = true;
-    void load();
-    return () => {
-      alive.current = false;
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tile.source]);
   if (failed || !data.available) return <Unavailable />;
   if (!source || !source.database) return <p className="dashboard-muted">{t("Ansicht wird geöffnet …", "Opening view …")}</p>;
   const chosen = source.database.views.filter((v) => v.id === (data.view || tile.view) && v.type !== "form");
@@ -505,15 +510,24 @@ function ViewTile({
         allowFieldChanges={false}
         mutate={async (body) => {
           const result = await api("/api/command", body);
-          await load();
+          await refresh();
           return result;
         }}
-        onRefresh={load}
+        onRefresh={refresh}
         onError={onError}
       />
     </div>
   );
 }
+
+type ChartTile = Extract<Tile, { type: "chart" }>;
+type TileDraft = Pick<Tile, "id" | "size" | "title" | "type"> & Omit<ChartTile, "type"> & {
+  field: string;
+  target: number | null;
+  interactive: boolean;
+  limit: number;
+  text: string;
+};
 
 function TileEditor({
   initial,
@@ -534,7 +548,7 @@ function TileEditor({
 }) {
   const t = useT();
   // One flat draft for every type; only the fields of the chosen type are kept.
-  const [draft, setDraft] = useState<Record<string, unknown>>({
+  const [draft, setDraft] = useState<TileDraft>({
     source: "",
     view: "",
     aggregate: "count",
@@ -548,18 +562,18 @@ function TileEditor({
     text: "",
     ...initial,
   });
-  const set = (patch: Record<string, unknown>) => setDraft((d) => ({ ...d, ...patch }));
-  const type = draft.type as TileType;
+  const set = (patch: Partial<TileDraft>) => setDraft((d) => ({ ...d, ...patch }));
+  const type = draft.type;
   const database = sources.databases.find((d) => d.id === draft.source);
-  const numberFields = (database?.fields || []).filter((f) => chartNumberField(f as Field));
-  const groupFields = (database?.fields || []).filter((f) => chartGroupField(f as Field));
+  const numberFields = (database?.fields || []).filter((f) => chartNumberField(f));
+  const groupFields = (database?.fields || []).filter((f) => chartGroupField(f));
   const needsDatabase = type === "view" || type === "number" || type === "chart";
   const ready =
     (needsDatabase ? !!database : true) &&
     (type !== "journal" || sources.journals.some((j) => j.id === draft.source)) &&
     (type !== "number" || draft.aggregate === "count" || !!draft.field);
   function build(): Tile {
-    const base = { id: String(draft.id), size: draft.size as TileSize, title: String(draft.title || "").slice(0, 120) };
+    const base = { id: String(draft.id), size: draft.size, title: String(draft.title || "").slice(0, 120) };
     switch (type) {
       case "view":
         return { ...base, type, source: String(draft.source), view: String(draft.view), interactive: !!draft.interactive };
@@ -569,9 +583,9 @@ function TileEditor({
           type,
           source: String(draft.source),
           view: String(draft.view),
-          aggregate: draft.aggregate as "count",
+          aggregate: draft.aggregate,
           field: draft.aggregate === "count" ? "" : String(draft.field),
-          target: typeof draft.target === "number" && Number.isFinite(draft.target) ? draft.target : null,
+          target: Number.isFinite(draft.target) ? draft.target : null,
         };
       case "chart":
         return {
@@ -579,9 +593,9 @@ function TileEditor({
           type,
           source: String(draft.source),
           view: String(draft.view),
-          kind: draft.kind as "bar",
+          kind: draft.kind,
           xField: String(draft.xField),
-          aggregate: draft.aggregate as "count",
+          aggregate: draft.aggregate,
           yField: draft.aggregate === "count" ? "" : String(draft.yField),
         };
       case "journal":
@@ -594,7 +608,7 @@ function TileEditor({
         return { ...base, type, text: String(draft.text || "") };
     }
   }
-  const aggregates: [string, string][] = [
+  const aggregates: [ChartTile["aggregate"], string][] = [
     ["count", t("Anzahl Einträge", "Number of records")],
     ["sum", t("Summe", "Sum")],
     ["average", t("Mittelwert", "Average")],
@@ -612,7 +626,10 @@ function TileEditor({
       >
         <label>
           {t("Art", "Type")}
-          <Select value={type} onChange={(e) => set({ type: e.target.value, source: "", view: "", field: "", xField: "", yField: "" })}>
+          <Select value={type} onChange={(e) => {
+            const selected = tileTypes.find((value) => value === e.target.value);
+            if (selected) set({ type: selected, source: "", view: "", field: "", xField: "", yField: "" });
+          }}>
             {tileTypes.map((kind) => (
               <option key={kind} value={kind}>
                 {typeNames[kind]}
@@ -626,7 +643,10 @@ function TileEditor({
         </label>
         <label>
           {t("Größe", "Size")}
-          <Select value={String(draft.size)} onChange={(e) => set({ size: e.target.value })}>
+          <Select value={String(draft.size)} onChange={(e) => {
+            const size = tileSizes.find((value) => value === e.target.value);
+            if (size) set({ size });
+          }}>
             {tileSizes.map((size) => (
               <option key={size} value={size}>
                 {sizeNames[size]}
@@ -677,7 +697,10 @@ function TileEditor({
               <>
                 <label>
                   {t("Diagrammart", "Chart type")}
-                  <Select value={String(draft.kind)} onChange={(e) => set({ kind: e.target.value })}>
+                  <Select value={String(draft.kind)} onChange={(e) => {
+                    const kind = e.target.value;
+                    if (kind === "bar" || kind === "horizontal" || kind === "line" || kind === "donut") set({ kind });
+                  }}>
                     <option value="bar">{t("Säulen", "Columns")}</option>
                     <option value="horizontal">{t("Balken", "Bars")}</option>
                     <option value="line">{t("Linie", "Line")}</option>
@@ -699,7 +722,10 @@ function TileEditor({
             )}
             <label>
               {t("Wert", "Value")}
-              <Select value={String(draft.aggregate)} onChange={(e) => set({ aggregate: e.target.value })}>
+              <Select value={String(draft.aggregate)} onChange={(e) => {
+                const aggregate = aggregates.find(([value]) => value === e.target.value)?.[0];
+                if (aggregate) set({ aggregate });
+              }}>
                 {aggregates.map(([value, label]) => (
                   <option key={value} value={value} disabled={value !== "count" && !numberFields.length}>
                     {label}
@@ -729,7 +755,7 @@ function TileEditor({
                 <input
                   type="number"
                   step="any"
-                  value={typeof draft.target === "number" ? draft.target : ""}
+                  value={isNumber(draft.target) ? draft.target : ""}
                   onChange={(e) => set({ target: e.target.value === "" ? null : Number(e.target.value) })}
                 />
               </label>

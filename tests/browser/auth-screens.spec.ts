@@ -275,7 +275,7 @@ test("a publication's own accent stays readable in light and dark", async ({ pag
   test.skip(info.project.name !== "desktop", "Once is enough.");
   test.setTimeout(120_000);
   await page.request.post("/api/auth/demo", { headers: { origin } });
-  const command = async (data: Record<string, unknown>) => {
+  const command = async <Input extends { action: string }>(data: Input) => {
     const r = await page.request.post("/api/command", { headers: { origin }, data });
     expect(r.ok(), await r.text()).toBe(true);
     return r.json();

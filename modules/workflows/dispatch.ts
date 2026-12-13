@@ -12,19 +12,20 @@ import { workflowTriggersTable } from "@/modules/platform/db-schema/workflow-tri
 import { workflowsTable } from "@/modules/platform/db-schema/workflows";
 import { workflowEventsTable } from "./db-schema/workflow-events";
 import { workflowVersionsTable } from "./db-schema/workflow-versions";
-import type { Identity, Page } from "@/modules/shared/types";
+import type { Identity, Page, Row } from "@/modules/shared/types";
 import { RECORD_TRIGGERS } from "./catalog";
 import { currentRun } from "./context";
 import { startInlineRun, startLiveRun, type WorkflowRow } from "./engine";
 import { graphOf } from "./graph-store";
-import { workflowListeners } from "./events";
+import { isWorkflowText } from "./nodes/data";
+import { workflowListeners, type EmitInput } from "./events";
 import { parseGraph, type WorkflowGraph } from "./graph";
 import { recordEventKinds, type RecordEventKind } from "./hooks";
 import { noteWorkflow } from "./monitoring";
 import { triggerMatches, type WorkflowEvent } from "./nodes/triggers";
 
 const EVENT_LEASE_MS = 2 * 60_000;
-type Cells = Record<string, unknown>;
+type Cells = Row["cells"];
 
 // Own changes do not trigger the own workflow (unless asked to).
 const ownChange = (originPage: string | null | undefined, workflowPage: string, graph: WorkflowGraph) =>
@@ -68,12 +69,12 @@ async function dispatchOne(event: WorkflowEvent) {
       .where(and(eq(e.id, event.id), isNull(e.dispatched_at))),
   );
   if (!mine) return false;
-  const payload = JSON.parse(event.payload || "{}") as Record<string, unknown>;
+  const payload: NonNullable<EmitInput["payload"]> = JSON.parse(event.payload || "{}");
   // Schedules, dates and manual starts are aimed at one trigger.
   const tr = workflowTriggersTable;
   const columns = { page_id: tr.page_id, node_id: tr.node_id, version_id: tr.version_id, kind: tr.kind, config: tr.config };
   const triggers: TriggerRow[] =
-    typeof payload.workflow === "string" && typeof payload.node === "string"
+    isWorkflowText(payload.workflow) && isWorkflowText(payload.node)
       ? await orm
           .select(columns)
           .from(tr)
@@ -98,8 +99,10 @@ async function dispatchOne(event: WorkflowEvent) {
     if (ownChange(originPage, t.page_id, graph)) continue;
     try {
       await inSavepoint(async () => {
-        const runner = workflow.runner_id ? ({ id: workflow.runner_id } as never) : null;
-        if (!(await triggerMatches(node.type, node.config, event, payload, runner))) return;
+        const mentionRunner = node.type === "trigger.mention" && node.config.who === "me";
+        if (mentionRunner && payload.userId !== (workflow.runner_id || undefined)) return;
+        const config = mentionRunner ? { ...node.config, who: "any" } : node.config;
+        if (!(await triggerMatches(node.type, config, event, payload, null))) return;
         await startLiveRun({ workflow, page, graph, node, event, payload });
       });
     } catch (error) {
@@ -150,7 +153,7 @@ export async function runInlineWorkflows(input: { page: Page; rowId: string; act
       origin_run_id: origin?.runId ?? null,
       depth: origin ? origin.depth + 1 : 0,
     };
-    const payload = { before: input.before || {}, after: input.after || {}, changed: Object.keys({ ...(input.before || {}), ...(input.after || {}) }), via: input.event === "form" ? "form" : "app" };
+    const payload = { before: input.before || {}, after: input.after || {}, changed: Object.keys({ ...input.before, ...input.after }), via: input.event === "form" ? "form" : "app" };
     if (!(await triggerMatches(node.type, node.config, event, payload, null))) continue;
     if (await startInlineRun({ trigger: t, graph, node, event, payload, actor: input.actor, record: input })) started++;
   }

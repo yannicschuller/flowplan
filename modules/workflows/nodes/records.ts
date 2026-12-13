@@ -4,8 +4,10 @@
 // versions, webhooks and the immediate parts of other rules apply as for a
 // click in the browser. In the immediate part (and for the database rules)
 // writes on the triggering record are collected (modules/workflows/inline.ts).
+import { errorMessage } from "@/modules/platform/error-message";
+import { z } from "zod";
 import { and, eq } from "drizzle-orm";
-import { all, one } from "@/modules/platform/db";
+import { all } from "@/modules/platform/db";
 import { changes, orm } from "@/modules/platform/orm";
 import { rowsTable } from "@/modules/platform/db-schema/rows";
 import { automationRunsTable } from "../db-schema/automation-runs";
@@ -19,23 +21,26 @@ import { computedCells } from "@/modules/database-model/database";
 import { matches } from "@/modules/database-model/database-filters";
 import { isFormattedText } from "@/modules/shared/inline-markdown";
 import { cellText } from "@/modules/shared/cell-text";
-import type { ApplyMode } from "@/modules/database-model/record-placeholders";
-import type { Field, Filter, Identity, Page, Row } from "@/modules/shared/types";
-import type { WorkflowCondition, WorkflowConditionGroup } from "../catalog";
+import { APPLY_MODES } from "@/modules/shared/apply-modes";
+import type { Field, FilterNode, Page, Row } from "@/modules/shared/types";
+import { conditionGroupSchema, type WorkflowConditionGroup } from "../catalog";
 import { hasPlaceholders, isEmpty, renderCompare, renderValue } from "../placeholders";
 import { coerceToField, compareNumberText } from "../values";
 import { dateOnly } from "@/modules/shared/date-values";
 import { personCell, personIds } from "@/modules/database-model/person-values";
-import { databaseFields, recordValue, refId } from "./data";
+import { databaseFields, isNumericCell, isWorkflowText, recordValue, refId } from "./data";
 import { dryRun, SAMPLE_RECORD, SAMPLE_TEXT, StepError, type NodeImpl, type NodeRun } from "./types";
 import { clearedRequired, requiredMessage } from "@/modules/database-model/field-required";
-import { registeredCommandRunner } from "@/modules/platform/command-runner";
+import { registeredCommandRunner, type CommandRunner } from "@/modules/platform/command-runner";
 
-type Cells = Record<string, unknown>;
+const withStatus = z.object({ status: z.number() });
+type Cells = Row["cells"];
+const createdRecord = z.object({ id: z.string() });
+const recordTemplateOptions = z.object({ template: z.string(), mode: z.enum(APPLY_MODES) });
 const today = () => new Date().toISOString().slice(0, 10);
 
 // The special values of the database rules, valid in workflows too.
-function specialValue(v: unknown, field: Field, ctx: NodeRun, createdBy: string | null): { value: unknown } | null {
+function specialValue(v: Cells[string], field: Field, ctx: NodeRun, createdBy: string | null): { value: string | null | false | string[] } | null {
   if (v === "@today") return { value: today() };
   if (v === "@now") return { value: new Date().toISOString().slice(0, 16) + "Z" };
   if (v === "@actor") return { value: ctx.actor?.id ?? null };
@@ -47,27 +52,28 @@ function specialValue(v: unknown, field: Field, ctx: NodeRun, createdBy: string 
 // The cell value of one configured value: special values, placeholders
 // (typed when the whole value is one), fixed values. Database rules keep
 // their values exactly as stored.
-function cellValue(raw: unknown, field: Field, ctx: NodeRun, createdBy: string | null): unknown {
+function cellValue(raw: Cells[string], field: Field, ctx: NodeRun, createdBy: string | null): Cells[string] {
   const special = specialValue(raw, field, ctx, createdBy);
   if (special) return special.value;
-  if (ctx.legacy && !(typeof raw === "string" && hasPlaceholders(raw))) return raw;
-  if (typeof raw === "string") {
+  if (ctx.legacy && !(isWorkflowText(raw) && hasPlaceholders(raw))) return raw;
+  if (isWorkflowText(raw)) {
     if (!hasPlaceholders(raw) && ["text", "url", "email", "phone"].includes(field.type)) return raw.replace(/\\\{\{/g, "{{").replace(/\\\\/g, "\\");
     try {
       return coerceToField(renderValue(raw, ctx.scope), field, ctx.scope.locale, ctx.scope.timeZone);
     } catch (e) {
-      throw new StepError((e as Error).message, "validation");
+      throw new StepError(errorMessage(e) || "Unknown error", "validation");
     }
   }
   try {
-    return raw === null || typeof raw === "boolean" || typeof raw === "number" || Array.isArray(raw) ? coerceToField(raw, field, ctx.scope.locale, ctx.scope.timeZone) : raw;
+    return raw === null || raw === true || raw === false || isNumericCell(raw) || Array.isArray(raw) ? coerceToField(raw, field, ctx.scope.locale, ctx.scope.timeZone) : raw;
   } catch (e) {
-    throw new StepError((e as Error).message, "validation");
+    throw new StepError(errorMessage(e) || "Unknown error", "validation");
   }
 }
-async function cellsFor(values: Record<string, unknown>, fields: Field[], ctx: NodeRun, createdBy: string | null) {
+async function cellsFor(values: NodeRun["config"]["values"], fields: Field[], ctx: NodeRun, createdBy: string | null) {
   const out: Cells = {};
-  for (const [fieldId, raw] of Object.entries(values || {})) {
+  const entries: [string, Cells[string]][] = Object.entries(values || {});
+  for (const [fieldId, raw] of entries) {
     const field = fields.find((f) => f.id === fieldId);
     if (!field) {
       // Deleted after activation: left out, with a warning (§7.1).
@@ -89,10 +95,14 @@ async function cellsFor(values: Record<string, unknown>, fields: Field[], ctx: N
   return out;
 }
 
-export async function databasePage(ctx: NodeRun, databaseId: string, write: boolean): Promise<Page> {
+export async function databasePage(ctx: NodeRun, databaseId: NodeRun["config"]["database"], write: boolean): Promise<Page> {
   if (!ctx.runner) throw new StepError("Keine ausführende Person.", "permission");
+  if (!isWorkflowText(databaseId)) {
+    if ((z.util.isObject(databaseId) || Array.isArray(databaseId)) && Object.keys(databaseId).length) throw new StepError("Invalid workflow reference", "permission");
+    throw new StepError("Seite nicht gefunden.", "validation");
+  }
   const page = await requirePage(ctx.runner, databaseId, write).catch((e) => {
-    throw new StepError((e as Error).message, (e as { status?: number }).status === 404 ? "validation" : "permission");
+    throw new StepError(errorMessage(e) || "Unknown error", withStatus.safeParse(e).data?.status === 404 ? "validation" : "permission");
   });
   if (page.kind !== "database") throw new StepError("Keine Datenbank.", "validation");
   // Only the workflow's own workspace (see targetPage in ./pages.ts): a
@@ -121,30 +131,30 @@ export async function requireRecordWrite(ctx: NodeRun, page: Page, rowId: string
     await assertRowAccess(ctx.runner!, page, access, true);
     await assertFieldsWritable(ctx.runner!, page, fields, keys);
   } catch (e) {
-    throw new StepError((e as Error).message, (e as { status?: number }).status === 404 ? "validation" : "permission");
+    throw new StepError(errorMessage(e) || "Unknown error", withStatus.safeParse(e).data?.status === 404 ? "validation" : "permission");
   }
 }
 // The record a node acts on: the triggering one, or a placeholder/id.
-export async function targetRecord(ctx: NodeRun, ref: unknown) {
-  const raw = typeof ref === "string" && ref.trim() ? renderValue(ref, ctx.scope) : null;
+export async function targetRecord(ctx: NodeRun, ref: NodeRun["config"]["record"]) {
+  const raw = isWorkflowText(ref) && ref.trim() ? renderValue(ref, ctx.scope) : null;
   const rowId = raw === null ? ctx.trigger.rowId : refId(raw);
   if (!rowId) throw new StepError(raw === null ? "Kein auslösender Eintrag." : "Kein Eintrag angegeben.", "validation");
   if (rowId === SAMPLE_TEXT) throw new StepError(SAMPLE_RECORD, "validation");
   const r = rowsTable;
-  const [row] = (await orm
+  const [row] = await orm
     .select({ id: r.id, page_id: r.page_id, version: r.version, cells: r.cells, created_by: r.created_by })
     .from(r)
     .where(eq(r.id, rowId))
-    .limit(1)) as { id: string; page_id: string; version: number; cells: string; created_by: string | null }[];
+    .limit(1);
   if (!row) throw new StepError("Den Eintrag gibt es nicht (mehr).", "validation");
   return row;
 }
 // Who a write on the triggering record counts as in the status log.
 const setter = (ctx: NodeRun) => (ctx.legacy ? ctx.legacy.createdBy : ctx.runner?.id ?? null);
-const isTriggerRecord = (ctx: NodeRun, ref: unknown) => !(typeof ref === "string" && ref.trim()) && !!ctx.inline && ctx.inline.rowId === ctx.trigger.rowId;
+const isTriggerRecord = (ctx: NodeRun, ref: NodeRun["config"]["record"]) => !(isWorkflowText(ref) && ref.trim()) && !!ctx.inline && ctx.inline.rowId === ctx.trigger.rowId;
 
 export const recordUpdate: NodeImpl = async (ctx) => {
-  const c = ctx.config as { record?: string; values: Record<string, unknown>; onlyEmpty?: boolean };
+  const c = ctx.config;
   // The immediate part: collected on the triggering record, written once.
   if (isTriggerRecord(ctx, c.record)) {
     const batch = ctx.inline!;
@@ -168,7 +178,7 @@ export const recordUpdate: NodeImpl = async (ctx) => {
   const row = await targetRecord(ctx, c.record);
   const page = await databasePage(ctx, row.page_id, true);
   const fields = await databaseFields(page.id);
-  const current = JSON.parse(row.cells) as Cells;
+  const current: Cells = JSON.parse(row.cells);
   let patch = await cellsFor(c.values, fields, ctx, row.created_by);
   // Before anything of the record is read: `before` and "only empty" see
   // only properties the runner may write (and so read).
@@ -181,39 +191,40 @@ export const recordUpdate: NodeImpl = async (ctx) => {
 };
 
 // A command as the run's person, inside the step's transaction.
-export async function asCommand(ctx: NodeRun, body: Record<string, unknown>) {
+export async function asCommand(ctx: NodeRun, body: Parameters<CommandRunner>[1]) {
   if (!ctx.runner) throw new StepError("Keine ausführende Person.", "permission");
   try {
     return await registeredCommandRunner()(ctx.runner, body, true);
   } catch (e) {
-    const status = (e as { status?: number }).status;
-    if (status === 403 || status === 423) throw new StepError((e as Error).message, "permission");
-    if (status && status < 500) throw new StepError((e as Error).message, "validation");
+    const status = withStatus.safeParse(e).data?.status;
+    if (status === 403 || status === 423) throw new StepError(errorMessage(e) || "Unknown error", "permission");
+    if (status && status < 500) throw new StepError(errorMessage(e) || "Unknown error", "validation");
     throw e;
   }
 }
 
 export const recordCreate: NodeImpl = async (ctx) => {
-  const c = ctx.config as { database: string; values: Record<string, unknown>; template?: string };
+  const c = ctx.config;
   // A scheduled database rule: its old way, for its creator (modules/workflows/automations.ts).
   if (ctx.legacy) return await legacyCreate(ctx);
   const page = await databasePage(ctx, c.database, true);
   const fields = await databaseFields(page.id);
   const cells = await cellsFor(c.values, fields, ctx, ctx.runner?.id ?? null);
   if (dryRun(ctx)) return { port: "out", output: { wouldCreate: { database: page.id, cells, template: c.template || null } } };
-  const created = (await asCommand(ctx, { action: "row.create", pageId: page.id, cells, ...(c.template ? { templateId: c.template } : {}), timeZone: ctx.scope.timeZone })) as { id: string };
+  const created = createdRecord.parse(await asCommand(ctx, { action: "row.create", pageId: page.id, cells, ...(!!c.template && { templateId: c.template }), timeZone: ctx.scope.timeZone }));
   return { port: "out", output: { record: await recordValue(ctx.runner, created.id) } };
 };
 
 export const recordTemplate: NodeImpl = async (ctx) => {
-  const c = ctx.config as { record?: string; template: string; mode: ApplyMode };
+  const c = ctx.config;
   if (isTriggerRecord(ctx, c.record)) {
     const batch = ctx.inline!;
     if (!ctx.legacy && ctx.runner) await requireRecordWrite(ctx, batch.databasePage, batch.rowId, batch.fields, []);
+    const { template, mode } = recordTemplateOptions.parse(c);
     batch.templates.push({
       key: ctx.legacy ? ctx.legacy.ruleId : `wf:${ctx.run.pageId}:${ctx.node.id}`,
-      template: c.template,
-      mode: c.mode,
+      template,
+      mode,
       label: ctx.legacy ? ctx.legacy.ruleName || "Automation" : ctx.workflowPage?.title || "Workflow",
       by: setter(ctx),
     });
@@ -227,7 +238,7 @@ export const recordTemplate: NodeImpl = async (ctx) => {
   const fresh = await changes(
     orm
       .insert(automationRunsTable)
-      .values({ automation_id: `wf:${ctx.run.pageId}:${ctx.node.id}`, row_id: row.id, key: `template:${c.template}`, at: Date.now() })
+      .values({ automation_id: `wf:${ctx.run.pageId}:${ctx.node.id}`, row_id: row.id, key: `template:${String(c.template)}`, at: Date.now() })
       .onConflictDoNothing(),
   );
   if (fresh) await asCommand(ctx, { action: "row.template.apply", pageId: page.id, rowId: row.id, templateId: c.template, mode: c.mode });
@@ -242,51 +253,53 @@ export { applyTemplateOnce } from "../apply-template-once";
 // Find: conditions on the database's properties (`left` names a property
 // id), values with placeholders; only records the person may see.
 export const recordFind: NodeImpl = async (ctx) => {
-  const c = ctx.config as { database: string; filter: WorkflowConditionGroup; sort?: { field: string; direction: "asc" | "desc" }; limit: number };
+  const c = ctx.config;
   const page = await databasePage(ctx, c.database, false);
   const fields = await databaseFields(page.id);
   // raw: a whole-row read of the records (Row), as other modules read them
-  const raws = (await all<Row & { cells: string }>("SELECT * FROM rows WHERE page_id=?", page.id)).map((r) => ({ ...r, cells: JSON.parse(r.cells) as Cells }));
+  const raws = (await all<Omit<Row, "cells"> & { cells: string }>("SELECT * FROM rows WHERE page_id=?", page.id)).map((r): Row => ({ ...r, cells: JSON.parse(r.cells) }));
   const visible = await visibleRows(ctx.runner!, page, raws);
   const now = new Date();
   const test = (cells: Cells, g: WorkflowConditionGroup): boolean => {
     const results = g.rules.map((rule) => {
       if (rule.kind === "group") return test(cells, rule);
-      const cond = rule as WorkflowCondition;
+      const cond = rule;
       const field = fields.find((f) => f.id === cond.left.trim());
       if (!field) return false;
-      const filter = {
+      const filter: FilterNode = {
         kind: "condition",
         field: field.id,
         op: cond.op,
         value: compareNumberText(cond.op, renderCompare(cond.value || "", ctx.scope)),
-        ...(cond.values ? { values: cond.values.map((v) => renderCompare(v, ctx.scope)) } : {}),
-        ...(cond.to !== undefined ? { to: compareNumberText(cond.op, renderCompare(cond.to, ctx.scope)) } : {}),
-        ...(cond.timeZone || ["in_relative", "not_in_relative"].includes(cond.op) ? { timeZone: cond.timeZone || ctx.scope.timeZone } : {}),
-        ...(cond.days !== undefined ? { days: cond.days } : {}),
-      } as Filter;
+        ...(!!cond.values && { values: cond.values.map((v) => renderCompare(v, ctx.scope)) }),
+        ...(cond.to !== undefined && { to: compareNumberText(cond.op, renderCompare(cond.to, ctx.scope)) }),
+        ...(!!(cond.timeZone || ["in_relative", "not_in_relative"].includes(cond.op)) && { timeZone: cond.timeZone || ctx.scope.timeZone }),
+        ...(cond.days !== undefined && { days: cond.days }),
+      };
       return matches(cells, filter, field, now, isFormattedText(field, fields));
     });
     if (!results.length) return true;
     return g.join === "or" ? results.some(Boolean) : results.every(Boolean);
   };
   const computed = visible.map((r) => {
-    const row = r as unknown as Row;
+    const row: Row = r;
     return { row, cells: computedCells(row, fields) };
   });
-  let found = computed.filter((r) => test(r.cells, c.filter || { kind: "group", join: "and", rules: [] }));
-  if (c.sort) {
-    const f = fields.find((x) => x.id === c.sort!.field);
-    const dir = c.sort.direction === "desc" ? -1 : 1;
+  const filter = conditionGroupSchema.parse(c.filter || {});
+  let found = computed.filter((r) => test(r.cells, filter));
+  const sort = c.sort;
+  if (z.util.isObject(sort)) {
+    const f = fields.find((x) => x.id === sort.field);
+    const dir = sort.direction === "desc" ? -1 : 1;
     if (f)
       found = found.sort((a, b) => {
         const x = a.cells[f.id],
           y = b.cells[f.id];
-        if (typeof x === "number" && typeof y === "number") return (x - y) * dir;
+        if (isNumericCell(x) && isNumericCell(y)) return (x - y) * dir;
         return cellText(x).localeCompare(cellText(y)) * dir;
       });
   }
   const records = [];
-  for (const r of found.slice(0, Math.min(100, c.limit || 10))) records.push(await recordValue(ctx.runner, r.row.id));
+  for (const r of found.slice(0, Math.min(100, Number(c.limit || 10)))) records.push(await recordValue(ctx.runner, r.row.id));
   return { port: "out", output: { records, first: records[0] ?? null, count: found.length } };
 };

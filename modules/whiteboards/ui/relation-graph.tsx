@@ -5,10 +5,13 @@
 // connectors in a frame named after the start record. The frame remembers
 // the choice: "Aktualisieren" adds what is new, "Neu anordnen" lays the
 // whole graph out again. The walk and layout are modules/whiteboards/whiteboard-relation-graph.ts.
-import { useEffect, useMemo, useState } from "react";
+import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
+import type { Row } from "@/modules/shared/record-types";
+import { errorText } from "@/modules/platform/error-message";
+import { useCallback, useMemo, useRef, useState } from "react";
 import { ArrowsClockwise, PencilSimple, TreeStructure } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
-import { Modal, api } from "@/modules/ui/ui/ui";
+import { Modal, api, reportError } from "@/modules/ui/ui/ui";
 import { Select } from "@/modules/ui/ui/select";
 import { showToast } from "@/modules/ui/ui/toast";
 import { connectorPoint, type WhiteboardItem } from "@/modules/whiteboards/whiteboard-model";
@@ -50,7 +53,7 @@ async function insertGraph(board: BoardApi, spec: RelationGraphSpec, t: T) {
   board.fit(placed);
   showToast({
     text: t(`Diagramm eingefügt: ${graph.nodes.length} Einträge, ${graph.edges.length} Verbindungen`, `Diagram inserted: ${graph.nodes.length} records, ${graph.edges.length} links`),
-    ...(graph.truncated ? { detail: tooMany(t, graph.limit), duration: 9000 } : {}),
+    ...(graph.truncated && { detail: tooMany(t, graph.limit), duration: 9000 }),
   });
 }
 
@@ -63,7 +66,7 @@ export async function rerunRelationGraph(board: BoardApi, frame: WhiteboardItem,
   try {
     graph = await api<GraphAnswer>(url(board, graphQuery(spec)));
   } catch (e) {
-    return board.onError((e as Error).message);
+    return board.onError(errorText(e));
   }
   const live = board.live(frame.id) || frame;
   const inside = frameMembers(live, board.items, (end) => connectorPoint(end, board.byId));
@@ -93,7 +96,7 @@ export async function rerunRelationGraph(board: BoardApi, frame: WhiteboardItem,
       : arrange
         ? t("Diagramm neu angeordnet", "Diagram rearranged")
         : t("Keine neuen Einträge", "No new records"),
-    ...(graph.truncated ? { detail: tooMany(t, graph.limit), duration: 9000 } : {}),
+    ...(graph.truncated && { detail: tooMany(t, graph.limit), duration: 9000 }),
   });
 }
 
@@ -105,10 +108,10 @@ export function RelationGraphControls({ board, selected }: { board: BoardApi; se
   return (
     <>
       <span className="wb-sep" />
-      <button onClick={() => void rerunRelationGraph(board, frame, t, false)} title={t("Neue verknüpfte Einträge und Verbindungen hinzufügen; was da ist, bleibt, wo es ist", "Add new related records and links; what is there stays where it is")}>
+      <button onClick={() => rerunRelationGraph(board, frame, t, false).catch(reportError)} title={t("Neue verknüpfte Einträge und Verbindungen hinzufügen; was da ist, bleibt, wo es ist", "Add new related records and links; what is there stays where it is")}>
         <ArrowsClockwise size={16} /> {t("Aktualisieren", "Refresh")}
       </button>
-      <button onClick={() => void rerunRelationGraph(board, frame, t, true)} title={t("Alle Einträge des Diagramms neu anordnen", "Lay out all records of the diagram again")}>
+      <button onClick={() => rerunRelationGraph(board, frame, t, true).catch(reportError)} title={t("Alle Einträge des Diagramms neu anordnen", "Lay out all records of the diagram again")}>
         <TreeStructure size={16} /> {t("Neu anordnen", "Rearrange")}
       </button>
       <button onClick={() => board.open({ kind: "relations", frameId: frame.id })} title={t("Start, Eigenschaften und Ebenen ändern", "Change start, properties and levels")}>
@@ -119,11 +122,11 @@ export function RelationGraphControls({ board, selected }: { board: BoardApi; se
 }
 
 // i18n-table: 1 – [German, English] directions of a followed relation
-const roleNames: Record<RelationRole, [string, string]> = {
+const roleNames = {
   up: ["↑ führt nach oben (z. B. Eltern, Vorgesetzte)", "↑ leads up (e.g. parents, manager)"],
   down: ["↓ führt nach unten (z. B. Kinder)", "↓ leads down (e.g. children)"],
   beside: ["↔ daneben (z. B. Partner)", "↔ beside (e.g. partner)"],
-};
+} satisfies Record<RelationRole, [string, string]>;
 
 export function RelationGraphDialog({ board, frameId, onClose }: { board: BoardApi; frameId?: string; onClose: () => void }) {
   const t = useT();
@@ -149,37 +152,39 @@ export function RelationGraphDialog({ board, frameId, onClose }: { board: BoardA
   const key = (p: { pageId: string; fieldId: string }) => `${p.pageId}:${p.fieldId}`;
 
   // The properties the start record offers; the stored choice or a guess.
-  useEffect(() => {
-    if (!start) return;
-    let alive = true;
-    setOffer(null);
-    setError("");
-    api<{ start: Start; properties: RelationProperty[] }>(url(board, graphQuery(start)))
-      .then((data) => {
-        if (!alive) return;
-        setOffer(data);
-        const same = saved && saved.pageId === start.pageId && saved.rowId === start.rowId;
-        const next = new Map<string, RelationRole>();
-        if (same) for (const f of saved.follow) next.set(key(f), f.role);
-        else for (const p of data.properties) if (p.pageId === start.pageId && p.targetPageId === start.pageId) next.set(key(p), guessRole(p.name));
-        setChosen(next);
-      })
-      .catch((e) => alive && setError((e as Error).message));
-    return () => {
-      alive = false;
-    };
-  }, [start?.pageId, start?.rowId]); // eslint-disable-line react-hooks/exhaustive-deps
+  const offerUrl = start && url(board, graphQuery(start));
+  const loadOffer = useCallback(async (signal: AbortSignal) => {
+    if (!offerUrl) return null;
+    return api<{ start: Start; properties: RelationProperty[] }>(offerUrl, undefined, {}, signal);
+  }, [offerUrl]);
+  useAbortableTask(loadOffer, {
+    onSuccess: (data) => {
+      if (!data || !start) return;
+      setOffer(data);
+      const same = saved && saved.pageId === start.pageId && saved.rowId === start.rowId;
+      const roles = new Map<string, RelationRole>();
+      if (same) for (const f of saved.follow) roles.set(key(f), f.role);
+      else for (const p of data.properties) if (p.pageId === start.pageId && p.targetPageId === start.pageId) roles.set(key(p), guessRole(p.name));
+      setChosen(roles);
+    },
+    onError: (error) => setError(error.message),
+  });
 
   const databases = board.pages.filter((p) => p.kind === "database" && (!query.trim() || p.title.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase())));
+  const databaseRequest = useRef(0);
   const openDatabase = async (p: { id: string; title: string }) => {
+    const request = ++databaseRequest.current;
+    setError("");
     setDatabase({ id: p.id, title: p.title, rows: null });
     setQuery("");
     try {
-      const data = await api<{ database: { fields: { id: string }[] }; rows: { id: string; cells: Record<string, unknown> }[] }>(`/api/pages/${p.id}`);
+      const data = await api<{ database: { fields: { id: string }[] }; rows: Pick<Row, "id" | "cells">[] }>(`/api/pages/${p.id}`);
+      if (request !== databaseRequest.current) return;
       const titleField = data.database.fields[0]?.id || "";
       setDatabase({ id: p.id, title: p.title, rows: data.rows.map((r) => ({ id: r.id, title: String(r.cells[titleField] ?? "") })) });
     } catch (e) {
-      setError((e as Error).message);
+      if (request !== databaseRequest.current) return;
+      setError(errorText(e));
       setDatabase(null);
     }
   };
@@ -202,12 +207,12 @@ export function RelationGraphDialog({ board, frameId, onClose }: { board: BoardA
     try {
       if (frame && saved) {
         // Editing a graph: the frame keeps its place and takes the new choice.
-        board.transact(() => board.setProps(frame.id, { relationGraph: spec, ...(offer?.start.title ? { text: offer.start.title } : {}) }));
+        board.transact(() => board.setProps(frame.id, { relationGraph: spec, ...(!!offer?.start.title && { text: offer.start.title }) }));
         await rerunRelationGraph(board, { ...frame, relationGraph: spec }, t, true);
       } else await insertGraph(board, spec, t);
       onClose();
     } catch (e) {
-      setError((e as Error).message);
+      setError(errorText(e));
     } finally {
       setBusy(false);
     }
@@ -236,7 +241,11 @@ export function RelationGraphDialog({ board, frameId, onClose }: { board: BoardA
             <div className="wb-card-list">
               {database ? (
                 <>
-                  <button type="button" className="text-button" onClick={() => (setDatabase(null), setQuery(""))}>
+                  <button type="button" className="text-button" onClick={() => {
+                    databaseRequest.current++;
+                    setDatabase(null);
+                    setQuery("");
+                  }}>
                     {t("← Zurück zu den Datenbanken", "← Back to databases")}
                   </button>
                   {!database.rows ? (
@@ -246,7 +255,10 @@ export function RelationGraphDialog({ board, frameId, onClose }: { board: BoardA
                       .filter((r) => !query.trim() || r.title.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase()))
                       .slice(0, 100)
                       .map((r) => (
-                        <button key={r.id} type="button" onClick={() => setStart({ pageId: database.id, rowId: r.id })}>
+                        <button key={r.id} type="button" onClick={() => {
+                          setError("");
+                          setStart({ pageId: database.id, rowId: r.id });
+                        }}>
                           {r.title || t("Ohne Titel", "Untitled")}
                           <small>{database.title}</small>
                         </button>
@@ -256,7 +268,7 @@ export function RelationGraphDialog({ board, frameId, onClose }: { board: BoardA
               ) : (
                 <>
                   {databases.slice(0, 50).map((p) => (
-                    <button key={p.id} type="button" onClick={() => void openDatabase(p)}>
+                    <button key={p.id} type="button" onClick={() => openDatabase(p)}>
                       {p.title || t("Ohne Titel", "Untitled")}
                       <small>{t("Datenbank", "Database")}</small>
                     </button>
@@ -306,7 +318,10 @@ export function RelationGraphDialog({ board, frameId, onClose }: { board: BoardA
                         </span>
                       </label>
                       {role && (
-                        <Select aria-label={t(`Richtung von „${p.name}“`, `Direction of “${p.name}”`)} value={role} onChange={(e) => setChosen(new Map(chosen).set(k, e.target.value as RelationRole))}>
+                        <Select aria-label={t(`Richtung von „${p.name}“`, `Direction of “${p.name}”`)} value={role} onChange={(e) => {
+                          const value = e.target.value;
+                          if (value === "up" || value === "down" || value === "beside") setChosen(new Map(chosen).set(k, value));
+                        }}>
                           {(["up", "down", "beside"] as const).map((r) => (
                             <option key={r} value={r}>
                               {t(...roleNames[r])}
@@ -342,7 +357,10 @@ export function RelationGraphDialog({ board, frameId, onClose }: { board: BoardA
               </label>
               <label>
                 <span>{t("Anordnung", "Layout")}</span>
-                <Select value={layout} onChange={(e) => setLayout(e.target.value as GraphLayout)}>
+                <Select value={layout} onChange={(e) => {
+                  const value = e.target.value;
+                  if (value === "TB" || value === "LR") setLayout(value);
+                }}>
                   <option value="TB">{t("Baum von oben nach unten", "Tree top to bottom")}</option>
                   <option value="LR">{t("Baum von links nach rechts", "Tree left to right")}</option>
                 </Select>
@@ -361,7 +379,7 @@ export function RelationGraphDialog({ board, frameId, onClose }: { board: BoardA
           <button type="button" className="button" onClick={onClose}>
             {t("Abbrechen", "Cancel")}
           </button>
-          <button type="button" className="button primary" disabled={!spec?.follow.length || busy} onClick={() => void run()}>
+          <button type="button" className="button primary" disabled={!spec?.follow.length || busy} onClick={run}>
             {frame && saved ? t("Übernehmen", "Apply") : t("Einfügen", "Insert")}
           </button>
         </div>

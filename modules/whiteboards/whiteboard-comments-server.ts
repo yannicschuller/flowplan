@@ -3,6 +3,7 @@
 // notifying mentioned people, and moving the files of deleted comments to
 // the file trash. Browser sessions only
 // (app/api/whiteboards/[id]/comments/handler.ts).
+import { z } from "zod";
 import * as Y from "yjs";
 import { HttpError } from "@/modules/platform/http-error";
 import { eq, lt } from "drizzle-orm";
@@ -61,8 +62,8 @@ async function storedMessage(page: Page, itemId: string, messageId: string): Pro
     const item = doc.getMap<Y.Map<unknown>>("items").get(itemId);
     if (!(item instanceof Y.Map) || item.get("type") !== "comment") return null;
     const messages = item.get("messages");
-    const list = (messages instanceof Y.Array ? messages.toArray() : Array.isArray(messages) ? messages : []) as WhiteboardMessage[];
-    return list.find((m) => m && typeof m === "object" && m.id === messageId) || null;
+    const list = messages instanceof Y.Array ? messages.toArray() : Array.isArray(messages) ? messages : [];
+    return list.find((m): m is WhiteboardMessage => (z.util.isObject(m) || Array.isArray(m)) && "id" in m && m.id === messageId) || null;
   } finally {
     doc.destroy();
   }

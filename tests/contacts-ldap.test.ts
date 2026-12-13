@@ -9,6 +9,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Identity } from "../modules/shared/types";
 import { startFakeLdap, type FakeEntry } from "./helpers/fake-ldap";
+import { createdResult } from "./helpers/created-result";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-contacts-ldap-"));
 const BASE = "dc=example,dc=org";
@@ -78,8 +79,8 @@ await ldapAccount(owner);
 const wid = await createWorkspace(owner.id, "Team"),
   boot = await bootstrap(owner, wid);
 await run("INSERT INTO members VALUES(?,?,?)", wid, viewer.id, "viewer");
-const act = async (body: Record<string, unknown>, who = owner): Promise<any> => await command(who, { workspaceId: wid, ...body });
-const pageId = (await act({ action: "page.create", spaceId: boot.spaces[0].id, kind: "database", databaseKind: "contacts", title: "Adressbuch" })).id as string;
+const act = async <Input extends { action: string }>(body: Input, who = owner): Promise<any> => await command(who, { workspaceId: wid, ...body });
+const pageId = createdResult(await act({ action: "page.create", spaceId: boot.spaces[0].id, kind: "database", databaseKind: "contacts", title: "Adressbuch" })).id;
 const rowOf = async (dn: string) => (await one<{ row_id: string }>("SELECT row_id FROM contact_ldap_links WHERE lower(dn)=lower(?)", dn))?.row_id;
 const cellsOf = async (rid: string) => JSON.parse((await one<{ cells: string }>("SELECT cells FROM rows WHERE id=?", rid))!.cells);
 const versionOf = async (rid: string) => (await one<{ version: number }>("SELECT version FROM rows WHERE id=?", rid))!.version;
@@ -163,7 +164,8 @@ test("synced properties are read-only, notes, tags and other properties stay edi
   assert.deepEqual((await cellsOf(rid)).tags, ["VIP"]);
   // Bulk edits obey the same rule.
   await assert.rejects(async () => await act({ action: "rows.bulk", pageId, operation: "update", rows: [{ id: rid, version: await versionOf(rid) }], cells: { city: "Hamburg" } }), /LDAP-Verzeichnis/);
-  const data = (await pageData(owner, pageId)) as { contacts: { ldapFields: string[]; synced: Record<string, { missing: boolean }> } };
+  const data = await pageData(owner, pageId);
+  if (!("contacts" in data) || !data.contacts) throw new Error("Missing LDAP contact data");
   assert.ok(data.contacts.ldapFields.includes("company"));
   assert.ok(data.contacts.ldapFields.includes("title"));
   assert.ok(!data.contacts.ldapFields.includes("tags"));
@@ -251,12 +253,13 @@ test("a directory that does not answer in time leaves everything as it was", asy
 });
 
 test("a mapping of its own: only the mapped properties follow the directory", async () => {
-  const other = (await act({ action: "page.create", spaceId: boot.spaces[0].id, kind: "database", databaseKind: "contacts", title: "Partner" })).id as string;
+  const other = createdResult(await act({ action: "page.create", spaceId: boot.spaces[0].id, kind: "database", databaseKind: "contacts", title: "Partner" })).id;
   const result = await importContacts(owner, other, { entries: [`uid=dave,${PEOPLE}`], mapping: { title: ["cn"], lastName: ["sn"], city: ["l", "street"], unknown: ["x"] } });
   assert.equal(result.ok, true, result.error || "");
   const rid = (await one<{ row_id: string }>("SELECT row_id FROM contact_ldap_links WHERE page_id=?", other))!.row_id;
   assert.deepEqual(await cellsOf(rid), { title: "Dave Dorn", lastName: "Dorn", city: "Weg 1" });
-  const data = (await pageData(owner, other)) as { contacts: { ldapFields: string[] } };
+  const data = await pageData(owner, other);
+  if (!("contacts" in data) || !data.contacts) throw new Error("Missing LDAP contact data");
   assert.deepEqual([...data.contacts.ldapFields].sort(), ["city", "lastName", "title"]);
   await act({ action: "row.update", pageId: other, rowId: rid, version: await versionOf(rid), cells: { company: "Dorn & Söhne" } });
   await assert.rejects(importContacts(owner, other, { entries: [`uid=dave,${PEOPLE}`], mapping: { title: ["bad attribute!"] } }));
@@ -274,8 +277,12 @@ test("administration: base DN and filter, recorded as security events; switched 
   assert.equal(status.baseDnSource, "env");
   assert.ok(status.available);
   assert.ok(await one("SELECT 1 FROM audit WHERE action='contacts.ldap.config' AND actor_id=?", admin.id));
-  await new Promise((resolve) => setTimeout(resolve, 50));
-  assert.ok(await one("SELECT 1 FROM security_events WHERE kind='admin.settings' AND detail LIKE 'contacts.ldap.config%'"));
+  const recorded = Promise.withResolvers<boolean>();
+  setTimeout(() => {
+    one("SELECT 1 FROM security_events WHERE kind='admin.settings' AND detail LIKE 'contacts.ldap.config%'")
+      .then((event) => recorded.resolve(Boolean(event)), recorded.reject);
+  }, 50);
+  assert.ok(await recorded.promise);
   // The bind password is never stored.
   assert.ok(!(await all<{ value: string }>("SELECT value FROM directory_status")).some((r) => r.value.includes("service-pw")));
   // The stricter filter leaves Bob (objectClass user) out of the list.
@@ -293,9 +300,9 @@ const { directoryAccess } = ldapContacts;
 const refused = /nur für Mitglieder der Organisation/;
 // A workspace of the person's own with a contacts database.
 async function ownContacts(who: Identity) {
-  const ws = (await command(who, { action: "workspace.create", name: `${who.name}s Bereich` })) as { id: string };
+  const ws = createdResult(await command(who, { action: "workspace.create", name: `${who.name}s Bereich` }));
   const sid = (await bootstrap(who, ws.id)).spaces[0].id;
-  const db = (await command(who, { action: "page.create", workspaceId: ws.id, spaceId: sid, kind: "database", databaseKind: "contacts", title: "Kontakte" })) as { id: string };
+  const db = createdResult(await command(who, { action: "page.create", workspaceId: ws.id, spaceId: sid, kind: "database", databaseKind: "contacts", title: "Kontakte" }));
   return { workspace: ws.id, page: db.id };
 }
 async function refusedEverywhere(who: Identity, page: string) {
@@ -433,7 +440,7 @@ test("the background sync stops once the subscriber lost directory access (#481)
 });
 
 test("attributes: only those of the allow-list, which administrators extend", async () => {
-  const page = (await act({ action: "page.create", spaceId: boot.spaces[0].id, kind: "database", databaseKind: "contacts", title: "Erlaubt" })).id as string;
+  const page = createdResult(await act({ action: "page.create", spaceId: boot.spaces[0].id, kind: "database", databaseKind: "contacts", title: "Erlaubt" })).id;
   const status = await contactsSourceStatus(page, owner);
   assert.ok(status.allowedAttributes.includes("telephoneNumber") && !status.allowedAttributes.includes("homePhone"));
   await assert.rejects(
@@ -476,7 +483,7 @@ test("the background sync takes databases never synced first, then the oldest, n
     return unit;
   });
   const source = async (title: string, unit: string, lastSync: number | null) => {
-    const page = (await act({ action: "page.create", spaceId: boot.spaces[0].id, kind: "database", databaseKind: "contacts", title })).id as string;
+    const page = createdResult(await act({ action: "page.create", spaceId: boot.spaces[0].id, kind: "database", databaseKind: "contacts", title })).id;
     await run(
       "INSERT INTO contact_ldap_sources(page_id,ous,mapping,created_by,created_at,last_sync_at,last_result) VALUES(?,?,?,?,?,?,?)",
       page,
@@ -506,7 +513,7 @@ test("the background sync takes databases never synced first, then the oldest, n
   await ldapContacts.syncAllContactSources();
   const order = units.map((unit) => fake.searches.slice(from).findIndex((s) => s.base === unit));
   assert.equal(order[3], -1, "a deleted database is not synced");
-  assert.ok(order[1] >= 0 && order[1] < order[2] && order[2] < order[0], `never synced, then the oldest: ${order}`);
+  assert.ok(order[1] >= 0 && order[1] < order[2] && order[2] < order[0], `never synced, then the oldest: ${order.join(",")}`);
   // The newest sync is the status's last one.
   const latest = (await one<{ at: number }>("SELECT MAX(last_sync_at) at FROM contact_ldap_sources"))!.at;
   assert.equal((await contactsLdapStatus()).lastSync?.at, Number(latest));

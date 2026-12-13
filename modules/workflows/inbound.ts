@@ -8,6 +8,7 @@
 // for senders that cannot sign, with a stricter limit (10/min). The run
 // starts right away (202 with its id); a sender's Idempotency-Key or
 // X-Delivery-Id makes a delivery count once.
+import { z } from "zod";
 import { requireModule } from "@/modules/feature-modules/instance-modules";
 import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 import { and, eq } from "drizzle-orm";
@@ -49,16 +50,16 @@ export const hookSignature = (secret: string, timestamp: string, body: Buffer | 
 function refuse(hook: HookRow | undefined, reason: string, status = 401): never {
   securityEvent("workflow.hook.refused", { detail: `${hook ? hook.page_id : "?"}: ${reason}`.slice(0, 300) });
   if (hook)
-    void orm
+    orm
       .update(workflowHooksTable)
       .set({ last_error: reason.slice(0, 300) })
       .where(eq(workflowHooksTable.id, hook.id))
-      .catch(() => {});
+      .catch(() => console.warn("Could not save the workflow hook refusal."));
   throw new HttpError(status, status === 401 ? "Signatur ungültig." : status === 404 ? "Webhook nicht gefunden." : status === 409 ? "Diese Signatur wurde schon verwendet." : reason);
 }
 
 // The body as data: JSON, a form, or text.
-export function parseHookBody(contentType: string, body: Buffer): unknown {
+export function parseHookBody(contentType: string, body: Buffer): z.core.util.JSONType {
   const type = contentType.split(";")[0].trim().toLowerCase();
   const text = body.toString("utf8");
   if (!text.trim()) return null;
@@ -93,8 +94,9 @@ export async function receiveWorkflowHook(req: HookRequest): Promise<{ status: n
     .where(and(eq(tr.page_id, hook.page_id), eq(tr.node_id, hook.node_id), eq(tr.kind, "webhook")))
     .limit(1);
   if (!trigger) throw new HttpError(409, "Dieser Auslöser ist in der aktiven Version nicht (mehr) da.");
-  const config = JSON.parse(trigger.config || "{}") as { mode?: string };
-  const signed = config.mode !== "token";
+  const config: unknown = JSON.parse(trigger.config || "{}");
+  if (config === null) throw new TypeError("Invalid webhook configuration");
+  const signed = !z.util.isObject(config) || config.mode !== "token";
   if (!allow(`wf-hook:${hook.id}`, signed ? 60 : 10, 60_000)) throw new HttpError(429, "Zu viele Aufrufe. Bitte später erneut versuchen.");
   if (req.body.length > HOOK_BODY_BYTES) throw new HttpError(413, "Der Inhalt ist größer als 256 KB.");
   const open = openWorkflowHook(hook);

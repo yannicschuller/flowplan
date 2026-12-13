@@ -11,7 +11,7 @@ test("switching the workspace in the drawer keeps the drawer open", async ({ pag
   test.skip(info.project.name !== "mobile", "The drawer is the phone's navigation.");
   const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
   await page.request.post("/api/auth/demo", { headers: { origin } });
-  const command = async (data: Record<string, unknown>) => {
+  const command = async <Input extends { action: string }>(data: Input) => {
     const response = await page.request.post("/api/command", { headers: { origin }, data });
     expect(response.ok(), await response.text()).toBe(true);
     return response.json();

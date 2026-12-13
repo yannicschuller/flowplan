@@ -144,8 +144,8 @@ export function applyPrintOptions(copy: Element, options: PrintOptions) {
 
 const SERIF = `Georgia, "Iowan Old Style", "Times New Roman", "Songti SC", "Noto Serif SC", serif`;
 const SANS = `Helvetica, Arial, system-ui, "PingFang SC", "Microsoft YaHei", "Noto Sans SC", sans-serif`;
-const PAGE_SIZE: Record<Exclude<PaperSize, "auto">, string> = { a4: "A4", letter: "letter" };
-const TITLE_SCALE: Record<TitleSize, number> = { small: 0.8, normal: 1, large: 1.25 };
+const PAGE_SIZE = { a4: "A4", letter: "letter" } satisfies Record<Exclude<PaperSize, "auto">, string>;
+const TITLE_SCALE = { small: 0.8, normal: 1, large: 1.25 } satisfies Record<TitleSize, number>;
 // The stacks of the workspace's typefaces, for "workspace" (the server's
 // print view resolves them from the look; the copy of a page uses the
 // app's variables, which the look sets).

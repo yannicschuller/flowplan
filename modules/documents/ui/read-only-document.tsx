@@ -91,43 +91,48 @@ export function ReadOnlyDocument({
       renderReferences(list, citedWorks(cited), emptyBibliography());
     }
     // Function graphs: drawn here, movable but not saved.
+    let unmounted = false;
+    const unavailable = () => {
+      if (!unmounted) console.warn("Document preview unavailable");
+    };
     const plots = Array.from(root.querySelectorAll<HTMLElement>("[data-function-plot]"));
     if (plots.length)
-      void import("@/modules/math/function-plot").then(({ mountPlot }) => {
+      import("@/modules/math/function-plot").then(({ mountPlot }) => {
+        if (unmounted) return;
         for (const element of plots) mountPlot(element, parsePlot(element.dataset.functionPlot), { editable: false });
-      });
+      }).catch(unavailable);
     // Flow diagrams (#427): drawn from their text.
     const flows = Array.from(root.querySelectorAll<HTMLElement>("[data-flow-diagram]"));
     if (flows.length)
-      void import("@/modules/document-model/flow-diagram").then(({ flowSourceSvg }) => {
+      import("@/modules/document-model/flow-diagram").then(({ flowSourceSvg }) => {
+        if (unmounted) return;
         for (const element of flows) element.innerHTML = flowSourceSvg(element.dataset.flowDiagram || "", { unit: element.dataset.flowUnit || "" });
-      });
+      }).catch(unavailable);
     // Dashboard numbers: fetched for whoever reads the page ("–" without access).
     const metrics = Array.from(root.querySelectorAll<HTMLElement>("[data-metric]"));
     const metricHandles: { destroy(): void }[] = [];
-    let unmounted = false;
     if (metrics.length)
-      void import("@/modules/editor-kit/ui/metric-view").then(({ mountMetric, parseMetric }) => {
+      import("@/modules/editor-kit/ui/metric-view").then(({ mountMetric, parseMetric }) => {
         if (unmounted) return;
         for (const element of metrics) metricHandles.push(mountMetric(element, parseMetric(element.dataset.metric), { editable: false }));
-      });
+      }).catch(unavailable);
     // Query blocks (#808): the results for whoever reads the page in the app;
     // published pages and share links show nothing there.
     const queries = shareToken || !pageId ? [] : Array.from(root.querySelectorAll<HTMLElement>("[data-query-block]"));
     const queryHandles: { destroy(): void }[] = [];
     if (queries.length)
-      void import("./query-block-view").then(({ mountQueryBlock }) => {
+      import("./query-block-view").then(({ mountQueryBlock }) => {
         if (unmounted) return;
         for (const element of queries) queryHandles.push(mountQueryBlock(element, pageId!));
-      });
+      }).catch(unavailable);
     // Knowledge-base blocks (#807): the table of contents everywhere; the
     // sub-pages and recently updated pages for whoever reads the page in the
     // app – published pages and share links show nothing there.
     const pageBlockHandles: { destroy(): void }[] = [];
     if (root.querySelector("[data-toc-block],[data-sub-pages],[data-recent-pages]"))
-      void import("./page-blocks-view").then(({ mountPageBlocks }) => {
+      import("./page-blocks-view").then(({ mountPageBlocks }) => {
         if (!unmounted) pageBlockHandles.push(mountPageBlocks(root, pageId || "", !shareToken && !!pageId));
-      });
+      }).catch(unavailable);
     // Live embeds of pages and sections (#809): the content for whoever reads
     // the page (on share links only pages the link shares); not those
     // inside an embed already drawn here (they are its own).
@@ -138,11 +143,11 @@ export function ReadOnlyDocument({
     });
     const embedHandles: { destroy(): void }[] = [];
     if (embeds.length && (pageId || shareToken))
-      void import("./page-embed-view").then(({ mountPageEmbed }) => {
+      import("./page-embed-view").then(({ mountPageEmbed }) => {
         if (unmounted) return;
         const chain = embedChain ?? (pageId ? [pageId] : []);
         for (const element of embeds) embedHandles.push(mountPageEmbed(element, { hostId: pageId || "", depth: embedDepth + 1, chain, shareToken, renderDocument: ReadOnlyDocument }));
-      });
+      }).catch(unavailable);
     for (const image of root.querySelectorAll("img")) image.loading = "lazy";
     // Images: an Expand button each (#1046, the viewer of images and diagrams).
     const undecorateImages = decorateExpandImages(root);
@@ -218,8 +223,9 @@ export function ReadOnlyDocument({
     // views): their picture, from the page's ink or through the link.
     const drawings = Array.from(root.querySelectorAll<HTMLElement>("div[data-ink-block]:not(.ink-block-static)"));
     if (drawings.length && (pageId || shareToken))
-      void (async () => {
+      (async () => {
         for (const element of drawings) {
+          if (unmounted) return;
           const block = element.dataset.inkBlock || "";
           if (!/^[\w-]{1,40}$/.test(block)) continue;
           const height = Number(element.dataset.inkHeight) || 300;
@@ -230,7 +236,7 @@ export function ReadOnlyDocument({
             if (shareToken) {
               const page = pageId || new URLSearchParams(location.search).get("page") || "";
               const r = await fetch(`/api/share/${shareToken}/ink?page=${encodeURIComponent(page)}&block=${block}&height=${height}&paper=${encodeURIComponent(element.dataset.inkPaper || "")}`);
-              const data = r.ok ? ((await r.json()) as { svg?: string | null }) : null;
+              const data: { svg?: string | null } | null = r.ok ? await r.json() : null;
               // Drawn on the server from checked ink (modules/notebooks/ink/svg.ts).
               if (data?.svg && !unmounted) element.innerHTML = data.svg.replace("<svg ", '<svg class="ink-block-picture" ');
               continue;
@@ -241,7 +247,7 @@ export function ReadOnlyDocument({
               if (!unmounted) element.textContent = t("Handschrift", "Handwriting");
               continue;
             }
-            const state = (await r.json()) as { doc: unknown };
+            const state: { doc: unknown } = await r.json();
             const [{ inkSvg }, { parseInk }, paper, { drawBlockPaper }] = await Promise.all([
               import("@/modules/notebooks/ink/svg"),
               import("@/modules/shared/ink/model"),
@@ -255,9 +261,11 @@ export function ReadOnlyDocument({
                 "<svg ",
                 '<svg class="ink-block-picture" ',
               );
-          } catch {}
+          } catch {
+            if (!unmounted) element.textContent = t("Handschrift", "Handwriting");
+          }
         }
-      })();
+      })().catch(unavailable);
     // Blocks of block extensions, read-only (modules/editor-kit/ui/plugin-block.ts).
     const pluginHandles = Array.from(root.querySelectorAll<HTMLElement>("[data-plugin]")).map((element) =>
       mountPluginBlock(element, {

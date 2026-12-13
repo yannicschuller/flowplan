@@ -35,7 +35,7 @@ test("records switch to reading and open across the full width", async ({ page }
   const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
   await page.request.post("/api/auth/demo", { headers: { origin } });
   const boot = await (await page.request.get("/api/bootstrap")).json();
-  const command = async (data: Record<string, unknown>) =>
+  const command = async <Input extends { action: string }>(data: Input) =>
     (await page.request.post("/api/command", { headers: { origin }, data })).json();
   const db = (await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title: `Notizen ${Date.now()}`, kind: "database" })).id;
   const row = (await command({ action: "row.create", pageId: db, cells: { title: "Heizung" } })).id;

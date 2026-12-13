@@ -110,7 +110,7 @@ export function PagePreview({ small }: { small?: boolean }) {
       >
         <div
           className={cn(
-            "flex font-[650]",
+            "flex font-demibold",
             inline ? "flex-row items-center" : "flex-col",
             small ? "mb-0.5 gap-px text-[0.3125rem]" : cn("mb-2 text-[1.25rem]", inline ? "gap-2" : "gap-1"),
           )}

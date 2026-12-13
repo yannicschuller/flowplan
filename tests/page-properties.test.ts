@@ -1,6 +1,8 @@
 // Tags and custom properties of pages (#70): permissions, CRUD, the
 // migration, the search tokens, frontmatter, templates, copies and archives.
+import { createdResult } from "./helpers/created-result";
 import { test } from "node:test";
+import { z } from "zod";
 import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -21,10 +23,10 @@ const { tagListing, frontmatterMeta, workspaceProperties } = await import("../mo
 const { commandActionNames, commandActions } = await import("../modules/api/openapi");
 const { writeImport } = await import("../modules/import-export/importers/write");
 
-async function account(name: string) {
+async function account(name: string): Promise<Identity> {
   const uid = id();
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${name}@example.test`);
-  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" } as Identity;
+  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" };
 }
 const owner = await account("Olga"),
   editor = await account("Emil"),
@@ -36,10 +38,12 @@ await run("INSERT INTO members VALUES(?,?,?)", wid, viewer.id, "viewer");
 await run("INSERT INTO members VALUES(?,?,?)", wid, guest.id, "editor");
 await run("INSERT INTO workspace_guests(workspace_id,user_id) VALUES(?,?)", wid, guest.id);
 const team = (await bootstrap(owner, wid)).spaces[0].id;
-type Result = { id: string } & Record<string, unknown>;
-const act = async (input: Record<string, unknown>, as = owner) => (await command(as, input)) as Result;
-const page = async (title: string, kind = "document", spaceId = team) => (await act({ action: "page.create", workspaceId: wid, spaceId, title, kind })).id;
-const meta = async (pageId: string, as = owner) => ((await pageData(as, pageId)) as { properties?: { tags: string[]; values: Record<string, unknown> } }).properties;
+const act = async <Input extends { action: string }>(input: Input, as = owner) => await command(as, input);
+const page = async (title: string, kind = "document", spaceId = team) => createdResult(await act({ action: "page.create", workspaceId: wid, spaceId, title, kind })).id;
+const meta = async (pageId: string, as = owner) => {
+  const data = await pageData(as, pageId);
+  return "properties" in data ? data.properties : undefined;
+};
 const tagId = async (name: string) => (await one<{ id: string }>("SELECT id FROM page_tags WHERE workspace_id=? AND name=?", wid, name))?.id;
 
 const angebot = await page("Angebot Müller");
@@ -52,7 +56,8 @@ test("schema 82: tables, created_at on pages", async () => {
   const created = (await one<{ created_at: string | null }>("SELECT created_at FROM pages WHERE id=?", angebot))!;
   assert.match(String(created.created_at), /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/);
   // Migrating again changes nothing (idempotent).
-  (globalThis as { flowplanSchema?: number }).flowplanSchema = undefined;
+  const runtime: typeof globalThis & { flowplanSchema?: number } = globalThis;
+  runtime.flowplanSchema = undefined;
   db();
   assert.equal((await one<{ n: number }>("SELECT COUNT(*) n FROM page_tags"))!.n, 0);
 });
@@ -73,6 +78,7 @@ test("tags: editors tag pages and create tags, owners manage them, viewers and g
   const result = await act({ action: "page.properties", pageId: angebot, tags: ["Kunde", "#Angebot"] }, editor);
   const kunde = (await tagId("Kunde"))!,
     angebotTag = (await tagId("Angebot"))!;
+  assert.ok(z.util.isObject(result) && "tags" in result);
   assert.deepEqual(result.tags, [kunde, angebotTag]);
   // The same name (any case) is the same tag.
   await act({ action: "page.properties", pageId: protokoll, addTags: ["kunde", "Intern"] }, editor);
@@ -92,7 +98,7 @@ test("tags: editors tag pages and create tags, owners manage them, viewers and g
   // Removing a tag from a page, then deleting a tag.
   await act({ action: "page.properties", pageId: protokoll, removeTags: ["Angebot"] });
   assert.deepEqual((await meta(protokoll))!.tags, [kunde]);
-  const temp = (await act({ action: "tag.save", workspaceId: wid, name: "Temp", spaceId: team }, editor)).id;
+  const temp = createdResult(await act({ action: "tag.save", workspaceId: wid, name: "Temp", spaceId: team }, editor)).id;
   await act({ action: "page.properties", pageId: protokoll, addTags: [temp] });
   await act({ action: "tag.delete", workspaceId: wid, tagId: temp });
   assert.deepEqual((await meta(protokoll))!.tags, [kunde]);
@@ -111,19 +117,20 @@ test("tags: editors tag pages and create tags, owners manage them, viewers and g
 
 test("properties: owners define them, editors set values that follow the type", async () => {
   await assert.rejects(async () => await act({ action: "property.save", workspaceId: wid, name: "Status", type: "select", options: ["Offen"] }, editor), /Eigentümer|Berechtigung/);
-  const status = (await act({ action: "property.save", workspaceId: wid, name: "Status", type: "select", options: ["Offen", "Erledigt", "offen", ""] })).id;
+  const status = createdResult(await act({ action: "property.save", workspaceId: wid, name: "Status", type: "select", options: ["Offen", "Erledigt", "offen", ""] })).id;
   assert.deepEqual((await workspaceProperties(wid)).find((p) => p.id === status)?.options, ["Offen", "Erledigt"]);
-  const budget = (await act({ action: "property.save", workspaceId: wid, name: "Budget", type: "number" })).id;
-  const due = (await act({ action: "property.save", workspaceId: wid, name: "Fällig", type: "date" })).id;
-  const done = (await act({ action: "property.save", workspaceId: wid, name: "Abgerechnet", type: "checkbox" })).id;
-  const lead = (await act({ action: "property.save", workspaceId: wid, name: "Verantwortlich", type: "person" })).id;
-  const site = (await act({ action: "property.save", workspaceId: wid, name: "Website", type: "url" })).id;
+  const budget = createdResult(await act({ action: "property.save", workspaceId: wid, name: "Budget", type: "number" })).id;
+  const due = createdResult(await act({ action: "property.save", workspaceId: wid, name: "Fällig", type: "date" })).id;
+  const done = createdResult(await act({ action: "property.save", workspaceId: wid, name: "Abgerechnet", type: "checkbox" })).id;
+  const lead = createdResult(await act({ action: "property.save", workspaceId: wid, name: "Verantwortlich", type: "person" })).id;
+  const site = createdResult(await act({ action: "property.save", workspaceId: wid, name: "Website", type: "url" })).id;
   await act({ action: "property.save", workspaceId: wid, name: "Erstellt", type: "created_at" });
   await assert.rejects(async () => await act({ action: "property.save", workspaceId: wid, name: "status", type: "text" }), /gibt es schon/);
   const result = await act(
     { action: "page.properties", pageId: angebot, values: { [status]: "offen", Budget: "12,5", [due]: "2026-12-01", [done]: true, [lead]: editor.id, [site]: "example.com" } },
     editor,
   );
+  assert.ok(z.util.isObject(result) && "values" in result);
   assert.deepEqual(result.values, { [status]: "Offen", [budget]: 12.5, [due]: "2026-12-01", [done]: true, [lead]: editor.id, [site]: "example.com" });
   await assert.rejects(async () => await act({ action: "page.properties", pageId: angebot, values: { [status]: "Unbekannt" } }), /Unbekannte Auswahl/);
   await assert.rejects(async () => await act({ action: "page.properties", pageId: angebot, values: { [due]: "morgen" } }), /Ungültiger Wert/);
@@ -135,7 +142,7 @@ test("properties: owners define them, editors set values that follow the type", 
   await act({ action: "page.properties", pageId: angebot, values: { [done]: false } });
   assert.equal((await meta(angebot))!.values[done], undefined);
   // Info for the read-only types.
-  const info = ((await pageData(owner, angebot)) as { properties: { info: { createdBy: string; createdAt: string } } }).properties.info;
+  const info = (await meta(angebot))!.info;
   assert.equal(info.createdBy, owner.id);
   assert.ok(info.createdAt);
   // Changing the definition: a removed option removes its values; select →
@@ -146,7 +153,7 @@ test("properties: owners define them, editors set values that follow the type", 
   await act({ action: "property.save", workspaceId: wid, propertyId: status, name: "Phase", type: "multiselect", options: ["Offen", "Pitch"] });
   assert.deepEqual((await meta(angebot))!.values[status], ["Offen"]);
   // Deleting a definition takes its values along.
-  const temp = (await act({ action: "property.save", workspaceId: wid, name: "Temp", type: "text" })).id;
+  const temp = createdResult(await act({ action: "property.save", workspaceId: wid, name: "Temp", type: "text" })).id;
   await act({ action: "page.properties", pageId: angebot, values: { Temp: "weg" } });
   await act({ action: "property.delete", workspaceId: wid, propertyId: temp });
   assert.equal(await one("SELECT 1 FROM page_property_values WHERE property_id=?", temp), undefined);
@@ -203,11 +210,11 @@ test("tag view listing and pageData for readers", async () => {
 });
 
 test("duplicates and templates carry tags and values; trash keeps them", async () => {
-  const copy = (await act({ action: "page.duplicate", pageId: angebot })).id;
+  const copy = createdResult(await act({ action: "page.duplicate", pageId: angebot })).id;
   assert.deepEqual((await meta(copy))!.tags, (await meta(angebot))!.tags);
   assert.deepEqual((await meta(copy))!.values, (await meta(angebot))!.values);
-  const template = (await act({ action: "template.save", pageId: angebot, name: "Angebot" })).id;
-  const fromTemplate = (await act({ action: "page.create", workspaceId: wid, spaceId: team, title: "Neues Angebot", templateId: template })).id;
+  const template = createdResult(await act({ action: "template.save", pageId: angebot, name: "Angebot" })).id;
+  const fromTemplate = createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: team, title: "Neues Angebot", templateId: template })).id;
   assert.deepEqual((await meta(fromTemplate))!.tags.sort(), (await meta(angebot))!.tags.sort());
   assert.equal(Object.keys((await meta(fromTemplate))!.values).length, Object.keys((await meta(angebot))!.values).length);
   await act({ action: "page.delete", pageId: copy });
@@ -217,7 +224,7 @@ test("duplicates and templates carry tags and values; trash keeps them", async (
 });
 
 test("encrypted spaces have no tags or properties", async () => {
-  const secret = (await act({ action: "space.create", workspaceId: wid, name: "Tresor" })).id;
+  const secret = createdResult(await act({ action: "space.create", workspaceId: wid, name: "Tresor" })).id;
   const p = await page("Geheim", "document", secret);
   await run("UPDATE spaces SET encrypted=1 WHERE id=?", secret);
   await assert.rejects(async () => await act({ action: "page.properties", pageId: p, addTags: ["Kunden"] }), /verschlüssel|Klartext|nicht möglich|plaintext/i);
@@ -246,7 +253,8 @@ test("Markdown export writes frontmatter, the import reads it back", async () =>
   );
   await importZip(owner, other, space, vault);
   const imported = (await one<Page>("SELECT * FROM pages WHERE workspace_id=? AND title IN ('Angebot','Angebot Müller')", other))!;
-  const importedMeta = (await pageData(owner, imported.id)) as { properties: { tags: string[]; values: Record<string, unknown> }; html: string };
+  const importedMeta = await pageData(owner, imported.id);
+  assert.ok("properties" in importedMeta && importedMeta.properties && "html" in importedMeta && importedMeta.html !== undefined);
   const names = async (ids: string[]) => (await mapAsync(ids, async (t) => (await one<{ name: string }>("SELECT name FROM page_tags WHERE id=?", t))!.name)).sort();
   assert.deepEqual(await names(importedMeta.properties.tags), (await filterAsync(["Angebot", "Kunden"], async (n) => (await meta(angebot))!.tags.includes((await tagId(n))!))).sort());
   const defs = await workspaceProperties(other);
@@ -257,7 +265,7 @@ test("Markdown export writes frontmatter, the import reads it back", async () =>
   assert.deepEqual(valueOf("Phase"), ["Offen"]);
   assert.doesNotMatch(importedMeta.html, /Budget/);
   const obsidian = (await one<Page>("SELECT * FROM pages WHERE workspace_id=? AND title='Obsidian'", other))!;
-  const obsidianMeta = ((await pageData(owner, obsidian.id)) as { properties: { tags: string[]; values: Record<string, unknown> } }).properties;
+  const obsidianMeta = (await meta(obsidian.id))!;
   assert.deepEqual(await names(obsidianMeta.tags), ["idee", "projekt"]);
   assert.equal(obsidianMeta.values[(await workspaceProperties(other)).find((d) => d.name === "rating")!.id], 4);
   assert.equal((await workspaceProperties(other)).find((d) => d.name === "reviewed")?.type, "checkbox");
@@ -269,7 +277,7 @@ test("Markdown export writes frontmatter, the import reads it back", async () =>
 });
 
 test("importers write real tags instead of a #tag line", async () => {
-  const space = (await act({ action: "space.create", workspaceId: wid, name: "AFFiNE" })).id;
+  const space = createdResult(await act({ action: "space.create", workspaceId: wid, name: "AFFiNE" })).id;
   const result = await writeImport(owner, wid, space, {
     source: "affine",
     title: "AFFiNE",
@@ -290,18 +298,18 @@ test("importers write real tags instead of a #tag line", async () => {
 test("workspace archives carry tags, definitions and values", async () => {
   const bytes = await exportArchive(owner, wid);
   const target = await createWorkspace(owner.id, "Wiederhergestellt");
-  await importArchive(owner, target, Buffer.isBuffer(bytes) ? bytes : Buffer.from(bytes as Uint8Array));
+  await importArchive(owner, target, Buffer.isBuffer(bytes) ? bytes : Buffer.from(bytes));
   const names = (await all<{ name: string }>("SELECT name FROM page_tags WHERE workspace_id=? ORDER BY name", target)).map((t) => t.name);
   assert.ok(names.includes("Kunden") && names.includes("Angebot"));
   assert.ok((await workspaceProperties(target)).some((d) => d.name === "Erstellt" && d.type === "created_at"), "definitions without values come too");
   const restored = (await one<{ id: string }>("SELECT id FROM pages WHERE workspace_id=? AND title='Angebot Müller'", target))!;
-  const values = ((await pageData(owner, restored.id)) as { properties: { values: Record<string, unknown> } }).properties.values;
+  const values = (await meta(restored.id))!.values;
   assert.equal(values[(await workspaceProperties(target)).find((d) => d.name === "Budget")!.id], 12.5);
 });
 
 test("the API lists the new actions", async () => {
   for (const action of ["page.properties", "pages.tag", "tag.save", "tag.delete", "tag.merge", "tag.reorder", "property.save", "property.delete", "property.reorder"])
-    assert.ok((commandActionNames as readonly string[]).includes(action), action);
+    assert.ok(commandActionNames.some((name) => name === action), action);
   assert.ok(commandActions.some((a) => a.action === "page.properties"));
   // Several pages at once.
   await act({ action: "pages.tag", workspaceId: wid, pageIds: [angebot, board], addTags: ["Sammlung"] }, editor);

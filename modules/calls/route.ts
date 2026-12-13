@@ -49,7 +49,7 @@ export function routeFeatures(route: MediaRoute, plansUrl: string | null = null,
     recording: false,
     breakouts: true,
     webinar: false,
-    ...(route === "plan" ? { plan: { url: plansUrl || null } } : {}),
+    ...(route === "plan" && { plan: { url: plansUrl || null } }),
   };
 }
 export const routeMaxPeople = (row: { media_route?: string | null }, env: Env = process.env) => routeFeatures(routeOfRow(row, env), null, env).maxPeople;

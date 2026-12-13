@@ -30,6 +30,7 @@
 // the host name), so instances sharing one data folder keep apart. A run
 // of another key is only taken over once it ended (its exit marker) or its
 // heartbeat is older than STALE_MS – it may still be running elsewhere.
+import { z } from "zod";
 import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { readMetricFile, type ReadMetricFile } from "../linux-metrics-files";
 import { hostname } from "node:os";
@@ -119,7 +120,7 @@ export type Heartbeat = {
 };
 // The host is "nearly out of memory" below this share of MemAvailable.
 export const HOST_LOW_SHARE = 0.05;
-export function hostMemory(read: ReadMetricFile = readMetricFile): { total: number | null; available: number | null } {
+export function hostMemory(read: ReadMetricFile = readMetricFile) {
   const text = read("/proc/meminfo");
   const kb = (name: string) => {
     const v = new RegExp(`^${name}:\\s+(\\d+) kB$`, "m").exec(text ?? "")?.[1];
@@ -134,14 +135,14 @@ export type ExitMarker =
 export const runPath = (key = fileKey()) => resolve(logsDir(), `run-${key}.json`);
 export const exitPath = (key = fileKey()) => resolve(logsDir(), `exit-${key}.json`);
 
-function writeJson(path: string, value: unknown) {
+function writeJson(path: string, value: Heartbeat | ExitMarker) {
   const tmp = `${path}.${process.pid}.tmp`;
   writeFileSync(tmp, JSON.stringify(value), { mode: 0o600 });
   renameSync(tmp, path);
 }
-function readJson<T>(path: string): T | null {
+function readJson<T extends Heartbeat | ExitMarker>(path: string): T | null {
   try {
-    return JSON.parse(readFileSync(path, "utf8")) as T;
+    return JSON.parse(readFileSync(path, "utf8"));
   } catch {
     return null;
   }
@@ -159,7 +160,7 @@ type State = {
   snapshot: PreviousRun[];
   secrets: string[];
 };
-const holder = globalThis as unknown as { flowplanRestartTracker?: State };
+const holder: typeof globalThis & { flowplanRestartTracker?: State } = globalThis;
 const state = () => holder.flowplanRestartTracker;
 
 export function heartbeat(s: State, now = Date.now(), read: ReadMetricFile = readMetricFile): Heartbeat {
@@ -198,10 +199,14 @@ function beat(now = Date.now()) {
   } catch {}
 }
 
-const errorText = (error: unknown, secrets: string[]) => {
-  const e = error as { name?: string; message?: string; stack?: string } | null;
-  const message = e && typeof e === "object" && "message" in e ? `${e.name || "Error"}: ${e.message}` : String(error);
-  const stack = e && typeof e === "object" && typeof e.stack === "string" ? e.stack : null;
+const stackText = z.string();
+const isStack = (cause: unknown): cause is string => stackText.safeParse(cause).success;
+const isFailure = (cause: unknown): cause is { name?: unknown; message?: unknown; stack?: unknown } =>
+  z.util.isObject(cause) || Array.isArray(cause);
+const errorText = (cause: unknown, secrets: string[]) => {
+  const e = isFailure(cause) ? cause : null;
+  const message = e && "message" in e ? String.raw`${e.name || "Error"}: ${e.message}` : String(cause);
+  const stack = e && isStack(e.stack) ? e.stack : null;
   const clean = (text: string, max: number) =>
     text
       .split("\n")
@@ -242,10 +247,10 @@ export function recordExit(code: number) {
     writeExit({ kind: "crash", at: Date.now(), run: runId(), code, origin: recent?.origin ?? null, error: recent?.error ?? null, stack: recent?.stack ?? null });
   }
 }
-export function recordUncaught(error: unknown, origin: string) {
+export function recordUncaught(cause: unknown, origin: string) {
   const s = state();
   if (!s?.started) return;
-  const text = errorText(error, s.secrets);
+  const text = errorText(cause, s.secrets);
   s.lastError = { at: Date.now(), origin, ...text };
   // Nobody handles it: Node.js ends the process right after this monitor.
   if (process.listenerCount("uncaughtException") === 0) {

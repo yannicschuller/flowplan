@@ -6,7 +6,8 @@
 // The keys, the pointer and the right click stay in the field, so the
 // row's own handlers (its menu, Mod+L, the long press, dragging) do not
 // act while typing.
-import { useLayoutEffect, useRef, useState } from "react";
+import { useLayoutSync } from "@/modules/ui/ui/effects";
+import { useRef, useState } from "react";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { cleanTaskText } from "@/modules/tasks/task-line-edit";
 
@@ -35,7 +36,7 @@ export function TaskTitleEdit({
   const field = useRef<HTMLTextAreaElement>(null);
   const finished = useRef(false);
   const openedAt = useRef(0);
-  useLayoutEffect(() => {
+  useLayoutSync(() => {
     openedAt.current = Date.now();
     const el = field.current;
     if (!el) return;

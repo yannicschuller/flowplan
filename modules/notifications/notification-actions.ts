@@ -29,7 +29,7 @@ import { ct } from "@/modules/platform/content-locale";
 import { validDateValue } from "@/modules/shared/date-values";
 import { approvalTarget, chatMessageOf, taskKey, taskTarget, type CategoryInput, type TaskTarget } from "./notification-targets";
 import { notificationHooks, type ApprovalDevice } from "./notification-hooks";
-import type { Identity } from "@/modules/shared/types";
+import type { Identity, Row } from "@/modules/shared/types";
 
 const notificationId = z.string().min(1).max(100);
 const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
@@ -100,8 +100,10 @@ async function postpone(user: Identity, target: TaskTarget, today?: string) {
   }
   const r = rowsTable;
   const [row] = await orm.select({ cells: r.cells, version: r.version }).from(r).where(and(eq(r.id, target.rowId), eq(r.page_id, target.pageId))).limit(1);
-  const value = row ? (JSON.parse(row.cells) as Record<string, unknown>)[target.fieldId] : undefined;
-  if (!row || !validDateValue(value)) throw changed();
+  if (!row) throw changed();
+  const cells: Row["cells"] = JSON.parse(row.cells);
+  const value = cells[target.fieldId];
+  if (!validDateValue(value)) throw changed();
   // The time of day stays: "2026-05-04T09:30" becomes "2026-05-05T09:30".
   const due = postponed(value, tomorrow) + value.slice(10);
   await registeredCommandRunner()(writerOf(user), { action: "row.update", pageId: target.pageId, rowId: target.rowId, version: row.version, cells: { [target.fieldId]: due } });
@@ -120,7 +122,7 @@ async function reply(user: Identity, notification: CategoryInput, text: string) 
       .where(and(eq(m.id, chat.messageId), eq(m.channel_id, chat.channelId), isNull(m.deleted_at)))
       .limit(1);
     if (!message) throw gone();
-    await registeredCommandRunner()(writerOf(user), { action: "chat.send", channelId: chat.channelId, messageId: randomUUID(), text, ...(message.thread_id ? { threadId: message.thread_id } : {}) });
+    await registeredCommandRunner()(writerOf(user), { action: "chat.send", channelId: chat.channelId, messageId: randomUUID(), text, ...(!!message.thread_id && { threadId: message.thread_id }) });
     return;
   }
   if (!notification.page_id) throw gone();
@@ -141,23 +143,25 @@ async function approvalOf(notification: CategoryInput, named?: string) {
 
 // `device`: the installation behind the device token (modules/mobile/mobile-devices.ts
 // deviceFromToken); approvals are decided only with it.
-export async function notificationAction(user: Identity, input: unknown, device?: ApprovalDevice) {
+export async function notificationAction(user: Identity, input: Parameters<typeof notificationActionSchema.parse>[0], device?: ApprovalDevice) {
   // As often as the widgets' buttons.
   if (!allow(`notification-actions:${user.id}`, 30, 60_000))
     throw new HttpError(429, ct("Zu viele Anfragen in kurzer Zeit. Bitte später erneut versuchen.", "Too many requests in a short time. Please try again later."));
   const body = notificationActionSchema.parse(input);
-  const [notification] = (await orm
+  const [notification] = await orm
     .select({ id: n.id, kind: n.kind, page_id: n.page_id, row_id: n.row_id, thread_id: n.thread_id, link: n.link })
     .from(n)
     .where(and(eq(n.id, body.notificationId), eq(n.user_id, user.id)))
-    .limit(1)) as CategoryInput[];
+    .limit(1);
   if (!notification) throw gone();
-  let result: { due?: string; decision?: string; already?: boolean } = {};
+  let due: string | undefined;
+  let decision: string | undefined;
+  let already = false;
   if (body.action === "done" || body.action === "tomorrow") {
     const target = notification.kind === "reminder" || notification.kind === "task_due" ? (await taskTarget(notification.id)) : null;
     if (!target) throw new HttpError(400, ct("Diese Benachrichtigung gehört zu keiner Aufgabe.", "This notification belongs to no task."));
     if (body.action === "done") await complete(user, target);
-    else result = { due: await postpone(user, target, body.today) };
+    else due = await postpone(user, target, body.today);
   } else if (body.action === "reply") await reply(user, notification, body.text);
   else if (body.action === "approve" || body.action === "reject") {
     if (!device) throw new HttpError(403, ct("Freigaben aus der App nur mit dem Gerät.", "Approvals from the app only with the device."));
@@ -167,12 +171,20 @@ export async function notificationAction(user: Identity, input: unknown, device?
       decision: body.action === "approve" ? "approved" : "rejected",
       confirmation: body.action === "approve" ? body.confirmation : undefined,
     });
-    result = { decision: decided.decision, ...("already" in decided ? { already: true } : {}) };
+    decision = decided.decision;
+    already = "already" in decided;
   }
   // Whatever the button did, the notification has been dealt with.
   await orm
     .update(n)
     .set({ read_at: sql`coalesce(${n.read_at}, ${nowText()})` })
     .where(and(eq(n.id, notification.id), eq(n.user_id, user.id)));
-  return { ok: true, action: body.action, ...result, unread: await unread(user) };
+  return {
+    ok: true,
+    action: body.action,
+    ...(due !== undefined && { due }),
+    ...(decision !== undefined && { decision }),
+    ...(already && { already }),
+    unread: await unread(user),
+  };
 }

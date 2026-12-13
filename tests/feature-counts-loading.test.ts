@@ -5,13 +5,18 @@ import type { Bootstrap } from "../modules/shared/types";
 
 async function workspaceFeatures(t: TestContext) {
   const win = new Window({ url: "https://flowplan.test/" });
-  Object.assign(globalThis, {
+  const browser = {
     window: win,
     document: win.document,
     HTMLElement: win.HTMLElement,
     Node: win.Node,
     IS_REACT_ACT_ENVIRONMENT: true,
-  });
+  };
+  const previous = new Map<string, PropertyDescriptor | undefined>();
+  for (const [name, value] of Object.entries(browser)) {
+    previous.set(name, Object.getOwnPropertyDescriptor(globalThis, name));
+    Object.defineProperty(globalThis, name, { configurable: true, writable: true, value });
+  }
   const { act, createElement: h } = await import("react");
   const { createRoot } = await import("react-dom/client");
   const { LocaleProvider } = await import("../modules/i18n/ui/i18n");
@@ -29,13 +34,25 @@ async function workspaceFeatures(t: TestContext) {
   });
   const root = createRoot(document.body.appendChild(document.createElement("div")));
   t.after(async () => {
-    await act(async () => root.unmount());
-    await win.happyDOM.close();
+    try {
+      await act(async () => root.unmount());
+      await win.happyDOM.close();
+    } finally {
+      for (const [name, descriptor] of previous) {
+        if (descriptor) Object.defineProperty(globalThis, name, descriptor);
+        else Reflect.deleteProperty(globalThis, name);
+      }
+    }
   });
   const requests: unknown[] = [];
   const render = (id: string, role: "owner" | "editor", response?: Promise<unknown>) => act(async () => {
+    const workspace = { id, role, name: id, icon: "" };
+    const boot: Bootstrap = {
+      workspace, workspaces: [workspace], spaces: [], pages: [], favorites: [], members: [], notifications: [],
+      user: { id: "user", name: "User", email: "user@example.test", groups: [], isAdmin: false, disabled: 0, created_at: "" },
+    };
     const settings = h(UserSettingsProvider, {
-      boot: { workspace: { id, role } } as Bootstrap,
+      boot,
       mutate: async (body) => {
         requests.push(body);
         return response;

@@ -6,7 +6,9 @@
 // notice, and its announcement may name people (@…), who are rung. Only
 // while the feature "calls" is on; the live signal's "calls" part says
 // when to ask again (modules/ui/ui/use-workspace-signals.ts).
-import { useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
+import { useId, useRef, useState, useSyncExternalStore } from "react";
+import { useDocumentListener } from "@/modules/ui/ui/browser-effects";
+import { useSubscription } from "@/modules/ui/ui/effects";
 import { PhoneCall, SpeakerHigh, X } from "@phosphor-icons/react";
 import { moduleShownIn } from "@/modules/instance/feature-modules";
 import { useHiddenModules } from "@/modules/feature-modules/feature-modules-client";
@@ -25,31 +27,38 @@ type Kind = "channel" | "direct";
 // calls are off).
 export function useConversationCall(kind: Kind | null, channelId: string) {
   const shown = moduleShownIn(useHiddenModules(), "calls");
-  const [state, setState] = useState<CallState | null>(null);
   const active = useSyncExternalStore(subscribeActiveCall, activeCall, serverActiveCall);
   const key = kind ? callKey({ kind, id: channelId }) : "";
-  useEffect(() => {
-    setState(null);
-    if (!shown || !kind) return;
-    let live = true;
-    const load = () =>
+  const scope = shown && kind ? `${key}/${active?.key ?? ""}` : "";
+  const [result, setResult] = useState<{ scope: string; state: CallState | null }>({ scope, state: null });
+  if (result.scope !== scope) setResult({ scope, state: null });
+  useSubscription(() => {
+    let latest = 0;
+    const load = () => {
+      if (!kind || !scope) return;
+      const request = ++latest;
       api<CallState>(`/api/calls/state?kind=${kind}&id=${encodeURIComponent(channelId)}`)
-        .then((s) => live && setState(s))
-        .catch(() => live && setState(null));
-    void load();
-    const changed = (e: Event) => {
-      const keys = (e as CustomEvent<string[] | null>).detail;
-      if (!keys || keys.includes(key)) void load();
+        .then((state) => {
+          if (latest === request) setResult({ scope, state });
+        })
+        .catch(() => {
+          if (latest === request) setResult({ scope, state: null });
+        });
     };
-    window.addEventListener("flowplan:calls-changed", changed);
-    const timer = window.setInterval(load, REFRESH_MS);
+    const changed = (e: Event) => {
+      const keys: string[] | null = e instanceof CustomEvent ? e.detail : null;
+      if (!keys || keys.includes(key)) load();
+    };
+    load();
+    if (scope) window.addEventListener("flowplan:calls-changed", changed);
+    const timer = scope ? window.setInterval(load, REFRESH_MS) : undefined;
     return () => {
-      live = false;
+      latest++;
       window.removeEventListener("flowplan:calls-changed", changed);
       window.clearInterval(timer);
     };
-  }, [shown, kind, channelId, key, active?.key]);
-  return { shown: shown && !!kind, state, mine: !!key && active?.key === key, key };
+  }, [scope, kind, channelId, key]);
+  return { shown: shown && !!kind, state: result.state, mine: !!key && active?.key === key, key };
 }
 
 // Waits until this tab's call of `key` is joined (true) or failed (false).
@@ -77,11 +86,13 @@ async function joined(key: string) {
 export async function startConversationCall(ctx: ChatContext, kind: Kind, channelId: string, announce: string | false) {
   const key = callKey({ kind, id: channelId });
   await joinCall({ kind, id: channelId }, ctx.me, undefined, undefined, { check: true });
-  if (announce === false || !(await joined(key))) return;
+  if (announce === false || !(await joined(key))) return false;
   try {
     await api("/api/command", { action: "chat.send", channelId, text: announce, call: true });
+    return true;
   } catch (e) {
     reportError(e);
+    return false;
   }
 }
 
@@ -137,7 +148,7 @@ export function CallBanner({ ctx, kind, channelId, call }: { ctx: ChatContext; k
         {t(`Anruf läuft · ${running.people.length}`, `Call running · ${running.people.length}`)}
         <span className="muted"> – {names}</span>
       </span>
-      <button type="button" className="button compact primary" onClick={() => void startConversationCall(ctx, kind, channelId, false)}>
+      <button type="button" className="button compact primary" onClick={() => startConversationCall(ctx, kind, channelId, false).catch(reportError)}>
         {t("Beitreten", "Join")}
       </button>
     </div>
@@ -164,24 +175,16 @@ export function CallAnnounce({
   const titleId = useId();
   const hintId = useId();
   const box = useRef<HTMLElement>(null);
-  const close = useRef(onClose);
-  useEffect(() => {
-    close.current = onClose;
-  }, [onClose]);
   const dismiss = (restore: boolean) => {
     const button = box.current?.closest(".chat-header")?.querySelector<HTMLButtonElement>(".chat-call-start");
-    close.current();
+    onClose();
     if (restore) button?.focus();
   };
-  useEffect(() => {
-    const outside = (e: PointerEvent) => {
-      const target = e.target as Element | null;
-      if (!target || box.current?.contains(target) || target.closest(".chat-call-start")) return;
-      close.current();
-    };
-    document.addEventListener("pointerdown", outside);
-    return () => document.removeEventListener("pointerdown", outside);
-  }, []);
+  useDocumentListener("pointerdown", (event) => {
+    const target = event.target;
+    if (!(target instanceof Element) || box.current?.contains(target) || target.closest(".chat-call-start")) return;
+    onClose();
+  });
   return (
     <section
       ref={box}
@@ -209,7 +212,7 @@ export function CallAnnounce({
         {t("Im Kanal klingelt es nur bei Personen, die du mit @ erwähnst.", "In a channel, only people you @mention get a ring.")}
       </p>
       <ChatComposer
-        draftKey={`call:${channelId}`}
+        draftKey={`call:${ctx.me.id}:${channelId}`}
         label={t("Worum geht's? (optional)", "What is it about? (optional)")}
         placeholder={t("Worum geht's? (optional)", "What is it about? (optional)")}
         people={people}
@@ -225,8 +228,12 @@ export function CallAnnounce({
         onCancel={() => dismiss(true)}
         onSend={async (text) => {
           dismiss(false);
-          await startConversationCall(ctx, "channel", channelId, text);
-          return true;
+          try {
+            return await startConversationCall(ctx, "channel", channelId, text);
+          } catch (error) {
+            reportError(error);
+            return false;
+          }
         }}
       />
     </section>
@@ -257,7 +264,7 @@ export function VoiceRoomBar({ ctx, channelId, mayStart, call }: { ctx: ChatCont
         </button>
       ) : (
         may && (
-          <button type="button" className="button compact primary" onClick={() => void enterVoiceRoom(channelId, ctx.me)}>
+          <button type="button" className="button compact primary" onClick={() => enterVoiceRoom(channelId, ctx.me).catch(reportError)}>
             {t("Beitreten", "Join")}
           </button>
         )

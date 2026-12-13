@@ -3,6 +3,7 @@
 // address is unconfirmed (#436, modules/auth/unconfirmed-deletion.ts): the day, and
 // "Bestätigungslink erneut senden". Signing in does not keep the account –
 // only confirming the address does –, so it stays until then.
+import { accountMessage } from "./account-message";
 import { displayDate } from "@/modules/shared/display-date";
 import { useState, useSyncExternalStore } from "react";
 import { Warning } from "@phosphor-icons/react";
@@ -47,7 +48,7 @@ export function UnconfirmedDeletionNotice({ due }: { due: number }) {
             const result = await api<{ email: string }>("/api/command", { action: "account.keepLink" });
             setState({ busy: false, note: t(`Ein neuer Link ist an ${result.email} unterwegs.`, `A new link is on its way to ${result.email}.`), error: false });
           } catch (e) {
-            setState({ busy: false, note: (e as Error).message, error: true });
+            setState({ busy: false, note: accountMessage(e), error: true });
           }
         }}
       >

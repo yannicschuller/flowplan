@@ -6,7 +6,11 @@
 // can see a private space gives rights on it (#473, space.access
 // `canGrant`); removing stays open to every owner. Loaded with the dialog,
 // for workspace owners only.
-import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { useCallback, useState, type ReactNode } from "react";
+import { errorText } from "@/modules/platform/error-message";
+import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
+import { useLiveRef } from "@/modules/ui/ui/use-live-ref";
+import { isOneOf } from "@/modules/shared/is-one-of";
 import { Crown, User, Users, X } from "@phosphor-icons/react";
 import type { SpaceAccessInfo } from "@/modules/workspaces/workspace-groups";
 import { useT } from "@/modules/i18n/ui/i18n";
@@ -16,24 +20,31 @@ import { GrantRoleOptions } from "./grant-roles";
 
 type Role = "viewer" | "editor";
 
-export default function SpaceAccess({ spaceId, spaceName, visibility, onError }: { spaceId: string; spaceName: string; visibility: "team" | "private"; onError: (message: string) => void }) {
+type SpaceAccessProps = { spaceId: string; spaceName: string; visibility: "team" | "private"; onError: (message: string) => void };
+
+export default function SpaceAccess(props: SpaceAccessProps) {
+  return <SpaceGrants key={props.spaceId} {...props} />;
+}
+
+function SpaceGrants({ spaceId, spaceName, visibility, onError }: SpaceAccessProps) {
   const t = useT();
   const [info, setInfo] = useState<SpaceAccessInfo | null>(null),
     [busy, setBusy] = useState(false),
     [adding, setAdding] = useState(""),
     [addRole, setAddRole] = useState<Role>("viewer");
-  const load = useCallback(async () => setInfo(await api<SpaceAccessInfo>("/api/command", { action: "space.access", spaceId })), [spaceId]);
-  useEffect(() => {
-    load().catch((e) => onError((e as Error).message));
-  }, [load, onError]);
+  const currentSpace = useLiveRef(spaceId);
+  const load = useCallback((signal?: AbortSignal) =>
+    api<SpaceAccessInfo>("/api/command", { action: "space.access", spaceId }, {}, signal), [spaceId]);
+  useAbortableTask(load, { onSuccess: setInfo, onError: (error) => onError(error.message) });
   const set = async (target: { groupId?: string; userId?: string }, role: Role | "remove") => {
     setBusy(true);
     try {
       await api("/api/command", { action: "grant.set", resourceId: spaceId, ...target, role });
-      await load();
+      if (currentSpace.current !== spaceId) return false;
+      setInfo(await load());
       return true;
     } catch (e) {
-      onError((e as Error).message);
+      if (currentSpace.current === spaceId) onError(errorText(e));
       return false;
     } finally {
       setBusy(false);
@@ -55,7 +66,7 @@ export default function SpaceAccess({ spaceId, spaceName, visibility, onError }:
   const openGroups = info.groups.filter((g) => !g.role);
   const row = (key: string, icon: ReactNode, name: string, detail: string, role: Role, target: { groupId?: string; userId?: string }) => (
     <li key={key} className="space-access-row flex items-center gap-fixed-8 min-h-fixed-44 p-[theme(--spacing-fixed-4)_0]">
-      <span className="space-access-icon inline-flex flex-[none]" aria-hidden>
+      <span className="space-access-icon inline-flex flex-none" aria-hidden>
         {icon}
       </span>
       <span className="space-access-name flex min-w-[0] wrap-anywhere">
@@ -67,11 +78,13 @@ export default function SpaceAccess({ spaceId, spaceName, visibility, onError }:
         aria-label={t(`Rechte von ${name} in ${spaceName}`, `Permissions of ${name} in ${spaceName}`)}
         value={role}
         disabled={busy || !info.canGrant}
-        onChange={(e) => void set(target, e.target.value as Role)}
+        onChange={async (e) => {
+          if (isOneOf(["viewer", "editor"], e.target.value)) await set(target, e.target.value);
+        }}
       >
         <GrantRoleOptions none={false} />
       </Select>
-      <button type="button" className="icon-button" disabled={busy} aria-label={t(`${name} entfernen`, `Remove ${name}`)} title={t("Entfernen", "Remove")} onClick={() => void set(target, "remove")}>
+      <button type="button" className="icon-button" disabled={busy} aria-label={t(`${name} entfernen`, `Remove ${name}`)} title={t("Entfernen", "Remove")} onClick={() => set(target, "remove")}>
         <X aria-hidden />
       </button>
     </li>
@@ -88,7 +101,7 @@ export default function SpaceAccess({ spaceId, spaceName, visibility, onError }:
       <ul className="space-access-list m-[0_0_theme(--spacing-fixed-8)] p-[0] [list-style:none]" aria-label={t("Wer hat Zugriff", "Who has access")}>
         {info.owner && (
           <li className="space-access-row flex items-center gap-fixed-8 min-h-fixed-44 p-[theme(--spacing-fixed-4)_0]">
-            <span className="space-access-icon inline-flex flex-[none]" aria-hidden>
+            <span className="space-access-icon inline-flex flex-none" aria-hidden>
               <Crown />
             </span>
             <span className="space-access-name flex min-w-[0] wrap-anywhere">
@@ -124,7 +137,9 @@ export default function SpaceAccess({ spaceId, spaceName, visibility, onError }:
               </optgroup>
             )}
           </Select>
-          <Select className="space-access-role" aria-label={t("Rechte der Hinzugefügten", "Permissions of the one added")} value={addRole} disabled={busy} onChange={(e) => setAddRole(e.target.value as Role)}>
+          <Select className="space-access-role" aria-label={t("Rechte der Hinzugefügten", "Permissions of the one added")} value={addRole} disabled={busy} onChange={(e) => {
+            if (isOneOf(["viewer", "editor"], e.target.value)) setAddRole(e.target.value);
+          }}>
             <GrantRoleOptions none={false} />
           </Select>
           <button

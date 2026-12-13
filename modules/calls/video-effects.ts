@@ -19,7 +19,8 @@
 // (Safari on iPhone and iPad, the app's web view) draws the frame small and
 // large again, which blurs as well.
 
-import { type BlurStrength, BACKGROUNDS, type Background, type VideoEffect, type EffectPipeline, type EffectNotice } from "@/modules/document-model/call-session-types";
+import { z } from "zod";
+import { type BlurStrength, BACKGROUNDS, type VideoEffect, type EffectPipeline, type EffectNotice } from "@/modules/document-model/call-session-types";
 export { type BlurStrength, BACKGROUNDS, type Background, type VideoEffect, type EffectPipeline, type EffectNotice } from "@/modules/document-model/call-session-types";
 export const NO_EFFECT: VideoEffect = { kind: "none" };
 export const DEFAULT_BLUR: VideoEffect = { kind: "blur", strength: "light" };
@@ -111,11 +112,16 @@ export function coverRect(imageWidth: number, imageHeight: number, width: number
 }
 
 // The person's choice as stored on the device (localStorage), checked.
-export function parseEffect(value: unknown): VideoEffect {
-  if (!value || typeof value !== "object") return NO_EFFECT;
-  const v = value as Record<string, unknown>;
+const storedEffect = z.custom<{ kind?: unknown; strength?: unknown; image?: unknown }>((value) => z.util.isObject(value) || Array.isArray(value));
+export function parseEffect(value: Parameters<typeof storedEffect.safeParse>[0]): VideoEffect {
+  const v = storedEffect.safeParse(value).data;
+  if (!v) return NO_EFFECT;
   if (v.kind === "blur") return { kind: "blur", strength: v.strength === "strong" ? "strong" : "light" };
-  if (v.kind === "image" && typeof v.image === "string" && (v.image === "own" || (BACKGROUNDS as readonly string[]).includes(v.image))) return { kind: "image", image: v.image as Background };
+  if (v.kind === "image") {
+    const choice = v.image;
+    const image = choice === "own" ? "own" : BACKGROUNDS.find((background) => background === choice);
+    if (image) return { kind: "image", image };
+  }
   return NO_EFFECT;
 }
 export const sameEffect = (a: VideoEffect, b: VideoEffect) => JSON.stringify(a) === JSON.stringify(b);

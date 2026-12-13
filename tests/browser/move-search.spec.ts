@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { bootstrapId } from "../helpers/bootstrap-result";
 
 // The search of "Seite verschieben" (#929, modules/documents/ui/move-target-picker.tsx):
 // typing finds a page by its title (case and accents aside) with its path,
@@ -10,14 +11,14 @@ test("move dialog: search a destination, Enter moves, then it is recently used",
   const desktop = info.project.name === "desktop";
   await page.request.post("/api/auth/demo", { headers: { origin } });
   const boot = await (await page.request.get("/api/bootstrap")).json();
-  const command = async (data: Record<string, unknown>) => {
+  const command = async <Input extends { action: string }>(data: Input) => {
     const response = await page.request.post("/api/command", { headers: { origin }, data: { workspaceId: boot.workspace.id, ...data } });
     expect(response.ok(), await response.text()).toBe(true);
     return response.json();
   };
   await command({ action: "profile.onboarded" });
   const tag = `${info.project.name}${Date.now()}`;
-  const spaceId = boot.spaces[0].id as string;
+  const spaceId = bootstrapId(boot.spaces[0]);
   const shelf = await command({ action: "page.create", spaceId, title: `Ablage ${tag}`, kind: "document" });
   const target = await command({ action: "page.create", spaceId, parentId: shelf.id, title: `Übergabe ${tag}`, kind: "document" });
   const first = await command({ action: "page.create", spaceId, title: `Notiz eins ${tag}`, kind: "document" });

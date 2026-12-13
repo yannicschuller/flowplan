@@ -3,6 +3,8 @@
 // modules/mcp/mcp-properties.ts) – the same command as the property dialog.
 import type { StoredVersionContent } from "../modules/document-model/version-payload";
 import { test } from "node:test";
+import { z } from "zod";
+import { databaseQuery, mcpClient, mcpJson, type McpArguments } from "./helpers/mcp-response";
 import assert from "node:assert/strict";
 import { createHash, randomBytes } from "node:crypto";
 import { mkdtempSync } from "node:fs";
@@ -18,7 +20,8 @@ const { identityFromToken } = await import("../modules/auth/auth");
 const { command, database } = await import("../modules/api/api");
 const { identityFromApiToken } = await import("../modules/auth/api-tokens");
 const { handleMcpMessage, mcpToolNames } = await import("../modules/mcp/mcp");
-import type { Field, Identity } from "../modules/shared/types";
+import type { Identity } from "../modules/shared/types";
+import { tokenResult } from "./helpers/token-result";
 const { enterContentLocale } = await import("../modules/platform/content-locale");
 // German texts expected: content outside of a request in German, not in the default language.
 enterContentLocale("de");
@@ -31,24 +34,29 @@ async function person(name: string) {
   return (await identityFromToken(token))!;
 }
 async function tokenFor(user: Identity, scope: "read" | "write") {
-  const { token } = (await command(user, { action: "token.create", name: `MCP ${scope}`, scope })) as { token: string };
+  const { token } = tokenResult(await command(user, { action: "token.create", name: `MCP ${scope}`, scope }));
   return (await identityFromApiToken(`Bearer ${token}`))!;
 }
-let seq = 0;
-async function call(user: Identity, name: string, args: Record<string, unknown>) {
-  const answer = (await handleMcpMessage(user, { jsonrpc: "2.0", id: ++seq, method: "tools/call", params: { name, arguments: args } })) as unknown as {
-    result: { content: { text: string }[]; isError?: boolean };
-  };
-  return { error: !!answer.result.isError, text: answer.result.content[0].text, parts: answer.result.content.map((c) => c.text) };
-}
-type FieldInfo = { id: string; name: string; type: string; options?: string[]; formula?: string; format?: string; decimals?: number; unit?: string; relationDatabaseId?: string; noTime?: boolean; multiple?: boolean; prefix?: string; aggregate?: string };
-const ok = async (user: Identity, name: string, args: Record<string, unknown>) => {
+const { call, list } = mcpClient(handleMcpMessage);
+const fieldInfo = z.object({
+  id: z.string(), name: z.string(), type: z.string(), options: z.array(z.string()).optional(),
+  formula: z.string().optional(), format: z.string().optional(), decimals: z.number().optional(),
+  unit: z.string().optional(), relationDatabaseId: z.string().optional(), noTime: z.boolean().optional(),
+  multiple: z.boolean().optional(), prefix: z.string().optional(), aggregate: z.string().optional(),
+});
+const properties = z.array(fieldInfo);
+const change = z.object({ ok: z.literal(true), databaseId: z.string(), properties });
+const changed = change.extend({ property: fieldInfo });
+const deleted = change.extend({ deleted: fieldInfo, restore: z.string() });
+const creation = z.object({ id: z.string() });
+const ok = async (user: Identity, name: "add_property" | "update_property", args: McpArguments) => {
   const answer = await call(user, name, args);
-  assert.equal(answer.error, false, answer.text);
-  return JSON.parse(answer.text) as { id: string; property?: FieldInfo; properties: FieldInfo[]; deleted?: { id: string; name: string }; restore?: string };
+  assert.equal(answer.error, false);
+  return mcpJson(answer, changed);
 };
-const fields = async (db: string) => (await database(db)).fields as Field[];
-const cellsOf = async (rowId: string) => JSON.parse((await one<{ cells: string }>("SELECT cells FROM rows WHERE id=?", rowId))!.cells) as Record<string, unknown>;
+const fields = async (db: string) => (await database(db)).fields;
+const storedCells = z.record(z.string(), z.unknown());
+const cellsOf = async (rowId: string) => storedCells.parse(JSON.parse((await one<{ cells: string }>("SELECT cells FROM rows WHERE id=?", rowId))!.cells));
 const snapshots = async (pageId: string) => Number((await one<{ n: number }>("SELECT COUNT(*) n FROM snapshots WHERE page_id=?", pageId))!.n);
 
 const ana = await person("Ana"),
@@ -68,11 +76,7 @@ test("the property tools are listed for write tokens only, delete_property and u
     assert.ok(mcpToolNames(benWrite).includes(name), name);
     assert.equal(mcpToolNames(benRead).includes(name), false, name);
   }
-  const listed = (
-    (await handleMcpMessage(benWrite, { jsonrpc: "2.0", id: ++seq, method: "tools/list" })) as unknown as {
-      result: { tools: { name: string; description: string; inputSchema: { properties: Record<string, { enum?: string[] }> }; annotations: { destructiveHint: boolean; readOnlyHint: boolean } }[] };
-    }
-  ).result.tools;
+  const listed = await list(benWrite);
   const tool = (name: string) => listed.find((t) => t.name === name)!;
   assert.equal(tool("delete_property").annotations.destructiveHint, true);
   assert.equal(tool("update_property").annotations.destructiveHint, true);
@@ -84,7 +88,7 @@ test("the property tools are listed for write tokens only, delete_property and u
 });
 
 test("create_page makes a database with its own properties instead of the default ones", async () => {
-  const created = await ok(benWrite, "create_page", {
+  const created = mcpJson(await call(benWrite, "create_page", {
     workspaceId: wid,
     spaceId: teamSpace,
     title: "Bücher",
@@ -101,7 +105,7 @@ test("create_page makes a database with its own properties instead of the defaul
       { name: "Webseite", type: "url" },
       { name: "Kosten je Seite", type: "formula", formula: "{Preis} / {Seiten}" },
     ],
-  });
+  }), creation.extend({ properties }));
   const stored = await fields(created.id);
   assert.deepEqual(
     stored.map((f) => [f.name, f.type]),
@@ -122,13 +126,13 @@ test("create_page makes a database with its own properties instead of the defaul
   assert.equal(created.properties.find((f) => f.name === "Kosten je Seite")!.formula, 'prop("Preis") / prop("Seiten")');
   // read_page lists the properties with ID and type.
   const read = await call(benWrite, "read_page", { pageId: created.id });
-  const facts = JSON.parse(read.parts[1]) as { properties: FieldInfo[] };
+  const facts = mcpJson(read, z.object({ properties }), 1);
   assert.deepEqual(facts.properties.map((f) => f.id), stored.map((f) => f.id));
   assert.equal(facts.properties.find((f) => f.name === "Seiten")!.type, "number");
   // A record goes in by the new names.
-  await ok(benWrite, "create_record", { databaseId: created.id, properties: { Name: "Momo", Seiten: 300, Zustand: "Neu", Genres: ["Roman"] } });
+  mcpJson(await call(benWrite, "create_record", { databaseId: created.id, properties: { Name: "Momo", Seiten: 300, Zustand: "Neu", Genres: ["Roman"] } }), creation);
   // Without properties the default task list stays.
-  const plain = await ok(benWrite, "create_page", { workspaceId: wid, spaceId: teamSpace, title: "Aufgaben", kind: "database" });
+  const plain = mcpJson(await call(benWrite, "create_page", { workspaceId: wid, spaceId: teamSpace, title: "Aufgaben", kind: "database" }), creation);
   assert.ok((await fields(plain.id)).some((f) => f.id === "priority"));
 });
 
@@ -164,7 +168,7 @@ test("create_page with a refused property creates nothing", async () => {
 test("add_property adds each common type, at a position, and a relation with a rollup", async () => {
   const db = await createPage(wid, teamSpace, ana.id, "Projekte", "database");
   const before = (await fields(db)).length;
-  const types: Record<string, unknown>[] = [
+  const types: McpArguments[] = [
     { name: "Notiz", type: "text" },
     { name: "Budget", type: "number", format: "percent", unit: "kg" },
     { name: "Start", type: "date" },
@@ -183,8 +187,8 @@ test("add_property adds each common type, at a position, and a relation with a r
   ];
   for (const spec of types) {
     const answer = await ok(benWrite, "add_property", { databaseId: db, ...spec });
-    assert.equal(answer.property!.name, spec.name);
-    assert.equal(answer.property!.type, spec.type);
+    assert.equal(answer.property.name, spec.name);
+    assert.equal(answer.property.type, spec.type);
   }
   const stored = await fields(db);
   assert.equal(stored.length, before + types.length);
@@ -192,14 +196,14 @@ test("add_property adds each common type, at a position, and a relation with a r
   assert.equal(stored.find((f) => f.name === "Nummer")!.prefix, "PROJ");
   // A position right after the title.
   const first = await ok(benWrite, "add_property", { databaseId: db, name: "Kunde", type: "text", position: 1 });
-  assert.equal((await fields(db))[1].id, first.property!.id);
+  assert.equal((await fields(db))[1].id, first.property.id);
   // A relation to another database and a rollup over it.
   const people = await createPage(wid, teamSpace, ana.id, "Personen", "database");
   await ok(benWrite, "add_property", { databaseId: people, name: "Alter", type: "number" });
   await ok(benWrite, "add_property", { databaseId: db, name: "Mitwirkende", type: "relation", relationDatabaseId: people, twoWay: true, inverseName: "Projekte" });
   assert.ok((await fields(people)).some((f) => f.name === "Projekte" && f.type === "relation" && f.relationPage === db));
   const rollup = await ok(benWrite, "add_property", { databaseId: db, name: "Durchschnittsalter", type: "rollup", relationProperty: "Mitwirkende", rollupProperty: "Alter", aggregate: "average" });
-  assert.equal(rollup.property!.aggregate, "average");
+  assert.equal(rollup.property.aggregate, "average");
   // Wrong inputs are refused with a clear message.
   const noTarget = await call(benWrite, "add_property", { databaseId: db, name: "Ohne Ziel", type: "relation" });
   assert.equal(noTarget.error, true);
@@ -225,43 +229,43 @@ test("update_property renames, moves, changes the type and the options", async (
   const db = await createPage(wid, teamSpace, ana.id, "Bestellungen", "database");
   const { property: menge } = await ok(benWrite, "add_property", { databaseId: db, name: "Menge", type: "text" });
   const { property: status } = await ok(benWrite, "add_property", { databaseId: db, name: "Stand", type: "select", options: ["Offen", "Zu"] });
-  const { id: rowId } = (await ok(benWrite, "create_record", { databaseId: db, properties: { Aufgabe: "Papier", Menge: "42", Stand: "Offen" } })) as unknown as { id: string };
+  const { id: rowId } = mcpJson(await call(benWrite, "create_record", { databaseId: db, properties: { Aufgabe: "Papier", Menge: "42", Stand: "Offen" } }), creation);
   // Rename, by name.
   const renamed = await ok(benWrite, "update_property", { databaseId: db, property: "Menge", name: "Anzahl" });
-  assert.equal(renamed.property!.name, "Anzahl");
-  assert.equal(renamed.property!.id, menge!.id);
+  assert.equal(renamed.property.name, "Anzahl");
+  assert.equal(renamed.property.id, menge.id);
   // The title property can be renamed.
   await ok(benWrite, "update_property", { databaseId: db, property: "Aufgabe", name: "Artikel" });
   assert.equal((await fields(db))[0].name, "Artikel");
   // text → number: the stored value stays, as in the dialog.
-  const number = await ok(benWrite, "update_property", { databaseId: db, property: menge!.id, type: "number", decimals: 0 });
-  assert.equal(number.property!.type, "number");
-  assert.equal(number.property!.decimals, 0);
-  assert.equal((await cellsOf(rowId))[menge!.id], "42");
+  const number = await ok(benWrite, "update_property", { databaseId: db, property: menge.id, type: "number", decimals: 0 });
+  assert.equal(number.property.type, "number");
+  assert.equal(number.property.decimals, 0);
+  assert.equal((await cellsOf(rowId))[menge.id], "42");
   // New numbers go in as numbers.
-  await ok(benWrite, "update_record", { databaseId: db, recordId: rowId, properties: { Anzahl: "7" } });
-  assert.equal((await cellsOf(rowId))[menge!.id], 7);
+  mcpJson(await call(benWrite, "update_record", { databaseId: db, recordId: rowId, properties: { Anzahl: "7" } }), creation.extend({ ok: z.literal(true) }));
+  assert.equal((await cellsOf(rowId))[menge.id], 7);
   // Options: renamed with the records, a new one added.
   const options = await ok(benWrite, "update_property", { databaseId: db, property: "Stand", renameOptions: [{ from: "Offen", to: "In Arbeit" }] });
-  assert.deepEqual(options.property!.options, ["In Arbeit", "Zu"]);
-  assert.equal((await cellsOf(rowId))[status!.id], "In Arbeit");
+  assert.deepEqual(options.property.options, ["In Arbeit", "Zu"]);
+  assert.equal((await cellsOf(rowId))[status.id], "In Arbeit");
   const added = await ok(benWrite, "update_property", { databaseId: db, property: "Stand", options: ["In Arbeit", "Zu", "Storniert"] });
-  assert.deepEqual(added.property!.options, ["In Arbeit", "Zu", "Storniert"]);
+  assert.deepEqual(added.property.options, ["In Arbeit", "Zu", "Storniert"]);
   // An option left out of the list: the record keeps its value.
   await ok(benWrite, "update_property", { databaseId: db, property: "Stand", options: ["Zu", "Storniert"] });
-  assert.equal((await cellsOf(rowId))[status!.id], "In Arbeit");
+  assert.equal((await cellsOf(rowId))[status.id], "In Arbeit");
   await ok(benWrite, "update_property", { databaseId: db, property: "Stand", options: ["In Arbeit", "Zu", "Storniert"] });
   // select → multiselect keeps the options.
   const multi = await ok(benWrite, "update_property", { databaseId: db, property: "Stand", type: "multiselect" });
-  assert.equal(multi.property!.type, "multiselect");
-  assert.deepEqual(multi.property!.options, ["In Arbeit", "Zu", "Storniert"]);
+  assert.equal(multi.property.type, "multiselect");
+  assert.deepEqual(multi.property.options, ["In Arbeit", "Zu", "Storniert"]);
   // Moved to the place after the title.
   await ok(benWrite, "update_property", { databaseId: db, property: "Stand", position: 1 });
-  assert.equal((await fields(db))[1].id, status!.id);
+  assert.equal((await fields(db))[1].id, status.id);
   // A formula over the renamed property.
   await ok(benWrite, "add_property", { databaseId: db, name: "Doppelt", type: "formula", formula: "{Anzahl} * 2" });
   const formula = await ok(benWrite, "update_property", { databaseId: db, property: "Doppelt", formula: "{Anzahl} * 3" });
-  assert.equal(formula.property!.formula, 'prop("Anzahl") * 3');
+  assert.equal(formula.property.formula, 'prop("Anzahl") * 3');
   // …also written as prop("…").
   await ok(benWrite, "update_property", { databaseId: db, property: "Doppelt", formula: 'prop("Anzahl") * 4' });
   // Refusals: unknown property, unknown option, a setting of another type,
@@ -270,7 +274,9 @@ test("update_property renames, moves, changes the type and the options", async (
   assert.equal(unknown.error, true);
   assert.match(unknown.text, /(„Gibt es nicht“ gibt es in dieser Datenbank nicht\. Vorhanden|“Gibt es nicht” does not exist in this database\. Its properties): Artikel, Stand, Status, .*Anzahl, Doppelt\./);
   assert.equal((await call(benWrite, "update_property", { databaseId: db, property: "Stand", renameOptions: [{ from: "Nie", to: "X" }] })).error, true);
-  assert.match((await call(benWrite, "update_property", { databaseId: db, property: "Anzahl", options: ["x"] })).text, /„options“ passt nicht zum Typ „number“|“options” does not fit the type “number”/);
+  const invalidOptions = await call(benWrite, "update_property", { databaseId: db, property: "Anzahl", options: ["x"] });
+  assert.equal(invalidOptions.error, true);
+  assert.match(invalidOptions.text, /„options“ passt nicht zum Typ „number“|“options” does not fit the type “number”/);
   assert.equal((await call(benWrite, "update_property", { databaseId: db, property: "Artikel", type: "id" })).error, true);
   assert.equal((await call(benWrite, "update_property", { databaseId: db, property: "Artikel", position: 2 })).error, true);
   assert.equal((await call(benWrite, "update_property", { databaseId: db, property: "Anzahl", name: "stand" })).error, true);
@@ -281,23 +287,23 @@ test("update_property renames, moves, changes the type and the options", async (
 test("delete_property removes the column and keeps the database before as a version", async () => {
   const db = await createPage(wid, teamSpace, ana.id, "Inventar", "database");
   const { property } = await ok(benWrite, "add_property", { databaseId: db, name: "Ort", type: "text" });
-  await ok(benWrite, "create_record", { databaseId: db, properties: { Aufgabe: "Stuhl", Ort: "Keller" } });
+  mcpJson(await call(benWrite, "create_record", { databaseId: db, properties: { Aufgabe: "Stuhl", Ort: "Keller" } }), creation);
   const versions = await snapshots(db);
-  const answer = await ok(benWrite, "delete_property", { databaseId: db, property: "Ort" });
-  assert.equal(answer.deleted!.id, property!.id);
-  assert.match(answer.restore!, /Version history/);
-  assert.equal((await fields(db)).some((f) => f.id === property!.id), false);
-  assert.equal(answer.properties.some((f) => f.id === property!.id), false);
+  const answer = mcpJson(await call(benWrite, "delete_property", { databaseId: db, property: "Ort" }), deleted);
+  assert.equal(answer.deleted.id, property.id);
+  assert.match(answer.restore, /Version history/);
+  assert.equal((await fields(db)).some((f) => f.id === property.id), false);
+  assert.equal(answer.properties.some((f) => f.id === property.id), false);
   // The version before holds the property and its value.
   assert.equal(await snapshots(db), versions + 1);
-  const version = JSON.parse(versionHtml((await one<StoredVersionContent>("SELECT html,html_gzip FROM snapshots WHERE page_id=? ORDER BY created_at DESC, seq DESC LIMIT 1", db))!)) as {
-    database: { fields: Field[] };
-    rows: { cells: Record<string, unknown> }[];
-  };
-  assert.ok(version.database.fields.some((f) => f.id === property!.id));
-  assert.equal(version.rows[0].cells[property!.id], "Keller");
+  const version = z.object({
+    database: z.object({ fields: z.array(z.object({ id: z.string() })) }),
+    rows: z.array(z.object({ cells: storedCells })),
+  }).parse(JSON.parse(versionHtml((await one<StoredVersionContent>("SELECT html,html_gzip FROM snapshots WHERE page_id=? ORDER BY created_at DESC, seq DESC LIMIT 1", db))!)));
+  assert.ok(version.database.fields.some((f) => f.id === property.id));
+  assert.equal(version.rows[0].cells[property.id], "Keller");
   // Gone from what the tools read.
-  const query = JSON.parse((await call(benWrite, "query_database", { databaseId: db })).text) as { records: { properties: Record<string, unknown> }[] };
+  const query = mcpJson(await call(benWrite, "query_database", { databaseId: db }), databaseQuery);
   assert.equal("Ort" in query.records[0].properties, false);
   // The title stays; unknown properties are named.
   const title = await call(benWrite, "delete_property", { databaseId: db, property: "Aufgabe" });

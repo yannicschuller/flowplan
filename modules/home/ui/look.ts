@@ -1,9 +1,10 @@
 // The look of the start page's header (modules/home/ui).
 import type { CSSProperties } from "react";
-import type { HomeAppearance } from "@/modules/shared/home-layout-schema";
+import type { headerGradients, HomeAppearance } from "@/modules/shared/home-layout-schema";
 
 // Header gradients (modules/shared/home-layout-schema.ts headerGradients).
-export const GRADIENTS: Record<string, string> = {
+type HeaderGradients = Record<(typeof headerGradients)[number], string> & Record<string, string>;
+export const GRADIENTS: HeaderGradients = {
   dawn: "linear-gradient(135deg, #f6d5c3 0%, #e9c6e6 55%, #c9d4f4 100%)",
   ocean: "linear-gradient(135deg, #bfe3f0 0%, #9cc3e8 50%, #7f9ee0 100%)",
   forest: "linear-gradient(135deg, #d7ebd2 0%, #a6cfae 50%, #6fa38d 100%)",

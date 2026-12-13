@@ -5,6 +5,8 @@
 // endpoint (share token, rights, limits, idempotency).
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { z } from "zod";
+import { isZodRejection, rejectionStatus } from "./helpers/rejection";
 import { createDecipheriv, createPublicKey, diffieHellman, generateKeyPairSync, hkdfSync, type KeyObject } from "node:crypto";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -28,39 +30,39 @@ const { flushPushQueue } = await import("../modules/notifications/push");
 const chat = { ...(await import("../modules/chat/chat")), ...(await import("../modules/chat/chat-access")), ...(await import("../modules/chat/chat-messages")) };
 const { localizedMessage } = await import("../modules/i18n/i18n-errors");
 import type { RelayMessage } from "../modules/notifications/push-relay";
+import { createdResult } from "./helpers/created-result";
 
-async function account(name: string) {
+async function account(name: string): Promise<Identity> {
   const uid = id();
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${name.toLowerCase()}@example.test`);
-  return { id: uid, name, email: `${name.toLowerCase()}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" } as Identity;
+  return { id: uid, name, email: `${name.toLowerCase()}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" };
 }
-const act = async (as: Identity, input: Record<string, unknown>) => (await api.command(as, input)) as Record<string, unknown>;
-const status = async (fn: () => unknown) => {
+const status = async <Result>(fn: () => Result) => {
   try {
     await fn();
     return 200;
   } catch (e) {
-    return (e as { status?: number }).status ?? ((e as Error).name === "ZodError" ? 400 : String(e));
+    return rejectionStatus(e) ?? (isZodRejection(e) ? 400 : "Missing rejection status");
   }
 };
-const rawX = (key: KeyObject) => Buffer.from(key.export({ format: "jwk" }).x as string, "base64url");
+const rawX = (key: KeyObject) => Buffer.from(z.string().parse(key.export({ format: "jwk" }).x), "base64url");
 // A session and an app installation registered with the relay.
 async function phone(user: Identity, options: { shareToken?: boolean } = {}) {
   const session = `s-${id()}`;
   await run("INSERT INTO sessions(token,user_id,groups_json,expires) VALUES(?,?,?,?)", session, user.id, "[]", Date.now() + 3_600_000);
   const keys = generateKeyPairSync("x25519");
-  const registered = (await registerMobileDevice(user, session, {
+  const registered = await registerMobileDevice(user, session, {
     installationId: crypto.randomUUID(),
     platform: "ios",
     relayToken: `relay${id().replace(/-/g, "")}`,
     publicKey: rawX(keys.publicKey).toString("base64url"),
-    ...(options.shareToken ? { shareToken: true } : {}),
-  })) as { deviceToken: string; shareToken?: string };
+    ...(options.shareToken && { shareToken: true }),
+  });
   const device = (await one<{ id: string }>("SELECT id FROM mobile_devices WHERE session_token=?", session))!.id;
   return { session, keys, device, deviceToken: registered.deviceToken, shareToken: registered.shareToken ?? null };
 }
 // What the app reads from a relay payload (PROTOCOL §4).
-function open(payload: string, privateKey: KeyObject) {
+function decrypt(payload: string, privateKey: KeyObject) {
   const bytes = Buffer.from(payload, "base64url");
   const ePublic = bytes.subarray(1, 33),
     iv = bytes.subarray(33, 45),
@@ -74,7 +76,11 @@ function open(payload: string, privateKey: KeyObject) {
   const decipher = createDecipheriv("aes-256-gcm", key, iv);
   decipher.setAAD(context);
   decipher.setAuthTag(tag);
-  return JSON.parse(Buffer.concat([decipher.update(body), decipher.final()]).toString("utf8")) as { data: Record<string, unknown> };
+  return Buffer.concat([decipher.update(body), decipher.final()]).toString("utf8");
+}
+function open(payload: string, privateKey: KeyObject) {
+  const decoded = JSON.parse(decrypt(payload, privateKey));
+  return z.object({ data: z.looseObject({ type: z.string(), call: z.string(), reason: z.string().optional() }) }).parse(decoded);
 }
 
 const sent: RelayMessage[] = [];
@@ -90,8 +96,8 @@ const olga = await account("Olga"),
 const wid = await createWorkspace(olga.id, "Firma");
 await run("INSERT INTO members VALUES(?,?,?)", wid, ed.id, "editor");
 await run("INSERT INTO members VALUES(?,?,?)", wid, vera.id, "editor");
-await act(olga, { action: "workspace.modules", workspaceId: wid, turnOn: ["chat", "calls"] });
-const dm = (await act(ed, { action: "chat.dm.open", workspaceId: wid, userIds: [vera.id] })) as { id: string };
+await api.command(olga, { action: "workspace.modules", workspaceId: wid, turnOn: ["chat", "calls"] });
+const dm = createdResult(await api.command(ed, { action: "chat.dm.open", workspaceId: wid, userIds: [vera.id] }));
 const direct = { kind: "direct" as const, id: dm.id };
 const edPhone = await phone(ed);
 const veraPhone = await phone(vera);
@@ -168,8 +174,8 @@ test("call token: expires, is refreshed while in the call, ends with its session
 test("call token: lost rights end it at the keepalive; no token without rights", async () => {
   const outPhone = await phone(out);
   assert.equal(await status(() => tokens.issueCallToken(out, outPhone.session, direct)), 404);
-  assert.equal(await status(() => tokens.issueCallToken({ ...ed, apiScope: "write" } as Identity, edPhone.session, direct)), 403);
-  const page = (await act(olga, { action: "page.create", workspaceId: wid, spaceId: (await one<{ id: string }>("SELECT id FROM spaces WHERE workspace_id=? LIMIT 1", wid))!.id, title: "Plan" })) as { id: string };
+  assert.equal(await status(() => tokens.issueCallToken({ ...ed, apiScope: "write" }, edPhone.session, direct)), 403);
+  const page = createdResult(await api.command(olga, { action: "page.create", workspaceId: wid, spaceId: (await one<{ id: string }>("SELECT id FROM spaces WHERE workspace_id=? LIMIT 1", wid))!.id, title: "Plan" }));
   const context = { kind: "page" as const, id: page.id };
   const { token } = await tokens.issueCallToken(ed, edPhone.session, context);
   const c = await caller(token, edPhone.deviceToken);
@@ -280,7 +286,7 @@ test("ring end: the caller hangs up, the call ends, a decline – everyone else'
   sent.length = 0;
   const again = await store.joinCall(ed, direct, edClient);
   await store.ringCall(ed, again.call.id, edClient, [vera.id]);
-  const watch: Record<string, unknown>[] = [];
+  const watch: { type: string }[] = [];
   const { watchCall } = await import("../modules/calls/hub");
   const stop = watchCall(again.call.id, ed.id, edClient, (chunk) => {
     for (const line of chunk.split("\n")) if (line.startsWith("data: ")) watch.push(JSON.parse(line.slice(6)));
@@ -316,7 +322,8 @@ test("the ring's relay push carries a one-time answer ticket for that installati
   const edClient = id();
   const joined = await store.joinCall(ed, direct, edClient);
   await run("DELETE FROM call_rings");
-  (globalThis as { flowplanCallRings?: Map<string, number> }).flowplanCallRings?.clear();
+  const { rung } = await import("../modules/calls/ring-hooks");
+  rung.clear();
   await store.ringCall(ed, joined.call.id, edClient, [vera.id]);
   const relayed: RelayMessage[] = [];
   await flushPushQueue(
@@ -331,13 +338,13 @@ test("the ring's relay push carries a one-time answer ticket for that installati
   assert.ok(rings.length >= 1);
   const ring = rings.find((m) => {
     try {
-      open(m.payload!, veraPhone.keys.privateKey);
+      JSON.parse(decrypt(m.payload!, veraPhone.keys.privateKey));
       return true;
     } catch {
       return false;
     }
   })!;
-  const data = open(ring.payload!, veraPhone.keys.privateKey).data as { type: string; call: string; ticket: string };
+  const data = z.object({ type: z.string(), call: z.string(), ticket: z.string() }).parse(open(ring.payload!, veraPhone.keys.privateKey).data);
   assert.equal(data.type, "call");
   assert.equal(data.call, joined.call.id);
   assert.match(data.ticket, /^fpa_/);
@@ -362,14 +369,14 @@ test("share into a conversation: only with the share token, chat.send's rights, 
   assert.equal(target!.title, "Vera");
   assert.ok(conversations.some((c) => c.title === "# General"));
   const messageId = crypto.randomUUID();
-  const first = (await share.shareToChat(user, { channelId: dm.id, messageId, title: "Read this", url: "https://example.org/a" })) as { message: { id: string; text: string } };
+  const first = await share.shareToChat(user, { channelId: dm.id, messageId, title: "Read this", url: "https://example.org/a" });
   assert.equal(first.message.id, messageId);
   assert.equal(first.message.text, "Read this\n\nhttps://example.org/a");
-  const again = (await share.shareToChat(user, { channelId: dm.id, messageId, title: "Read this", url: "https://example.org/a" })) as { message: { id: string } };
+  const again = await share.shareToChat(user, { channelId: dm.id, messageId, title: "Read this", url: "https://example.org/a" });
   assert.equal(again.message.id, messageId);
   assert.equal(Number((await one<{ n: number }>("SELECT COUNT(*) n FROM chat_messages WHERE id=?", messageId))!.n), 1);
   // A file goes up into the conversation and with the message.
-  const withFile = (await share.shareToChat(user, { channelId: dm.id, messageId: crypto.randomUUID() }, [{ name: "a.txt", type: "text/plain", bytes: Buffer.from("hello") }])) as { message: { id: string } };
+  const withFile = await share.shareToChat(user, { channelId: dm.id, messageId: crypto.randomUUID() }, [{ name: "a.txt", type: "text/plain", bytes: Buffer.from("hello") }]);
   assert.equal((await all("SELECT file_id FROM chat_attachments WHERE message_id=?", withFile.message.id)).length, 1);
   // Not a conversation of hers: refused, no file stored.
   const olgaShare = await phone(olga, { shareToken: true });

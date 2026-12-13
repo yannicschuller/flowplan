@@ -16,6 +16,7 @@
 // - The e-mails before an inactive account is deleted carry a "Konto
 //   behalten" link, valid until the day of the deletion: it keeps the
 //   account and wakes it up if it rests – never for a locked one.
+import { z } from "zod";
 import { randomBytes } from "node:crypto";
 import { and, eq, inArray, lt, notLike } from "drizzle-orm";
 import { audit, id } from "@/modules/platform/db";
@@ -37,6 +38,8 @@ import { signValue, validSignature } from "@/modules/platform/secret-box";
 import { userLocale } from "@/modules/platform/user-locale";
 import { translate, type Locale } from "@/modules/i18n/i18n";
 
+const reactivationRequest = z.string();
+const accountLink = z.string().regex(/^[A-Za-z0-9_-]{43}$/);
 export const REACTIVATION_HOURS = 24;
 const HOUR = 3600_000;
 // How long the request button of a sign-in stays valid.
@@ -53,8 +56,10 @@ export function maskEmail(email: string) {
 
 const u = usersTable,
   at = authTokensTable;
-const disabledOf = async (userId: string): Promise<Disabled | undefined> =>
-  (await orm.select({ disabled: u.disabled, disabled_reason: u.disabled_reason }).from(u).where(eq(u.id, userId)).limit(1))[0] as Disabled | undefined;
+const accountState = (row: Pick<typeof usersTable.$inferSelect, "disabled" | "disabled_reason"> | undefined): Disabled | undefined =>
+  row && { disabled: row.disabled ?? 0, disabled_reason: row.disabled_reason };
+const disabledOf = async (userId: string) =>
+  accountState((await orm.select({ disabled: u.disabled, disabled_reason: u.disabled_reason }).from(u).where(eq(u.id, userId)).limit(1))[0]);
 
 // Active again: the flag and its reason go, the days without use count
 // from now (else the next check would disable it again), a pending
@@ -151,18 +156,18 @@ async function sendReactivation(userId: string, user: { name: string; email: str
 // administrators get a notification with a link to the person. The token
 // comes from a sign-in with the right credentials, 15 minutes; one request
 // per account a day. The answer is the same either way.
-export async function requestReactivation(token: unknown, locale: Locale) {
+export async function requestReactivation(token: Parameters<typeof reactivationRequest.safeParse>[0], locale: Locale) {
   const t = translate(locale);
-  const parts = typeof token === "string" ? token.split(".") : [];
+  const parts = reactivationRequest.safeParse(token).data?.split(".") ?? [];
   const [userId, expires, signature] = parts;
   const valid = parts.length === 3 && validSignature("reactivation-request", `${userId}.${expires}`, signature) && Number(expires) >= Date.now();
   if (!valid) throw new HttpError(400, t("Die Anfrage ist abgelaufen. Bitte melde dich noch einmal an.", "The request has expired. Please sign in again."));
-  const [user] = (await orm
+  const [user] = await orm
     .select({ name: u.name, email: u.email, disabled: u.disabled, disabled_reason: u.disabled_reason })
     .from(u)
     .where(eq(u.id, userId))
-    .limit(1)) as (Disabled & { name: string; email: string })[];
-  if (!isDormant(user) || !allow(`reactivation-request:${userId}`, 1, 24 * HOUR)) return;
+    .limit(1);
+  if (!isDormant(accountState(user)) || !allow(`reactivation-request:${userId}`, 1, 24 * HOUR)) return;
   const who = user!.email ? `${user!.name} (${user!.email})` : user!.name;
   for (const admin of await adminUserIds()) {
     const say = translate(await userLocale(admin));
@@ -179,7 +184,7 @@ export async function requestReactivation(token: unknown, locale: Locale) {
   }
   await audit("", "user.reactivationRequested", userId!, "");
   try {
-    void dispatchPushNow();
+    dispatchPushNow()?.catch(() => console.error("Reactivation notification dispatch failed"));
   } catch {}
 }
 
@@ -197,25 +202,27 @@ export async function keepLink(userId: string, due: number) {
 // the "Konto behalten" link keeps the account (the days without use count
 // from now, the deletion is off) and wakes it up if it rests. Each works
 // once; a locked account is never opened by one.
-export async function useAccountLink(token: unknown, locale: Locale) {
+export async function useAccountLink(token: Parameters<typeof accountLink.safeParse>[0], locale: Locale) {
   const t = translate(locale);
   const expired = new HttpError(400, t("Der Link ist abgelaufen oder wurde schon benutzt.", "The link has expired or was already used."));
-  if (typeof token !== "string" || !/^[A-Za-z0-9_-]{43}$/.test(token)) throw expired;
+  const link = accountLink.safeParse(token);
+  if (!link.success) throw expired;
   const [row] = await orm
     .select({ user_id: at.user_id, kind: at.kind, expires: at.expires })
     .from(at)
-    .where(and(eq(at.id, hash(token)), inArray(at.kind, ["reactivate", "keep"])))
+    .where(and(eq(at.id, hash(link.data)), inArray(at.kind, ["reactivate", "keep"])))
     .limit(1);
   if (!row || row.expires < Date.now()) throw expired;
   // Once: of two requests at the same moment, only the one that deletes it.
-  if (!(await changes(orm.delete(at).where(eq(at.id, hash(token)))))) throw expired;
-  const [user] = (await orm
+  if (!(await changes(orm.delete(at).where(eq(at.id, hash(link.data)))))) throw expired;
+  const [user] = await orm
     .select({ disabled: u.disabled, disabled_reason: u.disabled_reason })
     .from(u)
     .where(and(eq(u.id, row.user_id), notLike(u.subject, "deleted:%")))
-    .limit(1)) as Disabled[];
-  if (!user || lockedOut(user)) throw expired;
-  const woken = isDormant(user) ? await wake(row.user_id, row.kind === "keep" ? "keep link" : "link") : false;
+    .limit(1);
+  const state = accountState(user);
+  if (!user || lockedOut(state)) throw expired;
+  const woken = isDormant(state) ? await wake(row.user_id, row.kind === "keep" ? "keep link" : "link") : false;
   if (row.kind === "keep") {
     if (!woken) {
       await orm

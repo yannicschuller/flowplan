@@ -136,7 +136,7 @@ export function rulerTicks(length: number, unit: RulerUnit, pxPerPt: number): Ti
     const whole = i % steps === 0;
     const half = !whole && (i * 2) % steps === 0;
     const units = i / steps;
-    out.push({ at, level: whole ? 3 : half ? 2 : 1, ...(whole && units % labelEvery === 0 ? { label: String(units) } : {}) });
+    out.push({ at, level: whole ? 3 : half ? 2 : 1, ...(whole && units % labelEvery === 0 && { label: String(units) }) });
   }
   return out;
 }

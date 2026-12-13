@@ -9,13 +9,14 @@ import { and, desc, eq, gt, inArray, isNull, lte, ne, or, sql } from "drizzle-or
 import { one } from "@/modules/platform/db";
 import { changes, orm } from "@/modules/platform/orm";
 import { membersTable } from "@/modules/platform/db-schema/members";
+import { usersTable } from "@/modules/platform/db-schema/users";
 import { pagesTable } from "@/modules/platform/db-schema/pages";
 import { workflowRunsTable } from "@/modules/platform/db-schema/workflow-runs";
 import { workflowsTable } from "@/modules/platform/db-schema/workflows";
 import { workflowNoticesTable } from "./db-schema/workflow-notices";
 import { pageRole } from "@/modules/workspaces/permissions";
 import { securityEvent } from "@/modules/platform/security-recorder";
-import type { Identity, Page } from "@/modules/shared/types";
+import type { Page } from "@/modules/shared/types";
 import { opsNotify } from "./ops-notify";
 
 export { opsNotify } from "./ops-notify";
@@ -47,12 +48,12 @@ async function throttled(pageId: string, kind: string, everyMs: number, detail: 
 const workflowInfo = async (pageId: string) => {
   const w = workflowsTable;
   const p = pagesTable;
-  const [info] = (await orm
+  const [info] = await orm
     .select({ title: p.title, runner_id: w.runner_id, created_by: p.created_by, workspace_id: p.workspace_id })
     .from(w)
     .innerJoin(p, eq(p.id, w.page_id))
     .where(eq(w.page_id, pageId))
-    .limit(1)) as { title: string; runner_id: string | null; created_by: string | null; workspace_id: string }[];
+    .limit(1);
   return info;
 };
 
@@ -133,15 +134,25 @@ async function responsible(pageId: string, editors: boolean) {
   const wf = await workflowInfo(pageId);
   if (!wf) return [];
   const people = [wf.runner_id, wf.created_by];
+  if (wf.workspace_id === null) return people;
   const members = await orm.select({ user_id: membersTable.user_id, role: membersTable.role }).from(membersTable).where(eq(membersTable.workspace_id, wf.workspace_id)).limit(500);
   for (const m of members) if (m.role === "owner") people.push(m.user_id);
   if (editors) {
     // raw: a whole-row read of the page (Page), as other modules read it
     const page = await one<Page>("SELECT * FROM pages WHERE id=?", pageId);
-    for (const m of members) {
-      if (m.role === "viewer" || !page) continue;
-      const role = await pageRole({ id: m.user_id, groups: [], isAdmin: false } as unknown as Identity, page);
-      if (role === "editor" || role === "owner") people.push(m.user_id);
+    if (!page) return people;
+    const ids = members.filter((m) => m.role !== "viewer").map((m) => m.user_id);
+    const u = usersTable;
+    const users = await orm
+      .select({ id: u.id, name: u.name, email: u.email, created_at: u.created_at })
+      .from(u)
+      .where(and(inArray(u.id, ids), eq(u.disabled, 0)));
+    const byId = new Map(users.map((user) => [user.id, user]));
+    for (const id of ids) {
+      const user = byId.get(id);
+      if (!user) continue;
+      const role = await pageRole({ ...user, created_at: user.created_at ?? "", disabled: 0, groups: [], isAdmin: false }, page);
+      if (role === "editor" || role === "owner") people.push(id);
     }
   }
   return people;

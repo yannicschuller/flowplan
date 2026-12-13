@@ -2,16 +2,17 @@
 // The side panel of the selected node (docs/specs/workflows.md §10.2): name,
 // the check's findings for it, its settings (config-form.tsx), "on error",
 // a note, and the input and output of the last test run.
-import { useEffect, useId, useState } from "react";
+import { useId, useState } from "react";
 import { Lightning, Trash, X, Warning, WarningCircle } from "@phosphor-icons/react";
 import { useLocale } from "@/modules/i18n/ui/i18n";
 import { localizedMessage } from "@/modules/i18n/i18n-errors";
 import { Select } from "@/modules/ui/ui/select";
 import { isTrigger, nodeSpec } from "@/modules/workflows/catalog";
+import { ERROR_ACTION_KEY, errorActionSchema, isConfigText } from "@/modules/workflows/node-schema";
 import { labelSchema, type WorkflowGraph, type WorkflowNode } from "@/modules/workflows/graph";
 import { ConfigForm } from "./config-form";
 import { PartBoundary } from "./part-boundary";
-import { duration, issuesOf, specName, type Issue, type TimelineStep, type Workspace, useStableT } from "./model";
+import { duration, issuesOf, specName, type Issue, type TimelineStep, type Workspace, type WorkflowLabels, useStableT } from "./model";
 import { NodeIcon } from "./node-icon";
 import { runsInlineHere } from "./node-card";
 import type { DatabaseInfo } from "./use-databases";
@@ -54,13 +55,17 @@ export function NodePanel({
     retryId = useId(),
     thenId = useId();
   const [label, setLabel] = useState(node.label);
-  useEffect(() => setLabel(node.label), [node.label]);
+  const [savedLabel, setSavedLabel] = useState(node.label);
+  if (savedLabel !== node.label) {
+    setSavedLabel(node.label);
+    setLabel(node.label);
+  }
   const labelOk = labelSchema.safeParse(label).success;
   const own = issuesOf(issues, node.id);
-  const trigger = graph.nodes.find((n) => isTrigger(n.type) && typeof n.config.database === "string");
+  const triggerDatabase = graph.nodes.filter((n) => isTrigger(n.type)).map((n) => n.config.database).find(isConfigText) || null;
   const branch = !!spec && spec.ports(node.config).some((p) => p !== "out");
   return (
-    <aside className={cn("wf-panel flex min-h-0 flex-col border-s border-s-border bg-background wf-tablet:absolute wf-tablet:inset-y-0 wf-tablet:end-0 wf-tablet:z-10 wf-tablet:w-[min(22.5rem,92%)] wf-tablet:shadow-raised", PANEL_FIELDS)} aria-labelledby={`${labelId}-title`}>
+    <aside className={cn("wf-panel flex min-h-0 flex-col border-s border-s-border bg-background wf-tablet:absolute wf-tablet:inset-y-0 wf-tablet:inset-e-0 wf-tablet:z-10 wf-tablet:w-[min(22.5rem,92%)] wf-tablet:shadow-raised", PANEL_FIELDS)} aria-labelledby={`${labelId}-title`}>
       <header className="flex items-start gap-2.5 border-b border-b-border pt-3 pr-3 pb-2.5 pl-3.5">
         <NodeIcon type={node.type} />
         <div className="min-w-0 flex-1">
@@ -118,7 +123,7 @@ export function NodePanel({
         {/* A field, its placeholders or the picker that fails shows an error here – the builder stays (#182). */}
         <PartBoundary key={node.id} part={`settings of ${node.type}`}>
           <ConfigForm
-            ctx={{ pageId, node, ws, databases, picker: { graph, nodeId: node.id, ws, values }, triggerDatabase: (trigger?.config.database as string) || null, disabled: !editable }}
+            ctx={{ pageId, node, ws, databases, picker: { graph, nodeId: node.id, ws, values }, triggerDatabase, disabled: !editable }}
             onChange={(config) => onChange({ ...node, config })}
           />
         </PartBoundary>
@@ -138,7 +143,7 @@ export function NodePanel({
                   max={5}
                   value={node.onError?.retry ?? 0}
                   disabled={!editable}
-                  onChange={(e) => onChange({ ...node, onError: { then: node.onError?.then || "fail", retry: Math.max(0, Math.min(5, Number(e.target.value) || 0)) } })}
+                  onChange={(e) => onChange({ ...node, onError: { [ERROR_ACTION_KEY]: node.onError?.then || "fail", retry: Math.max(0, Math.min(5, Number(e.target.value) || 0)) } })}
                 />
               </div>
               <div className={FIELD}>
@@ -149,7 +154,7 @@ export function NodePanel({
                   id={thenId}
                   value={node.onError?.then || "fail"}
                   disabled={!editable}
-                  onChange={(e) => onChange({ ...node, onError: { retry: node.onError?.retry ?? 0, then: e.target.value as "fail" | "port" | "continue" } })}
+                  onChange={(e) => onChange({ ...node, onError: { retry: node.onError?.retry ?? 0, [ERROR_ACTION_KEY]: errorActionSchema.parse(e.target.value) } })}
                 >
                   <option value="fail">{t("Lauf abbrechen", "Fail the run")}</option>
                   <option value="port">{t("Über den Ausgang „Fehler“ weiter", "Continue through the “Error” output")}</option>
@@ -204,7 +209,7 @@ export function NodePanel({
 }
 
 // i18n-table: 1 – [German, English] pairs (step and run states)
-export const STATUS_TEXT: Record<string, [string, string]> = {
+export const STATUS_TEXT: WorkflowLabels = {
   queued: ["Wartet", "Queued"],
   running: ["Läuft", "Running"],
   waiting: ["Wartet", "Waiting"],

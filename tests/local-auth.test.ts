@@ -12,7 +12,10 @@ const { saveInstanceSettings, instanceSettings } = await import("../modules/inst
 const { adminGroup, acceptInviteToken } = await import("../modules/auth/auth");
 
 const sent: { to: string; subject: string; text: string }[] = [];
-mail.setMailSender(async (m) => void sent.push(m));
+mail.setMailSender(async (m) => {
+  sent.push(m);
+  return undefined;
+});
 const linkIn = (text: string) => text.match(/https:\/\/\S+/)![0];
 
 test("passwords are hashed with scrypt and checked in constant time", async () => {
@@ -88,7 +91,7 @@ test("signing in with e-mail and password; failed attempts are limited", async (
   // 8 wrong passwords for one account from one address: that address waits,
   // the account's owner elsewhere does not (no lockout by a stranger).
   for (let i = 0; i < 8; i++)
-    await auth.passwordLogin({ email: "ana@example.test", password: `versuch-${i}` }, "10.0.1.1", "de").catch(() => {});
+    await assert.rejects(auth.passwordLogin({ email: "ana@example.test", password: `versuch-${i}` }, "10.0.1.1", "de"), /stimmt nicht/);
   await assert.rejects(auth.passwordLogin({ email: "ana@example.test", password: "ein-langes-passwort" }, "10.0.1.1", "de"), /Zu viele Versuche/);
   assert.ok(await auth.passwordLogin({ email: "ana@example.test", password: "ein-langes-passwort" }, "10.0.2.1", "de"));
   // The success cleared the account's failures, also those of the other address.
@@ -101,7 +104,7 @@ test("signing in with e-mail and password; failed attempts are limited", async (
   // Without a proxy address (""), failures count per account only: 30 wrong
   // passwords for one address do not lock everyone else out.
   for (let i = 0; i < 31; i++)
-    await auth.passwordLogin({ email: `fremd${i}@example.test`, password: "falsch-falsch" }, "", "de").catch(() => {});
+    await assert.rejects(auth.passwordLogin({ email: `fremd${i}@example.test`, password: "falsch-falsch" }, "", "de"), /stimmt nicht/);
   assert.ok(await auth.passwordLogin({ email: "ana@example.test", password: "ein-langes-passwort" }, "", "de"));
   assert.equal(await one("SELECT 1 FROM login_failures WHERE key='ip:'"), undefined, "no bucket for the unknown address");
   // A disabled account cannot sign in.
@@ -155,7 +158,7 @@ test("a confirmation link opened in another browser does not keep the registrant
   assert.equal(pending, true);
   await assert.rejects(
     auth.register({ name: "Dora", email: "dora@example.test", password: "doras-own-password" }, "de"),
-    (e: unknown) => e instanceof auth.AccountExists && e.noted,
+    (e: Error) => e instanceof auth.AccountExists && e.noted,
   );
   // Whatever the registrant might hold for the account goes as well.
   await run("INSERT INTO sessions(token,user_id,groups_json,expires) VALUES(?,?,?,?)", "s-dora", user.id, "[]", Date.now() + 60_000);

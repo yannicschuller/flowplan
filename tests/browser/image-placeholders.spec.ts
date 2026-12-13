@@ -18,7 +18,7 @@ async function setup(page: Page) {
   await page.request.post("/api/auth/demo", { headers: { origin } });
   await page.request.post("/api/command", { headers: { origin }, data: { action: "profile.onboarded" } });
   const boot = await (await page.request.get("/api/bootstrap")).json();
-  const command = async (data: Record<string, unknown>) => {
+  const command = async <Input extends { action: string }>(data: Input) => {
     const response = await page.request.post("/api/command", { headers: { origin }, data });
     expect(response.ok(), await response.text()).toBe(true);
     return response.json();
@@ -91,7 +91,11 @@ test("a document image holds its size with the blurred placeholder, then fades i
   await expect(image).not.toHaveClass(/is-loaded/);
   // The frame shows the blurred picture; the image has its final shape.
   const frameBackground = () =>
-    image.evaluate((img) => getComputedStyle(img.closest("[data-resize-wrapper], .fp-image-frame") as HTMLElement).backgroundImage);
+    image.evaluate((img) => {
+      const frame = img.closest("[data-resize-wrapper], .fp-image-frame");
+      if (!frame) throw new Error("Missing image frame");
+      return getComputedStyle(frame).backgroundImage;
+    });
   await expect.poll(frameBackground).toMatch(/^url\("data:image\/png;base64,/);
   const before = (await image.boundingBox())!;
   expect(before.width).toBeGreaterThan(100);

@@ -13,6 +13,8 @@ import { join } from "node:path";
 import * as Y from "yjs";
 import { ZipFile } from "yazl";
 import type { Identity } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
+import { tokenResult } from "./helpers/token-result";
 
 const dir = mkdtempSync(join(tmpdir(), "flowplan-sheet-preview-"));
 process.env.FLOWPLAN_DATA_DIR = dir;
@@ -39,35 +41,38 @@ const owner = await user("Owner"),
 const wid = await createWorkspace(owner.id, "Tabellen");
 await run("INSERT INTO members VALUES(?,?,?)", wid, viewer.id, "viewer");
 const team = (await bootstrap(owner, wid)).spaces[0].id;
-const doc = ((await command(owner, { action: "page.create", workspaceId: wid, spaceId: team, title: "Tabellen", kind: "document" })) as { id: string }).id;
+const doc = createdResult(await command(owner, { action: "page.create", workspaceId: wid, spaceId: team, title: "Tabellen", kind: "document" })).id;
 const uploads = join(dir, "uploads");
 mkdirSync(uploads, { recursive: true });
 async function file(name: string, content: string | Buffer, mime = "application/octet-stream") {
   const fid = id();
-  const bytes = typeof content === "string" ? Buffer.from(content) : content;
+  const bytes = Buffer.isBuffer(content) ? content : Buffer.from(content);
   writeFileSync(join(uploads, fid), bytes);
   await run("INSERT INTO files(id,page_id,name,mime,size,created_by) VALUES(?,?,?,?,?,?)", fid, doc, name, mime, bytes.length, owner.id);
   return fid;
 }
 const refused = async (promise: Promise<unknown>, status: number) =>
-  await assert.rejects(promise, (e: unknown) => e instanceof HttpError && e.status === status);
-const csv = (text: string | Buffer) => readSheet(typeof text === "string" ? Buffer.from(text) : text, "liste.csv");
+  await assert.rejects(promise, (e) => e instanceof HttpError && e.status === status);
+const csv = (text: string | Buffer) => readSheet(Buffer.isBuffer(text) ? text : Buffer.from(text), "liste.csv");
 
 /* ---------- An XLSX from minimal XML ---------- */
 
 async function zip(entries: Record<string, string | Buffer>) {
   const z = new ZipFile();
-  for (const [name, content] of Object.entries(entries)) z.addBuffer(typeof content === "string" ? Buffer.from(content) : content, name);
+  for (const [name, content] of Object.entries(entries)) z.addBuffer(Buffer.isBuffer(content) ? content : Buffer.from(content), name);
   z.end();
   const chunks: Buffer[] = [];
-  for await (const chunk of z.outputStream) chunks.push(chunk as Buffer);
+  for await (const chunk of z.outputStream) {
+    if (!Buffer.isBuffer(chunk)) throw new TypeError("Expected ZIP bytes");
+    chunks.push(chunk);
+  }
   return Buffer.concat(chunks);
 }
 const NS = `xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"`;
 const REL = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
 type Sheet = { name: string; rows: string; hidden?: boolean; extra?: string };
 async function xlsx(sheets: Sheet[], options: { strings?: string[] | string; styles?: string; date1904?: boolean } = {}) {
-  const entries: Record<string, string | Buffer> = {
+  const entries: Parameters<typeof zip>[0] = {
     "[Content_Types].xml": `<?xml version="1.0"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"/>`,
     "_rels/.rels": `<?xml version="1.0"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="${REL}/officeDocument" Target="xl/workbook.xml"/></Relationships>`,
     "xl/workbook.xml": `<?xml version="1.0"?><workbook ${NS}>${options.date1904 ? `<workbookPr date1904="1"/>` : ""}<sheets>${sheets
@@ -80,7 +85,7 @@ async function xlsx(sheets: Sheet[], options: { strings?: string[] | string; sty
   sheets.forEach((s, i) => (entries[`xl/worksheets/sheet${i + 1}.xml`] = `<?xml version="1.0"?><worksheet ${NS}><sheetData>${s.rows}</sheetData>${s.extra ?? ""}</worksheet>`));
   if (options.strings !== undefined)
     entries["xl/sharedStrings.xml"] =
-      typeof options.strings === "string" ? options.strings : `<?xml version="1.0"?><sst ${NS}>${options.strings.map((s) => `<si>${s}</si>`).join("")}</sst>`;
+      !Array.isArray(options.strings) ? options.strings : `<?xml version="1.0"?><sst ${NS}>${options.strings.map((s) => `<si>${s}</si>`).join("")}</sst>`;
   if (options.styles) entries["xl/styles.xml"] = options.styles;
   return await zip(entries);
 }
@@ -326,7 +331,7 @@ test("the route: the download's permissions, .xls and other files refused, the s
   const previous = process.env.FLOWPLAN_SHEET_PREVIEW_MB;
   process.env.FLOWPLAN_SHEET_PREVIEW_MB = "0.0001";
   try {
-    await assert.rejects(preview(owner, await file("gross.csv", "x,".repeat(200))), (e: unknown) => e instanceof HttpError && e.status === 413 && /0 MB|0\.\d MB/.test(e.message));
+    await assert.rejects(preview(owner, await file("gross.csv", "x,".repeat(200))), (e) => e instanceof HttpError && e.status === 413 && /0 MB|0\.\d MB/.test(e.message));
   } finally {
     if (previous === undefined) delete process.env.FLOWPLAN_SHEET_PREVIEW_MB;
     else process.env.FLOWPLAN_SHEET_PREVIEW_MB = previous;
@@ -338,7 +343,7 @@ test("published pages: the preview has the checks of the published file", async 
   const fid = await file("veroeffentlicht.csv", "Name;Wert\nA;1\n");
   const unused = await file("anderes.csv", "x");
   await run("UPDATE documents SET html=? WHERE page_id=?", `<div data-sheet-file="true" data-title="veroeffentlicht.csv" class="sheet-block"><a href="/api/files/${fid}">veroeffentlicht.csv</a></div>`, doc);
-  const { token } = (await command(owner, { action: "share.create", pageId: doc, name: "Öffentlich", role: "viewer" })) as { token: string };
+  const { token } = tokenResult(await command(owner, { action: "share.create", pageId: doc, name: "Öffentlich", role: "viewer" }));
   const call = async (fileId: string) => await GET(new Request(`http://localhost/api/share/${token}/files/${fileId}/sheet`), { params: Promise.resolve({ token, fileId }) });
   const shown = await call(fid);
   assert.equal(shown.status, 200);

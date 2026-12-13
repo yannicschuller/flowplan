@@ -75,7 +75,7 @@ export function undoFor(b: Command, before: UndoState, openPageId?: string | nul
       return {
         message: tr(`„${title(pages.find((p) => p.id === pageId))}“ in den Papierkorb gelegt`, `“${title(pages.find((p) => p.id === pageId))}” moved to the trash`),
         commands: () => [{ action: "page.restore", pageId }],
-        ...(openPageId && subtree(pages, pageId).has(openPageId) ? { reopen: openPageId } : {}),
+        ...(!!openPageId && subtree(pages, pageId).has(openPageId) && { reopen: openPageId }),
       };
     }
     // Archived (#806): back with "Rückgängig".
@@ -104,7 +104,7 @@ export function undoFor(b: Command, before: UndoState, openPageId?: string | nul
         return {
           message: tr(`${pagesLabel(ids.length)} in den Papierkorb gelegt`, `${pagesLabel(ids.length)} moved to the trash`),
           commands: () => topmost(pages, ids).map((id) => ({ action: "page.restore", pageId: id })),
-          ...(openPageId && ids.some((id) => subtree(pages, id).has(openPageId)) ? { reopen: openPageId } : {}),
+          ...(!!openPageId && ids.some((id) => subtree(pages, id).has(openPageId)) && { reopen: openPageId }),
         };
       if (b.operation === "archive") {
         const archived = new Set(pages.filter((p) => p.archived_at).map((p) => p.id));
@@ -404,7 +404,7 @@ function unschedulePlan(b: Command, data: PageLike | null): UndoPlan | null {
   // Nothing was scheduled: nothing to take back.
   if (!was.start && !was.end) return null;
   const name = cellText(row.cells[data.database.fields[0]?.id || "title"]).trim() || tr("Ohne Titel", "Untitled");
-  const cleared = { [start.id]: "", ...(end ? { [end.id]: "" } : {}) };
+  const cleared = { [start.id]: "", ...(!!end && { [end.id]: "" }) };
   return {
     message: tr(`Termin von „${name}“ entfernt`, `“${name}” unscheduled`),
     commands: (now) => [

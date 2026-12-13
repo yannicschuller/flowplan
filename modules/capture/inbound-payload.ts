@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { HttpError } from "@/modules/platform/http-error";
 import { addresses, parseHeaders, parseMime, parseDate, type MimeAttachment } from "./mime-parse";
 import { mailVerdict, sendgridVerdict, type MailVerdict } from "./mail-auth";
@@ -17,10 +18,18 @@ export type InboundMail = {
 
 export type SignatureFields = { timestamp: string; token: string; signature: string };
 
-const str = (v: unknown) => (typeof v === "string" ? v : v == null ? "" : String(v));
-const list = (v: unknown): string[] => (Array.isArray(v) ? v.flatMap((x) => addresses(str(x))) : addresses(str(v)));
-const fromBase64 = (v: unknown) => Buffer.from(str(v), "base64");
-const cid = (v: unknown) => str(v).trim().replace(/^<|>$/g, "");
+type MailValue = z.JSONType | undefined;
+type MailFields = Record<string, z.JSONType>;
+type SendgridEnvelope = { to?: z.JSONType[] };
+const isText = (v: MailValue | File): v is string => z.util.getParsedType(v) === "string";
+const str = (v: MailValue) => v == null ? "" : String(v);
+function field(entry: z.JSONType, key: string) {
+  if (entry === null) throw new TypeError(`Cannot read properties of null (reading '${key}')`);
+  return z.util.isObject(entry) ? entry[key] : undefined;
+}
+const list = (v: MailValue): string[] => (Array.isArray(v) ? v.flatMap((x) => addresses(str(x))) : addresses(str(v)));
+const fromBase64 = (v: MailValue) => Buffer.from(str(v), "base64");
+const cid = (v: MailValue) => str(v).trim().replace(/^<|>$/g, "");
 const toAttachment = (filename: string, contentType: string, data: Buffer, contentId = "", inline = false): MimeAttachment => ({
   filename: filename || "attachment",
   contentType: (contentType || "application/octet-stream").split(";")[0].trim().toLowerCase(),
@@ -37,13 +46,16 @@ function envelopeRecipients(headers: Map<string, string[]>) {
 }
 
 // Postmark inbound JSON.
-function postmark(b: Record<string, unknown>): InboundMail {
-  const headers = Array.isArray(b.Headers) ? (b.Headers as { Name?: string; Value?: string }[]) : [];
-  const head = (name: string) => headers.find((h) => str(h.Name).toLowerCase() === name)?.Value || "";
-  const full = (v: unknown) => (Array.isArray(v) ? (v as { Email?: string }[]).map((x) => str(x.Email).toLowerCase()).filter(Boolean) : []);
-  const from = str((b.FromFull as { Email?: string } | undefined)?.Email).toLowerCase() || addresses(str(b.From))[0] || "";
+function postmark(b: MailFields): InboundMail {
+  const headers = Array.isArray(b.Headers) ? b.Headers : [];
+  const head = (name: string) => {
+    const header = headers.find((h) => str(field(h, "Name")).toLowerCase() === name);
+    return header ? field(header, "Value") || "" : "";
+  };
+  const full = (v: MailValue) => (Array.isArray(v) ? v.map((x) => str(field(x, "Email")).toLowerCase()).filter(Boolean) : []);
+  const from = str(b.FromFull == null ? undefined : field(b.FromFull, "Email")).toLowerCase() || addresses(str(b.From))[0] || "";
   return {
-    auth: mailVerdict(headers.map((h) => [str(h.Name), str(h.Value)] as [string, string]), from),
+    auth: mailVerdict(headers.map((h): [string, string] => [str(field(h, "Name")), str(field(h, "Value"))]), from),
     from,
     to: [...(full(b.ToFull).length ? full(b.ToFull) : list(b.To)), ...full(b.CcFull), ...list(b.OriginalRecipient)],
     subject: str(b.Subject),
@@ -51,20 +63,20 @@ function postmark(b: Record<string, unknown>): InboundMail {
     html: str(b.HtmlBody),
     messageId: cid(head("message-id")) || str(b.MessageID),
     date: parseDate(str(b.Date)),
-    attachments: (Array.isArray(b.Attachments) ? (b.Attachments as Record<string, unknown>[]) : []).map((a) =>
-      toAttachment(str(a.Name), str(a.ContentType), fromBase64(a.Content), cid(a.ContentID)),
+    attachments: (Array.isArray(b.Attachments) ? b.Attachments : []).map((a) =>
+      toAttachment(str(field(a, "Name")), str(field(a, "ContentType")), fromBase64(field(a, "Content")), cid(field(a, "ContentID"))),
     ),
   };
 }
 // The generic JSON format (also what a Cloudflare Email Worker can send):
 // either `raw` (the whole message, as text or base64 in `rawBase64`) or the
 // parsed fields.
-function genericJson(b: Record<string, unknown>): InboundMail {
-  if (typeof b.raw === "string" && b.raw) return fromMime(b.raw);
-  if (typeof b.rawBase64 === "string" && b.rawBase64) return fromMime(fromBase64(b.rawBase64));
+function genericJson(b: MailFields): InboundMail {
+  if (isText(b.raw) && b.raw) return fromMime(b.raw);
+  if (isText(b.rawBase64) && b.rawBase64) return fromMime(fromBase64(b.rawBase64));
   const from = addresses(str(b.from))[0] || "";
   return {
-    auth: typeof b.authenticationResults === "string" ? mailVerdict([["authentication-results", b.authenticationResults]], from) : "unknown",
+    auth: isText(b.authenticationResults) ? mailVerdict([["authentication-results", b.authenticationResults]], from) : "unknown",
     from,
     to: [...list(b.to), ...list(b.cc)],
     subject: str(b.subject),
@@ -72,8 +84,14 @@ function genericJson(b: Record<string, unknown>): InboundMail {
     html: str(b.html),
     messageId: cid(b.messageId ?? b["message-id"] ?? b.messageID),
     date: parseDate(str(b.date)),
-    attachments: (Array.isArray(b.attachments) ? (b.attachments as Record<string, unknown>[]) : []).map((a) =>
-      toAttachment(str(a.filename ?? a.name), str(a.contentType ?? a.type), fromBase64(a.content ?? a.data), cid(a.contentId ?? a.cid), a.inline === true),
+    attachments: (Array.isArray(b.attachments) ? b.attachments : []).map((a) =>
+      toAttachment(
+        str(field(a, "filename") ?? field(a, "name")),
+        str(field(a, "contentType") ?? field(a, "type")),
+        fromBase64(field(a, "content") ?? field(a, "data")),
+        cid(field(a, "contentId") ?? field(a, "cid")),
+        field(a, "inline") === true,
+      ),
     ),
   };
 }
@@ -81,7 +99,7 @@ function genericJson(b: Record<string, unknown>): InboundMail {
 const formText = (form: FormData, ...names: string[]) => {
   for (const name of names) {
     const v = form.get(name);
-    if (typeof v === "string" && v) return v;
+    if (isText(v) && v) return v;
   }
   return "";
 };
@@ -106,12 +124,12 @@ async function mailgun(form: FormData): Promise<InboundMail> {
   const byField = new Map(Object.entries(cidMap).map(([c, field]) => [field, cid(c)]));
   const attachments: MimeAttachment[] = [];
   for (const [name, value] of form.entries()) {
-    if (!/^attachment-\d+$/.test(name) || typeof value === "string") continue;
+    if (!/^attachment-\d+$/.test(name) || isText(value)) continue;
     attachments.push(toAttachment(value.name, value.type, Buffer.from(await value.arrayBuffer()), byField.get(name) || ""));
   }
   const from = addresses(formText(form, "from", "From", "sender"))[0] || "";
   return {
-    auth: mailVerdict(headers.filter((h) => Array.isArray(h)).map((h) => [str(h[0]), str(h[1])] as [string, string]), from),
+    auth: mailVerdict(headers.filter((h) => Array.isArray(h)).map((h): [string, string] => [str(h[0]), str(h[1])]), from),
     from,
     to: [...addresses(formText(form, "To", "to")), ...addresses(formText(form, "Cc", "cc")), ...addresses(formText(form, "recipient"))],
     subject: formText(form, "subject", "Subject"),
@@ -134,7 +152,7 @@ async function sendgrid(form: FormData): Promise<InboundMail> {
   } catch {
     info = {};
   }
-  let envelope: { to?: string[] } = {};
+  let envelope: SendgridEnvelope = {};
   try {
     envelope = JSON.parse(formText(form, "envelope") || "{}");
   } catch {
@@ -142,7 +160,7 @@ async function sendgrid(form: FormData): Promise<InboundMail> {
   }
   const attachments: MimeAttachment[] = [];
   for (const [name, value] of form.entries()) {
-    if (!/^attachment\d+$/.test(name) || typeof value === "string") continue;
+    if (!/^attachment\d+$/.test(name) || isText(value)) continue;
     const meta = info[name] || {};
     attachments.push(
       toAttachment(meta.filename || meta.name || value.name, meta.type || value.type, Buffer.from(await value.arrayBuffer()), cid(meta["content-id"])),
@@ -166,7 +184,7 @@ async function genericForm(form: FormData): Promise<InboundMail> {
   if (raw) return fromMime(raw);
   const attachments: MimeAttachment[] = [];
   for (const [, value] of form.entries()) {
-    if (typeof value === "string") continue;
+    if (isText(value)) continue;
     attachments.push(toAttachment(value.name, value.type, Buffer.from(await value.arrayBuffer())));
   }
   return {
@@ -188,16 +206,15 @@ export async function parseInboundPayload(contentType: string, body: Buffer): Pr
   const type = contentType.split(";")[0].trim().toLowerCase();
   if (type === "message/rfc822" || type === "text/plain") return { mail: fromMime(body), provider: "mime" };
   if (type === "application/json" || type.endsWith("+json")) {
-    let b: unknown;
+    let b: z.JSONType;
     try {
       b = JSON.parse(body.toString("utf8"));
     } catch {
       throw new HttpError(400, "Ungültige Anfrage.");
     }
-    if (!b || typeof b !== "object" || Array.isArray(b)) throw new HttpError(400, "Ungültige Anfrage.");
-    const o = b as Record<string, unknown>;
-    if ("FromFull" in o || "TextBody" in o || "HtmlBody" in o || "MessageID" in o) return { mail: postmark(o), provider: "postmark" };
-    return { mail: genericJson(o), provider: "generic" };
+    if (!z.util.isObject(b)) throw new HttpError(400, "Ungültige Anfrage.");
+    if ("FromFull" in b || "TextBody" in b || "HtmlBody" in b || "MessageID" in b) return { mail: postmark(b), provider: "postmark" };
+    return { mail: genericJson(b), provider: "generic" };
   }
   if (type === "multipart/form-data" || type === "application/x-www-form-urlencoded") {
     let form: FormData;

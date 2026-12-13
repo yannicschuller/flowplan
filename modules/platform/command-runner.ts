@@ -13,11 +13,12 @@
 // Calling it with nothing registered throws, never silently skips a write.
 // On globalThis because bundles may hold this module more than once (as in
 // modules/workflows/node-registry.ts).
+import type { z } from "zod";
 import type { Identity } from "@/modules/shared/types";
 
-export type CommandRunner = (user: Identity, body: Record<string, unknown>, withinTransaction?: boolean) => Promise<unknown>;
+export type CommandRunner<Result = unknown> = (user: Identity, body: z.core.$loose["in"], withinTransaction?: boolean) => Promise<Result>;
 
-const holder = globalThis as unknown as { flowplanCommandRunner?: { runner: CommandRunner } };
+const holder: typeof globalThis & { flowplanCommandRunner?: { runner: CommandRunner } } = globalThis;
 
 export function registerCommandRunner(runner: CommandRunner): void {
   holder.flowplanCommandRunner = { runner };

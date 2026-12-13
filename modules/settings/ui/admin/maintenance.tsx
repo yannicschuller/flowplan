@@ -4,6 +4,7 @@
 // and end (modules/admin/admin-ops.ts, shown as a banner until it has ended) and the
 // banners each person clicks away once (./banners.tsx), and where the
 // Feedback entries lead (./feedback.tsx, #846).
+import { adminRequestError } from "../admin-directory";
 import { useSettingsResource } from "../panel-resource";
 import { displayDateTime } from "@/modules/shared/display-date";
 import { useState } from "react";
@@ -13,10 +14,10 @@ import { DatePart } from "@/modules/ui/ui/date-part";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { api } from "@/modules/ui/ui/ui";
 import { SettingGroup, SettingRow } from "@/modules/settings-kit/ui/settings-ui";
-import { EmptyState, SaveState, StatusBadge, useSaveState } from "@/modules/ui/ui/form-primitives";
+import { EmptyState, SaveState, StatusBadge } from "@/modules/ui/ui/form-primitives";
 import { useAdminData } from "../admin-context";
 import { AdminLoading } from "../shell";
-import { AdminStatus, InstanceText, type StatusItem } from "./parts";
+import { useAdminSave, AdminStatus, InstanceText, type StatusItem } from "./parts";
 import { BannersSection } from "./banners";
 import { FeedbackSettings } from "./feedback";
 
@@ -31,7 +32,7 @@ export default function MaintenanceSection() {
   const { data } = useAdminData();
   const { query, replace } = useSettingsResource<OpsOverview>("/api/admin/operations");
   const notice = query.data?.maintenance;
-  if (query.isError) return <p role="alert">{query.error.message}</p>;
+  if (query.isError) return <p role="alert">{adminRequestError(query.error, t)}</p>;
   if (!data || notice === undefined) return <AdminLoading />;
   const now = Date.now();
   const phase = !notice ? "none" : notice.end <= now ? "past" : notice.start > now ? "planned" : "now";
@@ -75,20 +76,20 @@ export default function MaintenanceSection() {
   );
 }
 
-function MaintenanceWindow({ notice, phase, onSaved }: { notice: Notice; phase: string; onSaved: (n: Notice) => void }) {
+function MaintenanceWindow({ notice, phase, onSaved }: { notice: Notice; phase: string; onSaved: (n: Notice) => Promise<void> | undefined }) {
   const t = useT();
   const [message, setMessage] = useState(notice?.message || "");
   const [start, setStart] = useState(notice ? localInput(notice.start) : "");
   const [end, setEnd] = useState(notice ? localInput(notice.end) : "");
   const [editing, setEditing] = useState(!!notice);
-  const [status, run] = useSaveState();
+  const [status, run] = useAdminSave();
   const send = (next: { message: string; start: number; end: number } | null) =>
     run(async () => {
       const answer = await api<OpsOverview>("/api/admin/operations", {
         action: "maintenance.save",
         notice: next,
       });
-      onSaved(answer.maintenance);
+      await onSaved(answer.maintenance);
       return true;
     });
   const badge =
@@ -125,11 +126,12 @@ function MaintenanceWindow({ notice, phase, onSaved }: { notice: Notice; phase: 
         </div>
       ) : (
         <form
-          className="admin-maintenance-form [display:grid]"
+          className="admin-maintenance-form display-grid"
           aria-label={t("Wartungshinweis", "Maintenance notice")}
           onSubmit={(e) => {
             e.preventDefault();
-            void send({
+            if (status.state === "saving") return;
+            return send({
               message,
               start: new Date(start).getTime(),
               end: new Date(end).getTime(),
@@ -139,6 +141,7 @@ function MaintenanceWindow({ notice, phase, onSaved }: { notice: Notice; phase: 
           <SettingRow id="maintenance-text" label={t("Text", "Text")} description={t("Höchstens 300 Zeichen.", "At most 300 characters.")}>
             <input
               id="maintenance-text"
+              readOnly={status.state === "saving"}
               className="control-lg"
               required
               maxLength={300}
@@ -148,10 +151,10 @@ function MaintenanceWindow({ notice, phase, onSaved }: { notice: Notice; phase: 
             />
           </SettingRow>
           <SettingRow id="maintenance-start" label={t("Beginn", "Start")} description={t("In deiner Zeitzone.", "In your time zone.")}>
-            <DatePart id="maintenance-start" className="control-md" type="datetime-local" required value={start} onChange={(e) => setStart(e.target.value)} />
+            <DatePart disabled={status.state === "saving"} id="maintenance-start" className="control-md" type="datetime-local" required value={start} onChange={(e) => setStart(e.target.value)} />
           </SettingRow>
           <SettingRow id="maintenance-end" label={t("Ende", "End")}>
-            <DatePart id="maintenance-end" className="control-md" type="datetime-local" required min={start || undefined} value={end} onChange={(e) => setEnd(e.target.value)} />
+            <DatePart disabled={status.state === "saving"} id="maintenance-end" className="control-md" type="datetime-local" required min={start || undefined} value={end} onChange={(e) => setEnd(e.target.value)} />
           </SettingRow>
           <div className="setting-row admin-form-actions flex-wrap justify-end">
             <SaveState status={status} />
@@ -172,7 +175,7 @@ function MaintenanceWindow({ notice, phase, onSaved }: { notice: Notice; phase: 
                 {t("Hinweis entfernen", "Remove notice")}
               </button>
             ) : (
-              <button type="button" className="button" onClick={() => setEditing(false)}>
+              <button type="button" className="button" disabled={status.state === "saving"} onClick={() => setEditing(false)}>
                 {t("Abbrechen", "Cancel")}
               </button>
             )}

@@ -11,6 +11,7 @@
 // localQueue: modules/study/study-queue.ts and modules/study/fsrs), as offline in the app.
 // Client-safe and pure apart from the storage; tested in
 // tests/public-study.test.ts.
+import { z } from "zod";
 import { fsrsCardId, schedule, type FsrsParams, type Memory } from "./fsrs";
 import { localQueue, type OfflineDeck, type PendingReview } from "./study-offline";
 import { DEFAULT_DAY_START, studyClock, studyDay } from "./study-day";
@@ -32,23 +33,25 @@ export type DeckProgress = {
 export type Progress = { v: 1; noted?: boolean; decks: Record<string, DeckProgress> };
 const emptyProgress = (): Progress => ({ v: 1, decks: {} });
 
-const isMemory = (m: unknown): m is Memory =>
-  !!m && typeof m === "object" && [1, 2, 3].includes((m as Memory).state) && Number.isFinite((m as Memory).due) && Number.isFinite((m as Memory).stability);
+const memoryFields = z.object({ state: z.literal([1, 2, 3]), due: z.number(), stability: z.number() });
+const reviewFields = z.object({ rowId: z.string(), sub: z.string(), rating: z.literal([1, 2, 3, 4]), reviewedAt: z.number() });
+const dayText = z.string();
 // What localStorage held; anything else is no progress.
 export function parseProgress(raw: string | null | undefined): Progress {
   if (!raw) return emptyProgress();
   try {
-    const value = JSON.parse(raw) as Partial<Progress>;
-    if (value?.v !== 1 || !value.decks || typeof value.decks !== "object") return emptyProgress();
+    const value: unknown = JSON.parse(raw);
+    if (!z.util.isObject(value) || value.v !== 1 || !(z.util.isObject(value.decks) || Array.isArray(value.decks))) return emptyProgress();
     const decks: Record<string, DeckProgress> = {};
-    for (const [pageId, d] of Object.entries(value.decks)) {
-      if (!d || typeof d !== "object") continue;
-      const base = Object.fromEntries(Object.entries(d.base || {}).filter(([, m]) => isMemory(m)));
-      const reviews = Array.isArray(d.reviews) ? d.reviews.filter((r) => r && typeof r.rowId === "string" && typeof r.sub === "string" && [1, 2, 3, 4].includes(r.rating) && Number.isFinite(r.reviewedAt)) : [];
-      const more = Object.fromEntries(Object.entries(d.more || {}).filter(([, n]) => Number.isInteger(n) && (n as number) > 0)) as Record<string, number>;
-      decks[pageId] = { base, day: typeof d.day === "string" ? d.day : "", reviews: reviews.slice(-MAX_DAY_REVIEWS), more };
+    for (const [pageId, entry] of Object.entries(value.decks)) {
+      if (!z.util.isObject(entry) && !Array.isArray(entry)) continue;
+      const d = Array.isArray(entry) ? {} : entry;
+      const base = Object.fromEntries(Object.entries(d.base || {}).filter((pair): pair is [string, Memory] => memoryFields.safeParse(pair[1]).success));
+      const reviews = Array.isArray(d.reviews) ? d.reviews.filter((review): review is PendingReview => reviewFields.safeParse(review).success) : [];
+      const more = Object.fromEntries(Object.entries(d.more || {}).filter((pair): pair is [string, number] => Number.isInteger(pair[1]) && Number(pair[1]) > 0));
+      decks[pageId] = { base, day: dayText.safeParse(d.day).data ?? "", reviews: reviews.slice(-MAX_DAY_REVIEWS), more };
     }
-    return { v: 1, ...(value.noted ? { noted: true } : {}), decks };
+    return { v: 1, ...(!!value.noted && { noted: true }), decks };
   } catch {
     return emptyProgress();
   }

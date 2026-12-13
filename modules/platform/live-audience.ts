@@ -1,3 +1,4 @@
+import { z } from "zod";
 // Who else has a document or a whiteboard open live (#383): the live
 // streams (modules/document-model/document-live.ts, modules/whiteboards/whiteboard-presence.ts) join a "room"
 // per document or board, and each stream is told whether anyone else is in
@@ -26,10 +27,13 @@ type Entry = { id: string; tell: Tell; told?: boolean };
 type Room = { entries: Set<Entry>; remote: Map<string, number> };
 type Message = { k: "join" | "here" | "leave"; room: string; ids: string[] };
 
+const incoming = z.object({ room: z.string(), ids: z.custom<unknown[]>(Array.isArray), k: z.unknown().optional() });
+const audienceId = z.string();
+
 const REFRESH_MS = 20_000;
 const REMOTE_TTL_MS = 60_000;
 
-const hub = globalThis as unknown as { flowplanAudience?: Map<string, Room>; flowplanAudienceBus?: boolean; flowplanAudienceTimer?: ReturnType<typeof setInterval> };
+const hub: typeof globalThis & { flowplanAudience?: Map<string, Room>; flowplanAudienceBus?: boolean; flowplanAudienceTimer?: ReturnType<typeof setInterval> } = globalThis;
 const rooms = (hub.flowplanAudience ??= new Map());
 
 function room(name: string) {
@@ -67,16 +71,17 @@ function update(name: string) {
 if (!hub.flowplanAudienceBus) {
   hub.flowplanAudienceBus = true;
   onBus("audience", (payload, origin) => {
-    const m = payload as Message;
-    if (!m || typeof m.room !== "string" || !Array.isArray(m.ids)) return;
+    const m = incoming.safeParse(payload).data;
+    if (!m) return;
     const r = m.k === "leave" ? rooms.get(m.room) : room(m.room);
     if (!r) return;
     const until = Date.now() + REMOTE_TTL_MS;
-    for (const id of m.ids)
-      if (typeof id === "string") {
-        if (m.k === "leave") r.remote.delete(`${origin}|${id}`);
-        else r.remote.set(`${origin}|${id}`, until);
-      }
+    for (const value of m.ids) {
+      const id = audienceId.safeParse(value).data;
+      if (id === undefined) continue;
+      if (m.k === "leave") r.remote.delete(`${origin}|${id}`);
+      else r.remote.set(`${origin}|${id}`, until);
+    }
     // A newcomer elsewhere: who is here answers right away.
     if (m.k === "join" && r.entries.size) publish("audience", { k: "here", room: m.room, ids: [...localIds(r)] } satisfies Message);
     update(m.room);

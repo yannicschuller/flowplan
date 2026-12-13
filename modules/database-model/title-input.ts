@@ -5,12 +5,13 @@
 // the same writings the table and imports read ("23.11.2026", "1.234,5",
 // "12 kg"). The server stays strict (modules/databases/database-operations.ts); the
 // value is sent ready.
+import { isCellNumber, isCellText } from "./empty-value";
 import { isMultiPerson, personIds } from "./person-values";
 import { parseCheckbox, parseNumber } from "./table-database";
 import { browserZone, draftDateValue, fieldValue, isTimed, validDateValue } from "@/modules/shared/date-values";
-import { currencies, displayText, fieldUnit, formatFieldDate, formatNumber, ratingMax, stripUnit } from "./field-format";
+import { currencyFor, displayText, fieldUnit, formatFieldDate, formatNumber, ratingMax, stripUnit } from "./field-format";
 import { cellText, csvListValues } from "@/modules/shared/cell-text";
-import type { Field, FieldType } from "@/modules/shared/types";
+import type { Field, FieldType, Row } from "@/modules/shared/types";
 
 type Translate = (de: string, en: string) => string;
 type TitleField = Pick<Field, "type" | "name" | "options" | "tagOptions" | "multiPerson" | "format" | "timeFormat" | "noTime" | "unit" | "decimals" | "rollupDisplay" | "rollupMax">;
@@ -127,11 +128,11 @@ function dateExample(field: Pick<Field, "format">) {
 function typedNumber(raw: string, field: TitleField): number | null {
   let text = stripUnit(raw, field).trim();
   let percent = false;
-  if (/%$/.test(text)) {
+  if (text.endsWith("%")) {
     percent = true;
     text = text.replace(/\s*%$/, "");
   }
-  const currency = currencies[field.format as keyof typeof currencies];
+  const currency = currencyFor(field.format);
   if (currency) text = text.replace(new RegExp(`^${currency[1]}\\s*|\\s*${currency[1]}$`, "i"), "");
   text = text.replace(/^\p{Sc}\s*|\s*\p{Sc}$/u, "").replace(/^\+/, "");
   const n = parseNumber(text);
@@ -235,7 +236,7 @@ function optionError(field: TitleField, t: Translate) {
 // ---- Showing the title ----
 
 // One person's name, or several (#535) separated by commas.
-const peopleNames = (value: unknown, members: Member[] = []) =>
+const peopleNames = (value: Row["cells"][string], members: Member[] = []) =>
   personIds(value)
     .map((id) => members.find((m) => m.id === id)?.name ?? "")
     .filter(Boolean)
@@ -244,7 +245,7 @@ const peopleNames = (value: unknown, members: Member[] = []) =>
 // The title as the text to edit: the day as a number (23.11.2026, or as
 // the property's ISO/US format says) with the time in `zone`; a number
 // without thousands separators in the page's language.
-export function titleEditText(field: TitleField, value: unknown, context: { zone?: string; members?: Member[] } = {}): string {
+export function titleEditText(field: TitleField, value: Row["cells"][string], context: { zone?: string; members?: Member[] } = {}): string {
   if (value === null || value === undefined || value === "") return "";
   if (field.type === "date") {
     if (!validDateValue(value)) return cellText(value);
@@ -254,7 +255,7 @@ export function titleEditText(field: TitleField, value: unknown, context: { zone
     return isTimed(local) ? `${day} ${local.slice(11, 16)}` : day;
   }
   if (field.type === "number") {
-    if (typeof value !== "number" || !Number.isFinite(value)) return cellText(value);
+    if (!isCellNumber(value) || !Number.isFinite(value)) return cellText(value);
     return field.format === "percent" ? formatNumber(value, "percent") : formatNumber(value, "plain");
   }
   if (field.type === "person") return peopleNames(value, context.members);
@@ -263,8 +264,8 @@ export function titleEditText(field: TitleField, value: unknown, context: { zone
 }
 // The title as the table's first column shows it (the breadcrumb, the
 // record's header): dates and numbers formatted, people by name.
-export function titleDisplayText(field: TitleField, value: unknown, context: { zone?: string; members?: Member[] } = {}): string {
-  if (field.type === "date" && typeof value === "string" && value) return formatFieldDate(value, field, context.zone);
+export function titleDisplayText(field: TitleField, value: Row["cells"][string], context: { zone?: string; members?: Member[] } = {}): string {
+  if (field.type === "date" && isCellText(value) && value) return formatFieldDate(value, field, context.zone);
   if (field.type === "person" || field.type === "created_by" || field.type === "updated_by") return peopleNames(value, context.members);
   if ((field.type === "multiselect" || field.type === "rollup") && Array.isArray(value)) return value.map((v) => cellText(v)).join(", ");
   if (field.type === "number" && (value === null || value === "")) return "";

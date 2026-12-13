@@ -8,17 +8,20 @@
 // list the switch "Meldungen auf öffentlichen Seiten" and a contact line.
 // Anchors: #settings/instance/reports/<list|settings>; a report's page:
 // #settings/instance/reports/report/<id>.
+import { isOneOf } from "@/modules/shared/is-one-of";
+import { useWindowListener } from "@/modules/ui/ui/browser-effects";
 import { usePanelKey, waitForInput } from "@/modules/ui/ui/query-boundary";
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { useSettingsResource } from "../panel-resource";
-import { useEffect, useState } from "react";
+import { useState } from "react";
+import { useLayoutSync } from "@/modules/ui/ui/effects";
 import { ArrowLeft, Flag, MagnifyingGlass, WarningCircle } from "@phosphor-icons/react";
 import type { ReportDetail, reportList } from "@/modules/publishing/content-reports";
 import { isReportReason, REPORT_REASON_TEXTS, REPORT_REASONS, type ReportDecision, type ReportTarget } from "@/modules/publishing/content-report-reasons";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { confirmDanger } from "@/modules/ui/ui/confirm-dialog";
+import { adminRequestError } from "../admin-directory";
 import { api } from "@/modules/ui/ui/ui";
-import { serverMessage } from "@/modules/i18n/server-message";
 import { SettingGroup } from "@/modules/settings-kit/ui/settings-ui";
 import { EmptyState, StatusBadge } from "@/modules/ui/ui/form-primitives";
 import { useAdmin, useAdminData } from "../admin-context";
@@ -66,19 +69,15 @@ const stateBadge = (i: Pick<Item, "status" | "decision" | "target" | "reason">, 
   );
 
 function useReportRoute() {
-  const read = () => (typeof location === "undefined" ? null : /^#(?:settings\/instance|admin)\/reports\/report\/([0-9a-f-]{36})$/.exec(location.hash)?.[1] ?? null);
+  const read = () => (globalThis.location === undefined ? null : /^#(?:settings\/instance|admin)\/reports\/report\/([0-9a-f-]{36})$/.exec(location.hash)?.[1] ?? null);
   const [id, setId] = useState(read);
-  useEffect(() => {
-    const sync = () => setId(read());
-    window.addEventListener("hashchange", sync);
-    return () => window.removeEventListener("hashchange", sync);
-  }, []);
+  useWindowListener("hashchange", () => setId(read()));
   return id;
 }
 
 export default function ReportsSection() {
   const id = useReportRoute();
-  if (id) return <ReportPage id={id} />;
+  if (id) return <ReportPage key={id} id={id} />;
   return (
     <div className="content-reports">
       <ReportList />
@@ -129,7 +128,10 @@ function ReportList() {
       <div className="content-report-filters flex flex-wrap gap-[theme(--spacing-fixed-12)_theme(--spacing-fixed-14)] [align-items:end] mb-fixed-16">
         <label>
           {t("Status", "Status")}
-          <select value={filter.status} onChange={(e) => setFilter({ ...filter, status: e.target.value as Filter["status"] })}>
+          <select value={filter.status} onChange={(e) => {
+            const { value } = e.target;
+            if (isOneOf(["open", "closed", "all"], value)) setFilter({ ...filter, status: value });
+          }}>
             <option value="open">{t("Offen", "Open")}</option>
             <option value="closed">{t("Entschieden", "Decided")}</option>
             <option value="all">{t("Alle", "All")}</option>
@@ -154,7 +156,7 @@ function ReportList() {
           </span>
         </label>
       </div>
-      {list.isError && <p role="alert">{list.error.message}</p>}
+      {list.isError && <p role="alert">{adminRequestError(list.error, t)}</p>}
       {!data ? (
         !list.isError && <AdminLoading />
       ) : !items.length ? (
@@ -163,7 +165,7 @@ function ReportList() {
         </EmptyState>
       ) : (
         <>
-          <ul className="content-report-list [display:grid] gap-fixed-8 m-[0_0_theme(--spacing-fixed-10)] p-[0] [list-style:none]" aria-label={t("Meldungen", "Reports")}>
+          <ul className="content-report-list display-grid gap-fixed-8 m-[0_0_theme(--spacing-fixed-10)] p-[0] [list-style:none]" aria-label={t("Meldungen", "Reports")}>
             {items.map((i) => (
               <li key={i.id} className={i.status === "open" ? "open" : "closed"}>
                 <a href={`#settings/instance/reports/report/${i.id}`}>
@@ -238,30 +240,29 @@ function ReportPage({ id }: { id: string }) {
   const { onError } = useAdmin();
   const { query, replace: setD } = useSettingsResource<ReportDetail>(`${URL}?report=${encodeURIComponent(id)}`);
   const d = query.data;
-  const error = query.error?.message;
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
   const [sent, setSent] = useState<{ notified: number; notifierMailed: boolean } | null>(null);
-  useEffect(() => {
-    document.getElementById("report-title")?.focus({ preventScroll: false });
+  useLayoutSync(() => {
+    if (id && d?.id) document.getElementById("report-title")?.focus({ preventScroll: false });
   }, [id, d?.id]);
   const back = (
     <a className="security-back inline-flex items-center gap-fixed-6 [justify-self:start] [text-decoration:none]" href="#settings/instance/reports/list">
       <ArrowLeft size={16} aria-hidden /> {t("Alle Meldungen", "All reports")}
     </a>
   );
-  if (error)
+  if (query.isError)
     return (
-      <div className="content-report-page [display:grid] gap-fixed-18">
+      <div className="content-report-page display-grid gap-fixed-18">
         {back}
         <EmptyState icon={<WarningCircle size={20} />} title={t("Meldung nicht verfügbar", "Report not available")}>
-          {serverMessage(error)}
+          {adminRequestError(query.error, t)}
         </EmptyState>
       </div>
     );
   if (!d)
     return (
-      <div className="content-report-page [display:grid] gap-fixed-18" aria-busy="true">
+      <div className="content-report-page display-grid gap-fixed-18" aria-busy="true">
         {back}
         <AdminLoading />
       </div>
@@ -286,15 +287,18 @@ function ReportPage({ id }: { id: string }) {
               ),
               confirm: restrictLabel(d.target, t),
             };
-    if (question && !(await confirmDanger(question.text, question.confirm))) return;
-    setBusy(true);
+    let requesting = false;
     try {
+      if (question && !(await confirmDanger(question.text, question.confirm))) return;
+      setBusy(true);
+      requesting = true;
       const result = await api<ReportDetail & { notified: number; notifierMailed: boolean }>(URL, { id: d.id, decision, note });
-      setD(result);
+      requesting = false;
+      await setD(result);
       setSent({ notified: result.notified, notifierMailed: result.notifierMailed });
       setNote("");
-    } catch (e) {
-      onError((e as Error).message);
+    } catch (error) {
+      onError(adminRequestError(requesting ? error : undefined, t));
     } finally {
       setBusy(false);
     }
@@ -302,7 +306,7 @@ function ReportPage({ id }: { id: string }) {
   const person = (p: { name: string; email: string; disabled: boolean } | null) =>
     p ? `${p.name}${p.email ? ` <${p.email}>` : ""}${p.disabled ? ` · ${t("gesperrt", "suspended")}` : ""}` : "–";
   return (
-    <div className={`content-report-page [display:grid] gap-fixed-18 ${d.status}`} aria-busy={busy}>
+    <div className={`content-report-page display-grid gap-fixed-18 ${d.status}`} aria-busy={busy}>
       {back}
       <header className="content-report-head">
         {stateBadge(d, t)}
@@ -313,7 +317,7 @@ function ReportPage({ id }: { id: string }) {
           {d.reference} · {t(`gemeldet ${dateTime(d.createdAt)}`, `reported ${dateTime(d.createdAt)}`)}
         </p>
       </header>
-      <dl className="content-report-facts [display:grid] m-[0]">
+      <dl className="content-report-facts display-grid m-[0]">
         <dt>{t("Gemeldete Adresse", "Reported address")}</dt>
         <dd>
           {d.active ? (
@@ -381,13 +385,13 @@ function ReportPage({ id }: { id: string }) {
             <textarea value={note} maxLength={2000} rows={3} onChange={(e) => setNote(e.target.value)} />
           </label>
           <div className="content-report-actions flex flex-wrap gap-fixed-8 m-[theme(--spacing-fixed-6)_0_theme(--spacing-fixed-10)]">
-            <button type="button" className="button danger" disabled={busy || !d.active} onClick={() => void decide("restricted")}>
+            <button type="button" className="button danger" disabled={busy || !d.active} onClick={() => decide("restricted")}>
               {restrictLabel(d.target, t)}
             </button>
-            <button type="button" className="button danger" disabled={busy || !d.responsible || d.responsible.disabled} onClick={() => void decide("suspended")}>
+            <button type="button" className="button danger" disabled={busy || !d.responsible || d.responsible.disabled} onClick={() => decide("suspended")}>
               {t("Konto sperren", "Suspend account")}
             </button>
-            <button type="button" className="button" disabled={busy} onClick={() => void decide("dismissed")}>
+            <button type="button" className="button" disabled={busy} onClick={() => decide("dismissed")}>
               {t("Abweisen", "Dismiss")}
             </button>
           </div>

@@ -17,6 +17,8 @@
 //     (owners), instance (admins, no API token);
 //   - the settings file round trip with the new ids; the account merge moves
 //     modules_off_by.
+import { z } from "zod";
+import { mcpResult, type McpArguments, toolResult } from "./helpers/mcp-response";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createHash, randomBytes } from "node:crypto";
@@ -25,6 +27,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Identity } from "../modules/shared/types";
 import type { FeatureModule } from "../modules/instance/feature-modules";
+import { createdResult } from "./helpers/created-result";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-workspace-modules-"));
 process.env.APP_URL = "https://flowplan.example.test";
@@ -55,24 +58,25 @@ async function account(name: string, admin = false) {
   const token = randomBytes(16).toString("hex");
   await run("INSERT INTO sessions(token,user_id,groups_json,expires) VALUES(?,?,?,?)", createHash("sha256").update(token).digest("hex"), uid, "[]", Date.now() + 3600_000);
   const identity = (await identityFromToken(token))!;
-  return { ...identity, isAdmin: admin } as Identity;
+  return { ...identity, isAdmin: admin };
 }
-const status = async (fn: () => Promise<unknown>) => {
+const status = async <T>(fn: () => Promise<T>) => {
   try {
     await fn();
     return 200;
   } catch (error) {
     if (error instanceof HttpError) return error.status;
-    if ((error as Error).name === "ZodError") return 400;
+    if (error instanceof Error && error.name === "ZodError") return 400;
     throw error;
   }
 };
-const message = async (fn: () => Promise<unknown>) => {
+const message = async <T>(fn: () => Promise<T>) => {
   try {
     await fn();
     return "";
   } catch (error) {
-    return (error as Error).message;
+    if (!(error instanceof Error)) throw error;
+    return error.message;
   }
 };
 
@@ -87,12 +91,12 @@ await run("UPDATE workspaces SET modules_on=? WHERE id IN (?,?)", JSON.stringify
 await run("INSERT INTO members VALUES(?,?,?)", wid, bob.id, "editor");
 const space = (await bootstrap(anna, wid)).spaces[0].id;
 const otherSpace = (await bootstrap(anna, other)).spaces[0].id;
-const act = async (body: Record<string, unknown>): Promise<any> => await command(anna, body);
+const act = async <Input extends { action: string }>(body: Input): Promise<any> => await command(anna, body);
 // The whole list; a block that is off until switched on (chat, calls)
 // comes back only with turnOn (modules/feature-modules/workspace-modules.ts).
-const setWorkspace = async (off: string[]) => {
+const setWorkspace = async (off: FeatureModule[]) => {
   const saved = await act({ action: "workspace.modules", workspaceId: wid, off });
-  const gone = (await import("../modules/feature-modules/feature-blocks")).withDependents(off as FeatureModule[]) as string[];
+  const gone: readonly string[] = (await import("../modules/feature-modules/feature-blocks")).withDependents(off);
   const back = ["chat", "calls", "scheduling", "guestlinks"].filter((m) => !gone.includes(m));
   return back.length ? await act({ action: "workspace.modules", workspaceId: wid, turnOn: back }) : saved;
 };
@@ -109,8 +113,8 @@ test("schema 159: the workspace's list and who set it, also in the PostgreSQL sc
 
 test("workspace.modules: owners only, strict, with what needs a block, audited, in every member's bootstrap", async () => {
   assert.equal(await status(() => command(bob, { action: "workspace.modules", workspaceId: wid, off: ["ai"] })), 403);
-  assert.equal(await status(() => setWorkspace(["nonsense"])), 400);
-  assert.equal(await status(() => setWorkspace(["ai", "ai"])), 400);
+  assert.equal(await status(() => act({ action: "workspace.modules", workspaceId: wid, off: ["nonsense"] })), 400);
+  assert.equal(await status(() => act({ action: "workspace.modules", workspaceId: wid, off: ["ai", "ai"] })), 400);
   const saved = await setWorkspace(["views", "flashcards"]);
   // Views off takes calendar sync along.
   assert.deepEqual(saved, { workspaceOff: ["flashcards", "views", "calendar"], workspaceOffBy: "Anna" });
@@ -149,7 +153,7 @@ test("the shared check for every block: instance, workspace, neither", async () 
 });
 
 test("nothing new of a block switched off in the workspace; what exists stays readable and editable", async () => {
-  const board = (await act({ action: "page.create", workspaceId: wid, spaceId: space, kind: "whiteboard", title: "Tafel" })).id as string;
+  const board = createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: space, kind: "whiteboard", title: "Tafel" })).id;
   await setWorkspace(["whiteboards", "notebooks", "journal", "dashboards", "workflows"]);
   for (const kind of ["whiteboard", "notebook", "journal", "dashboard", "workflow"]) {
     assert.equal(await status(() => act({ action: "page.create", workspaceId: wid, spaceId: space, kind, title: kind })), 403, kind);
@@ -170,7 +174,7 @@ test("nothing new of a block switched off in the workspace; what exists stays re
 });
 
 test("database views and properties: no new one of a block switched off, the existing ones stay", async () => {
-  const pageId = (await act({ action: "page.create", workspaceId: wid, spaceId: space, kind: "database", title: "Projekte" })).id as string;
+  const pageId = createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: space, kind: "database", title: "Projekte" })).id;
   const d = await database(pageId);
   const gallery = { ...d.views[0], id: id(), name: "Galerie", type: "gallery" };
   const time = { id: id(), name: "Zeit", type: "time" };
@@ -191,7 +195,7 @@ test("database views and properties: no new one of a block switched off, the exi
 });
 
 test("comments, meetings, publishing, block extensions and AI in a workspace that switched them off", async () => {
-  const doc = (await act({ action: "page.create", workspaceId: wid, spaceId: space, kind: "document", title: "Text" })).id as string;
+  const doc = createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: space, kind: "document", title: "Text" })).id;
   await setWorkspace(["comments", "meetings", "publishing", "marketplace", "ai"]);
   assert.equal(await message(() => act({ action: "comment.create", pageId: doc, body: "Hallo" })), W.comments);
   assert.equal(await status(() => act({ action: "meeting.note", pageId: doc })), 403);
@@ -202,19 +206,18 @@ test("comments, meetings, publishing, block extensions and AI in a workspace tha
   const ai = await resolveAi(anna, "ask", { workspaceId: wid });
   assert.ok(!ai.ok && ai.reason === "workspace-off");
   // In the other workspace: comments as always.
-  const otherDoc = (await act({ action: "page.create", workspaceId: other, spaceId: otherSpace, kind: "document", title: "Text" })).id as string;
+  const otherDoc = createdResult(await act({ action: "page.create", workspaceId: other, spaceId: otherSpace, kind: "document", title: "Text" })).id;
   assert.equal(await status(() => act({ action: "comment.create", pageId: otherDoc, body: "Hallo" })), 200);
   await setWorkspace([]);
   assert.equal(await status(() => act({ action: "comment.create", pageId: doc, body: "Hallo" })), 200);
 });
 
 test("API tokens and MCP: refused the same way", async () => {
-  const deck = (await act({ action: "page.create", workspaceId: wid, spaceId: space, kind: "database", databaseKind: "flashcards", title: "Vokabeln" })).id as string;
+  const deck = createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: space, kind: "database", databaseKind: "flashcards", title: "Vokabeln" })).id;
   await setWorkspace(["whiteboards", "flashcards"]);
-  const token = { ...anna, apiScope: "write" } as Identity;
+  const token: Identity = { ...anna, apiScope: "write" };
   assert.equal(await message(() => command(token, { action: "page.create", workspaceId: wid, spaceId: space, kind: "whiteboard", title: "API" })), W.whiteboards);
-  type Call = { result: { isError?: boolean; content: { text: string }[] } };
-  const call = async (name: string, args: Record<string, unknown>) => ((await handleMcpMessage(token, { jsonrpc: "2.0", id: 1, method: "tools/call", params: { name, arguments: args } })) as unknown as Call).result;
+  const call = async (name: string, args: McpArguments) => mcpResult(await handleMcpMessage(token, { jsonrpc: "2.0", id: 1, method: "tools/call", params: { name, arguments: args } }), 1, toolResult);
   const created = await call("create_page", { workspaceId: wid, spaceId: space, title: "MCP", kind: "whiteboard" });
   assert.equal(created.isError, true);
   assert.match(created.content[0].text, /Arbeitsbereich|workspace/);
@@ -230,7 +233,7 @@ test("the new blocks at the instance's level: commands, public links and extensi
   assert.equal(commandModule("calendar.feed"), "calendar");
   assert.equal(commandModule("time.add"), "timetracking");
   assert.equal(commandModule("plugin.update"), "marketplace");
-  const doc = (await act({ action: "page.create", workspaceId: other, spaceId: otherSpace, kind: "document", title: "Öffentlich" })).id as string;
+  const doc = createdResult(await act({ action: "page.create", workspaceId: other, spaceId: otherSpace, kind: "document", title: "Öffentlich" })).id;
   await saveInstanceSettings({ modulesOff: ["publishing", "timetracking", "marketplace"] });
   assert.equal(await message(() => act({ action: "share.create", pageId: doc, name: "Link", role: "viewer" })), MODULE_OFF_TEXT.publishing);
   assert.equal(await message(() => act({ action: "time.add", pageId: doc })), MODULE_OFF_TEXT.timetracking);
@@ -254,8 +257,8 @@ test("features.counts: what exists, for the warning before switching off", async
   assert.ok(inWorkspace.flashcards >= 2);
   assert.equal(await status(() => command(bob, { action: "features.counts", scope: "workspace", workspaceId: wid })), 403);
   assert.equal(await status(() => act({ action: "features.counts", scope: "instance" })), 403);
-  assert.ok((await command(admin, { action: "features.counts", scope: "instance" }) as { counts: Record<string, number> }).counts.whiteboards >= 2);
-  assert.equal(await status(() => command({ ...admin, apiScope: "read" } as Identity, { action: "features.counts", scope: "instance" })), 403);
+  assert.ok(z.object({ counts: z.object({ whiteboards: z.number() }) }).parse(await command(admin, { action: "features.counts", scope: "instance" })).counts.whiteboards >= 2);
+  assert.equal(await status(() => command({ ...admin, apiScope: "read" }, { action: "features.counts", scope: "instance" })), 403);
 });
 
 test("features.counts: every count follows its scope, without the trash", async () => {
@@ -310,8 +313,10 @@ test("features.counts: every count follows its scope, without the trash", async 
   await run("INSERT INTO files(id,page_id,name,deleted_at) VALUES(?,?,?,?)", deletedFile, bobPage, "b.pdf", "2026-01-01 00:00:00");
   await run("INSERT INTO file_ink(file_id,data,version,updated_at,updated_by) VALUES(?,?,?,?,?)", deletedFile, "{}", 1, now, bob.id);
   const after = await scopes();
-  const delta = (i: number) =>
-    Object.fromEntries(Object.entries(after[i]).flatMap(([m, n]) => (n !== ((before[i] as Record<string, number>)[m] ?? 0) ? [[m, n - ((before[i] as Record<string, number>)[m] ?? 0)]] : [])));
+  const delta = (i: number) => {
+    const previous: Record<string, number> = before[i];
+    return Object.fromEntries(Object.entries(after[i]).flatMap(([m, n]) => (n !== (previous[m] ?? 0) ? [[m, n - (previous[m] ?? 0)]] : [])));
+  };
   const each = { comments: 2, meetings: 1, pdf: 1, calendar: 2, timetracking: 1, publishing: 2, chat: 1, marketplace: 1 };
   const twice = Object.fromEntries(Object.entries(each).map(([m, n]) => [m, 2 * n]));
   assert.deepEqual(delta(0), each);

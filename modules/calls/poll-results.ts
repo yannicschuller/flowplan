@@ -1,4 +1,5 @@
 // Read poll totals and publish the result when the poll or its call ends.
+import { errorMessage } from "@/modules/platform/error-message";
 import type { PollOptionView, PollView } from "@/modules/document-model/call-view";
 export type { PollOptionView, PollView } from "@/modules/document-model/call-view";
 import { and, asc, eq, getTableColumns, isNull } from "drizzle-orm";
@@ -15,7 +16,7 @@ export type PollRow = { id: string; call_id: string; question: string; options: 
 
 export const optionsOf = (row: Pick<PollRow, "options">): string[] => {
   try {
-    const list = JSON.parse(row.options) as unknown;
+    const list: unknown = JSON.parse(row.options);
     return Array.isArray(list) ? list.map(String) : [];
   } catch {
     return [];
@@ -24,7 +25,7 @@ export const optionsOf = (row: Pick<PollRow, "options">): string[] => {
 
 const choicesOf = (value: string): number[] => {
   try {
-    const list = JSON.parse(value) as unknown;
+    const list: unknown = JSON.parse(value);
     return Array.isArray(list) ? list.filter((n): n is number => Number.isInteger(n)) : [];
   } catch {
     return [];
@@ -33,8 +34,8 @@ const choicesOf = (value: string): number[] => {
 
 // The tally of a poll, pure (tests): votes per option, names only where
 // the poll is not anonymous.
-export function tally(options: string[], votes: { choices: number[]; name: string | null }[], anonymous: boolean): { options: PollOptionView[]; voters: number } {
-  const out: PollOptionView[] = options.map((text) => ({ text, votes: 0, ...(anonymous ? {} : { voters: [] as string[] }) }));
+export function tally(options: string[], votes: { choices: number[]; name: string | null }[], anonymous: boolean) {
+  const out: PollOptionView[] = options.map((text) => ({ text, votes: 0, ...(!anonymous && { voters: [] }) }));
   for (const v of votes)
     for (const c of new Set(v.choices)) {
       const o = out[c];
@@ -104,7 +105,7 @@ async function starterOf(pollId: string): Promise<Identity | null> {
     .where(eq(usersTable.id, p.created_by))
     .limit(1);
   if (!u || u.disabled) return null;
-  return { id: u.id, name: u.name, email: u.email ?? "", groups: [], isAdmin: false, disabled: 0, created_at: "" } as Identity;
+  return { id: u.id, name: u.name, email: u.email ?? "", groups: [], isAdmin: false, disabled: 0, created_at: "" };
 }
 
 // Into the minutes (meetings) or the conversation (channels, direct
@@ -118,14 +119,14 @@ export async function publishResult(row: CallRow, pollId: string) {
     const r = resultLines(poll, ct);
     if (row.context_kind === "meeting") {
       const { minutesPage } = await import("./recording-minutes");
-      const { isEncryptedPage } = await import("@/modules/auth/e2ee-server");
+      const { encryptedSpace } = await import("@/modules/auth/e2ee-server");
       const pageId = await minutesPage(row.context_id, row.started_at, user);
-      const [page] = (await orm
+      const [page] = await orm
         .select({ space_id: pagesTable.space_id, kind: pagesTable.kind })
         .from(pagesTable)
         .where(and(eq(pagesTable.id, pageId), isNull(pagesTable.deleted_at)))
-        .limit(1)) as { space_id: string; kind: string }[];
-      if (!page || page.kind !== "document" || (await isEncryptedPage(page))) return;
+        .limit(1);
+      if (!page || page.kind !== "document" || (await encryptedSpace(page.space_id))) return;
       const esc = (text: string) => text.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
       const { appendHtml } = await import("@/modules/ai/actions");
       await appendHtml(user, pageId, `<h3>${esc(r.head)}</h3><ul>${r.lines.map((l) => `<li><p>${esc(l)}</p></li>`).join("")}</ul><p>${esc(r.foot)}</p>`);
@@ -133,6 +134,6 @@ export async function publishResult(row: CallRow, pollId: string) {
       await registeredCallConversation().post(user, row.context_id, [`**${r.head}**`, ...r.lines.map((l) => `- ${l}`), `_${r.foot}_`].join("\n"));
     }
   } catch (error) {
-    console.error("Call poll result", (error as Error)?.message || error);
+    console.error("Call poll result", errorMessage(error) || "Unknown error");
   }
 }

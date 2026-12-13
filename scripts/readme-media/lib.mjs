@@ -21,7 +21,7 @@ export const PASSWORD = "kickoff-atlas-2026!";
 
 export async function launch() {
   return chromium.launch({
-    ...(process.env.CHROMIUM ? { executablePath: process.env.CHROMIUM } : {}),
+    ...(!!process.env.CHROMIUM && { executablePath: process.env.CHROMIUM }),
     args: ["--no-sandbox", "--disable-dev-shm-usage", "--disable-gpu"],
   });
 }

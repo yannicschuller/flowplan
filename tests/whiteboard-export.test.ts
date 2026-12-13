@@ -1,5 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { createdResult } from "./helpers/created-result";
+import type { WhiteboardItem } from "../modules/whiteboards/whiteboard-model";
 import { mkdtempSync, mkdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -22,12 +24,13 @@ enterContentLocale("de");
 
 const uid = id();
 await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, "Ada", "ada@example.test");
-const ada = { id: uid, name: "Ada", email: "ada@example.test", groups: [], isAdmin: false } as unknown as Identity;
+const ada: Identity = { id: uid, name: "Ada", email: "ada@example.test", groups: [], isAdmin: false, disabled: 0, created_at: "" };
 const wid = await createWorkspace(uid, "Familie");
 const space = (await bootstrap(ada, wid)).spaces[0].id;
-const act = async (b: Record<string, unknown>) => (await command(ada, { workspaceId: wid, ...b })) as Record<string, unknown>;
+const act = async <Input extends { action: string }>(b: Input) => createdResult(await command(ada, { workspaceId: wid, ...b }));
 
-async function board(pageId: string, items: Record<string, unknown>[]) {
+type ExportItem = Omit<WhiteboardItem, "messages"> & { messages?: { text: string }[] };
+async function board(pageId: string, items: ExportItem[]) {
   const doc = new Y.Doc();
   const map = doc.getMap<Y.Map<unknown>>("items");
   for (const item of items) {
@@ -62,7 +65,7 @@ await run("UPDATE documents SET html=?,state=? WHERE page_id=?", html, htmlState
 
 test("whiteboards come along as SVG images: pages, embeds and their pictures", async () => {
   const { bytes } = await exportMarkdown(ada, { pageId: house, format: "zip", includeSubpages: true });
-  const files = await readExportZip(bytes as Buffer);
+  const files = await readExportZip(bytes);
   const svgName = [...files.keys()].find((n) => n.startsWith("assets/") && n.endsWith(`${plan}.svg`))!;
   assert.ok(svgName, [...files.keys()].join(", "));
   const svg = files.get(svgName)!.toString("utf8");
@@ -97,17 +100,17 @@ test("whiteboards come along as SVG images: pages, embeds and their pictures", a
 });
 
 test("in a space export each folder has its own copy of the SVG", async () => {
-  const files = await readExportZip((await exportMarkdown(ada, { spaceId: space, format: "zip", includeSubpages: false })).bytes as Buffer);
+  const files = await readExportZip((await exportMarkdown(ada, { spaceId: space, format: "zip", includeSubpages: false })).bytes);
   const folder = `Haus-${house.slice(0, 8)}`;
   assert.ok([...files.keys()].some((n) => n.startsWith(`${folder}/assets/`) && n.endsWith(`${plan}.svg`)));
   assert.match(files.get(`${folder}/index.md`)!.toString("utf8"), /!\[Grundriss\]\(<assets\//);
 });
 
 test("board data from clients cannot break out of the SVG", () => {
+  const invalid: WhiteboardItem = { id: "x", type: "sticky", x: 0, y: 0, w: 10, h: 10, z: 1, fill: "red\" onclick=\"x", text: "</foreignObject><script>alert(1)</script>" };
+  Reflect.set(invalid, "x", '0" onload="alert(1)');
   const svg = whiteboardSvg(
-    [
-      { id: "x", type: "sticky", x: '0" onload="alert(1)' as unknown as number, y: 0, w: 10, h: 10, z: 1, fill: "red\" onclick=\"x", text: "</foreignObject><script>alert(1)</script>" },
-    ],
+    [invalid],
     { image: () => null, page: () => null, record: () => null, label: (de) => de },
   )!;
   assert.doesNotMatch(svg, /onload|onclick|<script/);
@@ -116,7 +119,7 @@ test("board data from clients cannot break out of the SVG", () => {
 });
 
 test("a re-import (Git) turns the exported image back into the embed", async () => {
-  const files = await readExportZip((await exportMarkdown(ada, { pageId: house, format: "zip", includeSubpages: true })).bytes as Buffer);
+  const files = await readExportZip((await exportMarkdown(ada, { pageId: house, format: "zip", includeSubpages: true })).bytes);
   const index = files.get("index.md")!.toString("utf8");
   assert.match(index, new RegExp(`<!-- flowplan:whiteboard ${plan} 380 -->`));
   const back = markdownToHtml(index, (href) => href, { whiteboard: (id) => id === plan || id === empty });

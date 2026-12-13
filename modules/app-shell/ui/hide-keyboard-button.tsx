@@ -7,6 +7,7 @@
 // the dialogs; placed from the top like the docked toolbar (app/globals.css,
 // .hide-keyboard-fab – iOS 26 places bottom: against the height from before
 // the keyboard).
+import { useEventListener } from "@/modules/ui/ui/browser-effects";
 import { CaretDown, Keyboard } from "@phosphor-icons/react";
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
@@ -36,7 +37,7 @@ function toolbarButtonShown(fab: Element | null) {
 
 function wanted(fab: Element | null) {
   if (!window.matchMedia(TOUCH_PHONE).matches || !typing()) return false;
-  const el = document.activeElement as HTMLInputElement | HTMLTextAreaElement | null;
+  const el = document.activeElement;
   if (el && "readOnly" in el && el.readOnly) return false;
   return !toolbarButtonShown(fab);
 }
@@ -49,19 +50,12 @@ export function HideKeyboardButton() {
   // The tap must not move the focus first (that would keep the keyboard up
   // or open it for another field), and an open dialog must not take it for
   // a tap outside and close (Radix listens on the document).
-  useEffect(() => {
-    if (!fab) return;
-    const hold = (event: Event) => {
-      event.preventDefault();
-      event.stopPropagation();
-    };
-    fab.addEventListener("pointerdown", hold);
-    fab.addEventListener("mousedown", hold);
-    return () => {
-      fab.removeEventListener("pointerdown", hold);
-      fab.removeEventListener("mousedown", hold);
-    };
-  }, [fab]);
+  const hold = (event: Event) => {
+    event.preventDefault();
+    event.stopPropagation();
+  };
+  useEventListener(fab, "pointerdown", hold);
+  useEventListener(fab, "mousedown", hold);
   useEffect(() => {
     if (!keyboardOpen) {
       setShown(false);

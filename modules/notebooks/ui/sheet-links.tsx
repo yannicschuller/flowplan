@@ -45,7 +45,7 @@ export function SheetLinks({
   const down = (event: React.PointerEvent, link: NotebookLink, resize = false) => {
     if (!editable || (event.pointerType === "mouse" && event.button !== 0)) return;
     event.stopPropagation();
-    (event.currentTarget as Element).setPointerCapture?.(event.pointerId);
+    event.currentTarget.setPointerCapture?.(event.pointerId);
     moving.current = { id: link.id, pointer: event.pointerId, x: event.clientX, y: event.clientY, resize, base: link, moved: false };
   };
   const move = (event: React.PointerEvent) => {
@@ -121,7 +121,7 @@ export function SheetLinks({
                 <PencilSimpleLine size={13} />
               </button>
             )}
-            {editable && <span className="notebook-link-resize absolute -right-fixed-7 -bottom-fixed-7 w-fixed-14 h-fixed-14 [background:#fff] cursor-nwse-resize pointer-events-auto touch-none" aria-hidden="true" onPointerDown={(e) => down(e, stored, true)} />}
+            {editable && <span className="notebook-link-resize absolute -right-fixed-7 -bottom-fixed-7 w-fixed-14 h-fixed-14 [background:theme(--color-white)] cursor-nwse-resize pointer-events-auto touch-none" aria-hidden="true" onPointerDown={(e) => down(e, stored, true)} />}
           </span>
         );
       })}

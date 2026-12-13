@@ -37,7 +37,12 @@
 // useFeatureAssistant), Settings → Funktionen and Administration → Instanz
 // ("Assistent öffnen", FeatureAssistantDialog). No inline styles (strict
 // CSP): app/feature-assistant.css.
-import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useId, useMemo, useRef, useState, type ReactNode, type Ref } from "react";
+import { z } from "zod";
+import type { setOwnSettingsLevel } from "@/modules/settings-kit/settings-level-client";
+import { errorMessage } from "@/modules/platform/error-message";
+import { useLayoutSync, useSubscription } from "@/modules/ui/ui/effects";
+import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
 import {
   ArrowCounterClockwise,
   ArrowSquareOut,
@@ -76,7 +81,7 @@ import {
 } from "@phosphor-icons/react";
 import { FEATURE_BLOCKS, featureBlock, requirementsOf, type BlockId } from "@/modules/feature-modules/feature-blocks";
 import { cardState, resolveLevels, type ResolvedLevels } from "@/modules/feature-modules/feature-levels";
-import { hiddenModulesOf, type FeatureModule } from "@/modules/instance/feature-modules";
+import { FEATURE_MODULES, hiddenModulesOf, type FeatureModule } from "@/modules/instance/feature-modules";
 import {
   QUESTIONS,
   TOTAL_BLOCKS,
@@ -96,7 +101,6 @@ import {
   type AiBlock,
   type AssistantMode,
   type InstanceTarget,
-  type LinkReason,
   type Proposal,
   type ProposedSetting,
   type ProtectiveItem,
@@ -114,12 +118,12 @@ import { confirmDanger } from "@/modules/ui/ui/confirm-dialog";
 import { FeatureCards, blockLabel, contentPhrase, contentWarning, useFeatureCounts, type CardNote } from "./feature-cards";
 import { Modal } from "@/modules/ui/ui/ui";
 
-type Mutate = (b: Record<string, unknown>) => Promise<unknown>;
+type Mutate = Parameters<typeof setOwnSettingsLevel>[0];
 type Answers = Partial<Record<QuestionId, string[]>>;
 type T = (de: string, en: string) => string;
 type InstanceState = { modulesOff: FeatureModule[]; modulesDefault: FeatureModule[]; allowSignup: boolean; publicMinAgeDays: number; publicDailyLimit: number };
 
-const ANSWER_ICONS: Record<string, Icon> = {
+const ANSWER_ICONS = new Map(Object.entries({
   "purpose.personal": User,
   "purpose.work": Briefcase,
   "purpose.study": GraduationCap,
@@ -154,9 +158,16 @@ const ANSWER_ICONS: Record<string, Icon> = {
   "users.few": User,
   "users.some": Users,
   "users.many": UsersThree,
-};
+} satisfies Record<string, Icon>));
 
-function instanceStateOf(settings: Record<string, unknown> | null | undefined): InstanceState | null {
+type InstanceSettings = {
+  modulesOff?: unknown;
+  modulesDefault?: unknown;
+  allowSignup?: unknown;
+  publicMinAgeDays?: unknown;
+  publicDailyLimit?: unknown;
+};
+function instanceStateOf(settings: InstanceSettings | null | undefined): InstanceState | null {
   if (!settings) return null;
   return {
     modulesOff: hiddenModulesOf(settings.modulesOff),
@@ -176,10 +187,12 @@ type Proposed = { off: FeatureModule[]; notes: Partial<Record<BlockId, CardNote[
 function linkProposal(t: T, config: SetupConfig): Proposed & { target: InstanceTarget } {
   const start = linkStart(config);
   const notes: Partial<Record<BlockId, CardNote[]>> = {};
-  for (const [m, reason] of Object.entries(start.reasons) as [FeatureModule, LinkReason][])
+  for (const m of FEATURE_MODULES) {
+    const reason = start.reasons[m];
     notes[m] = Array.isArray(reason)
       ? reason.map((r) => ({ text: reasonText(t, m, r) }))
       : [{ text: reason.on ? t("Im Link eingeschaltet", "On in the link") : t("Im Link ausgeschaltet", "Off in the link") }];
+  }
   return { off: start.off, notes, settings: start.settings, ai: false, link: true, target: start.target };
 }
 
@@ -232,27 +245,29 @@ export function useFeatureAssistant({ mode, mutate, ai, workspaceId, active, onA
   const [applied, setApplied] = useState(false);
   const modules = useFeatureModules();
   const counts = useFeatureCounts(mutate, active ? { scope: mode === "instance" ? "instance" : "me" } : null);
-  const abort = useRef<AbortController | null>(null);
-  useEffect(() => () => abort.current?.abort(), []);
+  type AiSession = { active?: AbortController };
+  const requests = useRef<AiSession | null>(null);
+  useSubscription(() => {
+    const session: AiSession = {};
+    requests.current = session;
+    return () => {
+      requests.current = null;
+      session.active?.abort();
+    };
+  }, []);
 
   // The instance's current switches and limits (Administration's data).
-  useEffect(() => {
+  const loadInstance = useCallback(async (signal: AbortSignal) => {
     if (mode !== "instance" || !active || instance) return;
-    let live = true;
-    void (async () => {
-      try {
-        const response = await fetch("/api/admin", { cache: "no-store" });
-        const data = (await response.json()) as { settings?: Record<string, unknown>; error?: string };
-        if (!response.ok) throw new Error(serverMessage(data.error) || String(response.status));
-        if (live) setInstance(instanceStateOf(data.settings));
-      } catch (e) {
-        if (live) setError((e as Error).message);
-      }
-    })();
-    return () => {
-      live = false;
-    };
+    const response = await fetch("/api/admin", { cache: "no-store", signal });
+    const data: { settings?: InstanceSettings; error?: string } = await response.json();
+    if (!response.ok) throw new Error(serverMessage(data.error) || String(response.status));
+    return instanceStateOf(data.settings);
   }, [mode, active, instance]);
+  useAbortableTask(loadInstance, {
+    onSuccess: (settings) => { if (settings) setInstance(settings); },
+    onError: (e) => setError(e.message),
+  });
 
   const inProposal = index >= questions.length;
   const toggleAnswer = useCallback((q: Question, answer: string) => {
@@ -293,31 +308,33 @@ export function useFeatureAssistant({ mode, mutate, ai, workspaceId, active, onA
   // Answers known already (the goal of the introduction, the admin step's
   // answers): taken where none was given; `toProposal` opens the proposal.
   const seed = (given: Answers, toProposal = false) => {
-    const next: Answers = { ...given, ...Object.fromEntries(Object.entries(answers).filter(([, v]) => v?.length)) };
+    const next = { ...given, ...Object.fromEntries(Object.entries(answers).filter(([, v]) => v?.length)) } satisfies Answers;
     setAnswers(next);
     if (toProposal) showProposal(undefined, next);
   };
 
   const askAi = async () => {
     const text = aiText.trim();
-    if (text.length < 3 || aiBusy) return;
-    abort.current?.abort();
+    const session = requests.current;
+    if (text.length < 3 || aiBusy || !session) return;
+    session.active?.abort();
     const controller = new AbortController();
-    abort.current = controller;
+    session.active = controller;
     setAiBusy(true);
     setAiError("");
     try {
       const { blocks } = await suggestFeaturesAi({ text, locale: aiLocale(locale), audience: mode, workspaceId }, controller.signal);
       if (!controller.signal.aborted) showProposal(blocks);
     } catch (e) {
-      if (!controller.signal.aborted) setAiError((e as Error).message || t("Die KI-Anfrage ist fehlgeschlagen.", "The AI request failed."));
+      if (!controller.signal.aborted) setAiError(errorMessage(e) || t("Die KI-Anfrage ist fehlgeschlagen.", "The AI request failed."));
     } finally {
-      if (abort.current === controller) setAiBusy(false);
+      if (requests.current === session && session.active === controller) setAiBusy(false);
     }
   };
 
   // The levels as the cards show them.
-  const levelView = (): { level: "person" | "instance"; resolved: ResolvedLevels; count: number } => {
+  type LevelView = { level: "person" | "instance"; resolved: ResolvedLevels; count: number };
+  const levelView = (): LevelView => {
     if (mode === "person") {
       const levels = { instanceOff: modules.off, workspaceOff: modules.workspaceOff, hidden: off };
       return { level: "person", resolved: resolveLevels(levels), count: onCount(levels) };
@@ -347,7 +364,7 @@ export function useFeatureAssistant({ mode, mutate, ai, workspaceId, active, onA
       try {
         await saveFeatureModules(mutate, change.hidden);
       } catch (e) {
-        setError((e as Error).message);
+        setError(errorMessage(e) ?? "");
         return false;
       } finally {
         setBusy(false);
@@ -372,12 +389,12 @@ export function useFeatureAssistant({ mode, mutate, ai, workspaceId, active, onA
       const settings = { ...change, ...confirmedSettings(checklist, confirmed) };
       setBusy(true);
       try {
-        const saved = (await mutate({ action: "admin.settings", settings })) as Record<string, unknown> | undefined;
+        const saved = await mutate({ action: "admin.settings", settings });
         if ("modulesOff" in change) setFeatureModulesOff(change.modulesOff);
         else setFeatureModulesStandard(change.modulesDefault);
-        setInstance(instanceStateOf(saved && typeof saved === "object" && "modulesOff" in saved ? saved : { ...instance, ...settings }));
+        setInstance(instanceStateOf(z.util.isObject(saved) && "modulesOff" in saved ? saved : { ...instance, ...settings }));
       } catch (e) {
-        setError((e as Error).message);
+        setError(errorMessage(e) ?? "");
         return false;
       } finally {
         setBusy(false);
@@ -395,7 +412,7 @@ export function useFeatureAssistant({ mode, mutate, ai, workspaceId, active, onA
   const exportConfig = (): SetupConfig => exportedConfig({ off, target, settings: proposed?.settings ?? [], checklist, confirmed, answers });
 
   const back = index > 0 ? () => setIndex((i) => i - 1) : null;
-  const primary: { label: string; run: () => void | Promise<unknown>; disabled: boolean } = inProposal
+  const primary: { label: string; run: () => void | Promise<boolean>; disabled: boolean } = inProposal
     ? { label: t("Übernehmen", "Apply"), run: apply, disabled: busy || (mode === "instance" && !instance) }
     : index === questions.length - 1
       ? { label: t("Vorschlag ansehen", "Show proposal"), run: () => showProposal(), disabled: aiBusy }
@@ -464,17 +481,10 @@ function Progress({ a }: { a: FeatureAssistantState }) {
   );
 }
 
-function QuestionTiles({ a, q, focus }: { a: FeatureAssistantState; q: Question; focus: boolean }) {
+function QuestionTiles({ a, q, heading }: { a: FeatureAssistantState; q: Question; heading: Ref<HTMLHeadingElement> }) {
   const t = useT();
   const name = useId();
   const hint = useId();
-  const heading = useRef<HTMLHeadingElement>(null);
-  // A new question starts at its heading (not the first one shown: the
-  // step's or dialog's heading has the focus then).
-  useEffect(() => {
-    if (focus) heading.current?.focus({ preventScroll: false });
-    // On mount only (each question mounts anew).
-  }, []);
   const chosen = a.answers[q.id] ?? [];
   return (
     <fieldset className="assistant-question" aria-describedby={hint}>
@@ -486,10 +496,10 @@ function QuestionTiles({ a, q, focus }: { a: FeatureAssistantState; q: Question;
       <p id={hint} className="assistant-hint text-secondary-text [font-size:var(--text-sm-plus)] [line-height:1.45]">
         {q.multiple ? t("Mehrere Antworten möglich – oder keine.", "Choose several – or none.") : t("Eine Antwort – oder keine.", "One answer – or none.")}
       </p>
-      <div className="assistant-tiles [display:grid] gap-fixed-10" data-count={q.answers.length}>
+      <div className="assistant-tiles display-grid gap-fixed-10" data-count={q.answers.length}>
         {q.answers.map((answer) => {
           const on = chosen.includes(answer.id);
-          const Glyph = ANSWER_ICONS[`${q.id}.${answer.id}`] ?? Circle;
+          const Glyph = ANSWER_ICONS.get(`${q.id}.${answer.id}`) ?? Circle;
           return (
             <label key={answer.id} className="assistant-tile relative gap-fixed-10" data-checked={on || undefined}>
               <input type={q.multiple ? "checkbox" : "radio"} name={name} value={answer.id} checked={on} onChange={() => a.toggleAnswer(q, answer.id)} />
@@ -531,7 +541,7 @@ function AiFreeText({ a }: { a: FeatureAssistantState }) {
       <p id={note} className="assistant-hint text-secondary-text [font-size:var(--text-sm-plus)] [line-height:1.45]">
         {t("Die KI schlägt nur vor – du entscheidest mit den Schaltern. Deine Antworten auf die Fragen zählen mit.", "The AI only proposes – you decide with the switches. Your answers to the questions count as well.")}
       </p>
-      <button type="button" className="button" disabled={a.aiBusy || a.aiText.trim().length < 3} onClick={() => void a.askAi()}>
+      <button type="button" className="button" disabled={a.aiBusy || a.aiText.trim().length < 3} onClick={a.askAi}>
         <Sparkle size={15} aria-hidden /> {a.aiBusy ? t("KI überlegt …", "AI is thinking …") : t("Mit KI vorschlagen", "Suggest with AI")}
       </button>
       {a.aiError && (
@@ -561,7 +571,7 @@ function TargetChoice({ a }: { a: FeatureAssistantState }) {
   return (
     <fieldset className="assistant-target">
       <legend>{t("Wie übernehmen?", "How to apply?")}</legend>
-      <div className="assistant-tiles [display:grid] gap-fixed-10" data-count={2}>
+      <div className="assistant-tiles display-grid gap-fixed-10" data-count={2}>
         {options.map(([value, label, text]) => (
           <label key={value} className="assistant-tile relative gap-fixed-10 wide" data-checked={a.target === value || undefined}>
             <input type="radio" name={name} value={value} checked={a.target === value} onChange={() => a.setTarget(value)} />
@@ -579,7 +589,7 @@ function TargetChoice({ a }: { a: FeatureAssistantState }) {
   );
 }
 
-function protectiveText(t: T, item: ProtectiveItem): { label: string; before: string } {
+function protectiveText(t: T, item: ProtectiveItem) {
   const days = (n: number) => (n === 1 ? t("1 Tag", "1 day") : t(`${n} Tage`, `${n} days`));
   switch (item.key) {
     case "allowSignup":
@@ -663,13 +673,13 @@ function ProposalView({ a }: { a: FeatureAssistantState }) {
         ? t(`${view.count} von ${TOTAL_BLOCKS} Funktionen auf dieser Instanz`, `${view.count} of ${TOTAL_BLOCKS} features on this instance`)
         : t(`${view.count} von ${TOTAL_BLOCKS} Funktionen für neue Konten`, `${view.count} of ${TOTAL_BLOCKS} features for new accounts`);
   return (
-    <div className="assistant-proposal [display:grid] gap-fixed-14">
+    <div className="assistant-proposal display-grid gap-fixed-14">
       <div className="assistant-summary-row flex flex-wrap items-center gap-[theme(--spacing-fixed-8)_theme(--spacing-fixed-14)]">
         <p className="assistant-summary m-[0] [font-size:var(--text-lg)]" role="status" aria-live="polite" aria-atomic="true">
           <strong>{summary}</strong>
         </p>
         {proposed?.ai && (
-          <span className="feature-card-ai inline-flex items-center gap-fixed-4 mr-fixed-6 p-[theme(--spacing-fixed-1)_theme(--spacing-fixed-7)] rounded-[var(--radius-control)] [background:color-mix(in_srgb,_var(--blue)_14%,_transparent)] text-primary [font-size:var(--text-sm)] [font-weight:600] whitespace-nowrap">
+          <span className="feature-card-ai inline-flex items-center gap-fixed-4 mr-fixed-6 p-[theme(--spacing-fixed-1)_theme(--spacing-fixed-7)] rounded-control [background:color-mix(in_srgb,_var(--blue)_14%,_transparent)] text-primary [font-size:var(--text-sm)] [font-weight:600] whitespace-nowrap">
             <Sparkle size={13} aria-hidden /> {t("Mit Vorschlag der KI", "With the AI’s suggestion")}
           </span>
         )}
@@ -697,9 +707,7 @@ function ProposalExport({ a }: { a: FeatureAssistantState }) {
   const [link, setLink] = useState("");
   const [status, setStatus] = useState("");
   // Loaded once the proposal shows, so copying stays within the click.
-  useEffect(() => {
-    void codec().catch(() => {});
-  }, []);
+  useAbortableTask(codec, { onError: () => {} });
   const copy = async () => {
     const { encodeSetupConfig, setupHash } = await codec();
     const next = `${location.origin}/${setupHash(encodeSetupConfig(a.exportConfig()))}`;
@@ -729,12 +737,12 @@ function ProposalExport({ a }: { a: FeatureAssistantState }) {
     );
   };
   return (
-    <div className="assistant-export [display:grid] gap-fixed-6 pt-fixed-12 [border-top:theme(--spacing-fixed-1)_solid_var(--border)]">
+    <div className="assistant-export display-grid gap-fixed-6 pt-fixed-12 [border-top:theme(--spacing-fixed-1)_solid_var(--border)]">
       <div className="assistant-export-buttons flex flex-wrap gap-fixed-8">
-        <button type="button" className="button compact" onClick={() => void copy()}>
+        <button type="button" className="button compact" onClick={copy}>
           <LinkSimple size={15} aria-hidden /> {t("Als Link kopieren", "Copy as link")}
         </button>
-        <button type="button" className="button compact" onClick={() => void download()}>
+        <button type="button" className="button compact" onClick={download}>
           <DownloadSimple size={15} aria-hidden /> {t("Als Einstellungsdatei herunterladen", "Download as settings file")}
         </button>
       </div>
@@ -791,7 +799,7 @@ export function SetupLinkBanner({ config, notes }: { config: SetupConfig; notes:
   const t = useT();
   const source = setupSourceText(t, config.source);
   return (
-    <div className="setup-link-banner [display:grid] grid-cols-[auto_minmax(0,_1fr)] gap-fixed-10 m-[0_0_theme(--spacing-fixed-14)] p-[theme(--spacing-fixed-12)_theme(--spacing-fixed-14)] [background:color-mix(in_srgb,_var(--warn)_10%,_var(--bg))] [line-height:1.45]" role="note">
+    <div className="setup-link-banner display-grid grid-cols-[auto_minmax(0,_1fr)] gap-fixed-10 m-[0_0_theme(--spacing-fixed-14)] p-[theme(--spacing-fixed-12)_theme(--spacing-fixed-14)] [background:color-mix(in_srgb,_var(--warn)_10%,_var(--bg))] [line-height:1.45]" role="note">
       <LinkSimple size={18} aria-hidden />
       <div>
         <p>
@@ -815,18 +823,20 @@ export function SetupLinkBanner({ config, notes }: { config: SetupConfig; notes:
 export function FeatureAssistantView({ a }: { a: FeatureAssistantState }) {
   const q = a.questions[a.index];
   // Whether a question was shown before: then the next one takes the focus.
-  const shown = useRef(false);
-  useEffect(() => {
-    shown.current = true;
-  });
+  const heading = useRef<HTMLHeadingElement>(null);
+  const previous = useRef(q?.id);
+  useLayoutSync(() => {
+    if (previous.current !== q?.id) heading.current?.focus({ preventScroll: false });
+    previous.current = q?.id;
+  }, [q?.id]);
   return (
     <div className="feature-assistant" data-phase={a.inProposal ? "proposal" : "questions"}>
       <Progress a={a} />
       {a.inProposal ? (
         <ProposalView a={a} />
       ) : (
-        <div className="assistant-layout [display:grid] gap-fixed-16" data-ai={a.ai || undefined}>
-          <QuestionTiles key={q.id} a={a} q={q} focus={shown.current} />
+        <div className="assistant-layout display-grid gap-fixed-16" data-ai={a.ai || undefined}>
+          <QuestionTiles key={q.id} a={a} q={q} heading={heading} />
           {a.ai && <AiFreeText a={a} />}
         </div>
       )}
@@ -853,7 +863,7 @@ export function FeatureAssistantActions({ a, leading, onBackOut, className = "" 
           {t("Zurück", "Back")}
         </button>
       )}
-      <button type="button" className="button primary" disabled={a.primary.disabled} onClick={() => void a.primary.run()}>
+      <button type="button" className="button primary" disabled={a.primary.disabled} onClick={a.primary.run}>
         {a.primary.label}
       </button>
     </div>

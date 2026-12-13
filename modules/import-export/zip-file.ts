@@ -56,7 +56,7 @@ export function readZipEntrySync(ref: ZipEntryRef): Buffer {
         // More than the stated size is a zip bomb: zlib stops there.
         data = inflateRawSync(raw, { maxOutputLength: Math.max(1, ref.size) });
       } catch (error) {
-        if ((error as { code?: string }).code === "ERR_BUFFER_TOO_LARGE") throw new HttpError(413, "Entpacktes Archiv überschreitet das Größenlimit.");
+        if (error instanceof Error && "code" in error && error.code === "ERR_BUFFER_TOO_LARGE") throw new HttpError(413, "Entpacktes Archiv überschreitet das Größenlimit.");
         throw damaged(ref, zipEntryInflate);
       }
     if (data.length !== ref.size || crc32(data) >>> 0 !== ref.crc >>> 0) throw damaged(ref, zipEntryMismatch);

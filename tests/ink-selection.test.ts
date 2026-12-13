@@ -35,6 +35,16 @@ const hl = (id: string, pts: number[][]): InkStroke => ({ id, type: "highlighter
 const text = (id: string, x: number, y: number, extra: Partial<InkText> = {}): InkText => ({ id, type: "text", color: "#1f1f1f", size: 14, x, y, text: "Hallo", ...extra });
 const close = (a: number, b: number, eps = 0.05) => assert.ok(Math.abs(a - b) <= eps, `${a} ≈ ${b}`);
 
+function requireText(item: InkItem | null) {
+  assert.ok(item && item.type === "text");
+  return item;
+}
+
+function requireStroke(item: InkItem) {
+  assert.ok(item.type === "pen" || item.type === "highlighter");
+  return item;
+}
+
 test("affine helpers: compose, rotate a point clockwise on the page", () => {
   const m = compose(translation(10, 0), rotation(Math.PI / 2, { x: 0, y: 0 }));
   const p = applyPoint(m, { x: 0, y: 0 });
@@ -49,21 +59,21 @@ test("affine helpers: compose, rotate a point clockwise on the page", () => {
 test("moving and scaling strokes; widths and sizes follow the scale", () => {
   const items: InkItem[] = [pen("a", [[0, 0], [10, 0]]), text("t", 0, 20)];
   const moved = transformSelected(items, new Set(["a"]), translation(5, 5));
-  assert.deepEqual((moved[0] as InkStroke).points, [5, 5, 0.5, 15, 5, 0.5]);
+  assert.deepEqual(requireStroke(moved[0]).points, [5, 5, 0.5, 15, 5, 0.5]);
   assert.equal(moved[1], items[1], "unselected items are untouched");
   const scaled = transformSelected(items, new Set(["a", "t"]), { a: 2, b: 0, c: 0, d: 2, e: 0, f: 0 });
-  assert.equal((scaled[0] as InkStroke).width, 3.2);
-  assert.equal((scaled[1] as InkText).size, 28);
-  assert.equal((scaled[1] as InkText).y, 40);
+  assert.equal(requireStroke(scaled[0]).width, 3.2);
+  assert.equal(requireText(scaled[1]).size, 28);
+  assert.equal(requireText(scaled[1]).y, 40);
 });
 
 test("turning text keeps a rotation; a full turn back drops it", () => {
   const t = text("t", 100, 100);
-  const turned = transformItem(t, rotation(Math.PI / 2, { x: 100, y: 100 })) as InkText;
+  const turned = requireText(transformItem(t, rotation(Math.PI / 2, { x: 100, y: 100 })));
   assert.equal(turned.rotation, 90);
   close(turned.x, 100);
   close(turned.y, 100);
-  const back = transformItem(turned, rotation(-Math.PI / 2, { x: 100, y: 100 })) as InkText;
+  const back = requireText(transformItem(turned, rotation(-Math.PI / 2, { x: 100, y: 100 })));
   assert.equal(back.rotation, undefined);
   // The box of turned text stands up: as wide as the text was high.
   const box = textBox(turned);
@@ -144,9 +154,9 @@ test("front and back keep the chosen items' own order", () => {
 test("widths by step for each kind; the shared step", () => {
   const items: InkItem[] = [pen("a", [[0, 0]]), hl("h", [[0, 0]]), text("t", 0, 0)];
   const next = setItemsWidth(items, new Set(["a", "h", "t"]), 2);
-  assert.equal((next[0] as InkStroke).width, PEN_WIDTHS[2]);
-  assert.equal((next[1] as InkStroke).width, HIGHLIGHTER_WIDTHS[2]);
-  assert.equal((next[2] as InkText).size, TEXT_SIZES[2]);
+  assert.equal(requireStroke(next[0]).width, PEN_WIDTHS[2]);
+  assert.equal(requireStroke(next[1]).width, HIGHLIGHTER_WIDTHS[2]);
+  assert.equal(requireText(next[2]).size, TEXT_SIZES[2]);
   assert.equal(sharedWidthStep(next), 2);
   assert.equal(sharedWidthStep(items), 1);
   assert.equal(setItemsWidth(next, new Set(["a"]), 2), next, "no change, same list");
@@ -166,7 +176,7 @@ test("text next to the handwriting: right, else below; pasted items stay on the 
 
 test("turned text: stored, read back, drawn turned; older-style text without it unchanged", () => {
   const doc = parseInk({ pages: { s: [text("t", 10, 20, { rotation: 30 }), text("u", 0, 0, { rotation: 0 }), { ...text("v", 0, 0), rotation: "x" }] } });
-  const [t, u, v] = doc.pages.s as InkText[];
+  const [t, u, v] = doc.pages.s.map(requireText);
   assert.equal(t.rotation, 30);
   assert.equal("rotation" in u, false);
   assert.equal("rotation" in v, false);

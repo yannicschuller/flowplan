@@ -7,6 +7,7 @@ import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { createdResult } from "./helpers/created-result";
 import type { Identity } from "../modules/shared/types";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-md-history-"));
 const { run, id } = await import("../modules/platform/db");
@@ -20,13 +21,13 @@ enterContentLocale("de");
 
 const uid = id();
 await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, "Ada", "ada@example.test");
-const admin = { id: uid, name: "Ada", email: "ada@example.test", groups: [], isAdmin: true, disabled: 0, created_at: "" } as unknown as Identity;
+const admin: Identity = { id: uid, name: "Ada", email: "ada@example.test", groups: [], isAdmin: true, disabled: 0, created_at: "" };
 const wid = await createWorkspace(admin.id, "Familie");
 const space = (await bootstrap(admin, wid)).spaces[0].id;
-const act = async (b: Record<string, unknown>) => (await command(admin, { workspaceId: wid, ...b })) as Record<string, unknown>;
-const notes = String((await act({ action: "page.create", spaceId: space, title: "Notizen", kind: "database", databaseKind: "documents" })).id);
-const record = String((await act({ action: "row.create", pageId: notes, cells: { title: "Versicherung" } })).id);
-const doc = String((await act({ action: "page.create", spaceId: space, title: "Haus", kind: "document" })).id);
+const act = async <Input extends { action: string }>(b: Input) => command(admin, { workspaceId: wid, ...b });
+const notes = createdResult(await act({ action: "page.create", spaceId: space, title: "Notizen", kind: "database", databaseKind: "documents" })).id;
+const record = createdResult(await act({ action: "row.create", pageId: notes, cells: { title: "Versicherung" } })).id;
+const doc = createdResult(await act({ action: "page.create", spaceId: space, title: "Haus", kind: "document" })).id;
 
 const comment = (pageId: string, rowId: string | null, author: string | null, body: string, at: string) =>
   run("INSERT INTO comments(id,page_id,row_id,author_id,body,created_at) VALUES(?,?,?,?,?,?)", id(), pageId, rowId, author, body, at);
@@ -52,7 +53,7 @@ const rowSnap = (html: string, at: string) =>
 await rowSnap("<p>Stand A</p>", "2026-01-01 09:00:00");
 await rowSnap("<p>Stand B</p>", "2026-01-02 09:00:00");
 
-const zip = async (pageId: string) => await readExportZip((await exportMarkdown(admin, { pageId, format: "zip", includeSubpages: true, history: true })).bytes as Buffer);
+const zip = async (pageId: string) => await readExportZip((await exportMarkdown(admin, { pageId, format: "zip", includeSubpages: true, history: true })).bytes);
 
 test("a record's comments file has its comments only, oldest first, without an author", async () => {
   const files = await zip(notes);

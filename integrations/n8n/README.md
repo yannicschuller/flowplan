@@ -46,6 +46,11 @@ owner**, because only owners manage webhooks. The credential test calls
 | Database Record | Update | `POST /api/command` `row.update` (with the record's current version) |
 | Search | Search (all, documents, databases, whiteboards, records, comments, files) | `GET /api/search?workspace=…&q=…` |
 
+If a workspace ID is unknown or inaccessible, `GET /api/bootstrap` can return
+the token owner's first workspace. When you specify an ID, the node checks
+the returned ID and rejects a mismatch to avoid listing pages or spaces
+from the wrong workspace.
+
 Record properties are given by **name** (or ID), either one by one
 ("Define Below": values are converted to the property's type – numbers,
 `true`/`false`, comma-separated lists for multi-select and relations) or as

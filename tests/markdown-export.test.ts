@@ -6,6 +6,7 @@ import { join, posix } from "node:path";
 import { marked } from "marked";
 import { Window } from "happy-dom";
 import type { Identity } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(
   join(tmpdir(), "flowplan-markdown-"),
 );
@@ -60,15 +61,15 @@ const space = (await one<{ id: string }>(
   wid,
 ))!;
 async function page(title: string, kind = "document", parentId?: string) {
-  return (
-    (await command(owner, {
+  return createdResult(
+    await command(owner, {
       action: "page.create",
       workspaceId: wid,
       spaceId: space.id,
       title,
       kind,
       parentId,
-    })) as { id: string }
+    }),
   ).id;
 }
 async function document(pageId: string, html: string) {
@@ -190,7 +191,7 @@ test("ZIP contains navigable pages, record documents, byte-exact attachments and
     ],
     views: schema.views,
   });
-  const row = (await command(owner, {
+  const row = createdResult(await command(owner, {
     action: "row.create",
     pageId: table,
     cells: {
@@ -199,7 +200,7 @@ test("ZIP contains navigable pages, record documents, byte-exact attachments and
       notes: 'line 1\nline "2"',
       file: asset.url,
     },
-  })) as { id: string };
+  }));
   await replaceRowDocument(
     row.id,
     `<h2>Record body</h2><p><a href="${asset.url}">File</a></p>`,
@@ -255,12 +256,12 @@ test("reader exports exclude private descendants, attachments, relation targets 
     hidden = await page("Secret document", "document", root),
     table = await page("Visible table", "database", root),
     secretDB = await page("Secret database", "database", root);
-  const privateSpace = (await command(owner, {
+  const privateSpace = createdResult(await command(owner, {
     action: "space.create",
     workspaceId: wid,
     name: "Private",
     private: true,
-  })) as { id: string };
+  }));
   await run(
     "UPDATE pages SET space_id=? WHERE id IN (?,?)",
     privateSpace.id,
@@ -268,11 +269,11 @@ test("reader exports exclude private descendants, attachments, relation targets 
     secretDB,
   );
   const asset = await file(hidden, "secret-name.txt", Buffer.from("SECRET BYTES"));
-  const secret = (await command(owner, {
+  const secret = createdResult(await command(owner, {
     action: "row.create",
     pageId: secretDB,
     cells: { title: "SECRET RECORD" },
-  })) as { id: string };
+  }));
   const schema = await database(table);
   await command(owner, {
     action: "database.update",
@@ -351,11 +352,11 @@ test("single Markdown keeps live links, inline record bodies and rejects invalid
   assert.ok(md.includes(`https://flowplan.example.test/#page=${child}`));
   await assert.rejects(exportPage(root, "markdown", true), { status: 400 });
   const table = await page("Inline records", "database"),
-    row = (await command(owner, {
+    row = createdResult(await command(owner, {
       action: "row.create",
       pageId: table,
       cells: { title: "Entry" },
-    })) as { id: string };
+    }));
   await replaceRowDocument(row.id, "<p>Full record body</p>", owner.id);
   const record = (await exportPage(table)).bytes.toString();
   assert.match(record, /Full record body/);
@@ -400,7 +401,7 @@ test("callout kinds round-trip as GitHub alerts", async () => {
 // failed there.
 test("databases above 5,000 records export in full, with history", async () => {
   const table = await page("Large table", "database");
-  const schema = (await database(table)) as { fields: { id: string }[] };
+  const schema = await database(table);
   const title = schema.fields[0].id;
   const insert = async (n: number) =>
     await run(
@@ -414,7 +415,7 @@ test("databases above 5,000 records export in full, with history", async () => {
   for (let n = 0; n < 6001; n++) await insert(n);
   const started = Date.now();
   const { bytes } = await exportMarkdown(owner, { pageId: table, format: "zip", includeSubpages: true, history: true });
-  const files = await readZip(bytes as Buffer);
+  const files = await readZip(bytes);
   const records = [...files.keys()].filter((path) => /^records\/[^/]+\/[^/]+\.md$/.test(path));
   assert.equal(records.length, 6001);
   assert.ok(Date.now() - started < 60_000, "export takes under a minute");

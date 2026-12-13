@@ -24,7 +24,7 @@ export async function userSettingsLevel(userId: string): Promise<SettingsLevelBo
 }
 
 // profile.settingsLevel: the person's own level (one of the three).
-export async function setUserSettingsLevel(user: Identity, input: unknown) {
+export async function setUserSettingsLevel(user: Identity, input: Parameters<typeof settingsLevelSchema.parse>[0]) {
   const level = settingsLevelSchema.parse(input);
   await orm.update(usersTable).set({ settings_level: level }).where(eq(usersTable.id, user.id));
   return { settingsLevel: { level, own: true } satisfies SettingsLevelBoot };
@@ -34,7 +34,7 @@ export async function setUserSettingsLevel(user: Identity, input: unknown) {
 // instance's default (no own value). Where the person's own choice lives,
 // so they see it and can change it again.
 export const adminSettingsLevelSchema = z.object({ userId: z.uuid(), level: settingsLevelSchema.nullable() });
-export async function adminSetSettingsLevel(input: unknown) {
+export async function adminSetSettingsLevel(input: Parameters<typeof adminSettingsLevelSchema.parse>[0]) {
   const b = adminSettingsLevelSchema.parse(input);
   if (!(await changes(orm.update(usersTable).set({ settings_level: b.level }).where(and(eq(usersTable.id, b.userId), isNull(usersTable.demo_until))))))
     throw new HttpError(404, "Benutzer nicht gefunden.");

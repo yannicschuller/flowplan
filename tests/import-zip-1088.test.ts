@@ -11,6 +11,7 @@
 // are written here at runtime (and by Python's zipfile when there is one).
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import type { JSONType } from "zod";
 import { spawnSync } from "node:child_process";
 import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -182,9 +183,9 @@ async function bothFail(zip: Buffer, expected: RegExp, englishExpected?: RegExp)
 /* ---------- an Anytype space as Anytype writes it on Windows ---------- */
 
 const restrictions = { read: false, edit: false, remove: false, drag: false, dropOn: false };
-const block = (id: string, content: Record<string, unknown>, childrenIds: string[] = []) => ({ id, fields: null, restrictions, childrenIds, ...content });
-const snapshot = (sbType: string | undefined, details: Record<string, unknown>, blocks: unknown[] = []) =>
-  Buffer.from(JSON.stringify({ ...(sbType ? { sbType } : {}), snapshot: { data: { blocks, details, objectTypes: ["ot-page"], collections: null } } }, null, " "));
+const block = (id: string, content: Record<string, JSONType>, childrenIds: string[] = []) => ({ id, fields: null, restrictions, childrenIds, ...content });
+const snapshot = (sbType: string | undefined, details: Record<string, JSONType>, blocks: unknown[] = []) =>
+  Buffer.from(JSON.stringify({ ...(!!sbType && { sbType }), snapshot: { data: { blocks, details, objectTypes: ["ot-page"], collections: null } } }, null, " "));
 const PNG = Buffer.from("89504e470d0a1a0a0000000d4948445200000001000000010806000000", "hex");
 const pageBlocks = (id: string, text: string) => [
   block(id, { smartblock: {} }, ["p1", "img"]),
@@ -314,7 +315,9 @@ test("what cannot be read is named – in German and English, with the entry's n
   const start = 30 + "pic.png".length + 9;
   bad.fill(0xff, start, start + 20);
   const lazyRead = await readZipFile(onDisk(bad), lazy);
-  assert.throws(() => (lazyRead.get("pic.png") as { read: () => Buffer }).read(), /Der Eintrag „pic\.png“ lässt sich nicht entpacken/);
+  const picture = lazyRead.get("pic.png");
+  if (!picture || Buffer.isBuffer(picture)) throw new Error("Expected a lazy picture");
+  assert.throws(() => picture.read(), /Der Eintrag „pic\.png“ lässt sich nicht entpacken/);
   assert.equal(englishMessage("Beschädigtes ZIP-Archiv: Der Eintrag „pic.png“ lässt sich nicht entpacken."), "Damaged ZIP archive: the entry “pic.png” cannot be unpacked.");
   assert.equal(englishMessage("Beschädigtes ZIP-Archiv: Der Eintrag „a.md“ ist unvollständig."), "Damaged ZIP archive: the entry “a.md” is incomplete.");
 });
@@ -344,7 +347,7 @@ test("older Anytype exports: snapshots at the top, SubObjects, no sbType, a bare
 
   // Snapshots without sbType: their kind from their folder; a bare
   // ChangeSnapshot ({data}) too.
-  const bare = (details: Record<string, unknown>, blocks: unknown[] = []) => Buffer.from(JSON.stringify({ data: { blocks, details } }));
+  const bare = (details: Record<string, JSONType>, blocks: unknown[] = []) => Buffer.from(JSON.stringify({ data: { blocks, details } }));
   const untyped = goZip([
     { name: "objects/bafypage.pb.json", data: snapshot(undefined, { id: "bafypage", name: "Ohne Typ", layout: 0 }, pageBlocks("bafypage", "Inhalt")) },
     { name: "objects/bafyother.pb.json", data: bare({ id: "bafyother", name: "Nackt", layout: 0 }, pageBlocks("bafyother", "Auch da")) },

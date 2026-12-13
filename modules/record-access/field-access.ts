@@ -5,7 +5,6 @@ import { databasesTable } from "@/modules/platform/db-schema/databases";
 import { groupsTable } from "@/modules/platform/db-schema/groups";
 import { HttpError } from "@/modules/platform/http-error";
 import { groupsOf, pageRole } from "@/modules/workspaces/permissions";
-import { formulaReferences } from "@/modules/shared/formula";
 import type { Field, Identity, Page, Role } from "@/modules/shared/types";
 
 // Field-level permissions: a property may be readable or writable only for
@@ -40,7 +39,6 @@ import {
   canWriteField,
   hasFieldAccess,
   hiddenFieldIds,
-  open,
   publicHiddenFieldIds,
   publicViewer,
   readableFieldIds,
@@ -182,6 +180,8 @@ export async function validateFieldAccess(
   next: Field[],
   previous: Field[],
 ) {
+  const isGroupRule = (rule: AccessRule): rule is Extract<AccessRule, object> =>
+    Object(rule) === rule && !(rule instanceof Function);
   const same = (a?: FieldAccess, b?: FieldAccess) =>
     JSON.stringify(normalAccess(a) || null) === JSON.stringify(normalAccess(b) || null);
   const owner = (await pageRole(user, page)) === "owner";
@@ -201,7 +201,7 @@ export async function validateFieldAccess(
     if (f === next[0] && f.access && readRestricted(f))
       throw new HttpError(400, "Die erste Eigenschaft (Titel) ist immer sichtbar.");
     for (const rule of [f.access?.read, f.access?.write])
-      if (rule && typeof rule === "object")
+      if (rule && isGroupRule(rule))
         for (const gid of rule.groups)
           if (
             !(await groupIn(gid, page.workspace_id)) &&

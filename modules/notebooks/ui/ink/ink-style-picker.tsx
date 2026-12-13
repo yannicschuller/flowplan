@@ -3,7 +3,8 @@
 // recent colours) – a button with its small menu (.ink-menu, placed by
 // menu-placement.ts). The free width, the text size and face are in the
 // tool's panel (ink-panel.tsx).
-import { useEffect, useRef, useState } from "react";
+import { useEventListener } from "@/modules/ui/ui/browser-effects";
+import { useRef, useState } from "react";
 import { Plus } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
 import type { InkEditor } from "./use-ink-editor";
@@ -30,24 +31,15 @@ export function InkPopover({
   const anchor = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const place = useMenuPlacement();
-  useEffect(() => {
-    if (!open) return;
-    const close = (event: PointerEvent) => {
-      if (!anchor.current?.contains(event.target as Node)) setOpen(false);
-    };
-    const key = (event: KeyboardEvent) => {
-      if (event.key !== "Escape") return;
-      event.stopPropagation();
-      setOpen(false);
-      trigger.current?.focus();
-    };
-    document.addEventListener("pointerdown", close, true);
-    window.addEventListener("keydown", key, true);
-    return () => {
-      document.removeEventListener("pointerdown", close, true);
-      window.removeEventListener("keydown", key, true);
-    };
-  }, [open]);
+  useEventListener(open ? globalThis.document : null, "pointerdown", (event) => {
+    if (!(event.target instanceof Node) || !anchor.current?.contains(event.target)) setOpen(false);
+  }, true);
+  useEventListener(open ? globalThis.window : null, "keydown", (event) => {
+    if (event.key !== "Escape") return;
+    event.stopPropagation();
+    setOpen(false);
+    trigger.current?.focus();
+  }, true);
   return (
     <div className="ink-menu-anchor relative" ref={anchor}>
       <button

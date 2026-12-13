@@ -4,6 +4,7 @@
 // with the bootstrap.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { statusOrZod } from "./helpers/rejection";
 import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -15,13 +16,13 @@ const { command, bootstrap } = await import("../modules/api/api");
 const { commandActionNames } = await import("../modules/api/openapi");
 const pref = { ...(await import("../modules/document-model/external-link-icon-pref")), ...(await import("../modules/documents/external-link-icon-pref-client")) };
 
-async function account(name: string) {
+async function account(name: string): Promise<Identity> {
   const uid = id();
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${name}@example.test`);
-  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" } as Identity;
+  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" };
 }
-const rejects = async (fn: () => Promise<unknown>, status: number) =>
-  await assert.rejects(fn, (e: unknown) => (e as { status?: number }).status === status || (status === 400 && (e as Error).name === "ZodError"));
+const rejects = async <T>(fn: () => Promise<T>, status: number) =>
+  await assert.rejects(fn, statusOrZod(status));
 
 test("stored values are read leniently: only an explicit off hides the arrow", () => {
   assert.equal(pref.DEFAULT_EXTERNAL_LINK_ICON, true);

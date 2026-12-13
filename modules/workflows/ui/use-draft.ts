@@ -6,9 +6,15 @@
 // The people editing along come back with every answer (presence).
 // Edits go through `change(graph => graph)`: the new graph is written into
 // the document as changes (writeGraph), undo and redo cover only the own.
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useRef, useState } from "react";
+import { errorText } from "@/modules/platform/error-message";
 import * as Y from "yjs";
-import { api } from "@/modules/ui/ui/ui";
+import { api, ApiError, sessionEnded } from "@/modules/ui/ui/ui";
+import { useInterval } from "@/modules/ui/ui/browser-effects";
+import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
+import { useSubscription } from "@/modules/ui/ui/effects";
+import { useLiveRef } from "@/modules/ui/ui/use-live-ref";
+import { useQuerySession } from "@/modules/ui/ui/query-boundary";
 import { draftGraph, writeGraph } from "@/modules/workflows/draft";
 import type { WorkflowGraph } from "@/modules/workflows/graph";
 
@@ -23,17 +29,17 @@ const LOCAL = "local";
 export type SaveState = "saved" | "pending" | "saving" | "failed" | "offline";
 export type Presence = { user_id: string; name: string };
 
-export function useWorkflowDraft(input: { pageId: string; state: string; generation: string; editable: boolean; onReload: () => void; onError: (message: string) => void }) {
-  const { pageId, generation, editable, onReload, onError } = input;
-  const doc = useMemo(() => {
+export function useWorkflowDraft(input: { pageId: string; state: string; generation: string; editable: boolean; canSave?: () => boolean; onReload: () => void; onError: (message: string) => void }) {
+  const { pageId, generation, editable, canSave } = input;
+  const session = useQuerySession();
+  const current = useLiveRef(input);
+  const [doc] = useState(() => {
     const d = new Y.Doc();
     try {
       Y.applyUpdate(d, from64(input.state), "remote");
     } catch {}
     return d;
-    // The document belongs to this page and generation (the key of the view).
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [pageId, generation]);
+  });
   const [graph, setGraph] = useState<WorkflowGraph>(() => draftGraph(doc));
   const [save, setSave] = useState<SaveState>("saved");
   const [presence, setPresence] = useState<Presence[]>([]);
@@ -44,13 +50,13 @@ export function useWorkflowDraft(input: { pageId: string; state: string; generat
   // Made in an effect (not during render): React may run effects twice and
   // a destroyed manager would track nothing.
   const undoRef = useRef<Y.UndoManager | null>(null);
-  useEffect(() => {
+  useSubscription(() => {
     let frame = 0;
     const update = () => {
       cancelAnimationFrame(frame);
       frame = requestAnimationFrame(() => setGraph(draftGraph(doc)));
     };
-    const onUpdate = (_u: Uint8Array, origin: unknown) => {
+    const onUpdate = (_u: Uint8Array, origin: typeof LOCAL | "remote" | Y.UndoManager | null) => {
       update();
       if (origin !== "remote") {
         dirty.current = true;
@@ -71,8 +77,13 @@ export function useWorkflowDraft(input: { pageId: string; state: string; generat
     };
   }, [doc]);
 
+  const active = useCallback(() => {
+    const latest = current.current;
+    if (latest?.pageId !== pageId || latest.generation !== generation || session?.signal.aborted || sessionEnded()) return false;
+    return !editable || (latest.editable && canSave?.() !== false);
+  }, [current, pageId, generation, session, editable, canSave]);
   const sync = useCallback(async () => {
-    if (inflight.current) return;
+    if (inflight.current || !active()) return;
     inflight.current = true;
     const send = editable && dirty.current;
     const vector = Y.encodeStateVector(doc);
@@ -87,59 +98,60 @@ export function useWorkflowDraft(input: { pageId: string; state: string; generat
         pageId,
         generation,
         vector: to64(vector),
-        ...(update ? { update: to64(update) } : {}),
+        ...(!!update && { update: to64(update) }),
         // Present while the page is open (the position is not used here).
-        ...(editable ? { cursor: document.visibilityState === "visible" ? { x: 0, y: 0 } : null } : {}),
+        ...(editable && { cursor: document.visibilityState === "visible" ? { x: 0, y: 0 } : null }),
       });
+      if (!active()) return;
       Y.applyUpdate(doc, from64(result.state), "remote");
       if (send) lastVector.current = vector;
       setPresence(result.presence.map((p) => ({ user_id: p.user_id, name: p.name })));
       setSave(dirty.current ? "pending" : "saved");
     } catch (e) {
       if (send) dirty.current = true;
-      const status = (e as { status?: number }).status;
+      if (!active()) return;
       // A new generation of the draft (restored, replaced): load it again.
-      if (status === 409) onReload();
+      if (e instanceof ApiError && e.status === 409) current.current?.onReload();
       else {
         setSave(navigator.onLine ? "failed" : "offline");
-        if (navigator.onLine && send) onError((e as Error).message);
+        if (navigator.onLine && send) current.current?.onError(errorText(e));
       }
     } finally {
       inflight.current = false;
     }
-  }, [doc, editable, generation, onError, onReload, pageId]);
-  useEffect(() => {
-    void sync();
-    const timer = setInterval(() => void sync(), 1000);
-    const leave = () => {
-      if (!editable || !dirty.current) return;
-      const body = JSON.stringify({ action: "workflow.sync", pageId, generation, update: to64(Y.encodeStateAsUpdate(doc, lastVector.current)), cursor: null });
-      void fetch("/api/command", { method: "POST", headers: { "Content-Type": "application/json" }, body, keepalive: body.length < 60000 }).catch(() => {});
-    };
+  }, [active, current, doc, editable, generation, pageId]);
+  const leave = useCallback(() => {
+    if (!editable || !dirty.current || session?.signal.aborted || sessionEnded() || canSave?.() === false) return;
+    const body = JSON.stringify({ action: "workflow.sync", pageId, generation, update: to64(Y.encodeStateAsUpdate(doc, lastVector.current)), cursor: null });
+    fetch("/api/command", { method: "POST", headers: { "Content-Type": "application/json" }, body, keepalive: body.length < 60000 }).catch(console.error);
+  }, [canSave, doc, editable, generation, pageId, session]);
+  useAbortableTask(sync, { onError: console.error });
+  useInterval(() => { sync().catch(console.error); }, 1000);
+  useSubscription(() => {
     window.addEventListener("pagehide", leave);
     return () => {
-      clearInterval(timer);
       window.removeEventListener("pagehide", leave);
       leave();
     };
-  }, [sync, doc, editable, generation, pageId]);
+  }, [leave]);
 
   // An edit: the next graph from the current one, written as changes.
   const change = useCallback(
     (fn: (graph: WorkflowGraph) => WorkflowGraph) => {
-      if (!editable) return;
+      if (!editable || !active()) return;
       const next = fn(draftGraph(doc));
       doc.transact(() => writeGraph(doc, next), LOCAL);
       // At once (not on the next frame): controlled fields keep their caret.
       setGraph(draftGraph(doc));
     },
-    [doc, editable],
+    [active, doc, editable],
   );
   // Writes now (before a test run or activation reads the stored draft).
   const flush = useCallback(async () => {
     for (let i = 0; i < 20 && inflight.current; i++) await new Promise((r) => setTimeout(r, 100));
     if (dirty.current) await sync();
-  }, [sync]);
+    if (!active() || inflight.current || dirty.current) throw new Error("Workflow draft was not saved");
+  }, [active, sync]);
   return {
     doc,
     graph,
@@ -149,8 +161,8 @@ export function useWorkflowDraft(input: { pageId: string; state: string; generat
     flush,
     canUndo: history.undo,
     canRedo: history.redo,
-    undo: () => void undoRef.current?.undo(),
-    redo: () => void undoRef.current?.redo(),
+    undo: () => { undoRef.current?.undo(); },
+    redo: () => { undoRef.current?.redo(); },
     // Starts a new undo step for the next edit.
     stopCapturing: () => undoRef.current?.stopCapturing(),
   };

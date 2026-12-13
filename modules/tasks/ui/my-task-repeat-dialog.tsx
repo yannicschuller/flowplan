@@ -9,11 +9,11 @@
 // where the person may change it. Nothing is saved before "Speichern".
 import { useId, useState } from "react";
 import { useT } from "@/modules/i18n/ui/i18n";
-import { Modal } from "@/modules/ui/ui/ui";
+import { Modal, reportError } from "@/modules/ui/ui/ui";
 import { Select } from "@/modules/ui/ui/select";
 import { SettingsGroup, SettingsRow, SettingsToggle } from "@/modules/settings-kit/ui/settings-dialog";
 import { REPEAT_WEEKDAYS, formatTaskRepeat, taskRepeatText, type TaskRepeat } from "@/modules/document-model/task-repeat";
-import { clampInterval, firstDueOf, nextFollows, repeatChoice, ruleForChoice, toggleWeekday, type RepeatChoice } from "@/modules/tasks/my-task-repeat";
+import { REPEAT_CHOICES, clampInterval, firstDueOf, nextFollows, repeatChoice, ruleForChoice, toggleWeekday, type RepeatChoice } from "@/modules/tasks/my-task-repeat";
 import { dueLabel, localToday } from "@/modules/document-model/task-due";
 
 // i18n-table: 2 4 – [value, German, English, German unit, English unit]
@@ -85,12 +85,12 @@ export function MyTaskRepeatDialog({
         className="my-task-repeat-form display-grid gap-3 [&_.sd-row-control>.fp-select]:min-w-50"
         onSubmit={(e) => {
           e.preventDefault();
-          if (changed) void save(current);
+          if (changed) save(current).catch(reportError);
         }}
       >
         <SettingsGroup>
           <SettingsRow label={t("Wiederholen", "Repeat")}>
-            <Select aria-label={t("Wiederholen", "Repeat")} value={choice} disabled={busy} onChange={(e) => pick(ruleForChoice(e.target.value as RepeatChoice, current, due, today))}>
+            <Select aria-label={t("Wiederholen", "Repeat")} value={choice} disabled={busy} onChange={(e) => pick(ruleForChoice(REPEAT_CHOICES.find((value) => value === e.target.value) ?? "", current, due, today))}>
               {CHOICES.map(([key, de, en]) => (
                 <option key={key} value={key}>
                   {t(de, en)}
@@ -182,7 +182,7 @@ export function MyTaskRepeatDialog({
             (as "Besitzer und Prüfung", modules/documents/ui/page-review.tsx). */}
         <div className="modal-actions">
           {initial && (
-            <button type="button" className="button mr-auto" disabled={busy} onClick={() => void save(null)}>
+            <button type="button" className="button mr-auto" disabled={busy} onClick={() => save(null).catch(reportError)}>
               {t("Wiederholung entfernen", "Remove repeat")}
             </button>
           )}

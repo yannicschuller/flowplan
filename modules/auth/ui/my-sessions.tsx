@@ -2,8 +2,11 @@
 // Settings → Konto & Sicherheit: where this person is signed in, with
 // "Sign out" per device and for all other devices – a wide row of the
 // "Anmeldung & Sicherheit" card.
+import { AuthNotice, authRefusal } from "./auth-action";
+import { accountMessage } from "./account-message";
 import { displayDateTime } from "@/modules/shared/display-date";
-import { useCallback, useEffect, useState } from "react";
+import { useSubscription } from "@/modules/ui/ui/effects";
+import { useCallback, useState } from "react";
 import { Desktop, DeviceMobile, Globe } from "@phosphor-icons/react";
 import { serverMessage } from "@/modules/i18n/server-message";
 import { useT } from "@/modules/i18n/ui/i18n";
@@ -24,30 +27,34 @@ type Session = {
   widgetsOnly?: boolean;
 };
 
-async function end(body: { id?: string; others?: boolean }) {
+async function end(body: { id?: string; others?: boolean }): Promise<{ ended: number; current: boolean }> {
   const response = await fetch("/api/sessions/end", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
   });
   const result = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(serverMessage(result.error) || "Error");
-  return result as { ended: number; current: boolean };
+  if (!response.ok) throw new AuthNotice(authRefusal(response.status, serverMessage(result?.error), body, body.id));
+  return result;
 }
 
 export function MySessions({ onError }: { onError: (message: string) => void }) {
   const t = useT();
   const [sessions, setSessions] = useState<Session[] | null>(null);
-  const load = useCallback(
-    () =>
-      api<{ sessions: Session[] }>("/api/sessions")
-        .then((r) => setSessions(r.sessions))
-        .catch((e) => onError((e as Error).message)),
-    [onError],
-  );
-  useEffect(() => {
-    void load();
-  }, [load]);
+  const load = useCallback(async (signal?: AbortSignal) => {
+    const result = await api<{ sessions: Session[] }>("/api/sessions", undefined, {}, signal);
+    if (!signal?.aborted) setSessions(result.sessions);
+  }, []);
+  const refresh = useCallback((signal: AbortSignal) => {
+    load(signal).catch((cause) => {
+      if (!signal.aborted) onError(accountMessage(cause));
+    });
+  }, [load, onError]);
+  useSubscription(() => {
+    const controller = new AbortController();
+    refresh(controller.signal);
+    return () => controller.abort();
+  }, [refresh]);
   const when = (ms: number | null) => (ms ? displayDateTime(ms) : "–");
   const others = sessions ? sessions.filter((s) => !s.current).length : 0;
   const signOut = async (body: { id?: string; others?: boolean }) => {
@@ -57,20 +64,20 @@ export function MySessions({ onError }: { onError: (message: string) => void }) 
         // This device signed out: as with the account menu (#501).
         await clearAccountData();
         location.reload();
-      } else void load();
+      } else await load();
     } catch (e) {
-      onError((e as Error).message);
+      onError(accountMessage(e));
     }
   };
   return (
     <div className="setting-row wide" id="sessions">
       <div className="my-sessions-head flex flex-wrap items-start justify-between gap-[theme(--spacing-fixed-8)_theme(--spacing-fixed-16)]">
-        <div className="setting-text [display:grid] min-w-[0]">
+        <div className="setting-text display-grid min-w-[0]">
           <span className="setting-label">{t("Angemeldete Geräte", "Signed-in devices")}</span>
           <small>{t("Wo du gerade angemeldet bist. Abmelden beendet die Sitzung auf dem Gerät sofort.", "Where you are signed in right now. Signing out ends the session on that device at once.")}</small>
         </div>
         {others > 0 && (
-          <button type="button" className="button" onClick={() => void signOut({ others: true })}>
+          <button type="button" className="button" onClick={() => signOut({ others: true })}>
             {t("Alle anderen Geräte abmelden", "Sign out all other devices")}
           </button>
         )}
@@ -104,7 +111,7 @@ export function MySessions({ onError }: { onError: (message: string) => void }) 
                     {t("Nur Widgets", "Widgets only")}
                   </StatusBadge>
                 )}
-                <button type="button" className="button compact" aria-label={s.current ? t("Auf diesem Gerät abmelden", "Sign out on this device") : t(`${name} abmelden`, `Sign out ${name}`)} onClick={() => void signOut({ id: s.id })}>
+                <button type="button" className="button compact" aria-label={s.current ? t("Auf diesem Gerät abmelden", "Sign out on this device") : t(`${name} abmelden`, `Sign out ${name}`)} onClick={() => signOut({ id: s.id })}>
                   {t("Abmelden", "Sign out")}
                 </button>
               </li>

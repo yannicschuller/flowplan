@@ -14,7 +14,7 @@ test("links and mentions in the editor can be clicked", async ({
   // A new account would see the introduction first.
   await page.request.post("/api/command", { headers: { origin }, data: { action: "profile.onboarded" } });
   const boot = await (await page.request.get("/api/bootstrap")).json();
-  const command = async (data: Record<string, unknown>) => {
+  const command = async <Input extends { action: string }>(data: Input) => {
     const r = await page.request.post("/api/command", {
       headers: { origin },
       data,

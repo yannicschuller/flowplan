@@ -2,13 +2,14 @@ import { test, expect, type Page } from "@playwright/test";
 import { randomUUID, randomBytes, createHash } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
 import { join } from "node:path";
+import { createdResult } from "../helpers/created-result";
 
 // Layers, panels and labels (#683, #694, #695, #691): the toast above a
 // presentation, the maintenance notice in the page instead of over the
 // dialogs, the filter panel's size, the labels the style sheets draw in
 // every language, and the browser bar's colour from the chosen appearance.
 const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
-async function command(page: Page, data: Record<string, unknown>) {
+async function command<Input extends { action: string }>(page: Page, data: Input) {
   const response = await page.request.post("/api/command", { headers: { origin }, data });
   expect(response.ok(), await response.text()).toBe(true);
   return response.json();
@@ -24,7 +25,7 @@ async function documentPage(page: Page, html: string) {
   const read = async () => (await page.request.get(`/api/pages/${host.id}`)).json();
   const { htmlState } = await import("../../modules/document-model/document-server");
   await command(page, { action: "document.sync", pageId: host.id, generation: (await read()).generation, update: Buffer.from(htmlState(html)).toString("base64") });
-  return host.id as string;
+  return createdResult(host).id;
 }
 // The element on top at the middle of a box lies inside it.
 const onTop = (page: Page, selector: string) =>
@@ -128,10 +129,10 @@ test("the filter panel is 640 px wide and scrolls within the window (#694)", asy
   const panel = page.getByRole("dialog", { name: "Filter", exact: true });
   await expect(panel.getByRole("group", { name: "Bedingung 16", exact: true })).toBeAttached();
   await panel.evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)));
-  const size = await panel.evaluate((el) => {
+  const size = await panel.evaluate((el: HTMLElement) => {
     const r = el.getBoundingClientRect();
     const body = el.querySelector(".chip-popover-body")!;
-    return { width: (el as HTMLElement).offsetWidth, bottom: r.bottom, scrolls: body.scrollHeight > body.clientHeight + 1 };
+    return { width: el.offsetWidth, bottom: r.bottom, scrolls: body.scrollHeight > body.clientHeight + 1 };
   });
   expect(Math.round(size.width)).toBe(640);
   expect(size.bottom).toBeLessThanOrEqual(640);

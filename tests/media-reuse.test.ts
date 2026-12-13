@@ -5,6 +5,7 @@
 // file trash, the upload that reuses an existing file, and the actions
 // "Als Eintrag in Datenbank" / "In Seite einfügen".
 import { test } from "node:test";
+import { z } from "zod";
 import assert from "node:assert/strict";
 import { createHash, randomUUID } from "node:crypto";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -12,6 +13,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import * as Y from "yjs";
 import type { Identity } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
+import { tokenResult } from "./helpers/token-result";
 
 const dir = mkdtempSync(join(tmpdir(), "flowplan-media-reuse-"));
 process.env.FLOWPLAN_DATA_DIR = dir;
@@ -39,9 +42,9 @@ const wid = await createWorkspace(owner.id, "Reuse");
 await run("INSERT INTO members VALUES(?,?,?)", wid, editor.id, "editor");
 await run("INSERT INTO members VALUES(?,?,?)", wid, viewer.id, "viewer");
 const team = (await bootstrap(owner, wid)).spaces[0].id;
-const privateSpace = ((await command(owner, { action: "space.create", workspaceId: wid, name: "Privat", private: true })) as { id: string }).id;
+const privateSpace = createdResult(await command(owner, { action: "space.create", workspaceId: wid, name: "Privat", private: true })).id;
 const page = async (title: string, spaceId = team, kind = "document", actor = owner) =>
-  ((await command(actor, { action: "page.create", workspaceId: wid, spaceId, title, kind })) as { id: string }).id;
+  createdResult(await command(actor, { action: "page.create", workspaceId: wid, spaceId, title, kind })).id;
 const uploads = join(dir, "uploads");
 mkdirSync(uploads, { recursive: true });
 const sha = (text: string) => createHash("sha256").update(text).digest("hex");
@@ -76,13 +79,14 @@ function incoming(content: string) {
   writeFileSync(path, content);
   return { path, size: Buffer.byteLength(content), head: Buffer.from(content).subarray(0, 64) };
 }
-const upload = async (as: Identity, pageId: string, name: string, content: string, extra: Record<string, string> = {}) =>
-  (await acceptUpload(as, fields({ pageId, ...extra }), { name, type: "text/plain", ...incoming(content) })) as {
-    id: string;
-    url: string;
-    name: string;
-    reused?: boolean;
-  };
+function assertReply<S extends z.ZodObject>(result: Awaited<ReturnType<typeof command>>, schema: S): asserts result is z.input<S> {
+  schema.parse(result);
+}
+const upload = async (as: Identity, pageId: string, name: string, content: string, extra: Record<string, string> = {}) => {
+  const result = await acceptUpload(as, fields({ pageId, ...extra }), { name, type: "text/plain", ...incoming(content) });
+  assertReply(result, z.object({ id: z.string(), url: z.string(), name: z.string(), reused: z.boolean().optional() }));
+  return result;
+};
 
 test("uploads get their content hash; older files get theirs from the worker ('' when unreadable)", async () => {
   const p = await page("Hashes");
@@ -109,7 +113,8 @@ test("a library file used on another page is readable there only while that page
   // Only someone who may read the file and edit the page can link it.
   await assert.rejects(command(editor, { action: "media.use", fileId: fid, pageId: shared }), /Berechtigung|fehlt/);
   await assert.rejects(command(viewer, { action: "media.use", fileId: fid, pageId: shared }));
-  const used = (await command(owner, { action: "media.use", fileId: fid, pageId: shared })) as { url: string };
+  const used = await command(owner, { action: "media.use", fileId: fid, pageId: shared });
+  assertReply(used, z.object({ url: z.string() }));
   assert.equal(used.url, `/api/files/${fid}`);
   assert.equal(await readable(viewer, fid), true);
   assert.equal(await readable(editor, fid), true);
@@ -133,7 +138,7 @@ test("a library file used on another page is readable there only while that page
   // Not into an encrypted page or another workspace.
   const elsewhere = await createWorkspace(owner.id, "Anderswo");
   const foreignSpace = (await bootstrap(owner, elsewhere)).spaces[0].id;
-  const foreign = ((await command(owner, { action: "page.create", workspaceId: elsewhere, spaceId: foreignSpace, title: "X" })) as { id: string }).id;
+  const foreign = createdResult(await command(owner, { action: "page.create", workspaceId: elsewhere, spaceId: foreignSpace, title: "X" })).id;
   const visible = await file(other, "frei.png", "free");
   await assert.rejects(command(owner, { action: "media.use", fileId: visible, pageId: foreign }), /404|fehlt/);
 });
@@ -214,7 +219,7 @@ test("merging rewrites every reference to the kept file, links it, and trashes t
   await run("INSERT INTO comments(id,page_id,author_id,body,rich_body) VALUES(?,?,?,?,?)", id(), doc, owner.id, "x", JSON.stringify({ src: url }));
   // A database: Files property, record document, record cover.
   const db = await page("Datenbank", team, "database");
-  const row = ((await command(owner, { action: "row.create", pageId: db, cells: { title: "Eintrag", files: [url] } })) as { id: string }).id;
+  const row = createdResult(await command(owner, { action: "row.create", pageId: db, cells: { title: "Eintrag", files: [url] } })).id;
   await run("UPDATE rows SET cover=? WHERE id=?", url, row);
   const rowHtml = `<p><img src="${url}"></p>`;
   await run("INSERT INTO row_documents(row_id,state,html,generation) VALUES(?,?,?,?)", row, htmlState(rowHtml), rowHtml, "g1");
@@ -256,7 +261,8 @@ test("merging rewrites every reference to the kept file, links it, and trashes t
   await assert.rejects(command(editor, { action: "files.merge", fileIds: [keep, dupe], keepId: keep }), /403|bearbeiten/);
   assert.ok((await docHtml(doc)).includes(dupe));
 
-  const result = (await command(owner, { action: "files.merge", fileIds: [keep, dupe], keepId: keep })) as { merged: number; pages: number };
+  const result = await command(owner, { action: "files.merge", fileIds: [keep, dupe], keepId: keep });
+  assertReply(result, z.object({ merged: z.number() }));
   assert.equal(result.merged, 1);
   const none = (text: string | null | undefined, where: string) => {
     assert.ok(!String(text).includes(dupe), `${where} still refers to the duplicate`);
@@ -274,8 +280,9 @@ test("merging rewrites every reference to the kept file, links it, and trashes t
   none((await one<{ html: string }>("SELECT html FROM row_documents WHERE row_id=?", row))!.html, "record document");
   const boardDoc = new Y.Doc();
   Y.applyUpdate(boardDoc, (await one<{ state: Uint8Array }>("SELECT state FROM whiteboards WHERE page_id=?", board))!.state);
-  const boardItem = (boardDoc.getMap("items").get("i1") as Y.Map<unknown>).toJSON();
-  none(JSON.stringify(boardItem), "whiteboard");
+  const boardItem = boardDoc.getMap("items").get("i1");
+  assert.ok(boardItem instanceof Y.Map);
+  none(JSON.stringify(boardItem.toJSON()), "whiteboard");
   none((await one<{ tiles: string }>("SELECT tiles FROM dashboards WHERE page_id=?", dash))!.tiles, "dashboard");
   none((await one<{ layout: string }>("SELECT layout FROM home_defaults WHERE workspace_id=?", wid))!.layout, "start page");
   // The duplicate is in the file trash; the kept file is linked where the duplicate was used.
@@ -327,10 +334,8 @@ test("media.toRecord and media.toPage use the existing file", async () => {
   const source = await page("Quelle 2");
   const fid = await file(source, "Rechnung Mai.pdf", "%PDF-1.4 rechnung", { mime: "application/pdf" });
   const db = await page("Belege", team, "database");
-  const made = (await command(owner, { action: "media.toRecord", fileId: fid, pageId: db, createFileField: true })) as {
-    id: string;
-    record: { rowId: string; fileField: string };
-  };
+  const made = await command(owner, { action: "media.toRecord", fileId: fid, pageId: db, createFileField: true });
+  assertReply(made, z.object({ id: z.string(), record: z.object({ rowId: z.string(), fileField: z.string() }) }));
   assert.equal(made.id, fid);
   const cells = JSON.parse((await one<{ cells: string }>("SELECT cells FROM rows WHERE id=?", made.record.rowId))!.cells);
   assert.deepEqual(cells[made.record.fileField], [`/api/files/${fid}`]);
@@ -364,10 +369,10 @@ test("a reused file shows on links and publications of the page that shows it, a
   await setHtml(shown, `<p><img src="${own.url}"></p>`);
   assert.equal((await publicFile(token, own.id)).shown_on, shown);
   // A share link of the page: the same.
-  const share = (await command(owner, { action: "share.create", pageId: shown, role: "viewer", name: "Link" })) as { token: string };
+  const share = tokenResult(await command(owner, { action: "share.create", pageId: shown, role: "viewer", name: "Link" }));
   assert.equal((await publicFile(share.token, own.id)).id, own.id);
   // Copying the publication copies the image into the copied page.
-  const copy = (await command(owner, { action: "publication.copy", token, workspaceId: wid, spaceId: team })) as { id: string };
+  const copy = createdResult(await command(owner, { action: "publication.copy", token, workspaceId: wid, spaceId: team }));
   const copyHtml = await docHtml(copy.id);
   const copied = /\/api\/files\/([\w-]+)/.exec(copyHtml)?.[1];
   assert.ok(copied && copied !== own.id, copyHtml);
@@ -420,7 +425,8 @@ test("annotated PDFs: one annotated file stays (default, no other may be chosen)
   await assert.rejects(command(owner, { action: "files.merge", fileIds: [plain, blank, marked], keepId: plain }), /409|Anmerkungen/);
   assert.equal((await all("SELECT id FROM files WHERE id IN (?,?,?) AND deleted_at IS NULL", plain, blank, marked)).length, 3);
   // Without keepId the annotated file stays, with its ink.
-  const merged = (await command(owner, { action: "files.merge", fileIds: [plain, blank, marked] })) as { kept: string; merged: number };
+  const merged = await command(owner, { action: "files.merge", fileIds: [plain, blank, marked] });
+  assertReply(merged, z.object({ kept: z.string(), merged: z.number() }));
   assert.equal(merged.kept, marked);
   assert.equal(merged.merged, 2);
   assert.ok(await one("SELECT 1 FROM file_ink WHERE file_id=?", marked));

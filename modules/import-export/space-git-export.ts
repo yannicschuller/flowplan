@@ -44,7 +44,7 @@ import { openSecret, sealSecret } from "@/modules/platform/secret-box";
 import { exportMarkdown, readMarkdownExport } from "./markdown-export";
 import { withContentLocale } from "@/modules/platform/content-locale";
 import { userLocale } from "@/modules/platform/user-locale";
-import { commitAndPush, prepareRepo, type GitTarget } from "./git-transport";
+import { commitAndPush, gitErrorMessage, prepareRepo, type GitTarget } from "./git-transport";
 import type { Identity, Space, User } from "@/modules/shared/types";
 
 const HOUR_MS = 3600_000,
@@ -106,7 +106,7 @@ const spacesDir = () => resolve(/* turbopackIgnore: true */ process.env.FLOWPLAN
 const copyDir = (spaceId: string) => resolve(spacesDir(), z.uuid().parse(spaceId));
 // The token opens only for the space it was saved for.
 const aad = (spaceId: string) => `space-git:${spaceId}`;
-const runtime = globalThis as unknown as { flowplanSpaceGitRunning?: Set<string> };
+const runtime: typeof globalThis & { flowplanSpaceGitRunning?: Set<string> } = globalThis;
 const running = (runtime.flowplanSpaceGitRunning ??= new Set());
 
 // An address people may enter: https, no credentials, on an allowed server,
@@ -150,9 +150,9 @@ export function safeGitHttp(gitUrl: string, allowPrivate = privateAllowedFor(new
           target,
           {
             method,
-            headers: { ...headers, ...(body ? { "content-length": String(payload.length) } : {}) },
+            headers: { ...headers, ...(!!body && { "content-length": String(payload.length) }) },
             timeout: 60_000,
-            lookup: pinnedLookup(allowPrivate) as never,
+            lookup: pinnedLookup(allowPrivate),
             // A connection of its own: the lookup checks new connections only.
             agent: false,
           },
@@ -175,7 +175,7 @@ export function safeGitHttp(gitUrl: string, allowPrivate = privateAllowedFor(new
 }
 async function* limited(res: IncomingMessage) {
   let size = 0;
-  for await (const chunk of res as AsyncIterable<Buffer>) {
+  for await (const chunk of res) {
     size += chunk.length;
     if (size > MAX_RESPONSE) {
       res.destroy();
@@ -197,7 +197,7 @@ async function requireGitOwner(user: Identity, spaceId: string) {
     throw new HttpError(403, "Nur wer den Bereich besitzt, richtet den Git-Export ein.");
   return space;
 }
-const lastRun = (row: Pick<Row, "last_run"> | undefined) => (row?.last_run ? (JSON.parse(row.last_run) as SpaceGitRun) : null);
+const lastRun = (row: Pick<Row, "last_run"> | undefined): SpaceGitRun | null => row?.last_run ? JSON.parse(row.last_run) : null;
 const nextRun = (row: Row) => {
   const last = lastRun(row);
   if (!last) return null;
@@ -239,7 +239,7 @@ const settings = z
       .string()
       .trim()
       .max(100)
-      .regex(/^(?!-|\/)(?!.*(\.\.|\/\/|@\{|\.lock$|\/$))[A-Za-z0-9._\/-]+$/, "Ungültiger Branch-Name.")
+      .regex(/^(?!-|\/)(?!.*(\.\.|\/\/|@\{|\.lock$|\/$))[A-Za-z0-9._/-]+$/, "Ungültiger Branch-Name.")
       .optional(),
     username: z.string().trim().min(1).max(100).regex(/^[^:\s]+$/, "Ungültiger Benutzername.").optional(),
     token: z.string().trim().max(1000).regex(/^\S*$/, "Ungültiges Token.").optional(),
@@ -251,7 +251,7 @@ const settings = z
 // Saves or turns off the export (command "space.gitExport", in its
 // transaction). A new address needs the token again, so a stored token
 // never goes to another server than the one it was entered for.
-export async function saveSpaceGitExport(user: Identity, input: unknown) {
+export async function saveSpaceGitExport(user: Identity, input: Parameters<typeof settings.parse>[0]) {
   const b = settings.parse(input);
   const space = await requireGitOwner(user, b.spaceId);
   const existing = await settingsOf(space.id);
@@ -296,7 +296,7 @@ export async function saveSpaceGitExport(user: Identity, input: unknown) {
         frequency: excluded("frequency"),
         history: excluded("history"),
         updated_at: excluded("updated_at"),
-        ...(moved ? { last_run: null } : {}),
+        ...(moved && { last_run: null }),
       },
     });
   // Another repository or branch starts from a fresh working copy.
@@ -386,7 +386,7 @@ async function exportSpace(row: Row, now: number): Promise<SpaceGitRun | null> {
     const { bytes } = await withContentLocale(await userLocale(found.owner.id), () =>
       exportMarkdown(found.owner, { spaceId: row.space_id, format: "zip", includeSubpages: true, history: !!row.history }),
     );
-    const entries = await readMarkdownExport(bytes as Buffer);
+    const entries = await readMarkdownExport(bytes);
     const { options, remote } = await prepareRepo(target);
     // Removed first (symbolic links themselves, never what they point to),
     // then written anew: pages that left the space disappear from Git.
@@ -402,7 +402,7 @@ async function exportSpace(row: Row, now: number): Promise<SpaceGitRun | null> {
     const pushed = await commitAndPush(target, options, now);
     result = { at: now, commit: pushed.commit ?? remote, files: pushed.changes, pushed: !!pushed.commit, error: null };
   } catch (error) {
-    result = { at: now, commit: lastRun(row)?.commit ?? null, files: 0, pushed: false, error: cleanError(String((error as Error).message || error), token) };
+    result = { at: now, commit: lastRun(row)?.commit ?? null, files: 0, pushed: false, error: cleanError(String(gitErrorMessage(error) || error), token) };
   } finally {
     running.delete(row.space_id);
   }

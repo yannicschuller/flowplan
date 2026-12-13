@@ -8,6 +8,7 @@
 // sheet that is swiped down to close. Escape and × close it, focus goes
 // back to where it came from. Loaded with its first opening.
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useSubscription } from "@/modules/ui/ui/effects";
 import { createPortal } from "react-dom";
 import { X } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
@@ -140,7 +141,7 @@ export function SidePanel({
   }, [placed]);
   // Escape closes – in the panel unless something in it took the key; from
   // the page beside it unless a field, a dialog or a menu has it.
-  useEffect(() => {
+  useSubscription(() => {
     let blocked = false;
     const capture = (event: KeyboardEvent) => {
       // Only what is on screen (a closed dialog may stay in the page).

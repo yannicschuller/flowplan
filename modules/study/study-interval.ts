@@ -8,7 +8,7 @@ import type { IntervalUnit } from "./fsrs";
 
 type Translate = (de: string, en: string) => string;
 
-export function intervalText(unit: IntervalUnit, value: number, format: (n: number) => string, t: Translate): { short: string; long: string } {
+export function intervalText(unit: IntervalUnit, value: number, format: (n: number) => string, t: Translate) {
   const n = format(value);
   const one = value === 1;
   switch (unit) {

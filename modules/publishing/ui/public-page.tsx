@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { displayDate } from "@/modules/shared/display-date";
 import { PublicOutline } from "@/modules/documents/ui/document-outline";
 import { moduleOff, pageModule } from "@/modules/feature-modules/instance-modules";
@@ -82,18 +83,22 @@ import { compactHeaderOn } from "@/modules/database-model/compact-header";
 // A property value on a published page; formatted text (#126) with its
 // formatting (no links inside a card that is itself a link; line breaks
 // only in the record's properties).
-function publicValue(f: Field, value: unknown, fields: Field[], options: { links: boolean; block?: boolean }) {
+const textCell = z.string();
+function isTextCell(value: Row["cells"][string]): value is string {
+  return textCell.safeParse(value).success;
+}
+function publicValue(f: Field, value: Row["cells"][string], fields: Field[], options: { links: boolean; block?: boolean }) {
   const chips = coloredChoices(f, value);
   if (chips) return chips;
   // "Als Symbol" (#1079): a web address as an icon (a formula's other
   // results show nothing; a URL property's other values stay text).
   if (showsLinkIcon(f)) {
     const href = linkIconHref(f, value);
-    if (href) return <LinkFileIcon href={href} text={typeof value === "string" ? value : href} link={options.links} />;
+    if (href) return <LinkFileIcon href={href} text={isTextCell(value) ? value : href} link={options.links} />;
     if (f.type === "formula") return "";
   }
   if (!isFormattedText(f, fields)) return displayText(f, value, "UTC");
-  if (typeof value !== "string" || !value.trim()) return "";
+  if (!isTextCell(value) || !value.trim()) return "";
   return <InlineText value={value} links={options.links} oneLine={!options.block} />;
 }
 
@@ -231,8 +236,8 @@ async function renderPublishedPage({
             a.position - b.position,
         );
   // Images are shown only when the publication serves them.
-  const publicImage = async (url: unknown) => {
-    const fid = typeof url === "string" ? imageFileId(url) : undefined;
+  const publicImage = async (url: Row["cells"][string]) => {
+    const fid = isTextCell(url) ? imageFileId(url) : undefined;
     if (!fid) return undefined;
     try {
       await publicFile(token, fid);
@@ -264,15 +269,9 @@ async function renderPublishedPage({
       iconUrl = "";
     }
   }
-  let coverUrl: string | undefined;
   const coverView = splitViewSource(page.cover || "").view;
   const coverId = imageFileId(page.cover);
-  if (coverId) {
-    try {
-      await publicFile(token, coverId);
-      coverUrl = `/api/share/${token}/files/${coverId}`;
-    } catch {}
-  }
+  const coverUrl = await publicImage(page.cover);
   // A cover from the image library (#831) names its photographer.
   const coverCredit = coverUrl ? await fileCredit(coverId) : null;
   // Only real publications (not private share links) show metadata and
@@ -310,14 +309,14 @@ async function renderPublishedPage({
   const children = pages.filter((p) => p.parent_id === page.id);
   // Edit links of whiteboards and notebooks: the app's editor through the
   // link (#280, modules/publishing/ui/shared-canvas.tsx), the picture until it starts.
-  const liveCanvas =
-    (page.kind === "notebook" || page.kind === "whiteboard") && context.role === "editor" && !page.locked && !(await isEncryptedPage(page));
+  const canvasKind = page.kind === "notebook" || page.kind === "whiteboard" ? page.kind : null;
+  const liveCanvas = canvasKind && context.role === "editor" && !page.locked && !(await isEncryptedPage(page)) ? canvasKind : null;
   const canvas = (picture: React.ReactNode) =>
     liveCanvas ? (
       <SharedCanvas
         token={token}
         pageId={page.id}
-        kind={page.kind as "whiteboard" | "notebook"}
+        kind={liveCanvas}
         title={page.title}
         pages={pages.map((p) => ({ id: p.id, title: p.title, kind: p.kind }))}
       >
@@ -379,7 +378,7 @@ async function renderPublishedPage({
           {record && (
             <>
               {" / "}
-              <span className="public-breadcrumb-current max-w-[min(40ch,_100%)] whitespace-nowrap [vertical-align:bottom]" aria-current="page" title={crumbFull || undefined}>
+              <span className="public-breadcrumb-current max-w-[min(40ch,100%)] whitespace-nowrap align-bottom" aria-current="page" title={crumbFull || undefined}>
                 {crumb || t("Eintrag", "Record||database noun")}
               </span>
             </>
@@ -482,7 +481,7 @@ async function renderPublishedPage({
       ) : d && !record && activeView?.type === "timeline" ? (
         await PublicTimeline({ pageId: page.id, records, fields: d.fields, view: activeView, recordLink: (r) => rowHref(r.id) })
       ) : d && !record && activeView?.type === "feed" ? (
-        <div className="public-feed [display:grid] gap-fixed-28">
+        <div className="public-feed display-grid gap-fixed-28">
           {await mapAsync(records.slice(0, 50), async (r) => {
             const body = String(
               (await one<{ html: string }>("SELECT html FROM row_documents WHERE row_id=?", r.id))?.html || r.content || "",
@@ -745,7 +744,7 @@ async function PublicRelation({
   link: (pageId: string, rowId: string) => string;
 }) {
   const t = await serverT();
-  const list = Array.isArray(ids) ? (ids as string[]).slice(0, 50) : [];
+  const list: Row["cells"][string][] = Array.isArray(ids) ? ids.slice(0, 50) : [];
   if (!list.length) return <>—</>;
   const fields = (await database(target)).fields;
   const titles = new Map(
@@ -757,7 +756,7 @@ async function PublicRelation({
   return (
     <span className="public-relations flex flex-wrap gap-[theme(--spacing-fixed-4)_theme(--spacing-fixed-10)]">
       {list
-        .filter((rid) => titles.has(rid))
+        .filter((rid): rid is string => isTextCell(rid) && titles.has(rid))
         .map((rid) => (
           <a key={rid} href={link(target, rid)}>
             {titles.get(rid)}
@@ -828,9 +827,13 @@ async function publicStudySection({
   const answer = await sharedStudyCards(token, { pageId: page.id, viewId: view.id, offset: (part - 1) * BROWSE_PART, limit: BROWSE_PART });
   let memberHref: string | undefined;
   if (member) {
-    const user = await activeUser().catch(() => null);
-    const full = user ? await one<Page>("SELECT * FROM pages WHERE id=?", page.id) : null;
-    if (user && full && (await pageRole(user, full).catch(() => null))) memberHref = `/${pageLocationHash({ pageId: page.id, viewId: view.id, study: true })}`;
+    try {
+      const user = await activeUser();
+      const full = user ? await one<Page>("SELECT * FROM pages WHERE id=?", page.id) : null;
+      if (user && full && (await pageRole(user, full))) memberHref = "/" + pageLocationHash({ pageId: page.id, viewId: view.id, study: true });
+    } catch {
+      memberHref = undefined;
+    }
   }
   return (
     <PublicStudy

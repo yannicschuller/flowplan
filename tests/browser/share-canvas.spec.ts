@@ -1,4 +1,5 @@
 import { test, expect, type CDPSession, type Page } from "@playwright/test";
+import { createdResult } from "../helpers/created-result";
 
 // Guests editing whiteboards and notebooks through an edit link (#280,
 // modules/publishing/share-canvas.ts, modules/publishing/ui/shared-canvas.tsx): a fresh browser
@@ -10,13 +11,13 @@ type Point = { x: number; y: number };
 async function setup(page: Page, kind: "whiteboard" | "notebook") {
   await page.request.post("/api/auth/demo", { headers: { origin } });
   const boot = await (await page.request.get("/api/bootstrap")).json();
-  const command = async (data: Record<string, unknown>) => {
+  const command = async <Input extends { action: string }>(data: Input) => {
     const response = await page.request.post("/api/command", { headers: { origin }, data });
     if (!response.ok()) throw new Error(await response.text());
     return response.json();
   };
   await command({ action: "profile.onboarded" });
-  const id = (await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title: `Geteilt ${Date.now()}`, kind })).id as string;
+  const id = createdResult(await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title: `Geteilt ${Date.now()}`, kind })).id;
   const token = (await command({ action: "share.create", pageId: id, role: "editor", name: "Kunde" })).token as string;
   return { id, token, command };
 }

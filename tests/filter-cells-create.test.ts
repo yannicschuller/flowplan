@@ -1,3 +1,4 @@
+import { z } from "zod";
 // Records created through a filtered view take its filter values (#828):
 // a new CalDAV event stays in the synced calendar, "+ Neu" in the app
 // (row.create filterCells); values the person may not set are left out.
@@ -8,6 +9,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { randomUUID } from "node:crypto";
 import type { Field, Identity, View } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-filter-cells-"));
 process.env.APP_URL = "https://flowplan.test";
@@ -16,10 +18,10 @@ const { command, bootstrap, database } = await import("../modules/api/api");
 const { createWorkspace } = await import("../modules/workspaces/seed");
 const { handleCalDav } = await import("../modules/calendar/caldav");
 
-async function account(name: string) {
+async function account(name: string): Promise<Identity> {
   const uid = id();
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${name}@example.test`);
-  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" } as unknown as Identity;
+  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" };
 }
 const O = await account("owner"),
   anna = await account("anna"),
@@ -27,10 +29,10 @@ const O = await account("owner"),
 const wid = await createWorkspace(O.id, "Filters");
 const sid = (await bootstrap(O, wid)).spaces[0].id;
 await run("INSERT INTO members VALUES(?,?,?)", wid, anna.id, "editor");
-const act = async (body: Record<string, unknown>, who: Identity = O): Promise<any> => await command(who, body);
+const act = async <Input extends { action: string }>(body: Input, who: Identity = O): Promise<any> => await command(who, body);
 
 async function makeDatabase(title: string, fields: Field[], views?: View[]) {
-  const pageId = (await act({ action: "page.create", workspaceId: wid, spaceId: sid, kind: "database", title })).id as string;
+  const pageId = createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: sid, kind: "database", title })).id;
   const current = await database(pageId);
   await act({ action: "database.update", pageId, version: current.version, fields, views: views || current.views });
   return pageId;
@@ -40,7 +42,8 @@ async function record(pageId: string, title: string, access = "inherit") {
   await run("INSERT INTO rows(id,page_id,cells,position,created_by,updated_by,access) VALUES(?,?,?,?,?,?,?)", rid, pageId, JSON.stringify({ title }), Date.now(), O.id, O.id, access);
   return rid;
 }
-const cellsOf = async (rid: string) => JSON.parse((await one<{ cells: string }>("SELECT cells FROM rows WHERE id=?", rid))!.cells) as Record<string, unknown>;
+const cellsOf = async (rid: string) =>
+  z.record(z.string(), z.unknown()).parse(JSON.parse((await one<{ cells: string }>("SELECT cells FROM rows WHERE id=?", rid))!.cells));
 
 const projects = await makeDatabase("Projekte", [{ id: "title", name: "Name", type: "text" }]);
 const apollo = await record(projects, "Apollo");
@@ -48,7 +51,7 @@ const apollo = await record(projects, "Apollo");
 const hidden = await record(projects, "Geheim", "private");
 
 const calendar = (viewId: string, filterGroup: View["filterGroup"]): View =>
-  ({ id: viewId, name: viewId, type: "calendar", dateField: "start", endDateField: "end", calendar: { mode: "month", timeZone: "Europe/Berlin" }, filters: [], filterGroup, sorts: [] }) as View;
+  ({ id: viewId, name: viewId, type: "calendar", dateField: "start", endDateField: "end", calendar: { mode: "month", timeZone: "Europe/Berlin" }, filters: [], filterGroup, sorts: [] });
 const tasks = await makeDatabase(
   "Aufgaben",
   [

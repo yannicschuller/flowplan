@@ -21,6 +21,8 @@ import {
 } from "../modules/study/public-study-progress";
 import { hasProgress, progressKey } from "../modules/study/public-study-key";
 import { studyDay } from "../modules/study/study-day";
+import { createdResult } from "./helpers/created-result";
+import { tokenResult } from "./helpers/token-result";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-public-study-"));
 process.env.APP_URL = "https://flowplan.example.test";
@@ -40,20 +42,21 @@ async function user(name: string): Promise<Identity> {
 const owner = await user("owner");
 const wid = await createWorkspace(owner.id, "Teilen"),
   boot = await bootstrap(owner, wid);
-const status = async (fn: () => unknown, code: number) => assert.rejects(async () => fn(), (e: { status?: number }) => e.status === code);
+const status = async <T>(fn: () => T, code: number) => assert.rejects(async () => fn(), (e: { status?: number }) => e.status === code);
 const setDocument = async (rowId: string, html: string) => {
   const doc = await one("SELECT 1 FROM row_documents WHERE row_id=?", rowId);
   if (doc) await run("UPDATE row_documents SET html=?,state=? WHERE row_id=?", html, htmlState(html), rowId);
   else await run("INSERT INTO row_documents(row_id,state,html,generation) VALUES(?,?,?,?)", rowId, htmlState(html), html, id());
 };
+const masks = '{"v":1,"mode":"hide-all","masks":[{"id":"m1","shape":"rect","x":0.1,"y":0.1,"w":0.2,"h":0.2,"label":"Venus"},{"id":"m2","shape":"ellipse","x":0.5,"y":0.5,"w":0.2,"h":0.2,"label":"Erde"}]}';
 const occlusion = (fileId: string) =>
-  `<img src="/api/files/${fileId}" alt="Planeten" data-occlusion="${JSON.stringify({ v: 1, mode: "hide-all", masks: [{ id: "m1", shape: "rect", x: 0.1, y: 0.1, w: 0.2, h: 0.2, label: "Venus" }, { id: "m2", shape: "ellipse", x: 0.5, y: 0.5, w: 0.2, h: 0.2, label: "Erde" }] }).replace(/"/g, "&quot;")}">`;
+  `<img src="/api/files/${fileId}" alt="Planeten" data-occlusion="${masks.replace(/"/g, "&quot;")}">`;
 
 async function deck(title: string) {
-  const pageId = ((await command(owner, { action: "page.create", workspaceId: wid, spaceId: boot.spaces[0].id, kind: "database", title, databaseKind: "flashcards" })) as { id: string }).id;
+  const pageId = createdResult(await command(owner, { action: "page.create", workspaceId: wid, spaceId: boot.spaces[0].id, kind: "database", title, databaseKind: "flashcards" })).id;
   return pageId;
 }
-const rowOf = async (pageId: string, cells: Record<string, unknown>) => ((await command(owner, { action: "row.create", pageId, cells })) as { id: string }).id;
+const rowOf = async (pageId: string, cells: { title: string; back: string; type?: string }) => createdResult(await command(owner, { action: "row.create", pageId, cells })).id;
 
 test("a shared deck: public cards only, in the share's file paths, password and end date as the link's", async () => {
   const pageId = await deck("Astronomie");
@@ -65,7 +68,7 @@ test("a shared deck: public cards only, in the share's file paths, password and 
   const fileId = randomUUID();
   await run("INSERT INTO files(id,page_id,name,mime,size,created_by) VALUES(?,?,?,?,?,?)", fileId, pageId, "planeten.png", "image/png", 1, owner.id);
   await setDocument(pictured, `<p>Das innere Sonnensystem</p><p>${occlusion(fileId)}</p>`);
-  const token = ((await command(owner, { action: "share.create", pageId, role: "viewer", name: "Klasse 7" })) as { token: string }).token;
+  const token = tokenResult(await command(owner, { action: "share.create", pageId, role: "viewer", name: "Klasse 7" })).token;
 
   const answer = await sharedStudyCards(token, { pageId });
   assert.equal(answer.total, 5, "one basic, two clozes, two masks – the private record stays out");
@@ -103,7 +106,7 @@ test("a shared deck: public cards only, in the share's file paths, password and 
 test("a mapping that reads a hidden property shows no cards; the study view is public only then", async () => {
   const pageId = await deck("Vokabeln");
   await rowOf(pageId, { title: "perro", back: "Hund" });
-  const token = ((await command(owner, { action: "share.create", pageId, role: "viewer", name: "Kurs" })) as { token: string }).token;
+  const token = tokenResult(await command(owner, { action: "share.create", pageId, role: "viewer", name: "Kurs" })).token;
   const raw = (await one<{ fields: string; views: string; version: number }>("SELECT fields,views,version FROM databases WHERE page_id=?", pageId))!;
   const fields = JSON.parse(raw.fields);
   const study = JSON.parse(raw.views).find((v: { type: string }) => v.type === "study");
@@ -142,8 +145,8 @@ function memoryStorage() {
   return {
     map,
     getItem: (k: string) => map.get(k) ?? null,
-    setItem: (k: string, v: string) => void map.set(k, v),
-    removeItem: (k: string) => void map.delete(k),
+    setItem: (k: string, v: string) => { map.set(k, v); },
+    removeItem: (k: string) => { map.delete(k); },
   };
 }
 

@@ -19,7 +19,7 @@ import { htmlText } from "@/modules/document-model/html-text";
 import { pageTargets } from "@/modules/databases/record-to-page";
 import { cellText } from "@/modules/shared/cell-text";
 import { moveTargets, type MoveTarget } from "@/modules/database-model/move-targets";
-import type { Field, Identity, Page, Space as BareSpace } from "@/modules/shared/types";
+import type { Field, Identity, Page, Row, Space as BareSpace } from "@/modules/shared/types";
 
 // Spaces as stored (end-to-end encrypted ones are never destinations).
 export type Space = BareSpace & { encrypted?: number };
@@ -61,7 +61,7 @@ export async function sortDestinations(user: Identity, inbox: Page): Promise<Mov
   const spaces = (await all<Space>("SELECT * FROM spaces WHERE workspace_id=? AND deleted_at IS NULL", inbox.workspace_id)).filter((s) => !s.encrypted);
   const open = new Set(spaces.map((s) => s.id));
   const pages = (
-    (await orm
+    await orm
       .select({
         id: pagesTable.id,
         space_id: pagesTable.space_id,
@@ -76,8 +76,12 @@ export async function sortDestinations(user: Identity, inbox: Page): Promise<Mov
         synced: pagesTable.synced,
       })
       .from(pagesTable)
-      .where(and(eq(pagesTable.workspace_id, inbox.workspace_id), isNull(pagesTable.deleted_at), eq(pagesTable.synced, 0)))) as Page[]
-  ).filter((p) => open.has(p.space_id));
+      .where(and(eq(pagesTable.workspace_id, inbox.workspace_id), isNull(pagesTable.deleted_at), eq(pagesTable.synced, 0)))
+  ).flatMap((page) =>
+    page.space_id !== null && open.has(page.space_id)
+      ? [{ ...page, space_id: page.space_id, kind: page.kind ?? "document", position: page.position ?? 0 }]
+      : [],
+  );
   const allowed = await allowedTargets(user, inbox, open);
   return moveTargets({ spaces, pages, exclude: new Set([inbox.id]), untitled: ct("Ohne Titel", "Untitled") }).map((o) =>
     allowed.has(o.value) ? o : { ...o, disabled: true },
@@ -96,25 +100,27 @@ async function allowedTargets(user: Identity, inbox: Page, open: Set<string>): P
   return out;
 }
 
-export type SortFile = { id: string; name: string; kind: "audio" | "image" | "file" };
+export type SortFile = { id: string; name: string | null; kind: "audio" | "image" | "file" };
 
 export type StoredRow = { id: string; cells: string; version: number; created_at: string; content: string | null };
 
 // Title, text and attached files of a record of the inbox.
-export async function itemOf(inbox: Page, fields: Field[], row: StoredRow) {
-  const cells = JSON.parse(row.cells || "{}") as Record<string, unknown>;
+export async function itemOf(inbox: Page, fields: Field[], row: Pick<StoredRow, "id" | "cells" | "content">) {
+  const cells: Row["cells"] = JSON.parse(row.cells || "{}");
   const title = cellText(cells[fields[0]?.id || "title"]).trim();
   const html = (await orm.select({ html: rowDocumentsTable.html }).from(rowDocumentsTable).where(eq(rowDocumentsTable.row_id, row.id)).limit(1))[0]?.html ?? row.content ?? "";
   const text = htmlText(html);
   const fileIds = [...new Set([...JSON.stringify(cells).matchAll(FILE_URL), ...html.matchAll(FILE_URL)].map((m) => m[1].toLowerCase()))].slice(0, 20);
   const files: SortFile[] = [];
   for (const fid of fileIds) {
-    const [file] = (await orm
+    const [file] = await orm
       .select({ id: filesTable.id, name: filesTable.name, mime: filesTable.mime })
       .from(filesTable)
       .where(and(eq(filesTable.id, fid), eq(filesTable.page_id, inbox.id), isNull(filesTable.deleted_at)))
-      .limit(1)) as { id: string; name: string; mime: string }[];
-    if (file) files.push({ id: file.id, name: file.name, kind: file.mime.startsWith("audio/") ? "audio" : file.mime.startsWith("image/") ? "image" : "file" });
+      .limit(1);
+    if (!file) continue;
+    if (file.mime === null) throw new TypeError("Missing file MIME type");
+    files.push({ id: file.id, name: file.name, kind: file.mime.startsWith("audio/") ? "audio" : file.mime.startsWith("image/") ? "image" : "file" });
   }
   return { title, text, html, files };
 }

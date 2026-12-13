@@ -9,9 +9,9 @@ export function loadMath(): Promise<MathRender> {
   // A failure is logged here and tried again with the next formula.
   loading ??= import("./math-render").then(
     (m) => (loaded = m),
-    (error: unknown) => {
+    (error) => {
       loading = null;
-      console.warn(`Formulas: KaTeX did not load, they show as LaTeX: ${(error as Error).message}`);
+      console.warn(`Formulas: KaTeX did not load, they show as LaTeX: ${error instanceof Error ? error.message : String(error)}`);
       throw error;
     },
   );
@@ -23,16 +23,20 @@ export const mathLoaded = () => loaded;
 // Sets a formula into an element (its `data-math` names the expression):
 // right away with KaTeX loaded, otherwise once it is – unless the element
 // shows another formula by then.
-export function renderMathInto(element: HTMLElement, expression: string, inline: boolean) {
+export function renderMathInto(element: Pick<HTMLElement, "dataset" | "textContent" | "innerHTML">, expression: string, inline: boolean) {
   if (loaded) {
     element.innerHTML = loaded.renderMath(expression, inline);
     return;
   }
   element.textContent = expression;
-  void loadMath().then(
-    (m) => {
-      if ((element.dataset.math ?? expression) === expression) element.innerHTML = m.renderMath(expression, inline);
-    },
-    () => {},
-  );
+  async function renderWhenLoaded() {
+    let math: MathRender;
+    try {
+      math = await loadMath();
+    } catch {
+      return;
+    }
+    if ((element.dataset.math ?? expression) === expression) element.innerHTML = math.renderMath(expression, inline);
+  }
+  renderWhenLoaded().catch(console.error);
 }

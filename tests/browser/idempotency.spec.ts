@@ -1,5 +1,6 @@
 import { test, expect, type APIRequestContext } from "@playwright/test";
 import { openPageMenu, phoneTopBar } from "./page-top-bar";
+import { createdResult } from "../helpers/created-result";
 
 // Idempotency keys (modules/platform/idempotency.ts): a double submit – the same request
 // with the same key, also at the same time – applies the change once.
@@ -13,7 +14,7 @@ async function setup(request: APIRequestContext, title: string) {
     data: { action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title },
   });
   expect(created.ok(), await created.text()).toBe(true);
-  return (await created.json()) as { id: string };
+  return createdResult(await created.json());
 }
 const comments = async (request: APIRequestContext, pageId: string) =>
   ((await (await request.get(`/api/pages/${pageId}`)).json()).comments as { body: string }[]) || [];

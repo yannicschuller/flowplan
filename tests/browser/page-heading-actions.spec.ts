@@ -5,7 +5,7 @@ const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
 test("the page icon and Add cover stay centered and keyboard focus reveals the action", async ({ page }) => {
   await page.request.post("/api/auth/demo", { headers: { origin } });
   const boot = await (await page.request.get("/api/bootstrap")).json();
-  const command = async (data: Record<string, unknown>) => {
+  const command = async <Input extends { action: string }>(data: Input) => {
     const response = await page.request.post("/api/command", { headers: { origin }, data });
     expect(response.ok(), await response.text()).toBeTruthy();
     return response.json();

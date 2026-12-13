@@ -26,6 +26,7 @@
 // Sub-pages under records (#231, modules/databases/record-pages.ts) join only with
 // "Unterseiten einbeziehen" (include_children, recordSharePages): visitors
 // then open them as pages of the share – nothing above or beside them.
+import { isCellText } from "@/modules/database-model/empty-value";
 import { assertMayPublish } from "./public-sharing";
 import { z } from "zod";
 import { orderRecordFields, parseRecordLayout } from "@/modules/database-model/record-layout";
@@ -119,7 +120,7 @@ async function chosenFields(rowId: string) {
   if (!stored) return null;
   try {
     const parsed = JSON.parse(stored.fields);
-    return Array.isArray(parsed) ? parsed.filter((v): v is string => typeof v === "string") : null;
+    return Array.isArray(parsed) ? parsed.filter(isCellText) : null;
   } catch {
     return null;
   }
@@ -132,7 +133,7 @@ const databaseFields = async (pageId: string): Promise<Field[]> => {
     .from(databasesTable)
     .where(eq(databasesTable.page_id, pageId))
     .limit(1);
-  const fields = JSON.parse(String(db?.fields || "[]")) as Field[];
+  const fields: Field[] = JSON.parse(String(db?.fields || "[]"));
   return orderRecordFields(fields, parseRecordLayout(db?.record_layout).order);
 };
 // Where the shared record shows its sub-pages (#449), as inside Flowplan.
@@ -207,8 +208,9 @@ export async function recordScope(token: string, options: { protect?: boolean } 
 }
 // The record's cells as visitors may know them: the title and the shown
 // properties, nothing else.
-export function recordCells(scope: RecordScope): Record<string, unknown> {
-  const all = stripCells(JSON.parse(scope.row.cells || "{}"), publicHiddenFieldIds(scope.fields)) as Record<string, unknown>;
+export function recordCells(scope: RecordScope): Row["cells"] {
+  const stored: Row["cells"] = JSON.parse(scope.row.cells || "{}");
+  const all = stripCells(stored, publicHiddenFieldIds(scope.fields));
   const keep = [scope.titleField, ...scope.shown].filter((f): f is Field => !!f).map((f) => f.id);
   return Object.fromEntries(keep.filter((k) => Object.hasOwn(all, k)).map((k) => [k, all[k]]));
 }
@@ -311,7 +313,7 @@ export async function recordHtml(scope: RecordScope) {
 // The record's title for the heading, the tab and the presence name.
 export function recordTitle(scope: RecordScope) {
   const value = scope.titleField ? recordCells(scope)[scope.titleField.id] : "";
-  return typeof value === "string" ? value : Array.isArray(value) ? value.join(", ") : value == null ? "" : String(value);
+  return Array.isArray(value) ? value.join(", ") : value == null ? "" : String(value);
 }
 // Display values of relations and people that were chosen to be shown:
 // titles of the linked records (not private ones, and only what the
@@ -323,8 +325,9 @@ export async function recordReferenceNames(scope: RecordScope) {
   const relations: Record<string, string[]> = {};
   const people: Record<string, string[]> = {};
   for (const f of scope.shown) {
-    const ids = (Array.isArray(cells[f.id]) ? cells[f.id] as unknown[] : cells[f.id] ? [cells[f.id]] : [])
-      .filter((v): v is string => typeof v === "string")
+    const cell = cells[f.id];
+    const ids = (Array.isArray(cell) ? cell : cell ? [cell] : [])
+      .filter(isCellText)
       .slice(0, 50);
     if (!ids.length) continue;
     if (f.type === "relation" && f.relationPage) {
@@ -342,8 +345,9 @@ export async function recordReferenceNames(scope: RecordScope) {
           .where(and(eq(rowsTable.id, rid), eq(rowsTable.page_id, targetPage.id), ne(rowsTable.access, "private")))
           .limit(1);
         if (!r || !mayRead(r)) continue;
-        const title = (JSON.parse(r.cells) as Record<string, unknown>)[titleId];
-        names.push(typeof title === "string" && title.trim() ? title : "—");
+        const related: Row["cells"] = JSON.parse(r.cells);
+        const title = related[titleId];
+        names.push(isCellText(title) && title.trim() ? title : "—");
       }
     }
     if (["person", "created_by", "updated_by"].includes(f.type)) {
@@ -387,7 +391,7 @@ export type RecordShares = {
 const target = z.object({ pageId: z.uuid(), rowId: z.uuid() }).passthrough();
 // Who shares a record: whoever may edit it (database write access and an
 // editing role on the record itself, modules/record-access/row-access.ts) – like page links.
-async function requireRecordSharer(user: Identity, raw: unknown) {
+async function requireRecordSharer(user: Identity, raw: Parameters<typeof target.parse>[0]) {
   const b = target.parse(raw);
   const page = await requirePage(user, b.pageId, true);
   await requireUnlocked(user, page);
@@ -444,12 +448,12 @@ async function sharesOf(page: Page, rowId: string, access: string): Promise<Reco
     private: access === "private",
   };
 }
-export async function recordShares(user: Identity, raw: unknown) {
+export async function recordShares(user: Identity, raw: Parameters<typeof target.parse>[0]) {
   const { page, row } = await requireRecordSharer(user, raw);
   return await sharesOf(page, row.id, row.access);
 }
 // The commands of the record's Share menu (inside the command transaction).
-export async function recordShareCommand(user: Identity, action: string, raw: unknown) {
+export async function recordShareCommand(user: Identity, action: string, raw: Parameters<typeof target.parse>[0]) {
   const { page, row, b } = await requireRecordSharer(user, raw);
   const revoking = action === "record.share.revoke" || (action === "record.publish" && b.enabled === false);
   if (!revoking) {

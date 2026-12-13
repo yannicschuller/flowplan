@@ -10,6 +10,8 @@
 //   address, per pair of e-mail and address, and (higher, with a growing
 //   delay) per e-mail.
 import { randomBytes, timingSafeEqual } from "node:crypto";
+import type { readJsonLimited } from "@/modules/platform/request-body";
+import { isAppPasskeyToken } from "./app-passkey";
 import { z } from "zod";
 import {
   generateAuthenticationOptions,
@@ -33,7 +35,7 @@ import { sessionsTable } from "@/modules/platform/db-schema/sessions";
 import { userIdentitiesTable } from "@/modules/platform/db-schema/user-identities";
 import { userTotpTable } from "@/modules/auth/db-schema/user-totp";
 import { usersTable } from "@/modules/platform/db-schema/users";
-import { acceptInvites, currentUser, acceptPendingInvites, adminGroup, hash, inviteTokenShape, rememberPolicy } from "./auth";
+import { acceptInvites, currentUser, acceptPendingInvites, adminGroup, hash, inviteTokenShape as inviteTokenPattern, rememberPolicy } from "./auth";
 import { appUrl } from "@/modules/platform/app-url";
 import { HttpError } from "@/modules/platform/http-error";
 import { acceptInviteLink, inviteLinkOpensSignup, inviteLinkPreview } from "@/modules/workspaces/invite-links";
@@ -140,14 +142,16 @@ export async function setupHint() {
   if (!setupToken() || !localLoginEnabled() || !(await firstAccount())) return "";
   return `Flowplan is not set up yet. Create the first account (the administrator) at ${setupLink()} – put the value of FLOWPLAN_SETUP_TOKEN in place of the placeholder (it is not written to the log).`;
 }
-export function setupAllowed(given: unknown) {
+const setupInput = z.string().min(1);
+export function setupAllowed(given: Parameters<typeof setupInput.safeParse>[0]) {
   const token = setupToken();
   if (!token) return true;
-  if (typeof given !== "string" || !given) return false;
+  const parsed = setupInput.safeParse(given);
+  if (!parsed.success) return false;
   // A "+" in the token (Render's generated values, base64) arrives as a
   // space when the link's query is read as a form: both count the same.
   const plus = (value: string) => value.replace(/ /g, "+");
-  const a = Buffer.from(hash(plus(given))),
+  const a = Buffer.from(hash(plus(parsed.data))),
     b = Buffer.from(hash(plus(token)));
   return timingSafeEqual(a, b);
 }
@@ -156,7 +160,7 @@ export function setupAllowed(given: unknown) {
 // used link, without password sign-in (SSO only) and before the instance is
 // set up (the setup link decides there).
 export async function invitedEmail(token?: string) {
-  if (!token || !inviteTokenShape.test(token) || !localLoginEnabled() || await firstAccount()) return null;
+  if (!token || !inviteTokenPattern.test(token) || !localLoginEnabled() || await firstAccount()) return null;
   return (await orm.select({ email: invitesTable.email }).from(invitesTable).where(eq(invitesTable.token, token)).limit(1))[0]?.email ?? null;
 }
 // An invitation link for several people (?join=…, modules/workspaces/invite-links.ts)
@@ -190,7 +194,7 @@ const registerSchema = z.object({
   // The setup link of the first account (?setup=…, FLOWPLAN_SETUP_TOKEN).
   setup: z.string().max(200).optional(),
 });
-export async function register(input: unknown, locale: Locale, address = "") {
+export async function register(input: Parameters<typeof registerSchema.safeParse>[0], locale: Locale, address = "") {
   const t = tr(locale);
   if (address && !allow(`register-ip:${address}`, 10, 3_600_000))
     throw new HttpError(429, t("Zu viele Versuche. Bitte in 15 Minuten erneut versuchen.", "Too many attempts. Please try again in 15 minutes."));
@@ -409,14 +413,13 @@ function failureOf(keys: string[]) {
   const [type, ...rest] = other.split(":");
   const value = rest.join(":");
   if (type === "totp") return { address, actorId: value, detail: "second factor" };
-  return { address, ...(value ? { subject: value } : {}), detail: type === "email" ? "password" : type || "passkey" };
+  return { address, ...(!!value && { subject: value }), detail: type === "email" ? "password" : type || "passkey" };
 }
-export async function passwordLogin(input: unknown, address: string, locale: Locale) {
+const loginInput = z.object({ email: z.string().trim().max(200), password: z.string().max(200) });
+export async function passwordLogin(input: Parameters<typeof loginInput.parse>[0], address: string, locale: Locale) {
   const t = tr(locale);
   if (!localLoginEnabled()) throw new HttpError(403, t("Anmeldung mit Passwort ist ausgeschaltet.", "Password sign-in is turned off."));
-  const { email, password } = z
-    .object({ email: z.string().trim().max(200), password: z.string().max(200) })
-    .parse(input);
+  const { email, password } = loginInput.parse(input);
   const keys = [...addressKey("ip", address), `email:${email.toLowerCase()}`];
   const attempt = await beginAttempt(keys);
   if (!attempt) throw new HttpError(429, t("Zu viele Versuche. Bitte in 15 Minuten erneut versuchen.", "Too many attempts. Please try again in 15 minutes."));
@@ -452,11 +455,12 @@ export async function passwordLogin(input: unknown, address: string, locale: Loc
   return { userId: account.user_id, groups: account.is_admin ? [adminGroup()] : [] };
 }
 
-export async function changePassword(userId: string, input: unknown, locale: Locale) {
+const changePasswordInput = z.object({ current: z.string().max(200), next: z.string() });
+export async function changePassword(userId: string, input: Parameters<typeof changePasswordInput.parse>[0], locale: Locale) {
   const t = tr(locale);
   const account = await accountOf(userId);
   if (!account) throw new HttpError(400, t("Dieses Konto meldet sich über SSO an.", "This account signs in with SSO."));
-  const { current, next } = z.object({ current: z.string().max(200), next: z.string() }).parse(input);
+  const { current, next } = changePasswordInput.parse(input);
   // With the limits of the account's other confirmations: a session left
   // open somewhere must not try passwords without end.
   const attempt = await beginAttempt([`totp:${userId}`]);
@@ -477,7 +481,7 @@ export async function changePassword(userId: string, input: unknown, locale: Loc
 
 // A new password without the old one: for an account whose password was
 // removed (SSO only, #101), after the route confirmed the step (modules/auth/step-up.ts).
-export async function setNewPassword(userId: string, next: unknown, locale: Locale) {
+export async function setNewPassword(userId: string, next: Parameters<ReturnType<typeof passwordSchema>["safeParse"]>[0], locale: Locale) {
   const t = tr(locale);
   const account = await accountOf(userId);
   if (!account) throw new HttpError(400, t("Dieses Konto meldet sich über SSO an.", "This account signs in with SSO."));
@@ -488,12 +492,16 @@ export async function setNewPassword(userId: string, next: unknown, locale: Loca
   securityEvent("account.password", { actorId: userId });
 }
 
+function hasProfileFields(input: Awaited<ReturnType<typeof readJsonLimited>>): input is { name?: unknown } {
+  return z.util.isObject(input) || Array.isArray(input);
+}
+
 // Name of a local account (SSO accounts take it from the provider).
-export async function updateLocalProfile(userId: string, input: unknown, locale: Locale) {
+export async function updateLocalProfile(userId: string, input: Parameters<typeof hasProfileFields>[0], locale: Locale) {
   const t = tr(locale);
   if (!(await accountOf(userId))) throw new HttpError(400, t("Dein Name kommt von deinem Anmeldeanbieter.", "Your name comes from your sign-in provider."));
   // The same rules as when an administrator or owner changes it (#975).
-  const name = parseDisplayName(input && typeof input === "object" ? (input as { name?: unknown }).name : undefined, locale);
+  const name = parseDisplayName(hasProfileFields(input) ? input.name : undefined, locale);
   await orm.update(usersTable).set({ name }).where(eq(usersTable.id, userId));
 }
 
@@ -597,9 +605,10 @@ export async function verifyEmail(token: string, registrant?: string | null, sig
   await confirmAddress(userId);
   return here ? { userId, signedIn: true } : { userId };
 }
+const emailInput = z.object({ email: z.string().trim().max(200) });
 // The link once more, for "Link erneut senden" (same answer for every address).
-export async function resendVerification(input: unknown, locale: Locale) {
-  const parsed = z.object({ email: z.string().trim().max(200) }).safeParse(input);
+export async function resendVerification(input: Parameters<typeof emailInput.safeParse>[0], locale: Locale) {
+  const parsed = emailInput.safeParse(input);
   const account = parsed.success ? await accountByEmail(parsed.data.email) : undefined;
   if (account && awaitsConfirmation(account) && !(await recentlySent(account.user_id))) {
     // Raw: a whole-row read of users (the User handed on).
@@ -608,9 +617,9 @@ export async function resendVerification(input: unknown, locale: Locale) {
   }
 }
 // Always the same answer, so it does not tell which addresses have accounts.
-export async function requestPasswordReset(input: unknown, locale: Locale, address = "") {
+export async function requestPasswordReset(input: Parameters<typeof emailInput.parse>[0], locale: Locale, address = "") {
   const t = tr(locale);
-  const { email } = z.object({ email: z.string().trim().max(200) }).parse(input);
+  const { email } = emailInput.parse(input);
   if (!mailConfig()) throw new HttpError(400, t("Diese Instanz versendet keine E-Mails. Bitte wende dich an die Administration.", "This instance does not send e-mails. Please contact the administrators."));
   if (address && !allow(`reset-ip:${address}`, 20, 3_600_000))
     throw new HttpError(429, t("Zu viele Versuche. Bitte in 15 Minuten erneut versuchen.", "Too many attempts. Please try again in 15 minutes."));
@@ -637,9 +646,10 @@ export async function adminResetLink(userId: string) {
   if (!(await accountOf(userId))) throw new HttpError(400, "Dieses Konto meldet sich über SSO an.");
   return `${appUrl().replace(/\/$/, "")}/reset?token=${await issueToken(userId, "reset")}`;
 }
-export async function resetPassword(input: unknown, locale: Locale) {
+const resetInput = z.object({ token: z.string().max(200), password: z.string() });
+export async function resetPassword(input: Parameters<typeof resetInput.parse>[0], locale: Locale) {
   const t = tr(locale);
-  const { token, password } = z.object({ token: z.string().max(200), password: z.string() }).parse(input);
+  const { token, password } = resetInput.parse(input);
   const valid = passwordSchema(t).safeParse(password);
   if (!valid.success) throw new HttpError(400, valid.error.issues[0].message);
   const userId = await takeToken(token, "reset");
@@ -746,9 +756,10 @@ export async function passkeyRegistrationOptions(user: User, locale: Locale) {
   });
   return { options, token: await storeChallenge(options.challenge, "register", user.id) };
 }
-export async function finishPasskeyRegistration(user: Pick<User, "id">, token: string | undefined, input: unknown, locale: Locale) {
+const registrationInput = z.object({ response: z.unknown(), name: z.string().trim().max(60).optional() });
+export async function finishPasskeyRegistration(user: Pick<User, "id">, token: string | undefined, input: Parameters<typeof registrationInput.parse>[0], locale: Locale) {
   const t = tr(locale);
-  const { response, name } = z.object({ response: z.unknown(), name: z.string().trim().max(60).optional() }).parse(input);
+  const { response, name } = registrationInput.parse(input);
   const challenge = await takeChallenge(token, "register");
   if (!challenge || challenge.user_id !== user.id) throw new HttpError(400, t("Die Anfrage ist abgelaufen. Bitte erneut versuchen.", "The request has expired. Please try again."));
   const { verified, registrationInfo } = await verifyRegistrationResponse({
@@ -820,8 +831,8 @@ const appLinkExpired = (t: Tr) =>
   new HttpError(400, t("Der Link ist abgelaufen oder wurde schon benutzt. Tippe in der App noch einmal auf „Passkey hinzufügen“.", "The link has expired or was already used. Tap “Add a passkey” in the app again."));
 // For the page: whose link it is, without using it up (null: unknown,
 // expired or used).
-export async function appPasskeyTokenAccount(token: unknown) {
-  if (typeof token !== "string" || !/^[A-Za-z0-9_-]{43}$/.test(token)) return null;
+export async function appPasskeyTokenAccount(token: Parameters<typeof isAppPasskeyToken>[0]) {
+  if (!isAppPasskeyToken(token)) return null;
   const at = authTokensTable, u = usersTable;
   const [row] = await orm
     .select({ name: u.name, email: u.email })
@@ -845,8 +856,8 @@ async function takeAppPasskeyToken(token: string, now = Date.now()) {
 }
 // Whether the link of this account was used (its ceremony started),
 // is still waiting, or is gone (expired, replaced, another account's).
-export async function appPasskeyLinkStatus(userId: string, token: unknown, now = Date.now()): Promise<"waiting" | "used" | "gone"> {
-  if (typeof token !== "string" || !/^[A-Za-z0-9_-]{43}$/.test(token)) return "gone";
+export async function appPasskeyLinkStatus(userId: string, token: Parameters<typeof isAppPasskeyToken>[0], now = Date.now()): Promise<"waiting" | "used" | "gone"> {
+  if (!isAppPasskeyToken(token)) return "gone";
   const at = authTokensTable;
   const [row] = await orm
     .select({ kind: at.kind, expires: at.expires })
@@ -856,9 +867,9 @@ export async function appPasskeyLinkStatus(userId: string, token: unknown, now =
   if (!row || row.expires < now) return "gone";
   return row.kind === "passkey-app" ? "waiting" : "used";
 }
-export async function appPasskeyRegistrationOptions(token: unknown, locale: Locale) {
+export async function appPasskeyRegistrationOptions(token: Parameters<typeof isAppPasskeyToken>[0], locale: Locale) {
   const t = tr(locale);
-  const userId = typeof token === "string" && /^[A-Za-z0-9_-]{43}$/.test(token) ? await takeAppPasskeyToken(token) : null;
+  const userId = isAppPasskeyToken(token) ? await takeAppPasskeyToken(token) : null;
   // Raw: a whole-row read of users (the User handed on).
   const user = userId ? await one<User & { disabled: number }>("SELECT * FROM users WHERE id=?", userId) : undefined;
   if (!user || user.disabled) throw appLinkExpired(t);
@@ -866,7 +877,7 @@ export async function appPasskeyRegistrationOptions(token: unknown, locale: Loca
   return await passkeyRegistrationOptions(user, locale);
 }
 // Finishes the ceremony for the account it was made for.
-export async function finishAppPasskeyRegistration(token: string | undefined, input: unknown, locale: Locale) {
+export async function finishAppPasskeyRegistration(token: string | undefined, input: Parameters<typeof registrationInput.parse>[0], locale: Locale) {
   const t = tr(locale);
   const c = authChallengesTable;
   const row = token
@@ -881,9 +892,10 @@ export async function passkeyLoginOptions() {
   return { options, token: await storeChallenge(options.challenge, "login", null) };
 }
 type StoredPasskey = { id: string; user_id: string; public_key: Uint8Array; counter: number; transports: string };
+const assertionInput = z.object({ id: z.string().max(1000) }).passthrough();
 // Checks a passkey's answer to a challenge; the passkey on success (its
 // counter and last use are updated), else null.
-async function verifyAssertion(challenge: string, response: AuthenticationResponseJSON, requireUserVerification = false) {
+async function verifyAssertion(challenge: string, response: Pick<AuthenticationResponseJSON, "id">, requireUserVerification = false) {
   const p = passkeysTable;
   const [passkey]: (StoredPasskey | undefined)[] = await orm
     .select({ id: p.id, user_id: p.user_id, public_key: p.public_key, counter: p.counter, transports: p.transports })
@@ -892,7 +904,7 @@ async function verifyAssertion(challenge: string, response: AuthenticationRespon
     .limit(1);
   if (!passkey) return null;
   const result = await verifyAuthenticationResponse({
-    response,
+    response: response as AuthenticationResponseJSON,
     expectedChallenge: challenge,
     expectedOrigin: rp().origin,
     expectedRPID: rp().id,
@@ -903,19 +915,19 @@ async function verifyAssertion(challenge: string, response: AuthenticationRespon
       transports: JSON.parse(passkey.transports),
     },
     requireUserVerification,
-  }).catch(() => null);
+  }).catch(() => ({ verified: false as const }));
   if (!result?.verified) return null;
   await orm.update(p).set({ counter: result.authenticationInfo.newCounter, last_used_at: Date.now() }).where(eq(p.id, passkey.id));
   return passkey;
 }
-export async function passkeyLogin(token: string | undefined, input: unknown, address: string, locale: Locale) {
+export async function passkeyLogin(token: string | undefined, input: Parameters<typeof assertionInput.parse>[0], address: string, locale: Locale) {
   const t = tr(locale);
   const keys = addressKey("ip", address);
   const attempt = await beginAttempt(keys);
   if (!attempt) throw new HttpError(429, t("Zu viele Versuche. Bitte in 15 Minuten erneut versuchen.", "Too many attempts. Please try again in 15 minutes."));
   let passkey: StoredPasskey | null;
   try {
-    const response = z.object({ id: z.string().max(1000) }).passthrough().parse(input) as unknown as AuthenticationResponseJSON;
+    const response = assertionInput.parse(input);
     const challenge = await takeChallenge(token, "login");
     if (!challenge) throw new HttpError(400, t("Die Anfrage ist abgelaufen. Bitte erneut versuchen.", "The request has expired. Please try again."));
     passkey = await verifyAssertion(challenge.challenge, response);
@@ -927,11 +939,8 @@ export async function passkeyLogin(token: string | undefined, input: unknown, ad
     await attempt.end();
   }
   const u = usersTable;
-  const [account] = (await orm.select({ disabled: u.disabled, disabled_reason: u.disabled_reason }).from(u).where(eq(u.id, passkey.user_id)).limit(1)) as {
-    disabled: number;
-    disabled_reason: string | null;
-  }[];
-  if (lockedOut(account)) throw new HttpError(403, t("Dieses Konto ist deaktiviert.", "This account is disabled."));
+  const [account] = await orm.select({ disabled: u.disabled, disabled_reason: u.disabled_reason }).from(u).where(eq(u.id, passkey.user_id)).limit(1);
+  if (lockedOut(account && { ...account, disabled: account.disabled ?? 0 })) throw new HttpError(403, t("Dieses Konto ist deaktiviert.", "This account is disabled."));
   return { userId: passkey.user_id, groups: await localGroups(passkey.user_id) };
 }
 
@@ -943,12 +952,12 @@ export async function passkeyConfirmOptions(userId: string, locale: Locale) {
   const options = await generateAuthenticationOptions({ rpID: rp().id, userVerification: "preferred", allowCredentials: passkeys.map((p) => ({ id: p.id })) });
   return { options, token: await storeChallenge(options.challenge, "confirm", userId) };
 }
-export async function passkeyConfirm(userId: string, token: string | undefined, input: unknown) {
+export async function passkeyConfirm(userId: string, token: string | undefined, input: Parameters<typeof assertionInput.safeParse>[0]) {
   const challenge = await takeChallenge(token, "confirm");
   if (!challenge || challenge.user_id !== userId) return false;
-  const parsed = z.object({ id: z.string().max(1000) }).passthrough().safeParse(input);
+  const parsed = assertionInput.safeParse(input);
   if (!parsed.success) return false;
-  const passkey = await verifyAssertion(challenge.challenge, parsed.data as unknown as AuthenticationResponseJSON);
+  const passkey = await verifyAssertion(challenge.challenge, parsed.data);
   return passkey?.user_id === userId;
 }
 
@@ -962,12 +971,12 @@ export async function passkeyUnlockOptions(userId: string, locale: Locale) {
   const options = await generateAuthenticationOptions({ rpID: rp().id, userVerification: "required", allowCredentials: passkeys.map((p) => ({ id: p.id })) });
   return { options, token: await storeChallenge(options.challenge, "confirm", userId) };
 }
-export async function passkeyUnlock(userId: string, token: string | undefined, input: unknown) {
+export async function passkeyUnlock(userId: string, token: string | undefined, input: Parameters<typeof assertionInput.safeParse>[0]) {
   const challenge = await takeChallenge(token, "confirm");
   if (!challenge || challenge.user_id !== userId) return false;
-  const parsed = z.object({ id: z.string().max(1000) }).passthrough().safeParse(input);
+  const parsed = assertionInput.safeParse(input);
   if (!parsed.success) return false;
-  const passkey = await verifyAssertion(challenge.challenge, parsed.data as unknown as AuthenticationResponseJSON, true);
+  const passkey = await verifyAssertion(challenge.challenge, parsed.data, true);
   return passkey?.user_id === userId;
 }
 

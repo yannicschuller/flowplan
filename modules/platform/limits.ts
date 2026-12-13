@@ -46,14 +46,33 @@ const boolEnv = (raw: string | undefined, fallback: boolean) => {
 };
 // The defaults from the environment (invalid values fall back to the standard).
 export function envLimits(env: Record<string, string | undefined> = process.env): WorkflowLimits {
-  const out = {} as WorkflowLimits;
-  for (const [name, l] of Object.entries(LIMITS)) {
+  const limit = (l: (typeof LIMITS)[WorkflowLimitName]) => {
     const n = Number(env[l.env]);
-    (out as Record<string, number>)[name] = env[l.env] && Number.isInteger(n) && n >= l.min && n <= l.max ? n : l.fallback;
-  }
-  for (const [name, s] of Object.entries(SWITCHES)) (out as Record<string, boolean>)[name] = boolEnv(env[s.env], s.fallback);
-  out.httpHosts = (env.FLOWPLAN_WORKFLOW_HTTP_HOSTS || "").split(",").map((h) => h.trim().toLowerCase()).filter(Boolean);
-  return out;
+    return env[l.env] && Number.isInteger(n) && n >= l.min && n <= l.max ? n : l.fallback;
+  };
+  const flag = (s: (typeof SWITCHES)[WorkflowSwitchName]) => boolEnv(env[s.env], s.fallback);
+  return {
+    runsPerMinute: limit(LIMITS.runsPerMinute),
+    workspaceRunsPerMinute: limit(LIMITS.workspaceRunsPerMinute),
+    stepsPerRun: limit(LIMITS.stepsPerRun),
+    cascadeDepth: limit(LIMITS.cascadeDepth),
+    foreachMax: limit(LIMITS.foreachMax),
+    aiTokensPerDay: limit(LIMITS.aiTokensPerDay),
+    mailsPerDay: limit(LIMITS.mailsPerDay),
+    runDays: limit(LIMITS.runDays),
+    maxWaitDays: limit(LIMITS.maxWaitDays),
+    activePerWorkspace: limit(LIMITS.activePerWorkspace),
+    workers: limit(LIMITS.workers),
+    testRunsPerMinute: limit(LIMITS.testRunsPerMinute),
+    parallelRuns: limit(LIMITS.parallelRuns),
+    runsPerWorkflow: limit(LIMITS.runsPerWorkflow),
+    enabled: flag(SWITCHES.enabled),
+    http: flag(SWITCHES.http),
+    httpAllowPrivate: flag(SWITCHES.httpAllowPrivate),
+    externalMail: flag(SWITCHES.externalMail),
+    externalMailDynamic: flag(SWITCHES.externalMailDynamic),
+    httpHosts: (env.FLOWPLAN_WORKFLOW_HTTP_HOSTS || "").split(",").map((h) => h.trim().toLowerCase()).filter(Boolean),
+  };
 }
 
 // What an administrator may store (all optional: unset follows the environment).
@@ -78,7 +97,7 @@ export async function storedWorkflowLimits(): Promise<StoredWorkflowLimits> {
 // The stored limits and switches (null follows the environment); fields
 // not given keep their value. Also the instance settings file's
 // "instance.workflowLimits" (modules/admin-console/settings-file.ts).
-export async function saveWorkflowLimits(actorId: string, raw: unknown) {
+export async function saveWorkflowLimits(actorId: string, raw: Parameters<typeof workflowLimitsSchema.parse>[0]) {
   const next = workflowLimitsSchema.parse(raw);
   const merged = { ...(await storedWorkflowLimits()), ...next };
   await orm
@@ -97,17 +116,17 @@ export async function saveWorkflowLimits(actorId: string, raw: unknown) {
 // Reading the environment and the setting on every round of the queue cost
 // more than the round itself.
 const CACHE_MS = 2_000;
-const cache = globalThis as { flowplanWorkflowLimits?: { at: number; generation: number; value: WorkflowLimits } };
+const cache: typeof globalThis & { flowplanWorkflowLimits?: { at: number; generation: number; value: WorkflowLimits } } = globalThis;
 export async function workflowLimits(options: { cached?: boolean } = {}): Promise<WorkflowLimits> {
   const hit = cache.flowplanWorkflowLimits;
   if (options.cached && hit && hit.generation === writeGeneration() && performance.now() - hit.at < CACHE_MS) return hit.value;
   const generation = writeGeneration();
   const base = envLimits();
   const stored = await storedWorkflowLimits();
-  const out = { ...base } as Record<string, unknown>;
+  const out: WorkflowLimits & Record<string, WorkflowLimits[keyof WorkflowLimits]> = { ...base };
   for (const [k, v] of Object.entries(stored)) if (v !== null && v !== undefined) out[k] = v;
-  cache.flowplanWorkflowLimits = { at: performance.now(), generation, value: out as WorkflowLimits };
-  return out as WorkflowLimits;
+  cache.flowplanWorkflowLimits = { at: performance.now(), generation, value: out };
+  return out;
 }
 // A workflow's own lower value, never a higher one.
 export const lower = (instance: number, own: number | undefined) => (own && own < instance ? own : instance);

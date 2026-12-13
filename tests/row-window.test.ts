@@ -5,12 +5,14 @@
 // records and a hidden property. The footer's calculations, "select all"
 // and the CSV export cover every record of the view; nothing hidden is in
 // any of them.
+import type { RowWindow } from "../modules/api/row-window";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { Field, Identity, Page, Row, View } from "../modules/shared/types";
+import type { Field, Identity, Page, View } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-row-window-"));
 const { id, run, one } = await import("../modules/platform/db");
 const { bootstrap, command, rows, pageData } = await import("../modules/api/api");
@@ -25,10 +27,10 @@ const { windowRows, windowCsv, WINDOW_MAX } = await import("../modules/api/row-w
 const { ROWS_BULK_MAX } = await import("../modules/shared/bulk-limits");
 const { expandRows } = await import("../modules/database-model/ui/page-rows");
 
-async function person(name: string) {
+async function person(name: string): Promise<Identity> {
   const uid = id();
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${name.toLowerCase()}@example.test`);
-  return { id: uid, name, email: `${name.toLowerCase()}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" } as unknown as Identity;
+  return { id: uid, name, email: `${name.toLowerCase()}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" };
 }
 const ana = await person("Ana"),
   ben = await person("Ben"),
@@ -36,7 +38,7 @@ const ana = await person("Ana"),
 const wid = await createWorkspace(ana.id, "Fenster");
 await run("INSERT INTO members VALUES(?,?,?)", wid, ben.id, "editor");
 const space = (await bootstrap(ana, wid)).spaces[0].id;
-const pid = ((await command(ana, { action: "page.create", workspaceId: wid, spaceId: space, title: "Bestellungen", kind: "database" })) as { id: string }).id;
+const pid = createdResult(await command(ana, { action: "page.create", workspaceId: wid, spaceId: space, title: "Bestellungen", kind: "database" })).id;
 const fields: Field[] = [
   { id: "title", name: "Bestellung", type: "text" },
   { id: "status", name: "Status", type: "select", options: ["Offen", "Bezahlt", "Versandt"] },
@@ -46,8 +48,8 @@ const fields: Field[] = [
   { id: "owner", name: "Zuständig", type: "person" },
   { id: "total", name: "Summe", type: "formula", formula: "Betrag * Menge" },
   { id: "secret", name: "Marge", type: "text", access: { read: "owners" } },
-] as Field[];
-const views = [
+];
+const viewSpecs: (Omit<View, "filters" | "sorts"> & Partial<Pick<View, "sorts">>)[] = [
   { id: "all", name: "Alle", type: "table" },
   { id: "open", name: "Offen", type: "table", filterGroup: { kind: "group", join: "and", rules: [{ kind: "condition", field: "status", op: "eq", value: "Offen" }] }, sorts: [{ field: "amount", direction: "desc" }] },
   { id: "big", name: "Groß", type: "list", filterGroup: { kind: "group", join: "or", rules: [{ kind: "condition", field: "total", op: "gt", value: "500" }, { kind: "condition", field: "date", op: "before", value: "2026-03-01" }] }, sorts: [{ field: "owner", direction: "asc" }, { field: "title", direction: "desc" }] },
@@ -55,7 +57,8 @@ const views = [
   // Calculations of stored properties only: just their cells are read.
   { id: "light", name: "Leicht", type: "table", calculations: { total: "none", qty: "max", status: "count", date: "earliest_date" } },
   { id: "lightFiltered", name: "Leicht gefiltert", type: "table", calculations: { total: "none", owner: "count_values" }, filterGroup: { kind: "group", join: "and", rules: [{ kind: "condition", field: "qty", op: "gt", value: "3" }] }, sorts: [{ field: "date", direction: "desc" }] },
-].map((v) => ({ filters: [], sorts: [], ...v })) as unknown as View[];
+];
+const views: View[] = viewSpecs.map((v) => ({ filters: [], sorts: [], ...v }));
 await run("UPDATE databases SET fields=?,views=? WHERE page_id=?", JSON.stringify(fields), JSON.stringify(views), pid);
 let seed = 11;
 const rand = () => (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648;
@@ -98,12 +101,15 @@ async function reference(user: Identity, viewId: string, query = "") {
   const view = views.find((v) => v.id === viewId)!;
   return { fields: shown, rows: queryRows(records, shown, view, query, related, relatedSchemas, new Date(), { members }) };
 }
-type Window = { total: number; rows: Record<string, unknown>[]; summaries?: Record<string, unknown>; cursor: string };
+function rowWindow(result: Awaited<ReturnType<typeof windowRows>>) {
+  assert.ok("rows" in result);
+  return result;
+}
 async function stitched(user: Identity, viewId: string, query = "", step = 17) {
-  const out: Record<string, unknown>[] = [];
-  let first: Window | null = null;
+  const out: RowWindow["rows"] = [];
+  let first: RowWindow | null = null;
   for (let offset = 0; ; offset += step) {
-    const w = (await windowRows(user, pid, { view: viewId, query, offset, limit: step })) as Window;
+    const w = rowWindow(await windowRows(user, pid, { view: viewId, query, offset, limit: step }));
     first ??= w;
     out.push(...w.rows);
     if (offset + step >= w.total) break;
@@ -137,10 +143,11 @@ test("nothing hidden is in a window, the ids or the CSV", async () => {
     const got = await stitched(ben, viewId);
     assert.ok(got.rows.every((r) => !hidden.has(String(r.id))), viewId);
     assert.ok(!JSON.stringify(got).includes("marge-"), `hidden property in ${viewId}`);
-    const ids = (await windowRows(ben, pid, { view: viewId, ids: true })) as { ids: { id: string }[] };
+    const ids = await windowRows(ben, pid, { view: viewId, ids: true });
+    assert.ok("ids" in ids);
     assert.ok(ids.ids.every((r) => !hidden.has(r.id)));
   }
-  const all = (await windowRows(ben, pid, { all: true })) as Window;
+  const all = rowWindow(await windowRows(ben, pid, { all: true }));
   assert.ok(all.rows.every((r) => !hidden.has(String(r.id))));
   assert.ok(!JSON.stringify(all).includes("marge-"));
   let csv = "";
@@ -155,8 +162,9 @@ test("nothing hidden is in a window, the ids or the CSV", async () => {
 
 test("every record: all=1 is the page's records, slim", async () => {
   for (const user of [ana, ben]) {
-    const all = (await windowRows(user, pid, { all: true })) as Window;
-    const full = (await pageData(user, pid, { presence: false })) as unknown as { rows: Row[]; role: string };
+    const all = rowWindow(await windowRows(user, pid, { all: true }));
+    const full = await pageData(user, pid, { presence: false });
+    assert.ok("database" in full && full.database && full.role && full.rows);
     assert.deepEqual(JSON.parse(JSON.stringify(expandRows(all.rows, pid, full.role))), JSON.parse(JSON.stringify(full.rows)));
     assert.equal(all.total, full.rows.length);
   }
@@ -167,15 +175,16 @@ test("the footer, select all and the CSV cover every record of the view", async 
     for (const viewId of ["all", "calc", "open", "light", "lightFiltered"]) {
       const expected = await reference(user, viewId);
       const view = views.find((v) => v.id === viewId)!;
-      const first = (await windowRows(user, pid, { view: viewId, offset: 0, limit: 10 })) as Window;
+      const first = rowWindow(await windowRows(user, pid, { view: viewId, offset: 0, limit: 10 }));
       for (const f of expected.fields) {
         const want = columnSummary(f, expected.rows, calculationFor(view.calculations, f.id));
         if (!want) continue;
         assert.deepEqual(first.summaries?.[f.id], want, `${user.name} ${viewId} ${f.id}`);
       }
       // A later window has none.
-      assert.equal(((await windowRows(user, pid, { view: viewId, offset: 10, limit: 10 })) as Window).summaries, undefined);
-      const ids = (await windowRows(user, pid, { view: viewId, ids: true })) as { ids: { id: string; version: number }[]; total: number };
+      assert.equal((rowWindow(await windowRows(user, pid, { view: viewId, offset: 10, limit: 10 }))).summaries, undefined);
+      const ids = await windowRows(user, pid, { view: viewId, ids: true });
+      assert.ok("ids" in ids);
       assert.equal(ids.total, expected.rows.length);
       assert.deepEqual(ids.ids.map((r) => r.id), expected.rows.slice(0, ROWS_BULK_MAX + 1).map((r) => r.id));
       const out = await windowCsv(user, pid, { view: viewId, columns: ["title", "amount", "total"] });
@@ -187,6 +196,6 @@ test("the footer, select all and the CSV cover every record of the view", async 
       assert.equal(lines[1].split(",")[0], String(expected.rows[0].cells.title));
     }
   // The largest window.
-  const big = (await windowRows(ana, pid, { view: "all", limit: 100_000 })) as Window;
+  const big = rowWindow(await windowRows(ana, pid, { view: "all", limit: 100_000 }));
   assert.equal(big.rows.length, Math.min(WINDOW_MAX, big.total));
 });

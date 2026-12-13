@@ -22,6 +22,7 @@
 //
 // Without the app's labels (older app versions) only the end of an activity
 // is pushed – it disappears at once, so its texts do not matter.
+import { z } from "zod";
 import { displayTime } from "@/modules/shared/display-date";
 import { and, asc, eq, lte, sql } from "drizzle-orm";
 import { changes, orm } from "@/modules/platform/orm";
@@ -43,7 +44,8 @@ const MAX_STATE_BYTES = 1900;
 export const LIVE_ACTIVITY_VIEWS = { focus: "FlowplanFocus", timer: "FlowplanTimer" } as const;
 // The app's links (src/navigation.ts → appLink).
 export const appLink = (path: string) => `flowplan://open?path=${encodeURIComponent(path)}`;
-const appPath = (url: unknown) => (typeof url === "string" && url.startsWith("/") && !url.startsWith("//") && !/[\\\s]/.test(url) ? url : "/");
+const activityPath = z.string();
+const appPath = (url: string) => (activityPath.safeParse(url).success && url.startsWith("/") && !url.startsWith("//") && !/[\\\s]/.test(url) ? url : "/");
 
 export type FocusViewProps = { phase: "focus" | "break"; label: string; title: string; endsAt: number; startedAt: number; untilLabel: string; stopLabel: string; url: string };
 export type TimerViewProps = { title: string; database: string; start: number; label: string; url: string };
@@ -66,7 +68,7 @@ export function parseLiveLabels(raw: string | null | undefined): LiveLabels | nu
 }
 
 // The content state, kept under the relay's limit by shortening the title.
-export function contentState(kind: LiveActivityKind, props: FocusViewProps | TimerViewProps): Record<string, unknown> {
+export function contentState(kind: LiveActivityKind, props: FocusViewProps | TimerViewProps): NonNullable<RelayMessage["liveActivity"]>["contentState"] {
   let current = { ...props };
   for (;;) {
     const state = { name: LIVE_ACTIVITY_VIEWS[kind], props: JSON.stringify(current) };
@@ -168,13 +170,13 @@ const forget = async (deviceId: string, kind: string) =>
 export async function flushLiveActivities(send: RelaySender, now = Date.now()) {
   const q = pushLiveQueueTable,
     l = mobileLiveActivitiesTable;
-  const due = (await orm
-    .select({ device_id: q.device_id, kind: q.kind, attempts: sql<number>`max(${q.attempts})` })
+  const due = await orm
+    .select({ device_id: q.device_id, kind: sql<LiveActivityKind>`${q.kind}`, attempts: sql<number>`max(${q.attempts})` })
     .from(q)
     .where(lte(q.available_at, now))
     .groupBy(q.device_id, q.kind)
     .orderBy(asc(sql`min(${q.available_at})`))
-    .limit(100)) as { device_id: string; kind: LiveActivityKind; attempts: number }[];
+    .limit(100);
   const batch: { device_id: string; kind: LiveActivityKind; attempts: number; end: boolean; message: RelayMessage }[] = [];
   for (const item of due) {
     // Claimed by removing what is due; later entries (a phase end) stay.

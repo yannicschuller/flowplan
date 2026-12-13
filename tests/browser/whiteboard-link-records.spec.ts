@@ -1,6 +1,7 @@
 import { test, expect } from "@playwright/test";
 import * as Y from "yjs";
 import { boardInsert } from "./whiteboard-ui";
+import { createdResult } from "../helpers/created-result";
 
 // #1086: "Seite verknüpfen" on a whiteboard finds a database record by its
 // title (with its database and icon) and inserts it as a record card; a
@@ -15,14 +16,14 @@ test("a record found by search becomes a card; mentions show their icon", async 
   await page.request.post("/api/auth/demo", { headers: { origin } });
   await page.request.post("/api/command", { headers: { origin }, data: { action: "profile.onboarded" } });
   const boot = await (await page.request.get("/api/bootstrap")).json();
-  const command = async (data: Record<string, unknown>) => {
+  const command = async <Input extends { action: string }>(data: Input) => {
     const r = await page.request.post("/api/command", { headers: { origin }, data });
     expect(r.ok(), await r.text()).toBe(true);
     return r.json();
   };
   const tag = `${info.project.name}${Date.now()}`;
   const create = async (title: string, kind = "document") =>
-    (await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title, kind })).id as string;
+    createdResult(await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title, kind })).id;
   const plan = await create(`Plan ${tag}`);
   await command({ action: "page.update", pageId: plan, patch: { icon: "🚀" } });
   const db = await create(`Orte ${tag}`, "database");
@@ -95,7 +96,7 @@ test("a record found by search becomes a card; mentions show their icon", async 
     const stored = await (await page.request.get(`/api/pages/${board}`)).json();
     const after = new Y.Doc();
     Y.applyUpdate(after, Buffer.from(stored.whiteboard.state, "base64"));
-    return [...(after.getMap("items") as Y.Map<Y.Map<unknown>>).values()].filter((i) => i.get("type") === "card").map((c) => [c.get("pageId"), c.get("rowId")]);
+    return [...after.getMap<Y.Map<unknown>>("items").values()].filter((i) => i.get("type") === "card").map((c) => [c.get("pageId"), c.get("rowId")]);
   };
   await expect.poll(storedCards, { timeout: 15_000 }).toEqual([[db, rowId]]);
 

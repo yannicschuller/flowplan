@@ -7,32 +7,36 @@
 // that looked as if the import had been cancelled. Kept for as long as the
 // app is open; a reload starts afresh (and asks first while a file is
 // still uploading, see uploading()).
+import { z } from "zod";
 import { useCallback, useSyncExternalStore, type SetStateAction } from "react";
 
 const values = new Map<string, unknown>();
 const listeners = new Set<() => void>();
 const subscribe = (listener: () => void) => {
   listeners.add(listener);
-  return () => void listeners.delete(listener);
+  return () => { listeners.delete(listener); };
 };
+
+const updater = z.function();
+function isUpdater<S>(next: SetStateAction<S>): next is (before: S) => S {
+  return updater.safeParse(next).success;
+}
 
 // useState under a key that outlives the component.
 export function useImportState<S>(key: string, initial: S) {
   if (!values.has(key)) values.set(key, initial);
-  const value = useSyncExternalStore(
-    subscribe,
-    () => values.get(key) as S,
-    () => initial,
-  );
+  const read = useCallback(() => values.get(key) as S, [key]);
+  const value = useSyncExternalStore(subscribe, read, () => initial);
   const set = useCallback(
     (next: SetStateAction<S>) => {
-      const before = values.get(key) as S;
-      const after = typeof next === "function" ? (next as (before: S) => S)(before) : next;
+      const before = read();
+      const after = isUpdater(next) ? next(before) : next;
       if (Object.is(before, after)) return;
       values.set(key, after);
-      for (const listener of [...listeners]) listener();
+      const pending = Array.from(listeners);
+      for (const listener of pending) listener();
     },
-    [key],
+    [key, read],
   );
   return [value, set] as const;
 }

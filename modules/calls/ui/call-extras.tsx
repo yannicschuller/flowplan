@@ -7,10 +7,13 @@
 // administrators – or, where the instance has one but this call runs peer
 // to peer because who started it has no plan with it (modules/calls/route.ts),
 // with the plan hint (MediaPlanHint). No inline styles (modules/calls/ui/calls.css).
-import { useEffect, useState } from "react";
+import { useState } from "react";
+import { useInterval } from "@/modules/ui/ui/browser-effects";
 import { ArrowUp, Check, Megaphone, Presentation, Question, Record, SquaresFour, Stop, Trash, X } from "@phosphor-icons/react";
 import { BREAKOUT_MAX_ROOMS, QUESTION_MAX } from "@/modules/calls/media-rules";
 import { mediaNoticeText } from "@/modules/calls/media-errors";
+import { classifyError } from "@/modules/shared/error-kinds";
+import { errorView, showError } from "@/modules/ui/ui/ui";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { cn } from "@/modules/ui/cn";
 import { ACTIONS, BOX, CHECK, DEVICE, DEVICE_SELECT, FIELD, hint, ROW, TOOL, TOOLS } from "./call-parts";
@@ -52,7 +55,7 @@ export function ConsentGate({ session }: { session: CallSession }) {
         <button type="button" className="button compact primary" onClick={() => session.joinAgreeing()}>
           {t("Zustimmen und beitreten", "Agree and join")}
         </button>
-        <button type="button" className="button compact" onClick={() => void closeCall()}>
+        <button type="button" className="button compact" onClick={() => closeCall().catch(() => showError("unknown"))}>
           {t("Nicht beitreten", "Do not join")}
         </button>
       </div>
@@ -71,7 +74,7 @@ export function noticeText(t: T, text: string) {
   if (text === "effect:simple") return t("Die Personenerkennung ließ sich nicht laden – der Hintergrund wird einfacher weichgezeichnet.", "Person detection could not be loaded – the background is blurred more simply.");
   if (text === "effect:picture") return t("Dieses Bild ließ sich nicht verwenden.", "This picture could not be used.");
   if (text === "noise:failed") return t("Die verstärkte Rauschunterdrückung ließ sich nicht starten – es bleibt die des Browsers.", "The enhanced noise suppression could not be started – the browser's own stays on.");
-  return mediaNoticeText(t, text) ?? text;
+  return mediaNoticeText(t, text) ?? errorView(classifyError(text).kind).title;
 }
 
 // The recording's notice, for everyone while it is asked for or runs.
@@ -95,10 +98,10 @@ export function RecordingNotice({ view, session }: { view: SessionView; session:
           <p className={hint("subtle")}>{t(`${r.agreed.length} von ${people} haben zugestimmt.`, `${r.agreed.length} of ${people} have agreed.`)}</p>
         ) : (
           <div className={ACTIONS}>
-            <button type="button" className="button compact primary" onClick={() => void session.consent(true)}>
+            <button type="button" className="button compact primary" onClick={() => session.consent(true).catch(() => showError("unknown"))}>
               <Check size={14} aria-hidden /> {t("Zustimmen", "Agree")}
             </button>
-            <button type="button" className="button compact" onClick={() => void session.consent(false)}>
+            <button type="button" className="button compact" onClick={() => session.consent(false).catch(() => showError("unknown"))}>
               <X size={14} aria-hidden /> {t("Ablehnen", "Decline")}
             </button>
           </div>
@@ -112,7 +115,7 @@ export function RecordingNotice({ view, session }: { view: SessionView; session:
         <Record size={16} weight="fill" className="flex-none text-danger" aria-hidden /> {r.status === "stopping" ? t("Aufzeichnung wird beendet …", "Stopping the recording …") : t(`Wird aufgezeichnet (${what})`, `Recording (${what})`)}
       </p>
       {r.status === "recording" && (
-        <button type="button" className="button compact" onClick={() => void session.stopRecording()}>
+        <button type="button" className="button compact" onClick={() => session.stopRecording().catch(() => showError("unknown"))}>
           <Stop size={14} aria-hidden /> {t("Aufzeichnung beenden", "Stop recording")}
         </button>
       )}
@@ -143,11 +146,7 @@ export function BreakoutBar({ view }: { view: SessionView }) {
   const t = useT();
   const b = view.call?.breakout;
   const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    if (!b?.endsAt) return;
-    const timer = window.setInterval(() => setNow(Date.now()), 1000);
-    return () => window.clearInterval(timer);
-  }, [b?.endsAt]);
+  useInterval(() => setNow(Date.now()), b?.endsAt ? 1000 : null);
   if (!b) return null;
   const left = b.endsAt ? Math.max(0, Math.round((b.endsAt - now) / 1000)) : null;
   const clock = left === null ? "" : ` · ${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}`;
@@ -173,7 +172,7 @@ export function RoomOf({ view, session, userId }: { view: SessionView; session: 
   const person = view.call?.people.find((p) => p.id === userId);
   if (!b || !person) return null;
   return (
-    <select aria-label={t(`Raum von ${person.name}`, `${person.name}'s room`)} value={person.room} onChange={(e) => void session.moveTo(userId, Number(e.target.value))}>
+    <select aria-label={t(`Raum von ${person.name}`, `${person.name}'s room`)} value={person.room} onChange={(e) => session.moveTo(userId, Number(e.target.value)).catch(() => showError("unknown"))}>
       <option value={0}>{t("Hauptraum", "Main room")}</option>
       {Array.from({ length: b.rooms }, (_, i) => (
         <option key={i + 1} value={i + 1}>
@@ -226,7 +225,7 @@ export function CallTools({ view, session, admin }: { view: SessionView; session
           <>
             <label className={DEVICE}>
               <span>{t("Was", "What")}</span>
-              <select className={DEVICE_SELECT} value={kind} onChange={(e) => setKind(e.target.value as "av" | "audio")}>
+              <select className={DEVICE_SELECT} value={kind} onChange={(e) => setKind(e.target.value === "audio" ? "audio" : "av")}>
                 <option value="av">{t("Bild und Ton (MP4)", "Video and audio (MP4)")}</option>
                 <option value="audio">{t("Nur Ton", "Audio only")}</option>
               </select>
@@ -234,7 +233,7 @@ export function CallTools({ view, session, admin }: { view: SessionView; session
             <label className={CHECK}>
               <input type="checkbox" checked={transcript} onChange={(e) => setTranscript(e.target.checked)} /> {t("Mit Transkript und Zusammenfassung", "With transcript and summary")}
             </label>
-            <button type="button" className="button compact" onClick={() => void session.record(kind, transcript)}>
+            <button type="button" className="button compact" onClick={() => session.record(kind, transcript).catch(() => showError("unknown"))}>
               {t("Alle um Zustimmung bitten", "Ask everyone to agree")}
             </button>
             <p className={hint("subtle")}>{t("Aufgezeichnet wird erst, wenn alle im Anruf zustimmen – auch Gäste. Die Aufnahme wird eine Datei der Seite oder Unterhaltung des Anrufs.", "Recording starts only when everyone in the call agrees – guests too. The recording becomes a file of the call's page or conversation.")}</p>
@@ -253,7 +252,7 @@ export function CallTools({ view, session, admin }: { view: SessionView; session
                   className={ROW}
                   onSubmit={(e) => {
                     e.preventDefault();
-                    if (say.trim()) void session.broadcast(say.trim()).then(() => setSay(""));
+                    if (say.trim()) session.broadcast(say.trim()).then(() => setSay((draft) => draft === say ? "" : draft)).catch(() => showError("unknown"));
                   }}
                 >
                   <input type="text" className={FIELD} value={say} maxLength={500} placeholder={t("Nachricht an alle Räume", "Message to all rooms")} aria-label={t("Nachricht an alle Räume", "Message to all rooms")} onChange={(e) => setSay(e.target.value)} />
@@ -261,7 +260,7 @@ export function CallTools({ view, session, admin }: { view: SessionView; session
                     <Megaphone size={14} aria-hidden /> {t("Senden", "Send")}
                   </button>
                 </form>
-                <button type="button" className="button compact" onClick={() => void session.closeBreakouts()}>
+                <button type="button" className="button compact" onClick={() => session.closeBreakouts().catch(() => showError("unknown"))}>
                   {t("Alle zurückholen", "Bring everyone back")}
                 </button>
               </>
@@ -290,7 +289,7 @@ export function CallTools({ view, session, admin }: { view: SessionView; session
                   )
                 )}
                 {boardChoice && <p className={hint("subtle")}>{t("Alle springen zum Rahmen ihres Raums; zeichnen kann, wer das Whiteboard bearbeiten darf. Die Rahmen bleiben, wenn alle zurückkommen.", "Everyone jumps to their room's frame; whoever may edit the whiteboard can draw. The frames stay when everyone comes back.")}</p>}
-                <button type="button" className="button compact" disabled={others.length < 1} onClick={() => void session.openBreakouts({ rooms, mode: "auto", minutes: minutes || null, message: message.trim() || undefined, ...(boardChoice ? { board: boardChoice } : {}) })}>
+                <button type="button" className="button compact" disabled={others.length < 1} onClick={() => session.openBreakouts({ rooms, mode: "auto", minutes: minutes || null, message: message.trim() || undefined, ...(!!boardChoice && { board: boardChoice }) }).catch(() => showError("unknown"))}>
                   {t("Gleichmäßig aufteilen", "Split evenly")}
                 </button>
                 <p className={hint("subtle")}>{t("Wer moderiert, bleibt im Hauptraum und kann danach jede Person in einen anderen Raum schieben.", "Moderators stay in the main room and can then move anyone into another room.")}</p>
@@ -302,7 +301,7 @@ export function CallTools({ view, session, admin }: { view: SessionView; session
               <Presentation size={14} aria-hidden /> {t("Webinar", "Webinar")}
             </legend>
             <label className={CHECK}>
-              <input type="checkbox" checked={call.webinar} onChange={(e) => void session.setWebinar(e.target.checked)} /> {t("Nur wer auf der Bühne ist, sendet Bild und Ton", "Only people on stage send video and audio")}
+              <input type="checkbox" checked={call.webinar} onChange={(e) => session.setWebinar(e.target.checked).catch(() => showError("unknown"))} /> {t("Nur wer auf der Bühne ist, sendet Bild und Ton", "Only people on stage send video and audio")}
             </label>
             {!features.webinar && <p className={hint("subtle")}>{serverHint}</p>}
           </fieldset>
@@ -337,7 +336,7 @@ export function QuestionList({ view, session }: { view: SessionView; session: Ca
           const voted = view.votes.includes(q.id);
           return (
             <li key={q.id} className={cn("flex items-start gap-1.5 text-sm", q.answered && "text-muted-foreground")}>
-              <button type="button" className={cn("inline-flex flex-none cursor-pointer items-center gap-0.5 rounded-control border border-border [background:var(--surface)] px-1.5 py-0.5 font-call-xs text-foreground hover:[background:var(--hover)]", voted && "border-ok text-ok")} aria-pressed={voted} title={t("Diese Frage unterstützen", "Upvote this question")} aria-label={t(`Unterstützen (${q.votes})`, `Upvote (${q.votes})`)} onClick={() => void session.vote(q.id, !voted)}>
+              <button type="button" className={cn("inline-flex flex-none cursor-pointer items-center gap-0.5 rounded-control border border-border [background:var(--surface)] px-1.5 py-0.5 font-call-xs text-foreground hover:[background:var(--hover)]", voted && "border-ok text-ok")} aria-pressed={voted} title={t("Diese Frage unterstützen", "Upvote this question")} aria-label={t(`Unterstützen (${q.votes})`, `Upvote (${q.votes})`)} onClick={() => session.vote(q.id, !voted).catch(() => showError("unknown"))}>
                 <ArrowUp size={14} aria-hidden /> {q.votes}
               </button>
               <span className="flex min-w-0 flex-1 flex-col wrap-anywhere">
@@ -345,12 +344,12 @@ export function QuestionList({ view, session }: { view: SessionView; session: Ca
                 <small className="text-xs text-muted-foreground">{q.by}</small>
               </span>
               {view.moderator && (
-                <button type="button" className="icon-button" title={q.answered ? t("Wieder offen", "Open again") : t("Beantwortet", "Answered")} aria-label={q.answered ? t("Wieder offen", "Open again") : t("Beantwortet", "Answered")} aria-pressed={q.answered} onClick={() => void session.answer(q.id, !q.answered)}>
+                <button type="button" className="icon-button" title={q.answered ? t("Wieder offen", "Open again") : t("Beantwortet", "Answered")} aria-label={q.answered ? t("Wieder offen", "Open again") : t("Beantwortet", "Answered")} aria-pressed={q.answered} onClick={() => session.answer(q.id, !q.answered).catch(() => showError("unknown"))}>
                   <Check size={14} />
                 </button>
               )}
               {(view.moderator || q.byId === view.self.id) && (
-                <button type="button" className="icon-button" title={t("Löschen", "Delete")} aria-label={t("Löschen", "Delete")} onClick={() => void session.removeQuestion(q.id)}>
+                <button type="button" className="icon-button" title={t("Löschen", "Delete")} aria-label={t("Löschen", "Delete")} onClick={() => session.removeQuestion(q.id).catch(() => showError("unknown"))}>
                   <Trash size={14} />
                 </button>
               )}
@@ -362,7 +361,7 @@ export function QuestionList({ view, session }: { view: SessionView; session: Ca
         className={ROW}
         onSubmit={(e) => {
           e.preventDefault();
-          if (text.trim()) void session.ask(text.trim()).then(() => setText(""));
+          if (text.trim()) session.ask(text.trim()).then(() => setText((draft) => draft === text ? "" : draft)).catch(() => showError("unknown"));
         }}
       >
         <input type="text" className={FIELD} value={text} maxLength={QUESTION_MAX} placeholder={t("Deine Frage", "Your question")} aria-label={t("Deine Frage", "Your question")} onChange={(e) => setText(e.target.value)} />

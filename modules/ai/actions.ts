@@ -22,6 +22,7 @@
 //
 // Off with AI: both steps need the "actions" feature (resolveAi), so
 // nothing works when an administrator or the person switched it off.
+import { errorMessage } from "@/modules/platform/error-message";
 import * as Y from "yjs";
 import { z } from "zod";
 import { Node as PMNode } from "@tiptap/pm/model";
@@ -45,7 +46,7 @@ import { markdownToHtml } from "@/modules/document-model/markdown-import";
 import { aiAnswerHref } from "./insert";
 import { cleanHtml, htmlState, htmlJson } from "@/modules/document-model/document-server";
 import { documentSchema } from "@/modules/document-model/document-schema";
-import type { Field, Identity, Page, Space } from "@/modules/shared/types";
+import type { Field, Identity, Page, Row, Space } from "@/modules/shared/types";
 import { AI_BLOCKED_MESSAGE, aiFilter, aiMayRead } from "./access";
 import { aiJson } from "./json";
 import { requireAi } from "./run";
@@ -72,6 +73,9 @@ export const ACTION_LIMITS = {
 export const ACTION_TOOLS = ["create_page", "create_tasks", "append_text", "create_record", "update_record"] as const;
 
 const ref = z.string().trim().min(1).max(100);
+export const createdResult = z.object({ id: z.string().min(1) });
+const toolLabel = z.object({ tool: z.string() });
+export const toolOf = (raw: Parameters<typeof toolLabel.safeParse>[0]) => toolLabel.safeParse(raw).data?.tool.slice(0, 40) ?? "";
 const cellsSchema = z.record(z.string().max(200), z.unknown());
 export const actionSchema = z.discriminatedUnion("tool", [
   z.object({
@@ -134,13 +138,13 @@ export type ActionResult = {
 // ---- Context for the model ----
 
 export type Member = { id: string; name: string; email: string };
-export const members = async (workspaceId: string) =>
-  (await orm
+export const members = async (workspaceId: string): Promise<Member[]> =>
+  await orm
     .select({ id: usersTable.id, name: usersTable.name, email: usersTable.email })
     .from(membersTable)
     .innerJoin(usersTable, eq(usersTable.id, membersTable.user_id))
     .where(and(eq(membersTable.workspace_id, workspaceId), eq(usersTable.disabled, 0)))
-    .orderBy(asc(usersTable.name))) as Member[];
+    .orderBy(asc(usersTable.name));
 
 // Property types the AI may fill: plain values a person types.
 const FILLABLE: Field["type"][] = ["text", "number", "date", "select", "multiselect", "checkbox", "url", "email", "phone", "person", "checklist"];
@@ -174,7 +178,7 @@ export async function actionCatalog(user: Identity, input: ActionContextInput) {
       title: p.title,
       fields: (await writableFields(user, p))
         .slice(0, ACTION_LIMITS.fields)
-        .map((f) => ({ id: f.id, name: f.name, type: f.type, ...(f.options?.length ? { options: f.options.slice(0, 30) } : {}) })),
+        .map((f) => ({ id: f.id, name: f.name, type: f.type, ...(!!f.options?.length && { options: f.options.slice(0, 30) }) })),
     }));
   let current: { id: string; title: string } | null = null;
   if (input.pageId) {
@@ -300,8 +304,10 @@ export function validDay(value: string | null | undefined) {
   const date = new Date(`${value}T00:00:00Z`);
   return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value ? value : undefined;
 }
-export function memberBy(list: Member[], value: unknown): Member | undefined {
-  if (typeof value !== "string" || !value.trim()) return undefined;
+const cellText = z.string();
+export function memberBy(list: Member[], input: Row["cells"][string]): Member | undefined {
+  const value = cellText.safeParse(input).data;
+  if (!value?.trim()) return undefined;
   const wanted = value.trim().replace(/^@/, "").toLocaleLowerCase();
   return list.find((m) => m.id === value || m.email.toLocaleLowerCase() === wanted || m.name.toLocaleLowerCase() === wanted);
 }
@@ -309,46 +315,50 @@ export function memberBy(list: Member[], value: unknown): Member | undefined {
 // The model's values as property values (by property id), then the same
 // validation as every edit (validateCellPatch: types, options, field
 // permissions).
-export async function cellPatch(user: Identity, page: Page, input: Record<string, unknown>) {
+export async function cellPatch(user: Identity, page: Page, input: z.input<typeof cellsSchema>) {
   const fields = (await readableDatabase(user, page, await database(page.id))).fields;
   const fillable = new Set((await writableFields(user, page)).map((f) => f.id));
   const people = await members(page.workspace_id);
-  const patch: Record<string, unknown> = {};
+  const patch: Row["cells"] = {};
   for (const [key, raw] of Object.entries(input)) {
     const f = fields.find((f) => f.id === key) || fields.find((f) => f.name.toLocaleLowerCase() === key.trim().toLocaleLowerCase());
     if (!f) throw new HttpError(400, `Eigenschaft „${key}“ wurde nicht gefunden.`);
     if (!fillable.has(f.id)) throw new HttpError(403, `„${f.name}“ ist nur für bestimmte Personen bearbeitbar.`);
-    let value: unknown = raw ?? "";
+    let value = raw ?? "";
+    const text = cellText.safeParse(value).data;
     switch (f.type) {
       case "person":
-        value = value === "" ? "" : memberBy(people, value)?.id || "\u0000";
+        value = text === "" ? "" : memberBy(people, text)?.id || "\u0000";
         if (value === "\u0000") throw new HttpError(400, `${f.name}: Mitglied nicht gefunden.`);
         break;
       case "multiselect":
-        value = (Array.isArray(value) ? value : typeof value === "string" && value ? value.split(",") : []).map((v) => {
-          const text = String(v).trim();
-          return f.options?.find((o) => o.toLocaleLowerCase() === text.toLocaleLowerCase()) ?? text;
+        value = (Array.isArray(value) ? value : text ? text.split(",") : []).map((v) => {
+          const option = String(v).trim();
+          return f.options?.find((o) => o.toLocaleLowerCase() === option.toLocaleLowerCase()) ?? option;
         });
         break;
       case "select":
-        if (typeof value === "string") value = f.options?.find((o) => o.toLocaleLowerCase() === (value as string).trim().toLocaleLowerCase()) ?? value;
+        if (text !== undefined) value = f.options?.find((o) => o.toLocaleLowerCase() === text.trim().toLocaleLowerCase()) ?? text;
         break;
       case "number":
-        if (typeof value === "string" && value.trim() && !Number.isNaN(Number(value.replace(",", ".")))) value = Number(value.replace(",", "."));
+        if (text?.trim() && !Number.isNaN(Number(text.replace(",", ".")))) value = Number(text.replace(",", "."));
         break;
       case "checkbox":
-        if (typeof value === "string") value = /^(true|ja|yes|1|x)$/i.test(value.trim());
+        if (text !== undefined) value = /^(true|ja|yes|1|x)$/i.test(text.trim());
         break;
       case "checklist":
-        value = (Array.isArray(value) ? value : typeof value === "string" ? value.split("\n") : [])
-          .map((item) => (typeof item === "string" ? { text: item.trim(), done: false } : item))
-          .filter((item) => item && typeof item === "object" && String((item as { text?: unknown }).text || "").trim());
+        value = (Array.isArray(value) ? value : text?.split("\n") ?? [])
+          .map((item) => {
+            const label = cellText.safeParse(item).data;
+            return label === undefined ? item : { text: label.trim(), done: false };
+          })
+          .filter((item) => z.util.isObject(item) && String(item.text || "").trim());
         break;
       case "date":
-        if (typeof value === "string" && value.length > 10 && validDay(value.slice(0, 10)) && !/T\d/.test(value)) value = value.slice(0, 10);
+        if (text && text.length > 10 && validDay(text.slice(0, 10)) && !/T\d/.test(text)) value = text.slice(0, 10);
         break;
       default:
-        if (typeof value !== "string") value = value == null ? "" : String(value);
+        value = text ?? String(value);
     }
     patch[f.id] = value;
   }
@@ -374,8 +384,10 @@ export async function databaseTarget(user: Identity, workspaceId: string, databa
 }
 
 // Stored rows carry their cells as JSON text.
-export function storedCells(cells: unknown): Record<string, unknown> {
-  if (typeof cells !== "string") return (cells as Record<string, unknown>) || {};
+type StoredCells = Row["cells"] | string | null | undefined;
+const serializedCells = (cells: StoredCells): cells is string => cellText.safeParse(cells).success;
+export function storedCells(cells: StoredCells): Row["cells"] {
+  if (!serializedCells(cells)) return cells || {};
   try {
     return JSON.parse(cells);
   } catch {
@@ -387,7 +399,7 @@ type Checked = { action: AiAction; view: ActionPreview["view"] };
 // Checks one action as the person; throws the reason it cannot run.
 async function checkAction(user: Identity, workspaceId: string, action: AiAction): Promise<Checked> {
   const names = nameLookup();
-  const display = async (fields: Field[], cells: Record<string, unknown>) =>
+  const display = async (fields: Field[], cells: Row["cells"]) =>
     await mapAsync(Object.entries(cells), async ([fid, value]) => {
       const field = fields.find((f) => f.id === fid)!;
       return { name: field.name, value: await cellPlain(field, value, {}, names) };
@@ -420,8 +432,8 @@ async function checkAction(user: Identity, workspaceId: string, action: AiAction
           target: page.title,
           tasks: tasks.map((task) => ({
             text: task.text,
-            ...(task.assignee ? { assignee: people.find((p) => p.id === task.assignee)!.name } : {}),
-            ...(task.due ? { due: task.due } : {}),
+            ...(!!task.assignee && { assignee: people.find((p) => p.id === task.assignee)!.name }),
+            ...(!!task.due && { due: task.due }),
           })),
         },
       };
@@ -447,19 +459,22 @@ async function checkAction(user: Identity, workspaceId: string, action: AiAction
     }
   }
 }
-const reason = (error: unknown) =>
-  error instanceof HttpError ? error.message : error instanceof z.ZodError ? "Ungültige Eingabe." : "Die Aktion ist nicht möglich.";
+function actionFailure(error: Parameters<typeof errorMessage>[0], log: string) {
+  if (error instanceof HttpError) return error.message;
+  if (error instanceof z.ZodError) return "Ungültige Eingabe.";
+  console.error(log, errorMessage(error) || "Unknown error");
+  return "Die Aktion ist nicht möglich.";
+}
 
-export async function previewAction(user: Identity, workspaceId: string, raw: unknown, index: number): Promise<ActionPreview> {
-  const tool = raw && typeof raw === "object" && typeof (raw as { tool?: unknown }).tool === "string" ? String((raw as { tool: string }).tool).slice(0, 40) : "";
+export async function previewAction(user: Identity, workspaceId: string, raw: Parameters<typeof actionSchema.safeParse>[0], index: number): Promise<ActionPreview> {
+  const tool = toolOf(raw);
   const parsed = actionSchema.safeParse(raw);
   if (!parsed.success) return { index, tool, action: null, ok: false, problem: "Die KI hat eine ungültige Aktion vorgeschlagen.", view: { target: "" } };
   try {
     const checked = await checkAction(user, workspaceId, parsed.data);
     return { index, tool, action: checked.action, ok: true, view: checked.view };
   } catch (error) {
-    if (!(error instanceof HttpError) && !(error instanceof z.ZodError)) console.error("KI-Aktion:", (error as Error)?.message);
-    return { index, tool, action: null, ok: false, problem: reason(error), view: { target: "" } };
+    return { index, tool, action: null, ok: false, problem: actionFailure(error, "KI-Aktion:"), view: { target: "" } };
   }
 }
 
@@ -480,16 +495,12 @@ export async function tasksHtml(tasks: { text: string; assignee?: string | null;
 // new one (null: nothing to change). Also for plans (modules/ai/plan.ts).
 export async function syncDocument(user: Identity, pageId: string, change: (doc: PMNode, schema: ReturnType<typeof documentSchema>) => PMNode | null) {
   const d = documentsTable;
-  const [stored] = (await orm.select({ state: d.state, html: d.html, generation: d.generation }).from(d).where(eq(d.page_id, pageId)).limit(1)) as {
-    state: Uint8Array | null;
-    html: string;
-    generation: string;
-  }[];
+  const [stored] = await orm.select({ state: d.state, html: d.html, generation: d.generation }).from(d).where(eq(d.page_id, pageId)).limit(1);
   if (!stored) throw new HttpError(404, "Dokument nicht gefunden.");
   const schema = documentSchema();
   const ydoc = new Y.Doc();
   try {
-    Y.applyUpdate(ydoc, stored.state || htmlState(stored.html));
+    Y.applyUpdate(ydoc, stored.state || htmlState(stored.html ?? ""));
     const before = Y.encodeStateVector(ydoc);
     const doc = PMNode.fromJSON(schema, yDocToProsemirrorJSON(ydoc, "default"));
     const next = change(doc, schema);
@@ -521,7 +532,7 @@ export const runInput = z.object({
 
 // Runs the actions the person confirmed – each checked again and executed
 // on its own, so one failure does not stop the others.
-export async function runActions(user: Identity, raw: unknown): Promise<{ results: ActionResult[] }> {
+export async function runActions(user: Identity, raw: Parameters<typeof runInput.parse>[0]): Promise<{ results: ActionResult[] }> {
   const input = runInput.parse(raw);
   await requireMember(user, input.workspaceId);
   await requireAi(user, "actions", { workspaceId: input.workspaceId });
@@ -534,14 +545,14 @@ export async function runActions(user: Identity, raw: unknown): Promise<{ result
       const { action } = await checkAction(user, input.workspaceId, parsed.data);
       switch (action.tool) {
         case "create_page": {
-          const { id } = (await registeredCommandRunner()(user, {
+          const { id } = createdResult.parse(await registeredCommandRunner()(user, {
             action: "page.create",
             workspaceId: input.workspaceId,
             spaceId: action.spaceId,
-            ...(action.parentId ? { parentId: action.parentId } : {}),
+            ...(!!action.parentId && { parentId: action.parentId }),
             title: action.title,
             kind: "document",
-          })) as { id: string };
+          }));
           if (action.markdown.trim()) await appendHtml(user, id, markdownToHtml(action.markdown, aiAnswerHref));
           await audit(user.id, "ai.action", id, "create_page");
           return { index, tool, ok: true, pageId: id, title: action.title, undo: { action: "page.delete", pageId: id } };
@@ -557,7 +568,7 @@ export async function runActions(user: Identity, raw: unknown): Promise<{ result
           return { index, tool, ok: true, pageId: action.pageId };
         }
         case "create_record": {
-          const { id } = (await registeredCommandRunner()(user, { action: "row.create", pageId: action.databaseId, cells: action.cells })) as { id: string };
+          const { id } = createdResult.parse(await registeredCommandRunner()(user, { action: "row.create", pageId: action.databaseId, cells: action.cells }));
           await audit(user.id, "ai.action", id, "create_record");
           return { index, tool, ok: true, pageId: action.databaseId, rowId: id, undo: { action: "row.delete", pageId: action.databaseId, rowId: id } };
         }
@@ -569,8 +580,7 @@ export async function runActions(user: Identity, raw: unknown): Promise<{ result
         }
       }
     } catch (error) {
-      if (!(error instanceof HttpError) && !(error instanceof z.ZodError)) console.error("KI-Aktion fehlgeschlagen:", (error as Error)?.message);
-      return { index, tool, ok: false, error: reason(error) };
+      return { index, tool, ok: false, error: actionFailure(error, "KI-Aktion fehlgeschlagen:") };
     }
   });
   return { results };

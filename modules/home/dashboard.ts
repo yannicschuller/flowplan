@@ -31,7 +31,7 @@ import { filterAsync, flatMapAsync } from "@/modules/shared/each-async";
 import { dashboardTiles, readableSource } from "@/modules/document-model/dashboard-tiles";
 
 // Runs inside the command transaction; the caller checked editor rights and locks.
-export async function saveDashboard(page: Page, input: unknown) {
+export async function saveDashboard(page: Page, input: Parameters<typeof tilesSchema.parse>[0]) {
   if (page.kind !== "dashboard") throw new HttpError(400, "Kein Dashboard.");
   const tiles = tilesSchema.parse(input);
   await orm
@@ -54,7 +54,10 @@ export async function saveDashboard(page: Page, input: unknown) {
 const unavailable = { available: false as const };
 async function databaseOf(pageId: string) {
   const [raw] = await orm.select({ fields: databasesTable.fields, views: databasesTable.views }).from(databasesTable).where(eq(databasesTable.page_id, pageId)).limit(1);
-  return raw ? { fields: JSON.parse(raw.fields) as Field[], views: JSON.parse(raw.views) as View[] } : null;
+  if (!raw) return null;
+  const fields: Field[] = JSON.parse(raw.fields);
+  const views: View[] = JSON.parse(raw.views);
+  return { fields, views };
 }
 const allRecords: View = { id: "all", name: "", type: "table", filters: [], sorts: [] };
 
@@ -93,7 +96,7 @@ async function tileData(user: Identity, dashboard: Page, tile: Tile, cache: { lo
         kind: tile.kind,
         xField: readable(tile.xField) || base.xField,
         aggregate: tile.aggregate,
-        ...(tile.aggregate !== "count" && readable(tile.yField) ? { yField: tile.yField } : {}),
+        ...(tile.aggregate !== "count" && !!readable(tile.yField) && { yField: tile.yField }),
         showLegend: tile.kind === "donut",
       };
       // The chart view draws these rows as they are; the database's own
@@ -196,7 +199,7 @@ export async function dashboardSources(user: Identity, dashboard: Page): Promise
 export async function dashboardData(user: Identity, page: Page, role: Role | null) {
   const tiles = await dashboardTiles(page.id);
   const cache = {};
-  const data: Record<string, unknown> = {};
+  const data: Record<string, Awaited<ReturnType<typeof tileData>>> = {};
   for (const tile of tiles) {
     try {
       data[tile.id] = await tileData(user, page, tile, cache);
@@ -208,6 +211,6 @@ export async function dashboardData(user: Identity, page: Page, role: Role | nul
   return {
     tiles,
     data,
-    ...(role && role !== "viewer" ? { sources: await dashboardSources(user, page) } : {}),
+    ...(!!role && role !== "viewer" && { sources: await dashboardSources(user, page) }),
   };
 }

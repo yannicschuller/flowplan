@@ -128,7 +128,7 @@ export type ShareFile = { name: string; type: string; bytes: Buffer };
 
 // Sends the share. A repeat with the same messageId answers with the
 // message already sent (and stores no files again).
-export async function shareToChat(user: Identity, input: unknown, files: ShareFile[] = []) {
+export async function shareToChat(user: Identity, input: Parameters<typeof shareInput.parse>[0], files: ShareFile[] = []) {
   const b = shareInput.parse(input);
   if (files.length > SHARE_MAX_FILES) throw new HttpError(400, "Höchstens 10 Dateien.");
   const { sendMessage } = await import("@/modules/chat/chat-messages");
@@ -160,5 +160,5 @@ export async function shareToChat(user: Identity, input: unknown, files: ShareFi
       }
     }
   }
-  return await sendMessage(user, { channelId: b.channelId, messageId: b.messageId, ...(text ? { text } : {}), ...(attachments.length ? { attachments } : {}) });
+  return await sendMessage(user, { channelId: b.channelId, messageId: b.messageId, ...(!!text && { text }), ...(!!attachments.length && { attachments }) });
 }

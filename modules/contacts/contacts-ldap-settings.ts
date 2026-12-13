@@ -20,7 +20,7 @@ export type Mapping = Partial<Record<ContactKey, string[]>>;
 
 export const DEFAULT_PERSON_FILTER = "(&(|(objectClass=inetOrgPerson)(objectClass=user)(objectClass=contact))(!(objectClass=computer)))";
 // Contact property → directory attributes, the first one with a value wins.
-export const DEFAULT_MAPPING: Mapping = {
+export const DEFAULT_MAPPING = {
   title: ["displayName", "cn"],
   firstName: ["givenName"],
   lastName: ["sn"],
@@ -34,7 +34,7 @@ export const DEFAULT_MAPPING: Mapping = {
   city: ["l"],
   country: ["co", "c"],
   birthday: ["birthDate", "dateOfBirth"],
-};
+} satisfies Mapping;
 // The attributes a mapping may always use: those of the default mapping.
 const DEFAULT_ATTRIBUTES = [...new Set(Object.values(DEFAULT_MAPPING).flat())];
 
@@ -47,11 +47,12 @@ const settingsSchema = z.object({
   // Attributes allowed in mappings beyond those of the default mapping.
   attributes: z.array(attributeName).max(100),
 });
+const settingsPatch = settingsSchema.partial();
 type ContactsLdapSettings = z.infer<typeof settingsSchema>;
 const SETTINGS_KEY = "contacts.ldap.settings";
 
 // Stored JSON that does not parse: logged, then read as missing.
-export function parseStored(raw: string | null | undefined, what: string): unknown {
+export function parseStored(raw: string | null | undefined, what: string): z.util.JSONType | undefined {
   if (!raw) return undefined;
   try {
     return JSON.parse(raw);
@@ -63,7 +64,7 @@ export function parseStored(raw: string | null | undefined, what: string): unkno
 
 async function storedSettings(): Promise<Partial<ContactsLdapSettings>> {
   const [row] = await orm.select({ value: directoryStatusTable.value }).from(directoryStatusTable).where(eq(directoryStatusTable.key, SETTINGS_KEY)).limit(1);
-  const parsed = settingsSchema.partial().safeParse(parseStored(row?.value, "the stored settings") ?? {});
+  const parsed = settingsPatch.safeParse(parseStored(row?.value, "the stored settings") ?? {});
   return parsed.success ? parsed.data : {};
 }
 // The effective settings and where each comes from.
@@ -107,9 +108,9 @@ export async function contactsLdapConfig(): Promise<LdapConfig | null> {
 }
 
 // Administration: changes are recorded (audit → security event).
-export async function saveContactsLdapSettings(user: Identity, input: unknown) {
+export async function saveContactsLdapSettings(user: Identity, input: Parameters<typeof settingsPatch.parse>[0]) {
   if (!user.isAdmin) throw new HttpError(403, "Administrator-Gruppe erforderlich.");
-  const next = settingsSchema.partial().parse(input);
+  const next = settingsPatch.parse(input);
   if (next.baseDn && !/^[^=,]+=[^=]/.test(next.baseDn)) throw new HttpError(400, "Bitte einen gültigen Basis-DN angeben.");
   if (next.attributes) next.attributes = uniqueAttributes(next.attributes);
   if (next.filter)

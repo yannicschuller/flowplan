@@ -21,14 +21,15 @@ test("modified, middle and already handled clicks keep the link", () => {
 });
 
 test("the overlay's history entry keeps the address and is told apart by its token", () => {
-  const calls: { kind: string; state: unknown; url?: string }[] = [];
-  const history = {
-    state: null as unknown,
-    pushState(state: unknown, _title: string, url?: string) {
+  type Entry = { [RELATED_STATE]: string };
+  const calls: { kind: string; state: Entry; url?: string }[] = [];
+  const history: Pick<History, "pushState" | "replaceState"> & { state: Entry | null } = {
+    state: null,
+    pushState(state: Entry, _title: string, url?: string) {
       calls.push({ kind: "push", state, url });
       this.state = state;
     },
-    replaceState(state: unknown, _title: string, url?: string) {
+    replaceState(state: Entry, _title: string, url?: string) {
       calls.push({ kind: "replace", state, url });
       this.state = state;
     },

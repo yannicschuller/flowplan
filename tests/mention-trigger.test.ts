@@ -2,12 +2,12 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { EditorState, TextSelection } from "@tiptap/pm/state";
-import type { Node } from "@tiptap/pm/model";
+import { Node } from "@tiptap/pm/model";
 import { documentSchema } from "../modules/document-model/document-schema";
 import { atOpensMention, typedMenu } from "../modules/editor-kit/mention-trigger";
 
 const schema = documentSchema();
-const p = (...content: (string | Node)[]) => schema.nodes.paragraph.create(null, content.map((c) => (typeof c === "string" ? schema.text(c) : c)));
+const p = (...content: (string | Node)[]) => schema.nodes.paragraph.create(null, content.map((c) => (c instanceof Node ? c : schema.text(c))));
 // The cursor at the end of the paragraph's content.
 const at = (paragraph: Node) => {
   const doc = schema.nodes.doc.create(null, [paragraph]);

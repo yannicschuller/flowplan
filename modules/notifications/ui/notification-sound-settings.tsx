@@ -4,6 +4,8 @@
 // the open app when a new notification arrives; "Anhören" plays the chosen
 // one (the click itself allows the browser to make sound). Below it
 // "Ton beim Abhaken von Aufgaben" (#960, modules/notifications/task-done-sound.ts): on or off.
+import { useRef } from "react";
+import { useQuerySession } from "@/modules/ui/ui/query-boundary";
 import { SpeakerHigh } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { NOTIFICATION_SOUNDS, type NotificationSound } from "@/modules/shared/notification-sound";
@@ -12,43 +14,58 @@ import { playTaskDoneSound, setTaskDoneSoundLocal, taskDoneSound, useTaskDoneSou
 import { SettingGroup, SettingRow } from "@/modules/settings-kit/ui/settings-ui";
 import { SaveState, Switch, useSaveState } from "@/modules/ui/ui/form-primitives";
 
-export function NotificationSoundSettings({ save }: { save: (body: Record<string, unknown>) => Promise<unknown> }) {
+type SoundChange =
+  | { action: "profile.notificationSound"; notificationSound: NotificationSound }
+  | { action: "profile.taskDoneSound"; taskDoneSound: boolean };
+
+export function NotificationSoundSettings<T>({ save }: { save: (body: SoundChange) => Promise<T> }) {
+  const session = useQuerySession();
+  const changing = useRef(false);
+  const changingDone = useRef(false);
   const t = useT();
   const sound = useNotificationSound();
   const [status, run] = useSaveState();
   const doneSound = useTaskDoneSound();
   const [doneStatus, runDone] = useSaveState();
-  const chooseDone = (on: boolean) => {
+  const chooseDone = async (on: boolean) => {
+    if (changingDone.current || session?.signal.aborted) return;
+    changingDone.current = true;
     const before = taskDoneSound();
     setTaskDoneSoundLocal(on);
     // Switching it on lets you hear it.
     if (on) playTaskDoneSound();
-    void runDone(async () => {
+    await runDone(async () => {
       try {
         await save({ action: "profile.taskDoneSound", taskDoneSound: on });
-      } catch (e) {
-        setTaskDoneSoundLocal(before);
-        throw e;
+      } catch {
+        if (!session?.signal.aborted && taskDoneSound() === on) setTaskDoneSoundLocal(before);
+        throw new Error(t("Nicht gespeichert", "Not saved"));
+      } finally {
+        changingDone.current = false;
       }
     });
   };
-  const names: Record<NotificationSound, string> = {
+  const names = {
     off: t("Aus", "Off"),
     soft: t("Sanft", "Soft"),
     clear: t("Klar", "Clear||sound"),
     bell: t("Glocke", "Bell"),
-  };
-  const choose = (value: NotificationSound) => {
+  } satisfies Record<NotificationSound, string>;
+  const choose = async (value: NotificationSound) => {
+    if (changing.current || session?.signal.aborted) return;
+    changing.current = true;
     const before = notificationSound();
     setNotificationSoundLocal(value);
     // Choosing a sound lets you hear it.
     if (value !== "off") playNotificationSound(value, true);
-    void run(async () => {
+    await run(async () => {
       try {
         await save({ action: "profile.notificationSound", notificationSound: value });
-      } catch (e) {
-        setNotificationSoundLocal(before);
-        throw e;
+      } catch {
+        if (!session?.signal.aborted && notificationSound() === value) setNotificationSoundLocal(before);
+        throw new Error(t("Nicht gespeichert", "Not saved"));
+      } finally {
+        changing.current = false;
       }
     });
   };
@@ -66,7 +83,7 @@ export function NotificationSoundSettings({ save }: { save: (body: Record<string
           <div className="segmented max-w-full" role="radiogroup" aria-label={t("Ton bei neuen Benachrichtigungen", "Sound for new notifications")}>
             {NOTIFICATION_SOUNDS.map((value) => (
               <label key={value} data-active={sound === value}>
-                <input type="radio" name="notification-sound" checked={sound === value} onChange={() => choose(value)} /> {names[value]}
+                <input type="radio" name="notification-sound" disabled={status.state === "saving"} checked={sound === value} onChange={() => choose(value)} /> {names[value]}
               </label>
             ))}
           </div>
@@ -84,7 +101,7 @@ export function NotificationSoundSettings({ save }: { save: (body: Record<string
         )}
       >
         <SaveState status={doneStatus} />
-        <Switch checked={doneSound} label={t("Ton beim Abhaken von Aufgaben", "Sound when ticking off tasks")} onChange={chooseDone} />
+        <Switch disabled={doneStatus.state === "saving"} checked={doneSound} label={t("Ton beim Abhaken von Aufgaben", "Sound when ticking off tasks")} onChange={chooseDone} />
       </SettingRow>
     </SettingGroup>
   );

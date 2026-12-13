@@ -1,4 +1,12 @@
 "use client";
+import { z } from "zod";
+import type { CommandRunner } from "@/modules/platform/command-runner";
+import { columnCalculations } from "@/modules/shared/column-calculations";
+import { rollupAggregates } from "@/modules/shared/rollup-aggregates";
+import { useEventListener } from "@/modules/ui/ui/browser-effects";
+import { useLayoutSync, useSubscription } from "@/modules/ui/ui/effects";
+import { useLiveRef } from "@/modules/ui/ui/use-live-ref";
+import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
 import { displayDateTime } from "@/modules/shared/display-date";
 import { postUpload } from "@/modules/ui/upload-progress";
 import { takeDropped, type Dropped } from "@/modules/files/dropped-files";
@@ -14,8 +22,8 @@ import { setPageModeOverride } from "@/modules/document-model/read-mode";
 import { useOpenMode } from "@/modules/document-model/page-mode-client";
 import { pinnedColumnLeft, pinnedColumnWidth, SELECTION_COLUMN, tableWidth } from "@/modules/databases/pinned-column";
 import { clampColumnWidth, COLUMN_MAX, COLUMN_MIN, defaultColumnWidth, draggedColumnWidth } from "@/modules/databases/column-widths";
-import { formulaHref, isLinkField, LINK_FORMAT, linkIconHref, linkIconOffered, showsLinkIcon, type LinkFieldType } from "@/modules/database-model/cell-links";
-import { isEmptyValue } from "@/modules/database-model/empty-value";
+import { formulaHref, isLinkField, LINK_FORMAT, linkIconHref, linkIconOffered, showsLinkIcon } from "@/modules/database-model/cell-links";
+import { isCellNumber, isCellText, isEmptyValue } from "@/modules/database-model/empty-value";
 import { RecordPropertyValue } from "@/modules/databases/ui/record-property-value";
 import { LinkCellDisplay, LinkFileIcon, LinkValue } from "@/modules/databases/ui/link-cell";
 import { type CsvContext, csvImporter, databaseCsv, parseCsvFile, viewCsvFields } from "@/modules/databases/database-csv";
@@ -64,7 +72,6 @@ import { RecordPropertiesFold, useRecordDevice } from "@/modules/databases/ui/re
 import { RecordSideColumnToggle, useSideColumnFolded } from "@/modules/databases/ui/record-side-column";
 import { recordDateExtras, reminderRowLabel, summaryFields, SUMMARY_VALUES, SUMMARY_VALUES_NARROW } from "@/modules/databases/record-properties";
 import { doneRule, isDone } from "@/modules/database-model/database-settings-schema";
-import type { RecordPropertiesChoice } from "@/modules/document-model/page-view-prefs";
 import {
   defaultRecordLayout,
   emptyCell,
@@ -109,6 +116,7 @@ import {
   calculationFor,
   summaryText,
   type CalculationChoice,
+  type ColumnSummary,
 } from "@/modules/databases/database-summary";
 import CalculationEditor from "@/modules/databases/ui/calculation-editor";
 import {
@@ -137,10 +145,9 @@ const ImportMapping = lazy(() => import("@/modules/databases/ui/import-mapping")
 // from the Excel import's.
 export const loadSheetDatabaseUpload = () => import("@/modules/import-export/ui/sheet-records-import").then((m) => ({ default: m.SheetDatabaseUpload }));
 import { CoverFrame } from "@/modules/document-model/ui/cover-frame";
-import { primePlaceholder } from "@/modules/files/ui/image-placeholder";
+import { primePlaceholder, type PlaceholderInfo } from "@/modules/files/ui/image-placeholder";
 import { ScrollFade } from "@/modules/databases/ui/scroll-fade";
 import { useStickyTableHead } from "@/modules/databases/ui/sticky-table-head";
-import type { PageImage } from "@/modules/ui/page-appearance";
 import {
   Fragment,
   lazy,
@@ -149,9 +156,8 @@ import {
   useCallback,
   useMemo,
   useState,
-  useLayoutEffect,
   useRef,
-  useEffect,
+  useEffectEvent,
   startTransition,
   ViewTransition,
 } from "react";
@@ -188,7 +194,6 @@ import { MarkdownRecordsImport } from "@/modules/import-export/ui/markdown-recor
 import { DatabaseExportMenu, RecordExportMenu } from "@/modules/import-export/ui/record-export";
 import { DatabaseImportMenu } from "@/modules/databases/ui/database-import-menu";
 import { ContactCard, ContactsMenu, LdapMarker, contactLocked } from "@/modules/contacts/ui/contacts";
-import type { ContactsData } from "@/modules/database-model/database-data";
 import { RecordToPage } from "@/modules/databases/ui/record-to-page";
 import { RollupValue } from "@/modules/databases/ui/rollup-value";
 import {
@@ -227,7 +232,6 @@ export { CellInput } from "@/modules/databases/ui/cell-input";
 import { AI_OUTPUT_TYPES, AiCellControl, AiFieldEditor, AiFillAll, AiFillDialog, unknownReferences, useAiDatabaseStatus } from "@/modules/ai/ui/ai-database";
 import { aiPageReadable, aiUsable } from "@/modules/ai/client";
 import type { AiStatus } from "@/modules/shared/features";
-import type { FormConfig } from "@/modules/database-model/form-settings";
 import {
   Plus,
   Sparkle,
@@ -305,7 +309,7 @@ import dynamic from "@/modules/ui/ui/lazy-view";
 import { PageCommentField } from "@/modules/comments/ui/page-comment-field";
 import { PageComment } from "@/modules/comments/ui/page-comment";
 import { loadView } from "@/modules/ui/ui/view-fallback";
-import { RecordSkeleton, rememberViewShape, ViewSkeleton } from "@/modules/ui/ui/skeleton";
+import { RecordSkeleton, "rememberViewShape" as rememberViewType, ViewSkeleton } from "@/modules/ui/ui/skeleton";
 import { showToast, showUndo, toastSerial, undoShownSince } from "@/modules/ui/ui/toast";
 import { colorLabel } from "@/modules/document-model/ui/color-label";
 import { OptionColorList } from "@/modules/databases/ui/option-color-list";
@@ -343,9 +347,7 @@ import type {
   View,
   Page,
   MemberProfile,
-  Comment,
 } from "@/modules/shared/types";
-import type { RelationPair } from "@/modules/database-model/relation-sync";
 import { draftKey, draftSent, idempotencyHeaders, idempotencyKeyOf, keyed } from "@/modules/platform/idempotency-key";
 import { commentSendScope } from "@/modules/document-model/comment-content";
 import {
@@ -353,24 +355,22 @@ import {
   reminderLabel,
   reminderOffsets,
   reminderTarget,
-  type DateReminder,
 } from "@/modules/database-model/date-reminder-options";
 import { recordPart } from "@/modules/databases/record-context-client";
 import { OnWhiteboards } from "@/modules/whiteboards/ui/on-whiteboards";
 import { DatabaseOptions, useDatabaseGroups } from "@/modules/database-model/ui/database-picker";
 import { ThisRecordContext } from "@/modules/databases/ui/this-record-context";
-import { resolveThisRecord, thisRecordCells, type ThisRecord } from "@/modules/database-model/this-record";
+import { resolveThisRecord, thisRecordCells } from "@/modules/database-model/this-record";
 import type { DatabaseData } from "@/modules/database-model/database-data";
 import { cellsFromFilters } from "@/modules/database-model/filter-cells";
 import { useRowWindow, type RowsUpdate } from "@/modules/databases/ui/row-window";
-import type { RowWindowInfo } from "@/modules/database-model/ui/page-rows";
 import type { ApplyMode } from "@/modules/database-model/record-placeholders";
 import { downloadExport } from "@/modules/import-export/ui/export-download";
 // Loads when the dialog opens (#788): neither the shell nor the database
 // view carries the icon tabs.
 const IconChoice = dynamic(() => loadView(() => import("@/modules/ui/ui/icon-choice").then((m) => ({ default: m.IconChoice }))), { ssr: false });
 // i18n-table: 1 – [German, English] pairs
-const fieldNames: Record<FieldType, [string, string]> = {
+const fieldNames = {
   text: ["Text", "Text"],
   number: ["Zahl", "Number"],
   date: ["Datum", "Date"],
@@ -395,7 +395,9 @@ const fieldNames: Record<FieldType, [string, string]> = {
   time: ["Zeiterfassung", "Time tracking"],
   sprint: ["Sprint", "Sprint"],
   aliases: ["Aliasse (andere Namen)", "Aliases (other names)"],
-};
+} satisfies Record<FieldType, [string, string]>;
+type RowCommand = Parameters<CommandRunner>[1];
+type CellValue = Row["cells"][string];
 type RowMove = {
   viewId: string;
   version: number;
@@ -474,7 +476,7 @@ type KeyLift = {
   across: boolean;
 };
 // i18n-table: 1 – [German, English] pairs
-const viewTypeNames: Record<View["type"], [string, string]> = {
+const viewTypeNames = {
   table: ["Tabelle", "Table"],
   board: ["Board", "Board"],
   calendar: ["Kalender", "Calendar"],
@@ -487,9 +489,9 @@ const viewTypeNames: Record<View["type"], [string, string]> = {
   sprint: ["Sprints", "Sprints"],
   study: ["Lernen", "Study"],
   checklist: ["Checkliste", "Checklist"],
-};
+} satisfies Record<View["type"], [string, string]>;
 // i18n-table: 1 – [German, English] pairs
-const viewTypeHints: Record<View["type"], [string, string]> = {
+const viewTypeHints = {
   table: ["Zeilen und Spalten", "Rows and columns"],
   board: ["Karten in Spalten, z. B. nach Status", "Cards in columns, e.g. by status"],
   calendar: ["Einträge an ihrem Datum", "Records on their date"],
@@ -502,7 +504,8 @@ const viewTypeHints: Record<View["type"], [string, string]> = {
   sprint: ["Backlog und Sprintplanung", "Backlog and sprint planning"],
   study: ["Karten mit Wiederholung in Abständen lernen", "Learn cards with spaced repetition"],
   checklist: ["Zum Abhaken, z. B. Einkauf oder Packliste", "To tick off, e.g. shopping or packing"],
-};
+} satisfies Record<View["type"], [string, string]>;
+const gallerySources = ["none", "document", "record", "auto"] as const;
 const computedTypes = [
   "id",
   "progress",
@@ -527,6 +530,58 @@ function revealCurrentTab(tab: HTMLButtonElement | null) {
   });
   observer.observe(strip);
   return () => observer.disconnect();
+}
+
+function isViewType(name: string): name is View["type"] {
+  return Object.hasOwn(viewTypeNames, name);
+}
+
+function isFieldType(name: string): name is FieldType {
+  return Object.hasOwn(fieldNames, name);
+}
+
+function useCurrentRow(rows: React.RefObject<Row[]>) {
+  return useCallback((id: string | null) => rows.current.find((row) => row.id === id), [rows]);
+}
+
+function commandError(error: Parameters<typeof reportError>[0]) {
+  return z.util.isObject(error) && isCellText(error.message) ? error.message : String(error);
+}
+
+function isWindowSummary(value: NonNullable<ReturnType<typeof useRowWindow>["summaries"]>[string]): value is ColumnSummary {
+  return z.util.isObject(value) && columnCalculations.some((name) => name === value.calculation)
+    && isCellNumber(value.errors) && (value.overflow === true || value.overflow === false);
+}
+
+const importedOptions = z.array(z.object({ id: z.string(), name: z.string(), options: z.array(z.string()) }));
+
+function batchAnswer(result: Awaited<ReturnType<CommandRunner>>): BatchAnswer {
+  if (!z.util.isObject(result)) return null;
+  const { imported, newOptions } = result;
+  return {
+    imported: isCellNumber(imported) ? imported : undefined,
+    newOptions: importedOptions.safeParse(newOptions).data,
+  };
+}
+
+function clearAfterSlide(el: HTMLElement, animation: ReturnType<typeof glide>) {
+  const clear = () => el.classList.remove("row-sliding");
+  if (animation) animation.finished.then(clear, clear).catch(reportError);
+  else clear();
+}
+
+function watchRowRefresh(request: ReturnType<DatabaseViewProps["onRefresh"]>, refreshed: () => void, failed: (message: string) => void) {
+  let active = true;
+  request.then(() => {
+    if (active) refreshed();
+  }).catch((error) => {
+    if (active) failed(error instanceof Error ? error.message : String(error));
+  });
+  return () => { active = false; };
+}
+
+function openHash(hash: string) {
+  location.hash = hash;
 }
 
 // Every view sets the record it sits in for its filter controls (#649); a
@@ -598,7 +653,7 @@ function DatabaseViewBody({
   data: DatabaseData;
   page: Page;
   userId: string;
-  onRefresh: () => Promise<unknown>;
+  onRefresh: Parameters<typeof useAiDatabaseStatus>[2];
   members: MemberProfile[];
   pages: Page[];
   editable: boolean;
@@ -613,7 +668,7 @@ function DatabaseViewBody({
   routeNavigation?: boolean;
   // `refresh: false` (where the caller supports it): no reload after this
   // change – the batches of a large import reload once at the end.
-  mutate: (b: Record<string, unknown>, options?: { refresh?: boolean }) => Promise<unknown>;
+  mutate: (b: RowCommand, options?: { refresh?: boolean }) => ReturnType<CommandRunner>;
   // Failures only; confirmations go to showToast().
   onError: (s: string) => void;
 }) {
@@ -646,11 +701,7 @@ function DatabaseViewBody({
   const hiddenModules = useHiddenModules();
   // Comments hidden (#794): no record section, feed counts or feed field.
   const commentsShown = !hiddenModules.includes("comments");
-  const [aiSummary, setAiSummary] = useState<AiSummaryTarget | null>(null);
-  const [aiSummaryUsed, setAiSummaryUsed] = useState(false);
-  useEffect(() => {
-    if (aiSummary) setAiSummaryUsed(true);
-  }, [aiSummary]);
+  const [aiSummary, setAiSummary] = useState<AiSummaryTarget | null>();
   // The server sends this database's rows once (as rows); relations to
   // itself and rollups read them from here.
   const related = useMemo(
@@ -661,18 +712,15 @@ function DatabaseViewBody({
   const linkableDatabases = useMemo(() => pages.filter((p) => p.kind === "database" && !p.deleted_at), [pages]);
   const linkableGroups = useDatabaseGroups(linkableDatabases, { pages });
   // A compact view's search field (#852): open from a request until it folds.
-  const [compactSearch, setCompactSearch] = useState(false);
-  useEffect(() => {
-    if (searchRequest) setCompactSearch(true);
-  }, [searchRequest]);
+  const [foldedSearch, setFoldedSearch] = useState(0);
+  const compactSearch = !!searchRequest && searchRequest !== foldedSearch;
   const [viewId, setViewId] = useState((data.database.views.find((v) => v.default) || data.database.views[0]).id),
     [query, setQuery] = useState(""),
     // Large databases: rows are drawn in steps (see MoreRows).
     [rowSteps, setRowLimit] = useState(ROW_STEP),
     [groupLimits, setGroupLimits] = useState<Record<string, number>>({}),
-    [config, setConfig] = useState(false),
     // "Ansicht konfigurieren": the section shown; every opening starts at "Allgemein".
-    [viewSection, setViewSection] = useState<"general" | "date" | "columns">("general"),
+    [viewSection, setViewSection] = useState<"general" | "date" | "columns" | null>(null),
     [filterOpen, setFilterOpen] = useState(false),
     [newField, setNewField] = useState(false),
     [newView, setNewView] = useState(false),
@@ -704,14 +752,11 @@ function DatabaseViewBody({
   const startDrag = usePointerDrag();
   const cardDrag = useRef<BoardCardDrag | null>(null),
     // A dropped card waits in its gap until the re-render with the move.
-    cardLanding = useRef<{ drag: BoardCardDrag; rows: unknown } | null>(null);
+    cardLanding = useRef<{ drag: BoardCardDrag; rows: Row[] } | null>(null);
   // The group headers and cells a record can be dropped on (after their
   // last record), filled while rendering.
+  const zones = new Map<string, DatabaseGroup>();
   const rowZones = useRef(new Map<string, DatabaseGroup>());
-  rowZones.current = new Map();
-  // Whether a save is running, as of now: a drag is refused when it starts
-  // (after the threshold), not when the button went down.
-  const busyNow = useRef({ order: false, schema: false });
   // What is being dragged over the view's background (#905).
   const [backgroundDrop, setBackgroundDrop] = useState<"page" | "files" | null>(null);
   // Records, cells, texts and dialogs keep their own drops.
@@ -734,6 +779,8 @@ function DatabaseViewBody({
     [keyLift, setKeyLift] = useState<KeyLift | null>(null);
   // A record just created opens with its title ready for typing.
   const [freshRowId, setFreshRowId] = useState<string | null>(null);
+  // The address asks for the record as a page of its own (#231, "&full=1").
+  const [fullFromUrl, setFullFromUrl] = useState(false);
   // The record last opened: its row or card takes the focus back after closing.
   const lastOpened = useRef<string | null>(null);
   // `as`: opened as chosen in the right-click menu or the record's head (#859).
@@ -756,7 +803,7 @@ function DatabaseViewBody({
       // Closing goes back to the database it was opened from – no step of
       // its own in the history; opened by a link from elsewhere, the
       // database is a new step (modules/settings-kit/history-nav.ts).
-      if (id) location.hash = hash;
+      if (id) openHash(hash);
       else leaveTo(hash);
     }
   }
@@ -772,67 +819,59 @@ function DatabaseViewBody({
   function openRecordAs(id: string, mode: RecordOpenMode) {
     if (mode === "full" && (!routeNavigation || record)) {
       setLocalRowId(null);
-      location.hash = pageLocationHash({ pageId: page.id, rowId: id, full: true });
+      openHash(pageLocationHash({ pageId: page.id, rowId: id, full: true }));
       return;
     }
     setRowId(id, undefined, undefined, mode);
   }
-  // Another field (or a new one) starts from its saved options.
-  useEffect(() => setOptionsText(null), [fieldDraft.id, newField]);
+  const { fields, views } = data.database;
+  const boardRef = useRef<HTMLDivElement | null>(null);
   const ownHash = useRef("");
   // A link to a view (#340, "&view=<id>", with "&study=1" its focus mode):
   // the view opens, a study view starts its session (DatabaseStudy). The
   // view then leaves the address, so a reload does not start it again.
-  const viewsRef = useRef(data.database.views);
-  viewsRef.current = data.database.views;
   const [studyRequest, setStudyRequest] = useState<string | null>(null);
+  const [fieldVersion, setFieldVersion] = useState(data.database.version),
+    [fieldError, setFieldError] = useState("");
   // "&properties=1" (#853, from a page's "+ Eigenschaft"): the dialog for a
   // new property where properties may be changed, else the view's settings
   // with the list of properties. The parameter then leaves the address.
-  const openPropertiesRef = useRef(() => {});
-  openPropertiesRef.current = () => {
+  function openProperties() {
     if (editable && allowFieldChanges) {
       setFieldVersion(data.database.version);
       setFieldError("");
       setFieldDraft({ id: crypto.randomUUID(), name: "", type: "text" });
       setNewField(true);
-    } else setConfig(true);
-  };
-  useEffect(() => {
-    if (!routeNavigation) return;
-    const navigate = () => {
-      const target = parsePageLocation(location.hash);
-      if (target?.pageId === page.id && target.properties) {
-        window.history.replaceState(null, "", `${location.pathname}${location.search}${pageLocationHash({ pageId: page.id })}`);
-        openPropertiesRef.current();
-      }
-      if (target?.pageId === page.id && target.viewId) {
-        const views = viewsRef.current;
-        const wanted = views.find((v) => v.id === target.viewId);
-        const shown = wanted || (target.study ? views.find((v) => v.type === "study") : undefined);
-        if (shown) setViewId(shown.id);
-        if (wanted?.type === "study" && target.study) setStudyRequest(wanted.id);
-        if (!wanted)
-          showToast({ text: t("Diese Ansicht gibt es nicht mehr – die Datenbank ist geöffnet.", "This view no longer exists – the database is open.") });
-        window.history.replaceState(null, "", `${location.pathname}${location.search}${pageLocationHash({ pageId: page.id })}`);
-      }
-      const rowId = target?.pageId === page.id ? target.rowId || null : null;
-      setLocalRowId(rowId);
-      setFullFromUrl(!!rowId && !!target?.full);
-      // Arriving by a link to a record: its card or row in the view flashes
-      // briefly where it is visible, for orientation behind the record.
-      if (rowId && location.hash !== ownHash.current)
-        requestAnimationFrame(() => {
-          const el = boardRef.current?.querySelector(`[data-row-id="${CSS.escape(rowId)}"]`);
-          const box = el?.getBoundingClientRect();
-          if (box && box.bottom > 0 && box.top < window.innerHeight) flash(el);
-        });
-      ownHash.current = "";
-    };
-    navigate();
-    window.addEventListener("hashchange", navigate);
-    return () => window.removeEventListener("hashchange", navigate);
-  }, [routeNavigation, page.id]);
+    } else setViewSection("general");
+  }
+  const readLocation = useEffectEvent(() => {
+    const target = parsePageLocation(location.hash);
+    if (target?.pageId === page.id && target.properties) {
+      window.history.replaceState(null, "", `${location.pathname}${location.search}${pageLocationHash({ pageId: page.id })}`);
+      openProperties();
+    }
+    if (target?.pageId === page.id && target.viewId) {
+      const wanted = views.find((v) => v.id === target.viewId);
+      const shown = wanted || (target.study ? views.find((v) => v.type === "study") : undefined);
+      if (shown) setViewId(shown.id);
+      if (wanted?.type === "study" && target.study) setStudyRequest(wanted.id);
+      if (!wanted)
+        showToast({ text: t("Diese Ansicht gibt es nicht mehr – die Datenbank ist geöffnet.", "This view no longer exists – the database is open.") });
+      window.history.replaceState(null, "", `${location.pathname}${location.search}${pageLocationHash({ pageId: page.id })}`);
+    }
+    const rowId = target?.pageId === page.id ? target.rowId || null : null;
+    setLocalRowId(rowId);
+    setFullFromUrl(!!rowId && !!target?.full);
+    // Arriving by a link to a record: its card or row in the view flashes
+    // briefly where it is visible, for orientation behind the record.
+    if (rowId && location.hash !== ownHash.current)
+      requestAnimationFrame(() => {
+        const el = boardRef.current?.querySelector(`[data-row-id="${CSS.escape(rowId)}"]`);
+        const box = el?.getBoundingClientRect();
+        if (box && box.bottom > 0 && box.top < window.innerHeight) flash(el);
+      });
+    ownHash.current = "";
+  });
   const [editingCell, setEditingCell] = useState<{
     rowId: string;
     fieldId: string;
@@ -869,7 +908,7 @@ function DatabaseViewBody({
   const [documentRevision, setDocumentRevision] = useState(0);
   const [bulk, setBulk] = useState<"update" | "delete" | null>(null),
     [bulkField, setBulkField] = useState(""),
-    [bulkValue, setBulkValue] = useState<unknown>(undefined),
+    [bulkValue, setBulkValue] = useState<CellValue>(undefined),
     [bulkBusy, setBulkBusy] = useState(false);
   // AI in this database: may the person use it here, the queue, fresh cells.
   // From the props or, e.g. for linked databases, from the workspace's AI context.
@@ -908,9 +947,6 @@ function DatabaseViewBody({
   } | null>(null);
   // Renamed or merged options waiting for "take the records along?".
   const [optionConfirm, setOptionConfirm] = useState<OptionRename[] | null>(null);
-  useEffect(() => {
-    if (!newField) setOptionConfirm(null);
-  }, [newField]);
   const fieldForm = useRef<HTMLFormElement>(null),
     carryRenames = useRef<boolean | undefined>(undefined);
   // Saves the property again with the panel's answer.
@@ -918,8 +954,6 @@ function DatabaseViewBody({
     carryRenames.current = carry;
     fieldForm.current?.requestSubmit();
   }
-  const [fieldVersion, setFieldVersion] = useState(data.database.version),
-    [fieldError, setFieldError] = useState("");
   const [relationTarget, setRelationTarget] = useState<{
     id: string;
     version?: number;
@@ -948,8 +982,6 @@ function DatabaseViewBody({
     : recordLayout.open === "full"
       ? t("Neues Dokument", "New document")
       : t("Neuer Eintrag", "New entry");
-  // The address asks for the record as a page of its own (#231, "&full=1").
-  const [fullFromUrl, setFullFromUrl] = useState(false);
   const [showEmpty, setShowEmpty] = useState(false),
     // The recurrence or repeating task added from the date's panel (#521):
     // its row shows for this record, `open` with its controls opened.
@@ -964,25 +996,27 @@ function DatabaseViewBody({
   // across the whole width (issue #25).
   const recordModeOf = useOpenMode();
   const rowReading = (row: { id: string }) => recordModeOf({ id: row.id, spaceId: page.space_id }) === "read";
-  const [recordWide, setRecordWide] = useState(false),
+  const [recordWide, setRecordWide] = useState(() => {
+    try {
+      return localStorage.getItem("flowplan-record-wide") === "1";
+    } catch {
+      return false;
+    }
+  }),
     [markdownFiles, setMarkdownFiles] = useState<File[] | null>(null),
     [sheetFile, setSheetFile] = useState<File | null>(null),
     [importing, setImporting] = useState<{ rows: Record<string, string>[]; columns: string[]; truncated?: boolean } | null>(null);
-  useEffect(() => {
-    try {
-      setRecordWide(localStorage.getItem("flowplan-record-wide") === "1");
-    } catch {}
-  }, []);
   const toggleRecordReading = (row: { id: string }) =>
     setPageModeOverride(row.id, rowReading(row) ? "edit" : "read");
-  const toggleRecordWide = () =>
-    setRecordWide((wide) => {
-      try {
-        if (wide) localStorage.removeItem("flowplan-record-wide");
-        else localStorage.setItem("flowplan-record-wide", "1");
-      } catch {}
-      return !wide;
-    });
+  const toggleRecordWide = () => {
+    setRecordWide(!recordWide);
+    try {
+      if (recordWide) localStorage.removeItem("flowplan-record-wide");
+      else localStorage.setItem("flowplan-record-wide", "1");
+    } catch (error) {
+      reportError(error, { toast: true });
+    }
+  };
   // "Seiten in voller Breite anzeigen" (#257): every record as a page at
   // full width for this person; the switch then shows as on and locked.
   const allWide = useFullWidthPages();
@@ -994,8 +1028,7 @@ function DatabaseViewBody({
   // below waits until it is dropped (#777).
   const rowDragging = useRef(false);
   // Moved records glide to their new place (see the FLIP effect below).
-  const boardRef = useRef<HTMLDivElement | null>(null),
-    cardPositions = useRef(new Map<string, { x: number; y: number }>()),
+  const cardPositions = useRef(new Map<string, { x: number; y: number }>()),
     cardWidth = useRef(0),
     cardView = useRef(""),
     lastMove = useRef(0),
@@ -1030,28 +1063,35 @@ function DatabaseViewBody({
     }
     setImporting(result);
   }
-  useEffect(() => {
-    const handed = takeDatabaseImport(page.id);
-    if (handed) void readCsvImport(handed);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [page.id]);
-  // The database as it is now, for "Undo" after it changed (#242).
-  const databaseRef = useRef(data.database);
-  databaseRef.current = data.database;
-  const view =
-      data.database.views.find((v) => v.id === viewId) ||
-      data.database.views[0],
-    fields = data.database.fields,
-    orderedFields = [...fields].sort((a, b) => {
-      const order = view.fieldOrder || fields.map((f) => f.id);
-      return (
-        (order.includes(a.id) ? order.indexOf(a.id) : 999) -
-        (order.includes(b.id) ? order.indexOf(b.id) : 999)
-      );
-    }),
-    // The title stays shown (#710), also in views stored with it hidden.
-    hiddenFields = viewHiddenFields(view, fields),
-    visibleFields = orderedFields.filter((f) => !hiddenFields.includes(f.id));
+  const importPage = useRef<string | null>(null);
+  const readPendingCsv = useEffectEvent((pageId: string) => {
+    if (importPage.current === pageId) return;
+    importPage.current = pageId;
+    const handed = takeDatabaseImport(pageId);
+    if (handed) readCsvImport(handed).catch(reportError);
+  });
+  useSubscription(() => {
+    const followHash = () => readLocation();
+    if (routeNavigation) {
+      followHash();
+      window.addEventListener("hashchange", followHash);
+    }
+    readPendingCsv(page.id);
+    return () => {
+      if (routeNavigation) window.removeEventListener("hashchange", followHash);
+    };
+  }, [routeNavigation, page.id]);
+  const view = views.find((v) => v.id === viewId) || views[0];
+  const orderedFields = useMemo(() => {
+    const order = view.fieldOrder || fields.map((f) => f.id);
+    return [...fields].sort((a, b) =>
+      (order.includes(a.id) ? order.indexOf(a.id) : 999) -
+      (order.includes(b.id) ? order.indexOf(b.id) : 999),
+    );
+  }, [fields, view.fieldOrder]);
+  // The title stays shown (#710), also in views stored with it hidden.
+  const hiddenFields = useMemo(() => viewHiddenFields(view, fields), [view, fields]);
+  const visibleFields = orderedFields.filter((f) => !hiddenFields.includes(f.id));
   // How records open: as chosen in the right-click menu ("In der Mitte /
   // Daneben / Ganz öffnen", #859) or in the open record's head, until it
   // closes; else the person's "Seiten öffnen" (modules/database-model/page-open-pref.ts) – its
@@ -1065,9 +1105,6 @@ function DatabaseViewBody({
     { id: "date", label: t("Datum", "Date"), icon: CalendarBlank },
     { id: "columns", label: t("Spalten", "Columns"), icon: Columns },
   ];
-  useEffect(() => {
-    if (config) setViewSection("general");
-  }, [config]);
   const viewRecordMode = recordOpenAs ?? recordOpenFor(pageOpenChoice, viewRecordOpenMode(view, recordLayout));
   // "Zellen umbrechen" (#638): the table's cells show their whole content
   // (app/globals.css .wrap-cells caps each at ten lines).
@@ -1136,18 +1173,23 @@ function DatabaseViewBody({
   // Computed cells, search texts and sort ranks kept between searches
   // (modules/database-model/database.ts QueryCache).
   const [queryCache] = useState(createQueryCache);
-  useEffect(
-    () => setSelection(new Map()),
-    [view.id, appliedQuery, JSON.stringify(effectiveFilterGroup(view))],
-  );
+  const filterKey = JSON.stringify(effectiveFilterGroup(view));
+  const [selectionFor, setSelectionFor] = useState({ view: view.id, appliedQuery, filterKey });
+  if (selectionFor.view !== view.id || selectionFor.appliedQuery !== appliedQuery || selectionFor.filterKey !== filterKey) {
+    setSelectionFor({ view: view.id, appliedQuery, filterKey });
+    setSelection(new Map());
+  }
   // The next placeholder of this database has the shape of this view.
-  useEffect(() => rememberViewShape(page.id, view.type), [page.id, view.type]);
+  useLayoutSync(() => {
+    const pageId = boardRef.current?.dataset.databasePage;
+    if (pageId === page.id) rememberViewType(pageId, view.type);
+  }, [page.id, view.type]);
   const activeFilterCount = filterCount(effectiveFilterGroup(view));
   // In a window, "select all" may hold records not loaded: as id and version.
   const selectionRows = data.rowsPaged
     ? (() => {
         const byId = new Map(data.rows.map((r) => [r.id, r]));
-        return [...selection].map(([rid, version]) => byId.get(rid) ?? ({ id: rid, version, cells: {} } as Row));
+        return [...selection].map(([rid, version]) => byId.get(rid) ?? { id: rid, version, cells: {} });
       })()
     : data.rows.filter((r) => selection.has(r.id));
   // Bulk actions run all or nothing on the server, up to ROWS_BULK_MAX
@@ -1205,7 +1247,7 @@ function DatabaseViewBody({
             t("Wieder öffnen", "Mark as open"),
           );
     if (!asked) return;
-    const online = typeof navigator === "undefined" || navigator.onLine !== false;
+    const online = globalThis.navigator?.onLine !== false;
     const commands = checklistBulkCommands(kind, list, rule, { editable, readOnlyFields: data.readOnlyFields, online });
     const since = toastSerial();
     let ok = true;
@@ -1258,7 +1300,7 @@ function DatabaseViewBody({
         id: r.id,
         version: selection.get(r.id),
       })),
-      ...(operation === "update" ? { cells: { [bulkField]: bulkValue } } : {}),
+      ...(operation === "update" && { cells: { [bulkField]: bulkValue } }),
     });
     setBulkBusy(false);
     if (result) {
@@ -1275,10 +1317,12 @@ function DatabaseViewBody({
         });
     }
   }
-  useEffect(() => {
+  const [limitsFor, setLimitsFor] = useState({ viewId, appliedQuery });
+  if (limitsFor.viewId !== viewId || limitsFor.appliedQuery !== appliedQuery) {
+    setLimitsFor({ viewId, appliedQuery });
     setRowLimit(ROW_STEP);
     setGroupLimits({});
-  }, [viewId, appliedQuery]);
+  }
   const filterNow = useFilterClock(
     hasRelativeFilters(effectiveFilterGroup(view)) ||
       hasClockFormulas(fields, data.relatedSchemas),
@@ -1336,8 +1380,7 @@ function DatabaseViewBody({
   );
   // (Outside a large database's window: loaded on its own.)
   const selected = data.rows.find((r) => r.id === rowId) ?? paging.extra ?? undefined;
-  const rowIdNow = useRef(rowId);
-  rowIdNow.current = rowId;
+  const rowIdNow = useLiveRef(rowId);
   // Records whose creation the server has not answered yet (#608, createRow):
   // "template" while a record template fills them in there.
   const [creatingRows, setCreatingRows] = useState<Map<string, "blank" | "template">>(() => new Map());
@@ -1345,61 +1388,60 @@ function DatabaseViewBody({
   // While a record is docked: ↑/↓ open the one before or after it in the
   // view's order (as shown), and its row, card or bar is marked.
   const dockedId = docked && selected ? selected.id : null;
-  const openRow = useRef(setRowId);
-  openRow.current = setRowId;
-  useEffect(() => {
+  useEventListener(dockedId ? globalThis.document : null, "keydown", (e) => {
     if (!dockedId) return;
-    const key = (e: KeyboardEvent) => {
-      if ((e.key !== "ArrowDown" && e.key !== "ArrowUp") || e.defaultPrevented || e.altKey || e.metaKey || e.ctrlKey || e.shiftKey) return;
-      const target = e.target as Element | null;
-      if (target?.closest?.("input, textarea, select, [contenteditable=true], [role=listbox], [role=menu], .modal") || document.querySelector('[aria-modal="true"]')) return;
-      const root = boardRef.current;
-      const ids = [...(root?.querySelectorAll<HTMLElement>("[data-row-id]") || [])].map((el) => el.dataset.rowId || "");
-      const next = neighbourRecord(ids, dockedId, e.key === "ArrowDown" ? 1 : -1);
-      if (!next) return;
-      e.preventDefault();
-      openRow.current(next);
-      root?.querySelector(`[data-row-id="${CSS.escape(next)}"]`)?.scrollIntoView({ block: "nearest", inline: "nearest" });
-    };
-    document.addEventListener("keydown", key);
-    return () => document.removeEventListener("keydown", key);
-  }, [dockedId]);
-  useEffect(() => {
+    if ((e.key !== "ArrowDown" && e.key !== "ArrowUp") || e.defaultPrevented || e.altKey || e.metaKey || e.ctrlKey || e.shiftKey) return;
+    const target = e.target;
+    if ((target instanceof Element && target.closest("input, textarea, select, [contenteditable=true], [role=listbox], [role=menu], .modal")) || document.querySelector('[aria-modal="true"]')) return;
     const root = boardRef.current;
+    const ids = [...(root?.querySelectorAll<HTMLElement>("[data-row-id]") || [])].map((el) => el.dataset.rowId || "");
+    const next = neighbourRecord(ids, dockedId, e.key === "ArrowDown" ? 1 : -1);
+    if (!next) return;
+    e.preventDefault();
+    setRowId(next);
+    root?.querySelector(`[data-row-id="${CSS.escape(next)}"]`)?.scrollIntoView({ block: "nearest", inline: "nearest" });
+  });
+  // The database as it is now, for "Undo" after it changed (#242).
+  const databaseRef = useRef(data.database);
+  const rowsNow = useRef(data.rows);
+  const currentRow = useCurrentRow(rowsNow);
+  const versionNow = useRef(data.database.version);
+  function attachBoard(root: HTMLDivElement | null) {
+    boardRef.current = root;
     if (!root) return;
+    rowZones.current = zones;
+    rowsNow.current = data.rows;
+    versionNow.current = data.database.version;
+    databaseRef.current = data.database;
     for (const el of root.querySelectorAll<HTMLElement>("[data-docked]")) if (el.dataset.rowId !== dockedId) delete el.dataset.docked;
     if (dockedId) for (const el of root.querySelectorAll<HTMLElement>(`[data-row-id="${CSS.escape(dockedId)}"]`)) el.dataset.docked = "";
-  });
+  }
   // A related record on top of another view (#192): it closes with its
   // dialog (or once it is gone: deleted, moved, turned into a page).
   const recordGone = !!record && !selected;
-  const recordRef = useRef(record);
-  recordRef.current = record;
-  useEffect(() => {
-    if (recordGone) recordRef.current?.onClose();
-  }, [recordGone]);
+  const closeGoneRecord = useEffectEvent(() => record?.onClose());
   // Records of other databases from relation cells open on top (#192).
   const relatedRecord = useRelatedRecord();
   const selectedEditable = editable && selected?.role !== "viewer";
   // Open for reading: the text without editing, handles or block menus.
   const readingRecord = !!selected && selectedEditable && rowReading(selected);
-  const toggleReadingRef = useRef<() => void>(() => {});
-  toggleReadingRef.current = () => {
+  const toggleReading = useEffectEvent(() => {
     if (selected && selectedEditable) toggleRecordReading(selected);
-  };
-  useEffect(() => {
-    if (!selected) return;
+  });
+  useSubscription(() => {
+    if (recordGone) closeGoneRecord();
+    if (!selected) return () => {};
     // ⌘⌥E as for pages; caught before the page's own shortcut.
     const key = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.altKey && !e.shiftKey && e.code === "KeyE") {
         e.preventDefault();
         e.stopImmediatePropagation();
-        toggleReadingRef.current();
+        toggleReading();
       }
     };
     window.addEventListener("keydown", key, true);
     return () => window.removeEventListener("keydown", key, true);
-  }, [selected]);
+  }, [selected, recordGone]);
   // The open record for the workspace (#231): its breadcrumb and, as a
   // page, the page around it. Before painting, so the database's title
   // never flashes above a record page.
@@ -1420,28 +1462,32 @@ function DatabaseViewBody({
     cellLabel(f, row.cells[f.id], { fields, members, related, sprints: data.database.settings?.sprints, files: data.files, t });
   // A title of another type than text (#529) reads as in the table.
   const recordTitle = selected ? recordTitleText(selected) || t("Ohne Titel", "Untitled") : "";
-  const reportRecord = useRef(onRecordView);
-  reportRecord.current = onRecordView;
-  useLayoutEffect(() => {
-    reportRecord.current?.(selected && !record ? { rowId: selected.id, title: recordTitle, icon: selected.icon || "", full: pageRecord } : null);
-  }, [selected?.id, selected?.icon, recordTitle, pageRecord, record]);
-  useLayoutEffect(() => () => reportRecord.current?.(null), []);
+  const reportRecord = useLiveRef(onRecordView);
+  const clearRecord = useEffectEvent(() => onRecordView?.(null));
+  const selectedId = selected?.id, selectedIcon = selected?.icon;
+  useLayoutSync(() => {
+    reportRecord.current?.(selectedId && !record ? { rowId: selectedId, title: recordTitle, icon: selectedIcon || "", full: pageRecord } : null);
+  }, [selectedId, selectedIcon, recordTitle, pageRecord, record, reportRecord]);
+  useLayoutSync(() => {
+    if (!boardRef.current) return;
+    return () => clearRecord();
+  }, []);
   // A record page starts at its top; back on the database, the view is
   // where it was.
   const viewScroll = useRef(0);
-  useLayoutEffect(() => {
+  useLayoutSync(() => {
     const scroller = boardRef.current?.closest<HTMLElement>(".main-scroll");
     if (!scroller) return;
-    if (pageRecord) {
+    if (pageRecord && selectedId) {
       scroller.scrollTop = 0;
       return;
     }
     const top = viewScroll.current;
     if (top) scroller.scrollTop = top;
-    const keep = () => void (viewScroll.current = scroller.scrollTop);
+    const keep = () => { viewScroll.current = scroller.scrollTop; };
     scroller.addEventListener("scroll", keep, { passive: true });
     return () => scroller.removeEventListener("scroll", keep);
-  }, [pageRecord, selected?.id]);
+  }, [pageRecord, selectedId]);
   // Subtasks: the parent property and, in tables, the tree.
   const subtaskParent = parentField(fields);
   const treeParent = view.type === "table" && view.tree ? subtaskParent : undefined;
@@ -1491,7 +1537,7 @@ function DatabaseViewBody({
               e.preventDefault();
               if (record) return record.onOpenInDatabase(true);
               if (!routeNavigation) setLocalRowId(null);
-              location.hash = pageHash;
+              openHash(pageHash);
             }}
           >
             <ArrowsOut size={17} />
@@ -1662,7 +1708,7 @@ function DatabaseViewBody({
         icon: <Star size={22} weight={starred ? "fill" : "regular"} />,
         label: starred ? t("Favorit", "Favourite") : t("Zu Favoriten", "Add to favourites"),
         active: starred,
-        run: () => void act({ action: "favorite.row", rowId: row.id, value: !starred }),
+        run: () => act({ action: "favorite.row", rowId: row.id, value: !starred }).catch(reportError),
       },
       {
         id: "link",
@@ -1689,7 +1735,7 @@ function DatabaseViewBody({
         run: () => {
           if (record) return record.onOpenInDatabase(true);
           if (!routeNavigation) setLocalRowId(null);
-          location.hash = pageHash;
+          openHash(pageHash);
         },
       },
       ...(changes
@@ -1779,7 +1825,7 @@ function DatabaseViewBody({
                   run: () => {
                     // Gone at once; "Rückgängig" in the toast brings it back.
                     setRowId(null);
-                    void act({ action: "row.delete", rowId: row.id });
+                    act({ action: "row.delete", rowId: row.id }).catch(reportError);
                   },
                 }
               : null
@@ -1844,20 +1890,27 @@ function DatabaseViewBody({
   // open page is fetched at most every few seconds
   // (modules/ui/ui/use-workspace-signals.ts). Ask once at once; only a record
   // still missing then is gone.
+  const missingRow = selected ? null : rowId;
   const [rowAskedFor, setRowAskedFor] = useState<string | null>(null);
-  const rowAsking = useRef<string | null>(null);
-  useEffect(() => {
-    if (!rowId || selected) return;
-    if (rowAsking.current !== rowId) {
-      rowAsking.current = rowId;
-      void onRefresh()
-        .catch(() => {})
-        .finally(() => setRowAskedFor(rowId));
-      return;
+  if (rowAskedFor && rowAskedFor !== missingRow) setRowAskedFor(null);
+  const rowAsking = useRef<{ id: string; request: ReturnType<DatabaseViewProps["onRefresh"]> } | null>(null);
+  const refreshMissingRow = useEffectEvent(onRefresh);
+  const reportRowError = useEffectEvent((message?: string) => {
+    onError(message ?? t("Dieser Datensatz ist nicht mehr verfügbar.", "This record is no longer available."));
+  });
+  useSubscription(() => {
+    if (!missingRow) {
+      rowAsking.current = null;
+      return () => {};
     }
-    if (rowAskedFor === rowId)
-      onError(t("Dieser Datensatz ist nicht mehr verfügbar.", "This record is no longer available."));
-  }, [rowId, selected, rowAskedFor, onError, onRefresh]);
+    if (rowAskedFor === missingRow) {
+      reportRowError();
+      return () => {};
+    }
+    if (rowAsking.current?.id !== missingRow)
+      rowAsking.current = { id: missingRow, request: refreshMissingRow() };
+    return watchRowRefresh(rowAsking.current.request, () => setRowAskedFor(missingRow), reportRowError);
+  }, [missingRow, rowAskedFor]);
   // A checklist ticks the database's done property (#1050); the view type is
   // offered only when there is one.
   const checklistRuleNow = checklistRule(fields, data.database.settings);
@@ -1869,7 +1922,7 @@ function DatabaseViewBody({
   // colour (#1014, "Spalten einfärben", on unless the view turns it off);
   // "no value" and columns without colours stay neutral.
   const tintColumns = view.type === "board" && view.tintColumns !== false;
-  function columnClass(g: { value: unknown; missing?: boolean; label: string }) {
+  function columnClass(g: { value: CellValue; missing?: boolean; label: string }) {
     if (!tintColumns || g.missing) return "";
     const color = columnTint(groupField, g.value === null ? null : g.label, (name) => tagByName(tagOptions.tags, name).color);
     return color ? ` column-tinted opt-${color}` : "";
@@ -1931,7 +1984,7 @@ function DatabaseViewBody({
   // The title first, then the view's order: the properties of the cards.
   const phoneFields = useMemo(
     () => (phoneCards ? phoneCardFields(view, [fields[0], ...orderedFields.filter((f) => f.id !== fields[0]?.id)], hiddenFields, shown, data.database.settings) : []),
-    [phoneCards, view, fields, shown, data.database.settings],
+    [phoneCards, view, fields, orderedFields, hiddenFields, shown, data.database.settings],
   );
   const phoneFolds = usePhoneGroupFolds(page.id, view.id, data.feedFolds, collapsed);
   // A record opened from the cards fills the screen: "3 von 24", and a
@@ -2049,11 +2102,11 @@ function DatabaseViewBody({
       onProgress: progress,
       signal,
       send: async (batch) =>
-        (await rowChange({ action: "rows.import", ...batch, timeZone, ...(ticket ? { ticketFloor: ticket.floor } : {}) }, (sent) => mutate({ pageId: page.id, ...sent }, { refresh: false }))) as BatchAnswer,
+        batchAnswer(await rowChange({ action: "rows.import", ...batch, timeZone, ...(!!ticket && { ticketFloor: ticket.floor }) }, (sent) => mutate({ pageId: page.id, ...sent }, { refresh: false }))),
     });
     const count = (n: number) => n.toLocaleString(LOCALE_TAG);
     if (outcome.failed && !outcome.imported) throw new Error(outcome.failed.message);
-    if (outcome.imported) await onRefresh().catch(() => {});
+    if (outcome.imported) await onRefresh().catch((error) => reportError(error, { toast: true }));
     if (outcome.failed) {
       const { from, to, message } = outcome.failed;
       onError(
@@ -2090,7 +2143,7 @@ function DatabaseViewBody({
     const copy = selectionClipboard();
     if (!copy) return;
     try {
-      if (typeof ClipboardItem !== "undefined" && navigator.clipboard?.write)
+      if (globalThis.ClipboardItem !== undefined && navigator.clipboard?.write)
         await navigator.clipboard.write([
           new ClipboardItem({
             "text/plain": new Blob([copy.text], { type: "text/plain" }),
@@ -2105,36 +2158,27 @@ function DatabaseViewBody({
   }
   // ⌘C / Ctrl+C (and Edit › Copy) with selected records and nothing else to
   // copy: no text selected, the focus not in a field or editable cell.
-  const selectionCopy = useRef(selectionClipboard);
-  selectionCopy.current = selectionClipboard;
-  const copiedText = useRef(copiedMessage);
-  copiedText.current = copiedMessage;
   const copyEnabled = editable && view.type === "table" && selection.size > 0;
-  useEffect(() => {
-    if (!copyEnabled) return;
-    const copy = (e: ClipboardEvent) => {
-      if (e.defaultPrevented || !e.clipboardData) return;
-      const active = document.activeElement as HTMLElement | null;
-      // A ticked checkbox keeps the focus: that still copies the records.
-      const textInput =
-        active instanceof HTMLInputElement &&
-        !["checkbox", "radio", "button", "submit", "reset", "range", "color", "file"].includes(active.type);
-      if (
-        textInput ||
-        active?.closest("textarea, select, [contenteditable]:not([contenteditable='false']), [role='dialog']") ||
-        (window.getSelection()?.toString() || "") !== ""
-      )
-        return;
-      const result = selectionCopy.current();
-      if (!result) return;
-      e.preventDefault();
-      e.clipboardData.setData("text/plain", result.text);
-      e.clipboardData.setData("text/html", result.html);
-      showToast({ text: copiedText.current(result.count) });
-    };
-    document.addEventListener("copy", copy);
-    return () => document.removeEventListener("copy", copy);
-  }, [copyEnabled]);
+  useEventListener(copyEnabled ? globalThis.document : null, "copy", (e) => {
+    if (!copyEnabled || e.defaultPrevented || !e.clipboardData) return;
+    const active = document.activeElement;
+    // A ticked checkbox keeps the focus: that still copies the records.
+    const textInput =
+      active instanceof HTMLInputElement &&
+      !["checkbox", "radio", "button", "submit", "reset", "range", "color", "file"].includes(active.type);
+    if (
+      textInput ||
+      active?.closest("textarea, select, [contenteditable]:not([contenteditable='false']), [role='dialog']") ||
+      (window.getSelection()?.toString() || "") !== ""
+    )
+      return;
+    const result = selectionClipboard();
+    if (!result) return;
+    e.preventDefault();
+    e.clipboardData.setData("text/plain", result.text);
+    e.clipboardData.setData("text/html", result.html);
+    showToast({ text: copiedMessage(result.count) });
+  });
   const selectableRows = grouped
     ? [
         ...new Map(
@@ -2162,9 +2206,9 @@ function DatabaseViewBody({
       b = splitNestedKey(to);
     return {
       group: { from: a.group, to: b.group },
-      ...(a.subgroup !== undefined && b.subgroup !== undefined
-        ? { subgroup: { from: a.subgroup, to: b.subgroup } }
-        : {}),
+      ...(a.subgroup !== undefined && b.subgroup !== undefined && {
+        subgroup: { from: a.subgroup, to: b.subgroup },
+      }),
     };
   }
   function rowsOfGroup(key: string) {
@@ -2201,42 +2245,40 @@ function DatabaseViewBody({
     data.relatedSchemas?.[fieldDraft.relationPage]?.find(
       (f) => f.id === inverseField,
     )?.name;
-  useEffect(() => {
-    if (
-      !newField ||
-      fieldDraft.type !== "relation" ||
-      !fieldDraft.relationPage
-    ) {
-      setRelationTarget(undefined);
-      return;
+  const targetId = newField && fieldDraft.type === "relation" ? fieldDraft.relationPage : undefined;
+  const loadTarget = useCallback(async (signal: AbortSignal) => {
+    if (!targetId) return;
+    try {
+      const target = await api<{ database: Database; page: Page; role: string }>(`/api/pages/${targetId}`, undefined, {}, signal);
+      return { id: targetId, target };
+    } catch (error) {
+      return { id: targetId, error: commandError(error) };
     }
-    let active = true;
-    const targetId = fieldDraft.relationPage;
-    setRelationTarget({ id: targetId });
-    api<{ database: Database; page: Page; role: string }>(
-      `/api/pages/${targetId}`,
-    )
-      .then((target) => {
-        if (active)
-          setRelationTarget({
-            id: targetId,
-            version: target.database.version,
-            error:
-              target.role === "viewer"
-                ? t("Für Rückrelationen brauchst du Bearbeitungsrechte auf beide Datenbanken.", "Two-way relations need edit rights on both databases.")
-                : target.page.locked
-                  ? t("Die verknüpfte Datenbank ist gesperrt.", "The linked database is locked.")
-                  : undefined,
-          });
-      })
-      .catch((error) => {
-        if (active)
-          setRelationTarget({ id: targetId, error: (error as Error).message });
+  }, [targetId]);
+  useAbortableTask(loadTarget, {
+    onStart: () => setRelationTarget(targetId ? { id: targetId } : undefined),
+    onSuccess: (loaded) => {
+      if (!loaded || loaded.id !== targetId) return;
+      if ("error" in loaded) {
+        setRelationTarget({ id: loaded.id, error: loaded.error });
+        return;
+      }
+      const { id, target } = loaded;
+      setRelationTarget({
+        id,
+        version: target.database.version,
+        error:
+          target.role === "viewer"
+            ? t("Für Rückrelationen brauchst du Bearbeitungsrechte auf beide Datenbanken.", "Two-way relations need edit rights on both databases.")
+            : target.page.locked
+              ? t("Die verknüpfte Datenbank ist gesperrt.", "The linked database is locked.")
+              : undefined,
       });
-    return () => {
-      active = false;
-    };
-  }, [newField, fieldDraft.type, fieldDraft.relationPage]);
+    },
+    onError: (error) => {
+      if (targetId) setRelationTarget({ id: targetId, error: error.message });
+    },
+  });
   // "Vorhandene Nummern übernehmen?" (#1087): a text or number property
   // that becomes the ticket number, with the preview of its values.
   const [takeover, setTakeover] = useState<TakeoverChoice>({ keep: true, keepOld: true });
@@ -2244,9 +2286,14 @@ function DatabaseViewBody({
   const converting =
     newField && editable && allowFieldChanges && !!storedField && fieldDraft.type === "id" && ["text", "number"].includes(storedField.type) && fields[0]?.id !== storedField.id;
   const takeoverAnswer = useTicketPreview(page.id, converting ? { fieldId: storedField!.id } : null);
-  useEffect(() => {
+  const draftId = newField ? fieldDraft.id : null;
+  const [editingField, setEditingField] = useState(draftId);
+  if (editingField !== draftId) {
+    setEditingField(draftId);
+    setOptionsText(null);
+    setOptionConfirm(null);
     setTakeover({ keep: true, keepOld: true });
-  }, [newField, fieldDraft.id]);
+  }
   const relationReady =
     relationTarget?.id === fieldDraft.relationPage &&
     !!relationTarget?.version &&
@@ -2259,7 +2306,7 @@ function DatabaseViewBody({
   // change the record and the time property, like the record's timer.
   const timerButton = (r: Row, title: string) =>
     timerField && timerButtonShown({ editable, locked: !!page.locked, rowRole: r.role, readOnlyFields: data.readOnlyFields, fieldId: timerField.id }) ? (
-      <RowTimerButton pageId={page.id} rowId={r.id} fieldId={timerField.id} title={title} running={runningTimer} onChanged={() => void onRefresh().catch(() => {})} onError={onError} />
+      <RowTimerButton pageId={page.id} rowId={r.id} fieldId={timerField.id} title={title} running={runningTimer} onChanged={() => onRefresh().catch(reportError)} onError={onError} />
     ) : null;
   const lockedTitle = (f: Field, r?: Row) =>
     lockedFields.has(f.id)
@@ -2269,56 +2316,53 @@ function DatabaseViewBody({
         : undefined;
   // Also properties of contacts the LDAP directory keeps (modules/contacts/contacts.ts).
   const fieldLocked = (r: Row, f: Field) => lockedFields.has(f.id) || contactLocked(data.contacts, r.id, f.id);
+  // The database's version once this person's last change of the schema
+  // is saved (see updateSchema).
+  const expectedVersion = useRef(0);
   // Changes of one record go through one path (modules/databases/row-queue.ts): one after
   // the other, each with the newest version known – the server's answer to
   // the previous change, not only the reloaded data, which may arrive later
   // (#104). A change of properties also says which values it was made on,
   // so a newer version that changed only other properties does not refuse it.
-  const rowsNow = useRef(data.rows);
-  rowsNow.current = data.rows;
-  // The database's version as last loaded: a drag ends in a later render
-  // than it began (its own previous move may have been saved meanwhile).
-  const versionNow = useRef(data.database.version);
-  versionNow.current = data.database.version;
-  // The database's version once this person's last change of the schema
-  // is saved (see updateSchema).
-  const expectedVersion = useRef(0);
-  const rowChange = <T,>(b: Record<string, unknown>, send: (body: Record<string, unknown>) => Promise<T>) => {
-    const rowId = typeof b.rowId === "string" ? b.rowId : null;
-    const shown = () => rowsNow.current.find((r) => r.id === rowId)?.version;
-    const withBase =
-      b.action === "row.update" && rowId && b.cells && typeof b.cells === "object" && b.base === undefined
-        ? { ...b, base: patchBase(rowsNow.current.find((r) => r.id === rowId)?.cells, b.cells as Record<string, unknown>) }
-        : b;
-    return rowChanges.run(withBase, shown, send);
+  const rowChange = <T,>(b: RowCommand, send: (body: RowCommand) => Promise<T>) => {
+    const rowId = isCellText(b.rowId) ? b.rowId : null;
+    const shown = () => currentRow(rowId)?.version;
+    if (b.action === "row.update" && rowId && b.base === undefined && (z.util.isObject(b.cells) || Array.isArray(b.cells))) {
+      const cells = currentRow(rowId)?.cells;
+      const base = Array.isArray(b.cells)
+        ? Object.fromEntries(Object.keys(b.cells).map((key) => [key, cells?.[key] ?? null]))
+        : patchBase(cells, b.cells);
+      return rowChanges.run({ ...b, base }, shown, send);
+    }
+    return rowChanges.run(b, shown, send);
   };
-  const sendCommand = (sent: Record<string, unknown>) => {
+  const sendCommand = (sent: RowCommand) => {
     // The action's Idempotency-Key stays with it (modules/platform/idempotency-key.ts).
     const key = idempotencyKeyOf(sent);
     const body = { pageId: page.id, ...sent };
     return mutate(key ? keyed(body, key) : body);
   };
-  const act = async (b: Record<string, unknown>) => {
+  const act = async (b: RowCommand) => {
     try {
       return await rowChange(b, sendCommand);
     } catch (e) {
-      onError((e as Error).message);
+      onError(commandError(e));
       return null;
     }
   };
   // "Termin entfernen" in a record's context menu in a timeline or calendar
   // (#970): both date properties of the view emptied, with the rights
   // their change needs; the workspace offers "Rückgängig" (modules/app-shell/undo.ts).
-  const unschedulable = (rowId: string) => {
+  const unscheduleCommand = (rowId: string) => {
     if (!editable || (view.type !== "timeline" && view.type !== "calendar")) return null;
     const row = data.rows.find((r) => r.id === rowId);
     const { start, end, invalidEnd } = scheduleFields(fields, view);
     const locked = new Set(data.readOnlyFields || []);
     if (!row || !start || invalidEnd || row.role === "viewer" || locked.has(start.id) || (end && locked.has(end.id))) return null;
-    if (![start, end].some((f) => !!f && typeof row.cells[f.id] === "string" && row.cells[f.id] !== "")) return null;
-    return () =>
-      void act({ action: "row.schedule", viewId: view.id, version: data.database.version, rowId, rowVersion: row.version, change: { operation: "clear" } });
+    if (![start, end].some((f) => !!f && isCellText(row.cells[f.id]) && row.cells[f.id] !== "")) return null;
+    return { action: "row.schedule", viewId: view.id, version: data.database.version, rowId, rowVersion: row.version, change: { operation: "clear" } };
   };
+  const unschedule = recordMenu?.rowIds.length === 1 ? unscheduleCommand(recordMenu.rowIds[0]) : null;
   async function updateSchema(
     nextFields: Field[] = fields,
     nextViews: View[] = data.database.views,
@@ -2330,7 +2374,7 @@ function DatabaseViewBody({
     },
     version = data.database.version,
     optionRenames?: OptionRename[],
-    extra?: Record<string, unknown>,
+    extra?: RowCommand,
   ) {
     setSchemaBusy(true);
     // Sent: the views shown carry it at once (modules/app-shell/optimistic-commands.ts),
@@ -2344,7 +2388,7 @@ function DatabaseViewBody({
         fields: nextFields,
         views: nextViews,
         relation,
-        ...(optionRenames?.length ? { optionRenames } : {}),
+        ...(!!optionRenames?.length && { optionRenames }),
         ...extra,
       });
       if (!result) expectedVersion.current = 0;
@@ -2353,7 +2397,6 @@ function DatabaseViewBody({
       setSchemaBusy(false);
     }
   }
-  const views = data.database.views;
   const viewTabs = visibleViewTabs(views, view.id);
   function renameView(id: string, name: string) {
     return updateSchema(fields, views.map((v) => (v.id === id ? { ...v, name } : v)));
@@ -2414,23 +2457,23 @@ function DatabaseViewBody({
   // behind a proxy, #445), it goes once more with the current ones. The
   // server still refuses it when the record left its group or the target
   // moved meanwhile, so nobody's concurrent change is overwritten.
-  async function sendMove(b: Record<string, unknown> & RowMove) {
-    const send = (body: Record<string, unknown>) =>
+  async function sendMove(b: RowCommand & RowMove) {
+    const send = (body: RowCommand) =>
       rowChange(body, (sent) => mutate({ pageId: page.id, ...sent }));
     try {
       return await send(b);
     } catch (e) {
       if (!(e instanceof ApiError) || e.status !== 409 || b.clearSorts || !(await caughtUp(b))) {
-        onError((e as Error).message);
+        onError(commandError(e));
         return null;
       }
     }
     try {
-      const row = rowsNow.current.find((r) => r.id === b.rowId);
+      const row = currentRow(b.rowId);
       if (!row) return null;
       return await send({ ...b, version: versionNow.current, rowVersion: row.version });
     } catch (e) {
-      onError((e as Error).message);
+      onError(commandError(e));
       return null;
     }
   }
@@ -2439,7 +2482,7 @@ function DatabaseViewBody({
   async function caughtUp(b: RowMove) {
     const newer = () =>
       versionNow.current !== b.version ||
-      (rowsNow.current.find((r) => r.id === b.rowId)?.version ?? b.rowVersion) !== b.rowVersion;
+      (currentRow(b.rowId)?.version ?? b.rowVersion) !== b.rowVersion;
     try {
       await onRefresh();
     } catch {
@@ -2486,9 +2529,7 @@ function DatabaseViewBody({
       rowVersion: row.version,
       targetId,
       placement,
-      ...(groupKey !== undefined && canGroupEdit
-        ? groupChange(groupKey, groupKey)
-        : {}),
+      ...(groupKey !== undefined && canGroupEdit && groupChange(groupKey, groupKey)),
     });
   }
   // A record dropped at `drop`: the same move (and group change) as the
@@ -2523,7 +2564,7 @@ function DatabaseViewBody({
       rowVersion: row.version,
       targetId: drop.targetId,
       placement: drop.targetId ? drop.placement : "end",
-      ...(change && canGroupEdit ? change : {}),
+      ...(canGroupEdit && change),
     });
   }
   // What is under the pointer while a record is dragged: another record
@@ -2568,7 +2609,7 @@ function DatabaseViewBody({
     const near = nearestIndex([...measured.values()], point.x, point.y, 24);
     return near >= 0 ? at(items[near]) : null;
   }
-  busyNow.current = { order: orderBusy, schema: schemaBusy };
+  const busyNow = useLiveRef({ order: orderBusy, schema: schemaBusy });
   const pageAt = (point: DragPoint) =>
     point.target?.closest<HTMLElement>("[data-record-drop-page]")?.dataset.recordDropPage ?? null;
   function dropOnPage(row: Row, targetPageId: string, copy: boolean) {
@@ -2613,7 +2654,7 @@ function DatabaseViewBody({
       decorate: (face) => addTimerCopy(item, face),
       source: item,
       onStart: () => {
-        if (busyNow.current.order) return false;
+        if (busyNow.current?.order !== false) return false;
         setKeyLift(null);
         rowDragging.current = true;
         boxes?.measure();
@@ -2647,7 +2688,11 @@ function DatabaseViewBody({
           dropCommitted();
           return dropOnPage(row, drop.page, point.altKey);
         }
-        if (commitRowDrop(row, groupKey, drop)) dropCommitted();
+        const move = commitRowDrop(row, groupKey, drop);
+        if (move) {
+          dropCommitted();
+          move.catch(reportError);
+        }
       },
       onCancel: clear,
     });
@@ -2661,21 +2706,32 @@ function DatabaseViewBody({
   }
   // Group headers and cells take a dropped record after their last one.
   function rowZone(group: DatabaseGroup) {
-    rowZones.current.set(group.key, group);
+    zones.set(group.key, group);
     return {
       "data-row-zone": group.key,
       "data-zone-hint": zoneHint === group.key ? "" : undefined,
     };
   }
+  const hasSelection = selection.size > 0;
+  // Only after a render that can move records (#777) – not for a drop
+  // hint, a menu or a dialog. A changed width is noticed inside.
+  const layout = useMemo(() => ({
+    data, view, shown, rowLimit, groupLimits, readerCollapsed, treeCollapsed, editingCell,
+    creatingRows, showEmpty, resize, rowId, recordFullWidth, keyLift, hasSelection,
+  }), [
+    data, view, shown, rowLimit, groupLimits, readerCollapsed, treeCollapsed, editingCell,
+    creatingRows, showEmpty, resize, rowId, recordFullWidth, keyLift, hasSelection,
+  ]);
   // Records glide to their new places (FLIP) instead of jumping: after a
   // move, a sort or filter change, a move between columns and live changes
   // from others. Positions are relative to the view's content, so scrolling
   // does not count as movement. Nothing glides on the first render, for
   // changes made by typing (search field) or while a pointer is held
   // (resizing, dragging), in large views or with reduced motion.
-  useLayoutEffect(() => {
+  useLayoutSync(() => {
     const root = boardRef.current;
     if (!root) return;
+    const { data, view } = layout;
     // Mid-drag nothing moves by layout; the drag places the cards itself.
     // A record dragged by its handle only marks its target (no layout), so
     // the census of all records waits for the drop (#777): the positions
@@ -2737,37 +2793,13 @@ function DatabaseViewBody({
       const moved = own && id === lastMovedId.current;
       if (moved) el.classList.add("row-sliding");
       const glided = glide(el, { x: dx, y: dy }, { duration: moved ? 320 : 220 });
-      if (moved) {
-        const done = () => el.classList.remove("row-sliding");
-        if (glided) glided.finished.then(done, done);
-        else done();
-      }
+      if (moved) clearAfterSlide(el, glided);
     }
     // Records that came in (a filter loosened, someone else added one)
     // fade in; not a whole page of them.
     if (fresh.length <= 20) for (const el of fresh) appear(el);
     cardPositions.current = next;
-    // Only after a render that can move records (#777) – not for a drop
-    // hint, a menu or a dialog. A changed width is noticed inside.
-  }, [
-    data,
-    view,
-    shown,
-    rowLimit,
-    groupLimits,
-    readerCollapsed,
-    treeCollapsed,
-    editingCell,
-    creatingRows,
-    showEmpty,
-    resize,
-    rowId,
-    recordFullWidth,
-    keyLift,
-    selection.size > 0,
-  ]);
-  const latestRows = useRef(data.rows);
-  latestRows.current = data.rows;
+  }, [layout]);
   // A card on a plain board: the board opens a gap where it would land
   // (board-card-drag.ts). With the mouse on the card, by touch on its handle
   // once held (a swipe over the handle scrolls the board, #166).
@@ -2789,7 +2821,7 @@ function DatabaseViewBody({
       touch: "hold",
       source: null,
       onStart: () => {
-        if (busyNow.current.order || cardDrag.current) return false;
+        if (busyNow.current?.order !== false || cardDrag.current) return false;
         setKeyLift(null);
         drag = startBoardCardDrag({
           board,
@@ -2843,15 +2875,15 @@ function DatabaseViewBody({
         }
         dropCommitted();
         const landed = drag;
-        cardLanding.current = { drag: landed, rows: latestRows.current };
-        void submitMove({
+        cardLanding.current = { drag: landed, rows: rowsNow.current };
+        submitMove({
           viewId: view.id,
           version: versionNow.current,
           rowId: row.id,
           rowVersion: row.version,
           targetId: drop.targetId,
           placement: drop.placement,
-          ...(canGroupEdit ? change : {}),
+          ...(canGroupEdit && change),
         }).finally(() =>
           // React commits the moved data shortly after the request resolves.
           // Without such a re-render (error, or the sort question first) the
@@ -2862,7 +2894,7 @@ function DatabaseViewBody({
               landed.cancel();
             }
           }, 250),
-        );
+        ).catch(reportError);
       },
     });
   }
@@ -2952,18 +2984,18 @@ function DatabaseViewBody({
       return true;
     }
     const slot = liftSlot(lift);
-    void commitRowDrop(row, groupKey, {
+    commitRowDrop(row, groupKey, {
       targetId: slot.targetId,
       placement: slot.placement,
       groupKey: slot.list.key,
-    })?.then(() => {
+    })?.finally(() => {
       // The handle was disabled while saving: the focus comes back to it.
       setTimeout(() => {
         boardRef.current
           ?.querySelector<HTMLElement>(`[data-row-id="${CSS.escape(row.id)}"] .row-order-handle`)
           ?.focus();
       });
-    });
+    }).catch(reportError);
     return true;
   }
   function orderHandle(row: Row, groupKey?: string) {
@@ -3010,12 +3042,12 @@ function DatabaseViewBody({
             e.stopPropagation();
             const target = siblings[index + (e.key === "ArrowUp" ? -1 : 1)];
             if (target)
-              void moveTo(
+              moveTo(
                 row,
                 target.id,
                 e.key === "ArrowUp" ? "before" : "after",
                 groupKey,
-              );
+              ).catch(reportError);
           }
         }}
       >
@@ -3028,7 +3060,7 @@ function DatabaseViewBody({
     setEditingCell((open) => (open && open.rowId === rowId && open.fieldId === fieldId && open.groupKey === groupKey ? null : open));
   }
   // `keepOpen`: the cell's editor stays (a multi-select's search, #423).
-  async function updateCell(row: Row, field: Field, value: unknown, keepOpen = false) {
+  async function updateCell(row: Row, field: Field, value: CellValue, keepOpen = false) {
     if (JSON.stringify(row.cells[field.id]) === JSON.stringify(value)) return;
     // The cell's edit this change came from (the same cell opened again
     // meanwhile is a new one and stays open).
@@ -3045,7 +3077,7 @@ function DatabaseViewBody({
     return result;
   }
   async function createRow(
-    cells: Record<string, unknown> = {},
+    cells: Row["cells"] = {},
     open = true,
     templateId?: string | null,
     // Editing a template: its placeholders stay (as the current names).
@@ -3069,22 +3101,22 @@ function DatabaseViewBody({
       ? {}
       : Object.fromEntries(Object.entries(cellsFromFilters(fields, view, data.readOnlyFields)).filter(([key]) => !(key in cells)));
     const id = crypto.randomUUID();
-    let refusal: unknown = null;
-    const created = (rowChange({
+    let reportRefusal: (() => void) | undefined;
+    const created = rowChange({
       action: "row.create",
       rowId: id,
       // Only a text title is called "Neue Aufgabe" (a date or number title
       // starts empty and the record opens with it focused, #529); a
       // computed one takes no value.
       cells: withTemplate || titleMode(fields[0]) !== "text" ? cells : { [fields[0].id]: newRecordTitle, ...cells },
-      ...(Object.keys(filterCells).length ? { filterCells } : {}),
+      ...(Object.keys(filterCells).length > 0 && { filterCells }),
       templateId,
       // Dates of placeholders ({{Heute}}) and of "Heute" defaults (#411)
       // in the person's time zone.
       timeZone: browserZone(),
-      ...(rawTemplate ? { rawTemplate: true } : {}),
-    }, sendCommand) as Promise<{ id: string } | null>).catch((e: unknown) => {
-      refusal = e;
+      ...(rawTemplate && { rawTemplate: true }),
+    }, sendCommand).catch((error) => {
+      if (error) reportRefusal = () => reportError(error, { toast: true });
       return null;
     });
     setCreatingRows((current) => new Map(current).set(id, withTemplate ? "template" : "blank"));
@@ -3103,7 +3135,7 @@ function DatabaseViewBody({
     if (!r) {
       setFreshRowId((fresh) => (fresh === id ? null : fresh));
       if (rowIdNow.current === id) setRowId(null);
-      if (refusal) reportError(refusal, { toast: true });
+      reportRefusal?.();
     }
     return r;
   }
@@ -3111,21 +3143,21 @@ function DatabaseViewBody({
   // version that "Undo" restores (modules/app-shell/undo.ts).
   async function applyTemplate(rowId: string, templateId: string, mode: ApplyMode) {
     await flushOpenDocuments();
-    const result = (await act({
+    const result = await act({
       action: "row.template.apply",
       rowId,
       templateId,
       mode,
       timeZone: browserZone(),
       snapshotId: crypto.randomUUID(),
-    })) as { document: string } | null;
+    });
     if (!result) return false;
     // The record's text has a new version: load it fresh, not the kept copy.
     appCache().delete(rowKey(page.id, rowId));
     setDocumentRevision((n) => n + 1);
     return true;
   }
-  async function uploadFile(file: File) {
+  async function uploadFile(file: File): Promise<string> {
     if (file.size > 10 * 1024 * 1024)
       throw new Error(t(`${file.name}: maximal 10 MB pro Datei.`, `${file.name}: at most 10 MB per file.`));
     requireConnection();
@@ -3133,10 +3165,10 @@ function DatabaseViewBody({
     body.set("pageId", page.id);
     body.set("file", file);
     const response = await postUpload(body, { headers: idempotencyHeaders() });
-    const result = await response.json();
+    const result: { url: string; placeholder?: PlaceholderInfo; error?: string } = await response.json();
     if (!response.ok) throw new Error(serverMessage(result.error) || t("Upload fehlgeschlagen.", "Upload failed."));
     primePlaceholder(result.url, result.placeholder);
-    return result.url as string;
+    return result.url;
   }
   // Chips of options; the workspace's tags with their colours (#79).
   // Own options with their colours (#242), others as before.
@@ -3171,7 +3203,7 @@ function DatabaseViewBody({
   function openFieldSettings(f: Field) {
     setFieldDraft({
       ...f,
-      ...(f.formula ? { formula: rewriteFormulaReferences(f.formula, fields, "display") } : {}),
+      ...(!!f.formula && { formula: rewriteFormulaReferences(f.formula, fields, "display") }),
     });
     setFieldVersion(data.database.version);
     setFieldError("");
@@ -3181,7 +3213,7 @@ function DatabaseViewBody({
   async function setOptionColor(fieldId: string, option: string, color: OptionColor) {
     const f = fields.find((x) => x.id === fieldId);
     if (!f || optionColor(f, option) === color) return;
-    const previous = { ...(f.optionColors || {}) };
+    const previous = { ...f.optionColors };
     const withColors = (colors: Record<string, OptionColor>) => (list: Field[]) =>
       list.map((x) => (x.id === fieldId ? { ...x, optionColors: colors } : x));
     const saved = await updateSchema(withColors({ ...previous, [option]: color })(fields));
@@ -3200,7 +3232,7 @@ function DatabaseViewBody({
       const values = (Array.isArray(v) ? v : [v]).filter((x) => x !== null && x !== undefined && String(x).trim());
       text = values.length > 1 ? `${values[0]} +${values.length - 1}` : String(values[0] ?? "");
       className = `${chipClass(f, String(values[0] ?? ""))} page-tag-small record-properties-chip`;
-    } else if (f.type === "date") text = typeof v === "string" ? formatFieldDate(v, f) : "";
+    } else if (f.type === "date") text = isCellText(v) ? formatFieldDate(v, f) : "";
     else if (f.type === "person") {
       const ids = Array.isArray(v) ? v : [v];
       text = ids.map((uid) => members.find((m) => m.id === uid)?.name).filter(Boolean).join(", ");
@@ -3216,7 +3248,7 @@ function DatabaseViewBody({
   // `place`: a table cell (links open, line breaks as spaces), a card or
   // list entry (a button: no links inside, line breaks as spaces) or a
   // block (the feed: line breaks shown).
-  function display(r: Row, f: Field, place: "cell" | "button" | "block" = "cell") {
+  function display(r: Pick<Row, "cells">, f: Field, place: "cell" | "button" | "block" = "cell") {
     const v = r.cells[f.id];
     // Formatted text (#126).
     if (isFormattedText(f, fields))
@@ -3254,7 +3286,7 @@ function DatabaseViewBody({
       return sprint ? <span className={`sprint-chip sprint-${sprint.state}`}>{sprint.name}</span> : null;
     }
     if (f.type === "time") {
-      const spent = typeof v === "number" ? v : 0;
+      const spent = isCellNumber(v) ? v : 0;
       const estimate = f.estimateField ? Number(r.cells[f.estimateField]) : NaN;
       if (!spent && !Number.isFinite(estimate)) return null;
       return (
@@ -3265,7 +3297,7 @@ function DatabaseViewBody({
       );
     }
     if (f.type === "progress")
-      return typeof v === "number" ? (
+      return isCellNumber(v) ? (
         <span className="progress-cell inline-flex items-center gap-fixed-8 [font-variant-numeric:tabular-nums] [font-size:var(--text-md)]" title={`${Math.round(v * 100)} %`}>
           <span className="progress-track overflow-hidden [background:var(--hover)]">
             <span style={{ width: `${Math.round(v * 100)}%` }} />
@@ -3323,7 +3355,7 @@ function DatabaseViewBody({
         </span>
       );
     if (f.type === "relation") {
-      const ids = Array.isArray(v) ? (v as string[]) : [];
+      const ids = Array.isArray(v) ? v : [];
       // Each related record links to its own entry.
       return (
         <span className="relation-links inline-flex flex-wrap gap-[theme(--spacing-fixed-4)_theme(--spacing-fixed-8)]">
@@ -3403,7 +3435,7 @@ function DatabaseViewBody({
     // like a URL property; any other result stays text.
     if (formulaHref(f, v)) return <LinkValue type="url" value={v} />;
     // Formulas with a number result take the chosen number format and unit.
-    if (f.type === "formula" && typeof v === "number" && formulaNumberFormat(f))
+    if (f.type === "formula" && isCellNumber(v) && formulaNumberFormat(f))
       return formatFieldNumber(v, f);
     return cellText(v) || <span className="muted">—</span>;
   }
@@ -3424,8 +3456,8 @@ function DatabaseViewBody({
           return target ? cellText(target.cells.title) || t("Ohne Titel", "Untitled") : t("Nicht verfügbar", "Not available");
         })
         .join(", ");
-    else if (f.type === "date") text = typeof v === "string" ? formatFieldDate(v, f) : "";
-    else if (f.type === "number") text = typeof v === "number" ? formatFieldNumber(v, f) : cellText(v);
+    else if (f.type === "date") text = isCellText(v) ? formatFieldDate(v, f) : "";
+    else if (f.type === "number") text = isCellNumber(v) ? formatFieldNumber(v, f) : cellText(v);
     else if (f.type === "sprint") text = data.database.settings?.sprints?.find((s) => s.id === v)?.name || "";
     else if (f.type === "files") {
       const names = new Map((data.files || []).map((x) => [x.url, x.name]));
@@ -3434,7 +3466,7 @@ function DatabaseViewBody({
     text = text.replace(/\s+/g, " ").trim();
     return text.length > 80 ? `${text.slice(0, 79)}…` : text;
   }
-  function recordFileLinks(v: unknown) {
+  function recordFileLinks(v: CellValue) {
     const names = new Map((data.files || []).map((x) => [x.url, x.name]));
     return (
       <span className="record-value-links">
@@ -3452,19 +3484,19 @@ function DatabaseViewBody({
   function recordValueDisplay(r: Row, f: Field) {
     const v = r.cells[f.id];
     if (isFormattedText(f, fields)) return <span className="record-value-text"><InlineText value={cellText(v)} links={false} /></span>;
-    if (f.type === "date") return typeof v === "string" ? formatFieldDate(v, f) : null;
+    if (f.type === "date") return isCellText(v) ? formatFieldDate(v, f) : null;
     if (f.type === "relation")
       return (
         <span className="tags">
-          {(Array.isArray(v) ? (v as string[]) : []).map((rid) => {
+          {(Array.isArray(v) ? v : []).map((rid) => {
             const target = related[f.relationPage || ""]?.find((x) => x.id === rid);
             return target ? (
-              <span key={rid} className="relation-chip inline-flex items-center gap-fixed-4 max-w-full min-h-fixed-22 rounded-[var(--radius-control)] overflow-hidden text-ellipsis whitespace-nowrap [text-underline-offset:theme(--spacing-fixed-3)]">
+              <span key={rid} className="relation-chip inline-flex items-center gap-fixed-4 max-w-full min-h-fixed-22 rounded-control overflow-hidden text-ellipsis whitespace-nowrap underline-offset-3">
                 {target.icon && <PageIcon name={target.icon} size={14} className="relation-icon" />}
                 {cellText(target.cells.title) || t("Ohne Titel", "Untitled")}
               </span>
             ) : (
-              <span key={rid} className="relation-chip inline-flex items-center gap-fixed-4 max-w-full min-h-fixed-22 rounded-[var(--radius-control)] overflow-hidden text-ellipsis whitespace-nowrap [text-underline-offset:theme(--spacing-fixed-3)] muted">
+              <span key={rid} className="relation-chip inline-flex items-center gap-fixed-4 max-w-full min-h-fixed-22 rounded-control overflow-hidden text-ellipsis whitespace-nowrap underline-offset-3 muted">
                 {t("Nicht verfügbar", "Not available")}
               </span>
             );
@@ -3541,11 +3573,11 @@ function DatabaseViewBody({
                         type="button"
                         className="phone-row w-full m-[0] p-[theme(--spacing-fixed-6)_theme(--spacing-fixed-14)] text-left phone-row-button"
                         onClick={() => {
-                          setAddedExtras((x) => ({ ...(x?.rowId === r.id ? x : {}), rowId: r.id, recurrence: true, open: "recurrence" }));
+                          setAddedExtras((x) => ({ ...(x?.rowId === r.id && x), rowId: r.id, recurrence: true, open: "recurrence" }));
                           leave();
                         }}
                       >
-                        <span className="phone-row-label flex-[1] inline-flex items-center gap-fixed-12 min-w-[0]">
+                        <span className="phone-row-label flex-1 inline-flex items-center gap-fixed-12 min-w-[0]">
                           <RecurrenceIcon size={18} aria-hidden />
                           <span>{t("Wiederholung", "Recurrence")}</span>
                         </span>
@@ -3557,11 +3589,11 @@ function DatabaseViewBody({
                         type="button"
                         className="phone-row w-full m-[0] p-[theme(--spacing-fixed-6)_theme(--spacing-fixed-14)] text-left phone-row-button"
                         onClick={() => {
-                          setAddedExtras((x) => ({ ...(x?.rowId === r.id ? x : {}), rowId: r.id, repeat: true, open: "repeat" }));
+                          setAddedExtras((x) => ({ ...(x?.rowId === r.id && x), rowId: r.id, repeat: true, open: "repeat" }));
                           leave();
                         }}
                       >
-                        <span className="phone-row-label flex-[1] inline-flex items-center gap-fixed-12 min-w-[0]">
+                        <span className="phone-row-label flex-1 inline-flex items-center gap-fixed-12 min-w-[0]">
                           <Repeat size={18} aria-hidden />
                           <span>{t("Wiederkehrende Aufgabe", "Repeating task")}</span>
                         </span>
@@ -3588,7 +3620,7 @@ function DatabaseViewBody({
         name={f.name}
         text={recordValueText(r, f)}
         display={recordValueDisplay(r, f)}
-        links={isLinkField(f.type) ? <LinkValue type={f.type as LinkFieldType} value={cellText(v)} icon={showsLinkIcon(f)} /> : f.type === "files" ? recordFileLinks(v) : undefined}
+        links={isLinkField(f.type) ? <LinkValue type={f.type} value={cellText(v)} icon={showsLinkIcon(f)} /> : f.type === "files" ? recordFileLinks(v) : undefined}
         wide={f.type === "relation" || f.type === "files" || isFormattedText(f, fields)}
         editor={(done, leave) => (
           <>
@@ -3620,7 +3652,7 @@ function DatabaseViewBody({
                   type="button"
                   className="text-button"
                   onClick={() => {
-                    setAddedExtras((x) => ({ ...(x?.rowId === r.id ? x : {}), rowId: r.id, recurrence: true, open: "recurrence" }));
+                    setAddedExtras((x) => ({ ...(x?.rowId === r.id && x), rowId: r.id, recurrence: true, open: "recurrence" }));
                     leave();
                   }}
                 >
@@ -3632,7 +3664,7 @@ function DatabaseViewBody({
                   type="button"
                   className="text-button"
                   onClick={() => {
-                    setAddedExtras((x) => ({ ...(x?.rowId === r.id ? x : {}), rowId: r.id, repeat: true, open: "repeat" }));
+                    setAddedExtras((x) => ({ ...(x?.rowId === r.id && x), rowId: r.id, repeat: true, open: "repeat" }));
                     leave();
                   }}
                 >
@@ -3771,7 +3803,7 @@ function DatabaseViewBody({
       options: model.options,
       hint: model.hint,
       disabled: reminderBusy || !validDateValue(model.value),
-      onChange: (next) => void model.change(next),
+      onChange: (next) => model.change(next).catch(reportError),
     };
   }
   function reminderControl(row: Row, field: Field) {
@@ -3793,7 +3825,7 @@ function DatabaseViewBody({
             aria-label={t(`Erinnerung für ${field.name}`, `Reminder for ${field.name}`)}
             disabled={reminderBusy || !validDateValue(value)}
             value={reminder ? String(reminder.offset) : ""}
-            onChange={(e) => void change(e.target.value)}
+            onChange={(e) => change(e.target.value).catch(reportError)}
           >
             {options.map((o) => (
               <option key={o.value} value={o.value} disabled={o.disabled}>
@@ -3853,13 +3885,13 @@ function DatabaseViewBody({
     const before = horizontal ? t("nach links", "to the left") : t("nach oben", "up");
     const after = horizontal ? t("nach rechts", "to the right") : t("nach unten", "down");
     return (
-      <span className="group-move inline-flex gap-[var(--action-gap)]">
+      <span className="group-move inline-flex gap-(--action-gap)">
         <button
           className="icon-button"
           aria-label={t(`Gruppe ${group.label} ${before} verschieben`, `Move group ${group.label} ${before}`)}
           title={t(`Gruppe ${before} verschieben`, `Move group ${before}`)}
           disabled={schemaBusy || index <= 0}
-          onClick={() => void moveGroup(group.key, index - 1)}
+          onClick={() => moveGroup(group.key, index - 1).catch(reportError)}
         >
           <Before size={14} />
         </button>
@@ -3868,7 +3900,7 @@ function DatabaseViewBody({
           aria-label={t(`Gruppe ${group.label} ${after} verschieben`, `Move group ${group.label} ${after}`)}
           title={t(`Gruppe ${after} verschieben`, `Move group ${after}`)}
           disabled={schemaBusy || index >= groups.length - 1}
-          onClick={() => void moveGroup(group.key, index + 1)}
+          onClick={() => moveGroup(group.key, index + 1).catch(reportError)}
         >
           <After size={14} />
         </button>
@@ -3899,7 +3931,7 @@ function DatabaseViewBody({
         const drop = dropAt(point);
         setViewDrop(null);
         setDraggedView(null);
-        if (drop) void reorderView(id, drop.id, drop.after);
+        if (drop) reorderView(id, drop.id, drop.after)?.catch(reportError);
       },
       onCancel: () => {
         setViewDrop(null);
@@ -3923,7 +3955,7 @@ function DatabaseViewBody({
       onDrop: (point) => {
         const target = dropAt(point);
         setFieldDrop(null);
-        if (target) void moveColumn(id, target);
+        if (target) moveColumn(id, target).catch(reportError);
         // A finger held on the header and let go where it was: its menu (#796).
         else if (pointerType === "touch" && Math.hypot(point.x - x, point.y - y) < 12) setHeaderMenu({ x, y, id });
       },
@@ -3943,7 +3975,7 @@ function DatabaseViewBody({
       touch: e.currentTarget.classList.contains("group-drag") ? "hold" : "none",
       preview: column?.querySelector<HTMLElement>(":scope > header") || column,
       source: column,
-      onStart: () => !busyNow.current.schema,
+      onStart: () => busyNow.current?.schema === false,
       onMove: (point) => {
         const target = columnAt(point.x, point.y);
         setGroupDrop(target && target !== group.key ? target : null);
@@ -3952,7 +3984,7 @@ function DatabaseViewBody({
         setGroupDrop(null);
         const target = columnAt(point.x, point.y),
           index = groups.findIndex((x) => x.key === target);
-        if (target !== group.key && index >= 0) void moveGroup(group.key, index);
+        if (target !== group.key && index >= 0) moveGroup(group.key, index).catch(reportError);
       },
       onCancel: () => setGroupDrop(null),
     });
@@ -4087,10 +4119,10 @@ function DatabaseViewBody({
           aria-label={closed ? t(`Gruppe ${g.label} in ${where} ausklappen`, `Expand group ${g.label} in ${where}`) : t(`Gruppe ${g.label} in ${where} einklappen`, `Collapse group ${g.label} in ${where}`)}
           disabled={schemaBusy}
           onClick={() =>
-            void setGroupsCollapsed(
+            setGroupsCollapsed(
               [pathCollapseKey(path.map((p) => p.key))],
               !closed,
-            )
+            ).catch(reportError)
           }
         >
           <CaretRight
@@ -4138,7 +4170,7 @@ function DatabaseViewBody({
               aria-label={closed ? t(`Abschnitt ${g.label} ausklappen`, `Expand section ${g.label}`) : t(`Abschnitt ${g.label} einklappen`, `Collapse section ${g.label}`)}
               disabled={schemaBusy}
               onClick={() =>
-                void setGroupsCollapsed([pathCollapseKey(keys)], !closed)
+                setGroupsCollapsed([pathCollapseKey(keys)], !closed).catch(reportError)
               }
             >
               <CaretRight
@@ -4169,10 +4201,10 @@ function DatabaseViewBody({
           aria-label={closed ? t(`Untergruppe ${sub.label} in ${group.label} ausklappen`, `Expand sub-group ${sub.label} in ${group.label}`) : t(`Untergruppe ${sub.label} in ${group.label} einklappen`, `Collapse sub-group ${sub.label} in ${group.label}`)}
           disabled={schemaBusy}
           onClick={() =>
-            void setGroupsCollapsed(
+            setGroupsCollapsed(
               [subgroupCollapseKey(group.key, sub.key)],
               !closed,
-            )
+            ).catch(reportError)
           }
         >
           <CaretRight
@@ -4212,7 +4244,7 @@ function DatabaseViewBody({
           aria-label={collapsed(group.key) ? t(`Gruppe ${group.label} ausklappen`, `Expand group ${group.label}`) : t(`Gruppe ${group.label} einklappen`, `Collapse group ${group.label}`)}
           disabled={schemaBusy}
           onClick={() =>
-            void setGroupsCollapsed([group.key], !collapsed(group.key))
+            setGroupsCollapsed([group.key], !collapsed(group.key)).catch(reportError)
           }
         >
           <CaretRight
@@ -4267,7 +4299,8 @@ function DatabaseViewBody({
   // Arrow up/down move between rows, Enter opens the focused row. Typing in
   // a cell editor is left alone.
   function rowKeyDown(e: React.KeyboardEvent<HTMLTableRowElement>, r: Row) {
-    const target = e.target as HTMLElement;
+    const target = e.target;
+    if (!(target instanceof Element)) return;
     if (target.closest("input, textarea, select, [contenteditable=true], .inline-cell")) return;
     const cell = target.closest<HTMLElement>("td[data-keyboard-cell]");
     if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
@@ -4309,7 +4342,6 @@ function DatabaseViewBody({
     return (
       <tr
         key={r.id}
-        role="row"
         tabIndex={-1}
         className={`${selection.has(r.id) ? "row-selected" : ""} ${dropClass(r, groupKey)}`}
         data-row-id={r.id}
@@ -4317,7 +4349,7 @@ function DatabaseViewBody({
         onKeyDown={(e) => rowKeyDown(e, r)}
       >
         {editable && (
-          <td role="gridcell" className="selection-cell sticky-col" style={{ left: 0 }}>
+          <td className="selection-cell sticky-col" style={{ left: 0 }}>
             <div className="row-selection-controls flex items-center justify-center">
               {orderHandle(r, groupKey)}
               {/* The label is the checkbox's larger touch area (app/mobile-ux.css). */}
@@ -4336,7 +4368,6 @@ function DatabaseViewBody({
         {visibleFields.map((f, i) => (
           <td
             key={f.id}
-            role="gridcell"
             tabIndex={f.id !== fields[0].id ? -1 : undefined}
             data-keyboard-cell={f.id !== fields[0].id ? "" : undefined}
             className={`${stickyCell(f, i).className}${aiStatus.fresh.has(`${r.id}:${f.id}`) ? " ai-filled" : ""}`.trim() || undefined}
@@ -4351,7 +4382,7 @@ function DatabaseViewBody({
               )
                 setRowId(r.id);
               else if (f.type === "checkbox")
-                void updateCell(r, f, !r.cells[f.id]);
+                updateCell(r, f, !r.cells[f.id]).catch(reportError);
               else {
                 cellOpenedByClick.current = true;
                 setEditingCell({ rowId: r.id, fieldId: f.id, groupKey });
@@ -4457,7 +4488,7 @@ function DatabaseViewBody({
                     }}
                   >
                     {r.icon && <PageIcon name={r.icon} size={15} className="row-icon" />}
-                    <span className="row-title-text flex-[1] min-w-[0]">{display(r, f)}</span>
+                    <span className="row-title-text flex-1 min-w-[0]">{display(r, f)}</span>
                     <ArrowSquareOut size={14} className="row-open-mark" aria-hidden="true" />
                   </button>
                   {timerButton(r, title)}
@@ -4480,7 +4511,7 @@ function DatabaseViewBody({
             )}
           </td>
         ))}
-        {editable && <td role="gridcell" />}
+        {editable && <td />}
       </tr>
     );
   }
@@ -4525,7 +4556,7 @@ function DatabaseViewBody({
         : change.kind === "reopen"
           ? t("Wieder öffnen", "Reopen")
           : `${change.field.name}: ${String(change.value)}`;
-    return { label, done: change.kind !== "reopen", run: () => void phoneSwipe(r, change) };
+    return { label, done: change.kind !== "reopen", run: () => phoneSwipe(r, change).catch(reportError) };
   }
   async function phoneSwipe(r: Row, change: SwipeChange) {
     const before = r.cells[change.field.id];
@@ -4542,7 +4573,7 @@ function DatabaseViewBody({
       act({
         action: "row.update",
         rowId: r.id,
-        version: rowsNow.current.find((x) => x.id === r.id)?.version ?? r.version + 1,
+        version: currentRow(r.id)?.version ?? r.version + 1,
         cells: { [change.field.id]: before ?? (change.field.type === "checkbox" ? false : null) },
       }),
     );
@@ -4573,8 +4604,8 @@ function DatabaseViewBody({
         primary={phonePrimary(r)}
         actions={cardActions(t, {
           move: canChange ? () => setTransfer({ rowIds: [r.id], mode: "move" }) : undefined,
-          duplicate: editable && !phoneLocked ? () => void recordsAction([r.id], "duplicate") : undefined,
-          remove: canChange ? () => void act({ action: "row.delete", rowId: r.id }) : undefined,
+          duplicate: editable && !phoneLocked ? () => recordsAction([r.id], "duplicate").catch(reportError) : undefined,
+          remove: canChange ? () => act({ action: "row.delete", rowId: r.id }).catch(reportError) : undefined,
         })}
         onOpen={() => setRowId(r.id)}
         onSelect={(on) => selectRow(r, on)}
@@ -4595,7 +4626,7 @@ function DatabaseViewBody({
       ...(date ? [{ kind: "date" as const, fieldId: date.id, name: date.name }] : []),
     ];
   })();
-  async function phoneBulkUpdate(fieldId: string, value: unknown) {
+  async function phoneBulkUpdate(fieldId: string, value: CellValue) {
     if (tooManyRows) return null;
     setBulkBusy(true);
     const count = selectionRows.length;
@@ -4614,7 +4645,7 @@ function DatabaseViewBody({
     return result;
   }
   // A property's editor in the quick-add and selection sheets.
-  const phoneEditor = (fieldId: string, value: unknown, onChange: (value: unknown) => void) => {
+  const phoneEditor = (fieldId: string, value: CellValue, onChange: (value: CellValue) => void) => {
     const f = fields.find((x) => x.id === fieldId);
     if (!f) return null;
     return (
@@ -4635,7 +4666,7 @@ function DatabaseViewBody({
   };
   // Quick add (#992): each property in a sheet of its own – the date sheet
   // for dates; one choice (a status, a person) closes it at once.
-  const phoneQuickEditor = (fieldId: string, value: unknown, onChange: (value: unknown) => void, done: () => void) => {
+  const phoneQuickEditor = (fieldId: string, value: CellValue, onChange: (value: CellValue) => void, done: () => void) => {
     const f = fields.find((x) => x.id === fieldId);
     if (!f) return null;
     if (f.type === "date")
@@ -4647,7 +4678,7 @@ function DatabaseViewBody({
           onChange(next);
           if (once) done();
         })}
-        <div className="phone-sheet-footer [position:sticky] z-4 flex items-center justify-end gap-fixed-8 [border-top:theme(--spacing-fixed-1)_solid_var(--border)] [background:var(--modal-bg,_var(--bg))]">
+        <div className="phone-sheet-footer position-sticky z-4 flex items-center justify-end gap-fixed-8 [border-top:theme(--spacing-fixed-1)_solid_var(--border)] [background:var(--modal-bg,_var(--bg))]">
           <button type="button" className="button primary" onClick={done}>
             {t("Fertig", "Done")}
           </button>
@@ -4656,10 +4687,10 @@ function DatabaseViewBody({
     );
   };
   // A value chosen in quick add, as the row shows it.
-  const phoneQuickPreview = (fieldId: string, value: unknown) => {
+  const phoneQuickPreview = (fieldId: string, value: CellValue) => {
     const f = fields.find((x) => x.id === fieldId);
     if (!f || isEmptyValue(value, f.type)) return null;
-    return display({ id: "", cells: { [f.id]: value }, version: 0 } as unknown as Row, f, "button");
+    return display({ cells: { [f.id]: value } }, f, "button");
   };
   // The round "+" of table views on phones, as cards or the table (#1013).
   function phoneQuickAdd() {
@@ -4689,7 +4720,7 @@ function DatabaseViewBody({
                 {t("Suche leeren", "Clear search")}
               </button>
             ) : activeFilterCount && viewEditable ? (
-              <button type="button" className="button" onClick={() => void updateView({ filters: [], filterGroup: { kind: "group", join: "and", rules: [] } })}>
+              <button type="button" className="button" onClick={() => updateView({ filters: [], filterGroup: { kind: "group", join: "and", rules: [] } }).catch(reportError)}>
                 {t("Filter entfernen", "Remove filters")}
               </button>
             ) : editable && !phoneLocked ? (
@@ -4728,7 +4759,7 @@ function DatabaseViewBody({
             <>
               {all.slice(0, rowLimit).map((r) => phoneCard(r))}
               {all.length > rowLimit && <MoreRows auto remaining={all.length - rowLimit} onMore={() => setRowLimit((l) => l + ROW_STEP)} />}
-              {paging.window && shownCount > data.rows.length && <MoreRows auto remaining={shownCount - data.rows.length} onMore={() => void paging.loadMore()} />}
+              {paging.window && shownCount > data.rows.length && <MoreRows auto remaining={shownCount - data.rows.length} onMore={() => paging.loadMore().catch(reportError)} />}
             </>
           )}
         {phoneQuickAdd()}
@@ -4741,7 +4772,7 @@ function DatabaseViewBody({
             tooMany={tooManyRows}
             onApply={phoneBulkUpdate}
             onMove={editable && !phoneLocked ? () => setTransfer({ rowIds: [...selection.keys()], mode: "move" }) : undefined}
-            onDelete={editable && !phoneLocked ? () => void recordsAction([...selection.keys()], "delete") : undefined}
+            onDelete={editable && !phoneLocked ? () => recordsAction([...selection.keys()], "delete").catch(reportError) : undefined}
             onClear={() => setSelection(new Map())}
           />
         )}
@@ -4778,7 +4809,7 @@ function DatabaseViewBody({
             onCsv={() =>
               paging.window
                 ? // Every record of the view, written by the server (modules/api/row-window.ts).
-                  void downloadExport(paging.csvUrl(viewCsvFields(view, fields, visibleFields).map((f) => f.id)), `${page.title}.csv`).catch((error) =>
+                  downloadExport(paging.csvUrl(viewCsvFields(view, fields, visibleFields).map((f) => f.id)), `${page.title}.csv`).catch((error) =>
                     onError(error instanceof Error ? error.message : String(error)),
                   )
                 : download(
@@ -4820,7 +4851,7 @@ function DatabaseViewBody({
                 </button>
               )}{" "}
               <DatabaseTools
-                onAddProperty={allowFieldChanges ? () => openPropertiesRef.current() : undefined}
+                onAddProperty={allowFieldChanges ? openProperties : undefined}
                 page={page}
                 database={data.database}
                 members={members}
@@ -4867,21 +4898,21 @@ function DatabaseViewBody({
         onSheet={setPhoneSheet}
         active={{ filter: filter.active, sort: sort.active, group: group.active }}
         filterChips={filterChips(filterGroup).map((chip) => ({ ...chip, text: filterChipText(chip, fields, t, members) }))}
-        onRemoveFilter={viewEditable ? (index) => void updateView({ filters: [], filterGroup: withoutFilterChip(filterGroup, index) }) : undefined}
+        onRemoveFilter={viewEditable ? (index) => updateView({ filters: [], filterGroup: withoutFilterChip(filterGroup, index) }).catch(reportError) : undefined}
         query={query}
         onQuery={setQuery}
-        onConfigure={() => setConfig(true)}
+        onConfigure={() => setViewSection("general")}
         table={!phoneCards}
         onTable={(table) => setPhoneTable(view.id, table)}
         onReset={
           viewEditable
             ? {
-                sort: () => void updateView({ sorts: [] }),
-                group: () => void updateView({ groupBy: undefined, subGroupBy: undefined, groupLevels: undefined, groupSettings: { ...groupSettings, collapsed: [], order: [] } }),
+                sort: () => updateView({ sorts: [] }).catch(reportError),
+                group: () => updateView({ groupBy: undefined, subGroupBy: undefined, groupLevels: undefined, groupSettings: { ...groupSettings, collapsed: [], order: [] } }).catch(reportError),
               }
             : undefined
         }
-        extra={<span className="phone-tool-extra inline-flex items-center gap-[var(--action-gap)]">{toolbarRightItems()}</span>}
+        extra={<span className="phone-tool-extra inline-flex items-center gap-(--action-gap)">{toolbarRightItems()}</span>}
         sheetBody={(sheet) =>
           sheet === "search" ? (
             <p className="phone-search-count muted" role="status">
@@ -4914,7 +4945,7 @@ function DatabaseViewBody({
               updateView={updateView}
               onConfigure={() => {
                 setPhoneSheet(null);
-                setConfig(true);
+                setViewSection("general");
               }}
             />
           )
@@ -4923,11 +4954,22 @@ function DatabaseViewBody({
     );
   }
 
+  const formRelated = useMemo(() => {
+    if (view.type !== "form") return;
+    return Object.fromEntries(Object.entries(related).map(([id, rows]) => [
+      id,
+      rows.map((row) => ({ id: row.id, icon: row.icon, cells: { title: cellText(row.cells.title) } })),
+    ]));
+  }, [view.type, related]);
+  const tableAccessibility = {
+    role: "grid",
+    "aria-label": t(`${view.name} – Tabelle`, `${view.name} – table`),
+  } satisfies React.ComponentProps<"table">;
   return (
     <SprintContext.Provider value={data.database.settings?.sprints || []}>
     <div
       className={`${view.type === "study" ? "database study-view" : "database"}${backgroundDrop ? " database-drop" : ""}`}
-      ref={boardRef}
+      ref={attachBoard}
       hidden={!!record}
       data-database-page={page.id}
       data-drop={backgroundDrop ?? undefined}
@@ -4942,7 +4984,7 @@ function DatabaseViewBody({
         if (backgroundDrop !== kind) setBackgroundDrop(kind);
       }}
       onDragLeave={(e) => {
-        if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setBackgroundDrop(null);
+        if (!(e.relatedTarget instanceof Node) || !e.currentTarget.contains(e.relatedTarget)) setBackgroundDrop(null);
       }}
       onDrop={(e) => {
         const kind = dropKind(e);
@@ -4958,7 +5000,8 @@ function DatabaseViewBody({
       onContextMenu={(e) => {
         // Records (rows, cards, list items) get their own menu; fields
         // being edited keep the browser's.
-        const target = e.target as HTMLElement;
+        const target = e.target;
+        if (!(target instanceof Element)) return;
         if (target.closest("input, textarea, select, [contenteditable=true], .modal, .side-panel, .ProseMirror")) return;
         // An option's chip: its colour (#242).
         const chip = target.closest<HTMLElement>("[data-option-field]");
@@ -4976,7 +5019,7 @@ function DatabaseViewBody({
       }}
     >
       {backgroundDrop && (
-        <div className="database-drop-hint absolute top-fixed-8 left-[50%] z-5 max-w-[calc(100%_-_theme(--spacing-fixed-16))] p-[theme(--spacing-fixed-6)_theme(--spacing-fixed-12)] [background:var(--blue-light)] text-foreground [font-size:var(--text-fixed-md)] [font-weight:500] pointer-events-none" aria-hidden="true">
+        <div className="database-drop-hint absolute top-fixed-8 left-[50%] z-5 max-w-[calc(100%-theme(--spacing-fixed-16))] p-[theme(--spacing-fixed-6)_theme(--spacing-fixed-12)] [background:var(--blue-light)] text-foreground [font-size:var(--text-fixed-md)] [font-weight:500] pointer-events-none" aria-hidden="true">
           {backgroundDrop === "page"
             ? t("Loslassen, um die Seite in diese Datenbank zu verschieben", "Drop to move the page into this database")
             : t("Loslassen: jede Datei wird ein Eintrag", "Drop: each file becomes a record")}
@@ -4988,7 +5031,7 @@ function DatabaseViewBody({
       {/* Compact (#852): only a search field, while asked for or searching. */}
       {compact && (compactSearch || !!query) && (
         <div className="database-compact-search flex p-[0_theme(--spacing-fixed-40)_theme(--spacing-fixed-10)_0]">
-          <SearchChip key={searchRequest} query={query} onQuery={setQuery} startOpen onFold={() => setCompactSearch(false)} />
+          <SearchChip key={searchRequest} query={query} onQuery={setQuery} startOpen onFold={() => setFoldedSearch(searchRequest)} />
         </div>
       )}
       {/* Phones (#992, #1013): the same view chips and tools for the cards
@@ -5002,7 +5045,7 @@ function DatabaseViewBody({
           const Icon = viewIcons[v.type];
           if (renamingView === v.id && !phoneLayout)
             return (
-              <span key={v.id} className="view-tab-rename flex flex-[none] items-center gap-fixed-6 p-[theme(--spacing-fixed-2)_theme(--spacing-fixed-8)]">
+              <span key={v.id} className="view-tab-rename flex flex-none items-center gap-fixed-6 p-[theme(--spacing-fixed-2)_theme(--spacing-fixed-8)]">
                 <Icon size={17} />
                 <input
                   autoFocus
@@ -5020,7 +5063,7 @@ function DatabaseViewBody({
                   onBlur={(e) => {
                     const name = e.currentTarget.value.trim();
                     setRenamingView(null);
-                    if (name && name !== v.name) void renameView(v.id, name);
+                    if (name && name !== v.name) renameView(v.id, name).catch(reportError);
                   }}
                 />
               </span>
@@ -5123,7 +5166,7 @@ function DatabaseViewBody({
             updateView={updateView}
             saveFilters={(filterGroup) => updateView({ filters: [], filterGroup })}
             onAdvancedFilters={() => setFilterOpen(true)}
-            onConfigure={() => setConfig(true)}
+            onConfigure={() => setViewSection("general")}
             query={query}
             onQuery={setQuery}
             groupOpen={groupChipOpen}
@@ -5170,7 +5213,7 @@ function DatabaseViewBody({
           <button
             className="button compact"
             title={t("In die Zwischenablage kopieren – zum Einfügen in Excel, Numbers oder ein Dokument · ⌘C / Strg+C", "Copy to the clipboard – to paste into Excel, Numbers or a document · ⌘C / Ctrl+C")}
-            onClick={() => void copySelection()}
+            onClick={() => copySelection().catch(reportError)}
           >
             <Copy size={14} /> {t("Kopieren", "Copy")}
           </button>
@@ -5201,7 +5244,7 @@ function DatabaseViewBody({
         </div>
       )}
       {!!aiStatus.status?.pending && (
-        <div className="ai-pending inline-flex items-center gap-fixed-6 m-[theme(--spacing-fixed-4)_0_theme(--spacing-fixed-8)] p-[theme(--spacing-fixed-3)_theme(--spacing-fixed-10)] rounded-[var(--radius-control)] [background:var(--blue-light)] text-accent-strong [font-size:var(--text-md)]" role="status">
+        <div className="ai-pending inline-flex items-center gap-fixed-6 m-[theme(--spacing-fixed-4)_0_theme(--spacing-fixed-8)] p-[theme(--spacing-fixed-3)_theme(--spacing-fixed-10)] rounded-control [background:var(--blue-light)] text-accent-strong [font-size:var(--text-md)]" role="status">
           <Sparkle size={14} /> {t(`KI berechnet ${aiStatus.status.pending} Werte …`, `AI is computing ${aiStatus.status.pending} values …`)}
         </div>
       )}
@@ -5227,10 +5270,10 @@ function DatabaseViewBody({
             className="button compact"
             disabled={schemaBusy}
             onClick={() =>
-              void setGroupsCollapsed(
+              setGroupsCollapsed(
                 groups.map((g) => g.key),
                 true,
-              )
+              ).catch(reportError)
             }
           >
             {t("Alle einklappen", "Collapse all")}
@@ -5239,10 +5282,10 @@ function DatabaseViewBody({
             className="button compact"
             disabled={schemaBusy}
             onClick={() =>
-              void setGroupsCollapsed(
+              setGroupsCollapsed(
                 groups.map((g) => g.key),
                 false,
-              )
+              ).catch(reportError)
             }
           >
             {t("Alle ausklappen", "Expand all")}
@@ -5270,8 +5313,7 @@ function DatabaseViewBody({
         >
           <table
             ref={tableRef}
-            role="grid"
-            aria-label={t(`${view.name} – Tabelle`, `${view.name} – table`)}
+            {...tableAccessibility}
             className={`data-table border-collapse text-left configurable-table table-fixed${wrapCells ? " wrap-cells" : ""}`}
             style={{
               // The selection column is wider on touch screens
@@ -5315,9 +5357,12 @@ function DatabaseViewBody({
                           onChange={(e) => {
                             // A window: every record of the view, from the server.
                             if (paging.window && e.target.checked) {
-                              void paging
+                              paging
                                 .selectAll()
-                                .then((ids) => setSelection(new Map(ids.map((r) => [r.id, r.version]))))
+                                .then((ids) => {
+                                  const all = new Map(ids.map((r) => [r.id, r.version]));
+                                  setSelection((current) => current === selection ? all : current);
+                                })
                                 .catch((error) => onError(error instanceof Error ? error.message : String(error)));
                               return;
                             }
@@ -5419,27 +5464,27 @@ function DatabaseViewBody({
                         onPointerUp={(e) => {
                           if (resize?.id === f.id && e.clientX === resize.startX) setResize(null);
                           else if (resize?.id === f.id) {
-                            void updateView({
+                            updateView({
                               columnWidths: {
                                 ...view.columnWidths,
                                 [f.id]: draggedColumnWidth(resize, e.clientX),
                               },
-                            });
+                            }).catch(reportError);
                             setResize(null);
                           }
                         }}
                         onPointerCancel={() => setResize(null)}
                         // Double-click: as wide as the content (#796).
-                        onDoubleClick={() => void fitColumns([f.id])}
+                        onDoubleClick={() => fitColumns([f.id]).catch(reportError)}
                         onKeyDown={(e) => {
                           if (["ArrowLeft", "ArrowRight"].includes(e.key)) {
                             e.preventDefault();
-                            void updateView({
+                            updateView({
                               columnWidths: {
                                 ...view.columnWidths,
                                 [f.id]: clampColumnWidth(columnWidth(f) + (e.key === "ArrowRight" ? 20 : -20)),
                               },
-                            });
+                            }).catch(reportError);
                           }
                         }}
                       />
@@ -5507,7 +5552,7 @@ function DatabaseViewBody({
                     auto
                     colSpan={Math.max(1, visibleFields.length + (editable ? 2 : 0))}
                     remaining={shownCount - data.rows.length}
-                    onMore={() => void paging.loadMore()}
+                    onMore={() => paging.loadMore().catch(reportError)}
                   />
                 )}
               </tbody>
@@ -5534,8 +5579,9 @@ function DatabaseViewBody({
                 {editable && <td />}
                 {visibleFields.map((f) => {
                   // A window: over every record of the view, from the server.
+                  const loaded = paging.summaries?.[f.id];
                   const summary = paging.window
-                    ? ((paging.summaries?.[f.id] as ReturnType<typeof columnSummary> | undefined) ?? null)
+                    ? (isWindowSummary(loaded) ? loaded : null)
                     : columnSummary(
                         f,
                         shown,
@@ -5580,7 +5626,7 @@ function DatabaseViewBody({
       )}
       {lanes && (
         <div className={`board board-swimlanes${tintColumns ? " board-tinted" : ""}`}>
-          <div className="board-lane-head [position:sticky] top-[0] z-2 [background:var(--bg)] pb-fixed-8 [border-bottom:theme(--spacing-fixed-1)_solid_var(--border)]">
+          <div className="board-lane-head position-sticky top-[0] z-2 [background:var(--bg)] pb-fixed-8 [border-bottom:theme(--spacing-fixed-1)_solid_var(--border)]">
             {groups.map((g) => (
               <header
                 key={g.key}
@@ -5593,7 +5639,7 @@ function DatabaseViewBody({
                   aria-label={collapsed(g.key) ? t(`Gruppe ${g.label} ausklappen`, `Expand group ${g.label}`) : t(`Gruppe ${g.label} einklappen`, `Collapse group ${g.label}`)}
                   disabled={schemaBusy}
                   onClick={() =>
-                    void setGroupsCollapsed([g.key], !collapsed(g.key))
+                    setGroupsCollapsed([g.key], !collapsed(g.key)).catch(reportError)
                   }
                 >
                   <CaretRight
@@ -5622,13 +5668,13 @@ function DatabaseViewBody({
                 className="board-lane [border-bottom:theme(--spacing-fixed-1)_solid_var(--border)] p-[theme(--spacing-fixed-8)_0_theme(--spacing-fixed-12)]"
                 aria-label={t(`Swimlane ${lane.label}`, `Swimlane ${lane.label}`)}
               >
-                <div className="board-lane-title [position:sticky] left-[0] w-[fit-content] mb-fixed-8">
+                <div className="board-lane-title position-sticky left-[0] w-fit mb-fixed-8">
                   <button
                     className="group-toggle"
                     aria-expanded={!closed}
                     aria-label={closed ? t(`Swimlane ${lane.label} ausklappen`, `Expand swimlane ${lane.label}`) : t(`Swimlane ${lane.label} einklappen`, `Collapse swimlane ${lane.label}`)}
                     disabled={schemaBusy}
-                    onClick={() => void setGroupsCollapsed([laneKey], !closed)}
+                    onClick={() => setGroupsCollapsed([laneKey], !closed).catch(reportError)}
                   >
                     <CaretRight
                       size={14}
@@ -5736,7 +5782,7 @@ function DatabaseViewBody({
                   aria-label={collapsed(g.key) ? t(`Gruppe ${g.label} ausklappen`, `Expand group ${g.label}`) : t(`Gruppe ${g.label} einklappen`, `Collapse group ${g.label}`)}
                   disabled={schemaBusy}
                   onClick={() =>
-                    void setGroupsCollapsed([g.key], !collapsed(g.key))
+                    setGroupsCollapsed([g.key], !collapsed(g.key)).catch(reportError)
                   }
                 >
                   <CaretRight
@@ -5830,18 +5876,21 @@ function DatabaseViewBody({
               <AddBoardGroup
                 disabled={schemaBusy}
                 existing={groupField.options || []}
-                onAdd={(name) =>
+                onAdd={async (name) => {
                   // A new column of the workspace's tags is a new tag (#79).
-                  isTagField(groupField)
-                    ? act({ action: "tag.save", workspaceId: page.workspace_id, name }).then(() => onRefresh?.())
-                    : updateSchema(
+                  if (isTagField(groupField)) {
+                    const saved = await act({ action: "tag.save", workspaceId: page.workspace_id, name });
+                    if (saved !== null) await onRefresh().catch((error) => reportError(error, { toast: true }));
+                    return saved;
+                  }
+                  return updateSchema(
                     fields.map((f) =>
                       f.id === groupField.id
                         ? { ...f, options: [...(f.options || []), name] }
                         : f,
                     ),
-                  )
-                }
+                  );
+                }}
               />
             )}
           {/* Nothing to group by (#933): the first column creates a select
@@ -5908,9 +5957,9 @@ function DatabaseViewBody({
           onTick={async (r, ticked) => {
             if (checklistRuleNow) await updateCell(r, checklistRuleNow.field, tickValue(checklistRuleNow, ticked));
           }}
-          onAdd={(title, section) => void createRow(checklistNewRecord(fields, view, title, section, data.readOnlyFields).cells, false)}
+          onAdd={(title, section) => createRow(checklistNewRecord(fields, view, title, section, data.readOnlyFields).cells, false).catch(reportError)}
           onBulk={checklistBulk}
-          onAddDoneProperty={editable && allowFieldChanges && !page.locked ? () => void addDoneProperty() : undefined}
+          onAddDoneProperty={editable && allowFieldChanges && !page.locked ? () => addDoneProperty().catch(reportError) : undefined}
           orderHandle={(r, key) => (editable ? orderHandle(r, key) : null)}
           rowEvents={(r, key) => ({ className: dropClass(r, key) })}
         />
@@ -6024,7 +6073,7 @@ function DatabaseViewBody({
                   />
                 ),
                 paging.window && shownCount > data.rows.length && (
-                  <MoreRows key="window" auto remaining={shownCount - data.rows.length} onMore={() => void paging.loadMore()} />
+                  <MoreRows key="window" auto remaining={shownCount - data.rows.length} onMore={() => paging.loadMore().catch(reportError)} />
                 ),
               ]}
         </div>
@@ -6106,12 +6155,7 @@ function DatabaseViewBody({
           editable={editable}
           act={act}
           members={members}
-          related={
-            related as unknown as Record<
-              string,
-              { id: string; cells: { title: string } }[]
-            >
-          }
+          related={formRelated}
           upload={editable ? uploadFile : undefined}
           rows={data.rows}
           version={data.database.version}
@@ -6133,7 +6177,7 @@ function DatabaseViewBody({
           {appliedQuery || activeFilterCount ? (
             <p>{t("Passe deine Suche oder Filter an.", "Adjust your search or filters.")}</p>
           ) : editable ? (
-            <button type="button" className="button primary compact" onClick={() => void createRow()}>
+            <button type="button" className="button primary compact" onClick={() => createRow().catch(reportError)}>
               {t("Füge deinen ersten Eintrag hinzu", "Add your first record")}
             </button>
           ) : (
@@ -6168,7 +6212,7 @@ function DatabaseViewBody({
             return;
           }
           e.target.value = "";
-          await readCsvImport(f);
+          await readCsvImport(f).catch(reportError);
         }}
       />
       {sheetFile && (
@@ -6255,11 +6299,11 @@ function DatabaseViewBody({
           />
         </Modal>
       )}
-      {config && (
+      {viewSection && (
         <SettingsDialog
           title={t("Ansicht konfigurieren", "Configure view")}
           subtitle={view.name}
-          onClose={() => setConfig(false)}
+          onClose={() => setViewSection(null)}
           className="view-settings"
           sections={viewSettingsSections}
           section={viewSection}
@@ -6296,7 +6340,7 @@ function DatabaseViewBody({
                       disabled={!viewEditable}
                       onCommit={(name) => {
                         const next = name.trim();
-                        if (next && next !== view.name) void updateView({ name: next });
+                        if (next && next !== view.name) updateView({ name: next }).catch(reportError);
                       }}
                     />
                   </SettingsRow>
@@ -6307,7 +6351,7 @@ function DatabaseViewBody({
                       value={view.recordOpen || ""}
                       onChange={(e) =>
                         updateView({
-                          recordOpen: (e.target.value || undefined) as RecordOpenMode | undefined,
+                          recordOpen: recordOpenModes.find((mode) => mode === e.target.value),
                         })
                       }
                     >
@@ -6319,13 +6363,13 @@ function DatabaseViewBody({
                       ))}
                     </Select>
                   </SettingsRow>
-                  {viewRecordMode === "side" && (dockableViews as readonly string[]).includes(view.type) && (
+                  {viewRecordMode === "side" && dockableViews.some((type) => type === view.type) && (
                     <SettingsRow label={t("Seitenleiste", "Side peek")}>
                       <Select
                         aria-label={t("Seitenleiste", "Side peek")}
                         disabled={!viewEditable}
                         value={recordDocks(view.type, view.sidePanel) ? "beside" : "over"}
-                        onChange={(e) => updateView({ sidePanel: e.target.value as "beside" | "over" })}
+                        onChange={(e) => updateView({ sidePanel: z.enum(["beside", "over"]).parse(e.target.value) })}
                       >
                         <option value="beside">{t("Daneben – die Ansicht wird schmaler", "Beside – the view narrows")}</option>
                         <option value="over">{t("Darüber – über der Ansicht", "Over – on top of the view")}</option>
@@ -6333,7 +6377,7 @@ function DatabaseViewBody({
                     </SettingsRow>
                   )}
                   {viewEditable && data.database.views.length > 1 && (
-                    <SettingsToggle label={t("Standardansicht – öffnet sich zuerst", "Default view – opens first")} checked={!!view.default} onChange={() => void setDefaultView(view.id)} />
+                    <SettingsToggle label={t("Standardansicht – öffnet sich zuerst", "Default view – opens first")} checked={!!view.default} onChange={() => setDefaultView(view.id).catch(reportError)} />
                   )}
                 </SettingsGroup>
                 {view.type === "study" && (
@@ -6343,7 +6387,7 @@ function DatabaseViewBody({
                         aria-label={t("Neue Karten", "New cards")}
                         disabled={!viewEditable}
                         value={view.study?.mixNew || "mixed"}
-                        onChange={(e) => updateView({ study: { ...studyViewSchema.parse(view.study || {}), mixNew: e.target.value as "mixed" | "after" | "before" } })}
+                        onChange={(e) => updateView({ study: { ...studyViewSchema.parse(view.study || {}), mixNew: z.enum(["mixed", "after", "before"]).parse(e.target.value) } })}
                       >
                         <option value="mixed">{t("Zwischen den Wiederholungen", "Between the reviews")}</option>
                         <option value="before">{t("Vor den Wiederholungen", "Before the reviews")}</option>
@@ -6355,7 +6399,7 @@ function DatabaseViewBody({
                         aria-label={t("Reihenfolge neuer Karten", "Order of new cards")}
                         disabled={!viewEditable}
                         value={view.study?.newOrder || "added"}
-                        onChange={(e) => updateView({ study: { ...studyViewSchema.parse(view.study || {}), newOrder: e.target.value as "added" | "random" } })}
+                        onChange={(e) => updateView({ study: { ...studyViewSchema.parse(view.study || {}), newOrder: z.enum(["added", "random"]).parse(e.target.value) } })}
                       >
                         <option value="added">{t("Wie hinzugefügt", "As added")}</option>
                         <option value="random">{t("Zufällig", "Random")}</option>
@@ -6382,7 +6426,7 @@ function DatabaseViewBody({
                           updateView({
                             feed: {
                               ...(view.feed || defaultFeed),
-                              content: e.target.value as "full" | "compact" | "hidden",
+                              content: z.enum(["full", "compact", "hidden"]).parse(e.target.value),
                             },
                           })
                         }
@@ -6463,7 +6507,7 @@ function DatabaseViewBody({
                           aria-label={t("Erledigte Einträge", "Completed records")}
                           disabled={!viewEditable}
                           value={config.completed}
-                          onChange={(e) => updateView({ checklist: { ...view.checklist, completed: e.target.value as "group" | "end" } })}
+                          onChange={(e) => updateView({ checklist: { ...view.checklist, completed: z.enum(["group", "end"]).parse(e.target.value) } })}
                         >
                           <option value="group">{t("Eingeklappt am Ende jeder Gruppe", "Folded at the end of each group")}</option>
                           <option value="end">{t("Eingeklappt am Ende der Liste", "Folded at the end of the list")}</option>
@@ -6509,8 +6553,8 @@ function DatabaseViewBody({
                           updateView({
                             gallery: {
                               ...galleryConfig,
-                              cover: ["none", "document", "record", "auto"].includes(event.target.value) ? (event.target.value as "none" | "document" | "record" | "auto") : "field",
-                              fieldId: ["none", "document", "record", "auto"].includes(event.target.value) ? undefined : event.target.value.slice(6),
+                              cover: gallerySources.find((source) => source === event.target.value) ?? "field",
+                              fieldId: gallerySources.some((source) => source === event.target.value) ? undefined : event.target.value.slice(6),
                             },
                           })
                         }
@@ -6537,7 +6581,7 @@ function DatabaseViewBody({
                           updateView({
                             gallery: {
                               ...galleryConfig,
-                              fit: event.target.value as "cover" | "contain",
+                              fit: z.enum(["cover", "contain"]).parse(event.target.value),
                             },
                           })
                         }
@@ -6555,7 +6599,7 @@ function DatabaseViewBody({
                           updateView({
                             gallery: {
                               ...galleryConfig,
-                              size: event.target.value as "small" | "medium" | "large",
+                              size: z.enum(["small", "medium", "large"]).parse(event.target.value),
                             },
                           })
                         }
@@ -6608,7 +6652,7 @@ function DatabaseViewBody({
                           automatic={phoneCardFields({}, phoneTitleFirst, hiddenFields, shown, data.database.settings).map((f) => f.id)}
                           max={PHONE_CARD_MAX}
                           disabled={!viewEditable}
-                          onChange={(phoneFields) => void updateView({ phoneFields })}
+                          onChange={(phoneFields) => updateView({ phoneFields }).catch(reportError)}
                         />
                       </SettingsRow>
                     )}
@@ -6641,7 +6685,7 @@ function DatabaseViewBody({
                         label={t("Unteraufgaben als Baum zeigen", "Show subtasks as a tree")}
                         disabled={!viewEditable}
                         checked={!!view.tree}
-                        onChange={(checked) => updateView({ tree: checked || undefined, ...(checked ? { groupBy: undefined, subGroupBy: undefined, groupLevels: undefined } : {}) })}
+                        onChange={(checked) => updateView({ tree: checked || undefined, ...(checked && { groupBy: undefined, subGroupBy: undefined, groupLevels: undefined }) })}
                       />
                     )}
                   </SettingsGroup>
@@ -6703,7 +6747,7 @@ function DatabaseViewBody({
                             fields,
                             data.database.views.filter((v) => v.id !== view.id),
                           );
-                          setConfig(false);
+                          setViewSection(null);
                         }}
                       >
                         <Trash size={15} aria-hidden="true" />
@@ -6758,7 +6802,7 @@ function DatabaseViewBody({
                         disabled={!viewEditable}
                         sample={shown[0] ? { title: computedTitleText(shown[0]), cells: computedCells(shown[0], fields, related, data.relatedSchemas) } : null}
                         labels={eventLabels}
-                        onChange={(eventText) => void updateView({ eventText })}
+                        onChange={(eventText) => updateView({ eventText }).catch(reportError)}
                       />
                     </SettingsBlock>
                   </SettingsGroup>
@@ -6826,7 +6870,7 @@ function DatabaseViewBody({
                             aria-label={t(`${f.name} bearbeiten`, `Edit ${f.name}`)}
                             title={t("Eigenschaft bearbeiten oder löschen", "Edit or delete the property")}
                             onClick={() => {
-                              setConfig(false);
+                              setViewSection(null);
                               openFieldSettings(f);
                             }}
                           >
@@ -6846,12 +6890,12 @@ function DatabaseViewBody({
                             onCommit={(text) => {
                               const width = Number(text);
                               if (width >= COLUMN_MIN && width <= COLUMN_MAX && width !== columnWidth(f))
-                                void updateView({
+                                updateView({
                                   columnWidths: {
                                     ...view.columnWidths,
                                     [f.id]: Math.round(width),
                                   },
-                                });
+                                }).catch(reportError);
                             }}
                           />
                         )}
@@ -6929,7 +6973,7 @@ function DatabaseViewBody({
               invalid.reportValidity();
               return;
             }
-            void bulkAction(bulk === "delete" ? "delete" : "update");
+            bulkAction(bulk === "delete" ? "delete" : "update").catch(reportError);
           }}
         >
           {bulkBusy
@@ -6956,7 +7000,7 @@ function DatabaseViewBody({
         <p className="muted">
           {t("Die Reihenfolge gilt für diese Ansicht. Ausgeblendete Einträge behalten ihre relative Reihenfolge.", "The order applies to this view. Hidden records keep their relative order.")}
         </p>
-        <div className="row-move-actions [display:grid] grid-cols-[1fr_1fr] gap-fixed-8 m-[theme(--spacing-fixed-18)_0]">
+        <div className="row-move-actions display-grid grid-cols-[1fr_1fr] gap-fixed-8 m-[theme(--spacing-fixed-18)_0]">
           <button
             className="button"
             disabled={orderBusy || !moveRow || moveIndex <= 0}
@@ -7034,7 +7078,7 @@ function DatabaseViewBody({
             aria-label={t("Verschiebeposition", "Move position")}
             value={movePlacement}
             onChange={(e) =>
-              setMovePlacement(e.target.value as "before" | "after")
+              setMovePlacement(z.enum(["before", "after"]).parse(e.target.value))
             }
           >
             <option value="before">{t("Vor dem Eintrag", "Before the record")}</option>
@@ -7155,7 +7199,14 @@ function DatabaseViewBody({
                 renames = optionRenames(stored.options || [], draft.options).map((r) => ({ field: draft.id, ...r }));
               // A renamed option takes the default along (#411), also with
               // "Nur Optionen speichern".
-              if (draft.defaultValue && renames.length) draft.defaultValue = renameDefault(draft.defaultValue, renames) as typeof draft.defaultValue;
+              if (draft.defaultValue && renames.length) {
+                const renamed = renameDefault(draft.defaultValue, renames);
+                if (renamed !== draft.defaultValue && z.util.isObject(renamed) && renamed.kind === "value") {
+                  const value = renamed.value;
+                  if (isCellText(value) || (Array.isArray(value) && value.every(isCellText)))
+                    draft.defaultValue = { kind: "value", value };
+                }
+              }
               draft.options = cleanOptions(draft.options);
               // Colours of the options left (#242); `{}` clears them.
               if (draft.optionColors)
@@ -7208,10 +7259,10 @@ function DatabaseViewBody({
                 : undefined,
               fieldVersion,
               carry ? renames : undefined,
-              takenOver ? { ticketTakeover: { fieldId: draft.id, ...(takeover.keepOld ? { copyName } : {}) } } : undefined,
+              takenOver ? { ticketTakeover: { fieldId: draft.id, ...(takeover.keepOld && { copyName }) } } : undefined,
             );
-            const numbers = (r as { ticketNumbers?: { taken: number } } | null)?.ticketNumbers;
-            if (numbers)
+            const numbers = z.util.isObject(r) ? r.ticketNumbers : undefined;
+            if (z.util.isObject(numbers) && isCellNumber(numbers.taken))
               showToast({
                 text:
                   numbers.taken === 1
@@ -7252,18 +7303,20 @@ function DatabaseViewBody({
                     ? { ...f, type: AI_OUTPUT_TYPES.includes(f.type) ? f.type : "text", parent: undefined, ai: { prompt: f.ai?.prompt || "" } }
                     : e.target.value === "@parent"
                     ? { ...f, type: "relation", parent: true, relationPage: page.id, ai: undefined }
+                    : !isFieldType(e.target.value)
+                    ? f
                     : {
                         ...f,
-                        type: e.target.value as FieldType,
+                        type: e.target.value,
                         parent: undefined,
                         ai: undefined,
                         // Another type starts without a default (#411).
                         defaultValue: e.target.value === f.type ? f.defaultValue : undefined,
                         // "Link" is a format of formulas only (#1047).
-                        ...(f.format === LINK_FORMAT && e.target.value !== "formula" ? { format: undefined } : {}),
+                        ...(f.format === LINK_FORMAT && e.target.value !== "formula" && { format: undefined }),
                         // "Als Symbol" belongs to the type it was chosen for (#1079).
                         linkDisplay: undefined,
-                        ...(e.target.value === "id" && !f.prefix ? { prefix: suggestedPrefix(page.title) } : {}),
+                        ...(e.target.value === "id" && !f.prefix && { prefix: suggestedPrefix(page.title) }),
                       },
                 )
               }
@@ -7419,7 +7472,7 @@ function DatabaseViewBody({
                     ...f,
                     format: e.target.value,
                     // "Als Symbol" only with "Link" (#1079).
-                    ...(f.type === "formula" && e.target.value !== LINK_FORMAT ? { linkDisplay: undefined } : {}),
+                    ...(f.type === "formula" && e.target.value !== LINK_FORMAT && { linkDisplay: undefined }),
                   }))
                 }
               >
@@ -7501,14 +7554,12 @@ function DatabaseViewBody({
                   value={fieldDraft.rollupDisplay || "number"}
                   onChange={(e) =>
                     setFieldDraft((f) => {
-                      const display = e.target.value as Field["rollupDisplay"];
+                      const display = z.enum(["number", "bar", "ring", "rating"]).parse(e.target.value);
                       // Stars start at five unless a small maximum exists.
                       return {
                         ...f,
                         rollupDisplay: display,
-                        ...(display === "rating" && (f.rollupMax || 0) > 10
-                          ? { rollupMax: 5 }
-                          : {}),
+                        ...(display === "rating" && (f.rollupMax || 0) > 10 && { rollupMax: 5 }),
                       };
                     })
                   }
@@ -7807,7 +7858,7 @@ function DatabaseViewBody({
                   onChange={(e) =>
                     setFieldDraft((f) => ({
                       ...f,
-                      aggregate: e.target.value as Field["aggregate"],
+                      aggregate: z.enum(rollupAggregates).parse(e.target.value),
                       rollupDisplay: "number",
                     }))
                   }
@@ -7834,8 +7885,7 @@ function DatabaseViewBody({
                       onChange={(e) =>
                         setFieldDraft((f) => ({
                           ...f,
-                          rollupDisplay: e.target
-                            .value as Field["rollupDisplay"],
+                          rollupDisplay: z.enum(["number", "bar", "ring"]).parse(e.target.value),
                         }))
                       }
                     >
@@ -8021,9 +8071,7 @@ function DatabaseViewBody({
               throw new Error(t("Diese Ansicht ist nicht mehr verfügbar.", "This view is no longer available."));
             const calculations = {
               ...target.calculations,
-              ...(choice === undefined
-                ? {}
-                : { [calculationEdit.field.id]: choice }),
+              ...(choice !== undefined && { [calculationEdit.field.id]: choice }),
             };
             if (choice === undefined)
               delete calculations[calculationEdit.field.id];
@@ -8058,9 +8106,9 @@ function DatabaseViewBody({
                 filters: [],
                 sorts: [],
                 // New timelines draw calm arrows (#395).
-                ...(viewType === "timeline" ? { timeline: NEW_TIMELINE } : {}),
+                ...(viewType === "timeline" && { timeline: NEW_TIMELINE }),
                 // New galleries show the cover, else the first image (#982).
-                ...(viewType === "gallery" ? { gallery: newGallery } : {}),
+                ...(viewType === "gallery" && { gallery: newGallery }),
               },
             ]);
             if (r) {
@@ -8071,11 +8119,11 @@ function DatabaseViewBody({
         >
           <fieldset className="view-type-picker m-[0_0_theme(--spacing-fixed-14)] p-[0] [border:0]">
             <legend>{t("Darstellung", "Display")}</legend>
-            <div role="radiogroup" aria-label={t("Darstellung", "Display")} className="view-type-grid [display:grid] grid-cols-[repeat(auto-fill,_minmax(theme(--spacing-fixed-150),_1fr))] gap-fixed-8">
-              {(Object.keys(viewIcons) as View["type"][]).filter((type) => moduleShownIn(hiddenModules, VIEW_MODULE[type]) && (type !== "checklist" || !!checklistRuleNow)).map((type) => {
+            <div role="radiogroup" aria-label={t("Darstellung", "Display")} className="view-type-grid display-grid grid-cols-[repeat(auto-fill,_minmax(theme(--spacing-fixed-150),_1fr))] gap-fixed-8">
+              {Object.keys(viewIcons).filter(isViewType).filter((type) => moduleShownIn(hiddenModules, VIEW_MODULE[type]) && (type !== "checklist" || !!checklistRuleNow)).map((type) => {
                 const Icon = viewIcons[type];
                 return (
-                  <label key={type} className="view-type-card relative [display:grid] grid-cols-[auto_minmax(0,_1fr)] items-center gap-[theme(--spacing-fixed-2)_theme(--spacing-fixed-10)] m-[0] p-[theme(--spacing-fixed-10)_theme(--spacing-fixed-12)]" data-active={viewType === type}>
+                  <label key={type} className="view-type-card relative display-grid grid-cols-[auto_minmax(0,_1fr)] items-center gap-[theme(--spacing-fixed-2)_theme(--spacing-fixed-10)] m-[0] p-[theme(--spacing-fixed-10)_theme(--spacing-fixed-12)]" data-active={viewType === type}>
                     <input
                       type="radio"
                       name="view-type"
@@ -8119,7 +8167,7 @@ function DatabaseViewBody({
           className="button"
           onClick={() => {
             setManageTemplates(false);
-            void createRow({}, true, null);
+            createRow({}, true, null).catch(reportError);
           }}
         >
           {t("Leeren Eintrag erstellen", "Create empty record")}
@@ -8146,7 +8194,7 @@ function DatabaseViewBody({
                 className="button compact"
                 onClick={() => {
                   setManageTemplates(false);
-                  void createRow({}, true, template.id);
+                  createRow({}, true, template.id).catch(reportError);
                 }}
               >
                 {t("Verwenden", "Use")}
@@ -8157,7 +8205,7 @@ function DatabaseViewBody({
                 onClick={async () => {
                   setManageTemplates(false);
                   const created = await createRow({}, true, template.id, true);
-                  if (created) setTemplateDraft({ rowId: created.id, templateId: template.id });
+                  if (z.util.isObject(created) && isCellText(created.id)) setTemplateDraft({ rowId: created.id, templateId: template.id });
                 }}
               >
                 {t("Bearbeiten", "Edit")}
@@ -8175,7 +8223,7 @@ function DatabaseViewBody({
           </div>
         ))}
       </Modal>
-      {(aiSummary || aiSummaryUsed) && <AiSummaryDialog target={aiSummary} onClose={() => setAiSummary(null)} />}
+      {aiSummary !== undefined && <AiSummaryDialog target={aiSummary} onClose={() => setAiSummary(null)} />}
       {shareRecord && (
         <RecordShareDialog
           open
@@ -8197,7 +8245,7 @@ function DatabaseViewBody({
         ) : selected && (
           <div className={`row-detail${phoneRecord ? " phone-record [touch-action:pan-y_pinch-zoom]" : ""}`} ref={phoneRecord ? phoneRecordRef : watchRecordWidth}>
             {phoneRecord && phoneArrange && (
-              <div className="phone-arrange-bar [position:sticky] top-[var(--modal-heading-bottom,_theme(--spacing-fixed-0))] z-5 flex items-center gap-fixed-10 m-[0_0_theme(--spacing-fixed-12)] p-[theme(--spacing-fixed-8)_theme(--spacing-fixed-8)_theme(--spacing-fixed-8)_theme(--spacing-fixed-14)] rounded-[theme(--spacing-fixed-12)] [background:var(--blue-light)] text-accent-strong [font-size:var(--text-md)]" role="status">
+              <div className="phone-arrange-bar position-sticky top-[var(--modal-heading-bottom,_theme(--spacing-fixed-0))] z-5 flex items-center gap-fixed-10 m-[0_0_theme(--spacing-fixed-12)] p-[theme(--spacing-fixed-8)_theme(--spacing-fixed-8)_theme(--spacing-fixed-8)_theme(--spacing-fixed-14)] rounded-[theme(--spacing-fixed-12)] [background:var(--blue-light)] text-accent-strong [font-size:var(--text-md)]" role="status">
                 <span>{t("Tippe auf einen Griff, um die Eigenschaft zu verschieben.", "Tap a handle to move the property.")}</span>
                 <button type="button" className="button primary compact" onClick={() => setPhoneArrange(false)}>
                   {t("Fertig", "Done")}
@@ -8255,11 +8303,9 @@ function DatabaseViewBody({
                               timeZone: occurrence.zone || view.calendar?.timeZone || browserZone(),
                               startField: series.id,
                               mode,
-                              ...(start && end ? { endField: end.id } : {}),
+                              ...(!!start && !!end && { endField: end.id }),
                             });
-                            const created = (result as { id?: string } | null)
-                              ?.id;
-                            if (created) setRowId(created);
+                            if (z.util.isObject(result) && isCellText(result.id) && result.id) setRowId(result.id);
                           }}
                         >
                           {label}
@@ -8364,8 +8410,9 @@ function DatabaseViewBody({
               ) : selectedEditable && !fieldLocked(selected, fields[0]) && titleMode(fields[0]) === "editor" ? (
                 // Other types (a checkbox, relation, files …): the property's
                 // own editor, as in the table.
-                <span className="row-title-editor flex-[1] min-w-[0] [font-size:var(--text-field)] [font-weight:400] [letter-spacing:normal]">
+                <span className="row-title-editor flex-1 min-w-[0] [font-size:var(--text-field)] [font-weight:400] [letter-spacing:normal]">
                   <CellInput
+                    key={selected.id}
                     field={fields[0]}
                     value={selected.cells[fields[0].id]}
                     members={members}
@@ -8472,8 +8519,8 @@ function DatabaseViewBody({
                           meta={aiStatus.status?.meta[selected.id]?.[f.id]}
                           editable={canAi && !!selectedEditable && aiPageReadable(ai, page.id)}
                           onDone={() => {
-                            void onRefresh().catch(() => {});
-                            void aiStatus.reload();
+                            onRefresh().catch(reportError);
+                            aiStatus.reload().catch(reportError);
                           }}
                           onError={onError}
                         />
@@ -8520,7 +8567,7 @@ function DatabaseViewBody({
                   rowId={selected.id}
                   editable={selectedEditable}
                   onOpen={(id, rowId) => {
-                    location.hash = pageLocationHash({ pageId: id, rowId });
+                    openHash(pageLocationHash({ pageId: id, rowId }));
                   }}
                   onLinked={onRefresh}
                   onError={onError}
@@ -8637,7 +8684,7 @@ function DatabaseViewBody({
                   // Gone at once; "Rückgängig" in the toast brings it back.
                   const id = selected.id;
                   setRowId(null);
-                  void act({ action: "row.delete", rowId: id });
+                  act({ action: "row.delete", rowId: id }).catch(reportError);
                 }}
               >
                 <Trash />
@@ -8686,7 +8733,7 @@ function DatabaseViewBody({
         // Back to the record's row or card, so the keyboard stays in the view.
         onCloseAutoFocus={(event) => {
           const row = lastOpened.current && boardRef.current?.querySelector<HTMLElement>(`[data-row-id="${CSS.escape(lastOpened.current)}"]`);
-          const opener = row && (row.querySelector<HTMLElement>(".row-title-link, .row-open") || row.querySelector<HTMLElement>("button"));
+          const opener = row && (row.querySelector<HTMLElement>(".row-title-link, .row-open") || row.querySelector("button"));
           if (!opener) return;
           event.preventDefault();
           opener.focus();
@@ -8778,18 +8825,18 @@ function DatabaseViewBody({
           // The same items on desktop (at the pointer) and phones (a sheet).
           const items: ContextMenuItem[] = [
             { icon: <PencilSimple />, label: t("Umbenennen", "Rename"), run: () => setRenamingView(v.id) },
-            { icon: <CopySimple />, label: t("Duplizieren", "Duplicate"), run: () => void duplicateView(v.id) },
-            { icon: <SlidersHorizontal />, label: t("Einstellungen …", "Settings …"), run: () => (setViewId(v.id), setConfig(true)) },
+            { icon: <CopySimple />, label: t("Duplizieren", "Duplicate"), run: () => duplicateView(v.id).catch(reportError) },
+            { icon: <SlidersHorizontal />, label: t("Einstellungen …", "Settings …"), run: () => (setViewId(v.id), setViewSection("general")) },
             {
               icon: <Star weight={v.default ? "fill" : "regular"} />,
               label: v.default ? t("Nicht mehr Standardansicht", "No longer the default view") : t("Als Standardansicht festlegen", "Set as default view"),
-              run: () => void setDefaultView(v.id),
+              run: () => setDefaultView(v.id).catch(reportError),
             },
             "separator",
-            { icon: <ArrowLeft />, label: t("Nach links", "Move left"), disabled: index === 0, run: () => void reorderView(v.id, views[index - 1].id, false) },
-            { icon: <ArrowRight />, label: t("Nach rechts", "Move right"), disabled: index === views.length - 1, run: () => void reorderView(v.id, views[index + 1].id, true) },
+            { icon: <ArrowLeft />, label: t("Nach links", "Move left"), disabled: index === 0, run: () => reorderView(v.id, views[index - 1].id, false)?.catch(reportError) },
+            { icon: <ArrowRight />, label: t("Nach rechts", "Move right"), disabled: index === views.length - 1, run: () => reorderView(v.id, views[index + 1].id, true)?.catch(reportError) },
             "separator",
-            { icon: <Trash />, label: t("Ansicht löschen", "Delete view"), danger: true, disabled: views.length < 2, run: () => void deleteView(v.id) },
+            { icon: <Trash />, label: t("Ansicht löschen", "Delete view"), danger: true, disabled: views.length < 2, run: () => deleteView(v.id).catch(reportError) },
           ];
           return viewMenu.sheet ? (
             <PhoneViewMenu title={v.name} items={items} onClose={() => setViewMenu(null)} />
@@ -8803,7 +8850,7 @@ function DatabaseViewBody({
         (() => {
           const v = views.find((x) => x.id === renamingView);
           if (!v) return null;
-          return <PhoneViewRename name={v.name} onSave={(name) => void renameView(v.id, name)} onClose={() => setRenamingView(null)} />;
+          return <PhoneViewRename name={v.name} onSave={(name) => renameView(v.id, name).catch(reportError)} onClose={() => setRenamingView(null)} />;
         })()}
       {optionMenu &&
         (() => {
@@ -8821,7 +8868,7 @@ function DatabaseViewBody({
                   icon: <span className={`option-swatch opt-${color}`} aria-hidden />,
                   label: colorLabel(color, t),
                   checked: current === color,
-                  run: () => void setOptionColor(f.id, optionMenu.option, color),
+                  run: () => setOptionColor(f.id, optionMenu.option, color).catch(reportError),
                 })),
                 "separator" as const,
                 { icon: <SlidersHorizontal />, label: t("Optionen bearbeiten …", "Edit options …"), run: () => openFieldSettings(f) },
@@ -8843,9 +8890,9 @@ function DatabaseViewBody({
                 viewEditable={viewEditable}
                 canHide={canHideField(fields, f.id)}
                 onEdit={() => openFieldSettings(f)}
-                onSort={(direction) => void updateView({ sorts: sortByColumn(view.sorts, f.id, direction) })}
-                onHide={() => void updateView({ hiddenFields: [...hiddenFields, f.id] })}
-                onFit={(all) => void fitColumns(all ? visibleFields.map((x) => x.id) : [f.id])}
+                onSort={(direction) => updateView({ sorts: sortByColumn(view.sorts, f.id, direction) }).catch(reportError)}
+                onHide={() => updateView({ hiddenFields: [...hiddenFields, f.id] }).catch(reportError)}
+                onFit={(all) => fitColumns(all ? visibleFields.map((x) => x.id) : [f.id]).catch(reportError)}
                 onClose={() => setHeaderMenu(null)}
               />
             </Suspense>
@@ -8858,8 +8905,8 @@ function DatabaseViewBody({
           count={recordMenu.rowIds.length}
           editable={editable}
           onOpen={(mode) => openRecordAs(recordMenu.rowIds[0], mode)}
-          onDuplicate={() => void recordsAction(recordMenu.rowIds, "duplicate")}
-          onDelete={() => void recordsAction(recordMenu.rowIds, "delete")}
+          onDuplicate={() => recordsAction(recordMenu.rowIds, "duplicate").catch(reportError)}
+          onDelete={() => recordsAction(recordMenu.rowIds, "delete").catch(reportError)}
           onTransfer={(mode) => setTransfer({ rowIds: recordMenu.rowIds, mode })}
           onToPage={
             editable && data.rows.find((r) => r.id === recordMenu.rowIds[0])?.role !== "viewer"
@@ -8876,7 +8923,7 @@ function DatabaseViewBody({
             if (row) setRecordQr({ id: row.id, title: cellText(row.cells[fields[0]?.id || "title"]) || t("Ohne Titel", "Untitled") });
           }}
           onQrLabels={() => setQrLabels({ rowIds: recordMenu.rowIds })}
-          onUnschedule={recordMenu.rowIds.length === 1 ? unschedulable(recordMenu.rowIds[0]) || undefined : undefined}
+          onUnschedule={unschedule ? () => act(unschedule).catch(reportError) : undefined}
           onRemind={() => {
             const row = data.rows.find((r) => r.id === recordMenu.rowIds[0]);
             if (row) openPageReminder({ pageId: page.id, rowId: row.id, title: cellText(row.cells[fields[0]?.id || "title"]) });
@@ -8921,8 +8968,8 @@ function DatabaseViewBody({
             setToPage(null);
             if (rowId === toPage) setLocalRowId(null);
             showToast({ text: t("In eine Seite umgewandelt.", "Turned into a page.") });
-            void onRefresh().catch(() => {});
-            location.hash = pageLocationHash({ pageId: created });
+            onRefresh().catch(reportError);
+            openHash(pageLocationHash({ pageId: created }));
           }}
         />
       )}
@@ -8978,13 +9025,12 @@ function MoreRows({
 }) {
   const t = useT();
   const ref = useRef<HTMLButtonElement>(null);
-  const more = useRef(onMore);
-  more.current = onMore;
-  useEffect(() => {
+  const more = useEffectEvent(onMore);
+  useSubscription(() => {
     const el = ref.current;
-    if (!auto || !el || typeof IntersectionObserver === "undefined") return;
+    if (!auto || !remaining || !el || globalThis.IntersectionObserver === undefined) return () => {};
     const observer = new IntersectionObserver(
-      (entries) => entries.some((e) => e.isIntersecting) && more.current(),
+      (entries) => entries.some((e) => e.isIntersecting) && more(),
       { rootMargin: "600px 0px" },
     );
     observer.observe(el);
@@ -9010,7 +9056,7 @@ function MoreRows({
 // containing block of the fixed menus in its text (#75). The first
 // measurement lands before the first paint.
 function watchRecordWidth(el: HTMLDivElement | null) {
-  if (!el || typeof ResizeObserver === "undefined") return;
+  if (!el || globalThis.ResizeObserver === undefined) return;
   const observer = new ResizeObserver(([entry]) => {
     const width = entry.contentBoxSize?.[0]?.inlineSize ?? entry.contentRect.width;
     el.toggleAttribute("data-narrow", recordTooNarrowForSide(width));
@@ -9036,15 +9082,12 @@ function RelationBacklinks({
 }) {
   const t = useT();
   const [links, setLinks] = useState<Backlink[] | null>(null);
-  useEffect(() => {
-    let active = true;
-    recordPart(pageId, rowId, "backlinks", () => api<Backlink[]>(`/api/pages/${pageId}/rows/${rowId}/backlinks`))
-      .then((result) => active && setLinks(result))
-      .catch(() => active && setLinks([]));
-    return () => {
-      active = false;
-    };
-  }, [pageId, rowId]);
+  const loadLinks = useCallback(
+    (signal: AbortSignal) => recordPart(pageId, rowId, "backlinks", () =>
+      api<Backlink[]>(`/api/pages/${pageId}/rows/${rowId}/backlinks`, undefined, {}, signal)),
+    [pageId, rowId],
+  );
+  useAbortableTask(loadLinks, { onSuccess: setLinks, onError: () => setLinks([]) });
   if (!links?.length) return null;
   return (
     <section className="row-backlinks m-[theme(--spacing-fixed-12)_0]" aria-label={t("Verknüpft von", "Linked from")}>
@@ -9081,29 +9124,39 @@ function AddBoardGroup({
 }: {
   existing: string[];
   disabled: boolean;
-  onAdd: (name: string) => Promise<unknown>;
+  onAdd: (name: string) => ReturnType<CommandRunner>;
 }) {
   const t = useT();
   const [open, setOpen] = useState(false);
   const [name, setName] = useState("");
   const [error, setError] = useState("");
-  const submit = async () => {
-    const value = name.trim();
-    if (!value) return setOpen(false);
-    if (existing.some((o) => o.toLocaleLowerCase("de") === value.toLocaleLowerCase("de")))
-      return setError(t("Diese Gruppe gibt es schon.", "This group already exists."));
-    const result = await onAdd(value);
-    if (result === null) return;
+  const revision = useRef(0);
+  const close = () => {
+    revision.current++;
+    setOpen(false);
     setName("");
     setError("");
-    setOpen(false);
+  };
+  const submit = async () => {
+    const value = name.trim();
+    if (!value) return close();
+    if (existing.some((o) => o.toLocaleLowerCase("de") === value.toLocaleLowerCase("de")))
+      return setError(t("Diese Gruppe gibt es schon.", "This group already exists."));
+    const submitted = ++revision.current;
+    try {
+      const result = await onAdd(value);
+      if (result !== null && submitted === revision.current) close();
+    } catch (error) {
+      if (submitted === revision.current) setError(error instanceof Error ? error.message : String(error));
+      else reportError(error, { toast: true });
+    }
   };
   return open ? (
     <form
       className="board-add-group self-start open"
-      onSubmit={(e) => {
+      onSubmit={async (e) => {
         e.preventDefault();
-        void submit();
+        await submit();
       }}
     >
       <input
@@ -9114,15 +9167,12 @@ function AddBoardGroup({
         maxLength={100}
         disabled={disabled}
         onChange={(e) => {
+          revision.current++;
           setName(e.target.value);
           setError("");
         }}
         onKeyDown={(e) => {
-          if (e.key === "Escape") {
-            setOpen(false);
-            setName("");
-            setError("");
-          }
+          if (e.key === "Escape") close();
         }}
       />
       {error && (
@@ -9137,11 +9187,7 @@ function AddBoardGroup({
         <button
           type="button"
           className="button compact"
-          onClick={() => {
-            setOpen(false);
-            setName("");
-            setError("");
-          }}
+          onClick={close}
         >
           {t("Abbrechen", "Cancel")}
         </button>

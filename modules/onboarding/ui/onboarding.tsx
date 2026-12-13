@@ -16,7 +16,10 @@
 // Loaded only when shown (modules/app-shell/ui/workspace-app.tsx).
 import { useKeyboardHints } from "@/modules/ui/keyboard-hints";
 import { useInFlowplanApp } from "@/modules/ui/native-app";
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
+import { z } from "zod";
+import { errorMessage } from "@/modules/platform/error-message";
+import { useLayoutSync } from "@/modules/ui/ui/effects";
 import { prefersReducedMotion } from "@/modules/ui/motion";
 import {
   Bell,
@@ -40,6 +43,7 @@ import {
   PresentationChart,
   ShareNetwork,
   Sparkle,
+  SquaresFour,
   Sun,
   Table,
   Translate,
@@ -63,7 +67,6 @@ import { readOfferAnswer, saveOfferAnswer } from "@/modules/offline/offline-offe
 import { importLimitOf, type ImportOutcome } from "@/modules/import-export/ui/import-client";
 import { suggestedLevel, type SettingsLevel } from "@/modules/settings-kit/settings-level";
 import { setOwnSettingsLevel } from "@/modules/settings-kit/settings-level-client";
-import { SquaresFour } from "@phosphor-icons/react";
 import type { AiStatus } from "@/modules/shared/features";
 import { aiUsable } from "@/modules/ai/client";
 import { assistantSteps, seedAnswers } from "@/modules/feature-modules/feature-assistant";
@@ -87,7 +90,7 @@ export type OnboardingBoot = {
 const STEPS = ["welcome", "setup", "instanceFeatures", "source", "terms", "start", "features", "tour", "notify", "offline", "done"] as const;
 export type OnboardingStep = (typeof STEPS)[number];
 
-export function Onboarding({
+export function Onboarding<RefreshResult>({
   boot,
   theme,
   chooseTheme,
@@ -102,9 +105,9 @@ export function Onboarding({
   boot: OnboardingBoot;
   theme: ThemeChoice;
   chooseTheme: (choice: ThemeChoice) => void;
-  mutate: (b: Record<string, unknown>) => Promise<unknown>;
+  mutate: Parameters<typeof setOwnSettingsLevel>[0];
   // Loads the workspace again (after an import, which is no command).
-  refresh: () => Promise<unknown>;
+  refresh: () => Promise<RefreshResult>;
   onOpenPage: (pageId: string) => void;
   // An address in the app (#settings/instance/mail …), after the introduction closed.
   onOpenHash: (hash: string) => void;
@@ -162,14 +165,12 @@ export function Onboarding({
   const assistant = current === "features" ? personAssistant : current === "instanceFeatures" ? instanceAssistant : null;
   // "Was brauchst du?" starts with what is known: the goal, an
   // administrator's answers for the instance (then at the proposal).
-  const seeded = useRef(false);
-  useEffect(() => {
-    if (current !== "features" || seeded.current) return;
-    seeded.current = true;
+  const [seeded, setSeeded] = useState(false);
+  if (current === "features" && !seeded) {
+    setSeeded(true);
     const given = seedAnswers({}, { goal, answers: instanceAssistant.answers });
     if (Object.keys(given).length) personAssistant.seed(given, instanceAssistant.applied);
-    // Once, when the step is first reached.
-  }, [current]);
+  }
   // Each step starts at its heading, not at the Close button: screen readers
   // hear what the step is about first.
   const heading = useRef<HTMLHeadingElement>(null);
@@ -177,21 +178,24 @@ export function Onboarding({
   // sideways; the chosen one ("Nächste Funktion") scrolls into view – the
   // row only, not the dialog around it.
   const featureTabs = useRef<HTMLDivElement>(null);
-  useEffect(() => {
+  useLayoutSync(() => {
+    if (current !== "tour") return;
     const list = featureTabs.current;
-    const tab = list?.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]');
+    const tab = list?.querySelectorAll<HTMLElement>('[role="tab"]')[feature];
     if (!list || !tab || list.scrollWidth <= list.clientWidth) return;
     const row = list.getBoundingClientRect(),
       box = tab.getBoundingClientRect();
     if (box.left >= row.left && box.right <= row.right) return;
     list.scrollTo({ left: list.scrollLeft + box.left - row.left - (row.width - box.width) / 2, behavior: prefersReducedMotion() ? "auto" : "smooth" });
   }, [feature, current]);
-  useEffect(() => {
-    heading.current?.focus({ preventScroll: true });
+  const focusedStep = useRef<number | null>(null);
+  useLayoutSync(() => {
+    if (focusedStep.current !== step) heading.current?.focus({ preventScroll: true });
+    focusedStep.current = step;
   }, [step]);
   const sample = boot.sampleSpace && !boot.sampleSpace.trashed ? boot.sampleSpace : null;
 
-  const starterInfo: Record<StarterId, { icon: Icon; title: string; text: string }> = {
+  const starterInfo = {
     tasks: { icon: CheckSquare, title: t("Aufgaben", "Tasks"), text: t("Eine Datenbank mit Status, Fälligkeit und Board-Ansicht.", "A database with status, due date and a board view.") },
     notes: { icon: FileText, title: t("Notizen", "Notes"), text: t("Eine Datenbank für Notizen und Dokumente, jede ein ganzer Text.", "A database for notes and documents, each a full text.") },
     journal: { icon: Notebook, title: "Journal", text: t("Ein Tagebuch mit einer Seite pro Tag.", "A diary with one page per day.") },
@@ -206,14 +210,14 @@ export function Onboarding({
     sprint: { icon: Kanban, title: t("Sprint-Board", "Sprint board"), text: t("Kanban für zweiwöchige Sprints mit Story Points und Verantwortlichen.", "Kanban for two-week sprints with story points and assignees.") },
     roadmap: { icon: Compass, title: t("Produkt-Roadmap", "Product roadmap"), text: t("Themen nach Quartal und Status, mit Board und Timeline für die Planung.", "Topics by quarter and status, with a board and a timeline for planning.") },
     brief: { icon: FileText, title: t("Projektsteckbrief", "Project brief"), text: t("Ziel, Umfang, Beteiligte und Risiken eines Projekts auf einer Seite.", "Goal, scope, people and risks of a project on one page.") },
-  };
-  const goals: Record<OnboardingGoal, { icon: Icon; title: string }> = {
+  } satisfies Record<StarterId, { icon: Icon; title: string; text: string }>;
+  const goals = {
     personal: { icon: User, title: t("Persönlich", "Personal") },
     team: { icon: UsersThree, title: t("Team & Wissen", "Team & knowledge") },
     projects: { icon: Kanban, title: t("Projekte & Tickets", "Projects & tickets") },
     study: { icon: GraduationCap, title: t("Studium & Schreiben", "Study & writing") },
     other: { icon: Circle, title: t("Etwas anderes", "Something else") },
-  };
+  } satisfies Record<OnboardingGoal, { icon: Icon; title: string }>;
   const features: { icon: Icon; title: string; text: string; tip: string; slug: string }[] = [
     {
       icon: FileText,
@@ -278,11 +282,11 @@ export function Onboarding({
 
   const levelFor = (g: OnboardingGoal | null): SettingsLevel | null =>
     g && g !== "other" && !boot.user.demo && !boot.settingsLevel?.own ? suggestedLevel(g) : null;
-  const levelNames: Record<SettingsLevel, string> = {
+  const levelNames = {
     beginner: t("Einsteiger", "Beginner"),
     normal: t("Normal", "Normal"),
     expert: t("Experte", "Expert"),
-  };
+  } satisfies Record<SettingsLevel, string>;
   const suggested = levelFor(goal);
 
   // Ends the introduction and starts "Erste Schritte" with the answers
@@ -311,8 +315,8 @@ export function Onboarding({
           const made: { id: string; title: string }[] = [];
           for (const kind of starters) {
             const info = starterInfo[kind];
-            const result = (await mutate(starterCommand(kind, space.id, info.title))) as { id?: string } | undefined;
-            if (result?.id) made.push({ id: String(result.id), title: info.title });
+            const result = await mutate(starterCommand(kind, space.id, info.title));
+            if (z.util.isObject(result) && result.id) made.push({ id: String(result.id), title: info.title });
           }
           setCreated((list) => [...list, ...made]);
           setStarters([]);
@@ -325,10 +329,13 @@ export function Onboarding({
       if (current === "notify" && boot.instance?.mail) await mutate({ action: "notification.email", email });
       // Going on without an answer: the card asks again on this device in a week.
       if (current === "offline" && !readOfferAnswer()) saveOfferAnswer("later");
-      if (current === "done") return void (await finish());
+      if (current === "done") {
+        await finish();
+        return;
+      }
       setStep((s) => Math.min(steps.length - 1, s + 1));
     } catch (e) {
-      setError((e as Error).message);
+      setError(errorMessage(e) ?? "");
     } finally {
       setBusy(false);
     }
@@ -339,7 +346,7 @@ export function Onboarding({
     try {
       await mutate({ action: sample ? "sample.remove" : "sample.create" });
     } catch (e) {
-      setError((e as Error).message);
+      setError(errorMessage(e) ?? "");
     } finally {
       setBusy(false);
     }
@@ -355,7 +362,7 @@ export function Onboarding({
       wide
       className="onboarding"
       title={t("Willkommen bei K-Note", "Welcome to K-Note")}
-      onClose={() => !importing && void finish()}
+      onClose={() => { if (!importing) return finish(); }}
       onOpenAutoFocus={(e) => {
         e.preventDefault();
         heading.current?.focus({ preventScroll: true });
@@ -379,7 +386,7 @@ export function Onboarding({
                 "K-Note is your place for documents, databases, whiteboards and a journal – in one page tree, together and live. Let's set up the essentials in two minutes; everything can be changed later in the settings.",
               )}
             </p>
-            <div className="onboarding-fields [display:grid] grid-cols-[minmax(0,_1fr)] gap-fixed-16 mt-fixed-20">
+            <div className="onboarding-fields display-grid grid-cols-[minmax(0,_1fr)] gap-fixed-16 mt-fixed-20">
               <label>
                 {t("Sprache", "Language")}
                 <Select
@@ -392,7 +399,7 @@ export function Onboarding({
                       if (value) setLocale(value);
                       else clearLocale();
                     } catch (err) {
-                      setError((err as Error).message);
+                      setError(errorMessage(err) ?? "");
                     }
                   }}
                 >
@@ -432,7 +439,7 @@ export function Onboarding({
                 "You are an administrator. This is where the basics of this instance stand – tackle red first, yellow is optional or worth a look. You find this overview again in the command palette (“Set up the instance”).",
               )}
             </p>
-            <AdminSetup onOpenSection={(hash) => void leaveTo(hash)} />
+            <AdminSetup onOpenSection={(hash) => leaveTo(hash)} />
           </section>
         )}
         {current === "instanceFeatures" && (
@@ -471,7 +478,11 @@ export function Onboarding({
                 onBusy={setImporting}
                 onImported={async (result) => {
                   setImported(result);
-                  await refresh().catch(() => {});
+                  try {
+                    await refresh();
+                  } catch {
+                    return;
+                  }
                 }}
               />
             )}
@@ -527,7 +538,7 @@ export function Onboarding({
                 <p className="muted">
                   {t(`Wir legen die gewählten Seiten im Bereich „${space.name}“ an. Du kannst auch einfach leer anfangen.`, `We create the chosen pages in the space “${space.name}”. You can also simply start empty.`)}
                 </p>
-                <div className="onboarding-starters [display:grid] gap-fixed-10 mt-fixed-12" role="group" aria-label={t("Seiten zum Start", "Pages to start with")}>
+                <div className="onboarding-starters display-grid gap-fixed-10 mt-fixed-12" role="group" aria-label={t("Seiten zum Start", "Pages to start with")}>
                   {offered.map((kind) => {
                     const info = starterInfo[kind];
                     const on = starters.includes(kind);
@@ -553,7 +564,7 @@ export function Onboarding({
                   })}
                 </div>
                 {!boot.user.demo && (
-                  <div className="onboarding-sample [display:grid] gap-fixed-12 items-center mt-fixed-12 p-[theme(--spacing-fixed-12)_theme(--spacing-fixed-14)]">
+                  <div className="onboarding-sample display-grid gap-fixed-12 items-center mt-fixed-12 p-[theme(--spacing-fixed-12)_theme(--spacing-fixed-14)]">
                     <Flask size={22} weight="duotone" aria-hidden />
                     <span>
                       <strong>{sample ? t(`„${sample.name}“ ist angelegt`, `“${sample.name}” is ready`) : t("Erst einmal ausprobieren?", "Try things out first?")}</strong>
@@ -563,7 +574,7 @@ export function Onboarding({
                           : t("Ein privater Beispielbereich mit Projekt, Wiki, Besprechungsnotiz und Whiteboard – mit einem Klick wieder entfernt.", "A private sample space with a project, a wiki, a meeting note and a whiteboard – removed again with one click.")}
                       </small>
                     </span>
-                    <button type="button" className="button compact" disabled={busy} onClick={() => void toggleSample()}>
+                    <button type="button" className="button compact" disabled={busy} onClick={toggleSample}>
                       {sample ? t("Beispielbereich entfernen", "Remove sample space") : t("Beispielbereich anlegen", "Create sample space")}
                     </button>
                   </div>
@@ -588,7 +599,7 @@ export function Onboarding({
         {current === "tour" && (
           <section aria-labelledby="onboarding-tour" className="onboarding-tour">
             <h2 id="onboarding-tour" tabIndex={-1} ref={heading}>{t("Das kann K-Note", "What K-Note does")}</h2>
-            <div className="onboarding-tour-grid [display:grid] gap-fixed-18 mt-fixed-12">
+            <div className="onboarding-tour-grid display-grid gap-fixed-18 mt-fixed-12">
               <div role="tablist" aria-label={t("Funktionen", "Features")} aria-orientation="vertical" ref={featureTabs}>
                 {features.map((f, index) => (
                   <button
@@ -690,7 +701,7 @@ export function Onboarding({
               </p>
             )}
             {!boot.user.demo && (
-              <p className="onboarding-next flex gap-fixed-8 items-start p-[theme(--spacing-fixed-10)_theme(--spacing-fixed-12)] rounded-[var(--radius-control)] [background:var(--blue-light)]">
+              <p className="onboarding-next flex gap-fixed-8 items-start p-[theme(--spacing-fixed-10)_theme(--spacing-fixed-12)] rounded-control [background:var(--blue-light)]">
                 <CheckSquare size={18} aria-hidden />
                 <span>
                   {t(
@@ -703,7 +714,7 @@ export function Onboarding({
             {/* Shortcuts only with a keyboard (modules/ui/keyboard-hints.ts); "/" is
                 typed, but alone (a phone without a keyboard) it is no list. */}
             {(keyHints.action("search") || keyHints.action("capture")) && (
-            <ul className="onboarding-keys [display:grid] gap-fixed-8 m-[theme(--spacing-fixed-16)_0] p-[0] [list-style:none]">
+            <ul className="onboarding-keys display-grid gap-fixed-8 m-[theme(--spacing-fixed-16)_0] p-[0] [list-style:none]">
               {keyHints.action("search") && (
                 <li>
                   <kbd>{keyHints.action("search")}</kbd> {t("Suchen und Befehle", "Search and commands")}
@@ -732,7 +743,7 @@ export function Onboarding({
       </div>
       <div className={`modal-actions onboarding-actions${assistant ? " sticky" : ""}`}>
         {current !== "done" && (
-          <button type="button" className="text-button" disabled={stopped} onClick={() => (assistant ? setStep((s) => s + 1) : void finish())}>
+          <button type="button" className="text-button" disabled={stopped} onClick={() => (assistant ? setStep((s) => s + 1) : finish())}>
             {assistant ? t("Schritt überspringen", "Skip step") : t("Überspringen", "Skip")}
           </button>
         )}
@@ -747,14 +758,17 @@ export function Onboarding({
             className="button primary"
             disabled={stopped || assistant.primary.disabled}
             onClick={async () => {
-              if (!assistant.inProposal) return void assistant.primary.run();
+              if (!assistant.inProposal) {
+                await assistant.primary.run();
+                return;
+              }
               if (await assistant.apply()) setStep((s) => Math.min(steps.length - 1, s + 1));
             }}
           >
             {assistant.primary.label}
           </button>
         ) : (
-          <button type="button" className="button primary" disabled={stopped} onClick={() => void next()}>
+          <button type="button" className="button primary" disabled={stopped} onClick={next}>
             {current === "done"
               ? t("Los geht's", "Let's go")
               : current === "start" && starters.length

@@ -7,6 +7,7 @@ import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 import { scanSources } from "../scripts/i18n-extract.mjs";
 import { catalogParts, committedParts, partsJson } from "../scripts/i18n-parts.mjs";
+import { tcpAddress } from "./helpers/tcp-address";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 type Parts = { texts: string; routes: [string, string][]; files: Record<string, string[]>; head: Record<string, string[]>; lazy: Record<string, string[]> };
@@ -146,7 +147,7 @@ test("translator calls through a property (tRef.current(de, en)) are not left ou
     });
   const literal = (node: { type: string } | undefined) => node?.type === "StringLiteral" || node?.type === "TemplateLiteral";
   const found: string[] = [];
-  for (const file of (SOURCE_DIRS as string[]).flatMap((dir) => list(join(root, dir)))) {
+  for (const file of (SOURCE_DIRS).flatMap((dir) => list(join(root, dir)))) {
     const source = readFileSync(file, "utf8");
     if (!/\.(current|translate|t|tr|ct)\s*\(/.test(source)) continue;
     const ast = parse(source, { sourceType: "module", plugins: ["typescript", ...(file.endsWith(".tsx") ? (["jsx"] as const) : [])] });
@@ -182,7 +183,7 @@ test("a catalogue part whose answer stalls fails after the deadline instead of w
     response.write('{"a":');
   });
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
-  const { port } = server.address() as { port: number };
+  const { port } = tcpAddress(server.address());
   try {
     const started = Date.now();
     await assert.rejects(fetchPart(`http://127.0.0.1:${port}/i18n/ja/x.json`, { timeoutMs: 300, delays: [0, 10] }));

@@ -7,7 +7,8 @@
 // (modules/ui/native-app.ts): there only the password. Workspace owners remove a
 // password nobody knows any more, confirmed once more (modules/auth/step-up.ts).
 // Loaded only when a protected page is opened locked.
-import { useEffect, useState } from "react";
+import { useHydrated } from "@tanstack/react-router";
+import { useState } from "react";
 import { Fingerprint, LockKey } from "@phosphor-icons/react";
 import { browserSupportsWebAuthn, startAuthentication } from "@simplewebauthn/browser";
 import { appPasskeysInBrowser, desktopPasskeysInBrowser } from "@/modules/ui/native-app";
@@ -30,30 +31,29 @@ export type ProtectedLockInfo = {
   canReset: boolean;
   canManage: boolean;
 };
-const message = (e: unknown) => (e instanceof Error ? e.message : tr("Das hat nicht geklappt.", "That did not work."));
+const message = (e: Error | undefined) => (e instanceof Error ? e.message : tr("Das hat nicht geklappt.", "That did not work."));
 // Whether a passkey can be used in this window: a browser with WebAuthn,
 // not the app's web view or a desktop window without an authenticator.
 export function passkeyUsableHere() {
-  if (typeof window === "undefined" || !browserSupportsWebAuthn()) return false;
+  if (globalThis.window === undefined || !browserSupportsWebAuthn()) return false;
   return !appPasskeysInBrowser() && !desktopPasskeysInBrowser();
 }
 
-export default function ProtectedLockScreen({ info, onUnlocked }: { info: ProtectedLockInfo; onUnlocked: () => Promise<unknown> | void }) {
+export default function ProtectedLockScreen({ info, onUnlocked }: { info: ProtectedLockInfo; onUnlocked: () => Promise<void> | void }) {
   const t = useT();
   const [password, setPassword] = useState(""),
     [error, setError] = useState(""),
     [busy, setBusy] = useState(""),
-    [passkeyHere, setPasskeyHere] = useState(false),
     [stepUp, setStepUp] = useState<{ pending: Pending; methods: StepUpMethods } | null>(null);
-  useEffect(() => setPasskeyHere(info.passkey && info.password && passkeyUsableHere()), [info.passkey, info.password]);
-  const run = async (key: string, work: () => Promise<unknown>) => {
+  const passkeyHere = useHydrated() && info.passkey && info.password && passkeyUsableHere();
+  const run = async (key: string, work: () => Promise<void>) => {
     setBusy(key);
     setError("");
     try {
       await work();
       await onUnlocked();
     } catch (e) {
-      setError(message(e));
+      setError(message(e instanceof Error ? e : undefined));
       setPassword("");
     } finally {
       setBusy("");
@@ -62,7 +62,7 @@ export default function ProtectedLockScreen({ info, onUnlocked }: { info: Protec
   const withPasskey = () =>
     run("passkey", async () => {
       const options = await post<Parameters<typeof startAuthentication>[0]["optionsJSON"]>("protection-passkey-options");
-      let passkey: unknown;
+      let passkey: Awaited<ReturnType<typeof startAuthentication>>;
       try {
         passkey = await startAuthentication({ optionsJSON: options });
       } catch {
@@ -99,7 +99,7 @@ export default function ProtectedLockScreen({ info, onUnlocked }: { info: Protec
         },
       });
     } catch (e) {
-      setError(message(e));
+      setError(message(e instanceof Error ? e : undefined));
     } finally {
       setBusy("");
     }
@@ -109,10 +109,12 @@ export default function ProtectedLockScreen({ info, onUnlocked }: { info: Protec
       <form
         method="post"
         action="/api/auth/no-script"
-        className="journal-lock [display:grid] justify-items-center gap-fixed-10 m-[theme(--spacing-fixed-48)_auto] p-fixed-28 text-center [background:var(--surface)] protected-lock"
+        className="journal-lock display-grid justify-items-center gap-fixed-10 m-[theme(--spacing-fixed-48)_auto] p-fixed-28 text-center [background:var(--surface)] protected-lock"
         onSubmit={(e) => {
           e.preventDefault();
-          void run("password", async () => await api("/api/command", { action: "protection.unlock", spaceId: info.spaceId, password }));
+          return run("password", async () => {
+            await api("/api/command", { action: "protection.unlock", spaceId: info.spaceId, password });
+          });
         }}
       >
         <LockKey size={36} weight="duotone" aria-hidden />
@@ -143,7 +145,7 @@ export default function ProtectedLockScreen({ info, onUnlocked }: { info: Protec
               {t("Entsperren", "Unlock")}
             </button>
             {passkeyHere && (
-              <button type="button" className="button" disabled={!!busy} onClick={() => void withPasskey()}>
+              <button type="button" className="button" disabled={!!busy} onClick={withPasskey}>
                 <Fingerprint size={16} aria-hidden /> {t("Mit Passkey entsperren", "Unlock with passkey")}
               </button>
             )}
@@ -157,7 +159,7 @@ export default function ProtectedLockScreen({ info, onUnlocked }: { info: Protec
           </p>
         )}
         {info.canReset && (
-          <button type="button" className="button compact" disabled={!!busy} onClick={() => void reset()}>
+          <button type="button" className="button compact" disabled={!!busy} onClick={reset}>
             {t("Schutzpasswort zurücksetzen", "Reset protection password")}
           </button>
         )}
@@ -169,7 +171,7 @@ export default function ProtectedLockScreen({ info, onUnlocked }: { info: Protec
           onClose={() => setStepUp(null)}
           onDone={() => {
             setStepUp(null);
-            void onUnlocked();
+            Promise.resolve(onUnlocked()).catch((e) => setError(message(e instanceof Error ? e : undefined)));
           }}
         />
       )}

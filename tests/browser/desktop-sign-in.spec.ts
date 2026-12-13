@@ -92,9 +92,9 @@ test("the Windows desktop app signs in with passkeys in its window", async ({ br
   // The app's bridge (flowplan-desktop preload.js); Windows Hello cancelled.
   await app.addInitScript(() => {
     Object.defineProperty(window, "FlowplanDesktop", { value: Object.freeze({ platform: "desktop", version: "1.3.2", passkeys: "window" }) });
-    (window as unknown as { asked: number }).asked = 0;
+    const w = Object.assign(window, { asked: 0 });
     navigator.credentials.get = () => {
-      (window as unknown as { asked: number }).asked++;
+      w.asked++;
       return Promise.reject(new DOMException("The operation either timed out or was not allowed.", "NotAllowedError"));
     };
   });
@@ -105,7 +105,10 @@ test("the Windows desktop app signs in with passkeys in its window", async ({ br
   await expect(page.locator("[data-passkey-fallback]")).toHaveCount(0);
   await page.getByRole("button", { name: "Mit Passkey anmelden" }).click();
   await expect(page.locator(".login-column .error[role=alert]")).toHaveText("Anmeldung mit Passkey abgebrochen.");
-  expect(await page.evaluate(() => (window as unknown as { asked: number }).asked)).toBe(1);
+  expect(await page.evaluate(() => {
+    const w: Window & { asked?: number } = window;
+    return w.asked;
+  })).toBe(1);
   const fallback = page.locator("[data-passkey-fallback] a");
   await expect(fallback).toHaveText("Im Browser anmelden");
   await expect(fallback).toHaveAttribute("href", "/api/auth/desktop");
@@ -138,10 +141,10 @@ test("the Mac desktop app signs in with the Keychain through the browser, Touch 
   // passkey made in the app that this instance does not know.
   await app.addInitScript(() => {
     Object.defineProperty(window, "FlowplanDesktop", { value: Object.freeze({ platform: "desktop", version: "1.3.13", passkeys: "window", os: "darwin" }) });
-    (window as unknown as { asked: number }).asked = 0;
+    const w = Object.assign(window, { asked: 0 });
     const bytes = (text: string) => new TextEncoder().encode(text).buffer;
     navigator.credentials.get = async () => {
-      (window as unknown as { asked: number }).asked++;
+      w.asked++;
       return {
         id: "YXBwLW9ubHktcGFzc2tleQ",
         rawId: bytes("app-only-passkey"),
@@ -149,7 +152,7 @@ test("the Mac desktop app signs in with the Keychain through the browser, Touch 
         authenticatorAttachment: "platform",
         response: { authenticatorData: bytes("a"), clientDataJSON: bytes("{}"), signature: bytes("s"), userHandle: null },
         getClientExtensionResults: () => ({}),
-      } as unknown as Credential;
+      } as Credential;
     };
   });
   const page = await app.newPage();
@@ -167,7 +170,10 @@ test("the Mac desktop app signs in with the Keychain through the browser, Touch 
   await expect(alert).toContainText("Dieser Passkey ist hier nicht bekannt.");
   await expect(alert).toContainText("Passkey aus dem Schlüsselbund?");
   await expect(alert.getByRole("link", { name: "Im Browser anmelden" })).toHaveAttribute("href", "/api/auth/desktop");
-  expect(await page.evaluate(() => (window as unknown as { asked: number }).asked)).toBe(1);
+  expect(await page.evaluate(() => {
+    const w: Window & { asked?: number } = window;
+    return w.asked;
+  })).toBe(1);
   await app.close();
 
   // The Mac app without Touch ID: the hand-off with its note, nothing else.
@@ -198,7 +204,7 @@ test("the Mac desktop app signs in with the Keychain through the browser, Touch 
         authenticatorAttachment: "platform",
         response: { authenticatorData: bytes("a"), clientDataJSON: bytes("{}"), signature: bytes("s"), userHandle: null },
         getClientExtensionResults: () => ({}),
-      }) as unknown as Credential;
+      }) as Credential;
   });
   const win = await windows.newPage();
   await win.goto(origin + "/");

@@ -7,6 +7,8 @@
 // (modules/document-model/library.ts opensAsOverview). Everything comes from the pages the
 // person may see (the bootstrap's); the search is the workspace's, limited
 // to the space. Loaded when a library opens.
+import { useQuerySession } from "@/modules/ui/ui/query-boundary";
+import { documentFailed } from "./document-action";
 import { useEffect, useId, useMemo, useState } from "react";
 import * as Dropdown from "@/modules/ui/ui/dropdown-menu";
 import { ArrowClockwise, ArrowLeft, BookOpen, Books, CaretRight, GearSix, MagnifyingGlass, PencilSimple, Plus, UsersThree, WarningCircle } from "@phosphor-icons/react";
@@ -151,7 +153,7 @@ export default function LibraryView({
             </div>
           )}
           {book && (chapter ? opensAsOverview(chapter.page, 1) : opensAsOverview(book.page, 0)) && (
-            <OwnText page={chapter ? chapter.page : book.page} chapter={!!chapter} canEdit={canEdit} />
+            <OwnText key={chapter?.page.id ?? book.page.id} page={chapter ? chapter.page : book.page} chapter={!!chapter} canEdit={canEdit} />
           )}
           <div className="library-toolbar flex flex-wrap items-center gap-fixed-10 m-[0_0_theme(--spacing-fixed-22)]">
             <LibrarySearch spaceName={space.name} query={query} onQuery={setQuery} />
@@ -187,7 +189,7 @@ export default function LibraryView({
           ) : book ? (
             <Contents book={book} spaceId={space.id} canEdit={canEdit} onAdd={(c) => setCreate(newPageIn(c))} />
           ) : books.length ? (
-            <ul className="library-books [display:grid] m-[0] p-[0] [list-style:none]" aria-label={t("Bücher", "Books")}>
+            <ul className="library-books display-grid m-[0] p-[0] [list-style:none]" aria-label={t("Bücher", "Books")}>
               {books.map((b) => (
                 <li key={b.page.id}>
                   <BookCard book={b} spaceId={space.id} clock={clock} />
@@ -270,7 +272,7 @@ function BookHeader({
       <span className="library-title-icon inline-flex text-[length:theme(--spacing-fixed-30)]" aria-hidden>
         <PageIcon name={shownPageIcon(book.page.icon, book.page.kind)} size={34} />
       </span>
-      <LibraryTitle page={book.page} onRename={onRename} label={t("Titel des Buchs", "Title of the book")} />
+      <LibraryTitle key={book.page.id} page={book.page} onRename={onRename} label={t("Titel des Buchs", "Title of the book")} />
       <p>
         {pagesLabel(t, book.pages)}
         {book.chapters.length > 0 && ` · ${book.chapters.length === 1 ? t("1 Kapitel", "1 chapter") : t(`${book.chapters.length} Kapitel`, `${book.chapters.length} chapters`)}`}
@@ -327,7 +329,7 @@ function ChapterHeader({
       <span className="library-title-icon inline-flex text-[length:theme(--spacing-fixed-30)]" aria-hidden>
         <PageIcon name={shownPageIcon(chapter.page.icon, chapter.page.kind)} size={34} />
       </span>
-      <LibraryTitle page={chapter.page} onRename={onRename} label={t("Titel des Kapitels", "Title of the chapter")} />
+      <LibraryTitle key={chapter.page.id} page={chapter.page} onRename={onRename} label={t("Titel des Kapitels", "Title of the chapter")} />
       <p>
         {t(`Kapitel ${number}`, `Chapter ${number}`)}
         {" · "}
@@ -354,11 +356,14 @@ function LibraryTitle({ page, onRename, label }: { page: Page; onRename?: (pageI
   const title = untitled(t, page.title);
   const save = async () => {
     const next = (draft ?? "").trim();
-    setDraft(null);
-    if (!onRename || !next || next === page.title) return;
+    if (saving) return;
+    if (!onRename || !next || next === page.title) return setDraft(null);
     setSaving(true);
     try {
-      await onRename(page.id, next);
+      const result = await onRename(page.id, next);
+      if (result !== null && result !== false) setDraft(null);
+    } catch (error) {
+      documentFailed(error);
     } finally {
       setSaving(false);
     }
@@ -373,8 +378,10 @@ function LibraryTitle({ page, onRename, label }: { page: Page; onRename?: (pageI
           maxLength={500}
           autoFocus
           onChange={(e) => setDraft(e.target.value)}
-          onBlur={() => void save()}
+          readOnly={saving}
+          onBlur={save}
           onKeyDown={(e) => {
+            if (saving || e.nativeEvent.isComposing) return;
             if (e.key === "Enter") {
               e.preventDefault();
               (e.target as HTMLInputElement).blur();
@@ -421,29 +428,36 @@ const texts = new Map<string, { html: string; encrypted: boolean }>();
 // "Beschreibung hinzufügen" for those who may write.
 function OwnText({ page, chapter, canEdit }: { page: Page; chapter: boolean; canEdit: boolean }) {
   const t = useT();
-  const key = page.id;
+  const key = JSON.stringify([useQuerySession()?.accountId, page.workspace_id, page.id]);
   const [text, setText] = useState(() => texts.get(key) ?? null);
   // The kept one at once, the current one (edited meanwhile?) after it.
   useEffect(() => {
     setText(texts.get(key) ?? null);
     const controller = new AbortController();
-    fetch(`/api/pages/${key}`, { signal: controller.signal })
+    fetch(`/api/pages/${page.id}`, { signal: controller.signal })
       .then((r) => (r.ok ? r.json() : null))
       .then((data: { html?: string; encrypted?: unknown } | null) => {
-        if (!data) return;
+        if (controller.signal.aborted) return;
+        if (!data) {
+          texts.delete(key);
+          setText(null);
+          return;
+        }
         const value = { html: typeof data.html === "string" ? data.html : "", encrypted: !!data.encrypted };
         texts.set(key, value);
         setText(value);
       })
-      .catch(() => {});
+      .catch(() => {
+        if (!controller.signal.aborted) setText(texts.get(key) ?? null);
+      });
     return () => controller.abort();
-  }, [key]);
+  }, [key, page.id]);
   if (!text) return null;
   const label = chapter ? t("Über dieses Kapitel", "About this chapter") : t("Über dieses Buch", "About this book");
   // Encrypted text is read in the editor (the keys are there).
   if (text.encrypted)
     return (
-      <p className="library-intro-empty m-[calc(-1_*_theme(--spacing-fixed-8))_0_theme(--spacing-fixed-18)]">
+      <p className="library-intro-empty m-[calc(-1*theme(--spacing-fixed-8))_0_theme(--spacing-fixed-18)]">
         <a className="text-button" href={editHref(page.id)}>
           <PencilSimple size={14} aria-hidden /> {t("Beschreibung öffnen", "Open the description")}
         </a>
@@ -451,14 +465,14 @@ function OwnText({ page, chapter, canEdit }: { page: Page; chapter: boolean; can
     );
   if (!hasContent(text.html))
     return canEdit ? (
-      <p className="library-intro-empty m-[calc(-1_*_theme(--spacing-fixed-8))_0_theme(--spacing-fixed-18)]">
+      <p className="library-intro-empty m-[calc(-1*theme(--spacing-fixed-8))_0_theme(--spacing-fixed-18)]">
         <a className="text-button" href={editHref(page.id)}>
           <PencilSimple size={14} aria-hidden /> {t("Beschreibung hinzufügen", "Add a description")}
         </a>
       </p>
     ) : null;
   return (
-    <section className="library-intro m-[calc(-1_*_theme(--spacing-fixed-4))_0_theme(--spacing-fixed-22)] p-[theme(--spacing-fixed-14)_theme(--spacing-fixed-18)_theme(--spacing-fixed-12)] [background:var(--bg)]" aria-label={label}>
+    <section className="library-intro m-[calc(-1*theme(--spacing-fixed-4))_0_theme(--spacing-fixed-22)] p-[theme(--spacing-fixed-14)_theme(--spacing-fixed-18)_theme(--spacing-fixed-12)] [background:var(--bg)]" aria-label={label}>
       <ReadOnlyDocument html={text.html} pageId={page.id} title={page.title} className="library-intro-text" />
       {canEdit && (
         <a className="text-button library-intro-edit" href={editHref(page.id)}>
@@ -513,14 +527,14 @@ function Contents({ book, spaceId, canEdit, onAdd }: { book: LibraryBook<Page>; 
                 ) : (
                   <span className="library-fold" aria-hidden />
                 )}
-                <span className="library-chapter-number flex-[none] min-w-fixed-18 text-muted-foreground [font-size:var(--text-md)] [font-variant-numeric:tabular-nums] text-right" aria-hidden>
+                <span className="library-chapter-number flex-none min-w-fixed-18 text-muted-foreground [font-size:var(--text-md)] [font-variant-numeric:tabular-nums] text-right" aria-hidden>
                   {i + 1}
                 </span>
-                <a className="library-chapter-link flex-[1] p-[theme(--spacing-fixed-6)_theme(--spacing-fixed-4)] [font-weight:600]" href={chapterHref(spaceId, book.page.id, chapter)} data-prefetch-page={chapter.page.id}>
+                <a className="library-chapter-link flex-1 p-[theme(--spacing-fixed-6)_theme(--spacing-fixed-4)] [font-weight:600]" href={chapterHref(spaceId, book.page.id, chapter)} data-prefetch-page={chapter.page.id}>
                   <PageIcon name={shownPageIcon(chapter.page.icon, chapter.page.kind)} size={16} />
                   <span>{untitled(t, chapter.page.title)}</span>
                 </a>
-                <span className="library-count flex-[none] text-muted-foreground [font-size:var(--text-sm-plus)] whitespace-nowrap">{pagesLabel(t, chapter.below)}</span>
+                <span className="library-count flex-none text-muted-foreground [font-size:var(--text-sm-plus)] whitespace-nowrap">{pagesLabel(t, chapter.below)}</span>
                 {canEdit && (
                   <button
                     type="button"
@@ -579,7 +593,7 @@ function ContentsPage({ entry }: { entry: LibraryEntry<Page> }) {
         <PageIcon name={shownPageIcon(entry.page.icon, entry.page.kind)} size={15} />
         <span>{untitled(t, entry.page.title)}</span>
       </a>
-      {entry.below > 0 && <span className="library-count flex-[none] text-muted-foreground [font-size:var(--text-sm-plus)] whitespace-nowrap">+{entry.below}</span>}
+      {entry.below > 0 && <span className="library-count flex-none text-muted-foreground [font-size:var(--text-sm-plus)] whitespace-nowrap">+{entry.below}</span>}
     </li>
   );
 }
@@ -651,7 +665,7 @@ function SearchResults({ workspaceId, spaceId, query }: { workspaceId: string; s
           if (!r.ok) throw new Error(String(r.status));
           return r.json();
         })
-        .then((list: Hit[]) => setHits(Array.isArray(list) ? list : []))
+        .then((list: Hit[]) => !controller.signal.aborted && setHits(Array.isArray(list) ? list : []))
         .catch(() => {
           // An abort is a newer query (or leaving), not a failure.
           if (!controller.signal.aborted) setFailed(true);

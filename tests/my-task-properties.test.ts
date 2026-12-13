@@ -3,10 +3,12 @@
 // person may read is shown.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { z } from "zod";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { Identity, View } from "../modules/shared/types";
+import type { Identity } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-task-props-"));
 const { id, run, all } = await import("../modules/platform/db");
@@ -25,13 +27,13 @@ const me = await user("me"),
 const wid = await createWorkspace(me.id, "Team"),
   boot = await bootstrap(me, wid);
 await run("INSERT INTO members VALUES(?,?,?)", wid, other.id, "editor");
-const act = async (body: Record<string, unknown>, who: Identity = me): Promise<any> => await command(who, body);
+const act = async <Input extends { action: string }>(body: Input, who: Identity = me) => await command(who, body);
 
 // Projects: one shared, one in my private space (other cannot read it).
 const newDatabase = async (title: string, spaceId: string) =>
-  (await act({ action: "page.create", workspaceId: wid, spaceId, kind: "database", title })).id as string;
+  createdResult(await act({ action: "page.create", workspaceId: wid, spaceId, kind: "database", title })).id;
 const projects = await newDatabase("Projects", boot.spaces[0].id);
-const privateSpace = (await act({ action: "space.create", workspaceId: wid, name: "Mine", private: true })).id as string;
+const privateSpace = createdResult(await act({ action: "space.create", workspaceId: wid, name: "Mine", private: true })).id;
 const secrets = await newDatabase("Secret projects", privateSpace);
 for (const pageId of [projects, secrets])
   await act({
@@ -41,14 +43,14 @@ for (const pageId of [projects, secrets])
     fields: [{ id: "title", name: "Name", type: "text" }],
     views: (await database(pageId)).views,
   });
-const apollo = (await act({ action: "row.create", pageId: projects, cells: { title: "Apollo" } })).id as string;
-const hermes = (await act({ action: "row.create", pageId: projects, cells: { title: "Hermes" } })).id as string;
-const zeus = (await act({ action: "row.create", pageId: secrets, cells: { title: "Zeus" } })).id as string;
+const apollo = createdResult(await act({ action: "row.create", pageId: projects, cells: { title: "Apollo" } })).id;
+const hermes = createdResult(await act({ action: "row.create", pageId: projects, cells: { title: "Hermes" } })).id;
+const zeus = createdResult(await act({ action: "row.create", pageId: secrets, cells: { title: "Zeus" } })).id;
 // Hermes is private to me: other may not see it.
 await act({ action: "row.access", pageId: projects, rowId: hermes, access: "private", grants: [] });
 
 const tasks = await newDatabase("Team tasks", boot.spaces[0].id);
-const base = (await database(tasks)).views[0] as View;
+const base = (await database(tasks)).views[0];
 await act({
   action: "database.update",
   pageId: tasks,
@@ -73,7 +75,7 @@ await act({
     { ...base, id: id(), name: "Board", type: "board", groupBy: "status", fieldOrder: ["title", "project", "type"], hiddenFields: ["note", "points"] },
   ],
 });
-const record = (
+const record = createdResult(
   await act({
     action: "row.create",
     pageId: tasks,
@@ -92,7 +94,7 @@ const record = (
       note: "Ship it",
     },
   })
-).id as string;
+).id;
 await act({ action: "row.create", pageId: tasks, cells: { title: "Mine too", status: "Open", who: me.id, type: "PROD" } });
 
 const find = async (who: Identity) => {
@@ -160,7 +162,7 @@ test("only properties, values and related records the reader may see", async () 
   assert.ok(!JSON.stringify(release).includes("Hermes"));
   // Choosing a property one may not read stores nothing of it.
   const saved = await act({ action: "tasks.properties", databaseId: tasks, fields: ["salary", "points"] }, other);
-  assert.deepEqual(saved.fields, ["points"]);
+  assert.deepEqual(z.looseObject({ fields: z.array(z.string()) }).parse(saved).fields, ["points"]);
   await act({ action: "tasks.properties", databaseId: tasks, fields: null }, other);
 });
 

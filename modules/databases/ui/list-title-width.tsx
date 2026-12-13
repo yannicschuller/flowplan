@@ -9,7 +9,10 @@
 //                       .record-list-sized in app/globals.css
 //   --list-title-edge   where the titles end, for the handle (with
 //                       data-title-edge on the list while there is one)
-import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
+import { useLayoutSync, useSubscription } from "@/modules/ui/ui/effects";
+import type { CommandRunner } from "@/modules/platform/command-runner";
+import { reportDatabaseError } from "./database-action";
+import { useEffectEvent, useState, type RefObject } from "react";
 import { useT } from "@/modules/i18n/ui/i18n";
 import {
   LIST_TITLE_MAX,
@@ -41,11 +44,10 @@ function shownWidth(list: HTMLElement) {
   return width;
 }
 
-// Sets the custom properties on the list after every render (rows come and
-// go, titles change) and when the list changes size.
+// Sets the custom properties on the list as rows come and go, titles
+// change and the list changes size.
 export function useListTitleLayout(ref: RefObject<HTMLElement | null>, width: number | undefined, active: boolean) {
-  const place = useRef(() => {});
-  place.current = () => {
+  const place = useEffectEvent(() => {
     const list = ref.current;
     if (!list || !active) return;
     const edge = titleEdge(list);
@@ -56,20 +58,25 @@ export function useListTitleLayout(ref: RefObject<HTMLElement | null>, width: nu
       list.style.setProperty("--list-title-edge", `${edge}px`);
       list.setAttribute("data-title-edge", "");
     }
-  };
-  useLayoutEffect(() => {
+  });
+  useLayoutSync(() => {
     const list = ref.current;
     if (!list || !active) return;
     if (width) list.style.setProperty("--list-title-width", `${width}px`);
     else list.style.removeProperty("--list-title-width");
-    place.current();
-  });
-  useEffect(() => {
+    place();
+  }, [ref, active, width]);
+  useSubscription(() => {
     const list = ref.current;
-    if (!list || !active || typeof ResizeObserver === "undefined") return;
-    const observer = new ResizeObserver(() => place.current());
-    observer.observe(list);
-    return () => observer.disconnect();
+    if (!list || !active) return () => {};
+    const sizes = globalThis.ResizeObserver && new ResizeObserver(() => place());
+    const rows = globalThis.MutationObserver && new MutationObserver(() => place());
+    sizes?.observe(list);
+    rows?.observe(list, { childList: true, characterData: true, subtree: true });
+    return () => {
+      sizes?.disconnect();
+      rows?.disconnect();
+    };
   }, [ref, active]);
 }
 
@@ -86,7 +93,7 @@ export function ListTitleResizer({
   listRef: RefObject<HTMLElement | null>;
   width: number | undefined;
   onLive: (width: number | null) => void;
-  onSave: (width: number | undefined) => Promise<unknown>;
+  onSave: (width: number | undefined) => ReturnType<CommandRunner>;
 }) {
   const t = useT();
   const [drag, setDrag] = useState<{ startX: number; startWidth: number; width: number } | null>(null);
@@ -98,7 +105,7 @@ export function ListTitleResizer({
   };
   return (
     <span
-      className={`list-title-resizer absolute top-[0] bottom-[0] left-[var(--list-title-edge)] z-2 touch-none${drag ? " dragging" : ""}`}
+      className={`list-title-resizer absolute top-[0] bottom-[0] left-(--list-title-edge) z-2 touch-none${drag ? " dragging" : ""}`}
       role="separator"
       aria-orientation="vertical"
       aria-label={t("Breite des Titels", "Title width")}
@@ -128,18 +135,18 @@ export function ListTitleResizer({
         if (!drag) return;
         const next = clampListTitleWidth(drag.startWidth + e.clientX - drag.startX);
         // A click without a move changes nothing.
-        if (e.clientX !== drag.startX && next !== width) void onSave(next).finally(end);
+        if (e.clientX !== drag.startX && next !== width) onSave(next).finally(end).catch(reportDatabaseError);
         else end();
       }}
       onPointerCancel={end}
       onDoubleClick={() => {
-        if (width !== undefined) void onSave(undefined);
+        if (width !== undefined) onSave(undefined).catch(reportDatabaseError);
       }}
       onKeyDown={(e) => {
         const next = listTitleWidthAfterKey(current(), e.key);
         if (next === null) return;
         e.preventDefault();
-        if (next !== width) void onSave(next);
+        if (next !== width) onSave(next).catch(reportDatabaseError);
       }}
     />
   );

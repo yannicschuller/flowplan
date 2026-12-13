@@ -11,11 +11,14 @@
 // come from the item's text: compartments (UML classes) are separated by a
 // line "--", rows (ER entities, lists) are lines, tabs and menu entries are
 // separated by "|".
+import { diagramEntry } from "./whiteboard-diagram-model";
+import { z } from "zod";
 import type { ShapeKind, WhiteboardItem } from "./whiteboard-model";
 
 export type LibrarySetId = "flow" | "bpmn" | "uml" | "erd" | "org" | "net" | "cloud" | "wf";
+type LibraryLabels = Record<string, [german: string, english: string]>;
 // i18n-table: 1 – [German, English] names of the sets
-export const librarySetNames: Record<LibrarySetId, [string, string]> = {
+export const librarySetNames = {
   flow: ["Flussdiagramm", "Flowchart"],
   bpmn: ["BPMN", "BPMN"],
   uml: ["UML", "UML"],
@@ -24,7 +27,7 @@ export const librarySetNames: Record<LibrarySetId, [string, string]> = {
   net: ["Netzwerk", "Network"],
   cloud: ["Cloud-Architektur", "Cloud architecture"],
   wf: ["Wireframes", "Wireframes"],
-};
+} satisfies Record<LibrarySetId, [string, string]>;
 export const librarySetOrder: LibrarySetId[] = ["flow", "bpmn", "uml", "erd", "org", "net", "cloud", "wf"];
 
 export type TextArea = {
@@ -60,7 +63,7 @@ type Ctx = {
   // Previews in the library panel: no texts, no fixed colours.
   preview: boolean;
 };
-type ShapeDef = {
+type LibraryEntry = {
   id: string;
   set: LibrarySetId;
   w: number;
@@ -82,8 +85,9 @@ type ShapeDef = {
 const r = (n: number) => Math.round(n * 100) / 100;
 const esc = (value: string) => value.replaceAll("&", "&amp;").replaceAll('"', "&quot;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
 // Only plain colours reach an attribute.
-export const safeColor = (value: unknown, fallback: string) =>
-  typeof value === "string" && /^(#[0-9a-f]{3,8}|[a-z]{3,20}|rgba?\([\d.,\s%]+\))$/i.test(value) ? value : fallback;
+const drawingColor = z.string().regex(/^(#[0-9a-f]{3,8}|[a-z]{3,20}|rgba?\([\d.,\s%]+\))$/i).optional();
+export const safeColor = (value: Parameters<typeof drawingColor.safeParse>[0], fallback: string) =>
+  drawingColor.safeParse(value).data ?? fallback;
 const paint = (c: Ctx, fill = c.fill, extra = "") =>
   `fill="${esc(fill)}" stroke="${esc(c.stroke)}" stroke-width="${r(c.sw)}"${c.dashed ? ' stroke-dasharray="8 6"' : ""} stroke-linejoin="round"${extra}`;
 const path = (c: Ctx, d: string, fill = c.fill, extra = "") => `<path d="${d}" ${paint(c, fill, extra)}/>`;
@@ -166,7 +170,7 @@ function rows(c: Ctx, top: number, items: string[], options: { x?: number; bold?
   });
   return { markup, texts };
 }
-function classShape(c: Ctx, rx = 0): LibraryDrawing {
+function drawClassBox(c: Ctx, rx = 0): LibraryDrawing {
   const parts = compartments(c.text);
   const head = lines(parts[0] || "");
   const lh = c.size * 1.4;
@@ -204,8 +208,8 @@ export const poolInner = (pool: { x: number; y: number; w: number; h: number }) 
   return { x: pool.x + band, y: pool.y, w: pool.w - band, h: pool.h };
 };
 
-const S = (def: ShapeDef) => def;
-const shapes: ShapeDef[] = [
+const S = (def: LibraryEntry) => def;
+const definitions: LibraryEntry[] = [
   // Flowchart
   S({ id: "flow:process", set: "flow", w: 160, h: 80, outline: "rectangle", keywords: "process step action schritt aktion prozess", draw: (c) => done(rect(c, 0, 0, c.w, c.h), full(c)) }),
   S({ id: "flow:decision", set: "flow", w: 160, h: 100, outline: "diamond", keywords: "decision condition if entscheidung bedingung verzweigung", draw: (c) => done(path(c, diamond(c.w, c.h)), full(c, { x: c.w * 0.18, y: c.h * 0.18, w: c.w * 0.64, h: c.h * 0.64, pad: 2 })) }),
@@ -275,9 +279,9 @@ const shapes: ShapeDef[] = [
   S({ id: "bpmn:group", set: "bpmn", w: 300, h: 200, outline: "rounded", container: true, fill: "transparent", keywords: "group gruppe", draw: (c) => done(rect({ ...c, dashed: true }, 0, 0, c.w, c.h, 12), full(c, { h: 32, align: "left", valign: "top", pad: 8 })) }),
 
   // UML
-  S({ id: "uml:class", set: "uml", w: 200, h: 140, outline: "rectangle", fontSize: 14, keywords: "class klasse attributes methods", draw: (c) => classShape(c) }),
-  S({ id: "uml:interface", set: "uml", w: 200, h: 120, outline: "rectangle", fontSize: 14, keywords: "interface schnittstelle", draw: (c) => classShape(c) }),
-  S({ id: "uml:enum", set: "uml", w: 180, h: 120, outline: "rectangle", fontSize: 14, keywords: "enum enumeration aufzählung", draw: (c) => classShape(c) }),
+  S({ id: "uml:class", set: "uml", w: 200, h: 140, outline: "rectangle", fontSize: 14, keywords: "class klasse attributes methods", draw: (c) => drawClassBox(c) }),
+  S({ id: "uml:interface", set: "uml", w: 200, h: 120, outline: "rectangle", fontSize: 14, keywords: "interface schnittstelle", draw: (c) => drawClassBox(c) }),
+  S({ id: "uml:enum", set: "uml", w: 180, h: 120, outline: "rectangle", fontSize: 14, keywords: "enum enumeration aufzählung", draw: (c) => drawClassBox(c) }),
   S({ id: "uml:actor", set: "uml", w: 60, h: 110, outline: "rectangle", fill: "transparent", keywords: "actor user akteur person", draw: (c) => { const label = c.preview ? 0 : Math.min(24, c.h * 0.24); return done(`<rect width="${r(c.w)}" height="${r(c.h)}" fill="transparent"/>` + stick({ ...c, fill: c.preview ? "transparent" : "#ffffff" }, c.w / 2, c.sw, c.h - label - c.sw * 2), { x: -40, y: c.h - label, w: c.w + 80, h: label + 14, text: c.text, valign: "top", pad: 0 }); } }),
   S({ id: "uml:usecase", set: "uml", w: 170, h: 80, outline: "ellipse", keywords: "use case anwendungsfall", draw: (c) => done(ellipse(c, c.w / 2, c.h / 2, c.w / 2, c.h / 2), full(c, { x: c.w * 0.12, w: c.w * 0.76 })) }),
   S({
@@ -487,7 +491,7 @@ const shapes: ShapeDef[] = [
 ];
 
 // i18n-table: 1 – [German, English] names of the library shapes
-const shapeNames: Record<string, [string, string]> = {
+const libraryNames = {
   "flow:process": ["Prozess", "Process"],
   "flow:decision": ["Entscheidung", "Decision"],
   "flow:terminator": ["Start/Ende", "Start/end"],
@@ -603,9 +607,9 @@ const shapeNames: Record<string, [string, string]> = {
   "wf:heading": ["Überschrift", "Heading"],
   "wf:slider": ["Schieberegler", "Slider"],
   "wf:progress": ["Fortschrittsbalken", "Progress bar"],
-};
+} satisfies LibraryLabels;
 // i18n-table: 1 – [German, English] texts new shapes start with
-const shapeTexts: Record<string, [string, string]> = {
+const defaultTexts = {
   "flow:process": ["Prozess", "Process"],
   "flow:decision": ["Entscheidung?", "Decision?"],
   "flow:terminator": ["Start", "Start"],
@@ -695,9 +699,9 @@ const shapeTexts: Record<string, [string, string]> = {
   "wf:card": ["Titel\nKurze Beschreibung", "Title\nShort description"],
   "wf:list": ["Erster Eintrag\nZweiter Eintrag\nDritter Eintrag", "First item\nSecond item\nThird item"],
   "wf:heading": ["Überschrift", "Heading"],
-};
+} satisfies LibraryLabels;
 
-const byId = new Map(shapes.map((s) => [s.id, s]));
+const byId = new Map(definitions.map((s) => [s.id, s]));
 export type LibraryShapeInfo = {
   id: string;
   set: LibrarySetId;
@@ -707,24 +711,31 @@ export type LibraryShapeInfo = {
   h: number;
   container: boolean;
 };
-export const libraryShapes: LibraryShapeInfo[] = shapes.map((s) => ({
+export const libraryShapes: LibraryShapeInfo[] = definitions.map((s) => ({
   id: s.id,
   set: s.set,
-  name: shapeNames[s.id] || [s.id, s.id],
+  name: diagramEntry(libraryNames, s.id) || [s.id, s.id],
   keywords: s.keywords,
   w: s.w,
   h: s.h,
   container: !!s.container,
 }));
-export const isLibraryShape = (id: unknown): id is string => typeof id === "string" && byId.has(id);
-export const isContainerShape = (id: unknown) => typeof id === "string" && !!byId.get(id)?.container;
+const libraryKey = z.string().optional();
+export const isLibraryShape = (id: Parameters<typeof libraryKey.safeParse>[0]): id is string => {
+  const key = libraryKey.safeParse(id).data;
+  return key !== undefined && byId.has(key);
+};
+export const isContainerShape = (id: Parameters<typeof libraryKey.safeParse>[0]) => {
+  const key = libraryKey.safeParse(id).data;
+  return key !== undefined && !!byId.get(key)?.container;
+};
 
 // The drawing of a library shape item; null when the id is unknown (the
 // item is then drawn as its plain outline).
 export function drawLibraryShape(item: Pick<WhiteboardItem, "lib" | "w" | "h" | "fill" | "stroke" | "strokeWidth" | "text" | "fontSize" | "textColor" | "dashed">, preview = false, previewStroke = 1.6): LibraryDrawing | null {
   const def = item.lib ? byId.get(item.lib) : undefined;
   if (!def) return null;
-  const finite = (v: unknown, fallback: number) => (typeof v === "number" && Number.isFinite(v) ? v : fallback);
+  const finite = (v: number | undefined, fallback: number) => (v !== undefined && Number.isFinite(v) ? v : fallback);
   const c: Ctx = {
     w: Math.max(1, finite(item.w, def.w)),
     h: Math.max(1, finite(item.h, def.h)),
@@ -739,7 +750,7 @@ export function drawLibraryShape(item: Pick<WhiteboardItem, "lib" | "w" | "h" | 
     preview,
   };
   const drawn = def.draw(c);
-  const result = typeof drawn === "string" ? { markup: drawn, texts: [] } : drawn;
+  const result = z.util.isObject(drawn) ? drawn : { markup: drawn, texts: [] };
   return {
     // A transparent box first: the whole shape can be grabbed.
     markup: `<rect width="${r(c.w)}" height="${r(c.h)}" fill="transparent" stroke="none"/>` + result.markup,
@@ -757,7 +768,7 @@ export function libraryShapeColors(item: Pick<WhiteboardItem, "lib" | "fill" | "
 export function libraryDraft(id: string, t: (de: string, en: string) => string) {
   const def = byId.get(id);
   if (!def) return null;
-  const text = shapeTexts[id];
+  const text = diagramEntry(defaultTexts, id);
   return {
     id: "n",
     type: "shape" as const,
@@ -771,7 +782,7 @@ export function libraryDraft(id: string, t: (de: string, en: string) => string) 
     fill: def.fill || "#ffffff",
     stroke: def.stroke || "#1f2937",
     strokeWidth: 2,
-    ...(def.textColor ? { textColor: def.textColor } : {}),
+    ...(!!def.textColor && { textColor: def.textColor }),
     fontSize: def.fontSize || 14,
   };
 }

@@ -12,10 +12,11 @@ import {
   type Conflict,
   type QueuedChange,
 } from "../modules/offline/offline-queue";
+import { createdResult } from "./helpers/created-result";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(
   join(tmpdir(), "flowplan-offline-queue-"),
 );
-const row = (id: string, cells: Record<string, unknown>, version = 1): Row => ({
+const row = (id: string, cells: Row["cells"], version = 1): Row => ({
   id,
   page_id: "p",
   cells,
@@ -27,8 +28,8 @@ const row = (id: string, cells: Record<string, unknown>, version = 1): Row => ({
   version,
 });
 const update = (
-  cells: Record<string, unknown>,
-  base: Record<string, unknown>,
+  cells: Row["cells"],
+  base: Row["cells"],
 ): Extract<QueuedChange, { kind: "update" }> => ({
   id: "c",
   kind: "update",
@@ -148,14 +149,14 @@ test("records created offline keep their id and repeats are harmless", async () 
   const wid = await createWorkspace(owner.id, "Offline"),
     boot = await bootstrap(owner, wid);
   const db = async (title: string) =>
-    (
-      (await command(owner, {
+    createdResult(
+      await command(owner, {
         action: "page.create",
         workspaceId: wid,
         spaceId: boot.spaces[0].id,
         title,
         kind: "database",
-      })) as { id: string }
+      }),
     ).id;
   const pid = await db("A"),
     other = await db("B");

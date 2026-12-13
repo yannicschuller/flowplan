@@ -1,3 +1,4 @@
+import { createdResult } from "./helpers/created-result";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
@@ -34,7 +35,7 @@ const view: View = {
   filters: [],
   sorts: [],
 };
-function row(id: string, cells: Record<string, unknown>): Row {
+function row(id: string, cells: Row["cells"]): Row {
   return {
     id,
     page_id: "p",
@@ -59,16 +60,16 @@ const samples = [
   row("d", { title: "Delta", status: "Done", amount: "" }),
 ];
 test("chart aggregates preserve zero/negative values and ignore blanks, booleans, computation errors and non-finite results", () => {
-  for (const [aggregate, expected] of Object.entries({
-    count: 2,
-    sum: 10,
-    average: 5,
-    min: 0,
-    max: 10,
-  })) {
+  for (const [aggregate, expected] of [
+    ["count", 2],
+    ["sum", 10],
+    ["average", 5],
+    ["min", 0],
+    ["max", 10],
+  ] as const) {
     const points = chartPoints(samples, fields, {
       ...config,
-      aggregate: aggregate as ChartConfig["aggregate"],
+      aggregate,
     });
     assert.equal(points.find((p) => p.label === "Open")!.value, expected);
     assert.equal(
@@ -268,10 +269,10 @@ const owner = await user("owner"),
   wid = await createWorkspace(owner.id, "Charts"),
   boot = await bootstrap(owner, wid);
 await run("INSERT INTO members VALUES(?,?,?)", wid, viewer.id, "viewer");
-const act = async (body: Record<string, unknown>, as = owner): Promise<any> =>
+const act = async <Input extends { action: string }>(body: Input, as = owner): Promise<any> =>
   await command(as, body);
 async function fixture() {
-  const page = (await act({
+  const page = createdResult(await act({
     action: "page.create",
     workspaceId: wid,
     spaceId: boot.spaces[0].id,
@@ -287,7 +288,7 @@ async function fixture() {
   });
   for (const r of samples)
     await act({ action: "row.create", pageId: page, cells: r.cells });
-  return page as string;
+  return page;
 }
 test("chart configuration persists with version, role and lock guards; rejected saves do not mutate schema", async () => {
   const page = await fixture(),

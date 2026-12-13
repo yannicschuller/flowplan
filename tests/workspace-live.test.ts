@@ -8,7 +8,10 @@ import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { setImmediate } from "node:timers/promises";
+import type { onBus } from "../modules/platform/cluster/bus";
 import type { Identity } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-workspace-live-"));
 const { id, run } = await import("../modules/platform/db");
 const { bootstrap, command } = await import("../modules/api/api");
@@ -20,7 +23,7 @@ const { documentChanged } = await import("../modules/document-model/document-liv
 async function user(name: string): Promise<Identity> {
   const uid = id();
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${name}@example.com`);
-  return { id: uid, name, email: `${name}@example.com`, groups: [], isAdmin: false, disabled: 0, created_at: "" } as Identity;
+  return { id: uid, name, email: `${name}@example.com`, groups: [], isAdmin: false, disabled: 0, created_at: "" };
 }
 const owner = await user("owner"),
   member = await user("member"),
@@ -30,11 +33,18 @@ const owner = await user("owner"),
 await run("INSERT INTO members(workspace_id,user_id,role) VALUES(?,?,?)", wid, member.id, "editor");
 const privateSpace = id();
 await run("INSERT INTO spaces(id,workspace_id,name,visibility,owner_id) VALUES(?,?,?,?,?)", privateSpace, wid, "Privat", "private", owner.id);
-const create = async (extra: Record<string, unknown> = {}) =>
-  ((await command(owner, { action: "page.create", workspaceId: wid, spaceId: team, title: "Seite", ...extra })) as { id: string }).id;
+const create = async (extra: { title: string; kind?: "database"; spaceId?: string }) =>
+  createdResult(await command(owner, { action: "page.create", workspaceId: wid, spaceId: team, ...extra })).id;
 const tasks = await create({ title: "Tasks", kind: "database" });
 const secret = await create({ title: "Geheim", kind: "database", spaceId: privateSpace });
 
+type BusHandler = Parameters<typeof onBus>[1];
+const cluster: typeof globalThis & { flowplanBus?: { handlers: Map<string, Set<BusHandler>> } } = globalThis;
+function workspaceHandlers() {
+  const handlers = cluster.flowplanBus?.handlers.get("workspace");
+  assert.ok(handlers && handlers.size, "listening on the bus");
+  return handlers;
+}
 type Signal = { type: string; parts?: string[]; pages?: string[] };
 // A tab: what it was sent.
 function tab(person: Identity, workspaceId = wid) {
@@ -59,10 +69,11 @@ const settle = async (arrived: () => boolean = () => true) => {
   const deadline = Date.now() + 10_000;
   let ran = false;
   while (Date.now() < deadline) {
-    await new Promise((r) => setTimeout(r, 5));
     if (await tick()) ran = true;
     if (ran && arrived()) return;
+    await setImmediate();
   }
+  assert.fail("Workspace signal did not arrive within 10 seconds");
 };
 // Whether a tab got a signal with this part (and naming this page).
 const heard =
@@ -100,7 +111,7 @@ test("a tab starts with ready", () => {
 
 test("a changed record names its database – only to those who may read it", async () => {
   await drain();
-  const row = ((await command(owner, { action: "row.create", pageId: tasks, cells: { title: "A" } })) as { id: string }).id;
+  const row = createdResult(await command(owner, { action: "row.create", pageId: tasks, cells: { title: "A" } })).id;
   await settle(each(heard(memberTab, "pages", tasks), heard(ownerTab, "pages", tasks)));
   assert.deepEqual(named(memberTab.take()), [tasks]);
   assert.deepEqual(named(ownerTab.take()), [tasks]);
@@ -164,7 +175,7 @@ test("notifications: to the recipient's tabs only, from wherever they are insert
   assert.deepEqual(otherTab.take(), [{ type: "changed", parts: ["notifications"] }], "the person's tab in another workspace too");
   assert.deepEqual(ownerTab.take(), [], "not someone else's");
   // Marking read through a command.
-  await command(member, { action: "notification.read" }).catch(() => undefined);
+  await command(member, { action: "notification.read" });
   await settle(heard(memberTab, "notifications"));
   assert.ok(memberTab.take().some((s) => s.parts?.includes("notifications")));
   otherTab.take();
@@ -178,10 +189,7 @@ test("changes outside commands (documentChanged) and from other instances (bus)"
   assert.deepEqual(memberTab.take(), [{ type: "changed", parts: ["pages"], pages: [tasks] }]);
   ownerTab.take();
   // What another instance saw arrives on the bus.
-  const bus = (globalThis as unknown as { flowplanBus?: { handlers: Map<string, Set<(p: unknown, o: string) => void>> } }).flowplanBus;
-  const handlers = bus?.handlers.get("workspace");
-  assert.ok(handlers?.size, "listening on the bus");
-  for (const handler of handlers!) handler({ trees: [], people: [member.id], pages: [tasks, secret] }, "other-instance");
+  for (const handler of workspaceHandlers()) handler({ trees: [], people: [member.id], pages: [tasks, secret] }, "other-instance");
   await settle(each(heard(memberTab, "notifications"), heard(memberTab, "pages", tasks), heard(ownerTab, "pages", secret)));
   const memberGot = memberTab.take();
   assert.deepEqual([parts(memberGot), named(memberGot)], [["notifications", "pages"], [tasks]], "the private page is left out here too");
@@ -191,7 +199,7 @@ test("changes outside commands (documentChanged) and from other instances (bus)"
 
 test("the instance's notices: a maintenance or a move reaches every tab, also from other instances (#515)", async () => {
   const { saveMaintenance } = await import("../modules/admin/admin-ops");
-  const { freezeSource, prepareMove, unfreezeSource } = await import("../modules/admin/instance-move");
+  const { authorizeMove, freezeSource, prepareMove, unfreezeSource } = await import("../modules/admin/instance-move");
   await drain();
   const now = Date.now();
   await saveMaintenance(owner.id, { message: "Update", start: now + 60_000, end: now + 3_600_000 });
@@ -203,7 +211,9 @@ test("the instance's notices: a maintenance or a move reaches every tab, also fr
   // A move: read-only, then unfrozen.
   const prepared = await prepareMove(owner);
   await drain();
-  await freezeSource({ id: prepared.id } as never);
+  const request = new Request(prepared.url, { headers: { authorization: `Bearer ${prepared.token}` } });
+  const { state } = await authorizeMove(request, "freeze");
+  await freezeSource(state);
   await settle(heard(otherTab, "maintenance"));
   assert.deepEqual(parts(otherTab.take()), ["maintenance"]);
   await unfreezeSource(owner);
@@ -211,8 +221,7 @@ test("the instance's notices: a maintenance or a move reaches every tab, also fr
   assert.deepEqual(parts(ownerTab.take()), ["maintenance"]);
   // From another instance, over the bus.
   await drain();
-  const bus = (globalThis as unknown as { flowplanBus?: { handlers: Map<string, Set<(p: unknown, o: string) => void>> } }).flowplanBus;
-  for (const handler of bus!.handlers.get("workspace")!) handler({ trees: [], people: [], pages: [], notices: true }, "other-instance");
+  for (const handler of workspaceHandlers()) handler({ trees: [], people: [], pages: [], notices: true }, "other-instance");
   await settle(each(...[ownerTab, memberTab, otherTab].map((t) => heard(t, "maintenance"))));
   for (const t of [ownerTab, memberTab, otherTab]) assert.deepEqual(parts(t.take()), ["maintenance"]);
   // Nothing about notices: no part.

@@ -1,14 +1,14 @@
+import { z } from "zod";
 import type { DOMOutputSpec, Mark, Node } from "@tiptap/pm/model";
 import { tabTitle } from "@/modules/document-model/tabs-commands";
 import { tabsMarkdown, type MarkdownTab } from "@/modules/document-model/tabs-markdown";
-import { calloutType, documentSchema } from "@/modules/document-model/document-schema";
+import { calloutType, documentSchema, toggleHeading } from "@/modules/document-model/document-schema";
 import { calloutColor, calloutIcon } from "@/modules/document-model/callout-types";
 import { cleanHtml, htmlJson, jsonHtml } from "@/modules/document-model/document-server";
 import { citedWorks, formatReference, pandocCitation } from "@/modules/document-model/citations";
-import { ct } from "@/modules/platform/content-locale";
+import { ct, ct as tr } from "@/modules/platform/content-locale";
 import { footnoteText } from "@/modules/document-model/footnotes";
 import { noteSpans } from "@/modules/document-model/footnote-format";
-import { ct as tr } from "@/modules/platform/content-locale";
 import { captionText } from "@/modules/document-model/block-captions";
 import { fenceMeta, type CodeBlockOptions } from "@/modules/document-model/code-block-options";
 import { fenceLanguage } from "@/modules/document-model/code-languages";
@@ -19,13 +19,12 @@ import { parseTaskRepeat } from "@/modules/document-model/task-repeat";
 import { parseTaskAssignees } from "@/modules/document-model/task-assignee";
 import { repeatPhrase } from "./task-repeat-parse";
 import { blockColorComment, cellColorsComment } from "@/modules/document-model/block-colors";
-import { toggleHeading } from "@/modules/document-model/document-schema";
 import { badgeText } from "@/modules/document-model/page-blocks-node";
 import { embedSyntax } from "@/modules/document-model/page-embed";
 import { KEPT_DIRECTIVE, columnsDepth, formatAttributes, keepKey } from "./markdown-directives";
 import { TAG_MENTION, isTagId, tagMentionText } from "@/modules/document-model/tag-mention";
 import { recentConfig, subPagesConfig, tocLevel } from "@/modules/document-model/page-blocks";
-import { chipIso, cleanDateChip, type DateChipValue } from "@/modules/document-model/date-chip";
+import { chipIso, cleanDateChip } from "@/modules/document-model/date-chip";
 // Captions (modules/document-model/block-captions.ts) in Markdown: an image's as its title,
 // ![Alt](<file.png> "Caption"); a table's as Pandoc writes it, a line
 // "Table: Caption" right below; a code block's likewise "Listing: Caption".
@@ -34,7 +33,8 @@ export const CAPTION_LINE = { table: "Table", codeBlock: "Listing" } as const;
 const imageTitle = (text: string) => ` "${text.replaceAll("\\", "\\\\").replaceAll('"', '\\"').replaceAll("&", "&amp;")}"`;
 const captionLine = (node: Node) => {
   const caption = captionText(node.attrs.caption);
-  const name = CAPTION_LINE[node.type.name as keyof typeof CAPTION_LINE];
+  const kind = node.type.name;
+  const name = kind === "table" || kind === "codeBlock" ? CAPTION_LINE[kind] : undefined;
   return caption && name ? `\n\n${name}: ${markdownText(caption)}` : "";
 };
 export type MarkdownContext = {
@@ -45,11 +45,11 @@ export type MarkdownContext = {
   // Blocks of block extensions: the plugin's name and address.
   plugin?: (pluginId: string) => { name: string; url: string } | null;
   // Drawing blocks: a picture (SVG in the ZIP export) and their text.
-  ink?: (attrs: Record<string, unknown>) => { image: string | null; text: string } | null;
+  ink?: (attrs: Node["attrs"]) => { image: string | null; text: string } | null;
   // draw.io diagrams: the address of a .drawio.svg written next to the
   // page (ZIP export). Without it the diagram's XML goes into a ```drawio
   // fence, which the import reads back.
-  drawio?: (attrs: Record<string, unknown>) => string | null;
+  drawio?: (attrs: Node["attrs"]) => string | null;
   // Blocks whose id is written as a marker (#88): those that links point
   // to. A text block ends with " ^id" (Obsidian's block reference), any
   // other block is followed by a line "^id"; modules/import-export/markdown-import.ts reads
@@ -63,12 +63,14 @@ const MARKER_ID = /^[A-Za-z0-9-]{1,64}$/;
 const LINE_MARKED = new Set(["paragraph", "heading"]);
 const LISTS = new Set(["bulletList", "orderedList", "taskList"]);
 // The character of the marks written as Markdown delimiters.
-const DELIMITERS: Record<string, string | undefined> = { bold: "*", italic: "*", strike: "~" };
+const DELIMITERS = new Map([
+  ["bold", "*"], ["italic", "*"], ["strike", "~"],
+]);
 export function markdownText(text: string) {
   return text
     .replaceAll("&", "&amp;")
     .replace(/\\/g, "\\\\")
-    .replace(/[`*_{}\[\]<>|~$]/g, "\\$&")
+    .replace(/[`*_{}[\]<>|~$]/g, "\\$&")
     // Also at the end of the text: a line of only "#", "+" or "1." is an
     // empty heading or list item.
     .replace(/^(\s*)(#{1,6}|[-+])(?=\s|$)/gm, "$1\\$2")
@@ -110,7 +112,7 @@ export function fencedCode(source: string, language = "", meta = "") {
 // modules/document-model/code-block-options.ts). A mermaid code block always names its view,
 // so it does not come back as a Mermaid block from the source view.
 function codeMeta(node: Node, language: string) {
-  const attrs = node.attrs as Partial<CodeBlockOptions>;
+  const attrs: Partial<CodeBlockOptions> = node.attrs;
   return fenceMeta({ ...attrs, view: attrs.view ?? (language === "mermaid" ? "code" : null) });
 }
 // In a table cell "|" ends the cell: it is written "\|", which GitHub
@@ -173,7 +175,7 @@ function edge(node: Node, end: boolean) {
   if (!end && marks.has("strike") && (/^\S/.test(text) || marks.has("code") || marks.has("link"))) return "~";
   // The first character whole, the last one as its last UTF-16 unit (see
   // above).
-  return (end ? text[text.length - 1] : [...text.slice(0, 2)][0]) || "";
+  return (end ? text.at(-1) : text[Symbol.iterator]().next().value) || "";
 }
 // Source view ("Als Markdown bearbeiten"): what Markdown cannot hold stays
 // intact. Blocks without a Markdown form become a marker
@@ -214,25 +216,31 @@ const MARKDOWN_BLOCKS = new Set([
   "tableHeader",
   "image",
 ]);
-const attributeText = (value: unknown) =>
-  String(value).replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
+const attributeText = (value: string) =>
+  value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
 // A schema's DOM description as HTML: [tag, attrs?, ...children | 0].
-function specHtml(spec: DOMOutputSpec, content = ""): string | null {
-  if (typeof spec === "string") return htmlText(spec);
-  if (!Array.isArray(spec) || typeof spec[0] !== "string" || !/^[a-z][a-z0-9]*$/i.test(spec[0])) return null;
-  const [tag, ...rest] = spec as unknown as [string, ...unknown[]];
+const domText = z.string();
+const domTag = z.string().regex(/^[a-z][a-z0-9]*$/i);
+function specHtml(spec: DOMOutputSpec | string, content = ""): string | null {
+  if (!Array.isArray(spec)) {
+    const text = domText.safeParse(spec);
+    return text.success ? htmlText(text.data) : null;
+  }
+  const tag = domTag.safeParse(spec[0]).data;
+  if (!tag) return null;
   let attrs = "",
     inner = "";
-  for (const [index, part] of rest.entries()) {
-    if (index === 0 && part && typeof part === "object" && !Array.isArray(part)) {
-      for (const [name, value] of Object.entries(part as Record<string, unknown>))
+  for (let index = 1; index < spec.length; index++) {
+    const part = spec[index];
+    if (index === 1 && z.util.isObject(part)) {
+      for (const [name, value] of Object.entries(part))
         if (value !== null && value !== undefined && value !== false && /^[a-z][\w-]*$/i.test(name))
-          attrs += ` ${name}="${attributeText(value)}"`;
+          attrs += ` ${name}="${attributeText(String(value))}"`;
       continue;
     }
     if (part === 0) inner += content;
     else {
-      const child = specHtml(part as DOMOutputSpec, content);
+      const child = specHtml(part, content);
       if (child === null) return null;
       inner += child;
     }
@@ -247,7 +255,7 @@ function markHtml(mark: Mark) {
   const [open, close] = html.split("\u0000");
   return close === undefined ? null : { open, close };
 }
-const blockLabels: Record<string, () => string> = {
+const blockLabels = {
   linkedDatabase: () => tr("Verknüpfte Datenbank", "Linked database"),
   syncedBlock: () => tr("Synchronisierter Block", "Synced block"),
   whiteboardEmbed: () => tr("Whiteboard", "Whiteboard"),
@@ -269,6 +277,9 @@ const blockLabels: Record<string, () => string> = {
   table: () => tr("Tabelle", "Table"),
   image: () => tr("Bild", "Image"),
 };
+function hasBlockLabel(name: string): name is keyof typeof blockLabels {
+  return Object.hasOwn(blockLabels, name);
+}
 // A cell's task list Markdown holds (#658): "- [x] Text<br>- [ ] …", read
 // back by modules/import-export/markdown-html.ts – one line of text per task, nothing the
 // pipe table cannot write (subtasks, colours, carried-over journal tasks).
@@ -365,7 +376,8 @@ export function htmlToMarkdown(
       (node.type.name === "image" && !!(node.attrs.width || node.attrs.height || node.attrs.annotations || node.attrs.occlusion || node.attrs.title || node.attrs.align || node.attrs.crop || node.attrs.rotate || node.attrs.flip));
     if (!keep) return null;
     const index = source.blocks.length;
-    const label = (blockLabels[node.type.name]?.() || node.type.name).replace(/-{2,}|>/g, " ");
+    const name = node.type.name;
+    const label = (hasBlockLabel(name) && blockLabels[name]() || name).replace(/-{2,}|>/g, " ");
     source.blocks.push({
       html: jsonHtml({ type: "doc", content: [node.toJSON()] }),
       label,
@@ -417,7 +429,7 @@ export function htmlToMarkdown(
     // A date chip (#983): as HTML in the source view (applying keeps it),
     // a directive for MCP clients, else its ISO text.
     if (node.type.name === "dateChip") {
-      const value = cleanDateChip(node.attrs as DateChipValue);
+      const value = cleanDateChip(node.attrs);
       if (!value) return "";
       const spec = source && node.type.spec.toDOM?.(node);
       const html = spec && specHtml(spec);
@@ -513,7 +525,7 @@ export function htmlToMarkdown(
       run = text,
       runChar = "";
     for (const mark of node.marks) {
-      const char = DELIMITERS[mark.type.name],
+      const char = DELIMITERS.get(mark.type.name),
         html = allHtml || needsHtmlMarks(char && char === runChar ? run : result, before, after),
         inside = result;
       if (mark.type.name === "bold") result = html ? wrapMark(result, "<strong>", "</strong>") : wrapMark(result, "**");
@@ -688,9 +700,7 @@ export function htmlToMarkdown(
         const url = context.url(String(node.attrs.src || "")),
           title = String(
             node.attrs.title ||
-              { audio: "Audio", video: "Video", embed: "Video" }[
-                node.attrs.kind as string
-              ] ||
+              { audio: "Audio", video: "Video", embed: "Video" }[String(node.attrs.kind)] ||
               ct("Medium", "Media"),
           );
         return url

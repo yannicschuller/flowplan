@@ -58,7 +58,7 @@ export function dateChipPlace(found: { exact: boolean; journalToday: boolean }):
 
 // The dates to offer for `query`: the date it says (`exact`), else those of
 // the words it starts (without repeats), at most three.
-export function dateChipSuggestions(query: string, context: DateChipContext): { exact: boolean; dates: DateChipValue[] } {
+export function dateChipSuggestions(query: string, context: DateChipContext) {
   const text = query.trim().replace(/^@/, "").replace(/\s+/g, " ");
   if (!text || text.length > MAX_DATE_QUERY) return { exact: false, dates: [] };
   const out: DateChipValue[] = [];

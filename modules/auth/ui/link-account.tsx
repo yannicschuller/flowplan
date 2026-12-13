@@ -5,7 +5,9 @@
 // if the authenticator app is on) or its passkey – and is then signed in
 // with both connected. "Create a separate account instead" only where the
 // instance allows new SSO accounts.
-import { useEffect, useState, type FormEvent } from "react";
+import { AuthNotice, authMessage } from "./auth-action";
+import { useHydrated } from "@tanstack/react-router";
+import { useState, type FormEvent } from "react";
 import { Fingerprint, SpinnerGap } from "@phosphor-icons/react";
 import { browserSupportsWebAuthn, startAuthentication } from "@simplewebauthn/browser";
 import type { PendingLinkInfo } from "@/modules/auth/oidc-link";
@@ -17,12 +19,11 @@ type Result = { twoFactor?: boolean; returnTo?: string };
 
 export default function LinkAccount({ info, ...frame }: AuthFrame & { info: PendingLinkInfo | null }) {
   const t = useT();
-  const post = (path: string, body?: unknown) => authRequest<Result>(t, path, body);
+  const post = (path: string, body?: Parameters<typeof authRequest>[2]) => authRequest<Result>(t, path, body);
   const [busy, setBusy] = useState(""),
     [error, setError] = useState(""),
-    [code, setCode] = useState(!!info?.secondFactor),
-    [passkeys, setPasskeys] = useState(false);
-  useEffect(() => setPasskeys(!!info?.passkey && browserSupportsWebAuthn()), [info]);
+    [code, setCode] = useState(!!info?.secondFactor);
+  const passkeys = useHydrated() && !!info?.passkey && browserSupportsWebAuthn();
   const run = async (key: string, action: () => Promise<Result>) => {
     setBusy(key);
     setError("");
@@ -35,23 +36,23 @@ export default function LinkAccount({ info, ...frame }: AuthFrame & { info: Pend
       }
       window.location.assign(result.returnTo || "/");
     } catch (e) {
-      setError((e as Error).message);
+      setError(authMessage(e));
       setBusy("");
     }
   };
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const data = new FormData(event.currentTarget);
-    void run("form", () => (code ? post("link-code", { code: data.get("code") }) : post("link-password", { password: data.get("password") })));
+    return run("form", () => (code ? post("link-code", { code: data.get("code") }) : post("link-password", { password: data.get("password") })));
   };
   const passkey = () =>
     run("passkey", async () => {
-      const options = await post("passkey-options");
+      const options = await authRequest<Parameters<typeof startAuthentication>[0]["optionsJSON"]>(t, "passkey-options");
       let response;
       try {
-        response = await startAuthentication({ optionsJSON: options as never });
+        response = await startAuthentication({ optionsJSON: options });
       } catch {
-        throw new Error(t("Der Passkey wurde nicht bestätigt.", "The passkey was not confirmed."));
+        throw new AuthNotice(t("Der Passkey wurde nicht bestätigt.", "The passkey was not confirmed."));
       }
       return post("link-passkey", response);
     });
@@ -104,13 +105,13 @@ export default function LinkAccount({ info, ...frame }: AuthFrame & { info: Pend
         )}
       </form>
       {!code && passkeys && (
-        <button type="button" className="button wide" disabled={!!busy} onClick={() => void passkey()}>
+        <button type="button" className="button wide" disabled={!!busy} onClick={passkey}>
           {busy === "passkey" ? <SpinnerGap className="spin" aria-hidden /> : <Fingerprint size={19} aria-hidden />} {t("Mit Passkey bestätigen", "Confirm with passkey")}
         </button>
       )}
       <div className="link-account-other flex flex-wrap justify-between gap-fixed-8">
         {info.separate && (
-          <button type="button" className="text-button" disabled={!!busy} onClick={() => void run("separate", () => post("link-separate"))}>
+          <button type="button" className="text-button" disabled={!!busy} onClick={() => run("separate", () => post("link-separate"))}>
             {t("Stattdessen ein eigenes Konto anlegen", "Create a separate account instead")}
           </button>
         )}
@@ -118,11 +119,10 @@ export default function LinkAccount({ info, ...frame }: AuthFrame & { info: Pend
           type="button"
           className="text-button"
           disabled={!!busy}
-          onClick={() =>
-            void post("link-cancel")
-              .catch(() => undefined)
-              .then(() => window.location.assign("/login"))
-          }
+          onClick={() => {
+            const leave = () => window.location.assign("/login");
+            post("link-cancel").then(leave, leave).catch((cause) => setError(authMessage(cause)));
+          }}
         >
           {t("Abbrechen", "Cancel")}
         </button>

@@ -14,10 +14,11 @@
 // - edges → connectors bound to their nodes, with sides, arrow ends, colour
 //   and label.
 // Colours: the presets "1"–"6" map to the board palette, hex stays.
+import { z } from "zod";
+import { isOneOf } from "@/modules/shared/is-one-of";
 import { BOARD_IMPORT_LIMITS, IMPORT_IMAGE_PREFIX, imageSignature, importColor, importText, normalise, type BoardDraft, type ImportedBoard, type ImportedImage } from "@/modules/whiteboards/whiteboard-import";
 import { ct } from "@/modules/platform/content-locale";
 import { sideMidpoint } from "@/modules/whiteboards/whiteboard-connect";
-import type { AnchorSide } from "@/modules/document-model/whiteboard-model-types";
 
 export const CANVAS = /\.canvas$/i;
 
@@ -31,11 +32,11 @@ export function readCanvas(data: Buffer): CanvasJson | { error: string } {
   } catch {
     return { error: ct("Canvas ist kein gültiges JSON", "Canvas is not valid JSON") };
   }
-  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return { error: ct("Canvas ist kein gültiges JSON", "Canvas is not valid JSON") };
-  const { nodes, edges } = parsed as { nodes?: unknown; edges?: unknown };
+  if (!z.util.isObject(parsed)) return { error: ct("Canvas ist kein gültiges JSON", "Canvas is not valid JSON") };
+  const { nodes, edges } = parsed;
   if ((nodes !== undefined && !Array.isArray(nodes)) || (edges !== undefined && !Array.isArray(edges)))
     return { error: ct("Canvas ist kein gültiges JSON", "Canvas is not valid JSON") };
-  return { nodes: (nodes as unknown[]) || [], edges: (edges as unknown[]) || [] };
+  return { nodes: nodes ?? [], edges: edges ?? [] };
 }
 
 export type CanvasContext = {
@@ -46,21 +47,27 @@ export type CanvasContext = {
 };
 
 // Obsidian's presets: red, orange, yellow, green, cyan, purple.
-const FILLS: Record<string, string> = { "1": "#ffc9c9", "2": "#ffd8a8", "3": "#fff6b6", "4": "#b2f2bb", "5": "#a5d8ff", "6": "#d0bfff" };
-const STROKES: Record<string, string> = { "1": "#e03131", "2": "#f08c00", "3": "#f08c00", "4": "#2f9e44", "5": "#1971c2", "6": "#7048e8" };
-const hex = (value: unknown) => {
+const FILLS = { "1": "#ffc9c9", "2": "#ffd8a8", "3": "#fff6b6", "4": "#b2f2bb", "5": "#a5d8ff", "6": "#d0bfff" };
+const STROKES = { "1": "#e03131", "2": "#f08c00", "3": "#f08c00", "4": "#2f9e44", "5": "#1971c2", "6": "#7048e8" };
+function canvasColor(palette: Readonly<Record<string, string>>, value: string | undefined) {
+  if (value === undefined) return undefined;
+  const preset = palette[value.trim()];
+  if (preset) return preset;
   const color = importColor(value);
-  return color && color.startsWith("#") ? color : undefined;
-};
-const fillOf = (value: unknown) => (typeof value === "string" ? FILLS[value.trim()] || hex(value) : undefined);
-const strokeOf = (value: unknown) => (typeof value === "string" ? STROKES[value.trim()] || hex(value) : undefined);
+  return color?.startsWith("#") ? color : undefined;
+}
 
 const LIMIT = BOARD_IMPORT_LIMITS.coordinate;
-const coord = (value: unknown) => (typeof value === "number" && Number.isFinite(value) ? Math.max(-LIMIT, Math.min(LIMIT, value)) : null);
 const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(max, value));
-const str = (value: unknown, max = 2000) => (typeof value === "string" && value.length <= max ? value : undefined);
-const webLink = (value: unknown) => {
-  const raw = str(value)?.trim();
+const coord = z.number().transform((value) => clamp(value, -LIMIT, LIMIT));
+const nodeId = z.string().min(1).max(200);
+const geometry = z.object({ id: nodeId, x: coord, y: coord, width: coord, height: coord });
+const optionalText = z.string().optional();
+const filePath = z.string().max(1000);
+const typeName = z.string().max(40);
+const webLink = (value: string | undefined) => {
+  if (!value || value.length > 2000) return undefined;
+  const raw = value.trim();
   if (!raw || /[\s<>"'`\\]/.test(raw)) return undefined;
   try {
     const url = new URL(raw);
@@ -114,11 +121,11 @@ export function canvasText(markdown: string) {
 type Box = { x: number; y: number; w: number; h: number };
 const IMAGE = /\.(png|jpe?g|gif|webp)$/i;
 const IMAGE_MIMES = ["image/png", "image/jpeg", "image/gif", "image/webp"];
-const SIDES = new Set(["top", "right", "bottom", "left"]);
+const SIDES = ["top", "right", "bottom", "left"] as const;
 
 // The board of a canvas; `problems` names what was left out or replaced.
 export type CanvasProblem = { kind: "block" | "file"; detail: string };
-export function canvasBoard(canvas: CanvasJson, ctx: CanvasContext): { board: ImportedBoard; problems: CanvasProblem[] } {
+export function canvasBoard(canvas: CanvasJson, ctx: CanvasContext) {
   const problems: CanvasProblem[] = [];
   const items: BoardDraft[] = [];
   const frames: BoardDraft[] = [];
@@ -155,34 +162,32 @@ export function canvasBoard(canvas: CanvasJson, ctx: CanvasContext): { board: Im
     text: text || " ",
     fill,
     fontSize: 14,
-    ...(link ? { link } : {}),
+    ...(!!link && { link }),
   });
 
   nodes.forEach((raw, i) => {
-    const node = (raw && typeof raw === "object" && !Array.isArray(raw) ? raw : {}) as Record<string, unknown>;
-    const sourceId = str(node.id, 200);
-    const x = coord(node.x),
-      y = coord(node.y),
-      w = coord(node.width),
-      h = coord(node.height);
-    if (!sourceId || x === null || y === null || w === null || h === null || ids.has(sourceId)) {
+    const node = z.util.isObject(raw) ? raw : {};
+    const bounds = geometry.safeParse(node);
+    if (!bounds.success || ids.has(bounds.data.id)) {
       skip(ct("Ungültiges Element ausgelassen", "Invalid element left out"));
       return;
     }
+    const { id: sourceId, x, y, width: w, height: h } = bounds.data;
     const id = `c${i}`;
     const box: Box = { x, y, w: clamp(Math.abs(w), 20, LIMIT), h: clamp(Math.abs(h), 20, LIMIT) };
-    const fill = fillOf(node.color);
+    const color = optionalText.safeParse(node.color).data;
+    const fill = canvasColor(FILLS, color);
     let item: BoardDraft | null = null;
     switch (node.type) {
       case "text":
-        item = sticky(id, box, typeof node.text === "string" ? canvasText(node.text) : "", fill || "#e9ecef");
+        item = sticky(id, box, canvasText(optionalText.safeParse(node.text).data ?? ""), fill || "#e9ecef");
         break;
       case "file": {
-        const target = str(node.file, 1000)?.trim();
+        const target = filePath.safeParse(node.file).data?.trim();
         if (!target) break;
         const page = ctx.page(target);
         if (page) {
-          item = { id, type: "card", x: box.x, y: box.y, w: clamp(box.w, 200, 800), h: clamp(box.h, 100, 160), pageId: page, fill: strokeOf(node.color) || "#e0782c" };
+          item = { id, type: "card", x: box.x, y: box.y, w: clamp(box.w, 200, 800), h: clamp(box.h, 100, 160), pageId: page, fill: canvasColor(STROKES, color) || "#e0782c" };
           break;
         }
         const file = ctx.file(target);
@@ -200,7 +205,7 @@ export function canvasBoard(canvas: CanvasJson, ctx: CanvasContext): { board: Im
         break;
       }
       case "link": {
-        const url = webLink(node.url);
+        const url = webLink(optionalText.safeParse(node.url).data);
         if (url) {
           const host = new URL(url).hostname.replace(/^www\./, "");
           item = { id, type: "embed", ...box, w: clamp(box.w, 200, 800), h: clamp(box.h, 80, 600), url, preview: { title: host, site: host } };
@@ -220,9 +225,11 @@ export function canvasBoard(canvas: CanvasJson, ctx: CanvasContext): { board: Im
         boxes.set(sourceId, box);
         ids.set(sourceId, id);
         return;
-      default:
-        skip(ct(`Element der Art „${String(str(node.type, 40) ?? "?")}“ ausgelassen`, `Element of type “${String(str(node.type, 40) ?? "?")}” left out`));
+      default: {
+        const kind = typeName.safeParse(node.type).data ?? "?";
+        skip(ct(`Element der Art „${kind}“ ausgelassen`, `Element of type “${kind}” left out`));
         return;
+      }
     }
     if (!item) {
       skip(ct("Ungültiges Element ausgelassen", "Invalid element left out"));
@@ -234,17 +241,16 @@ export function canvasBoard(canvas: CanvasJson, ctx: CanvasContext): { board: Im
   });
 
   // Edges between nodes that came along; an end at a side sits in its middle.
-  const end = (nodeId: unknown, side: unknown) => {
-    const key = str(nodeId, 200);
+  const end = (key: string | undefined, side: string | undefined) => {
     const box = key ? boxes.get(key) : undefined;
     if (!key || !box) return null;
-    const s = typeof side === "string" && SIDES.has(side) ? (side as AnchorSide) : "";
+    const s = isOneOf(SIDES, side) ? side : "";
     return {
       id: ids.get(key)!,
       x: s === "left" ? box.x : s === "right" ? box.x + box.w : box.x + box.w / 2,
       y: s === "top" ? box.y : s === "bottom" ? box.y + box.h : box.y + box.h / 2,
       // Fixed to that side's middle, as Obsidian draws it (#942).
-      ...(s ? { anchor: sideMidpoint(s) } : {}),
+      ...(!!s && { anchor: sideMidpoint(s) }),
     };
   };
   const room = Math.max(0, max - items.length - frames.length);
@@ -252,9 +258,9 @@ export function canvasBoard(canvas: CanvasJson, ctx: CanvasContext): { board: Im
   if (canvas.edges.length > room)
     skip(ct(`${canvas.edges.length - room} Verbindungen über der Grenze von ${max} ausgelassen`, `${canvas.edges.length - room} connections over the limit of ${max} left out`));
   edges.forEach((raw, i) => {
-    const edge = (raw && typeof raw === "object" && !Array.isArray(raw) ? raw : {}) as Record<string, unknown>;
-    const from = end(edge.fromNode, edge.fromSide),
-      to = end(edge.toNode, edge.toSide);
+    const edge = z.util.isObject(raw) ? raw : {};
+    const from = end(nodeId.safeParse(edge.fromNode).data, optionalText.safeParse(edge.fromSide).data),
+      to = end(nodeId.safeParse(edge.toNode).data, optionalText.safeParse(edge.toSide).data);
     if (!from || !to) {
       skip(ct("Verbindung ohne ihre Elemente ausgelassen", "Connection without its elements left out"));
       return;
@@ -269,18 +275,19 @@ export function canvasBoard(canvas: CanvasJson, ctx: CanvasContext): { board: Im
       h: 0,
       from,
       to,
-      stroke: strokeOf(edge.color) || "#1f2937",
+      stroke: canvasColor(STROKES, optionalText.safeParse(edge.color).data) || "#1f2937",
       strokeWidth: 2,
       route: "curved",
       // JSON Canvas: no arrow at the start, one at the end unless "none".
       endArrow: edge.toEnd !== "none",
-      ...(edge.fromEnd === "arrow" ? { startArrow: true } : {}),
-      ...(label ? { text: label } : {}),
+      ...(edge.fromEnd === "arrow" && { startArrow: true }),
+      ...(!!label && { text: label }),
     });
   });
   // Frames below everything else, each later one lower (modules/whiteboards/whiteboard-import.ts
   // placeDrafts): the smallest first, so a group inside a group stays on
   // top of it. The rest in the canvas's order.
   frames.sort((a, b) => a.w * a.h - b.w * b.h);
-  return { board: { format: "canvas", items: normalise([...frames, ...items]), images, replaced }, problems };
+  const board: ImportedBoard = { format: "canvas", items: normalise([...frames, ...items]), images, replaced };
+  return { board, problems };
 }

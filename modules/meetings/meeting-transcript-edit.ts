@@ -8,6 +8,7 @@
 // - find and replace across one transcript.
 // Which meetings are unlocked is the view's state (modules/meetings/ui/
 // meeting-block.tsx), not the document's: it is kept here per meeting id.
+import { z } from "zod";
 import { getChangedRanges } from "@tiptap/core";
 import { Plugin, PluginKey, type EditorState, type Transaction } from "@tiptap/pm/state";
 import type { Node as PMNode } from "@tiptap/pm/model";
@@ -28,7 +29,7 @@ export function setTranscriptUnlocked(meetingId: string, open: boolean) {
 }
 export function onTranscriptLocks(listener: () => void) {
   listeners.add(listener);
-  return () => void listeners.delete(listener);
+  return () => { listeners.delete(listener); };
 }
 
 // The meeting whose transcript holds `pos` (in `doc`), if any.
@@ -50,8 +51,8 @@ export function touchesLockedTranscript(tr: Transaction, locked: (meetingId: str
       return meeting !== null && locked(meeting);
     };
     // Attribute and node-mark steps change no range: their position counts.
-    const at = (step as unknown as { pos?: number }).pos;
-    if (typeof at === "number" && hit(at + 1)) return true;
+    const at = "pos" in step ? z.number().safeParse(step.pos).data : undefined;
+    if (at !== undefined && hit(at + 1)) return true;
     let blocked = false;
     step.getMap().forEach((from, to) => {
       if (hit(from) || hit(to)) blocked = true;

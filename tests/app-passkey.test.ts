@@ -174,7 +174,7 @@ test("the desktop window waits for the new passkey, the link's end, a cancel or 
   );
   assert.equal(await cancelling, "cancelled");
   let clock = 0;
-  assert.equal(await app.waitForDesktopPasskey(answers([{ status: "waiting", passkeys: [] }]), known, { sleep: async () => void (clock += 1000), now: () => clock, limitMs: 5000 }), "timeout");
+  assert.equal(await app.waitForDesktopPasskey(answers([{ status: "waiting", passkeys: [] }]), known, { sleep: async () => { clock += 1000; }, now: () => clock, limitMs: 5000 }), "timeout");
   // An unanswered request is just asked again.
   let calls = 0;
   assert.equal(
@@ -230,7 +230,7 @@ test("the passkey's name and the app's answer", async () => {
 
   const target = new EventTarget();
   let started = 0;
-  const waiting = app.waitForAppPasskey(target as never, () => {
+  const waiting = app.waitForAppPasskey(target, () => {
     started++;
     target.dispatchEvent(new CustomEvent("flowplan:passkey", { detail: { status: "nonsense" } }));
     target.dispatchEvent(new CustomEvent("flowplan:passkey", { detail: { status: "cancelled" } }));
@@ -239,11 +239,11 @@ test("the passkey's name and the app's answer", async () => {
   assert.equal(started, 1);
   // No answer: null after the wait, nothing left listening.
   let fire: () => void = () => {};
-  const silent = app.waitForAppPasskey(target as never, () => {}, 10, { set: (run) => ((fire = run), 1), clear: () => {} });
+  const silent = app.waitForAppPasskey(target, () => {}, 10, { set: (run) => ((fire = run), 1), clear: () => {} });
   fire();
   assert.equal(await silent, null);
   // The bridge throws: the caller hears it.
-  await assert.rejects(app.waitForAppPasskey(target as never, () => { throw new Error("bridge"); }, 10), /bridge/);
+  await assert.rejects(app.waitForAppPasskey(target, () => { throw new Error("bridge"); }, 10), /bridge/);
 });
 
 test("the route issues the link only to a browser session, and the page validates the callback", () => {

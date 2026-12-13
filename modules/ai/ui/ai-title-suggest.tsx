@@ -6,7 +6,10 @@
 // the field, "Übernehmen" renames the page like typing the title would.
 // "Verwerfen" (or Escape) closes it; nothing changes without the click.
 // Loaded only when opened (modules/documents/ui/page-chrome.tsx).
-import { useCallback, useEffect, useRef, useState } from "react";
+import { aiError } from "./ai-error";
+import { useEffectEvent, useRef, useState } from "react";
+import { useDocumentListener } from "@/modules/ui/ui/browser-effects";
+import { useLayoutSync, useSubscription } from "@/modules/ui/ui/effects";
 import { ArrowClockwise, Check, Sparkle, X } from "@phosphor-icons/react";
 import { suggestTitlesAi } from "@/modules/ai/client";
 import { DeviceAiError, deviceErrorText, runOnDevice, runRouted, type AiRoute } from "@/modules/ai/device";
@@ -40,83 +43,85 @@ export function AiTitleSuggest({
   rowId?: string;
   title: string;
   route: AiRoute;
-  onApply: (title: string) => void | Promise<unknown>;
+  onApply: (title: string) => void | Promise<void>;
   onClose: () => void;
 }) {
   const t = useT();
   const locale = aiLocale(useLocale());
   const [phase, setPhase] = useState<Phase>({ step: "working" });
   const [value, setValue] = useState("");
+  const [applying, setApplying] = useState(false);
+  const [applyError, setApplyError] = useState("");
   const [ranOn, setRanOn] = useState<"device" | "server" | null>(null);
   const controller = useRef<AbortController | null>(null);
   const box = useRef<HTMLDivElement>(null);
   const field = useRef<HTMLInputElement>(null);
-  const routeRef = useRef(route);
-  routeRef.current = route;
-  const tRef = useRef(t);
-  tRef.current = t;
 
-  const run = useCallback(async () => {
+  const run = (body: { pageId: string; rowId?: string; locale: string }) => {
     controller.current?.abort();
     const abort = new AbortController();
     controller.current = abort;
     setPhase({ step: "working" });
+    setApplyError("");
+    setApplying(false);
     setRanOn(null);
-    const body = { pageId, ...(rowId ? { rowId } : {}), locale };
-    try {
-      const { result } = await runRouted(routeRef.current, {
-        device: async () => {
-          setRanOn("device");
-          const { device } = await suggestTitlesAi({ ...body, device: true }, abort.signal);
-          if (!device) throw new DeviceAiError("error", "no prompt");
-          return parseTitles(await runOnDevice(device, { signal: abort.signal }), title);
-        },
-        server: async () => {
-          setRanOn("server");
-          // The server reads the stored page: unsaved changes go first.
-          await flushOpenDocuments().catch(() => {});
-          return parseTitles((await suggestTitlesAi(body, abort.signal)).titles || [], title);
-        },
-      });
-      if (controller.current !== abort) return;
+    runRouted(route, {
+      device: async () => {
+        setRanOn("device");
+        const { device } = await suggestTitlesAi({ ...body, device: true }, abort.signal);
+        if (!device) throw new DeviceAiError("error", "no prompt");
+        return parseTitles(await runOnDevice(device, { signal: abort.signal }), title);
+      },
+      server: async () => {
+        abort.signal.throwIfAborted();
+        setRanOn("server");
+        // The server reads the stored page: unsaved changes go first.
+        await flushOpenDocuments();
+        abort.signal.throwIfAborted();
+        return parseTitles((await suggestTitlesAi(body, abort.signal)).titles || [], title);
+      },
+    }).then(({ result }) => {
+      if (controller.current !== abort || abort.signal.aborted) return;
       if (!result.length) {
-        // Through a name pnpm run i18n reads (scripts/i18n-extract.mjs).
-        const t = tRef.current;
         throw new Error(t("Die KI hat keinen brauchbaren Titel geliefert. Bitte erneut versuchen.", "The AI did not return a usable title. Please try again."));
       }
       setPhase({ step: "done", titles: result });
       setValue(result[0]);
-    } catch (e) {
-      if (controller.current !== abort || (e as Error).name === "AbortError") return;
-      setPhase({ step: "failed", message: e instanceof DeviceAiError ? deviceErrorText(e, tRef.current) : (e as Error).message });
-    }
-  }, [pageId, rowId, locale, title]);
-  useEffect(() => {
-    void run();
+    }).catch((e) => {
+      if (controller.current !== abort || abort.signal.aborted) return;
+      setPhase({ step: "failed", message: e instanceof DeviceAiError ? deviceErrorText(e, t) : aiError(e) });
+    });
+  };
+  const start = useEffectEvent(run);
+  useSubscription(() => {
+    start({ pageId, ...(rowId && { rowId }), locale });
     return () => controller.current?.abort();
-  }, [run]);
-  // Escape and a click outside close it.
-  useEffect(() => {
-    const key = (e: KeyboardEvent) => e.key === "Escape" && onClose();
-    const down = (e: PointerEvent) => {
-      if (box.current && !box.current.contains(e.target as Node)) onClose();
-    };
-    document.addEventListener("keydown", key);
-    document.addEventListener("pointerdown", down);
-    return () => {
-      document.removeEventListener("keydown", key);
-      document.removeEventListener("pointerdown", down);
-    };
-  }, [onClose]);
-  useEffect(() => {
+  }, [pageId, rowId, locale]);
+  const retry = () => run({ pageId, ...(rowId && { rowId }), locale });
+  useDocumentListener("keydown", (event) => {
+    if (event.key === "Escape") onClose();
+  });
+  useDocumentListener("pointerdown", (event) => {
+    if (box.current && (!(event.target instanceof Node) || !box.current.contains(event.target))) onClose();
+  });
+  useLayoutSync(() => {
     if (phase.step !== "working") (phase.step === "done" ? field.current : box.current)?.focus();
   }, [phase.step]);
 
   const chosen = cleanTitle(value);
   const apply = async () => {
-    if (!chosen) return;
-    await onApply(chosen);
-    onClose();
+    const current = controller.current;
+    if (!chosen || applying || !current || current.signal.aborted) return;
+    setApplying(true);
+    setApplyError("");
+    try {
+      await onApply(chosen);
+      if (!current.signal.aborted) onClose();
+    } catch (error) {
+      if (!current.signal.aborted) setApplyError(aiError(error));
+    } finally {
+      if (!current.signal.aborted) setApplying(false);
+    }
   };
   const label = t("Titel mit KI vorschlagen", "Suggest a title with AI");
   return (
@@ -137,7 +142,7 @@ export function AiTitleSuggest({
       {phase.step === "failed" && (
         <div className={STATUS}>
           <p role="alert" className="m-0 text-foreground">{phase.message}</p>
-          <button type="button" className="button compact" onClick={() => void run()}>
+          <button type="button" className="button compact" onClick={retry}>
             <ArrowClockwise size={14} />
             {t("Erneut versuchen", "Try again")}
           </button>
@@ -148,7 +153,7 @@ export function AiTitleSuggest({
           className="display-grid gap-2.5"
           onSubmit={(e) => {
             e.preventDefault();
-            void apply();
+            return apply();
           }}
         >
           <div className="display-grid gap-1" role="group" aria-label={t("Vorschläge", "Suggestions")}>
@@ -156,8 +161,9 @@ export function AiTitleSuggest({
               <button
                 key={option}
                 type="button"
+                disabled={applying}
                 aria-pressed={value === option}
-                className={cn(OPTION, value === option ? "border-primary [background:var(--blue-light)]" : "[&:hover]:bg-hover")}
+                className={cn(OPTION, value === option ? "border-primary [background:var(--blue-light)]" : "hover-any:bg-hover")}
                 onClick={() => setValue(option)}
               >
                 {option}
@@ -166,17 +172,18 @@ export function AiTitleSuggest({
           </div>
           <label className="display-grid gap-1 text-sm text-muted-foreground">
             <span>{t("Titel", "Title")}</span>
-            <input ref={field} className="min-h-8.5 w-full text-base ai-title-narrow:min-h-10" value={value} maxLength={TITLE_LIMITS.title + 40} onChange={(e) => setValue(e.target.value)} />
+            <input disabled={applying} ref={field} className="min-h-8.5 w-full text-base ai-title-narrow:min-h-10" value={value} maxLength={TITLE_LIMITS.title + 40} onChange={(e) => setValue(e.target.value)} />
           </label>
+          {applyError && <p role="alert">{applyError}</p>}
           <div className="no-select flex flex-wrap justify-end gap-1.5">
-            <button type="button" className="button compact" onClick={() => void run()}>
+            <button type="button" className="button compact" disabled={applying} onClick={retry}>
               <ArrowClockwise size={14} />
               {t("Neue Vorschläge", "New suggestions")}
             </button>
             <button type="button" className="button compact" onClick={onClose}>
               {t("Verwerfen", "Dismiss")}
             </button>
-            <button type="submit" className="button compact primary" disabled={!chosen}>
+            <button type="submit" className="button compact primary" disabled={!chosen || applying}>
               <Check size={14} />
               {t("Übernehmen", "Apply")}
             </button>

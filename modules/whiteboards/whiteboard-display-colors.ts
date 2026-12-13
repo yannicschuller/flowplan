@@ -14,6 +14,9 @@
 //   has a contrast of at least 4.5:1 (WCAG AA) against the shown fill.
 // Both maps are idempotent: a shown colour maps to itself.
 
+import { isCellText } from "@/modules/database-model/empty-value";
+import { z } from "zod";
+
 export type Rgba = { r: number; g: number; b: number; a: number };
 
 // The dark canvas (the dark theme's --bg in app/globals.css) and the
@@ -28,7 +31,7 @@ export const LIGHT_FILL_LUMINANCE = 0.4;
 export const INK_MAX_LIGHTNESS = 0.84;
 export const AA_CONTRAST = 4.5;
 
-const NAMED: Record<string, string> = {
+const NAMED = new Map(Object.entries({
   black: "#000000",
   white: "#ffffff",
   red: "#ff0000",
@@ -74,18 +77,20 @@ const NAMED: Record<string, string> = {
   lightblue: "#add8e6",
   lightgreen: "#90ee90",
   lightpink: "#ffb6c1",
-};
+}));
 
 const clamp = (n: number, lo = 0, hi = 1) => Math.min(hi, Math.max(lo, n));
+
+const colorText = z.transform((input) => isCellText(input) ? input.trim().toLowerCase() : null);
 
 // A CSS colour as RGBA (0–255, alpha 0–1): #rgb, #rgba, #rrggbb,
 // #rrggbbaa, rgb()/rgba() and the common named colours. Anything else
 // (gradients, url(), var(), "none", "currentColor", typos) is null.
-export function parseColor(input: unknown): Rgba | null {
-  if (typeof input !== "string") return null;
-  const value = input.trim().toLowerCase();
+export function parseColor(input: z.input<typeof colorText>): Rgba | null {
+  const value = colorText.parse(input);
+  if (value === null) return null;
   if (value === "transparent") return { r: 0, g: 0, b: 0, a: 0 };
-  const named = NAMED[value];
+  const named = NAMED.get(value);
   if (named) return parseColor(named);
   let m = /^#([0-9a-f]{3,8})$/.exec(value);
   if (m) {
@@ -137,8 +142,8 @@ export function over(top: Rgba, bottom: Rgba): Rgba {
 // it is translucent; a translucent second over the dark canvas).
 export function contrastRatio(a: string | Rgba, b: string | Rgba) {
   const canvas = parseColor(DARK_CANVAS)!;
-  const pb = typeof b === "string" ? parseColor(b) : b,
-    pa = typeof a === "string" ? parseColor(a) : a;
+  const pb = isCellText(b) ? parseColor(b) : b,
+    pa = isCellText(a) ? parseColor(a) : a;
   if (!pa || !pb) return 1;
   const back = pb.a < 1 ? over(pb, canvas) : pb;
   const front = pa.a < 1 ? over(pa, back) : pa;

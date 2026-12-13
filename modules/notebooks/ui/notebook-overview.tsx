@@ -12,7 +12,9 @@
 //    notebook, bookmark, paper, export as PDF, delete (undo from the notice),
 //  - the menu of each sheet, and the tab "Inhalt" (notebook-outline.tsx).
 // Pure helpers: modules/notebooks/notebook-organize-model.ts.
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
+import { useLayoutSync, useSubscription } from "@/modules/ui/ui/effects";
+import { useEventListener, useWindowListener } from "@/modules/ui/ui/browser-effects";
 import {
   ArrowsDownUp,
   BookmarkSimple,
@@ -52,6 +54,10 @@ export type OverviewActions = {
   outline: (next: OutlineEntry[]) => Promise<void> | void;
   addChapter: (sheetId: string) => void;
 };
+
+function reportActionFailure(error: Error) {
+  if (error?.name !== "AbortError") console.error("Notebook sheet action failed", error);
+}
 
 const GAP = 14;
 const CAPTION = 40;
@@ -116,19 +122,11 @@ export function NotebookOverview({
   const matches = useMemo(() => new Set(searchSheets(texts, query)), [texts, query]);
   const matchList = useMemo(() => shown.filter((s) => matches.has(s.id)).map((s) => s.id), [shown, matches]);
   const [matchAt, setMatchAt] = useState(0);
-  useEffect(() => setMatchAt(0), [query]);
 
   // ---- Selection ----
   const [selecting, setSelecting] = useState(false);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const anchor = useRef<string | null>(null);
-  useEffect(() => {
-    // Sheets that went (deleted, moved away) leave the selection.
-    setSelected((s) => {
-      const next = new Set([...s].filter((sid) => indexOf.has(sid)));
-      return next.size === s.size ? s : next;
-    });
-  }, [indexOf]);
   const toggle = (sid: string, range = false) => {
     setSelected((s) => {
       if (range) return rangeSelect(shown.map((x) => x.id), anchor.current, sid, s);
@@ -140,6 +138,7 @@ export function NotebookOverview({
     if (!range) anchor.current = sid;
   };
   const chosen = useMemo(() => order.filter((sid) => selected.has(sid)), [order, selected]);
+  if ([...selected].some((sid) => !indexOf.has(sid))) setSelected(new Set(chosen));
   const endSelection = () => {
     setSelecting(false);
     setSelected(new Set());
@@ -150,8 +149,8 @@ export function NotebookOverview({
   const scroller = useRef<HTMLDivElement>(null);
   const inner = useRef<HTMLOListElement>(null);
   const [box, setBox] = useState({ width: 800, height: 600, top: 0 });
-  useLayoutEffect(() => {
-    const el = scroller.current;
+  useLayoutSync(() => {
+    const el = tab === "pages" ? scroller.current : null;
     if (!el) return;
     const measure = () => setBox((b) => ({ ...b, width: el.clientWidth - 24, height: el.clientHeight }));
     measure();
@@ -179,7 +178,7 @@ export function NotebookOverview({
   );
   // Opening: the current sheet in view.
   const opened = useRef(false);
-  useEffect(() => {
+  useLayoutSync(() => {
     if (opened.current || tab !== "pages" || !scroller.current) return;
     opened.current = true;
     scrollToIndex(shown.findIndex((s) => s.id === current), true);
@@ -196,11 +195,11 @@ export function NotebookOverview({
   // ---- Keyboard focus (roving: one cell in the tab order) ----
   const [focus, setFocus] = useState(() => Math.max(0, shown.findIndex((s) => s.id === current)));
   const wantFocus = useRef(false);
-  useEffect(() => {
-    if (!wantFocus.current) return;
+  useLayoutSync(() => {
+    if (!wantFocus.current || tab !== "pages" || focus < view.first || focus > view.last) return;
     wantFocus.current = false;
     inner.current?.querySelector<HTMLElement>(`[data-index="${focus}"] .notebook-cell-open`)?.focus({ preventScroll: true });
-  });
+  }, [focus, tab, view.first, view.last]);
   const focusAt = (i: number) => {
     const next = Math.max(0, Math.min(shown.length - 1, i));
     setFocus(next);
@@ -220,14 +219,15 @@ export function NotebookOverview({
     focusAt(next.indexOf(sid));
   };
   const onCellKey = (event: React.KeyboardEvent, sheet: NotebookSheet, i: number) => {
-    const step = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -columns, ArrowDown: columns } as Record<string, number>;
-    if (event.key in step) {
+    const step = event.key === "ArrowLeft" ? -1 : event.key === "ArrowRight" ? 1
+      : event.key === "ArrowUp" ? -columns : event.key === "ArrowDown" ? columns : 0;
+    if (step) {
       event.preventDefault();
       event.stopPropagation();
-      if (event.altKey && canReorder) void nudge(sheet.id, step[event.key]);
+      if (event.altKey && canReorder) nudge(sheet.id, step).catch(reportActionFailure);
       else {
-        focusAt(i + step[event.key]);
-        if (event.shiftKey && selecting) toggle(shown[Math.max(0, Math.min(shown.length - 1, i + step[event.key]))].id, true);
+        focusAt(i + step);
+        if (event.shiftKey && selecting) toggle(shown[Math.max(0, Math.min(shown.length - 1, i + step))].id, true);
       }
     } else if (event.key === "Home" || event.key === "End") {
       event.preventDefault();
@@ -289,7 +289,7 @@ export function NotebookOverview({
   };
   const onPointerDown = (event: React.PointerEvent, sheet: NotebookSheet) => {
     if (!canReorder || (event.pointerType === "mouse" && event.button !== 0)) return;
-    if ((event.target as Element).closest(".notebook-cell-tools")) return;
+    if (event.target instanceof Element && event.target.closest(".notebook-cell-tools")) return;
     endPress();
     const p: Press = { pointer: event.pointerId, sheet: sheet.id, x: event.clientX, y: event.clientY, type: event.pointerType, timer: null };
     if (event.pointerType !== "mouse")
@@ -300,99 +300,86 @@ export function NotebookOverview({
       }, HOLD_MS);
     press.current = p;
   };
-  useEffect(() => {
-    const move = (event: PointerEvent) => {
-      const p = press.current;
-      const d = dragRef.current;
-      if (d) {
-        if (p && event.pointerId !== p.pointer) return;
-        setDragState({ ...d, x: event.clientX, y: event.clientY, to: dropIndex(event.clientX, event.clientY) });
-        return;
-      }
-      if (!p || event.pointerId !== p.pointer) return;
-      const moved = Math.hypot(event.clientX - p.x, event.clientY - p.y);
-      if (p.type === "mouse" && moved > 6) begin(p.sheet, event.clientX, event.clientY);
-      // A finger that moves before the hold is up scrolls.
-      else if (p.type !== "mouse" && moved > 10 && p.timer) endPress();
-    };
-    const up = (event: PointerEvent) => {
-      const p = press.current;
+  useWindowListener("pointermove", (event) => {
+    const p = press.current;
+    const d = dragRef.current;
+    if (d) {
       if (p && event.pointerId !== p.pointer) return;
-      endPress();
-      const d = dragRef.current;
-      if (!d) return;
+      setDragState({ ...d, x: event.clientX, y: event.clientY, to: dropIndex(event.clientX, event.clientY) });
+      return;
+    }
+    if (!p || event.pointerId !== p.pointer) return;
+    const moved = Math.hypot(event.clientX - p.x, event.clientY - p.y);
+    if (p.type === "mouse" && moved > 6) begin(p.sheet, event.clientX, event.clientY);
+    // A finger that moves before the hold is up scrolls.
+    else if (p.type !== "mouse" && moved > 10 && p.timer) endPress();
+  });
+  const up = (event: PointerEvent) => {
+    const p = press.current;
+    if (p && event.pointerId !== p.pointer) return;
+    endPress();
+    const d = dragRef.current;
+    if (!d) return;
+    cancelAnimationFrame(scrollFrame.current);
+    setDragState(null);
+    suppressClick.current = true;
+    setTimeout(() => (suppressClick.current = false), 0);
+    if (event.type === "pointercancel" || d.to === null) return;
+    // The drop place in the shown list, as a place in the full order.
+    const before = shown[d.to]?.id;
+    const to = before ? order.indexOf(before) : order.length;
+    const next = moveMany(order, d.ids, to);
+    if (next.join() !== order.join()) actions.move(next)?.catch(reportActionFailure);
+  };
+  useWindowListener("pointerup", up);
+  useWindowListener("pointercancel", up);
+  useWindowListener("keydown", (event) => {
+    if (event.key === "Escape" && dragRef.current) {
+      event.stopPropagation();
       cancelAnimationFrame(scrollFrame.current);
       setDragState(null);
-      suppressClick.current = true;
-      setTimeout(() => (suppressClick.current = false), 0);
-      if (event.type === "pointercancel" || d.to === null) return;
-      // The drop place in the shown list, as a place in the full order.
-      const before = shown[d.to]?.id;
-      const to = before ? order.indexOf(before) : order.length;
-      const next = moveMany(order, d.ids, to);
-      if (next.join() !== order.join()) void actions.move(next);
-    };
+      endPress();
+    }
+  }, true);
+  useSubscription(() => {
     // While a sheet is held, a finger does not scroll the grid.
     const touch = (event: TouchEvent) => {
       if (dragRef.current && event.cancelable) event.preventDefault();
     };
-    const key = (event: KeyboardEvent) => {
-      if (event.key === "Escape" && dragRef.current) {
-        event.stopPropagation();
-        cancelAnimationFrame(scrollFrame.current);
-        setDragState(null);
-        endPress();
-      }
-    };
-    const el = scroller.current;
-    window.addEventListener("pointermove", move);
-    window.addEventListener("pointerup", up);
-    window.addEventListener("pointercancel", up);
-    window.addEventListener("keydown", key, true);
+    const el = tab === "pages" ? scroller.current : null;
     el?.addEventListener("touchmove", touch, { passive: false });
     return () => {
-      window.removeEventListener("pointermove", move);
-      window.removeEventListener("pointerup", up);
-      window.removeEventListener("pointercancel", up);
-      window.removeEventListener("keydown", key, true);
       el?.removeEventListener("touchmove", touch);
+      if (press.current?.timer) clearTimeout(press.current.timer);
+      cancelAnimationFrame(scrollFrame.current);
     };
-  });
-  useEffect(() => () => cancelAnimationFrame(scrollFrame.current), []);
+  }, [tab]);
 
   // ---- Menus ----
   const [menu, setMenu] = useState<string | null>(null);
-  useEffect(() => {
-    if (!menu) return;
-    const close = (event: PointerEvent) => {
-      if (!(event.target as Element | null)?.closest?.(".notebook-menu-anchor")) setMenu(null);
-    };
-    document.addEventListener("pointerdown", close, true);
-    return () => document.removeEventListener("pointerdown", close, true);
-  }, [menu]);
+  useEventListener(menu ? globalThis.document : null, "pointerdown", (event) => {
+    if (!(event.target instanceof Element && event.target.closest(".notebook-menu-anchor"))) setMenu(null);
+  }, true);
   // Escape: the menu, then the selection, then the overview.
-  useEffect(() => {
-    const key = (event: KeyboardEvent) => {
-      if (event.key !== "Escape" || event.defaultPrevented) return;
-      if ((event.target as HTMLElement | null)?.closest?.("[role=dialog]:not(.notebook-overview)")) return;
-      event.stopPropagation();
-      if (menu) setMenu(null);
-      else if (selecting) endSelection();
-      else onClose();
-    };
-    window.addEventListener("keydown", key, true);
-    return () => window.removeEventListener("keydown", key, true);
-  });
+  useWindowListener("keydown", (event) => {
+    if (event.key !== "Escape" || event.defaultPrevented) return;
+    if (event.target instanceof Element && event.target.closest("[role=dialog]:not(.notebook-overview)")) return;
+    event.stopPropagation();
+    if (menu) setMenu(null);
+    else if (selecting) endSelection();
+    else onClose();
+  }, true);
 
   const [moveTo, setMoveTo] = useState<string | null>(null);
   const allBookmarked = chosen.length > 0 && chosen.every((sid) => sheets[indexOf.get(sid)!]?.bookmark);
   const count = chosen.length;
-  const bulk = (fn: (ids: string[]) => unknown) => () => {
-    if (count) void fn(chosen);
+  const bulk = (fn: (ids: string[]) => Promise<void> | void) => () => {
+    if (count) fn(chosen)?.catch(reportActionFailure);
   };
 
   const cells = [];
-  for (let i = view.first; i <= view.last; i++) {
+  for (let atIndex = view.first; atIndex <= view.last; atIndex++) {
+    const i = atIndex;
     const sheet = shown[i];
     if (!sheet) continue;
     const index = indexOf.get(sheet.id)!;
@@ -472,7 +459,7 @@ export function NotebookOverview({
                 aria-pressed={!!sheet.bookmark}
                 aria-label={sheet.bookmark ? t(`Lesezeichen von ${name} entfernen`, `Remove bookmark of ${name}`) : t(`${name} als Lesezeichen`, `Bookmark ${name}`)}
                 title={sheet.bookmark ? t("Lesezeichen entfernen", "Remove bookmark") : t("Als Lesezeichen", "Bookmark")}
-                onClick={() => void actions.bookmark([sheet.id], !sheet.bookmark)}
+                onClick={() => { actions.bookmark([sheet.id], !sheet.bookmark)?.catch(reportActionFailure); }}
               >
                 <BookmarkSimple size={16} weight={sheet.bookmark ? "fill" : "regular"} />
               </button>
@@ -529,7 +516,10 @@ export function NotebookOverview({
                 value={query}
                 placeholder={t("Im Notizbuch suchen", "Search the notebook")}
                 aria-label={t("Im Notizbuch suchen", "Search the notebook")}
-                onChange={(e) => setQuery(e.target.value)}
+                onChange={(e) => {
+                  setQuery(e.target.value);
+                  setMatchAt(0);
+                }}
                 onKeyDown={(e) => {
                   if (e.key === "Enter") {
                     e.preventDefault();
@@ -582,7 +572,7 @@ export function NotebookOverview({
           <button type="button" className="text-button" disabled={!count} onClick={() => setSelected(new Set())}>
             {t("Keine", "None")}
           </button>
-          <span className="notebook-selection-actions flex flex-wrap gap-[var(--action-gap)]">
+          <span className="notebook-selection-actions flex flex-wrap gap-(--action-gap)">
             <button type="button" disabled={!count} onClick={bulk(actions.duplicate)}>
               <CopySimple size={16} /> {t("Duplizieren", "Duplicate")}
             </button>
@@ -608,7 +598,7 @@ export function NotebookOverview({
         </div>
       )}
       {tab === "pages" ? (
-        <div className="notebook-overview-grid relative flex-[1] min-h-[0] overflow-y-auto overscroll-contain [touch-action:pan-y]" ref={scroller} onScroll={(e) => {
+        <div className="notebook-overview-grid relative flex-1 min-h-[0] overflow-y-auto overscroll-contain [touch-action:pan-y]" ref={scroller} onScroll={(e) => {
             const top = e.currentTarget.scrollTop;
             setBox((b) => ({ ...b, top }));
           }}>
@@ -625,7 +615,7 @@ export function NotebookOverview({
             </p>
           )}
           {drag && (
-            <span className="notebook-drag-ghost [position:fixed] z-50 p-[theme(--spacing-fixed-6)_theme(--spacing-fixed-10)] rounded-[theme(--spacing-fixed-8)] [background:var(--blue)] text-[#fff] [font-size:var(--text-md)] [font-weight:600] pointer-events-none [box-shadow:0_theme(--spacing-fixed-6)_theme(--spacing-fixed-18)_#0003]" style={{ left: drag.x, top: drag.y }} aria-hidden="true">
+            <span className="notebook-drag-ghost position-fixed z-50 p-[theme(--spacing-fixed-6)_theme(--spacing-fixed-10)] rounded-[theme(--spacing-fixed-8)] [background:var(--blue)] text-white [font-size:var(--text-md)] [font-weight:600] pointer-events-none [box-shadow:theme(--notebook-drag-shadow)]" style={{ left: drag.x, top: drag.y }} aria-hidden="true">
               {drag.ids.length > 1 ? t(`${drag.ids.length} Blätter`, `${drag.ids.length} sheets`) : t(`Blatt ${(indexOf.get(drag.ids[0]) ?? 0) + 1}`, `Sheet ${(indexOf.get(drag.ids[0]) ?? 0) + 1}`)}
             </span>
           )}
@@ -656,7 +646,7 @@ export function NotebookOverview({
             const rest = order.filter((sid) => !selected.has(sid));
             const at = Math.max(0, Math.min(rest.length, n - 1));
             const next = [...rest.slice(0, at), ...chosen, ...rest.slice(at)];
-            if (next.join() !== order.join()) void actions.move(next);
+            if (next.join() !== order.join()) actions.move(next)?.catch(reportActionFailure);
             scrollToIndex(at, true);
           }}
         >

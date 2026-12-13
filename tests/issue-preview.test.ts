@@ -3,6 +3,7 @@
 // (and where it goes), the cache and limits, and the route. The providers
 // are a local fake behind the issue sync's transport (as in
 // tests/issue-sync.test.ts) – never the network.
+import { z } from "zod";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
@@ -11,6 +12,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Identity } from "../modules/shared/types";
 import type { IssueHttpRequest, IssueHttpResponse } from "../modules/issues/provider-api";
+import { createdResult } from "./helpers/created-result";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-issue-preview-"));
 process.env.APP_URL = "https://flowplan.example.test";
@@ -21,7 +23,7 @@ const { command } = await import("../modules/api/api");
 const { createWorkspace } = await import("../modules/workspaces/seed");
 const { createApiToken } = await import("../modules/auth/api-tokens");
 const { setIssueSyncTransport } = await import("../modules/issues/provider-api");
-const { parseIssueUrl, issueLinkShape } = await import("../modules/shared/issue-link-url");
+const { parseIssueUrl, "issueLinkShape": isIssueLinkCandidate } = await import("../modules/shared/issue-link-url");
 const { issuePreviews, clearIssuePreviewCache, githubPreview, gitlabPreview, forgejoPreview, plainExcerpt } = await import("../modules/issues/issue-preview");
 const route = await import("../app/api/issue-sync/preview/handler");
 
@@ -31,7 +33,7 @@ async function account(name: string) {
     cookie = randomUUID();
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${name}@example.test`);
   await run("INSERT INTO sessions(token,user_id,groups_json,expires) VALUES(?,?,?,?)", sha(cookie), uid, "[]", Date.now() + 3600_000);
-  const user = { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" } as unknown as Identity;
+  const user: Identity = { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" };
   return { user, cookie: `flowplan_session=${cookie}` };
 }
 
@@ -107,13 +109,13 @@ test("other hosts only from ISSUE_SYNC_ALLOWED_HOSTS; their provider from a conn
 });
 
 test("the browser's first look matches issue paths only", () => {
-  assert.ok(issueLinkShape("https://github.com/a/b/issues/1"));
-  assert.ok(issueLinkShape("https://gitlab.com/g/p/-/merge_requests/2#note_1"));
-  assert.ok(issueLinkShape("https://codeberg.org/a/b/pulls/3/files"));
-  assert.ok(!issueLinkShape("https://github.com/a/b"));
-  assert.ok(!issueLinkShape("http://github.com/a/b/issues/1"));
-  assert.ok(!issueLinkShape("/#page=abc"));
-  assert.ok(!issueLinkShape(null));
+  assert.ok(isIssueLinkCandidate("https://github.com/a/b/issues/1"));
+  assert.ok(isIssueLinkCandidate("https://gitlab.com/g/p/-/merge_requests/2#note_1"));
+  assert.ok(isIssueLinkCandidate("https://codeberg.org/a/b/pulls/3/files"));
+  assert.ok(!isIssueLinkCandidate("https://github.com/a/b"));
+  assert.ok(!isIssueLinkCandidate("http://github.com/a/b/issues/1"));
+  assert.ok(!isIssueLinkCandidate("/#page=abc"));
+  assert.ok(!isIssueLinkCandidate(null));
 });
 
 /* ---------- Mapping ---------- */
@@ -284,7 +286,7 @@ test("a token is only used for the repositories its connection is configured for
   const { id: cid } = (await (await import("../modules/platform/db")).one<{ id: string }>("SELECT id FROM issue_connections WHERE workspace_id=? AND provider='github'", wid))!;
   const { one } = await import("../modules/platform/db");
   const sid = (await one<{ id: string }>("SELECT id FROM spaces WHERE workspace_id=?", wid))!.id;
-  const mapPage = ((await command(owner.user, { action: "page.create", workspaceId: wid, spaceId: sid, kind: "database", title: "Other issues" })) as { id: string }).id;
+  const mapPage = createdResult(await command(owner.user, { action: "page.create", workspaceId: wid, spaceId: sid, kind: "database", title: "Other issues" })).id;
   await run("INSERT INTO issue_sync_maps(page_id,connection_id,repo,config,state,created_by,created_at) VALUES(?,?,?,?,?,?,?)", mapPage, cid, "acme/other", "{}", "{}", owner.user.id, Date.now());
   clearIssuePreviewCache();
   fake.requests = [];
@@ -366,7 +368,7 @@ test("each person may cause at most 60 lookups a minute", async () => {
 
 /* ---------- The route ---------- */
 
-const post = (headers: Record<string, string>, body: unknown) =>
+const post = (headers: Record<string, string>, body: { urls: string[] }) =>
   new Request("https://flowplan.example.test/api/issue-sync/preview", {
     method: "POST",
     headers: { "content-type": "application/json", origin: "https://flowplan.example.test", ...headers },
@@ -379,7 +381,7 @@ test("the route: signed-in browser sessions only, at most 20 addresses", async (
   const ok = await route.POST(post({ cookie: member.cookie }, { urls: [url] }));
   assert.equal(ok.status, 200);
   assert.equal(ok.headers.get("cache-control"), "no-store");
-  const body = (await ok.json()) as { previews: Record<string, { title?: string }> };
+  const body = z.object({ previews: z.object({ [url]: z.object({ title: z.string() }) }) }).parse(await ok.json());
   assert.equal(body.previews[url].title, "Public issue");
   assert.equal((await route.POST(post({}, { urls: [url] }))).status, 401);
   const apiToken = (await createApiToken(member.user, { name: "Skript", scope: "read" })).token;

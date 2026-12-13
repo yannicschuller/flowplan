@@ -1,10 +1,12 @@
 import { test } from "node:test";
+import { buffer } from "node:stream/consumers";
+import { z } from "zod";
 import assert from "node:assert/strict";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
-import type { AddressInfo } from "node:net";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { tcpAddress } from "./helpers/tcp-address";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-ai-providers-"));
 const { streamChat, complete, embed, listModels, testConnection, pullModel } = await import("../modules/ai/providers");
@@ -17,9 +19,7 @@ const seen: Seen[] = [];
 let closedEarly = 0;
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 async function read(req: IncomingMessage) {
-  const chunks: Buffer[] = [];
-  for await (const c of req) chunks.push(c as Buffer);
-  return Buffer.concat(chunks).toString("utf8");
+  return (await buffer(req)).toString("utf8");
 }
 // Writes pieces with small pauses, split at awkward places, like a real stream.
 async function trickle(res: ServerResponse, parts: string[]) {
@@ -36,7 +36,7 @@ const server = createServer(async (req, res) => {
   // Errors that echo the key (some providers do).
   if (url.includes("/echo-key/")) {
     res.writeHead(401, { "content-type": "application/json" });
-    return res.end(JSON.stringify({ error: { message: `Invalid key ${req.headers["authorization"] || req.headers["x-api-key"]} for header Authorization: Bearer ${KEY}` } }));
+    return res.end(JSON.stringify({ error: { message: `Invalid key ${String(req.headers["authorization"] || req.headers["x-api-key"])} for header Authorization: Bearer ${KEY}` } }));
   }
   if (url.includes("/bad-request/")) {
     res.writeHead(400, { "content-type": "application/json" });
@@ -88,7 +88,9 @@ const server = createServer(async (req, res) => {
   }
   if (url === "/v1/embeddings") {
     res.writeHead(200, { "content-type": "application/json" });
-    const input = JSON.parse(body).input as string[];
+    const input = JSON.parse(body).input;
+    assert.ok(Array.isArray(input));
+    assert.ok(z.array(z.string()).safeParse(input).success);
     return res.end(JSON.stringify({ data: input.map((_, i) => ({ index: input.length - 1 - i, embedding: [input.length - 1 - i] })).reverse() }));
   }
   if (url.startsWith("/v1/models")) {
@@ -128,7 +130,7 @@ const server = createServer(async (req, res) => {
   res.end();
 });
 await new Promise<void>((r) => server.listen(0, "127.0.0.1", () => r()));
-const port = (server.address() as AddressInfo).port;
+const port = tcpAddress(server.address()).port;
 const origin = `http://127.0.0.1:${port}`;
 // Not closed in an after() hook: node:test may run a top-level hook while
 // the file still awaits between tests, and later tests would find the

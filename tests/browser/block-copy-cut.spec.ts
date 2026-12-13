@@ -6,7 +6,7 @@ import { test, expect, type Page } from "@playwright/test";
 // another page) and plain text for other apps. On touch screens the bar of
 // the selection mode copies, its ⋯ menu copies and cuts.
 const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
-async function command(page: Page, data: Record<string, unknown>) {
+async function command<Input extends { action: string }>(page: Page, data: Input) {
   const response = await page.request.post("/api/command", { headers: { origin }, data });
   expect(response.ok(), await response.text()).toBe(true);
   return response.json();

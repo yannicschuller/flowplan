@@ -13,10 +13,11 @@ let state: State = { ...DEFAULT_VIEW_PREFS, pinned: null, full: false };
 let loaded = false;
 const listeners = new Set<() => void>();
 const emit = () => {
-  for (const listener of [...listeners]) listener();
+  const snapshot = [...listeners];
+  for (const listener of snapshot) listener();
 };
 function load() {
-  if (loaded || typeof window === "undefined") return;
+  if (loaded || !globalThis.window) return;
   loaded = true;
   try {
     state = {
@@ -39,7 +40,9 @@ function change(next: Partial<State>, persist = false) {
 
 const subscribe = (listener: () => void) => {
   listeners.add(listener);
-  return () => void listeners.delete(listener);
+  return () => {
+    listeners.delete(listener);
+  };
 };
 const snapshot = () => {
   load();
@@ -57,13 +60,13 @@ export const setCallFull = (full: boolean) => {
   if (state.full === full) return;
   change({ full });
   // Leaving the full view leaves the browser's full screen too.
-  if (!full && typeof document !== "undefined" && document.fullscreenElement) void document.exitFullscreen?.().catch(() => {});
+  if (!full && globalThis.document?.fullscreenElement) document.exitFullscreen?.().catch(() => console.warn("Call fullscreen exit unavailable"));
 };
 // A new call starts unpinned and docked.
 export const resetCallView = () => change({ pinned: null, full: false });
 
 // The browser's full screen of the call (from the full view), or of one tile.
-export const fullscreenSupported = () => typeof document !== "undefined" && !!document.fullscreenEnabled;
+export const fullscreenSupported = () => !!globalThis.document?.fullscreenEnabled;
 export async function toggleFullscreen(el: Element | null) {
   if (!el || !fullscreenSupported()) return;
   try {

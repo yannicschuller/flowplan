@@ -7,13 +7,25 @@ import assert from "node:assert/strict";
 const { copyExport, absoluteLinks, storedDestination, storeDestination, DESTINATION_KEY } = await import("../modules/import-export/export-clipboard");
 
 type Written = { types: Record<string, string> } | { text: string };
-const g = globalThis as Record<string, unknown>;
-const originalNavigator = Object.getOwnPropertyDescriptor(globalThis, "navigator");
+type ClipboardParts = Record<string, Promise<Blob>>;
+const original = Object.getOwnPropertyDescriptors(globalThis);
+type BrowserGlobals = {
+  navigator: { clipboard?: Pick<Clipboard, "writeText"> };
+  ClipboardItem: new (parts: ClipboardParts) => { parts: ClipboardParts };
+  localStorage: Pick<Storage, "getItem" | "setItem">;
+};
+const changed = new Set<string>();
+function install(globals: Partial<BrowserGlobals>) {
+  for (const [name, value] of Object.entries(globals)) {
+    changed.add(name);
+    Object.defineProperty(globalThis, name, { value, configurable: true, writable: true });
+  }
+}
 function clipboard(options: { item?: boolean; failWrite?: boolean; failText?: boolean } = {}) {
   const written: Written[] = [];
   const calls: string[] = [];
   const api = {
-    async write(items: { parts: Record<string, Promise<Blob>> }[]) {
+    async write(items: { parts: ClipboardParts }[]) {
       calls.push("write");
       if (options.failWrite) throw new Error("NotAllowedError");
       const types: Record<string, string> = {};
@@ -26,18 +38,18 @@ function clipboard(options: { item?: boolean; failWrite?: boolean; failText?: bo
       written.push({ text });
     },
   };
-  Object.defineProperty(globalThis, "navigator", { value: { clipboard: api }, configurable: true });
-  if (options.item === false) delete g.ClipboardItem;
-  else
-    g.ClipboardItem = class {
-      constructor(public parts: Record<string, Promise<Blob>>) {}
-    };
+  class Item {
+    constructor(public parts: ClipboardParts) {}
+  }
+  install({ navigator: { clipboard: api }, ClipboardItem: options.item === false ? undefined : Item });
   return { written, calls };
 }
 afterEach(() => {
-  delete g.ClipboardItem;
-  if (originalNavigator) Object.defineProperty(globalThis, "navigator", originalNavigator);
-  else delete g.navigator;
+  for (const name of changed) {
+    if (original[name]) Object.defineProperty(globalThis, name, original[name]);
+    else Reflect.deleteProperty(globalThis, name);
+  }
+  changed.clear();
 });
 
 test("the clipboard is asked before the text has arrived", async () => {
@@ -73,7 +85,7 @@ test("the export's own error is the one reported; a refused clipboard says what 
   await assert.rejects(copyExport(Promise.reject(new Error("Keine Berechtigung für diese Seite."))), /Keine Berechtigung/);
   clipboard({ failWrite: true, failText: true });
   await assert.rejects(copyExport(Promise.resolve({ text: "x" })), /Datei|file/);
-  Object.defineProperty(globalThis, "navigator", { value: {}, configurable: true });
+  install({ navigator: {} });
   await assert.rejects(copyExport(Promise.resolve({ text: "x" })), /Zwischenablage|clipboard/);
 });
 
@@ -86,20 +98,25 @@ test("links of the instance become full addresses, others stay", () => {
 
 test("the destination is remembered per device, and storage may fail", () => {
   const store = new Map<string, string>();
-  g.localStorage = { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => void store.set(k, v) };
+  install({ localStorage: {
+    getItem: (k: string) => store.get(k) ?? null,
+    setItem: (k: string, v: string) => {
+      store.set(k, v);
+      return undefined;
+    },
+  } });
   assert.equal(storedDestination(), "file");
   storeDestination("clipboard");
   assert.equal(store.get(DESTINATION_KEY), "clipboard");
   assert.equal(storedDestination(), "clipboard");
-  g.localStorage = {
+  install({ localStorage: {
     getItem: () => {
       throw new Error("SecurityError");
     },
     setItem: () => {
       throw new Error("QuotaExceededError");
     },
-  };
+  } });
   assert.equal(storedDestination(), "file");
   assert.doesNotThrow(() => storeDestination("file"));
-  delete g.localStorage;
 });

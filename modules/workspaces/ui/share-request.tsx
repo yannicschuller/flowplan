@@ -11,7 +11,11 @@ import { Avatar } from "@/modules/ui/ui/ui";
 
 export type ShareRequestEntry = { email: string; requestedBy: string[]; messages: string[]; createdAt: number; expiresAt: number };
 export type MyShareRequest = { id: string; email: string; createdAt: number; expiresAt: number };
-type Command = (body: Record<string, unknown>) => Promise<unknown>;
+export type ShareRequestCommand =
+  | { action: "share.request"; email: string; role: "viewer"; message?: string }
+  | { action: "share.request.decide"; email: string; decision: "approve" | "decline" }
+  | { action: "share.request.withdraw"; requestId: string };
+type Command = (body: ShareRequestCommand) => Promise<{ manage: boolean } | null>;
 
 // Those who decide: the open requests of the page.
 export function ShareRequests({ requests, busy, command }: { requests: ShareRequestEntry[]; busy: boolean; command: Command }) {
@@ -31,7 +35,7 @@ export function ShareRequests({ requests, busy, command }: { requests: ShareRequ
       </div>
       <ul className="sh-list [list-style:none] p-[0]" aria-labelledby={`${id}-title`}>
         {requests.map((r) => (
-          <li className="sh-row flex items-center gap-fixed-11 p-[theme(--spacing-fixed-7)_theme(--spacing-fixed-6)] m-[0_calc(-1_*_theme(--spacing-fixed-6))] rounded-[var(--radius-control)] sh-request" key={r.email} data-share-request={r.email}>
+          <li className="sh-row flex items-center gap-fixed-11 p-[theme(--spacing-fixed-7)_theme(--spacing-fixed-6)] m-[0_calc(-1*theme(--spacing-fixed-6))] rounded-control sh-request" key={r.email} data-share-request={r.email}>
             <Avatar name={r.email} userId={null} />
             <span className="sh-who flex min-w-[0]">
               <strong>{r.email}</strong>
@@ -48,7 +52,7 @@ export function ShareRequests({ requests, busy, command }: { requests: ShareRequ
                 className="button compact primary"
                 disabled={busy}
                 aria-label={t(`Zugang für ${r.email} genehmigen`, `Approve access for ${r.email}`)}
-                onClick={() => void command({ action: "share.request.decide", email: r.email, decision: "approve" })}
+                onClick={() => command({ action: "share.request.decide", email: r.email, decision: "approve" })}
               >
                 {t("Genehmigen", "Approve")}
               </button>
@@ -57,7 +61,7 @@ export function ShareRequests({ requests, busy, command }: { requests: ShareRequ
                 className="button compact"
                 disabled={busy}
                 aria-label={t(`Anfrage für ${r.email} ablehnen`, `Decline the request for ${r.email}`)}
-                onClick={() => void command({ action: "share.request.decide", email: r.email, decision: "decline" })}
+                onClick={() => command({ action: "share.request.decide", email: r.email, decision: "decline" })}
               >
                 {t("Ablehnen", "Decline")}
               </button>
@@ -98,14 +102,14 @@ export function ShareRequestForm({
         />
       </div>
       <form
-        className="page-people-add [display:grid] gap-fixed-8 sh-request-form"
+        className="page-people-add display-grid gap-fixed-8 sh-request-form"
         aria-labelledby={`${id}-title`}
         onSubmit={async (e) => {
           e.preventDefault();
           const value = email.trim();
           if (!value) return;
           setNote("");
-          const result = await command({ action: "share.request", email: value, role: "viewer", ...(message.trim() ? { message: message.trim() } : {}) });
+          const result = await command({ action: "share.request", email: value, role: "viewer", ...(!!message.trim() && { message: message.trim() }) });
           if (!result) return;
           setEmail("");
           setMessage("");
@@ -156,7 +160,7 @@ export function ShareRequestForm({
           </p>
           <ul className="sh-list [list-style:none] p-[0] sh-request-mine" aria-labelledby={`${id}-mine`}>
             {mine.map((r) => (
-              <li className="sh-row flex items-center gap-fixed-11 p-[theme(--spacing-fixed-7)_theme(--spacing-fixed-6)] m-[0_calc(-1_*_theme(--spacing-fixed-6))] rounded-[var(--radius-control)]" key={r.id}>
+              <li className="sh-row flex items-center gap-fixed-11 p-[theme(--spacing-fixed-7)_theme(--spacing-fixed-6)] m-[0_calc(-1*theme(--spacing-fixed-6))] rounded-control" key={r.id}>
                 <Avatar name={r.email} userId={null} />
                 <span className="sh-who flex min-w-[0]">
                   <strong>{r.email}</strong>
@@ -167,7 +171,7 @@ export function ShareRequestForm({
                   className="button compact"
                   disabled={busy}
                   aria-label={t(`Anfrage für ${r.email} zurückziehen`, `Withdraw the request for ${r.email}`)}
-                  onClick={() => void command({ action: "share.request.withdraw", requestId: r.id })}
+                  onClick={() => command({ action: "share.request.withdraw", requestId: r.id })}
                 >
                   {t("Zurückziehen", "Withdraw")}
                 </button>

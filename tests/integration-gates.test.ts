@@ -9,6 +9,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { tokenResult } from "./helpers/token-result";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-gates-"));
 process.env.APP_URL = "https://flowplan.example.test";
@@ -32,7 +33,7 @@ await run("INSERT INTO sessions(token,user_id,groups_json,expires) VALUES(?,?,?,
 const ana = (await identityFromToken(st))!;
 const wid = await createWorkspace(ana.id, "Team");
 const space = (await one<{ id: string }>("SELECT id FROM spaces WHERE workspace_id=?", wid))!.id;
-const { token } = (await command(ana, { action: "token.create", name: "mcp", scope: "write" })) as { token: string };
+const { token } = tokenResult(await command(ana, { action: "token.create", name: "mcp", scope: "write" }));
 const pages = async () => Number((await one<{ n: number }>("SELECT COUNT(*) n FROM pages WHERE workspace_id=?", wid))!.n);
 
 const createPageCall = (title: string) =>

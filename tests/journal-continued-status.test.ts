@@ -2,6 +2,7 @@
 // (#536): open or in progress shows there with a ➔ badge, while it stays
 // closed (cancelled) for every count, My tasks and older clients, keeps the
 // badge whatever is done with it there, and is never carried again.
+import { createdResult } from "./helpers/created-result";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
@@ -168,13 +169,13 @@ test("exports show the state it kept with the day it continues on; Markdown keep
 test("a copied journal day keeps open and in-progress originals, not counted, not carried", async () => {
   const uid = id();
   await sql("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, "Mia", "mia@example.test");
-  const owner = { id: uid, name: "Mia", email: "mia@example.test", groups: [], isAdmin: false, disabled: 0, created_at: "" } as Identity;
+  const owner: Identity = { id: uid, name: "Mia", email: "mia@example.test", groups: [], isAdmin: false, disabled: 0, created_at: "" };
   const wid = await createWorkspace(owner.id, "Stand-up");
   const space = (await bootstrap(owner, wid)).spaces[0].id;
-  const act = async (b: Record<string, unknown>) => (await command(owner, { workspaceId: wid, ...b })) as Record<string, unknown>;
+  const act = async <Input extends { action: string }>(b: Input) => await command(owner, { workspaceId: wid, ...b });
   const page = async (pageId: string) => (await one<Page>("SELECT * FROM pages WHERE id=?", pageId))!;
   const html = async (pageId: string) => String((await one<{ html: string }>("SELECT html FROM documents WHERE page_id=?", pageId))?.html || "");
-  const journalId = String((await act({ action: "page.create", spaceId: space, title: "Kopieren", kind: "journal" })).id);
+  const journalId = createdResult(await act({ action: "page.create", spaceId: space, title: "Kopieren", kind: "journal" })).id;
   await act({ action: "journal.settings", pageId: journalId, options: { carry: "copy" } });
   const monday = (await rollJournal(owner, await page(journalId), "2026-11-23", "2026-11-23")).dayId;
   const body = `<p>Stand-up</p>${list(li("Bericht"), li("Angebot", ' data-status="progress"'))}`;

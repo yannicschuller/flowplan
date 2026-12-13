@@ -23,7 +23,7 @@ import { usersTable } from "@/modules/platform/db-schema/users";
 import { chatReadsTable } from "./db-schema/chat-reads";
 import { chatRemindersTable } from "./db-schema/chat-reminders";
 import { chatScheduledTable } from "./db-schema/chat-scheduled";
-import { CHAT_TEXTS, fail, mayReadChannel, messageLink, requireChannel, uuid, type ChatChannel } from "./chat-access";
+import { asUser, CHAT_TEXTS, fail, mayReadChannel, messageLink, requireChannel, uuid, type ChatChannel } from "./chat-access";
 import { cipherText, requireChannelRules, sendMessage } from "./chat-messages";
 import { CHAT_LIMITS, mentionsOf } from "./chat-client";
 import { sweepChatFiles } from "./chat-files";
@@ -57,8 +57,9 @@ export async function pinnedIds(channelId: string) {
       .limit(PIN_MAX)
   ).map((r) => r.id);
 }
-export async function pinMessage(user: Identity, input: unknown) {
-  const b = z.object({ messageId: uuid, on: z.boolean().default(true) }).parse(input);
+const pinMessageInput = z.object({ messageId: uuid, on: z.boolean().default(true) });
+export async function pinMessage(user: Identity, input: Parameters<typeof pinMessageInput.parse>[0]) {
+  const b = pinMessageInput.parse(input);
   const { message, channel, access } = await messageOf(user, b.messageId);
   if (!access.post || channel.archived_at) fail(403, CHAT_TEXTS.noPost);
   if (message.deleted_at) fail(409, CHAT_TEXTS.deleted);
@@ -86,7 +87,7 @@ const scheduleInput = z.object({
   alsoChannel: z.boolean().optional(),
   attachments: z.array(uuid).max(CHAT_LIMITS.attachments).optional(),
 });
-export async function scheduleMessage(user: Identity, input: unknown, now = Date.now()) {
+export async function scheduleMessage(user: Identity, input: Parameters<typeof scheduleInput.parse>[0], now = Date.now()) {
   const b = scheduleInput.parse(input);
   const { channel, access } = await requireChannel(user, b.channelId);
   if (!access.post || channel.archived_at) fail(403, CHAT_TEXTS.noPost);
@@ -114,8 +115,9 @@ export async function scheduleMessage(user: Identity, input: unknown, now = Date
   });
   return { id: scheduledId, sendAt: b.sendAt };
 }
-export async function cancelScheduled(user: Identity, input: unknown) {
-  const b = z.object({ id: uuid }).parse(input);
+const cancelScheduledInput = z.object({ id: uuid });
+export async function cancelScheduled(user: Identity, input: Parameters<typeof cancelScheduledInput.parse>[0]) {
+  const b = cancelScheduledInput.parse(input);
   const removed = await changes(orm.delete(chatScheduledTable).where(and(eq(chatScheduledTable.id, b.id), eq(chatScheduledTable.user_id, user.id))));
   if (!removed) fail(404, "Nicht gefunden.");
   return { ok: true };
@@ -156,18 +158,19 @@ export async function sendScheduledMessages(now = Date.now()) {
     // raw: the whole users row is the writer's Identity
     const writer = await one<Identity>("SELECT * FROM users WHERE id=? AND disabled=0", row.user_id);
     if (!writer) continue;
-    const mentions = row.mentions ? (JSON.parse(row.mentions) as { people: string[]; channel: boolean }) : null;
+    const stored: unknown = row.mentions ? JSON.parse(row.mentions) : null;
+    const mentions = z.util.isObject(stored) ? stored : null;
     // One transaction like a live send (api.ts command): the conversation's
     // row lock covers the file checks through the insert, and a refused file
     // leaves no message behind.
     try {
       await transaction(() =>
-        sendMessage({ ...writer, groups: [] } as Identity, {
+        sendMessage({ ...writer, groups: [] }, {
           channelId: row.channel_id,
           messageId: row.id,
           ...(row.cipher ? { cipher: row.cipher, mentions: mentions?.people ?? [], mentionsChannel: !!mentions?.channel } : { text: row.text ?? "" }),
-          ...(row.thread_id ? { threadId: row.thread_id, alsoChannel: !!row.also_channel } : {}),
-          ...(row.attachments ? { attachments: JSON.parse(row.attachments) as string[] } : {}),
+          ...(!!row.thread_id && { threadId: row.thread_id, alsoChannel: !!row.also_channel }),
+          ...(!!row.attachments && { attachments: JSON.parse(row.attachments) }),
         }, { scheduled: true }),
       );
       sent++;
@@ -181,8 +184,9 @@ export async function sendScheduledMessages(now = Date.now()) {
 
 // ---- Reminders ----
 
-export async function remindOfMessage(user: Identity, input: unknown, now = Date.now()) {
-  const b = z.object({ messageId: uuid, at: z.number().int() }).parse(input);
+const remindOfMessageInput = z.object({ messageId: uuid, at: z.number().int() });
+export async function remindOfMessage(user: Identity, input: Parameters<typeof remindOfMessageInput.parse>[0], now = Date.now()) {
+  const b = remindOfMessageInput.parse(input);
   const { message } = await messageOf(user, b.messageId);
   if (message.deleted_at) fail(409, CHAT_TEXTS.deleted);
   if (b.at < now + 30_000 || b.at > now + YEAR) fail(400, "Wähle einen Zeitpunkt zwischen einer Minute und einem Jahr ab jetzt.");
@@ -209,7 +213,7 @@ export async function fireChatReminders(now = Date.now()) {
     if (!(await changes(orm.delete(r_).where(eq(r_.id, r.id))))) continue;
     // raw: the whole chat_channels row goes to mayReadChannel as a ChatChannel
     const channel = await one<ChatChannel>("SELECT * FROM chat_channels WHERE id=?", r.channel_id);
-    if (r.deleted_at || !channel || !(await mayReadChannel({ id: r.user_id } as Identity, channel))) continue;
+    if (r.deleted_at || !channel || !(await mayReadChannel(asUser(r.user_id), channel))) continue;
     const body = r.author ? `Erinnerung: Nachricht von ${r.author}` : "Erinnerung an eine Nachricht";
     // raw: the column list of the notification fields comes from notifications (NOTIFICATION_FIELDS)
     await run(
@@ -231,8 +235,9 @@ export async function receiptsOn(userId: string) {
   const [row] = await orm.select({ chat_receipts: usersTable.chat_receipts }).from(usersTable).where(eq(usersTable.id, userId)).limit(1);
   return row?.chat_receipts !== 0;
 }
-export async function setReceipts(user: Identity, input: unknown) {
-  const b = z.object({ on: z.boolean() }).parse(input);
+const setReceiptsInput = z.object({ on: z.boolean() });
+export async function setReceipts(user: Identity, input: Parameters<typeof setReceiptsInput.parse>[0]) {
+  const b = setReceiptsInput.parse(input);
   await orm.update(usersTable).set({ chat_receipts: b.on ? null : 0 }).where(eq(usersTable.id, user.id));
   return { receipts: b.on };
 }

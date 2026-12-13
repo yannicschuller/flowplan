@@ -4,6 +4,8 @@
 // reset link, the admin right, and the previews before deleting or merging.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { z } from "zod";
+import { zodOrBadRequest } from "./helpers/rejection";
 import { createHash, randomBytes } from "node:crypto";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -36,14 +38,17 @@ async function account(name: string, admin = false) {
   );
   const token = await signIn(uid);
   const identity = (await identityFromToken(token))!;
-  return { identity: { ...identity, isAdmin: admin } as Identity, token, email };
+  return { identity: { ...identity, isAdmin: admin } satisfies Identity, token, email };
 }
 async function signIn(uid: string) {
   const token = randomBytes(16).toString("hex");
   await run("INSERT INTO sessions(token,user_id,groups_json,expires) VALUES(?,?,?,?)", createHash("sha256").update(token).digest("hex"), uid, "[]", Date.now() + 3600_000);
   return token;
 }
-const status = async (fn: () => Promise<unknown>) => {
+function checkReply<S extends z.ZodObject>(reply: Awaited<ReturnType<typeof command>>, schema: S): asserts reply is z.input<S> {
+  schema.parse(reply);
+}
+const status = async <T>(fn: () => Promise<T>) => {
   try {
     await fn();
     return 200;
@@ -91,7 +96,9 @@ test("the reset link sets a new password once, confirms the address and ends the
   const target = await account("Forgetful");
   await run("UPDATE local_accounts SET email_verified=0 WHERE user_id=?", target.identity.id);
   await run("UPDATE users SET email_verified=0 WHERE id=?", target.identity.id);
-  const { url } = (await command(admin.identity, { action: "admin.resetLink", userId: target.identity.id })) as { url: string };
+  const reset = await command(admin.identity, { action: "admin.resetLink", userId: target.identity.id });
+  checkReply(reset, z.object({ url: z.string() }));
+  const { url } = reset;
   assert.match(url, /^https:\/\/flowplan\.example\.test\/reset\?token=/);
   const token = new URL(url).searchParams.get("token")!;
   await resetPassword({ token, password: "another-long-password" }, "de");
@@ -123,19 +130,15 @@ test("previews before deleting or merging an account change nothing", async () =
   const alone = await createWorkspace(target.identity.id, "Allein");
   const shared = await createWorkspace(target.identity.id, "Geteilt");
   await run("INSERT INTO members VALUES(?,?,?)", shared, member.identity.id, "editor");
-  const plan = (await command(admin.identity, { action: "admin.deletePlan", userId: target.identity.id })) as {
-    name: string;
-    removed: { id: string }[];
-    handedOver: { id: string; to: string }[];
-  };
+  const plan = await command(admin.identity, { action: "admin.deletePlan", userId: target.identity.id });
+  const workspace = z.object({ id: z.string() });
+  checkReply(plan, z.object({ name: z.string(), removed: z.array(workspace), handedOver: z.array(workspace.extend({ to: z.string() })) }));
   assert.equal(plan.name, "Owner");
   assert.deepEqual(plan.removed.map((w) => w.id), [alone]);
   assert.deepEqual(plan.handedOver.map((w) => [w.id, w.to]), [[shared, "Member"]]);
-  const merge = (await command(admin.identity, { action: "admin.mergePlan", sourceId: target.identity.id, targetId: member.identity.id })) as {
-    source: { id: string };
-    target: { id: string };
-    summary: { workspaces: number };
-  };
+  const merge = await command(admin.identity, { action: "admin.mergePlan", sourceId: target.identity.id, targetId: member.identity.id });
+  const person = z.object({ id: z.string() });
+  checkReply(merge, z.object({ source: person, target: person, summary: z.object({ workspaces: z.number() }) }));
   assert.equal(merge.source.id, target.identity.id);
   assert.equal(merge.target.id, member.identity.id);
   assert.equal(merge.summary.workspaces, 2);
@@ -178,9 +181,8 @@ test("an admin sets a person's what's-new level, the person sees and changes it"
 test("the what's-new level by an admin: only valid values, only admins, only existing accounts", async () => {
   const target = await account("NotesBad");
   await command(admin.identity, { action: "admin.updateNotes", userId: target.identity.id, level: "never" });
-  const zod = (e: unknown) => (e as Error).name === "ZodError" || (e as { status?: number }).status === 400;
   for (const bad of [{ level: "some" }, { level: "default" }, { level: "" }, { level: 1 }, {}, { userId: "nope", level: "all" }])
-    await assert.rejects(() => command(admin.identity, { action: "admin.updateNotes", userId: target.identity.id, ...bad }), zod, JSON.stringify(bad));
+    await assert.rejects(() => command(admin.identity, { action: "admin.updateNotes", userId: target.identity.id, ...bad }), zodOrBadRequest, JSON.stringify(bad));
   assert.equal(await status(() => command(member.identity, { action: "admin.updateNotes", userId: target.identity.id, level: "all" })), 403);
   assert.equal(await status(() => command(admin.identity, { action: "admin.updateNotes", userId: id(), level: "all" })), 404);
   assert.equal((await one<{ update_notes: string | null }>("SELECT update_notes FROM users WHERE id=?", target.identity.id))!.update_notes, "never", "a refused value changes nothing");

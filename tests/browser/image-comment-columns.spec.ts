@@ -1,3 +1,4 @@
+import type { Editor } from "@tiptap/core";
 import { test, expect, type Page } from "@playwright/test";
 
 // Comments on images in columns (#883): an image alone in its column, once
@@ -16,13 +17,18 @@ async function selectImage(page: Page, alt: string) {
   await expect
     .poll(() =>
       editorOf(page).evaluate((el, alt) => {
-        const e = (el as HTMLElement & { editor: any }).editor;
-        if (e.state.selection.node?.attrs.alt !== alt)
-          e.state.doc.descendants((node: any, pos: number) => {
+        const { editor: e }: Element & { editor?: Editor } = el;
+        if (!e) throw new Error("Missing ProseMirror editor");
+        const selectedAlt = () => {
+          const selection: typeof e.state.selection & { node?: { attrs: { alt?: string } } } = e.state.selection;
+          return selection.node?.attrs.alt;
+        };
+        if (selectedAlt() !== alt)
+          e.state.doc.descendants((node, pos) => {
             if (node.type.name === "image" && node.attrs.alt === alt) e.commands.setNodeSelection(pos);
           });
         e.commands.focus();
-        return new Promise((done) => setTimeout(() => done(e.state.selection.node?.attrs.alt ?? null), 300));
+        return new Promise((done) => setTimeout(() => done(selectedAlt() ?? null), 300));
       }, alt),
     )
     .toBe(alt);
@@ -30,9 +36,10 @@ async function selectImage(page: Page, alt: string) {
 // The image's column: what follows the image there.
 const after = (page: Page, alt: string) =>
   editorOf(page).evaluate((el, alt) => {
-    const e = (el as HTMLElement & { editor: any }).editor;
+    const { editor: e }: Element & { editor?: Editor } = el;
+    if (!e) throw new Error("Missing ProseMirror editor");
     let found: string | null = null;
-    e.state.doc.descendants((node: any, pos: number) => {
+    e.state.doc.descendants((node, pos) => {
       if (node.type.name === "image" && node.attrs.alt === alt) {
         const $pos = e.state.doc.resolve(pos + 1);
         found = `${$pos.parent.type.name}:${$pos.nodeAfter?.type.name ?? "-"}`;
@@ -48,7 +55,7 @@ test("image comments in columns keep border, number, card and their passage (#88
   page.on("pageerror", (e) => errors.push(e.message));
   await page.request.post("/api/auth/demo", { headers: { origin } });
   const boot = await (await page.request.get("/api/bootstrap")).json();
-  const command = async (data: Record<string, unknown>) => {
+  const command = async <Input extends { action: string }>(data: Input) => {
     const response = await page.request.post("/api/command", { headers: { origin }, data });
     expect(response.ok(), await response.text()).toBe(true);
     return response.json();
@@ -174,7 +181,12 @@ test("image comments in columns keep border, number, card and their passage (#88
   await panel.locator(".inline-thread-link", { hasText: "Anmerkung zum Erstes" }).click();
   await panel.getByRole("button", { name: "Zur Textstelle", exact: true }).click();
   await expect
-    .poll(() => editorOf(page).evaluate((el) => (el as HTMLElement & { editor: any }).editor.state.selection.node?.attrs.alt ?? null))
+    .poll(() => editorOf(page).evaluate((el) => {
+      const { editor }: Element & { editor?: Editor } = el;
+      if (!editor) throw new Error("Missing ProseMirror editor");
+      const selection: typeof editor.state.selection & { node?: { attrs: { alt?: string } } } = editor.state.selection;
+      return selection.node?.attrs.alt ?? null;
+    }))
     .toBe("Erstes");
   await expect(editorOf(page).locator('img[alt="Erstes"]')).toBeInViewport();
   await expect(editorOf(page).locator('img[alt="Erstes"]')).toHaveClass(/inline-comment-active/);

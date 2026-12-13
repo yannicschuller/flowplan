@@ -2,6 +2,8 @@ import { test, expect, type Browser } from "@playwright/test";
 import { randomUUID, randomBytes, createHash } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
 import { join } from "node:path";
+import { createdResult } from "../helpers/created-result";
+import { bootstrapId } from "../helpers/bootstrap-result";
 
 // Groups that come with an invite link (#861): the owner picks a group in
 // "Einladungslink erstellen", the list names it, and a second account that
@@ -36,15 +38,15 @@ test("an invite link with a group adds whoever joins to the group", async ({ bro
     await o.page.goto(`${origin}/#home`);
     await expect(o.page.locator(".workspace-switch").first()).toBeAttached({ timeout: 30_000 });
     const boot = await (await o.page.request.get("/api/bootstrap")).json();
-    const wid = boot.workspace.id as string;
+    const wid = bootstrapId(boot.workspace);
     const name = `Gruppenteam ${Date.now()}`;
-    const command = async (data: Record<string, unknown>) => {
+    const command = async <Input extends { action: string }>(data: Input) => {
       const response = await o.page.request.post("/api/command", { headers: { origin }, data: { workspaceId: wid, ...data } });
       expect(response.ok()).toBe(true);
       return await response.json();
     };
     await command({ action: "workspace.update", name });
-    const design = (await command({ action: "group.create", name: "Design" })).id as string;
+    const design = createdResult(await command({ action: "group.create", name: "Design" })).id;
     await command({ action: "group.create", name: "Support" });
 
     // Owner: a link for editors with the group "Design".

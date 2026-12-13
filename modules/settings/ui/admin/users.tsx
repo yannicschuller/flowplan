@@ -7,7 +7,8 @@
 // Anmeldung & SSO.
 import { displayDate } from "@/modules/shared/display-date";
 import { formatDateTime } from "@/modules/ui/clock";
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { z } from "zod";
+import { useRef, useState, type ReactNode } from "react";
 import * as Dropdown from "@/modules/ui/ui/dropdown-menu";
 import {
   ArrowCounterClockwise,
@@ -34,7 +35,6 @@ import {
   UserPlus,
   Users,
 } from "@phosphor-icons/react";
-import type { MergePreview } from "@/modules/auth/account-merge";
 import type { SsoGroupReport } from "@/modules/auth/sso-group-report";
 import type { User } from "@/modules/shared/types";
 import { UPDATE_NOTES_LEVELS, updateNotesLevelOf, type UpdateNotesLevel } from "@/modules/shared/update-notes-pref";
@@ -44,7 +44,7 @@ import { hiddenModulesOf, type FeatureModule } from "@/modules/instance/feature-
 import { moduleLabels } from "@/modules/feature-modules/feature-block-texts";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { confirmDanger } from "@/modules/ui/ui/confirm-dialog";
-import { Avatar, Modal, showNotice } from "@/modules/ui/ui/ui";
+import { ApiError, Avatar, Modal, showNotice } from "@/modules/ui/ui/ui";
 import { Select } from "@/modules/ui/ui/select";
 import { SettingsGroup, SettingsRow, SettingsToggle } from "@/modules/settings-kit/ui/settings-dialog";
 import { EmptyState, NumberField, SaveState, StatusBadge, useSaveState, type Tone } from "@/modules/ui/ui/form-primitives";
@@ -52,7 +52,10 @@ import { AiUserSwitch } from "@/modules/ai/ui/ai-settings";
 import { AiRulePanel } from "./ai-rule";
 import { PersonDirectoryGroups } from "./directory-groups";
 import { groupLabel } from "./group-picker";
-import { useAdminData, type AdminData } from "../admin-context";
+import { useLayoutSync, useSubscription } from "@/modules/ui/ui/effects";
+import { usePanelQuery, useQuerySession } from "@/modules/ui/ui/query-boundary";
+import { useAdmin, useAdminData, type AdminData } from "../admin-context";
+import { adminRequestError } from "../admin-directory";
 import { NAME_MAX, useNameLockText } from "../member-rename";
 import { AdminLoading } from "../shell";
 import { AdminStatus, FixLink, Pager, type StatusItem } from "./parts";
@@ -81,7 +84,7 @@ type Filter = "all" | "live" | "today" | "active" | "inactive" | "disabled" | "a
 type SortKey = "name" | "status" | "workspaces" | "storage" | "last" | "created";
 type Sort = { key: SortKey; dir: "asc" | "desc" };
 // The direction a column starts with: names A–Z, the rest largest or newest first.
-const FIRST_DIR: Record<SortKey, Sort["dir"]> = { name: "asc", status: "asc", workspaces: "desc", storage: "desc", last: "desc", created: "desc" };
+const FIRST_DIR = { name: "asc", status: "asc", workspaces: "desc", storage: "desc", last: "desc", created: "desc" } satisfies Record<SortKey, Sort["dir"]>;
 // No sign-in for this long counts as inactive (the instance may disable such
 // accounts automatically after its own number of days).
 const INACTIVE_DAYS = 30;
@@ -112,11 +115,46 @@ const limitText = (mb: number) => (mb ? sizeText(mb * 1024 * 1024) : "∞");
 
 // A notification's link to one account (modules/auth/dormant-accounts.ts):
 // #settings/instance/users/user/<id>.
-const linkedUser = () => (typeof location === "undefined" ? null : (/\/users\/user\/([\w-]+)$/.exec(location.hash)?.[1] ?? null));
+const linkedUser = () => (globalThis.location === undefined ? null : (/\/users\/user\/([\w-]+)$/.exec(location.hash)?.[1] ?? null));
+
+const userRequestError: typeof adminRequestError = (error, t) => {
+  if (error instanceof ApiError && /https?:\/\/|\S+@\S+|[?&#](?:code|token|key)=/i.test(error.message))
+    return adminRequestError(new ApiError("", error.status, error.transient), t);
+  return adminRequestError(error, t);
+};
+
+function useUserAction() {
+  const t = useT();
+  const { mutate, load, onError } = useAdmin();
+  const session = useQuerySession();
+  const pending = useRef(new Set<string>());
+  useLayoutSync(() => {
+    const requests = pending.current;
+    return () => requests.clear();
+  }, []);
+  return async (body: Parameters<typeof mutate>[0]) => {
+    const key = JSON.stringify(body);
+    const requests = pending.current;
+    if (session?.signal.aborted || requests.has(key)) return;
+    requests.add(key);
+    const current = () => requests.has(key) && !session?.signal.aborted;
+    try {
+      const result = await mutate(body);
+      if (!session?.signal.aborted) await load();
+      if (current()) return result;
+    } catch (error) {
+      if (current()) onError(userRequestError(error, t));
+    } finally {
+      requests.delete(key);
+    }
+  };
+}
 
 export default function UsersSection() {
   const t = useT();
-  const { data, mutate, load, act, onError } = useAdminData();
+  const { data, mutate, load, onError } = useAdminData();
+  const session = useQuerySession();
+  const act = useUserAction();
   const [query, setQuery] = useState(""),
     [filter, setFilter] = useState<Filter>("all"),
     [sort, setSort] = useState<Sort>({ key: "last", dir: "desc" }),
@@ -128,16 +166,18 @@ export default function UsersSection() {
     [creating, setCreating] = useState(false),
     // "Zur Löschung vormerken …" (#436): the accounts the dialog is for.
     [marking, setMarking] = useState<User[] | null>(null);
-  const now = useMemo(() => Date.now(), [data]);
+  const [snapshot, setSnapshot] = useState<{ data: AdminData | null; now: number }>(() => ({ data: null, now: Date.now() }));
   const live = useLiveActivity();
   const scroll = useEdgeShadows();
-  // Opened from a notification's link to one account: the search finds it.
-  const loaded = !!data;
-  useEffect(() => {
-    const u = loaded && open === linkedUser() ? data?.users.find((x) => x.id === open) : null;
-    if (u) setQuery(u.email || u.name);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [loaded]);
+  if (snapshot.data !== data) {
+    setSnapshot(() => ({ data, now: Date.now() }));
+    // Opened from a notification's link to one account: the search finds it.
+    if (!snapshot.data && data && open === linkedUser()) {
+      const user = data.users.find((u) => u.id === open);
+      if (user) setQuery(user.email || user.name);
+    }
+  }
+  const now = snapshot.now;
   if (!data) return <AdminLoading />;
   // The live times (every 30 s) over the ones the page was loaded with.
   const activityOf = (u: User): Activity => live.users.get(u.id) ?? { openAt: u.last_open_at ?? null, activeAt: u.last_active_at ?? null };
@@ -169,20 +209,20 @@ export default function UsersSection() {
   }
   // What a column sorts by; ties by name.
   const statusRank = (u: User) => (u.disabled ? 3 : u.deletion_due_at || marks[u.id] ? 2 : states.get(u.id)!.key === "inactive" ? 1 : 0);
-  const sortValue: Record<SortKey, (u: User) => number | string> = {
+  const sortValue = {
     name: (u) => u.name.toLocaleLowerCase(LOCALE_TAG),
     status: statusRank,
     workspaces: (u) => usages.get(u.id)?.memberOf?.length ?? 0,
     storage: (u) => usages.get(u.id)?.bytes ?? 0,
     last: (u) => activityOf(u).activeAt ?? activityOf(u).openAt ?? 0,
     created: (u) => createdAt(u) || 0,
-  };
+  } satisfies Record<SortKey, (u: User) => number | string>;
   const needle = query.trim().toLocaleLowerCase();
   const shown = data.users
     .filter((u) => matches(u, filter) && (!needle || `${u.name} ${u.email}`.toLocaleLowerCase().includes(needle)))
     .map((u) => ({ u, v: sortValue[sort.key](u) }))
     .sort((a, b) => {
-      const d = typeof a.v === "string" ? a.v.localeCompare(b.v as string, LOCALE_TAG) : a.v - (b.v as number);
+      const d = z.util.getParsedType(a.v) === "string" ? String(a.v).localeCompare(String(b.v), LOCALE_TAG) : Number(a.v) - Number(b.v);
       return (sort.dir === "asc" ? d : -d) || a.u.name.localeCompare(b.u.name, LOCALE_TAG);
     })
     .map((x) => x.u);
@@ -206,24 +246,32 @@ export default function UsersSection() {
       return next;
     });
   // One command per selected account, then one reload.
-  const runBulk = async (body: (u: User) => Record<string, unknown> | null) => {
+  const runBulk = async (body: (u: User) => Parameters<typeof mutate>[0] | null) => {
+    if (bulk) return;
     setBulk(true);
+    const completed = new Set<string>();
     try {
       for (const u of chosen) {
+        if (session?.signal.aborted) return;
         const b = body(u);
         if (b) await mutate(b);
+        completed.add(u.id);
       }
       setSelected(new Set());
     } catch (e) {
-      onError((e as Error).message);
+      setSelected((prev) => new Set([...prev].filter((id) => !completed.has(id))));
+      if (!session?.signal.aborted) onError(userRequestError(e, t));
     } finally {
-      await load();
-      setBulk(false);
+      try {
+        if (!session?.signal.aborted) await load();
+      } finally {
+        setBulk(false);
+      }
     }
   };
   const block = async (u: User) => {
     if (await confirmDanger(t(`${u.name} sperren? Alle Sitzungen enden; die Person kann sich nicht mehr anmelden.`, `Block ${u.name}? All sessions end; the person can no longer sign in.`), t("Sperren", "Block")))
-      void act({ action: "admin.user", userId: u.id, disabled: true });
+      await act({ action: "admin.user", userId: u.id, disabled: true });
   };
   const signOut = async (u: User) => {
     if ((await act({ action: "admin.revoke", userId: u.id })) !== undefined) showNotice(t(`${u.name} ist auf allen Geräten abgemeldet.`, `${u.name} is signed out on every device.`));
@@ -321,7 +369,7 @@ export default function UsersSection() {
           </div>
           {/* Buttons, not a select: one tap on phones, and the system picker
               of some phones did not pass the choice on. */}
-          <div className="admin-user-filters flex-[1_1_100%] gap-fixed-6 [overflow:auto_hidden] overscroll-x-contain [scrollbar-width:none] p-[theme(--spacing-fixed-3)_theme(--spacing-fixed-2)] m-[calc(-1_*_theme(--spacing-fixed-3))_calc(-1_*_theme(--spacing-fixed-2))]" role="group" aria-label={t("Nach Status filtern", "Filter by status")}>
+          <div className="admin-user-filters flex-[1_1_100%] gap-fixed-6 [overflow:auto_hidden] overscroll-x-contain scrollbar-none p-[theme(--spacing-fixed-3)_theme(--spacing-fixed-2)] m-[calc(-1*theme(--spacing-fixed-3))_calc(-1*theme(--spacing-fixed-2))]" role="group" aria-label={t("Nach Status filtern", "Filter by status")}>
             {(
               [
                 ["all", t("Alle", "All"), data.users.length],
@@ -332,9 +380,9 @@ export default function UsersSection() {
                 ["disabled", t("Deaktiviert", "Disabled"), disabled],
                 ["admins", t("Admins", "Admins"), count("admins")],
                 ["unconfirmed", t("E-Mail unbestätigt", "E-mail unconfirmed"), count("unconfirmed")],
-              ] as [Filter, string, number][]
+              ] satisfies [Filter, string, number][]
             ).map(([key, label, n]) => (
-              <button key={key} type="button" className={`admin-user-filter inline-flex flex-[none] items-center gap-fixed-6 p-[0_theme(--spacing-fixed-12)] whitespace-nowrap${filter === key ? " on" : ""}`} aria-pressed={filter === key} onClick={() => changeFilter(key)}>
+              <button key={key} type="button" className={`admin-user-filter inline-flex flex-none items-center gap-fixed-6 p-[0_theme(--spacing-fixed-12)] whitespace-nowrap${filter === key ? " on" : ""}`} aria-pressed={filter === key} onClick={() => changeFilter(key)}>
                 {key === "live" && <i className="presence-dot" aria-hidden="true" />}
                 {label}
                 <span>{n}</span>
@@ -346,7 +394,10 @@ export default function UsersSection() {
             <label className="ux-sort-label" htmlFor="admin-users-sort">
               {t("Sortieren nach", "Sort by")}
             </label>
-            <Select id="admin-users-sort" value={sort.key} onChange={(e) => changeSort({ key: e.target.value as SortKey, dir: FIRST_DIR[e.target.value as SortKey] })}>
+            <Select id="admin-users-sort" value={sort.key} onChange={(e) => {
+              const key = columns.find(([k]) => k === e.target.value)?.[0];
+              if (key) changeSort({ key, dir: FIRST_DIR[key] });
+            }}>
               {columns.map(([key, label]) => (
                 <option key={key} value={key}>
                   {label}
@@ -391,11 +442,11 @@ export default function UsersSection() {
         {chosen.length > 0 && (
           <div className="admin-bulk flex flex-wrap items-center gap-fixed-8 [border-top:theme(--spacing-fixed-1)_solid_var(--border)] [background:var(--blue-light)]" role="region" aria-label={t("Aktionen für die Auswahl", "Actions for the selection")}>
             <strong>{chosen.length === 1 ? t("1 ausgewählt", "1 selected") : t(`${chosen.length} ausgewählt`, `${chosen.length} selected`)}</strong>
-            <button type="button" className="button" disabled={bulk} onClick={() => void runBulk((u) => ({ action: "admin.revoke", userId: u.id }))}>
+            <button type="button" className="button" disabled={bulk} onClick={() => runBulk((u) => ({ action: "admin.revoke", userId: u.id }))}>
               {t("Sitzungen beenden", "End sessions")}
             </button>
             {chosen.some((u) => u.disabled) && (
-              <button type="button" className="button" disabled={bulk} onClick={() => void runBulk((u) => (u.disabled ? { action: "admin.user", userId: u.id, disabled: false } : null))}>
+              <button type="button" className="button" disabled={bulk} onClick={() => runBulk((u) => (u.disabled ? { action: "admin.user", userId: u.id, disabled: false } : null))}>
                 {t("Entsperren", "Unblock")}
               </button>
             )}
@@ -407,7 +458,7 @@ export default function UsersSection() {
                 onClick={async () => {
                   const n = chosen.filter((u) => !u.disabled).length;
                   if (await confirmDanger(t(`${n} Konten sperren? Ihre Sitzungen enden, sie können sich nicht mehr anmelden.`, `Block ${n} accounts? Their sessions end and they can no longer sign in.`), t("Sperren", "Block")))
-                    void runBulk((u) =>
+                    await runBulk((u) =>
                       u.disabled
                         ? null
                         : {
@@ -485,11 +536,11 @@ export default function UsersSection() {
                       opened={open === u.id}
                       onSelect={(on) => toggle(u.id, on)}
                       onOpen={() => setOpen(u.id)}
-                      onSignOut={() => void signOut(u)}
-                      onBlock={() => (u.disabled ? void act({ action: "admin.user", userId: u.id, disabled: false }) : block(u))}
+                      onSignOut={() => signOut(u)}
+                      onBlock={() => (u.disabled ? act({ action: "admin.user", userId: u.id, disabled: false }) : block(u))}
                       markDue={marks[u.id]}
                       onMark={markable.has(u.id) ? () => setMarking([u]) : undefined}
-                      onCancelMark={() => void cancelMark(u)}
+                      onCancelMark={() => cancelMark(u)}
                     />
                   ))}
                 </tbody>
@@ -509,7 +560,7 @@ export default function UsersSection() {
           now={liveNow}
           onClose={() => setOpen(null)}
           onMark={markable.has(person.id) ? () => setMarking([person]) : undefined}
-          onCancelMark={() => void cancelMark(person)}
+          onCancelMark={() => cancelMark(person)}
         />
       )}
       {marking && (
@@ -545,12 +596,16 @@ async function copyLink(url: string, t: (de: string, en: string) => string) {
   }
 }
 
+const accountCreated = z.object({ email: z.string(), mailed: z.boolean(), url: z.string().optional() });
+const accountLinkResponse = z.object({ mailed: z.boolean().optional(), url: z.string().optional() });
+
 // "Konto anlegen" (#433, modules/admin/account-create.ts): name, address, role and
 // optionally a workspace; afterwards what happens next – the e-mail that
 // went out, or the link to hand over.
 function CreateAccountDialog({ mail, onClose }: { mail: boolean; onClose: () => void }) {
   const t = useT();
-  const { mutate, load } = useAdminData();
+  const { mutate, load } = useAdmin();
+  const session = useQuerySession();
   const [name, setName] = useState(""),
     [email, setEmail] = useState(""),
     [role, setRole] = useState<"member" | "admin">("member"),
@@ -558,13 +613,13 @@ function CreateAccountDialog({ mail, onClose }: { mail: boolean; onClose: () => 
     [workspace, setWorkspace] = useState<string | null>(null),
     [busy, setBusy] = useState(false),
     [error, setError] = useState(""),
-    [created, setCreated] = useState<{ email: string; mailed: boolean; url?: string } | null>(null);
+    [created, setCreated] = useState<z.infer<typeof accountCreated> | null>(null);
   // Follows the name until it is edited.
   const workspaceName = workspace ?? workspaceNameFor(name, t);
   return (
     <Modal open sheet className="ws-sheet" title={t("Konto anlegen", "Create account")} onClose={() => !busy && onClose()}>
       {created ? (
-        <div className="ws-form [display:grid] gap-fixed-14">
+        <div className="ws-form display-grid gap-fixed-14">
           {created.mailed ? (
             <p className="ws-note m-[0] text-secondary-text [font-size:var(--text-md)] [line-height:1.5]" role="status">
               {t(
@@ -573,7 +628,7 @@ function CreateAccountDialog({ mail, onClose }: { mail: boolean; onClose: () => 
               )}
             </p>
           ) : (
-            <div className="ws-field [display:grid] gap-fixed-6 min-w-[0]">
+            <div className="ws-field display-grid gap-fixed-6 min-w-[0]">
               <label htmlFor="create-account-link">{t("Link zum Festlegen des Passworts", "Link to set the password")}</label>
               <input id="create-account-link" readOnly value={created.url || ""} onFocus={(e) => e.currentTarget.select()} />
               <small>
@@ -589,7 +644,7 @@ function CreateAccountDialog({ mail, onClose }: { mail: boolean; onClose: () => 
               {t("Fertig", "Done")}
             </button>
             {created.url && (
-              <button type="button" className="button primary" onClick={() => void copyLink(created.url!, t)}>
+              <button type="button" className="button primary" onClick={() => copyLink(created.url!, t)}>
                 <Copy size={16} aria-hidden /> {t("Link kopieren", "Copy link")}
               </button>
             )}
@@ -597,17 +652,19 @@ function CreateAccountDialog({ mail, onClose }: { mail: boolean; onClose: () => 
         </div>
       ) : (
         <form
-          className="ws-form [display:grid] gap-fixed-14"
+          className="ws-form display-grid gap-fixed-14"
           onSubmit={async (e) => {
             e.preventDefault();
+            if (busy) return;
             setBusy(true);
             setError("");
             try {
-              const result = (await mutate({ action: "admin.createAccount", name, email, role, workspace: withWorkspace ? workspaceName : null })) as { email: string; mailed: boolean; url?: string };
+              const result = accountCreated.parse(await mutate({ action: "admin.createAccount", name, email, role, workspace: withWorkspace ? workspaceName : null }));
+              if (session?.signal.aborted) return;
               setCreated(result);
               await load();
             } catch (err) {
-              setError((err as Error).message);
+              setError(userRequestError(err, t));
             } finally {
               setBusy(false);
             }
@@ -618,15 +675,15 @@ function CreateAccountDialog({ mail, onClose }: { mail: boolean; onClose: () => 
               {error}
             </p>
           )}
-          <div className="ws-field [display:grid] gap-fixed-6 min-w-[0]">
+          <div className="ws-field display-grid gap-fixed-6 min-w-[0]">
             <label htmlFor="create-account-name">{t("Name", "Name")}</label>
             <input id="create-account-name" required maxLength={80} autoComplete="off" value={name} onChange={(e) => setName(e.target.value)} disabled={busy} />
           </div>
-          <div className="ws-field [display:grid] gap-fixed-6 min-w-[0]">
+          <div className="ws-field display-grid gap-fixed-6 min-w-[0]">
             <label htmlFor="create-account-email">{t("E-Mail-Adresse", "E-mail address")}</label>
             <input id="create-account-email" required type="email" maxLength={200} autoComplete="off" placeholder={t("name@unternehmen.de", "name@company.com")} value={email} onChange={(e) => setEmail(e.target.value)} disabled={busy} />
           </div>
-          <div className="ws-field [display:grid] gap-fixed-6 min-w-[0]">
+          <div className="ws-field display-grid gap-fixed-6 min-w-[0]">
             <label htmlFor="create-account-role">{t("Rolle", "Role")}</label>
             <Select id="create-account-role" value={role} onChange={(e) => setRole(e.target.value === "admin" ? "admin" : "member")} disabled={busy}>
               <option value="member">{t("Mitglied", "Member")}</option>
@@ -678,51 +735,71 @@ function CreateAccountDialog({ mail, onClose }: { mail: boolean; onClose: () => 
 function useEdgeShadows() {
   const [el, setEl] = useState<HTMLDivElement | null>(null);
   const [edges, setEdges] = useState({ start: false, end: false });
-  useEffect(() => {
-    if (!el) return;
+  useSubscription(() => {
     const measure = () => {
+      if (!el) return;
       // Negative in right-to-left layouts.
       const left = Math.abs(el.scrollLeft);
       const next = { start: left > 1, end: left + el.clientWidth < el.scrollWidth - 1 };
       setEdges((prev) => (prev.start === next.start && prev.end === next.end ? prev : next));
     };
     measure();
-    el.addEventListener("scroll", measure, { passive: true });
-    const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(measure) : null;
-    ro?.observe(el);
-    const table = el.firstElementChild;
+    el?.addEventListener("scroll", measure, { passive: true });
+    const ro = el && globalThis.ResizeObserver !== undefined ? new ResizeObserver(measure) : null;
+    if (el) ro?.observe(el);
+    const table = el?.firstElementChild;
     if (table) ro?.observe(table);
     return () => {
-      el.removeEventListener("scroll", measure);
+      el?.removeEventListener("scroll", measure);
       ro?.disconnect();
     };
   }, [el]);
   return { ref: setEl, ...edges };
 }
 
+const activityResponse = z.object({
+  now: z.number(),
+  users: z.array(z.object({ id: z.string(), openAt: z.number().nullable(), activeAt: z.number().nullable() })),
+});
+
 // Who is here, refreshed every 30 seconds while the list is open.
 function useLiveActivity() {
   const [live, setLive] = useState<{ now: number; users: Map<string, UserActivity> }>({ now: 0, users: new Map() });
-  useEffect(() => {
-    let stop = false;
+  useSubscription(() => {
+    let request: AbortController | undefined;
+    const ageActivity = () => {
+      const now = Date.now();
+      setLive((previous) => ({ ...previous, now }));
+    };
     const load = async () => {
+      request?.abort();
+      request = new AbortController();
+      const { signal } = request;
       try {
-        const res = await fetch("/api/admin/activity", { cache: "no-store" });
-        if (!res.ok || stop) return;
-        const body = (await res.json()) as { now: number; users: UserActivity[] };
+        const res = await fetch("/api/admin/activity", { cache: "no-store", signal });
+        if (signal.aborted) return;
+        if (!res.ok) {
+          if (res.status === 401 || res.status === 403) setLive({ now: Date.now(), users: new Map() });
+          else ageActivity();
+          return;
+        }
+        const body = activityResponse.parse(await res.json());
+        if (signal.aborted) return;
         // The server's clock, moved to this moment.
         const skew = Date.now() - body.now;
         setLive({
           now: Date.now(),
           users: new Map(body.users.map((a) => [a.id, { ...a, openAt: a.openAt && a.openAt + skew, activeAt: a.activeAt && a.activeAt + skew }])),
         });
-      } catch {}
+      } catch {
+        if (!signal.aborted) ageActivity();
+      }
     };
     // The first time shortly after opening, so this tab's own ping is in.
     const first = window.setTimeout(load, 1500);
     const timer = window.setInterval(load, 30_000);
     return () => {
-      stop = true;
+      request?.abort();
       window.clearTimeout(first);
       window.clearInterval(timer);
     };
@@ -784,7 +861,7 @@ function UnconfirmedMark({ due, name, onCancel, inline }: { due: number; name: s
     return (
       <span className="status-badge error ux-mark">
         <span title={t("E-Mail-Adresse unbestätigt", "E-mail address unconfirmed")}>{t(`Löschung am ${date}`, `Deletion on ${date}`)}</span>
-        <button type="button" className="ux-mark-cancel inline-flex flex-[none] items-center justify-center w-fixed-18 h-fixed-18 p-[0]" aria-label={t("Löschung abbrechen", "Cancel deletion")} title={t("Löschung abbrechen", "Cancel deletion")} onClick={onCancel}>
+        <button type="button" className="ux-mark-cancel inline-flex flex-none items-center justify-center w-fixed-18 h-fixed-18 p-[0]" aria-label={t("Löschung abbrechen", "Cancel deletion")} title={t("Löschung abbrechen", "Cancel deletion")} onClick={onCancel}>
           <ArrowCounterClockwise size={12} weight="bold" aria-hidden />
         </button>
       </span>
@@ -801,24 +878,22 @@ function UnconfirmedMark({ due, name, onCancel, inline }: { due: number; name: s
   );
 }
 
+const unconfirmedPlan = z.object({ count: z.number(), skipped: z.number(), shared: z.number(), due: z.number() });
+const markedAccounts = z.object({ marked: z.array(z.string()) });
+
 // "Zur Löschung vormerken …" (#436, modules/auth/unconfirmed-deletion.ts): how many,
 // the day, how many wrote in shared workspaces, then marking.
 function MarkDialog({ users, onClose, onDone }: { users: User[]; onClose: () => void; onDone: () => void }) {
   const t = useT();
-  const { mutate, load } = useAdminData();
-  const [plan, setPlan] = useState<{ count: number; skipped: number; shared: number; due: number } | null>(null),
-    [busy, setBusy] = useState(false),
+  const { mutate, load } = useAdmin();
+  const session = useQuerySession();
+  const [busy, setBusy] = useState(false),
     [error, setError] = useState("");
   const ids = users.map((u) => u.id);
-  useEffect(() => {
-    let stop = false;
-    mutate({ action: "admin.unconfirmedPlan", userIds: ids })
-      .then((p) => !stop && setPlan(p as typeof plan))
-      .catch((e) => !stop && setError((e as Error).message));
-    return () => {
-      stop = true;
-    };
-  }, [ids.join(",")]); // eslint-disable-line react-hooks/exhaustive-deps
+  const query = usePanelQuery(["admin.unconfirmedPlan", ids], async () =>
+    unconfirmedPlan.parse(await mutate({ action: "admin.unconfirmedPlan", userIds: ids })),
+  );
+  const plan = query.isSuccess && !query.isFetching ? query.data : null;
   const date = plan ? displayDate(plan.due) : "";
   const title = users.length === 1 ? t(`${users[0].name} zur Löschung vormerken`, `Mark ${users[0].name} for deletion`) : t(`${users.length} Konten zur Löschung vormerken`, `Mark ${users.length} accounts for deletion`);
   return (
@@ -829,8 +904,12 @@ function MarkDialog({ users, onClose, onDone }: { users: User[]; onClose: () => 
             {error}
           </p>
         )}
-        {!plan ? (
-          !error && <p className="muted">{t("Lädt …", "Loading …")}</p>
+        {query.isError ? (
+          <p role="alert" className="error">
+            {userRequestError(query.error, t)} <button type="button" className="button" onClick={() => query.refetch()}>{t("Erneut versuchen", "Try again")}</button>
+          </p>
+        ) : !plan ? (
+          <p className="muted">{t("Lädt …", "Loading …")}</p>
         ) : (
           <ul>
             <li>
@@ -863,12 +942,14 @@ function MarkDialog({ users, onClose, onDone }: { users: User[]; onClose: () => 
               setBusy(true);
               setError("");
               try {
-                const result = (await mutate({ action: "admin.unconfirmedMark", userIds: ids })) as { marked: string[] };
+                const result = markedAccounts.parse(await mutate({ action: "admin.unconfirmedMark", userIds: ids }));
+                if (session?.signal.aborted) return;
                 await load();
+                if (session?.signal.aborted) return;
                 showNotice(result.marked.length === 1 ? t("1 Konto vorgemerkt, die E-Mail ist unterwegs.", "1 account marked, the e-mail is on its way.") : t(`${result.marked.length} Konten vorgemerkt, die E-Mails sind unterwegs.`, `${result.marked.length} accounts marked, the e-mails are on their way.`));
                 onDone();
               } catch (e) {
-                setError((e as Error).message);
+                setError(userRequestError(e, t));
               } finally {
                 setBusy(false);
               }
@@ -972,7 +1053,7 @@ function UserRow({
       aria-rowindex={index}
       onClick={(e) => {
         // The whole row opens the panel, except its own controls.
-        if ((e.target as HTMLElement).closest("input, button, a, label, [role='menuitem']")) return;
+        if (e.target instanceof Element && e.target.closest("input, button, a, label, [role='menuitem']")) return;
         if (window.getSelection()?.toString()) return;
         onOpen();
       }}
@@ -1110,11 +1191,11 @@ function SsoGroups({ report: r, now }: { report?: SsoGroupReport; now: number })
 function PanelRow({ label, hint, children, htmlFor }: { label: string; hint?: ReactNode; children: ReactNode; htmlFor?: string }) {
   return (
     <div className="ux-row-item justify-between gap-fixed-14">
-      <span className="ux-row-text [display:grid] content-center min-w-[0]">
+      <span className="ux-row-text display-grid content-center min-w-[0]">
         {htmlFor ? <label htmlFor={htmlFor}>{label}</label> : <strong>{label}</strong>}
         {hint && <small>{hint}</small>}
       </span>
-      <span className="ux-row-control flex flex-[none] items-center">{children}</span>
+      <span className="ux-row-control flex flex-none items-center">{children}</span>
     </div>
   );
 }
@@ -1122,6 +1203,13 @@ function PanelRow({ label, hint, children, htmlFor }: { label: string; hint?: Re
 // One account in a side panel (a bottom sheet on phones): facts, storage,
 // role, limits, sessions and password; further settings folded; blocking
 // and deleting at the end.
+const deletionPlan = z.object({
+  removed: z.array(z.object({ name: z.string() })),
+  handedOver: z.array(z.object({ name: z.string(), to: z.string() })),
+  kept: z.array(z.object({ name: z.string(), disabled: z.number() })),
+  privateSpaces: z.number(),
+});
+
 function UserDrawer({
   user: u,
   data,
@@ -1142,7 +1230,9 @@ function UserDrawer({
   onCancelMark: () => void;
 }) {
   const t = useT();
-  const { act, mutate, load } = useAdminData();
+  const { mutate, load } = useAdmin();
+  const session = useQuerySession();
+  const act = useUserAction();
   const local = data.localAccounts?.[u.id];
   const identities = (data.identities || []).filter((i) => i.user_id === u.id);
   const ssoGroups = data.ssoGroups?.find((r) => r.userId === u.id);
@@ -1169,16 +1259,11 @@ function UserDrawer({
     [nameError, setNameError] = useState(""),
     [nameBusy, setNameBusy] = useState(false);
   const [note, setNote] = useState("");
-  const [plan, setPlan] = useState<{
-    removed: { name: string }[];
-    handedOver: { name: string; to: string }[];
-    kept: { name: string; disabled: number }[];
-    privateSpaces: number;
-  } | null>(null);
+  const [plan, setPlan] = useState<z.infer<typeof deletionPlan> | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [limits, setLimits] = useState(usage?.limits || {});
   const [saveStatus, save] = useSaveState();
-  const clean = (l: object) =>
+  const clean = (l: Usage["limits"]) =>
     JSON.stringify(
       Object.entries(l)
         .filter(([, v]) => v !== null && v !== undefined)
@@ -1208,7 +1293,7 @@ function UserDrawer({
   };
   type Field = "storageMb" | "workspaces" | "uploadMb" | "transcriptionMinutes" | "recordingMaxMinutes" | "liveTranscription" | "mediaServer" | "publicMinAgeDays" | "publicDaily";
   const fieldText = (field: Field, value: number | boolean | undefined) =>
-    typeof value === "boolean" || value === undefined
+    value === true || value === false || value === undefined
       ? value
         ? t("an", "on")
         : t("aus", "off")
@@ -1240,37 +1325,39 @@ function UserDrawer({
   const storageSource = usage?.sources?.storageMb;
   const changeEmail = async () => {
     const email = (newEmail || "").trim();
-    if (!email) return;
+    if (emailBusy || !email) return;
     setEmailBusy(true);
     setEmailError("");
     try {
       await mutate({ action: "admin.changeEmail", userId: u.id, email });
+      if (session?.signal.aborted) return;
       setNewEmail(null);
       setNote(t(`E-Mail-Adresse geändert: ${email}`, `E-mail address changed: ${email}`));
       await load();
     } catch (e) {
-      setEmailError((e as Error).message);
+      setEmailError(userRequestError(e, t));
     } finally {
       setEmailBusy(false);
     }
   };
   const changeName = async () => {
     const name = (newName || "").trim();
-    if (!name || name === u.name) return;
+    if (nameBusy || !name || name === u.name) return;
     setNameBusy(true);
     setNameError("");
     try {
       await mutate({ action: "admin.changeName", userId: u.id, name });
+      if (session?.signal.aborted) return;
       setNewName(null);
       setNote(t(`Name geändert: ${name}. Die Person wurde benachrichtigt.`, `Name changed: ${name}. The person was notified.`));
       await load();
     } catch (e) {
-      setNameError((e as Error).message);
+      setNameError(userRequestError(e, t));
     } finally {
       setNameBusy(false);
     }
   };
-  const run = async (body: Record<string, unknown>, done?: string) => {
+  const run = async (body: Parameters<typeof act>[0], done?: string) => {
     setNote("");
     const result = await act(body);
     if (result !== undefined && done) setNote(done);
@@ -1278,11 +1365,11 @@ function UserDrawer({
   };
   // "Neuigkeiten nach Updates" (#223): the person's own level, or the
   // instance's default without one (modules/admin/user-update-notes.ts).
-  const notesLabels: Record<UpdateNotesLevel, string> = {
+  const notesLabels = {
     all: t("Alle anzeigen", "Show all"),
     breaking: t("Nur Breaking Changes", "Only breaking changes"),
     never: t("Nie", "Never"),
-  };
+  } satisfies Record<UpdateNotesLevel, string>;
   const notesValue = u.update_notes === null || u.update_notes === undefined ? "default" : updateNotesLevelOf(u.update_notes);
   // The settings level (#294): the person's own, or the instance's default
   // without one (modules/settings/user-settings-level.ts).
@@ -1300,7 +1387,7 @@ function UserDrawer({
     <Modal open onClose={onClose} title={u.name} className="modal-side ux-drawer" sheet>
       <header className="ux-drawer-head flex items-start gap-fixed-12 [border-bottom:theme(--spacing-fixed-1)_solid_var(--border)]">
         <Avatar name={u.name} userId={u.id} />
-        <span className="ux-drawer-who [display:grid] flex-[1] gap-fixed-2 min-w-[0]">
+        <span className="ux-drawer-who display-grid flex-1 gap-fixed-2 min-w-[0]">
           <strong aria-hidden>{u.name}</strong>
           <small>{u.email}</small>
           <span className="admin-user-badges flex flex-wrap items-center gap-[theme(--spacing-fixed-6)_theme(--spacing-fixed-10)]">
@@ -1319,7 +1406,7 @@ function UserDrawer({
           {note}
         </p>
       )}
-      <dl className="ux-facts [display:grid] grid-cols-[1fr_1fr] gap-[theme(--spacing-fixed-12)_theme(--spacing-fixed-16)] m-[0] p-[theme(--spacing-fixed-16)_theme(--spacing-fixed-20)] [border-bottom:theme(--spacing-fixed-1)_solid_var(--border)]">
+      <dl className="ux-facts display-grid grid-cols-[1fr_1fr] gap-[theme(--spacing-fixed-12)_theme(--spacing-fixed-16)] m-[0] p-[theme(--spacing-fixed-16)_theme(--spacing-fixed-20)] [border-bottom:theme(--spacing-fixed-1)_solid_var(--border)]">
         <div>
           <dt>{t("Arbeitsbereiche", "Workspaces")}</dt>
           <dd>
@@ -1369,9 +1456,14 @@ function UserDrawer({
         aria-label={t(`Einstellungen für ${u.name}`, `Settings for ${u.name}`)}
         onSubmit={(e) => {
           e.preventDefault();
-          void save(async () => {
-            await mutate({ action: "admin.userLimits", userId: u.id, limits });
-            await load();
+          if (!limitsChanged || saveStatus.state === "saving") return;
+          return save(async () => {
+            try {
+              await mutate({ action: "admin.userLimits", userId: u.id, limits });
+              if (!session?.signal.aborted) await load();
+            } catch (error) {
+              throw new Error(userRequestError(error, t), { cause: error });
+            }
           });
         }}
       >
@@ -1381,7 +1473,7 @@ function UserDrawer({
           hint={local ? t("Admins verwalten die ganze Instanz.", "Admins manage the whole instance.") : t(`Vergeben über die Gruppe „${data.adminGroup}“ der Anmeldung.`, `Given by the sign-in group “${data.adminGroup}”.`)}
         >
           {local ? (
-            <Select id={`role-${u.id}`} className="ux-select" value={local.admin ? "admin" : "member"} onChange={(e) => void run({ action: "admin.localAdmin", userId: u.id, admin: e.target.value === "admin" })}>
+            <Select id={`role-${u.id}`} className="ux-select" value={local.admin ? "admin" : "member"} onChange={(e) => run({ action: "admin.localAdmin", userId: u.id, admin: e.target.value === "admin" })}>
               <option value="member">{t("Mitglied", "Member")}</option>
               <option value="admin">{t("Admin", "Admin")}</option>
             </Select>
@@ -1396,12 +1488,12 @@ function UserDrawer({
           label={t("Sitzungen", "Sessions")}
           hint={sessions === 0 ? t("Nirgends angemeldet", "Not signed in anywhere") : sessions === 1 ? t("1 Gerät angemeldet", "Signed in on 1 device") : t(`${sessions} Geräte angemeldet`, `Signed in on ${sessions} devices`)}
         >
-          <button type="button" className="button compact" onClick={() => void run({ action: "admin.revoke", userId: u.id }, t("Alle Sitzungen beendet.", "All sessions ended."))}>
+          <button type="button" className="button compact" onClick={() => run({ action: "admin.revoke", userId: u.id }, t("Alle Sitzungen beendet.", "All sessions ended."))}>
             <SignOut size={15} aria-hidden /> {t("Abmelden", "Sign out")}
           </button>
         </PanelRow>
         <div className={`ux-row-item justify-between gap-fixed-14${newName !== null ? " wide" : ""}`}>
-          <span className="ux-row-text [display:grid] content-center min-w-[0]">
+          <span className="ux-row-text display-grid content-center min-w-[0]">
             <strong>{t("Name", "Name")}</strong>
             <small>
               {nameLock
@@ -1432,17 +1524,18 @@ function UserDrawer({
                 autoComplete="off"
                 autoFocus
                 aria-label={t(`Neuer Name für ${u.name}`, `New name for ${u.name}`)}
+                disabled={nameBusy}
                 value={newName}
                 onChange={(e) => setNewName(e.target.value)}
                 onKeyDown={(e) => {
                   // Not the panel's form (limits) – this field's own change.
                   if (e.key === "Enter") {
                     e.preventDefault();
-                    void changeName();
+                    return changeName();
                   }
                 }}
               />
-              <button type="button" className="button compact primary" disabled={nameBusy || !newName.trim() || newName.trim() === u.name} onClick={() => void changeName()}>
+              <button type="button" className="button compact primary" disabled={nameBusy || !newName.trim() || newName.trim() === u.name} onClick={changeName}>
                 {t("Ändern", "Change")}
               </button>
               <button type="button" className="button compact" disabled={nameBusy} onClick={() => setNewName(null)}>
@@ -1458,7 +1551,7 @@ function UserDrawer({
         </div>
         {local?.invited && (
           <div className={`ux-row-item justify-between gap-fixed-14${accountLink ? " wide" : ""}`}>
-            <span className="ux-row-text [display:grid] content-center min-w-[0]">
+            <span className="ux-row-text display-grid content-center min-w-[0]">
               <strong>{t("Link zum Festlegen des Passworts", "Link to set the password")}</strong>
               <small>
                 {data.mail?.configured
@@ -1469,7 +1562,7 @@ function UserDrawer({
             {accountLink ? (
               <span className="ux-email-change flex gap-fixed-6 items-center">
                 <input className="ux-reset-link flex-[1_1_100%] w-full [font-family:var(--font-mono)]" readOnly aria-label={t(`Link zum Festlegen des Passworts für ${u.name}`, `Link to set the password for ${u.name}`)} value={accountLink} onFocus={(e) => e.currentTarget.select()} />
-                <button type="button" className="button compact" onClick={() => void copyLink(accountLink, t)}>
+                <button type="button" className="button compact" onClick={() => copyLink(accountLink, t)}>
                   <Copy size={15} aria-hidden /> {t("Kopieren", "Copy")}
                 </button>
               </span>
@@ -1478,7 +1571,7 @@ function UserDrawer({
                 type="button"
                 className="button compact"
                 onClick={async () => {
-                  const result = (await run({ action: "admin.accountLink", userId: u.id })) as { mailed?: boolean; url?: string } | undefined;
+                  const result = accountLinkResponse.safeParse(await run({ action: "admin.accountLink", userId: u.id })).data;
                   if (result?.url) setAccountLink(result.url);
                   else if (result?.mailed) setNote(t(`Neuer Link an ${u.email} verschickt.`, `New link sent to ${u.email}.`));
                 }}
@@ -1490,7 +1583,7 @@ function UserDrawer({
         )}
         {local && !local.invited && (
           <div className={`ux-row-item justify-between gap-fixed-14${resetLink ? " wide" : ""}`}>
-            <span className="ux-row-text [display:grid] content-center min-w-[0]">
+            <span className="ux-row-text display-grid content-center min-w-[0]">
               <strong>{t("Passwort", "Password")}</strong>
               <small>{t("Link zum Zurücksetzen, 2 Std. gültig – zum Weitergeben.", "Reset link, valid for 2 h – to hand over.")}</small>
             </span>
@@ -1501,7 +1594,7 @@ function UserDrawer({
                 type="button"
                 className="button compact"
                 onClick={async () => {
-                  const result = (await act({ action: "admin.resetLink", userId: u.id })) as { url?: string } | undefined;
+                  const result = accountLinkResponse.safeParse(await act({ action: "admin.resetLink", userId: u.id })).data;
                   if (result?.url) setResetLink(result.url);
                 }}
               >
@@ -1512,7 +1605,7 @@ function UserDrawer({
         )}
         {local && !data.mail?.configured && (
           <div className={`ux-row-item justify-between gap-fixed-14${newEmail !== null ? " wide" : ""}`}>
-            <span className="ux-row-text [display:grid] content-center min-w-[0]">
+            <span className="ux-row-text display-grid content-center min-w-[0]">
               <strong>{t("E-Mail-Adresse ändern", "Change e-mail address")}</strong>
               <small>
                 {t(
@@ -1543,17 +1636,18 @@ function UserDrawer({
                   autoFocus
                   aria-label={t(`Neue E-Mail-Adresse für ${u.name}`, `New e-mail address for ${u.name}`)}
                   placeholder={u.email}
+                  disabled={emailBusy}
                   value={newEmail}
                   onChange={(e) => setNewEmail(e.target.value)}
                   onKeyDown={(e) => {
                     // Not the panel's form (limits) – this field's own change.
                     if (e.key === "Enter") {
                       e.preventDefault();
-                      void changeEmail();
+                      return changeEmail();
                     }
                   }}
                 />
-                <button type="button" className="button compact primary" disabled={emailBusy || !newEmail.trim()} onClick={() => void changeEmail()}>
+                <button type="button" className="button compact primary" disabled={emailBusy || !newEmail.trim()} onClick={changeEmail}>
                   {t("Ändern", "Change")}
                 </button>
                 <button type="button" className="button compact" disabled={emailBusy} onClick={() => setNewEmail(null)}>
@@ -1570,7 +1664,7 @@ function UserDrawer({
         )}
         {local && !local.verified && (
           <PanelRow label={t("E-Mail-Adresse", "E-mail address")} hint={t("Die Person hat den Link aus der Bestätigungs-E-Mail noch nicht geöffnet.", "The person has not opened the link from the confirmation e-mail yet.")}>
-            <button type="button" className="button compact" onClick={() => void run({ action: "admin.confirmEmail", userId: u.id })}>
+            <button type="button" className="button compact" onClick={() => run({ action: "admin.confirmEmail", userId: u.id })}>
               {t("Als bestätigt markieren", "Mark as confirmed")}
             </button>
           </PanelRow>
@@ -1732,7 +1826,7 @@ function UserDrawer({
               id={`update-notes-${u.id}`}
               className="ux-select"
               value={notesValue}
-              onChange={(e) => void run({ action: "admin.updateNotes", userId: u.id, level: e.target.value === "default" ? null : e.target.value }, t("Gespeichert.", "Saved."))}
+              onChange={(e) => run({ action: "admin.updateNotes", userId: u.id, level: e.target.value === "default" ? null : e.target.value }, t("Gespeichert.", "Saved."))}
             >
               <option value="default">{t("Instanz-Standard", "Instance default")}</option>
               {UPDATE_NOTES_LEVELS.map((level) => (
@@ -1754,7 +1848,7 @@ function UserDrawer({
               id={`settings-level-${u.id}`}
               className="ux-select"
               value={settingsLevelValue}
-              onChange={(e) => void run({ action: "admin.settingsLevel", userId: u.id, level: e.target.value === "default" ? null : e.target.value }, t("Gespeichert.", "Saved."))}
+              onChange={(e) => run({ action: "admin.settingsLevel", userId: u.id, level: e.target.value === "default" ? null : e.target.value }, t("Gespeichert.", "Saved."))}
             >
               <option value="default">{t("Instanz-Standard", "Instance default")}</option>
               {SETTINGS_LEVELS.map((level) => (
@@ -1773,7 +1867,7 @@ function UserDrawer({
             }
           >
             {ownModules ? (
-              <button type="button" className="button compact" onClick={() => void run({ action: "admin.modules", userId: u.id }, t("Auf den Instanz-Standard gesetzt.", "Put on the instance default."))}>
+              <button type="button" className="button compact" onClick={() => run({ action: "admin.modules", userId: u.id }, t("Auf den Instanz-Standard gesetzt.", "Put on the instance default."))}>
                 {t("Instanz-Standard", "Instance default")}
               </button>
             ) : (
@@ -1782,7 +1876,7 @@ function UserDrawer({
           </PanelRow>
           {ai && (
             <PanelRow label={t("KI-Funktionen", "AI features")} hint={t("Nur ausgewählte Personen dürfen KI nutzen (Einstellungen → Instanz → KI).", "Only selected people may use AI (Settings → Instance → AI).")}>
-              <AiUserSwitch userId={u.id} name={u.name} allowed={ai.allowed} onChange={() => void load()} />
+              <AiUserSwitch userId={u.id} name={u.name} allowed={ai.allowed} onChange={load} />
             </PanelRow>
           )}
           {local?.totp && (
@@ -1800,7 +1894,7 @@ function UserDrawer({
                       t("Ausschalten", "Turn off"),
                     )
                   )
-                    void run({ action: "admin.twoFactorReset", userId: u.id }, t("Zwei-Faktor zurückgesetzt.", "Two-factor reset."));
+                    await run({ action: "admin.twoFactorReset", userId: u.id }, t("Zwei-Faktor zurückgesetzt.", "Two-factor reset."));
                 }}
               >
                 {t("Zurücksetzen", "Reset")}
@@ -1820,7 +1914,7 @@ function UserDrawer({
             </span>
           </PanelRow>
           {identities.length > 0 && (
-            <ul className="passkey-list [display:grid] gap-fixed-6 p-[0] [list-style:none] identity-list ux-identities" aria-label={t(`SSO-Konten von ${u.name}`, `SSO identities of ${u.name}`)}>
+            <ul className="passkey-list display-grid gap-fixed-6 p-[0] [list-style:none] identity-list ux-identities" aria-label={t(`SSO-Konten von ${u.name}`, `SSO identities of ${u.name}`)}>
               {identities.map((i) => (
                 <li key={i.id}>
                   <IdentificationCard size={18} aria-hidden />
@@ -1845,7 +1939,7 @@ function UserDrawer({
           </PanelRow>
         </details>
         {(limitsChanged || saveStatus.state !== "idle") && (
-          <div className="ux-save [position:sticky] bottom-[0] z-2 flex items-center justify-end gap-fixed-10 m-[theme(--spacing-fixed-6)_calc(-1_*_theme(--spacing-fixed-20))_calc(-1_*_theme(--spacing-fixed-6))] p-[theme(--spacing-fixed-10)_theme(--spacing-fixed-20)] [border-top:theme(--spacing-fixed-1)_solid_var(--border)] [background:var(--bg)]">
+          <div className="ux-save position-sticky bottom-[0] z-2 flex items-center justify-end gap-fixed-10 m-[theme(--spacing-fixed-6)_calc(-1*theme(--spacing-fixed-20))_calc(-1*theme(--spacing-fixed-6))] p-[theme(--spacing-fixed-10)_theme(--spacing-fixed-20)] [border-top:theme(--spacing-fixed-1)_solid_var(--border)] [background:var(--bg)]">
             <SaveState status={saveStatus} />
             <button className="button primary compact" disabled={!limitsChanged || saveStatus.state === "saving"}>
               {t("Grenzen speichern", "Save limits")}
@@ -1858,7 +1952,7 @@ function UserDrawer({
           label={u.disabled ? t("Konto entsperren", "Unblock account") : t("Konto sperren", "Block account")}
           hint={u.disabled ? t("Die Person kann sich wieder anmelden.", "The person can sign in again.") : t("Beendet alle Sitzungen, lässt sich rückgängig machen.", "Ends all sessions, can be undone.")}
         >
-          <button type="button" className="button compact" onClick={() => void act({ action: "admin.user", userId: u.id, disabled: !u.disabled })}>
+          <button type="button" className="button compact" onClick={() => act({ action: "admin.user", userId: u.id, disabled: !u.disabled })}>
             {u.disabled ? <LockOpen size={15} aria-hidden /> : <Prohibit size={15} aria-hidden />} {u.disabled ? t("Entsperren", "Unblock") : t("Sperren", "Block||account")}
           </button>
         </PanelRow>
@@ -1871,7 +1965,7 @@ function UserDrawer({
             className="button compact danger"
             disabled={!u.disabled}
             onClick={async () => {
-              const result = (await act({ action: "admin.deletePlan", userId: u.id })) as typeof plan;
+              const result = deletionPlan.safeParse(await act({ action: "admin.deletePlan", userId: u.id })).data;
               if (result) setPlan(result);
             }}
           >
@@ -1958,14 +2052,16 @@ const hostOf = (issuer: string) => {
 
 // Merging two accounts of one person (#101, modules/auth/account-merge.ts): pick the
 // other account and which one stays, see what moves, then merge.
+const mergePreview = z.object({ summary: z.record(z.string(), z.number()), notes: z.array(z.string()) });
+
 function MergeDialog({ user: u, users, onClose, onMerged }: { user: User; users: User[]; onClose: () => void; onMerged: () => void }) {
   const t = useT();
-  const { act, mutate, onError } = useAdminData();
+  const { mutate } = useAdmin();
+  const act = useUserAction();
   const [query, setQuery] = useState(""),
     [other, setOther] = useState<User | null>(null),
     // false: this account is merged into the other one (and deleted).
     [keepThis, setKeepThis] = useState(false),
-    [preview, setPreview] = useState<MergePreview | null>(null),
     [busy, setBusy] = useState(false);
   const needle = query.trim().toLocaleLowerCase();
   const candidates = users
@@ -1975,17 +2071,12 @@ function MergeDialog({ user: u, users, onClose, onMerged }: { user: User; users:
     .slice(0, 8);
   const source = other && (keepThis ? other : u),
     target = other && (keepThis ? u : other);
-  useEffect(() => {
-    setPreview(null);
-    if (!source || !target) return;
-    let stop = false;
-    mutate({ action: "admin.mergePlan", sourceId: source.id, targetId: target.id })
-      .then((p) => !stop && setPreview(p as MergePreview))
-      .catch((e) => !stop && onError((e as Error).message));
-    return () => {
-      stop = true;
-    };
-  }, [source?.id, target?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  const plan = usePanelQuery(
+    ["admin.mergePlan", source?.id, target?.id],
+    async () => mergePreview.parse(await mutate({ action: "admin.mergePlan", sourceId: source!.id, targetId: target!.id })),
+    !!source && !!target,
+  );
+  const preview = plan.isSuccess && !plan.isFetching ? plan.data : null;
   const s = preview?.summary;
   const line = (n: number | undefined, one: string, many: (k: number) => string) => (n ? (n === 1 ? one : many(n)) : null);
   const items = s
@@ -2005,7 +2096,7 @@ function MergeDialog({ user: u, users, onClose, onMerged }: { user: User; users:
     : [];
   return (
     <Modal sheet open onClose={() => !busy && onClose()} title={t(`${u.name} zusammenführen`, `Merge ${u.name}`)} className="merge-dialog" wide>
-      <div className="merge-accounts [display:grid] gap-fixed-12 min-w-[0]">
+      <div className="merge-accounts display-grid gap-fixed-12 min-w-[0]">
         {!other ? (
           <>
             <p className="muted">{t("Mit welchem Konto derselben Person?", "With which account of the same person?")}</p>
@@ -2013,12 +2104,12 @@ function MergeDialog({ user: u, users, onClose, onMerged }: { user: User; users:
               <MagnifyingGlass size={16} aria-hidden />
               <input type="search" autoFocus aria-label={t("Konto suchen", "Search account")} placeholder={t("Name oder E-Mail suchen …", "Search name or email …")} value={query} onChange={(e) => setQuery(e.target.value)} />
             </span>
-            <ul className="merge-candidates [display:grid] gap-fixed-4 m-[0] p-[0] [list-style:none]">
+            <ul className="merge-candidates display-grid gap-fixed-4 m-[0] p-[0] [list-style:none]">
               {candidates.map((x) => (
                 <li key={x.id}>
                   <button type="button" className="merge-candidate flex items-center gap-fixed-10 w-full p-[theme(--spacing-fixed-8)_theme(--spacing-fixed-10)] text-start" onClick={() => setOther(x)}>
                     <Avatar name={x.name} userId={x.id} />
-                    <span className="merge-candidate-text [display:grid] flex-[1] min-w-[0]">
+                    <span className="merge-candidate-text display-grid flex-1 min-w-[0]">
                       <strong>{x.name}</strong>
                       <small>{x.email}</small>
                     </span>
@@ -2030,13 +2121,13 @@ function MergeDialog({ user: u, users, onClose, onMerged }: { user: User; users:
           </>
         ) : (
           <>
-            <div className="merge-pair [display:grid] items-center gap-fixed-10">
+            <div className="merge-pair display-grid items-center gap-fixed-10">
               <div>
                 <small>{t("Wird übernommen und gelöscht", "Taken over and deleted")}</small>
                 <strong>{source!.name}</strong>
                 <span className="muted">{source!.email}</span>
               </div>
-              <button type="button" className="icon-button" aria-label={t("Richtung tauschen", "Swap direction")} title={t("Richtung tauschen", "Swap direction")} onClick={() => setKeepThis(!keepThis)}>
+              <button type="button" className="icon-button" aria-label={t("Richtung tauschen", "Swap direction")} title={t("Richtung tauschen", "Swap direction")} disabled={busy} onClick={() => setKeepThis(!keepThis)}>
                 <ArrowsLeftRight size={18} />
               </button>
               <div>
@@ -2045,7 +2136,11 @@ function MergeDialog({ user: u, users, onClose, onMerged }: { user: User; users:
                 <span className="muted">{target!.email}</span>
               </div>
             </div>
-            {!preview ? (
+            {plan.isError ? (
+              <p role="alert" className="error">
+                {userRequestError(plan.error, t)} <button type="button" className="button" onClick={() => plan.refetch()}>{t("Erneut versuchen", "Try again")}</button>
+              </p>
+            ) : !preview ? (
               <p className="muted">{t("Lädt …", "Loading …")}</p>
             ) : (
               <>

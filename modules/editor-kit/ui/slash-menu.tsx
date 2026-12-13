@@ -1,6 +1,7 @@
 "use client";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { useEffect, useId, useLayoutEffect, useRef, useState, type ComponentType } from "react";
+import { useSubscription } from "@/modules/ui/ui/effects";
 import { createPortal } from "react-dom";
 import { CaretLeft, CaretRight, ClockCounterClockwise } from "@phosphor-icons/react";
 import type { SlashCommand, SlashGroup, SlashSection } from "@/modules/editor-kit/slash-commands";
@@ -85,7 +86,7 @@ export function SlashMenu({
       ?.querySelector<HTMLElement>(`[data-index="${active}"]`)
       ?.scrollIntoView({ block: "nearest" });
   }, [active]);
-  useEffect(() => {
+  useSubscription(() => {
     const outside = (event: PointerEvent) => {
       if (!box.current?.contains(event.target as Node)) onClose();
     };
@@ -149,7 +150,7 @@ export function SlashMenu({
       el.removeEventListener("touchcancel", up);
     };
   }, []);
-  useEffect(() => {
+  useSubscription(() => {
     const vv = window.visualViewport;
     const again = () => {
       if (touching.current) deferred.current = true;
@@ -238,7 +239,7 @@ export function SlashMenu({
       )}
       {parent && (
         <div className="display-grid grid-cols-[auto_1.5rem_1fr] items-center gap-x-2 border-b border-b-border bg-surface px-2.5 pt-2 pb-1.5">
-          <button type="button" className="display-grid h-6 w-6 place-items-center rounded-control text-secondary-text hover:bg-hover hover:text-foreground focus-visible:bg-hover focus-visible:text-foreground" onClick={onBack} aria-label={t("Zurück zu allen Blöcken", "Back to all blocks")}>
+          <button type="button" className="display-grid size-6 place-items-center rounded-control text-secondary-text hover:bg-hover hover:text-foreground focus-visible:bg-hover focus-visible:text-foreground" onClick={onBack} aria-label={t("Zurück zu allen Blöcken", "Back to all blocks")}>
             <CaretLeft size={14} aria-hidden />
           </button>
           <span className="display-grid place-items-center text-secondary-text">
@@ -261,7 +262,7 @@ export function SlashMenu({
             return (
               <div key={section.group} role="group" aria-labelledby={parent ? undefined : headingId} className="[&+&]:mt-0.5 [&+&]:border-t [&+&]:border-t-border [&+&]:pt-0.5">
                 {!parent && (
-                  <div id={headingId} className="slash-menu-heading flex items-center gap-1.25 px-2 pt-2 pb-1 text-xs font-semibold tracking-[0.04em] text-muted-foreground uppercase" role="presentation">
+                  <div id={headingId} className="slash-menu-heading flex items-center gap-1.25 px-2 pt-2 pb-1 text-xs font-semibold tracking-label text-muted-foreground uppercase" role="presentation">
                     {section.group === "recent" && <ClockCounterClockwise size={12} aria-hidden />}
                     {groupLabel[section.group]}
                   </div>
@@ -283,7 +284,7 @@ export function SlashMenu({
                       onMouseMove={() => current !== active && onHover(current)}
                       onClick={() => onPick(current)}
                     >
-                      <span className="display-grid h-8.5 w-8.5 place-items-center rounded-[0.5rem] bg-surface text-secondary-text shadow-inset-border group-data-[active=true]:text-primary">
+                      <span className="display-grid size-8.5 place-items-center rounded-[0.5rem] bg-surface text-secondary-text shadow-inset-border group-data-[active=true]:text-primary">
                         <item.icon size={18} />
                       </span>
                       <div className="min-w-0">

@@ -4,17 +4,18 @@
 // editors show it in the reader's own format (their language – 12 or 24
 // hours – and zone). Where `onOpen` is set (the document editor) a click
 // or Enter on the selected chip opens its dialog (modules/documents/ui/date-chip-dialog.tsx).
+import { z } from "zod";
 import { Node } from "@tiptap/core";
 import { NodeSelection } from "@tiptap/pm/state";
 import type { Node as PMNode } from "@tiptap/pm/model";
 import { tr } from "@/modules/i18n/locale-tag";
-import { chipFromElement, chipIso, cleanDateChip, type DateChipValue } from "./date-chip";
+import { chipFromElement, chipIso, cleanDateChip } from "./date-chip";
 import { shownDateChip } from "./date-chip-show";
 import { addImeGuards, androidKeyboard } from "./ime-guard";
 
 export const DATE_CHIP = "dateChip";
 
-export const chipValue = (node: PMNode) => cleanDateChip(node.attrs as DateChipValue);
+export const chipValue = (node: PMNode) => cleanDateChip(node.attrs);
 const isoOf = (node: PMNode) => {
   const value = chipValue(node);
   return value ? chipIso(value) : "";
@@ -37,11 +38,11 @@ export const DateChip = Node.create<DateChipOptions>({
     };
   },
   // Before the other parse rules of <time> (none) and plain text.
-  parseHTML: () => [{ tag: "time[data-date-chip]", priority: 60, getAttrs: (el) => (chipFromElement(el as HTMLElement) ? null : false) }],
+  parseHTML: () => [{ tag: "time[data-date-chip]", priority: 60, getAttrs: (el) => (chipFromElement(el) ? null : false) }],
   renderHTML: ({ node }) => {
     const value = chipValue(node);
     const iso = value ? chipIso(value) : "";
-    return ["time", { "data-date-chip": "", datetime: iso, ...(value?.time ? { "data-zone": value.zone } : {}) }, iso || "​"];
+    return ["time", { "data-date-chip": "", datetime: iso, ...(!!value?.time && { "data-zone": value.zone }) }, iso || "​"];
   },
   renderText: ({ node }) => isoOf(node),
   // Its ISO text in textContent and textBetween (search, copies as text).
@@ -84,8 +85,8 @@ export const DateChip = Node.create<DateChipOptions>({
       render();
       dom.addEventListener("click", (event) => {
         const open = this.options.onOpen;
-        const pos = typeof getPos === "function" ? getPos() : undefined;
-        if (!open || !editor.isEditable || typeof pos !== "number") return;
+        const pos = z.util.getParsedType(getPos) === "function" ? getPos() : undefined;
+        if (!open || !editor.isEditable || pos == null) return;
         event.preventDefault();
         open(pos, dom);
       });

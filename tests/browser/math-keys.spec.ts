@@ -1,3 +1,4 @@
+import type { Editor } from "@tiptap/core";
 import { test, expect } from "@playwright/test";
 
 const lineStart = process.platform === "darwin" ? "Meta+ArrowLeft" : "Home";
@@ -119,9 +120,8 @@ test("Backspace and the arrow keys edit a formula block in place", async ({ page
   const editor = page.getByLabel("Dokumentinhalt", { exact: true });
   await editor.click();
   await page.evaluate(() => {
-    const el = document.querySelector(".ProseMirror") as HTMLElement & {
-      editor: { chain: () => { focus: () => { insertContent: (c: object) => { run: () => void } } } };
-    };
+    const el: (Element & { editor?: Editor }) | null = document.querySelector(".ProseMirror");
+    if (!el?.editor) throw new Error("Missing ProseMirror editor");
     el.editor
       .chain()
       .focus()

@@ -6,7 +6,7 @@
 // f′(t) = (3/2·t² − 1/6·t³)·e^(−1/3·t − 3/5), T(−4 | −e⁻⁴ ≈ −0,0183).
 // Exact where the algebra allows (rational and quadratic roots, e-powers,
 // logarithms), otherwise numeric and marked with "≈".
-import { fraction, parse, type Fraction, type MathNode } from "mathjs";
+import { fraction, isConstantNode, isFunctionNode, isOperatorNode, isParenthesisNode, isSymbolNode, parse, type Fraction, type MathNode } from "mathjs";
 import { decimalComma, localeTag, translate, type Locale } from "@/modules/i18n/i18n";
 import { MAX_INPUT, gcd, lcm, normalize, rationalRoots, realRoots, surd, surdLatex, surdText, superscript, type MathAction } from "./math-solve";
 
@@ -22,7 +22,6 @@ export type Ex =
   | { k: "*"; a: Ex[] }
   | { k: "^"; b: Ex; e: Ex }
   | { k: "f"; f: Fn; a: Ex };
-type Num = Extract<Ex, { k: "n" }>;
 
 const F0 = fraction(0);
 const F1 = fraction(1);
@@ -114,7 +113,6 @@ function pmul(a: P, b: P): P {
 const pscale = (a: P, c: Fraction) => trim(a.map((x) => x.mul(c)));
 const pder = (a: P) => trim(a.slice(1).map((x, i) => x.mul(i + 1)));
 const pint = (a: P): P => trim([F0, ...a.map((x, i) => x.div(i + 1))]);
-const pval = (a: P, x: number) => a.reduceRight((s, c) => s * x + c.valueOf(), 0);
 const pvalF = (a: P, x: Fraction) => a.reduceRight((s, c) => s.mul(x).add(c), F0);
 const mono = (c: Fraction, k: number): P => trim([...Array.from({ length: k }, () => F0), c]);
 function pdivmod(a: P, b: P): [P, P] {
@@ -151,7 +149,7 @@ function content(p: P): Fraction {
   return negative(q[q.length - 1]) ? c.neg() : c;
 }
 // d = lead · Π factorᵐ: linear factors from rational roots, the rest whole.
-function factorLinear(d: P): { lead: Fraction; factors: { p: P; m: number }[] } {
+function factorLinear(d: P) {
   const q = trim(d);
   const { roots, rest } = rationalRoots(q);
   const counts = new Map<string, { r: Fraction; m: number }>();
@@ -365,8 +363,10 @@ function trigValue(f: Fn, a: Ex): Ex | null {
     const sign = r.compare(1) >= 0 ? -1 : 1;
     const s = r.compare(1) >= 0 ? r.sub(1) : r; // [0, 1)
     const m = s.compare(HALF) > 0 ? F1.sub(s) : s; // [0, 1/2]
-    const table: Record<string, Ex> = { "0": ZERO, "1/6": num(HALF), "1/4": root(2, "1/2"), "1/3": root(3, "1/2"), "1/2": ONE };
-    const value = table[m.toFraction()];
+    const table = new Map<string, Ex>([
+      ["0", ZERO], ["1/6", num(HALF)], ["1/4", root(2, "1/2")], ["1/3", root(3, "1/2")], ["1/2", ONE],
+    ]);
+    const value = table.get(m.toFraction());
     return value ? (sign < 0 ? sMul([MINUS, value], "\u0000") : value) : null;
   };
   const s = sinOf(q),
@@ -465,8 +465,8 @@ function sMul(list: Ex[], v: string): Ex {
       if (pe.k === "n") {
         c = pe.v;
         factors = rest;
-      } else if (pe.k === "*") {
-        c = (pe.a[0] as Num).v;
+      } else if (pe.k === "*" && pe.a[0].k === "n") {
+        c = pe.a[0].v;
         factors = [pe.a[1], ...rest];
       } else factors = [pe, ...rest];
     }
@@ -477,7 +477,7 @@ function sMul(list: Ex[], v: string): Ex {
   return mul(...(c.equals(1) ? [] : [num(c)]), ...factors);
 }
 // Splits a term into its polynomial part and the rest: 3x·eˣ → 3x, [eˣ].
-function splitTerm(t: Ex, v: string, expand: boolean): { p: P; rest: Ex[] } {
+function splitTerm(t: Ex, v: string, expand: boolean) {
   const small = (f: Ex) =>
     expand && f.k === "^" && f.b.k === "+" && f.e.k === "n" && f.e.v.d === 1n && !negative(f.e.v) && f.e.v.n <= 4n && plainPoly(f.b, v) ? asPoly(f, v, 8) : null;
   const whole = plainPoly(t, v) ?? small(t);
@@ -502,8 +502,8 @@ function sAdd(list: Ex[], v: string): Ex {
     if (t.k === "*") {
       const sums = t.a.filter((f) => f.k === "+");
       const others = t.a.filter((f) => f.k !== "+");
-      if (sums.length === 1 && others.every((f) => monomial(f, v)) && (sums[0] as { a: Ex[] }).a.length <= 12)
-        return (sums[0] as { a: Ex[] }).a.forEach((term) => push(sMul([...others, term], v)));
+      if (sums.length === 1 && others.every((f) => monomial(f, v)) && sums[0].a.length <= 12)
+        return sums[0].a.forEach((term) => push(sMul([...others, term], v)));
     }
     flat.push(t);
   };
@@ -627,17 +627,21 @@ export function derivative(e: Ex, v: string): Ex {
 /* ---------- Writing ---------- */
 
 type Mode = "t" | "x";
-const SUP_LETTERS: Record<string, string> = {
-  a: "ᵃ", b: "ᵇ", c: "ᶜ", d: "ᵈ", e: "ᵉ", f: "ᶠ", g: "ᵍ", h: "ʰ", i: "ⁱ", j: "ʲ", k: "ᵏ", l: "ˡ", m: "ᵐ",
-  n: "ⁿ", o: "ᵒ", p: "ᵖ", r: "ʳ", s: "ˢ", t: "ᵗ", u: "ᵘ", v: "ᵛ", w: "ʷ", x: "ˣ", y: "ʸ", z: "ᶻ",
-};
+const SUP_PAIRS = [
+  ["a", "ᵃ"], ["b", "ᵇ"], ["c", "ᶜ"], ["d", "ᵈ"], ["e", "ᵉ"], ["f", "ᶠ"],
+  ["g", "ᵍ"], ["h", "ʰ"], ["i", "ⁱ"], ["j", "ʲ"], ["k", "ᵏ"], ["l", "ˡ"],
+  ["m", "ᵐ"], ["n", "ⁿ"], ["o", "ᵒ"], ["p", "ᵖ"], ["r", "ʳ"], ["s", "ˢ"],
+  ["t", "ᵗ"], ["u", "ᵘ"], ["v", "ᵛ"], ["w", "ʷ"], ["x", "ˣ"], ["y", "ʸ"],
+  ["z", "ᶻ"],
+] as const;
+const SUP_LETTERS = Object.fromEntries(SUP_PAIRS);
 const SUP_READ: Record<string, string> = Object.fromEntries([
   ...[..."⁰¹²³⁴⁵⁶⁷⁸⁹"].map((c, i) => [c, String(i)]),
   ["⁻", "-"],
   ["⁺", "+"],
   ["⁽", "("],
   ["⁾", ")"],
-  ...Object.entries(SUP_LETTERS).map(([l, s]) => [s, l]),
+  ...SUP_PAIRS.map(([l, s]) => [s, l]),
 ]);
 const SUB_READ: Record<string, string> = Object.fromEntries([...[..."₀₁₂₃₄₅₆₇₈₉"].map((c, i) => [c, String(i)]), ["₋", "-"], ["₊", "+"]]);
 const superMinus = (n: bigint) => (n < 0n ? "⁻" : "") + superscript(Number(n < 0n ? -n : n));
@@ -660,10 +664,12 @@ function topLevel(s: string, chars: RegExp) {
 // The exponent of e as superscript where that reads well: e⁻⁴, eˣ, e⁻²ˣ.
 function supExponent(a: Ex): string | null {
   if (a.k === "n" && a.v.d === 1n) return superMinus(negative(a.v) ? -a.v.n : a.v.n);
-  if (a.k === "v" && SUP_LETTERS[a.name]) return SUP_LETTERS[a.name];
-  if (a.k === "*" && a.a.length === 2 && a.a[0].k === "n" && a.a[0].v.d === 1n && a.a[0].v.n < 100n && a.a[1].k === "v" && SUP_LETTERS[a.a[1].name]) {
+  if (a.k === "v") return SUP_LETTERS[a.name] ?? null;
+  if (a.k === "*" && a.a.length === 2 && a.a[0].k === "n" && a.a[0].v.d === 1n && a.a[0].v.n < 100n && a.a[1].k === "v") {
+    const letter = SUP_LETTERS[a.a[1].name];
+    if (!letter) return null;
     const c = a.a[0].v;
-    return (negative(c) ? "⁻" : "") + (c.n === 1n ? "" : superscript(Number(c.n))) + SUP_LETTERS[a.a[1].name];
+    return (negative(c) ? "⁻" : "") + (c.n === 1n ? "" : superscript(Number(c.n))) + letter;
   }
   return null;
 }
@@ -721,9 +727,10 @@ function showProduct(e: Ex, m: Mode, L: Locale): string {
   // −(x + 1) instead of (−x − 1).
   let sign = minus;
   const flip = top.findIndex((f) => f.k === "+" && f.a.every((t) => signed(t)[0]));
-  if (c.equals(1) && flip >= 0) {
+  const sum = top[flip];
+  if (c.equals(1) && sum?.k === "+") {
     sign = sign ? "" : m === "t" ? "−" : "-";
-    top[flip] = { k: "+", a: (top[flip] as { a: Ex[] }).a.map((t) => signed(t)[1]) };
+    top[flip] = { k: "+", a: sum.a.map((t) => signed(t)[1]) };
   }
   // π/2 rather than 1/2·π
   const piOnly = top.length > 0 && top.every((f) => f.k === "v" && f.name === "pi") && c.d !== 1n;
@@ -810,59 +817,53 @@ function prepare(text: string) {
     .replace(/\|([^|]+)\|/g, "abs($1)")
     .replace(/(\d)\s*e(?![a-zA-Z])/g, "$1*e");
 }
-function toEx(node: MathNode, ctx: { v: string | null }): Ex {
-  const n = node as unknown as { type: string; value?: unknown; name?: string; content?: MathNode; fn?: unknown; args?: MathNode[] };
-  switch (n.type) {
-    case "ConstantNode": {
-      if (typeof n.value !== "number" || !Number.isFinite(n.value)) throw new Error("constant");
-      return num(fraction(n.value));
-    }
-    case "SymbolNode": {
-      const name = n.name!;
-      if (name === "e") return fn("exp", ONE);
-      if (name === "pi") return V("pi");
-      if (!/^[a-zA-Z]$/.test(name)) throw new Error(name);
-      if (ctx.v === null) ctx.v = name;
-      if (name !== ctx.v) throw new Error("two variables");
-      return V(name);
-    }
-    case "ParenthesisNode":
-      return toEx(n.content!, ctx);
-    case "OperatorNode": {
-      const op = n.fn as string;
-      const args = n.args!;
-      if (op === "unaryMinus") return neg(toEx(args[0], ctx));
-      if (op === "unaryPlus") return toEx(args[0], ctx);
-      if (op === "pow") {
-        const base = args[0] as unknown as { type: string; name?: string };
-        const exponent = toEx(args[1], ctx);
-        if (base.type === "SymbolNode" && base.name === "e") return fn("exp", exponent);
-        return pow(toEx(args[0], ctx), exponent);
-      }
-      const [a, b] = args.map((x) => toEx(x, ctx));
-      if (op === "add") return add(a, b);
-      if (op === "subtract") return sub(a, b);
-      if (op === "multiply") return mul(a, b);
-      if (op === "divide") return mul(a, inv(b));
-      throw new Error(op);
-    }
-    case "FunctionNode": {
-      const name = (n.fn as { name?: string })?.name || "";
-      const args = n.args!;
-      if (args.length !== 1) throw new Error(name);
-      const a = toEx(args[0], ctx);
-      if (name === "sqrt") return pow(a, num(HALF));
-      if (name === "exp") return fn("exp", a);
-      if (name === "log") return fn("ln", a);
-      if (name === "log10") return mul(fn("ln", a), inv(fn("ln", int(10))));
-      if (name === "sin" || name === "cos" || name === "tan" || name === "abs") return fn(name, a);
-      // x(x + 1): a product.
-      if (/^[a-zA-Z]$/.test(name) && name !== "e") return mul(toEx({ type: "SymbolNode", name } as unknown as MathNode, ctx), a);
-      throw new Error(name);
-    }
-    default:
-      throw new Error(n.type);
+function symbolEx(name: string, ctx: { v: string | null }): Ex {
+  if (name === "e") return fn("exp", ONE);
+  if (name === "pi") return V("pi");
+  if (!/^[a-zA-Z]$/.test(name)) throw new Error(name);
+  if (ctx.v === null) ctx.v = name;
+  if (name !== ctx.v) throw new Error("two variables");
+  return V(name);
+}
+function toEx(n: MathNode, ctx: { v: string | null }): Ex {
+  if (isConstantNode(n)) {
+    if (!Number.isFinite(n.value)) throw new Error("constant");
+    return num(fraction(n.value));
   }
+  if (isSymbolNode(n)) return symbolEx(n.name, ctx);
+  if (isParenthesisNode(n)) return toEx(n.content, ctx);
+  if (isOperatorNode(n)) {
+    const { fn: op, args } = n;
+    if (op === "unaryMinus") return neg(toEx(args[0], ctx));
+    if (op === "unaryPlus") return toEx(args[0], ctx);
+    if (op === "pow") {
+      const base = args[0];
+      const exponent = toEx(args[1], ctx);
+      if (isSymbolNode(base) && base.name === "e") return fn("exp", exponent);
+      return pow(toEx(base, ctx), exponent);
+    }
+    const [a, b] = args.map((x) => toEx(x, ctx));
+    if (op === "add") return add(a, b);
+    if (op === "subtract") return sub(a, b);
+    if (op === "multiply") return mul(a, b);
+    if (op === "divide") return mul(a, inv(b));
+    throw new Error(op);
+  }
+  if (isFunctionNode(n)) {
+    const name = n.fn?.name || "";
+    const { args } = n;
+    if (args.length !== 1) throw new Error(name);
+    const a = toEx(args[0], ctx);
+    if (name === "sqrt") return pow(a, num(HALF));
+    if (name === "exp") return fn("exp", a);
+    if (name === "log") return fn("ln", a);
+    if (name === "log10") return mul(fn("ln", a), inv(fn("ln", int(10))));
+    if (name === "sin" || name === "cos" || name === "tan" || name === "abs") return fn(name, a);
+    // x(x + 1): a product.
+    if (/^[a-zA-Z]$/.test(name) && name !== "e") return mul(symbolEx(name, ctx), a);
+    throw new Error(name);
+  }
+  throw new Error(n.type);
 }
 // An expression in one variable (`variable`, or the one letter it uses).
 export function readExpression(text: string, locale: Locale, variable: string | null = null): { ex: Ex; variable: string } | null {
@@ -1213,7 +1214,8 @@ function searchWindow(e: Ex, v: string): { lo: number; hi: number; periodic: boo
 }
 // Zeros of e: exact for products of polynomials, powers, e-functions and
 // logarithms, A·e^(ax+b) + B; otherwise numeric in the search window.
-function exactZeros(e: Ex, v: string, L: Locale): { roots: Val[]; complete: boolean } {
+type ZeroResult = { roots: Val[]; complete: boolean };
+function exactZeros(e: Ex, v: string, L: Locale): ZeroResult {
   if (!has(e, v)) return { roots: [], complete: !isZero(e) };
   const factors = e.k === "*" ? e.a : [e];
   const roots: Val[] = [];
@@ -1271,7 +1273,7 @@ function exactZeros(e: Ex, v: string, L: Locale): { roots: Val[]; complete: bool
   }
   return { roots: dedupe(roots), complete };
 }
-function zeros(e: Ex, v: string, L: Locale): { roots: Val[]; complete: boolean; window: ReturnType<typeof searchWindow> | null } {
+function zeros(e: Ex, v: string, L: Locale): ZeroResult & { window: ReturnType<typeof searchWindow> | null } {
   // A constant has no zeros worth naming (0 itself: no sign change either).
   if (!has(e, v)) return { roots: [], complete: true, window: null };
   const exact = exactZeros(e, v, L);
@@ -1345,9 +1347,9 @@ function growth(e: Ex, v: string): G | null {
     }
     case "+": {
       const gs = e.a.map((t) => growth(t, v));
-      if (gs.some((g) => !g)) return null;
-      const live = (gs as G[]).filter((g) => !g.osc && !g.z);
-      const osc = (gs as G[]).some((g) => g.osc);
+      if (!gs.every((g) => g !== null)) return null;
+      const live = gs.filter((g) => !g.osc && !g.z);
+      const osc = gs.some((g) => g.osc);
       if (!live.length) return osc ? null : G_ZERO;
       const best = live.reduce((a, b) => (dominance(b, a) > 0 ? b : a));
       if (osc && grows(best) <= 0) return null;
@@ -1424,7 +1426,7 @@ function limitFromGrowth(g: G | null, L: Locale): Lim | null {
   return Number.isFinite(value.x) ? { value, approx: false } : null;
 }
 // The limit along a sequence of points (x = 10ᵏ, or a ± 10⁻ᵏ).
-function numericLimit(sample: (k: number) => number, L: Locale): Lim | null {
+function numericLimit(sample: (k: number) => number): Lim | null {
   const ys = Array.from({ length: 8 }, (_, i) => sample(i + 1));
   const last = ys.slice(-4);
   if (last.some((y) => !Number.isFinite(y))) {
@@ -1446,7 +1448,7 @@ function limitInfinity(e: Ex, v: string, dir: 1 | -1, L: Locale): Lim | null {
   const exact = limitFromGrowth(growth(g, v), L);
   if (exact) return exact;
   const f = compileEx(e, v);
-  return numericLimit((k) => f(dir * Math.pow(10, k)), L);
+  return numericLimit((k) => f(dir * Math.pow(10, k)));
 }
 // One-sided limit at a (side +1: from the right).
 function limitAt(e: Ex, v: string, a: Val, side: 1 | -1, L: Locale): Lim | null {
@@ -1475,7 +1477,7 @@ function limitAt(e: Ex, v: string, a: Val, side: 1 | -1, L: Locale): Lim | null 
     const exact = limitFromGrowth(growth(shifted, v), L);
     if (exact) return exact;
   }
-  return numericLimit((k) => f(a.x + side * Math.pow(10, -k - 1)), L);
+  return numericLimit((k) => f(a.x + side * Math.pow(10, -k - 1)));
 }
 function limText(l: Lim | null, L: Locale, m: Mode = "t"): string | null {
   if (!l) return null;
@@ -1554,7 +1556,7 @@ function integrateRaw(e: Ex, v: string): Ex | null {
   if (!has(e, v)) return mul(e, V(v));
   if (e.k === "+") {
     const parts = e.a.map((t) => integrateRaw(t, v));
-    return parts.every(Boolean) ? add(...(parts as Ex[])) : null;
+    return parts.every((part) => part !== null) ? add(...parts) : null;
   }
   const p = asPoly(e, v, 12);
   if (p) return polyEx(pint(p), v);
@@ -1607,11 +1609,11 @@ function integrateFactors(fs: Ex[], v: string): Ex | null {
   }
   // P·ln(ax + b): by parts, Q = ∫P.
   if (fs.length >= 2) {
-    const logs = fs.filter((f) => f.k === "f" && f.f === "ln" && linear(f.a.k === "f" && f.a.f === "abs" ? f.a.a : f.a, v));
+    const logs = fs.filter((f) => f.k === "f").filter((f) => f.f === "ln" && linear(f.a.k === "f" && f.a.f === "abs" ? f.a.a : f.a, v));
     if (logs.length === 1) {
       const rest = fs.filter((f) => f !== logs[0]);
       const p = asPoly(rest.length === 1 ? rest[0] : mul(...rest), v, 12);
-      const g = logs[0] as { a: Ex };
+      const g = logs[0];
       const u = g.a.k === "f" && g.a.f === "abs" ? g.a.a : g.a;
       if (p) {
         const Q = pint(p);
@@ -1707,14 +1709,10 @@ function analyze(def: FunctionDef, L: Locale): Analysis {
   if (known) return known;
   const v = def.variable;
   const memo = <T>(make: () => T) => {
-    let value: T | undefined;
-    let done = false;
+    let cached: { value: T } | undefined;
     return () => {
-      if (!done) {
-        value = make();
-        done = true;
-      }
-      return value as T;
+      cached ??= { value: make() };
+      return cached.value;
     };
   };
   const d1 = memo(() => derivative(def.ex, v));
@@ -1724,7 +1722,7 @@ function analyze(def: FunctionDef, L: Locale): Analysis {
   const f = compileEx(def.ex, v);
   const brk = memo(() => breaks(def.ex, v, L));
   // Signs of g between its zeros and the breaks, where f is defined.
-  const intervals = (g: Ex, gf: (x: number) => number): { list: Interval[]; roots: Val[] } => {
+  const intervals = (g: Ex, gf: (x: number) => number) => {
     const roots = zeros(g, v, L).roots;
     const marks = dedupe([...roots, ...brk()]);
     const list: Interval[] = [];
@@ -2034,7 +2032,7 @@ function definitionActions(def: FunctionDef, L: Locale): MathAction[] {
   safely(() => {
     const infl = a.points().filter((p) => p.kind === "inflection" && (p.x.exact || p.x.qs));
     if (!infl.length || infl.length > 2) return;
-    const lines = infl.map((p) => tangentLine(a, p.x, L)).filter(Boolean) as { text: string; latex: string }[];
+    const lines = infl.map((p) => tangentLine(a, p.x, L)).filter((line) => line !== null);
     if (lines.length !== infl.length) return;
     const t = v === "t" ? "w" : "t";
     const eq = (s: string) => (s.startsWith("≈") || s.startsWith("\\approx") ? ` ${s}` : ` = ${s}`);
@@ -2051,7 +2049,7 @@ function asymptotes(a: Analysis, L: Locale): string {
   const ex = a.def.ex;
   const parts: string[] = [];
   const vertical = a.breaks().filter((b) => {
-    const sides = [-1, 1].map((s) => (Number.isFinite(a.f(b.x + s * 1e-9 * (1 + Math.abs(b.x)))) ? limitAt(ex, v, b, s as 1 | -1, L) : null));
+    const sides = ([-1, 1] as const).map((s) => (Number.isFinite(a.f(b.x + s * 1e-9 * (1 + Math.abs(b.x)))) ? limitAt(ex, v, b, s, L) : null));
     return sides.some((l) => l && "inf" in l);
   });
   const eq = (b: Val) => (b.exact ? `${v} = ${valText(b, L)}` : `${v} ${valText(b, L)}`);
@@ -2149,7 +2147,7 @@ function limitTarget(raw: string, L: Locale): { inf: 1 | -1 } | { at: Val; side:
   const at = readValue(side ? s.slice(0, -1) : s, L);
   return at ? { at, side } : null;
 }
-function limitValue(ex: Ex, v: string, target: NonNullable<ReturnType<typeof limitTarget>>, L: Locale): { text: string; latex: string } {
+function limitValue(ex: Ex, v: string, target: NonNullable<ReturnType<typeof limitTarget>>, L: Locale) {
   const say = translate(L);
   const out = (l: Lim | null) => {
     const t = limText(l, L);

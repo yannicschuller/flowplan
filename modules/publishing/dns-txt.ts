@@ -1,5 +1,6 @@
 // TXT lookups for verifying custom domains (modules/publishing/custom-domains.ts), behind a
 // small wrapper so tests can answer without a network.
+import { z } from "zod";
 import { resolveTxt } from "node:dns/promises";
 import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
@@ -21,8 +22,10 @@ function e2eAnswers(name: string): string[][] | null {
   if (!e2eBuild || process.env.FLOWPLAN_E2E_DEMO !== "1" || !process.env.FLOWPLAN_DATA_DIR) return null;
   const file = resolve(/* turbopackIgnore: true */ `${process.env.FLOWPLAN_DATA_DIR}.dns.json`);
   try {
-    const answers = existsSync(file) ? (JSON.parse(readFileSync(file, "utf8")) as Record<string, string[][]>) : {};
-    return answers[name] ?? [];
+    if (!existsSync(file)) return [];
+    const answers: unknown = JSON.parse(readFileSync(file, "utf8"));
+    if (!z.util.isObject(answers)) return [];
+    return z.array(z.array(z.string())).parse(answers[name] ?? []);
   } catch {
     return [];
   }
@@ -36,7 +39,7 @@ export async function txtRecords(name: string): Promise<string[]> {
   try {
     return (await current(name)).map((chunks) => chunks.join(""));
   } catch (error) {
-    const code = (error as NodeJS.ErrnoException).code;
+    const code = z.util.isObject(error) ? error.code : undefined;
     if (code === "ENOTFOUND" || code === "ENODATA" || code === "NXDOMAIN") return [];
     throw error;
   }

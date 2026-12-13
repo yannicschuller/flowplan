@@ -9,6 +9,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { crc32, createDeflate } from "node:zlib";
 import type { Identity } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 
 const dir = mkdtempSync(join(tmpdir(), "flowplan-placeholders-"));
 process.env.FLOWPLAN_DATA_DIR = dir;
@@ -189,10 +190,10 @@ test("hashes match the reference implementation and decode to a picture", () => 
 
 // ---- storage, access and computing later ----
 
-async function account(name: string) {
+async function account(name: string): Promise<Identity> {
   const uid = id();
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${name}@example.test`);
-  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" } as Identity;
+  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" };
 }
 const owner = await account("owner"),
   viewer = await account("viewer"),
@@ -202,7 +203,7 @@ await run("INSERT INTO members VALUES(?,?,?)", wid, viewer.id, "viewer");
 await createWorkspace(stranger.id, "Elsewhere");
 const space = (await bootstrap(owner, wid)).spaces[0].id;
 const newPage = async (title: string, kind = "document", spaceId = space) =>
-  ((await command(owner, { action: "page.create", workspaceId: wid, spaceId, title, kind })) as { id: string }).id;
+  createdResult(await command(owner, { action: "page.create", workspaceId: wid, spaceId, title, kind })).id;
 const pageId = await newPage("Fotos");
 mkdirSync(join(dir, "uploads"), { recursive: true });
 /** A file as earlier versions stored it: no placeholder yet. */
@@ -261,7 +262,7 @@ test("placeholders follow the access rules of the file", async () => {
   // No member of the workspace: nothing, as for a file that does not exist.
   assert.deepEqual(await P.placeholdersFor(stranger, [fid, id()]), {});
   // A private space of the owner.
-  const privateSpace = ((await command(owner, { action: "space.create", workspaceId: wid, name: "Privat", private: true })) as { id: string }).id;
+  const privateSpace = createdResult(await command(owner, { action: "space.create", workspaceId: wid, name: "Privat", private: true })).id;
   const privatePage = await newPage("Mein", "document", privateSpace);
   const mine = await storedFile(privatePage, "mine.png");
   assert.ok((await P.placeholdersFor(owner, [mine]))[mine]);
@@ -279,7 +280,7 @@ test("placeholders follow the access rules of the file", async () => {
     views: (await database(db)).views,
   });
   const attachment = await storedFile(db, "salary.png");
-  const row = ((await command(owner, { action: "row.create", pageId: db, cells: { title: "Private", att: [`/api/files/${attachment}`] } })) as { id: string }).id;
+  const row = createdResult(await command(owner, { action: "row.create", pageId: db, cells: { title: "Private", att: [`/api/files/${attachment}`] } })).id;
   await command(owner, { action: "row.access", pageId: db, rowId: row, access: "private", grants: [] });
   assert.ok((await P.placeholdersFor(owner, [attachment]))[attachment]);
   assert.deepEqual(await P.placeholdersFor(viewer, [attachment]), {});
@@ -294,7 +295,7 @@ test("placeholders follow the access rules of the file", async () => {
 });
 
 test("files of end-to-end encrypted spaces are never looked into", async () => {
-  const sealed = ((await command(owner, { action: "space.create", workspaceId: wid, name: "Tresor" })) as { id: string }).id;
+  const sealed = createdResult(await command(owner, { action: "space.create", workspaceId: wid, name: "Tresor" })).id;
   await run("UPDATE spaces SET encrypted=1,key_version=1 WHERE id=?", sealed);
   const vault = id();
   await run("INSERT INTO pages(id,workspace_id,space_id,title,kind,created_by) VALUES(?,?,?,?,?,?)", vault, wid, sealed, "Tresor", "document", owner.id);

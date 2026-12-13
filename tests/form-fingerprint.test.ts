@@ -12,6 +12,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createHash, randomUUID } from "node:crypto";
 import type { Identity } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-form-fingerprint-"));
 process.env.APP_URL = "https://flowplan.example.test";
@@ -30,13 +31,13 @@ const route = await import("../app/api/forms/[token]/handler");
 const sha = (value: string) => createHash("sha256").update(value).digest("hex");
 const uid = id();
 await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, "Fp", "fp@example.test");
-const owner = { id: uid, name: "Fp", email: "fp@example.test", groups: [], isAdmin: false, disabled: 0, created_at: "" } as unknown as Identity;
+const owner: Identity = { id: uid, name: "Fp", email: "fp@example.test", groups: [], isAdmin: false, disabled: 0, created_at: "" };
 const wid = await createWorkspace(owner.id, "Fingerprints");
 const sid = (await bootstrap(owner, wid)).spaces[0].id;
-const act = async (body: Record<string, unknown>): Promise<any> => await command(owner, body);
+const act = async <Input extends { action: string }>(body: Input): Promise<any> => await command(owner, body);
 
-async function newForm(title: string, config: Record<string, unknown> = {}) {
-  const pageId = (await act({ action: "page.create", workspaceId: wid, spaceId: sid, kind: "database", title })).id as string;
+async function newForm(title: string, config: Partial<ReturnType<typeof formConfigSchema.parse>> = {}) {
+  const pageId = createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: sid, kind: "database", title })).id;
   await database(pageId);
   // Generous limits of #847, so only the limits of this file count.
   await act({ action: "form.update", pageId, enabled: true, internal: false, anonymous: true, config: formConfigSchema.parse({ answerLimits: { perSender: 100, perHour: 1000 }, ...config }) });

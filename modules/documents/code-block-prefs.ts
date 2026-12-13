@@ -10,7 +10,7 @@ let cached: boolean | null = null;
 export function lineNumbersByDefault(): boolean {
   if (cached !== null) return cached;
   try {
-    cached = typeof localStorage !== "undefined" && localStorage.getItem(KEY) === "true";
+    cached = globalThis.localStorage?.getItem(KEY) === "true";
   } catch {
     cached = false;
   }
@@ -31,10 +31,10 @@ export function onLineNumbersDefault(listener: () => void) {
     cached = null;
     listener();
   };
-  if (typeof window !== "undefined") window.addEventListener("storage", storage);
+  globalThis.window?.addEventListener("storage", storage);
   return () => {
     listeners.delete(listener);
-    if (typeof window !== "undefined") window.removeEventListener("storage", storage);
+    globalThis.window?.removeEventListener("storage", storage);
   };
 }
 export function useLineNumbersByDefault(): boolean {

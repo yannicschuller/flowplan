@@ -26,14 +26,14 @@ const sources = [...files("modules"), ...files("app")].map((path) => ({ path, te
 const components = sources.filter((s) => /^modules\/[^/]+\/ui\//.test(s.path)).map((s) => s.text).join("\n");
 
 // The files that draw each tabbed section.
-const OWN_FILES: Record<string, string[]> = {
+const OWN_FILES = new Map(Object.entries({
   general: ["modules/settings/ui/admin/general.tsx", "modules/settings/ui/admin/modules-default.tsx", "modules/settings/ui/admin/starter-content.tsx", "modules/settings/ui/admin/toolbar-layout-default.tsx", "modules/settings/ui/admin/calls-media.tsx", "modules/settings/ui/admin/settings-file.tsx"],
   ai: ["modules/ai/ui/ai-settings.tsx", "modules/settings/ui/admin/ai-quotas.tsx", "modules/settings/ui/admin/ai-statistics.tsx"],
   threats: ["modules/settings/ui/admin/security-center.tsx"],
   storage: ["modules/settings/ui/admin/storage.tsx", "modules/settings/ui/admin/sftp-backup.tsx", "modules/settings/ui/admin/instance-move.tsx", "modules/admin/ui/admin-storage.tsx", "modules/settings/ui/previews.tsx"],
   notifications: ["modules/settings/ui/user/notifications.tsx", "modules/notifications/ui/notification-settings.tsx", "modules/notifications/ui/notification-sound-settings.tsx", "modules/notifications/ui/messenger-settings.tsx", "modules/notifications/ui/weekly-digest-settings.tsx", "modules/notifications/ui/push-settings.tsx", "modules/scheduling/ui/freebusy-setting.tsx"],
   appearance: ["modules/settings/ui/user/appearance.tsx", "modules/settings/ui/user/sidebar-tools-settings.tsx", "modules/settings/ui/user/toolbar-layout-editor.tsx"],
-};
+}));
 
 test("every tabbed section exists, its tab ids are unique and no tab id is a card of it", () => {
   for (const def of defs) {
@@ -45,7 +45,9 @@ test("every tabbed section exists, its tab ids are unique and no tab id is a car
     for (const id of ids) assert.ok(!anchors.includes(id), `${def.section}: tab id ${id} is also a card`);
     // No card of the section has a tab's id (the settings shell would
     // scroll to it): no id="<tab>" / anchor="<tab>" in its components.
-    const own = OWN_FILES[def.section].map((f) => readFileSync(f, "utf8")).join("\n");
+    const files = OWN_FILES.get(def.section);
+    if (!files) throw new Error(`Missing source files for ${def.section}`);
+    const own = files.map((f) => readFileSync(f, "utf8")).join("\n");
     for (const id of ids) assert.ok(!new RegExp(`(?:id|anchor)="${id}"`).test(own), `${def.section}: tab id ${id} is an element id`);
   }
 });

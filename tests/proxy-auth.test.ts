@@ -47,7 +47,7 @@ const person = (user: string, extra: Record<string, string> = {}) => ({ YNH_USER
 async function signIn(headers: Headers) {
   const step = await proxySignInStep(headers);
   assert.equal(step.kind, "signin");
-  return (step as { token: string }).token;
+  return step.token;
 }
 const sessionRow = (token: string) => one<{ user_id: string; proxy_user: string | null; groups_json: string }>("SELECT user_id,proxy_user,groups_json FROM sessions WHERE token=?", hash(token));
 const accountsNamed = async (name: string) => Number((await one<{ n: number }>("SELECT COUNT(*) n FROM users WHERE lower(name)=lower(?)", name))?.n || 0);
@@ -163,7 +163,7 @@ test("a proxy session ends when the header names someone else or nobody", async 
   const step = await proxySignInStep(request(person("grace"), { cookie: first }));
   assert.equal(step.kind, "signin");
   assert.equal(await sessionRow(first), undefined);
-  const second = (step as { token: string }).token;
+  const second = step.token;
   assert.equal((await sessionRow(second))?.proxy_user, "grace");
   // Signed out at the portal: the header is gone.
   assert.deepEqual(await proxySignInStep(request({}, { cookie: second })), { kind: "end" });
@@ -250,15 +250,15 @@ test("trusted proxies: addresses, networks, IPv4 in IPv6; the warning beyond thi
 
 test("the stamp writes the connection's address and overwrites what a client sent", () => {
   assert.match(peerHeader, /^x-flowplan-peer-[0-9a-f]{24}$/);
-  const forged = { headers: { [peerHeader]: "127.0.0.1", host: "x" } as Record<string, string | undefined>, socket: { remoteAddress: "203.0.113.7" } };
+  const forged = { headers: { [peerHeader]: "127.0.0.1", host: "x" }, socket: { remoteAddress: "203.0.113.7" } };
   new FakeServer().emit("request", forged);
   assert.equal(forged.headers[peerHeader], "203.0.113.7");
   // No address (a closed socket): no stamp, so the peer is unknown.
-  const closed = { headers: { [peerHeader]: "127.0.0.1" } as Record<string, string | undefined>, socket: null };
+  const closed = { headers: { [peerHeader]: "127.0.0.1" }, socket: null };
   new FakeServer().emit("request", closed);
   assert.equal(closed.headers[peerHeader], undefined);
   // Other events pass untouched; a second install keeps the first name.
-  const other = { headers: { [peerHeader]: "127.0.0.1" } as Record<string, string | undefined> };
+  const other = { headers: { [peerHeader]: "127.0.0.1" } };
   new FakeServer().emit("connection", other);
   assert.equal(other.headers[peerHeader], "127.0.0.1");
   assert.equal(config.installPeerStamp(class {}), peerHeader);

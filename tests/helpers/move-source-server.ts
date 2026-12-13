@@ -7,7 +7,7 @@ import { createServer } from "node:http";
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { AddressInfo } from "node:net";
+import { tcpAddress } from "./tcp-address";
 
 const dir = mkdtempSync(join(tmpdir(), "flowplan-move-source-"));
 process.env.FLOWPLAN_DATA_DIR = dir;
@@ -47,6 +47,6 @@ const server = createServer(async (req, res) => {
   res.end();
 });
 server.listen(0, "127.0.0.1", () => {
-  process.stdout.write(`${JSON.stringify({ url: `http://127.0.0.1:${(server.address() as AddressInfo).port}`, token, pageId, fileId })}\n`);
+  process.stdout.write(`${JSON.stringify({ url: `http://127.0.0.1:${tcpAddress(server.address()).port}`, token, pageId, fileId })}\n`);
 });
 process.on("SIGTERM", () => server.close(() => process.exit(0)));

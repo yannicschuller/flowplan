@@ -22,6 +22,11 @@ export type ApprovalDevice = { id: string; platform: string; lastSeenAt: number;
 type AccessRow = { id: string; access?: string; created_by?: string | null };
 export type DigestTask = { text: string; due: string | null; pageId: string; title: string };
 
+type CompleteTask = { action: "task.complete"; pageId: string; done: true } & (
+  | { source: "row"; rowId: string }
+  | { source: "doc"; rowId: string | null; index: number; key: string }
+);
+
 export type NotificationHooks = {
   chat: {
     // Whether a notification's chat link still leads to a message the person may read.
@@ -30,7 +35,7 @@ export type NotificationHooks = {
     ringStillOn(userId: string, link: string): Promise<boolean>;
     ringPushData(link: string | null, actor: string | null): Promise<RingPush | null>;
     // The chat's messages sent later and its reminders; true when something went out.
-    dueRound(now: number): Promise<unknown>;
+    dueRound(now: number): Promise<number>;
   };
   calls: {
     // A ring's one-time answer ticket for one installation.
@@ -38,14 +43,14 @@ export type NotificationHooks = {
   };
   scheduling: {
     // Reminders of scheduled meetings, minutes pages of a series.
-    dueRound(now: number): Promise<unknown>;
+    dueRound(now: number): Promise<number>;
   };
   mobile: {
     widgetPushWaiting(now: number): Promise<boolean>;
-    flushWidgetPushes(send: RelaySender, now: number): Promise<unknown>;
-    flushLiveActivities(send: RelaySender, now: number): Promise<unknown>;
+    flushWidgetPushes(send: RelaySender, now: number): Promise<number>;
+    flushLiveActivities(send: RelaySender, now: number): Promise<void>;
     // The buttons "Done" of a notification run the widget's action.
-    widgetAction(user: Identity, input: unknown): Promise<Record<string, unknown>>;
+    widgetAction(user: Identity, input: CompleteTask): Promise<object>;
   };
   workflows: {
     decideApprovalOnDevice(
@@ -76,7 +81,7 @@ export type NotificationHooks = {
   };
 };
 
-const holder = globalThis as unknown as { flowplanNotificationHooks?: { hooks: NotificationHooks } };
+const holder: typeof globalThis & { flowplanNotificationHooks?: { hooks: NotificationHooks } } = globalThis;
 
 export function registerNotificationHooks(hooks: NotificationHooks): void {
   holder.flowplanNotificationHooks = { hooks };

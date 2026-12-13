@@ -46,7 +46,7 @@ const note = (
   fill,
   fontSize: 16,
 });
-const shape = (
+const diagramNode = (
   id: string,
   x: number,
   y: number,
@@ -110,11 +110,11 @@ export function templateItems(kind: WhiteboardTemplate): Draft[] {
       ];
     case "mindmap":
       return [
-        shape("c", 0, 0, 220, 110, "Zentrales Thema", "ellipse", "#e5dbff"),
-        shape("a", -380, -220, 180, 80, "Idee", "rounded", "#dbe4ff"),
-        shape("b", 420, -220, 180, 80, "Idee", "rounded", "#d3f9d8"),
-        shape("d", -380, 250, 180, 80, "Idee", "rounded", "#fff3bf"),
-        shape("e", 420, 250, 180, 80, "Idee", "rounded", "#ffe3e3"),
+        diagramNode("c", 0, 0, 220, 110, "Zentrales Thema", "ellipse", "#e5dbff"),
+        diagramNode("a", -380, -220, 180, 80, "Idee", "rounded", "#dbe4ff"),
+        diagramNode("b", 420, -220, 180, 80, "Idee", "rounded", "#d3f9d8"),
+        diagramNode("d", -380, 250, 180, 80, "Idee", "rounded", "#fff3bf"),
+        diagramNode("e", 420, 250, 180, 80, "Idee", "rounded", "#ffe3e3"),
         link("l1", "c", "a", "curved"),
         link("l2", "c", "b", "curved"),
         link("l3", "c", "d", "curved"),
@@ -129,11 +129,11 @@ export function templateItems(kind: WhiteboardTemplate): Draft[] {
       ];
     case "flow":
       return [
-        shape("s", 0, 0, 180, 80, "Start", "ellipse", "#d3f9d8"),
-        shape("p", 0, 160, 180, 90, "Schritt", "rectangle"),
-        shape("d", -10, 330, 200, 130, "Entscheidung?", "diamond", "#fff3bf"),
-        shape("y", 300, 350, 180, 90, "Ja-Weg", "rectangle"),
-        shape("e", 0, 540, 180, 80, "Ende", "ellipse", "#ffe3e3"),
+        diagramNode("s", 0, 0, 180, 80, "Start", "ellipse", "#d3f9d8"),
+        diagramNode("p", 0, 160, 180, 90, "Schritt", "rectangle"),
+        diagramNode("d", -10, 330, 200, 130, "Entscheidung?", "diamond", "#fff3bf"),
+        diagramNode("y", 300, 350, 180, 90, "Ja-Weg", "rectangle"),
+        diagramNode("e", 0, 540, 180, 80, "Ende", "ellipse", "#ffe3e3"),
         link("l1", "s", "p"),
         link("l2", "p", "d"),
         link("l3", "d", "y", "elbow"),

@@ -2,6 +2,7 @@
 // Pictures and symbols for the board: openly licensed images (Openverse,
 // with credit), GIFs (GIPHY or Tenor, when the server has a key –
 // modules/files/gif-search.ts) and the icon library in any of its colours.
+import { errorText } from "@/modules/platform/error-message";
 import { usePanelKey } from "@/modules/ui/ui/query-boundary";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { useState } from "react";
@@ -60,7 +61,7 @@ export function MediaSearch({
           : (await api<{ results: Result[] }>(`/api/images/search?q=${encodeURIComponent(query.trim())}`)).results,
       );
     } catch (e) {
-      setError((e as Error).message);
+      setError(errorText(e));
     } finally {
       setBusy("");
     }
@@ -100,7 +101,7 @@ export function MediaSearch({
             className="wb-media-query"
             onSubmit={(e) => {
               e.preventDefault();
-              void search();
+              return search();
             }}
           >
             <MagnifyingGlass size={16} aria-hidden />
@@ -137,7 +138,7 @@ export function MediaSearch({
                   try {
                     await onImage(r);
                   } catch (e) {
-                    setError((e as Error).message);
+                    setError(errorText(e));
                   } finally {
                     setBusy("");
                   }

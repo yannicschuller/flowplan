@@ -4,13 +4,14 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Identity } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-survey-"));
 const { id, run, one, all: rowsOf } = await import("../modules/platform/db");
 const { command, database, bootstrap, rows } = await import("../modules/api/api");
 const { createWorkspace } = await import("../modules/workspaces/seed");
 const { newQuestion, surveySchema, validateSurvey, conditionMet, surveyPages, surveyClosed } = await import("../modules/database-model/survey");
-const { formSettings, getForm, saveFormSubmission } = await import("../modules/forms/forms");
+const { formSettings, saveFormSubmission } = await import("../modules/forms/forms");
 const { surveyResults } = await import("../modules/forms/survey-results");
 
 async function user(name: string): Promise<Identity> {
@@ -21,8 +22,8 @@ async function user(name: string): Promise<Identity> {
 const owner = await user("owner");
 const wid = await createWorkspace(owner.id, "Surveys"),
   boot = await bootstrap(owner, wid);
-const act = async (body: Record<string, unknown>): Promise<any> => await command(owner, body);
-const pageId = (await act({ action: "page.create", workspaceId: wid, spaceId: boot.spaces[0].id, kind: "database", title: "Feedback" })).id as string;
+const act = async <Input extends { action: string }>(body: Input): Promise<any> => await command(owner, body);
+const pageId = createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: boot.spaces[0].id, kind: "database", title: "Feedback" })).id;
 
 // A survey as the builder sends it.
 const q = (type: Parameters<typeof newQuestion>[0]) => newQuestion(type, "de");
@@ -73,9 +74,14 @@ test("answers are checked by type and conditions", async () => {
   const config = (await formSettings(pageId))!.config;
   const survey = config.survey!;
   const fields = (await database(pageId)).fields;
-  const id = (draft: string) => (survey.items.find((i) => i.kind === "question" && i.id === draft) as { field: string }).field;
+  const id = (draft: string) => {
+    const question = survey.items.find((i) => i.kind === "question" && i.id === draft);
+    assert.ok(question?.kind === "question");
+    return question.field;
+  };
   const f = { nps: id(nps.question.id), reason: id(reason.question.id), choice: id(choice.question.id), rank: id(rank.question.id), stars: id(stars.question.id), time: id(time.question.id) };
-  const mq = survey.items.find((i) => i.kind === "question" && i.type === "matrix") as { rows: { field: string }[]; columns: string[] };
+  const mq = survey.items.find((i) => i.kind === "question" && i.type === "matrix");
+  assert.ok(mq?.kind === "question" && mq.rows && mq.columns);
   // Required NPS missing; out of range; ranking incomplete; bad time.
   let r = validateSurvey(survey, fields, { [f.rank]: ["A"], [f.time]: "25:00", [f.stars]: 9 });
   assert.deepEqual(Object.keys(r.errors).sort(), [f.nps, f.rank, f.stars, f.time].sort());
@@ -93,8 +99,12 @@ test("answers are checked by type and conditions", async () => {
 
 test("submissions become records; results summarise them", async () => {
   const survey = (await formSettings(pageId))!.config.survey!;
-  const field = (draft: string) => (survey.items.find((i) => i.kind === "question" && i.id === draft) as { field: string }).field;
-  const send = async (score: number, extra: Record<string, unknown> = {}) => await saveFormSubmission(pageId, owner, { [field(nps.question.id)]: score, ...extra }, true);
+  const field = (draft: string) => {
+    const question = survey.items.find((i) => i.kind === "question" && i.id === draft);
+    assert.ok(question?.kind === "question");
+    return question.field;
+  };
+  const send = async (score: number, extra: Record<string, string> = {}) => await saveFormSubmission(pageId, owner, { [field(nps.question.id)]: score, ...extra }, true);
   await send(10);
   await send(9);
   await send(3, { [field(reason.question.id)]: "Zu teuer" });
@@ -106,8 +116,6 @@ test("submissions become records; results summarise them", async () => {
   assert.equal(npsResult.kind === "number" && npsResult.nps!.score, 25);
   const text = result.questions.find((x) => x.q.id === reason.question.id)!;
   assert.deepEqual(text.kind === "text" && text.answers, ["Zu teuer"]);
-  void getForm;
-  void one;
 });
 
 test("a hidden page break hides its page; tampered answers do not unlock it", () => {
@@ -145,7 +153,7 @@ test("form follow-ups: confirmation e-mail, team notification, hidden answers dr
     const member = await user("member"),
       stranger = await user("stranger");
     await run("INSERT INTO members VALUES(?,?,?)", wid, member.id, "editor");
-    const page = (await act({ action: "page.create", workspaceId: wid, spaceId: boot.spaces[0].id, kind: "database", title: "Anfragen" })).id as string;
+    const page = createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: boot.spaces[0].id, kind: "database", title: "Anfragen" })).id;
     const fields = [
       { id: "title", name: "Name", type: "text" },
       { id: "mail", name: "E-Mail", type: "email" },
@@ -237,7 +245,10 @@ test("a ranking option added after answers comes last, without an average", () =
   const ranking = q("ranking");
   const survey = surveySchema.parse({ enabled: true, items: [{ ...ranking.question, field: "r" }] });
   const fields = [{ id: "r", name: "Rang", type: "multiselect" as const, options: ["A", "B", "Neu", "C"] }];
-  const answers = [["A", "B", "C"], ["B", "A", "C"]].map((r) => ({ cells: { r } })) as unknown as Parameters<typeof surveyResults>[2];
+  const answers = [["A", "B", "C"], ["B", "A", "C"]].map((r, position) => ({
+    cells: { r }, id: String(position), page_id: pageId, position, version: 1,
+    created_at: "", updated_at: "", created_by: owner.id, updated_by: owner.id,
+  }));
   const result = surveyResults(survey, fields, answers).questions[0];
   assert.deepEqual(result.kind === "ranking" && result.items, [
     { label: "A", average: 1.5 },
@@ -248,7 +259,7 @@ test("a ranking option added after answers comes last, without an average", () =
 });
 
 test("survey.save bumps the database version once, refuses a stale one, and a new form starts closed and for members", async () => {
-  const fresh = (await act({ action: "page.create", workspaceId: wid, spaceId: boot.spaces[0].id, kind: "database", title: "Fresh" })).id as string;
+  const fresh = createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: boot.spaces[0].id, kind: "database", title: "Fresh" })).id;
   const version = (await database(fresh)).version;
   const body = (v: number) => ({
     action: "survey.save",

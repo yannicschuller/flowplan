@@ -1,5 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import { linkedPdf } from "../helpers/pdf-links";
+import { createdResult } from "../helpers/created-result";
 
 // Links and the outline of imported PDFs (#813, modules/shared/pdf-links.ts,
 // modules/ui/ui/pdf-links.tsx), with a PDF made at test time
@@ -14,14 +15,14 @@ const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
 async function setup(page: Page) {
   await page.request.post("/api/auth/demo", { headers: { origin } });
   const boot = await (await page.request.get("/api/bootstrap")).json();
-  const command = async (data: Record<string, unknown>) => {
+  const command = async <Input extends { action: string }>(data: Input) => {
     const response = await page.request.post("/api/command", { headers: { origin }, data });
     if (!response.ok()) throw new Error(await response.text());
     return response.json();
   };
   await command({ action: "profile.onboarded" });
   const create = async (title: string, kind: string) =>
-    (await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title, kind })).id as string;
+    createdResult(await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title, kind })).id;
   return { boot, command, create };
 }
 

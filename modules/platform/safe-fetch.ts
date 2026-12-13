@@ -1,10 +1,11 @@
 import { lookup as dnsLookup } from "node:dns";
 import { request as httpsRequest } from "node:https";
 import { request as httpRequest } from "node:http";
-import { isIP } from "node:net";
+import { isIP, type LookupFunction } from "node:net";
 import { HttpError } from "@/modules/platform/http-error";
 import { securityEvent } from "@/modules/platform/security-recorder";
 import { privateAddress } from "./ip-address";
+import { errorMessage } from "./error-message";
 export { privateAddress };
 
 // Fetches public HTTPS resources (link previews, embeds, profile pictures)
@@ -38,17 +39,15 @@ const flatHeaders = (headers: Record<string, string | string[] | undefined>) =>
 // and an IPv4 address still connects when the server answers on one family
 // only (e.g. "localhost" → ::1 first, 127.0.0.1 second on GitHub's runners;
 // a host whose AAAA record is not reachable from here).
-export function pinnedLookup(allowPrivate: boolean) {
-  return (host: string, options: object, callback: (...args: never[]) => void) =>
-    dnsLookup(host, { all: true }, (error, addresses) => {
-      const done = callback as unknown as (e: Error | null, a: string | { address: string; family: number }[], f?: number) => void;
+export function pinnedLookup(allowPrivate: boolean): LookupFunction {
+  return (host, options, done) =>
+    dnsLookup(host, { all: true }, (error, list) => {
       if (error) return done(error, "", 4);
-      const list = addresses as { address: string; family: number }[];
       if (!list.length || (!allowPrivate && list.some((a) => privateAddress(a.address)))) {
         if (list.length) securityEvent("blocked.ssrf", { detail: `${host} → ${list[0].address}` });
         return done(new Error("Interne Adressen sind nicht erlaubt."), "", 4);
       }
-      if ((options as { all?: boolean }).all) return done(null, list);
+      if (options.all) return done(null, list);
       done(null, list[0].address, list[0].family);
     });
 }
@@ -90,7 +89,7 @@ export function safeSend(
     const request = url.protocol === "http:" ? httpRequest : httpsRequest;
     const req = request(
       url,
-      { method, timeout, headers: { ...headers, "content-length": String(Buffer.byteLength(body)) }, lookup: pinnedLookup(allowPrivate) as never, agent: false },
+      { method, timeout, headers: { ...headers, "content-length": String(Buffer.byteLength(body)) }, lookup: pinnedLookup(allowPrivate), agent: false },
       (res) => {
         const status = res.statusCode || 0;
         const headers = flatHeaders(res.headers);
@@ -131,7 +130,7 @@ function once(url: URL, maxBytes: number, timeout: number, accept: string, allow
           "user-agent": "Flowplan-LinkPreview/1.0",
           accept,
           ...extra.headers,
-          ...(extra.body !== undefined ? { "content-length": String(Buffer.byteLength(extra.body)) } : {}),
+          ...(extra.body !== undefined && { "content-length": String(Buffer.byteLength(extra.body)) }),
         },
         // Resolve, check and pin the address that is used, on a connection
         // of its own.
@@ -230,7 +229,8 @@ export async function safeFetch(
     try {
       result = await once(url, maxBytes, timeout, accept, allowPrivate, { method, headers, body });
     } catch (error) {
-      throw new HttpError(502, `Die Seite konnte nicht geladen werden: ${(error as Error).message}`, { service: "web", host: url });
+      const message = errorMessage(error);
+      throw new HttpError(502, message ? `Die Seite konnte nicht geladen werden: ${message}` : "Die Seite konnte nicht geladen werden.", { service: "web", host: url });
     }
     if (!result.location) return result;
     url = new URL(result.location, url);

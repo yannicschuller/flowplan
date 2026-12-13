@@ -8,7 +8,8 @@ import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { Identity } from "../modules/shared/types";
+import type { Field, Identity, Page } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-record-sections-"));
 const { id, run, all } = await import("../modules/platform/db");
@@ -37,7 +38,7 @@ async function user(name: string): Promise<Identity> {
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${name}@test.invalid`);
   return { id: uid, name, email: `${name}@test.invalid`, groups: [], isAdmin: false, disabled: 0, created_at: "" };
 }
-const fields = [
+const fields: Field[] = [
   { id: "title", name: "Title", type: "text" },
   { id: "status", name: "Status", type: "select", options: ["Open", "Done"] },
   { id: "note", name: "Note", type: "text" },
@@ -127,7 +128,7 @@ test("sections are added, renamed, moved and deleted without losing a property",
   assert.deepEqual(a, { top: ["status", "note", "due"], sections: [{ id: "s2", name: "B", fields: ["phone"] }] });
   assert.equal(removeRecordSection(a, "s1"), null);
   // Thirty at most.
-  let many = { top: [], sections: [] } as { top: string[]; sections: { id: string; name: string; fields: string[] }[] };
+  let many: ReturnType<typeof recordArrangement> = { top: [], sections: [] };
   for (let i = 0; i < 30; i++) many = addRecordSection(many, `s${i}`, `S${i}`)!;
   assert.equal(addRecordSection(many, "s30", "One too many"), null);
   const fresh = newRecordSectionId(many.sections);
@@ -163,8 +164,8 @@ const me = await user("me"),
 const wid = await createWorkspace(me.id, "Sections"),
   boot = await bootstrap(me, wid);
 await run("INSERT INTO members VALUES(?,?,?)", wid, reader.id, "viewer");
-const act = async (body: Record<string, unknown>): Promise<any> => await command(me, body);
-const pageId = (await act({ action: "page.create", workspaceId: wid, spaceId: boot.spaces[0].id, kind: "database", title: "Clients" })).id as string;
+const act = async <Input extends { action: string }>(body: Input): Promise<any> => await command(me, body);
+const pageId = createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: boot.spaces[0].id, kind: "database", title: "Clients" })).id;
 await act({ action: "database.update", pageId, version: (await database(pageId)).version, fields, views: (await database(pageId)).views });
 const layout = async () => (await database(pageId)).recordLayout!;
 
@@ -186,7 +187,7 @@ test("the server validates and cleans the sections; readers cannot change them",
     { id: "s_dates", name: "Dates", fields: ["due"] },
   ]);
   assert.deepEqual((await layout()).sections, saved.sections);
-  const refuse = async (sections: unknown) =>
+  const refuse = async (sections: { id: string; name: string }[] | string) =>
     await assert.rejects(async () => await act({ action: "database.recordLayout", pageId, layout: { ...(await layout()), sections } }));
   await refuse([{ id: "a", name: "A" }, { id: "a", name: "B" }]);
   await refuse([{ id: "bad id", name: "A" }]);
@@ -234,12 +235,17 @@ test("sections are kept in the versions and carried by a duplicate", async () =>
     pageId,
     layout: { ...(await layout()), sections: [{ id: "s_more", name: "More", fields: ["note"] }] },
   });
-  const copy = (await act({ action: "page.duplicate", pageId })) as { id: string };
+  const copy = createdResult(await act({ action: "page.duplicate", pageId }));
   assert.deepEqual((await database(copy.id)).recordLayout?.sections, [{ id: "s_more", name: "More", fields: ["note"] }]);
 });
 
-test("the optimistic layer shows new sections before the server answers", () => {
-  const data = { page: { id: pageId }, database: { fields, views: [], version: 1, recordLayout: { open: "center", properties: "top", hideEmpty: false, hidden: [] } } } as any;
+test("the optimistic layer shows new sections before the server answers", async () => {
+  const [page] = await all<Page>("SELECT * FROM pages WHERE id=?", pageId);
+  assert.ok(page);
+  const data = {
+    page,
+    database: { page_id: pageId, fields, views: [], version: 1, recordLayout: { open: "center", properties: "top", hideEmpty: false, hidden: [], subpages: "bottom" } },
+  } satisfies import("../modules/app-shell/optimistic-commands").PageLike;
   const layoutNext = { ...data.database.recordLayout, sections: [{ id: "s1", name: "A", fields: ["note"] }] };
   const overlay = commandOverlay({ action: "database.recordLayout", pageId, layout: layoutNext }, { userId: me.id, userName: "me" });
   assert.deepEqual(overlay?.page?.(data).database?.recordLayout?.sections, layoutNext.sections);

@@ -4,6 +4,8 @@
 // exist, belong to the workspace and be readable (writable for write
 // actions) by the person who will run it. Errors keep a graph from being
 // activated, warnings not.
+import { z } from "zod";
+import { isConfigText } from "./node-schema";
 import { and, eq, notExists, sql } from "drizzle-orm";
 import { one } from "@/modules/platform/db";
 import { orm } from "@/modules/platform/orm";
@@ -15,13 +17,12 @@ import { workflowCredentialsTable } from "./db-schema/workflow-credentials";
 import { pageRole } from "@/modules/workspaces/permissions";
 import { isEncryptedPage } from "@/modules/auth/e2ee-server";
 import type { Field, Identity, Page } from "@/modules/shared/types";
-import { nodeSpec, RECORD_TRIGGERS } from "./catalog";
+import { nodeSpec, RECORD_TRIGGERS, AI_TYPES, fixedHost } from "./catalog";
 import { checkGraph, type GraphIssue, type WorkflowGraph } from "./graph";
 import { conditionField } from "./legacy";
 import { hasPlaceholders } from "./placeholders";
 import { databaseFields } from "./nodes/data";
 import { behindJournalPin } from "@/modules/workspaces/lock-ancestors";
-import { AI_TYPES, fixedHost } from "./catalog";
 import { dynamicMailEntry, untrustedOrigin, untrustedTargetIssues } from "./provenance";
 import { workflowLimits } from "@/modules/platform/limits";
 import { resolveAi } from "@/modules/ai/resolve";
@@ -30,6 +31,24 @@ import { titlePatternProblems } from "./title-pattern";
 
 const WRITE_TYPES = new Set(["ai.title", "action.record.create", "action.record.update", "action.record.template", "action.page.create", "action.page.append", "action.page.tag", "action.page.move", "action.task.create", "action.journal.append"]);
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+type Config = WorkflowGraph["nodes"][number]["config"];
+
+function configArray(value: Config[string]) {
+  if (!value) return [];
+  if (Array.isArray(value)) return value;
+  throw new TypeError("Expected a list in workflow settings");
+}
+
+const configList = (value: Config[string]) => isConfigText(value) ? value : configArray(value);
+
+async function checkConditions(group: Config[string], check: (left: string) => Promise<void>): Promise<void> {
+  if (!z.util.isObject(group)) return;
+  for (const rule of configList(group.rules)) {
+    if (rule.kind === "group") await checkConditions(rule, check);
+    else await check(String(rule.left || ""));
+  }
+}
 
 export async function validateGraph(graph: WorkflowGraph, ctx: { workspaceId: string; runner: Identity | null; pageId?: string }): Promise<GraphIssue[]> {
   const issues = checkGraph(graph);
@@ -41,8 +60,8 @@ export async function validateGraph(graph: WorkflowGraph, ctx: { workspaceId: st
     return pages.get(id)!;
   };
   // A page (or database) named by id: exists here, readable/writable by the runner.
-  const checkPage = async (nodeId: string, pageId: unknown, write: boolean, database = false) => {
-    if (typeof pageId !== "string" || !pageId || hasPlaceholders(pageId)) return null;
+  const checkPage = async (nodeId: string, pageId: string, write: boolean, database = false) => {
+    if (!pageId || hasPlaceholders(pageId)) return null;
     if (!UUID.test(pageId)) return null;
     const page = await pageOf(pageId);
     if (!page || page.workspace_id !== ctx.workspaceId || (database && page.kind !== "database")) {
@@ -70,20 +89,20 @@ export async function validateGraph(graph: WorkflowGraph, ctx: { workspaceId: st
     if (!(await fields(dbId)).some((f) => f.id === fieldId)) issues.push({ level: "error", code: "unknown_field", nodeId, params: { field: fieldId } });
   };
   const triggerDatabase = new Map<string, string>();
-  for (const n of graph.nodes) if (RECORD_TRIGGERS.has(n.type) && typeof n.config.database === "string") triggerDatabase.set(n.id, n.config.database);
+  for (const n of graph.nodes) if (RECORD_TRIGGERS.has(n.type) && isConfigText(n.config.database)) triggerDatabase.set(n.id, n.config.database);
   for (const n of graph.nodes) {
     if (!nodeSpec(n.type)) continue;
-    const c = n.config as Record<string, unknown>;
+    const c = n.config;
     const write = WRITE_TYPES.has(n.type);
-    if (typeof c.database === "string") await checkPage(n.id, c.database, write, true);
-    for (const key of ["page", "parent"] as const) if (typeof c[key] === "string") await checkPage(n.id, c[key], write);
-    const db = typeof c.database === "string" ? c.database : undefined;
-    if (n.type === "trigger.record.changed") for (const f of (c.fields as string[]) || []) await checkField(n.id, db, f);
+    if (isConfigText(c.database)) await checkPage(n.id, c.database, write, true);
+    for (const key of ["page", "parent"] as const) if (isConfigText(c[key])) await checkPage(n.id, c[key], write);
+    const db = isConfigText(c.database) ? c.database : undefined;
+    if (n.type === "trigger.record.changed") for (const f of configList(c.fields)) await checkField(n.id, db, f);
     if (n.type === "trigger.record.date") await checkField(n.id, db, String(c.field || ""));
     if (n.type === "action.record.create" || n.type === "action.record.update") {
       // Without a database of its own, an update on the triggering record uses the trigger's.
       const target = db ?? [...triggerDatabase.values()][0];
-      for (const f of Object.keys((c.values as Record<string, unknown>) || {})) await checkField(n.id, target, f);
+      for (const f of Object.keys(c.values || {})) await checkField(n.id, target, f);
       if (n.type === "action.record.update" && !String(c.record || "").trim() && !triggerDatabase.size) issues.push({ level: "error", code: "no_record_trigger", nodeId: n.id });
     }
     if (n.type === "action.record.template") {
@@ -97,40 +116,26 @@ export async function validateGraph(graph: WorkflowGraph, ctx: { workspaceId: st
     if (n.type === "ai.title" && c.target !== "page") {
       const target = db ?? [...triggerDatabase.values()][0];
       if (!String(c.record || "").trim() && !triggerDatabase.size) issues.push({ level: "error", code: "no_record_trigger", nodeId: n.id });
-      for (const f of (c.fields as string[]) || []) await checkField(n.id, target, f);
-      if (target && UUID.test(target) && typeof c.pattern === "string") {
+      for (const f of configList(c.fields)) await checkField(n.id, target, f);
+      if (target && UUID.test(target) && isConfigText(c.pattern)) {
         const names = (await fields(target)).map((f) => f.name);
         for (const p of titlePatternProblems(c.pattern, "record", names)) if (p.code === "title_pattern_field") issues.push({ level: "error", code: p.code, nodeId: n.id, params: p.params });
       }
     }
     if (n.type === "action.record.create" && c.template && db && UUID.test(db) && !(await hasTemplate(String(c.template), db)))
       issues.push({ level: "error", code: "unknown_template", nodeId: n.id });
-    if (n.type === "action.record.find" && db) {
-      const walk = async (g: { rules?: { kind: string; left?: string; rules?: unknown[] }[] } | undefined): Promise<void> => {
-        for (const r of g?.rules || []) {
-          if (r.kind === "group") await walk(r as never);
-          else await checkField(n.id, db, String(r.left || "").trim());
-        }
-      };
-      await walk(c.filter as never);
-    }
-    if (n.type === "logic.if") {
-      const walk = async (g: { rules?: { kind: string; left?: string }[] } | undefined): Promise<void> => {
-        for (const r of g?.rules || []) {
-          if (r.kind === "group") await walk(r as never);
-          else {
-            const target = conditionField(String(r.left || ""));
-            if (target && triggerDatabase.has(target.node)) await checkField(n.id, triggerDatabase.get(target.node), target.field);
-          }
-        }
-      };
-      await walk(c.condition as never);
-    }
+    if (n.type === "action.record.find" && db)
+      await checkConditions(c.filter, (left) => checkField(n.id, db, left.trim()));
+    if (n.type === "logic.if")
+      await checkConditions(c.condition, async (left) => {
+        const target = conditionField(left);
+        if (target && triggerDatabase.has(target.node)) await checkField(n.id, triggerDatabase.get(target.node), target.field);
+      });
     if (n.type === "action.task.create" && (c.target || "page") === "page" && !String(c.page || "").trim())
       issues.push({ level: "error", code: "no_target_page", nodeId: n.id });
     if (n.type === "action.task.create" && !String(c.text || "").trim()) issues.push({ level: "error", code: "no_task_text", nodeId: n.id });
     if (n.type === "action.task.create")
-      for (const to of (c.assignee as string[]) || [])
+      for (const to of configList(c.assignee))
         if (UUID.test(to) && !(await isMember(ctx.workspaceId, to)))
           issues.push({ level: "error", code: "unknown_person", nodeId: n.id });
     // "An Journaltag anhängen" (#250): a journal the runner may edit, no PIN.
@@ -158,11 +163,11 @@ export async function validateGraph(graph: WorkflowGraph, ctx: { workspaceId: st
       if (c.day === "date" && !String(c.date || "").trim()) issues.push({ level: "error", code: "no_journal_date", nodeId: n.id });
     }
     if (n.type === "notify.person")
-      for (const to of (c.to as string[]) || [])
+      for (const to of configList(c.to))
         if (UUID.test(to) && !(await isMember(ctx.workspaceId, to)))
           issues.push({ level: "error", code: "unknown_person", nodeId: n.id });
     if (n.type === "trigger.mention")
-      for (const p of (c.people as string[]) || [])
+      for (const p of configList(c.people))
         if (!(await isMember(ctx.workspaceId, p))) issues.push({ level: "error", code: "unknown_person", nodeId: n.id });
   }
   return issues;
@@ -194,11 +199,11 @@ async function waveTwoChecks(graph: WorkflowGraph, ctx: { workspaceId: string; r
   let chatHooks: Set<string> | null = null;
   let aiOk: boolean | null = null;
   for (const n of graph.nodes) {
-    const c = n.config as Record<string, unknown>;
+    const c = n.config;
     if (n.type === "http.request") {
       if (!limits.http) issues.push({ level: "error", code: "http_off", nodeId: n.id });
-      if (typeof c.url === "string" && /^http:/i.test(c.url.trim()) && !limits.httpAllowPrivate) issues.push({ level: "error", code: "http_host", nodeId: n.id });
-      const host = typeof c.url === "string" ? fixedHost(c.url) : null;
+      if (isConfigText(c.url) && /^http:/i.test(c.url.trim()) && !limits.httpAllowPrivate) issues.push({ level: "error", code: "http_host", nodeId: n.id });
+      const host = isConfigText(c.url) ? fixedHost(c.url) : null;
       const hostname = host?.replace(/:\d+$/, "") ?? "";
       if (host && limits.httpHosts.length && !limits.httpHosts.includes(hostname) && !limits.httpHosts.includes(host))
         issues.push({ level: "error", code: "http_host_not_allowed", nodeId: n.id, params: { host: hostname } });
@@ -220,8 +225,8 @@ async function waveTwoChecks(graph: WorkflowGraph, ctx: { workspaceId: string; r
       if (!aiOk) issues.push({ level: "error", code: "ai_unavailable", nodeId: n.id });
     }
     if (n.type === "ai.classify" && c.source === "field") {
-      const db = typeof c.database === "string" ? c.database : "";
-      const fieldId = typeof c.field === "string" ? c.field : "";
+      const db = isConfigText(c.database) ? c.database : "";
+      const fieldId = isConfigText(c.field) ? c.field : "";
       // raw: a whole-row read of the page (Page), as other modules read it
       const page = UUID.test(db) ? await one<Page>("SELECT * FROM pages WHERE id=? AND deleted_at IS NULL", db) : undefined;
       if (!page || page.workspace_id !== ctx.workspaceId || page.kind !== "database") issues.push({ level: "error", code: "unknown_database", nodeId: n.id });
@@ -232,10 +237,10 @@ async function waveTwoChecks(graph: WorkflowGraph, ctx: { workspaceId: string; r
       chatHooks ??= new Set((await workflowChatHooks(ctx.workspaceId)).map((h) => h.id));
       if (!chatHooks.has(String(c.webhook || ""))) issues.push({ level: "error", code: "unknown_webhook", nodeId: n.id });
     }
-    if (n.type === "notify.email" && !limits.externalMail && ((c.to as string[]) || []).some((t) => typeof t === "string" && t.includes("@")))
+    if (n.type === "notify.email" && !limits.externalMail && configArray(c.to).some((t) => isConfigText(t) && t.includes("@")))
       issues.push({ level: "warning", code: "external_mail_off", nodeId: n.id });
     // Addresses from placeholders reach members only, unless the instance allows more.
-    if (n.type === "notify.email" && limits.externalMail && !limits.externalMailDynamic && ((c.to as unknown[]) || []).some(dynamicMailEntry))
+    if (n.type === "notify.email" && limits.externalMail && !limits.externalMailDynamic && configArray(c.to).some(dynamicMailEntry))
       issues.push({ level: "warning", code: "external_mail_dynamic_off", nodeId: n.id });
     if (n.type === "trigger.webhook" && c.mode === "token") issues.push({ level: "warning", code: "token_webhook", nodeId: n.id });
     if (n.type === "trigger.mail.received") {
@@ -253,11 +258,11 @@ async function waveTwoChecks(graph: WorkflowGraph, ctx: { workspaceId: string; r
       if (!j || j.kind !== "journal" || j.workspace_id !== ctx.workspaceId || (await behindJournalPin(j)) || (ctx.runner && !(await pageRole(ctx.runner, j)))) issues.push({ level: "error", code: "unknown_journal", nodeId: n.id });
     }
     if (n.type === "logic.approval")
-      for (const a of (c.approvers as string[]) || [])
+      for (const a of configList(c.approvers))
         if (UUID.test(a) && !(await isMember(ctx.workspaceId, a, true)))
           issues.push({ level: "error", code: "unknown_person", nodeId: n.id });
     if (n.type === "http.request" && !n.disabled) {
-      const texts = [typeof c.url === "string" ? c.url : "", ...((c.query as { value?: string }[]) || []).map((q) => String(q?.value || ""))];
+      const texts = [isConfigText(c.url) ? c.url : "", ...configArray(c.query).map((q) => String(q?.value || ""))];
       if (untrustedOrigin(graph, n.id, texts)?.kind === "ai") issues.push({ level: "warning", code: "ai_to_url", nodeId: n.id });
     }
   }

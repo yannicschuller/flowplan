@@ -31,7 +31,12 @@ import { writable } from "@/modules/record-access/page-writable";
 import { fileBlock, filePageTitle, type FileBlock } from "@/modules/files/file-blocks";
 import { htmlJson, jsonHtml } from "@/modules/document-model/document-server";
 import { replaceRowDocument } from "@/modules/document-model/row-document";
-import type { Field, Identity, Page } from "@/modules/shared/types";
+import type { Field, Identity, Page, Row } from "@/modules/shared/types";
+
+export function documentBlocks(html: string): FileBlock[] {
+  const { content } = htmlJson(html);
+  return Array.isArray(content) ? content : [];
+}
 
 export const MAX_FIELDS = 80;
 export type FileFieldChoice = { fileField?: string | null; createFileField?: boolean };
@@ -47,8 +52,8 @@ export const fileFieldChoiceOf = (get: (name: string) => string | undefined): Fi
     createFileField: ["1", "true"].includes(get("createFileField") ?? ""),
   });
 
-export const storedFields = async (databaseId: string) =>
-  JSON.parse((await orm.select({ fields: databasesTable.fields }).from(databasesTable).where(eq(databasesTable.page_id, databaseId)).limit(1))[0]?.fields || "[]") as Field[];
+export const storedFields = async (databaseId: string): Promise<Field[]> =>
+  JSON.parse((await orm.select({ fields: databasesTable.fields }).from(databasesTable).where(eq(databasesTable.page_id, databaseId)).limit(1))[0]?.fields || "[]");
 
 // The Files properties of a database the person may change, and whether
 // they may add one.
@@ -104,7 +109,7 @@ export const shownBlockOf = (file: { id: string; name: string; mime: string }) =
 // below it to write in.
 export async function showFileInDocument(user: Identity, rowId: string, block: FileBlock) {
   const [current] = await orm.select({ html: rowDocumentsTable.html }).from(rowDocumentsTable).where(eq(rowDocumentsTable.row_id, rowId)).limit(1);
-  const rest = current?.html ? (((htmlJson(current.html) as FileBlock).content ?? []) as FileBlock[]) : [];
+  const rest = current?.html ? documentBlocks(current.html) : [];
   const empty = !rest.length || (rest.length === 1 && rest[0].type === "paragraph" && !rest[0].content?.length);
   await replaceRowDocument(rowId, jsonHtml({ type: "doc", content: [block, ...(empty ? [{ type: "paragraph" }] : rest)] }), user.id);
 }
@@ -120,18 +125,19 @@ export async function createFileRecord(
   file: { id: string; name: string; mime?: string; block?: FileBlock | null },
   choice: FileFieldChoice,
   title = filePageTitle(file.name) || ct("Datei", "File"),
-  extra: Record<string, unknown> = {},
+  extra: Row["cells"] = {},
 ) {
   const fieldId = await resolveFileField(user, database, choice);
   const fields = await storedFields(database.id);
   const titleId = fields[0]?.id || "title";
   const command = registeredCommandRunner();
-  const made = (await command(
+  const made = await command(
     user,
     { action: "row.create", pageId: database.id, cells: { ...extra, [titleId]: title, [fieldId]: [`/api/files/${file.id}`] } },
     true,
-  )) as { id: string };
+  );
+  const { id: rowId } = z.object({ id: z.string() }).parse(made);
   const block = file.block !== undefined ? shownBlock(file.block) : file.mime ? shownBlockOf({ id: file.id, name: file.name, mime: file.mime }) : null;
-  if (block) await showFileInDocument(user, made.id, block);
-  return { rowId: made.id, fileField: fieldId };
+  if (block) await showFileInDocument(user, rowId, block);
+  return { rowId, fileField: fieldId };
 }

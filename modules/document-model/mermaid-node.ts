@@ -11,7 +11,7 @@ export const MermaidBlock = Node.create({
     {
       tag: "div[data-mermaid]",
       getAttrs: (element) => ({
-        source: (element as HTMLElement).getAttribute("data-mermaid") || "",
+        source: element.getAttribute("data-mermaid") || "",
       }),
     },
   ],

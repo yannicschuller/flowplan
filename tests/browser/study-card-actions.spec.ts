@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { createdResult } from "../helpers/created-result";
 
 // Card actions and deck options of flashcards (#811): in the focus mode by
 // key (desktop) or from the card menu (phone) – bury, flag, card info,
@@ -10,7 +11,7 @@ const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
 async function signedIn(page: Page) {
   await page.request.post("/api/auth/demo", { headers: { origin } });
   const boot = await (await page.request.get("/api/bootstrap")).json();
-  const command = async (data: Record<string, unknown>) => {
+  const command = async <Input extends { action: string }>(data: Input) => {
     const response = await page.request.post("/api/command", {
       headers: { origin },
       data,
@@ -30,7 +31,7 @@ async function deck(page: Page, name: string) {
     kind: "database",
     databaseKind: "empty",
   });
-  const pageId = created.id as string;
+  const pageId = createdResult(created).id;
   const db = (await (await page.request.get(`/api/pages/${pageId}`)).json()).database;
   await command({
     action: "database.update",

@@ -2,6 +2,8 @@
 // Settings → Konto & Sicherheit → Gefahrenzone: deleting one's own account. Shows what
 // happens first (workspaces deleted, workspaces handed over), then asks for
 // the password – or, for SSO accounts, the e-mail address.
+import { AuthNotice, authRefusal } from "./auth-action";
+import { accountMessage } from "./account-message";
 import { useRef, useState, type FormEvent } from "react";
 import { serverMessage } from "@/modules/i18n/server-message";
 import { useT } from "@/modules/i18n/ui/i18n";
@@ -32,7 +34,7 @@ export function DeleteOwnAccount() {
       setSuccessors(Object.fromEntries(next.handedOver.map((w) => [w.id, w.toId])));
       setPlan(next);
     } catch (e) {
-      setError((e as Error).message);
+      setError(accountMessage(e));
     } finally {
       setBusy(false);
     }
@@ -48,14 +50,14 @@ export function DeleteOwnAccount() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ ...(plan?.confirm.kind === "password" ? { password: value } : { confirm: value }), successors }),
       });
-      const data = (await response.json().catch(() => ({}))) as { error?: string };
-      if (!response.ok) throw new Error(serverMessage(data.error) || response.statusText);
+      const data: { error?: string } = await response.json().catch(() => ({}));
+      if (!response.ok) throw new AuthNotice(authRefusal(response.status, serverMessage(data?.error), { password: value }));
       // Signed out: nothing of the account stays here (#501), then the
       // sign-in page.
       await clearAccountData();
       window.location.replace("/");
     } catch (e) {
-      setError((e as Error).message);
+      setError(accountMessage(e));
       setBusy(false);
     }
   };

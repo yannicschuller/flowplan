@@ -8,6 +8,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createHash, randomUUID } from "node:crypto";
 import type { Identity } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-form-route-"));
 process.env.APP_URL = "https://flowplan.example.test";
@@ -25,7 +26,7 @@ async function account(name: string) {
     cookie = randomUUID();
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${name}@example.test`);
   await run("INSERT INTO sessions(token,user_id,groups_json,expires) VALUES(?,?,?,?)", sha(cookie), uid, "[]", Date.now() + 3600_000);
-  const user = { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" } as unknown as Identity;
+  const user: Identity = { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" };
   return { user, cookie: `flowplan_session=${cookie}` };
 }
 const owner = await account("form-owner"),
@@ -33,8 +34,8 @@ const owner = await account("form-owner"),
 const wid = await createWorkspace(owner.user.id, "Forms");
 const sid = (await bootstrap(owner.user, wid)).spaces[0].id;
 await run("INSERT INTO members VALUES(?,?,?)", wid, viewer.user.id, "viewer");
-const act = async (body: Record<string, unknown>): Promise<any> => await command(owner.user, body);
-const dbId = (await act({ action: "page.create", workspaceId: wid, spaceId: sid, kind: "database", title: "Requests" })).id as string;
+const act = async <Input extends { action: string }>(body: Input): Promise<any> => await command(owner.user, body);
+const dbId = createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: sid, kind: "database", title: "Requests" })).id;
 const d = await database(dbId);
 await act({ action: "database.update", pageId: dbId, version: d.version, fields: [...d.fields, { id: "att", name: "Anhang", type: "files" }], views: d.views });
 await act({ action: "form.update", pageId: dbId, enabled: true, internal: true, anonymous: false });
@@ -45,10 +46,10 @@ const writeToken = (await createApiToken(viewer.user, { name: "Schreiben", scope
 const origin = { origin: "https://flowplan.example.test" };
 const ctx = () => ({ params: Promise.resolve({ token: formToken }) });
 const url = `https://flowplan.example.test/api/forms/${formToken}`;
-const json = (method: string, headers: Record<string, string>, body?: unknown) =>
+const json = (method: string, headers: Record<string, string>, body?: { cells: { title: string } }) =>
   new Request(url, {
     method,
-    headers: { "content-type": "application/json", ...(body === undefined ? {} : { "content-length": String(JSON.stringify(body).length) }), ...headers },
+    headers: { "content-type": "application/json", ...(body !== undefined && { "content-length": String(JSON.stringify(body).length) }), ...headers },
     body: body === undefined ? undefined : JSON.stringify(body),
   });
 const rowCount = async () => Number((await one<{ n: number }>("SELECT COUNT(*) n FROM rows WHERE page_id=?", dbId))!.n);
@@ -124,7 +125,7 @@ test("signed-in uploads count against the personal storage limit, named and anon
 
 test("a required property that later gets a write rule is no longer asked nor required", async () => {
   const { saveFormSubmission } = await import("../modules/forms/forms");
-  const pageId = (await act({ action: "page.create", workspaceId: wid, spaceId: sid, kind: "database", title: "Feedback" })).id as string;
+  const pageId = createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: sid, kind: "database", title: "Feedback" })).id;
   let db = await database(pageId);
   const title = db.fields[0].id;
   await act({ action: "database.update", pageId, version: db.version, fields: [...db.fields, { id: "note", name: "Interne Notiz", type: "text" }], views: db.views });

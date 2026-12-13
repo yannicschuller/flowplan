@@ -1,4 +1,5 @@
 import { test, expect, type CDPSession, type Page } from "@playwright/test";
+import { createdResult } from "../helpers/created-result";
 
 // #166: on phones the drag handles (the sidebar's pages, the editor's
 // blocks, the home widgets, database records, cards, columns and calendar
@@ -27,7 +28,7 @@ async function fixture(page: Page) {
       data: { action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title },
     });
     expect(response.ok(), await response.text()).toBe(true);
-    return (await response.json()).id as string;
+    return createdResult(await response.json()).id;
   };
   const parentOf = async (id: string) => (await (await page.request.get(`/api/pages/${id}`)).json()).page.parent_id as string | null;
   return { create, parentOf };

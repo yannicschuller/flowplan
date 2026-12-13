@@ -14,7 +14,7 @@ const { enterContentLocale } = await import("../modules/platform/content-locale"
 // German texts expected: content outside of a request in German, not in the default language.
 enterContentLocale("de");
 
-async function account(name: string) {
+async function account(name: string): Promise<Identity> {
   const uid = id();
   await run(
     "INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)",
@@ -31,7 +31,7 @@ async function account(name: string) {
     isAdmin: false,
     disabled: 0,
     created_at: "",
-  } as Identity;
+  };
 }
 const owner = await account("pub-owner"),
   visitor = await account("pub-visitor");
@@ -39,7 +39,7 @@ const wid = await createWorkspace(owner.id, "Quelle"),
   space = (await bootstrap(owner, wid)).spaces[0].id;
 const visitorWorkspace = await createWorkspace(visitor.id, "Besucher"),
   visitorSpace = (await bootstrap(visitor, visitorWorkspace)).spaces[0].id;
-const act = async (input: Record<string, unknown>, as = owner) =>
+const act = async <Input extends { action: string }>(input: Input, as = owner) =>
   (await command(as, input)) as { id: string; token?: string };
 const create = async (title: string, kind = "document", parentId?: string) =>
   (await act({

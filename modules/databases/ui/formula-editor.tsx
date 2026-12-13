@@ -1,8 +1,9 @@
 "use client";
+import { useLayoutSync } from "@/modules/ui/ui/effects";
 import { serverMessage } from "@/modules/i18n/server-message";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { Select } from "@/modules/ui/ui/select";
-import { useId, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useId, useMemo, useRef, useState } from "react";
 import { computedCellsDetailed, cellText } from "@/modules/database-model/database";
 import { formulaFunctions } from "@/modules/shared/formula-catalog";
 import { formulaLinkHref } from "@/modules/database-model/cell-links";
@@ -42,19 +43,17 @@ export default function FormulaEditor({
   const source = field.formula || "",
     id = useId();
   const input = useRef<HTMLTextAreaElement>(null);
-  const pendingSelection = useRef<number | null>(null);
-  useLayoutEffect(() => {
-    const position = pendingSelection.current;
-    if (position === null) return;
-    pendingSelection.current = null;
-    input.current?.focus();
-    input.current?.setSelectionRange(position, position);
-    setCursor({ start: position, end: position });
-  });
+  const pendingSelection = useRef(false);
   const [cursor, setCursor] = useState({
     start: source.length,
     end: source.length,
   });
+  useLayoutSync(() => {
+    if (!pendingSelection.current) return;
+    pendingSelection.current = false;
+    input.current?.focus();
+    input.current?.setSelectionRange(cursor.start, cursor.end);
+  }, [cursor]);
   const [focused, setFocused] = useState(false),
     [hidden, setHidden] = useState(false),
     [active, setActive] = useState(0);
@@ -93,11 +92,12 @@ export default function FormulaEditor({
   const categories = Array.from(
     new Set(formulaFunctions.map((fn) => fn.category)),
   );
-  const sampleRows = rows.slice(0, 100);
-  const row = sampleRows.find((r) => r.id === sample) || sampleRows[0];
+  const sampleRows = useMemo(() => rows.slice(0, 100), [rows]);
+  const row = useMemo(() => sampleRows.find((r) => r.id === sample) || sampleRows[0], [sampleRows, sample]);
   const now = useFilterClock(hasClockFormulas(draftFields, schemas));
+  const invalid = !!syntax || tooLong;
   const preview = useMemo(() => {
-    if (syntax || tooLong) return null;
+    if (invalid) return null;
     const record: Row = row || {
       id: "preview",
       page_id: "preview",
@@ -116,21 +116,12 @@ export default function FormulaEditor({
       schemas,
       new Date(now),
     );
-  }, [
-    source,
-    row,
-    draftFields,
-    related,
-    schemas,
-    syntax?.message,
-    tooLong,
-    now,
-  ]);
+  }, [row, draftFields, related, schemas, invalid, now]);
   const error = syntax || preview?.diagnostics[field.id];
   const descriptionId = `${id}-description`,
     listId = `${id}-suggestions`;
   function place(value: string, position: number) {
-    pendingSelection.current = position;
+    pendingSelection.current = true;
     onChange(value);
     setCursor({ start: position, end: position });
     setHidden(true);

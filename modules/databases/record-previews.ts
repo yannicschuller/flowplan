@@ -34,7 +34,7 @@ export async function recordPreviews(databaseId: string, records: readonly { id:
     PREVIEW_FORMAT,
     ...ids,
   ))
-    previews.set(p.row_id, JSON.parse(p.preview) as DocumentPreview);
+    previews.set(p.row_id, JSON.parse(p.preview));
   // Records with a text but no current preview.
   const documents = new Set(
     (await all<{ row_id: string }>(`SELECT d.row_id FROM row_documents d JOIN rows r ON r.id=d.row_id WHERE r.page_id=?${only}`, databaseId, ...ids)).map((d) => d.row_id),

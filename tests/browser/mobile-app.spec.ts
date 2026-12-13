@@ -3,15 +3,17 @@ import { test, expect, type Page } from "@playwright/test";
 // The page as the mobile app shows it: the app puts window.FlowplanApp into
 // its web view (flowplan-app, src/bridge-script.ts). Here a stand-in records
 // what the page asks of it.
+type Calls = { refresh: number; saved: { name: string; size: number; type: string }[]; settings: number };
+
 async function asApp(page: Page) {
   await page.addInitScript(() => {
-    const calls: { refresh: number; saved: { name: string; size: number; type: string }[]; settings: number } = {
+    const calls: Calls = {
       refresh: 0,
       saved: [],
       settings: 0,
     };
-    (window as unknown as { __app: typeof calls }).__app = calls;
-    (window as unknown as { FlowplanApp: unknown }).FlowplanApp = {
+    Object.assign(window, { __app: calls });
+    const bridge = {
       platform: "ios",
       version: "1.0.0",
       refresh: () => calls.refresh++,
@@ -19,12 +21,17 @@ async function asApp(page: Page) {
       haptic: () => {},
       openSettings: () => calls.settings++,
     };
+    Object.assign(window, { FlowplanApp: bridge });
   });
   const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
   await page.request.post("/api/auth/demo", { headers: { origin } });
   return origin;
 }
-const app = (page: Page) => page.evaluate(() => (window as unknown as { __app: { refresh: number; saved: { name: string; size: number; type: string }[]; settings: number } }).__app);
+const app = (page: Page) => page.evaluate(() => {
+  const w: Window & { __app?: Calls } = window;
+  if (w.__app === undefined) throw new Error("Missing __app");
+  return w.__app;
+});
 
 test("quick actions open search and a new page; changes tell the app to refresh", async ({ page }) => {
   await asApp(page);

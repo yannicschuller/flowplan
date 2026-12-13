@@ -15,7 +15,7 @@ async function fixture(page: Page, name: string) {
   const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
   await page.request.post("/api/auth/demo", { headers: { origin } });
   const boot = await (await page.request.get("/api/bootstrap")).json();
-  const command = async (data: Record<string, unknown>) => {
+  const command = async <Input extends { action: string }>(data: Input) => {
     const r = await page.request.post("/api/command", { headers: { origin }, data });
     expect(r.ok(), await r.text()).toBe(true);
     return r.json();
@@ -51,11 +51,12 @@ test("timeline settings: each select opens one list; milestones are set up there
   await expect(settings).toBeVisible();
   // Clicks that reach a native select without being cancelled.
   await page.evaluate(() => {
-    (window as unknown as { nativeClicks: string[] }).nativeClicks = [];
+    const w = Object.assign(window, { nativeClicks: new Array<string>() });
     window.addEventListener("click", (e) => {
-      const el = e.target as Element;
-      if (el.matches?.("select.fp-select-native") && !e.defaultPrevented)
-        (window as unknown as { nativeClicks: string[] }).nativeClicks.push(el.getAttribute("aria-label") || "");
+      const el = e.target;
+      if (!el) throw new Error("Missing click target");
+      if (el instanceof Element && el.matches("select.fp-select-native") && !e.defaultPrevented)
+        w.nativeClicks.push(el.getAttribute("aria-label") || "");
     });
   });
   const selects = settings.locator(".fp-select:not(.disabled)");
@@ -69,7 +70,10 @@ test("timeline settings: each select opens one list; milestones are set up there
     await select.click();
     await expect(page.locator(".fp-select-list"), name || "").toHaveCount(1);
     expect(await select.locator("select").evaluate((el) => el.matches(":open")), name || "").toBe(false);
-    expect(await page.evaluate(() => (window as unknown as { nativeClicks: string[] }).nativeClicks), name || "").toEqual([]);
+    expect(await page.evaluate(() => {
+      const w: Window & { nativeClicks?: string[] } = window;
+      return w.nativeClicks;
+    }), name || "").toEqual([]);
     // The same press closes it again.
     await select.click();
     await expect(page.locator(".fp-select-list")).toHaveCount(0);

@@ -12,7 +12,10 @@
 // A file of more than one batch (modules/databases/import-batches.ts) shows how far the
 // import is ("12.000 von 70.000 Datensätzen") and can be cancelled between
 // two batches.
-import { useEffect, useMemo, useRef, useState } from "react";
+import { isOneOf } from "@/modules/shared/is-one-of";
+import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
+import { reportDatabaseError, validationError } from "./database-action";
+import { useMemo, useRef, useState } from "react";
 import { IMPORT_BATCH_ROWS, type ImportProgress } from "@/modules/databases/import-batches";
 import {
   applyMapping,
@@ -38,14 +41,12 @@ export type MappedImport = ImportRows & { newFields: Field[]; ticket?: { fieldId
 
 const valueOf = (target: ColumnTarget) =>
   target.kind === "field" ? `field:${target.fieldId}` : target.kind === "new" ? `new:${target.type}` : target.kind === "ticket" ? "ticket" : "skip";
-const targetOf = (value: string): ColumnTarget =>
-  value === "ticket"
-    ? { kind: "ticket" }
-    : value.startsWith("field:")
-    ? { kind: "field", fieldId: value.slice(6) }
-    : value.startsWith("new:") && (NEW_FIELD_TYPES as readonly string[]).includes(value.slice(4))
-      ? { kind: "new", type: value.slice(4) as NewFieldType }
-      : { kind: "skip" };
+function targetOf(value: string): ColumnTarget {
+  if (value === "ticket") return { kind: "ticket" };
+  if (value.startsWith("field:")) return { kind: "field", fieldId: value.slice(6) };
+  const type = value.slice(4);
+  return value.startsWith("new:") && isOneOf(NEW_FIELD_TYPES, type) ? { kind: "new", type } : { kind: "skip" };
+}
 
 export default function ImportMapping({
   pageId,
@@ -86,8 +87,8 @@ export default function ImportMapping({
   const ticketOptions = () =>
     ticketMapping
       ? {
-          ...(ticketChoice.keepOld ? { copyName: t(`${ticketMapping.column} (alt)`, `${ticketMapping.column} (old)`) } : {}),
-          ...(!ownTicket && ticketPrefix ? { prefix: ticketPrefix } : {}),
+          ...(ticketChoice.keepOld && { copyName: t(`${ticketMapping.column} (alt)`, `${ticketMapping.column} (old)`) }),
+          ...(!ownTicket && !!ticketPrefix && { prefix: ticketPrefix }),
         }
       : {};
   const [busy, setBusy] = useState(false);
@@ -95,7 +96,9 @@ export default function ImportMapping({
   const [progress, setProgress] = useState<ImportProgress | null>(null);
   const [stopping, setStopping] = useState(false);
   const stop = useRef<AbortController | null>(null);
+  const [retry, setRetry] = useState(false);
   const run = async (mapped: MappedImport) => {
+    if (stop.current) return;
     setBusy(true);
     const controller = new AbortController();
     stop.current = controller;
@@ -103,13 +106,20 @@ export default function ImportMapping({
     if (large) setProgress({ done: 0, total: mapped.rows.length });
     try {
       await onImport(mapped, large ? setProgress : () => {}, controller.signal);
-      onClose();
     } catch (e) {
-      onError((e as Error).message);
+      if (controller.signal.aborted) {
+        onClose();
+        return;
+      }
+      stop.current = null;
+      setRetry(true);
+      onError(validationError(e));
       setBusy(false);
       setProgress(null);
       setStopping(false);
+      return;
     }
+    onClose();
   };
   const cancel = () => {
     setStopping(true);
@@ -118,17 +128,17 @@ export default function ImportMapping({
   // Every column has its property: nothing to ask (once, also when React
   // runs the effect twice).
   const started = useRef(false);
-  useEffect(() => {
+  const [startImport] = useState(() => async () => {
     if (needed || started.current) return;
     started.current = true;
-    void run(applyMapping(mappings, named, fields));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+    await run(applyMapping(mappings, named, fields));
+  });
+  useAbortableTask(startImport, { onError: reportDatabaseError });
   if (progress) {
     const count = (n: number) => n.toLocaleString(LOCALE_TAG);
     return (
       <Modal sheet open onClose={cancel} title={t("Import läuft", "Importing")}>
-        <div className="import-progress [display:grid] gap-fixed-8">
+        <div className="import-progress display-grid gap-fixed-8">
           <progress max={progress.total || 1} value={progress.done} aria-label={t("Fortschritt des Imports", "Import progress")} />
           <p role="status">
             {t(`${count(progress.done)} von ${count(progress.total)} Datensätzen`, `${count(progress.done)} of ${count(progress.total)} records`)}
@@ -148,25 +158,25 @@ export default function ImportMapping({
       </Modal>
     );
   }
-  if (!needed) return null;
-  const typeNames: Record<NewFieldType, string> = {
+  if (!needed && !retry) return null;
+  const typeNames = {
     text: t("Text", "Text"),
     number: t("Zahl", "Number"),
     date: t("Datum", "Date"),
     checkbox: t("Kontrollkästchen", "Checkbox"),
     url: "URL",
-  };
+  } satisfies Record<NewFieldType, string>;
   const targets = importTargets(fields);
   const used = mappings.filter((m) => m.target.kind !== "skip").length;
   const added = mappings.filter((m) => m.target.kind === "new").length;
   const records = data.rows.length;
   return (
-    <Modal sheet open onClose={onClose} title={t("Spalten zuordnen", "Match the columns")}>
+    <Modal sheet open onClose={() => !stop.current && onClose()} title={t("Spalten zuordnen", "Match the columns")}>
       <form
         className="import-mapping"
         onSubmit={(e) => {
           e.preventDefault();
-          void run(applyMapping(mappings, named, fields, undefined, ticketOptions()));
+          run(applyMapping(mappings, named, fields, undefined, ticketOptions())).catch(reportDatabaseError);
         }}
       >
         <p className="muted small">
@@ -175,10 +185,10 @@ export default function ImportMapping({
             "Choose for each column of the file which property it goes into. Columns without a matching property can become a new one.",
           )}
         </p>
-        <ul className="import-mapping-list [display:grid] gap-fixed-8 max-h-[min(50vh,_theme(--spacing-fixed-420))] m-[0_0_theme(--spacing-fixed-12)] p-[0] overflow-y-auto [list-style:none]">
+        <ul className="import-mapping-list display-grid gap-fixed-8 max-h-[min(50vh,theme(--spacing-fixed-420))] m-[0_0_theme(--spacing-fixed-12)] p-[0] overflow-y-auto [list-style:none]">
           {mappings.map((m, i) => (
-            <li key={`${i}-${m.column}`} className="import-mapping-row [display:grid] items-center" data-target={m.target.kind}>
-              <span className="import-mapping-column [display:grid] min-w-[0]">
+            <li key={`${i}-${m.column}`} className="import-mapping-row display-grid items-center" data-target={m.target.kind}>
+              <span className="import-mapping-column display-grid min-w-[0]">
                 <strong>{m.column}</strong>
                 {m.sample && <small className="muted">{m.sample}</small>}
               </span>
@@ -240,7 +250,7 @@ export default function ImportMapping({
           {added > 0 && (added === 1 ? t(" · 1 neue Eigenschaft", " · 1 new property") : t(` · ${added} neue Eigenschaften`, ` · ${added} new properties`))}
         </p>
         <div className="modal-actions">
-          <button type="button" className="button" onClick={onClose}>
+          <button type="button" className="button" disabled={busy} onClick={onClose}>
             {t("Abbrechen", "Cancel")}
           </button>
           <button className="button primary" disabled={busy || !used}>

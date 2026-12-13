@@ -1,11 +1,13 @@
 import { test } from "node:test";
+import { z } from "zod";
 import assert from "node:assert/strict";
 import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { runInThisContext } from "node:vm";
-import { Window } from "happy-dom";
+import { Document, Window } from "happy-dom";
 import type { Identity } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-clipper-"));
 process.env.APP_URL = "https://flowplan.example.test";
 const { run, id, one, all } = await import("../modules/platform/db");
@@ -16,17 +18,18 @@ const { clipHtml, clipperCors, clipperUser, clipperTargets, saveClip, isExtensio
 const { pageTagNames } = await import("../modules/documents/page-properties-server");
 // The content script is a plain script (no module), as the browser runs it.
 runInThisContext(readFileSync("extensions/browser/extract.js", "utf8"), { filename: "extract.js" });
-type Extract = {
-  meta: (doc: Document) => { url: string; title: string; description: string; favicon: string };
-  extractArticle: (doc: Document) => { title: string; html: string; text: string; favicon: string };
-  selection: (win: Window | typeof globalThis) => { html: string; text: string };
-};
-const extract = (globalThis as unknown as { FlowplanExtract: Extract }).FlowplanExtract;
+const { FlowplanExtract: extract } = z.object({
+  FlowplanExtract: z.object({
+    meta: z.function().input([z.instanceof(Document)]).output(z.object({ url: z.string(), title: z.string(), description: z.string(), favicon: z.string() })),
+    extractArticle: z.function().input([z.instanceof(Document)]).output(z.object({ title: z.string(), html: z.string(), text: z.string(), favicon: z.string() })),
+    selection: z.function().input([z.instanceof(Window)]),
+  }),
+}).parse(globalThis);
 
-async function account(name: string) {
+async function account(name: string): Promise<Identity> {
   const uid = id();
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${name}@example.test`);
-  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" } as Identity;
+  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" };
 }
 const anna = await account("clip-anna"),
   ben = await account("clip-ben");
@@ -63,7 +66,7 @@ const ARTICLE = `<!doctype html><html><head><title>Fallback</title>
 test("the content script finds the article, not navigation, ads or comments", () => {
   const window = new Window({ url: "https://news.example/blog/planung.html" });
   window.document.write(ARTICLE);
-  const article = extract.extractArticle(window.document as unknown as Document);
+  const article = extract.extractArticle(window.document);
   assert.equal(article.title, "Wie Teams besser planen");
   assert.equal(article.favicon, "https://news.example/static/icon.png");
   assert.match(article.html, /Gute Planung beginnt/);
@@ -71,7 +74,7 @@ test("the content script finds the article, not navigation, ads or comments", ()
   assert.match(article.html, /href="https:\/\/news\.example\/glossar#zyklus"/);
   assert.match(article.html, /src="https:\/\/news\.example\/bilder\/plan\.png"/);
   assert.doesNotMatch(article.html, /Cookies|Beliebte Beiträge|Toller Artikel|Impressum|<script|Teilen|<nav|<h1/);
-  const meta = extract.meta(window.document as unknown as Document);
+  const meta = extract.meta(window.document);
   assert.equal(meta.description, "Ein Artikel über Planung.");
   assert.equal(meta.url, "https://news.example/blog/planung.html");
   window.close();
@@ -84,7 +87,7 @@ test("the content script takes the selection as HTML and text", () => {
   range.selectNodeContents(window.document.getElementById("a")!);
   window.getSelection()!.removeAllRanges();
   window.getSelection()!.addRange(range);
-  const picked = extract.selection(window);
+  const picked = z.object({ html: z.string(), text: z.string() }).parse(extract.selection(window));
   assert.match(picked.html, /<b>fett<\/b>/);
   assert.match(picked.html, /href="https:\/\/news\.example\/ziel"/);
   assert.match(picked.text, /Vorher fett und Link danach\./);
@@ -142,7 +145,7 @@ test("the route answers preflights and refuses cookies", async () => {
   const ok = await GET(new Request("https://flowplan.example.test/api/clipper/targets", { headers: { origin, authorization: `Bearer ${token}` } }), params("targets"));
   assert.equal(ok.status, 200);
   assert.equal(ok.headers.get("access-control-allow-origin"), origin);
-  assert.ok(((await ok.json()) as { workspaces: unknown[] }).workspaces.length >= 1);
+  assert.ok(z.object({ workspaces: z.array(z.unknown()) }).parse(await ok.json()).workspaces.length >= 1);
   const cookie = await GET(new Request("https://flowplan.example.test/api/clipper/targets", { headers: { origin, cookie: "flowplan_session=abc" } }), params("targets"));
   assert.equal(cookie.status, 401);
   const bad = await POST(
@@ -150,7 +153,7 @@ test("the route answers preflights and refuses cookies", async () => {
     params("save"),
   );
   assert.equal(bad.status, 400);
-  assert.equal(((await bad.json()) as { error: string }).error, "Invalid input.");
+  assert.equal(z.object({ error: z.string() }).parse(await bad.json()).error, "Invalid input.");
 });
 
 test("targets list writable spaces, pages and databases only", async () => {
@@ -259,7 +262,7 @@ test("saving below a page needs the rights of page.create; guests only append an
   const table = await createPage(wid, space, anna.id, "Sammlung", "database");
   for (const pageId of [shared, table]) await command(anna, { action: "grant.set", resourceId: pageId, userId: guest.id, role: "editor" });
   // A private space the member has no role in, with one page granted.
-  const secret = ((await command(anna, { action: "space.create", workspaceId: wid, name: "Privat", private: true })) as { id: string }).id;
+  const secret = createdResult(await command(anna, { action: "space.create", workspaceId: wid, name: "Privat", private: true })).id;
   const granted = await createPage(wid, secret, anna.id, "Freigegeben", "document");
   await command(anna, { action: "grant.set", resourceId: granted, userId: outsider.id, role: "editor" });
   const children = async (parent: string) => Number((await one<{ n: number }>("SELECT COUNT(*) n FROM pages WHERE parent_id=?", parent))!.n);
@@ -303,7 +306,7 @@ test("the extension asks for minimal permissions and ships its strings", () => {
 // #903: the popup goes back to the setup when the instance refuses the token
 // – whatever language the instance answers in (the message is localized,
 // the status is not).
-test("the popup reopens the setup for a refused token in every language", async () => {
+test("the popup reopens the setup for a refused token in every language", async (t) => {
   const { GET } = await import("../app/api/clipper/[action]/handler");
   const readOnly = (await createApiToken(anna, { name: "Popup lesen", scope: "read" })).token;
   const body = readFileSync("extensions/browser/popup.html", "utf8")
@@ -313,27 +316,30 @@ test("the popup reopens the setup for a refused token in every language", async 
   async function popup(token: string, locale: string) {
     const window = new Window({ url: `${origin}/popup.html` });
     window.document.body.innerHTML = body;
-    const host = window as unknown as Record<string, unknown>;
-    host.chrome = {
+    const chrome = {
       i18n: { getMessage: (key: string) => key, getUILanguage: () => locale },
       storage: { local: { get: async () => ({ instance: "https://flowplan.example.test", token }), set: async () => {}, remove: async () => {} } },
       tabs: { query: async () => [{ id: 1, title: "Tab", url: "https://news.example/" }], create: async () => {} },
     };
     let answered = "";
-    host.fetch = async (url: string, init: RequestInit) => {
-      const headers = { ...(init.headers as Record<string, string>), "accept-language": locale, origin };
+    const fetch = async (url: string, init: RequestInit) => {
+      const headers = { ...init.headers, "accept-language": locale, origin };
       const response = await GET(new Request(url, { headers }), { params: Promise.resolve({ action: "targets" }) });
-      answered = ((await response.clone().json()) as { error: string }).error;
+      answered = z.object({ error: z.string() }).parse(await response.clone().json()).error;
       return response;
     };
-    const run = (window as unknown as { eval: (code: string) => unknown }).eval;
+    Object.assign(window, { chrome, fetch });
+    const run = window.eval;
     run(readFileSync("extensions/browser/api.js", "utf8"));
     run(readFileSync("extensions/browser/popup.js", "utf8"));
-    const setup = window.document.getElementById("setup") as unknown as HTMLElement;
-    for (let i = 0; i < 100 && setup.hidden; i++) await new Promise((resolve) => setTimeout(resolve, 10));
-    const state = { setup: !setup.hidden, status: window.document.getElementById("status")!.textContent, answered };
-    await window.happyDOM.close();
-    return state;
+    try {
+      const setup = window.document.getElementById("setup");
+      assert.ok(setup instanceof window.HTMLElement);
+      await t.waitFor(() => assert.equal(setup.hidden, false), { interval: 10, timeout: 1000 });
+      return { setup: !setup.hidden, status: window.document.getElementById("status")!.textContent, answered };
+    } finally {
+      await window.happyDOM.close();
+    }
   }
   for (const locale of ["fr", "ru", "zh", "en", "de"]) {
     const revoked = await popup("fp_0000000000000000000000000000000000000000", locale);

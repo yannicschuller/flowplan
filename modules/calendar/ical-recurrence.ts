@@ -9,6 +9,7 @@
 // Lib/recurrence.ts is the app's own, smaller repeat model of records; this
 // file only reads what calendar servers send.
 import { Temporal } from "@js-temporal/polyfill";
+import { z } from "zod";
 
 export type RuleStart = { allDay: true; date: Temporal.PlainDate } | { allDay: false; dateTime: Temporal.PlainDateTime; zone: string };
 // An occurrence start: a date (all-day) or an instant.
@@ -147,7 +148,7 @@ function candidates(rule: Rule, period: Temporal.PlainDate, anchor: Temporal.Pla
   }
   out = [...new Map(out.map((d) => [d.toString(), d])).values()].sort(Temporal.PlainDate.compare);
   if (rule.bySetPos.length) {
-    const picked = rule.bySetPos.map((p) => (p > 0 ? out[p - 1] : out[out.length + p])).filter(Boolean) as Temporal.PlainDate[];
+    const picked = rule.bySetPos.map((p) => (p > 0 ? out[p - 1] : out[out.length + p])).filter(Boolean);
     out = [...new Map(picked.map((d) => [d.toString(), d])).values()].sort(Temporal.PlainDate.compare);
   }
   return out;
@@ -167,7 +168,7 @@ const toInstant = (start: Extract<RuleStart, { allDay: false }>, date: Temporal.
 // to `to`, keeping only those from `from` on and at most `max` of them.
 export function expandRule(text: string, start: RuleStart, from: Occurrence, to: Occurrence, max: number): Expansion {
   const rule = parseRule(text);
-  if (typeof rule === "string") return { starts: [], complete: false, unsupported: rule };
+  if (!z.util.isObject(rule)) return { starts: [], complete: false, unsupported: rule };
   const anchor = start.allDay ? start.date : start.dateTime.toPlainDate();
   const instantOf = (o: Occurrence) => (o.allDay ? o.date.toPlainDateTime().toZonedDateTime(start.allDay ? "UTC" : start.zone).toInstant() : o.instant);
   const occurrence = (date: Temporal.PlainDate): Occurrence => (start.allDay ? { allDay: true, date } : { allDay: false, instant: toInstant(start, date) });
@@ -180,7 +181,7 @@ export function expandRule(text: string, start: RuleStart, from: Occurrence, to:
     if (!m[4]) until = start.allDay ? { allDay: true, date } : { allDay: false, instant: date.toPlainDateTime({ hour: 23, minute: 59, second: 59 }).toZonedDateTime(start.zone).toInstant() };
     else {
       const local = Temporal.PlainDateTime.from(`${m[1]}-${m[2]}-${m[3]}T${m[4]}:${m[5]}:${m[6]}`);
-      const instant = m[7] ? Temporal.Instant.from(`${local}Z`) : local.toZonedDateTime(start.allDay ? "UTC" : start.zone).toInstant();
+      const instant = m[7] ? Temporal.Instant.from(`${local.toString()}Z`) : local.toZonedDateTime(start.allDay ? "UTC" : start.zone).toInstant();
       until = start.allDay ? { allDay: true, date: instant.toZonedDateTimeISO("UTC").toPlainDate() } : { allDay: false, instant };
     }
   }

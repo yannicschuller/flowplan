@@ -4,10 +4,13 @@
 // come along when the file carries them as data URLs, external ones become
 // notes. Every text is plain text (HTML labels lose their markup), every
 // number finite and bounded, and the amount of everything is limited.
+import { z } from "zod";
+import type { Point } from "./point";
+import { isOneOf } from "@/modules/shared/is-one-of";
 import type { BoardDraft, ImportedImage, BoardFormat, ImportedBoard } from "@/modules/document-model/whiteboard-model-types";
 export type { BoardDraft, ImportedImage, BoardFormat, ImportedBoard } from "@/modules/document-model/whiteboard-model-types";
 import type { ShapeKind, WhiteboardItem } from "./whiteboard-model";
-import { remapLink } from "./whiteboard-diagram-model";
+import { diagramEntry, remapLink } from "./whiteboard-diagram-model";
 import { anchorFromFractions } from "./whiteboard-connect";
 
 export const BOARD_IMPORT_LIMITS = {
@@ -52,38 +55,47 @@ export async function parseBoardFile(name: string, text: string): Promise<Import
 
 /* ---------- values ---------- */
 
-const num = (value: unknown, fallback = 0) => {
-  const n = typeof value === "string" && value.trim() ? Number(value) : value;
-  return typeof n === "number" && Number.isFinite(n)
+type ImportValue = z.JSONType | undefined;
+const isText = (value: ImportValue): value is string => z.util.getParsedType(value) === "string";
+const isFiniteNumber = (value: ImportValue): value is number => Number.isFinite(value);
+const num = (value: ImportValue, fallback = 0) => {
+  const n = isText(value) && value.trim() ? Number(value) : value;
+  return isFiniteNumber(n)
     ? Math.max(-BOARD_IMPORT_LIMITS.coordinate, Math.min(BOARD_IMPORT_LIMITS.coordinate, n))
     : fallback;
 };
 const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(max, value));
 const round = (value: number) => Math.round(value * 100) / 100;
-export function importColor(value: unknown): string | undefined {
-  if (typeof value !== "string") return undefined;
-  const v = value.trim().toLowerCase();
+const colorText = z.string().optional();
+export function importColor(value: Parameters<typeof colorText.safeParse>[0]): string | undefined {
+  const text = colorText.safeParse(value).data;
+  if (text === undefined) return undefined;
+  const v = text.trim().toLowerCase();
   if (v === "none" || v === "transparent") return "transparent";
   if (/^#[0-9a-f]{3}$|^#[0-9a-f]{6}$|^#[0-9a-f]{8}$/.test(v)) return v;
   if (/^rgba?\(\s*[\d.]+%?\s*,\s*[\d.]+%?\s*,\s*[\d.]+%?\s*(,\s*[\d.]+%?\s*)?\)$/.test(v)) return v;
   if (/^[a-z]{3,20}$/.test(v) && v !== "default" && v !== "inherit") return v;
   return undefined;
 }
-const ENTITIES: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " " };
+const ENTITIES = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " " };
 export function decodeEntities(text: string) {
   return text.replace(/&(#x[0-9a-f]{1,6}|#\d{1,7}|[a-z]{2,6});/gi, (whole, code: string) => {
     if (code[0] === "#") {
       const n = code[1] === "x" || code[1] === "X" ? parseInt(code.slice(2), 16) : parseInt(code.slice(1), 10);
       return n > 0 && n <= 0x10ffff && !(n >= 0xd800 && n <= 0xdfff) ? String.fromCodePoint(n) : "";
     }
-    return ENTITIES[code.toLowerCase()] ?? whole;
+    return diagramEntry(ENTITIES, code.toLowerCase()) ?? whole;
   });
 }
 // Plain text for a board item: markup of HTML labels becomes line breaks,
 // control characters go, the length is bounded.
-export function importText(value: unknown, html = false): string {
-  if (typeof value !== "string" && typeof value !== "number") return "";
-  let text = String(value);
+const importLabel = z.transform((value) => {
+  if (Object(value) === value) return "";
+  const kind = z.util.getParsedType(value);
+  return kind === "string" || kind === "number" || kind === "nan" ? String(value) : "";
+});
+export function importText(value: z.input<typeof importLabel>, html = false): string {
+  let text = importLabel.parse(value);
   if (html) {
     text = text
       .slice(0, BOARD_IMPORT_LIMITS.text * 20)
@@ -95,7 +107,7 @@ export function importText(value: unknown, html = false): string {
   }
   return text
     .replace(/\r\n?/g, "\n")
-    .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f​-‏‪-‮⁦-⁩]/g, "")
+    .replace(/(?![\t\n\r])(?=\p{ASCII})\p{Cc}|[\u200b-\u200f\u202a-\u202e\u2066-\u2069]/gu, "")
     .replace(/ /g, " ")
     .replace(/\n{3,}/g, "\n\n")
     .trim()
@@ -105,7 +117,7 @@ export function importText(value: unknown, html = false): string {
 /* ---------- images ---------- */
 
 const IMAGE_TYPES = new Set(["image/png", "image/jpeg", "image/gif", "image/webp"]);
-function base64Bytes(text: string): Uint8Array | null {
+function base64Bytes(text: string): Uint8Array<ArrayBuffer> | null {
   const clean = text.replace(/\s+/g, "");
   if (!/^[A-Za-z0-9+/_-]*={0,2}$/.test(clean)) return null;
   try {
@@ -131,8 +143,8 @@ class ImageBag {
   images: ImportedImage[] = [];
   total = 0;
   // Returns the image's reference, or null when it cannot come along.
-  add(dataUrl: unknown): string | null {
-    if (typeof dataUrl !== "string") return null;
+  add(dataUrl: ImportValue): string | null {
+    if (!isText(dataUrl)) return null;
     const match = /^data:(image\/[a-z+.-]+)(?:;[a-z-]+=[^;,]*)*(;base64)?,/i.exec(dataUrl.slice(0, 200));
     if (!match) return null;
     const mime = match[1].toLowerCase().replace("image/jpg", "image/jpeg");
@@ -195,8 +207,8 @@ export function normalise(items: BoardDraft[]) {
     // Connectors are placed by their ends.
     x: item.type === "connector" ? 0 : round(item.x - minX),
     y: item.type === "connector" ? 0 : round(item.y - minY),
-    ...(item.from ? { from: { ...item.from, x: round(item.from.x - minX), y: round(item.from.y - minY) } } : {}),
-    ...(item.to ? { to: { ...item.to, x: round(item.to.x - minX), y: round(item.to.y - minY) } } : {}),
+    ...(!!item.from && { from: { ...item.from, x: round(item.from.x - minX), y: round(item.from.y - minY) } }),
+    ...(!!item.to && { to: { ...item.to, x: round(item.to.x - minX), y: round(item.to.y - minY) } }),
   }));
 }
 function connectorBox(item: BoardDraft) {
@@ -207,44 +219,42 @@ function connectorBox(item: BoardDraft) {
 
 /* ---------- Excalidraw ---------- */
 
-type ExElement = Record<string, unknown> & { id?: unknown; type?: unknown };
+type ExElement = Record<string, z.JSONType> & { type: string };
 // `embedded`: pictures kept beside the drawing by their file id (the
 // Obsidian plugin's "Embedded Files", modules/import-export/excalidraw-markdown.ts), for
 // image elements whose file carries no data URL.
 export function parseExcalidraw(text: string, embedded?: Map<string, Uint8Array>): ImportedBoard {
-  let data: unknown;
+  let scene: z.JSONType;
   try {
-    data = JSON.parse(text.replace(/^﻿/, ""));
+    scene = JSON.parse(text.replace(/^﻿/, ""));
   } catch {
     return fail("Die Excalidraw-Datei ist kein gültiges JSON.");
   }
-  const scene = data as { type?: unknown; elements?: unknown; files?: unknown };
-  if (!scene || typeof scene !== "object" || !Array.isArray(scene.elements))
+  if (!z.util.isObject(scene) || !Array.isArray(scene.elements))
     return fail("Die Excalidraw-Datei enthält keine Elemente.");
   if (scene.type !== undefined && scene.type !== "excalidraw" && scene.type !== "excalidraw/clipboard")
     return fail("Die Datei ist keine Excalidraw-Zeichnung.");
-  const elements = (scene.elements as unknown[]).filter(
-    (e): e is ExElement => !!e && typeof e === "object" && !(e as ExElement).isDeleted && typeof (e as ExElement).type === "string",
+  const elements = scene.elements.filter(
+    (e): e is ExElement => z.util.isObject(e) && !e.isDeleted && isText(e.type),
   );
   if (elements.length > BOARD_IMPORT_LIMITS.elements)
     fail(`Zu viele Elemente (höchstens ${BOARD_IMPORT_LIMITS.elements}).`);
-  const files = (scene.files && typeof scene.files === "object" ? scene.files : {}) as Record<string, { dataURL?: unknown; mimeType?: unknown }>;
+  const files = scene.files;
   const images = new ImageBag();
   const embeddedSrc = new Map<string, string | null>();
   const ids = new Map<string, string>();
-  elements.forEach((e, i) => typeof e.id === "string" && ids.set(e.id, `x${i}`));
-  const local = (e: ExElement, i: number) => (typeof e.id === "string" && ids.get(e.id)) || `x${i}`;
-  const byId = new Map(elements.filter((e) => typeof e.id === "string").map((e) => [e.id as string, e]));
+  elements.forEach((e, i) => isText(e.id) && ids.set(e.id, `x${i}`));
+  const local = (e: ExElement, i: number) => (isText(e.id) && ids.get(e.id)) || `x${i}`;
   // Texts bound to a shape or an arrow are that element's label.
   const labels = new Map<string, ExElement>();
   for (const e of elements)
-    if (e.type === "text" && typeof e.containerId === "string" && byId.has(e.containerId)) labels.set(e.containerId, e);
+    if (e.type === "text" && isText(e.containerId) && ids.has(e.containerId)) labels.set(e.containerId, e);
   const items: BoardDraft[] = [];
   let replaced = 0;
-  const shapeKinds: Record<string, ShapeKind> = { rectangle: "rectangle", ellipse: "ellipse", diamond: "diamond" };
-  const shapeIds = new Set<string>();
+  const excalidrawKinds = { rectangle: "rectangle", ellipse: "ellipse", diamond: "diamond" } satisfies Record<string, ShapeKind>;
+  const anchorTargetIds = new Set<string>();
   elements.forEach((e, i) => {
-    if (["rectangle", "ellipse", "diamond", "image", "frame", "magicframe", "text"].includes(e.type as string)) shapeIds.add(local(e, i));
+    if (isOneOf(["rectangle", "ellipse", "diamond", "image", "frame", "magicframe", "text"], e.type)) anchorTargetIds.add(local(e, i));
   });
   elements.forEach((e, i) => {
     const id = local(e, i),
@@ -257,13 +267,13 @@ export function parseExcalidraw(text: string, embedded?: Map<string, Uint8Array>
       fill = importColor(e.backgroundColor),
       strokeWidth = clamp(num(e.strokeWidth, 2), 0.5, 20),
       dashed = e.strokeStyle === "dashed" || e.strokeStyle === "dotted" ? true : undefined;
-    const label = typeof e.id === "string" ? labels.get(e.id) : undefined;
+    const label = isText(e.id) ? labels.get(e.id) : undefined;
     const labelText = label ? importText(label.text ?? label.originalText) : "";
     const labelStyle = label
       ? {
           fontSize: clamp(num(label.fontSize, 20), 6, 200),
           textColor: importColor(label.strokeColor),
-          align: (["left", "center", "right"].includes(label.textAlign as string) ? label.textAlign : undefined) as BoardDraft["align"],
+          align: isOneOf(["left", "center", "right"], label.textAlign) ? label.textAlign : undefined,
         }
       : {};
     switch (e.type) {
@@ -274,16 +284,16 @@ export function parseExcalidraw(text: string, embedded?: Map<string, Uint8Array>
         items.push({
           id,
           type: "shape",
-          shape: rounded ? "rounded" : shapeKinds[e.type as string],
+          shape: rounded ? "rounded" : excalidrawKinds[e.type],
           x,
           y,
           w: Math.max(1, w),
           h: Math.max(1, h),
-          ...(rotation ? { rotation } : {}),
+          ...(!!rotation && { rotation }),
           fill: fill || "transparent",
           stroke: stroke || "#1e1e1e",
           strokeWidth,
-          ...(dashed ? { dashed } : {}),
+          ...(!!dashed && { dashed }),
           text: labelText,
           fontSize: 20,
           ...labelStyle,
@@ -291,7 +301,7 @@ export function parseExcalidraw(text: string, embedded?: Map<string, Uint8Array>
         return;
       }
       case "text": {
-        if (typeof e.containerId === "string" && byId.has(e.containerId)) return;
+        if (isText(e.containerId) && ids.has(e.containerId)) return;
         items.push({
           id,
           type: "text",
@@ -299,32 +309,36 @@ export function parseExcalidraw(text: string, embedded?: Map<string, Uint8Array>
           y,
           w: Math.max(20, w),
           h: Math.max(16, h),
-          ...(rotation ? { rotation } : {}),
+          ...(!!rotation && { rotation }),
           text: importText(e.text ?? e.originalText),
           fontSize: clamp(num(e.fontSize, 20), 6, 200),
           textColor: stroke,
-          align: (["left", "center", "right"].includes(e.textAlign as string) ? e.textAlign : "left") as BoardDraft["align"],
+          align: isOneOf(["left", "center", "right"], e.textAlign) ? e.textAlign : "left",
         });
         return;
       }
       case "arrow":
       case "line": {
         const points = (Array.isArray(e.points) ? e.points : []).filter(
-          (p): p is [number, number] => Array.isArray(p) && p.length >= 2,
+          (p): p is z.JSONType[] => Array.isArray(p) && p.length >= 2,
         );
-        if (points.length < 2) return void replaced++;
+        if (points.length < 2) {
+          replaced++;
+          return;
+        }
         const first = points[0],
           last = points[points.length - 1];
-        const end = (binding: unknown, p: [number, number]) => {
-          const target = binding && typeof binding === "object" ? (binding as { elementId?: unknown }).elementId : undefined;
-          const tid = typeof target === "string" ? ids.get(target) : undefined;
+        const end = (binding: ImportValue, p: z.JSONType[]) => {
+          const fields = z.util.isObject(binding) ? binding : undefined;
+          const target = fields?.elementId;
+          const tid = isText(target) ? ids.get(target) : undefined;
           // A binding pinned to a point of the shape (fixedPoint) is fixed there (#942).
-          const pinned = binding && typeof binding === "object" ? (binding as { fixedPoint?: unknown }).fixedPoint : undefined;
+          const pinned = fields?.fixedPoint;
           const anchor = Array.isArray(pinned) && pinned.length === 2 ? anchorFromFractions(pinned[0], pinned[1]) : null;
-          return { ...(tid && shapeIds.has(tid) ? { id: tid, ...(anchor ? { anchor } : {}) } : {}), x: x + num(p[0]), y: y + num(p[1]) };
+          return { ...(!!tid && anchorTargetIds.has(tid) && { id: tid, ...(!!anchor && { anchor }) }), x: x + num(p[0]), y: y + num(p[1]) };
         };
         const isArrow = e.type === "arrow";
-        const style = { stroke: stroke || "#1e1e1e", strokeWidth, ...(dashed ? { dashed } : {}) };
+        const style = { stroke: stroke || "#1e1e1e", strokeWidth, ...(!!dashed && { dashed }) };
         const closed = num(first[0]) === num(last[0]) && num(first[1]) === num(last[1]);
         // Bent and closed lines (polygons) through several points: one
         // straight connector per segment, so their course stays. The arrow
@@ -346,8 +360,8 @@ export function parseExcalidraw(text: string, embedded?: Map<string, Uint8Array>
               ...style,
               route: "straight",
               endArrow: k === course.length - 2 && isArrow && e.endArrowhead !== null,
-              ...(!k && isArrow && e.startArrowhead ? { startArrow: true } : {}),
-              ...(labelText && k === middle ? { text: labelText } : {}),
+              ...(!k && isArrow && !!e.startArrowhead && { startArrow: true }),
+              ...(!!labelText && k === middle && { text: labelText }),
             });
           return;
         }
@@ -363,16 +377,19 @@ export function parseExcalidraw(text: string, embedded?: Map<string, Uint8Array>
           ...style,
           route: e.elbowed ? "elbow" : points.length > 2 && e.roundness ? "curved" : "straight",
           endArrow: isArrow && e.endArrowhead !== null,
-          ...(isArrow && e.startArrowhead ? { startArrow: true } : {}),
-          ...(labelText ? { text: labelText } : {}),
+          ...(isArrow && !!e.startArrowhead && { startArrow: true }),
+          ...(!!labelText && { text: labelText }),
         });
         return;
       }
       case "freedraw": {
         const raw = (Array.isArray(e.points) ? e.points : []).filter(
-          (p): p is [number, number] => Array.isArray(p) && p.length >= 2,
+          (p): p is z.JSONType[] => Array.isArray(p) && p.length >= 2,
         );
-        if (!raw.length) return void replaced++;
+        if (!raw.length) {
+          replaced++;
+          return;
+        }
         const step = Math.ceil(raw.length / BOARD_IMPORT_LIMITS.points);
         const picked = raw.filter((_, k) => k % step === 0 || k === raw.length - 1);
         const pts = picked.map((p) => ({ x: num(p[0]), y: num(p[1]) }));
@@ -381,7 +398,7 @@ export function parseExcalidraw(text: string, embedded?: Map<string, Uint8Array>
           pw = Math.max(1, Math.max(...pts.map((p) => p.x)) - minX),
           ph = Math.max(1, Math.max(...pts.map((p) => p.y)) - minY);
         const pressures = Array.isArray(e.pressures) && e.simulatePressure === false && e.pressures.length === raw.length
-          ? (e.pressures as unknown[]).filter((_, k) => k % step === 0 || k === raw.length - 1).map((p) => round(clamp(num(p, 0.5), 0, 1)))
+          ? e.pressures.filter((_, k) => k % step === 0 || k === raw.length - 1).map((p) => round(clamp(num(p, 0.5), 0, 1)))
           : undefined;
         items.push({
           id,
@@ -391,26 +408,31 @@ export function parseExcalidraw(text: string, embedded?: Map<string, Uint8Array>
           w: pw,
           h: ph,
           points: pts.flatMap((p) => [round((p.x - minX) / pw), round((p.y - minY) / ph)]).map((v) => Math.round(v * 10000) / 10000),
-          ...(pressures ? { pressures } : {}),
+          ...(!!pressures && { pressures }),
           stroke: stroke || "#1e1e1e",
           strokeWidth,
         });
         return;
       }
       case "image": {
-        const file = typeof e.fileId === "string" ? files[e.fileId] : undefined;
-        let src = images.add(file?.dataURL);
-        if (!src && typeof e.fileId === "string" && embedded?.has(e.fileId)) {
+        const fileId = e.fileId;
+        let file: ImportValue;
+        if (isText(fileId)) {
+          if (z.util.isObject(files)) file = files[fileId];
+          else if (Array.isArray(files) && Object.hasOwn(files, fileId)) file = files[Number(fileId)];
+        }
+        let src = images.add(z.util.isObject(file) ? file.dataURL : undefined);
+        if (!src && isText(fileId) && embedded?.has(fileId)) {
           // One stored picture for every element showing it.
-          src = embeddedSrc.has(e.fileId) ? embeddedSrc.get(e.fileId)! : images.addBytes(embedded.get(e.fileId));
-          embeddedSrc.set(e.fileId, src);
+          src = embeddedSrc.has(fileId) ? embeddedSrc.get(fileId)! : images.addBytes(embedded.get(fileId));
+          embeddedSrc.set(fileId, src);
         }
         if (!src) {
           replaced++;
           items.push(note(id, x, y, "Bild (nicht übernommen)", w, h));
           return;
         }
-        items.push({ id, type: "image", x, y, w: Math.max(4, w), h: Math.max(4, h), ...(rotation ? { rotation } : {}), src });
+        items.push({ id, type: "image", x, y, w: Math.max(4, w), h: Math.max(4, h), ...(!!rotation && { rotation }), src });
         return;
       }
       case "frame":
@@ -498,9 +520,9 @@ export function parseXml(source: string): XmlNode {
   return root.children[0];
 }
 
-async function inflateRaw(data: Uint8Array, max: number) {
-  if (typeof DecompressionStream === "undefined") return fail("Komprimierte Diagramme werden hier nicht unterstützt.");
-  const stream = new Blob([data as BlobPart]).stream().pipeThrough(new DecompressionStream("deflate-raw"));
+async function inflateRaw(data: Uint8Array<ArrayBuffer>, max: number) {
+  if (globalThis.DecompressionStream === undefined) return fail("Komprimierte Diagramme werden hier nicht unterstützt.");
+  const stream = new Blob([data]).stream().pipeThrough(new DecompressionStream("deflate-raw"));
   const reader = stream.getReader();
   const chunks: Uint8Array[] = [];
   let total = 0;
@@ -510,8 +532,9 @@ async function inflateRaw(data: Uint8Array, max: number) {
       if (done) break;
       total += value.length;
       if (total > max) {
-        await reader.cancel().catch(() => {});
-        fail("Das entpackte Diagramm ist zu groß.");
+        const tooLarge = () => fail("Das entpackte Diagramm ist zu groß.");
+        await reader.cancel().catch(tooLarge);
+        tooLarge();
       }
       chunks.push(value);
     }
@@ -606,7 +629,7 @@ function cellsOf(model: XmlNode): Cell[] {
   }
   return cells;
 }
-const DRAWIO_SHAPES: Record<string, ShapeKind> = {
+const DRAWIO_KINDS = {
   ellipse: "ellipse",
   doubleellipse: "ellipse",
   rhombus: "diamond",
@@ -620,14 +643,14 @@ const DRAWIO_SHAPES: Record<string, ShapeKind> = {
   rectangle: "rectangle",
   label: "rectangle",
   process: "rectangle",
-};
+} satisfies Record<string, ShapeKind>;
 function drawioPage(model: XmlNode, prefix: string, images: ImageBag) {
   const cells = cellsOf(model);
   if (cells.length > BOARD_IMPORT_LIMITS.elements) fail(`Zu viele Elemente (höchstens ${BOARD_IMPORT_LIMITS.elements}).`);
   const byId = new Map(cells.map((c) => [c.id, c]));
   // Children of shapes and groups are positioned relative to them.
-  const offsets = new Map<string, { x: number; y: number }>();
-  const offset = (id: string, depth = 0): { x: number; y: number } => {
+  const offsets = new Map<string, Point>();
+  const offset = (id: string, depth = 0): Point => {
     const known = offsets.get(id);
     if (known) return known;
     const cell = byId.get(id);
@@ -671,36 +694,36 @@ function drawioPage(model: XmlNode, prefix: string, images: ImageBag) {
       y: at.y,
       w: Math.max(1, cell.geo.w),
       h: Math.max(1, cell.geo.h),
-      ...(num(s.rotation) ? { rotation: round(num(s.rotation)) % 360 } : {}),
+      ...(!!num(s.rotation) && { rotation: round(num(s.rotation)) % 360 }),
     };
     const fontSize = s.fontSize ? clamp(num(s.fontSize, 12), 6, 200) : 14;
     const textStyle = {
       fontSize,
-      ...(num(s.fontStyle) & 1 ? { bold: true } : {}),
-      ...(["left", "center", "right"].includes(s.align) ? { align: s.align as BoardDraft["align"] } : {}),
-      ...(importColor(s.fontColor) && importColor(s.fontColor) !== "transparent" ? { textColor: importColor(s.fontColor) } : {}),
+      ...(!!(num(s.fontStyle) & 1) && { bold: true }),
+      ...(isOneOf(["left", "center", "right"], s.align) && { align: s.align }),
+      ...(!!importColor(s.fontColor) && importColor(s.fontColor) !== "transparent" && { textColor: importColor(s.fontColor) }),
     };
     const fill = importColor(s.fillColor),
       stroke = importColor(s.strokeColor),
       strokeWidth = s.strokeWidth ? clamp(num(s.strokeWidth, 1), 0.5, 20) : 1,
       dashed = s.dashed === "1" ? { dashed: true } : {};
-    const shapeName = (s.shape || cell.first || "").toLowerCase();
+    const stencilName = (s.shape || cell.first || "").toLowerCase();
     imported.add(cell.id);
-    if (cell.first === "text" || shapeName === "text" || (!shapeName && fill === "transparent" && stroke === "transparent")) {
+    if (cell.first === "text" || stencilName === "text" || (!stencilName && fill === "transparent" && stroke === "transparent")) {
       items.push({ ...base, type: "text", text, ...textStyle, align: textStyle.align || "center" });
-    } else if (cell.first === "swimlane" || shapeName === "swimlane" || (s.container === "1" && cells.some((c) => c.parent === cell.id))) {
+    } else if (cell.first === "swimlane" || stencilName === "swimlane" || (s.container === "1" && cells.some((c) => c.parent === cell.id))) {
       items.push({ ...base, type: "frame", text: text || "Rahmen", fill: fill && fill !== "transparent" ? fill : "#ffffff" });
-    } else if (shapeName === "image" || cell.first === "image" || s.image) {
+    } else if (stencilName === "image" || cell.first === "image" || s.image) {
       const src = images.add(s.image);
       if (src) items.push({ ...base, type: "image", src });
       else {
         replaced++;
         items.push(note(id, at.x, at.y, text || "Bild (nicht übernommen)", base.w, base.h));
       }
-    } else if (shapeName === "note" || shapeName === "mxgraph.basic.note" || cell.first === "note") {
+    } else if (stencilName === "note" || stencilName === "mxgraph.basic.note" || cell.first === "note") {
       items.push({ ...base, type: "sticky", text, fill: fill && fill !== "transparent" ? fill : "#fff6b6", ...textStyle });
-    } else if (!shapeName || DRAWIO_SHAPES[shapeName]) {
-      const kind = DRAWIO_SHAPES[shapeName] || (s.rounded === "1" ? "rounded" : "rectangle");
+    } else if (!stencilName || diagramEntry(DRAWIO_KINDS, stencilName)) {
+      const kind = diagramEntry(DRAWIO_KINDS, stencilName) || (s.rounded === "1" ? "rounded" : "rectangle");
       items.push({
         ...base,
         type: "shape",
@@ -715,7 +738,7 @@ function drawioPage(model: XmlNode, prefix: string, images: ImageBag) {
     } else {
       // Stencils (mxgraph.aws4.…, UML, BPMN …): a note with the label.
       replaced++;
-      items.push(note(id, at.x, at.y, text || shapeName.replace(/^mxgraph\./, "").slice(0, 60), base.w, base.h));
+      items.push(note(id, at.x, at.y, text || stencilName.replace(/^mxgraph\./, "").slice(0, 60), base.w, base.h));
     }
   }
   for (const cell of cells) {
@@ -737,7 +760,7 @@ function drawioPage(model: XmlNode, prefix: string, images: ImageBag) {
     const end = (target: string, name: string, pin: "exit" | "entry") => {
       const p = point(name) || centre(target) || { x: 0, y: 0 };
       const anchor = s[`${pin}X`] !== undefined && s[`${pin}Y`] !== undefined ? anchorFromFractions(s[`${pin}X`], s[`${pin}Y`]) : null;
-      return imported.has(target) ? { id: local(target), ...p, ...(anchor ? { anchor } : {}) } : p;
+      return imported.has(target) ? { id: local(target), ...p, ...(!!anchor && { anchor }) } : p;
     };
     const from = end(cell.source, "sourcePoint", "exit"),
       to = end(cell.target, "targetPoint", "entry");
@@ -758,11 +781,11 @@ function drawioPage(model: XmlNode, prefix: string, images: ImageBag) {
       to,
       stroke: stroke && stroke !== "transparent" ? stroke : "#000000",
       strokeWidth: s.strokeWidth ? clamp(num(s.strokeWidth, 1), 0.5, 20) : 1,
-      ...(s.dashed === "1" ? { dashed: true } : {}),
+      ...(s.dashed === "1" && { dashed: true }),
       route: /orthogonal|elbow|entityRelation|isometric/i.test(s.edgeStyle || "") ? "elbow" : s.curved === "1" ? "curved" : "straight",
       endArrow: s.endArrow !== "none",
-      ...(s.startArrow && s.startArrow !== "none" ? { startArrow: true } : {}),
-      ...(text ? { text } : {}),
+      ...(!!s.startArrow && s.startArrow !== "none" && { startArrow: true }),
+      ...(!!text && { text }),
     });
   }
   return { items, replaced };
@@ -799,8 +822,8 @@ export async function parseDrawio(text: string): Promise<ImportedBoard> {
     if (items.length + page.items.length > BOARD_IMPORT_LIMITS.elements)
       fail(`Zu viele Elemente (höchstens ${BOARD_IMPORT_LIMITS.elements}).`);
     if (!page.items.length) return;
-    const shaped = normalise(page.items);
-    const bounds = shaped.reduce(
+    const pageItems = normalise(page.items);
+    const bounds = pageItems.reduce(
       (box, item) => {
         const b = item.type === "connector" ? connectorBox(item) : item;
         return { w: Math.max(box.w, b.x + b.w), h: Math.max(box.h, b.y + b.h) };
@@ -812,8 +835,8 @@ export async function parseDrawio(text: string): Promise<ImportedBoard> {
       ...item,
       x: item.type === "connector" ? 0 : item.x + left + pad,
       y: item.type === "connector" ? 0 : item.y + pad,
-      ...(item.from ? { from: { ...item.from, x: item.from.x + left + pad, y: item.from.y + pad } } : {}),
-      ...(item.to ? { to: { ...item.to, x: item.to.x + left + pad, y: item.to.y + pad } } : {}),
+      ...(!!item.from && { from: { ...item.from, x: item.from.x + left + pad, y: item.from.y + pad } }),
+      ...(!!item.to && { to: { ...item.to, x: item.to.x + left + pad, y: item.to.y + pad } }),
     });
     if (diagrams.length > 1)
       items.push({
@@ -826,7 +849,7 @@ export async function parseDrawio(text: string): Promise<ImportedBoard> {
         text: name || `Seite ${index + 1}`,
         fill: "#ffffff",
       });
-    items.push(...shaped.map(move));
+    items.push(...pageItems.map(move));
     left += bounds.w + pad * 2 + 200;
   });
   return { format: "drawio", items: normalise(items), images: images.images, replaced };
@@ -852,7 +875,7 @@ export function placeDrafts(
   const ids = new Map(drafts.map((d) => [d.id, options.newId()]));
   let top = Math.max(0, options.topZ || 0),
     bottom = Math.min(0, options.bottomZ || 0);
-  return drafts.map((d) => {
+  return drafts.map((d): WhiteboardItem & { id: string } => {
     let item: WhiteboardItem = {
       ...d,
       id: ids.get(d.id)!,
@@ -860,8 +883,8 @@ export function placeDrafts(
       y: d.y + dy,
       z: d.type === "frame" ? --bottom : ++top,
     };
-    if (d.from) item.from = { ...d.from, x: d.from.x + dx, y: d.from.y + dy, ...(d.from.id ? { id: ids.get(d.from.id) } : {}) };
-    if (d.to) item.to = { ...d.to, x: d.to.x + dx, y: d.to.y + dy, ...(d.to.id ? { id: ids.get(d.to.id) } : {}) };
+    if (d.from) item.from = { ...d.from, x: d.from.x + dx, y: d.from.y + dy, ...(!!d.from.id && { id: ids.get(d.from.id) }) };
+    if (d.to) item.to = { ...d.to, x: d.to.x + dx, y: d.to.y + dy, ...(!!d.to.id && { id: ids.get(d.to.id) }) };
     if (item.from && !item.from.id) delete item.from.id;
     if (item.to && !item.to.id) delete item.to.id;
     // Prototype links to frames placed along point to them.
@@ -875,8 +898,8 @@ export function placeDrafts(
         delete item.u;
       }
     }
-    if (options.image) [item] = resolveImages([item], options.image) as WhiteboardItem[];
-    return item as WhiteboardItem & { id: string };
+    if (options.image) [item] = resolveImages([item], options.image);
+    return item;
   });
 }
 
@@ -887,7 +910,8 @@ export function resolveImages<T extends BoardDraft>(drafts: T[], image: (ref: st
     if (item.type !== "image" || !item.src?.startsWith(IMPORT_IMAGE_PREFIX)) return item;
     const src = image(item.src);
     if (src) return { ...item, src };
-    const { src: _, ...rest } = item;
-    return { ...rest, type: "sticky", text: "Bild (nicht übernommen)", fill: "#e9ecef", fontSize: 14 } as T;
+    const replacement = { ...item, type: "sticky", text: "Bild (nicht übernommen)", fill: "#e9ecef", fontSize: 14 };
+    delete replacement.src;
+    return replacement;
   });
 }

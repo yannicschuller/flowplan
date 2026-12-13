@@ -2,6 +2,7 @@
 // what the text at the caret is now, the choices and their shortcuts. Pure,
 // on the editor state, so the toolbar of the app and of shared pages
 // (modules/documents/ui/format-menus.tsx) and the tests read the same answer.
+import { isOneOf } from "@/modules/shared/is-one-of";
 import type { EditorState } from "@tiptap/pm/state";
 
 // What TextAlign is configured with (modules/screens/ui/editor.tsx, modules/document-model/document-schema.ts):
@@ -23,7 +24,7 @@ export function alignmentAt(state: EditorState): Alignment | null {
   const block = state.selection.$from.parent;
   if (!ALIGNABLE.includes(block.type.name)) return null;
   const value = block.attrs.textAlign as string | null | undefined;
-  return (ALIGNMENTS as readonly string[]).includes(value || "") ? (value as Alignment) : "left";
+  return isOneOf(ALIGNMENTS, value) ? value : "left";
 }
 
 // The block styles of the menu: text and the heading levels the editor
@@ -65,7 +66,7 @@ export function listKindAt(state: EditorState): ListKind | null {
   const { $from } = state.selection;
   for (let d = $from.depth; d > 0; d--) {
     const name = $from.node(d).type.name;
-    if ((LIST_KINDS as readonly string[]).includes(name)) return name as ListKind;
+    if (isOneOf(LIST_KINDS, name)) return name;
   }
   return null;
 }

@@ -11,7 +11,9 @@
 // paragraphs, lists, tables and pictures. Neither keeps the layout, which
 // the note under the bar says. Indents are classes (no style attributes,
 // proxy.ts).
-import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
+import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
+import { useLayoutSync } from "@/modules/ui/ui/effects";
+import { useCallback, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { CaretLeft, CaretRight, DownloadSimple, FileDoc, FilePpt, ImageBroken, Info, X } from "@phosphor-icons/react";
 import { useLocale, useT } from "@/modules/i18n/ui/i18n";
 import { useViewerDialog } from "@/modules/ui/ui/use-viewer-dialog";
@@ -32,14 +34,7 @@ const BULLETS = ["•", "◦", "▪"];
 // Sizes and spaces in em: of the slide's text or of the page's. List levels
 // are classes, never style attributes (`office-level-<n>` stays as a hook for
 // the tests); on a slide the levels below the first are smaller.
-const HEADING: Record<number, string> = {
-  1: "text-[1.75em]",
-  2: "text-[1.4em]",
-  3: "text-[1.2em]",
-  4: "text-[1.05em]",
-  5: "text-[1.05em]",
-  6: "text-[1.05em]",
-};
+const HEADING = ["text-[1.75em]", "text-[1.4em]", "text-[1.2em]", "text-[1.05em]", "text-[1.05em]", "text-[1.05em]"];
 const LEVEL = [
   "office-level-0 ml-0",
   "office-level-1 ml-[1.5em] max-sm:ml-[1em]",
@@ -74,7 +69,7 @@ function Blocks({ blocks, src, slide }: { blocks: OfficeBlock[]; src: string; sl
         if (block.type === "heading") {
           const Tag = (["h2", "h3", "h4", "h5", "h6", "h6"] as const)[Math.min(5, Math.max(0, block.level - 1))];
           return (
-            <Tag key={i} className={cn("mt-[1.1em] mx-0 mb-[0.4em] leading-tight first:mt-0", HEADING[block.level] ?? HEADING[6])}>
+            <Tag key={i} className={cn("mt-[1.1em] mx-0 mb-[0.4em] leading-tight first:mt-0", HEADING[block.level - 1] ?? HEADING[5])}>
               {block.text}
             </Tag>
           );
@@ -136,49 +131,50 @@ export default function OfficeViewerDialog({ src, title, onClose }: { src: strin
   const scroller = useRef<HTMLDivElement>(null);
   const outline = useRef<HTMLElement>(null);
 
-  useEffect(() => {
-    const controller = new AbortController();
-    fetch(officePreviewUrl(src), { credentials: "same-origin", signal: controller.signal })
-      .then(async (response) => {
-        if (!response.ok) {
-          const s = response.status;
-          const message = s === 415 ? String(((await response.json().catch(() => null)) as { error?: unknown } | null)?.error ?? "") : "";
-          return setState(message ? { status: "failed", text: message } : { status: previewProblem(s) });
-        }
-        setState({ status: "ready", data: (await response.json()) as OfficePreview });
-      })
-      .catch(() => {
-        if (!controller.signal.aborted) setState({ status: "failed" });
-      });
-    return () => controller.abort();
+  const loadPreview = useCallback(async (signal: AbortSignal): Promise<State> => {
+    const response = await fetch(officePreviewUrl(src), { credentials: "same-origin", signal });
+    if (!response.ok) {
+      const status = response.status;
+      if (status !== 415) return { status: previewProblem(status) };
+      let problem;
+      try {
+        problem = await response.json();
+      } catch {
+        return { status: previewProblem(status) };
+      }
+      const message = String(problem?.error ?? "");
+      return message ? { status: "failed", text: message } : { status: previewProblem(status) };
+    }
+    const data: OfficePreview = await response.json();
+    return { status: "ready", data };
   }, [src]);
+  useAbortableTask(loadPreview, {
+    onSuccess: setState,
+    onError: () => setState({ status: "failed" }),
+  });
 
   const data = state.status === "ready" ? state.data : null;
   const slides = data?.slides ?? null;
   const count = slides?.length ?? 0;
   const go = (to: number) => setIndex(Math.min(Math.max(0, count - 1), Math.max(0, to)));
-  const goRef = useRef({ go, index, count });
-  goRef.current = { go, index, count };
 
   // Keys, focus in and back to the opener, the page held (#727).
   const dialog = useViewerDialog((event) => {
     if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return;
     if (event.key === "Escape") return onClose();
-    const { go, index, count } = goRef.current;
     if (!count) return;
-    const target = event.target as HTMLElement | null;
-    if (target?.closest?.("input, textarea, select, [contenteditable=true]")) return;
-    const step = ({ ArrowRight: 1, PageDown: 1, ArrowLeft: -1, PageUp: -1 } as Record<string, number>)[event.key];
+    if (event.target instanceof Element && event.target.closest("input, textarea, select, [contenteditable=true]")) return;
     if (event.key === "Home") go(0);
     else if (event.key === "End") go(count - 1);
-    else if (step) go(index + step);
+    else if (event.key === "ArrowRight" || event.key === "PageDown") go(index + 1);
+    else if (event.key === "ArrowLeft" || event.key === "PageUp") go(index - 1);
     else return;
     event.preventDefault();
   });
   // A new slide starts at its top, and its entry in the list stays in view.
-  useEffect(() => {
+  useLayoutSync(() => {
     if (scroller.current) scroller.current.scrollTop = 0;
-    outline.current?.querySelector<HTMLElement>("[aria-current=true]")?.scrollIntoView?.({ block: "nearest" });
+    outline.current?.querySelector<HTMLElement>(`li:nth-child(${index + 1}) [aria-current=true]`)?.scrollIntoView?.({ block: "nearest" });
   }, [index]);
 
   // A swipe sideways on a touch screen: the next or previous slide.
@@ -249,6 +245,7 @@ export default function OfficeViewerDialog({ src, title, onClose }: { src: strin
             <div
               className="relative inset-0 flex-1 min-w-0 overflow-auto overscroll-contain pt-7 px-6 pb-10 touch-pan-y touch-pinch-zoom focus-visible:outline-2 focus-visible:outline-primary focus-visible:-outline-offset-2 max-sm:pt-3.5 max-sm:px-3 max-sm:pb-6"
               ref={scroller}
+              role="region"
               tabIndex={0}
               onPointerDown={down}
               onPointerUp={up}
@@ -286,6 +283,7 @@ export default function OfficeViewerDialog({ src, title, onClose }: { src: strin
           <div
             className="absolute inset-0 overflow-auto overscroll-contain pt-7 px-6 pb-10 touch-pan-y touch-pinch-zoom focus-visible:outline-2 focus-visible:outline-primary focus-visible:-outline-offset-2 max-sm:pt-3.5 max-sm:px-3 max-sm:pb-6"
             ref={scroller}
+            role="region"
             tabIndex={0}
             aria-label={t("Dokument", "Document")}
           >

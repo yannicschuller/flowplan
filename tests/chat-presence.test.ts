@@ -4,8 +4,10 @@
 // custom status with an end; do not disturb and quiet hours silence push
 // and ringing while the inbox still collects; "in a meeting" from the
 // calendar (#953).
+import { z } from "zod";
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { isZodRejection, rejectionStatus } from "./helpers/rejection";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -19,18 +21,18 @@ const presence = await import("../modules/chat/chat-presence");
 const { watchWorkspace } = await import("../modules/app-shell/watch-workspace");
 const { localizedMessage } = await import("../modules/i18n/i18n-errors");
 
-async function account(name: string) {
+async function account(name: string): Promise<Identity> {
   const uid = id();
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${name.toLowerCase()}@example.test`);
-  return { id: uid, name, email: `${name.toLowerCase()}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" } as Identity;
+  return { id: uid, name, email: `${name.toLowerCase()}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" };
 }
-const act = async (as: Identity, input: Record<string, unknown>) => (await api.command(as, input)) as Record<string, unknown>;
-const status = async (fn: () => unknown) => {
+const act = async <Input extends { action: string }>(as: Identity, input: Input) => await api.command(as, input);
+const status = async <T>(fn: () => T) => {
   try {
     await fn();
     return 200;
   } catch (e) {
-    return (e as { status?: number }).status ?? ((e as Error).name === "ZodError" ? 400 : String(e));
+    return rejectionStatus(e) ?? (isZodRejection(e) ? 400 : "Missing rejection status");
   }
 };
 const olga = await account("Olga"),
@@ -110,7 +112,7 @@ test("presence: only full members of the same workspace, only the state", async 
 
 test("custom status, do not disturb, quiet hours: own commands, shown to the workspace", async () => {
   const now = Date.now();
-  const set = (await act(ed, { action: "chat.status", emoji: "🌴", text: "Im Urlaub", expiresAt: now + 3_600_000 })) as unknown as { text: string };
+  const set = z.object({ text: z.string() }).parse(await act(ed, { action: "chat.status", emoji: "🌴", text: "Im Urlaub", expiresAt: now + 3_600_000 }));
   assert.equal(set.text, "Im Urlaub");
   assert.deepEqual((await presence.workspacePresence(olga, wid)).people[ed.id].status, { emoji: "🌴", text: "Im Urlaub" });
   // Expired: gone.

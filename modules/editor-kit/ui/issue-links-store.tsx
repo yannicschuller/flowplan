@@ -23,7 +23,7 @@ const NOT_TEXT = ".whiteboard-embed, .link-card, .linked-database, .synced-block
 
 const known = new Map<string, { result: IssuePreviewResult; at: number }>();
 const queued = new Set<string>();
-const asking = new Map<string, Promise<IssuePreviewResult | null>>();
+let generation = 0;
 const waiting = new Map<string, ((result: IssuePreviewResult | null) => void)[]>();
 let enabled = 0;
 let timer: ReturnType<typeof setTimeout> | null = null;
@@ -31,7 +31,7 @@ const listeners = new Set<() => void>();
 const notify = () => listeners.forEach((listener) => listener());
 export function subscribeIssueLinks(listener: () => void) {
   listeners.add(listener);
-  return () => void listeners.delete(listener);
+  return () => { listeners.delete(listener); };
 }
 
 // Whether a link in the page is one to ask about.
@@ -41,10 +41,11 @@ export function isIssueLink(a: Element | null | undefined): a is HTMLAnchorEleme
 
 async function load() {
   timer = null;
+  const batch = generation;
   const urls = [...queued].slice(0, MAX_PREVIEW_URLS);
   urls.forEach((url) => queued.delete(url));
   if (!urls.length) return;
-  let previews: Record<string, IssuePreviewResult> = {};
+  let previews: Record<string, IssuePreviewResult>;
   try {
     const response = await fetch("/api/issue-sync/preview", {
       method: "POST",
@@ -52,29 +53,30 @@ async function load() {
       body: JSON.stringify({ urls }),
       cache: "no-store",
     });
-    if (response.ok) previews = ((await response.json()) as { previews?: Record<string, IssuePreviewResult> }).previews || {};
+    previews = response.ok ? (await response.json()).previews || {} : {};
   } catch {
-    // Offline: unknown for now, asked again later.
+    previews = {};
   }
+  if (batch !== generation) return;
   const now = Date.now();
   for (const url of urls) {
     const result = previews[url] || null;
     if (result) known.set(url, { result, at: now });
     for (const done of waiting.get(url) || []) done(result);
     waiting.delete(url);
-    asking.delete(url);
   }
   if (queued.size) timer = setTimeout(load, 50);
   notify();
 }
-function ask(url: string): Promise<IssuePreviewResult | null> {
-  const running = asking.get(url);
-  if (running) return running;
-  const job = new Promise<IssuePreviewResult | null>((resolve) => waiting.set(url, [...(waiting.get(url) || []), resolve]));
-  asking.set(url, job);
+function ask(url: string, done?: (result: IssuePreviewResult | null) => void) {
+  const running = waiting.get(url);
+  if (running) {
+    if (done) running.push(done);
+    return;
+  }
+  waiting.set(url, done ? [done] : []);
   queued.add(url);
   timer ??= setTimeout(load, 40);
-  return job;
 }
 
 // What is known about a link (undefined: not yet), without asking.
@@ -86,7 +88,7 @@ export async function loadIssuePreview(href: string): Promise<IssuePreviewResult
   if (!enabled) return null;
   const kept = known.get(href);
   if (kept && Date.now() - kept.at < REFETCH_AFTER) return kept.result;
-  return await ask(href);
+  return new Promise((resolve) => ask(href, resolve));
 }
 
 // The app: watches the issue links that come into view and asks for them.
@@ -97,11 +99,11 @@ export function enableIssueLinks(): () => void {
   const seen = new IntersectionObserver((entries) => {
     for (const entry of entries) {
       if (!entry.isIntersecting) continue;
-      const href = (entry.target as HTMLAnchorElement).getAttribute("href") || "";
+      const href = entry.target.getAttribute("href") || "";
       seen.unobserve(entry.target);
       watched.delete(entry.target);
       const kept = known.get(href);
-      if (!kept || Date.now() - kept.at > REFETCH_AFTER) void ask(href);
+      if (enabled && isIssueLink(entry.target) && (!kept || Date.now() - kept.at > REFETCH_AFTER)) ask(href);
     }
   });
   let scan: ReturnType<typeof setTimeout> | null = null;
@@ -121,7 +123,15 @@ export function enableIssueLinks(): () => void {
   changes.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["href"] });
   look();
   return () => {
-    enabled--;
+    if (--enabled === 0) {
+      generation++;
+      if (timer) clearTimeout(timer);
+      timer = null;
+      queued.clear();
+      known.clear();
+      for (const callbacks of waiting.values()) for (const done of callbacks) done(null);
+      waiting.clear();
+    }
     changes.disconnect();
     seen.disconnect();
     if (scan) clearTimeout(scan);
@@ -201,7 +211,7 @@ function AuthorMark({ name }: { name: string }) {
     ref.current?.style.setProperty("--issue-author-hue", String(hue));
   }, [name]);
   return (
-    <span ref={ref} className="issue-author-mark inline-grid place-items-center w-fixed-18 h-fixed-18 rounded-[50%] flex-[none] text-[length:theme(--spacing-fixed-9)] [font-weight:700]" aria-hidden>
+    <span ref={ref} className="issue-author-mark inline-grid place-items-center size-fixed-18 rounded-[50%] flex-none text-[length:theme(--spacing-fixed-9)] [font-weight:700]" aria-hidden>
       {initials(name)}
     </span>
   );
@@ -234,7 +244,7 @@ export function IssueCardBody({ result }: { result: IssuePreviewResult | null })
         <span>{result.title || t("Ohne Titel", "Untitled")}</span>
       </strong>
       <small className="issue-preview-meta flex flex-wrap items-center gap-fixed-6">
-        <span className="issue-state-badge p-[0_theme(--spacing-fixed-7)] rounded-[var(--radius-control)] [background:var(--issue-color)] text-[#ffffff] [font-weight:600] [font-size:var(--text-fixed-sm)] leading-fixed-18" data-state={result.state}>
+        <span className="issue-state-badge p-[0_theme(--spacing-fixed-7)] rounded-control [background:var(--issue-color)] text-white [font-weight:600] [font-size:var(--text-fixed-sm)] leading-fixed-18" data-state={result.state}>
           {label}
         </span>
         <span>

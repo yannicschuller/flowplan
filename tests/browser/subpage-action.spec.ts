@@ -4,7 +4,7 @@ test("Add sub-page wraps its own icon and label on pages and records", async ({ 
   const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
   await page.request.post("/api/auth/demo", { headers: { origin } });
   const boot = await (await page.request.get("/api/bootstrap")).json();
-  const create = async (data: Record<string, unknown>) => {
+  const create = async <Input extends { action: string }>(data: Input) => {
     const result = await page.request.post("/api/command", { headers: { origin }, data });
     expect(result.ok(), await result.text()).toBe(true);
     return (await result.json()).id;

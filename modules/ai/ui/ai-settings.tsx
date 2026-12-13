@@ -6,7 +6,11 @@
 // (modules/ai/device.ts: optional, the administration's and each person's
 // switch). API keys are only ever sent, never shown:
 // the server answers with "stored · ends in …abcd" at most (modules/ai).
-import { useEffect, useMemo, useRef, useState } from "react";
+import { aiError } from "./ai-error";
+import { useCallback, useMemo, useRef, useState } from "react";
+import { z } from "zod";
+import { isOneOf } from "@/modules/shared/is-one-of";
+import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
 import { useLocale, useT } from "@/modules/i18n/ui/i18n";
 import { api } from "@/modules/ui/ui/ui";
 import { Select } from "@/modules/ui/ui/select";
@@ -27,10 +31,10 @@ import {
   type AiFeature,
   type AiProviderKind,
   type AiStatus,
+  type DeviceAiMode,
 } from "@/modules/shared/features";
 import { aiReasonText } from "@/modules/ai/client";
 import { DEVICE_REASON_TEXT, deviceReason } from "@/modules/ai/device";
-import type { DeviceAiMode } from "@/modules/shared/features";
 import { useDeviceAi } from "@/modules/ui/ui/ai-context";
 import { AiModelSelect } from "@/modules/ui/ui/ai-model-choice";
 import type { Bootstrap } from "@/modules/shared/types";
@@ -57,7 +61,7 @@ type InstanceAi = {
 };
 type AiPriceRow = { model: string; input: number; output: number };
 type AiCurrency = "EUR" | "USD" | "CHF" | "GBP";
-const CURRENCIES: AiCurrency[] = ["EUR", "USD", "CHF", "GBP"];
+const CURRENCIES = ["EUR", "USD", "CHF", "GBP"] as const satisfies readonly AiCurrency[];
 
 // A price per model (Administration → KI → Preise): model, input and output
 // in a row, the model on a line of its own when the main area is narrow.
@@ -87,7 +91,7 @@ function PriceRows({ prices, currency, model, onChange }: { prices: AiPriceRow[]
   return (
     <>
       <SettingRow id="ai-currency" label={t("Währung", "Currency")}>
-        <Select id="ai-currency" value={currency} onChange={(e) => onChange(prices, e.target.value as AiCurrency)}>
+        <Select id="ai-currency" value={currency} onChange={(e) => { if (isOneOf(CURRENCIES, e.target.value)) onChange(prices, e.target.value); }}>
           {CURRENCIES.map((c) => (
             <option key={c} value={c}>
               {c}
@@ -172,7 +176,8 @@ function ProviderFields({
   const [replacing, setReplacing] = useState(false);
   const moved = keyInfo.stored && !!saved && !sameEndpoint(value, saved);
   const kindName = (kind: AiProviderKind) => t(AI_PROVIDER_NAMES[kind], AI_PROVIDER_NAMES_EN[kind]);
-  const typing = typeof keyChange.apiKey === "string";
+  const key = z.string().safeParse(keyChange.apiKey);
+  const typing = key.success;
   return (
     <>
       <SettingRow id={`${idPrefix}-kind`} label={t("Anbieter", "Provider")} description={t("Ollama läuft auf deinem Server; die anderen sind Dienste im Internet oder kompatible Server (LM Studio, vLLM, LocalAI, OpenRouter, Mistral …).", "Ollama runs on your server; the others are internet services or compatible servers (LM Studio, vLLM, LocalAI, OpenRouter, Mistral …).")}>
@@ -180,8 +185,8 @@ function ProviderFields({
           id={`${idPrefix}-kind`}
           value={value.kind}
           onChange={(e) => {
-            const kind = e.target.value as AiProviderKind;
-            onChange(blankProvider(kind));
+            const kind = e.target.value;
+            if (isOneOf(AI_PROVIDER_KINDS, kind)) onChange(blankProvider(kind));
           }}
         >
           {AI_PROVIDER_KINDS.map((kind) => (
@@ -280,7 +285,7 @@ function ProviderFields({
               spellCheck={false}
               maxLength={1000}
               placeholder={t("Schlüssel einfügen", "Paste key")}
-              value={typing ? (keyChange.apiKey as string) : ""}
+              value={key.data ?? ""}
               onChange={(e) => onKeyChange(e.target.value ? { apiKey: e.target.value } : keyChange.apiKey === null ? { apiKey: null } : {})}
             />
           </>
@@ -318,7 +323,7 @@ function FetchModels({
     [query, setQuery] = useState(""),
     [busy, setBusy] = useState(false),
     [error, setError] = useState("");
-  const list = useRef<HTMLUListElement>(null),
+  const list = useRef<HTMLDivElement>(null),
     field = useRef<HTMLInputElement>(null);
   const shown = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -329,13 +334,13 @@ function FetchModels({
     setBusy(true);
     setError("");
     try {
-      const body = { provider: { kind: provider.kind, baseUrl: provider.baseUrl }, ...(apiKey !== undefined ? { apiKey } : {}) };
+      const body = { provider: { kind: provider.kind, baseUrl: provider.baseUrl }, ...(apiKey !== undefined && { apiKey }) };
       setModels((await api<{ models: string[] }>(url, body)).models);
       setQuery("");
       setOpen(true);
     } catch (e) {
       setOpen(false);
-      setError(t("Modelle konnten nicht abgerufen werden: ", "Could not fetch the models: ") + (e as Error).message);
+      setError(t("Modelle konnten nicht abgerufen werden: ", "Could not fetch the models: ") + aiError(e, apiKey));
     } finally {
       setBusy(false);
     }
@@ -355,7 +360,7 @@ function FetchModels({
     <div className="display-grid w-[min(26.25rem,100%)] justify-items-end gap-2">
       <div className="flex w-full gap-2">
         <input className="min-w-0 flex-auto" ref={field} id={`${idPrefix}-model`} list={`${idPrefix}-models`} maxLength={200} value={provider.model} onChange={(e) => onPick(e.target.value)} />
-        <button type="button" className="button compact flex-none" disabled={busy} aria-expanded={open} aria-controls={open ? listId : undefined} onClick={() => void load()}>
+        <button type="button" className="button compact flex-none" disabled={busy} aria-expanded={open} aria-controls={open ? listId : undefined} onClick={load}>
           {busy ? t("Wird abgerufen …", "Fetching …") : t("Modelle abrufen", "Fetch models")}
         </button>
       </div>
@@ -402,9 +407,9 @@ function FetchModels({
                 : t(`${shown.length} von ${models.length} Modellen`, `${shown.length} of ${models.length} models`)}
           </span>
           {shown.length > 0 && (
-            <ul ref={list} id={listId} role="listbox" aria-label={t("Modelle des Anbieters", "The provider's models")} className="m-0 max-h-60 list-none overflow-y-auto rounded-[0.5rem] border border-border p-1">
+            <div ref={list} id={listId} role="listbox" aria-label={t("Modelle des Anbieters", "The provider's models")} className="m-0 max-h-60 list-none overflow-y-auto rounded-[0.5rem] border border-border p-1">
               {shown.map((m, i) => (
-                <li
+                <div
                   key={m}
                   role="option"
                   className={MODEL_OPTION}
@@ -427,9 +432,9 @@ function FetchModels({
                   }}
                 >
                   {m}
-                </li>
+                </div>
               ))}
-            </ul>
+            </div>
           )}
         </div>
       )}
@@ -455,7 +460,7 @@ function TestButton({ url, disabled, onError }: { url: string; disabled: boolean
           try {
             setResult(await api<TestResult>(url, {}));
           } catch (e) {
-            onError((e as Error).message);
+            onError(aiError(e));
           } finally {
             setBusy(false);
           }
@@ -482,11 +487,14 @@ function OllamaModels({ onPick, onError }: { onPick: (model: string) => void; on
     [name, setName] = useState(""),
     [progress, setProgress] = useState<{ status: string; completed?: number; total?: number } | null>(null),
     [busy, setBusy] = useState(false);
+  const latest = useRef(0);
   const load = async () => {
+    const id = ++latest.current;
     try {
-      setModels((await api<{ models: string[] }>("/api/ai/admin/models", {})).models);
+      const result = await api<{ models: string[] }>("/api/ai/admin/models", {});
+      if (id === latest.current) setModels(result.models);
     } catch (e) {
-      onError((e as Error).message);
+      if (id === latest.current) onError(aiError(e));
     }
   };
   async function pull() {
@@ -503,21 +511,22 @@ function OllamaModels({ onPick, onError }: { onPick: (model: string) => void; on
       let buffer = "";
       while (true) {
         const { done, value } = await reader.read();
-        if (done) break;
-        buffer += decoder.decode(value, { stream: true });
+        buffer += decoder.decode(value, { stream: !done });
         const parts = buffer.split("\n");
-        buffer = parts.pop() || "";
+        if (!done) buffer = parts.pop() || "";
         for (const part of parts) {
           if (!part.trim()) continue;
           const data = JSON.parse(part);
           if (data.error) throw new Error(serverMessage(data.error));
           setProgress(data);
         }
+        if (done) break;
       }
       setName("");
       await load();
     } catch (e) {
-      onError((e as Error).message);
+      setProgress(null);
+      onError(aiError(e));
     } finally {
       setBusy(false);
     }
@@ -527,7 +536,7 @@ function OllamaModels({ onPick, onError }: { onPick: (model: string) => void; on
     <SettingRow wide label={t("Modelle in Ollama", "Models in Ollama")} description={t("Installierte Modelle anzeigen und neue herunterladen (z. B. llama3.1, qwen2.5, nomic-embed-text). Große Modelle brauchen viel Speicher und Zeit.", "Show installed models and download new ones (e.g. llama3.1, qwen2.5, nomic-embed-text). Large models need a lot of storage and time.")}>
       <div className="display-grid gap-2.5">
         <div className={ROW}>
-          <button type="button" className="button compact" onClick={() => void load()}>
+          <button type="button" className="button compact" onClick={load}>
             {t("Installierte Modelle laden", "Load installed models")}
           </button>
           {models && models.length === 0 && <span className="muted">{t("Noch keine Modelle installiert.", "No models installed yet.")}</span>}
@@ -537,19 +546,25 @@ function OllamaModels({ onPick, onError }: { onPick: (model: string) => void; on
             </button>
           ))}
         </div>
-        <form
-          className={ROW}
-          onSubmit={(e) => {
-            e.preventDefault();
-            e.stopPropagation();
-            if (name.trim()) void pull();
-          }}
-        >
-          <input className="w-[min(16.25rem,100%)]" aria-label={t("Modellname", "Model name")} placeholder="llama3.1:8b" value={name} maxLength={200} disabled={busy} onChange={(e) => setName(e.target.value)} />
-          <button className="button compact" disabled={busy || !name.trim()}>
+        <div className={ROW}>
+          <input
+            className="w-[min(16.25rem,100%)]"
+            aria-label={t("Modellname", "Model name")}
+            placeholder="llama3.1:8b"
+            value={name}
+            maxLength={200}
+            disabled={busy}
+            onChange={(e) => setName(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key !== "Enter" || e.nativeEvent.isComposing) return;
+              e.preventDefault();
+              if (!busy && name.trim()) return pull();
+            }}
+          />
+          <button type="button" className="button compact" disabled={busy || !name.trim()} onClick={pull}>
             {busy ? t("Lädt herunter …", "Downloading …") : t("Modell herunterladen", "Download model")}
           </button>
-        </form>
+        </div>
         {progress && (
           <div className={cn(TEST_RESULT, "display-grid gap-1")} role="status">
             <span>
@@ -564,32 +579,56 @@ function OllamaModels({ onPick, onError }: { onPick: (model: string) => void; on
   );
 }
 
+function useSettingsView<T>(url: string, onError: (message: string) => void) {
+  const t = useT();
+  const [view, setView] = useState<T | null>(null);
+  const [failed, setFailed] = useState(false);
+  const request = useRef<AbortController | null>(null);
+  const load = useCallback(async () => {
+    if (request.current?.signal.aborted) return false;
+    request.current?.abort();
+    const current = new AbortController();
+    request.current = current;
+    setFailed(false);
+    try {
+      const result = await api<T>(url, undefined, {}, current.signal);
+      if (current.signal.aborted) return false;
+      setView(result);
+      return true;
+    } catch (error) {
+      if (current.signal.aborted) return false;
+      setFailed(true);
+      throw error;
+    }
+  }, [url]);
+  const reload = (secret?: string | null) => load().catch((error) => {
+    onError(aiError(error, secret));
+    return false;
+  });
+  const initial = useCallback((signal: AbortSignal) => {
+    request.current = null;
+    signal.addEventListener("abort", () => request.current?.abort(), { once: true });
+    return load();
+  }, [load]);
+  useAbortableTask(initial, { onError: (error) => onError(aiError(error)) });
+  const retry = failed && <button type="button" className="button compact" onClick={() => reload()}>{t("Erneut versuchen", "Try again")}</button>;
+  return { view, reload, retry };
+}
+
 // ---- Administration → KI ----
 
 // `part`: Administration → KI shows the provider and access (the default)
 // and the prices (tab "Kontingente & Preise") in separate tabs; each part
 // saves the whole settings with its own changes.
-export function AdminAi({ onError, onChange, part = "provider" }: { onError: (message: string) => void; onChange?: () => void; part?: "provider" | "prices" }) {
+export function AdminAi({ onError, onChange, part = "provider" }: { onError: (message: string) => void; onChange?: () => void | Promise<void>; part?: "provider" | "prices" }) {
   const t = useT();
-  const [view, setView] = useState<AdminView | null>(null),
-    [draft, setDraft] = useState<InstanceAi | null>(null),
+  const { view, reload, retry } = useSettingsView<AdminView>("/api/ai/admin", onError);
+  const [edits, setDraft] = useState<InstanceAi | null>(null),
     [keyChange, setKeyChange] = useState<KeyChange>({}),
     [busy, setBusy] = useState(false),
     [formKey, setFormKey] = useState(0);
-  const load = async () => {
-    try {
-      const next = await api<AdminView>("/api/ai/admin");
-      setView(next);
-      setDraft(next.settings);
-      setKeyChange({});
-      setFormKey((k) => k + 1);
-    } catch (e) {
-      onError((e as Error).message);
-    }
-  };
-  useEffect(() => {
-    void load();
-  }, []);
+  const draft = edits ?? view?.settings;
+  if (!view && retry) return retry;
   if (!view || !draft)
     return (
       <p className="settings-loading" role="status">
@@ -622,20 +661,25 @@ export function AdminAi({ onError, onChange, part = "provider" }: { onError: (me
       aria-label={t("KI-Einstellungen der Instanz", "AI settings of the instance")}
       onSubmit={async (e) => {
         e.preventDefault();
+        if (!dirty || busy) return;
         setBusy(true);
         try {
           // Rows without a model name are left out.
           const settings = { ...draft, prices: (draft.prices || []).filter((p) => p.model.trim()) };
           await api("/api/command", { action: "admin.ai", settings, ...keyChange });
-          await load();
-          onChange?.();
+          setKeyChange((current) => current === keyChange ? {} : current);
+          if (!await reload(keyChange.apiKey)) return;
+          setDraft((current) => current === edits ? null : current);
+          setFormKey((k) => k + 1);
+          await onChange?.();
         } catch (err) {
-          onError((err as Error).message);
+          onError(aiError(err, keyChange.apiKey));
         } finally {
           setBusy(false);
         }
       }}
     >
+      {retry}
       {part === "provider" && (
         <>
           <AdminStatus items={items} action={saved.enabled && !saved.provider && !saved.userProviders ? <FixLink href="#settings/instance/ai/ai-provider">{t("Anbieter einrichten", "Set up provider")}</FixLink> : undefined}>
@@ -738,7 +782,10 @@ export function AdminAi({ onError, onChange, part = "provider" }: { onError: (me
                 </>
               }
             >
-              <Select id="ai-access" value={draft.access} onChange={(e) => set({ access: e.target.value as InstanceAi["access"] })}>
+              <Select id="ai-access" value={draft.access} onChange={(e) => {
+                const access = e.target.value;
+                if (access === "everyone" || access === "selected") set({ access });
+              }}>
                 <option value="everyone">{t("Alle", "Everyone")}</option>
                 <option value="selected">{t("Ausgewählte Personen", "Selected people")}</option>
               </Select>
@@ -840,7 +887,7 @@ export function AdminAi({ onError, onChange, part = "provider" }: { onError: (me
         dirty={dirty}
         busy={busy}
         onDiscard={() => {
-          setDraft(view.settings);
+          setDraft(null);
           setKeyChange({});
           setFormKey((k) => k + 1);
         }}
@@ -853,9 +900,10 @@ export function AdminAi({ onError, onChange, part = "provider" }: { onError: (me
 }
 
 // Administration → Benutzer: may this person use AI ("selected people").
-export function AiUserSwitch({ userId, name, allowed, onChange }: { userId: string; name: string; allowed: boolean; onChange: () => void }) {
+export function AiUserSwitch({ userId, name, allowed, onChange }: { userId: string; name: string; allowed: boolean; onChange: () => void | Promise<void> }) {
   const t = useT();
   const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
   return (
     <span className="inline-flex items-center gap-1.5 text-secondary-text" title={t("Darf KI-Funktionen nutzen", "May use AI features")}>
       <small>{t("KI", "AI")}</small>
@@ -866,13 +914,17 @@ export function AiUserSwitch({ userId, name, allowed, onChange }: { userId: stri
         onChange={async (on) => {
           setBusy(true);
           try {
+            setError("");
             await api("/api/command", { action: "admin.aiUser", userId, allowed: on });
-            onChange();
+            await onChange();
+          } catch (error) {
+            setError(aiError(error));
           } finally {
             setBusy(false);
           }
         }}
       />
+      {error && <span role="alert">{error}</span>}
     </span>
   );
 }
@@ -887,28 +939,42 @@ type UserView = {
   instance: { enabled: boolean; userProviders: boolean; provider: boolean; features: Record<AiFeature, boolean>; device: boolean };
 };
 
-export function UserAiSettings({ boot, onError, onRefresh }: { boot: Bootstrap; onError: (message: string) => void; onRefresh: () => Promise<unknown> }) {
+type UserCommand = KeyChange & (
+  | { action: "ai.settings"; enabled?: boolean; features?: Partial<Record<AiFeature, boolean>>; device?: string; scope?: string; source?: string }
+  | { action: "ai.provider"; provider: Provider | null }
+  | { action: "ai.rule"; targetId: string; mode: "include" | "exclude" | null }
+);
+type UserSettingsProps = { boot: Bootstrap; onError: (message: string) => void; onRefresh: () => Promise<void> };
+
+export function UserAiSettings(props: UserSettingsProps) {
+  return <WorkspaceAiSettings key={props.boot.user.id + ":" + props.boot.workspace.id} {...props} />;
+}
+
+function WorkspaceAiSettings({ boot, onError, onRefresh }: UserSettingsProps) {
   const t = useT();
-  const [view, setView] = useState<UserView | null>(null);
-  const load = async () => {
+  const { view, reload, retry } = useSettingsView<UserView>("/api/ai/settings?workspace=" + boot.workspace.id, onError);
+  const [saveStatus, run] = useSaveState();
+  const saving = retry && saveStatus.state === "saved" ? { state: "idle" as const } : saveStatus;
+  const refresh = async (secret?: string | null) => {
+    if (!await reload(secret)) return false;
     try {
-      setView(await api<UserView>(`/api/ai/settings?workspace=${boot.workspace.id}`));
-    } catch (e) {
-      onError((e as Error).message);
+      await onRefresh();
+    } catch (error) {
+      onError(aiError(error, secret));
     }
+    return true;
   };
-  useEffect(() => {
-    void load();
-  }, [boot.workspace.id]);
-  // Changes save at once; the state shows next to the cards' titles.
-  const [saving, run] = useSaveState();
-  const command = async (body: Record<string, unknown>) =>
+  const command = async (body: UserCommand, committed?: () => void) =>
     (await run(async () => {
-      await api("/api/command", body);
-      await load();
-      void onRefresh().catch(() => {});
-      return true;
+      try {
+        await api("/api/command", body);
+      } catch (error) {
+        throw new Error(aiError(error, body.apiKey));
+      }
+      committed?.();
+      return refresh(body.apiKey);
     })) ?? false;
+  if (!view && retry) return retry;
   if (boot.user.demo)
     return (
       <>
@@ -926,11 +992,12 @@ export function UserAiSettings({ boot, onError, onRefresh }: { boot: Bootstrap; 
   if (!instance.enabled)
     return (
       <>
+        {retry}
         <SettingGroup title={t("Künstliche Intelligenz", "Artificial intelligence")}>
           <SettingRow label={t("Status", "Status")} description={t("Die Administration hat KI über den Server auf dieser Instanz nicht eingeschaltet.", "The administration has not turned on AI through the server on this instance.")}>
             <span className="setting-value text-md-plus tabular-nums">{t("aus", "off")}</span>
           </SettingRow>
-          {!settings.enabled && <SwitchRow label={t("KI-Funktionen verwenden", "Use AI features")} checked={false} onChange={(enabled) => void command({ action: "ai.settings", enabled })} />}
+          {!settings.enabled && <SwitchRow label={t("KI-Funktionen verwenden", "Use AI features")} checked={false} disabled={saving.state === "saving"} onChange={(enabled) => command({ action: "ai.settings", enabled })} />}
         </SettingGroup>
         <DeviceAiSettings view={view} command={command} saving={saving} />
       </>
@@ -938,6 +1005,7 @@ export function UserAiSettings({ boot, onError, onRefresh }: { boot: Bootstrap; 
   const blocked = Object.values(status.features).find((f) => !f.ok && f.reason && !["user-off", "user-feature-off", "feature-off", "no-provider", "key-unreadable"].includes(f.reason));
   return (
     <>
+      {retry}
       <SettingGroup
         id="ai-features"
         title={t("Künstliche Intelligenz", "Artificial intelligence")}
@@ -978,10 +1046,7 @@ export function UserAiSettings({ boot, onError, onRefresh }: { boot: Bootstrap; 
               id="ai-default-model"
               current={status.provider.model}
               choice={status.provider.choice}
-              onChanged={async () => {
-                await load();
-                void onRefresh().catch(() => {});
-              }}
+              onChanged={async () => { await refresh(); }}
             />
           </SettingRow>
         )}
@@ -990,21 +1055,21 @@ export function UserAiSettings({ boot, onError, onRefresh }: { boot: Bootstrap; 
             <span className="setting-value text-md-plus tabular-nums">{aiReasonText(blocked.reason, t)}</span>
           </SettingRow>
         )}
-        <SwitchRow label={t("KI-Funktionen verwenden", "Use AI features")} checked={settings.enabled} onChange={(enabled) => void command({ action: "ai.settings", enabled })} />
+        <SwitchRow label={t("KI-Funktionen verwenden", "Use AI features")} checked={settings.enabled} disabled={saving.state === "saving"} onChange={(enabled) => command({ action: "ai.settings", enabled })} />
         {settings.enabled &&
           AI_FEATURES.map((f) => (
             <SwitchRow
               key={f.id}
               label={t(f.label[0], f.label[1])}
               description={instance.features[f.id] ? t(f.description[0], f.description[1]) : t("Von der Administration ausgeschaltet.", "Switched off by the administration.")}
-              disabled={!instance.features[f.id]}
+              disabled={!instance.features[f.id] || saving.state === "saving"}
               checked={instance.features[f.id] && settings.features[f.id] !== false}
-              onChange={(on) => void command({ action: "ai.settings", features: { [f.id]: on } })}
+              onChange={(on) => command({ action: "ai.settings", features: { [f.id]: on } })}
             />
           ))}
       </SettingGroup>
       <DeviceAiSettings view={view} command={command} saving={saving} />
-      {(instance.userProviders || settings.provider) && <OwnProvider key={`${JSON.stringify(settings.provider)}:${view.key.stored}:${view.key.hint}`} view={view} command={command} onError={onError} />}
+      {(instance.userProviders || settings.provider) && <OwnProvider view={view} command={command} onError={onError} />}
       <AiAccessRules boot={boot} view={view} command={command} saving={saving} />
     </>
   );
@@ -1020,7 +1085,7 @@ function DeviceAiSettings({
   readOnly = false,
 }: {
   view: UserView;
-  command: (b: Record<string, unknown>) => Promise<boolean>;
+  command: (b: UserCommand) => Promise<boolean>;
   saving: Awaited<ReturnType<typeof useSaveState>>[0];
   readOnly?: boolean;
 }) {
@@ -1067,7 +1132,7 @@ function DeviceAiSettings({
                       : t("Aus: K-Note fragt das Gerät nie nach KI.", "Off: K-Note never asks the device for AI.")
             }
           >
-            <Select id="ai-device-mode" value={mode} disabled={readOnly || off} onChange={(e) => void command({ action: "ai.settings", device: e.target.value })}>
+            <Select id="ai-device-mode" value={mode} disabled={readOnly || off || saving.state === "saving"} onChange={(e) => command({ action: "ai.settings", device: e.target.value })}>
               <option value="prefer">{t("Wenn möglich (Standard)", "When possible (default)")}</option>
               <option value="fallback">{t("Nur ohne KI auf dem Server", "Only without AI on the server")}</option>
               <option value="off">{t("Aus", "Off")}</option>
@@ -1079,24 +1144,28 @@ function DeviceAiSettings({
   );
 }
 
-function OwnProvider({ view, command, onError }: { view: UserView; command: (b: Record<string, unknown>) => Promise<boolean>; onError: (m: string) => void }) {
+function OwnProvider({ view, command, onError }: { view: UserView; command: (b: UserCommand, committed?: () => void) => Promise<boolean>; onError: (m: string) => void }) {
   const t = useT();
   const saved = view.settings.provider;
-  const [draft, setDraft] = useState<Provider | null>(saved),
+  const [edits, setDraft] = useState<Provider | null | undefined>(undefined),
     [keyChange, setKeyChange] = useState<KeyChange>({}),
     [busy, setBusy] = useState(false),
     [formKey, setFormKey] = useState(0);
+  const draft = edits === undefined ? saved : edits;
   const dirty = JSON.stringify(draft) !== JSON.stringify(saved) || "apiKey" in keyChange;
   return (
     <form
       key={formKey}
       onSubmit={async (e) => {
         e.preventDefault();
+        if (!dirty || busy) return;
         setBusy(true);
-        const ok = await command({ action: "ai.provider", provider: draft, ...keyChange });
+        const ok = await command({ action: "ai.provider", provider: draft, ...keyChange }, () => {
+          setKeyChange((current) => current === keyChange ? {} : current);
+        });
         setBusy(false);
         if (ok) {
-          setKeyChange({});
+          setDraft((current) => current === edits ? undefined : current);
           setFormKey((k) => k + 1);
         }
       }}
@@ -1130,7 +1199,7 @@ function OwnProvider({ view, command, onError }: { view: UserView; command: (b: 
         )}
         {saved && view.instance.provider && (
           <SettingRow id="ai-source" label={t("Welchen Anbieter verwenden", "Which provider to use")}>
-            <Select id="ai-source" value={view.settings.source} onChange={(e) => void command({ action: "ai.settings", source: e.target.value })}>
+            <Select id="ai-source" value={view.settings.source} onChange={(e) => command({ action: "ai.settings", source: e.target.value })}>
               <option value="instance">{t("Den der Instanz", "The instance's")}</option>
               <option value="user">{t("Meinen eigenen", "My own")}</option>
             </Select>
@@ -1141,7 +1210,7 @@ function OwnProvider({ view, command, onError }: { view: UserView; command: (b: 
         dirty={dirty}
         busy={busy}
         onDiscard={() => {
-          setDraft(saved);
+          setDraft(undefined);
           setKeyChange({});
           setFormKey((k) => k + 1);
         }}
@@ -1155,7 +1224,7 @@ function OwnProvider({ view, command, onError }: { view: UserView; command: (b: 
 
 // "Worauf die KI zugreifen darf": everything I may see, or only what I
 // include; plus rules for the workspace, spaces, pages and databases.
-function AiAccessRules({ boot, view, command, saving }: { boot: Bootstrap; view: UserView; command: (b: Record<string, unknown>) => Promise<boolean>; saving: Awaited<ReturnType<typeof useSaveState>>[0] }) {
+function AiAccessRules({ boot, view, command, saving }: { boot: Bootstrap; view: UserView; command: (b: UserCommand) => Promise<boolean>; saving: Awaited<ReturnType<typeof useSaveState>>[0] }) {
   const t = useT();
   const [target, setTarget] = useState(""),
     [mode, setMode] = useState<"include" | "exclude">("exclude");
@@ -1192,7 +1261,7 @@ function AiAccessRules({ boot, view, command, saving }: { boot: Bootstrap; view:
       )}
     >
       <SettingRow id="ai-scope" label={t("Grundsatz", "Default")}>
-        <Select id="ai-scope" value={view.settings.scope} onChange={(e) => void command({ action: "ai.settings", scope: e.target.value })}>
+        <Select id="ai-scope" disabled={saving.state === "saving"} value={view.settings.scope} onChange={(e) => command({ action: "ai.settings", scope: e.target.value })}>
           <option value="all">{t("Alles, was ich sehen darf", "Everything I may see")}</option>
           <option value="selected">{t("Nur ausgewählte", "Only selected")}</option>
         </Select>
@@ -1209,7 +1278,7 @@ function AiAccessRules({ boot, view, command, saving }: { boot: Bootstrap; view:
           description={rule.kind === "workspace" ? t("Arbeitsbereich", "Workspace") : rule.kind === "space" ? t("Bereich", "Space") : t("Seite mit Unterseiten", "Page with sub-pages")}
         >
           <span className="setting-value text-md-plus tabular-nums">{rule.mode === "include" ? t("erlaubt", "allowed") : t("ausgeschlossen", "excluded")}</span>
-          <button type="button" className="button compact" onClick={() => void command({ action: "ai.rule", targetId: rule.targetId, mode: null })}>
+          <button type="button" className="button compact" disabled={saving.state === "saving"} onClick={() => command({ action: "ai.rule", targetId: rule.targetId, mode: null })}>
             {t("Entfernen", "Remove")}
           </button>
         </SettingRow>
@@ -1224,16 +1293,19 @@ function AiAccessRules({ boot, view, command, saving }: { boot: Bootstrap; view:
               </option>
             ))}
           </Select>
-          <Select className="flex-none" aria-label={t("Erlauben oder ausschließen", "Allow or exclude")} value={mode} onChange={(e) => setMode(e.target.value as "include" | "exclude")}>
+          <Select className="flex-none" aria-label={t("Erlauben oder ausschließen", "Allow or exclude")} value={mode} onChange={(e) => {
+            const choice = e.target.value;
+            if (choice === "include" || choice === "exclude") setMode(choice);
+          }}>
             <option value="exclude">{t("Ausschließen", "Exclude")}</option>
             <option value="include">{t("Erlauben", "Allow")}</option>
           </Select>
           <button
             type="button"
             className="button compact flex-none"
-            disabled={!target}
+            disabled={!target || saving.state === "saving"}
             onClick={async () => {
-              if (await command({ action: "ai.rule", targetId: target, mode })) setTarget("");
+              if (await command({ action: "ai.rule", targetId: target, mode })) setTarget((current) => current === target ? "" : current);
             }}
           >
             {t("Hinzufügen", "Add")}
@@ -1245,19 +1317,19 @@ function AiAccessRules({ boot, view, command, saving }: { boot: Bootstrap; view:
 }
 
 // "Für KI gesperrt" for a page (share dialog) or a space (space settings).
-export function AiBlockToggle({ targetId, kind, onError }: { targetId: string; kind: "page" | "space"; onError: (message: string) => void }) {
+type BlockProps = { targetId: string; kind: "page" | "space"; onError: (message: string) => void };
+
+export function AiBlockToggle(props: BlockProps) {
+  return <TargetAiBlock key={props.kind + ":" + props.targetId} {...props} />;
+}
+
+function TargetAiBlock({ targetId, kind, onError }: BlockProps) {
   const t = useT();
   const [info, setInfo] = useState<{ blocked: boolean; inherited: "space" | "page" | null; canManage: boolean; enabled: boolean } | null>(null),
     [busy, setBusy] = useState(false);
-  useEffect(() => {
-    let alive = true;
-    api<NonNullable<typeof info>>(`/api/ai/block?target=${targetId}&kind=${kind}`)
-      .then((r) => alive && setInfo(r))
-      .catch(() => alive && setInfo(null));
-    return () => {
-      alive = false;
-    };
-  }, [targetId, kind]);
+  const load = useCallback((signal: AbortSignal) =>
+    api<NonNullable<typeof info>>(`/api/ai/block?target=${targetId}&kind=${kind}`, undefined, {}, signal), [targetId, kind]);
+  useAbortableTask(load, { onSuccess: setInfo, onError: () => setInfo(null) });
   if (!info || (!info.enabled && !info.blocked)) return null;
   return (
     <div className="ai-block">
@@ -1272,7 +1344,7 @@ export function AiBlockToggle({ targetId, kind, onError }: { targetId: string; k
               try {
                 setInfo({ ...info, ...(await api<typeof info>("/api/command", { action: "ai.block", targetId, kind, blocked: e.target.checked })) });
               } catch (err) {
-                onError((err as Error).message);
+                onError(aiError(err));
               } finally {
                 setBusy(false);
               }

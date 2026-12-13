@@ -37,6 +37,7 @@
 // detection and warning but never writes the marker by itself; the button
 // in Administration (rebuildReplica) still does. Nothing here ever touches
 // the database file, and nothing here restarts by itself.
+import { errorMessage } from "@/modules/platform/error-message";
 import { existsSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { hostname } from "node:os";
 import { resolve } from "node:path";
@@ -189,7 +190,8 @@ async function stored(): Promise<Stored> {
   const st = instanceStateTable;
   const [row] = await orm.select({ value: st.value }).from(st).where(eq(st.key, STATE_KEY)).limit(1);
   try {
-    return row ? { incident: null, lastCheck: null, ...(JSON.parse(row.value) as Partial<Stored>) } : { incident: null, lastCheck: null };
+    const state: Partial<Stored> = row ? JSON.parse(row.value) : {};
+    return { incident: null, lastCheck: null, ...state };
   } catch {
     return { incident: null, lastCheck: null };
   }
@@ -222,7 +224,7 @@ export type CheckResult =
 let queue: Promise<unknown> = Promise.resolve();
 function serial<T>(task: () => Promise<T>): Promise<T> {
   const next = queue.then(task, task);
-  queue = next.catch(() => undefined);
+  queue = Promise.allSettled([next]);
   return next;
 }
 const mb = (bytes: number) => `${Math.round(bytes / (1024 * 1024))} MB`;
@@ -259,7 +261,7 @@ async function stuck(
   else if (!waits) {
     // The automatic repair: a backup first (again after six hours when it
     // failed), then the marker for the next start.
-    const backup = await backupFirst(now).catch((error) => ({ at: now, name: "", error: String((error as Error)?.message || error).slice(0, 300) }));
+    const backup = await backupFirst(now).catch((error) => ({ at: now, name: "", error: (errorMessage(error) || "Unknown error").slice(0, 300) }));
     incident.backup = backup;
     if (backup?.error) incident.repair = "backup_failed";
     else {
@@ -286,7 +288,7 @@ async function stuck(
     );
     const { sendIncidentAlert } = await import("./incident-alert");
     await sendIncidentAlert("litestream_stuck", `litestream:${incident.since}`, `${detail}; ${incident.repair}`, now).catch((error) =>
-      console.error("Litestream alert failed", (error as Error)?.message),
+      console.error("Litestream alert failed", errorMessage(error) || "Unknown error"),
     );
   }
   return { incident, opened };
@@ -302,7 +304,7 @@ export function checkLitestreamReplica(now = Date.now(), list: () => Promise<L0L
     try {
       listing = await list();
     } catch (error) {
-      const message = String((error as Error)?.message || error).slice(0, 300);
+      const message = (errorMessage(error) || "Unknown error").slice(0, 300);
       await store({ ...(await stored()), lastCheck: { at: now, error: message } });
       return { state: "error", error: message };
     }
@@ -326,7 +328,7 @@ export function checkLitestreamReplica(now = Date.now(), list: () => Promise<L0L
 
 // The samples of this process (one Litestream at a time), on globalThis:
 // the worker and the requests for Überwachung may run in different bundles.
-const memoryState = globalThis as unknown as { flowplanLitestreamMemory?: { samples: MemorySample[]; last: LitestreamMemory | null } };
+const memoryState: typeof globalThis & { flowplanLitestreamMemory?: { samples: MemorySample[]; last: LitestreamMemory | null } } = globalThis;
 const memoryHolder = () => (memoryState.flowplanLitestreamMemory ??= { samples: [], last: null });
 // Tests start from no samples.
 export function resetLitestreamMemory() {
@@ -487,12 +489,12 @@ export async function litestreamAdminAction(user: Identity, action: LitestreamAc
   return { litestream: await litestreamStatus(), restarting: action === "litestream.restart" };
 }
 
-const runtime = globalThis as unknown as {
+const runtime: typeof globalThis & {
   flowplanLitestreamTimer?: ReturnType<typeof setInterval>;
   flowplanLitestreamMemoryTimer?: ReturnType<typeof setInterval>;
   flowplanLitestreamBusy?: boolean;
   flowplanLitestreamMemoryBusy?: boolean;
-};
+} = globalThis;
 export function startLitestreamWorker() {
   if (runtime.flowplanLitestreamTimer) return;
   if (postgresUrl() || !storageConfig() || process.env.FLOWPLAN_LITESTREAM_ACTIVE !== "1") return;
@@ -502,12 +504,12 @@ export function startLitestreamWorker() {
     try {
       await checkLitestreamReplica();
     } catch (error) {
-      console.error("Litestream check failed", (error as Error)?.message);
+      console.error("Litestream check failed", errorMessage(error) || "Unknown error");
     } finally {
       runtime.flowplanLitestreamBusy = false;
     }
   };
-  runtime.flowplanLitestreamTimer = setInterval(() => void tick(), LITESTREAM_CHECK.interval);
+  runtime.flowplanLitestreamTimer = setInterval(tick, LITESTREAM_CHECK.interval);
   runtime.flowplanLitestreamTimer.unref?.();
   // Litestream's memory, every minute (only /proc).
   const sample = async () => {
@@ -516,11 +518,11 @@ export function startLitestreamWorker() {
     try {
       await checkLitestreamMemory();
     } catch (error) {
-      console.error("Litestream memory check failed", (error as Error)?.message);
+      console.error("Litestream memory check failed", errorMessage(error) || "Unknown error");
     } finally {
       runtime.flowplanLitestreamMemoryBusy = false;
     }
   };
-  runtime.flowplanLitestreamMemoryTimer = setInterval(() => void sample(), LITESTREAM_MEMORY.interval);
+  runtime.flowplanLitestreamMemoryTimer = setInterval(sample, LITESTREAM_MEMORY.interval);
   runtime.flowplanLitestreamMemoryTimer.unref?.();
 }

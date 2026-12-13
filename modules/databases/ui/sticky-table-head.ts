@@ -7,7 +7,8 @@
 // instead (app/globals.css). They stay the real `th` and keep scrolling
 // sideways with the body. Only the header and a few boxes are measured,
 // once per frame while something scrolls: no work per row.
-import { useEffect, useState } from "react";
+import { useSubscription } from "@/modules/ui/ui/effects";
+import { useState } from "react";
 import { stickLine, stickyHeadOffset, type TopBar } from "@/modules/databases/sticky-head";
 
 // Bars that stick to the top of a scroller themselves: the header sticks
@@ -28,9 +29,9 @@ function verticalScroller(from: HTMLElement): HTMLElement | null {
 /** A ref callback for the `<table>`; it may mount later (switching views). */
 export function useStickyTableHead() {
   const [el, setTable] = useState<HTMLTableElement | null>(null);
-  useEffect(() => {
+  useSubscription(() => {
     const scroll = el?.parentElement;
-    if (!el || !scroll) return;
+    if (!el || !scroll) return () => {};
     let frame = 0;
     let shown = 0;
     let shownOn: HTMLElement | null = null;

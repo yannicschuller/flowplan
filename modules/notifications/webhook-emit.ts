@@ -11,6 +11,7 @@
 // API handler, the instrumentation worker) loads webhooks.ts, so both are
 // in place there. A process that never loads it queues the deliveries in
 // the database (the worker sends them) and skips the workflow mention.
+import { z } from "zod";
 import { publicHiddenFieldIds, stripCells } from "@/modules/shared/field-visibility";
 import { metadataOnly } from "@/modules/workspaces/encrypted-space";
 import { and, asc, eq, sql } from "drizzle-orm";
@@ -24,23 +25,22 @@ import { webhookDeliveriesTable } from "@/modules/platform/db-schema/webhook-del
 import { webhooksTable } from "@/modules/platform/db-schema/webhooks";
 import { workspacesTable } from "@/modules/platform/db-schema/workspaces";
 import { HttpError } from "@/modules/platform/http-error";
-import { pageRole, requirePage } from "@/modules/workspaces/permissions";
-import { rowRoleResolver } from "@/modules/workspaces/permissions";
+import { pageRole, requirePage, rowRoleResolver } from "@/modules/workspaces/permissions";
 import { journalLocked, requireUnlocked } from "@/modules/workspaces/page-lock-check";
 import { hookConfigSchema, type HookConfig, type Notice } from "./notification-templates";
 import { buildNotice } from "./notification-events";
 import type { WebhookEvent } from "@/modules/notifications/webhook-events";
-import type { Identity, Page, User } from "@/modules/shared/types";
+import type { Identity, Page, Row, User } from "@/modules/shared/types";
 
 const w = webhooksTable,
   wd = webhookDeliveriesTable;
 
 // The webhook whose own Slack thread a reply came from gets no echo of it.
-export const runtime = globalThis as unknown as {
+export const runtime: typeof globalThis & {
   flowplanHookRun?: Promise<void>;
   flowplanHookTimer?: ReturnType<typeof setInterval>;
   flowplanHookQuiet?: string | null;
-};
+} = globalThis;
 export async function quietly<T>(hookId: string, fn: () => T): Promise<T> {
   runtime.flowplanHookQuiet = hookId;
   try {
@@ -52,11 +52,11 @@ export async function quietly<T>(hookId: string, fn: () => T): Promise<T> {
 
 // Registered by webhooks.ts when it loads (see the header). On globalThis
 // because bundles may hold this module more than once.
-const holder = globalThis as unknown as {
-  flowplanHookDispatch?: () => unknown;
+const holder: typeof globalThis & {
+  flowplanHookDispatch?: () => Promise<void>;
   flowplanHookMention?: (pageId: string, rowId: string | null, userId: string, actorId?: string) => Promise<void>;
-};
-export function registerWebhookDispatch(dispatch: () => unknown): void {
+} = globalThis;
+export function registerWebhookDispatch(dispatch: () => Promise<void>): void {
   holder.flowplanHookDispatch = dispatch;
 }
 export function registerMentionEvent(mention: (pageId: string, rowId: string | null, userId: string, actorId?: string) => Promise<void>): void {
@@ -92,19 +92,20 @@ export async function hookReader(hook: { workspace_id: string; created_by: strin
       .limit(1))[0]?.user_id;
   // The whole user row becomes an Identity other modules get: raw, so no column is left out.
   const user = userId ? (await one<User>("SELECT * FROM users WHERE id=? AND disabled=0", userId)) : undefined;
-  return user ? ({ ...user, groups: [], isAdmin: false } as Identity) : null;
+  return user ? ({ ...user, groups: [], isAdmin: false }) : null;
 }
 // Whether that person may read the page (and record) an event is about.
-export async function readerMaySee(reader: Identity | null, pageId: string, rowId: unknown) {
+export async function readerMaySee(reader: Identity | null, pageId: string, rowId: string | null | undefined) {
   if (!reader) return false;
   // The whole page row goes to pageRole and journalLocked: raw, so no column is left out.
   const page = await one<Page>("SELECT * FROM pages WHERE id=?", pageId);
   const role = page ? (await pageRole(reader, page)) : null;
   // Below a journal behind a PIN the reader has not entered: nothing goes out.
   if (!page || !role || await journalLocked(reader, page)) return false;
-  if (typeof rowId !== "string") return true;
+  const recordId = z.string().safeParse(rowId).data;
+  if (recordId === undefined) return true;
   const r = rowsTable;
-  const [row] = await orm.select({ id: r.id, access: r.access, created_by: r.created_by }).from(r).where(and(eq(r.id, rowId), eq(r.page_id, page.id))).limit(1);
+  const [row] = await orm.select({ id: r.id, access: r.access, created_by: r.created_by }).from(r).where(and(eq(r.id, recordId), eq(r.page_id, page.id))).limit(1);
   return !!row && !!(await rowRoleResolver(reader, page, role))(row);
 }
 
@@ -113,8 +114,39 @@ export const parseConfig = (raw: string): HookConfig => {
   return parsed.success ? parsed.data : hookConfigSchema.parse({});
 };
 
-export async function queueDelivery(hook: { id: string; format: string }, workspaceId: string, event: WebhookEvent | "test", data: Record<string, unknown>, notice: () => Notice | Promise<Notice>) {
-  const envelope: Record<string, unknown> = { event, id: id(), createdAt: new Date().toISOString(), workspaceId, data };
+type EventData = {
+  pageId?: string;
+  rowId?: string | null;
+  cells?: Row["cells"];
+  changed?: string[];
+  userId?: string;
+  text?: string;
+  title?: string;
+  kind?: string | null;
+  parentId?: string | null;
+  source?: string;
+  attachments?: number;
+  anonymous?: boolean;
+  encrypted?: boolean;
+};
+type DeliveryData = EventData & {
+  workspace?: string;
+  date?: string;
+  items?: Notice["items"];
+  runId?: string;
+  url?: string;
+};
+export type DeliveryEnvelope = {
+  event: Notice["event"];
+  id: string;
+  createdAt: string;
+  workspaceId: string;
+  data: DeliveryData;
+  notice?: Notice;
+};
+
+export async function queueDelivery(hook: { id: string; format: string }, workspaceId: string, event: Notice["event"], data: DeliveryData, notice: () => Notice | Promise<Notice>) {
+  const envelope: DeliveryEnvelope = { event, id: id(), createdAt: new Date().toISOString(), workspaceId, data };
   // Chat formats render at delivery time (current template); the notice
   // holds what is needed, taken now from the database.
   if (hook.format !== "json") envelope.notice = await notice();
@@ -131,7 +163,7 @@ export async function queueDelivery(hook: { id: string; format: string }, worksp
 export async function emitWebhook(
   workspaceId: string,
   event: WebhookEvent,
-  data: Record<string, unknown> & { pageId?: string },
+  data: EventData,
   actor?: string | null,
 ) {
   const hooks = await orm
@@ -140,7 +172,7 @@ export async function emitWebhook(
     .where(eq(w.workspace_id, workspaceId));
   let queued = 0;
   // Pages of end-to-end encrypted spaces: ids only, never content.
-  data = (await metadataOnly(data)) as typeof data;
+  data = await metadataOnly(data);
   // Receivers are outside: properties with a read rule are never sent
   // (modules/record-access/field-access.ts).
   if (data.pageId && (data.cells || data.changed) && hooks.length) {
@@ -152,17 +184,16 @@ export async function emitWebhook(
     if (hidden.size)
       data = {
         ...data,
-        ...(data.cells ? { cells: stripCells(data.cells, hidden) } : {}),
-        ...(Array.isArray(data.changed)
-          ? { changed: (data.changed as string[]).filter((key) => !hidden.has(key)) }
-          : {}),
+        ...(!!data.cells && { cells: stripCells(data.cells, hidden) }),
+        ...(Array.isArray(data.changed) && { changed: data.changed.filter((key) => !hidden.has(key)) }),
       };
   }
   // One notice per reader: titles of related records as they may read them.
   const notices = new Map<string, Notice>();
   for (const hook of hooks) {
     if (hook.id === runtime.flowplanHookQuiet) continue;
-    if (!(JSON.parse(hook.events) as string[]).includes(event)) continue;
+    const events: WebhookEvent[] = JSON.parse(hook.events);
+    if (!events.includes(event)) continue;
     if (hook.page_id && hook.page_id !== data.pageId) continue;
     const reader = await hookReader(hook);
     if (data.pageId && !(await readerMaySee(reader, data.pageId, data.rowId))) continue;
@@ -173,7 +204,7 @@ export async function emitWebhook(
     });
     queued++;
   }
-  if (queued) queueMicrotask(() => void holder.flowplanHookDispatch?.());
+  if (queued) queueMicrotask(() => holder.flowplanHookDispatch?.());
 }
 
 // A person was mentioned in a page or record document.
@@ -191,7 +222,7 @@ export async function queueWorkflowMessage(input: { hookId: string; workspaceId:
   if (!hook || parseConfig(hook.config).workflows !== true) return null;
   const notice: Notice = { event: "workflow.message", title: input.title, page: input.page, url: input.url, actor: input.actor, at: new Date().toISOString(), changes: [], text: input.text };
   const data = { pageId: input.pageId, runId: input.runId, title: input.title, text: input.text, url: input.url };
-  const deliveryId = await queueDelivery(hook, input.workspaceId, "workflow.message" as WebhookEvent, data, () => notice);
-  queueMicrotask(() => void holder.flowplanHookDispatch?.());
+  const deliveryId = await queueDelivery(hook, input.workspaceId, "workflow.message", data, () => notice);
+  queueMicrotask(() => holder.flowplanHookDispatch?.());
   return deliveryId;
 }

@@ -1,4 +1,5 @@
 import { test, expect, type Locator, type Page } from "@playwright/test";
+import { namedBootstrapEntries } from "../helpers/bootstrap-result";
 
 // "Arbeitsbereich erstellen" as a configurator (modules/settings/ui/workspace-wizard.tsx):
 //   - a name and Enter create right away, as the small dialog did: one
@@ -33,7 +34,7 @@ async function openWizard(page: Page, phone: boolean) {
 }
 async function bootOf(page: Page, name: string) {
   const boot = await (await page.request.get("/api/bootstrap")).json();
-  const ws = (boot.workspaces as { id: string; name: string }[]).find((w) => w.name === name);
+  const ws = namedBootstrapEntries(boot.workspaces).find((w) => w.name === name);
   expect(ws, `workspace ${name}`).toBeTruthy();
   return { id: ws!.id, boot: await (await page.request.get(`/api/bootstrap?workspace=${ws!.id}`)).json() };
 }

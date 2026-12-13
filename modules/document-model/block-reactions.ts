@@ -2,7 +2,8 @@
 // (data-reactions: emoji → user ids), so they travel with the block and
 // sync live. Reactions show at the end of the block; the block with the
 // cursor offers a smiley to add one.
-import { Extension } from "@tiptap/core";
+import { z } from "zod";
+import { Extension, isString } from "@tiptap/core";
 import { Plugin, PluginKey } from "@tiptap/pm/state";
 import { Decoration, DecorationSet, type EditorView } from "@tiptap/pm/view";
 
@@ -12,15 +13,17 @@ const quick = ["👍", "❤️", "🎉", "😄", "👀", "✅", "🙏", "🔥"];
 const types = ["paragraph", "heading"];
 
 // Only well-formed values survive: up to 20 emojis with up to 200 ids each.
-export function parseReactions(raw: unknown): BlockReactionMap | null {
-  if (typeof raw !== "string" || !raw || raw.length > 20_000) return null;
+const reactionText = z.string().min(1).max(20_000);
+export function parseReactions(raw: Parameters<typeof reactionText.safeParse>[0]): BlockReactionMap | null {
+  const text = reactionText.safeParse(raw);
+  if (!text.success) return null;
   try {
-    const value = JSON.parse(raw);
-    if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+    const value: unknown = JSON.parse(text.data);
+    if (!z.util.isObject(value)) return null;
     const out: BlockReactionMap = {};
     for (const [emoji, ids] of Object.entries(value).slice(0, 20)) {
       if (emoji.length > 32 || !Array.isArray(ids)) continue;
-      const clean = ids.filter((id) => typeof id === "string" && /^[\w-]{1,64}$/.test(id)).slice(0, 200);
+      const clean = ids.filter((id) => isString(id) && /^[\w-]{1,64}$/.test(id)).slice(0, 200);
       if (clean.length) out[emoji] = clean;
     }
     return Object.keys(out).length ? out : null;
@@ -29,7 +32,7 @@ export function parseReactions(raw: unknown): BlockReactionMap | null {
   }
 }
 export function toggleReaction(map: BlockReactionMap | null, emoji: string, userId: string) {
-  const next: BlockReactionMap = { ...(map || {}) };
+  const next = { ...map };
   const ids = next[emoji] || [];
   next[emoji] = ids.includes(userId) ? ids.filter((id) => id !== userId) : [...ids, userId];
   if (!next[emoji].length) delete next[emoji];
@@ -72,7 +75,7 @@ export function setReactions(view: EditorView, pos: number, emoji: string, userI
     }),
   );
 }
-function widget(view: EditorView, pos: number, raw: unknown, showAdd: boolean, options: Options, editable: boolean) {
+function widget(view: EditorView, pos: number, raw: string | null, showAdd: boolean, options: Options, editable: boolean) {
   const map = parseReactions(raw) || {};
   const box = document.createElement("span");
   box.className = "block-reactions";
@@ -136,8 +139,6 @@ export const BlockReactions = Extension.create<Options>({
           decorations(state) {
             const decorations: Decoration[] = [];
             const editable = editor.isEditable && !!options.userId;
-            const { $from, empty } = state.selection;
-            const current = $from.depth > 0 && types.includes($from.parent.type.name) ? $from.before() : -1;
             state.doc.descendants((node, pos) => {
               if (!types.includes(node.type.name)) return true;
               const has = !!node.attrs.reactions;

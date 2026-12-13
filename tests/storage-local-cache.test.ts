@@ -46,7 +46,7 @@ import type { Identity } from "../modules/shared/types";
 
 const uid = id();
 await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, "Kim", "kim@example.test");
-const user = { id: uid, name: "Kim", email: "kim@example.test", groups: [], isAdmin: false, disabled: 0, created_at: "" } as Identity;
+const user: Identity = { id: uid, name: "Kim", email: "kim@example.test", groups: [], isAdmin: false, disabled: 0, created_at: "" };
 const workspace = await createWorkspace(uid, "Cache");
 const space = String((await one<{ id: string }>("SELECT id FROM spaces WHERE workspace_id=?", workspace))!.id);
 const pageId = await createPage(workspace, space, uid, "Dateien");
@@ -235,7 +235,7 @@ test("Admin → Storage & backup and /api/health show the cache", async () => {
     { limit: 1024 ** 3, bytes: localBytes(), files: missing.length, remote: missing.reduce((sum, f) => sum + Number(f.size), 0) },
   );
   const health = await healthRoute.GET(new Request("https://flowplan.example.test/api/health", { headers: { authorization: "Bearer metrics-token-0123456789" } }));
-  const body = (await health.json()) as { objectStorage: { localCache?: { limitBytes: number; onlyInBucketFiles: number; bytes: number } } };
+  const body = await health.json();
   assert.deepEqual(
     [body.objectStorage.localCache?.limitBytes, body.objectStorage.localCache?.onlyInBucketFiles, body.objectStorage.localCache?.bytes],
     [1024 ** 3, missing.length, localBytes()],

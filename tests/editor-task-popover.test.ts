@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { Schema } from "@tiptap/pm/model";
-import { EditorState, type Transaction } from "@tiptap/pm/state";
-import type { EditorView } from "@tiptap/pm/view";
+import { EditorState } from "@tiptap/pm/state";
+import { EditorView } from "@tiptap/pm/view";
 import { Window } from "happy-dom";
 import { openTaskPopover } from "../modules/editor-kit/task-popover";
 
@@ -10,24 +10,19 @@ test("task edits follow the original block through insertions and cut/paste, and
   const win = new Window();
   const schema = new Schema({ nodes: {
     doc: { content: "(taskItem | table)*" },
-    table: { content: "cell+" },
-    cell: { content: "taskItem+" },
-    taskItem: { attrs: { due: { default: null }, blockId: { default: null } } },
+    table: { content: "cell+", toDOM: () => ["div", 0] },
+    cell: { content: "taskItem+", toDOM: () => ["div", 0] },
+    taskItem: { toDOM: () => ["div"], attrs: { due: { default: null }, blockId: { default: null } } },
     text: {},
   } });
   const task = (blockId: string) => schema.nodes.taskItem.create({ blockId });
-  const view = {
-    state: EditorState.create({ doc: schema.nodes.doc.create(null, [task("original")]) }),
-    editable: true,
-    dispatch(tr: Transaction) { this.state = this.state.apply(tr); },
-  };
-  Object.defineProperties(globalThis, {
-    window: { configurable: true, value: win },
-    document: { configurable: true, value: win.document },
-  });
+  const globals = (["window", "document", "MutationObserver"] as const).filter((key) => !(key in globalThis));
+  for (const key of globals) Object.assign(globalThis, { [key]: key === "window" ? win : win[key] });
+  let view: EditorView | undefined;
   try {
-    const anchor = win.document.createElement("button") as unknown as HTMLElement;
-    const dialog = openTaskPopover(view as unknown as EditorView, 0, anchor, { className: "task-due-popover", label: "Date", width: 300 });
+    view = new EditorView(null, { state: EditorState.create({ doc: schema.nodes.doc.create(null, [task("original")]) }) });
+    const anchor = document.createElement("button");
+    const dialog = openTaskPopover(view, 0, anchor, { className: "task-due-popover", label: "Date", width: 300 });
     assert.ok(dialog);
     view.dispatch(view.state.tr.insert(0, task("sibling")));
     dialog.patch({ due: "2026-12-11" });
@@ -48,8 +43,8 @@ test("task edits follow the original block through insertions and cut/paste, and
     dialog.finish(false);
     assert.equal(win.document.querySelector("[role=dialog]"), null);
   } finally {
-    Reflect.deleteProperty(globalThis, "document");
-    Reflect.deleteProperty(globalThis, "window");
+    view?.destroy();
+    for (const key of globals) Reflect.deleteProperty(globalThis, key);
     await win.happyDOM.close();
   }
 });

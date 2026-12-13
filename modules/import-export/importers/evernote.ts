@@ -4,8 +4,7 @@
 // files, and its tags, dates and source address are kept.
 import { ct } from "@/modules/platform/content-locale";
 import { createHash } from "node:crypto";
-import { attr, children, esc, fileRef, isElement, mergeLists, parseHtml, parseXml, renderNodes, text, type Element } from "./html";
-import { EXT_BY_MIME, find, byTag, taskItem } from "./html";
+import { attr, children, esc, fileRef, isElement, mergeLists, parseHtml, parseXml, renderNodes, text, EXT_BY_MIME, find, byTag, taskItem, type Element } from "./html";
 import { importReport, isoDate, warningList, type ImportFile, type ImportPage, type ImportTree } from "./types";
 
 const child = (el: Element, name: string) => children(el).find((c) => c.name === name);

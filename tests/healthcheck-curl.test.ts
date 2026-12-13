@@ -7,6 +7,7 @@ import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { createServer } from "node:http";
 import { readFileSync } from "node:fs";
+import { tcpAddress } from "./helpers/tcp-address";
 
 // Asynchronous: the test process also serves the HTTP answers.
 const run = (...args: string[]) =>
@@ -27,7 +28,7 @@ test("the health-check curl answers like curl for the calls health checks make",
   });
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
   t.after(() => server.close());
-  const base = `http://127.0.0.1:${(server.address() as { port: number }).port}`;
+  const base = `http://127.0.0.1:${tcpAddress(server.address()).port}`;
 
   // Coolify's HTTP check.
   const coolify = await run("-s", "-X", "GET", "-f", `${base}/api/health`);

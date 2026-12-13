@@ -4,8 +4,11 @@
 // rules – who posts, @channel, who starts calls, threads only, slow mode –,
 // a snooze, the channel's retention within the workspace's, the export of
 // the history and "Allgemein" that keeps its name and stays public.
+import { z } from "zod";
+import { createdResult } from "./helpers/created-result";
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { isZodRejection, rejectionMessage, rejectionStatus } from "./helpers/rejection";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -21,23 +24,22 @@ const settings = await import("../modules/chat/chat-settings");
 const store = await import("../modules/calls/store");
 const { localizedMessage } = await import("../modules/i18n/i18n-errors");
 
-async function account(name: string) {
+async function account(name: string): Promise<Identity> {
   const uid = id();
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${name.toLowerCase()}@example.test`);
-  return { id: uid, name, email: `${name.toLowerCase()}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" } as Identity;
+  return { id: uid, name, email: `${name.toLowerCase()}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" };
 }
-type Result = Record<string, unknown> & { id: string };
-const act = async (as: Identity, input: Record<string, unknown>) => (await api.command(as, input)) as Result;
-const failure = async (fn: () => unknown) => {
+const act = async <Input extends { action: string }>(as: Identity, input: Input) => await api.command(as, input);
+const failure = async <T>(fn: () => T) => {
   try {
     await fn();
     return { status: 200, message: "" };
   } catch (e) {
-    return { status: (e as { status?: number }).status ?? ((e as Error).name === "ZodError" ? 400 : 500), message: (e as Error).message };
+    return { status: rejectionStatus(e) ?? (isZodRejection(e) ? 400 : 500), message: rejectionMessage(e) };
   }
 };
-const status = async (fn: () => unknown) => (await failure(fn)).status;
-const message = async (fn: () => unknown) => (await failure(fn)).message;
+const status = async <T>(fn: () => T) => (await failure(fn)).status;
+const message = async <T>(fn: () => T) => (await failure(fn)).message;
 
 const olga = await account("Olga"),
   ed = await account("Ed"),
@@ -50,16 +52,17 @@ await run("INSERT INTO members VALUES(?,?,?)", wid, vera.id, "viewer");
 await run("INSERT INTO members VALUES(?,?,?)", wid, ines.id, "viewer");
 await act(olga, { action: "workspace.modules", workspaceId: wid, turnOn: ["chat", "calls"] });
 const team = (await one<{ id: string }>("SELECT id FROM spaces WHERE workspace_id=? ORDER BY name LIMIT 1", wid))!.id;
-const secretSpace = (await act(olga, { action: "space.create", workspaceId: wid, name: "Geheim", private: true })).id;
-const secretPage = (await act(olga, { action: "page.create", workspaceId: wid, spaceId: secretSpace, title: "Übernahmepläne" })).id;
-const openPage = (await act(olga, { action: "page.create", workspaceId: wid, spaceId: team, title: "Handbuch" })).id;
+const secretSpace = createdResult(await act(olga, { action: "space.create", workspaceId: wid, name: "Geheim", private: true })).id;
+const secretPage = createdResult(await act(olga, { action: "page.create", workspaceId: wid, spaceId: secretSpace, title: "Übernahmepläne" })).id;
+const openPage = createdResult(await act(olga, { action: "page.create", workspaceId: wid, spaceId: team, title: "Handbuch" })).id;
 const info = (as: Identity, channelId: string) => chat.channelInfo(as, channelId);
-const send = async (as: Identity, channelId: string, text: string, extra: Record<string, unknown> = {}) =>
-  ((await act(as, { action: "chat.send", channelId, text, ...extra })) as unknown as { message: { id: string; seq: number } }).message;
-const update = (as: Identity, channelId: string, input: Record<string, unknown>) => act(as, { action: "chat.channel.update", channelId, ...input });
+const sentMessage = z.object({ message: z.object({ id: z.string(), seq: z.number() }) });
+const send = async (as: Identity, channelId: string, text: string, extra: { threadId?: string; alsoChannel?: boolean } = {}) =>
+  sentMessage.parse(await act(as, { action: "chat.send", channelId, text, ...extra })).message;
+const update = <Changes extends object>(as: Identity, channelId: string, input: Changes) => act(as, { action: "chat.channel.update", channelId, ...input });
 // A fresh channel of the team space, made by Olga (a channel admin as
 // who manages the space and as its creator).
-const fresh = async (name: string, by: Identity = olga) => (await act(by, { action: "chat.channel.create", spaceId: team, name })).id;
+const fresh = async (name: string, by: Identity = olga) => createdResult(await act(by, { action: "chat.channel.create", spaceId: team, name })).id;
 const notified = async (user: Identity, channelId: string) => (await all<{ link: string }>("SELECT link FROM notifications WHERE user_id=? AND link LIKE ?", user.id, `#chat/${channelId}/%`)).length;
 const generalOf = async () => (await chat.listChannels(olga, wid)).channels.find((c) => c.general && c.spaceId === team)!;
 
@@ -150,7 +153,7 @@ test("name, icon, description: who manages the channel; the rules: channel admin
   // Promoted: Vera becomes a channel admin of Olga's channel.
   assert.equal(await message(() => act(ed, { action: "chat.channel.admins", channelId: c, add: [vera.id] })), chat.CHAT_TEXTS.channelAdmins);
   assert.equal(await message(() => act(olga, { action: "chat.channel.admins", channelId: c, add: [out.id] })), chat.CHAT_TEXTS.adminTarget);
-  const people = (await act(olga, { action: "chat.channel.admins", channelId: c, add: [vera.id] })) as unknown as { people: { name: string; admin: string | null }[] };
+  const people = z.object({ people: z.array(z.object({ name: z.string(), admin: z.string().nullable() })) }).parse(await act(olga, { action: "chat.channel.admins", channelId: c, add: [vera.id] }));
   const reasons = Object.fromEntries(people.people.map((p) => [p.name, p.admin]));
   assert.equal(reasons.Olga, "space");
   assert.equal(reasons.Vera, "promoted");
@@ -318,7 +321,7 @@ test("my notifications: level and snooze", async () => {
   await send(olga, c, "eins");
   assert.equal(await notified(vera, c), 1);
   const until = Date.now() + 3_600_000;
-  const snoozed = (await act(vera, { action: "chat.notify", channelId: c, mutedUntil: until })) as unknown as { notify: string; mutedUntil: number };
+  const snoozed = z.object({ notify: z.string(), mutedUntil: z.number() }).parse(await act(vera, { action: "chat.notify", channelId: c, mutedUntil: until }));
   assert.deepEqual([snoozed.notify, snoozed.mutedUntil], ["all", until]);
   await send(olga, c, "zwei");
   assert.equal(await notified(vera, c), 1, "snoozed");
@@ -342,13 +345,14 @@ test("export: Markdown and JSON for whoever reads it, never of encrypted spaces"
   assert.ok(!md.body.includes("Übernahmepläne"), "a page Vera may not read keeps its title");
   assert.ok(md.body.includes("> Antwort"));
   assert.ok(!md.body.includes("weg"));
-  const json = JSON.parse((await settings.exportChannel(olga, c, "json")).body) as { format: string; messages: { text: string; threadId: string | null }[] };
+  const exported = z.object({ format: z.string(), messages: z.array(z.object({ text: z.string() })) });
+  const json = exported.parse(JSON.parse((await settings.exportChannel(olga, c, "json")).body));
   assert.equal(json.format, "flowplan-chat-export-1");
   assert.equal(json.messages.length, 2);
   assert.ok(json.messages[0].text.includes("Übernahmepläne"), "Olga may read it");
   assert.equal(await status(() => settings.exportChannel(out, c, "md")), 404);
   // Encrypted spaces: the server cannot read them.
-  const vault = (await act(olga, { action: "space.create", workspaceId: wid, name: "Tresor" })).id;
+  const vault = createdResult(await act(olga, { action: "space.create", workspaceId: wid, name: "Tresor" })).id;
   await run("UPDATE spaces SET encrypted=1 WHERE id=?", vault);
   const vaultGeneral = (await chat.listChannels(olga, wid)).channels.find((x) => x.general && x.spaceId === vault)!;
   assert.equal(await message(() => settings.exportChannel(olga, vaultGeneral.id, "md")), chat.CHAT_TEXTS.exportEncrypted);

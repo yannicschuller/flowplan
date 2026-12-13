@@ -1,11 +1,14 @@
 "use client";
+import { useLayoutSync, useSubscription } from "@/modules/ui/ui/effects";
+import { isCellText } from "@/modules/database-model/empty-value";
+import { databaseError, reportDatabaseError } from "@/modules/databases/ui/database-action";
 import { DatePart } from "@/modules/ui/ui/date-part";
 import { displayWeekdayDate, displayTimeZoneSnapshot, subscribeDisplayTimeZone } from "@/modules/shared/display-date";
 import { LOCALE_TAG } from "@/modules/i18n/locale-tag";
 import { useLocale, useT } from "@/modules/i18n/ui/i18n";
 import { Select } from "@/modules/ui/ui/select";
 import {
-  useEffect,
+  useEffectEvent,
   useId,
   useMemo,
   useRef,
@@ -83,7 +86,16 @@ type Drag = {
   // date (#970).
   unschedule?: boolean;
 };
-export default function DatabaseCalendar({
+type CalendarSchedule = {
+  action: "row.schedule";
+  viewId: string;
+  version: number;
+  rowId: string;
+  rowVersion: number;
+  change: CalendarChange | { operation: "clear" };
+};
+
+export default function DatabaseCalendar<CreateResult, ScheduleResult, ViewResult>({
   rows: baseRows,
   fields,
   view,
@@ -110,9 +122,9 @@ export default function DatabaseCalendar({
   editable: boolean;
   viewEditable: boolean;
   onOpen: (id: string, occurrence?: string, zone?: string) => void;
-  onCreate: (cells: Record<string, unknown>) => Promise<unknown>;
-  onSchedule: (input: Record<string, unknown>) => Promise<unknown>;
-  onView: (patch: Partial<View>) => Promise<unknown>;
+  onCreate: (cells: Row["cells"]) => Promise<CreateResult>;
+  onSchedule: (input: CalendarSchedule) => Promise<ScheduleResult>;
+  onView: (patch: Partial<View>) => Promise<ViewResult>;
 }) {
   const t = useT();
   const locale = useLocale();
@@ -172,12 +184,12 @@ export default function DatabaseCalendar({
     return baseRows.flatMap((row) => {
       const rule = parseRecurrence(row.recurrence);
       const first = row.cells[start.id];
-      if (!rule || typeof first !== "string" || !first) return [row];
+      if (!rule || !isCellText(first) || !first) return [row];
       const last = end ? row.cells[end.id] : undefined;
       // Occurrences are local days in the calendar's zone and keep their
       // local time across a clock change.
       const span =
-        typeof last === "string" && last
+        isCellText(last) && last
           ? Temporal.PlainDate.from(localDay(first, zone)).until(
               Temporal.PlainDate.from(localDay(last, zone)),
             ).days
@@ -197,9 +209,9 @@ export default function DatabaseCalendar({
           cells: {
             ...row.cells,
             [start.id]: occurrenceValue(first, first, date, zone),
-            ...(end && typeof last === "string" && last
-              ? { [end.id]: occurrenceValue(last, first, date, zone) }
-              : {}),
+            ...(!!end && isCellText(last) && !!last && {
+              [end.id]: occurrenceValue(last, first, date, zone),
+            }),
           },
         })),
       ];
@@ -216,7 +228,7 @@ export default function DatabaseCalendar({
     row.role !== "viewer" &&
     !locked.has(start?.id || "") &&
     !(end && locked.has(end.id)) &&
-    [start, end].some((f) => !!f && typeof row.cells[f.id] === "string" && row.cells[f.id] !== "");
+    [start, end].some((f) => !!f && isCellText(row.cells[f.id]) && row.cells[f.id] !== "");
   // The list of records without a date (or, without one, a drop zone in
   // its place) while a dated entry is dragged; `over`: the pointer is on it.
   const [chipDrag, setChipDrag] = useState<{ row: Row; over: boolean } | null>(null);
@@ -254,37 +266,32 @@ export default function DatabaseCalendar({
   // While an entry is dragged the cursor is the closed hand everywhere, and
   // Escape puts it back (#100).
   const dragged = drag !== null;
-  useEffect(() => {
-    if (!dragged) return;
+  const cancelDrag = useEffectEvent(cancel);
+  useSubscription(() => {
+    if (!dragged) return () => {};
     dragCursor(true);
     const key = (event: KeyboardEvent) => {
       if (event.key !== "Escape") return;
       event.preventDefault();
       event.stopPropagation();
-      cancel();
+      cancelDrag();
     };
     window.addEventListener("keydown", key, true);
     return () => {
       dragCursor(false);
       window.removeEventListener("keydown", key, true);
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [dragged]);
-  useEffect(() => {
+  const [previousZone, setPreviousZone] = useState(zone);
+  if (previousZone !== zone) {
+    setPreviousZone(zone);
     setZoneDraft(zone);
-  }, [zone]);
-  const previousZone = useRef(zone);
-  useEffect(() => {
-    const previous = previousZone.current;
-    if (previous !== zone) {
-      if (anchor === dateInZone(previous)) setAnchor(dateInZone(zone));
-      previousZone.current = zone;
-    }
-  }, [anchor, zone]);
-  useEffect(() => {
-    if (scroller.current) scroller.current.scrollTop = 8 * 60 * PX;
+    if (anchor === dateInZone(previousZone)) setAnchor(today);
+  }
+  useLayoutSync(() => {
+    if (config.mode !== "month" && scroller.current) scroller.current.scrollTop = 8 * 60 * PX;
   }, [config.mode]);
-  useEffect(() => {
+  useLayoutSync(() => {
     const current = dragging.current;
     if (
       current &&
@@ -300,7 +307,7 @@ export default function DatabaseCalendar({
         t("Die Daten wurden während des Ziehens geändert. Bitte erneut versuchen.", "The data changed while dragging. Please try again."),
       );
     }
-  }, [rows, version, canEdit]);
+  }, [rows, version, canEdit, t]);
   async function configure(next: CalendarConfig) {
     if (pending.current) return;
     if (!validZone(next.timeZone)) {
@@ -317,7 +324,7 @@ export default function DatabaseCalendar({
       try {
         await onView({ calendar: next });
       } catch (e) {
-        setError(serverMessage((e as Error).message));
+        setError(e instanceof Error ? serverMessage(e.message) : databaseError(e));
       } finally {
         pending.current = false;
         setBusy(false);
@@ -329,7 +336,7 @@ export default function DatabaseCalendar({
     row: Row,
     schemaVersion: number,
     // "clear": unscheduled (#970, modules/databases/row-schedule.ts).
-    change: CalendarChange | { operation: "clear" },
+    change: CalendarSchedule["change"],
     close = false,
   ) {
     if (pending.current || !canEdit || occurrence(row.id)) return;
@@ -347,7 +354,7 @@ export default function DatabaseCalendar({
       });
       if (close) setDraft(null);
     } catch (e) {
-      setError(serverMessage((e as Error).message));
+      setError(e instanceof Error ? serverMessage(e.message) : databaseError(e));
     } finally {
       pending.current = false;
       setBusy(false);
@@ -470,13 +477,13 @@ export default function DatabaseCalendar({
     setDrag(null);
     if (current.unschedule) unschedule(current.row, current.version);
     else if (current.moved)
-      void apply(current.row, current.version, {
+      apply(current.row, current.version, {
         operation: current.operation,
         at: Temporal.Instant.fromEpochMilliseconds(
           current.at - current.offset,
         ).toString(),
         timeZone: zone,
-      });
+      }).catch(reportDatabaseError);
   }
   function cancel() {
     dragging.current = null;
@@ -494,29 +501,29 @@ export default function DatabaseCalendar({
   function shift(row: Row, operation: Drag["operation"], minutes: number) {
     const range = ranges.get(row.id);
     if (range?.timed)
-      void apply(row, version, {
+      apply(row, version, {
         operation,
         at: Temporal.Instant.fromEpochMilliseconds(
           (operation === "resize-time-end" ? range.endMs : range.startMs) +
             minutes * 60000,
         ).toString(),
         timeZone: zone,
-      });
+      }).catch(reportDatabaseError);
   }
   // "Termin entfernen" (#970): start and end emptied in one command; the
   // workspace offers "Rückgängig" with the exact previous values
   // (modules/app-shell/undo.ts).
   function unschedule(row: Row, schemaVersion: number, close = false) {
     if (!clearable(row)) return;
-    void apply(row, schemaVersion, { operation: "clear" }, close);
+    apply(row, schemaVersion, { operation: "clear" }, close).catch(reportDatabaseError);
   }
   function moveChip(row: Row, schemaVersion: number, from: string, to: string | null) {
     if (!to || to === from) return;
-    void apply(row, schemaVersion, {
+    apply(row, schemaVersion, {
       operation: "move-calendar",
       days: dateDay(to)! - dateDay(from)!,
       timeZone: zone,
-    });
+    }).catch(reportDatabaseError);
   }
   function beginChipDrag(
     event: ReactPointerEvent<HTMLButtonElement>,
@@ -593,11 +600,11 @@ export default function DatabaseCalendar({
             }[e.key];
             if (!days) return;
             e.preventDefault();
-            void apply(row, version, {
+            apply(row, version, {
               operation: "move-calendar",
               days,
               timeZone: zone,
-            });
+            }).catch(reportDatabaseError);
           }}
           onClick={() => openRow(row.id)}
         >
@@ -629,7 +636,7 @@ export default function DatabaseCalendar({
         )}
         {tools && (
           <button
-            className="calendar-edit shrink-0 [display:grid] place-items-center min-w-fixed-24 p-fixed-2"
+            className="calendar-edit shrink-0 display-grid place-items-center min-w-fixed-24 p-fixed-2"
             aria-label={t(
               `Termin für ${title(row)} bearbeiten`,
               `Edit date of ${title(row)}`,
@@ -668,6 +675,11 @@ export default function DatabaseCalendar({
   const unscheduleTarget =
     chipDrag ??
     (drag?.operation === "move-time" && (drag.moved || drag.unschedule) && clearable(drag.row) ? { row: drag.row, over: !!drag.unschedule } : null);
+  const monthStyle: CSSProperties & { "--calendar-weekdays": number } = { "--calendar-weekdays": weekends ? 7 : 5 };
+  const hoursStyle: CSSProperties & { "--calendar-columns": number; "--calendar-minutes": number } = {
+    "--calendar-columns": days.length,
+    "--calendar-minutes": Math.max(...days.map((d) => d.minutes)),
+  };
   return (
     <section className="calendar-view" aria-label={t("Kalender", "Calendar")}>
       {/* One row on every width: ‹ Heute › and the period. The options
@@ -720,12 +732,10 @@ export default function DatabaseCalendar({
             aria-label={t("Kalender: Ansicht", "Calendar: view")}
             disabled={busy}
             value={config.mode}
-            onChange={(e) =>
-              void configure({
-                ...config,
-                mode: e.target.value as CalendarConfig["mode"],
-              })
-            }
+            onChange={(e) => {
+              const mode = e.target.value;
+              if (mode === "month" || mode === "week" || mode === "day") configure({ ...config, mode }).catch(reportDatabaseError);
+            }}
           >
             <option value="month">{t("Monat", "Month")}</option>
             <option value="week">{t("Woche", "Week")}</option>
@@ -735,12 +745,10 @@ export default function DatabaseCalendar({
             aria-label={t("Kalender: Wochenbeginn", "Calendar: week start")}
             disabled={busy}
             value={firstDay}
-            onChange={(e) =>
-              void configure({
-                ...config,
-                weekStart: e.target.value as CalendarConfig["weekStart"],
-              })
-            }
+            onChange={(e) => {
+              const weekStart = e.target.value;
+              if (weekStart === "monday" || weekStart === "sunday") configure({ ...config, weekStart }).catch(reportDatabaseError);
+            }}
           >
             <option value="monday">
               {t("Woche ab Montag", "Week from Monday")}
@@ -759,7 +767,7 @@ export default function DatabaseCalendar({
               disabled={busy}
               checked={weekends}
               onChange={(e) =>
-                void configure({ ...config, showWeekends: e.target.checked })
+                configure({ ...config, showWeekends: e.target.checked })
               }
             />
             {t("Wochenenden", "Weekends")}
@@ -801,7 +809,7 @@ export default function DatabaseCalendar({
           className="calendar-zone flex [align-items:end] flex-wrap gap-fixed-8 mb-fixed-12"
           onSubmit={(e) => {
             e.preventDefault();
-            void configure({ ...config, timeZone: zoneDraft });
+            configure({ ...config, timeZone: zoneDraft }).catch(reportDatabaseError);
           }}
         >
           <label>
@@ -857,9 +865,7 @@ export default function DatabaseCalendar({
               <div className="calendar-scroll overflow-x-auto">
                 <div
                   className={`calendar-grid [display:grid]${compact ? " compact" : ""}`}
-                  style={
-                    { "--calendar-weekdays": weekends ? 7 : 5 } as CSSProperties
-                  }
+                  style={monthStyle}
                 >
                   {weekdayLabels(config, locale).map((d) => (
                     <div className="weekday" key={d}>
@@ -904,7 +910,7 @@ export default function DatabaseCalendar({
               </div>
               {compact && shownDay && (
                 <section
-                  className="calendar-agenda [display:grid] gap-fixed-6 mt-fixed-14"
+                  className="calendar-agenda display-grid gap-fixed-6 mt-fixed-14"
                   aria-label={t(
                     `Einträge am ${dayLabel(shownDay.date)}`,
                     `Records on ${dayLabel(shownDay.date)}`,
@@ -953,20 +959,13 @@ export default function DatabaseCalendar({
                 ref={scroller}
               >
                 <div
-                  className="calendar-hours [display:grid]"
-                  style={
-                    {
-                      "--calendar-columns": days.length,
-                      "--calendar-minutes": Math.max(
-                        ...days.map((d) => d.minutes),
-                      ),
-                    } as CSSProperties
-                  }
+                  className="calendar-hours display-grid"
+                  style={hoursStyle}
                 >
                   {days.map((day) => (
                     <div key={day.date} className="calendar-hours-column min-w-[0] [border-right:theme(--spacing-fixed-1)_solid_var(--border)]">
                       <header
-                        className={`calendar-hours-heading [position:sticky] top-[0] z-5 h-fixed-130 p-fixed-8 [background:var(--bg,_white)] [border-bottom:theme(--spacing-fixed-1)_solid_var(--border)] [font-size:var(--text-fixed-sm)]${day.date === today ? " calendar-today" : ""}`}
+                        className={`calendar-hours-heading position-sticky top-[0] z-5 h-fixed-130 p-fixed-8 [background:var(--bg,_white)] [border-bottom:theme(--spacing-fixed-1)_solid_var(--border)] [font-size:var(--text-fixed-sm)]${day.date === today ? " calendar-today" : ""}`}
                         aria-current={day.date === today ? "date" : undefined}
                       >
                         <strong>
@@ -1024,13 +1023,7 @@ export default function DatabaseCalendar({
                                   // a record on that day.
                                   onCreate(start.noTime ? { [start.id]: day.date } : {
                                     [start.id]: at.toString(),
-                                    ...(end
-                                      ? {
-                                          [end.id]: at
-                                            .add({ hours: 1 })
-                                            .toString(),
-                                        }
-                                      : {}),
+                                    ...(!!end && { [end.id]: at.add({ hours: 1 }).toString() }),
                                   })
                                 }
                               >
@@ -1145,11 +1138,11 @@ export default function DatabaseCalendar({
                                       e.key === "ArrowLeft" ||
                                       e.key === "ArrowRight"
                                     )
-                                      void apply(actual, version, {
+                                      apply(actual, version, {
                                         operation: "move-calendar",
                                         days: e.key === "ArrowLeft" ? -1 : 1,
                                         timeZone: zone,
-                                      });
+                                      }).catch(reportDatabaseError);
                                     else
                                       shift(
                                         actual,
@@ -1169,7 +1162,7 @@ export default function DatabaseCalendar({
                                 </button>
                                 {canEdit && (
                                   <button
-                                    className="calendar-edit shrink-0 [display:grid] place-items-center min-w-fixed-24 p-fixed-2"
+                                    className="calendar-edit shrink-0 display-grid place-items-center min-w-fixed-24 p-fixed-2"
                                     disabled={busy}
                                     aria-label={t(`Termin für ${name} bearbeiten`, `Edit date of ${name}`)}
                                     onClick={() => edit(actual)}
@@ -1275,7 +1268,7 @@ export default function DatabaseCalendar({
           <form
             onSubmit={(e) => {
               e.preventDefault();
-              void apply(
+              apply(
                 draft.row,
                 draft.version,
                 {
@@ -1285,7 +1278,7 @@ export default function DatabaseCalendar({
                   timeZone: draft.zone,
                 },
                 true,
-              );
+              ).catch(reportDatabaseError);
             }}
           >
             <p>

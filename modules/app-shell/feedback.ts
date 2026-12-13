@@ -149,18 +149,18 @@ export function feedbackFormUrl(token: string, kind: FeedbackKind, c: FeedbackCo
 }
 
 // Property names (lower case) each diagnostic field fills.
-const PREFILL_NAMES: Record<"version" | "browser" | "os" | "area" | "type", string[]> = {
+const PREFILL_NAMES = {
   version: ["version", "flowplan version", "flowplan-version"],
   browser: ["browser"],
   os: ["betriebssystem", "os", "operating system", "system"],
   area: ["bereich", "area", "seite", "page"],
   type: ["art", "type", "typ", "kategorie", "category"],
-};
+} satisfies Record<"version" | "browser" | "os" | "area" | "type", string[]>;
 // Options of a select property "Art"/"Type" that mean a bug or an idea.
-const KIND_OPTIONS: Record<FeedbackKind, string[]> = {
+const KIND_OPTIONS = {
   bug: ["fehler", "bug", "fehlerbericht", "bug report", "problem"],
   idea: ["idee", "idea", "vorschlag", "suggestion", "feature request", "feature", "wunsch"],
-};
+} satisfies Record<FeedbackKind, string[]>;
 const norm = (s: string) => s.normalize("NFC").trim().toLowerCase().replace(/\s+/g, " ");
 
 type PrefillField = { id: string; name: string; type: string; options?: string[] };

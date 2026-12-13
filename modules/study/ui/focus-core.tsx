@@ -43,15 +43,18 @@
 //   beside the day's queue; with `practice` its ratings reschedule nothing,
 //   so the buttons say what happens in the session (again soon / done)
 //   instead of an interval.
+import { useLiveRef } from "@/modules/ui/ui/use-live-ref";
+import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
+import { useLayoutSync, useSubscription } from "@/modules/ui/ui/effects";
 import { clockOptions } from "@/modules/ui/clock";
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffectEvent, useMemo, useRef, useState, type ReactNode } from "react";
 import dynamic from "@/modules/ui/ui/lazy-view";
 import * as Dropdown from "@/modules/ui/ui/dropdown-menu";
 import { ArrowCounterClockwise, DotsThree, Fire, Flag, Hourglass, Lightbulb, NotePencil, X } from "@phosphor-icons/react";
 import { useLocale, useT } from "@/modules/i18n/ui/i18n";
 import { localeTag } from "@/modules/i18n/i18n";
 import { CHOICE_KEYS, ChoiceOptions, Side, TypedVerdict, choiceOrder } from "./card-parts";
-import { FLAG_COLOR } from "./flag-color";
+import { FLAG_COLOR, flagOf } from "./flag-color";
 import { OcclusionImage } from "./occlusion-image";
 import type { ShownCard, ShownSide } from "@/modules/study/study-content";
 import { compareTyped, type TypedResult } from "@/modules/study/study-compare";
@@ -146,6 +149,10 @@ export type StudyOverview =
     });
 export type Ready = Extract<StudyOverview, { configured: true }>;
 
+type SessionDeck = Omit<Ready, "prefs" | "deckDefaults">;
+type SessionOverview = Exclude<StudyOverview, Ready> | SessionDeck;
+const RATINGS = [1, 2, 3, 4] as const;
+
 const EDGE = 24;
 const UNDO_DEPTH = 20;
 
@@ -188,9 +195,9 @@ type Rated = { key: string; rating: StudyRating; wasNew: boolean };
 // answer with the deck's new counts (or null to keep them); `more`:
 // "Heute mehr lernen" (none: no button).
 export type FocusBackend = {
-  load: (ahead: boolean) => Promise<StudyOverview>;
-  rate: (review: { card: StudyCard; rating: StudyRating; reviewId: string; durationMs: number }) => Promise<{ deck: Ready | null; offline?: boolean }>;
-  undo: (last: FocusDone) => Promise<{ deck: Ready | null; card?: StudyCard | null }>;
+  load: (ahead: boolean) => Promise<SessionOverview>;
+  rate: (review: { card: StudyCard; rating: StudyRating; reviewId: string; durationMs: number }) => Promise<{ deck: (SessionDeck & { review?: { leech?: { suspended: boolean } } }) | null; offline?: boolean }>;
+  undo: (last: FocusDone) => Promise<{ deck: SessionDeck | null; card?: StudyCard | null }>;
   more?: () => Promise<void>;
   // A custom study session (#814): `practice` – ratings change no learning
   // state (modules/study/study-custom.ts).
@@ -212,6 +219,7 @@ export function FocusSession({
   pageId,
   title,
   onClose,
+  onFinish,
   next,
   backend,
   notice,
@@ -220,6 +228,7 @@ export function FocusSession({
   pageId: string;
   title: string;
   onClose: () => void;
+  onFinish?: () => void;
   next?: { title: string; start: () => void };
   backend: FocusBackend;
   // Shown under the progress bar (waiting ratings, the note of a public link).
@@ -227,8 +236,6 @@ export function FocusSession({
   // Documents of a public link: their embeds through the share.
   shareToken?: string;
 }) {
-  const backendRef = useRef(backend);
-  backendRef.current = backend;
   const t = useT();
   const locale = useLocale();
   const format = useNumberFormat();
@@ -236,7 +243,7 @@ export function FocusSession({
     const { unit, value } = intervalOf(memory, now, clock);
     return intervalText(unit, value, format, t);
   };
-  const [deck, setDeck] = useState<Ready | null>(null),
+  const [deck, setDeck] = useState<SessionDeck | null>(null),
     [queue, setQueue] = useState<StudyCard[]>([]),
     [shown, setShown] = useState<Shown | null>(null),
     [phase, setPhase] = useState<"loading" | "card" | "wait" | "done">("loading"),
@@ -258,14 +265,14 @@ export function FocusSession({
     backRef = useRef<HTMLDivElement>(null),
     frontRef = useRef<HTMLDivElement>(null),
     typedRef = useRef<HTMLInputElement>(null),
-    closeRef = useRef(onClose),
-    started = useRef(Date.now()),
     // The answer time: visible time since the card was shown.
     timer = useRef<{ spent: number; since: number | null }>({ spent: 0, since: null });
-  closeRef.current = onClose;
-  const zone = useMemo(localZone, []);
+  const [zone] = useState(localZone);
+  const [started] = useState(() => Date.now());
+  const [clockNow, setClockNow] = useState(started);
   const startTimer = () => (timer.current = { spent: 0, since: document.visibilityState === "visible" ? performance.now() : null });
   const show = useCallback((card: StudyCard | undefined, waiting = false) => {
+    setClockNow(Date.now());
     if (!card) {
       setShown(null);
       setPhase(waiting ? "wait" : "done");
@@ -279,40 +286,56 @@ export function FocusSession({
   // cards within today's limits. `ahead`: learning cards due later today
   // too ("Früher zeigen").
   const load = useCallback(
-    async (ahead = false) => {
-      const batch = await backendRef.current.load(ahead);
+    async (ahead = false, signal?: AbortSignal) => {
+      const batch = await backend.load(ahead);
+      if (signal?.aborted) return;
       if (!batch.configured) {
-        closeRef.current();
+        onClose();
         return;
       }
       setDeck(batch);
       setQueue(batch.cards.slice(1));
       show(batch.cards[0], !!batch.nextDue);
     },
-    [show],
+    [backend, onClose, show],
   );
   // Waiting for a learning card: on time (20 minutes ahead, as the queue
   // takes them), the next batch comes by itself.
-  const [clockNow, setClockNow] = useState(() => Date.now());
-  useEffect(() => {
-    if (phase !== "wait" || !deck?.nextDue) return;
-    const tick = setInterval(() => setClockNow(Date.now()), 15_000);
-    const due = setTimeout(() => void load().catch((e) => setError((e as Error).message)), Math.max(1000, deck.nextDue - LEARN_AHEAD_MS - Date.now()));
+  const loadBatch = useEffectEvent(load);
+  useSubscription(() => {
+    const nextDue = phase === "wait" ? deck?.nextDue : null;
+    const tick = nextDue ? setInterval(() => setClockNow(Date.now()), 15_000) : undefined;
+    const due = nextDue ? setTimeout(() => loadBatch().catch((e) => setError(e instanceof Error ? e.message : String(e))), Math.max(1000, nextDue - LEARN_AHEAD_MS - Date.now())) : undefined;
     return () => {
       clearInterval(tick);
       clearTimeout(due);
     };
-  }, [phase, deck?.nextDue, load]);
-  useEffect(() => {
-    load().catch((e) => {
-      setError((e as Error).message);
+  }, [phase, deck?.nextDue]);
+  const currentLoad = useLiveRef(load);
+  const firstBatch = useCallback(async (signal: AbortSignal) => {
+    try {
+      await currentLoad.current?.(false, signal);
+    } catch (error) {
+      throw error instanceof Error ? error : new Error(String(error));
+    }
+  }, [currentLoad]);
+  useAbortableTask(firstBatch, {
+    onError: (error) => {
+      setError(error.message);
       setPhase("done");
-    });
-  }, [load]);
-  useEffect(() => {
-    root.current?.focus();
-  }, []);
-  useEffect(() => {
+    },
+  });
+  const focusSession = useCallback((node: HTMLDivElement | null) => {
+    if (!node) return;
+    root.current = node;
+    node.focus();
+    return () => {
+      root.current = null;
+      stopSpeaking();
+      onFinish?.();
+    };
+  }, [onFinish]);
+  useSubscription(() => {
     const visibility = () => {
       const now = performance.now();
       const state = timer.current;
@@ -325,49 +348,44 @@ export function FocusSession({
     document.addEventListener("visibilitychange", visibility);
     return () => document.removeEventListener("visibilitychange", visibility);
   }, []);
-  const compare = deck?.settings?.typedCompare;
   // Revealing checks a typed answer and keeps what it suggests.
-  const reveal = useCallback(() => {
-    setShown((s) => {
-      if (!s || s.revealed) return s;
-      if (s.card.typed) {
-        const result = compareTyped(s.typed, s.card.typed.answer, compare);
-        return { ...s, revealed: true, result, suggested: result.suggested };
-      }
-      return { ...s, revealed: true };
-    });
-  }, [compare]);
-  const pick = useCallback((index: number) => {
-    setShown((s) => {
-      if (!s || s.revealed || !s.card.choice || s.picked !== null) return s;
-      return { ...s, picked: index, revealed: true, suggested: index === s.card.choice.correct ? 3 : 1 };
-    });
-  }, []);
-  const order = useMemo(() => (shown?.card.choice ? choiceOrder(shown.card.choice.options, shown.reviewId) : []), [shown?.card.choice, shown?.reviewId]);
-  useEffect(() => {
-    if (shown && !shown.revealed && shown.card.typed) typedRef.current?.focus();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [shown?.reviewId]);
-  useEffect(() => {
-    if (!shown?.revealed) return;
-    backRef.current?.focus();
+  const showAnswer = useCallback((next: Shown) => {
+    setClockNow(Date.now());
+    setShown({ ...next, revealed: true });
     // Image occlusion: the labels of the masks asked, else which area opened.
-    const occlusion = shown.card.occlusion;
-    const answer = sidePlain(shown.card.back) || (occlusion ? t(`Bereich ${occlusion.index} von ${occlusion.total} aufgedeckt`, `Area ${occlusion.index} of ${occlusion.total} revealed`) : "");
+    const occlusion = next.card.occlusion;
+    const answer = sidePlain(next.card.back) || (occlusion ? t(`Bereich ${occlusion.index} von ${occlusion.total} aufgedeckt`, `Area ${occlusion.index} of ${occlusion.total} revealed`) : "");
     setAnnounce(t(`Antwort: ${answer}`, `Answer: ${answer}`).slice(0, 400));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [shown?.revealed, shown?.reviewId]);
+  }, [t]);
+  const compare = deck?.settings?.typedCompare;
+  const reveal = useCallback(() => {
+    if (!shown || shown.revealed) return;
+    if (!shown.card.typed) return showAnswer(shown);
+    const result = compareTyped(shown.typed, shown.card.typed.answer, compare);
+    showAnswer({ ...shown, result, suggested: result.suggested });
+  }, [shown, compare, showAnswer]);
+  const pick = useCallback((index: number) => {
+    if (!shown || shown.revealed || !shown.card.choice || shown.picked !== null) return;
+    showAnswer({ ...shown, picked: index, suggested: index === shown.card.choice.correct ? 3 : 1 });
+  }, [shown, showAnswer]);
+  const choice = shown?.card.choice;
+  const reviewId = shown?.reviewId;
+  const order = useMemo(() => (choice && reviewId ? choiceOrder(choice.options, reviewId) : []), [choice, reviewId]);
   // Reading aloud (#815, ./speak.tsx): each side in its language; the deck
-  // options say whether the question and the answer are read by themselves.
+  // options control automatic speech. A fresh side key restarts its audio.
   const uiLang = localeTag(locale);
   const speechOf = (side: ShownSide) => speechText(side, (html) => new DOMParser().parseFromString(html, "text/html").body.textContent || "");
-  useEffect(() => {
+  const readSide = useEffectEvent(() => {
     if (!shown || !deck) return;
     const side = shown.revealed ? "back" : "front";
     if (speaksAuto(deck.options, side)) speak(speechOf(side === "back" ? shown.card.back : shown.card.front), speechLang(deck.options, side, uiLang));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [shown?.reviewId, shown?.revealed]);
-  useEffect(() => () => stopSpeaking(), []);
+  });
+  useLayoutSync(() => {
+    if (!reviewId) return;
+    if (shown?.revealed) backRef.current?.focus();
+    else typedRef.current?.focus();
+    readSide();
+  }, [reviewId, shown?.revealed]);
   const sideTools = (which: "front" | "back", side: ShownSide, holder: React.RefObject<HTMLDivElement | null>) =>
     deck && shown ? (
       <SideTools
@@ -375,17 +393,19 @@ export function FocusSession({
         lang={speechLang(deck.options, which, uiLang)}
         holder={holder}
         autoplayAudio={!!deck.options?.audioAutoplay}
-        showKey={`${shown.reviewId}:${which}`}
+        key={`${shown.reviewId}:${which}`}
         label={which === "front" ? t("Vorderseite", "the front") : t("Rückseite", "the back")}
       />
     ) : null;
-  const clock = deck ? { zone: deck.zone, dayStart: deck.dayStart } : { zone, dayStart: DEFAULT_DAY_START };
-  const outcomes = useMemo(
+  const clock = useMemo(() => ({ zone: deck?.zone ?? zone, dayStart: deck?.dayStart ?? DEFAULT_DAY_START }), [deck?.zone, deck?.dayStart, zone]);
+  const practice = !!backend.custom?.practice;
+  const card = shown?.revealed ? shown.card : null;
+  const params = deck?.params;
+  const outcomes = useMemo(() => {
+    if (!params || !card || practice) return null;
     // A card of a part of the deck with weights of its own (#344): its intervals.
-    () => (deck && shown && !backendRef.current.custom?.practice ? preview(shown.card.memory, Date.now(), shown.card.weights ? { ...deck.params, weights: shown.card.weights } : deck.params, clock, fsrsCardId(shown.card.rowId, shown.card.sub)) : null),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [deck?.params, deck?.zone, deck?.dayStart, shown?.reviewId, shown?.revealed],
-  );
+    return preview(card.memory, clockNow, card.weights ? { ...params, weights: card.weights } : params, clock, fsrsCardId(card.rowId, card.sub));
+  }, [card, params, practice, clockNow, clock]);
   const rate = useCallback(
     async (rating: StudyRating) => {
       if (!shown?.revealed || busy.current || !deck) return;
@@ -393,13 +413,13 @@ export function FocusSession({
       const state = timer.current;
       const durationMs = Math.min(MAX_DURATION_MS, Math.round(state.spent + (state.since === null ? 0 : performance.now() - state.since)));
       try {
-        const { deck: answer, offline } = await backendRef.current.rate({ card: shown.card, rating, reviewId: shown.reviewId, durationMs });
+        const { deck: answer, offline } = await backend.rate({ card: shown.card, rating, reviewId: shown.reviewId, durationMs });
         if (answer) {
           const next = answer;
           setDeck((d) => (d ? { ...d, ...next, cards: d.cards } : d));
         }
         // A leech (#811): said once, the card list shows it later.
-        const leech = (answer as { review?: { leech?: { suspended: boolean } } } | null)?.review?.leech;
+        const leech = answer?.review?.leech;
         setNote(
           leech
             ? leech.suspended
@@ -416,18 +436,18 @@ export function FocusSession({
           setQueue(queue.slice(1));
         } else await load();
       } catch (e) {
-        setError((e as Error).message);
+        setError(e instanceof Error ? e.message : String(e));
       } finally {
         busy.current = false;
       }
     },
-    [shown, deck, queue, show, load, t],
+    [backend, shown, deck, queue, show, load, t],
   );
   // A card action (#811) on the card shown: logged for undo like a rating;
   // a card that leaves the session makes way for the next one.
   const actOnCard = useCallback(
     async (request: CardOpRequest) => {
-      const actions = backendRef.current.actions;
+      const actions = backend.actions;
       if (!shown || busy.current || !actions) return;
       if (actions.offline()) {
         setError(t("Kartenaktionen brauchen eine Verbindung.", "Card actions need a connection."));
@@ -441,19 +461,22 @@ export function FocusSession({
           setDeck((d) => (d ? { ...d, ...next, cards: d.cards } : d));
         }
         setError("");
-        const flagName = (n: number) => t(FLAG_NAMES[n as 1].de, FLAG_NAMES[n as 1].en);
-        const said: Record<CardOp, string> = {
+        const flag = flagOf(request.flag);
+        const flagName = flag && t(FLAG_NAMES[flag].de, FLAG_NAMES[flag].en);
+        const said = {
           bury: t("Karte bis morgen zurückgestellt.", "Card buried until tomorrow."),
           unbury: t("Karte zurückgeholt.", "Card unburied."),
           suspend: t("Karte ausgesetzt.", "Card suspended."),
           unsuspend: t("Karte wieder aufgenommen.", "Card unsuspended."),
-          flag: request.flag ? t(`Markiert: ${flagName(request.flag)}.`, `Flagged: ${flagName(request.flag)}.`) : t("Markierung entfernt.", "Flag removed."),
+          flag: flagName ? t(`Markiert: ${flagName}.`, `Flagged: ${flagName}.`) : t("Markierung entfernt.", "Flag removed."),
           reset: t("Karte zurückgesetzt – sie ist wieder neu.", "Card reset – it is new again."),
           due: t("Fälligkeit festgelegt.", "Due date set."),
-        };
+        } satisfies Record<CardOp, string>;
         setAnnounce(said[request.op]);
-        if (!answer.id) return;
-        setHistory((h) => [...h, { reviewId: answer.id!, card: shown.card, rating: 3 as StudyRating, wasNew: false, durationMs: 0, action: { id: answer.id!, op: request.op } }].slice(-UNDO_DEPTH));
+        const { id } = answer;
+        if (!id) return;
+        const entry: FocusDone = { reviewId: id, card: shown.card, rating: 3, wasNew: false, durationMs: 0, action: { id, op: request.op } };
+        setHistory((h) => [...h, entry].slice(-UNDO_DEPTH));
         if (request.op === "flag") {
           setShown((s) => (s ? { ...s, card: { ...s.card, flag: request.flag || undefined } } : s));
           return;
@@ -465,12 +488,12 @@ export function FocusSession({
           } else await load();
         }
       } catch (e) {
-        setError((e as Error).message);
+        setError(e instanceof Error ? e.message : String(e));
       } finally {
         busy.current = false;
       }
     },
-    [shown, queue, show, load, t],
+    [backend, shown, queue, show, load, t],
   );
   const undo = useCallback(async () => {
     const last = history.at(-1);
@@ -478,7 +501,7 @@ export function FocusSession({
     busy.current = true;
     if (last.action) {
       try {
-        const answer = await backendRef.current.actions!.undo(last.action.id);
+        const answer = await backend.actions!.undo(last.action.id);
         if (answer.deck) {
           const next = answer.deck;
           setDeck((d) => (d ? { ...d, ...next, cards: d.cards } : d));
@@ -493,14 +516,14 @@ export function FocusSession({
         }
         setAnnounce(t("Letzte Aktion rückgängig gemacht.", "Last action undone."));
       } catch (e) {
-        setError((e as Error).message);
+        setError(e instanceof Error ? e.message : String(e));
       } finally {
         busy.current = false;
       }
       return;
     }
     try {
-      const answer = await backendRef.current.undo(last);
+      const answer = await backend.undo(last);
       if (answer.deck) {
         const next = answer.deck;
         setDeck((d) => (d ? { ...d, ...next, cards: d.cards } : d));
@@ -514,19 +537,19 @@ export function FocusSession({
       show(answer.card ?? last.card);
       setAnnounce(t("Letzte Wertung rückgängig gemacht.", "Last rating undone."));
     } catch (e) {
-      setError((e as Error).message);
+      setError(e instanceof Error ? e.message : String(e));
     } finally {
       busy.current = false;
     }
-  }, [history, shown, phase, show, t]);
+  }, [backend, history, shown, phase, show, t]);
   // Keys win over the app's shortcuts while the session is open.
   const actions = backend.actions;
-  useEffect(() => {
+  useSubscription(() => {
     const key = (e: KeyboardEvent) => {
-      const target = e.target as HTMLElement | null;
+      const target = e.target instanceof Element ? e.target : null;
       // Dialogs and menus above the session and form fields keep their keys.
       if (dialog || menuOpen) return;
-      if (target?.closest?.("input, textarea, select, [contenteditable='true']")) return;
+      if (target?.closest("input, textarea, select, [contenteditable='true']")) return;
       if (e.key === "Escape") {
         e.preventDefault();
         e.stopPropagation();
@@ -534,7 +557,7 @@ export function FocusSession({
         if (scratch) {
           setScratch(false);
           root.current?.focus();
-        } else closeRef.current();
+        } else onClose();
         return;
       }
       if ((e.key === "s" || e.key === "S") && !e.metaKey && !e.ctrlKey && !e.altKey && phase === "card") {
@@ -543,16 +566,14 @@ export function FocusSession({
         setScratch((open) => !open);
         return;
       }
-      if (phase === "wait" && (e.key === " " || e.key === "Enter") && !target?.closest?.("button, a")) {
+      if (phase === "wait" && (e.key === " " || e.key === "Enter") && !target?.closest("button, a")) {
         e.preventDefault();
-        void load(true).catch((error) => setError((error as Error).message));
-        return;
+        return load(true).catch((error) => setError(error instanceof Error ? error.message : String(error)));
       }
       if ((e.key === "z" || e.key === "Z") && !e.altKey && !e.shiftKey) {
         e.preventDefault();
         e.stopPropagation();
-        void undo();
-        return;
+        return undo();
       }
       // Card actions (#811): @ suspends (also typed with AltGr), Ctrl/⌘+1–4
       // flags – a second time takes the flag away.
@@ -560,27 +581,25 @@ export function FocusSession({
         if (e.key === "@") {
           e.preventDefault();
           e.stopPropagation();
-          void actOnCard({ op: "suspend" });
-          return;
+          return actOnCard({ op: "suspend" });
         }
         const digit = /^Digit([1-4])$/.exec(e.code);
         if (digit && (e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey) {
           e.preventDefault();
           e.stopPropagation();
           const flag = Number(digit[1]);
-          void actOnCard({ op: "flag", flag: shown.card.flag === flag ? 0 : flag });
-          return;
+          return actOnCard({ op: "flag", flag: shown.card.flag === flag ? 0 : flag });
         }
       }
       if (e.metaKey || e.ctrlKey || e.altKey) return;
       if (phase !== "card" || !shown) return;
       if (e.key === " " || e.key === "Enter") {
         // Buttons keep Enter and Space.
-        if (target?.closest?.("button, a")) return;
+        if (target?.closest("button, a")) return;
         e.preventDefault();
         e.stopPropagation();
         if (!shown.revealed) reveal();
-        else void rate(shown.suggested ?? 3);
+        else return rate(shown.suggested ?? 3);
         return;
       }
       // Multiple choice: A–E (or the digits before revealing) pick.
@@ -595,11 +614,11 @@ export function FocusSession({
         }
         return;
       }
-      if (["1", "2", "3", "4"].includes(e.key)) {
+      const rating = RATINGS.find((value) => String(value) === e.key);
+      if (rating) {
         e.preventDefault();
         e.stopPropagation();
-        void rate(Number(e.key) as StudyRating);
-        return;
+        return rate(rating);
       }
       if ((e.key === "h" || e.key === "H") && shown.card.hint) {
         e.preventDefault();
@@ -611,7 +630,7 @@ export function FocusSession({
       if (e.key === "-") {
         e.preventDefault();
         e.stopPropagation();
-        void actOnCard({ op: "bury" });
+        return actOnCard({ op: "bury" });
       } else if ((e.key === "i" || e.key === "I") && !actions.offline()) {
         e.preventDefault();
         e.stopPropagation();
@@ -624,12 +643,12 @@ export function FocusSession({
     };
     window.addEventListener("keydown", key, true);
     return () => window.removeEventListener("keydown", key, true);
-  }, [phase, shown, reveal, rate, undo, order, pick, load, actions, actOnCard, dialog, menuOpen, scratch]);
+  }, [phase, shown, reveal, rate, undo, order, pick, load, actions, actOnCard, dialog, menuOpen, scratch, onClose]);
   // Swiping a revealed card (pointer events; the transform is set through
   // the element's style object, which the CSP allows).
   const drag = useRef<{ id: number; x: number; y: number; moved: boolean } | null>(null);
   // Gestures the zoom of an occlusion picture took (pinch, pan, double tap).
-  const zoomGate = useRef({ claimed: false }).current;
+  const zoomGate = useRef({ claimed: false });
   const directionOf = (dx: number, dy: number, el: HTMLElement): StudyRating | null => {
     const { width, height } = el.getBoundingClientRect();
     if (Math.abs(dx) >= Math.abs(dy)) return Math.abs(dx) >= width * 0.3 ? (dx < 0 ? 1 : 3) : null;
@@ -641,13 +660,13 @@ export function FocusSession({
     setSwipe(null);
   };
   const onPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (zoomGate.claimed) {
+    if (zoomGate.current.claimed) {
       // A second finger: the picture zooms, the swipe is off.
       if (drag.current) resetCard();
       drag.current = null;
       return;
     }
-    if (e.button !== 0 || (e.target as HTMLElement).closest("a, button, input, video, audio, .study-choices")) return;
+    if (e.button !== 0 || !(e.target instanceof Element) || e.target.closest("a, button, input, video, audio, .study-choices")) return;
     // The edges belong to the system and the app (back, sidebar).
     if (e.clientX < EDGE || e.clientX > innerWidth - EDGE || e.clientY < EDGE || e.clientY > innerHeight - EDGE) return;
     drag.current = { id: e.pointerId, x: e.clientX, y: e.clientY, moved: false };
@@ -656,7 +675,7 @@ export function FocusSession({
     const d = drag.current,
       el = cardRef.current;
     if (!d || d.id !== e.pointerId || !el || !shown?.revealed) return;
-    if (zoomGate.claimed) {
+    if (zoomGate.current.claimed) {
       if (d.moved) resetCard();
       drag.current = null;
       return;
@@ -674,24 +693,23 @@ export function FocusSession({
       el = cardRef.current;
     drag.current = null;
     if (!d || d.id !== e.pointerId || !el) return;
-    if (zoomGate.claimed) {
+    if (zoomGate.current.claimed) {
       if (d.moved) resetCard();
       return;
     }
     if (!d.moved) {
       // A choice card is answered by its options; a tap elsewhere reveals.
-      if (!shown?.revealed && !(shown?.card.choice && (e.target as HTMLElement).closest(".study-choices"))) reveal();
+      if (!shown?.revealed && !(shown?.card.choice && e.target instanceof Element && e.target.closest(".study-choices"))) reveal();
       return;
     }
     const rating = directionOf(e.clientX - d.x, e.clientY - d.y, el);
     resetCard();
-    if (rating && shown?.revealed) void rate(rating);
+    if (rating && shown?.revealed) return rate(rating);
   };
   const left = deck ? deck.counts.new + deck.counts.learning + deck.counts.review : 0;
-  const practice = !!backend.custom?.practice;
   const reviewed = rated.length;
-  const labels: Record<StudyRating, string> = { 1: t("Nochmal", "Again"), 2: t("Schwer", "Hard"), 3: t("Gut", "Good"), 4: t("Leicht", "Easy") };
-  const minutes = Math.max(1, Math.round((Date.now() - started.current) / 60_000));
+  const labels = { 1: t("Nochmal", "Again"), 2: t("Schwer", "Hard"), 3: t("Gut", "Good"), 4: t("Leicht", "Easy") } satisfies Record<StudyRating, string>;
+  const minutes = Math.max(1, Math.round((clockNow - started) / 60_000));
   // The counts: one word for each kind wherever the focus mode names them.
   const kinds = { new: t("Neu", "New"), learning: t("In der Lernphase", "Learning"), review: t("Fällig", "Due") };
   const current = phase === "card" && shown ? kindOf(shown.card) : null;
@@ -710,15 +728,16 @@ export function FocusSession({
   const cardsSeen = new Set(rated.map((r) => r.key)).size;
   const newSeen = new Set(rated.filter((r) => r.wasNew).map((r) => r.key)).size;
   const known = reviewed ? rated.filter((r) => r.rating >= 3).length / reviewed : 0;
-  const spread = ([1, 2, 3, 4] as const).map((r) => ({ rating: r, n: rated.filter((x) => x.rating === r).length }));
+  const spread = RATINGS.map((r) => ({ rating: r, n: rated.filter((x) => x.rating === r).length }));
   const percent = new Intl.NumberFormat(localeTag(locale), { style: "percent", maximumFractionDigits: 0 });
   const repeats = shown ? backRepeats(shown.card) : false;
-  const flagNow = shown?.card.flag && shown.card.flag >= 1 && shown.card.flag <= 4 ? FLAG_NAMES[shown.card.flag as 1] : null;
+  const flag = flagOf(shown?.card.flag);
+  const flagNow = flag ? FLAG_NAMES[flag] : null;
   const flagLabel = flagNow ? t(`Markiert: ${t(flagNow.de, flagNow.en)}`, `Flagged: ${t(flagNow.de, flagNow.en)}`) : "";
   return (
-    <div className="study-focus position-fixed inset-0 z-1000 flex flex-col [background:var(--bg)] text-foreground outline-none [padding:var(--safe-top,0)_var(--safe-right,0)_var(--safe-bottom,0)_var(--safe-left,0)]" role="dialog" aria-modal="true" aria-label={t(`Lernen: ${title}`, `Study: ${title}`)} tabIndex={-1} ref={root}>
+    <div className="study-focus position-fixed inset-0 z-1000 flex flex-col [background:var(--bg)] text-foreground outline-none [padding:var(--safe-top,0)_var(--safe-right,0)_var(--safe-bottom,0)_var(--safe-left,0)]" role="dialog" aria-modal="true" aria-label={t(`Lernen: ${title}`, `Study: ${title}`)} tabIndex={-1} ref={focusSession}>
       <header className="flex-none flex items-center gap-2.5 px-3.5 py-2.5 study-phone:flex-wrap study-phone:px-2.5 study-phone:py-2">
-        <button className="icon-button" onClick={() => closeRef.current()} title={t("Sitzung beenden (Esc)", "End session (Esc)")} aria-label={t("Sitzung beenden", "End session")}>
+        <button className="icon-button" onClick={onClose} title={t("Sitzung beenden (Esc)", "End session (Esc)")} aria-label={t("Sitzung beenden", "End session")}>
           <X size={20} />
         </button>
         <span className="font-semibold overflow-hidden text-ellipsis whitespace-nowrap min-w-0 study-phone:flex-1">{title}</span>
@@ -734,7 +753,7 @@ export function FocusSession({
                 aria-hidden
               >
                 {i > 0 && <span className="px-1.75 opacity-60 study-phone:hidden">·</span>}
-                <b className={`text-lg font-[650] pb-px border-b-2 ${COUNT_COLOR[kind]} ${current === kind ? "border-b-current" : "border-b-transparent"}`}>{deck.counts[kind]}</b>
+                <b className={`text-lg font-demibold pb-px border-b-2 ${COUNT_COLOR[kind]} ${current === kind ? "border-b-current" : "border-b-transparent"}`}>{deck.counts[kind]}</b>
                 <span className="study-phone:text-muted-foreground study-phone:text-xs study-phone:leading-[1.2]">{kinds[kind]}</span>
               </span>
             ))}
@@ -762,7 +781,7 @@ export function FocusSession({
                 {shown && (
                   <CardMenuItems
                     card={{ studied: !!shown.card.memory, flag: shown.card.flag ?? 0 }}
-                    run={(request) => void actOnCard(request)}
+                    run={actOnCard}
                     onInfo={() => setDialog("info")}
                     onEdit={actions.edit ? () => actions.edit!(shown.card) : undefined}
                     onDue={() => setDialog("due")}
@@ -785,7 +804,7 @@ export function FocusSession({
         >
           <NotePencil size={20} />
         </button>
-        <button className="icon-button" onClick={() => void undo()} disabled={!history.length} title={t("Letzte Wertung rückgängig (Z)", "Undo last rating (Z)")} aria-label={t("Letzte Wertung rückgängig", "Undo last rating")}>
+        <button className="icon-button" onClick={undo} disabled={!history.length} title={t("Letzte Wertung rückgängig (Z)", "Undo last rating (Z)")} aria-label={t("Letzte Wertung rückgängig", "Undo last rating")}>
           <ArrowCounterClockwise size={20} />
         </button>
       </header>
@@ -847,8 +866,8 @@ export function FocusSession({
               resetCard();
             }}
           >
-            {flagLabel && (
-              <span className={`study-card-flag flag-${shown.card.flag} absolute top-2.5 right-3 text-[1.125rem] leading-none ${FLAG_COLOR[shown.card.flag ?? 0] ?? ""}`} title={flagLabel}>
+            {flag && flagLabel && (
+              <span className={`study-card-flag flag-${shown.card.flag} absolute top-2.5 right-3 text-[1.125rem] leading-none ${FLAG_COLOR[flag]}`} title={flagLabel}>
                 <Flag weight="fill" aria-hidden />
                 <span className="sr-only">{flagLabel}</span>
               </span>
@@ -865,7 +884,7 @@ export function FocusSession({
                   image occlusion card its picture, the masks asked opened. */}
               {shown.card.occlusion ? (
                 <div className={FRONT}>
-                  <OcclusionImage occlusion={shown.card.occlusion} reveal={shown.revealed} zoom={zoomGate} />
+                  <OcclusionImage key={shown.reviewId} occlusion={shown.card.occlusion} reveal={shown.revealed} zoom={zoomGate} />
                 </div>
               ) : shown.card.kind === "cloze" && shown.revealed ? (
                 <div className={`study-back ${FRONT} ${BACK_HR}`} ref={backRef} tabIndex={-1} aria-label={t("Antwort", "Answer")}>
@@ -898,13 +917,13 @@ export function FocusSession({
                         e.preventDefault();
                         e.stopPropagation();
                         if (!shown.revealed) reveal();
-                        else void rate(shown.suggested ?? 3);
+                        else return rate(shown.suggested ?? 3);
                       } else if (e.key === "Escape") {
                         // With text, the first Escape only leaves the field.
                         e.stopPropagation();
                         e.preventDefault();
                         if (shown.typed.trim() && !shown.revealed) root.current?.focus();
-                        else closeRef.current();
+                        else onClose();
                       }
                     }}
                   />
@@ -969,13 +988,13 @@ export function FocusSession({
               outside the moving card so it stays in view. */}
           {swipe && (
             <span
-              className={`study-swipe-label rating-${swipe} position-fixed top-[45%] left-1/2 z-2 [transform:translate(-50%,-50%)] font-[650] text-[1.875rem] leading-[1.2] py-1.5 px-5.5 rounded-[0.875rem] [border:0.15625rem_solid_currentColor] [background:var(--surface)] shadow-raised pointer-events-none whitespace-nowrap text-rating`}
+              className={`study-swipe-label rating-${swipe} position-fixed top-[45%] left-1/2 z-2 [transform:translate(-50%,-50%)] font-demibold text-[1.875rem] leading-[1.2] py-1.5 px-5.5 rounded-[0.875rem] [border:0.15625rem_solid_currentColor] [background:var(--surface)] shadow-raised pointer-events-none whitespace-nowrap text-rating`}
               aria-hidden
             >
               {labels[swipe]}
             </span>
           )}
-          <div className="flex-none w-[min(45rem,100%)] flex flex-col justify-end min-h-[3.625rem] above-sheet:mb-auto study-phone:min-h-16 study-touch:min-h-[5.625rem]">
+          <div className="flex-none w-[min(45rem,100%)] flex flex-col justify-end min-h-14.5 above-sheet:mb-auto study-phone:min-h-16 study-touch:min-h-22.5">
             {!shown.revealed ? (
               <button className={`button primary study-reveal w-full py-3.25 px-3.5 text-lg [&_kbd]:opacity-75 ${KBD}`} onClick={reveal}>
                 {shown.card.typed ? t("Prüfen", "Check") : t("Antwort zeigen", "Show answer")} <kbd>{shown.card.typed ? "↵" : t("Leertaste", "Space")}</kbd>
@@ -986,10 +1005,10 @@ export function FocusSession({
                   {t("← Nochmal · ↑ Leicht · ↓ Schwer · Gut →", "← Again · ↑ Easy · ↓ Hard · Good →")}
                 </p>
                 <div className="study-ratings display-grid grid-cols-4 gap-2 study-phone:gap-1.5" role="group" aria-label={t("Wie gut wusstest du es?", "How well did you know it?")}>
-                  {([1, 2, 3, 4] as const).map((r) => {
+                  {RATINGS.map((r) => {
                     // Practice (#814): what the rating does in the session.
                     const interval = outcomes
-                      ? intervalOfMemory(outcomes[r].memory, Date.now(), clock)
+                      ? intervalOfMemory(outcomes[r].memory, clockNow, clock)
                       : practice
                         ? r <= 2
                           ? { short: t("gleich wieder", "again soon"), long: t("gleich wieder in dieser Sitzung", "again soon in this session") }
@@ -1001,7 +1020,7 @@ export function FocusSession({
                         className={`button study-rate rating-${r} flex-col gap-0.5 py-2.5 px-1.5 min-h-14 study-phone:min-h-16 study-phone:py-2 study-phone:px-1 border-rating [&_kbd]:opacity-75 ${KBD} ${
                           shown.suggested === r ? "border-[0.15625rem] [background:color-mix(in_srgb,var(--rating)_14%,transparent)]" : "border-[0.09375rem] [&:hover]:[background:var(--hover)]"
                         }`}
-                        onClick={() => void rate(r)}
+                        onClick={() => rate(r)}
                         aria-label={
                           (interval ? (practice ? `${labels[r]}, ${interval.long}` : t(`${labels[r]}, nächste Wiederholung ${interval.long}`, `${labels[r]}, next review ${interval.long}`)) : labels[r]) +
                           (shown.suggested === r ? t(" (Vorschlag)", " (suggested)") : "")
@@ -1043,10 +1062,10 @@ export function FocusSession({
             )}
           </p>
           <div className={SUMMARY_ACTIONS}>
-            <button className={`button ${SUMMARY_BUTTON}`} onClick={() => setPhase("done")}>
+            <button className={`button ${SUMMARY_BUTTON}`} onClick={() => { setClockNow(Date.now()); setPhase("done"); }}>
               {t("Sitzung beenden", "End session")}
             </button>
-            <button className={`button primary ${SUMMARY_BUTTON} study-phone:-order-1`} autoFocus onClick={() => void load(true).catch((e) => setError((e as Error).message))}>
+            <button className={`button primary ${SUMMARY_BUTTON} study-phone:-order-1`} autoFocus onClick={() => load(true).catch((e) => setError(e instanceof Error ? e.message : String(e)))}>
               {t("Früher zeigen", "Show sooner")}
             </button>
           </div>
@@ -1113,7 +1132,7 @@ export function FocusSession({
               )}
             </p>
           )}
-          {deck && typeof deck.tomorrow === "number" && <p className="muted m-0">{t(`Morgen fällig: ${deck.tomorrow}`, `Due tomorrow: ${deck.tomorrow}`)}</p>}
+          {deck && deck.tomorrow != null && <p className="muted m-0">{t(`Morgen fällig: ${deck.tomorrow}`, `Due tomorrow: ${deck.tomorrow}`)}</p>}
           {backend.custom?.practice && reviewed > 0 && <p className="muted m-0">{t("Geübt, ohne etwas neu zu planen – dein Lernstand ist unverändert.", "Practised without rescheduling – your learning state is unchanged.")}</p>}
           <div className={SUMMARY_ACTIONS}>
             {backend.more && (
@@ -1121,11 +1140,11 @@ export function FocusSession({
                 className={`button ${SUMMARY_BUTTON}`}
                 onClick={async () => {
                   try {
-                    await backendRef.current.more?.();
+                    await backend.more?.();
                     setPhase("loading");
                     await load();
                   } catch (e) {
-                    setError((e as Error).message);
+                    setError(e instanceof Error ? e.message : String(e));
                   }
                 }}
               >
@@ -1134,7 +1153,7 @@ export function FocusSession({
             )}
             {next ? (
               <>
-                <button className={`button ${SUMMARY_BUTTON}`} onClick={() => closeRef.current()}>
+                <button className={`button ${SUMMARY_BUTTON}`} onClick={onClose}>
                   {t("Beenden", "Finish")}
                 </button>
                 <button className={`button primary ${SUMMARY_BUTTON} study-phone:-order-1`} onClick={next.start} autoFocus>
@@ -1142,7 +1161,7 @@ export function FocusSession({
                 </button>
               </>
             ) : (
-              <button className={`button primary ${SUMMARY_BUTTON} study-phone:-order-1`} onClick={() => closeRef.current()} autoFocus>
+              <button className={`button primary ${SUMMARY_BUTTON} study-phone:-order-1`} onClick={onClose} autoFocus>
                 {t("Zurück zum Stapel", "Back to the deck")}
               </button>
             )}

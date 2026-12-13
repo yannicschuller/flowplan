@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { Node, mergeAttributes } from "@tiptap/core";
 import type { Node as PMNode } from "@tiptap/pm/model";
 import { NodeSelection, Plugin, PluginKey } from "@tiptap/pm/state";
@@ -12,8 +13,9 @@ import { notePlain, renderNote } from "./footnote-format";
 // Numbers follow the order of the markers and are never stored; the notes are
 // listed under "Fußnoten" at the end of the document.
 export const MAX_FOOTNOTE = 4000;
-export const footnoteText = (value: unknown) =>
-  String(value ?? "")
+const noteAttribute = z.transform((value) => String(value ?? ""));
+export const footnoteText = (value: z.input<typeof noteAttribute>) =>
+  noteAttribute.parse(value)
     .replace(/\s+/g, " ")
     .trim()
     .slice(0, MAX_FOOTNOTE);
@@ -47,7 +49,7 @@ const key = new PluginKey<{ list: FootnoteEntry[]; decorations: DecorationSet }>
 
 // Shows a note: scrolls to it and lets it light up briefly (the generic
 // jump highlight of modules/ui/motion.ts: an overlay, nothing in the editor DOM).
-function flash(element: Element | null | undefined) {
+function flash(element: globalThis.Node | null | undefined) {
   if (!(element instanceof HTMLElement)) return;
   reveal(element);
 }
@@ -74,7 +76,7 @@ function section(view: EditorView, list: FootnoteEntry[], editable: boolean, edi
       text.tabIndex = 0;
       text.title = tr("Fußnote bearbeiten", "Edit footnote");
       const open = (event: Event) => {
-        if (!view.editable || (event.target as HTMLElement).closest("a")) return;
+        if (!view.editable || !(event.target instanceof Element) || event.target.closest("a")) return;
         event.preventDefault();
         const current = footnoteList(view.state.doc)[entry.number - 1];
         if (current) edit({ pos: current.pos, note: current.note });
@@ -94,7 +96,7 @@ function section(view: EditorView, list: FootnoteEntry[], editable: boolean, edi
       const current = footnoteList(view.state.doc)[entry.number - 1];
       if (!current) return;
       if (view.editable) view.dispatch(view.state.tr.setSelection(NodeSelection.create(view.state.doc, current.pos)));
-      flash(view.nodeDOM(current.pos) as Element | null);
+      flash(view.nodeDOM(current.pos));
     });
     item.append(text, " ", back);
     items.append(item);

@@ -5,6 +5,9 @@
 //   {"op":"run","pageId":"…","userId":"…","inputs":{…}} → starts a manual run here
 //   {"op":"tick","now":ms}                             → one schedule tick
 //   {"op":"stop"}                                      → graceful stop
+import type { z } from "zod";
+import assert from "node:assert/strict";
+import type { User } from "../../modules/shared/types";
 import { createInterface } from "node:readline";
 
 process.env.FLOWPLAN_CLUSTER = "1";
@@ -21,7 +24,12 @@ await import("../../modules/api/data-steps");
 // Registers how worker threads start (modules/platform/job-worker-registry.ts).
 await import("../../modules/api/job-worker-start");
 
-const say = (message: unknown) => process.stdout.write(`${JSON.stringify(message)}\n`);
+export type InstanceRequest =
+  | { op: "run"; pageId: string; userId: string; inputs?: Record<string, z.JSONType> }
+  | { op: "tick"; now: number }
+  | { op: "stop" };
+export type InstanceMessage = { id?: number; ready?: boolean; ok?: boolean; emitted?: number; stopped?: boolean; error?: string };
+const say = (message: InstanceMessage) => process.stdout.write(`${JSON.stringify(message)}\n`);
 await startBus();
 startLeaderElection();
 startHeartbeat();
@@ -31,12 +39,14 @@ say({ ready: true });
 
 for await (const line of createInterface({ input: process.stdin })) {
   if (!line.trim()) continue;
-  const c = JSON.parse(line) as { op: string; id?: number; pageId?: string; userId?: string; inputs?: Record<string, unknown>; now?: number };
-  const reply = (data: object) => say({ id: c.id, ...data });
+  const c: InstanceRequest & { id?: number } = JSON.parse(line);
+  const reply = (data: InstanceMessage) => say({ id: c.id, ...data });
   try {
     if (c.op === "run") {
-      const user = (await one<Record<string, unknown>>("SELECT * FROM users WHERE id=?", String(c.userId)))!;
-      reply((await command({ ...user, groups: [], isAdmin: false } as never, { action: "workflow.run", pageId: c.pageId, inputs: c.inputs || {} })) as object);
+      const user = (await one<User>("SELECT * FROM users WHERE id=?", String(c.userId)))!;
+      const result = await command({ ...user, groups: [], isAdmin: false }, { action: "workflow.run", pageId: c.pageId, inputs: c.inputs || {} });
+      assert.ok(result instanceof Object);
+      say({ id: c.id, ...result });
     } else if (c.op === "tick") reply({ emitted: await processWorkflowSchedules(c.now) });
     else if (c.op === "stop") {
       await stopWorkflowWorker();
@@ -46,6 +56,6 @@ for await (const line of createInterface({ input: process.stdin })) {
       process.exit(0);
     }
   } catch (error) {
-    reply({ error: String((error as Error).message || error) });
+    reply({ error: String((error instanceof Object && "message" in error && error.message) || error) });
   }
 }

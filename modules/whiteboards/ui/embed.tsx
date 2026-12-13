@@ -1,7 +1,10 @@
 "use client";
+import { errorMessage } from "@/modules/platform/error-message";
 import { serverMessage } from "@/modules/i18n/server-message";
+import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
+import { useSubscription } from "@/modules/ui/ui/effects";
 import { useT } from "@/modules/i18n/ui/i18n";
-import { lazy, Suspense, useEffect, useState } from "react";
+import { lazy, Suspense, useState } from "react";
 import * as Y from "yjs";
 import { NodeViewWrapper, ReactNodeViewRenderer } from "@tiptap/react";
 import { useEditorEditable } from "@/modules/editor-kit/ui/editor-editable";
@@ -19,6 +22,9 @@ import { shownPageIcon } from "@/modules/document-model/page-link-icons";
 const loadStatic = () => import("./render").then((m) => ({ default: m.WhiteboardStatic }));
 const WhiteboardStatic = lazy(() => loadView(loadStatic));
 type Board = { title: string; icon: string; items: WhiteboardItem[] };
+interface StoredItem extends Y.Map<unknown> {
+  toJSON(): Omit<WhiteboardItem, "id">;
+}
 function decode(state: string): WhiteboardItem[] {
   const doc = new Y.Doc();
   try {
@@ -27,9 +33,9 @@ function decode(state: string): WhiteboardItem[] {
       Uint8Array.from(atob(state), (c) => c.charCodeAt(0)),
     );
     const list: WhiteboardItem[] = [];
-    doc.getMap<Y.Map<unknown>>("items").forEach((value, key) => {
+    doc.getMap<StoredItem>("items").forEach((value, key) => {
       if (value instanceof Y.Map)
-        list.push({ ...(value.toJSON() as WhiteboardItem), id: key });
+        list.push({ ...value.toJSON(), id: key });
     });
     return list.sort((a, b) => (a.z || 0) - (b.z || 0));
   } finally {
@@ -39,46 +45,54 @@ function decode(state: string): WhiteboardItem[] {
 // The board as it is now; refreshed every few seconds while shown.
 export function useBoard(pageId: string) {
   const t = useT();
-  const [board, setBoard] = useState<Board | null>(null),
-    [error, setError] = useState("");
-  useEffect(() => {
-    if (!pageId) return;
+  const [result, setResult] = useState<{ pageId: string; board: Board | null; error: string }>();
+  useSubscription(() => {
     let alive = true;
+    let issued = 0, applied = 0;
     const load = async () => {
+      const request = ++issued;
       try {
         const response = await fetch(`/api/pages/${pageId}`, {
           cache: "no-store",
         });
         const data = await response.json();
-        if (!response.ok)
-          throw new Error(
-            response.status === 401
-              ? t("Nur für angemeldete Mitglieder sichtbar.", "Only visible to signed-in members.")
-              : serverMessage(data.error) || t("Nicht verfügbar", "Not available"),
-          );
+        if (!response.ok) {
+          if (!alive || request < applied) return;
+          applied = request;
+          const error = response.status === 401
+            ? t("Nur für angemeldete Mitglieder sichtbar.", "Only visible to signed-in members.")
+            : serverMessage(data.error) || t("Nicht verfügbar", "Not available");
+          setResult({ pageId, board: null, error });
+          return;
+        }
         if (data.page?.kind !== "whiteboard" || !data.whiteboard)
           throw new Error(t("Diese Seite ist kein Whiteboard.", "This page is not a whiteboard."));
-        if (alive)
-          setBoard({
-            title: data.page.title,
-            icon: data.page.icon || "",
-            items: decode(data.whiteboard.state),
-          });
-        setError("");
+        if (!alive || request < applied) return;
+        applied = request;
+        const board = { title: data.page.title, icon: data.page.icon || "", items: decode(data.whiteboard.state) };
+        setResult({ pageId, board, error: "" });
       } catch (e) {
-        if (alive) setError((e as Error).message);
+        if (!alive || request < applied) return;
+        applied = request;
+        const error = errorMessage(e) ?? "";
+        setResult((before) => ({ pageId, board: before?.pageId === pageId ? before.board : null, error }));
       }
     };
-    void load();
-    const timer = setInterval(() => {
-      if (document.visibilityState === "visible") void load();
-    }, 5000);
+    const refresh = () => {
+      load().catch(() => console.warn("Whiteboard renderer refresh failed"));
+    };
+    let timer: ReturnType<typeof setInterval> | undefined;
+    if (pageId) {
+      refresh();
+      timer = setInterval(() => document.visibilityState === "visible" && refresh(), 5_000);
+    }
     return () => {
       alive = false;
       clearInterval(timer);
     };
-  }, [pageId]);
-  return { board, error };
+  }, [pageId, t]);
+  const current = result?.pageId === pageId ? result : null;
+  return { board: current?.board ?? null, error: current?.error ?? "" };
 }
 export function WhiteboardEmbedView({
   pageId,
@@ -92,7 +106,7 @@ export function WhiteboardEmbedView({
   const t = useT();
   const { board, error } = useBoard(pageId);
   // Fetched alongside the board's data.
-  useEffect(() => void loadStatic().catch(() => {}), []);
+  useAbortableTask(loadStatic, { onError: () => console.warn("Whiteboard renderer preload failed") });
   const loading = <div className="sk whiteboard-embed-loading" style={{ height }} />;
   return (
     <div className="whiteboard-embed" data-embedded-board={pageId}>
@@ -134,7 +148,7 @@ function EmbedNodeView({ node, updateAttributes, editor }: NodeViewProps) {
       <WhiteboardEmbedView pageId={pageId} height={height} />
       {editable && (
         <div
-          className="whiteboard-embed-size flex gap-fixed-4 m-[calc(-1_*_theme(--spacing-fixed-6))_0_theme(--spacing-fixed-8)] [font-size:var(--text-sm)]"
+          className="whiteboard-embed-size flex gap-fixed-4 m-[calc(-1*theme(--spacing-fixed-6))_0_theme(--spacing-fixed-8)] [font-size:var(--text-sm)]"
           role="group"
           aria-label={t("Höhe des Whiteboards", "Whiteboard height")}
         >

@@ -5,6 +5,8 @@
 // path for encrypted spaces.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { z } from "zod";
+import { createdResult } from "./helpers/created-result";
 import { onPostgres } from "./helpers/backend";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -34,7 +36,7 @@ async function user(name: string): Promise<Identity> {
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${name}@example.com`);
   return { id: uid, name, email: `${name}@example.com`, groups: [], isAdmin: false, disabled: 0, created_at: "" };
 }
-const act = async (who: Identity, input: Record<string, unknown>) => (await command(who, input)) as Record<string, unknown>;
+const act = async <Input extends { action: string }>(who: Identity, input: Input) => await command(who, input);
 const status = async (linkId: string) => (await one<{ status: string }>("SELECT status FROM emergency_contacts WHERE id=?", linkId))?.status;
 const html = async (pageId: string, text: string) => await run("UPDATE documents SET html=? WHERE page_id=?", `<p>${text}</p>`, pageId);
 // The waiting period is over: as if the days had passed.
@@ -55,26 +57,26 @@ async function world() {
   const wid = await createWorkspace(alice.id, "Familie");
   await run("INSERT INTO members VALUES(?,?,?)", wid, dora.id, "editor");
   const team = (await bootstrap(alice, wid)).spaces[0].id;
-  const teamPage = String((await act(alice, { action: "page.create", workspaceId: wid, spaceId: team, title: "Teamseite" })).id);
+  const teamPage = createdResult(await act(alice, { action: "page.create", workspaceId: wid, spaceId: team, title: "Teamseite" })).id;
   await html(teamPage, TEAM);
-  const mine = String((await act(alice, { action: "space.create", workspaceId: wid, name: "Privat", private: true })).id);
-  const privatePage = String((await act(alice, { action: "page.create", workspaceId: wid, spaceId: mine, title: "Testament" })).id);
+  const mine = createdResult(await act(alice, { action: "space.create", workspaceId: wid, name: "Privat", private: true })).id;
+  const privatePage = createdResult(await act(alice, { action: "page.create", workspaceId: wid, spaceId: mine, title: "Testament" })).id;
   await html(privatePage, PRIVATE);
-  const journal = String((await act(alice, { action: "page.create", workspaceId: wid, spaceId: mine, title: "Tagebuch", kind: "journal" })).id);
-  const day = String((await act(alice, { action: "page.create", workspaceId: wid, spaceId: mine, parentId: journal, title: "2026-11-01" })).id);
+  const journal = createdResult(await act(alice, { action: "page.create", workspaceId: wid, spaceId: mine, title: "Tagebuch", kind: "journal" })).id;
+  const day = createdResult(await act(alice, { action: "page.create", workspaceId: wid, spaceId: mine, parentId: journal, title: "2026-11-01" })).id;
   await html(day, PIN);
   await run("INSERT INTO journal_settings(page_id,lock_hash) VALUES(?,?) ON CONFLICT(page_id) DO UPDATE SET lock_hash=excluded.lock_hash", journal, "00:11");
   // Alice entered her PIN a moment ago: the contact still never sees it.
   await run("INSERT INTO journal_unlocks(user_id,page_id,until) VALUES(?,?,?)", alice.id, journal, Date.now() + DAY);
   // Dora's private space, shared with Alice: not Alice's to hand on.
-  const doras = String((await act(dora, { action: "space.create", workspaceId: wid, name: "Doras", private: true })).id);
-  const doraPage = String((await act(dora, { action: "page.create", workspaceId: wid, spaceId: doras, title: "Doras Seite" })).id);
+  const doras = createdResult(await act(dora, { action: "space.create", workspaceId: wid, name: "Doras", private: true })).id;
+  const doraPage = createdResult(await act(dora, { action: "page.create", workspaceId: wid, spaceId: doras, title: "Doras Seite" })).id;
   await html(doraPage, OTHER);
   await run("INSERT INTO grants(resource_id,user_id,group_id,role,resource_kind,workspace_id) VALUES(?,?,'','editor','space',?)", doras, alice.id, wid);
   return { alice, bob, dora, wid, team, teamPage, mine, privatePage, journal, day, doras, doraPage };
 }
 async function granted(w: Awaited<ReturnType<typeof world>>, waitDays = 7) {
-  const linkId = String((await act(w.alice, { action: "emergency.designate", email: w.bob.email.toUpperCase(), waitDays })).id);
+  const linkId = createdResult(await act(w.alice, { action: "emergency.designate", email: w.bob.email.toUpperCase(), waitDays })).id;
   await act(w.bob, { action: "emergency.accept", linkId });
   await act(w.bob, { action: "emergency.request", linkId });
   await elapse(linkId);
@@ -87,7 +89,7 @@ test("designate, accept, remove: each step logged, notified and a security event
   await assert.rejects(act(w.alice, { action: "emergency.designate", email: "niemand@example.com" }), /kein Konto/);
   await assert.rejects(act(w.alice, { action: "emergency.designate", email: w.alice.email }), /nicht selbst/);
   await assert.rejects(act(w.alice, { action: "emergency.designate", email: w.bob.email, waitDays: 3 }));
-  const linkId = String((await act(w.alice, { action: "emergency.designate", email: w.bob.email, waitDays: 14 })).id);
+  const linkId = createdResult(await act(w.alice, { action: "emergency.designate", email: w.bob.email, waitDays: 14 })).id;
   await assert.rejects(act(w.alice, { action: "emergency.designate", email: w.bob.email }), /bereits/);
   assert.equal(await status(linkId), "invited");
   assert.match((await notes(w.bob)).at(-1)!.body, /als Vertrauensperson für den Notfallzugriff eingetragen/);
@@ -119,9 +121,10 @@ test("designate, accept, remove: each step logged, notified and a security event
 
 test("request → deny: no access, the contact is told, a new request waits a day", async () => {
   const w = await world();
-  const linkId = String((await act(w.alice, { action: "emergency.designate", email: w.bob.email })).id);
+  const linkId = createdResult(await act(w.alice, { action: "emergency.designate", email: w.bob.email })).id;
   await act(w.bob, { action: "emergency.accept", linkId });
   const asked = await act(w.bob, { action: "emergency.request", linkId });
+  if (!z.util.isObject(asked)) throw new Error("Expected an emergency request result");
   assert.ok(Number(asked.grantAt) > Date.now() + 6 * DAY);
   assert.match((await notes(w.alice)).at(-1)!.body, /hat Notfallzugriff auf deine Inhalte angefragt/);
   await assert.rejects(act(w.bob, { action: "emergency.request", linkId }), /bereits eine Anfrage/);
@@ -183,7 +186,7 @@ test("the access is read-only: every write on the holder's content is refused", 
   const linkId = await granted(w);
   await em.emergencyContent(w.bob, linkId);
   const p = w.privatePage;
-  const attempts: Record<string, unknown>[] = [
+  const attempts = [
     { action: "page.update", pageId: p, patch: { title: "Gehackt" } },
     { action: "page.delete", pageId: p },
     { action: "page.move", pageId: p, spaceId: w.team },
@@ -276,7 +279,7 @@ test("the administration's switch suspends granted access; FLOWPLAN_EMERGENCY_AC
 
 test("API tokens (and MCP through them) can neither request nor use emergency access", async () => {
   const w = await world();
-  const linkId = String((await act(w.alice, { action: "emergency.designate", email: w.bob.email })).id);
+  const linkId = createdResult(await act(w.alice, { action: "emergency.designate", email: w.bob.email })).id;
   await act(w.bob, { action: "emergency.accept", linkId });
   for (const scope of ["write", "read"] as const) {
     const token = { ...w.bob, apiScope: scope };
@@ -294,12 +297,12 @@ test("API tokens (and MCP through them) can neither request nor use emergency ac
   await assert.rejects(em.emergencyLog(token, linkId, w.privatePage, 0), /API-Token/);
   // The documented command list leaves them out like admin.* and ai.*.
   const { tokenRefusedActionPrefixes } = await import("../modules/api/openapi");
-  assert.ok((tokenRefusedActionPrefixes as readonly string[]).includes("emergency."));
+  assert.ok(tokenRefusedActionPrefixes.includes("emergency."));
 });
 
 test("the worker grants, reminds halfway and a day before, and survives a restart", async () => {
   const w = await world();
-  const linkId = String((await act(w.alice, { action: "emergency.designate", email: w.bob.email, waitDays: 7 })).id);
+  const linkId = createdResult(await act(w.alice, { action: "emergency.designate", email: w.bob.email, waitDays: 7 })).id;
   await act(w.bob, { action: "emergency.accept", linkId });
   await act(w.bob, { action: "emergency.request", linkId });
   const link = (await one<{ requested_at: number; grant_at: number }>("SELECT requested_at,grant_at FROM emergency_contacts WHERE id=?", linkId))!;
@@ -310,7 +313,7 @@ test("the worker grants, reminds halfway and a day before, and survives a restar
   await em.processEmergency(link.requested_at + 3.6 * DAY);
   await em.processEmergency(link.requested_at + 3.7 * DAY);
   await em.processEmergency(link.grant_at - 0.5 * DAY);
-  const reminders = (await notes(w.alice)).slice(before).filter((n) => /^Erinnerung:/.test(n.body));
+  const reminders = (await notes(w.alice)).slice(before).filter((n) => n.body.startsWith("Erinnerung:"));
   assert.equal(reminders.length, 2);
   assert.equal(await status(linkId), "requested");
   await em.processEmergency(link.grant_at + 1);
@@ -324,7 +327,7 @@ test("the worker grants, reminds halfway and a day before, and survives a restar
 
 test("the e-mail's signed link denies without sign-in, once", async () => {
   const w = await world();
-  const linkId = String((await act(w.alice, { action: "emergency.designate", email: w.bob.email })).id);
+  const linkId = createdResult(await act(w.alice, { action: "emergency.designate", email: w.bob.email })).id;
   await act(w.bob, { action: "emergency.accept", linkId });
   await act(w.bob, { action: "emergency.request", linkId });
   const link = (await one<{ id: string; requested_at: number }>("SELECT id,requested_at FROM emergency_contacts WHERE id=?", linkId))!;
@@ -347,7 +350,7 @@ test("several requests for one account in a day open an incident", async () => {
   const w = await world();
   const contacts = [w.bob, w.dora, await user(`erik${id().slice(0, 6)}`)];
   for (const c of contacts) {
-    const linkId = String((await act(w.alice, { action: "emergency.designate", email: c.email })).id);
+    const linkId = createdResult(await act(w.alice, { action: "emergency.designate", email: c.email })).id;
     await act(c, { action: "emergency.accept", linkId });
     await act(c, { action: "emergency.request", linkId });
   }
@@ -370,14 +373,14 @@ test("encrypted spaces: keys sealed in the holder's browser, released to the con
     private: true,
     encrypted: { key: await e2ee.sealKey(v1.raw, a.identity.publicKey, e2ee.spaceKeyContext(spaceId, 1, w.alice.id)), encryptTitles: false },
   });
-  const pageId = String((await act(w.alice, { action: "page.create", workspaceId: w.wid, spaceId, title: "Zugänge" })).id);
+  const pageId = createdResult(await act(w.alice, { action: "page.create", workspaceId: w.wid, spaceId, title: "Zugänge" })).id;
   const doc = new Y.Doc();
   const updates: Uint8Array[] = [];
   doc.on("update", (u: Uint8Array) => updates.push(u));
   doc.getText("t").insert(0, SECRET);
   await act(w.alice, { action: "e2ee.append", pageId, version: 1, data: e2ee.toBase64(await e2ee.encryptContent(v1, updates[0], e2ee.contentContext("update", pageId, 1))) });
 
-  const linkId = String((await act(w.alice, { action: "emergency.designate", email: w.bob.email })).id);
+  const linkId = createdResult(await act(w.alice, { action: "emergency.designate", email: w.bob.email })).id;
   await act(w.bob, { action: "emergency.accept", linkId });
   // Bob has no key pair yet: nothing to seal, the settings say so.
   let overview = await em.emergencyOverview(w.alice);
@@ -448,9 +451,9 @@ test("encrypted spaces: keys sealed in the holder's browser, released to the con
 test("emergency export: no relation, rollup or formula values from other databases", async () => {
   const w = await world();
   const REL = `Teamrecord-Marker-${id().slice(0, 6)}`;
-  const teamDb = String((await act(w.alice, { action: "page.create", workspaceId: w.wid, spaceId: w.team, title: "Team DB", kind: "database" })).id);
-  const teamRow = String((await act(w.dora, { action: "row.create", pageId: teamDb, cells: { title: REL } })).id);
-  const privDb = String((await act(w.alice, { action: "page.create", workspaceId: w.wid, spaceId: w.mine, title: "Privat DB", kind: "database" })).id);
+  const teamDb = createdResult(await act(w.alice, { action: "page.create", workspaceId: w.wid, spaceId: w.team, title: "Team DB", kind: "database" })).id;
+  const teamRow = createdResult(await act(w.dora, { action: "row.create", pageId: teamDb, cells: { title: REL } })).id;
+  const privDb = createdResult(await act(w.alice, { action: "page.create", workspaceId: w.wid, spaceId: w.mine, title: "Privat DB", kind: "database" })).id;
   const d = (await one<{ fields: string; version: number }>("SELECT fields,version FROM databases WHERE page_id=?", privDb))!;
   const views = JSON.parse((await one<{ views: string }>("SELECT views FROM databases WHERE page_id=?", privDb))!.views);
   await act(w.alice, {
@@ -485,9 +488,9 @@ test("emergency export: no relation, rollup or formula values from other databas
 test("ending and removing change exactly the link's own rows", async () => {
   const w = await world();
   const linkId = await granted(w);
-  const other = String((await act(w.alice, { action: "emergency.designate", email: w.dora.email })).id);
+  const other = createdResult(await act(w.alice, { action: "emergency.designate", email: w.dora.email })).id;
   await act(w.dora, { action: "emergency.accept", linkId: other });
-  const third = String((await act(w.dora, { action: "emergency.designate", email: w.bob.email })).id);
+  const third = createdResult(await act(w.dora, { action: "emergency.designate", email: w.bob.email })).id;
   await run("UPDATE spaces SET encrypted=1,rotate_pending=0 WHERE id IN (?,?)", w.mine, w.doras);
   await run("UPDATE emergency_contacts SET keys_released=1,denied_at=? WHERE id=?", 1234, linkId);
   await run("UPDATE emergency_contacts SET keys_released=1 WHERE id=?", other);

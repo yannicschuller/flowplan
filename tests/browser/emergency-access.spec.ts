@@ -38,7 +38,7 @@ test("a trusted contact requests emergency access and reads the holder's pages",
     await h.page.goto(`${origin}/#home`);
     await expect(h.page.locator(".workspace-switch").first()).toBeAttached({ timeout: 30_000 });
     const boot = await (await h.page.request.get("/api/bootstrap")).json();
-    const command = async (data: Record<string, unknown>) => {
+    const command = async <Input extends { action: string }>(data: Input) => {
       const r = await h.page.request.post("/api/command", { headers: { origin }, data: { workspaceId: boot.workspace.id, ...data } });
       expect(r.ok(), await r.text()).toBe(true);
       return r.json();

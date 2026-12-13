@@ -4,10 +4,12 @@
 // back; as the rule's creator; once per record; no chains of tasks.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import type { TaskAction } from "../modules/database-model/database-settings-schema";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { Field, Identity } from "../modules/shared/types";
+import type { Field, Identity, Row } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-auto-task-"));
 const { id, run, one, all, transaction } = await import("../modules/platform/db");
@@ -29,9 +31,9 @@ const wid = await createWorkspace(owner.id, "Tasks"),
   boot = await bootstrap(owner, wid);
 await run("INSERT INTO members VALUES(?,?,?)", wid, editor.id, "editor");
 await run("INSERT INTO members VALUES(?,?,?)", wid, other.id, "editor");
-const act = async (body: Record<string, unknown>, who = owner): Promise<any> => await command(who, body);
+const act = async <Input extends { action: string }>(body: Input, who = owner): Promise<any> => await command(who, body);
 const makeDatabase = async (title: string, fields: Field[]) => {
-  const pid = (await act({ action: "page.create", workspaceId: wid, spaceId: boot.spaces[0].id, kind: "database", title })).id as string;
+  const pid = createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: boot.spaces[0].id, kind: "database", title })).id;
   await act({ action: "database.update", pageId: pid, version: (await database(pid)).version, fields, views: (await database(pid)).views });
   return pid;
 };
@@ -55,12 +57,12 @@ const tasks = await makeDatabase("To-dos", [
 const inverse = (await database(tickets)).fields.find((f) => f.type === "relation")!.id;
 const cells = async (rid: string) => JSON.parse((await one<{ cells: string }>("SELECT cells FROM rows WHERE id=?", rid))!.cells);
 const version = async (rid: string) => (await one<{ version: number }>("SELECT version FROM rows WHERE id=?", rid))!.version;
-const update = async (rid: string, patch: Record<string, unknown>, who = owner) => await act({ action: "row.update", pageId: tickets, rowId: rid, version: await version(rid), cells: patch }, who);
+const update = async (rid: string, patch: Row["cells"], who = owner) => await act({ action: "row.update", pageId: tickets, rowId: rid, version: await version(rid), cells: patch }, who);
 const rules = async (automations: unknown[], who = owner, pageId = tickets) => await act({ action: "database.settings", pageId, settings: { automations } }, who);
 const html = async (rid: string) => (await one<{ html: string }>("SELECT html FROM row_documents WHERE row_id=?", rid))?.html || "";
 const taskRows = async () => (await all<{ id: string; cells: string; created_by: string }>("SELECT id,cells,created_by FROM rows WHERE page_id=? ORDER BY position", tasks)).map((r) => ({ ...r, cells: JSON.parse(r.cells) }));
 const plusDays = (days: number, from = new Date().toISOString().slice(0, 10)) => new Date(Date.parse(from) + days * 86_400_000).toISOString().slice(0, 10);
-const task = (extra: Record<string, unknown>) => ({ type: "task", text: "Follow up: {{Title}} ({{Status}})", ...extra });
+const task = (extra: Partial<Omit<TaskAction, "type">>) => ({ type: "task" as const, text: "Follow up: {{Title}} ({{Status}})", ...extra });
 
 test("into the record's document: task item with person, due date and heading; once per record", async () => {
   await rules([{ id: "doc", name: "Follow up", trigger: { type: "changed", field: "status", to: "Done" }, actions: [task({ assignee: "field:owner", due: 3, heading: "Next steps" })] }]);
@@ -246,7 +248,8 @@ test("scheduled rules create task records once per date; a failure costs only th
 });
 
 test("rules with tasks: no graph node, and not opened in the canvas", async () => {
-  const rule = { id: "g", name: "G", enabled: true, trigger: { type: "created" as const }, conditions: [], actions: [task({}) as never] };
+  const action: TaskAction = { ...task({}), target: "document", assignee: "", due: null, heading: "", database: "", personField: "", dueField: "", values: {}, relation: "" };
+  const rule = { id: "g", name: "G", enabled: true, trigger: { type: "created" as const }, conditions: [], actions: [action] };
   const graph = automationToGraph(rule, tickets, []);
   assert.deepEqual(graph.nodes.map((n) => n.type), ["trigger.record.created"]);
   await rules([{ id: "g", trigger: { type: "created" }, actions: [task({})] }]);

@@ -14,7 +14,7 @@ async function fixture(page: Page, name: string) {
   const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
   await page.request.post("/api/auth/demo", { headers: { origin } });
   const boot = await (await page.request.get("/api/bootstrap")).json();
-  const command = async (data: Record<string, unknown>) => {
+  const command = async <Input extends { action: string }>(data: Input) => {
     const r = await page.request.post("/api/command", { headers: { origin }, data });
     expect(r.ok(), await r.text()).toBe(true);
     return r.json();
@@ -57,7 +57,7 @@ async function fixture(page: Page, name: string) {
   const topping = await row("Richtfest", "2027-01-25", "2027-01-25", [build.id]);
   return { origin, command, read, page: p, rows: { plan, build, finish, early, later, topping } };
 }
-const dayWidth = (grid: Locator) => grid.evaluate((el) => parseFloat((el as HTMLElement).style.getPropertyValue("--timeline-day")));
+const dayWidth = (grid: Locator) => grid.evaluate((el) => parseFloat(el.style.getPropertyValue("--timeline-day")));
 const view = async (f: Awaited<ReturnType<typeof fixture>>) => (await f.read()).database.views[0].timeline;
 
 test("a range is one grid, All records fits, zoom with buttons and Ctrl+wheel, scrolling across the year, reopening keeps it", async ({ page }, info) => {
@@ -84,7 +84,7 @@ test("a range is one grid, All records fits, zoom with buttons and Ctrl+wheel, s
     const lanes = await scroller.evaluate((el) => el.clientWidth - parseFloat(getComputedStyle(el.firstElementChild!).getPropertyValue("--timeline-label")));
     const fitted = await dayWidth(grid);
     expect(fitted).toBeCloseTo(Math.max(0.5, lanes / 151), 1);
-    expect(await grid.evaluate((el) => parseFloat((el as HTMLElement).style.getPropertyValue("--timeline-width")))).toBeCloseTo(151 * fitted, 0);
+    expect(await grid.evaluate((el) => parseFloat(el.style.getPropertyValue("--timeline-width")))).toBeCloseTo(151 * fitted, 0);
     const axis = timeline.locator(".timeline-axis");
     await expect(axis).toContainText(mobile ? "Q4" : "Nov");
     if (!mobile) {
@@ -106,7 +106,7 @@ test("a range is one grid, All records fits, zoom with buttons and Ctrl+wheel, s
     await expect.poll(async () => (await view(f)).range).toBe("fit");
     expect((await view(f)).dayWidth).toBeUndefined();
     const all = 236 + 2 * Math.ceil(236 * 0.04);
-    await expect.poll(async () => grid.evaluate((el) => parseFloat((el as HTMLElement).style.getPropertyValue("--timeline-width")))).toBeCloseTo(all * Math.max(0.5, lanes / all), 0);
+    await expect.poll(async () => grid.evaluate((el) => parseFloat(el.style.getPropertyValue("--timeline-width")))).toBeCloseTo(all * Math.max(0.5, lanes / all), 0);
     await expect(timeline.locator(`[data-row-id="${f.rows.later.id}"] .timeline-range`)).toBeVisible();
     await expect(timeline.locator(".timeline-range.clipped-start")).toHaveCount(0);
 
@@ -127,7 +127,8 @@ test("a range is one grid, All records fits, zoom with buttons and Ctrl+wheel, s
       await page.mouse.move(x, box.y + 120);
       const at = async () =>
         scroller.evaluate((el, x) => {
-          const grid = el.firstElementChild as HTMLElement;
+          const grid = el.firstElementChild;
+          if (!grid || !("style" in grid) || !(grid.style instanceof CSSStyleDeclaration)) throw new Error("Missing timeline grid");
           const dw = parseFloat(grid.style.getPropertyValue("--timeline-day"));
           return (el.scrollLeft + x - el.getBoundingClientRect().left - 200) / dw;
         }, x);
@@ -240,7 +241,7 @@ test("the published timeline shows the app's layout read-only with the view's wi
     // The stored window and zoom: 151 days at 6 px.
     await expect(grid).toBeVisible();
     expect(await dayWidth(grid)).toBe(6);
-    expect(await grid.evaluate((el) => parseFloat((el as HTMLElement).style.getPropertyValue("--timeline-width")))).toBe(906);
+    expect(await grid.evaluate((el) => parseFloat(el.style.getPropertyValue("--timeline-width")))).toBe(906);
     await expect(timeline.locator(".timeline-axis")).toHaveAttribute("data-units", "quarter-month");
     // Every record in the view's order, also outside the window.
     await expect(timeline.locator(".timeline-entry .timeline-name")).toHaveText(["Planung", "Rohbau", "Abnahme", "Vorlauf", "Später", "Richtfest"]);

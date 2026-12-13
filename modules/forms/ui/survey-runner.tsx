@@ -1,5 +1,8 @@
 "use client";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { isCellNumber, isCellText } from "@/modules/database-model/empty-value";
+import { useLayoutSync } from "@/modules/ui/ui/effects";
+import { errorMessage } from "@/modules/platform/error-message";
+import { useMemo, useRef, useState } from "react";
 import { useHydrated } from "@tanstack/react-router";
 import { ArrowDown, ArrowRight, ArrowUp, Star } from "@phosphor-icons/react";
 import { useT, useLocale } from "@/modules/i18n/ui/i18n";
@@ -8,7 +11,7 @@ import { FormText } from "@/modules/ui/ui/inline-text";
 import { FlowNav, FlowProgress, FormThanks, useFocusFirstError, usePageFlow } from "./form-flow";
 import type { Draft } from "./form-draft";
 import { isQuestion, questionFields, range, surveyLogic, surveyPages, validateSurvey, type Survey, type SurveyItem, type SurveyQuestion } from "@/modules/database-model/survey";
-import type { Field } from "@/modules/shared/types";
+import type { Field, Row } from "@/modules/shared/types";
 import { cn } from "@/modules/ui/cn";
 import { SURVEY_ACCENTS } from "./survey-accents";
 import {
@@ -81,7 +84,7 @@ export function SurveyRunner({
   fields: Field[];
   texts: Texts;
   // Throws with a message when the answer could not be saved.
-  onSubmit: (values: Record<string, unknown>) => Promise<void>;
+  onSubmit: (values: Row["cells"]) => Promise<void>;
   // Shown on the thank-you screen (e.g. the link of a customer portal).
   after?: React.ReactNode;
   preview?: boolean;
@@ -92,16 +95,16 @@ export function SurveyRunner({
   redirect?: { url: string; delay: number };
   // Save and continue later.
   initial?: Draft;
-  draft?: { status: string; save: (values: Record<string, unknown>, page: number) => Promise<void> };
+  draft?: { status: string; save: (values: Row["cells"], page: number) => Promise<void> };
 }) {
   const t = useT();
   const locale = useLocale();
   const hydrated = useHydrated();
   const [started, setStarted] = useState(!survey.welcome.enabled || !!initial);
-  const [values, setValues] = useState<Record<string, unknown>>(initial?.cells || {});
+  const [values, setValues] = useState<Row["cells"]>(initial?.cells || {});
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
-  const [done, setDone] = useState<Record<string, unknown> | null>(null);
+  const [done, setDone] = useState<Row["cells"] | null>(null);
   const [error, setError] = useState("");
   // Keep the same option order through hydration, then shuffle once before editing.
   const seed = useMemo(() => hydrated ? Math.random().toString(36) : "", [hydrated]);
@@ -110,14 +113,14 @@ export function SurveyRunner({
   // takes the focus (#716), so the move to the first page is announced.
   const [welcomed, setWelcomed] = useState(false);
   const heading = useRef<HTMLHeadingElement>(null);
-  useEffect(() => {
+  useLayoutSync(() => {
     if (welcomed) heading.current?.focus();
   }, [welcomed]);
   const logic = surveyLogic(survey, values);
   const pages = surveyPages(survey, values);
   const { at, last, progress, go } = usePageFlow(pages, initial?.page);
   const current = pages[at];
-  const set = (field: string, value: unknown) => {
+  const set = (field: string, value: Row["cells"][string]) => {
     setValues((v) => ({ ...v, [field]: value }));
     setErrors((e) => ({ ...e, [field]: "" }));
   };
@@ -127,9 +130,11 @@ export function SurveyRunner({
     const result = validateSurvey(survey, fields, values, locale);
     const here = new Set((current?.items || []).filter(isQuestion).flatMap(questionFields));
     // Files are held as File objects until sending.
-    for (const item of current?.items || [])
-      if (isQuestion(item) && item.type === "file" && item.required && !(Array.isArray(values[item.field]) && (values[item.field] as unknown[]).length))
-        result.errors[item.field] = t("Bitte eine Datei wählen.", "Please choose a file.");
+    for (const item of current?.items || []) {
+      if (!isQuestion(item) || item.type !== "file" || !item.required) continue;
+      const files = values[item.field];
+      if (!Array.isArray(files) || !files.length) result.errors[item.field] = t("Bitte eine Datei wählen.", "Please choose a file.");
+    }
     const mine = Object.fromEntries(Object.entries(result.errors).filter(([key]) => here.has(key)));
     setErrors(mine);
     if (Object.keys(mine).length) invalid.failed();
@@ -145,7 +150,7 @@ export function SurveyRunner({
       await onSubmit(answers);
       setDone(answers);
     } catch (e) {
-      setError((e as Error).message);
+      setError(errorMessage(e) ?? "");
     } finally {
       setBusy(false);
     }
@@ -190,7 +195,7 @@ export function SurveyRunner({
             onSubmit={(e) => {
               e.preventDefault();
               if (!hydrated || busy) return;
-              void next();
+              return next();
             }}
           >
             {(current?.items || []).map((item) => (
@@ -211,7 +216,7 @@ export function SurveyRunner({
               primaryClassName={PRIMARY}
               onBack={() => go(at - 1)}
               draft={preview ? undefined : draft}
-              onSaveDraft={() => void draft?.save(values, at).catch(() => {})}
+              onSaveDraft={() => draft?.save(values, at).catch(() => console.error("The form draft could not be saved"))}
             />
           </form>
         </>
@@ -243,11 +248,11 @@ function Item({
 }: {
   item: SurveyItem;
   fields: Field[];
-  values: Record<string, unknown>;
+  values: Row["cells"];
   errors: Record<string, string>;
   seed: string;
   disabled: boolean;
-  onChange: (field: string, value: unknown) => void;
+  onChange: (field: string, value: Row["cells"][string]) => void;
 }) {
   if (item.kind === "text")
     return (
@@ -290,22 +295,22 @@ function Answer({
 }: {
   q: SurveyQuestion;
   field?: Field;
-  values: Record<string, unknown>;
+  values: Row["cells"];
   seed: string;
   disabled: boolean;
   label: string;
-  onChange: (field: string, value: unknown) => void;
+  onChange: (field: string, value: Row["cells"][string]) => void;
 }) {
   const t = useT();
   const value = values[q.field];
-  const set = (v: unknown) => onChange(q.field, v);
+  const set = (v: Row["cells"][string]) => onChange(q.field, v);
   const options = q.randomize ? shuffled(field?.options || [], `${seed}${q.id}`) : field?.options || [];
-  const otherValue = typeof value === "string" && value && !options.includes(value) ? value : "";
+  const otherValue = isCellText(value) && value && !options.includes(value) ? value : "";
   const [otherOn, setOtherOn] = useState(!!otherValue);
   const r = range(q);
   switch (q.type) {
     case "long":
-      return <textarea className={FIELD_WIDTH} aria-label={label} rows={5} maxLength={10000} placeholder={q.placeholder} disabled={disabled} value={typeof value === "string" ? value : ""} onChange={(e) => set(e.target.value)} />;
+      return <textarea className={FIELD_WIDTH} aria-label={label} rows={5} maxLength={10000} placeholder={q.placeholder} disabled={disabled} value={isCellText(value) ? value : ""} onChange={(e) => set(e.target.value)} />;
     case "short":
     case "email":
     case "phone":
@@ -350,7 +355,7 @@ function Answer({
     case "dropdown":
       return (
         <div className="display-grid gap-1.5">
-          <select className={DROPDOWN} aria-label={label} disabled={disabled} value={otherOn ? "@other" : typeof value === "string" ? value : ""} onChange={(e) => (e.target.value === "@other" ? (setOtherOn(true), set("")) : (setOtherOn(false), set(e.target.value)))}>
+          <select className={DROPDOWN} aria-label={label} disabled={disabled} value={otherOn ? "@other" : isCellText(value) ? value : ""} onChange={(e) => (e.target.value === "@other" ? (setOtherOn(true), set("")) : (setOtherOn(false), set(e.target.value)))}>
             <option value="">{t("Bitte wählen …", "Please choose …")}</option>
             {options.map((o) => (
               <option key={o} value={o}>
@@ -363,7 +368,7 @@ function Answer({
         </div>
       );
     case "multiple": {
-      const list = Array.isArray(value) ? (value as string[]) : [];
+      const list: string[] = Array.isArray(value) ? value : [];
       const extra = list.find((v) => !options.includes(v)) ?? (otherOn ? "" : undefined);
       const toggle = (o: string, on: boolean) => set(on ? [...list.filter((v) => options.includes(v) || v !== o), o] : list.filter((v) => v !== o));
       return (
@@ -419,11 +424,11 @@ function Answer({
               role="radio"
               aria-checked={value === n}
               aria-label={t(`${n} von ${r.max} Sternen`, `${n} of ${r.max} stars`)}
-              className={cn(STAR, typeof value === "number" && n <= value && "text-star")}
+              className={cn(STAR, isCellNumber(value) && n <= value && "text-star")}
               disabled={disabled}
               onClick={() => set(value === n ? null : n)}
             >
-              <Star weight={typeof value === "number" && n <= value ? "fill" : "regular"} />
+              <Star weight={isCellNumber(value) && n <= value ? "fill" : "regular"} />
             </button>
           ))}
         </div>
@@ -460,7 +465,7 @@ function Answer({
       );
     }
     case "slider": {
-      const current = typeof value === "number" ? value : null;
+      const current = isCellNumber(value) ? value : null;
       return (
         <div className="display-grid max-w-130 grid-cols-[minmax(0,1fr)_3.5rem] items-center gap-x-3 gap-y-1">
           <input
@@ -485,7 +490,7 @@ function Answer({
       );
     }
     case "ranking": {
-      const order = Array.isArray(value) && (value as string[]).length === options.length ? (value as string[]) : options;
+      const order: string[] = Array.isArray(value) && value.length === options.length ? value : options;
       const move = (i: number, d: number) => {
         const next = [...order];
         [next[i], next[i + d]] = [next[i + d], next[i]];
@@ -495,7 +500,7 @@ function Answer({
         <ol className="m-0 display-grid max-w-130 list-none gap-1 p-0" aria-label={label}>
           {order.map((o, i) => (
             <li key={o} className={RANK_ROW}>
-              <span className="survey-rank display-grid h-6 w-6 place-items-center rounded-[50%] bg-survey-soft text-sm font-bold text-survey">{i + 1}</span>
+              <span className="survey-rank display-grid size-6 place-items-center rounded-[50%] bg-survey-soft text-sm font-bold text-survey">{i + 1}</span>
               <span>{o}</span>
               <button type="button" className="icon-button" aria-label={t(`${o} nach oben`, `${o} up`)} disabled={disabled || i === 0} onClick={() => move(i, -1)}>
                 <ArrowUp />
@@ -535,7 +540,7 @@ function Answer({
                   <th scope="row" className={cn(MATRIX_CELL, "text-left font-medium")}>{row.label}</th>
                   {q.columns.map((c) => (
                     <td key={c} data-label={c} className={MATRIX_ANSWER}>
-                      <input className="h-5 w-5 accent-survey" type="radio" name={`${q.id}-${row.field}`} aria-label={`${row.label}: ${c}`} disabled={disabled} checked={values[row.field] === c} onChange={() => onChange(row.field, c)} />
+                      <input className="size-5 accent-survey" type="radio" name={`${q.id}-${row.field}`} aria-label={`${row.label}: ${c}`} disabled={disabled} checked={values[row.field] === c} onChange={() => onChange(row.field, c)} />
                     </td>
                   ))}
                 </tr>

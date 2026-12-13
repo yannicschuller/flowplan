@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { createdResult } from "../helpers/created-result";
 
 // #190: related records show their icon (emoji or uploaded image) in front
 // of their title in relation cells and in the relation picker; records
@@ -11,14 +12,14 @@ async function setup(page: Page, tag: string) {
   const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
   await page.request.post("/api/auth/demo", { headers: { origin } });
   const boot = await (await page.request.get("/api/bootstrap")).json();
-  const command = async (data: Record<string, unknown>) => {
+  const command = async <Input extends { action: string }>(data: Input) => {
     const response = await page.request.post("/api/command", { headers: { origin }, data });
     expect(response.ok(), await response.text()).toBe(true);
     return response.json();
   };
   const read = async (id: string) => (await page.request.get(`/api/pages/${id}`)).json();
   const db = async (title: string) =>
-    (await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title, kind: "database" })).id as string;
+    createdResult(await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title, kind: "database" })).id;
   const schema = async (id: string, fields: unknown[]) =>
     command({
       action: "database.update",
@@ -37,7 +38,7 @@ async function setup(page: Page, tag: string) {
     { id: "title", name: "Name", type: "text" },
     { id: "customer", name: "Kunde", type: "relation", relationPage: customers },
   ]);
-  const row = async (pageId: string, cells: Record<string, unknown>) => (await command({ action: "row.create", pageId, cells })).id as string;
+  const row = async (pageId: string, cells: Record<string, unknown>) => createdResult(await command({ action: "row.create", pageId, cells })).id;
   const acme = await row(customers, { title: "Acme" }),
     logo = await row(customers, { title: "Logo AG" }),
     plain = await row(customers, { title: "Ohne Symbol" });
@@ -92,8 +93,14 @@ test("relation cells show record icons and open related records on top of the ta
 
   // #192: a plain click opens the customer on top of the tasks (no page
   // load: the marker stays).
-  await page.evaluate(() => ((window as unknown as { __stay: boolean }).__stay = true));
-  const stayed = () => page.evaluate(() => (window as unknown as { __stay?: boolean }).__stay === true);
+  await page.evaluate(() => {
+    const w: Window & { __stay?: boolean } = window;
+    return (w.__stay = true);
+  });
+  const stayed = () => page.evaluate(() => {
+    const w: Window & { __stay?: boolean } = window;
+    return w.__stay === true;
+  });
   const entry = page.getByRole("dialog", { name: "Eintrag", exact: true });
   await link("Acme").click();
   await expect(entry.getByRole("heading", { name: "Acme", exact: true })).toBeVisible();

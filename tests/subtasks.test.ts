@@ -3,7 +3,8 @@ import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { Field, Identity, Row } from "../modules/shared/types";
+import type { Field, Identity } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-subtasks-"));
 const { id, run, one } = await import("../modules/platform/db");
@@ -20,8 +21,8 @@ async function user(name: string): Promise<Identity> {
 const owner = await user("owner");
 const wid = await createWorkspace(owner.id, "Tree"),
   boot = await bootstrap(owner, wid);
-const act = async (body: Record<string, unknown>): Promise<any> => await command(owner, body);
-const pageId = (await act({ action: "page.create", workspaceId: wid, spaceId: boot.spaces[0].id, kind: "database", title: "Plan" })).id as string;
+const act = async <Input extends { action: string }>(body: Input): Promise<any> => await command(owner, body);
+const pageId = createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: boot.spaces[0].id, kind: "database", title: "Plan" })).id;
 const fields: Field[] = [
   { id: "title", name: "Title", type: "text" },
   { id: "status", name: "Status", type: "select", options: ["Open", "Done"] },
@@ -30,7 +31,7 @@ const fields: Field[] = [
 ];
 await act({ action: "database.update", pageId, version: (await database(pageId)).version, fields, views: (await database(pageId)).views });
 const create = async (title: string, parent?: string, status = "Open") =>
-  (await act({ action: "row.create", pageId, cells: { title, status, ...(parent ? { parent: [parent] } : {}) } })).id as string;
+  createdResult(await act({ action: "row.create", pageId, cells: { title, status, ...(!!parent && { parent: [parent] }) } })).id;
 const version = async (rid: string) => (await one<{ version: number }>("SELECT version FROM rows WHERE id=?", rid))!.version;
 
 test("the parent relation points to the own database; progress gets the done rule", async () => {
@@ -69,5 +70,4 @@ test("progress rolls up through levels; loops are refused", async () => {
 test("the done rule set later reaches the progress property", async () => {
   await act({ action: "database.settings", pageId, settings: { done: { field: "status", values: ["Open"] } } });
   assert.deepEqual((await database(pageId)).fields.find((f) => f.id === "progress")!.doneValues, ["Open"]);
-  void ({} as Row);
 });

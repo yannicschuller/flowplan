@@ -1,4 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
+import { createdResult } from "../helpers/created-result";
+import { namedBootstrapEntry } from "../helpers/bootstrap-result";
 
 // Pages and files into a database (#905): a file page dragged from the
 // sidebar onto a database view opens "In Datenbank verschieben" with that
@@ -14,16 +16,16 @@ async function setup(page: Page) {
   const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
   await page.request.post("/api/auth/demo", { headers: { origin } });
   const boot = await (await page.request.get("/api/bootstrap")).json();
-  const space = boot.spaces[0] as { id: string; name: string };
-  const command = async (data: Record<string, unknown>) => (await (await page.request.post("/api/command", { headers: { origin }, data: { workspaceId: boot.workspace.id, ...data } })).json()) as Record<string, string>;
-  const database = async (title: string, databaseKind: string) => (await command({ action: "page.create", spaceId: space.id, title, kind: "database", databaseKind })).id;
+  const space = namedBootstrapEntry(boot.spaces[0]);
+  const command = async <Input extends { action: string }>(data: Input) => await (await page.request.post("/api/command", { headers: { origin }, data: { workspaceId: boot.workspace.id, ...data } })).json();
+  const database = async (title: string, databaseKind: string) => createdResult(await command({ action: "page.create", spaceId: space.id, title, kind: "database", databaseKind })).id;
   return { origin, boot, space, command, database };
 }
 
 // Drag events reach no handler before the workspace has hydrated.
 async function hydrated(page: Page) {
   await expect
-    .poll(() => page.evaluate(() => (window as unknown as { __flowplanWorkspaceRenders?: number }).__flowplanWorkspaceRenders ?? -1), { timeout: 20_000 })
+    .poll(() => page.evaluate(() => (window as { __flowplanWorkspaceRenders?: number }).__flowplanWorkspaceRenders ?? -1), { timeout: 20_000 })
     .toBeGreaterThan(0);
 }
 
@@ -161,7 +163,7 @@ test("phones: no drop onto the view, the page menu moves the page", async ({ pag
   test.skip(info.project.name !== "mobile", "Phones.");
   const { command, database, space } = await setup(page);
   const db = await database(`Ziel ${Date.now()}`, "empty");
-  const board = (await command({ action: "page.create", spaceId: space.id, title: `Tafel ${Date.now()}`, kind: "whiteboard" })).id;
+  const board = createdResult(await command({ action: "page.create", spaceId: space.id, title: `Tafel ${Date.now()}`, kind: "whiteboard" })).id;
   await page.goto(`/#page=${db}`);
   await expect(page.locator(".database")).toBeVisible({ timeout: 20_000 });
   await hydrated(page);

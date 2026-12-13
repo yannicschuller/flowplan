@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { createdResult } from "../helpers/created-result";
 
 // #806: archiving a page from its menu, finding it in the space's archive
 // and restoring it; the content manager archiving several pages at once;
@@ -9,13 +10,13 @@ async function setup(page: Page, tag: string) {
   await page.request.post("/api/auth/demo", { headers: { origin } });
   await page.request.post("/api/command", { headers: { origin }, data: { action: "profile.onboarded" } });
   const boot = await (await page.request.get("/api/bootstrap")).json();
-  const command = async (data: Record<string, unknown>) => {
+  const command = async <Input extends { action: string }>(data: Input) => {
     const response = await page.request.post("/api/command", { headers: { origin }, data });
     expect(response.ok(), await response.text()).toBe(true);
     return response.json();
   };
   const create = async (title: string, parentId?: string) =>
-    (await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title, ...(parentId ? { parentId } : {}) })).id as string;
+    createdResult(await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title, ...(!!parentId && { parentId }) })).id;
   const stored = async (id: string) => (await (await page.request.get(`/api/pages/${id}`)).json()).page;
   const search = async (q: string) =>
     ((await (await page.request.get(`/api/search?${new URLSearchParams({ workspace: boot.workspace.id, q })}`)).json()) as { id: string }[]).map((r) => r.id);

@@ -1,5 +1,6 @@
 // Mermaid and PlantUML text → editable whiteboard items, and flowcharts on
 // the board → Mermaid ("Als Mermaid kopieren").
+import { diagramEntry } from "./whiteboard-diagram-model";
 import type { BoardDraft } from "./whiteboard-import";
 import type { WhiteboardItem } from "./whiteboard-model";
 import { connectorEnds } from "./whiteboard-connector-markers";
@@ -26,7 +27,7 @@ export function detectDiagramSource(text: string): DiagramSource | null {
   const lines = text.replace(/^﻿/, "").split(/\r?\n/).map((l) => l.trim());
   let i = 0;
   // Code fences as pasted from Markdown.
-  while (i < lines.length && (!lines[i] || /^```/.test(lines[i]))) i++;
+  while (i < lines.length && (!lines[i] || lines[i].startsWith("```"))) i++;
   if (lines[i] === "---") {
     const close = lines.indexOf("---", i + 1);
     i = close < 0 ? lines.length : close + 1;
@@ -68,7 +69,8 @@ export function importDiagram(text: string, source?: DiagramSource | null): Diag
 
 // ---- export ----
 
-const MERMAID_SHAPES: Record<string, [string, string]> = {
+type MermaidDelimiters = Record<string, [open: string, close: string]>;
+const LIBRARY_DELIMITERS = {
   "flow:decision": ["{", "}"],
   "flow:terminator": ["([", "])"],
   "flow:predefined": ["[[", "]]"],
@@ -81,14 +83,14 @@ const MERMAID_SHAPES: Record<string, [string, string]> = {
   "uml:start": ["((", "))"],
   "uml:end": ["(((", ")))"],
   "uml:merge": ["{", "}"],
-};
-const PLAIN_SHAPES: Record<string, [string, string]> = {
+} satisfies MermaidDelimiters;
+const BASIC_DELIMITERS = {
   rounded: ["(", ")"],
   ellipse: ["((", "))"],
   diamond: ["{", "}"],
   hexagon: ["{{", "}}"],
   parallelogram: ["[/", "/]"],
-};
+} satisfies MermaidDelimiters;
 const NODE_TYPES = new Set(["sticky", "text", "shape", "card", "emoji", "image", "table"]);
 const quote = (text: string) => `"${text.replace(/"/g, "#quot;").replace(/\r?\n/g, "<br>").trim() || " "}"`;
 // The selected (or all) shapes and their connectors as a Mermaid flowchart;
@@ -105,7 +107,7 @@ export function boardToMermaid(items: WhiteboardItem[], ids?: Set<string> | null
   const name = new Map(nodes.map((n, i) => [n.id, `n${i + 1}`]));
   const lines = [`flowchart ${mainDirection(edges, map)}`];
   for (const n of [...nodes].sort((a, b) => a.y - b.y || a.x - b.x)) {
-    const [open, close] = (n.lib && MERMAID_SHAPES[n.lib]) || (n.shape && PLAIN_SHAPES[n.shape]) || ["[", "]"];
+    const [open, close] = (n.lib && diagramEntry(LIBRARY_DELIMITERS, n.lib)) || (n.shape && diagramEntry(BASIC_DELIMITERS, n.shape)) || ["[", "]"];
     const label = n.text || n.emoji || (n.cells || []).flat().filter(Boolean).join(" ") || "";
     lines.push(`  ${name.get(n.id)}${open}${quote(label)}${close}`);
   }

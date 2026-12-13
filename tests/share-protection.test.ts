@@ -4,6 +4,8 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Identity } from "../modules/shared/types";
+import { tokenResult } from "./helpers/token-result";
+import { createdResult } from "./helpers/created-result";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-share-protection-"));
 process.env.APP_URL = "https://flowplan.example.test";
 const { id, run, one } = await import("../modules/platform/db");
@@ -26,10 +28,10 @@ const owner = await user("owner"),
   wid = await createWorkspace(owner.id, "Sharing"),
   boot = await bootstrap(owner, wid);
 const page = async (extra = {}) =>
-  ((await command(owner, { action: "page.create", workspaceId: wid, spaceId: boot.spaces[0].id, title: "Shared", ...extra })) as { id: string }).id;
-const link = async (pageId: string, extra: Record<string, unknown> = {}) =>
-  ((await command(owner, { action: "share.create", pageId, role: "editor", name: "Kunde", ...extra })) as { token: string }).token;
-const status = async (fn: () => unknown, code: number) => assert.rejects(async () => fn(), (e: { status?: number }) => e.status === code);
+  createdResult(await command(owner, { action: "page.create", workspaceId: wid, spaceId: boot.spaces[0].id, title: "Shared", ...extra })).id;
+const link = async (pageId: string, extra: { password?: string; name?: string; expiresAt?: number } = {}) =>
+  tokenResult(await command(owner, { action: "share.create", pageId, role: "editor", name: "Kunde", ...extra })).token;
+const status = async <T>(fn: () => T, code: number) => assert.rejects(async () => fn(), (e: { status?: number }) => e.status === code);
 // A page with a file that its document links.
 async function withFile(pid: string) {
   const fid = id();

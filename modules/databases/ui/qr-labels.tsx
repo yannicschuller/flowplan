@@ -7,7 +7,9 @@
 // live preview of the first sheet, then the browser's print dialog through
 // printPage – sizes in millimetres from a generated style sheet (numbers
 // only), never style attributes. Loaded on first use.
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { util } from "zod";
+import { useLayoutSync, useSubscription } from "@/modules/ui/ui/effects";
+import { useId, useMemo, useRef, useState } from "react";
 import { Printer } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { Modal } from "@/modules/ui/ui/ui";
@@ -42,6 +44,8 @@ import "@/modules/databases/ui/qr-labels.css";
 // QR codes require black modules and a white quiet zone when printed.
 const QR_PRINT_WHITE = "#fff";
 const QR_PRINT_BLACK = "#000";
+const QR_RENDERING = { "shapeRendering": "crispEdges" } satisfies React.SVGProps<SVGSVGElement>;
+const isPaper = (value: string): value is Paper => Object.hasOwn(PAPER_SIZE, value);
 
 type Settings = {
   preset: string;
@@ -63,9 +67,9 @@ const DEFAULTS: Settings = {
 const storeKey = (pageId: string) => `flowplan.qr-labels.${pageId}`;
 function loadSettings(pageId: string): Settings {
   try {
-    const saved = JSON.parse(localStorage.getItem(storeKey(pageId)) || "null") as Partial<Settings> | null;
-    if (!saved || typeof saved !== "object") return DEFAULTS;
-    const custom = { ...DEFAULTS.custom, ...(saved.custom || {}) };
+    const saved: unknown = JSON.parse(localStorage.getItem(storeKey(pageId)) || "null");
+    if (!util.isObject(saved)) return DEFAULTS;
+    const custom = { ...DEFAULTS.custom, ...(util.isObject(saved.custom) ? saved.custom : undefined) };
     return {
       preset: saved.preset === "custom" || presetLayout(String(saved.preset)) ? String(saved.preset) : DEFAULTS.preset,
       custom: layoutProblem(custom) ? DEFAULTS.custom : custom,
@@ -78,9 +82,9 @@ function loadSettings(pageId: string): Settings {
     return DEFAULTS;
   }
 }
-function saveSettings(pageId: string, settings: Settings) {
+function saveSettings(browser: Window, pageId: string, settings: Settings) {
   try {
-    localStorage.setItem(storeKey(pageId), JSON.stringify(settings));
+    browser.localStorage.setItem(storeKey(pageId), JSON.stringify(settings));
   } catch {}
 }
 
@@ -111,7 +115,9 @@ export default function QrLabelsDialog({
   const [skip, setSkip] = useState(0);
   const [printing, setPrinting] = useState(false);
   const printRoot = useRef<HTMLDivElement>(null);
-  useEffect(() => saveSettings(pageId, settings), [pageId, settings]);
+  useLayoutSync(() => {
+    saveSettings(window, pageId, settings);
+  }, [pageId, settings]);
   const set = <K extends keyof Settings>(key: K, value: Settings[K]) => setSettings((s) => ({ ...s, [key]: value }));
   const layout = settings.preset === "custom" ? settings.custom : presetLayout(settings.preset) || DEFAULTS.custom;
   const problem = layoutProblem(layout);
@@ -119,7 +125,7 @@ export default function QrLabelsDialog({
   const choosable = fields.filter((f) => f.id !== titleField?.id);
   const chosen = settings.fields.map((id) => choosable.find((f) => f.id === id)).filter((f): f is Field => !!f);
   const lines = (settings.title ? 1 : 0) + chosen.length;
-  const base = typeof location === "undefined" ? "" : `${location.origin}${location.pathname}`;
+  const base = globalThis.location === undefined ? "" : `${location.origin}${location.pathname}`;
   // The addresses depend on the records alone; the texts also on the choice.
   const rowKey = rows
     .slice(0, MAX_LABELS)
@@ -156,10 +162,12 @@ export default function QrLabelsDialog({
   }, [urls, printing, per, tooLong]);
   // The print copy exists only while printing (its style sheet sets the
   // paper for the whole document); printPage copies it a moment later.
-  useEffect(() => {
-    if (!printing || !printRoot.current) return;
-    printPage(printRoot.current);
-    const done = setTimeout(() => setPrinting(false), 2000);
+  useSubscription(() => {
+    let done: ReturnType<typeof setTimeout> | undefined;
+    if (printing && printRoot.current) {
+      printPage(printRoot.current);
+      done = setTimeout(() => setPrinting(false), 2000);
+    }
     return () => clearTimeout(done);
   }, [printing]);
 
@@ -173,7 +181,7 @@ export default function QrLabelsDialog({
         return (
           <div key={label.id} className={`qrl-label qrl-s${place.slot}`}>
             {code && (
-              <svg className="qrl-code" viewBox={`${-QR_QUIET_ZONE} ${-QR_QUIET_ZONE} ${code.side} ${code.side}`} shapeRendering="crispEdges" aria-hidden>
+              <svg className="qrl-code" viewBox={`${-QR_QUIET_ZONE} ${-QR_QUIET_ZONE} ${code.side} ${code.side}`} {...QR_RENDERING} aria-hidden>
                 <rect x={-QR_QUIET_ZONE} y={-QR_QUIET_ZONE} width={code.side} height={code.side} fill={QR_PRINT_WHITE} />
                 <path d={code.d} fill={QR_PRINT_BLACK} />
               </svg>
@@ -251,8 +259,11 @@ export default function QrLabelsDialog({
                   <div className="print-fields display-grid gap-y-fixed-10 gap-x-fixed-14">
                     <label className="print-field display-grid gap-fixed-4 m-0 min-w-0">
                       <span>{t("Papier", "Paper")}</span>
-                      <Select value={settings.custom.paper} onChange={(e) => set("custom", { ...settings.custom, paper: e.target.value as Paper })}>
-                        {(Object.keys(PAPER_SIZE) as Paper[]).map((paper) => (
+                      <Select value={settings.custom.paper} onChange={(e) => {
+                        const paper = e.target.value;
+                        if (isPaper(paper)) set("custom", { ...settings.custom, paper });
+                      }}>
+                        {Object.keys(PAPER_SIZE).filter(isPaper).map((paper) => (
                           <option key={paper} value={paper}>
                             {paper === "a4" ? "A4" : "US Letter"}
                           </option>

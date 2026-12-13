@@ -66,7 +66,7 @@ test("migration: existing SSO subjects become identities, once", async () => {
     ["deleted:f", "", "", null],
     ["local-development", "G", "g@example.test", null],
   ];
-  const uids = users.map(() => id());
+  const uids: string[] = users.map(() => id());
   for (const [i, [subject, name, email, last]] of users.entries())
     await run("INSERT INTO users(id,subject,name,email,last_login_at) VALUES(?,?,?,?,?)", uids[i], subject, name, email, last);
   // The data step (modules/api/data-steps.ts) as on a database that just got
@@ -75,12 +75,12 @@ test("migration: existing SSO subjects become identities, once", async () => {
   await runDataSteps([IDENTITIES_STEP]);
   const mine = async () =>
     (
-      await all<Record<string, unknown>>(
+      await all<{ user_id: string; issuer: string; subject: string; email: string; last_used_at: number | string | null }>(
         `SELECT user_id,issuer,subject,email,last_used_at FROM user_identities WHERE user_id IN (${uids.map(() => "?").join(",")})`,
         ...uids,
       )
     )
-      .map((r) => ({ ...r, user_id: (uids as string[]).indexOf(String(r.user_id)), last_used_at: r.last_used_at === null ? null : Number(r.last_used_at) }))
+      .map((r) => ({ ...r, user_id: uids.indexOf(String(r.user_id)), last_used_at: r.last_used_at === null ? null : Number(r.last_used_at) }))
       .sort((x, y) => x.user_id - y.user_id);
   assert.deepEqual(await mine(), [
     { user_id: 0, issuer: "https://idp.example.test", subject: "plain", email: "a@example.test", last_used_at: 123 },
@@ -98,7 +98,7 @@ test("schema 88 on an older SQLite file: the new columns, and no identities copi
   d.exec(`CREATE TABLE users(id TEXT PRIMARY KEY,subject TEXT UNIQUE NOT NULL,name TEXT NOT NULL,email TEXT NOT NULL,last_login_at INTEGER);
     CREATE TABLE oidc_flows(id TEXT PRIMARY KEY,state TEXT,verifier TEXT,nonce TEXT,expires INTEGER);`);
   migrateIdentities(d);
-  const flows = (d.prepare("PRAGMA table_info(oidc_flows)").all() as { name: string }[]).map((c) => c.name);
+  const flows = d.prepare("PRAGMA table_info(oidc_flows)").all().map((c) => c.name);
   assert.ok(flows.includes("link_user_id") && flows.includes("link_session"));
   // A new table: the data step copies the identities (above).
   assert.equal(d.prepare("SELECT 1 FROM sqlite_master WHERE name='data_migrations'").get(), undefined);
@@ -123,7 +123,7 @@ test("first SSO sign-in: a verified matching address offers linking, nothing is 
   // Not verified by the provider: a separate account, as before.
   const unverified = await link.resolveOidcSignIn(sso("ana-unverified", "ana@example.test", false), "de");
   assert.equal(unverified.kind, "account");
-  assert.notEqual((unverified as { userId: string }).userId, ana.id);
+  assert.notEqual(unverified.userId, ana.id);
   // Verified: the existing account is offered, but nothing is attached yet.
   const offered = await link.resolveOidcSignIn(sso("ana-sub", "ANA@example.test"), "de");
   assert.deepEqual(offered, { kind: "link", candidateId: ana.id });
@@ -185,7 +185,7 @@ test("interstitial: wrong password counts as a failure, the right one links and 
   assert.equal(await ids.identityOwner(ISSUER, "ben-sub"), null);
   const proof = await link.provePendingPassword(row, { password: "ben-passwort-123" }, "203.0.113.9", "de");
   assert.deepEqual(proof, { userId: ben.id });
-  const done = await link.completePendingLink(row, (proof as { userId: string }).userId, "de");
+  const done = await link.completePendingLink(row, (proof).userId, "de");
   assert.equal(done.userId, ben.id);
   assert.equal(done.remember, true);
   assert.equal(done.returnTo, "/p/1");
@@ -311,7 +311,7 @@ test("confirming a step: password, app code, or a fresh sign-in without either",
   await step.confirmStep(sso1, { confirm: {} }, { ...ctx, sessionStart: Date.now() - 60_000 });
   await assert.rejects(step.confirmStep(sso1, { confirm: {} }, { ...ctx, sessionStart: Date.now() - 3600_000 }), /erneut an/);
   // Limits: too many wrong passwords lock the step for 15 minutes.
-  for (let i = 0; i < 7; i++) await step.confirmStep(kai.id, { confirm: { password: "falsch" } }, ctx).catch(() => {});
+  for (let i = 0; i < 7; i++) await assert.rejects(step.confirmStep(kai.id, { confirm: { password: "falsch" } }, ctx), /Passwort stimmt nicht/);
   await assert.rejects(step.confirmStep(kai.id, { confirm: { password: "kai-passwort-123" } }, ctx), /Zu viele Versuche/);
 });
 
@@ -401,7 +401,8 @@ test("merge: preview (dry run), then everything moves and the source is gone", a
   // A dry run changes nothing.
   assert.ok(await one("SELECT 1 FROM users WHERE id=?", source.id));
 
-  const result = (await command(me, { action: "admin.mergeUsers", sourceId: source.id, targetId: target })) as { source: { id: string } };
+  const result = await command(me, { action: "admin.mergeUsers", sourceId: source.id, targetId: target });
+  if (!(result instanceof Object && "source" in result && result.source instanceof Object && "id" in result.source)) assert.fail("Expected merged source");
   assert.equal(result.source.id, source.id);
   assert.equal(await one("SELECT 1 FROM users WHERE id=?", source.id), undefined);
   // No column anywhere still names the source.
@@ -446,7 +447,8 @@ test("merge: the authenticator app moves re-sealed when the target has none", as
 test("an SSO sign-in writes the address together with the provider's confirmation", async () => {
   // users-email/changed-without-resetting-email-verified
   const first = await link.resolveOidcSignIn(sso("eve-addr", "eve-addr@example.test"), "de");
-  const userId = (first as { userId: string }).userId;
+  assert.equal(first.kind, "account");
+  const userId = first.userId;
   await run("UPDATE users SET email_verified=1 WHERE id=?", userId);
   const row = async () => ({ ...(await one<{ email: string; email_verified: number }>("SELECT email,email_verified FROM users WHERE id=?", userId))! });
   await link.knownAccount(sso("eve-addr", "victim-addr@example.test", false), "de");

@@ -115,7 +115,8 @@ export type ProposeCardsInput = z.input<typeof proposeCardsInput>;
 
 // ---- the source ----
 
-type Loaded = { text: string; title: string; options: AiRunOptions };
+type Loaded = { text: string; title: string | null; options: AiRunOptions };
+type SourceResult = Omit<ProposeCardsResult, "title"> & Pick<Loaded, "title">;
 async function samePage(user: Identity, workspaceId: string, pageId: string) {
   const page = await requirePage(user, pageId);
   if (page.workspace_id !== workspaceId) throw new HttpError(404, "Seite nicht gefunden.");
@@ -135,7 +136,7 @@ async function loadSource(user: Identity, workspaceId: string, source: Flashcard
           .from(rowsTable)
           .where(and(eq(rowsTable.id, source.rowId), eq(rowsTable.page_id, page.id)))
           .limit(1);
-        if (!row || !(await rowRoleResolver(user, page))(row as never)) throw new HttpError(404, "Datensatz fehlt.");
+        if (!row || !(await rowRoleResolver(user, page))(row)) throw new HttpError(404, "Datensatz fehlt.");
       }
       // aiPageMarkdown checks the AI read access itself.
       return { text: await aiPageMarkdown(user, page, source.rowId), title: page.title, options: { workspaceId, pageId: page.id, rowId: source.rowId } };
@@ -146,12 +147,12 @@ async function loadSource(user: Identity, workspaceId: string, source: Flashcard
       return { text: source.text, title: page.title, options: { workspaceId, pageId: page.id, rowId: source.rowId } };
     }
     case "file": {
-      const [file] = (await orm
+      const [file] = await orm
         .select({ id: filesTable.id, page_id: filesTable.page_id, name: filesTable.name, deleted_at: filesTable.deleted_at })
         .from(filesTable)
         .where(eq(filesTable.id, source.fileId))
-        .limit(1)) as { id: string; page_id: string; name: string; deleted_at: string | null }[];
-      if (!file || file.deleted_at) throw new HttpError(404, "Datei nicht gefunden.");
+        .limit(1);
+      if (!file || file.deleted_at || file.page_id === null) throw new HttpError(404, "Datei nicht gefunden.");
       const page = await samePage(user, workspaceId, file.page_id).catch(() => {
         throw new HttpError(404, "Datei nicht gefunden.");
       });
@@ -195,7 +196,7 @@ async function existingFronts(user: Identity, deck: Deck) {
       .where(eq(rowsTable.page_id, deck.page.id))
       .orderBy(desc(rowsTable.position))
       .limit(5000)
-  ).filter((r) => resolve(r as never));
+  ).filter((r) => resolve(r));
   const plain = (text: string) => text.replace(/\s+/g, " ").trim();
   if ("field" in front) return rows.map((r) => plain(toPlain(cellText(JSON.parse(r.cells || "{}")[front.field])))).filter(Boolean);
   const documents = new Map<string, string>();
@@ -210,7 +211,7 @@ async function existingFronts(user: Identity, deck: Deck) {
 
 // ---- the prompt ----
 
-const LANGUAGE_NAMES: Record<TextLanguage, string> = { de: "German", en: "English", fr: "French", pl: "Polish", pt: "Portuguese", zh: "Chinese", ru: "Russian", ja: "Japanese" };
+const LANGUAGE_NAMES = { de: "German", en: "English", fr: "French", pl: "Polish", pt: "Portuguese", zh: "Chinese", ru: "Russian", ja: "Japanese" } satisfies Record<TextLanguage, string>;
 export const FLASHCARDS_SYSTEM = `You write flashcards for spaced repetition from a source text. Answer only with one JSON object {"cards": [ … ]}, no other text.
 Each card: {"type": "basic" | "cloze" | "typed" | "choice", "front": "…", "back": "…", "hint": "…" (optional, short), "choices": ["wrong 1", "wrong 2", "wrong 3"] (choice only), "tags": ["…"] (optional, at most 3), "source": "the heading or passage of the source the card is based on"}.
 Rules:
@@ -247,7 +248,8 @@ const rawCard = z.object({
   tags: z.array(z.unknown()).max(20).optional(),
   source: z.unknown().optional(),
 });
-const clip = (value: unknown, max: number) => (typeof value === "string" || typeof value === "number" ? String(value) : "").replace(/\r\n?/g, "\n").trim().slice(0, max);
+const cardText = z.union([z.string(), z.number(), z.nan(), z.literal([Infinity, -Infinity])]).transform(String).catch("");
+const clip = (value: Parameters<typeof cardText.parse>[0], max: number) => cardText.parse(value).replace(/\r\n?/g, "\n").trim().slice(0, max);
 // Folded for the duplicate check: case, accents, spaces and punctuation.
 export const frontKey = (text: string) =>
   foldChoice(toPlain(text).replace(/\{\{c\d{1,2}::([^}]*?)(?:::[^}]*)?\}\}/g, "$1"))
@@ -258,14 +260,15 @@ export const frontKey = (text: string) =>
 const YES_NO = /^(ja|nein|yes|no|oui|non|doch|stimmt|richtig|falsch|true|false|wahr)\b[.!]?$/i;
 
 // One card of the model's answer as a suggestion, or null.
-export function checkCard(raw: unknown, allowed: readonly AiCardType[]): Omit<CardSuggestion, "id" | "duplicate"> | null {
+export function checkCard(raw: Parameters<typeof rawCard.safeParse>[0], allowed: readonly AiCardType[]): Omit<CardSuggestion, "id" | "duplicate"> | null {
   const parsed = rawCard.safeParse(raw);
   if (!parsed.success) return null;
   const c = parsed.data;
   const front = clip(c.front, FLASHCARD_LIMITS.front);
   const back = clip(c.back, FLASHCARD_LIMITS.back);
   if (!front) return null;
-  let type: AiCardType = (AI_CARD_TYPES as readonly string[]).includes(String(c.type).toLowerCase()) ? (String(c.type).toLowerCase() as AiCardType) : "basic";
+  const requested = c.type?.toLowerCase();
+  let type: AiCardType = AI_CARD_TYPES.find((candidate) => candidate === requested) ?? "basic";
   const wrong = [...new Set((c.choices || c.options || []).map((o) => clip(o, 500)).filter((o) => o && foldChoice(o) !== foldChoice(back)))].slice(0, FLASHCARD_LIMITS.choices);
   if (type === "cloze" && !clozeNumbers(front).length) type = "basic";
   if (type !== "cloze" && clozeNumbers(front).length) type = "cloze";
@@ -287,15 +290,15 @@ export function checkCard(raw: unknown, allowed: readonly AiCardType[]): Omit<Ca
     type,
     front,
     back,
-    ...(hint ? { hint } : {}),
-    ...(type === "choice" ? { choices: wrong } : {}),
-    ...(tags.length ? { tags } : {}),
-    ...(source ? { source } : {}),
-    ...(type !== "cloze" && YES_NO.test(toPlain(back)) ? { yesNo: true } : {}),
+    ...(!!hint && { hint }),
+    ...(type === "choice" && { choices: wrong }),
+    ...(!!tags.length && { tags }),
+    ...(!!source && { source }),
+    ...(type !== "cloze" && YES_NO.test(toPlain(back)) && { yesNo: true }),
   };
 }
 
-export async function proposeFlashcards(user: Identity, raw: ProposeCardsInput, signal?: AbortSignal): Promise<ProposeCardsResult> {
+export async function proposeFlashcards(user: Identity, raw: ProposeCardsInput, signal?: AbortSignal): Promise<SourceResult> {
   const input = proposeCardsInput.parse(raw);
   await requireMember(user, input.workspaceId);
   const resolved = await requireAi(user, "flashcards", { workspaceId: input.workspaceId });
@@ -343,7 +346,7 @@ export async function proposeFlashcards(user: Identity, raw: ProposeCardsInput, 
       const card = checkCard(raw, input.types);
       if (!card) continue;
       const key = frontKey(card.front);
-      cards.push({ id: randomUUID(), ...card, ...(key && seen.has(key) ? { duplicate: true } : {}) });
+      cards.push({ id: randomUUID(), ...card, ...(!!key && seen.has(key) && { duplicate: true }) });
       if (key) seen.add(key);
       taken++;
     }
@@ -376,12 +379,12 @@ export const addCardsInput = z.object({
 // map or the option's name, modules/shared/study-schema.ts typeOfOption).
 function typeValue(settings: StudySettings, fields: Field[], type: AiCardType): string | undefined {
   if (!("field" in settings.type)) return undefined;
-  const field = fields.find((f) => f.id === (settings.type as { field: string }).field);
-  const map = settings.type.map;
+  const { field: fieldId, map } = settings.type;
+  const field = fields.find((f) => f.id === fieldId);
   const option = field?.options?.find((o) => typeOfOption(o, map) === type);
   if (option) return option;
   // No option for it yet: rows.import adds it by name.
-  const names: Record<CardType, string> = { basic: "Vorder-/Rückseite", cloze: "Lückentext", typed: "Antwort eintippen", choice: "Multiple Choice", occlusion: "Bildverdeckung" };
+  const names = { basic: "Vorder-/Rückseite", cloze: "Lückentext", typed: "Antwort eintippen", choice: "Multiple Choice", occlusion: "Bildverdeckung" } satisfies Record<CardType, string>;
   return type === "basic" ? undefined : names[type];
 }
 
@@ -399,14 +402,14 @@ export function cardDocument(settings: StudySettings, card: { front: string; bac
   return parts || null;
 }
 
-export async function addFlashcards(user: Identity, raw: unknown) {
+export async function addFlashcards(user: Identity, raw: Parameters<typeof addCardsInput.parse>[0]) {
   const input = addCardsInput.parse(raw);
   await requireMember(user, input.workspaceId, "editor");
   await requireAi(user, "flashcards", { workspaceId: input.workspaceId });
   let deckId = input.deckId || null;
   if (!deckId) {
     if (!input.newDeck) throw new HttpError(400, "Wähle einen Stapel.");
-    deckId = ((await registeredCommandRunner()(user, { action: "page.create", workspaceId: input.workspaceId, spaceId: input.newDeck.spaceId, kind: "database", title: input.newDeck.title, databaseKind: "flashcards" })) as { id: string }).id;
+    deckId = z.object({ id: z.string() }).parse(await registeredCommandRunner()(user, { action: "page.create", workspaceId: input.workspaceId, spaceId: input.newDeck.spaceId, kind: "database", title: input.newDeck.title, databaseKind: "flashcards" })).id;
   }
   const deck = await deckFor(user, input.workspaceId, deckId, true);
   const { settings, fields } = deck;
@@ -419,7 +422,7 @@ export async function addFlashcards(user: Identity, raw: unknown) {
   const titleId = fields[0]?.id || "title";
   const sideFields = [settings.front, settings.back].flatMap((s) => ("field" in s ? [s.field] : []));
   const rows = input.cards.map((card) => {
-    const cells: Record<string, unknown> = {};
+    const cells: Record<string, string | string[]> = {};
     if ("field" in settings.front) cells[settings.front.field] = value(settings.front.field, card.front);
     if ("field" in settings.back) cells[settings.back.field] = value(settings.back.field, card.back);
     if (inDocument && !sideFields.includes(titleId) && field(titleId)?.type === "text") cells[titleId] = toPlain(clozeFilled(card.front)).replace(/\s+/g, " ").trim().slice(0, 200);
@@ -438,7 +441,7 @@ export async function addFlashcards(user: Identity, raw: unknown) {
     return cells;
   });
   const documents = inDocument ? input.cards.map((card) => cardDocument(settings, card)) : undefined;
-  await registeredCommandRunner()(user, { action: "rows.import", pageId: deck.page.id, rows, ...(documents ? { documents } : {}), ...(input.timeZone ? { timeZone: input.timeZone } : {}) });
+  await registeredCommandRunner()(user, { action: "rows.import", pageId: deck.page.id, rows, ...(!!documents && { documents }), ...(!!input.timeZone && { timeZone: input.timeZone }) });
   await audit(user.id, "ai.cards", deck.page.id, String(rows.length));
   return { deckId: deck.page.id, title: deck.page.title, added: rows.length };
 }

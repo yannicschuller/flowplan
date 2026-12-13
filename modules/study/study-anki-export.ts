@@ -49,7 +49,7 @@ try {
 `;
 const OCCLUSION_CSS =
   "#image-occlusion-canvas { --inactive-shape-color: #ffeba2; --active-shape-color: #ff8e8e; --inactive-shape-border: 1px #212121; --active-shape-border: 1px #212121; --highlight-shape-color: #ff8e8e00; --highlight-shape-border: 1px #ff8e8e; }\n.card { font-family: arial; font-size: 20px; text-align: center; color: black; background-color: white; }";
-const MODELS: Record<AnkiModelKind, { name: string; type: 0 | 1; stock?: number; css?: string; fields: string[]; templates: { name: string; qfmt: string; afmt: string }[] }> = {
+const MODELS = {
   basic: {
     name: "Basic (Flowplan)",
     type: 0,
@@ -91,7 +91,7 @@ const MODELS: Record<AnkiModelKind, { name: string; type: 0 | 1; stock?: number;
       },
     ],
   },
-};
+} satisfies Record<AnkiModelKind, { name: string; type: 0 | 1; stock?: number; css?: string; fields: string[]; templates: { name: string; qfmt: string; afmt: string }[] }>;
 
 const SCHEMA = `
 CREATE TABLE col (id integer primary key, crt integer not null, mod integer not null, scm integer not null, ver integer not null, dty integer not null, usn integer not null, ls integer not null, conf text not null, models text not null, decks text not null, dconf text not null, tags text not null);
@@ -136,7 +136,7 @@ export function ankiFieldHtml(html: string, file: (fileId: string) => string) {
     transformTags: {
       img: (tagName, attribs): sanitize.Tag => {
         const id = FILE_ID.exec(attribs.src || "")?.[1];
-        return id ? { tagName, attribs: { src: file(id) } } : { tagName: "span", attribs: {} as Record<string, string> };
+        return id ? { tagName, attribs: { src: file(id) } } : { tagName: "span", attribs: {} };
       },
     },
   });
@@ -193,7 +193,7 @@ export async function buildAnkiPackage(deckName: string, notes: AnkiExportNote[]
       const name = deckName.replace(/::+/g, ":").trim() || "K-Note";
       // Ids are milliseconds in Anki; models and decks get their own range.
       const baseId = now - (now % 1000);
-      const decks: Record<string, unknown> = { 1: deckJson(1, "Default", now) };
+      const decks = new Map([[1, deckJson(1, "Default", now)]]);
       const deckIds = new Map<string, number>();
       const deckId = (sub?: string) => {
         const full = sub ? `${name}::${sub.split("::").map((p) => p.trim()).filter(Boolean).join("::")}` : name;
@@ -201,19 +201,18 @@ export async function buildAnkiPackage(deckName: string, notes: AnkiExportNote[]
         if (!did) {
           did = baseId + 100 + deckIds.size;
           deckIds.set(full, did);
-          decks[String(did)] = deckJson(did, full, now);
+          decks.set(did, deckJson(did, full, now));
         }
         return did;
       };
       deckId();
       const used = new Set(notes.map((n) => n.kind));
-      const models: Record<string, unknown> = {};
       const modelIds = new Map<AnkiModelKind, number>();
-      [...used].forEach((kind, i) => {
+      const models = Object.fromEntries([...used].map((kind, i) => {
         const model = MODELS[kind];
         const mid = baseId + 10 + i;
         modelIds.set(kind, mid);
-        models[String(mid)] = {
+        return [mid, {
           id: mid,
           name: model.name,
           type: model.type,
@@ -223,16 +222,16 @@ export async function buildAnkiPackage(deckName: string, notes: AnkiExportNote[]
           did: deckIds.get(name),
           tmpls: model.templates.map((t, ord) => ({ name: t.name, ord, qfmt: t.qfmt, afmt: t.afmt, did: null, bqfmt: "", bafmt: "" })),
           flds: model.fields.map((f, ord) => ({ name: f, ord, sticky: false, rtl: false, font: "Arial", size: 20, media: [] })),
-          css: model.css || CSS,
-          ...(model.stock ? { originalStockKind: model.stock } : {}),
+          css: "css" in model ? model.css : CSS,
+          ...("stock" in model && { originalStockKind: model.stock }),
           latexPre: "\\documentclass[12pt]{article}\n\\special{papersize=3in,5in}\n\\usepackage[utf8]{inputenc}\n\\usepackage{amssymb,amsmath}\n\\pagestyle{empty}\n\\setlength{\\parindent}{0in}\n\\begin{document}\n",
           latexPost: "\\end{document}",
           latexsvg: false,
           req: model.type === 1 ? [[0, "any", [0]]] : model.templates.map((_, ord) => [ord, "any", [ord === 1 ? 1 : 0]]),
           tags: [],
           vers: [],
-        };
-      });
+        }];
+      }));
       const conf = { activeDecks: [1], curDeck: deckIds.get(name), newSpread: 0, collapseTime: 1200, timeLim: 0, estTimes: true, dueCounts: true, curModel: null, nextPos: notes.length + 1, sortType: "noteFld", sortBackwards: false, addToCur: true };
       const insertNote = db.prepare("INSERT INTO notes(id,guid,mid,mod,usn,tags,flds,sfld,csum,flags,data) VALUES(?,?,?,?,?,?,?,?,?,0,'')");
       const insertCard = db.prepare("INSERT INTO cards(id,nid,did,ord,mod,usn,type,queue,due,ivl,factor,reps,lapses,left,odue,odid,flags,data) VALUES(?,?,?,?,?,-1,0,0,?,0,0,0,0,0,0,0,0,'')");
@@ -247,7 +246,7 @@ export async function buildAnkiPackage(deckName: string, notes: AnkiExportNote[]
         for (const ord of [...new Set(note.ords)].sort((a, b) => a - b)) insertCard.run(++cardId, nid, did, ord, seconds, i + 1);
       });
       db.exec("COMMIT");
-      db.prepare("INSERT INTO col VALUES(1,?,?,?,11,0,0,0,?,?,?,?,'{}')").run(Math.floor((now - (now % 86_400_000)) / 1000), now, now, JSON.stringify(conf), JSON.stringify(models), JSON.stringify(decks), JSON.stringify(DCONF));
+      db.prepare("INSERT INTO col VALUES(1,?,?,?,11,0,0,0,?,?,?,?,'{}')").run(Math.floor((now - (now % 86_400_000)) / 1000), now, now, JSON.stringify(conf), JSON.stringify(models), JSON.stringify(Object.fromEntries(decks)), JSON.stringify(DCONF));
     } finally {
       db.close();
     }

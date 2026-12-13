@@ -228,7 +228,7 @@ async function staysOf(callId: string) {
 export type AttendanceView = { callId: string; startedAt: number; endedAt: number | null; people: StayView[] };
 // The attendance of a meeting's calls, newest first: its organiser and who
 // may edit it only.
-export async function meetingAttendance(user: Identity, meetingId: unknown, now = Date.now()): Promise<AttendanceView[]> {
+export async function meetingAttendance(user: Identity, meetingId: string | null, now = Date.now()): Promise<AttendanceView[]> {
   const { requireMeeting } = await import("./meeting-read");
   const { m } = await requireMeeting(user, z.uuid().parse(meetingId), true);
   const calls = await orm
@@ -256,7 +256,7 @@ export type CallLogEntry = {
 };
 export const callLogInput = z.object({ workspaceId: z.uuid(), channelId: z.uuid().optional() });
 // The calls of conversations this person was in or was rung for, newest first.
-export async function callLog(user: Identity, input: unknown, now = Date.now()): Promise<{ entries: CallLogEntry[]; missed: number }> {
+export async function callLog(user: Identity, input: { workspaceId: string | null; channelId?: string | null }, now = Date.now()): Promise<{ entries: CallLogEntry[]; missed: number }> {
   const b = callLogInput.parse(input);
   const h = callHistoryTable;
   const rows = await orm

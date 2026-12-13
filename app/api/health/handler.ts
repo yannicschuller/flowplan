@@ -78,17 +78,15 @@ export async function GET(request: Request) {
         ? {
             pending: mirror.pending,
             retrying: mirror.failing,
-            ...(cache
-              ? {
-                  localCache: {
-                    limitBytes: cache.limitBytes,
-                    bytes: cache.bytes,
-                    files: cache.files,
-                    onlyInBucketFiles: cache.onlyInBucketFiles,
-                    onlyInBucketBytes: cache.onlyInBucketBytes,
-                  },
-                }
-              : {}),
+            ...(!!cache && {
+              localCache: {
+                limitBytes: cache.limitBytes,
+                bytes: cache.bytes,
+                files: cache.files,
+                onlyInBucketFiles: cache.onlyInBucketFiles,
+                onlyInBucketBytes: cache.onlyInBucketBytes,
+              },
+            }),
           }
         : "off",
       uptimeSeconds: Math.round(process.uptime()),

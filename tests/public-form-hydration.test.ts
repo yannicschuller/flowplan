@@ -10,10 +10,17 @@ import type { Field } from "../modules/shared/types";
 
 const win = new Window({ url: "https://forms.example.test/" });
 win.document.documentElement.lang = "en";
-Object.assign(globalThis, {
+for (const [key, value] of Object.entries({
   window: win, document: win.document, HTMLElement: win.HTMLElement, HTMLInputElement: win.HTMLInputElement,
   MutationObserver: win.MutationObserver, IS_REACT_ACT_ENVIRONMENT: true,
-});
+})) {
+  const original = Object.getOwnPropertyDescriptor(globalThis, key);
+  Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+  after(() => {
+    if (original) Object.defineProperty(globalThis, key, original);
+    else Reflect.deleteProperty(globalThis, key);
+  });
+}
 after(() => win.happyDOM.close());
 const { hydrateRoot } = await import("react-dom/client");
 // The cell editor also imports the view fallback's stylesheet.
@@ -91,7 +98,7 @@ test("ticket keeps the draft until a new customer reply appears in the response"
   assert.equal(input.disabled, false);
   await act(async () => {
     Object.getOwnPropertyDescriptor(win.HTMLTextAreaElement.prototype, "value")!.set!.call(input, "Hello");
-    input.dispatchEvent(new win.Event("input", { bubbles: true }) as unknown as Event);
+    input.dispatchEvent(new window.Event("input", { bubbles: true }));
   });
   const send = host.querySelector("button")!;
   assert.equal(send.disabled, false);

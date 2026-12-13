@@ -3,6 +3,7 @@ import { DatabaseSync } from "node:sqlite";
 import { randomBytes, randomUUID, createHash } from "node:crypto";
 import { join } from "node:path";
 import { switchOn } from "./workspace-modules";
+import { createdResult } from "../helpers/created-result";
 
 // The call's own view and controls (calls package, B1; modules/calls/ui/
 // call-stage.tsx, call-view-controls.tsx): two people in a call with
@@ -73,7 +74,12 @@ async function colleague(browser: Browser, page: Page, workspaceId: string, data
 }
 
 // Focus nowhere: Space then belongs to the call (not to a button).
-const blur = (p: Page) => p.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+const blur = (p: Page) => p.evaluate(() => {
+  const active: (Element & { blur?(): void }) | null = document.activeElement;
+  if (active === null) return;
+  if (active.blur === undefined) throw new TypeError("Active element cannot blur");
+  return active.blur();
+});
 
 test("views, pin, spotlight, full view, audio only, push to talk and pointers in a call", async ({ page, browser }, info) => {
   test.skip(info.project.name !== "desktop", "The same call screen on phones (screenshots cover them).");
@@ -87,7 +93,7 @@ test("views, pin, spotlight, full view, audio only, push to talk and pointers in
   restore = await switchOn(page.request, boot.workspace.id, ["calls"]);
   const r = await page.request.post("/api/command", { data: { action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title: `Anruf ${randomUUID().slice(0, 8)}`, kind: "whiteboard" }, headers: { origin } });
   expect(r.ok(), await r.text()).toBe(true);
-  const board = (await r.json()) as { id: string };
+  const board = createdResult(await r.json());
   const { context, uid } = await colleague(browser, page, boot.workspace.id, dataDir);
   const other = await context.newPage();
   for (const p of [page, other]) p.on("pageerror", (e) => errors.push(e.message));

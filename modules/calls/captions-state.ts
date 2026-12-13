@@ -2,6 +2,7 @@
 // can run here at all. Moved out of modules/calls/captions.ts so the
 // call's view (modules/calls/call-features.ts) can read them without
 // importing the caption pipeline.
+import { z } from "zod";
 import { eq } from "drizzle-orm";
 import { orm } from "@/modules/platform/orm";
 import { chatChannelsTable } from "@/modules/platform/db-schema/chat-channels";
@@ -13,11 +14,15 @@ import type { CaptionsState } from "@/modules/document-model/call-view";
 import type { CallRow } from "@/modules/calls/call-row-types";
 
 type Stored = { by: string; byId: string | null; at: number };
+const captionState = z.object({
+  by: z.string(),
+  byId: z.string().nullable().catch(null),
+  at: z.custom<number>((n) => z.util.getParsedType(n) === "number"),
+});
 export function stored(row: Pick<CallRow, "captions">): Stored | null {
   if (!row.captions) return null;
   try {
-    const c = JSON.parse(row.captions) as Partial<Stored>;
-    return typeof c.by === "string" && typeof c.at === "number" ? { by: c.by, byId: typeof c.byId === "string" ? c.byId : null, at: c.at } : null;
+    return captionState.parse(JSON.parse(row.captions));
   } catch {
     return null;
   }
@@ -33,13 +38,13 @@ export async function localCaptioner() {
   const transcriber = callTranscriber((await instanceSettings()).callTranscription);
   return transcriber?.kind === "local" ? transcriber : null;
 }
-// A page's space (read as the Page field isEncryptedPage takes).
-const pageSpace = async (id: string) => (await orm.select({ space_id: pagesTable.space_id }).from(pagesTable).where(eq(pagesTable.id, id)).limit(1))[0] as { space_id: string } | undefined;
+// A missing page has no space to check.
+const pageSpace = async (id: string) => (await orm.select({ space_id: pagesTable.space_id }).from(pagesTable).where(eq(pagesTable.id, id)).limit(1))[0]?.space_id;
 // Whether the context is in an end-to-end encrypted space.
 async function encryptedContext(row: CallRow) {
-  const { isEncryptedPage, encryptedSpace } = await import("@/modules/auth/e2ee-server");
+  const { encryptedSpace } = await import("@/modules/auth/e2ee-server");
   const context = contextOf(row);
-  if (context.kind === "page") return await isEncryptedPage(await pageSpace(context.id));
+  if (context.kind === "page") return !!(await encryptedSpace(await pageSpace(context.id)));
   if (context.kind === "channel" || context.kind === "direct") {
     const [channel] = await orm.select({ space_id: chatChannelsTable.space_id }).from(chatChannelsTable).where(eq(chatChannelsTable.id, context.id)).limit(1);
     return !!(await encryptedSpace(channel?.space_id));
@@ -47,7 +52,7 @@ async function encryptedContext(row: CallRow) {
   if (context.kind === "meeting") {
     const [m] = await orm.select({ space_id: schedMeetingsTable.space_id, page_id: schedMeetingsTable.page_id }).from(schedMeetingsTable).where(eq(schedMeetingsTable.id, context.id)).limit(1);
     if (await encryptedSpace(m?.space_id)) return true;
-    return m?.page_id ? await isEncryptedPage(await pageSpace(m.page_id)) : false;
+    return m?.page_id ? !!(await encryptedSpace(await pageSpace(m.page_id))) : false;
   }
   return true;
 }

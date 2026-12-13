@@ -34,6 +34,7 @@ const REFETCH_AFTER = 60_000;
 const tree = new Map<string, Info>();
 const fetched = new Map<string, { info: Info | null; at: number }>();
 const queued = new Set<string>();
+let generation = 0;
 let mode: "app" | "share" = "app";
 let treeSignature = "";
 let timer: ReturnType<typeof setTimeout> | null = null;
@@ -51,7 +52,13 @@ export function setLinkTargetPages(pages: readonly TargetPage[], source: "app" |
   const signature = source + live.map((p) => `${p.id}${p.kind}${p.icon}`).join("|");
   if (signature === treeSignature) return;
   treeSignature = signature;
-  if (source !== mode) fetched.clear();
+  if (source !== mode) {
+    generation++;
+    fetched.clear();
+    queued.clear();
+    if (timer) clearTimeout(timer);
+    timer = null;
+  }
   mode = source;
   tree.clear();
   for (const p of live) tree.set(p.id, { icon: p.icon || "", kind: p.kind });
@@ -60,16 +67,18 @@ export function setLinkTargetPages(pages: readonly TargetPage[], source: "app" |
 
 async function load() {
   timer = null;
+  const batch = generation;
   const keys = [...queued].slice(0, 100);
   keys.forEach((key) => queued.delete(key));
   if (!keys.length) return;
-  let targets: Record<string, Info> = {};
+  let targets: Record<string, Info>;
   try {
     const response = await fetch(`/api/link-targets?ids=${encodeURIComponent(keys.join(","))}`, { cache: "no-store" });
-    if (response.ok) targets = ((await response.json()) as { targets?: Record<string, Info> }).targets || {};
+    targets = response.ok ? (await response.json()).targets || {} : {};
   } catch {
-    // Offline: unknown for now, asked again later.
+    targets = {};
   }
+  if (batch !== generation) return;
   const now = Date.now();
   for (const key of keys) fetched.set(key, { info: targets[key] || null, at: now });
   if (queued.size) timer = setTimeout(load, 50);
@@ -125,7 +134,7 @@ if (typeof window !== "undefined")
 
 export function subscribeLinkTargets(listener: () => void) {
   listeners.add(listener);
-  return () => void listeners.delete(listener);
+  return () => { listeners.delete(listener); };
 }
 export function useLinkTargetsVersion() {
   return useSyncExternalStore(
@@ -167,7 +176,7 @@ export function MentionLink({ href, className = "", ...rest }: AnchorHTMLAttribu
 }
 
 // The icon as a DOM element (editor widgets, read-only HTML).
-const roots = new WeakMap<HTMLElement, Root>();
+const roots = new WeakMap<Node, Root>();
 export function linkIconElement(name: string, doc: Document = document): HTMLElement {
   const span = doc.createElement("span");
   span.className = "page-link-icon";
@@ -195,9 +204,9 @@ export function linkIconElement(name: string, doc: Document = document): HTMLEle
   return span;
 }
 export function destroyLinkIcon(element: Node) {
-  const root = roots.get(element as HTMLElement);
+  const root = roots.get(element);
   if (!root) return;
-  roots.delete(element as HTMLElement);
+  roots.delete(element);
   // Not while React may be rendering.
   setTimeout(() => root.unmount());
 }

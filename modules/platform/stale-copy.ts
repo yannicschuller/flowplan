@@ -47,7 +47,7 @@ export const RETURN_GAP = 10 * 60_000;
 let pageBuild: string | null | undefined;
 // Called with every answer of the server the app reads (modules/ui/ui/ui.tsx).
 export function noticeBuild(headers: { get(name: string): string | null }) {
-  if (typeof document === "undefined") return;
+  if (globalThis.document === undefined) return;
   if (pageBuild === undefined) pageBuild = document.querySelector<HTMLMetaElement>(`meta[name="${BUILD_META}"]`)?.content || null;
   const live = headers.get(BUILD_HEADER);
   if (live && pageBuild && live !== pageBuild) window.dispatchEvent(new Event(STALE_BUILD_EVENT));

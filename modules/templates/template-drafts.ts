@@ -48,12 +48,20 @@ import { MAX_TEMPLATE_PAYLOAD, spaceRefsMessage, templateManageRefusal, TEMPLATE
 import type { Identity, Page } from "@/modules/shared/types";
 
 const uuid = z.string().uuid();
+type DraftCommand = {
+  workspaceId?: unknown;
+  templateId?: unknown;
+  version?: unknown;
+  spaceId?: unknown;
+  pageId?: unknown;
+  spaceMeta?: unknown;
+};
 // The kinds a template's content can be edited of: those template.save makes.
 const EDITABLE_KINDS = new Set(["document", "database", "notebook"]);
 
 // The template whose content this person may change: one they manage, not
 // one in the trash.
-export async function requireEditableTemplate(user: Identity, workspaceId: string, templateId: unknown, version?: unknown) {
+export async function requireEditableTemplate(user: Identity, workspaceId: string, templateId: DraftCommand["templateId"], version?: DraftCommand["version"]) {
   const template = await requireTemplate(user, templateId, workspaceId, true);
   const role = await requireMember(user, workspaceId, "editor");
   const refusal = templateManageRefusal(user, role, template, workspaceId);
@@ -70,7 +78,7 @@ export async function requireEditableTemplate(user: Identity, workspaceId: strin
 // template, a new one or the one this person opened before. `spaceId` is
 // where a template of the whole workspace opens (one the person may write
 // in); a space's template opens in its space.
-export async function openTemplateDraft(user: Identity, input: Record<string, unknown>) {
+export async function openTemplateDraft(user: Identity, input: DraftCommand) {
   const workspaceId = uuid.parse(input.workspaceId);
   const template = await requireEditableTemplate(user, workspaceId, input.templateId, input.version);
   // Raw: read as a Page.
@@ -106,7 +114,7 @@ async function ownDraft(user: Identity, pageId: string) {
 
 
 // "template.draft.discard": { pageId } – the draft and its files, for good.
-export async function discardTemplateDraft(user: Identity, input: Record<string, unknown>) {
+export async function discardTemplateDraft(user: Identity, input: DraftCommand) {
   const page = await ownDraft(user, uuid.parse(input.pageId));
   await purgeTemplateDraft(page);
   return { ok: true };
@@ -124,7 +132,7 @@ export async function replaceTemplateContent(
   template: PageTemplate,
   page: Page,
   payload: string,
-  input: Record<string, unknown>,
+  input: DraftCommand,
 ) {
   if (page.workspace_id !== template.workspace_id)
     throw new HttpError(400, "Vorlage muss im Arbeitsbereich liegen.");
@@ -158,11 +166,11 @@ export type TemplateDraftInfo = { id: string; name: string; version: number; del
 export async function templateDraftInfo(user: Identity, page: Page): Promise<TemplateDraftInfo | null> {
   if (!page.template_draft || page.created_by !== user.id) return null;
   // The old row type: a template always has a name.
-  const [template] = (await orm
-    .select({ id: templatesTable.id, name: templatesTable.name, version: templatesTable.version, deleted_at: templatesTable.deleted_at, space_id: templatesTable.space_id })
+  const [template] = await orm
+    .select({ id: templatesTable.id, name: sql<TemplateDraftInfo["name"]>`${templatesTable.name}`, version: templatesTable.version, deleted_at: templatesTable.deleted_at, space_id: templatesTable.space_id })
     .from(templatesTable)
     .where(eq(templatesTable.id, page.template_draft))
-    .limit(1)) as { id: string; name: string; version: number; deleted_at: string | null; space_id: string | null }[];
+    .limit(1);
   return template ? { id: template.id, name: template.name, version: template.version, deleted: !!template.deleted_at, workspaceWide: !template.space_id } : null;
 }
 

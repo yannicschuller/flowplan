@@ -3,6 +3,8 @@
 // remove_whiteboard_items – saved like the board's own saving, with its
 // rights and limits.
 import { test } from "node:test";
+import { z } from "zod";
+import { mcpClient, mcpJson, type McpArguments } from "./helpers/mcp-response";
 import assert from "node:assert/strict";
 import { createHash, randomBytes } from "node:crypto";
 import { mkdtempSync } from "node:fs";
@@ -19,6 +21,7 @@ const { identityFromApiToken } = await import("../modules/auth/api-tokens");
 const { handleMcpMessage, mcpToolNames } = await import("../modules/mcp/mcp");
 const { whiteboardSnapshotItems } = await import("../modules/whiteboards/whiteboard");
 import type { Identity, Page } from "../modules/shared/types";
+import { tokenResult } from "./helpers/token-result";
 import type { WhiteboardItem } from "../modules/whiteboards/whiteboard-model";
 const { enterContentLocale } = await import("../modules/platform/content-locale");
 // German texts expected: content outside of a request in German, not in the default language.
@@ -32,19 +35,13 @@ async function person(name: string) {
   return (await identityFromToken(token))!;
 }
 async function tokenFor(user: Identity, scope: "read" | "write") {
-  const { token } = (await command(user, { action: "token.create", name: `MCP ${scope}`, scope })) as { token: string };
+  const { token } = tokenResult(await command(user, { action: "token.create", name: `MCP ${scope}`, scope }));
   return (await identityFromApiToken(`Bearer ${token}`))!;
 }
-let seq = 0;
-async function call(user: Identity, name: string, args: Record<string, unknown>) {
-  const answer = (await handleMcpMessage(user, { jsonrpc: "2.0", id: ++seq, method: "tools/call", params: { name, arguments: args } })) as unknown as {
-    result: { content: { text: string }[]; isError?: boolean };
-  };
-  return { error: !!answer.result.isError, text: answer.result.content[0].text };
-}
-const ok = async (user: Identity, name: string, args: Record<string, unknown>) => {
+const { call } = mcpClient(handleMcpMessage);
+const ok = async (user: Identity, name: string, args: McpArguments) => {
   const answer = await call(user, name, args);
-  assert.equal(answer.error, false, answer.text);
+  assert.equal(answer.error, false);
   return JSON.parse(answer.text);
 };
 const items = async (pageId: string) => await whiteboardSnapshotItems((await one<Page>("SELECT * FROM pages WHERE id=?", pageId))!);
@@ -78,11 +75,11 @@ test("create_page makes a board from Mermaid through the diagram import", async 
   });
   assert.equal(created.kind, "whiteboard");
   const board = await items(created.id);
-  const shapes = board.filter((i) => i.type === "shape");
+  const diagramNodes = board.filter((i) => i.type === "shape");
   const connectors = board.filter((i) => i.type === "connector");
-  assert.deepEqual(shapes.map((s) => s.text).sort(), ["Antrag", "Freigabe", "Prüfen"]);
+  assert.deepEqual(diagramNodes.map((s) => s.text).sort(), ["Antrag", "Freigabe", "Prüfen"]);
   assert.equal(connectors.length, 3);
-  const byText = new Map(shapes.map((s) => [s.text, s.id]));
+  const byText = new Map(diagramNodes.map((s) => [s.text, s.id]));
   assert.ok(connectors.some((c) => c.from?.id === byText.get("Prüfen") && c.to?.id === byText.get("Freigabe") && c.text === "ja"));
   // The summary for search and previews, and a version once changed.
   assert.match((await one<{ html: string }>("SELECT html FROM documents WHERE page_id=?", created.id))!.html, /Freigabe/);
@@ -142,10 +139,10 @@ test("add, read, update and remove elements like the board's own saving", async 
   const sticky = byId.get(ids.a)!;
   assert.equal(sticky.fill, "#fcc2d7");
   assert.equal(sticky.author, ben.id);
-  const shape = byId.get(ids.b)!;
-  assert.equal(shape.shape, "ellipse");
-  assert.equal(shape.fill, "#123456");
-  assert.deepEqual(shape.ownColors, ["#123456"]);
+  const targetEllipse = byId.get(ids.b)!;
+  assert.equal(targetEllipse.shape, "ellipse");
+  assert.equal(targetEllipse.fill, "#123456");
+  assert.deepEqual(targetEllipse.ownColors, ["#123456"]);
   const connector = board.find((i) => i.type === "connector")!;
   assert.deepEqual([connector.from?.id, connector.to?.id, connector.startArrow, connector.endArrow, connector.text], [ids.a, ids.b, true, true, "hängt ab"]);
   const frame = board.find((i) => i.type === "frame")!;
@@ -157,10 +154,18 @@ test("add, read, update and remove elements like the board's own saving", async 
   assert.ok(text.x >= 900);
 
   // read_whiteboard: ids, types, places, texts, connections, frames.
-  const read = await ok(benRead, "read_whiteboard", { pageId });
+  const read = mcpJson(await call(benRead, "read_whiteboard", { pageId }), z.object({
+    count: z.number(),
+    contentNote: z.string(),
+    items: z.array(z.object({
+      id: z.string(), type: z.string(), text: z.string().optional(), frame: z.string().optional(),
+      from: z.object({ id: z.string().optional(), x: z.number(), y: z.number() }).optional(),
+      arrow: z.enum(["start", "end", "both", "none"]).optional(),
+    })),
+  }));
   assert.equal(read.count, 6);
   assert.ok(read.contentNote);
-  const listed = new Map((read.items as { id: string }[]).map((i) => [i.id, i as Record<string, unknown>]));
+  const listed = new Map(read.items.map((i) => [i.id, i]));
   assert.deepEqual(
     { type: listed.get(ids.a)!.type, text: listed.get(ids.a)!.text, frame: listed.get(ids.a)!.frame },
     { type: "sticky", text: "Erste **Notiz**", frame: frame.id },
@@ -201,7 +206,7 @@ async function lock(pageId: string, itemId: string) {
   const row = (await one<{ state: Uint8Array }>("SELECT state FROM whiteboards WHERE page_id=?", pageId))!;
   const doc = new Y.Doc();
   Y.applyUpdate(doc, row.state);
-  (doc.getMap("items").get(itemId) as InstanceType<typeof Y.Map>).set("locked", true);
+  doc.getMap<InstanceType<typeof Y.Map>>("items").get(itemId)!.set("locked", true);
   await run("UPDATE whiteboards SET state=? WHERE page_id=?", Y.encodeStateAsUpdate(doc), pageId);
   doc.destroy();
 }
@@ -212,8 +217,8 @@ test("Mermaid onto an existing board goes right of its content", async () => {
   const added = await ok(benWrite, "add_whiteboard_items", { pageId, mermaid: "graph TD\n  X --> Y" });
   assert.equal(added.added, 3);
   const board: WhiteboardItem[] = await items(pageId);
-  const shapes = board.filter((i) => i.type === "shape");
-  assert.ok(shapes.every((s) => s.x >= 200));
+  const diagramNodes = board.filter((i) => i.type === "shape");
+  assert.ok(diagramNodes.every((s) => s.x >= 200));
   assert.equal((await call(benWrite, "add_whiteboard_items", { pageId, mermaid: "graph TD\n A-->B", items: [{ type: "sticky" }] })).error, true);
 });
 

@@ -236,7 +236,7 @@ async function recordOne(browser: Browser, demo: Demo, o: RecordOptions) {
       serverNow: o.serverNow,
       command: o.command,
       fixture: async ({ kind = "document", title, html, parentId }) => {
-        const { id } = await o.command({ action: "page.create", workspaceId: o.ids.workspaceId, spaceId: o.ids.spaceId, kind, title, ...(parentId ? { parentId } : {}) });
+        const { id } = await o.command({ action: "page.create", workspaceId: o.ids.workspaceId, spaceId: o.ids.spaceId, kind, title, ...(!!parentId && { parentId }) });
         created.push(id);
         if (html) await ctx.setHtml(id, html);
         return id;

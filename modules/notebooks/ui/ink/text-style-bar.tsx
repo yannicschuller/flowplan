@@ -9,7 +9,7 @@
 // Where boxes differ, a control shows "—" (mixed) and applies to all of
 // them. Every control is one undo step; a slider or number run is one too
 // (the `merge` key of `onChange`).
-import { useCallback, useId, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useId, useRef, useState } from "react";
 import { Check, Minus, Plus, TextAlignCenter, TextAlignLeft, TextAlignRight, TextB, TextItalic, TextUnderline } from "@phosphor-icons/react";
 import { useLocale, useT } from "@/modules/i18n/ui/i18n";
 import { INK_FONTS, INK_FONT_NAMES, inkFontFamily, type InkFont } from "@/modules/shared/ink/fonts";
@@ -18,36 +18,36 @@ import { LINE_HEIGHTS, TEXT_ALIGNS, type SharedTextLook, type TextAlign, type Te
 import { InkPopover } from "./ink-style-picker";
 import { MenuAvoid } from "./menu-placement";
 import { ColorPicker } from "./color-picker";
-import { InkSlider, SectionHead, Segmented } from "./panel-parts";
+import { InkSlider, SectionHead, Segmented, swatchStyle } from "./panel-parts";
 
 export const MIXED = "—";
 type T = ReturnType<typeof useT>;
 
-export const alignNames = (t: T): Record<TextAlign, string> => ({
+export const alignNames = (t: T) => ({
   left: t("Links ausrichten", "Align left"),
   center: t("Mitte", "Centre||alignment"),
   right: t("Rechts ausrichten", "Align right"),
-});
-export const ALIGN_ICONS: Record<TextAlign, typeof TextAlignLeft> = {
+} satisfies Record<TextAlign, string>);
+export const ALIGN_ICONS = {
   left: TextAlignLeft,
   center: TextAlignCenter,
   right: TextAlignRight,
-};
-export const fontKinds = (t: T): Record<InkFont, string> => ({
+} satisfies Record<TextAlign, typeof TextAlignLeft>;
+export const fontKinds = (t: T) => ({
   sans: t("Serifenlos", "Sans serif"),
   serif: t("Serif", "Serif"),
   mono: t("Monospace", "Monospace"),
   caveat: t("Handschrift", "Handwriting"),
   patrick: t("Handschrift", "Handwriting"),
-});
+} satisfies Record<InkFont, string>);
 
 // The six faces, each in itself (radio buttons; none chosen when mixed).
 export function FontList({ value, onChange, labelledBy }: { value: InkFont | undefined | null; onChange: (font: InkFont | undefined) => void; labelledBy?: string }) {
   const t = useT();
   const kinds = fontKinds(t);
   return (
-    <div className="ink-panel-fonts [display:grid] gap-fixed-4" role="radiogroup" aria-labelledby={labelledBy} aria-label={labelledBy ? undefined : t("Schrift", "Font")}>
-      {([undefined, ...INK_FONTS] as (InkFont | undefined)[]).map((font) => {
+    <div className="ink-panel-fonts display-grid gap-fixed-4" role="radiogroup" aria-labelledby={labelledBy} aria-label={labelledBy ? undefined : t("Schrift", "Font")}>
+      {[undefined, ...INK_FONTS].map((font) => {
         const on = value !== null && (value || undefined) === font;
         return (
           <button key={font || "default"} type="button" role="radio" aria-checked={on} className={on ? "active" : ""} onClick={() => onChange(font)}>
@@ -234,7 +234,7 @@ function ColorControls({
             key={c}
             type="button"
             className={`ink-swatch${value === c ? " active" : ""}`}
-            style={{ "--swatch": c } as React.CSSProperties}
+            style={swatchStyle(c)}
             aria-label={t(`Farbe ${c}`, `Colour ${c}`)}
             aria-pressed={value === c}
             onClick={() => onChange(c)}
@@ -279,7 +279,7 @@ export function TextStyleBar({
           </span>
         }
       >
-        <div className="ink-text-menu [display:grid] gap-fixed-10">
+        <div className="ink-text-menu display-grid gap-fixed-10">
           <SectionHead id={fontId} label={t("Schrift", "Font")} value={look.font === null ? MIXED : undefined} />
           <FontList value={look.font} onChange={(font) => onChange({ font })} labelledBy={fontId} />
         </div>
@@ -295,20 +295,20 @@ export function TextStyleBar({
           </span>
         }
       >
-        <div className="ink-text-menu [display:grid] gap-fixed-10">
+        <div className="ink-text-menu display-grid gap-fixed-10">
           <SectionHead id={sizeId} label={t("Schriftgröße", "Text size")} value={look.size === null ? MIXED : `${sizeShown} pt`} />
           <SizeControls value={look.size} onChange={(size, merge) => onChange({ size }, merge)} />
         </div>
       </InkPopover>
-      <span className="ink-text-sep shrink-0 w-fixed-1 h-fixed-20 m-[0_theme(--spacing-fixed-3)] [background:#ffffff2e]" aria-hidden="true" />
+      <span className="ink-text-sep shrink-0 w-fixed-1 h-fixed-20 m-[0_theme(--spacing-fixed-3)] [background:theme(--color-ink-toolbar-divider)]" aria-hidden="true" />
       <LookToggles look={look} onChange={onChange} />
-      <span className="ink-text-sep shrink-0 w-fixed-1 h-fixed-20 m-[0_theme(--spacing-fixed-3)] [background:#ffffff2e]" aria-hidden="true" />
+      <span className="ink-text-sep shrink-0 w-fixed-1 h-fixed-20 m-[0_theme(--spacing-fixed-3)] [background:theme(--color-ink-toolbar-divider)]" aria-hidden="true" />
       <InkPopover
         label={t("Ausrichtung und Zeilenabstand", "Alignment and line spacing")}
         className="ink-text-align"
         button={AlignIcon ? <AlignIcon size={17} /> : <span className="ink-text-mixed [font-size:var(--text-base)] [font-weight:600]">{MIXED}</span>}
       >
-        <div className="ink-text-menu [display:grid] gap-fixed-10">
+        <div className="ink-text-menu display-grid gap-fixed-10">
           <SectionHead id={alignId} label={t("Ausrichtung", "Alignment")} value={look.align === null ? MIXED : undefined} />
           <AlignControls look={look} onChange={onChange} />
         </div>
@@ -318,7 +318,7 @@ export function TextStyleBar({
           label={t("Farbe", "Colour")}
           title={`${t("Farbe", "Colour")}: ${look.color ? look.color.toUpperCase() : MIXED}`}
           className="ink-selection-style"
-          button={<span className="ink-selection-dot block w-fixed-18 h-fixed-18 rounded-[50%] [background:var(--swatch)] [box-shadow:0_0_0_theme(--spacing-fixed-2)_#ecebf1]" style={{ "--swatch": look.color || "#868e96" } as React.CSSProperties} />}
+          button={<span className="ink-selection-dot block w-fixed-18 h-fixed-18 rounded-[50%] [background:var(--swatch)] [box-shadow:theme(--ink-swatch-ring-shadow)]" style={swatchStyle(look.color || "#868e96")} />}
         >
           <ColorControls value={look.color} recent={color.recent} onChange={(c, merge) => onChange({ color: c }, merge)} onRemember={color.onRemember} />
         </InkPopover>
@@ -347,11 +347,12 @@ export function FloatingTextBar({
   const frame = useRef(0);
   // Its menus (size, face, …) open where they leave the text in view.
   const avoid = useCallback(() => anchor.current?.getBoundingClientRect() ?? null, [anchor]);
-  useLayoutEffect(() => {
-    const el = barRef.current;
+  const attachBar = (el: HTMLDivElement | null) => {
+    barRef.current = el;
     const field = anchor.current;
     const layer = el?.parentElement;
-    if (!el || !field || !layer) return;
+    if (!el) return;
+    if (!field || !layer) return () => { barRef.current = null; };
     const measure = () => {
       const box = layer.getBoundingClientRect();
       const at = field.getBoundingClientRect();
@@ -364,17 +365,18 @@ export function FloatingTextBar({
       setPlace((now) => (now && Math.abs(now.left - left) < 0.5 && Math.abs(now.top - top) < 0.5 ? now : { left, top }));
     };
     measure();
-    const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(() => (cancelAnimationFrame(frame.current), (frame.current = requestAnimationFrame(measure)))) : null;
+    const ro = globalThis.ResizeObserver !== undefined ? new ResizeObserver(() => (cancelAnimationFrame(frame.current), (frame.current = requestAnimationFrame(measure)))) : null;
     ro?.observe(field);
     ro?.observe(el);
     return () => {
+      barRef.current = null;
       ro?.disconnect();
       cancelAnimationFrame(frame.current);
     };
-  });
+  };
   return (
     <div
-      ref={barRef}
+      ref={attachBar}
       className="ink-ui ink-selection-bar ink-text-float"
       role="toolbar"
       aria-label={label}

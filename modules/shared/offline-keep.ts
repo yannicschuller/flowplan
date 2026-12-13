@@ -55,7 +55,7 @@ export function toggleKeep(
   { keep = [], released = [] }: { keep?: KeepItem[]; released?: KeepItem[] },
   item: KeepItem,
   on: boolean,
-): { keep: KeepItem[]; released: KeepItem[] } {
+) {
   const clean = { kind: item.kind, id: item.id };
   const without = keep.filter((k) => !sameItem(k, item));
   if (on) return { keep: [...without, clean], released: released.filter((k) => !sameItem(k, item)) };
@@ -122,7 +122,7 @@ export function planTrim(entries: Iterable<BudgetEntry>, budget: number): string
 // Room for one more entry of `size` bytes: it fits as it is, or – for a
 // kept entry – once entries outside kept items are dropped (they come back
 // when opened). Nothing is dropped when even that would not be enough.
-export function planRoom({ entries, used, budget, size, kept }: { entries: Iterable<BudgetEntry>; used: number; budget: number; size: number; kept: boolean }): { fits: boolean; drop: string[] } {
+export function planRoom({ entries, used, budget, size, kept }: { entries: Iterable<BudgetEntry>; used: number; budget: number; size: number; kept: boolean }) {
   if (used + size <= budget) return { fits: true, drop: [] };
   if (!kept) return { fits: false, drop: [] };
   const drop: string[] = [];

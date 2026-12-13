@@ -12,6 +12,7 @@ import { mkdtempSync, readdirSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Identity } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-concurrent-limits-"));
 const { run, id, all, one } = await import("../modules/platform/db");
@@ -23,10 +24,10 @@ const { storeUpload } = await import("../modules/files/page-upload");
 const { createScimToken } = await import("../modules/auth/scim");
 
 const backend = process.env.DATABASE_URL ? "postgres" : "sqlite";
-async function person(name: string) {
+async function person(name: string): Promise<Identity> {
   const uid = id();
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${name}@example.test`);
-  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" } as Identity;
+  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" };
 }
 // The status of each request: 200 or the error's.
 const settle = (p: Promise<unknown>) => p.then(() => 200, (e: { status?: number; message?: string }) => e.status ?? String(e.message));
@@ -127,7 +128,7 @@ test("parallel uploads stay within the person's storage", async () => {
   const user = await person("mia");
   const wid = await createWorkspace(user.id, "Uploads");
   const sid = (await bootstrap(user, wid)).spaces[0].id;
-  const page = { id: ((await command(user, { action: "page.create", workspaceId: wid, spaceId: sid, title: "Files" })) as { id: string }).id, workspace_id: wid };
+  const page = { id: createdResult(await command(user, { action: "page.create", workspaceId: wid, spaceId: sid, title: "Files" })).id, workspace_id: wid };
   await setUserLimits(user.id, { storageMb: 1 });
   const results = await parallel(8, () => storeUpload(user, page, { id: id(), name: "a.bin", mime: "application/octet-stream", content: pdf(300) }));
   assert.ok((await userBytes(user.id)) <= 1024 * 1024, `${await userBytes(user.id)} bytes: ${JSON.stringify(results)}`);
@@ -143,7 +144,7 @@ test("parallel uploads stay within the workspace quota", async () => {
   const user = await person("nina");
   const wid = await createWorkspace(user.id, "Quota");
   const sid = (await bootstrap(user, wid)).spaces[0].id;
-  const page = { id: ((await command(user, { action: "page.create", workspaceId: wid, spaceId: sid, title: "Files" })) as { id: string }).id, workspace_id: wid };
+  const page = { id: createdResult(await command(user, { action: "page.create", workspaceId: wid, spaceId: sid, title: "Files" })).id, workspace_id: wid };
   await setWorkspaceQuota(wid, 1);
   const results = await parallel(8, () => storeUpload(user, page, { id: id(), name: "b.bin", mime: "application/octet-stream", content: pdf(300) }));
   const used = Number((await one<{ n: number }>("SELECT SUM(f.size) n FROM files f JOIN pages p ON p.id=f.page_id WHERE p.workspace_id=?", wid))?.n || 0);
@@ -155,7 +156,7 @@ test("parallel share links of one page stay within 50", async () => {
   const user = await person("olga");
   const wid = await createWorkspace(user.id, "Links");
   const sid = (await bootstrap(user, wid)).spaces[0].id;
-  const pageId = ((await command(user, { action: "page.create", workspaceId: wid, spaceId: sid, title: "Shared" })) as { id: string }).id;
+  const pageId = createdResult(await command(user, { action: "page.create", workspaceId: wid, spaceId: sid, title: "Shared" })).id;
   for (let i = 0; i < 47; i++) await command(user, { action: "share.create", pageId, role: "viewer", name: `L${i}` });
   const results = await parallel(8, (i) => command(user, { action: "share.create", pageId, role: "viewer", name: `P${i}` }));
   const n = Number((await one<{ n: number }>("SELECT count(*) n FROM share_links WHERE root_id=?", pageId))!.n);

@@ -1,5 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import { openSidebarTool } from "./sidebar-tools";
+import { createdResult } from "../helpers/created-result";
 
 // #461: the content of a saved page template is edited in a draft page
 // ("Inhalt bearbeiten", saved with "Vorlage speichern" or discarded) or
@@ -31,7 +32,7 @@ test("the content of a saved page template is edited in a draft, replaced from a
   const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
   await page.request.post("/api/auth/demo", { headers: { origin } });
   const boot = await (await page.request.get("/api/bootstrap")).json();
-  const command = async (data: Record<string, unknown>) => {
+  const command = async <Input extends { action: string }>(data: Input) => {
     const response = await page.request.post("/api/command", { headers: { origin }, data });
     expect(response.ok(), await response.text()).toBe(true);
     return response.json();
@@ -41,11 +42,11 @@ test("the content of a saved page template is edited in a draft, replaced from a
     const created = await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title });
     const generation = (await (await page.request.get(`/api/pages/${created.id}`)).json()).generation;
     await command({ action: "document.sync", pageId: created.id, generation, update: Buffer.from(htmlState(html)).toString("base64") });
-    return created.id as string;
+    return createdResult(created).id;
   };
   const htmlOf = async (id: string) => ((await (await page.request.get(`/api/pages/${id}`)).json()).html as string) || "";
   const fromTemplate = async (templateId: string, title: string) =>
-    (await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title, templateId })).id as string;
+    createdResult(await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title, templateId })).id;
 
   const stamp = Date.now();
   const name = `Protokoll ${stamp}`;

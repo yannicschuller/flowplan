@@ -188,8 +188,10 @@ test("cgroup memory: v2 with memory.stat, v1 only with a limit, nothing outside 
 
 test("series, days and now from the table: the container once, the processes' RSS for the recommendations", async () => {
   await run("DELETE FROM metrics_server");
-  const cols = Object.keys(row("a", "", 0, 1)) as (keyof Row)[];
-  const insert = (r: Row) => run(`INSERT INTO metrics_server(${cols.join(",")}) VALUES(${cols.map(() => "?").join(",")})`, ...cols.map((c) => r[c]));
+  const insert = (r: Row) => {
+    const cols = Object.keys(r);
+    return run(`INSERT INTO metrics_server(${cols.join(",")}) VALUES(${cols.map(() => "?").join(",")})`, ...Object.values(r));
+  };
   // A single process ('' host) next to three others of the same host –
   // as the browser test seeds them.
   for (const r of fourProcesses("box:1")) await insert(r);

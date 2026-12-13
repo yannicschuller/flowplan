@@ -14,17 +14,27 @@ function worker(network: () => Response) {
   const store = new Map<string, Response>([["/", new Response(STORED, { headers: { "content-type": "text/html" } })]]);
   const cache = {
     match: async (key: string) => store.get(key)?.clone(),
-    put: async (key: string, response: Response) => void store.set(key, response),
+    put: async (key: string, response: Response) => {
+      store.set(key, response);
+      return undefined;
+    },
   };
-  const context: Record<string, unknown> = {
-    self: { addEventListener() {}, location: { origin: ORIGIN } },
+  type WorkerScope = {
+    addEventListener(): void;
+    location: { origin: string };
+    networkFirst?: (request: Pick<Request, "url" | "mode">, cache: string, key: string, app?: boolean) => Promise<Response>;
+  };
+  const self: WorkerScope = { addEventListener() {}, location: { origin: ORIGIN } };
+  const context = {
+    self,
     URL,
     Response,
     fetch: async () => network(),
     caches: { open: async () => cache, match: async (key: string) => store.get(key)?.clone() },
   };
   runInNewContext(`${readFileSync("public/sw.js", "utf8")}\nself.networkFirst = networkFirst;`, context);
-  const networkFirst = (context.self as { networkFirst: (r: unknown, c: string, k: string, a?: boolean) => Promise<Response> }).networkFirst;
+  const { networkFirst } = self;
+  assert.ok(networkFirst);
   return (navigate = true) => networkFirst({ url: `${ORIGIN}/`, mode: navigate ? "navigate" : "cors" }, "flowplan-data-v1", "/");
 }
 

@@ -8,6 +8,7 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Identity } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-page-excerpts-"));
 process.env.APP_URL = "https://flowplan.example.test";
 const { run, id } = await import("../modules/platform/db");
@@ -16,21 +17,21 @@ const api = await import("../modules/api/api");
 const { htmlState } = await import("../modules/document-model/document-server");
 const { pageExcerpts, excerptOf, EXCERPT_LENGTH, EXCERPTS_LIMIT } = await import("../modules/search/page-excerpts");
 
-async function account(name: string) {
+async function account(name: string): Promise<Identity> {
   const uid = id();
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${name}@example.test`);
-  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" } as Identity;
+  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" };
 }
 const owner = await account("Olga"),
   member = await account("Max"),
   stranger = await account("Eve");
 const wid = await createWorkspace(owner.id, "Firma");
 await run("INSERT INTO members VALUES(?,?,?)", wid, member.id, "editor");
-const act = async (input: Record<string, unknown>, as = owner) => (await api.command(as, input)) as { id: string };
-const team = (await act({ action: "space.create", workspaceId: wid, name: "Team" })).id;
-const secret = (await act({ action: "space.create", workspaceId: wid, name: "Privat", private: true })).id;
-const vault = (await act({ action: "space.create", workspaceId: wid, name: "Tresor" })).id;
-const create = async (input: Record<string, unknown>, as = owner) => (await act({ action: "page.create", workspaceId: wid, spaceId: team, ...input }, as)).id;
+const act = async <Input extends { action: string }>(input: Input, as = owner) => await api.command(as, input);
+const team = createdResult(await act({ action: "space.create", workspaceId: wid, name: "Team" })).id;
+const secret = createdResult(await act({ action: "space.create", workspaceId: wid, name: "Privat", private: true })).id;
+const vault = createdResult(await act({ action: "space.create", workspaceId: wid, name: "Tresor" })).id;
+const create = async (input: { title: string; spaceId?: string; parentId?: string; kind?: string; databaseKind?: string }, as = owner) => createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: team, ...input }, as)).id;
 const write = async (pageId: string, html: string) => await run("UPDATE documents SET state=?,html=? WHERE page_id=?", htmlState(html), html, pageId);
 
 const plain = await create({ title: "Notiz" });

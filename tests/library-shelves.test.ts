@@ -11,6 +11,7 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Identity } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-library-shelves-"));
 // Counts the statements (modules/platform/runtime-metrics.ts) for the 1,000-page test.
 process.env.FLOWPLAN_METRICS_LOOP = "1";
@@ -26,7 +27,8 @@ const { stepOf } = await import("../modules/settings-kit/history-nav");
 startRuntimeMetrics();
 // Statements are counted where runtime metrics run (FLOWPLAN_METRICS_LOOP=1);
 // elsewhere (the PostgreSQL job) only the results are checked.
-const metrics = () => (globalThis as unknown as { flowplanRuntimeMetrics?: { sqlCount: number } }).flowplanRuntimeMetrics;
+const runtime: typeof globalThis & { flowplanRuntimeMetrics?: { sqlCount: number } } = globalThis;
+const metrics = () => runtime.flowplanRuntimeMetrics;
 const statements = () => metrics()?.sqlCount ?? 0;
 const bounded = (count: number, max: number, message: string) => {
   if (metrics()) assert.ok(count < max, message);
@@ -107,7 +109,7 @@ async function user(name: string): Promise<Identity> {
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${uid}@example.test`);
   return { id: uid, name, email: `${uid}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" };
 }
-const act = (actor: Identity, input: Record<string, unknown>): Promise<any> => command(actor, input);
+const act = <Input extends { action: string }>(actor: Identity, input: Input): Promise<any> => command(actor, input);
 const write = async (pageId: string, html: string) =>
   await run("INSERT INTO documents(page_id,html) VALUES(?,?) ON CONFLICT(page_id) DO UPDATE SET html=excluded.html", pageId, html);
 
@@ -117,12 +119,12 @@ async function fixture() {
     wid = await createWorkspace(owner.id, "Wissen");
   await run("INSERT INTO members VALUES(?,?,?)", wid, member.id, "editor");
   const shelf = async (actor: Identity, name: string, isPrivate: boolean) => {
-    const sid = (await act(actor, { action: "space.create", workspaceId: wid, name, private: isPrivate })).id as string;
+    const sid = createdResult(await act(actor, { action: "space.create", workspaceId: wid, name, private: isPrivate })).id;
     await act(actor, { action: "space.update", spaceId: sid, name, private: isPrivate, library: true });
     return sid;
   };
   const create = async (actor: Identity, spaceId: string, title: string, parentId?: string) =>
-    (await act(actor, { action: "page.create", workspaceId: wid, spaceId, title, kind: "document", ...(parentId ? { parentId } : {}) })).id as string;
+    createdResult(await act(actor, { action: "page.create", workspaceId: wid, spaceId, title, kind: "document", ...(!!parentId && { parentId }) })).id;
   // A team shelf, the member's own private one, the owner's private one
   // with a single book shared with the member, one opened to a group.
   const team = await shelf(owner, "Handbuch", false);
@@ -139,9 +141,9 @@ async function fixture() {
   await act(owner, { action: "grant.set", resourceId: policy, userId: member.id, role: "viewer" });
   const grouped = await shelf(owner, "Vertrieb", true);
   const sales = await create(owner, grouped, "Sicherung der Kundendaten");
-  const group = (await act(owner, { action: "group.create", workspaceId: wid, name: "Vertrieb" })).id as string;
+  const group = createdResult(await act(owner, { action: "group.create", workspaceId: wid, name: "Vertrieb" })).id;
   // Not a library: never a shelf, never searched by the library.
-  const plain = (await act(owner, { action: "space.create", workspaceId: wid, name: "Sicherungen", private: false })).id as string;
+  const plain = createdResult(await act(owner, { action: "space.create", workspaceId: wid, name: "Sicherungen", private: false })).id;
   await create(owner, plain, "Sicherung außerhalb");
   return { owner, member, wid, team, guide, backup, restore, mine, bread, secret, minutes, policy, grouped, sales, group, plain };
 }
@@ -201,7 +203,7 @@ test("the library search groups by level and respects permissions", async () => 
   const restore = owner.pages.find((h) => h.id === f.restore)!;
   assert.equal(restore.level, 2);
   assert.deepEqual(restore.path.map((p) => p.title), ["Handbuch", "Betriebshandbuch", "Datensicherung"]);
-  assert.match(restore.snippet || "", /\u0002Sicherung\u0003/);
+  assert.match(restore.snippet || "", new RegExp(RegExp.escape("\u0002Sicherung\u0003")));
   assert.ok(owner.pages.some((h) => h.id === f.minutes && h.snippet));
   // Spaces that are no library stay out.
   assert.equal(JSON.stringify(owner).includes("außerhalb"), false);
@@ -237,7 +239,7 @@ test("a library of 1,000 pages on several shelves: bounded statements, fast", as
   const shelves: string[] = [];
   let shared = "";
   for (let s = 0; s < 4; s++) {
-    const sid = (await act(owner, { action: "space.create", workspaceId: wid, name: `Regal ${s}`, private: s === 3 })).id as string;
+    const sid = createdResult(await act(owner, { action: "space.create", workspaceId: wid, name: `Regal ${s}`, private: s === 3 })).id;
     await act(owner, { action: "space.update", spaceId: sid, name: `Regal ${s}`, private: s === 3, library: true });
     shelves.push(sid);
     let position = 0;

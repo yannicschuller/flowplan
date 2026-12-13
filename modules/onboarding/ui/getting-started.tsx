@@ -6,7 +6,9 @@
 // ticked by hand. Folded or open is remembered in this browser; "Ausblenden"
 // hides the list for good (the command palette shows it again). Loaded
 // only when there is a list (modules/app-shell/ui/workspace-app.tsx).
-import { useEffect, useState } from "react";
+import { useState } from "react";
+import { z } from "zod";
+import type { setOwnSettingsLevel } from "@/modules/settings-kit/settings-level-client";
 import { ArrowRight, CaretDown, CheckCircle, Confetti, X } from "@phosphor-icons/react";
 import type { ChecklistItem, ChecklistView } from "@/modules/settings-kit/getting-started-items";
 import { useKeyboardHints } from "@/modules/ui/keyboard-hints";
@@ -23,29 +25,31 @@ export default function GettingStarted({
 }: {
   state: ChecklistView;
   sample: { name: string } | null;
-  mutate: (body: Record<string, unknown>) => Promise<unknown>;
+  mutate: Parameters<typeof setOwnSettingsLevel>[0];
   onAction: (item: ChecklistItem) => void;
 }) {
   const t = useT();
   const searchKey = useKeyboardHints().action("search");
-  const [open, setOpen] = useState(true);
+  const [open, setOpen] = useState(() => {
+    try {
+      return localStorage.getItem(FOLDED) !== "1";
+    } catch {
+      return true;
+    }
+  });
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState("");
   // A tick shows at once; the list from the server replaces it.
-  const [ticked, setTicked] = useState<Partial<Record<ChecklistItem, boolean>>>({});
-  useEffect(() => setTicked({}), [state]);
-  useEffect(() => {
-    try {
-      if (localStorage.getItem(FOLDED) === "1") setOpen(false);
-    } catch {}
-  }, []);
+  const [pending, setPending] = useState<{ state: ChecklistView; ticked: Partial<Record<ChecklistItem, boolean>> }>({ state, ticked: {} });
+  if (pending.state !== state) setPending({ state, ticked: {} });
+  const { ticked } = pending;
   const fold = (value: boolean) => {
     setOpen(value);
     try {
       localStorage.setItem(FOLDED, value ? "0" : "1");
     } catch {}
   };
-  const text: Record<ChecklistItem, { label: string; action: string }> = {
+  const text = {
     page: { label: t("Eine erste Seite schreiben", "Write a first page"), action: t("Neue Seite", "New page") },
     task: { label: t("Eine Aufgabe anlegen", "Create a task"), action: t("Meine Aufgaben öffnen", "Open My tasks") },
     invite: { label: t("Jemanden einladen", "Invite someone"), action: t("Mitglieder öffnen", "Open members") },
@@ -53,11 +57,11 @@ export default function GettingStarted({
     search: { label: t("Suche und Befehle ausprobieren", "Try search and commands") + (searchKey ? ` (${searchKey})` : ""), action: t("Suche öffnen", "Open search") },
     import: { label: t("Inhalte importieren", "Import content"), action: t("Import öffnen", "Open import") },
     shortcuts: { label: t("Lerne K-Notes Tastenkürzel", "Learn K-Note's keyboard shortcuts"), action: t("Lernkarten anlegen", "Create the flashcards") },
-  };
+  } satisfies Record<ChecklistItem, { label: string; action: string }>;
   const total = state.items.length;
   const all = total > 0 && state.doneCount === total;
   // A failed change is shown, and what was shown at once goes back (#741).
-  const run = async (body: Record<string, unknown>, undo?: () => void) => {
+  const run = async (body: { action: "gettingStarted.hide"; hidden: boolean } | { action: "gettingStarted.mark"; item: ChecklistItem; done: boolean }, undo?: () => void) => {
     setBusy(true);
     try {
       await mutate(body);
@@ -71,7 +75,7 @@ export default function GettingStarted({
   return (
     <section className="getting-started" aria-labelledby="getting-started-title">
       <div className="getting-started-head flex items-center gap-fixed-4">
-        <button type="button" className="getting-started-toggle flex flex-[1] items-center gap-fixed-6 min-w-[0] p-[theme(--spacing-fixed-4)_theme(--spacing-fixed-2)] text-left" aria-expanded={open} aria-controls="getting-started-list" onClick={() => fold(!open)}>
+        <button type="button" className="getting-started-toggle flex flex-1 items-center gap-fixed-6 min-w-[0] p-[theme(--spacing-fixed-4)_theme(--spacing-fixed-2)] text-left" aria-expanded={open} aria-controls="getting-started-list" onClick={() => fold(!open)}>
           <CaretDown size={13} aria-hidden data-open={open || undefined} />
           <span id="getting-started-title">{t("Erste Schritte", "Getting started")}</span>
           <span className="getting-started-count ml-auto text-secondary-text [font-weight:500] whitespace-nowrap">{t(`${state.doneCount} von ${total}`, `${state.doneCount} of ${total}`)}</span>
@@ -82,7 +86,7 @@ export default function GettingStarted({
           title={t("Erste Schritte ausblenden", "Hide getting started")}
           aria-label={t("Erste Schritte ausblenden", "Hide getting started")}
           disabled={busy}
-          onClick={() => void run({ action: "gettingStarted.hide", hidden: true })}
+          onClick={() => run({ action: "gettingStarted.hide", hidden: true })}
         >
           <X size={14} />
         </button>
@@ -104,12 +108,13 @@ export default function GettingStarted({
                     checked={ticked[item.id] ?? item.done}
                     onChange={(e) => {
                       const done = e.target.checked;
-                      setTicked((all) => ({ ...all, [item.id]: done }));
-                      void run({ action: "gettingStarted.mark", item: item.id, done }, () =>
-                        setTicked((all) => {
-                          const rest = { ...all };
+                      setPending((current) => ({ state, ticked: { ...current.ticked, [item.id]: done } }));
+                      return run({ action: "gettingStarted.mark", item: item.id, done }, () =>
+                        setPending((current) => {
+                          if (current.state !== state) return current;
+                          const rest = { ...current.ticked };
                           delete rest[item.id];
-                          return rest;
+                          return { state, ticked: rest };
                         }),
                       );
                     }}
@@ -134,10 +139,11 @@ export default function GettingStarted({
                   setNote("");
                   setBusy(true);
                   try {
-                    const result = (await mutate({ action: "sample.remove" })) as { keptPages?: number } | undefined;
+                    const result = await mutate({ action: "sample.remove" });
+                    const keptPages = z.util.isObject(result) && result.keptPages;
                     setNote(
-                      result?.keptPages
-                        ? t(`Beispielseiten entfernt; ${result.keptPages} eigene Seiten bleiben im Bereich.`, `Sample pages removed; ${result.keptPages} pages of your own stay in the space.`)
+                      keptPages
+                        ? t(`Beispielseiten entfernt; ${String(keptPages)} eigene Seiten bleiben im Bereich.`, `Sample pages removed; ${String(keptPages)} pages of your own stay in the space.`)
                         : t("Beispielbereich entfernt.", "Sample space removed."),
                     );
                   } catch (e) {
@@ -152,7 +158,7 @@ export default function GettingStarted({
             </p>
           )}
           {all && (
-            <button type="button" className="button compact getting-started-close" disabled={busy} onClick={() => void run({ action: "gettingStarted.hide", hidden: true })}>
+            <button type="button" className="button compact getting-started-close" disabled={busy} onClick={() => run({ action: "gettingStarted.hide", hidden: true })}>
               <CheckCircle size={15} aria-hidden /> {t("Liste ausblenden", "Hide the list")}
             </button>
           )}

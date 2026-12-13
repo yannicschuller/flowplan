@@ -8,7 +8,10 @@
 // Also the daily study reminder ("Lernerinnerung", modules/study/study-reminders.ts):
 // on or off and its time, saved with study.reminder for all workspaces.
 import { DatePart } from "@/modules/ui/ui/date-part";
-import { useCallback, useEffect, useState } from "react";
+import { useEffectEvent, useState } from "react";
+import { useSubscription } from "@/modules/ui/ui/effects";
+import { useQueryClient } from "@tanstack/react-query";
+import { usePanelKey, usePanelQuery } from "@/modules/ui/ui/query-boundary";
 import dynamic from "@/modules/ui/ui/lazy-view";
 import { BellRinging, Cards, ChartBar, DownloadSimple, Fire, Play } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
@@ -35,7 +38,11 @@ function StudyReminder({ value, onSaved }: { value: string | null; onSaved: (val
   const [draft, setDraft] = useState(value || DEFAULT_REMINDER),
     [busy, setBusy] = useState(false),
     [error, setError] = useState("");
-  useEffect(() => setDraft(value || DEFAULT_REMINDER), [value]);
+  const [saved, setSaved] = useState(value);
+  if (saved !== value) {
+    setSaved(value);
+    setDraft(value || DEFAULT_REMINDER);
+  }
   const save = async (next: string | null) => {
     setBusy(true);
     try {
@@ -43,18 +50,19 @@ function StudyReminder({ value, onSaved }: { value: string | null; onSaved: (val
       onSaved(next);
       setError("");
     } catch (e) {
-      setError((e as Error).message);
+      setError(e instanceof Error ? e.message : String(e));
     } finally {
       setBusy(false);
     }
   };
   // A new time is saved shortly after it was chosen (phones close their
   // time picker without leaving the field), and when the field is left.
-  useEffect(() => {
-    if (!value || draft === value || busy) return;
-    const timer = setTimeout(() => void save(draft), 800);
+  const saveDraft = useEffectEvent(() => {
+    if (!busy) return save(draft);
+  });
+  useSubscription(() => {
+    const timer = value && draft !== value ? setTimeout(() => saveDraft(), 800) : undefined;
     return () => clearTimeout(timer);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [draft, value]);
   return (
     <section className="study-reminder" aria-labelledby="study-screen-reminder">
@@ -62,7 +70,7 @@ function StudyReminder({ value, onSaved }: { value: string | null; onSaved: (val
         <BellRinging aria-hidden /> {t("Lernerinnerung", "Study reminder")}
       </h3>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-        <Switch checked={!!value} disabled={busy} label={t("Täglich an fällige Karten erinnern", "Remind me daily of due cards")} onChange={(on) => void save(on ? draft : null)} />
+        <Switch checked={!!value} disabled={busy} label={t("Täglich an fällige Karten erinnern", "Remind me daily of due cards")} onChange={(on) => save(on ? draft : null)} />
         <span>{t("Täglich erinnern um", "Remind me daily at")}</span>
         <DatePart
           type="time"
@@ -73,7 +81,7 @@ function StudyReminder({ value, onSaved }: { value: string | null; onSaved: (val
           aria-label={t("Uhrzeit der Lernerinnerung", "Time of the study reminder")}
           onChange={(e) => setDraft(e.target.value.slice(0, 5) || DEFAULT_REMINDER)}
           onBlur={() => {
-            if (value && draft !== value) void save(draft);
+            if (value && draft !== value && !busy) return save(draft);
           }}
         />
       </div>
@@ -111,7 +119,7 @@ function StudyCounts({ counts, className }: { counts: { new: number; learning: n
     <span className={cn("flex flex-wrap gap-x-3 gap-y-0.5 text-secondary-text tabular-nums study-phone:col-[1/-1] study-phone:row-2 study-phone:flex-wrap", className)}>
       {parts.map((p) => (
         <span key={p.key} className={cn("study-deck-count whitespace-nowrap", p.key)}>
-          <b className={p.n ? cn("font-[650]", COUNT_NUMBER[p.key]) : "font-medium text-secondary-text"}>{p.n}</b> {p.label}
+          <b className={p.n ? cn("font-demibold", COUNT_NUMBER[p.key]) : "font-medium text-secondary-text"}>{p.n}</b> {p.label}
         </span>
       ))}
     </span>
@@ -120,23 +128,21 @@ function StudyCounts({ counts, className }: { counts: { new: number; learning: n
 
 export function StudyScreen({ workspaceId, userId, spaces = [], onOpenPage }: { workspaceId: string; userId?: string; spaces?: Pick<Space, "id" | "name">[]; onOpenPage: (pageId: string) => void }) {
   const t = useT();
-  const [due, setDue] = useState<Due | null>(null),
-    [error, setError] = useState(""),
-    // The decks of a running session, and which one is on.
-    [session, setSession] = useState<{ decks: DueDeck[]; index: number } | null>(null),
+  // The decks of a running session, and which one is on.
+  const [session, setSession] = useState<{ decks: DueDeck[]; index: number } | null>(null),
     [version, setVersion] = useState(0),
     [anki, setAnki] = useState(false);
-  const load = useCallback(async () => {
-    try {
-      setDue(await api<Due>(`/api/study/due?${new URLSearchParams({ workspace: workspaceId, zone: localZone() })}`));
-      setError("");
-    } catch (e) {
-      setError((e as Error).message);
-    }
-  }, [workspaceId]);
-  useEffect(() => {
-    void load();
-  }, [load, version]);
+  const client = useQueryClient();
+  const params = new URLSearchParams({ workspace: workspaceId, zone: localZone() });
+  const key = ["study-due", params.toString()];
+  const queryKey = usePanelKey(key);
+  const { data: due, error, refetch } = usePanelQuery(key, (signal) =>
+    api<Due>(`/api/study/due?${params}`, undefined, {}, signal),
+  );
+  const refresh = () => {
+    setVersion((v) => v + 1);
+    return refetch();
+  };
   const pending = useStudyPending(userId);
   const decks = due?.decks || [];
   const open = decks.filter((d) => left(d) > 0);
@@ -163,7 +169,7 @@ export function StudyScreen({ workspaceId, userId, spaces = [], onOpenPage }: { 
       </header>
       {error && (
         <p className="study-error" role="alert">
-          {error}
+          {error.message}
         </p>
       )}
       <StudyPendingNote count={pending} />
@@ -203,7 +209,7 @@ export function StudyScreen({ workspaceId, userId, spaces = [], onOpenPage }: { 
           <ul className="study-deck-list mx-0 mt-4 mb-2 display-grid list-none gap-0.5 p-0">
             {decks.map((d) => (
               <li key={d.pageId} className={cn("display-grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-2.5 border-b border-b-border px-1 py-1.5 study-phone:grid-cols-[minmax(0,1fr)_auto]", !left(d) && "opacity-72")}>
-                <button type="button" className="font-deck-name flex min-w-0 [&_span]:truncate cursor-pointer items-center justify-start gap-2 rounded-control [border:0] [background:none] p-1 text-left text-foreground [&:hover]:[background:var(--hover)]" onClick={() => onOpenPage(d.pageId)} title={t("Stapel öffnen", "Open the deck")}>
+                <button type="button" className="font-deck-name flex min-w-0 [&_span]:truncate cursor-pointer items-center justify-start gap-2 rounded-control [border:0] [background:none] p-1 text-left text-foreground hover-any:[background:var(--hover)]" onClick={() => onOpenPage(d.pageId)} title={t("Stapel öffnen", "Open the deck")}>
                   <PageIcon name={shownPageIcon(d.icon, "database")} size={16} />
                   <span className="truncate">{d.title || t("Ohne Titel", "Untitled")}</span>
                 </button>
@@ -217,7 +223,7 @@ export function StudyScreen({ workspaceId, userId, spaces = [], onOpenPage }: { 
           <p className="muted">{t("Die Zahlen gelten für den ganzen Stapel; Ansichten mit Filtern lernen davon nur einen Teil.", "The numbers are for the whole deck; views with filters study only part of it.")}</p>
         </section>
       )}
-      {due && decks.length > 0 && <StudyReminder value={due.reminder ?? null} onSaved={(reminder) => setDue((d) => (d ? { ...d, reminder } : d))} />}
+      {due && decks.length > 0 && <StudyReminder value={due.reminder ?? null} onSaved={(reminder) => client.setQueryData<Due>(queryKey, (d) => (d ? { ...d, reminder } : d))} />}
       {decks.length > 0 && (
         <section aria-labelledby="study-screen-stats">
           <h3 id="study-screen-stats" className="mx-0 mt-0 mb-3 flex items-center gap-1.5 text-lg">
@@ -231,7 +237,7 @@ export function StudyScreen({ workspaceId, userId, spaces = [], onOpenPage }: { 
           open={anki}
           onClose={() => {
             setAnki(false);
-            setVersion((v) => v + 1);
+            return refresh();
           }}
           workspaceId={workspaceId}
           spaces={spaces}
@@ -246,7 +252,7 @@ export function StudyScreen({ workspaceId, userId, spaces = [], onOpenPage }: { 
           next={following ? { title: following.title || t("Ohne Titel", "Untitled"), start: () => setSession((s) => (s ? { ...s, index: s.index + 1 } : s)) } : undefined}
           onClose={() => {
             setSession(null);
-            setVersion((v) => v + 1);
+            return refresh();
           }}
         />
       )}

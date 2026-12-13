@@ -25,6 +25,8 @@
 // - Its result is read only up to SHEET_MAX_ROWS × SHEET_MAX_COLUMNS;
 //   SheetJS's Numbers reader itself always reads whole tables, which the
 //   caps above keep small.
+import { z } from "zod";
+import type { ParsingOptions, WorkBook } from "xlsx";
 import { fromBuffer, type Entry } from "yauzl";
 import { HttpError } from "@/modules/platform/http-error";
 import { ct } from "@/modules/platform/content-locale";
@@ -154,11 +156,11 @@ export function numbersParts(bytes: Buffer, limits: NumbersLimits = NUMBERS_LIMI
         total = 0,
         iwaTotal = 0,
         isLocked = false;
-      const fail = (e: unknown) => {
+      const fail = (cause: unknown) => {
         if (failed) return;
         failed = true;
         zip.close();
-        reject(e instanceof HttpError ? e : unreadable());
+        reject(cause instanceof HttpError ? cause : unreadable());
       };
       zip.on("error", fail);
       zip.on("end", () => {
@@ -175,7 +177,7 @@ export function numbersParts(bytes: Buffer, limits: NumbersLimits = NUMBERS_LIMI
         const name = entry.fileName;
         if (/\.iwpv2$/i.test(name)) isLocked = true;
         if (entry.isEncrypted()) return fail(locked());
-        if (/\/$/.test(name)) return zip.readEntry();
+        if (name.endsWith("/")) return zip.readEntry();
         const keep = /\.iwa$/i.test(name);
         if (entry.uncompressedSize > limits.entryBytes || total + entry.uncompressedSize > limits.totalBytes) return fail(tooLarge());
         if (keep && iwaTotal + entry.uncompressedSize > limits.iwaBytes) return fail(tooLarge());
@@ -217,6 +219,7 @@ export function numbersParts(bytes: Buffer, limits: NumbersLimits = NUMBERS_LIMI
 
 /* ---------- The cells ---------- */
 
+const dateText = z.string();
 type Cell = { t?: string; v?: unknown } | null | undefined;
 // A date as the .xlsx preview writes it: the day alone, else with the time
 // (seconds only when there are some). Numbers keeps dates without a time
@@ -231,13 +234,16 @@ export function numbersCellText(cell: Cell): string {
   if (!cell) return "";
   switch (cell.t) {
     case "s":
-      return typeof cell.v === "string" ? cell.v : String(cell.v ?? "");
+      return String(cell.v ?? "");
     case "n":
-      return typeof cell.v === "number" && Number.isFinite(cell.v) ? String(cell.v) : "";
+      return Number.isFinite(cell.v) ? String(cell.v) : "";
     case "b":
       return cell.v ? "TRUE" : "FALSE";
-    case "d":
-      return cell.v instanceof Date ? isoDate(cell.v) : typeof cell.v === "string" ? isoDate(new Date(cell.v)) : "";
+    case "d": {
+      if (cell.v instanceof Date) return isoDate(cell.v);
+      const date = dateText.safeParse(cell.v);
+      return date.success ? isoDate(new Date(date.data)) : "";
+    }
     case "e":
       // Numbers saves no error text, only that there is one.
       return "#ERROR!";
@@ -282,12 +288,16 @@ export function numbersRows(data: readonly (readonly Cell[] | undefined)[], limi
   return { rows, columns: width, truncated };
 }
 
-type SheetJS = {
-  parse_zip: (zip: unknown, opts: Record<string, unknown>) => { SheetNames: string[]; Sheets: Record<string, { "!data"?: Cell[][] }> };
-  CFB: { utils: { cfb_new: () => unknown; cfb_add: (cfb: unknown, name: string, content: Uint8Array) => unknown } };
+type Container = { FullPaths: string[]; FileIndex: { name: string; content?: Uint8Array }[] };
+type ContainerUtils = {
+  cfb_new(): Container;
+  cfb_add(container: Container, name: string, content: Uint8Array): void;
 };
-let sheetjs: Promise<SheetJS> | null = null;
-const loadSheetJS = () => (sheetjs ??= import("xlsx").then((m) => m as unknown as SheetJS));
+declare module "xlsx" {
+  function parse_zip(zip: Container, opts: ParsingOptions): WorkBook;
+}
+let sheetjs: Promise<typeof import("xlsx")> | null = null;
+const loadSheetJS = () => (sheetjs ??= import("xlsx"));
 
 // The workbook as SheetJS reads it, after the checks above.
 async function parseNumbers(bytes: Buffer, limits: NumbersLimits) {
@@ -303,10 +313,11 @@ async function parseNumbers(bytes: Buffer, limits: NumbersLimits) {
     }
   }
   const XLSX = await loadSheetJS();
-  const container = XLSX.CFB.utils.cfb_new();
-  for (const [name, content] of parts) XLSX.CFB.utils.cfb_add(container, `/${name.replace(/^\/+/, "")}`, content);
+  const utils: ContainerUtils = XLSX.CFB.utils;
+  const container = utils.cfb_new();
+  for (const [name, content] of parts) utils.cfb_add(container, `/${name.replace(/^\/+/, "")}`, content);
   parts.clear();
-  let book: ReturnType<SheetJS["parse_zip"]>;
+  let book: WorkBook;
   // SheetJS logs the parts it skips to the console; the parse is
   // synchronous, so nothing else logs meanwhile.
   const log = console.log;

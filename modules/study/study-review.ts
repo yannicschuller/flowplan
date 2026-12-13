@@ -15,14 +15,14 @@ import { studyCardsTable } from "./db-schema/study-cards";
 import { HttpError } from "@/modules/platform/http-error";
 import { requirePage } from "@/modules/workspaces/permissions";
 import { allow } from "@/modules/platform/action-limits";
-import { fsrsCardId, schedule, type FsrsParams, type Memory, type Scheduled, type StudyRating } from "./fsrs";
+import { fsrsCardId, ratings, schedule, type FsrsParams, type Memory, type Scheduled, type StudyRating } from "./fsrs";
 import { balanceDays, balanceMemory, balanceWindow } from "./fsrs/balance";
 import { addDays, daysBetween, studyDay, studyDayStart, studyZone } from "./study-day";
 import { DEFAULT_DECK_OPTIONS, STUDY_DEFAULTS, type DeckOptions } from "@/modules/shared/study-schema";
 import { foldCard } from "./study-actions";
 import { cardKey } from "./study-queue";
 import type { Identity, Page } from "@/modules/shared/types";
-import { deckOf, deckSettings, drainStudyCards, isCard, isMember, requireCard, requireDeck, studyable, type Deck, type StudyableCard } from "./study-deck";
+import { deckOf, deckSettings, drainStudyCards, isCard, isMember, requireCard, requireDeck, studyable, type Deck } from "./study-deck";
 import { cardGroups, cardParams, clockOf, effective, paramsWith, zoneFor, zoneInput } from "./study-personal";
 import { UNDO_WINDOW, ensureRow, foldEvents, markLeech, memoryOf, ratingsOf, storeState, theCard, undoLeech } from "./study-state";
 import { contentOf, overviewOf } from "./study-session";
@@ -43,11 +43,12 @@ const UNMAPPED_PARAMS: FsrsParams = {
 
 // ---- Rating, undo ----
 
+const ratingInput = z.number().int().min(1).max(4).transform((rating) => ratings[rating - 1]);
 const reviewInput = z.object({
   pageId: uuid,
   rowId: uuid,
   sub: z.string().max(40),
-  rating: z.number().int().min(1).max(4),
+  rating: ratingInput,
   // Made by the client when the card is shown: idempotent. (The interval's
   // fuzz is seeded with the card and its count of reviews, modules/study/fsrs – the
   // same the buttons showed.)
@@ -159,7 +160,7 @@ export async function importStudyHistory(user: Identity, pageId: string, cards: 
   return logged;
 }
 
-export async function studyReview(user: Identity, raw: unknown) {
+export async function studyReview(user: Identity, raw: Parameters<typeof reviewInput.parse>[0]) {
   const input = reviewInput.parse(raw);
   if (!allow(`study-review:${user.id}`, 600, 60_000)) throw new HttpError(429, "Zu viele Wertungen in kurzer Zeit. Bitte später erneut versuchen.");
   const deck = await deckOf(user, input.pageId);
@@ -182,7 +183,7 @@ export async function studyReview(user: Identity, raw: unknown) {
   const mine = await effective(user, deck.page.id, settings, day);
   const next = await balanced(
     user.id,
-    schedule(before, input.rating as StudyRating, reviewedAt, await cardParams(deck.page.id, settings, mine, input.rowId, input.sub), clock, fsrsCardId(input.rowId, input.sub)),
+    schedule(before, input.rating, reviewedAt, await cardParams(deck.page.id, settings, mine, input.rowId, input.sub), clock, fsrsCardId(input.rowId, input.sub)),
     mine.options,
     clock,
     day,
@@ -213,7 +214,7 @@ export async function studyReview(user: Identity, raw: unknown) {
   // Forgotten once too often: a leech (#811).
   const leech = await leechAfter(user, deck.page, input.rowId, input.sub, before, next.memory, mine.options, input.id, day);
   const overview = await overviewOf(user, { pageId: input.pageId, viewId: input.viewId, zone: input.zone });
-  return { ...overview, review: { id: input.id, rowId: input.rowId, sub: input.sub, memory: next.memory, ...(leech ? { leech } : {}) } };
+  return { ...overview, review: { id: input.id, rowId: input.rowId, sub: input.sub, memory: next.memory, ...(!!leech && { leech }) } };
 }
 // A lapse (Again on a card in review) that makes the card a leech: marked,
 // and suspended when the options say so – undone with the rating.
@@ -247,7 +248,7 @@ const reviewsInput = z.object({
         pageId: uuid,
         rowId: uuid,
         sub: z.string().max(40),
-        rating: z.number().int().min(1).max(4),
+        rating: ratingInput,
         reviewedAt: z.number().int().positive(),
         zone: zoneInput,
         durationMs: z.number().int().min(0).max(3_600_000).optional(),
@@ -261,7 +262,7 @@ const reviewsInput = z.object({
   source: z.enum(["web", "app"]).optional(),
 });
 type OfflineReviewResult = { id: string; status: "ok" | "replayed" | "duplicate" | "orphaned" | "conflict" };
-export async function studyReviews(user: Identity, raw: unknown) {
+export async function studyReviews(user: Identity, raw: Parameters<typeof reviewsInput.parse>[0]) {
   const input = reviewsInput.parse(raw);
   if (!allow(`study-reviews:${user.id}`, 30, 60_000)) throw new HttpError(429, "Zu viele Wertungen in kurzer Zeit. Bitte später erneut versuchen.");
   const now = Date.now();
@@ -321,7 +322,7 @@ export async function studyReviews(user: Identity, raw: unknown) {
       : state
         ? memoryOf(state)
         : null;
-    const scheduledNow = schedule(before, r.rating as StudyRating, reviewedAt, params, clock, fsrsCardId(r.rowId, r.sub));
+    const scheduledNow = schedule(before, r.rating, reviewedAt, params, clock, fsrsCardId(r.rowId, r.sub));
     const next = usable && mineHere ? await balanced(user.id, scheduledNow, mineHere.options, clock, day, fsrsCardId(r.rowId, r.sub)) : scheduledNow;
     await orm.insert(reviewLogTable).values({
       id: r.id,
@@ -349,7 +350,7 @@ export async function studyReviews(user: Identity, raw: unknown) {
       continue;
     }
     const after = replayed
-      ? foldCard(fsrsCardId(r.rowId, r.sub), [...history, { id: r.id, rating: r.rating as StudyRating, reviewedAt, zone, due: next.memory.due }], events, params, dayStart)
+      ? foldCard(fsrsCardId(r.rowId, r.sub), [...history, { id: r.id, rating: r.rating, reviewedAt, zone, due: next.memory.due }], events, params, dayStart)
       : next.memory;
     await storeState(user, page, r.rowId, r.sub, after);
     if (settings && after && mineHere) await leechAfter(user, page, r.rowId, r.sub, before, next.memory, mineHere.options, r.id, day);
@@ -362,7 +363,7 @@ const undoInput = z.object({ pageId: uuid, reviewId: uuid, zone: zoneInput, view
 // Undoes the person's last rating of a card (§6.4): marked undone, the
 // card's state replayed from the rest of its log. Answers with the card,
 // to be shown again.
-export async function studyUndo(user: Identity, raw: unknown) {
+export async function studyUndo(user: Identity, raw: Parameters<typeof undoInput.parse>[0]) {
   const input = undoInput.parse(raw);
   const [log] = await orm
     .select()
@@ -397,7 +398,7 @@ export async function studyUndo(user: Identity, raw: unknown) {
     ? await contentOf(
         deck,
         settings,
-        [{ rowId: log.row_id, sub: log.sub, position: 0, memory, flag: Number(marks?.flag || 0), leech: !!Number(marks?.leech || 0) } as StudyableCard],
+        [{ rowId: log.row_id, sub: log.sub, position: 0, memory, flag: Number(marks?.flag || 0), leech: !!Number(marks?.leech || 0) }],
         (await studyable(user, deck, settings, input.viewId)).cards,
         overview.day,
         mine.groups,

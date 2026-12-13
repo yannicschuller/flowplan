@@ -7,6 +7,7 @@
 // name or content (modules/admin/comms-stats.ts, /api/admin/monitoring?view=comms,
 // every 30 s while visible). Loaded once the card is near the screen
 // (monitoring.tsx): the dashboard's JavaScript budget is tight.
+import { isOneOf } from "@/modules/shared/is-one-of";
 import { monitoringSubhead, subheadType } from "./monitoring-subhead";
 import { monitoringCardBody } from "./monitoring-card-body";
 import { commsNote } from "./monitoring-note";
@@ -55,7 +56,7 @@ export function CommsCard() {
       <div className={monitoringCardBody}>
         {!s ? (
           live.state === "error" ? (
-            <EmptyState icon={<WarningCircle size={20} />} title={t("Die Zahlen sind gerade nicht erreichbar.", "The numbers are not reachable right now.")} action={<button type="button" className="button" onClick={() => void live.reload()}>{t("Erneut versuchen", "Try again")}</button>}>
+            <EmptyState icon={<WarningCircle size={20} />} title={t("Die Zahlen sind gerade nicht erreichbar.", "The numbers are not reachable right now.")} action={<button type="button" className="button" onClick={live.reload}>{t("Erneut versuchen", "Try again")}</button>}>
               {live.error}
             </EmptyState>
           ) : (
@@ -72,7 +73,10 @@ export function CommsCard() {
               <h3 className={`${subheadType} m-0`}>{t("Verlauf", "History")}</h3>
               <label className={monitoringRange}>
                 <span>{t("Ansicht", "View")}</span>
-                <Select value={range} onChange={(e) => setRange(e.target.value as CommsRange)}>
+                <Select value={range} onChange={(e) => {
+                  const { value } = e.target;
+                  if (isOneOf(["day", "week", "month"], value)) setRange(value);
+                }}>
                   <option value="day">{t("Tage (30)", "Days (30)")}</option>
                   <option value="week">{t("Wochen (26)", "Weeks (26)")}</option>
                   <option value="month">{t("Monate (12)", "Months (12)")}</option>

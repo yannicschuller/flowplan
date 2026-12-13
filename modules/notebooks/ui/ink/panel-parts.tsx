@@ -5,6 +5,10 @@
 import { useRef } from "react";
 import { Switch } from "@/modules/ui/ui/form-primitives";
 
+export function swatchStyle(color: string): React.CSSProperties & { "--swatch": string } {
+  return { "--swatch": color };
+}
+
 // Radio buttons in a row (role radiogroup): one tab stop, arrow keys move.
 // `iconOnly`: the icons alone show, the names stay for screen readers and
 // as tooltips (choices whose names would not fit in every language).
@@ -34,7 +38,7 @@ export function Segmented<V extends string | number>({
     refs.current[next]?.focus();
   };
   return (
-    <div className={`ink-segmented [display:grid] p-fixed-3 rounded-[var(--radius-control)] [background:var(--hover)] ${className}`} role="radiogroup" aria-label={label}>
+    <div className={`ink-segmented display-grid p-fixed-3 rounded-control [background:var(--hover)] ${className}`} role="radiogroup" aria-label={label}>
       {options.map((o, i) => (
         <button
           key={String(o.value)}
@@ -90,14 +94,16 @@ export function InkSlider({
   };
   const fromPos = (p: number) => min + (max - min) * (linear ? p : p * p);
   const pos = toPos(value);
+  const trackStyle: React.CSSProperties & { "--p": number } = { "--p": pos };
+  const tickStyle = (tick: number): React.CSSProperties & { "--t": number } => ({ "--t": toPos(tick) });
   return (
     <div className="ink-slider flex items-center gap-fixed-12 h-fixed-28">
-      <span className="ink-slider-end [display:grid] place-items-center min-w-fixed-12 text-secondary-text" aria-hidden="true">
+      <span className="ink-slider-end display-grid place-items-center min-w-fixed-12 text-secondary-text" aria-hidden="true">
         {lo}
       </span>
-      <div className="ink-slider-track flex-[1] min-w-[0]" style={{ "--p": pos } as React.CSSProperties}>
+      <div className="ink-slider-track flex-1 min-w-[0]" style={trackStyle}>
         {ticks.map((tick) => (
-          <span key={tick} className="ink-slider-tick absolute z-1 top-[50%] left-[calc(theme(--spacing-fixed-12)_+_(100%_-_theme(--spacing-fixed-24))_*_var(--t))] w-fixed-4 h-fixed-4 m-[calc(-1_*_theme(--spacing-fixed-2))_0_0_calc(-1_*_theme(--spacing-fixed-2))] rounded-[50%] [background:var(--muted)] opacity-[0.8] pointer-events-none" style={{ "--t": toPos(tick) } as React.CSSProperties} aria-hidden="true" />
+          <span key={tick} className="ink-slider-tick absolute z-1 top-[50%] left-[calc(theme(--spacing-fixed-12)+(100%-theme(--spacing-fixed-24))*var(--t))] w-fixed-4 h-fixed-4 m-[calc(-1*theme(--spacing-fixed-2))_0_0_calc(-1*theme(--spacing-fixed-2))] rounded-[50%] [background:var(--muted)] opacity-[0.8] pointer-events-none" style={tickStyle(tick)} aria-hidden="true" />
         ))}
         <input
           type="range"
@@ -110,7 +116,7 @@ export function InkSlider({
           onChange={(e) => onChange(fromPos(Number(e.target.value) / STEPS))}
         />
       </div>
-      <span className="ink-slider-end [display:grid] place-items-center min-w-fixed-12 text-secondary-text" aria-hidden="true">
+      <span className="ink-slider-end display-grid place-items-center min-w-fixed-12 text-secondary-text" aria-hidden="true">
         {hi}
       </span>
     </div>
@@ -121,16 +127,16 @@ export function SectionHead({ id, label, value }: { id?: string; label: string; 
   return (
     <div className="ink-panel-sec-head flex items-center justify-between [font-size:var(--text-sm)] [font-weight:600] [letter-spacing:0.02em] text-muted-foreground">
       <span id={id}>{label}</span>
-      {value && <output className="ink-panel-pill p-[theme(--spacing-fixed-1)_theme(--spacing-fixed-7)] rounded-[var(--radius-control)] [background:var(--hover)] text-secondary-text [font-size:var(--text-sm)] [font-weight:500] [font-variant-numeric:tabular-nums]">{value}</output>}
+      {value && <output className="ink-panel-pill p-[theme(--spacing-fixed-1)_theme(--spacing-fixed-7)] rounded-control [background:var(--hover)] text-secondary-text [font-size:var(--text-sm)] [font-weight:500] [font-variant-numeric:tabular-nums]">{value}</output>}
     </div>
   );
 }
 
 export function SettingSwitch({ title, description, checked, onChange }: { title: string; description: string; checked: boolean; onChange: (on: boolean) => void }) {
   return (
-    <div className="ink-panel-setting [display:grid] grid-cols-[minmax(0,_1fr)_auto] items-center gap-[theme(--spacing-fixed-2)_theme(--spacing-fixed-14)] p-[theme(--spacing-fixed-10)_theme(--spacing-fixed-16)]">
+    <div className="ink-panel-setting display-grid grid-cols-[minmax(0,_1fr)_auto] items-center gap-[theme(--spacing-fixed-2)_theme(--spacing-fixed-14)] p-[theme(--spacing-fixed-10)_theme(--spacing-fixed-16)]">
       <span className="ink-panel-setting-title [font-weight:500] [line-height:1.35]">{title}</span>
-      <span className="ink-panel-setting-desc [grid-column:1] [font-size:var(--text-md)] [line-height:1.4]">{description}</span>
+      <span className="ink-panel-setting-desc col-1 [font-size:var(--text-md)] [line-height:1.4]">{description}</span>
       <Switch checked={checked} onChange={onChange} label={title} />
     </div>
   );

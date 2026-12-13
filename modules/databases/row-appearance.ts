@@ -16,7 +16,7 @@ const schema = z.object({
 });
 // Record icons and covers use images uploaded to the database page, like its
 // attachments; changing them is a normal versioned record edit.
-export async function setRowAppearance(user: Identity, input: unknown) {
+export async function setRowAppearance(user: Identity, input: Parameters<typeof schema.parse>[0]) {
   const b = schema.parse(input);
   const { row } = await requireRow(user, b.pageId, b.rowId, true);
   if (row.version !== b.version)
@@ -42,7 +42,7 @@ const recurrenceInput = z.object({
   version: z.number().int().positive(),
   recurrence: recurrenceSchema.nullable(),
 });
-export async function setRowRecurrence(user: Identity, input: unknown) {
+export async function setRowRecurrence(user: Identity, input: Parameters<typeof recurrenceInput.parse>[0]) {
   const b = recurrenceInput.parse(input);
   const { row } = await requireRow(user, b.pageId, b.rowId, true);
   if (row.version !== b.version)

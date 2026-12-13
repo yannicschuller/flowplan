@@ -14,7 +14,7 @@ const same = (a: readonly string[], b: readonly string[]) => a.length === b.leng
 export function foldedGroups(): readonly FoldableGroup[] {
   return current;
 }
-export function setFoldedGroupsLocal(value: unknown) {
+export function setFoldedGroupsLocal(value: Parameters<typeof foldedGroupsOf>[0]) {
   const next = foldedGroupsOf(value);
   if (same(next, current)) return;
   current = next.length ? next : NONE;
@@ -33,11 +33,11 @@ export function useFoldedGroups(): readonly FoldableGroup[] {
 // Folds or unfolds one group: at once here, then on the server. `send`
 // posts the command (modules/ui/ui/ui.tsx api in the app); `onError` gets the
 // server's message after the rollback.
-export async function foldGroup(
+export async function foldGroup<Result>(
   name: FoldableGroup,
   folded: boolean,
-  send: (body: { action: "tasks.folded"; folded: FoldableGroup[] }) => Promise<unknown>,
-  onError?: (error: unknown) => void,
+  send: (body: { action: "tasks.folded"; folded: FoldableGroup[] }) => Promise<Result>,
+  onError?: (cause: unknown) => void,
 ) {
   const before = current;
   const next = withGroupFolded(before, name, folded);

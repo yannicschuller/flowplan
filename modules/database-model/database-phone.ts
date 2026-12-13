@@ -16,7 +16,7 @@
 // - Quick add: the title and the two or three most important properties.
 // - The full-screen record: "3 von 24" and the record before or after in
 //   the view's order.
-import { isEmptyValue } from "./empty-value";
+import { isCellText, isEmptyValue } from "./empty-value";
 import { isTagField } from "@/modules/shared/tag-field";
 import { isMultiPerson } from "./person-values";
 import { doneRule, type DatabaseSettings } from "./database-settings-schema";
@@ -71,7 +71,7 @@ export function phoneCardFields(
   if (Array.isArray(view.phoneFields)) {
     const seen = new Set<string>();
     return view.phoneFields
-      .filter((id) => typeof id === "string" && id !== titleId && byId.has(id) && !seen.has(id) && !!seen.add(id))
+      .filter((id) => isCellText(id) && id !== titleId && byId.has(id) && !seen.has(id) && !!seen.add(id))
       .map((id) => byId.get(id)!)
       .slice(0, PHONE_CARD_MAX);
   }
@@ -115,9 +115,9 @@ export function quickAddFields(
 }
 
 /** The cells of a record added with quick add: the title and what was set. */
-export function quickAddCells(fields: Field[], title: string, values: Record<string, unknown>): Record<string, unknown> {
+export function quickAddCells(fields: Field[], title: string, values: Row["cells"]) {
   const titleField = fields[0];
-  const cells: Record<string, unknown> = {};
+  const cells: Row["cells"] = {};
   const text = title.trim();
   if (titleField && text) cells[titleField.id] = text;
   for (const [id, value] of Object.entries(values)) {
@@ -192,7 +192,7 @@ export function swipeRightChange(
   if (!status) return null;
   const options = status.options || [];
   const current = row.cells[status.id];
-  const at = typeof current === "string" ? options.indexOf(current) : -1;
+  const at = isCellText(current) ? options.indexOf(current) : -1;
   return { field: status, value: options[(at + 1) % options.length], kind: "status" };
 }
 
@@ -215,7 +215,7 @@ export function phoneTableViews(stored: string | null | undefined): string[] {
   if (!stored) return [];
   try {
     const value = JSON.parse(stored);
-    return Array.isArray(value) ? value.filter((v): v is string => typeof v === "string").slice(-200) : [];
+    return Array.isArray(value) ? value.filter(isCellText).slice(-200) : [];
   } catch {
     return [];
   }
@@ -413,11 +413,11 @@ export function addDays(day: string, n: number): string {
 export type QuickDate = "today" | "tomorrow" | "nextWeek";
 
 /** "Heute", "Morgen", "Nächste Woche" (the first day of next week). */
-export function quickDates(today: string, weekStart: "monday" | "sunday" = "monday"): Record<QuickDate, string> {
+export function quickDates(today: string, weekStart: "monday" | "sunday" = "monday") {
   const [y, m, d] = today.split("-").map(Number);
   const weekday = new Date(Date.UTC(y, m - 1, d)).getUTCDay();
   const first = weekStart === "sunday" ? 0 : 1;
-  return { today, tomorrow: addDays(today, 1), nextWeek: addDays(today, (first - weekday + 7) % 7 || 7) };
+  return { today, tomorrow: addDays(today, 1), nextWeek: addDays(today, (first - weekday + 7) % 7 || 7) } satisfies Record<QuickDate, string>;
 }
 
 /** A draft on another day; a time of day stays. */

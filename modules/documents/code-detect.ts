@@ -5,7 +5,7 @@
 type Rule = [RegExp, number];
 const RULES: Record<string, Rule[]> = {
   python: [
-    [/^\s*def \w+\(.*\)\s*(->\s*[\w\[\], .]+)?:\s*$/m, 4],
+    [/^\s*def \w+\(.*\)\s*(->\s*[\w[\], .]+)?:\s*$/m, 4],
     [/^\s*(from [\w.]+ )?import [\w., ]+$/m, 2],
     [/^\s*class \w+(\([\w., ]*\))?:\s*$/m, 4],
     [/^\s*(if|elif|for|while|with|try|except)\b.*:\s*$/m, 2],
@@ -139,7 +139,7 @@ const RULES: Record<string, Rule[]> = {
   json: [],
   yaml: [
     [/^\s*[\w.-]+:\s*$/m, 2],
-    [/^\s*[\w.-]+: [^{}\[\]]+$/m, 2],
+    [/^\s*[\w.-]+: [^{}[\]]+$/m, 2],
     [/^\s*- [\w.-]+(: .*)?$/m, 1],
     [/^---\s*$/m, 2],
   ],

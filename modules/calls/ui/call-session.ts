@@ -16,21 +16,23 @@
 // others know it by its own peer id, the call screen shows it under its
 // person. When the main device leaves, an added one takes over ("promoted",
 // promoteHere below).
+import { z } from "zod";
 import type { ChatLine, ReactionShown, PointerShown, SessionStatus, Broadcast, SessionView, Notice, CallSession } from "@/modules/document-model/call-session-types";
 export type { ChatLine, ReactionShown, PointerShown, SessionStatus, Broadcast, SessionView, Notice, CallSession } from "@/modules/document-model/call-session-types";
 import { callLoad, callMode, videoAllowed } from "@/modules/shared/limits";
 import type { CallContext } from "@/modules/calls/rights";
 import type { CallMedia, CallView, JoinDevice, Joined, MediaAccess, Participant } from "@/modules/calls/store";
+import { mediaSchema } from "@/modules/calls/media-schema";
 import { mediaNoticeCode, type MediaKind } from "@/modules/calls/media-errors";
 import { desktopApp } from "@/modules/ui/native-app";
-import { api } from "@/modules/ui/ui/ui";
+import { api, ApiError, friendlyError } from "@/modules/ui/ui/ui";
 import { DEFAULT_BLUR, effectNotice, NO_EFFECT, type EffectNotice, type EffectPipeline, type VideoEffect } from "@/modules/calls/video-effects";
 import { camera, fitCamera, listDevices, microphone, nativeBlur, readCallPrefs, readDeviceChoice, readOwnBackground, removeOwnBackground, saveOwnBackground, screen, writeCallPrefs, writeDeviceChoice, type DeviceChoice } from "./media";
 import { releaseSegmenter, segmentationState, startEffects, type EffectRenderer } from "./effects";
 import type { Denoised } from "./noise";
 import { meshTransport } from "./mesh-transport";
 import { stalledPeers, type StallWatch } from "@/modules/calls/stalled";
-import type { CallTransport, MeshSignal } from "./transport";
+import type { CallTransport, LocalTracks, MeshSignal } from "./transport";
 import { ADAPT_START, adapt, linkStats, qualityOf, type AdaptState, type LinkQuality, type StatsSample } from "@/modules/calls/quality";
 
 // A microphone, camera or screen that would not start: its notice code
@@ -41,9 +43,37 @@ async function acquire<R>(kind: MediaKind, start: () => Promise<R>): Promise<R> 
     return await start();
   } catch (e) {
     const app = desktopApp();
-    throw new MediaFailure(mediaNoticeCode(kind, e, { desktop: !!app, desktopCalls: typeof app?.callRing === "function" }) ?? "");
+    throw new MediaFailure(mediaNoticeCode(kind, e, { desktop: !!app, desktopCalls: z.util.getParsedType(app?.callRing) === "function" }) ?? "");
   }
 }
+
+const callEvent = z.looseObject({ type: z.string() });
+const peerMedia = mediaSchema.partial();
+const stateView = z.object({
+  id: z.string(),
+  people: z.array(z.object({
+    id: z.string(),
+    speaker: z.boolean(),
+    moderator: z.boolean().optional(),
+    hand: z.number().nullish(),
+    room: z.number().optional(),
+    media: peerMedia,
+    devices: z.array(z.object({ peer: z.string(), media: peerMedia, hand: z.number().nullish() })).optional(),
+  })),
+});
+function isStateEvent(event: z.infer<typeof callEvent>): event is { type: "state"; call: CallView } {
+  return event.type === "state" && stateView.safeParse(event.call).success;
+}
+const incomingSignal = z.looseObject({
+  kind: z.enum(["offer", "answer", "ice", "bye"]),
+  sdp: z.string().optional(),
+  candidate: z.looseObject({
+    candidate: z.string().optional(),
+    sdpMid: z.string().nullish(),
+    sdpMLineIndex: z.number().nullish(),
+    usernameFragment: z.string().nullish(),
+  }).nullish(),
+});
 
 const REACTION_MS = 4000;
 const POINTER_MS = 2500;
@@ -161,13 +191,13 @@ export function startCallSession(context: CallContext, self: { id: string; name:
   };
   let notice: Notice | null = null;
   // Listeners of the events this module leaves to others (captions, requests).
-  const eventListeners = new Set<(data: Record<string, unknown>) => void>();
+  const eventListeners = new Set<Parameters<CallSession["onEvent"]>[0]>();
   // Peer id → the person (an added device speaks for its person).
   let owners = new Map<string, string>();
   let transport: CallTransport | null = null;
   let source: EventSource | null = null;
   let callId: string | null = null;
-  let tracks: { audio: MediaStreamTrack | null; camera: MediaStreamTrack | null; screen: MediaStreamTrack | null; screenAudio: MediaStreamTrack | null } = { audio: null, camera: null, screen: null, screenAudio: null };
+  let tracks: Required<LocalTracks> = { audio: null, camera: null, screen: null, screenAudio: null };
   // The camera and microphone as they come; what is sent may be drawn
   // (effects) or cleaned (RNNoise) from them.
   let rawCamera: MediaStreamTrack | null = null;
@@ -179,14 +209,18 @@ export function startCallSession(context: CallContext, self: { id: string; name:
   let ended = false;
   const timers = new Set<number>();
 
+  const notify = () => {
+    const current = Array.from(listeners);
+    for (const listener of current) listener();
+  };
   const set = (change: Partial<SessionView>) => {
     view = { ...view, ...change };
-    for (const listener of [...listeners]) listener();
+    notify();
   };
-  const fail = (error: unknown) => {
-    if (error instanceof MediaFailure && !error.message) return;
-    notice = { text: (error as Error)?.message || String(error), at: Date.now() };
-    for (const listener of [...listeners]) listener();
+  const fail = (cause: unknown) => {
+    if (cause instanceof MediaFailure && !cause.message) return;
+    notice = { text: cause instanceof Error && cause.message ? cause.message : friendlyError(cause), at: Date.now() };
+    notify();
   };
   // Pointers on a shared screen: a person's latest point, and the dots of
   // their marks (a stroke) – points fading after POINTER_MS, strokes after
@@ -207,19 +241,27 @@ export function startCallSession(context: CallContext, self: { id: string; name:
 
   // Outgoing messages one after another: an offer before its candidates.
   let queue: Promise<unknown> = Promise.resolve();
-  const post = <T>(path: string, body: Record<string, unknown>) => {
-    const next = queue.then(() => api<T>(`${base}/${path}`, { call: callId, client, ...extra, ...body }));
-    queue = next.catch(() => {});
+  const post = <T>(path: string, body: Parameters<CallSession["request"]>[1]) => {
+    const dispatch = () => api<T>(`${base}/${path}`, { call: callId, client, ...extra, ...body });
+    const next = queue.then(dispatch, dispatch);
+    queue = next;
     return next;
   };
   // A transport closing for a new one (promotion): its goodbyes would go out
   // under this tab's new id and end the others' fresh connection to it.
   let hushed = false;
+  const warnings = new Set<string>();
+  const warnOnce = (message: string) => {
+    if (warnings.has(message)) return;
+    warnings.add(message);
+    console.warn(message);
+  };
   const send = (signal: MeshSignal) => {
     if (ended || !callId || hushed) return;
-    void post("signal", signal as unknown as Record<string, unknown>).catch((e) => {
+    post("signal", signal).catch((e) => {
       // A peer that left meanwhile is no error worth showing.
-      if (!/nicht mehr im Anruf|no longer in the call/i.test((e as Error).message)) console.warn("Call signal", e);
+      if (e instanceof Error && /nicht mehr im Anruf|no longer in the call/i.test(e.message)) return;
+      warnOnce("Call signalling failed");
     });
   };
 
@@ -228,9 +270,9 @@ export function startCallSession(context: CallContext, self: { id: string; name:
     cam: !!tracks.camera,
     screen: !!tracks.screen,
     blur: view.blur,
-    ...(tracks.screen && tracks.screenAudio ? { screenAudio: true } : {}),
-    ...(tracks.screen && view.pointersAllowed ? { pointers: true } : {}),
-    ...(transport ? { camStream: transport.streamIds.camera, screenStream: transport.streamIds.screen } : {}),
+    ...(!!tracks.screen && !!tracks.screenAudio && { screenAudio: true }),
+    ...(!!tracks.screen && view.pointersAllowed && { pointers: true }),
+    ...(!!transport && { camStream: transport.streamIds.camera, screenStream: transport.streamIds.screen }),
   });
   const publishMedia = async () => {
     set({
@@ -286,7 +328,7 @@ export function startCallSession(context: CallContext, self: { id: string; name:
     if (said && said !== effectNoticed) {
       effectNoticed = said;
       notice = { text: `effect:${said}`, at: Date.now() };
-      for (const listener of [...listeners]) listener();
+      notify();
     }
   };
   // The camera track sent: the raw one (no effect, or the camera's own
@@ -331,10 +373,10 @@ export function startCallSession(context: CallContext, self: { id: string; name:
       }
       denoised = next;
       return next.track;
-    } catch (e) {
-      console.warn("Call: noise suppression", (e as Error)?.message || e);
+    } catch {
+      warnOnce("Call noise suppression failed");
       notice = { text: "noise:failed", at: Date.now() };
-      for (const listener of [...listeners]) listener();
+      notify();
       return raw;
     }
   };
@@ -368,8 +410,11 @@ export function startCallSession(context: CallContext, self: { id: string; name:
   function onPageHide() {
     if (!callId || ended) return;
     try {
-      navigator.sendBeacon(`${base}/leave`, new Blob([JSON.stringify({ call: callId, client, ...extra })], { type: "application/json" }));
-    } catch {}
+      const queued = navigator.sendBeacon(`${base}/leave`, new Blob([JSON.stringify({ call: callId, client, ...extra })], { type: "application/json" }));
+      if (!queued) warnOnce("Call leave beacon was not queued");
+    } catch {
+      warnOnce("Call leave beacon failed");
+    }
   }
 
   // Into another room of the call (breakout rooms): a LiveKit token for
@@ -414,28 +459,31 @@ export function startCallSession(context: CallContext, self: { id: string; name:
     // No longer allowed to speak, or the call grew to audio only.
     if (lost) {
       stopAll();
-      await publishMedia().catch(() => {});
+      await publishMedia().catch(() => warnOnce("Call media update failed after stopping capture"));
     } else if (!videoAllowed(mode) && (tracks.camera || tracks.screen)) {
       stopCamera();
       stopScreen();
-      await publishMedia().catch(() => {});
+      await publishMedia().catch(() => warnOnce("Call media update failed after stopping capture"));
     } else if (modeChanged && tracks.camera && rawCamera) await fitCamera(rawCamera, mode);
   }
 
-  function onEvent(data: Record<string, unknown>) {
-    for (const listener of [...eventListeners])
+  function onEvent(data: z.infer<typeof callEvent>) {
+    for (const listener of Array.from(eventListeners))
       try {
         listener(data);
-      } catch {}
+      } catch {
+        warnOnce("Call event listener failed");
+      }
     switch (data.type) {
       case "state":
-        void applyState(data.call as CallView);
+        if (isStateEvent(data)) applyState(data.call).catch(fail);
+        else warnOnce("Call event could not be processed");
         return;
       case "signal": {
         const from = String(data.from);
         const kind = String(data.kind);
         if (kind === "offer" || kind === "answer" || kind === "ice" || kind === "bye") {
-          const signal = data as { kind: string; sdp?: string; candidate?: RTCIceCandidateInit | null };
+          const signal = incomingSignal.parse(data);
           if (waiting) waiting.push({ from, data: signal });
           else transport?.receive(from, signal);
           return;
@@ -449,7 +497,8 @@ export function startCallSession(context: CallContext, self: { id: string; name:
           set({ reactions: [...view.reactions, shown].slice(-20) });
           later(() => set({ reactions: view.reactions.filter((r) => r.id !== shown.id) }), REACTION_MS);
         } else if (kind === "pointer") {
-          addPointer({ from, name, x: Number(data.x), y: Number(data.y), at: Date.now(), mark: !!data.mark, ...(typeof data.screen === "string" ? { screen: data.screen } : {}) });
+          const screen = z.string().safeParse(data.screen);
+          addPointer({ from, name, x: Number(data.x), y: Number(data.y), at: Date.now(), mark: !!data.mark, ...(screen.success && { screen: screen.data }) });
         }
         return;
       }
@@ -480,10 +529,10 @@ export function startCallSession(context: CallContext, self: { id: string; name:
       case "mute":
         if (tracks.audio) {
           stopMic();
-          void publishMedia().catch(fail);
+          publishMedia().catch(fail);
         }
         notice = { text: `mute:${String(data.by || "")}`, at: Date.now() };
-        for (const listener of [...listeners]) listener();
+        notify();
         return;
       case "broadcast": {
         const b: Broadcast = { id: rid(), name: String(data.name || ""), text: String(data.text || ""), at: Number(data.at) || Date.now() };
@@ -495,7 +544,7 @@ export function startCallSession(context: CallContext, self: { id: string; name:
       case "recording":
         if (data.outcome === "declined" || data.outcome === "expired" || data.outcome === "failed") {
           notice = { text: `recording:${String(data.outcome)}`, at: Date.now() };
-          for (const listener of [...listeners]) listener();
+          notify();
         }
         return;
     }
@@ -508,6 +557,11 @@ export function startCallSession(context: CallContext, self: { id: string; name:
   // the administrators get a recommendation to set one up
   // (modules/calls/failures.ts). The person sees the hint in the call.
   const reported = new Set<string>();
+  function reportFailure(peer: string) {
+    if (reported.has(peer)) return;
+    reported.add(peer);
+    post("failed", { peer }).catch(() => warnOnce("Call connection failure report failed"));
+  }
   async function connect(access: MediaAccess | undefined, peer: string): Promise<CallTransport> {
     let next: CallTransport;
     if (access?.kind === "livekit") {
@@ -517,17 +571,15 @@ export function startCallSession(context: CallContext, self: { id: string; name:
         selfId: peer,
         url: access.url,
         token: access.token,
-        onServerVersion: (version) => void post("server-info", { version }).catch(() => {}),
+        onServerVersion: (version) => {
+          post("server-info", { version }).catch(() => warnOnce("Call server version report failed"));
+        },
       });
     } else next = meshTransport({ selfId: peer, iceServers, send });
     next.onChange(() => {
       if (transport !== next) return;
       const remote = next.remote();
-      for (const r of remote)
-        if (r.state === "failed" && !reported.has(r.userId)) {
-          reported.add(r.userId);
-          void post("failed", { peer: r.userId }).catch(() => {});
-        }
+      for (const r of remote) if (r.state === "failed") reportFailure(r.userId);
       checkStalled(remote);
       // Who speaks, as people (an added device's microphone is its person's voice).
       set({ remote, speaking: [...new Set((next.speaking?.() ?? []).map((id) => owners.get(id) ?? id))] });
@@ -546,11 +598,7 @@ export function startCallSession(context: CallContext, self: { id: string; name:
     // Two listeners send each other nothing: their connection is never made.
     const speakers = new Map(devicePeers(view.call?.people ?? [], view.peer).map((d) => [d.id, d.person.speaker]));
     const stalled = stalledPeers(stallWatch, remote, Date.now(), (id) => view.speaker || speakers.get(id) === true);
-    for (const id of stalled)
-      if (!reported.has(id)) {
-        reported.add(id);
-        void post("failed", { peer: id }).catch(() => {});
-      }
+    for (const id of stalled) reportFailure(id);
     if (stalled.join() !== view.stalled.join()) set({ stalled });
   }
 
@@ -603,7 +651,7 @@ export function startCallSession(context: CallContext, self: { id: string; name:
   async function measure() {
     const current = transport;
     if (ended || !current?.stats || view.status !== "joined" || document.visibilityState === "hidden") return;
-    const stats = await current.stats().catch(() => null);
+    const stats = await current.stats();
     if (!stats || ended || transport !== current) return;
     const quality: Record<string, LinkQuality> = {};
     const next = new Map<string, StatsSample>();
@@ -613,9 +661,9 @@ export function startCallSession(context: CallContext, self: { id: string; name:
     }
     const own = stats.own ? qualityOf(linkStats(null, stats.own), stats.own) : "unknown";
     samples = next;
-    if (!iceReported && typeof stats.relay === "boolean" && base === MEMBERS.base) {
+    if (!iceReported && (stats.relay === true || stats.relay === false) && base === MEMBERS.base) {
       iceReported = true;
-      void post("ice", { relay: stats.relay, transport: current.kind }).catch(() => {});
+      post("ice", { relay: stats.relay, transport: current.kind }).catch(() => warnOnce("Call relay report failed"));
     }
     const step = adapt(adaptState, own, Date.now());
     adaptState = step.state;
@@ -632,78 +680,89 @@ export function startCallSession(context: CallContext, self: { id: string; name:
     set({ quality, ownQuality: own });
   }
 
+  function refreshDevices() {
+    listDevices()
+      .then((devices) => {
+        if (!ended) set({ devices });
+      })
+      .catch(() => warnOnce("Call device list unavailable"));
+  }
+
   async function join(consent = false) {
+    let joined: Joined;
     try {
-      let joined: Joined;
-      try {
-        joined = await api<Joined>(`${base}/join`, { kind: context.kind, id: context.id, client, ...extra, ...(consent ? { consent: true } : {}), ...(how ? { device: how } : {}) });
-      } catch (e) {
-        const failed = e as { status?: number; data?: Record<string, unknown> | null };
-        // A recording runs: the person decides first (the call screen asks).
-        if (failed.status === 428 && !consent) return set({ status: "consent", error: (e as Error).message });
-        // In the call on another device already: add this one, or move here.
-        if (failed.status === 409 && failed.data?.code === "already_in_call") {
-          const options = (Array.isArray(failed.data.options) ? failed.data.options : []).filter((o): o is "add" | "transfer" => o === "add" || o === "transfer");
-          return set({ status: "choose", error: (e as Error).message, deviceChoice: { devices: Number(failed.data.devices) || 2, options: options.length ? options : ["transfer"] } });
-        }
-        throw e;
-      }
-      if (ended) return;
-      callId = joined.call.id;
-      // The id the others know this tab by (older servers: the account's).
-      const peer = joined.me?.device ?? self.id;
-      const added = !!joined.me?.added;
-      set({ peer, added, sound: !added, deviceChoice: null });
-      iceServers = joined.ice.iceServers as RTCIceServer[];
-      // A meeting's guest link (#953) answers without `media` when it has none of its own.
-      const connected = await connect(joined.media, peer);
-      if (ended) return connected.close();
-      transport = connected;
-      set({ status: "joined", error: null, right: joined.right, speaker: joined.me.speaker, moderator: !!joined.me.moderator, turn: joined.ice.turn, googleStun: joined.media?.kind !== "livekit" && !!joined.ice.googleStun });
-      // The stream first, then the connections: an offer the others send
-      // to this tab must find it listening (else it is lost and both sides
-      // wait for each other).
-      const s = new EventSource(`${base}/stream?call=${encodeURIComponent(callId)}&client=${encodeURIComponent(client)}${extraQuery}`);
-      source = s;
-      let ready: () => void = () => {};
-      const listening = new Promise<void>((resolve) => (ready = resolve));
-      let fresher = false;
-      s.onmessage = (e) => {
-        try {
-          const data = JSON.parse(e.data) as Record<string, unknown>;
-          if (data.type === "ready") return ready();
-          if (data.type === "state") fresher = true;
-          onEvent(data);
-        } catch {}
-      };
-      await Promise.race([listening, new Promise((resolve) => window.setTimeout(resolve, 10_000))]);
-      if (ended) return;
-      // A state that came over the stream meanwhile is newer than the join's.
-      if (!fresher) await applyState(joined.call);
-      // Closed for good (not in the call any more): the call is over here.
-      s.onerror = () => {
-        if (s.readyState === EventSource.CLOSED && !ended) finish("ended");
-      };
-      window.addEventListener("pagehide", onPageHide);
-      if (!statsTimer)
-        statsTimer = window.setInterval(() => {
-          checkStalled();
-          void measure().catch(() => {});
-        }, STATS_MS);
-      void listDevices().then((devices) => set({ devices }));
-      void readOwnBackground().then((own) => !ended && set({ ownBackground: !!own }));
-      // The device check's choice: once, after the first join (an added
-      // device stays muted, a listener has no microphone).
-      const wanted = start;
-      start = undefined;
-      if (wanted && !added && session) {
-        if (wanted.mic && view.speaker) await session.toggleMic();
-        if (wanted.cam && view.speaker && videoAllowed(view.mode)) await session.toggleCam();
-      }
+      joined = await api<Joined>(`${base}/join`, { kind: context.kind, id: context.id, client, ...extra, ...(consent && { consent: true }), ...(!!how && { device: how }) });
     } catch (e) {
-      finish("error", (e as Error).message);
+      if (!(e instanceof ApiError)) throw e;
+      // A recording runs: the person decides first (the call screen asks).
+      if (e.status === 428 && !consent) return set({ status: "consent", error: e.message });
+      // In the call on another device already: add this one, or move here.
+      if (e.status === 409 && e.data?.code === "already_in_call") {
+        const options = (Array.isArray(e.data.options) ? e.data.options : []).filter((o): o is "add" | "transfer" => o === "add" || o === "transfer");
+        return set({ status: "choose", error: e.message, deviceChoice: { devices: Number(e.data.devices) || 2, options: options.length ? options : ["transfer"] } });
+      }
+      throw e;
+    }
+    if (ended) return;
+    callId = joined.call.id;
+    // The id the others know this tab by (older servers: the account's).
+    const peer = joined.me?.device ?? self.id;
+    const added = !!joined.me?.added;
+    set({ peer, added, sound: !added, deviceChoice: null });
+    iceServers = joined.ice.iceServers;
+    // A meeting's guest link (#953) answers without `media` when it has none of its own.
+    const connected = await connect(joined.media, peer);
+    if (ended) return connected.close();
+    transport = connected;
+    set({ status: "joined", error: null, right: joined.right, speaker: joined.me.speaker, moderator: !!joined.me.moderator, turn: joined.ice.turn, googleStun: joined.media?.kind !== "livekit" && !!joined.ice.googleStun });
+    // The stream first, then the connections: an offer the others send
+    // to this tab must find it listening (else it is lost and both sides
+    // wait for each other).
+    const s = new EventSource(`${base}/stream?call=${encodeURIComponent(callId)}&client=${encodeURIComponent(client)}${extraQuery}`);
+    source = s;
+    let ready: () => void = () => {};
+    const listening = new Promise<void>((resolve) => (ready = resolve));
+    let fresher = false;
+    s.onmessage = (e) => {
+      try {
+        const data = callEvent.parse(JSON.parse(e.data));
+        if (data.type === "ready") return ready();
+        if (data.type === "state") fresher = true;
+        onEvent(data);
+      } catch {
+        warnOnce("Call event could not be processed");
+      }
+    };
+    await Promise.race([listening, new Promise((resolve) => window.setTimeout(resolve, 10_000))]);
+    if (ended) return;
+    // A state that came over the stream meanwhile is newer than the join's.
+    if (!fresher) await applyState(joined.call);
+    // Closed for good (not in the call any more): the call is over here.
+    s.onerror = () => {
+      if (s.readyState === EventSource.CLOSED && !ended) finish("ended");
+    };
+    window.addEventListener("pagehide", onPageHide);
+    if (!statsTimer)
+      statsTimer = window.setInterval(() => {
+        checkStalled();
+        measure().catch(() => warnOnce("Call quality measurement failed"));
+      }, STATS_MS);
+    refreshDevices();
+    readOwnBackground()
+      .then((own) => {
+        if (!ended) set({ ownBackground: !!own });
+      })
+      .catch(() => warnOnce("Call background unavailable"));
+    // The device check's choice: once, after the first join (an added
+    // device stays muted, a listener has no microphone).
+    const wanted = start;
+    start = undefined;
+    if (wanted && !added && session) {
+      if (wanted.mic && view.speaker) await session.toggleMic();
+      if (wanted.cam && view.speaker && videoAllowed(view.mode)) await session.toggleCam();
     }
   }
+  const joinFailed = (cause: unknown) => finish("error", cause instanceof Error ? cause.message : friendlyError(cause));
   // Set before the join answers (it is asynchronous).
   let session: CallSession | null = null;
   // Push to talk: Space is held (the microphone goes off when let go).
@@ -719,7 +778,7 @@ export function startCallSession(context: CallContext, self: { id: string; name:
       await publishMedia();
     }
   }
-  void join();
+  join().catch(joinFailed);
 
   const guarded = (fn: () => Promise<void>) => async () => {
     if (ended) return;
@@ -731,7 +790,7 @@ export function startCallSession(context: CallContext, self: { id: string; name:
   };
   // The same with arguments.
   const guarded2 =
-    <A extends unknown[]>(fn: (...args: A) => Promise<void>) =>
+    <A extends unknown[], R>(fn: (...args: A) => Promise<R>) =>
     async (...args: A) => {
       if (ended || !callId) return;
       try {
@@ -745,12 +804,14 @@ export function startCallSession(context: CallContext, self: { id: string; name:
     snapshot: () => view,
     subscribe(listener) {
       listeners.add(listener);
-      return () => void listeners.delete(listener);
+      return () => {
+        listeners.delete(listener);
+      };
     },
     async leave() {
       const id = callId;
       finish("ended");
-      if (id) await api(`${base}/leave`, { call: id, client, ...extra }).catch(() => {});
+      if (id) await api(`${base}/leave`, { call: id, client, ...extra }).catch(() => warnOnce("Call leave request failed"));
     },
     toggleMic: guarded(async () => {
       if (tracks.audio) stopMic();
@@ -760,7 +821,7 @@ export function startCallSession(context: CallContext, self: { id: string; name:
         tracks.audio = await micTrack(raw);
       }
       await publishMedia();
-      void listDevices().then((devices) => set({ devices }));
+      refreshDevices();
     }),
     toggleCam: guarded(async () => {
       if (tracks.camera) stopCamera();
@@ -771,7 +832,7 @@ export function startCallSession(context: CallContext, self: { id: string; name:
         tracks.camera = await cameraTrack(rawCamera);
       }
       await publishMedia();
-      void listDevices().then((devices) => set({ devices }));
+      refreshDevices();
     }),
     toggleScreen: guarded(async () => {
       if (tracks.screen) stopScreen();
@@ -783,13 +844,13 @@ export function startCallSession(context: CallContext, self: { id: string; name:
         track.addEventListener("ended", () => {
           if (tracks.screen !== track) return;
           stopScreen();
-          void publishMedia().catch(fail);
+          publishMedia().catch(fail);
         });
         // The sound alone ended (the tab closed its audio): the picture goes on.
         captured.audio?.addEventListener("ended", () => {
           if (tracks.screenAudio !== captured.audio) return;
           tracks.screenAudio = null;
-          void publishMedia().catch(fail);
+          publishMedia().catch(fail);
         });
         tracks.screen = track;
         tracks.screenAudio = captured.audio;
@@ -798,7 +859,7 @@ export function startCallSession(context: CallContext, self: { id: string; name:
         } catch (e) {
           // Refused (three share already, or the call became audio only): it stops here too.
           stopScreen();
-          await publishMedia().catch(() => {});
+          await publishMedia().catch(() => warnOnce("Call media update failed after stopping capture"));
           throw e;
         }
         return;
@@ -818,10 +879,10 @@ export function startCallSession(context: CallContext, self: { id: string; name:
         await saveOwnBackground(file);
         set({ ownBackground: true });
         await applyEffect({ kind: "image", image: "own" }, true);
-      } catch (e) {
-        console.warn("Call: own background", (e as Error)?.message || e);
+      } catch {
+        warnOnce("Call background update failed");
         notice = { text: "effect:picture", at: Date.now() };
-        for (const listener of [...listeners]) listener();
+        notify();
       }
     },
     removeOwnBackground: async () => {
@@ -874,7 +935,7 @@ export function startCallSession(context: CallContext, self: { id: string; name:
         if (ended || now - last < (mark ? 50 : 80)) return;
         last = now;
         addPointer({ from: view.peer, name: self.name, x, y, at: now, mark, screen: screenOf });
-        void post("signal", { kind: "pointer", screen: screenOf, x, y, mark }).catch(() => {});
+        post("signal", { kind: "pointer", screen: screenOf, x, y, mark }).catch(() => warnOnce("Call pointer delivery failed"));
       };
     })(),
     async allow(userId, allow) {
@@ -916,40 +977,40 @@ export function startCallSession(context: CallContext, self: { id: string; name:
     joinAgreeing: () => {
       if (ended || view.status !== "consent") return;
       set({ status: "joining", error: null });
-      void join(true);
+      join(true).catch(joinFailed);
     },
-    record: guarded2(async (kind: "av" | "audio", transcript: boolean) => void (await post("record", { kind, transcript }))),
+    record: guarded2((kind: "av" | "audio", transcript: boolean) => post("record", { kind, transcript })),
     consent: guarded2(async (agree: boolean) => {
       const r = view.call?.recording;
       if (r) await post("consent", { recording: r.id, agree });
     }),
-    stopRecording: guarded2(async () => void (await post("record-stop", {}))),
-    muteAll: guarded2(async () => void (await post("mute-all", {}))),
-    lowerHands: guarded2(async () => void (await post("lower-hands", {}))),
-    remove: guarded2(async (userId: string) => void (await post("remove", { user: userId }))),
-    setWebinar: guarded2(async (on: boolean) => void (await post("webinar", { on }))),
-    openBreakouts: guarded2(async (input: Record<string, unknown>) => void (await post("breakout", input))),
-    moveTo: guarded2(async (userId: string, room: number) => void (await post("breakout-move", { user: userId, room }))),
-    closeBreakouts: guarded2(async () => void (await post("breakout-close", {}))),
-    broadcast: guarded2(async (text: string) => void (await post("broadcast", { text }))),
-    ask: guarded2(async (text: string) => void (await post("question", { text }))),
+    stopRecording: guarded2(() => post("record-stop", {})),
+    muteAll: guarded2(() => post("mute-all", {})),
+    lowerHands: guarded2(() => post("lower-hands", {})),
+    remove: guarded2((userId: string) => post("remove", { user: userId })),
+    setWebinar: guarded2((on: boolean) => post("webinar", { on })),
+    openBreakouts: guarded2((input: Parameters<CallSession["openBreakouts"]>[0]) => post("breakout", input)),
+    moveTo: guarded2((userId: string, room: number) => post("breakout-move", { user: userId, room })),
+    closeBreakouts: guarded2(() => post("breakout-close", {})),
+    broadcast: guarded2((text: string) => post("broadcast", { text })),
+    ask: guarded2((text: string) => post("question", { text })),
     vote: guarded2(async (questionId: string, on: boolean) => {
       await post("question-vote", { question: questionId, on });
       set({ votes: on ? [...new Set([...view.votes, questionId])] : view.votes.filter((v) => v !== questionId) });
     }),
-    answer: guarded2(async (questionId: string, on: boolean) => void (await post("question-answer", { question: questionId, on }))),
-    removeQuestion: guarded2(async (questionId: string) => void (await post("question-remove", { question: questionId }))),
+    answer: guarded2((questionId: string, on: boolean) => post("question-answer", { question: questionId, on })),
+    removeQuestion: guarded2((questionId: string) => post("question-remove", { question: questionId })),
     setVisible: (userIds, large) => transport?.setVisible?.(userIds, large),
     dismissBroadcast: (id) => set({ broadcasts: view.broadcasts.filter((b) => b.id !== id) }),
     chooseDevice: (choice) => {
       if (ended || view.status !== "choose") return;
       how = choice;
       set({ status: "joining", error: null });
-      void join();
+      join().catch(joinFailed);
     },
     toggleSound: () => set({ sound: !view.sound, promoted: false }),
-    answerPromoted: (soundOn) => set({ promoted: false, ...(soundOn ? { sound: true } : {}) }),
-    spotlight: guarded2(async (tile: string | null) => void (await post("spotlight", { tile }))),
+    answerPromoted: (soundOn) => set({ promoted: false, ...(soundOn && { sound: true }) }),
+    spotlight: guarded2((tile: string | null) => post("spotlight", { tile })),
     setAudioOnly: guarded2(async (on: boolean) => setAudioOnly(on)),
     dismissAudioOnly: () => set({ suggestAudioOnly: false }),
     talk: guarded2(async (down: boolean) => {
@@ -982,14 +1043,16 @@ export function startCallSession(context: CallContext, self: { id: string; name:
       await publishMedia();
     }),
     guest: base !== MEMBERS.base,
-    request: <T>(path: string, body: Record<string, unknown>) => {
+    request: <T>(path: string, body: Parameters<CallSession["request"]>[1]) => {
       if (ended || !callId) return Promise.reject(new Error("ended"));
       // Beside the signalling's queue: a caption's transcription takes seconds.
       return api<T>(`${base}/${path}`, { call: callId, client, ...extra, ...body });
     },
     onEvent(listener) {
       eventListeners.add(listener);
-      return () => void eventListeners.delete(listener);
+      return () => {
+        eventListeners.delete(listener);
+      };
     },
     micTrack: () => (ended ? null : rawMic),
   };

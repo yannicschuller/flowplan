@@ -53,7 +53,7 @@ export function autoScrollStep(
   y: number,
   edge = SCROLL_EDGE,
   max = SCROLL_MAX,
-): { x: number; y: number } {
+) {
   const axis = (from: number, to: number, at: number) => {
     const zone = Math.min(edge, (to - from) / 4);
     const start = edgeSpeed(at - from, zone, max),

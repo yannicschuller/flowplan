@@ -5,6 +5,7 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Identity } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 const dir = mkdtempSync(join(tmpdir(), "flowplan-sso-mappings-"));
 process.env.FLOWPLAN_DATA_DIR = dir;
 const { run, id, one, all } = await import("../modules/platform/db");
@@ -12,20 +13,20 @@ const { createWorkspace } = await import("../modules/workspaces/seed");
 const { command } = await import("../modules/api/api");
 const { syncSsoMemberships, ssoSources } = await import("../modules/auth/sso-mappings");
 
-async function account(name: string, local = false) {
+async function account(name: string, local = false): Promise<Identity> {
   const uid = id();
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, local ? `local:${uid}` : `https://idp|${uid}`, name, `${name}@example.test`);
   if (local)
     await run("INSERT INTO local_accounts(user_id,email,password_hash,created_at) VALUES(?,?,?,?)", uid, `${name}@example.test`, "x", Date.now());
-  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" } as Identity;
+  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" };
 }
 const role = async (wid: string, uid: string) => (await one<{ role: string }>("SELECT role FROM members WHERE workspace_id=? AND user_id=?", wid, uid))?.role ?? null;
 const inGroup = async (gid: string, uid: string) => !!(await one("SELECT 1 FROM group_members WHERE group_id=? AND user_id=?", gid, uid));
 
 // The owner here also administers the instance: only admins map SSO groups.
-const owner = { ...(await account("owner")), isAdmin: true } as Identity;
+const owner: Identity = { ...(await account("owner")), isAdmin: true };
 const wid = await createWorkspace(owner.id, "Firma");
-const marketing = ((await command(owner, { action: "group.create", workspaceId: wid, name: "Marketing" })) as { id: string }).id;
+const marketing = createdResult(await command(owner, { action: "group.create", workspaceId: wid, name: "Marketing" })).id;
 await command(owner, { action: "sso.mapping.add", workspaceId: wid, ssoGroup: "staff", role: "viewer" });
 await command(owner, { action: "sso.mapping.add", workspaceId: wid, ssoGroup: "editors", role: "editor" });
 await command(owner, { action: "sso.mapping.add", workspaceId: wid, ssoGroup: "mkt", groupId: marketing });
@@ -38,7 +39,7 @@ test("only owners who administer the instance map SSO groups, never in the demo"
   const own = await createWorkspace(mallory.id, "Eigener");
   await assert.rejects(async () => await command(mallory, { action: "sso.mapping.add", workspaceId: own, ssoGroup: "staff", role: "viewer" }), /Administrator/);
   assert.equal(await one("SELECT 1 FROM sso_mappings WHERE workspace_id=?", own), undefined);
-  const demo = { ...mallory, demo: true, isAdmin: true } as unknown as Identity;
+  const demo: Identity = { ...mallory, demo: true, isAdmin: true };
   await assert.rejects(async () => await command(demo, { action: "sso.mapping.add", workspaceId: own, ssoGroup: "staff", role: "viewer" }), /Demo/);
 });
 
@@ -55,7 +56,7 @@ test("a mapping with the same group, role and workspace group is refused; an emp
   await assert.rejects(async () => await command(owner, { action: "sso.mapping.add", workspaceId: wid, ssoGroup: "mkt", groupId: marketing }), /gibt es schon/);
   await assert.rejects(async () => await command(owner, { action: "sso.mapping.add", workspaceId: wid, ssoGroup: "leads", role: "owner", groupId: marketing }), /gibt es schon/);
   const before = Number((await one<{ n: number }>("SELECT COUNT(*) n FROM sso_mappings WHERE workspace_id=?", wid))!.n);
-  const added = (await command(owner, { action: "sso.mapping.add", workspaceId: wid, ssoGroup: "mkt", role: "viewer", groupId: marketing })) as { id: string };
+  const added = createdResult(await command(owner, { action: "sso.mapping.add", workspaceId: wid, ssoGroup: "mkt", role: "viewer", groupId: marketing }));
   assert.equal(Number((await one<{ n: number }>("SELECT COUNT(*) n FROM sso_mappings WHERE workspace_id=?", wid))!.n), before + 1);
   assert.deepEqual(await one("SELECT sso_group,role,group_id FROM sso_mappings WHERE id=?", added.id), { sso_group: "mkt", role: "viewer", group_id: marketing });
   await command(owner, { action: "sso.mapping.delete", workspaceId: wid, id: added.id });
@@ -146,7 +147,7 @@ test("accounts with e-mail and password are not affected", async () => {
 test("changing a mapping applies right away to people signed in through SSO", async () => {
   const eva = await account("eva");
   await run("INSERT INTO sessions(token,user_id,groups_json,expires,created_at,sso) VALUES(?,?,?,?,?,1)", id(), eva.id, JSON.stringify(["design"]), Date.now() + 3600_000, Date.now());
-  const mapping = (await command(owner, { action: "sso.mapping.add", workspaceId: wid, ssoGroup: "design", role: "editor" })) as { id: string };
+  const mapping = createdResult(await command(owner, { action: "sso.mapping.add", workspaceId: wid, ssoGroup: "design", role: "editor" }));
   assert.equal(await role(wid, eva.id), "editor");
   await command(owner, { action: "sso.mapping.delete", workspaceId: wid, id: mapping.id });
   assert.equal(await role(wid, eva.id), null);

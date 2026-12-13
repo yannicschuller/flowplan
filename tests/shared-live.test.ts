@@ -5,6 +5,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import * as Y from "yjs";
 import type { Identity } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
+import { tokenResult } from "./helpers/token-result";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(
   join(tmpdir(), "flowplan-shared-live-"),
 );
@@ -38,17 +40,17 @@ const owner = await user("owner"),
   wid = await createWorkspace(owner.id, "Live"),
   boot = await bootstrap(owner, wid);
 const b64 = (u: Uint8Array) => Buffer.from(u).toString("base64");
-const fails = async (fn: () => unknown, status: number) =>
+const fails = async <T>(fn: () => T, status: number) =>
   assert.rejects(async () => fn(), (e: any) => e.status === status);
 
 async function setup(html: string) {
-  const pid = (
-    (await command(owner, {
+  const pid = createdResult(
+    await command(owner, {
       action: "page.create",
       workspaceId: wid,
       spaceId: boot.spaces[0].id,
       title: "Live",
-    })) as { id: string }
+    }),
   ).id;
   await run(
     "UPDATE documents SET state=?,html=? WHERE page_id=?",
@@ -56,13 +58,13 @@ async function setup(html: string) {
     html,
     pid,
   );
-  const token = (
-    (await command(owner, {
+  const token = tokenResult(
+    await command(owner, {
       action: "share.create",
       pageId: pid,
       role: "editor",
       name: "Gäste",
-    })) as { token: string }
+    }),
   ).token;
   return { pid, token };
 }
@@ -71,13 +73,14 @@ function guest(token: string, pid: string) {
   const doc = new Y.Doc();
   let pgen = "";
   const sync = async (send = true) => {
-    const result = (await mutateSharedContent(token, {
+    const result = await mutateSharedContent(token, {
       action: "live",
       pageId: pid,
       pgen: pgen || undefined,
       vector: b64(Y.encodeStateVector(doc)),
-      ...(send && pgen ? { update: b64(Y.encodeStateAsUpdate(doc)) } : {}),
-    })) as { pgen: string; update: string; reset: boolean };
+      ...(send && !!pgen && { update: b64(Y.encodeStateAsUpdate(doc)) }),
+    });
+    assert.ok("pgen" in result && "update" in result && "reset" in result);
     if (result.reset || !pgen) {
       doc
         .getXmlFragment("default")
@@ -141,13 +144,13 @@ test("guests and members edit the same document live without reloads", async () 
 });
 
 test("live guest edits keep hidden links and mentions and refuse unshared references", async () => {
-  const secret = (
-    (await command(owner, {
+  const secret = createdResult(
+    await command(owner, {
       action: "page.create",
       workspaceId: wid,
       spaceId: boot.spaces[0].id,
       title: "Geheim",
-    })) as { id: string }
+    }),
   ).id;
   const { pid, token } = await setup(
     `<p><a href="#page=${secret}">Intern</a> und <span data-type="mention" data-mention="${owner.id}" data-label="owner">@owner</span></p>`,
@@ -218,13 +221,13 @@ test("a link may not grow a document without bound: size cap, daily byte budget,
 
 test("readers cannot edit live; a restored version keeps guest projections and a guest's change merges", async () => {
   const { pid, token } = await setup("<p>Text</p>");
-  const reader = (
-    (await command(owner, {
+  const reader = tokenResult(
+    await command(owner, {
       action: "share.create",
       pageId: pid,
       role: "viewer",
       name: "Lesen",
-    })) as { token: string }
+    }),
   ).token;
   await fails(
     async () => await mutateSharedContent(reader, { action: "live", pageId: pid }),
@@ -232,7 +235,7 @@ test("readers cannot edit live; a restored version keeps guest projections and a
   );
   const g = guest(token, pid);
   await g.sync();
-  const version = (await command(owner, { action: "page.snapshot", pageId: pid })) as { id: string };
+  const version = createdResult(await command(owner, { action: "page.snapshot", pageId: pid }));
   await memberEdit(pid, "<p>Text</p><p>Später</p>");
   await g.sync(false);
   // The guest writes while a member restores the older version (a new
@@ -295,7 +298,7 @@ test("updates that change nothing visible are counted and not kept; revoking a l
   await g.sync();
   assert.equal(await memberHtml(pid), "<p>Start</p><p>Gast</p>");
   // Revoking the link removes its projections; another link keeps its own.
-  const other = (await command(owner, { action: "share.create", pageId: pid, role: "editor", name: "Andere" })) as { token: string };
+  const other = tokenResult(await command(owner, { action: "share.create", pageId: pid, role: "editor", name: "Andere" }));
   await guest(other.token, pid).sync();
   assert.ok(await one("SELECT 1 FROM share_live WHERE key=?", key));
   await command(owner, { action: "share.revoke", pageId: pid, token });

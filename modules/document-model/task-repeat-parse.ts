@@ -115,7 +115,7 @@ export function withoutPhrase(text: string, phrase: RepeatPhrase) {
 // "Aufgabe hinzufügen …" saves (modules/tasks/personal-tasks.ts) and what its 🔁 chip
 // shows before (#978, modules/tasks/ui/my-tasks.tsx). A text that is only a
 // repeat ("täglich") stays the task's text, without a rule.
-export function repeatInText(text: string): { text: string; rule: TaskRepeat | null } {
+export function repeatInText(text: string) {
   const phrase = findRepeatPhrase(text);
   if (!phrase) return { text, rule: null };
   const rest = withoutPhrase(text, phrase);
@@ -129,7 +129,7 @@ const ordinal = (n: number) => `${n}${n % 10 === 1 && n !== 11 ? "st" : n % 10 =
 // by findRepeatPhrase.
 export function repeatPhrase(rule: TaskRepeat): string {
   const n = rule.interval;
-  const names: Record<TaskRepeat["freq"], [string, string]> = { daily: ["day", "days"], weekly: ["week", "weeks"], monthly: ["month", "months"], yearly: ["year", "years"] };
+  const names = { daily: ["day", "days"], weekly: ["week", "weeks"], monthly: ["month", "months"], yearly: ["year", "years"] } satisfies Record<TaskRepeat["freq"], [string, string]>;
   let text: string;
   if (rule.freq === "weekly" && n === 1 && rule.weekdays?.join() === "1,2,3,4,5") text = "every weekday";
   else {

@@ -76,13 +76,19 @@ function corsData(href: string) {
     const img = new Image();
     img.crossOrigin = "anonymous";
     img.referrerPolicy = "no-referrer";
-    const timer = setTimeout(() => resolve(null), 6000);
-    img.onerror = () => {
+    let settled = false;
+    const finish = (data: string | null) => {
+      if (settled) return;
+      settled = true;
       clearTimeout(timer);
-      resolve(null);
+      img.onload = null;
+      img.onerror = null;
+      resolve(data);
     };
+    const timer = setTimeout(() => finish(null), 6000);
+    img.onerror = () => finish(null);
     img.onload = () => {
-      clearTimeout(timer);
+      if (settled) return;
       try {
         const scale = Math.min(1, 1600 / Math.max(img.naturalWidth, img.naturalHeight, 1));
         const canvas = document.createElement("canvas");
@@ -90,9 +96,9 @@ function corsData(href: string) {
         canvas.height = Math.max(1, Math.round(img.naturalHeight * scale));
         canvas.getContext("2d")!.drawImage(img, 0, 0, canvas.width, canvas.height);
         // Small pictures (icons) keep transparency, photos become JPEG.
-        resolve(canvas.width * canvas.height <= 256 * 256 ? canvas.toDataURL("image/png") : canvas.toDataURL("image/jpeg", 0.88));
+        finish(canvas.width * canvas.height <= 256 * 256 ? canvas.toDataURL("image/png") : canvas.toDataURL("image/jpeg", 0.88));
       } catch {
-        resolve(null);
+        finish(null);
       }
     };
     img.src = href;
@@ -126,7 +132,8 @@ export function pictureData(href: string) {
 // board is drawn light, so exports always have the stored colours (#399).
 export async function boardSvgSource(node: SVGSVGElement, box: Box, options: { inline?: boolean; copy?: <T>(copy: () => T) => T } = {}) {
   const clone = (options.copy ?? ((copy) => copy()))(() => {
-    const copy = node.cloneNode(true) as SVGSVGElement;
+    const copy = node.cloneNode(true);
+    if (!(copy instanceof (node.ownerDocument.defaultView?.Element ?? Element))) throw new Error("render");
     // PDF pages are canvases: their pixels do not travel with a copy.
     const sources = [...node.querySelectorAll("canvas")];
     [...copy.querySelectorAll("canvas")].forEach((canvas, i) => {
@@ -172,7 +179,7 @@ export async function boardSvgSource(node: SVGSVGElement, box: Box, options: { i
         if (!href) return;
         const data = await pictureData(href);
         if (data) image.setAttribute("href", data);
-        else if (/^https:/.test(href)) image.setAttribute("href", PICTURE_PLACEHOLDER);
+        else if (href.startsWith("https:")) image.setAttribute("href", PICTURE_PLACEHOLDER);
         else image.remove();
       }),
       // Pictures inside elements (link cards, previews in table cells).
@@ -181,7 +188,7 @@ export async function boardSvgSource(node: SVGSVGElement, box: Box, options: { i
         if (!src) return img.remove();
         const data = await pictureData(src);
         if (data) img.setAttribute("src", data);
-        else if (/^https:/.test(src)) img.setAttribute("src", PICTURE_PLACEHOLDER);
+        else if (src.startsWith("https:")) img.setAttribute("src", PICTURE_PLACEHOLDER);
         else img.remove();
       }),
     ]);
@@ -223,7 +230,7 @@ export function saveFile(blob: Blob, name: string) {
   setTimeout(() => URL.revokeObjectURL(a.href), 2000);
 }
 export const exportFileName = (title: string, ext: string) =>
-  `${(title || "Whiteboard").replace(/[\\/:*?"<>|\u0000-\u001f]+/g, " ").trim().slice(0, 80) || "Whiteboard"}.${ext}`;
+  `${(title || "Whiteboard").replace(/(?:[\\/:*?"<>|]|[^\x20-\uffff])+/g, " ").trim().slice(0, 80) || "Whiteboard"}.${ext}`;
 
 // The board menu's quick exports (#455): the whole board as SVG or PNG (2×)
 // through the same drawing as "Exportieren …". Throws "empty" for an empty

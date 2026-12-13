@@ -8,7 +8,7 @@ type Maybe = Promise<void> | void | undefined;
 const settle = (run: () => Maybe) => {
   try {
     const result = run();
-    if (result && typeof (result as Promise<void>).catch === "function") (result as Promise<void>).catch(() => {});
+    if (result && typeof result.catch === "function") result.catch(() => {});
   } catch {}
 };
 export function enterFullscreen(el: Element | null | undefined) {
@@ -27,7 +27,7 @@ type WebkitDocument = Document & { webkitFullscreenElement?: Element | null; web
 // What is full screen now (standard or webkit), or null.
 export function fullscreenElement(): Element | null {
   if (typeof document === "undefined") return null;
-  const d = document as WebkitDocument;
+  const d: WebkitDocument = document;
   return d.fullscreenElement || d.webkitFullscreenElement || null;
 }
 
@@ -37,7 +37,7 @@ export function fullscreenElement(): Element | null {
 // asked tracks the real state with fullscreenchange from then on.
 export async function requestFullscreen(el: Element | null | undefined): Promise<boolean> {
   if (!el || !el.isConnected) return false;
-  const w = el as WebkitElement;
+  const w: WebkitElement = el;
   const request =
     typeof w.requestFullscreen === "function"
       ? () => w.requestFullscreen()
@@ -47,7 +47,7 @@ export async function requestFullscreen(el: Element | null | undefined): Promise
   if (!request) return false;
   try {
     const result = request();
-    if (!result || typeof (result as Promise<void>).then !== "function") return false;
+    if (!result || typeof result.then !== "function") return false;
     await result;
     return true;
   } catch {
@@ -58,7 +58,7 @@ export async function requestFullscreen(el: Element | null | undefined): Promise
 // leaveFullscreen() with the webkit fallback.
 export function exitAnyFullscreen() {
   if (typeof document === "undefined") return;
-  const d = document as WebkitDocument;
+  const d: WebkitDocument = document;
   if (d.fullscreenElement) return leaveFullscreen();
   if (d.webkitFullscreenElement && typeof d.webkitExitFullscreen === "function") settle(() => d.webkitExitFullscreen!());
 }

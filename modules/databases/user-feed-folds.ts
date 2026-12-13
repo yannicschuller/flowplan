@@ -24,7 +24,7 @@ export const feedFoldsInput = z.object({
 // The command `database.feedFolds`: { pageId (the database), viewId, folds:
 // { all, rows } } – replaces that view's state; { all: false, rows: [] }
 // opens every record again.
-export async function setFeedFolds(user: Identity, body: unknown): Promise<{ viewId: string; folds: FeedFolds[string] | null }> {
+export async function setFeedFolds(user: Identity, body: Parameters<typeof feedFoldsInput.parse>[0]): Promise<{ viewId: string; folds: FeedFolds[string] | null }> {
   const b = feedFoldsInput.parse(body);
   const page = await requirePage(user, b.pageId);
   if (!(await one("SELECT 1 AS ok FROM databases WHERE page_id=?", page.id))) throw new HttpError(400, "Keine Datenbank.");

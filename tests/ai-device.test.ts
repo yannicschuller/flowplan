@@ -4,6 +4,7 @@
 // server takes over – never for end-to-end encrypted pages – and the
 // prompts for the small model.
 import { test, beforeEach } from "node:test";
+import { channel } from "node:diagnostics_channel";
 import assert from "node:assert/strict";
 import {
   aiRoute,
@@ -24,6 +25,7 @@ import {
   runRouted,
   subscribeDeviceAi,
   type DeviceAiBridge,
+  type DeviceAiCode,
   type DeviceAiRequest,
   type DeviceAvailability,
 } from "../modules/ai/device";
@@ -36,24 +38,29 @@ const t = (de: string, en: string) => `${de} | ${en}`;
 type Call = { op: "generate" | "stream" | "cancel"; request?: DeviceAiRequest; id?: string };
 // A bridge as the apps have it: answers decided by `answer`, calls recorded.
 function fakeBridge(
-  answer: (call: Call, onChunk?: (text: string) => void) => Promise<unknown> = async (call) => (call.request?.schema ? { json: { ok: true } } : { text: "Antwort" }),
-  availability: unknown = { available: true, languages: ["de", "en", "fr"] },
+  answer: (call: Call, onChunk?: (text: string) => void) => ReturnType<DeviceAiBridge["generate"]> = async (call) => (call.request?.schema ? { json: { ok: true } } : { text: "Antwort" }),
+  availability: DeviceAvailability = { available: true, languages: ["de", "en", "fr"] },
 ) {
   const calls: Call[] = [];
   const bridge: DeviceAiBridge = {
     version: 1,
-    availability: async () => availability as DeviceAvailability,
+    availability: async () => availability,
     generate: (request) => {
       const call: Call = { op: "generate", request };
       calls.push(call);
-      return answer(call) as never;
+      return answer(call);
     },
-    stream: (request, onChunk) => {
+    stream: async (request, onChunk) => {
       const call: Call = { op: "stream", request };
       calls.push(call);
-      return answer(call, onChunk) as never;
+      const result = await answer(call, onChunk);
+      assert.ok("text" in result);
+      return result;
     },
-    cancel: (id) => void calls.push({ op: "cancel", id }),
+    cancel: (id) => {
+      calls.push({ op: "cancel", id });
+      return undefined;
+    },
   };
   return { bridge, calls };
 }
@@ -111,8 +118,8 @@ test("the bridge is the iOS app's or the Mac app's, version 1 with all four func
 
 test("availability is asked once, kept, asked again on request, and checked", async () => {
   let asked = 0;
-  const answers: unknown[] = [{ available: false, reason: "apple-intelligence-off" }, { available: true, languages: ["de", 5, "en"] }, null];
-  const bridge = { ...fakeBridge().bridge, availability: async () => (asked++, answers.shift()) as DeviceAvailability };
+  const answers = [{ available: false, reason: "apple-intelligence-off" }, { available: true, languages: ["de", 5, "en"] }, null];
+  const bridge = { ...fakeBridge().bridge, availability: async () => (asked++, answers.shift()) };
   const host = { FlowplanApp: { ai: bridge } };
   let changes = 0;
   const stop = subscribeDeviceAi(() => changes++);
@@ -177,8 +184,8 @@ test("generate and stream: the text, streamed chunks, guided JSON", async () => 
 });
 
 test("aborting cancels on the device and rejects like fetch; busy is retried", async () => {
-  let release: (value: unknown) => void = () => {};
-  const { bridge, calls } = fakeBridge((call) => (call.op === "stream" ? new Promise((resolve) => (release = resolve)) : Promise.resolve({ text: "x" })));
+  const { promise, resolve: release } = Promise.withResolvers<{ text: string }>();
+  const { bridge, calls } = fakeBridge((call) => (call.op === "stream" ? promise : Promise.resolve({ text: "x" })));
   const abort = new AbortController();
   const chunks: string[] = [];
   const running = runOnDevice({ instructions: "", prompt: "x", temperature: 0, maxTokens: 1 }, { bridge, signal: abort.signal, onText: (text) => chunks.push(text) });
@@ -252,15 +259,15 @@ test("runRouted: the server takes over only where the route allows and only for 
   const ok = { availability: "ok" as const };
   let server = 0;
   const toServer = async () => (server++, "vom Server");
-  const failing = (code: string) => async () => Promise.reject(new DeviceAiError(code as never));
+  const failing = (code: DeviceAiCode) => async () => Promise.reject(new DeviceAiError(code));
   assert.deepEqual(await runRouted({ ...ok, primary: "device", fallback: "server" }, { device: async () => "vom Gerät", server: toServer }), { result: "vom Gerät", ranOn: "device" });
-  for (const code of ["unavailable", "context-too-long", "busy", "error"]) {
+  for (const code of ["unavailable", "context-too-long", "busy", "error"] as const) {
     const result = await runRouted({ ...ok, primary: "device", fallback: "server" }, { device: failing(code), server: toServer });
     assert.deepEqual(result, { result: "vom Server", ranOn: "server", deviceError: code });
   }
   assert.equal(server, 4);
   // Refused by the guardrails or cancelled: not sent to the server instead.
-  for (const code of ["guardrail", "cancelled"])
+  for (const code of ["guardrail", "cancelled"] as const)
     await assert.rejects(runRouted({ ...ok, primary: "device", fallback: "server" }, { device: failing(code), server: toServer }), (e: DeviceAiError) => e.code === code);
   const abort = async () => Promise.reject(new DOMException("x", "AbortError"));
   await assert.rejects(runRouted({ ...ok, primary: "device", fallback: "server" }, { device: abort, server: toServer }), (e: Error) => e.name === "AbortError");
@@ -271,24 +278,29 @@ test("runRouted: the server takes over only where the route allows and only for 
   await assert.rejects(runRouted({ availability: "hidden", primary: null, fallback: null }, { device: toServer, server: toServer }), (e: DeviceAiError) => e.code === "unavailable");
 });
 
-test("an encrypted page never reaches the server: whatever the device does", async () => {
-  let fetched = 0;
-  const realFetch = globalThis.fetch;
-  globalThis.fetch = (async () => (fetched++, new Response("nein"))) as typeof fetch;
-  try {
-    for (const code of ["unavailable", "context-too-long", "busy", "error", "guardrail"]) {
-      const route = aiRoute({ status: withServer(), feature: "summarize", pageId: "p1", encrypted: true, device: available, locale: "de" });
-      const { bridge } = fakeBridge(async () => Promise.reject(codeError(code)));
-      await assert.rejects(
-        runRouted(route, {
-          device: () => deviceSummary("Geheimer Text. ".repeat(20), { bridge, locale: "de", retries: 0 }),
-          server: async () => ({ markdown: await (await fetch("/api/ai/summarize")).text(), parts: 1, truncated: false }),
-        }),
-      );
-    }
-    assert.equal(fetched, 0);
-  } finally {
-    globalThis.fetch = realFetch;
+test("an encrypted page never reaches the server: whatever the device does", async (context) => {
+  const requests = channel("undici:request:create");
+  let requestCount = 0;
+  const countRequest = () => { requestCount++; };
+  requests.subscribe(countRequest);
+  context.after(() => { requests.unsubscribe(countRequest); });
+  let serverCalls = 0;
+  const server = async () => {
+    serverCalls++;
+    return { markdown: "nein", parts: 1, truncated: false };
+  };
+  for (const code of ["unavailable", "context-too-long", "busy", "error", "guardrail"] as const) {
+    const route = aiRoute({ status: withServer(), feature: "summarize", pageId: "p1", encrypted: true, device: available, locale: "de" });
+    const { bridge } = fakeBridge(async () => Promise.reject(codeError(code)));
+    await assert.rejects(
+      runRouted(route, {
+        device: () => deviceSummary("Geheimer Text. ".repeat(20), { bridge, locale: "de", retries: 0 }),
+        server,
+      }),
+      (error) => error instanceof DeviceAiError && error.code === code,
+    );
+    assert.equal(serverCalls, 0);
+    assert.equal(requestCount, 0);
   }
 });
 
@@ -358,7 +370,8 @@ test("prompts for the small model: short, in the interface's language, within th
   assert.equal(deviceWriteFits({ action: "improve", text: "x".repeat(DEVICE_LIMITS.writeChars + 1), locale: "de" }), false);
   const summary = deviceSummaryPrompt("x".repeat(DEVICE_LIMITS.partChars), "de");
   assert.ok(deviceTokens(summary.instructions + summary.prompt) + summary.maxTokens <= DEVICE_LIMITS.contextTokens);
-  assert.deepEqual(Object.keys((summary.schema as { properties: object }).properties), ["summary", "points", "tasks"]);
+  assert.ok(summary.schema && "properties" in summary.schema && summary.schema.properties instanceof Object);
+  assert.deepEqual(Object.keys(summary.schema.properties), ["summary", "points", "tasks"]);
   // Nothing found: "Keine", as the server's summaries.
   assert.deepEqual(parseSummary(deviceSummaryMarkdown({ summary: "S" }, "en")), { summary: "S", points: [], tasks: [] });
   assert.match(deviceSummaryMarkdown(null, "fr"), /## Résumé[\s\S]*## Tâches ouvertes\n- Aucune$/);

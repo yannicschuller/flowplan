@@ -2,17 +2,18 @@
 // record able to sit below another one (epic → story → task). A progress
 // property shows the share of done subtasks, rolled up through all levels.
 // Client-safe.
+import { isCellText } from "./empty-value";
 import type { Field, Row } from "@/modules/shared/types";
 
-const parentIds = (value: unknown) => (Array.isArray(value) ? value : value ? [value] : []).filter((v): v is string => typeof v === "string");
+const parentIds = (value: Row["cells"][string]) => (Array.isArray(value) ? value : value ? [value] : []).filter((v): v is string => isCellText(v));
 
 export const parentField = (fields: Field[]) => fields.find((f) => f.type === "relation" && f.parent);
 
-function done(field: Field, cells: Record<string, unknown>) {
+function done(field: Field, cells: Row["cells"]) {
   if (!field.doneField) return false;
   const value = cells[field.doneField];
-  if (typeof value === "boolean") return value;
-  return typeof value === "string" && (field.doneValues || []).includes(value);
+  if (value === true || value === false) return value;
+  return isCellText(value) && (field.doneValues || []).includes(value);
 }
 
 // Share of done work below `row` (0–1), or null without subtasks. Each

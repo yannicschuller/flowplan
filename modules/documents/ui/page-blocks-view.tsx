@@ -8,7 +8,9 @@
 //   fetched again when the settings change and when the workspace's live
 //   signal says pages or the tree changed (debounced).
 // Published pages and share links show no sub-pages or recent pages.
+import { documentError, documentFailed } from "./document-action";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useSubscription } from "@/modules/ui/ui/effects";
 import { createRoot } from "react-dom/client";
 import type { Editor } from "@tiptap/core";
 import { GearSix } from "@phosphor-icons/react";
@@ -88,17 +90,20 @@ function usePageList(pageId: string, kind: "sub-pages" | "recent", config: strin
       setItems(result.items);
       setError("");
     } catch (e) {
-      if (mine === request.current) setError((e as Error).message);
+      if (mine === request.current) setError(documentError(e));
     }
   }, [pageId, kind, config]);
-  useEffect(() => {
-    const timer = setTimeout(() => void load(), 250);
-    return () => clearTimeout(timer);
+  useSubscription(() => {
+    const timer = setTimeout(() => load().catch(documentFailed), 250);
+    return () => {
+      request.current++;
+      clearTimeout(timer);
+    };
   }, [load]);
   // The workspace's live signal: pages or the tree changed somewhere.
   const loadRef = useRef(load);
   loadRef.current = load;
-  useEffect(() => {
+  useSubscription(() => {
     let timer: number | null = null,
       last = 0;
     const changed = () => {
@@ -107,7 +112,7 @@ function usePageList(pageId: string, kind: "sub-pages" | "recent", config: strin
         timer = null;
         if (document.visibilityState === "hidden") return;
         last = Date.now();
-        void loadRef.current();
+        loadRef.current().catch(documentFailed);
       }, Math.max(LIVE_DELAY_MS, last + LIVE_GAP_MS - Date.now()));
     };
     window.addEventListener("flowplan:workspace-changed", changed);
@@ -171,7 +176,7 @@ export default function PageBlockView({
       {kind === "toc" ? (
         <TocList max={tocLevel(config)} editor={editor} root={root} self={self.current} />
       ) : (
-        <PageList kind={kind} pageId={pageId} config={config} locale={locale} />
+        <PageList key={pageId} kind={kind} pageId={pageId} config={config} locale={locale} />
       )}
     </div>
   );

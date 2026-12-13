@@ -1,4 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
+import { createdResult } from "../helpers/created-result";
+import { namedBootstrapEntry } from "../helpers/bootstrap-result";
 
 // Files uploaded straight into a space (#569): files dragged from the
 // computer onto a page in the sidebar become sub-pages of it, onto the
@@ -17,16 +19,16 @@ async function setup(page: Page) {
   const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
   await page.request.post("/api/auth/demo", { headers: { origin } });
   const boot = await (await page.request.get("/api/bootstrap")).json();
-  const space = boot.spaces[0] as { id: string; name: string };
+  const space = namedBootstrapEntry(boot.spaces[0]);
   const create = async (title: string) =>
-    (
+    createdResult(
       await (
         await page.request.post("/api/command", {
           headers: { origin },
           data: { action: "page.create", workspaceId: boot.workspace.id, spaceId: space.id, title, kind: "document" },
         })
       ).json()
-    ).id as string;
+    ).id;
   const host = await create(`Ablage ${Date.now()}`);
   await page.goto(`/#page=${host}`);
   await expect(page.locator(`.page-nav[data-page-id="${host}"]`)).toBeVisible({ timeout: 20_000 });
@@ -40,7 +42,7 @@ async function setup(page: Page) {
 // the specs' build (modules/app-shell/ui/workspace-app.tsx) from hydration on.
 async function hydrated(page: Page) {
   await expect
-    .poll(() => page.evaluate(() => (window as unknown as { __flowplanWorkspaceRenders?: number }).__flowplanWorkspaceRenders ?? -1), { timeout: 20_000 })
+    .poll(() => page.evaluate(() => (window as { __flowplanWorkspaceRenders?: number }).__flowplanWorkspaceRenders ?? -1), { timeout: 20_000 })
     .toBeGreaterThan(0);
 }
 

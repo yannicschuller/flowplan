@@ -9,15 +9,19 @@
 // in) and Sperren & Regeln (addresses with failures, blocks, detection).
 // Anchors: #settings/instance/threats/<incidents|addresses|events|sessions|access|blocks|setup>;
 // an incident's own page: #settings/instance/threats/incident/<id>.
+import { isOneOf } from "@/modules/shared/is-one-of";
+import { useWindowListener } from "@/modules/ui/ui/browser-effects";
 import { useSettingsResource } from "../panel-resource";
 import { monitoringNote, noteText, verdictNote } from "./monitoring-note";
 import { monitoringToolbar } from "./monitoring-toolbar";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffectEvent, useRef, useState, type ReactNode } from "react";
+import { useLayoutSync, useSubscription } from "@/modules/ui/ui/effects";
 import { ArrowLeft, CheckCircle, DownloadSimple, Info, MagnifyingGlass, ShieldCheck, ShieldWarning, WarningCircle } from "@phosphor-icons/react";
 import type { securityIncident, securityOverview, securityEvents } from "@/modules/auth/security-admin";
-import { securityDetail, securityKinds, securityRules, type SecurityKind, type SecurityRule } from "@/modules/i18n/security-kinds";
+import { securityDetail, securityKinds, securityRules, isSecurityKind, type SecurityRule } from "@/modules/i18n/security-kinds";
 import { serverMessage } from "@/modules/i18n/server-message";
 import { securityPlaybooks, type PlaybookStep } from "@/modules/auth/security-playbooks";
+import { adminRequestError } from "../admin-directory";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { confirmDanger } from "@/modules/ui/ui/confirm-dialog";
 import { api } from "@/modules/ui/ui/ui";
@@ -57,21 +61,25 @@ export default function SecurityCenterSection() {
   const d = live.data;
   const incidentId = useIncidentRoute();
   // Every action answers with the fresh overview.
-  const act = async (body: Record<string, unknown>, question?: Question) => {
-    if (typeof question === "string" ? question && !confirm(question) : question && !(await confirmDanger(question.text, question.confirm))) return;
-    setBusy(true);
+  const act: Act = async (body, question) => {
+    let started = false;
     try {
+      if (question && (question instanceof Object ? !(await confirmDanger(question.text, question.confirm)) : !confirm(question))) return false;
+      started = true;
+      setBusy(true);
       live.setData(await api<Overview>(URL, body));
+      return true;
     } catch (e) {
-      onError((e as Error).message);
+      onError(adminRequestError(e, t));
+      return false;
     } finally {
-      setBusy(false);
+      if (started) setBusy(false);
     }
   };
   if (!d)
     return live.state === "error" ? (
-      <EmptyState icon={<WarningCircle size={20} />} title={t("Der Sicherheitsbereich ist nicht erreichbar.", "Security is not reachable.")} action={<button type="button" className="button" onClick={() => void live.reload()}>{t("Erneut versuchen", "Try again")}</button>}>
-        {live.error}
+      <EmptyState icon={<WarningCircle size={20} />} title={t("Der Sicherheitsbereich ist nicht erreichbar.", "Security is not reachable.")} action={<button type="button" className="button" onClick={() => live.reload().catch((e) => onError(adminRequestError(e, t)))}>{t("Erneut versuchen", "Try again")}</button>}>
+        {adminRequestError(live.error, t)}
       </EmptyState>
     ) : (
       <AdminLoading />
@@ -115,7 +123,7 @@ export default function SecurityCenterSection() {
           ) : (
             <>
               <Verdict d={d} />
-              <div className="security-kpis [display:grid] grid-cols-[repeat(auto-fill,_minmax(theme(--spacing-fixed-150),_1fr))] gap-[theme(--spacing-fixed-14)_theme(--spacing-fixed-16)] p-[theme(--spacing-fixed-4)_theme(--spacing-fixed-2)]">
+              <div className="security-kpis display-grid grid-cols-[repeat(auto-fill,_minmax(theme(--spacing-fixed-150),_1fr))] gap-[theme(--spacing-fixed-14)_theme(--spacing-fixed-16)] p-[theme(--spacing-fixed-4)_theme(--spacing-fixed-2)]">
                 <Kpi label={t("Offene Vorfälle", "Open incidents")} value={num(d.summary.openIncidents)} note={d.summary.criticalIncidents ? t(`${d.summary.criticalIncidents} kritisch`, `${d.summary.criticalIncidents} critical`) : undefined} />
                 <Kpi label={t("Fehlgeschlagene Anmeldungen (24 h)", "Failed sign-ins (24 h)")} value={num(d.summary.failedSignIns)} />
                 <Kpi label={t("Anmeldungen (24 h)", "Sign-ins (24 h)")} value={num(d.summary.signIns)} />
@@ -134,7 +142,13 @@ export default function SecurityCenterSection() {
   );
 }
 
-type Act = (body: Record<string, unknown>, question?: Question) => Promise<void>;
+type SecurityAction =
+  | { action: "incident.resolveAll" }
+  | { action: "incident.resolve" | "incident.reopen" | "token.revoke" | "share.revoke" | "block.remove"; id: string }
+  | { action: "sessions.end" | "user.disable"; userId: string }
+  | { action: "publication.end"; pageId: string }
+  | { action: "block.add"; kind: "address" | "network"; value: string; hours: number | null; reason: string };
+type Act = (body: SecurityAction, question?: Question) => Promise<boolean>;
 
 /* ---------- At a glance ---------- */
 
@@ -224,12 +238,13 @@ function SignInChart({ d }: { d: Overview }) {
 
 /* ---------- Incidents ---------- */
 
+const isSecurityRule = (rule: string): rule is SecurityRule => rule in securityRules;
 const ruleTitle = (rule: string, t: T) => {
-  const r = securityRules[rule as SecurityRule];
+  const r = isSecurityRule(rule) ? securityRules[rule] : undefined;
   return r ? t(r.de, r.en) : rule;
 };
 const kindTitle = (kind: string, t: T) => {
-  const k = securityKinds[kind as SecurityKind];
+  const k = isSecurityKind(kind) ? securityKinds[kind] : undefined;
   return k ? t(k.de, k.en) : kind;
 };
 const person = (p: { name: string; email: string } | null) => (p ? p.name || p.email : "");
@@ -252,44 +267,58 @@ function Incidents({ d, act, busy }: { d: Overview; act: Act; busy: boolean }) {
   // null: the overview's first page.
   const [page, setPage] = useState<IncidentList | null>(null);
   const [loading, setLoading] = useState(false);
+  const [readError, setReadError] = useState("");
   const asked = useRef(0);
-  const shownRef = useRef(0);
-  const load = async (f: IncidentFilter, offset: number, limit: number, append: boolean) => {
+  const load = (f: IncidentFilter, offset: number, limit: number, append: boolean, signal?: AbortSignal) => {
     const ask = ++asked.current;
+    setReadError("");
     setLoading(true);
-    try {
-      const query = new URLSearchParams({ incidents: "1", q: f.q.trim(), status: f.status, severity: f.severity, offset: String(offset), limit: String(limit) });
-      const answer = await api<IncidentList>(`${URL}?${query}`);
-      if (ask !== asked.current) return;
-      // More of the overview's first page, or of the own page.
-      setPage((before) => (append ? { ...answer, items: [...(before ?? d.incidents).items, ...answer.items] } : answer));
-    } catch (e) {
-      if (ask === asked.current) onError((e as Error).message);
-    } finally {
-      if (ask === asked.current) setLoading(false);
-    }
+    const query = new URLSearchParams({ incidents: "1", q: f.q.trim(), status: f.status, severity: f.severity, offset: String(offset), limit: String(limit) });
+    api<IncidentList>(`${URL}?${query}`, undefined, {}, signal)
+      .then((answer) => {
+        if (signal?.aborted || ask !== asked.current) return;
+        // More of the overview's first page, or of the own page.
+        setPage((before) => (append ? { ...answer, items: [...(before ?? d.incidents).items, ...answer.items] } : answer));
+      })
+      .catch((e) => {
+        if (signal?.aborted || ask !== asked.current) return;
+        const message = adminRequestError(e, t);
+        setReadError(message);
+        onError(message);
+      })
+      .finally(() => {
+        if (!signal?.aborted && ask === asked.current) setLoading(false);
+      });
   };
   const apply = (f: IncidentFilter) => {
     setFilter(f);
+    setPage(null);
     if (isAll(f)) {
       asked.current++;
+      setReadError("");
       setLoading(false);
-      setPage(null);
-    } else void load(f, 0, PAGE, false);
+    } else load(f, 0, PAGE, false);
   };
   // Typing searches after a short pause.
-  useEffect(() => {
-    if (text === filter.q) return;
-    const timer = window.setTimeout(() => apply({ ...filter, q: text }), 250);
+  const scheduleSearch = useEffectEvent((q: string) =>
+    q !== filter.q ? window.setTimeout(() => apply({ ...filter, q }), 250) : undefined,
+  );
+  useSubscription(() => {
+    const timer = scheduleSearch(text);
     return () => window.clearTimeout(timer);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [text]);
   const list = page ?? (isAll(filter) ? d.incidents : null);
-  shownRef.current = page?.items.length ?? 0;
   // The overview was refreshed (every 30 s, after an action): so is the own page.
-  useEffect(() => {
-    if (shownRef.current) void load(filter, 0, Math.min(500, Math.max(PAGE, shownRef.current)), false);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+  const previousIncidents = useRef(d.incidents);
+  const refresh = useEffectEvent((signal: AbortSignal) => {
+    const shown = page?.items.length;
+    if (shown) load(filter, 0, Math.min(500, Math.max(PAGE, shown)), false, signal);
+  });
+  useSubscription(() => {
+    const request = new AbortController();
+    if (previousIncidents.current !== d.incidents) refresh(request.signal);
+    previousIncidents.current = d.incidents;
+    return () => request.abort();
   }, [d.incidents]);
   const items = list?.items ?? [];
   const open = items.filter((i) => !i.resolvedAt);
@@ -308,7 +337,7 @@ function Incidents({ d, act, busy }: { d: Overview; act: Act; busy: boolean }) {
       description={t("Was die Erkennungsregeln gefunden haben. Gleiches innerhalb eines Tages zählt beim selben Vorfall weiter.", "What the detection rules found. The same thing within a day counts on the same incident.")}
       actions={
         d.summary.openIncidents > 1 ? (
-          <button type="button" className="button" disabled={busy} onClick={() => void act({ action: "incident.resolveAll" }, t("Alle offenen Vorfälle als erledigt markieren?", "Mark all open incidents as resolved?"))}>
+          <button type="button" className="button" disabled={busy} onClick={() => act({ action: "incident.resolveAll" }, t("Alle offenen Vorfälle als erledigt markieren?", "Mark all open incidents as resolved?"))}>
             {t("Alle erledigt", "All resolved")}
           </button>
         ) : undefined
@@ -335,20 +364,23 @@ function Incidents({ d, act, busy }: { d: Overview; act: Act; busy: boolean }) {
             </button>
           ))}
         </div>
-        <select aria-label={t("Schwere", "Severity")} value={filter.severity} onChange={(e) => apply({ ...filter, q: text, severity: e.target.value as IncidentFilter["severity"] })}>
+        <select aria-label={t("Schwere", "Severity")} value={filter.severity} onChange={(e) => {
+          const severity = e.target.value;
+          if (isOneOf(["all", "critical", "warn"], severity)) apply({ ...filter, q: text, severity });
+        }}>
           <option value="all">{t("Jede Schwere", "Any severity")}</option>
           <option value="critical">{t("Kritisch", "Critical")}</option>
           <option value="warn">{t("Warnung", "Warning")}</option>
         </select>
       </div>
-      <p className="security-incident-count min-h-[1.2em] muted" role="status" aria-live="polite">
+      <p className="security-incident-count min-h-compact-line muted" role="status" aria-live="polite">
         {!list
-          ? t("Wird geladen …", "Loading …")
+          ? readError || t("Wird geladen …", "Loading …")
           : list.total
             ? t(`${num(items.length)} von ${num(list.total)}`, `${num(items.length)} of ${num(list.total)}`)
             : ""}
       </p>
-      {nothingOpen && (
+      {nothingOpen && !readError && (
         <EmptyState icon={<CheckCircle size={20} />} title={t("Nichts offen", "Nothing open")}>
           {t("Neue Vorfälle erscheinen hier und gehen an alle Admins – jeder wählt selbst, wie.", "New incidents appear here and go to all admins – each chooses how.")}
         </EmptyState>
@@ -387,7 +419,7 @@ function Incidents({ d, act, busy }: { d: Overview; act: Act; busy: boolean }) {
         </>
       )}
       {list?.more && (
-        <button type="button" className="button security-more" disabled={loading} onClick={() => void load(filter, items.length, PAGE, true)}>
+        <button type="button" className="button security-more" disabled={loading} onClick={() => load(filter, items.length, PAGE, true)}>
           {loading ? t("Wird geladen …", "Loading …") : t("Weitere laden", "Load more")}
         </button>
       )}
@@ -462,11 +494,11 @@ function IncidentActions({ i, act, busy }: { i: Incident; act: Act; busy: boolea
   return (
     <>
       {i.resolvedAt ? (
-        <button type="button" className="text-button" disabled={busy} onClick={() => void act({ action: "incident.reopen", id: i.id })}>
+        <button type="button" className="text-button" disabled={busy} onClick={() => act({ action: "incident.reopen", id: i.id })}>
           {t("Wieder öffnen", "Reopen")}
         </button>
       ) : (
-        <button type="button" className="text-button" disabled={busy} onClick={() => void act({ action: "incident.resolve", id: i.id })}>
+        <button type="button" className="text-button" disabled={busy} onClick={() => act({ action: "incident.resolve", id: i.id })}>
           {t("Erledigt", "Resolved")}
         </button>
       )}
@@ -485,7 +517,7 @@ function EndSessions({ actor, act, busy }: { actor: Actor; act: Act; busy: boole
       type="button"
       className="text-button"
       disabled={busy}
-      onClick={() => void act({ action: "sessions.end", userId: actor.id }, { text: t(`Alle Sitzungen von ${person(actor)} beenden? Die Person muss sich neu anmelden.`, `End all sessions of ${person(actor)}? They have to sign in again.`), confirm: t("Beenden", "End") })}
+      onClick={() => act({ action: "sessions.end", userId: actor.id }, { text: t(`Alle Sitzungen von ${person(actor)} beenden? Die Person muss sich neu anmelden.`, `End all sessions of ${person(actor)}? They have to sign in again.`), confirm: t("Beenden", "End") })}
     >
       {t("Sitzungen beenden", "End sessions")}
     </button>
@@ -498,7 +530,7 @@ function DisableAccount({ actor, act, busy }: { actor: Actor; act: Act; busy: bo
       type="button"
       className="text-button danger"
       disabled={busy}
-      onClick={() => void act({ action: "user.disable", userId: actor.id }, { text: t(`Das Konto von ${person(actor)} sperren? Alle Sitzungen und Tokens enden; unter Personen lässt es sich wieder freigeben.`, `Disable the account of ${person(actor)}? All sessions and tokens end; it can be enabled again under People.`), confirm: t("Sperren", "Disable") })}
+      onClick={() => act({ action: "user.disable", userId: actor.id }, { text: t(`Das Konto von ${person(actor)} sperren? Alle Sitzungen und Tokens enden; unter Personen lässt es sich wieder freigeben.`, `Disable the account of ${person(actor)}? All sessions and tokens end; it can be enabled again under People.`), confirm: t("Sperren", "Disable") })}
     >
       {t("Konto sperren", "Disable account")}
     </button>
@@ -536,13 +568,9 @@ function Counts({ label, rows, tone: chipTone }: { label: string; rows: { value:
 
 // #settings/instance/threats/incident/<id>: the incident's own page.
 function useIncidentRoute() {
-  const read = () => (typeof location === "undefined" ? null : /^#(?:settings\/instance|admin)\/threats\/incident\/([0-9a-f-]{36})$/.exec(location.hash)?.[1] ?? null);
+  const read = () => (globalThis.location === undefined ? null : /^#(?:settings\/instance|admin)\/threats\/incident\/([0-9a-f-]{36})$/.exec(location.hash)?.[1] ?? null);
   const [id, setId] = useState(read);
-  useEffect(() => {
-    const sync = () => setId(read());
-    window.addEventListener("hashchange", sync);
-    return () => window.removeEventListener("hashchange", sync);
-  }, []);
+  useWindowListener("hashchange", () => setId(read()));
   return id;
 }
 
@@ -558,14 +586,15 @@ function IncidentPage({ id, live, act, busy }: { id: string; live: Overview; act
     refreshKey: [version, listed?.count, listed?.lastAt, listed?.resolvedAt],
   });
   const d = query.data;
-  const error = query.error?.message;
-  useEffect(() => {
-    document.getElementById("incident-title")?.focus({ preventScroll: false });
+  const error = query.isError ? adminRequestError(query.error, t) : null;
+  useLayoutSync(() => {
+    if (id) document.getElementById("incident-title")?.focus({ preventScroll: false });
   }, [id]);
   // Actions answer with the overview; the page then loads the incident again.
   const actHere: Act = async (body, question) => {
-    await act(body, question);
-    setVersion((v) => v + 1);
+    const changed = await act(body, question);
+    if (changed) setVersion((v) => v + 1);
+    return changed;
   };
   const back = (
     <a className="security-back inline-flex items-center gap-fixed-6 [justify-self:start] [text-decoration:none]" href="#settings/instance/threats/incidents">
@@ -574,7 +603,7 @@ function IncidentPage({ id, live, act, busy }: { id: string; live: Overview; act
   );
   if (error)
     return (
-      <div className="security-incident-page [display:grid] gap-fixed-16">
+      <div className="security-incident-page display-grid gap-fixed-16">
         {back}
         <EmptyState icon={<WarningCircle size={20} />} title={t("Vorfall nicht verfügbar", "Incident not available")}>
           {error}
@@ -583,13 +612,13 @@ function IncidentPage({ id, live, act, busy }: { id: string; live: Overview; act
     );
   if (!d)
     return (
-      <div className="security-incident-page [display:grid] gap-fixed-16" aria-busy="true">
+      <div className="security-incident-page display-grid gap-fixed-16" aria-busy="true">
         {back}
         <AdminLoading />
       </div>
     );
   const i = d.incident;
-  const playbook = securityPlaybooks[i.rule as SecurityRule];
+  const playbook = isSecurityRule(i.rule) ? securityPlaybooks[i.rule] : undefined;
   const events = all ? d.events : d.events.slice(0, 40);
   const statuses = d.evidence ? Object.entries(d.evidence.statuses).sort((a, b) => b[1] - a[1]) : [];
   const stepAction = (step: PlaybookStep) => {
@@ -605,7 +634,7 @@ function IncidentPage({ id, live, act, busy }: { id: string; live: Overview; act
         return i.resolvedAt ? (
           <span className="muted">{i.resolvedBy ? t(`Erledigt von ${i.resolvedBy}`, `Resolved by ${i.resolvedBy}`) : t("Erledigt", "Resolved")}</span>
         ) : (
-          <button type="button" className="text-button" disabled={busy} onClick={() => void actHere({ action: "incident.resolve", id: i.id })}>
+          <button type="button" className="text-button" disabled={busy} onClick={() => actHere({ action: "incident.resolve", id: i.id })}>
             {t("Als erledigt markieren", "Mark as resolved")}
           </button>
         );
@@ -613,9 +642,9 @@ function IncidentPage({ id, live, act, busy }: { id: string; live: Overview; act
     return null;
   };
   return (
-    <div className={`security-incident-page [display:grid] gap-fixed-16 ${i.resolvedAt ? "resolved" : i.severity}`} aria-busy={busy}>
+    <div className={`security-incident-page display-grid gap-fixed-16 ${i.resolvedAt ? "resolved" : i.severity}`} aria-busy={busy}>
       {back}
-      <header className="security-incident-page-head [display:grid] gap-fixed-8 justify-items-start p-[theme(--spacing-fixed-16)_theme(--spacing-fixed-18)]">
+      <header className="security-incident-page-head display-grid gap-fixed-8 justify-items-start p-[theme(--spacing-fixed-16)_theme(--spacing-fixed-18)]">
         <StatusBadge tone={i.resolvedAt ? "off" : tone(i.severity)}>
           {i.resolvedAt ? t("erledigt", "resolved") : i.severity === "critical" ? t("kritisch", "critical") : t("Warnung", "warning")}
         </StatusBadge>
@@ -627,14 +656,14 @@ function IncidentPage({ id, live, act, busy }: { id: string; live: Overview; act
           <IncidentActions i={i} act={actHere} busy={busy} />
         </div>
       </header>
-      <div className="security-incident-columns [display:grid] gap-fixed-16 [align-items:start]">
-        <section className="security-incident-detail [display:grid] gap-fixed-12 m-[theme(--spacing-fixed-4)_0_theme(--spacing-fixed-2)] p-[theme(--spacing-fixed-12)_theme(--spacing-fixed-14)] rounded-[theme(--spacing-fixed-8)] [background:var(--hover)] [font-size:var(--text-md)]" aria-labelledby="incident-what">
+      <div className="security-incident-columns display-grid gap-fixed-16 [align-items:start]">
+        <section className="security-incident-detail display-grid gap-fixed-12 m-[theme(--spacing-fixed-4)_0_theme(--spacing-fixed-2)] p-[theme(--spacing-fixed-12)_theme(--spacing-fixed-14)] rounded-[theme(--spacing-fixed-8)] [background:var(--hover)] [font-size:var(--text-md)]" aria-labelledby="incident-what">
           <h3 id="incident-what">{t("Was ist passiert", "What happened")}</h3>
           <p className="security-reason flex gap-fixed-8 items-start">
             <Info size={16} aria-hidden />
             <span>{t(d.reason.de, d.reason.en)}</span>
           </p>
-      <dl className="security-facts [display:grid] m-[0]">
+      <dl className="security-facts display-grid m-[0]">
         <dt>{t("Zeitraum", "Period")}</dt>
         <dd>
           {dateTime(i.firstAt)}
@@ -679,7 +708,7 @@ function IncidentPage({ id, live, act, busy }: { id: string; live: Overview; act
         <Counts label={t("Arten", "Kinds")} rows={d.kinds.map((k) => ({ value: kindTitle(k.value, t), n: k.n }))} />
       </dl>
       {d.evidence && d.evidence.paths.length > 0 && (
-        <div className="security-evidence [display:grid] gap-fixed-8">
+        <div className="security-evidence display-grid gap-fixed-8">
           <strong>{t("Abgefragte Pfade", "Requested paths")}</strong>
           <span className="security-chips flex flex-wrap gap-fixed-6">
             {statuses.map(([status, n]) => (
@@ -709,7 +738,7 @@ function IncidentPage({ id, live, act, busy }: { id: string; live: Overview; act
           <small className="muted">{t("IDs und Tokens in Pfaden sind durch :id, :n und :token ersetzt.", "IDs and tokens in paths are replaced by :id, :n and :token.")}</small>
         </div>
       )}
-      <div className="security-timeline [display:grid] gap-fixed-6">
+      <div className="security-timeline display-grid gap-fixed-6">
         <strong>{t("Verlauf", "Timeline")}</strong>
         {d.events.length ? (
           <ol>
@@ -736,20 +765,20 @@ function IncidentPage({ id, live, act, busy }: { id: string; live: Overview; act
       </div>
         </section>
         {playbook && (
-          <aside className="security-playbook [display:grid] gap-fixed-8 p-[theme(--spacing-fixed-14)_theme(--spacing-fixed-16)] [font-size:var(--text-md)] top-fixed-12" aria-labelledby="incident-todo">
+          <aside className="security-playbook display-grid gap-fixed-8 p-[theme(--spacing-fixed-14)_theme(--spacing-fixed-16)] [font-size:var(--text-md)] top-fixed-12" aria-labelledby="incident-todo">
             <h3>{t("Was bedeutet das?", "What does it mean?")}</h3>
             <p>{t(playbook.meaning.de, playbook.meaning.en)}</p>
             <h3>{t("Wann ist es harmlos?", "When is it harmless?")}</h3>
             <p>{t(playbook.harmless.de, playbook.harmless.en)}</p>
             <h3 id="incident-todo">{t("Was du tun solltest", "What to do")}</h3>
-            <ol className="security-steps [list-style:none] [counter-reset:step] m-[0] p-[0] [display:grid] gap-fixed-10">
+            <ol className="security-steps [list-style:none] [counter-reset:step] m-[0] p-[0] display-grid gap-fixed-10">
               {playbook.steps.map((step, n) => {
                 const action = stepAction(step);
                 return (
                   <li key={n}>
                     <span>{t(step.de, step.en)}</span>
                     {(action || step.link) && (
-                      <span className="security-step-actions [grid-column:2] flex flex-wrap gap-[theme(--spacing-fixed-4)_theme(--spacing-fixed-14)]">
+                      <span className="security-step-actions col-2 flex flex-wrap gap-[theme(--spacing-fixed-4)_theme(--spacing-fixed-14)]">
                         {action}
                         {step.link && (
                           <a className="text-button" href={step.link.href}>
@@ -778,7 +807,7 @@ function BlockAddress({ address, network, act, busy }: { address: string; networ
         type="button"
         className="text-button"
         disabled={busy}
-        onClick={() => void act({ action: "block.add", kind: "address", value: address, hours: 24, reason: "" }, t("Diese Adresse 24 Stunden sperren? Anfragen von ihr werden abgewiesen.", "Block this address for 24 hours? Its requests are refused."))}
+        onClick={() => act({ action: "block.add", kind: "address", value: address, hours: 24, reason: "" }, t("Diese Adresse 24 Stunden sperren? Anfragen von ihr werden abgewiesen.", "Block this address for 24 hours? Its requests are refused."))}
       >
         {t("Adresse sperren", "Block address")}
       </button>
@@ -787,7 +816,7 @@ function BlockAddress({ address, network, act, busy }: { address: string; networ
           type="button"
           className="text-button"
           disabled={busy}
-          onClick={() => void act({ action: "block.add", kind: "network", value: network, hours: 24, reason: "" }, t(`Das ganze Netz ${network} 24 Stunden sperren? Das trifft alle Personen darin.`, `Block the whole network ${network} for 24 hours? This affects everyone in it.`))}
+          onClick={() => act({ action: "block.add", kind: "network", value: network, hours: 24, reason: "" }, t(`Das ganze Netz ${network} 24 Stunden sperren? Das trifft alle Personen darin.`, `Block the whole network ${network} for 24 hours? This affects everyone in it.`))}
         >
           {t("Netz sperren", "Block network")}
         </button>
@@ -851,26 +880,39 @@ function Events({ first, act, busy }: { first: EventPage; act: Act; busy: boolea
   const [kind, setKind] = useState("");
   const [page, setPage] = useState<EventPage | null>(null);
   const [loading, setLoading] = useState(false);
+  const [readError, setReadError] = useState("");
   const filtered = severity !== "all" || kind !== "";
   // The first page follows the live overview; filters and "more" load their own.
   const shown = page ?? (filtered ? { events: [], more: false } : first);
-  const load = async (next: { severity: string; kind: string }, before?: number) => {
+  const asked = useRef(0);
+  const load = (next: { severity: string; kind: string }, before?: number) => {
+    const ask = ++asked.current;
+    setReadError("");
     setLoading(true);
-    try {
-      const query = new URLSearchParams({ events: "1", severity: next.severity, kind: next.kind, ...(before ? { before: String(before) } : {}) });
-      const answer = await api<EventPage>(`${URL}?${query}`);
-      setPage(before && page ? { events: [...page.events, ...answer.events], more: answer.more } : answer);
-    } catch (e) {
-      onError((e as Error).message);
-    } finally {
-      setLoading(false);
-    }
+    const query = new URLSearchParams({ events: "1", severity: next.severity, kind: next.kind, ...(!!before && { before: String(before) }) });
+    api<EventPage>(`${URL}?${query}`)
+      .then((answer) => {
+        if (ask === asked.current) setPage(before && page ? { events: [...page.events, ...answer.events], more: answer.more } : answer);
+      })
+      .catch((e) => {
+        if (ask !== asked.current) return;
+        const message = adminRequestError(e, t);
+        setReadError(message);
+        onError(message);
+      })
+      .finally(() => {
+        if (ask === asked.current) setLoading(false);
+      });
   };
   const filter = (next: { severity: string; kind: string }) => {
     setSeverity(next.severity);
     setKind(next.kind);
-    if (next.severity === "all" && !next.kind) setPage(null);
-    else void load(next);
+    setPage(null);
+    if (next.severity === "all" && !next.kind) {
+      asked.current++;
+      setReadError("");
+      setLoading(false);
+    } else load(next);
   };
   return (
     <SettingGroup id="events" title={t("Ereignisse", "Events")} description={t("Jedes sicherheitsrelevante Ereignis der Instanz, das neueste zuerst.", "Every security-relevant event of the instance, newest first.")}>
@@ -901,7 +943,7 @@ function Events({ first, act, busy }: { first: EventPage; act: Act; busy: boolea
         label={t("Sicherheitsereignisse", "Security events")}
         rows={shown.events}
         rowKey={(e) => String(e.id)}
-        empty={<p className="muted">{loading ? t("Wird geladen …", "Loading …") : t("Keine Ereignisse.", "No events.")}</p>}
+        empty={<p className="muted">{readError || (loading ? t("Wird geladen …", "Loading …") : t("Keine Ereignisse.", "No events."))}</p>}
         columns={[
           { key: "at", header: t("Zeit", "Time"), render: (e) => <span title={new Date(e.at).toISOString()}>{dateTime(e.at)}</span> },
           {
@@ -926,7 +968,7 @@ function Events({ first, act, busy }: { first: EventPage; act: Act; busy: boolea
         ]}
       />
       {shown.more && (
-        <button type="button" className="button" disabled={loading} onClick={() => void load({ severity, kind }, shown.events.at(-1)?.id)}>
+        <button type="button" className="button" disabled={loading} onClick={() => load({ severity, kind }, shown.events.at(-1)?.id)}>
           {t("Ältere laden", "Load older")}
         </button>
       )}
@@ -963,7 +1005,7 @@ function Sessions({ d, act, busy }: { d: Overview; act: Act; busy: boolean }) {
             key: "action",
             header: "",
             render: (s) => (
-              <button type="button" className="text-button" disabled={busy} onClick={() => void act({ action: "sessions.end", userId: s.id }, { text: t(`Alle Sitzungen von ${s.name || s.email} beenden?`, `End all sessions of ${s.name || s.email}?`), confirm: t("Beenden", "End") })}>
+              <button type="button" className="text-button" disabled={busy} onClick={() => act({ action: "sessions.end", userId: s.id }, { text: t(`Alle Sitzungen von ${s.name || s.email} beenden?`, `End all sessions of ${s.name || s.email}?`), confirm: t("Beenden", "End") })}>
                 {t("Sitzungen beenden", "End sessions")}
               </button>
             ),
@@ -976,7 +1018,8 @@ function Sessions({ d, act, busy }: { d: Overview; act: Act; busy: boolean }) {
 
 function Access({ d, act, busy }: { d: Overview; act: Act; busy: boolean }) {
   const t = useT();
-  const roles: Record<string, string> = { editor: t("bearbeiten", "edit"), commenter: t("kommentieren", "comment"), viewer: t("ansehen", "view") };
+  const roles = { editor: t("bearbeiten", "edit"), commenter: t("kommentieren", "comment"), viewer: t("ansehen", "view") };
+  const knownRole = (role: string): role is keyof typeof roles => role in roles;
   return (
     <SettingGroup id="access" title={t("Offene Zugänge", "Open ways in")} description={t("API-Tokens, Freigabelinks und öffentliche Seiten der ganzen Instanz – was nicht mehr gebraucht wird, schließt du hier.", "API tokens, share links and public pages of the whole instance – close what is no longer needed here.")}>
       <h3 className="security-sub [font-size:var(--text-md)] [font-weight:650]">{t(`API-Tokens (${d.tokens.length})`, `API tokens (${d.tokens.length})`)}</h3>
@@ -994,7 +1037,7 @@ function Access({ d, act, busy }: { d: Overview; act: Act; busy: boolean }) {
             key: "action",
             header: "",
             render: (r) => (
-              <button type="button" className="text-button danger" disabled={busy} onClick={() => void act({ action: "token.revoke", id: r.id }, { text: t(`Das Token „${r.name}“ von ${r.owner} widerrufen? Skripte damit hören sofort auf zu funktionieren.`, `Revoke the token “${r.name}” of ${r.owner}? Scripts using it stop working at once.`), confirm: t("Widerrufen", "Revoke") })}>
+              <button type="button" className="text-button danger" disabled={busy} onClick={() => act({ action: "token.revoke", id: r.id }, { text: t(`Das Token „${r.name}“ von ${r.owner} widerrufen? Skripte damit hören sofort auf zu funktionieren.`, `Revoke the token “${r.name}” of ${r.owner}? Scripts using it stop working at once.`), confirm: t("Widerrufen", "Revoke") })}>
                 {t("Widerrufen", "Revoke")}
               </button>
             ),
@@ -1010,13 +1053,13 @@ function Access({ d, act, busy }: { d: Overview; act: Act; busy: boolean }) {
         columns={[
           { key: "page", header: t("Seite", "Page"), primary: true, render: (r) => <a href={`#page=${r.pageId}`}>{r.page || t("Ohne Titel", "Untitled")}</a> },
           { key: "name", header: t("Link", "Link"), render: (r) => r.name },
-          { key: "role", header: t("Recht", "Right"), render: (r) => (r.role === "editor" ? <StatusBadge tone="warn">{roles.editor}</StatusBadge> : roles[r.role] || r.role) },
+          { key: "role", header: t("Recht", "Right"), render: (r) => (r.role === "editor" ? <StatusBadge tone="warn">{roles.editor}</StatusBadge> : (knownRole(r.role) && roles[r.role]) || r.role) },
           { key: "creator", header: t("Erstellt von", "Created by"), hideOnPhone: true, render: (r) => r.creator || "–" },
           {
             key: "action",
             header: "",
             render: (r) => (
-              <button type="button" className="text-button danger" disabled={busy} onClick={() => void act({ action: "share.revoke", id: r.id }, { text: t(`Den Link „${r.name}“ zu „${r.page}“ löschen? Wer ihn hat, kommt nicht mehr hinein.`, `Delete the link “${r.name}” to “${r.page}”? Whoever has it can no longer get in.`), confirm: t("Löschen", "Delete") })}>
+              <button type="button" className="text-button danger" disabled={busy} onClick={() => act({ action: "share.revoke", id: r.id }, { text: t(`Den Link „${r.name}“ zu „${r.page}“ löschen? Wer ihn hat, kommt nicht mehr hinein.`, `Delete the link “${r.name}” to “${r.page}”? Whoever has it can no longer get in.`), confirm: t("Löschen", "Delete") })}>
                 {t("Löschen", "Delete")}
               </button>
             ),
@@ -1035,7 +1078,7 @@ function Access({ d, act, busy }: { d: Overview; act: Act; busy: boolean }) {
             key: "action",
             header: "",
             render: (r) => (
-              <button type="button" className="text-button danger" disabled={busy} onClick={() => void act({ action: "publication.end", pageId: r.id }, { text: t(`„${r.page}“ nicht mehr veröffentlichen?`, `Stop publishing “${r.page}”?`), confirm: t("Nicht mehr veröffentlichen", "Stop publishing") })}>
+              <button type="button" className="text-button danger" disabled={busy} onClick={() => act({ action: "publication.end", pageId: r.id }, { text: t(`„${r.page}“ nicht mehr veröffentlichen?`, `Stop publishing “${r.page}”?`), confirm: t("Nicht mehr veröffentlichen", "Stop publishing") })}>
                 {t("Veröffentlichung beenden", "Stop publishing")}
               </button>
             ),
@@ -1069,7 +1112,7 @@ function Blocks({ d, act, busy }: { d: Overview; act: Act; busy: boolean }) {
             key: "action",
             header: "",
             render: (b) => (
-              <button type="button" className="text-button" disabled={busy} onClick={() => void act({ action: "block.remove", id: b.id })}>
+              <button type="button" className="text-button" disabled={busy} onClick={() => act({ action: "block.remove", id: b.id })}>
                 {t("Aufheben", "Lift")}
               </button>
             ),
@@ -1078,9 +1121,9 @@ function Blocks({ d, act, busy }: { d: Overview; act: Act; busy: boolean }) {
       />
       <form
         className="security-block-form flex flex-wrap items-end gap-fixed-10 mt-fixed-14"
-        onSubmit={(e) => {
+        onSubmit={async (e) => {
           e.preventDefault();
-          void act({ action: "block.add", kind: "network", value: network, hours: hours ? Number(hours) : null, reason }).then(() => setNetwork(""));
+          if (await act({ action: "block.add", kind: "network", value: network, hours: hours ? Number(hours) : null, reason })) setNetwork("");
         }}
       >
         <label>
@@ -1116,7 +1159,7 @@ function Setup({ d }: { d: Overview }) {
   const docs = useDocs();
   const th = d.thresholds;
   const minutes = (ms: number) => Math.round(ms / 60_000);
-  const describe: Record<SecurityRule, string> = {
+  const describe = {
     brute_force_account: t(`${th.accountFailures} Fehlversuche bei einem Konto in ${minutes(th.window)} Minuten`, `${th.accountFailures} failures on one account in ${minutes(th.window)} minutes`),
     brute_force_address: t(`${th.addressFailures} Fehlversuche von einer Adresse in ${minutes(th.window)} Minuten`, `${th.addressFailures} failures from one address in ${minutes(th.window)} minutes`),
     credential_stuffing: t(`${th.stuffingAccounts} verschiedene Konten von einer Adresse in ${minutes(th.window)} Minuten`, `${th.stuffingAccounts} different accounts from one address in ${minutes(th.window)} minutes`),
@@ -1133,25 +1176,25 @@ function Setup({ d }: { d: Overview }) {
     probing: t(`${th.probes} verschiedene abgewiesene API-Anfragen (401/403/404) einer Adresse in ${minutes(th.probeWindow)} Minuten`, `${th.probes} different refused API requests (401/403/404) from one address in ${minutes(th.probeWindow)} minutes`),
     emergency_requests: t(`${th.emergencyRequests} Anfragen auf Notfallzugriff für ein Konto oder von einer Person an einem Tag`, `${th.emergencyRequests} emergency access requests for one account or by one person in a day`),
     injection_attempts: t(`${th.contentAttempts} abgewehrte Skripte oder interne Adressen in einer Stunde`, `${th.contentAttempts} refused scripts or internal addresses in an hour`),
-  };
+  } satisfies Record<SecurityRule, string>;
   const on = (value: boolean, label: string) => <StatusBadge tone={value ? "ok" : "off"}>{label}</StatusBadge>;
   return (
     <SettingGroup id="setup" title={t("Erkennung & Anbindung", "Detection & connection")} description={<a href={docs("security-monitoring", "sicherheit", "security")} target="_blank" rel="noreferrer">{t("Anleitung: Logs, OpenTelemetry, Prometheus, fail2ban und CrowdSec", "Guide: logs, OpenTelemetry, Prometheus, fail2ban and CrowdSec")}</a>}>
       <h3 className="security-sub [font-size:var(--text-md)] [font-weight:650]">{t("Regeln", "Rules")}</h3>
-      <ul className="security-rules [list-style:none] m-[0] p-[0] [display:grid] gap-fixed-8">
+      <ul className="security-rules [list-style:none] m-[0] p-[0] display-grid gap-fixed-8">
         {d.rules.map((r) => (
           <li key={r.rule}>
             <i className={`security-dot inline-block shrink-0 w-fixed-8 h-fixed-8 ${r.active ? r.severity : "off"}`} aria-hidden />
             <div>
               <strong>{ruleTitle(r.rule, t)}</strong>
-              <small>{describe[r.rule as SecurityRule]}</small>
+              <small>{isSecurityRule(r.rule) ? describe[r.rule] : undefined}</small>
             </div>
             {!r.active && <StatusBadge tone="off">{t("aus", "off")}</StatusBadge>}
           </li>
         ))}
       </ul>
       <h3 className="security-sub [font-size:var(--text-md)] [font-weight:650]">{t("Wohin die Ereignisse gehen", "Where the events go")}</h3>
-      <dl className="security-setup [display:grid] m-[0] [font-size:var(--text-md)]">
+      <dl className="security-setup display-grid m-[0] [font-size:var(--text-md)]">
         <dt>{t("Log-Zeilen (stdout, JSON)", "Log lines (stdout, JSON)")}</dt>
         <dd>{on(d.setup.logMode !== "off", d.setup.logMode === "on" ? t("mit Adresse", "with address") : d.setup.logMode === "anonymous" ? t("ohne Adresse", "without address") : t("aus", "off"))} <code>FLOWPLAN_SECURITY_LOG</code></dd>
         <dt>OpenTelemetry (OTLP)</dt>

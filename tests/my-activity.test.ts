@@ -5,6 +5,7 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Identity } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 
 // "My activity" on the start page (#114, modules/home/my-activity.ts): pages the
 // person created and edited per week, month or year, from what Flowplan
@@ -20,10 +21,10 @@ const { homeData } = await import("../modules/home/home-widgets");
 const S = await import("../modules/shared/home-layout-schema");
 const { periodRange, offsetSpans, myActivity } = await import("../modules/home/my-activity");
 
-async function account(name: string) {
+async function account(name: string): Promise<Identity> {
   const uid = id();
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${name}@example.test`);
-  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" } as Identity;
+  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" };
 }
 const owner = await account("mine-owner"),
   me = await account("mine-me");
@@ -33,7 +34,7 @@ await run("INSERT INTO members VALUES(?,?,?)", wid, me.id, "editor");
 const elsewhere = await createWorkspace(me.id, "Elsewhere");
 const elsewhereSpace = (await bootstrap(me, elsewhere)).spaces[0].id;
 const page = async (user: Identity, title: string, opts: { workspaceId?: string; spaceId?: string; kind?: string; parentId?: string } = {}) =>
-  ((await command(user, { action: "page.create", workspaceId: opts.workspaceId ?? wid, spaceId: opts.spaceId ?? sid, title, kind: opts.kind ?? "document", ...(opts.parentId ? { parentId: opts.parentId } : {}) })) as { id: string }).id;
+  createdResult(await command(user, { action: "page.create", workspaceId: opts.workspaceId ?? wid, spaceId: opts.spaceId ?? sid, title, kind: opts.kind ?? "document", ...(!!opts.parentId && { parentId: opts.parentId }) })).id;
 // Only the rows each test writes: commands log their own edits at "now".
 const clean = async () => {
   await run("DELETE FROM snapshots");
@@ -134,7 +135,7 @@ test("only pages the person can still open, in this workspace", async () => {
   const trashed = await page(me, "Trashed");
   const foreign = await page(me, "Elsewhere", { workspaceId: elsewhere, spaceId: elsewhereSpace });
   // A page the person edited that has since gone private to someone else.
-  const privateSpace = ((await command(owner, { action: "space.create", workspaceId: wid, name: "Private", private: true })) as { id: string }).id;
+  const privateSpace = createdResult(await command(owner, { action: "space.create", workspaceId: wid, name: "Private", private: true })).id;
   const secret = await page(owner, "Salary review", { spaceId: privateSpace });
   // An own journal behind a PIN that was not entered.
   const journal = await page(me, "Diary", { kind: "journal" });

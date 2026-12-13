@@ -6,6 +6,7 @@ import { existsSync, mkdirSync, rmSync } from "node:fs";
 import * as fs from "node:fs";
 import { resolve } from "node:path";
 import git from "isomorphic-git";
+import { z } from "zod";
 import http from "isomorphic-git/http/node";
 import type { HttpClient } from "isomorphic-git";
 
@@ -16,6 +17,12 @@ const author = () => ({ name: process.env.EXPORT_GIT_AUTHOR || "Flowplan", email
 // a space (modules/import-export/space-git-export.ts) a folder of its own and a transport
 // that refuses internal addresses.
 export type GitTarget = { dir: string; url: string; branch: string; username: string; token: string; http?: HttpClient };
+
+export function gitErrorMessage(error: Error["cause"]) {
+  if (error == null) throw new TypeError(`Cannot read properties of ${error} (reading 'message')`);
+  if (z.util.isObject(error)) return error.message;
+  return (Array.isArray(error) || error instanceof Function) && "message" in error ? error.message : undefined;
+}
 
 // Brings the working copy to the state of the remote branch.
 export async function prepareRepo(target: GitTarget) {
@@ -33,7 +40,7 @@ export async function prepareRepo(target: GitTarget) {
     remote = await git.resolveRef({ fs, dir, ref: `refs/remotes/origin/${target.branch}` });
   } catch (error) {
     // An empty repository has no branch yet: the first push creates it.
-    if (!/NotFoundError|Could not find|couldn't find|ref/i.test(String((error as Error).message || error))) throw error;
+    if (!/NotFoundError|Could not find|couldn't find|ref/i.test(String(gitErrorMessage(error) || error))) throw error;
   }
   if (remote) {
     await git.writeRef({ fs, dir, ref: `refs/heads/${target.branch}`, value: remote, force: true });

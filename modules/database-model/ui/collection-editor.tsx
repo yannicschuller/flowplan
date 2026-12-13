@@ -11,12 +11,17 @@
 // cannot show opens with "Erweitert" and is never rewritten by opening it.
 // Sharing is one switch row; the live count sits in the footer. Loaded on
 // demand.
+import { util } from "zod";
+import { isOneOf } from "@/modules/shared/is-one-of";
+import type { CommandRunner } from "@/modules/platform/command-runner";
+import { isCellText } from "@/modules/database-model/empty-value";
+import { useLayoutSync, useSubscription } from "@/modules/ui/ui/effects";
 import { DatePart } from "@/modules/ui/ui/date-part";
-import { useEffect, useId, useRef, useState } from "react";
+import { useId, useRef, useState } from "react";
 import dynamic from "@/modules/ui/ui/lazy-view";
 import { Funnel, Plus, Smiley, Trash, X } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
-import { Modal } from "@/modules/ui/ui/ui";
+import { Modal, reportError } from "@/modules/ui/ui/ui";
 import { Select } from "@/modules/ui/ui/select";
 import { DialogFooter, Segmented, SettingsDisclosure, SettingsGroup, SettingsToggle } from "@/modules/settings-kit/ui/settings-dialog";
 import {
@@ -54,7 +59,10 @@ import { typeName } from "./collection-type-name";
 const EmojiPicker = dynamic(() => import("@/modules/ui/ui/emoji-picker"), { ssr: false });
 
 export type CollectionDraft = { id?: string; name: string; icon: string; query: string; shared: boolean; mine?: boolean };
-type Act = (b: Record<string, unknown>) => Promise<unknown>;
+type Act = (command: { name: string; icon: string; query: string; shared?: boolean } & (
+  | { action: "collection.create"; workspaceId: string }
+  | { action: "collection.update"; collectionId: string }
+)) => ReturnType<CommandRunner>;
 type T = Awaited<ReturnType<typeof useT>>;
 
 const MAX_DEPTH = 2;
@@ -125,18 +133,19 @@ export default function CollectionEditor({
   };
   // Results of the query as it stands (debounced).
   const [preview, setPreview] = useState<{ total: number; items: unknown[]; encryptedLeftOut: boolean } | null>(null);
-  useEffect(() => {
-    if (!text.trim()) {
-      setPreview(null);
-      return;
-    }
+  if (!text.trim() && preview) setPreview(null);
+  useSubscription(() => {
     const controller = new AbortController();
-    const timer = setTimeout(() => {
-      fetch(`/api/collections/preview?${new URLSearchParams({ workspace: boot.workspace.id, q: text, tz: zone() })}`, { signal: controller.signal })
-        .then((r) => (r.ok ? r.json() : null))
-        .then((result) => setPreview(result))
-        .catch(() => {});
-    }, 300);
+    const timer = text.trim() ? setTimeout(async () => {
+      let result;
+      try {
+        const response = await fetch(`/api/collections/preview?${new URLSearchParams({ workspace: boot.workspace.id, q: text, tz: zone() })}`, { signal: controller.signal });
+        result = response.ok ? await response.json() : null;
+      } catch {
+        return;
+      }
+      if (!controller.signal.aborted) setPreview(result);
+    }, 300) : undefined;
     return () => {
       clearTimeout(timer);
       controller.abort();
@@ -145,13 +154,17 @@ export default function CollectionEditor({
   const save = async () => {
     if (!name.trim() || !text.trim()) return;
     setBusy(true);
-    const result = (await act(
-      draft.id
-        ? { action: "collection.update", collectionId: draft.id, name: name.trim(), icon: icon.trim(), query: text, ...(mayShare ? { shared } : {}) }
-        : { action: "collection.create", workspaceId: boot.workspace.id, name: name.trim(), icon: icon.trim(), query: text, shared: mayShare && shared },
-    )) as { id: string } | null;
-    setBusy(false);
-    if (result?.id) onSaved(result.id);
+    let result;
+    try {
+      result = await act(
+        draft.id
+          ? { action: "collection.update", collectionId: draft.id, name: name.trim(), icon: icon.trim(), query: text, ...(mayShare && { shared }) }
+          : { action: "collection.create", workspaceId: boot.workspace.id, name: name.trim(), icon: icon.trim(), query: text, shared: mayShare && shared },
+      );
+    } finally {
+      setBusy(false);
+    }
+    if (util.isObject(result) && "id" in result && isCellText(result.id) && result.id) onSaved(result.id);
   };
   const count = !text.trim()
     ? t("Wähle mindestens eine Bedingung.", "Choose at least one condition.")
@@ -165,16 +178,16 @@ export default function CollectionEditor({
   return (
     <Modal open onClose={onClose} title={draft.id ? t("Sammlung bearbeiten", "Edit collection") : t("Neue Sammlung", "New collection")} wide sheet className="collection-editor">
       <form
-        className="collection-editor-form [display:grid] gap-fixed-20"
+        className="collection-editor-form display-grid gap-fixed-20"
         onSubmit={(e) => {
           e.preventDefault();
-          void save();
+          save().catch((error) => reportError(error));
         }}
       >
         <div className="collection-editor-head flex items-stretch gap-fixed-8">
           <button
             type="button"
-            className="collection-icon-button flex-[none] inline-flex items-center justify-center w-fixed-44 h-fixed-44 p-[0] [line-height:1]"
+            className="collection-icon-button flex-none inline-flex items-center justify-center w-fixed-44 h-fixed-44 p-[0] [line-height:1]"
             aria-label={icon ? t(`Symbol ${icon} ändern`, `Change icon ${icon}`) : t("Symbol wählen (optional)", "Choose an icon (optional)")}
             onClick={() => setPicking(true)}
           >
@@ -194,7 +207,7 @@ export default function CollectionEditor({
             onChange={(e) => setName(e.target.value)}
           />
         </div>
-        <section className="collection-what [display:grid] gap-fixed-10 min-w-[0]" aria-labelledby={whatId}>
+        <section className="collection-what display-grid gap-fixed-10 min-w-[0]" aria-labelledby={whatId}>
           <h3 id={whatId} className="collection-what-title m-[0] [font-size:var(--text-md-plus)] [font-weight:600] text-foreground">
             {t("Was soll drin sein?", "What should it contain?")}
           </h3>
@@ -210,7 +223,7 @@ export default function CollectionEditor({
           )}
         </section>
         <SettingsDisclosure label={t("Erweitert", "Advanced")} defaultOpen={start.advanced} className="collection-advanced">
-          <div className="collection-advanced-body [display:grid] gap-fixed-10 min-w-[0] pt-fixed-4">
+          <div className="collection-advanced-body display-grid gap-fixed-10 min-w-[0] pt-fixed-4">
             <Segmented
               name={modeName}
               label={t("Abfrage bearbeiten als", "Edit the query as")}
@@ -242,7 +255,7 @@ export default function CollectionEditor({
                 )}
               </>
             ) : (
-              <label className="collection-text [display:grid] gap-fixed-4">
+              <label className="collection-text display-grid gap-fixed-4">
                 <span>{t("Abfrage", "Query")}</span>
                 <textarea value={text} rows={3} maxLength={1000} spellCheck={false} onChange={(e) => setText(e.target.value)} placeholder={'created_by:me #Projekt -#Erledigt updated:-7d'} />
                 <small>
@@ -399,7 +412,7 @@ function QuickConditions({ boot, conds, onChange, t }: { boot: FilterBoot; conds
           {conds.map((c, i) => {
             const label = simpleLabel(c, t);
             return (
-              <li key={`${c.type}:${c.value}:${i}`} className="collection-chip inline-flex items-center gap-fixed-2 min-h-fixed-30 max-w-full p-[0_theme(--spacing-fixed-4)_0_theme(--spacing-fixed-12)] rounded-[var(--radius-control)] [background:var(--blue-light)] text-primary [font-size:var(--text-md)] [font-weight:500]">
+              <li key={`${c.type}:${c.value}:${i}`} className="collection-chip inline-flex items-center gap-fixed-2 min-h-fixed-30 max-w-full p-[0_theme(--spacing-fixed-4)_0_theme(--spacing-fixed-12)] rounded-control [background:var(--blue-light)] text-primary [font-size:var(--text-md)] [font-weight:500]">
                 <span>{label}</span>
                 <button type="button" aria-label={t(`„${label}“ entfernen`, `Remove “${label}”`)} onClick={() => onChange(removeSimple(conds, i))}>
                   <X size={12} weight="bold" aria-hidden="true" />
@@ -409,7 +422,7 @@ function QuickConditions({ boot, conds, onChange, t }: { boot: FilterBoot; conds
           })}
         </ul>
       ) : (
-        <div className="sd-empty [display:grid] justify-items-center gap-fixed-6 text-center collection-empty-state">
+        <div className="sd-empty display-grid justify-items-center gap-fixed-6 text-center collection-empty-state">
           <Funnel size={22} aria-hidden="true" />
           <p>
             {t(
@@ -459,6 +472,7 @@ function QuickConditions({ boot, conds, onChange, t }: { boot: FilterBoot; conds
 function QuickPicker({ id, kind, boot, t, onPick, onClose }: { id: string; kind: SimpleKind; boot: FilterBoot; t: T; onPick: (value: string) => void; onClose: () => void }) {
   const [filter, setFilter] = useState("");
   const box = useRef<HTMLDivElement>(null);
+  const focusedKind = useRef<SimpleKind | null>(null);
   const options: { value: string; label: string }[] = (() => {
     switch (kind) {
       case "tag":
@@ -469,14 +483,14 @@ function QuickPicker({ id, kind, boot, t, onPick, onClose }: { id: string; kind:
         return QUICK_TYPES.map((x) => ({ value: x, label: typeName(x, t) }));
       case "updated": {
         // Short in the picker; the chip says "Geändert …".
-        const short: Record<(typeof QUICK_DATES)[number], string> = {
+        const short = {
           today: t("Heute", "Today"),
           "-7d": t("Letzte 7 Tage", "Last 7 days"),
           "-30d": t("Letzte 30 Tage", "Last 30 days"),
           "this-week": t("Diese Woche", "This week"),
           "this-month": t("Dieser Monat", "This month"),
           "this-year": t("Dieses Jahr", "This year"),
-        };
+        } satisfies Record<(typeof QUICK_DATES)[number], string>;
         return QUICK_DATES.map((x) => ({ value: x, label: short[x] }));
       }
       default: {
@@ -487,7 +501,9 @@ function QuickPicker({ id, kind, boot, t, onPick, onClose }: { id: string; kind:
   })();
   const many = options.length > 8;
   const shown = filter.trim() ? options.filter((o) => o.label.toLocaleLowerCase().includes(filter.trim().toLocaleLowerCase())) : options;
-  useEffect(() => {
+  useLayoutSync(() => {
+    if (focusedKind.current === kind) return;
+    focusedKind.current = kind;
     box.current?.querySelector<HTMLElement>("input, button")?.focus({ preventScroll: true });
     box.current?.scrollIntoView?.({ block: "nearest" });
   }, [kind]);
@@ -501,7 +517,7 @@ function QuickPicker({ id, kind, boot, t, onPick, onClose }: { id: string; kind:
     <div
       ref={box}
       id={id}
-      className="collection-picker [display:grid] gap-fixed-8 p-fixed-10 [background:var(--surface)]"
+      className="collection-picker display-grid gap-fixed-8 p-fixed-10 [background:var(--surface)]"
       role="group"
       aria-label={kindLabel(kind, t)}
       data-layer=""
@@ -589,7 +605,10 @@ export function GroupEditor({ boot, group, depth, onChange, onRemove, t }: { boo
         <Select
           aria-label={t("Verknüpfung der Bedingungen", "How conditions combine")}
           value={group.type}
-          onChange={(e) => onChange({ ...group, type: e.target.value as "and" | "or" })}
+          onChange={(e) => {
+            const type = e.target.value;
+            if (type === "and" || type === "or") onChange({ ...group, type });
+          }}
         >
           <option value="and">{t("Alle Bedingungen (UND)", "All conditions (AND)")}</option>
           <option value="or">{t("Mindestens eine (ODER)", "Any condition (OR)")}</option>
@@ -605,7 +624,7 @@ export function GroupEditor({ boot, group, depth, onChange, onRemove, t }: { boo
         )}
       </div>
       {!group.items.length && <p className="muted collection-empty">{t("Noch keine Bedingung – alle Seiten und Einträge.", "No condition yet – all pages and records.")}</p>}
-      <ul className="collection-items [display:grid] gap-fixed-6 m-[0] p-[0] [list-style:none]">
+      <ul className="collection-items display-grid gap-fixed-6 m-[0] p-[0] [list-style:none]">
         {group.items.map((item, i) => (
           <li key={i}>
             {isGroup(item) ? (
@@ -644,8 +663,11 @@ function CondEditor({ boot, cond, onChange, onRemove, t }: { boot: FilterBoot; c
   const label = FIELDS.find((f) => f.type === cond.type);
   const what = label ? t(label.de, label.en) : cond.type;
   return (
-    <div className="collection-cond p-fixed-6 rounded-[var(--radius-control)] [background:var(--hover)]" role="group" aria-label={t(`Bedingung: ${what}`, `Condition: ${what}`)}>
-      <Select aria-label={t("Wonach filtern", "Filter by")} value={cond.type} onChange={(e) => onChange({ ...newCond(boot, e.target.value as CondType), ...(cond.not ? { not: true } : {}) })}>
+    <div className="collection-cond p-fixed-6 rounded-control [background:var(--hover)]" role="group" aria-label={t(`Bedingung: ${what}`, `Condition: ${what}`)}>
+      <Select aria-label={t("Wonach filtern", "Filter by")} value={cond.type} onChange={(e) => {
+        const field = FIELDS.find((item) => item.type === e.target.value);
+        if (field) onChange({ ...newCond(boot, field.type), ...(cond.not && { not: true }) });
+      }}>
         {FIELDS.map((f) => (
           <option key={f.type} value={f.type}>
             {t(f.de, f.en)}
@@ -740,7 +762,7 @@ function DateEditor({ value, onChange, t }: { value: string; onChange: (v: strin
   const parts = splitDate(value);
   const set = (p: DateParts) => onChange(joinDate(p));
   const today = new Date().toISOString().slice(0, 10);
-  const presets: Record<string, string> = {
+  const presets = {
     today: t("heute", "today"),
     yesterday: t("gestern", "yesterday"),
     "this-week": t("diese Woche", "this week"),
@@ -749,19 +771,19 @@ function DateEditor({ value, onChange, t }: { value: string; onChange: (v: strin
     "last-month": t("letzten Monat", "last month"),
     "this-year": t("dieses Jahr", "this year"),
     "last-year": t("letztes Jahr", "last year"),
-  };
+  } satisfies Record<string, string>;
   return (
     <span className="collection-date">
       <Select
         aria-label={t("Zeitraum", "Period")}
         value={parts.mode}
         onChange={(e) => {
-          const mode = e.target.value as DateParts["mode"];
+          const mode = e.target.value;
           if (mode === "last") set({ mode, n: 7, unit: "d" });
           else if (mode === "preset") set({ mode, preset: "this-week" });
           else if (mode === "between") set({ mode, from: today, to: today });
           else if (mode === "custom") set({ mode, value: value });
-          else set({ mode, date: today });
+          else if (isOneOf(["on", "before", "after"], mode)) set({ mode, date: today });
         }}
       >
         <option value="last">{t("in den letzten", "in the last")}</option>
@@ -783,7 +805,10 @@ function DateEditor({ value, onChange, t }: { value: string; onChange: (v: strin
             aria-label={t("Anzahl", "Number")}
             onChange={(e) => set({ ...parts, n: Number(e.target.value) || 1 })}
           />
-          <Select aria-label={t("Einheit", "Unit")} value={parts.unit} onChange={(e) => set({ ...parts, unit: e.target.value as "d" })}>
+          <Select aria-label={t("Einheit", "Unit")} value={parts.unit} onChange={(e) => {
+            const unit = e.target.value;
+            if (isOneOf(["d", "w", "m", "y"], unit)) set({ ...parts, unit });
+          }}>
             <option value="d">{t("Tagen", "days")}</option>
             <option value="w">{t("Wochen", "weeks")}</option>
             <option value="m">{t("Monaten", "months")}</option>
@@ -792,7 +817,10 @@ function DateEditor({ value, onChange, t }: { value: string; onChange: (v: strin
         </>
       )}
       {parts.mode === "preset" && (
-        <Select aria-label={t("Zeitraum", "Period")} value={parts.preset} onChange={(e) => set({ mode: "preset", preset: e.target.value as (typeof DATE_PRESETS)[number] })}>
+        <Select aria-label={t("Zeitraum", "Period")} value={parts.preset} onChange={(e) => {
+          const preset = e.target.value;
+          if (isOneOf(DATE_PRESETS, preset)) set({ mode: "preset", preset });
+        }}>
           {DATE_PRESETS.map((p) => (
             <option key={p} value={p}>
               {presets[p]}
@@ -822,20 +850,21 @@ function DateEditor({ value, onChange, t }: { value: string; onChange: (v: strin
   );
 }
 
-const OPS: Record<string, PropOp[]> = {
+const OPS = {
   select: ["is", "set", "empty"],
   multiselect: ["is", "set", "empty"],
   number: ["is", "gt", "lt", "gte", "lte", "between", "set", "empty"],
   date: ["is", "gt", "lt", "between", "set", "empty"],
   checkbox: ["is"],
   person: ["is", "set", "empty"],
-};
+} satisfies Record<string, PropOp[]>;
+const hasOperators = (kind: string): kind is keyof typeof OPS => Object.hasOwn(OPS, kind);
 function PropEditor({ boot, cond, onChange, t }: { boot: FilterBoot; cond: Cond; onChange: (c: Cond) => void; t: T }) {
   const defs = boot.taxonomy?.properties ?? [];
   const def = defs.find((d) => d.name.toLocaleLowerCase() === (cond.name ?? "").toLocaleLowerCase());
   const type = def?.type ?? "text";
   const kind = type === "created_at" || type === "updated_at" ? "date" : type === "created_by" || type === "updated_by" ? "person" : type;
-  const ops = OPS[kind] ?? ["is", "set", "empty"];
+  const ops: PropOp[] = hasOperators(kind) ? OPS[kind] : ["is", "set", "empty"];
   const parts = splitPropValue(cond.value, !!cond.quoted);
   const op = ops.includes(parts.op) ? parts.op : "is";
   const set = (nextOp: PropOp, v: string, to?: string) => {
@@ -845,7 +874,7 @@ function PropEditor({ boot, cond, onChange, t }: { boot: FilterBoot; cond: Cond;
     else delete next.quoted;
     onChange(next);
   };
-  const opLabel: Record<PropOp, string> = {
+  const opLabel = {
     is: kind === "text" || kind === "url" || kind === "email" || kind === "phone" ? t("enthält", "contains") : "=",
     contains: t("enthält", "contains"),
     gt: kind === "date" ? t("nach", "after") : ">",
@@ -855,7 +884,7 @@ function PropEditor({ boot, cond, onChange, t }: { boot: FilterBoot; cond: Cond;
     between: t("zwischen", "between"),
     set: t("ist gesetzt", "is set"),
     empty: t("ist leer", "is empty"),
-  };
+  } satisfies Record<PropOp, string>;
   const names = [...new Set(def || !cond.name ? defs.map((d) => d.name) : [cond.name, ...defs.map((d) => d.name)])];
   const input = (v: string, onValue: (v: string) => void, aria: string) => {
     if (kind === "select" || kind === "multiselect")
@@ -888,7 +917,7 @@ function PropEditor({ boot, cond, onChange, t }: { boot: FilterBoot; cond: Cond;
   };
   return (
     <span className="collection-prop">
-      <Select aria-label={t("Eigenschaft", "Property")} value={cond.name ?? ""} onChange={(e) => onChange({ type: "prop", name: e.target.value, value: "*", ...(cond.not ? { not: true } : {}) })}>
+      <Select aria-label={t("Eigenschaft", "Property")} value={cond.name ?? ""} onChange={(e) => onChange({ type: "prop", name: e.target.value, value: "*", ...(cond.not && { not: true }) })}>
         {!names.length && <option value="">{t("Keine Eigenschaften", "No properties")}</option>}
         {names.map((n) => (
           <option key={n} value={n}>
@@ -898,7 +927,8 @@ function PropEditor({ boot, cond, onChange, t }: { boot: FilterBoot; cond: Cond;
       </Select>
       {ops.length > 1 && (
         <Select aria-label={t("Vergleich", "Comparison")} value={op} onChange={(e) => {
-            const next = e.target.value as PropOp;
+            const next = ops.find((op) => op === e.target.value);
+            if (!next) return;
             const keep = op === "set" || op === "empty" ? "" : parts.value;
             // A choice of options starts with the first one.
             set(next, !keep && next === "is" && def?.options[0] ? def.options[0] : keep, parts.to);

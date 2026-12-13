@@ -32,7 +32,7 @@ export function layeredLayout(nodes: LayoutNode[], edges: LayoutEdge[], options:
   if (!nodes.length) return out;
   const index = new Map(nodes.map((n, i) => [n.id, i]));
   // "size" runs along a layer, "depth" across it.
-  const fixed = nodes.every((n) => typeof n.layer === "number" && Number.isFinite(n.layer));
+  const fixed = nodes.every((n) => Number.isFinite(n.layer));
   const lowest = fixed ? Math.min(...nodes.map((n) => Math.round(n.layer!))) : 0;
   const inner: Inner[] = nodes.map((n) => ({
     id: n.id,

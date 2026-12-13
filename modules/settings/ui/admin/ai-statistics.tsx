@@ -5,6 +5,8 @@
 // response times. Counts only, never a prompt or an answer; the
 // per-person table is part of the administration only
 // (/api/admin/monitoring?view=ai).
+import { isQuotaAmount } from "./ai-rule";
+import { QUOTA_PERIODS, type QuotaPeriod } from "@/modules/shared/quota-shared";
 import { monitoringSubhead } from "./monitoring-subhead";
 import { monitoringRange } from "./monitoring-toolbar";
 import { useState, type ReactNode } from "react";
@@ -39,7 +41,7 @@ export function AiStatisticsSection() {
   const money = (n: number | null) => (n === null ? "–" : n.toLocaleString(undefined, { style: "currency", currency: s?.currency || "EUR", maximumFractionDigits: n < 10 ? 2 : 0 }));
   const failed = (r: Row) => (r.errors || r.timeouts ? t(`${num(r.errors)} Fehler · ${num(r.timeouts)} Zeitüberschr.`, `${num(r.errors)} errors · ${num(r.timeouts)} timeouts`) : "–");
   const share = (r: Row) => (r.requests ? percent((r.errors + r.timeouts) / r.requests) : "–");
-  const common = (label: (r: Row & { key: string }) => ReactNode) => [
+  const common = <R extends Row & { key: string }>(label: (r: R) => ReactNode) => [
     { key: "name", header: t("Name", "Name"), primary: true, render: label },
     { key: "n", header: t("Anfragen", "Requests"), align: "end" as const, render: (r: Row) => num(r.requests) },
     { key: "tokens", header: t("Tokens (ein/aus)", "Tokens (in/out)"), align: "end" as const, render: (r: Row) => `${compact(r.tokensIn)} / ${compact(r.tokensOut)}` },
@@ -58,7 +60,10 @@ export function AiStatisticsSection() {
       actions={
         <label className={monitoringRange}>
           <span>{t("Zeitraum", "Range")}</span>
-          <Select value={String(days)} onChange={(e) => setDays(Number(e.target.value) as 7 | 30 | 90)}>
+          <Select value={String(days)} onChange={(e) => {
+            const next = Number(e.target.value);
+            if (next === 7 || next === 30 || next === 90) setDays(next);
+          }}>
             <option value="7">{t("7 Tage", "7 days")}</option>
             <option value="30">{t("30 Tage", "30 days")}</option>
             <option value="90">{t("90 Tage", "90 days")}</option>
@@ -100,7 +105,7 @@ export function AiStatisticsSection() {
             ]}
             formatY={(n) => compact(n)}
             limit={
-              s.limits.quota.unit === "tokens" && typeof s.limits.quota.instance?.day === "number"
+              s.limits.quota.unit === "tokens" && isQuotaAmount(s.limits.quota.instance?.day)
                 ? { value: s.limits.quota.instance.day, label: t(`Grenze der Instanz je Tag: ${compact(s.limits.quota.instance.day)}`, `Instance limit per day: ${compact(s.limits.quota.instance.day)}`) }
                 : null
             }
@@ -111,8 +116,7 @@ export function AiStatisticsSection() {
               label={t("Nach Modell", "By model")}
               rows={s.models.map((m) => ({ ...m, key: `${m.model}|${m.source}` }))}
               rowKey={(r) => r.key}
-              columns={common((r) => {
-                const m = r as (typeof s.models)[number] & { key: string };
+              columns={common<(typeof s.models)[number] & { key: string }>((m) => {
                 return (
                   <span>
                     {m.model || t("Unbekannt (vor dieser Version gezählt)", "Unknown (counted before this version)")}
@@ -133,8 +137,7 @@ export function AiStatisticsSection() {
               label={t("Nach Arbeitsbereich", "By workspace")}
               rows={s.workspaces.map((w) => ({ ...w, key: w.id }))}
               rowKey={(r) => r.key || "-"}
-              columns={common((r) => {
-                const w = r as (typeof s.workspaces)[number] & { key: string };
+              columns={common<(typeof s.workspaces)[number] & { key: string }>((w) => {
                 return w.id ? (w.name ?? t("Gelöschter Arbeitsbereich", "Deleted workspace")) : t("Ohne Arbeitsbereich (Suchindex, früher gezählt)", "No workspace (search index, counted earlier)");
               })}
             />
@@ -159,8 +162,7 @@ export function AiStatisticsSection() {
                   label={t("Nach Person", "By person")}
                   rows={s.people.map((p) => ({ ...p, key: p.id }))}
                   rowKey={(r) => r.key || "-"}
-                  columns={common((r) => {
-                    const p = r as NonNullable<typeof s.people>[number] & { key: string };
+                  columns={common<NonNullable<typeof s.people>[number] & { key: string }>((p) => {
                     return p.id ? (p.name ?? t("Gelöschtes Konto", "Deleted account")) : t("Ohne Person (Suchindex, früher gezählt)", "No person (search index, counted earlier)");
                   })}
                 />
@@ -174,12 +176,12 @@ export function AiStatisticsSection() {
 }
 
 // i18n-table: 1 – [German, English] pairs
-const PER_PERIOD: Record<string, readonly [string, string]> = {
+const PER_PERIOD = {
   day: ["je Tag", "per day"],
   week: ["je Woche", "per week"],
   month: ["je Monat", "per month"],
   year: ["je Jahr", "per year"],
-};
+} satisfies Record<QuotaPeriod, readonly [string, string]>;
 // The AI quotas (#382) as lines below the statistics: the instance's
 // ceiling and the default per person, per period.
 function QuotaLines({ quota, money }: { quota: AiStatistics["limits"]["quota"]; money: (n: number | null) => string }) {
@@ -187,8 +189,10 @@ function QuotaLines({ quota, money }: { quota: AiStatistics["limits"]["quota"]; 
   if (!quota.rules) return null;
   const list = (limits: Partial<Record<string, number | null>> | null) =>
     Object.entries(limits || {})
-      .filter((e): e is [string, number] => typeof e[1] === "number" && !!PER_PERIOD[e[0]])
-      .map(([p, v]) => `${quota.unit === "cost" ? money(v) : compact(v)} ${t(PER_PERIOD[p][0], PER_PERIOD[p][1])}`)
+      .flatMap(([key, value]) => {
+        const p = QUOTA_PERIODS.find((period) => period === key);
+        return p && isQuotaAmount(value) ? [`${quota.unit === "cost" ? money(value) : compact(value)} ${t(PER_PERIOD[p][0], PER_PERIOD[p][1])}`] : [];
+      })
       .join(", ");
   const instance = list(quota.instance),
     person = list(quota.person);

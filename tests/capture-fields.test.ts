@@ -4,11 +4,13 @@
 // and the save, and `fields` checked with the person's rights.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { z } from "zod";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { randomUUID } from "node:crypto";
 import type { Field, Identity } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-capture-fields-"));
 process.env.FLOWPLAN_OCR = "0";
@@ -19,10 +21,10 @@ const { createWorkspace } = await import("../modules/workspaces/seed");
 const { withContentLocale } = await import("../modules/platform/content-locale");
 const D = await import("../modules/capture/desktop-capture");
 
-async function account(name: string) {
+async function account(name: string): Promise<Identity> {
   const uid = id();
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${name}@example.test`);
-  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" } as unknown as Identity;
+  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" };
 }
 const en = <T>(fn: () => T) => withContentLocale("en", fn);
 const TODAY = new Date().toISOString().slice(0, 10);
@@ -37,7 +39,7 @@ await run("INSERT INTO members VALUES(?,?,?)", wid, viewer.id, "viewer");
 await run("UPDATE users SET name=? WHERE id=?", "Adam Berg", anna.id);
 
 async function makeDatabase(title: string, fields: Field[], spaceId = sid) {
-  const pageId = ((await command(O, { action: "page.create", workspaceId: wid, spaceId, kind: "database", title })) as { id: string }).id;
+  const pageId = createdResult(await command(O, { action: "page.create", workspaceId: wid, spaceId, kind: "database", title })).id;
   const current = await database(pageId);
   await command(O, { action: "database.update", pageId, version: current.version, fields, views: current.views });
   return pageId;
@@ -55,7 +57,7 @@ const hidden = await record(projects, "097 - Geheim", "private");
 const clients = await makeDatabase("Kunden", [{ id: "title", name: "Name", type: "text" }]);
 const aps = await record(clients, "Højkant ApS");
 // A database in a private space anna has no role in.
-const vault = ((await command(O, { action: "space.create", workspaceId: wid, name: "Tresor", private: true })) as { id: string }).id;
+const vault = createdResult(await command(O, { action: "space.create", workspaceId: wid, name: "Tresor", private: true })).id;
 const secrets = await makeDatabase("Geheimnisse", [{ id: "title", name: "Name", type: "text" }], vault);
 const secretRecord = await record(secrets, "Plan B");
 
@@ -76,9 +78,9 @@ const tasks = await makeDatabase("Aufgaben", [
   { id: "files", name: "Dateien", type: "files" },
   { id: "created", name: "Erstellt", type: "created_at" },
 ]);
-const notes = ((await command(O, { action: "page.create", workspaceId: wid, spaceId: sid, title: "Notes", kind: "document" })) as { id: string }).id;
-const cellsOf = async (rowId: string) => JSON.parse((await one<{ cells: string }>("SELECT cells FROM rows WHERE id=?", rowId))!.cells) as Record<string, unknown>;
-const save = (user: Identity, body: Record<string, unknown>) => en(() => D.desktopCaptureSave(user, { targetId: tasks, today: TODAY, timeZone: "Europe/Berlin", ...body }));
+const notes = createdResult(await command(O, { action: "page.create", workspaceId: wid, spaceId: sid, title: "Notes", kind: "document" })).id;
+const cellsOf = async (rowId: string) => z.record(z.string(), z.json()).parse(JSON.parse((await one<{ cells: string }>("SELECT cells FROM rows WHERE id=?", rowId))!.cells));
+const save = <Input extends { text: string }>(user: Identity, body: Input) => en(() => D.desktopCaptureSave(user, { targetId: tasks, today: TODAY, timeZone: "Europe/Berlin", ...body }));
 
 test("fields: only properties the person may set, never computed, hidden, read-only or unreadable relations", async () => {
   const owner = await en(() => D.captureFields(O, { target: tasks }));
@@ -88,7 +90,7 @@ test("fields: only properties the person may set, never computed, hidden, read-o
   // No title, formula, files, created; neither the owners-only nor the hidden
   // property; no relation into a database anna may not read.
   assert.deepEqual(names(mine), ["Deadline", "Assignee", "Type", "Projekt", "Kunde", "Budget", "Erledigt", "Notiz"]);
-  const byName = new Map(mine.fields.map((f) => [f.name, f as Record<string, unknown>]));
+  const byName = new Map(mine.fields.map((f) => [f.name, f]));
   assert.deepEqual(byName.get("Type")!.options, ["PROD", "DEV"]);
   assert.deepEqual(byName.get("Projekt")!.relation, { title: "Projekte" });
   assert.equal(byName.get("Projekt")!.multiple, true);
@@ -105,11 +107,13 @@ test("fields: a date property that shows 12 hours says so, others are read as 24
   const current = await database(tasks);
   const fields = current.fields.map((f: Field) => (f.id === "due" ? { ...f, timeFormat: "12" } : f));
   await command(O, { action: "database.update", pageId: tasks, version: current.version, fields, views: current.views });
-  const due = (await en(() => D.captureFields(O, { target: tasks }))).fields.find((f: { id: string }) => f.id === "due") as { timeFormat?: string };
+  const due = (await en(() => D.captureFields(O, { target: tasks }))).fields.find((f: { id: string }) => f.id === "due");
+  assert.ok(due);
   assert.equal(due.timeFormat, "12");
   const back = await database(tasks);
   await command(O, { action: "database.update", pageId: tasks, version: back.version, fields: back.fields.map((f: Field) => (f.id === "due" ? { ...f, timeFormat: undefined } : f)), views: back.views });
-  const again = (await en(() => D.captureFields(O, { target: tasks }))).fields.find((f: { id: string }) => f.id === "due") as { timeFormat?: string };
+  const again = (await en(() => D.captureFields(O, { target: tasks }))).fields.find((f: { id: string }) => f.id === "due");
+  assert.ok(again);
   assert.equal(again.timeFormat, undefined);
 });
 
@@ -172,7 +176,9 @@ test("save: >Title links the record; fields are checked with the person's rights
   assert.equal(new Date(String(c.due)).toLocaleString("sv-SE", { timeZone: "Europe/Berlin" }).slice(0, 16), `${TODAY} 09:30`);
   // A relation set both ways gathers; the text's priority stays.
   const both = await save(anna, { text: "Both >094 - Højkant", fields: { proj: [nordlys] } });
-  assert.deepEqual(((await cellsOf(both.rowId!)).proj as string[]).sort(), [hojkant, nordlys].sort());
+  const projectIds = (await cellsOf(both.rowId!)).proj;
+  assert.ok(Array.isArray(projectIds));
+  assert.deepEqual(projectIds.sort(), [hojkant, nordlys].sort());
   // Never trusted: unreadable records, unknown options, read-only, hidden,
   // computed and unknown properties are left out (and named) – the capture
   // itself is saved.
@@ -182,7 +188,10 @@ test("save: >Title links the record; fields are checked with the person's rights
   });
   const r = await cellsOf(refused.rowId!);
   assert.equal(r.title, "Refused");
-  for (const key of ["proj", "vault", "type", "owners", "secret", "budget"]) assert.ok(r[key] === undefined || r[key] === "" || (Array.isArray(r[key]) && !(r[key] as unknown[]).length), key);
+  for (const key of ["proj", "vault", "type", "owners", "secret", "budget"]) {
+    const value = r[key];
+    assert.ok(value === undefined || value === "" || (Array.isArray(value) && !value.length), key);
+  }
   assert.deepEqual([...(refused.skipped || [])].sort(), ["Budget", "Dateien", "Erstellt", "Formel", "Nur Besitzer", "Projekt", "Tresor", "Type", "Unsichtbar", "nope"].sort());
   // Multipart sends fields as JSON text.
   const multipart = await save(anna, { text: "As text", fields: JSON.stringify({ done: true }) });

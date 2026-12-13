@@ -5,64 +5,69 @@
 // says how many. New links, publications and public forms are refused,
 // and nothing of it goes out through an older link. Removing a PIN nobody
 // knows (the owner's reset) needs a fresh confirmation (modules/auth/step-up.ts).
+import { z } from "zod";
+import { createdResult } from "./helpers/created-result";
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { rejectionStatus } from "./helpers/rejection";
 import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Identity } from "../modules/shared/types";
+import { tokenResult } from "./helpers/token-result";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-journal-pin-shares-"));
 const { all, one, run, id } = await import("../modules/platform/db");
 const { createWorkspace } = await import("../modules/workspaces/seed");
 const { command } = await import("../modules/api/api");
+const { securityWritesSettled } = await import("../modules/auth/security-events");
 const { publicTree } = await import("../modules/publishing/publication");
 const { getForm } = await import("../modules/forms/forms");
 const { JOURNAL_RESET_STEP_UP } = await import("../modules/journal/journal-extras");
 
-async function account(name: string) {
+async function account(name: string): Promise<Identity> {
   const uid = id();
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${name}@example.test`);
-  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" } as Identity;
+  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" };
 }
 const owner = await account("Olga"),
   writer = await account("Wanda");
 const wid = await createWorkspace(owner.id, "Firma");
 await run("INSERT INTO members VALUES(?,?,?)", wid, writer.id, "editor");
-const act = async (input: Record<string, unknown>, as = owner) => (await command(as, input)) as Record<string, unknown> & { id: string };
-const status = async (fn: () => unknown) => {
+const act = async <Input extends { action: string }>(input: Input, as = owner) => await command(as, input);
+const status = async <T>(fn: () => T) => {
   try {
     await fn();
     return 200;
   } catch (e) {
-    return (e as { status?: number }).status ?? String(e);
+    return rejectionStatus(e) ?? "Missing rejection status";
   }
 };
-const space = (await act({ action: "space.create", workspaceId: wid, name: "Team" })).id;
-const tick = () => new Promise((resolve) => setTimeout(resolve, 10));
+const space = createdResult(await act({ action: "space.create", workspaceId: wid, name: "Team" })).id;
+const lockResult = z.object({ revoked: z.number() });
 
 test("setting a PIN revokes the journal's links, publications and public forms and says how many", async () => {
-  const parent = (await act({ action: "page.create", workspaceId: wid, spaceId: space, title: "Handbuch" })).id;
-  const journal = (await act({ action: "page.create", workspaceId: wid, spaceId: space, parentId: parent, title: "Tagebuch", kind: "journal" })).id;
-  const below = (await act({ action: "page.create", workspaceId: wid, spaceId: space, parentId: journal, title: "Notiz" })).id;
-  const db = (await act({ action: "page.create", workspaceId: wid, spaceId: space, parentId: journal, title: "Gewohnheiten", kind: "database" })).id;
-  const sibling = (await act({ action: "page.create", workspaceId: wid, spaceId: space, parentId: parent, title: "Anderes" })).id;
+  const parent = createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: space, title: "Handbuch" })).id;
+  const journal = createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: space, parentId: parent, title: "Tagebuch", kind: "journal" })).id;
+  const below = createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: space, parentId: journal, title: "Notiz" })).id;
+  const db = createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: space, parentId: journal, title: "Gewohnheiten", kind: "database" })).id;
+  const sibling = createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: space, parentId: parent, title: "Anderes" })).id;
   // Of the journal: a link on it, a link on a page below, a publication
   // below, a public form. Above it: a link and a publication with sub-pages.
-  const journalLink = ((await act({ action: "share.create", pageId: journal, name: "Familie", role: "viewer" })) as unknown as { token: string }).token;
-  const belowLink = ((await act({ action: "share.create", pageId: below, name: "Notiz", role: "viewer" })) as unknown as { token: string }).token;
+  const journalLink = tokenResult(await act({ action: "share.create", pageId: journal, name: "Familie", role: "viewer" })).token;
+  const belowLink = tokenResult(await act({ action: "share.create", pageId: below, name: "Notiz", role: "viewer" })).token;
   await act({ action: "page.publish", pageId: below, enabled: true });
   await act({ action: "form.update", pageId: db, enabled: true, internal: false, anonymous: true });
   const formToken = (await one<{ token: string }>("SELECT token FROM forms WHERE page_id=?", db))!.token;
-  const parentLink = ((await act({ action: "share.create", pageId: parent, name: "Alle", role: "viewer", includeChildren: true })) as unknown as { token: string }).token;
+  const parentLink = tokenResult(await act({ action: "share.create", pageId: parent, name: "Alle", role: "viewer", includeChildren: true })).token;
   await act({ action: "page.publish", pageId: parent, enabled: true, includeChildren: true });
   const parentToken = (await one<{ public_token: string }>("SELECT public_token FROM pages WHERE id=?", parent))!.public_token;
   assert.ok((await publicTree(parentLink)).pages.some((p) => p.id === below));
   assert.ok(await getForm(formToken, null));
   // A form only for members stays.
-  const internalDb = (await act({ action: "page.create", workspaceId: wid, spaceId: space, parentId: journal, title: "Intern", kind: "database" })).id;
+  const internalDb = createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: space, parentId: journal, title: "Intern", kind: "database" })).id;
   await act({ action: "form.update", pageId: internalDb, enabled: true, internal: true });
 
-  const result = await act({ action: "journal.lock", pageId: journal, pin: "123456" });
+  const result = lockResult.parse(await act({ action: "journal.lock", pageId: journal, pin: "123456" }));
   // 2 links of the journal, 1 publication below, 1 public form, the
   // parent's link and publication without the journal: 6.
   assert.equal(result.revoked, 6);
@@ -79,17 +84,17 @@ test("setting a PIN revokes the journal's links, publications and public forms a
   }
   // Recorded in the activity and the security log.
   assert.match((await one<{ detail: string }>("SELECT detail FROM audit WHERE action='journal.lock.revoke' AND resource_id=?", journal))!.detail, /^6:/);
-  await tick();
+  await securityWritesSettled();
   assert.ok((await all<{ detail: string }>("SELECT detail FROM security_events WHERE kind='share.revoked'")).some((e) => e.detail.includes(journal)));
 
   // Changing the PIN finds nothing left to revoke.
-  assert.equal((await act({ action: "journal.lock", pageId: journal, pin: "654321", current: "123456" })).revoked, 0);
+  assert.equal(lockResult.parse(await act({ action: "journal.lock", pageId: journal, pin: "654321", current: "123456" })).revoked, 0);
 });
 
 test("a journal with a PIN is not shared, published or given a public form – entered or not", async () => {
-  const journal = (await act({ action: "page.create", workspaceId: wid, spaceId: space, title: "Privat", kind: "journal" })).id;
-  const below = (await act({ action: "page.create", workspaceId: wid, spaceId: space, parentId: journal, title: "Seite" })).id;
-  const db = (await act({ action: "page.create", workspaceId: wid, spaceId: space, parentId: journal, title: "Tabelle", kind: "database" })).id;
+  const journal = createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: space, title: "Privat", kind: "journal" })).id;
+  const below = createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: space, parentId: journal, title: "Seite" })).id;
+  const db = createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: space, parentId: journal, title: "Tabelle", kind: "database" })).id;
   await act({ action: "journal.lock", pageId: journal, pin: "246810" });
   // The owner has just entered the PIN and still may not share.
   for (const pageId of [journal, below]) {
@@ -101,18 +106,18 @@ test("a journal with a PIN is not shared, published or given a public form – e
   assert.equal(await status(async () => await act({ action: "form.update", pageId: db, enabled: true, internal: true })), 200);
   assert.equal(await status(async () => await act({ action: "page.publish", pageId: below, enabled: false })), 200);
   // A page above shares and publishes, the journal stays out.
-  const top = (await act({ action: "page.create", workspaceId: wid, spaceId: space, title: "Oben" })).id;
+  const top = createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: space, title: "Oben" })).id;
   await run("UPDATE pages SET parent_id=? WHERE id=?", top, journal);
-  const link = ((await act({ action: "share.create", pageId: top, name: "Oben", role: "viewer", includeChildren: true })) as unknown as { token: string }).token;
+  const link = tokenResult(await act({ action: "share.create", pageId: top, name: "Oben", role: "viewer", includeChildren: true })).token;
   assert.deepEqual((await publicTree(link)).pages.map((p) => p.id), [top]);
   assert.equal(await one("SELECT 1 FROM share_link_pages WHERE token=? AND page_id=?", link, journal), undefined);
 });
 
 test("a shared page moved into a journal with a PIN is no longer served", async () => {
-  const journal = (await act({ action: "page.create", workspaceId: wid, spaceId: space, title: "Später", kind: "journal" })).id;
+  const journal = createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: space, title: "Später", kind: "journal" })).id;
   await act({ action: "journal.lock", pageId: journal, pin: "135790" });
-  const page = (await act({ action: "page.create", workspaceId: wid, spaceId: space, title: "Wandert" })).id;
-  const link = ((await act({ action: "share.create", pageId: page, name: "Link", role: "viewer" })) as unknown as { token: string }).token;
+  const page = createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: space, title: "Wandert" })).id;
+  const link = tokenResult(await act({ action: "share.create", pageId: page, name: "Link", role: "viewer" })).token;
   await act({ action: "page.publish", pageId: page, enabled: true });
   const token = (await one<{ public_token: string }>("SELECT public_token FROM pages WHERE id=?", page))!.public_token;
   assert.equal((await publicTree(link)).root.id, page);
@@ -122,7 +127,7 @@ test("a shared page moved into a journal with a PIN is no longer served", async 
 });
 
 test("the owner's reset of a PIN nobody knows needs a fresh confirmation", async () => {
-  const journal = (await act({ action: "page.create", workspaceId: wid, spaceId: space, title: "Vergessen", kind: "journal" }, writer)).id;
+  const journal = createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: space, title: "Vergessen", kind: "journal" }, writer)).id;
   await act({ action: "journal.lock", pageId: journal, pin: "777777" }, writer);
   // Without step-up (an API token, a plain command): refused with the hint.
   await assert.rejects(async () => await act({ action: "journal.lock", pageId: journal, pin: null }), (e: Error) => e.message === JOURNAL_RESET_STEP_UP);

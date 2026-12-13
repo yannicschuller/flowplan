@@ -143,11 +143,11 @@ export function extractArticle(page: string, baseUrl: string) {
       h4: "h3",
       b: "strong",
       i: "em",
-      a: (tagName, attribs) => {
+      a: (tagName, attribs): sanitize.Tag => {
         try {
           return { tagName, attribs: { href: new URL(attribs.href || "", baseUrl).toString() } };
         } catch {
-          return { tagName: "span", attribs: {} as Record<string, string> };
+          return { tagName: "span", attribs: {} };
         }
       },
     },
@@ -188,9 +188,9 @@ export const BOOKMARK_FIELDS: Field[] = [
   { id: "bm_read", name: "Gelesen", type: "checkbox" },
 ];
 const BOOKMARK_VIEWS: View[] = [
-  { id: "bm_all", name: "Alle", type: "table", filters: [], sorts: [{ field: "bm_added", direction: "desc" }] } as unknown as View,
-  { id: "bm_gallery", name: "Karten", type: "gallery", filters: [], sorts: [{ field: "bm_added", direction: "desc" }] } as unknown as View,
-  { id: "bm_unread", name: "Ungelesen", type: "list", filters: [{ field: "bm_read", op: "unchecked", value: "" }], sorts: [{ field: "bm_added", direction: "desc" }] } as unknown as View,
+  { id: "bm_all", name: "Alle", type: "table", filters: [], sorts: [{ field: "bm_added", direction: "desc" }] },
+  { id: "bm_gallery", name: "Karten", type: "gallery", filters: [], sorts: [{ field: "bm_added", direction: "desc" }] },
+  { id: "bm_unread", name: "Ungelesen", type: "list", filters: [{ field: "bm_read", op: "unchecked", value: "" }], sorts: [{ field: "bm_added", direction: "desc" }] },
 ];
 // The bookmarks database of a space; created on first use.
 export async function bookmarksDatabase(workspaceId: string, spaceId: string, userId: string) {
@@ -235,7 +235,7 @@ export async function addBookmarks(
   hidden: ReadonlySet<string>,
 ) {
   const db = (await orm.select({ fields: databasesTable.fields }).from(databasesTable).where(eq(databasesTable.page_id, pageId)).limit(1))[0]!;
-  const fields = JSON.parse(db.fields) as Field[];
+  const fields: Field[] = JSON.parse(db.fields);
   const known = new Set(
     // Raw: sql.jsonText() writes the JSON access of the database in use.
     (await all<{ id: string; url: string }>(`SELECT id,${sql.jsonText("cells", "$.bm_url")} url FROM rows WHERE page_id=?`, pageId))
@@ -263,10 +263,10 @@ export async function addBookmarks(
       cells: JSON.stringify({
         title: (item.title || host || item.url).slice(0, 300),
         bm_url: item.url.slice(0, 2000),
-        ...(host ? { bm_site: host } : {}),
-        ...(item.folder ? { bm_folder: item.folder.slice(0, 100) } : {}),
+        ...(!!host && { bm_site: host }),
+        ...(!!item.folder && { bm_folder: item.folder.slice(0, 100) }),
         // The note is plain text; the property is formatted text (#126).
-        ...(item.note ? { bm_note: escapeInline(item.note.slice(0, 2000)) } : {}),
+        ...(!!item.note && { bm_note: escapeInline(item.note.slice(0, 2000)) }),
         bm_added: item.added || today,
         bm_read: false,
       }),
@@ -279,7 +279,7 @@ export async function addBookmarks(
     added++;
   });
   // New sites and folders get colours in turn (#242).
-  colorOptions(fields, JSON.parse(db.fields) as Field[]);
+  colorOptions(fields, JSON.parse(db.fields));
   await orm.update(databasesTable).set({ fields: JSON.stringify(fields) }).where(eq(databasesTable.page_id, pageId));
   await orm.update(pagesTable).set({ updated_at: nowText() }).where(eq(pagesTable.id, pageId));
   return { added, skipped: items.length - added, ids };
@@ -308,8 +308,8 @@ export function parseBookmarksHtml(html: string) {
       items.push({
         title: decode(text.replace(/<[^>]+>/g, "")).trim(),
         url: decode(href),
-        ...(folder ? { folder } : {}),
-        ...(date > 0 && date < 4e9 ? { added: new Date(date * 1000).toISOString().slice(0, 10) } : {}),
+        ...(!!folder && { folder }),
+        ...(date > 0 && date < 4e9 && { added: new Date(date * 1000).toISOString().slice(0, 10) }),
       });
       if (items.length >= 5000) break;
     }

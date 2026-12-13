@@ -53,14 +53,12 @@ import {
   type PageMeta,
   type PagePropertyDef,
   type PagePropertyType,
-  type PageTag,
   type PageTagColor,
   type ParsedQuery,
   type PortableMeta,
   type PropertyFilter,
   tagFilterIds,
   type WorkspaceTaxonomy,
-  inScope,
 } from "../document-model/page-properties";
 import {
   foldName,
@@ -335,9 +333,9 @@ const renamed = (before: TagRow, name: string, b: { color?: string | null; icon?
   const color = b.color ?? renamedColor(before, name);
   return {
     name,
-    ...(color != null ? { color } : {}),
-    ...(b.color ? { color_auto: 0 } : {}),
-    ...(b.icon !== undefined ? { icon: b.icon || null } : {}),
+    ...(color != null && { color }),
+    ...(!!b.color && { color_auto: 0 }),
+    ...(b.icon !== undefined && { icon: b.icon || null }),
   };
 };
 const optionsSchema = z.array(z.string().max(1000)).max(MAX_OPTIONS * 2);
@@ -680,15 +678,15 @@ export async function portableMeta(pageId: string): Promise<PortableMeta | undef
   const tags = (await all<TagRow>(
     "SELECT t.* FROM page_tag_links l JOIN page_tags t ON t.id=l.tag_id WHERE l.page_id=? ORDER BY l.position,t.position",
     pageId,
-  )).map((t) => ({ name: t.name, color: t.color, ...(t.icon ? { icon: t.icon } : {}), ...(t.space_id ? { space: true } : {}) }));
+  )).map((t) => ({ name: t.name, color: t.color, ...(!!t.icon && { icon: t.icon }), ...(!!t.space_id && { space: true }) }));
   const properties = (await all<DefRow & { value: string }>(
     "SELECT d.*,v.value FROM page_property_values v JOIN page_property_defs d ON d.id=v.property_id WHERE v.page_id=? ORDER BY d.position",
     pageId,
   )).map((v) => {
     const def = asDef(v);
-    return { name: def.name, type: def.type, ...(def.options.length ? { options: def.options } : {}), value: storedValue(v.value), ...(v.space_id ? { space: true } : {}) };
+    return { name: def.name, type: def.type, ...(!!def.options.length && { options: def.options }), value: storedValue(v.value), ...(!!v.space_id && { space: true }) };
   });
-  return tags.length || properties.length ? { ...(tags.length ? { tags } : {}), ...(properties.length ? { properties } : {}) } : undefined;
+  return tags.length || properties.length ? { ...(!!tags.length && { tags }), ...(!!properties.length && { properties }) } : undefined;
 }
 export const portableMetaSchema = z
   .object({
@@ -945,7 +943,7 @@ export async function frontmatterMeta(
     if (value === null) continue;
     // The options of the whole vault: the definition is complete with the
     // first page that creates it.
-    meta.properties!.push({ name: def?.name ?? cleanName(name, MAX_PROPERTY_NAME), type, ...(hint?.options ? { options: hint.options } : {}), value });
+    meta.properties!.push({ name: def?.name ?? cleanName(name, MAX_PROPERTY_NAME), type, ...(!!hint?.options && { options: hint.options }), value });
     consumed.push(key);
   }
   return { meta, consumed };
@@ -1001,8 +999,8 @@ export async function tagListing(user: Identity, workspaceId: string, tagId?: st
       };
     }),
     properties: taxonomy.properties,
-    ...(tagId
-      ? {
+    ...(!!tagId &&
+        {
           pages: pages
             .filter((p) => carries(taxonomy.links[p.id]))
             .map((p) => ({ id: p.id, title: p.title, icon: p.icon, kind: p.kind, space_id: p.space_id, parent_id: p.parent_id, updated_at: p.updated_at, tags: taxonomy.links[p.id] })),
@@ -1019,8 +1017,7 @@ export async function tagListing(user: Identity, workspaceId: string, tagId?: st
               updated_at: r.updatedAt,
               tags: r.tags,
             })),
-        }
-      : {}),
+        }),
   };
 }
 

@@ -38,7 +38,8 @@ async function fakeIosKeyboard(page: Page) {
     const innerHeight = Object.getOwnPropertyDescriptor(window, "innerHeight") ?? Object.getOwnPropertyDescriptor(Window.prototype, "innerHeight");
     const fullHeight = () => (innerHeight?.get ? innerHeight.get.call(window) : document.documentElement.clientHeight);
     Object.defineProperty(window, "innerHeight", { configurable: true, get: () => fullHeight() - (state.height === null ? 0 : state.offsetTop) });
-    (window as unknown as { __keyboard: (height: number, offsetTop?: number) => void }).__keyboard = (height, offsetTop = 0) => {
+    const w: Window & { __keyboard?: (height: number, offsetTop?: number) => void } = window;
+    w.__keyboard = (height, offsetTop = 0) => {
       state.height = height ? fullHeight() - height : null;
       state.offsetTop = height ? offsetTop : 0;
       target.dispatchEvent(new Event("resize"));
@@ -47,7 +48,11 @@ async function fakeIosKeyboard(page: Page) {
   });
 }
 const keyboard = (page: Page, height: number, offsetTop = 0) =>
-  page.evaluate(([h, o]) => (window as unknown as { __keyboard: (h: number, o: number) => void }).__keyboard(h, o), [height, offsetTop] as const);
+  page.evaluate(([h, o]) => {
+    const w: Window & { __keyboard?: (h: number, o: number) => void } = window;
+    if (w.__keyboard === undefined) throw new Error("Missing __keyboard");
+    return w.__keyboard(h, o);
+  }, [height, offsetTop] as const);
 
 // The menu, the visible area (above the docked toolbar) and the caret's line.
 const layout = (page: Page) =>
@@ -57,7 +62,7 @@ const layout = (page: Page) =>
     const vv = window.visualViewport!;
     const toolbar = document.querySelector(".page-layout .editor-toolbar")!.getBoundingClientRect();
     const node = window.getSelection()!.focusNode!;
-    const line = (node.nodeType === 1 ? (node as Element) : node.parentElement!).closest("p")!.getBoundingClientRect();
+    const line = (node instanceof Element ? node : node.parentElement!).closest("p")!.getBoundingClientRect();
     return {
       menu: { top: menu.top, bottom: menu.bottom },
       line: { top: line.top, bottom: line.bottom },

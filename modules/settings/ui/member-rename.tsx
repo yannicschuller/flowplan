@@ -3,6 +3,7 @@
 // the sheet of a workspace owner (Settings → Arbeitsbereich → Mitglieder)
 // and the texts that say why the name is locked, shared with the
 // administration's user panel.
+import { errorMessage } from "@/modules/platform/error-message";
 import { useState } from "react";
 import { PencilSimple } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
@@ -34,7 +35,7 @@ export function useNameLockText() {
 
 // The sheet: the new name, saved through `save` (which throws with the
 // server's message when refused).
-export function RenameSheet({ name, onClose, save }: { name: string; onClose: () => void; save: (name: string) => Promise<unknown> }) {
+export function RenameSheet<Result>({ name, onClose, save }: { name: string; onClose: () => void; save: (name: string) => Promise<Result> }) {
   const t = useT();
   const [value, setValue] = useState(name),
     [busy, setBusy] = useState(false),
@@ -43,7 +44,7 @@ export function RenameSheet({ name, onClose, save }: { name: string; onClose: ()
   return (
     <Modal open sheet className="ws-sheet" title={t(`Namen von ${name} ändern`, `Change ${name}'s name`)} onClose={() => !busy && onClose()}>
       <form
-        className="ws-form [display:grid] gap-fixed-14"
+        className="ws-form display-grid gap-fixed-14"
         onSubmit={async (e) => {
           e.preventDefault();
           if (!next || next === name) return;
@@ -53,13 +54,13 @@ export function RenameSheet({ name, onClose, save }: { name: string; onClose: ()
             await save(next);
             onClose();
           } catch (err) {
-            setError((err as Error).message);
+            setError(errorMessage(err) ?? "");
           } finally {
             setBusy(false);
           }
         }}
       >
-        <div className="ws-field [display:grid] gap-fixed-6 min-w-[0]">
+        <div className="ws-field display-grid gap-fixed-6 min-w-[0]">
           <label htmlFor="member-rename">{t("Anzeigename", "Display name")}</label>
           <input id="member-rename" required maxLength={NAME_MAX} autoComplete="off" autoFocus value={value} onChange={(e) => setValue(e.target.value)} disabled={busy} />
         </div>

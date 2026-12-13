@@ -9,6 +9,7 @@
 //   process.env.S3_ENDPOINT = s3.endpoint; process.env.S3_BUCKET = "bucket";
 //   s3.objects.get("/bucket/flowplan/uploads/<id>")
 import { createServer } from "node:http";
+import { tcpAddress } from "./tcp-address";
 
 export type FakeS3 = {
   endpoint: string;
@@ -45,37 +46,59 @@ export async function startFakeS3(): Promise<FakeS3> {
       const url = new URL(req.url || "", "http://x");
       const path = decodeURIComponent(url.pathname);
       requests.push(`${req.method} ${path}${url.search}`);
-      if (!/^AWS4-HMAC-SHA256 /.test(String(req.headers.authorization))) return void res.writeHead(403).end();
-      if (down.value) return void res.writeHead(503).end();
-      if ([...failing].some((key) => path.includes(key) || url.search.includes(key))) return void res.writeHead(500).end();
+      if (!/^AWS4-HMAC-SHA256 /.test(String(req.headers.authorization))) {
+        res.writeHead(403).end();
+        return undefined;
+      }
+      if (down.value) {
+        res.writeHead(503).end();
+        return undefined;
+      }
+      if ([...failing].some((key) => path.includes(key) || url.search.includes(key))) {
+        res.writeHead(500).end();
+        return undefined;
+      }
       const bucket = path.split("/")[1];
       largestBody.value = Math.max(largestBody.value, chunks.reduce((n, c) => n + c.length, 0));
       if (req.method === "POST" && url.searchParams.has("uploads")) {
         const id = `upload-${++uploads}`;
         multipart.set(id, { path, parts: new Map() });
-        return void res.writeHead(200).end(`<InitiateMultipartUploadResult><UploadId>${id}</UploadId></InitiateMultipartUploadResult>`);
+        res.writeHead(200).end(`<InitiateMultipartUploadResult><UploadId>${id}</UploadId></InitiateMultipartUploadResult>`);
+        return undefined;
       }
       const uploadId = url.searchParams.get("uploadId");
       if (uploadId) {
         const upload = multipart.get(uploadId);
-        if (!upload || upload.path !== path) return void res.writeHead(404).end("<Error><Code>NoSuchUpload</Code></Error>");
+        if (!upload || upload.path !== path) {
+          res.writeHead(404).end("<Error><Code>NoSuchUpload</Code></Error>");
+          return undefined;
+        }
         if (req.method === "PUT") {
           const n = Number(url.searchParams.get("partNumber"));
           upload.parts.set(n, Buffer.concat(chunks));
-          return void res.writeHead(200, { ETag: `"etag-${n}"` }).end();
+          res.writeHead(200, { ETag: `"etag-${n}"` }).end();
+          return undefined;
         }
         if (req.method === "DELETE") {
           multipart.delete(uploadId);
-          return void res.writeHead(204).end();
+          res.writeHead(204).end();
+          return undefined;
         }
         if (req.method === "POST") {
           const listed = [...Buffer.concat(chunks).toString().matchAll(/<PartNumber>(\d+)<\/PartNumber><ETag>&quot;etag-(\d+)&quot;<\/ETag>/g)].map((m) => Number(m[1]));
           const numbers = [...upload.parts.keys()].sort((a, b) => a - b);
-          if (listed.join() !== numbers.join() || numbers.some((n, i) => n !== i + 1)) return void res.writeHead(400).end("<Error><Code>InvalidPart</Code></Error>");
-          if (numbers.slice(0, -1).some((n) => upload.parts.get(n)!.length < 5 * 1024 * 1024)) return void res.writeHead(400).end("<Error><Code>EntityTooSmall</Code></Error>");
+          if (listed.join() !== numbers.join() || numbers.some((n, i) => n !== i + 1)) {
+            res.writeHead(400).end("<Error><Code>InvalidPart</Code></Error>");
+            return undefined;
+          }
+          if (numbers.slice(0, -1).some((n) => upload.parts.get(n)!.length < 5 * 1024 * 1024)) {
+            res.writeHead(400).end("<Error><Code>EntityTooSmall</Code></Error>");
+            return undefined;
+          }
           objects.set(path, { body: Buffer.concat(numbers.map((n) => upload.parts.get(n)!)), at: Date.now() });
           multipart.delete(uploadId);
-          return void res.writeHead(200).end("<CompleteMultipartUploadResult/>");
+          res.writeHead(200).end("<CompleteMultipartUploadResult/>");
+          return undefined;
         }
       }
       if (req.method === "GET" && url.searchParams.get("list-type") === "2") {
@@ -106,47 +129,69 @@ export async function startFakeS3(): Promise<FakeS3> {
         }
         const prefixes = [...common].map((p) => `<CommonPrefixes><Prefix>${xml(p)}</Prefix></CommonPrefixes>`);
         const next = truncated ? `<NextContinuationToken>${Buffer.from(last).toString("base64url")}</NextContinuationToken>` : "";
-        return void res.writeHead(200).end(`<ListBucketResult><IsTruncated>${truncated}</IsTruncated>${next}${contents.join("")}${prefixes.join("")}</ListBucketResult>`);
+        res.writeHead(200).end(`<ListBucketResult><IsTruncated>${truncated}</IsTruncated>${next}${contents.join("")}${prefixes.join("")}</ListBucketResult>`);
+        return undefined;
       }
       if (req.method === "POST" && url.searchParams.has("delete")) {
-        if (noBatchDelete.value) return void res.writeHead(501).end();
-        if (!req.headers["content-md5"]) return void res.writeHead(400).end("<Error><Code>MissingContentMD5</Code></Error>");
+        if (noBatchDelete.value) {
+          res.writeHead(501).end();
+          return undefined;
+        }
+        if (!req.headers["content-md5"]) {
+          res.writeHead(400).end("<Error><Code>MissingContentMD5</Code></Error>");
+          return undefined;
+        }
         const body = Buffer.concat(chunks).toString();
         const keys = [...body.matchAll(/<Key>([^<]+)<\/Key>/g)].map((m) => m[1].replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&"));
         for (const key of keys) objects.delete(`/${bucket}/${key}`);
-        return void res.writeHead(200).end(`<DeleteResult>${/<Quiet>true<\/Quiet>/.test(body) ? "" : keys.map((k) => `<Deleted><Key>${xml(k)}</Key></Deleted>`).join("")}</DeleteResult>`);
+        res.writeHead(200).end(`<DeleteResult>${/<Quiet>true<\/Quiet>/.test(body) ? "" : keys.map((k) => `<Deleted><Key>${xml(k)}</Key></Deleted>`).join("")}</DeleteResult>`);
+        return undefined;
       }
       const source = req.headers["x-amz-copy-source"];
       if (req.method === "PUT" && typeof source === "string") {
         const body = objects.get(decodeURIComponent(source));
-        if (!body) return void res.writeHead(404).end();
+        if (!body) {
+          res.writeHead(404).end();
+          return undefined;
+        }
         objects.set(path, { body: body.body, at: Date.now() });
-        return void res.writeHead(200).end("<CopyObjectResult/>");
+        res.writeHead(200).end("<CopyObjectResult/>");
+        return undefined;
       }
       if (req.method === "PUT") {
         objects.set(path, { body: Buffer.concat(chunks), at: Date.now() });
-        return void res.writeHead(200).end();
+        res.writeHead(200).end();
+        return undefined;
       }
       if (req.method === "DELETE") {
         objects.delete(path);
-        return void res.writeHead(204).end();
+        res.writeHead(204).end();
+        return undefined;
       }
       if (req.method === "HEAD") {
         const object = objects.get(path);
-        if (!object) return void res.writeHead(404).end();
-        return void res.writeHead(200, { "Content-Length": object.body.length }).end();
+        if (!object) {
+          res.writeHead(404).end();
+          return undefined;
+        }
+        res.writeHead(200, { "Content-Length": object.body.length }).end();
+        return undefined;
       }
       if (req.method === "GET") {
         const object = objects.get(path);
-        if (!object) return void res.writeHead(404).end();
-        return void res.writeHead(200).end(object.body);
+        if (!object) {
+          res.writeHead(404).end();
+          return undefined;
+        }
+        res.writeHead(200).end(object.body);
+        return undefined;
       }
       res.writeHead(200).end();
     });
   });
   await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
   server.unref();
-  const port = (server.address() as { port: number }).port;
+  const port = tcpAddress(server.address()).port;
   return {
     endpoint: `http://127.0.0.1:${port}`,
     objects,

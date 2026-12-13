@@ -4,12 +4,15 @@
 // (direct conversations ring everyone, channels only the people the
 // announcement mentions), quiet rings for do not disturb and the ring's
 // push, marked as a call.
+import { z } from "zod";
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { isZodRejection, rejectionStatus } from "./helpers/rejection";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Identity } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-chat-calls-"));
 const { all, id, one, run } = await import("../modules/platform/db");
@@ -21,18 +24,19 @@ const { contextRight } = await import("../modules/calls/rights");
 const chatCalls = await import("../modules/chat/chat-calls");
 const { localizedMessage } = await import("../modules/i18n/i18n-errors");
 
-async function account(name: string) {
+async function account(name: string): Promise<Identity> {
   const uid = id();
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${name.toLowerCase()}@example.test`);
-  return { id: uid, name, email: `${name.toLowerCase()}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" } as Identity;
+  return { id: uid, name, email: `${name.toLowerCase()}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" };
 }
-const act = async (as: Identity, input: Record<string, unknown>) => (await api.command(as, input)) as Record<string, unknown>;
-const status = async (fn: () => unknown) => {
+const act = async <Input extends { action: string }>(as: Identity, input: Input) => await api.command(as, input);
+const sentMessage = z.object({ message: z.object({ id: z.string() }) });
+const status = async <T>(fn: () => T) => {
   try {
     await fn();
     return 200;
   } catch (e) {
-    return (e as { status?: number }).status ?? ((e as Error).name === "ZodError" ? 400 : String(e));
+    return rejectionStatus(e) ?? (isZodRejection(e) ? 400 : "Missing rejection status");
   }
 };
 const olga = await account("Olga"),
@@ -55,21 +59,21 @@ test("call contexts: the chat's rights – readers listen, posters speak, nobody
   const ch = { kind: "channel" as const, id: general.id };
   assert.equal(await contextRight(ed, ch), "speak");
   assert.equal(await contextRight(vera, ch), "speak", "every reader of a space may comment, so post");
-  assert.equal(await contextRight({ ...vera, apiScope: "read" } as Identity, ch), "listen");
+  assert.equal(await contextRight({ ...vera, apiScope: "read" }, ch), "listen");
   assert.equal(await contextRight(gus, ch), null);
   assert.equal(await contextRight(out, ch), null);
   // The kind must match the conversation.
   assert.equal(await contextRight(ed, { kind: "direct", id: general.id }), null);
   // A private channel: its members only.
-  const secret = (await act(ed, { action: "chat.channel.create", spaceId: team, name: "geheim", private: true })) as { id: string };
+  const secret = createdResult(await act(ed, { action: "chat.channel.create", spaceId: team, name: "geheim", private: true }));
   assert.equal(await contextRight(vera, { kind: "channel", id: secret.id }), null);
   assert.equal(await contextRight(ed, { kind: "channel", id: secret.id }), "speak");
   // A direct conversation: its members only.
-  const dm = (await act(ed, { action: "chat.dm.open", workspaceId: wid, userIds: [vera.id] })) as { id: string };
+  const dm = createdResult(await act(ed, { action: "chat.dm.open", workspaceId: wid, userIds: [vera.id] }));
   assert.equal(await contextRight(vera, { kind: "direct", id: dm.id }), "speak");
   assert.equal(await contextRight(olga, { kind: "direct", id: dm.id }), null);
   // Archived: no calls; chat or calls off: none.
-  const old = (await act(ed, { action: "chat.channel.create", spaceId: team, name: "alt" })) as { id: string };
+  const old = createdResult(await act(ed, { action: "chat.channel.create", spaceId: team, name: "alt" }));
   await act(ed, { action: "chat.channel.update", channelId: old.id, archived: true });
   assert.equal(await status(() => store.joinCall(ed, { kind: "channel", id: old.id }, client())), 409);
   await act(olga, { action: "workspace.modules", workspaceId: wid, turnOff: ["chat"] });
@@ -83,10 +87,11 @@ test("call contexts: the chat's rights – readers listen, posters speak, nobody
 test("the live signal names a conversation's call only to its readers", async () => {
   const { tick, callsChanged } = await import("../modules/workspaces/workspace-live");
   const { watchWorkspace } = await import("../modules/app-shell/watch-workspace");
-  const dm = (await act(ed, { action: "chat.dm.open", workspaceId: wid, userIds: [vera.id] })) as { id: string };
+  const dm = createdResult(await act(ed, { action: "chat.dm.open", workspaceId: wid, userIds: [vera.id] }));
+  const signal = z.object({ type: z.string(), calls: z.array(z.string()).optional() });
   const listen = (person: Identity) => {
-    const got: Record<string, unknown>[] = [];
-    const stop = watchWorkspace(person, wid, (event) => got.push(JSON.parse(event.replace(/^data: /, "").trim())));
+    const got: z.infer<typeof signal>[] = [];
+    const stop = watchWorkspace(person, wid, (event) => got.push(signal.parse(JSON.parse(event.replace(/^data: /, "").trim()))));
     return { got, stop };
   };
   const v = listen(vera),
@@ -95,7 +100,7 @@ test("the live signal names a conversation's call only to its readers", async ()
   await tick();
   callsChanged([`direct:${dm.id}`, `channel:${general.id}`]);
   await tick();
-  const calls = (l: { got: Record<string, unknown>[] }) => (l.got.find((e) => e.type === "changed") as { calls?: string[] } | undefined)?.calls ?? [];
+  const calls = (l: ReturnType<typeof listen>) => l.got.find((e) => e.type === "changed")?.calls ?? [];
   assert.deepEqual(calls(v).sort(), [`channel:${general.id}`, `direct:${dm.id}`].sort());
   assert.deepEqual(calls(o), [`channel:${general.id}`]);
   assert.deepEqual(calls(g), []);
@@ -109,17 +114,19 @@ test("ringing: a direct conversation rings everyone in it, a channel only whom t
 });
 
 test("starting a call in a direct conversation: the announcement rings the others, with a push marked as a call", async () => {
-  const dm = (await act(ed, { action: "chat.dm.open", workspaceId: wid, userIds: [vera.id, olga.id] })) as { id: string };
+  const dm = createdResult(await act(ed, { action: "chat.dm.open", workspaceId: wid, userIds: [vera.id, olga.id] }));
   const context = { kind: "direct" as const, id: dm.id };
   // No announcement without being in the call.
   assert.equal(await status(() => act(ed, { action: "chat.send", channelId: dm.id, text: "", call: true })), 409);
   assert.notEqual(localizedMessage(chatCalls.CHAT_CALL_TEXTS.notInCall, "en"), chatCalls.CHAT_CALL_TEXTS.notInCall);
   const heard: { to: string[]; quiet: string[] }[] = [];
-  const forget = store.registerCallRingHook((ring) => void heard.push({ to: [...ring.to].sort(), quiet: ring.quiet }));
+  const forget = store.registerCallRingHook((ring) => {
+    heard.push({ to: [...ring.to].sort(), quiet: ring.quiet });
+  });
   // Olga does not want to be disturbed: rung quietly, no push.
   await act(olga, { action: "chat.dnd", until: Date.now() + 3_600_000 });
   const { call } = await store.joinCall(ed, context, client());
-  const sent = ((await act(ed, { action: "chat.send", channelId: dm.id, text: "", call: true })) as unknown as { message: { callId?: string; text: string } }).message;
+  const sent = (z.object({ message: z.object({ id: z.string(), callId: z.string() }) }).parse(await act(ed, { action: "chat.send", channelId: dm.id, text: "", call: true }))).message;
   assert.equal(sent.callId, call.id);
   assert.deepEqual(heard, [{ to: [vera.id, olga.id].sort(), quiet: [olga.id] }]);
   const [push] = await ringsTo(vera.id);
@@ -132,7 +139,7 @@ test("starting a call in a direct conversation: the announcement rings the other
   await store.joinCall(vera, context, client());
   assert.equal(await chatCalls.ringStillOn(vera.id, push.link), false);
   // The conversation's notification names the call.
-  const told = await one<{ body: string }>("SELECT body FROM notifications WHERE user_id=? AND link=?", vera.id, `#chat/${dm.id}/${(sent as unknown as { id: string }).id}`);
+  const told = await one<{ body: string }>("SELECT body FROM notifications WHERE user_id=? AND link=?", vera.id, `#chat/${dm.id}/${sent.id}`);
   assert.equal(told?.body, "Ed hat einen Anruf gestartet");
   assert.equal(localizedMessage(told!.body, "en"), "Ed started a call");
   forget();
@@ -142,7 +149,9 @@ test("starting a call in a direct conversation: the announcement rings the other
 test("a channel's call shows a notice; only the mentioned people ring – never through POST /api/calls/ring", async () => {
   const context = { kind: "channel" as const, id: general.id };
   const heard: string[][] = [];
-  const forget = store.registerCallRingHook((ring) => void heard.push(ring.to));
+  const forget = store.registerCallRingHook((ring) => {
+    heard.push(ring.to);
+  });
   const edClient = client();
   const { call } = await store.joinCall(ed, context, edClient);
   // @channel rings nobody, a plain announcement neither.
@@ -154,7 +163,7 @@ test("a channel's call shows a notice; only the mentioned people ring – never 
   assert.equal(await status(() => store.ringCall(ed, call.id, edClient, [olga.id])), 403);
   assert.notEqual(localizedMessage(store.RING_CHANNEL, "en"), store.RING_CHANNEL);
   // A direct conversation may ring by hand, its members only.
-  const dm = (await act(ed, { action: "chat.dm.open", workspaceId: wid, userIds: [olga.id] })) as { id: string };
+  const dm = createdResult(await act(ed, { action: "chat.dm.open", workspaceId: wid, userIds: [olga.id] }));
   const dmClient = client();
   const dmCall = await store.joinCall(ed, { kind: "direct", id: dm.id }, dmClient);
   assert.equal((await store.ringCall(ed, dmCall.call.id, dmClient, [olga.id, vera.id])).rung, 1);
@@ -165,8 +174,8 @@ test("a channel's call shows a notice; only the mentioned people ring – never 
 });
 
 test("who may post starts a conversation's call; outsiders do not even see it", async () => {
-  const fresh = (await act(ed, { action: "chat.channel.create", spaceId: team, name: "zuhören" })) as { id: string };
-  const reader = { ...vera, apiScope: undefined } as Identity;
+  const fresh = createdResult(await act(ed, { action: "chat.channel.create", spaceId: team, name: "zuhören" }));
+  const reader: Identity = { ...vera, apiScope: undefined };
   // Vera may post (comment rights): she can start it.
   const started = await store.joinCall(reader, { kind: "channel", id: fresh.id }, client());
   assert.equal(started.right, "speak");
@@ -176,7 +185,7 @@ test("who may post starts a conversation's call; outsiders do not even see it", 
 });
 
 test("a ring's push names the call, its context and the caller for the app (#955)", async () => {
-  const dm = (await act(ed, { action: "chat.dm.open", workspaceId: wid, userIds: [olga.id, vera.id] })) as { id: string };
+  const dm = createdResult(await act(ed, { action: "chat.dm.open", workspaceId: wid, userIds: [olga.id, vera.id] }));
   assert.equal(await chatCalls.ringPushData(`#chat/${crypto.randomUUID()}`, "Ed"), null, "no call: nothing to ring for");
   const joined = await store.joinCall(ed, { kind: "direct", id: dm.id }, client());
   assert.deepEqual(await chatCalls.ringPushData(`#chat/${dm.id}`, "Ed"), { type: "call", call: joined.call.id, context: `direct:${dm.id}`, by: "Ed" });
@@ -187,8 +196,8 @@ test("a ring's push names the call, its context and the caller for the app (#955
 test("“Reply” on a chat message's notification answers in its conversation, a thread's in the thread (#955)", async () => {
   const { notificationAction } = await import("../modules/notifications/notification-actions");
   const { notificationCategory, NOTIFICATION_CATEGORIES, chatMessageOf } = await import("../modules/notifications/notification-targets");
-  const dm = (await act(ed, { action: "chat.dm.open", workspaceId: wid, userIds: [vera.id] })) as { id: string };
-  const sent = (await act(ed, { action: "chat.send", channelId: dm.id, messageId: id(), text: "Kommst du morgen?" })) as { message: { id: string } };
+  const dm = createdResult(await act(ed, { action: "chat.dm.open", workspaceId: wid, userIds: [vera.id] }));
+  const sent = sentMessage.parse(await act(ed, { action: "chat.send", channelId: dm.id, messageId: id(), text: "Kommst du morgen?" }));
   const link = `#chat/${dm.id}/${sent.message.id}`;
   assert.deepEqual(chatMessageOf(link), { channelId: dm.id, messageId: sent.message.id });
   const note = (await one<{ id: string; kind: string; link: string }>("SELECT id,kind,link FROM notifications WHERE user_id=? AND link=?", vera.id, link))!;
@@ -200,7 +209,7 @@ test("“Reply” on a chat message's notification answers in its conversation, 
   assert.equal(answer?.author_id, vera.id);
   assert.equal(answer?.thread_id, null);
   // A reply in a thread: the answer goes into that thread.
-  const inThread = (await act(ed, { action: "chat.send", channelId: dm.id, messageId: id(), text: "Und danach?", threadId: sent.message.id })) as { message: { id: string } };
+  const inThread = sentMessage.parse(await act(ed, { action: "chat.send", channelId: dm.id, messageId: id(), text: "Und danach?", threadId: sent.message.id }));
   const threadNote = await one<{ id: string }>("SELECT id FROM notifications WHERE user_id=? AND link=?", vera.id, `#chat/${dm.id}/${inThread.message.id}`);
   assert.ok(threadNote, "a reply in the thread one wrote in notifies");
   await notificationAction(vera, { action: "reply", notificationId: threadNote.id, text: "Essen." });
@@ -210,12 +219,12 @@ test("“Reply” on a chat message's notification answers in its conversation, 
 
 test("the desktop app's feed includes the chat's push-only notifications on request, never a ring (#955)", async () => {
   const { notificationFeed } = await import("../modules/notifications/notification-feed");
-  const dm = (await act(olga, { action: "chat.dm.open", workspaceId: wid, userIds: [ed.id] })) as { id: string };
-  const sent = (await act(olga, { action: "chat.send", channelId: dm.id, messageId: id(), text: "Hast du kurz Zeit?" })) as { message: { id: string } };
+  const dm = createdResult(await act(olga, { action: "chat.dm.open", workspaceId: wid, userIds: [ed.id] }));
+  const sent = sentMessage.parse(await act(olga, { action: "chat.send", channelId: dm.id, messageId: id(), text: "Hast du kurz Zeit?" }));
   const withChat = await notificationFeed(ed, null, { pushOnly: true });
   assert.ok(withChat.notifications.some((n) => n.url.includes(sent.message.id)), "the direct message is there");
-  assert.equal((withChat as { quiet?: unknown }).quiet, false, "not silenced: no do not disturb");
+  assert.equal(withChat.quiet, false, "not silenced: no do not disturb");
   assert.ok(!withChat.notifications.some((n) => /ruft dich an|is calling/.test(n.text)), "no rings");
   const plain = await notificationFeed(ed, null);
-  assert.equal((plain as { quiet?: unknown }).quiet, undefined, "older apps get the feed as before");
+  assert.equal(plain.quiet, undefined, "older apps get the feed as before");
 });

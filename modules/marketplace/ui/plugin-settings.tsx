@@ -2,15 +2,21 @@
 // Block extensions of a workspace (modules/marketplace/plugins.ts): owners register a plugin
 // by its address, see what it may do, switch it off, allow it on published
 // pages, pick the databases it may read and fill in its settings.
+import { errorMessage } from "@/modules/platform/error-message";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { confirmDanger } from "@/modules/ui/ui/confirm-dialog";
-import { useCallback, useEffect, useState } from "react";
+import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
+import { useCallback, useState } from "react";
 import { PuzzlePiece, Trash } from "@phosphor-icons/react";
 import { api } from "@/modules/ui/ui/ui";
 import { SettingGroup, SettingRow, SwitchRow } from "@/modules/settings-kit/ui/settings-ui";
 import { CONTROL, EmptyState, StatusBadge } from "@/modules/ui/ui/form-primitives";
 
-type SettingField = { type: "string" | "number" | "boolean"; label: string; default?: string | number | boolean };
+type SettingValue = string | number | boolean;
+type SettingField = { type: "string" | "number" | "boolean"; label: string; default?: SettingValue };
+type PluginAction =
+  | { action: "plugin.delete"; pluginId: string }
+  | { action: "plugin.update"; pluginId: string; enabled?: boolean; public?: boolean; databases?: string[]; settings?: Plugin["settings"] };
 type Plugin = {
   id: string;
   name: string;
@@ -22,7 +28,7 @@ type Plugin = {
   permissions: string[];
   requested: string[];
   settingsSchema: Record<string, SettingField>;
-  settings: Record<string, unknown>;
+  settings: Record<string, SettingValue>;
   enabled: boolean;
   public: boolean;
 };
@@ -42,23 +48,23 @@ export function PluginSettings({
   const [plugins, setPlugins] = useState<Plugin[]>([]),
     [url, setUrl] = useState(""),
     [busy, setBusy] = useState(false),
-    [drafts, setDrafts] = useState<Record<string, Record<string, unknown>>>({});
+    [drafts, setDrafts] = useState<Record<string, Plugin["settings"]>>({});
   const databases = pages.filter((p) => p.kind === "database");
-  const load = useCallback(async () => {
+  const load = useCallback(async (signal?: AbortSignal) => {
     try {
-      const r = await api<{ plugins: Plugin[] }>(`/api/plugins?workspace=${workspaceId}`);
-      setPlugins(r.plugins);
+      const r = await api<{ plugins: Plugin[] }>(`/api/plugins?workspace=${workspaceId}`, undefined, {}, signal);
+      if (!signal?.aborted) setPlugins(r.plugins);
     } catch (e) {
-      onError((e as Error).message);
+      if (!signal?.aborted) onError(errorMessage(e) ?? "");
     }
   }, [workspaceId, onError]);
-  useEffect(() => void load(), [load]);
-  const act = async (body: Record<string, unknown>) => {
+  useAbortableTask(load, { onError: (e) => onError(e.message) });
+  const act = async (body: PluginAction) => {
     try {
       await api("/api/command", body);
       await load();
     } catch (e) {
-      onError((e as Error).message);
+      onError(errorMessage(e) ?? "");
     }
   };
   const register = async () => {
@@ -69,7 +75,7 @@ export function PluginSettings({
       setUrl("");
       await load();
     } catch (e) {
-      onError((e as Error).message);
+      onError(errorMessage(e) ?? "");
     } finally {
       setBusy(false);
     }
@@ -97,7 +103,7 @@ export function PluginSettings({
           <form
             onSubmit={(e) => {
               e.preventDefault();
-              void register();
+              register().catch(console.error);
             }}
           >
             <SettingRow label={t("Adresse der Erweiterung", "Address of the extension")} id="plugin-url" description={t("Die Adresse ihres Manifests; die Administration muss die Domain freigegeben haben.", "The address of its manifest; the administrators must have allowed the domain.")}>
@@ -142,7 +148,7 @@ export function PluginSettings({
                     aria-label={t("Erweiterung entfernen", "Remove extension")}
                     onClick={async () => {
                       if (await confirmDanger(t("Erweiterung entfernen? Ihre Blöcke zeigen danach nur noch ihren Text.", "Remove the extension? Its blocks then only show their text."), t("Entfernen", "Remove")))
-                        void act({ action: "plugin.delete", pluginId: plugin.id });
+                        await act({ action: "plugin.delete", pluginId: plugin.id });
                     }}
                   >
                     <Trash size={18} />
@@ -162,26 +168,26 @@ export function PluginSettings({
                 label={t("Aktiv", "Active")}
                 description={t("Ausgeschaltet zeigen ihre Blöcke nur ihren Text.", "Switched off, its blocks only show their text.")}
                 checked={plugin.enabled}
-                onChange={(enabled) => void act({ action: "plugin.update", pluginId: plugin.id, enabled })}
+                onChange={(enabled) => act({ action: "plugin.update", pluginId: plugin.id, enabled })}
               />
             )}
             {owner && (
               <SwitchRow
                 label={t("Auch auf veröffentlichten Seiten zeigen", "Also show on published pages")}
                 checked={plugin.public}
-                onChange={(on) => void act({ action: "plugin.update", pluginId: plugin.id, public: on })}
+                onChange={(on) => act({ action: "plugin.update", pluginId: plugin.id, public: on })}
               />
             )}
             {owner && anyDatabase && (
               <SettingRow wide label={t("Datenbanken, die sie lesen darf", "Databases it may read")}>
-                <div className="ws-checks [display:grid] grid-cols-[repeat(auto-fill,_minmax(theme(--spacing-fixed-200),_1fr))] gap-[theme(--spacing-fixed-2)_theme(--spacing-fixed-16)]" role="group" aria-label={t("Datenbanken, die sie lesen darf", "Databases it may read")}>
+                <div className="ws-checks display-grid grid-cols-[repeat(auto-fill,_minmax(theme(--spacing-fixed-200),_1fr))] gap-[theme(--spacing-fixed-2)_theme(--spacing-fixed-16)]" role="group" aria-label={t("Datenbanken, die sie lesen darf", "Databases it may read")}>
                   {databases.map((d) => (
                     <label key={d.id} className="ws-check">
                       <input
                         type="checkbox"
                         checked={granted.includes(d.id)}
                         onChange={(e) =>
-                          void act({
+                          act({
                             action: "plugin.update",
                             pluginId: plugin.id,
                             databases: e.target.checked ? [...granted, d.id] : granted.filter((id) => id !== d.id),
@@ -200,24 +206,24 @@ export function PluginSettings({
                 className="setting-row wide"
                 onSubmit={(e) => {
                   e.preventDefault();
-                  void act({ action: "plugin.update", pluginId: plugin.id, settings: draft });
+                  act({ action: "plugin.update", pluginId: plugin.id, settings: draft }).catch(console.error);
                 }}
               >
-                <div className="setting-text [display:grid] min-w-[0]">
+                <div className="setting-text display-grid min-w-[0]">
                   <span className="setting-label">{t("Einstellungen", "Settings")}</span>
                   <small>{t("Einstellungen sind für alle sichtbar, die den Block sehen – keine Passwörter eintragen.", "Settings are visible to everyone who sees the block – do not enter passwords.")}</small>
                 </div>
-                <div className="ws-form [display:grid] gap-fixed-14">
+                <div className="ws-form display-grid gap-fixed-14">
                   {Object.entries(plugin.settingsSchema).map(([key, field]) => {
                     const id = `plugin-${plugin.id}-${key}`;
-                    const change = (value: unknown) => setDrafts((all) => ({ ...all, [plugin.id]: { ...draft, [key]: value } }));
+                    const change = (value: SettingValue) => setDrafts((all) => ({ ...all, [plugin.id]: { ...draft, [key]: value } }));
                     return field.type === "boolean" ? (
                       <label key={key} className="ws-check">
                         <input type="checkbox" checked={!!draft[key]} onChange={(e) => change(e.target.checked)} />
                         <span>{field.label}</span>
                       </label>
                     ) : (
-                      <div key={key} className="ws-field [display:grid] gap-fixed-6 min-w-[0]">
+                      <div key={key} className="ws-field display-grid gap-fixed-6 min-w-[0]">
                         <label htmlFor={id}>{field.label}</label>
                         <input id={id} type={field.type === "number" ? "number" : "text"} value={String(draft[key] ?? field.default ?? "")} onChange={(e) => change(field.type === "number" ? Number(e.target.value) : e.target.value)} />
                       </div>

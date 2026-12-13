@@ -1,3 +1,4 @@
+import { errorMessage } from "@/modules/platform/error-message";
 import {
   createWriteStream,
   existsSync,
@@ -15,7 +16,7 @@ import { Readable } from "node:stream";
 import { DatabaseSync } from "node:sqlite";
 import { open as openZip, type Entry } from "yauzl";
 import { ZipFile } from "yazl";
-import { SCHEMA_VERSION, id, run, sql } from "@/modules/platform/db";
+import { SCHEMA_VERSION, id, sql } from "@/modules/platform/db";
 import { HttpError } from "@/modules/platform/http-error";
 import { ForeignObjectsError, dumpSummary } from "@/modules/platform/pg-backup";
 import type { Summary } from "@/modules/shared/restore-types";
@@ -60,14 +61,19 @@ export async function instanceBackupStream() {
   for (const name of files)
     if (!cached) zip.addFile(resolve(uploads, name), `uploads/${name}`);
     else
-      zip.addReadStreamLazy(`uploads/${name}`, {}, (done) => {
-        openUploadStream(name).then(
-          (stream) => (stream ? done(null, stream) : done(new Error(`Datei ${name} weder lokal noch im Bucket.`), undefined as never)),
-          (error) => done(error as Error, undefined as never),
-        );
+      zip.addReadStreamLazy(`uploads/${name}`, {}, async (done) => {
+        let stream: Readable | null;
+        try {
+          stream = await openUploadStream(name);
+        } catch (error) {
+          return done(error instanceof Error ? error : new Error(errorMessage(error) || `Datei ${name} nicht lesbar.`), Readable.from([]));
+        }
+        if (!stream) return done(new Error(`Datei ${name} weder lokal noch im Bucket.`), Readable.from([]));
+        done(null, stream);
       });
   zip.end();
-  const stream = zip.outputStream as Readable;
+  const stream = zip.outputStream;
+  if (!(stream instanceof Readable)) throw new TypeError("Invalid ZIP output stream");
   const cleanup = () => rmSync(copy, { force: true });
   stream.once("end", cleanup);
   stream.once("close", cleanup);
@@ -87,13 +93,13 @@ export function checkBackupDatabase(path: string) {
   }
   try {
     // sqlite-only: the backup or moved file itself
-    const check = db.prepare("PRAGMA integrity_check").get() as Record<string, string>;
+    const check = db.prepare("PRAGMA integrity_check").get()!;
     if (Object.values(check)[0] !== "ok") throw new HttpError(400, "Die Datenbank der Sicherung ist beschädigt.");
     // sqlite-only
-    const version = Number((db.prepare("PRAGMA user_version").get() as { user_version: number }).user_version);
+    const version = Number(db.prepare("PRAGMA user_version").get()!.user_version);
     if (version > SCHEMA_VERSION)
       throw new HttpError(400, "Die Sicherung stammt aus einer neueren Flowplan-Version. Bitte zuerst Flowplan auf diese Version aktualisieren.");
-    const count = (table: string) => Number((db.prepare(`SELECT count(*) n FROM ${table}`).get() as { n: number }).n);
+    const count = (table: string) => Number(db.prepare(`SELECT count(*) n FROM ${table}`).get()!.n);
     return {
       users: count("users"),
       workspaces: count("workspaces"),
@@ -132,7 +138,8 @@ export async function stageInstanceRestore(zipPath: string): Promise<Summary> {
   const dir = dataDir(),
     staging = resolve(dir, `restore-staging-${id()}`);
   mkdirSync(resolve(staging, "uploads"), { recursive: true });
-  let manifest: { format?: string; createdAt?: string; files?: number } = {};
+  type Manifest = { format?: string; createdAt?: string; files?: number };
+  let manifest: Manifest = {};
   let uploads = 0,
     database = false;
   try {
@@ -143,13 +150,13 @@ export async function stageInstanceRestore(zipPath: string): Promise<Summary> {
         (error, zip) => {
           if (error) return reject(new HttpError(400, "Ungültige ZIP-Datei."));
           let failed = false;
-          const fail = (e: unknown) => {
+          const fail = (cause: unknown) => {
             if (failed) return;
             failed = true;
             zip.close();
             reject(
-              e instanceof HttpError
-                ? e
+              cause instanceof HttpError
+                ? cause
                 : new HttpError(400, "Beschädigte Sicherung."),
             );
           };
@@ -255,7 +262,7 @@ export async function checkDumpBackup(dump: string) {
       console.error("Wiederherstellung: Dump mit fremden Objekten abgelehnt", error.message);
       throw new HttpError(400, "Die Sicherung enthält Datenbankobjekte, die Flowplan nicht selbst anlegt (etwa Funktionen oder Trigger), und wird deshalb nicht wiederhergestellt.");
     }
-    console.error("Wiederherstellung: Dump nicht lesbar", (error as Error)?.message);
+    console.error("Wiederherstellung: Dump nicht lesbar", errorMessage(error) || "Unknown error");
     throw new HttpError(400, "Die Sicherung enthält keine gültige Flowplan-Datenbank.");
   }
   if (found.version > SCHEMA_VERSION)

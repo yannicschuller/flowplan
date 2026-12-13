@@ -3,6 +3,7 @@
 // renderer with the filters of §7.2, the conversion of values to text, and
 // the translation between the stored form and what people read and type
 // ({{Neue Seite.Eintrag.Titel | kürzen: 140}}). Client-safe.
+import { z } from "zod";
 import { translate, type Locale } from "@/modules/i18n/i18n";
 
 export type PathKey = string | number;
@@ -19,7 +20,7 @@ export class PlaceholderError extends Error {
 
 // Built-in roots (stored form) and their names in the interface.
 // i18n-table: 1 – names per language (de, en, fr)
-export const BUILTIN_ROOTS: Record<string, [string, string, string]> = {
+export const BUILTIN_ROOTS = {
   $trigger: ["Auslöser", "Trigger", "Déclencheur"],
   $item: ["Element", "Item", "Élément"],
   $index: ["Index", "Index", "Index"],
@@ -28,27 +29,27 @@ export const BUILTIN_ROOTS: Record<string, [string, string, string]> = {
   $runner: ["Ausführende", "Runner", "Exécutant"],
   $today: ["Heute", "Today", "Aujourd’hui"],
   $now: ["Jetzt", "Now", "Maintenant"],
-};
+} satisfies Record<string, [string, string, string]>;
 // Filters: stored (English) name → German name (both are accepted when typed).
-export const FILTERS: Record<string, string> = {
-  date: "datum",
-  add_days: "plus_tage",
-  add_hours: "plus_stunden",
-  truncate: "kürzen",
-  upper: "groß",
-  lower: "klein",
-  trim: "trimmen",
-  replace: "ersetzen",
-  default: "standard",
-  join: "verbinden",
-  first: "erstes",
-  last: "letztes",
-  count: "anzahl",
-  number: "zahl",
-  plain: "klartext",
-  required: "pflicht",
-  json: "json",
-};
+export const FILTERS = Object.fromEntries([
+  ["date", "datum"],
+  ["add_days", "plus_tage"],
+  ["add_hours", "plus_stunden"],
+  ["truncate", "kürzen"],
+  ["upper", "groß"],
+  ["lower", "klein"],
+  ["trim", "trimmen"],
+  ["replace", "ersetzen"],
+  ["default", "standard"],
+  ["join", "verbinden"],
+  ["first", "erstes"],
+  ["last", "letztes"],
+  ["count", "anzahl"],
+  ["number", "zahl"],
+  ["plain", "klartext"],
+  ["required", "pflicht"],
+  ["json", "json"],
+]);
 const FILTER_ALIASES = new Map<string, string>([...Object.keys(FILTERS).map((k) => [k, k] as const), ...Object.entries(FILTERS).map(([k, de]) => [de, k] as const)]);
 export const canonicalFilter = (name: string) => FILTER_ALIASES.get(name.toLowerCase());
 
@@ -192,7 +193,7 @@ export function placeholderRoots(segments: Segment[]): string[] {
   const roots: string[] = [];
   const add = (p: Path) => roots.push(p.root);
   for (const s of segments)
-    if (typeof s !== "string") {
+    if (!isText(s)) {
       add(s.path);
       for (const f of s.filters) for (const a of f.args) if (a.kind === "path") add(a.value);
     }
@@ -200,13 +201,13 @@ export function placeholderRoots(segments: Segment[]): string[] {
 }
 // Writes a parsed template back in the stored form.
 export function formatTemplate(segments: Segment[]): string {
-  return segments.map((s) => (typeof s === "string" ? escapeText(s) : `{{${formatPlaceholder(s)}}}`)).join("");
+  return segments.map((s) => (isText(s) ? escapeText(s) : `{{${formatPlaceholder(s)}}}`)).join("");
 }
 export const escapeText = (s: string) => s.replace(/\\/g, "\\\\").replace(/\{\{/g, "\\{{");
 const quote = (s: string) => `"${s.replace(/\\/g, "\\\\").replace(/"/g, '\\"')}"`;
 const plainName = (k: string) => /^[\p{L}\p{N}_$-]+$/u.test(k);
 function formatPath(p: Path) {
-  return p.root + p.keys.map((k) => (typeof k === "number" ? `[${k}]` : plainName(k) ? `.${k}` : `[${quote(k)}]`)).join("");
+  return p.root + p.keys.map((k) => (isNumber(k) ? `[${k}]` : plainName(k) ? `.${k}` : `[${quote(k)}]`)).join("");
 }
 function formatPlaceholder(p: Placeholder, filterName: (n: string) => string = (n) => n, path = formatPath) {
   const filters = p.filters.map((f) => {
@@ -220,27 +221,39 @@ function formatPlaceholder(p: Placeholder, filterName: (n: string) => string = (
 
 export type RenderScope = {
   // Roots: node ids and built-ins ($trigger, $run, …) with their values.
-  values: Record<string, unknown>;
+  values: {
+    $today?: string;
+    $now?: string;
+    $index?: number;
+    $run?: { id: string; url: string; mode: string };
+    $workflow?: { id: string; title: string; url: string };
+    $runner?: { id: string; name: string; email?: string } | null;
+    [root: string]: unknown;
+  };
   timeZone: string;
   locale: Locale;
   // Called for missing values (a node that did not run, a deleted field).
   warn?: (message: string) => void;
 };
 
+const isText = (value: unknown): value is string => z.util.getParsedType(value) === "string";
+const isNumber = (value: unknown): value is number => Number.isNaN(value) || z.util.getParsedType(value) === "number";
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const DATETIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:\d{2})?$/;
 export const isEmpty = (v: unknown) => v === undefined || v === null || v === "" || (Array.isArray(v) && !v.length);
 
-export function resolvePath(path: Path, scope: RenderScope): unknown {
-  let value: unknown = scope.values[path.root];
+const hasProperties = (value: unknown): value is Readonly<Record<string, unknown>> => z.util.isObject(value) || Array.isArray(value);
+
+export function resolvePath(path: Path, scope: RenderScope) {
+  let value = scope.values[path.root];
   if (value === undefined && !(path.root in scope.values)) {
     scope.warn?.(`Kein Wert für ${formatPath(path)}.`);
     return undefined;
   }
   for (const key of path.keys) {
     if (value === null || value === undefined) return undefined;
-    if (typeof key === "number") value = Array.isArray(value) ? value[key] : undefined;
-    else if (typeof value === "object") value = (value as Record<string, unknown>)[key];
+    if (isNumber(key)) value = Array.isArray(value) ? value[key] : undefined;
+    else if (hasProperties(value)) value = value[key];
     else value = undefined;
   }
   return value;
@@ -250,18 +263,17 @@ export function resolvePath(path: Path, scope: RenderScope): unknown {
 // pages and records by title, lists with ", ", objects as JSON, null empty.
 export function valueText(value: unknown, locale: Locale = "de", timeZone = "UTC"): string {
   if (value === undefined || value === null) return "";
-  if (typeof value === "string") {
+  if (isText(value)) {
     if (DATE.test(value)) return formatDate(value, "kurz", locale, timeZone);
     if (DATETIME.test(value)) return formatDate(value, "kurz", locale, timeZone);
     return value;
   }
-  if (typeof value === "number") return Number.isFinite(value) ? String(value) : "";
-  if (typeof value === "boolean") return translate(locale)(value ? "Ja" : "Nein", value ? "Yes" : "No");
+  if (isNumber(value)) return Number.isFinite(value) ? String(value) : "";
+  if (value === true || value === false) return translate(locale)(value ? "Ja" : "Nein", value ? "Yes" : "No");
   if (Array.isArray(value)) return value.map((v) => valueText(v, locale, timeZone)).filter(Boolean).join(", ");
-  if (typeof value === "object") {
-    const o = value as Record<string, unknown>;
-    if (typeof o.title === "string") return o.title;
-    if (typeof o.name === "string") return o.name;
+  if (z.util.isObject(value)) {
+    if (isText(value.title)) return value.title;
+    if (isText(value.name)) return value.name;
     return JSON.stringify(value);
   }
   return String(value);
@@ -301,7 +313,7 @@ export function formatDate(value: string, format: string, locale: Locale, timeZo
     return new Intl.DateTimeFormat(tag, {
       timeZone: zone,
       ...(long ? { dateStyle: "long" } : { dateStyle: "medium" }),
-      ...(dateOnly ? {} : { timeStyle: "short" }),
+      ...(!dateOnly && { timeStyle: "short" }),
     }).format(new Date(ms));
   }
   const p = zonedParts(ms, zone);
@@ -326,8 +338,7 @@ export function formatDate(value: string, format: string, locale: Locale, timeZo
     }
   });
 }
-function addDays(value: unknown, days: number): unknown {
-  if (typeof value !== "string") return value;
+function addDays(value: string, days: number) {
   if (DATE.test(value)) {
     const d = new Date(`${value}T00:00:00Z`);
     d.setUTCDate(d.getUTCDate() + days);
@@ -336,8 +347,7 @@ function addDays(value: unknown, days: number): unknown {
   const ms = Date.parse(value);
   return Number.isFinite(ms) ? new Date(ms + days * 86_400_000).toISOString() : value;
 }
-function addHours(value: unknown, hours: number): unknown {
-  if (typeof value !== "string") return value;
+function addHours(value: string, hours: number) {
   const ms = Date.parse(DATE.test(value) ? `${value}T00:00:00Z` : value);
   return Number.isFinite(ms) ? new Date(ms + hours * 3_600_000).toISOString() : value;
 }
@@ -363,24 +373,28 @@ export function plainText(value: string) {
     .replace(/\s+/g, " ")
     .trim();
 }
-function applyFilter(value: unknown, f: FilterCall, scope: RenderScope, label: string): unknown {
-  const arg = (i: number): unknown => {
+function applyFilter(value: ReturnType<typeof resolvePath>, f: FilterCall, scope: RenderScope, label: string) {
+  const arg = (i: number) => {
     const a = f.args[i];
     if (!a) return undefined;
     return a.kind === "path" ? resolvePath(a.value, scope) : a.value;
   };
   const text = () => valueText(value, scope.locale, scope.timeZone);
-  const num = (v: unknown, fallback: number) => {
-    const n = typeof v === "number" ? v : Number(String(v ?? "").replace(",", "."));
+  const num = (v: ReturnType<typeof arg>, fallback: number) => {
+    const n = isNumber(v) ? v : Number(String(v ?? "").replace(",", "."));
     return Number.isFinite(n) ? n : fallback;
   };
   switch (f.name) {
     case "date":
-      return typeof value === "string" && value ? formatDate(value, String(arg(0) ?? "kurz"), scope.locale, scope.timeZone) : "";
-    case "add_days":
-      return addDays(value, Math.trunc(num(arg(0), 0)));
-    case "add_hours":
-      return addHours(value, num(arg(0), 0));
+      return isText(value) && value ? formatDate(value, String(arg(0) ?? "kurz"), scope.locale, scope.timeZone) : "";
+    case "add_days": {
+      const days = Math.trunc(num(arg(0), 0));
+      return isText(value) ? addDays(value, days) : value;
+    }
+    case "add_hours": {
+      const hours = num(arg(0), 0);
+      return isText(value) ? addHours(value, hours) : value;
+    }
     case "truncate":
       return truncate(text(), Math.max(1, Math.trunc(num(arg(0), 100))), arg(1) === undefined ? "…" : String(arg(1)));
     case "upper":
@@ -422,7 +436,7 @@ function applyFilter(value: unknown, f: FilterCall, scope: RenderScope, label: s
 
 const TEXT_FILTERS = new Set(["date", "truncate", "upper", "lower", "trim", "replace", "join", "number", "plain", "json"]);
 // The value of one placeholder, its filters applied.
-export function evaluatePlaceholder(p: Placeholder, scope: RenderScope): unknown {
+export function evaluatePlaceholder(p: Placeholder, scope: RenderScope) {
   let value = resolvePath(p.path, scope);
   for (const f of p.filters) value = applyFilter(value, f, scope, formatPath(p.path));
   return value;
@@ -431,16 +445,16 @@ export function evaluatePlaceholder(p: Placeholder, scope: RenderScope): unknown
 // Renders a template. A template that is exactly one placeholder gives its
 // typed value (`whole`, §7.3: a date stays a date for a date property);
 // anything else is text.
-export function renderTemplate(text: string, scope: RenderScope, options: { whole?: boolean; encode?: (s: string) => string } = {}): unknown {
+export function renderTemplate(text: string, scope: RenderScope, options: { whole?: boolean; encode?: (s: string) => string } = {}) {
   const segments = parseTemplate(text);
-  if (options.whole && segments.length === 1 && typeof segments[0] !== "string") return evaluatePlaceholder(segments[0], scope);
+  if (options.whole && segments.length === 1 && !isText(segments[0])) return evaluatePlaceholder(segments[0], scope);
   return segments
     .map((s) => {
-      if (typeof s === "string") return s;
+      if (isText(s)) return s;
       const value = evaluatePlaceholder(s, scope);
       // A filter that makes text (date, truncate …) is final: not formatted again.
       const last = s.filters.at(-1)?.name;
-      const v = last && TEXT_FILTERS.has(last) && typeof value === "string" ? value : valueText(value, scope.locale, scope.timeZone);
+      const v = last && TEXT_FILTERS.has(last) && isText(value) ? value : valueText(value, scope.locale, scope.timeZone);
       return options.encode ? options.encode(v) : v;
     })
     .join("");
@@ -452,12 +466,19 @@ export const renderValue = (text: string, scope: RenderScope) => renderTemplate(
 // moment), yes/no as true/false; anything else is text as renderText makes it.
 export function renderCompare(text: string, scope: RenderScope): string {
   const value = renderValue(text, scope);
-  if (typeof value === "string") return value;
-  if (typeof value === "boolean") return String(value);
+  if (isText(value)) return value;
+  if (value === true || value === false) return String(value);
   return valueText(value, scope.locale, scope.timeZone);
 }
 // For an HTTP header (§7.4): no CR/LF or other control characters, ≤ 8 KB.
-export const headerSafe = (s: string) => s.replace(/[\u0000-\u001f\u007f]/g, "").slice(0, 8192);
+export function headerSafe(s: string) {
+  let text = "";
+  for (let i = 0; i < s.length && text.length < 8192; i++) {
+    const code = s.charCodeAt(i);
+    if (code >= 32 && code !== 127) text += s[i];
+  }
+  return text;
+}
 
 /* ---------- Display form ---------- */
 
@@ -471,6 +492,7 @@ export type DisplayContext = {
   // The workflow's time zone (summaries of schedules).
   timeZone?: string;
 };
+const isBuiltin = (root: string): root is keyof typeof BUILTIN_ROOTS => root in BUILTIN_ROOTS;
 const langIndex = (locale: Locale) => (locale.startsWith("de") ? 0 : locale.startsWith("fr") ? 2 : 1);
 
 // Stored → display: node labels, built-ins and filters in the reader's language.
@@ -478,11 +500,12 @@ export function toDisplay(text: string, ctx: DisplayContext): string {
   const segments = parseTemplate(text);
   const de = langIndex(ctx.locale) === 0;
   const path = (p: Path) => {
-    const root = BUILTIN_ROOTS[p.root] ? `$${BUILTIN_ROOTS[p.root][langIndex(ctx.locale)]}` : ctx.labels.get(p.root) || p.root;
-    const keys = p.keys.map((k, i) => (typeof k === "string" && ctx.keyName ? ctx.keyName(p.root, p.keys.slice(0, i), k) : k));
-    return root + keys.map((k) => (typeof k === "number" ? `[${k}]` : plainName(k) ? `.${k}` : `[${quote(k)}]`)).join("");
+    const names = isBuiltin(p.root) ? BUILTIN_ROOTS[p.root] : undefined;
+    const root = names ? `$${names[langIndex(ctx.locale)]}` : ctx.labels.get(p.root) || p.root;
+    const keys = p.keys.map((k, i) => (isText(k) && ctx.keyName ? ctx.keyName(p.root, p.keys.slice(0, i), k) : k));
+    return root + keys.map((k) => (isNumber(k) ? `[${k}]` : plainName(k) ? `.${k}` : `[${quote(k)}]`)).join("");
   };
-  return segments.map((s) => (typeof s === "string" ? escapeText(s) : `{{${formatPlaceholder(s, (n) => (de ? FILTERS[n] || n : n), path)}}}`)).join("");
+  return segments.map((s) => (isText(s) ? escapeText(s) : `{{${formatPlaceholder(s, (n) => (de ? FILTERS[n] || n : n), path)}}}`)).join("");
 }
 // Display → stored: names are matched ignoring case, built-ins in German,
 // English and French; filters in German or English.
@@ -503,12 +526,12 @@ export function fromDisplay(text: string, ctx: DisplayContext): string {
   const mapPath = (p: Path): Path => {
     const r = root(p.root);
     const keys: PathKey[] = [];
-    for (const k of p.keys) keys.push(typeof k === "string" && ctx.keyId ? ctx.keyId(r, keys.slice(), k) : k);
+    for (const k of p.keys) keys.push(isText(k) && ctx.keyId ? ctx.keyId(r, keys.slice(), k) : k);
     return { root: r, keys };
   };
   return formatTemplate(
     segments.map((s) =>
-      typeof s === "string"
+      isText(s)
         ? s
         : { path: mapPath(s.path), filters: s.filters.map((f) => ({ name: f.name, args: f.args.map((a) => (a.kind === "path" ? { kind: "path" as const, value: mapPath(a.value) } : a)) })) },
     ),

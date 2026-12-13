@@ -10,7 +10,7 @@
 // record just created always opens with its properties shown.
 import { COLLAPSE_AFTER } from "@/modules/document-model/page-properties";
 import { isEmptyValue } from "@/modules/database-model/empty-value";
-import type { Field } from "@/modules/shared/types";
+import type { Field, Row } from "@/modules/shared/types";
 
 export type RecordDevice = "phone" | "desktop";
 // Phones, upright or on their side (a phone turned sideways is wider than
@@ -23,23 +23,23 @@ export const SUMMARY_VALUES = 3,
 // Folded or not: the person's choice for this kind of device wins,
 // otherwise folded only on a phone with more than COLLAPSE_AFTER properties.
 export function isRecordFolded(choice: boolean | null | undefined, visibleCount: number, device: RecordDevice): boolean {
-  if (typeof choice === "boolean") return choice;
+  if (choice === true || choice === false) return choice;
   return device === "phone" && visibleCount > COLLAPSE_AFTER;
 }
 
 // Which properties make a good chip, most telling first: the status (the
 // database's done rule), other choices, dates, people and the sprint.
-const RANK: Partial<Record<Field["type"], number>> = { select: 1, multiselect: 2, date: 3, person: 4, sprint: 5 };
+const RANK = new Map<Field["type"], number>([["select", 1], ["multiselect", 2], ["date", 3], ["person", 4], ["sprint", 5]]);
 
 // The properties of the folded line: the first `max` with a value by rank
 // (ties keep the record's order), and how many of `fields` are not shown.
 export function summaryFields<F extends Pick<Field, "id" | "type">>(
   fields: readonly F[],
-  cells: Record<string, unknown>,
+  cells: Row["cells"],
   max = SUMMARY_VALUES,
   statusId?: string,
-): { shown: F[]; more: number } {
-  const rank = (f: F) => (f.id === statusId ? 0 : (RANK[f.type] ?? 99));
+) {
+  const rank = (f: F) => (f.id === statusId ? 0 : (RANK.get(f.type) ?? 99));
   const shown = fields
     .map((f, i) => ({ f, i }))
     .filter(({ f }) => rank(f) < 99 && !isEmptyValue(cells[f.id]))
@@ -71,7 +71,7 @@ export function recordDateExtras({
   hasRepeat: boolean;
   canRepeat: boolean;
   revealed?: { recurrence?: boolean; repeat?: boolean };
-}): { recurrence: boolean; repeat: boolean; hiddenEmpty: number; canAddRecurrence: boolean; canAddRepeat: boolean } {
+}) {
   const repeats = canRepeat || hasRepeat;
   const empties = hideEmpty && showEmpty;
   const recurrence = hasRecurrence || !!revealed.recurrence || empties;

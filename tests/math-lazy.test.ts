@@ -5,7 +5,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { loadMath, mathLoaded, renderMathInto } from "../modules/ui/math-render-lazy";
 
-const element = (math: string) => ({ dataset: { math } as Record<string, string>, innerHTML: "", textContent: "" }) as unknown as HTMLElement;
+const element = (math: string) => ({ dataset: { math }, innerHTML: "", textContent: "" });
 
 test("a formula shows its source until KaTeX is there, then the rendered formula", async () => {
   assert.equal(mathLoaded(), null);

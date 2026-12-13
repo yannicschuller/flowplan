@@ -17,7 +17,7 @@ export const PageEmbed = Node.create({
     {
       tag: "div[data-page-embed]",
       getAttrs: (element) => {
-        const el = element as HTMLElement;
+        const el = element;
         return {
           pageId: embedPageId(el.getAttribute("data-page-embed")),
           sectionId: cleanEmbedBlock(el.getAttribute("data-embed-block")),
@@ -30,7 +30,7 @@ export const PageEmbed = Node.create({
   renderHTML: ({ node, HTMLAttributes }) => [
     "div",
     {
-      ...(HTMLAttributes["data-block-id"] ? { "data-block-id": HTMLAttributes["data-block-id"] } : {}),
+      ...(!!HTMLAttributes["data-block-id"] && { "data-block-id": HTMLAttributes["data-block-id"] }),
       ...embedAttributes({ pageId: String(node.attrs.pageId || ""), blockId: String(node.attrs.sectionId || ""), heading: String(node.attrs.heading || "") }),
       class: "page-embed-placeholder",
     },

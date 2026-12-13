@@ -62,7 +62,7 @@ const viaSafeFetch: PexelsFetch = async (url, options) => {
   const answer = await safeFetch(url, { ...options, headers: { "user-agent": "Flowplan-ImageLibrary/1.0", ...options.headers } });
   return { status: answer.status, type: answer.type, data: answer.data };
 };
-const state = globalThis as unknown as { flowplanPexelsFetch?: PexelsFetch | null };
+const state: typeof globalThis & { flowplanPexelsFetch?: PexelsFetch | null } = globalThis;
 // Tests only: answers in place of Pexels (null: the real fetch again).
 export function setPexelsFetch(fetcher: PexelsFetch | null) {
   state.flowplanPexelsFetch = fetcher;
@@ -181,9 +181,9 @@ function shown(photo: PexelsPhoto, pageId: string): LibraryPhoto | null {
     credit: creditFor(photo),
   };
 }
-function parseJson(answer: PexelsAnswer) {
+function parseJson(answer: PexelsAnswer): z.JSONType {
   try {
-    return JSON.parse(answer.data.toString("utf8")) as unknown;
+    return JSON.parse(answer.data.toString("utf8"));
   } catch {
     throw new HttpError(502, "Die Bildbibliothek hat nicht geantwortet.", { service: "image-library", host: API_HOST });
   }
@@ -220,6 +220,7 @@ export function clearImageLibraryCache() {
 
 /* ---------- Who may ---------- */
 
+const importSchema = z.object({ pageId: z.uuid(), rowId: z.uuid().nullish(), photoId: z.coerce.number().int().positive().max(999_999_999_999) });
 const querySchema = z.string().trim().max(100);
 // Editors of the page (and, for a record's cover, of the record); never in
 // end-to-end encrypted spaces, never in the demo.
@@ -303,9 +304,9 @@ function pictureType(answer: PexelsAnswer) {
 // Takes a photo into the page as a file (like an uploaded cover) with its
 // attribution. The photo's data (picture, photographer) come from Pexels by
 // its id – nothing the browser sends ends up in a request or the credit.
-export async function importPhoto(user: Identity, raw: unknown) {
+export async function importPhoto(user: Identity, raw: z.input<typeof importSchema>) {
   const key = await requireLibrary();
-  const input = z.object({ pageId: z.uuid(), rowId: z.uuid().nullish(), photoId: z.coerce.number().int().positive().max(999_999_999_999) }).parse(raw);
+  const input = importSchema.parse(raw);
   const page = await requireEditor(user, input.pageId, input.rowId);
   limitImports(user);
   const answer = await pexels(`${PEXELS_API}/v1/photos/${input.photoId}`, { key, maxBytes: 200_000, timeout: 8000, accept: "application/json" });
@@ -340,5 +341,5 @@ export async function importPhoto(user: Identity, raw: unknown) {
     created_at: Date.now(),
   });
   const placeholder = await placeholderForUpload(fid, mime, pageId, content);
-  return { id: fid, url: `/api/files/${fid}`, name, mime, credit, ...(placeholder ? { placeholder } : {}) };
+  return { id: fid, url: `/api/files/${fid}`, name, mime, credit, ...(!!placeholder && { placeholder }) };
 }

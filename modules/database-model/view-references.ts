@@ -1,3 +1,4 @@
+import { isCellText } from "./empty-value";
 import { remapViewRows } from "./row-order";
 import { transformFilterGroup } from "./database-filters";
 import type { Field, Filter, View } from "@/modules/shared/types";
@@ -15,9 +16,8 @@ export function remapViewReferences(
       ? {
           ...f,
           value: mapping.get(f.value) ?? f.value,
-          ...(f.values
-            ? { values: f.values.map((v) => mapping.get(v) ?? v) }
-            : {}),
+          ...(!!f.values &&
+              { values: f.values.map((v) => mapping.get(v) ?? v) }),
         }
       : f;
   const remapKey = (key: string): string => {
@@ -28,13 +28,13 @@ export function remapViewReferences(
         Array.isArray(value) &&
         value.length >= 3 &&
         value[0] === "sub" &&
-        value.every((part) => typeof part === "string")
+        value.every(isCellText)
       )
         return JSON.stringify([
           "sub",
           ...value.slice(1).map((part: string) => remapKey(part)),
         ]);
-      return typeof value === "string" && mapping.has(value)
+      return isCellText(value) && mapping.has(value)
         ? JSON.stringify(mapping.get(value))
         : key;
     } catch {
@@ -44,22 +44,19 @@ export function remapViewReferences(
   return remapViewRows(views, mapping, scope).map((v) => ({
     ...v,
     filters: v.filters.map(remap),
-    ...(v.groupSettings &&
-    ((v.groupBy && relations.has(v.groupBy)) ||
+    ...(!!v.groupSettings &&
+    !!((v.groupBy && relations.has(v.groupBy)) ||
       (v.subGroupBy && relations.has(v.subGroupBy)) ||
-      v.groupLevels?.some((id) => relations.has(id)))
-      ? {
+      v.groupLevels?.some((id) => relations.has(id))) &&
+        {
           groupSettings: {
             ...v.groupSettings,
             collapsed: v.groupSettings.collapsed.map(remapKey),
-            ...(v.groupSettings.order
-              ? { order: v.groupSettings.order.map(remapKey) }
-              : {}),
+            ...(!!v.groupSettings.order &&
+                { order: v.groupSettings.order.map(remapKey) }),
           },
-        }
-      : {}),
-    ...(v.filterGroup
-      ? { filterGroup: transformFilterGroup(v.filterGroup, remap) }
-      : {}),
+        }),
+    ...(!!v.filterGroup &&
+        { filterGroup: transformFilterGroup(v.filterGroup, remap) }),
   }));
 }

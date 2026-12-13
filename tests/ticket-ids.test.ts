@@ -4,6 +4,7 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Field, Identity } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-ids-"));
 const { id, run, one } = await import("../modules/platform/db");
@@ -22,8 +23,8 @@ const owner = await user("owner"),
   stranger = await user("stranger");
 const wid = await createWorkspace(owner.id, "Tickets"),
   boot = await bootstrap(owner, wid);
-const act = async (body: Record<string, unknown>): Promise<any> => await command(owner, body);
-const db = async (title: string) => (await act({ action: "page.create", workspaceId: wid, spaceId: boot.spaces[0].id, kind: "database", title })).id as string;
+const act = async <Input extends { action: string }>(body: Input): Promise<any> => await command(owner, body);
+const db = async (title: string) => createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: boot.spaces[0].id, kind: "database", title })).id;
 const withId = async (pageId: string, prefix?: string) => {
   const fields: Field[] = [...(await database(pageId)).fields.filter((f) => f.type !== "id"), { id: "key", name: "ID", type: "id", prefix }];
   return await act({ action: "database.update", pageId, version: (await database(pageId)).version, fields, views: (await database(pageId)).views });
@@ -70,9 +71,9 @@ test("a copied or restored database gets a free prefix; the original stays edita
   const prefixOf = async (pageId: string) => (await database(pageId)).fields.find((f) => f.type === "id")!.prefix;
   const app = await db("App");
   await withId(app, "APP");
-  const copy = (await act({ action: "page.duplicate", pageId: app })).id as string;
+  const copy = createdResult(await act({ action: "page.duplicate", pageId: app })).id;
   assert.equal(await prefixOf(copy), "APP2");
-  const again = (await act({ action: "page.duplicate", pageId: app })).id as string;
+  const again = createdResult(await act({ action: "page.duplicate", pageId: app })).id;
   assert.equal(await prefixOf(again), "APP3");
   // Schema edits on the original still work.
   const d = await database(app);
@@ -98,8 +99,8 @@ test("a copied or restored database gets a free prefix; the original stays edita
 test("a database created from a template of a ticket database gets a free prefix", async () => {
   const bugs = await db("Bugs");
   await withId(bugs, "BUG");
-  const template = (await act({ action: "template.save", pageId: bugs, name: "Bug-Tracker", spaceId: null })).id as string;
-  const made = (await act({ action: "page.create", workspaceId: wid, spaceId: boot.spaces[0].id, kind: "database", title: "Bugs 2", templateId: template })).id as string;
+  const template = createdResult(await act({ action: "template.save", pageId: bugs, name: "Bug-Tracker", spaceId: null })).id;
+  const made = createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: boot.spaces[0].id, kind: "database", title: "Bugs 2", templateId: template })).id;
   assert.equal((await database(made)).fields.find((f) => f.type === "id")!.prefix, "BUG2");
 });
 
@@ -136,7 +137,7 @@ test("an ID without a prefix counts up and is left out of references (#313)", as
   const second = await db("Plain 2");
   await withId(second);
   // A copy does not get a prefix claimed.
-  const copy = (await act({ action: "page.duplicate", pageId: plain })).id as string;
+  const copy = createdResult(await act({ action: "page.duplicate", pageId: plain })).id;
   assert.equal((await database(copy)).fields.find((f) => f.type === "id")!.prefix, undefined);
   // Setting a prefix later keeps the numbers; clearing it again too.
   await withId(plain, "PLN");
@@ -148,14 +149,14 @@ test("an ID without a prefix counts up and is left out of references (#313)", as
 });
 
 test("the title cannot become an ID or another computed property (#463)", async () => {
-  const pageId = (await act({ action: "page.create", workspaceId: wid, spaceId: boot.spaces[0].id, kind: "database", title: "Leer 463", databaseKind: "empty" })).id as string;
+  const pageId = createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: boot.spaces[0].id, kind: "database", title: "Leer 463", databaseKind: "empty" })).id;
   const d = await database(pageId);
   const update = async (fields: Field[]) => act({ action: "database.update", pageId, version: (await database(pageId)).version, fields, views: d.views });
   const refused = /Die erste Eigenschaft ist der Titel/;
   // The title's type changed to an ID or "Erstellt am": refused (a formula
   // title is allowed: a title derived from other properties).
   for (const type of ["id", "created_at"] as const)
-    await assert.rejects(update([{ ...d.fields[0], type, ...(type === "id" ? { prefix: "TTL" } : {}) }]), refused);
+    await assert.rejects(update([{ ...d.fields[0], type, ...(type === "id" && { prefix: "TTL" }) }]), refused);
   // A computed property moved to the front, or the title deleted before one.
   const ticket: Field = { id: "nr", name: "Nr.", type: "id", prefix: "TTM" };
   await assert.rejects(update([ticket, d.fields[0]]), refused);
@@ -194,10 +195,12 @@ test("a database whose prefix another live one uses claims a free one; a referen
   const version = (await one<{ version: number }>("SELECT version FROM databases WHERE page_id=?", second))!.version;
   await claimTicketPrefix(second);
   const after = await one<{ fields: string; version: number }>("SELECT fields,version FROM databases WHERE page_id=?", second);
-  assert.equal((JSON.parse(after!.fields) as Field[]).find((f) => f.type === "id")?.prefix, "CLM2");
+  const updatedFields: Field[] = JSON.parse(after!.fields);
+  assert.equal(updatedFields.find((f) => f.type === "id")?.prefix, "CLM2");
   assert.equal(after!.version, version + 1);
   await claimTicketPrefix(gone);
-  assert.equal((JSON.parse((await one<{ fields: string }>("SELECT fields FROM databases WHERE page_id=?", gone))!.fields) as Field[]).find((f) => f.type === "id")?.prefix, "CLM2");
+  const deletedFields: Field[] = JSON.parse((await one<{ fields: string }>("SELECT fields FROM databases WHERE page_id=?", gone))!.fields);
+  assert.equal(deletedFields.find((f) => f.type === "id")?.prefix, "CLM2");
   // Unchanged when free.
   await claimTicketPrefix(first);
   assert.equal((await database(first)).fields.find((f) => f.type === "id")?.prefix, "CLM");

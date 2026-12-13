@@ -1,9 +1,11 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { z } from "zod";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Identity } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-md-source-"));
 const { id, run, one, all } = await import("../modules/platform/db");
 const { createWorkspace } = await import("../modules/workspaces/seed");
@@ -181,14 +183,19 @@ const owner = await user("owner"),
 const wid = await createWorkspace(owner.id, "Source");
 await run("INSERT INTO members VALUES(?,?,?)", wid, reader.id, "viewer");
 const boot = await bootstrap(owner, wid);
-const pageId = ((await command(owner, { action: "page.create", workspaceId: wid, spaceId: boot.spaces[0].id, kind: "document", title: "Quelltext" })) as { id: string }).id;
+const pageId = createdResult(await command(owner, { action: "page.create", workspaceId: wid, spaceId: boot.spaces[0].id, kind: "document", title: "Quelltext" })).id;
 const seed = async (html: string) => await run("UPDATE documents SET html=?,state=? WHERE page_id=?", html, htmlState(html), pageId);
+
+function assertReply<S extends z.ZodObject>(result: Awaited<ReturnType<typeof command>>, schema: S): asserts result is z.input<S> {
+  schema.parse(result);
+}
 
 test("the commands: reading for readers, applying for editors, a version first, missing markers reported", async () => {
   const html = canonical(`<p>Hallo</p><div data-synced-block="${synced}"></div><p>Welt</p>`);
   await seed(html);
   // Readers get the text, but cannot apply it.
-  const read = (await command(reader, { action: "document.markdown", pageId, html })) as Awaited<ReturnType<typeof markdownSource>>;
+  const read = await command(reader, { action: "document.markdown", pageId, html });
+  assertReply(read, z.object({ markdown: z.string(), blocks: z.array(z.object({ html: z.string() })) }));
   assert.match(read.markdown, /^Hallo\n\n<!-- flowplan:block 0 Synchronisierter Block -->\n\nWelt\n$/);
   const blocks = read.blocks.map((block) => block.html);
   await assert.rejects(
@@ -198,17 +205,21 @@ test("the commands: reading for readers, applying for editors, a version first, 
   // Without the marker: the check names the block and keeps no version.
   const versions = async () => (await all("SELECT id FROM snapshots WHERE page_id=?", pageId)).length;
   const count = await versions();
-  const check = (await command(owner, { action: "document.markdown.apply", pageId, markdown: "Hallo\n\nWelt", blocks, check: true })) as { missing: number[] };
+  const applied = z.object({ html: z.string(), missing: z.array(z.number()) });
+  const check = await command(owner, { action: "document.markdown.apply", pageId, markdown: "Hallo\n\nWelt", blocks, check: true });
+  assertReply(check, applied);
   assert.deepEqual(check.missing, [0]);
   assert.equal(await versions(), count);
   // Applying keeps the current state as a version and returns the new content.
-  const done = (await command(owner, { action: "document.markdown.apply", pageId, markdown: "# Hallo\n\n<!-- flowplan:block 0 -->\n\nWelt", blocks })) as { html: string; missing: number[] };
+  const done = await command(owner, { action: "document.markdown.apply", pageId, markdown: "# Hallo\n\n<!-- flowplan:block 0 -->\n\nWelt", blocks });
+  assertReply(done, applied);
   assert.deepEqual(done.missing, []);
   assert.match(done.html, new RegExp(`^<h1>Hallo</h1>\\n?<div data-synced-block="${synced}"`));
   assert.equal(await versions(), count + 1);
   assert.equal((await one<{ html: string }>("SELECT html FROM snapshots WHERE page_id=? ORDER BY created_at DESC, seq DESC", pageId))?.html, html);
   // A copied marker does not copy the block.
-  const twice = (await command(owner, { action: "document.markdown.apply", pageId, markdown: "<!-- flowplan:block 0 -->\n\n<!-- flowplan:block 0 -->", blocks, check: true })) as { html: string };
+  const twice = await command(owner, { action: "document.markdown.apply", pageId, markdown: "<!-- flowplan:block 0 -->\n\n<!-- flowplan:block 0 -->", blocks, check: true });
+  assertReply(twice, applied);
   assert.equal((twice.html.match(/data-synced-block/g) || []).length, 1);
   // Locked pages refuse.
   await command(owner, { action: "page.update", pageId, patch: { locked: true } });
@@ -229,7 +240,9 @@ test("bold, italic, struck and linked inline code keep both marks through Markdo
   // The schema lets code stand together with other marks.
   const doc = documentSchema().nodeFromJSON(htmlJson(html));
   const marks: string[][] = [];
-  doc.descendants((node) => void (node.isText && node.marks.some((m) => m.type.name === "code") && marks.push(node.marks.map((m) => m.type.name).sort())));
+  doc.descendants((node) => {
+    if (node.isText && node.marks.some((m) => m.type.name === "code")) marks.push(node.marks.map((m) => m.type.name).sort());
+  });
   assert.deepEqual(marks, [["bold", "code"], ["code", "italic"], ["code", "strike"], ["code", "link"]]);
   // And back: the same Markdown.
   const back = htmlToMarkdown(html, { url: (url: string) => url, linked: () => null });

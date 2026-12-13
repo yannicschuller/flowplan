@@ -12,6 +12,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import type { Identity } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-kept-answers-"));
 const { id, run, one, all, db, tableClockNow, tablesUnchangedSince, notificationParamIndex } = await import("../modules/platform/db");
 const { database } = await import("../modules/platform/db-driver");
@@ -29,7 +30,7 @@ const sqlite = database().backend === "sqlite";
 async function user(name: string): Promise<Identity> {
   const uid = id();
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${name}@example.com`);
-  return { id: uid, name, email: `${name}@example.com`, groups: [], isAdmin: false, disabled: 0, created_at: "" } as Identity;
+  return { id: uid, name, email: `${name}@example.com`, groups: [], isAdmin: false, disabled: 0, created_at: "" };
 }
 const owner = await user("owner"),
   viewer = await user("viewer"),
@@ -37,7 +38,7 @@ const owner = await user("owner"),
   team = (await bootstrap(owner, wid)).spaces[0].id;
 await run("INSERT INTO members(workspace_id,user_id,role) VALUES(?,?,?)", wid, viewer.id, "editor");
 const page = async (extra: Record<string, unknown> = {}) =>
-  ((await command(owner, { action: "page.create", workspaceId: wid, spaceId: team, title: "Seite", ...extra })) as { id: string }).id;
+  createdResult(await command(owner, { action: "page.create", workspaceId: wid, spaceId: team, title: "Seite", ...extra })).id;
 const doc = await page({ title: "Doc" });
 const tasks = await page({ title: "Tasks", kind: "database" });
 
@@ -151,7 +152,7 @@ test("the kept 304 never answers when a fresh build differs (bootstrap and pages
   await round("start");
   await round("start again");
   await round("unchanged");
-  const row = ((await command(owner, { action: "row.create", pageId: tasks, cells: { title: "A" } })) as { id: string }).id;
+  const row = createdResult(await command(owner, { action: "row.create", pageId: tasks, cells: { title: "A" } })).id;
   const writes: [string, () => Promise<unknown>][] = [
     ["page rename", () => command(owner, { action: "page.update", pageId: doc, patch: { title: "Renamed" } })],
     ["new page", () => page({ title: "New" })],

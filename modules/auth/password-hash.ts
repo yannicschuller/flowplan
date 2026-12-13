@@ -3,9 +3,9 @@
 // without loading the whole local sign-in (modules/auth/local-auth.ts,
 // which re-exports these names).
 import { promisify } from "node:util";
-import { randomBytes, scrypt as scryptCb, scryptSync, timingSafeEqual } from "node:crypto";
+import { randomBytes, scrypt as scryptCb, scryptSync, timingSafeEqual, type ScryptOptions } from "node:crypto";
 
-const scrypt = promisify(scryptCb) as (password: string, salt: Buffer, length: number, options: object) => Promise<Buffer>;
+const scrypt: (password: string, salt: Buffer, length: number, options: ScryptOptions) => Promise<Buffer> = promisify(scryptCb);
 const SCRYPT = { N: 1 << 15, r: 8, p: 1, maxmem: 64 * 1024 * 1024 };
 
 // ---- Passwords ----

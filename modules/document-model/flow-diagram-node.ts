@@ -14,8 +14,8 @@ export const FlowDiagram = Node.create({
     {
       tag: "div[data-flow-diagram]",
       getAttrs: (element) => ({
-        source: cleanFlowSource((element as HTMLElement).getAttribute("data-flow-diagram")),
-        unit: cleanFlowUnit((element as HTMLElement).getAttribute("data-flow-unit")),
+        source: cleanFlowSource(element.getAttribute("data-flow-diagram")),
+        unit: cleanFlowUnit(element.getAttribute("data-flow-unit")),
       }),
     },
   ],

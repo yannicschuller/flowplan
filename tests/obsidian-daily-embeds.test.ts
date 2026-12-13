@@ -197,9 +197,9 @@ test("embeds: notes embedding each other stay live embeds (the reader's view lim
 test("embeds: the budget per page and per import bounds the work, however the notes multiply", () => {
   // Ten embeds of a note that embeds ten of a note that embeds ten …:
   // without a budget 10⁴ copies.
-  const files: Record<string, string> = { "L4.md": "x".repeat(500) };
-  for (let level = 3; level >= 0; level--) files[`L${level}.md`] = Array.from({ length: 10 }, () => `![[L${level + 1}]]`).join("\n\n");
-  const notes = new Map(Object.entries(files));
+  const notes = new Map([["L4.md", "x".repeat(500)]]);
+  for (let level = 3; level >= 0; level--) notes.set(`L${level}.md`, Array.from({ length: 10 }, () => `![[L${level + 1}]]`).join("\n\n"));
+  const root = notes.get("L0.md")!;
   let reads = 0;
   const report = importReport();
   const embeds = embedTranscluder(
@@ -213,23 +213,23 @@ test("embeds: the budget per page and per import bounds the work, however the no
     report,
     { depth: 3, perPage: 20_000, perImport: 50_000 },
   );
-  const out = embeds.transclude(files["L0.md"], "L0.md");
+  const out = embeds.transclude(root, "L0.md");
   assert.ok(Buffer.byteLength(out) < 40_000, `bounded output (${Buffer.byteLength(out)} bytes)`);
   assert.ok(embeds.fallbacks > 0);
   assert.ok(report.entries.some((e) => e.detail.includes("zu viel eingefügter Inhalt")));
   assert.ok(reads <= 5, "each note sliced once");
   // The budget per import runs out over several pages.
-  embeds.transclude(files["L0.md"], "L0.md");
-  embeds.transclude(files["L0.md"], "L0.md");
-  const last = embeds.transclude(files["L0.md"], "L0.md");
+  embeds.transclude(root, "L0.md");
+  embeds.transclude(root, "L0.md");
+  const last = embeds.transclude(root, "L0.md");
   assert.ok(!last.includes("[!quote]"), "nothing left for the fourth page");
-  assert.equal(countNoteEmbeds(files["L0.md"], "L0.md", (_f, t) => (notes.has(`${t}.md`) ? t : null)), 10);
+  assert.equal(countNoteEmbeds(root, "L0.md", (_f, t) => (notes.has(`${t}.md`) ? t : null)), 10);
 });
 
-async function account(name: string) {
+async function account(name: string): Promise<Identity> {
   const uid = id();
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${name}@example.test`);
-  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" } as Identity;
+  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" };
 }
 
 test("import: daily notes into the journal, templates saved, embeds live – and the preview's switches", async () => {

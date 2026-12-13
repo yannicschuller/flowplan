@@ -1,12 +1,14 @@
 // Idempotency keys (modules/platform/idempotency.ts): a change is applied once per
 // principal and key, retries get the stored answer.
 import { test } from "node:test";
+import { z } from "zod";
 import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createHash, randomUUID } from "node:crypto";
 import type { Identity } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-idempotency-"));
 const { id, one, all, run } = await import("../modules/platform/db");
@@ -27,16 +29,16 @@ async function account(name: string) {
     cookie = randomUUID();
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${name}@example.test`);
   await run("INSERT INTO sessions(token,user_id,groups_json,expires) VALUES(?,?,?,?)", sha(cookie), uid, "[]", Date.now() + 3600_000);
-  const user = { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" } as unknown as Identity;
-  return { user, cookie, auth: { cookie: `flowplan_session=${cookie}` } as Record<string, string> };
+  const user: Identity = { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" };
+  return { user, cookie, auth: { cookie: `flowplan_session=${cookie}` } };
 }
 const owner = await account("idem-owner"),
   other = await account("idem-other");
 const wid = await createWorkspace(owner.user.id, "Idempotency");
 const sid = (await bootstrap(owner.user, wid)).spaces[0].id;
 await run("INSERT INTO members VALUES(?,?,?)", wid, other.user.id, "editor");
-const pageId = ((await command(owner.user, { action: "page.create", workspaceId: wid, spaceId: sid, title: "Notes" })) as { id: string }).id;
-const dbId = ((await command(owner.user, { action: "page.create", workspaceId: wid, spaceId: sid, kind: "database", title: "Tasks" })) as { id: string }).id;
+const pageId = createdResult(await command(owner.user, { action: "page.create", workspaceId: wid, spaceId: sid, title: "Notes" })).id;
+const dbId = createdResult(await command(owner.user, { action: "page.create", workspaceId: wid, spaceId: sid, kind: "database", title: "Tasks" })).id;
 const comments = async () => Number((await one<{ n: number }>("SELECT COUNT(*) n FROM comments WHERE page_id=?", pageId))!.n);
 const rowCount = async () => Number((await one<{ n: number }>("SELECT COUNT(*) n FROM rows WHERE page_id=?", dbId))!.n);
 
@@ -55,11 +57,11 @@ const commandRoute = I.withIdempotency(
   },
   { atomic: () => true },
 );
-const post = (body: unknown, headers: Record<string, string>, key?: string) =>
+const post = <T extends { action: string }>(body: T, headers: Record<string, string>, key?: string) =>
   commandRoute(
     new Request("http://localhost/api/command", {
       method: "POST",
-      headers: { "content-type": "application/json", ...headers, ...(key ? { "Idempotency-Key": key } : {}) },
+      headers: { "content-type": "application/json", ...headers, ...(!!key && { "Idempotency-Key": key }) },
       body: JSON.stringify(body),
     }),
   );
@@ -90,7 +92,7 @@ test("the same key with another body: 422, nothing applied", async () => {
   assert.equal((await post({ action: "comment.create", pageId, body: "A" }, owner.auth, key)).status, 200);
   const other = await post({ action: "comment.create", pageId, body: "B" }, owner.auth, key);
   assert.equal(other.status, 422);
-  assert.equal(((await other.json()) as { code: string }).code, "idempotency_key_reused");
+  assert.equal((await other.json()).code, "idempotency_key_reused");
   assert.equal(await comments(), before + 1);
 });
 
@@ -99,7 +101,7 @@ test("invalid keys are refused before anything happens", async () => {
   for (const key of ["short", "x".repeat(129), "has space!", "ümlaut-key"]) {
     const response = await post({ action: "comment.create", pageId, body: "Nope" }, owner.auth, key);
     assert.equal(response.status, 400, key);
-    assert.equal(((await response.json()) as { code: string }).code, "idempotency_key_invalid");
+    assert.equal((await response.json()).code, "idempotency_key_invalid");
   }
   assert.equal(await comments(), before);
 });
@@ -133,7 +135,7 @@ test("a handler still running: 409 with Retry-After, then the stored answer", as
   const busy = await slow(request());
   assert.equal(busy.status, 409);
   assert.equal(busy.headers.get("Retry-After"), "2");
-  assert.equal(((await busy.json()) as { code: string }).code, "idempotency_in_progress");
+  assert.equal((await busy.json()).code, "idempotency_in_progress");
   release();
   assert.equal((await first).status, 200);
   const again = await slow(request());
@@ -217,13 +219,13 @@ test("secrets are never replayed: a new API token is applied once, a repeat gets
   const body = { action: "token.create", name: "ci", scope: "read" };
   const first = await post(body, owner.auth, key);
   assert.equal(first.status, 200);
-  assert.match(((await first.json()) as { token: string }).token, /^fp_/);
+  assert.match((await first.json()).token, /^fp_/);
   const stored = (await one<{ response: string | null; stored: string }>("SELECT response,stored FROM idempotency_keys WHERE key=?", key))!;
   assert.equal(stored.response, null);
   assert.equal(stored.stored, "secret");
   const second = await post(body, owner.auth, key);
   assert.equal(second.status, 409);
-  const answer = (await second.json()) as { code: string; token?: string };
+  const answer = await second.json();
   assert.equal(answer.code, "idempotency_already_applied");
   assert.equal(answer.token, undefined);
   assert.equal(await count(), before + 1);
@@ -238,7 +240,7 @@ test("answers beyond 64 KB keep only their status", async () => {
   assert.equal((await big(request())).status, 200);
   const again = await big(request());
   assert.equal(again.status, 409);
-  assert.equal(((await again.json()) as { code: string }).code, "idempotency_already_applied");
+  assert.equal((await again.json()).code, "idempotency_already_applied");
 });
 
 test("multipart bodies: a retry with a new boundary is the same request", async () => {
@@ -246,7 +248,9 @@ test("multipart bodies: a retry with a new boundary is the same request", async 
   const upload = I.withIdempotency(async (req: Request) => {
     const form = await req.formData();
     applied++;
-    return Response.json({ name: (form.get("file") as File).name });
+    const file = form.get("file");
+    assert.ok(file instanceof File);
+    return Response.json({ name: file.name });
   });
   const request = (content: string) => {
     const form = new FormData();
@@ -353,7 +357,16 @@ test("deleting an account removes its keys", async () => {
 
 test("OpenAPI: every operation that takes the key documents the header, 409/422 and the replay header", async () => {
   const { openApiDocument, idempotentOperations } = await import("../modules/api/openapi");
-  const doc = openApiDocument() as { paths: Record<string, Record<string, Record<string, any>>> };
+  const operation = z.object({
+    operationId: z.string(),
+    "x-idempotent": z.unknown().optional(),
+    parameters: z.array(z.object({ name: z.string(), in: z.string() })).optional(),
+    responses: z.record(z.string(), z.object({ headers: z.object({ "Idempotent-Replayed": z.unknown().optional() }).optional() })),
+  });
+  const paths = z.record(z.string(), z.record(z.string(), operation));
+  const hasPaths = (doc: ReturnType<typeof openApiDocument>): doc is { paths: z.infer<typeof paths> } => paths.safeParse(doc.paths).success;
+  const doc = openApiDocument();
+  assert.ok(hasPaths(doc));
   const found = new Set<string>();
   for (const item of Object.values(doc.paths))
     for (const op of Object.values(item)) {
@@ -363,16 +376,16 @@ test("OpenAPI: every operation that takes the key documents the header, 409/422 
       }
       found.add(op.operationId);
       assert.equal(op["x-idempotent"], true);
-      assert.ok(op.parameters.some((p: { name: string; in: string }) => p.name === "Idempotency-Key" && p.in === "header"), op.operationId);
+      assert.ok(op.parameters?.some((p) => p.name === "Idempotency-Key" && p.in === "header"), op.operationId);
       assert.ok(op.responses["409"] && op.responses["422"], op.operationId);
-      const ok = Object.entries(op.responses).find(([status]) => status.startsWith("2"))![1] as { headers?: Record<string, unknown> };
+      const ok = Object.entries(op.responses).find(([status]) => status.startsWith("2"))![1];
       assert.ok(ok.headers?.["Idempotent-Replayed"], op.operationId);
     }
   assert.deepEqual([...found].sort(), [...idempotentOperations].sort());
 });
 
 test("space.reorder with a key: a retry answers from the store, the order is applied once", async () => {
-  const second = ((await command(owner.user, { action: "space.create", workspaceId: wid, name: "Second" })) as { id: string }).id;
+  const second = createdResult(await command(owner.user, { action: "space.create", workspaceId: wid, name: "Second" })).id;
   const order = [second, sid];
   const key = K.newIdempotencyKey();
   const first = await post({ action: "space.reorder", workspaceId: wid, order }, owner.auth, key);
@@ -419,15 +432,15 @@ test("a large body refused before it is read is still taken in, and the key stay
     reads++;
     return Response.json({ size: (await req.arrayBuffer()).byteLength });
   });
-  const upload = (length: number) =>
-    route(
-      new Request("http://localhost/api/upload", {
-        method: "POST",
-        headers: { ...owner.auth, "Idempotency-Key": "large-refused-1", "content-length": String(length) },
-        body: body(),
-        duplex: "half",
-      } as RequestInit),
-    );
+  const upload = (length: number) => {
+    const init = {
+      method: "POST",
+      headers: { ...owner.auth, "Idempotency-Key": "large-refused-1", "content-length": String(length) },
+      body: body(),
+      duplex: "half",
+    } satisfies RequestInit & { duplex: "half" };
+    return route(new Request("http://localhost/api/upload", init));
+  };
   const refused = await upload(chunks * chunk.length);
   assert.equal(refused.status, 413);
   // The whole body is read (in the background), not just what the pipe held.

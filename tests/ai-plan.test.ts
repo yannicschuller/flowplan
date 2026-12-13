@@ -22,6 +22,7 @@ const { dependents, effectiveSelection, plainQuestion, PLAN_LIMITS } = await imp
 const { startOllamaMock } = await import("./helpers/ai-mock");
 import type { Identity } from "../modules/shared/types";
 import type { PlanOutcome, PlanPreview } from "../modules/ai/plan-shared";
+import { createdResult } from "./helpers/created-result";
 const { enterContentLocale } = await import("../modules/platform/content-locale");
 // German texts expected: content outside of a request in German, not in the default language.
 enterContentLocale("de");
@@ -58,12 +59,12 @@ await run("UPDATE pages SET locked=1 WHERE id=?", locked);
 const closed = await doc("Gehälter", "<p>Vertraulich.</p>");
 await command(admin, { action: "ai.block", targetId: closed, kind: "page", blocked: true });
 const customers = await createPage(wid, space, admin.id, "Kunden", "database");
-const acme = (await command(admin, { action: "row.create", pageId: customers, cells: { title: "ACME" } })) as { id: string };
+const acme = createdResult(await command(admin, { action: "row.create", pageId: customers, cells: { title: "ACME" } }));
 const projects = await createPage(wid, space, admin.id, "Projekte", "database");
 const fields = JSON.parse((await one<{ fields: string }>("SELECT fields FROM databases WHERE page_id=?", projects))!.fields);
 fields.push({ id: "kunde", name: "Kunde", type: "relation", relationPage: customers });
 await run("UPDATE databases SET fields=? WHERE page_id=?", JSON.stringify(fields), projects);
-const alpha = (await command(admin, { action: "row.create", pageId: projects, cells: { title: "Alpha" } })) as { id: string };
+const alpha = createdResult(await command(admin, { action: "row.create", pageId: projects, cells: { title: "Alpha" } }));
 
 const mock = await startOllamaMock();
 after(() => mock.close());
@@ -166,7 +167,7 @@ test("the AI reads in rounds, read content is data, and the plan is a checked pr
   const events: string[] = [];
   const outcome = await planInstruction(ben, { workspaceId: wid, instruction: INSTRUCTION, pageId: overview }, { onEvent: (e) => events.push(e.type) });
   assert.equal(outcome.kind, "plan");
-  planned = outcome as typeof planned;
+  planned = outcome;
   const chats = mock.chats.slice(before);
   assert.equal(chats.length, 3, "two reading rounds and the plan");
   assert.equal(planned.rounds, 3);
@@ -237,7 +238,7 @@ test("reading stops at the round limit and the model plans with what it has", as
   const outcome = await planInstruction(ben, { workspaceId: wid, instruction: "Lege etwas an" });
   assert.equal(outcome.kind, "plan");
   assert.equal(mock.chats.length - before, PLAN_LIMITS.rounds + 1);
-  assert.deepEqual((outcome as typeof planned).steps, []);
+  assert.deepEqual((outcome).steps, []);
 });
 
 test("running: dependencies, permissions and the server's own checks", async () => {
@@ -351,7 +352,8 @@ test("a nearly used-up quota only warns: reading goes on", async () => {
       round++;
       return round < 3 ? '{"kind":"read","calls":[{"tool":"search","query":"Alpha"}]}' : '{"kind":"plan","summary":"Nichts.","steps":[]}';
     };
-    const outcome = (await planInstruction(ben, { workspaceId: wid, instruction: "Lege etwas an" })) as Extract<PlanOutcome, { kind: "plan" }>;
+    const outcome = await planInstruction(ben, { workspaceId: wid, instruction: "Lege etwas an" });
+    assert.equal(outcome.kind, "plan");
     assert.equal(outcome.rounds, 3, "read on past the warning");
     assert.equal(outcome.stopped, undefined);
     assert.equal(outcome.quotaLow, true);

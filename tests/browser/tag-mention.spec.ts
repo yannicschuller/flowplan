@@ -1,4 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
+import { createdResult } from "../helpers/created-result";
+import { bootstrapId } from "../helpers/bootstrap-result";
 
 // Tags in the text (#984): "#" in a document lists the matching tags, Enter
 // or a click puts the tag in as a chip in its colour, a click on the chip
@@ -14,22 +16,22 @@ const scheme = process.env.TAG_MENTION_DARK ? "dark" : "light";
 async function setup(page: Page) {
   await page.request.post("/api/auth/demo", { headers: { origin } });
   const boot = await (await page.request.get("/api/bootstrap")).json();
-  const command = async (data: Record<string, unknown>) => {
+  const command = async <Input extends { action: string }>(data: Input) => {
     const response = await page.request.post("/api/command", { headers: { origin }, data: { workspaceId: boot.workspace.id, ...data } });
     expect(response.ok(), await response.text()).toBe(true);
     return response.json();
   };
   // Letters only, so the tags are this run's alone.
   const s = Array.from({ length: 6 }, () => String.fromCharCode(97 + Math.floor(Math.random() * 26))).join("");
-  const space = boot.spaces[0].id as string;
-  const roadmap = (await command({ action: "tag.save", name: `${s}Roadmap`, spaceId: space, color: "teal", icon: "icon:Rocket" })).id as string;
+  const space = bootstrapId(boot.spaces[0]);
+  const roadmap = createdResult(await command({ action: "tag.save", name: `${s}Roadmap`, spaceId: space, color: "teal", icon: "icon:Rocket" })).id;
   await command({ action: "tag.save", name: `${s}Rollout`, spaceId: space, color: "purple" });
-  const page_ = (await command({ action: "page.create", spaceId: space, title: `Tags im Text ${s}`, kind: "document" })).id as string;
+  const page_ = createdResult(await command({ action: "page.create", spaceId: space, title: `Tags im Text ${s}`, kind: "document" })).id;
   if (shots) await page.emulateMedia({ colorScheme: scheme });
   await page.goto(`/#page=${page_}`);
   const editor = page.getByLabel("Dokumentinhalt", { exact: true });
   await editor.click();
-  return { s, roadmap, pageId: page_, editor, workspaceId: boot.workspace.id as string };
+  return { s, roadmap, pageId: page_, editor, workspaceId: bootstrapId(boot.workspace) };
 }
 
 test("“#” suggests tags, Enter puts in a chip that opens the tag; a new name creates the tag", async ({ page }, info) => {

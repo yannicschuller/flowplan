@@ -7,19 +7,21 @@
 // with the value of the last test where there is one, and the built-ins.
 import type { PickerContext } from "@/modules/workflows/ui/picker-context";
 export type { PickerContext } from "@/modules/workflows/ui/picker-context";
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { useId, useMemo, useRef, useState } from "react";
+import { errorText } from "@/modules/platform/error-message";
+import { z } from "zod";
 import { BracketsCurly } from "@phosphor-icons/react";
 import { useLocale } from "@/modules/i18n/ui/i18n";
-import { BUILTIN_ROOTS, formatTemplate, fromDisplay, type PathKey } from "@/modules/workflows/placeholders";
+import { BUILTIN_ROOTS, formatTemplate, fromDisplay, resolvePath, type PathKey } from "@/modules/workflows/placeholders";
 import { innermostLoops, upstreamNodes } from "@/modules/workflows/graph";
 import { ChipText } from "./chips";
 import { PickerList, type PickerItem } from "./placeholder-picker";
 import { FIELD_ERROR, FIELD_LABEL, TEMPLATE, TEMPLATE_ROW } from "./styles";
 import type { OutputField, OutputType } from "@/modules/workflows/catalog";
-import { displayContext, orderedNodes, outputTree, showText, useStableT } from "./model";
+import { type TimelineStep, displayContext, orderedNodes, outputTree, showText, useStableT } from "./model";
 
 // i18n-table: 1 – [German, English] pairs (types in the picker)
-const TYPE_TEXT: Record<OutputType, [string, string]> = {
+const TYPE_TEXT = {
   text: ["Text", "Text"],
   number: ["Zahl", "Number"],
   boolean: ["Ja/Nein", "Yes/no"],
@@ -31,31 +33,26 @@ const TYPE_TEXT: Record<OutputType, [string, string]> = {
   list: ["Liste", "List"],
   object: ["Gruppe", "Group"],
   file: ["Datei", "File"],
-};
+} satisfies Record<OutputType, [string, string]>;
 type Item = Omit<PickerItem, "detail"> & { depth: number; type: OutputType };
 
-const sample = (v: unknown) => {
+const sample = (v: TimelineStep["output"]) => {
   if (v === undefined || v === null || v === "") return undefined;
-  const s = typeof v === "object" ? JSON.stringify(v) : String(v);
+  const s = z.util.isObject(v) || Array.isArray(v) ? JSON.stringify(v) : String(v);
   return s.length > 40 ? `${s.slice(0, 39)}…` : s;
 };
-function pick(value: unknown, keys: PathKey[]): unknown {
-  let v = value;
-  for (const k of keys) v = v && typeof v === "object" ? (v as Record<string, unknown>)[k as string] : undefined;
-  return v;
-}
 
 export function usePickerItems(ctx: PickerContext | null, query: string) {
   const t = useStableT();
   const locale = useLocale();
   return useMemo(() => {
-    if (!ctx) return [] as Item[];
+    if (!ctx) return [];
     const items: Item[] = [];
     const before = upstreamNodes(ctx.graph, ctx.nodeId);
     const lang = locale.startsWith("de") ? 0 : locale.startsWith("fr") ? 2 : 1;
     for (const node of orderedNodes(ctx.graph)) {
       if (!before.has(node.id)) continue;
-      const last = ctx.values.get(node.id);
+      const scope = { values: { [node.id]: ctx.values.get(node.id) }, timeZone: ctx.graph.settings?.timeZone || "UTC", locale };
       const walk = (fields: OutputField[], keys: PathKey[], depth: number) => {
         for (const f of fields) {
           const path = [...keys, f.key];
@@ -66,7 +63,7 @@ export function usePickerItems(ctx: PickerContext | null, query: string) {
             depth,
             type: f.type,
             stored: formatTemplate([{ path: { root: node.id, keys: path }, filters: [] }]),
-            example: sample(pick(last, path)),
+            example: sample(resolvePath({ root: node.id, keys: path }, scope)),
           });
           if (f.children && depth < 2) walk(f.children, path, depth + 1);
         }
@@ -122,15 +119,17 @@ export function TemplateInput({
   // Longer texts show their placeholders as chips until one types in them.
   const [editing, setEditing] = useState(false);
   const [chipMinHeight, setChipMinHeight] = useState<number>();
-  const focused = useRef(false);
+  const [focused, setFocused] = useState(false);
+  const [lastShown, setLastShown] = useState(shown);
   const field = useRef<HTMLInputElement & HTMLTextAreaElement>(null);
   // From outside (another person, undo): shown again unless typing here.
-  useEffect(() => {
-    if (!focused.current) {
+  if (shown !== lastShown) {
+    setLastShown(shown);
+    if (!focused) {
       setText(shown);
       setError(null);
     }
-  }, [shown]);
+  }
   const commit = (next: string) => {
     setText(next);
     try {
@@ -138,7 +137,7 @@ export function TemplateInput({
       setError(null);
       if (stored !== value) onChange(stored);
     } catch (e) {
-      setError((e as Error).message);
+      setError(errorText(e));
     }
   };
   const insert = (stored: string) => {
@@ -166,14 +165,14 @@ export function TemplateInput({
     "aria-invalid": error ? true : undefined,
     "aria-describedby": error ? `${inputId}-error` : undefined,
     onFocus: () => {
-      focused.current = true;
+      setFocused(true);
       setEditing(true);
     },
     onBlur: (e: { relatedTarget: EventTarget | null }) => {
-      focused.current = false;
+      setFocused(false);
       if (!error) setText(shown);
       // Back to chips unless the picker next to it took the focus.
-      if (!(e.relatedTarget as HTMLElement | null)?.closest?.(".wf-template")) {
+      if (!(e.relatedTarget instanceof Element && e.relatedTarget.closest(".wf-template"))) {
         // Keep the next control under the pointer when the textarea becomes chips on blur.
         if (multiline) setChipMinHeight(field.current?.offsetHeight);
         setEditing(false);

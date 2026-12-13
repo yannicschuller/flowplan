@@ -139,7 +139,7 @@ export function mathFromPastedHtml(html: string): string {
   if (!/katex|<math[\s>]|\\\[|\\\(|\$\$|☐|☑/i.test(html) || typeof DOMParser === "undefined") return html;
   const doc = new DOMParser().parseFromString(html, "text/html");
   const texOf = (el: Element) => el.querySelector('annotation[encoding="application/x-tex"]')?.textContent?.trim() || "";
-  for (const el of [...doc.querySelectorAll(".katex-display, .katex, math")]) {
+  for (const el of doc.querySelectorAll(".katex-display, .katex, math")) {
     if (!el.isConnected || el.closest("[data-math]")) continue;
     const tex = texOf(el);
     if (!tex) continue;
@@ -155,7 +155,7 @@ export function mathFromPastedHtml(html: string): string {
     return node;
   };
   // Paragraphs made only of display formulas become formula blocks.
-  for (const p of [...doc.querySelectorAll("p, div:not([data-math])")]) {
+  for (const p of doc.querySelectorAll("p, div:not([data-math])")) {
     if (p.children.length) continue;
     const display = displayFormulasOnly(p.textContent || "");
     if (display) p.replaceWith(...display.map((tex) => formula("div", tex)));
@@ -177,7 +177,7 @@ export function mathFromPastedHtml(html: string): string {
     node.replaceWith(...pieces.filter((x) => x !== ""));
   }
   // "☐ a<br>☐ b" paragraphs: task lists.
-  for (const p of [...doc.querySelectorAll("p")]) {
+  for (const p of doc.querySelectorAll("p")) {
     const lines = p.innerHTML.split(/<br\s*\/?>/i).map((l) => l.trim()).filter(Boolean);
     if (!lines.length || !lines.every((l) => /^(☐|☑|☒|✅)\s*/.test(l))) continue;
     const list = doc.createElement("ul");

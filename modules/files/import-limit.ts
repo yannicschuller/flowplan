@@ -1,6 +1,7 @@
 // The size limit of imports in the browser (#855) and what a refused
 // import says – pure, for modules/files/ui/import-client.ts and its callers
 // (Settings → Import & Export, the introduction) and the tests.
+import { z } from "zod";
 import type { Bootstrap } from "@/modules/shared/types";
 
 // The bootstrap's limits of the person (as modules/admin/limits-summary.ts names them).
@@ -59,21 +60,22 @@ export class ImportRefused extends Error {
 }
 // The error of a refused request: the server's text (in the page's
 // language through `translate`), else an ImportRefused.
-export function importRefusal(status: number, data: unknown, translate: (message: string) => string = (m) => m) {
-  const error = (data as { error?: unknown } | null)?.error;
-  const message = typeof error === "string" ? translate(error) : "";
+export function importRefusal(status: number, cause: unknown, translate: (message: string) => string = (m) => m) {
+  const body: { error?: unknown } | undefined = cause == null ? undefined : Object(cause);
+  const error = z.string().safeParse(body?.error);
+  const message = error.success ? translate(error.data) : "";
   return message ? new Error(message) : new ImportRefused(status);
 }
 // What a failed import says: the server's text, else one of our own.
-export function importErrorText(t: T, error: unknown, limit: ImportLimit | null) {
-  if (error instanceof ImportRefused) {
-    if (error.status !== 413) return t(`Import fehlgeschlagen (Fehler ${error.status}).`, `Import failed (error ${error.status}).`);
+export function importErrorText(t: T, cause: unknown, limit: ImportLimit | null) {
+  if (cause instanceof ImportRefused) {
+    if (cause.status !== 413) return t(`Import fehlgeschlagen (Fehler ${cause.status}).`, `Import failed (error ${cause.status}).`);
     const tooLarge = limit
       ? t(`Die Datei ist zu groß für den Import (höchstens ${limit.mb} MB).`, `The file is too large for the import (at most ${limit.mb} MB).`)
       : t("Die Datei ist zu groß für den Import.", "The file is too large for the import.");
     return `${tooLarge} ${remedy(t, limit)}`;
   }
-  const message = (error as Error | null)?.message;
+  const message = (cause as Error | null)?.message;
   if (message === "network") return t("Keine Verbindung zum Server.", "No connection to the server.");
   return message || t("Import fehlgeschlagen.", "Import failed.");
 }

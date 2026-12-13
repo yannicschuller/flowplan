@@ -4,6 +4,8 @@
 // modules/admin/user-update-notes.ts) and the setting with its three levels.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { z } from "zod";
+import { zodOrBadRequest } from "./helpers/rejection";
 import { mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -21,7 +23,7 @@ const pref = await import("../modules/shared/update-notes-pref");
 const script = await import("../scripts/release-notes.mjs");
 
 const DIR = join(process.cwd(), "release-notes");
-const item = (en: string, extra: Record<string, unknown> = {}) => ({ de: `DE ${en}`, en, ...extra });
+const item = <Extra extends object>(en: string, extra?: Extra) => ({ de: `DE ${en}`, en, ...extra });
 
 test("every curated file is valid for the server and for the release script", () => {
   const files = readdirSync(DIR).filter((f) => f.endsWith(".json"));
@@ -69,18 +71,17 @@ test("broken notes are refused by both checks", () => {
   assert.deepEqual(script.checkNotes(good), []);
 });
 
-test("a broken or wrongly named file is left out by the server, the rest still shows", () => {
+test("a broken or wrongly named file is left out by the server, the rest still shows", (t) => {
   const dir = mkdtempSync(join(tmpdir(), "flowplan-notes-dir-"));
   writeFileSync(join(dir, "1.0.0.json"), JSON.stringify({ features: [item("Good one")] }));
   writeFileSync(join(dir, "1.0.1.json"), "{ not json");
   writeFileSync(join(dir, "next.json"), JSON.stringify({ features: [item("No version")] }));
   writeFileSync(join(dir, "README.md"), "not notes");
-  const warn = console.warn;
-  console.warn = () => {};
+  const warn = t.mock.method(console, "warn", () => {});
   try {
     assert.deepEqual(notesLib.loadReleaseNotes(dir).map((n) => n.version), ["1.0.0"]);
   } finally {
-    console.warn = warn;
+    warn.mock.restore();
   }
   assert.deepEqual(notesLib.loadReleaseNotes(join(dir, "missing")), []);
 });
@@ -133,11 +134,11 @@ test("texts in the reader's language; French and Chinese fall back to English, R
   assert.equal(pref.noteText(i, "ru"), "New");
 });
 
-async function account(name: string, used = true) {
+async function account(name: string, used = true): Promise<Identity> {
   const uid = id();
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${name}@example.test`);
   if (used) await run("UPDATE users SET onboarded_at=?,last_open_at=? WHERE id=?", Date.now(), Date.now(), uid);
-  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" } as Identity;
+  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" };
 }
 const seen = async (u: Identity) => (await one<{ seen_version: string | null }>("SELECT seen_version FROM users WHERE id=?", u.id))?.seen_version;
 
@@ -219,10 +220,11 @@ test("commands: profile.updateNotes and releaseNotes.list, validated, in the boo
   assert.deepEqual(await command(cara, { action: "profile.updateNotes", level: "breaking" }), { level: "breaking", seenVersion: (await seen(cara)) ?? null });
   assert.equal((await bootstrap(cara, wid)).updateNotes?.level, "breaking");
   for (const bad of [{}, { level: "some" }, { level: null }, { seen: false }, { seen: "yes" }])
-    await assert.rejects(() => command(cara, { action: "profile.updateNotes", ...bad }), (e: unknown) => (e as Error).name === "ZodError" || (e as { status?: number }).status === 400, JSON.stringify(bad));
+    await assert.rejects(() => command(cara, { action: "profile.updateNotes", ...bad }), zodOrBadRequest, JSON.stringify(bad));
   assert.equal((await bootstrap(cara, wid)).updateNotes?.level, "breaking", "a rejected value changes nothing");
 
-  const list = (await command(cara, { action: "releaseNotes.list", limit: 2 })) as { versions: ReleaseNotes[]; changelog: string };
+  const list = z.object({ versions: z.array(z.object({ version: z.string() })), changelog: z.string() })
+    .parse(await command(cara, { action: "releaseNotes.list", limit: 2 }));
   assert.ok(list.versions.length <= 2);
   assert.match(list.changelog, /CHANGELOG\.md$/);
   const recent = userNotes.recentReleaseNotes({}, { current: "1.10.0", notes: ALL });

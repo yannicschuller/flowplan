@@ -1,7 +1,7 @@
 // The viewer of images and diagrams in documents (#1046,
 // modules/ui/expand-viewer.ts, modules/ui/expand-items.ts): which items get the Expand
 // control, the zoom and pan arithmetic, and the items of a document in order.
-import { test } from "node:test";
+import { after, test } from "node:test";
 import assert from "node:assert/strict";
 import { Window } from "happy-dom";
 import {
@@ -141,7 +141,7 @@ test("a diagram's drawn size from its SVG", () => {
 
 test("a document's items in order; read-only images get their button", async () => {
   const win = new Window({ url: "https://flowplan.test/" });
-  Object.assign(globalThis, {
+  const browser = {
     window: win,
     document: win.document,
     HTMLElement: win.HTMLElement,
@@ -149,7 +149,15 @@ test("a document's items in order; read-only images get their button", async () 
     Element: win.Element,
     Node: win.Node,
     CustomEvent: win.CustomEvent,
-  });
+  };
+  for (const [key, value] of Object.entries(browser)) {
+    const previous = Object.getOwnPropertyDescriptor(globalThis, key);
+    Object.defineProperty(globalThis, key, { configurable: true, writable: true, enumerable: true, value });
+    after(() => {
+      if (previous) Object.defineProperty(globalThis, key, previous);
+      else Reflect.deleteProperty(globalThis, key);
+    });
+  }
   // German texts expected: the page language, as a browser reports it, is German.
   win.document.documentElement.lang = "de";
   const { collectExpandItems, decorateExpandImages, EXPAND_EVENT, resolveExpand } = await import("../modules/ui/expand-items");
@@ -166,18 +174,19 @@ test("a document's items in order; read-only images get their button", async () 
     </div>`;
   // Sizes as a browser would report them.
   const size = (id: string, natural: [number, number], shown: [number, number]) => {
-    const img = document.getElementById(id) as unknown as HTMLImageElement;
+    const img = document.getElementById(id);
+    if (!(img instanceof HTMLImageElement)) throw new Error(`Missing image ${id}`);
     Object.defineProperty(img, "naturalWidth", { value: natural[0] });
     Object.defineProperty(img, "naturalHeight", { value: natural[1] });
     Object.defineProperty(img, "complete", { value: true });
-    img.getBoundingClientRect = () => ({ width: shown[0], height: shown[1] }) as DOMRect;
+    img.getBoundingClientRect = () => new win.DOMRect(0, 0, shown[0], shown[1]);
   };
   size("a", [1600, 900], [720, 405]);
   size("e", [72, 72], [20, 20]);
   size("l", [600, 300], [120, 60]);
   size("b", [400, 300], [400, 300]);
   size("s", [120, 80], [120, 80]);
-  const root = document.querySelector(".document-editor")!;
+  const root = document.querySelector<HTMLElement>(".document-editor")!;
   const { items } = collectExpandItems(root);
   assert.deepEqual(
     items.map((item) => (item.kind === "image" ? `image ${item.src} ${item.title}` : `diagram ${item.source} ${item.title}`)),
@@ -195,7 +204,7 @@ test("a document's items in order; read-only images get their button", async () 
   assert.equal(resolveExpand({ from: document.querySelector('[data-diagram-state="error"]')! }), null);
 
   // Read-only: a button on each document image, shown when it gains something.
-  const undo = decorateExpandImages(root as HTMLElement);
+  const undo = decorateExpandImages(root);
   const button = (id: string) => document.getElementById(id)!.parentElement!.querySelector<HTMLButtonElement>(":scope > .expand-button");
   assert.equal(button("a")?.hidden, false);
   assert.equal(button("b")?.hidden, false);
@@ -204,11 +213,13 @@ test("a document's items in order; read-only images get their button", async () 
   assert.equal(button("l"), null, "nor on link cards");
   assert.equal(button("a")?.getAttribute("aria-label"), "Bild vergrößern");
   // Again changes nothing.
-  decorateExpandImages(root as HTMLElement);
+  decorateExpandImages(root);
   assert.equal(root.querySelectorAll(".expand-button").length, 3);
   // The button asks for the viewer, opened at its image.
   let request: { from: Element } | null = null;
-  window.addEventListener(EXPAND_EVENT, (event) => (request = (event as CustomEvent).detail));
+  window.addEventListener(EXPAND_EVENT, (event) => {
+    if (event instanceof CustomEvent) request = event.detail;
+  });
   button("b")!.click();
   assert.ok(request, "requested");
   assert.equal(resolveExpand(request!)?.index, 2);

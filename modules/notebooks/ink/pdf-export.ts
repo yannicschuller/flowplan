@@ -5,12 +5,12 @@
 // translucent multiply layer under the ink, text in the nearest standard
 // PDF font of its face (modules/shared/ink/fonts.ts: Helvetica, Times, Courier – also
 // bold, italic), aligned, underlined and spaced as on the page.
+import { z } from "zod";
 import {
   LineCapStyle,
   LineJoinStyle,
   PDFDocument,
   PDFName,
-  StandardFonts,
   beginText,
   clip,
   closePath,
@@ -87,16 +87,16 @@ function strokeOps(item: InkStroke, map?: ColorMap): PDFOperator[] {
 
 // A shape: its fill (translucent, `fillState`), the outline with its
 // dashes, arrow heads solid.
-function shapeOps(item: InkStroke, fillState: PDFName | null, map?: ColorMap): PDFOperator[] {
-  const shape = item.shape!;
-  const { body, closed, heads } = shapeParts(shape, item.width);
+function figureOps(item: InkStroke, fillState: PDFName | null, map?: ColorMap): PDFOperator[] {
+  const figure = item.shape!;
+  const { body, closed, heads } = shapeParts(figure, item.width);
   if (!body.length) return [];
   const path = (list: XY[], close: boolean) => [moveTo(n(list[0].x), n(list[0].y)), ...list.slice(1).map((p) => lineTo(n(p.x), n(p.y))), ...(close ? [closePath()] : [])];
   const ops: PDFOperator[] = [];
-  if (closed && shape.fill && fillState)
-    ops.push(pushGraphicsState(), setGraphicsState(fillState), setFillingColor(mapped(shape.fill, map)), ...path(body, true), fill(), popGraphicsState());
+  if (closed && figure.fill && fillState)
+    ops.push(pushGraphicsState(), setGraphicsState(fillState), setFillingColor(mapped(figure.fill, map)), ...path(body, true), fill(), popGraphicsState());
   const width = lineWidth(item);
-  const dash = dashArray(shape.dash, width);
+  const dash = dashArray(figure.dash, width);
   ops.push(setStrokingColor(mapped(item.color, map)), setLineWidth(n(width)), setLineCap(LineCapStyle.Round), setLineJoin(LineJoinStyle.Round));
   if (dash) ops.push(setDashPattern(dash, 0));
   ops.push(...path(body, closed), stroke());
@@ -149,6 +149,7 @@ function textOps(item: InkText, font: PDFFont, fontName: PDFName, map?: ColorMap
 }
 
 export class InkExportError extends Error {}
+const loadFailure = z.custom<{ message?: unknown }>((value) => z.util.isObject(value) || Array.isArray(value) || z.function().safeParse(value).success);
 
 // The bytes of a picture's file as PNG or JPEG (other types are converted
 // by the caller, e.g. through a canvas in the browser); `orientation` is the
@@ -178,22 +179,29 @@ export const inkPdfContext = (pdf: PDFDocument, { loadImage }: { loadImage?: Ink
 
 // (o11, o12, o13, o21, o22, o23): where a point (a, b) of the stored JPEG
 // (0–1, b down) is shown, per EXIF orientation.
-const ORIENT: Record<number, number[]> = {
-  1: [1, 0, 0, 0, 1, 0],
-  2: [-1, 0, 1, 0, 1, 0],
-  3: [-1, 0, 1, 0, -1, 1],
-  4: [1, 0, 0, 0, -1, 1],
-  5: [0, 1, 0, 1, 0, 0],
-  6: [0, -1, 1, 1, 0, 0],
-  7: [0, -1, 1, -1, 0, 1],
-  8: [0, 1, 0, -1, 0, 1],
-};
+const ORIENT = Object.fromEntries<Matrix>([
+  [1, [1, 0, 0, 0, 1, 0]],
+  [2, [-1, 0, 1, 0, 1, 0]],
+  [3, [-1, 0, 1, 0, -1, 1]],
+  [4, [1, 0, 0, 0, -1, 1]],
+  [5, [0, 1, 0, 1, 0, 0]],
+  [6, [0, -1, 1, 1, 0, 0]],
+  [7, [0, -1, 1, -1, 0, 1]],
+  [8, [0, 1, 0, -1, 0, 1]],
+]);
+const matrixValue = (value: number) => n(value) || 0;
 // The matrix that puts an image XObject (unit square, y up) into the box
 // (page units, y down), turned by the EXIF orientation.
 export function imageMatrix(box: { x: number; y: number; w: number; h: number }, orientation = 1): Matrix {
   const [o11, o12, o13, o21, o22, o23] = ORIENT[orientation] || ORIENT[1];
-  const m = [box.w * o11, box.h * o21, -box.w * o12, -box.h * o22, box.x + box.w * (o12 + o13), box.y + box.h * (o22 + o23)];
-  return m.map((v) => n(v) || 0) as Matrix;
+  return [
+    matrixValue(box.w * o11),
+    matrixValue(box.h * o21),
+    matrixValue(-box.w * o12),
+    matrixValue(-box.h * o22),
+    matrixValue(box.x + box.w * (o12 + o13)),
+    matrixValue(box.y + box.h * (o22 + o23)),
+  ];
 }
 // Turning around the centre (degrees clockwise, page units y down).
 function rotation(item: InkImage): Matrix | null {
@@ -225,7 +233,10 @@ async function embedded(context: InkPdfContext, file: string) {
           const image = loaded.type === "png" ? await context.pdf.embedPng(loaded.bytes) : await context.pdf.embedJpg(loaded.bytes);
           return { image, orientation: loaded.orientation || 1 };
         })
-        .catch(() => null),
+        .catch(() => {
+          console.debug("Ink image could not be loaded or embedded");
+          return null;
+        }),
     );
   return context.images.get(file)!;
 }
@@ -237,19 +248,19 @@ async function imageOps(context: InkPdfContext, page: PDFPage, item: InkImage): 
   const sticker = builtinSticker(item.sticker);
   if (sticker) {
     ops.push(concatTransformationMatrix(n(item.w / 100), 0, 0, n(-item.h / 100), n(item.x), n(item.y)), setLineJoin(LineJoinStyle.Round));
-    for (const shape of sticker.shapes) {
-      const fill = shapePaint(sticker, shape.fill, item.color);
-      const line = shapePaint(sticker, shape.stroke, item.color);
+    for (const stickerPath of sticker.shapes) {
+      const fill = shapePaint(sticker, stickerPath.fill, item.color);
+      const line = shapePaint(sticker, stickerPath.stroke, item.color);
       ops.push(
-        ...drawSvgPath(shape.d, {
+        ...drawSvgPath(stickerPath.d, {
           x: 0,
           y: 0,
           scale: 1,
           color: fill ? color(fill) : undefined,
           borderColor: line ? color(line) : undefined,
-          borderWidth: line ? shape.width || 1 : 0,
+          borderWidth: line ? stickerPath.width || 1 : 0,
           borderLineCap: LineCapStyle.Round,
-          graphicsState: shape.opacity !== undefined ? alphaState(context, page, shape.opacity) : undefined,
+          graphicsState: stickerPath.opacity !== undefined ? alphaState(context, page, stickerPath.opacity) : undefined,
         }),
       );
     }
@@ -271,9 +282,12 @@ async function imageOps(context: InkPdfContext, page: PDFPage, item: InkImage): 
   return ops;
 }
 // The standard fonts' names are pdf-lib's StandardFonts values.
-const standard = (face: InkPdfFont) => face as StandardFonts;
-const BASE_KEYS: Partial<Record<InkPdfFont, string>> = { Helvetica: "FlowplanInkFont", "Times-Roman": "FlowplanInkSerif", Courier: "FlowplanInkMono" };
-const fontKey = (face: InkPdfFont) => BASE_KEYS[face] || `FlowplanInk${face.replace(/-/g, "")}`;
+function fontKey(face: InkPdfFont) {
+  if (face === "Helvetica") return "FlowplanInkFont";
+  if (face === "Times-Roman") return "FlowplanInkSerif";
+  if (face === "Courier") return "FlowplanInkMono";
+  return `FlowplanInk${face.replace(/-/g, "")}`;
+}
 
 // Draws ink onto a page; `matrix` takes page units (top left, y down) to
 // the page's PDF user space. `colors` swaps ink colours (dark paper).
@@ -300,11 +314,11 @@ export async function drawInk(context: InkPdfContext, page: PDFPage, items: InkI
   for (const [index, item] of items.entries()) {
     if (item.type === "highlighter" && index >= under) ops.push(pushGraphicsState(), setGraphicsState(highlightState()), ...strokeOps(item, colors), popGraphicsState());
     else if (item.type === "image") ops.push(...(await imageOps(context, page, item)));
-    else if (item.type === "pen" && item.shape) ops.push(...shapeOps(item, fillState, colors));
+    else if (item.type === "pen" && item.shape) ops.push(...figureOps(item, fillState, colors));
     else if (item.type === "pen") ops.push(...strokeOps(item, colors));
     else if (item.type === "text") {
       const face = inkPdfFont(item.font, { bold: item.bold, italic: item.italic });
-      const font = (context.fonts[face] ??= await context.pdf.embedFont(standard(face)));
+      const font = (context.fonts[face] ??= await context.pdf.embedFont(face));
       const fontName = (fontNames[face] ??= page.node.newFontDictionary(fontKey(face), font.ref));
       ops.push(...textOps(item, font, fontName, colors));
     }
@@ -324,7 +338,8 @@ export async function flattenInk(original: Uint8Array | ArrayBuffer, doc: InkDoc
     pdf = await PDFDocument.load(original, { updateMetadata: false });
   } catch (error) {
     // Encrypted (password-protected) PDFs cannot be written again.
-    throw new InkExportError(/encrypt/i.test(String((error as Error)?.message)) ? "encrypted" : "unreadable");
+    const message = error instanceof Error ? error.message : loadFailure.safeParse(error).data?.message;
+    throw new InkExportError(/encrypt/i.test(String(message)) ? "encrypted" : "unreadable");
   }
   const pages = pdf.getPages();
   const context = inkPdfContext(pdf);

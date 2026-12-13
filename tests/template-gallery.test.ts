@@ -4,13 +4,14 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Identity } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-tplg-"));
 const { run, id, one } = await import("../modules/platform/db");
 const { createWorkspace } = await import("../modules/workspaces/seed");
 const { command, bootstrap } = await import("../modules/api/api");
 const { listPageTemplates } = await import("../modules/templates/page-templates");
 
-async function account(name: string, isAdmin = false) {
+async function account(name: string, isAdmin = false): Promise<Identity> {
   const uid = id();
   await run(
     "INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)",
@@ -27,33 +28,33 @@ async function account(name: string, isAdmin = false) {
     isAdmin,
     disabled: 0,
     created_at: "",
-  } as Identity;
+  };
 }
 const admin = await account("tpl-admin", true),
   owner = await account("tpl-owner"),
   other = await account("tpl-other");
-const home = await createWorkspace(admin.id, "Zentrale"),
-  own = await createWorkspace(owner.id, "Eigene"),
-  elsewhere = await createWorkspace(other.id, "Anderswo");
+const home = await createWorkspace(admin.id, "Zentrale");
+await createWorkspace(owner.id, "Eigene");
+const elsewhere = await createWorkspace(other.id, "Anderswo");
 await run("INSERT INTO members VALUES(?,?,?)", home, owner.id, "owner");
 
 test("templates carry categories and admins share them with every workspace", async () => {
-  const page = (
-    (await command(admin, {
+  const page = createdResult(
+    await command(admin, {
       action: "page.create",
       workspaceId: home,
       spaceId: (await bootstrap(admin, home)).spaces[0].id,
       title: "Retro",
-    })) as { id: string }
+    }),
   ).id;
   await run("UPDATE documents SET html='<p>Was lief gut?</p>' WHERE page_id=?", page);
-  const template = (
-    (await command(admin, {
+  const template = createdResult(
+    await command(admin, {
       action: "template.save",
       pageId: page,
       name: "Retrospektive",
       category: "meetings",
-    })) as { id: string }
+    }),
   ).id;
   const find = async (as: Identity, wid: string) =>
     (await listPageTemplates(as, wid)).find((t) => t.id === template);
@@ -84,14 +85,14 @@ test("templates carry categories and admins share them with every workspace", as
   assert.equal((await find(owner, home))?.can_manage, false);
   assert.equal((await find(admin, home))?.can_manage, true);
   // Other workspaces use it but cannot manage it.
-  const created = (
-    (await command(other, {
+  const created = createdResult(
+    await command(other, {
       action: "page.create",
       workspaceId: elsewhere,
       spaceId: (await bootstrap(other, elsewhere)).spaces[0].id,
       title: "Unsere Retro",
       templateId: template,
-    })) as { id: string }
+    }),
   ).id;
   assert.match(
     String(
@@ -125,5 +126,4 @@ test("templates carry categories and admins share them with every workspace", as
     // No longer shared: only members of its own workspace reach it.
     { status: 403, message: "Keine Berechtigung für diesen Arbeitsbereich." },
   );
-  void own;
 });

@@ -33,6 +33,8 @@ import {
   escaped,
 } from "../modules/document-model/document-server";
 import type { Identity } from "../modules/shared/types";
+import { tokenResult } from "./helpers/token-result";
+import { createdResult } from "./helpers/created-result";
 const source =
   'const message = "<script>alert(1)</script>";\n  // /path @member\nconsole.log(message);\n';
 const html = `<pre data-code-wrap="true"><code class="language-javascript">${escaped(source).replaceAll("&quot;", '"')}</code></pre>`;
@@ -64,7 +66,7 @@ test("every bundled Shiki language is offered by its full name, including the on
 });
 
 test("older highlight.js ids and aliases map to Shiki's ids; unknown languages stay", () => {
-  const cases: Record<string, string> = {
+  const cases = {
     js: "javascript", ts: "typescript", py: "python", sh: "shellscript", bash: "shellscript",
     yml: "yaml", cpp: "cpp", csharp: "csharp", cs: "csharp", plaintext: "plaintext", text: "plaintext",
     txt: "plaintext", golang: "go", rs: "rust", tf: "terraform", dos: "bat", vbnet: "vb",
@@ -236,16 +238,16 @@ const owner: Identity = {
 };
 const wid = await createWorkspace(uid, "Code blocks"),
   boot = await bootstrap(owner, wid);
-const act = async (body: Record<string, unknown>): Promise<any> => await command(owner, body);
+const act = async <Input extends { action: string }>(body: Input) => command(owner, body);
 const create = async (kind = "document", extra = {}) =>
-  (await act({
+  createdResult(await act({
     action: "page.create",
     workspaceId: wid,
     spaceId: boot.spaces[0].id,
     title: "Code fixture",
     kind,
     ...extra,
-  })).id as string;
+  })).id;
 test("code and display preferences survive page/record copies, templates, ZIP and snapshots; guest edits retain permissions and literal code", async () => {
   const host = await create();
   await run(
@@ -254,10 +256,13 @@ test("code and display preferences survive page/record copies, templates, ZIP an
     htmlState(html),
     host,
   );
-  const check = async (p: string) =>
-    assert.equal(((await pageData(owner, p)) as any).html, html);
-  await check((await act({ action: "page.duplicate", pageId: host })).id);
-  const template = (await act({
+  const check = async (p: string) => {
+    const data = await pageData(owner, p);
+    assert.ok("html" in data);
+    assert.equal(data.html, html);
+  };
+  await check(createdResult(await act({ action: "page.duplicate", pageId: host })).id);
+  const template = createdResult(await act({
     action: "template.save",
     pageId: host,
     name: "Code template",
@@ -265,16 +270,17 @@ test("code and display preferences survive page/record copies, templates, ZIP an
   await check(await create("document", { templateId: template }));
   await act({ action: "page.snapshot", pageId: host });
   const database = await create("database"),
-    row = (await act({
+    row = createdResult(await act({
       action: "row.create",
       pageId: database,
       cells: { title: "Code record" },
     })).id;
   await replaceRowDocument(row, html, uid);
-  const copied = (await pageData(
+  const copied = await pageData(
     owner,
-    (await act({ action: "page.duplicate", pageId: database })).id,
-  )) as any;
+    createdResult(await act({ action: "page.duplicate", pageId: database })).id,
+  );
+  assert.ok("rows" in copied && copied.rows?.[0]?.preview);
   assert.equal(copied.rows[0].preview.html, html);
   const destination = await createWorkspace(uid, "Restore code"),
     restored = await importArchive(
@@ -299,13 +305,13 @@ test("code and display preferences survive page/record copies, templates, ZIP an
     snapshotId: snapshot,
   });
   await check(restored.pageIds[host]);
-  const token = (await act({
+  const token = tokenResult(await act({
     action: "share.create",
     pageId: host,
     role: "editor",
     name: "Edit code",
   })).token;
-  const read = (await act({
+  const read = tokenResult(await act({
     action: "share.create",
     pageId: host,
     role: "viewer",

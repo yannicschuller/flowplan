@@ -1,5 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import { fixedToolbarTest } from "./fixed-toolbar";
+import { createdResult } from "../helpers/created-result";
 
 // Feeling instant: optimistic changes (shown before the server answers,
 // rolled back with its message when it refuses), "Rückgängig" toasts, and
@@ -17,14 +18,14 @@ async function setup(page: Page) {
   // No introduction in the way (a first account of an instance sees it).
   await page.request.post("/api/command", { headers: { origin }, data: { action: "profile.onboarded" } });
   const boot = await (await page.request.get("/api/bootstrap")).json();
-  const command = async (data: Record<string, unknown>) => {
+  const command = async <Input extends { action: string }>(data: Input) => {
     const response = await page.request.post("/api/command", { headers: { origin }, data });
     expect(response.ok(), await response.text()).toBe(true);
     return response.json();
   };
   const doc = async (title: string, text: string) => {
     const p = await command({ action: "page.import", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title, content: text, format: "text" });
-    return p.id as string;
+    return createdResult(p).id;
   };
   return { errors, boot, command, doc };
 }

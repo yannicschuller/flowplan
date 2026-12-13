@@ -41,7 +41,7 @@ export function RuleTextInput({
   const [query, setQuery] = useState("");
   const input = useRef<HTMLInputElement>(null);
   const all = useMemo(() => {
-    const builtins: Record<Builtin, string> = {
+    const builtins = {
       title: t("Titel des Eintrags", "Title of the record"),
       today: t("Heutiges Datum", "Today's date"),
       now: t("Datum und Uhrzeit", "Date and time"),
@@ -49,7 +49,7 @@ export function RuleTextInput({
       me: scheduled ? t("Wer die Regel speichert", "Whoever saves the rule") : t("Auslösende Person", "Person who triggered it"),
       database: t("Name der Datenbank", "Name of the database"),
       space: t("Name des Bereichs", "Name of the space"),
-    };
+    } satisfies Record<Builtin, string>;
     return rulePlaceholders(fields, { scheduled, lang: builtinLang(locale) }).map(
       (p): PickerItem =>
         p.kind === "field"
@@ -86,7 +86,7 @@ export function RuleTextInput({
         className="relative"
         onBlur={(e) => {
           // Leaving the field and its picker closes the picker.
-          if (open && !e.currentTarget.contains(e.relatedTarget as Node | null)) close(false);
+          if (open && !e.currentTarget.contains(e.relatedTarget)) close(false);
         }}
       >
         <div className="flex items-center gap-1">

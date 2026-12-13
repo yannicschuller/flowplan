@@ -100,7 +100,7 @@ export function commentAnchor(
           absolutePositionToRelativePosition(to, binding.type, binding.mapping),
       ),
     },
-  } as CommentAnchor;
+  };
 }
 export function commentRange(
   binding: CommentBinding,

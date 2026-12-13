@@ -9,7 +9,8 @@ import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { Field, Identity } from "../modules/shared/types";
+import type { Field, Identity, Row } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-person-multi-"));
 const { id, run, one, all } = await import("../modules/platform/db");
@@ -38,12 +39,12 @@ const wid = await createWorkspace(ada.id, "Personen"),
   boot = await bootstrap(ada, wid);
 await run("INSERT INTO members VALUES(?,?,?)", wid, ben.id, "editor");
 await run("INSERT INTO members VALUES(?,?,?)", wid, cleo.id, "editor");
-const act = async (body: Record<string, unknown>, who = ada): Promise<any> => await command(who, body);
+const act = async <Input extends { action: string }>(body: Input, who = ada): Promise<any> => await command(who, body);
 
 const single: Field = { id: "owner", name: "Zuständig", type: "person" };
 const multi: Field = { id: "team", name: "Team", type: "person", multiPerson: true };
 const fields: Field[] = [{ id: "title", name: "Titel", type: "text" }, single, multi];
-const pageId = (await act({ action: "page.create", workspaceId: wid, spaceId: boot.spaces[0].id, kind: "database", title: "Tickets" })).id as string;
+const pageId = createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: boot.spaces[0].id, kind: "database", title: "Tickets" })).id;
 const setFields = async (next: Field[]) => {
   const d = await database(pageId);
   await act({ action: "database.update", pageId, version: d.version, fields: next, views: d.views });
@@ -51,9 +52,9 @@ const setFields = async (next: Field[]) => {
 await setFields(fields);
 const cells = async (rid: string) => JSON.parse((await one<{ cells: string }>("SELECT cells FROM rows WHERE id=?", rid))!.cells);
 const version = async (rid: string) => (await one<{ version: number }>("SELECT version FROM rows WHERE id=?", rid))!.version;
-const update = async (rid: string, patch: Record<string, unknown>) =>
+const update = async (rid: string, patch: Row["cells"]) =>
   await act({ action: "row.update", pageId, rowId: rid, version: await version(rid), cells: patch });
-const create = async (c: Record<string, unknown>) => (await act({ action: "row.create", pageId, cells: c })).id as string;
+const create = async (c: Row["cells"]) => createdResult(await act({ action: "row.create", pageId, cells: c })).id;
 
 test("values: one id or a list, read alike; stored in the property's shape", () => {
   assert.deepEqual(people.personIds("u1"), ["u1"]);
@@ -67,7 +68,7 @@ test("values: one id or a list, read alike; stored in the property's shape", () 
   assert.deepEqual(people.addedPeople("u1", "u2"), ["u2"]);
   assert.deepEqual(people.addedPeople(["u1", "u2"], ["u2"]), []);
   assert.equal(people.isMultiPerson({ type: "select", multiPerson: true }), false);
-  const stored = [{ ...single, multiPerson: false }, { id: "d", name: "D", type: "date", multiPerson: true } as Field, { ...multi }];
+  const stored: Field[] = [{ ...single, multiPerson: false }, { id: "d", name: "D", type: "date", multiPerson: true }, { ...multi }];
   people.cleanMultiPerson(stored);
   assert.deepEqual(stored.map((f) => f.multiPerson), [undefined, undefined, true]);
   assert.deepEqual(people.multiPersonSwitchedOff([single, { ...multi, multiPerson: undefined }], [single, multi]), ["team"]);
@@ -189,8 +190,8 @@ test("applying a database template keeps the members among several people (#886)
   const rid = await create({ title: "Vorlage", owner: ben.id, team: [ben.id, cleo.id] });
   // A person who is no member (e.g. left since): dropped, the others stay.
   await run("UPDATE rows SET cells=? WHERE id=?", JSON.stringify({ ...(await cells(rid)), team: [ben.id, stranger.id, cleo.id] }), rid);
-  const tid = (await act({ action: "template.save", pageId, name: "Personen-Vorlage" })).id as string;
-  const target = (await act({ action: "page.create", workspaceId: wid, spaceId: boot.spaces[0].id, kind: "database", title: "Kopie" })).id as string;
+  const tid = createdResult(await act({ action: "template.save", pageId, name: "Personen-Vorlage" })).id;
+  const target = createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: boot.spaces[0].id, kind: "database", title: "Kopie" })).id;
   await act({ action: "template.apply", pageId: target, templateId: tid, version: (await database(target)).version });
   const copy = (await rows(target)).find((r) => r.cells.title === "Vorlage")!;
   assert.deepEqual(copy.cells.team, [ben.id, cleo.id]);

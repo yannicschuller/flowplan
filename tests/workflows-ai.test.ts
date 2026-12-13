@@ -5,17 +5,19 @@
 // turns into an action, foreign text in marked blocks, aiMayRead on every
 // source, the feature switch, the budget per workflow and day, typed
 // extraction. On SQLite and PostgreSQL.
+import { onErrorSchema } from "../modules/workflows/node-schema";
 import { test, after, mock as mocking } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { createdResult } from "./helpers/created-result";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-wf-ai-"));
 process.env.FLOWPLAN_AI_REQUESTS_PER_HOUR = "100000";
 process.env.SMTP_HOST = "smtp.test.invalid";
 delete process.env.FLOWPLAN_AI;
-const { run, one, all, id } = await import("../modules/platform/db");
+const { run, one, all } = await import("../modules/platform/db");
 const { drainWorkflows } = await import("../modules/workflows/queue");
 const { sourcesOf, frame, typedValue } = await import("../modules/workflows/nodes/ai");
 const { startOllamaMock } = await import("./helpers/ai-mock");
@@ -32,14 +34,15 @@ await act({ action: "admin.ai", settings: { enabled: true, provider: { kind: "ol
 const dbId = await makeDatabase("Anfragen");
 await act({ action: "form.update", pageId: dbId, enabled: true, internal: true });
 const lastRun = async (pageId: string) => (await runsOf(pageId)).at(-1)!;
+const errorAction = onErrorSchema.keyof().enum.then;
 // The data block of the last prompt.
 const lastData = () => /<<<(DATA-[0-9a-f]+)\n([\s\S]*?)\n\1>>>/.exec(mock.chats.at(-1)!.prompt);
 
 test("the issue's example with AI: a new sub-page is linked with a one-sentence summary", async () => {
   mock.answer = () => "Traefik ist ein Reverse-Proxy für Container.";
-  const overview = (await act({ action: "page.create", workspaceId: wid, spaceId: space, title: "Docker Compose Sammlung" })).id as string;
+  const overview = createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: space, title: "Docker Compose Sammlung" })).id;
   const t = node("trigger.page.created", { scope: { kind: "below", pageId: overview, depth: "children" }, kinds: ["document"] }, "Neue Compose-Seite");
-  const ai = node("ai.summarize", { text: `{{${t.id}.page.title}}: {{${t.id}.page.text}}`, length: "sentence", language: "auto" }, "Kurzbeschreibung", { onError: { retry: 2, then: "port" } });
+  const ai = node("ai.summarize", { text: `{{${t.id}.page.title}}: {{${t.id}.page.text}}`, length: "sentence", language: "auto" }, "Kurzbeschreibung", { onError: { retry: 2, [errorAction]: "port" } });
   const append = node("action.page.append", { page: `{{${t.id}.page.parent}}`, where: { kind: "end" }, blocks: [{ type: "bullet", text: `{{${t.id}.page.link}} – {{${ai.id}.summary | truncate: 140}}` }], noDuplicate: true }, "Auf Übersicht eintragen");
   const { pageId } = await workflow("Compose mit KI", { nodes: [t, ai, append], edges: [edge(t, ai), edge(ai, append), edge(ai, append, "error")] });
   await act({ action: "page.create", workspaceId: wid, spaceId: space, parentId: overview, title: "Traefik" }, editor);
@@ -76,7 +79,7 @@ async function triageWorkflow() {
 test("template: form answer → AI category → assignment, with the mock model", async () => {
   mock.answer = (req) => JSON.stringify(/Absturz/.test(req.prompt) ? { category: "bug", confidence: "high" } : { category: "Frage", confidence: "medium" });
   const { pageId, cls } = await triageWorkflow();
-  const row = (await act({ action: "form.submit", pageId: dbId, cells: { title: "App stürzt ab", body: "Beim Speichern Absturz" } }, editor)) as { id: string };
+  const row = createdResult(await act({ action: "form.submit", pageId: dbId, cells: { title: "App stürzt ab", body: "Beim Speichern Absturz" } }, editor));
   await drainWorkflows();
   const r = await lastRun(pageId);
   assert.equal(r.status, "succeeded", r.error || "");
@@ -132,7 +135,7 @@ test("prompt injection: instructions in the text never become actions; outside t
 
 test("aiMayRead: a source closed to the AI fails the step (permission), no request reaches the model", async () => {
   mock.answer = () => "zusammengefasst";
-  const secret = (await act({ action: "page.create", workspaceId: wid, spaceId: space, title: "Geheim" })).id as string;
+  const secret = createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: space, title: "Geheim" })).id;
   await run("INSERT INTO ai_blocks(target_id,kind,workspace_id,created_by,created_at) VALUES(?,?,?,?,?)", secret, "page", wid, owner.id, Date.now());
   const t = node("trigger.page.changed", { scope: { kind: "workspace" }, what: ["title"] }, "Geändert");
   const ai = node("ai.summarize", { text: `{{${t.id}.page.text}}`, length: "short", language: "auto" }, "Zusammenfassen");
@@ -229,8 +232,7 @@ test("no tools, no actions: the AI's answer is only a value; a workflow without 
   await drainWorkflows();
   assert.equal(mock.chats.length, count);
   // The request body sent to the provider carries no tool definitions.
-  assert.ok(mock.chats.every((c) => !("tools" in (c as object))));
-  void id;
+  assert.ok(mock.chats.every((c) => !("tools" in c)));
 });
 
 test("the model: a workflow runs with the model the administration set for the person it runs as", async () => {
@@ -238,7 +240,7 @@ test("the model: a workflow runs with the model the administration set for the p
   // The editor gets a larger model than the instance's default ("chat").
   await act({ action: "admin.aiRule", scope: "user", target: editor.id, model: "chat-large" }, admin);
   try {
-    const scope = (await act({ action: "page.create", workspaceId: wid, spaceId: space, title: "Modell-Übersicht" })).id as string;
+    const scope = createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: space, title: "Modell-Übersicht" })).id;
     const build = () => {
       const t = node("trigger.page.created", { scope: { kind: "below", pageId: scope, depth: "children" }, kinds: ["document"] }, "Neu");
       const ai = node("ai.summarize", { text: `{{${t.id}.page.title}}`, length: "sentence", language: "auto" }, "KI");

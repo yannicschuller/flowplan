@@ -4,16 +4,17 @@
 // and keeps the numbers for velocity; the status log gives the burndown.
 import { z } from "zod";
 import { all, id, one, run, nowText } from "@/modules/platform/db";
+import type { CommandRunner } from "@/modules/platform/command-runner";
 import { HttpError } from "@/modules/platform/http-error";
 import { requirePage } from "@/modules/workspaces/permissions";
 import { hiddenRowIds } from "@/modules/record-access/row-access";
 import { requireUnlocked } from "@/modules/page-locks/page-locks";
 import { databaseSettings, storeSettings } from "./database-settings-store";
 import { doneRule, isDone, type Sprint } from "@/modules/database-model/database-settings-schema";
-import type { Field, Identity, Page, View } from "@/modules/shared/types";
+import type { Field, Identity, Page, Row, View } from "@/modules/shared/types";
 
 const day = /^\d{4}-\d{2}-\d{2}$/;
-const fieldsOf = async (pageId: string) => JSON.parse((await one<{ fields: string }>("SELECT fields FROM databases WHERE page_id=?", pageId))!.fields) as Field[];
+const fieldsOf = async (pageId: string): Promise<Field[]> => JSON.parse((await one<{ fields: string }>("SELECT fields FROM databases WHERE page_id=?", pageId))!.fields);
 export const sprintField = (fields: Field[]) => fields.find((f) => f.type === "sprint");
 const addDays = (date: string, days: number) => {
   const d = new Date(`${date}T12:00:00Z`);
@@ -22,21 +23,22 @@ const addDays = (date: string, days: number) => {
 };
 const today = () => new Date().toISOString().slice(0, 10);
 
-async function rowsOf(pageId: string) {
-  return (await all<{ id: string; cells: string }>("SELECT id,cells FROM rows WHERE page_id=?", pageId)).map((r) => ({ id: r.id, cells: JSON.parse(r.cells) as Record<string, unknown> }));
+async function rowsOf(pageId: string): Promise<Pick<Row, "id" | "cells">[]> {
+  return (await all<{ id: string; cells: string }>("SELECT id,cells FROM rows WHERE page_id=?", pageId)).map((r) => ({ id: r.id, cells: JSON.parse(r.cells) }));
 }
-function points(fields: Field[], pointsField: string | undefined, cells: Record<string, unknown>) {
+function points(fields: Field[], pointsField: string | undefined, cells: Row["cells"]) {
   if (!pointsField) return 1;
   const v = Number(cells[pointsField]);
   return Number.isFinite(v) && v > 0 ? v : 0;
 }
 
-export async function sprintCommand(user: Identity, page: Page, action: string, b: Record<string, unknown>) {
+export async function sprintCommand(user: Identity, page: Page, action: string, b: Parameters<CommandRunner>[1]) {
   const settings = await databaseSettings(page.id);
   const sprints = [...(settings.sprints || [])];
   let fields = await fieldsOf(page.id);
   const save = async () => await storeSettings(page.id, { ...settings, sprints });
-  const find = (sprintId: unknown) => {
+  const find = (key: "sprintId" | "moveTo" = "sprintId") => {
+    const sprintId = b[key];
     const s = sprints.find((x) => x.id === sprintId);
     if (!s) throw new HttpError(404, "Sprint nicht gefunden.");
     return s;
@@ -47,7 +49,7 @@ export async function sprintCommand(user: Identity, page: Page, action: string, 
       fields = [...fields, { id: id(), name: "Sprint", type: "sprint" }];
       await run("UPDATE databases SET fields=?,version=version+1 WHERE page_id=?", JSON.stringify(fields), page.id);
     }
-    const views = JSON.parse((await one<{ views: string }>("SELECT views FROM databases WHERE page_id=?", page.id))!.views) as View[];
+    const views: View[] = JSON.parse((await one<{ views: string }>("SELECT views FROM databases WHERE page_id=?", page.id))!.views);
     let viewId = views.find((v) => v.type === "sprint")?.id;
     if (!viewId) {
       viewId = id();
@@ -70,7 +72,7 @@ export async function sprintCommand(user: Identity, page: Page, action: string, 
     return sprint;
   }
   if (action === "sprint.update") {
-    const s = find(b.sprintId);
+    const s = find();
     const input = z
       .object({
         name: z.string().trim().min(1).max(120),
@@ -85,18 +87,18 @@ export async function sprintCommand(user: Identity, page: Page, action: string, 
     return s;
   }
   if (action === "sprint.start") {
-    const s = find(b.sprintId);
+    const s = find();
     if (sprints.some((x) => x.state === "active" && x.id !== s.id)) throw new HttpError(409, "Es läuft schon ein Sprint. Schließe ihn zuerst ab.");
     s.state = "active";
     await save();
     return s;
   }
   if (action === "sprint.complete") {
-    const s = find(b.sprintId);
+    const s = find();
     const field = sprintField(fields);
     const rule = doneRule(fields, settings);
     const next = sprints.find((x) => x.state === "planned" && x.id !== s.id && x.start >= s.start) || sprints.find((x) => x.state === "planned" && x.id !== s.id);
-    const target = b.moveTo === "backlog" ? null : b.moveTo ? find(b.moveTo) : next || null;
+    const target = b.moveTo === "backlog" ? null : b.moveTo ? find("moveTo") : next || null;
     let completed = 0,
       committed = 0,
       moved = 0;
@@ -118,7 +120,7 @@ export async function sprintCommand(user: Identity, page: Page, action: string, 
     return { sprint: s, moved, movedTo: target?.name ?? null };
   }
   if (action === "sprint.delete") {
-    const s = find(b.sprintId);
+    const s = find();
     const field = sprintField(fields);
     if (field)
       for (const r of await rowsOf(page.id))

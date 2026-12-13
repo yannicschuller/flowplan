@@ -4,7 +4,8 @@
 // page per frame in presentation order (modules/whiteboards/whiteboard-pdf.ts). A frame's
 // own export (one frame, a page per frame) shows a collapsed frame open with
 // all it holds; the whole board keeps its bar (#455).
-import { useEffect, useState } from "react";
+import { errorMessage } from "@/modules/platform/error-message";
+import { useState } from "react";
 import { DownloadSimple } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { Modal } from "@/modules/ui/ui/ui";
@@ -49,16 +50,11 @@ export function ExportDialog({
 }) {
   const t = useT();
   const frames = frameSequence(items);
-  const [scope, setScope] = useState<string>("board"),
+  const [scope, setScope] = useState<string>(initial.kind === "frame" ? `frame:${initial.id}` : initial.kind),
     [format, setFormat] = useState<Format>("png"),
     [scale, setScale] = useState(2),
     [pdfMode, setPdfMode] = useState<"board" | "frames">("board"),
     [busy, setBusy] = useState(false);
-  useEffect(() => {
-    if (!open) return;
-    setScope(initial.kind === "frame" ? `frame:${initial.id}` : initial.kind);
-    if (initial.kind !== "board") setPdfMode("board");
-  }, [open, initial]);
   const map = new Map(items.map((i) => [i.id, i]));
   // The copy for a page: light, and with its frame open.
   const copyFor = (frame?: string) =>
@@ -96,7 +92,7 @@ export function ExportDialog({
           pictures.push({ png: new Uint8Array(await blob.arrayBuffer()), width: page.box.w, height: page.box.h, title: page.title });
         }
         const bytes = await boardPdf(pictures, title);
-        saveFile(new Blob([bytes as BlobPart], { type: "application/pdf" }), exportFileName(title, "pdf"));
+        saveFile(new Blob([bytes.slice()], { type: "application/pdf" }), exportFileName(title, "pdf"));
       } else {
         const target = scopeItems();
         if (!target) throw new Error(t("Das Whiteboard ist leer.", "The whiteboard is empty."));
@@ -109,7 +105,7 @@ export function ExportDialog({
       }
       onClose();
     } catch (e) {
-      const message = (e as Error).message;
+      const message = errorMessage(e) ?? "";
       onError(message === "render" ? t("Der Browser konnte das Bild nicht erzeugen. Bitte SVG verwenden.", "The browser could not create the picture. Please use SVG.") : message);
     } finally {
       setBusy(false);
@@ -170,7 +166,7 @@ export function ExportDialog({
           <button type="button" className="button" onClick={onClose}>
             {t("Abbrechen", "Cancel")}
           </button>
-          <button type="button" className="button primary" disabled={busy} onClick={() => void run()}>
+          <button type="button" className="button primary" disabled={busy} onClick={run}>
             <DownloadSimple size={16} /> {busy ? t("Wird erstellt …", "Creating …") : t("Exportieren", "Export")}
           </button>
         </div>

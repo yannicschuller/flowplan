@@ -39,12 +39,12 @@ export async function chatArchive(user: Identity, workspaceId: string): Promise<
         threadId: m.thread_id,
         alsoChannel: !!m.also_channel,
         createdAt: new Date(Number(m.created_at)).toISOString(),
-        ...(m.edited_at ? { editedAt: new Date(Number(m.edited_at)).toISOString() } : {}),
+        ...(!!m.edited_at && { editedAt: new Date(Number(m.edited_at)).toISOString() }),
         // Files uploaded into the channel (modules/chat/chat-files.ts): in the
         // archive under chat-files/<id>.
-        ...(files.some((f) => f.message_id === m.id)
-          ? { files: files.filter((f) => f.message_id === m.id).map((f) => ({ id: f.id, name: f.name, mime: f.mime, size: Number(f.size || 0) })) }
-          : {}),
+        ...(files.some((f) => f.message_id === m.id) && {
+          files: files.filter((f) => f.message_id === m.id).map((f) => ({ id: f.id, name: f.name, mime: f.mime, size: Number(f.size || 0) })),
+        }),
       })),
     });
   }

@@ -3,6 +3,7 @@
 // go out as raw values with their format, so the browser writes them in the
 // person's language and time zone (modules/whiteboards/ui/render.tsx); an
 // empty title stays empty and the card says "Untitled" in their language.
+import { isCellNumber, isCellText } from "@/modules/database-model/empty-value";
 import { and, eq } from "drizzle-orm";
 import { one } from "@/modules/platform/db";
 import { orm } from "@/modules/platform/orm";
@@ -18,7 +19,7 @@ import { databaseSettings } from "@/modules/databases/database-settings-store";
 import { mentionColorField, mentionColorOf } from "@/modules/document-model/mention-colors";
 import { hasOwnIcon } from "@/modules/document-model/page-link-icons";
 import type { OptionColor } from "@/modules/shared/option-colors";
-import type { Field, Identity, Page } from "@/modules/shared/types";
+import type { Field, Identity, Page, Row } from "@/modules/shared/types";
 
 const shown: Field["type"][] = ["select", "multiselect", "date", "person", "number", "checkbox", "text", "url"];
 
@@ -61,16 +62,16 @@ export async function whiteboardRowCards(user: Identity, refs: { pageId: string;
       .where(and(eq(rowsTable.id, ref.rowId), eq(rowsTable.page_id, ref.pageId)))
       .limit(1);
     if (!row) continue;
-    const cells = JSON.parse(row.cells) as Record<string, unknown>;
+    const cells: Row["cells"] = JSON.parse(row.cells);
     const [titleField, ...rest] = db.fields;
     const props: RowCardProp[] = [];
     for (const field of rest) {
       if (props.length >= 3 || !shown.includes(field.type)) continue;
       const value = cells[field.id];
       if (value === undefined || value === null || value === "" || (Array.isArray(value) && !value.length)) continue;
-      if ((field.type === "date" && typeof value === "string") || (field.type === "number" && typeof value === "number")) {
+      if ((field.type === "date" && isCellText(value)) || (field.type === "number" && isCellNumber(value))) {
         const { type, format, timeFormat, decimals, unit } = field;
-        props.push({ name: field.name, value: cellText(value), raw: value, format: { type, format, timeFormat, decimals, ...(unit ? { unit } : {}) } });
+        props.push({ name: field.name, value: cellText(value), raw: value, format: { type, format, timeFormat, decimals, ...(!!unit && { unit }) } });
         continue;
       }
       const text =
@@ -88,8 +89,8 @@ export async function whiteboardRowCards(user: Identity, refs: { pageId: string;
       title: cellText(cells[titleField?.id || ""]),
       database: db.page.title,
       props,
-      ...(row.icon && hasOwnIcon(row.icon) ? { icon: row.icon } : {}),
-      ...(color ? { color } : {}),
+      ...(!!row.icon && hasOwnIcon(row.icon) && { icon: row.icon }),
+      ...(!!color && { color }),
     };
   }
   return out;

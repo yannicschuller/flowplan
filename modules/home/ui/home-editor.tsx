@@ -7,7 +7,9 @@
 // default for members who have not set up their own.
 import dynamic from "@/modules/ui/ui/lazy-view";
 import { loadView } from "@/modules/ui/ui/view-fallback";
-import { useCallback, useEffect, useRef, useState, type Dispatch, type ReactNode, type SetStateAction } from "react";
+import { useLiveRef } from "@/modules/ui/ui/use-live-ref";
+import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
+import { useCallback, useRef, useState, type Dispatch, type ReactNode, type SetStateAction } from "react";
 import * as Dropdown from "@/modules/ui/ui/dropdown-menu";
 import {
   ArrowDown,
@@ -46,13 +48,14 @@ import {
   type HomeLayout,
   type HomeWidget,
   type WidgetSize,
+  type WidgetConfig,
 } from "@/modules/shared/home-layout-schema";
 import {
   homeWidgetKinds,
   type HomeWidgetKind,
 } from "@/modules/shared/home-widget-kinds";
 import { groupNames, widgetIcon, widgetMeta, widgetName, type WidgetGroup } from "./meta";
-import { WidgetBody, WidgetFrame } from "./widgets";
+import { WidgetBody, WidgetFrame, type HomeEnv } from "./widgets";
 import { frameBatch, touchHold } from "@/modules/ui/ui/pointer-drag";
 import { autoScrollStep, pastThreshold, TOUCH_SLOP, towards } from "@/modules/ui/pointer-drag";
 import { dropCommitted, dropTicker } from "@/modules/ui/drag-feedback";
@@ -88,7 +91,7 @@ export default function HomeEditor({
   // The places the workspace hides (#564): their widgets are not offered.
   navigation?: WorkspaceNavigation;
   onDone: (home?: HomeState) => void;
-  onError: (error: unknown) => void;
+  onError: HomeEnv["notifyError"];
 }) {
   const t = useT();
   const [busy, setBusy] = useState(false);
@@ -110,8 +113,7 @@ export default function HomeEditor({
       return next === d.widgets ? d : { ...d, widgets: next };
     });
   // The order as last set, for the drag between renders.
-  const widgetsNow = useRef(widgets);
-  widgetsNow.current = widgets;
+  const widgetsRef = useLiveRef(widgets);
   const say = (text: string) => setAnnounce((prior) => (prior === text ? `${text} ` : text));
 
   // ---- Order ----
@@ -155,15 +157,14 @@ export default function HomeEditor({
     tick: (key: string | null) => void;
   };
   const drag = useRef<WidgetDrag | null>(null);
-  const endDrag = () => {
+  const endDrag = useCallback(() => {
     const current = drag.current;
     if (!current) return null;
     cancelAnimationFrame(current.loop);
     current.lookup.cancel();
     drag.current = null;
     return current;
-  };
-  useEffect(() => () => void endDrag(), []);
+  }, []);
   // Where the dragged widget goes with the pointer where it is now.
   const place = (current: WidgetDrag) => {
     if (drag.current !== current) return;
@@ -174,7 +175,8 @@ export default function HomeEditor({
     if (!over) return;
     const rect = over.getBoundingClientRect();
     const before = current.y < rect.top + rect.height * 0.25 || (current.y <= rect.bottom - rect.height * 0.25 && current.x < rect.left + rect.width / 2);
-    const list = widgetsNow.current;
+    const list = widgetsRef.current;
+    if (!list) return;
     const from = list.findIndex((w) => w.id === current.id);
     if (from < 0 || !list.some((w) => w.id === over.dataset.widgetId)) return;
     const next = [...list];
@@ -184,7 +186,7 @@ export default function HomeEditor({
     next.splice(at, 0, item);
     current.at = at;
     current.tick(String(at));
-    widgetsNow.current = next;
+    widgetsRef.current = next;
     setWidgets(() => next);
   };
   const edgeScroll = (current: WidgetDrag) => {
@@ -204,6 +206,7 @@ export default function HomeEditor({
     current.loop = requestAnimationFrame(() => edgeScroll(current));
   };
   const grid = useRef<HTMLDivElement>(null);
+  const holding = useRef<(() => void) | null>(null);
   // The same masonry as the start page (#218): what you arrange is what you get.
   const masonry = useMasonry();
   const gridRef = useCallback(
@@ -211,15 +214,15 @@ export default function HomeEditor({
       grid.current = el;
       const stop = masonry(el);
       return () => {
+        endDrag();
+        holding.current?.();
         stop?.();
         grid.current = null;
       };
     },
-    [masonry],
+    [masonry, endDrag],
   );
   // By touch only once held (#166): a swipe over a handle scrolls the page.
-  const holding = useRef<(() => void) | null>(null);
-  useEffect(() => () => holding.current?.(), []);
   const onPointerDown = (e: React.PointerEvent<HTMLButtonElement>, widget: HomeWidget) => {
     if (e.button !== 0) return;
     e.preventDefault();
@@ -231,12 +234,12 @@ export default function HomeEditor({
     holding.current = touchHold(
       e,
       () => {
-        if (!handle.isConnected || !grid.current) return;
+        if (!handle.isConnected || !grid.current || !widgetsRef.current) return;
         // Reordering moves the handle in the DOM and drops its pointer
         // capture. The grid stays mounted through every move and release.
         grid.current.setPointerCapture(pointer);
         endDrag();
-        const from = widgetsNow.current.findIndex((w) => w.id === widget.id);
+        const from = widgetsRef.current.findIndex((w) => w.id === widget.id);
         const tick = dropTicker();
         tick(String(from));
         const current: WidgetDrag = {
@@ -280,7 +283,8 @@ export default function HomeEditor({
     }
     endDrag();
     setDragging(null);
-    const list = widgetsNow.current;
+    const list = widgetsRef.current;
+    if (!list) return;
     const index = list.findIndex((w) => w.id === current.id);
     const widget = list[index];
     if (e.type === "pointerup" && index !== current.from) dropCommitted();
@@ -322,7 +326,7 @@ export default function HomeEditor({
     });
   };
   const resize = (widget: HomeWidget, size: WidgetSize) => {
-    setWidgets((list) => list.map((w) => (w.id === widget.id ? ({ ...w, size } as HomeWidget) : w)));
+    setWidgets((list) => list.map((w) => (w.id === widget.id ? { ...w, size } : w)));
     say(`${widgetName(widget, t)}: ${sizeName(size, t)}`);
   };
 
@@ -365,7 +369,7 @@ export default function HomeEditor({
   const editing = widgets.find((w) => w.id === settings) || null;
   return (
     <>
-      <div className="home-edit-bar [position:sticky] z-5 flex items-center justify-between gap-[theme(--spacing-fixed-10)_theme(--spacing-fixed-16)] flex-wrap p-[theme(--spacing-fixed-10)_theme(--spacing-fixed-12)_theme(--spacing-fixed-10)_theme(--spacing-fixed-16)] [background:color-mix(in_srgb,_var(--blue-light)_55%,_var(--bg))] [box-shadow:0_theme(--spacing-fixed-6)_theme(--spacing-fixed-24)_#1d1a1412]" role="toolbar" aria-label={t("Startseite anpassen", "Customize home page")}>
+      <div className="home-edit-bar position-sticky z-5 flex items-center justify-between gap-[theme(--spacing-fixed-10)_theme(--spacing-fixed-16)] flex-wrap p-[theme(--spacing-fixed-10)_theme(--spacing-fixed-12)_theme(--spacing-fixed-10)_theme(--spacing-fixed-16)] [background:color-mix(in_srgb,_var(--blue-light)_55%,_var(--bg))] [box-shadow:theme(--home-edit-bar-shadow)]" role="toolbar" aria-label={t("Startseite anpassen", "Customize home page")}>
         <div className="home-edit-title flex flex-col min-w-[0]">
           <strong>{t("Startseite anpassen", "Customize home page")}</strong>
           <small>{t("Ziehen zum Sortieren · Pfeiltasten am Griff verschieben", "Drag to reorder · arrow keys on the handle move")}</small>
@@ -392,12 +396,12 @@ export default function HomeEditor({
                   {t("Für alle meine Arbeitsbereiche speichern", "Save for all my workspaces")}
                 </Dropdown.CheckboxItem>
                 {owner && (
-                  <Dropdown.Item className="dropdown-item" onSelect={() => void makeTeamDefault(draft)}>
+                  <Dropdown.Item className="dropdown-item" onSelect={() => makeTeamDefault(draft).catch(onError)}>
                     {t("Als Standard für Mitglieder festlegen", "Set as default for members")}
                   </Dropdown.Item>
                 )}
                 {owner && teamDefault && (
-                  <Dropdown.Item className="dropdown-item" onSelect={() => void makeTeamDefault(null)}>
+                  <Dropdown.Item className="dropdown-item" onSelect={() => makeTeamDefault(null).catch(onError)}>
                     {t("Standard für Mitglieder entfernen", "Remove default for members")}
                   </Dropdown.Item>
                 )}
@@ -411,7 +415,7 @@ export default function HomeEditor({
           <button type="button" className="button compact" onClick={() => onDone()} disabled={busy}>
             {t("Abbrechen", "Cancel")}
           </button>
-          <button type="button" className="button compact primary" onClick={() => void save()} disabled={busy}>
+          <button type="button" className="button compact primary" onClick={() => save().catch(onError)} disabled={busy}>
             <Check size={15} aria-hidden />
             {t("Fertig", "Done")}
           </button>
@@ -433,7 +437,7 @@ export default function HomeEditor({
           )}
         </div>
       )}
-      <div className="home-grid-wrap [container-type:inline-size]">
+      <div className="home-grid-wrap @container">
         <div
           className={`home-grid${dragging ? " dragging" : ""}`}
           ref={gridRef}
@@ -449,7 +453,7 @@ export default function HomeEditor({
                 key={w.id}
                 widget={w}
                 tools={
-                  <div className={`home-widget-tools items-center gap-[var(--action-gap)] z-1${dragging === w.id ? " active" : ""}`} role="group" aria-label={t(`Widget ${name}`, `Widget ${name}`)}>
+                  <div className={`home-widget-tools items-center gap-(--action-gap) z-1${dragging === w.id ? " active" : ""}`} role="group" aria-label={t(`Widget ${name}`, `Widget ${name}`)}>
                     <button
                       type="button"
                       className="icon-button home-drag"
@@ -460,7 +464,7 @@ export default function HomeEditor({
                     >
                       <DotsSixVertical size={18} weight="bold" />
                     </button>
-                    <span className="home-widget-label flex-[1] min-w-[0] flex items-center gap-fixed-6 [font-weight:600] overflow-hidden whitespace-nowrap text-ellipsis">
+                    <span className="home-widget-label flex-1 min-w-[0] flex items-center gap-fixed-6 [font-weight:600] overflow-hidden whitespace-nowrap text-ellipsis">
                       <Icon size={14} aria-hidden />
                       {name}
                     </span>
@@ -476,7 +480,10 @@ export default function HomeEditor({
                       </Dropdown.Trigger>
                       <Dropdown.Portal>
                         <Dropdown.Content className="dropdown" align="end" sideOffset={4} collisionPadding={safeCollisionPadding()}>
-                          <Dropdown.RadioGroup value={w.size} onValueChange={(v) => resize(w, v as WidgetSize)}>
+                          <Dropdown.RadioGroup value={w.size} onValueChange={(v) => {
+                            const size = widgetSizes.find((item) => item === v);
+                            if (size) resize(w, size);
+                          }}>
                             {widgetSizes.map((size) => (
                               <Dropdown.RadioItem key={size} value={size} className="dropdown-item">
                                 <Dropdown.ItemIndicator>
@@ -542,7 +549,7 @@ export default function HomeEditor({
             <button type="button" className="button" onClick={() => setConfirmReset(false)}>
               {t("Abbrechen", "Cancel")}
             </button>
-            <button type="button" className="button primary" disabled={busy} onClick={() => void reset()}>
+            <button type="button" className="button primary" disabled={busy} onClick={() => reset().catch(onError)}>
               {t("Zurücksetzen", "Reset")}
             </button>
           </div>
@@ -566,12 +573,12 @@ function Gallery({ widgets, isAdmin, navigation, onAdd, onClose }: { widgets: Ho
       {groups.map((group) => (
         <section key={group}>
           <h3>{t(groupNames[group].de, groupNames[group].en)}</h3>
-          <div className="home-gallery-grid [display:grid] grid-cols-[repeat(auto-fill,_minmax(theme(--spacing-fixed-220),_1fr))] gap-fixed-8">
+          <div className="home-gallery-grid display-grid grid-cols-[repeat(auto-fill,_minmax(theme(--spacing-fixed-220),_1fr))] gap-fixed-8">
             {homeWidgetKinds
-              .filter((kind) => widgetMeta[kind].group === group && (!widgetMeta[kind].adminOnly || isAdmin) && moduleShownIn(hiddenModules, HOME_WIDGET_MODULE[kind]) && placeShownIn(navigation, HOME_WIDGET_PLACE[kind]))
+              .filter((kind) => widgetMeta[kind].group === group && (!("adminOnly" in widgetMeta[kind]) || isAdmin) && moduleShownIn(hiddenModules, HOME_WIDGET_MODULE[kind]) && placeShownIn(navigation, HOME_WIDGET_PLACE[kind]))
               .map((kind) => {
                 const meta = widgetMeta[kind];
-                const taken = !!meta.single && widgets.some((w) => w.kind === kind);
+                const taken = "single" in meta && widgets.some((w) => w.kind === kind);
                 return (
                   <button key={kind} type="button" className="home-gallery-tile justify-start items-start text-left gap-fixed-11 p-[theme(--spacing-fixed-11)_theme(--spacing-fixed-12)]" disabled={full || taken} onClick={() => onAdd(kind)}>
                     <span className="home-gallery-icon shrink-0 w-fixed-34 h-fixed-34 rounded-[theme(--spacing-fixed-9)] items-center justify-center">
@@ -596,18 +603,19 @@ function Gallery({ widgets, isAdmin, navigation, onAdd, onClose }: { widgets: Ho
 function useOptions<T>(workspaceId: string, kind: "calendar" | "habits" | "database" | "study", pageId?: string) {
   const [value, setValue] = useState<T | null>(null);
   const [failed, setFailed] = useState(false);
-  useEffect(() => {
-    if (kind === "database" && !pageId) return;
-    let current = true;
-    setValue(null);
-    setFailed(false);
-    api<T>(`/api/home/options?${new URLSearchParams({ workspace: workspaceId, kind, ...(pageId ? { page: pageId } : {}) })}`)
-      .then((v) => current && setValue(v))
-      .catch(() => current && setFailed(true));
-    return () => {
-      current = false;
-    };
+  const load = useCallback(async (signal: AbortSignal) => {
+    if (kind === "database" && !pageId) return null;
+    const query = new URLSearchParams({ workspace: workspaceId, kind, ...(!!pageId && { page: pageId }) });
+    return api<T>(`/api/home/options?${query}`, undefined, {}, signal);
   }, [workspaceId, kind, pageId]);
+  useAbortableTask(load, {
+    onStart: () => {
+      setValue(null);
+      setFailed(false);
+    },
+    onSuccess: setValue,
+    onError: () => setFailed(true),
+  });
   return { value, failed };
 }
 type DatabaseDetail = { database: { id: string; views?: { id: string; name: string; type: string }[]; properties?: { id: string; name: string; type: string }[]; locked?: true; encrypted?: true } | null };
@@ -680,25 +688,29 @@ function ViewPicker({ workspaceId, pageId, viewId, onChange, children }: { works
 function WidgetSettings({ widget, workspaceId, pages, spaces, onClose, onSave }: { widget: HomeWidget; workspaceId: string; pages: Page[]; spaces: Space[]; onClose: () => void; onSave: (widget: HomeWidget) => void }) {
   const t = useT();
   const hiddenModules = useHiddenModules();
-  const [config, setConfig] = useState<Record<string, unknown>>({ ...widget.config });
+  const [draft, setDraft] = useState(widget);
+  const { kind, config: c } = draft;
   const [size, setSize] = useState<WidgetSize>(widget.size);
   const [error, setError] = useState("");
-  const set = (patch: Record<string, unknown>) => setConfig((c) => ({ ...c, ...patch }));
-  const c = config as Record<string, any>;
-  const defaultName = widgetName({ ...widget, config: { ...widget.config, title: "" } } as HomeWidget, t);
+  const set = (patch: Partial<HomeWidget["config"]>) => setDraft((previous) => {
+    const next = { ...previous };
+    next.config = { ...previous.config, ...patch };
+    return next;
+  });
+  const defaultName = widgetName(makeWidget(widget.kind, widget.id, { ...widget.config, title: "" }), t);
   const databases = pages.filter((p) => p.kind === "database");
   const journals = pages.filter((p) => p.kind === "journal");
   const linkable = pages.filter((p) => !p.journal_date);
   const apply = () => {
-    const parsed = widgetConfigs[widget.kind].safeParse({ ...config, title: (c.title || "").trim() || undefined });
+    const parsed = widgetConfigs[kind].safeParse({ ...c, title: (c.title || "").trim() || undefined });
     if (!parsed.success) {
       setError(widget.kind === "links" ? t("Bitte prüfe die Adressen: sie beginnen mit https:// oder mailto:.", "Please check the addresses: they start with https:// or mailto:.") : t("Bitte prüfe die Eingaben.", "Please check the entries."));
       return;
     }
-    onSave({ ...widget, size, config: parsed.data } as HomeWidget);
+    onSave(makeWidget(kind, widget.id, parsed.data, size));
   };
   let fields: ReactNode = null;
-  switch (widget.kind) {
+  switch (kind) {
     case "greeting":
       fields = (
         <>
@@ -733,12 +745,12 @@ function WidgetSettings({ widget, workspaceId, pages, spaces, onClose, onSave }:
       fields = (
         <fieldset className="home-choice [border:0] p-[0] m-[0_0_theme(--spacing-fixed-18)] min-w-[0]">
           <legend>{t("Schnellstarts", "Quick starts")}</legend>
-          {all.filter(([key]) => moduleShownIn(hiddenModules, QUICK_ACTION_MODULE[key]) || (c.actions as string[]).includes(key)).map(([key, label]) => (
+          {all.filter(([key]) => moduleShownIn(hiddenModules, QUICK_ACTION_MODULE[key]) || c.actions.includes(key)).map(([key, label]) => (
             <Toggle
               key={key}
               label={label}
-              checked={(c.actions as string[]).includes(key)}
-              onChange={(on) => set({ actions: on ? all.map(([k]) => k).filter((k) => k === key || (c.actions as string[]).includes(k)) : (c.actions as string[]).filter((k) => k !== key) })}
+              checked={c.actions.includes(key)}
+              onChange={(on) => set({ actions: on ? all.map(([k]) => k).filter((k) => k === key || c.actions.includes(k)) : c.actions.filter((k) => k !== key) })}
             />
           ))}
         </fieldset>
@@ -827,8 +839,8 @@ function WidgetSettings({ widget, workspaceId, pages, spaces, onClose, onSave }:
                     <Toggle
                       key={p.id}
                       label={p.name}
-                      checked={(c.properties as string[]).includes(p.id)}
-                      onChange={(on) => set({ properties: on ? [...(c.properties as string[]), p.id].slice(-3) : (c.properties as string[]).filter((id) => id !== p.id) })}
+                      checked={c.properties.includes(p.id)}
+                      onChange={(on) => set({ properties: on ? [...c.properties, p.id].slice(-3) : c.properties.filter((id) => id !== p.id) })}
                     />
                   ))}
                 </fieldset>
@@ -933,7 +945,10 @@ function WidgetSettings({ widget, workspaceId, pages, spaces, onClose, onSave }:
         {fields}
         <label>
           {t("Größe", "Size")}
-          <Select value={size} onChange={(e) => setSize(e.target.value as WidgetSize)}>
+          <Select value={size} onChange={(e) => {
+            const selected = widgetSizes.find((item) => item === e.target.value);
+            if (selected) setSize(selected);
+          }}>
             {widgetSizes.map((s) => (
               <option key={s} value={s}>
                 {sizeName(s, t)}
@@ -968,10 +983,10 @@ function Count({ label, value, min, max, onChange }: { label: string; value: num
   );
 }
 
-function CalendarFields({ workspaceId, config, set }: { workspaceId: string; config: Record<string, any>; set: (patch: Record<string, unknown>) => void }) {
+function CalendarFields({ workspaceId, config, set }: { workspaceId: string; config: WidgetConfig<"calendar">; set: (patch: Partial<WidgetConfig<"calendar">>) => void }) {
   const t = useT();
   const { value } = useOptions<{ calendars: { pageId: string; viewId: string; name: string; database: string; synced: string | null }[] }>(workspaceId, "calendar");
-  const chosen = (config.sources || []) as { pageId: string; viewId?: string }[];
+  const chosen: { pageId: string; viewId?: string }[] = config.sources || [];
   const has = (c: { pageId: string; viewId: string }) => chosen.some((s) => s.pageId === c.pageId && (s.viewId || "") === c.viewId);
   return (
     <>
@@ -1117,14 +1132,14 @@ function AppearanceDialog({ value, pages, onChange, onClose }: { value: HomeAppe
   const setHeader = (patch: Partial<HomeAppearance["header"]>) => set({ header: { ...header, ...patch } });
   // Images the person can see already: covers of pages in this workspace.
   const images = [...new Map(pages.filter((p) => imageFileId(p.cover)).map((p) => [p.cover, p])).values()].slice(0, 24);
-  const gradientName: Record<string, string> = {
+  const gradientName = {
     dawn: t("Morgenrot", "Dawn"),
     ocean: t("Ozean", "Ocean"),
     forest: t("Wald", "Forest"),
     dusk: t("Dämmerung", "Dusk"),
     sand: t("Sand", "Sand"),
     slate: t("Schiefer", "Slate"),
-  };
+  } satisfies Record<string, string>;
   return (
     <Modal sheet open wide title={t("Darstellung der Startseite", "Home page appearance")} onClose={onClose} className="home-appearance">
       <p className="muted">{t("Änderungen siehst du sofort; gespeichert wird mit „Fertig“.", "Changes show at once; “Done” saves them.")}</p>

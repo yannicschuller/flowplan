@@ -6,6 +6,7 @@
 // person (command shortcuts.save) and applied by modules/ui/keymap.ts. Shortcuts of
 // the page tree, the editor, presentations and the split view are fixed and
 // listed for reference.
+import { useEventListener } from "@/modules/ui/ui/browser-effects";
 import { useEffect, useRef, useState } from "react";
 import { ArrowCounterClockwise, MagnifyingGlass, PencilSimple, Warning, X } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
@@ -387,8 +388,6 @@ export function KeyboardShortcuts({
     [announce, setAnnounce] = useState(""),
     [query, setQuery] = useState("");
   const searchRef = useRef<HTMLInputElement>(null);
-  const recordRef = useRef(recording);
-  recordRef.current = recording;
   useEffect(() => setMac(isMacPlatform()), []);
   useEffect(() => {
     setFirstStep(null);
@@ -426,8 +425,6 @@ export function KeyboardShortcuts({
   // the dialog and the app's own shortcuts. A bare letter or digit waits
   // SEQUENCE_TIMEOUT_MS for a second key: then the two are a sequence
   // ("G T", #967), else the letter alone.
-  const firstRef = useRef<string | null>(null);
-  firstRef.current = firstStep;
   const take = (action: AnyShortcut, combo: string) => {
     setRecording(null);
     // A digit chord: whatever else uses it (with a digit). A combination:
@@ -444,49 +441,44 @@ export function KeyboardShortcuts({
     return () => clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [recording, firstStep]);
-  useEffect(() => {
-    if (!recording) return;
-    const key = (e: KeyboardEvent) => {
-      if (e.isComposing) return;
-      e.preventDefault();
-      e.stopPropagation();
-      if (e.key === "Escape" && !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey) {
-        setRecording(null);
-        setAnnounce(t("Aufnahme abgebrochen.", "Recording cancelled."));
+  const key = (e: KeyboardEvent) => {
+    if (e.isComposing) return;
+    e.preventDefault();
+    e.stopPropagation();
+    if (e.key === "Escape" && !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey) {
+      setRecording(null);
+      setAnnounce(t("Aufnahme abgebrochen.", "Recording cancelled."));
+      return;
+    }
+    const combo = comboFromEvent(e, mac);
+    // Only modifiers so far: wait for the key.
+    if (!combo) return;
+    const action = recording;
+    if (!action) return;
+    // A digit chord: modifiers with a digit 1 … 9, at least Ctrl, ⌘ or
+    // Alt; the modifiers are kept, the digits stay 1 … 9.
+    if (isDigitAction(action)) {
+      const held = chordFromEvent(e, mac);
+      if (!held?.chord) {
+        setRefused(true);
+        setAnnounce(refusedText);
         return;
       }
-      const combo = comboFromEvent(e, mac);
-      // Only modifiers so far: wait for the key.
-      if (!combo) return;
-      const action = recordRef.current;
-      if (!action) return;
-      // A digit chord: modifiers with a digit 1 … 9, at least Ctrl, ⌘ or
-      // Alt; the modifiers are kept, the digits stay 1 … 9.
-      if (isDigitAction(action)) {
-        const held = chordFromEvent(e, mac);
-        if (!held?.chord) {
-          setRefused(true);
-          setAnnounce(refusedText);
-          return;
-        }
-        take(action, held.chord);
-        return;
-      }
-      const first = firstRef.current;
-      if (first) {
-        take(action, `${first} ${combo}`);
-        return;
-      }
-      if (needsModifier(combo) && /^[A-Z0-9]$/.test(combo)) {
-        setFirstStep(combo);
-        return;
-      }
-      take(action, combo);
-    };
-    window.addEventListener("keydown", key, true);
-    return () => window.removeEventListener("keydown", key, true);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [recording, mac, overrides]);
+      take(action, held.chord);
+      return;
+    }
+    const first = firstStep;
+    if (first) {
+      take(action, `${first} ${combo}`);
+      return;
+    }
+    if (needsModifier(combo) && /^[A-Z0-9]$/.test(combo)) {
+      setFirstStep(combo);
+      return;
+    }
+    take(action, combo);
+  };
+  useEventListener(recording ? globalThis.window : null, "keydown", key, true);
   const editable = !!onSave;
   const changed = ALL_SHORTCUTS.some((a) => overrides[a] !== undefined);
   // The search (#204): by name in the UI language, German and English, or
@@ -572,7 +564,7 @@ export function KeyboardShortcuts({
           {t("Keine Tastenkürzel gefunden", "No keyboard shortcuts found")}
         </p>
       )}
-      <div className="shortcut-groups [display:grid] gap-fixed-18 mt-fixed-4">
+      <div className="shortcut-groups display-grid gap-fixed-18 mt-fixed-4">
         {(actions.length > 0 || !searching) && (
         <section className="shortcut-group shortcut-group-editable" aria-label={t("Überall", "Everywhere")}>
           <h3>{t("Überall", "Everywhere")}</h3>

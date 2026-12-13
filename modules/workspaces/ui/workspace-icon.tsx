@@ -1,5 +1,6 @@
 "use client";
 import { tr } from "@/modules/i18n/locale-tag";
+import { errorText } from "@/modules/platform/error-message";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { useRef, useState } from "react";
 import { ImageSquare, Smiley, Trash } from "@phosphor-icons/react";
@@ -84,7 +85,7 @@ export function WorkspaceIconPicker({
   name: string;
   icon?: string | null;
   disabled: boolean;
-  save: (icon: string) => Promise<unknown>;
+  save: (icon: string) => Promise<void>;
 }) {
   const t = useT();
   const [emoji, setEmoji] = useState(false),
@@ -97,7 +98,7 @@ export function WorkspaceIconPicker({
     try {
       await save(value);
     } catch (e) {
-      setError((e as Error).message);
+      setError(errorText(e));
     } finally {
       setBusy(false);
     }
@@ -107,7 +108,7 @@ export function WorkspaceIconPicker({
       <span className="workspace-icon-preview">
         <WorkspaceIcon name={name} icon={icon} />
       </span>
-      <div className="workspace-icon-actions [display:grid] gap-fixed-6">
+      <div className="workspace-icon-actions display-grid gap-fixed-6">
         <div role="group" aria-label={t("Symbol des Arbeitsbereichs", "Workspace icon")}>
           <button
             type="button"
@@ -130,7 +131,7 @@ export function WorkspaceIconPicker({
               type="button"
               className="button compact"
               disabled={disabled || busy}
-              onClick={() => void apply("")}
+              onClick={() => apply("")}
             >
               <Trash size={16} /> {t("Entfernen", "Remove")}
             </button>
@@ -149,7 +150,7 @@ export function WorkspaceIconPicker({
             try {
               await apply(await squareImage(chosen));
             } catch (err) {
-              setError((err as Error).message);
+              setError(errorText(err));
             }
           }}
         />

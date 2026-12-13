@@ -12,7 +12,7 @@ import { SpaceIcon } from "@/modules/workspaces/ui/space-appearance";
 import { SpaceManager } from "@/modules/settings/ui/space-manager";
 import { SettingGroup } from "@/modules/settings-kit/ui/settings-ui";
 import { EmptyState, StatusBadge } from "@/modules/ui/ui/form-primitives";
-import { useUserSettings } from "../user-context";
+import { settingsHandler, useUserSettings } from "../user-context";
 
 export default function SpacesSection() {
   const t = useT();
@@ -25,7 +25,7 @@ export default function SpacesSection() {
   // their place and are never sent.
   const order = boot.spaces.filter((s) => !s.deleted_at).map((s) => s.id),
     reorderable = owner && !boot.workspace.guest && order.length > 1;
-  async function move(space: Space, delta: -1 | 1) {
+  const move = settingsHandler(async (space: Space, delta: -1 | 1) => {
     const next = moveSpaceBy(order, space.id, delta);
     if (!next || busy) return;
     setBusy(true);
@@ -33,12 +33,10 @@ export default function SpacesSection() {
       await mutate({ action: "space.reorder", workspaceId: boot.workspace.id, order: next });
       const at = next.indexOf(space.id) + 1;
       setNote(t(`„${space.name}“ steht jetzt an Position ${at} von ${next.length}.`, `“${space.name}” is now at position ${at} of ${next.length}.`));
-    } catch (e) {
-      onError((e as Error).message);
     } finally {
       setBusy(false);
     }
-  }
+  }, onError);
   return (
     <>
       <SettingGroup
@@ -51,14 +49,14 @@ export default function SpacesSection() {
         }
       >
         {spaces.length ? (
-          <ul className="ws-list [display:grid] m-[0] p-[0] [list-style:none]" aria-label={t("Bereiche", "Spaces")}>
+          <ul className="ws-list display-grid m-[0] p-[0] [list-style:none]" aria-label={t("Bereiche", "Spaces")}>
             {spaces.map((space) => {
               return (
                 <li className="ws-item [border-top:theme(--spacing-fixed-1)_solid_var(--border)] ws-space-item" key={space.id}>
-                  <span className="ws-item-icon [display:grid] place-items-center rounded-[theme(--spacing-fixed-10)] [background:var(--surface)] text-secondary-text" aria-hidden>
+                  <span className="ws-item-icon display-grid place-items-center rounded-[theme(--spacing-fixed-10)] [background:var(--surface)] text-secondary-text" aria-hidden>
                     <SpaceIcon icon={space.icon} color={space.icon_color} />
                   </span>
-                  <div className="ws-item-text [display:grid] gap-fixed-3 min-w-[0] [font-size:var(--text-md-plus)]">
+                  <div className="ws-item-text display-grid gap-fixed-3 min-w-[0] [font-size:var(--text-md-plus)]">
                     <strong className="ws-break wrap-anywhere">{space.name}</strong>
                     <span className="ws-badges flex flex-wrap items-center gap-fixed-6 mt-fixed-2">
                       {space.visibility === "private" ? <StatusBadge tone="warn">{t("Privat", "Private")}</StatusBadge> : <StatusBadge tone="off">{t("Gesamtes Team", "Whole team")}</StatusBadge>}
@@ -66,14 +64,14 @@ export default function SpacesSection() {
                   </div>
                   <div className="ws-item-controls min-w-[0]">
                     {reorderable && order.includes(space.id) && (
-                      <span className="ws-order-buttons inline-flex gap-[var(--action-gap)]">
+                      <span className="ws-order-buttons inline-flex gap-(--action-gap)">
                         <button
                           type="button"
                           className="icon-button"
                           aria-label={t(`${space.name} nach oben`, `Move ${space.name} up`)}
                           title={t("Nach oben", "Move up")}
                           disabled={busy || order.indexOf(space.id) === 0}
-                          onClick={() => void move(space, -1)}
+                          onClick={() => move(space, -1)}
                         >
                           <ArrowUp size={16} />
                         </button>
@@ -83,7 +81,7 @@ export default function SpacesSection() {
                           aria-label={t(`${space.name} nach unten`, `Move ${space.name} down`)}
                           title={t("Nach unten", "Move down")}
                           disabled={busy || order.indexOf(space.id) === order.length - 1}
-                          onClick={() => void move(space, 1)}
+                          onClick={() => move(space, 1)}
                         >
                           <ArrowDown size={16} />
                         </button>

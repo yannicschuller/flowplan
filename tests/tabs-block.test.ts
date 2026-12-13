@@ -4,6 +4,7 @@
 // as editor state (never a change of the document).
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { z } from "zod";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -34,7 +35,7 @@ const SAMPLE =
   '<section data-tab="true"><h4 class="editor-tab-title">Zwei &amp; drei</h4><div data-tab-body="true"><ul><li><p>Punkt</p></li></ul><details><summary>Mehr</summary><div><p>Innen</p></div></details></div></section>' +
   "</div><p>Nach</p>";
 const ctx = { url: (u: string) => u, linked: () => null };
-const shape = (html: string) => {
+const tabsFromHtml = (html: string) => {
   const doc = schema.nodeFromJSON(htmlJson(cleanHtml(html)));
   const tabs: { title: string; text: string; types: string[] }[] = [];
   doc.descendants((node) => {
@@ -47,12 +48,20 @@ const shape = (html: string) => {
   return tabs;
 };
 
+const tabsDocument = z.object({
+  content: z.tuple([z.unknown(), z.object({ type: z.string(), attrs: z.object({ blockId: z.string() }) })]).rest(z.unknown()),
+});
+function assertTabs(json: ReturnType<typeof htmlJson>): asserts json is z.infer<typeof tabsDocument> {
+  tabsDocument.parse(json);
+}
+
 test("schema: tabs hold tabs with a title and any blocks; the stored HTML shows every tab with its title", () => {
-  const json = htmlJson(cleanHtml(SAMPLE)) as { content: { type: string; attrs?: Record<string, unknown>; content?: unknown[] }[] };
+  const json = htmlJson(cleanHtml(SAMPLE));
+  assertTabs(json);
   const tabs = json.content[1];
   assert.equal(tabs.type, "tabs");
   assert.equal(tabs.attrs?.blockId, "tabs1234");
-  assert.deepEqual(shape(SAMPLE), [
+  assert.deepEqual(tabsFromHtml(SAMPLE), [
     { title: "Eins", text: "Erster Text", types: ["paragraph"] },
     { title: "Zwei & drei", text: "PunktInnen", types: ["bulletList", "toggle"] },
   ]);
@@ -68,11 +77,11 @@ test("schema: tabs hold tabs with a title and any blocks; the stored HTML shows 
   assert.equal(plain(stateHtml(doc)), plain(html));
   doc.destroy();
   // A tab is never empty; an empty title stays empty.
-  assert.deepEqual(shape('<div data-tabs><section data-tab><h4 class="editor-tab-title"></h4><div data-tab-body></div></section></div>'), [
+  assert.deepEqual(tabsFromHtml('<div data-tabs><section data-tab><h4 class="editor-tab-title"></h4><div data-tab-body></div></section></div>'), [
     { title: "", text: "", types: ["paragraph"] },
   ]);
   // A tab on its own (pasted HTML) gets a tabs block around it.
-  assert.deepEqual(shape('<section data-tab><h4 class="editor-tab-title">X</h4><div data-tab-body><p>Y</p></div></section>'), [
+  assert.deepEqual(tabsFromHtml('<section data-tab><h4 class="editor-tab-title">X</h4><div data-tab-body><p>Y</p></div></section>'), [
     { title: "X", text: "Y", types: ["paragraph"] },
   ]);
 });
@@ -94,7 +103,7 @@ test("Markdown: the Obsidian Tabs plugin's code block, read back the same", () =
   assert.match(md, /^Vor\n\n```tabs\ntab: Eins\nErster \*\*Text\*\*\n\ntab: Zwei & drei\n- Punkt\n\n<details>/);
   assert.match(md, /<\/details>\n```\n\nNach\n$/);
   const back = markdownToHtml(md);
-  assert.deepEqual(shape(back), shape(SAMPLE));
+  assert.deepEqual(tabsFromHtml(back), tabsFromHtml(SAMPLE));
   // Imported tabs get a block id (the tab shown is remembered by it).
   assert.match(back, /<div data-block-id="[a-z0-9]{8}" data-tabs="true">/);
   // And the Markdown of that is the same again.
@@ -110,7 +119,7 @@ test("Markdown: code blocks inside a tab, lines that look like a tab, empty tabs
   // The outer fence is longer than any inside.
   assert.match(md, /^`````tabs\ntab: python\n````python\n/);
   assert.match(md, /\n&#116;ab: auch kein Tab\n/);
-  const tabs = shape(markdownToHtml(md));
+  const tabs = tabsFromHtml(markdownToHtml(md));
   assert.deepEqual(
     tabs.map((t) => t.title),
     ["python", "Text", "Leer"],
@@ -195,11 +204,12 @@ const state = (storageKey: string | null = null) =>
 // "Intro" is 7 long with its tags: the tabs block starts there.
 const TABS = 7;
 const titles = (s: InstanceType<typeof EditorState>) => tabsOf(s.doc, TABS).map((t) => t.node.attrs.title);
+const decoration = z.object({ type: z.object({ attrs: z.object({ class: z.string().optional() }) }) });
 const hidden = (s: InstanceType<typeof EditorState>) =>
   tabsKey
     .getState(s)!
     .decorations.find()
-    .filter((d) => (d as unknown as { type: { attrs: { class?: string } } }).type.attrs.class === "editor-tab-hidden").length;
+    .filter((d) => decoration.parse(d).type.attrs.class === "editor-tab-hidden").length;
 
 test("the tab shown is editor state: switching never changes the document", () => {
   const s0 = state();
@@ -227,8 +237,8 @@ test("the tab shown is remembered per person and device by block id", () => {
   const values = new Map<string, string>();
   const storage = {
     getItem: (k: string) => values.get(k) ?? null,
-    setItem: (k: string, v: string) => void values.set(k, v),
-    removeItem: (k: string) => void values.delete(k),
+    setItem: (k: string, v: string) => { values.set(k, v); },
+    removeItem: (k: string) => { values.delete(k); },
   };
   writeActiveTabs(storage, "u1:page", new Map([["tabs1234", 2], ["@7", 1], ["other123", 0]]));
   assert.deepEqual(JSON.parse(values.get(TABS_STORAGE_KEY)!)["u1:page"].tabs, { tabs1234: 2 });

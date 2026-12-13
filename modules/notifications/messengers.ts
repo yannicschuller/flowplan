@@ -98,14 +98,14 @@ export const LINK_MINUTES = 15;
 const TEST_PER_MINUTE = 5;
 const DAY = 86_400_000;
 
-const runtime = globalThis as unknown as {
+const runtime: typeof globalThis & {
   flowplanMessengerHttp?: MessengerHttp;
   flowplanMessengerResolve?: (host: string) => Promise<string[]>;
   flowplanMessengerRun?: Promise<void>;
   flowplanMessengerTimer?: ReturnType<typeof setInterval>;
   flowplanTelegramPoll?: Promise<void>;
   flowplanMessengerTests?: Map<string, number[]>;
-};
+} = globalThis;
 
 // Tests replace the network: the HTTP transport and the DNS lookup.
 export function setMessengerHttp(http: MessengerHttp | undefined) {
@@ -133,7 +133,7 @@ const CONFIG_KEY = "messengers";
 async function readStored(): Promise<StoredConfig> {
   const [row] = await orm.select({ value: instanceSettingsTable.value }).from(instanceSettingsTable).where(eq(instanceSettingsTable.key, CONFIG_KEY)).limit(1);
   try {
-    return row ? (JSON.parse(row.value) as StoredConfig) : {};
+    return row ? JSON.parse(row.value) : {};
   } catch {
     return {};
   }
@@ -158,22 +158,24 @@ export function messengerAllowPrivate() {
   return (own || process.env.FLOWPLAN_WEBHOOK_ALLOW_PRIVATE) === "true";
 }
 
+function byService<T>(value: (service: MessengerService) => T) {
+  return { telegram: value("telegram"), gotify: value("gotify"), ntfy: value("ntfy"), matrix: value("matrix") } satisfies Record<MessengerService, T>;
+}
+
 // FLOWPLAN_MESSENGERS: the services allowed until an administrator saves
 // them ("telegram,ntfy"; "off" for none; unset for all).
 function envServices(): Record<MessengerService, boolean> | null {
   const raw = process.env.FLOWPLAN_MESSENGERS?.trim().toLowerCase();
   if (!raw) return null;
   const listed = raw === "off" || raw === "none" ? [] : raw.split(/[\s,]+/);
-  return Object.fromEntries(messengerServices.map((s) => [s, listed.includes(s)])) as Record<MessengerService, boolean>;
+  return byService((s) => listed.includes(s));
 }
 
 type Bot = { token: string; apiUrl: string; username: string | null; source: "env" | "stored" };
 export async function messengerConfig() {
   const stored = await readStored();
   const env = envServices();
-  const services = Object.fromEntries(
-    messengerServices.map((s) => [s, stored.services?.[s] ?? env?.[s] ?? true]),
-  ) as Record<MessengerService, boolean>;
+  const services = byService((s) => stored.services?.[s] ?? env?.[s] ?? true);
   let bot: Bot | null = null;
   let botError: string | null = null;
   if (stored.bot?.token) {
@@ -193,7 +195,7 @@ export async function messengerConfig() {
     const known = await state("telegramBot");
     let username: string | null = null;
     try {
-      const parsed = known ? (JSON.parse(known) as { hash: string; username: string }) : null;
+      const parsed: { hash: string; username: string } | null = known ? JSON.parse(known) : null;
       if (parsed?.hash === tokenHash(token)) username = parsed.username;
     } catch {}
     bot = { token, apiUrl: (process.env.FLOWPLAN_TELEGRAM_API_URL?.trim() || TELEGRAM_API).replace(/\/+$/, ""), username, source: "env" };
@@ -273,8 +275,8 @@ const mt = messengerTargetsTable,
 const TARGET_ROW = {
   id: mt.id,
   user_id: mt.user_id,
-  service: mt.service,
-  mode: mt.mode,
+  service: q<MessengerService>`${mt.service}`,
+  mode: q<MessengerTarget["mode"]>`${mt.mode}`,
   config: mt.config,
   secret: mt.secret,
   secret_hint: mt.secret_hint,
@@ -285,20 +287,20 @@ const TARGET_ROW = {
   last_ok_at: mt.last_ok_at,
 };
 // The person's target with this id.
-const ownTarget = async (targetId: string, userId: string) =>
-  (await orm.select(TARGET_ROW).from(mt).where(and(eq(mt.id, targetId), eq(mt.user_id, userId))).limit(1))[0] as TargetRow | undefined;
+const ownTarget = async (targetId: string, userId: string): Promise<TargetRow | undefined> =>
+  (await orm.select(TARGET_ROW).from(mt).where(and(eq(mt.id, targetId), eq(mt.user_id, userId))).limit(1))[0];
 const sealedFor = (targetId: string) => `messenger:${targetId}`;
 function openTargetSecrets(target: Pick<TargetRow, "id" | "secret">): MessengerSecrets {
   if (!target.secret) return {};
   try {
-    return JSON.parse(openSecret(target.secret, sealedFor(target.id))) as MessengerSecrets;
+    return JSON.parse(openSecret(target.secret, sealedFor(target.id)));
   } catch {
     return {};
   }
 }
 const parseConfig = (raw: string): MessengerConfig => {
   try {
-    return JSON.parse(raw || "{}") as MessengerConfig;
+    return JSON.parse(raw || "{}");
   } catch {
     return {};
   }
@@ -358,7 +360,7 @@ export async function messengerOverview(user: Identity): Promise<MessengerOvervi
     preview: settings.preview,
     ops: settings.ops,
     admin: !!user.isAdmin,
-    targets: ((await orm.select(TARGET_ROW).from(mt).where(eq(mt.user_id, user.id)).orderBy(mt.created_at)) as TargetRow[]).map((t) => targetView(t, config)),
+    targets: (await orm.select(TARGET_ROW).from(mt).where(eq(mt.user_id, user.id)).orderBy(mt.created_at)).map((t) => targetView(t, config)),
   };
 }
 
@@ -400,12 +402,12 @@ const TELEGRAM_TOKEN = /^\d{3,15}:[A-Za-z0-9_-]{20,100}$/;
 
 // Connects or changes the person's target of a service. Secret fields left
 // empty keep what is stored (changing the topic needs no new token).
-export async function connectMessenger(user: Identity, input: unknown) {
+export async function connectMessenger(user: Identity, input: Parameters<typeof connectInput.parse>[0]) {
   requireBrowserUser(user);
   const b = connectInput.parse(input);
   if (!(await serviceAllowed(b.service)))
     throw new HttpError(403, ct(`${messengerNames[b.service]} ist auf dieser Instanz ausgeschaltet.`, `${messengerNames[b.service]} is switched off on this instance.`));
-  const existing = (await orm.select(TARGET_ROW).from(mt).where(and(eq(mt.user_id, user.id), eq(mt.service, b.service))).limit(1))[0] as TargetRow | undefined;
+  const existing = (await orm.select(TARGET_ROW).from(mt).where(and(eq(mt.user_id, user.id), eq(mt.service, b.service))).limit(1))[0];
   const previous = existing ? openTargetSecrets(existing) : {};
   const previousConfig = existing ? parseConfig(existing.config) : {};
   let config: MessengerConfig;
@@ -472,9 +474,10 @@ async function saveTarget(userId: string, targetId: string, service: MessengerSe
   await audit(userId, "messenger.connect", targetId, service);
 }
 
-export async function removeMessenger(user: Identity, input: unknown) {
+type TargetInput = { id?: unknown };
+export async function removeMessenger(user: Identity, input: TargetInput) {
   requireBrowserUser(user);
-  const targetId = z.string().max(60).parse((input as { id?: unknown })?.id);
+  const targetId = z.string().max(60).parse(input?.id);
   const target = await ownTarget(targetId, user.id);
   if (!target) throw new HttpError(404, ct("Verbindung nicht gefunden.", "Connection not found."));
   await orm.delete(mt).where(eq(mt.id, target.id));
@@ -484,17 +487,18 @@ export async function removeMessenger(user: Identity, input: unknown) {
 }
 
 // Turned off after repeated refusals: on again (counting starts anew).
-export async function enableMessenger(user: Identity, input: unknown) {
+export async function enableMessenger(user: Identity, input: TargetInput) {
   requireBrowserUser(user);
-  const targetId = z.string().max(60).parse((input as { id?: unknown })?.id);
+  const targetId = z.string().max(60).parse(input?.id);
   if (!(await changes(orm.update(mt).set({ enabled: 1, disabled_reason: null, failures: 0 }).where(and(eq(mt.id, targetId), eq(mt.user_id, user.id))))))
     throw new HttpError(404, ct("Verbindung nicht gefunden.", "Connection not found."));
   return await messengerOverview(user);
 }
 
-export async function setMessengerSettings(user: Identity, input: unknown) {
+const settingsInput = z.object({ preview: z.boolean().optional(), ops: z.boolean().optional() });
+export async function setMessengerSettings(user: Identity, input: Parameters<typeof settingsInput.parse>[0]) {
   requireBrowserUser(user);
-  const b = z.object({ preview: z.boolean().optional(), ops: z.boolean().optional() }).parse(input);
+  const b = settingsInput.parse(input);
   const current = await personalSettings(user.id);
   await orm
     .insert(messengerSettingsTable)
@@ -506,7 +510,7 @@ export async function setMessengerSettings(user: Identity, input: unknown) {
 /* ---------- Messages ---------- */
 
 // i18n-table: 1 – short names of the kinds in a message's title
-const kindTitles: Record<NotificationKind, [string, string]> = {
+const kindTitles = {
   mention: ["Erwähnung", "Mention"],
   share: ["Geteilt", "Shared"],
   share_request: ["Zugangsanfrage", "Access request"],
@@ -527,7 +531,8 @@ const kindTitles: Record<NotificationKind, [string, string]> = {
   content_report: ["Meldung", "Report"],
   chat: ["Chat", "Chat"],
   meeting: ["Meeting", "Meeting"],
-};
+} satisfies Record<NotificationKind, [string, string]>;
+const hasKindTitle = (kind: string): kind is NotificationKind => kind in kindTitles;
 const excerpt = (text: string, max = 280) => {
   const flat = text.replace(/\s+/g, " ").trim();
   return flat.length > max ? `${flat.slice(0, max - 1).trimEnd()}…` : flat;
@@ -543,13 +548,13 @@ export async function notificationMessage(
   const say = translate(locale);
   const url = `${appUrl()}${notificationUrl(notification)}`;
   const open = say("In K-Note öffnen", "Open in K-Note");
-  const kind = (notification.kind || "comment") as NotificationKind;
+  const kind = notification.kind || "comment";
   const urgent = kind === "security" || kind === "incident";
   if (!options.preview || options.encrypted || !notification.body)
     return { title: await instanceName(), text: say("Neue Benachrichtigung in K-Note", "New notification in K-Note"), url, open, urgent };
   // A task due today is no reminder (#1040): its own kind "task_due" now,
   // "reminder" with the subtype before.
-  const label = notification.subtype === "task_due" ? say("Heute fällig", "Due today") : kindTitles[kind] ? say(...kindTitles[kind]) : "";
+  const label = notification.subtype === "task_due" ? say("Heute fällig", "Due today") : hasKindTitle(kind) ? say(...kindTitles[kind]) : "";
   return { title: label ? `${await instanceName()} · ${label}` : (await instanceName()), text: excerpt(localizedMessage(notification.body, locale)), url, open, urgent };
 }
 
@@ -586,9 +591,9 @@ async function deliverTo(t: TargetRow, bot: Bot | null, message: MessengerMessag
 }
 
 // A test from the settings, right away: the outcome is the answer.
-export async function testMessenger(user: Identity, input: unknown, now = Date.now()) {
+export async function testMessenger(user: Identity, input: TargetInput, now = Date.now()) {
   requireBrowserUser(user);
-  const targetId = z.string().max(60).parse((input as { id?: unknown })?.id);
+  const targetId = z.string().max(60).parse(input?.id);
   const target = await ownTarget(targetId, user.id);
   if (!target) throw new HttpError(404, ct("Verbindung nicht gefunden.", "Connection not found."));
   const config = await messengerConfig();
@@ -627,7 +632,7 @@ type Job = TargetRow & {
   n_link: string | null;
   n_read_at: string | null;
   n_exists: number | null;
-  disabled_user: number;
+  disabled_user: number | null;
 };
 
 // Why a target was turned off, as the inbox notification says it.
@@ -669,7 +674,8 @@ async function handle(job: Job, bot: Bot | null, services: Record<MessengerServi
     if (!job.n_exists || job.n_read_at) return await drop();
     // The whole page row goes to pageRole and isEncryptedPage: raw, so no column is left out.
     const page = job.n_page_id ? (await one<Page>("SELECT * FROM pages WHERE id=?", job.n_page_id)) : undefined;
-    if (job.n_page_id && (!page || page.deleted_at || !(await pageRole({ id: job.user_id } as Identity, page)))) return await drop();
+    const recipient: Identity = { id: job.user_id, disabled: job.disabled_user ?? 0, groups: [], isAdmin: false, name: "", email: "", created_at: "" };
+    if (job.n_page_id && (!page || page.deleted_at || !(await pageRole(recipient, page)))) return await drop();
     if (job.n_row_id && !(await orm.select({ one: q`1` }).from(rowsTable).where(and(eq(rowsTable.id, job.n_row_id), eq(rowsTable.page_id, job.n_page_id!))).limit(1)).length)
       return await drop();
     message = await notificationMessage(
@@ -723,7 +729,7 @@ export async function flushMessengerQueue(now = Date.now()) {
   if (await workersPaused()) return;
   await orm.delete(dl).where(lt(dl.created_at, now - 7 * DAY));
   const n = notificationsTable;
-  const jobs = (await orm
+  const jobs = await orm
     .select({
       ...TARGET_ROW,
       delivery_id: dl.id,
@@ -749,7 +755,7 @@ export async function flushMessengerQueue(now = Date.now()) {
     .leftJoin(n, eq(n.id, dl.notification_id))
     .where(and(isNull(dl.delivered_at), lt(dl.attempts, MAX_ATTEMPTS), lte(dl.available_at, now)))
     .orderBy(dl.id)
-    .limit(100)) as Job[];
+    .limit(100);
   if (!jobs.length) return;
   const config = await messengerConfig();
   // Targets in parallel, each one's messages in order.
@@ -795,7 +801,7 @@ export async function queueOpsAlert(title: (say: (de: string, en: string) => str
   let queued = 0;
   for (const userId of await opsMessengerAdmins()) {
     const say = translate(await userLocale(userId));
-    for (const t of (await orm.select({ id: mt.id, service: mt.service }).from(mt).where(and(eq(mt.user_id, userId), eq(mt.enabled, 1)))) as { id: string; service: MessengerService }[]) {
+    for (const t of await orm.select({ id: mt.id, service: TARGET_ROW.service }).from(mt).where(and(eq(mt.user_id, userId), eq(mt.enabled, 1)))) {
       if (!services[t.service]) continue;
       await orm.insert(dl).values({
         target_id: t.id,
@@ -808,7 +814,7 @@ export async function queueOpsAlert(title: (say: (de: string, en: string) => str
       queued++;
     }
   }
-  if (queued) void dispatchMessengers();
+  if (queued) startMessengerDispatch();
   return queued;
 }
 
@@ -912,23 +918,27 @@ export async function handleTelegramUpdate(update: TelegramUpdate, bot: Bot, now
   return result;
 }
 
-async function telegramCall(bot: Bot, method: string, body: unknown, timeout = 10_000) {
+type TelegramReply = { ok?: boolean; result?: { username?: string } | TelegramUpdate[] };
+type TelegramQuery = { offset?: number; timeout?: number; allowed_updates?: string[] };
+async function telegramCall(bot: Bot, method: "getMe" | "getUpdates", body: TelegramQuery, timeout = 10_000) {
   const response = await http()(
     { url: telegramMethodUrl(bot.apiUrl, bot.token, method), method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) },
     { allowPrivate: true, timeout },
   );
-  let data: { ok?: boolean; result?: unknown; description?: string; error_code?: number } = {};
+  let data: TelegramReply = {};
   try {
     data = JSON.parse(response.body);
   } catch {}
   return { status: response.status, data };
 }
 
+const telegramUsername = (result: TelegramReply["result"]) => Array.isArray(result) ? undefined : result?.username;
+
 // The bot's @name (getMe), remembered for the deep links.
 async function refreshBotName(bot: Bot): Promise<string | null> {
   try {
     const { status, data } = await telegramCall(bot, "getMe", {});
-    const username = status === 200 && data.ok ? (data.result as { username?: string })?.username : null;
+    const username = status === 200 && data.ok ? telegramUsername(data.result) : null;
     if (!username) return null;
     if (bot.source === "env") await setState("telegramBot", JSON.stringify({ hash: tokenHash(bot.token), username }));
     else {
@@ -964,10 +974,11 @@ export async function pollTelegram(timeout = 20, now = Date.now()) {
     throw new Error(error);
   }
   await setState("telegramPoll", JSON.stringify({ at: now, error: null }));
-  const updates = (Array.isArray(answer.data.result) ? answer.data.result : []) as TelegramUpdate[];
+  const updates = Array.isArray(answer.data.result) ? answer.data.result : [];
   const results: (LinkResult | null)[] = [];
   for (const update of updates) {
-    if (typeof update.update_id === "number") await setState("telegramOffset", String(update.update_id + 1));
+    const offsetId = update.update_id;
+    if (Number.isFinite(offsetId) || offsetId === Infinity || offsetId === -Infinity) await setState("telegramOffset", String(offsetId + 1));
     results.push(await handleTelegramUpdate(update, bot, Date.now()));
   }
   return results;
@@ -1011,7 +1022,7 @@ const hostEntry = z
   .toLowerCase()
   .regex(/^(\*\.)?[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)*$|^\[?[0-9a-f:.]+\]?$/);
 const adminInput = z.object({
-  services: z.object(Object.fromEntries(messengerServices.map((s) => [s, z.boolean().optional()])) as Record<MessengerService, z.ZodOptional<z.ZodBoolean>>).optional(),
+  services: z.object(byService(() => z.boolean().optional())).optional(),
   allowedHosts: z.array(hostEntry).max(50).optional(),
 });
 
@@ -1030,20 +1041,11 @@ export async function messengerAdminStatus(): Promise<MessengerAdminStatus> {
   try {
     poll = JSON.parse(await state("telegramPoll") || "null");
   } catch {}
-  const counts = (await orm.select({ service: mt.service, enabled: mt.enabled, n: countRows() }).from(mt).groupBy(mt.service, mt.enabled)) as {
-    service: MessengerService;
-    enabled: number;
-    n: number;
-  }[];
-  const targets = Object.fromEntries(
-    messengerServices.map((s) => [
-      s,
-      {
-        active: counts.find((c) => c.service === s && c.enabled)?.n ?? 0,
-        disabled: counts.find((c) => c.service === s && !c.enabled)?.n ?? 0,
-      },
-    ]),
-  ) as MessengerAdminStatus["targets"];
+  const counts = await orm.select({ service: mt.service, enabled: mt.enabled, n: countRows() }).from(mt).groupBy(mt.service, mt.enabled);
+  const targets = byService((s) => ({
+    active: counts.find((c) => c.service === s && c.enabled)?.n ?? 0,
+    disabled: counts.find((c) => c.service === s && !c.enabled)?.n ?? 0,
+  }));
   const count = async (where: ReturnType<typeof and>) => Number((await orm.select({ n: countRows() }).from(dl).where(where))[0]?.n || 0);
   const now = Date.now();
   return {
@@ -1077,7 +1079,7 @@ export async function messengerAdminStatus(): Promise<MessengerAdminStatus> {
   };
 }
 
-export async function saveMessengerAdmin(actor: Identity, input: unknown) {
+export async function saveMessengerAdmin(actor: Identity, input: Parameters<typeof adminInput.parse>[0]) {
   const b = adminInput.parse(input);
   const stored = await readStored();
   const next: StoredConfig = { ...stored };
@@ -1097,7 +1099,7 @@ const botInput = z.object({
 
 // Sets or changes the instance's bot: the token is checked with getMe
 // before it is stored (sealed). An empty token keeps the stored one.
-export async function saveMessengerBot(actor: Identity, input: unknown) {
+export async function saveMessengerBot(actor: Identity, input: Parameters<typeof botInput.parse>[0]) {
   const b = botInput.parse(input);
   const stored = await readStored();
   const current = (await messengerConfig()).bot;
@@ -1124,7 +1126,7 @@ export async function saveMessengerBot(actor: Identity, input: unknown) {
     throw new HttpError(502, ct(`Die Telegram-API unter ${hostOf(apiUrl)} ist nicht erreichbar.`, `The Telegram API at ${hostOf(apiUrl)} is not reachable.`), { service: "telegram", host: apiUrl });
   }
   if (me.status === 401 || me.status === 404) throw new HttpError(400, ct("Telegram lehnt den Bot-Token ab.", "Telegram refuses the bot token."));
-  const username = me.status === 200 && me.data.ok ? (me.data.result as { username?: string })?.username : undefined;
+  const username = me.status === 200 && me.data.ok ? telegramUsername(me.data.result) : undefined;
   if (!username) throw new HttpError(502, ct(`Die Telegram-API antwortet unerwartet (HTTP ${me.status}).`, `The Telegram API answers unexpectedly (HTTP ${me.status}).`), { service: "telegram", host: apiUrl });
   await writeStored({ ...stored, bot: { token: sealSecret(token, "messenger-bot"), apiUrl, username } });
   await setState("telegramOffset", null);
@@ -1148,23 +1150,27 @@ export async function removeMessengerBot(actor: Identity) {
 
 /* ---------- Worker ---------- */
 
-export function dispatchMessengers() {
+function startMessengerDispatch() {
   runtime.flowplanMessengerRun ??= flushMessengerQueue()
     .catch((error) => console.error("Chat-App-Versand fehlgeschlagen", error))
     .finally(() => {
       runtime.flowplanMessengerRun = undefined;
     });
-  return runtime.flowplanMessengerRun;
+}
+
+export function dispatchMessengers() {
+  startMessengerDispatch();
+  return runtime.flowplanMessengerRun!;
 }
 
 export function startMessengerWorker() {
   if (runtime.flowplanMessengerTimer) return;
   runtime.flowplanMessengerTimer = setInterval(() => {
-    void dispatchMessengers();
+    startMessengerDispatch();
     // A code may have been made by another process (several replicas):
     // the long poll runs on the leader only (pollTelegramLinks).
     ensureTelegramPolling();
   }, 15_000);
   runtime.flowplanMessengerTimer.unref?.();
-  void dispatchMessengers();
+  startMessengerDispatch();
 }

@@ -4,6 +4,7 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { randomUUID } from "node:crypto";
+import { createdResult } from "./helpers/created-result";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-limits-"));
 const { run } = await import("../modules/platform/db");
 const { saveInstanceSettings, instanceSettings } = await import("../modules/instance/instance-settings");
@@ -13,13 +14,13 @@ const limits = await import("../modules/admin/user-limits");
 const person = async (isAdmin = false) => {
   const id = randomUUID();
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", id, `test:${id}`, "Test", `${id}@example.test`);
-  return { id, name: "Test", email: `${id}@example.test`, groups: [], isAdmin } as never as Parameters<typeof command>[0];
+  return { id, name: "Test", email: `${id}@example.test`, groups: [], isAdmin, disabled: 0, created_at: "" } satisfies Parameters<typeof command>[0];
 };
 let pageId = "";
 const file = async (userId: string, size: number) => {
   if (!pageId) {
     const owner = await person(true);
-    const ws = ((await command(owner, { action: "workspace.create", name: "Dateien" })) as { id: string }).id;
+    const ws = createdResult(await command(owner, { action: "workspace.create", name: "Dateien" })).id;
     pageId = randomUUID();
     await run("INSERT INTO pages(id,workspace_id,title) VALUES(?,?,'Dateien')", pageId, ws);
   }
@@ -28,7 +29,7 @@ const file = async (userId: string, size: number) => {
 
 // The storage, workspace and upload limits only (the transcription limits of
 // #817 are tested in tests/transcription-quota.test.ts).
-const three = <T extends Record<string, unknown>>(v: T) => ({ storageMb: v.storageMb, workspaces: v.workspaces, uploadMb: v.uploadMb });
+const three = <T>(v: { storageMb: T; workspaces: T; uploadMb: T }) => ({ storageMb: v.storageMb, workspaces: v.workspaces, uploadMb: v.uploadMb });
 
 test("own limits win over the defaults; empty means the default, 0 unlimited", async () => {
   const user = await person();
@@ -78,7 +79,7 @@ test("only admins change limits", async () => {
 test("the administration sees every workspace a person belongs to and the own ones", async () => {
   const owner = await person();
   const guest = await person();
-  const ws = ((await command(owner, { action: "workspace.create", name: "Gemeinsam" })) as { id: string }).id;
+  const ws = createdResult(await command(owner, { action: "workspace.create", name: "Gemeinsam" })).id;
   await run("INSERT INTO members(workspace_id,user_id,role) VALUES(?,?,'editor')", ws, guest.id);
   const usage = await limits.usersUsage();
   const of = (id: string) => usage.find((u) => u.id === id)!;
@@ -90,10 +91,9 @@ test("the administration sees every workspace a person belongs to and the own on
 
 test("Speicher & KI: the bootstrap's limits for members and administrators, files per workspace", async () => {
   const { bootstrap } = await import("../modules/api/api");
-  type Mine = { storageMb: number; uploadMb: number; admin?: boolean; usedBytes: number; byWorkspace: { name: string; bytes: number }[] };
   const user = await person();
-  const one = ((await command(user, { action: "workspace.create", name: "Eins" })) as { id: string }).id;
-  const two = ((await command(user, { action: "workspace.create", name: "Zwei" })) as { id: string }).id;
+  const one = createdResult(await command(user, { action: "workspace.create", name: "Eins" })).id;
+  const two = createdResult(await command(user, { action: "workspace.create", name: "Zwei" })).id;
   const pageIn = async (ws: string) => {
     const id = randomUUID();
     await run("INSERT INTO pages(id,workspace_id,title) VALUES(?,?,'P')", id, ws);
@@ -101,20 +101,20 @@ test("Speicher & KI: the bootstrap's limits for members and administrators, file
   };
   const add = async (page: string, size: number) => run("INSERT INTO files(id,page_id,name,mime,size,created_by) VALUES(?,?,'f','text/plain',?,?)", randomUUID(), page, size, user.id);
   await add(await pageIn(one), 1000);
-  let mine = ((await bootstrap(user, one)) as unknown as { myLimits: Mine }).myLimits;
+  let mine = (await bootstrap(user, one)).myLimits;
   // Files in one workspace only: no list.
   assert.deepEqual(mine.byWorkspace, []);
   await add(await pageIn(two), 3000);
   // A workspace the person is not a member of stays out of the list.
   await file(user.id, 500);
-  mine = ((await bootstrap(user, one)) as unknown as { myLimits: Mine }).myLimits;
+  mine = (await bootstrap(user, one)).myLimits;
   assert.deepEqual(mine.byWorkspace.map((w) => [w.name, w.bytes]), [["Zwei", 3000], ["Eins", 1000]]);
-  assert.equal(mine.admin, undefined);
+  assert.equal("admin" in mine ? mine.admin : undefined, undefined);
   // Administrators: no limits, the instance's largest upload.
   const admin = await person(true);
   await command(admin, { action: "workspace.create", name: "Admin" });
-  const theirs = ((await bootstrap(admin)) as unknown as { myLimits: Mine }).myLimits;
-  assert.equal(theirs.admin, true);
+  const theirs = (await bootstrap(admin)).myLimits;
+  assert.equal("admin" in theirs && theirs.admin, true);
   assert.equal(theirs.storageMb, 0);
   assert.equal(theirs.uploadMb, (await instanceSettings()).maxUploadMb);
 });

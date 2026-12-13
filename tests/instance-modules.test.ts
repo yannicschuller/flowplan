@@ -3,6 +3,8 @@
 // switches (#378); the server refuses their commands, routes and MCP tools,
 // their background work skips, and what exists is kept – read-only – and
 // back as it was once they are on again.
+import { z } from "zod";
+import { mcpResult, toolList, toolResult } from "./helpers/mcp-response";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createHash, randomBytes } from "node:crypto";
@@ -10,6 +12,7 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Identity } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-instance-modules-"));
 process.env.APP_URL = "https://flowplan.example.test";
@@ -45,24 +48,25 @@ async function account(name: string, admin = false) {
   const token = randomBytes(16).toString("hex");
   await run("INSERT INTO sessions(token,user_id,groups_json,expires) VALUES(?,?,?,?)", createHash("sha256").update(token).digest("hex"), uid, "[]", Date.now() + 3600_000);
   const identity = (await identityFromToken(token))!;
-  return { ...identity, isAdmin: admin } as Identity;
+  return { ...identity, isAdmin: admin };
 }
-const status = async (fn: () => Promise<unknown>) => {
+const status = async <Result>(fn: () => Promise<Result>) => {
   try {
     await fn();
     return 200;
   } catch (error) {
     if (error instanceof HttpError) return error.status;
-    if ((error as Error).name === "ZodError") return 400;
+    if (error instanceof Error && error.name === "ZodError") return 400;
     throw error;
   }
 };
-const message = async (fn: () => Promise<unknown>) => {
+const message = async <Result>(fn: () => Promise<Result>) => {
   try {
     await fn();
     return "";
   } catch (error) {
-    return (error as Error).message;
+    if (!(error instanceof Error)) throw error;
+    return error.message;
   }
 };
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -73,7 +77,7 @@ const wid = await createWorkspace(anna.id, "Instanz");
 // Chat is off until a workspace switches it on (#951): on here.
 await run("UPDATE workspaces SET modules_on=? WHERE id=?", JSON.stringify(["chat"]), wid);
 const space = (await bootstrap(anna, wid)).spaces[0].id;
-const act = async (body: Record<string, unknown>): Promise<any> => await command(anna, body);
+const act = async <Input extends { action: string }>(body: Input): Promise<any> => await command(anna, body);
 const setOff = async (off: string[]) => await command(admin, { action: "admin.settings", settings: { modulesOff: off } });
 
 test("stored strictly, read leniently, audited per change, admins only", async () => {
@@ -118,7 +122,7 @@ test("the person's switches and the instance's: effective = on for the instance 
   client.setFeatureModulesOff([]);
   assert.deepEqual(client.hiddenModules(), []);
   // The answer of profile.modules carries `off` as well.
-  const saved = (await act({ action: "profile.modules", hidden: null })) as { modules: unknown };
+  const saved = z.object({ modules: z.json() }).parse(await act({ action: "profile.modules", hidden: null }));
   assert.deepEqual(saved.modules, { hidden: [], own: false, standard: [], off: ["workflows"] });
   await saveInstanceSettings({ modulesOff: [] });
   assert.deepEqual((await bootstrap(anna, wid)).modules, { hidden: [], own: false, standard: [] });
@@ -141,7 +145,7 @@ test("nothing new of a switched-off kind; their commands answer 403 with a clear
 });
 
 test("database views: no new view of a switched-off type, the existing ones stay", async () => {
-  const pageId = (await act({ action: "page.create", workspaceId: wid, spaceId: space, kind: "database", title: "Aufgaben" })).id as string;
+  const pageId = createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: space, kind: "database", title: "Aufgaben" })).id;
   const d = await database(pageId);
   const gallery = { ...d.views[0], id: id(), name: "Galerie", type: "gallery" };
   await act({ action: "database.update", pageId, version: d.version, fields: d.fields, views: [...d.views, gallery] });
@@ -162,7 +166,7 @@ test("database views: no new view of a switched-off type, the existing ones stay
 });
 
 test("existing pages of a switched-off kind are kept read-only and come back as they were", async () => {
-  const board = (await act({ action: "page.create", workspaceId: wid, spaceId: space, kind: "whiteboard", title: "Tafel" })).id as string;
+  const board = createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: space, kind: "whiteboard", title: "Tafel" })).id;
   await pageData(anna, board);
   const before = await one<{ state: unknown }>("SELECT state FROM whiteboards WHERE page_id=?", board);
   await saveInstanceSettings({ modulesOff: ["whiteboards"] });
@@ -185,7 +189,7 @@ test("existing pages of a switched-off kind are kept read-only and come back as 
 });
 
 test("workflows off: no events recorded, no schedules, no hook, the queue waits and resumes", async () => {
-  const db = (await act({ action: "page.create", workspaceId: wid, spaceId: space, kind: "database", title: "Effekte" })).id as string;
+  const db = createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: space, kind: "database", title: "Effekte" })).id;
   const graph = {
     nodes: [
       { id: "n_trig00", type: "trigger.manual", label: "Start", config: { inputs: [{ name: "i", type: "text" }] } },
@@ -193,7 +197,7 @@ test("workflows off: no events recorded, no schedules, no hook, the queue waits 
     ],
     edges: [{ id: "e_1", from: { node: "n_trig00", port: "out" }, to: { node: "n_make00", port: "in" } }],
   };
-  const wf = (await act({ action: "page.create", workspaceId: wid, spaceId: space, kind: "workflow", title: "Effekte" })).id as string;
+  const wf = createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: space, kind: "workflow", title: "Effekte" })).id;
   await act({ action: "workflow.draft", pageId: wf, graph });
   assert.equal((await act({ action: "workflow.activate", pageId: wf })).ok, true);
   const event = (i: string) => ({ workspaceId: wid, scopeId: wf, actorId: anna.id, payload: { workflow: wf, node: "n_trig00", inputs: { i }, source: "api" }, checked: true });
@@ -208,7 +212,7 @@ test("workflows off: no events recorded, no schedules, no hook, the queue waits 
   });
   assert.equal((await all("SELECT 1 FROM workflow_events")).length, 1);
   assert.ok(await workflowSchedulesPaused());
-  assert.equal(await status(() => receiveWorkflowHook({ token: "x".repeat(40), headers: new Headers(), body: Buffer.from(""), query: new URLSearchParams() } as never)), 403);
+  assert.equal(await status(() => receiveWorkflowHook({ token: "x".repeat(40), headers: new Headers(), body: Buffer.from(""), query: new URLSearchParams() })), 403);
   // … and the queue does not take what waits.
   startWorkflowWorker();
   try {
@@ -263,10 +267,10 @@ test("capture (mobile, widget, desktop) into a journal day is refused while the 
   const { saveCapture } = await import("../modules/mobile/mobile-capture");
   const { widgetAction } = await import("../modules/mobile/mobile-widget-actions");
   const { desktopCaptureSave } = await import("../modules/capture/desktop-capture");
-  const journal = (await act({ action: "page.create", workspaceId: wid, spaceId: space, kind: "journal", title: "Tagebuch" })).id as string;
+  const journal = createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: space, kind: "journal", title: "Tagebuch" })).id;
   const today = new Date().toISOString().slice(0, 10);
-  const { dayId } = (await act({ action: "journal.roll", pageId: journal, date: today, write: true })) as { dayId: string };
-  const device = { ...anna, apiScope: "read" } as Identity;
+  const { dayId } = z.object({ dayId: z.string() }).parse(await act({ action: "journal.roll", pageId: journal, date: today, write: true }));
+  const device: Identity = { ...anna, apiScope: "read" };
   // On: capture into the day works.
   assert.equal(await status(() => saveCapture(device, { targetId: dayId, place: "append", text: "ON-MOBILE" })), 200);
   await saveInstanceSettings({ modulesOff: ["journal"] });
@@ -280,16 +284,16 @@ test("capture (mobile, widget, desktop) into a journal day is refused while the 
 });
 
 test("MCP: tools of a switched-off feature are left out and refused", async () => {
-  const token = { ...anna, apiScope: "read" } as Identity;
-  const names = async () => ((await handleMcpMessage(token, { jsonrpc: "2.0", id: 1, method: "tools/list" })) as unknown as { result: { tools: { name: string }[] } }).result.tools.map((t) => t.name);
+  const token: Identity = { ...anna, apiScope: "read" };
+  const names = async () => mcpResult(await handleMcpMessage(token, { jsonrpc: "2.0", id: 1, method: "tools/list" }), 1, toolList).tools.map((t) => t.name);
   assert.ok((await names()).includes("list_workflows"));
   await saveInstanceSettings({ modulesOff: ["workflows", "flashcards"] });
   const listed = await names();
   assert.ok(!listed.includes("list_workflows") && !listed.includes("study_decks"));
   assert.ok(listed.includes("list_pages"));
-  const call = (await handleMcpMessage(token, { jsonrpc: "2.0", id: 2, method: "tools/call", params: { name: "list_workflows", arguments: { workspaceId: wid } } })) as unknown as { result: { isError?: boolean; content: { text: string }[] } };
-  assert.equal(call.result.isError, true);
-  assert.match(call.result.content[0].text, /Workflows/);
+  const call = mcpResult(await handleMcpMessage(token, { jsonrpc: "2.0", id: 2, method: "tools/call", params: { name: "list_workflows", arguments: { workspaceId: wid } } }), 2, toolResult);
+  assert.equal(call.isError, true);
+  assert.match(call.content[0].text, /Workflows/);
   await saveInstanceSettings({ modulesOff: [] });
 });
 

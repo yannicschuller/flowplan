@@ -5,12 +5,16 @@
 // and three or four on wide screens; each column stacks upward, so short
 // widgets next to a tall one leave no gap (#218, modules/home/ui/use-masonry.ts). Editing loads on demand
 // (modules/home/ui/home-editor.tsx).
+import { useLiveRef } from "@/modules/ui/ui/use-live-ref";
+import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
+import { useSubscription } from "@/modules/ui/ui/effects";
+import { useInterval } from "@/modules/ui/ui/browser-effects";
 import dynamic from "@/modules/ui/ui/lazy-view";
 import { ViewBoundary, loadView } from "@/modules/ui/ui/view-fallback";
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useMemo, useRef, useState, type ReactNode } from "react";
 import { SlidersHorizontal } from "@phosphor-icons/react";
 import { useLocale, useT } from "@/modules/i18n/ui/i18n";
-import { api } from "@/modules/ui/ui/ui";
+import { api, reportError } from "@/modules/ui/ui/ui";
 import type { Bootstrap, Page, PageKind } from "@/modules/shared/types";
 import type { PageLocation } from "@/modules/ui/page-location";
 import type { HomeState } from "@/modules/home/home-layout";
@@ -35,14 +39,24 @@ export type HomeProps = {
   addPage: (kind?: PageKind) => void;
   openCapture: () => void;
   go: (screen: "inbox" | "tasks") => void;
-  mutate: (body: Record<string, unknown>) => Promise<unknown>;
+  mutate: HomeEnv["mutate"];
   notify: (message: string) => void;
-  notifyError: (error: unknown) => void;
+  notifyError: HomeEnv["notifyError"];
   onHome: (home: HomeState) => void;
   footnote?: ReactNode;
 };
 
 export default function HomeScreen(props: HomeProps) {
+  const scope = JSON.stringify([props.boot.user.id, props.boot.workspace.id]);
+  const current = useLiveRef(scope);
+  const { onHome } = props;
+  const update = useCallback((home: HomeState) => {
+    if (current.current === null || current.current === scope) onHome(home);
+  }, [current, scope, onHome]);
+  return <WorkspaceHome key={scope} {...props} onHome={update} />;
+}
+
+function WorkspaceHome(props: HomeProps) {
   const { boot, clock, notifyError } = props;
   const t = useT();
   const locale = useLocale();
@@ -64,61 +78,50 @@ export default function HomeScreen(props: HomeProps) {
   );
   const request = JSON.stringify(serverWidgets.map((w) => ({ id: w.id, kind: w.kind, config: w.config })));
   const lastLoad = useRef(0);
-  useEffect(() => {
-    const widgets = JSON.parse(request) as { id: string }[];
-    if (!widgets.length) return;
-    let current = true;
-    // While editing, settings change quickly: wait a moment.
-    const timer = setTimeout(
-      () => {
-        lastLoad.current = Date.now();
-        api<{ widgets: WidgetResult[] }>("/api/home/data", { workspaceId, today, zone: localZone(), widgets })
-          .then((result) => {
-            if (!current) return;
-            setData((prior) => {
-              const next = { ...prior };
-              for (const w of result.widgets) next[w.id] = w;
-              return next;
-            });
-          })
-          .catch(() => {
-            // Offline or failed: what was shown stays.
-          });
-      },
-      editing ? 350 : 0,
-    );
-    return () => {
-      current = false;
-      clearTimeout(timer);
-    };
-  }, [request, workspaceId, today, version, editing]);
+  const load = useCallback(async (signal: AbortSignal) => {
+    if (request === "[]") return [];
+    lastLoad.current = Date.now();
+    const widgets: { id: string; kind: string; config: object }[] = JSON.parse(request);
+    const result = await api<{ widgets: WidgetResult[] }>("/api/home/data", { workspaceId, today, zone: localZone(), widgets }, {}, signal);
+    return result.widgets;
+  }, [request, workspaceId, today]);
+  useAbortableTask(load, {
+    delay: editing ? 350 : 0,
+    reload: version,
+    onSuccess: (widgets) => {
+      if (!widgets.length) return;
+      setData((prior) => {
+        const next = { ...prior };
+        for (const w of widgets) next[w.id] = w;
+        return next;
+      });
+    },
+    onError: (error) => reportError(error, { background: true }),
+  });
   const reload = useCallback(() => setVersion((v) => v + 1), []);
   // Back on the start page or the tab: fresh data, at most every 20 s.
-  useEffect(() => {
-    if (Date.now() - lastLoad.current > 20_000) reload();
-  }, [boot, reload]);
-  useEffect(() => {
-    const visible = () => document.visibilityState === "visible" && Date.now() - lastLoad.current > 20_000 && reload();
-    document.addEventListener("visibilitychange", visible);
-    const timer = setInterval(() => document.visibilityState === "visible" && reload(), 5 * 60_000);
-    return () => {
-      document.removeEventListener("visibilitychange", visible);
-      clearInterval(timer);
+  useSubscription(() => {
+    const refreshIfStale = () => {
+      if (Date.now() - lastLoad.current > 20_000) reload();
     };
-  }, [reload]);
+    if (boot.home) refreshIfStale();
+    const onVisible = () => {
+      if (document.visibilityState === "visible") refreshIfStale();
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => document.removeEventListener("visibilitychange", onVisible);
+  }, [boot, reload]);
+  useInterval(() => {
+    if (document.visibilityState === "visible") reload();
+  }, 5 * 60_000);
 
-  const action = useCallback(
-    async (body: Record<string, unknown>) => {
-      try {
-        await api("/api/home/action", body);
-        reload();
-        return true;
-      } catch (e) {
-        notifyError(e);
-        return false;
-      }
+  const action = useCallback<HomeEnv["action"]>(
+    async (body) => {
+      await api("/api/home/action", body);
+      reload();
+      return true;
     },
-    [reload, notifyError],
+    [reload],
   );
   const { onHome } = props;
   const saveNote = useCallback(
@@ -134,14 +137,22 @@ export default function HomeScreen(props: HomeProps) {
     [workspaceId, boot.home, onHome, notifyError],
   );
 
-  const saveConfig = useCallback(
-    (widgetId: string, config: Record<string, unknown>) => {
+  const saveConfig = useCallback<HomeEnv["saveConfig"]>(
+    (widgetId, config) => {
       api("/api/command", { action: "home.config", workspaceId, widgetId, config }).catch(notifyError);
       // In the layout right away: the widget's data follows its settings.
       if (boot.home)
         onHome({
           ...boot.home,
-          layout: { ...boot.home.layout, widgets: boot.home.layout.widgets.map((w) => (w.id === widgetId ? ({ ...w, config: { ...w.config, ...config } } as typeof w) : w)) },
+          layout: {
+            ...boot.home.layout,
+            widgets: boot.home.layout.widgets.map((w) => {
+              if (w.id !== widgetId) return w;
+              if (w.kind === "tasks" && "mine" in config) return { ...w, config: { ...w.config, mine: config.mine } };
+              if (w.kind === "myActivity" && "period" in config) return { ...w, config: { ...w.config, period: config.period } };
+              return w;
+            }),
+          },
         });
     },
     [workspaceId, boot.home, onHome, notifyError],
@@ -153,18 +164,11 @@ export default function HomeScreen(props: HomeProps) {
     setDraft(structuredClone(saved));
     setEditing(true);
   }, [saved]);
-  const lastSignal = useRef(props.customize);
-  useEffect(() => {
-    if (props.customize === lastSignal.current) return;
-    lastSignal.current = props.customize;
+  const [lastSignal, setLastSignal] = useState(props.customize);
+  if (props.customize !== lastSignal) {
+    setLastSignal(props.customize);
     start();
-  }, [props.customize, start]);
-  // Another workspace: leave the editor.
-  useEffect(() => {
-    setEditing(false);
-    setDraft(null);
-    setData({});
-  }, [workspaceId]);
+  }
   const customizeButton = useRef<HTMLButtonElement>(null);
   // Short widgets next to a tall one fill the gap below them (#218).
   const gridRef = useMasonry();
@@ -238,7 +242,7 @@ export default function HomeScreen(props: HomeProps) {
                 </div>
               )}
               {!hasGreeting && <h1 className="sr-only">{t("Startseite", "Home")}</h1>}
-              <div className="home-grid-wrap [container-type:inline-size]">
+              <div className="home-grid-wrap @container">
                 <div className="home-grid" ref={gridRef}>
                   {layout.widgets
                     // Widgets of a switched-off feature (#378) wait in the

@@ -30,10 +30,9 @@
 //
 // Start and stop go into the audit log ("calls.pageShare").
 export type { PageShareView } from "@/modules/document-model/call-view";
-import { randomBytes } from "node:crypto";
 import { z } from "zod";
 import { HttpError } from "@/modules/platform/http-error";
-import { and, desc, eq, getTableColumns, isNotNull, isNull, ne, notInArray, or, sql } from "drizzle-orm";
+import { and, desc, eq, isNotNull, isNull, ne, notInArray, or, sql } from "drizzle-orm";
 import { audit, id as newId } from "@/modules/platform/db";
 import { orm } from "@/modules/platform/orm";
 import { callPageSharesTable } from "@/modules/platform/db-schema/call-page-shares";
@@ -41,7 +40,6 @@ import { callsTable } from "@/modules/platform/db-schema/calls";
 import { pagesTable } from "@/modules/platform/db-schema/pages";
 import { shareLinkPagesTable } from "@/modules/platform/db-schema/share-link-pages";
 import { shareLinksTable } from "@/modules/platform/db-schema/share-links";
-import { usersTable } from "@/modules/platform/db-schema/users";
 import type { Identity, Page } from "@/modules/shared/types";
 import { canModerate, announce, participant } from "./store";
 import { endPageShare, guestKey, secret, shareOf } from "./page-share-state";
@@ -67,7 +65,7 @@ export const GUEST_UNLOCK_SECONDS = 15 * 60;
 const LINK_MAX_MS = 24 * 3_600_000;
 
 export const pageShareInput = z.object({ page: z.uuid(), role: z.enum(PAGE_SHARE_ROLES) });
-export async function startPageShare(user: Identity, callId: string, clientId: string, body: unknown, now = Date.now()) {
+export async function startPageShare(user: Identity, callId: string, clientId: string, body: Parameters<typeof pageShareInput.parse>[0], now = Date.now()) {
   const b = pageShareInput.parse(body);
   const { row, member, right } = await participant(user, callId, clientId);
   if (right !== "speak" || !member.speaker) throw new HttpError(403, PAGE_SHARE_TEXTS.speak);
@@ -157,7 +155,7 @@ export async function guestShareUnlock(callId: string, now = Date.now()) {
 // The pages this person could share in the call: those they edit in the
 // call's workspace, matching `q` (by title), the page open beside the call
 // (`current`) first. Not encrypted, protected or workflow pages. At most 20.
-export async function shareCandidates(user: Identity, callId: string, clientId: string, q: unknown, current: unknown) {
+export async function shareCandidates(user: Identity, callId: string, clientId: string, q: string | undefined, current: string | undefined) {
   const { row } = await participant(user, callId, clientId);
   const text = z.string().trim().max(100).catch("").parse(q ?? "");
   const here = z.uuid().safeParse(current);
@@ -167,7 +165,7 @@ export async function shareCandidates(user: Identity, callId: string, clientId: 
   const roles = await workspaceRoles(user, row.workspace_id);
   const hidden = new Set([...(await encryptedPageIds(row.workspace_id)), ...(await pinJournalPageIds(row.workspace_id))]);
   const like = `%${text.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
-  const pages = (await orm
+  const pages = await orm
     .select({ id: pagesTable.id, title: pagesTable.title, kind: pagesTable.kind, icon: pagesTable.icon })
     .from(pagesTable)
     .where(
@@ -180,9 +178,9 @@ export async function shareCandidates(user: Identity, callId: string, clientId: 
       ),
     )
     .orderBy(sql`case when ${pagesTable.id} = ${here.success ? here.data : ""} then 0 else 1 end`, desc(pagesTable.updated_at))
-    .limit(200)) as { id: string; title: string; kind: string; icon: string | null }[];
+    .limit(200);
   return pages
     .filter((p) => !hidden.has(p.id) && ["owner", "editor"].includes(roles.roles.get(p.id) ?? ""))
     .slice(0, 20)
-    .map((p) => ({ id: p.id, title: p.title || "", kind: p.kind, icon: p.icon, current: here.success && p.id === here.data }));
+    .map((p) => ({ id: p.id, title: p.title || "", kind: p.kind ?? "document", icon: p.icon, current: here.success && p.id === here.data }));
 }

@@ -7,7 +7,9 @@
 // midpoint; moving both fingers pans. The pen is left alone: touches while
 // it writes are the palm (modules/notebooks/stylus.ts), and the Apple Pencil never starts
 // a pinch.
-import { useCallback, useEffect, useLayoutEffect, useRef, type RefObject } from "react";
+import { useCallback, useRef, type RefObject } from "react";
+import { useLiveRef } from "@/modules/ui/ui/use-live-ref";
+import { useLayoutSync, useSubscription } from "@/modules/ui/ui/effects";
 import {
   anchorIndex,
   anchorScroll,
@@ -22,7 +24,7 @@ import {
   type XY,
   type ZoomLimits,
 } from "@/modules/shared/pinch-zoom";
-import { palmLikely } from "@/modules/notebooks/stylus";
+import { palmLikely, stylusTouch } from "@/modules/notebooks/stylus";
 
 type Pinch = {
   kind: "touch" | "wheel" | "gesture";
@@ -62,21 +64,18 @@ export function usePinchZoom({
 }) {
   const pinch = useRef<Pinch | null>(null);
   // A gesture that ended, waiting for the layout at its zoom.
-  const settle = useRef<{ sheet: HTMLElement | null; fraction: XY; to: XY } | null>(null);
-  const zoomRef = useRef(zoom);
-  zoomRef.current = zoom;
-  const limitsRef = useRef(limits);
-  limitsRef.current = limits;
-  const setZoomRef = useRef(setZoom);
-  setZoomRef.current = setZoom;
+  const settle = useRef<{ zoom: number; sheet: HTMLElement | null; fraction: XY; to: XY } | null>(null);
+  const live = useLiveRef({ zoom, limits, setZoom });
+  const transformed = useRef<HTMLElement | null>(null);
 
   const clear = useCallback(() => {
-    const el = content.current;
+    const el = transformed.current;
+    transformed.current = null;
     if (!el) return;
-    el.style.transform = "";
-    el.style.transformOrigin = "";
-    el.style.willChange = "";
-  }, [content]);
+    el.style.removeProperty("transform");
+    el.style.removeProperty("transform-origin");
+    el.style.removeProperty("will-change");
+  }, []);
   // Puts the anchored point of the sheet back under the fingers.
   const anchor = useCallback(() => {
     const target = settle.current;
@@ -85,19 +84,19 @@ export function usePinchZoom({
     const box = scroller.current;
     if (!target?.sheet || !box || !target.sheet.isConnected) return;
     const d = anchorScroll(target.sheet.getBoundingClientRect(), target.fraction, target.to);
-    box.scrollBy({ left: d.x, top: d.y, behavior: "instant" as ScrollBehavior });
+    box.scrollBy({ left: d.x, top: d.y, behavior: "instant" });
   }, [clear, scroller]);
   // The new layout is in place: scroll it under the fingers, before paint.
-  useLayoutEffect(() => {
-    if (settle.current) anchor();
+  useLayoutSync(() => {
+    if (settle.current && settle.current.zoom !== zoom) anchor();
   }, [zoom, anchor]);
 
-  useEffect(() => {
+  useSubscription(() => {
     const box = scroller.current;
-    if (!box) return;
+    if (!box) return () => {};
     const begin = (kind: Pinch["kind"], at: XY): Pinch | null => {
       const el = content.current;
-      if (!el) return null;
+      if (!el || !live.current) return null;
       const rect = el.getBoundingClientRect();
       const sheets = [...el.querySelectorAll<HTMLElement>(sheetSelector)];
       const index = anchorIndex(
@@ -105,11 +104,12 @@ export function usePinchZoom({
         at,
       );
       const sheet = index >= 0 ? sheets[index] : null;
-      el.style.transformOrigin = "0 0";
-      el.style.willChange = "transform";
+      transformed.current = el;
+      el.style.setProperty("transform-origin", "0 0");
+      el.style.setProperty("will-change", "transform");
       return {
         kind,
-        zoom: zoomRef.current,
+        zoom: live.current.zoom,
         k: 1,
         local: { x: at.x - rect.left, y: at.y - rect.top },
         origin: { x: rect.left, y: rect.top },
@@ -121,36 +121,35 @@ export function usePinchZoom({
     };
     const update = (g: Pinch, to: XY, factor: number) => {
       const el = content.current;
-      if (!el) return;
-      g.k = boundedFactor(g.zoom, factor, limitsRef.current);
+      if (!el || !live.current) return;
+      g.k = boundedFactor(g.zoom, factor, live.current.limits);
       g.to = to;
       // A scroll the browser still runs (it began before the second finger) moves the content as well.
       const origin = { x: g.origin.x - (box.scrollLeft - g.scroll.x), y: g.origin.y - (box.scrollTop - g.scroll.y) };
       const t = pinchTranslate(g.local, origin, to, g.k);
-      el.style.transform = `translate(${t.x}px, ${t.y}px) scale(${g.k})`;
+      el.style.setProperty("transform", `translate(${t.x}px, ${t.y}px) scale(${g.k})`);
     };
     const end = () => {
       const g = pinch.current;
       pinch.current = null;
-      if (!g) return;
-      const next = settleZoom(g.zoom * g.k, limitsRef.current);
-      settle.current = { sheet: g.sheet, fraction: g.fraction, to: g.to };
-      if (next !== zoomRef.current) setZoomRef.current(next);
+      if (!g || !live.current) return;
+      const next = settleZoom(g.zoom * g.k, live.current.limits);
+      settle.current = { zoom: live.current.zoom, sheet: g.sheet, fraction: g.fraction, to: g.to };
+      if (next !== live.current.zoom) live.current.setZoom(next);
       // Only panned: the layout stays, the scroll takes over the transform.
       else anchor();
     };
 
     // ---- Two fingers ----
     const point = (touch: Touch): XY => ({ x: touch.clientX, y: touch.clientY });
-    const stylus = (list: TouchList) => [...list].some((touch) => (touch as Touch & { touchType?: string }).touchType === "stylus");
     const find = (list: TouchList, id: number) => [...list].find((touch) => touch.identifier === id);
     // Fingers on the screen: Safari's gesture events then only get stopped.
     let touching = 0;
     const onTouchStart = (event: TouchEvent) => {
       touching = event.touches.length;
       if (pinch.current || event.touches.length !== 2) return;
-      if (stylus(event.touches) || palmLikely({ pointerType: "touch" })) return;
-      if ([...event.touches].some((touch) => (touch.target as Element | null)?.closest?.(OWN_GESTURES))) return;
+      if (stylusTouch(event) || palmLikely({ pointerType: "touch" })) return;
+      if ([...event.touches].some((touch) => touch.target instanceof Element && touch.target.closest(OWN_GESTURES))) return;
       const [a, b] = [...event.touches];
       const g = begin("touch", midpoint(point(a), point(b)));
       if (!g) return;
@@ -182,10 +181,10 @@ export function usePinchZoom({
       event.preventDefault();
       const at = { x: event.clientX, y: event.clientY };
       const g = pinch.current ?? (pinch.current = begin("wheel", at));
-      if (!g) return;
+      if (!g || !live.current) return;
       g.wheel = (g.wheel ?? 1) * wheelFactor(event.deltaY, event.deltaMode);
       // The product stays within the limits: zooming back starts at once.
-      g.wheel = boundedFactor(g.zoom, g.wheel, limitsRef.current);
+      g.wheel = boundedFactor(g.zoom, g.wheel, live.current.limits);
       update(g, at, g.wheel);
       clearTimeout(wheelTimer);
       wheelTimer = setTimeout(end, WHEEL_END_MS);
@@ -194,18 +193,16 @@ export function usePinchZoom({
     // ---- Safari: gesture events (trackpad on the Mac; on iOS the page itself
     // would zoom – the touches above do the work there). `scale` counts from
     // the start of the gesture. ----
-    type GestureEvent = UIEvent & { scale: number; clientX: number; clientY: number };
-    const onGestureStart = (event: Event) => {
+    const onGestureStart = (event: Event & { clientX?: number; clientY?: number }) => {
       event.preventDefault();
       if (pinch.current || touching) return;
-      const e = event as GestureEvent;
-      pinch.current = begin("gesture", { x: e.clientX, y: e.clientY });
+      if (event.clientX === undefined || event.clientY === undefined) return;
+      pinch.current = begin("gesture", { x: event.clientX, y: event.clientY });
     };
-    const onGestureChange = (event: Event) => {
+    const onGestureChange = (event: Event & { scale?: number }) => {
       event.preventDefault();
       const g = pinch.current;
-      const e = event as GestureEvent;
-      if (g?.kind === "gesture") update(g, g.to, e.scale || 1);
+      if (g?.kind === "gesture") update(g, g.to, event.scale || 1);
     };
     const onGestureEnd = (event: Event) => {
       event.preventDefault();
@@ -232,7 +229,8 @@ export function usePinchZoom({
       box.removeEventListener("gesturechange", onGestureChange);
       box.removeEventListener("gestureend", onGestureEnd);
       pinch.current = null;
+      settle.current = null;
       clear();
     };
-  }, [anchor, clear, content, scroller, sheetSelector]);
+  }, [anchor, clear, content, live, scroller, sheetSelector]);
 }

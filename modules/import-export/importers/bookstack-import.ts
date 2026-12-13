@@ -12,6 +12,7 @@ import { jobProgress } from "@/modules/platform/background-jobs";
 import { maxUploadMbFor } from "@/modules/admin/user-limits";
 import { bookStackCredentials, listBookStack, readBookStack, scrubToken, type BookStackCounts, type BookStackCredentials, type BookStackOptions, type BookStackSelection } from "./bookstack-api";
 import { previewImport, requireSpace, writeImport, type ImportPreview, type ImportResult } from "./write";
+import { z } from "zod";
 import type { Identity } from "@/modules/shared/types";
 
 export type BookStackInput = { url?: unknown; tokenId?: unknown; tokenSecret?: unknown } & BookStackSelection;
@@ -35,7 +36,8 @@ async function scrubbed<T>(credentials: Pick<BookStackCredentials, "tokenId" | "
     throw new HttpError(500, "Der BookStack-Import ist fehlgeschlagen.");
   }
 }
-const secrets = (input: BookStackInput) => ({ tokenId: typeof input.tokenId === "string" ? input.tokenId.trim() : "", tokenSecret: typeof input.tokenSecret === "string" ? input.tokenSecret.trim() : "" });
+const tokenPart = z.string().trim().catch("");
+const secrets = (input: BookStackInput) => ({ tokenId: tokenPart.parse(input.tokenId), tokenSecret: tokenPart.parse(input.tokenSecret) });
 
 export async function listBookStackFor(user: Identity, workspaceId: string, spaceId: string, input: BookStackInput, test: BookStackOptions = {}) {
   refuseDemo(user);
@@ -56,7 +58,7 @@ export async function importBookStack(
   return scrubbed(secrets(input), async () => {
     const credentials = bookStackCredentials(input);
     await requireSpace(user, workspaceId, spaceId);
-    const selection = { ...(input.shelves ? { shelves: input.shelves } : {}), ...(input.books ? { books: input.books } : {}) };
+    const selection = { ...(!!input.shelves && { shelves: input.shelves }), ...(!!input.books && { books: input.books }) };
     if (input.books && !input.books.length && !input.shelves?.length) throw new HttpError(400, "Bitte wähle mindestens ein Regal oder Buch aus.");
     const { tree, counts } = await readBookStack(credentials, selection, {
       sleep: options.sleep,

@@ -105,7 +105,7 @@ export const guestLinkInput = z.object({
   mode: z.enum(["on", "new", "off"]),
   share: z.uuid().nullable().optional(),
 });
-export async function setGuestLink(user: Identity, input: unknown) {
+export async function setGuestLink(user: Identity, input: Parameters<typeof guestLinkInput.parse>[0]) {
   const b = guestLinkInput.parse(input);
   const { m } = await requireMeeting(user, b.meetingId, true);
   if (b.mode !== "off" && !(await guestsOn(m))) fail(403, GUEST_TEXTS.off);
@@ -137,7 +137,8 @@ export async function setGuestLink(user: Identity, input: unknown) {
 // The meeting of a guest link: genuine, not ended, still the meeting's
 // current link, and guest links on there. Throws otherwise (404 – nothing
 // about the meeting).
-export async function meetingOfGuestLink(token: unknown) {
+type GuestToken = Parameters<typeof readToken>[0];
+export async function meetingOfGuestLink(token: GuestToken) {
   const t = readToken(token, "guest");
   const m = t ? await meetingRow(t.meeting) : null;
   if (!t || !m || !m.guest_nonce || m.guest_nonce !== t.nonce || !(await guestsOn(m))) return fail(404, GUEST_TEXTS.invalid);
@@ -145,7 +146,7 @@ export async function meetingOfGuestLink(token: unknown) {
 }
 // The host of a guest link: a meeting's, or a running call's (#974) – the
 // call still running, the link not revoked, guest links and calls on.
-export async function hostOfGuestLink(token: unknown): Promise<GuestHost> {
+export async function hostOfGuestLink(token: GuestToken): Promise<GuestHost> {
   if (readToken(token, "guest")) return meetingHost(await meetingOfGuestLink(token));
   const t = readToken(token, "call");
   const { callLinkOf } = await import("./call-link");
@@ -183,7 +184,7 @@ async function hostName(userId: string | null) {
 // What the guest page shows before knocking: the meeting's title and time,
 // who organises it, whether its call runs, and the shared page's link –
 // nothing else.
-export async function guestLanding(token: unknown, now = Date.now()) {
+export async function guestLanding(token: GuestToken, now = Date.now()) {
   const host = await hostOfGuestLink(token);
   // A call's link (#974): its title (empty for a direct conversation) and
   // the page shared through a share link, if a moderator chose one.
@@ -222,19 +223,17 @@ export async function guestLanding(token: unknown, now = Date.now()) {
 // ---- The waiting room ----
 
 export type GuestRow = { id: string; meeting_id: string | null; link_id?: string | null; name: string; state: "waiting" | "admitted" | "refused" | "incall"; client_id: string | null; call_id: string | null; media: string | null; created_at: number; seen_at: number };
-const cleanName = (value: unknown) =>
-  z
-    .string()
-    .transform((s) => s.replace(/[\u0000-\u001f\u007f<>]/g, "").replace(/\s+/g, " ").trim())
-    .pipe(z.string().min(1, GUEST_TEXTS.name).max(GUEST_LIMITS.name))
-    .parse(value);
+const guestName = z
+  .string()
+  .transform((s) => s.replace(/[^\x20-\x7e\u0080-\uffff]|[<>]/g, "").replace(/\s+/g, " ").trim())
+  .pipe(z.string().min(1, GUEST_TEXTS.name).max(GUEST_LIMITS.name));
 
 // A guest knocks: a place in the waiting room, the key for what follows.
 // `address`: ipKey() of the request ("" when unknown – then only the
 // meeting's limit counts).
-export async function knock(token: unknown, name: unknown, address: string, now = Date.now()) {
+export async function knock(token: GuestToken, name: Parameters<typeof guestName.parse>[0], address: string, now = Date.now()) {
   const host = await hostOfGuestLink(token);
-  const shown = cleanName(name);
+  const shown = guestName.parse(name);
   if (address && !allow(`meet-knock:${address}`, GUEST_LIMITS.perAddress, GUEST_WINDOW_MS, now)) fail(429, GUEST_TEXTS.many);
   if (!allow(`meet-knock-meeting:${host.id}`, GUEST_LIMITS.perMeeting, GUEST_WINDOW_MS, now)) fail(429, GUEST_TEXTS.many);
   await dropStale(host, now);
@@ -265,9 +264,10 @@ export async function knock(token: unknown, name: unknown, address: string, now 
 }
 
 // The guest of a request: link and key checked, the row still there.
-export async function requireGuest(token: unknown, guestId: unknown, key: unknown) {
+const guestIdSchema = z.uuid();
+export async function requireGuest(token: GuestToken, guestId: Parameters<typeof guestIdSchema.safeParse>[0], key: Parameters<typeof validGuestKey>[1]) {
   const host = await hostOfGuestLink(token);
-  const id = z.uuid().safeParse(guestId);
+  const id = guestIdSchema.safeParse(guestId);
   if (!id.success || !validGuestKey(id.data, key)) return fail(403, GUEST_TEXTS.gone);
   // Raw: the whole row (SELECT *) goes to the route handlers (app/api/meet).
   const guest = await one<GuestRow>(`SELECT * FROM sched_guests WHERE id=? AND ${hostColumn(host)}=?`, id.data, host.id);
@@ -276,7 +276,7 @@ export async function requireGuest(token: unknown, guestId: unknown, key: unknow
 }
 // The waiting room asks: the guest's state (seen now) and, while waiting,
 // their place in the line (1: next) – a count, no names.
-export async function guestState(token: unknown, guestId: unknown, key: unknown, now = Date.now()) {
+export async function guestState(token: GuestToken, guestId: Parameters<typeof guestIdSchema.safeParse>[0], key: Parameters<typeof validGuestKey>[1], now = Date.now()) {
   const { host, guest } = await requireGuest(token, guestId, key);
   if (now - Number(guest.seen_at) > 15_000) await orm.update(schedGuestsTable).set({ seen_at: now }).where(eq(schedGuestsTable.id, guest.id));
   const g = schedGuestsTable;
@@ -296,9 +296,9 @@ export async function guestState(token: unknown, guestId: unknown, key: unknown,
             )
         )[0]
       : null;
-  return { state: guest.state, call: !!(await hostCall(host)), ...(ahead ? { position: Number(ahead.n) + 1 } : {}) };
+  return { state: guest.state, call: !!(await hostCall(host)), ...(!!ahead && { position: Number(ahead.n) + 1 }) };
 }
-export async function guestLeaves(token: unknown, guestId: unknown, key: unknown) {
+export async function guestLeaves(token: GuestToken, guestId: Parameters<typeof guestIdSchema.safeParse>[0], key: Parameters<typeof validGuestKey>[1]) {
   const { host, guest } = await requireGuest(token, guestId, key);
   await orm.delete(schedGuestsTable).where(eq(schedGuestsTable.id, guest.id));
   if (guest.call_id) {
@@ -331,7 +331,7 @@ export async function hostGuests(host: GuestHost, now = Date.now()) {
 // scheduling.guest: a moderator lets a guest in, or sends them away (out
 // of the call as well).
 export const admitInput = z.object({ meetingId: z.uuid(), guestId: z.uuid(), allow: z.boolean() });
-export async function admitGuest(user: Identity, input: unknown) {
+export async function admitGuest(user: Identity, input: Parameters<typeof admitInput.parse>[0]) {
   const b = admitInput.parse(input);
   const { m } = await requireMeeting(user, b.meetingId, true);
   if (b.allow && !(await guestsOn(m))) fail(403, GUEST_TEXTS.off);

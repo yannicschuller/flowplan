@@ -11,7 +11,9 @@ const fields: Field[] = [
   { id: "cost", name: "Kosten", type: "number" },
   { id: "team", name: "Team", type: "select", options: ["A", "B"] },
 ];
-const row = (id: string, cells: Record<string, unknown>) => ({ id, page_id: "p", cells, position: 0, version: 1 }) as unknown as Row;
+const row = (id: string, cells: Row["cells"]): Row => ({
+  id, page_id: "p", cells, position: 0, version: 1, created_at: "", updated_at: "", created_by: "", updated_by: "",
+});
 const rows = [
   row("1", { title: "a", month: "Jan", revenue: 100, cost: 40 }),
   row("2", { title: "b", month: "Jan", revenue: 50, cost: 10 }),
@@ -53,7 +55,7 @@ test("further values need numbers and exclude series by a property", () => {
 });
 
 test("feeds and charts with further values can be published when their properties are public", () => {
-  const view = (patch: Partial<View>) => ({ id: "v", name: "v", type: "table", filters: [], sorts: [], ...patch }) as View;
+  const view = (patch: Partial<View>): View => ({ id: "v", name: "v", type: "table", filters: [], sorts: [], ...patch });
   assert.equal(publicLayout(view({ type: "feed" }), fields), true);
   const chart = view({ type: "chart", chart: { ...base, measures: [{ field: "cost", aggregate: "sum" }] } });
   assert.equal(publicLayout(chart, fields), true);

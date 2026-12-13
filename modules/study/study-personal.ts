@@ -13,7 +13,7 @@ import { DEFAULT_DAY_START, studyZone } from "./study-day";
 import { STUDY_DEFAULTS, deckOptions, ownOptions, type StudySettings } from "@/modules/shared/study-schema";
 import { ALL_DECKS, groupOf, groupParams, personalWeights, subdeckValue } from "./study-params";
 import { cardKey } from "./study-queue";
-import type { Identity } from "@/modules/shared/types";
+import type { Identity, Row } from "@/modules/shared/types";
 
 export const zoneInput = z.string().max(100).optional();
 
@@ -35,15 +35,15 @@ export async function prefsOf(userId: string, pageId: string) {
 }
 // The zone of the request, else the remembered one, else UTC; and the
 // person's day start.
-export async function clockOf(userId: string, zone: unknown) {
+export async function clockOf(userId: string, zone: Parameters<typeof studyZone>[0]) {
   const global = await prefsOf(userId, ALL_DECKS);
   return { zone: studyZone(zone, global?.time_zone), dayStart: global?.day_start ?? DEFAULT_DAY_START, remembered: global?.time_zone ?? null };
 }
 // clockOf, and a valid zone of the request remembered for work without a
 // browser (the reminders).
-export async function zoneFor(user: Identity, zone: unknown) {
+export async function zoneFor(user: Identity, zone: Parameters<typeof studyZone>[0]) {
   const clock = await clockOf(user.id, zone);
-  if (clock.zone !== clock.remembered && typeof zone === "string" && clock.zone === zone)
+  if (clock.zone !== clock.remembered && clock.zone === zone)
     await orm
       .insert(studyPrefsTable)
       .values({ user_id: user.id, page_id: ALL_DECKS, time_zone: clock.zone, updated_at: Date.now() })
@@ -53,8 +53,8 @@ export async function zoneFor(user: Identity, zone: unknown) {
 type Extra = Record<string, { new?: number; review?: number }>;
 export const extraOf = (raw: string | null | undefined): Extra => {
   try {
-    const value = JSON.parse(raw || "{}");
-    return value && typeof value === "object" && !Array.isArray(value) ? (value as Extra) : {};
+    const value: Extra = JSON.parse(raw || "{}");
+    return z.util.isObject(value) ? value : {};
   } catch (error) {
     console.warn("study: unreadable study_prefs.extra", error);
     return {};
@@ -89,7 +89,7 @@ export async function effective(user: Identity, pageId: string, settings: StudyS
     learningSteps: options.learningSteps,
     relearningSteps: options.relearningSteps,
     maxInterval: options.maxInterval,
-    ...(weights ? { weights } : {}),
+    ...(!!weights && { weights }),
   };
   return {
     params,
@@ -120,7 +120,7 @@ export async function cardGroups(pageId: string, settings: StudySettings, groups
   const ids = [...new Set(rowIds)];
   for (let i = 0; i < ids.length; i += 400) {
     const part = ids.slice(i, i + 400);
-    const cells = new Map<string, Record<string, unknown>>();
+    const cells = new Map<string, Row["cells"]>();
     if (settings.subdeck)
       for (const r of await orm
         .select({ id: rowsTable.id, cells: rowsTable.cells })

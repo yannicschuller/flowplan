@@ -1,10 +1,12 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { z } from "zod";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createHash, randomUUID } from "node:crypto";
 import type { Field, Identity } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-desktop-capture-"));
 process.env.FLOWPLAN_OCR = "0";
@@ -25,8 +27,8 @@ async function account(name: string) {
     cookie = randomUUID();
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${name}@example.test`);
   await run("INSERT INTO sessions(token,user_id,groups_json,expires) VALUES(?,?,?,?)", sha(cookie), uid, "[]", Date.now() + 3600_000);
-  const user = { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" } as unknown as Identity;
-  return { user, auth: { cookie: `flowplan_session=${cookie}` } as Record<string, string> };
+  const user: Identity = { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" };
+  return { user, auth: { cookie: `flowplan_session=${cookie}` } };
 }
 const en = <T>(fn: () => T) => withContentLocale("en", fn);
 const TODAY = new Date().toISOString().slice(0, 10);
@@ -47,7 +49,7 @@ await run("INSERT INTO members VALUES(?,?,?)", wid, viewer.user.id, "viewer");
 await run("UPDATE users SET name=? WHERE id=?", "Anna Schmidt", anna.user.id);
 
 async function makeDatabase(title: string, fields: Field[]) {
-  const pageId = ((await command(O, { action: "page.create", workspaceId: wid, spaceId: sid, kind: "database", title })) as { id: string }).id;
+  const pageId = createdResult(await command(O, { action: "page.create", workspaceId: wid, spaceId: sid, kind: "database", title })).id;
   const current = await database(pageId);
   await command(O, { action: "database.update", pageId, version: current.version, fields, views: current.views });
   return pageId;
@@ -63,8 +65,8 @@ const inbox = await makeDatabase("Inbox", [
 ]);
 await command(O, { action: "capture.target", workspaceId: wid, pageId: inbox });
 const plain = await makeDatabase("Reading", [{ id: "title", name: "Name", type: "text" }]);
-const notes = ((await command(O, { action: "page.create", workspaceId: wid, spaceId: sid, title: "Notes", kind: "document" })) as { id: string }).id;
-const journal = ((await command(O, { action: "page.create", workspaceId: wid, spaceId: sid, title: "Diary", kind: "journal" })) as { id: string }).id;
+const notes = createdResult(await command(O, { action: "page.create", workspaceId: wid, spaceId: sid, title: "Notes", kind: "document" })).id;
+const journal = createdResult(await command(O, { action: "page.create", workspaceId: wid, spaceId: sid, title: "Diary", kind: "journal" })).id;
 const secretSpace = id();
 await run("INSERT INTO spaces(id,workspace_id,name) VALUES(?,?,?)", secretSpace, wid, "Vault");
 await run("UPDATE spaces SET encrypted=1 WHERE id=?", secretSpace);
@@ -73,17 +75,29 @@ await run("INSERT INTO pages(id,workspace_id,space_id,title,kind,created_by) VAL
 const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==", "base64");
 const webm = Buffer.concat([Buffer.from([0x1a, 0x45, 0xdf, 0xa3]), Buffer.alloc(200, 1)]);
 const row = async (rowId: string) => (await one<{ cells: string; content: string | null; created_by: string }>("SELECT cells,content,created_by FROM rows WHERE id=?", rowId))!;
-const cells = async (rowId: string) => JSON.parse((await row(rowId)).cells) as Record<string, unknown>;
+function checkPayload<T, S extends z.ZodType>(value: T, schema: S): asserts value is T & z.input<S> {
+  schema.parse(value);
+}
+const cells = async (rowId: string) => {
+  const values: z.JSONType = JSON.parse((await row(rowId)).cells);
+  checkPayload(values, z.record(z.string(), z.json()));
+  return values;
+};
 const html = async (pageId: string) => (await one<{ html: string }>("SELECT html FROM documents WHERE page_id=?", pageId))!.html;
-const save = (user: Identity, body: Record<string, unknown>, files: { name: string; type: string; bytes: Buffer }[] = []) =>
+const save = (user: Identity, body: Omit<z.input<typeof D.desktopSaveSchema>, "today">, files: { name: string; type: string; bytes: Buffer }[] = []) =>
   en(() => D.desktopCaptureSave(user, { today: TODAY, timeZone: "Europe/Berlin", ...body }, files));
 
 test("targets: the inbox, databases with what the shorthand fills, documents, journals – no encrypted spaces", async () => {
   const t = await en(async () => await D.desktopCaptureTargets(O));
   assert.equal(t.inbox?.id, inbox);
-  const byId = new Map(t.targets.map((x) => [x.id, x as Record<string, unknown>]));
-  assert.deepEqual(byId.get(inbox)!.fills, { date: "Due", tags: true, person: "Assignee" });
-  assert.deepEqual(byId.get(plain)!.fills, { date: null, tags: false, person: null });
+  const byId = new Map(t.targets.map((x) => [x.id, x]));
+  const fills = (id: string) => {
+    const target = byId.get(id)!;
+    if (!("fills" in target)) throw new Error("Missing database capture properties");
+    return target.fills;
+  };
+  assert.deepEqual(fills(inbox), { date: "Due", tags: true, person: "Assignee" });
+  assert.deepEqual(fills(plain), { date: null, tags: false, person: null });
   assert.equal(byId.get(notes)!.kind, "document");
   assert.equal(byId.get(journal)!.kind, "journal");
   assert.ok(!byId.has(secret), "end-to-end encrypted pages are never targets");
@@ -157,7 +171,7 @@ test("a start and an end (#834): the end date property of the calendar view, bot
   assert.equal(p.title, "This is a meeting");
   const saved = await save(O, { targetId: pageId, text: "This is a meeting tomorrow 15:00 for 5h", locale: "en" });
   const c = await cells(saved.rowId!);
-  const berlin = (value: unknown) => new Date(String(value)).toLocaleString("sv-SE", { timeZone: "Europe/Berlin" }).slice(0, 16);
+  const berlin = (value: z.JSONType) => new Date(String(value)).toLocaleString("sv-SE", { timeZone: "Europe/Berlin" }).slice(0, 16);
   assert.equal(c.title, "This is a meeting");
   assert.equal(berlin(c.start), `${shift(1)} 15:00`);
   assert.equal(berlin(c.stop), `${shift(1)} 20:00`);
@@ -205,7 +219,9 @@ test("as a task: the parsed day and person, otherwise today and the person captu
 });
 
 test("into the own task page (My tasks): always a task, with \"As a task\" ticked or not", async () => {
-  const own = ((await en(async () => await command(O, { action: "task.add", workspaceId: wid, text: "Erste", today: TODAY }))) as { pageId: string }).pageId;
+  const task = await en(async () => await command(O, { action: "task.add", workspaceId: wid, text: "Erste", today: TODAY }));
+  checkPayload(task, z.object({ pageId: z.string() }));
+  const own = task.pageId;
   const preview = await en(async () => await D.capturePreview(O, { targetId: own, text: "Steuer übermorgen", today: TODAY }));
   assert.equal(preview.task, true);
   assert.equal(preview.title, "Steuer");
@@ -240,7 +256,9 @@ test("a link with its preview, files, text files and a voice note", async () => 
   assert.match(content, /<img src="\/api\/files\//);
   assert.match(content, /<audio/);
   assert.match(content, /Überschrift/);
-  assert.equal(((await cells(files.rowId!)).files as string[]).length, 2);
+  const attachments = (await cells(files.rowId!)).files;
+  checkPayload(attachments, z.array(z.string()));
+  assert.equal(attachments.length, 2);
   await assert.rejects(save(O, { text: "x" }, [{ name: "evil.webm", type: "audio/webm", bytes: Buffer.from("<script>") }]), (e: { status: number }) => e.status === 400);
   await assert.rejects(save(O, { text: "" }), (e: { status: number }) => e.status === 400);
 });
@@ -264,7 +282,7 @@ test("today's journal: the day is created, the entry appended; undo removes it w
 
 test("today's journal as a task: a task item due that day (or the parsed one), in My tasks at once – the day made or already there", async () => {
   const { myTasks } = await import("../modules/tasks/doc-tasks");
-  const diary = ((await command(O, { action: "page.create", workspaceId: wid, spaceId: sid, title: "Tagebuch", kind: "journal" })) as { id: string }).id;
+  const diary = createdResult(await command(O, { action: "page.create", workspaceId: wid, spaceId: sid, title: "Tagebuch", kind: "journal" })).id;
   const dayOf = async () => (await one<{ id: string }>("SELECT id FROM pages WHERE parent_id=? AND journal_date=?", diary, TODAY))?.id;
   assert.equal(await dayOf(), undefined, "no day yet");
   // The day is made by the first write.
@@ -349,7 +367,9 @@ test("the offline queue's retries create nothing twice (Idempotency-Key)", async
       if (!user) throw new HttpError(401, "Bitte melde dich an.");
       return Response.json(await save(user, await req.json()));
     } catch (e) {
-      return Response.json({ error: (e as Error).message }, { status: e instanceof HttpError ? e.status : 500 });
+      if (e == null) throw new TypeError("Missing capture error");
+      const error = e instanceof Error || (z.util.isObject(e) && "message" in e) ? e.message : undefined;
+      return Response.json({ error }, { status: e instanceof HttpError ? e.status : 500 });
     }
   });
   const key = randomUUID();

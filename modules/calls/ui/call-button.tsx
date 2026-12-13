@@ -5,12 +5,13 @@
 // feature "calls" is on (moduleShownIn, modules/instance/feature-modules.ts) – a workspace
 // has it once its owners switched it on. The live signal's "calls" part
 // (modules/ui/ui/use-workspace-signals.ts) tells when to ask again.
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useState, useSyncExternalStore } from "react";
 import { PhoneCall } from "@phosphor-icons/react";
 import { moduleShownIn } from "@/modules/instance/feature-modules";
 import { useHiddenModules } from "@/modules/feature-modules/feature-modules-client";
 import type { CallState } from "@/modules/calls/store";
-import { api } from "@/modules/ui/ui/ui";
+import { api, showError } from "@/modules/ui/ui/ui";
+import { useSubscription } from "@/modules/ui/ui/effects";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { activeCall, callKey, joinCall, serverActiveCall, showCall, subscribeActiveCall } from "./call-store";
 import "@/modules/calls/ui/call-button.css";
@@ -24,17 +25,21 @@ export function CallButton({ pageId, self }: { pageId: string; self: { id: strin
   const active = useSyncExternalStore(subscribeActiveCall, activeCall, serverActiveCall);
   const key = callKey({ kind: "page", id: pageId });
   const mine = active?.key === key;
-  useEffect(() => {
-    if (!shown) return;
+  useSubscription(() => {
+    if (!shown) return () => {};
     let live = true;
-    const load = () =>
+    let latest = 0;
+    const load = () => {
+      const request = ++latest;
+      const current = () => live && request === latest && (activeCall()?.key === key) === mine;
       api<CallState>(`/api/calls/state?kind=page&id=${encodeURIComponent(pageId)}`)
-        .then((s) => live && setState(s))
-        .catch(() => live && setState(null));
-    void load();
+        .then((s) => current() && setState(s))
+        .catch(() => current() && setState(null));
+    };
+    load();
     const changed = (e: Event) => {
-      const keys = (e as CustomEvent<string[] | null>).detail;
-      if (!keys || keys.includes(key)) void load();
+      const keys = "detail" in e ? e.detail : null;
+      if (!keys || (Array.isArray(keys) && keys.includes(key))) load();
     };
     window.addEventListener("flowplan:calls-changed", changed);
     const timer = window.setInterval(load, REFRESH_MS);
@@ -58,7 +63,7 @@ export function CallButton({ pageId, self }: { pageId: string; self: { id: strin
       <button
         type="button"
         className="call-running inline-flex items-center gap-fixed-6 h-fixed-30 py-0 pr-fixed-10 pl-fixed-8 whitespace-nowrap"
-        onClick={() => void joinCall({ kind: "page", id: pageId }, self, undefined, undefined, { check: true })}
+        onClick={() => joinCall({ kind: "page", id: pageId }, self, undefined, undefined, { check: true }).catch(() => showError("unknown"))}
         title={state.call.people.map((p) => p.name).join(", ")}
         aria-label={t("Anruf läuft – beitreten", "Call running – join")}
       >
@@ -74,7 +79,7 @@ export function CallButton({ pageId, self }: { pageId: string; self: { id: strin
       className="icon-button topbar-phone-hidden call-start"
       title={t("Anruf starten", "Start a call")}
       aria-label={t("Anruf starten", "Start a call")}
-      onClick={() => void joinCall({ kind: "page", id: pageId }, self, undefined, undefined, { check: true })}
+      onClick={() => joinCall({ kind: "page", id: pageId }, self, undefined, undefined, { check: true }).catch(() => showError("unknown"))}
     >
       <PhoneCall size={20} />
     </button>

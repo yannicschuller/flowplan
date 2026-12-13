@@ -25,7 +25,7 @@ import { databaseContext, databaseNotes } from "./database-context";
 import { DATABASES_HEADER, encodeDatabaseNotes } from "./database-note";
 import { asksForPageList, encodeLinkTargets, findLinkCandidates } from "./link-candidates";
 import { LINKS_HEADER } from "./links";
-import { WRITE_ACTION_IDS, WRITE_LANGUAGES, WRITE_TONES, writePrompt, type WriteAction } from "./prompts";
+import { WRITE_ACTION_IDS, WRITE_LANGUAGES, WRITE_TONES, writePrompt } from "./prompts";
 import { localModel } from "./resolve";
 import { aiStreamResponse, requireAi } from "./run";
 
@@ -40,11 +40,11 @@ export const WRITE_LIMITS = {
 const input = z.object({
   pageId: z.uuid(),
   rowId: z.uuid().optional(),
-  action: z.enum(WRITE_ACTION_IDS as [WriteAction, ...WriteAction[]]),
+  action: z.enum(WRITE_ACTION_IDS),
   text: z.string().max(WRITE_LIMITS.maxText).optional(),
   instruction: z.string().max(WRITE_LIMITS.maxInstruction).optional(),
-  tone: z.enum(WRITE_TONES.map((t) => t[0]) as [(typeof WRITE_TONES)[number][0]]).optional(),
-  language: z.enum(WRITE_LANGUAGES.map((l) => l[0]) as [(typeof WRITE_LANGUAGES)[number][0]]).optional(),
+  tone: z.enum(WRITE_TONES.map((t) => t[0])).optional(),
+  language: z.enum(WRITE_LANGUAGES.map((l) => l[0])).optional(),
   // The page as context (the free prompt).
   context: z.boolean().optional(),
   // Link relevant existing pages in the answer.
@@ -58,7 +58,7 @@ const input = z.object({
 });
 
 // POST /api/ai/write → the answer as a text stream (modules/ai/run.ts).
-export async function aiWriteResponse(user: Identity, raw: unknown, signal: AbortSignal): Promise<Response> {
+export async function aiWriteResponse(user: Identity, raw: Parameters<typeof input.parse>[0], signal: AbortSignal): Promise<Response> {
   const b = input.parse(raw);
   if (b.action !== "prompt" && !b.text?.trim()) throw new HttpError(400, "Bitte zuerst Text auswählen.");
   if ((b.action === "custom" || b.action === "prompt") && !b.instruction?.trim())

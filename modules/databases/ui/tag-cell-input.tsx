@@ -3,6 +3,9 @@
 // record's tags as coloured chips and "+ Tag" with the same combobox as on
 // pages – it finds tags as one types and, for members with edit rights,
 // creates the typed one (the server checks again).
+import { isCellText } from "@/modules/database-model/empty-value";
+import type { CommandRunner } from "@/modules/platform/command-runner";
+import { reportDatabaseError } from "./database-action";
 import { useState } from "react";
 import { Plus } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
@@ -20,12 +23,12 @@ export function TagCellInput({
   field: Field;
   value: unknown;
   disabled?: boolean;
-  onChange: (v: unknown) => void | Promise<unknown>;
+  onChange: (v: string[]) => void | ReturnType<CommandRunner>;
 }) {
   const t = useT();
   const { tags, createTags } = useTagOptions();
   const [picking, setPicking] = useState(false);
-  const current = (Array.isArray(value) ? value : []).filter((v): v is string => typeof v === "string");
+  const current = (Array.isArray(value) ? value : []).filter(isCellText);
   // The options are the tags this person may know (all for members, the
   // ones of shared records for guests), with the tags' colours.
   const offered = (field.options || []).map((name) => tagByName(tags, name));
@@ -37,7 +40,7 @@ export function TagCellInput({
         <TagChip
           key={tag.id}
           tag={tag}
-          onRemove={disabled ? undefined : () => void onChange(current.filter((n) => foldName(n) !== foldName(tag.name)))}
+          onRemove={disabled ? undefined : () => Promise.resolve(onChange(current.filter((n) => foldName(n) !== foldName(tag.name)))).catch(reportDatabaseError)}
         />
       ))}
       {!disabled &&
@@ -47,7 +50,7 @@ export function TagCellInput({
             exclude={chosen.map((tag) => tag.id)}
             onPick={(ref) => {
               const name = offered.find((tag) => tag.id === ref)?.name ?? ref.replace(/^#+/, "").trim();
-              if (name && !has(name)) return onChange([...current, name]);
+              if (name && !has(name)) return Promise.resolve(onChange([...current, name])).catch(reportDatabaseError);
             }}
             onClose={() => setPicking(false)}
           />

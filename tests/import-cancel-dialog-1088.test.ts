@@ -3,7 +3,7 @@
 // other cancels ("Import abbrechen"); a question whose action is itself
 // called "Abbrechen" gets "Zurück" on its safe button, and no other
 // question names both buttons alike.
-import { test } from "node:test";
+import { after, test } from "node:test";
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
@@ -11,7 +11,7 @@ import { Window } from "happy-dom";
 
 const win = new Window({ url: "https://flowplan.test/" });
 win.document.documentElement.lang = "de";
-Object.assign(globalThis, {
+const globals = {
   window: win,
   document: win.document,
   location: win.location,
@@ -33,8 +33,13 @@ Object.assign(globalThis, {
     unobserve() {}
     disconnect() {}
   },
-});
-(globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+  IS_REACT_ACT_ENVIRONMENT: true,
+};
+
+const previous = Object.getOwnPropertyDescriptors(globalThis);
+for (const [name, value] of Object.entries(globals)) {
+  Object.defineProperty(globalThis, name, { value, configurable: true, writable: true, enumerable: true });
+}
 
 const React = await import("react");
 const { act } = React;
@@ -63,13 +68,17 @@ const confirmButtons = () => [...document.querySelectorAll("[data-confirm-dialog
 
 test("a question asked with a label for the safe button shows two different buttons", async () => {
   let answer: Promise<boolean> | undefined;
-  await act(async () => void (answer = confirmDanger("Den Import abbrechen?", "Import abbrechen", { dismiss: "Weiter importieren" })));
+  await act(async () => {
+    answer = confirmDanger("Den Import abbrechen?", "Import abbrechen", { dismiss: "Weiter importieren" });
+  });
   assert.deepEqual(confirmButtons(), ["Weiter importieren", "Import abbrechen"]);
   const keep = [...document.querySelectorAll<HTMLButtonElement>("[data-confirm-dialog] button")][0];
   await act(async () => keep.click());
   assert.equal(await answer, false);
   // Without a label, the action "Abbrechen": the safe one is "Zurück".
-  await act(async () => void (answer = confirmDanger("Abbrechen?", "Abbrechen")));
+  await act(async () => {
+    answer = confirmDanger("Abbrechen?", "Abbrechen");
+  });
   assert.deepEqual(confirmButtons(), ["Zurück", "Abbrechen"]);
   await act(async () => [...document.querySelectorAll<HTMLButtonElement>("[data-confirm-dialog] button")][0].click());
   assert.equal(await answer, false);
@@ -86,7 +95,9 @@ test("closing the import assistant with a file chosen: Weiter importieren / Impo
         title: "Importieren",
         steps: [{ id: "a", label: "Quelle", content: React.createElement("p", null, "x") }],
         onSubmit: () => {},
-        onClose: () => void (closed = true),
+        onClose: () => {
+          closed = true;
+        },
         dirty: true,
         discardText: "Den Import abbrechen? Die gewählte Datei und die Verbindung werden vergessen.",
         discardLabel: "Import abbrechen",
@@ -129,4 +140,12 @@ test("no confirm question names both its buttons alike", () => {
 
 test.after(async () => {
   await act(async () => root.unmount());
+});
+after(async () => {
+  for (const name of Object.keys(globals)) {
+    const descriptor = previous[name];
+    if (descriptor) Object.defineProperty(globalThis, name, descriptor);
+    else Reflect.deleteProperty(globalThis, name);
+  }
+  await win.happyDOM.close();
 });

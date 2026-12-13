@@ -4,44 +4,48 @@
 // the workspace, which modules/app-shell/ui/start-gate.tsx decides on the
 // device and loads in the background. Saving offline waits in the offline
 // queue (modules/offline/ui/offline-queue.tsx), which the workspace sends later.
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useState, useSyncExternalStore } from "react";
 import { Check } from "@phosphor-icons/react";
 import { nativeRefresh } from "@/modules/ui/native-app";
 import { AiProvider } from "@/modules/ui/ui/ai-context";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { isQueueable, useOfflineQueue } from "@/modules/offline/ui/offline-queue";
-import { QuickCapture } from "./quick-capture";
+import { QuickCapture, type CaptureCommand } from "./quick-capture";
 import { WorkspaceThemeStyle } from "@/modules/appearance/ui/workspace-theme-style";
 import { shownLook } from "@/modules/appearance/workspace-theme";
 import { PersonalFontStyle } from "@/modules/appearance/ui/personal-font-style";
 import { api, friendlyError, isTransient } from "@/modules/ui/ui/ui";
 import type { Bootstrap } from "@/modules/shared/types";
 
-function useOnline() {
-  const [online, setOnline] = useState(true);
-  useEffect(() => {
-    const sync = () => setOnline(navigator.onLine);
-    sync();
-    window.addEventListener("online", sync);
-    window.addEventListener("offline", sync);
-    return () => {
-      window.removeEventListener("online", sync);
-      window.removeEventListener("offline", sync);
-    };
-  }, []);
-  return online;
+function subscribeOnline(sync: () => void) {
+  window.addEventListener("online", sync);
+  window.addEventListener("offline", sync);
+  return () => {
+    window.removeEventListener("online", sync);
+    window.removeEventListener("offline", sync);
+  };
 }
 
-export function StartCapture({ initial, onApp }: { initial: Bootstrap; onApp: () => void }) {
+function focusButton(button: HTMLButtonElement | null) {
+  button?.focus();
+}
+
+type StartCaptureProps = { initial: Bootstrap; onApp: () => void };
+
+export function StartCapture(props: StartCaptureProps) {
+  return <AccountCapture key={props.initial.user.id} {...props} />;
+}
+
+function AccountCapture({ initial, onApp }: StartCaptureProps) {
   const t = useT();
-  const online = useOnline();
+  const online = useSyncExternalStore(subscribeOnline, () => navigator.onLine, () => true);
   const [round, setRound] = useState(0);
   const [saved, setSaved] = useState<null | { offline: boolean }>(null);
   const [message, setMessage] = useState("");
   const notify = useCallback((text: string) => setMessage(text), []);
   const onSynced = useCallback(async () => undefined, []);
   const queue = useOfflineQueue({ userId: initial.user.id, onSynced, notify });
-  const mutate = async (b: Record<string, unknown>) => {
+  const mutate = async (b: CaptureCommand) => {
     if (isQueueable(b) && !navigator.onLine) return queue.enqueue(b, []);
     try {
       return await api("/api/command", b);
@@ -51,10 +55,6 @@ export function StartCapture({ initial, onApp }: { initial: Bootstrap; onApp: ()
       throw new Error(friendlyError(e));
     }
   };
-  const another = useRef<HTMLButtonElement>(null);
-  useEffect(() => {
-    if (saved) another.current?.focus();
-  }, [saved]);
   return (
     <AiProvider status={initial.ai || null} workspaceId={initial.workspace.id}>
       {/* The workspace's look and this person's typeface, as in the
@@ -80,7 +80,7 @@ export function StartCapture({ initial, onApp }: { initial: Bootstrap; onApp: ()
                 {t("Zur App", "To the app")}
               </button>
               <button
-                ref={another}
+                ref={focusButton}
                 type="button"
                 className="button primary min-h-11 flex-[1_1_0]"
                 onClick={() => {

@@ -2,6 +2,7 @@ import { test, expect, type Browser } from "@playwright/test";
 import { randomUUID, randomBytes, createHash } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
 import { join } from "node:path";
+import { bootstrapId } from "../helpers/bootstrap-result";
 
 // "Olga schreibt …" (#951, modules/chat/chat-typing.ts): two members in the space's
 // "Allgemein"; Olga types, Ben sees the line under the conversation; once
@@ -37,7 +38,7 @@ test("typing indicator: shown while one writes, gone after sending", async ({ br
     await o.page.goto(`${origin}/#home`);
     await expect(o.page.locator(".workspace-switch").first()).toBeAttached({ timeout: 60_000 });
     const boot = await (await o.page.request.get("/api/bootstrap")).json();
-    const wid = boot.workspace.id as string;
+    const wid = bootstrapId(boot.workspace);
     db.prepare("INSERT INTO members VALUES(?,?,?)").run(wid, benUser.uid, "editor");
     expect((await o.page.request.post("/api/command", { headers: { origin }, data: { action: "workspace.modules", workspaceId: wid, turnOn: ["chat"] } })).ok()).toBe(true);
 

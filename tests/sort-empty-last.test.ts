@@ -10,7 +10,7 @@ const fields: Field[] = [
   { id: "priority", name: "Priority", type: "number" },
   { id: "tags", name: "Tags", type: "multiselect", options: ["a", "b"] },
 ];
-const row = (id: string, cells: Record<string, unknown>, position: number): Row => ({
+const row = (id: string, cells: Row["cells"], position: number): Row => ({
   id, page_id: "page", cells, position, version: 1, created_at: "", updated_at: "", created_by: "", updated_by: "",
 });
 const rows = [

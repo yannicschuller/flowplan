@@ -12,7 +12,7 @@ export function PageMissing({ status, onBack, onHome }: { status: number; onBack
     <div className="empty-state text-center items-center page-missing" role="alert" data-status={status}>
       <FileX size={38} aria-hidden="true" />
       <h3>{t("Diese Seite gibt es nicht (mehr) – oder du hast keinen Zugriff", "This page doesn't exist (any more) – or you have no access")}</h3>
-      <ul className="page-missing-reasons [display:grid] gap-fixed-8 w-full m-[theme(--spacing-fixed-4)_0_theme(--spacing-fixed-6)] p-[0] [list-style:none] text-left">
+      <ul className="page-missing-reasons display-grid gap-fixed-8 w-full m-[theme(--spacing-fixed-4)_0_theme(--spacing-fixed-6)] p-[0] [list-style:none] text-left">
         <li>
           <strong>{t("Gelöscht?", "Deleted?")}</strong>{" "}
           {t("Im Papierkorb kannst du sie wiederherstellen.", "You can restore it from the trash.")}{" "}

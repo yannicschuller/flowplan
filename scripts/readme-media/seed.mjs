@@ -63,7 +63,7 @@ for (const [name, full] of [["Jonas", "Jonas Weber"], ["Lena", "Lena Brandt"], [
 
 const icon = (pageId, icon) => cmd(page, { action: "page.update", pageId, patch: { icon } });
 const create = async (title, kind, ic, parentId) => {
-  const { id } = await cmd(page, { action: "page.create", workspaceId: wid, spaceId: sid, title, kind, ...(parentId ? { parentId } : {}) });
+  const { id } = await cmd(page, { action: "page.create", workspaceId: wid, spaceId: sid, title, kind, ...(!!parentId && { parentId }) });
   if (ic) await icon(id, ic);
   return id;
 };

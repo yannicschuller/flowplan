@@ -33,7 +33,7 @@ export const acceptedAnswers = (back: string) =>
     .map((a) => a.replace(/\s+/g, " ").trim())
     .filter(Boolean);
 
-const segmenter = typeof Intl !== "undefined" && "Segmenter" in Intl ? new Intl.Segmenter(undefined, { granularity: "grapheme" }) : null;
+const segmenter = globalThis.Intl && "Segmenter" in Intl ? new Intl.Segmenter(undefined, { granularity: "grapheme" }) : null;
 export const characters = (text: string) => (segmenter ? [...segmenter.segment(text)].map((s) => s.segment) : Array.from(text));
 
 export function levenshtein(a: string, b: string) {

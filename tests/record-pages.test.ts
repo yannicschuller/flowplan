@@ -5,12 +5,15 @@
 // exports and the Notion import, and are shared with a record only with
 // "Unterseiten einbeziehen" – never sub-pages of other records, and nothing
 // after revoking.
+import { z } from "zod";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Identity, Page } from "../modules/shared/types";
+import { tokenResult } from "./helpers/token-result";
+import { createdResult } from "./helpers/created-result";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-record-pages-"));
 const { id, run, one, all } = await import("../modules/platform/db");
 const { command, bootstrap } = await import("../modules/api/api");
@@ -37,12 +40,12 @@ const owner = await user("owner"),
   space = boot.spaces[0].id;
 await run("INSERT INTO members VALUES(?,?,?)", wid, viewer.id, "viewer");
 await run("INSERT INTO members VALUES(?,?,?)", wid, editor.id, "editor");
-async function page(extra: Record<string, unknown> = {}, by = owner) {
-  return ((await command(by, { action: "page.create", workspaceId: wid, spaceId: space, title: "Seite", ...extra })) as { id: string }).id;
+async function page(extra: { title?: string; kind?: Page["kind"]; parentId?: string; parentRowId?: string } = {}, by = owner) {
+  return createdResult(await command(by, { action: "page.create", workspaceId: wid, spaceId: space, title: "Seite", ...extra })).id;
 }
 const stored = async (pid: string) => (await one<Page>("SELECT * FROM pages WHERE id=?", pid))!;
-async function fails(fn: () => unknown, status: number) {
-  await assert.rejects(async () => fn(), (e: { status?: number }) => e.status === status);
+async function fails<T>(fn: () => Promise<T>, status: number) {
+  await assert.rejects(fn, { status });
 }
 async function database(title = "Requirements") {
   const db = await page({ kind: "database", title });
@@ -138,16 +141,19 @@ test("pages move below a record (Move to …, drag and drop) and out again; a st
   await fails(() => command(owner, { action: "page.move", pageId: db, targetId: a, placement: "inside", parentRowId: r2 }), 400);
 });
 
-test("deleting a record takes its sub-pages to the trash; restoring brings them back; purging deletes them", async () => {
+test("deleting a record takes its sub-pages to the trash; restoring brings them back; purging deletes them", async (t) => {
   const db = await database();
   const rid = await record(db, "Doomed");
   const a = await page({ parentId: db, parentRowId: rid, title: "A" });
   const a1 = await page({ parentId: a, title: "A1" });
   const before = await page({ parentId: db, parentRowId: rid, title: "Trashed before" });
+  t.mock.timers.enable({ apis: ["Date"], now: Date.now() });
   await command(owner, { action: "page.delete", pageId: before });
   const earlier = (await stored(before)).deleted_at;
-  await new Promise((r) => setTimeout(r, 1100));
+  assert.ok(earlier);
+  t.mock.timers.tick(1100);
   await command(owner, { action: "row.delete", pageId: db, rowId: rid });
+  assert.notEqual((await stored(a)).deleted_at, earlier);
   for (const pid of [a, a1]) assert.ok((await stored(pid)).deleted_at, pid);
   assert.equal((await stored(a)).deleted_at, (await stored(a1)).deleted_at);
   // While the record is in the trash, its access still counts.
@@ -187,8 +193,8 @@ test("moving a record to another database takes its sub-pages; converting it to 
   const a = await page({ parentId: source, parentRowId: rid, title: "A" });
   const a1 = await page({ parentId: a, title: "A1" });
   // Into another space as well.
-  const other = (await command(owner, { action: "space.create", workspaceId: wid, name: "Elsewhere" })) as { id: string } | undefined;
-  const otherSpace = other?.id || (await one<{ id: string }>("SELECT id FROM spaces WHERE workspace_id=? AND id!=? AND deleted_at IS NULL", wid, space))!.id;
+  const other = await command(owner, { action: "space.create", workspaceId: wid, name: "Elsewhere" });
+  const otherSpace = other === undefined ? (await one<{ id: string }>("SELECT id FROM spaces WHERE workspace_id=? AND id!=? AND deleted_at IS NULL", wid, space))!.id : createdResult(other).id;
   await command(owner, { action: "page.move", pageId: target, spaceId: otherSpace, parentId: null });
   await command(owner, { action: "rows.transfer", pageId: source, rowIds: [rid], targetPageId: target, mode: "move" });
   const moved = await stored(a);
@@ -207,7 +213,7 @@ test("duplicating a database copies its record pages below the copied records (n
   await page({ parentId: db, parentRowId: secret, title: "Secret notes" });
   await run("UPDATE rows SET created_by=? WHERE id=?", owner.id, secret);
   // An editor who does not see the private record copies without it and its pages.
-  const { id: copy } = (await command(editor, { action: "page.duplicate", pageId: db })) as { id: string };
+  const { id: copy } = createdResult(await command(editor, { action: "page.duplicate", pageId: db }));
   const copiedRows = await all<{ id: string; cells: string }>("SELECT id,cells FROM rows WHERE page_id=?", copy);
   assert.equal(copiedRows.length, 1);
   const pagesBelow = await all<Page>("SELECT * FROM pages WHERE parent_id=?", copy);
@@ -271,7 +277,11 @@ test("a shared record includes its sub-pages only with 'Include sub-pages'; noth
   const subSub = await page({ parentId: sub, title: "Details" });
   const foreign = await page({ parentId: db, parentRowId: otherRecord, title: "Sibling notes" });
   const loose = await page({ parentId: db, title: "Database sub-page" });
-  const workflow = await page({ parentId: db, parentRowId: rid, title: "Automation", kind: "workflow" }).catch(() => null);
+  const { workflowLimits } = await import("../modules/platform/limits");
+  const createWorkflow = () => page({ parentId: db, parentRowId: rid, title: "Automation", kind: "workflow" });
+  const enabled = (await workflowLimits()).enabled;
+  const workflow = enabled ? await createWorkflow() : null;
+  if (!enabled) await fails(createWorkflow, 409);
   const fid = id();
   await run("INSERT INTO files(id,page_id,name,mime,size,created_by) VALUES(?,?,?,?,?,?)", fid, sub, "plan.png", "image/png", 1, owner.id);
   await run("UPDATE documents SET html=? WHERE page_id=?", `<p>See <img src="/api/files/${fid}"></p>`, sub);
@@ -279,13 +289,17 @@ test("a shared record includes its sub-pages only with 'Include sub-pages'; noth
   await run("INSERT INTO files(id,page_id,name,mime,size,created_by) VALUES(?,?,?,?,?,?)", foreignFile, foreign, "x.png", "image/png", 1, owner.id);
   await run("UPDATE documents SET html=? WHERE page_id=?", `<p><img src="/api/files/${foreignFile}"></p>`, foreign);
   // Without sub-pages: none of them.
-  const plain = ((await command(owner, { action: "record.share.create", pageId: db, rowId: rid, name: "Plain", role: "viewer" })) as { token: string }).token;
+  const plain = tokenResult(await command(owner, { action: "record.share.create", pageId: db, rowId: rid, name: "Plain", role: "viewer" })).token;
   for (const pid of [sub, subSub, foreign, loose, db]) await fails(() => publicPage(plain, pid), 404);
   await fails(() => publicFile(plain, fid), 404);
   assert.deepEqual(await recordSharePages((await recordScope(plain))!), []);
   // With sub-pages: the record's own, below it too – never the sibling's,
   // the database's other sub-pages, the database or a workflow page.
-  const shares = (await command(owner, { action: "record.share.create", pageId: db, rowId: rid, name: "With pages", role: "editor", includeChildren: true })) as { token: string; links: { token: string; includeChildren: boolean }[]; subPages: number };
+  const shares = z.object({
+    token: z.string(),
+    links: z.array(z.object({ token: z.string(), includeChildren: z.boolean() })),
+    subPages: z.number(),
+  }).parse(await command(owner, { action: "record.share.create", pageId: db, rowId: rid, name: "With pages", role: "editor", includeChildren: true }));
   const token = shares.token;
   assert.equal(shares.links.find((l) => l.token === token)?.includeChildren, true);
   assert.equal(shares.subPages, workflow ? 2 : 1);
@@ -312,7 +326,9 @@ test("a shared record includes its sub-pages only with 'Include sub-pages'; noth
   await command(owner, { action: "page.move", pageId: subSub, parentId: null, spaceId: space });
   await fails(() => publicPage(token, subSub), 404);
   // The publication: switched on with sub-pages, and off again.
-  const published = (await command(owner, { action: "record.publish", pageId: db, rowId: rid, enabled: true, includeChildren: true })) as { publication: { token: string; includeChildren: boolean } };
+  const published = z.object({ publication: z.object({ token: z.string(), includeChildren: z.boolean() }) }).parse(
+    await command(owner, { action: "record.publish", pageId: db, rowId: rid, enabled: true, includeChildren: true }),
+  );
   assert.equal(published.publication.includeChildren, true);
   assert.equal((await publicPage(published.publication.token, sub)).role, "viewer");
   await command(owner, { action: "record.publish", pageId: db, rowId: rid, enabled: true, includeChildren: false });
@@ -322,7 +338,7 @@ test("a shared record includes its sub-pages only with 'Include sub-pages'; noth
   await fails(() => publicPage(token, sub), 404);
   await fails(() => publicFile(token, fid), 404);
   // A token of the other record never reaches this record's pages.
-  const siblingToken = ((await command(owner, { action: "record.share.create", pageId: db, rowId: otherRecord, name: "Sibling", role: "viewer", includeChildren: true })) as { token: string }).token;
+  const siblingToken = tokenResult(await command(owner, { action: "record.share.create", pageId: db, rowId: otherRecord, name: "Sibling", role: "viewer", includeChildren: true })).token;
   assert.equal((await publicPage(siblingToken, foreign)).page.id, foreign);
   await fails(() => publicPage(siblingToken, sub), 404);
   // Made private: the record and its pages leave every share.
@@ -346,7 +362,7 @@ test("a shared or published database leaves out the pages of its private records
   await fails(() => publicPage(token, openPage), 404);
   await run("UPDATE rows SET access='inherit' WHERE id=?", open);
   // A link with sub-pages of the database: the same.
-  const { token: link } = (await command(owner, { action: "share.create", pageId: db, name: "Team", role: "viewer", includeChildren: true })) as { token: string };
+  const { token: link } = tokenResult(await command(owner, { action: "share.create", pageId: db, name: "Team", role: "viewer", includeChildren: true }));
   assert.equal((await publicPage(link, openPage)).page.id, openPage);
   await fails(() => publicPage(link, secretPage), 404);
 });
@@ -363,7 +379,7 @@ test("on a page link a read-only record lets guest editors only comment on its s
   const sub = await page({ parentId: db, parentRowId: rid, title: "Notes" }, carol);
   const subSub = await page({ parentId: sub, title: "Details" }, carol);
   const loose = await page({ parentId: db, title: "Database notes" });
-  const { token } = (await command(dave, { action: "share.create", pageId: db, name: "Guests", role: "editor", includeChildren: true })) as { token: string };
+  const { token } = tokenResult(await command(dave, { action: "share.create", pageId: db, name: "Guests", role: "editor", includeChildren: true }));
   const save = async (pid: string, title: string) => {
     const data = await sharedContent(token, pid);
     return await mutateSharedContent(token, { action: "save", pageId: pid, version: data.version, title, html: "<p>Replaced</p>" });
@@ -385,7 +401,7 @@ test("on a page link a read-only record lets guest editors only comment on its s
   assert.equal((await publicPage(token, loose)).role, "editor");
   assert.equal((await publicPage(token, db)).role, "editor");
   // A link to the sub-page itself: the record above it counts too.
-  const { token: direct } = (await command(owner, { action: "share.create", pageId: subSub, name: "Direct", role: "editor", includeChildren: true })) as { token: string };
+  const { token: direct } = tokenResult(await command(owner, { action: "share.create", pageId: subSub, name: "Direct", role: "editor", includeChildren: true }));
   assert.equal((await publicPage(direct, subSub)).role, "commenter");
   await command(carol, { action: "row.access", pageId: db, rowId: rid, access: "inherit", grants: [] });
   assert.equal((await publicPage(token, sub)).role, "editor");

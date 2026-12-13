@@ -18,7 +18,7 @@ function subscribe(listener: Listener) {
 }
 
 export const updateNotesLevel = (): UpdateNotesLevel => level;
-export function setUpdateNotesLevelLocal(value: unknown) {
+export function setUpdateNotesLevelLocal(value: Parameters<typeof updateNotesLevelOf>[0]) {
   const next = updateNotesLevelOf(value);
   if (next === level) return;
   level = next;

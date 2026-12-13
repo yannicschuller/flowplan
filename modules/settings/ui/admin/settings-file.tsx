@@ -5,6 +5,10 @@
 // "Prüfen" lists every change and every error, "Übernehmen" applies them
 // all at once. Built like the limits file (./limits-file.tsx) and shares
 // its wording of the limits' changes and errors.
+import { z } from "zod";
+import { QUOTA_PERIODS, QUOTA_SCOPES } from "@/modules/shared/quota-shared";
+import { USER_LIMIT_FIELDS } from "@/modules/shared/user-limit-types";
+import { useAdminAction } from "./parts";
 import { confirmAsk } from "@/modules/ui/ui/confirm-dialog";
 import { useState } from "react";
 import { DownloadSimple, UploadSimple } from "@phosphor-icons/react";
@@ -16,22 +20,24 @@ import type { SecretPath, SettingsChange, SettingsImportResult, SettingsIssue } 
 import { changeText, issueText } from "./limits-file";
 
 type T = ReturnType<typeof useT>;
-const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v);
+const textValue = z.string();
+type SettingChange = Exclude<SettingsChange, { section: "limits" }>;
 
 // A value of the file in plain words.
-function valueText(t: T, v: unknown): string {
+function valueText(t: T, v: SettingChange["before"]): string {
   if (v === null || v === undefined) return t("nicht festgelegt", "not set");
-  if (typeof v === "boolean") return v ? t("an", "on") : t("aus", "off");
-  if (typeof v === "number") return v.toLocaleString(LOCALE_TAG);
-  if (typeof v === "string") return v === "" ? t("leer", "empty") : t(`„${v}“`, `“${v}”`);
-  if (isObj(v) && typeof v.set === "boolean" && Object.keys(v).length === 1) return v.set ? t("gesetzt", "set") : t("nicht gesetzt", "not set");
+  if (v === true || v === false) return v ? t("an", "on") : t("aus", "off");
+  if (Number.isFinite(v) || Number.isNaN(v) || v === Infinity || v === -Infinity) return Number(v).toLocaleString(LOCALE_TAG);
+  const text = textValue.safeParse(v);
+  if (text.success) return text.data === "" ? t("leer", "empty") : t(`„${text.data}“`, `“${text.data}”`);
+  if (z.util.isObject(v) && (v.set === true || v.set === false) && Object.keys(v).length === 1) return v.set ? t("gesetzt", "set") : t("nicht gesetzt", "not set");
   const json = JSON.stringify(v);
   return json.length > 160 ? `${json.slice(0, 157)}…` : json;
 }
 export function settingsChangeText(t: T, c: SettingsChange): string {
   if (c.section === "limits") return t(`Grenzen: ${changeText(t, c.change)}`, `Limits: ${changeText(t, c.change)}`);
   if (c.before === null && c.after !== null) return t(`${c.path}: neu, ${valueText(t, c.after)}`, `${c.path}: new, ${valueText(t, c.after)}`);
-  if (c.after === null && c.before !== null && typeof c.before === "object") return t(`${c.path}: entfernt (war ${valueText(t, c.before)})`, `${c.path}: removed (was ${valueText(t, c.before)})`);
+  if (c.after === null && (z.util.isObject(c.before) || Array.isArray(c.before))) return t(`${c.path}: entfernt (war ${valueText(t, c.before)})`, `${c.path}: removed (was ${valueText(t, c.before)})`);
   return `${c.path}: ${valueText(t, c.before)} → ${valueText(t, c.after)}`;
 }
 function secretText(t: T, path: SecretPath): string {
@@ -78,23 +84,44 @@ export function settingsIssueText(t: T, e: SettingsIssue): string {
   }
 }
 
+const side = z.object({
+  actions: z.number().nullable(), limit: z.number().nullable(), period: z.enum(QUOTA_PERIODS), exempt: z.boolean(),
+  after: z.string().nullable(), afterLimit: z.number().nullish(), otherPeriods: z.boolean(),
+}).nullable();
+const target = { target: z.string(), name: z.string() };
+const settingValue = z.union([z.number(), z.string()]).nullable();
+const limitValue = z.union([settingValue, z.boolean()]);
+const limitsChange = z.discriminatedUnion("area", [
+  z.object({ area: z.literal("setting"), field: z.enum(["defaultUserStorageMb", "maxUploadMb", "defaultUserWorkspaces", "moreLimitsUrl", "unit"]), before: settingValue, after: settingValue }),
+  z.object({ area: z.literal("limits"), ...target, field: z.enum([...USER_LIMIT_FIELDS, "storageMode"]), before: limitValue, after: limitValue }),
+  z.object({ area: z.literal("limitsRemoved"), ...target }),
+  z.object({ area: z.literal("quota"), ...target, scope: z.enum(QUOTA_SCOPES), before: side, after: side, unit: z.enum(["cost", "tokens"]), currency: z.string() }),
+  z.object({
+    area: z.literal("model"), ...target, before: z.string().nullable(), after: z.string().nullable(),
+    beforeChoice: z.boolean().optional(), afterChoice: z.boolean().optional(), beforeSmallest: z.boolean().optional(), afterSmallest: z.boolean().optional(),
+  }),
+]);
+const issue = z.object({
+  path: z.string(), code: z.string(), allowed: z.array(z.string()).optional(), max: z.number().optional(),
+  min: z.number().optional(), value: z.string().optional(), message: z.string().optional(),
+});
+const importResult = z.object({
+  ok: z.boolean(), applied: z.boolean().optional(), errorCount: z.number().optional(),
+  errors: z.array(issue).default([]), notes: z.array(issue),
+  secrets: z.array(z.enum(["instance.sftpBackup.password", "instance.sftpBackup.privateKey", "instance.sftpBackup.passphrase", "ai.apiKey"])),
+  changes: z.array(z.union([
+    z.object({ section: z.literal("limits"), change: limitsChange }),
+    z.object({ section: z.enum(["instance", "ai"]).default("instance"), path: z.string(), before: z.unknown(), after: z.unknown() }),
+  ])),
+}) satisfies z.ZodType<Partial<SettingsImportResult>>;
+
 export function SettingsFile() {
   const t = useT();
   const { mutate, onError, load } = useAdminData();
   const [text, setText] = useState("");
-  const [checked, setChecked] = useState<{ text: string; result: SettingsImportResult } | null>(null);
-  const [applied, setApplied] = useState<SettingsImportResult | null>(null);
-  const [busy, setBusy] = useState(false);
-  const busyRun = async (fn: () => Promise<void>) => {
-    setBusy(true);
-    try {
-      await fn();
-    } catch (e) {
-      onError((e as Error).message);
-    } finally {
-      setBusy(false);
-    }
-  };
+  const [checked, setChecked] = useState<{ text: string; result: z.infer<typeof importResult> } | null>(null);
+  const [applied, setApplied] = useState<z.infer<typeof importResult> | null>(null);
+  const [busy, busyRun] = useAdminAction(onError);
   const exportFile = () =>
     busyRun(async () => {
       const file = await mutate({ action: "admin.settingsExport" });
@@ -113,15 +140,20 @@ export function SettingsFile() {
   const check = () =>
     busyRun(async () => {
       setApplied(null);
-      const result = (await mutate({ action: "admin.settingsImport", file: text, dryRun: true })) as SettingsImportResult;
+      setChecked(null);
+      const result = importResult.parse(await mutate({ action: "admin.settingsImport", file: text, dryRun: true }));
       setChecked({ text, result });
     });
-  const apply = async () => {
+  const apply = () => {
     if (!checked || checked.text !== text || !checked.result.ok) return;
     const n = checked.result.changes.length;
-    if (!(await confirmAsk(t(`${n} Änderungen jetzt übernehmen? Alle oder keine werden gespeichert.`, `Apply ${n} changes now? All or none are saved.`), t("Übernehmen", "Apply")))) return;
-    void busyRun(async () => {
-      const result = (await mutate({ action: "admin.settingsImport", file: text, dryRun: false })) as SettingsImportResult;
+    return busyRun(async () => {
+      if (!(await confirmAsk(t(`${n} Änderungen jetzt übernehmen? Alle oder keine werden gespeichert.`, `Apply ${n} changes now? All or none are saved.`), t("Übernehmen", "Apply")))) return;
+      const result = importResult.parse(await mutate({ action: "admin.settingsImport", file: text, dryRun: false }));
+      if (!result.ok) {
+        setChecked({ text, result });
+        return;
+      }
       setApplied(result);
       setChecked(null);
       await load();
@@ -139,7 +171,7 @@ export function SettingsFile() {
     >
       <div className="setting-row wide limits-file">
         <div className="limits-file-actions flex flex-wrap items-center gap-fixed-8">
-          <button type="button" className="button" disabled={busy} onClick={() => void exportFile()}>
+          <button type="button" className="button" disabled={busy} onClick={exportFile}>
             <DownloadSimple size={16} aria-hidden />
             {t("Exportieren", "Export")}
           </button>
@@ -152,34 +184,38 @@ export function SettingsFile() {
               hidden
               aria-label={t("Datei mit Einstellungen öffnen", "Open a file with settings")}
               disabled={busy}
-              onChange={async (e) => {
+              onChange={(e) => {
                 const file = e.currentTarget.files?.[0];
                 e.currentTarget.value = "";
                 if (!file) return;
-                setText(await file.text());
-                setChecked(null);
-                setApplied(null);
+                return busyRun(async () => {
+                  setText(await file.text());
+                  setChecked(null);
+                  setApplied(null);
+                });
               }}
             />
           </label>
         </div>
-        <label className="limits-file-label [display:grid] gap-fixed-4">
+        <label className="limits-file-label display-grid gap-fixed-4">
           {t("Einstellungsdatei (JSON)", "Settings file (JSON)")}
           <textarea
             className="limits-file-text w-full min-h-fixed-180 [font-family:var(--font-mono)]"
             rows={12}
             spellCheck={false}
             autoComplete="off"
+            readOnly={busy}
             value={text}
             placeholder={'{ "format": "flowplan-settings", "version": 1, "instance": { … }, "ai": { … }, "limits": { … } }'}
             onChange={(e) => {
               setText(e.currentTarget.value);
+              setChecked(null);
               setApplied(null);
             }}
           />
         </label>
         <div className="limits-file-actions flex flex-wrap items-center gap-fixed-8">
-          <button type="button" className="button" disabled={busy || !text.trim()} onClick={() => void check()}>
+          <button type="button" className="button" disabled={busy || !text.trim()} onClick={check}>
             {t("Prüfen", "Check")}
           </button>
           <button type="button" className="button primary" disabled={busy || !current?.ok || !current.changes.length} onClick={apply}>

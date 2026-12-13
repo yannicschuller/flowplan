@@ -40,7 +40,7 @@ export function toggleWeekday(rule: TaskRepeat, day: number): TaskRepeat {
   return normalizeTaskRepeat({ ...rule, weekdays: days.includes(day) ? days.filter((d) => d !== day) : [...days, day] })!;
 }
 // An interval typed in: 1–99.
-export const clampInterval = (value: unknown) => Math.min(99, Math.max(1, Math.round(Number(value) || 1)));
+export const clampInterval = (value: string | number) => Math.min(99, Math.max(1, Math.round(Number(value) || 1)));
 
 // The due date the next one gets once this one is done; null when it
 // counts from the day it is ticked off (not known yet).

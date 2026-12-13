@@ -159,13 +159,13 @@ test("schema is an actual top-level array with exactly three branches", () => {
   assert.equal(confirmedSchema.execution.properties.payloads.items.minLength, undefined);
   assert.equal(confirmedSchema.execution.properties.payloads.items.visibleContent, undefined);
   assert.equal(confirmedSchema.remediation.properties.code_changes.items.properties.fixed_code.minLength, undefined);
-});
+}).catch(failRegistration);
 
 test("accepts a producer-shaped findings document through the CLI", () => {
   const result = runCli(JSON.stringify(producerShapedFindings()));
   assert.equal(result.status, 0, cliOutput(result));
   assert.match(result.stdout, /PASS: 3 findings valid/);
-});
+}).catch(failRegistration);
 
 test("accepts empty output and each complete branch", () => {
   assert.deepEqual(errorsFor([]), []);
@@ -176,13 +176,13 @@ test("accepts empty output and each complete branch", () => {
   const deploymentOnly = needsValidation();
   delete deploymentOnly.validation_plan.local;
   assert.deepEqual(errorsFor([deploymentOnly]), []);
-});
+}).catch(failRegistration);
 
 test("allows a one-line finding trace", () => {
   const finding = confirmed();
   finding.trace = [source("entrypoint")];
   assert.deepEqual(errorsFor([finding]), []);
-});
+}).catch(failRegistration);
 
 test("rejects empty required content", () => {
   const cases = [
@@ -199,7 +199,7 @@ test("rejects empty required content", () => {
     [rejected, (finding) => { finding.claimed_root_cause = ""; }],
   ];
   for (const [factory, mutate] of cases) rejectMutation(factory, mutate);
-});
+}).catch(failRegistration);
 
 test("preserves exact payload and replacement-code strings", () => {
   const finding = confirmed();
@@ -211,7 +211,7 @@ test("preserves exact payload and replacement-code strings", () => {
   assert.deepEqual(errorsFor([finding]), []);
   assert.deepEqual(finding.execution.payloads, payloads);
   assert.equal(finding.remediation.code_changes[0].fixed_code, fixedCode);
-});
+}).catch(failRegistration);
 
 test("rejects invalid scalars and whitespace, control, format, or default-ignorable prose", () => {
   for (const invisible of ["\u0000\t\r\n\u001f\u007f\u200b", "\u034f", "\ufe0f", "\ud800", "\udc00", "visible\ud800"]) {
@@ -229,7 +229,7 @@ test("rejects invalid scalars and whitespace, control, format, or default-ignora
     ];
     for (const [factory, mutate] of cases) rejectMutation(factory, mutate);
   }
-});
+}).catch(failRegistration);
 
 test("quotes input-derived controls in direct validation values and paths", () => {
   const finding = confirmed();
@@ -247,12 +247,12 @@ test("quotes input-derived controls in direct validation values and paths", () =
     assert(output.includes(escaped), `missing escaped diagnostic ${escaped}`);
   }
   assertNoInjectedControlBytes(output);
-});
+}).catch(failRegistration);
 
 test("rejects line zero", () => {
   rejectMutation(confirmed, (finding) => { finding.trace[0].line = 0; });
   rejectMutation(rejected, (finding) => { finding.evidence[0].line = 0; });
-});
+}).catch(failRegistration);
 
 test("does not treat inherited or Object-prototype properties as schema properties", () => {
   rejectMutation(confirmed, (finding) => { finding.constructor = "not allowed"; });
@@ -264,14 +264,14 @@ test("does not treat inherited or Object-prototype properties as schema properti
     required: ["constructor"],
     additionalProperties: false,
   }).some((error) => error.includes("missing required")));
-});
+}).catch(failRegistration);
 
 test("oneOf requires exactly one passing branch", () => {
   assert(collect("value", { oneOf: [{ type: "string" }, { minLength: 1 }] }, "$test")
     .some((error) => error.includes("matched 2")));
   assert(collect(7, { oneOf: [{ type: "string" }, { minimum: 10 }] }, "$test")
     .some((error) => error.includes("matched 0")));
-});
+}).catch(failRegistration);
 
 test("rejects duplicate fingerprints and unique array entries", () => {
   const first = confirmed();
@@ -279,7 +279,7 @@ test("rejects duplicate fingerprints and unique array entries", () => {
   second.fingerprint = first.fingerprint;
   assert(errorsFor([first, second]).some((error) => error.includes("duplicate of")));
   rejectMutation(needsValidation, (finding) => { finding.blockers = [finding.blockers[0], finding.blockers[0]]; });
-});
+}).catch(failRegistration);
 
 test("uses canonical Set uniqueness for structured entries at the array limit", () => {
   const entries = Array.from({ length: LIMITS.arrayItems }, (_, id) => ({ id, label: String(id) }));
@@ -289,7 +289,7 @@ test("uses canonical Set uniqueness for structured entries at the array limit", 
   duplicate.push({ label: "0", id: 0 });
   assert(collect(duplicate, { type: "array", uniqueItems: true })
     .some((error) => error.includes(`duplicate at index ${LIMITS.arrayItems - 1}`)));
-});
+}).catch(failRegistration);
 
 test("bounds canonical uniqueness keys and Set storage", () => {
   const oversizedKey = "x".repeat(LIMITS.canonicalKeyBytes + 1);
@@ -300,20 +300,20 @@ test("bounds canonical uniqueness keys and Set storage", () => {
   const largeUniqueItems = Array.from({ length: 6 }, (_, index) => `${index}${"x".repeat(itemLength)}`);
   assert(collect(largeUniqueItems, { type: "array", uniqueItems: true })
     .some((error) => error.includes("canonical uniqueness set exceeds")));
-});
+}).catch(failRegistration);
 
 test("requires findings to be sorted by fingerprint", () => {
   const first = confirmed();
   const second = rejected();
   assert(errorsFor([second, first]).some((error) => error.includes("sorted lexicographically")));
-});
+}).catch(failRegistration);
 
 test("rejects severity above demonstrated impact", () => {
   rejectMutation(confirmed, (finding) => {
     finding.severity.overall_severity = "high";
     finding.severity.impact.score = "medium";
   });
-});
+}).catch(failRegistration);
 
 test("rejects unsafe source paths", () => {
   const badPaths = [
@@ -358,7 +358,7 @@ test("rejects unsafe source paths", () => {
   rejectMutation(confirmed, (finding) => {
     finding.remediation.code_changes = [{ file_name: "src/file:name.c", fixed_code: "replacement" }];
   });
-});
+}).catch(failRegistration);
 
 test("accepts legitimate Unicode source paths and prose", () => {
   const finding = confirmed();
@@ -370,7 +370,7 @@ test("accepts legitimate Unicode source paths and prose", () => {
     fixed_code: "replacement",
   }];
   assert.deepEqual(errorsFor([finding]), []);
-});
+}).catch(failRegistration);
 
 test("CLI rejects input above the byte limit without an exception trace", () => {
   const result = runCli(Buffer.alloc(LIMITS.inputBytes + 1, 0x20));
@@ -378,7 +378,7 @@ test("CLI rejects input above the byte limit without an exception trace", () => 
   assert.equal(result.status, 1, output);
   assert.match(output, new RegExp(`input exceeds ${LIMITS.inputBytes} byte limit`));
   assert.doesNotMatch(output, /RangeError|Maximum call stack|heap out of memory/i);
-});
+}).catch(failRegistration);
 
 test("CLI rejects invalid UTF-8 without replacement or an exception trace", () => {
   const findings = producerShapedFindings();
@@ -398,7 +398,7 @@ test("CLI rejects invalid UTF-8 without replacement or an exception trace", () =
   assert.equal(result.status, 1, output);
   assert.match(output, /input is not valid UTF-8/);
   assert.doesNotMatch(output, /TypeError|stack|at validate-findings/i);
-});
+}).catch(failRegistration);
 
 test("quotes input-derived controls in CLI validation errors", { skip: !HAS_SAFE_INPUT_OPEN }, () => {
   const finding = confirmed();
@@ -411,7 +411,7 @@ test("quotes input-derived controls in CLI validation errors", { skip: !HAS_SAFE
   assert.match(result.stderr, /\\u001b/);
   assert.match(result.stderr, /\\u202e/);
   assertNoInjectedControlBytes(result.stderr);
-});
+}).catch(failRegistration);
 
 test("returns a generic syntax error without parser-supplied controls", { skip: !HAS_SAFE_INPUT_OPEN }, () => {
   const malformed = Buffer.concat([
@@ -424,7 +424,7 @@ test("returns a generic syntax error without parser-supplied controls", { skip: 
   assert.equal(result.status, 1, cliOutput(result));
   assert.equal(result.stderr, "Failed to parse findings JSON: invalid JSON syntax\n");
   assertNoInjectedControlBytes(result.stderr);
-});
+}).catch(failRegistration);
 
 test("does not reflect controls from a failed CLI input path", () => {
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), "validate-findings-path-"));
@@ -440,7 +440,7 @@ test("does not reflect controls from a failed CLI input path", () => {
   } finally {
     fs.rmSync(directory, { recursive: true, force: true });
   }
-});
+}).catch(failRegistration);
 
 test("CLI rejects lone-surrogate prose without changing payload semantics", () => {
   const findings = producerShapedFindings();
@@ -450,7 +450,7 @@ test("CLI rejects lone-surrogate prose without changing payload semantics", () =
   assert.equal(result.status, 1, output);
   assert.match(output, /must contain only valid Unicode scalar values/);
   assert.doesNotMatch(output, /stack|at validate-findings/i);
-});
+}).catch(failRegistration);
 
 test("CLI rejects Unicode format controls in source paths", () => {
   const findings = producerShapedFindings();
@@ -460,7 +460,7 @@ test("CLI rejects Unicode format controls in source paths", () => {
   assert.equal(result.status, 1, output);
   assert.match(output, /must be a safe repository-relative source path/);
   assert.doesNotMatch(output, /stack|at validate-findings/i);
-});
+}).catch(failRegistration);
 
 test("CLI rejects a FIFO without blocking", { skip: process.platform === "win32" || !HAS_SAFE_INPUT_OPEN }, () => {
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), "validate-findings-fifo-"));
@@ -481,7 +481,7 @@ test("CLI rejects a FIFO without blocking", { skip: process.platform === "win32"
   } finally {
     fs.rmSync(directory, { recursive: true, force: true });
   }
-});
+}).catch(failRegistration);
 
 test("CLI rejects a symlink without following it", { skip: process.platform === "win32" || !HAS_SAFE_INPUT_OPEN }, () => {
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), "validate-findings-symlink-"));
@@ -502,7 +502,7 @@ test("CLI rejects a symlink without following it", { skip: process.platform === 
   } finally {
     fs.rmSync(directory, { recursive: true, force: true });
   }
-});
+}).catch(failRegistration);
 
 test("CLI rejects input above the nesting-depth limit without an exception trace", () => {
   const levels = LIMITS.nestingDepth + 1;
@@ -511,7 +511,7 @@ test("CLI rejects input above the nesting-depth limit without an exception trace
   assert.equal(result.status, 1, output);
   assert.match(output, new RegExp(`${LIMITS.nestingDepth} level nesting depth limit`));
   assert.doesNotMatch(output, /RangeError|Maximum call stack|heap out of memory/i);
-});
+}).catch(failRegistration);
 
 test("CLI rejects an oversized array without an exception trace", () => {
   const result = runCli(JSON.stringify(Array(LIMITS.arrayItems + 1).fill(null)));
@@ -519,14 +519,14 @@ test("CLI rejects an oversized array without an exception trace", () => {
   assert.equal(result.status, 1, output);
   assert.match(output, new RegExp(`${LIMITS.arrayItems} item array limit`));
   assert.doesNotMatch(output, /RangeError|Maximum call stack|heap out of memory/i);
-});
+}).catch(failRegistration);
 
 test("checks pattern and branch invariants", () => {
   rejectMutation(rejected, (finding) => { finding.fingerprint = "not stable"; });
   rejectMutation(needsValidation, (finding) => {
     finding.severity = { impact: { score: "low" }, overall_severity: "low" };
   });
-});
+}).catch(failRegistration);
 
 test("rejects unsupported and malformed schema keywords", () => {
   assert(collectSchemaErrors({ type: "string", format: "uuid" }).some((error) => error.includes("format")));
@@ -534,7 +534,7 @@ test("rejects unsupported and malformed schema keywords", () => {
   assert(collectSchemaErrors({ type: "string", visibleContent: "yes" }).some((error) => error.includes("expected boolean")));
   assert(collectSchemaErrors({ type: "array", visibleContent: true }).some((error) => error.includes("requires type")));
   assert.notEqual(validateDocument([], { type: "array", maxItems: 1 }).length, 0);
-});
+}).catch(failRegistration);
 
 test("caps malformed 1000-finding validation output", () => {
   assert.equal(errorsFor(Array.from({ length: LIMITS.arrayItems }, () => null)).length, LIMITS.validationErrors);
@@ -547,7 +547,7 @@ test("caps malformed 1000-finding validation output", () => {
   assert.match(output, /output capped at 100/);
   assert(output.length < 20000, `unexpected output length ${output.length}`);
   assert.doesNotMatch(output, /RangeError|Maximum call stack|stack|at validate-findings/i);
-});
+}).catch(failRegistration);
 
 test("caps amplified in-limit findings output under a constrained Node heap", { skip: !HAS_SAFE_INPUT_OPEN }, () => {
   const findings = Array.from({ length: 750 }, () => ({
@@ -569,7 +569,7 @@ test("caps amplified in-limit findings output under a constrained Node heap", { 
   assert.match(output, /output capped at 100/);
   assert(output.length < 20000, `unexpected output length ${output.length}`);
   assert.doesNotMatch(output, /heap out of memory|allocation failed|RangeError|Maximum call stack/i);
-});
+}).catch(failRegistration);
 
 test("keeps shared helpers aligned with the coverage-ledger validator", () => {
   const findingsModule = require("./validate-findings.cjs");
@@ -649,4 +649,10 @@ test("keeps shared helpers aligned with the coverage-ledger validator", () => {
       `prose verdict diverges for ${JSON.stringify(value)}`,
     );
   }
-});
+}).catch(failRegistration);
+
+function failRegistration(error) {
+  queueMicrotask(() => {
+    throw error;
+  });
+}

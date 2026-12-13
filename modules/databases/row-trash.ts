@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { isCellText } from "@/modules/database-model/empty-value";
 import { purgeRecordInk } from "@/modules/document-model/page-ink-surfaces";
 import { all, id, one, run, nowText, daysAgoText } from "@/modules/platform/db";
 import { HttpError } from "@/modules/platform/http-error";
@@ -11,7 +12,7 @@ import { trashedRole, type Payload } from "./trashed-role";
 import { cellText } from "@/modules/shared/cell-text";
 import { raiseTicketCounter } from "@/modules/database-model/ticket-numbers";
 import { ct } from "@/modules/platform/content-locale";
-import type { Field, Identity, Page } from "@/modules/shared/types";
+import type { Field, Identity, Page, Row } from "@/modules/shared/types";
 import { filterAsync } from "@/modules/shared/each-async";
 import { purgeRecordSubPages, restoreRecordSubPages, trashRecordSubPages } from "./record-pages";
 
@@ -23,7 +24,7 @@ export { trashedRole };
 export const ROW_TRASH_DAYS = 30;
 // Called inside the command transaction instead of deleting a record directly.
 export async function trashRow(user: Identity, page: Page, rowId: string) {
-  const row = await one<Record<string, unknown> & { cells: string }>(
+  const row = await one<Payload["row"]>(
     "SELECT * FROM rows WHERE id=? AND page_id=?",
     rowId,
     page.id,
@@ -33,16 +34,16 @@ export async function trashRow(user: Identity, page: Page, rowId: string) {
     "SELECT state,html,generation FROM row_documents WHERE row_id=?",
     rowId,
   );
-  const fields = JSON.parse(
+  const fields: Field[] = JSON.parse(
     (await one<{ fields: string }>(
       "SELECT fields FROM databases WHERE page_id=?",
       page.id,
     ))?.fields || "[]",
-  ) as Field[];
+  );
   // Its sub-pages first, while the record's rules still decide about them.
   const subPages = await trashRecordSubPages(user, page, rowId, nowText());
   const payload: Payload = {
-    ...(subPages ? { subPages } : {}),
+    ...(!!subPages && { subPages }),
     row,
     document: doc
       ? {
@@ -117,7 +118,7 @@ export async function listRowTrash(user: Identity, workspaceId: string) {
 }
 
 const input = z.object({ trashId: z.string().uuid() });
-async function entry(user: Identity, raw: unknown) {
+async function entry(user: Identity, raw: Parameters<typeof input.parse>[0]) {
   const { trashId } = input.parse(raw);
   const found = await one<{ page_id: string; payload: string }>(
     "SELECT page_id,payload FROM row_trash WHERE id=?",
@@ -127,14 +128,14 @@ async function entry(user: Identity, raw: unknown) {
   const page = await requirePage(user, found.page_id, true);
   if (page.locked) throw new HttpError(409, "Diese Seite ist gesperrt.");
   await requireUnlocked(user, page);
-  const payload = JSON.parse(found.payload) as Payload;
+  const payload: Payload = JSON.parse(found.payload);
   const role = await trashedRole(user, page, payload);
   if (!role) throw new HttpError(404, "Eintrag nicht im Papierkorb.");
   if (role === "viewer")
     throw new HttpError(403, "Dieser Eintrag ist für dich schreibgeschützt.");
   return { trashId, page, payload };
 }
-export async function restoreTrashedRow(user: Identity, raw: unknown) {
+export async function restoreTrashedRow(user: Identity, raw: Parameters<typeof input.parse>[0]) {
   const { trashId, page, payload } = await entry(user, raw);
   if (await one("SELECT 1 FROM rows WHERE id=?", trashId))
     throw new HttpError(
@@ -145,19 +146,21 @@ export async function restoreTrashedRow(user: Identity, raw: unknown) {
   // Two-way relations sync the other side on insert, which fails for a
   // linked record deleted meanwhile: that link is dropped, as the other
   // side already dropped it when this record was deleted.
-  const cells = JSON.parse(String(r.cells)) as Record<string, unknown>;
+  const cells: Row["cells"] = JSON.parse(String(r.cells));
   const twoWay = new Set(
     (await all<{ field_id: string }>("SELECT field_id FROM relation_endpoints WHERE page_id=?", page.id)).map((e) => e.field_id),
   );
-  const fields = JSON.parse(
+  const fields: Field[] = JSON.parse(
     (await one<{ fields: string }>("SELECT fields FROM databases WHERE page_id=?", page.id))?.fields || "[]",
-  ) as Field[];
+  );
   for (const f of fields) {
-    if (f.type !== "relation" || !twoWay.has(f.id) || !Array.isArray(cells[f.id])) continue;
+    if (f.type !== "relation" || !twoWay.has(f.id)) continue;
+    const links = cells[f.id];
+    if (!Array.isArray(links)) continue;
     cells[f.id] = await filterAsync(
-      cells[f.id] as unknown[],
+      links,
       async (target) =>
-        typeof target === "string" &&
+        isCellText(target) &&
         ((f.relationPage === page.id && target === trashId) ||
           !!(await one("SELECT 1 FROM rows WHERE id=? AND page_id=?", target, f.relationPage || ""))),
     );
@@ -168,8 +171,8 @@ export async function restoreTrashedRow(user: Identity, raw: unknown) {
   // records continue after it, also when the counter was set lower since
   // ("Nächste Nummer", a takeover, #1087).
   const number =
-    Number.isInteger(r.number) && !(await one("SELECT 1 FROM rows WHERE page_id=? AND number=?", page.id, r.number as number))
-      ? (r.number as number)
+    r.number != null && Number.isInteger(r.number) && !(await one("SELECT 1 FROM rows WHERE page_id=? AND number=?", page.id, r.number))
+      ? r.number
       : null;
   if (number) await raiseTicketCounter(page.id, number);
   await run(
@@ -179,7 +182,7 @@ export async function restoreTrashedRow(user: Identity, raw: unknown) {
     JSON.stringify(cells),
     Number(r.position) || 0,
     String(r.created_at || ""), nowText(),
-    (r.created_by as string | null) ?? null,
+    r.created_by ?? null,
     user.id,
     String(r.content || ""),
     String(r.icon || ""),
@@ -213,15 +216,15 @@ export async function restoreTrashedRow(user: Identity, raw: unknown) {
       String(c.id),
       page.id,
       trashId,
-      (c.author_id as string | null) ?? null,
+      c.author_id ?? null,
       String(c.body),
       Number(c.resolved) || 0,
       String(c.created_at || ""),
       // Formatted comments (#450); deleted before schema 125: none.
-      typeof c.rich_body === "string" ? c.rich_body : null,
+      isCellText(c.rich_body) ? c.rich_body : null,
       // Edits (#450); deleted before schema 126: none.
       Number(c.version) > 0 ? Number(c.version) : 1,
-      typeof c.edited_at === "string" ? c.edited_at : null,
+      isCellText(c.edited_at) ? c.edited_at : null,
     );
   for (const c of payload.reactions || [])
     await run(
@@ -263,7 +266,7 @@ export async function restoreTrashedRow(user: Identity, raw: unknown) {
   await reindexRowTasks(user, page, [trashId]);
   return { ok: true, pageId: page.id, rowId: trashId };
 }
-export async function purgeTrashedRow(user: Identity, raw: unknown) {
+export async function purgeTrashedRow(user: Identity, raw: Parameters<typeof input.parse>[0]) {
   const { trashId, page, payload } = await entry(user, raw);
   await run("DELETE FROM row_trash WHERE id=?", trashId);
   // Its handwriting goes with it (#812).

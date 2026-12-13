@@ -9,6 +9,7 @@ import { createServer } from "node:http";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { tcpAddress } from "./helpers/tcp-address";
 
 const puts: { path: string; length: string | undefined; chunked: boolean; bytes: number }[] = [];
 const server = createServer((req, res) => {
@@ -19,10 +20,15 @@ const server = createServer((req, res) => {
     if (req.method === "PUT") {
       const bytes = Buffer.concat(chunks).length;
       puts.push({ path: url.pathname, length: req.headers["content-length"], chunked: req.headers["transfer-encoding"] === "chunked", bytes });
-      if (!req.headers["content-length"]) return void res.writeHead(411).end();
+      if (!req.headers["content-length"]) {
+        res.writeHead(411).end();
+        return;
+      }
     }
-    if (req.method === "GET" && url.searchParams.get("list-type") === "2")
-      return void res.writeHead(200).end("<ListBucketResult><IsTruncated>false</IsTruncated></ListBucketResult>");
+    if (req.method === "GET" && url.searchParams.get("list-type") === "2") {
+      res.writeHead(200).end("<ListBucketResult><IsTruncated>false</IsTruncated></ListBucketResult>");
+      return;
+    }
     res.writeHead(200).end();
   });
 });
@@ -30,18 +36,20 @@ await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
 server.unref();
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-s3-length-"));
-process.env.S3_ENDPOINT = `http://127.0.0.1:${(server.address() as { port: number }).port}`;
+process.env.S3_ENDPOINT = `http://127.0.0.1:${tcpAddress(server.address()).port}`;
 process.env.S3_BUCKET = "bucket";
 process.env.S3_ACCESS_KEY_ID = "key";
 process.env.S3_SECRET_ACCESS_KEY = "secret";
 
 // Like Next.js' patched fetch: a Request's body goes on as a stream.
 const plain = globalThis.fetch;
-globalThis.fetch = ((input: RequestInfo | URL, init?: RequestInit) => {
-  if (input instanceof Request)
-    return plain(new Request(input.url, { method: input.method, headers: input.headers, body: input.body, duplex: "half" } as RequestInit));
+globalThis.fetch = (input, init) => {
+  if (input instanceof Request) {
+    const forwarded = { method: input.method, headers: input.headers, body: input.body, duplex: "half" } satisfies RequestInit & { duplex: "half" };
+    return plain(new Request(input.url, forwarded));
+  }
   return plain(input, init);
-}) as typeof fetch;
+};
 
 await import("../modules/platform/db");
 const { runScheduledBackup, errorText } = await import("../modules/admin/scheduled-backup");

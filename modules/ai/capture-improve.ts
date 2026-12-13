@@ -55,7 +55,7 @@ export function cleanImproved(answer: string) {
   return text.replace(/[ \t]+$/gm, "").replace(/\n{3,}/g, "\n\n").slice(0, IMPROVE_LIMITS.text);
 }
 
-export async function improveCapture(user: Identity, raw: unknown, signal?: AbortSignal) {
+export async function improveCapture(user: Identity, raw: Parameters<typeof input.parse>[0], signal?: AbortSignal) {
   const b = input.parse(raw);
   const text = b.text.trim();
   if (!text) throw new HttpError(400, ct("Bitte zuerst Text eingeben.", "Please enter some text first."));

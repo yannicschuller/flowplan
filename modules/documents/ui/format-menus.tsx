@@ -179,7 +179,7 @@ function FormatMenu<V extends string>({
                   {entry.icon}
                   <span>{entry.label}</span>
                   {keys && (
-                    <kbd className="block-menu-shortcut flex-[none] ms-auto p-[0] [border:0] [background:none] text-muted-foreground whitespace-nowrap" aria-hidden>
+                    <kbd className="block-menu-shortcut flex-none ms-auto p-[0] [border:0] [background:none] text-muted-foreground whitespace-nowrap" aria-hidden>
                       {keys}
                     </kbd>
                   )}

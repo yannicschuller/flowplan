@@ -65,10 +65,7 @@ export async function exportTemplate(
   };
   const entries = new Map<string, Buffer>([
     ["template.json", Buffer.from(JSON.stringify(manifest))],
-    ...files.map(
-      (f) =>
-        [`files/${f.original_id}`, Buffer.from(f.data)] as [string, Buffer],
-    ),
+    ...files.map((f): [string, Buffer] => [`files/${f.original_id}`, Buffer.from(f.data)]),
   ]);
   return { name: template.name, zip: await writeZip(entries) };
 }

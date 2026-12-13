@@ -88,16 +88,19 @@ test("readiness waits for the opening steps and names a failed data step, which 
   const step = dataSteps()[0].name;
   failedDataSteps().set(step, "boom");
   // Tried again at the next probe (at most once a minute).
-  (globalThis as { flowplanStepRetry?: number }).flowplanStepRetry = Date.now();
+  const holder: typeof globalThis & {
+    flowplanStepRetry?: number;
+    flowplanOpening?: import("../modules/platform/db-driver/connection").OpeningState;
+  } = globalThis;
+  holder.flowplanStepRetry = Date.now();
   const failing = await readiness();
   assert.equal(failing.ready, false);
   assert.match(String(failing.checks.opening.error), new RegExp(`data step ${step} failed: boom`));
-  (globalThis as { flowplanStepRetry?: number }).flowplanStepRetry = 0;
+  holder.flowplanStepRetry = 0;
   await readiness();
   for (let i = 0; i < 100 && failedDataSteps().size; i++) await new Promise((r) => setTimeout(r, 20));
   assert.equal((await readiness()).ready, true, "the step went through on the retry");
   // Opening steps that failed keep the instance out of the rotation.
-  const holder = globalThis as { flowplanOpening?: { state: string; error?: string } };
   const before = holder.flowplanOpening;
   holder.flowplanOpening = { state: "failed", error: "schema step: permission denied" };
   try {

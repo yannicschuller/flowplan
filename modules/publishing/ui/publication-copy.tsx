@@ -2,7 +2,9 @@
 import { useHydrated } from "@tanstack/react-router";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { Select } from "@/modules/ui/ui/select";
-import { useEffect, useState } from "react";
+import { useCallback, useState } from "react";
+import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
+import { publishingError, usePublishingAction } from "./publishing-action";
 import { api } from "@/modules/ui/ui/ui";
 import type { Bootstrap } from "@/modules/shared/types";
 
@@ -11,43 +13,54 @@ import type { Bootstrap } from "@/modules/shared/types";
 // leads to the publication on the app's address, where `autoOpen` (?copy=1)
 // unfolds the copy at once.
 export function PublicationCopy({ token, appHref, autoOpen = false }: { token: string; appHref?: string; autoOpen?: boolean }) {
+  return <CopyForm key={token} token={token} appHref={appHref} autoOpen={autoOpen} />;
+}
+
+function CopyForm({ token, appHref, autoOpen }: { token: string; appHref?: string; autoOpen: boolean }) {
   const t = useT();
   const hydrated = useHydrated();
-  const [open, setOpen] = useState(false),
+  const { busy, begin, finish } = usePublishingAction(token);
+  const [open, setOpen] = useState(autoOpen && !appHref),
     [boot, setBoot] = useState<Bootstrap | null>(null),
     [signedOut, setSignedOut] = useState(false),
     [workspace, setWorkspace] = useState(""),
     [space, setSpace] = useState(""),
-    [busy, setBusy] = useState(false),
+    [request, setRequest] = useState({ workspaceId: "" }),
     [error, setError] = useState("");
-  useEffect(() => {
-    if (!autoOpen || appHref) return;
-    setOpen(true);
-    void load();
-    // Once, when the page opens.
-  }, []);
-  async function load(workspaceId?: string) {
-    setError("");
-    const response = await fetch(
-      `/api/bootstrap${workspaceId ? `?workspace=${workspaceId}` : ""}`,
-    );
+  const load = useCallback(async (signal: AbortSignal) => {
+    if (!open || appHref) return;
+    const requested = request.workspaceId;
+    const query = requested ? "?" + new URLSearchParams({ workspace: requested }) : "";
+    const response = await fetch("/api/bootstrap" + query, { signal, cache: "no-store" });
+    if (signal.aborted) return;
     if (response.status === 401) {
       setSignedOut(true);
       return;
     }
-    if (!response.ok) {
-      setError(t("Arbeitsbereiche konnten nicht geladen werden.", "Workspaces could not be loaded."));
+    if (!response.ok) throw new Error();
+    const next: Bootstrap = await response.json();
+    if (signal.aborted) return;
+    const id = next.workspace.id;
+    if (requested && requested !== id) throw new Error();
+    const writable = next.workspaces.filter((w) => w.role !== "viewer");
+    if (!requested && writable.length && !writable.some((w) => w.id === id)) {
+      setRequest({ workspaceId: writable[0].id });
       return;
     }
-    const next = (await response.json()) as Bootstrap;
+    const destination = next.spaces.find((s) => s.visibility === "private") ?? next.spaces[0];
     setBoot(next);
-    setWorkspace(next.workspace.id);
-    setSpace(
-      next.spaces.find((s) => s.visibility === "private")?.id ||
-        next.spaces[0]?.id ||
-        "",
-    );
-  }
+    setWorkspace(id);
+    setSpace(destination?.id ?? "");
+  }, [open, appHref, request]);
+  useAbortableTask(load, {
+    onStart: () => {
+      if (open && !appHref) setError("");
+    },
+    onError: () => setError(t("Arbeitsbereiche konnten nicht geladen werden.", "Workspaces could not be loaded.")),
+  });
+  const requested = request.workspaceId;
+  const loading = !!requested && requested !== workspace;
+  const canCopy = !loading && !!space && boot?.workspaces.some((w) => w.id === workspace && w.role !== "viewer");
   return (
     <div className="publication-copy">
       {appHref ? (
@@ -58,10 +71,7 @@ export function PublicationCopy({ token, appHref, autoOpen = false }: { token: s
         <button
           className="button"
           disabled={!hydrated}
-          onClick={() => {
-            setOpen(true);
-            void load();
-          }}
+          onClick={() => setOpen(true)}
         >
           {t("In meinen Arbeitsbereich kopieren", "Copy to my workspace")}
         </button>
@@ -76,7 +86,9 @@ export function PublicationCopy({ token, appHref, autoOpen = false }: { token: s
         <form
           onSubmit={async (e) => {
             e.preventDefault();
-            setBusy(true);
+            if (!canCopy) return;
+            const signal = begin();
+            if (!signal) return;
             setError("");
             try {
               const result = await api<{ id: string }>("/api/command", {
@@ -85,19 +97,21 @@ export function PublicationCopy({ token, appHref, autoOpen = false }: { token: s
                 workspaceId: workspace,
                 spaceId: space,
               });
+              if (signal.aborted) return;
+              if (!result?.id) throw new Error();
               location.href = `/#page=${result.id}`;
             } catch (err) {
-              setError((err as Error).message);
-              setBusy(false);
+              if (!signal.aborted) setError(publishingError(err, token));
+              finish(signal);
             }
           }}
         >
           <label>
             {t("Arbeitsbereich", "Workspace")}
             <Select
-              value={workspace}
+              value={requested || workspace}
               disabled={busy}
-              onChange={(e) => void load(e.target.value)}
+              onChange={(e) => setRequest({ workspaceId: e.target.value })}
             >
               {boot.workspaces
                 .filter((w) => w.role !== "viewer")
@@ -111,8 +125,8 @@ export function PublicationCopy({ token, appHref, autoOpen = false }: { token: s
           <label>
             {t("Bereich", "Space")}
             <Select
-              value={space}
-              disabled={busy}
+              value={loading ? "" : space}
+              disabled={busy || loading}
               onChange={(e) => setSpace(e.target.value)}
             >
               {boot.spaces.map((s) => (
@@ -122,7 +136,7 @@ export function PublicationCopy({ token, appHref, autoOpen = false }: { token: s
               ))}
             </Select>
           </label>
-          <button className="button primary" disabled={busy || !space}>
+          <button className="button primary" disabled={busy || !canCopy}>
             {busy ? t("Wird kopiert …", "Copying …") : t("Kopie anlegen", "Create copy")}
           </button>
           <p className="muted">
@@ -135,6 +149,9 @@ export function PublicationCopy({ token, appHref, autoOpen = false }: { token: s
       {error && (
         <p role="alert" className="error">
           {error}
+          {(!boot || loading) && (
+            <button className="button" onClick={() => setRequest({ workspaceId: requested })}>{t("Erneut versuchen", "Try again")}</button>
+          )}
         </p>
       )}
     </div>

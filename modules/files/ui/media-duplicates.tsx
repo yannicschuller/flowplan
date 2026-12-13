@@ -8,9 +8,10 @@
 // Annotated PDFs: the annotated file is the one that stays (the others'
 // "Behalten" is off); two or more annotated files are never merged, the
 // group names the pages that show them.
+import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
 import { displayDate } from "@/modules/shared/display-date";
 import "@/modules/files/ui/media-reuse.css";
-import { useEffect, useId, useState, type ReactNode } from "react";
+import { useCallback, useId, useState, type ReactNode } from "react";
 import { ArrowsMerge, File as FileIcon, FilePdf, LockSimple, PencilSimple } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { Modal } from "@/modules/ui/ui/ui";
@@ -20,7 +21,8 @@ import type { MediaItem, MediaKind } from "@/modules/files/media-library";
 import type { DuplicateGroup, MergeBlocker } from "@/modules/files/duplicate-types";
 
 type Result = { exact: DuplicateGroup[]; maybe: DuplicateGroup[]; duplicates: number; bytes: number; maybeCount: number };
-type Act = (b: Record<string, unknown>) => Promise<unknown>;
+export type MergeFiles = { action: "files.merge"; fileIds: string[]; keepId: string };
+type Act = (b: MergeFiles) => Promise<{ merged?: number } | boolean | null>;
 
 const size = (bytes: number) =>
   bytes < 1024 * 1024
@@ -51,38 +53,35 @@ export function MediaDuplicates({
   const [keep, setKeep] = useState<Record<string, string>>({});
   const [confirm, setConfirm] = useState<DuplicateGroup | null>(null);
   const [busy, setBusy] = useState(false);
-  useEffect(() => {
-    const controller = new AbortController();
-    const timer = setTimeout(() => {
-      void (async () => {
-        try {
-          const response = await fetch(`/api/media/duplicates?${new URLSearchParams({ workspace: workspaceId, kind, q: query })}`, {
-            signal: controller.signal,
-            cache: "no-store",
-          });
-          const data = await response.json();
-          if (!response.ok) throw new Error(serverMessage(data.error));
-          setResult(data);
-          setError("");
-        } catch (e) {
-          if ((e as Error).name !== "AbortError") setError((e as Error).message);
-        }
-      })();
-    }, 200);
-    return () => {
-      clearTimeout(timer);
-      controller.abort();
-    };
-  }, [workspaceId, kind, query, reload]);
+  const load = useCallback(async (signal: AbortSignal): Promise<Result> => {
+    const response = await fetch(`/api/media/duplicates?${new URLSearchParams({ workspace: workspaceId, kind, q: query })}`, {
+      signal,
+      cache: "no-store",
+    });
+    const data = await response.json();
+    if (!response.ok) throw new Error(serverMessage(data.error));
+    return data;
+  }, [workspaceId, kind, query]);
+  useAbortableTask(load, {
+    delay: 200,
+    reload,
+    onSuccess(data) {
+      setResult(data);
+      setError("");
+    },
+    onError(error) {
+      if (error.name !== "AbortError") setError(error.message);
+    },
+  });
 
   const kept = (group: DuplicateGroup) => keep[group.key] || group.keepId || group.files[0].id;
   async function merge(group: DuplicateGroup) {
     setBusy(true);
     try {
-      const done = (await act({ action: "files.merge", fileIds: group.files.map((f) => f.id), keepId: kept(group) })) as { merged?: number } | null;
+      const done = await act({ action: "files.merge", fileIds: group.files.map((f) => f.id), keepId: kept(group) });
       if (done) {
         setConfirm(null);
-        onMerged(done.merged ?? group.files.length - 1);
+        onMerged(done === true ? group.files.length - 1 : done.merged ?? group.files.length - 1);
         setReload((n) => n + 1);
       }
     } finally {
@@ -224,7 +223,7 @@ export function MediaDuplicates({
             <button type="button" className="button" disabled={busy} onClick={() => setConfirm(null)}>
               {t("Abbrechen", "Cancel")}
             </button>
-            <button type="button" className="button primary" disabled={busy} onClick={() => void merge(confirm)}>
+            <button type="button" className="button primary" disabled={busy} onClick={() => merge(confirm).catch(console.error)}>
               {t("Zusammenführen", "Merge")}
             </button>
           </div>

@@ -1,9 +1,10 @@
 "use client";
 import { useHydrated } from "@tanstack/react-router";
 import { isFormattedText } from "@/modules/shared/inline-markdown";
-import { serverMessage } from "@/modules/i18n/server-message";
+import { checkShareResponse, publishingError, usePublishingAction } from "./publishing-action";
 import { useT } from "@/modules/i18n/ui/i18n";
-import { useCallback, useRef, useState } from "react";
+import { z } from "zod";
+import { useCallback, useMemo, useRef, useState } from "react";
 import { useSharedLive } from "./shared-live";
 import dynamic from "@/modules/ui/ui/lazy-view";
 import { CellInput, FieldLabel, type CellFile } from "@/modules/databases/ui/cell-input";
@@ -24,11 +25,16 @@ type Content = {
   fields: Field[];
   related?: Record<string, { id: string; cells: { title: string } }[]>;
   files?: CellFile[];
-  cells: Record<string, unknown>;
+  cells: Row["cells"];
   comments: SharedComment[];
   // Comments switched off for the instance (#794): none shown or taken.
   commentsOff?: boolean;
 };
+type GuestAction =
+  | { action: "save"; version: string; title: string; html?: string; cells: Row["cells"] }
+  | { action: "create"; cells: Row["cells"] }
+  | { action: "comment"; name: string; body: string };
+
 // A guest can type into the server-rendered form while its scripts load.
 // React preserves those DOM values but does not replay their change events.
 function useGuestField() {
@@ -43,23 +49,29 @@ function useGuestField() {
 }
 
 const DRAFT_KEY = "flowplan-share-save";
+const draftText = z.string().catch("");
 type GuestDraft = { name: string; body: string; newTitle: string };
 
 // Only the reload of this history entry may consume the tab's pending draft.
 // Keep the text out of history, which browsers can persist to disk.
 function prepareReload(scope: string, draft: GuestDraft) {
+  let stored = false;
   const hasDraft = !!(draft.name || draft.body || draft.newTitle);
   try {
     const id = crypto.randomUUID();
     if (hasDraft) sessionStorage.setItem(DRAFT_KEY, JSON.stringify({ id, ...draft }));
+    stored = hasDraft;
     history.replaceState({ ...history.state, shareSaved: { scope, id } }, "");
     return true;
   } catch {
-    // With storage blocked, keep unsent text in the mounted form.
+    // Blocked storage keeps the draft mounted. Failed cleanup leaves an unmatched ID.
+    if (!stored) return !hasDraft;
     try {
       sessionStorage.removeItem(DRAFT_KEY);
-    } catch {}
-    return !hasDraft;
+    } catch {
+      return "cleanupFailed";
+    }
+    return false;
   }
 }
 
@@ -79,17 +91,19 @@ function GuestForm({ draftScope, token, initial, guestComments = true }: GuestFo
   const t = useT();
   const hydrated = useHydrated();
   const section = useRef<HTMLElement | null>(null);
+  const { busy, begin, finish } = usePublishingAction(draftScope);
   const [data, setData] = useState(initial),
+    [clientId, setClientId] = useState<string>(),
     [editing, setEditing] = useState(false),
     [title, setTitle] = useState(initial.title),
     [html, setHtml] = useState(initial.html),
     [cells, setCells] = useState(initial.cells),
     [name, setName, nameRef, nameInput] = useGuestField(),
     [body, setBody, bodyRef, bodyInput] = useGuestField(),
-    [busy, setBusy] = useState(false),
     [error, setError] = useState(""),
     [status, setStatus] = useState(""),
     [newTitle, setNewTitle, newTitleRef, newTitleInput] = useGuestField(),
+    [creating, setCreating] = useState(false),
     [uploaded, setUploaded] = useState<CellFile[]>([]);
   // The surrounding document and record fields are rendered on the server.
   // Keep the save acknowledgement for just the reload of this history entry.
@@ -112,20 +126,29 @@ function GuestForm({ draftScope, token, initial, guestComments = true }: GuestFo
       if (shareSaved.scope !== draftScope || !shareSaved.id || draft?.id !== shareSaved.id) return;
       // A field can be absent after a permission change, or already filled
       // by the guest before hydration.
-      if (nameInput.current && !nameInput.current.value && typeof draft.name === "string") setName(draft.name);
-      if (bodyInput.current && !bodyInput.current.value && typeof draft.body === "string") setBody(draft.body);
-      if (newTitleInput.current && !newTitleInput.current.value && typeof draft.newTitle === "string") setNewTitle(draft.newTitle);
+      if (nameInput.current && !nameInput.current.value) setName(draftText.parse(draft.name));
+      if (bodyInput.current && !bodyInput.current.value) setBody(draftText.parse(draft.body));
+      if (newTitleInput.current && !newTitleInput.current.value) setNewTitle(draftText.parse(draft.newTitle));
     } catch {
       // Unavailable or invalid session data must not block the saved page.
     }
   }, [draftScope, t, nameInput, bodyInput, newTitleInput, setName, setBody, setNewTitle]);
   // Content is edited live together with members and other guests.
   const versionRef = useRef(data.version);
-  versionRef.current = data.version;
+  const related = useMemo(() => Object.fromEntries(
+    Object.entries(data.related ?? {}).map(([page_id, choices]) => [
+      page_id,
+      choices.map(({ id, cells }, position): Row => ({
+        id, cells, page_id, position, version: 0,
+        created_at: "", updated_at: "", created_by: "", updated_by: "",
+      })),
+    ]),
+  ), [data.related]);
   const live = useSharedLive({
     token,
     pageId: data.pageId,
     rowId: data.rowId,
+    clientId,
     active: editing && data.canEditContent,
     onVersion: (version) => {
       versionRef.current = version;
@@ -134,27 +157,29 @@ function GuestForm({ draftScope, token, initial, guestComments = true }: GuestFo
   });
   async function upload(original: File) {
     setError("");
-    const file = await compressImage(original);
-    const form = new FormData();
-    form.set("pageId", data.pageId);
-    form.set("file", file);
     try {
+      const file = await compressImage(original);
+      const form = new FormData();
+      form.set("pageId", data.pageId);
+      form.set("file", file);
       const response = await fetch(`/api/share/${token}/files`, {
         method: "POST",
         body: form,
       });
       const result = await response.json();
-      if (!response.ok) throw new Error(serverMessage(result.error));
-      const file = result as CellFile;
-      setUploaded((list) => [...list, file]);
-      return file;
+      checkShareResponse(response, result);
+      if (!result?.url) throw new Error();
+      const uploadedFile: CellFile = result;
+      setUploaded((list) => [...list, uploadedFile]);
+      return uploadedFile;
     } catch (e) {
-      setError((e as Error).message);
+      setError(publishingError(e, token));
       return null;
     }
   }
-  async function send(payload: Record<string, unknown>) {
-    setBusy(true);
+  async function send(payload: GuestAction): Promise<Content | null> {
+    const signal = begin();
+    if (!signal) return null;
     setError("");
     setStatus("");
     try {
@@ -168,39 +193,48 @@ function GuestForm({ draftScope, token, initial, guestComments = true }: GuestFo
         }),
       });
       const result = await response.json();
-      if (!response.ok) throw new Error(serverMessage(result.error));
+      checkShareResponse(response, result);
+      if (signal.aborted) return null;
+      if (result?.pageId !== data.pageId || result.rowId !== data.rowId || !Array.isArray(result.comments)) throw new Error();
+      versionRef.current = result.version;
       setData(result);
-      return result as Content;
+      return result;
     } catch (e) {
-      setError((e as Error).message);
+      setError(publishingError(e, token));
       return null;
     } finally {
-      setBusy(false);
+      finish(signal);
     }
   }
   async function startEdit() {
-    setBusy(true);
+    const signal = begin();
+    if (!signal) return null;
     setError("");
     setStatus("");
     try {
       const query = new URLSearchParams({
         pageId: data.pageId,
-        ...(data.rowId ? { rowId: data.rowId } : {}),
+        ...(!!data.rowId && { rowId: data.rowId }),
       });
       const response = await fetch(`/api/share/${token}?${query}`, {
-        cache: "no-store",
+        cache: "no-store", signal,
       });
       const result = await response.json();
-      if (!response.ok) throw new Error(serverMessage(result.error));
+      checkShareResponse(response, result);
+      if (signal.aborted) return null;
+      if (result?.pageId !== data.pageId || result.rowId !== data.rowId || !Array.isArray(result.comments)) throw new Error();
+      versionRef.current = result.version;
       setData(result);
+      setClientId(crypto.randomUUID());
+      setUploaded([]);
       setTitle(result.title);
       setHtml(result.html);
       setCells(result.cells);
-      setEditing(true);
+      setEditing(result.role === "editor" && !result.locked);
     } catch (e) {
-      setError((e as Error).message);
+      setError(publishingError(e, token));
     } finally {
-      setBusy(false);
+      finish(signal);
     }
   }
   return (
@@ -229,6 +263,7 @@ function GuestForm({ draftScope, token, initial, guestComments = true }: GuestFo
               <input
                 aria-label={t("Seitentitel", "Page title")}
                 maxLength={500}
+                disabled={busy}
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
               />
@@ -237,15 +272,13 @@ function GuestForm({ draftScope, token, initial, guestComments = true }: GuestFo
           {data.fields
             .filter((f) => !["created_at", "updated_at"].includes(f.type))
             .map((f) => (
-              <FieldLabel key={f.id} field={f}>
+              <FieldLabel key={`${clientId}-${f.id}`} field={f}>
                 {f.name}
                 <CellInput
                   field={f}
                   value={cells[f.id]}
                   members={[]}
-                  related={
-                    (data.related || {}) as unknown as Record<string, Row[]>
-                  }
+                  related={related}
                   files={[...(data.files || []), ...uploaded]}
                   upload={async (file) => {
                     const result = await upload(file);
@@ -256,7 +289,7 @@ function GuestForm({ draftScope, token, initial, guestComments = true }: GuestFo
                   commit="change"
                   formatted={isFormattedText(f, data.fields)}
                   multiline
-                  onChange={(value) => setCells({ ...cells, [f.id]: value })}
+                  onChange={(value) => setCells((latest) => ({ ...latest, [f.id]: value }))}
                 />
               </FieldLabel>
             ))}
@@ -273,7 +306,9 @@ function GuestForm({ draftScope, token, initial, guestComments = true }: GuestFo
                   upload={upload}
                 />
                 <p className="shared-live-status m-[theme(--spacing-fixed-8)_0_0] text-secondary-text [font-size:var(--text-md)]" aria-live="polite">
-                  {live.state === "error"
+                  {live.resetRequired
+                    ? t("Die Seite wurde ersetzt. Kopiere ungespeicherte Inhalte, Titel und Eigenschaften vor dem Neuladen.", "This page was replaced. Copy unsaved content, title and properties before loading the latest version.")
+                    : live.state === "error"
                     ? t(`Live-Bearbeitung: ${live.error}`, `Live editing: ${live.error}`)
                     : live.state === "saving"
                       ? t("Live · wird gespeichert …", "Live · saving …")
@@ -281,22 +316,23 @@ function GuestForm({ draftScope, token, initial, guestComments = true }: GuestFo
                 </p>
               </>
             ) : (
-              <p className="muted">{t("Live-Bearbeitung wird verbunden …", "Connecting live editing …")}</p>
+              live.state === "error"
+                ? <p role="alert" className="field-error">{live.error}</p>
+                : <p className="muted">{t("Live-Bearbeitung wird verbunden …", "Connecting live editing …")}</p>
             ))}
           <div className="shared-actions flex flex-wrap gap-fixed-8 m-[theme(--spacing-fixed-12)_0]">
             <button
               className="button primary"
-              disabled={busy || !title.trim()}
+              disabled={busy || live.resetRequired || !title.trim()}
               onClick={async () => {
                 if (data.canEditContent) {
-                  setBusy(true);
+                  const signal = begin();
+                  if (!signal) return;
+                  setError("");
                   try {
-                    await live.flush();
-                  } catch (e) {
-                    setError((e as Error).message);
-                    return;
+                    if (!(await live.flush()) || signal.aborted) return;
                   } finally {
-                    setBusy(false);
+                    finish(signal);
                   }
                 }
                 const changedCells = Object.fromEntries(
@@ -319,7 +355,7 @@ function GuestForm({ draftScope, token, initial, guestComments = true }: GuestFo
                         action: "save",
                         version: versionRef.current,
                         title,
-                        ...(data.canEditContent ? {} : { html }),
+                        ...(!data.canEditContent && { html }),
                         cells: changedCells,
                       });
                 if (result && section.current) {
@@ -329,10 +365,12 @@ function GuestForm({ draftScope, token, initial, guestComments = true }: GuestFo
                     body: bodyInput.current?.value ?? "",
                     newTitle: newTitleInput.current?.value ?? "",
                   });
-                  if (reload) {
+                  if (reload === true) {
                     setEditing(false);
                     location.reload();
                   } else {
+                    if (reload === "cleanupFailed")
+                      setError(t("Der Entwurf bleibt im Tabspeicher.", "The draft remains in this tab’s storage."));
                     setStatus(t("Änderungen gespeichert", "Changes saved"));
                   }
                 }
@@ -343,9 +381,11 @@ function GuestForm({ draftScope, token, initial, guestComments = true }: GuestFo
             <button
               className="button"
               disabled={busy}
-              onClick={() => setEditing(false)}
+              onClick={live.resetRequired ? startEdit : () => setEditing(false)}
             >
-              {t("Abbrechen", "Cancel")}
+              {live.resetRequired
+                ? t("Entwürfe verwerfen und neu laden", "Discard drafts and load latest")
+                : t("Abbrechen", "Cancel")}
             </button>
           </div>
         </div>
@@ -355,10 +395,13 @@ function GuestForm({ draftScope, token, initial, guestComments = true }: GuestFo
           className="shared-new-record"
           onSubmit={async (e) => {
             e.preventDefault();
-            const result = (await send({
+            if (busy || !newTitle.trim()) return;
+            setCreating(true);
+            const result: (Content & { createdRowId?: string }) | null = await send({
               action: "create",
               cells: { [data.titleField!]: newTitle.trim() },
-            })) as (Content & { createdRowId?: string }) | null;
+            });
+            setCreating(false);
             if (result?.createdRowId) {
               setNewTitle("");
               location.assign(
@@ -372,6 +415,7 @@ function GuestForm({ draftScope, token, initial, guestComments = true }: GuestFo
             <input
               aria-label={t("Name des neuen Eintrags", "Name of the new record")}
               maxLength={500}
+              disabled={creating}
               ref={newTitleRef}
               value={newTitle}
               onChange={(e) => setNewTitle(e.target.value)}
@@ -408,7 +452,7 @@ function GuestForm({ draftScope, token, initial, guestComments = true }: GuestFo
             e.preventDefault();
             const result = await send({ action: "comment", name, body });
             if (result) {
-              setBody("");
+              setBody((latest) => latest === body ? "" : latest);
               setStatus(t("Kommentar veröffentlicht", "Comment published"));
             }
           }}

@@ -7,13 +7,30 @@
 // LDAP_CONTACTS_BASE_DN / LDAP_CONTACTS_FILTER, attributes add to
 // LDAP_CONTACTS_ATTRIBUTES. Changes are recorded as security events
 // (modules/contacts/contacts-ldap-settings.ts).
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Plugs } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { SettingGroup, SettingRow } from "@/modules/settings-kit/ui/settings-ui";
 import { StatusBadge, CONTROL } from "@/modules/ui/ui/form-primitives";
 import { when } from "@/modules/settings/ui/admin/format";
+import type { ScimOverview } from "@/modules/auth/scim";
+import type { LdapStatus } from "@/modules/auth/ldap-auth";
+import type { ProxyAuthStatus } from "@/modules/auth/proxy-auth";
 import type { ContactsLdapStatus } from "@/modules/contacts/contacts-ldap-settings";
+
+type DirectoryFields = {
+  name?: string;
+  id?: ScimOverview["tokens"][number]["id"];
+  settings?: Partial<Pick<ContactsLdapStatus, "baseDn" | "filter" | "intervalMinutes" | "attributes" | "enabled">>;
+};
+type DirectoryActionResult = {
+  scim: ScimOverview;
+  ldap: LdapStatus;
+  contacts?: ContactsLdapStatus;
+  proxy?: ProxyAuthStatus;
+  token?: string;
+  test?: { ok: boolean; ms: number; error: string; at: number };
+};
 
 // "a, b c" → ["a", "b", "c"]; the server checks each name.
 const attributeNames = (value: string) => [...new Set(value.split(/[\s,;]+/).map((v) => v.trim()).filter(Boolean))];
@@ -25,20 +42,23 @@ export function AdminContactsLdap({
 }: {
   status: ContactsLdapStatus;
   busy: string;
-  act: (action: string, extra?: Record<string, unknown>) => Promise<unknown>;
+  act: (action: string, extra?: DirectoryFields) => Promise<DirectoryActionResult | undefined>;
 }) {
   const t = useT();
   const [baseDn, setBaseDn] = useState(status.baseDnSource === "admin" ? status.baseDn : "");
   const [filter, setFilter] = useState(status.filterSource === "admin" ? status.filter : "");
   const [interval, setInterval_] = useState(status.intervalMinutes);
   const [attributes, setAttributes] = useState(status.attributes.join(", "));
-  const [test, setTest] = useState<{ ok: boolean; ms: number; error: string; at: number } | null>(null);
-  useEffect(() => {
+  const [test, setTest] = useState<NonNullable<DirectoryActionResult["test"]> | null>(null);
+  const [saved, setSaved] = useState(status);
+  if (saved.baseDn !== status.baseDn || saved.baseDnSource !== status.baseDnSource || saved.filter !== status.filter ||
+      saved.filterSource !== status.filterSource || !Object.is(saved.intervalMinutes, status.intervalMinutes) || saved.attributes !== status.attributes) {
+    setSaved(status);
     setBaseDn(status.baseDnSource === "admin" ? status.baseDn : "");
     setFilter(status.filterSource === "admin" ? status.filter : "");
     setInterval_(status.intervalMinutes);
     setAttributes(status.attributes.join(", "));
-  }, [status.baseDn, status.baseDnSource, status.filter, status.filterSource, status.intervalMinutes, status.attributes]);
+  }
   const tone = !status.server || !status.enabled ? "off" : status.lastSync && !status.lastSync.ok ? "error" : "ok";
   const source = (s: string) =>
     s === "admin" ? t("hier gesetzt", "set here") : s === "env" ? t("aus der Umgebung", "from the environment") : s === "sign-in" ? t("wie die Anmeldung (LDAP_BASE_DN)", "as for sign-in (LDAP_BASE_DN)") : t("Standard", "default");
@@ -60,7 +80,7 @@ export function AdminContactsLdap({
         <>
           <SettingRow label={t("Kontakte aus dem Verzeichnis", "Contacts from the directory")} description={t("Ausgeschaltet können keine Personen importiert werden und der Abgleich ruht.", "Switched off, nobody can import people and the sync rests.")}>
             <label className="checkbox-label">
-              <input type="checkbox" checked={status.enabled} disabled={!!busy} onChange={(e) => void act("contacts.ldap.save", { settings: { enabled: e.target.checked } })} />
+              <input type="checkbox" checked={status.enabled} disabled={!!busy} onChange={(e) => act("contacts.ldap.save", { settings: { enabled: e.target.checked } })} />
               {t("Erlaubt", "Allowed")}
             </label>
           </SettingRow>
@@ -100,7 +120,7 @@ export function AdminContactsLdap({
                 type="button"
                 className="button primary"
                 disabled={!!busy}
-                onClick={() => void act("contacts.ldap.save", { settings: { baseDn: baseDn.trim(), filter: filter.trim(), intervalMinutes: Math.min(1440, Math.max(15, Math.round(interval) || 60)), attributes: attributeNames(attributes) } })}
+                onClick={() => act("contacts.ldap.save", { settings: { baseDn: baseDn.trim(), filter: filter.trim(), intervalMinutes: Math.min(1440, Math.max(15, Math.round(interval) || 60)), attributes: attributeNames(attributes) } })}
               >
                 {t("Speichern", "Save")}
               </button>
@@ -109,7 +129,7 @@ export function AdminContactsLdap({
                 className="button"
                 disabled={!!busy}
                 onClick={async () => {
-                  const r = (await act("contacts.ldap.test")) as { test?: { ok: boolean; ms: number; error: string; at: number } } | undefined;
+                  const r = await act("contacts.ldap.test");
                   if (r?.test) setTest(r.test);
                 }}
               >

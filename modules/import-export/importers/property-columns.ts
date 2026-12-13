@@ -5,6 +5,7 @@
 // taken by a fixed column gets a number ("Tags (2)"). At most
 // MAX_DATABASE_FIELDS columns and MAX_OPTIONS options per column; what does
 // not fit is named in the import report.
+import { z } from "zod";
 import type { Field, FieldType } from "@/modules/shared/types";
 import type { FrontmatterValue } from "../frontmatter";
 import { guessPropertyType, type PropertyHints } from "../frontmatter-types";
@@ -22,6 +23,10 @@ const FIELD_TYPES = new Set<FieldType>(["text", "number", "date", "select", "mul
 const plainName = (key: string) => key.replace(/ \([0-9a-f-]{36}\)$/i, "");
 const scalar = (raw: FrontmatterValue) => (Array.isArray(raw) ? raw[0] : raw);
 
+type PropertyCell = string | number | boolean | string[];
+const numericText = z.string().trim().min(1).transform((text) => Number(text.replace(",", ".")));
+const numericValue = z.union([z.number(), numericText.pipe(z.number())]);
+
 type Column = { field: Field; hinted: boolean };
 export function propertyColumns(
   pages: { properties?: Record<string, FrontmatterValue> }[],
@@ -32,7 +37,7 @@ export function propertyColumns(
   const columns = new Map<string, Column>();
   const skipped = new Set<string>();
   const taken = new Set(fixed.map((f) => foldName(f.name)));
-  const usable = (raw: FrontmatterValue) => raw !== null && !(typeof raw === "object" && !Array.isArray(raw));
+  const usable = (raw: FrontmatterValue) => raw !== null && !z.util.isObject(raw);
   for (const page of pages)
     for (const [key, raw] of Object.entries(page.properties || {})) {
       const folded = foldName(plainName(key));
@@ -56,9 +61,9 @@ export function propertyColumns(
       let name = base;
       for (let n = 2; taken.has(foldName(name)); n++) name = `${base} (${n})`;
       taken.add(foldName(name));
-      const type: FieldType = FIELD_TYPES.has(guessed as FieldType) ? (guessed as FieldType) : "text";
+      const type: FieldType = FIELD_TYPES.has(guessed) ? guessed : "text";
       columns.set(folded, {
-        field: { id: `imp_p${columns.size + 1}`, name, type, ...(type === "select" || type === "multiselect" ? { options: hint?.options?.slice(0, MAX_OPTIONS) ?? [] } : {}) },
+        field: { id: `imp_p${columns.size + 1}`, name, type, ...((type === "select" || type === "multiselect") && { options: hint?.options?.slice(0, MAX_OPTIONS) ?? [] }) },
         hinted: !!hint?.options,
       });
     }
@@ -87,20 +92,18 @@ export function propertyColumns(
     );
   // A note's cells; values that do not fit the column's type stay out.
   const cells = (page: { properties?: Record<string, FrontmatterValue> }) => {
-    const out: Record<string, unknown> = {};
+    const out: Record<string, PropertyCell> = {};
     for (const [key, raw] of Object.entries(page.properties || {})) {
       const column = columns.get(foldName(plainName(key)));
       if (!column || !usable(raw) || column.field.id in out) continue;
       const { field } = column;
       const option = (value: string) => field.options?.find((o) => foldName(o) === foldName(value));
-      let value: unknown;
+      let value: PropertyCell | undefined;
       if (field.type === "number") {
-        const v = scalar(raw);
-        const n = typeof v === "number" ? v : typeof v === "string" && v.trim() ? Number(v.trim().replace(",", ".")) : NaN;
-        value = Number.isFinite(n) ? n : undefined;
+        value = numericValue.safeParse(scalar(raw)).data;
       } else if (field.type === "checkbox") {
         const v = scalar(raw);
-        value = typeof v === "boolean" ? v : /^(true|yes|ja|x|1)$/i.test(String(v));
+        value = /^(true|yes|ja|x|1)$/i.test(String(v));
       } else if (field.type === "date") {
         const v = scalar(raw);
         value = validDateValue(v) ? v : undefined;

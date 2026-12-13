@@ -4,6 +4,7 @@
 // leaves the pages themselves alone.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { statusOrZod } from "./helpers/rejection";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -15,13 +16,13 @@ const { command, bootstrap } = await import("../modules/api/api");
 const { commandActionNames } = await import("../modules/api/openapi");
 const pref = { ...(await import("../modules/shared/page-icon-pref")), ...(await import("../modules/documents/page-icon-pref-client")) };
 
-async function account(name: string) {
+async function account(name: string): Promise<Identity> {
   const uid = id();
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${name}@example.test`);
-  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" } as Identity;
+  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" };
 }
-const rejects = async (fn: () => Promise<unknown>, status: number) =>
-  await assert.rejects(fn, (e: unknown) => (e as { status?: number }).status === status || (status === 400 && (e as Error).name === "ZodError"));
+const rejects = async <T>(fn: () => Promise<T>, status: number) =>
+  await assert.rejects(fn, statusOrZod(status));
 
 test("stored values are read leniently: unknown or missing is the default, above the title", () => {
   assert.equal(pref.DEFAULT_PAGE_ICON_PREF, "above");

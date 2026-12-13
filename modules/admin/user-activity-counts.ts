@@ -16,11 +16,11 @@ export type ActivityCounts = { live: number; today: number; dau: number; wau: nu
 
 // The local wall clock of `at` in `timeZone`, as if it were UTC.
 function wallClock(at: number, timeZone: string) {
-  const parts = Object.fromEntries(
+  const parts: Record<string, number> = Object.fromEntries(
     new Intl.DateTimeFormat("en-US", { timeZone, hourCycle: "h23", year: "numeric", month: "numeric", day: "numeric", hour: "numeric", minute: "numeric", second: "numeric" })
       .formatToParts(at)
       .map((p) => [p.type, Number(p.value)]),
-  ) as Record<string, number>;
+  );
   return { y: parts.year, m: parts.month, d: parts.day, ms: Date.UTC(parts.year, parts.month - 1, parts.day, parts.hour % 24, parts.minute, parts.second) };
 }
 

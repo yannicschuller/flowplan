@@ -128,7 +128,7 @@ export function applyRowMove<D extends PageLike>(data: D, move: RowMoveInput): D
   const view = database.views.find((v) => v.id === move.viewId);
   const row = rows.find((r) => r.id === move.rowId);
   if (!view || !row || (view.sorts.length && !move.clearSorts)) return data;
-  const related = { ...(data.related || {}), [data.page.id]: rows };
+  const related = { ...data.related, [data.page.id]: rows };
   let cells = row.cells;
   let groupRowOrder = view.groupRowOrder;
   if (move.group) {
@@ -147,7 +147,7 @@ export function applyRowMove<D extends PageLike>(data: D, move: RowMoveInput): D
     }
     if (view.type === "board" && !move.clearSorts) {
       const columns = groups.map((g) => ({ key: g.key, ids: orderedGroupRows(g.rows, view.groupRowOrder?.[g.key]).map((r) => r.id) }));
-      const next: Record<string, string[]> = { ...(view.groupRowOrder || {}) };
+      const next: Record<string, string[]> = { ...view.groupRowOrder };
       for (const c of columns) if (!next[c.key] && c.ids.length) next[c.key] = c.ids;
       const ids = columns.find((c) => c.key === to.key)!.ids.filter((id) => id !== row.id);
       const at =
@@ -250,7 +250,7 @@ export function commandOverlay<D extends PageLike>(b: Command, ctx: CommandConte
         boot: (boot) => ({
           ...boot,
           spaces: reorderList(boot.spaces, order),
-          ...(boot.managedSpaces ? { managedSpaces: reorderList(boot.managedSpaces, order) } : {}),
+          ...(!!boot.managedSpaces && { managedSpaces: reorderList(boot.managedSpaces, order) }),
         }),
       };
     }
@@ -390,7 +390,7 @@ export function commandOverlay<D extends PageLike>(b: Command, ctx: CommandConte
             notifications: remove
               ? boot.notifications.filter((n) => !ids.has(n.id))
               : boot.notifications.map((n) => (ids.has(n.id) ? { ...n, read_at: read ? n.read_at || sqlNow(now) : null } : n)),
-            ...(boot.notificationsUnread === undefined ? {} : { notificationsUnread: Math.max(0, boot.notificationsUnread + delta) }),
+            ...(boot.notificationsUnread !== undefined && { notificationsUnread: Math.max(0, boot.notificationsUnread + delta) }),
           };
         },
       };
@@ -501,7 +501,7 @@ export function commandOverlay<D extends PageLike>(b: Command, ctx: CommandConte
         author_id: ctx.userId,
         name: ctx.userName,
         body,
-        ...(content ? { content } : {}),
+        ...(!!content && { content }),
         resolved: 0,
         created_at: sqlNow(now),
         reactions: [],

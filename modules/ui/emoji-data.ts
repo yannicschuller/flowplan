@@ -63,7 +63,7 @@ export function buildEmojiEntries(primary: Entry[], english: Entry[], shortcodeS
           tones: Array.isArray(entry.tone) ? entry.tone : entry.tone ? [entry.tone] : [],
           version: entry.version ?? parent.version ?? 0,
           shortcodes,
-          ...(entry === parent ? {} : { parent: parent.hexcode }),
+          ...(entry !== parent && { parent: parent.hexcode }),
           search: normalize([entry.label, parent.label, ...(parent.tags || []), en?.label || "", ...(en?.tags || []), ...shortcodes, entry.emoji].join(" ")),
         };
       }),
@@ -81,13 +81,13 @@ export function loadEmojiEntries(locale: string): Promise<EmojiEntry[]> {
   if (!entries) {
     entries = (async () => {
       const [english, github] = await Promise.all([
-        import("emojibase-data/en/data.json").then((m) => (m.default as unknown) as Entry[]),
-        import("emojibase-data/en/shortcodes/github.json").then((m) => (m.default as unknown) as Shortcodes),
+        import("emojibase-data/en/data.json").then((m) => m.default as Entry[]),
+        import("emojibase-data/en/shortcodes/github.json").then((m) => m.default as Shortcodes),
       ]);
       if (key !== "de") return drawableEntries(buildEmojiEntries(english, english, [github]), deviceCanRender());
       const [german, cldr] = await Promise.all([
-        import("emojibase-data/de/data.json").then((m) => (m.default as unknown) as Entry[]),
-        import("emojibase-data/de/shortcodes/cldr.json").then((m) => (m.default as unknown) as Shortcodes),
+        import("emojibase-data/de/data.json").then((m) => m.default as Entry[]),
+        import("emojibase-data/de/shortcodes/cldr.json").then((m) => m.default as Shortcodes),
       ]);
       return drawableEntries(buildEmojiEntries(german, english, [github, cldr]), deviceCanRender());
     })();

@@ -3,6 +3,7 @@
 // found by typing, with the destinations used last at the top. Pure and
 // client-safe – no database, React or Node APIs (localStorage is passed in).
 
+import { isCellText } from "./empty-value";
 import { foldOption } from "./option-search";
 import { rootSpaces } from "@/modules/workspaces/subspace-tree";
 
@@ -46,7 +47,13 @@ export function withDescendants(pages: readonly Pick<TargetPage, "id" | "parent_
   for (const p of pages) if (p.parent_id) children.set(p.parent_id, [...(children.get(p.parent_id) || []), p.id]);
   for (let level = [...set]; level.length; ) {
     const next: string[] = [];
-    for (const id of level) for (const child of children.get(id) || []) if (!set.has(child)) set.add(child), next.push(child);
+    for (const id of level) {
+      for (const child of children.get(id) || []) {
+        if (set.has(child)) continue;
+        set.add(child);
+        next.push(child);
+      }
+    }
     level = next;
   }
   return set;
@@ -149,7 +156,7 @@ export function searchMoveTargets(
   options: readonly MoveTarget[],
   query: string,
   limit = 200,
-): { results: MoveTarget[]; more: number } {
+) {
   const words = queryWords(query);
   if (!words.length) return { results: [], more: 0 };
   const whole = words.join(" ");
@@ -177,7 +184,7 @@ export function markMatches(text: string, words: readonly string[]): { text: str
     i += char.length;
   }
   from.push(text.length);
-  const hit = new Array<boolean>(text.length).fill(false);
+  const hit = Array.from({ length: text.length }, () => false);
   for (const word of words) {
     if (!word) continue;
     for (let at = folded.indexOf(word); at >= 0; at = folded.indexOf(word, at + 1)) {
@@ -203,7 +210,7 @@ export const recentKey = (workspaceId: string) => `flowplan-move-recent:${worksp
 type Store = Pick<Storage, "getItem" | "setItem">;
 const browserStore = (): Store | undefined => {
   try {
-    return typeof localStorage === "undefined" ? undefined : localStorage;
+    return globalThis.localStorage;
   } catch {
     return undefined;
   }
@@ -213,7 +220,7 @@ export function parseRecent(raw: string | null | undefined): string[] {
   try {
     const value: unknown = raw ? JSON.parse(raw) : [];
     if (!Array.isArray(value)) return [];
-    return [...new Set(value.filter((v): v is string => typeof v === "string" && v.length > 0 && v.length < 200))].slice(0, RECENT_MAX);
+    return [...new Set(value.filter((v): v is string => isCellText(v) && v.length > 0 && v.length < 200))].slice(0, RECENT_MAX);
   } catch {
     return [];
   }

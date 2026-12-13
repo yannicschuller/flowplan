@@ -10,6 +10,8 @@ import { createServer, type Server } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Identity } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
+import { tcpAddress } from "./helpers/tcp-address";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-comms-stats-"));
 delete process.env.FLOWPLAN_METRICS;
@@ -34,9 +36,9 @@ const DAY = 86_400_000;
 async function account(name: string, isAdmin = false): Promise<Identity> {
   const uid = id();
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${name.toLowerCase()}@example.test`);
-  return { id: uid, name, email: `${name.toLowerCase()}@example.test`, groups: [], isAdmin, disabled: 0, created_at: "" } as Identity;
+  return { id: uid, name, email: `${name.toLowerCase()}@example.test`, groups: [], isAdmin, disabled: 0, created_at: "" };
 }
-const act = async (as: Identity, input: Record<string, unknown>) => (await api.command(as, input)) as Record<string, any>;
+const act = async <Input extends { action: string }>(as: Identity, input: Input) => (await api.command(as, input)) as Record<string, any>;
 const dayRow = async (day: string) => await one<Record<string, number>>("SELECT * FROM metrics_comms_day WHERE day=?", day);
 const today = () => metrics.localDay(Date.now());
 
@@ -46,7 +48,7 @@ const wid = await createWorkspace(olga.id, "Geheimfirma");
 await run("INSERT INTO members VALUES(?,?,?)", wid, ed.id, "editor");
 await act(olga, { action: "workspace.modules", workspaceId: wid, turnOn: ["chat", "calls"] });
 const team = (await one<{ id: string }>("SELECT id FROM spaces WHERE workspace_id=? ORDER BY name LIMIT 1", wid))!.id;
-const room = (await act(olga, { action: "page.create", workspaceId: wid, spaceId: team, title: "Vertrauliche Runde" })).id as string;
+const room = createdResult(await act(olga, { action: "page.create", workspaceId: wid, spaceId: team, title: "Vertrauliche Runde" })).id;
 
 test("schema 192: the day table, the open calls and the index of messages by time", async () => {
   const day = await tableColumns("metrics_comms_day");
@@ -62,7 +64,7 @@ test("schema 192: the day table, the open calls and the index of messages by tim
 
 test("chat: every message counts, a conversation once a day", async () => {
   await metrics.clearMetrics();
-  const channel = (await act(olga, { action: "chat.channel.create", spaceId: team, name: "planung" })).id as string;
+  const channel = createdResult(await act(olga, { action: "chat.channel.create", spaceId: team, name: "planung" })).id;
   await act(olga, { action: "chat.send", channelId: channel, text: "Streng geheim: Übernahme am Montag" });
   await act(ed, { action: "chat.send", channelId: channel, text: "Verstanden" });
   let row = await dayRow(today());
@@ -232,14 +234,14 @@ test("the views: 30 days, 26 weeks from Monday, 12 months – sums, maxima and s
 
 test("the answer: administrators only, numbers only", async () => {
   await assert.rejects(() => comms.commsStatsFor(ed), (e: { status?: number }) => e.status === 403);
-  await assert.rejects(() => comms.commsStatsFor({ ...olga, apiScope: "read" } as Identity), (e: { status?: number }) => e.status === 403);
+  await assert.rejects(() => comms.commsStatsFor({ ...olga, apiScope: "read" }), (e: { status?: number }) => e.status === 403);
   await metrics.clearMetrics();
   // Something to show: a running call, a message, a day of history.
   const oc = id();
   const { call } = await store.joinCall(olga, { kind: "page", id: room }, oc);
-  const channel = (await act(olga, { action: "chat.channel.create", spaceId: team, name: "vertraulich" })).id as string;
+  const channel = createdResult(await act(olga, { action: "chat.channel.create", spaceId: team, name: "vertraulich" })).id;
   await act(olga, { action: "chat.send", channelId: channel, text: "Kennwort ist Pinguin42" });
-  process.env.CALLS_WHISPER_URL = `http://127.0.0.1:${(whisper.address() as { port: number }).port}`;
+  process.env.CALLS_WHISPER_URL = `http://127.0.0.1:${tcpAddress(whisper.address()).port}`;
   try {
     for (const range of comms.COMMS_RANGES) {
       const answer = await comms.commsStatsFor(olga, range);

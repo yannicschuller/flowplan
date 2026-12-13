@@ -6,11 +6,13 @@
 // media-library.ts). The chosen file stays one file: media.use links it to
 // the page (modules/files/file-links.ts) and answers with its address, which the
 // caller writes into the page. Loaded only when opened.
+import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
 import "@/modules/files/ui/media-reuse.css";
-import { useEffect, useId, useRef, useState } from "react";
+import { useCallback, useId, useRef, useState } from "react";
 import { File as FileIcon, FilePdf, Images, MagnifyingGlass, UploadSimple } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { Modal, api } from "@/modules/ui/ui/ui";
+import { errorMessage } from "@/modules/platform/error-message";
 import { serverMessage } from "@/modules/i18n/server-message";
 import { LOCALE_TAG } from "@/modules/i18n/locale-tag";
 import type { MediaItem, MediaKind } from "@/modules/files/media-library";
@@ -58,7 +60,8 @@ export function MediaPickerList({
   const kind: MediaKind = filter === "images" ? "image" : "all";
   const shown = filter === "documents" ? items.filter((i) => i.kind === "pdf" || i.kind === "other" || i.kind === "model") : items;
 
-  async function load(offset: number, signal?: AbortSignal) {
+  const active = useRef<AbortSignal | null>(null);
+  const load = useCallback(async (offset: number, signal: AbortSignal) => {
     const request = ++requested.current;
     setLoading(true);
     try {
@@ -68,25 +71,28 @@ export function MediaPickerList({
       });
       const data = await response.json();
       if (!response.ok) throw new Error(serverMessage(data.error));
-      if (request !== requested.current) return;
+      if (signal.aborted || request !== requested.current) return;
       setItems((current) => (offset ? [...current, ...data.items] : data.items));
       setTotal(data.total);
       setError("");
     } catch (e) {
-      if ((e as Error).name !== "AbortError") setError((e as Error).message);
+      if (!signal.aborted && request === requested.current && e instanceof Error && e.name !== "AbortError") setError(e.message);
     } finally {
-      if (!signal?.aborted) setLoading(false);
+      if (!signal.aborted && request === requested.current) setLoading(false);
     }
-  }
-  useEffect(() => {
-    const controller = new AbortController();
-    const timer = setTimeout(() => void load(0, controller.signal), 200);
-    return () => {
-      clearTimeout(timer);
-      controller.abort();
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [workspaceId, kind, query]);
+  const firstPage = useCallback((signal: AbortSignal) => {
+    active.current = signal;
+    return load(0, signal);
+  }, [load]);
+  useAbortableTask(firstPage, {
+    delay: 200,
+    onError: (error) => setError(error.message),
+  });
+  function loadMore() {
+    const signal = active.current;
+    if (signal && !signal.aborted) load(items.length, signal).catch(console.error);
+  }
 
   async function choose(item: MediaItem) {
     if (choosing) return;
@@ -95,18 +101,18 @@ export function MediaPickerList({
     try {
       onPick(chooseFile ? await chooseFile(item) : await api<MediaPick>("/api/command", { action: "media.use", fileId: item.id, pageId }));
     } catch (e) {
-      setError(serverMessage((e as Error).message) || t("Die Datei konnte nicht eingefügt werden.", "The file could not be inserted."));
+      setError(serverMessage(errorMessage(e)) || t("Die Datei konnte nicht eingefügt werden.", "The file could not be inserted."));
     } finally {
       setChoosing("");
       onBusy?.(false);
     }
   }
 
-  const labels: Record<MediaFilter, string> = {
+  const labels = {
     all: t("Alle", "All"),
     images: t("Bilder", "Images"),
     documents: t("Dokumente", "Documents"),
-  };
+  } satisfies Record<MediaFilter, string>;
   return (
     <div className="media-picker">
       <div className="media-picker-search flex flex-wrap items-center gap-fixed-8">
@@ -151,7 +157,7 @@ export function MediaPickerList({
               type="button"
               className="media-picker-pick flex flex-col gap-fixed-3 w-full min-w-0 p-0 text-left"
               disabled={!!choosing}
-              onClick={() => void choose(item)}
+              onClick={() => choose(item).catch(console.error)}
               aria-label={t(`${item.name} einfügen (aus „${item.pageTitle}“)`, `Insert ${item.name} (from “${item.pageTitle}”)`)}
             >
               <span className="media-picker-thumb flex items-center justify-center aspect-4/3 bg-surface text-secondary-text overflow-hidden">
@@ -180,7 +186,7 @@ export function MediaPickerList({
         </p>
       )}
       {items.length < total && (
-        <button type="button" className="button compact" disabled={loading} onClick={() => void load(items.length)}>
+        <button type="button" className="button compact" disabled={loading} onClick={loadMore}>
           {t("Weitere laden", "Load more")}
         </button>
       )}

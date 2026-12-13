@@ -20,24 +20,33 @@
 // the statement or an insert's DEFAULTs it cannot leave out are refused
 // with an error that says so; anything else it does not translate fails on
 // SQLite with SQLite's syntax error. It reads the SQL with sql-scan.ts.
-import { DrizzleQueryError } from "drizzle-orm";
+import { DrizzleQueryError, type Query } from "drizzle-orm";
+import { z } from "zod";
 import { PgPreparedQuery } from "drizzle-orm/pg-core";
-import { drizzle } from "drizzle-orm/pg-proxy";
+import { drizzle, type RemoteCallback } from "drizzle-orm/pg-proxy";
 import { database, type Param } from "./db-driver";
 import { code, next, tuple } from "./sql-scan";
 
-type Built = { toSQL(): { sql: string; params: unknown[] } };
+type Built = { toSQL(): Query };
+
+function isScalar(value: Query["params"][number]): value is string | number {
+  if (Number.isNaN(value)) return true;
+  if (z.util.isObject(value) || Array.isArray(value)) return false;
+  const kind = z.util.getParsedType(value);
+  return kind === "string" || kind === "number";
+}
 
 // A Drizzle parameter as the platform takes it.
-export function param(value: unknown): Param {
-  if (value === null || typeof value === "string" || typeof value === "number" || value instanceof Uint8Array) return value;
-  if (value === undefined) return null;
-  if (typeof value === "boolean") return value ? 1 : 0;
-  throw new Error(`Unsupported query parameter (${typeof value}): use text, a number, null or bytes`);
+export function param(value: Query["params"][number]): Param {
+  if (value === null || value === undefined) return null;
+  if (value === true || value === false) return value ? 1 : 0;
+  if (value instanceof Uint8Array || isScalar(value)) return value;
+  const kind = z.util.isObject(value) || Array.isArray(value) ? "object" : z.util.getParsedType(value);
+  throw new Error(`Unsupported query parameter (${kind}): use text, a number, null or bytes`);
 }
 
 // The statement for the database in use.
-function statement(sql: string, params: unknown[]): [string, Param[]] {
+function statement(sql: string, params: Query["params"]): [string, Param[]] {
   const db = database();
   return [db.backend === "sqlite" ? sqliteText(sql) : sql, params.map(param)];
 }
@@ -45,9 +54,14 @@ function statement(sql: string, params: unknown[]): [string, Param[]] {
 // Drizzle wraps a failing statement in DrizzleQueryError, whose message
 // lists the bound values (tokens, emails); route handlers log it. The raw
 // layer threw the database's own error: rethrow that (its `cause`).
-const preparedQuery = PgPreparedQuery.prototype as unknown as { queryWithCache(...args: unknown[]): Promise<unknown> };
+type CachedQuery = (sql: string, params: Query["params"], execute: () => ReturnType<RemoteCallback>) => ReturnType<RemoteCallback>;
+function hasQueryCache(query: typeof PgPreparedQuery.prototype): query is typeof PgPreparedQuery.prototype & { queryWithCache: CachedQuery } {
+  return "queryWithCache" in query && z.function().safeParse(query.queryWithCache).success;
+}
+const preparedQuery = PgPreparedQuery.prototype;
+if (!hasQueryCache(preparedQuery)) throw new Error("Drizzle query error handling unavailable");
 const queryWithCache = preparedQuery.queryWithCache;
-preparedQuery.queryWithCache = async function (this: unknown, ...args: unknown[]) {
+preparedQuery.queryWithCache = async function (...args) {
   try {
     return await queryWithCache.apply(this, args);
   } catch (e) {

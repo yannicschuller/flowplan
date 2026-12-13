@@ -6,6 +6,7 @@
 import { Bell, House, List, MagnifyingGlass, Plus, X } from "@phosphor-icons/react";
 import { useHydrated } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
+import { useSubscription } from "@/modules/ui/ui/effects";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { coveredBelow } from "@/modules/documents/keyboard-caret";
 import { keyboardViewport, softKeyboardOpen } from "@/modules/app-shell/soft-keyboard";
@@ -69,7 +70,7 @@ function watchKeyboard() {
     shellViewportApplies({
       userAgent: navigator.userAgent,
       maxTouchPoints: navigator.maxTouchPoints || 0,
-      app: isMobileApp(window as unknown as { FlowplanApp?: unknown }, navigator.userAgent),
+      app: isMobileApp(window as { FlowplanApp?: unknown }, navigator.userAgent),
       standalone: window.matchMedia("(display-mode: standalone)").matches || (navigator as { standalone?: boolean }).standalone === true,
     });
   let shell: number | null = null;
@@ -187,7 +188,7 @@ function watchKeyboard() {
 }
 export function useSoftKeyboard() {
   const [open, setOpen] = useState(false);
-  useEffect(() => {
+  useSubscription(() => {
     keyboardListeners.add(setOpen);
     if (!stopKeyboardWatch) stopKeyboardWatch = watchKeyboard();
     setOpen(keyboardOpen);
@@ -209,7 +210,7 @@ export function useSoftKeyboard() {
 // layout then sits too high, with empty space above the tab bar. Once no
 // field has the focus any more, the document goes back to the top.
 export function useShellDocument() {
-  useEffect(() => {
+  useSubscription(() => {
     const root = document.documentElement;
     root.classList.add("shell-document");
     let frame = 0;

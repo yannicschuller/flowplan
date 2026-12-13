@@ -2,11 +2,13 @@
 // workflow's own workspace although the runner belongs to others too (the
 // nodes resolve a page, database or record from a placeholder – a form
 // answer, an e-mail, an AI answer). The same on SQLite and PostgreSQL.
+import type { WorkflowNode, WorkflowSettings } from "../modules/workflows/graph";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { createdResult } from "./helpers/created-result";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-wf-injection-"));
 const { one } = await import("../modules/platform/db");
@@ -19,16 +21,16 @@ const { act, owner, node, edge, chain, workflow, runsOf, stepsOf, makeDatabase, 
 const dbId = await makeDatabase("Tickets");
 // The runner's other workspace, with a page, a database and a record.
 const otherWid = await createWorkspace(owner.id, "Privat");
-const otherSpace = (await bootstrap(owner, otherWid)).spaces[0].id as string;
-const otherPage = (await act({ action: "page.create", workspaceId: otherWid, spaceId: otherSpace, kind: "document", title: "Fremd" })).id as string;
-const otherDb = (await act({ action: "page.create", workspaceId: otherWid, spaceId: otherSpace, kind: "database", title: "Fremde Daten" })).id as string;
-const otherRow = (await act({ action: "row.create", pageId: otherDb, cells: {} })).id as string;
-const ownRow = (await act({ action: "row.create", pageId: dbId, cells: { title: "Eigen" } })).id as string;
+const otherSpace = (await bootstrap(owner, otherWid)).spaces[0].id;
+const otherPage = createdResult(await act({ action: "page.create", workspaceId: otherWid, spaceId: otherSpace, kind: "document", title: "Fremd" })).id;
+const otherDb = createdResult(await act({ action: "page.create", workspaceId: otherWid, spaceId: otherSpace, kind: "database", title: "Fremde Daten" })).id;
+const otherRow = createdResult(await act({ action: "row.create", pageId: otherDb, cells: {} })).id;
+const ownRow = createdResult(await act({ action: "row.create", pageId: dbId, cells: { title: "Eigen" } })).id;
 
 const lastRun = async (pageId: string) => (await runsOf(pageId)).at(-1)!;
 const { untrustedTargetIssues, untrustedOrigin, needsUntrustedSetting } = await import("../modules/workflows/provenance");
 const { parseGraph } = await import("../modules/workflows/graph");
-const graphOf = (g: { nodes: unknown[]; edges: unknown[] }, settings: Record<string, unknown> = {}) => parseGraph({ ...g, settings: { timeZone: "UTC", ...settings } });
+const graphOf = (g: { nodes: unknown[]; edges: unknown[] }, settings: Partial<WorkflowSettings> = {}) => parseGraph({ ...g, settings: { timeZone: "UTC", ...settings } });
 const codes = (g: ReturnType<typeof graphOf>) => untrustedTargetIssues(g).map((i) => `${i.level}:${i.code}:${i.nodeId}:${i.params?.node}`);
 const input = { inputs: [{ name: "ziel", type: "text", required: false }] };
 
@@ -131,7 +133,7 @@ test("the check: outside data as recipient keeps a workflow from being activated
 
 test("targets from placeholders stay in the workflow's workspace: pages, databases and records of another one are refused", async () => {
   const html = async (pageId: string) => (await one<{ html: string }>("SELECT html FROM documents WHERE page_id=?", pageId))!.html;
-  const cases: [string, Record<string, unknown>][] = [
+  const cases: [string, WorkflowNode["config"]][] = [
     ["action.page.append", { page: "", where: { kind: "end" }, blocks: [{ type: "paragraph", text: "eingeschleust" }] }],
     ["action.page.create", { parent: "", title: "Neu", blocks: [], tags: [] }],
     ["action.page.tag", { page: "", op: "add", tags: ["x"] }],

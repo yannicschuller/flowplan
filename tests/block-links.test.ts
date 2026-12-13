@@ -2,6 +2,7 @@
 // search on the server, renames, the Markdown export with its markers and
 // the re-import, and the anchors of AFFiNE, Obsidian, Notion, Confluence and
 // Google Docs imports.
+import { z } from "zod";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
@@ -14,6 +15,7 @@ import { AttrStep } from "@tiptap/pm/transform";
 import { ySyncPluginKey } from "@tiptap/y-tiptap";
 import type { Identity } from "../modules/shared/types";
 import { findAsync } from "../modules/shared/each-async";
+import { createdResult } from "./helpers/created-result";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-block-links-"));
 process.env.APP_URL = "https://flowplan.example.test";
 const { all, id, one, run } = await import("../modules/platform/db");
@@ -37,10 +39,10 @@ const { exportedLink } = await import("../modules/import-export/git-export");
 const { changeBlocks, documentBlocks } = await import("../modules/documents/document-blocks");
 const Y = await import("yjs");
 
-async function account(name: string) {
+async function account(name: string): Promise<Identity> {
   const uid = id();
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${name}@example.test`);
-  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" } as Identity;
+  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" };
 }
 const owner = await account("block-owner"),
   viewer = await account("block-viewer");
@@ -60,7 +62,7 @@ const canonical = (body: string) => {
 };
 const schema = documentSchema();
 const pmDoc = (body: string) => schema.nodeFromJSON(generateJSON(body, documentExtensions));
-const blockIdsOf = (doc: Awaited<ReturnType<typeof pmDoc>>) => ids.linkableBlocks(doc).map((b) => b.node.attrs.blockId as string | null);
+const blockIdsOf = (doc: Awaited<ReturnType<typeof pmDoc>>) => ids.linkableBlocks(doc).map((b) => z.string().nullable().parse(b.node.attrs.blockId));
 const UUID = "0d5e1c3a-1111-4222-8333-944455556666";
 
 test("block links: format, parsing and page locations", () => {
@@ -194,7 +196,7 @@ test("preview, ids for older documents, search and the linked ids – only what 
   assert.equal((await blockPreview(viewer, plan, "gone")).found, false);
   await assert.rejects(async () => await blockPreview(viewer, plan, "bad id"), /Ungültiger Blocklink/);
   // A private page: nothing for others, not even the title.
-  const privateSpace = ((await command(owner, { action: "space.create", workspaceId: wid, name: "Privat", private: true })) as { id: string }).id;
+  const privateSpace = createdResult(await command(owner, { action: "space.create", workspaceId: wid, name: "Privat", private: true })).id;
   const secret = await documentPage("Geheim", '<p data-block-id="s">Geheimer Text</p>', null, privateSpace);
   await assert.rejects(async () => await blockPreview(viewer, secret, "s"), (e: { status?: number }) => e.status === 403 || e.status === 404);
   assert.equal((await searchBlocks(viewer, wid, "Geheimer")).length, 0);
@@ -234,8 +236,8 @@ test("ids for blocks without one: written only for people who may edit the page"
   const body = '<p data-block-id="kept0001">Mit Id</p><p>Ohne Id</p>';
   const page = await documentPage("Rechte", body);
   await command(owner, { action: "grant.set", resourceId: page, userId: guest.id, role: "viewer" });
-  const db = (await command(owner, { action: "page.create", workspaceId: wid, spaceId: space, title: "Einträge", kind: "database" })) as { id: string };
-  const row = ((await command(owner, { action: "row.create", pageId: db.id, cells: { title: "Eintrag" } })) as { id: string }).id;
+  const db = createdResult(await command(owner, { action: "page.create", workspaceId: wid, spaceId: space, title: "Einträge", kind: "database" }));
+  const row = createdResult(await command(owner, { action: "row.create", pageId: db.id, cells: { title: "Eintrag" } })).id;
   await run("INSERT INTO row_documents(row_id,state,html,generation) VALUES(?,?,?,?) ON CONFLICT DO NOTHING", row, htmlState(body), body, id());
   await run("UPDATE row_documents SET state=?,html=? WHERE row_id=?", htmlState(body), body, row);
   const stored = async () => [await html(page), (await one<{ html: string }>("SELECT html FROM row_documents WHERE row_id=?", row))!.html];
@@ -246,11 +248,13 @@ test("ids for blocks without one: written only for people who may edit the page"
   };
   // Through the command; a read-only API token is refused every command
   // that may write, so it asks the function behind it directly.
-  const readOnlyToken = { ...editor, name: "read-only token", apiScope: "read" } as Identity;
+  const readOnlyToken: Identity = { ...editor, name: "read-only token", apiScope: "read" };
   const ask = async (user: Identity, rowId: string | null, index: number, text: string) =>
     user === readOnlyToken
       ? { blockId: (await ensureBlockIds(user, rowId ? db.id : page, rowId, index, text)).blockId }
-      : ((await command(user, { action: "block.ids", pageId: rowId ? db.id : page, ...(rowId ? { rowId } : {}), index, text })) as { blockId: string });
+      : z.object({ blockId: z.string() }).parse(
+          await command(user, { action: "block.ids", pageId: rowId ? db.id : page, ...(!!rowId && { rowId }), index, text }),
+        );
   const status = (expected: number, message?: RegExp) => (e: { status?: number; message?: string }) =>
     e.status === expected && (!message || message.test(e.message || ""));
   for (const rowId of [null, row]) {
@@ -328,7 +332,7 @@ test("Markdown: markers for linked blocks, block links as file anchors, and back
   const index = files.get("index.md")!.toString("utf8");
   assert.match(index, /Erster Absatz \^para1/);
   assert.doesNotMatch(index, /\^intro1/);
-  const chapter = [...files].find(([name]) => /^pages\/Kapitel-/.test(name))![1].toString("utf8");
+  const chapter = [...files].find(([name]) => name.startsWith("pages/Kapitel-"))![1].toString("utf8");
   assert.match(chapter, /\(<\.\.\/index\.md#\^para1>\)/);
   // …imported again: the link points to the block of the new page.
   const kapitelId = (await one<{ id: string }>("SELECT id FROM pages WHERE workspace_id=? AND title='Kapitel'", wid))!.id;

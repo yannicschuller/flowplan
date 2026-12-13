@@ -29,12 +29,12 @@ import {
 const enc = new TextEncoder();
 const file = (name: string, size = 10) => ({ name, size });
 const entries = (...names: string[]): ZipEntryInfo[] => names.map((name) => ({ name, size: 5, dir: name.endsWith("/") }));
-const blob = (parts: Uint8Array[]) => new Blob(parts as BlobPart[]);
+const blob = (parts: Uint8Array[]) => new Blob(parts.map((part) => new Uint8Array(part)));
 
 function yazlZip(files: [string, Buffer][], comment = "") {
   const zip = new ZipFile();
   for (const [name, data] of files) zip.addBuffer(data, name);
-  zip.end(comment ? ({ comment } as Parameters<ZipFile["end"]>[0]) : undefined);
+  zip.end(comment ? { comment, forceZip64Format: false } : undefined);
   return new Promise<Buffer>((resolve, reject) => {
     const chunks: Buffer[] = [];
     zip.outputStream.on("data", (c: Buffer) => chunks.push(c));
@@ -153,7 +153,7 @@ test("what a Markdown ZIP becomes: pages, databases, whiteboards, files, folders
 
 test("the search over the sources: by name, by keywords, every word, without accents", () => {
   const label = (id: string) => ({ csv: "CSV, Excel oder Numbers", files: "Markdown-, Text- oder HTML-Dateien", tracker: "Jira oder Trello" })[id] || id;
-  const ids = (query: string) => matchSources(query, label as never).map((s) => s.id);
+  const ids = (query: string) => matchSources(query, label).map((s) => s.id);
   assert.equal(ids("").length, IMPORT_SOURCES.length);
   assert.deepEqual(ids("excel"), ["csv"]);
   assert.deepEqual(ids("TRELLO"), ["tracker"]);

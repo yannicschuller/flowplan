@@ -7,6 +7,9 @@
 // Host keys: trust on first use. The fingerprint (SHA256:…, as OpenSSH shows
 // it) is checked before any credential is sent; an unknown or changed key
 // ends the connection right there and the admin confirms it in the interface.
+import { invalidBackupFolder } from "./backup-setup";
+import { errorMessage } from "@/modules/platform/error-message";
+import { z } from "zod";
 import { createHash } from "node:crypto";
 import { posix } from "node:path";
 import ssh2 from "ssh2";
@@ -52,21 +55,24 @@ export function sftpHost(input: string) {
 // with "..", control characters or backslashes.
 export function remoteDirectory(input: string) {
   const value = input.trim() || ".";
-  if (value.length > 500 || /[\0-\x1f\x7f\\]/.test(value) || value.split("/").includes(".."))
+  if (invalidBackupFolder(value))
     throw new HttpError(400, "Ungültiger Ordner auf dem SFTP-Server.");
   const normal = posix.normalize(value);
   return normal.length > 1 ? normal.replace(/\/+$/, "") : normal;
 }
 export const remotePath = (dir: string, name: string) => posix.join(dir, name);
 
-function friendly(error: Error & { level?: string; code?: string }) {
-  if (error instanceof HttpError) return error;
-  if (error.level === "client-authentication") return new HttpError(400, "Anmeldung am SFTP-Server fehlgeschlagen: Benutzer, Passwort oder Schlüssel stimmen nicht.");
-  if (error.level === "client-timeout" || /Timed out/i.test(error.message)) return new HttpError(504, "Zeitüberschreitung beim Verbinden mit dem SFTP-Server.", { service: "sftp" });
-  if (error.code === "ENOTFOUND" || error.code === "EAI_AGAIN") return new HttpError(400, "Den SFTP-Server gibt es unter diesem Namen nicht.");
-  if (error.code === "ECONNREFUSED" || error.code === "EHOSTUNREACH" || error.code === "ECONNRESET" || error.code === "ENETUNREACH")
+function friendly(cause: unknown) {
+  if (cause instanceof HttpError) return cause;
+  const message = errorMessage(cause) || "";
+  const level = z.object({ level: z.string() }).safeParse(cause).data?.level;
+  const code = z.object({ code: z.string() }).safeParse(cause).data?.code;
+  if (level === "client-authentication") return new HttpError(400, "Anmeldung am SFTP-Server fehlgeschlagen: Benutzer, Passwort oder Schlüssel stimmen nicht.");
+  if (level === "client-timeout" || /Timed out/i.test(message)) return new HttpError(504, "Zeitüberschreitung beim Verbinden mit dem SFTP-Server.", { service: "sftp" });
+  if (code === "ENOTFOUND" || code === "EAI_AGAIN") return new HttpError(400, "Den SFTP-Server gibt es unter diesem Namen nicht.");
+  if (code === "ECONNREFUSED" || code === "EHOSTUNREACH" || code === "ECONNRESET" || code === "ENETUNREACH")
     return new HttpError(502, "Der SFTP-Server ist nicht erreichbar.", { service: "sftp" });
-  if (/private key|passphrase|Unsupported key format|Cannot parse privateKey/i.test(error.message))
+  if (/private key|passphrase|Unsupported key format|Cannot parse privateKey/i.test(message))
     return new HttpError(400, "Der private Schlüssel kann nicht gelesen werden (Format oder Passphrase).");
   return new HttpError(502, "Verbindung zum SFTP-Server fehlgeschlagen.", { service: "sftp" });
 }
@@ -116,7 +122,7 @@ export function connectSftp(login: SftpLogin, expected: string | null, timeoutMs
     try {
       client.connect(config);
     } catch (error) {
-      finish(friendly(error as Error));
+      finish(friendly(error));
     }
   });
 }
@@ -151,7 +157,7 @@ export async function sftpReplace(sftp: SFTPWrapper, from: string, to: string) {
   try {
     await call<void>((cb) => sftp.rename(from, to, (e) => cb(e, undefined)));
   } catch {
-    await sftpUnlink(sftp, to).catch(() => {});
+    await Promise.allSettled([sftpUnlink(sftp, to)]);
     await call<void>((cb) => sftp.rename(from, to, (e) => cb(e, undefined)));
   }
 }
@@ -159,12 +165,13 @@ export async function sftpReplace(sftp: SFTPWrapper, from: string, to: string) {
 export function sftpUpload(sftp: SFTPWrapper, local: string, remote: string, step?: (done: number, total: number) => void) {
   return call<void>((cb) => sftp.fastPut(local, remote, { step: step ? (done, _chunk, total) => step(done, total) : undefined }, (e) => cb(e, undefined)));
 }
+type FileSystemStats = Partial<Record<"f_frsize" | "f_bsize" | "f_blocks" | "f_bavail" | "f_bfree", number | bigint>>;
 // The space of the file system the folder lives on (statvfs@openssh.com;
 // OpenSSH and most hosted storage offer it), null when the server does not.
-export function sftpSpace(sftp: SFTPWrapper, dir: string) {
+export function sftpSpace(sftp: Pick<SFTPWrapper, "ext_openssh_statvfs">, dir: string) {
   return new Promise<{ total: number; free: number; used: number } | null>((done) => {
     try {
-      sftp.ext_openssh_statvfs(dir, (error, info: Record<string, unknown> | undefined) => {
+      sftp.ext_openssh_statvfs(dir, (error, info: FileSystemStats | undefined) => {
         if (error || !info) return done(null);
         const block = Number(info.f_frsize) || Number(info.f_bsize) || 0;
         const total = Number(info.f_blocks) * block;

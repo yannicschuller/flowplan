@@ -5,7 +5,7 @@ import { safeCollisionPadding } from "@/modules/ui/ui/safe-area";
 import { TaskStatusMenu, type TaskStatusTarget } from "@/modules/editor-kit/ui/task-status-menu";
 import { DocumentOutline, OutlineToggle, useOutline } from "@/modules/documents/ui/document-outline";
 import { chatTextToHtml, looksLikeChatText, mathFromPastedHtml, plainLines } from "@/modules/documents/chat-paste";
-import { serverMessage } from "@/modules/i18n/server-message";
+import { describeError, kindForStatus } from "@/modules/shared/error-kinds";
 import { reveal } from "@/modules/ui/motion";
 import { nativeScan, nativeScanAvailable } from "@/modules/ui/native-app";
 import { useLocale, useT } from "@/modules/i18n/ui/i18n";
@@ -185,7 +185,8 @@ import { useTagOptions } from "@/modules/document-model/ui/tag-options-context";
 import { AlignMenu, HeadingMenu, ListMenu, ToolbarDropdown, ToolbarGroupMenu, type ToolbarGroupEntry } from "@/modules/documents/ui/format-menus";
 import { readSlashRecents, rememberSlashCommand, slashSections, SUB_PAGE_KEYWORDS, type SlashSection } from "@/modules/editor-kit/slash-commands";
 import type { SaveStatus } from "@/modules/document-model/save-status";
-import { Fragment, type ReactNode, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { Fragment, type ReactNode, useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
+import { useLayoutSync, useSubscription } from "@/modules/ui/ui/effects";
 import * as Y from "yjs";
 import { IndexeddbPersistence } from "y-indexeddb";
 import {
@@ -272,7 +273,7 @@ const useSoftKeyboard = slot("useSoftKeyboard");
 import { followKeyboard, keepCaretAboveKeyboard } from "@/modules/documents/ui/keep-caret";
 import { PluginBlockView, pagePlugins, type PluginInfo } from "@/modules/editor-kit/ui/plugin-block";
 import { WorkflowButtonView } from "@/modules/editor-kit/ui/workflow-button";
-import { api, ApiError, apiIfChanged, avatarPicture, deviceOffline, endedSession, heldBySession, isTransient, Modal, needsConnection, PageIcon, requireConnection, sessionEnded, showNotice } from "@/modules/ui/ui/ui";
+import { api, ApiError, apiIfChanged, avatarPicture, deviceOffline, endedSession, heldBySession, isTransient, Modal, needsConnection, requireConnection, sessionEnded, showNotice } from "@/modules/ui/ui/ui";
 import { hasPendingUploads, isPendingPage, offlineUploader, onPendingChange } from "@/modules/ui/offline-pending";
 import { calloutDescriptions, calloutLabels } from "@/modules/document-model/callout-types";
 import { pageLocationHash } from "@/modules/ui/page-location";
@@ -329,8 +330,8 @@ import { issueStateLabel } from "@/modules/editor-kit/ui/issue-links-store";
 import { chipTitle, pageChipContent } from "@/modules/document-model/page-chip";
 import { idempotencyHeaders } from "@/modules/platform/idempotency-key";
 import { isCancelled, sendWithProgress, postUpload } from "@/modules/ui/upload-progress";
-import { resolveDropped, takeDropped, type Dropped } from "@/modules/files/dropped-files";
-import { ensureReadable } from "@/modules/ui/unreadable-file";
+import { FolderNotUploadable, resolveDropped, takeDropped, type Dropped } from "@/modules/files/dropped-files";
+import { ensureReadable, UnreadableFile } from "@/modules/ui/unreadable-file";
 import { addPlaceholder, announce, placeholderPosition, removePlaceholder, UploadPlaceholders } from "@/modules/documents/upload-placeholders";
 import { blockPaste, syncDomSelection, syncDomSelectionOnKey } from "@/modules/documents/block-paste";
 import { shortcutLetter } from "@/modules/ui/keymap";
@@ -429,6 +430,15 @@ export default function DocumentEditor({
   onHtml: (v: string) => void;
 }) {
   const t = useT();
+  const actionFailed = useCallback((cause: unknown, fallback?: string) => {
+    if (isCancelled(cause) || (cause instanceof Error && cause.name === "AbortError")) return;
+    if (cause instanceof UnreadableFile || cause instanceof FolderNotUploadable) return onError(cause.message);
+    const kind = cause instanceof ApiError ? kindForStatus(cause.status) : "unknown";
+    onError(kind === "unknown" && fallback ? fallback : describeError({ kind }, t).title);
+  }, [onError, t]);
+  const runAction = useCallback((action: Promise<unknown>) => {
+    action.catch(actionFailed);
+  }, [actionFailed]);
   const keyHints = useKeyboardHints();
   const locale = useLocale();
   const readOnlyHintRef = useRef(readOnlyHint);
@@ -455,7 +465,9 @@ export default function DocumentEditor({
     const created = new Y.Doc();
     try {
       if (state) Y.applyUpdate(created, from64(state), "remote");
-    } catch {}
+    } catch {
+      console.warn("Initial document state could not be applied");
+    }
     return created;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pageId, rowId]);
@@ -468,10 +480,12 @@ export default function DocumentEditor({
   const mergedState = useRef(state);
   useEffect(() => {
     if (!state || state === mergedState.current) return;
-    mergedState.current = state;
     try {
       Y.applyUpdate(doc, from64(state), "remote");
-    } catch {}
+      mergedState.current = state;
+    } catch {
+      console.warn("Updated document state could not be applied");
+    }
   }, [doc, state]);
   // One id per open editor: the live channel does not echo its own changes
   // and cursor moves back to it.
@@ -703,7 +717,7 @@ export default function DocumentEditor({
       action: "page.create",
       workspaceId: host.workspace_id,
       spaceId: host.space_id,
-      ...(rowId ? {} : { parentId: host.id }),
+      ...(!rowId && { parentId: host.id }),
       title,
       kind: "document",
     });
@@ -756,7 +770,7 @@ export default function DocumentEditor({
     try {
       created = await creator.create(pageId, rowId ?? null);
     } catch (error) {
-      onError((error as Error).message);
+      actionFailed(error);
       return;
     }
     if (!created || editor.isDestroyed) return;
@@ -764,8 +778,10 @@ export default function DocumentEditor({
     // Typed on meanwhile: where the cursor is now.
     const chain = editor.chain().focus();
     (editor.state.doc === before ? chain.insertContentAt(at, link) : chain.insertContent(link)).run();
-    if (navigator.onLine)
-      await Promise.race([flushOpenDocuments().catch(() => undefined), new Promise((done) => setTimeout(done, 4000))]);
+    if (navigator.onLine) {
+      const flush = flushOpenDocuments().catch((cause) => actionFailed(cause, t("Speichern fehlgeschlagen", "Saving failed")));
+      await Promise.race([flush, new Promise((done) => setTimeout(done, 4000))]);
+    }
     creator.open(created.id, editor.isDestroyed ? null : editor.view.dom);
   };
   // "In Datenbank umwandeln" (#118): the table around the cursor becomes a
@@ -797,7 +813,7 @@ export default function DocumentEditor({
       const created = await api<{ id: string; view: import("@/modules/shared/types").View }>("/api/command", {
         action: "table.toDatabase",
         pageId,
-        ...(rowId ? { rowId } : {}),
+        ...(!!rowId && { rowId }),
         title: tableTitle(editor.state.doc, pos),
         rows,
       });
@@ -864,7 +880,7 @@ export default function DocumentEditor({
         action: { label: t("Datenbank öffnen", "Open database"), run: open },
       });
     } catch (error) {
-      onError((error as Error).message);
+      actionFailed(error);
     } finally {
       setConvertingTable(false);
     }
@@ -901,7 +917,7 @@ export default function DocumentEditor({
     members,
     editable,
     onError,
-    copyLink: (pos) => void copyBlockLink.current(pos),
+    copyLink: (pos) => runAction(copyBlockLink.current(pos)),
   };
   function insertSynced(id: string) {
     editor
@@ -946,7 +962,7 @@ export default function DocumentEditor({
       window.dispatchEvent(new Event("flowplan:pages-changed"));
       return { id: made.id, name };
     } catch (error) {
-      onError((error as Error).message);
+      actionFailed(error);
       return null;
     }
   };
@@ -960,7 +976,9 @@ export default function DocumentEditor({
   useEffect(() => {
     if (!editable || !pageId || !liveOn) return;
     let live = true;
-    void pagePlugins(pageId).then((list) => live && setPlugins(list));
+    pagePlugins(pageId).then((list) => live && setPlugins(list)).catch(() => {
+      if (live) console.warn("Document plugins could not be loaded");
+    });
     return () => {
       live = false;
     };
@@ -1071,7 +1089,7 @@ export default function DocumentEditor({
         // Stable block ids and their links (#88).
         BlockIdAttribute,
         BlockIds,
-        HeadingLinks.configure({ copy: (pos) => void copyBlockLink.current(pos), enabled: () => !embedded }),
+        HeadingLinks.configure({ copy: (pos) => runAction(copyBlockLink.current(pos)), enabled: () => !embedded }),
         BlockReactions.configure({
           userId,
           names: () => memberNames.current,
@@ -1245,7 +1263,7 @@ export default function DocumentEditor({
           const blockLink = editable && !files.length ? parseBlockLink(plain, location.origin) : null;
           if (blockLink && _view.state.selection.$from.parent.type.name !== "codeBlock") {
             event.preventDefault();
-            void pasteBlockLink.current(blockLink);
+            runAction(pasteBlockLink.current(blockLink));
             return true;
           }
           if (
@@ -1284,7 +1302,7 @@ export default function DocumentEditor({
             const at = view.posAtCoords({ left: event.clientX, top: event.clientY });
             if (at) view.dispatch(view.state.tr.setSelection(Selection.near(view.state.doc.resolve(at.pos))));
             event.preventDefault();
-            void insertClip.current(clip);
+            runAction(insertClip.current(clip));
             return true;
           }
           if (!editable || moved || !dropped.length) return false;
@@ -1379,7 +1397,7 @@ export default function DocumentEditor({
             event.preventDefault();
             const { selection } = _view.state;
             const block = linkableBlockAt(_view.state.doc, selection instanceof NodeSelection ? selection.from : selection.$from.pos);
-            if (block) void copyBlockLink.current(block.pos);
+            if (block) runAction(copyBlockLink.current(block.pos));
             return true;
           }
           if (_view.state.selection.$from.parent.type.name === "codeBlock")
@@ -1493,7 +1511,7 @@ export default function DocumentEditor({
   // nothing on screen. Mounted again (React's development double run), it
   // goes back to its place.
   const detached = useRef<{ dom: HTMLElement; parent: Node; next: Node | null } | null>(null);
-  useLayoutEffect(() => {
+  useLayoutSync(() => {
     if (!editor || editor.isDestroyed) return;
     const dom = editor.view.dom;
     const away = detached.current;
@@ -1557,14 +1575,14 @@ export default function DocumentEditor({
     const params = new URLSearchParams({ page: pageId });
     if (rowId) params.set("row", rowId);
     const response = await fetch(`/api/document-authors?${params}`, { cache: "no-store" });
+    if (!response.ok) throw new ApiError("Document authors unavailable", response.status);
     const data = await response.json();
-    if (!response.ok) throw new Error(serverMessage(data.error) || t("Autoren konnten nicht geladen werden.", "Authors could not be loaded."));
     const names: Record<string, string> = Object.fromEntries(
       (data.people as { id: string; name: string }[]).map((p) => [p.id, p.name]),
     );
     names[userId] ||= memberNames.current.get(userId) || t("Du", "You");
-    setAuthorPeople(names);
     if (editor.isDestroyed) return;
+    setAuthorPeople(names);
     editor.view.dispatch(
       editor.state.tr.setMeta(authorshipKey, {
         info: {
@@ -1575,7 +1593,7 @@ export default function DocumentEditor({
         },
       }),
     );
-  }, [editor, pageId, rowId, userId, doc]);
+  }, [editor, pageId, rowId, userId, doc, t]);
   useEffect(() => {
     if (!editor || editor.isDestroyed) return;
     if (!authorsOn) {
@@ -1584,18 +1602,25 @@ export default function DocumentEditor({
       setAuthorShares([]);
       return;
     }
-    loadAuthors().catch((e) => {
+    let active = true;
+    loadAuthors().catch((cause) => {
+      if (!active) return;
       setAuthorsOn(false);
-      onError((e as Error).message);
+      actionFailed(cause, t("Autoren konnten nicht geladen werden.", "Authors could not be loaded."));
     });
-  }, [authorsOn, editor, loadAuthors]);
+    return () => { active = false; };
+  }, [authorsOn, editor, loadAuthors, actionFailed, t]);
   authorSharesRef.current = ({ shares, unknown }) => {
     setAuthorShares(shares);
     // Sessions of others that arrived meanwhile: ask again (at most every 5 s).
     const key = [...unknown].sort().join(",");
     if (unknown.length && key !== authorFetch.current.unknown && Date.now() - authorFetch.current.at > 5000) {
       authorFetch.current.unknown = key;
-      void loadAuthors().catch(() => {});
+      loadAuthors().catch(() => {
+        if (editor?.isDestroyed || authorFetch.current.unknown !== key) return;
+        authorFetch.current.unknown = "";
+        console.warn("Document authors could not be refreshed");
+      });
     }
   };
   // The page menu's "Autoren anzeigen".
@@ -1612,7 +1637,7 @@ export default function DocumentEditor({
     (state: string) => {
       Y.applyUpdate(doc, from64(state), "remote");
     },
-    [doc, editor],
+    [doc],
   );
   const sync = useCallback(async () => {
     // Signed out: the changes wait on this device until the next sign-in.
@@ -1656,7 +1681,7 @@ export default function DocumentEditor({
             vector: bytesTo64(Y.encodeStateVector(doc)),
             client: liveId,
             html: currentHtml.current(),
-            ...(ride ? { presence: ride.presence } : {}),
+            ...(!!ride && { presence: ride.presence }),
           });
           commentMoves.acknowledge(movedComments);
           ride?.done(result.peers || null);
@@ -1713,7 +1738,10 @@ export default function DocumentEditor({
       // go to the server once the editor of the new generation opens
       // (modules/documents/ui/unsent-rescue.ts). The page is loaded anew.
       if (e instanceof ApiError && e.status === 409 && created.current) {
-        const now = await apiIfChanged<{ generation?: string }>(rowId ? `/api/pages/${pageId}/rows/${rowId}` : `/api/pages/${pageId}`).catch(() => null);
+        const now = await apiIfChanged<{ generation?: string }>(rowId ? `/api/pages/${pageId}/rows/${rowId}` : `/api/pages/${pageId}`).catch(() => {
+          console.warn("Document generation check failed");
+          return null;
+        });
         if (now?.generation && now.generation !== generation) {
           outdated.current = true;
           onStatus("reloading");
@@ -1731,7 +1759,7 @@ export default function DocumentEditor({
       if (sessionEnded() || (e instanceof ApiError && e.status === 423)) onStatus("unsaved");
       else {
         onStatus(!navigator.onLine ? (notKept.current ? "not-kept" : "saved-offline") : away ? "retrying" : "failed");
-        if (!away) onError((e as Error).message);
+        if (!away) actionFailed(e, t("Speichern fehlgeschlagen", "Saving failed"));
       }
     } finally {
       ride?.done(null);
@@ -1740,7 +1768,7 @@ export default function DocumentEditor({
       if (dirty.current && editable && navigator.onLine && !sendAll.current)
         saveSoon.current();
     }
-  }, [doc, commentMoves, editor, editable, pageId, rowId, generation, liveId, applyRemote, onStatus, onError, ensureCreated]);
+  }, [doc, commentMoves, editor, editable, pageId, rowId, generation, liveId, applyRemote, onStatus, actionFailed, ensureCreated, t]);
   // Changes go out shortly after typing instead of on the next interval.
   const saveSoon = useRef(() => {});
   // The last answer of the full check (apiIfChanged).
@@ -1757,7 +1785,7 @@ export default function DocumentEditor({
   const firstUnsaved = useRef(0);
   // When the save waiting in saveTimer goes out (modules/editor-kit/cursor-ride.ts).
   const saveAt = useRef(0);
-  useEffect(() => registerSave(liveId, () => (saveTimer.current ? saveAt.current : Infinity)), [liveId]);
+  useSubscription(() => registerSave(liveId, () => (saveTimer.current ? saveAt.current : Infinity)), [liveId]);
   saveSoon.current = () => {
     const now = Date.now();
     if (audienceOthers(liveKey)) {
@@ -1765,7 +1793,7 @@ export default function DocumentEditor({
       saveAt.current = now + SAVE_SOON_MS;
       saveTimer.current = setTimeout(() => {
         saveTimer.current = undefined;
-        void sync();
+        runAction(sync());
       }, SAVE_SOON_MS);
       return;
     }
@@ -1775,22 +1803,22 @@ export default function DocumentEditor({
     saveAt.current = now + wait;
     saveTimer.current = setTimeout(() => {
       saveTimer.current = undefined;
-      void sync();
+      runAction(sync());
     }, wait);
   };
   useEffect(() => () => clearTimeout(saveTimer.current), []);
   // Someone else opened the document: what waits goes out now.
-  useEffect(() => {
+  useSubscription(() => {
     const joined = (e: Event) => {
       const { key, open } = (e as CustomEvent<LiveState>).detail;
       if (key !== liveKey || !open || !saveTimer.current) return;
       clearTimeout(saveTimer.current);
       saveTimer.current = undefined;
-      void sync();
+      runAction(sync());
     };
     window.addEventListener(AUDIENCE_EVENT, joined);
     return () => window.removeEventListener(AUDIENCE_EVENT, joined);
-  }, [liveKey, sync]);
+  }, [liveKey, sync, runAction]);
   // A change beyond typing (a task ticked off, its status, a block moved):
   // what was typed before goes out first, in a save of its own. The server
   // tells "ticked off now" from "written already done" by comparing two
@@ -1802,27 +1830,27 @@ export default function DocumentEditor({
       if (transaction.steps.every((step) => step instanceof ReplaceStep)) return;
       clearTimeout(saveTimer.current);
       saveTimer.current = undefined;
-      void sync();
+      runAction(sync());
     };
     editor.on("beforeTransaction", before);
     return () => {
       editor.off("beforeTransaction", before);
     };
-  }, [editor, sync]);
+  }, [editor, sync, runAction]);
   // Uploads of this page done, or the page created (#370): what waited goes out.
-  useEffect(
+  useSubscription(
     () =>
       onPendingChange(() => {
         if (hasPendingUploads(pageId) || isPendingPage(pageId)) return;
         // A page made offline is on the server now: the editor goes on as
         // for any page (live channel, polling).
         if (!created.current && draftRef.current && !draftRef.current.journal)
-          void ensureCreated()
-            .then((ok) => ok && saveSoon.current())
-            .catch(() => {});
+          runAction(ensureCreated().then((ok) => {
+            if (ok) saveSoon.current();
+          }));
         else if (dirty.current) saveSoon.current();
       }),
-    [pageId, ensureCreated],
+    [pageId, ensureCreated, runAction],
   );
   // Push channel: changes and cursor moves of the others arrive at once.
   useEffect(() => {
@@ -1852,12 +1880,12 @@ export default function DocumentEditor({
         setLiveState(key, true);
         // Anything missed while the channel was down comes with a full check.
         lastPoll.current = 0;
-        void sync();
+        runAction(sync());
       } else if (message.type === "update" && message.update)
         applyRemote(message.update);
       else if (message.type === "check") {
         lastPoll.current = 0;
-        void sync();
+        runAction(sync());
       } else if (message.type === "presence")
         window.dispatchEvent(new CustomEvent(PRESENCE_EVENT, { detail: key }));
       // Someone else's cursor (modules/editor-kit/collaboration-cursors.ts draws it), and
@@ -1878,7 +1906,7 @@ export default function DocumentEditor({
       setLiveState(key, false);
       source.close();
     };
-  }, [doc, pageId, rowId, generation, liveId, sync, applyRemote, liveOn]);
+  }, [doc, pageId, rowId, generation, liveId, sync, runAction, applyRemote, liveOn]);
   useEffect(
     () =>
       registerDocumentFlush(pageId, async (movingRecord) => {
@@ -1907,7 +1935,7 @@ export default function DocumentEditor({
         commentMoves.acknowledge(movedComments);
         Y.applyUpdate(doc, from64(result.state), "remote");
       }, rowId),
-    [doc, commentMoves, editable, pageId, rowId, generation],
+    [doc, commentMoves, editable, pageId, rowId, generation, t],
   );
   const persistOnLeave = useCallback(() => {
     // A draft keeps its text on this device (IndexedDB) until it is created.
@@ -1924,12 +1952,15 @@ export default function DocumentEditor({
     });
     // SPA navigation must flush before effect cleanup marks the editor unready.
     // IndexedDB remains the retry source if the request cannot finish.
-    void fetch("/api/command", {
+    const failed = () => console.warn("Document save on leave was not confirmed");
+    fetch("/api/command", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body,
       keepalive: new TextEncoder().encode(body).length < 60000,
-    }).catch(() => {});
+    }).then((response) => {
+      if (!response.ok) failed();
+    }).catch(failed);
   }, [doc, commentMoves, editable, pageId, rowId, generation]);
   useEffect(() => {
     if (!editor) return;
@@ -1972,10 +2003,16 @@ export default function DocumentEditor({
       checkPending.current = status === "syncing";
       onStatus(status);
       // Changes this device kept under an older generation (#943).
-      if (editable && created.current && !draftRef.current) void rescueOlderGenerations(userId, pageId, rowId, generation);
+      if (editable && created.current && !draftRef.current)
+        rescueOlderGenerations(userId, pageId, rowId, generation).catch(() => console.warn("Document recovery failed"));
     };
-    void persistence.whenSynced.then(() => start(true));
-    (persistence as unknown as { _db: Promise<unknown> })._db.catch(() => start(false));
+    const startupFailed = () => {
+      if (!alive) return;
+      onStatus("failed");
+      console.warn("Document initialization failed");
+    };
+    persistence.whenSynced.then(() => start(true)).catch(startupFailed);
+    persistence._db.catch(() => start(false)).catch(startupFailed);
     const update = (change: Uint8Array, origin: unknown) => {
       if (origin === "remote" || origin === persistence || !editable) return;
       if (touched.current) changedByUser.current = true;
@@ -1997,7 +2034,7 @@ export default function DocumentEditor({
       ready.current = false;
       doc.off("update", update);
       if (stored.current === persistence) stored.current = null;
-      void persistence.destroy().catch(() => {});
+      persistence.destroy().catch(() => console.warn("Document storage could not be closed"));
     };
   }, [
     doc,
@@ -2015,12 +2052,13 @@ export default function DocumentEditor({
     // The regular check; a save that waits for a pause in typing (#515)
     // is not sent early by it.
     const interval = setInterval(() => {
-      if (!saveTimer.current) void sync();
+      if (!saveTimer.current) runAction(sync());
     }, 1800);
     const shown = () => {
-      if (document.visibilityState !== "hidden") void sync();
+      if (document.visibilityState !== "hidden") runAction(sync());
     };
-    window.addEventListener("online", sync);
+    const online = () => runAction(sync());
+    window.addEventListener("online", online);
     document.addEventListener("visibilitychange", shown);
     const unload = (e: BeforeUnloadEvent) => {
       if (dirty.current) {
@@ -2031,12 +2069,12 @@ export default function DocumentEditor({
     window.addEventListener("beforeunload", unload);
     return () => {
       clearInterval(interval);
-      window.removeEventListener("online", sync);
+      window.removeEventListener("online", online);
       document.removeEventListener("visibilitychange", shown);
       window.removeEventListener("beforeunload", unload);
-      void sync();
+      runAction(sync());
     };
-  }, [sync, persistOnLeave]);
+  }, [sync, runAction, persistOnLeave]);
   useEffect(() => {
     editor?.setEditable(editable);
   }, [editable, editor]);
@@ -2071,11 +2109,12 @@ export default function DocumentEditor({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [editor, !!draft]);
   uploadFile.current = (file: File, caption?: { text: string; href: string }) => upload(file, caption).then(() => {});
-  uploadDropped.current = (dropped: Dropped) =>
-    void resolveDropped(dropped).then(({ files, errors }) => {
-      for (const error of errors) onError(error.message);
-      for (const file of files) void upload(file);
-    });
+  uploadDropped.current = (dropped: Dropped) => {
+    resolveDropped(dropped).then(({ files, errors }) => {
+      for (const error of errors) actionFailed(error, t("Upload fehlgeschlagen.", "Upload failed."));
+      for (const file of files) runAction(upload(file));
+    }).catch(actionFailed);
+  };
   async function importDrawing(file: File) {
     const host = pages.find((p) => p.id === pageId);
     if (!host || needsConnection()) return;
@@ -2088,10 +2127,10 @@ export default function DocumentEditor({
       form.set("file", file);
       const r = await fetch("/api/whiteboards/import", { method: "POST", body: form });
       const data = await r.json();
-      if (!r.ok) throw new Error(serverMessage(data.error) || t("Import fehlgeschlagen.", "Import failed."));
+      if (!r.ok) throw new ApiError("Document import failed", r.status);
       insertBoard(data.pageId);
     } catch (error) {
-      onError((error as Error).message);
+      actionFailed(error, t("Import fehlgeschlagen.", "Import failed."));
     }
   }
   openAi.current = (prompt = false) => {
@@ -2164,7 +2203,7 @@ export default function DocumentEditor({
     try {
       await ensureReadable(original);
     } catch (error) {
-      onError((error as Error).message);
+      actionFailed(error);
       return;
     }
     // Excalidraw and draw.io drawings become a new whiteboard shown here.
@@ -2213,7 +2252,7 @@ export default function DocumentEditor({
         try {
           if (!(await ensureCreated())) return;
         } catch (error) {
-          onError((error as Error).message);
+          if (!cancelled) actionFailed(error);
           return;
         }
       // Photos shrink before upload; the alt text keeps the original name.
@@ -2235,7 +2274,7 @@ export default function DocumentEditor({
         data = { url: kept.url };
       } else {
         // Signed out: answered here, as fetch() does (modules/app-shell/ui/workspace-app.tsx).
-        if (heldBySession("/api/upload")) throw new Error(serverMessage("Bitte melde dich an."));
+        if (heldBySession("/api/upload")) throw new ApiError("Sign-in required", 401);
         const form = new FormData();
         form.set("pageId", pageId);
         form.set("file", file);
@@ -2248,6 +2287,7 @@ export default function DocumentEditor({
         });
         data = await request.done;
       }
+      if (cancelled) return;
       primePlaceholder(data.url, data.placeholder);
       let content: JSONContent | JSONContent[];
       if (file.type.startsWith("image/"))
@@ -2273,8 +2313,7 @@ export default function DocumentEditor({
       if (slot) announce(t(`„${original.name}“ hochgeladen`, `“${original.name}” uploaded`));
       return data.url;
     } catch (e) {
-      if (isCancelled(e)) return;
-      onError((e as Error).message);
+      if (!cancelled) actionFailed(e, t("Upload fehlgeschlagen.", "Upload failed."));
     } finally {
       slot?.remove();
     }
@@ -2323,7 +2362,7 @@ export default function DocumentEditor({
           setTranscriptActions({ instruction: t("Aufgaben und Zusammenfassung erzeugen", "Generate tasks and summary"), context: paragraphs.join("\n\n"), pageId, mode: "transcript" });
       } else onError(t("In der Aufnahme wurde keine Sprache erkannt.", "No speech was recognised in the recording."));
     } catch (error) {
-      onError((error as Error).message);
+      actionFailed(error);
     } finally {
       onStatus("saved");
     }
@@ -2503,7 +2542,10 @@ export default function DocumentEditor({
         description: calloutDescription[type],
         icon: { note: Info, tip: Lightbulb, important: ChatCenteredText, warning: Warning, caution: WarningOctagon }[type],
         run: () => {
-          if (editor?.isActive("callout")) return void editor.chain().focus().updateAttributes("callout", { type }).run();
+          if (editor?.isActive("callout")) {
+            editor.chain().focus().updateAttributes("callout", { type }).run();
+            return;
+          }
           // An empty paragraph (the placeholder invites typing), never sample text.
           editor
             ?.chain()
@@ -2773,7 +2815,7 @@ export default function DocumentEditor({
               ? t("Neue Unterseite des Eintrags anlegen und hier verlinken", "Create a sub-page of the record and link it here")
               : t("Neue Unterseite anlegen und hier verlinken", "Create a sub-page and link it here"),
             icon: FilePlus,
-            run: () => void addSubPage.current(),
+            run: () => runAction(addSubPage.current()),
           } satisfies SlashItem,
         ]
       : []),
@@ -2880,7 +2922,7 @@ export default function DocumentEditor({
       keywords: ["audio", "aufnahme", "mikrofon", "diktat", "voice", "sprache"],
       description: transcription ? t("Aufnehmen und als Text einfügen", "Record and insert as text") : t("Aufnehmen und als Audio einfügen", "Record and insert as audio"),
       icon: Microphone,
-      run: () => (canRecordInApp() ? void recordVoice() : setVoice(true)),
+      run: () => (canRecordInApp() ? runAction(recordVoice()) : setVoice(true)),
     },
     // A live, read-only embed of another page or one of its sections (#809).
     {
@@ -2910,7 +2952,7 @@ export default function DocumentEditor({
           });
           insertSynced(created.id);
         } catch (error) {
-          onError((error as Error).message);
+          actionFailed(error);
         }
       },
     },
@@ -2938,7 +2980,7 @@ export default function DocumentEditor({
           );
           setSyncedPicker(list.blocks);
         } catch (error) {
-          onError((error as Error).message);
+          actionFailed(error);
         }
       },
     },
@@ -3138,7 +3180,9 @@ export default function DocumentEditor({
       slashAnchor = editor.view.coordsAtPos(
         Math.min(slash.from, editor.state.doc.content.size),
       );
-    } catch {}
+    } catch {
+      slashAnchor = null;
+    }
   openFootnote.current = (target) => {
     if (!editor) return;
     setFootnote({ ...target, at: editor.state.selection.to, original: target.note });
@@ -3204,7 +3248,7 @@ export default function DocumentEditor({
       form.set("file", file);
       const r = await postUpload(form, { headers: idempotencyHeaders() });
       const data = await r.json();
-      if (!r.ok) throw new Error(serverMessage(data.error));
+      if (!r.ok) throw new ApiError("Image upload failed", r.status);
       primePlaceholder(data.url, data.placeholder);
       if (editor.isDestroyed) return;
       const node = editor.state.doc.nodeAt(pos);
@@ -3213,7 +3257,7 @@ export default function DocumentEditor({
         editor.state.tr.setNodeMarkup(pos, undefined, { ...node.attrs, src: data.url, alt: original.name, original: null, annotations: null, occlusion: null, height: null, crop: null, rotate: null, flip: null }),
       );
     } catch (e) {
-      onError((e as Error).message);
+      actionFailed(e);
     }
   }
   // The markup window open: the editor lets go of the focus and the native
@@ -3260,8 +3304,7 @@ export default function DocumentEditor({
       if (result === "copied") showToast({ text: t("Bild kopiert", "Image copied") });
       else if (result === "unsupported") onError(t("Dieses Gerät kann Bilder nicht in die Zwischenablage kopieren.", "This device cannot copy images to the clipboard."));
     } catch (e) {
-      if ((e as Error).name === "AbortError") return;
-      onError(t("Das Bild konnte nicht kopiert werden.", "The image could not be copied."));
+      actionFailed(e, t("Das Bild konnte nicht kopiert werden.", "The image could not be copied."));
     }
   }
   // Uploads the marked-up image and keeps original and markings on it.
@@ -3275,7 +3318,7 @@ export default function DocumentEditor({
     form.set("file", new File([result.blob], `${(current.attrs.alt || "bild").replace(/\.[a-z0-9]+$/i, "")}-markiert.${result.blob.type === "image/png" ? "png" : "jpg"}`, { type: result.blob.type }));
     const response = await postUpload(form, { headers: idempotencyHeaders() });
     const data = await response.json();
-    if (!response.ok) throw new Error(serverMessage(data.error));
+    if (!response.ok) throw new Error(t("Die Anmerkungen konnten nicht gespeichert werden.", "The annotations could not be saved."));
     primePlaceholder(data.url, data.placeholder);
     // Without markings the original comes back.
     const attrs = result.shapes
@@ -3331,7 +3374,7 @@ export default function DocumentEditor({
       setReferences(false);
       setReferenceQuery("");
     } catch (e) {
-      onError((e as Error).message);
+      actionFailed(e);
     }
   }
   const workspaceId = pages.find((p) => p.id === pageId)?.workspace_id || pages[0]?.workspace_id || "";
@@ -3357,7 +3400,7 @@ export default function DocumentEditor({
     const result = await api<{ blockId: string | null }>("/api/command", {
       action: "block.ids",
       pageId,
-      ...(rowId ? { rowId } : {}),
+      ...(!!rowId && { rowId }),
       index: blocks.indexOf(block),
       text: blockText(block.node, 200),
     });
@@ -3376,8 +3419,8 @@ export default function DocumentEditor({
   copyBlockLink.current = async (pos: number) => {
     try {
       const found = await blockIdAt(pos);
-      if (!found) throw new Error(t("Dieser Block lässt sich nicht verlinken.", "This block cannot be linked."));
-      const url = `${location.origin}${blockLinkHref({ pageId, ...(rowId ? { rowId } : {}), blockId: found.id })}`;
+      if (!found) return onError(t("Dieser Block lässt sich nicht verlinken.", "This block cannot be linked."));
+      const url = `${location.origin}${blockLinkHref({ pageId, ...(!!rowId && { rowId }), blockId: found.id })}`;
       const label = blockLinkLabel(pages.find((p) => p.id === pageId)?.title || "", blockText(found.node));
       const escape = (text: string) => text.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll('"', "&quot;");
       // As text the address; as rich text a link with "Page › text".
@@ -3393,7 +3436,7 @@ export default function DocumentEditor({
       }
       showToast({ text: t("Link zum Block kopiert", "Link to block copied") });
     } catch (e) {
-      onError(serverMessage((e as Error).message) || t("Der Link konnte nicht kopiert werden.", "The link could not be copied."));
+      actionFailed(e, t("Der Link konnte nicht kopiert werden.", "The link could not be copied."));
     }
   };
   // The mention dialog's hits in the order they are shown; mouse and
@@ -3417,7 +3460,7 @@ export default function DocumentEditor({
         });
         blockId = result.blockId;
       }
-      if (!blockId) throw new Error(t("Dieser Block lässt sich nicht verlinken.", "This block cannot be linked."));
+      if (!blockId) return onError(t("Dieser Block lässt sich nicht verlinken.", "This block cannot be linked."));
       editor
         ?.chain()
         .focus()
@@ -3426,13 +3469,16 @@ export default function DocumentEditor({
       setReferences(false);
       setReferenceQuery("");
     } catch (e) {
-      onError(serverMessage((e as Error).message) || t("Der Link konnte nicht eingefügt werden.", "The link could not be inserted."));
+      actionFailed(e, t("Der Link konnte nicht eingefügt werden.", "The link could not be inserted."));
     }
   };
   // A hit of the mention dialog goes into the text as a page chip, a person
   // as a mention.
   const pickReference = (choice: MentionChoice) => {
-    if (choice.kind === "day") return void insertDayLink(choice.date);
+    if (choice.kind === "day") {
+      runAction(insertDayLink(choice.date));
+      return;
+    }
     // A date (#983): the chip and a space after it.
     if (choice.kind === "date") {
       editor
@@ -3450,7 +3496,7 @@ export default function DocumentEditor({
       const chosen = choice.file;
       setReferences(false);
       setReferenceQuery("");
-      void api<{ url: string; name: string }>("/api/command", { action: "media.use", fileId: chosen.id, pageId })
+      api<{ url: string; name: string }>("/api/command", { action: "media.use", fileId: chosen.id, pageId })
         .then((file) =>
           editor
             ?.chain()
@@ -3458,7 +3504,7 @@ export default function DocumentEditor({
             .insertContent([{ type: "text", text: file.name, marks: [{ type: "link", attrs: { href: file.url } }] }, { type: "text", text: " " }])
             .run(),
         )
-        .catch((e) => onError(serverMessage((e as Error).message) || t("Die Datei konnte nicht eingefügt werden.", "The file could not be inserted.")));
+        .catch((e) => actionFailed(e, t("Die Datei konnte nicht eingefügt werden.", "The file could not be inserted.")));
       return;
     }
     // A person picked with "@" in a task's line (#998): the task is given
@@ -3482,7 +3528,7 @@ export default function DocumentEditor({
     setReferences(false);
     setReferenceQuery("");
   };
-  const referenceBlockItems = referenceBlocks.map((hit) => ({ key: blockReferenceKey(hit), pick: () => void pickBlock(hit) }));
+  const referenceBlockItems = referenceBlocks.map((hit) => ({ key: blockReferenceKey(hit), pick: () => runAction(pickBlock(hit)) }));
   const blocksLabelId = useId();
   // Opened by "@" and left without a hit: the "@" and what was searched
   // are typed into the text, as without the dialog.
@@ -3530,11 +3576,11 @@ export default function DocumentEditor({
   // "Journal-Tag öffnen": the day's entry (today's is created when missing).
   const openDateChipDay = (date: string) => {
     setDateChip(null);
-    void linkJournalDay(workspaceId, pageId, date)
+    linkJournalDay(workspaceId, pageId, date)
       .then((link) => {
         window.location.hash = `page=${link.dayId}`;
       })
-      .catch((e) => onError(serverMessage((e as Error).message) || t("Der Journal-Tag konnte nicht geöffnet werden.", "The journal day could not be opened.")));
+      .catch((e) => actionFailed(e, t("Der Journal-Tag konnte nicht geöffnet werden.", "The journal day could not be opened.")));
   };
   const typeReferenceAt = () => {
     referenceByAt.current = false;
@@ -3585,7 +3631,7 @@ export default function DocumentEditor({
       onBlur={
         rowId
           ? (event) => {
-              if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setFocusInside(false);
+              if (!event.currentTarget.contains(event.relatedTarget)) setFocusInside(false);
             }
           : undefined
       }
@@ -3698,7 +3744,7 @@ export default function DocumentEditor({
                     <button
                       title={t("Bild kopieren", "Copy image")}
                       aria-label={t("Bild kopieren", "Copy image")}
-                      onClick={() => void copySelectedImage()}
+                      onClick={() => runAction(copySelectedImage())}
                     >
                       <CopySimple />
                     </button>
@@ -3796,7 +3842,7 @@ export default function DocumentEditor({
                         onCloseAutoFocus={(event) => event.preventDefault()}
                       >
                         <div className="color-menu-label [font-size:var(--text-fixed-sm)] text-secondary-text m-[theme(--spacing-fixed-4)_theme(--spacing-fixed-2)]">{t("Textfarbe", "Text colour")}</div>
-                        <div className="color-swatches [display:grid] grid-cols-[repeat(9,_theme(--spacing-fixed-26))] gap-fixed-5 mb-fixed-8">
+                        <div className="color-swatches display-grid grid-cols-[repeat(9,_theme(--spacing-fixed-26))] gap-fixed-5 mb-fixed-8">
                           {textColors.map(([name, color]) => (
                             <Dropdown.Item
                               key={color}
@@ -3811,7 +3857,7 @@ export default function DocumentEditor({
                           ))}
                         </div>
                         <div className="color-menu-label [font-size:var(--text-fixed-sm)] text-secondary-text m-[theme(--spacing-fixed-4)_theme(--spacing-fixed-2)]">{t("Hintergrund", "Background")}</div>
-                        <div className="color-swatches [display:grid] grid-cols-[repeat(9,_theme(--spacing-fixed-26))] gap-fixed-5 mb-fixed-8">
+                        <div className="color-swatches display-grid grid-cols-[repeat(9,_theme(--spacing-fixed-26))] gap-fixed-5 mb-fixed-8">
                           {highlightColors.map(([name, color]) => (
                             <Dropdown.Item
                               key={color}
@@ -4151,7 +4197,7 @@ export default function DocumentEditor({
                         className="suggestion-jump"
                         onClick={() => {
                           editor.chain().focus().setTextSelection(g.from).run();
-                          const node = editor.view.domAtPos(g.from).node as HTMLElement;
+                          const node = editor.view.domAtPos(g.from).node;
                           reveal(node.nodeType === 1 ? (node as Element) : node.parentElement);
                         }}
                       >
@@ -4177,7 +4223,7 @@ export default function DocumentEditor({
           );
         })()}
         {authorsOn && !embedded && (
-          <aside className="author-legend [position:fixed] z-30 w-fixed-250 max-h-[50vh] overflow-auto p-[theme(--spacing-fixed-10)_theme(--spacing-fixed-12)] [background:var(--bg)] [box-shadow:var(--shadow)] [font-size:var(--text-md)]" aria-label={t("Autoren", "Authors")}>
+          <aside className="author-legend position-fixed z-30 w-fixed-250 max-h-half-screen overflow-auto p-[theme(--spacing-fixed-10)_theme(--spacing-fixed-12)] [background:var(--bg)] shadow-raised [font-size:var(--text-md)]" aria-label={t("Autoren", "Authors")}>
             <div className="author-legend-head flex items-center justify-between mb-fixed-6">
               <strong>{t("Autoren", "Authors")}</strong>
               <button
@@ -4195,11 +4241,11 @@ export default function DocumentEditor({
                   return authorShares.map(([uid, chars]) => (
                     <li key={uid ?? "earlier"}>
                       <span
-                        className={`author-swatch w-fixed-12 h-fixed-12 shrink-0${uid ? "" : " earlier"}`}
+                        className={`author-swatch size-fixed-12 shrink-0${uid ? "" : " earlier"}`}
                         style={uid ? { background: authorColor(uid, 0.6) } : undefined}
                         aria-hidden
                       />
-                      <span className="author-name flex-[1] min-w-[0] overflow-hidden text-ellipsis whitespace-nowrap">
+                      <span className="author-name flex-1 min-w-[0] overflow-hidden text-ellipsis whitespace-nowrap">
                         {uid ? authorPeople[uid] || t("Unbekannt", "Unknown") : t("früher", "earlier")}
                       </span>
                       <small>{Math.max(chars / total < 0.005 ? 0 : 1, Math.round((chars / total) * 100))} %</small>
@@ -4226,7 +4272,7 @@ export default function DocumentEditor({
             editor={editor}
             headings={headings}
             onClose={outline.close}
-            onCopyLink={(pos) => void copyBlockLink.current(pos)}
+            onCopyLink={(pos) => runAction(copyBlockLink.current(pos))}
             popover={outline.narrow ? { button: outline.button } : undefined}
           />
         )}
@@ -4246,7 +4292,7 @@ export default function DocumentEditor({
             <ImageTools
               editor={editor}
               editable={editable}
-              onReplace={(pos, file) => void replaceImage(pos, file)}
+              onReplace={(pos, file) => runAction(replaceImage(pos, file))}
               onAnnotate={(pos) => {
                 // Selected without the focus (see the effect on `annotate`).
                 editor.commands.setNodeSelection(pos);
@@ -4254,13 +4300,13 @@ export default function DocumentEditor({
               }}
               onCopyImage={(pos) => {
                 editor.chain().focus().setNodeSelection(pos).run();
-                void copySelectedImage();
+                runAction(copySelectedImage());
               }}
               // Masks for flashcards: in a record's document, or on an
               // image that has them.
               onOcclusion={(pos) => editOcclusion(pos)}
               occlusionOffered={(pos) => !!rowId || !!editor.state.doc.nodeAt(pos)?.attrs.occlusion}
-              onCopyLink={(pos) => void copyBlockLink.current(pos)}
+              onCopyLink={(pos) => runAction(copyBlockLink.current(pos))}
               comments={commentsShown}
             />
           )}
@@ -4268,7 +4314,7 @@ export default function DocumentEditor({
           {editor && editable && (
             <TableControls
               editor={editor}
-              convert={canCreatePages && !embedded && !draft ? { run: () => void convertTableToDatabase(), busy: convertingTable } : undefined}
+              convert={canCreatePages && !embedded && !draft ? { run: () => runAction(convertTableToDatabase()), busy: convertingTable } : undefined}
             />
           )}
           {embedded ? (
@@ -4276,7 +4322,7 @@ export default function DocumentEditor({
           ) : (
             <DocumentBlockControls
               editor={editor}
-              onCopyLink={(pos) => void copyBlockLink.current(pos)}
+              onCopyLink={(pos) => runAction(copyBlockLink.current(pos))}
               onTurnIntoPage={editable && canCreatePages && !rowId ? (positions) => turnIntoPage.current(positions) : undefined}
               onSheetToTable={
                 editable && canCreatePages && !rowId && !draft
@@ -4336,7 +4382,7 @@ export default function DocumentEditor({
         type="file"
         hidden
         onChange={(e) => {
-          if (e.target.files?.[0]) void upload(e.target.files[0]);
+          if (e.target.files?.[0]) runAction(upload(e.target.files[0]));
           e.target.value = "";
         }}
       />
@@ -4437,9 +4483,14 @@ export default function DocumentEditor({
           onClose={() => setClipping(false)}
           onUse={async (clip) => {
             setClipping(false);
-            const url = await upload(clip.file, undefined, "clip");
+            const url = await upload(clip.file, undefined, "clip").catch(actionFailed);
             const fileId = url && /^\/api\/files\/([0-9a-f-]{36})$/.exec(url)?.[1];
-            if (fileId) void import("@/modules/files/ui/clip-client").then(({ registerClip }) => registerClip(fileId, clip.seconds, clip.source));
+            if (!fileId) return;
+            const failed = () => onError(t("Upload konnte nicht verarbeitet werden.", "The upload could not be processed."));
+            import("@/modules/files/ui/clip-client")
+              .then(({ registerClip }) => registerClip(fileId, clip.seconds, clip.source))
+              .then((registered) => { if (!registered) failed(); })
+              .catch(failed);
           }}
         />
       )}
@@ -4452,7 +4503,7 @@ export default function DocumentEditor({
         onClose={() => setVoice(false)}
         onInsert={(file, toText, summarize, actions, seconds) => {
           setVoice(false);
-          void insertVoice(file, toText, summarize, actions, null, seconds);
+          runAction(insertVoice(file, toText, summarize, actions, null, seconds));
         }}
       />
       {aiWorkspace && <AiActionsPanel workspaceId={aiWorkspace} request={transcriptActions} onClose={() => setTranscriptActions(null)} />}
@@ -4465,10 +4516,10 @@ export default function DocumentEditor({
           editor?.commands.focus();
         }}
       >
-        <div className="linked-source-list [display:grid] gap-fixed-8 max-h-fixed-360 overflow-y-auto mt-fixed-16">
+        <div className="linked-source-list display-grid gap-fixed-8 max-h-fixed-360 overflow-y-auto mt-fixed-16">
           {syncedPicker?.length ? (
             syncedPicker.map((block) => (
-              <button key={block.id} className="synced-choice [display:grid] gap-fixed-2 w-full p-[theme(--spacing-fixed-10)_theme(--spacing-fixed-12)] text-left" onClick={() => insertSynced(block.id)}>
+              <button key={block.id} className="synced-choice display-grid gap-fixed-2 w-full p-[theme(--spacing-fixed-10)_theme(--spacing-fixed-12)] text-left" onClick={() => insertSynced(block.id)}>
                 <strong>{block.preview}</strong>
                 {block.origin && <small>{t("aus „", "from “")}{block.origin}“</small>}
               </button>
@@ -4518,7 +4569,7 @@ export default function DocumentEditor({
           onChange={(event) => setBoardSearch(event.target.value)}
           placeholder={t("Whiteboard suchen …", "Search whiteboards …")}
         />
-        <div className="linked-source-list [display:grid] gap-fixed-8 max-h-fixed-360 overflow-y-auto mt-fixed-16">
+        <div className="linked-source-list display-grid gap-fixed-8 max-h-fixed-360 overflow-y-auto mt-fixed-16">
           <button
             className="button primary"
             onClick={async () => {
@@ -4529,13 +4580,13 @@ export default function DocumentEditor({
                   action: "page.create",
                   workspaceId: host.workspace_id,
                   spaceId: host.space_id,
-                  ...(rowId ? {} : { parentId: host.id }),
+                  ...(!rowId && { parentId: host.id }),
                   title: boardSearch.trim() || t("Whiteboard", "Whiteboard"),
                   kind: "whiteboard",
                 });
                 insertBoard(created.id);
               } catch (error) {
-                onError((error as Error).message);
+                actionFailed(error);
               }
             }}
           >
@@ -4594,7 +4645,7 @@ export default function DocumentEditor({
           </label>
         )}
         {linkedProblem && <p role="alert">{linkedProblem}</p>}
-        <div className="linked-source-list [display:grid] gap-fixed-8 max-h-fixed-360 overflow-y-auto mt-fixed-16">
+        <div className="linked-source-list display-grid gap-fixed-8 max-h-fixed-360 overflow-y-auto mt-fixed-16">
           {linkedShown.map((source) => (
               <button
                 className="button"
@@ -4650,13 +4701,13 @@ export default function DocumentEditor({
                     await sync();
                     setLinkedPicker(false);
                   } catch (error) {
-                    onError((error as Error).message);
+                    actionFailed(error);
                   } finally {
                     setLinking(false);
                   }
                 }}
               >
-                <span className="transfer-target-name [display:grid] min-w-[0]">
+                <span className="transfer-target-name display-grid min-w-[0]">
                   <span>{source.label}</span>
                   {source.space && <small aria-hidden="true">{source.space}</small>}
                 </span>
@@ -4869,7 +4920,7 @@ export default function DocumentEditor({
               else editor?.chain().focus().insertContent(media).run();
               setEmbed(false);
             } catch (err) {
-              onError((err as Error).message);
+              actionFailed(err);
             }
           }}
         >

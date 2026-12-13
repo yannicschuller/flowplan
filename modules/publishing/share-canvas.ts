@@ -85,7 +85,11 @@ const guestAuthor = (token: string) => `guest:${createHash("sha256").update(`sha
 
 // ---- Whiteboards ----
 
-type Props = Record<string, unknown>;
+type CanvasValue = string | number | boolean | null | undefined | bigint | Uint8Array | CanvasValue[] | Props;
+type Props = { [key: string]: CanvasValue };
+type BoardEvent = { type?: string; userId?: z.JSONType; cursors?: BoardEvent[]; others?: z.JSONType; from?: z.JSONType };
+const isText = (value: CanvasValue): value is string => Object(value) !== value && z.util.getParsedType(value) === "string";
+const isCanvasObject = (value: ReturnType<typeof mapPictures>): value is Props => z.util.isObject(value) || Array.isArray(value);
 const MAX_PROJECTION = 8_000_000;
 const MAX_ITEMS = 5000;
 const MAX_VALUE = 200_000;
@@ -104,21 +108,21 @@ const READ_ONLY = new Set(["type", "pageId", "rowId", "author", "votes", "stamps
 // workspace are picked from lists guests do not have).
 const GUEST_TYPES = new Set<string>(whiteboardItemTypes.filter((t) => t !== "card"));
 
-function canonical(value: unknown): unknown {
+function canonical(value: CanvasValue): CanvasValue {
   if (Array.isArray(value)) return value.map(canonical);
-  if (value && typeof value === "object")
+  if (isCanvasObject(value))
     return Object.fromEntries(
-      Object.keys(value as object)
+      Object.keys(value)
         .sort()
-        .map((k) => [k, canonical((value as Props)[k])]),
+        .map((k) => [k, canonical(value[k])]),
     );
   return value;
 }
-const same = (a: unknown, b: unknown) => JSON.stringify(canonical(a)) === JSON.stringify(canonical(b));
+const same = (a: CanvasValue, b: CanvasValue) => JSON.stringify(canonical(a)) === JSON.stringify(canonical(b));
 function plainItems(doc: Y.Doc) {
   const out = new Map<string, Props>();
   doc.getMap<unknown>("items").forEach((value, key) => {
-    if (value instanceof Y.Map) out.set(key, value.toJSON() as Props);
+    if (value instanceof Y.Map) out.set(key, value.toJSON());
   });
   return out;
 }
@@ -134,7 +138,7 @@ async function boardContext(token: string, page: Page, shared: Set<string>, item
   const files = new Map<string, boolean>();
   for (const raw of items.values())
     for (const value of [raw.src, raw.url, ...previewPictures(raw)]) {
-      const m = FILE.exec(typeof value === "string" ? value : "");
+      const m = FILE.exec(isText(value) ? value : "");
       if (m) files.set(m[1], false);
     }
   for (const fid of files.keys()) {
@@ -148,7 +152,7 @@ async function boardContext(token: string, page: Page, shared: Set<string>, item
 }
 // A link on an element: web, mail, this board's elements, or elements of
 // boards of the link.
-function guestLink(value: unknown, shared: Set<string>) {
+function guestLink(value: Props["link"], shared: Set<string>) {
   const safe = safeHref(value);
   if (!safe) return null;
   if (/^\/?#page=/.test(safe)) {
@@ -157,8 +161,8 @@ function guestLink(value: unknown, shared: Set<string>) {
   }
   return safe;
 }
-function shownSource(value: unknown, ctx: BoardContext) {
-  if (typeof value !== "string") return undefined;
+function shownSource(value: Props["src"], ctx: BoardContext) {
+  if (!isText(value)) return undefined;
   const file = FILE.exec(value);
   if (file) return ctx.files.get(file[1]) ? `/api/share/${ctx.token}/files/${file[1]}` : undefined;
   return /^https:\/\//i.test(value) ? value : undefined;
@@ -174,7 +178,7 @@ const ownPicture = (ctx: BoardContext) => (value: string) => {
   return own && ctx.files.get(own[1]) ? `/api/files/${own[1]}` : undefined;
 };
 // An element as the link shows it (null: not shown at all).
-export function projectItem(raw: Props, ctx: BoardContext): Props {
+export function projectItem(raw: Props, ctx: BoardContext) {
   const out: Props = {};
   if (raw.covered && !UNCOVERED_TYPES.has(String(raw.type))) {
     for (const key of OUTLINE) if (raw[key] !== undefined) out[key] = raw[key];
@@ -183,36 +187,35 @@ export function projectItem(raw: Props, ctx: BoardContext): Props {
   for (const [key, value] of Object.entries(raw)) {
     if (HIDDEN.has(key) || value === undefined) continue;
     if (key === "pageId") {
-      if (typeof value === "string" && ctx.shared.has(value)) out.pageId = value;
+      if (isText(value) && ctx.shared.has(value)) out.pageId = value;
     } else if (key === "src" || key === "url") {
       const shown = shownSource(value, ctx);
       if (shown) out[key] = shown;
     } else if (key === "link") {
       const link = guestLink(value, ctx.shared);
       if (link) out.link = link;
-    } else if (key === "preview") {
-      out.preview = mapPictures(value, shownPicture(ctx));
-    } else if (key === "links") {
-      out.links = mapLinks(value, shownPicture(ctx));
+    } else if (key === "preview" || key === "links") {
+      const mapped = key === "preview" ? mapPictures(value, shownPicture(ctx)) : mapLinks(value, shownPicture(ctx));
+      out[key] = isCanvasObject(mapped) ? mapped : value;
     } else if (key === "timeline") {
       // Timelines of a database show nothing of it (modules/whiteboards/whiteboard-diagram-model.ts).
       const timeline = parseTimeline(value);
       if (timeline && !timeline.source) out.timeline = timeline;
     } else if (key === "messages" && Array.isArray(value)) {
       out.messages = value
-        .filter((m): m is Props => !!m && typeof m === "object")
+        .filter(isCanvasObject)
         .map((m) => ({
           id: String(m.id ?? ""),
-          author: typeof m.author === "string" && m.author.startsWith("guest:") ? m.author : "",
+          author: isText(m.author) && m.author.startsWith("guest:") ? m.author : "",
           name: String(m.name ?? ""),
           text: m.deleted ? "" : String(m.text ?? ""),
           at: Number(m.at) || 0,
           // Edited and deleted by their authors (#455).
-          ...(Number(m.edited) && !m.deleted ? { edited: Number(m.edited) } : {}),
-          ...(m.deleted ? { deleted: true } : {}),
+          ...(!!Number(m.edited) && !m.deleted && { edited: Number(m.edited) }),
+          ...(!!m.deleted && { deleted: true }),
         }));
-    } else if (key === "stamps" && value && typeof value === "object") {
-      out.stamps = Object.fromEntries(Object.entries(value as Props).map(([who, stamp]) => [who.startsWith("guest:") ? who : pseudonym(ctx.token, who), stamp]));
+    } else if (key === "stamps" && isCanvasObject(value)) {
+      out.stamps = Object.fromEntries(Object.entries(value).map(([who, stamp]) => [who.startsWith("guest:") ? who : pseudonym(ctx.token, who), stamp]));
     } else out[key] = value;
   }
   return out;
@@ -226,14 +229,14 @@ function projectAll(real: Y.Doc, ctx: BoardContext) {
 function setProjection(doc: Y.Doc, target: Map<string, Props>) {
   const items = doc.getMap<unknown>("items");
   doc.transact(() => {
-    for (const key of [...items.keys()]) if (!target.has(key)) items.delete(key);
+    for (const key of items.keys()) if (!target.has(key)) items.delete(key);
     for (const [key, props] of target) {
       const current = items.get(key);
       if (!(current instanceof Y.Map)) {
         items.set(key, new Y.Map<unknown>(Object.entries(props)));
         continue;
       }
-      const shown = current.toJSON() as Props;
+      const shown: Props = current.toJSON();
       for (const k of Object.keys(shown)) if (!(k in props)) current.delete(k);
       for (const [k, v] of Object.entries(props)) if (!same(shown[k], v)) current.set(k, v);
     }
@@ -242,13 +245,13 @@ function setProjection(doc: Y.Doc, target: Map<string, Props>) {
 
 type Verdict = { value: unknown } | { skip: true } | { refused: string };
 // A property value a guest wrote, as the board stores it.
-function guestValue(key: string, value: unknown, ctx: BoardContext, current?: Props): Verdict {
+function guestValue(key: string, value: CanvasValue, ctx: BoardContext, current?: Props): Verdict {
   if (READ_ONLY.has(key)) return { skip: true };
   if (!KEY.test(key)) return { refused: key };
   if (value === undefined) return { value: undefined };
   if ((JSON.stringify(value) ?? "").length > MAX_VALUE) return { refused: key };
   if (key === "src" || key === "url") {
-    if (typeof value !== "string" || value.length > 2000) return { refused: key };
+    if (!isText(value) || value.length > 2000) return { refused: key };
     if (/^https:\/\/[^\s<>"'`\\]+$/i.test(value)) return { value };
     // A picture or PDF already on the board, e.g. copied: back to its own address.
     const own = new RegExp(`^/api/share/${ctx.token.replace(/[^\w-]/g, "")}/files/([\\w-]+)$`).exec(value);
@@ -263,7 +266,7 @@ function guestValue(key: string, value: unknown, ctx: BoardContext, current?: Pr
   if (key === "preview") return { value: mapPictures(value, ownPicture(ctx)) };
   if (key === "links") return { value: mapLinks(value, ownPicture(ctx)) };
   if (key === "timeline") {
-    if (current?.timeline && (current.timeline as Props).source) return { skip: true };
+    if (isCanvasObject(current?.timeline) && current.timeline.source) return { skip: true };
     const timeline = parseTimeline(value);
     if (!timeline) return { refused: key };
     const { source: _source, ...own } = timeline;
@@ -271,13 +274,12 @@ function guestValue(key: string, value: unknown, ctx: BoardContext, current?: Pr
   }
   return { value };
 }
-function guestMessages(list: unknown, known: Set<string>, author: string, name: string) {
+function guestMessages(list: Props["messages"], known: Set<string>, author: string, name: string) {
   if (!Array.isArray(list)) return [];
-  return list.flatMap((m) => {
-    if (!m || typeof m !== "object") return [];
-    const message = m as Props;
-    const mid = typeof message.id === "string" && /^[\w-]{1,64}$/.test(message.id) ? message.id : null;
-    const text = typeof message.text === "string" ? message.text.trim().slice(0, 5000) : "";
+  return list.flatMap((message) => {
+    if (!isCanvasObject(message)) return [];
+    const mid = isText(message.id) && /^[\w-]{1,64}$/.test(message.id) ? message.id : null;
+    const text = isText(message.text) ? message.text.trim().slice(0, 5000) : "";
     if (!mid || known.has(mid) || !text) return [];
     known.add(mid);
     return [{ id: mid, author, name, text, at: Date.now() }];
@@ -304,7 +306,7 @@ function applyGuestChanges(real: Y.Doc, before: Map<string, Props>, after: Map<s
       if (!was) {
         // A new element.
         const type = String(now.type ?? "");
-        const finite = ["x", "y", "w", "h"].every((k) => typeof now[k] === "number" && Number.isFinite(now[k] as number));
+        const finite = ["x", "y", "w", "h"].every((k) => Number.isFinite(now[k]));
         if (!ITEM_ID.test(key) || items.has(key) || !GUEST_TYPES.has(type) || !finite || ++added > 1000) {
           refused.push(`new ${type || "?"}`);
           continue;
@@ -328,7 +330,7 @@ function applyGuestChanges(real: Y.Doc, before: Map<string, Props>, after: Map<s
       }
       const map = items.get(key);
       if (!(map instanceof Y.Map)) continue;
-      const current = map.toJSON() as Props;
+      const current: Props = map.toJSON();
       const covered = !!current.covered && !UNCOVERED_TYPES.has(String(current.type));
       for (const k of new Set([...Object.keys(was), ...Object.keys(now)])) {
         if (same(was[k], now[k])) continue;
@@ -336,10 +338,10 @@ function applyGuestChanges(real: Y.Doc, before: Map<string, Props>, after: Map<s
         if (covered && !OUTLINE_KEYS.has(k)) continue;
         if (k === "messages") {
           // Guests add to a thread; they do not rewrite it.
-          const known = new Set((Array.isArray(current.messages) ? current.messages : []).map((m) => String((m as Props)?.id)));
+          const known = new Set((Array.isArray(current.messages) ? current.messages : []).map((m) => String(isCanvasObject(m) ? m.id : undefined)));
           const messages = guestMessages(now.messages, known, guest.author, guest.name);
           if (messages.length) {
-            sharedArray(map as Y.Map<unknown>, "messages").push(messages);
+            sharedArray(map, "messages").push(messages);
             changed = true;
           }
           continue;
@@ -382,7 +384,7 @@ const boardInput = z.object({
 });
 // Loads (without `generation`) or synchronises a guest's board: the
 // projection's full state and its generation, like whiteboard.sync.
-export async function syncSharedBoard(token: string, input: unknown) {
+export async function syncSharedBoard(token: string, input: Parameters<typeof boardInput.parse>[0]) {
   const b = boardInput.parse(input);
   return await transaction(async () => {
     const { page, shared } = await canvasAccess(token, b.pageId, "whiteboard", !!b.update);
@@ -460,7 +462,7 @@ export async function syncSharedBoard(token: string, input: unknown) {
       }
       const state = Y.encodeStateAsUpdate(projection);
       await saveLive(key, { state, source_html: "", generation: board.generation, pgen });
-      return { state: b64(b.vector && b.generation === pgen ? missingFor(projection, b.vector) : state), generation: pgen, presence: [] as never[] };
+      return { state: b64(b.vector && b.generation === pgen ? missingFor(projection, b.vector) : state), generation: pgen, presence: [] };
     } finally {
       real.destroy();
       projection.destroy();
@@ -488,7 +490,7 @@ const cursorInput = z.object({
     .nullable(),
 });
 // A guest's pointer on the board, under the link's guest name.
-export async function sharedBoardCursor(token: string, input: unknown) {
+export async function sharedBoardCursor(token: string, input: Parameters<typeof cursorInput.parse>[0]) {
   const b = cursorInput.parse(input);
   const { page } = await canvasAccess(token, b.pageId, "whiteboard");
   moveCursor(page.id, { id: `guest:${b.clientId}`, name: await guestName(token) }, b.point);
@@ -496,23 +498,23 @@ export async function sharedBoardCursor(token: string, input: unknown) {
 // The others' pointers for a guest: members under a pseudonym, nothing of
 // the workshop signals (voting, private mode …).
 export function watchSharedBoard(token: string, pageId: string, clientId: string, send: (chunk: string) => void) {
-  const rename = (cursor: Props) =>
-    typeof cursor.userId === "string" && !cursor.userId.startsWith("guest:") ? { ...cursor, userId: pseudonym(token, cursor.userId) } : cursor;
+  const rename = (cursor: BoardEvent) =>
+    isText(cursor.userId) && !cursor.userId.startsWith("guest:") ? { ...cursor, userId: pseudonym(token, cursor.userId) } : cursor;
   return watchBoard(pageId, `guest:${clientId}`, (event) => {
     const match = /^data: (.*)\n\n$/s.exec(event);
     if (!match) return send(event);
-    let data: Props;
+    let data: BoardEvent;
     try {
       data = JSON.parse(match[1]);
     } catch {
       return;
     }
-    if (data.type === "snapshot") send(`data: ${JSON.stringify({ type: "snapshot", cursors: ((data.cursors as Props[]) || []).map(rename) })}\n\n`);
+    if (data.type === "snapshot") send(`data: ${JSON.stringify({ type: "snapshot", cursors: (data.cursors || []).map(rename) })}\n\n`);
     else if (data.type === "cursor" || data.type === "leave") send(`data: ${JSON.stringify(rename(data))}\n\n`);
     // The board changed (no content in the signal): the guest syncs.
     // Whether anyone else is on the board (no names): alone, the pointer stays home.
     else if (data.type === "audience") send(`data: ${JSON.stringify({ type: "audience", others: data.others === true })}\n\n`);
-    else if (data.type === "changed") send(`data: ${JSON.stringify({ type: "changed", ...(typeof data.from === "string" ? { from: data.from } : {}) })}\n\n`);
+    else if (data.type === "changed") send(`data: ${JSON.stringify({ type: "changed", ...(isText(data.from) && { from: data.from }) })}\n\n`);
   });
 }
 
@@ -552,7 +554,7 @@ export async function sharedInk(token: string, pageId: string, surface: string) 
   const state = await pageInkState(page, surface, !page.locked);
   return { doc: state.doc, version: state.version, canEdit: state.canEdit };
 }
-export async function saveSharedInk(token: string, pageId: string, surface: string, input: unknown) {
+export async function saveSharedInk(token: string, pageId: string, surface: string, input: Parameters<typeof writePageInk>[2] | z.JSONType | undefined) {
   return await transaction(async () => {
     const { page } = await canvasAccess(token, pageId, "notebook", true);
     await limitLiveChanges(token);
@@ -560,13 +562,15 @@ export async function saveSharedInk(token: string, pageId: string, surface: stri
     // Pictures: only those the notebook already shows.
     const files = new Set<string>();
     for (const ink of (await pageInkDocs(page.id)).values()) for (const file of inkFiles(ink.doc)) files.add(file.toLowerCase());
-    const body = (input && typeof input === "object" ? input : {}) as { base?: unknown; doc?: unknown };
-    const result = await writePageInk(page, surface, { base: body.base, doc: body.doc, knows: ["image"] }, { id: null, audit: "guest", files });
+    const body = z.util.isObject(input) || Array.isArray(input) ? input : {};
+    const base = "base" in body ? body.base : undefined;
+    const doc = "doc" in body ? body.doc : undefined;
+    const result = await writePageInk(page, surface, { base, doc, knows: ["image"] }, { id: null, audit: "guest", files });
     return result;
   });
 }
 // Notebook commands for guests act as nobody in particular.
-const GUEST = { id: "guest", name: "Gast", email: "", groups: [], isAdmin: false, disabled: 0, created_at: "" } as unknown as Identity;
+const GUEST: Identity = { id: "guest", name: "Gast", email: "", groups: [], isAdmin: false, disabled: 0, created_at: "" };
 const commandInput = z.object({
   pageId: z.uuid(),
   op: z.enum(["sheet.add", "sheet.duplicate", "sheet.delete", "sheet.move"]),
@@ -575,7 +579,7 @@ const commandInput = z.object({
   sheetId: z.string().max(40).optional(),
   order: z.array(z.string().max(40)).max(2000).optional(),
 });
-export async function sharedNotebookCommand(token: string, input: unknown) {
+export async function sharedNotebookCommand(token: string, input: Parameters<typeof commandInput.parse>[0]) {
   const b = commandInput.parse(input);
   return await transaction(async () => {
     const { page, shared } = await canvasAccess(token, b.pageId, "notebook", true);
@@ -583,10 +587,10 @@ export async function sharedNotebookCommand(token: string, input: unknown) {
     await createNotebook(page.id);
     // Only these fields: no paper templates, no files.
     const result = await notebookCommand(GUEST, page, `notebook.${b.op}`, {
-      ...(b.after !== undefined ? { after: b.after } : {}),
-      ...(b.at ? { at: b.at } : {}),
-      ...(b.sheetId ? { sheetId: b.sheetId } : {}),
-      ...(b.order ? { order: b.order } : {}),
+      ...(b.after !== undefined && { after: b.after }),
+      ...(!!b.at && { at: b.at }),
+      ...(!!b.sheetId && { sheetId: b.sheetId }),
+      ...(!!b.order && { order: b.order }),
     });
     await audit("guest", "share.notebook", page.id, b.op);
     return { ...result, sheets: sheetsForGuests(result.sheets, shared) };

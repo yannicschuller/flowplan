@@ -14,7 +14,7 @@ import { test, expect, type Page, type Locator } from "@playwright/test";
 test.use({
   launchOptions: {
     ignoreDefaultArgs: ["--hide-scrollbars"],
-    ...(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE ? { executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE } : {}),
+    ...(!!process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE && { executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE }),
   },
 });
 
@@ -27,7 +27,7 @@ const wide = (caption = "") =>
 
 async function tablePage(page: Page, html: string) {
   await page.request.post("/api/auth/demo", { headers: { origin } });
-  const command = async (data: Record<string, unknown>) => {
+  const command = async <Input extends { action: string }>(data: Input) => {
     const response = await page.request.post("/api/command", { headers: { origin }, data });
     expect(response.ok(), await response.text()).toBe(true);
     return response.json();

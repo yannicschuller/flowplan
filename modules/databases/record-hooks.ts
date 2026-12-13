@@ -12,9 +12,9 @@
 // hook. On globalThis because bundles may hold this module more than once.
 import type { ForeignMeta, MetaPlan } from "@/modules/document-model/meta-scope";
 import type { PortableMeta } from "@/modules/document-model/page-properties";
-import type { Field, Identity, Page } from "@/modules/shared/types";
+import type { Field, Identity, Page, Row } from "@/modules/shared/types";
 
-type Cells = Record<string, unknown>;
+type Cells = Row["cells"];
 type MoveTarget = { workspaceId: string; spaceId: string };
 export type RecordHooks = {
   // modules/workflows/automations.ts
@@ -36,7 +36,7 @@ export type RecordHooks = {
   ) => Promise<void>;
 };
 
-const holder = globalThis as unknown as { flowplanRecordHooks?: RecordHooks };
+const holder: typeof globalThis & { flowplanRecordHooks?: RecordHooks } = globalThis;
 
 export function registerRecordHooks(hooks: RecordHooks): void {
   holder.flowplanRecordHooks = hooks;

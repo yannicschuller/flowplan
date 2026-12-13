@@ -17,7 +17,7 @@ export const WorkflowButton = Node.create({
     {
       tag: "div[data-workflow-button]",
       getAttrs: (element) => {
-        const el = element as HTMLElement;
+        const el = element;
         const workflow = el.getAttribute("data-workflow-button") || "";
         return { workflow: UUID.test(workflow) ? workflow : "", label: (el.getAttribute("data-label") || "").slice(0, 80) };
       },

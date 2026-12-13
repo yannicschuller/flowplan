@@ -2,6 +2,7 @@
 // gets the open tasks of the day before as with move, but the day before
 // keeps them, closed and marked as carried over – not open, not counted,
 // not carried again.
+import { createdResult } from "./helpers/created-result";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
@@ -27,10 +28,10 @@ const { yDocToProsemirrorJSON } = await import("y-prosemirror");
 
 const uid = id();
 await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, "Mia", "mia@example.test");
-const owner = { id: uid, name: "Mia", email: "mia@example.test", groups: [], isAdmin: false, disabled: 0, created_at: "" } as Identity;
+const owner: Identity = { id: uid, name: "Mia", email: "mia@example.test", groups: [], isAdmin: false, disabled: 0, created_at: "" };
 const wid = await createWorkspace(owner.id, "Stand-up");
 const space = (await bootstrap(owner, wid)).spaces[0].id;
-const act = async (b: Record<string, unknown>) => (await command(owner, { workspaceId: wid, ...b })) as Record<string, unknown>;
+const act = async <Input extends { action: string }>(b: Input) => await command(owner, { workspaceId: wid, ...b });
 const page = async (pageId: string) => (await one<Page>("SELECT * FROM pages WHERE id=?", pageId))!;
 const html = async (pageId: string) => String((await one<{ html: string }>("SELECT html FROM documents WHERE page_id=?", pageId))?.html || "");
 // Written as a person would, then indexed for My tasks as a save does.
@@ -50,7 +51,7 @@ const docOf = (body: string) => {
 };
 const count = (body: string, text: string) => body.split(text).length - 1;
 const newJournal = async (title: string, carry?: "move" | "copy") => {
-  const journalId = String((await act({ action: "page.create", spaceId: space, title, kind: "journal" })).id);
+  const journalId = createdResult(await act({ action: "page.create", spaceId: space, title, kind: "journal" })).id;
   if (carry) await act({ action: "journal.settings", pageId: journalId, options: { carry } });
   return journalId;
 };

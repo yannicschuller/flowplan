@@ -29,7 +29,7 @@ import { randomBytes } from "node:crypto";
 import { z } from "zod";
 import { and, asc, desc, eq, gt, inArray, isNotNull, isNull, sql } from "drizzle-orm";
 import { id, lockFor, one, transaction } from "@/modules/platform/db";
-import { changes, orm } from "@/modules/platform/orm";
+import { orm } from "@/modules/platform/orm";
 import { databasesTable } from "@/modules/platform/db-schema/databases";
 import { mobileDevicesTable } from "@/modules/platform/db-schema/mobile-devices";
 import { notificationsTable } from "@/modules/platform/db-schema/notifications";
@@ -54,7 +54,7 @@ import { EXPO_ENDPOINT, RELAY_ENDPOINT, mobilePushEnabled } from "@/modules/noti
 import { openSecret, sealSecret } from "@/modules/platform/secret-box";
 import { liveTokenAad, relayConfig, relayTokenAad, relayTokenSchema, strictOrigin, validDeviceKey } from "@/modules/notifications/push-relay";
 import { hiddenRowIds } from "@/modules/record-access/row-access";
-import type { Field, Identity, Page } from "@/modules/shared/types";
+import type { Field, Identity, Page, Row } from "@/modules/shared/types";
 
 import { deviceTokenHash, hashToken } from "./device-session";
 
@@ -169,7 +169,7 @@ export function pushRelayInfo() {
   return { version: 1 as const, url: config.relay, instance: config.instance };
 }
 
-const parseLabels = (value: unknown): LiveLabels | null => {
+const parseLabels = (value: Parameters<typeof liveLabelsSchema.safeParse>[0]): LiveLabels | null => {
   const parsed = liveLabelsSchema.safeParse(value);
   return parsed.success ? parsed.data : null;
 };
@@ -190,7 +190,7 @@ async function storeLiveToken(deviceId: string, kind: LiveActivityKind, token: s
   });
 }
 const liveKinds = async (deviceId: string) =>
-  (await orm.select({ kind: lives.kind }).from(lives).where(eq(lives.device_id, deviceId)).orderBy(asc(lives.kind))).map((r) => r.kind as LiveActivityKind);
+  (await orm.select({ kind: sql<LiveActivityKind>`${lives.kind}` }).from(lives).where(eq(lives.device_id, deviceId)).orderBy(asc(lives.kind))).map((r) => r.kind);
 
 async function requireSession(user: Identity, sessionToken: string) {
   if (user.apiScope) throw new HttpError(403, "Mit einem API-Token nicht erlaubt.");
@@ -201,7 +201,7 @@ async function requireSession(user: Identity, sessionToken: string) {
 
 // Registers (or renews) this installation for the signed-in session and
 // returns a fresh device token; the previous one stops working.
-export async function registerMobileDevice(user: Identity, sessionToken: string, input: unknown) {
+export async function registerMobileDevice(user: Identity, sessionToken: string, input: Parameters<typeof registration.parse>[0]) {
   return await transaction(async () => {
     await requireSession(user, sessionToken);
     const b = registration.parse(input);
@@ -280,7 +280,7 @@ export async function registerMobileDevice(user: Identity, sessionToken: string,
     return {
       deviceToken: token,
       // Only when asked for (`shareToken: true`).
-      ...(shareToken ? { shareToken } : {}),
+      ...(!!shareToken && { shareToken }),
       push: !!subscription,
       // Whether this installation gets notifications (false: `push: false`,
       // its profile is not the active one – summary and widgets only).
@@ -321,7 +321,7 @@ async function requireDevice(authorization: string | null) {
   if (!device) throw new HttpError(401, "Bitte melde dich an.");
   return device;
 }
-export async function setLiveActivityToken(authorization: string | null, input: unknown) {
+export async function setLiveActivityToken(authorization: string | null, input: Parameters<typeof liveInput.parse>[0]) {
   const device = await requireDevice(authorization);
   const b = liveInput.parse(input);
   const relay = pushRelayInfo();
@@ -335,7 +335,7 @@ export async function setLiveActivityToken(authorization: string | null, input: 
 // hands the app a new token: { relayToken, relayUrl? }; a null relayToken (or
 // DELETE) removes it. A token from another relay is not stored.
 const widgetInput = z.object({ relayToken: relayTokenSchema.nullable(), relayUrl: z.string().max(300).nullable().optional() }).strict();
-export async function setWidgetPushToken(authorization: string | null, input: unknown) {
+export async function setWidgetPushToken(authorization: string | null, input: Parameters<typeof widgetInput.parse>[0]) {
   const device = await requireDevice(authorization);
   const b = widgetInput.parse(input);
   const relay = pushRelayInfo();
@@ -348,7 +348,7 @@ export async function setWidgetPushToken(authorization: string | null, input: un
 // profile that is no longer active (it keeps summary and widgets),
 // `push: true` for the active one. Nothing else changes.
 const deviceInput = z.object({ push: z.boolean() }).strict();
-export async function setDevicePush(authorization: string | null, input: unknown) {
+export async function setDevicePush(authorization: string | null, input: Parameters<typeof deviceInput.parse>[0]) {
   const device = await requireDevice(authorization);
   const b = deviceInput.parse(input);
   await orm.update(devices).set({ push_enabled: b.push ? 1 : 0 }).where(eq(devices.id, device.id));
@@ -366,9 +366,10 @@ export async function setDevicePush(authorization: string | null, input: unknown
   return { ok: true, pushEnabled: b.push, widgetPush: await hasWidgetPush(device.id) };
 }
 
-export async function unregisterMobileDevice(user: Identity, installationId: unknown) {
+const installationKey = z.uuid();
+export async function unregisterMobileDevice(user: Identity, installationId: Parameters<typeof installationKey.parse>[0]) {
   refuseReadToken(user);
-  const device = await installation(user.id, z.uuid().parse(installationId));
+  const device = await installation(user.id, installationKey.parse(installationId));
   if (device) await removeDevice(device);
   return { ok: true };
 }
@@ -403,6 +404,7 @@ export async function unregisterByDeviceToken(header: string | null) {
   return true;
 }
 
+const studyZone = z.string().max(100);
 const day = z
   .string()
   .regex(/^\d{4}-\d{2}-\d{2}$/)
@@ -412,7 +414,7 @@ const day = z
 // What the widgets and the Live Activity show. `today` is the phone's date,
 // so "due today" means the person's day, not the server's. `zone` (IANA,
 // optional) is the phone's time zone for the study day of flashcards.
-export async function mobileSummary(user: Identity, todayInput?: unknown, zone?: string | null) {
+export async function mobileSummary(user: Identity, todayInput?: Parameters<typeof day.parse>[0], zone?: string | null) {
   const now = new Date();
   const today =
     day.parse(todayInput) ||
@@ -437,7 +439,7 @@ export async function mobileSummary(user: Identity, todayInput?: unknown, zone?:
           index: t.index,
           text: t.text,
           title: t.title,
-          url: `/${pageLocationHash({ pageId: t.pageId, ...(t.rowId ? { rowId: t.rowId } : {}) })}`,
+          url: `/${pageLocationHash({ pageId: t.pageId, ...(!!t.rowId && { rowId: t.rowId }) })}`,
         })),
       ...(await myRecordTasks(user, () => true)).map((t) => ({ ...t.order, text: t.text, title: t.page, url: t.url })),
     ],
@@ -447,7 +449,7 @@ export async function mobileSummary(user: Identity, todayInput?: unknown, zone?:
   // Flashcards (docs/specs/flashcards.md §10.2): only for a person with
   // decks – the field is optional, older apps ignore it.
   const { studyDueEverywhere } = await import("@/modules/study/study-stats");
-  const cards = await studyDueEverywhere(user, typeof zone === "string" && zone.length <= 100 ? zone : undefined);
+  const cards = await studyDueEverywhere(user, studyZone.safeParse(zone).data);
   return {
     name: user.name,
     unread,
@@ -465,7 +467,7 @@ export async function mobileSummary(user: Identity, todayInput?: unknown, zone?:
     timer: await runningTimer(user),
     // deck: the one with the most left (the widget names it); remindAt: the
     // daily reminder, for the app's own reminder without push.
-    ...(cards.decks.length ? { study: { due: cards.due, new: cards.new, streak: cards.streak, deck: (cards.decks.find((d) => d.new + d.learning + d.review > 0)?.title || "").slice(0, 80), remindAt: cards.remindAt } } : {}),
+    ...(!!cards.decks.length && { study: { due: cards.due, new: cards.new, streak: cards.streak, deck: (cards.decks.find((d) => d.new + d.learning + d.review > 0)?.title || "").slice(0, 80), remindAt: cards.remindAt } }),
     today,
     at: Date.now(),
     // The person administers the instance: the app also shows the
@@ -490,8 +492,8 @@ async function runningTimer(user: Identity) {
   const [row] = await orm.select({ cells: rowsTable.cells }).from(rowsTable).where(and(eq(rowsTable.id, entry.row_id), eq(rowsTable.page_id, page.id))).limit(1);
   if (!row) return null;
   const [database] = await orm.select({ fields: databasesTable.fields }).from(databasesTable).where(eq(databasesTable.page_id, page.id)).limit(1);
-  const fields = JSON.parse(database?.fields || "[]") as Field[];
-  const cells = JSON.parse(row.cells) as Record<string, unknown>;
+  const fields: Field[] = JSON.parse(database?.fields || "[]");
+  const cells: Row["cells"] = JSON.parse(row.cells);
   return {
     start: entry.start,
     title: (fields[0] && cellText(cells[fields[0].id]).slice(0, 120)) || "",

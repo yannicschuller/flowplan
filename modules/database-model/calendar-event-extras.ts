@@ -9,6 +9,7 @@
 //
 // Only what the person syncing may read goes out; a calendar change comes
 // back only into properties they may write. Addresses are never logged.
+import { isCellText } from "./empty-value";
 import { all, one } from "@/modules/platform/db";
 import { visibleFields } from "@/modules/record-access/visible-fields";
 import { unwritableFieldIds } from "@/modules/record-access/field-access";
@@ -45,10 +46,10 @@ export type EventExtras = {
   // The cells a calendar change brings: the location into its property, new
   // addresses into the first e-mail property, removed ones out of the
   // e-mail properties that hold them. Only properties the person may write.
-  writeBack(row: Pick<Row, "cells"> | undefined, remote: { location?: string; guests?: Guest[] }): Record<string, unknown>;
+  writeBack(row: Pick<Row, "cells"> | undefined, remote: { location?: string; guests?: Guest[] }): Row["cells"];
 };
 
-const ids = (value: unknown) => (Array.isArray(value) ? value : value ? [value] : []).filter((v): v is string => typeof v === "string");
+const ids = (value: Row["cells"][string]) => (Array.isArray(value) ? value : value ? [value] : []).filter((v): v is string => isCellText(v));
 
 export async function eventExtras(user: Identity, page: Page, fields: Field[], view: View, self: string[]): Promise<EventExtras | null> {
   const parsed = eventTextSchema.safeParse(view.eventText);
@@ -136,7 +137,7 @@ export async function eventExtras(user: Identity, page: Page, fields: Field[], v
     guests,
     writeBack(row, remote) {
       const cells = row?.cells || {};
-      const patch: Record<string, unknown> = {};
+      const patch: Row["cells"] = {};
       if (locationField && !unwritable.has(locationField.id) && remote.location !== undefined && place({ cells }) !== remote.location)
         patch[locationField.id] = remote.location;
       if (sources.length && remote.guests) {

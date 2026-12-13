@@ -11,17 +11,17 @@ export async function records(pageId: string) {
   return (await all<Omit<Row, "cells"> & { cells: string }>(
     "SELECT * FROM rows WHERE page_id=? ORDER BY position",
     pageId,
-  )).map((r) => ({ ...r, cells: JSON.parse(r.cells) }) as Row);
+  )).map((r): Row => ({ ...r, cells: JSON.parse(r.cells) }));
 }
-export async function schema(pageId: string) {
+export async function schema(pageId: string): Promise<{ fields: Field[]; views: View[]; version: number }> {
   const d = await one<{ fields: string; views: string; version: number }>(
     "SELECT fields,views,version FROM databases WHERE page_id=?",
     pageId,
   );
   if (!d) throw new HttpError(400, "Datenbank fehlt.");
   return {
-    fields: JSON.parse(d.fields) as Field[],
-    views: JSON.parse(d.views) as View[],
+    fields: JSON.parse(d.fields),
+    views: JSON.parse(d.views),
     version: d.version,
   };
 }

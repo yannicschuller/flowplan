@@ -19,8 +19,8 @@ function drawioPrefs(): Prefs {
   const theme = read(KEYS.theme),
     ui = read(KEYS.ui);
   cached = {
-    theme: DRAWIO_THEMES.includes(theme as DrawioTheme) ? (theme as DrawioTheme) : DEFAULTS.theme,
-    ui: DRAWIO_UIS.includes(ui as DrawioUi) ? (ui as DrawioUi) : DEFAULTS.ui,
+    theme: DRAWIO_THEMES.find((entry) => entry === theme) ?? DEFAULTS.theme,
+    ui: DRAWIO_UIS.find((entry) => entry === ui) ?? DEFAULTS.ui,
   };
   return cached;
 }

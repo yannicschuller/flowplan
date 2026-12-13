@@ -155,7 +155,7 @@ export async function processPageReviews(now = Date.now()) {
   return sent;
 }
 
-const runtime = globalThis as typeof globalThis & { flowplanReviewTimer?: ReturnType<typeof setInterval> };
+const runtime: typeof globalThis & { flowplanReviewTimer?: ReturnType<typeof setInterval> } = globalThis;
 export function startReviewWorker(onSent: () => void) {
   if (runtime.flowplanReviewTimer) return;
   const tick = () => leaderDuty("page-reviews", async () => {

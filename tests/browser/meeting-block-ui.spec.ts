@@ -1,5 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import { randomUUID } from "node:crypto";
+import { namedBootstrapEntries } from "../helpers/bootstrap-result";
 
 // The meeting block's interface (#229, #228, #199 comment): anchored menus
 // that float above the content, a calm state after processing, the pickers
@@ -178,7 +179,7 @@ test("attendees: search, keyboard, a guest from the typed text", async ({ page }
   // A member whose name no other member's name contains: other specs share
   // the workspace ("Cursor Kollegin" and "Cursor Kollegin mit einem sehr
   // langen Anzeigenamen"), so the first three letters may match two people.
-  const names = (boot.members as { id: string; name: string }[]).map((m) => m.name);
+  const names = namedBootstrapEntries(boot.members).map((m) => m.name);
   const me = names.find((n) => !names.some((o) => o !== n && o.toLowerCase().includes(n.toLowerCase()))) ?? names[0];
   const plus = block.getByRole("button", { name: "Teilnehmende hinzufügen" });
   const tabs = await block.locator(".meeting-tabs").boundingBox();

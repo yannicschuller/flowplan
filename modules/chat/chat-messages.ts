@@ -37,13 +37,12 @@ import { chatMembersTable } from "@/modules/platform/db-schema/chat-members";
 import { chatMessagesTable } from "@/modules/platform/db-schema/chat-messages";
 import { filesTable } from "@/modules/platform/db-schema/files";
 import { notificationsTable } from "@/modules/platform/db-schema/notifications";
-import { usersTable } from "@/modules/platform/db-schema/users";
 import { chatLinksTable } from "./db-schema/chat-links";
 import { chatReactionsTable } from "./db-schema/chat-reactions";
 import { chatReadsTable } from "./db-schema/chat-reads";
 import { pageRole } from "@/modules/workspaces/permissions";
 import { encryptedSpace } from "@/modules/auth/e2ee-server";
-import { lockedPageIds, pageShielded } from "@/modules/page-locks/page-locks";
+import { pageShielded } from "@/modules/page-locks/page-locks";
 import { notificationOn } from "@/modules/platform/notification-kinds";
 import { NOTIFICATION_FIELDS, NOTIFICATION_FIELD_VALUES, notificationExcerpt, notificationFields } from "@/modules/platform/notification-fields";
 import { chatsChanged } from "@/modules/workspaces/workspace-live";
@@ -94,13 +93,14 @@ export const reactionEmoji = z
   .regex(EMOJI_ONLY, "Nur ein Emoji.");
 // The ciphertext of an encrypted space's message, shaped like an encrypted
 // title (modules/auth/e2ee-server.ts): {"v":keyVersion,"d":base64}, nothing else.
+const base64 = z.string().regex(/^[A-Za-z0-9+/]*={0,2}$/);
 export const cipherText = z
   .string()
   .max(CHAT_LIMITS.cipher)
   .refine((value) => {
     try {
-      const parsed = JSON.parse(value) as { v?: unknown; d?: unknown };
-      return Number.isInteger(parsed.v) && typeof parsed.d === "string" && /^[A-Za-z0-9+/]*={0,2}$/.test(parsed.d) && Object.keys(parsed).length === 2;
+      const parsed: unknown = JSON.parse(value);
+      return z.util.isObject(parsed) && Number.isInteger(parsed.v) && base64.safeParse(parsed.d).success && Object.keys(parsed).length === 2;
     } catch {
       return false;
     }
@@ -136,14 +136,15 @@ function storedContent(access: ChatAccess, b: { text?: string; cipher?: string; 
     return { text: null, cipher: b.cipher!, mentions };
   }
   if (b.cipher !== undefined || b.mentions !== undefined || b.mentionsChannel !== undefined) fail(400, CHAT_TEXTS.plainNeeded);
-  const text = (b.text || "").replace(/\r\n?/g, "\n").replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, "").trim();
+  const text = (b.text || "").replace(/\r\n?/g, "\n").replace(/[^\t\n\r -\uffff]/g, "").trim();
   if (!text && !attachments) fail(400, CHAT_TEXTS.empty);
   return { text, cipher: null, mentions: mentionsOf(text) };
 }
 const mentionsJson = (m: { people: string[]; channel: boolean }) => (m.people.length || m.channel ? JSON.stringify([...m.people, ...(m.channel ? ["channel"] : [])]) : null);
-const storedMentions = (value: string | null): { people: string[]; channel: boolean } => {
+const storedMentions = (value: string | null) => {
   try {
-    const list = value ? (JSON.parse(value) as string[]) : [];
+    const list: z.JSONType = value ? JSON.parse(value) : [];
+    if (!Array.isArray(list)) throw new TypeError("Expected a list of stored mentions");
     return { people: list.filter((v) => v !== "channel"), channel: list.includes("channel") };
   } catch (error) {
     console.warn("Chat: stored mentions unreadable", { error });
@@ -213,7 +214,7 @@ export async function requireChannelRules(
   }
 }
 
-export async function sendMessage(user: Identity, input: unknown, options: { scheduled?: boolean } = {}) {
+export async function sendMessage(user: Identity, input: Parameters<typeof sendInput.parse>[0], options: { scheduled?: boolean } = {}) {
   const b = sendInput.parse(input);
   const { channel, access } = await requireChannel(user, b.channelId);
   await requirePost(user, channel, access);
@@ -265,7 +266,7 @@ export async function sendMessage(user: Identity, input: unknown, options: { sch
       .where(eq(chatMessagesTable.id, parent.id));
   // Counted for the monitoring (modules/admin/comms-stats.ts): a message, and an
   // active conversation with its first message of the day.
-  await (await import("@/modules/admin/comms-stats")).noteChatMessage(channel.last_message_at, now).catch((error: unknown) => {
+  await (await import("@/modules/admin/comms-stats")).noteChatMessage(channel.last_message_at, now).catch((error) => {
     // The count only feeds the monitoring: the message is stored all the same.
     console.error("Chat message count failed", { channelId: channel.id, error });
   });
@@ -285,8 +286,9 @@ export async function sendMessage(user: Identity, input: unknown, options: { sch
 
 // Own messages stay editable for good; an edit notifies only who it newly
 // mentions.
-export async function editMessage(user: Identity, input: unknown) {
-  const b = z.object({ messageId: uuid, ...content }).parse(input);
+const editMessageInput = z.object({ messageId: uuid, ...content });
+export async function editMessage(user: Identity, input: Parameters<typeof editMessageInput.parse>[0]) {
+  const b = editMessageInput.parse(input);
   const { message, channel, access } = await requireMessage(user, b.messageId);
   if (message.author_id !== user.id) fail(403, CHAT_TEXTS.notOwn);
   if (message.deleted_at) fail(409, CHAT_TEXTS.deleted);
@@ -309,8 +311,9 @@ export async function editMessage(user: Identity, input: unknown) {
 // Deleting: one's own messages always, others' by who manages the space.
 // The place stays ("Diese Nachricht wurde gelöscht"), the text, reactions,
 // attachments and notifications go; its thread stays.
-export async function deleteMessage(user: Identity, input: unknown) {
-  const b = z.object({ messageId: uuid }).parse(input);
+const deleteMessageInput = z.object({ messageId: uuid });
+export async function deleteMessage(user: Identity, input: Parameters<typeof deleteMessageInput.parse>[0]) {
+  const b = deleteMessageInput.parse(input);
   const { message, channel, access } = await requireMessage(user, b.messageId);
   if (message.deleted_at) return { ok: true };
   const own = message.author_id === user.id && user.apiScope !== "read";
@@ -327,8 +330,9 @@ export async function deleteMessage(user: Identity, input: unknown) {
   return { ok: true };
 }
 
-export async function reactToMessage(user: Identity, input: unknown) {
-  const b = z.object({ messageId: uuid, emoji: reactionEmoji, on: z.boolean().default(true) }).parse(input);
+const reactToMessageInput = z.object({ messageId: uuid, emoji: reactionEmoji, on: z.boolean().default(true) });
+export async function reactToMessage(user: Identity, input: Parameters<typeof reactToMessageInput.parse>[0]) {
+  const b = reactToMessageInput.parse(input);
   const { message, channel, access } = await requireMessage(user, b.messageId);
   if (message.deleted_at) fail(409, CHAT_TEXTS.deleted);
   await requirePost(user, channel, access);
@@ -351,8 +355,9 @@ async function markRead(userId: string, channelId: string, seq: number) {
     Date.now(),
   );
 }
-export async function readChannel(user: Identity, input: unknown) {
-  const b = z.object({ channelId: uuid, seq: z.number().int().min(0).optional() }).parse(input);
+const readChannelInput = z.object({ channelId: uuid, seq: z.number().int().min(0).optional() });
+export async function readChannel(user: Identity, input: Parameters<typeof readChannelInput.parse>[0]) {
+  const b = readChannelInput.parse(input);
   const { channel } = await requireChannel(user, b.channelId);
   await markRead(user.id, channel.id, Math.min(b.seq ?? channel.last_seq, channel.last_seq));
   if (!user.apiScope) noteActive(user.id);
@@ -362,11 +367,11 @@ export const defaultLevel = (channel: Pick<ChatChannel, "kind">): NotifyLevel =>
 // chat.notify: the level (null: the default), or with `mutedUntil` muted
 // for a while (a snooze, at most SNOOZE_MAX_MS; null ends it) – the level
 // stays and applies again afterwards.
-export async function setNotifyLevel(user: Identity, input: unknown, now = Date.now()) {
-  const b = z
-    .object({ channelId: uuid, level: z.enum(["all", "mentions", "muted"]).nullable().optional(), mutedUntil: z.number().int().nullable().optional() })
-    .refine((v) => v.level !== undefined || v.mutedUntil !== undefined, "Ungültige Eingabe.")
-    .parse(input);
+const setNotifyLevelInput = z
+  .object({ channelId: uuid, level: z.enum(["all", "mentions", "muted"]).nullable().optional(), mutedUntil: z.number().int().nullable().optional() })
+  .refine((v) => v.level !== undefined || v.mutedUntil !== undefined, "Ungültige Eingabe.");
+export async function setNotifyLevel(user: Identity, input: Parameters<typeof setNotifyLevelInput.parse>[0], now = Date.now()) {
+  const b = setNotifyLevelInput.parse(input);
   const { channel } = await requireChannel(user, b.channelId);
   if (b.mutedUntil != null && (b.mutedUntil <= now || b.mutedUntil > now + SNOOZE_MAX_MS)) fail(400, CHAT_TEXTS.snooze);
   const r = chatReadsTable;
@@ -374,7 +379,7 @@ export async function setNotifyLevel(user: Identity, input: unknown, now = Date.
   await orm.insert(r).values({ channel_id: channel.id, user_id: user.id, read_seq: 0, updated_at: now }).onConflictDoNothing({ target: [r.channel_id, r.user_id] });
   if (b.level !== undefined) await orm.update(r).set({ notify: b.level, updated_at: now }).where(mine);
   if (b.mutedUntil !== undefined) await orm.update(r).set({ muted_until: b.mutedUntil, updated_at: now }).where(mine);
-  const row = (await orm.select({ notify: r.notify, muted_until: r.muted_until }).from(r).where(mine).limit(1))[0]! as { notify: NotifyLevel | null; muted_until: number | null };
+  const row = (await orm.select({ notify: q<NotifyLevel | null>`${r.notify}`, muted_until: r.muted_until }).from(r).where(mine).limit(1))[0]!;
   return { notify: row.notify ?? defaultLevel(channel), own: row.notify !== null, mutedUntil: snoozedUntil(row, now) };
 }
 // The level that holds now (a snooze mutes), and whether the person left
@@ -390,14 +395,14 @@ export const snoozedUntil = (row: { muted_until: number | null } | undefined, no
 export const leftPublic = (row: { left_at: number | null } | undefined, channel: Pick<ChatChannel, "kind" | "private">) =>
   row?.left_at != null && channel.kind === "channel" && !channel.private;
 // A person's read state and notification level in a conversation.
-export const readState = async (channelId: string, userId: string) => {
+export const readState = async (channelId: string, userId: string): Promise<{ notify: NotifyLevel | null; muted_until: number | null; left_at: number | null } | undefined> => {
   const r = chatReadsTable;
   const [row] = await orm
-    .select({ notify: r.notify, muted_until: r.muted_until, left_at: r.left_at })
+    .select({ notify: q<NotifyLevel | null>`${r.notify}`, muted_until: r.muted_until, left_at: r.left_at })
     .from(r)
     .where(and(eq(r.channel_id, channelId), eq(r.user_id, userId)))
     .limit(1);
-  return row as { notify: NotifyLevel | null; muted_until: number | null; left_at: number | null } | undefined;
+  return row;
 };
 // Messages one did not write after what one read: in the channel itself
 // (replies only when also sent to the channel), not deleted.
@@ -435,7 +440,7 @@ async function channelLabel(channel: ChatChannel) {
 }
 async function notify(recipient: string, kind: "mention" | "chat", body: string, actor: Identity, subtype: "chat_mention" | "chat_message", channel: ChatChannel, message: ChatMessageRow, excerpt: string | null) {
   const label = await channelLabel(channel);
-  const fields = notificationFields({ actorId: actor.id, subtype, params: { actor: actor.name, ...(label ? { channel: `#${label}` } : {}) }, excerpt });
+  const fields = notificationFields({ actorId: actor.id, subtype, params: { actor: actor.name, ...(!!label && { channel: `#${label}` }) }, excerpt });
   if (kind === "chat") {
     // Push only unless the person wants these in the inbox too (the study
     // reminder's way, modules/study/study-reminders.ts).
@@ -603,12 +608,12 @@ export async function messageViews(user: Identity, channel: ChatChannel, access:
       reactions: reactions.get(m.id) || [],
       attachments: files
         .filter((f) => f.message_id === m.id && !f.deleted_at)
-        .map((f) => ({ id: f.id, name: f.name || "Datei", mime: f.mime || "application/octet-stream", size: Number(f.size || 0), url: `/api/files/${f.id}`, ...(clips.has(f.id) ? { clip: true as const } : {}) })),
+        .map((f) => ({ id: f.id, name: f.name || "Datei", mime: f.mime || "application/octet-stream", size: Number(f.size || 0), url: `/api/files/${f.id}`, ...(clips.has(f.id) && { clip: true as const }) })),
       links: shownLinks,
       mayEdit: mine && !m.deleted_at && access.post,
       mayDelete: !m.deleted_at && ((mine && user.apiScope !== "read") || access.admin),
-      ...(m.call_id && !m.deleted_at ? { callId: m.call_id } : {}),
-      ...(!m.author_id && m.import_author ? { importedAuthor: m.import_author } : {}),
+      ...(!!m.call_id && !m.deleted_at && { callId: m.call_id }),
+      ...(!m.author_id && !!m.import_author && { importedAuthor: m.import_author }),
     });
   }
   return out;

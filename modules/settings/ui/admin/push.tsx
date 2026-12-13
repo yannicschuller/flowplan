@@ -5,14 +5,17 @@
 // key, the signing keys, the Expo fallback, Web Push and the deliveries of
 // 24 hours. "Erreichbarkeit prüfen" checks again at once (otherwise the
 // checks are a minute old at most).
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
+import { useLiveRef } from "@/modules/ui/ui/use-live-ref";
+import { adminRequestError } from "../admin-directory";
+import { useCallback, useRef, useState } from "react";
 import { ArrowClockwise, ArrowsClockwise, PaperPlaneTilt } from "@phosphor-icons/react";
 import type { PushStatus } from "@/modules/notifications/push-status";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { api, Modal } from "@/modules/ui/ui/ui";
 import { ChoiceCards } from "@/modules/settings-kit/ui/settings-dialog";
 import { SettingGroup, SettingRow } from "@/modules/settings-kit/ui/settings-ui";
-import { ResponsiveTable, StatusBadge, type Tone } from "@/modules/ui/ui/form-primitives";
+import { ResponsiveTable, StatusBadge } from "@/modules/ui/ui/form-primitives";
 import { AdminTableFrame } from "./admin-table-frame";
 import { Sparkline } from "@/modules/ui/ui/sparkline";
 import { useAdmin } from "../admin-context";
@@ -44,22 +47,37 @@ export default function PushSection() {
   const [checking, setChecking] = useState(false);
   const [rotating, setRotating] = useState<null | "ask" | "busy">(null);
   const [immediate, setImmediate] = useState(false);
-  const errorRef = useRef(onError);
-  errorRef.current = onError;
-  const load = useCallback(async (check = false) => {
-    if (check) setChecking(true);
-    try {
-      setStatus(await api<PushStatus>("/api/admin/push", check ? { action: "check" } : undefined));
-    } catch (e) {
-      errorRef.current((e as Error).message);
-    } finally {
-      if (check) setChecking(false);
-    }
-  }, []);
-  useEffect(() => {
-    void load();
+  const [failed, setFailed] = useState("");
+  const pending = useRef<AbortController | null>(null);
+  const errorRef = useLiveRef(onError);
+  const load = useCallback((check = false) => {
+    pending.current?.abort();
+    const request = new AbortController();
+    pending.current = request;
+    setFailed("");
+    setChecking(check);
+    return api<PushStatus>("/api/admin/push", check ? { action: "check" } : undefined, {}, request.signal)
+      .then((result) => {
+        if (!request.signal.aborted) setStatus(result);
+      })
+      .catch((error) => {
+        if (request.signal.aborted) return;
+        const message = adminRequestError(error, t);
+        setFailed(message);
+        errorRef.current?.(message);
+      })
+      .finally(() => {
+        if (!request.signal.aborted) setChecking(false);
+      });
+  }, [errorRef, t]);
+  const initialLoad = useCallback((signal: AbortSignal) => {
+    signal.addEventListener("abort", () => pending.current?.abort(), { once: true });
+    return load();
   }, [load]);
-  if (!status) return <AdminLoading />;
+  useAbortableTask(initialLoad, { onError: (error) => setFailed(adminRequestError(error, t)) });
+  if (!status) return failed ? (
+    <p role="alert">{failed} <button type="button" className="button" onClick={() => load()}>{t("Erneut versuchen", "Try again")}</button></p>
+  ) : <AdminLoading />;
 
   const r = status.relay;
   const guide = docs("configuration-ai-push", "push-relay-und-ende-zu-ende-verschluesselung", "push-relay-and-end-to-end-encryption");
@@ -90,7 +108,7 @@ export default function PushSection() {
         );
 
   const checkButton = (
-    <button type="button" className="button compact" onClick={() => void load(true)} disabled={checking || !r.enabled} aria-busy={checking}>
+    <button type="button" className="button compact" onClick={() => load(true)} disabled={checking || !r.enabled} aria-busy={checking}>
       <ArrowClockwise size={15} aria-hidden className={checking ? "spin" : undefined} />
       {checking ? t("Wird geprüft …", "Checking …") : t("Erreichbarkeit prüfen", "Check now")}
     </button>
@@ -98,7 +116,7 @@ export default function PushSection() {
   const pendingKey = r.keys.find((k) => !k.signing && k.activeFrom > status.at);
   const signingKey = r.keys.find((k) => k.signing);
   const d = status.deliveries;
-  const rows = (["relay", "expo", "web"] as Channel[]).map((c) => ({ channel: c, ...d.totals[c] }));
+  const rows = (["relay", "expo", "web"] satisfies Channel[]).map((c) => ({ channel: c, ...d.totals[c] }));
 
   return (
     <>
@@ -276,7 +294,7 @@ export default function PushSection() {
           description={d.lastError ? `${channelName(d.lastError.channel, t)} · ${dateTime(d.lastError.at)}` : t("Keiner seit dem Start der Zählung.", "None since counting began.")}
         >
           {d.lastError ? (
-            <StatusBadge tone={(d.lastError.at > (d.lastOk[d.lastError.channel] ?? 0) ? "error" : "warn") as Tone}>
+            <StatusBadge tone={d.lastError.at > (d.lastOk[d.lastError.channel] ?? 0) ? "error" : "warn"}>
               {[resultName(d.lastError.result, t), d.lastError.code].filter(Boolean).join(" · ")}
             </StatusBadge>
           ) : (
@@ -391,7 +409,7 @@ export default function PushSection() {
                   setImmediate(false);
                   await load();
                 } catch (e) {
-                  errorRef.current((e as Error).message);
+                  errorRef.current?.(adminRequestError(e, t));
                   setRotating("ask");
                 }
               }}

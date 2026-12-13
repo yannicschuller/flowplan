@@ -12,7 +12,10 @@
 //     what changed (the page's delta, modules/databases/row-delta.ts).
 // A change of the records (the page's cursor moves) loads what is shown
 // anew, as many records as were loaded (up to REFRESH_MAX).
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffectEvent, useMemo, useRef, useState } from "react";
+import { useDebouncedValue } from "@/modules/ui/ui/browser-effects";
+import { useSubscription } from "@/modules/ui/ui/effects";
+import { useLiveRef } from "@/modules/ui/ui/use-live-ref";
 import { api } from "@/modules/ui/ui/ui";
 import { expandRows, mergeDelta, type RowsDelta, type RowWindowInfo } from "@/modules/database-model/ui/page-rows";
 import type { Row } from "@/modules/shared/types";
@@ -23,7 +26,7 @@ const REFRESH_MAX = 5000;
 // The search waits for a pause in typing.
 const QUERY_PAUSE_MS = 250;
 
-type Answer = { total: number; offset: number; rows: Record<string, unknown>[]; cursor: string; summaries?: Record<string, unknown> };
+type Answer = { total: number; offset: number; rows: RowsDelta["changed"]; cursor: string; summaries?: RowWindowInfo["summaries"] };
 export type RowsUpdate = (rows: Row[], info: RowWindowInfo | undefined) => { rows: Row[]; info: RowWindowInfo };
 
 export function windowUrl(pageId: string, request: { view?: string; query?: string; offset?: number; limit?: number; all?: boolean; ids?: boolean; row?: string; csv?: string[] }) {
@@ -78,49 +81,38 @@ export function useRowWindow({
   onRows?: (update: RowsUpdate) => void;
 }) {
   const active = paged && !!onRows;
-  const [search, setSearch] = useState(query);
-  useEffect(() => {
-    const timer = setTimeout(() => setSearch(query), query ? QUERY_PAUSE_MS : 0);
-    return () => clearTimeout(timer);
-  }, [query]);
-  const want = { viewId: all ? "" : viewId, query: all ? "" : search, all };
+  const search = useDebouncedValue(query, query ? QUERY_PAUSE_MS : 0);
+  const wantedView = all ? "" : viewId;
+  const wantedQuery = all ? "" : search;
+  const want = useMemo(() => ({ viewId: wantedView, query: wantedQuery, all }), [wantedView, wantedQuery, all]);
   const current = !!info && info.viewId === want.viewId && info.query === want.query && info.all === want.all;
   // Up to date: loaded since the page's records last changed.
   const fresh = current && printOf(info!.cursor) === printOf(cursor) && seqOf(info!.cursor) >= seqOf(cursor);
   const [failed, setFailed] = useState(false);
   const [busy, setBusy] = useState(false);
-  const generation = useRef(0);
+  const onRowsRef = useLiveRef(onRows);
+  const loadedRef = useLiveRef(loaded);
+  const infoRef = useLiveRef(info);
   // What was asked for last: never twice for the same state (the window's
   // cursor may run ahead of the page's).
-  const asked = useRef("");
-  const onRowsRef = useRef(onRows);
-  onRowsRef.current = onRows;
-  const loadedRef = useRef(loaded);
-  loadedRef.current = loaded;
-  const infoRef = useRef(info);
-  infoRef.current = info;
+  const request = useRef<{ key: string } | null>(null);
+  const receive = useRef<((update: RowsUpdate) => void) | null>(null);
   // Nothing arrives after the view is gone (another page is open by then).
-  useEffect(
-    () => () => {
-      generation.current++;
-      asked.current = "";
-    },
-    [],
-  );
-  useEffect(() => {
-    if (!active || fresh) return;
-    const key = `${cursor}|${want.viewId}|${want.query}|${want.all}`;
-    if (asked.current === key) return;
-    asked.current = key;
-    const run = ++generation.current;
-    const before = infoRef.current;
-    const again = current;
+  useSubscription(() => {
+    request.current = { key: "" };
+    return () => { request.current = null; };
+  }, []);
+  const loadWindow = useEffectEvent((key: string, pageId: string, role: string | undefined, again: boolean) => {
+    if (!request.current || request.current.key === key) return;
+    const run = { key };
+    request.current = run;
+    const before = info;
     setBusy(true);
     (async (): Promise<RowsUpdate> => {
       if (want.all) {
         // Every record: after the first time only what changed.
         if (again && before) {
-          const answer = await api<{ rows?: Record<string, unknown>[]; rowsDelta?: RowsDelta; rowsCursor: string; role?: string }>(
+          const answer = await api<{ rows?: RowsDelta["changed"]; rowsDelta?: RowsDelta; rowsCursor: string; role?: string }>(
             `/api/pages/${pageId}?rows=slim&rowsSince=${encodeURIComponent(before.cursor)}`,
           );
           return (rows) => ({
@@ -132,8 +124,8 @@ export function useRowWindow({
         return () => ({ rows: expandRows(answer.rows, pageId, role), info: { ...want, total: answer.total, cursor: answer.cursor } });
       }
       // A window: as many records as were shown (a refresh), else the first.
-      const keep = again ? Math.min(REFRESH_MAX, Math.max(WINDOW_STEP, loadedRef.current)) : WINDOW_STEP;
-      const rows: Record<string, unknown>[] = [];
+      const keep = again ? Math.min(REFRESH_MAX, Math.max(WINDOW_STEP, loaded)) : WINDOW_STEP;
+      const rows: RowsDelta["changed"] = [];
       let first: Answer | null = null;
       for (let offset = 0; offset < keep; offset += WINDOW_MAX) {
         const answer = await api<Answer>(windowUrl(pageId, { view: want.viewId, query: want.query, offset, limit: Math.min(WINDOW_MAX, keep - offset) }));
@@ -142,32 +134,36 @@ export function useRowWindow({
         if (offset + answer.rows.length >= answer.total || answer.rows.length === 0) break;
       }
       const head = first!;
-      return () => ({ rows: expandRows(rows, pageId, role), info: { ...want, total: head.total, cursor: head.cursor, ...(head.summaries ? { summaries: head.summaries } : {}) } });
+      return () => ({ rows: expandRows(rows, pageId, role), info: { ...want, total: head.total, cursor: head.cursor, ...(!!head.summaries && { summaries: head.summaries }) } });
     })()
       .then((update) => {
-        if (run !== generation.current) return;
-        onRowsRef.current?.(update);
+        if (run !== request.current) return;
+        receive.current?.(update);
         setFailed(false);
       })
       .catch(() => {
-        if (run !== generation.current) return;
-        asked.current = "";
+        if (run !== request.current) return;
+        run.key = "";
         setFailed(true);
       })
       .finally(() => {
-        if (run === generation.current) setBusy(false);
+        if (run === request.current) setBusy(false);
       });
-    // `want` is spelled out in the dependencies.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [active, fresh, cursor, pageId, want.viewId, want.query, want.all, current, role]);
+  });
+  useSubscription(() => {
+    receive.current = (update) => onRowsRef.current?.(update);
+    if (active && !fresh) loadWindow(`${cursor}|${want.viewId}|${want.query}|${want.all}`, pageId, role, current);
+    return () => { receive.current = null; };
+  }, [active, fresh, cursor, pageId, want, current, role, onRowsRef]);
   // The next window, appended (records already there are not repeated).
   const more = useRef(false);
   const loadMore = useCallback(async () => {
     const shown = infoRef.current;
-    if (!active || !shown || shown.all || more.current || loadedRef.current >= shown.total) return;
+    const offset = loadedRef.current;
+    if (!active || !shown || shown.all || more.current || offset === null || offset >= shown.total) return;
     more.current = true;
     try {
-      const answer = await api<Answer>(windowUrl(pageId, { view: shown.viewId, query: shown.query, offset: loadedRef.current, limit: WINDOW_STEP }));
+      const answer = await api<Answer>(windowUrl(pageId, { view: shown.viewId, query: shown.query, offset, limit: WINDOW_STEP }));
       onRowsRef.current?.((rows, info) => {
         if (!info || info.viewId !== shown.viewId || info.query !== shown.query || info.all) return { rows, info: info ?? shown };
         const known = new Set(rows.map((r) => r.id));
@@ -178,28 +174,27 @@ export function useRowWindow({
     } finally {
       more.current = false;
     }
-  }, [active, pageId, role]);
+  }, [active, pageId, role, infoRef, loadedRef, onRowsRef]);
   // "Select all": the ids and versions of every record of the view.
   const selectAll = useCallback(async () => {
     const shown = infoRef.current;
     if (!shown) return [];
     return (await api<{ ids: { id: string; version: number }[] }>(windowUrl(pageId, { view: shown.viewId, query: shown.query, ids: true }))).ids;
-  }, [pageId]);
+  }, [pageId, infoRef]);
   const csvUrl = useCallback((columns: string[]) => windowUrl(pageId, { view: viewId, query, csv: columns }), [pageId, viewId, query]);
   // The open record, when the window does not have it.
   const [extra, setExtra] = useState<Row | null>(null);
-  useEffect(() => {
-    if (!active || !rowId) {
-      setExtra(null);
-      return;
-    }
-    let live = true;
-    api<Answer>(windowUrl(pageId, { row: rowId }))
-      .then((answer) => live && setExtra(answer.rows[0] ? expandRows(answer.rows, pageId, role)[0] : null))
-      .catch(() => live && setExtra(null));
-    return () => {
-      live = false;
-    };
+  const loadExtra = useEffectEvent((snapshot: { pageId: string; rowId: string; cursor?: string; role?: string }, signal: AbortSignal) => {
+    const { pageId, rowId: id, role } = snapshot;
+    api<Answer>(windowUrl(pageId, { row: id }))
+      .then((answer) => !signal.aborted && setExtra(answer.rows[0] ? expandRows(answer.rows, pageId, role)[0] : null))
+      .catch(() => !signal.aborted && setExtra(null));
+  });
+  useSubscription(() => {
+    const controller = new AbortController();
+    if (active && rowId) loadExtra({ pageId, rowId, cursor, role }, controller.signal);
+    else setExtra(null);
+    return () => controller.abort();
   }, [active, pageId, rowId, cursor, role]);
   return {
     active,

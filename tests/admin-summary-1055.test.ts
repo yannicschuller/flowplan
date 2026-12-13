@@ -108,18 +108,26 @@ test("a hanging update check is never waited for", async () => {
     JSON.stringify({ checkedAt: Date.now() - 2 * 86_400_000, release }),
   );
   let asked = 0;
-  const hanging = ((_url: string, init?: RequestInit) => {
+  const hanging: typeof fetch = (_url, init) => {
     asked++;
     return new Promise<Response>((_, reject) => init?.signal?.addEventListener("abort", () => reject(new Error("aborted"))));
-  }) as unknown as typeof fetch;
+  };
   const start = performance.now();
   const update = await widgetUpdate(hanging);
   const summary = await mobileAdminSummary(Date.now(), update);
   assert.ok(performance.now() - start < 1000, "answered without waiting for the check");
   assert.equal(summary.update, "0.12.9");
   // The check itself did start (in the background).
-  await new Promise((resolve) => setTimeout(resolve, 50));
-  assert.equal(asked, 1);
+  await new Promise<void>((resolve, reject) => {
+    setTimeout(() => {
+      try {
+        assert.equal(asked, 1);
+        resolve();
+      } catch (error) {
+        reject(error);
+      }
+    }, 50);
+  });
 });
 
 test("the route takes the stored update result, not a live check", () => {

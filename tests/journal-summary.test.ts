@@ -1,9 +1,11 @@
+import { z } from "zod";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Identity, Page } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-journal-summary-"));
 const { run, id, one } = await import("../modules/platform/db");
 const { createWorkspace } = await import("../modules/workspaces/seed");
@@ -19,15 +21,14 @@ enterContentLocale("de");
 const person = async (name: string) => {
   const uid = id();
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${uid}@example.test`);
-  return { id: uid, name, email: `${uid}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" } as Identity;
+  return { id: uid, name, email: `${uid}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" } satisfies Identity;
 };
 const user = await person("Jana");
 const wid = await createWorkspace(user.id, "Journal");
 const space = (await bootstrap(user, wid)).spaces[0].id;
-const journalId = (
-  (await command(user, { action: "page.create", workspaceId: wid, spaceId: space, title: "Mein Journal", kind: "journal" })) as { id: string }
-).id;
+const journalId = createdResult(await command(user, { action: "page.create", workspaceId: wid, spaceId: space, title: "Mein Journal", kind: "journal" })).id;
 const journal = async () => (await one<Page>("SELECT * FROM pages WHERE id=?", journalId))!;
+const summaryResult = z.object({ id: z.string(), existing: z.boolean() });
 const write = async (pageId: string, html: string) => await run("UPDATE documents SET state=NULL,html=? WHERE page_id=?", html, pageId);
 const html = async (pageId: string) => String((await one<{ html: string }>("SELECT html FROM documents WHERE page_id=?", pageId))!.html);
 const tasks = (...items: [string, boolean][]) =>
@@ -36,9 +37,7 @@ const tasks = (...items: [string, boolean][]) =>
 test("the sidebar setting: recent by default, stored with the journal's options, sent with the bootstrap", async () => {
   assert.equal((await journalSettings(journalId)).options.sidebar, "recent");
   assert.deepEqual((await bootstrap(user, wid)).journalSidebar, {});
-  const result = (await command(user, { action: "journal.settings", pageId: journalId, options: { sidebar: "grouped" } })) as {
-    options: { sidebar: string; place: boolean; events: boolean; completed: boolean; create: string };
-  };
+  const result = z.object({ options: z.unknown() }).parse(await command(user, { action: "journal.settings", pageId: journalId, options: { sidebar: "grouped" } }));
   assert.deepEqual(result.options, { place: true, events: true, completed: true, keepCompleted: false, create: "auto", sidebar: "grouped", carried: "top", carriedHeading: "", carry: "move", dayTitleFormat: "long", dayTitleCustom: "", eventsOff: [], eventDates: {} });
   assert.deepEqual((await bootstrap(user, wid)).journalSidebar, { [journalId]: "grouped" });
   // Other options keep it.
@@ -60,7 +59,7 @@ test("a month summary: numbers, highlights, open tasks and links to the days –
   // The open task moved on to 1 October; something written there too.
   await write(october, `${await html(october)}<p>Oktober</p>`);
 
-  const created = (await command(user, { action: "journal.summary", pageId: journalId, month: "2026-09" })) as { id: string; existing: boolean };
+  const created = summaryResult.parse(await command(user, { action: "journal.summary", pageId: journalId, month: "2026-09" }));
   assert.equal(created.existing, false);
   const page = (await one<Page>("SELECT * FROM pages WHERE id=?", created.id))!;
   // A normal sub page of the journal, not a day.
@@ -96,18 +95,18 @@ test("a month summary: numbers, highlights, open tasks and links to the days –
   assert.equal(await existingSummary(user, await journal(), "2026-09"), created.id);
   assert.equal(await existingSummary(user, await journal(), "2026-08"), null);
   // On purpose a fresh one; the new one is remembered.
-  const again = (await command(user, { action: "journal.summary", pageId: journalId, month: "2026-09", again: true })) as { id: string; existing: boolean };
+  const again = summaryResult.parse(await command(user, { action: "journal.summary", pageId: journalId, month: "2026-09", again: true }));
   assert.equal(again.existing, false);
   assert.notEqual(again.id, created.id);
   assert.equal(await existingSummary(user, await journal(), "2026-09"), again.id);
   // In the trash: a new one may be made.
   await command(user, { action: "page.delete", pageId: again.id });
   assert.equal(await existingSummary(user, await journal(), "2026-09"), null);
-  assert.equal(((await command(user, { action: "journal.summary", pageId: journalId, month: "2026-09" })) as { existing: boolean }).existing, false);
+  assert.equal((summaryResult.parse(await command(user, { action: "journal.summary", pageId: journalId, month: "2026-09" }))).existing, false);
 });
 
 test("a month without days, wrong input, readers", async () => {
-  const empty = (await command(user, { action: "journal.summary", pageId: journalId, month: "2026-07" })) as { id: string };
+  const empty = createdResult(await command(user, { action: "journal.summary", pageId: journalId, month: "2026-07" }));
   assert.match(await html(empty.id), /keine Einträge/);
   await assert.rejects(async () => await command(user, { action: "journal.summary", pageId: journalId, month: "2026-13" }));
   const day = (await one<{ id: string }>("SELECT id FROM pages WHERE parent_id=? AND journal_date IS NOT NULL LIMIT 1", journalId))!.id;

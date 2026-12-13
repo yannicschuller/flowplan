@@ -6,16 +6,16 @@
 // arrows step through the entries in order (a short menu laid out in rows).
 export type MenuOrientation = "vertical" | "horizontal" | "both";
 
-const forward: Record<MenuOrientation, string[]> = {
+const forward = {
   vertical: ["ArrowDown"],
   horizontal: ["ArrowRight"],
   both: ["ArrowDown", "ArrowRight"],
-};
-const back: Record<MenuOrientation, string[]> = {
+} satisfies Record<MenuOrientation, string[]>;
+const back = {
   vertical: ["ArrowUp"],
   horizontal: ["ArrowLeft"],
   both: ["ArrowUp", "ArrowLeft"],
-};
+} satisfies Record<MenuOrientation, string[]>;
 
 // The entry a key moves to, wrapping around at both ends as in the page
 // menu (modules/documents/ui/page-menu.tsx); null for any other key. With no entry

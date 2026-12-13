@@ -14,7 +14,6 @@ import { cn } from "@/modules/ui/cn";
 import { api, reportError } from "@/modules/ui/ui/ui";
 import { Select } from "@/modules/ui/ui/select";
 import { PeoplePicker } from "@/modules/chat/ui/people-picker";
-import type { Recurrence } from "@/modules/shared/recurrence";
 import { MEETING_LIMITS } from "@/modules/calls/meeting-rules";
 import { REMIND_CHOICES, durationTo, endOf, type MeetingDraft, type MeetingProblem } from "@/modules/scheduling/meeting-wizard";
 import type { freeBusy } from "@/modules/scheduling/freebusy";
@@ -72,7 +71,7 @@ export function PlanLine({ icon, label, children }: { icon: ReactNode; label: st
 
 export function ZoneSelect({ value, onChange }: { value: string; onChange: (zone: string) => void }) {
   const t = useT();
-  const zones = useMemo(timeZones, []);
+  const zones = useMemo(() => timeZones(), []);
   return (
     <span className={cn(INLINE_BASE, "flex-[1_1_11.25rem] at-sheet:basis-full")}>
       <Globe size={16} className="text-secondary-text" aria-hidden="true" />
@@ -130,7 +129,10 @@ export function RepeatFields({ value, onChange, missing = [] }: { value: Repeat;
   const t = useT();
   return (
     <div className={TIMES}>
-      <Select className="min-w-[13em]" value={value.freq} aria-label={t("Wiederholen", "Repeat")} onChange={(e) => onChange({ freq: e.target.value as Recurrence["freq"] | "" })}>
+      <Select className="min-w-[13em]" value={value.freq} aria-label={t("Wiederholen", "Repeat")} onChange={(e) => {
+        const freq = e.target.value;
+        if (freq === "" || freq === "daily" || freq === "weekly" || freq === "monthly" || freq === "yearly") onChange({ freq });
+      }}>
         <option value="">{t("Wiederholt sich nicht", "Does not repeat")}</option>
         <option value="daily">{t("Täglich", "Daily")}</option>
         <option value="weekly">{t("Wöchentlich", "Weekly")}</option>
@@ -187,7 +189,7 @@ export function RepeatFields({ value, onChange, missing = [] }: { value: Repeat;
 export function InviteeFields({ ctx, value, onChange }: { ctx: MeetingDialogContext; value: Invitees; onChange: (patch: Partial<Invitees>) => void }) {
   const t = useT();
   const people = useMemo(
-    () => ctx.members.filter((m) => !m.guest && m.id !== ctx.me.id).map((m) => ({ id: m.id, name: m.name, ...(m.email ? { email: m.email } : {}) })),
+    () => ctx.members.filter((m) => !m.guest && m.id !== ctx.me.id).map((m) => ({ id: m.id, name: m.name, ...(!!m.email && { email: m.email }) })),
     [ctx.members, ctx.me.id],
   );
   const noMail = t(
@@ -218,25 +220,21 @@ export function FindTime({ ctx, time, members, except, onPick }: { ctx: MeetingD
   const t = useT();
   const [free, setFree] = useState<FreeBusy | null>(null);
   async function find() {
-    try {
-      const from = Math.max(Date.now(), zonedMs(`${time.start.slice(0, 10)}T00:00`, time.zone));
-      const q = new URLSearchParams({
-        workspace: ctx.workspaceId,
-        users: [ctx.me.id, ...members].join(","),
-        from: String(from),
-        to: String(from + 14 * 86_400_000),
-        duration: String(time.duration),
-        zone: time.zone,
-        ...(except ? { except } : {}),
-      });
-      setFree(await api<FreeBusy>(`/api/scheduling/freebusy?${q}`));
-    } catch (e) {
-      reportError(e);
-    }
+    const from = Math.max(Date.now(), zonedMs(`${time.start.slice(0, 10)}T00:00`, time.zone));
+    const q = new URLSearchParams({
+      workspace: ctx.workspaceId,
+      users: [ctx.me.id, ...members].join(","),
+      from: String(from),
+      to: String(from + 14 * 86_400_000),
+      duration: String(time.duration),
+      zone: time.zone,
+      ...(!!except && { except }),
+    });
+    setFree(await api<FreeBusy>(`/api/scheduling/freebusy?${q}`));
   }
   return (
     <div className="flex flex-col items-start gap-2">
-      <button type="button" className="button compact" onClick={() => void find()}>
+      <button type="button" className="button compact" onClick={() => { find().catch(reportError); }}>
         <MagnifyingGlass size={14} aria-hidden="true" /> {t("Zeit finden", "Find a time")}
       </button>
       {free && free.people.some((p) => !p.shared) && (

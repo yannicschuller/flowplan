@@ -4,6 +4,11 @@
 // inside the same board "#item=<element>" is enough. Everything else
 // (javascript:, data:, relative paths …) is no link at all.
 
+import { z } from "zod";
+import { isCellText } from "@/modules/database-model/empty-value";
+
+const linkText = z.transform((raw) => isCellText(raw) ? raw.trim() : null);
+
 // Element ids: UUIDs on new boards, short ids in imported or demo content.
 export const ITEM_ID = /^[\w-]{1,64}$/;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -42,13 +47,12 @@ export function parseElementLink(raw: string, origin?: string): { pageId?: strin
 
 // A link people may follow: http(s) with a host, mailto with an address, or
 // an element link. Returns the normalized link or null.
-export function safeHref(raw: unknown): string | null {
-  if (typeof raw !== "string") return null;
-  const value = raw.trim();
+export function safeHref(raw: z.input<typeof linkText>): string | null {
+  const value = linkText.parse(raw);
   if (!value || value.length > 2000 || /[\s<>"'`\\]/.test(value)) return null;
   if (/^#item=[\w-]{1,64}$/.test(value)) return value;
   if (/^\/?#page=/.test(value)) return parseElementLink(value) || parseMention(value) ? value : null;
-  if (/^mention:/.test(value)) return parseMention(value) ? value : null;
+  if (value.startsWith("mention:")) return parseMention(value) ? value : null;
   if (/^mailto:/i.test(value)) return /^mailto:[^@\s/?#]+@[^@\s/?#]+\.[^@\s/?#]+(\?[^\s]*)?$/i.test(value) ? value : null;
   let url: URL;
   try {
@@ -68,9 +72,9 @@ export function safeHref(raw: unknown): string | null {
 export type Mention = { kind: "page"; pageId: string; rowId?: string } | { kind: "person"; userId: string };
 const PAGE_MENTION = /^\/?#page=([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})(?:&row=([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}))?$/i;
 const PERSON_MENTION = /^mention:([\w-]{1,64})$/;
-export function parseMention(raw: unknown): Mention | null {
-  if (typeof raw !== "string") return null;
-  const value = raw.trim();
+export function parseMention(raw: z.input<typeof linkText>): Mention | null {
+  const value = linkText.parse(raw);
+  if (!value) return null;
   const page = PAGE_MENTION.exec(value);
   if (page) return page[2] ? { kind: "page", pageId: page[1], rowId: page[2] } : { kind: "page", pageId: page[1] };
   const person = PERSON_MENTION.exec(value);

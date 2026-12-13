@@ -2,6 +2,7 @@
 // The workspace as a graph: pages are dots, links between them are lines.
 // A small force layout places linked pages close together; drag to pan,
 // scroll or pinch to zoom, click a page to open it.
+import { documentError } from "./document-action";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Graph, MagnifyingGlass } from "@phosphor-icons/react";
@@ -87,7 +88,11 @@ export function layoutGraph(nodes: Node[], edges: Edge[], steps = 300) {
   return pos;
 }
 
-export function PageGraph({
+export function PageGraph(props: Parameters<typeof WorkspaceGraph>[0]) {
+  return <WorkspaceGraph key={props.workspaceId} {...props} />;
+}
+
+function WorkspaceGraph({
   workspaceId,
   currentId,
   onOpen,
@@ -123,9 +128,11 @@ export function PageGraph({
   const drag = useRef<{ x: number; y: number; vx: number; vy: number; moved: boolean } | null>(null);
   useEffect(() => {
     let live = true;
-    api<{ nodes: Node[]; edges: Edge[] }>(`/api/graph?workspace=${workspaceId}&days=${days}`)
-      .then((next) => live && setGraph(next))
-      .catch((e) => onError((e as Error).message));
+    const load = async () => {
+      const next = await api<{ nodes: Node[]; edges: Edge[] }>(`/api/graph?workspace=${workspaceId}&days=${days}`);
+      if (live) setGraph(next);
+    };
+    load().catch((e) => { if (live) onError(documentError(e)); });
     return () => {
       live = false;
     };
@@ -248,7 +255,7 @@ export function PageGraph({
       ) : (
         <svg
           ref={svg}
-          className="graph-canvas w-full h-[min(72vh,_theme(--spacing-fixed-760))] [background:radial-gradient(circle_at_theme(--spacing-fixed-1)_theme(--spacing-fixed-1),_color-mix(in_srgb,_var(--text)_9%,_transparent)_theme(--spacing-fixed-1),_transparent_0)_0_0_/_theme(--spacing-fixed-22)_theme(--spacing-fixed-22),_var(--surface)] touch-none [user-select:none]"
+          className="graph-canvas w-full h-[min(72vh,theme(--spacing-fixed-760))] [background:radial-gradient(circle_at_theme(--spacing-fixed-1)_theme(--spacing-fixed-1),_color-mix(in_srgb,_var(--text)_9%,_transparent)_theme(--spacing-fixed-1),_transparent_0)_0_0_/_theme(--spacing-fixed-22)_theme(--spacing-fixed-22),_var(--surface)] touch-none [user-select:none]"
           role="img"
           aria-label={t(`Graph mit ${nodes.length} Seiten`, `Graph with ${nodes.length} pages`)}
           onPointerDown={(e) => {

@@ -3,7 +3,8 @@
 // bar counts words towards an optional goal (kept per page on this device).
 import { useT } from "@/modules/i18n/ui/i18n";
 import { LOCALE_TAG } from "@/modules/i18n/locale-tag";
-import { useEffect, useState } from "react";
+import { useState } from "react";
+import { useSubscription } from "@/modules/ui/ui/effects";
 import { X } from "@phosphor-icons/react";
 
 export function countWords(html: string) {
@@ -40,7 +41,7 @@ export function FocusBar({
       return 0;
     }
   });
-  useEffect(() => {
+  useSubscription(() => {
     const timer = setInterval(() => setWords(countWords(html())), 800);
     // Whether a layer was open when Escape was pressed: seen first (window,
     // capture), before the layer closes and is gone from the page.

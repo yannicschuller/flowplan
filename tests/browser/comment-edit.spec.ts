@@ -10,7 +10,7 @@ const LOAD = 30_000;
 async function setup(page: Page) {
   await page.request.post("/api/auth/demo", { headers: { origin } });
   const boot = await (await page.request.get("/api/bootstrap")).json();
-  const command = async (data: Record<string, unknown>) => {
+  const command = async <Input extends { action: string }>(data: Input) => {
     const response = await page.request.post("/api/command", { headers: { origin }, data });
     expect(response.ok(), await response.text()).toBe(true);
     return response.json();
@@ -24,7 +24,7 @@ async function upload(page: Page, pageId: string, name: string, rowId?: string) 
     headers: { origin },
     multipart: {
       pageId,
-      ...(rowId ? { rowId } : {}),
+      ...(!!rowId && { rowId }),
       purpose: "comment",
       file: { name, mimeType: "text/plain", buffer: Buffer.from(`Inhalt ${name}`) },
     },
@@ -41,7 +41,7 @@ async function openComments(page: Page) {
 }
 const doc = (text: string, attachments: { id: string }[] = []) => ({
   type: "doc",
-  ...(attachments.length ? { attrs: { attachments: attachments.map((f) => ({ src: `/api/files/${f.id}` })) } } : {}),
+  ...(!!attachments.length && { attrs: { attachments: attachments.map((f) => ({ src: `/api/files/${f.id}` })) } }),
   content: [{ type: "paragraph", content: [{ type: "text", text }] }],
 });
 

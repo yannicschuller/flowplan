@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { createdResult } from "../helpers/created-result";
 
 // #275: several pages selected in the sidebar are locked and unlocked at
 // once; a page the person may only read is skipped and counted.
@@ -9,14 +10,14 @@ test("sidebar locks and unlocks a selection of pages and skips read-only pages",
   await page.request.post("/api/auth/demo", { headers: { origin } });
   await page.request.post("/api/command", { headers: { origin }, data: { action: "profile.onboarded" } });
   const boot = await (await page.request.get("/api/bootstrap")).json();
-  const command = async (data: Record<string, unknown>) => {
+  const command = async <Input extends { action: string }>(data: Input) => {
     const response = await page.request.post("/api/command", { headers: { origin }, data });
     expect(response.ok(), await response.text()).toBe(true);
     return response.json();
   };
   const tag = `${testInfo.project.name}${Date.now()}`;
   const create = async (title: string) =>
-    (await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title })).id as string;
+    createdResult(await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title })).id;
   const a = await create(`Alpha ${tag}`),
     b = await create(`Beta ${tag}`),
     c = await create(`Gamma ${tag}`),

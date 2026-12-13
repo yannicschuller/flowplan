@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { z } from "zod";
 import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -167,12 +168,21 @@ test("the workspace bibliography: import, update, permissions and DOIs", async (
   const wid = await createWorkspace(owner.id, "Literatur");
   await run("INSERT INTO members VALUES(?,?,?)", wid, reader.id, "viewer");
   await bootstrap(owner, wid);
-  const imported = (await command(owner, { action: "citation.import", workspaceId: wid, text: fixture("zotero.bib") })) as { added: number; updated: number };
+  const counts = z.object({ added: z.number(), updated: z.number() });
+  function assertCounts(result: Awaited<ReturnType<typeof command>>): asserts result is z.input<typeof counts> {
+    counts.parse(result);
+  }
+  const importFixture = async (file: string) => {
+    const result = await command(owner, { action: "citation.import", workspaceId: wid, text: fixture(file) });
+    assertCounts(result);
+    return result;
+  };
+  const imported = await importFixture("zotero.bib");
   assert.deepEqual([imported.added, imported.updated], [5, 0]);
-  const again = (await command(owner, { action: "citation.import", workspaceId: wid, text: fixture("zotero.json") })) as { added: number };
+  const again = await importFixture("zotero.json");
   assert.equal(again.added, 2);
   assert.equal((await bibliography(reader, wid)).length, 7);
-  assert.equal(((await command(owner, { action: "citation.import", workspaceId: wid, text: fixture("zotero.bib") })) as { updated: number }).updated, 5);
+  assert.equal((await importFixture("zotero.bib")).updated, 5);
   await assert.rejects(async () => await command(reader, { action: "citation.import", workspaceId: wid, text: fixture("zotero.bib") }), /Berechtigung/);
   await assert.rejects(async () => await command(owner, { action: "citation.import", workspaceId: wid, text: "nur Text" }), /Keine Literaturangaben/);
   await command(owner, { action: "citation.remove", workspaceId: wid, key: "wiki" });
@@ -188,6 +198,7 @@ test("the workspace bibliography: import, update, permissions and DOIs", async (
       url,
       status: 200,
       type: "application/vnd.citationstyles.csl+json",
+      headers: {},
       data: Buffer.alloc(0),
       body: JSON.stringify({
         type: "article-journal",
@@ -199,19 +210,19 @@ test("the workspace bibliography: import, update, permissions and DOIs", async (
       }),
     };
   };
-  const data = await resolveDoi("https://doi.org/10.5555/12345678", fetcher as never);
+  const data = await resolveDoi("https://doi.org/10.5555/12345678", fetcher);
   assert.equal(data.title, "Toward a Unified Theory of High-Energy Metaphysics");
-  await resolveDoi("10.5555/12345678", fetcher as never);
+  await resolveDoi("10.5555/12345678", fetcher);
   assert.equal(calls, 1);
   assert.ok(await one("SELECT 1 FROM doi_cache WHERE doi='10.5555/12345678'"));
   const first = await bibliographyForDoi(owner, wid, data);
   assert.equal(first.id, "josiah2008toward");
   assert.equal((await bibliographyForDoi(owner, wid, data)).id, first.id);
   await assert.rejects(resolveDoi("keine doi"), (e: any) => e.status === 400);
-  const missing = async () => ({ url: "", status: 404, type: "text/html", body: "", data: Buffer.alloc(0) });
-  await assert.rejects(resolveDoi("10.5555/missing", missing as never), (e: any) => e.status === 404);
-  const garbage = async () => ({ url: "", status: 200, type: "application/json", body: "{}", data: Buffer.alloc(0) });
-  await assert.rejects(resolveDoi("10.5555/garbage", garbage as never), (e: any) => e.status === 502);
+  const missing = async () => ({ url: "", status: 404, type: "text/html", body: "", headers: {}, data: Buffer.alloc(0) });
+  await assert.rejects(resolveDoi("10.5555/missing", missing), (e: any) => e.status === 404);
+  const garbage = async () => ({ url: "", status: 200, type: "application/json", body: "{}", headers: {}, data: Buffer.alloc(0) });
+  await assert.rejects(resolveDoi("10.5555/garbage", garbage), (e: any) => e.status === 502);
 });
 
 test("citations, the bibliography and footnotes survive editing the page as Markdown", async () => {

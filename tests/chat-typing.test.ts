@@ -4,12 +4,15 @@
 // conversation hear it (never the writer), nothing but ids (also in
 // encrypted spaces), "Anzeigen, wenn ich schreibe", the rate limit, threads,
 // and that a sent message ends it.
+import { z } from "zod";
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { isZodRejection, rejectionStatus } from "./helpers/rejection";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Identity } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-chat-typing-"));
 const { id, one, run, tableColumns } = await import("../modules/platform/db");
@@ -20,18 +23,18 @@ const typing = await import("../modules/chat/chat-typing");
 const client = await import("../modules/chat/chat-typing-client");
 const live = { ...(await import("../modules/workspaces/workspace-live")), ...(await import("../modules/app-shell/watch-workspace")) };
 
-async function account(name: string) {
+async function account(name: string): Promise<Identity> {
   const uid = id();
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${name.toLowerCase()}@example.test`);
-  return { id: uid, name, email: `${name.toLowerCase()}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" } as Identity;
+  return { id: uid, name, email: `${name.toLowerCase()}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" };
 }
-const act = async (as: Identity, input: Record<string, unknown>) => (await api.command(as, input)) as Record<string, unknown>;
-const status = async (fn: () => unknown) => {
+const act = async <Input extends { action: string }>(as: Identity, input: Input) => await api.command(as, input);
+const status = async <T>(fn: () => T) => {
   try {
     await fn();
     return 200;
   } catch (e) {
-    return (e as { status?: number }).status ?? ((e as Error).name === "ZodError" ? 400 : String(e));
+    return rejectionStatus(e) ?? (isZodRejection(e) ? 400 : "Missing rejection status");
   }
 };
 const olga = await account("Olga"),
@@ -47,14 +50,20 @@ await act(olga, { action: "workspace.modules", workspaceId: wid, turnOn: ["chat"
 const team = (await one<{ id: string }>("SELECT id FROM spaces WHERE workspace_id=? ORDER BY name LIMIT 1", wid))!.id;
 const general = async (as: Identity, spaceId = team) => (await chat.listChannels(as, wid)).channels.find((c) => c.general && c.spaceId === spaceId)!;
 
+const typingEvent = z.object({ type: z.literal("typing"), chat: z.string() });
+const sentMessage = z.object({ message: z.object({ id: z.string() }) });
+
 // Every listener's events while `fn` runs, after a round of the live channel.
-async function heard(fn: () => Promise<unknown>) {
-  const events = new Map<string, Record<string, unknown>[]>();
+async function heard(fn: () => Promise<void>) {
+  const events = new Map<string, object[]>();
   const stops = [olga, ed, vera, gus].map((person) => {
     events.set(person.name, []);
     return live.watchWorkspace(person, wid, (event) => {
-      const parsed = JSON.parse(event.replace(/^data: /, "").trim()) as Record<string, unknown>;
-      if (parsed.type === "typing") events.get(person.name)!.push(parsed);
+      const parsed: unknown = JSON.parse(event.replace(/^data: /, "").trim());
+      assert.ok(parsed instanceof Object);
+      if ("type" in parsed && parsed.type === "typing") {
+        events.get(person.name)!.push(parsed);
+      }
     });
   });
   try {
@@ -124,7 +133,7 @@ test("the server's state: kept 6 s, a repeat within 1.5 s not passed on again, a
 test("only who may read the conversation hears it – never the writer, never a guest; ids only", async () => {
   typing.resetTyping();
   const g = await general(olga);
-  const dm = (await act(olga, { action: "chat.dm.open", workspaceId: wid, userIds: [ed.id] })) as { id: string };
+  const dm = createdResult(await act(olga, { action: "chat.dm.open", workspaceId: wid, userIds: [ed.id] }));
   const events = await heard(async () => {
     assert.deepEqual(await act(olga, { action: "chat.typing", channelId: g.id, on: true }), { sent: true });
     assert.deepEqual(await act(olga, { action: "chat.typing", channelId: dm.id, on: true }), { sent: true });
@@ -133,7 +142,7 @@ test("only who may read the conversation hears it – never the writer, never a 
   assert.deepEqual(events.get("Gus"), []);
   assert.deepEqual(events.get("Vera"), [{ type: "typing", chat: g.id, thread: null, user: olga.id }]);
   assert.deepEqual(
-    events.get("Ed")!.map((e) => e.chat).sort(),
+    events.get("Ed")!.map((e) => typingEvent.parse(e).chat).sort(),
     [g.id, dm.id].sort(),
   );
   // Who writes now, for a tab that opens the conversation.
@@ -143,7 +152,7 @@ test("only who may read the conversation hears it – never the writer, never a 
   // A guest of the workspace and a stranger may not say it.
   assert.equal(await status(() => act(gus, { action: "chat.typing", channelId: g.id, on: true })), 404);
   // A read-only token neither.
-  assert.equal(await status(() => act({ ...ed, apiScope: "read" } as Identity, { action: "chat.typing", channelId: g.id, on: true })), 403);
+  assert.equal(await status(() => act({ ...ed, apiScope: "read" }, { action: "chat.typing", channelId: g.id, on: true })), 403);
   typing.resetTyping();
 });
 
@@ -167,8 +176,8 @@ test("a stop and a sent message end it for the others", async () => {
 test("threads: only a top-level message of the conversation", async () => {
   typing.resetTyping();
   const g = await general(olga);
-  const parent = ((await act(olga, { action: "chat.send", channelId: g.id, text: "Frage" })) as { message: { id: string } }).message;
-  const reply = ((await act(ed, { action: "chat.send", channelId: g.id, text: "Antwort", threadId: parent.id })) as { message: { id: string } }).message;
+  const parent = sentMessage.parse(await act(olga, { action: "chat.send", channelId: g.id, text: "Frage" })).message;
+  const reply = sentMessage.parse(await act(ed, { action: "chat.send", channelId: g.id, text: "Antwort", threadId: parent.id })).message;
   const events = await heard(async () => {
     await act(ed, { action: "chat.typing", channelId: g.id, threadId: parent.id, on: true });
   });
@@ -180,7 +189,7 @@ test("threads: only a top-level message of the conversation", async () => {
 
 test("encrypted spaces: the same ids, never any text", async () => {
   typing.resetTyping();
-  const vault = (await act(olga, { action: "space.create", workspaceId: wid, name: "Tresor" })) as { id: string };
+  const vault = createdResult(await act(olga, { action: "space.create", workspaceId: wid, name: "Tresor" }));
   await run("UPDATE spaces SET encrypted=1 WHERE id=?", vault.id);
   const g = await general(olga, vault.id);
   assert.equal(g.encrypted, true);

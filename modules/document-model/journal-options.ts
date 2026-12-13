@@ -97,9 +97,10 @@ export async function journalSettings(journalId: string) {
     options,
   };
 }
-export async function setJournalOptions(journal: Page, input: unknown) {
+export async function setJournalOptions(journal: Page, input: Parameters<typeof journalOptionsSchema.parse>[0]) {
   await ensureSettings(journal.id);
-  const options = journalOptionsSchema.parse({ ...(await journalSettings(journal.id)).options, ...(input as object) });
+  const changes = z.util.isObject(input) ? input : {};
+  const options = journalOptionsSchema.parse({ ...(await journalSettings(journal.id)).options, ...changes });
   await orm.update(journalSettingsTable).set({ options: JSON.stringify(options) }).where(eq(journalSettingsTable.page_id, journal.id));
 }
 export async function ensureSettings(journalId: string) {
@@ -133,10 +134,12 @@ export async function journalDayTitleFormats(workspaceId: string) {
   for (const row of await journalOptionRows(workspaceId)) {
     // Only these two fields: another option a different version stored
     // does not drop the journal's day title.
-    let raw: unknown = {};
+    let raw: z.JSONType;
     try {
       raw = JSON.parse(row.options || "{}");
-    } catch {}
+    } catch {
+      continue;
+    }
     const options = journalOptionsSchema.pick({ dayTitleFormat: true, dayTitleCustom: true }).safeParse(raw);
     if (!options.success) continue;
     if (options.data.dayTitleFormat !== "long") formats[row.page_id] = options.data.dayTitleFormat;

@@ -2,7 +2,8 @@
 // The dialogs of the editor: activating (check and summary, §9.1/§10.2),
 // starting a test or dry run with its data (§10.3), connecting a node by
 // keyboard ("C") and appending one ("A", "+" on a connection).
-import { useEffect, useId, useMemo, useState } from "react";
+import { useId, useMemo, useState } from "react";
+import { usePanelQuery } from "@/modules/ui/ui/query-boundary";
 import { Lightning, Warning, WarningCircle } from "@phosphor-icons/react";
 import { useLocale } from "@/modules/i18n/ui/i18n";
 import { Modal, api } from "@/modules/ui/ui/ui";
@@ -15,6 +16,9 @@ import { Palette } from "./palette";
 import { PageSelect } from "./config-form";
 import { inlineNodes } from "./node-card";
 import type { DatabaseInfo } from "./use-databases";
+import { z } from "zod";
+import { isConfigText } from "@/modules/workflows/node-schema";
+import type { WorkflowErrorHandler } from "./workflow-error-handler";
 import { cn } from "@/modules/ui/cn";
 import { CHECK, DIALOG, FIELD, FIELD_LABEL, INLINE_BADGE, ISSUE, ISSUE_ERROR, ISSUES, NOTE_BOX, WARNING_BOX } from "./styles";
 
@@ -72,42 +76,32 @@ export function ActivateDialog({
   onClose: () => void;
   onDone: () => void;
   onPick: (nodeId: string) => void;
-  onError: (e: unknown, retry?: () => void) => void;
+  onError: WorkflowErrorHandler;
 }) {
   const t = useStableT();
   const locale = useLocale();
   const noteId = useId();
-  const [issues, setIssues] = useState<Issue[] | null>(null);
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
-  // A failed check (#209) does not leave the dialog at "Checking …": the
-  // message offers to try again, which runs the check once more (`attempt`).
-  const [failed, setFailed] = useState(false);
-  const [attempt, setAttempt] = useState(0);
-  useEffect(() => {
-    if (open) setNote("");
-  }, [open, pageId]);
-  useEffect(() => {
-    if (!open) return;
-    setIssues(null);
-    setFailed(false);
-    let live = true;
-    void (async () => {
-      try {
-        await flush();
-        const r = await api<{ issues: Issue[] }>("/api/command", { action: "workflow.validate", pageId });
-        if (live) setIssues(r.issues);
-      } catch (e) {
-        if (!live) return;
-        setFailed(true);
-        onError(e, () => setAttempt((n) => n + 1));
-      }
-    })();
-    return () => {
-      live = false;
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, pageId, attempt]);
+  const draft = useMemo(() => open ? JSON.stringify(graph) : null, [open, graph]);
+  const [check, setCheck] = useState({ pageId, draft, attempt: 0 });
+  const [rejection, setRejection] = useState<{ attempt: number; issues: Issue[] } | null>(null);
+  if (check.pageId !== pageId || check.draft !== draft) {
+    if (!open || check.pageId !== pageId) setNote("");
+    setCheck({ pageId, draft, attempt: check.attempt + 1 });
+  }
+  const validation = usePanelQuery(["workflow.validate", pageId, noteId, check.attempt], async (signal) => {
+    try {
+      await flush();
+      signal.throwIfAborted();
+      const result = await api<{ issues: Issue[] }>("/api/command", { action: "workflow.validate", pageId }, {}, signal);
+      return result.issues;
+    } catch (error) {
+      if (!signal.aborted) onError(error, () => setCheck((current) => current === check ? { ...current, attempt: current.attempt + 1 } : current));
+      throw error;
+    }
+  }, open);
+  const issues = rejection?.attempt === check.attempt ? rejection.issues : validation.data ?? null;
   const ctx = useMemo(() => displayContext(graph, locale, ws), [graph, locale, ws]);
   const labels = new Map(graph.nodes.map((n) => [n.id, n.label]));
   const triggers = graph.nodes.filter((n) => isTrigger(n.type) && !n.disabled);
@@ -117,7 +111,7 @@ export function ActivateDialog({
   return (
     <Modal sheet open={open} onClose={onClose} title={t("Workflow aktivieren", "Activate the workflow")} wide>
       <div className={DIALOG}>
-        {issues === null && failed ? null : issues === null ? (
+        {issues === null && validation.isError ? null : issues === null ? (
           <p className="muted" role="status">
             {t("Wird geprüft …", "Checking …")}
           </p>
@@ -206,7 +200,7 @@ export function ActivateDialog({
               try {
                 const r = await api<{ ok: boolean; issues: Issue[] }>("/api/command", { action: "workflow.activate", pageId, note });
                 if (r.ok) onDone();
-                else setIssues(r.issues);
+                else setRejection({ attempt: check.attempt, issues: r.issues });
               } catch (e) {
                 onError(e);
               } finally {
@@ -222,19 +216,16 @@ export function ActivateDialog({
   );
 }
 
-type Source = "sample" | "last" | "page" | "record" | "custom";
-export function TestDialog({
-  open,
-  mode,
-  pageId,
-  graph,
-  ws,
-  databases,
-  flush,
-  onClose,
-  onStarted,
-  onError,
-}: {
+const sourceSchema = z.enum(["sample", "last", "page", "record", "custom"]);
+type Source = z.infer<typeof sourceSchema>;
+const manualInputs = z.array(z.object({ name: z.string(), type: z.string().optional(), required: z.boolean().optional() }));
+type TestData =
+  | { kind: Source }
+  | { kind: "page"; pageId: string }
+  | { kind: "record"; rowId: string }
+  | { kind: "custom"; output: Record<string, z.core.util.JSONType> };
+
+type TestDialogProps = {
   open: boolean;
   mode: "test" | "dry";
   pageId: string;
@@ -244,40 +235,51 @@ export function TestDialog({
   flush: () => Promise<void>;
   onClose: () => void;
   onStarted: (runId: string) => void;
-  onError: (e: unknown) => void;
-}) {
+  onError: WorkflowErrorHandler;
+};
+
+export function TestDialog(props: TestDialogProps) {
+  return <TestRunForm key={props.pageId} {...props} />;
+}
+
+function TestRunForm({ open, mode, pageId, graph, ws, databases, flush, onClose, onStarted, onError }: TestDialogProps) {
   const t = useStableT();
   const ids = { trigger: useId(), source: useId(), target: useId(), json: useId() };
   const triggers = graph.nodes.filter((n) => isTrigger(n.type));
   const [nodeId, setNodeId] = useState("");
   const [source, setSource] = useState<Source>("sample");
-  const [target, setTarget] = useState("");
   const [json, setJson] = useState("{}");
   // Own values in the trigger's own form (§10.3): its inputs, a mail, a webhook body.
   const [form, setForm] = useState<Record<string, string>>({});
   const [assume, setAssume] = useState<"approved" | "rejected">("approved");
-  const [issues, setIssues] = useState<Issue[]>([]);
   const [busy, setBusy] = useState(false);
   const trigger = triggers.find((n) => n.id === nodeId) || triggers[0];
-  const db = trigger && typeof trigger.config.database === "string" ? trigger.config.database : "";
+  const db = trigger && isConfigText(trigger.config.database) ? trigger.config.database : "";
   const recordTrigger = !!db;
   const pageTrigger = !!trigger && /^trigger\.(page|comment|mention)/.test(trigger.type);
-  useEffect(() => {
-    if (!open) return;
-    setIssues([]);
-    setTarget("");
-  }, [open, source]);
+  const triggerId = trigger?.id;
+  const [selection, setSelection] = useState({ open, source, triggerId, db, target: "", issues: new Array<Issue>() });
+  const { target, issues } = selection;
+  const setTarget = (value: string) => setSelection({ ...selection, target: value, issues: [] });
+  const setIssues = (next: Issue[]) => setSelection((current) => current === selection ? { ...current, issues: next } : current);
+  const missingTarget = target && (source === "record"
+    ? !databases.get(db)?.rows.some((row) => row.id === target)
+    : !ws.pages.some((page) => page.id === target && page.kind !== "workflow"));
+  if (selection.open !== open || selection.source !== source || selection.triggerId !== triggerId || selection.db !== db || missingTarget) {
+    setSelection({ open, source, triggerId, db, target: "", issues: [] });
+  }
+  if ((source === "record" && !recordTrigger) || (source === "page" && !pageTrigger)) setSource("sample");
   const labels = new Map(graph.nodes.map((n) => [n.id, n.label]));
   const start = async () => {
-    let data: Record<string, unknown> = { kind: source };
+    let data: TestData = { kind: source };
     if (source === "page") data = { kind: "page", pageId: target };
     if (source === "record") data = { kind: "record", rowId: target };
     if (source === "custom") {
       const type = trigger?.type;
       try {
         if (type === "trigger.manual") {
-          const inputs: Record<string, unknown> = {};
-          for (const f of (trigger!.config.inputs as { name: string; type: string }[]) || []) {
+          const inputs: Record<string, string | number | boolean> = {};
+          for (const f of manualInputs.parse(trigger.config.inputs ?? [])) {
             const v = form[`input:${f.name}`] ?? "";
             if (v === "") continue;
             inputs[f.name] = f.type === "number" ? Number(v) : f.type === "boolean" ? v === "true" : v;
@@ -337,7 +339,7 @@ export function TestDialog({
               <label className={FIELD_LABEL} htmlFor={ids.source}>
                 {t("Daten des Auslösers", "Data of the trigger")}
               </label>
-              <Select id={ids.source} value={source} onChange={(e) => setSource(e.target.value as Source)}>
+              <Select key={triggerId} id={ids.source} value={source} onChange={(e) => setSource(sourceSchema.parse(e.target.value))}>
                 <option value="sample">{t("Beispiel", "Example")}</option>
                 <option value="last">{t("Letztes echtes Ereignis", "Last real event")}</option>
                 {pageTrigger && <option value="page">{t("Seite wählen …", "Choose a page …")}</option>}
@@ -350,7 +352,7 @@ export function TestDialog({
                 <label className={FIELD_LABEL} htmlFor={ids.target}>
                   {t("Seite", "Page")}
                 </label>
-                <PageSelect id={ids.target} value={target} ws={ws} disabled={false} onChange={setTarget} t={t} />
+                <PageSelect key={triggerId} id={ids.target} value={target} ws={ws} disabled={false} onChange={setTarget} t={t} />
               </div>
             )}
             {source === "record" && (
@@ -358,7 +360,7 @@ export function TestDialog({
                 <label className={FIELD_LABEL} htmlFor={ids.target}>
                   {t("Eintrag", "Record||database noun")}
                 </label>
-                <Select id={ids.target} value={target} onChange={(e) => setTarget(e.target.value)}>
+                <Select key={JSON.stringify([triggerId, db])} id={ids.target} value={target} onChange={(e) => setTarget(e.target.value)}>
                   <option value="">{t("Eintrag wählen …", "Choose a record …")}</option>
                   {(databases.get(db)?.rows || []).map((r) => <option key={r.id} value={r.id}>{r.title || t("Ohne Titel", "Untitled")}</option>)}
                 </Select>
@@ -370,7 +372,7 @@ export function TestDialog({
                 <label className={FIELD_LABEL} htmlFor={`${ids.source}-assume`}>
                   {t("Freigaben im Probelauf", "Approvals in the dry run")}
                 </label>
-                <Select id={`${ids.source}-assume`} value={assume} onChange={(e) => setAssume(e.target.value as "approved" | "rejected")}>
+                <Select id={`${ids.source}-assume`} value={assume} onChange={(e) => setAssume(e.target.value === "rejected" ? "rejected" : "approved")}>
                   <option value="approved">{t("Als genehmigt annehmen", "Assume approved")}</option>
                   <option value="rejected">{t("Als abgelehnt annehmen", "Assume rejected")}</option>
                 </Select>
@@ -397,18 +399,20 @@ export function ConnectDialog({ graph, nodeId, onConnect, onRemove, onClose }: {
   const ids = { port: useId(), to: useId() };
   const node = graph.nodes.find((n) => n.id === nodeId);
   const ports = node ? nodePorts(node) : [];
-  const [port, setPort] = useState(ports[0] || "out");
-  const [to, setTo] = useState("");
-  useEffect(() => {
-    setPort(ports[0] || "out");
-    setTo("");
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [nodeId]);
+  const first = ports[0] || "out";
+  const [connection, setConnection] = useState({ nodeId: node?.id, port: first, to: "" });
+  const { port, to } = connection;
   const labels = new Map(graph.nodes.map((n) => [n.id, n.label]));
   const targets = graph.nodes.filter((n) => n.id !== nodeId && !isTrigger(n.type) && !outgoing(graph, nodeId || "", port).some((e) => e.to.node === n.id));
+  if (connection.nodeId !== node?.id || (port !== first && !ports.includes(port))) {
+    setConnection({ nodeId: node?.id, port: first, to: "" });
+  } else if (to && !targets.some((n) => n.id === to)) {
+    setConnection({ ...connection, to: "" });
+  }
+  const setTo = (id: string) => setConnection({ ...connection, to: id });
   return (
     <Modal sheet open={!!node} onClose={onClose} title={t(`„${node?.label || ""}“ verbinden`, `Connect “${node?.label || ""}”`)}>
-      <div className={DIALOG}>
+      <div key={nodeId} className={DIALOG}>
         {node && outgoing(graph, node.id).length > 0 && (
           <ul className={SUMMARY}>
             {outgoing(graph, node.id).map((e) => (
@@ -426,7 +430,7 @@ export function ConnectDialog({ graph, nodeId, onConnect, onRemove, onClose }: {
             <label className={FIELD_LABEL} htmlFor={ids.port}>
               {t("Ausgang", "Output")}
             </label>
-            <Select id={ids.port} value={port} onChange={(e) => setPort(e.target.value)}>
+            <Select id={ids.port} value={port} onChange={(e) => setConnection({ ...connection, port: e.target.value })}>
               {ports.map((p) => <option key={p} value={p}>{portLabel(p, t, node)}</option>)}
             </Select>
           </div>
@@ -435,7 +439,7 @@ export function ConnectDialog({ graph, nodeId, onConnect, onRemove, onClose }: {
           <label className={FIELD_LABEL} htmlFor={ids.to}>
             {t("Verbinden mit", "Connect to")}
           </label>
-          <Select id={ids.to} value={to} onChange={(e) => setTo(e.target.value)}>
+          <Select key={port} id={ids.to} value={to} onChange={(e) => setTo(e.target.value)}>
             <option value="">{t("Knoten wählen …", "Choose a node …")}</option>
             {targets.map((n) => <option key={n.id} value={n.id}>{n.label}</option>)}
           </Select>
@@ -479,7 +483,7 @@ function CustomValues({ trigger, form, setForm, json, setJson, jsonId, t }: { tr
     </div>
   );
   if (trigger.type === "trigger.manual") {
-    const inputs = (trigger.config.inputs as { name: string; type: string; required?: boolean }[]) || [];
+    const inputs = manualInputs.safeParse(trigger.config.inputs).data ?? [];
     if (!inputs.length) return <p className="muted">{t("Dieser Auslöser hat keine Eingabefelder.", "This trigger has no input fields.")}</p>;
     return <>{inputs.map((f) => field(`input:${f.name}`, `${f.name}${f.required ? " *" : ""}`, f.type === "number" ? "number" : f.type === "date" ? "date" : "text"))}</>;
   }
@@ -598,24 +602,21 @@ export function SettingsDialog({ open, graph, editable, onChange, onClose }: { o
 }
 
 // Pausing (§8.11, open question 8): open runs are held – or cancelled.
-export function PauseDialog({ open, pageId, onClose, onDone, onError }: { open: boolean; pageId: string; onClose: () => void; onDone: () => void; onError: (e: unknown) => void }) {
+export function PauseDialog({ open, pageId, onClose, onDone, onError }: { open: boolean; pageId: string; onClose: () => void; onDone: () => void; onError: WorkflowErrorHandler }) {
   const t = useStableT();
   const [cancel, setCancel] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [openRuns, setOpenRuns] = useState<number | null>(null);
-  useEffect(() => {
-    if (!open) return;
-    setCancel(false);
-    setOpenRuns(null);
-    void api<{ runs: unknown[] }>(`/api/workflows/${pageId}/runs?status=open&mode=live&limit=200`)
-      .then((r) => setOpenRuns(r.runs.length))
-      .catch(() => setOpenRuns(0));
-  }, [open, pageId]);
+  const runs = usePanelQuery(["workflow.openRuns", pageId, open], async (signal) => {
+    const result = await api<{ runs: { id: string }[] }>(`/api/workflows/${pageId}/runs?status=open&mode=live&limit=200`, undefined, {}, signal);
+    return result.runs.length;
+  }, open);
+  const openRuns = runs.isSuccess && !runs.isFetching ? runs.data : 0;
+  if (cancel && (!open || !openRuns)) setCancel(false);
   return (
     <Modal sheet open={open} onClose={onClose} title={t("Workflow pausieren", "Pause the workflow")}>
       <div className={DIALOG}>
         <p>{t("Pausiert startet der Workflow keine neuen Läufe; Ereignisse in der Zwischenzeit werden nicht nachgeholt.", "While paused the workflow starts no new runs; events in the meantime are not made up for.")}</p>
-        {openRuns !== null && openRuns > 0 && (
+        {openRuns > 0 && (
           <>
             <p>{openRuns === 1 ? t("1 Lauf ist noch offen. Er wird angehalten und läuft nach dem Aktivieren weiter.", "1 run is still open. It is held and goes on after activating.") : t(`${openRuns} Läufe sind noch offen. Sie werden angehalten und laufen nach dem Aktivieren weiter.`, `${openRuns} runs are still open. They are held and go on after activating.`)}</p>
             <label className={CHECK}>

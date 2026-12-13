@@ -9,6 +9,9 @@ import { existsSync, mkdtempSync, readFileSync } from "node:fs";
 import { createServer, type Socket } from "node:net";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import { tcpAddress } from "./helpers/tcp-address";
+import { tokenResult } from "./helpers/token-result";
+import { createdResult } from "./helpers/created-result";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-inbound-mail-"));
 process.env.APP_URL = "https://flowplan.example.test";
@@ -53,8 +56,8 @@ await run(
   db,
 );
 
-const save = async (input: Record<string, unknown>, user = ana) =>
-  (await command(user, { action: "inbound.save", workspaceId: wid, ...input })) as { id: string };
+const save = async (input: { pageId: string; senders: string[]; id?: string; label?: string; secret?: string }, user = ana) =>
+  await command(user, { action: "inbound.save", workspaceId: wid, ...input });
 const tokenOf = async (addressId: string) => (await one<{ token: string }>("SELECT token FROM inbound_addresses WHERE id=?", addressId))!.token;
 const mail = (over: Partial<import("../modules/capture/inbound-payload").InboundMail> = {}) => ({
   from: "ada@example.org",
@@ -78,7 +81,7 @@ test("owners create addresses with a 32-character token, allowed senders and a p
   await assert.rejects(async () => await save({ pageId: inboxPage, senders: ["not an address"] }), /Ungültiger Absender/);
   const board = await createPage(wid, space, ana.id, "Tafel", "whiteboard");
   await assert.rejects(async () => await save({ pageId: board, senders: ["example.org"] }), /nur unter einer Seite oder in einer Datenbank/);
-  const { id: addressId } = await save({ pageId: inboxPage, label: "Team", senders: ["@Example.org", "boss@partner.test"] });
+  const { id: addressId } = createdResult(await save({ pageId: inboxPage, label: "Team", senders: ["@Example.org", "boss@partner.test"] }));
   const token = await tokenOf(addressId);
   assert.match(token, /^[a-z2-7]{32}$/);
   const listed = (await inbound.listInboundAddresses(ana, wid)).addresses.find((a) => a.id === addressId)!;
@@ -96,7 +99,7 @@ test("sender rules: addresses and domains on the list get in, everyone else is l
   assert.equal(inbound.senderAllowed(["example.org"], "ada@sub.example.org"), false);
   assert.equal(inbound.senderAllowed(["boss@partner.test"], "boss@partner.test"), true);
   assert.equal(inbound.senderAllowed(["boss@partner.test"], "other@partner.test"), false);
-  const { id: addressId } = await save({ pageId: inboxPage, senders: ["example.org"] });
+  const { id: addressId } = createdResult(await save({ pageId: inboxPage, senders: ["example.org"] }));
   const pages = Number((await one<{ n: number }>("SELECT COUNT(*) n FROM pages WHERE parent_id=?", inboxPage))!.n);
   const result = await inbound.receiveInboundMail(await tokenOf(addressId), mail({ from: "spam@elsewhere.test" }));
   assert.deepEqual(result, { status: "rejected", reason: "sender" });
@@ -106,7 +109,7 @@ test("sender rules: addresses and domains on the list get in, everyone else is l
 });
 
 test("a page target: a new page per mail, cleaned HTML, inline images and attachments as files", async () => {
-  const { id: addressId } = await save({ pageId: inboxPage, senders: ["example.org"] });
+  const { id: addressId } = createdResult(await save({ pageId: inboxPage, senders: ["example.org"] }));
   const token = await tokenOf(addressId);
   const result = await inbound.receiveInboundMail(
     token,
@@ -163,7 +166,7 @@ test("a page target: a new page per mail, cleaned HTML, inline images and attach
 });
 
 test("a database target: subject, sender e-mail, date as created, attachments in the files property", async () => {
-  const { id: addressId } = await save({ pageId: db, senders: ["example.org"] });
+  const { id: addressId } = createdResult(await save({ pageId: db, senders: ["example.org"] }));
   const result = await inbound.receiveInboundMail(
     await tokenOf(addressId),
     mail({
@@ -192,7 +195,7 @@ test("a database target: subject, sender e-mail, date as created, attachments in
 });
 
 test("attachments: size limits, the daily budget per address and the workspace quota", async () => {
-  const { id: addressId } = await save({ pageId: inboxPage, senders: ["example.org"] });
+  const { id: addressId } = createdResult(await save({ pageId: inboxPage, senders: ["example.org"] }));
   const token = await tokenOf(addressId);
   const big = Buffer.alloc(inbound.INBOUND_FILE_BYTES + 1, 1);
   const result = await inbound.receiveInboundMail(
@@ -237,7 +240,7 @@ test("attachments: size limits, the daily budget per address and the workspace q
 });
 
 test("each address takes 60 mails per hour; refused senders count too", async () => {
-  const { id: addressId } = await save({ pageId: inboxPage, senders: ["example.org"] });
+  const { id: addressId } = createdResult(await save({ pageId: inboxPage, senders: ["example.org"] }));
   const token = await tokenOf(addressId);
   const now = Date.now();
   for (let i = 0; i < inbound.INBOUND_MAILS_PER_HOUR; i++) await inbound.receiveInboundMail(token, mail({ from: "x@spam.test" }), now + i);
@@ -247,12 +250,12 @@ test("each address takes 60 mails per hour; refused senders count too", async ()
 });
 
 test("rotating the token ends the old address at once; deleting removes it", async () => {
-  const { id: addressId } = await save({ pageId: inboxPage, senders: ["example.org"] });
+  const { id: addressId } = createdResult(await save({ pageId: inboxPage, senders: ["example.org"] }));
   const old = await tokenOf(addressId);
   const message = mail();
   assert.equal((await inbound.receiveInboundMail(old, message)).status, "stored");
   await assert.rejects(async () => await command(ben, { action: "inbound.rotate", workspaceId: wid, id: addressId }), /Nur Eigentümer/);
-  const { token } = (await command(ana, { action: "inbound.rotate", workspaceId: wid, id: addressId })) as { token: string };
+  const { token } = tokenResult(await command(ana, { action: "inbound.rotate", workspaceId: wid, id: addressId }));
   assert.notEqual(token, old);
   await assert.rejects(async () => await inbound.receiveInboundMail(old, mail()), (e: any) => e.status === 404);
   // Deduplication belongs to the address, not the token.
@@ -263,7 +266,7 @@ test("rotating the token ends the old address at once; deleting removes it", asy
 });
 
 test("the address stops when its creator loses access to the target", async () => {
-  const { id: addressId } = await save({ pageId: db, senders: ["example.org"] });
+  const { id: addressId } = createdResult(await save({ pageId: db, senders: ["example.org"] }));
   await run("UPDATE pages SET locked=1 WHERE id=?", db);
   try {
     await assert.rejects(async () => await inbound.receiveInboundMail(await tokenOf(addressId), mail()), (e: any) => e.status === 409);
@@ -386,7 +389,7 @@ test("webhook adapters: generic JSON, Postmark, Mailgun, SendGrid, raw MIME and 
 });
 
 test("POST /api/inbound-mail/<token>: stores, checks the signing key, refuses unknown tokens", async () => {
-  const { id: addressId } = await save({ pageId: inboxPage, senders: ["example.org"], secret: "s3cret-key" });
+  const { id: addressId } = createdResult(await save({ pageId: inboxPage, senders: ["example.org"], secret: "s3cret-key" }));
   const token = await tokenOf(addressId);
   assert.equal((await inbound.listInboundAddresses(ana, wid)).addresses.find((a) => a.id === addressId)!.signed, true);
   const body = JSON.stringify({ from: "ada@example.org", subject: "Per Webhook", text: "Hallo", messageId: "wh-1@example.org" });
@@ -412,7 +415,8 @@ test("POST /api/inbound-mail/<token>: stores, checks the signing key, refuses un
   form.set("body-plain", "x");
   form.set("timestamp", ts);
   form.set("token", "tok123");
-  form.set("signature", createHmac("sha256", "s3cret-key").update(ts + "tok123").digest("hex"));
+  const mailgunSignature = createHmac("sha256", "s3cret-key").update(ts + "tok123").digest("hex");
+  form.set("signature", mailgunSignature);
   const encoded = await encode(form);
   const signed = await POST(
     new Request(`https://flowplan.example.test/api/inbound-mail/${token}`, { method: "POST", headers: { "content-type": encoded.type }, body: encoded.body }),
@@ -441,7 +445,7 @@ test("POST /api/inbound-mail/<token>: stores, checks the signing key, refuses un
   assert.equal(retried.status, 200);
   const stored = (await one<{ id: string; secret: string }>("SELECT id,secret FROM inbound_addresses WHERE id=?", addressId))!;
   await assert.rejects(
-    async () => await inbound.verifyInboundSignature(stored, Buffer.from("other"), null, { timestamp: ts, token: "tok123", signature: form.get("signature") as string }),
+    async () => await inbound.verifyInboundSignature(stored, Buffer.from("other"), null, { timestamp: ts, token: "tok123", signature: mailgunSignature }),
     (e: { status?: number }) => e.status === 401,
   );
   assert.equal((await post({}, body, "a".repeat(32))).status, 404);
@@ -471,18 +475,18 @@ async function fakeImap(messages: Map<number, Buffer>) {
         const [tag, ...rest] = line.split(" ");
         const cmd = rest.join(" ");
         commands.push(cmd.split(" ").slice(0, 2).join(" "));
-        if (/^LOGIN/.test(cmd)) socket.write(cmd === 'LOGIN "inbox" "pa\\"ss"' ? `${tag} OK logged in\r\n` : `${tag} NO bad\r\n`);
-        else if (/^SELECT/.test(cmd)) socket.write(`* ${messages.size} EXISTS\r\n${tag} OK [READ-WRITE] selected\r\n`);
-        else if (/^UID SEARCH UNSEEN/.test(cmd)) socket.write(`* SEARCH ${[...messages.keys()].filter((u) => !seen.includes(u)).join(" ")}\r\n${tag} OK done\r\n`);
-        else if (/^UID FETCH/.test(cmd)) {
+        if (cmd.startsWith("LOGIN")) socket.write(cmd === 'LOGIN "inbox" "pa\\"ss"' ? `${tag} OK logged in\r\n` : `${tag} NO bad\r\n`);
+        else if (cmd.startsWith("SELECT")) socket.write(`* ${messages.size} EXISTS\r\n${tag} OK [READ-WRITE] selected\r\n`);
+        else if (cmd.startsWith("UID SEARCH UNSEEN")) socket.write(`* SEARCH ${[...messages.keys()].filter((u) => !seen.includes(u)).join(" ")}\r\n${tag} OK done\r\n`);
+        else if (cmd.startsWith("UID FETCH")) {
           const uid = Number(cmd.split(" ")[2]);
           fetched.push(uid);
           const data = messages.get(uid)!;
           socket.write(Buffer.concat([Buffer.from(`* 1 FETCH (UID ${uid} BODY[] {${data.length}}\r\n`), data, Buffer.from(`)\r\n${tag} OK fetched\r\n`)]));
-        } else if (/^UID STORE/.test(cmd)) {
+        } else if (cmd.startsWith("UID STORE")) {
           seen.push(Number(cmd.split(" ")[2]));
           socket.write(`${tag} OK stored\r\n`);
-        } else if (/^LOGOUT/.test(cmd)) {
+        } else if (cmd.startsWith("LOGOUT")) {
           socket.write(`* BYE\r\n${tag} OK bye\r\n`);
           socket.end();
         } else socket.write(`${tag} BAD unknown\r\n`);
@@ -490,13 +494,13 @@ async function fakeImap(messages: Map<number, Buffer>) {
     });
   });
   await new Promise<void>((r) => server.listen(0, "127.0.0.1", () => r()));
-  const port = (server.address() as { port: number }).port;
+  const port = tcpAddress(server.address()).port;
   const options = { host: "127.0.0.1", port, user: "inbox", password: 'pa"ss', tls: false };
   return { seen, fetched, commands, options, port, close: () => server.close() };
 }
 
 test("the IMAP poller routes inbox+<token> mail, marks it seen and leaves the rest", async () => {
-  const { id: addressId } = await save({ pageId: inboxPage, senders: ["example.com"] });
+  const { id: addressId } = createdResult(await save({ pageId: inboxPage, senders: ["example.com"] }));
   const token = await tokenOf(addressId);
   const messages = new Map<number, Buffer>([
     [7, Buffer.from(fixture("related-inline.eml").toString("latin1").replaceAll("abcdefghijklmnopqrstuvwxyz234567", token), "latin1")],
@@ -525,7 +529,7 @@ test("the IMAP poller routes inbox+<token> mail, marks it seen and leaves the re
 });
 
 test("the IMAP poller does not connect while the instance is read-only for a move", async () => {
-  const { id: addressId } = await save({ pageId: inboxPage, senders: ["example.org"] });
+  const { id: addressId } = createdResult(await save({ pageId: inboxPage, senders: ["example.org"] }));
   const token = await tokenOf(addressId);
   const imap = await fakeImap(new Map([[1, Buffer.from(`From: ada@example.org\r\nTo: inbox+${token}@example.test\r\nSubject: Umzug\r\n\r\nx`)]]));
   const { MOVE_KEY } = await import("../modules/instance/instance-read-only");
@@ -547,8 +551,8 @@ test("the IMAP poller does not connect while the instance is read-only for a mov
 });
 
 test("a full address does not hold up the shared IMAP mailbox; its mail is given up after a day", async () => {
-  const { id: limitedId } = await save({ pageId: inboxPage, senders: ["example.org"] });
-  const { id: otherId } = await save({ pageId: inboxPage, senders: ["example.org"] });
+  const { id: limitedId } = createdResult(await save({ pageId: inboxPage, senders: ["example.org"] }));
+  const { id: otherId } = createdResult(await save({ pageId: inboxPage, senders: ["example.org"] }));
   const limited = await tokenOf(limitedId),
     other = await tokenOf(otherId);
   const start = Date.now();

@@ -4,6 +4,7 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Identity, Page } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-derived-access-"));
 const { one, run, id } = await import("../modules/platform/db");
 const { createWorkspace } = await import("../modules/workspaces/seed");
@@ -17,7 +18,7 @@ const { rowRole } = await import("../modules/record-access/row-access");
 async function account(name: string): Promise<Identity> {
   const uid = id();
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${name}@example.test`);
-  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" } as unknown as Identity;
+  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" };
 }
 const page = async (p: string) => (await one<Page>("SELECT * FROM pages WHERE id=?", p))!;
 const row = async (r: string) =>
@@ -35,14 +36,14 @@ async function setup(tag: string) {
   await run("INSERT INTO members VALUES(?,?,?)", wid, alice.id, "editor");
   await run("INSERT INTO members VALUES(?,?,?)", wid, bob.id, "editor");
   await run("INSERT INTO members VALUES(?,?,?)", wid, carol.id, "viewer");
-  const db = ((await command(owner, {
+  const db = createdResult(await command(owner, {
     action: "page.create",
     workspaceId: wid,
     spaceId: (await bootstrap(owner, wid)).spaces[0].id,
     title: tag,
     kind: "database",
     databaseKind: "empty",
-  })) as { id: string }).id;
+  })).id;
   return { owner, alice, bob, carol, db };
 }
 
@@ -59,11 +60,11 @@ test("a detached occurrence keeps the creator, access and grants of its series (
     ],
     views: (await database(db)).views,
   });
-  const rid = ((await command(alice, {
+  const rid = createdResult(await command(alice, {
     action: "row.create",
     pageId: db,
     cells: { title: "Private series", start: "2026-03-02T09:00", end: "2026-03-02T10:00" },
-  })) as { id: string }).id;
+  })).id;
   await command(alice, { action: "row.recurrence", pageId: db, rowId: rid, version: (await row(rid)).version, recurrence: { freq: "weekly", interval: 1 } });
   await replaceRowDocument(rid, "<p>DUMMY-NOTE</p>", alice.id);
   await command(alice, { action: "row.access", pageId: db, rowId: rid, access: "private", grants: [{ userId: bob.id, role: "editor" }] });
@@ -73,7 +74,7 @@ test("a detached occurrence keeps the creator, access and grants of its series (
     [alice, "2026-03-16", "single"],
     [bob, "2026-03-30", "following"],
   ] as const) {
-    const copy = ((await command(who, {
+    const copy = createdResult(await command(who, {
       action: "row.detachOccurrence",
       pageId: db,
       rowId: rid,
@@ -82,7 +83,7 @@ test("a detached occurrence keeps the creator, access and grants of its series (
       startField: "start",
       endField: "end",
       mode,
-    })) as { id: string }).id;
+    })).id;
     const r = await row(copy);
     assert.equal(r.access, "private");
     assert.equal(r.created_by, alice.id);
@@ -111,11 +112,11 @@ test("the next occurrence of a repeating record keeps its creator and grants (#4
     ],
     views: (await database(db)).views,
   });
-  const rid = ((await command(alice, {
+  const rid = createdResult(await command(alice, {
     action: "row.create",
     pageId: db,
     cells: { title: "Repeating task", status: "Offen", due: "2026-01-31" },
-  })) as { id: string }).id;
+  })).id;
   await command(alice, { action: "row.repeat", pageId: db, rowId: rid, version: (await row(rid)).version, repeat: { freq: "monthly", interval: 1, field: "due" } });
   await command(alice, {
     action: "row.access",
@@ -157,8 +158,8 @@ test("timeline and calendar scheduling respect property write rules (#488)", asy
     { id: "deps", name: "Wartet auf", type: "relation", relationPage: db, access: { write } },
   ];
   await command(owner, { action: "database.update", pageId: db, version: (await database(db)).version, fields: fields("owners"), views: [view] });
-  const a = ((await command(owner, { action: "row.create", pageId: db, cells: { title: "A", start: "2026-11-02", end: "2026-11-03" } })) as { id: string }).id;
-  const b = ((await command(owner, { action: "row.create", pageId: db, cells: { title: "B", start: "2026-11-10", end: "2026-11-11", deps: [] } })) as { id: string }).id;
+  const a = createdResult(await command(owner, { action: "row.create", pageId: db, cells: { title: "A", start: "2026-11-02", end: "2026-11-03" } })).id;
+  const b = createdResult(await command(owner, { action: "row.create", pageId: db, cells: { title: "B", start: "2026-11-10", end: "2026-11-11", deps: [] } })).id;
   const before = { a: (await row(a)).cells, b: (await row(b)).cells };
   const version = async () => (await database(db)).version;
   const attempts = async () => [

@@ -4,10 +4,12 @@
 // counts for a page with the same id (and the reverse).
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { createdResult } from "./helpers/created-result";
+import { rejectionStatus } from "./helpers/rejection";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { Identity } from "../modules/shared/types";
+import type { Identity, Space } from "../modules/shared/types";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-grant-namespace-"));
 const { id, run, one, all, db } = await import("../modules/platform/db");
 const { command, pageData, bootstrap } = await import("../modules/api/api");
@@ -24,13 +26,13 @@ async function user(name: string): Promise<Identity> {
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${name}@example.test`);
   return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" };
 }
-const act = async (who: Identity, input: Record<string, unknown>) => (await command(who, input)) as Record<string, unknown>;
-const status = async (fn: () => Promise<unknown>) => {
+const act = async <Input extends { action: string }>(who: Identity, input: Input) => await command(who, input);
+const status = async <T>(fn: () => Promise<T>) => {
   try {
     await fn();
     return 200;
   } catch (e) {
-    return (e as { status?: number }).status ?? 500;
+    return rejectionStatus(e) ?? 500;
   }
 };
 
@@ -42,9 +44,9 @@ const alex = await user("alex"),
   robin = await user("robin");
 const wsA = await createWorkspace(alex.id, "A");
 await run("INSERT INTO members VALUES(?,?,?)", wsA, sam.id, "viewer");
-const privateSpace = String((await act(alex, { action: "space.create", workspaceId: wsA, name: "Nur Alex", private: true })).id);
-const victim = String((await act(alex, { action: "page.create", workspaceId: wsA, spaceId: privateSpace, title: "DUMMY-SECRET-TITLE" })).id);
-const victimChild = String((await act(alex, { action: "page.create", workspaceId: wsA, spaceId: privateSpace, title: "Darunter", parentId: victim })).id);
+const privateSpace = createdResult(await act(alex, { action: "space.create", workspaceId: wsA, name: "Nur Alex", private: true })).id;
+const victim = createdResult(await act(alex, { action: "page.create", workspaceId: wsA, spaceId: privateSpace, title: "DUMMY-SECRET-TITLE" })).id;
+const victimChild = createdResult(await act(alex, { action: "page.create", workspaceId: wsA, spaceId: privateSpace, title: "Darunter", parentId: victim })).id;
 const wsB = await createWorkspace(robin.id, "B");
 await run("INSERT INTO members VALUES(?,?,?)", wsB, sam.id, "editor");
 const robinKeys = await e2ee.createIdentity("robin dummy passphrase");
@@ -82,10 +84,10 @@ test("an encrypted space cannot take the id of an existing page or space", async
   );
   // A fresh id works as before; Sam becomes a member of that space only.
   const own = id();
-  assert.equal((await act(robin, { action: "space.create", workspaceId: wsB, name: "Eigen", id: own, encrypted: await encryptedFor(own) })).id, own);
+  assert.equal(createdResult(await act(robin, { action: "space.create", workspaceId: wsB, name: "Eigen", id: own, encrypted: await encryptedFor(own) })).id, own);
   await addSam(own);
-  const space = (await one<{ id: string; workspace_id: string }>("SELECT * FROM spaces WHERE id=?", own))!;
-  assert.equal(await spaceRole(sam, space as never), "editor");
+  const space = (await one<Space>("SELECT * FROM spaces WHERE id=?", own))!;
+  assert.equal(await spaceRole(sam, space), "editor");
   assert.deepEqual(
     await one("SELECT resource_kind,workspace_id FROM grants WHERE resource_id=? AND user_id=?", own, sam.id),
     { resource_kind: "space", workspace_id: wsB },
@@ -126,7 +128,7 @@ test("page grants (direct, inherited, by group) and space grants still work", as
   await act(alex, { action: "grant.set", resourceId: victim, userId: lea.id, role: "remove" });
   assert.equal(await status(() => requirePage(lea, victim)), 403);
   // A group grant on the space.
-  const gid = String((await act(alex, { action: "group.create", workspaceId: wsA, name: "Team" })).id);
+  const gid = createdResult(await act(alex, { action: "group.create", workspaceId: wsA, name: "Team" })).id;
   await run("INSERT INTO group_members VALUES(?,?)", gid, lea.id);
   await act(alex, { action: "grant.set", resourceId: privateSpace, groupId: gid, role: "editor" });
   assert.deepEqual(await one("SELECT resource_kind,workspace_id FROM grants WHERE resource_id=? AND group_id=?", privateSpace, gid), { resource_kind: "space", workspace_id: wsA });
@@ -156,9 +158,9 @@ test("existing grants get their kind and workspace in the data step", async () =
   assert.equal(await status(() => requirePage(kim, victim)), 200);
   // An old collision: a space of B with the id of a page of A, its grants
   // without a kind (Sam's from the e2ee path, a group of A's for the page).
-  const collided = String((await act(alex, { action: "page.create", workspaceId: wsA, spaceId: team, title: "Kollidiert" })).id);
+  const collided = createdResult(await act(alex, { action: "page.create", workspaceId: wsA, spaceId: team, title: "Kollidiert" })).id;
   await run("INSERT INTO spaces(id,workspace_id,name,visibility,owner_id) VALUES(?,?,?,?,?)", collided, wsB, "Alt", "private", robin.id);
-  const gid = String((await act(alex, { action: "group.create", workspaceId: wsA, name: "Leser" })).id);
+  const gid = createdResult(await act(alex, { action: "group.create", workspaceId: wsA, name: "Leser" })).id;
   await run("INSERT INTO grants(resource_id,user_id,group_id,role) VALUES(?,?,?,?)", collided, sam.id, "", "editor");
   await run("INSERT INTO grants(resource_id,user_id,group_id,role) VALUES(?,?,?,?)", collided, "", gid, "viewer");
   // A grant written without them on an id that is both stays unbound.
@@ -198,9 +200,10 @@ test("the schema migration adds the columns to an existing database and keeps it
   // Back to the grants table of schema 99.
   const d = db();
   d.exec("DROP TRIGGER grants_resource_kind; DROP INDEX grants_workspace; ALTER TABLE grants DROP COLUMN resource_kind; ALTER TABLE grants DROP COLUMN workspace_id; PRAGMA user_version=99;");
-  (globalThis as { flowplanSchema?: number }).flowplanSchema = undefined;
+  const state: typeof globalThis & { flowplanSchema?: number } = globalThis;
+  state.flowplanSchema = undefined;
   db();
-  const columns = (d.prepare("PRAGMA table_info(grants)").all() as { name: string }[]).map((c) => c.name);
+  const columns = d.prepare("PRAGMA table_info(grants)").all().map((c) => c.name);
   assert.deepEqual(columns, ["resource_id", "user_id", "group_id", "role", "resource_kind", "workspace_id"]);
   await run("DELETE FROM data_migrations WHERE name=?", GRANT_KINDS_STEP);
   await runDataSteps([GRANT_KINDS_STEP]);

@@ -12,6 +12,7 @@ const { all, one, run, id } = await import("../modules/platform/db");
 const { createWorkspace } = await import("../modules/workspaces/seed");
 const { command, bootstrap } = await import("../modules/api/api");
 import type { Identity } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 
 async function user(name: string): Promise<Identity> {
   const uid = id();
@@ -26,7 +27,7 @@ await run("INSERT INTO members VALUES(?,?,?)", wid, editor.id, "editor");
 await run("INSERT INTO members VALUES(?,?,?)", wid, viewer.id, "viewer");
 const space = (await bootstrap(owner, wid)).spaces[0].id;
 const create = async (title: string, parentId?: string) =>
-  ((await command(owner, { action: "page.create", workspaceId: wid, spaceId: space, title, parentId })) as { id: string }).id;
+  createdResult(await command(owner, { action: "page.create", workspaceId: wid, spaceId: space, title, parentId })).id;
 const bulk = async (as: Identity, operation: string, pageIds: string[]) =>
   (await command(as, { action: "pages.bulk", workspaceId: wid, operation, pageIds })) as { count: number; skipped: number };
 const locked = async (pid: string) => (await one<{ locked: number }>("SELECT locked FROM pages WHERE id=?", pid))!.locked;
@@ -64,7 +65,7 @@ test("readers lock nothing; pages of another workspace are refused", async () =>
   assert.equal(await locked(a), 0);
   const other = await createWorkspace(owner.id, "Anderer", true);
   const otherSpace = (await bootstrap(owner, other)).spaces[0].id;
-  const foreign = ((await command(owner, { action: "page.create", workspaceId: other, spaceId: otherSpace, title: "Fremd" })) as { id: string }).id;
+  const foreign = createdResult(await command(owner, { action: "page.create", workspaceId: other, spaceId: otherSpace, title: "Fremd" })).id;
   await assert.rejects(async () => await bulk(owner, "lock", [a, foreign]), /anderen Arbeitsbereich/);
   // All or nothing: the first page is not locked either.
   assert.equal(await locked(a), 0);

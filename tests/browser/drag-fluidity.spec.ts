@@ -22,7 +22,7 @@ async function signIn(page: Page) {
     } catch {}
   });
   const boot = await (await page.request.get("/api/bootstrap")).json();
-  const command = async (data: Record<string, unknown>) => {
+  const command = async <Input extends { action: string }>(data: Input) => {
     const response = await page.request.post("/api/command", { headers: { origin }, data });
     expect(response.ok(), await response.text()).toBe(true);
     return response.json();
@@ -35,9 +35,7 @@ async function signIn(page: Page) {
 // anything (the block drag), long tasks.
 async function instrument(page: Page) {
   await page.evaluate(() => {
-    const w = window as unknown as { __drag: Record<string, number>; __dragOn: boolean };
-    w.__drag = { frames: 0, hits: 0, rowRects: 0, rects: 0, longTasks: 0 };
-    w.__dragOn = false;
+    const w = Object.assign(window, { __drag: { frames: 0, hits: 0, rowRects: 0, rects: 0, longTasks: 0 }, __dragOn: false });
     const tick = () => {
       if (w.__dragOn) w.__drag.frames++;
       requestAnimationFrame(tick);
@@ -52,7 +50,7 @@ async function instrument(page: Page) {
     Element.prototype.getBoundingClientRect = function (this: Element) {
       if (w.__dragOn) {
         w.__drag.rects++;
-        if ((this as HTMLElement).dataset?.rowId) w.__drag.rowRects++;
+        if (this.getAttribute("data-row-id")) w.__drag.rowRects++;
       }
       return rect.call(this);
     };
@@ -72,11 +70,12 @@ async function burst(
   options: { pointerId: number; pointerType: string; from: { x: number; y: number }; to: { x: number; y: number }; frames: number; perFrame: number; target?: string },
 ) {
   return page.evaluate(async ({ pointerId, pointerType, from, to, frames, perFrame, target }) => {
-    const w = window as unknown as { __drag: Record<string, number>; __dragOn: boolean };
+    const w: Window & { __drag?: { frames: number; hits: number; rowRects: number; rects: number; longTasks: number }; __dragOn?: boolean } = window;
     const el = target ? document.querySelector(target) : null;
     const next = () => new Promise((done) => requestAnimationFrame(done));
     await next();
-    for (const key of Object.keys(w.__drag)) w.__drag[key] = 0;
+    if (!w.__drag) throw new Error("Missing drag counters");
+    for (const key of Object.keys(w.__drag)) Object.assign(w.__drag, { [key]: 0 });
     w.__dragOn = true;
     const steps = frames * perFrame;
     let n = 0;
@@ -99,7 +98,7 @@ async function burst(
     }
     await next();
     w.__dragOn = false;
-    return { ...(w.__drag as { frames: number; hits: number; rowRects: number; rects: number; longTasks: number }), events: steps };
+    return { ...w.__drag, events: steps };
   }, options);
 }
 
@@ -168,7 +167,7 @@ test("a record dragged across a 200-row table: once per frame, boxes measured on
   await expect(page.locator(".pointer-drag-preview")).toHaveCount(0);
   // Before row 6.
   const expected = [ids[0], ids[1], ids[3], ids[4], ids[2], ids[5], ids[6]];
-  const shown = () => page.locator(rows).evaluateAll((els) => els.slice(0, 7).map((e) => (e as HTMLElement).dataset.rowId));
+  const shown = () => page.locator(rows).evaluateAll((els) => els.slice(0, 7).map((e) => e.dataset.rowId));
   await expect.poll(shown).toEqual(expected);
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await page.reload();
@@ -203,7 +202,10 @@ test("a block dragged in a long document: one lookup per frame, lands where drop
   await instrument(page);
   // Real input for the press (pointer capture), then bursts of moves to
   // the handle that holds the pointer.
-  await page.evaluate(() => window.addEventListener("pointerdown", (e) => ((window as unknown as { __pid: number }).__pid = e.pointerId), { capture: true, once: true }));
+  await page.evaluate(() => {
+    const w: Window & { __pid?: number } = window;
+    return window.addEventListener("pointerdown", (e) => (w.__pid = e.pointerId), { capture: true, once: true });
+  });
   const cdp = touch ? await page.context().newCDPSession(page) : null;
   if (cdp) {
     await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ ...start, id: 1 }] });
@@ -212,7 +214,11 @@ test("a block dragged in a long document: one lookup per frame, lands where drop
     await page.mouse.move(start.x, start.y);
     await page.mouse.down();
   }
-  const pointerId = await page.evaluate(() => (window as unknown as { __pid: number }).__pid);
+  const pointerId = await page.evaluate(() => {
+    const w: Window & { __pid?: number } = window;
+    if (w.__pid === undefined) throw new Error("Missing __pid");
+    return w.__pid;
+  });
   const marker = await handle.evaluate((el) => {
     el.setAttribute("data-burst-target", "");
     return "[data-burst-target]";

@@ -18,6 +18,11 @@ import {
   keyDay,
   LAST_END,
   MAX_WINDOW_DAYS,
+  milestoneBox,
+  milestoneDay,
+  periodBounds,
+  SCALES,
+  SCALE_DAY_WIDTH,
   readScrollDay,
   scheduleSlot,
   scheduleSpan,
@@ -35,7 +40,6 @@ import {
   zoomToSlider,
 } from "../modules/database-model/timeline-scale";
 import { dateDay, dayKey, timelineSchema } from "../modules/database-model/database-timeline";
-import { milestoneBox, milestoneDay, periodBounds, SCALES, SCALE_DAY_WIDTH } from "../modules/database-model/timeline-scale";
 
 const d = (key: string) => keyDay(key)!;
 
@@ -222,7 +226,13 @@ test("dependency arrows leave and enter the linked ends", () => {
 
 test("the scroll position is remembered per view and survives broken storage", () => {
   const map = new Map<string, string>();
-  const store = { getItem: (k: string) => map.get(k) ?? null, setItem: (k: string, v: string) => void map.set(k, v) };
+  const store = {
+    getItem: (k: string) => map.get(k) ?? null,
+    setItem: (k: string, v: string) => {
+      map.set(k, v);
+      return undefined;
+    },
+  };
   assert.equal(readScrollDay(store, "p:v"), null);
   writeScrollDay(store, "p:v", 20500.123);
   assert.equal(readScrollDay(store, "p:v"), 20500.12);

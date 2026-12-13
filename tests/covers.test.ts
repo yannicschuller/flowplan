@@ -14,6 +14,7 @@ import {
   gallerySchema,
 } from "../modules/database-model/database-gallery";
 import type { Identity, Row, Field } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-covers-"));
 const { id, run, one, all } = await import("../modules/platform/db");
 const { command, bootstrap, pageData, database } = await import("../modules/api/api");
@@ -46,16 +47,16 @@ const owner = await user("owner"),
   wid = await createWorkspace(owner.id, "Covers"),
   boot = await bootstrap(owner, wid);
 await run("INSERT INTO members VALUES(?,?,?)", wid, viewer.id, "viewer");
-const act = async (body: Record<string, unknown>, as = owner): Promise<any> =>
+const act = async <Input extends { action: string }>(body: Input, as = owner): Promise<any> =>
   await command(as, body);
 const create = async (kind = "document") =>
-  (await act({
+  createdResult(await act({
     action: "page.create",
     workspaceId: wid,
     spaceId: boot.spaces[0].id,
     title: "Cover page",
     kind,
-  })).id as string;
+  })).id;
 const png = Buffer.from(
   "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIHWP4z8DwHwAFgAI/ScLbtAAAAABJRU5ErkJggg==",
   "base64",
@@ -302,7 +303,7 @@ test("gallery selects only authorized image files, persists source choices and c
     cells: { title: "Image" },
   })).id;
   await replaceRowDocument(row, `<p><img src="${url}"></p>`, owner.id);
-  const r = (await data(p)).rows[0] as Row;
+  const r: Row = (await data(p)).rows[0];
   assert.equal(galleryImage(r, defaultGallery, d.fields, new Set([url])), url);
   assert.equal(galleryImage(r, defaultGallery, d.fields, new Set()), undefined);
   assert.equal(
@@ -468,7 +469,7 @@ test("page image icons require own raster images and survive copies, publication
   await setIcon(icon);
 
   const copy = (await act({ action: "page.duplicate", pageId: p })).id;
-  const copiedIcon = (await data(copy)).page.icon as string;
+  const copiedIcon: string = (await data(copy)).page.icon;
   assert.match(copiedIcon, /^\/api\/files\//);
   assert.notEqual(copiedIcon, icon);
   assert.equal(
@@ -482,7 +483,7 @@ test("page image icons require own raster images and survive copies, publication
   const archive = await exportArchive(owner, wid),
     destination = await createWorkspace(owner.id, "Icon restore");
   const imported = await importArchive(owner, destination, archive);
-  const restoredIcon = (await data(imported.pageIds[p])).page.icon as string;
+  const restoredIcon: string = (await data(imported.pageIds[p])).page.icon;
   assert.match(restoredIcon, /^\/api\/files\//);
   assert.equal(
     (await one<{ page_id: string }>(
@@ -506,7 +507,7 @@ test("record icons and covers are versioned, use database images and survive dup
   const version = async () =>
     (await one<{ version: number }>("SELECT version FROM rows WHERE id=?", row))!
       .version;
-  const setLook = async (patch: Record<string, unknown>, as = owner) =>
+  const setLook = async (patch: { icon?: string; cover?: string }, as = owner) =>
     await act(
       {
         action: "row.appearance",
@@ -636,7 +637,7 @@ test("files cells hold several own uploads or links and keep them through copies
     pageId: p,
     cells: { title: "Mappe" },
   })).id;
-  const update = async (media: unknown) =>
+  const update = async (media: string | string[]) =>
     await act({
       action: "row.update",
       pageId: p,
@@ -675,7 +676,7 @@ test("files cells hold several own uploads or links and keep them through copies
   );
 
   const copy = (await act({ action: "page.duplicate", pageId: p })).id;
-  const copied = (await data(copy)).rows[0].cells.media as string[];
+  const copied: string[] = (await data(copy)).rows[0].cells.media;
   assert.equal(copied.length, 2);
   for (const url of copied)
     assert.equal(
@@ -698,14 +699,14 @@ test("files cells hold several own uploads or links and keep them through copies
     title: "Aus Vorlage",
     templateId: template,
   })).id;
-  const templated = (await data(fromTemplate)).rows[0].cells.media as string[];
+  const templated: string[] = (await data(fromTemplate)).rows[0].cells.media;
   assert.equal(templated.length, 2);
   assert.ok(templated.every((url) => !url.includes(first.split("/").at(-1)!)));
 
   const archive = await exportArchive(owner, wid),
     destination = await createWorkspace(owner.id, "Medien restore");
   const imported = await importArchive(owner, destination, archive);
-  const restored = (await data(imported.pageIds[p])).rows[0].cells.media as string[];
+  const restored: string[] = (await data(imported.pageIds[p])).rows[0].cells.media;
   assert.equal(restored.length, 2);
   assert.ok(restored.every((url) => url !== first && url !== second));
 });

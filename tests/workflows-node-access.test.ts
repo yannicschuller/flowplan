@@ -2,11 +2,13 @@
 // a dry "update record" shows no private record or hidden field (#502),
 // page nodes refuse a journal behind a PIN for a placeholder id (#503), the
 // immediate part's "field:" recipients follow the runner's read rules (#509).
+import { z } from "zod";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { createdResult } from "./helpers/created-result";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-wf-node-access-"));
 const { run, one, all } = await import("../modules/platform/db");
@@ -18,20 +20,27 @@ const S = await import("./helpers/workflow-setup");
 const { act, owner, editor, node, chain, workflow, runsOf, outputOf, get, fields, makeDatabase, wid, space } = S;
 
 const html = async (p: string) => (await one<{ html: string }>("SELECT html FROM documents WHERE page_id=?", p))?.html || "";
-type Step = { nodeId: string; status: string; output?: Record<string, unknown> | null; error?: string | null };
+function checked<T, S extends z.ZodType>(value: T, schema: S): asserts value is T & z.input<S> {
+  schema.parse(value);
+}
+const runDetail = z.object({
+  status: z.string(),
+  timeline: z.array(z.object({ nodeId: z.string(), status: z.string(), output: z.unknown() })),
+});
 async function stepOf(runId: string, nodeId: string, who = editor) {
-  const d = await get(`workflow-runs/${runId}`, who);
-  return { run: d, step: (d.timeline as Step[]).find((s) => s.nodeId === nodeId) };
+  const d: unknown = await get(`workflow-runs/${runId}`, who);
+  checked(d, runDetail);
+  return { run: d, step: d.timeline.find((s) => s.nodeId === nodeId) };
 }
 
 /* ---------- #502: dry "update record" and the record and field rules ---------- */
 
 test("#502: a dry run shows no private record and no field hidden from the runner", async () => {
-  const dbFields = [...fields, { id: "secret", name: "Secret", type: "text", access: { read: "owners" } }];
-  const dbId = await makeDatabase("Private records", dbFields as never);
-  const priv = (await act({ action: "row.create", pageId: dbId, cells: { title: "PRIVATE-TITLE", body: "PRIVATE-BODY", secret: "PRIVATE-SECRET" } })).id as string;
+  const dbFields: typeof fields = [...fields, { id: "secret", name: "Secret", type: "text", access: { read: "owners" } }];
+  const dbId = await makeDatabase("Private records", dbFields);
+  const priv = createdResult(await act({ action: "row.create", pageId: dbId, cells: { title: "PRIVATE-TITLE", body: "PRIVATE-BODY", secret: "PRIVATE-SECRET" } })).id;
   await act({ action: "row.access", pageId: dbId, rowId: priv, access: "private", grants: [] });
-  const vis = (await act({ action: "row.create", pageId: dbId, cells: { title: "Visible", secret: "FIELD-RULE-VALUE" } })).id as string;
+  const vis = createdResult(await act({ action: "row.create", pageId: dbId, cells: { title: "Visible", secret: "FIELD-RULE-VALUE" } })).id;
   const t = node("trigger.manual", { inputs: [{ name: "rid", type: "text", required: false }] });
   const all3 = node("action.record.update", { record: `{{${t.id}.inputs.rid}}`, values: { status: "Done", body: "z", secret: "z" } });
   const { pageId } = await workflow("Dry update", chain(t, all3), editor, false);
@@ -54,7 +63,9 @@ test("#502: a dry run shows no private record and no field hidden from the runne
   await drainWorkflows();
   const { step } = await stepOf(r.runId, ok.id);
   assert.equal(step?.status, "succeeded");
-  const record = (step!.output as { record: { title: string; fields: Record<string, unknown> } }).record;
+  const output = step.output;
+  checked(output, z.object({ record: z.object({ title: z.string(), fields: z.object({}) }) }));
+  const record = output.record;
   assert.equal(record.title, "Visible");
   assert.equal("secret" in record.fields, false);
   // The private record in a dry run: not found, as in a test run.
@@ -70,7 +81,7 @@ test("#502: a dry run shows no private record and no field hidden from the runne
 
 test("#503: a placeholder page id never reaches a journal behind a PIN, in dry runs neither", async () => {
   const today = new Date().toISOString().slice(0, 10);
-  const jid = (await act({ action: "page.create", workspaceId: wid, spaceId: space, title: "Locked journal", kind: "journal" })).id as string;
+  const jid = createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: space, title: "Locked journal", kind: "journal" })).id;
   const jp = (await one<never>("SELECT * FROM pages WHERE id=?", jid))!;
   const { dayId } = await rollJournal(owner, jp, today, today);
   await run("UPDATE documents SET html=?,state=? WHERE page_id=?", "<p>JOURNAL-TEXT</p>", htmlState("<p>JOURNAL-TEXT</p>"), dayId);
@@ -100,14 +111,14 @@ test("#509: the immediate part takes no recipients from a property hidden from t
     { id: "reviewer", name: "Reviewer", type: "person", access: { read: "owners" } },
     { id: "helper", name: "Helper", type: "person" },
   ];
-  const db = (await act({ action: "page.create", workspaceId: wid, spaceId: space, kind: "database", title: "HR" })).id as string;
+  const db = createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: space, kind: "database", title: "HR" })).id;
   await act({ action: "database.update", pageId: db, version: (await database(db)).version, fields: f, views: (await database(db)).views });
   const trigger = node("trigger.record.changed", { database: db });
   const hidden = node("notify.person", { to: ["field:reviewer"], title: "hidden probe", message: "", link: "none", channels: ["inbox"] });
   const open = node("notify.person", { to: ["field:helper"], title: "open probe", message: "", link: "none", channels: ["inbox"] });
   const { pageId } = await workflow("Inline notify", chain(trigger, hidden, open), editor);
   assert.equal((await one<{ inline: number }>("SELECT inline FROM workflow_triggers WHERE page_id=?", pageId))!.inline, 1);
-  const rid = (await act({ action: "row.create", pageId: db, cells: { title: "Case", status: "Open", reviewer: [owner.id], helper: [owner.id] } })).id as string;
+  const rid = createdResult(await act({ action: "row.create", pageId: db, cells: { title: "Case", status: "Open", reviewer: [owner.id], helper: [owner.id] } })).id;
   const v = (await one<{ version: number }>("SELECT version FROM rows WHERE id=?", rid))!.version;
   await act({ action: "row.update", pageId: db, rowId: rid, version: v, cells: { status: "Done" } });
   await drainWorkflows();

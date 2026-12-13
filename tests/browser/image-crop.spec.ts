@@ -1,4 +1,5 @@
 import { test, expect, type Locator, type Page } from "@playwright/test";
+import { createdResult } from "../helpers/created-result";
 // sharp is loaded inside the tests (playwright.config.ts: CommonJS modules).
 const load = async () => (await import("sharp")).default;
 
@@ -53,11 +54,11 @@ async function setup(page: Page, title: string) {
     headers: { origin },
     data: { action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title: `${title} ${Date.now()}`, kind: "document" },
   });
-  const pageId = (await created.json()).id as string;
+  const pageId = createdResult(await created.json()).id;
   const upload = async (purpose?: string) => {
     const response = await page.request.post("/api/upload", {
       headers: { origin },
-      multipart: { pageId, ...(purpose ? { purpose } : {}), file: { name: "farben.png", mimeType: "image/png", buffer: await quadrants() } },
+      multipart: { pageId, ...(!!purpose && { purpose }), file: { name: "farben.png", mimeType: "image/png", buffer: await quadrants() } },
     });
     expect(response.ok(), await response.text()).toBe(true);
     return (await response.json()).url as string;

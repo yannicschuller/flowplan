@@ -1,5 +1,6 @@
 import { test, expect, type Page, type Route } from "@playwright/test";
 import { randomBytes } from "node:crypto";
+import { createdResult } from "../helpers/created-result";
 
 // Upload progress in documents (#561): a file dropped or pasted into a
 // document shows a placeholder where it will go – its name, a progress bar
@@ -19,7 +20,7 @@ async function openDocument(page: Page, title: string) {
   await page.goto(`/#page=${created.id}`);
   const text = page.locator(".page-content .ProseMirror").first();
   await expect(text).toBeVisible({ timeout: 20_000 });
-  return { id: created.id as string, text };
+  return { id: createdResult(created).id, text };
 }
 
 // Files dropped onto the end of the document, as from the desktop.
@@ -81,7 +82,11 @@ test("a dropped file: placeholder with progress where it goes, the file there wh
   expect(now).toBeLessThan(100);
   await expect(placeholder.locator(".upload-placeholder-status")).toHaveText(/^\d+\s%\s·\s[\d,]+\s(KB|MB)\svon\s3\sMB$/);
   // Not part of the document: the editor's content has no trace of it.
-  const html = () => page.evaluate(() => (document.querySelector(".page-content .ProseMirror") as HTMLElement & { editor?: { getHTML(): string } }).editor?.getHTML() ?? "");
+  const html = () => page.evaluate(() => {
+    const root: (Element & { editor?: { getHTML(): string } }) | null = document.querySelector(".page-content .ProseMirror");
+    if (!root) throw new Error("Missing ProseMirror root");
+    return root.editor?.getHTML() ?? "";
+  });
   expect(await html()).not.toContain("messwerte");
   expect(await html()).not.toContain("upload-placeholder");
 
@@ -132,7 +137,8 @@ test("a pasted image: cancel removes the placeholder without an error, the next 
     for (const scheme of ["light", "dark"] as const) {
       await page.emulateMedia({ colorScheme: scheme });
       await page.evaluate(() => {
-        const el = document.querySelector(".upload-placeholder") as HTMLElement;
+        const el = document.querySelector(".upload-placeholder");
+        if (!el || !("style" in el) || !(el.style instanceof CSSStyleDeclaration)) throw new Error("Missing upload placeholder");
         el.style.setProperty("--upload-share", "0.37");
         el.querySelector(".upload-placeholder-status")!.textContent = "37 % · 17,8 MB von 48 MB";
       });

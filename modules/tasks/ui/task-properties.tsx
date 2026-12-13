@@ -113,7 +113,7 @@ export function TaskPropertyChips({
               <span className="date-cell-text">{valueText(f, v, untitled)}</span>
             </span>
           );
-        return <span className="block max-w-[13.75rem] overflow-hidden text-ellipsis whitespace-nowrap">{valueText(f, v, untitled)}</span>;
+        return <span className="block max-w-55 overflow-hidden text-ellipsis whitespace-nowrap">{valueText(f, v, untitled)}</span>;
     }
   };
   return (

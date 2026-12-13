@@ -9,14 +9,14 @@
 import { useState, type ReactNode } from "react";
 import { CheckCircle, Circle, Info, ShieldCheck, ShieldWarning, WarningCircle } from "@phosphor-icons/react";
 import type { MySecurity, SecurityCheck } from "@/modules/auth/my-security";
-import { securityKinds, type SecurityKind } from "@/modules/i18n/security-kinds";
+import { securityKinds, isSecurityKind } from "@/modules/i18n/security-kinds";
 import { settingsHash } from "@/modules/settings-kit/settings-sections";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { confirmDanger } from "@/modules/ui/ui/confirm-dialog";
 import { useSettingsResource } from "../panel-resource";
 import { SettingGroup } from "@/modules/settings-kit/ui/settings-ui";
 import { EmptyState, ResponsiveTable, StatusBadge } from "@/modules/ui/ui/form-primitives";
-import { useUserSettings } from "../user-context";
+import { settingsHandler, settingsError, useUserSettings, type SettingsCommand } from "../user-context";
 import { AdminLoading } from "../shell";
 import { ago, dateTime } from "../admin/monitoring-format";
 
@@ -32,22 +32,22 @@ export default function SecuritySection() {
   // Closing a link or an access: the existing commands, then a fresh check.
   // An empty question: nothing to confirm (forgetting is undone by allowing
   // again); a destructive one as { text, confirm } (modules/ui/ui/confirm-dialog.tsx).
-  const act = async (body: Record<string, unknown>, question: string | { text: string; confirm: string }) => {
-    if (typeof question === "string" ? question && !confirm(question) : question && !(await confirmDanger(question.text, question.confirm))) return;
+  const act = settingsHandler(async (body: SettingsCommand, question: string | { text: string; confirm: string }) => {
+    if (question instanceof Object) {
+      if (!(await confirmDanger(question.text, question.confirm))) return;
+    } else if (question && !confirm(question)) return;
     setBusy(true);
     try {
       await mutate(body);
       await query.refetch();
-    } catch (e) {
-      onError((e as Error).message);
     } finally {
       setBusy(false);
     }
-  };
+  }, onError);
   if (query.isError) return (
     <p role="alert">
-      {query.error.message}{" "}
-      <button type="button" className="text-button" onClick={() => query.refetch()}>{t("Erneut versuchen", "Try again")}</button>
+      {settingsError(query.error)}{" "}
+      <button type="button" className="text-button" onClick={settingsHandler(() => query.refetch(), onError)}>{t("Erneut versuchen", "Try again")}</button>
     </p>
   );
   if (!data) return <AdminLoading />;
@@ -77,7 +77,7 @@ function HtmlScripts({ data, act, busy }: { data: MySecurity; act: Act; busy: bo
       )}
       actions={
         !!files.length && (
-          <button type="button" className="button" disabled={busy} onClick={() => void act({ action: "profile.htmlScriptsClear" }, t("Für alle diese Dateien wieder fragen?", "Ask again for all of these files?"))}>
+          <button type="button" className="button" disabled={busy} onClick={() => act({ action: "profile.htmlScriptsClear" }, t("Für alle diese Dateien wieder fragen?", "Ask again for all of these files?"))}>
             {t("Alle entfernen", "Remove all")}
           </button>
         )
@@ -95,7 +95,7 @@ function HtmlScripts({ data, act, busy }: { data: MySecurity; act: Act; busy: bo
             key: "action",
             header: "",
             render: (f) => (
-              <button type="button" className="text-button danger" disabled={busy} onClick={() => void act({ action: "profile.htmlScripts", fileId: f.fileId, allow: false }, "")}>
+              <button type="button" className="text-button danger" disabled={busy} onClick={() => act({ action: "profile.htmlScripts", fileId: f.fileId, allow: false }, "")}>
                 {t("Nicht mehr zulassen", "Stop allowing")}
               </button>
             ),
@@ -108,7 +108,8 @@ function HtmlScripts({ data, act, busy }: { data: MySecurity; act: Act; busy: bo
 
 /* ---------- The check ---------- */
 
-function checkText(c: SecurityCheck, t: T): { title: string; text: string; link?: [string, string] } {
+type CheckText = { title: string; text: string; link?: [string, string] };
+function checkText(c: SecurityCheck, t: T): CheckText {
   const n = c.count ?? 0;
   switch (c.id) {
     case "second-factor":
@@ -208,13 +209,13 @@ function Checks({ data }: { data: MySecurity }) {
                 : t(`${todo} Punkte sind noch offen`, `${todo} points are still open`)}
           </strong>
           <span>{t(`${done} von ${scored.length} erledigt`, `${done} of ${scored.length} done`)}</span>
-          <div className="my-security-meter h-fixed-6 mt-fixed-6 rounded-[theme(--spacing-fixed-3)] [background:rgba(0,_0,_0,_0.08)] overflow-hidden max-w-fixed-320" role="progressbar" aria-valuemin={0} aria-valuemax={scored.length} aria-valuenow={done} aria-label={t("Erledigt", "Done")}>
+          <div className="my-security-meter h-fixed-6 mt-fixed-6 rounded-[theme(--spacing-fixed-3)] [background:theme(--color-security-track)] overflow-hidden max-w-fixed-320" role="progressbar" aria-valuemin={0} aria-valuemax={scored.length} aria-valuenow={done} aria-label={t("Erledigt", "Done")}>
             <i style={{ width: `${Math.round(share * 100)}%` }} />
           </div>
         </div>
       </div>
       <SettingGroup id="checks" title={t("Sicherheitscheck", "Security check")} description={t("Zugeschnitten auf dein Konto. Offene Punkte stehen oben.", "Tailored to your account. Open points come first.")}>
-        <ul className="my-security-checks [list-style:none] m-[0] p-[0] [display:grid]">
+        <ul className="my-security-checks [list-style:none] m-[0] p-[0] display-grid">
           {order.map((c) => {
             const text = checkText(c, t);
             return (
@@ -240,11 +241,12 @@ function Checks({ data }: { data: MySecurity }) {
 
 /* ---------- What you shared ---------- */
 
-type Act = (body: Record<string, unknown>, question: string | { text: string; confirm: string }) => Promise<void>;
+type Act = (body: SettingsCommand, question: string | { text: string; confirm: string }) => void;
 
 function Shared({ data, act, busy }: { data: MySecurity; act: Act; busy: boolean }) {
   const t = useT();
-  const roles: Record<string, string> = { editor: t("bearbeiten", "edit"), commenter: t("kommentieren", "comment"), viewer: t("ansehen", "view") };
+  const roles = { editor: t("bearbeiten", "edit"), commenter: t("kommentieren", "comment"), viewer: t("ansehen", "view") };
+  const roleLabel = (role: string) => role === "editor" || role === "commenter" || role === "viewer" ? roles[role] || role : role;
   const page = (id: string, title: string) => <a href={`#page=${id}`}>{title || t("Ohne Titel", "Untitled")}</a>;
   const nothing = !data.links.length && !data.published.length && !data.people.length;
   return (
@@ -264,7 +266,7 @@ function Shared({ data, act, busy }: { data: MySecurity; act: Act; busy: boolean
             columns={[
               { key: "page", header: t("Seite", "Page"), primary: true, render: (l) => page(l.pageId, l.page) },
               { key: "name", header: t("Link", "Link"), render: (l) => l.name + (l.subpages ? t(" · mit Unterseiten", " · with subpages") : "") },
-              { key: "role", header: t("Recht", "Right"), render: (l) => (l.role === "editor" ? <StatusBadge tone="warn">{roles.editor}</StatusBadge> : roles[l.role] || l.role) },
+              { key: "role", header: t("Recht", "Right"), render: (l) => (l.role === "editor" ? <StatusBadge tone="warn">{roles.editor}</StatusBadge> : roleLabel(l.role)) },
               {
                 key: "protection",
                 header: t("Schutz", "Protection"),
@@ -279,7 +281,7 @@ function Shared({ data, act, busy }: { data: MySecurity; act: Act; busy: boolean
                 key: "action",
                 header: "",
                 render: (l) => (
-                  <button type="button" className="text-button danger" disabled={busy} onClick={() => void act(l.rowId ? { action: "record.share.revoke", pageId: l.pageId, rowId: l.rowId, token: l.token } : { action: "share.revoke", pageId: l.pageId, token: l.token }, { text: t(`Den Link „${l.name}“ löschen? Wer ihn hat, kommt nicht mehr hinein.`, `Delete the link “${l.name}”? Whoever has it can no longer get in.`), confirm: t("Löschen", "Delete") })}>
+                  <button type="button" className="text-button danger" disabled={busy} onClick={() => act(l.rowId ? { action: "record.share.revoke", pageId: l.pageId, rowId: l.rowId, token: l.token } : { action: "share.revoke", pageId: l.pageId, token: l.token }, { text: t(`Den Link „${l.name}“ löschen? Wer ihn hat, kommt nicht mehr hinein.`, `Delete the link “${l.name}”? Whoever has it can no longer get in.`), confirm: t("Löschen", "Delete") })}>
                     {t("Löschen", "Delete")}
                   </button>
                 ),
@@ -301,7 +303,7 @@ function Shared({ data, act, busy }: { data: MySecurity; act: Act; busy: boolean
                 key: "action",
                 header: "",
                 render: (p) => (
-                  <button type="button" className="text-button danger" disabled={busy} onClick={() => void act({ action: "page.publish", pageId: p.pageId, enabled: false }, { text: t(`„${p.page}“ nicht mehr veröffentlichen? Die öffentliche Adresse funktioniert dann nicht mehr.`, `Stop publishing “${p.page}”? The public address stops working.`), confirm: t("Nicht mehr veröffentlichen", "Stop publishing") })}>
+                  <button type="button" className="text-button danger" disabled={busy} onClick={() => act({ action: "page.publish", pageId: p.pageId, enabled: false }, { text: t(`„${p.page}“ nicht mehr veröffentlichen? Die öffentliche Adresse funktioniert dann nicht mehr.`, `Stop publishing “${p.page}”? The public address stops working.`), confirm: t("Nicht mehr veröffentlichen", "Stop publishing") })}>
                     {t("Veröffentlichung beenden", "Stop publishing")}
                   </button>
                 ),
@@ -320,7 +322,7 @@ function Shared({ data, act, busy }: { data: MySecurity; act: Act; busy: boolean
             columns={[
               { key: "who", header: t("Person", "Person"), primary: true, render: (p) => <span>{p.name || p.email} {p.guest && <StatusBadge tone="info">{p.pending ? t("eingeladen", "invited") : t("Gast", "Guest")}</StatusBadge>}</span> },
               { key: "page", header: t("Seite", "Page"), render: (p) => page(p.pageId, p.page) },
-              { key: "role", header: t("Recht", "Right"), render: (p) => roles[p.role] || p.role },
+              { key: "role", header: t("Recht", "Right"), render: (p) => roleLabel(p.role) },
               {
                 key: "action",
                 header: "",
@@ -330,7 +332,7 @@ function Shared({ data, act, busy }: { data: MySecurity; act: Act; busy: boolean
                     className="text-button danger"
                     disabled={busy}
                     onClick={() =>
-                      void act(
+                      act(
                         { action: "page.shareUpdate", pageId: p.pageId, role: "remove", ...(p.userId ? { userId: p.userId } : { email: p.email }) },
                         { text: t(`${p.name || p.email} den Zugriff auf „${p.page}“ entziehen?`, `Remove the access of ${p.name || p.email} to “${p.page}”?`), confirm: t("Entfernen", "Remove") },
                       )
@@ -353,7 +355,7 @@ function Shared({ data, act, busy }: { data: MySecurity; act: Act; busy: boolean
 function Activity({ data }: { data: MySecurity }) {
   const t = useT();
   const title = (kind: string) => {
-    const k = securityKinds[kind as SecurityKind];
+    const k = isSecurityKind(kind) ? securityKinds[kind] : undefined;
     return k ? t(k.de, k.en) : kind;
   };
   return (
@@ -406,7 +408,7 @@ function Tips({ data }: { data: MySecurity }) {
   tips.push(t("K-Note fragt nie per E-Mail oder Chat nach deinem Passwort oder Codes. Gib sie nur auf dieser Seite ein.", "K-Note never asks for your password or codes by e-mail or chat. Only enter them on this site."));
   return (
     <SettingGroup id="tips" title={t("Tipps", "Tips")}>
-      <ul className="my-security-tips m-[0] pl-fixed-18 [display:grid] gap-fixed-8 [font-size:var(--text-md)] [line-height:1.5] text-secondary-text">
+      <ul className="my-security-tips m-[0] pl-fixed-18 display-grid gap-fixed-8 [font-size:var(--text-md)] [line-height:1.5] text-secondary-text">
         {tips.map((tip, i) => (
           <li key={i}>{tip}</li>
         ))}

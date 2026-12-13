@@ -8,10 +8,12 @@
 // reason, and the choice stays.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { z } from "zod";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Identity, Page } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-my-task-target-journal-"));
 const { id, run, one } = await import("../modules/platform/db");
@@ -26,7 +28,7 @@ const { myTasks } = await import("../modules/tasks/doc-tasks");
 async function account(name: string): Promise<Identity> {
   const uid = id();
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${name}@test.invalid`);
-  return { id: uid, name, email: `${name}@test.invalid`, groups: [], isAdmin: false, disabled: 0, created_at: "" } as Identity;
+  return { id: uid, name, email: `${name}@test.invalid`, groups: [], isAdmin: false, disabled: 0, created_at: "" };
 }
 const anna = await account("Anna"),
   ben = await account("Ben"),
@@ -35,7 +37,7 @@ const wid = await createWorkspace(anna.id, "Team");
 await run("INSERT INTO members VALUES(?,?,?)", wid, ben.id, "editor");
 await run("INSERT INTO members VALUES(?,?,?)", wid, reader.id, "viewer");
 const team = (await bootstrap(anna, wid)).spaces[0].id;
-const act = async (body: Record<string, unknown>, as = anna): Promise<any> => await command(as, body);
+const act = <Input extends { action: string }>(body: Input, as = anna) => command(as, body);
 const zoneDay = (zone: string) =>
   new Intl.DateTimeFormat("en-CA", { timeZone: zone, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
 const today = zoneDay("UTC");
@@ -44,11 +46,29 @@ const shift = (date: string, days: number) => {
   d.setUTCDate(d.getUTCDate() + days);
   return d.toISOString().slice(0, 10);
 };
-const add = async (text: string, as = anna, extra: Record<string, unknown> = {}) =>
-  await act({ action: "task.add", workspaceId: wid, text, today, locale: "de", zone: "UTC", ...extra }, as);
-const chooseJournal = async (journalId: string, as = anna) => await act({ action: "task.target", workspaceId: wid, journalId }, as);
+function assertReply<S extends z.ZodType>(result: Awaited<ReturnType<typeof command>>, schema: S): asserts result is z.output<S> {
+  schema.parse(result);
+}
+const chosenTarget = z.looseObject({ target: z.looseObject({ kind: z.string() }) });
+const addedTask = z.looseObject({
+  pageId: z.string(),
+  target: z.string(),
+  fallback: z.string().nullable(),
+  created: z.boolean(),
+  task: z.looseObject({ text: z.string(), due: z.string().nullable(), assignee: z.string().nullable() }),
+});
+const add = async (text: string, as = anna, extra: { zone?: string; today?: string } = {}) => {
+  const result = await act({ action: "task.add", workspaceId: wid, text, today, locale: "de", zone: "UTC", ...extra }, as);
+  assertReply(result, addedTask);
+  return result;
+};
+const chooseJournal = async (journalId: string, as = anna) => {
+  const result = await act({ action: "task.target", workspaceId: wid, journalId }, as);
+  assertReply(result, chosenTarget);
+  return result;
+};
 const journal = async (title: string, as = anna, spaceId = team) =>
-  (await act({ action: "page.create", workspaceId: wid, spaceId, title, kind: "journal" }, as)).id as string;
+  createdResult(await act({ action: "page.create", workspaceId: wid, spaceId, title, kind: "journal" }, as)).id;
 const html = async (pageId: string) => String((await one<{ html: string }>("SELECT html FROM documents WHERE page_id=?", pageId))?.html || "");
 const dayOf = async (journalId: string, date: string) =>
   await one<Page>("SELECT * FROM pages WHERE parent_id=? AND journal_date=? AND deleted_at IS NULL", journalId, date);
@@ -156,7 +176,11 @@ test("today's day in the trash: a fresh one", async () => {
 });
 
 test("behind a PIN, read-only, in the trash, encrypted: the own page with the reason; the choice stays", async () => {
-  const problem = async () => ((await myTaskTarget(anna, wid)) as { problem: string | null }).problem;
+  const selectedJournal = async () => {
+    const selected = await myTaskTarget(anna, wid);
+    assert.equal(selected.kind, "journal");
+    return selected;
+  };
   const fallsBack = async (reason: string) => {
     const result = await add(`Rückfall ${reason}`);
     assert.equal(result.target, "page", reason);
@@ -167,12 +191,12 @@ test("behind a PIN, read-only, in the trash, encrypted: the own page with the re
   // A PIN not entered in this session.
   await act({ action: "journal.lock", pageId: diary, pin: "246813" });
   await act({ action: "journal.relock", pageId: diary });
-  assert.equal(await problem(), "locked");
+  assert.equal((await selectedJournal()).problem, "locked");
   await fallsBack("locked");
   assert.ok(!(await taskTargetJournals(anna, wid)).some((j) => j.id === diary), "not offered while locked");
   await assert.rejects(chooseJournal(diary), /gesperrt/);
   await act({ action: "journal.unlock", pageId: diary, pin: "246813" });
-  assert.equal(await problem(), null);
+  assert.equal((await selectedJournal()).problem, null);
   assert.equal((await add("Mit PIN")).target, "journal");
   // Read-only (locked page).
   await run("UPDATE pages SET locked=1 WHERE id=?", diary);
@@ -180,8 +204,8 @@ test("behind a PIN, read-only, in the trash, encrypted: the own page with the re
   await run("UPDATE pages SET locked=0 WHERE id=?", diary);
   // End-to-end encrypted space.
   await run("UPDATE spaces SET encrypted=1 WHERE id=?", team);
-  assert.equal(await problem(), "encrypted");
-  assert.equal((await myTaskTarget(anna, wid) as { title: string }).title, "", "no name from an encrypted space");
+  assert.equal((await selectedJournal()).problem, "encrypted");
+  assert.equal((await selectedJournal()).title, "", "no name from an encrypted space");
   await fallsBack("encrypted");
   await run("UPDATE spaces SET encrypted=0 WHERE id=?", team);
   // In the trash – restored, it is used again.

@@ -17,7 +17,7 @@ async function fixture(page: Page, name: string) {
   const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
   await page.request.post("/api/auth/demo", { headers: { origin } });
   const boot = await (await page.request.get("/api/bootstrap")).json();
-  const command = async (data: Record<string, unknown>) => {
+  const command = async <Input extends { action: string }>(data: Input) => {
     const r = await page.request.post("/api/command", { headers: { origin }, data });
     expect(r.ok(), await r.text()).toBe(true);
     return r.json();
@@ -72,7 +72,7 @@ test("dragging an undated record onto the timeline, drawing and clicking in its 
   await expect(timeline.locator(".timeline-entry")).toHaveCount(5);
   const planBar = line(f.rows.plan.id).locator(".timeline-range");
   await expect(planBar).toBeVisible();
-  const dw = await timeline.locator(".timeline-grid").evaluate((el) => parseFloat((el as HTMLElement).style.getPropertyValue("--timeline-day")));
+  const dw = await timeline.locator(".timeline-grid").evaluate((el) => parseFloat(el.style.getPropertyValue("--timeline-day")));
   expect(dw).toBe(32);
   // The middle of a day's column, from Plan's bar (it starts on `first`).
   const bar = (await planBar.boundingBox())!;

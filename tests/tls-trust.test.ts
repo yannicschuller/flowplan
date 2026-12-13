@@ -13,6 +13,7 @@ import { join } from "node:path";
 import { createServer as netServer, type Socket } from "node:net";
 import { createServer as tlsServer, TLSSocket } from "node:tls";
 import nodemailer from "nodemailer";
+import { tcpAddress } from "./helpers/tcp-address";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-tls-trust-"));
 const { mailConfig, mailStatus, smtpOptions, smtpTlsHint } = await import("../modules/notifications/mail");
@@ -59,7 +60,7 @@ function speak(socket: Socket | TLSSocket, onStartTls?: () => void) {
 }
 async function listen(server: ReturnType<typeof netServer>) {
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
-  return { port: (server.address() as { port: number }).port, close: () => new Promise((r) => server.close(r)) };
+  return { port: tcpAddress(server.address()).port, close: () => new Promise((r) => server.close(r)) };
 }
 const smtps = () =>
   listen(

@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { Extension } from "@tiptap/core";
 import type { Node as PMNode } from "@tiptap/pm/model";
 import { Plugin, PluginKey } from "@tiptap/pm/state";
@@ -31,8 +32,10 @@ export function strongDirection(text: string): BlockDirection | null {
   if (!letter) return null;
   return RTL_LETTER.test(letter[0]) ? "rtl" : "ltr";
 }
-export const textDirection = (value: unknown): BlockDirection | null =>
-  value === "ltr" || value === "rtl" ? value : null;
+const directionAttribute = z.transform((value): BlockDirection | null =>
+  value === "ltr" || value === "rtl" ? value : null,
+);
+export const textDirection = (value: z.input<typeof directionAttribute>) => directionAttribute.parse(value);
 
 declare module "@tiptap/core" {
   interface Commands<ReturnType> {

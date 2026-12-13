@@ -47,9 +47,7 @@ export function appOfflineFetch(
   const lookup = async (kind: "static" | "data", key: string) =>
     kind === "static" ? store.match(key) : (await store.open(DATA_CACHE)).match(key);
   const keep = async (key: string, response: Response) => {
-    try {
-      await (await store.open(DATA_CACHE)).put(key, response);
-    } catch {}
+    await (await store.open(DATA_CACHE)).put(key, response);
   };
 
   const answer: typeof fetch = async (input, init) => {
@@ -67,7 +65,7 @@ export function appOfflineFetch(
     const rows = appRowsKeys(key);
     const stored = async () => {
       for (const lookupKey of rows ? rows.lookups : [key]) {
-        const hit = await lookup(kind, lookupKey).catch(() => undefined);
+        const hit = await lookup(kind, lookupKey).catch(() => false as const);
         if (hit) return hit;
       }
       return undefined;
@@ -79,7 +77,9 @@ export function appOfflineFetch(
     try {
       const response = await original(input, init);
       const keptAs = rows ? rows.keep(response.headers.get("X-Flowplan-Rows")) : key;
-      if (kind === "data" && keptAs && response.ok && response.status === 200) void keep(keptAs, response.clone());
+      if (kind === "data" && keptAs && response.ok && response.status === 200) {
+        keep(keptAs, response.clone()).catch(() => console.warn("Offline copy write failed"));
+      }
       return response;
     } catch (error) {
       // Only a failed network, not a cancelled request.
@@ -98,8 +98,8 @@ export function appOfflineFetch(
     if (!kind || !(await on())) return false;
     tried.add(img);
     const url = new URL(src, origin);
-    const stored = await lookup(kind, url.pathname + url.search).catch(() => undefined);
-    if (!stored?.ok) return false;
+    const stored = await lookup(kind, url.pathname + url.search).catch(() => false as const);
+    if (!stored || !stored.ok) return false;
     img.removeAttribute("srcset");
     img.src = createUrl(await stored.blob());
     return true;
@@ -111,7 +111,7 @@ let installed = false;
 // Once per page, when the app offers its storage. Imported by
 // modules/offline/ui/offline.ts, so it is in place before the workspace loads.
 export function installAppOffline() {
-  if (installed || typeof window === "undefined") return;
+  if (installed || globalThis.window === undefined) return;
   const bridge = appOfflineBridge();
   if (!bridge) return;
   installed = true;
@@ -121,7 +121,7 @@ export function installAppOffline() {
   document.addEventListener(
     "error",
     (event) => {
-      if (event.target instanceof HTMLImageElement) void shim.image(event.target);
+      if (event.target instanceof HTMLImageElement) shim.image(event.target).catch(() => console.warn("Offline image read failed"));
     },
     true,
   );

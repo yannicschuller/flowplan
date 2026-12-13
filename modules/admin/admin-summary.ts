@@ -53,6 +53,7 @@ const realAccounts = () => and(isNull(u.demo_until), notLike(u.subject, "deleted
 // audit.created_at is SQLite's CURRENT_TIMESTAMP: UTC, "YYYY-MM-DD HH:MM:SS".
 const sqliteTime = (ms: number) => new Date(ms).toISOString().replace("T", " ").slice(0, 19);
 
+type AiSummary = { enabled: boolean; provider: string | null; access: "everyone" | "selected" };
 export async function adminSummary(now = Date.now(), update: UpdateStatus | null = null, userId?: string) {
   const settings = await instanceSettings();
   const metrics = await instanceMetrics();
@@ -65,7 +66,7 @@ export async function adminSummary(now = Date.now(), update: UpdateStatus | null
   const lastExport = exports.runs.reduce<(typeof exports.runs)[number] | null>((a, r) => (!a || r.at > a.at ? r : a), null);
   const key = encryptionKeyStatus();
   const ldap = await ldapStatus();
-  let ai = { enabled: false, provider: null as string | null, access: "everyone" as "everyone" | "selected" };
+  let ai: AiSummary = { enabled: false, provider: null, access: "everyone" };
   try {
     const s = await instanceAiSettings();
     ai = { enabled: s.enabled, provider: s.provider?.kind ?? null, access: s.access };

@@ -19,6 +19,7 @@ import { z } from "zod";
 import { parseDocument, DomUtils } from "htmlparser2";
 import { and, asc, count, desc, eq, inArray, lt, sql } from "drizzle-orm";
 import { id, one } from "@/modules/platform/db";
+import type { CommandRunner } from "@/modules/platform/command-runner";
 import { orm } from "@/modules/platform/orm";
 import { databasesTable } from "@/modules/platform/db-schema/databases";
 import { rowsTable } from "@/modules/platform/db-schema/rows";
@@ -30,11 +31,10 @@ import { ct } from "@/modules/platform/content-locale";
 import { pageRole, requireMember, spaceRole } from "@/modules/workspaces/permissions";
 import { lockedPageIds } from "@/modules/page-locks/page-locks";
 import { writable } from "@/modules/record-access/page-writable";
-import { type Space, SORT_LIMITS, captureInbox, itemOf, requireInbox, sortDestinations, type SortFile, type StoredRow } from "@/modules/ai/inbox-sort-read";
+import { type Space, SORT_LIMITS, captureInbox, itemOf, requireInbox, sortDestinations, type SortFile } from "@/modules/ai/inbox-sort-read";
 export { SORT_LIMITS, captureInbox, itemOf, requireInbox, sortDestinations, type SortFile };
 import { hiddenRowIds } from "@/modules/record-access/row-access";
-import { replaceRowDocument } from "@/modules/document-model/row-document";
-import { snapshotRow } from "@/modules/document-model/row-document";
+import { replaceRowDocument, snapshotRow } from "@/modules/document-model/row-document";
 import { titleMode } from "@/modules/database-model/title-input";
 import { markdownToHtml } from "@/modules/import-export/markdown-import";
 import {
@@ -51,8 +51,8 @@ import {
 import type { Field, Identity, Page } from "@/modules/shared/types";
 
 const writes = (role: string | null) => role === "editor" || role === "owner";
-const fieldsOf = async (pageId: string) =>
-  JSON.parse((await orm.select({ fields: databasesTable.fields }).from(databasesTable).where(eq(databasesTable.page_id, pageId)).limit(1))[0]?.fields || "[]") as Field[];
+const fieldsOf = async (pageId: string): Promise<Field[]> =>
+  JSON.parse((await orm.select({ fields: databasesTable.fields }).from(databasesTable).where(eq(databasesTable.page_id, pageId)).limit(1))[0]?.fields || "[]");
 
 // Records the person sees in the inbox: everything but records private to
 // someone else.
@@ -120,7 +120,7 @@ export async function sortRules(userId: string, workspaceId: string): Promise<So
 }
 
 // "inbox.rules": the whole list, in its order.
-export async function saveSortRules(user: Identity, raw: unknown) {
+export async function saveSortRules(user: Identity, raw: Parameters<typeof rulesInput.parse>[0]) {
   const input = rulesInput.parse(raw);
   await requireMember(user, input.workspaceId);
   await orm
@@ -192,12 +192,12 @@ export async function sortQueue(user: Identity, pageId: string) {
   const fields = await fieldsOf(inbox.id);
   const hidden = await hiddenRowIds(user, inbox);
   const rows = (
-    (await orm
+    await orm
       .select({ id: rowsTable.id, cells: rowsTable.cells, version: rowsTable.version, created_at: rowsTable.created_at, content: rowsTable.content })
       .from(rowsTable)
       .where(eq(rowsTable.page_id, inbox.id))
       .orderBy(asc(rowsTable.created_at), asc(rowsTable.position), asc(rowsTable.id))
-      .limit(SORT_LIMITS.items + hidden.size)) as StoredRow[]
+      .limit(SORT_LIMITS.items + hidden.size)
   ).filter((r) => !hidden.has(r.id)).slice(0, SORT_LIMITS.items);
   const destinations = await sortDestinations(user, inbox);
   const valid = new Set(destinations.filter((d) => !d.disabled).map((d) => d.value));
@@ -213,7 +213,7 @@ export async function sortQueue(user: Identity, pageId: string) {
       title: item.title,
       preview: item.text.slice(0, SORT_LIMITS.preview),
       files: item.files,
-      createdAt: row.created_at,
+      createdAt: row.created_at!,
       suggestion: suggestWithoutAi({ rules, history, item: { title: item.title, content: item.text }, valid: isValid }),
     });
   }
@@ -259,18 +259,18 @@ export function rewrittenHtml(markdown: string, oldHtml: string) {
   return html + kept.join("");
 }
 
-type Command = (user: Identity, input: unknown, withinTransaction?: boolean) => Promise<unknown>;
+type SortResult = { kind: "database" | "page"; target: string; pageId: string; rowId?: string };
 
 // "inbox.apply": ✓ in the sort view. Runs inside the command's transaction:
 // a refused move takes the new title and text back with it.
-export async function applySort(user: Identity, raw: unknown, command: Command) {
+export async function applySort(user: Identity, raw: Parameters<typeof applyInput.parse>[0], command: CommandRunner) {
   const input = applyInput.parse(raw);
   const inbox = await requireInbox(user, input.pageId);
-  const [row] = (await orm
+  const [row] = await orm
     .select()
     .from(rowsTable)
     .where(and(eq(rowsTable.id, input.rowId), eq(rowsTable.page_id, inbox.id)))
-    .limit(1)) as (StoredRow & { access: string })[];
+    .limit(1);
   if (!row || (await hiddenRowIds(user, inbox)).has(row.id)) throw new HttpError(404, ct("Eintrag nicht gefunden.", "Record not found."));
   if (input.version !== undefined && input.version !== Number(row.version))
     throw new HttpError(409, ct("Der Eintrag wurde inzwischen geändert. Bitte neu laden.", "The record was changed in the meantime. Please reload."));
@@ -289,15 +289,15 @@ export async function applySort(user: Identity, raw: unknown, command: Command) 
     contentChanged = true;
   }
   const words = itemWords({ title: title || before.title, content: input.content?.trim() || before.text });
-  let result: { kind: "database" | "page"; target: string; pageId: string; rowId?: string };
+  let result: SortResult;
   if (target.kind === "database") {
     await command(user, { action: "rows.transfer", pageId: inbox.id, rowIds: [row.id], targetPageId: target.page.id, mode: "move" }, true);
     result = { kind: "database", target: input.target, pageId: target.page.id, rowId: row.id };
   } else {
     const spaceId = target.kind === "space" ? target.space.id : target.page.space_id;
     const parentId = target.kind === "space" ? null : target.page.id;
-    const moved = (await command(user, { action: "record.toPage", pageId: inbox.id, rowId: row.id, spaceId, parentId }, true)) as { id?: string; pageId?: string };
-    const created = String(moved?.id || moved?.pageId || "");
+    const moved = await command(user, { action: "record.toPage", pageId: inbox.id, rowId: row.id, spaceId, parentId }, true);
+    const created = z.util.isObject(moved) ? String(moved.id || moved.pageId || "") : "";
     result = { kind: "page", target: input.target, pageId: created };
   }
   await rememberSort(user.id, inbox.workspace_id, input.target, words);

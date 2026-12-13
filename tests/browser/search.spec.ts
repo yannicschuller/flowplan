@@ -8,7 +8,7 @@ test("quick search finds compound words and records, filters by kind and opens e
   const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
   await page.request.post("/api/auth/demo", { headers: { origin } });
   const boot = await (await page.request.get("/api/bootstrap")).json();
-  const command = async (data: Record<string, unknown>) => {
+  const command = async <Input extends { action: string }>(data: Input) => {
     const response = await page.request.post("/api/command", {
       headers: { origin },
       data,
@@ -127,7 +127,7 @@ test("opening the quick search and typing do not render the workspace", async ({
   await page.request.post("/api/auth/demo", { headers: { origin } });
   await page.goto("/#home");
   await expect(page.locator(".app-shell")).toBeVisible();
-  const renders = () => page.evaluate(() => (window as unknown as { __flowplanWorkspaceRenders?: number }).__flowplanWorkspaceRenders ?? -1);
+  const renders = () => page.evaluate(() => (window as { __flowplanWorkspaceRenders?: number }).__flowplanWorkspaceRenders ?? -1);
   // The server's markup shows the shell first; the count starts once the
   // workspace has hydrated.
   await expect.poll(renders).toBeGreaterThan(0);

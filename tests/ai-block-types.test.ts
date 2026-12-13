@@ -23,15 +23,16 @@ import type { Node as ProseMirrorNode } from "@tiptap/pm/model";
 const schema = documentSchema();
 const blocksOf = (markdown: string) => schema.nodeFromJSON(generateJSON(aiMarkdownToHtml(markdown) || "<p></p>", documentExtensions)).content;
 const stateOf = (html: string) => EditorState.create({ doc: schema.nodeFromJSON(generateJSON(html, documentExtensions)) });
-const shape = (node: ProseMirrorNode): unknown =>
+type BlockDescription = string | { [name: string]: BlockDescription[] };
+const describeBlock = (node: ProseMirrorNode): BlockDescription =>
   node.isTextblock
     ? node.type.name === "paragraph"
       ? node.textContent
       : `${node.type.name}:${node.textContent}`
-    : { [node.type.name + (node.type.name === "taskItem" ? (node.attrs.checked ? "[x]" : "[ ]") : "")]: node.content.content.map(shape) };
-const shapes = (fragment: { forEach: (f: (n: ProseMirrorNode) => void) => void }) => {
-  const list: unknown[] = [];
-  fragment.forEach((node) => list.push(shape(node)));
+    : { [node.type.name + (node.type.name === "taskItem" ? (node.attrs.checked ? "[x]" : "[ ]") : "")]: node.content.content.map(describeBlock) };
+const describeBlocks = (fragment: { forEach: (f: (n: ProseMirrorNode) => void) => void }) => {
+  const list: BlockDescription[] = [];
+  fragment.forEach((node) => list.push(describeBlock(node)));
   return list;
 };
 function textPos(doc: ProseMirrorNode, needle: string) {
@@ -83,14 +84,14 @@ test("answers: checkboxes as models write them become tasks; numbered lists, hea
   // Untouched: proper tasks, links, code, plain bullets.
   const kept = "- [ ] ok\n- [x] done\n[Link](https://example.org)\n- Punkt\n```\n[ ] im Code\n```";
   assert.equal(taskMarkers(kept), kept);
-  assert.deepEqual(shapes(blocksOf("- [] Milch\n- [] Brot")), [{ taskList: [{ "taskItem[ ]": ["Milch"] }, { "taskItem[ ]": ["Brot"] }] }]);
-  assert.deepEqual(shapes(blocksOf("☐ Milch\n☒ Brot")), [{ taskList: [{ "taskItem[ ]": ["Milch"] }, { "taskItem[x]": ["Brot"] }] }]);
-  assert.deepEqual(shapes(blocksOf("- [ ] Milch\n  - [ ] fettarm\n- [x] Brot")), [
+  assert.deepEqual(describeBlocks(blocksOf("- [] Milch\n- [] Brot")), [{ taskList: [{ "taskItem[ ]": ["Milch"] }, { "taskItem[ ]": ["Brot"] }] }]);
+  assert.deepEqual(describeBlocks(blocksOf("☐ Milch\n☒ Brot")), [{ taskList: [{ "taskItem[ ]": ["Milch"] }, { "taskItem[x]": ["Brot"] }] }]);
+  assert.deepEqual(describeBlocks(blocksOf("- [ ] Milch\n  - [ ] fettarm\n- [x] Brot")), [
     { taskList: [{ "taskItem[ ]": ["Milch", { taskList: [{ "taskItem[ ]": ["fettarm"] }] }] }, { "taskItem[x]": ["Brot"] }] },
   ]);
-  assert.deepEqual(shapes(blocksOf("1. Milch\n2. Brot")), [{ orderedList: [{ listItem: ["Milch"] }, { listItem: ["Brot"] }] }]);
-  assert.deepEqual(shapes(blocksOf("## Einkauf\n\n> Nicht vergessen")), ["heading:Einkauf", { blockquote: ["Nicht vergessen"] }]);
-  assert.deepEqual(shapes(blocksOf("| A | B |\n|---|---|\n| 1 | 2 |")).map((s) => Object.keys(s as object)[0]), ["table"]);
+  assert.deepEqual(describeBlocks(blocksOf("1. Milch\n2. Brot")), [{ orderedList: [{ listItem: ["Milch"] }, { listItem: ["Brot"] }] }]);
+  assert.deepEqual(describeBlocks(blocksOf("## Einkauf\n\n> Nicht vergessen")), ["heading:Einkauf", { blockquote: ["Nicht vergessen"] }]);
+  assert.deepEqual(describeBlocks(blocksOf("| A | B |\n|---|---|\n| 1 | 2 |")).map((s) => Object.keys(s)[0]), ["table"]);
 });
 
 test("Ersetzen with a task answer: the selected bulleted list becomes a task list", () => {
@@ -98,12 +99,12 @@ test("Ersetzen with a task answer: the selected bulleted list becomes a task lis
   const range = { from: textPos(state.doc, "Milch"), to: textPos(state.doc, "Brot") + 4 };
   assert.equal(selectionText(state.doc, range.from, range.to), "- Milch\n- Brot");
   const next = state.apply(aiInsertTransaction(state, blocksOf("- [ ] Milch\n- [ ] Brot"), range, "replace")!);
-  assert.deepEqual(shapes(next.doc), ["Vorher", { taskList: [{ "taskItem[ ]": ["Milch"] }, { "taskItem[ ]": ["Brot"] }] }, "Nachher"]);
+  assert.deepEqual(describeBlocks(next.doc), ["Vorher", { taskList: [{ "taskItem[ ]": ["Milch"] }, { "taskItem[ ]": ["Brot"] }] }, "Nachher"]);
   // As a numbered list, a heading.
   const numbered = state.apply(aiInsertTransaction(state, blocksOf("1. Milch\n2. Brot"), range, "replace")!);
-  assert.deepEqual(shapes(numbered.doc), ["Vorher", { orderedList: [{ listItem: ["Milch"] }, { listItem: ["Brot"] }] }, "Nachher"]);
+  assert.deepEqual(describeBlocks(numbered.doc), ["Vorher", { orderedList: [{ listItem: ["Milch"] }, { listItem: ["Brot"] }] }, "Nachher"]);
   const heading = state.apply(aiInsertTransaction(state, blocksOf("## Milch und Brot"), range, "replace")!);
-  assert.deepEqual(shapes(heading.doc), ["Vorher", "heading:Milch und Brot", "Nachher"]);
+  assert.deepEqual(describeBlocks(heading.doc), ["Vorher", "heading:Milch und Brot", "Nachher"]);
 });
 
 test("the selection goes to the model with numbers, boxes, nesting and quotes", () => {
@@ -118,7 +119,7 @@ test("Umwandeln in: lists and paragraphs turn locally, items keep their text, ma
   let state = stateOf(html);
   const whole = { from: textPos(state.doc, "Milch"), to: textPos(state.doc, "Brot") + 4 };
   const tasks = state.apply(listTurnTransaction(state, whole, "taskList")!);
-  assert.deepEqual(shapes(tasks.doc), ["Vorher", { taskList: [{ "taskItem[ ]": ["Milch fett", { taskList: [{ "taskItem[ ]": ["Sorte"] }] }] }, { "taskItem[ ]": ["Brot"] }] }, "Nachher"]);
+  assert.deepEqual(describeBlocks(tasks.doc), ["Vorher", { taskList: [{ "taskItem[ ]": ["Milch fett", { taskList: [{ "taskItem[ ]": ["Sorte"] }] }] }, { "taskItem[ ]": ["Brot"] }] }, "Nachher"]);
   let bold = false;
   tasks.doc.descendants((node) => {
     if (node.isText && node.text === "fett") bold = node.marks.some((m) => m.type.name === "bold");
@@ -130,18 +131,18 @@ test("Umwandeln in: lists and paragraphs turn locally, items keep their text, ma
   state = stateOf('<ul data-type="taskList"><li data-type="taskItem" data-checked="true"><p>eins</p></li><li data-type="taskItem" data-checked="false"><p>zwei</p></li></ul>');
   const all = () => ({ from: 1, to: state.doc.content.size - 1 });
   state = state.apply(listTurnTransaction(state, all(), "orderedList")!);
-  assert.deepEqual(shapes(state.doc), [{ orderedList: [{ listItem: ["eins"] }, { listItem: ["zwei"] }] }]);
+  assert.deepEqual(describeBlocks(state.doc), [{ orderedList: [{ listItem: ["eins"] }, { listItem: ["zwei"] }] }]);
   state = state.apply(listTurnTransaction(state, all(), "bulletList")!);
-  assert.deepEqual(shapes(state.doc), [{ bulletList: [{ listItem: ["eins"] }, { listItem: ["zwei"] }] }]);
+  assert.deepEqual(describeBlocks(state.doc), [{ bulletList: [{ listItem: ["eins"] }, { listItem: ["zwei"] }] }]);
   // Only some items: the list is split around them.
   state = stateOf("<ol><li><p>a</p></li><li><p>b</p></li><li><p>c</p></li></ol>");
   state = state.apply(listTurnTransaction(state, { from: textPos(state.doc, "b"), to: textPos(state.doc, "b") + 1 }, "taskList")!);
-  assert.deepEqual(shapes(state.doc), [{ orderedList: [{ listItem: ["a"] }] }, { taskList: [{ "taskItem[ ]": ["b"] }] }, { orderedList: [{ listItem: ["c"] }] }]);
+  assert.deepEqual(describeBlocks(state.doc), [{ orderedList: [{ listItem: ["a"] }] }, { taskList: [{ "taskItem[ ]": ["b"] }] }, { orderedList: [{ listItem: ["c"] }] }]);
   assert.equal(state.doc.child(2).attrs.start, 3, "numbering goes on");
   // Paragraphs and a heading become tasks; a table in between stays.
   state = stateOf("<h2>Einkauf</h2><p>Milch</p><p></p><p>Brot</p><table><tbody><tr><td><p>x</p></td></tr></tbody></table><p>Eier</p>");
   state = state.apply(listTurnTransaction(state, { from: 1, to: state.doc.content.size - 1 }, "taskList")!);
-  const names = shapes(state.doc).map((s) => (typeof s === "string" ? s : Object.keys(s as object)[0]));
+  const names = state.doc.content.content.map((node) => node.type.name);
   assert.deepEqual(names, ["taskList", "table", "taskList"]);
-  assert.deepEqual(shapes(state.doc)[0], { taskList: [{ "taskItem[ ]": ["Einkauf"] }, { "taskItem[ ]": ["Milch"] }, { "taskItem[ ]": ["Brot"] }] });
+  assert.deepEqual(describeBlocks(state.doc)[0], { taskList: [{ "taskItem[ ]": ["Einkauf"] }, { "taskItem[ ]": ["Milch"] }, { "taskItem[ ]": ["Brot"] }] });
 });

@@ -1,19 +1,25 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { z } from "zod";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { createdResult } from "./helpers/created-result";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-accounts-"));
 process.env.APP_URL = "https://flowplan.test";
 const { one, all, run } = await import("../modules/platform/db");
 const { register, passwordLogin, verifyEmail, resendVerification, AccountExists } = await import("../modules/auth/local-auth");
 const { saveInstanceSettings, instanceSettings } = await import("../modules/instance/instance-settings");
+function checkResult<S extends z.ZodType>(result: Awaited<ReturnType<typeof command>>, schema: S): asserts result is z.input<S> {
+  schema.parse(result);
+}
+
 const { command } = await import("../modules/api/api");
 const { deletionPlan, ownDeletionPlan, deleteOwnAccount } = await import("../modules/auth/account-deletion");
 
 const mails = async () => await all<{ recipient: string; text: string }>("SELECT recipient,text FROM mail_queue ORDER BY seq");
 const linkIn = (text: string) => /verify\?token=([A-Za-z0-9_-]+)/.exec(text)?.[1] || "";
-const identity = (id: string, isAdmin = false) => ({ id, name: "x", email: "x", groups: [], isAdmin }) as never as Parameters<typeof command>[0];
+const identity = (id: string, isAdmin = false) => ({ id, name: "x", email: "x", groups: [], isAdmin, disabled: 0, created_at: "" });
 
 test("the first account and instances without e-mail start right away", async () => {
   delete process.env.SMTP_HOST;
@@ -42,7 +48,7 @@ test("with e-mail set up, a new account confirms its address before signing in",
   // sign-up page answers as usual (AccountExists.noted), Lena gets a note.
   await assert.rejects(
     register({ name: "Fake", email: "lena@example.test", password: "another-long-password" }, "de"),
-    (e: unknown) => e instanceof AccountExists && e.noted && e.email === "lena@example.test",
+    (e) => e instanceof AccountExists && e.noted && e.email === "lena@example.test",
   );
   assert.equal((await mails()).filter((m) => m.recipient === "lena@example.test").length, 2);
   assert.match((await mails()).filter((m) => m.recipient === "lena@example.test")[1].text, /Es gibt schon eines/);
@@ -63,13 +69,13 @@ test("deleting an account: only after deactivating; own workspaces go, shared on
   const admin = (await one<{ id: string }>("SELECT user_id id FROM local_accounts WHERE email='admin@example.test'"))!.id;
   const leaving = (await register({ name: "Weg", email: "weg@example.test", password: "a-long-password" }, "de")).user.id;
   const staying = (await register({ name: "Bleibt", email: "bleibt@example.test", password: "a-long-password" }, "de")).user.id;
-  const own = ((await command(identity(leaving), { action: "workspace.create", name: "Nur meins" })) as { id: string }).id;
-  const shared = ((await command(identity(leaving), { action: "workspace.create", name: "Gemeinsam" })) as { id: string }).id;
+  const own = createdResult(await command(identity(leaving), { action: "workspace.create", name: "Nur meins" })).id;
+  const shared = createdResult(await command(identity(leaving), { action: "workspace.create", name: "Gemeinsam" })).id;
   await run("INSERT INTO members(workspace_id,user_id,role) VALUES(?,?,'editor')", shared, staying);
   // A workspace shared only with deactivated accounts is kept for them:
   // they may be enabled again and must find it.
   const paused = (await register({ name: "Pause", email: "pause@example.test", password: "a-long-password" }, "de")).user.id;
-  const resting = ((await command(identity(leaving), { action: "workspace.create", name: "Mit Pausierten" })) as { id: string }).id;
+  const resting = createdResult(await command(identity(leaving), { action: "workspace.create", name: "Mit Pausierten" })).id;
   await run("INSERT INTO members(workspace_id,user_id,role) VALUES(?,?,'editor'),(?,?,'viewer')", resting, paused, resting, staying);
   await run("UPDATE users SET disabled=1 WHERE id IN (?,?)", paused, staying);
   const plan = await deletionPlan(leaving);
@@ -113,11 +119,17 @@ test("people delete their own account: plan first, confirmation, a chosen succes
   const me = (await register({ name: "Selbst", email: "selbst@example.test", password: "a-long-password" }, "de")).user.id;
   const editor = (await register({ name: "Redakteur", email: "red@example.test", password: "a-long-password" }, "de")).user.id;
   const viewer = (await register({ name: "Leserin", email: "les@example.test", password: "a-long-password" }, "de")).user.id;
-  const solo = ((await command(identity(me), { action: "workspace.create", name: "Solo" })) as { id: string }).id;
-  const team = ((await command(identity(me), { action: "workspace.create", name: "Team" })) as { id: string }).id;
+  const solo = createdResult(await command(identity(me), { action: "workspace.create", name: "Solo" })).id;
+  const team = createdResult(await command(identity(me), { action: "workspace.create", name: "Team" })).id;
   await run("INSERT INTO members(workspace_id,user_id,role) VALUES(?,?,'editor'),(?,?,'viewer')", team, editor, team, viewer);
   await run("INSERT INTO sessions(token,user_id,groups_json,expires) VALUES('self-session',?,'[]',?)", me, Date.now() + 60_000);
-  const plan = (await command(identity(me), { action: "account.deletePlan" })) as Awaited<ReturnType<typeof ownDeletionPlan>>;
+  const plan = await command(identity(me), { action: "account.deletePlan" });
+  checkResult(plan, z.object({
+    refusal: z.string().optional(),
+    removed: z.array(z.object({ name: z.string() })),
+    handedOver: z.array(z.object({ toId: z.string(), candidates: z.array(z.object({ id: z.string() })) })),
+    confirm: z.object({ kind: z.string() }),
+  }));
   assert.equal(plan.refusal, undefined);
   assert.deepEqual(plan.removed.map((w) => w.name), ["Solo"]);
   assert.equal(plan.handedOver.length, 1);
@@ -133,7 +145,7 @@ test("people delete their own account: plan first, confirmation, a chosen succes
     async () => await deleteOwnAccount(identity(me), { confirm: "selbst@example.test", successors: { [team]: me } }, true),
     /neuen Eigentümer/,
   );
-  await assert.rejects(async () => await deleteOwnAccount({ ...identity(me), apiScope: "write" } as never, { confirm: "selbst@example.test" }, true));
+  await assert.rejects(async () => await deleteOwnAccount({ ...identity(me), apiScope: "write" }, { confirm: "selbst@example.test" }, true));
   assert.ok(await one("SELECT 1 FROM users WHERE id=? AND email='selbst@example.test'", me));
   await deleteOwnAccount(identity(me), { confirm: " Selbst@Example.test ", successors: { [team]: viewer } }, true);
   assert.equal(await one("SELECT 1 FROM workspaces WHERE id=?", solo), undefined);
@@ -151,13 +163,13 @@ test("own deletion is refused for the last admin, demos and workspaces nobody ca
   await assert.rejects(async () => await deleteOwnAccount(identity(admin, true), { confirm: "admin@example.test" }, true), /letzte Admin-Konto/);
   assert.ok(await one("SELECT 1 FROM users WHERE id=?", admin));
 
-  const demo = { ...identity(admin), demo: true } as never as Parameters<typeof command>[0];
+  const demo = { ...identity(admin), demo: true };
   assert.match((await ownDeletionPlan(demo)).refusal || "", /Demo-Konten/);
   await assert.rejects(async () => await command(demo, { action: "account.delete", confirm: "x" }), /Demo/);
 
   const stuck = (await register({ name: "Fest", email: "fest@example.test", password: "a-long-password" }, "de")).user.id;
   const gone = (await register({ name: "Inaktiv", email: "inaktiv@example.test", password: "a-long-password" }, "de")).user.id;
-  const shared = ((await command(identity(stuck), { action: "workspace.create", name: "Mit Inaktiven" })) as { id: string }).id;
+  const shared = createdResult(await command(identity(stuck), { action: "workspace.create", name: "Mit Inaktiven" })).id;
   await run("INSERT INTO members(workspace_id,user_id,role) VALUES(?,?,'editor')", shared, gone);
   await run("UPDATE users SET disabled=1 WHERE id=?", gone);
   const plan = await ownDeletionPlan(identity(stuck));

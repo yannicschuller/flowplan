@@ -18,7 +18,7 @@ export const updateNotesLevelSchema = z.enum(UPDATE_NOTES_LEVELS);
 
 // What a stored value means: anything unknown is the default.
 export function updateNotesLevelOf(value: unknown): UpdateNotesLevel {
-  return (UPDATE_NOTES_LEVELS as readonly unknown[]).includes(value) ? (value as UpdateNotesLevel) : DEFAULT_UPDATE_NOTES_LEVEL;
+  return UPDATE_NOTES_LEVELS.find((entry) => entry === value) ?? DEFAULT_UPDATE_NOTES_LEVEL;
 }
 
 // The sections of a release's curated notes (release-notes/<version>.json),

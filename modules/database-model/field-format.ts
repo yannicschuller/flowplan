@@ -1,38 +1,39 @@
+import { isCellNumber, isCellText } from "./empty-value";
 import { LOCALE_TAG } from "@/modules/i18n/locale-tag";
 import { currencies } from "@/modules/i18n/currencies";
 import { formatDateValue, sqlTimestampToIso } from "@/modules/shared/date-values";
 import { cellText } from "@/modules/shared/cell-text";
 import { isTimestampType } from "./date-field-types";
 import { LINK_FORMAT } from "./cell-links";
-import type { Field } from "@/modules/shared/types";
+import type { Field, Row } from "@/modules/shared/types";
 
 export { isTimestampType, currencies };
 
+const currencyByFormat: Readonly<Record<string, readonly [string, string] | undefined>> = currencies;
+export function currencyFor(format = "") {
+  return currencyByFormat[format];
+}
+
 // Display formats of number and date properties. Stored values never change;
 // only their presentation does.
-export const numberFormats: Record<string, string> = {
-  "": "Zahl",
-  plain: "Zahl ohne Tausendertrennzeichen",
-  decimal2: "Zahl mit 2 Nachkommastellen",
-  percent: "Prozent",
-  ...Object.fromEntries(
-    Object.entries(currencies).map(([key, [name, code]]) => [
-      key,
-      `${name} (${code})`,
-    ]),
-  ),
-};
+export const numberFormats = Object.fromEntries<string>([
+  ["", "Zahl"],
+  ["plain", "Zahl ohne Tausendertrennzeichen"],
+  ["decimal2", "Zahl mit 2 Nachkommastellen"],
+  ["percent", "Prozent"],
+  ...Object.entries(currencies).map(([key, [name, code]]) => [key, `${name} (${code})`] as const),
+]);
 // Formulas also offer "Link" (#1047): a text result that is an http(s)
 // address shows as a link (modules/database-model/cell-links.ts formulaHref). Not for number
 // properties.
-export const formulaFormats: Record<string, string> = { ...numberFormats, [LINK_FORMAT]: "Link" };
-export const dateFormats: Record<string, string> = {
-  "": "Kurz (24. Sept. 2026)",
-  long: "Lang (24. September 2026)",
-  eu: "Numerisch (24.09.2026)",
-  iso: "ISO (2026-09-24)",
-  us: "US (09/24/2026)",
-};
+export const formulaFormats = Object.fromEntries<string>([...Object.entries(numberFormats), [LINK_FORMAT, "Link"]]);
+export const dateFormats = Object.fromEntries<string>([
+  ["", "Kurz (24. Sept. 2026)"],
+  ["long", "Lang (24. September 2026)"],
+  ["eu", "Numerisch (24.09.2026)"],
+  ["iso", "ISO (2026-09-24)"],
+  ["us", "US (09/24/2026)"],
+]);
 // `decimals` fixes the number of fraction digits for every format.
 // `tag` formats in another language than the page's (server-side texts).
 export function formatNumber(value: number, format = "", decimals?: number, tag: string = LOCALE_TAG) {
@@ -41,7 +42,7 @@ export function formatNumber(value: number, format = "", decimals?: number, tag:
     decimals === undefined
       ? {}
       : { minimumFractionDigits: decimals, maximumFractionDigits: decimals };
-  const currency = currencies[format as keyof typeof currencies];
+  const currency = currencyFor(format);
   if (currency)
     return new Intl.NumberFormat(tag, {
       style: "currency",
@@ -111,7 +112,7 @@ export function stripUnit(text: string, field?: Pick<Field, "format" | "unit">) 
   return trimmed.slice(0, -unit.length).replace(/[\s\u00a0\u202f]+$/, "");
 }
 export function formatFieldDate(
-  value: unknown,
+  value: Row["cells"][string],
   _field?: Pick<Field, "format" | "timeFormat">,
   zone?: string,
 ) {
@@ -122,7 +123,7 @@ export function formatFieldDate(
 // ("2026-11-05 17:39:02"), shown like a date property with time – in the
 // viewer's time zone and the app's standard format.
 export function formatTimestamp(
-  value: unknown,
+  value: Row["cells"][string],
   field?: Pick<Field, "format" | "timeFormat">,
   zone?: string,
 ) {
@@ -131,14 +132,14 @@ export function formatTimestamp(
 // Plain text of a cell as people see it (public pages, previews).
 export function displayText(
   field: Pick<Field, "type" | "format" | "timeFormat" | "decimals" | "unit">,
-  value: unknown,
+  value: Row["cells"][string],
   zone?: string,
 ) {
-  if ((field.type === "number" || (field.type === "formula" && formulaNumberFormat(field))) && typeof value === "number")
+  if ((field.type === "number" || (field.type === "formula" && formulaNumberFormat(field))) && isCellNumber(value))
     return formatFieldNumber(value, field);
-  if (field.type === "date" && typeof value === "string" && value)
+  if (field.type === "date" && isCellText(value) && value)
     return formatFieldDate(value, field, zone);
-  if (isTimestampType(field.type) && typeof value === "string")
+  if (isTimestampType(field.type) && isCellText(value))
     return formatTimestamp(value, field, zone);
   return cellText(value);
 }
@@ -147,9 +148,9 @@ export function displayText(
 // (default 5, at most 10).
 export const ratingMax = (f: Partial<Field>) =>
   Math.min(10, Math.max(1, Math.round(f.rollupMax || 5)));
-export function numberCell(f: Field, value: unknown): number | null {
+export function numberCell(f: Field, value: Row["cells"][string]): number | null {
   if (value === null) return null;
-  if (typeof value !== "number" || !Number.isFinite(value))
+  if (!isCellNumber(value) || !Number.isFinite(value))
     throw new Error("Ungültige Zahl.");
   if (
     f.rollupDisplay === "rating" &&

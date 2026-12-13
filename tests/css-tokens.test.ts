@@ -11,7 +11,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
-import { join } from "node:path";
+import { dirname, join, resolve } from "node:path";
+import postcss from "postcss";
+import { emittedClasses, TAILWIND_CSS } from "../scripts/modules/tailwind-converted.mjs";
 import { contrast } from "../modules/appearance/workspace-theme";
 
 // Set from script (element.style.setProperty, CSSOM) or by a library.
@@ -107,22 +109,35 @@ test("every custom property read in app/*.css is defined in the style sheets or 
   assert.deepEqual(missing, [], "use an existing token (DESIGN.md, app/globals.css :root) or define it in :root and [data-theme=\"dark\"]");
 });
 
-// The fork: code converted to Tailwind (the @source files of modules/ui/ui/tailwind.css) reads
-// a property in its classes, `top-(--y)` or `w-[calc(var(--x)*2)]`, where a style sheet did.
-const convertedReads = () => {
-  const entry = "modules/ui/ui/tailwind.css";
-  // A file, or a folder (its .ts/.tsx files, at any depth).
-  const files = [...readFileSync(entry, "utf8").matchAll(/@source\s+"([^"]+)"/g)].flatMap((m) => {
-    const path = join("modules/ui/ui", m[1]);
-    if (/\.tsx?$/.test(path)) return [path];
-    if (!existsSync(path)) return [];
-    return readdirSync(path, { recursive: true, encoding: "utf8" }).filter((f) => /\.tsx?$/.test(f)).map((f) => join(path, f));
-  });
-  return files.flatMap((file) => [...readFileSync(file, "utf8").matchAll(/(?:var\(|-\()\s*(--[\w-]+)/g)].map((m) => m[1]));
+const cssReads = (css: string) => [...css.matchAll(/var\(\s*(--[\w-]+)/g)].map((m) => m[1]);
+const convertedReads = async (css: string) => {
+  const classes = await emittedClasses(css, dirname(resolve(TAILWIND_CSS)));
+  const entry = postcss.parse(css);
+  entry.walkAtRules("source", (rule) => { rule.remove(); });
+  const read = new Set(cssReads(entry.toString()));
+  for (const utility of classes)
+    for (const m of utility.matchAll(/(?:var\(|-\((?:[\w-]+:)?)\s*(--[\w-]+)/g)) read.add(m[1]);
+  return read;
 };
 
-test("the runtime list is current: each property is set in its file and read in the style sheets", () => {
-  const read = new Set([...sheets.flatMap(({ css }) => [...css.matchAll(/var\(\s*(--[\w-]+)/g)].map((m) => m[1])), ...convertedReads()]);
+test("only emitted inline utilities and CSS reads keep runtime properties in use", async () => {
+  const css = strip(`
+    @import "tailwindcss/utilities.css" layer(utilities) source(none);
+    @source inline("left-(--edge) text-(length:--size) w-[calc(var(--width)*2)] [--unused:1px] bogus-(--invalid)");
+    @source inline("top-(--skip) h-[var(--hidden)]");
+    @source not inline("top-(--skip) h-[var(--hidden)]");
+    /* @source inline("right-(--commented)"); */
+    .example { color: var(--ink); }
+  `);
+  assert.deepEqual(await convertedReads(css), new Set(["--edge", "--size", "--width", "--ink"]));
+});
+
+test("the runtime list is current: each property is set in its file and read in the style sheets", async () => {
+  const read = new Set<string>();
+  for (const { file, css } of sheets) {
+    const properties = file === TAILWIND_CSS ? await convertedReads(css) : cssReads(css);
+    for (const name of properties) read.add(name);
+  }
   for (const [file, names] of RUNTIME) {
     assert.ok(existsSync(file), file);
     const source = readFileSync(file, "utf8");

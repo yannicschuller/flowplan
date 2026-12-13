@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { EditorState, TextSelection } from "@tiptap/pm/state";
@@ -26,10 +27,11 @@ const h = (level: number, text: string) => schema.nodes.heading.create({ level }
 const doc = (...nodes: Node[]) => schema.nodes.doc.create(null, nodes);
 const state = (...nodes: Node[]) => EditorState.create({ schema, doc: doc(...nodes), plugins: [headingFoldsPlugin("test")] });
 const folds = (s: EditorState) => headingFoldsKey.getState(s)!;
+const hiddenDecoration = z.object({ type: z.object({ attrs: z.object({ class: z.literal("fold-hidden") }) }) });
 const hiddenClasses = (s: EditorState) =>
   folds(s)
     .decorations.find()
-    .filter((d) => (d as unknown as { type: { attrs?: { class?: string } } }).type.attrs?.class === "fold-hidden").length;
+    .filter((d) => hiddenDecoration.safeParse(d).success).length;
 const H = (level: number, text = "") => ({ heading: { level, text }, size: 4 }) satisfies FoldBlock;
 const B = { heading: null, size: 3 } satisfies FoldBlock;
 
@@ -162,8 +164,14 @@ function memoryStorage() {
   return {
     data,
     getItem: (k: string) => data.get(k) ?? null,
-    setItem: (k: string, v: string) => void data.set(k, v),
-    removeItem: (k: string) => void data.delete(k),
+    setItem: (k: string, v: string) => {
+      data.set(k, v);
+      return undefined;
+    },
+    removeItem: (k: string) => {
+      data.delete(k);
+      return undefined;
+    },
   };
 }
 

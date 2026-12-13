@@ -5,7 +5,7 @@
 // and quadratic exactly, higher degrees through rational roots). mathjs
 // only parses; the algebra is our own, so the output reads like a school
 // notebook ("a² + 2ab + b²", not "a ^ 2 + a * b + b * a + b ^ 2").
-import { evaluate, fraction, parse, type Fraction, type MathNode } from "mathjs";
+import { evaluate, fraction, isConstantNode, isOperatorNode, isParenthesisNode, isSymbolNode, parse, type Fraction, type MathNode } from "mathjs";
 import { decimalComma, localeTag, translate, type Locale } from "@/modules/i18n/i18n";
 
 type MathActionKind = "result" | "decimal" | "reduce" | "expand" | "factor" | "solve" | "vector" | "derivative" | "analysis" | "integral" | "limit";
@@ -26,10 +26,10 @@ export const MAX_INPUT = 300;
 /* ---------- Reading what people write ---------- */
 
 const FUNCTIONS = new Set(["sqrt", "pi", "sin", "cos", "tan", "exp", "log", "abs", "log10"]);
-const VULGAR: Record<string, string> = {
+const VULGAR = new Map(Object.entries({
   "½": "1/2", "⅓": "1/3", "⅔": "2/3", "¼": "1/4", "¾": "3/4", "⅕": "1/5", "⅖": "2/5", "⅗": "3/5", "⅘": "4/5",
   "⅙": "1/6", "⅚": "5/6", "⅐": "1/7", "⅛": "1/8", "⅜": "3/8", "⅝": "5/8", "⅞": "7/8", "⅑": "1/9", "⅒": "1/10",
-};
+}));
 
 // Turns written maths into mathjs syntax. Returns null when the text is not
 // a calculation (words, no operator, too long).
@@ -46,7 +46,7 @@ export function normalize(text: string, locale: Locale, loose = false): { expr: 
   const unit = [...units][0] || "";
   s = s.replace(/[€$£]/g, " ");
   // Fractions the editor's typography made of "3/4".
-  s = s.replace(/[½⅓⅔¼¾⅕⅖⅗⅘⅙⅚⅐⅛⅜⅝⅞⅑⅒]/g, (c) => ` (${VULGAR[c]}) `);
+  s = s.replace(/[½⅓⅔¼¾⅕⅖⅗⅘⅙⅚⅐⅛⅜⅝⅞⅑⅒]/g, (c) => ` (${VULGAR.get(c)}) `);
   s = s
     .replace(/[−–—]/g, "-")
     .replace(/[×·⋅∙]/g, "*")
@@ -106,7 +106,7 @@ function mul(a: Poly, b: Poly): Poly {
   const out: Poly = new Map();
   for (const x of a.values())
     for (const y of b.values()) {
-      const mono: Monomial = { ...x.mono };
+      const mono = { ...x.mono };
       for (const [v, e] of Object.entries(y.mono)) mono[v] = (mono[v] || 0) + e;
       addTo(out, mono, x.coef.mul(y.coef));
     }
@@ -120,49 +120,45 @@ const isConstant = (p: Poly) => variablesOf(p).length === 0;
 const constantOf = (p: Poly) => p.get("")?.coef || ZERO;
 
 function toPoly(node: MathNode): Poly {
-  switch (node.type) {
-    case "ConstantNode": {
-      const value = (node as unknown as { value: unknown }).value;
-      if (typeof value !== "number" || !Number.isFinite(value)) throw new NotPolynomial("constant");
-      return constant(fraction(value));
-    }
-    case "SymbolNode": {
-      const name = (node as unknown as { name: string }).name;
-      if (!/^[a-zA-Z]$/.test(name)) throw new NotPolynomial(name);
-      return variable(name);
-    }
-    case "ParenthesisNode":
-      return toPoly((node as unknown as { content: MathNode }).content);
-    case "OperatorNode": {
-      const { fn, args } = node as unknown as { fn: string; args: MathNode[] };
-      if (fn === "unaryMinus") return scale(toPoly(args[0]), fraction(-1));
-      if (fn === "unaryPlus") return toPoly(args[0]);
-      const [a, b] = args.map(toPoly);
-      if (fn === "add") return add(a, b);
-      if (fn === "subtract") return add(a, b, -1);
-      if (fn === "multiply") return mul(a, b);
-      if (fn === "divide") {
-        if (!isConstant(b) || constantOf(b).equals(0)) throw new NotPolynomial("division");
-        return scale(a, ONE.div(constantOf(b)));
-      }
-      if (fn === "pow") {
-        const e = constantOf(b);
-        if (!isConstant(b) || e.d !== 1n || e.s < 0 || Number(e.n) > MAX_DEGREE) throw new NotPolynomial("power");
-        let out = constant(ONE);
-        for (let i = 0; i < Number(e.n); i++) out = mul(out, a);
-        return out;
-      }
-      throw new NotPolynomial(fn);
-    }
-    default:
-      throw new NotPolynomial(node.type);
+  if (isConstantNode(node)) {
+    const { value } = node;
+    if (!Number.isFinite(value)) throw new NotPolynomial("constant");
+    return constant(fraction(value));
   }
+  if (isSymbolNode(node)) {
+    const { name } = node;
+    if (!/^[a-zA-Z]$/.test(name)) throw new NotPolynomial(name);
+    return variable(name);
+  }
+  if (isParenthesisNode(node)) return toPoly(node.content);
+  if (isOperatorNode(node)) {
+    const { fn, args } = node;
+    if (fn === "unaryMinus") return scale(toPoly(args[0]), fraction(-1));
+    if (fn === "unaryPlus") return toPoly(args[0]);
+    const [a, b] = args.map(toPoly);
+    if (fn === "add") return add(a, b);
+    if (fn === "subtract") return add(a, b, -1);
+    if (fn === "multiply") return mul(a, b);
+    if (fn === "divide") {
+      if (!isConstant(b) || constantOf(b).equals(0)) throw new NotPolynomial("division");
+      return scale(a, ONE.div(constantOf(b)));
+    }
+    if (fn === "pow") {
+      const e = constantOf(b);
+      if (!isConstant(b) || e.d !== 1n || e.s < 0 || Number(e.n) > MAX_DEGREE) throw new NotPolynomial("power");
+      let out = constant(ONE);
+      for (let i = 0; i < Number(e.n); i++) out = mul(out, a);
+      return out;
+    }
+    throw new NotPolynomial(fn);
+  }
+  throw new NotPolynomial(node.type);
 }
 
 /* ---------- Writing results ---------- */
 
-const SUPER: Record<string, string> = { "0": "⁰", "1": "¹", "2": "²", "3": "³", "4": "⁴", "5": "⁵", "6": "⁶", "7": "⁷", "8": "⁸", "9": "⁹" };
-export const superscript = (n: number) => String(n).replace(/\d/g, (d) => SUPER[d]);
+const SUPER = "⁰¹²³⁴⁵⁶⁷⁸⁹";
+export const superscript = (n: number) => String(n).replace(/\d/g, (d) => SUPER[Number(d)]);
 
 function decimal(value: number, locale: Locale) {
   return value
@@ -267,7 +263,7 @@ function divideByRoot(c: Fraction[], r: Fraction): Fraction[] {
   return out;
 }
 // Rational roots of a polynomial (rational root theorem), with multiplicity.
-export function rationalRoots(c: Fraction[]): { roots: Fraction[]; rest: Fraction[] } {
+export function rationalRoots(c: Fraction[]) {
   let coef = c.slice();
   const roots: Fraction[] = [];
   while (coef.length > 1 && coef[0].equals(0)) {
@@ -276,7 +272,7 @@ export function rationalRoots(c: Fraction[]): { roots: Fraction[]; rest: Fractio
   }
   for (let guard = 0; coef.length > 2 && guard < MAX_DEGREE; guard++) {
     const common = coef.reduce((m, k) => lcm(m, k.d), 1n);
-    const ints = coef.map((k) => (k.mul(fraction(common.toString())).n * BigInt(k.s)) as bigint);
+    const ints = coef.map((k) => k.mul(fraction(common.toString())).n * BigInt(k.s));
     let found: Fraction | null = null;
     for (const p of divisors(ints[0]))
       for (const q of divisors(ints[ints.length - 1]))
@@ -308,7 +304,7 @@ const polyKey = (p: Poly) => sortedTerms(p).map((t) => `${t.coef.toFraction()}*$
 const leadingTerm = (p: Poly) => sortedTerms(p)[0];
 // p = content · primitive: whole, coprime coefficients and a positive
 // leading coefficient ("2x + 3" from "4/3·x + 2").
-function primitive(p: Poly): { content: Fraction; poly: Poly } {
+function primitive(p: Poly) {
   const terms = [...p.values()];
   if (!terms.length) return { content: ZERO, poly: p };
   const num = terms.reduce((g, t) => gcd(g, t.coef.n), 0n);
@@ -325,7 +321,7 @@ function divideExact(a: Poly, b: Poly): Poly | null {
   const quotient: Poly = new Map();
   for (let guard = 0; rest.size && guard < 400; guard++) {
     const lr = leadingTerm(rest);
-    const mono: Monomial = { ...lr.mono };
+    const mono = { ...lr.mono };
     for (const [v, e] of Object.entries(lb.mono)) {
       mono[v] = (mono[v] || 0) - e;
       if (mono[v] < 0) return null;
@@ -369,11 +365,11 @@ const linearIn = (v: string, r: Fraction): Poly =>
 function split(q: Poly): [Poly, Poly] | null {
   const vars = variablesOf(q);
   const terms = [...q.values()];
-  const tryFactor = (f: Poly) => {
+  const tryFactor = (f: Poly): [Poly, Poly] | null => {
     const g = primitive(f).poly;
     if (isConstant(g) || polyKey(g) === polyKey(q)) return null;
     const rest = divideExact(q, g);
-    return rest ? ([g, rest] as [Poly, Poly]) : null;
+    return rest ? [g, rest] : null;
   };
   // One variable: rational roots.
   if (vars.length === 1) {
@@ -471,7 +467,7 @@ function commonFree(p: Poly): Poly {
 
 // Factors with whole coefficients and a leading number: 6x² − 6 →
 // 6 · (x − 1) · (x + 1).
-function factorPoly(p: Poly): { lead: Fraction; factors: Poly[] } {
+function factorPoly(p: Poly) {
   if (!p.size) return { lead: ZERO, factors: [] };
   const { content, poly } = primitive(p);
   let lead = content;
@@ -600,38 +596,34 @@ function commonMultiple(a: Poly, b: Poly): Poly {
 type Rational = { num: Poly; den: Poly };
 const ratConst = (p: Poly): Rational => ({ num: p, den: constant(ONE) });
 function toRational(node: MathNode): Rational {
-  switch (node.type) {
-    case "ParenthesisNode":
-      return toRational((node as unknown as { content: MathNode }).content);
-    case "OperatorNode": {
-      const { fn, args } = node as unknown as { fn: string; args: MathNode[] };
-      if (fn === "unaryMinus") {
-        const r = toRational(args[0]);
-        return { num: scale(r.num, fraction(-1)), den: r.den };
-      }
-      if (fn === "unaryPlus") return toRational(args[0]);
-      if (fn === "pow") {
-        const base = toRational(args[0]);
-        const e = toPoly(args[1]);
-        const k = constantOf(e);
-        if (!isConstant(e) || k.d !== 1n || Number(k.abs().n) > MAX_DEGREE) throw new NotPolynomial("power");
-        let out: Rational = ratConst(constant(ONE));
-        for (let i = 0; i < Number(k.abs().n); i++) out = { num: mul(out.num, base.num), den: mul(out.den, base.den) };
-        return k.s < 0 ? { num: out.den, den: out.num } : out;
-      }
-      const [a, b] = args.map(toRational);
-      if (fn === "add" || fn === "subtract")
-        return { num: add(mul(a.num, b.den), mul(b.num, a.den), fn === "add" ? 1 : -1), den: mul(a.den, b.den) };
-      if (fn === "multiply") return { num: mul(a.num, b.num), den: mul(a.den, b.den) };
-      if (fn === "divide") {
-        if (!b.num.size) throw new NotPolynomial("division by zero");
-        return { num: mul(a.num, b.den), den: mul(a.den, b.num) };
-      }
-      throw new NotPolynomial(fn);
+  if (isParenthesisNode(node)) return toRational(node.content);
+  if (isOperatorNode(node)) {
+    const { fn, args } = node;
+    if (fn === "unaryMinus") {
+      const r = toRational(args[0]);
+      return { num: scale(r.num, fraction(-1)), den: r.den };
     }
-    default:
-      return ratConst(toPoly(node));
+    if (fn === "unaryPlus") return toRational(args[0]);
+    if (fn === "pow") {
+      const base = toRational(args[0]);
+      const e = toPoly(args[1]);
+      const k = constantOf(e);
+      if (!isConstant(e) || k.d !== 1n || Number(k.abs().n) > MAX_DEGREE) throw new NotPolynomial("power");
+      let out: Rational = ratConst(constant(ONE));
+      for (let i = 0; i < Number(k.abs().n); i++) out = { num: mul(out.num, base.num), den: mul(out.den, base.den) };
+      return k.s < 0 ? { num: out.den, den: out.num } : out;
+    }
+    const [a, b] = args.map(toRational);
+    if (fn === "add" || fn === "subtract")
+      return { num: add(mul(a.num, b.den), mul(b.num, a.den), fn === "add" ? 1 : -1), den: mul(a.den, b.den) };
+    if (fn === "multiply") return { num: mul(a.num, b.num), den: mul(a.den, b.den) };
+    if (fn === "divide") {
+      if (!b.num.size) throw new NotPolynomial("division by zero");
+      return { num: mul(a.num, b.den), den: mul(a.den, b.num) };
+    }
+    throw new NotPolynomial(fn);
   }
+  return ratConst(toPoly(node));
 }
 // Cancels common factors: (x² − 1)/(x − 1) = x + 1. The denominator keeps a
 // positive leading number of 1.
@@ -721,7 +713,7 @@ const approxText = (v: string, x: number, locale: Locale) => `${v} ≈ ${decimal
 const approxLatex = (v: string, x: number, locale: Locale) => `${v} \\approx ${decimal(Math.abs(x) < 1e-12 ? 0 : x, locale).replace(",", "{,}").replace("−", "-")}`;
 
 // √(n/d) as p·√r with whole numbers: √(8/9) = 2/3·√2.
-export function surd(value: Fraction): { outside: Fraction; inside: bigint } {
+export function surd(value: Fraction) {
   let k = value.n * value.d;
   let outside = 1n;
   for (let i = 2n; i * i <= k && i < 100_000n; i++)
@@ -876,6 +868,11 @@ function separatorCommas(s: string): Set<number> {
   return commas;
 }
 
+const vectorSymbols = new Map<string, Exclude<VToken["t"], "num">>([
+  ["(", "("], ["[", "("], [")", ")"], ["]", ")"], ["|", "|"], [";", ";"], [",", ";"],
+  ["+", "+"], ["-", "-"], ["·", "·"], ["×", "×"], ["/", "/"], ["^", "^"],
+]);
+
 function vectorTokens(text: string, locale: Locale): { tokens: VToken[]; separator: string } | null {
   const s = text
     .trim()
@@ -905,15 +902,15 @@ function vectorTokens(text: string, locale: Locale): { tokens: VToken[]; separat
     }
     const sep = c === ";" || c === ",";
     if (sep && !separator) separator = c;
-    const map: Record<string, VToken["t"]> = { "(": "(", "[": "(", ")": ")", "]": ")", "|": "|", ";": ";", ",": ";", "+": "+", "-": "-", "·": "·", "×": "×", "/": "/", "^": "^" };
-    if (!map[c]) return null;
-    tokens.push({ t: map[c] } as VToken);
+    const t = vectorSymbols.get(c);
+    if (!t) return null;
+    tokens.push({ t });
     i++;
   }
   return { tokens, separator };
 }
 
-function parseVectors(tokens: VToken[]): { value: VValue; sawVector: boolean; bar: boolean } {
+function parseVectors(tokens: VToken[]) {
   let i = 0;
   let sawVector = false,
     bar = false;
@@ -951,12 +948,12 @@ function parseVectors(tokens: VToken[]): { value: VValue; sawVector: boolean; ba
   };
   function expr(): VValue {
     let left = term();
-    while (peek() === "+" || peek() === "-") {
-      const op = peek() as "+" | "-";
+    for (;;) {
+      const op = peek();
+      if (op !== "+" && op !== "-") return left;
       i++;
       left = add(left, term(), op);
     }
-    return left;
   }
   function term(): VValue {
     let left = unary();
@@ -1000,9 +997,9 @@ function parseVectors(tokens: VToken[]): { value: VValue; sawVector: boolean; ba
       }
       expect(")");
       if (parts.length === 1) return parts[0];
-      if (parts.length > 10 || parts.some((p) => p.kind !== "s")) throw new NotVector();
+      if (parts.length > 10 || !parts.every((p) => p.kind === "s")) throw new NotVector();
       sawVector = true;
-      return vector(parts.map((p) => (p as { s: VNum }).s), { op: "literal" });
+      return vector(parts.map((p) => p.s), { op: "literal" });
     }
     if (token.t === "|") {
       const inner = expr();
@@ -1102,7 +1099,13 @@ function vectorActions(text: string, locale: Locale): MathAction[] | null {
     }
     return actions;
   }
-  const label = { dot: say("Skalarprodukt", "Dot product"), cross: say("Kreuzprodukt", "Cross product"), abs: say("Betrag", "Magnitude") }[value.how.op as string] || (say("Ergebnis", "Result"));
+  const label = {
+    dot: say("Skalarprodukt", "Dot product"),
+    cross: say("Kreuzprodukt", "Cross product"),
+    abs: say("Betrag", "Magnitude"),
+    literal: say("Ergebnis", "Result"),
+    other: say("Ergebnis", "Result"),
+  }[value.how.op];
   const exact = vexact(value);
   const eq = exact ? "=" : "≈";
   const eqLatex = exact ? "=" : "\\approx";
@@ -1185,11 +1188,11 @@ export function mathActions(text: string, locale: Locale): MathAction[] {
       // Several variables: solve for each one that appears linearly.
       return vars
         .filter((v) => degree(p, v) === 1 && [...p.values()].every((t) => !t.mono[v] || Object.keys(t.mono).length === 1))
-        .map((v) => {
+        .map((v): MathAction => {
           const a = p.get(`${v}^1`)!.coef;
           const restPoly: Poly = new Map();
           for (const t of p.values()) if (!t.mono[v]) addTo(restPoly, t.mono, t.coef.neg().div(a));
-          return { kind: "solve", label: say(`Nach ${v} auflösen`, `Solve for ${v}`), text: `⇒ ${v} = ${polyText(restPoly, locale)}`, latex: `\\Rightarrow ${v} = ${polyLatex(restPoly)}` } as MathAction;
+          return { kind: "solve", label: say(`Nach ${v} auflösen`, `Solve for ${v}`), text: `⇒ ${v} = ${polyText(restPoly, locale)}`, latex: `\\Rightarrow ${v} = ${polyLatex(restPoly)}` };
         });
     }
     const node = parse(input.expr);

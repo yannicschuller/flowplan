@@ -5,7 +5,7 @@ import { Window } from "happy-dom"
 
 async function setup(t: TestContext, consentRequired: boolean) {
   const win = new Window({ url: "https://flowplan.test/" })
-  Object.assign(globalThis, {
+  const globals = {
     window: win,
     document: win.document,
     localStorage: win.localStorage,
@@ -25,7 +25,11 @@ async function setup(t: TestContext, consentRequired: boolean) {
     requestAnimationFrame: win.requestAnimationFrame.bind(win),
     cancelAnimationFrame: win.cancelAnimationFrame.bind(win),
     IS_REACT_ACT_ENVIRONMENT: true,
-  })
+  }
+  const previous = Object.getOwnPropertyDescriptors(globalThis)
+  for (const [name, value] of Object.entries(globals)) {
+    Object.defineProperty(globalThis, name, { value, configurable: true, writable: true })
+  }
   const { act, createElement: h } = await import("react")
   const { createRoot } = await import("react-dom/client")
   const { Editor, EditorContent } = await import("@tiptap/react")
@@ -100,6 +104,11 @@ async function setup(t: TestContext, consentRequired: boolean) {
     await act(async () => root.unmount())
     editor.destroy()
     await win.happyDOM.close()
+    for (const name of Object.keys(globals)) {
+      const descriptor = previous[name]
+      if (descriptor) Object.defineProperty(globalThis, name, descriptor)
+      else Reflect.deleteProperty(globalThis, name)
+    }
   })
   const children = h(QueryBoundary, { accountId: "owner", children: h(EditorContent, { editor }) })
   await act(async () => root.render(h(LocaleProvider, { locale: "en", children })))

@@ -19,6 +19,8 @@
 // an absolute http(s)/mailto URL.
 // Pure functions over a minimal shape of pdf.js's objects: tested in node.
 
+import { z } from "zod";
+
 export const MAX_ANNOTATIONS_PER_PAGE = 1000;
 export const MAX_LINKS_PER_PAGE = 200;
 export const MAX_OUTLINE_ITEMS = 500;
@@ -52,12 +54,14 @@ export type PdfDocLike = {
 
 export const isPlace = (target: PdfLinkTarget): target is PdfPlace => "page" in target;
 
+function unary<Input, Output>(parse: (value: Input) => Output) {
+  return (value: Input) => parse(value);
+}
+
 // An address a PDF may open: absolute http(s) without credentials in it
 // ("https://bank.example@evil.example"), or mailto. Anything else: null.
-export function safeExternalUrl(raw: unknown): string | null {
-  if (typeof raw !== "string") return null;
-  const text = raw.trim();
-  if (!text || text.length > MAX_URL_LENGTH || /[\u0000- \u007f-\u009f]/.test(text)) return null;
+const externalUrl = z.string().trim().transform((text): string | null => {
+  if (!text || text.length > MAX_URL_LENGTH || /[\p{Cc} ]/u.test(text)) return null;
   let url: URL;
   try {
     url = new URL(text);
@@ -67,7 +71,9 @@ export function safeExternalUrl(raw: unknown): string | null {
   if (url.protocol === "http:" || url.protocol === "https:") return url.hostname && !url.username && !url.password ? url.href : null;
   if (url.protocol === "mailto:") return url.pathname || url.search ? url.href : null;
   return null;
-}
+}).catch(null);
+export const safeExternalUrl = unary(externalUrl.parse);
+
 // What the question before opening names: the host, or the address of a
 // mailto link.
 export function linkLabel(url: string): string {
@@ -81,24 +87,28 @@ export function linkLabel(url: string): string {
 }
 
 // A title from a PDF: one line, no control or direction characters.
-export function cleanPdfTitle(value: unknown): string {
-  if (typeof value !== "string") return "";
-  return value
-    .replace(/[\u0000-\u001f\u007f-\u009f‎‏‪-‮⁦-⁩]+/g, " ")
+const pdfTitle = z.string().transform((value) =>
+  value
+    .replace(/[\p{Cc}\u200e\u200f\u202a-\u202e\u2066-\u2069]+/gu, " ")
     .replace(/\s+/g, " ")
     .trim()
     .slice(0, PDF_TITLE_MAX)
-    .trim();
-}
+    .trim(),
+).catch("");
+export const cleanPdfTitle = unary(pdfTitle.parse);
 
+const coordinate = z.number();
+const rectangle = z.tuple([coordinate, coordinate, coordinate, coordinate]);
 const round = (n: number, digits = 4) => Math.round(n * 10 ** digits) / 10 ** digits;
 const clamp = (n: number, min: number, max: number) => Math.min(max, Math.max(min, n));
 
 // An annotation's rectangle (PDF user space) as fractions of the page as
 // shown (rotation and crop box applied by the viewport).
 export function linkBox(rect: unknown, viewport: Viewport): { x: number; y: number; w: number; h: number } | null {
-  if (!Array.isArray(rect) || rect.length !== 4 || !rect.every((n) => typeof n === "number" && Number.isFinite(n))) return null;
-  const [a, b, c, d] = rect as number[];
+  if (!Array.isArray(rect) || rect.length !== 4) return null;
+  const parsed = rectangle.safeParse(rect);
+  if (!parsed.success) return null;
+  const [a, b, c, d] = parsed.data;
   const [x1, y1] = viewport.convertToViewportPoint(a, b);
   const [x2, y2] = viewport.convertToViewportPoint(c, d);
   const { width, height } = viewport;
@@ -112,44 +122,60 @@ export function linkBox(rect: unknown, viewport: Viewport): { x: number; y: numb
   return { x: round(left / width), y: round(top / height), w: round((right - left) / width), h: round((bottom - top) / height) };
 }
 
+async function optionalPdfData<T>(request: Promise<T>): Promise<T | null> {
+  try {
+    return await request;
+  } catch {
+    return null;
+  }
+}
+
 // Viewports of the pages a call asked for (several links to one page).
 type Cache = Map<number, Promise<Viewport | null>>;
 function viewportOf(doc: PdfDocLike, page: number, cache: Cache) {
   let viewport = cache.get(page);
   if (!viewport) {
-    viewport = doc
-      .getPage(page)
-      .then((p) => p.getViewport({ scale: 1 }))
-      .catch(() => null);
+    viewport = optionalPdfData(doc.getPage(page).then((p) => p.getViewport({ scale: 1 })));
     cache.set(page, viewport);
   }
   return viewport;
 }
 
+const pdfText = z.string();
+const pageIndex = z.number().refine(Number.isInteger);
+const pageReference = z.custom<{ num: number; gen: number }>((ref) =>
+  (z.util.isObject(ref) || Array.isArray(ref)) && "num" in ref && Number.isInteger(ref.num) && "gen" in ref && Number.isInteger(ref.gen),
+);
+
 // A destination (named or explicit) as a page and, where it says, the
 // height on the page. Unknown, broken or out-of-range: null.
 export async function resolveDest(doc: PdfDocLike, dest: unknown, cache: Cache = new Map()): Promise<PdfPlace | null> {
-  let explicit: unknown = dest;
-  if (typeof dest === "string") {
-    if (!dest || dest.length > MAX_DEST_NAME) return null;
-    explicit = await doc.getDestination(dest).catch(() => null);
+  const name = pdfText.safeParse(dest);
+  let explicit = dest;
+  if (name.success) {
+    if (!name.data || name.data.length > MAX_DEST_NAME) return null;
+    explicit = await optionalPdfData(doc.getDestination(name.data));
   }
   if (!Array.isArray(explicit) || !explicit.length || explicit.length > 6) return null;
-  const ref = explicit[0] as unknown;
-  let index: number | null = null;
-  if (typeof ref === "number" && Number.isInteger(ref)) index = ref;
-  else if (ref && typeof ref === "object" && Number.isInteger((ref as { num?: unknown }).num) && Number.isInteger((ref as { gen?: unknown }).gen))
-    index = await doc.getPageIndex(ref as { num: number; gen: number }).catch(() => null);
+  const ref: unknown = explicit[0];
+  const direct = pageIndex.safeParse(ref);
+  let index: number | null;
+  if (direct.success) index = direct.data;
+  else {
+    const reference = pageReference.safeParse(ref);
+    if (!reference.success) return null;
+    index = await optionalPdfData(doc.getPageIndex(reference.data));
+  }
   if (index === null || !Number.isInteger(index) || index < 0 || index >= doc.numPages) return null;
   const page = index + 1;
   // /XYZ left top zoom, /FitH top, /FitBH top: the height to show.
-  const kind = (explicit[1] as { name?: unknown } | undefined)?.name;
-  const top = kind === "XYZ" ? explicit[3] : kind === "FitH" || kind === "FitBH" ? explicit[2] : null;
-  if (typeof top !== "number" || !Number.isFinite(top)) return { page };
+  const kind = explicit[1]?.name;
+  const top = coordinate.safeParse(kind === "XYZ" ? explicit[3] : kind === "FitH" || kind === "FitBH" ? explicit[2] : null);
+  if (!top.success) return { page };
   const viewport = await viewportOf(doc, page, cache);
   if (!viewport) return { page };
-  const left = kind === "XYZ" && typeof explicit[2] === "number" && Number.isFinite(explicit[2]) ? explicit[2] : 0;
-  const y = viewport.convertToViewportPoint(left, top)[1];
+  const left = kind === "XYZ" && Number.isFinite(explicit[2]) ? explicit[2] : 0;
+  const y = viewport.convertToViewportPoint(left, top.data)[1];
   if (!Number.isFinite(y)) return { page };
   const at = round(clamp(y, 0, viewport.height), 2);
   return at > 0 ? { page, y: at } : { page };
@@ -162,6 +188,10 @@ export function namedTarget(action: unknown, page: number, pages: number): PdfPl
 }
 
 type RawAnnotation = { subtype?: unknown; rect?: unknown; dest?: unknown; action?: unknown; unsafeUrl?: unknown; newWindow?: unknown; attachment?: unknown };
+
+const linkAnnotation = z.custom<RawAnnotation & { subtype: "Link" }>((raw) =>
+  (z.util.isObject(raw) || Array.isArray(raw)) && "subtype" in raw && raw.subtype === "Link",
+);
 
 // Where an external link goes, or null (see the top of this file).
 export function externalTarget(annotation: RawAnnotation): string | null {
@@ -181,16 +211,20 @@ export async function pageLinks(doc: PdfDocLike, number: number): Promise<PdfLin
   const links: PdfLink[] = [];
   for (const raw of annotations.slice(0, MAX_ANNOTATIONS_PER_PAGE)) {
     if (links.length >= MAX_LINKS_PER_PAGE) break;
-    const annotation = raw as RawAnnotation | null;
-    if (!annotation || typeof annotation !== "object" || annotation.subtype !== "Link") continue;
+    const parsed = linkAnnotation.safeParse(raw);
+    if (!parsed.success) continue;
+    const annotation = parsed.data;
     const box = linkBox(annotation.rect, viewport);
     if (!box) continue;
     let target: PdfLinkTarget | null = null;
     if (annotation.dest !== undefined && annotation.dest !== null) target = await resolveDest(doc, annotation.dest, cache);
-    else if (typeof annotation.action === "string") target = namedTarget(annotation.action, number, doc.numPages);
     else {
-      const url = externalTarget(annotation);
-      if (url) target = { url };
+      const action = pdfText.safeParse(annotation.action);
+      if (action.success) target = namedTarget(action.data, number, doc.numPages);
+      else {
+        const url = externalTarget(annotation);
+        if (url) target = { url };
+      }
     }
     if (target) links.push({ ...box, target });
   }
@@ -198,31 +232,35 @@ export async function pageLinks(doc: PdfDocLike, number: number): Promise<PdfLin
 }
 
 type RawOutline = { title?: unknown; dest?: unknown; items?: unknown };
+const outlineEntry = z.custom<RawOutline>((item) => z.util.isObject(item) || Array.isArray(item));
 
 // The outline, depth first, as a flat list with levels (0 = top). Items
 // that lead nowhere in the PDF (an external link, a broken destination)
 // take the place of the first item below them that does, or go; at most
 // MAX_OUTLINE_ITEMS items of at most MAX_OUTLINE_DEPTH levels.
 export async function pdfOutline(doc: PdfDocLike): Promise<PdfOutlineItem[]> {
-  const root = await doc.getOutline().catch(() => null);
+  const root = await optionalPdfData(doc.getOutline());
   if (!Array.isArray(root)) return [];
   const cache: Cache = new Map();
   const found: { title: string; level: number; place: PdfPlace | null }[] = [];
-  const stack: { item: RawOutline; level: number }[] = root
+  const stack: { item: unknown; level: number }[] = root
     .slice(0, MAX_OUTLINE_ITEMS)
     .reverse()
-    .map((item) => ({ item: item as RawOutline, level: 0 }));
+    .map((item) => ({ item, level: 0 }));
   let visits = 0;
   while (stack.length && found.length < MAX_OUTLINE_ITEMS && visits++ < MAX_OUTLINE_VISITS) {
-    const { item, level } = stack.pop()!;
-    if (!item || typeof item !== "object") continue;
+    const { item: raw, level } = stack[stack.length - 1];
+    stack.pop();
+    const parsed = outlineEntry.safeParse(raw);
+    if (!parsed.success) continue;
+    const item = parsed.data;
     const title = cleanPdfTitle(item.title);
     const place = item.dest !== undefined && item.dest !== null ? await resolveDest(doc, item.dest, cache) : null;
-    const kids = Array.isArray(item.items) && item.items.length > 0 && level + 1 < MAX_OUTLINE_DEPTH;
+    const kids = Array.isArray(item.items) && item.items.length > 0 && level + 1 < MAX_OUTLINE_DEPTH ? item.items : null;
     // An item that leads nowhere counts only for what is below it.
     if (title && (place || kids)) found.push({ title, level, place });
     if (kids && stack.length < MAX_OUTLINE_VISITS)
-      for (const child of (item.items as unknown[]).slice(0, MAX_OUTLINE_ITEMS).reverse()) stack.push({ item: child as RawOutline, level: level + 1 });
+      for (const child of kids.slice(0, MAX_OUTLINE_ITEMS).reverse()) stack.push({ item: child, level: level + 1 });
   }
   const items: PdfOutlineItem[] = [];
   found.forEach((entry, index) => {

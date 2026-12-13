@@ -15,6 +15,7 @@
 // no table either – what one process saw goes to the others over the bus
 // ("presence"), at most every WRITE_EVERY ms per person and page, and they
 // keep it in their memory alongside their own.
+import { z } from "zod";
 import { and, eq, gt, sql as dsql } from "drizzle-orm";
 import { all, noteNamesRead, noteNamesWritten, sql } from "@/modules/platform/db";
 import { orm } from "@/modules/platform/orm";
@@ -28,7 +29,7 @@ export const PRESENT_MS = 45_000;
 const WRITE_EVERY = 15_000;
 
 type Seen = Map<string, number>; // user id → last request (ms)
-const runtime = globalThis as { flowplanPagePresence?: Map<string, Seen>; flowplanPresenceWritten?: Map<string, number> };
+const runtime: typeof globalThis & { flowplanPagePresence?: Map<string, Seen>; flowplanPresenceWritten?: Map<string, number> } = globalThis;
 const seenByPage = () => (runtime.flowplanPagePresence ??= new Map());
 const written = () => (runtime.flowplanPresenceWritten ??= new Map());
 
@@ -57,13 +58,15 @@ function seenAt(pageId: string, userId: string, at: number, now: number) {
   if (arrived) noteNamesWritten([presenceName(pageId)]);
   return arrived;
 }
-const shared = globalThis as { flowplanPresenceBus?: boolean };
+const shared: typeof globalThis & { flowplanPresenceBus?: boolean } = globalThis;
+const presenceMessage = z.object({ p: z.string(), gone: z.unknown().optional() });
+const presenceUpdate = z.object({ u: z.string(), at: z.union([z.number(), z.literal(Infinity)]) });
 function listen() {
   if (shared.flowplanPresenceBus) return;
   shared.flowplanPresenceBus = true;
   onBus("presence", (payload) => {
-    const m = payload as { p?: unknown; u?: unknown; at?: unknown; gone?: unknown };
-    if (typeof m?.p !== "string") return;
+    const m = presenceMessage.safeParse(payload).data;
+    if (!m) return;
     if (m.gone) {
       seenByPage().delete(m.p);
       noteNamesWritten([presenceName(m.p)]);
@@ -71,7 +74,8 @@ function listen() {
     }
     const now = Date.now();
     // Never ahead of this process's clock (the same host: the same clock).
-    if (typeof m.u === "string" && typeof m.at === "number" && m.at > now - PRESENT_MS) seenAt(m.p, m.u, Math.min(m.at, now), now);
+    const update = presenceUpdate.safeParse(payload).data;
+    if (update && update.at > now - PRESENT_MS) seenAt(m.p, update.u, Math.min(update.at, now), now);
   });
 }
 if (multiProcess() && !clusterMode()) listen();

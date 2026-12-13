@@ -7,6 +7,7 @@ import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { createdResult } from "./helpers/created-result";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-form-lists-"));
 process.env.APP_URL = "https://flowplan.example.test";
@@ -85,11 +86,11 @@ test("only one-line text questions have a list", () => {
 // A workspace with a database "Anmeldung": name, city and an internal note.
 const owner = id();
 await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", owner, owner, "Lists", "lists@example.test");
-const user = { id: owner, name: "Lists", email: "lists@example.test", groups: [], isAdmin: false, disabled: 0, created_at: "" } as never;
+const user = { id: owner, name: "Lists", email: "lists@example.test", groups: [], isAdmin: false, disabled: 0, created_at: "" };
 const wid = await createWorkspace(owner, "Verein");
 const sid = (await bootstrap(user, wid)).spaces[0].id;
-const act = async (body: Record<string, unknown>): Promise<any> => await command(user, body);
-const pageId = (await act({ action: "page.create", workspaceId: wid, spaceId: sid, kind: "database", title: "Anmeldung" })).id as string;
+const act = async <Input extends { action: string }>(body: Input): Promise<any> => await command(user, body);
+const pageId = createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: sid, kind: "database", title: "Anmeldung" })).id;
 const db = await database(pageId);
 await act({
   action: "database.update",

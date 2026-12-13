@@ -29,7 +29,7 @@ import { callMembersTable } from "@/modules/platform/db-schema/call-members";
 import { pagesTable } from "@/modules/platform/db-schema/pages";
 import { shareLinksTable } from "@/modules/platform/db-schema/share-links";
 import { callGuestLinksTable } from "./db-schema/call-guest-links";
-import { callGuestsOn, callLinkOf } from "./call-link";
+import { callGuestsOn } from "./call-link";
 export { callGuestsOn, callLinkOf } from "./call-link";
 import type { Identity } from "@/modules/shared/types";
 import { callRow, contextOf } from "./store";
@@ -95,7 +95,7 @@ export async function callGuestLink(user: Identity, callId: string, now = Date.n
 // on: a link (kept when there is one); off: revoked – every guest goes.
 // `share`: the share link (its token) of a page guests may see, or null.
 export const callGuestLinkInput = z.object({ mode: z.enum(["on", "off"]), share: z.uuid().nullable().optional() });
-export async function setCallGuestLink(user: Identity, callId: string, input: unknown, now = Date.now()) {
+export async function setCallGuestLink(user: Identity, callId: string, input: Parameters<typeof callGuestLinkInput.parse>[0], now = Date.now()) {
   const b = callGuestLinkInput.parse(input);
   const { row, access } = await requireModerator(user, callId);
   if (b.mode === "on") {
@@ -135,7 +135,7 @@ export async function setCallGuestLink(user: Identity, callId: string, input: un
 
 // A moderator lets a waiting guest in, or sends a guest away (out of the
 // call as well).
-export async function admitCallGuest(user: Identity, callId: string, guestId: unknown, allowed: boolean, now = Date.now()) {
+export async function admitCallGuest(user: Identity, callId: string, guestId: string, allowed: boolean, now = Date.now()) {
   const id = z.uuid().parse(guestId);
   const { row } = await requireModerator(user, callId);
   const link = await linkOfCall(callId);

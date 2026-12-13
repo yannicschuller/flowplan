@@ -3,6 +3,7 @@
 // the object storage, the instances alive, the leader and what the
 // distributed queues hold. Part of the monitoring overview
 // (modules/admin-console/admin-monitoring.ts); no secrets (hosts only, no credentials).
+import { errorMessage } from "@/modules/platform/error-message";
 import { and, count as countRows, eq, gt, isNull, lt, lte, type SQL } from "drizzle-orm";
 import type { PgTable } from "drizzle-orm/pg-core";
 import { one } from "@/modules/platform/db";
@@ -94,7 +95,7 @@ export async function systemOverview(now = Date.now()): Promise<SystemOverview> 
   try {
     instances = await liveInstances(now);
   } catch (error) {
-    instancesError = String((error as Error).message || error);
+    instancesError = errorMessage(error) || "Unknown error";
   }
   const leaderEntry = instances.find((i) => i.leader);
   const mirror = await storageStatus().catch(() => ({ enabled: false as const }));

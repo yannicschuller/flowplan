@@ -96,18 +96,18 @@ export function LibraryCreateDialog({
         field.current?.focus();
       }}
     >
-      <form className="library-create-form [display:grid] gap-fixed-14" onSubmit={submit}>
+      <form className="library-create-form display-grid gap-fixed-14" onSubmit={submit}>
         {shown.where && (
-          <p className="library-create-where flex items-center gap-fixed-6 m-[calc(-1_*_theme(--spacing-fixed-10))_0_0] text-muted-foreground [font-size:var(--text-md)]">
+          <p className="library-create-where flex items-center gap-fixed-6 m-[calc(-1*theme(--spacing-fixed-10))_0_0] text-muted-foreground [font-size:var(--text-md)]">
             <shown.icon size={15} aria-hidden /> {shown.where}
           </p>
         )}
-        <label className="library-create-field [display:grid] gap-fixed-6">
+        <label className="library-create-field display-grid gap-fixed-6">
           {shown.label}
           <input ref={field} autoFocus value={title} maxLength={500} onChange={(e) => setTitle(e.target.value)} placeholder={shown.placeholder} enterKeyHint="done" />
         </label>
         {create?.kind === "page" && create.chapters && (
-          <label className="library-create-field [display:grid] gap-fixed-6">
+          <label className="library-create-field display-grid gap-fixed-6">
             {t("Kapitel", "Chapter")}
             <Select value={chapter} onChange={(e) => setChapter(e.target.value)}>
               {create.chapters.map((c) => (

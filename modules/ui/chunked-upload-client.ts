@@ -14,7 +14,7 @@ import { ensureReadable } from "./unreadable-file";
 // browser specs make small files go in small parts through this global
 // (Playwright's addInitScript): { threshold, partSize } in bytes.
 type TestHook = { threshold?: number; partSize?: number };
-const hook = () => (globalThis as unknown as { __flowplanChunkedUpload?: TestHook }).__flowplanChunkedUpload;
+const hook = () => (globalThis as { __flowplanChunkedUpload?: TestHook }).__flowplanChunkedUpload;
 
 export type PartsOptions = {
   purpose: "upload" | "import";
@@ -90,7 +90,7 @@ export async function uploadInParts(file: Blob & { name?: string; lastModified?:
     const started = await answer("/api/uploads", {
       method: "POST",
       headers: json,
-      body: JSON.stringify({ purpose: options.purpose, name, size: total, type: file.type || "", fields: options.fields, ...(hook()?.partSize ? { partSize: hook()!.partSize } : {}) }),
+      body: JSON.stringify({ purpose: options.purpose, name, size: total, type: file.type || "", fields: options.fields, ...(!!hook()?.partSize && { partSize: hook()!.partSize }) }),
     });
     if (!started.ok) return started;
     const data = (await started.json()) as { id: string; partSize: number; received: number };
@@ -161,5 +161,5 @@ export function partsOfForm(form: FormData) {
   const file = form.get("file");
   const fields: Record<string, string> = {};
   for (const [name, value] of form.entries()) if (name !== "file" && typeof value === "string") fields[name] = value;
-  return { file: file instanceof Blob ? (file as File) : null, fields };
+  return { file: file instanceof Blob ? file : null, fields };
 }

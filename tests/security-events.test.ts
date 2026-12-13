@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import type { Playbook } from "../modules/auth/security-playbooks";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -28,7 +29,7 @@ const reset = async () => {
 const person = async (name: string) => {
   const uid = id();
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${name.toLowerCase()}@example.test`);
-  return { id: uid, name, email: `${name.toLowerCase()}@example.test`, groups: [], isAdmin: true, disabled: 0, created_at: "" } as Identity;
+  return { id: uid, name, email: `${name.toLowerCase()}@example.test`, groups: [], isAdmin: true, disabled: 0, created_at: "" } satisfies Identity;
 };
 const headersFrom = (address: string, extra: Record<string, string> = {}) =>
   new Headers({ "x-forwarded-for": address, "user-agent": "Mozilla/5.0 (Macintosh; Mac OS X 14_0) Chrome/130.0", ...extra });
@@ -340,8 +341,9 @@ test("every rule has steps, and every link of a step leads to a real section", a
   const { securityPlaybooks } = await import("../modules/auth/security-playbooks");
   const { securityRules } = await import("../modules/i18n/security-kinds");
   const { parseSettingsHash } = await import("../modules/settings-kit/settings-sections");
+  const playbooks: Partial<Record<string, Playbook>> = securityPlaybooks;
   for (const rule of Object.keys(securityRules)) {
-    const p = securityPlaybooks[rule as keyof typeof securityPlaybooks];
+    const p = playbooks[rule];
     assert.ok(p && p.steps.length >= 2, rule);
     assert.ok(p.meaning.de && p.meaning.en && p.harmless.de && p.harmless.en, rule);
     for (const step of p.steps) {

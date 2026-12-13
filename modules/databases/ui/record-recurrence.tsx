@@ -1,3 +1,5 @@
+import type { Hosts } from "@/modules/ui/host-slots";
+import { reportDatabaseError } from "./database-action";
 import { ArrowsClockwise as RecurrenceIcon } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { parseRecurrence, recurrenceLabels, recurrenceText, type Recurrence } from "@/modules/shared/recurrence";
@@ -9,7 +11,7 @@ export function RecordRecurrence({ row, editable, autoOpen, act }: {
   row: Pick<Row, "id" | "version" | "recurrence">;
   editable: boolean;
   autoOpen: boolean;
-  act: (command: Record<string, unknown>) => Promise<unknown>;
+  act: Parameters<Hosts["databaseView"]["default"]>[0]["mutate"];
 }) {
   const t = useT();
   const rule = parseRecurrence(row.recurrence);
@@ -19,7 +21,7 @@ export function RecordRecurrence({ row, editable, autoOpen, act }: {
       rowId: row.id,
       version: row.version,
       recurrence: next,
-    });
+    }).catch(reportDatabaseError);
   const base: Recurrence = rule || { freq: "weekly", interval: 1 };
   const summary = rule ? recurrenceText(rule, t) : "";
   return (
@@ -44,13 +46,11 @@ export function RecordRecurrence({ row, editable, autoOpen, act }: {
                   aria-label={t("Wiederholung", "Recurrence")}
                   disabled={!editable}
                   value={rule?.freq || ""}
-                  onChange={(e) =>
-                    void save(
-                      e.target.value
-                        ? { ...base, freq: e.target.value as Recurrence["freq"] }
-                        : null,
-                    )
-                  }
+                  onChange={(e) => {
+                    if (!e.target.value) return save(null);
+                    const freq = e.target.value;
+                    if (freq === "daily" || freq === "weekly" || freq === "monthly" || freq === "yearly") return save({ ...base, freq });
+                  }}
                 >
                   <option value="">{t("Keine", "None")}</option>
                   {Object.entries(recurrenceLabels).map(([key, [label]]) => (
@@ -75,8 +75,7 @@ export function RecordRecurrence({ row, editable, autoOpen, act }: {
                             99,
                             Math.max(1, Math.round(Number(e.target.value) || 1)),
                           );
-                          if (interval !== rule.interval)
-                            void save({ ...rule, interval });
+                          if (interval !== rule.interval) return save({ ...rule, interval });
                         }}
                       />
                       {t(recurrenceLabels[rule.freq][1])}
@@ -90,8 +89,7 @@ export function RecordRecurrence({ row, editable, autoOpen, act }: {
                         defaultValue={rule.until || ""}
                         onBlur={(e) => {
                           const until = e.target.value || undefined;
-                          if (until !== rule.until)
-                            void save({ ...rule, count: undefined, until });
+                          if (until !== rule.until) return save({ ...rule, count: undefined, until });
                         }}
                       />
                     </label>
@@ -105,7 +103,7 @@ export function RecordRecurrence({ row, editable, autoOpen, act }: {
                           const date = e.target.value;
                           e.target.value = "";
                           if (date && !rule.exclude?.includes(date))
-                            void save({
+                            return save({
                               ...rule,
                               exclude: [...(rule.exclude || []), date].sort(),
                             });
@@ -122,7 +120,7 @@ export function RecordRecurrence({ row, editable, autoOpen, act }: {
                             disabled={!editable}
                             aria-label={t(`${date} wieder einplanen`, `Schedule ${date} again`)}
                             onClick={() =>
-                              void save({
+                              save({
                                 ...rule,
                                 exclude: rule.exclude!.filter((d) => d !== date),
                               })

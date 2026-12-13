@@ -1,5 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import { keepInstanceAi } from "./instance-ai";
+import { createdResult } from "../helpers/created-result";
 
 keepInstanceAi();
 
@@ -14,15 +15,16 @@ const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
 const shots = process.env.DEVICE_AI_SCREENSHOTS || "";
 test.setTimeout(120_000);
 
+type DeviceCall = { op: string; id: string; schema?: boolean };
 type Mode = "ok" | "slow" | "off";
 async function stubBridge(page: Page, mode: Mode) {
   await page.addInitScript((mode: Mode) => {
-    const calls: unknown[] = [];
+    const calls: DeviceCall[] = [];
     const cancelled = new Set<string>();
     const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
     const error = (code: string) => Object.assign(new Error(code), { code });
-    (window as unknown as Record<string, unknown>).__deviceCalls = calls;
-    (window as unknown as Record<string, unknown>).FlowplanApp = {
+    Object.assign(window, { __deviceCalls: calls });
+    const bridge = {
       platform: "ios",
       version: "test",
       ai: {
@@ -60,6 +62,7 @@ async function stubBridge(page: Page, mode: Mode) {
         },
       },
     };
+    Object.assign(window, { FlowplanApp: bridge });
   }, mode);
 }
 
@@ -67,7 +70,7 @@ async function setup(page: Page, mode: Mode) {
   await stubBridge(page, mode);
   await page.request.post("/api/auth/demo", { headers: { origin } });
   const boot = await (await page.request.get("/api/bootstrap")).json();
-  const command = async (data: Record<string, unknown>) => {
+  const command = async <Input extends { action: string }>(data: Input) => {
     const response = await page.request.post("/api/command", { headers: { origin }, data });
     if (!response.ok()) throw new Error(await response.text());
     return response.json();
@@ -75,7 +78,7 @@ async function setup(page: Page, mode: Mode) {
   await command({ action: "profile.onboarded" });
   // No AI on the server, whatever specs before this one switched on.
   await command({ action: "admin.ai", settings: { enabled: false } });
-  const id = (await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title: `Wochenplan ${Date.now()}`, kind: "document" })).id as string;
+  const id = createdResult(await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title: `Wochenplan ${Date.now()}`, kind: "document" })).id;
   // Nothing of the page may go to the server's AI.
   const aiRequests: string[] = [];
   page.on("request", (request) => {
@@ -89,7 +92,11 @@ async function setup(page: Page, mode: Mode) {
   await page.keyboard.type("Das ist ein Text mit fehlern den wir verbesern wollen.");
   return { id, editor, aiRequests, boot };
 }
-const deviceCalls = (page: Page) => page.evaluate(() => (window as unknown as { __deviceCalls: { op: string; id: string; schema?: boolean }[] }).__deviceCalls);
+const deviceCalls = (page: Page) => page.evaluate(() => {
+  const w: Window & { __deviceCalls?: DeviceCall[] } = window;
+  if (w.__deviceCalls === undefined) throw new Error("Missing __deviceCalls");
+  return w.__deviceCalls;
+});
 async function selectParagraph(page: Page) {
   await page.locator(".ProseMirror p").first().click({ clickCount: 3 });
 }

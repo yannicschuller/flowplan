@@ -69,7 +69,7 @@ test("with sub-pages: every page below, with the titles above it", () => {
 
 test("the filter looks at title and preview, every word, ignoring case and accents", () => {
   const deep = placeEntries(index, { kind: "page", id: coding.id }, true);
-  const previews: Record<string, string> = { [closures.id]: "Funktionen über Scopes" };
+  const previews = { [closures.id]: "Funktionen über Scopes" };
   const preview = (id: string) => previews[id];
   assert.deepEqual(titles(filterEntries(deep, "java", preview)), ["JavaScript"]);
   assert.deepEqual(titles(filterEntries(deep, "UBER scopes", preview)), ["Closures"]);

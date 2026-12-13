@@ -4,7 +4,7 @@
 // (modules/whiteboards/whiteboard-diagram-graph.ts). The common syntax is covered; lines
 // that are not understood are collected and reported, never guessed.
 import type { ShapeKind } from "./whiteboard-model";
-import type { MarkerKind } from "./whiteboard-diagram-model";
+import { diagramEntry, type MarkerKind } from "./whiteboard-diagram-model";
 import type { LayoutDirection } from "./whiteboard-autolayout";
 import {
   DiagramImportError,
@@ -23,7 +23,7 @@ import {
 
 type Line = { n: number; raw: string; text: string };
 const UNSUPPORTED = /^(gantt|pie|journey|gitGraph|timeline|quadrantChart|sankey(-beta)?|xychart(-beta)?|block(-beta)?|C4\w*|requirementDiagram|architecture(-beta)?|kanban|packet(-beta)?|radar(-beta)?|treemap(-beta)?|zenuml)\b/;
-const direction = (value?: string): LayoutDirection =>
+const layoutDirection = (value?: string): LayoutDirection =>
   value === "LR" ? "LR" : value === "RL" ? "RL" : value === "BT" ? "BT" : "TB";
 
 export function parseMermaid(text: string): ParsedDiagram {
@@ -45,7 +45,7 @@ export function parseMermaid(text: string): ParsedDiagram {
   // Statements may follow the header on its line ("graph TD; A-->B;").
   if ((m = h.match(/^(flowchart|graph)(?:\s+(TB|TD|BT|LR|RL))?\s*(?:;(.*))?$/))) {
     const rest = m[3]?.trim();
-    return flowchart(rest ? [{ ...header, text: rest }, ...body] : body, direction(m[2] === "TD" ? "TB" : m[2]));
+    return flowchart(rest ? [{ ...header, text: rest }, ...body] : body, layoutDirection(m[2]));
   }
   if (/^sequenceDiagram\s*$/.test(h)) return sequence(body);
   if (/^classDiagram(-v2)?\s*$/.test(h)) return classDiagram(body);
@@ -59,9 +59,9 @@ export function parseMermaid(text: string): ParsedDiagram {
 // ---- flowcharts ----
 
 const ID = /^[\p{L}\p{N}_](?:[\p{L}\p{N}_]|[-.](?=[\p{L}\p{N}_]))*/u;
-type ShapeSpec = { lib?: string; shape?: ShapeKind };
+type NodeStyle = { lib?: string; shape?: ShapeKind };
 // Brackets of node shapes, longest first.
-const BRACKETS: [string, string, ShapeSpec][] = [
+const BRACKETS: [string, string, NodeStyle][] = [
   ["(((", ")))", { shape: "ellipse" }],
   ["([", "])", { lib: "flow:terminator" }],
   ["[[", "]]", { lib: "flow:predefined" }],
@@ -78,7 +78,7 @@ const BRACKETS: [string, string, ShapeSpec][] = [
   [">", "]", { lib: "flow:process" }],
 ];
 // Shapes of the "@{ shape: … }" syntax.
-const NAMED_SHAPES: Record<string, ShapeSpec> = {
+const NODE_STYLES = {
   rect: { lib: "flow:process" }, process: { lib: "flow:process" }, proc: { lib: "flow:process" }, rectangle: { lib: "flow:process" },
   rounded: { shape: "rounded" }, event: { shape: "rounded" },
   stadium: { lib: "flow:terminator" }, terminal: { lib: "flow:terminator" }, pill: { lib: "flow:terminator" },
@@ -101,7 +101,7 @@ const NAMED_SHAPES: Record<string, ShapeSpec> = {
   "lin-cyl": { lib: "flow:database" }, "h-cyl": { lib: "flow:database" }, "das": { lib: "flow:database" },
   "notch-rect": { lib: "flow:process" }, card: { lib: "flow:process" }, flag: { lib: "flow:process" }, "lin-rect": { lib: "flow:process" },
   text: { shape: "rectangle" },
-};
+} satisfies Record<string, NodeStyle>;
 type Style = { fill?: string; stroke?: string; color?: string };
 function parseStyle(text: string): Style {
   const style: Style = {};
@@ -129,7 +129,7 @@ function flowchart(lines: Line[], dir: LayoutDirection): ParsedDiagram {
   const node = (id: string) => {
     let n = nodes.get(id);
     if (!n) {
-      n = { id, label: id, ...(stack.length ? { group: stack[stack.length - 1] } : {}) };
+      n = { id, label: id, ...(!!stack.length && { group: stack[stack.length - 1] }) };
       nodes.set(id, n);
       checkCounts(nodes.size, edges.length);
     }
@@ -150,9 +150,9 @@ function flowchart(lines: Line[], dir: LayoutDirection): ParsedDiagram {
     const meta = s.slice(at).match(/^@\{([^}]*)\}/);
     if (meta) {
       at += meta[0].length;
-      const shape = meta[1].match(/shape\s*:\s*([\w-]+)/)?.[1];
+      const styleName = meta[1].match(/shape\s*:\s*([\w-]+)/)?.[1];
       const label = meta[1].match(/label\s*:\s*("(?:[^"\\]|\\.)*"|[^,]+)/)?.[1];
-      if (shape) Object.assign(n, NAMED_SHAPES[shape] || { lib: "flow:process" });
+      if (styleName) Object.assign(n, diagramEntry(NODE_STYLES, styleName) || { lib: "flow:process" });
       if (label) n.label = cleanLabel(label);
     } else
       for (const [open, close, spec] of BRACKETS) {
@@ -246,12 +246,12 @@ function flowchart(lines: Line[], dir: LayoutDirection): ParsedDiagram {
       const spec = m[1].trim();
       const withTitle = spec.match(/^([\p{L}\p{N}_-]+)\s*\[(.+)\]$/u);
       const id = withTitle ? withTitle[1] : /^[\p{L}\p{N}_-]+$/u.test(spec) ? spec : `sg${groups.length}`;
-      groups.push({ id: `group:${id}`, label: cleanLabel(withTitle ? withTitle[2] : spec), ...(stack.length ? { parent: stack[stack.length - 1] } : {}) });
+      groups.push({ id: `group:${id}`, label: cleanLabel(withTitle ? withTitle[2] : spec), ...(!!stack.length && { parent: stack[stack.length - 1] }) });
       stack.push(`group:${id}`);
       return;
     }
     if (s === "subgraph") {
-      groups.push({ id: `group:sg${groups.length}`, label: "", ...(stack.length ? { parent: stack[stack.length - 1] } : {}) });
+      groups.push({ id: `group:sg${groups.length}`, label: "", ...(!!stack.length && { parent: stack[stack.length - 1] }) });
       stack.push(groups[groups.length - 1].id);
       return;
     }
@@ -260,7 +260,7 @@ function flowchart(lines: Line[], dir: LayoutDirection): ParsedDiagram {
       return;
     }
     if ((m = s.match(/^direction\s+(TB|TD|BT|LR|RL)$/))) {
-      if (!stack.length) direction = m[1] === "TD" ? "TB" : (m[1] as LayoutDirection);
+      if (!stack.length) direction = layoutDirection(m[1]);
       return;
     }
     if ((m = s.match(/^classDef\s+([\w,-]+)\s+(.+)$/))) {
@@ -341,7 +341,7 @@ function sequence(lines: Line[]): ParsedDiagram {
   const participant = (id: string, label?: string, actor?: boolean) => {
     let p = participants.get(id);
     if (!p) {
-      p = { id, label: label || id, ...(actor ? { actor: true } : {}) };
+      p = { id, label: label || id, ...(!!actor && { actor: true }) };
       participants.set(id, p);
     } else if (label) p.label = label;
     return p;
@@ -389,7 +389,7 @@ function sequence(lines: Line[]): ParsedDiagram {
       participant(from.trim());
       participant(to.trim());
       const end: MarkerKind = tip === ">>" ? "arrow" : tip === "x" ? "cross" : tip === ")" ? "open" : "none";
-      events.push({ type: "message", from: from.trim(), to: to.trim(), label: cleanLabel(label || ""), dashed: dashes === "--", end, ...(both ? { start: "arrow" as MarkerKind } : {}) });
+      events.push({ type: "message", from: from.trim(), to: to.trim(), label: cleanLabel(label || ""), dashed: dashes === "--", end, ...(!!both && { start: "arrow" }) });
       continue;
     }
     skipped.push({ line: line.n, text: line.text });
@@ -427,7 +427,7 @@ function classDiagram(lines: Line[]): ParsedDiagram {
     const id = raw.replace(/~.*$/, "").replace(/^`|`$/g, "").trim();
     let c = classes.get(id);
     if (!c) {
-      c = { id, name: generic(raw.replace(/^`|`$/g, "").trim()), fields: [], methods: [], ...(namespaces.length ? { group: namespaces[namespaces.length - 1] } : {}) };
+      c = { id, name: generic(raw.replace(/^`|`$/g, "").trim()), fields: [], methods: [], ...(!!namespaces.length && { group: namespaces[namespaces.length - 1] }) };
       classes.set(id, c);
       checkCounts(classes.size + notes.length, edges.length);
     }
@@ -450,7 +450,7 @@ function classDiagram(lines: Line[]): ParsedDiagram {
       continue;
     }
     if ((m = s.match(/^direction\s+(TB|TD|BT|LR|RL)$/))) {
-      direction = m[1] === "TD" ? "TB" : (m[1] as LayoutDirection);
+      direction = layoutDirection(m[1]);
       continue;
     }
     if ((m = s.match(/^namespace\s+([\w.]+)\s*\{$/))) {
@@ -483,7 +483,7 @@ function classDiagram(lines: Line[]): ParsedDiagram {
       const from = cls(a),
         to = cls(b);
       const text = [cardA, label && cleanLabel(label), cardB].filter(Boolean).join(" · ");
-      edges.push({ from: from.id, to: to.id, dashed: body === "..", start: classMarker(left) || "none", end: classMarker(right) || "none", ...(text ? { label: text } : {}) });
+      edges.push({ from: from.id, to: to.id, dashed: body === "..", start: classMarker(left) || "none", end: classMarker(right) || "none", ...(!!text && { label: text }) });
       checkCounts(classes.size + notes.length, edges.length);
       continue;
     }
@@ -498,7 +498,7 @@ function classDiagram(lines: Line[]): ParsedDiagram {
       id: c.id,
       label: classLabel(c),
       lib: c.stereotype?.toLowerCase() === "interface" ? "uml:interface" : c.stereotype?.toLowerCase().startsWith("enum") ? "uml:enum" : "uml:class",
-      ...(c.group ? { group: c.group } : {}),
+      ...(!!c.group && { group: c.group }),
     })),
     ...notes,
   ];
@@ -543,7 +543,7 @@ function erDiagram(lines: Line[]): ParsedDiagram {
       continue;
     }
     if ((m = s.match(/^direction\s+(TB|TD|BT|LR|RL)$/))) {
-      direction = m[1] === "TD" ? "TB" : (m[1] as LayoutDirection);
+      direction = layoutDirection(m[1]);
       continue;
     }
     if ((m = s.match(/^([\w-]+|"[^"]+")(?:\["([^"]*)"\])?\s*\{$/))) {
@@ -581,11 +581,11 @@ function stateDiagram(lines: Line[]): ParsedDiagram {
   const state = (raw: string, side: "from" | "to") => {
     if (raw === "[*]") {
       const id = `${side === "from" ? "__start" : "__end"}:${scope()}`;
-      if (!nodes.has(id)) nodes.set(id, { id, label: "", lib: side === "from" ? "uml:start" : "uml:end", ...(scope() ? { group: scope() } : {}) });
+      if (!nodes.has(id)) nodes.set(id, { id, label: "", lib: side === "from" ? "uml:start" : "uml:end", ...(!!scope() && { group: scope() }) });
       return id;
     }
     if (!nodes.has(raw)) {
-      nodes.set(raw, { id: raw, label: raw, lib: "uml:state", ...(scope() ? { group: scope() } : {}) });
+      nodes.set(raw, { id: raw, label: raw, lib: "uml:state", ...(!!scope() && { group: scope() }) });
       checkCounts(nodes.size, edges.length);
     }
     return raw;
@@ -603,14 +603,14 @@ function stateDiagram(lines: Line[]): ParsedDiagram {
       continue;
     }
     if ((m = s.match(/^direction\s+(TB|TD|BT|LR|RL)$/))) {
-      if (!scopes.length) direction = m[1] === "TD" ? "TB" : (m[1] as LayoutDirection);
+      if (!scopes.length) direction = layoutDirection(m[1]);
       continue;
     }
     if ((m = s.match(/^state\s+"([^"]*)"\s+as\s+([\w-]+)\s*(\{)?$/))) {
       const id = state(m[2], "to");
       nodes.get(id)!.label = cleanLabel(m[1]);
       if (m[3]) {
-        groups.push({ id: `state:${id}`, label: cleanLabel(m[1]), ...(scope() ? { parent: scope() } : {}) });
+        groups.push({ id: `state:${id}`, label: cleanLabel(m[1]), ...(!!scope() && { parent: scope() }) });
         nodes.delete(id);
         scopes.push(`state:${id}`);
       }
@@ -622,7 +622,7 @@ function stateDiagram(lines: Line[]): ParsedDiagram {
       continue;
     }
     if ((m = s.match(/^state\s+([\w-]+)\s*\{$/))) {
-      groups.push({ id: `state:${m[1]}`, label: m[1], ...(scope() ? { parent: scope() } : {}) });
+      groups.push({ id: `state:${m[1]}`, label: m[1], ...(!!scope() && { parent: scope() }) });
       scopes.push(`state:${m[1]}`);
       continue;
     }
@@ -643,7 +643,7 @@ function stateDiagram(lines: Line[]): ParsedDiagram {
     if ((m = s.match(/^(\[\*\]|[\w-]+)\s*-->\s*(\[\*\]|[\w-]+)\s*(?::\s*(.*))?$/))) {
       const from = state(m[1], "from"),
         to = state(m[2], "to");
-      edges.push({ from, to, end: "arrow", ...(m[3] ? { label: cleanLabel(m[3]) } : {}) });
+      edges.push({ from, to, end: "arrow", ...(!!m[3] && { label: cleanLabel(m[3]) }) });
       checkCounts(nodes.size, edges.length);
       continue;
     }
@@ -673,7 +673,7 @@ function stateDiagram(lines: Line[]): ParsedDiagram {
 
 // ---- mind maps ----
 
-const MINDMAP_SHAPES: [RegExp, ShapeSpec][] = [
+const MINDMAP_PATTERNS: [RegExp, NodeStyle][] = [
   [/^\(\((.*)\)\)$/s, { shape: "ellipse" }],
   [/^\)\)(.*)\(\($/s, { shape: "star" }],
   [/^\)(.*)\($/s, { shape: "cloud" }],
@@ -688,17 +688,17 @@ function mindmap(lines: Line[]): ParsedDiagram {
   const stack: { indent: number; id: string }[] = [];
   for (const line of lines) {
     const s = line.text;
-    if (/^::icon\(/.test(s) || /^:::/.test(s)) continue;
+    if (s.startsWith("::icon(") || s.startsWith(":::")) continue;
     const indent = line.raw.match(/^\s*/)![0].replace(/\t/g, "    ").length;
     let text = s.replace(/:::\s*[\w\s-]+$/, "").trim();
-    let spec: ShapeSpec = { shape: "rounded" };
-    const idShape = text.match(/^([\p{L}\p{N}_-]+)(\(\(|\)\)|\)|\{\{|\[|\()(.*)$/su);
-    if (idShape) text = idShape[2] + idShape[3];
-    for (const [re, shape] of MINDMAP_SHAPES) {
+    let spec: NodeStyle = { shape: "rounded" };
+    const nodeWithId = text.match(/^([\p{L}\p{N}_-]+)(\(\(|\)\)|\)|\{\{|\[|\()(.*)$/su);
+    if (nodeWithId) text = nodeWithId[2] + nodeWithId[3];
+    for (const [re, nodeStyle] of MINDMAP_PATTERNS) {
       const m = text.match(re);
       if (m) {
         text = m[1];
-        spec = shape;
+        spec = nodeStyle;
         break;
       }
     }
@@ -714,7 +714,7 @@ function mindmap(lines: Line[]): ParsedDiagram {
       continue;
     }
     const id = `m${nodes.length}`;
-    nodes.push({ id, label, ...spec, ...(nodes.length === 0 ? { shape: spec.shape === "rounded" ? "ellipse" : spec.shape } : {}) });
+    nodes.push({ id, label, ...spec, ...(nodes.length === 0 && { shape: spec.shape === "rounded" ? "ellipse" : spec.shape }) });
     if (stack.length) edges.push({ from: stack[stack.length - 1].id, to: id, end: "none" });
     stack.push({ indent, id });
     checkCounts(nodes.length, edges.length);

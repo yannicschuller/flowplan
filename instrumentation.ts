@@ -98,30 +98,33 @@ async function startNode({ drainServer }: BootstrapOptions) {
   warnUnverifiedTlsOnce();
   const { startPushWorker, dispatchPush } = await import("./modules/notifications/push");
   startPushWorker();
+  const sendPush = () => {
+    dispatchPush().catch(() => console.error("Push dispatch failed"));
+  };
   const { startReminderWorker } = await import("./modules/databases/date-reminders");
-  await startReminderWorker(() => void dispatchPush());
+  await startReminderWorker(sendPush);
   // The daily study reminder of flashcards (modules/study/study-reminders.ts).
   const { startStudyReminderWorker } = await import("./modules/study/study-reminders");
-  startStudyReminderWorker(() => void dispatchPush());
+  startStudyReminderWorker(sendPush);
   const { startTaskWorker } = await import("./modules/tasks/doc-tasks");
-  await startTaskWorker(() => void dispatchPush());
+  await startTaskWorker(sendPush);
   // "Erinnern …" of pages and records at their minute (#810).
   const { startPageReminderWorker } = await import("./modules/notifications/page-reminders");
-  await startPageReminderWorker(() => void dispatchPush());
+  await startPageReminderWorker(sendPush);
   const { startAutomationWorker } = await import("./modules/workflows/automations");
-  startAutomationWorker(() => void dispatchPush());
+  startAutomationWorker(sendPush);
   // Workflows (#168): the queue of steps, the event dispatcher, schedules.
   const { startWorkflowWorker } = await import("./modules/workflows/queue");
   startWorkflowWorker();
   // Page owners are reminded once a review date has passed.
   const { startReviewWorker } = await import("./modules/documents/page-review");
-  startReviewWorker(() => void dispatchPush());
+  startReviewWorker(sendPush);
   // Emergency access (#281): waiting periods that end, reminders, expiry.
   const { startEmergencyWorker } = await import("./modules/auth/emergency-access");
-  startEmergencyWorker(() => void dispatchPush());
+  startEmergencyWorker(sendPush);
   // The inactivity message (#282): warnings, sending, re-arming.
   const { startDeadmanWorker } = await import("./modules/auth/dead-man-switch");
-  startDeadmanWorker(() => void dispatchPush());
+  startDeadmanWorker(sendPush);
   const { startSearchWorker } = await import("./modules/search/search-index");
   startSearchWorker();
   const { startFileTextWorker } = await import("./modules/files/file-text");
@@ -179,10 +182,10 @@ async function startNode({ drainServer }: BootstrapOptions) {
   startAiWorker();
   // Meeting notes (#199): kept audio past the workspace's retention.
   const { startMeetingWorker } = await import("./modules/meetings/meetings");
-  startMeetingWorker();
+  startMeetingWorker()?.catch(() => console.error("Meeting audio cleanup failed"));
   // … and the reminder when a meeting block's calendar event starts.
   const { startMeetingReminderWorker } = await import("./modules/meetings/meeting-reminders");
-  startMeetingReminderWorker(() => void dispatchPush());
+  startMeetingReminderWorker(sendPush);
   // E-mail inbound capture over IMAP (INBOUND_IMAP_*), every two minutes.
   const { startInboundMailWorker } = await import("./modules/capture/inbound-mail");
   startInboundMailWorker();

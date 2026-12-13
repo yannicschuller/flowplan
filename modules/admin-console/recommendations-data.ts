@@ -46,19 +46,28 @@ const KEY = "recommendations";
 /* ---------- Choices of the administrators ---------- */
 
 const idSchema = z.enum(RECOMMENDATION_IDS);
+type SavedPreferences = { thresholds?: unknown; off?: unknown; hidden?: unknown; snoozed?: unknown };
 type Stored = { thresholds: Thresholds; off: RecommendationId[]; hidden: Partial<Record<RecommendationId, number>>; snoozed: Partial<Record<RecommendationId, number>> };
-const holder = globalThis as unknown as { flowplanRecommendations?: { at: number; items: Recommendation[]; input?: RecommendationInput } };
+const holder: typeof globalThis & { flowplanRecommendations?: { at: number; items: Recommendation[]; input?: RecommendationInput } } = globalThis;
 
 export async function recommendationState(): Promise<Stored> {
-  let raw: Record<string, unknown> = {};
+  let raw: SavedPreferences = {};
   try {
     const s = instanceSettingsTable;
     raw = JSON.parse((await orm.select({ value: s.value }).from(s).where(eq(s.key, KEY)).limit(1))[0]?.value || "{}") || {};
   } catch {}
-  const ids = (v: unknown) => (Array.isArray(v) ? v.filter((x): x is RecommendationId => idSchema.safeParse(x).success) : []);
-  const times = (v: unknown) =>
-    Object.fromEntries(Object.entries(v && typeof v === "object" ? v : {}).filter(([k, t]) => idSchema.safeParse(k).success && typeof t === "number")) as Partial<Record<RecommendationId, number>>;
-  return { thresholds: cleanThresholds(raw.thresholds), off: ids(raw.off), hidden: times(raw.hidden), snoozed: times(raw.snoozed) };
+  const off = Array.isArray(raw.off) ? raw.off.filter((id): id is RecommendationId => idSchema.safeParse(id).success) : [];
+  const times = (value: SavedPreferences["hidden"]) => {
+    const valid: Stored["hidden"] = {};
+    if (z.util.isObject(value) || Array.isArray(value)) {
+      for (const [key, time] of Object.entries(value)) {
+        const id = idSchema.safeParse(key);
+        if (id.success && z.util.getParsedType(time) === "number") valid[id.data] = time;
+      }
+    }
+    return valid;
+  };
+  return { thresholds: cleanThresholds(raw.thresholds), off, hidden: times(raw.hidden), snoozed: times(raw.snoozed) };
 }
 async function saveState(state: Stored) {
   const s = instanceSettingsTable;
@@ -114,18 +123,23 @@ export async function recommendationInput(now = Date.now()): Promise<Recommendat
   const md = metricsDayTable;
   const storage = await orm.select({ database_bytes: md.database_bytes, upload_bytes: md.upload_bytes, at: md.at }).from(md).orderBy(desc(md.day)).limit(30);
   const growthPerDay = dataGrowthPerDay(storage.map((r) => ({ at: Number(r.at), bytes: Number(r.database_bytes) + Number(r.upload_bytes) })));
-  const metrics = await instanceMetrics().catch(() => null);
+  const metrics = await instanceMetrics().catch(() => ({ uploadBytes: current.disk.uploads, databaseBytes: current.disk.database, trashedPages: 0, snapshots: 0 }));
   const routes = await routeStats(now, 24, 50).catch(() => []);
   const weekRoutes = await routeStats(now, 7 * 24, 200).catch(() => []);
   const commands = weekRoutes.filter((r) => r.route.startsWith(`${COMMAND_ROUTE} · `) && r.requests >= 50 && r.p95 !== null);
-  const backup = await scheduledBackupStatus().catch(() => null);
-  const mail = await mailStatus().catch(() => null);
-  const ai = await instanceAiSettings().catch(() => null);
+  const backup = await scheduledBackupStatus().catch(() => ({ enabled: false, last: null }));
+  const mail = await mailStatus().catch(() => ({ configured: false }));
+  const ai = await instanceAiSettings().catch(() => ({ enabled: false, provider: null, userProviders: false }));
   const aiOn = !!ai?.enabled && (!!ai.provider || ai.userProviders);
-  const stats = aiOn ? await aiStatistics(now, 14, false).catch(() => null) : null;
+  let stats = null;
+  if (aiOn) {
+    try {
+      stats = await aiStatistics(now, 14, false);
+    } catch {}
+  }
   // Response times: only the comparable features, p95 and count over the
   // same 7 days (#516).
-  const latency = aiOn ? await aiLatency(now, 7, AI_LATENCY_FEATURES).catch(() => null) : null;
+  const latency = aiOn ? await aiLatency(now, 7, AI_LATENCY_FEATURES).catch(() => ({ p95: null, requests: 0 })) : null;
   const week = (from: number, to: number) => stats?.perDay.slice(from, to) ?? [];
   const sum = (rows: { cost: number | null }[]) => (rows.some((r) => r.cost !== null) ? rows.reduce((a, r) => a + (r.cost || 0), 0) : null);
   const tokens = (rows: { tokensIn: number; tokensOut: number }[]) => rows.reduce((a, r) => a + r.tokensIn + r.tokensOut, 0);
@@ -172,7 +186,7 @@ export async function recommendationInput(now = Date.now()): Promise<Recommendat
       litestream: process.env.FLOWPLAN_LITESTREAM_ACTIVE === "1",
       mail: !!mail?.configured,
       version: buildInfo().version || null,
-      latest: (await knownUpdate().catch(() => null))?.latest ?? null,
+      latest: (await knownUpdate().catch(() => ({ latest: null })))?.latest ?? null,
       plainHttp: plainHttpInstance(),
       metricsToken: process.env.FLOWPLAN_METRICS_TOKEN?.trim() || null,
     },
@@ -206,12 +220,14 @@ export async function recommendations(now = Date.now(), force = false) {
     holder.flowplanRecommendations = cached;
     // "Ausblenden" lasts while the situation does.
     const applying = new Set(cached.items.map((r) => r.id));
-    const gone = (Object.keys(state.hidden) as RecommendationId[]).filter((id) => !applying.has(id));
-    const expired = (Object.keys(state.snoozed) as RecommendationId[]).filter((id) => (state.snoozed[id] ?? 0) <= now);
+    const gone = RECOMMENDATION_IDS.filter((id) => Object.hasOwn(state.hidden, id) && !applying.has(id));
+    const expired = RECOMMENDATION_IDS.filter((id) => Object.hasOwn(state.snoozed, id) && (state.snoozed[id] ?? 0) <= now);
     if (gone.length || expired.length) {
       for (const id of gone) delete state.hidden[id];
       for (const id of expired) delete state.snoozed[id];
-      await saveState(state).catch(() => {});
+      try {
+        await saveState(state);
+      } catch {}
     }
   }
   const quiet = (id: RecommendationId) => state.hidden[id] !== undefined || (state.snoozed[id] ?? 0) > now;

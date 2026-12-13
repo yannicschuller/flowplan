@@ -7,17 +7,26 @@
 // define those, everyone uses them). The last choice is remembered on the
 // server (modules/import-export/print-settings.ts). Mounted once by the workspace shell;
 // requestPrint() opens it from anywhere.
-import { useEffect, useId, useState, useSyncExternalStore, type ReactNode } from "react";
+import { useId, useState, useSyncExternalStore, type ReactNode } from "react";
 import { Buildings, FloppyDisk, PencilSimple, Printer, Star, Trash } from "@phosphor-icons/react";
+import { z } from "zod";
+import { isOneOf } from "@/modules/shared/is-one-of";
+import { useSubscription } from "@/modules/ui/ui/effects";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { confirmDanger } from "@/modules/ui/ui/confirm-dialog";
-import { Modal, reportError } from "@/modules/ui/ui/ui";
+import { reportActionError } from "./action-error";
+import { Modal } from "@/modules/ui/ui/ui";
 import { Select } from "@/modules/ui/ui/select";
 import { SettingsGroup, SettingsRow, SettingsToggle } from "@/modules/settings-kit/ui/settings-dialog";
 import {
   DEFAULT_PRINT_OPTIONS,
   PRINT_PRESET_LIMITS,
   initialPrintOptions,
+  printOptionsSchema,
+  PAPER_SIZES,
+  PRINT_FONTS,
+  LINK_STYLES,
+  TITLE_SIZES,
   sameOptions,
   type PrintContext,
   type PrintOptions,
@@ -28,7 +37,11 @@ import {
 
 type Say = (de: string, en: string) => string;
 export type PrintRequest = { kind: PrintContext; run: (options: PrintOptions) => void | Promise<void> };
-type Command = (body: Record<string, unknown>) => Promise<unknown>;
+type PrintCommand =
+  | { action: "profile.print"; options: PrintOptions }
+  | { action: "profile.print"; presets: PrintPreset[] }
+  | { action: "workspace.printPresets"; workspaceId: string; presets: PrintPreset[]; defaultId: string | null };
+type Command<Result> = (body: PrintCommand) => Promise<Result>;
 
 // ---- Opening it from anywhere ----
 
@@ -36,15 +49,23 @@ let pending: PrintRequest | null = null;
 let hostMounted = 0;
 let lastKnown: PrintOptions = { ...DEFAULT_PRINT_OPTIONS };
 const listeners = new Set<() => void>();
+async function runPrint(request: PrintRequest, options: PrintOptions) {
+  await request.run(options);
+}
 const emit = () => listeners.forEach((listener) => listener());
 const subscribe = (listener: () => void) => {
   listeners.add(listener);
-  return () => void listeners.delete(listener);
+  return () => {
+    listeners.delete(listener);
+  };
 };
 // Without the shell (a shared or published page) it prints right away
 // with the last options.
 export function requestPrint(request: PrintRequest) {
-  if (!hostMounted) return void request.run(lastKnown);
+  if (!hostMounted) {
+    runPrint(request, lastKnown).catch(reportActionError);
+    return;
+  }
   pending = request;
   emit();
 }
@@ -55,7 +76,7 @@ const closeRequest = () => {
 
 // ---- The options ----
 
-const id = () => (typeof crypto !== "undefined" && crypto.randomUUID ? crypto.randomUUID() : `p${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`);
+const id = () => (globalThis.crypto?.randomUUID ? globalThis.crypto.randomUUID() : `p${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`);
 
 function Check({ label, checked, onChange, hint }: { label: string; checked: boolean; onChange: (on: boolean) => void; hint?: string }) {
   return <SettingsToggle label={label} hint={hint} checked={checked} onChange={onChange} />;
@@ -85,7 +106,7 @@ export function PrintOptionsForm({ options, onChange, kind }: { options: PrintOp
     </>
   );
   return (
-    <div className="print-options-form [display:grid] gap-fixed-16">
+    <div className="print-options-form display-grid gap-fixed-16">
       <SettingsGroup className="print-section" title={t("Inhalt", "Content")}>
         <Check label={t("Titelbild", "Cover image")} checked={options.cover} onChange={set("cover")} />
         {page && <Check label={t("Icon", "Icon")} checked={options.icon} onChange={set("icon")} />}
@@ -98,7 +119,7 @@ export function PrintOptionsForm({ options, onChange, kind }: { options: PrintOp
       <SettingsGroup className="print-section" title={t("Aussehen", "Look")}>
         <Field label={t("Papierformat", "Paper size")}>
           {(fid) => (
-            <Select id={fid} value={options.paper} onChange={(e) => set("paper")(e.target.value as PrintOptions["paper"])}>
+            <Select id={fid} value={options.paper} onChange={(e) => { if (isOneOf(PAPER_SIZES, e.target.value)) set("paper")(e.target.value); }}>
               <option value="auto">{kind === "book" ? t("Standard (A4)", "Default (A4)") : t("Standard", "Default")}</option>
               <option value="a4">A4</option>
               <option value="letter">{t("US Letter", "US Letter")}</option>
@@ -107,7 +128,7 @@ export function PrintOptionsForm({ options, onChange, kind }: { options: PrintOp
         </Field>
         <Field label={t("Titelgröße", "Title size")}>
           {(fid) => (
-            <Select id={fid} value={options.titleSize} onChange={(e) => set("titleSize")(e.target.value as PrintOptions["titleSize"])}>
+            <Select id={fid} value={options.titleSize} onChange={(e) => { if (isOneOf(TITLE_SIZES, e.target.value)) set("titleSize")(e.target.value); }}>
               <option value="small">{t("Klein", "Small")}</option>
               <option value="normal">{t("Normal", "Normal")}</option>
               <option value="large">{t("Groß", "Large")}</option>
@@ -116,21 +137,21 @@ export function PrintOptionsForm({ options, onChange, kind }: { options: PrintOp
         </Field>
         <Field label={t("Schrift für Text", "Body font")}>
           {(fid) => (
-            <Select id={fid} value={options.bodyFont} onChange={(e) => set("bodyFont")(e.target.value as PrintOptions["bodyFont"])}>
+            <Select id={fid} value={options.bodyFont} onChange={(e) => { if (isOneOf(PRINT_FONTS, e.target.value)) set("bodyFont")(e.target.value); }}>
               {fonts}
             </Select>
           )}
         </Field>
         <Field label={t("Schrift für Überschriften", "Heading font")}>
           {(fid) => (
-            <Select id={fid} value={options.headingFont} onChange={(e) => set("headingFont")(e.target.value as PrintOptions["headingFont"])}>
+            <Select id={fid} value={options.headingFont} onChange={(e) => { if (isOneOf(PRINT_FONTS, e.target.value)) set("headingFont")(e.target.value); }}>
               {fonts}
             </Select>
           )}
         </Field>
         <Field label={t("Links", "Links")}>
           {(fid) => (
-            <Select id={fid} value={options.links} onChange={(e) => set("links")(e.target.value as PrintOptions["links"])}>
+            <Select id={fid} value={options.links} onChange={(e) => { if (isOneOf(LINK_STYLES, e.target.value)) set("links")(e.target.value); }}>
               <option value="auto">{kind === "book" ? t("Standard (mit Adresse)", "Default (with address)") : t("Standard", "Default")}</option>
               <option value="plain">{t("Wie normaler Text", "Like normal text")}</option>
               <option value="underline">{t("Unterstrichen", "Underlined")}</option>
@@ -157,11 +178,14 @@ export function PrintOptionsForm({ options, onChange, kind }: { options: PrintOp
 type Scope = "user" | "workspace";
 export type PresetLists = { user: PrintPreset[]; workspace: WorkspacePrintPresets };
 
+const savedPresets = z.array(z.looseObject({ id: z.string(), name: z.string(), options: printOptionsSchema }));
+const savedUser = z.object({ presets: savedPresets });
+const savedWorkspace = z.looseObject({ presets: savedPresets, defaultId: z.string().nullable() });
+
 // Saves a whole list: the person's own or the workspace's.
-export async function savePresets(command: Command, workspaceId: string, scope: Scope, presets: PrintPreset[], defaultId?: string | null) {
-  if (scope === "user") return ((await command({ action: "profile.print", presets })) as UserPrintSettings).presets;
-  const result = (await command({ action: "workspace.printPresets", workspaceId, presets, defaultId: defaultId ?? null })) as WorkspacePrintPresets;
-  return result;
+export async function savePresets<Result>(command: Command<Result>, workspaceId: string, scope: Scope, presets: PrintPreset[], defaultId?: string | null) {
+  if (scope === "user") return savedUser.parse(await command({ action: "profile.print", presets })).presets;
+  return savedWorkspace.parse(await command({ action: "workspace.printPresets", workspaceId, presets, defaultId: defaultId ?? null }));
 }
 
 const presetKey = (scope: Scope, presetId: string) => `${scope}:${presetId}`;
@@ -207,7 +231,10 @@ function NameForm({ initial, onSave, onCancel, label, children }: { initial: str
 
 // ---- The dialog ----
 
-export function PrintDialogHost({
+const emptyUser: UserPrintSettings = { last: null, presets: [] };
+const emptyWorkspace: WorkspacePrintPresets = { presets: [], defaultId: null };
+
+export function PrintDialogHost<Result>({
   settings,
   workspace,
   workspaceId,
@@ -219,19 +246,21 @@ export function PrintDialogHost({
   workspaceId: string;
   // May change the workspace's presets.
   owner: boolean;
-  command: Command;
+  command: Command<Result>;
 }) {
   const request = useSyncExternalStore(subscribe, () => pending, () => null);
-  const [mine, setMine] = useState<UserPrintSettings>(settings ?? { last: null, presets: [] });
-  const [shared, setShared] = useState<WorkspacePrintPresets>(workspace ?? { presets: [], defaultId: null });
-  useEffect(() => setMine(settings ?? { last: null, presets: [] }), [settings]);
-  useEffect(() => setShared(workspace ?? { presets: [], defaultId: null }), [workspace]);
-  useEffect(() => {
+  const [personal, setPersonal] = useState<{ source: typeof settings; value: UserPrintSettings } | null>(null);
+  const [team, setTeam] = useState<{ source: typeof workspace; value: WorkspacePrintPresets } | null>(null);
+  if (personal && personal.source !== settings) setPersonal(null);
+  if (team && team.source !== workspace) setTeam(null);
+  const mine = personal?.value ?? settings ?? emptyUser;
+  const shared = team?.value ?? workspace ?? emptyWorkspace;
+  useSubscription(() => {
     hostMounted++;
-    return () => void hostMounted--;
-  }, []);
-  useEffect(() => {
     lastKnown = initialPrintOptions(mine, shared);
+    return () => {
+      hostMounted--;
+    };
   }, [mine, shared]);
   if (!request) return null;
   return (
@@ -241,15 +270,15 @@ export function PrintDialogHost({
       mine={mine}
       shared={shared}
       owner={owner}
-      onMine={setMine}
-      onShared={setShared}
+      onMine={(value) => setPersonal({ source: settings, value })}
+      onShared={(value) => setTeam({ source: workspace, value })}
       workspaceId={workspaceId}
       command={command}
     />
   );
 }
 
-function PrintDialog({
+function PrintDialog<Result>({
   request,
   mine,
   shared,
@@ -266,7 +295,7 @@ function PrintDialog({
   onMine: (next: UserPrintSettings) => void;
   onShared: (next: WorkspacePrintPresets) => void;
   workspaceId: string;
-  command: Command;
+  command: Command<Result>;
 }) {
   const t = useT();
   const [options, setOptions] = useState<PrintOptions>(() => initialPrintOptions(mine, shared));
@@ -283,17 +312,16 @@ function PrintDialog({
   const current = all.find((entry) => presetKey(entry.scope, entry.preset.id) === chosen && sameOptions(entry.preset.options, options));
   const canEdit = current && (current.scope === "user" || owner);
   const close = () => closeRequest();
-  const fail = (e: unknown) => reportError(e);
 
   async function store(scope: Scope, presets: PrintPreset[], defaultId?: string | null) {
     setBusy(true);
     try {
       const result = await savePresets(command, workspaceId, scope, presets, defaultId);
-      if (scope === "user") onMine({ ...mine, presets: result as PrintPreset[] });
-      else onShared(result as WorkspacePrintPresets);
+      if (Array.isArray(result)) onMine({ ...mine, presets: result });
+      else onShared(result);
       return true;
     } catch (e) {
-      fail(e);
+      reportActionError(e);
       return false;
     } finally {
       setBusy(false);
@@ -315,25 +343,28 @@ function PrintDialog({
     if (!preset || !(await confirmDanger(t(`Druckvorlage „${preset.name}“ löschen?`, `Delete the print preset “${preset.name}”?`), t("Löschen", "Delete")))) return;
     if (await store(scope, listOf(scope).filter((p) => p.id !== presetId), scope === "workspace" && shared.defaultId !== presetId ? shared.defaultId : null)) setChosen("");
   }
+  async function remember(last: PrintOptions) {
+    await command({ action: "profile.print", options: last });
+  }
   function print() {
     close();
     // The last choice, for the next time and other devices.
     const last = options;
     onMine({ ...mine, last });
-    void command({ action: "profile.print", options: last }).catch(() => {});
-    void Promise.resolve(request.run(last)).catch(fail);
+    remember(last).catch(reportActionError);
+    runPrint(request, last).catch(reportActionError);
   }
   return (
     <Modal open onClose={close} title={request.kind === "book" ? t("Drucken / PDF mit Unterseiten", "Print / PDF with sub-pages") : t("Drucken / PDF", "Print / PDF")} className="print-dialog" sheet>
       <form
-        className="print-dialog-form [display:grid] gap-fixed-14"
+        className="print-dialog-form display-grid gap-fixed-14"
         onSubmit={(e) => {
           e.preventDefault();
           if (!naming) print();
         }}
       >
         <div className="print-presets">
-          <label className="print-field [display:grid] gap-fixed-4 m-[0] min-w-[0]">
+          <label className="print-field display-grid gap-fixed-4 m-[0] min-w-[0]">
             <span>{t("Druckvorlage", "Print preset")}</span>
             <Select
               value={current ? chosen : ""}
@@ -366,7 +397,7 @@ function PrintDialog({
           </label>
           <div className="print-preset-actions flex flex-wrap items-center gap-fixed-6 min-h-fixed-28">
             {current?.scope === "workspace" && (
-              <span className="print-badge inline-flex items-center gap-fixed-4 p-[theme(--spacing-fixed-1)_theme(--spacing-fixed-8)] rounded-[var(--radius-control)] [background:var(--blue-light)] text-[var(--accent-strong,_var(--blue))] text-[length:theme(--spacing-fixed-11.5)] [font-weight:500] whitespace-nowrap" title={owner ? t("Vorlage des Arbeitsbereichs", "Workspace preset") : t("Vorlage des Arbeitsbereichs – nur Eigentümer können sie ändern", "Workspace preset – only owners can change it")}>
+              <span className="print-badge inline-flex items-center gap-fixed-4 p-[theme(--spacing-fixed-1)_theme(--spacing-fixed-8)] rounded-control [background:var(--blue-light)] text-[var(--accent-strong,_var(--blue))] text-[length:theme(--spacing-fixed-11.5)] [font-weight:500] whitespace-nowrap" title={owner ? t("Vorlage des Arbeitsbereichs", "Workspace preset") : t("Vorlage des Arbeitsbereichs – nur Eigentümer können sie ändern", "Workspace preset – only owners can change it")}>
                 <Buildings size={13} aria-hidden /> {t("Arbeitsbereich", "Workspace")}
               </span>
             )}
@@ -375,7 +406,7 @@ function PrintDialog({
                 <button type="button" className="icon-button" aria-label={t("Vorlage umbenennen", "Rename preset")} title={t("Umbenennen", "Rename")} disabled={busy} onClick={() => setNaming({ mode: "rename", scope: current.scope, id: current.preset.id })}>
                   <PencilSimple size={16} />
                 </button>
-                <button type="button" className="icon-button" aria-label={t("Vorlage löschen", "Delete preset")} title={t("Löschen", "Delete")} disabled={busy} onClick={() => void remove(current.scope, current.preset.id)}>
+                <button type="button" className="icon-button" aria-label={t("Vorlage löschen", "Delete preset")} title={t("Löschen", "Delete")} disabled={busy} onClick={() => remove(current.scope, current.preset.id).catch(reportActionError)}>
                   <Trash size={16} />
                 </button>
               </>
@@ -387,9 +418,12 @@ function PrintDialog({
             )}
           </div>
           {naming?.mode === "new" && (
-            <NameForm initial="" label={t("Als Vorlage speichern", "Save as preset")} onCancel={() => setNaming(null)} onSave={(name) => void saveNew(name)}>
+            <NameForm initial="" label={t("Als Vorlage speichern", "Save as preset")} onCancel={() => setNaming(null)} onSave={(name) => saveNew(name).catch(reportActionError)}>
               {owner && (
-                <Select value={saveScope} aria-label={t("Speichern für", "Save for")} onChange={(e) => setSaveScope(e.target.value as Scope)}>
+                <Select value={saveScope} aria-label={t("Speichern für", "Save for")} onChange={(e) => {
+                  const scope = e.target.value;
+                  if (scope === "user" || scope === "workspace") setSaveScope(scope);
+                }}>
                   <option value="user">{t("Nur für mich", "Just for me")}</option>
                   <option value="workspace">{t("Für den Arbeitsbereich", "For the workspace")}</option>
                 </Select>
@@ -401,7 +435,7 @@ function PrintDialog({
               initial={listOf(naming.scope).find((p) => p.id === naming.id)?.name || ""}
               label={t("Vorlage umbenennen", "Rename preset")}
               onCancel={() => setNaming(null)}
-              onSave={(name) => void rename(naming.scope, naming.id, name)}
+              onSave={(name) => rename(naming.scope, naming.id, name).catch(reportActionError)}
             />
           )}
         </div>
@@ -444,30 +478,33 @@ export function PresetManager({
     setBusy(true);
     try {
       return await onSave(list, list.some((p) => p.id === nextDefault) ? nextDefault : null);
+    } catch (error) {
+      reportActionError(error);
+      return false;
     } finally {
       setBusy(false);
     }
   };
   const nameTaken = (name: string, except?: string) => presets.some((p) => p.id !== except && p.name.trim().toLowerCase() === name.trim().toLowerCase());
   return (
-    <div className="print-preset-manager [display:grid] gap-fixed-12 w-full">
+    <div className="print-preset-manager display-grid gap-fixed-12 w-full">
       {presets.length === 0 && !editing && <p className="muted print-preset-empty">{emptyText}</p>}
       {presets.length > 0 && (
-        <ul className="print-preset-list [display:grid] gap-[0] m-[0] p-[0] [list-style:none]">
+        <ul className="print-preset-list display-grid gap-[0] m-[0] p-[0] [list-style:none]">
           {presets.map((preset) => (
             <li key={preset.id}>
               <span className="print-preset-title flex flex-wrap items-center gap-fixed-6 [font-weight:500]">
                 {preset.name}
                 {scope === "workspace" && (
-                  <span className="print-badge inline-flex items-center gap-fixed-4 p-[theme(--spacing-fixed-1)_theme(--spacing-fixed-8)] rounded-[var(--radius-control)] [background:var(--blue-light)] text-[var(--accent-strong,_var(--blue))] text-[length:theme(--spacing-fixed-11.5)] [font-weight:500] whitespace-nowrap">
+                  <span className="print-badge inline-flex items-center gap-fixed-4 p-[theme(--spacing-fixed-1)_theme(--spacing-fixed-8)] rounded-control [background:var(--blue-light)] text-[var(--accent-strong,_var(--blue))] text-[length:theme(--spacing-fixed-11.5)] [font-weight:500] whitespace-nowrap">
                     <Buildings size={12} aria-hidden /> {t("Arbeitsbereich", "Workspace")}
                   </span>
                 )}
-                {defaultId === preset.id && <span className="print-badge inline-flex items-center gap-fixed-4 p-[theme(--spacing-fixed-1)_theme(--spacing-fixed-8)] rounded-[var(--radius-control)] [background:var(--blue-light)] text-[var(--accent-strong,_var(--blue))] text-[length:theme(--spacing-fixed-11.5)] [font-weight:500] whitespace-nowrap">{t("Standard", "Default")}</span>}
+                {defaultId === preset.id && <span className="print-badge inline-flex items-center gap-fixed-4 p-[theme(--spacing-fixed-1)_theme(--spacing-fixed-8)] rounded-control [background:var(--blue-light)] text-[var(--accent-strong,_var(--blue))] text-[length:theme(--spacing-fixed-11.5)] [font-weight:500] whitespace-nowrap">{t("Standard", "Default")}</span>}
               </span>
-              <span className="muted print-preset-summary [grid-column:1]">{summary(preset.options, t)}</span>
+              <span className="muted print-preset-summary col-1">{summary(preset.options, t)}</span>
               {editable && (
-                <span className="print-preset-row-actions [grid-column:2] [grid-row:1_/_span_2] flex gap-fixed-2">
+                <span className="print-preset-row-actions col-2 [grid-row:1_/_span_2] flex gap-fixed-2">
                   {scope === "workspace" && (
                     <button
                       type="button"
@@ -476,7 +513,7 @@ export function PresetManager({
                       aria-label={defaultId === preset.id ? t("Nicht mehr Standard", "No longer the default") : t("Als Standard festlegen", "Make the default")}
                       title={defaultId === preset.id ? t("Nicht mehr Standard", "No longer the default") : t("Als Standard festlegen", "Make the default")}
                       disabled={busy}
-                      onClick={() => void save(presets, defaultId === preset.id ? null : preset.id)}
+                      onClick={() => save(presets, defaultId === preset.id ? null : preset.id)}
                     >
                       <Star size={16} weight={defaultId === preset.id ? "fill" : "regular"} />
                     </button>
@@ -491,7 +528,7 @@ export function PresetManager({
                     title={t("Löschen", "Delete")}
                     disabled={busy}
                     onClick={async () => {
-                      if (await confirmDanger(t(`Druckvorlage „${preset.name}“ löschen?`, `Delete the print preset “${preset.name}”?`), t("Löschen", "Delete"))) void save(presets.filter((p) => p.id !== preset.id));
+                      if (await confirmDanger(t(`Druckvorlage „${preset.name}“ löschen?`, `Delete the print preset “${preset.name}”?`), t("Löschen", "Delete")).catch(reportActionError)) await save(presets.filter((p) => p.id !== preset.id));
                     }}
                   >
                     <Trash size={16} />
@@ -503,8 +540,8 @@ export function PresetManager({
         </ul>
       )}
       {editing && (
-        <div className="print-preset-editor [display:grid] gap-fixed-12 p-fixed-14">
-          <label className="print-field [display:grid] gap-fixed-4 m-[0] min-w-[0]">
+        <div className="print-preset-editor display-grid gap-fixed-12 p-fixed-14">
+          <label className="print-field display-grid gap-fixed-4 m-[0] min-w-[0]">
             <span>{t("Name der Vorlage", "Preset name")}</span>
             <input value={editing.name} maxLength={PRINT_PRESET_LIMITS.name} placeholder={t("z. B. Sauber für extern", "e.g. Clean for external")} onChange={(e) => setEditing({ ...editing, name: e.target.value })} />
           </label>

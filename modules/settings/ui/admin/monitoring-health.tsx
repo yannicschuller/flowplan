@@ -20,7 +20,7 @@ export function HealthTiles({ tiles, label, word, calls = false }: {
           <li key={key} className="flex min-w-0 inbox-narrow:last:col-span-full">
             <a
               className={cn(
-                "mon-health-tile flex items-center gap-2.5 w-full min-h-[3.875rem] m-0 px-3 py-[0.6875rem] health-compact:gap-2 health-compact:p-2.5 border rounded-[0.75rem] bg-background bg-position-[initial] text-foreground [font-size:inherit] no-underline",
+                "mon-health-tile flex items-center gap-2.5 w-full min-h-15.5 m-0 px-3 py-[0.6875rem] health-compact:gap-2 health-compact:p-2.5 border rounded-[0.75rem] bg-background bg-position-[initial] text-foreground [font-size:inherit] no-underline",
                 tone,
                 tone === "error" ? "border-tile-alert-edge" : "border-border hover-any:border-tile-edge-strong",
               )}

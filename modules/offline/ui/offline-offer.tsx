@@ -3,7 +3,11 @@
 // panel of the introduction's step and the one-time card on other devices.
 // "Offline nutzen" does what Settings → Offline & devices does
 // (modules/offline/ui/offline-settings.tsx, enableOffline), with its progress.
-import { useEffect, useState } from "react";
+import { useTimeout } from "@/modules/ui/ui/browser-effects";
+import { errorMessage } from "@/modules/platform/error-message";
+import { observeOfflineRead } from "./offline-read";
+import { useSubscription } from "@/modules/ui/ui/effects";
+import { useState } from "react";
 import { CloudArrowDown, X } from "@phosphor-icons/react";
 import { nativeApp } from "@/modules/ui/native-app";
 import { offlineOfferPossible, readOfferAnswer, saveOfferAnswer, shouldOfferOffline } from "@/modules/offline/offline-offer";
@@ -14,21 +18,23 @@ import { offlineMarker, offlineSupported } from "@/modules/ui/offline-marker";
 import { isStorageRefusal } from "@/modules/ui/offline-store";
 import { useT } from "@/modules/i18n/ui/i18n";
 
+function readEnabled(userId: string) {
+  return offlineMarker().then((marker) => marker?.user === userId, () => false);
+}
+
 // Whether this device may be asked; null while it is being found out.
 export function useOfflineOffer(userId: string, guest: boolean, demo: boolean, respectAnswer: boolean) {
   const [show, setShow] = useState<boolean | null>(null);
-  useEffect(() => {
-    let live = true;
-    void (async () => {
-      const supported = offlineSupported();
-      const marker = supported ? await offlineMarker().catch(() => null) : null;
-      const facts = { supported, nativeApp: !!nativeApp(), guest, demo, enabled: marker?.user === userId };
-      const answer = respectAnswer ? shouldOfferOffline({ ...facts, stored: readOfferAnswer(), now: Date.now() }) : offlineOfferPossible(facts);
-      if (live) setShow(answer);
-    })();
-    return () => {
-      live = false;
-    };
+  useSubscription(() => {
+    const supported = offlineSupported();
+    if (!supported) {
+      setShow(false);
+      return () => {};
+    }
+    return observeOfflineRead(readEnabled(userId), (enabled) => {
+      const facts = { supported, nativeApp: !!nativeApp(), guest, demo, enabled };
+      setShow(respectAnswer ? shouldOfferOffline({ ...facts, stored: readOfferAnswer(), now: Date.now() }) : offlineOfferPossible(facts));
+    });
   }, [userId, guest, demo, respectAnswer]);
   return show;
 }
@@ -63,7 +69,7 @@ export function OfflineOfferPanel({
       setDone(true);
       answer("enabled");
     } catch (error) {
-      setMessage(isStorageRefusal(error) ? storageText(t) : (error as Error).message || t("Offline-Nutzung konnte nicht eingeschaltet werden.", "Offline use could not be switched on."));
+      setMessage(isStorageRefusal(error) ? storageText(t) : errorMessage(error) || t("Offline-Nutzung konnte nicht eingeschaltet werden.", "Offline use could not be switched on."));
     } finally {
       setBusy(false);
       setProgress(null);
@@ -71,13 +77,13 @@ export function OfflineOfferPanel({
   };
   return (
     <div>
-      <p className="leading-[1.55]" id={headingId ? `${headingId}-text` : undefined}>
+      <p className="leading-prose" id={headingId ? `${headingId}-text` : undefined}>
         {t(
           "Offline-Nutzung ist auf jedem Gerät zuerst aus. Eingeschaltet speichert K-Note die App (einmal je Version, etwa 15–20 MB) und die Seiten dieses Arbeitsbereichs auf diesem Gerät, damit du sie ohne Verbindung öffnen kannst; Einträge in Datenbanken lassen sich auch offline ändern und werden nachgereicht, sobald du wieder online bist. Solange K-Note geöffnet ist, bleibt die Kopie aktuell.",
           "Offline use starts switched off on every device. Switched on, K-Note stores the app (once per version, about 15–20 MB) and this workspace's pages on this device, so you can open them without a connection; database records can be changed offline too and are sent once you are back online. While K-Note is open, the copy stays current.",
         )}
       </p>
-      <p className="muted small leading-[1.55]">
+      <p className="muted small leading-prose">
         {t(
           "Nur auf eigenen Geräten einschalten: Die Kopie bleibt bis zum Abmelden oder Ausschalten. Ändern kannst du das jederzeit unter Einstellungen → Offline & Geräte.",
           "Only switch it on for your own devices: the copy stays until you sign out or turn it off. You can change this at any time under Settings → Offline & devices.",
@@ -91,13 +97,13 @@ export function OfflineOfferPanel({
         </div>
       )}
       {message && (
-        <p className="leading-[1.55] font-semibold" role="status">
+        <p className="leading-prose font-semibold" role="status">
           {message}
         </p>
       )}
       {!done && (
         <div className="no-select mt-3 flex flex-wrap items-center gap-x-2.5 gap-y-2">
-          <button type="button" className="button primary inline-flex items-center gap-1.5" disabled={busy} onClick={() => void enable()}>
+          <button type="button" className="button primary inline-flex items-center gap-1.5" disabled={busy} onClick={enable}>
             <CloudArrowDown size={16} aria-hidden /> {t("Offline nutzen", "Use offline")}
           </button>
           <button type="button" className="button inline-flex items-center gap-1.5" disabled={busy} onClick={() => answer("later")}>
@@ -120,10 +126,7 @@ export default function OfflineOfferPrompt({ userId, workspaceId, guest, demo }:
   const [ready, setReady] = useState(false);
   const [closed, setClosed] = useState(false);
   // A moment after the workspace is there, not over its first paint.
-  useEffect(() => {
-    const timer = window.setTimeout(() => setReady(true), 2500);
-    return () => window.clearTimeout(timer);
-  }, []);
+  useTimeout(() => setReady(true), 2500);
   if (!show || !ready || closed) return null;
   return (
     <section

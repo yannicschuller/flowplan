@@ -6,7 +6,7 @@ import { MetricBlock } from "@/modules/document-model/metric-node";
 import { onEditableChange, nodeViewStopsEvent } from "./editor-editable";
 import { cn } from "@/modules/ui/cn";
 import { tr } from "@/modules/i18n/locale-tag";
-import { serverMessage } from "@/modules/i18n/server-message";
+import { checkEditorResponse, editorFailure } from "./editor-refusal";
 
 export type MetricConfig = {
   source?: string;
@@ -40,7 +40,7 @@ const CARD = cn("relative px-4 pt-3.5 pb-3");
 // metric-label, metric-value: hooks of tests/browser/dashboard-metric.spec.ts.
 const LABEL = cn("metric-label pr-7 text-secondary-text font-ui text-sm-plus font-semibold leading-[normal] tracking-[0.01em] [font-variant-ligatures:normal] [font-feature-settings:normal]");
 const VALUE = cn("metric-value mt-1 text-foreground font-display text-[2.5rem] font-normal leading-[1.05] [font-variant-ligatures:normal] [font-feature-settings:normal] tabular-nums wrap-anywhere");
-const CAPTION = cn("mt-1.5 min-h-[1.2em] text-muted-foreground text-sm");
+const CAPTION = cn("mt-1.5 min-h-compact-line text-muted-foreground text-sm");
 const GEAR =
   cn("absolute top-2 right-2 w-6.5 h-6.5 p-0 rounded-control text-muted-foreground text-base opacity-0 [transition:opacity_0.15s] group-hover:opacity-100 focus-visible:opacity-100 [.ProseMirror-selectednode_&]:opacity-100 hover:bg-hover hover:text-foreground hover-none:opacity-100");
 const SETTINGS =
@@ -74,7 +74,9 @@ export function mountMetric(
     return node;
   };
   let request = 0;
-  async function refresh() {
+  let settingsRequest = 0;
+  function refresh() {
+    const id = ++request;
     card.innerHTML = "";
     const label = el("div", LABEL, config.label || tr("Kennzahl", "Metric"));
     const value = el("div", VALUE, "…");
@@ -87,7 +89,7 @@ export function mountMetric(
       gear.setAttribute("aria-label", gear.title);
       gear.addEventListener("click", () => {
         editing = !editing;
-        void renderSettings();
+        renderSettings();
       });
       card.append(gear);
     }
@@ -96,39 +98,67 @@ export function mountMetric(
       caption.textContent = tr("Noch keine Datenbank gewählt.", "No database chosen yet.");
       return;
     }
-    const id = ++request;
-    try {
-      const params = new URLSearchParams({ source: config.source, aggregate: config.aggregate || "count" });
-      if (config.view) params.set("view", config.view);
-      if (config.field) params.set("field", config.field);
-      const response = await fetch(`/api/dashboard-metric?${params}`, { cache: "no-store" });
-      const data = await response.json().catch(() => ({}));
-      if (id !== request) return;
-      if (!response.ok) {
+    const params = new URLSearchParams({ source: config.source, aggregate: config.aggregate || "count" });
+    if (config.view) params.set("view", config.view);
+    if (config.field) params.set("field", config.field);
+    fetch(`/api/dashboard-metric?${params}`, { cache: "no-store" })
+      .then(async (response) => {
+        if (id !== request) return;
+        if (response.status === 401) {
+          value.textContent = "–";
+          caption.textContent = tr("Nur für angemeldete Mitglieder.", "Only for signed-in members.");
+          return;
+        }
+        await checkEditorResponse(response);
+        const data = await response.json();
+        if (id !== request) return;
+        if (!data?.formatted) {
+          value.textContent = "–";
+          caption.textContent = tr("Das hat nicht geklappt.", "That didn't work.");
+          return;
+        }
+        value.textContent = data.formatted;
+        caption.textContent = [data.source, data.view].filter(Boolean).join(" · ");
+        const kind = aggregates.find(([k]) => k === (config.aggregate || "count"));
+        if (!config.label && kind) label.textContent = tr(kind[1], kind[2]) + (data.field ? ` · ${data.field}` : "");
+      })
+      .catch((error) => {
+        if (id !== request) return;
         value.textContent = "–";
-        caption.textContent =
-          response.status === 401 ? tr("Nur für angemeldete Mitglieder.", "Only for signed-in members.") : serverMessage(data.error) || "";
-        return;
-      }
-      value.textContent = data.formatted;
-      caption.textContent = [data.source, data.view].filter(Boolean).join(" · ");
-      const kind = aggregates.find(([k]) => k === (config.aggregate || "count"));
-      if (!config.label && kind) label.textContent = tr(kind[1], kind[2]) + (data.field ? ` · ${data.field}` : "");
-    } catch {
-      if (id === request) value.textContent = "–";
-    }
+        caption.textContent = editorFailure(error);
+      });
   }
-  async function renderSettings() {
+  function renderSettings() {
+    const id = ++settingsRequest;
     settings.innerHTML = "";
     settings.hidden = !editing;
     if (!editing || !options.pageId) return;
     if (!sources) {
       settings.textContent = tr("Datenbanken werden geladen …", "Loading databases …");
-      const response = await fetch(`/api/dashboard-sources?page=${options.pageId}`, { cache: "no-store" }).catch(() => null);
-      sources = response?.ok ? await response.json() : [];
-      settings.textContent = "";
+      fetch(`/api/dashboard-sources?page=${options.pageId}`, { cache: "no-store" })
+        .then(async (response) => {
+          await checkEditorResponse(response);
+          const loaded: Source[] = await response.json();
+          if (id !== settingsRequest) return;
+          if (!Array.isArray(loaded)) throw new TypeError();
+          sources = loaded;
+          drawSettings(loaded);
+        })
+        .catch((error) => {
+          if (id !== settingsRequest) return;
+          sources = null;
+          const retry = el("button", DONE, tr("Erneut versuchen", "Retry"));
+          retry.type = "button";
+          retry.addEventListener("click", renderSettings);
+          settings.replaceChildren(editorFailure(error), retry);
+        });
+      return;
     }
-    const source = sources!.find((s) => s.id === config.source);
+    drawSettings(sources);
+  }
+  function drawSettings(available: Source[]) {
+    settings.replaceChildren();
+    const source = available.find((s) => s.id === config.source);
     const select = (labelText: string, values: [string, string][], current: string, change: (v: string) => void) => {
       const label = el("label", FIELD);
       label.append(el("span", undefined, labelText));
@@ -146,12 +176,12 @@ export function mountMetric(
     const update = (next: MetricConfig) => {
       config = next;
       options.onChange?.(config);
-      void refresh();
-      void renderSettings();
+      refresh();
+      renderSettings();
     };
     select(
       tr("Datenbank", "Database"),
-      [["", tr("Auswählen …", "Choose …")], ...sources!.map((s): [string, string] => [s.id, s.title || tr("Ohne Titel", "Untitled")])],
+      [["", tr("Auswählen …", "Choose …")], ...available.map((s): [string, string] => [s.id, s.title || tr("Ohne Titel", "Untitled")])],
       config.source || "",
       (v) => update({ ...config, source: v || undefined, view: "", field: "" }),
     );
@@ -189,19 +219,23 @@ export function mountMetric(
     done.type = "button";
     done.addEventListener("click", () => {
       editing = false;
-      void renderSettings();
+      renderSettings();
     });
     settings.append(done);
   }
-  void refresh();
-  void renderSettings();
-  const timer = setInterval(() => document.visibilityState === "visible" && void refresh(), 60_000);
+  refresh();
+  renderSettings();
+  const timer = setInterval(() => {
+    if (document.visibilityState === "visible") refresh();
+  }, 60_000);
   return {
     update(next: MetricConfig) {
       config = { ...next };
-      void refresh();
+      refresh();
     },
     destroy() {
+      request++;
+      settingsRequest++;
       clearInterval(timer);
       element.innerHTML = "";
     },

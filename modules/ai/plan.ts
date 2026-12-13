@@ -24,6 +24,7 @@
 // Existing text is never overwritten: "edit_text" puts suggested changes
 // into the page (modules/ai/page-edits.ts, as "Als Änderungsvorschlag einfügen").
 // Nothing is deleted.
+import { errorMessage } from "@/modules/platform/error-message";
 import { z } from "zod";
 import { EditorState } from "@tiptap/pm/state";
 import type { Node as PMNode } from "@tiptap/pm/model";
@@ -53,74 +54,24 @@ import { canCreateTags } from "@/modules/document-model/tag-rights";
 import { parsePropertyValue } from "@/modules/document-model/page-property-value";
 import { propertyText } from "@/modules/document-model/page-properties";
 import { foldName } from "@/modules/shared/fold-name";
-import { proposalSchema, normalizeProposal } from "./database-fields";
-import type { Field, Identity, Page, Space } from "@/modules/shared/types";
+import { normalizeProposal } from "./database-fields";
+import type { Field, Identity, Page, Row, Space } from "@/modules/shared/types";
 import { AI_BLOCKED_MESSAGE, aiMayRead, aiSpaceOpen } from "./access";
 import { requireAi } from "./run";
 import { aiAnswerHref } from "./insert";
 import { cellPlain, nameLookup, recordTitle } from "./sources";
-import { ACTION_LIMITS, cellPatch, databaseTarget, documentTarget, editable, memberBy, members, storedCells, syncDocument, tasksHtml, validDay } from "./actions";
-import { applyPageEdits, type BlockSnapshot } from "./page-edits";
+import { ACTION_LIMITS, cellPatch, createdResult, databaseTarget, documentTarget, editable, memberBy, members, storedCells, syncDocument, tasksHtml, toolOf, validDay } from "./actions";
+import { applyPageEdits } from "./page-edits";
 import { parseMarkdown } from "./page-edit";
-import { isRef, PLAN_LIMITS, PLAN_TOOLS, REF_PATTERN, type PlanPreview, type PlanStepResult, type PlanUndo, type PlanUndoResult, type PlanView } from "./plan-shared";
+import { makePlanStepSchema } from "./plan-step-schema";
+import { isRef, PLAN_LIMITS, PLAN_TOOLS, planRef, type PlanPreview, type PlanStepResult, type PlanUndo, type PlanUndoResult, type PlanView } from "./plan-shared";
 
 export { PLAN_LIMITS, PLAN_TOOLS };
 
 // ---- The steps ----
 
 const uuid = z.uuid();
-const ref = z.string().regex(REF_PATTERN);
-const idOrRef = z.union([uuid, ref]);
-const title = z.string().trim().min(1).max(ACTION_LIMITS.title);
-const cells = z.record(z.string().max(200), z.unknown());
-const snapshot = z.object({
-  handle: z.string().regex(/^B\d{1,6}$/),
-  index: z.number().int().min(0).max(1_000_000),
-  blockId: z.string().max(100).nullable(),
-  text: z.string().max(ACTION_LIMITS.markdown),
-  type: z.string().max(40),
-});
-export const planStepSchema = z.discriminatedUnion("tool", [
-  z.object({ tool: z.literal("create_page"), ref: ref.optional(), spaceId: uuid, parentId: idOrRef.nullish(), title, markdown: z.string().max(ACTION_LIMITS.markdown).default("") }),
-  z.object({ tool: z.literal("create_database"), ref: ref.optional(), spaceId: uuid, parentId: idOrRef.nullish(), title, proposal: proposalSchema }),
-  z.object({
-    tool: z.literal("create_tasks"),
-    pageId: idOrRef,
-    tasks: z
-      .array(z.object({ text: z.string().trim().min(1).max(500), assignee: z.string().trim().max(200).nullish(), due: z.string().trim().max(40).nullish() }))
-      .min(1)
-      .max(ACTION_LIMITS.tasks),
-  }),
-  z.object({ tool: z.literal("append_text"), pageId: idOrRef, markdown: z.string().trim().min(1).max(ACTION_LIMITS.markdown) }),
-  z.object({ tool: z.literal("create_record"), ref: ref.optional(), databaseId: idOrRef, cells }),
-  z.object({ tool: z.literal("update_record"), databaseId: uuid, recordId: uuid, cells }),
-  z.object({
-    tool: z.literal("insert_link"),
-    pageId: idOrRef,
-    targetPageId: idOrRef,
-    targetRowId: idOrRef.nullish(),
-    heading: z.string().trim().max(200).nullish(),
-  }),
-  z.object({ tool: z.literal("set_relation"), databaseId: uuid, recordId: idOrRef, field: z.string().trim().min(1).max(200), targets: z.array(idOrRef).min(1).max(PLAN_LIMITS.targets) }),
-  z.object({ tool: z.literal("rename_page"), pageId: uuid, title }),
-  z.object({ tool: z.literal("move_page"), pageId: uuid, spaceId: uuid.nullish(), parentId: idOrRef.nullish() }),
-  z.object({
-    tool: z.literal("set_properties"),
-    pageId: idOrRef,
-    addTags: z.array(z.string().trim().min(1).max(100)).max(PLAN_LIMITS.tags).default([]),
-    removeTags: z.array(z.string().trim().min(1).max(100)).max(PLAN_LIMITS.tags).default([]),
-    values: z.record(z.string().max(200), z.unknown()).default({}),
-  }),
-  z.object({
-    tool: z.literal("edit_text"),
-    pageId: uuid,
-    edits: z
-      .array(z.object({ op: z.enum(["replace", "insert_after", "insert_before", "delete"]), handle: z.string().regex(/^B\d{1,6}$/), content: z.string().max(ACTION_LIMITS.markdown).default("") }))
-      .min(1)
-      .max(PLAN_LIMITS.edits),
-    snapshots: z.array(snapshot).max(PLAN_LIMITS.edits),
-  }),
-]);
+export const planStepSchema = makePlanStepSchema(planRef, PLAN_LIMITS);
 export type PlanStep = z.infer<typeof planStepSchema>;
 
 // ---- Checking ----
@@ -205,7 +156,7 @@ async function ancestors(ctx: Ctx, start: string | null) {
   return chain;
 }
 
-const display = async (fields: Field[], values: Record<string, unknown>) => {
+const display = async (fields: Field[], values: Row["cells"]) => {
   const names = nameLookup();
   const out: { name: string; value: string }[] = [];
   for (const [fid, value] of Object.entries(values)) {
@@ -231,7 +182,7 @@ async function checkStep(ctx: Ctx, step: PlanStep): Promise<Checked> {
       await requireMember(user, workspaceId, "editor");
       const proposal = normalizeProposal({ ...step.proposal, title: step.title });
       return {
-        step: { ...step, parentId: step.parentId || null, proposal: proposal as unknown as z.infer<typeof proposalSchema> },
+        step: { ...step, parentId: step.parentId || null, proposal },
         view: { target, title: step.title, fields: proposal.fields.map((f) => ({ name: f.name, type: f.type })), records: proposal.rows.length },
         needs,
         touches,
@@ -248,8 +199,8 @@ async function checkStep(ctx: Ctx, step: PlanStep): Promise<Checked> {
           target: doc.title,
           tasks: tasks.map((task) => ({
             text: task.text,
-            ...(task.assignee ? { assignee: people.find((p) => p.id === task.assignee)!.name } : {}),
-            ...(task.due ? { due: task.due } : {}),
+            ...(!!task.assignee && { assignee: people.find((p) => p.id === task.assignee)!.name }),
+            ...(!!task.due && { due: task.due }),
           })),
         },
         needs,
@@ -315,7 +266,7 @@ async function checkStep(ctx: Ctx, step: PlanStep): Promise<Checked> {
         const headings = [...html.matchAll(/<h[1-6][^>]*>([\s\S]*?)<\/h[1-6]>/gi)].map((m) => foldName(m[1].replace(/<[^>]+>/g, "")));
         if (!headings.includes(foldName(heading))) bad("Die Überschrift gibt es in der Seite nicht.");
       }
-      return { step: { ...step, heading }, view: { target: doc.title, link: { to: to || ct("Ohne Titel", "Untitled"), ...(heading ? { heading } : {}) } }, needs, touches };
+      return { step: { ...step, heading }, view: { target: doc.title, link: { to: to || ct("Ohne Titel", "Untitled"), ...(!!heading && { heading }) } }, needs, touches };
     }
     case "set_relation": {
       const page = await databaseTarget(user, workspaceId, step.databaseId);
@@ -365,7 +316,7 @@ async function checkStep(ctx: Ctx, step: PlanStep): Promise<Checked> {
       touches.push(page);
       if (page.synced) bad("Ungültiges Verschieben.");
       // Raw: whole space and page rows, read as a Space and a Page.
-      const fromSpace = await one<Space>("SELECT * FROM spaces WHERE id=?", page.space_id);
+      const fromSpace = await one<Space & { encrypted?: number }>("SELECT * FROM spaces WHERE id=?", page.space_id);
       const fromParent = page.parent_id ? (await one<Page>("SELECT * FROM pages WHERE id=?", page.parent_id)) : null;
       // Into a page (existing or new) or to the top of a space.
       let spaceId = step.spaceId || null;
@@ -386,7 +337,7 @@ async function checkStep(ctx: Ctx, step: PlanStep): Promise<Checked> {
       spaceId ||= page.space_id;
       if (step.spaceId && step.spaceId !== spaceId) bad("Übergeordnete Seite liegt in anderem Bereich.");
       const space = await writableSpace(ctx, spaceId);
-      if (fromSpace && (fromSpace as Space & { encrypted?: number }).encrypted) throw new HttpError(409, ENCRYPTED);
+      if (fromSpace?.encrypted) throw new HttpError(409, ENCRYPTED);
       if (!step.parentId && !page.parent_id && spaceId === page.space_id) bad("Die Seite liegt schon dort.");
       if (step.parentId && step.parentId === page.parent_id) bad("Die Seite liegt schon dort.");
       ctx.parents.set(page.id, step.parentId || null);
@@ -427,21 +378,21 @@ async function checkStep(ctx: Ctx, step: PlanStep): Promise<Checked> {
         .filter((t): t is NonNullable<typeof t> => !!t && current.has(t.id))
         .map((t) => t.name);
       const defs = await contextProperties(workspaceId, spaceId);
-      const values: Record<string, unknown> = {};
+      const values: Record<string, Awaited<ReturnType<typeof parsePropertyValue>>> = {};
       const shown: { name: string; value: string }[] = [];
       const people = await members(workspaceId);
       for (const [key, raw] of Object.entries(step.values).slice(0, PLAN_LIMITS.values)) {
         const def = defs.find((d) => d.id === key) ?? defs.find((d) => foldName(d.name) === foldName(key));
         if (!def) bad(`Eigenschaft „${key}“ wurde nicht gefunden.`);
         // People by name, like in records.
-        const input = def!.type === "person" && typeof raw === "string" ? memberBy(people, raw)?.id ?? raw : raw;
+        const input = def!.type === "person" ? memberBy(people, raw)?.id ?? raw : raw;
         values[def!.id] = await parsePropertyValue(def!, input, workspaceId);
         shown.push({ name: def!.name, value: values[def!.id] === null ? "–" : propertyText(def!, values[def!.id], (id) => people.find((p) => p.id === id)?.name) });
       }
       if (!addTags.length && !removeTags.length && !Object.keys(values).length) bad("Die Seite hat diese Tags und Werte schon.");
       return {
         step: { ...step, addTags, removeTags, values },
-        view: { target: title, ...(addTags.length || removeTags.length ? { tags: { add: addTags, remove: removeTags } } : {}), ...(shown.length ? { cells: shown } : {}) },
+        view: { target: title, ...(!!(addTags.length || removeTags.length) && { tags: { add: addTags, remove: removeTags } }), ...(!!shown.length && { cells: shown }) },
         needs,
         touches,
       };
@@ -470,10 +421,8 @@ function remember(ctx: Ctx, step: PlanStep, index: number, view: PlanView) {
   if (step.tool === "create_record" && step.ref) ctx.refs.set(step.ref, { index, kind: "record", title: view.title || ct("Ohne Titel", "Untitled"), databaseId: step.databaseId });
 }
 
-const reason = (error: unknown) =>
+const reason = (error: Parameters<typeof errorMessage>[0]) =>
   error instanceof HttpError ? error.message : error instanceof z.ZodError ? "Ungültige Eingabe." : "Der Schritt ist nicht möglich.";
-const toolOf = (raw: unknown) =>
-  raw && typeof raw === "object" && typeof (raw as { tool?: unknown }).tool === "string" ? String((raw as { tool: string }).tool).slice(0, 40) : "";
 
 export type PreviewOptions = { instruction?: string; currentPageId?: string | null };
 
@@ -506,9 +455,9 @@ export async function previewPlan(user: Identity, workspaceId: string, raw: unkn
       const checked = await checkStep(ctx, step);
       remember(ctx, checked.step, index, checked.view);
       const unmentioned = checked.touches.some((page) => !ctx.mentioned(page));
-      out.push({ index, tool, step: checked.step, ok: true, needs: checked.needs, view: checked.view, ...(unmentioned ? { unmentioned } : {}) });
+      out.push({ index, tool, step: checked.step, ok: true, needs: checked.needs, view: checked.view, ...(unmentioned && { unmentioned }) });
     } catch (error) {
-      if (!(error instanceof HttpError) && !(error instanceof z.ZodError)) console.error("KI-Plan:", (error as Error)?.message);
+      if (!(error instanceof HttpError) && !(error instanceof z.ZodError)) console.error("KI-Plan:", errorMessage(error) || "Unknown error");
       // Later steps still know what it would have created (and wait for it).
       remember(ctx, step, index, { target: "", title: step.tool === "create_record" ? Object.values(step.cells).map(String)[0] : undefined });
       out.push({ index, tool, step: null, ok: false, problem: reason(error), needs: [], view: { target: "" } });
@@ -528,7 +477,7 @@ export const runPlanInput = z.object({
 });
 const DEPENDS = "Ein Schritt, von dem dieser abhängt, wurde nicht ausgeführt.";
 
-type Created = { kind: Virtual["kind"]; id: string; databaseId?: string };
+type Created = { kind: "page" | "database"; id: string } | { kind: "record"; id: string; databaseId: string };
 // The step with every local reference replaced by what was created.
 function resolveRefs(step: PlanStep, created: Map<string, Created>): PlanStep {
   const page = (value: string) => {
@@ -545,22 +494,23 @@ function resolveRefs(step: PlanStep, created: Map<string, Created>): PlanStep {
     if (c.kind !== "record") throw new HttpError(400, REF_KIND);
     return c.id;
   };
-  const s = { ...step } as Record<string, unknown>;
-  if (typeof s.parentId === "string") s.parentId = page(s.parentId);
-  if (typeof s.pageId === "string") s.pageId = page(s.pageId);
-  if (typeof s.databaseId === "string") s.databaseId = page(s.databaseId);
-  if (step.tool === "insert_link") {
+  const s = { ...step };
+  if ("parentId" in s && s.parentId) s.parentId = page(s.parentId);
+  if ("pageId" in s) s.pageId = page(s.pageId);
+  if ("databaseId" in s) s.databaseId = page(s.databaseId);
+  if (s.tool === "insert_link") {
     // A record created by the plan: its database is the link's page.
-    if (step.targetRowId && isRef(step.targetRowId)) {
-      const c = created.get(step.targetRowId);
+    if (s.targetRowId && isRef(s.targetRowId)) {
+      const c = created.get(s.targetRowId);
       if (!c) throw new HttpError(409, DEPENDS);
+      if (c.kind !== "record") throw new HttpError(400, REF_KIND);
       s.targetPageId = c.databaseId;
-    } else s.targetPageId = page(step.targetPageId);
-    if (typeof s.targetRowId === "string") s.targetRowId = record(s.targetRowId);
+      s.targetRowId = c.id;
+    } else s.targetPageId = page(s.targetPageId);
   }
-  if (typeof s.recordId === "string") s.recordId = record(s.recordId);
-  if (Array.isArray(s.targets)) s.targets = (s.targets as string[]).map(record);
-  return s as PlanStep;
+  if ("recordId" in s) s.recordId = record(s.recordId);
+  if (s.tool === "set_relation") s.targets = s.targets.map(record);
+  return s;
 }
 
 // New top-level blocks get ids: undo removes exactly them.
@@ -628,15 +578,15 @@ async function execute(user: Identity, workspaceId: string, step: PlanStep, view
   switch (step.tool) {
     case "create_page":
     case "create_database": {
-      const { id } = (await registeredCommandRunner()(user, {
+      const { id } = createdResult.parse(await registeredCommandRunner()(user, {
         action: "page.create",
         workspaceId,
         spaceId: step.spaceId,
-        ...(step.parentId ? { parentId: step.parentId } : {}),
+        ...(!!step.parentId && { parentId: step.parentId }),
         title: step.title,
         kind: step.tool === "create_page" ? "document" : "database",
-        ...(step.tool === "create_database" ? { aiDatabase: step.proposal } : {}),
-      })) as { id: string };
+        ...(step.tool === "create_database" && { aiDatabase: step.proposal }),
+      }));
       if (step.tool === "create_page" && step.markdown.trim()) await insertBlocks(user, id, markdownToHtml(step.markdown, aiAnswerHref));
       return { pageId: id, title: step.title, undo: { kind: "trash_page", pageId: id }, created: { kind: step.tool === "create_page" ? "page" : "database", id } };
     }
@@ -650,7 +600,7 @@ async function execute(user: Identity, workspaceId: string, step: PlanStep, view
       return { pageId: step.pageId, undo: { kind: "remove_blocks", pageId: step.pageId, blockIds } };
     }
     case "create_record": {
-      const { id } = (await registeredCommandRunner()(user, { action: "row.create", pageId: step.databaseId, cells: step.cells })) as { id: string };
+      const { id } = createdResult.parse(await registeredCommandRunner()(user, { action: "row.create", pageId: step.databaseId, cells: step.cells }));
       return { pageId: step.databaseId, rowId: id, title: view.title, undo: { kind: "trash_row", pageId: step.databaseId, rowId: id }, created: { kind: "record", id, databaseId: step.databaseId } };
     }
     case "update_record": {
@@ -669,7 +619,8 @@ async function execute(user: Identity, workspaceId: string, step: PlanStep, view
     case "set_relation": {
       const { row } = await requireRow(user, step.databaseId, step.recordId, true);
       const before = storedCells(row.cells);
-      const old = Array.isArray(before[step.field]) ? (before[step.field] as string[]) : [];
+      const previous = before[step.field];
+      const old = Array.isArray(previous) ? previous : [];
       await registeredCommandRunner()(user, { action: "row.update", pageId: step.databaseId, rowId: row.id, version: row.version, cells: { [step.field]: [...new Set([...old, ...step.targets])] } });
       return { pageId: step.databaseId, rowId: row.id, undo: { kind: "cells", pageId: step.databaseId, rowId: row.id, cells: { [step.field]: old } } };
     }
@@ -701,7 +652,7 @@ async function execute(user: Identity, workspaceId: string, step: PlanStep, view
     }
     case "set_properties": {
       const meta = await pageMeta(step.pageId);
-      await registeredCommandRunner()(user, { action: "page.properties", pageId: step.pageId, addTags: step.addTags, removeTags: step.removeTags, ...(Object.keys(step.values).length ? { values: step.values } : {}) });
+      await registeredCommandRunner()(user, { action: "page.properties", pageId: step.pageId, addTags: step.addTags, removeTags: step.removeTags, ...(Object.keys(step.values).length > 0 && { values: step.values }) });
       return {
         pageId: step.pageId,
         undo: { kind: "properties", pageId: step.pageId, tags: meta.tags, values: Object.fromEntries(Object.keys(step.values).map((k) => [k, meta.values[k] ?? null])) },
@@ -710,9 +661,9 @@ async function execute(user: Identity, workspaceId: string, step: PlanStep, view
     case "edit_text": {
       const ids: string[] = [];
       const name = await personName(user);
-      let result: ReturnType<typeof applyPageEdits> | null = null;
+      let applied = 0;
       const change = await rewriteDocument(step.pageId, null, user.id, (doc) => {
-        result = applyPageEdits(doc, step.edits, step.snapshots as BlockSnapshot[], {
+        const result = applyPageEdits(doc, step.edits, step.snapshots, {
           parse: parseMarkdown,
           author: { id: user.id, name: ct(`${name} (KI)`, `${name} (AI)`) },
           newId: () => {
@@ -721,11 +672,11 @@ async function execute(user: Identity, workspaceId: string, step: PlanStep, view
             return id;
           },
         });
-        return result.applied ? result.doc : null;
+        applied = result.applied;
+        return applied ? result.doc : null;
       });
       change?.publish();
-      const done = result as ReturnType<typeof applyPageEdits> | null;
-      if (!done?.applied) throw new HttpError(409, "Die Seite hat sich inzwischen geändert – die Stellen gibt es so nicht mehr.");
+      if (!applied) throw new HttpError(409, "Die Seite hat sich inzwischen geändert – die Stellen gibt es so nicht mehr.");
       return { pageId: step.pageId, undo: { kind: "withdraw", pageId: step.pageId, suggestionIds: ids } };
     }
   }
@@ -733,7 +684,7 @@ async function execute(user: Identity, workspaceId: string, step: PlanStep, view
 
 // The chosen steps, each checked again and run on its own: one failure
 // stops only the steps that depend on it.
-export async function runPlan(user: Identity, raw: unknown): Promise<{ results: PlanStepResult[] }> {
+export async function runPlan(user: Identity, raw: Parameters<typeof runPlanInput.parse>[0]): Promise<{ results: PlanStepResult[] }> {
   const input = runPlanInput.parse(raw);
   await requireMember(user, input.workspaceId);
   await requireAi(user, "actions", { workspaceId: input.workspaceId });
@@ -767,7 +718,7 @@ export async function runPlan(user: Identity, raw: unknown): Promise<{ results: 
       const { created: _created, ...rest } = done;
       results.push({ index, tool, ok: true, ...rest });
     } catch (error) {
-      if (!(error instanceof HttpError) && !(error instanceof z.ZodError)) console.error("KI-Plan fehlgeschlagen:", (error as Error)?.message);
+      if (!(error instanceof HttpError) && !(error instanceof z.ZodError)) console.error("KI-Plan fehlgeschlagen:", errorMessage(error) || "Unknown error");
       results.push({ index, tool, ok: false, error: reason(error) });
     }
   }
@@ -818,7 +769,7 @@ async function undoOne(user: Identity, workspaceId: string, op: PlanUndo) {
       return;
     }
     case "properties":
-      await registeredCommandRunner()(user, { action: "page.properties", pageId: page.id, tags: op.tags, ...(Object.keys(op.values).length ? { values: op.values } : {}) });
+      await registeredCommandRunner()(user, { action: "page.properties", pageId: page.id, tags: op.tags, ...(Object.keys(op.values).length > 0 && { values: op.values }) });
       return;
     case "remove_blocks":
       if (page.locked) throw new HttpError(409, "Diese Seite ist gesperrt.");
@@ -846,7 +797,7 @@ async function undoOne(user: Identity, workspaceId: string, op: PlanUndo) {
 }
 
 // "Alles rückgängig": the newest step first; each on its own.
-export async function undoPlan(user: Identity, raw: unknown): Promise<{ results: PlanUndoResult[] }> {
+export async function undoPlan(user: Identity, raw: Parameters<typeof undoPlanInput.parse>[0]): Promise<{ results: PlanUndoResult[] }> {
   const input = undoPlanInput.parse(raw);
   await requireMember(user, input.workspaceId);
   const results: PlanUndoResult[] = [];
@@ -861,7 +812,7 @@ export async function undoPlan(user: Identity, raw: unknown): Promise<{ results:
       await audit(user.id, "ai.plan", parsed.data.pageId, `undo:${parsed.data.kind}`);
       results.push({ index, ok: true });
     } catch (error) {
-      if (!(error instanceof HttpError) && !(error instanceof z.ZodError)) console.error("KI-Plan rückgängig:", (error as Error)?.message);
+      if (!(error instanceof HttpError) && !(error instanceof z.ZodError)) console.error("KI-Plan rückgängig:", errorMessage(error) || "Unknown error");
       results.push({ index, ok: false, error: reason(error) });
     }
   }

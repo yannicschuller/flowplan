@@ -44,7 +44,10 @@ import { listedPage, readablePages, workspaceIds } from "@/modules/document-mode
 import {
   calendarSourceList,
   chosenSources,
+  decodeWidgetRow,
   headingOf,
+  isWidgetNumber,
+  type StoredWidgetRow,
   parse,
   requireAccess,
   rowTitle,
@@ -135,7 +138,7 @@ async function eventDetails(user: Identity, pageId: string, rowId: string, withJ
     .limit(1);
   if (!page || !row) return {};
   const fields = await visibleFields(user, page, parse<Field[]>((await databaseOf(pageId))?.fields, []));
-  const cells = parse<Record<string, unknown>>(row.cells, {});
+  const cells = parse<Row["cells"]>(row.cells, {});
   const place = fields.find((f) => (f.type === "text" || f.type === "url") && LOCATION.test(f.name.trim()));
   const location = place ? clip(toPlain(cellText(cells[place.id])).replace(/\s+/g, " "), 80) : "";
   let join: string | null = null;
@@ -151,7 +154,7 @@ async function eventDetails(user: Identity, pageId: string, rowId: string, withJ
       if (doc?.html) join = joinUrl([stripHtml(doc.html)]);
     }
   }
-  return { ...(location ? { location } : {}), ...(join ? { joinUrl: join } : {}) };
+  return { ...(!!location && { location }), ...(!!join && { joinUrl: join }) };
 }
 
 // ---- event: next appointment ----
@@ -243,7 +246,7 @@ async function libraryReading(ctx: Context, max: number) {
               icon: r.book.icon,
               // How far into the book: the page read last of all its pages.
               progress: Math.round((r.position / Math.max(1, r.total)) * 100) / 100,
-              ...(r.page.id !== r.book.id ? { detail: clip(r.page.title || untitled(), 60) } : {}),
+              ...(r.page.id !== r.book.id && { detail: clip(r.page.title || untitled(), 60) }),
             },
       );
     }
@@ -289,19 +292,19 @@ export async function metricData(ctx: Context, config: WidgetConfig<"metric">) {
     .from(c)
     .where(and(eq(c.key, key), gte(c.day, shift(ctx.today, -(SERIES_DAYS - 1))), lte(c.day, ctx.today)))
     .orderBy(asc(c.day));
-  const series = stored.map((r) => r.value).filter((v): v is number => typeof v === "number" && Number.isFinite(v));
-  const before = stored.filter((r) => r.day < ctx.today && typeof r.value === "number").pop();
+  const series = stored.map((r) => r.value).filter((v): v is number => Number.isFinite(v));
+  const before = stored.filter((r) => r.day < ctx.today && isWidgetNumber(r.value)).pop();
   const label = tile.title || [metric.source, metric.view].filter(Boolean).join(" · ") || untitled();
   const percent = metric.field && tile.aggregate !== "count" && (await visibleFields(ctx.user, source.page, parse<Field[]>((await databaseOf(source.page.id))?.fields, []))).find((f) => f.id === tile.field)?.format === "percent";
   return {
     title: heading,
     label: clip(label, 60),
     value: metric.value,
-    ...(percent ? { unit: "%" } : {}),
+    ...(!!percent && { unit: "%" }),
     formatted: metric.formatted,
-    ...(series.length > 1 ? { series } : {}),
-    ...(before && metric.value !== null ? { delta: Math.round((metric.value - Number(before.value)) * 1e6) / 1e6 } : {}),
-    ...(tile.target !== null ? { target: tile.target } : {}),
+    ...(series.length > 1 && { series }),
+    ...(!!before && metric.value !== null && { delta: Math.round((metric.value - Number(before.value)) * 1e6) / 1e6 }),
+    ...(tile.target !== null && { target: tile.target }),
     url: url(access.page.id),
   };
 }
@@ -310,8 +313,8 @@ export async function metricData(ctx: Context, config: WidgetConfig<"metric">) {
 
 // A stored date as the answer gives it: a day as it is, a time as an
 // instant (UTC ISO; a time without offset in the phone's zone).
-function dueOf(value: unknown, zone: string): { due: string; allDay: boolean; ms: number } | null {
-  if (typeof value !== "string" || !validDateValue(value)) return null;
+function dueOf(value: Row["cells"][string], zone: string): { due: string; allDay: boolean; ms: number } | null {
+  if (!validDateValue(value)) return null;
   if (!isTimed(value)) return { due: value.slice(0, 10), allDay: true, ms: Temporal.PlainDate.from(value.slice(0, 10)).add({ days: 1 }).toZonedDateTime({ timeZone: zone }).epochMilliseconds };
   try {
     const instant = hasOffset(value) ? Temporal.Instant.from(value) : instantOf(value, zone);
@@ -357,8 +360,8 @@ export async function deadlineData(ctx: Context, config: WidgetConfig<"deadline"
   const settings = parse<DatabaseSettings | undefined>(raw?.settings, undefined);
   const shown = await visibleFields(ctx.user, access.page, fields);
   // Raw: the whole record row is read as a Row for visibleRows().
-  const stored = await one<Row & { cells: string }>("SELECT * FROM rows WHERE id=? AND page_id=?", config.rowId ?? "", access.page.id);
-  const [row] = stored ? await visibleRows(ctx.user, access.page, [{ ...stored, cells: parse<Record<string, unknown>>(stored.cells, {}) } as Row]) : [];
+  const stored = await one<StoredWidgetRow>("SELECT * FROM rows WHERE id=? AND page_id=?", config.rowId ?? "", access.page.id);
+  const [row] = stored ? await visibleRows(ctx.user, access.page, [decodeWidgetRow(stored)]) : [];
   if (!row) throw new HttpError(404, ct("Eintrag nicht gefunden.", "Record not found."));
   // The database's due date and done state, only when the person may read them.
   const dueFound = dueField(fields, settings);
@@ -413,10 +416,10 @@ async function deadlineChoices(user: Identity, pageId: string | null) {
         const rows = await visibleRows(
           user,
           access.page,
-          (await all<Row & { cells: string }>("SELECT * FROM rows WHERE page_id=? ORDER BY position LIMIT 2000", pageId)).map((r) => ({ ...r, cells: parse<Record<string, unknown>>(r.cells, {}) }) as Row),
+          (await all<StoredWidgetRow>("SELECT * FROM rows WHERE page_id=? ORDER BY position LIMIT 2000", pageId)).map(decodeWidgetRow),
         );
         records = rows
-          .filter((r) => typeof r.cells[due.id] === "string" && validDateValue(r.cells[due.id]))
+          .filter((r) => validDateValue(r.cells[due.id]))
           .map((r) => ({ id: r.id, title: rowTitle({ fields, shown }, r), due: String(r.cells[due.id]), done: !!rule && shown.includes(rule.field) && isDone(rule, r.cells) }))
           .sort((a, b) => Number(a.done) - Number(b.done) || a.due.localeCompare(b.due))
           .slice(0, 50);
@@ -428,7 +431,7 @@ async function deadlineChoices(user: Identity, pageId: string | null) {
     .filter((t) => t.due)
     .slice(0, 50)
     .map((t) => ({ pageId: t.pageId, rowId: t.rowId, index: t.index, taskKey: taskKey(t.text), text: clip(t.text, 80), due: t.due, page: clip(t.title || untitled(), 40) }));
-  return { databases, ...(records ? { records } : {}), tasks };
+  return { databases, ...(!!records && { records }), tasks };
 }
 
 export async function kindOptions(user: Identity, kind: Extract<WidgetKind, "event" | "reading" | "metric" | "deadline">, pageId: string | null) {

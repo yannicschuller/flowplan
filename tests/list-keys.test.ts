@@ -12,11 +12,10 @@ import type { Node as PMNode } from "@tiptap/pm/model";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-list-keys-"));
 
 const win = new Window({ url: "https://flowplan.test/" });
-const g = globalThis as Record<string, unknown>;
-for (const key of ["window", "document", "navigator", "Node", "HTMLElement", "Element", "getComputedStyle", "MutationObserver", "DOMParser", "KeyboardEvent"]) {
-  if (!(key in g)) g[key] = key === "window" ? win : (win as unknown as Record<string, unknown>)[key];
+for (const key of ["window", "document", "navigator", "Node", "HTMLElement", "Element", "getComputedStyle", "MutationObserver", "DOMParser", "KeyboardEvent"] as const) {
+  if (!(key in globalThis)) Object.assign(globalThis, { [key]: key === "window" ? win : win[key] });
 }
-if (!("requestAnimationFrame" in g)) g.requestAnimationFrame = (f: () => void) => setTimeout(f, 0);
+if (!("requestAnimationFrame" in globalThis)) Object.assign(globalThis, { requestAnimationFrame: (f: () => void) => setTimeout(f, 0) });
 after(async () => {
   await win.happyDOM.close();
 });
@@ -32,7 +31,7 @@ function editorWith(html: string) {
 // A key as the browser sends it; true when the editor took it (the browser
 // then does nothing with it, e.g. no focus move).
 const press = (editor: InstanceType<typeof Editor>, key: string, shiftKey = false) =>
-  !!editor.view.someProp("handleKeyDown", (f) => f(editor.view, new win.KeyboardEvent("keydown", { key, shiftKey }) as unknown as KeyboardEvent));
+  !!editor.view.someProp("handleKeyDown", (f) => f(editor.view, new window.KeyboardEvent("keydown", { key, shiftKey })));
 // Lists as UL[…]/OL[…]/TL[…], items as li(…)/task(…), paragraphs by text
 // ("_" when empty).
 function outline(node: PMNode): string {

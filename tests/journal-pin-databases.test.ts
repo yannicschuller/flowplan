@@ -3,8 +3,10 @@
 // rows.transfer copy, the record document, the calendar feed, whiteboard
 // cards, records across databases and the record trash. With the PIN set
 // none of these returns data; after journal.unlock they do.
+import { createdResult } from "./helpers/created-result";
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { rejectionStatus } from "./helpers/rejection";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -21,28 +23,27 @@ const { listRowTrash } = await import("../modules/databases/row-trash");
 const { createCalendarFeed, calendarFeed } = await import("../modules/calendar/calendar-feed");
 const { widgetsData } = await import("../modules/mobile/mobile-widgets");
 
-async function account(name: string) {
+async function account(name: string): Promise<Identity> {
   const uid = id();
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${name}@example.test`);
-  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" } as Identity;
+  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" };
 }
-type Result = { id: string } & Record<string, unknown>;
 const owner = await account("Olga"),
   member = await account("Max");
 const wid = await createWorkspace(owner.id, "Firma");
 await run("INSERT INTO members VALUES(?,?,?)", wid, member.id, "editor");
-const act = async (input: Record<string, unknown>, as = owner) => (await api.command(as, input)) as Result;
-const status = async (fn: () => unknown) => {
+const act = async <Input extends { action: string }>(input: Input, as = owner) => await api.command(as, input);
+const status = async <T>(fn: () => T) => {
   try {
     await fn();
     return 200;
   } catch (e) {
-    return (e as { status?: number }).status ?? String(e);
+    return rejectionStatus(e) ?? "Missing rejection status";
   }
 };
-const team = (await act({ action: "space.create", workspaceId: wid, name: "Team" })).id;
-const journal = (await act({ action: "page.create", workspaceId: wid, spaceId: team, title: "Tagebuch", kind: "journal" })).id;
-const db = (await act({ action: "page.create", workspaceId: wid, spaceId: team, title: "Geheime DB", kind: "database", parentId: journal, databaseKind: "empty" })).id;
+const team = createdResult(await act({ action: "space.create", workspaceId: wid, name: "Team" })).id;
+const journal = createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: team, title: "Tagebuch", kind: "journal" })).id;
+const db = createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: team, title: "Geheime DB", kind: "database", parentId: journal, databaseKind: "empty" })).id;
 let d = await api.database(db);
 await act({
   action: "database.update",
@@ -53,8 +54,8 @@ await act({
 });
 d = await api.database(db);
 const title = d.fields[0].id;
-const rid = (await act({ action: "row.create", pageId: db, cells: { [title]: "SECRET-ROW-TITLE", when: "2026-11-10", who: member.id } })).id;
-const trashed = (await act({ action: "row.create", pageId: db, cells: { [title]: "SECRET-TRASHED" } })).id;
+const rid = createdResult(await act({ action: "row.create", pageId: db, cells: { [title]: "SECRET-ROW-TITLE", when: "2026-11-10", who: member.id } })).id;
+const trashed = createdResult(await act({ action: "row.create", pageId: db, cells: { [title]: "SECRET-TRASHED" } })).id;
 await act({ action: "row.delete", pageId: db, rowId: trashed });
 await run(
   "INSERT INTO row_documents(row_id,state,html,generation) VALUES(?,?,?,?) ON CONFLICT(row_id) DO UPDATE SET state=excluded.state,html=excluded.html,generation=excluded.generation",
@@ -64,7 +65,7 @@ await run(
   "g1",
 );
 // The member's own database with a relation to the one below the journal.
-const mine = (await act({ action: "page.create", workspaceId: wid, spaceId: team, title: "Meine DB", kind: "database", databaseKind: "empty" }, member)).id;
+const mine = createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: team, title: "Meine DB", kind: "database", databaseKind: "empty" }, member)).id;
 const m = await api.database(mine);
 await act({ action: "database.update", pageId: mine, version: m.version, views: m.views, fields: [...m.fields, { id: "rel1", name: "Link", type: "relation", relationPage: db }] }, member);
 const token = (await createCalendarFeed(member, db, "cal")).url.split("/").pop()!.replace(/\.ics$/, "");
@@ -73,17 +74,18 @@ await act({ action: "journal.lock", pageId: journal, pin: "471108" });
 await act({ action: "journal.relock", pageId: journal });
 
 const leaks = async () => {
-  const data = (await api.pageData(member, mine)) as { related?: Record<string, { cells: Record<string, unknown> }[]> };
+  const data = await api.pageData(member, mine);
+  const related = "related" in data ? data.related : undefined;
   const cards = await whiteboardRowCards(member, [{ pageId: db, rowId: rid }]);
   const cross = await crossRecords(member, wid, { mine: false });
   const trash = await listRowTrash(member, wid);
   const widget = await widgetsData(member, { today: "2026-11-10", zone: "UTC", widgets: [{ kind: "tasks", config: { source: "mine" } }] });
   let ics = "";
-  await status(async () => (ics = (await calendarFeed(token)) as unknown as string));
+  await status(async () => (ics = (await calendarFeed(token))));
   let html = "";
-  const doc = await status(async () => (html = ((await rowDocumentData(member, db, rid)) as { html: string }).html));
+  const doc = await status(async () => (html = (await rowDocumentData(member, db, rid)).html));
   return {
-    related: JSON.stringify(data.related?.[db] ?? []).includes("SECRET-ROW-TITLE"),
+    related: JSON.stringify(related?.[db] ?? []).includes("SECRET-ROW-TITLE"),
     cards: !!cards[rid] || Object.values(cards).some((c) => c.title.includes("SECRET")),
     cross: JSON.stringify(cross).includes("SECRET-ROW-TITLE"),
     trash: trash.some((t) => t.title.includes("SECRET-TRASHED")),
@@ -96,7 +98,8 @@ const leaks = async () => {
 test("records below a locked journal stay closed without the PIN", async () => {
   assert.deepEqual(await leaks(), { related: false, cards: false, cross: false, trash: false, widget: false, feed: false, document: false });
   // The lock screen of the journal instead of a server error.
-  const data = (await api.pageData(member, db)) as { locked?: { journalId: string } };
+  const data = await api.pageData(member, db);
+  assert.ok("locked" in data);
   assert.equal(data.locked?.journalId, journal);
   assert.equal(await status(async () => await rowDocumentData(member, db, rid)), 423);
   // Copying records out of the database (or into it) needs the PIN too.
@@ -115,10 +118,10 @@ test("after journal.unlock the same ways work again", async () => {
 
 test("hover previews count only the records the person sees", async () => {
   const { pagePreview } = await import("../modules/documents/page-preview");
-  const open = (await act({ action: "page.create", workspaceId: wid, spaceId: team, title: "Offen", kind: "database", databaseKind: "empty" })).id;
+  const open = createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: team, title: "Offen", kind: "database", databaseKind: "empty" })).id;
   const f = (await api.database(open)).fields[0].id;
   await act({ action: "row.create", pageId: open, cells: { [f]: "Sichtbar" } });
-  const hidden = (await act({ action: "row.create", pageId: open, cells: { [f]: "Privat" } })).id;
+  const hidden = createdResult(await act({ action: "row.create", pageId: open, cells: { [f]: "Privat" } })).id;
   await run("UPDATE rows SET access='private' WHERE id=?", hidden);
   assert.equal((await pagePreview(member, open)).rows, 1);
   assert.equal((await pagePreview(owner, open)).rows, 2);

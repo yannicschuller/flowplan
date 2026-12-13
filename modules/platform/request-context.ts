@@ -38,7 +38,7 @@ export type RequestContext = {
 // answered with and the message.
 export type UpstreamNote = { status: number; service: string; host: string; message: string };
 
-const holder = globalThis as unknown as { flowplanRequestContext?: AsyncLocalStorage<RequestContext | undefined> };
+const holder: typeof globalThis & { flowplanRequestContext?: AsyncLocalStorage<RequestContext | undefined> } = globalThis;
 const storage = (holder.flowplanRequestContext ??= new AsyncLocalStorage<RequestContext | undefined>());
 
 // The id a person can quote: 12 characters, letters and digits.
@@ -82,10 +82,10 @@ export function noteRequestCaller(identity: { isAdmin?: boolean; apiScope?: stri
 }
 // The exception behind a 5xx; the first one wins (the original, not a
 // wrapper thrown later). Never throws.
-export function noteRequestError(error: unknown) {
+export function noteRequestError(cause: unknown) {
   try {
     const context = storage.getStore();
-    if (context && context.error === undefined) context.error = error ?? new Error("(no error value)");
+    if (context && context.error === undefined) context.error = cause ?? new Error("(no error value)");
   } catch {}
 }
 
@@ -108,7 +108,7 @@ export function upstreamFailure(context: RequestContext | undefined, status: num
 // For the `catch` of a route handler that answers unexpected errors with
 // 500: `status: e instanceof HttpError ? e.status : serverError(e)`.
 // Remembers the exception for the error details and returns 500.
-export function serverError(error: unknown): 500 {
-  noteRequestError(error);
+export function serverError(cause: unknown): 500 {
+  noteRequestError(cause);
   return 500;
 }

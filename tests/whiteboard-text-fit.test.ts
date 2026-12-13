@@ -46,7 +46,9 @@ test("only text elements and basic shapes have a text-fit mode; older elements a
   assert.equal(hasTextFit({ type: "sticky" }), false);
   assert.equal(hasTextFit({ type: "shape", lib: "flow:decision" }), false);
   assert.equal(textFitOf({}), "fixed");
-  assert.equal(textFitOf({ textFit: "nonsense" as never }), "fixed");
+  const invalid: Partial<WhiteboardItem> = {};
+  Reflect.set(invalid, "textFit", "nonsense");
+  assert.equal(textFitOf(invalid), "fixed");
   assert.equal(textFitOf({ textFit: "grow" }), "grow");
 });
 
@@ -106,13 +108,15 @@ test("6 px fonts: the picker, stored values, templates and scaling", () => {
   assert.equal(MIN_FONT_SIZE, 6);
   assert.deepEqual(boardExtras({ textFit: "shrink", fitSize: 6 }), { textFit: "shrink", fitSize: 6 });
   // Wrong values from a client are dropped, never shown.
-  assert.deepEqual(boardExtras({ textFit: "huge" as never, fitSize: 2 }), {});
+  const invalid: Partial<WhiteboardItem> = { fitSize: 2 };
+  Reflect.set(invalid, "textFit", "huge");
+  assert.deepEqual(boardExtras(invalid), {});
   assert.equal(withValidExtras(rect({ fitSize: 1 })).fitSize, undefined);
   const [kept] = cleanTemplateItems([rect({ fontSize: 6, textFit: "shrink", fitSize: 6 })]);
   assert.equal(kept.fontSize, 6);
   assert.equal(kept.textFit, "shrink");
   assert.equal(kept.fitSize, 6);
-  const [dropped] = cleanTemplateItems([rect({ textFit: "nope" as never })]);
+  const [dropped] = cleanTemplateItems([{ ...rect(), textFit: "nope" }]);
   assert.equal(dropped.textFit, undefined);
   // Scaling a selection small: fonts stop at 6 px.
   const box = { x: 100, y: 100, w: 400, h: 200 };

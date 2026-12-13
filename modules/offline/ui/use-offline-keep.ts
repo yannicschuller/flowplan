@@ -1,12 +1,14 @@
 "use client";
+import { useWindowListener } from "@/modules/ui/ui/browser-effects";
 // "Offline behalten" / "Keep offline" (#417) for the space and page menus
 // (modules/app-shell/ui/workspace-app.tsx) and Settings → Offline & devices: whether
 // offline use is on for this person on this device, what is kept, and the
 // switch. The choice lives on the device (the offline marker,
 // modules/offline/ui/offline.ts); switching refreshes the copy right away when
 // online, so the records and files follow – or are freed.
-import { useCallback, useEffect, useRef, useState } from "react";
-import { refreshOffline, setOfflineKeep } from "./offline";
+import { useCallback, useRef, useState } from "react";
+import { useSubscription } from "@/modules/ui/ui/effects";
+import { refreshOffline, setOfflineKeep, warnRefreshFailure } from "./offline";
 import { offlineMarker, offlineSupported, type OfflineMarker } from "@/modules/ui/offline-marker";
 import { isKept, type KeepItem } from "@/modules/shared/offline-keep";
 import { OFFLINE_CHANGED, isStorageRefusal } from "@/modules/ui/offline-store";
@@ -21,22 +23,24 @@ import { showToast } from "@/modules/ui/ui/toast";
 export function useOfflineMarker(userId: string) {
   const [marker, setMarker] = useState<OfflineMarker | null>(null);
   const current = useRef<string | null>(null);
+  const sequence = useRef(0);
   const reload = useCallback(() => {
-    void offlineMarker().then((m) => {
-      if (current.current === userId) setMarker(m?.user === userId ? m : null);
-    });
+    if (current.current !== userId) return;
+    const request = ++sequence.current;
+    offlineMarker().then((m) => {
+      if (current.current === userId && request === sequence.current) setMarker(m?.user === userId ? m : null);
+    }).catch(() => console.warn("Offline marker read failed"));
   }, [userId]);
-  useEffect(() => {
-    if (!offlineSupported()) return;
+  useWindowListener(OFFLINE_CHANGED, reload);
+  useSubscription(() => {
+    if (!offlineSupported()) return () => {};
     current.current = userId;
     reload();
-    window.addEventListener(OFFLINE_CHANGED, reload);
     return () => {
       current.current = null;
-      window.removeEventListener(OFFLINE_CHANGED, reload);
     };
   }, [userId, reload]);
-  return { marker, setMarker, reload };
+  return { marker: marker?.user === userId ? marker : null, setMarker, reload };
 }
 
 export function useOfflineKeep(userId: string) {
@@ -58,7 +62,7 @@ export function useOfflineKeep(userId: string) {
       });
       return;
     }
-    if (navigator.onLine) void refreshOffline({ again: true }).catch((error) => console.warn("Offline refresh failed", error instanceof Error ? error.name : typeof error));
+    if (navigator.onLine) refreshOffline({ again: true }).catch(warnRefreshFailure);
   }, []);
   return {
     enabled: !!marker,

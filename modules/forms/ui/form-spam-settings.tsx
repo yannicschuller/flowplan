@@ -17,7 +17,7 @@ export function FormSpamSettings({
   limits: Limits;
   blocked?: BlockedAnswers;
   disabled?: boolean;
-  onSave: (limits: Limits) => Promise<unknown>;
+  onSave: (limits: Limits) => Promise<void>;
 }) {
   const t = useT();
   // Typed values; saved when a field is left with a valid number.
@@ -45,11 +45,11 @@ export function FormSpamSettings({
         value={shown[key]}
         disabled={disabled}
         onChange={(e) => setDraft({ ...shown, [key]: e.target.value })}
-        onBlur={() => void save()}
+        onBlur={save}
         onKeyDown={(e) => {
           if (e.key === "Enter") {
             e.preventDefault();
-            void save();
+            return save();
           }
         }}
       />

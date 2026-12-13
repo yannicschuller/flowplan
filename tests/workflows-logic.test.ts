@@ -6,10 +6,13 @@
 // retry from the failed node, messages to the person responsible, the
 // auto-pause (also the 50 % rule), cancelling. On SQLite and PostgreSQL.
 import { test, mock } from "node:test";
+import type { WorkflowCondition } from "../modules/workflows/catalog";
+import { onErrorSchema } from "../modules/workflows/node-schema";
 import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { createdResult } from "./helpers/created-result";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-wf-logic-"));
 const { run, one, all } = await import("../modules/platform/db");
@@ -244,7 +247,8 @@ test("approval: deadline → timeout port; cancelling a run cancels its approval
 test("errors per node: retries, the error port, continue; retry from the failed node; messages to the person responsible", async () => {
   const t = manualTrigger([{ name: "row" }]);
   // Updating a record that does not exist: a validation error (no retry).
-  const upd = node("action.record.update", { record: `{{${t.id}.inputs.row}}`, database: dbId, values: { title: "x" } }, "Ändern", { onError: { retry: 0, then: "port" } });
+  const errorAction = onErrorSchema.keyof().enum.then;
+  const upd = node("action.record.update", { record: `{{${t.id}.inputs.row}}`, database: dbId, values: { title: "x" } }, "Ändern", { onError: { retry: 0, [errorAction]: "port" } });
   const caught = node("logic.set", { values: [{ name: "e", value: `{{${"" }${"upd"}}}`, type: "text" }] }, "Fehler");
   caught.config = { values: [{ name: "e", value: `{{${upd.id}.kind}}`, type: "text" }] };
   const { pageId } = await workflow("Errors", { nodes: [t, upd, caught], edges: [edge(t, upd), edge(upd, caught, "error")] });
@@ -254,14 +258,14 @@ test("errors per node: retries, the error port, continue; retry from the failed 
   assert.equal(r.status, "succeeded");
   assert.equal((await outputOf(r.id, caught.id)).e, "validation");
   // "continue": goes on with an empty output.
-  await S.redraft(pageId, { nodes: [t, { ...upd, onError: { retry: 0, then: "continue" } }, caught], edges: [edge(t, upd), edge(upd, caught)] });
+  await S.redraft(pageId, { nodes: [t, { ...upd, onError: { retry: 0, [errorAction]: "continue" } }, caught], edges: [edge(t, upd), edge(upd, caught)] });
   await manual(pageId, { row: "00000000-0000-4000-8000-000000000000" });
   await drainWorkflows();
   assert.equal((await lastRun(pageId)).status, "succeeded");
   // "fail": the run fails; the person it runs as hears it once (first failure after a success).
-  await S.redraft(pageId, { nodes: [t, { ...upd, onError: { retry: 0, then: "fail" } }], edges: [edge(t, upd)] });
+  await S.redraft(pageId, { nodes: [t, { ...upd, onError: { retry: 0, [errorAction]: "fail" } }], edges: [edge(t, upd)] });
   const before = (await opsNotices(owner.id)).length;
-  const row = (await act({ action: "row.create", pageId: dbId, cells: { title: "später" } })).id as string;
+  const row = createdResult(await act({ action: "row.create", pageId: dbId, cells: { title: "später" } })).id;
   // The record exists only in another database at first: the step fails…
   await manual(pageId, { row: "00000000-0000-4000-8000-000000000001" });
   await drainWorkflows();
@@ -335,8 +339,8 @@ test("pause with “cancel running runs” cancels waiting runs and their approv
 test("conditions: date and yes/no placeholders as compare value, decimal comma (If, Switch, Find records)", async () => {
   const { evaluateConditions } = await import("../modules/workflows/nodes/logic");
   const scope = { values: { n_a: { due: "2026-11-01", flag: true, off: false, price: 1234.5, name: "Ann" }, $today: "2026-11-09", $now: "2026-11-09T10:00:00.000Z" }, timeZone: "Europe/Berlin", locale: "de" as const };
-  const c = (left: string, op: string, value?: string, extra: object = {}) =>
-    evaluateConditions({ kind: "group", join: "and", rules: [{ kind: "condition", left, op, value, ...extra } as never] }, scope as never, scope.timeZone);
+  const c = (left: string, op: WorkflowCondition["op"], value: string, extra: Pick<WorkflowCondition, "to"> = {}) =>
+    evaluateConditions({ kind: "group", join: "and", rules: [{ kind: "condition", left, op, value, ...extra }] }, scope, scope.timeZone);
   assert.equal(await c("{{n_a.due}}", "before", "{{$today}}"), true);
   assert.equal(await c("{{n_a.due}}", "after", "{{$today}}"), false);
   assert.equal(await c("{{n_a.due}}", "on_or_before", "{{$now}}"), true);
@@ -366,7 +370,7 @@ test("conditions: date and yes/no placeholders as compare value, decimal comma (
   assert.ok((await stepsOf((await lastRun(sp.pageId)).id)).some((s) => s.node_id === a.id));
 
   // Find records: due before today, and a number with a decimal comma.
-  const dates = await makeDatabase("Fristen", [{ id: "title", name: "Title", type: "text" }, { id: "due", name: "Due", type: "date" }, { id: "n", name: "Count", type: "number" }] as never);
+  const dates = await makeDatabase("Fristen", [{ id: "title", name: "Title", type: "text" }, { id: "due", name: "Due", type: "date" }, { id: "n", name: "Count", type: "number" }]);
   await act({ action: "row.create", pageId: dates, cells: { title: "old", due: "2020-01-01", n: 2.5 } });
   await act({ action: "row.create", pageId: dates, cells: { title: "future", due: "2099-01-01", n: 1 } });
   const t2 = manualTrigger();
@@ -377,6 +381,6 @@ test("conditions: date and yes/no placeholders as compare value, decimal comma (
   await drainWorkflows();
   const r = await lastRun(fp.pageId);
   assert.equal(r.status, "succeeded");
-  assert.equal(((await outputOf(r.id, before.id)) as { count: number }).count, 1);
-  assert.equal(((await outputOf(r.id, more.id)) as { count: number }).count, 1);
+  assert.equal((await outputOf(r.id, before.id)).count, 1);
+  assert.equal((await outputOf(r.id, more.id)).count, 1);
 });

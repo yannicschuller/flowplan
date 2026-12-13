@@ -24,6 +24,8 @@ import { COMMENT_SHEET_MAX_WIDTH, placeCommentPopover, placeFixed, unionBox, vis
 import { addBackCloser } from "@/modules/settings-kit/app-back";
 import { commentMarkSelector } from "@/modules/comments/inline-comment-plugin";
 import { prefersReducedMotion } from "@/modules/ui/motion";
+import { useMediaQuery } from "@/modules/ui/ui/use-media-query";
+import { useDocumentListener } from "@/modules/ui/ui/browser-effects";
 import { useSheetDrag } from "@/modules/ui/ui/sheet-drag";
 import { SHEET_HANDLE } from "@/modules/ui/ui/sheet-drag-shared";
 import { useT } from "@/modules/i18n/ui/i18n";
@@ -77,17 +79,10 @@ export default function CommentPopover({
   const t = useT();
   const root = useRef<HTMLElement>(null);
   const [element, setElement] = useState<HTMLElement | null>(null);
-  const [sheet, setSheet] = useState(() => typeof window !== "undefined" && window.matchMedia(SHEET_MEDIA).matches);
+  const sheet = useMediaQuery(SHEET_MEDIA, "immediate");
   const close = useRef(onClose);
   close.current = onClose;
   const frame = useRef(0);
-
-  useEffect(() => {
-    const media = window.matchMedia(SHEET_MEDIA);
-    const change = () => setSheet(media.matches);
-    media.addEventListener("change", change);
-    return () => media.removeEventListener("change", change);
-  }, []);
 
   const place = useRef(() => {});
   place.current = () => {
@@ -185,29 +180,19 @@ export default function CommentPopover({
   // A click elsewhere closes it (a highlight opens its own thread; dialogs
   // such as the emoji picker and lists of people belong to it); Escape
   // with the focus in it, in the text or nowhere.
-  const outside = useRef(dismissOnOutside);
-  outside.current = dismissOnOutside;
-  useEffect(() => {
-    const down = (event: PointerEvent) => {
-      const target = event.target as Element | null;
-      if (!outside.current || !target?.closest || !root.current || !outsideCard(root.current, target)) return;
-      close.current();
-    };
-    const key = (event: KeyboardEvent) => {
-      if (event.key !== "Escape" || event.defaultPrevented) return;
-      const focus = document.activeElement;
-      if (focus && focus !== document.body && !root.current?.contains(focus) && !editor.view.dom.contains(focus)) return;
-      if ((focus as Element | null)?.closest?.('[aria-expanded="true"]')) return;
-      event.preventDefault();
-      close.current();
-    };
-    document.addEventListener("pointerdown", down, true);
-    document.addEventListener("keydown", key);
-    return () => {
-      document.removeEventListener("pointerdown", down, true);
-      document.removeEventListener("keydown", key);
-    };
-  }, [editor]);
+  useDocumentListener("pointerdown", (event) => {
+    const target = event.target;
+    if (!dismissOnOutside || !(target instanceof Element) || !root.current || !outsideCard(root.current, target)) return;
+    onClose();
+  }, true);
+  useDocumentListener("keydown", (event) => {
+    if (event.key !== "Escape" || event.defaultPrevented) return;
+    const focus = document.activeElement;
+    if (focus && focus !== document.body && !root.current?.contains(focus) && !editor.view.dom.contains(focus)) return;
+    if (focus?.closest?.('[aria-expanded="true"]')) return;
+    event.preventDefault();
+    onClose();
+  });
 
   return (
     <section

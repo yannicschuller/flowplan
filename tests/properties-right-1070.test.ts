@@ -10,6 +10,7 @@ import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Identity } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-properties-right-"));
 const { id, run } = await import("../modules/platform/db");
@@ -37,9 +38,9 @@ async function user(name: string): Promise<Identity> {
 const me = await user("me");
 const wid = await createWorkspace(me.id, "Properties right"),
   boot = await bootstrap(me, wid);
-const act = async (body: Record<string, unknown>): Promise<any> => await command(me, body);
+const act = async <Input extends { action: string }>(body: Input): Promise<any> => await command(me, body);
 const create = async (title: string) =>
-  (await act({ action: "page.create", workspaceId: wid, spaceId: boot.spaces[0].id, kind: "database", title })).id as string;
+  createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: boot.spaces[0].id, kind: "database", title })).id;
 const layout = async (pageId: string) => (await database(pageId)).recordLayout!;
 
 test("the schema defaults to top, takes top and side and refuses anything else", () => {
@@ -79,8 +80,12 @@ test("the column's fold is kept per database on this device", () => {
   const map = new Map<string, string>();
   const store = {
     getItem: (key: string) => map.get(key) ?? null,
-    setItem: (key: string, value: string) => void map.set(key, value),
-    removeItem: (key: string) => void map.delete(key),
+    setItem: (key: string, value: string) => {
+      map.set(key, value);
+    },
+    removeItem: (key: string) => {
+      map.delete(key);
+    },
   };
   assert.deepEqual(readFoldedSideColumns(store), []);
   assert.equal(sideColumnFolded("db1", store), false);
@@ -134,7 +139,7 @@ test("the server stores it per database, refuses unknown values and shared recor
   await act({ action: "database.recordLayout", pageId, layout: { ...(await layout(pageId)), open: "full", subpages: "top" } });
   assert.deepEqual({ ...(await layout(pageId)) }, { ...defaultRecordLayout, open: "full", subpages: "top", properties: "side" });
   // Duplicating the database keeps it.
-  const copy = (await act({ action: "page.duplicate", pageId })).id as string;
+  const copy = createdResult(await act({ action: "page.duplicate", pageId })).id;
   assert.equal((await layout(copy)).properties, "side");
   // Back above the text.
   await act({ action: "database.recordLayout", pageId, layout: { ...(await layout(pageId)), properties: "top" } });

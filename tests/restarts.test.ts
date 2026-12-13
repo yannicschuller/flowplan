@@ -10,7 +10,9 @@ import assert from "node:assert/strict";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { hostname, tmpdir } from "node:os";
 import { join } from "node:path";
+import type { ExitMarker, Heartbeat } from "../modules/platform/restarts/tracker";
 import type { Identity } from "../modules/shared/types";
+import { tcpAddress } from "./helpers/tcp-address";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-restarts-"));
 delete process.env.FLOWPLAN_LOG_FILE;
@@ -35,7 +37,7 @@ async function account(name: string, isAdmin: boolean): Promise<Identity> {
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${name}@example.test`);
   return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin, disabled: 0, created_at: "" };
 }
-const beat = (over: Partial<import("../modules/platform/restarts/tracker").Heartbeat> = {}): import("../modules/platform/restarts/tracker").Heartbeat => ({
+const beat = (over: Partial<Heartbeat> = {}): Heartbeat => ({
   v: 1,
   key: "host-a",
   run: "abc123",
@@ -204,7 +206,7 @@ test("classifying the previous run: first start, clean, crash, likely OOM, kille
 test("taking over runs: this key's at once, another container's only once it ended or went stale; each once", () => {
   const own = logFile.fileKey();
   const now = Date.now();
-  const write = (key: string, h: object, exit?: object) => {
+  const write = (key: string, h: Heartbeat, exit?: ExitMarker) => {
     writeFileSync(join(logs, `run-${key}.json`), JSON.stringify(h));
     if (exit) writeFileSync(join(logs, `exit-${key}.json`), JSON.stringify(exit));
   };
@@ -250,7 +252,7 @@ test("taking over runs: this key's at once, another container's only once it end
 
 /* ---------- History, pruning, alert ---------- */
 
-const previous = (over: Partial<import("../modules/platform/restarts/tracker").Heartbeat> = {}, exit: import("../modules/platform/restarts/tracker").ExitMarker | null = null, lines = ["2026-11-18T10:00:00.000Z [err] boom"]) => ({
+const previous = (over: Partial<Heartbeat> = {}, exit: import("../modules/platform/restarts/tracker").ExitMarker | null = null, lines = ["2026-11-18T10:00:00.000Z [err] boom"]) => ({
   key: "host-a",
   heartbeat: beat(over),
   exit,
@@ -298,8 +300,12 @@ test("administrators only, never with an API token", async () => {
   await assert.rejects(history.restartsForAdmin(member), /Administrator/);
   await assert.rejects(history.restartsForAdmin(member, rowId), /Administrator/);
   await assert.rejects(history.restartsForAdmin({ ...admin, apiScope: "read" }), /API-Token/);
-  assert.equal(((await history.restartsForAdmin(admin)) as Awaited<ReturnType<typeof history.restartHistory>>).restarts.length, 1);
-  assert.equal(((await history.restartsForAdmin(admin, rowId)) as Awaited<ReturnType<typeof history.restartDetail>>).logLines.length, 1);
+  const list = await history.restartsForAdmin(admin);
+  assert.ok("restarts" in list);
+  assert.equal(list.restarts.length, 1);
+  const detail = await history.restartsForAdmin(admin, rowId);
+  assert.ok("logLines" in detail);
+  assert.equal(detail.logLines.length, 1);
   await assert.rejects(history.restartsForAdmin(admin, ""), /Ungültige Eingabe/);
   const route = readFileSync(join(import.meta.dirname, "../app/api/admin/monitoring/handler.ts"), "utf8");
   const get = route.slice(route.indexOf("export const GET"), route.indexOf("const postSchema"));
@@ -347,7 +353,8 @@ test("the history in pages: newest first, 20 a page, 'Nur unerwartete', counts o
   assert.equal((await history.restartHistory(now, { limit: Number.NaN, offset: -3 })).restarts.length, 20);
   assert.equal((await history.restartHistory(now, { limit: 0 })).restarts.length, 1);
   const admin = await account("restart-pager", true);
-  const viaRoute = (await history.restartsForAdmin(admin, null, { offset: 10, limit: 5, only: "unexpected" })) as Awaited<ReturnType<typeof history.restartHistory>>;
+  const viaRoute = await history.restartsForAdmin(admin, null, { offset: 10, limit: 5, only: "unexpected" });
+  assert.ok("restarts" in viaRoute);
   assert.deepEqual(viaRoute.restarts.map((r) => r.id), ["page-30", "page-33", "page-36", "page-39", "page-42"]);
   assert.equal(viaRoute.more, false);
   // The route reads offset, limit and only from the query.
@@ -373,7 +380,7 @@ test("the alert: one per incident – a crash at once, two unexpected restarts w
   const admin = await account("alert-admin-restarts", true);
   const incidents = async () => (await all<{ action: string }>("SELECT action FROM audit WHERE action='instance.restart.incident'")).length;
   try {
-    await saveAlertSettings(admin.id, { url: `http://127.0.0.1:${(hook.address() as { port: number }).port}/hook`, events: ["unexpected_restart"] });
+    await saveAlertSettings(admin.id, { url: `http://127.0.0.1:${tcpAddress(hook.address()).port}/hook`, events: ["unexpected_restart"] });
     const t0 = Date.now() - 3 * HOUR;
     // One restart without trace: no incident yet.
     await history.recordPreviousRuns([previous()], t0);

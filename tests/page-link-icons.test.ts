@@ -9,6 +9,7 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Identity } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-link-icons-"));
 const { run, id } = await import("../modules/platform/db");
 const { createWorkspace } = await import("../modules/workspaces/seed");
@@ -75,10 +76,10 @@ test("which links point to a page or record", () => {
   assert.equal(parseTargetKey("x"), null);
 });
 
-async function account(name: string) {
+async function account(name: string): Promise<Identity> {
   const uid = id();
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${name}@example.test`);
-  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" } as Identity;
+  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" };
 }
 const owner = await account("Olga"),
   viewer = await account("Vera"),
@@ -86,19 +87,19 @@ const owner = await account("Olga"),
 const wid = await createWorkspace(owner.id, "Agentur");
 await run("INSERT INTO members VALUES(?,?,?)", wid, viewer.id, "viewer");
 const team = (await bootstrap(owner, wid)).spaces[0].id;
-const act = async (input: Record<string, unknown>, as = owner) => (await command(as, input)) as Record<string, unknown>;
+const act = async <Input extends { action: string }>(input: Input, as = owner) => await command(as, input);
 const create = async (title: string, kind = "document", spaceId = team) =>
-  ((await act({ action: "page.create", workspaceId: wid, spaceId, title, kind })) as { id: string }).id;
+  createdResult(await act({ action: "page.create", workspaceId: wid, spaceId, title, kind })).id;
 
 const rocket = await create("Raketen");
 await act({ action: "page.update", pageId: rocket, patch: { icon: "🚀" } });
 const tasks = await create("Aufgaben", "database");
-const record = ((await act({ action: "row.create", pageId: tasks, cells: { title: "Steuer" } })) as { id: string }).id;
+const record = createdResult(await act({ action: "row.create", pageId: tasks, cells: { title: "Steuer" } })).id;
 await run("UPDATE rows SET icon=? WHERE id=?", "💸", record);
-const plain = ((await act({ action: "row.create", pageId: tasks, cells: { title: "Ohne" } })) as { id: string }).id;
-const secret = ((await act({ action: "row.create", pageId: tasks, cells: { title: "Geheim" } })) as { id: string }).id;
+const plain = createdResult(await act({ action: "row.create", pageId: tasks, cells: { title: "Ohne" } })).id;
+const secret = createdResult(await act({ action: "row.create", pageId: tasks, cells: { title: "Geheim" } })).id;
 await act({ action: "row.access", pageId: tasks, rowId: secret, access: "private", grants: [] });
-const privateSpace = ((await act({ action: "space.create", workspaceId: wid, name: "Privat", private: true })) as { id: string }).id;
+const privateSpace = createdResult(await act({ action: "space.create", workspaceId: wid, name: "Privat", private: true })).id;
 const hidden = await create("Tagebuch", "document", privateSpace);
 await act({ action: "page.update", pageId: hidden, patch: { icon: "🔒" } });
 
@@ -204,7 +205,7 @@ test("the tab's store and the editor's icons", async () => {
     [1 + "See ".length, 1 + "See Raketen and ".length],
   );
   assert.deepEqual(
-    found.map((d) => (d as unknown as { spec: { key: string } }).spec.key),
+    found.map((d) => d.spec.key),
     ["link-icon:🚀", "link-icon:table"],
   );
   // A new icon reaches the editors.

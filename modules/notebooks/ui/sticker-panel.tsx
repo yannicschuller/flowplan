@@ -4,7 +4,8 @@
 // text in a frame), and the person's own collection in this workspace –
 // pictures and lasso selections saved as stickers (modules/notebooks/notebook-library.ts).
 import { displayDate, displayDateTime } from "@/modules/shared/display-date";
-import { useCallback, useEffect, useState } from "react";
+import { useNotebookLibrary } from "./custom-paper";
+import { useCallback, useState } from "react";
 import { Calendar, Clock, PencilSimple, Trash } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { api, Modal } from "@/modules/ui/ui/ui";
@@ -47,7 +48,11 @@ export function useStickerNames() {
   );
 }
 
-export function StickerPanel({
+export function StickerPanel(props: Parameters<typeof StickerPanelBody>[0]) {
+  return <StickerPanelBody key={props.pageId} {...props} />;
+}
+
+function StickerPanelBody({
   open,
   onClose,
   pageId,
@@ -67,18 +72,8 @@ export function StickerPanel({
   const t = useT();
   const name = useStickerNames();
   const [tab, setTab] = useState<"builtin" | "own">("builtin");
-  const [own, setOwn] = useState<StickerEntry[] | null>(null);
-  const [renaming, setRenaming] = useState<{ id: string; name: string } | null>(null);
-  const load = useCallback(async () => {
-    try {
-      setOwn(await listStickers(pageId));
-    } catch (e) {
-      onError((e as Error).message);
-    }
-  }, [onError, pageId]);
-  useEffect(() => {
-    if (open && tab === "own") void load();
-  }, [load, open, tab]);
+  const { entries: own, busy, run, rename, renaming, setRenaming, removeEntry, isMounted, refresh } =
+    useNotebookLibrary(pageId, open && tab === "own", listStickers, onError);
   const selected = editor.selectedItems();
 
   const builtin = (id: string) => {
@@ -87,7 +82,7 @@ export function StickerPanel({
     // One-colour stickers take the pen's colour when it is not the default black.
     const color = tint && editor.style.color !== "#1f1f1f" ? editor.style.color : undefined;
     const side = stickerSize(id);
-    insert.place(current(), { sticker: id, ...(color ? { color } : {}) }, { width: side, height: side });
+    insert.place(current(), { sticker: id, ...(!!color && { color }) }, { width: side, height: side });
   };
   const stamp = (kind: "date" | "time") => {
     onClose();
@@ -103,52 +98,29 @@ export function StickerPanel({
   const ownSticker = async (sticker: StickerEntry) => {
     onClose();
     const sheet = current();
-    try {
-      const answer = await insertOwnSticker(sticker.id, pageId);
-      if (answer.kind === "image") {
-        const scale = Math.min(1, 160 / Math.max(answer.width * PX, answer.height * PX));
-        insert.place(sheet, { file: answer.fileId }, { width: answer.width * PX * scale, height: answer.height * PX * scale });
-      } else {
-        const at = insert.visibleCentre(sheet) || { x: 72, y: 72 };
-        const copies = copyItems(answer.items, at.x - answer.width / 2, at.y - answer.height / 2);
-        editor.change(sheet, (list) => [...list, ...copies]);
-        editor.setTool("lasso");
-        editor.setSelection({ page: sheet, ids: copies.map((c) => c.id) });
-      }
-    } catch (e) {
-      onError((e as Error).message);
+    const target = document.querySelector(`.notebook-sheet[data-sheet="${CSS.escape(sheet)}"]`);
+    const answer = await insertOwnSticker(sticker.id, pageId);
+    if (!isMounted() || !target?.isConnected) return;
+    if (answer.kind === "image") {
+      const scale = Math.min(1, 160 / Math.max(answer.width * PX, answer.height * PX));
+      insert.place(sheet, { file: answer.fileId }, { width: answer.width * PX * scale, height: answer.height * PX * scale });
+    } else {
+      const at = insert.visibleCentre(sheet) || { x: 72, y: 72 };
+      const copies = copyItems(answer.items, at.x - answer.width / 2, at.y - answer.height / 2);
+      editor.change(sheet, (list) => [...list, ...copies]);
+      editor.setTool("lasso");
+      editor.setSelection({ page: sheet, ids: copies.map((c) => c.id) });
     }
   };
   const saveSelection = async () => {
-    try {
-      await saveSelectionAsSticker(selected, pageId, t("Auswahl", "Selection"));
-      setTab("own");
-      await load();
-    } catch (e) {
-      onError((e as Error).message);
-    }
+    await saveSelectionAsSticker(selected, pageId, t("Auswahl", "Selection"));
+    refresh();
   };
-  const rename = async () => {
-    if (!renaming) return;
-    const entry = renaming;
-    setRenaming(null);
-    if (!entry.name.trim()) return;
-    try {
-      await api("/api/command", { action: "notebook.sticker.rename", stickerId: entry.id, name: entry.name.trim() });
-      await load();
-    } catch (e) {
-      onError((e as Error).message);
-    }
-  };
+  const submitName = () => rename((id, name) => api("/api/command", { action: "notebook.sticker.rename", stickerId: id, name }));
   const remove = async (sticker: StickerEntry) => {
-    try {
-      await api("/api/command", { action: "notebook.sticker.delete", stickerId: sticker.id });
-      setOwn((list) => list?.filter((s) => s.id !== sticker.id) ?? null);
-    } catch (e) {
-      onError((e as Error).message);
-    }
+    await api("/api/command", { action: "notebook.sticker.delete", stickerId: sticker.id });
+    removeEntry(sticker.id);
   };
-
   return (
     <Modal open={open} onClose={onClose} title={t("Sticker", "Stickers")} className="notebook-sticker-dialog" sheet>
       <div className="notebook-sticker-tabs flex gap-fixed-4 p-fixed-3 rounded-[theme(--spacing-fixed-10)] [background:var(--hover)]" role="tablist" aria-label={t("Sticker", "Stickers")}>
@@ -161,13 +133,18 @@ export function StickerPanel({
       </div>
       {tab === "builtin" ? (
         <>
-          <div className="notebook-library-grid [display:grid] gap-fixed-10 mt-fixed-10 is-stickers" role="list">
-            {STICKERS.map((sticker) => (
-              <button key={sticker.id} type="button" role="listitem" className="notebook-library-tile [display:grid] justify-items-center content-center gap-fixed-6 min-h-fixed-72 p-fixed-8 [line-height:1.2]" title={name(sticker.id)} aria-label={name(sticker.id)} onClick={() => builtin(sticker.id)}>
-                <img src={`/stickers/${sticker.id}.svg`} alt="" width={56} height={56} />
-              </button>
-            ))}
-          </div>
+          <ul className="notebook-library-grid is-stickers mt-fixed-10 mb-0 display-grid gap-fixed-10 p-0">
+            {STICKERS.map((sticker) => {
+              const label = name(sticker.id);
+              return (
+                <li key={sticker.id} className="display-grid grid-cols-1" aria-label={label}>
+                  <button type="button" className="notebook-library-tile display-grid justify-items-center content-center gap-fixed-6 min-h-fixed-72 p-fixed-8 [line-height:1.2]" title={label} aria-label={label} onClick={() => builtin(sticker.id)}>
+                    <img src={`/stickers/${sticker.id}.svg`} alt="" width={56} height={56} />
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
           <div className="notebook-sticker-stamps flex flex-wrap gap-fixed-8 mt-fixed-14">
             <button type="button" className="button" onClick={() => stamp("date")}>
               <Calendar size={16} /> {t("Datumsstempel", "Date stamp")}
@@ -185,14 +162,14 @@ export function StickerPanel({
               "Only you see your stickers, in every notebook of this workspace. Save a picture from its frame, or a lasso selection here, as a sticker.",
             )}
           </p>
-          <button type="button" className="button" disabled={!selected.length} onClick={() => void saveSelection()}>
+          <button type="button" className="button" disabled={!selected.length || busy} onClick={() => run(saveSelection)}>
             {t("Auswahl als Sticker speichern", "Save selection as sticker")}
           </button>
           {own && !own.length && <p className="notebook-library-empty">{t("Noch keine eigenen Sticker.", "No stickers of your own yet.")}</p>}
-          <div className="notebook-library-grid [display:grid] gap-fixed-10 mt-fixed-10 is-stickers">
+          <div className="notebook-library-grid display-grid gap-fixed-10 mt-fixed-10 is-stickers">
             {own?.map((sticker) => (
-              <div key={sticker.id} className="notebook-library-item [display:grid] gap-fixed-4 min-w-[0]">
-                <button type="button" className="notebook-library-tile [display:grid] justify-items-center content-center gap-fixed-6 min-h-fixed-72 p-fixed-8 [line-height:1.2]" title={sticker.name} aria-label={sticker.name} onClick={() => void ownSticker(sticker)}>
+              <div key={sticker.id} className="notebook-library-item display-grid gap-fixed-4 min-w-[0]">
+                <button type="button" className="notebook-library-tile display-grid justify-items-center content-center gap-fixed-6 min-h-fixed-72 p-fixed-8 [line-height:1.2]" title={sticker.name} aria-label={sticker.name} disabled={busy} onClick={() => run(() => ownSticker(sticker))}>
                   {sticker.url ? (
                     <img src={sticker.url} alt="" />
                   ) : (
@@ -207,26 +184,29 @@ export function StickerPanel({
                     autoFocus
                     className="input notebook-library-name overflow-hidden text-center text-ellipsis whitespace-nowrap"
                     aria-label={t("Name des Stickers", "Sticker name")}
-                    value={renaming.name}
+                    readOnly={busy} value={renaming.name}
                     maxLength={120}
                     onChange={(e) => setRenaming({ ...renaming, name: e.target.value })}
                     onKeyDown={(e) => {
-                      if (e.key === "Enter") void rename();
+                      if (e.key === "Enter") {
+                        e.preventDefault();
+                        submitName();
+                      }
                       if (e.key === "Escape") {
                         e.stopPropagation();
-                        setRenaming(null);
+                        if (!busy) setRenaming(null);
                       }
                     }}
-                    onBlur={() => void rename()}
+                    onBlur={submitName}
                   />
                 ) : (
                   <span className="notebook-library-name overflow-hidden text-center text-ellipsis whitespace-nowrap">{sticker.name}</span>
                 )}
                 <span className="notebook-library-actions flex justify-center">
-                  <button type="button" className="icon-button" aria-label={t(`${sticker.name} umbenennen`, `Rename ${sticker.name}`)} onClick={() => setRenaming({ id: sticker.id, name: sticker.name })}>
+                  <button type="button" className="icon-button" disabled={busy} aria-label={t(`${sticker.name} umbenennen`, `Rename ${sticker.name}`)} onClick={() => setRenaming({ id: sticker.id, name: sticker.name })}>
                     <PencilSimple size={14} />
                   </button>
-                  <button type="button" className="icon-button" aria-label={t(`${sticker.name} löschen`, `Delete ${sticker.name}`)} onClick={() => void remove(sticker)}>
+                  <button type="button" className="icon-button" disabled={busy} aria-label={t(`${sticker.name} löschen`, `Delete ${sticker.name}`)} onClick={() => run(() => remove(sticker))}>
                     <Trash size={14} />
                   </button>
                 </span>

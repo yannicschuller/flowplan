@@ -3,6 +3,8 @@
 // one, or a new one), a whiteboard becomes a record's sub-page, a database
 // is refused; dropped files become records with the default template
 // (modules/databases/page-to-record.ts, modules/databases/file-records.ts, modules/databases/upload-request.ts).
+import { z } from "zod";
+import { createdResult } from "./helpers/created-result";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
@@ -27,7 +29,7 @@ const { htmlState } = await import("../modules/document-model/document-server");
 async function person(name: string): Promise<Identity> {
   const uid = id();
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${name}@example.test`);
-  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" } as unknown as Identity;
+  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" };
 }
 const en = <T>(fn: () => Promise<T>) => withContentLocale("en", fn);
 const anna = await person("anna"),
@@ -35,17 +37,19 @@ const anna = await person("anna"),
 const wid = await createWorkspace(anna.id, "Kinds");
 await run("INSERT INTO members VALUES(?,?,?)", wid, ben.id, "viewer");
 const sid = (await bootstrap(anna, wid)).spaces[0].id;
-const act = async (user: Identity, b: Record<string, unknown>) => (await command(user, { workspaceId: wid, ...b })) as Record<string, unknown>;
+const act = async <Input extends { action: string }>(user: Identity, b: Input) => command(user, { workspaceId: wid, ...b });
 const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==", "base64");
 const status = (code: number, text?: RegExp) => (e: { status: number; message: string }) => e.status === code && (!text || text.test(e.message));
 const database = async (title: string, files: string[] = []) => {
-  const db = String((await act(anna, { action: "page.create", spaceId: sid, title, kind: "database", databaseKind: "empty" })).id);
+  const db = createdResult(await act(anna, { action: "page.create", spaceId: sid, title, kind: "database", databaseKind: "empty" })).id;
   const fields: Field[] = [{ id: "title", name: "Name", type: "text" }, ...files.map((name, i) => ({ id: `files${i}`, name, type: "files" as const }))];
   await run("UPDATE databases SET fields=? WHERE page_id=?", JSON.stringify(fields), db);
   return db;
 };
-const fieldsOf = async (db: string) => JSON.parse((await one<{ fields: string }>("SELECT fields FROM databases WHERE page_id=?", db))!.fields) as Field[];
-const cellsOf = async (rid: string) => JSON.parse((await one<{ cells: string }>("SELECT cells FROM rows WHERE id=?", rid))!.cells) as Record<string, unknown>;
+const { storedFields: fieldsOf } = await import("../modules/databases/file-records");
+const conversion = z.object({ rowId: z.string(), pageId: z.string().optional() });
+const fileTarget = z.object({ fileFields: z.array(z.object({ id: z.string() })), canAddFileField: z.boolean() });
+const cellsOf = async (rid: string) => z.record(z.string(), z.json()).parse(JSON.parse((await one<{ cells: string }>("SELECT cells FROM rows WHERE id=?", rid))!.cells));
 const filePage = async (name = "Holiday photo.png") => {
   const place = await F.filePagePlace(anna, { spaceId: sid });
   const fileId = id();
@@ -73,19 +77,19 @@ test("a file page goes into the only Files property: same file, now the database
   const db = await database("Photos", ["Pictures"]);
   const { pageId, fileId } = await filePage();
   await run("UPDATE pages SET icon=? WHERE id=?", "🏖️", pageId);
-  const other = String((await act(anna, { action: "page.create", spaceId: sid, title: "Index", kind: "document" })).id);
+  const other = createdResult(await act(anna, { action: "page.create", spaceId: sid, title: "Index", kind: "document" })).id;
   const link = `<p>See <a href="/#page=${pageId}">the photo</a>.</p>`;
   await run("UPDATE documents SET html=?,state=? WHERE page_id=?", link, htmlState(link), other);
   await act(anna, { action: "comment.create", pageId, body: "Nice light" });
   await run("INSERT INTO favorites(user_id,page_id) VALUES(?,?)", anna.id, pageId);
   await run("INSERT INTO grants(resource_id,user_id,role) VALUES(?,?,?)", pageId, ben.id, "editor");
   const plan = await pageToRecordPlan(anna, pageId);
-  const target = plan.databases.find((d) => d.id === db) as unknown as { fileFields: { id: string }[]; canAddFileField: boolean };
+  const target = fileTarget.parse(plan.databases.find((d) => d.id === db));
   assert.deepEqual(target.fileFields.map((f) => f.id), ["files0"]);
   assert.equal(target.canAddFileField, true);
 
-  const moved = await act(anna, { action: "page.toRecord", pageId, databaseId: db });
-  const rid = String(moved.rowId);
+  const moved = conversion.parse(await act(anna, { action: "page.toRecord", pageId, databaseId: db }));
+  const rid = moved.rowId;
   const cells = await cellsOf(rid);
   assert.equal(cells.title, "Holiday photo");
   assert.deepEqual(cells.files0, [`/api/files/${fileId}`]);
@@ -106,7 +110,7 @@ test("without a Files property the move asks for one; createFileField adds it, w
   const db = await database("Scans");
   const { pageId, fileId } = await filePage("Receipt.png");
   const plan = await pageToRecordPlan(anna, pageId);
-  const target = plan.databases.find((d) => d.id === db) as unknown as { fileFields: unknown[]; canAddFileField: boolean };
+  const target = fileTarget.parse(plan.databases.find((d) => d.id === db));
   assert.deepEqual(target.fileFields, []);
   assert.equal(target.canAddFileField, true);
   await assert.rejects(en(() => act(anna, { action: "page.toRecord", pageId, databaseId: db })), status(409));
@@ -115,14 +119,14 @@ test("without a Files property the move asks for one; createFileField adds it, w
   const full: Field[] = [{ id: "title", name: "Name", type: "text" }, ...Array.from({ length: 79 }, (_, i) => ({ id: `t${i}`, name: `T${i}`, type: "text" as const }))];
   const crowded = await database("Crowded");
   await run("UPDATE databases SET fields=? WHERE page_id=?", JSON.stringify(full), crowded);
-  assert.equal(((await pageToRecordPlan(anna, pageId)).databases.find((d) => d.id === crowded) as unknown as { canAddFileField: boolean }).canAddFileField, false);
+  assert.equal(fileTarget.parse((await pageToRecordPlan(anna, pageId)).databases.find((d) => d.id === crowded)).canAddFileField, false);
   await assert.rejects(act(anna, { action: "page.toRecord", pageId, databaseId: crowded, createFileField: true }), status(403));
   assert.equal(await deleted(pageId), false);
 
-  const moved = await en(() => act(anna, { action: "page.toRecord", pageId, databaseId: db, createFileField: true }));
+  const moved = conversion.parse(await en(() => act(anna, { action: "page.toRecord", pageId, databaseId: db, createFileField: true })));
   const added = (await fieldsOf(db)).find((f) => f.type === "files")!;
   assert.equal(added.name, "Files");
-  assert.deepEqual((await cellsOf(String(moved.rowId)))[added.id], [`/api/files/${fileId}`]);
+  assert.deepEqual((await cellsOf(moved.rowId))[added.id], [`/api/files/${fileId}`]);
 });
 
 test("with several Files properties the person chooses; an unknown or other property is refused", async () => {
@@ -130,8 +134,8 @@ test("with several Files properties the person chooses; an unknown or other prop
   const { pageId, fileId } = await filePage("Manual.png");
   await assert.rejects(act(anna, { action: "page.toRecord", pageId, databaseId: db }), status(400, /Wähle/));
   await assert.rejects(act(anna, { action: "page.toRecord", pageId, databaseId: db, fileField: "title" }), status(400));
-  const moved = await act(anna, { action: "page.toRecord", pageId, databaseId: db, fileField: "files1" });
-  const cells = await cellsOf(String(moved.rowId));
+  const moved = conversion.parse(await act(anna, { action: "page.toRecord", pageId, databaseId: db, fileField: "files1" }));
+  const cells = await cellsOf(moved.rowId);
   assert.deepEqual(cells.files1, [`/api/files/${fileId}`]);
   assert.equal(cells.files0, undefined);
 });
@@ -148,15 +152,15 @@ test("rights: only who may edit the page and write the database moves it", async
 
 test("a whiteboard becomes a sub-page of a new record with its title and icon; its sharing ends", async () => {
   const db = await database("Projects");
-  const other = String((await act(anna, { action: "space.create", name: "Elsewhere" })).id);
-  const board = String((await act(anna, { action: "page.create", spaceId: other, title: "Roadmap", kind: "whiteboard" })).id);
-  const below = String((await act(anna, { action: "page.create", spaceId: other, parentId: board, title: "Notes", kind: "document" })).id);
+  const other = createdResult(await act(anna, { action: "space.create", name: "Elsewhere" })).id;
+  const board = createdResult(await act(anna, { action: "page.create", spaceId: other, title: "Roadmap", kind: "whiteboard" })).id;
+  const below = createdResult(await act(anna, { action: "page.create", spaceId: other, parentId: board, title: "Notes", kind: "document" })).id;
   await run("INSERT INTO grants(resource_id,user_id,role) VALUES(?,?,?)", board, ben.id, "commenter");
   await run("INSERT INTO favorites(user_id,page_id) VALUES(?,?)", anna.id, board);
   const plan = await pageToRecordPlan(anna, board);
   assert.equal(plan.mode, "subpage");
-  const moved = await act(anna, { action: "page.toRecord", pageId: board, databaseId: db });
-  const rid = String(moved.rowId);
+  const moved = conversion.parse(await act(anna, { action: "page.toRecord", pageId: board, databaseId: db }));
+  const rid = moved.rowId;
   assert.equal(moved.pageId, board);
   assert.equal((await cellsOf(rid)).title, "Roadmap");
   assert.equal((await one<{ icon: string }>("SELECT icon FROM rows WHERE id=?", rid))!.icon, "whiteboard");
@@ -189,20 +193,22 @@ const temp = (bytes: Buffer) => {
   writeFileSync(path, bytes);
   return path;
 };
-const dropped = (user: Identity, db: string, name: string, extra: Record<string, string> = {}) => {
+const upload = (user: Identity, db: string, name: string, extra: Record<string, string> = {}) => {
   const path = temp(png);
-  return acceptUpload(user, fields({ purpose: "record", pageId: db, ...extra }), { name, type: "image/png", path, size: png.length, head: png.subarray(0, 64) }) as Promise<{
-    id: string;
-    url: string;
-    record: { pageId: string; rowId: string; fileField: string };
-  }>;
+  return acceptUpload(user, fields({ purpose: "record", pageId: db, ...extra }), { name, type: "image/png", path, size: png.length, head: png.subarray(0, 64) });
+};
+
+const dropped = async (...args: Parameters<typeof upload>) => {
+  const result = await upload(...args);
+  assert.ok("record" in result && result.record);
+  return { ...result, record: result.record };
 };
 
 test("dropped files become records: the name without extension, the file in the Files property, the default template", async () => {
   const db = await database("Gallery", ["Image"]);
   await run("UPDATE databases SET fields=? WHERE page_id=?", JSON.stringify([...(await fieldsOf(db)), { id: "status", name: "Status", type: "select", options: ["New", "Done"] }]), db);
-  const source = String((await act(anna, { action: "row.create", pageId: db, templateId: null, cells: { title: "Template", status: "New" } })).id);
-  const template = String((await act(anna, { action: "row.template.save", pageId: db, rowId: source, name: "Fresh" })).id);
+  const source = createdResult(await act(anna, { action: "row.create", pageId: db, templateId: null, cells: { title: "Template", status: "New" } })).id;
+  const template = createdResult(await act(anna, { action: "row.template.save", pageId: db, rowId: source, name: "Fresh" })).id;
   await act(anna, { action: "row.template.default", pageId: db, templateId: template, enabled: true });
   const one1 = await dropped(anna, db, "Beach at dusk.png");
   const two = await dropped(anna, db, "Harbour.jpeg.png");
@@ -232,10 +238,10 @@ test("dropped files without a Files property: refused before the file, or one pr
 test("dropped files: rights are those of creating records; a refused record leaves no file", async () => {
   const db = await database("Closed", ["Files"]);
   await assert.rejects(checkUploadFields(ben, fields({ purpose: "record", pageId: db })), status(403));
-  await assert.rejects(dropped(ben, db, "x.png"), status(403));
+  await assert.rejects(upload(ben, db, "x.png"), status(403));
   // Not a database.
-  const doc = String((await act(anna, { action: "page.create", spaceId: sid, title: "Doc", kind: "document" })).id);
-  await assert.rejects(dropped(anna, doc, "x.png"), status(400));
+  const doc = createdResult(await act(anna, { action: "page.create", spaceId: sid, title: "Doc", kind: "document" })).id;
+  await assert.rejects(upload(anna, doc, "x.png"), status(400));
   // The record is refused inside the transaction (a title only owners may
   // write, Cleo is an editor): no file stays behind.
   const cleo = await person("cleo");
@@ -243,6 +249,6 @@ test("dropped files: rights are those of creating records; a refused record leav
   const files = async () => (await one<{ n: number }>("SELECT COUNT(*) n FROM files WHERE page_id=?", db))!.n;
   const before = await files();
   await run("UPDATE databases SET fields=? WHERE page_id=?", JSON.stringify([{ id: "title", name: "Name", type: "text", access: { write: "owners" } }, { id: "files0", name: "Files", type: "files" }]), db);
-  await assert.rejects(dropped(cleo, db, "y.png"), status(403));
+  await assert.rejects(upload(cleo, db, "y.png"), status(403));
   assert.equal(await files(), before);
 });

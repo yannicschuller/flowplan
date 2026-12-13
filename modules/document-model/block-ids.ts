@@ -7,7 +7,7 @@
 // document: /#page=<database>&row=<record>&block=<id>). Ids only need to
 // be unique within their document. Shared by server and browser.
 import { Extension } from "@tiptap/core";
-import { Fragment, Slice, type Node } from "@tiptap/pm/model";
+import { Fragment, Slice, type Attrs, type Node } from "@tiptap/pm/model";
 import { linkableBlocks, validBlockId, type LinkableBlock } from "./block-find";
 
 // Finding blocks in a document needs no editor (modules/document-model/block-find.ts).
@@ -92,8 +92,10 @@ export const withToggleIds = (html: string) => {
 // Atom nodes that write their own attributes in renderHTML must carry the
 // block id along, or it is lost when the document is saved and block links
 // to them break.
-export const blockIdOf = (attributes: Record<string, unknown>): { "data-block-id"?: string } =>
-  validBlockId(attributes["data-block-id"]) ? { "data-block-id": attributes["data-block-id"] as string } : {};
+export const blockIdOf = (attributes: Attrs): { "data-block-id"?: string } => {
+  const id = validBlockId(attributes["data-block-id"]);
+  return id ? { "data-block-id": id } : {};
+};
 
 export const BlockIdAttribute = Extension.create({
   name: "blockIdAttribute",

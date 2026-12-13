@@ -97,7 +97,7 @@ export function EncryptionSettings({ status, onChange }: { status: EncryptionSta
                 className="button"
                 disabled={saving.state === "saving"}
                 onClick={() =>
-                  void run(async () => {
+                  run(async () => {
                     setNote("");
                     const r = await api<{ queued: number }>("/api/admin/encrypt-existing", {});
                     setNote(t(`${r.queued} Dateien werden im Hintergrund verschlüsselt hochgeladen.`, `${r.queued} files are being uploaded encrypted in the background.`));

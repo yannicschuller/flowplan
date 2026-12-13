@@ -13,8 +13,8 @@ export const DEFAULT_COMMENT_COLOR: CommentColor = "yellow";
 
 // What is stored: null for the default, else the palette name.
 export function storedCommentColor(value: unknown): CommentColor | null {
-  if (typeof value !== "string" || value === DEFAULT_COMMENT_COLOR) return null;
-  return (COMMENT_COLORS as readonly string[]).includes(value) ? (value as CommentColor) : null;
+  if (value === DEFAULT_COMMENT_COLOR) return null;
+  return COMMENT_COLORS.find((entry) => entry === value) ?? null;
 }
 
 // The colour a thread shows (stored NULL or an unknown name: yellow).

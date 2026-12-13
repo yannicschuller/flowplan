@@ -1,18 +1,21 @@
 "use client";
+import { useLayoutSync, useSubscription } from "@/modules/ui/ui/effects";
+import { useLiveRef } from "@/modules/ui/ui/use-live-ref";
+import { isCellText } from "@/modules/database-model/empty-value";
 import { DatePart } from "@/modules/ui/ui/date-part";
 import { displayDate } from "@/modules/shared/display-date";
 import { LOCALE_TAG } from "@/modules/i18n/locale-tag";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { Select } from "@/modules/ui/ui/select";
 import {
-  useEffect,
-  useLayoutEffect,
+  useEffectEvent,
+  useId,
   useRef,
   useState,
   type PointerEvent as ReactPointerEvent,
 } from "react";
 import { ArrowLineRight, ArrowsInLineVertical, ArrowsOutLineVertical, CalendarBlank, Info, SlidersHorizontal, Warning, X } from "@phosphor-icons/react";
-import { Modal } from "@/modules/ui/ui/ui";
+import { friendlyError, Modal } from "@/modules/ui/ui/ui";
 import { cellText } from "@/modules/database-model/database";
 import {
   dateDay,
@@ -27,7 +30,6 @@ import {
   criticalPath,
   dependencyConflict,
   dependencyTypes,
-  type DependencyType,
   todayKey,
   DAY,
   type ScheduleChange,
@@ -44,9 +46,6 @@ import {
   endFieldChoices,
   timelineSettings,
   timelineSetup,
-  type ArrowOverlap,
-  type ArrowRouting,
-  type ArrowVisibility,
   type ShiftMode,
 } from "@/modules/database-model/timeline-plan";
 import { anchoredLinks, descendants, groupRange, summaryRanges, timelineOutline, type OutlineLine } from "@/modules/database-model/timeline-tree";
@@ -108,8 +107,16 @@ type LineLink = { key: string; from: string; to: string; conflict: boolean; crit
 // the pointer). `hint`: only the slot under a hovering mouse in the
 // record's own empty lane; `saving`: dropped, until the bar arrives.
 type Placing = { row: Row; line: string; range: Range; hint?: boolean; saving?: boolean };
-const parentId = (value: unknown) => (Array.isArray(value) ? value : value ? [value] : []).find((v): v is string => typeof v === "string");
-export default function DatabaseTimeline({
+type TimelineCommand = { action: "timeline.cascade" } | { action: "timeline.unlink"; from: string; to: string };
+type TimelineSchedule = { viewId: string; version: number } & (
+  | ((TimelineCommand | { action: "timeline.link"; from: string; to: string }) & { change?: never })
+  | { action: "row.schedule"; rowId: string; rowVersion: number; change: ScheduleChange; resolve?: boolean }
+);
+function barStyle({ left, width }: { left: number; width: number }): React.CSSProperties & { "--bar-left": string } {
+  return { left, width, "--bar-left": `${left}px` };
+}
+const parentId = (value: Row["cells"][string]) => (Array.isArray(value) ? value : value ? [value] : []).find(isCellText);
+export default function DatabaseTimeline<SchemaResult, ScheduleResult, ViewResult>({
   pageId,
   rows,
   fields,
@@ -135,7 +142,7 @@ export default function DatabaseTimeline({
   readOnlyFields?: string[];
   // Changes properties and this view together (absent where properties
   // cannot be changed, e.g. in linked views).
-  onSchema?: (fields: Field[], patch: Partial<View>) => Promise<unknown>;
+  onSchema?: (fields: Field[], patch: Partial<View>) => Promise<SchemaResult>;
   pageId: string;
   rows: Row[];
   fields: Field[];
@@ -146,10 +153,11 @@ export default function DatabaseTimeline({
   // The record open in the side panel (#392): its arrows stay in front.
   selectedId?: string | null;
   onOpen: (id: string) => void;
-  onSchedule: (input: Record<string, unknown>) => Promise<unknown>;
-  onView: (patch: Partial<View>) => Promise<unknown>;
+  onSchedule: (input: TimelineSchedule) => Promise<ScheduleResult>;
+  onView: (patch: Partial<View>) => Promise<ViewResult>;
 }) {
   const t = useT();
+  const dragHintId = useId();
   const [localRange, setLocalRange] = useState<{ value: SavedRange | undefined } | null>(null),
     [localScale, setLocalScale] = useState<TimelineConfig["scale"]>(),
     [localWeekends, setLocalWeekends] = useState<boolean>(),
@@ -214,7 +222,7 @@ export default function DatabaseTimeline({
     canEdit && row.role !== "viewer" && !locked.has(start?.id || "") && !(end && locked.has(end.id)) && !rowRange(row, start, end);
   // A scheduled record loses its period (#970) with the same rights: dragged
   // back into the title column, from its context menu or the date dialog.
-  const hasDates = (row: Row) => [start, end].some((f) => !!f && typeof row.cells[f.id] === "string" && row.cells[f.id] !== "");
+  const hasDates = (row: Row) => [start, end].some((f) => !!f && isCellText(row.cells[f.id]) && row.cells[f.id] !== "");
   const clearable = (row: Row) =>
     canEdit && row.role !== "viewer" && !locked.has(start?.id || "") && !(end && locked.has(end.id)) && hasDates(row);
   // The grid spans the saved range, all records or today's period and the
@@ -226,7 +234,7 @@ export default function DatabaseTimeline({
     data: dataRange(rows.map((r) => rowRange(r, start, end))),
     today,
     storageId: `${pageId}:${view.id}`,
-    onZoom: viewEditable ? (dayWidth) => void saveZoom(dayWidth) : undefined,
+    onZoom: viewEditable ? (dayWidth) => runAction(saveZoom(dayWidth)) : undefined,
   });
   const period = { start: frame.window.start, end: frame.window.end, dayWidth: frame.dayWidth },
     width = (period.end - period.start) * period.dayWidth;
@@ -303,7 +311,9 @@ export default function DatabaseTimeline({
             cells: { ...row.cells, ...rangePatch(row, fields, view, rowRange(row, start, end)!, target) },
           });
         }
-    } catch {}
+    } catch {
+      return { rows, changed: new Map<string, Row>() };
+    }
     return { rows: rows.map((row) => changed.get(row.id) || row), changed };
   })();
   const shownRow = (id: string) => preview.changed.get(id) || rows.find((r) => r.id === id);
@@ -373,7 +383,7 @@ export default function DatabaseTimeline({
     return summaries.get(id) || rangeOf(id);
   })();
   // Arrows follow the rendered bars, including clipping and active drags.
-  useLayoutEffect(() => {
+  useLayoutSync(() => {
     const root = grid.current;
     // Layout positions, not screen boxes: a bar gliding to its new place
     // must not pull its arrows along the old way.
@@ -391,7 +401,7 @@ export default function DatabaseTimeline({
         ? previous
         : { links: next, obstacles },
     );
-  });
+  }, [lineLinks, rows.length, settings.arrowOverlap]);
   // Links made after the first render (drawn onto a bar, set in a record)
   // count as fresh for a moment: their arrows draw in.
   function arrowFresh(key: string) {
@@ -406,7 +416,7 @@ export default function DatabaseTimeline({
   // else, a new sort. The arrows fade back in once the bars have arrived.
   // Not when the period or scale changes, nor in large timelines, nor while
   // a parent opens or closes (the rows move with it then).
-  useLayoutEffect(() => {
+  useLayoutSync(() => {
     const root = grid.current;
     if (!root) return;
     const bars = [...root.querySelectorAll<HTMLElement>(".timeline-entry[data-line-id] > .timeline-lane > .timeline-range")];
@@ -439,8 +449,7 @@ export default function DatabaseTimeline({
       root
         .querySelector(".timeline-dependencies")
         ?.animate([{ opacity: 0 }, { opacity: 0, offset: 0.6 }, { opacity: 1 }], { duration: 420, easing: "ease-out" });
-  });
-  useEffect(() => () => window.clearTimeout(linkTimer.current), []);
+  }, [drag, frame.window.start, frame.dayWidth, weekends, outlineState]);
   // An arrow stays hovered for a moment after the pointer leaves it, so the
   // × at its end can be reached.
   function hoverArrow(key: string | null) {
@@ -454,7 +463,7 @@ export default function DatabaseTimeline({
     return row ? title(row) : "";
   };
   const label = (day: number) => displayDate(day * DAY, "UTC");
-  useEffect(() => {
+  useLayoutSync(() => {
     const current = dragging.current;
     if (
       current &&
@@ -470,13 +479,18 @@ export default function DatabaseTimeline({
         t("Die Daten wurden während des Ziehens geändert. Bitte erneut versuchen.", "The data changed while dragging. Please try again."),
       );
     }
-  }, [rows, version, editable]);
+  }, [rows, version, editable, t]);
+  function runAction(action: Promise<void | boolean>) {
+    action.catch((error) => {
+      setError(error instanceof Error && error.message ? serverMessage(error.message) : friendlyError(error));
+    });
+  }
   async function apply(
     row: Row,
     schemaVersion: number,
     change: ScheduleChange,
     close = false,
-    extra: Record<string, unknown> = {},
+    extra: { resolve?: boolean } = {},
   ) {
     if (pending.current) return;
     pending.current = true;
@@ -494,7 +508,7 @@ export default function DatabaseTimeline({
       });
       if (close) setDraft(null);
     } catch (error) {
-      setError((error as Error).message);
+      setError(error instanceof Error && error.message ? error.message : friendlyError(error));
     } finally {
       // The reloaded rows are in place by now (or the change failed).
       setLanding(null);
@@ -518,13 +532,27 @@ export default function DatabaseTimeline({
           : { operation: "set", start: dayKey(target.start), end: end ? dayKey(target.end) : "" },
     };
   }
-  async function command(input: Record<string, unknown>) {
+  async function command(input: TimelineCommand) {
     setBusy(true);
     setError("");
     try {
       await onSchedule({ viewId: view.id, version, ...input });
-    } catch (e) {
-      setError(serverMessage((e as Error).message));
+    } finally {
+      setBusy(false);
+    }
+  }
+  async function addDependencyField() {
+    if (!viewEditable || !onSchema) return;
+    setBusy(true);
+    setError("");
+    try {
+      const field: Field = {
+        id: crypto.randomUUID(),
+        name: t("Abhängigkeiten", "Dependencies"),
+        type: "relation",
+        relationPage: pageId,
+      };
+      await onSchema([...fields, field], { timeline: { ...migrateTimeline(config), dependencyField: field.id } });
     } finally {
       setBusy(false);
     }
@@ -539,7 +567,7 @@ export default function DatabaseTimeline({
         timeline: field ? { ...rest, dependencyField: field } : rest,
       });
     } catch (error) {
-      setError((error as Error).message);
+      setError(error instanceof Error && error.message ? error.message : friendlyError(error));
     } finally {
       setBusy(false);
     }
@@ -550,10 +578,9 @@ export default function DatabaseTimeline({
     if ("range" in patch) setLocalRange({ value: patch.range });
     if (viewEditable) {
       setBusy(true);
+      setError("");
       try {
         await onView({ timeline: migrateTimeline({ ...config, ...patch }) });
-      } catch (e) {
-        setError(serverMessage((e as Error).message));
       } finally {
         setLocalScale(undefined);
         setLocalWeekends(undefined);
@@ -563,16 +590,17 @@ export default function DatabaseTimeline({
     }
   }
   async function configureView(patch: Partial<View>) {
-    if (!viewEditable) return;
+    if (!viewEditable) return false;
     setBusy(true);
     setError("");
     try {
-      await onView(patch);
-    } catch (e) {
-      setError(serverMessage((e as Error).message));
+      return !!(await onView(patch));
     } finally {
       setBusy(false);
     }
+  }
+  function markEndSetUp(saved: boolean) {
+    if (saved) setDraft((current) => current && { ...current, setUp: true });
   }
   // A missing property added from the timeline (#1021): a checkbox for the
   // milestones or a date property for the end of a period. True when saved.
@@ -584,9 +612,6 @@ export default function DatabaseTimeline({
       const name = kind === "milestone" ? t("Meilenstein", "Milestone") : t("Ende", "End");
       const next = timelineSetup(fields, view, kind, name, crypto.randomUUID());
       return !!(await onSchema(next.fields, next.patch));
-    } catch (e) {
-      setError(serverMessage((e as Error).message));
-      return false;
     } finally {
       setBusy(false);
     }
@@ -595,50 +620,54 @@ export default function DatabaseTimeline({
   // (debounced by the frame); a failed save keeps the zoom on screen.
   async function saveZoom(dayWidth: number) {
     if (config.dayWidth === dayWidth) return;
-    try {
-      await onView({ timeline: { ...config, dayWidth } });
-    } catch (e) {
-      setError(serverMessage((e as Error).message));
-    }
+    await onView({ timeline: { ...config, dayWidth } });
   }
   // A new window: the zoom that fits it, from its start.
   function chooseRange(next: SavedRange | undefined) {
     frame.reset(next ? undefined : SCALE_DAY_WIDTH[scale]);
-    void configure({ range: next, dayWidth: undefined });
+    runAction(configure({ range: next, dayWidth: undefined }));
   }
   const shownScale = scaleOf(frame.dayWidth),
     rangeMode = range === "fit" ? "fit" : range ? "custom" : "auto",
-    rangeFrom = typeof range === "object" ? range.from : "",
-    rangeTo = typeof range === "object" ? range.to : "";
+    rangeFrom = range !== undefined && range !== "fit" ? range.from : "",
+    rangeTo = range !== undefined && range !== "fit" ? range.to : "";
   // While a bar is dragged by touch, the finger does not scroll the page.
-  useEffect(() => {
+  useSubscription(() => {
     const root = grid.current;
-    if (!root || !canEdit) return;
+    if (!root || !canEdit) return () => {};
     const hold = (event: TouchEvent) => {
       if (dragging.current && event.cancelable) event.preventDefault();
     };
     root.addEventListener("touchmove", hold, { passive: false });
     return () => root.removeEventListener("touchmove", hold);
   }, [canEdit]);
-  useEffect(() => () => clearHold(), []);
+  useSubscription(() => {
+    const placement = placeStop;
+    const hover = linkTimer;
+    return () => {
+      window.clearTimeout(hover.current);
+      clearHold();
+      placement.current?.();
+    };
+  }, []);
   // While an entry is dragged the cursor is the closed hand everywhere, and
   // Escape puts it back (#100).
   const dragged = drag !== null;
-  useEffect(() => {
-    if (!dragged) return;
+  const cancelDrag = useEffectEvent(cancel);
+  useSubscription(() => {
+    if (!dragged) return () => {};
     dragCursor(true);
     const key = (event: KeyboardEvent) => {
       if (event.key !== "Escape") return;
       event.preventDefault();
       event.stopPropagation();
-      cancel();
+      cancelDrag();
     };
     window.addEventListener("keydown", key, true);
     return () => {
       dragCursor(false);
       window.removeEventListener("keydown", key, true);
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [dragged]);
   function clearHold() {
     if (held.current) window.clearTimeout(held.current.timer);
@@ -725,7 +754,7 @@ export default function DatabaseTimeline({
   // (modules/app-shell/undo.ts).
   function unschedule(row: Row, schemaVersion: number, close = false) {
     if (!clearable(row)) return;
-    void apply(row, schemaVersion, { operation: "clear" }, close);
+    runAction(apply(row, schemaVersion, { operation: "clear" }, close));
   }
   function finish(event: ReactPointerEvent<HTMLButtonElement>) {
     if (held.current?.pointer === event.pointerId) clearHold();
@@ -736,10 +765,10 @@ export default function DatabaseTimeline({
     if (current.unschedule) unschedule(current.row, current.version);
     else if (current.days) {
       setLanding(current);
-      void apply(current.row, current.version, {
+      runAction(apply(current.row, current.version, {
         operation: current.operation,
         days: current.days,
-      });
+      }));
     }
   }
   function cancel() {
@@ -778,8 +807,6 @@ export default function DatabaseTimeline({
     setBusy(true);
     try {
       await onSchedule({ action: "timeline.link", viewId: view.id, version, from, to: target });
-    } catch (e) {
-      setError(serverMessage((e as Error).message));
     } finally {
       setBusy(false);
     }
@@ -787,18 +814,15 @@ export default function DatabaseTimeline({
   // Scheduling a record without a valid period by pointer (#869). The
   // gestures read the grid as it is when the pointer moves (the window
   // grows and the zoom changes while scrolling).
-  const placeGrid = useRef({ period, ranged: !!end });
-  useLayoutEffect(() => {
-    placeGrid.current = { period, ranged: !!end };
-  });
-  useEffect(() => () => placeStop.current?.(), []);
+  const placeGrid = useLiveRef({ period, ranged: !!end });
   // The day under the pointer in a line's lane – none over the title
   // column (it covers the lanes scrolled below it) or beside the timeline.
   function laneAt(x: number, y: number, only?: string) {
     const root = grid.current,
       view = root?.parentElement?.getBoundingClientRect();
     if (!root || !view || x < view.left || x > view.right || y < view.top || y > view.bottom) return null;
-    const { period } = placeGrid.current;
+    if (!placeGrid.current) return null;
+    const { period, ranged } = placeGrid.current;
     for (const entry of root.querySelectorAll<HTMLElement>(":scope > .timeline-entry[data-line-id]")) {
       const line = entry.dataset.lineId!;
       if (only && line !== only) continue;
@@ -808,7 +832,7 @@ export default function DatabaseTimeline({
         lane = entry.querySelector(":scope > .timeline-lane")?.getBoundingClientRect();
       if (!lane || (label && x < label.right) || x < lane.left || x >= lane.right) return null;
       const day = Math.floor(dayAt(period.start, 0, x - lane.left, period.dayWidth));
-      return { line, day: Math.min(period.end - 1, Math.max(period.start, day)) };
+      return { line, dayWidth: period.dayWidth, ranged, day: Math.min(period.end - 1, Math.max(period.start, day)) };
     }
     return null;
   }
@@ -857,7 +881,7 @@ export default function DatabaseTimeline({
       onDrop: (point) => {
         done();
         target = at(point.x, point.y);
-        if (target) void place(target, schemaVersion);
+        if (target) runAction(place(target, schemaVersion));
         else setPlacing(null);
       },
       onCancel: () => {
@@ -875,8 +899,7 @@ export default function DatabaseTimeline({
       (x, y) => {
         const hit = laneAt(x, y);
         if (!hit) return null;
-        const { period, ranged } = placeGrid.current;
-        return { row, line: hit.line, range: scheduleSpan(hit.day, hit.day, period.dayWidth, ranged) };
+        return { row, line: hit.line, range: scheduleSpan(hit.day, hit.day, hit.dayWidth, hit.ranged) };
       },
       // The title fades in place while it is dragged.
       event.currentTarget,
@@ -891,16 +914,14 @@ export default function DatabaseTimeline({
     if (!anchor) return;
     startPlacing(event, row, (x) => {
       const hit = laneAt(x, y, line);
-      const { period, ranged } = placeGrid.current;
-      return hit ? { row, line, range: scheduleSpan(anchor.day, hit.day, period.dayWidth, ranged) } : null;
+      return hit ? { row, line, range: scheduleSpan(anchor.day, hit.day, hit.dayWidth, hit.ranged) } : null;
     });
   }
   // A hovering mouse shows the slot a click would set.
   function hintInLane(event: ReactPointerEvent<HTMLElement>, row: Row, line: string) {
     if (placeActive.current || event.buttons || event.pointerType === "touch") return;
     const hit = event.target === event.currentTarget && placeable(row) && !busy ? laneAt(event.clientX, event.clientY, line) : null;
-    const { period, ranged } = placeGrid.current;
-    const range = hit && scheduleSpan(hit.day, hit.day, period.dayWidth, ranged);
+    const range = hit && scheduleSpan(hit.day, hit.day, hit.dayWidth, hit.ranged);
     setPlacing((p) =>
       p && !p.hint
         ? p
@@ -916,9 +937,8 @@ export default function DatabaseTimeline({
     if (event.target !== event.currentTarget || lanePointer.current === "touch" || !placeable(row) || busy || placeActive.current) return;
     const hit = laneAt(event.clientX, event.clientY, line);
     if (!hit) return;
-    const { period, ranged } = placeGrid.current;
     setError("");
-    void place({ row, line, range: scheduleSpan(hit.day, hit.day, period.dayWidth, ranged) }, version);
+    runAction(place({ row, line, range: scheduleSpan(hit.day, hit.day, hit.dayWidth, hit.ranged) }, version));
   }
   function edit(row: Row) {
     setError("");
@@ -926,11 +946,11 @@ export default function DatabaseTimeline({
       row,
       version,
       start:
-        typeof row.cells[start?.id || ""] === "string"
+        isCellText(row.cells[start?.id || ""])
           ? String(row.cells[start?.id || ""]).slice(0, 10)
           : "",
       end:
-        typeof row.cells[end?.id || ""] === "string"
+        isCellText(row.cells[end?.id || ""])
           ? String(row.cells[end?.id || ""]).slice(0, 10)
           : "",
     });
@@ -990,7 +1010,7 @@ export default function DatabaseTimeline({
           {box ? (
             <div
               className={`timeline-range summary label-${side}${box.clippedStart ? " clipped-start" : ""}${box.clippedEnd ? " clipped-end" : ""}${linkHover ? " link-hover" : ""}`}
-              style={{ left: box.left, width: box.width, "--bar-left": `${box.left}px` } as React.CSSProperties}
+              style={barStyle(box)}
               title={`${label(summary.start)} – ${label(summary.end)}`}
               onPointerEnter={() => setHoverLine(id)}
               onPointerLeave={() => setHoverLine((h) => (h === id ? null : h))}
@@ -1063,7 +1083,7 @@ export default function DatabaseTimeline({
         {bar ? (
           <div
             className={`timeline-range${preview.changed.has(row.id) || drag?.row.id === row.id ? " is-dragging" : ""}${drag?.row.id === row.id && drag.unschedule ? " is-unscheduling" : ""}${critical.has(row.id) ? " critical" : ""}${color ? ` colored opt-${color}` : ""}${linkHover ? " link-hover" : ""}${linking && linking.from !== row.id ? " link-target" : ""}${outside ? ` label-${outside}` : ""}${bar.clippedStart ? " clipped-start" : ""}${bar.clippedEnd ? " clipped-end" : ""}${milestone ? " milestone" : ""}`}
-            style={{ left: bar.left, width: bar.width, "--bar-left": `${bar.left}px` } as React.CSSProperties}
+            style={barStyle(bar)}
             title={`${label(range!.start)} – ${label(range!.end)}`}
             onPointerEnter={() => setHoverLine(id)}
             onPointerLeave={() => setHoverLine((h) => (h === id ? null : h))}
@@ -1093,7 +1113,7 @@ export default function DatabaseTimeline({
                   event.preventDefault();
                   const operation = event.ctrlKey ? "resize-start" : event.shiftKey ? "resize-end" : "move",
                     days = clampScheduleDays(range, operation, event.key === "ArrowLeft" ? -1 : 1);
-                  if (days) void apply(row, version, { operation, days });
+                  if (days) runAction(apply(row, version, { operation, days }));
                 }
               }}
             >
@@ -1121,7 +1141,7 @@ export default function DatabaseTimeline({
                       if (!busy && ["ArrowLeft", "ArrowRight"].includes(event.key)) {
                         event.preventDefault();
                         const days = clampScheduleDays(range, operation, event.key === "ArrowLeft" ? -1 : 1);
-                        if (days) void apply(row, version, { operation, days });
+                        if (days) runAction(apply(row, version, { operation, days }));
                       }
                     }}
                   />
@@ -1135,7 +1155,7 @@ export default function DatabaseTimeline({
                 disabled={busy}
                 onPointerDown={(event) => beginLink(event, row)}
                 onPointerMove={moveLink}
-                onPointerUp={(event) => void finishLink(event)}
+                onPointerUp={(event) => runAction(finishLink(event))}
                 onPointerCancel={() => setLinking(null)}
               />
             )}
@@ -1144,9 +1164,9 @@ export default function DatabaseTimeline({
           <OffscreenChip frame={frame} tag={LOCALE_TAG} range={range} label={t("Zum Zeitraum springen", "Jump to the period")} text={t("Zum Zeitraum springen", "Jump to the period")} />
         ) : (
           <button
-            className="timeline-unscheduled [position:sticky] left-[calc(var(--timeline-label)_+_theme(--spacing-fixed-6))] top-fixed-11 m-[theme(--spacing-fixed-10)_theme(--spacing-fixed-6)]"
+            className="timeline-unscheduled position-sticky left-[calc(var(--timeline-label)+theme(--spacing-fixed-6))] top-fixed-11 m-[theme(--spacing-fixed-10)_theme(--spacing-fixed-6)]"
             disabled={!canEdit}
-            aria-description={open ? t("oder die Zeile auf die Timeline ziehen", "or drag the row onto the timeline") : undefined}
+            aria-describedby={open ? dragHintId : undefined}
             title={open ? t("Zeitraum wählen – oder die Zeile auf die Timeline ziehen", "Choose a period – or drag the row onto the timeline") : undefined}
             onClick={() => edit(row)}
           >
@@ -1168,7 +1188,7 @@ export default function DatabaseTimeline({
             onFocus={() => setHoverLink(l.key)}
             onClick={() => {
               setHoverLink(null);
-              void command({ action: "timeline.unlink", from: l.real.from, to: l.real.to });
+              runAction(command({ action: "timeline.unlink", from: l.real.from, to: l.real.to }));
             }}
           >
             <X size={11} weight="bold" />
@@ -1183,15 +1203,15 @@ export default function DatabaseTimeline({
     const toggle = (line.type === "group" || line.children > 0) && (
       <OutlineToggle name={line.type === "group" ? line.label : title(row!)} collapsed={line.collapsed} onToggle={() => outlineState.toggle(line.id)} t={t} />
     );
-    const indent = { "--timeline-depth": line.depth } as React.CSSProperties;
+    const indent: React.CSSProperties & { "--timeline-depth": number } = { "--timeline-depth": line.depth };
     if (line.type === "group")
       return (
         <div className="timeline-entry-label timeline-outline" style={indent}>
           {toggle}
-          <strong className="timeline-group-name flex-[1] min-w-[0] text-ellipsis [font-size:var(--text-sm)]" title={line.label}>
+          <strong className="timeline-group-name flex-1 min-w-[0] text-ellipsis [font-size:var(--text-sm)]" title={line.label}>
             {line.label}
           </strong>
-          <span className="timeline-group-count flex-[none] p-[0_theme(--spacing-fixed-6)] text-muted-foreground [font-size:var(--text-sm)]">{line.count}</span>
+          <span className="timeline-group-count flex-none p-[0_theme(--spacing-fixed-6)] text-muted-foreground [font-size:var(--text-sm)]">{line.count}</span>
         </div>
       );
     const r = row!;
@@ -1208,7 +1228,7 @@ export default function DatabaseTimeline({
       <div className={`timeline-entry-label${outlined ? " timeline-outline" : ""}`} style={outlined ? indent : undefined}>
         {outlined && (toggle || <span className="timeline-outline-spacer" aria-hidden="true" />)}
         <button
-          className={`timeline-name flex-[1] justify-start text-left text-ellipsis${placeable(r) ? " is-placeable" : ""}`}
+          className={`timeline-name flex-1 justify-start text-left text-ellipsis${placeable(r) ? " is-placeable" : ""}`}
           onClick={() => onOpen(r.id)}
           // Without a valid period: dragged onto the timeline (#869).
           onPointerDown={placeable(r) ? (event) => dragFromOutline(event, r) : undefined}
@@ -1220,7 +1240,7 @@ export default function DatabaseTimeline({
         </button>
         {(loop || shift > 0) && (
           <span
-            className="timeline-conflict inline-flex shrink-0 text-[#cf4850]"
+            className="timeline-conflict inline-flex shrink-0 text-timeline-dependency-conflict"
             role="img"
             aria-label={loop ? t(`${name}: zyklische Abhängigkeit`, `${name}: circular dependency`) : `${name} ${dependencyConflict(dependencyType)} ${blockers.join(", ")}`}
             title={
@@ -1242,7 +1262,7 @@ export default function DatabaseTimeline({
                 : t(`Um ${resolve.days} Tage verschieben, damit die Abhängigkeit erfüllt ist`, `Move by ${resolve.days} days so the dependency is met`)
             }
             disabled={busy}
-            onClick={() => void apply(r, version, resolve.change, false, { resolve: true })}
+            onClick={() => runAction(apply(r, version, resolve.change, false, { resolve: true }))}
           >
             <ArrowLineRight size={17} />
           </button>
@@ -1269,6 +1289,7 @@ export default function DatabaseTimeline({
       aria-label={t("Timeline", "Timeline")}
       onKeyDown={(event) => timelineKey(event, frame)}
     >
+      <span hidden id={dragHintId}>{t("oder die Zeile auf die Timeline ziehen", "or drag the row onto the timeline")}</span>
       {/* One header line (#390): ‹ Heute ›, what is visible, scale, period,
           zoom; everything else in the settings. */}
       <div className="timeline-controls relative flex flex-wrap items-center gap-[theme(--spacing-fixed-6)_theme(--spacing-fixed-8)] max-phone:gap-x-fixed-4 p-[theme(--spacing-fixed-10)_0]">
@@ -1281,11 +1302,11 @@ export default function DatabaseTimeline({
             value={shownScale || ""}
             disabled={busy}
             onChange={(event) => {
-              const next = event.target.value as TimelineConfig["scale"];
+              const next = scaleOptions(t).find(([id]) => id === event.target.value)?.[0];
               if (!next) return;
               frame.reset(SCALE_DAY_WIDTH[next]);
               // With a range the zoom would fit it otherwise.
-              void configure({ scale: next, dayWidth: range ? SCALE_DAY_WIDTH[next] : undefined });
+              runAction(configure({ scale: next, dayWidth: range ? SCALE_DAY_WIDTH[next] : undefined }));
             }}
           >
             {!shownScale && <option value="">{t("Eigener Zoom", "Custom zoom")}</option>}
@@ -1352,7 +1373,7 @@ export default function DatabaseTimeline({
         )}
         <TimelineZoom frame={frame} t={t} />
         {canEdit && !cyclic.size && links.some((l) => l.shift > 0) && (
-          <button className="button compact" disabled={busy} onClick={() => void command({ action: "timeline.cascade" })}>
+          <button className="button compact" disabled={busy} onClick={() => runAction(command({ action: "timeline.cascade" }))}>
             {t("Alle Konflikte nachziehen", "Resolve all conflicts")}
           </button>
         )}
@@ -1382,7 +1403,7 @@ export default function DatabaseTimeline({
         {settingsOpen && (
           <div
             id={`${view.id}-timeline-settings`}
-            className="timeline-settings basis-full [display:grid] grid-cols-[repeat(auto-fill,_minmax(theme(--spacing-fixed-220),_1fr))] [align-items:start] gap-[theme(--spacing-fixed-10)_theme(--spacing-fixed-16)] p-fixed-12 [background:var(--surface)]"
+            className="timeline-settings basis-full display-grid grid-cols-[repeat(auto-fill,_minmax(theme(--spacing-fixed-220),_1fr))] [align-items:start] gap-[theme(--spacing-fixed-10)_theme(--spacing-fixed-16)] p-fixed-12 [background:var(--surface)]"
             role="group"
             aria-label={t("Timeline-Einstellungen", "Timeline settings")}
             onKeyDown={(event) => {
@@ -1399,7 +1420,7 @@ export default function DatabaseTimeline({
                 type="checkbox"
                 checked={weekends}
                 disabled={busy}
-                onChange={(event) => void configure({ showWeekends: event.target.checked })}
+                onChange={(event) => runAction(configure({ showWeekends: event.target.checked }))}
               />
               {t("Wochenenden markieren", "Mark weekends")}
             </label>
@@ -1417,7 +1438,7 @@ export default function DatabaseTimeline({
                 ]
                   .filter(Boolean)
                   .join(" ")}
-                onChange={(event) => void configure({ milestoneField: event.target.value || undefined })}
+                onChange={(event) => runAction(configure({ milestoneField: event.target.value || undefined }))}
               >
                 <option value="">{config.milestoneOnlyField ? t("Keine", "None||milestones") : t("Nur eintägige Einträge", "Only one-day records")}</option>
                 {checkboxFields.map((f) => (
@@ -1437,7 +1458,7 @@ export default function DatabaseTimeline({
                   "Legt eine Kontrollkästchen-Eigenschaft „Meilenstein“ an; abgehakte Einträge erscheinen als Raute (◆).",
                   "Adds a checkbox property “Milestone”; ticked records show as a diamond (◆).",
                 )}
-                onClick={() => void setUp("milestone")}
+                onClick={() => runAction(setUp("milestone"))}
               >
                 {t("Meilensteine einrichten", "Set up milestones")}
               </button>
@@ -1455,7 +1476,7 @@ export default function DatabaseTimeline({
                 type="checkbox"
                 checked={!!config.milestoneOnlyField}
                 disabled={busy || !viewEditable}
-                onChange={(event) => void configure({ milestoneOnlyField: event.target.checked || undefined })}
+                onChange={(event) => runAction(configure({ milestoneOnlyField: event.target.checked || undefined }))}
               />
               {t("Eintägige Einträge als Balken", "One-day records as bars")}
             </label>
@@ -1472,11 +1493,11 @@ export default function DatabaseTimeline({
                         checked={chosen}
                         disabled={busy || !viewEditable || (!chosen && labelFields.length >= 4)}
                         onChange={(event) =>
-                          void configure({
+                          runAction(configure({
                             labelFields: event.target.checked
                               ? [...labelFields.map((l) => l.id), f.id]
                               : labelFields.map((l) => l.id).filter((id) => id !== f.id),
-                          })
+                          }))
                         }
                       />
                       {f.name}
@@ -1491,7 +1512,7 @@ export default function DatabaseTimeline({
                 value={hierarchyField?.id || ""}
                 disabled={busy || !viewEditable || !relations.length}
                 title={t("Eine Relation auf diese Datenbank, die den übergeordneten Eintrag hält: Untereinträge stehen eingerückt darunter, übergeordnete Einträge zeigen einen Sammelbalken.", "A relation to this database holding the parent record: sub-records are indented below it, parents show a summary bar.")}
-                onChange={(event) => void configure({ hierarchyField: event.target.value || undefined })}
+                onChange={(event) => runAction(configure({ hierarchyField: event.target.value || undefined }))}
               >
                 <option value="">{relations.length ? t("Keine", "None||hierarchy") : t("Keine Selbstrelation", "No self-relation")}</option>
                 {relations
@@ -1509,7 +1530,7 @@ export default function DatabaseTimeline({
                   type="checkbox"
                   checked={!!config.summaryBaseline}
                   disabled={busy || !viewEditable}
-                  onChange={(event) => void configure({ summaryBaseline: event.target.checked || undefined })}
+                  onChange={(event) => runAction(configure({ summaryBaseline: event.target.checked || undefined }))}
                 />
                 {t("Eigene Daten als Grundlinie zeigen", "Show own dates as a baseline")}
               </label>
@@ -1520,7 +1541,7 @@ export default function DatabaseTimeline({
                 aria-label={t("Timeline: Gruppieren nach", "Timeline: group by")}
                 value={groupField?.id || ""}
                 disabled={busy || !viewEditable}
-                onChange={(event) => void configureView({ groupBy: event.target.value || undefined })}
+                onChange={(event) => runAction(configureView({ groupBy: event.target.value || undefined }))}
               >
                 <option value="">{t("Keine Gruppierung", "No grouping")}</option>
                 {groupable.map((f) => (
@@ -1537,7 +1558,7 @@ export default function DatabaseTimeline({
                 value={colorField?.id || ""}
                 disabled={busy || !viewEditable || !selectFields.length}
                 title={selectFields.length ? t("Die Balken nehmen die Farbe der Option an.", "Bars take the colour of the option.") : t("Dafür eine Auswahl-Eigenschaft anlegen.", "Create a select property for that.")}
-                onChange={(event) => void configure({ colorField: event.target.value || undefined })}
+                onChange={(event) => runAction(configure({ colorField: event.target.value || undefined }))}
               >
                 <option value="">{t("Einheitlich", "Uniform")}</option>
                 {selectFields.map((f) => (
@@ -1558,7 +1579,7 @@ export default function DatabaseTimeline({
                     ? undefined
                     : t("Dafür eine Relation auf diese Datenbank anlegen.", "Create a relation to this database for that.")
                 }
-                onChange={(event) => void configureDependencies(event.target.value)}
+                onChange={(event) => runAction(configureDependencies(event.target.value))}
               >
                 <option value="">
                   {relations.length ? t("Keine", "None||dependency") : t("Keine Selbstrelation", "No self-relation")}
@@ -1577,23 +1598,7 @@ export default function DatabaseTimeline({
                 className="button compact"
                 disabled={busy}
                 title={t("Legt eine Eigenschaft an, in der jeder Eintrag die Einträge nennt, auf die er wartet.", "Adds a property in which each record names the records it waits for.")}
-                onClick={async () => {
-                  setBusy(true);
-                  setError("");
-                  try {
-                    const field: Field = {
-                      id: crypto.randomUUID(),
-                      name: t("Abhängigkeiten", "Dependencies"),
-                      type: "relation",
-                      relationPage: pageId,
-                    };
-                    await onSchema([...fields, field], { timeline: { ...migrateTimeline(config), dependencyField: field.id } });
-                  } catch (e) {
-                    setError(serverMessage((e as Error).message));
-                  } finally {
-                    setBusy(false);
-                  }
-                }}
+                onClick={() => runAction(addDependencyField())}
               >
                 {t("Abhängigkeiten einrichten", "Set up dependencies")}
               </button>
@@ -1606,11 +1611,10 @@ export default function DatabaseTimeline({
                     aria-label={t("Timeline: Art der Abhängigkeit", "Timeline: kind of dependency")}
                     value={dependencyType}
                     disabled={busy || !viewEditable}
-                    onChange={(event) =>
-                      void configure({
-                        dependencyType: event.target.value as DependencyType,
-                      })
-                    }
+                    onChange={(event) => {
+                      const type = dependencyTypes.find(({ id }) => id === event.target.value);
+                      if (type) runAction(configure({ dependencyType: type.id }));
+                    }}
                   >
                     {dependencyTypes.map((t) => (
                       <option key={t.id} value={t.id}>
@@ -1629,7 +1633,10 @@ export default function DatabaseTimeline({
                       "Nur bei Überschneidung: Wartende Einträge rücken nur so weit, wie die Abhängigkeit es verlangt; Puffer bleibt. Abstände halten: Sie rücken um dieselben Tage mit.",
                       "Only when dates overlap: waiting records move only as far as the dependency needs; slack stays. Keep the gaps: they move by the same days.",
                     )}
-                    onChange={(event) => void configure({ shiftMode: event.target.value as ShiftMode, moveSuccessors: undefined })}
+                    onChange={(event) => {
+                      const shiftMode = event.target.value;
+                      if (shiftMode === "off" || shiftMode === "keep" || shiftMode === "overlap") runAction(configure({ shiftMode, moveSuccessors: undefined }));
+                    }}
                   >
                     <option value="overlap">{t("Nur bei Überschneidung", "Only when dates overlap")}</option>
                     <option value="keep">{t("Abstände halten", "Keep the gaps")}</option>
@@ -1647,7 +1654,7 @@ export default function DatabaseTimeline({
                     type="checkbox"
                     checked={settings.avoidWeekends}
                     disabled={busy || !viewEditable}
-                    onChange={(event) => void configure({ avoidWeekends: event.target.checked || undefined })}
+                    onChange={(event) => runAction(configure({ avoidWeekends: event.target.checked || undefined }))}
                   />
                   {t("Wochenenden meiden", "Avoid weekends")}
                 </label>
@@ -1659,7 +1666,7 @@ export default function DatabaseTimeline({
                     type="checkbox"
                     checked={!!config.criticalPath}
                     disabled={busy || !viewEditable}
-                    onChange={(event) => void configure({ criticalPath: event.target.checked })}
+                    onChange={(event) => runAction(configure({ criticalPath: event.target.checked }))}
                   />
                   {t("Kritischen Pfad hervorheben", "Highlight critical path")}
                 </label>
@@ -1670,7 +1677,10 @@ export default function DatabaseTimeline({
                     value={settings.arrowVisibility}
                     disabled={busy || !viewEditable}
                     title={t("Ausgeblendete Pfeile ändern nichts an den Abhängigkeiten und am kritischen Pfad.", "Hidden arrows change nothing about the dependencies and the critical path.")}
-                    onChange={(event) => void configure({ arrowVisibility: event.target.value as ArrowVisibility })}
+                    onChange={(event) => {
+                      const arrowVisibility = event.target.value;
+                      if (arrowVisibility === "all" || arrowVisibility === "critical" || arrowVisibility === "selected" || arrowVisibility === "hidden") runAction(configure({ arrowVisibility }));
+                    }}
                   >
                     <option value="all">{t("Alle", "All||arrows")}</option>
                     <option value="critical">{t("Nur kritischer Pfad", "Only critical path")}</option>
@@ -1684,7 +1694,10 @@ export default function DatabaseTimeline({
                     aria-label={t("Timeline: Pfeile über Balken", "Timeline: arrows over bars")}
                     value={settings.arrowOverlap}
                     disabled={busy || !viewEditable}
-                    onChange={(event) => void configure({ arrowOverlap: event.target.value as ArrowOverlap })}
+                    onChange={(event) => {
+                      const arrowOverlap = event.target.value;
+                      if (arrowOverlap === "opaque" || arrowOverlap === "transparent" || arrowOverlap === "behind") runAction(configure({ arrowOverlap }));
+                    }}
                   >
                     <option value="opaque">{t("Deckend", "Opaque")}</option>
                     <option value="transparent">{t("Transparent", "Transparent")}</option>
@@ -1697,14 +1710,17 @@ export default function DatabaseTimeline({
                     aria-label={t("Timeline: Linienführung", "Timeline: routing")}
                     value={settings.arrowRouting}
                     disabled={busy || !viewEditable}
-                    onChange={(event) => void configure({ arrowRouting: event.target.value as ArrowRouting })}
+                    onChange={(event) => {
+                      const arrowRouting = event.target.value;
+                      if (arrowRouting === "curved" || arrowRouting === "orthogonal") runAction(configure({ arrowRouting }));
+                    }}
                   >
                     <option value="orthogonal">{t("Rechtwinklig", "Orthogonal")}</option>
                     <option value="curved">{t("Geschwungen", "Curved")}</option>
                   </Select>
                 </label>
                 {redundant.length > 0 && (
-                  <div className="timeline-redundant col-span-full p-[theme(--spacing-fixed-8)_theme(--spacing-fixed-10)] rounded-[var(--radius-control)] [background:color-mix(in_srgb,_var(--blue)_6%,_transparent)] text-secondary-text [font-size:var(--text-sm)]" role="note">
+                  <div className="timeline-redundant col-span-full p-[theme(--spacing-fixed-8)_theme(--spacing-fixed-10)] rounded-control [background:color-mix(in_srgb,_var(--blue)_6%,_transparent)] text-secondary-text [font-size:var(--text-sm)]" role="note">
                     <p>
                       {redundant.length === 1
                         ? t("Eine Verknüpfung ergibt sich schon aus anderen:", "One link already follows from others:")
@@ -1720,7 +1736,7 @@ export default function DatabaseTimeline({
                             )}
                           </span>
                           {canEdit && (
-                            <button className="button compact" disabled={busy} onClick={() => void command({ action: "timeline.unlink", from: r.from, to: r.to })}>
+                            <button className="button compact" disabled={busy} onClick={() => runAction(command({ action: "timeline.unlink", from: r.from, to: r.to }))}>
                               {t("Entfernen", "Remove")}
                             </button>
                           )}
@@ -1747,7 +1763,7 @@ export default function DatabaseTimeline({
             </p>
           )}
           {dragConflicts.length > 0 && (
-            <p className="timeline-drag-warning flex items-center gap-fixed-6 m-[theme(--spacing-fixed-6)_0] text-[#cf4850] [font-size:var(--text-md)]" role="status">
+            <p className="timeline-drag-warning flex items-center gap-fixed-6 m-[theme(--spacing-fixed-6)_0] text-timeline-dependency-conflict [font-size:var(--text-md)]" role="status">
               <Warning size={15} weight="fill" />{" "}
               {(() => {
                 const name = (id: string) => title(preview.rows.find((r) => r.id === id) || rows.find((r) => r.id === id)!);
@@ -1763,6 +1779,7 @@ export default function DatabaseTimeline({
           )}
           <div
             className="timeline-scroll"
+            role="region"
             tabIndex={0}
             ref={frame.scrollRef}
             aria-label={t("Zeitleiste horizontal scrollen", "Scroll the timeline horizontally")}
@@ -1824,10 +1841,10 @@ export default function DatabaseTimeline({
                     data-line-id={line.id}
                     data-row-id={row ? row.id : undefined}
                     onFocus={(event) => {
-                      if ((event.target as HTMLElement).matches?.(":focus-visible")) setKeyLine(line.id);
+                      if (event.target.matches?.(":focus-visible")) setKeyLine(line.id);
                     }}
                     onBlur={(event) => {
-                      if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setKeyLine((k) => (k === line.id ? null : k));
+                      if (!event.currentTarget.contains(event.relatedTarget)) setKeyLine((k) => (k === line.id ? null : k));
                     }}
                   >
                     {labelCell(line, row)}
@@ -1859,12 +1876,12 @@ export default function DatabaseTimeline({
           <form
             onSubmit={(event) => {
               event.preventDefault();
-              void apply(
+              runAction(apply(
                 draft.row,
                 draft.setUp ? version : draft.version,
                 { operation: "set", start: draft.start, end: end ? draft.end : "" },
                 true,
-              );
+              ));
             }}
           >
             <p>
@@ -1906,7 +1923,7 @@ export default function DatabaseTimeline({
             ) : (
               // No end date property in this view (#1021): the record can only
               // be on one day until one is chosen or added – here.
-              <div className="timeline-end-setup [display:grid] gap-fixed-8 justify-items-start [margin-block-end:theme(--spacing-fixed-12)]">
+              <div className="timeline-end-setup display-grid gap-fixed-8 justify-items-start [margin-block-end:theme(--spacing-fixed-12)]">
                 <p className="muted">
                   {t(
                     "Diese Ansicht hat kein Enddatum: Einträge stehen an einem Tag. Für einen Zeitraum braucht sie eine zweite Datumseigenschaft als Ende.",
@@ -1922,7 +1939,7 @@ export default function DatabaseTimeline({
                       disabled={busy}
                       onChange={(event) => {
                         const id = event.target.value;
-                        if (id) void configureView({ endDateField: id, ...(view.dateField || !start ? {} : { dateField: start.id }) }).then(() => setDraft((d) => d && { ...d, setUp: true }));
+                        if (id) runAction(configureView({ endDateField: id, ...(!(view.dateField || !start) && { dateField: start.id }) }).then(markEndSetUp));
                       }}
                     >
                       <option value="">{t("Eigenschaft wählen …", "Choose a property …")}</option>
@@ -1939,7 +1956,7 @@ export default function DatabaseTimeline({
                     type="button"
                     className="button compact"
                     disabled={busy}
-                    onClick={() => void setUp("end").then((ok) => ok && setDraft((d) => d && { ...d, setUp: true }))}
+                    onClick={() => runAction(setUp("end").then(markEndSetUp))}
                   >
                     {t("Enddatum hinzufügen", "Add an end date")}
                   </button>

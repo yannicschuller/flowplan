@@ -1,3 +1,5 @@
+import { z } from "zod";
+import { isZodRejection } from "./helpers/rejection";
 // Switched-off features (#378, modules/instance/feature-modules.ts): stored per person
 // with the instance's default for new accounts, read leniently, saved
 // strictly, an administrator's "back to the default" for one person or
@@ -9,6 +11,7 @@ import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Identity } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-modules-"));
 process.env.APP_URL = "https://flowplan.example.test";
@@ -42,7 +45,7 @@ test("every entry point names a known feature; table, list, documents and databa
   // asks whether the block shows.
   for (const [module, files] of Object.entries(OTHER_ENTRY_POINTS)) {
     assert.ok(isFeatureModule(module), module);
-    used.add(module as (typeof FEATURE_MODULES)[number]);
+    used.add(module);
     for (const file of files!) {
       const source = readFileSync(file, "utf8");
       assert.ok(/moduleShown/.test(source) && source.includes(`"${module}"`), `${file} checks ${module}`);
@@ -101,27 +104,31 @@ test("the browser's copy: the first bootstrap at once, a save wins over an older
 // ---- stored per person ----
 const { id, one, run } = await import("../modules/platform/db");
 const { command, bootstrap } = await import("../modules/api/api");
+function checkReply<S extends z.ZodType>(reply: Awaited<ReturnType<typeof command>>, schema: S): asserts reply is z.input<S> {
+  schema.parse(reply);
+}
+
 const { identityFromToken } = await import("../modules/auth/auth");
 const { HttpError } = await import("../modules/platform/http-error");
 const { createWorkspace } = await import("../modules/workspaces/seed");
 const { saveInstanceSettings, instanceSettings } = await import("../modules/instance/instance-settings");
 const { runDataSteps, FEATURE_MODULES_STEP } = await import("../modules/api/data-steps");
 
-async function account(name: string, admin = false) {
+async function account(name: string, admin = false): Promise<Identity> {
   const uid = id();
   await run("INSERT INTO users(id,subject,name,email,email_verified) VALUES(?,?,?,?,1)", uid, `local:${uid}`, name, `${name.toLowerCase()}@example.test`);
   const token = randomBytes(16).toString("hex");
   await run("INSERT INTO sessions(token,user_id,groups_json,expires) VALUES(?,?,?,?)", createHash("sha256").update(token).digest("hex"), uid, "[]", Date.now() + 3600_000);
   const identity = (await identityFromToken(token))!;
-  return { ...identity, isAdmin: admin } as Identity;
+  return { ...identity, isAdmin: admin };
 }
-const status = async (fn: () => Promise<unknown>) => {
+const status = async <Result>(fn: () => Promise<Result>) => {
   try {
     await fn();
     return 200;
   } catch (error) {
     if (error instanceof HttpError) return error.status;
-    if ((error as Error).name === "ZodError") return 400;
+    if (isZodRejection(error)) return 400;
     throw error;
   }
 };
@@ -171,13 +178,13 @@ test("hidden features change nothing about access: pages of that kind still load
   const owner = await account("Owner");
   const wid = await createWorkspace(owner.id, "Bretter");
   const space = (await one<{ id: string }>("SELECT id FROM spaces WHERE workspace_id=?", wid))!.id;
-  const board = (await command(owner, { action: "page.create", workspaceId: wid, spaceId: space, title: "Board", kind: "whiteboard" })) as { id: string };
+  const board = createdResult(await command(owner, { action: "page.create", workspaceId: wid, spaceId: space, title: "Board", kind: "whiteboard" }));
   await command(owner, { action: "profile.modules", hidden: ["whiteboards", "flashcards"] });
   // Still in the tree of the bootstrap, and it opens.
   const boot = await bootstrap(owner, wid);
   assert.ok(boot.pages.some((p) => p.id === board.id && p.kind === "whiteboard"));
   // A new one can still be created through the API (only the interface hides it).
-  const another = (await command(owner, { action: "page.create", workspaceId: wid, spaceId: space, title: "Noch eins", kind: "whiteboard" })) as { id: string };
+  const another = createdResult(await command(owner, { action: "page.create", workspaceId: wid, spaceId: space, title: "Noch eins", kind: "whiteboard" }));
   assert.ok(another.id);
 });
 
@@ -197,7 +204,8 @@ test("an administrator puts a person or everyone back on the default, in the act
   assert.equal(await status(() => command(admin, { action: "admin.modules", userId: "nope" })), 400);
   // Everyone: own choices go, the default applies (also when it changes).
   assert.equal(await status(() => command(member, { action: "admin.modulesApplyAll" })), 403);
-  const applied = (await command(admin, { action: "admin.modulesApplyAll" })) as { changed: number; standard: string[] };
+  const applied = await command(admin, { action: "admin.modulesApplyAll" });
+  checkReply(applied, z.object({ changed: z.number(), standard: z.array(z.string()) }));
   assert.ok(applied.changed >= 1);
   assert.deepEqual(applied.standard, ["drawio"]);
   assert.equal(await stored(other.id), null);

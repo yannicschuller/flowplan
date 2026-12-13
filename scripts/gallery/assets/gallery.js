@@ -67,8 +67,6 @@ const save = () => { try { localStorage.setItem("gallery-filters", JSON.stringif
 let M; // the manifest
 let scenes = []; // { id, group, title, path, shots: { variant: shot } }
 const byScene = new Map();
-let changeOf = new Map(); // "scene--variant" → change
-let addedSet = new Set();
 
 function boot(manifest) {
   M = manifest;
@@ -78,8 +76,9 @@ function boot(manifest) {
     sc.shots[s.variant] = s;
   }
   const ch = M.changes || { changed: [], added: [], removed: [] };
-  changeOf = new Map(ch.changed.map((c) => [c.scene + "--" + c.variant, c]));
-  addedSet = new Set(ch.added.map((c) => c.scene + "--" + c.variant));
+  // "scene--variant" → change
+  new Map(ch.changed.map((c) => [c.scene + "--" + c.variant, c]));
+  new Set(ch.added.map((c) => c.scene + "--" + c.variant));
 
   // Header line: date, commit, version, counts.
   const failed = M.shots.filter((s) => s.error).length;
@@ -99,7 +98,7 @@ function boot(manifest) {
   // Group chips with their counts.
   const groups = $("groups");
   const present = M.groups.filter((g) => scenes.some((s) => s.group === g));
-  for (const g of [...state.groups]) if (!present.includes(g)) state.groups.delete(g);
+  for (const g of state.groups) if (!present.includes(g)) state.groups.delete(g);
   groups.append(el("button", { type: "button", class: "chip", "data-g": "", onclick: () => { state.groups.clear(); render(); } }, "All groups"));
   for (const g of present) {
     const items = scenes.filter((s) => s.group === g);

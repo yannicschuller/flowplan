@@ -18,11 +18,13 @@
 //
 // Client-safe: no database here.
 
+import { z } from "zod";
+
 // The only callback the page goes back to: the app's own scheme, its host
 // "passkey" and the app's random state – nothing a link from elsewhere could
 // turn into a redirect to a site.
-const RETURN = /^flowplan:\/\/passkey\?state=([A-Za-z0-9_-]{16,128})$/;
-export const isAppPasskeyReturn = (value: unknown): value is string => typeof value === "string" && value.length <= 200 && RETURN.test(value);
+const passkeyReturn = z.string().max(200).regex(/^flowplan:\/\/passkey\?state=([A-Za-z0-9_-]{16,128})$/);
+export const isAppPasskeyReturn = (value: Parameters<typeof passkeyReturn.safeParse>[0]): value is string => passkeyReturn.safeParse(value).success;
 
 export type AppPasskeyStatus = "added" | "cancelled" | "failed";
 export function appPasskeyCallback(returnTo: string, status: AppPasskeyStatus) {
@@ -31,7 +33,8 @@ export function appPasskeyCallback(returnTo: string, status: AppPasskeyStatus) {
 }
 
 // The shape of the tokens issueToken makes (32 random bytes, base64url).
-export const isAppPasskeyToken = (value: unknown): value is string => typeof value === "string" && /^[A-Za-z0-9_-]{43}$/.test(value);
+const passkeyToken = z.string().regex(/^[A-Za-z0-9_-]{43}$/);
+export const isAppPasskeyToken = (value: Parameters<typeof passkeyToken.safeParse>[0]): value is string => passkeyToken.safeParse(value).success;
 
 // The path the link points to (the app accepts only this one of its instance).
 export const APP_PASSKEY_PATH = "/passkey-add";
@@ -49,48 +52,61 @@ export function passkeyName(agent: string, touchPoints = 0) {
 // What "Passkey hinzufügen" does in the app: "sheet" – the app opens the
 // sign-in sheet (FlowplanApp.addPasskey, newer apps); otherwise the way of
 // older apps (modules/ui/native-app.ts appPasskeysInBrowser).
-export const appAddsPasskey = (app: { addPasskey?: unknown } | undefined) => typeof app?.addPasskey === "function";
+const addPasskey = z.function();
+export const appAddsPasskey = (app: { addPasskey?: unknown } | undefined) => addPasskey.safeParse(app?.addPasskey).success;
 
 // The app's answer (the event "flowplan:passkey"), checked.
-export function appPasskeyAnswer(detail: unknown): AppPasskeyStatus | null {
-  const status = detail && typeof detail === "object" ? (detail as { status?: unknown }).status : undefined;
+type PasskeyEvent = Event & { detail?: unknown };
+function hasPasskeyFields(detail: PasskeyEvent["detail"]): detail is { status?: unknown } {
+  return z.util.isObject(detail) || Array.isArray(detail);
+}
+
+export function appPasskeyAnswer(detail: PasskeyEvent["detail"]): AppPasskeyStatus | null {
+  const status = hasPasskeyFields(detail) ? detail.status : undefined;
   return status === "added" || status === "cancelled" || status === "failed" ? status : null;
 }
 
 // How long the page waits for the app's answer: the link's five minutes and
 // a little more (an app that never answers frees the button again).
 export const APP_PASSKEY_WAIT_MS = 6 * 60_000;
+type PasskeyTimers<Timer> = { set: (run: () => void, ms: number) => Timer; clear: (timer: Timer) => void };
+const passkeyTimers: PasskeyTimers<ReturnType<typeof setTimeout>> = {
+  set: (run, ms) => setTimeout(run, ms),
+  clear: (timer) => clearTimeout(timer),
+};
+
 // Starts the app's sheet and waits for its answer (null: none came).
 export function waitForAppPasskey(
   target: Pick<Window, "addEventListener" | "removeEventListener">,
   start: () => void,
   ms = APP_PASSKEY_WAIT_MS,
-  timers: { set: (run: () => void, ms: number) => unknown; clear: (timer: unknown) => void } = {
-    set: (run, ms) => setTimeout(run, ms),
-    clear: (timer) => clearTimeout(timer as ReturnType<typeof setTimeout>),
-  },
+  timers?: PasskeyTimers<unknown>,
 ): Promise<AppPasskeyStatus | null> {
-  return new Promise((resolve, reject) => {
-    let timer: unknown = null;
-    const finish = (status: AppPasskeyStatus | null) => {
-      target.removeEventListener("flowplan:passkey", answer);
-      if (timer !== null) timers.clear(timer);
-      resolve(status);
-    };
-    const answer = (event: Event) => {
-      const status = appPasskeyAnswer((event as CustomEvent).detail);
-      if (status) finish(status);
-    };
-    target.addEventListener("flowplan:passkey", answer);
-    timer = timers.set(() => finish(null), ms);
-    try {
-      start();
-    } catch (e) {
-      target.removeEventListener("flowplan:passkey", answer);
-      timers.clear(timer);
-      reject(e);
-    }
-  });
+  return timers === undefined ? wait(passkeyTimers) : wait(timers);
+
+  function wait<Handle>(clock: PasskeyTimers<Handle>): Promise<AppPasskeyStatus | null> {
+    return new Promise((resolve, reject) => {
+      let timer: Handle | null = null;
+      const finish = (status: AppPasskeyStatus | null) => {
+        target.removeEventListener("flowplan:passkey", answer);
+        if (timer !== null) clock.clear(timer);
+        resolve(status);
+      };
+      const answer = (event: PasskeyEvent) => {
+        const status = appPasskeyAnswer(event.detail);
+        if (status) finish(status);
+      };
+      target.addEventListener("flowplan:passkey", answer);
+      timer = clock.set(() => finish(null), ms);
+      try {
+        start();
+      } catch (e) {
+        target.removeEventListener("flowplan:passkey", answer);
+        clock.clear(timer);
+        reject(e);
+      }
+    });
+  }
 }
 
 // The desktop app (FlowplanDesktop.addPasskeyInBrowser) opens the link in

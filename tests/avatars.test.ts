@@ -5,6 +5,8 @@ import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Identity } from "../modules/shared/types";
+import { hasStatus } from "./helpers/rejection";
+import { tcpAddress } from "./helpers/tcp-address";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-avatars-"));
 // The picture server of this test runs on 127.0.0.1 (see the last test for
@@ -19,27 +21,30 @@ const png = Buffer.from(
     "1f15c4890000000d49444154789c6360000002000154a24f5d0000000049454e44ae426082",
   "hex",
 );
-const bodies: Record<string, { type: string; body: Buffer }> = {
-  "/me.png": { type: "image/png", body: png },
-  "/evil.svg": { type: "image/png", body: Buffer.from("<svg onload=alert(1)>") },
-  "/huge.png": { type: "image/png", body: Buffer.concat([png, Buffer.alloc(3 * 1024 * 1024)]) },
-};
+const bodies = new Map([
+  ["/me.png", { type: "image/png", body: png }],
+  ["/evil.svg", { type: "image/png", body: Buffer.from("<svg onload=alert(1)>") }],
+  ["/huge.png", { type: "image/png", body: Buffer.concat([png, Buffer.alloc(3 * 1024 * 1024)]) }],
+]);
 const server = createServer((req, res) => {
-  const hit = bodies[req.url || ""];
-  if (!hit) return void res.writeHead(404).end();
+  const hit = bodies.get(req.url || "");
+  if (!hit) {
+    res.writeHead(404).end();
+    return;
+  }
   res.writeHead(200, { "Content-Type": hit.type }).end(hit.body);
 });
 await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
-const base = `http://127.0.0.1:${(server.address() as { port: number }).port}`;
+const base = `http://127.0.0.1:${tcpAddress(server.address()).port}`;
 // Not closed in an after() hook: node:test may run a top-level hook while
 // the file still awaits between tests, and later tests would find the
 // server gone. unref() lets the process end without it.
 server.unref();
 
-async function person(name: string) {
+async function person(name: string): Promise<Identity> {
   const uid = id();
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${uid}@example.test`);
-  return { id: uid, name, email: "", disabled: 0, created_at: "", groups: [], isAdmin: false } as Identity;
+  return { id: uid, name, email: "", disabled: 0, created_at: "", groups: [], isAdmin: false };
 }
 const ana = await person("Ana"),
   ben = await person("Ben"),
@@ -80,7 +85,7 @@ test("pictures from internal addresses are refused without the local test switch
     res.writeHead(200, { "Content-Type": "image/png" }).end(png);
   });
   await new Promise<void>((done) => probe.listen(0, "127.0.0.1", done));
-  const port = (probe.address() as { port: number }).port;
+  const port = tcpAddress(probe.address()).port;
   delete process.env.OIDC_ALLOW_LOCAL_HTTP;
   try {
     await syncAvatar(ana.id, `http://127.0.0.1:${port}/me.png`);
@@ -102,8 +107,8 @@ await run("INSERT INTO local_accounts(user_id,email,password_hash,created_at) VA
 await run("INSERT INTO members VALUES(?,?,?)", wid, local.id, "editor");
 const versionOf = async (uid: string) => (await one<{ avatar: string | null }>("SELECT avatar FROM users WHERE id=?", uid))?.avatar ?? null;
 const upload = (data: Uint8Array | string, type = "image/png") =>
-  new Request("https://flowplan.example.test/api/avatars", { method: "POST", body: typeof data === "string" ? data : new Uint8Array(data), headers: { "content-type": type } });
-const status = (code: number) => (e: unknown) => (e as { status?: number }).status === code;
+  new Request("https://flowplan.example.test/api/avatars", { method: "POST", body: data instanceof Uint8Array ? new Uint8Array(data) : data, headers: { "content-type": type } });
+const status = (code: number) => (e: Error) => hasStatus(e, code);
 
 test("a local account uploads its own picture; the type comes from the bytes, the version changes", async () => {
   // Sent as text/plain: the declared type does not matter.
@@ -129,7 +134,8 @@ test("not an image, an SVG or an empty body: 400; above 2 MB: 413; the picture s
   // Also without Content-Length (chunked): stopped while it is read.
   const chunks = [png, Buffer.alloc(AVATAR_MAX_BYTES)];
   const stream = new ReadableStream<Uint8Array>({ pull: (c) => (chunks.length ? c.enqueue(new Uint8Array(chunks.shift()!)) : c.close()) });
-  const chunked = new Request("https://flowplan.example.test/api/avatars", { method: "POST", body: stream, duplex: "half" } as RequestInit);
+  const init = { method: "POST", body: stream, duplex: "half" } satisfies RequestInit & { duplex: "half" };
+  const chunked = new Request("https://flowplan.example.test/api/avatars", init);
   await assert.rejects(uploadAvatar(local, chunked), status(413));
   assert.equal(await versionOf(local.id), before);
 });

@@ -1,5 +1,6 @@
 import { boardInsert } from "./whiteboard-ui";
 import { test, expect, type Page } from "@playwright/test";
+import { createdResult } from "../helpers/created-result";
 
 // "Relationen als Diagramm" (#1073, #1075, #1076): a family database with
 // Eltern ⇄ Kinder and Partner; the board gets the records as live cards
@@ -10,7 +11,7 @@ const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
 async function setup(page: Page) {
   await page.request.post("/api/auth/demo", { headers: { origin } });
   const boot = await (await page.request.get("/api/bootstrap")).json();
-  const command = async (data: Record<string, unknown>) => {
+  const command = async <Input extends { action: string }>(data: Input) => {
     const r = await page.request.post("/api/command", { headers: { origin }, data });
     expect(r.ok(), await r.text()).toBe(true);
     return r.json();
@@ -19,7 +20,7 @@ async function setup(page: Page) {
   const space = boot.spaces[0].id;
   // page.create answers with the id only; the title is the one sent.
   const title = `Familie ${Date.now()}`;
-  const people = { ...((await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: space, title, kind: "database" })) as { id: string }), title };
+  const people = { ...createdResult(await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: space, title, kind: "database" })), title };
   const database = async () => (await (await page.request.get(`/api/pages/${people.id}`)).json()).database;
   let d = await database();
   await command({
@@ -35,7 +36,7 @@ async function setup(page: Page) {
   });
   d = await database();
   await command({ action: "database.update", pageId: people.id, version: d.version, views: d.views, fields: d.fields, relation: { fieldId: "parents", enabled: true, name: "Kinder", targetVersion: d.version } });
-  const row = async (cells: Record<string, unknown>) => (await command({ action: "row.create", pageId: people.id, cells })).id as string;
+  const row = async (cells: Record<string, unknown>) => createdResult(await command({ action: "row.create", pageId: people.id, cells })).id;
   const oma = await row({ title: "Oma" });
   const opa = await row({ title: "Opa", partner: [oma] });
   const anna = await row({ title: "Anna", parents: [oma, opa] });

@@ -25,6 +25,31 @@ file there is a violation of its own (see §5).
 rewrites their imports. Both belong to the `sync-upstream` skill, with the
 other mapping data and tools of §6.
 
+### Shared React hooks
+
+Before adding an effect, derive values during render, use a query for server data,
+handle user actions in events, attach DOM behavior with a callback ref, or read
+an external store with `useSyncExternalStore`.
+
+For external work, import the named hook from the file under `@/modules/ui/ui/`.
+
+- `browser-effects` — `useEventListener`, `useWindowListener` and `useDocumentListener`
+  keep the latest handler and unsubscribe on target, event or option changes and unmount.
+  `useInterval` and `useTimeout` restart when the delay changes. A new callback alone
+  keeps the timer running. Pass `null` to stop it. `useDebouncedValue` returns the initial
+  value immediately, then waits again after each value or delay change (see `modules/workflows/ui/runs.tsx`).
+- `use-media-query` — `useMediaQuery(query)` starts false until subscription. Pass `"immediate"`
+  as the second argument to read on the first client render. Both modes start false on the
+  server and during hydration. A null query disables the listener and returns false.
+- `observer-effects` — On a stable node, `useResizeMeasure` measures immediately and on resize.
+  `useNearOnce` stops at the first intersection and stays true (see `modules/ui/ui/pdf-loader.tsx`).
+- `use-live-ref` — `useLiveRef` holds the latest committed value and clears to `null` on unmount.
+- `use-abortable-task` — Stabilize the task with `useCallback` and pass its signal to the request.
+  `useAbortableTask` cancels pending starts and aborts on unmount or before restarting when
+  task identity, delay or reload changes (see `modules/files/ui/media-picker.tsx`).
+- `effects` — Return real cleanup from `useSubscription`. Reserve `useLayoutSync` for work
+  before paint. Write dependency arrays inline and avoid raw effects or new aliases.
+
 ## 2. Layers
 
 Low → high. A module may import any lower layer, and a peer in its own

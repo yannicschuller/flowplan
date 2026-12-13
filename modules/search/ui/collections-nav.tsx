@@ -90,7 +90,7 @@ export function CollectionsNav({
           title={c.query}
           onClick={() => onOpen(c.id)}
         >
-          <span className="collection-nav-icon inline-flex w-[var(--sidebar-list-icon-size)] h-[var(--sidebar-list-icon-size)] text-[var(--sidebar-list-icon)] [font-size:var(--sidebar-list-icon-size)] [line-height:1] items-center justify-center flex-[none]" aria-hidden>
+          <span className="collection-nav-icon inline-flex w-(--sidebar-list-icon-size) h-(--sidebar-list-icon-size) text-(--sidebar-list-icon) [font-size:var(--sidebar-list-icon-size)] [line-height:1] items-center justify-center flex-none" aria-hidden>
             {c.icon || <FunnelSimple size="100%" />}
           </span>
           <span>{c.name}</span>

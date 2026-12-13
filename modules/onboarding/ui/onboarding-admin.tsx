@@ -20,14 +20,14 @@ export function AdminSetup({ onOpenSection }: { onOpenSection: (hash: string) =>
   });
   const error = summary.error?.message;
   const items = summary.data && adminSetupStatus(summary.data);
-  const title: Record<SetupItem["id"], string> = {
+  const title = {
     https: t("Adresse und HTTPS (APP_URL)", "Address and HTTPS (APP_URL)"),
     mail: t("E-Mail-Versand", "E-mail delivery"),
     backup: t("Sicherung", "Backup"),
     signin: t("Anmeldung (SSO)", "Sign-in (SSO)"),
     ai: t("KI-Anbieter", "AI provider"),
-  };
-  const reason: Record<SetupItem["reason"], string> = {
+  } satisfies Record<SetupItem["id"], string>;
+  const reason = {
     ok: t("Eingerichtet.", "Set up."),
     "https-plain": t(
       "APP_URL ist http auf einem anderen Rechner: Passwörter gehen unverschlüsselt durchs Netz, Passkeys, Apps und Offline gehen nicht. HTTPS über einen Reverse Proxy einrichten.",
@@ -50,8 +50,8 @@ export function AdminSetup({ onOpenSection }: { onOpenSection: (hash: string) =>
     "signin-ldap-error": t("Der LDAP-Abgleich ist fehlgeschlagen.", "The LDAP sync failed."),
     "ai-off": t("Aus. Optional: ein Anbieter wie Ollama oder OpenAI für Schreibhilfe, Fragen und Zusammenfassungen.", "Off. Optional: a provider such as Ollama or OpenAI for writing help, questions and summaries."),
     "ai-no-provider": t("Eingeschaltet, aber kein Anbieter gewählt.", "Switched on, but no provider chosen."),
-  };
-  const lightLabel: Record<Light, string> = { green: t("Grün", "Green"), yellow: t("Gelb", "Yellow"), red: t("Rot", "Red") };
+  } satisfies Record<SetupItem["reason"], string>;
+  const lightLabel = { green: t("Grün", "Green"), yellow: t("Gelb", "Yellow"), red: t("Rot", "Red") } satisfies Record<Light, string>;
   if (error) return <p role="alert" className="error">{error}</p>;
   if (!items) return <p className="muted" role="status">{t("Status wird geladen …", "Loading status …")}</p>;
   return (

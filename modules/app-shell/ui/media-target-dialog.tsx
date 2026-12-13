@@ -75,7 +75,7 @@ export function MediaTargetDialog({
         action: mode === "record" ? "media.toRecord" : "media.toPage",
         fileId: file.id,
         pageId: targetId,
-        ...(mode === "record" ? fileField : {}),
+        ...(mode === "record" && fileField),
       });
       const title = pages.find((p) => p.id === targetId)?.title || untitled;
       onDone(
@@ -108,7 +108,7 @@ export function MediaTargetDialog({
         </>
       }
     >
-      <div className="media-target [display:grid] gap-fixed-10 min-w-[0]">
+      <div className="media-target display-grid gap-fixed-10 min-w-[0]">
         <p className="muted">
           {mode === "record"
             ? t(

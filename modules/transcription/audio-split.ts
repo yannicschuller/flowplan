@@ -19,7 +19,7 @@
 // position, WAV from the data size, M4A from the movie header (mvhd), MP3
 // from the first frame's bit rate (constant bit rate assumed); null when
 // unknown. No server imports.
-import { webmInfo } from "./webm";
+import { audioBlobPart, webmInfo } from "./webm";
 
 export type AudioFormat = "webm" | "ogg" | "wav" | "mp4" | "mp3" | "other";
 export type AudioPart = { blob: Blob; start: number };
@@ -103,7 +103,7 @@ function wavPart(header: Uint8Array, data: Uint8Array) {
   view.setUint32(4, header.length + 8 + data.length - 8, true);
   head.set([0x64, 0x61, 0x74, 0x61], header.length);
   view.setUint32(header.length + 4, data.length, true);
-  return new Blob([head, data] as BlobPart[], { type: "audio/wav" });
+  return new Blob([head, audioBlobPart(data)], { type: "audio/wav" });
 }
 
 // ---- MP4 / MP3 ----
@@ -164,14 +164,14 @@ export function audioDuration(bytes: Uint8Array, type = ""): number | null {
 // second than its format allows (MP3 at most 320 kbit/s, Opus and Vorbis
 // about 510 kbit/s; M4A may carry lossless ALAC, WAV up to 192 kHz, 32 bit,
 // stereo). A header that claims less time than the bytes need is no length.
-const MAX_BYTES_PER_SECOND: Record<AudioFormat, number> = {
+const MAX_BYTES_PER_SECOND = {
   webm: 200_000,
   ogg: 200_000,
   wav: 1_536_000,
   mp4: 400_000,
   mp3: 40_000,
   other: 0,
-};
+} satisfies Record<AudioFormat, number>;
 export function plausibleAudioDuration(bytes: Uint8Array, type = ""): number | null {
   const duration = audioDuration(bytes, type);
   if (duration === null) return null;
@@ -188,7 +188,7 @@ export class AudioSplitError extends Error {}
 // Parts of at most `maxBytes` each (one part when the recording fits).
 // Throws AudioSplitError when it cannot be split safely.
 export function splitAudio(bytes: Uint8Array, type: string, maxBytes: number): AudioPart[] {
-  if (bytes.length <= maxBytes) return [{ blob: new Blob([bytes] as BlobPart[], { type }), start: 0 }];
+  if (bytes.length <= maxBytes) return [{ blob: new Blob([audioBlobPart(bytes)], { type }), start: 0 }];
   const format = audioFormat(bytes, type);
   const tooBig = () => new AudioSplitError("a single unit is larger than the upload limit");
   if (format === "webm") {
@@ -204,7 +204,7 @@ export function splitAudio(bytes: Uint8Array, type: string, maxBytes: number): A
       if (head.header.length + endOf(from) - clusters[from].offset > maxBytes) throw tooBig();
       while (to + 1 < clusters.length && head.header.length + endOf(to + 1) - clusters[from].offset <= maxBytes) to++;
       const body = bytes.subarray(clusters[from].offset, endOf(to));
-      parts.push({ blob: new Blob([head.header, body] as BlobPart[], { type: "audio/webm" }), start: clusters[from].time * head.tick });
+      parts.push({ blob: new Blob([audioBlobPart(head.header), audioBlobPart(body)], { type: "audio/webm" }), start: clusters[from].time * head.tick });
       from = to + 1;
     }
     return parts;
@@ -230,8 +230,8 @@ export function splitAudio(bytes: Uint8Array, type: string, maxBytes: number): A
       if (to + 1 < pages.length && pages[to + 1].continued) throw new AudioSplitError("a packet spans more than the upload limit");
       const body = bytes.subarray(pages[from].offset, pages[to].offset + pages[to].length);
       // The part starts where the page before it ended.
-      const before = [...pages.slice(headers, from)].reverse().find((p) => p.granule > 0);
-      parts.push({ blob: new Blob([header, body] as BlobPart[], { type: type || "audio/ogg" }), start: before ? time(before.granule) : 0 });
+      const before = pages.slice(headers, from).reverse().find((p) => p.granule > 0);
+      parts.push({ blob: new Blob([audioBlobPart(header), audioBlobPart(body)], { type: type || "audio/ogg" }), start: before ? time(before.granule) : 0 });
       from = to + 1;
     }
     return parts;

@@ -1,4 +1,5 @@
 "use client";
+import { journalError } from "./journal-error";
 import { displayDate } from "@/modules/shared/display-date";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { isAutoDayTitle } from "@/modules/journal/journal-title";
@@ -6,7 +7,10 @@ import { todayRollFailure } from "@/modules/journal/journal-offline";
 import { moodFaces } from "../journal-trackers";
 import { monthGrid, shiftDate, weekdayOrder } from "@/modules/shared/journal-nav";
 import { LOCALE_TAG, WEEK_START, tr } from "@/modules/i18n/locale-tag";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { isCellNumber } from "@/modules/database-model/empty-value";
+import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
+import { useLiveRef } from "@/modules/ui/ui/use-live-ref";
+import { useCallback, useMemo, useRef, useState } from "react";
 import {
   ArrowRight,
   CalendarBlank,
@@ -26,7 +30,8 @@ import {
   JournalSettingsDialog,
   type JournalSettings,
 } from "./journal-parts";
-import { deviceOffline, isTransient } from "@/modules/ui/ui/ui";
+import { announceLock } from "@/modules/page-locks/unlock-signal";
+import { api, deviceOffline, isTransient } from "@/modules/ui/ui/ui";
 
 export type JournalDay = {
   id: string;
@@ -130,22 +135,9 @@ function level(words: number) {
   return 4;
 }
 
-export function JournalView({
-  pageId,
-  workspaceId,
-  spaceId,
-  days,
-  settings,
-  editable,
-  onOpen,
-  onCreateDay,
-  onRoll,
-  onToday,
-  onChanged,
-  onError,
-  revealDays,
-  onRevealed,
-}: {
+type RollResult = Partial<Awaited<ReturnType<typeof import("../journal").rollJournal>>>;
+
+type JournalViewProps = {
   pageId: string;
   // The journal's workspace and space: saved templates for the day (#316).
   workspaceId?: string;
@@ -160,18 +152,40 @@ export function JournalView({
   // A past day without an entry, from the calendar (#743); as the day
   // page's month picker does (journal.roll with that day).
   onCreateDay?: (date: string) => void;
-  onRoll: (pageId: string, date: string, recreate?: boolean) => Promise<unknown>;
+  onRoll: (pageId: string, date: string, recreate?: boolean) => Promise<RollResult | null>;
   // Today's entry when the day could not be asked for (offline, #333): the
   // stored page or the entry written on this device.
   onToday?: () => void;
-  onChanged: () => Promise<unknown> | void;
+  onChanged: () => Promise<void> | void;
   onError: (message: string) => void;
-}) {
+};
+
+export function JournalView(props: JournalViewProps) {
+  return <JournalPage key={props.pageId} {...props} />;
+}
+
+function JournalPage({
+  pageId,
+  workspaceId,
+  spaceId,
+  days,
+  settings,
+  editable,
+  onOpen,
+  onCreateDay,
+  onRoll,
+  onToday,
+  onChanged,
+  onError,
+  revealDays,
+  onRevealed,
+}: JournalViewProps) {
   const t = useT();
   const today = localDay();
   const current = days.find((d) => d.journal_date === today);
   // Opening the journal makes sure today's page exists.
-  const rolled = useRef("");
+  const roll = useLiveRef(async () => onRoll(pageId, today));
+  const rolled = useRef<{ key: string; request: ReturnType<typeof onRoll> } | null>(null);
   // Today's page was deleted: say so instead of waiting for it.
   const [trashed, setTrashed] = useState<string | null>(null);
   // "Beim ersten Schreiben": today is a draft until somebody writes.
@@ -185,45 +199,37 @@ export function JournalView({
   const [unrolled, setUnrolled] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const failures = useRef(0);
-  // Stops the pending retry (its timer and "online" listener).
-  const stopRetry = useRef<(() => void) | null>(null);
-  useEffect(() => () => stopRetry.current?.(), []);
-  useEffect(() => {
-    if (!editable || current || rolled.current === `${pageId}:${today}:${attempt}`)
-      return;
-    rolled.current = `${pageId}:${today}:${attempt}`;
-    void onRoll(pageId, today).then(
-      (result) => {
-        const r = result as { trashed?: boolean; dayId?: string; draft?: boolean } | null;
-        failures.current = 0;
-        setUnrolled(false);
-        setTrashed(r?.trashed && r.dayId ? r.dayId : null);
-        setDraft(r?.draft && r.dayId ? r.dayId : null);
-      },
-      (error) => {
-        const failure = todayRollFailure(deviceOffline(), isTransient(error), ++failures.current);
-        setUnrolled(failure.offline);
-        if (!failure.offline) {
-          onError((error as Error)?.message || String(error));
-          return;
-        }
-        stopRetry.current?.();
-        let timer: number | undefined;
-        const stop = () => {
-          window.removeEventListener("online", again);
-          if (timer !== undefined) window.clearTimeout(timer);
-          if (stopRetry.current === stop) stopRetry.current = null;
-        };
-        const again = () => {
-          stop();
-          setAttempt((n) => n + 1);
-        };
-        window.addEventListener("online", again);
-        if (failure.retryIn !== null) timer = window.setTimeout(again, failure.retryIn);
-        stopRetry.current = stop;
-      },
-    );
-  }, [editable, current, pageId, today, onRoll, onError, attempt]);
+  const loadToday = useCallback(async (signal: AbortSignal, attempt: number) => {
+    if (!editable || current || !roll.current) return;
+    const key = `${today}:${attempt}`;
+    if (rolled.current?.key !== key) rolled.current = { key, request: roll.current() };
+    try {
+      const result = await rolled.current.request;
+      if (signal.aborted) return;
+      failures.current = 0;
+      setUnrolled(false);
+      setTrashed(result?.trashed && result.dayId ? result.dayId : null);
+      setDraft(result?.draft && result.dayId ? result.dayId : null);
+    } catch (error) {
+      if (signal.aborted) return;
+      const failure = todayRollFailure(deviceOffline(), isTransient(error), ++failures.current);
+      setUnrolled(failure.offline);
+      if (!failure.offline) throw error instanceof Error ? error : new Error();
+      let timer: number | undefined;
+      const stop = () => {
+        window.removeEventListener("online", again);
+        if (timer !== undefined) window.clearTimeout(timer);
+      };
+      const again = () => {
+        stop();
+        setAttempt((n) => n + 1);
+      };
+      signal.addEventListener("abort", stop, { once: true });
+      window.addEventListener("online", again);
+      if (failure.retryIn !== null) timer = window.setTimeout(again, failure.retryIn);
+    }
+  }, [editable, current, today, roll]);
+  useAbortableTask(loadToday, { reload: attempt, onError: (error) => onError(journalError(error)) });
   const todayId = current?.id || (!trashed && draft) || null;
   const offlineToday = !todayId && unrolled && !!onToday;
   const [layout, setLayout] = useState<"list" | "calendar">(() => {
@@ -237,14 +243,15 @@ export function JournalView({
     setLayout(next);
     try {
       localStorage.setItem("flowplan:journal-layout", next);
-    } catch {}
+    } catch {
+      // When storage is blocked or full, the open journal still uses the selected layout.
+    }
   };
   const [review, setReview] = useState(false);
-  const daysRef = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (!revealDays) return;
-    daysRef.current?.scrollIntoView({ block: "start" });
-    daysRef.current?.focus({ preventScroll: true });
+  const reveal = useCallback((node: HTMLDivElement | null) => {
+    if (!node || !revealDays) return;
+    node.scrollIntoView({ block: "start" });
+    node.focus({ preventScroll: true });
     onRevealed?.();
   }, [revealDays, onRevealed]);
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -291,7 +298,7 @@ export function JournalView({
             <SquaresFour size={16} /> {t("Kalender", "Calendar")}
           </button>
         </div>
-        <span className="journal-toolbar-gap flex-[1]" />
+        <span className="journal-toolbar-gap flex-1" />
         <button type="button" className="button" onClick={() => setReview(true)}>
           <ClockCounterClockwise size={16} /> {t("Rückblick", "Review")}
         </button>
@@ -302,12 +309,14 @@ export function JournalView({
             aria-label={t("Journal jetzt sperren", "Lock journal now")}
             title={t("Journal jetzt sperren", "Lock journal now")}
             onClick={async () => {
-              const { api } = await import("@/modules/ui/ui/ui");
-              await api("/api/command", { action: "journal.relock", pageId });
-              // The other tabs of this browser show the lock screen too.
-              const { announceLock } = await import("@/modules/page-locks/unlock-signal");
-              announceLock(`journal:${pageId}`);
-              await onChanged();
+              try {
+                await api("/api/command", { action: "journal.relock", pageId });
+                // The other tabs of this browser show the lock screen too.
+                announceLock(`journal:${pageId}`);
+                await onChanged();
+              } catch (cause) {
+                onError(journalError(cause));
+              }
             }}
           >
             <Lock size={18} />
@@ -327,17 +336,17 @@ export function JournalView({
       </div>
       <button
         type="button"
-        className={`journal-today [display:grid] items-center w-full text-left${(!current && todayId) || offlineToday ? " draft" : ""}`}
+        className={`journal-today display-grid items-center w-full text-left${(!current && todayId) || offlineToday ? " draft" : ""}`}
         disabled={!todayId && !offlineToday}
         // Not written yet: the way "Heute" everywhere goes (onToday) – a
         // draft online, the entry on this device offline.
         onClick={() => (current ? onOpen(current.id) : onToday ? onToday() : todayId && onOpen(todayId))}
       >
-        <span className="journal-today-date [display:grid] place-items-center w-fixed-58 h-fixed-62 [background:var(--bg)] overflow-hidden [font-variant-numeric:tabular-nums]" aria-hidden="true">
+        <span className="journal-today-date display-grid place-items-center w-fixed-58 h-fixed-62 [background:var(--bg)] overflow-hidden [font-variant-numeric:tabular-nums]" aria-hidden="true">
           <small>{shortMonth.format(utc(today))}</small>
           <strong>{Number(today.slice(8))}</strong>
         </span>
-        <span className="journal-today-text [display:grid] gap-fixed-2 min-w-[0]">
+        <span className="journal-today-text display-grid gap-fixed-2 min-w-[0]">
           <small>{t("Heute", "Today")}</small>
           <strong>{weekday.format(utc(today))}</strong>
           <span>
@@ -374,7 +383,7 @@ export function JournalView({
                 await onRoll(pageId, today, true);
                 setTrashed(null);
               } catch (e) {
-                onError((e as Error).message);
+                onError(journalError(e));
               } finally {
                 setBusy(false);
               }
@@ -389,12 +398,11 @@ export function JournalView({
             onClick={async () => {
               setBusy(true);
               try {
-                const { api } = await import("@/modules/ui/ui/ui");
                 await api("/api/command", { action: "page.restore", pageId: trashed });
                 setTrashed(null);
                 await onChanged();
               } catch (e) {
-                onError((e as Error).message);
+                onError(journalError(e));
               } finally {
                 setBusy(false);
               }
@@ -405,21 +413,21 @@ export function JournalView({
         </div>
       )}
       {days.length > 0 && (
-        <section className="journal-stats [display:grid] gap-fixed-10" aria-label={t("Schreibstatistik", "Writing statistics")}>
-          <div className="journal-stat [display:grid] grid-cols-[auto_1fr] items-baseline gap-x-fixed-6 p-[theme(--spacing-fixed-10)_theme(--spacing-fixed-12)] [font-variant-numeric:tabular-nums]">
+        <section className="journal-stats display-grid gap-fixed-10" aria-label={t("Schreibstatistik", "Writing statistics")}>
+          <div className="journal-stat display-grid grid-cols-[auto_1fr] items-baseline gap-x-fixed-6 p-[theme(--spacing-fixed-10)_theme(--spacing-fixed-12)] [font-variant-numeric:tabular-nums]">
             <Fire size={18} weight={streak ? "fill" : "regular"} className={streak ? "hot" : ""} />
             <strong>{streak}</strong>
             <span>{streak === 1 ? t("Tag in Folge", "day in a row") : t("Tage in Folge", "days in a row")}</span>
           </div>
-          <div className="journal-stat [display:grid] grid-cols-[auto_1fr] items-baseline gap-x-fixed-6 p-[theme(--spacing-fixed-10)_theme(--spacing-fixed-12)] [font-variant-numeric:tabular-nums]">
+          <div className="journal-stat display-grid grid-cols-[auto_1fr] items-baseline gap-x-fixed-6 p-[theme(--spacing-fixed-10)_theme(--spacing-fixed-12)] [font-variant-numeric:tabular-nums]">
             <strong>{best}</strong>
             <span>{t("längste Serie", "longest streak")}</span>
           </div>
-          <div className="journal-stat [display:grid] grid-cols-[auto_1fr] items-baseline gap-x-fixed-6 p-[theme(--spacing-fixed-10)_theme(--spacing-fixed-12)] [font-variant-numeric:tabular-nums]">
+          <div className="journal-stat display-grid grid-cols-[auto_1fr] items-baseline gap-x-fixed-6 p-[theme(--spacing-fixed-10)_theme(--spacing-fixed-12)] [font-variant-numeric:tabular-nums]">
             <strong>{written.length}</strong>
             <span>{written.length === 1 ? t("Eintrag", "entry") : t("Einträge", "entries")}</span>
           </div>
-          <div className="journal-stat [display:grid] grid-cols-[auto_1fr] items-baseline gap-x-fixed-6 p-[theme(--spacing-fixed-10)_theme(--spacing-fixed-12)] [font-variant-numeric:tabular-nums]">
+          <div className="journal-stat display-grid grid-cols-[auto_1fr] items-baseline gap-x-fixed-6 p-[theme(--spacing-fixed-10)_theme(--spacing-fixed-12)] [font-variant-numeric:tabular-nums]">
             <strong>{totalWords.toLocaleString(LOCALE_TAG)}</strong>
             <span>{t("Wörter", "words")}</span>
           </div>
@@ -430,9 +438,9 @@ export function JournalView({
       {memories.length > 0 && (
         <section className="journal-memories" aria-label={t("An diesem Tag", "On this day")}>
           <h2>{t("An diesem Tag", "On this day")}</h2>
-          <div className="journal-memory-list [display:grid] grid-cols-[repeat(auto-fill,_minmax(theme(--spacing-fixed-220),_1fr))] gap-fixed-10">
+          <div className="journal-memory-list display-grid grid-cols-[repeat(auto-fill,_minmax(theme(--spacing-fixed-220),_1fr))] gap-fixed-10">
             {memories.map(({ label, day }) => (
-              <button key={day.id} type="button" className="journal-memory [display:grid] grid-cols-[auto_1fr] gap-fixed-10 [align-items:start] p-fixed-10 text-left" onClick={() => onOpen(day.id)}>
+              <button key={day.id} type="button" className="journal-memory display-grid grid-cols-[auto_1fr] gap-fixed-10 [align-items:start] p-fixed-10 text-left" onClick={() => onOpen(day.id)}>
                 {day.image && (
                   <img src={day.image} alt="" loading="lazy" />
                 )}
@@ -449,7 +457,7 @@ export function JournalView({
 
       <TrackerTrends days={days} today={today} trackers={trackers} />
 
-      <div ref={daysRef} className="journal-days" tabIndex={-1} aria-label={t("Alle Tage", "All days")} role="region">
+      <div ref={reveal} className="journal-days" tabIndex={-1} aria-label={t("Alle Tage", "All days")} role="region">
       {layout === "calendar" ? (
         <JournalCalendar days={days} today={today} mood={mood?.id} onOpen={onOpen} onCreate={editable ? onCreateDay : undefined} />
       ) : past.length ? (
@@ -458,9 +466,8 @@ export function JournalView({
             <h2>{monthName.format(utc(`${key}-01`))}</h2>
             <ul>
               {list.map((day) => {
-                const face = mood && typeof day.values?.[mood.id] === "number"
-                  ? moodFaces[(day.values[mood.id] as number) - 1]
-                  : null;
+                const value = mood && day.values?.[mood.id];
+                const face = isCellNumber(value) ? moodFaces[value - 1] : null;
                 return (
                   <li key={day.id}>
                     <button type="button" onClick={() => onOpen(day.id)}>
@@ -554,7 +561,7 @@ function Heatmap({
     cells.push({ date, day: byDate.get(date) });
   }
   return (
-    <div className="journal-heatmap col-span-full [display:grid] grid-flow-col grid-rows-[repeat(7,_auto)] [grid-auto-columns:minmax(0,_1fr)] gap-fixed-3 p-[theme(--spacing-fixed-2)_0_theme(--spacing-fixed-4)]" role="group" aria-label={t("Einträge im letzten Jahr", "Entries in the last year")}>
+    <div className="journal-heatmap col-span-full display-grid grid-flow-col grid-rows-[repeat(7,_auto)] auto-cols-fr gap-fixed-3 p-[theme(--spacing-fixed-2)_0_theme(--spacing-fixed-4)]" role="group" aria-label={t("Einträge im letzten Jahr", "Entries in the last year")}>
       {cells.map(({ date, day }) =>
         day ? (
           <button
@@ -589,14 +596,14 @@ function TrackerTrends({
   const shown = trackers
     .map((tracker) => {
       const values = span.map((date) => byDate.get(date)?.values?.[tracker.id]);
-      const numbers = values.filter((v): v is number => typeof v === "number");
+      const numbers = values.filter(isCellNumber);
       const checks = values.filter((v) => v === true).length;
       return { tracker, values, numbers, checks };
     })
     .filter((t) => t.numbers.length || t.checks);
   if (!shown.length) return null;
   return (
-    <section className="journal-trends [display:grid] gap-fixed-8" aria-label={t("Tracker der letzten 30 Tage", "Trackers of the last 30 days")}>
+    <section className="journal-trends display-grid gap-fixed-8" aria-label={t("Tracker der letzten 30 Tage", "Trackers of the last 30 days")}>
       <h2>{t("Letzte 30 Tage", "Last 30 days")}</h2>
       {shown.map(({ tracker, values, numbers, checks }) => {
         const max =
@@ -605,8 +612,8 @@ function TrackerTrends({
           ? numbers.reduce((a, b) => a + b, 0) / numbers.length
           : 0;
         return (
-          <div className="journal-trend [display:grid] [align-items:end]" key={tracker.id}>
-            <span className="journal-trend-name [display:grid] [font-size:var(--text-md)] [font-weight:550]">
+          <div className="journal-trend display-grid [align-items:end]" key={tracker.id}>
+            <span className="journal-trend-name display-grid [font-size:var(--text-md)] [font-weight:550]">
               {tracker.name}
               <small>
                 {tracker.kind === "check"
@@ -616,14 +623,14 @@ function TrackerTrends({
                     : `Ø ${average.toLocaleString(LOCALE_TAG, { maximumFractionDigits: 1 })}${tracker.unit ? ` ${tracker.unit}` : ""}`}
               </small>
             </span>
-            <span className="journal-trend-bars [display:grid] grid-cols-[repeat(30,_1fr)] [align-items:end] gap-fixed-2 h-fixed-34" aria-hidden="true">
+            <span className="journal-trend-bars display-grid grid-cols-[repeat(30,_1fr)] [align-items:end] gap-fixed-2 h-fixed-34" aria-hidden="true">
               {values.map((value, i) => (
                 <i
                   key={span[i]}
                   title={`${longDate(utc(span[i]))}: ${value === undefined ? "–" : value === true ? t("ja", "yes") : value === false ? t("nein", "no") : value}`}
                   className={tracker.kind === "check" ? (value === true ? "yes" : "no") : value === undefined ? "none" : ""}
                   style={
-                    tracker.kind === "check" || typeof value !== "number"
+                    tracker.kind === "check" || !isCellNumber(value)
                       ? undefined
                       : { height: `${Math.max(8, (value / max) * 100)}%` }
                   }
@@ -671,7 +678,7 @@ function JournalCalendar({
           <CaretRight size={16} />
         </button>
       </header>
-      <div className="journal-calendar-grid [display:grid] grid-cols-[repeat(7,_minmax(0,_1fr))] gap-fixed-4">
+      <div className="journal-calendar-grid display-grid grid-cols-7 gap-fixed-4">
         {weekdays.map((d) => (
           <span key={d} className="journal-calendar-head [font-size:var(--text-sm)] text-muted-foreground text-center pb-fixed-2">{d}</span>
         ))}
@@ -682,7 +689,7 @@ function JournalCalendar({
           const content = (
             <>
               <b>{Number(date.slice(8))}</b>
-              {typeof value === "number" && <em>{moodFaces[value - 1]}</em>}
+              {isCellNumber(value) && <em>{moodFaces[value - 1]}</em>}
             </>
           );
           return day ? (

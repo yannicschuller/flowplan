@@ -29,7 +29,7 @@ export async function maintenanceNotice(now = Date.now()): Promise<MaintenanceNo
   const notice = await storedMaintenance();
   return notice && notice.end > now ? notice : null;
 }
-export async function saveMaintenance(actorId: string, input: unknown, now = Date.now()) {
+export async function saveMaintenance(actorId: string, input: Parameters<typeof maintenanceSchema.parse>[0], now = Date.now()) {
   const notice = maintenanceSchema.parse(input);
   if (notice) {
     if (notice.end <= notice.start) throw new HttpError(400, "Das Ende der Wartung muss nach dem Beginn liegen.");

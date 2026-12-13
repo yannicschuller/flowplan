@@ -6,12 +6,14 @@
 // decks the offline copy keeps and what works offline. Runs on SQLite and
 // PostgreSQL (test:db).
 import { test } from "node:test";
+import { z } from "zod";
 import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { randomUUID } from "node:crypto";
 import type { Identity } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-study5-"));
 const { id, run, one, all } = await import("../modules/platform/db");
@@ -40,11 +42,11 @@ const reader = await user("reader");
 const wid = await createWorkspace(owner.id, "Lernen 5"),
   boot = await bootstrap(owner, wid);
 await run("INSERT INTO members(workspace_id,user_id,role) VALUES(?,?,?)", wid, reader.id, "viewer");
-const act = async (body: Record<string, unknown>): Promise<any> => await command(owner, body);
+const act = async <Input extends { action: string }>(body: Input) => command(owner, body);
 const zone = "Europe/Berlin";
 
 async function deck(title: string) {
-  const pageId = (await act({ action: "page.create", workspaceId: wid, spaceId: boot.spaces[0].id, kind: "database", title })).id as string;
+  const pageId = createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: boot.spaces[0].id, kind: "database", title })).id;
   const db = await database(pageId);
   await act({
     action: "database.update",
@@ -63,11 +65,12 @@ async function deck(title: string) {
   await act({ action: "study.settings", pageId, settings: { version: 1, front: { field: "title" }, back: { field: "back" } } });
   return pageId;
 }
-const card = async (pageId: string, front: string, back: string, extra: Record<string, unknown> = {}) =>
-  (await act({ action: "row.create", pageId, cells: { title: front, back, ...extra } })).id as string;
-const rate = async (who: Identity, pageId: string, rowId: string, rating: number, more: Record<string, unknown> = {}) =>
-  (await command(who, { action: "study.review", pageId, rowId, sub: "", rating, id: randomUUID(), zone, ...more })) as any;
-const reviews = async (who: Identity, list: Record<string, unknown>[]) => (await command(who, { action: "study.reviews", reviews: list })) as any;
+const card = async (pageId: string, front: string, back: string, extra: { tags?: string[] } = {}) =>
+  createdResult(await act({ action: "row.create", pageId, cells: { title: front, back, ...extra } })).id;
+const rate = (who: Identity, pageId: string, rowId: string, rating: number, more: { reviewedAt?: number } = {}) =>
+  command(who, { action: "study.review", pageId, rowId, sub: "", rating, id: randomUUID(), zone, ...more });
+const batch = z.looseObject({ results: z.array(z.looseObject({ id: z.string(), status: z.string() })), decks: z.array(z.string()) });
+const reviews = (who: Identity, list: { id: string; pageId: string; rowId: string; sub: string; rating: number; reviewedAt: number; zone: string }[]) => command(who, { action: "study.reviews", reviews: list });
 
 // ---- The reminder ----
 
@@ -120,18 +123,18 @@ test("reminder worker: due cards, not studied today, push only, once per day", a
   // Inbox off by default: kept for push only – not in the inbox or its count.
   assert.equal(Number(sent?.push_only), 1);
   assert.equal(Number((await one<{ n: number }>("SELECT COUNT(*) n FROM notifications WHERE user_id=?", reader.id))!.n), before + 1);
-  assert.ok(!(await bootstrap(reader, wid)).notifications.some((n: any) => n.kind === "study"));
+  assert.ok(!(await bootstrap(reader, wid)).notifications.some((n) => n.kind === "study"));
   assert.equal((await mobileSummary(reader)).unread, 0);
   // Once per study day.
   assert.equal(await processStudyReminders(evening + 10 * 60_000), 0);
   // Push stays on with the inbox off (the kind does without it).
-  const prefs = (await command(reader, { action: "notification.prefs", kind: "study", inbox: false, push: true, email: false })) as any;
+  const prefs = z.object({ study: z.object({ inbox: z.boolean(), push: z.boolean() }) }).parse(await command(reader, { action: "notification.prefs", kind: "study", inbox: false, push: true, email: false }));
   assert.deepEqual({ inbox: prefs.study.inbox, push: prefs.study.push }, { inbox: false, push: true });
   // With the inbox on: an ordinary notification.
   await run("UPDATE study_prefs SET reminded_day=NULL WHERE user_id=? AND page_id=''", reader.id);
   await command(reader, { action: "notification.prefs", kind: "study", inbox: true, push: true });
   assert.equal(await processStudyReminders(evening), 1);
-  assert.ok((await bootstrap(reader, wid)).notifications.some((n: any) => n.kind === "study"));
+  assert.ok((await bootstrap(reader, wid)).notifications.some((n) => n.kind === "study"));
   // Every channel off: nothing is sent.
   await run("UPDATE study_prefs SET reminded_day=NULL WHERE user_id=? AND page_id=''", reader.id);
   await command(reader, { action: "notification.prefs", kind: "study", inbox: false, push: false, email: false });
@@ -185,9 +188,8 @@ test("app summary and widget: due cards across workspaces, within 2 KB", async (
   await run("INSERT INTO members(workspace_id,user_id,role) VALUES(?,?,?)", wid, learner.id, "viewer");
   // No decks of their own in a second workspace without any.
   const empty = await user("empty");
-  const lonely = await createWorkspace(empty.id, "Leer");
+  await createWorkspace(empty.id, "Leer");
   assert.equal((await mobileSummary(empty)).study, undefined);
-  void lonely;
   const pageId = await deck("App-Stapel");
   for (let i = 0; i < 3; i++) await card(pageId, `Wort ${i}`, `Word ${i}`);
   const summary = await mobileSummary(learner, null, zone);
@@ -198,17 +200,18 @@ test("app summary and widget: due cards across workspaces, within 2 KB", async (
   // Added after the kinds before it (later kinds follow it: modules/mobile/mobile-widget-schema.ts).
   assert.equal(W.widgetKinds.indexOf("study"), 13);
   const ctx = W.widgetContext(learner, undefined, zone);
-  const data = (await W.widgetData(ctx, "study", {})) as any;
+  const data = await W.widgetData(ctx, "study", {});
   assert.equal(data.url, "/#study");
   assert.equal(data.due, summary.study!.due);
-  assert.ok(data.decks.some((d: any) => d.pageId === pageId && d.due === 3 && d.url.includes(pageId)));
+  assert.ok(data.decks.some((d) => d.pageId === pageId && d.due === 3 && d.url.includes(pageId)));
   assert.ok(Buffer.byteLength(JSON.stringify(data)) <= W.MAX_WIDGET_BYTES);
-  const chosen = (await W.widgetData(ctx, "study", { pageIds: [pageId] })) as any;
-  assert.deepEqual(chosen.decks.map((d: any) => d.pageId), [pageId]);
+  const chosen = await W.widgetData(ctx, "study", { pageIds: [pageId] });
+  assert.deepEqual(chosen.decks.map((d) => d.pageId), [pageId]);
   assert.equal(chosen.due, 3);
   await assert.rejects(W.widgetData(ctx, "study", { pageIds: ["nope"] }));
-  const options = (await W.widgetOptions(learner, "study")) as any;
-  assert.ok(options.decks.some((d: any) => d.id === pageId));
+  const options = await W.widgetOptions(learner, "study");
+  assert.ok("decks" in options && options.decks);
+  assert.ok(options.decks.some((d) => d.id === pageId));
   // Rated: the streak counts and the summary follows.
   const [first] = await all<{ row_id: string }>("SELECT row_id FROM study_cards WHERE page_id=? ORDER BY position LIMIT 1", pageId);
   await rate(learner, pageId, first.row_id, 3);
@@ -223,28 +226,31 @@ test("offline deck: every card with content and state, sub-decks, limits of anot
   const a = await card(pageId, "rojo", "rot", { tags: ["A"] });
   await card(pageId, "azul", "blau", { tags: ["B"] });
   await rate(owner, pageId, a, 3);
-  const snapshot = (await studyOffline(owner, { pageId, zone })) as any;
+  const snapshot = await studyOffline(owner, { pageId, zone });
+  assert.equal(snapshot.configured, true);
   assert.equal(snapshot.offline, true);
   assert.equal(snapshot.userId, owner.id);
   assert.equal(snapshot.cards.length, 2);
-  assert.ok(snapshot.cards.every((c: any) => c.front.text && c.back.text));
-  assert.ok(snapshot.cards.find((c: any) => c.rowId === a).memory);
+  assert.ok(snapshot.cards.every((c) => "text" in c.front && c.front.text && "text" in c.back && c.back.text));
+  assert.ok(snapshot.cards.find((c) => c.rowId === a)?.memory);
   assert.deepEqual(snapshot.studiedRows, [a]);
   assert.equal(snapshot.done.new, 1);
   assert.deepEqual(snapshot.views.onlyA.rows, [a]);
   assert.equal(snapshot.views.study.rows, undefined);
   assert.deepEqual(snapshot.baseLimits, { new: 20, review: 200 });
   // The same answer as GET …/study?offline=1 for the reader: only their state.
-  const theirs = (await studyOffline(reader, { pageId, zone })) as any;
-  assert.ok(theirs.cards.every((c: any) => c.memory === null));
+  const theirs = await studyOffline(reader, { pageId, zone });
+  assert.equal(theirs.configured, true);
+  assert.ok(theirs.cards.every((c) => c.memory === null));
   // Built on the device: a waiting rating counts, the other card is next.
   const now = Date.now();
-  const b = snapshot.cards.find((c: any) => c.rowId !== a);
+  const b = snapshot.cards.find((c) => c.rowId !== a);
+  assert.ok(b);
   const pending = [{ id: randomUUID(), userId: owner.id, pageId, rowId: b.rowId, sub: "", rating: 3 as const, reviewedAt: now, zone, baseReps: 0 }];
   const local = localQueue(snapshot, pending, { now, zone, limit: 50 });
   assert.equal(local.done.new, 2);
   assert.equal(local.pending, 1);
-  assert.ok(local.cards.every((c: any) => c.memory));
+  assert.ok(local.cards.every((c) => c.memory));
   assert.equal(localQueue(snapshot, [], { now, zone, limit: 50, viewId: "onlyA" }).total, 1);
   // Another person's waiting ratings do not count.
   assert.equal(localQueue(snapshot, pending.map((p) => ({ ...p, userId: reader.id })), { now, zone, limit: 50 }).done.new, 1);
@@ -264,7 +270,7 @@ test("study.reviews: idempotent, the log wins, the clock, orphaned cards", async
   const late = { id: randomUUID(), pageId, rowId: row, sub: "", rating: 3, reviewedAt: now - 2 * 3_600_000, zone };
   // Online first (another device), then the offline rating made before it.
   await rate(owner, pageId, row, 1, { reviewedAt: now - 3_600_000 });
-  const first = await reviews(owner, [late]);
+  const first = batch.parse(await reviews(owner, [late]));
   assert.deepEqual(first.results, [{ id: late.id, status: "replayed" }]);
   assert.deepEqual(first.decks, [pageId]);
   const log = await all<{ id: string; rating: number; reviewed_at: number; zone: string }>("SELECT id,rating,reviewed_at,zone FROM review_log WHERE user_id=? AND row_id=? AND undone_at IS NULL", owner.id, row);
@@ -273,19 +279,19 @@ test("study.reviews: idempotent, the log wins, the clock, orphaned cards", async
   assert.equal(Number(state?.reps), 2);
   // The state is the fold of the log, in the order of time.
   const params = { retention: 0.9, learningSteps: [1, 10], relearningSteps: [10], maxInterval: 36500 };
-  const folded = replay(fsrsCardId(row, ""), log.map((l) => ({ id: l.id, rating: Number(l.rating) as 1 | 2 | 3 | 4, reviewedAt: Number(l.reviewed_at), zone: l.zone })), params);
+  const folded = replay(fsrsCardId(row, ""), log.map((l) => ({ id: l.id, rating: z.literal([1, 2, 3, 4]).parse(Number(l.rating)), reviewedAt: Number(l.reviewed_at), zone: l.zone })), params);
   assert.equal(Number(state?.stability), folded?.stability);
   assert.equal(Number(state?.last_review), now - 3_600_000);
   // Sent again (no answer reached the device): skipped, as often as it comes.
-  assert.deepEqual((await reviews(owner, [late])).results, [{ id: late.id, status: "duplicate" }]);
+  assert.deepEqual(batch.parse(await reviews(owner, [late])).results, [{ id: late.id, status: "duplicate" }]);
   assert.equal(Number((await one<{ n: number }>("SELECT COUNT(*) n FROM review_log WHERE id=?", late.id))!.n), 1);
   // Someone else's id: refused for them.
-  assert.deepEqual((await reviews(reader, [late])).results, [{ id: late.id, status: "conflict" }]);
+  assert.deepEqual(batch.parse(await reviews(reader, [late])).results, [{ id: late.id, status: "conflict" }]);
   // The device's clock: not in the future; older than 30 days: "offline".
   const future = { id: randomUUID(), pageId, rowId: row, sub: "", rating: 3, reviewedAt: now + 86_400_000, zone };
   const ancient = { id: randomUUID(), pageId, rowId: gone, sub: "", rating: 3, reviewedAt: now - 40 * 86_400_000, zone };
-  const answer = await reviews(owner, [future, ancient]);
-  assert.deepEqual(answer.results.map((r: any) => r.status), ["ok", "ok"]);
+  const answer = batch.parse(await reviews(owner, [future, ancient]));
+  assert.deepEqual(answer.results.map((r) => r.status), ["ok", "ok"]);
   const kept = await one<{ reviewed_at: number }>("SELECT reviewed_at FROM review_log WHERE id=?", future.id);
   assert.ok(Number(kept?.reviewed_at) <= Date.now() + 5 * 60_000);
   assert.equal((await one<{ source: string }>("SELECT source FROM review_log WHERE id=?", ancient.id))?.source, "offline");
@@ -294,17 +300,17 @@ test("study.reviews: idempotent, the log wins, the clock, orphaned cards", async
   await act({ action: "row.delete", pageId, rowId: gone });
   const before = await one<{ reps: number }>("SELECT reps FROM card_states WHERE user_id=? AND row_id=?", owner.id, gone);
   const orphan = { id: randomUUID(), pageId, rowId: gone, sub: "", rating: 4, reviewedAt: now, zone };
-  assert.deepEqual((await reviews(owner, [orphan])).results, [{ id: orphan.id, status: "orphaned" }]);
+  assert.deepEqual(batch.parse(await reviews(owner, [orphan])).results, [{ id: orphan.id, status: "orphaned" }]);
   assert.ok(await one("SELECT 1 FROM review_log WHERE id=?", orphan.id));
   assert.equal(Number((await one<{ reps: number }>("SELECT reps FROM card_states WHERE user_id=? AND row_id=?", owner.id, gone))?.reps), Number(before?.reps));
   // A deck that does not exist: nothing kept.
   const nowhere = { id: randomUUID(), pageId: randomUUID(), rowId: randomUUID(), sub: "", rating: 3, reviewedAt: now, zone };
-  assert.deepEqual((await reviews(owner, [nowhere])).results, [{ id: nowhere.id, status: "orphaned" }]);
+  assert.deepEqual(batch.parse(await reviews(owner, [nowhere])).results, [{ id: nowhere.id, status: "orphaned" }]);
   assert.equal(await one("SELECT 1 FROM review_log WHERE id=?", nowhere.id), undefined);
   // At most 500 at a time.
   await assert.rejects(reviews(owner, Array.from({ length: 501 }, () => ({ ...late, id: randomUUID() }))));
   // The ratings of the batch count today like online ones (an undo works).
-  const undo = (await command(owner, { action: "study.undo", pageId, reviewId: future.id, zone })) as any;
+  const undo = z.object({ undone: z.string() }).parse(await command(owner, { action: "study.undo", pageId, reviewId: future.id, zone }));
   assert.equal(undo.undone, future.id);
 });
 

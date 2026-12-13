@@ -1,6 +1,7 @@
 // The common output types of workflow nodes (docs/specs/workflows.md §6):
 // record, page and person, as the person a run runs as may see them –
 // properties with a read rule they may not read are left out.
+import { z } from "zod";
 import { and, asc, eq, sql } from "drizzle-orm";
 import { one } from "@/modules/platform/db";
 import { orm } from "@/modules/platform/orm";
@@ -17,7 +18,7 @@ import { hiddenFieldsFor } from "@/modules/record-access/field-access";
 import { rowRole } from "@/modules/record-access/row-access";
 import { cellText } from "@/modules/shared/cell-text";
 import { recordUrl } from "@/modules/notifications/notification-events";
-import { plainText } from "../placeholders";
+import { plainText, type RenderScope } from "../placeholders";
 import type { Field, Identity, Page, Row } from "@/modules/shared/types";
 
 export type PersonValue = { id: string; name: string; email?: string };
@@ -39,15 +40,18 @@ export type RecordValue = {
   title: string;
   number: number | null;
   database: PageRef;
-  fields: Record<string, unknown>;
+  fields: Row["cells"];
   createdAt: string | null;
   createdBy: PersonValue | null;
   updatedAt: string | null;
 };
 
-const iso = (v: unknown) => {
+export const isWorkflowText = (value: RenderScope["values"][string]): value is string => z.util.getParsedType(value) === "string";
+export const isNumericCell = (value: Row["cells"][string]): value is number => Number.isNaN(value) || z.util.getParsedType(value) === "number";
+
+const iso = (v: Page["created_at"] | number) => {
   if (v === null || v === undefined || v === "") return null;
-  if (typeof v === "number") return new Date(v).toISOString();
+  if (isNumericCell(v)) return new Date(v).toISOString();
   const s = String(v);
   return /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/.test(s) ? `${s.replace(" ", "T")}Z` : s;
 };
@@ -60,13 +64,13 @@ export async function personValue(userId: string | null | undefined, workspaceId
   if (!u) return null;
   const m = membersTable;
   const member = workspaceId ? (await orm.select({ one: sql`1` }).from(m).where(and(eq(m.workspace_id, workspaceId), eq(m.user_id, userId))).limit(1))[0] : null;
-  return { id: u.id, name: u.name, ...(member ? { email: u.email } : {}) };
+  return { id: u.id, name: u.name, ...(!!member && { email: u.email }) };
 }
 export const pageRef = (p: Pick<Page, "id" | "title">): PageRef => ({ id: p.id, title: p.title || "", url: recordUrl(p.id) });
 
 export async function databaseFields(pageId: string): Promise<Field[]> {
   const [raw] = await orm.select({ fields: databasesTable.fields }).from(databasesTable).where(eq(databasesTable.page_id, pageId)).limit(1);
-  return raw ? (JSON.parse(raw.fields) as Field[]) : [];
+  return raw ? JSON.parse(raw.fields) : [];
 }
 
 export async function pageValue(pageId: string, options: { text?: boolean } = {}): Promise<PageValue | null> {
@@ -101,19 +105,19 @@ export async function pageValue(pageId: string, options: { text?: boolean } = {}
 
 // A record as `who` sees it (computed properties included, hidden ones left
 // out), null when they may not see it.
-export async function recordValue(who: Identity | null, rowId: string, override?: Record<string, unknown>): Promise<RecordValue | null> {
+export async function recordValue(who: Identity | null, rowId: string, override?: Row["cells"]): Promise<RecordValue | null> {
   // raw: whole-row reads of the record and its database (Row, Page), as other modules read them
-  const raw = await one<Row & { cells: string; number: number | null; created_at: string; updated_at: string }>("SELECT * FROM rows WHERE id=?", rowId);
+  const raw = await one<Omit<Row, "cells"> & { cells: string }>("SELECT * FROM rows WHERE id=?", rowId);
   if (!raw) return null;
   const db = await one<Page>("SELECT * FROM pages WHERE id=?", raw.page_id);
   if (!db) return null;
   // A record hidden from `who` (private, no grant) is none for them.
   if (who && !(await rowRole(who, db, raw))) return null;
   const fields = await databaseFields(db.id);
-  const row: Row = { ...raw, cells: { ...JSON.parse(raw.cells), ...(override || {}) } };
+  const row: Row = { ...raw, cells: { ...JSON.parse(raw.cells), ...override } };
   const cells = computedCells(row, fields);
   const hidden = who ? await hiddenFieldsFor(who, db, fields) : new Set<string>();
-  const shown: Record<string, unknown> = {};
+  const shown: Row["cells"] = {};
   for (const f of fields) if (!hidden.has(f.id)) shown[f.id] = cells[f.id] ?? null;
   return {
     id: row.id,
@@ -129,13 +133,13 @@ export async function recordValue(who: Identity | null, rowId: string, override?
 }
 
 // An id from a value: a text id, or an object with one (a record, a page, a person).
-export function refId(value: unknown): string | null {
-  if (typeof value === "string") {
+export function refId(value: RenderScope["values"][string]): string | null {
+  if (isWorkflowText(value)) {
     const m = /#page=([0-9a-f-]{36})(?:&row=([0-9a-f-]{36}))?/i.exec(value);
     if (m) return m[2] || m[1];
     return value.trim() || null;
   }
   if (Array.isArray(value)) return refId(value[0]);
-  if (value && typeof value === "object" && typeof (value as { id?: unknown }).id === "string") return (value as { id: string }).id;
+  if (z.util.isObject(value) && isWorkflowText(value.id)) return value.id;
   return null;
 }

@@ -14,8 +14,14 @@ function memoryStorage() {
     },
     key: (i: number) => [...map.keys()][i] ?? null,
     getItem: (k: string) => map.get(k) ?? null,
-    setItem: (k: string, v: string) => void map.set(k, v),
-    removeItem: (k: string) => void map.delete(k),
+    setItem: (k: string, v: string) => {
+      map.set(k, v);
+      return undefined;
+    },
+    removeItem: (k: string) => {
+      map.delete(k);
+      return undefined;
+    },
   };
 }
 const page = (id: string, extra: Record<string, unknown> = {}) => ({

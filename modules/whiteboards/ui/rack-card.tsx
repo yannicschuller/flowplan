@@ -5,7 +5,8 @@
 // in use and the start of its notes. The board opens it after a short
 // hover with the mouse, a long press with a finger, or I on the keyboard
 // for the selected device (modules/whiteboards/ui/whiteboard.tsx).
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { useCallback, useMemo, useRef, useState, type CSSProperties } from "react";
+import { useLayoutSync, useSubscription } from "@/modules/ui/ui/effects";
 import { Check, Copy, X } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
 import type { WhiteboardItem } from "@/modules/whiteboards/whiteboard-model";
@@ -21,15 +22,27 @@ const OPEN_DELAY = 550,
 // tool, a menu or dialog, presenting) – checked again when a delay ends.
 export function useDeviceCard(blocked: boolean) {
   const [card, setCard] = useState<CardState>(null);
-  const state = useRef({ open: 0, close: 0, press: 0, pressAt: null as { x: number; y: number; pointer: number } | null, suppressed: null as string | null, card: null as CardState, blocked });
-  useEffect(() => {
-    state.current.blocked = blocked;
+  const state = useRef<{
+    open: number;
+    close: number;
+    press: number;
+    pressAt: { x: number; y: number; pointer: number } | null;
+    suppressed: string | null;
+    card: CardState;
+    blocked: boolean;
+  }>({ open: 0, close: 0, press: 0, pressAt: null, suppressed: null, card: null, blocked });
+  useSubscription(() => {
+    const s = state.current;
+    s.blocked = blocked;
     if (blocked) setCard((c) => (c && c.via !== "key" ? null : c));
+    return () => { s.blocked = true; };
   }, [blocked]);
-  useEffect(() => {
-    state.current.card = card;
+  useSubscription(() => {
+    const s = state.current;
+    s.card = card;
+    return () => { s.card = null; };
   }, [card]);
-  useEffect(() => {
+  useSubscription(() => {
     const s = state.current;
     return () => [s.open, s.close, s.press].forEach((n) => clearTimeout(n));
   }, []);
@@ -168,18 +181,18 @@ export function DeviceCard({
   const t = useT();
   const ref = useRef<HTMLDivElement>(null);
   const [place, setPlace] = useState<{ left: number; top: number } | null>(null);
-  const device = deviceOf(item);
-  const key = `${box.left},${box.top},${box.right},${box.bottom}`;
-  useLayoutEffect(() => {
+  const device = useMemo(() => deviceOf(item), [item]);
+  const { left, top, right, bottom } = box;
+  useLayoutSync(() => {
     const el = ref.current;
-    if (!el) return;
+    if (!device || !el) return;
     const rtl = getComputedStyle(el).direction === "rtl";
-    const at = cardPosition(box, { w: el.offsetWidth, h: el.offsetHeight }, { w: window.innerWidth, h: window.innerHeight }, rtl);
+    const at = cardPosition({ left, top, right, bottom }, { w: el.offsetWidth, h: el.offsetHeight }, { w: window.innerWidth, h: window.innerHeight }, rtl);
     setPlace({ left: at.left, top: at.top });
-  }, [key, item]);
+  }, [left, top, right, bottom, device]);
   // Once placed (a hidden element takes no focus).
   const placed = !!place;
-  useLayoutEffect(() => {
+  useLayoutSync(() => {
     if (focusFirst && placed) ref.current?.focus({ preventScroll: true });
   }, [focusFirst, placed]);
   if (!device) return null;

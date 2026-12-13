@@ -31,7 +31,8 @@ test("rows are plain objects of their own", { skip: sqliteOnly }, () => {
   assert.equal(sqliteOne("SELECT * FROM t383 WHERE id=?", "none"), undefined);
   // A caller may change its rows: the next call has its own.
   rows[0].n = 99;
-  delete (rows[1] as { v?: unknown }).v;
+  const second: { v?: string | null } = rows[1];
+  delete second.v;
   one.n = 42;
   assert.deepStrictEqual(sqliteAll("SELECT * FROM t383 ORDER BY id"), [
     { id: "a", n: 1, v: "x" },
@@ -46,19 +47,19 @@ test("rows keep the columns' order, names and values", { skip: sqliteOnly }, () 
   sqliteRun("CREATE TABLE IF NOT EXISTS t383b(z TEXT,a INTEGER,m REAL,b BLOB)");
   sqliteRun("DELETE FROM t383b");
   sqliteRun("INSERT INTO t383b VALUES('z',1,1.5,x'0102'),(NULL,NULL,NULL,NULL)");
-  const rows = sqliteAll<Record<string, unknown>>("SELECT * FROM t383b ORDER BY a IS NULL");
+  const rows = sqliteAll<{ z: string | null; a: number | null; m: number | null; b: Uint8Array | null }>("SELECT * FROM t383b ORDER BY a IS NULL");
   assert.deepStrictEqual(Object.keys(rows[0]), ["z", "a", "m", "b"]);
   assert.equal(rows[0].z, "z");
   assert.equal(rows[0].a, 1);
   assert.equal(rows[0].m, 1.5);
-  assert.deepStrictEqual([...(rows[0].b as Uint8Array)], [1, 2]);
+  assert.deepStrictEqual([...rows[0].b!], [1, 2]);
   assert.deepStrictEqual(rows[1], { z: null, a: null, m: null, b: null });
   // Aliases, and a name that comes twice keeps its last value (as
   // node:sqlite's own objects did).
   assert.deepStrictEqual(sqliteOne("SELECT 1 x,2 x,3 y"), { x: 2, y: 3 });
   assert.deepStrictEqual(sqliteAll("SELECT a n,z FROM t383b WHERE a=?", 1), [{ n: 1, z: "z" }]);
   // A column called __proto__ stays a property.
-  const odd = sqliteOne<Record<string, unknown>>('SELECT 1 "__proto__",2 x')!;
+  const odd = sqliteOne<{ __proto__: number; x: number }>('SELECT 1 "__proto__",2 x')!;
   assert.equal(Object.getPrototypeOf(odd), Object.prototype);
   assert.deepStrictEqual(Object.keys(odd), ["__proto__", "x"]);
   // RETURNING through sqliteAll/sqliteOne.

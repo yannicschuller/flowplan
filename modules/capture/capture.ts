@@ -3,7 +3,7 @@
 // a default capture database per workspace; the database's default record
 // template applies, so captured records land in the right view.
 import { z } from "zod";
-import { and, eq, sql } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { id } from "@/modules/platform/db";
 import { orm } from "@/modules/platform/orm";
 import { captureTargetsTable } from "@/modules/platform/db-schema/capture-targets";
@@ -24,7 +24,7 @@ import { indexRowTasks } from "@/modules/tasks/doc-tasks";
 import { autoDatabaseSnapshot } from "@/modules/databases/database-operations";
 import { stripCells, unwritableFieldIds } from "@/modules/record-access/field-access";
 import { ct } from "@/modules/platform/content-locale";
-import type { Field, Identity } from "@/modules/shared/types";
+import type { Field, Identity, Row } from "@/modules/shared/types";
 import { captureTargets, targetWhere } from "@/modules/databases/capture-targets";
 import { withDefaults } from "@/modules/database-model/field-defaults";
 import { parseTitleInput, titleMode } from "@/modules/database-model/title-input";
@@ -73,7 +73,7 @@ const captureSchema = z.object({
 
 // A captured item as a record: title, text and link; the link goes into the
 // first URL property when there is one, otherwise into the text.
-export async function captureRecord(user: Identity, raw: unknown) {
+export async function captureRecord(user: Identity, raw: Parameters<typeof captureSchema.parse>[0]) {
   const input = captureSchema.parse(raw);
   const page = await requirePage(user, input.pageId, true);
   if (!(await writable(user, page))) throw new HttpError(400, "In diese Datenbank kann nicht erfasst werden.");
@@ -84,12 +84,12 @@ export async function captureRecord(user: Identity, raw: unknown) {
     if (existing || (await orm.select({ one: sql`1` }).from(rowTrashTable).where(eq(rowTrashTable.id, input.rowId)).limit(1)).length) throw new HttpError(409, "Diese Kennung ist bereits vergeben.");
   }
   const [db] = await orm.select({ fields: databasesTable.fields }).from(databasesTable).where(eq(databasesTable.page_id, page.id)).limit(1);
-  const fields = JSON.parse(db!.fields) as Field[];
+  const fields: Field[] = JSON.parse(db!.fields);
   const template = await selectedRowTemplate(page.id, input.templateId);
   // Only properties this person may change (modules/record-access/field-access.ts): the
   // template's cells, the title and the URL property alike.
   const unwritable = await unwritableFieldIds(user, page, fields);
-  const cells: Record<string, unknown> = template ? stripCells(JSON.parse(template.cells), unwritable) : {};
+  const cells: Row["cells"] = template ? stripCells(JSON.parse(template.cells), unwritable) : {};
   const link = /^https?:\/\/\S+$/i.test(input.url?.trim() || "") ? input.url!.trim() : input.text?.match(/https?:\/\/\S+/)?.[0] || "";
   const text = (input.text || "").replace(link, "").trim();
   const title =

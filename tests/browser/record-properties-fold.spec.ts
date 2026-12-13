@@ -1,4 +1,5 @@
 import { test, expect, devices, type Page } from "@playwright/test";
+import { createdResult } from "../helpers/created-result";
 
 // Issue #186: on a phone the properties of a record fold into one line
 // (a few values as chips, "+N Eigenschaften") so the record's text comes up.
@@ -17,7 +18,7 @@ async function setup(page: Page) {
   await page.addInitScript(() => localStorage.setItem("flowplan-app-promo", "1"));
   await page.request.post("/api/auth/demo", { headers: { origin } });
   const boot = await (await page.request.get("/api/bootstrap")).json();
-  const command = async (data: Record<string, unknown>) => {
+  const command = async <Input extends { action: string }>(data: Input) => {
     const response = await page.request.post("/api/command", { headers: { origin }, data });
     expect(response.ok(), await response.text()).toBe(true);
     return response.json();
@@ -43,7 +44,7 @@ async function setup(page: Page) {
   const cells = (title: string) => ({ title, status: "In Arbeit", prio: "Hoch", due: "2026-11-20", kind: "Bug", owner: boot.user.id, budget: 120 });
   const first = await command({ action: "row.create", pageId: db.id, cells: cells("Login reparieren") });
   const second = await command({ action: "row.create", pageId: db.id, cells: cells("Release vorbereiten") });
-  return { db: db.id as string, first: first.id as string, second: second.id as string };
+  return { db: createdResult(db).id, first: createdResult(first).id, second: createdResult(second).id };
 }
 
 test.describe("on an iPhone", () => {

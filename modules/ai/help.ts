@@ -27,15 +27,13 @@ export const HELP_URL = "https://docs.flowplan.org";
 const helpLocale = (locale: Locale): "de" | "en" =>
   locale === "de" ? "de" : "en";
 
-const runtime = globalThis as unknown as {
+const runtime: typeof globalThis & {
   flowplanHelp?: Partial<Record<"de" | "en", Indexed[]>>;
-};
+} = globalThis;
 function sections(locale: Locale): Indexed[] {
   const lang = helpLocale(locale);
   const cache = (runtime.flowplanHelp ||= {});
-  return (cache[lang] ||= (docs as Record<"de" | "en", HelpSection[]>)[
-    lang
-  ].map((s) => {
+  return (cache[lang] ||= docs[lang].map((s: HelpSection) => {
     const tf = new Map<string, number>();
     const count = (text: string, weight: number) => {
       for (const word of stems(text))
@@ -89,7 +87,7 @@ const HOW_WORDS = new Set(
   ),
 );
 // The help's words for what people often type.
-const SYNONYMS: Record<string, string[]> = {
+const SYNONYMS = new Map(Object.entries({
   "2fa": ["zwei-faktor", "two-factor", "authenticator"],
   mfa: ["zwei-faktor", "two-factor"],
   totp: ["authenticator"],
@@ -100,7 +98,7 @@ const SYNONYMS: Record<string, string[]> = {
   kanban: ["board"],
   backup: ["sicherung"],
   sicherung: ["backup"],
-};
+}));
 
 // "How do I create …": the question's verb says nothing about the topic, but
 // the answer is in the sections that start things – "Erste Schritte",
@@ -126,7 +124,7 @@ export function helpCandidates(
   limit = 6,
 ): HelpSection[] {
   const all = terms
-    .flatMap((t) => [t, ...(SYNONYMS[t] || [])])
+    .flatMap((t) => [t, ...(SYNONYMS.get(t) || [])])
     .flatMap((t) =>
       stems(t.replace(/-/g, " ")).concat(
         t.includes("-") ? [stem(t.replace(/-/g, ""))] : [],

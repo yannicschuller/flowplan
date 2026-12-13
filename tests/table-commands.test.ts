@@ -16,11 +16,10 @@ process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-table-comma
 process.env.APP_URL = "https://flowplan.example.test";
 
 const win = new Window({ url: "https://flowplan.test/" });
-const g = globalThis as Record<string, unknown>;
-for (const key of ["window", "document", "navigator", "Node", "HTMLElement", "Element", "getComputedStyle", "MutationObserver", "DOMParser"]) {
-  if (!(key in g)) g[key] = key === "window" ? win : (win as unknown as Record<string, unknown>)[key];
+for (const key of ["window", "document", "navigator", "Node", "HTMLElement", "Element", "getComputedStyle", "MutationObserver", "DOMParser"] as const) {
+  if (!(key in globalThis)) Object.assign(globalThis, { [key]: key === "window" ? win : win[key] });
 }
-if (!("requestAnimationFrame" in g)) g.requestAnimationFrame = (f: () => void) => setTimeout(f, 0);
+if (!("requestAnimationFrame" in globalThis)) Object.assign(globalThis, { requestAnimationFrame: (f: () => void) => setTimeout(f, 0) });
 after(async () => {
   await win.happyDOM.close();
 });
@@ -34,7 +33,7 @@ const { CellSelection } = await import("@tiptap/pm/tables");
 
 const schema = documentSchema();
 const p = (text: string) => schema.nodes.paragraph.create(null, text ? schema.text(text) : undefined);
-const cell = (text: string, attrs: Record<string, unknown> | null = null) => schema.nodes.tableCell.create(attrs, p(text));
+const cell = (text: string, attrs: { rowspan: number } | null = null) => schema.nodes.tableCell.create(attrs, p(text));
 const head = (text: string) => schema.nodes.tableHeader.create(null, p(text));
 const row = (...cells: PMNode[]) => schema.nodes.tableRow.create(null, cells);
 // A table of 3 × 3 with a header row, after a paragraph (the table at 7).
@@ -56,7 +55,7 @@ const apply = (state: EditorState, command: (s: EditorState, d?: (tr: Transactio
   let next: EditorState | null = null;
   const ok = command(state, (tr) => (next = state.apply(tr)));
   assert.equal(ok, true, "the command applies");
-  return next! as EditorState;
+  return next!;
 };
 // The table as text: rows of cells, a header cell marked with "*".
 const grid = (state: EditorState) => {

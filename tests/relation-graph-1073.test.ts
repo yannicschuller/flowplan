@@ -7,7 +7,7 @@ import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { Field, Identity } from "../modules/shared/types";
+import type { Field, Identity, Row } from "../modules/shared/types";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-relation-graph-"));
 const { id, run } = await import("../modules/platform/db");
 const { command, bootstrap, database } = await import("../modules/api/api");
@@ -26,7 +26,7 @@ const {
   GRAPH_CARD,
 } = await import("../modules/whiteboards/whiteboard-relation-graph");
 import type { FollowSpec, RelationGraph, RelationGraphSpec, RelationSource, RowRef } from "../modules/whiteboards/whiteboard-relation-graph";
-import type { WhiteboardItem } from "../modules/whiteboards/whiteboard-model";
+import { createdResult } from "./helpers/created-result";
 
 // ---- the walk, on a graph in memory ----
 
@@ -110,7 +110,7 @@ test("cycles and records reached twice appear once", async () => {
 });
 
 test("the node limit stops the walk and says so", async () => {
-  const wide: Record<string, Record<string, string[]>> = { root: { kids: Array.from({ length: 300 }, (_, i) => `k${i}`) } };
+  const wide = { root: { kids: Array.from({ length: 300 }, (_, i) => `k${i}`) } };
   const kids: FollowSpec = { pageId: DB, fieldId: "kids", role: "down" };
   const g = await traverseRelations(memory(wide), r("root"), [kids], { up: 0, down: 1 });
   assert.equal(g.nodes.length, 200);
@@ -197,7 +197,7 @@ test("drafts: a frame named after the start, live record cards, connectors by re
   const frame = drafts[0];
   assert.equal(frame.type, "frame");
   assert.equal(frame.text, "Paula");
-  assert.deepEqual(frameGraphSpec(frame as WhiteboardItem), spec());
+  assert.deepEqual(frameGraphSpec(frame), spec());
   const cards = drafts.filter((d) => d.type === "card");
   assert.equal(cards.length, g.nodes.length);
   assert.ok(cards.every((c) => c.pageId === DB && c.rowId && c.x >= frame.x && c.y >= frame.y && c.x + c.w <= frame.x + frame.w && c.y + c.h <= frame.y + frame.h));
@@ -215,8 +215,8 @@ test("drafts: a frame named after the start, live record cards, connectors by re
   assert.ok(plain.every((c) => !c.text));
   assert.equal(new Set(plain.map((c) => c.stroke)).size, 2);
   // A spec that cannot be read is no graph frame.
-  assert.equal(frameGraphSpec({ type: "frame", relationGraph: { ...spec(), up: 9 } } as WhiteboardItem), null);
-  assert.equal(frameGraphSpec({ type: "sticky", relationGraph: spec() } as WhiteboardItem), null);
+  assert.equal(frameGraphSpec({ type: "frame", relationGraph: { ...spec(), up: 9 } }), null);
+  assert.equal(frameGraphSpec({ type: "sticky", relationGraph: spec() }), null);
   assert.match(graphQuery(spec()), /follow=/);
   assert.doesNotMatch(graphQuery({ pageId: DB, rowId: "P" }), /follow=/);
 });
@@ -225,7 +225,7 @@ test("refresh keeps the cards where they are and adds new records beside them", 
   const before = await traverseRelations(memory(family), r("P"), [parents], { up: 1, down: 0 });
   const drafts = relationGraphDrafts(before, spec({ follow: [parents], up: 1, down: 1 }), "P");
   // On the board: the start card moved by hand, a note of someone's own.
-  const items = drafts.map((d, i) => ({ ...d, id: `b${i}`, z: i }) as WhiteboardItem);
+  const items = drafts.map((d, i) => ({ ...d, id: `b${i}`, z: i }));
   const ids = new Map(drafts.map((d, i) => [d.id, `b${i}`]));
   for (const item of items) {
     if (item.from?.id) item.from = { ...item.from, id: ids.get(item.from.id) };
@@ -252,7 +252,7 @@ test("refresh keeps the cards where they are and adds new records beside them", 
   assert.equal(links.length, 2);
   assert.ok(links.every((l) => l.from!.id === start.id && /^n\d$/.test(l.to!.id!)));
   // Running it again with nothing new adds nothing.
-  const placed = [...members, ...added.map((d) => ({ ...d, z: 0 }) as WhiteboardItem)];
+  const placed = [...members, ...added.map((d) => ({ ...d, z: 0 }))];
   const again = refreshRelationGraph({ ...plan.frame, id: frame.id }, placed, after, spec({ follow: [parents], up: 1, down: 1 }));
   assert.equal(again.add.filter((d) => d.type === "card").length, 0);
   // "Neu anordnen" moves every card of the graph to its layout place.
@@ -275,11 +275,11 @@ test("on the server: two-way relations, hidden records and properties, private d
   const wid = await createWorkspace(owner.id, "Familie");
   await run("INSERT INTO members VALUES(?,?,?)", wid, member.id, "editor");
   const space = (await bootstrap(owner, wid)).spaces[0].id;
-  const act = async (body: Record<string, unknown>, actor = owner): Promise<any> => await command(actor, body);
-  const people = (await act({ action: "page.create", workspaceId: wid, spaceId: space, title: "Personen", kind: "database" })).id as string;
-  const secret = (await act({ action: "space.create", workspaceId: wid, name: "Privat", private: true })).id as string;
-  const notes = (await act({ action: "page.create", workspaceId: wid, spaceId: secret, title: "Notizen", kind: "database" })).id as string;
-  const schema = async (page: string, fields: Field[], relation?: Record<string, unknown>) => {
+  const act = async <Input extends { action: string }>(body: Input, actor = owner): Promise<any> => await command(actor, body);
+  const people = createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: space, title: "Personen", kind: "database" })).id;
+  const secret = createdResult(await act({ action: "space.create", workspaceId: wid, name: "Privat", private: true })).id;
+  const notes = createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: secret, title: "Notizen", kind: "database" })).id;
+  const schema = async (page: string, fields: Field[], relation?: { fieldId: string; enabled: boolean; name: string; targetVersion: number }) => {
     const d = await database(page);
     await act({ action: "database.update", pageId: page, version: d.version, views: d.views, fields, relation });
   };
@@ -295,7 +295,7 @@ test("on the server: two-way relations, hidden records and properties, private d
   ]);
   // Eltern ⇄ Kinder (#1075).
   await schema(people, (await database(people)).fields, { fieldId: "parents", enabled: true, name: "Kinder", targetVersion: (await database(people)).version });
-  const row = async (page: string, cells: Record<string, unknown>) => (await act({ action: "row.create", pageId: page, cells })).id as string;
+  const row = async (page: string, cells: Row["cells"]) => createdResult(await act({ action: "row.create", pageId: page, cells })).id;
   const lover = await row(people, { title: "Affäre" }),
     oma = await row(people, { title: "Oma" }),
     opa = await row(people, { title: "Opa", partner: [oma] }),

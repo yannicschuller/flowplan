@@ -15,18 +15,19 @@ import type { PageShareRole, PageShareView } from "@/modules/document-model/call
 type ShareRow = { call_id: string; page_id: string; role: PageShareRole; by_id: string | null; started_at: number; token: string | null; rev: number; guests: string | null };
 
 // The share of a call (one at most).
-export const shareOf = async (callId: string) => (await orm.select().from(callPageSharesTable).where(eq(callPageSharesTable.call_id, callId)).limit(1))[0] as ShareRow | undefined;
+const shareColumns = { ...getTableColumns(callPageSharesTable), role: sql<PageShareRole>`${callPageSharesTable.role}` };
+export const shareOf = async (callId: string): Promise<ShareRow | undefined> => (await orm.select(shareColumns).from(callPageSharesTable).where(eq(callPageSharesTable.call_id, callId)).limit(1))[0];
 
 export async function pageShareView(callId: string): Promise<PageShareView | null> {
-  const [s] = (await orm
-    .select({ ...getTableColumns(callPageSharesTable), title: pagesTable.title, kind: pagesTable.kind, by_name: usersTable.name })
+  const [s] = await orm
+    .select({ ...shareColumns, title: pagesTable.title, kind: pagesTable.kind, by_name: usersTable.name })
     .from(callPageSharesTable)
     .innerJoin(pagesTable, eq(pagesTable.id, callPageSharesTable.page_id))
     .leftJoin(usersTable, eq(usersTable.id, callPageSharesTable.by_id))
     .where(and(eq(callPageSharesTable.call_id, callId), isNull(pagesTable.deleted_at)))
-    .limit(1)) as (ShareRow & { title: string; kind: string; by_name: string | null })[];
+    .limit(1);
   if (!s) return null;
-  return { pageId: s.page_id, title: s.title || "", kind: s.kind, role: s.role, by: s.by_name?.slice(0, 200) ?? null, byId: s.by_id, at: Number(s.started_at), token: s.token, rev: Number(s.rev) || 0 };
+  return { pageId: s.page_id, title: s.title || "", kind: s.kind ?? "document", role: s.role, by: s.by_name?.slice(0, 200) ?? null, byId: s.by_id, at: Number(s.started_at), token: s.token, rev: Number(s.rev) || 0 };
 }
 
 export const secret = () => `call:${randomBytes(24).toString("base64url")}`;

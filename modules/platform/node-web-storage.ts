@@ -7,13 +7,13 @@
 // replaces the getter with a plain undefined before anything else runs –
 // without calling it, so nothing is written. The value stays what Node.js
 // returns there anyway; started with --localstorage-file, nothing changes.
-type Target = Record<string, unknown>;
+type Target = { localStorage?: unknown };
 
 export function storageFileGiven(execArgv: readonly string[] = process.execArgv, nodeOptions = process.env.NODE_OPTIONS || "") {
   return [...execArgv, ...nodeOptions.split(/\s+/)].some((arg) => arg === "--localstorage-file" || arg.startsWith("--localstorage-file="));
 }
 
-export function quietUnconfiguredLocalStorage(target: Target = globalThis as unknown as Target, fileGiven = storageFileGiven()) {
+export function quietUnconfiguredLocalStorage(target: Target = globalThis, fileGiven = storageFileGiven()) {
   if (fileGiven) return false;
   const descriptor = Object.getOwnPropertyDescriptor(target, "localStorage");
   // Only Node.js's own accessor; a value set by someone else stays.

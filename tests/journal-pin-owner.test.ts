@@ -3,8 +3,11 @@
 // change or remove the lock. Now only the journal's creator and the
 // workspace's owners set or change a PIN; owners also remove one they do
 // not know (the creator is notified).
+import { z } from "zod";
+import { createdResult } from "./helpers/created-result";
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { rejectionStatus } from "./helpers/rejection";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -14,38 +17,40 @@ const { run, id, one } = await import("../modules/platform/db");
 const { createWorkspace } = await import("../modules/workspaces/seed");
 const api = await import("../modules/api/api");
 
-async function account(name: string) {
+async function account(name: string): Promise<Identity> {
   const uid = id();
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${name}@example.test`);
-  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" } as Identity;
+  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" };
 }
-type Result = { id: string } & Record<string, unknown>;
 const owner = await account("Olga"),
   editor = await account("Eddi"),
   writer = await account("Wanda");
 const wid = await createWorkspace(owner.id, "Firma");
 await run("INSERT INTO members VALUES(?,?,?)", wid, editor.id, "editor");
 await run("INSERT INTO members VALUES(?,?,?)", wid, writer.id, "editor");
-const act = async (input: Record<string, unknown>, as = owner) => (await api.command(as, input)) as Result;
-const status = async (fn: () => unknown) => {
+const act = async <Input extends { action: string }>(input: Input, as = owner) => await api.command(as, input);
+const status = async <T>(fn: () => T) => {
   try {
     await fn();
     return 200;
   } catch (e) {
-    return (e as { status?: number }).status ?? String(e);
+    return rejectionStatus(e) ?? "Missing rejection status";
   }
 };
-const team = (await act({ action: "space.create", workspaceId: wid, name: "Team" })).id;
-const locked = async (as: Identity, page: string) => ((await api.pageData(as, page)) as { locked?: { journalId: string; canReset?: boolean } }).locked;
+const team = createdResult(await act({ action: "space.create", workspaceId: wid, name: "Team" })).id;
+const lockScreen = z.object({
+  locked: z.object({ journalId: z.string(), canReset: z.boolean().optional() }).optional(),
+});
+const locked = async (as: Identity, page: string) => lockScreen.parse(await api.pageData(as, page)).locked;
 
 test("an editor cannot put a PIN on someone else's journal", async () => {
-  const journal = (await act({ action: "page.create", workspaceId: wid, spaceId: team, title: "Team-Tagebuch", kind: "journal" })).id;
+  const journal = createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: team, title: "Team-Tagebuch", kind: "journal" })).id;
   assert.equal(await status(async () => await act({ action: "journal.lock", pageId: journal, pin: "123456" }, editor)), 403);
   assert.equal(await locked(owner, journal), undefined);
 });
 
 test("the creator of a journal sets, changes and removes its PIN", async () => {
-  const journal = (await act({ action: "page.create", workspaceId: wid, spaceId: team, title: "Wandas Tagebuch", kind: "journal" }, writer)).id;
+  const journal = createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: team, title: "Wandas Tagebuch", kind: "journal" }, writer)).id;
   assert.equal(await status(async () => await act({ action: "journal.lock", pageId: journal, pin: "123456" }, writer)), 200);
   assert.equal(await status(async () => await act({ action: "journal.lock", pageId: journal, pin: "654321", current: "123456" }, writer)), 200);
   // Without the PIN the creator (not an owner) cannot remove it.
@@ -57,7 +62,7 @@ test("the creator of a journal sets, changes and removes its PIN", async () => {
 });
 
 test("a workspace owner resets a PIN nobody knows, and the creator hears of it", async () => {
-  const journal = (await act({ action: "page.create", workspaceId: wid, spaceId: team, title: "Verlorene PIN", kind: "journal" }, writer)).id;
+  const journal = createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: team, title: "Verlorene PIN", kind: "journal" }, writer)).id;
   await act({ action: "journal.lock", pageId: journal, pin: "777777" }, writer);
   assert.equal((await locked(owner, journal))?.canReset, true);
   // Setting a new PIN over a lock still needs the old one.

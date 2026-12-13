@@ -4,6 +4,8 @@
 // work offline and are part of every backup. Local accounts (e-mail and
 // password, #559) upload their own in the settings. Only raster images are
 // accepted (no SVG: it could carry scripts).
+import { z } from "zod";
+import type { OidcProfile } from "./oidc-link";
 import { createHash } from "node:crypto";
 import { HttpError } from "@/modules/platform/http-error";
 import { and, eq, isNotNull, sql } from "drizzle-orm";
@@ -89,16 +91,17 @@ export async function deleteAvatar(user: Identity) {
 
 // Takes the `picture` claim after sign-in. Never throws: a picture that
 // cannot be loaded keeps the previous one (or the initials).
-export async function syncAvatar(userId: string, picture: unknown) {
+export async function syncAvatar(userId: string, picture: OidcProfile["picture"]) {
   if (process.env.OIDC_PICTURE === "off") return;
   try {
-    if (typeof picture !== "string" || !picture.trim()) {
+    const claim = z.string().safeParse(picture);
+    if (!claim.success || !claim.data.trim()) {
       await removeAvatar(userId);
       return;
     }
     // Same protection as link previews: public HTTPS only, no internal
     // addresses on any redirect hop (the claim may be user-editable).
-    const response = await safeFetch(picture, {
+    const response = await safeFetch(claim.data, {
       maxBytes: MAX_BYTES,
       timeout: TIMEOUT_MS,
       accept: "image/png,image/jpeg,image/webp,image/gif",

@@ -6,6 +6,7 @@
 // While the app is open the copy follows the workspace (refreshOffline):
 // only pages and records that changed are fetched again, pages that are
 // gone or no longer readable are dropped together with their files.
+import { z } from "zod";
 import {
   fileRefs,
   isFileKey,
@@ -53,6 +54,13 @@ import { isPendingFile, isPendingPage } from "@/modules/ui/offline-pending";
 import { queueKeys } from "@/modules/offline/offline-queue";
 import { PERIODIC_SYNC_TAG, disableOffline, notifyWorker, offlineGeneration, type PeriodicSyncRegistration } from "@/modules/ui/offline-disable";
 
+export function warnRefreshFailure(cause: unknown) {
+  const kind = cause instanceof Error ? cause.name
+    : cause === null || z.util.isObject(cause) || Array.isArray(cause) ? "object"
+    : Number.isNaN(cause) ? "number" : z.util.getParsedType(cause);
+  console.warn("Offline refresh failed", kind);
+}
+
 const noCopy = (response: Response) => response.headers.get(NO_COPY_HEADER) === "1";
 // Every request of a refresh: past the copy, to the network (offline-kind.ts OFFLINE_HEADER).
 const refreshFetch = (url: string, init: RequestInit = {}) =>
@@ -76,7 +84,7 @@ export const budgetOf = (marker: Pick<OfflineMarker, "budget"> | null | undefine
 export type OfflinePersistence = "persisted" | "best-effort" | "unknown";
 export async function persistOffline({ ask = true }: { ask?: boolean } = {}): Promise<OfflinePersistence> {
   if (appOfflineBridge()) return "persisted";
-  const storage = typeof navigator === "undefined" ? undefined : navigator.storage;
+  const storage = globalThis.navigator?.storage;
   if (!storage?.persisted) return "unknown";
   try {
     if (await storage.persisted()) return "persisted";
@@ -131,7 +139,7 @@ export async function enableOffline(
   // The app's files follow with the refresh: all of them, not only the
   // ones this page loaded (#47).
   const result = await refreshOffline({ full: true, onProgress });
-  if (result.status !== "signed-out") void registerPeriodicSync();
+  if (result.status !== "signed-out") registerPeriodicSync().catch(() => console.warn("Offline periodic sync registration failed"));
   return result;
 }
 
@@ -170,10 +178,16 @@ export async function setOfflineKeep(item: KeepItem, on: boolean) {
 // The page tree of the stored workspace (its bootstrap answer): which
 // space each page belongs to, and the encrypted spaces.
 type Tree = { pages: TreePage[]; encrypted: Set<string>; spaces: { id: string }[] };
-function treeOf(boot: unknown): Tree {
-  const data = (boot || {}) as { pages?: TreePage[]; spaces?: { id: string; encrypted?: number }[] };
-  const pages = Array.isArray(data.pages) ? data.pages.filter((p) => p && typeof p.id === "string" && typeof p.space_id === "string") : [];
-  const spaces = Array.isArray(data.spaces) ? data.spaces.filter((sp) => sp && typeof sp.id === "string") : [];
+type OfflineBootstrap = {
+  user?: { id?: string };
+  workspace?: { id?: string };
+  pages?: TreePage[];
+  spaces?: { id: string; encrypted?: number }[];
+};
+const identifier = z.string();
+function treeOf(data: OfflineBootstrap | null): Tree {
+  const pages = Array.isArray(data?.pages) ? data.pages.filter((p) => p && identifier.safeParse(p.id).success && identifier.safeParse(p.space_id).success) : [];
+  const spaces = Array.isArray(data?.spaces) ? data.spaces.filter((sp) => sp && identifier.safeParse(sp.id).success) : [];
   return { pages, spaces, encrypted: new Set(spaces.filter((sp) => sp.encrypted).map((sp) => sp.id)) };
 }
 // Where the workspace's answer is kept: per workspace, and without one for
@@ -229,10 +243,14 @@ function lockedKeys(userId: string): (key: string) => boolean {
       const list = JSON.parse(localStorage.getItem(name) || "[]");
       if (!Array.isArray(list)) continue;
       for (const item of list) {
-        const change = (item && typeof item === "object" && "change" in item ? item.change : item) as { pageId?: unknown; rowId?: unknown; fileId?: unknown } | null;
-        if (typeof change?.pageId === "string" && typeof change.rowId === "string") rows.add(`${change.pageId}/${change.rowId}`.toLowerCase());
-        if (typeof change?.pageId === "string" && !change.rowId) pages.add(change.pageId.toLowerCase());
-        if (typeof change?.fileId === "string") files.add(change.fileId.toLowerCase());
+        const change = z.util.isObject(item) && "change" in item ? item.change : item;
+        if (!z.util.isObject(change)) continue;
+        const pageId = identifier.safeParse(change.pageId).data;
+        const rowId = identifier.safeParse(change.rowId).data;
+        const fileId = identifier.safeParse(change.fileId).data;
+        if (pageId !== undefined && rowId !== undefined) rows.add(`${pageId}/${rowId}`.toLowerCase());
+        if (pageId !== undefined && !change.rowId) pages.add(pageId.toLowerCase());
+        if (fileId !== undefined) files.add(fileId.toLowerCase());
       }
     }
   } catch {}
@@ -302,7 +320,7 @@ export async function storeApp(
     if (!index) {
       index = new Map();
       for (const name of others)
-        for (const key of await (await copies.open(name)).keys().catch(() => [] as string[])) if (!index.has(withoutDeployment(key))) index.set(withoutDeployment(key), { name, key });
+        for (const key of await (await copies.open(name)).keys().catch(() => [])) if (!index.has(withoutDeployment(key))) index.set(withoutDeployment(key), { name, key });
     }
     const hit = index.get(withoutDeployment(path));
     return hit ? ((await (await copies.open(hit.name)).match(hit.key)) ?? null) : null;
@@ -374,7 +392,7 @@ export async function storeCatalogParts(cache: Pick<OfflineCache, "match" | "put
 async function fetchJson(url: string) {
   const response = await refreshFetch(url, { cache: "no-store" });
   if (response.status === 401) throw new SignedOut();
-  if (!response.ok) return { response, text: null as string | null };
+  if (!response.ok) return { response, text: null };
   if (!(response.headers.get("content-type") || "").includes("application/json")) throw new SignedOut();
   return { response, text: await response.text() };
 }
@@ -404,7 +422,7 @@ let running: Promise<RefreshResult> | null = null;
 export const OFFLINE_SYNC = "flowplan-offline-sync";
 export const offlineRefreshing = () => !!running;
 const syncChanged = () => {
-  if (typeof window !== "undefined") window.dispatchEvent(new Event(OFFLINE_SYNC));
+  if (globalThis.window !== undefined) window.dispatchEvent(new Event(OFFLINE_SYNC));
 };
 // Brings the device copy up to date. Without full only what changed since
 // the last refresh is fetched (GET /api/offline/changes); full fetches every
@@ -415,15 +433,15 @@ export function refreshOffline(
   options: { full?: boolean; again?: boolean; onProgress?: (done: number, total: number) => void } = {},
 ): Promise<RefreshResult> {
   if (!offlineSupported()) return Promise.resolve({ status: "disabled", fetched: 0, dropped: 0 });
-  if (running && options.again) return running.catch(() => undefined).then(() => refreshOffline({ ...options, again: false }));
+  if (running && options.again) return running.catch(() => console.warn("Previous offline refresh failed")).then(() => refreshOffline({ ...options, again: false }));
   if (running) return running;
   const run = async () => {
     // One refresh at a time across tabs and the service worker.
-    const locks = (navigator as Navigator & { locks?: LockManager }).locks;
+    const locks = navigator.locks;
     if (!locks) return refreshNow(options);
-    return (await locks.request("flowplan-offline-refresh", { ifAvailable: true }, (lock) =>
-      lock ? refreshNow(options) : ({ status: "busy", fetched: 0, dropped: 0 } as RefreshResult),
-    )) as RefreshResult;
+    return await locks.request("flowplan-offline-refresh", { ifAvailable: true }, (lock): RefreshResult | Promise<RefreshResult> =>
+      lock ? refreshNow(options) : { status: "busy", fetched: 0, dropped: 0 },
+    );
   };
   running = run().finally(() => {
     running = null;
@@ -456,7 +474,7 @@ async function refreshNow({
     const boot = await fetchJson(bootKey(workspace));
     done++;
     if (!boot.text) return { ...result, status: "incomplete" };
-    const bootData = JSON.parse(boot.text) as { user?: { id?: string }; workspace?: { id?: string } };
+    const bootData: OfflineBootstrap = JSON.parse(boot.text);
     if (bootData.user?.id !== marker.user) {
       await disableOffline();
       return { ...result, status: "disabled" };
@@ -466,7 +484,7 @@ async function refreshNow({
     const changesAnswer = await fetchJson(`/api/offline/changes?workspace=${workspaceId}${since}`);
     done++;
     if (!changesAnswer.text) return { ...result, status: "incomplete" };
-    const changes = JSON.parse(changesAnswer.text) as OfflineChanges;
+    const changes: OfflineChanges = JSON.parse(changesAnswer.text);
     const everything = full || changes.full;
     // The app's files of the running build (one small list).
     const assetsAnswer = await fetchJson("/api/offline/assets").catch((error) => {
@@ -474,7 +492,7 @@ async function refreshNow({
       return null;
     });
     done++;
-    const assets = assetsAnswer?.text ? (JSON.parse(assetsAnswer.text) as OfflineAssets) : null;
+    const assets: OfflineAssets | null = assetsAnswer?.text ? JSON.parse(assetsAnswer.text) : null;
     // No list (an older server, a failed request): the copy is not complete.
     // An empty one (a development server without a build) has nothing to store.
     if (!assets) incomplete = true;
@@ -725,9 +743,9 @@ async function refreshNow({
       released: (current.released || []).filter((item) => !handled.some((h) => h.kind === item.kind && h.id === item.id)),
       // The budget chosen meanwhile may be smaller again.
       trim: current.budget === marker.budget ? undefined : current.trim,
-      ...(app ? { app } : {}),
+      ...(!!app && { app }),
       // An incomplete run keeps the old position, so nothing is skipped.
-      ...(incomplete ? {} : { lastRefresh: Date.now(), cursor: changes.now }),
+      ...(!incomplete && { lastRefresh: Date.now(), cursor: changes.now }),
     });
     if (app?.shell && app.complete && browserSupported()) {
       const build = document.querySelector<HTMLMetaElement>('meta[name="flowplan-build"]')?.content;
@@ -745,10 +763,13 @@ async function refreshNow({
     throw error;
   } finally {
     // Switched off meanwhile: nothing fetched may stay behind.
-    if (started !== offlineGeneration() || !(await offlineMarker().catch(() => null))) {
+    if (started !== offlineGeneration() || !(await offlineMarker().catch(() => {
+      console.warn("Offline marker unavailable during cleanup");
+      return null;
+    }))) {
       const copies = store();
-      await copies.remove(DATA_CACHE).catch(() => undefined);
-      for (const name of await copies.names().catch(() => [])) if (isStaticCache(name)) await copies.remove(name).catch(() => undefined);
+      await copies.remove(DATA_CACHE).catch(() => console.warn("Offline cache removal failed"));
+      for (const name of await copies.names().catch(() => [])) if (isStaticCache(name)) await copies.remove(name).catch(() => console.warn("Offline cache removal failed"));
     }
   }
 }
@@ -756,12 +777,17 @@ async function refreshNow({
 // Periodic Background Sync (installed apps in Chromium browsers): the
 // service worker refreshes the copy now and then while the app is closed
 // (switching it off: modules/ui/offline-disable.ts).
+declare global {
+  interface Permissions {
+    query(descriptor: { name: "periodic-background-sync" }): Promise<PermissionStatus>;
+  }
+}
 export async function registerPeriodicSync() {
   if (!browserSupported() || appOfflineBridge()) return false;
   try {
-    const registration = (await navigator.serviceWorker.ready) as PeriodicSyncRegistration;
+    const registration: PeriodicSyncRegistration = await navigator.serviceWorker.ready;
     if (!registration.periodicSync) return false;
-    const status = await navigator.permissions.query({ name: "periodic-background-sync" as PermissionName });
+    const status = await navigator.permissions.query({ name: "periodic-background-sync" });
     if (status.state !== "granted") return false;
     await registration.periodicSync.register(PERIODIC_SYNC_TAG, { minInterval: 6 * 60 * 60 * 1000 });
     return true;

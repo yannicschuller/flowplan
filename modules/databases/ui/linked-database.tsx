@@ -1,6 +1,9 @@
 "use client";
+import { useLiveRef } from "@/modules/ui/ui/use-live-ref";
+import { databaseError, reportDatabaseError, useLatestRequest } from "./database-action";
 import { useT } from "@/modules/i18n/ui/i18n";
-import { useEffect, useRef, useState } from "react";
+import { useSubscription } from "@/modules/ui/ui/effects";
+import { useCallback, useRef, useState } from "react";
 import {
   NodeViewWrapper,
   ReactNodeViewRenderer,
@@ -8,7 +11,7 @@ import {
 } from "@tiptap/react";
 import dynamic from "@/modules/ui/ui/lazy-view";
 import { loadView } from "@/modules/ui/ui/view-fallback";
-import { loadHost } from "@/modules/ui/host-slots";
+import { loadHost, type Hosts } from "@/modules/ui/host-slots";
 import { LinkedDatabase } from "@/modules/document-model/document-schema";
 import type { Page, MemberProfile, Role } from "@/modules/shared/types";
 import type { DatabaseData } from "@/modules/database-model/database-data";
@@ -38,6 +41,7 @@ export type LinkedEditorContext = {
   update: () => string;
   receive: (state: string) => void;
 };
+type DatabaseMutation = Parameters<Hosts["databaseView"]["default"]>[0]["mutate"];
 type LinkedData = DatabaseData & {
   page: Page;
   role: Role;
@@ -53,8 +57,7 @@ function LinkedDatabaseView({
   updateAttributes,
 }: NodeViewProps) {
   const t = useT();
-  const context = () =>
-    (extension.options.context as () => LinkedEditorContext)();
+  const context = (): LinkedEditorContext => extension.options.context();
   const host = context().pageId,
     hostRow = context().rowId,
     block = String(node.attrs.id);
@@ -67,12 +70,11 @@ function LinkedDatabaseView({
   const [searchRequest, setSearchRequest] = useState(0);
   const searching = useRef(false);
   const wrapper = useRef<HTMLDivElement>(null);
-  useEffect(() => {
+  useSubscription(() => {
     const el = wrapper.current;
-    if (!el) return;
     const ask = () => setSearchRequest((n) => n + 1);
-    el.addEventListener(LINKED_SEARCH_EVENT, ask);
-    return () => el.removeEventListener(LINKED_SEARCH_EVENT, ask);
+    el?.addEventListener(LINKED_SEARCH_EVENT, ask);
+    return () => el?.removeEventListener(LINKED_SEARCH_EVENT, ask);
   }, []);
   // Reading mode makes the whole embed read-only (issue #67).
   const editorEditable = useEditorEditable(editor);
@@ -85,58 +87,58 @@ function LinkedDatabaseView({
         hostLocked: data.hostLocked,
       })
     : null;
-  const lockedRef = useRef(false);
-  lockedRef.current = !!access?.reading;
-  const sequence = useRef(0),
-    busy = useRef(false),
-    alive = useRef(true);
-  async function load() {
+  const lockedRef = useLiveRef(!!access?.reading);
+  const busy = useRef(0);
+  const url = hostRow
+    ? `/api/pages/${host}/rows/${hostRow}/linked/${block}`
+    : `/api/pages/${host}/linked/${block}`;
+  const start = useLatestRequest(url);
+  const load = useCallback(async () => {
     if (busy.current) return;
-    const request = ++sequence.current;
+    const currentRequest = start();
     try {
-      const next = await api<LinkedData>(
-        hostRow
-          ? `/api/pages/${host}/rows/${hostRow}/linked/${block}`
-          : `/api/pages/${host}/linked/${block}`,
-      );
-      if (alive.current && request === sequence.current) {
+      const next = await api<LinkedData>(url);
+      if (currentRequest()) {
         setData(next);
         setError("");
       }
       return next;
     } catch (error) {
-      if (alive.current && request === sequence.current) {
+      if (currentRequest()) {
         setData(null);
-        setError((error as Error).message);
+        setError(databaseError(error));
       }
     }
-  }
-  useEffect(() => {
-    alive.current = true;
-    void load();
-    const timer = setInterval(load, 2500);
+  }, [url, start]);
+  useSubscription(() => {
+    let refreshing = false;
+    const refresh = () => {
+      if (refreshing) return;
+      refreshing = true;
+      load().finally(() => { refreshing = false; }).catch(reportDatabaseError);
+    };
+    refresh();
+    const timer = setInterval(refresh, 2500);
     window.addEventListener("focus", load);
     return () => {
-      alive.current = false;
-      sequence.current++;
       clearInterval(timer);
       window.removeEventListener("focus", load);
     };
-  }, [host, hostRow, block]);
+  }, [load]);
   // Shown in the page: its "+ Eigenschaft" can offer this database's
   // properties for formulas, relations and rollups (#853).
   const sourceId = data?.page.id,
     sourceTitle = data?.page.title;
-  useEffect(() => {
-    if (!sourceId) return;
-    return registerLinkedDatabase({ block, host, hostRow, source: sourceId, title: sourceTitle || "" });
+  useSubscription(() => {
+    const unregister = sourceId ? registerLinkedDatabase({ block, host, hostRow, source: sourceId, title: sourceTitle || "" }) : undefined;
+    return () => unregister?.();
   }, [block, host, hostRow, sourceId, sourceTitle]);
-  async function mutate(mutation: Record<string, unknown>) {
+  async function mutate(mutation: Parameters<DatabaseMutation>[0]) {
     if (!data) throw new Error(t("Datenquelle wird geladen.", "Loading data source."));
-    if (lockedRef.current)
+    if (lockedRef.current !== false)
       throw new Error(t("Im Lesemodus lässt sich die Datenbank nur ansehen.", "In reading mode the database can only be viewed."));
-    busy.current = true;
-    ++sequence.current;
+    busy.current++;
+    const currentRequest = start();
     setError("");
     try {
       const current = context();
@@ -155,10 +157,10 @@ function LinkedDatabaseView({
         mutation,
       });
       current.receive(response.state);
-      if (alive.current) setData(response.data);
+      if (currentRequest()) setData(response.data);
       return response.result;
     } finally {
-      busy.current = false;
+      busy.current--;
     }
   }
   const current = context();
@@ -261,7 +263,7 @@ function LinkedDatabaseView({
       {error && (
         <div className="linked-database-error flex flex-wrap items-center gap-fixed-12 p-[theme(--spacing-fixed-12)_0]" role="status">
           {error}
-          <button className="button compact" onClick={() => void load()}>
+          <button className="button compact" onClick={() => load()}>
             {t("Erneut laden", "Reload")}
           </button>
         </div>

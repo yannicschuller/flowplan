@@ -28,7 +28,7 @@ export function logSecrets(env: Record<string, string | undefined> = process.env
 }
 
 const MASK = "[redacted]";
-const RULES: [RegExp, string | ((...m: string[]) => string)][] = [
+const RULES: [RegExp, string][] = [
   // https://user:password@host, postgres://user:password@host
   [/\b([a-z][a-z0-9+.-]{1,20}:\/\/)[^\s/@:]+(?::[^\s/@]*)?@/gi, `$1${MASK}@`],
   [/\b(bearer|basic|token)\s+[A-Za-z0-9._~+/=-]{8,}/gi, `$1 ${MASK}`],
@@ -54,6 +54,6 @@ export function redactLogLine(line: string, secrets: string[] = logSecrets()): s
   for (const secret of secrets) out = out.split(secret).join(MASK);
   // Their encoded spellings and the known key shapes.
   out = redactSecrets(out, secrets);
-  for (const [pattern, replacement] of RULES) out = out.replace(pattern, replacement as string);
+  for (const [pattern, replacement] of RULES) out = out.replace(pattern, replacement);
   return maskAddresses(out);
 }

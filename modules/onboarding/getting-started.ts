@@ -4,8 +4,10 @@
 // happen (gettingStartedAfterCommand, noteGettingStarted after an import)
 // or from the browser (the app, the search), and by hand. The list a person
 // sees: modules/settings-kit/getting-started-items.ts.
+import { isOneOf } from "@/modules/shared/is-one-of";
 import { z } from "zod";
 import { and, eq, sql } from "drizzle-orm";
+import type { CommandRunner } from "@/modules/platform/command-runner";
 import { db } from "@/modules/platform/db-driver";
 import { orm } from "@/modules/platform/orm";
 import { gettingStartedTable } from "@/modules/platform/db-schema/getting-started";
@@ -18,17 +20,18 @@ import {
   checklistView,
   type ChecklistItem,
   type ChecklistState,
-  type OnboardingGoal,
-  type OnboardingSource,
 } from "@/modules/settings-kit/getting-started-items";
 import type { Identity } from "@/modules/shared/types";
 
 function parseDone(text: string): ChecklistState["done"] {
   try {
-    const value = JSON.parse(text) as Record<string, unknown>;
-    return Object.fromEntries(
-      Object.entries(value).filter(([k, v]) => (CHECKLIST_ITEMS as readonly string[]).includes(k) && typeof v === "number"),
-    ) as ChecklistState["done"];
+    const value: unknown = JSON.parse(text);
+    const done: ChecklistState["done"] = {};
+    if (!z.util.isObject(value)) return done;
+    for (const [key, at] of Object.entries(value)) {
+      if (isOneOf(CHECKLIST_ITEMS, key) && z.util.getParsedType(at) === "number") done[key] = Number(at);
+    }
+    return done;
   } catch {
     return {};
   }
@@ -46,8 +49,8 @@ function stateOf(row: Row): ChecklistState {
   return {
     startedAt: row.started_at,
     hiddenAt: row.hidden_at,
-    goal: (ONBOARDING_GOALS as readonly string[]).includes(row.goal || "") ? (row.goal as OnboardingGoal) : null,
-    source: (ONBOARDING_SOURCES as readonly string[]).includes(row.source || "") ? (row.source as OnboardingSource) : null,
+    goal: isOneOf(ONBOARDING_GOALS, row.goal) ? row.goal : null,
+    source: isOneOf(ONBOARDING_SOURCES, row.source) ? row.source : null,
     done: parseDone(row.done),
   };
 }
@@ -97,7 +100,7 @@ const startSchema = z.object({
 const markSchema = z.object({ workspaceId: z.uuid(), item: z.enum(CHECKLIST_ITEMS), done: z.boolean() });
 const hideSchema = z.object({ workspaceId: z.uuid(), hidden: z.boolean() });
 
-export async function gettingStartedCommand(user: Identity, action: string, input: Record<string, unknown>, now = Date.now()) {
+export async function gettingStartedCommand(user: Identity, action: string, input: Parameters<CommandRunner>[1], now = Date.now()) {
   if (action === "gettingStarted.start") {
     const b = startSchema.parse(input);
     await requireMember(user, b.workspaceId);

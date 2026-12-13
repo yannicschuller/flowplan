@@ -1,15 +1,23 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { z } from "zod";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Identity } from "../modules/shared/types";
+
+const channels = z.looseObject({ inbox: z.boolean(), push: z.boolean() });
+const preferences = z.object({ reminder: channels, guest: channels });
+function assertPreferences(value: Awaited<ReturnType<typeof command>>): asserts value is z.infer<typeof preferences> {
+  preferences.parse(value);
+}
+
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-notify-"));
 const { run, id, all } = await import("../modules/platform/db");
 const { createWorkspace } = await import("../modules/workspaces/seed");
 const { command } = await import("../modules/api/api");
 
-async function account(name: string) {
+async function account(name: string): Promise<Identity> {
   const uid = id();
   await run(
     "INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)",
@@ -26,7 +34,7 @@ async function account(name: string) {
     isAdmin: false,
     disabled: 0,
     created_at: "",
-  } as Identity;
+  };
 }
 const me = await account("notify-me"),
   other = await account("notify-other");
@@ -132,12 +140,13 @@ test("notification kinds can be switched off for the inbox or for push", async (
   ]);
   assert.deepEqual(await pushed(), ["Erinnerung"]);
   // Push without inbox is not possible; defaults stay on.
-  const prefs = (await command(person, {
+  const prefs = await command(person, {
     action: "notification.prefs",
     kind: "reminder",
     inbox: false,
     push: true,
-  })) as Record<string, { inbox: boolean; push: boolean }>;
+  });
+  assertPreferences(prefs);
   assert.deepEqual(prefs.reminder, { inbox: false, push: false, email: false, messenger: false });
   // Untouched kinds follow the defaults (guest comments: no e-mail, no chat apps).
   assert.deepEqual(prefs.guest, { inbox: true, push: true, email: false, messenger: false });

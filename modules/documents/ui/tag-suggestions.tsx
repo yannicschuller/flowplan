@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type RefObject } from "react";
+import { useLayoutSync } from "@/modules/ui/ui/effects";
 import { createPortal } from "react-dom";
 import { CaretDown } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
@@ -56,7 +57,7 @@ export function TagSuggestList({
 }) {
   const list = useRef<HTMLDivElement>(null);
   const [place, setPlace] = useState<Place | null>(null);
-  useLayoutEffect(() => {
+  useLayoutSync(() => {
     const reposition = () => anchor.current && setPlace(placeAt(anchor.current, 220));
     reposition();
     const onScroll = (e: Event) => {

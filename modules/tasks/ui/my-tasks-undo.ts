@@ -10,8 +10,10 @@
 //
 // #1029: in the start page's widget the shortcut works while the focus is in
 // the widget – or nowhere (the row ticked off has gone) after its own tick-off.
-import { useEffect, useRef, useState, type RefObject } from "react";
-import { api } from "@/modules/ui/ui/ui";
+import { errorText } from "@/modules/platform/error-message";
+import { useDocumentListener } from "@/modules/ui/ui/browser-effects";
+import { useRef, useState, type RefObject } from "react";
+import { api, reportError } from "@/modules/ui/ui/ui";
 import { dismissToast, showUndo, UNDO_COMBO } from "@/modules/ui/ui/toast";
 import { eventMatches, isMacPlatform } from "@/modules/ui/keymap";
 import { useT } from "@/modules/i18n/ui/i18n";
@@ -63,7 +65,7 @@ export function useTickUndo({
     try {
       await api("/api/command", { action: "tasks.batch.undo", undo: tick.steps });
     } catch (e) {
-      onError((e as Error).message);
+      onError(errorText(e));
     }
     await reload();
     onChanged();
@@ -77,31 +79,23 @@ export function useTickUndo({
   };
   // ⌘Z / Ctrl+Z: the last tick-off back – unless someone types, a dialog
   // or menu is open, or the toast's own offer takes it (modules/ui/ui/toast.tsx).
-  const undoLast = useRef<() => boolean>(() => false);
-  undoLast.current = () => {
-    const tick = ticks.current[ticks.current.length - 1];
-    if (!tick) return false;
-    void undoTick(tick);
-    return true;
-  };
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.defaultPrevented || e.repeat || !eventMatches(e, UNDO_COMBO, isMacPlatform())) return;
-      const el = e.target instanceof Element ? e.target : null;
-      if (typingIn(el) || typingIn(document.activeElement) || el?.closest('[role="dialog"], [role="menu"]')) return;
-      // A dialog, or the destination panel of "Aufgabe hinzufügen …" (#1023) open.
-      if (document.querySelector('[role="dialog"][aria-modal="true"], .my-tasks-target-panel')) return;
-      // The widget (#1029): with the focus in it – or nowhere (the row
-      // ticked off has gone) after its own tick-off.
-      if (compact) {
-        const focus = document.activeElement;
-        const nowhere = !focus || focus === document.body;
-        if (!(list.current?.contains(focus) || (nowhere && lastTicker === ticker))) return;
-      }
-      if (undoLast.current()) e.preventDefault();
-    };
-    document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
-  }, [compact, ticker, list]);
+  useDocumentListener("keydown", (e) => {
+    if (e.defaultPrevented || e.repeat || !eventMatches(e, UNDO_COMBO, isMacPlatform())) return;
+    const el = e.target instanceof Element ? e.target : null;
+    if (typingIn(el) || typingIn(document.activeElement) || el?.closest('[role="dialog"], [role="menu"]')) return;
+    // A dialog, or the destination panel of "Aufgabe hinzufügen …" (#1023) open.
+    if (document.querySelector('[role="dialog"][aria-modal="true"], .my-tasks-target-panel')) return;
+    // The widget (#1029): with the focus in it – or nowhere (the row
+    // ticked off has gone) after its own tick-off.
+    if (compact) {
+      const focus = document.activeElement;
+      const nowhere = !focus || focus === document.body;
+      if (!(list.current?.contains(focus) || (nowhere && lastTicker === ticker))) return;
+    }
+    const tick = ticks.current.at(-1);
+    if (!tick) return;
+    undoTick(tick).catch(reportError);
+    e.preventDefault();
+  });
   return { remember, forget };
 }

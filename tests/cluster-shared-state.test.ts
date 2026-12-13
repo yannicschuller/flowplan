@@ -83,7 +83,7 @@ test("a launched job's outcome is in the database: any instance answers the poll
 
 test("errors keep what the route answers: status and text, invalid input, or a plain failure", async () => {
   const owner = await person();
-  const failing = (error: unknown) => jobs.launchJob(owner, "import", "bad.zip", () => Promise.reject(error));
+  const failing = (error: Error) => jobs.launchJob(owner, "import", "bad.zip", () => Promise.reject(error));
   const http = await failing(new HttpError(413, "ZIP darf maximal 100 MB groß sein."));
   let input: unknown;
   try {
@@ -91,21 +91,25 @@ test("errors keep what the route answers: status and text, invalid input, or a p
   } catch (error) {
     input = error;
   }
+  assert.ok(input instanceof z.ZodError);
   const invalid = await failing(input);
   const plain = await failing(new Error("disk on fire"));
   await settled(owner);
-  const httpOutcome = (await jobs.jobOutcome(owner, http)) as { status: "failed"; error: unknown };
-  assert.equal(httpOutcome.status, "failed");
+  const httpOutcome = await jobs.jobOutcome(owner, http);
+  assert.equal(httpOutcome?.status, "failed");
   assert.ok(httpOutcome.error instanceof HttpError);
-  assert.equal((httpOutcome.error as InstanceType<typeof HttpError>).status, 413);
-  assert.equal((httpOutcome.error as Error).message, "ZIP darf maximal 100 MB groß sein.");
-  const invalidOutcome = (await jobs.jobOutcome(owner, invalid)) as { error: unknown };
+  assert.equal((httpOutcome.error).status, 413);
+  assert.equal(httpOutcome.error.message, "ZIP darf maximal 100 MB groß sein.");
+  const invalidOutcome = await jobs.jobOutcome(owner, invalid);
+  assert.equal(invalidOutcome?.status, "failed");
   assert.ok(invalidOutcome.error instanceof z.ZodError);
-  assert.equal((invalidOutcome.error as z.ZodError).issues.length, 1);
-  assert.deepEqual((invalidOutcome.error as z.ZodError).issues[0].path, ["spaceId"]);
-  const plainOutcome = (await jobs.jobOutcome(owner, plain)) as { error: unknown };
+  assert.equal((invalidOutcome.error).issues.length, 1);
+  assert.deepEqual((invalidOutcome.error).issues[0].path, ["spaceId"]);
+  const plainOutcome = await jobs.jobOutcome(owner, plain);
+  assert.equal(plainOutcome?.status, "failed");
+  assert.ok(plainOutcome.error instanceof Error);
   assert.ok(!(plainOutcome.error instanceof HttpError));
-  assert.equal((plainOutcome.error as Error).message, "disk on fire");
+  assert.equal(plainOutcome.error.message, "disk on fire");
 });
 
 test("an import running on another instance blocks a second one; one whose instance died is interrupted", async () => {
@@ -195,7 +199,9 @@ test("parallel AI answers: without Redis each instance counts on its own (logged
   process.env.REDIS_URL = "redis://127.0.0.1:1/0";
   const errors: string[] = [];
   const error = console.error;
-  console.error = (...line: unknown[]) => void errors.push(line.map(String).join(" "));
+  console.error = (...line: unknown[]) => {
+    errors.push(line.map(String).join(" "));
+  };
   try {
     await inCluster(async () => {
       const user = "ai-no-redis";

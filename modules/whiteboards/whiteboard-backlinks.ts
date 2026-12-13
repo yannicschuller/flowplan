@@ -16,6 +16,7 @@
 // Only what the reader may see: the page or record itself (else nothing),
 // and of the boards only those they may open (not in the trash, not behind
 // a journal PIN). Covered cards (workshops) stay out until uncovered.
+import { isCellText } from "@/modules/database-model/empty-value";
 import * as Y from "yjs";
 import { all, one, run, transaction } from "@/modules/platform/db";
 import { readerThread } from "@/modules/platform/db-driver/context";
@@ -34,11 +35,13 @@ export const BOARD_BACKLINKS_LIMIT = 50;
 export type BoardCardRef = { itemId: string; pageId: string; rowId: string };
 // The cards of a board's items: page and record cards (pins too), not
 // covered ones, each with a well-formed target.
-export function boardCardRefs(items: readonly Pick<WhiteboardItem, "id" | "type" | "pageId" | "rowId" | "covered">[]): BoardCardRef[] {
+type StoredCard = Pick<WhiteboardItem, "id" | "type"> & { pageId?: unknown; rowId?: unknown; covered?: unknown };
+const isTargetId = (id: StoredCard["pageId"]): id is string => isCellText(id) && UUID.test(id);
+export function boardCardRefs(items: readonly StoredCard[]): BoardCardRef[] {
   const out: BoardCardRef[] = [];
   for (const item of items) {
-    if (item.type !== "card" || item.covered || typeof item.pageId !== "string" || !UUID.test(item.pageId) || !ITEM_ID.test(item.id)) continue;
-    const rowId = typeof item.rowId === "string" && UUID.test(item.rowId) ? item.rowId : "";
+    if (item.type !== "card" || item.covered || !isTargetId(item.pageId) || !ITEM_ID.test(item.id)) continue;
+    const rowId = isTargetId(item.rowId) ? item.rowId : "";
     if (item.rowId && !rowId) continue;
     out.push({ itemId: item.id, pageId: item.pageId.toLowerCase(), rowId: rowId.toLowerCase() });
   }
@@ -49,10 +52,10 @@ export function stateCardRefs(state: Uint8Array): BoardCardRef[] {
   const doc = new Y.Doc();
   try {
     Y.applyUpdate(doc, state);
-    const items: Pick<WhiteboardItem, "id" | "type" | "pageId" | "rowId" | "covered">[] = [];
+    const items: StoredCard[] = [];
     doc.getMap<Y.Map<unknown>>("items").forEach((map, id) => {
       if (!(map instanceof Y.Map) || map.get("type") !== "card") return;
-      items.push({ id, type: "card", pageId: map.get("pageId") as string, rowId: map.get("rowId") as string, covered: map.get("covered") as boolean });
+      items.push({ id, type: "card", pageId: map.get("pageId"), rowId: map.get("rowId"), covered: map.get("covered") });
     });
     return boardCardRefs(items);
   } catch {
@@ -90,8 +93,8 @@ export async function drainBoardCards() {
         // board again.
         await run("DELETE FROM whiteboard_card_dirty WHERE board_id=?", board_id);
         const stored = await one<{ state: Uint8Array }>("SELECT state FROM whiteboards WHERE page_id=?", board_id);
-        if (!stored) return void (await run("DELETE FROM whiteboard_cards WHERE board_id=?", board_id));
-        await indexBoardCards(board_id, stateCardRefs(stored.state));
+        if (!stored) await run("DELETE FROM whiteboard_cards WHERE board_id=?", board_id);
+        else await indexBoardCards(board_id, stateCardRefs(stored.state));
       });
   }
 }

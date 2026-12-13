@@ -17,8 +17,8 @@ import { saveFeatureModules, useFeatureModules } from "@/modules/feature-modules
 import { useT } from "@/modules/i18n/ui/i18n";
 import { FeatureCards, useFeatureCounts } from "@/modules/feature-modules/ui/feature-cards";
 import { SettingGroup, SettingRow } from "@/modules/settings-kit/ui/settings-ui";
-import { SaveState, useSaveState } from "@/modules/ui/ui/form-primitives";
-import { useUserSettings } from "../user-context";
+import { SaveState } from "@/modules/ui/ui/form-primitives";
+import { useSettingsSave, useUserSettings } from "../user-context";
 import { Sparkle } from "@phosphor-icons/react";
 import { aiUsable } from "@/modules/ai/client";
 
@@ -31,9 +31,9 @@ export function FeatureModulesSettings() {
   const state = useFeatureModules();
   // The feature assistant (#838): the questions and the proposal again.
   const [assistant, setAssistant] = useState(false);
-  const [status, run] = useSaveState();
+  const [status, run] = useSettingsSave();
   const counts = useFeatureCounts(mutate, { scope: "me" });
-  const save = (hidden: FeatureModule[] | null) => void run(() => saveFeatureModules(mutate, hidden));
+  const save = (hidden: FeatureModule[] | null) => run(() => saveFeatureModules(mutate, hidden));
   const resolved = resolveLevels({ instanceOff: state.off, workspaceOff: state.workspaceOff, hidden: state.hidden });
   return (
     <SettingGroup

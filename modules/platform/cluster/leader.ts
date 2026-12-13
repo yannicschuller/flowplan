@@ -28,6 +28,7 @@ import { postgresSchema } from "../db-driver/context";
 import { dutySessionGeneration, dutySessionQuery, sessionGeneration, sessionQuery } from "./pg-session";
 import { primaryProcess } from "./processes";
 import { measureNative } from "../native-memory";
+import { errorMessage } from "../error-message";
 
 type State = {
   leader: boolean;
@@ -45,7 +46,7 @@ type State = {
   active: Set<string>;
   skipped: number;
 };
-const holder = globalThis as unknown as { flowplanLeader?: State };
+const holder: typeof globalThis & { flowplanLeader?: State } = globalThis;
 const state = (): State =>
   (holder.flowplanLeader ??= { leader: false, since: null, generation: -1, term: null, running: false, handlers: new Set(), lastError: null, stopped: false, duties: new Set(), active: new Set(), skipped: 0 });
 
@@ -122,14 +123,14 @@ export async function electionRound() {
         s.term = await raiseTerm();
       } catch (error) {
         // Without a term no round could start: give the lock back.
-        await sessionQuery("SELECT pg_advisory_unlock(hashtextextended($1,0))", [leaderLockKey()]).catch(() => {});
+        await sessionQuery("SELECT pg_advisory_unlock(hashtextextended($1,0))", [leaderLockKey()]).catch(() => console.error("Failed to release leader lock"));
         throw error;
       }
       s.generation = sessionGeneration();
       change(s, true);
     }
   } catch (error) {
-    s.lastError = (error as Error).message;
+    s.lastError = errorMessage(error) ?? "Leader election failed";
     change(s, false);
   }
 }
@@ -175,7 +176,7 @@ async function fencedRound<T>(s: State, name: string, fn: () => Promise<T>): Pro
       return undefined;
     }
   } catch (error) {
-    s.lastError = (error as Error).message;
+    s.lastError = errorMessage(error) ?? "Leader duty lock failed";
     if (lockedOn !== null) await unlockDuty(key, lockedOn);
     s.skipped++;
     return undefined;
@@ -189,7 +190,7 @@ async function fencedRound<T>(s: State, name: string, fn: () => Promise<T>): Pro
 async function unlockDuty(key: string, generation: number) {
   // On a renewed connection the lock is gone already.
   if (dutySessionGeneration() !== generation) return;
-  await dutySessionQuery("SELECT pg_advisory_unlock(hashtextextended($1,0))", [key]).catch(() => {});
+  await dutySessionQuery("SELECT pg_advisory_unlock(hashtextextended($1,0))", [key]).catch(() => console.error("Failed to release duty lock"));
 }
 async function track<T>(s: State, fn: () => Promise<T>): Promise<T> {
   const p = fn();
@@ -211,7 +212,7 @@ export async function waitForDuties(deadline: number) {
   const s = state();
   while (s.duties.size && Date.now() < deadline) {
     let timer: ReturnType<typeof setTimeout> | undefined;
-    await Promise.race([Promise.allSettled([...s.duties]), new Promise((r) => (timer = setTimeout(r, Math.max(0, deadline - Date.now()))))]);
+    await Promise.race([Promise.allSettled(s.duties), new Promise((r) => (timer = setTimeout(r, Math.max(0, deadline - Date.now()))))]);
     clearTimeout(timer);
   }
 }
@@ -221,18 +222,20 @@ export function startLeaderElection() {
   const s = state();
   if (!clusterMode() || s.timer || s.stopped) return;
   const every = Math.max(500, Number(process.env.FLOWPLAN_LEADER_INTERVAL) || 5000);
-  const round = async () => {
+  const round = () => {
     if (s.running) return;
     s.running = true;
-    try {
-      await electionRound();
-    } finally {
-      s.running = false;
-    }
+    electionRound()
+      .catch((error) => {
+        s.lastError = errorMessage(error) ?? "Leader election failed";
+      })
+      .finally(() => {
+        s.running = false;
+      });
   };
-  s.timer = setInterval(() => void round(), every);
+  s.timer = setInterval(round, every);
   s.timer.unref?.();
-  void round();
+  round();
 }
 
 // Gives the lead up (graceful shutdown): another instance takes over at

@@ -12,14 +12,16 @@ import { useStableT } from "./model";
 
 type Props = { part: string; children: ReactNode };
 
-export class PartBoundary extends Component<Props, { error: Error | null }> {
-  state = { error: null as Error | null };
-  static getDerivedStateFromError(error: unknown) {
+type BoundaryState = { error: Error | null };
+
+export class PartBoundary extends Component<Props, BoundaryState> {
+  state: BoundaryState = { error: null };
+  static getDerivedStateFromError<Thrown>(error: Thrown) {
     return { error: error instanceof Error ? error : new Error(String(error)) };
   }
-  componentDidCatch(error: unknown, info: ErrorInfo) {
+  componentDidCatch(error: Error, info: ErrorInfo) {
     console.error(`Workflow builder: ${this.props.part} failed`, error, info.componentStack);
-    if (typeof window !== "undefined") window.dispatchEvent(new Event(CHECK_EVENT));
+    globalThis.window?.dispatchEvent(new Event(CHECK_EVENT));
   }
   render() {
     if (!this.state.error) return this.props.children;

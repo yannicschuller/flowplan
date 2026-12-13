@@ -20,7 +20,7 @@ async function fixture(page: Page, browser: Browser) {
     throw new Error("Use isolated inline-comment data.");
   await page.request.post("/api/auth/demo", { headers: { origin } });
   const boot = await (await page.request.get("/api/bootstrap")).json();
-  const command = async (data: Record<string, unknown>, p = page) => {
+  const command = async <Input extends { action: string }>(data: Input, p = page) => {
     const r = await p.request.post("/api/command", {
       headers: { origin },
       data,
@@ -270,7 +270,7 @@ test("inline document threads support reader replies, editing, reactions, resolu
       "false",
     );
     await f.other.locator(".tiptap").evaluate((el) => {
-      (el as HTMLElement).focus();
+      el.focus();
       const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
       for (let node = walker.nextNode(); node; node = walker.nextNode()) {
         const offset = node.textContent?.indexOf("Delta") ?? -1;
@@ -557,7 +557,7 @@ test("comment notification links open exact row threads, survive reload and supp
         configurable: true,
         value: {
           writeText: async (text: string) => {
-            (window as any).__copiedLink = text;
+            Object.assign(window, { __copiedLink: text });
           },
         },
       });
@@ -565,7 +565,10 @@ test("comment notification links open exact row threads, survive reload and supp
     await f.other
       .getByRole("button", { name: "Kommentarlink kopieren", exact: true })
       .click();
-    expect(await f.other.evaluate(() => (window as any).__copiedLink)).toBe(
+    expect(await f.other.evaluate(() => {
+      const w: Window & { __copiedLink?: string } = window;
+      return w.__copiedLink;
+    })).toBe(
       `${origin}/${target}`,
     );
     await f.other.reload();

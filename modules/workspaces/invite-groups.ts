@@ -34,7 +34,7 @@ export const inviteGroupIdsInput = z.array(z.string().min(1).max(300)).max(MAX_I
 
 // The groups an owner chose, checked against the workspace: the JSON to
 // store, or null for none.
-export async function chosenInviteGroups(workspaceId: string, raw: unknown): Promise<string | null> {
+export async function chosenInviteGroups(workspaceId: string, raw: Parameters<typeof inviteGroupIdsInput.parse>[0]): Promise<string | null> {
   const ids = [...new Set(inviteGroupIdsInput.parse(raw) ?? [])];
   if (!ids.length) return null;
   if (ids.some(isDirectoryKey))
@@ -44,11 +44,12 @@ export async function chosenInviteGroups(workspaceId: string, raw: unknown): Pro
   return JSON.stringify(ids);
 }
 
+const groupId = z.string();
 export function storedInviteGroups(json: string | null | undefined): string[] {
   if (!json) return [];
   try {
-    const parsed = JSON.parse(json);
-    return Array.isArray(parsed) ? parsed.filter((g): g is string => typeof g === "string") : [];
+    const parsed: unknown = JSON.parse(json);
+    return Array.isArray(parsed) ? parsed.filter((g): g is string => groupId.safeParse(g).success) : [];
   } catch {
     return [];
   }
@@ -74,7 +75,7 @@ export async function addInviteGroups(userId: string, workspaceId: string, json:
   let identity: Identity | null = null;
   if (member.role === "owner") {
     const account = await one<Identity>("SELECT * FROM users WHERE id=?", userId);
-    identity = account ? ({ ...account, groups: [], isAdmin: false } as Identity) : null;
+    identity = account ? { ...account, groups: [], isAdmin: false } : null;
   }
   const added: string[] = [];
   for (const gid of ids) {

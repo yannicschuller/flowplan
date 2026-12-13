@@ -13,16 +13,16 @@ import { ct } from "@/modules/platform/content-locale";
 import { posix } from "node:path";
 import {
   attr, byTag, children, codeBlockHtml, esc, fileRef, find, findOne, hasClass, isElement, mergeLists, mimeOf, pageRef,
-  parseHtml, parseXml, renderNodes, taskItem, text, type ChildNode, type Element, type Rule,
+  parseHtml, parseXml, renderNodes, taskItem, text, type Element, type Rule,
 } from "./html";
-import { importReport, isoDate, warningList, zipImportFile, type ImportFile, type ImportPage, type ImportTree } from "./types";
+import { importLookup, importReport, isoDate, warningList, zipImportFile, type ImportFile, type ImportPage, type ImportTree } from "./types";
 import {
   STATUS_MACRO, excerptRef, htmlMacro, labelsByPage, pagePropertiesOf, recentHtml, reportLabel, statusHtml, subPagesHtml, tocHtml, type MacroParam,
 } from "./confluence-macros";
 import { zipText, type ZipData } from "../zip-file";
 import { decodeName } from "@/modules/platform/zip-names";
 
-const CALLOUTS: Record<string, string> = { info: "note", information: "note", tip: "tip", note: "warning", warning: "caution", panel: "note" };
+const CALLOUTS = { info: "note", information: "note", tip: "tip", note: "warning", warning: "caution", panel: "note" };
 const decodePath = (href: string) => {
   try {
     return decodeName(href.split(/[?#]/)[0]);
@@ -71,7 +71,7 @@ function parseConfluenceHtml(entries: Map<string, ZipData>): ImportTree {
       }
     };
     const lists = find(index.children, byTag("ul")).filter((ul) => {
-      for (let node = ul.parent; node; node = node.parent) if (isElement(node as ChildNode) && (node as Element).name === "ul") return false;
+      for (let node = ul.parent; node; node = node.parent) if (isElement(node) && node.name === "ul") return false;
       return true;
     });
     for (const ul of lists) walk(ul, null);
@@ -128,11 +128,11 @@ function parseConfluenceHtml(entries: Map<string, ZipData>): ImportTree {
         return `<img src="${esc(resolved)}" alt="${esc(attr(el, "alt"))}">`;
       }
       if (el.name === "div" && hasClass(el, "confluence-information-macro")) {
-        const kind = (el.attribs.class || "").match(/confluence-information-macro-(\w+)/g)?.map((c) => c.split("-").pop()!).find((c) => CALLOUTS[c] && c !== "macro") || "information";
+        const kind = (el.attribs.class || "").match(/confluence-information-macro-(\w+)/g)?.map((c) => c.split("-").pop()!).find((c) => importLookup(CALLOUTS, c) && c !== "macro") || "information";
         const titleEl = children(el).find((c) => hasClass(c, "title"));
         const body = find(el, (c) => hasClass(c, "confluence-information-macro-body"))[0];
         const heading = titleEl ? `<p><strong>${esc(text(titleEl).trim())}</strong></p>` : "";
-        return `<aside data-callout="${CALLOUTS[kind] || "note"}">${heading}${body ? renderNodes(body.children, { rule }) : ""}</aside>`;
+        return `<aside data-callout="${importLookup(CALLOUTS, kind) || "note"}">${heading}${body ? renderNodes(body.children, { rule }) : ""}</aside>`;
       }
       if (el.name === "div" && hasClass(el, "expand-container")) {
         const summary = find(el, (c) => hasClass(c, "expand-control-text"))[0];
@@ -155,14 +155,14 @@ function parseConfluenceHtml(entries: Map<string, ZipData>): ImportTree {
     // The attachment list below the page: files the text does not show.
     const section = findOne(doc.children, (el) => attr(el, "id") === "attachments");
     if (section?.parent) {
-      const extra = find(section.parent as Element, byTag("a"))
+      const extra = find(section.parent, byTag("a"))
         .map((a) => ({ href: target(attr(a, "href")), name: text(a).trim() }))
         .filter((a): a is { href: string; name: string } => !!a.href?.startsWith("fp-import://file/") && !used.has(a.href));
       if (extra.length) html += `<p>${extra.map((a) => `<a href="${esc(a.href)}">${esc(a.name)}</a>`).join("<br>")}</p>`;
     }
     // The page properties macro's table: also the page's properties (#807).
     const properties = pagePropertiesOf(find(main ? main.children : [], (el) => hasClass(el, "plugin-tabmeta-details")));
-    pages.push({ key: path, parent: parents.get(path) ?? null, title: title.slice(0, 200), html, ...(properties ? { properties } : {}) });
+    pages.push({ key: path, parent: parents.get(path) ?? null, title: title.slice(0, 200), html, ...(!!properties && { properties }) });
   }
   if (!pages.length) warnings.add("Keine Confluence-Seiten gefunden.");
   return { source: "confluence", title: spaceName, pages, files, warnings: warnings.list() };
@@ -309,7 +309,7 @@ function parseConfluenceXml(entries: Map<string, ZipData>): ImportTree {
           return `<aside data-callout="note"><p>${esc(ct(`Auszug aus „${name}“ (nicht im Import)`, `Excerpt from “${name}” (not in the import)`))}</p></aside>`;
         }
         if (macro === "details") {
-          properties = { ...(properties || {}), ...(pagePropertiesOf(rich ? [rich] : []) || {}) };
+          properties = { ...properties, ...pagePropertiesOf(rich ? [rich] : []) };
           return param("hidden") === "true" ? "" : body();
         }
         if (macro === "detailssummary") {
@@ -323,9 +323,10 @@ function parseConfluenceXml(entries: Map<string, ZipData>): ImportTree {
           );
           return subPagesHtml(() => "", { depth: 3, tag: label });
         }
-        if (CALLOUTS[macro]) {
+        const callout = importLookup(CALLOUTS, macro);
+        if (callout) {
           const title = param("title");
-          return `<aside data-callout="${CALLOUTS[macro]}">${title ? `<p><strong>${esc(title)}</strong></p>` : ""}${rich ? renderNodes(rich.children, { rule, inline: INLINE_AC }) : ""}</aside>`;
+          return `<aside data-callout="${callout}">${title ? `<p><strong>${esc(title)}</strong></p>` : ""}${rich ? renderNodes(rich.children, { rule, inline: INLINE_AC }) : ""}</aside>`;
         }
         if (macro === "code" || macro === "noformat") return codeBlockHtml(plain ? text(plain) : "", macro === "code" ? param("language") : null);
         if (macro === "expand")
@@ -364,16 +365,17 @@ function parseConfluenceXml(entries: Map<string, ZipData>): ImportTree {
     if (rest.length) html += `<p>${rest.map((path) => `<a href="${fileRef(path)}">${esc(files.get(path)!.name)}</a>`).join("<br>")}</p>`;
     const parent = refId(el, "parent");
     const tags = labels.get(pid);
-    pages.push({
+    const page: ImportPage = {
       key: pid,
       parent: pagesById.has(parent) ? parent : null,
       title: pageTitle,
       html,
       created: isoDate(propText(el, "creationDate")),
       updated: isoDate(propText(el, "lastModificationDate")),
-      ...(tags?.length ? { tags } : {}),
-      ...(properties && Object.keys(properties).length ? { properties } : {}),
-    });
+      ...(!!tags?.length && { tags }),
+    };
+    if (properties && Object.keys(properties).length) page.properties = properties;
+    pages.push(page);
   }
   if (!pages.some((p) => !p.synced)) warnings.add("Keine Confluence-Seiten gefunden.");
   return { source: "confluence", title: spaceName || "Confluence", pages, files, warnings: warnings.list(), report };

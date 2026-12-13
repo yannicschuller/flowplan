@@ -95,15 +95,17 @@ export function featurePrompt(request: { text: string; locale: string; audience:
 // bad entry does not lose the others).
 export const featureAnswerSchema = z.object({ blocks: z.array(z.unknown()).max(200) });
 const itemSchema = z.object({
-  id: z.enum(FEATURE_MODULES as unknown as [FeatureModule, ...FeatureModule[]]),
+  id: z.enum(FEATURE_MODULES),
   on: z.boolean(),
   reason: z.string().max(2000).optional(),
 });
 // A reason as one short line of plain text (shown as React text).
-export function cleanReason(value: unknown): string {
-  if (typeof value !== "string") return "";
-  const line = value
-    .replace(/[\u0000-\u001f\u007f-\u009f​-‏‪-‮⁦-⁩]/g, " ")
+const reasonText = z.string();
+export function cleanReason(value: Parameters<typeof reasonText.safeParse>[0]): string {
+  const text = reasonText.safeParse(value);
+  if (!text.success) return "";
+  const line = text.data
+    .replace(/[\p{Cc}\u200b-\u200f\u202a-\u202e\u2066-\u2069]/gu, " ")
     .replace(/[*_`#>]+/g, "")
     .replace(/\s+/g, " ")
     .trim()
@@ -114,7 +116,7 @@ export function cleanReason(value: unknown): string {
 }
 // Known switchable ids only, each once (the first wins), fields id, on and
 // reason – everything else is dropped.
-export function parseFeatureBlocks(answer: unknown): AiBlock[] {
+export function parseFeatureBlocks(answer: Parameters<typeof featureAnswerSchema.safeParse>[0]): AiBlock[] {
   const list = featureAnswerSchema.safeParse(answer);
   if (!list.success) return [];
   const out = new Map<FeatureModule, AiBlock>();
@@ -126,7 +128,7 @@ export function parseFeatureBlocks(answer: unknown): AiBlock[] {
   return [...out.values()];
 }
 
-export async function suggestFeatures(user: Identity, raw: unknown, signal?: AbortSignal): Promise<{ blocks: AiBlock[] }> {
+export async function suggestFeatures(user: Identity, raw: Parameters<typeof featureSuggestInput.parse>[0], signal?: AbortSignal): Promise<{ blocks: AiBlock[] }> {
   const b = featureSuggestInput.parse(raw);
   if (b.workspaceId) await requireMember(user, b.workspaceId);
   // "KI" hidden in Settings → Funktionen: no free text for this person.

@@ -7,6 +7,7 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Identity } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-contacts-"));
 process.env.APP_URL = "https://flowplan.test";
@@ -30,8 +31,8 @@ const owner = await user("owner"),
 const wid = await createWorkspace(owner.id, "Team"),
   boot = await bootstrap(owner, wid);
 await run("INSERT INTO members VALUES(?,?,?)", wid, viewer.id, "viewer");
-const act = async (body: Record<string, unknown>, who = owner): Promise<any> => await command(who, { workspaceId: wid, ...body });
-const pageId = (await act({ action: "page.create", spaceId: boot.spaces[0].id, kind: "database", databaseKind: "contacts", title: "Kontakte" })).id as string;
+const act = async <Input extends { action: string }>(body: Input, who = owner): Promise<any> => await command(who, { workspaceId: wid, ...body });
+const pageId = createdResult(await act({ action: "page.create", spaceId: boot.spaces[0].id, kind: "database", databaseKind: "contacts", title: "Kontakte" })).id;
 const cells = async (rid: string) => JSON.parse((await one<{ cells: string }>("SELECT cells FROM rows WHERE id=?", rid))!.cells);
 
 test("a contacts database has the contact properties, views and a profile card layout", async () => {
@@ -122,7 +123,8 @@ test("vCard import creates contacts with notes, tags and photos; export brings t
 });
 
 test("the page data and the mention card describe contacts; other databases have no card", async () => {
-  const data = (await pageData(owner, pageId)) as { contacts?: { synced: object } };
+  const data = await pageData(owner, pageId);
+  if (!("contacts" in data)) throw new Error("Missing contacts page");
   assert.ok(data.contacts);
   const soren = (await one<{ id: string }>("SELECT id FROM rows WHERE page_id=? AND cells LIKE '%Lindqvist%'", pageId))!;
   const card = (await contactCard(viewer, pageId, soren.id))!;

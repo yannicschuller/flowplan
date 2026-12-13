@@ -8,6 +8,7 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Field, Identity, View } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-board-group-source-"));
 const { run, id } = await import("../modules/platform/db");
@@ -61,7 +62,7 @@ test("the schema: a select property with the option, the board grouped by it", (
 });
 
 test("adding the first group creates the property and the column; records stay in No group; viewers cannot", async () => {
-  const pageId = ((await command(owner, { action: "page.create", workspaceId: wid, spaceId: space, title: "Ideas", kind: "database" })) as { id: string }).id;
+  const pageId = createdResult(await command(owner, { action: "page.create", workspaceId: wid, spaceId: space, title: "Ideas", kind: "database" })).id;
   await command(owner, { action: "database.update", pageId, version: (await database(pageId)).version, fields: plainFields, views: [board] });
   await command(owner, { action: "row.create", pageId, cells: { title: "First idea" } });
   const before = await database(pageId);
@@ -85,7 +86,8 @@ test("adding the first group creates the property and the column; records stay i
 
   // The columns as the board shows them: No group with the record, then
   // the new option, empty.
-  const data = (await pageData(owner, pageId)) as { rows: Parameters<typeof databaseGroups>[0] };
+  const data = await pageData(owner, pageId);
+  if (!("rows" in data) || !data.rows) throw new Error("Expected database rows");
   const groups = configuredGroups(databaseGroups(data.rows, groupingField(after.fields, view), {}), view);
   const labels = groups.map((g) => [g.value === null ? null : g.label, g.rows.length]);
   assert.deepEqual(

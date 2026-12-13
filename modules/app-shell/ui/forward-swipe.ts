@@ -10,7 +10,8 @@
 // selection). The app learns whether the edge goes forward now
 // (FlowplanApp.forwardState): on Android it then keeps a strip of the right
 // edge from the system's back gesture.
-import { useEffect, useRef } from "react";
+import { useLiveRef } from "@/modules/ui/ui/use-live-ref";
+import { useEffect } from "react";
 import { atRightEdge, CHEVRON, FORWARD_EDGE, forwardCommits, forwardSwipeOn, forwardTravel } from "@/modules/ui/forward-swipe";
 import { edgeSwipePref, onEdgeSwipePref } from "@/modules/ui/edge-swipe-pref";
 import { goForward, historySteps, subscribeHistory } from "@/modules/settings-kit/history-nav";
@@ -36,8 +37,7 @@ function env() {
 }
 
 export function useForwardSwipe(drawerOpen: boolean) {
-  const open = useRef(drawerOpen);
-  open.current = drawerOpen;
+  const open = useLiveRef(drawerOpen);
   useEffect(() => {
     if (!nativeApp()) return;
     // The app learns whether the right edge goes forward (once per change).
@@ -179,5 +179,5 @@ export function useForwardSwipe(drawerOpen: boolean) {
       chevron?.remove();
       chevron = null;
     };
-  }, []);
+  }, [open]);
 }

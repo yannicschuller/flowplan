@@ -4,6 +4,7 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Identity } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(
   join(tmpdir(), "flowplan-row-access-"),
 );
@@ -40,23 +41,19 @@ const owner = await user("owner"),
   boot = await bootstrap(owner, wid);
 await run("INSERT INTO members VALUES(?,?,?)", wid, alice.id, "editor");
 await run("INSERT INTO members VALUES(?,?,?)", wid, bob.id, "editor");
-const fails = async (fn: () => unknown, status: number) =>
-  assert.rejects(async () => fn(), (e: any) => e.status === status);
-const pid = (
-  (await command(owner, {
+const fails = async <T>(fn: () => Promise<T>, status: number) =>
+  assert.rejects(fn, { status });
+const pid = createdResult(
+  await command(owner, {
     action: "page.create",
     workspaceId: wid,
     spaceId: boot.spaces[0].id,
     title: "Personalakten",
     kind: "database",
-  })) as { id: string }
+  }),
 ).id;
 const row = async (who: Identity, title: string) =>
-  (
-    (await command(who, { action: "row.create", pageId: pid, cells: { title } })) as {
-      id: string;
-    }
-  ).id;
+  createdResult(await command(who, { action: "row.create", pageId: pid, cells: { title } })).id;
 const version = async (rid: string) =>
   Number((await one("SELECT version FROM rows WHERE id=?", rid))?.version);
 const update = async (who: Identity, rid: string, title: string) =>
@@ -67,10 +64,12 @@ const update = async (who: Identity, rid: string, title: string) =>
     version: await version(rid),
     cells: { title },
   });
-const titles = async (who: Identity) =>
-  (((await pageData(who, pid)) as any).rows as { cells: { title: string } }[]).map(
-    (r) => r.cells.title,
-  );
+async function visibleRows(who: Identity, pageId: string) {
+  const data = await pageData(who, pageId);
+  assert.ok("rows" in data && data.rows);
+  return data.rows;
+}
+const titles = async (who: Identity) => (await visibleRows(who, pid)).map((r) => r.cells.title);
 
 test("records can be read-only or private with grants for people and groups", async () => {
   const secret = await row(alice, "Gehalt Alice"),
@@ -106,7 +105,7 @@ test("records can be read-only or private with grants for people and groups", as
   assert.deepEqual(await titles(alice), ["Gehalt Alice", "Richtlinie", "Offen"]);
   assert.deepEqual(await titles(owner), ["Gehalt Alice", "Richtlinie", "Offen"]);
   const roles = Object.fromEntries(
-    (((await pageData(bob, pid)) as any).rows as { id: string; role: string }[]).map((r) => [
+    (await visibleRows(bob, pid)).map((r) => [
       r.id,
       r.role,
     ]),
@@ -142,14 +141,12 @@ test("records can be read-only or private with grants for people and groups", as
     (await searchWorkspace(alice, wid, "Gehalt")).some((r) => r.rowId === secret),
   );
   // A group grant opens the private record for reading, a person grant for editing.
-  const gid = (
-    (await command(owner, {
+  const gid = createdResult(
+    await command(owner, {
       action: "group.create",
       workspaceId: wid,
       name: "HR",
-    })) as {
-      id: string;
-    }
+    }),
   ).id;
   await run("INSERT INTO group_members VALUES(?,?)", gid, bob.id);
   await command(alice, {
@@ -198,11 +195,9 @@ test("private records stay hidden in copies, trash, versions and public pages", 
     grants: [{ userId: owner.id, role: "viewer" }],
   });
   // Copies by someone without access leave the record out.
-  const copy = (
-    (await command(bob, { action: "page.duplicate", pageId: pid })) as { id: string }
-  ).id;
+  const copy = createdResult(await command(bob, { action: "page.duplicate", pageId: pid })).id;
   assert.ok(
-    !(((await pageData(bob, copy)) as any).rows as { cells: { title: string } }[]).some(
+    !(await visibleRows(bob, copy)).some(
       (r) => r.cells.title === "Vertraulich",
     ),
   );

@@ -101,7 +101,7 @@ export async function createRun(s: StartRun): Promise<string> {
     status: "succeeded",
     due_at: now,
     port: "out",
-    input: s.testGraph ? JSON.stringify({ graph: s.testGraph, ...(s.testOptions ? { options: s.testOptions } : {}) }) : null,
+    input: s.testGraph ? JSON.stringify({ graph: s.testGraph, ...(!!s.testOptions && { options: s.testOptions }) }) : null,
     output,
     started_at: now,
     finished_at: now,
@@ -113,7 +113,7 @@ export async function createRun(s: StartRun): Promise<string> {
   if (s.mode === "live") {
     // The last real event of each trigger, shortened, for test runs (§4.1).
     const [wf] = await orm.select({ last_events: workflows_.last_events }).from(workflows_).where(eq(workflows_.page_id, s.page.id)).limit(1);
-    const last = JSON.parse(wf?.last_events || "{}") as Record<string, unknown>;
+    const last: Record<string, { at: number; runId: string; output: StartRun["triggerValue"] }> = JSON.parse(wf?.last_events || "{}");
     last[s.triggerNode.id] = { at: now, runId, output: output.length > 20_000 ? null : s.triggerValue };
     await orm.update(workflows_).set({ last_events: JSON.stringify(last) }).where(eq(workflows_.page_id, s.page.id));
   }

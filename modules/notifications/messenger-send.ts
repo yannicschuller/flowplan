@@ -13,6 +13,8 @@
 //
 // Tokens only ever travel in the request (a header, or Telegram's URL path,
 // as its API requires); nothing of the answer that could repeat them is kept.
+import { errorMessage } from "@/modules/platform/error-message";
+import { z } from "zod";
 import { safeSend } from "@/modules/platform/safe-fetch";
 import { matrixSendUrl } from "./notification-templates";
 import type { MessengerFailure, MessengerService } from "./messenger-services";
@@ -88,7 +90,7 @@ export function buildRequest(
         }),
       };
     case "ntfy": {
-      const headers: Record<string, string> = { ...json };
+      const headers: HttpRequest["headers"] = { ...json };
       if (config.user && secrets.password) headers.Authorization = `Basic ${Buffer.from(`${config.user}:${secrets.password}`).toString("base64")}`;
       else if (secrets.token) headers.Authorization = `Bearer ${secrets.token}`;
       return {
@@ -129,9 +131,15 @@ export type SendOutcome = { ok: true } | { ok: false; reason: MessengerFailure; 
 export const failureCode = (outcome: SendOutcome) =>
   outcome.ok ? null : `${outcome.reason}${outcome.status ? `:${outcome.status}` : ""}`;
 
-const parse = (body: string) => {
+type ServiceReply = {
+  ok?: unknown;
+  description?: unknown;
+  parameters?: { retry_after?: unknown } | null;
+  retry_after_ms?: unknown;
+};
+const parse = (body: string): ServiceReply => {
   try {
-    return JSON.parse(body) as Record<string, unknown>;
+    return JSON.parse(body);
   } catch {
     return {};
   }
@@ -150,7 +158,7 @@ export function classify(service: MessengerService, response: HttpResponse): Sen
     return { ok: false, reason: "notfound", status };
   if (status === 429) {
     const header = Number(response.headers?.["retry-after"]);
-    const telegram = Number((data.parameters as { retry_after?: number } | undefined)?.retry_after);
+    const telegram = Number(data.parameters?.retry_after);
     const matrix = Number(data.retry_after_ms) / 1000;
     const retryAfter = [telegram, matrix, header].find((n) => Number.isFinite(n) && n > 0);
     return { ok: false, reason: "rate_limited", status, retryAfter: retryAfter ? Math.min(3600, Math.ceil(retryAfter)) : undefined };
@@ -160,8 +168,8 @@ export function classify(service: MessengerService, response: HttpResponse): Sen
 }
 
 // A failed connection: refused internal address or anything on the way.
-export function classifyError(error: unknown): SendOutcome {
-  const message = String((error as Error)?.message || error);
+export function classifyError(error: Parameters<typeof errorMessage>[0]): SendOutcome {
+  const message = errorMessage(error) || z.string().safeParse(error).data || "";
   if (/Interne Adressen|Nur https/i.test(message)) return { ok: false, reason: "private" };
   return { ok: false, reason: "unreachable" };
 }

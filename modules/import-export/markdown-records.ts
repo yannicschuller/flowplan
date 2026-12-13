@@ -8,6 +8,7 @@ import { isTagField, syncTagFieldOptions, tagCells } from "@/modules/databases/t
 import { assertFieldsWritable } from "@/modules/record-access/field-access";
 import { mkdirSync, unlinkSync, writeFileSync } from "node:fs";
 import { posix, resolve } from "node:path";
+import { z } from "zod";
 import { and, asc, eq, sql } from "drizzle-orm";
 import { id, one, onTransactionRollback, transaction, nowText } from "@/modules/platform/db";
 import { orm } from "@/modules/platform/orm";
@@ -19,7 +20,7 @@ import { rowDocumentsTable } from "@/modules/platform/db-schema/row-documents";
 import { rowsTable } from "@/modules/platform/db-schema/rows";
 import { usersTable } from "@/modules/platform/db-schema/users";
 import { HttpError } from "@/modules/platform/http-error";
-import { pageRole, requirePage } from "@/modules/workspaces/permissions";
+import { ACCESS_ROW, pageRole, requirePage, type AccessRow } from "@/modules/workspaces/permissions";
 import { requireUnlocked } from "@/modules/page-locks/page-locks";
 import { readZip } from "./archive";
 import { htmlState } from "@/modules/document-model/document-server";
@@ -30,19 +31,18 @@ import { cellText } from "@/modules/shared/cell-text";
 import { autoDatabaseSnapshot } from "@/modules/databases/database-snapshot";
 import { rowCreated } from "@/modules/workflows/automations";
 import { assertRowAccess } from "@/modules/record-access/row-access";
-import { replaceRowDocument } from "@/modules/document-model/row-document";
-import { snapshotRow } from "@/modules/document-model/row-document";
+import { replaceRowDocument, snapshotRow } from "@/modules/document-model/row-document";
 import { splitFrontmatter, type FrontmatterValue } from "./frontmatter";
 import { aliasField, aliasList, frontmatterAliases } from "@/modules/shared/aliases";
 import { computedTypes } from "@/modules/database-model/field-computed";
 import { exportTitle, importDate } from "./zip-import-fields";
-import type { Field, Identity, Page } from "@/modules/shared/types";
+import type { Field, Identity, Page, Row } from "@/modules/shared/types";
 import { forEachAsync, mapAsync } from "@/modules/shared/each-async";
 import { publishUpload } from "@/modules/platform/storage";
 import { withDefaults } from "@/modules/database-model/field-defaults";
 
 export const MAX_MARKDOWN_RECORDS = 5000;
-const mimeTypes: Record<string, string> = {
+const mimeTypes = new Map(Object.entries({
   png: "image/png",
   jpg: "image/jpeg",
   jpeg: "image/jpeg",
@@ -52,7 +52,7 @@ const mimeTypes: Record<string, string> = {
   pdf: "application/pdf",
   txt: "text/plain",
   csv: "text/csv",
-};
+}));
 
 // The files of an upload: one Markdown file or a ZIP with several.
 export async function markdownEntries(name: string, bytes: Buffer) {
@@ -64,10 +64,13 @@ export async function markdownEntries(name: string, bytes: Buffer) {
 const ALIASES_KEY = "aliases",
   ALIAS_KEYS = ["aliases", "alias"];
 type Parsed = { path: string; title: string; values: Map<string, FrontmatterValue>; body: string; flowplanId?: string };
+const recordId = z.string().regex(/^[0-9a-f-]{36}$/i);
 const lower = (text: string) => text.trim().toLocaleLowerCase("de");
 const isList = (value: FrontmatterValue): value is FrontmatterValue[] => Array.isArray(value);
+const isNumber = (value: FrontmatterValue): value is number => z.util.getParsedType(value) === "number" || Number.isNaN(value);
+const isBoolean = (value: FrontmatterValue) => value === true || value === false;
 const asText = (value: FrontmatterValue): string =>
-  value === null ? "" : isList(value) ? value.map(asText).filter(Boolean).join(", ") : typeof value === "object" ? "" : String(value);
+  value === null ? "" : isList(value) ? value.map(asText).filter(Boolean).join(", ") : z.util.isObject(value) ? "" : String(value);
 // "[[Note]]" and "[Note](note.md)" in a list of relations mean the title.
 const linkTitle = (text: string) =>
   text
@@ -81,16 +84,13 @@ function parse(path: string, text: string, titleNames: string[]): Parsed {
   let title = "";
   // The id of a record exported from Flowplan (below "flowplan:").
   const meta = Object.entries(data).find(([key]) => lower(key) === "flowplan")?.[1];
-  const flowplanId =
-    meta && typeof meta === "object" && !Array.isArray(meta) && typeof meta.id === "string" && /^[0-9a-f-]{36}$/i.test(meta.id)
-      ? meta.id
-      : undefined;
+  const flowplanId = z.util.isObject(meta) ? recordId.safeParse(meta.id).data : undefined;
   // Obsidian's "aliases:" and "alias:" fill the aliases property together.
   const aliases = frontmatterAliases(data);
   if (aliases.length) values.set(ALIASES_KEY, aliases);
   for (const [key, value] of Object.entries(data)) {
     if (lower(key) === "flowplan" || value === null || ALIAS_KEYS.includes(lower(key))) continue;
-    if (!title && titleNames.includes(lower(key)) && !isList(value) && typeof value !== "object") title = asText(value);
+    if (!title && titleNames.includes(lower(key)) && !isList(value) && !z.util.isObject(value)) title = asText(value);
     else values.set(key, value);
   }
   let rest = body.replace(/^\s*\n/, "");
@@ -110,8 +110,8 @@ export function guessType(values: FrontmatterValue[]): Pick<Field, "type" | "opt
     const options = [...new Set(filled.flatMap((v) => (isList(v) ? v : [v])).map(asText).filter(Boolean))];
     return { type: "multiselect", options: options.slice(0, 200) };
   }
-  if (filled.length && filled.every((v) => typeof v === "boolean")) return { type: "checkbox" };
-  if (filled.length && filled.every((v) => typeof v === "number")) return { type: "number" };
+  if (filled.length && filled.every(isBoolean)) return { type: "checkbox" };
+  if (filled.length && filled.every(isNumber)) return { type: "number" };
   const texts = filled.map(asText);
   if (texts.length && texts.every((v) => /^\d{4}-\d{2}-\d{2}/.test(v) && importDate(v))) return { type: "date" };
   if (texts.length && texts.every((v) => /^https?:\/\/\S+$/i.test(v))) return { type: "url" };
@@ -152,7 +152,7 @@ export async function importMarkdownRecords(
   if (!paths.length) throw new HttpError(400, "Keine Markdown-Dateien gefunden.");
   if (paths.length > MAX_MARKDOWN_RECORDS) throw new HttpError(413, `Maximal ${MAX_MARKDOWN_RECORDS} Einträge je Import.`);
   const raw = (await fieldsOf(page.id))!;
-  const fields = JSON.parse(raw.fields) as Field[];
+  const fields: Field[] = JSON.parse(raw.fields);
   const titleField = fields[0];
   const parsed = paths
     .sort((a, b) => a.localeCompare(b, "de"))
@@ -172,14 +172,14 @@ export async function importMarkdownRecords(
     }
   // Records of this database the files came from (round trip), as far as
   // the person may change them.
-  const existing = new Map<string, { id: string; access: string; created_by: string }>();
+  const existing = new Map<string, AccessRow>();
   for (const file of parsed) {
     if (!file.flowplanId) continue;
-    const [row] = (await orm
-      .select({ id: rowsTable.id, access: rowsTable.access, created_by: rowsTable.created_by })
+    const [row] = await orm
+      .select(ACCESS_ROW)
       .from(rowsTable)
       .where(and(eq(rowsTable.id, file.flowplanId), eq(rowsTable.page_id, page.id)))
-      .limit(1)) as { id: string; access: string; created_by: string }[];
+      .limit(1);
     if (!row) continue;
     try {
       await assertRowAccess(user, page, row, true);
@@ -219,9 +219,10 @@ export async function importMarkdownRecords(
         // Raw: the whole row as a Page for pageRole().
         const targetPage = await one<Page>("SELECT * FROM pages WHERE id=? AND deleted_at IS NULL", target);
         if (targetPage && await pageRole(user, targetPage)) {
-          const targetFields = JSON.parse((await fieldsOf(target))?.fields || "[]") as Field[];
+          const targetFields: Field[] = JSON.parse((await fieldsOf(target))?.fields || "[]");
           for (const row of await orm.select({ id: rowsTable.id, cells: rowsTable.cells }).from(rowsTable).where(eq(rowsTable.page_id, target)).orderBy(asc(rowsTable.position))) {
-            const name = lower(cellText((JSON.parse(row.cells) as Record<string, unknown>)[targetFields[0]?.id || "title"]));
+            const cells: Row["cells"] = JSON.parse(row.cells);
+            const name = lower(cellText(cells[targetFields[0]?.id || "title"]));
             if (name && !map.has(name)) map.set(name, row.id);
           }
         }
@@ -245,16 +246,17 @@ export async function importMarkdownRecords(
       field.options = [...(field.options || []), value];
       return value;
     };
-    const cellOf = async (field: Field, value: FrontmatterValue): Promise<unknown> => {
+    type ImportedCell = string | number | boolean | string[] | { text: string; done: boolean }[];
+    const cellOf = async (field: Field, value: FrontmatterValue): Promise<ImportedCell | undefined> => {
       const list = (isList(value) ? value : [value]).map(asText).map((v) => v.trim()).filter(Boolean);
       const text = asText(value).trim();
       switch (field.type) {
         case "number": {
-          const n = typeof value === "number" ? value : Number(text.replace(",", "."));
+          const n = isNumber(value) ? value : Number(text.replace(",", "."));
           return text && Number.isFinite(n) ? n : undefined;
         }
         case "checkbox":
-          return typeof value === "boolean" ? value : /^(true|yes|ja|1|x)$/i.test(text);
+          return isBoolean(value) ? value : /^(true|yes|ja|1|x)$/i.test(text);
         case "date":
           return importDate(text) ?? undefined;
         case "select":
@@ -327,7 +329,7 @@ export async function importMarkdownRecords(
         id: fid,
         page_id: page.id,
         name: posix.basename(target).slice(0, 200),
-        mime: mimeTypes[ext] || "application/octet-stream",
+        mime: mimeTypes.get(ext) || "application/octet-stream",
         size: data.length,
         created_by: user.id,
       });
@@ -338,19 +340,19 @@ export async function importMarkdownRecords(
     const start = Date.now();
     const created: string[] = [];
     const rows = await mapAsync(parsed, async (file) => {
-      const cells: Record<string, unknown> = { [titleField?.id || "title"]: file.title };
+      const cells = new Map<string, ImportedCell>([[titleField?.id || "title", file.title]]);
       for (const [key, value] of file.values) {
         const field = fieldFor(key);
         if (!field || field === titleField || computedTypes.includes(field.type) || field.type === "sprint") continue;
         const cell = await cellOf(field, value);
-        if (cell !== undefined && !(Array.isArray(cell) && !cell.length && field.type !== "multiselect")) cells[field.id] = cell;
+        if (cell !== undefined && !(Array.isArray(cell) && !cell.length && field.type !== "multiselect")) cells.set(field.id, cell);
       }
-      return { file, cells };
+      return { file, cells: Object.fromEntries(cells) };
     });
     // Properties this person may not change (modules/record-access/field-access.ts).
     await assertFieldsWritable(user, page, next, new Set(rows.flatMap((r) => Object.keys(r.cells))));
     // New options and properties get colours in turn (#242).
-    colorOptions(next, JSON.parse(raw.fields) as Field[]);
+    colorOptions(next, fields);
     if (JSON.stringify(next) !== raw.fields)
       await orm
         .update(databasesTable)
@@ -363,7 +365,7 @@ export async function importMarkdownRecords(
       const html = file.body ? await markdownToHtmlAsync(file.body, resolver(file.path)) : "";
       // Round trip: the exported record gets the file's values and text.
       if (update(file)) {
-        const before = JSON.parse((await orm.select({ cells: rowsTable.cells }).from(rowsTable).where(eq(rowsTable.id, rid)).limit(1))[0]!.cells) as Record<string, unknown>;
+        const before: Row["cells"] = JSON.parse((await orm.select({ cells: rowsTable.cells }).from(rowsTable).where(eq(rowsTable.id, rid)).limit(1))[0]!.cells);
         const merged = JSON.stringify({ ...before, ...cells });
         if (merged.length > 200000) throw new HttpError(413, `${file.path}: Datensatz zu groß.`);
         await orm

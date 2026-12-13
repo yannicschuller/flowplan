@@ -37,6 +37,7 @@ import { metricsMinuteTable } from "./db-schema/metrics-minute";
 import { metricsPushTable } from "./db-schema/metrics-push";
 import { metricsRoutesTable } from "./db-schema/metrics-routes";
 import { forgetQuotaPerson } from "./quota-forget";
+import { errorText } from "./error-message";
 
 const MINUTE = 60_000,
   HOUR = 3_600_000,
@@ -96,7 +97,9 @@ export type AiPing = { ok: boolean; ms: number | null; error: string | null; at:
 
 const envOff = () => /^(off|false|0|no)$/i.test(process.env.FLOWPLAN_METRICS?.trim() || "");
 const floorTo = (ms: number, step: number) => Math.floor(ms / step) * step;
-const emptyHist = () => new Array<number>(LATENCY_BUCKETS.length).fill(0);
+const isMetricNumber = (value: number | null | undefined): value is number =>
+  Number.isFinite(value) || Number.isNaN(value) || value === Infinity || value === -Infinity;
+const emptyHist = () => LATENCY_BUCKETS.map(() => 0);
 const SETTING_KEY = "metrics";
 const settings = instanceSettingsTable,
   mm = metricsMinuteTable,
@@ -113,7 +116,7 @@ const saveSetting = (key: string, value: string) =>
   orm.insert(settings).values({ key, value }).onConflictDoUpdate({ target: settings.key, set: { value: q`excluded.value` } });
 
 // Shared by every module instance (route handlers, instrumentation).
-const holder = globalThis as unknown as { flowplanMetrics?: State };
+const holder: typeof globalThis & { flowplanMetrics?: State } = globalThis;
 function state(): State {
   return (holder.flowplanMetrics ??= {
     enabled: !envOff(),
@@ -257,7 +260,8 @@ export function noteCommand(action: string, ms: number, failed: boolean, now = D
 // writeMinute). Only routes used since the last flush are written.
 async function flushRoutes() {
   const s = state();
-  for (const [key, r] of [...s.routes]) {
+  const routes = [...s.routes];
+  for (const [key, r] of routes) {
     s.routes.delete(key);
     const cut = key.indexOf("|");
     const at = Number(key.slice(0, cut)),
@@ -386,7 +390,7 @@ export function noteAiCall(call: AiCall, now = Date.now()) {
   }
   if (call.failure === "timeout") d.timeouts++;
   else if (call.failure) d.errors++;
-  if (typeof call.ms === "number" && Number.isFinite(call.ms) && call.ms >= 0) {
+  if (call.ms != null && Number.isFinite(call.ms) && call.ms >= 0) {
     d.ms += call.ms;
     d.hist[bucketOf(call.ms)]++;
   }
@@ -493,7 +497,8 @@ async function writeActive(at: number, people: number) {
 // the last request.
 export async function flushAi() {
   const s = state();
-  for (const [key, c] of [...s.ai]) {
+  const ai = [...s.ai];
+  for (const [key, c] of ai) {
     s.ai.delete(key);
     const [day, feature] = key.split("|");
     try {
@@ -508,7 +513,8 @@ export async function flushAi() {
   }
   // The details add to the day's row (histograms read and merged under a
   // lock, like the minutes).
-  for (const [key, c] of [...s.aiDetail]) {
+  const aiDetail = [...s.aiDetail];
+  for (const [key, c] of aiDetail) {
     s.aiDetail.delete(key);
     const [day, model, source, workspaceId, userId, feature] = key.split("|");
     try {
@@ -557,7 +563,8 @@ const AI_USAGE_ADDED = {
 export async function forgetAiPerson(userId: string) {
   // What is still in memory is written without the person.
   const s = state();
-  for (const [key, c] of [...s.aiDetail]) {
+  const aiDetail = [...s.aiDetail];
+  for (const [key, c] of aiDetail) {
     const parts = key.split("|");
     if (parts[4] !== userId) continue;
     s.aiDetail.delete(key);
@@ -726,7 +733,7 @@ export async function collectingSince(): Promise<number | null> {
     (await orm.select({ at: min(mh.at) }).from(mh).where(gt(mh.requests, 0)))[0]?.at,
     s.done[0]?.at,
     s.current?.at,
-  ].filter((x): x is number => typeof x === "number");
+  ].filter(isMetricNumber);
   return values.length ? Math.min(...values) : null;
 }
 
@@ -899,20 +906,20 @@ const PING_MAX_AGE = 5 * MINUTE;
 // The instance provider's reachability, checked in the background at most
 // every five minutes (`check` lists its models – free of charge). Returns
 // what is known now; null: never checked yet.
-export function aiProviderPing(check: () => Promise<unknown>, now = Date.now()): AiPing | null {
+export function aiProviderPing<T>(check: () => Promise<T>, now = Date.now()): AiPing | null {
   const s = state();
   const known: AiPing | null = s.aiPing?.at ? { ok: s.aiPing.ok, ms: s.aiPing.ms, error: s.aiPing.error, at: s.aiPing.at } : null;
   if (!s.aiPing?.checking && (!s.aiPing || now - s.aiPing.at >= PING_MAX_AGE)) {
     s.aiPing = { ...(s.aiPing || { ok: false, ms: null, error: null, at: 0 }), checking: true };
     const started = Date.now();
-    void Promise.resolve()
+    Promise.resolve()
       .then(check)
       .then(
         () => {
           s.aiPing = { ok: true, ms: Date.now() - started, error: null, at: Date.now() };
         },
         (error) => {
-          s.aiPing = { ok: false, ms: null, error: String((error as Error)?.message || error).slice(0, 200), at: Date.now() };
+          s.aiPing = { ok: false, ms: null, error: errorText(error).slice(0, 200), at: Date.now() };
         },
       );
   }
@@ -944,12 +951,12 @@ async function pushLast(s: State): Promise<PushLast> {
       const row = await settingValue(PUSH_LAST_KEY);
       if (row) stored = JSON.parse(row.value) || {};
     } catch {}
-    const ok = (c: PushChannel) => (typeof stored.ok?.[c] === "number" ? stored.ok[c] : null);
+    const ok = (c: PushChannel) => (isMetricNumber(stored.ok?.[c]) ? stored.ok[c] : null);
     const e = stored.error;
     s.pushLast = {
       ok: { relay: ok("relay"), expo: ok("expo"), web: ok("web") },
       error:
-        e && PUSH_CHANNELS.includes(e.channel) && PUSH_RESULTS.includes(e.result) && typeof e.at === "number"
+        e && PUSH_CHANNELS.includes(e.channel) && PUSH_RESULTS.includes(e.result) && isMetricNumber(e.at)
           ? { channel: e.channel, result: e.result, code: safeCode(e.code), at: e.at }
           : null,
     };
@@ -972,7 +979,8 @@ export async function notePushResult(channel: PushChannel, result: PushResult, c
 
 async function flushPush() {
   const s = state();
-  for (const [key, n] of [...s.push]) {
+  const push = [...s.push];
+  for (const [key, n] of push) {
     s.push.delete(key);
     const [at, channel, result] = key.split("|");
     try {
@@ -995,8 +1003,10 @@ async function savePushLast() {
 }
 
 type PushCounts = Record<PushChannel, Record<PushResult, number>>;
-const emptyPushCounts = (): PushCounts =>
-  Object.fromEntries(PUSH_CHANNELS.map((c) => [c, Object.fromEntries(PUSH_RESULTS.map((r) => [r, 0]))])) as PushCounts;
+const emptyResults = () => ({ ok: 0, gone: 0, forbidden: 0, invalid: 0, rate_limited: 0, error: 0 });
+const emptyPushCounts = () => ({ relay: emptyResults(), expo: emptyResults(), web: emptyResults() }) satisfies PushCounts;
+const isChannel = (key: string): key is PushChannel => PUSH_CHANNELS.some((channel) => channel === key);
+const isResult = (key: string): key is PushResult => PUSH_RESULTS.some((result) => result === key);
 
 // Deliveries of the last `hours` (24 by default): per channel and result,
 // and per hour delivered/failed (oldest first, for a sparkline). Failed:
@@ -1010,13 +1020,8 @@ export async function pushDeliveries(now = Date.now(), hours = 24) {
   const start = end - (hours - 1) * HOUR;
   const totals = emptyPushCounts();
   const perHour = new Map<number, { ok: number; failed: number }>();
-  for (const r of (await orm.select({ at: mp.at, channel: mp.channel, result: mp.result, count: mp.count }).from(mp).where(gte(mp.at, start))) as {
-    at: number;
-    channel: PushChannel;
-    result: PushResult;
-    count: number;
-  }[]) {
-    if (!totals[r.channel] || totals[r.channel][r.result] === undefined) continue;
+  for (const r of await orm.select({ at: mp.at, channel: mp.channel, result: mp.result, count: mp.count }).from(mp).where(gte(mp.at, start))) {
+    if (!isChannel(r.channel) || !isResult(r.result)) continue;
     totals[r.channel][r.result] += r.count;
     const h = perHour.get(r.at) || { ok: 0, failed: 0 };
     if (r.result === "ok") h.ok += r.count;

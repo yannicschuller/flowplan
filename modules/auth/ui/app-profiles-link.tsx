@@ -3,7 +3,8 @@
 // inside the iPhone, iPad and Android app (#69): someone who picked the
 // wrong instance – or has not signed in yet – gets back to the app's
 // profiles without knowing the icon's quick action (modules/ui/native-app.ts).
-import { useEffect, useState, type MouseEvent } from "react";
+import type { MouseEvent } from "react";
+import { useHydrated } from "@tanstack/react-router";
 import { APP_PROFILES_LINK, appProfilesAction, openAppProfiles } from "@/modules/ui/native-app";
 import { useT } from "@/modules/i18n/ui/i18n";
 
@@ -13,8 +14,7 @@ export function AppProfilesLink({ inline = false }: { inline?: boolean }) {
   const t = useT();
   // Known only in the page (the app's bridge and user agent): nothing on
   // the server's first render.
-  const [action, setAction] = useState<Awaited<ReturnType<typeof appProfilesAction>>>(null);
-  useEffect(() => setAction(appProfilesAction()), []);
+  const action = useHydrated() ? appProfilesAction() : null;
   if (!action) return null;
   const open = (event: MouseEvent<HTMLAnchorElement>) => {
     if (action !== "bridge") return;

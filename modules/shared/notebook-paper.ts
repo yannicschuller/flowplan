@@ -1,3 +1,5 @@
+import { isOneOf } from "@/modules/shared/is-one-of";
+
 // Paper of notebook sheets (modules/notebooks/notebook.ts): templates, sizes, colours and
 // the lines and dots they consist of. Free of React and the DOM: the sheet
 // view (SVG), the published page and the PDF export draw the same shapes.
@@ -87,7 +89,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export function cleanPaperImage(raw: unknown): PaperImage | null {
   if (!raw || typeof raw !== "object") return null;
   const value = raw as Record<string, unknown>;
-  const fit: PaperFit = PAPER_FITS.includes(value.fit as PaperFit) ? (value.fit as PaperFit) : "stretch";
+  const fit: PaperFit = isOneOf(PAPER_FITS, value.fit) ? value.fit : "stretch";
   const out: PaperImage = { fit };
   if (typeof value.template === "string" && UUID.test(value.template)) out.template = value.template.toLowerCase();
   if (typeof value.file === "string" && UUID.test(value.file)) {
@@ -111,10 +113,10 @@ export function cleanPaper(raw: unknown): PaperOverride {
     const image = cleanPaperImage(value.image);
     if (image) out.image = image;
   }
-  if (PAPER_TEMPLATES.includes(value.template as PaperTemplate)) out.template = value.template as PaperTemplate;
-  if (PAPER_SIZES.includes(value.size as PaperSize)) out.size = value.size as PaperSize;
-  if (PAPER_ORIENTATIONS.includes(value.orientation as PaperOrientation)) out.orientation = value.orientation as PaperOrientation;
-  if (PAPER_COLORS.includes(value.color as PaperColor)) out.color = value.color as PaperColor;
+  if (isOneOf(PAPER_TEMPLATES, value.template)) out.template = value.template;
+  if (isOneOf(PAPER_SIZES, value.size)) out.size = value.size;
+  if (isOneOf(PAPER_ORIENTATIONS, value.orientation)) out.orientation = value.orientation;
+  if (isOneOf(PAPER_COLORS, value.color)) out.color = value.color;
   // An own size needs its measures; without them the size is left out.
   if (out.size === "custom") {
     const custom = cleanCustomSize(value.custom);

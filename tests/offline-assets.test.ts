@@ -73,11 +73,12 @@ test("caches of other builds and the shared one before #47 are stale", () => {
 });
 
 test("the service worker plans the same way", () => {
-  const context: Record<string, unknown> = {
-    self: { addEventListener() {}, location: { origin: "https://example.test" } },
-  };
-  runInNewContext(`${readFileSync("public/sw.js", "utf8")}\nself.offlineAssets = offlineAssets;`, context);
-  const worker = (context.self as { offlineAssets: typeof assets }).offlineAssets;
+  type WorkerAssets = Pick<typeof assets, "staleStaticCaches" | "staticCacheName" | "missingAssets" | "fitsQuota">;
+  const self: EventTarget & { location: { origin: string }; offlineAssets?: WorkerAssets } =
+    Object.assign(new EventTarget(), { location: { origin: ORIGIN } });
+  runInNewContext(`${readFileSync("public/sw.js", "utf8")}\nself.offlineAssets = offlineAssets;`, { self });
+  const worker = self.offlineAssets;
+  if (!worker) throw new Error("Missing service worker asset planner");
   const names = ["flowplan-data-v1", "flowplan-static-v1", "flowplan-static-A", "flowplan-static-B"];
   assert.deepEqual(worker.staleStaticCaches(names, "B"), assets.staleStaticCaches(names, "B"));
   assert.equal(worker.staticCacheName("B"), assets.staticCacheName("B"));
@@ -90,7 +91,7 @@ test("the service worker plans the same way", () => {
 // In-memory Cache Storage, enough for storing the app's files.
 const ORIGIN = "https://example.test";
 const keyOf = (r: string | Request) => {
-  const url = new URL(typeof r === "string" ? r : r.url, ORIGIN);
+  const url = new URL(r instanceof Request ? r.url : r, ORIGIN);
   return url.pathname + url.search;
 };
 class FakeCache {
@@ -138,31 +139,37 @@ type Store = (
   env: { caches: FakeCaches; fetch: (path: string) => Promise<Response>; estimate?: { quota: number; usage: number } },
 ) => Promise<OfflineApp | undefined>;
 
+function assetPath(input: RequestInfo | URL) {
+  if (input instanceof Request || input instanceof URL) throw new TypeError("Expected an asset path");
+  return input;
+}
 
 // modules/offline/ui/offline.ts (the open app) …
 const fromPage: Store = async (list, shell, env) => {
-  const g = globalThis as Record<string, unknown>;
-  const saved = { caches: g.caches, fetch: g.fetch };
+  const saved = { caches: globalThis.caches, fetch: globalThis.fetch };
+  const previousStorage = Object.getOwnPropertyDescriptor(navigator, "storage");
   const storage = env.estimate ? { estimate: async () => env.estimate } : undefined;
   Object.defineProperty(globalThis.navigator, "storage", { value: storage, configurable: true });
-  g.caches = env.caches;
-  g.fetch = (path: string) => env.fetch(path);
+  Object.assign(globalThis, { caches: env.caches });
+  globalThis.fetch = (path) => env.fetch(assetPath(path));
   try {
     return await storeApp(list, { shell, live: async () => true });
   } finally {
-    g.caches = saved.caches;
-    g.fetch = saved.fetch;
-    Object.defineProperty(globalThis.navigator, "storage", { value: undefined, configurable: true });
+    globalThis.caches = saved.caches;
+    globalThis.fetch = saved.fetch;
+    Object.defineProperty(navigator, "storage", previousStorage ?? { value: undefined, configurable: true });
   }
 };
 // … and public/sw.js (Periodic Background Sync).
 const fromWorker: Store = async (list, shell, env) => {
-  const context: Record<string, unknown> = {
-    self: {
-      addEventListener() {},
-      location: { origin: ORIGIN },
-      navigator: { storage: env.estimate ? { estimate: async () => env.estimate } : undefined },
-    },
+  type StoreApp = (assets: assets.OfflineAssets, shell: boolean, owner: () => Promise<boolean>) => Promise<OfflineApp>;
+  const scope = Object.assign(new EventTarget(), {
+    location: { origin: ORIGIN },
+    navigator: { storage: env.estimate ? { estimate: async () => env.estimate } : undefined },
+  });
+  const self: typeof scope & { storeApp?: StoreApp } = scope;
+  const context = {
+    self,
     caches: env.caches,
     fetch: (path: string) => env.fetch(path),
     URL,
@@ -170,8 +177,9 @@ const fromWorker: Store = async (list, shell, env) => {
     Response,
   };
   runInNewContext(`${readFileSync("public/sw.js", "utf8")}\nself.storeApp = storeApp;`, context);
-  const run = (context.self as { storeApp: (a: unknown, s: boolean, o: () => Promise<boolean>) => Promise<unknown> }).storeApp;
-  return JSON.parse(JSON.stringify(await run(list, shell, async () => true))) as OfflineApp;
+  const run = self.storeApp;
+  if (!run) throw new Error("Missing service worker asset storage");
+  return structuredClone(await run(list, shell, async () => true));
 };
 
 for (const [name, store] of [
@@ -180,10 +188,10 @@ for (const [name, store] of [
 ] as const) {
   test(`${name} stores every file of a new build and removes older builds once its page is stored`, async () => {
     const caches = new FakeCaches();
-    (await caches.open("flowplan-data-v1")).put("/", new Response("<html>"));
-    (await caches.open("flowplan-static-v1")).put("/_next/static/chunks/ancient.js", new Response("old"));
+    await (await caches.open("flowplan-data-v1")).put("/", new Response("<html>"));
+    await (await caches.open("flowplan-static-v1")).put("/_next/static/chunks/ancient.js", new Response("old"));
     // An unchanged chunk keeps its name: copied from the older build.
-    (await caches.open("flowplan-static-B1")).put("/_next/static/chunks/shared.js", new Response("shared"));
+    await (await caches.open("flowplan-static-B1")).put("/_next/static/chunks/shared.js", new Response("shared"));
     const fetched: string[] = [];
     const env = {
       caches,
@@ -214,7 +222,7 @@ for (const [name, store] of [
     assert.equal((await (await caches.open("flowplan-static-B2")).keys()).length, 4);
 
     // A file that fails: incomplete, and the older build is kept.
-    (await caches.open("flowplan-static-B2")).put("/_next/static/chunks/keep.js", new Response("x"));
+    await (await caches.open("flowplan-static-B2")).put("/_next/static/chunks/keep.js", new Response("x"));
     const next = { ...list, build: "B3", files: [...list.files, { path: "/_next/static/chunks/broken.js", size: 10 }] };
     app = await store(next, true, env);
     assert.equal(app?.complete, false);
@@ -228,7 +236,7 @@ for (const [name, store] of [
   // unchanged file of the previous deployment is copied, not fetched again.
   test(`${name} copies unchanged files from a build of another deployment id`, async () => {
     const caches = new FakeCaches();
-    (await caches.open("flowplan-static-B1")).put("/_next/static/chunks/shared.js?dpl=v1-aaa", new Response("shared"));
+    await (await caches.open("flowplan-static-B1")).put("/_next/static/chunks/shared.js?dpl=v1-aaa", new Response("shared"));
     const fetched: string[] = [];
     const list: assets.OfflineAssets = {
       build: "B2",
@@ -321,19 +329,25 @@ const partsPage = `<html><head><script src="/i18n/ja/base.js?v=aaa"></script><sc
 type PartsEnv = { caches: FakeCaches; fetch: (path: string, init?: RequestInit) => Promise<Response> };
 const partsFromPage = async (env: PartsEnv, timeoutMs: number) => {
   const { storeCatalogParts } = await import("../modules/offline/ui/offline");
-  const g = globalThis as Record<string, unknown>;
-  const saved = g.fetch;
-  g.fetch = env.fetch;
+  const saved = globalThis.fetch;
+  globalThis.fetch = (path, init) => env.fetch(assetPath(path), init);
   try {
     return await storeCatalogParts(await env.caches.open("flowplan-static-B"), partsPage, { timeoutMs });
   } finally {
-    g.fetch = saved;
+    globalThis.fetch = saved;
   }
 };
 const partsFromWorker = async (env: PartsEnv, timeoutMs: number) => {
-  const context: Record<string, unknown> = { self: { addEventListener() {}, location: { origin: ORIGIN } }, caches: env.caches, fetch: env.fetch, URL, Request, Response, AbortController, setTimeout, clearTimeout };
+  type Catalog = {
+    store: (cache: FakeCache, html: string, timeoutMs: number) => Promise<boolean>;
+    addresses: (html: string) => string[];
+  };
+  const self: EventTarget & { location: { origin: string }; offlineCatalog?: Catalog } =
+    Object.assign(new EventTarget(), { location: { origin: ORIGIN } });
+  const context = { self, caches: env.caches, fetch: env.fetch, URL, Request, Response, AbortController, setTimeout, clearTimeout };
   runInNewContext(`${readFileSync("public/sw.js", "utf8")}\nself.offlineCatalog = offlineCatalog;`, context);
-  const worker = (context.self as { offlineCatalog: { store: (c: unknown, h: string, t: number) => Promise<boolean>; addresses: (h: string) => string[] } }).offlineCatalog;
+  const worker = self.offlineCatalog;
+  if (!worker) throw new Error("Missing service worker catalogue");
   const { catalogPartAddresses } = await import("../modules/i18n/catalog-parts-client");
   assert.deepEqual([...worker.addresses(partsPage)], catalogPartAddresses(partsPage));
   return worker.store(await env.caches.open("flowplan-static-B"), partsPage, timeoutMs);

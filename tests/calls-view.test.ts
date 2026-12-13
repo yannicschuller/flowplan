@@ -10,6 +10,7 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Identity } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-calls-view-"));
 process.env.APP_URL = "https://flowplan.example.test";
 const { chooseLayout, galleryColumns, parseViewPrefs, screenKey, screenPeer, TILE_KEY } = await import("../modules/calls/layout");
@@ -32,7 +33,7 @@ test("layout: the speaker view puts who speaks on the stage, the others in the s
 
 test("layout: the gallery is an even grid until a screen, a pin or a spotlight takes the stage", () => {
   const people = ["me", "ana", "ben"];
-  const gallery = { layout: "gallery" as const, people, screens: [] as string[], self: "me", speaking: "ben" };
+  const gallery = { layout: "gallery" as const, people, screens: [], self: "me", speaking: "ben" };
   assert.deepEqual(chooseLayout(gallery), { stage: [], strip: [], grid: people, reason: null });
   // A share takes the stage, the people go small beside it.
   const shared = chooseLayout({ ...gallery, screens: ["ana"] });
@@ -133,7 +134,8 @@ test("quality: a bad network first lowers the own video, then suggests audio onl
 });
 
 test("statistics: inbound counters add up, what the others report back and the pair's round trip", () => {
-  const report = (entries: Record<string, unknown>[]) => new Map(entries.map((e, i) => [String(i), e])) as unknown as RTCStatsReport;
+  type Sample = Partial<RTCInboundRtpStreamStats & RTCIceCandidatePairStats> & { selected?: boolean; fractionLost?: number; roundTripTime?: number };
+  const report = (entries: Sample[]): RTCStatsReport => new Map(entries.map((e, i) => [String(i), e]));
   const s = sampleOf(
     [
       report([
@@ -192,11 +194,11 @@ test("shortcuts: ⌘/Ctrl+D microphone, ⌘/Ctrl+E camera (not while writing), S
   assert.equal(callKeyAction(key("x", { ctrlKey: true }), ctx), null);
   assert.equal(callKeyAction(key("Control", { ctrlKey: true }), ctx), null);
   // Where focus is.
-  const el = (match: string | null, editable = false) => ({ isContentEditable: editable, closest: (sel: string) => (match && sel.split(",").some((s) => s.trim() === match) ? {} : null) });
-  assert.deepEqual(focusContext(el("textarea") as never), { typing: true, control: false });
-  assert.deepEqual(focusContext(el(null, true) as never), { typing: true, control: false });
-  assert.deepEqual(focusContext(el("button") as never), { typing: false, control: true });
-  assert.deepEqual(focusContext(el(null) as never), { typing: false, control: false });
+  const el = (match: string | null, editable = false) => Object.assign(new EventTarget(), { isContentEditable: editable, closest: (sel: string) => (match && sel.split(",").some((s) => s.trim() === match) ? {} : null) });
+  assert.deepEqual(focusContext(el("textarea")), { typing: true, control: false });
+  assert.deepEqual(focusContext(el(null, true)), { typing: true, control: false });
+  assert.deepEqual(focusContext(el("button")), { typing: false, control: true });
+  assert.deepEqual(focusContext(el(null)), { typing: false, control: false });
   assert.deepEqual(focusContext(null), { typing: false, control: false });
 });
 
@@ -213,7 +215,7 @@ async function user(name: string): Promise<Identity> {
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${uid}@example.com`);
   return { id: uid, name, email: `${uid}@example.com`, groups: [], isAdmin: false, disabled: 0, created_at: "" };
 }
-const fails = async (fn: () => unknown, status: number) => assert.rejects(async () => fn(), (e: { status?: number }) => e.status === status);
+const fails = async <Result>(fn: () => Result, status: number) => assert.rejects(async () => fn(), (e: { status?: number }) => e.status === status);
 
 test("spotlight: moderators put a tile large for everyone; it is in the call's state", async () => {
   const mara = await user("Mara"),
@@ -222,7 +224,7 @@ test("spotlight: moderators put a tile large for everyone; it is in the call's s
     boot = await bootstrap(mara, wid);
   await run("INSERT INTO members VALUES(?,?,?)", wid, ben.id, "editor");
   await setWorkspaceModules(mara, { workspaceId: wid, turnOn: ["calls"] });
-  const page = ((await command(mara, { action: "page.create", workspaceId: wid, spaceId: boot.spaces[0].id, title: "Board", kind: "whiteboard" })) as { id: string }).id;
+  const page = createdResult(await command(mara, { action: "page.create", workspaceId: wid, spaceId: boot.spaces[0].id, title: "Board", kind: "whiteboard" })).id;
   const context = { kind: "page" as const, id: page };
   const mc = id(),
     bc = id();

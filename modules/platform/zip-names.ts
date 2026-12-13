@@ -68,7 +68,7 @@ export const ZIP_ENCRYPTED = "ZIP enthält unbekannte, doppelte oder verschlüss
 
 // An entry's name for a message: short, on one line.
 const shown = (name: string) => {
-  const flat = name.replace(/[\u0000-\u001f\u007f]/g, "?");
+  const flat = name.replace(/\p{Cc}/gu, (char) => char.charCodeAt(0) <= 127 ? "?" : char);
   return flat.length > 120 ? `${flat.slice(0, 117)}…` : flat;
 };
 export const zipEntryMoved = (name: string) => `Beschädigtes ZIP-Archiv: Der Eintrag „${shown(name)}“ steht nicht dort, wo das Inhaltsverzeichnis ihn angibt.`;
@@ -77,33 +77,34 @@ export const zipEntryMismatch = (name: string) => `Beschädigtes ZIP-Archiv: Pr�
 export const zipEntryInflate = (name: string) => `Beschädigtes ZIP-Archiv: Der Eintrag „${shown(name)}“ lässt sich nicht entpacken.`;
 export const zipEntryPath = (name: string) => `Beschädigtes ZIP-Archiv: Der Eintrag „${shown(name)}“ hat einen unzulässigen Pfad.`;
 // Compression methods by number (APPNOTE 4.4.5) for the message.
-const METHODS: Record<number, string> = { 1: "Shrink", 6: "Implode", 9: "Deflate64", 12: "BZIP2", 14: "LZMA", 93: "Zstandard", 95: "XZ", 96: "JPEG", 97: "WavPack", 98: "PPMd", 99: "AES" };
+const METHODS: Readonly<Record<number, string>> = Object.freeze({ 1: "Shrink", 6: "Implode", 9: "Deflate64", 12: "BZIP2", 14: "LZMA", 93: "Zstandard", 95: "XZ", 96: "JPEG", 97: "WavPack", 98: "PPMd", 99: "AES" });
 export const zipEntryMethod = (name: string, method: number) =>
   `ZIP-Eintrag „${shown(name)}“: Das Komprimierungsverfahren ${METHODS[method] ? `${method} (${METHODS[method]})` : method} wird nicht unterstützt, nur Stored und Deflate. Packe das Archiv mit einem anderen Programm neu.`;
 
 // yauzl's error (or a Node/zlib error while reading) as a message for
 // the person. `entry`: the entry being read, when there is one; `zip`:
 // whether the file starts like a ZIP at all ("PK").
-export function zipError(error: unknown, entry?: string, zip = true): HttpError {
-  if (error instanceof HttpError) return error;
-  const message = error instanceof Error ? error.message : String(error);
+export function zipError(cause: unknown, entry?: string, zip = true): HttpError {
+  if (cause instanceof HttpError) return cause;
+  const message = String(cause instanceof Error ? cause.message : cause);
   const path = /^(?:invalid relative path|absolute path|invalid characters in fileName): ([\s\S]*)$/.exec(message);
   if (path) return new HttpError(400, zipEntryPath(path[1]));
-  if (/^End of central directory record signature not found/.test(message)) return new HttpError(400, zip ? ZIP_TRUNCATED : ZIP_INVALID);
-  if (/^Invalid comment length/.test(message)) return new HttpError(400, ZIP_TRAILING);
+  if (message.startsWith("End of central directory record signature not found")) return new HttpError(400, zip ? ZIP_TRUNCATED : ZIP_INVALID);
+  if (message.startsWith("Invalid comment length")) return new HttpError(400, ZIP_TRAILING);
   if (/zip64/i.test(message)) return new HttpError(400, ZIP_ZIP64);
-  if (/^multi-disk zip files are not supported/.test(message)) return new HttpError(400, ZIP_SPLIT);
+  if (message.startsWith("multi-disk zip files are not supported")) return new HttpError(400, ZIP_SPLIT);
   if (/encrypt/i.test(message)) return new HttpError(400, ZIP_ENCRYPTED);
   const method = /^unsupported compression method: (\d+)/.exec(message);
   if (method) return new HttpError(400, zipEntryMethod(entry ?? "?", Number(method[1])));
   if (/^invalid central directory file header signature|^extra field length exceeds|^compressed\/uncompressed size mismatch/.test(message))
     return new HttpError(400, ZIP_DIRECTORY);
   if (entry !== undefined) {
-    if (/^invalid local file header signature/.test(message)) return new HttpError(400, zipEntryMoved(entry));
+    if (message.startsWith("invalid local file header signature")) return new HttpError(400, zipEntryMoved(entry));
     if (/^file data overflows file bounds|^unexpected EOF/.test(message)) return new HttpError(400, zipEntryCut(entry));
     if (/too many bytes in the stream|not enough bytes in the stream|expected \d+ bytes/.test(message)) return new HttpError(400, zipEntryMismatch(entry));
-    if ((error as { code?: string })?.code?.startsWith?.("Z_") || /incorrect header check|invalid (stored )?block|invalid distance|invalid code|unexpected end of file/i.test(message))
+    const failure: { code?: string } | undefined = cause == null ? undefined : Object(cause);
+    if (failure?.code?.startsWith?.("Z_") || /incorrect header check|invalid (stored )?block|invalid distance|invalid code|unexpected end of file/i.test(message))
       return new HttpError(400, zipEntryInflate(entry));
-  } else if (/^unexpected EOF/.test(message)) return new HttpError(400, ZIP_TRUNCATED);
+  } else if (message.startsWith("unexpected EOF")) return new HttpError(400, ZIP_TRUNCATED);
   return new HttpError(400, ZIP_DAMAGED);
 }

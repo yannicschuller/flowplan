@@ -10,7 +10,7 @@
 // Measured, not left to `scrollbar-gutter` alone: Chromium reserves a gutter
 // even where scrollbars are hidden and take no room (headless runs with
 // --hide-scrollbars), which would narrow every page there for nothing.
-import { useLayoutEffect } from "react";
+import { useLayoutSync } from "@/modules/ui/ui/effects";
 
 export function scrollbarsTakeRoom(doc: Document = document) {
   const probe = doc.createElement("div");
@@ -22,7 +22,7 @@ export function scrollbarsTakeRoom(doc: Document = document) {
 }
 
 export function useClassicScrollbars() {
-  useLayoutEffect(() => {
+  useLayoutSync(() => {
     const root = document.documentElement;
     root.classList.toggle("classic-scrollbars", scrollbarsTakeRoom());
     return () => root.classList.remove("classic-scrollbars");

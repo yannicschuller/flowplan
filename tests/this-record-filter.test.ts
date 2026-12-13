@@ -16,7 +16,8 @@ import {
   unresolvedThisRecord,
 } from "../modules/database-model/this-record";
 import { remapViewReferences } from "../modules/database-model/view-references";
-import type { Field, Identity, View } from "../modules/shared/types";
+import type { Field, Identity, View, Row } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-this-record-"));
 const { id, run, one } = await import("../modules/platform/db");
 const { command, database, bootstrap } = await import("../modules/api/api");
@@ -54,8 +55,8 @@ test("the token stands for the record the view sits in, only on a relation to it
     { id: "b", cells: { title: "B", project: ["p2"] } },
     { id: "c", cells: { title: "C", project: ["p1", "p2"] } },
     { id: "d", cells: { title: "D" } },
-  ].map((r) => ({ ...r, page_id: "tasks", position: 0, version: 1, created_at: "", updated_at: "" })) as never[];
-  const titles = (x: View, ctx = here as typeof here | null) =>
+  ].map((r) => ({ ...r, page_id: "tasks", position: 0, version: 1, created_at: "", updated_at: "", created_by: "", updated_by: "" }));
+  const titles = (x: View, ctx: typeof here | null = here) =>
     queryRows(rows, fields, resolveThisRecord(x, fields, ctx)).map((r: { cells: { title: string } }) => r.cells.title);
   assert.deepEqual(titles(v), ["A", "C"]);
   assert.deepEqual(titles(v, { database: "projects", row: "p2" }), ["B", "C"]);
@@ -122,9 +123,9 @@ const owner = await user("owner"),
 const wid = await createWorkspace(owner.id, "This record"),
   boot = await bootstrap(owner, wid);
 await run("INSERT INTO members VALUES(?,?,?)", wid, viewer.id, "viewer");
-const act = async (body: Record<string, unknown>, actor = owner): Promise<any> => await command(actor, body);
+const act = async <Input extends { action: string }>(body: Input, actor = owner): Promise<any> => await command(actor, body);
 const db = async (title: string) =>
-  (await act({ action: "page.create", workspaceId: wid, spaceId: boot.spaces[0].id, kind: "database", title })).id as string;
+  createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: boot.spaces[0].id, kind: "database", title })).id;
 const projects = await db("Projects"),
   tasks = await db("Tasks");
 const taskFields: Field[] = [
@@ -138,8 +139,8 @@ await act({
   fields: taskFields,
   views: [{ id: "table", name: "Table", type: "table", filters: [], sorts: [] }],
 });
-const record = async (pageId: string, cells: Record<string, unknown>, extra = {}) =>
-  (await act({ action: "row.create", pageId, cells, ...extra })).id as string;
+const record = async (pageId: string, cells: Row["cells"], extra = {}) =>
+  createdResult(await act({ action: "row.create", pageId, cells, ...extra })).id;
 const alpha = await record(projects, { title: "Alpha" }),
   beta = await record(projects, { title: "Beta" });
 await record(tasks, { title: "Alpha 1", project: [alpha] });
@@ -188,7 +189,7 @@ test("a linked view in a record's content shows the records related to it, as fa
 });
 
 test("on a normal page the token stands for no record", async () => {
-  const host = (await act({ action: "page.create", workspaceId: wid, spaceId: boot.spaces[0].id, kind: "document", title: "Page" })).id as string;
+  const host = createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: boot.spaces[0].id, kind: "document", title: "Page" })).id;
   await run("UPDATE documents SET html=?,state=? WHERE page_id=?", block, htmlState(block), host);
   const data = await linkedDatabaseData(owner, host, blockId);
   assert.equal(data.thisRecord, undefined);
@@ -198,7 +199,7 @@ test("on a normal page the token stands for no record", async () => {
 
 test("+ New in the linked view relates the new record; saving the view keeps the token", async () => {
   const generation = async () => (await one<{ generation: string }>("SELECT generation FROM row_documents WHERE row_id=?", alpha))!.generation;
-  const linked = async (mutation: Record<string, unknown>) =>
+  const linked = async (mutation: { action: "row.create"; cells: Row["cells"] } | { action: "database.update"; version: number; fields: Field[]; views: View[] }) =>
     await act({
       action: "linked.command",
       pageId: projects,
@@ -227,7 +228,7 @@ test("+ New in the linked view relates the new record; saving the view keeps the
 test("a record template keeps the reference: every new record shows its own records", async () => {
   const source = await record(projects, { title: "Template source" });
   await content(source, `<p>Tasks of this project</p>${block}`);
-  const template = (await act({ action: "row.template.save", pageId: projects, rowId: source, name: "Project" })).id as string;
+  const template = createdResult(await act({ action: "row.template.save", pageId: projects, rowId: source, name: "Project" })).id;
   const stored = (await one<{ html: string }>("SELECT html FROM row_templates WHERE id=?", template))!.html;
   assert.ok(stored.includes(THIS_RECORD) && !stored.includes(source));
   const one_ = await record(projects, { title: "Gamma" }, { templateId: template }),

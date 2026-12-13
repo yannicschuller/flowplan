@@ -6,6 +6,7 @@
 // (tests/helpers/ai-mock.ts) – no real model is called.
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
+import { rejectionStatus } from "./helpers/rejection";
 import { createHash, randomBytes } from "node:crypto";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -32,7 +33,7 @@ const { withContentLocale } = await import("../modules/platform/content-locale")
 const { forgetAiPerson } = await import("../modules/platform/metrics");
 const { startOllamaMock } = await import("./helpers/ai-mock");
 import type { Identity } from "../modules/shared/types";
-import type { QuotaRule } from "../modules/shared/quota-shared";
+import type { QuotaRule, QuotaSettings } from "../modules/shared/quota-shared";
 const { enterContentLocale } = await import("../modules/platform/content-locale");
 // German texts expected: content outside of a request in German, not in the default language.
 enterContentLocale("de");
@@ -68,7 +69,7 @@ after(() => mock.close());
 await command(admin, { action: "admin.ai", settings: { enabled: true, guests: true, semanticSearch: false, provider: { kind: "ollama", baseUrl: mock.base, model: "chat", embeddingModel: "embed" } } });
 const PNG = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==";
 
-const setQuota = async (rules: QuotaRule[], settings: Record<string, unknown> = {}) =>
+const setQuota = async (rules: QuotaRule[], settings: Partial<QuotaSettings> = {}) =>
   await command(admin, { action: "admin.aiQuotas", settings: { timeZone: ZONE, workflowsCountInstance: true, warnAt: 80, ...settings }, rules });
 const clearUsage = async () => {
   await run("DELETE FROM ai_quota_usage");
@@ -82,7 +83,7 @@ const status = async (p: Promise<unknown>) => {
     await p;
     return 200;
   } catch (error) {
-    return (error as { status?: number }).status ?? 500;
+    return rejectionStatus(error) ?? 500;
   }
 };
 const ask = (who: Identity, feature: "write" | "workflows" = "write") => aiComplete(who, feature, { messages: [{ role: "user", content: "Hallo" }], maxTokens: 10 }, { workspaceId: wid });
@@ -162,15 +163,14 @@ test("a request that would cross the limit is refused before it is sent; usage i
   assert.ok(row!.tokens_in > 0 && row!.tokens_out > 0);
   // 50 more: estimate (prompt + 10 output tokens) no longer fits 60.
   await use(ben, 50);
-  const error = await ask(ben).then(
-    () => null,
-    (e) => e as InstanceType<typeof quota.AiQuotaError>,
-  );
-  assert.ok(error instanceof quota.AiQuotaError);
-  assert.equal(error.status, 429);
-  assert.equal(error.quota.period, "day");
-  assert.equal(error.quota.level, "person");
-  assert.match(error.message, /^Für diese Anfrage reicht dein KI-Kontingent für heute nicht mehr\. Es gilt wieder ab .+\. Bis dahin kannst du die KI auf dem Gerät nutzen\.$/);
+  await assert.rejects(ask(ben), (error) => {
+    assert.ok(error instanceof quota.AiQuotaError);
+    assert.equal(error.status, 429);
+    assert.equal(error.quota.period, "day");
+    assert.equal(error.quota.level, "person");
+    assert.match(error.message, /^Für diese Anfrage reicht dein KI-Kontingent für heute nicht mehr\. Es gilt wieder ab .+\. Bis dahin kannst du die KI auf dem Gerät nutzen\.$/);
+    return true;
+  });
   assert.equal(mock.chats.length, before + 1, "the refused request reached no model");
   // Others are not affected.
   assert.equal(await ask(cleo), "OK");
@@ -228,7 +228,7 @@ test("workflows: not the person's limit, but the instance ceiling (switchable); 
   assert.equal(await status(ask(cleo)), 429, "and everyone else");
   const embeds = mock.embeds.length;
   const config = { kind: "ollama" as const, baseUrl: mock.base, model: "chat", embeddingModel: "embed", trusted: true };
-  await assert.rejects(embed(config, ["Ein Text"]), (e: unknown) => e instanceof quota.AiQuotaError && e.quota.level === "instance");
+  await assert.rejects(embed(config, ["Ein Text"]), (e) => e instanceof quota.AiQuotaError && e.quota.level === "instance");
   assert.equal(mock.embeds.length, embeds);
   assert.equal(mock.chats.length, before);
   // Workflow usage outside the ceiling: they run again.
@@ -285,7 +285,7 @@ test("cost limits use the prices of the AI settings and need them", async () => 
     assert.equal(await ask(ben), "OK");
     // A model without a price counts nothing towards cost – the view warns.
     await use(ben, 1_000_000, "person", "unpriced");
-    const view = (await adminQuotaView("day")) as Awaited<ReturnType<typeof adminQuotaView>>;
+    const view = (await adminQuotaView("day"));
     assert.deepEqual(view.missingPrices, ["unpriced"]);
     await use(ben, 200);
     s = await quota.quotaStatus(ben, "instance");
@@ -465,12 +465,11 @@ test("a group goes on with a cheaper model once its quota is used up – counted
     assert.equal((await quota.quotaStatus(ben, "instance")).blocked, true);
     // The instance ceiling still refuses.
     await use(ben, 10_000);
-    const error = await ask(cleo).then(
-      () => null,
-      (e) => e as InstanceType<typeof quota.AiQuotaError>,
-    );
-    assert.ok(error instanceof quota.AiQuotaError);
-    assert.equal(error.quota.level, "instance");
+    await assert.rejects(ask(cleo), (error) => {
+      assert.ok(error instanceof quota.AiQuotaError);
+      assert.equal(error.quota.level, "instance");
+      return true;
+    });
     // The administration shows the model per person.
     await clearUsage();
     const view = await adminQuotaView("month");
@@ -537,15 +536,14 @@ test("the continuation's limit: once used up, AI is off until the period resets;
     // Used up: refused, with when AI is back.
     await quota.recordQuotaUsage({ userId: cleo.id, kind: "person", model: "small", tokensIn: 500, tokensOut: 0, after: true });
     const before = mock.chats.length;
-    const error = await withContentLocale("en", () => ask(cleo)).then(
-      () => null,
-      (e) => e as InstanceType<typeof quota.AiQuotaError>,
-    );
-    assert.ok(error instanceof quota.AiQuotaError);
-    assert.equal(error.status, 429);
-    assert.equal(error.quota.level, "person");
-    assert.equal(error.quota.period, "month");
-    assert.match(error.message, /continuation with small are used up for this month\. AI is off until/);
+    await assert.rejects(withContentLocale("en", () => ask(cleo)), (error) => {
+      assert.ok(error instanceof quota.AiQuotaError);
+      assert.equal(error.status, 429);
+      assert.equal(error.quota.level, "person");
+      assert.equal(error.quota.period, "month");
+      assert.match(error.message, /continuation with small are used up for this month\. AI is off until/);
+      return true;
+    });
     assert.equal(mock.chats.length, before, "no model was called");
     s = await quota.quotaStatus(cleo, "instance");
     assert.equal(s.blocked, true);

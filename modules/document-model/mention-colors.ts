@@ -7,6 +7,7 @@
 // look. The colour reaches the browser with the record's icon
 // (modules/document-model/link-targets.ts, GET /api/link-targets), only when the reader may
 // read the record and the property. Client-safe.
+import { z } from "zod";
 import { isTagField } from "@/modules/shared/tag-field";
 import { isOptionColor, legacyOptionColor, OPTION_COLORS, optionColor, type OptionColor } from "@/modules/shared/option-colors";
 import type { DatabaseSettings } from "@/modules/shared/database-settings-schema";
@@ -29,8 +30,10 @@ export function mentionColorField(fields: readonly Field[], settings: Pick<Datab
 // option's own colour, else the colour a fixed word always had (Done green
 // …); nothing for an empty value, an unknown option or an option shown
 // grey only because it has no colour.
-export function mentionColorOf(field: Pick<Field, "options" | "optionColors">, value: unknown): OptionColor | undefined {
-  if (typeof value !== "string" || !value || !(field.options || []).includes(value)) return undefined;
+const mentionOption = z.preprocess((value) => value ?? "", z.string().catch(""));
+export function mentionColorOf(field: Pick<Field, "options" | "optionColors">, input: z.input<typeof mentionOption>): OptionColor | undefined {
+  const value = mentionOption.parse(input);
+  if (!value || !(field.options || []).includes(value)) return undefined;
   const own = optionColor(field, value);
   if (own) return own;
   const legacy = legacyOptionColor(value);

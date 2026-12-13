@@ -1,10 +1,12 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { z } from "zod";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { randomUUID } from "node:crypto";
 import type { Identity } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-intents-"));
 const { id, one, run } = await import("../modules/platform/db");
@@ -27,18 +29,18 @@ async function account(name: string) {
     token = id();
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${name}@example.test`);
   await run("INSERT INTO sessions(token,user_id,groups_json,expires) VALUES(?,?,?,?)", token, uid, "[]", Date.now() + 3600000);
-  const user = { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" } as Identity;
+  const user: Identity = { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" };
   return { user, token };
 }
 let pushCounter = 0;
 async function phone(acc: { user: Identity; token: string }, push = false) {
   const pushToken = push ? `ExponentPushToken[intents-${String(++pushCounter).padStart(12, "0")}]` : undefined;
-  const { deviceToken } = await registerMobileDevice(acc.user, acc.token, { installationId: randomUUID(), platform: "ios", ...(pushToken ? { pushToken } : {}) });
+  const { deviceToken } = await registerMobileDevice(acc.user, acc.token, { installationId: randomUUID(), platform: "ios", ...(!!pushToken && { pushToken }) });
   return { deviceToken, pushToken, device: (await widgetUser(`Bearer ${deviceToken}`))! };
 }
 const en = <T>(fn: () => T) => withContentLocale("en", fn);
 const page = async (user: Identity, wid: string, sid: string, title: string, kind = "document") =>
-  ((await command(user, { action: "page.create", workspaceId: wid, spaceId: sid, kind, title })) as { id: string }).id;
+  createdResult(await command(user, { action: "page.create", workspaceId: wid, spaceId: sid, kind, title })).id;
 async function writeDocument(user: Identity, wid: string, pageId: string, html: string) {
   const generation = String((await one<{ generation: string }>("SELECT generation FROM documents WHERE page_id=?", pageId))!.generation);
   await command(user, { action: "document.sync", workspaceId: wid, pageId, generation, update: Buffer.from(htmlState(html)).toString("base64") });
@@ -90,7 +92,7 @@ test("pages by title, across workspaces, only readable ones; by id; suggested wi
 });
 
 test("pages of end-to-end encrypted spaces stay out", async () => {
-  const space = ((await command(owner.user, { action: "space.create", workspaceId: wid, name: "Vault" })) as { id: string }).id;
+  const space = createdResult(await command(owner.user, { action: "space.create", workspaceId: wid, name: "Vault" })).id;
   const hidden = await page(owner.user, wid, space, "Road to the vault");
   await run("UPDATE spaces SET encrypted=1 WHERE id=?", space);
   assert.ok(!(await en(async () => await intentPages(O, { q: "vault" }))).pages.length);
@@ -103,7 +105,8 @@ test("search finds text in documents across workspaces, with plain snippets", as
   assert.equal(results[0].id, roadmap);
   assert.equal(results[0].workspace, "Agency");
   assert.match(results[0].snippet, /zeppelin/);
-  assert.doesNotMatch(results[0].snippet, /[\u0002\u0003]/);
+  const snippetMarkers = String.fromCharCode(2, 3);
+  assert.doesNotMatch(results[0].snippet, new RegExp(`[${snippetMarkers}]`));
   assert.equal((await en(async () => await intentSearch(stranger.user, { q: "zeppelin" }))).results.length, 0);
   await assert.rejects(async () => await intentSearch(O, { q: "  " }));
 });
@@ -165,23 +168,30 @@ test("the route: device token only, rate-limited endpoints, focus by POST", asyn
   const { deviceToken } = await phone(acc);
   const get = (path: string, authorization = `Bearer ${deviceToken}`) =>
     route.GET(new Request(`http://localhost/api/mobile/intents/${path}`, { headers: { authorization } }), ctx(path.split("?")[0]));
+  function checkReply<S extends z.ZodObject>(reply: Awaited<ReturnType<Response["json"]>>, schema: S): asserts reply is z.input<S> {
+    schema.parse(reply);
+  }
   const pages = await get("pages?q=quarter");
   assert.equal(pages.status, 200);
   assert.equal(pages.headers.get("Cache-Control"), "no-store");
-  assert.equal(((await pages.json()) as { pages: { name: string }[] }).pages[0].name, "Quarterly plan");
+  const pageReply = await pages.json();
+  checkReply(pageReply, z.object({ pages: z.array(z.object({ name: z.string() })) }));
+  assert.equal(pageReply.pages[0].name, "Quarterly plan");
   assert.equal((await get("pages?ids=nope")).status, 400);
   assert.equal((await get("workspaces")).status, 200);
   assert.equal((await get("search?q=")).status, 400);
   assert.equal((await get("nothing")).status, 404);
   assert.equal((await get("pages", `Bearer ${acc.token}`)).status, 401);
-  const post = (body: unknown, action = "focus") =>
+  const post = (body: { workspaceId?: string; hide?: boolean }, action = "focus") =>
     route.POST(
       new Request(`http://localhost/api/mobile/intents/${action}`, { method: "POST", headers: { authorization: `Bearer ${deviceToken}` }, body: JSON.stringify(body) }),
       ctx(action),
     );
   const focus = await post({ workspaceId: rw, hide: true });
   assert.equal(focus.status, 200);
-  assert.equal(((await focus.json()) as { focus: { workspaceId: string } }).focus.workspaceId, rw);
+  const focusReply = await focus.json();
+  checkReply(focusReply, z.object({ focus: z.object({ workspaceId: z.string() }) }));
+  assert.equal(focusReply.focus.workspaceId, rw);
   assert.equal((await post({ hide: false })).status, 200);
   assert.equal((await post({ workspaceId: "x" })).status, 400);
   assert.equal((await post({}, "pages")).status, 404);

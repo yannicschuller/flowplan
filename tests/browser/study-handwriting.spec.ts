@@ -1,4 +1,5 @@
 import { test, expect, type CDPSession, type Locator, type Page } from "@playwright/test";
+import { createdResult } from "../helpers/created-result";
 
 // Handwriting on flashcards (#812): a drawing block in a record's document
 // (drawn with the mouse on a desktop, a finger on a phone) is the card's
@@ -12,13 +13,13 @@ const strokes = (scope: Locator) => scope.locator(".ink-strokes > g[clip-path] >
 async function deck(page: Page, name: string, back: Record<string, unknown>, rows: Record<string, string>[]) {
   await page.request.post("/api/auth/demo", { headers: { origin } });
   const boot = await (await page.request.get("/api/bootstrap")).json();
-  const command = async (data: Record<string, unknown>) => {
+  const command = async <Input extends { action: string }>(data: Input) => {
     const response = await page.request.post("/api/command", { headers: { origin }, data });
     expect(response.ok(), await response.text()).toBe(true);
     return response.json();
   };
   await command({ action: "profile.onboarded" });
-  const pageId = (await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title: name, kind: "database", databaseKind: "empty" })).id as string;
+  const pageId = createdResult(await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title: name, kind: "database", databaseKind: "empty" })).id;
   const db = (await (await page.request.get(`/api/pages/${pageId}`)).json()).database;
   await command({
     action: "database.update",
@@ -35,7 +36,7 @@ async function deck(page: Page, name: string, back: Record<string, unknown>, row
   });
   await command({ action: "study.settings", pageId, settings: { version: 1, front: { field: "title" }, back } });
   const ids: string[] = [];
-  for (const cells of rows) ids.push((await command({ action: "row.create", pageId, cells })).id as string);
+  for (const cells of rows) ids.push(createdResult(await command({ action: "row.create", pageId, cells })).id);
   return { pageId, ids };
 }
 const line = (from: Point, to: Point, steps = 10) => Array.from({ length: steps + 1 }, (_, i) => ({ x: from.x + ((to.x - from.x) * i) / steps, y: from.y + ((to.y - from.y) * i) / steps }));

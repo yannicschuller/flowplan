@@ -46,7 +46,7 @@ const presenceSchema = z.object({
   clientId: z.uuid(),
   text: textCursorSchema.nullable(),
 });
-export async function sharePresence(token: string, input: unknown) {
+export async function sharePresence(token: string, input: Parameters<typeof presenceSchema.parse>[0]) {
   const b = presenceSchema.parse(input);
   const page = await shareAccess(token, b.pageId, b.rowId);
   const prefix = presencePrefix(page.id, b.rowId);
@@ -68,9 +68,10 @@ export async function sharePresence(token: string, input: unknown) {
 // modules/editor-kit/cursor-ride.ts) instead of a request of its own: taken off the save
 // and checked before it runs (an invalid one refuses the request), applied
 // after it like a presence request.
-export function carriedGuestPresence(body: unknown) {
-  if (!body || typeof body !== "object" || !("presence" in body)) return null;
-  const b = body as Record<string, unknown>;
+type LiveRequest = { action?: unknown; presence?: unknown; pageId?: unknown; rowId?: unknown };
+export function carriedGuestPresence(body: LiveRequest | z.JSONType | undefined) {
+  if ((!z.util.isObject(body) && !Array.isArray(body)) || !("presence" in body)) return null;
+  const b: LiveRequest = body;
   const input = b.presence;
   delete b.presence;
   if (b.action !== "live") throw new HttpError(400, "Ungültige Cursoranfrage.");

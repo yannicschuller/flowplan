@@ -1,12 +1,14 @@
 // "Worauf buchen?" of the start page's focus widget (#966): the suggestions
 // (scheduled now, next today, tracked recently) and the search offer only
 // records the person may track time on.
+import { z } from "zod";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Field, Identity, View } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-time-targets-"));
 const { id, run } = await import("../modules/platform/db");
@@ -18,7 +20,7 @@ const { rankTimeSuggestions, searchTimeTargets, timeSuggestions } = await import
 async function account(name: string): Promise<Identity> {
   const uid = id();
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${name}@example.test`);
-  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" } as Identity;
+  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" };
 }
 const owner = await account("tt-owner"),
   editor = await account("tt-editor"),
@@ -28,15 +30,15 @@ const sid = (await bootstrap(owner, wid)).spaces[0].id;
 await run("INSERT INTO members(workspace_id,user_id,role) VALUES(?,?,?)", wid, editor.id, "editor");
 await run("INSERT INTO members(workspace_id,user_id,role) VALUES(?,?,?)", wid, viewer.id, "viewer");
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-const act = async (user: Identity, body: Record<string, unknown>): Promise<any> => await command(user, body);
+const act = async <Input extends { action: string }>(user: Identity, body: Input): Promise<any> => await command(user, body);
 
 async function makeDatabase(title: string, fields: Field[], views?: View[]) {
-  const pageId = (await act(owner, { action: "page.create", workspaceId: wid, spaceId: sid, kind: "database", title })).id as string;
+  const pageId = createdResult(await act(owner, { action: "page.create", workspaceId: wid, spaceId: sid, kind: "database", title })).id;
   const current = await database(pageId);
   await act(owner, { action: "database.update", pageId, version: current.version, fields, views: views ?? current.views });
   return pageId;
 }
-const addRow = async (pageId: string, cells: Record<string, unknown>) => (await act(owner, { action: "row.create", pageId, cells })).id as string;
+const addRow = async (pageId: string, cells: { title: string; when?: string; until?: string; status?: string }) => createdResult(await act(owner, { action: "row.create", pageId, cells })).id;
 
 const TODAY = new Date().toISOString().slice(0, 10);
 const NOON = Date.parse(`${TODAY}T12:00:00Z`);
@@ -136,14 +138,14 @@ test("#966: the search finds trackable records only; the widget starts the timer
   assert.deepEqual(await searchTimeTargets(owner, wid, "Lunch"), [], "no time property");
   assert.deepEqual(await searchTimeTargets(viewer, wid, "Standup"), [], "viewers track nothing");
   assert.deepEqual(await searchTimeTargets(editor, wid, "   "), []);
-  const options = (await homeOptions(editor, { workspaceId: wid, kind: "time", q: "Standup" })) as { targets: { rowId: string }[] };
+  const options = z.object({ targets: z.array(z.object({ rowId: z.string() })) }).parse(await homeOptions(editor, { workspaceId: wid, kind: "time", q: "Standup" }));
   assert.deepEqual(options.targets.map((t) => t.rowId), [standup]);
 
   // timer.start through the start page; the widget then offers the rest.
   await homeAction(editor, { action: "timer.start", pageId: plan, rowId: standup, fieldId: "spent" });
   const result = await homeData(editor, { workspaceId: wid, today: TODAY, zone: "UTC", widgets: [{ id: "f", kind: "focus", config: {} }] });
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const data = (result.widgets[0] as any).data;
+  const target = z.object({ rowId: z.string() });
+  const data = z.object({ timer: target, suggestions: z.array(target) }).parse(result.widgets[0].data);
   assert.equal(data.timer.rowId, standup);
   assert.ok(!data.suggestions.some((s: { rowId: string }) => s.rowId === standup));
   // Switching stops the one before (one running timer per person).

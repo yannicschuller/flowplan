@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import * as Y from "yjs";
 import type { Identity } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-offline-changes-"));
 const { id, run } = await import("../modules/platform/db");
 const { command, bootstrap, pageData } = await import("../modules/api/api");
@@ -24,12 +25,12 @@ const wid = await createWorkspace(owner.id, "Offline");
 await run("INSERT INTO members VALUES(?,?,?)", wid, alice.id, "editor");
 const space = (await bootstrap(owner, wid)).spaces[0].id;
 const create = async (title: string, kind = "document", spaceId = space) =>
-  ((await command(owner, { action: "page.create", workspaceId: wid, spaceId, title, kind })) as { id: string }).id;
+  createdResult(await command(owner, { action: "page.create", workspaceId: wid, spaceId, title, kind })).id;
 const doc = await create("Reiseplan"),
   table = await create("Packliste", "database"),
   other = await create("Unverändert");
 const row = async (title: string, who = owner) =>
-  ((await command(who, { action: "row.create", pageId: table, cells: { title } })) as { id: string }).id;
+  createdResult(await command(who, { action: "row.create", pageId: table, cells: { title } })).id;
 const passport = await row("Reisepass"),
   tickets = await row("Tickets");
 // Each step asks from a point after everything before it.
@@ -53,7 +54,8 @@ test("document, record, record document and file edits are reported", async () =
   await step();
   assert.deepEqual((await changedNow()).changed, []);
   // Document edit through the collaboration sync.
-  const pd = (await pageData(owner, doc)) as { generation: string; state: string };
+  const pd = await pageData(owner, doc);
+  if (!("generation" in pd) || !pd.generation) throw new Error("Missing document generation");
   const ydoc = new Y.Doc();
   Y.applyUpdate(ydoc, htmlState("<p>Zug um 8 Uhr</p>"));
   await command(owner, { action: "document.sync", pageId: doc, generation: pd.generation, update: Buffer.from(Y.encodeStateAsUpdate(ydoc)).toString("base64") });
@@ -63,7 +65,9 @@ test("document, record, record document and file edits are reported", async () =
 
   // A record edit does not touch pages.updated_at, the log catches it.
   await step();
-  const version = Number(((await pageData(owner, table)) as { rows: { id: string; version: number }[] }).rows.find((r) => r.id === passport)!.version);
+  const data = await pageData(owner, table);
+  if (!("rows" in data) || !data.rows) throw new Error("Missing database rows");
+  const version = Number(data.rows.find((r) => r.id === passport)!.version);
   await command(owner, { action: "row.update", pageId: table, rowId: passport, version, cells: { title: "Reisepass (neu)" } });
   changes = await changedNow();
   assert.deepEqual(changes.changed, [table]);
@@ -109,7 +113,7 @@ test("private records stay unnamed for others", async () => {
 
 test("deleted, unreadable and locked pages are left out", async () => {
   // A private space alice may not read.
-  const hidden = ((await command(owner, { action: "space.create", workspaceId: wid, name: "Privat", private: true })) as { id: string }).id;
+  const hidden = createdResult(await command(owner, { action: "space.create", workspaceId: wid, name: "Privat", private: true })).id;
   const secret = await create("Geheim", "document", hidden);
   await step();
   await run("UPDATE documents SET html='<p>neu</p>' WHERE page_id=?", secret);

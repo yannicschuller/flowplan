@@ -1,3 +1,4 @@
+import { createdResult } from "./helpers/created-result";
 // #1086: "Seite verknüpfen" on a whiteboard finds records by title (the
 // workspace search, only what the reader may read – private records,
 // databases below a journal behind a PIN, private spaces, encrypted spaces),
@@ -20,10 +21,10 @@ const { boardRecordHits, boardRecordSearchUrl, BOARD_RECORD_HITS } = await impor
 const { richTextHtml, mentionIconHtml } = await import("../modules/whiteboards/whiteboard-richtext");
 const { whiteboardSvg } = await import("../modules/whiteboards/whiteboard-svg");
 
-async function account(name: string) {
+async function account(name: string): Promise<Identity> {
   const uid = id();
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${name}@example.test`);
-  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" } as Identity;
+  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" };
 }
 const owner = await account("Olga"),
   member = await account("Max"),
@@ -31,9 +32,9 @@ const owner = await account("Olga"),
 const wid = await createWorkspace(owner.id, "Agentur");
 await run("INSERT INTO members VALUES(?,?,?)", wid, member.id, "editor");
 const team = (await bootstrap(owner, wid)).spaces[0].id;
-const act = async (input: Record<string, unknown>, as = owner) => (await command(as, input)) as { id: string } & Record<string, unknown>;
-const create = async (input: Record<string, unknown>) => (await act({ action: "page.create", workspaceId: wid, spaceId: team, ...input })).id;
-const record = async (pageId: string, title: string) => (await act({ action: "row.create", pageId, cells: { title } })).id;
+const act = async <Input extends { action: string }>(input: Input, as = owner) => await command(as, input);
+const create = async (input: { title: string; kind: "database" | "journal"; parentId?: string }) => createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: team, ...input })).id;
+const record = async (pageId: string, title: string) => createdResult(await act({ action: "row.create", pageId, cells: { title } })).id;
 
 // Records whose title holds "Heizung" in every corner the reader may or may not see.
 const places = await create({ title: "Orte", kind: "database" });
@@ -46,8 +47,8 @@ const diary = await create({ title: "Tagebuch-DB", kind: "database", parentId: j
 const locked = await record(diary, "Heizung Tagebuch");
 await act({ action: "journal.lock", pageId: journal, pin: "471108" });
 await act({ action: "journal.relock", pageId: journal });
-const privateSpace = (await act({ action: "space.create", workspaceId: wid, name: "Privat", private: true })).id;
-const own = (await act({ action: "page.create", workspaceId: wid, spaceId: privateSpace, title: "Meine DB", kind: "database" })).id;
+const privateSpace = createdResult(await act({ action: "space.create", workspaceId: wid, name: "Privat", private: true })).id;
+const own = createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: privateSpace, title: "Meine DB", kind: "database" })).id;
 const mine = await record(own, "Heizung privat");
 const found = async (who: Identity) =>
   boardRecordHits(await searchWorkspace(who, wid, "Heizung", { kind: "row" }))
@@ -78,8 +79,8 @@ test("only what the reader may read: private records, PIN journals, private spac
 });
 
 test("encrypted spaces hold no records the search could find", async () => {
-  const sealed = (await act({ action: "space.create", workspaceId: wid, name: "Tresor" })).id;
-  const vault = (await act({ action: "page.create", workspaceId: wid, spaceId: sealed, title: "Tresor-DB", kind: "database" })).id;
+  const sealed = createdResult(await act({ action: "space.create", workspaceId: wid, name: "Tresor" })).id;
+  const vault = createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: sealed, title: "Tresor-DB", kind: "database" })).id;
   await run("UPDATE spaces SET encrypted=1 WHERE id=?", sealed);
   await assert.rejects(async () => await run("INSERT INTO rows(id,page_id,cells,position) VALUES(?,?,?,?)", id(), vault, '{"title":"Heizung Tresor"}', 0), /plaintext refused/);
   assert.ok((await searchWorkspace(owner, wid, "Heizung", { kind: "row" })).every((h) => h.id !== vault));
@@ -117,8 +118,8 @@ test("the SVG export draws a mention's own icon: emoji, library ring, picture", 
     R = "1c8e3b5f-9d2a-4b4f-8c8b-2a3f4e5d6c7b",
     Q = "2c8e3b5f-9d2a-4b4f-8c8b-2a3f4e5d6c7b";
   const text = `[Plan](/#page=${P}) [Heizung](/#page=${P}&row=${R}) [Weg](/#page=${Q}) [@Ada](mention:u-1)`;
-  const icons: Record<string, string> = { [P]: "icon:Rocket:#337ea9", [`${P}:${R}`]: "🔥", [Q]: "file" };
-  const html = richTextHtml(text, { mentionIcon: (m) => icons[m.rowId ? `${m.pageId}:${m.rowId}` : m.pageId] });
+  const icons = new Map([[P, "icon:Rocket:#337ea9"], [`${P}:${R}`, "🔥"], [Q, "file"]]);
+  const html = richTextHtml(text, { mentionIcon: (m) => icons.get(m.rowId ? `${m.pageId}:${m.rowId}` : m.pageId) });
   assert.ok(html.includes("🔥"), html);
   assert.ok(html.includes("border:0.12em solid #337ea9"), html);
   // A kind's default ("file") and a person: no icon.

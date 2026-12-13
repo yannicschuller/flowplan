@@ -40,7 +40,10 @@ test("PostgreSQL without cluster mode: the second instance warns until the first
     await first.query("SELECT pg_advisory_lock(hashtextextended($1,0))", [guard.singleInstanceLockKey()]);
     const errors: string[] = [];
     const error = console.error;
-    console.error = (line: string) => void errors.push(String(line));
+    console.error = (line: string) => {
+      errors.push(String(line));
+      return undefined;
+    };
     let held: boolean;
     try {
       held = await guard.checkSingleInstance();
@@ -57,7 +60,10 @@ test("PostgreSQL without cluster mode: the second instance warns until the first
     assert.deepEqual((await systemOverview()).secondInstances.map((i) => i.instance), ["second-one"]);
     const since = seen[0].since;
     // Checked again: still waiting, the same start, logged only once.
-    console.error = (line: string) => void errors.push(String(line));
+    console.error = (line: string) => {
+      errors.push(String(line));
+      return undefined;
+    };
     const before = errors.length;
     try {
       assert.equal(await guard.checkSingleInstance(), false);

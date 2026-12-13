@@ -3,6 +3,7 @@
 // the administration's check of TURN and its recommendation read it without
 // importing the calls. Counted per day only, in instance_settings
 // ("calls-failures": { "YYYY-MM-DD": n }), kept for KEEP_DAYS.
+import { z } from "zod";
 import { eq } from "drizzle-orm";
 import { orm } from "@/modules/platform/orm";
 import { instanceSettingsTable } from "@/modules/platform/db-schema/instance-settings";
@@ -13,11 +14,20 @@ export const DAY = 86_400_000;
 export const dayOf = (at: number) => new Date(at).toISOString().slice(0, 10);
 
 type Counts = Record<string, number>;
+function isCount(value: z.JSONType): value is number {
+  return value === Infinity || (Number.isFinite(value) && Number(value) >= 0);
+}
 export async function stored(): Promise<Counts> {
   try {
-    const raw = JSON.parse((await orm.select({ value: instanceSettingsTable.value }).from(instanceSettingsTable).where(eq(instanceSettingsTable.key, KEY)).limit(1))[0]?.value || "{}") as unknown;
-    if (!raw || typeof raw !== "object") return {};
-    return Object.fromEntries(Object.entries(raw).filter(([k, v]) => /^\d{4}-\d{2}-\d{2}$/.test(k) && typeof v === "number" && v >= 0)) as Counts;
+    const [row] = await orm.select({ value: instanceSettingsTable.value }).from(instanceSettingsTable).where(eq(instanceSettingsTable.key, KEY)).limit(1);
+    const raw: z.JSONType = JSON.parse(row?.value || "{}");
+    if (!z.util.isObject(raw)) return {};
+    const counts: Counts = {};
+    for (const [day, count] of Object.entries(raw)) {
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) continue;
+      if (isCount(count)) counts[day] = count;
+    }
+    return counts;
   } catch {
     return {};
   }

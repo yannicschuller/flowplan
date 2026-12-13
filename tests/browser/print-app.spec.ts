@@ -17,11 +17,9 @@ test("print in the app hands the lean copy to the app", async ({ page }) => {
   const pageId = (await created.json()).id;
   type Request = { html: string; title: string; paper: string | null };
   await page.addInitScript(() => {
-    const w = window as unknown as { requests: Request[]; printed: number; FlowplanApp: unknown };
-    w.requests = [];
-    w.printed = 0;
+    const w = Object.assign(window, { requests: new Array<Request>(), printed: 0 });
     window.print = () => void w.printed++;
-    w.FlowplanApp = Object.freeze({ platform: "android", version: "1.2.0", print: (request: Request) => void w.requests.push(request) });
+    Object.assign(window, { FlowplanApp: Object.freeze({ platform: "android", version: "1.2.0", print: (request: Request) => void w.requests.push(request) }) });
   });
   await page.goto(`/#page=${pageId}`);
   const editor = page.getByLabel("Dokumentinhalt", { exact: true });
@@ -30,8 +28,16 @@ test("print in the app hands the lean copy to the app", async ({ page }) => {
   await page.getByRole("button", { name: "Seitenaktionen" }).click();
   await page.getByRole("menuitem", { name: "Drucken / PDF" }).click();
   await page.getByRole("dialog", { name: "Drucken / PDF" }).getByRole("button", { name: "Drucken", exact: true }).click();
-  await expect.poll(() => page.evaluate(() => (window as unknown as { requests: unknown[] }).requests.length)).toBe(1);
-  const [request] = await page.evaluate(() => (window as unknown as { requests: Request[] }).requests);
+  await expect.poll(() => page.evaluate(() => {
+    const w: Window & { requests?: Request[] } = window;
+    if (w.requests === undefined) throw new Error("Missing requests");
+    return w.requests.length;
+  })).toBe(1);
+  const [request] = await page.evaluate(() => {
+    const w: Window & { requests?: Request[] } = window;
+    if (w.requests === undefined) throw new Error("Missing requests");
+    return w.requests;
+  });
   // The window's title, as the browser's print dialog has it.
   expect(request.title).toBe(await page.title());
   expect(request.paper === null || request.paper === "a4" || request.paper === "letter").toBe(true);
@@ -55,6 +61,9 @@ test("print in the app hands the lean copy to the app", async ({ page }) => {
   expect(doc.base).toBe(`${new URL(origin).origin}/`);
   expect(doc.printView).toBe(true);
   // Neither the page nor a frame printed.
-  expect(await page.evaluate(() => (window as unknown as { printed: number }).printed)).toBe(0);
+  expect(await page.evaluate(() => {
+    const w: Window & { printed?: number } = window;
+    return w.printed;
+  })).toBe(0);
   await expect(page.locator("iframe.print-frame")).toHaveCount(0);
 });

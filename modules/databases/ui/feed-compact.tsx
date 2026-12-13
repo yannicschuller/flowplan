@@ -1,4 +1,6 @@
 "use client";
+import { useLayoutSync } from "@/modules/ui/ui/effects";
+import { useNearOnce } from "@/modules/ui/ui/observer-effects";
 // The compact content of a feed record (#939): the record's document,
 // rendered read-only like "Full", cut to a fixed height
 // (--feed-compact-height in app/globals.css) with a fade at the bottom and
@@ -6,7 +8,7 @@
 // placeholder (the plain-text excerpt) the document is only drawn once the
 // record comes near the screen, so a long feed does not draw every document
 // (diagrams, code highlighting, math) at once.
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { contentClipped } from "@/modules/database-model/database-feed";
 
@@ -26,39 +28,27 @@ export function FeedCompact({
   const t = useT();
   const box = useRef<HTMLDivElement>(null),
     content = useRef<HTMLDivElement>(null);
-  const [loaded, setLoaded] = useState(!placeholder),
+  const [requested, setRequested] = useState(!placeholder),
     [expanded, setExpanded] = useState(false),
-    [clipped, setClipped] = useState(false);
+    [clippedContent, setClippedContent] = useState<"placeholder" | "document" | null>(null);
   // Drawn once the record comes near the screen (and kept then).
-  useEffect(() => {
-    if (loaded) return;
-    const element = box.current;
-    if (!element || typeof IntersectionObserver === "undefined") {
-      setLoaded(true);
-      return;
-    }
-    const observer = new IntersectionObserver(
-      (entries) => {
-        if (entries.some((entry) => entry.isIntersecting)) setLoaded(true);
-      },
-      { rootMargin: LOAD_MARGIN },
-    );
-    observer.observe(element);
-    return () => observer.disconnect();
-  }, [loaded]);
+  const near = useNearOnce(box, { rootMargin: LOAD_MARGIN, initiallyNear: requested, fallback: "show" });
+  const loaded = requested || near;
+  const visibleContent = loaded ? "document" : "placeholder";
+  const clipped = clippedContent === visibleContent;
   // Taller than the box? Measured again whenever the content changes size
   // (pictures, diagrams and highlighted code arrive later).
-  useLayoutEffect(() => {
+  useLayoutSync(() => {
     const outer = box.current,
       inner = content.current;
-    if (!outer || !inner) return;
-    const measure = () => setClipped(contentClipped(inner.offsetHeight, outer.clientHeight));
+    if (!outer || !inner || expanded) return;
+    const measure = () => setClippedContent(contentClipped(inner.offsetHeight, outer.clientHeight) ? visibleContent : null);
     measure();
-    if (typeof ResizeObserver === "undefined") return;
+    if (!globalThis.ResizeObserver) return;
     const observer = new ResizeObserver(measure);
     observer.observe(inner);
     return () => observer.disconnect();
-  }, [loaded, expanded]);
+  }, [visibleContent, expanded]);
   return (
     <>
       <div
@@ -74,7 +64,7 @@ export function FeedCompact({
         <button
           className="feed-expand p-[theme(--spacing-fixed-6)_0]"
           onClick={() => {
-            setLoaded(true);
+            setRequested(true);
             setExpanded((v) => !v);
           }}
           aria-expanded={expanded}

@@ -8,6 +8,7 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Identity, Page } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-comment-mentions-"));
 const { one, all, run, id } = await import("../modules/platform/db");
 const { createWorkspace } = await import("../modules/workspaces/seed");
@@ -34,7 +35,7 @@ const anna = await user("Anna"),
 for (const m of [anna, annaBerg, bob]) await run("INSERT INTO members VALUES(?,?,?)", wid, m.id, "editor");
 await run("INSERT INTO members VALUES(?,?,?)", wid, guest.id, "viewer");
 await run("INSERT INTO workspace_guests(workspace_id,user_id) VALUES(?,?)", wid, guest.id);
-const create = async (as: Identity, input: Record<string, unknown>) => ((await command(as, input)) as { id: string }).id;
+const create = async <Input extends { action: string }>(as: Identity, input: Input) => createdResult(await command(as, input)).id;
 const notes = async (pageId: string) =>
   await all<{ user_id: string; kind: string; body: string; row_id: string | null }>("SELECT user_id,kind,body,row_id FROM notifications WHERE page_id=? ORDER BY user_id,kind", pageId);
 const of = async (pageId: string, who: Identity) => (await notes(pageId)).filter((n) => n.user_id === who.id);

@@ -8,7 +8,7 @@ import { Node } from "@tiptap/core";
 import { citationKey, inlineCitation, parseItemAttribute } from "./citations";
 import { tr } from "@/modules/i18n/locale-tag";
 
-const itemAttribute = (value: unknown) => {
+const itemAttribute = (value: string | null) => {
   const item = parseItemAttribute(value);
   return item ? JSON.stringify(item) : "";
 };
@@ -25,7 +25,7 @@ export const Citation = Node.create({
     {
       tag: "span[data-citation]",
       getAttrs: (element) => {
-        const el = element as HTMLElement;
+        const el = element;
         const item = itemAttribute(el.getAttribute("data-citation-item"));
         const key = citationKey(el.getAttribute("data-citation"));
         if (!key && !item) return false;
@@ -59,7 +59,7 @@ export const Bibliography = Node.create({
     {
       tag: "div[data-bibliography]",
       getAttrs: (element) => ({
-        title: ((element as HTMLElement).getAttribute("data-bibliography-title") || "Literaturverzeichnis").slice(0, 200),
+        title: (element.getAttribute("data-bibliography-title") || "Literaturverzeichnis").slice(0, 200),
       }),
     },
   ],

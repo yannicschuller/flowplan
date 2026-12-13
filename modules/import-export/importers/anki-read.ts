@@ -19,7 +19,8 @@
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { DatabaseSync } from "node:sqlite";
+import { DatabaseSync, type SQLOutputValue } from "node:sqlite";
+import { z } from "zod";
 import * as zlib from "node:zlib";
 import { ARCHIVE_LIMIT, readZip } from "../archive";
 import { HttpError } from "@/modules/platform/http-error";
@@ -74,7 +75,7 @@ export type AnkiPackage = {
 
 // zstd in Node itself (zlib.zstdDecompressSync, Node ≥ 22.15 / 23.8).
 export function zstdAvailable() {
-  return typeof (zlib as { zstdDecompressSync?: unknown }).zstdDecompressSync === "function";
+  return zlib.zstdDecompressSync instanceof Function;
 }
 const ZSTD_MAGIC = Buffer.from([0x28, 0xb5, 0x2f, 0xfd]);
 export const isZstd = (data: Buffer) => data.length >= 4 && data.subarray(0, 4).equals(ZSTD_MAGIC);
@@ -83,9 +84,9 @@ export const ANKI21B_UNSUPPORTED =
 function unzstd(data: Buffer, max: number): Buffer {
   if (!zstdAvailable()) throw new HttpError(400, ANKI21B_UNSUPPORTED);
   try {
-    return (zlib as unknown as { zstdDecompressSync: (b: Buffer, o: { maxOutputLength: number }) => Buffer }).zstdDecompressSync(data, { maxOutputLength: max });
+    return zlib.zstdDecompressSync(data, { maxOutputLength: max });
   } catch (error) {
-    if ((error as { code?: string }).code === "ERR_BUFFER_TOO_LARGE") throw new HttpError(413, "Die Anki-Sammlung ist zu groß.");
+    if (z.util.isObject(error) && error.code === "ERR_BUFFER_TOO_LARGE") throw new HttpError(413, "Die Anki-Sammlung ist zu groß.");
     throw new HttpError(400, "Die Anki-Datei ist beschädigt.");
   }
 }
@@ -140,13 +141,13 @@ const protoString = (fields: Map<number, ProtoValue[]>, n: number) => {
   const value = fields.get(n)?.[0];
   return Buffer.isBuffer(value) ? value.toString("utf8") : "";
 };
-const protoNumber = (fields: Map<number, ProtoValue[]>, n: number) => {
+const protoNumber = (fields: Map<number, ProtoValue[]>, n: number, fallback = 0) => {
   const value = fields.get(n)?.[0];
-  return typeof value === "number" ? value : 0;
+  return value === undefined || Buffer.isBuffer(value) ? fallback : value;
 };
-const safeProto = (data: unknown) => {
+const safeProto = (data: SQLOutputValue | Buffer) => {
   try {
-    return Buffer.isBuffer(data) || data instanceof Uint8Array ? protoFields(Buffer.from(data as Uint8Array)) : new Map<number, ProtoValue[]>();
+    return Buffer.isBuffer(data) || data instanceof Uint8Array ? protoFields(Buffer.from(data)) : new Map<number, ProtoValue[]>();
   } catch {
     return new Map<number, ProtoValue[]>();
   }
@@ -210,14 +211,16 @@ export async function readAnkiPackage(bytes: Buffer): Promise<AnkiPackage> {
           if (!Buffer.isBuffer(raw)) return;
           const entry = protoFields(raw);
           const name = protoString(entry, 1);
-          const legacyName = entry.get(255)?.[0];
-          const key = typeof legacyName === "number" ? String(legacyName) : String(index);
+          const key = String(protoNumber(entry, 255, index));
           if (name && cleanKey(name) && entries.has(key)) media.set(name, { name, entry: key, size: protoNumber(entry, 2) || entries.get(key)!.length });
         });
       } else {
-        const json = JSON.parse(list.toString("utf8")) as Record<string, unknown>;
-        for (const [key, name] of Object.entries(json))
-          if (typeof name === "string" && cleanKey(name) && /^\d+$/.test(key) && entries.has(key)) media.set(name, { name, entry: key, size: entries.get(key)!.length });
+        const filename = z.string();
+        for (const [key, value] of Object.entries(JSON.parse(list.toString("utf8")))) {
+          if (!/^\d+$/.test(key) || !entries.has(key)) continue;
+          const name = filename.safeParse(value).data;
+          if (name && cleanKey(name)) media.set(name, { name, entry: key, size: entries.get(key)!.length });
+        }
       }
     } catch {
       // Also without zstd in Node: the notes still come, without media.
@@ -240,9 +243,14 @@ export async function readAnkiPackage(bytes: Buffer): Promise<AnkiPackage> {
 
 // ---- the collection ----
 
-type Raw = Record<string, unknown>;
-const text = (value: unknown) => (typeof value === "string" ? value : value == null ? "" : String(value));
-const num = (value: unknown) => (typeof value === "number" ? value : typeof value === "bigint" ? Number(value) : Number(value) || 0);
+type CollectionValue = SQLOutputValue | z.JSONType | undefined;
+const text = (value: CollectionValue) => String(value ?? "");
+const num = (value: CollectionValue) => (value === 0 ? value : Number(value) || 0);
+
+function legacyEntry(value: z.JSONType): Record<string, z.JSONType> | null {
+  if (z.util.isObject(value)) return value;
+  return Array.isArray(value) ? {} : null;
+}
 
 function readCollection(data: Buffer, format: AnkiFormat, warnings: string[]) {
   const dir = mkdtempSync(join(tmpdir(), "flowplan-anki-"));
@@ -259,9 +267,10 @@ function readCollection(data: Buffer, format: AnkiFormat, warnings: string[]) {
     const open = db;
     const tables = new Map<string, Set<string>>();
     try {
-      for (const { name } of open.prepare("SELECT name FROM sqlite_master WHERE type='table'").all() as { name: string }[]) {
+      for (const row of open.prepare("SELECT name FROM sqlite_master WHERE type='table'").all()) {
+        const name = text(row.name);
         if (!/^[A-Za-z_][A-Za-z0-9_]{0,60}$/.test(name)) continue;
-        tables.set(name, new Set((open.prepare(`PRAGMA table_info("${name}")`).all() as { name: string }[]).map((c) => c.name)));
+        tables.set(name, new Set(open.prepare(`PRAGMA table_info("${name}")`).all().map((c) => text(c.name))));
       }
     } catch {
       throw new HttpError(400, "Die Anki-Sammlung kann nicht gelesen werden.");
@@ -270,7 +279,7 @@ function readCollection(data: Buffer, format: AnkiFormat, warnings: string[]) {
     if (!has("notes", "id", "mid", "flds", "tags") || !has("cards", "id", "nid", "did", "ord", "queue", "type")) throw new HttpError(400, "Die Datei ist keine Anki-Sammlung.");
     const all = (sql: string, ...params: (string | number)[]) => {
       try {
-        return open.prepare(sql).all(...params) as Raw[];
+        return open.prepare(sql).all(...params);
       } catch {
         throw new HttpError(400, "Die Anki-Sammlung kann nicht gelesen werden.");
       }
@@ -298,39 +307,39 @@ function readCollection(data: Buffer, format: AnkiFormat, warnings: string[]) {
     } else if (has("col", "models", "decks")) {
       // Schema 11: JSON in the single row of col.
       const col = all("SELECT models, decks FROM col LIMIT 1")[0];
-      const parse = (value: unknown): Raw => {
+      const parse = (value: SQLOutputValue | undefined): Record<string, z.JSONType> => {
         try {
-          const parsed = JSON.parse(text(value) || "{}");
-          return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? (parsed as Raw) : {};
+          const parsed: z.JSONType = JSON.parse(text(value) || "{}");
+          return z.util.isObject(parsed) ? parsed : {};
         } catch {
           return {};
         }
       };
       for (const [key, raw] of Object.entries(parse(col?.models)).slice(0, ANKI_LIMITS.notetypes)) {
-        if (!cleanKey(key) || !raw || typeof raw !== "object") continue;
-        const m = raw as Raw;
-        const flds = Array.isArray(m.flds) ? (m.flds as Raw[]) : [];
-        const tmpls = Array.isArray(m.tmpls) ? (m.tmpls as Raw[]) : [];
+        const m = legacyEntry(raw);
+        if (!cleanKey(key) || !m) continue;
+        const flds = Array.isArray(m.flds) ? m.flds.map(legacyEntry) : [];
+        const tmpls = Array.isArray(m.tmpls) ? m.tmpls.map(legacyEntry) : [];
         const id = text(m.id ?? key);
         notetypes.set(id, {
           id,
           name: text(m.name).slice(0, 200),
           cloze: num(m.type) === 1,
           stock: 0,
-          fields: [...flds].sort((a, b) => num(a?.ord) - num(b?.ord)).map((f) => text(f?.name)).slice(0, ANKI_LIMITS.fields),
-          templates: [...tmpls].sort((a, b) => num(a?.ord) - num(b?.ord)).slice(0, 50).map((t) => ({ name: text(t?.name), qfmt: text(t?.qfmt), afmt: text(t?.afmt) })),
+          fields: flds.sort((a, b) => num(a?.ord) - num(b?.ord)).map((f) => text(f?.name)).slice(0, ANKI_LIMITS.fields),
+          templates: tmpls.sort((a, b) => num(a?.ord) - num(b?.ord)).slice(0, 50).map((t) => ({ name: text(t?.name), qfmt: text(t?.qfmt), afmt: text(t?.afmt) })),
         });
       }
       for (const [key, raw] of Object.entries(parse(col?.decks)).slice(0, ANKI_LIMITS.decks)) {
-        if (!cleanKey(key) || !raw || typeof raw !== "object") continue;
-        const d = raw as Raw;
+        const d = legacyEntry(raw);
+        if (!cleanKey(key) || !d) continue;
         decks.set(text(d.id ?? key), { id: text(d.id ?? key), name: text(d.name).slice(0, 500) });
       }
     } else throw new HttpError(400, "Die Datei ist keine Anki-Sammlung.");
 
     const count = num(all("SELECT COUNT(*) n FROM notes")[0]?.n);
     if (count > ANKI_LIMITS.notes)
-      return { format, notetypes, decks, notes: [] as AnkiNote[], cards: [] as AnkiCard[], reviews: [] as AnkiReview[], tooMany: count };
+      return { format, notetypes, decks, notes: [], cards: [], reviews: [], tooMany: count };
     let cut = 0;
     const notes = all(`SELECT CAST(id AS TEXT) id, CAST(mid AS TEXT) mid, tags, flds FROM notes ORDER BY id LIMIT ${ANKI_LIMITS.notes}`).map((n) => {
       const fields = text(n.flds)
@@ -361,7 +370,7 @@ function readCollection(data: Buffer, format: AnkiFormat, warnings: string[]) {
       if (total > ANKI_LIMITS.reviews) reviewsSkipped = true;
       else reviews = all("SELECT id, CAST(cid AS TEXT) cid, ease, type FROM revlog ORDER BY id").map((r) => ({ at: num(r.id), cid: text(r.cid), ease: num(r.ease), type: num(r.type) }));
     }
-    return { format, notetypes, decks, notes, cards, reviews, ...(reviewsSkipped ? { reviewsSkipped } : {}) };
+    return { format, notetypes, decks, notes, cards, reviews, ...(reviewsSkipped && { reviewsSkipped }) };
   } finally {
     try {
       db?.close();

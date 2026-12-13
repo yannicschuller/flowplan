@@ -5,7 +5,7 @@
 // and attached connectors, laid out with modules/whiteboards/whiteboard-autolayout.ts.
 import type { BoardDraft } from "./whiteboard-import";
 import type { ShapeKind } from "./whiteboard-model";
-import type { MarkerKind } from "./whiteboard-diagram-model";
+import { diagramEntry, type MarkerKind } from "./whiteboard-diagram-model";
 import { markerProps } from "./whiteboard-connector-markers";
 import { layeredLayout, type LayoutDirection } from "./whiteboard-autolayout";
 import { libraryShapes } from "./whiteboard-shapes-library";
@@ -95,7 +95,7 @@ export function cleanLabel(raw: string) {
     .replace(/&lt;/g, "<")
     .replace(/&gt;/g, ">")
     .replace(/&amp;/g, "&")
-    .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, "")
+    .replace(/(?![\t\n\r])(?=\p{ASCII})\p{Cc}/gu, "")
     .slice(0, DIAGRAM_LIMITS.label);
 }
 // Splits at `sep` outside quotes and brackets.
@@ -167,10 +167,10 @@ function measure(node: DiagramNode, kind: DiagramGraph["kind"]) {
 
 // ---- graph → board items ----
 
-const nodeColors: Partial<Record<DiagramGraph["kind"], string>> = {
+const nodeColors = {
   er: "#ffffff",
   class: "#ffffff",
-};
+} satisfies Partial<Record<DiagramGraph["kind"], string>>;
 const mindmapFills = ["#dbe4ff", "#d3f9d8", "#ffe8cc", "#e5dbff", "#fff3bf", "#ffe3e3", "#c5f6fa"];
 
 export function graphDrafts(graph: DiagramGraph): BoardDraft[] {
@@ -229,13 +229,13 @@ export function graphDrafts(graph: DiagramGraph): BoardDraft[] {
       id: ids.get(node.id)!,
       type: "shape",
       shape: node.shape || (node.lib ? libraryOutline(node.lib) : "rounded"),
-      ...(node.lib ? { lib: node.lib } : {}),
+      ...(!!node.lib && { lib: node.lib }),
       x: p.x,
       y: p.y,
       w: size.w,
       h: size.h,
       text: node.label,
-      fill: node.fill || (isRoot ? "#3b3fd8" : branch.get(node.id)) || nodeColors[graph.kind] || "#ffffff",
+      fill: node.fill || (isRoot ? "#3b3fd8" : branch.get(node.id)) || diagramEntry(nodeColors, graph.kind) || "#ffffff",
       stroke: node.stroke || (isRoot ? "#3b3fd8" : mindmap ? "#868e96" : "#1f2937"),
       strokeWidth: 2,
       fontSize: isRoot ? 18 : 14,
@@ -282,8 +282,8 @@ export function graphDrafts(graph: DiagramGraph): BoardDraft[] {
       stroke: mindmap ? "#868e96" : "#1f2937",
       strokeWidth: edge.thick ? 3 : 2,
       route: mindmap ? "curved" : "straight",
-      ...(edge.dashed ? { dashed: true } : {}),
-      ...(edge.label ? { text: edge.label } : {}),
+      ...(!!edge.dashed && { dashed: true }),
+      ...(!!edge.label && { text: edge.label }),
       ...markerProps("start", edge.start || "none"),
       ...markerProps("end", edge.end ?? (mindmap ? "none" : "arrow")),
     });
@@ -334,16 +334,16 @@ export function sequenceDrafts(model: SequenceModel): BoardDraft[] {
     if (event.type === "message") {
       use(event.from, event.to);
       const ends = { ...markerProps("start", event.start || "none"), ...markerProps("end", event.end) };
-      const style = { ...(event.dashed ? { dashed: true } : {}), ...ends };
+      const style = { ...(!!event.dashed && { dashed: true }), ...ends };
       if (event.from === event.to) {
         // A message to itself: a small loop to the right.
         const cx = center(event.from);
-        drafts.push(connector({ x: cx, y }, { x: cx + 44, y }, { ...markerProps("end", "none"), ...(event.dashed ? { dashed: true } : {}), ...(event.label ? { text: event.label } : {}) }));
-        drafts.push(connector({ x: cx + 44, y }, { x: cx + 44, y: y + 26 }, { ...markerProps("end", "none"), ...(event.dashed ? { dashed: true } : {}) }));
+        drafts.push(connector({ x: cx, y }, { x: cx + 44, y }, { ...markerProps("end", "none"), ...(!!event.dashed && { dashed: true }), ...(!!event.label && { text: event.label }) }));
+        drafts.push(connector({ x: cx + 44, y }, { x: cx + 44, y: y + 26 }, { ...markerProps("end", "none"), ...(!!event.dashed && { dashed: true }) }));
         drafts.push(connector({ x: cx + 44, y: y + 26 }, { x: cx, y: y + 26 }, style));
         y += 64;
       } else {
-        drafts.push(connector({ x: center(event.from), y }, { x: center(event.to), y }, { ...style, ...(event.label ? { text: event.label } : {}) }));
+        drafts.push(connector({ x: center(event.from), y }, { x: center(event.to), y }, { ...style, ...(!!event.label && { text: event.label }) }));
         y += 52;
       }
     } else if (event.type === "note") {
@@ -392,7 +392,7 @@ export function sequenceDrafts(model: SequenceModel): BoardDraft[] {
         fontSize: 13,
       });
       for (const part of block.elses)
-        drafts.push(connector({ x: left, y: part.y }, { x: right, y: part.y }, { stroke: "#868e96", strokeWidth: 1, dashed: true, ...markerProps("end", "none"), ...(part.label ? { text: `[${part.label}]` } : {}) }));
+        drafts.push(connector({ x: left, y: part.y }, { x: right, y: part.y }, { stroke: "#868e96", strokeWidth: 1, dashed: true, ...markerProps("end", "none"), ...(!!part.label && { text: `[${part.label}]` }) }));
       y += 18;
     }
   }

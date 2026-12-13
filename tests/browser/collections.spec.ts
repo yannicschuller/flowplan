@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { createdResult } from "../helpers/created-result";
 
 // Collections (#86): saved from the quick search, shown in the sidebar with
 // their results, updated when a matching page appears, deleted with undo.
@@ -12,14 +13,14 @@ test("quick search saves a collection that lists matching pages live", async ({ 
   const boot = await (await page.request.get("/api/bootstrap")).json();
   const tag = `${testInfo.project.name}${Date.now()}`;
   const create = async (title: string) =>
-    (
+    createdResult(
       await (
         await page.request.post("/api/command", {
           headers: { origin },
           data: { action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title },
         })
       ).json()
-    ).id as string;
+    ).id;
   // Phones start with the collections folded (#616); unfolded once, they
   // stay open (stored with the account).
   if (testInfo.project.name === "mobile")

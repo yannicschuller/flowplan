@@ -15,6 +15,7 @@
 // check against the source; fetches the last state after the source became
 // read-only; and hands everything to the restore on the next start (kept as
 // pre-move-<time>), exactly like a restore from a backup.
+import { errorMessage } from "@/modules/platform/error-message";
 import { snapshotDatabase } from "@/modules/platform/db-snapshot";
 import { createHash, createHmac, randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
 import { closeSync, createReadStream, existsSync, mkdirSync, readdirSync, rmSync, statSync } from "node:fs";
@@ -82,12 +83,12 @@ const settings = instanceSettingsTable;
 async function readSetting<T>(key: string): Promise<T | null> {
   const [row] = await orm.select({ value: settings.value }).from(settings).where(eq(settings.key, key)).limit(1);
   try {
-    return row ? (JSON.parse(row.value) as T) : null;
+    return row ? JSON.parse(row.value) : null;
   } catch {
     return null;
   }
 }
-async function writeSetting(key: string, value: unknown) {
+async function writeSetting(key: string, value: Partial<SourceState> | Partial<Incoming> | null) {
   if (value === null) await orm.delete(settings).where(eq(settings.key, key));
   else
     await orm
@@ -189,7 +190,7 @@ export async function setMoveRedirect(user: Identity, on: boolean) {
 
 /* ---------- Source: the token's endpoints ---------- */
 
-const limits = globalThis as unknown as { flowplanMoveFailures?: Map<string, number[]> };
+const limits: typeof globalThis & { flowplanMoveFailures?: Map<string, number[]> } = globalThis;
 const FAIL_WINDOW = 15 * 60_000,
   FAIL_MAX = 10;
 function recentFailures(address: string, now: number) {
@@ -261,7 +262,7 @@ export async function createSnapshot() {
 }
 // SHA-256 of the uploads, kept while name, size and time stay the same: the
 // final sync after the first copy hashes only what changed.
-const hashes = globalThis as unknown as { flowplanMoveHashes?: Map<string, { size: number; mtime: number; sha256: string }> };
+const hashes: typeof globalThis & { flowplanMoveHashes?: Map<string, { size: number; mtime: number; sha256: string }> } = globalThis;
 // fromBucket: uploads in cache mode – a file only in the bucket is hashed
 // from a temporary download (an upload's content never changes under its
 // name, so its hash is kept by name).
@@ -329,8 +330,9 @@ export async function freezeSource(state: SourceState, now = Date.now()) {
   }
   return { readOnly: true };
 }
-export async function finishSource(state: SourceState, input: unknown, now = Date.now()) {
-  const { target } = z.object({ target: z.string().max(500) }).parse(input);
+const finishInput = z.object({ target: z.string().max(500) });
+export async function finishSource(state: SourceState, input: Parameters<typeof finishInput.parse>[0], now = Date.now()) {
+  const { target } = finishInput.parse(input);
   let url: URL;
   try {
     url = new URL(target);
@@ -348,8 +350,9 @@ export async function finishSource(state: SourceState, input: unknown, now = Dat
 export const MOVE_HEADERS = { "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" };
 // A file, whole or from the byte the Range header names (the target resumes
 // an interrupted transfer there).
+const isPath = (source: string | { fd: number }): source is string => z.string().safeParse(source).success;
 const close = (source: string | { fd: number }) => {
-  if (typeof source !== "string")
+  if (!isPath(source))
     try {
       closeSync(source.fd);
     } catch {}
@@ -368,8 +371,7 @@ export async function serveMoveUpload(name: string, range: string | null) {
   }
 }
 export function serveMoveFile(source: string | { fd: number; size: number }, range: string | null) {
-  const path = typeof source === "string" ? source : "";
-  const size = typeof source === "string" ? statSync(path).size : source.size;
+  const size = isPath(source) ? statSync(source).size : source.size;
   const match = range ? /^bytes=(\d+)-$/.exec(range.trim()) : null;
   if (range && !match) throw new HttpError(416, "Nur Bereiche der Form bytes=<start>- sind möglich.");
   const start = match ? Number(match[1]) : 0;
@@ -378,8 +380,9 @@ export function serveMoveFile(source: string | { fd: number; size: number }, ran
     return new Response(null, { status: 416, headers: { ...MOVE_HEADERS, "Content-Range": `bytes */${size}` } });
   }
   if (size === 0) close(source);
-  const stream = typeof source === "string" ? createReadStream(path, { start }) : createReadStream("", { fd: source.fd, start });
-  const body = size === 0 ? null : (Readable.toWeb(stream) as ReadableStream);
+  const stream = isPath(source) ? createReadStream(source, { start }) : createReadStream("", { fd: source.fd, start });
+  const body = size === 0 ? null : Readable.toWeb(stream);
+  if (body && !(body instanceof ReadableStream)) throw new TypeError("Expected a web stream");
   return new Response(body, {
     status: match ? 206 : 200,
     headers: {
@@ -387,7 +390,7 @@ export function serveMoveFile(source: string | { fd: number; size: number }, ran
       "Content-Type": "application/octet-stream",
       "Content-Length": String(size - start),
       "Accept-Ranges": "bytes",
-      ...(match ? { "Content-Range": `bytes ${start}-${size - 1}/${size}` } : {}),
+      ...(!!match && { "Content-Range": `bytes ${start}-${size - 1}/${size}` }),
     },
   });
 }
@@ -455,11 +458,11 @@ export async function envReport(token: string, env: Record<string, string | unde
     const value = env[name]?.trim();
     vars[name] = value ? createHmac("sha256", salt).update(name).update("\0").update(value).digest("base64url") : null;
   }
-  let encryption = { current: null as string | null, all: [] as string[] };
+  let encryption: EnvReport["encryption"] = { current: null, all: [] };
   try {
     encryption = { current: currentKeyId() || null, all: encryptionKeys().all.map((k) => k.id.toString("hex")) };
   } catch {}
-  let secrets = { current: null as string | null, env: [] as string[], file: null as string | null, source: "file" };
+  let secrets: EnvReport["secrets"] = { current: null, env: [], file: null, source: "file" };
   try {
     secrets = { ...secretKeyIds(), source: secretsKeySource() };
   } catch {}
@@ -526,7 +529,7 @@ export function comparePreflight(source: EnvReport, target: EnvReport): Prefligh
 // What the target itself can reach: S3, SMTP, OIDC.
 export async function reachability(): Promise<PreflightItem[]> {
   const items: PreflightItem[] = [];
-  const failure = (e: unknown) => (e instanceof Error ? e.message : String(e)).slice(0, 300);
+  const failure = (cause: unknown) => (cause instanceof Error ? cause.message : String(cause)).slice(0, 300);
   if (!storageConfig()) items.push({ id: "reach.s3", level: "ok", code: "reach.s3.off" });
   else
     try {
@@ -579,7 +582,7 @@ type Incoming = {
   manifestCreatedAt?: string;
 };
 type Job = { kind: "copy" | "final"; progress: MoveProgress | null; controller: AbortController; promise: Promise<void> };
-const jobs = globalThis as unknown as { flowplanMoveJob?: Job | null };
+const jobs: typeof globalThis & { flowplanMoveJob?: Job | null } = globalThis;
 const incoming = async () => await readSetting<Incoming>(INCOMING_KEY);
 const stagingDir = () => resolve(dataDir(), INCOMING_DIR);
 
@@ -602,7 +605,7 @@ function moveSource(url: string, token: string): MoveSource {
   try {
     base = sourceBase(url, allowPrivate);
   } catch (e) {
-    throw new HttpError(400, (e as Error).message);
+    throw new HttpError(400, errorMessage(e) || "Unknown error");
   }
   const host = new URL(base).hostname.replace(/^\[|\]$/g, "");
   if (!allowPrivate && isIP(host) && privateAddress(host)) {
@@ -613,12 +616,12 @@ function moveSource(url: string, token: string): MoveSource {
 }
 const fromIncoming = (state: Incoming) => moveSource(state.source, openSecret(state.token, "instance-move"));
 // Errors of the pull as the administration shows them.
-function asHttp(e: unknown) {
-  if (e instanceof HttpError) return e;
+function asHttp(cause: unknown) {
+  if (cause instanceof HttpError) return cause;
   // The source failed (not this instance): counted apart from the server
   // errors (#514).
-  if (e instanceof MoveError) return e.status >= 400 && e.status < 500 ? new HttpError(e.status === 401 ? 400 : e.status, e.message) : new HttpError(502, e.message, { service: "instance-move" });
-  const message = (e as Error)?.message || "";
+  if (cause instanceof MoveError) return cause.status >= 400 && cause.status < 500 ? new HttpError(cause.status === 401 ? 400 : cause.status, cause.message) : new HttpError(502, cause.message, { service: "instance-move" });
+  const message = errorMessage(cause) || "";
   return new HttpError(502, /Interne Adressen/.test(message) ? "Interne Adressen sind nur mit FLOWPLAN_MOVE_ALLOW_PRIVATE=true erlaubt." : `Die Quelle ist nicht erreichbar: ${message}`);
 }
 
@@ -666,9 +669,10 @@ const busy = () => {
   if (jobs.flowplanMoveJob) throw new HttpError(409, "Die Übertragung läuft bereits.");
 };
 
-export async function startIncoming(user: Identity, input: unknown) {
+const incomingInput = z.object({ url: z.string().trim().min(1).max(500), token: z.string().trim().max(200), confirm: z.boolean().optional() });
+export async function startIncoming(user: Identity, input: Parameters<typeof incomingInput.parse>[0]) {
   busy();
-  const { url, token, confirm } = z.object({ url: z.string().trim().min(1).max(500), token: z.string().trim().max(200), confirm: z.boolean().optional() }).parse(input);
+  const { url, token, confirm } = incomingInput.parse(input);
   if (!token.startsWith(MOVE_TOKEN_PREFIX) || token.length < 40) throw new HttpError(400, "Das ist kein Umzugstoken (es beginnt mit fpmove_).");
   if (!(await instanceContent()).fresh && !confirm) throw new HttpError(409, "Diese Instanz hat schon Inhalte. Bitte bestätige, dass alles ersetzt wird.");
   if ((await readOnlyState()).readOnly) throw new HttpError(409, "Diese Instanz ist selbst Quelle eines Umzugs.");
@@ -775,10 +779,11 @@ const hasLdapAccount = async (userId: string) =>
 export async function stepUpKind(user: Identity): Promise<"password" | "recent-sign-in"> {
   return await confirmsWithPassword(user.id) || await hasLdapAccount(user.id) ? "password" : "recent-sign-in";
 }
-export async function requireStepUp(user: Identity, req: Request, password: unknown, locale: Locale) {
+const stepUpPassword = z.string();
+export async function requireStepUp(user: Identity, req: Request, password: Parameters<typeof stepUpPassword.safeParse>[0], locale: Locale) {
   if (user.apiScope) throw new HttpError(403, "Mit einem API-Token nicht erlaubt.");
   if (user.demo) throw new HttpError(403, "Im Demo-Modus nicht verfügbar.");
-  const pass = typeof password === "string" ? password : "";
+  const pass = stepUpPassword.safeParse(password).data ?? "";
   if (await confirmsWithPassword(user.id)) {
     if (!pass) throw new HttpError(403, "Bitte bestätige mit deinem Passwort.");
     const email = (await orm.select({ email: localAccountsTable.email }).from(localAccountsTable).where(eq(localAccountsTable.user_id, user.id)).limit(1))[0]!.email;

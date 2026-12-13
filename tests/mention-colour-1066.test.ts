@@ -8,7 +8,8 @@ import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { Field, Identity } from "../modules/shared/types";
+import type { Field, Identity, Row } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-mention-colour-"));
 const { run, id } = await import("../modules/platform/db");
 const { createWorkspace } = await import("../modules/workspaces/seed");
@@ -44,10 +45,10 @@ test("which properties, which colour", () => {
   assert.equal(mentionColorClass(null), "");
 });
 
-async function account(name: string) {
+async function account(name: string): Promise<Identity> {
   const uid = id();
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${name}@example.test`);
-  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" } as Identity;
+  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" };
 }
 const owner = await account("Olga"),
   viewer = await account("Vera"),
@@ -55,8 +56,8 @@ const owner = await account("Olga"),
 const wid = await createWorkspace(owner.id, "Roman");
 await run("INSERT INTO members VALUES(?,?,?)", wid, viewer.id, "viewer");
 const team = (await bootstrap(owner, wid)).spaces[0].id;
-const act = async (input: Record<string, unknown>, as = owner) => (await command(as, input)) as Record<string, unknown>;
-const db = ((await act({ action: "page.create", workspaceId: wid, spaceId: team, title: "Figuren", kind: "database" })) as { id: string }).id;
+const act = async <Input extends { action: string }>(input: Input, as = owner) => await command(as, input);
+const db = createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: team, title: "Figuren", kind: "database" })).id;
 const fields: Field[] = [
   { id: "title", name: "Name", type: "text" },
   { id: "role", name: "Rolle", type: "select", options: ["Held", "Schurke"], optionColors: { Held: "blue", Schurke: "red" } },
@@ -67,7 +68,7 @@ const fields: Field[] = [
   const d = await database(db);
   await act({ action: "database.update", pageId: db, version: d.version, fields, views: d.views });
 }
-const row = async (cells: Record<string, unknown>) => ((await act({ action: "row.create", pageId: db, cells })) as { id: string }).id;
+const row = async (cells: Row["cells"]) => createdResult(await act({ action: "row.create", pageId: db, cells })).id;
 const hero = await row({ title: "Aurelie", role: "Held", secret: "Spion" });
 const villain = await row({ title: "Morgan", role: "Schurke" });
 const nobody = await row({ title: "Passant" });
@@ -135,7 +136,7 @@ test("the setting takes a select property only; switching off removes it", async
 });
 
 test("imports keep the setting only with its property", async () => {
-  const target = ((await act({ action: "page.create", workspaceId: wid, spaceId: team, title: "Import", kind: "database" })) as { id: string }).id;
+  const target = createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: team, title: "Import", kind: "database" })).id;
   const ctx = { user: owner.id, fields, members: new Set([owner.id]), templates: new Map<string, string>(), person: (v: string) => v };
   await importDatabaseSettings(target, { mentionColor: "role" }, ctx);
   assert.equal((await database(target)).settings?.mentionColor, "role");

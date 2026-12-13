@@ -2,6 +2,7 @@
 // the value, the editor schema and Yjs, Markdown (plain, source view and
 // MCP directives), the exports, My tasks and notifications – and the
 // people-first order of "@" in a task line (#997).
+import { z } from "zod";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
@@ -10,6 +11,7 @@ import { join } from "node:path";
 import * as Y from "yjs";
 import { yDocToProsemirrorJSON } from "y-prosemirror";
 import type { Identity } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-task-assignee-"));
 const { run, id, all, one } = await import("../modules/platform/db");
 const { createWorkspace } = await import("../modules/workspaces/seed");
@@ -49,7 +51,7 @@ test("schema and Yjs keep the attribute; a mention in the text stays as it is", 
   const html = taskHtml(`Bericht <span data-mention="${BEN}" class="mention">@Ben</span>`, ` data-due="2027-05-03"${attr(people({ id: ANA, name: "Ana" }))}`);
   const doc = new Y.Doc();
   Y.applyUpdate(doc, htmlState(html));
-  const json = yDocToProsemirrorJSON(doc, "default") as never;
+  const json = z.looseObject({ type: z.string() }).parse(yDocToProsemirrorJSON(doc, "default"));
   const [task] = extractTasks(json);
   // The attribute's person first, then the one mentioned (existing tasks keep theirs).
   assert.deepEqual(task.assignees, [ANA, BEN]);
@@ -91,9 +93,9 @@ test("Markdown: 👤 and mentions after the text, read back as the attribute", (
 
 test("exports name the people after the task's text", () => {
   const html = taskHtml("Bericht", ` data-due="2027-05-03"${attr(people({ id: ANA, name: "Ana" }))}`);
-  const context = { url: (u: string) => u, image: () => null, whiteboard: () => null, linked: () => null, ink: () => ({ text: "" }) };
-  assert.match(documentJira(html, context as never), /Bericht @Ana \(📅 2027-05-03\)/);
-  assert.match(documentXhtml(html, context as never), /<span class="assignee">@Ana<\/span> <span class="due">📅 2027-05-03<\/span>/);
+  const context = { url: (u: string) => u, image: () => null, whiteboard: () => null, linked: () => null, ink: () => ({ image: null, text: "" }) };
+  assert.match(documentJira(html, context), /Bericht @Ana \(📅 2027-05-03\)/);
+  assert.match(documentXhtml(html, context), /<span class="assignee">@Ana<\/span> <span class="due">📅 2027-05-03<\/span>/);
 });
 
 test("@ in a task line: people by name, the person writing first (#997)", () => {
@@ -111,7 +113,7 @@ test("@ in a task line: people by name, the person writing first (#997)", () => 
 const person = async (name: string) => {
   const uid = id();
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${name}@example.test`);
-  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" } as Identity;
+  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" } satisfies Identity;
 };
 
 test("My tasks and notifications: the attribute gives the task as a mention did", async () => {
@@ -120,7 +122,7 @@ test("My tasks and notifications: the attribute gives the task as a mention did"
   const wid = await createWorkspace(anna.id, "Team");
   await run("INSERT INTO members VALUES(?,?,?)", wid, ben.id, "editor");
   const space = (await bootstrap(anna, wid)).spaces[0].id;
-  const pageId = ((await command(anna, { action: "page.create", workspaceId: wid, spaceId: space, title: "Sprint", kind: "document" })) as { id: string }).id;
+  const pageId = createdResult(await command(anna, { action: "page.create", workspaceId: wid, spaceId: space, title: "Sprint", kind: "document" })).id;
   const sync = async (html: string) => {
     const generation = String((await one<{ generation: string }>("SELECT generation FROM documents WHERE page_id=?", pageId))!.generation);
     await run("UPDATE documents SET state=NULL,html='' WHERE page_id=?", pageId);

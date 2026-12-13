@@ -13,7 +13,7 @@ const members = [
   { id: anna, name: "Anna Schmidt" },
   { id: ben, name: "Ben Ito" },
 ];
-const field = (f: Partial<Field> & Pick<Field, "id" | "type">): Field => ({ name: f.id, ...f }) as Field;
+const field = (f: Partial<Field> & Pick<Field, "id" | "type">): Field => ({ name: f.id, ...f });
 
 test("people by name, never their ids", () => {
   const assignee = field({ id: "who", type: "person" });

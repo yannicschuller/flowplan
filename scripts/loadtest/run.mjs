@@ -227,7 +227,7 @@ async function heavyLoop(kind) {
     } catch (e) {
       error = String(e?.message || e);
     }
-    heavySamples.push({ job, ms: Math.round(performance.now() - start), ok, status, bytes, ...(error ? { error } : {}) });
+    heavySamples.push({ job, ms: Math.round(performance.now() - start), ok, status, bytes, ...(!!error && { error }) });
     await sleep(Number(opt["heavy-interval"]) * 1000);
   }
 }

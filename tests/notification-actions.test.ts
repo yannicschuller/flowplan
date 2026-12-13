@@ -1,10 +1,12 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { z } from "zod";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { randomUUID } from "node:crypto";
 import type { Identity } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-notification-actions-"));
 const { all, id, one, run } = await import("../modules/platform/db");
@@ -26,7 +28,7 @@ async function account(name: string) {
     token = id();
   await run("INSERT INTO users(id,subject,name,email,locale) VALUES(?,?,?,?,'de')", uid, uid, name, `${name}@example.test`);
   await run("INSERT INTO sessions(token,user_id,groups_json,expires) VALUES(?,?,?,?)", token, uid, "[]", Date.now() + 3600000);
-  const user = { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" } as Identity;
+  const user: Identity = { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" };
   return { user, token };
 }
 const anna = await account("Anna"),
@@ -68,7 +70,7 @@ const latest = async (user: Identity, kind: string) =>
   (await one<{ id: string; read_at: string | null }>("SELECT id,read_at FROM notifications WHERE user_id=? AND kind=? ORDER BY seq DESC LIMIT 1", user.id, kind))!;
 
 // A document with a task for Ben, due today.
-const docId = ((await command(anna.user, { action: "page.create", workspaceId: wid, spaceId: space, title: "Sprint", kind: "document" })) as { id: string }).id;
+const docId = createdResult(await command(anna.user, { action: "page.create", workspaceId: wid, spaceId: space, title: "Sprint", kind: "document" })).id;
 async function writeDoc(html: string) {
   const generation = String((await one<{ generation: string }>("SELECT generation FROM documents WHERE page_id=?", docId))!.generation);
   await run("UPDATE documents SET state=NULL,html='' WHERE page_id=?", docId);
@@ -112,7 +114,7 @@ test("“Tomorrow” and “Done” act on the task the reminder is about", asyn
 
   const done = await notificationAction(phone, { action: "done", notificationId: invoice.id });
   assert.equal(done.ok, true);
-  assert.equal(typeof done.unread, "number");
+  assert.ok(z.number().safeParse(done.unread).success);
   assert.equal((await tasks()).find((t) => t.text.startsWith("Rechnung"))!.checked, 1);
   // Again: nothing changes, no error.
   await notificationAction(phone, { action: "done", notificationId: invoice.id });
@@ -123,7 +125,7 @@ test("“Tomorrow” and “Done” act on the task the reminder is about", asyn
 });
 
 test("a record's date reminder: done sets the done state, tomorrow keeps the time", async () => {
-  const dbId = ((await command(anna.user, { action: "page.create", workspaceId: wid, spaceId: space, kind: "database", title: "Aufgaben" })) as { id: string }).id;
+  const dbId = createdResult(await command(anna.user, { action: "page.create", workspaceId: wid, spaceId: space, kind: "database", title: "Aufgaben" })).id;
   await command(anna.user, {
     action: "database.update",
     pageId: dbId,
@@ -136,7 +138,7 @@ test("a record's date reminder: done sets the done state, tomorrow keeps the tim
     views: (await database(dbId)).views,
   });
   const soon = new Date(Date.now() + 60_000).toISOString().replace(/\.\d+Z$/, "Z");
-  const rowId = ((await command(anna.user, { action: "row.create", pageId: dbId, cells: { title: "Bericht", due: soon, status: "Offen" } })) as { id: string }).id;
+  const rowId = createdResult(await command(anna.user, { action: "row.create", pageId: dbId, cells: { title: "Bericht", due: soon, status: "Offen" } })).id;
   await command(ben.user, { action: "reminder.set", pageId: dbId, rowId, fieldId: "due", offset: 0, timeZone: "UTC" });
   assert.equal(await processDateReminders(Date.now() + 120_000), 1);
   const sent = await withContent(pushes);
@@ -144,7 +146,7 @@ test("a record's date reminder: done sets the done state, tomorrow keeps the tim
   assert.equal(message.categoryId, NOTIFICATION_CATEGORIES.task);
   const notificationId = message.data.notificationId!;
 
-  const cells = async () => JSON.parse((await one<{ cells: string }>("SELECT cells FROM rows WHERE id=?", rowId))!.cells) as Record<string, string>;
+  const cells = async () => z.object({ due: z.string(), status: z.string() }).parse(JSON.parse((await one<{ cells: string }>("SELECT cells FROM rows WHERE id=?", rowId))!.cells));
   const moved = await notificationAction(phone, { action: "tomorrow", notificationId, today: soon.slice(0, 10) });
   assert.equal((await cells()).due, `${nextDay(soon.slice(0, 10))}${soon.slice(10)}`);
   assert.equal(moved.due, (await cells()).due);
@@ -155,7 +157,7 @@ test("a record's date reminder: done sets the done state, tomorrow keeps the tim
   assert.equal((await cells()).status, "Erledigt");
 
   // A database without "done": the reminder only offers "Mark as read".
-  const plain = ((await command(anna.user, { action: "page.create", workspaceId: wid, spaceId: space, kind: "database", title: "Termine" })) as { id: string }).id;
+  const plain = createdResult(await command(anna.user, { action: "page.create", workspaceId: wid, spaceId: space, kind: "database", title: "Termine" })).id;
   await command(anna.user, {
     action: "database.update",
     pageId: plain,
@@ -166,7 +168,7 @@ test("a record's date reminder: done sets the done state, tomorrow keeps the tim
     ],
     views: (await database(plain)).views,
   });
-  const meeting = ((await command(anna.user, { action: "row.create", pageId: plain, cells: { title: "Treffen", when: soon } })) as { id: string }).id;
+  const meeting = createdResult(await command(anna.user, { action: "row.create", pageId: plain, cells: { title: "Treffen", when: soon } })).id;
   await command(ben.user, { action: "reminder.set", pageId: plain, rowId: meeting, fieldId: "when", offset: 0, timeZone: "UTC" });
   await processDateReminders(Date.now() + 120_000);
   const [only] = (await withContent(pushes)).filter((m) => m.body.includes("Treffen"));

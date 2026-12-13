@@ -5,7 +5,6 @@ import { boardEmbed, withValidExtras } from "../modules/whiteboards/whiteboard-e
 import { whiteboardSvg } from "../modules/whiteboards/whiteboard-svg";
 import { previewCard } from "../modules/document-model/oembed";
 import { cleanTemplateItems } from "../modules/whiteboards/whiteboard-user-templates";
-import type { WhiteboardItem } from "../modules/whiteboards/whiteboard-model";
 
 // #455: colours of rows and columns, header column, links in cells, link cards.
 
@@ -71,13 +70,13 @@ test("stored table colours and previews are checked, wrong values dropped", () =
     rowFills: ["#ffe3e3", ""],
     colFills: ["url(javascript:x)"],
     links: { "https://example.org/": { title: "T", site: "S", image: "http://insecure.example/i.png" } },
-  } as unknown as Partial<WhiteboardItem>);
+  });
   assert.equal(item.headerCol, true);
   assert.deepEqual(item.rowFills, ["#ffe3e3", ""]);
   assert.equal(item.colFills, undefined);
   // An insecure picture is left out, the preview stays.
   assert.deepEqual(item.links, { "https://example.org/": { title: "T", site: "S" } });
-  const bad = withValidExtras({ type: "table", links: { "javascript:alert(1)": { title: "x", site: "y" } } } as unknown as Partial<WhiteboardItem>);
+  const bad = withValidExtras({ type: "table", links: { "javascript:alert(1)": { title: "x", site: "y" } } });
   assert.equal(bad.links, undefined);
 });
 
@@ -100,7 +99,7 @@ test("the server's SVG shows table colours, cell links and link cards", () => {
     [
       { id: "t", type: "table", x: 0, y: 0, w: 300, h: 100, z: 1, cells: [["Name", "Link"], ["Ada", "https://example.org/<x>"]], rowFills: ["", "#ffe3e3"], colFills: ["#d3f9d8"], headerCol: true },
       { id: "l", type: "embed", x: 0, y: 200, w: 340, h: 120, z: 2, url: "https://example.org/a", preview: { title: "Titel <b>", site: "Beispiel", description: "Text" } },
-    ] as WhiteboardItem[],
+    ],
     ctx,
   )!;
   assert.match(svg, /<div class="wb-cell head" style="background:#d3f9d8">Name<\/div>/);

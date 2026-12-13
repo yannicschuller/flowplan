@@ -26,6 +26,7 @@
 // and ignore case; a property with the same name as a key is written with
 // its name in quotes ("Type":Book). Everything that is not one of these
 // stays a search word, as before (an unknown #tag or name:value too).
+import { isOneOf } from "@/modules/shared/is-one-of";
 import { relativeCellDay, relativeDateWindow } from "@/modules/database-model/relative-dates";
 
 export type CondType = "text" | "title" | "tag" | "prop" | "creator" | "editor" | "created" | "updated" | "type" | "in";
@@ -46,7 +47,7 @@ export type ParsedQuery = { node: QueryNode | null; errors: string[] };
 export const isGroup = (node: QueryNode): node is Group => node.type === "and" || node.type === "or";
 
 // Key → condition; the first spelling is the one written back.
-const KEYS: Record<string, Exclude<CondType, "text" | "tag" | "prop">> = {
+const KEYS = {
   created_by: "creator",
   creator: "creator",
   updated_by: "editor",
@@ -56,17 +57,20 @@ const KEYS: Record<string, Exclude<CondType, "text" | "tag" | "prop">> = {
   type: "type",
   in: "in",
   title: "title",
-};
-const KEY_OF: Record<string, string> = { creator: "created_by", editor: "updated_by", created: "created", updated: "updated", type: "type", in: "in", title: "title" };
+} satisfies Record<string, Exclude<CondType, "text" | "tag" | "prop">>;
+const KEY_OF = { creator: "created_by", editor: "updated_by", created: "created", updated: "updated", type: "type", in: "in", title: "title" } satisfies Record<string, string>;
 export const isReservedKey = (name: string) => Object.hasOwn(KEYS, name.toLowerCase());
 
 export const ITEM_TYPES = ["document", "database", "whiteboard", "record", "notebook", "journal", "dashboard"] as const;
 export type ItemType = (typeof ITEM_TYPES)[number];
 // Other spellings of type: values.
-const TYPE_ALIASES: Record<string, ItemType> = { row: "record", records: "record", page: "document", doc: "document", documents: "document", board: "whiteboard" };
+const TYPE_ALIASES = { row: "record", records: "record", page: "document", doc: "document", documents: "document", board: "whiteboard" } satisfies Record<string, ItemType>;
+function queryLookup<T>(entries: Readonly<Record<string, T>>, key: string): T | undefined {
+  return entries[key];
+}
 export const itemTypeOf = (value: string): ItemType | null => {
   const v = value.trim().toLowerCase();
-  return (ITEM_TYPES as readonly string[]).includes(v) ? (v as ItemType) : (TYPE_ALIASES[v] ?? null);
+  return isOneOf(ITEM_TYPES, v) ? v : (queryLookup(TYPE_ALIASES, v) ?? null);
 };
 
 // ---- Tokens ----
@@ -88,18 +92,18 @@ function keyNode(key: string, keyQuoted: boolean, value: string, valueQuoted: bo
     }
     value = parts[0] ?? "";
   }
-  const reserved = !keyQuoted ? KEYS[key.toLowerCase()] : undefined;
+  const reserved = !keyQuoted ? queryLookup(KEYS, key.toLowerCase()) : undefined;
   if (reserved) {
     const v = value.trim();
     if (!v) return null;
     return { type: reserved, value: reserved === "type" ? v.toLowerCase() : v };
   }
   const meaningful = valueQuoted && (value === "" || value === "*" || value === "-");
-  return { type: "prop", name: key, value, ...(meaningful ? { quoted: true } : {}) };
+  return { type: "prop", name: key, value, ...(meaningful && { quoted: true }) };
 }
 
 function tokenize(input: string): Token[] {
-  const s = input.replace(/[\u0000-\u001f]/g, " ").slice(0, 2000);
+  const s = input.replace(/[^\u0020-\uffff]/g, " ").slice(0, 2000);
   const out: Token[] = [];
   const quoted = (from: number) => {
     // From an opening quote: the text up to the closing one (or the end).
@@ -205,7 +209,7 @@ function tokenize(input: string): Token[] {
 
 // ---- Parsing ----
 
-const negate = (node: QueryNode): QueryNode => ({ ...node, not: !node.not || undefined }) as QueryNode;
+const negate = (node: QueryNode): QueryNode => ({ ...node, not: !node.not || undefined });
 
 // Groups of one become their item; a group in a group of the same kind
 // (without NOT) is merged into it.
@@ -254,7 +258,7 @@ export function parseQuery(input: string): ParsedQuery {
   function and(): QueryNode | null {
     const items: QueryNode[] = [];
     // Bare words directly after each other form one phrase.
-    let lastWord: { node: QueryNode; joinable: boolean } | null = null;
+    let lastWord: Cond | null = null;
     while (at < tokens.length) {
       const t = peek();
       if (t.k === ")" || t.k === "or") break;
@@ -271,12 +275,12 @@ export function parseQuery(input: string): ParsedQuery {
         if (at < tokens.length && peek() === t) at++;
         continue;
       }
-      if (word && lastWord?.joinable && node.type === "text" && !node.not) {
-        (lastWord.node as Cond).value += ` ${(node as Cond).value}`;
+      if (word && lastWord && node.type === "text" && !node.not) {
+        lastWord.value += ` ${node.value}`;
         continue;
       }
       items.push(node);
-      lastWord = word && node.type === "text" && !node.not ? { node, joinable: true } : null;
+      lastWord = word && node.type === "text" && !node.not ? node : null;
     }
     if (!items.length) return null;
     return items.length === 1 ? items[0] : { type: "and", items };
@@ -305,7 +309,8 @@ export function parseQuery(input: string): ParsedQuery {
   }
   const node = parts.length ? simplify(parts.length === 1 ? parts[0] : { type: "and", items: parts }) : null;
   // Copies, so the words joined above never change the tokens' nodes.
-  return { node: node ? (JSON.parse(JSON.stringify(node)) as QueryNode) : null, errors: [...new Set(errors)] };
+  const copy: QueryNode | null = node ? JSON.parse(JSON.stringify(node)) : null;
+  return { node: copy, errors: [...new Set(errors)] };
 }
 
 // ---- Writing back ----
@@ -395,13 +400,15 @@ export function possibleTypes(node: QueryNode | null): Set<ItemType> | null {
   };
   for (const item of items) {
     let next: Set<ItemType> | null = null;
-    if (item.type === "type" && !item.not) next = new Set(expand((item as Cond).value));
-    else if (item.type === "or" && !item.not && item.items.every((x) => x.type === "type" && !x.not))
-      next = new Set(item.items.flatMap((x) => expand((x as Cond).value)));
+    if (item.type === "type" && !item.not) next = new Set(expand(item.value));
+    else if (
+      item.type === "or" && !item.not &&
+      item.items.every((x): x is Cond & { type: "type"; not?: false } => x.type === "type" && !x.not)
+    )
+      next = new Set(item.items.flatMap((x) => expand(x.value)));
     if (!next) continue;
-    const keep: Set<ItemType> = next;
-    const before = out as Set<ItemType> | null;
-    out = before ? new Set<ItemType>([...before].filter((t) => keep.has(t))) : keep;
+    if (!out) out = next;
+    else for (const type of out) if (!next.has(type)) out.delete(type);
   }
   return out;
 }
@@ -526,8 +533,8 @@ export type DateParts =
 export function splitDate(value: string): DateParts {
   const v = value.trim();
   const last = /^-(\d{1,5})([dwmy])$/.exec(v);
-  if (last) return { mode: "last", n: Number(last[1]), unit: last[2] as "d" };
-  if ((DATE_PRESETS as readonly string[]).includes(v)) return { mode: "preset", preset: v as (typeof DATE_PRESETS)[number] };
+  if (last && isOneOf(["d", "w", "m", "y"], last[2])) return { mode: "last", n: Number(last[1]), unit: last[2] };
+  if (isOneOf(DATE_PRESETS, v)) return { mode: "preset", preset: v };
   const day = /^\d{4}-\d{2}-\d{2}$/;
   if (day.test(v)) return { mode: "on", date: v };
   if (v.startsWith("<") && day.test(v.slice(1))) return { mode: "before", date: v.slice(1) };
@@ -557,16 +564,21 @@ export function joinDate(parts: DateParts): string {
 
 // The builder's view of a property value: an operator and an operand.
 export type PropOp = "is" | "contains" | "gt" | "lt" | "gte" | "lte" | "between" | "set" | "empty";
-export function splitPropValue(value: string, quoted = false): { op: PropOp; value: string; to?: string } {
+type PropParts = { op: PropOp; value: string; to?: string };
+const comparisons = { ">=": "gte", "<=": "lte", ">": "gt", "<": "lt" } satisfies Record<string, PropOp>;
+export function splitPropValue(value: string, quoted = false): PropParts {
   if (!quoted && (value === "*" || value === "")) return { op: "set", value: "" };
   if ((!quoted && value === "-") || (quoted && value === "")) return { op: "empty", value: "" };
   const range = /^(.+?)\.\.(.+)$/.exec(value);
   if (range) return { op: "between", value: range[1], to: range[2] };
   const cmp = /^(>=|<=|>|<)(.+)$/.exec(value);
-  if (cmp) return { op: ({ ">=": "gte", "<=": "lte", ">": "gt", "<": "lt" } as const)[cmp[1] as ">="], value: cmp[2] };
+  if (cmp) {
+    const op = queryLookup(comparisons, cmp[1]);
+    if (op) return { op, value: cmp[2] };
+  }
   return { op: "is", value };
 }
-export function joinPropValue(op: PropOp, value: string, to = ""): { value: string; quoted?: boolean } {
+export function joinPropValue(op: PropOp, value: string, to = ""): Pick<Cond, "value" | "quoted"> {
   switch (op) {
     case "set":
       return { value: "*" };

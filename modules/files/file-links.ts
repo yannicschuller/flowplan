@@ -24,6 +24,7 @@
 // A link that its page no longer uses opens nothing (and is harmless); it
 // goes with the page or the file (foreign keys). Moving the file to the
 // trash hides it everywhere, as before.
+import type { CommandRunner } from "@/modules/platform/command-runner";
 import { z } from "zod";
 import { audit, one } from "@/modules/platform/db";
 import { orm } from "@/modules/platform/orm";
@@ -36,6 +37,7 @@ import type { Identity, Page } from "@/modules/shared/types";
 import { type LinkedFile } from "./file-link-access";
 export { type LinkedFile, readableThroughLink } from "./file-link-access";
 
+type MediaCommand = Parameters<CommandRunner>[1];
 const uuid = z.string().uuid();
 
 export async function linkFile(fileId: string, pageId: string, userId: string | null) {
@@ -46,7 +48,7 @@ export async function linkFile(fileId: string, pageId: string, userId: string | 
 // locked, behind a PIN or end-to-end encrypted.
 // The ids come straight from the request: parsed, never String()ed (a
 // deeply nested array would overflow the stack in Array#join).
-export async function linkTarget(user: Identity, pageId: unknown) {
+export async function linkTarget(user: Identity, pageId: MediaCommand["pageId"]) {
   const target = await requirePage(user, uuid.parse(pageId), true);
   if (target.locked) throw new HttpError(409, "Diese Seite ist gesperrt.");
   await requireUnlocked(user, target);
@@ -56,9 +58,9 @@ export async function linkTarget(user: Identity, pageId: unknown) {
 
 // A file this person may read, of the target's workspace and not of an
 // encrypted space, linked to the target (nothing to link on its own page).
-export async function linkReadableFile(user: Identity, fileId: unknown, target: Page) {
+export async function linkReadableFile(user: Identity, fileId: MediaCommand["fileId"], target: Page) {
   const { readableFile } = await import("./file-access");
-  const file = (await readableFile(user, uuid.parse(fileId))) as LinkedFile;
+  const file = await readableFile(user, uuid.parse(fileId));
   // Raw: read as a Page.
   const owner = await one<Page>("SELECT * FROM pages WHERE id=?", file.page_id);
   if (!owner || owner.workspace_id !== target.workspace_id) throw new HttpError(404, "Datei fehlt.");
@@ -81,7 +83,7 @@ export const fileAnswer = (file: Pick<LinkedFile, "id" | "name" | "mime" | "size
 // media.use: a file of the media library for a page – an image or file
 // block, a cover, a mention. The caller writes the answer's url into the
 // page; until then the link opens nothing.
-export async function useFile(user: Identity, input: Record<string, unknown>) {
+export async function useFile(user: Identity, input: MediaCommand) {
   const target = await linkTarget(user, input.pageId);
   const file = await linkReadableFile(user, input.fileId, target);
   await audit(user.id, "file.used", target.id, file.id);

@@ -12,7 +12,7 @@ test.beforeEach(({}, info) => {
   test.skip(info.project.name !== "mobile", "The toolbar of a touch phone.");
 });
 
-async function command(page: Page, data: Record<string, unknown>) {
+async function command<Input extends { action: string }>(page: Page, data: Input) {
   const response = await page.request.post("/api/command", { headers: { origin }, data });
   expect(response.ok(), await response.text()).toBe(true);
   return response.json();
@@ -28,7 +28,12 @@ const bottomOf = async (locator: Locator) => {
   return Math.round(b.y + b.height);
 };
 const focusIn = (page: Page, selector: string) => page.evaluate((s) => !!document.activeElement?.closest(s), selector);
-const blur = (page: Page) => page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+const blur = (page: Page) => page.evaluate(() => {
+  const active: (Element & { blur?(): void }) | null = document.activeElement;
+  if (active === null) return;
+  if (active.blur === undefined) throw new TypeError("Active element cannot blur");
+  return active.blur();
+});
 
 // A database with one record whose document has a few lines of text.
 async function recordWithContent(page: Page) {

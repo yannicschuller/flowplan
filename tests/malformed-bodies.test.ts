@@ -26,7 +26,7 @@ const capture = await import("../app/api/mobile/capture/[action]/handler");
 const APP = "https://flowplan.example.test";
 const uid = id();
 await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, "body", "body@example.test");
-const user = { id: uid, name: "body", email: "body@example.test", groups: [], isAdmin: false, disabled: 0, created_at: "" } as never;
+const user = { id: uid, name: "body", email: "body@example.test", groups: [], isAdmin: false, disabled: 0, created_at: "" };
 await createWorkspace(uid, "Bodies");
 const { token } = await createSession(uid, [], undefined, {}, new Headers());
 const { deviceToken } = await registerMobileDevice(user, hash(token), { installationId: randomUUID(), platform: "ios" });
@@ -37,7 +37,7 @@ async function post(path: string[], body: string, contentType = "application/jso
     body,
     headers: { origin: APP, cookie: `${cookieName}=${token}`, "content-type": contentType },
   });
-  const { value } = await inRequestScope(req, () => general.POST(req as never, { params: Promise.resolve({ path }) }));
+  const { value } = await inRequestScope(req, () => general.POST(req, { params: Promise.resolve({ path }) }));
   return value;
 }
 
@@ -75,10 +75,10 @@ test("the phone's capture save: a cut or mismatched multipart body is a 400", as
 
 test("readFormData: 400 for a body that is no form, the limit's 413 kept, a form read", async () => {
   const form = (body: string, type = `multipart/form-data; boundary=${boundary}`) => new Request(`${APP}/x`, { method: "POST", body, headers: { "content-type": type } });
-  await assert.rejects(readFormData(form(cut)), (e: unknown) => e instanceof HttpError && e.status === 400);
-  await assert.rejects(readFormData(form("a=1", "application/json")), (e: unknown) => e instanceof HttpError && e.status === 400);
+  await assert.rejects(readFormData(form(cut)), (e) => e instanceof HttpError && e.status === 400);
+  await assert.rejects(readFormData(form("a=1", "application/json")), (e) => e instanceof HttpError && e.status === 400);
   const big = `--${boundary}\r\nContent-Disposition: form-data; name="a"\r\n\r\n${"x".repeat(5000)}\r\n--${boundary}--\r\n`;
-  await assert.rejects(readFormData(limitedRequest(form(big), 1000)), (e: unknown) => e instanceof HttpError && e.status === 413);
+  await assert.rejects(readFormData(limitedRequest(form(big), 1000)), (e) => e instanceof HttpError && e.status === 413);
   const read = await readFormData(form(`--${boundary}\r\nContent-Disposition: form-data; name="a"\r\n\r\neins\r\n--${boundary}--\r\n`));
   assert.equal(read.get("a"), "eins");
 });

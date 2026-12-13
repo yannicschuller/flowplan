@@ -64,8 +64,8 @@ const child = spawn(process.execPath, args, {
     APP_URL: origin,
     FLOWPLAN_METRICS_TOKEN: opt["metrics-token"],
     FLOWPLAN_METRICS_LOOP: "1",
-    ...(several ? { FLOWPLAN_PROCESSES: opt.processes } : {}),
-    ...(opt.balance ? { FLOWPLAN_PROCESS_BALANCE: opt.balance } : {}),
+    ...(several && { FLOWPLAN_PROCESSES: opt.processes }),
+    ...(!!opt.balance && { FLOWPLAN_PROCESS_BALANCE: opt.balance }),
   },
   stdio: ["ignore", "inherit", "inherit"],
 });

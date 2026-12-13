@@ -7,6 +7,8 @@
 // Blocks without a Markdown form stand in the text as
 // <!-- flowplan:block N … --> and come back unchanged; a marker removed from
 // the text removes its block, after asking.
+import { useSubscription } from "@/modules/ui/ui/effects";
+import { documentError, documentFailed } from "./document-action";
 import { useKeyboardHints } from "@/modules/ui/keyboard-hints";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Editor } from "@tiptap/core";
@@ -65,11 +67,14 @@ export function MarkdownSourceView({
       setText(result.markdown);
       setChanged(false);
     } catch (error) {
-      if (mine === ticket.current) setFailed((error as Error).message);
+      if (mine === ticket.current) setFailed(documentError(error));
     }
   }, [editor, pageId]);
-  useEffect(() => {
-    void load();
+  useSubscription(() => {
+    setBusy(false);
+    setSource(null);
+    load().catch(documentFailed);
+    return () => { ticket.current++; };
   }, [load]);
   // Changes of others arrive in the (hidden) editor meanwhile.
   useEffect(() => {
@@ -88,6 +93,8 @@ export function MarkdownSourceView({
       setChanged(true);
       return;
     }
+    const mine = ++ticket.current;
+    const before = editor.getHTML();
     setBusy(true);
     try {
       const request = {
@@ -98,6 +105,7 @@ export function MarkdownSourceView({
       };
       if (!confirmed) {
         const check = await api<{ missing: number[] }>("/api/command", { ...request, check: true });
+        if (mine !== ticket.current) return;
         if (check.missing.length) {
           setMissing(check.missing.map((index) => source.blocks[index]?.label || "?"));
           return;
@@ -105,13 +113,17 @@ export function MarkdownSourceView({
       }
       // What is open goes to the server first, so the version holds it.
       await flushOpenDocuments();
+      if (mine !== ticket.current || editor.isDestroyed) return;
+      if (editor.getHTML() !== before) return setChanged(true);
       const result = await api<{ html: string }>("/api/command", request);
+      if (mine !== ticket.current || editor.isDestroyed) return;
+      if (editor.getHTML() !== before) return setChanged(true);
       editor.chain().setContent(result.html, { emitUpdate: true }).run();
       onClose();
     } catch (error) {
-      onError((error as Error).message);
+      if (mine === ticket.current) onError(documentError(error, text, source.html));
     } finally {
-      setBusy(false);
+      if (mine === ticket.current) setBusy(false);
     }
   }
   const lines = text.split("\n").length;
@@ -125,7 +137,14 @@ export function MarkdownSourceView({
             type="button"
             className="button compact"
             disabled={!source}
-            onClick={() => void navigator.clipboard?.writeText(text).catch(() => {})}
+            onClick={async () => {
+              const mine = ticket.current;
+              try {
+                await navigator.clipboard.writeText(text);
+              } catch {
+                if (mine === ticket.current) onError(t("Kopieren nicht möglich.", "Copying failed."));
+              }
+            }}
           >
             {t("Kopieren", "Copy")}
           </button>
@@ -138,7 +157,7 @@ export function MarkdownSourceView({
               className="button compact primary"
               disabled={!source || busy || !edited}
               title={t("Übernehmen", "Apply") + keyHints.suffix("Mod+Enter")}
-              onClick={() => void apply(false)}
+              onClick={() => apply(false)}
             >
               {changed ? t("Trotzdem übernehmen", "Apply anyway") : t("Übernehmen", "Apply")}
             </button>
@@ -178,9 +197,14 @@ export function MarkdownSourceView({
           <button
             type="button"
             className="text-button"
+            disabled={busy}
             onClick={async () => {
-              if (!edited || await confirmDanger(t("Den Text neu laden? Deine Änderungen hier gehen verloren.", "Reload the text? Your changes here will be lost."), t("Neu laden", "Reload")))
-                void load();
+              const mine = ticket.current;
+              const reload = !edited || await confirmDanger(t("Den Text neu laden? Deine Änderungen hier gehen verloren.", "Reload the text? Your changes here will be lost."), t("Neu laden", "Reload")).catch((error) => {
+                if (mine === ticket.current) onError(documentError(error));
+                return false;
+              });
+              if (reload && mine === ticket.current) await load();
             }}
           >
             {t("Neu laden", "Reload")}
@@ -197,7 +221,7 @@ export function MarkdownSourceView({
             <button type="button" className="button compact" onClick={() => setMissing(null)}>
               {t("Abbrechen", "Cancel")}
             </button>
-            <button type="button" className="button compact danger" disabled={busy} onClick={() => void apply(true)}>
+            <button type="button" className="button compact danger" disabled={busy} onClick={() => apply(true)}>
               {t("Entfernen und übernehmen", "Remove and apply")}
             </button>
           </span>
@@ -209,20 +233,22 @@ export function MarkdownSourceView({
         </p>
       )}
       <div className="markdown-source-editor flex min-h-[60vh] [background:var(--surface)] overflow-hidden [font-family:var(--font-mono)] text-[length:theme(--spacing-fixed-13)] [line-height:1.6]">
-        <div className="markdown-source-lines flex-[none] overflow-hidden p-[theme(--spacing-fixed-12)_theme(--spacing-fixed-8)_theme(--spacing-fixed-12)_theme(--spacing-fixed-10)] text-end text-muted-foreground [user-select:none] [border-inline-end:theme(--spacing-fixed-1)_solid_var(--border)]" ref={gutter} aria-hidden="true">
+        <div className="markdown-source-lines flex-none overflow-hidden p-[theme(--spacing-fixed-12)_theme(--spacing-fixed-8)_theme(--spacing-fixed-12)_theme(--spacing-fixed-10)] text-end text-muted-foreground [user-select:none] [border-inline-end:theme(--spacing-fixed-1)_solid_var(--border)]" ref={gutter} aria-hidden="true">
           {Array.from({ length: lines }, (_, index) => (
             <span key={index}>{index + 1}</span>
           ))}
         </div>
         <textarea
           ref={field}
-          className="markdown-source-text flex-[1] min-w-[0] min-h-[60vh] p-fixed-12 resize-y [line-height:inherit] whitespace-pre overflow-auto [tab-size:4]"
+          className="markdown-source-text flex-1 min-w-[0] min-h-[60vh] p-fixed-12 resize-y [line-height:inherit] whitespace-pre overflow-auto tab-4"
           aria-label={t("Markdown", "Markdown")}
           spellCheck={false}
           wrap="off"
-          readOnly={readOnly}
+          readOnly={readOnly || busy}
           value={source ? text : t("Wird geladen …", "Loading …")}
           onChange={(event) => {
+            if (busy) return;
+            ticket.current++;
             setText(event.target.value);
             setMissing(null);
           }}
@@ -230,9 +256,10 @@ export function MarkdownSourceView({
             if (gutter.current) gutter.current.scrollTop = event.currentTarget.scrollTop;
           }}
           onKeyDown={(event) => {
+            if (event.nativeEvent.isComposing || busy) return;
             if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) {
               event.preventDefault();
-              void apply(false);
+              apply(false).catch(documentFailed);
             }
             if (event.key === "Escape" && !edited) onClose();
           }}

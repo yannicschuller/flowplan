@@ -28,6 +28,7 @@
 //   repeated overlap (mergeLiveWindow).
 import { DEFAULT_LOCALE } from "@/modules/i18n/i18n";
 import { z } from "zod";
+import { isOneOf } from "@/modules/shared/is-one-of";
 import { formatTimestamp } from "@/modules/shared/format-timestamp";
 import { MEETING_LANGUAGES } from "@/modules/shared/meeting-languages";
 import type { AiRunInput } from "@/modules/ai/run";
@@ -37,9 +38,9 @@ export const MEETING_TRACKS = ["me", "others", "mixed"] as const;
 export type MeetingTrack = (typeof MEETING_TRACKS)[number];
 export type MeetingLanguage = (typeof MEETING_LANGUAGES)[number];
 export const meetingLanguageSchema = z.enum(MEETING_LANGUAGES);
-export const isMeetingLanguage = (value: unknown): value is MeetingLanguage => typeof value === "string" && (MEETING_LANGUAGES as readonly string[]).includes(value);
+export const isMeetingLanguage = <T>(value: T): value is T & MeetingLanguage => isOneOf(MEETING_LANGUAGES, value);
 // The languages by their own names (the same in every interface language).
-export const MEETING_LANGUAGE_NAMES: Record<MeetingLanguage, string> = {
+export const MEETING_LANGUAGE_NAMES = {
   de: "Deutsch",
   en: "English",
   fr: "Français",
@@ -53,7 +54,7 @@ export const MEETING_LANGUAGE_NAMES: Record<MeetingLanguage, string> = {
   cs: "Čeština",
   tr: "Türkçe",
   ja: "日本語",
-};
+} satisfies Record<MeetingLanguage, string>;
 // A passage of the transcript as stored in the document (meetingSegment).
 export type MeetingSegment = {
   sid: string;
@@ -79,8 +80,8 @@ export const MEETING_CHUNK_SECONDS = 30;
 
 // The server transcribes or summarises; with "recording" a session is
 // open as well, so nothing else may start.
-export const meetingProcessing = (status: unknown) => status === "transcribing" || status === "summarizing";
-export const meetingBusy = (status: unknown) => status === "recording" || meetingProcessing(status);
+export const meetingProcessing = (status: string | null | undefined) => status === "transcribing" || status === "summarizing";
+export const meetingBusy = (status: string | null | undefined) => status === "recording" || meetingProcessing(status);
 
 // The calendar event a block belongs to: a record by id (a repeating
 // record has one per occurrence), an appointment by its UID.
@@ -88,10 +89,10 @@ export const meetingEventKey = (event: { rowId?: string | null; uid: string }, d
 
 // The block's attendees attribute (JSON): members with id, guests by name.
 export type MeetingAttendee = { id?: string; name: string };
-export function meetingAttendees(raw: unknown): MeetingAttendee[] {
+export function meetingAttendees(raw: string | null | undefined): MeetingAttendee[] {
   try {
     const list = JSON.parse(String(raw || "[]"));
-    return Array.isArray(list) ? list.filter((a) => a && typeof a.name === "string") : [];
+    return Array.isArray(list) ? list.filter((a) => a && z.util.getParsedType(a.name) === "string") : [];
   } catch {
     return [];
   }
@@ -101,18 +102,18 @@ export function meetingAttendees(raw: unknown): MeetingAttendee[] {
 
 export const MEETING_PRESETS = ["auto", "status", "oneonone", "workshop", "customer", "custom"] as const;
 export type MeetingPreset = (typeof MEETING_PRESETS)[number];
-export const isMeetingPreset = (value: unknown): value is MeetingPreset => typeof value === "string" && (MEETING_PRESETS as readonly string[]).includes(value);
+export const isMeetingPreset = <T>(value: T): value is T & MeetingPreset => isOneOf(MEETING_PRESETS, value);
 // i18n-table: 1 – [German, English] pairs
-export const MEETING_PRESET_LABELS: Record<MeetingPreset, readonly [string, string]> = {
+export const MEETING_PRESET_LABELS = {
   auto: ["Automatisch", "Automatic"],
   status: ["Statusmeeting", "Status meeting"],
   oneonone: ["1:1-Gespräch", "1:1"],
   workshop: ["Workshop", "Workshop"],
   customer: ["Kundengespräch", "Customer call"],
   custom: ["Eigene Anweisung", "Custom instructions"],
-};
+} as const satisfies Record<MeetingPreset, readonly [string, string]>;
 // What each preset asks of the model (never shown; the model reads English).
-const PRESET_PROMPTS: Record<Exclude<MeetingPreset, "custom">, string> = {
+const PRESET_PROMPTS = {
   auto: "Recognise the kind of meeting yourself and structure the topics the way such a meeting is usually summarised.",
   status:
     "This is a status meeting: per topic or person, what was done, what is next and what blocks progress. Decisions and blockers matter most.",
@@ -121,7 +122,7 @@ const PRESET_PROMPTS: Record<Exclude<MeetingPreset, "custom">, string> = {
   workshop: "This is a workshop: group the ideas into themes, name the decisions taken and the questions that need more work.",
   customer:
     "This is a customer conversation: the customer's needs and requirements, objections, what was promised to them and the next steps on both sides.",
-};
+} satisfies Record<Exclude<MeetingPreset, "custom">, string>;
 export function presetPrompt(preset: MeetingPreset, custom: string) {
   if (preset === "custom") return custom.trim().slice(0, 4000) || PRESET_PROMPTS.auto;
   return PRESET_PROMPTS[preset] || PRESET_PROMPTS.auto;
@@ -129,22 +130,20 @@ export function presetPrompt(preset: MeetingPreset, custom: string) {
 
 // ---- Labels in the meeting's language (written into the document) ----
 
-export const MEETING_TEXT: Record<
-  MeetingLanguage,
-  {
-    actions: string;
-    decisions: string;
-    questions: string;
-    summary: string;
-    open: string;
-    others: string;
-    speaker: string;
-    tooShort: string;
-    noSpeech: string;
-    owner: string;
-    title: string;
-  }
-> = {
+type MeetingLabels = {
+  actions: string;
+  decisions: string;
+  questions: string;
+  summary: string;
+  open: string;
+  others: string;
+  speaker: string;
+  tooShort: string;
+  noSpeech: string;
+  owner: string;
+  title: string;
+};
+export const MEETING_TEXT = {
   pl: {
     actions: "Zadania",
     decisions: "Decyzje",
@@ -314,8 +313,8 @@ export const MEETING_TEXT: Record<
     owner: "担当者",
     title: "新しい会議",
   },
-};
-export const meetingLanguage = (value: unknown): MeetingLanguage => (isMeetingLanguage(value) ? value : DEFAULT_LOCALE);
+} satisfies Record<MeetingLanguage, MeetingLabels>;
+export const meetingLanguage = (value: string | null | undefined): MeetingLanguage => (isMeetingLanguage(value) ? value : DEFAULT_LOCALE);
 
 // ---- Which language a meeting is in (#778) ----
 
@@ -326,7 +325,7 @@ export const meetingLanguage = (value: unknown): MeetingLanguage => (isMeetingLa
 const LATIN_LANGUAGES = ["de", "en", "fr", "pl", "pt", "es", "it", "nl", "cs", "tr"] as const;
 type LatinLanguage = (typeof LATIN_LANGUAGES)[number];
 const stopwords = (words: string) => new Set(words.split(" "));
-const MEETING_STOPWORDS: Record<LatinLanguage, Set<string>> = {
+const MEETING_STOPWORDS = {
   de: stopwords("der die das und ist nicht ein eine einen mit für auf ich wir sie zu den dem von im sich auch wird werden sind bei oder aber noch nach über wenn dass kann man haben uns gibt"),
   en: stopwords("the and are not with for you it this that be can or but at from have has were if what which our your there they just about would should"),
   fr: stopwords("le les et est pas des avec pour sur je nous vous elle ce cette qui dans au aux sont être ou mais comme plus c'est j'ai ça très alors donc"),
@@ -337,9 +336,12 @@ const MEETING_STOPWORDS: Record<LatinLanguage, Set<string>> = {
   nl: stopwords("het een niet van op met voor dat wat ik jij ook maar nog wel naar bij om moet hebben heeft wordt worden zal zijn deze goed dus geen kunnen moeten gaan gaat alleen misschien dan kan"),
   cs: stopwords("jsou že v jsem jsme jste není nejsou být bude budeme máme mám také už ještě protože když tady který která které nebo aby jen tedy takže tohle toto všechno ano bych jsi"),
   tr: stopwords("bir ve bu için ile çok daha ama gibi olarak var yok ben biz sen siz şu ki olan oldu değil evet tamam şimdi sonra kadar bunu şey bence olur yani nasıl neden"),
-};
+} satisfies Record<LatinLanguage, Set<string>>;
 // Matched against the lower-case text.
-const MEETING_LETTERS: Partial<Record<LatinLanguage, RegExp>> = {
+const MEETING_LETTERS = {
+  en: undefined,
+  it: undefined,
+  nl: undefined,
   de: /[äß]/g,
   fr: /[êœîûë]/g,
   pl: /[ąćęłńśźż]/g,
@@ -347,7 +349,7 @@ const MEETING_LETTERS: Partial<Record<LatinLanguage, RegExp>> = {
   es: /[ñ¿¡]/g,
   cs: /[ěřůťď]/g,
   tr: /[ğış]/g,
-};
+} satisfies Record<LatinLanguage, RegExp | undefined>;
 // The language of a transcript among `among` (all meeting languages when
 // empty), or null when it is not clear (too short, mixed, or a language
 // that is not among them). Japanese and Chinese by their script (kana
@@ -395,7 +397,7 @@ export function pickMeetingLanguage(text: string, options: { fallback: MeetingLa
 // first appearance of a segment gives it the next number, later citations
 // of the same segment reuse it. Items keep their citations in that order,
 // without duplicates, at most MAX_SOURCES each.
-export function numberCitations(lists: string[][]): { numbers: Map<string, number>; items: number[][] } {
+export function numberCitations(lists: string[][]) {
   const numbers = new Map<string, number>();
   const items = lists.map((list) => {
     const seen: number[] = [];
@@ -480,7 +482,7 @@ const MADE_UP = [
   /untertitel (der|von der|von) amara/,
   /\bamara org\b/,
   /^(copyright )?(wdr|zdf|swr|ard|ndr) 20\d\d/,
-  /(vielen dank|danke) (fürs|für s|für das|für\'s) zu(schauen|sehen|hören)/,
+  /(vielen dank|danke) (fürs|für s|für das|für's) zu(schauen|sehen|hören)/,
   /^(thanks|thank you) (so much |very much )?for (watching|listening)/,
   /^(please )?(like (and|&) )?subscribe\b/,
   /^subtitles (by|made by|created by)/,
@@ -550,7 +552,7 @@ export const isEdited = (segment: Pick<MeetingSegment, "text" | "edited" | "hash
 // final ones said (removeEchoes); the window's last segment may be cut off
 // by the window's end and stays open (`until` = its start) unless this is
 // the last window.
-export function mergeLiveWindow<T extends Timed>(committed: T[], until: number, window: T[], final: boolean): { committed: T[]; until: number } {
+export function mergeLiveWindow<T extends Timed>(committed: T[], until: number, window: T[], final: boolean) {
   const fresh = window.filter((s) => s.start >= until - 0.3).sort((a, b) => a.start - b.start);
   const { kept } = removeEchoes(committed.slice(-6), fresh, { slack: 1 });
   if (final) return { committed: [...committed, ...kept], until: Math.max(until, ...kept.map((s) => s.end)) };
@@ -623,7 +625,7 @@ function promptTranscript(segments: MeetingSegment[]) {
   return segments.map((s, i) => `S${i + 1} [${formatTimestamp(s.start)}]${s.speaker ? ` ${s.speaker}:` : ""} ${s.text}`).join("\n");
 }
 
-const LANGUAGE_NAMES: Record<MeetingLanguage, string> = {
+const LANGUAGE_NAMES = {
   de: "German",
   en: "English",
   fr: "French",
@@ -637,7 +639,7 @@ const LANGUAGE_NAMES: Record<MeetingLanguage, string> = {
   cs: "Czech",
   tr: "Turkish",
   ja: "Japanese",
-};
+} satisfies Record<MeetingLanguage, string>;
 export function meetingPrompt(input: {
   segments: MeetingSegment[];
   // The participants' notes (the block's notes part), as they are now.
@@ -706,7 +708,7 @@ export function askPrompt(input: { segments: MeetingSegment[]; agenda: string; t
 
 // ---- Document content (ProseMirror JSON) ----
 
-export type JsonNode = { type: string; attrs?: Record<string, unknown>; content?: JsonNode[]; text?: string; marks?: { type: string }[] };
+export type JsonNode = { type: string; attrs?: Record<string, string | number | boolean | null>; content?: JsonNode[]; text?: string; marks?: { type: string }[] };
 export type Person = { id: string; name: string; email?: string };
 
 // A member by the name the model gave: the whole name, the first name or
@@ -781,7 +783,7 @@ export function summaryNodes(summary: MeetingSummary, segments: (Pick<MeetingSeg
           : named
             ? text(` (${labels.owner}: ${named})`)
             : [];
-        return { type: "taskItem", attrs: { checked: false, ...(a.due ? { due: a.due } : {}) }, content: [line(a.text, owner)] };
+        return { type: "taskItem", attrs: { checked: false, ...(!!a.due && { due: a.due }) }, content: [line(a.text, owner)] };
       }),
     });
   }
@@ -845,7 +847,7 @@ export const MEETING_COPY_CODE = "copy";
 
 // The audio formats a meeting takes (audio/<subtype>) with the file
 // extension the speech recognition and the kept file get.
-const AUDIO_TYPES: Record<string, string> = {
+const AUDIO_TYPES = {
   webm: "webm",
   ogg: "ogg",
   mp4: "m4a",
@@ -859,14 +861,17 @@ const AUDIO_TYPES: Record<string, string> = {
   aac: "aac",
   "x-aac": "aac",
   flac: "flac",
-};
-export const audioExtension = (mime: string) => (mime.startsWith("audio/") && Object.hasOwn(AUDIO_TYPES, mime.slice(6)) ? AUDIO_TYPES[mime.slice(6)] : "webm");
+} satisfies Record<string, string>;
+function audioLookup(table: Readonly<Record<string, string>>, key: string) {
+  return Object.hasOwn(table, key) ? table[key] : undefined;
+}
+export const audioExtension = (mime: string) => (mime.startsWith("audio/") && audioLookup(AUDIO_TYPES, mime.slice(6))) || "webm";
 // The audio type of an uploaded file: its own, or by the file's extension.
-const AUDIO_EXTENSIONS: Record<string, string> = { webm: "audio/webm", ogg: "audio/ogg", opus: "audio/ogg", m4a: "audio/mp4", mp4: "audio/mp4", mp3: "audio/mpeg", wav: "audio/wav", aac: "audio/aac", flac: "audio/flac" };
+const AUDIO_EXTENSIONS = { webm: "audio/webm", ogg: "audio/ogg", opus: "audio/ogg", m4a: "audio/mp4", mp4: "audio/mp4", mp3: "audio/mpeg", wav: "audio/wav", aac: "audio/aac", flac: "audio/flac" } satisfies Record<string, string>;
 export function audioMime(type: string, name: string) {
   const base = type.split(";")[0].trim().toLowerCase();
   if (base.startsWith("audio/") && Object.hasOwn(AUDIO_TYPES, base.slice(6))) return base === "audio/x-m4a" || base === "audio/m4a" ? "audio/mp4" : base === "audio/mp3" ? "audio/mpeg" : base;
-  return AUDIO_EXTENSIONS[name.toLowerCase().split(".").pop() || ""] || null;
+  return audioLookup(AUDIO_EXTENSIONS, name.toLowerCase().split(".").pop() || "") || null;
 }
 
 // ---- Recording in the browser (modules/meetings/meeting-recorder.ts) ----

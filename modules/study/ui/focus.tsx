@@ -14,7 +14,7 @@
 // - Card actions (#811) go to the server (study.card, study.card.undo);
 //   without a connection they are off (the menu says so). Editing ends the
 //   session and opens the record (`onEdit`, else by its address).
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { api, deviceOffline, isTransient } from "@/modules/ui/ui/ui";
 import { NotOffline, refreshStoredDeck, studyLoad, studyRateOffline, useStudyPending } from "./offline";
@@ -41,33 +41,28 @@ export function StudyFocus({
   onEdit?: (rowId: string) => void;
 }) {
   const t = useT();
-  const tRef = useRef(t);
-  tRef.current = t;
-  const zone = useMemo(localZone, []);
+  const [zone] = useState(localZone);
   // The person (from the first answer), for the ratings kept offline.
   const userRef = useRef<string | undefined>(undefined),
     offlineRef = useRef(false);
   const [userId, setUserId] = useState<string | undefined>(undefined);
-  // Through a name pnpm run i18n reads (scripts/i18n-extract.mjs).
-  const notOffline = () => {
-    const t = tRef.current;
-    return new Error(t("Dieser Stapel ist auf diesem Gerät nicht offline verfügbar.", "This deck is not available offline on this device."));
-  };
-  const editRef = useRef(onEdit),
-    closeRef = useRef(onClose);
-  editRef.current = onEdit;
-  closeRef.current = onClose;
   const backend = useMemo<FocusBackend>(() => {
+    const notOffline = () => new Error(t("Dieser Stapel ist auf diesem Gerät nicht offline verfügbar.", "This deck is not available offline on this device."));
     const view = viewId ? { viewId } : {};
     const local = async () => {
-      const deck = await studyLoad<StudyOverview>(pageId, { ...view, limit: 0, zone, userId: userRef.current }).catch(() => null);
-      return deck?.configured ? deck : null;
+      try {
+        const deck = await studyLoad(pageId, { ...view, limit: 0, zone, userId: userRef.current });
+        return deck.configured ? deck : null;
+      } catch (error) {
+        if (!(error instanceof NotOffline)) console.warn("study: could not refresh local counts", error);
+        return null;
+      }
     };
     return {
       load: async (ahead) => {
         let batch: StudyOverview;
         try {
-          batch = await studyLoad<StudyOverview>(pageId, { ...view, limit: 50, ahead, zone, userId: userRef.current });
+          batch = await studyLoad(pageId, { ...view, limit: 50, ahead, zone, userId: userRef.current });
         } catch (e) {
           if (e instanceof NotOffline) throw notOffline();
           throw e;
@@ -88,7 +83,7 @@ export function StudyFocus({
         };
         if (offlineRef.current) return await keep();
         try {
-          const deck = await api<Ready & { review: { memory: Memory } }>("/api/command", { action: "study.review", id: reviewId, pageId, rowId: card.rowId, sub: card.sub, rating, zone, durationMs, ...view });
+          const deck = await api<Ready & { review: { memory: Memory; leech?: { suspended: boolean } } }>("/api/command", { action: "study.review", id: reviewId, pageId, rowId: card.rowId, sub: card.sub, rating, zone, durationMs, ...view });
           return { deck };
         } catch (e) {
           if (!isTransient(e)) throw e;
@@ -116,8 +111,8 @@ export function StudyFocus({
             pageId,
             op: request.op,
             cards: [{ rowId: card.rowId, sub: card.sub }],
-            ...(request.flag !== undefined ? { flag: request.flag } : {}),
-            ...(request.due ? { due: request.due } : {}),
+            flag: request.flag,
+            due: request.due || undefined,
             zone,
             ...view,
           });
@@ -125,17 +120,18 @@ export function StudyFocus({
         },
         undo: async (id) => ({ deck: await api<Ready>("/api/command", { action: "study.card.undo", pageId, id, zone, ...view }) }),
         edit: (card) => {
-          if (editRef.current) return editRef.current(card.rowId);
-          closeRef.current();
+          if (onEdit) return onEdit(card.rowId);
+          onClose();
           location.hash = `#page=${pageId}&row=${card.rowId}`;
         },
       },
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [pageId, viewId, zone]);
+  }, [pageId, viewId, zone, t, onEdit, onClose]);
   const pending = useStudyPending(userId, pageId);
   // Studied online: the device's copy of the deck follows when it ends.
-  useEffect(() => () => void refreshStoredDeck(pageId), [pageId]);
+  const finish = useCallback(() => {
+    refreshStoredDeck(pageId).catch((error) => console.warn("study: offline deck refresh failed", error));
+  }, [pageId]);
   return (
     <FocusSession
       pageId={pageId}
@@ -143,6 +139,7 @@ export function StudyFocus({
       onClose={onClose}
       next={next}
       backend={backend}
+      onFinish={finish}
       notice={pending > 0 ? <StudyPendingNote count={pending} className="mt-2 mx-auto mb-0" /> : null}
     />
   );

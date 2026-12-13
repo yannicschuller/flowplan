@@ -49,8 +49,7 @@ export async function pagePreview(
       [...text].slice(0, 240).join("") + ([...text].length > 240 ? "…" : ""),
     rows,
     updatedAt: page.updated_at,
-    ...(options.full && page.kind === "document"
-      ? { html: html ? documentPreview(html).html : "", ...(encrypted ? { encrypted: true } : {}), ...(locked ? { locked: true } : {}) }
-      : {}),
+    ...(!!options.full && page.kind === "document" &&
+        { html: html ? documentPreview(html).html : "", ...(encrypted && { encrypted: true }), ...(locked && { locked: true }) }),
   };
 }

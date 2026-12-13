@@ -98,13 +98,15 @@ type Candidate = {
   admin: number;
 };
 
+type InactiveDeletions = { noticed: string[]; reminded: string[]; deleted: string[]; kept: string[] };
+
 export async function deleteInactiveAccounts(now = Date.now()) {
   const days = (await instanceSettings()).deleteInactiveDays;
-  const done = {
-    noticed: [] as string[],
-    reminded: [] as string[],
-    deleted: [] as string[],
-    kept: [] as string[],
+  const done: InactiveDeletions = {
+    noticed: [],
+    reminded: [],
+    deleted: [],
+    kept: [],
   };
   if (!days) {
     // Switched off: nothing pending any more.
@@ -216,9 +218,9 @@ async function deletionMail(
   );
 }
 
-const runtime = globalThis as unknown as {
+const runtime: typeof globalThis & {
   flowplanInactiveTimer?: ReturnType<typeof setInterval>;
-};
+} = globalThis;
 export function startInactiveWorker() {
   if (runtime.flowplanInactiveTimer) return;
   runtime.flowplanInactiveTimer = setInterval(() => leaderDuty("inactive-accounts", async () => {

@@ -10,10 +10,12 @@ export type ExtraSource = {
   // Who of this source is in the call right now.
   list: (callId: string) => Promise<ExtraParticipant[]>;
 };
-const runtime = globalThis as { flowplanCallExtras?: Set<ExtraSource> };
+const runtime: typeof globalThis & { flowplanCallExtras?: Set<ExtraSource> } = globalThis;
 export const sources = (runtime.flowplanCallExtras ??= new Set());
 
 export function registerCallExtras(source: ExtraSource) {
   sources.add(source);
-  return () => void sources.delete(source);
+  return () => {
+    sources.delete(source);
+  };
 }

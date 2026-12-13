@@ -6,10 +6,11 @@ import type { Field, Row, View, User } from "@/modules/shared/types";
 import { isRequired } from "@/modules/database-model/field-required";
 import { withUnit } from "@/modules/database-model/field-format";
 import { isMultiPerson, personIds } from "@/modules/database-model/person-values";
+import { isCellNumber } from "./empty-value";
 export type DatabaseGroup = {
   key: string;
   label: string;
-  value: unknown;
+  value: Row["cells"][string];
   rows: Row[];
   // The empty group of a required property (#443): records that still
   // need a value.
@@ -28,7 +29,7 @@ export function databaseGroups(
   // Grouped by a required property (#443, modules/database-model/field-required.ts): the empty
   // group only while records are still empty, named for what they need.
   const required = isRequired(field);
-  function add(value: unknown, row?: Row) {
+  function add(value: Row["cells"][string], row?: Row) {
     const empty = value === null || value === undefined || value === "";
     const key = groupKey(value);
     if (!groups.has(key)) {
@@ -52,10 +53,10 @@ export function databaseGroups(
                 field?.type === "text" && field.id !== "title"
                 ? toPlain(cellText(value))
                 : // Numbers with their own unit (#522), e.g. "12 kg".
-                  field?.type === "number" && typeof value === "number"
+                  field?.type === "number" && isCellNumber(value)
                   ? withUnit(cellText(value), field)
                 : cellText(value);
-      groups.set(key, { key, label, value: empty ? null : value, rows: [], ...(empty && required ? { missing: true } : {}) });
+      groups.set(key, { key, label, value: empty ? null : value, rows: [], ...(empty && required && { missing: true }) });
     }
     if (row) groups.get(key)!.rows.push(row);
   }
@@ -84,8 +85,8 @@ export function databaseGroups(
 }
 export function groupCellValue(
   field: Field,
-  value: unknown,
-  current: unknown = [],
+  value: Row["cells"][string],
+  current: Row["cells"][string] = [],
   sourceKey?: string,
 ) {
   // People of a property with "Mehrere Personen" (#535) like options of a
@@ -174,7 +175,7 @@ export function moveGroupOrder(
   const shownKeys = new Set(displayed);
   return [...moved, ...saved.filter((k) => !shownKeys.has(k))].slice(0, 1000);
 }
-export function groupKey(value: unknown): string {
+export function groupKey(value: Row["cells"][string]): string {
   if (value == null || value === "") return "empty";
   return boundedKey(JSON.stringify(value));
 }
@@ -218,8 +219,8 @@ const SEPARATOR = "\u001f";
 export const nestedKey = (group: string, subgroup: string) =>
   `${group}${SEPARATOR}${subgroup}`;
 export function splitNestedKey(key: string) {
-  const [group, subgroup] = key.split(SEPARATOR);
-  return { group, subgroup: subgroup as string | undefined };
+  const parts = key.split(SEPARATOR);
+  return { group: parts[0], subgroup: parts.at(1) };
 }
 // Persisted collapsed state of a nested group, addressed by the keys of all
 // its levels; bounded like group keys.

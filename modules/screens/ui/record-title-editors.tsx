@@ -1,29 +1,38 @@
-import { useEffect, useId, useRef, useState } from "react";
+import { useLayoutSync, useSubscription } from "@/modules/ui/ui/effects";
+import { useEffectEvent, useId, useRef, useState } from "react";
 import { parseTitleInput, titleDisplayText, titleEditText, titlePlaceholder } from "@/modules/database-model/title-input";
 import { useT } from "@/modules/i18n/ui/i18n";
-import type { Field, MemberProfile } from "@/modules/shared/types";
+import type { Field, MemberProfile, Row } from "@/modules/shared/types";
 
-function useTitleTextarea(focus: boolean, shown: string) {
+function fitTitle(el: HTMLTextAreaElement) {
+  el.style.height = "auto";
+  el.style.height = `${el.scrollHeight}px`;
+}
+
+function useTitleTextarea(focus: boolean, shown: string, save: () => void) {
   const input = useRef<HTMLTextAreaElement>(null);
-  useEffect(() => {
+  useLayoutSync(() => {
     if (!focus) return;
     input.current?.focus();
     input.current?.select();
   }, [focus]);
-  // One line that grows with long titles, also when the width changes
-  // (the dialog opens with an animation, phones rotate).
-  useEffect(() => {
-    const el = input.current;
-    if (!el) return;
-    const fit = () => {
-      el.style.height = "auto";
-      el.style.height = `${el.scrollHeight}px`;
-    };
-    fit();
-    const observer = new ResizeObserver(fit);
-    observer.observe(el);
-    return () => observer.disconnect();
+  const fitted = useRef<string | null>(null);
+  useLayoutSync(() => {
+    if (!input.current || fitted.current === shown) return;
+    fitTitle(input.current);
+    fitted.current = shown;
   }, [shown]);
+  const saveOnClose = useEffectEvent(save);
+  useSubscription(() => {
+    const el = input.current;
+    if (!el) return () => {};
+    const observer = new ResizeObserver(() => fitTitle(el));
+    observer.observe(el);
+    return () => {
+      observer.disconnect();
+      saveOnClose();
+    };
+  }, []);
   return input;
 }
 
@@ -38,28 +47,19 @@ export function RowTitle({
 }: {
   value: string;
   focus: boolean;
-  onSave: (title: string) => unknown;
+  onSave: (title: string) => void;
 }) {
   const t = useT();
-  const [draft, setDraft] = useState(value);
-  // Typed and not saved yet.
-  const typed = useRef<string | null>(null);
-  const latest = useRef({ value, onSave });
-  useEffect(() => {
-    latest.current = { value, onSave };
-  });
-  const save = useRef(() => {
-    if (typed.current === null) return;
-    const title = typed.current.replace(/\s+/g, " ").trim();
+  const [draft, setDraft] = useState({ value, text: value, revision: 0 });
+  const typed = useRef<typeof draft | null>(null);
+  if (draft.value !== value) setDraft({ value, text: value, revision: draft.revision + 1 });
+  function save() {
+    if (typed.current?.revision !== draft.revision) return;
+    const title = typed.current.text.replace(/\s+/g, " ").trim();
     typed.current = null;
-    if (title !== latest.current.value) void latest.current.onSave(title);
-  }).current;
-  useEffect(() => () => save(), [save]);
-  useEffect(() => {
-    setDraft(value);
-    typed.current = null;
-  }, [value]);
-  const input = useTitleTextarea(focus, draft);
+    if (title !== value) onSave(title);
+  }
+  const input = useTitleTextarea(focus, draft.text, save);
   return (
     <textarea
       ref={input}
@@ -67,14 +67,15 @@ export function RowTitle({
       aria-label={t("Titel des Eintrags", "Record title")}
       placeholder={t("Ohne Titel", "Untitled")}
       rows={1}
-      value={draft}
+      value={draft.text}
       onChange={(e) => {
-        typed.current = e.target.value.replace(/\n/g, "");
+        const text = e.target.value.replace(/\n/g, "");
+        typed.current = { ...draft, text };
         setDraft(typed.current);
       }}
       onBlur={save}
       onKeyDown={(e) => {
-        if (e.key === "Enter") {
+        if (e.key === "Enter" && !e.nativeEvent.isComposing) {
           e.preventDefault();
           e.currentTarget.blur();
         } else if (e.key === "Escape") e.stopPropagation();
@@ -96,44 +97,42 @@ export function TypedTitle({
   onSave,
 }: {
   field: Field;
-  value: unknown;
+  value: Row["cells"][string];
   members: MemberProfile[];
   focus: boolean;
-  onSave: (value: unknown) => unknown;
+  onSave: (value: Row["cells"][string]) => void;
 }) {
   const t = useT();
   const [editing, setEditing] = useState(false);
-  const [draft, setDraft] = useState(() => titleEditText(field, value, { members }));
+  const [draft, setDraft] = useState<{
+    text: string;
+    saved?: { field: Field; value: Row["cells"][string]; members: MemberProfile[] };
+  } | null>(null);
   const [error, setError] = useState("");
   const errorId = useId();
   // Typed and not saved yet.
   const typed = useRef<string | null>(null);
-  const latest = useRef({ field, value, members, onSave, t });
-  useEffect(() => {
-    latest.current = { field, value, members, onSave, t };
-  });
-  // Reads what was typed; true when it was saved or nothing changed.
-  const save = useRef(() => {
+  const saved = draft?.saved;
+  if (saved && (saved.field !== field || !Object.is(saved.value, value) || saved.members !== members)) {
+    setDraft(null);
+  }
+  function save() {
     if (typed.current === null) return true;
-    const { field, value, members, onSave, t } = latest.current;
     const result = parseTitleInput(field, typed.current, { t, members, current: value });
     if (!result.ok) {
       setError(result.error);
       return false;
     }
+    setDraft({ text: typed.current, saved: { field, value, members } });
     typed.current = null;
     setError("");
-    if (JSON.stringify(result.value ?? null) !== JSON.stringify(value ?? null)) void onSave(result.value);
+    if (JSON.stringify(result.value ?? null) !== JSON.stringify(value ?? null)) onSave(result.value);
     return true;
-  }).current;
-  useEffect(() => () => void save(), [save]);
-  useEffect(() => {
-    if (typed.current !== null) return;
-    setDraft(titleEditText(field, value, { members }));
-    setError("");
-  }, [field, value, members]);
-  const shown = editing || error ? draft : titleDisplayText(field, value, { members });
-  const input = useTitleTextarea(focus, shown);
+  }
+  const shown = editing || error
+    ? draft?.text ?? titleEditText(field, value, { members })
+    : titleDisplayText(field, value, { members });
+  const input = useTitleTextarea(focus, shown, save);
   return (
     <span className="row-title-typed min-w-[0] flex">
       <textarea
@@ -148,7 +147,7 @@ export function TypedTitle({
         onFocus={() => setEditing(true)}
         onChange={(e) => {
           typed.current = e.target.value.replace(/\n/g, "");
-          setDraft(typed.current);
+          setDraft({ text: typed.current });
           setError("");
         }}
         onBlur={() => {
@@ -156,7 +155,7 @@ export function TypedTitle({
           setEditing(false);
         }}
         onKeyDown={(e) => {
-          if (e.key === "Enter") {
+          if (e.key === "Enter" && !e.nativeEvent.isComposing) {
             e.preventDefault();
             // A value that cannot be read keeps the focus with its hint.
             if (save()) e.currentTarget.blur();
@@ -164,7 +163,7 @@ export function TypedTitle({
         }}
       />
       {error && (
-        <span id={errorId} className="row-title-error block mt-fixed-4 [font-size:var(--text-md)] [font-weight:400] [letter-spacing:normal] text-[var(--required-missing)] whitespace-normal" role="alert">
+        <span id={errorId} className="row-title-error block mt-fixed-4 [font-size:var(--text-md)] [font-weight:400] [letter-spacing:normal] text-(--required-missing) whitespace-normal" role="alert">
           {error}
         </span>
       )}

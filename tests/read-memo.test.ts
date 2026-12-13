@@ -6,6 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import type { Identity, Page } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-read-memo-"));
 const { one, run, id, transaction, writeGeneration } = await import("../modules/platform/db");
 const { createWorkspace } = await import("../modules/workspaces/seed");
@@ -20,15 +21,15 @@ const { withReadMemo, memoized } = await import("../modules/platform/read-memo")
 const account = async (name: string) => {
   const uid = id();
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${name}@example.test`);
-  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" } as Identity;
+  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" } satisfies Identity;
 };
 const owner = await account("memo-owner"),
   member = await account("memo-member");
 const wid = await createWorkspace(owner.id, "Memo");
 await run("INSERT INTO members VALUES(?,?,?)", wid, member.id, "editor");
 const space = (await bootstrap(owner, wid)).spaces[0];
-const pageId = ((await command(owner, { action: "page.create", workspaceId: wid, spaceId: space.id, title: "Plan", kind: "document" })) as { id: string }).id;
-const childId = ((await command(owner, { action: "page.create", workspaceId: wid, spaceId: space.id, parentId: pageId, title: "Teil", kind: "document" })) as { id: string }).id;
+const pageId = createdResult(await command(owner, { action: "page.create", workspaceId: wid, spaceId: space.id, title: "Plan", kind: "document" })).id;
+const childId = createdResult(await command(owner, { action: "page.create", workspaceId: wid, spaceId: space.id, parentId: pageId, title: "Teil", kind: "document" })).id;
 const page = async (pid: string) => (await one<Page>("SELECT * FROM pages WHERE id=?", pid))!;
 
 test("nothing is remembered outside a request or command", async () => {
@@ -92,15 +93,13 @@ test("scopes do not share what they remember", { skip: sqliteOnly }, async () =>
         assert.equal(await pageRole(member, await page(pageId)), "editor");
       });
     });
-    await Promise.all([
-      await withReadMemo(async () => {
-        assert.equal(await pageRole(member, await page(pageId)), "viewer");
-      }),
-      await withReadMemo(async () => {
-        await new Promise((resolve) => setImmediate(resolve));
-        assert.equal(await pageRole(member, await page(pageId)), "viewer");
-      }),
-    ]);
+    await withReadMemo(async () => {
+      assert.equal(await pageRole(member, await page(pageId)), "viewer");
+    });
+    await withReadMemo(async () => {
+      await new Promise((resolve) => setImmediate(resolve));
+      assert.equal(await pageRole(member, await page(pageId)), "viewer");
+    });
   } finally {
     other.prepare("UPDATE members SET role='editor' WHERE workspace_id=? AND user_id=?").run(wid, member.id);
     other.close();
@@ -110,14 +109,14 @@ test("scopes do not share what they remember", { skip: sqliteOnly }, async () =>
 test("a command that shares a page checks the new rights within itself", async () => {
   const viewer = await account("memo-viewer");
   await run("INSERT INTO members VALUES(?,?,?)", wid, viewer.id, "viewer");
-  const privateSpace = ((await command(owner, { action: "space.create", workspaceId: wid, name: "Privat", private: true })) as { id: string }).id;
-  const secret = ((await command(owner, { action: "page.create", workspaceId: wid, spaceId: privateSpace, title: "Geheim", kind: "document" })) as { id: string }).id;
+  const privateSpace = createdResult(await command(owner, { action: "space.create", workspaceId: wid, name: "Privat", private: true })).id;
+  const secret = createdResult(await command(owner, { action: "page.create", workspaceId: wid, spaceId: privateSpace, title: "Geheim", kind: "document" })).id;
   await assert.rejects(async () => await requirePage(viewer, secret));
   await run("INSERT INTO grants(resource_id,user_id,group_id,role) VALUES(?,?,?,?)", secret, viewer.id, "", "viewer");
   assert.equal((await requirePage(viewer, secret)).id, secret);
   // The copy handed out does not change what later checks read.
   await withReadMemo(async () => {
-    const copy = (await requirePage(owner, secret)) as Page & { title: string };
+    const copy = await requirePage(owner, secret);
     copy.title = "verändert";
     copy.parent_id = null;
     assert.equal((await requirePage(owner, secret)).title, "Geheim");

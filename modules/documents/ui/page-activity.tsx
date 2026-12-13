@@ -116,7 +116,7 @@ export function SinceVisitBanner({
   const hasText = !!since.changes?.some((c) => c.type !== "same");
   return (
     <div className="since-visit items-center gap-fixed-10 m-[0_0_theme(--spacing-fixed-16)] p-[theme(--spacing-fixed-8)_theme(--spacing-fixed-10)_theme(--spacing-fixed-8)_theme(--spacing-fixed-12)] [background:var(--blue-light)] [font-size:var(--text-md)]" role="status">
-      <span className="since-visit-dot w-fixed-8 h-fixed-8 rounded-[50%] [background:var(--blue)] flex-[none]" aria-hidden="true" />
+      <span className="since-visit-dot w-fixed-8 h-fixed-8 rounded-[50%] [background:var(--blue)] flex-none" aria-hidden="true" />
       <span>
         {t("Seit deinem letzten Besuch (", "Since your last visit (")}{ago(since.seenAt, Date.now(), locale)}{t(") geändert von", ") changed by")}{" "}
         <strong>{names(since.editors, t)}</strong>

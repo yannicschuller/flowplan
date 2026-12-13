@@ -83,7 +83,7 @@ import { endRings, noteRings, ringsOpen } from "./ring-end";
 import { revokeCallTokens } from "./app-token-revoke";
 import { mediaSchema, STALE_MS } from "./media-schema";
 import { contextOf } from "./row-context";
-import { callRow, coModeratorsOf } from "./call-row";
+import { callRow, coModeratorsOf, participantIds } from "./call-row";
 import { ringHooks, rung } from "./ring-hooks";
 export { mediaSchema, STALE_MS } from "./media-schema";
 export { contextOf } from "./row-context";
@@ -94,8 +94,8 @@ export const KEEPALIVE_MS = 15_000;
 export const SEEN_EVERY_MS = 30_000;
 
 const NO_MEDIA: CallMedia = { mic: false, cam: false, screen: false };
-const contextSchema = z.object({ kind: z.enum(CALL_CONTEXT_KINDS as [CallContext["kind"], ...CallContext["kind"][]]), id: z.uuid() });
-export const parseContext = (value: unknown): CallContext => contextSchema.parse(value);
+const contextSchema = z.object({ kind: z.enum(CALL_CONTEXT_KINDS), id: z.uuid() });
+export const parseContext = (value: Parameters<typeof contextSchema.parse>[0]): CallContext => contextSchema.parse(value);
 export const contextKey = (c: CallContext) => `${c.kind}:${c.id}`;
 
 type MemberRow = { user_id: string; client_id: string; joined_at: number; seen_at: number; speaker: number; hand_at: number | null; media: string | null; name: string; room: number; moderator: number };
@@ -105,21 +105,18 @@ type MemberRow = { user_id: string; client_id: string; joined_at: number; seen_a
 export function breakoutOf(row: Pick<CallRow, "breakout">): Breakout | null {
   if (!row.breakout) return null;
   try {
-    const b = JSON.parse(row.breakout) as Breakout;
-    if (!Number.isInteger(b.rooms) || b.rooms <= 0) return null;
+    const b: unknown = JSON.parse(row.breakout);
+    if (!z.util.isObject(b)) return null;
+    const rooms = z.number().positive().refine(Number.isInteger).safeParse(b.rooms);
+    if (!rooms.success) return null;
     const board = boardOf(b.board);
-    return { rooms: b.rooms, endsAt: typeof b.endsAt === "number" ? b.endsAt : null, message: typeof b.message === "string" ? b.message : null, at: Number(b.at) || 0, ...(board ? { board } : {}) };
+    return { rooms: rooms.data, endsAt: z.number().safeParse(b.endsAt).data ?? null, message: z.string().safeParse(b.message).data ?? null, at: Number(b.at) || 0, ...(!!board && { board }) };
   } catch {
     return null;
   }
 }
 export function removedFrom(row: Pick<CallRow, "removed">): string[] {
-  try {
-    const list = JSON.parse(row.removed || "[]") as unknown;
-    return Array.isArray(list) ? list.filter((v): v is string => typeof v === "string") : [];
-  } catch {
-    return [];
-  }
+  return participantIds(row.removed);
 }
 export const RECORDING_CONSENT = "Dieser Anruf wird aufgezeichnet. Beitreten kannst du, wenn du der Aufzeichnung zustimmst.";
 export const REMOVED = "Du wurdest aus diesem Anruf entfernt.";
@@ -260,7 +257,7 @@ export async function view(row: CallRow): Promise<CallView> {
     joinedAt: m.joined_at,
     room: Number(m.room) || 0,
     moderator: !!m.moderator,
-    ...(added.has(m.user_id) ? { devices: added.get(m.user_id) } : {}),
+    ...(added.has(m.user_id) && { devices: added.get(m.user_id) }),
   }));
   // Guests of a meeting's guest link (#953): they speak, never moderate.
   for (const g of await extraParticipants(row.id))
@@ -366,7 +363,7 @@ async function sweep(row: CallRow, now = Date.now()) {
   const [left] = await orm.select({ n: sql<number>`count(*)` }).from(callMembersTable).where(eq(callMembersTable.call_id, row.id));
   if (!Number(left?.n)) {
     await orm.delete(callsTable).where(eq(callsTable.id, row.id));
-    return { changed: true, ended: true, promoted: [] as Promotion[] };
+    return { changed: true, ended: true, promoted: [] };
   }
   return { changed: gone > 0 || goneDevices > 0 || promoted.length > 0, ended: false, promoted };
 }
@@ -558,7 +555,7 @@ export async function joinCall(user: Identity, context: CallContext, clientId: s
         .insert(callDevicesTable)
         .values({ call_id: row.id, user_id: user.id, client_id: clientId, peer_id: peer, joined_at: now, seen_at: now, hand_at: null, media: null })
         .onConflictDoUpdate({ target: [callDevicesTable.call_id, callDevicesTable.client_id], set: { seen_at: sql`excluded.seen_at`, media: null } });
-      return { row, replaced: null, fresh: false, speaker: existing.speaker > 0, moderator: !!existing.moderator, room: Number(existing.room) || 0, device: peer as string | null };
+      return { row, replaced: null, fresh: false, speaker: existing.speaker > 0, moderator: !!existing.moderator, room: Number(existing.room) || 0, device: peer };
     }
     // Taking over from an added device: it is the main one from now on.
     if (known) await orm.delete(callDevicesTable).where(deviceOf(row.id, clientId));
@@ -576,7 +573,7 @@ export async function joinCall(user: Identity, context: CallContext, clientId: s
       speaker: speaker > 0,
       moderator: !!moderator,
       room: Number(existing?.room) || 0,
-      device: null as string | null,
+      device: null,
     };
   });
   await announcePromotions(result.row.id, promoted);
@@ -673,7 +670,8 @@ export async function requireModerator(user: Identity, callId: string, clientId:
 // a lapsed request, a breakout timer run out, a recording of a call that
 // ended. Registered there, so this module stays free of them.
 type CallTick = (row: CallRow, now: number, ended: boolean) => Promise<void>;
-const tickHooks = ((globalThis as { flowplanCallTicks?: Set<CallTick> }).flowplanCallTicks ??= new Set());
+const runtime: typeof globalThis & { flowplanCallTicks?: Set<CallTick> } = globalThis;
+const tickHooks = (runtime.flowplanCallTicks ??= new Set());
 export function registerCallTick(hook: CallTick) {
   tickHooks.add(hook);
 }
@@ -755,7 +753,7 @@ export async function keepalive(user: Identity, callId: string, clientId: string
     if (changed || (!device && now - member.seen_at >= SEEN_EVERY_MS))
       await orm
         .update(callMembersTable)
-        .set({ ...(device ? {} : { seen_at: now }), speaker, moderator, ...(speaker ? {} : { media: null }) })
+        .set({ ...(!device && { seen_at: now }), speaker, moderator, ...(!speaker && { media: null }) })
         .where(memberOf(callId, user.id));
     if (changed && !speaker) await orm.update(callDevicesTable).set({ media: null }).where(and(eq(callDevicesTable.call_id, callId), eq(callDevicesTable.user_id, user.id)));
     if (device && now - device.seen_at >= SEEN_EVERY_MS) await orm.update(callDevicesTable).set({ seen_at: now }).where(deviceOf(callId, clientId));
@@ -773,7 +771,7 @@ export async function keepalive(user: Identity, callId: string, clientId: string
 export const POINTERS_OFF = "Auf diesen Bildschirm darf gerade niemand zeigen.";
 // Signalling and the call's extras, passed on as modules/calls/signal.ts allows.
 const budgets = new Map<string, number[]>();
-export async function relaySignal(user: Identity, callId: string, clientId: string, body: unknown, now = Date.now()) {
+export async function relaySignal(user: Identity, callId: string, clientId: string, body: Parameters<typeof signalSchema.parse>[0], now = Date.now()) {
   const signal = signalSchema.parse(body);
   const { row, member, right, peer } = await participant(user, callId, clientId);
   const why = refusal(signal, right, member.speaker > 0);
@@ -799,18 +797,18 @@ export async function relaySignal(user: Identity, callId: string, clientId: stri
     if (!target) throw new HttpError(409, "Diese Person ist nicht mehr im Anruf.");
     // Breakout rooms (#954): each room is a mesh of its own.
     if (target.room !== room) throw new HttpError(409, "Diese Person ist gerade in einem anderen Raum.");
-    deliver({ callId: row.id, to: target.user, ...(target.client ? { client: target.client } : {}), payload: message });
+    deliver({ callId: row.id, to: target.user, ...(!!target.client && { client: target.client }), payload: message });
   } else if (row.breakout) {
     // The chat, reactions and pointers of a breakout room stay in it (the
     // sender's other devices there hear it too).
     for (const other of await orm.select({ user_id: callMembersTable.user_id }).from(callMembersTable).where(and(eq(callMembersTable.call_id, callId), eq(callMembersTable.room, room))))
-      deliver({ callId: row.id, to: other.user_id, ...(other.user_id === user.id ? { exceptClient: clientId } : {}), payload: message });
+      deliver({ callId: row.id, to: other.user_id, ...(other.user_id === user.id && { exceptClient: clientId }), payload: message });
   } else deliver({ callId: row.id, exceptClient: clientId, payload: message });
   return { ok: true };
 }
 
 // Microphone, camera, screen: what the others show for this participant.
-export async function setMedia(user: Identity, callId: string, clientId: string, body: unknown) {
+export async function setMedia(user: Identity, callId: string, clientId: string, body: Parameters<typeof mediaSchema.parse>[0]) {
   const media = mediaSchema.parse(body);
   const { row, member, device } = await participant(user, callId, clientId);
   if ((media.mic || media.cam || media.screen) && !member.speaker) throw new HttpError(403, "Du hörst in diesem Anruf zu. Hebe die Hand, um mitzumachen.");
@@ -909,7 +907,7 @@ export async function ringInCall(user: Identity, callId: string, userIds: string
       .limit(1);
     if (!person || person.disabled) continue;
     // Their own access, as if they asked (no session: a protected page stays shut).
-    const theirs = { ...user, id: person.id, name: person.name, email: person.email ?? "", groups: [], isAdmin: false, apiScope: undefined, unlockKey: undefined, stepUp: undefined } as Identity;
+    const theirs: Identity = { ...user, id: person.id, name: person.name, email: person.email ?? "", groups: [], isAdmin: false, apiScope: undefined, unlockKey: undefined, stepUp: undefined };
     if (!(await withReadMemo(async () => await contextRight(theirs, context)))) continue;
     rung.set(key, now);
     to.push(target);
@@ -920,7 +918,7 @@ export async function ringInCall(user: Identity, callId: string, userIds: string
     // Who rings, for the end of the ring on their phones (#955, modules/calls/ring-end.ts).
     await noteRings(callId, user.id, to, quiet, now);
     const by = { id: user.id, name: user.name.slice(0, 200) };
-    ringPeople(to.map((id): CallRing => ({ to: id, call: callId, context: contextKey(context), by: by.name, at: now, ...(quiet.has(id) ? { quiet: true } : {}) })));
+    ringPeople(to.map((id): CallRing => ({ to: id, call: callId, context: contextKey(context), by: by.name, at: now, ...(quiet.has(id) && { quiet: true }) })));
     for (const hook of ringHooks)
       try {
         await hook({ callId, context, workspaceId: row.workspace_id, by, to, quiet: [...quiet] });

@@ -11,13 +11,14 @@
 //             someone with "speak" lets them speak. On a page: readers who
 //             may not comment (workspace guests, or comments switched off);
 //   null      nothing – not even that a call is running.
+import { z } from "zod";
 import { HttpError } from "@/modules/platform/http-error";
 import { isGuest, pageRole, requirePage } from "@/modules/workspaces/permissions";
 import { requireUnlocked } from "@/modules/page-locks/page-locks";
 import { moduleOffIn, requireModuleIn } from "@/modules/feature-modules/workspace-modules";
 import type { Identity, Role } from "@/modules/shared/types";
 import { CallConversationNotRegisteredError, resolvers } from "./call-context-registry";
-import type { CallContext, CallContextKind, CallRight, ContextAccess } from "./call-context-registry";
+import type { CallContext, CallRight, ContextAccess } from "./call-context-registry";
 export { CALL_CONTEXT_KINDS, registerCallContext } from "./call-context-registry";
 export type { CallContext, CallContextKind, CallRight, ContextAccess } from "./call-context-registry";
 
@@ -47,11 +48,8 @@ resolvers.set("page", pageAccess);
 
 // The person's access to a context, with the feature switched on there.
 // Kinds whose feature registers its resolver when first needed.
-const lazy: Partial<Record<CallContextKind, () => Promise<unknown>>> = {
-  meeting: () => import("./call-context"),
-};
 export async function contextAccess(user: Identity, context: CallContext): Promise<ContextAccess> {
-  if (!resolvers.has(context.kind)) await lazy[context.kind]?.();
+  if (!resolvers.has(context.kind)) await (context.kind === "meeting" ? import("./call-context") : undefined);
   const resolver = resolvers.get(context.kind);
   // The chat's conversations register their resolvers when
   // modules/chat/chat-registrations.ts loads (#951; modules/api/data-steps.ts
@@ -63,7 +61,7 @@ export async function contextAccess(user: Identity, context: CallContext): Promi
   try {
     access = await resolver(user, context.id);
   } catch (e) {
-    throw ownHttpError(e);
+    throw e instanceof Error ? ownHttpError(e) : e;
   }
   await requireModuleIn("calls", access.workspaceId);
   return access;
@@ -74,10 +72,11 @@ export async function contextAccess(user: Identity, context: CallContext): Promi
 // copy's HttpError, which `instanceof HttpError` here does not recognise: a
 // page deleted meanwhile came out as a server error (500, logged) instead of
 // "no access". Such a refusal is made one of this copy's again.
-function ownHttpError(e: unknown) {
-  if (e instanceof HttpError || !(e instanceof Error)) return e;
-  const status = (e as { status?: unknown }).status;
-  return typeof status === "number" && Number.isInteger(status) && status >= 400 && status < 600 ? new HttpError(status, e.message) : e;
+const refusalStatus = z.int().min(400).max(599);
+function ownHttpError(e: Error) {
+  if (e instanceof HttpError || !("status" in e)) return e;
+  const status = refusalStatus.safeParse(e.status);
+  return status.success ? new HttpError(status.data, e.message) : e;
 }
 // The same without throwing: null when the person has no access.
 export async function contextRight(user: Identity, context: CallContext): Promise<CallRight | null> {

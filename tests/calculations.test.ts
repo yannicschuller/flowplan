@@ -1,4 +1,5 @@
 import { test } from "node:test";
+import { createdResult } from "./helpers/created-result";
 import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
 import { join } from "node:path";
@@ -110,15 +111,15 @@ test("column calculation schemas constrain operations, count and field types", (
 test("numeric column calculations handle zeros, empty cells, invalid values and finite statistics", () => {
   const f = field("number"),
     rows = rowsFor(0, 2, 4, null, "", "bad");
-  for (const [operation, expected] of Object.entries({
-    sum: 6,
-    average: 2,
-    median: 2,
-    min: 0,
-    max: 4,
-    range: 4,
-  })) {
-    const result = columnSummary(f, rows, operation as "sum")!;
+  for (const [operation, expected] of [
+    ["sum", 6],
+    ["average", 2],
+    ["median", 2],
+    ["min", 0],
+    ["max", 4],
+    ["range", 4],
+  ] as const) {
+    const result = columnSummary(f, rows, operation)!;
     assert.equal(result.value, expected, operation);
     assert.equal(result.errors, 1);
   }
@@ -163,17 +164,17 @@ test("numeric column calculations handle zeros, empty cells, invalid values and 
 test("count and percentage calculations distinguish row counts, empty cells and list values", () => {
   const f = field("multiselect"),
     rows = rowsFor(["A", "B"], ["A"], [], null);
-  for (const [operation, expected] of Object.entries({
-    count: 4,
-    count_values: 3,
-    count_unique: 2,
-    count_empty: 2,
-    count_not_empty: 2,
-    percent_empty: 0.5,
-    percent_not_empty: 0.5,
-  }))
+  for (const [operation, expected] of [
+    ["count", 4],
+    ["count_values", 3],
+    ["count_unique", 2],
+    ["count_empty", 2],
+    ["count_not_empty", 2],
+    ["percent_empty", 0.5],
+    ["percent_not_empty", 0.5],
+  ] as const)
     assert.equal(
-      columnSummary(f, rows, operation as "count")!.value,
+      columnSummary(f, rows, operation)!.value,
       expected,
       operation,
     );
@@ -312,7 +313,7 @@ const owner = await user(),
   wid = await createWorkspace(owner.id, "Calculations"),
   sid = (await bootstrap(owner, wid)).spaces[0].id;
 await run("INSERT INTO members VALUES(?,?,?)", wid, viewer.id, "viewer");
-const act = async (data: Record<string, unknown>, actor = owner): Promise<any> =>
+const act = async <Input extends { action: string }>(data: Input, actor = owner): Promise<any> =>
   await command(actor, data);
 const fields: Field[] = [
   { id: "title", name: "Name", type: "text" },
@@ -323,7 +324,7 @@ const configured: View = {
   calculations: { title: "count", value: "average" },
 };
 async function fixture() {
-  const pid = (await act({
+  const pid = createdResult(await act({
     action: "page.create",
     workspaceId: wid,
     spaceId: sid,
@@ -341,7 +342,7 @@ async function fixture() {
     ],
   });
   await act({ action: "row.create", pageId: pid, cells: { title: "A", value: 4 } });
-  return pid as string;
+  return pid;
 }
 test("server protects calculation settings with rights, locks and versions and cleans changed properties", async () => {
   const pid = await fixture(),

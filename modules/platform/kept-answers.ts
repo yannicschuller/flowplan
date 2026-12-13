@@ -36,7 +36,7 @@ export const MAX_AGE = 5 * 60_000;
 const MAX_ENTRIES = 5000;
 
 type Entry = { etag: string; tables: string[]; stamp: number; at: number; until: number; epoch: number; dataVersion: number };
-const holder = globalThis as { flowplanKeptAnswers?: Map<string, Entry>; flowplanKeptStats?: { hits: number; misses: number } };
+const holder: typeof globalThis & { flowplanKeptAnswers?: Map<string, Entry>; flowplanKeptStats?: { hits: number; misses: number } } = globalThis;
 const entries = (holder.flowplanKeptAnswers ??= new Map());
 const stats = (holder.flowplanKeptStats ??= { hits: 0, misses: 0 });
 

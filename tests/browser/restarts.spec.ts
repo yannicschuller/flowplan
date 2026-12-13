@@ -86,7 +86,7 @@ test("the restart history: list, a crash's log lines as text, download, phone wi
   // Text, never HTML: the line shows as typed, nothing of it is rendered.
   await expect(log).toContainText('<img src=x onerror="window.injected=1"> <b>not bold</b>');
   await expect(log.locator("img, b")).toHaveCount(0);
-  expect(await page.evaluate(() => (window as unknown as { injected?: number }).injected)).toBeUndefined();
+  expect(await page.evaluate(() => (window as { injected?: number }).injected)).toBeUndefined();
   // A box of its own that scrolls.
   const box = await log.evaluate((el) => ({ scroll: el.scrollHeight > el.clientHeight, font: getComputedStyle(el).fontFamily, overflow: getComputedStyle(el).overflowY }));
   expect(box.scroll).toBe(true);

@@ -7,6 +7,8 @@
 // card type, in study_prefs.group_params of the deck's row – a card uses
 // its sub-deck's, else its card type's, else the deck's. Kept apart from
 // `params`, so a deck's own weights read as before.
+import { z } from "zod";
+import type { Row as DatabaseRow } from "@/modules/shared/types";
 import { and, eq, gt, inArray, isNotNull, isNull, ne, sql } from "drizzle-orm";
 import { orm } from "@/modules/platform/orm";
 import { reviewLogTable } from "@/modules/platform/db-schema/review-log";
@@ -29,9 +31,11 @@ function parseGroups(raw: string | null | undefined): Map<string, StoredGroup> {
   const out = new Map<string, StoredGroup>();
   if (!raw) return out;
   try {
-    const value = JSON.parse(raw) as Record<string, Partial<StoredGroup>>;
-    for (const [key, entry] of Object.entries(value && typeof value === "object" ? value : {})) {
-      const stored = GROUP_KEY.test(key) ? parseParams(JSON.stringify(entry)) : null;
+    const value: unknown = JSON.parse(raw);
+    if (!z.util.isObject(value)) return out;
+    for (const [key, entry] of Object.entries(value)) {
+      if (!GROUP_KEY.test(key) || !z.util.isObject(entry)) continue;
+      const stored = parseParams(JSON.stringify(entry));
       if (stored) out.set(key, { ...stored, at: Number(entry.at) || 0 });
     }
   } catch (error) {
@@ -49,11 +53,12 @@ export async function groupParams(userId: string, pageId: string) {
   return parseGroups(row?.group_params);
 }
 // The value of a card's sub-deck property (a select: one value).
-export function subdeckValue(cells: Record<string, unknown> | null | undefined, field: string | undefined) {
+const subdeckName = z.string();
+export function subdeckValue(cells: DatabaseRow["cells"] | null | undefined, field: string | undefined) {
   if (!field || !cells) return null;
   const v = cells[field];
-  const value = Array.isArray(v) ? v[0] : v;
-  return typeof value === "string" && value.trim() ? value.slice(0, 100) : null;
+  const name = subdeckName.safeParse(Array.isArray(v) ? v[0] : v);
+  return name.success && name.data.trim() ? name.data.slice(0, 100) : null;
 }
 // The part whose weights a card uses: its sub-deck's, else its type's.
 export function groupOf(groups: { has(key: string): boolean }, card: { kind: string; subdeck: string | null }) {
@@ -65,9 +70,9 @@ export function groupOf(groups: { has(key: string): boolean }, card: { kind: str
 export function parseParams(raw: string | null | undefined): StoredParams | null {
   if (!raw) return null;
   try {
-    const value = JSON.parse(raw) as Partial<StoredParams>;
+    const value: { w?: unknown; reviews?: unknown; fit?: StoredParams["fit"] } = JSON.parse(raw);
     if (!value || !validWeights(value.w)) return null;
-    return { version: 1, w: clampWeights(value.w), reviews: Number(value.reviews) || 0, ...(value.fit ? { fit: value.fit } : {}) };
+    return { version: 1, w: clampWeights(value.w), reviews: Number(value.reviews) || 0, ...(!!value.fit && { fit: value.fit }) };
   } catch (error) {
     console.warn("study: unreadable stored weights", error);
     return null;

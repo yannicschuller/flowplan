@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { createdResult } from "../helpers/created-result";
 
 // #463: in an empty database with an ID property (prefix ABC) and a checkbox,
 // a new record's title typed in the record dialog went back to "Neuer
@@ -13,21 +14,21 @@ async function setup(page: Page, name: string) {
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   await page.request.post("/api/auth/demo", { headers: { origin } });
-  const command = async (data: Record<string, unknown>) => {
+  const command = async <Input extends { action: string }>(data: Input) => {
     const response = await page.request.post("/api/command", { headers: { origin }, data });
     expect(response.ok(), await response.text()).toBe(true);
     return response.json();
   };
   await command({ action: "profile.onboarded" });
   const boot = await (await page.request.get("/api/bootstrap")).json();
-  const db = (await command({
+  const db = createdResult(await command({
     action: "page.create",
     workspaceId: boot.workspace.id,
     spaceId: boot.spaces[0].id,
     title: `${name} ${Date.now()}`,
     kind: "database",
     databaseKind: "empty",
-  })) as { id: string };
+  }));
   const read = async () => (await page.request.get(`/api/pages/${db.id}`)).json();
   await page.goto(`/#page=${db.id}`);
   await expect(page.getByRole("button", { name: "Neue Zeile" })).toBeVisible({ timeout: 30_000 });

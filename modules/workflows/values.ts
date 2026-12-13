@@ -2,7 +2,10 @@
 // §7.3): a whole placeholder keeps its type and is converted to the
 // property's type; a value that does not fit is a validation error with
 // the property's name and the value. Client-safe.
-import type { Field } from "@/modules/shared/types";
+import { z } from "zod";
+import { isConfigText } from "./node-schema";
+import { CATALOG_LOCALES, textLanguage } from "@/modules/i18n/i18n";
+import type { Field, Row } from "@/modules/shared/types";
 import { isEmpty, valueText } from "./placeholders";
 import { dateOnly } from "@/modules/shared/date-values";
 import { personCell } from "@/modules/database-model/person-values";
@@ -15,11 +18,22 @@ export const writableFieldType = (field: Field) => !COMPUTED.has(field.type);
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const DATETIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/;
-const idOf = (v: unknown): string | null =>
-  typeof v === "string" ? v : v && typeof v === "object" && typeof (v as { id?: unknown }).id === "string" ? (v as { id: string }).id : null;
+const idOf = (v: Row["cells"][string]): string | null => {
+  if (isConfigText(v)) return v;
+  if ((z.util.isObject(v) || Array.isArray(v)) && "id" in v && isConfigText(v.id)) return v.id;
+  return null;
+};
 
-function fail(field: Field, value: unknown): never {
-  const shown = typeof value === "string" ? value : JSON.stringify(value);
+function cellText(value: Row["cells"][string], locale: string, timeZone: string): string {
+  const exact = CATALOG_LOCALES.find((code) => code === locale);
+  if (exact) return valueText(value, exact, timeZone);
+  if (Array.isArray(value)) return value.map((v) => cellText(v, locale, timeZone)).filter(Boolean).join(", ");
+  const language = value === true || value === false ? textLanguage(locale) : locale.slice(0, 2);
+  return valueText(value, CATALOG_LOCALES.find((code) => code === language) ?? "en", timeZone);
+}
+
+function fail(field: Field, value: Row["cells"][string]): never {
+  const shown = isConfigText(value) ? value : JSON.stringify(value);
   throw new ValueError(`„${String(shown).slice(0, 80)}“ passt nicht in die Eigenschaft „${field.name}“.`);
 }
 // Numbers from text: dot and comma as decimal separator. One of them groups
@@ -28,9 +42,9 @@ function fail(field: Field, value: unknown): never {
 // single "1.234" or "0,500" is a decimal number.
 const DOT_GROUPS = /^-?[1-9]\d{0,2}(?:(?:\.\d{3}){2,}(?:,\d+)?|(?:\.\d{3})+,\d+)$/;
 const COMMA_GROUPS = /^-?[1-9]\d{0,2}(?:(?:,\d{3}){2,}(?:\.\d+)?|(?:,\d{3})+\.\d+)$/;
-export function toNumber(value: unknown): number | null {
-  if (typeof value === "number") return Number.isFinite(value) ? value : null;
-  if (typeof value !== "string") return null;
+export function toNumber(value: Row["cells"][string]): number | null {
+  if (Number.isFinite(value)) return Number(value);
+  if (!isConfigText(value)) return null;
   let s = value.trim().replace(/\s/g, "");
   if (!s) return null;
   if (DOT_GROUPS.test(s)) s = s.replace(/\./g, "").replace(",", ".");
@@ -47,13 +61,13 @@ export function compareNumberText(op: string, text: string): string {
   const n = toNumber(text);
   return n === null ? text : String(n);
 }
-const list = (value: unknown): unknown[] =>
-  Array.isArray(value) ? value : isEmpty(value) ? [] : typeof value === "string" ? value.split(",").map((s) => s.trim()).filter(Boolean) : [value];
+const list = (value: Row["cells"][string]): Row["cells"][string][] =>
+  Array.isArray(value) ? value : isEmpty(value) ? [] : isConfigText(value) ? value.split(",").map((s) => s.trim()).filter(Boolean) : [value];
 
 // The cell value for `field`. Empty values clear the property.
-export function coerceToField(value: unknown, field: Field, locale: "de" | "en" | string = "de", timeZone = "UTC"): unknown {
+export function coerceToField(value: Row["cells"][string], field: Field, locale: "de" | "en" | string = "de", timeZone = "UTC"): Row["cells"][string] {
   if (!writableFieldType(field)) throw new ValueError(`Die Eigenschaft „${field.name}“ wird berechnet und lässt sich nicht setzen.`);
-  const text = () => valueText(value, locale as never, timeZone);
+  const text = () => cellText(value, locale, timeZone);
   switch (field.type) {
     case "number":
     case "time": {
@@ -62,7 +76,7 @@ export function coerceToField(value: unknown, field: Field, locale: "de" | "en" 
       return n === null ? fail(field, value) : n;
     }
     case "checkbox": {
-      if (typeof value === "boolean") return value;
+      if (value === true || value === false) return value;
       if (isEmpty(value)) return false;
       const s = String(value).trim().toLowerCase();
       if (["true", "1", "ja", "yes", "oui", "x", "✓"].includes(s)) return true;
@@ -71,7 +85,7 @@ export function coerceToField(value: unknown, field: Field, locale: "de" | "en" 
     }
     case "date": {
       if (isEmpty(value)) return "";
-      if (typeof value !== "string") return fail(field, value);
+      if (!isConfigText(value)) return fail(field, value);
       const s = value.trim();
       if (DATE.test(s)) return s;
       if (DATETIME.test(s)) {
@@ -93,7 +107,7 @@ export function coerceToField(value: unknown, field: Field, locale: "de" | "en" 
     case "sprint": {
       const out: string[] = [];
       for (const v of list(value)) {
-        const s = valueText(v, locale as never, timeZone).trim();
+        const s = cellText(v, locale, timeZone).trim();
         if (!s) continue;
         const option = (field.options || []).find((o) => o.toLowerCase() === s.toLowerCase());
         if (option === undefined && !field.tagOptions) fail(field, v);
@@ -102,18 +116,18 @@ export function coerceToField(value: unknown, field: Field, locale: "de" | "en" 
       return [...new Set(out)];
     }
     case "aliases":
-      return list(value).map((v) => valueText(v, locale as never, timeZone).trim()).filter(Boolean);
+      return list(value).map((v) => cellText(v, locale, timeZone).trim()).filter(Boolean);
     case "person": {
       if (isEmpty(value)) return "";
       const ids = list(value).map(idOf);
-      if (ids.some((v) => !v)) return fail(field, value);
+      if (!ids.every((v): v is string => !!v)) return fail(field, value);
       // A list with "Mehrere Personen" (#535), else the first person.
-      return personCell(field, ids as string[]);
+      return personCell(field, ids);
     }
     case "relation":
     case "files": {
       const ids = list(value).map(idOf);
-      if (ids.some((v) => !v)) return fail(field, value);
+      if (!ids.every((v): v is string => !!v)) return fail(field, value);
       return ids;
     }
     case "checklist":

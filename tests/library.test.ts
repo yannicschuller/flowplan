@@ -2,12 +2,14 @@
 // (modules/document-model/library.ts), the reading order, "Weiterlesen", the setting on the
 // space (space.update) and the server's library of what a person may see
 // (modules/documents/library-server.ts).
+import type { LibraryPage } from "../modules/document-model/library";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Identity, Space } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-library-"));
 const { id, run, one } = await import("../modules/platform/db");
 const { command, bootstrap } = await import("../modules/api/api");
@@ -21,7 +23,7 @@ const { stepOf } = await import("../modules/settings-kit/history-nav");
 
 const S = "11111111-1111-4111-8111-111111111111";
 let n = 0;
-const page = (pageId: string, parent: string | null, position: number, extra: Record<string, unknown> = {}) => ({
+const page = (pageId: string, parent: string | null, position: number, extra: Partial<LibraryPage> = {}) => ({
   id: pageId,
   parent_id: parent,
   space_id: S,
@@ -30,7 +32,7 @@ const page = (pageId: string, parent: string | null, position: number, extra: Re
   kind: "document",
   position,
   updated_at: `2026-11-0${(n++ % 9) + 1} 10:00:00`,
-  deleted_at: null as string | null,
+  deleted_at: null,
   ...extra,
 });
 // Two books: "manual" with chapters "install" (pages a, b – b with a
@@ -175,7 +177,7 @@ async function user(name: string): Promise<Identity> {
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${uid}@example.test`);
   return { id: uid, name, email: `${uid}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" };
 }
-const act = (actor: Identity, input: Record<string, unknown>): Promise<any> => command(actor, input);
+const act = <Input extends { action: string }>(actor: Identity, input: Input): Promise<any> => command(actor, input);
 const space = async (sid: string) => (await one<Space>("SELECT * FROM spaces WHERE id=?", sid))!;
 
 async function fixture() {
@@ -185,9 +187,9 @@ async function fixture() {
     wid = await createWorkspace(owner.id, "Docs");
   await run("INSERT INTO members VALUES(?,?,?)", wid, member.id, "editor");
   await createWorkspace(outsider.id, "Other");
-  const sid = (await act(owner, { action: "space.create", workspaceId: wid, name: "Handbook", private: true })).id as string;
+  const sid = createdResult(await act(owner, { action: "space.create", workspaceId: wid, name: "Handbook", private: true })).id;
   const create = async (title: string, parentId?: string) =>
-    (await act(owner, { action: "page.create", workspaceId: wid, spaceId: sid, title, kind: "document", ...(parentId ? { parentId } : {}) })).id as string;
+    createdResult(await act(owner, { action: "page.create", workspaceId: wid, spaceId: sid, title, kind: "document", ...(!!parentId && { parentId }) })).id;
   const guide = await create("Guide");
   const setup = await create("Setup", guide);
   const linux = await create("Linux", setup);
@@ -198,7 +200,7 @@ async function fixture() {
 test("space.update stores the library setting, keeps it when not sent and refuses other values", async () => {
   const f = await fixture();
   assert.equal((await space(f.sid)).library, 0);
-  const update = async (actor: Identity, extra: Record<string, unknown>) =>
+  const update = async (actor: Identity, extra: { library?: boolean | string; icon?: string }) =>
     await act(actor, { action: "space.update", spaceId: f.sid, name: "Handbook", private: true, ...extra });
   await update(f.owner, { library: true });
   assert.equal((await space(f.sid)).library, 1);
@@ -219,7 +221,7 @@ test("space.update stores the library setting, keeps it when not sent and refuse
 test("a new book, chapter and page from the library land at the end of their level", async () => {
   const f = await fixture();
   const create = async (title: string, parentId: string | null) =>
-    (await act(f.owner, { action: "page.create", workspaceId: f.wid, spaceId: f.sid, parentId, title, kind: "document" })).id as string;
+    createdResult(await act(f.owner, { action: "page.create", workspaceId: f.wid, spaceId: f.sid, parentId, title, kind: "document" })).id;
   const pages = async () => (await bootstrap(f.owner, f.wid)).pages;
   // "Neues Buch": a page at the top of the space, after the others.
   const book = await create("Second book", null);

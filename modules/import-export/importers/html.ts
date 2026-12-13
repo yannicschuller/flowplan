@@ -4,6 +4,7 @@
 // cleanHtml when it is stored (modules/import-export/importers/write.ts); these helpers only
 // shape the structure (blocks, lists, marks, placeholders for files and
 // pages).
+import { importLookup } from "./types";
 import { parseDocument, DomUtils } from "htmlparser2";
 import type { ChildNode, Element } from "domhandler";
 import { calloutColor, calloutIcon } from "@/modules/document-model/callout-types";
@@ -191,7 +192,7 @@ export function renderNodes(nodes: ChildNode[], options: RenderOptions = {}): st
   }
   function element(el: Element, tag: string, inner: () => string): string {
     if (DROP.has(tag)) return "";
-    const marks = { ...styleMarks(el.attribs.style || ""), ...(extraMarks?.(el) || {}) };
+    const marks = { ...styleMarks(el.attribs.style || ""), ...extraMarks?.(el) };
     // A diagram as Mermaid's own pages write it: <div class="mermaid">.
     if (tag === "div" && hasClass(el, "mermaid")) return codeBlockHtml(text(el).replace(/^\n+|\s+$/g, ""), "mermaid");
     if (CONTAINERS.has(tag)) {
@@ -280,7 +281,7 @@ export function renderNodes(nodes: ChildNode[], options: RenderOptions = {}): st
 }
 function closestTable(el: Element) {
   let node = el.parent;
-  while (node && !(isElement(node as ChildNode) && (node as Element).name.toLowerCase() === "table")) node = node.parent;
+  while (node && !(isElement(node) && node.name.toLowerCase() === "table")) node = node.parent;
   return node;
 }
 
@@ -292,7 +293,7 @@ export const mergeLists = (html: string) =>
   html.replace(/<\/ul><!--task--><ul data-type="taskList">/g, "").replace(/<!--task-->/g, "");
 
 // A file name's MIME type, by extension.
-const MIME: Record<string, string> = {
+const MIME = {
   png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", gif: "image/gif", webp: "image/webp", avif: "image/avif",
   svg: "image/svg+xml", bmp: "image/bmp", pdf: "application/pdf", txt: "text/plain", csv: "text/csv", zip: "application/zip",
   mp4: "video/mp4", webm: "video/webm", mp3: "audio/mpeg", m4a: "audio/mp4", wav: "audio/wav", ogg: "audio/ogg",
@@ -300,7 +301,7 @@ const MIME: Record<string, string> = {
   xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
   pptx: "application/vnd.openxmlformats-officedocument.presentationml.presentation",
 };
-export const mimeOf = (name: string) => MIME[name.split(".").pop()?.toLowerCase() || ""] || "application/octet-stream";
+export const mimeOf = (name: string) => importLookup(MIME, name.split(".").pop()?.toLowerCase() || "") || "application/octet-stream";
 export const isImage = (mime: string) => /^image\/(png|jpeg|gif|webp|avif)$/.test(mime);
 export const EXT_BY_MIME: Record<string, string> = Object.fromEntries(
   Object.entries(MIME).map(([ext, mime]) => [mime, ext]).reverse(),

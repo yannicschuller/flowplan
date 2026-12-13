@@ -15,7 +15,7 @@ const { translate } = await import("../modules/i18n/i18n");
 const { deriveContactCells, cellsToContact, missingTags } = await import("../modules/contacts/contacts");
 await ensureCatalog("ja");
 
-const fields: Field[] = ["title", "firstName", "lastName", "tags"].map((id) => ({ id, name: id, type: id === "tags" ? "multiselect" : "text" }) as Field);
+const fields: Field[] = ["title", "firstName", "lastName", "tags"].map<Field>((id) => ({ id, name: id, type: id === "tags" ? "multiselect" : "text" }));
 const ja = translate("ja");
 
 test("a new contact titled in Japanese takes the name typed into its names", () => {

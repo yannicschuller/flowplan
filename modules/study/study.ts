@@ -17,6 +17,7 @@
 // study-deck.ts).
 import { z } from "zod";
 import { sql } from "drizzle-orm";
+import type { CommandRunner } from "@/modules/platform/command-runner";
 import { orm } from "@/modules/platform/orm";
 import { studyPrefsTable } from "./db-schema/study-prefs";
 import { HttpError } from "@/modules/platform/http-error";
@@ -40,7 +41,7 @@ const uuid = z.string().uuid();
 // has passed, it starts tomorrow; setting it counts as activity for the
 // pause after 30 days without studying.
 const reminderInput = z.object({ remindAt: z.string().regex(REMIND_AT).nullable(), zone: zoneInput });
-async function studyReminder(user: Identity, raw: unknown) {
+async function studyReminder(user: Identity, raw: Parameters<CommandRunner>[1]) {
   const input = reminderInput.parse(raw);
   const clock = await zoneFor(user, input.zone);
   const now = Date.now();
@@ -68,7 +69,7 @@ const prefsCommand = studyPrefsInput.extend({
   // "Heute mehr lernen": more new cards or reviews for today only.
   more: z.object({ new: z.number().int().min(0).max(9999).optional(), review: z.number().int().min(0).max(99999).optional() }).optional(),
 });
-async function studyPrefs(user: Identity, raw: unknown) {
+async function studyPrefs(user: Identity, raw: Parameters<CommandRunner>[1]) {
   const input = prefsCommand.parse(raw);
   const deck = await deckOf(user, input.pageId);
   requireDeck(deck);
@@ -76,17 +77,17 @@ async function studyPrefs(user: Identity, raw: unknown) {
   const day = studyDay(Date.now(), clock.zone, clock.dayStart);
   const own = await prefsOf(user.id, input.pageId);
   const value = <K extends "newPerDay" | "reviewsPerDay" | "retention">(key: K, column: "new_per_day" | "reviews_per_day" | "retention") =>
-    input[key] === undefined ? ((own?.[column] as number | null | undefined) ?? null) : input[key];
+    input[key] === undefined ? (own?.[column] ?? null) : input[key];
   const extra = extraOf(own?.extra);
-  const today = { ...(extra[day] || {}) };
+  const today = { ...extra[day] };
   if (input.more?.new) today.new = Math.min(9999, (today.new || 0) + input.more.new);
   if (input.more?.review) today.review = Math.min(99999, (today.review || 0) + input.more.review);
   // Own deck options (#811): set, returned to the deck's (null) or kept.
-  const options: Record<string, unknown> = { ...ownOptions(own?.options) };
+  const options = ownOptions(own?.options);
   for (const key of DECK_OPTION_KEYS) {
     const v = input.options?.[key];
     if (v === null) delete options[key];
-    else if (v !== undefined) options[key] = v;
+    else if (v !== undefined) Object.assign(options, { [key]: v });
   }
   await orm
     .insert(studyPrefsTable)
@@ -116,7 +117,7 @@ async function studyPrefs(user: Identity, raw: unknown) {
 }
 // The commands (modules/api/api.ts): reading the deck is enough for everything but
 // the mapping (study.settings, checked there with write access).
-export async function studyCommand(user: Identity, action: string, b: Record<string, unknown>) {
+export async function studyCommand(user: Identity, action: string, b: Parameters<CommandRunner>[1]) {
   switch (action) {
     case "study.queue":
       return await studyQueue(user, b);

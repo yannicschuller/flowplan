@@ -1,6 +1,8 @@
 "use client";
 // "Wiederkehrende Aufgabe" in the record view: once the record is done, the
 // next one is created with its date moved on (modules/database-model/repeat-records.ts).
+import type { Hosts } from "@/modules/ui/host-slots";
+import { reportDatabaseError } from "./database-action";
 import { Repeat } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { RecordPropertyValue } from "./record-property-value";
@@ -39,7 +41,7 @@ export function RecordRepeat({
   editable: boolean;
   // Just added from the date's panel (#521): its controls open.
   autoOpen?: boolean;
-  act: (b: Record<string, unknown>) => Promise<unknown>;
+  act: Parameters<Hosts["databaseView"]["default"]>[0]["mutate"];
 }) {
   const t = useT();
   const dates = fields.filter((f) => f.type === "date");
@@ -48,7 +50,7 @@ export function RecordRepeat({
   // The rule counts days in this person's zone (modules/database-model/repeat-records.ts).
   const zone = browserZone();
   const save = (repeat: RepeatRule | null) =>
-    void act({ action: "row.repeat", rowId: row.id, version: row.version, repeat: repeat && { ...repeat, timeZone: zone } });
+    act({ action: "row.repeat", rowId: row.id, version: row.version, repeat: repeat && { ...repeat, timeZone: zone } }).catch(reportDatabaseError);
   const base: RepeatRule = rule || { freq: "weekly", interval: 1, field: dates[0].id };
   const current = rule && row.cells[rule.field];
   const next = rule && validDateValue(current) ? nextOccurrence(localDay(current, rule.timeZone || "UTC"), rule) : null;
@@ -77,9 +79,11 @@ export function RecordRepeat({
                   aria-label={t("Wiederkehrende Aufgabe", "Repeating task")}
                   disabled={!editable}
                   value={rule?.freq || ""}
-                  onChange={(e) =>
-                    save(e.target.value ? { ...base, freq: e.target.value as RepeatRule["freq"], day: undefined } : null)
-                  }
+                  onChange={(e) => {
+                    if (!e.target.value) return save(null);
+                    const freq = FREQS.find(([key]) => key === e.target.value)?.[0];
+                    if (freq) return save({ ...base, freq, day: undefined });
+                  }}
                 >
                   <option value="">{t("Nein", "No")}</option>
                   {FREQS.map(([key, de, en]) => (
@@ -104,7 +108,7 @@ export function RecordRepeat({
                         defaultValue={rule.interval}
                         onBlur={(e) => {
                           const interval = Math.min(99, Math.max(1, Math.round(Number(e.target.value) || 1)));
-                          if (interval !== rule.interval) save({ ...rule, interval });
+                          if (interval !== rule.interval) return save({ ...rule, interval });
                         }}
                       />
                       {(() => {

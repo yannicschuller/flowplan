@@ -7,10 +7,12 @@
 // owners-only rule, encrypted spaces and the ZIP's safeguards.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { isZodRejection, rejectionStatus } from "./helpers/rejection";
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Identity } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 
 const dir = mkdtempSync(join(tmpdir(), "flowplan-chat-slack-"));
 process.env.FLOWPLAN_DATA_DIR = dir;
@@ -22,18 +24,18 @@ const slack = await import("../modules/chat/chat-slack-import");
 const format = await import("../modules/chat/chat-slack-format");
 const { writeZip } = await import("../modules/import-export/archive");
 
-async function account(name: string, email = `${name.toLowerCase()}@example.test`) {
+async function account(name: string, email = `${name.toLowerCase()}@example.test`): Promise<Identity> {
   const uid = id();
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, email);
-  return { id: uid, name, email, groups: [], isAdmin: false, disabled: 0, created_at: "" } as Identity;
+  return { id: uid, name, email, groups: [], isAdmin: false, disabled: 0, created_at: "" };
 }
-const act = async (as: Identity, input: Record<string, unknown>) => (await api.command(as, input)) as Record<string, unknown>;
-const status = async (fn: () => unknown) => {
+const act = async <Input extends { action: string }>(as: Identity, input: Input) => await api.command(as, input);
+const status = async <T>(fn: () => T) => {
   try {
     await fn();
     return 200;
   } catch (e) {
-    return (e as { status?: number }).status ?? ((e as Error).name === "ZodError" ? 400 : String(e));
+    return rejectionStatus(e) ?? (isZodRejection(e) ? 400 : "Missing rejection status");
   }
 };
 const olga = await account("Olga"),
@@ -49,8 +51,8 @@ const team = (await one<{ id: string }>("SELECT id FROM spaces WHERE workspace_i
 
 const day = (ts: number) => new Date(ts * 1000).toISOString().slice(0, 10);
 const T0 = 1_760_000_000; // 2025-10-09
-type Raw = Record<string, unknown>;
-function exportZip(extra: { general?: Raw[]; folder?: string } = {}) {
+type ExtraMessage = { type: string; user: string; ts: string; text: string };
+function exportZip(extra: { general?: ExtraMessage[]; folder?: string } = {}) {
   const users = [
     { id: "U0OLGA", name: "olga", real_name: "Olga Ost", profile: { email: "olga@example.test", real_name: "Olga Ost" } },
     { id: "U0BEN", name: "ben", real_name: "Ben Bauer", profile: { email: "ben@example.test" } },
@@ -66,7 +68,7 @@ function exportZip(extra: { general?: Raw[]; folder?: string } = {}) {
     { id: "D0OLGABEN", created: T0 - 700, members: ["U0OLGA", "U0BEN"] },
     { id: "D0OLGAGAST", created: T0 - 700, members: ["U0OLGA", "U0GAST"] },
   ];
-  const general: Raw[] = [
+  const general = [
     // Out of order across the day on purpose: the import sorts by ts.
     { type: "message", user: "U0BEN", ts: `${T0 + 60}.000200`, text: "Antwort im Thread", thread_ts: `${T0}.000100` },
     {
@@ -97,7 +99,7 @@ function exportZip(extra: { general?: Raw[]; folder?: string } = {}) {
   ];
   const entries = new Map<string, Buffer>();
   const root = extra.folder ?? "";
-  const put = (name: string, value: unknown) => entries.set(`${root}${name}`, Buffer.from(JSON.stringify(value)));
+  const put = (name: string, value: readonly object[]) => entries.set(`${root}${name}`, Buffer.from(JSON.stringify(value)));
   put("users.json", users);
   put("channels.json", channels);
   put("groups.json", groups);
@@ -170,8 +172,8 @@ test("owners only, chat on, never into encrypted spaces", async () => {
   const path = await zipFile(exportZip());
   assert.equal(await status(() => slack.slackPreview(ben, wid, path)), 403);
   assert.equal(await status(() => slack.importSlack(ben, { workspaceId: wid, spaceId: team }, path)), 403);
-  assert.equal(await status(() => slack.slackPreview({ ...olga, apiScope: "read" } as Identity, wid, path)), 403);
-  const vault = (await act(olga, { action: "space.create", workspaceId: wid, name: "Tresor" })) as { id: string };
+  assert.equal(await status(() => slack.slackPreview({ ...olga, apiScope: "read" }, wid, path)), 403);
+  const vault = createdResult(await act(olga, { action: "space.create", workspaceId: wid, name: "Tresor" }));
   await run("UPDATE spaces SET encrypted=1 WHERE id=?", vault.id);
   assert.equal(await status(() => slack.importSlack(olga, { workspaceId: wid, spaceId: vault.id }, path)), 409);
   // A space of another workspace.

@@ -87,7 +87,7 @@ async function openCards(browser: Browser, { language = "de", ...options }: Brow
 // Opens every row with a picture – by a click event alone, so no hover or
 // focus starts a loop.
 async function openRows(cards: Locator) {
-  await cards.locator(".feature-card-more").evaluateAll((buttons) => buttons.forEach((b) => (b as HTMLButtonElement).click()));
+  await cards.locator(".feature-card-more").evaluateAll((buttons: HTMLButtonElement[]) => buttons.forEach((b) => b.click()));
   await expect(cards.locator('.feature-card-more[aria-expanded="true"]')).toHaveCount(STILLS);
 }
 const card = (cards: Locator, id: string) => cards.locator(`.feature-card[data-block="${id}"]`);
@@ -167,10 +167,10 @@ test.describe("feature media on the cards", () => {
         await expect(card(o.cards, id).locator(".feature-card-more")).toHaveCount(0);
         await expect(card(o.cards, id).locator(".feature-card-media img")).toHaveCount(0);
       }
-      const facts = await imgs.evaluateAll((list) =>
+      const facts = await imgs.evaluateAll((list: HTMLImageElement[]) =>
         list.map((img) => {
-          (img as HTMLImageElement).loading = "eager";
-          return { src: new URL((img as HTMLImageElement).src).pathname, alt: (img as HTMLImageElement).alt, block: img.closest(".feature-card")!.getAttribute("data-block") };
+          img.loading = "eager";
+          return { src: new URL(img.src).pathname, alt: img.alt, block: img.closest(".feature-card")!.getAttribute("data-block") };
         }),
       );
       for (const f of facts) expect(f.src).toBe(`/features/de/${f.block}.webp`);
@@ -235,7 +235,12 @@ test.describe("feature media on the cards", () => {
       await expect.poll(async () => (await videoState(whiteboards)).paused).toBe(false);
       // Focus elsewhere: paused.
       await o.page.locator("body").focus();
-      await o.page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+      await o.page.evaluate(() => {
+        const active: (Element & { blur?(): void }) | null = document.activeElement;
+        if (active === null) return;
+        if (active.blur === undefined) throw new TypeError("Active element cannot blur");
+        return active.blur();
+      });
       await expect.poll(async () => (await videoState(whiteboards)).paused).toBe(true);
       expect(o.violations).toEqual([]);
     } finally {
@@ -303,7 +308,7 @@ test.describe("feature media on the cards", () => {
     const o = await openCards(browser, { colorScheme: "dark" });
     try {
       await expect(o.page.locator("html")).toHaveAttribute("data-theme", "dark");
-      const imgs = await o.cards.locator(".feature-card-media img").evaluateAll((list) => list.map((i) => new URL((i as HTMLImageElement).src).pathname));
+      const imgs = await o.cards.locator(".feature-card-media img").evaluateAll((list: HTMLImageElement[]) => list.map((i) => new URL(i.src).pathname));
       expect(imgs).toHaveLength(STILLS);
       for (const src of imgs) expect(src).toMatch(/^\/features\/de\/[a-z]+-dark\.webp$/);
       const views = card(o.cards, "views");

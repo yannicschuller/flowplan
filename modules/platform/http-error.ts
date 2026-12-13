@@ -40,4 +40,4 @@ export class HttpError extends Error {
 // search, a calendar server …): 502 by default, 503/504 where that fits.
 export const upstreamError = (message: string, service: string, host?: string | URL | null, status: 502 | 503 | 504 = 502) => new HttpError(status, message, { service, host });
 // An HttpError that reports a third-party failure.
-export const isUpstreamError = (error: unknown): error is HttpError & { upstream: UpstreamMark } => error instanceof HttpError && !!error.upstream;
+export const isUpstreamError = (cause: unknown): cause is HttpError & { upstream: UpstreamMark } => cause instanceof HttpError && !!cause.upstream;

@@ -1,6 +1,7 @@
 import { test, expect, type CDPSession, type Page } from "@playwright/test";
 import { join } from "node:path";
 import { mkdirSync } from "node:fs";
+import { createdResult } from "../helpers/created-result";
 
 // #647: with "Wischen vom linken Rand" on "Zurück" (in the app), a swipe
 // from the right edge goes forward – only then, only with a step forward,
@@ -26,6 +27,8 @@ test.use({
   hasTouch: true,
 });
 
+type BridgeCalls = { edge: string[]; forward: boolean[]; haptics: string[] };
+
 const origin = () => process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
 
 async function setUp(page: Page, edge: "back" | "drawer") {
@@ -36,12 +39,11 @@ async function setUp(page: Page, edge: "back" | "drawer") {
       localStorage.setItem("flowplan-app-promo", "1");
       if (edge === "back") localStorage.setItem("flowplan.edge-swipe", "back");
     } catch {}
-    const w = window as unknown as Record<string, unknown>;
     // What the page told the app (src/bridge-script.ts in flowplan-app).
-    const told: { edge: string[]; forward: boolean[]; haptics: string[] } = { edge: [], forward: [], haptics: [] };
-    w.__told = told;
-    w.ReactNativeWebView = { postMessage: () => {} };
-    w.FlowplanApp = {
+    const told: BridgeCalls = { edge: [], forward: [], haptics: [] };
+    Object.assign(window, { __told: told });
+    Object.assign(window, { ReactNativeWebView: { postMessage: () => {} } });
+    const bridge = {
       platform: "ios",
       version: "1.1.11",
       refresh: () => {},
@@ -51,6 +53,7 @@ async function setUp(page: Page, edge: "back" | "drawer") {
       edgeSwipe: (mode: string) => told.edge.push(mode),
       forwardState: (on: boolean) => told.forward.push(on),
     };
+    Object.assign(window, { FlowplanApp: bridge });
     const hideDevBadge = () => {
       const style = document.createElement("style");
       style.textContent = "nextjs-portal { display: none !important; }";
@@ -60,21 +63,29 @@ async function setUp(page: Page, edge: "back" | "drawer") {
     else document.addEventListener("DOMContentLoaded", hideDevBadge);
   }, edge);
   const boot = await (await page.request.get("/api/bootstrap")).json();
-  const command = async (data: Record<string, unknown>) => {
+  const command = async <Input extends { action: string }>(data: Input) => {
     const response = await page.request.post("/api/command", { headers: { origin: origin() }, data });
     expect(response.ok(), await response.text()).toBe(true);
     return response.json();
   };
   const create = async (title: string, kind = "document") =>
-    (await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title, kind })).id as string;
+    createdResult(await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title, kind })).id;
   return { command, create };
 }
 
 // The workspace is listening: it told the app which way the left edge goes.
 async function ready(page: Page, mode: string) {
-  await expect.poll(() => page.evaluate(() => (window as unknown as { __told: { edge: string[] } }).__told.edge.at(-1))).toBe(mode);
+  await expect.poll(() => page.evaluate(() => {
+    const w: Window & { __told?: BridgeCalls } = window;
+    if (w.__told === undefined) throw new Error("Missing __told");
+    return w.__told.edge.at(-1);
+  })).toBe(mode);
 }
-const told = (page: Page) => page.evaluate(() => (window as unknown as { __told: { edge: string[]; forward: boolean[]; haptics: string[] } }).__told);
+const told = (page: Page) => page.evaluate(() => {
+  const w: Window & { __told?: BridgeCalls } = window;
+  if (w.__told === undefined) throw new Error("Missing __told");
+  return w.__told;
+});
 
 // A one-finger swipe from (x0, y) to (x1, y); `during` runs before the
 // finger lifts.

@@ -4,6 +4,7 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Identity } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-text-links-"));
 const { all, one, run, id } = await import("../modules/platform/db");
 const { createWorkspace } = await import("../modules/workspaces/seed");
@@ -16,10 +17,10 @@ const { pageLocationHash } = await import("../modules/ui/page-location");
 // The backlinks from the links table (#383) are the ones the scan over all
 // HTML found: compared for every page and record of a workspace with links
 // of all kinds, before and after edits, deletions and the trash.
-async function account(name: string) {
+async function account(name: string): Promise<Identity> {
   const uid = id();
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${name}@example.test`);
-  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" } as Identity;
+  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" };
 }
 const link = (pageId: string, rowId?: string) =>
   `<p><a href="/${pageLocationHash({ pageId, rowId }).replace(/&/g, "&amp;")}">Link</a></p>`;
@@ -30,9 +31,9 @@ const wid = await createWorkspace(owner.id, "Verweise");
 await run("INSERT INTO members VALUES(?,?,?)", wid, member.id, "editor");
 const spaces = (await bootstrap(owner, wid)).spaces;
 const team = spaces[0].id;
-const privateSpace = ((await command(owner, { action: "space.create", workspaceId: wid, name: "Privat", private: true })) as { id: string }).id;
+const privateSpace = createdResult(await command(owner, { action: "space.create", workspaceId: wid, name: "Privat", private: true })).id;
 const page = async (title: string, kind = "document", spaceId = team) =>
-  ((await command(owner, { action: "page.create", workspaceId: wid, spaceId, title, kind })) as { id: string }).id;
+  createdResult(await command(owner, { action: "page.create", workspaceId: wid, spaceId, title, kind })).id;
 const setHtml = async (pageId: string, html: string) =>
   await run("INSERT INTO documents(page_id,html) VALUES(?,?) ON CONFLICT(page_id) DO UPDATE SET html=excluded.html", pageId, html);
 const rowText = async (rowId: string, html: string) =>
@@ -52,7 +53,7 @@ const notes = await page("Notizen", "database"),
   hidden = await page("Gehalt", "document", privateSpace),
   self = await page("Selbst");
 const row = async (pageId: string, title: string) =>
-  ((await command(owner, { action: "row.create", pageId, cells: { title } })) as { id: string }).id;
+  createdResult(await command(owner, { action: "row.create", pageId, cells: { title } })).id;
 const heating = await row(notes, "Heizung"),
   log = await row(notes, "Protokoll"),
   secret = await row(notes, "Geheim"),

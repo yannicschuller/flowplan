@@ -91,8 +91,9 @@ test("live is the green dot; today, 30 days and DAU / WAU / MAU follow the last 
 test("the counts come from the stored times: pings, else the sessions' last request", async () => {
   const person = async (isAdmin = false): Promise<Identity> => {
     const userId = id();
-    await run("INSERT INTO users(id,subject,email,name,created_at) VALUES(?,?,?,?,?)", userId, `s-${userId}`, `${userId}@example.test`, "Mia", nowText());
-    return { id: userId, name: "Mia", email: "", groups: isAdmin ? [adminGroup()] : [], isAdmin } as Identity;
+    const created_at = nowText();
+    await run("INSERT INTO users(id,subject,email,name,created_at) VALUES(?,?,?,?,?)", userId, `s-${userId}`, `${userId}@example.test`, "Mia", created_at);
+    return { id: userId, name: "Mia", email: "", groups: isAdmin ? [adminGroup()] : [], isAdmin, disabled: 0, created_at };
   };
   const admin = await person(true);
   const now = Date.now();

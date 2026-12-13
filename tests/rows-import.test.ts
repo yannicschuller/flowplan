@@ -1,3 +1,4 @@
+import { z } from "zod";
 // rows.import (the CSV import of a database): numbers, checkboxes and dates a
 // property cannot hold are refused with the property's name, as row.update
 // refuses them.
@@ -6,7 +7,8 @@ import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { Identity } from "../modules/shared/types";
+import type { Identity, Row } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-rows-import-"));
 const { run, id } = await import("../modules/platform/db");
@@ -15,12 +17,12 @@ const { command, bootstrap, database, rows } = await import("../modules/api/api"
 
 const uid = id();
 await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, "Import", "import@example.test");
-const owner = { id: uid, name: "Import", email: "import@example.test", groups: [], isAdmin: false, disabled: 0, created_at: "" } as Identity;
+const owner: Identity = { id: uid, name: "Import", email: "import@example.test", groups: [], isAdmin: false, disabled: 0, created_at: "" };
 const wid = await createWorkspace(owner.id, "Import");
 const space = (await bootstrap(owner, wid)).spaces[0].id;
 
 test("imported numbers, checkboxes and dates must fit their property", async () => {
-  const pageId = ((await command(owner, { action: "page.create", workspaceId: wid, spaceId: space, title: "Import", kind: "database" })) as { id: string }).id;
+  const pageId = createdResult(await command(owner, { action: "page.create", workspaceId: wid, spaceId: space, title: "Import", kind: "database" })).id;
   const d = await database(pageId);
   await command(owner, {
     action: "database.update",
@@ -35,7 +37,7 @@ test("imported numbers, checkboxes and dates must fit their property", async () 
       { id: "s", name: "Status", type: "select", options: ["Offen"] },
     ],
   });
-  const importing = async (cells: Record<string, unknown>) => await command(owner, { action: "rows.import", pageId, rows: [{ title: "X", ...cells }] });
+  const importing = async (cells: Row["cells"]) => await command(owner, { action: "rows.import", pageId, rows: [{ title: "X", ...cells }] });
   await importing({ n: null, d: "", c: false, s: "" });
   await importing({ n: 1.5, d: "2026-11-05T09:30:00Z", c: true, s: "Offen" });
   for (const [cells, name] of [
@@ -53,7 +55,7 @@ test("imported numbers, checkboxes and dates must fit their property", async () 
 });
 
 test("values missing from select properties become options; too many new ones are refused", async () => {
-  const pageId = ((await command(owner, { action: "page.create", workspaceId: wid, spaceId: space, title: "Optionen", kind: "database" })) as { id: string }).id;
+  const pageId = createdResult(await command(owner, { action: "page.create", workspaceId: wid, spaceId: space, title: "Optionen", kind: "database" })).id;
   const d = await database(pageId);
   await command(owner, {
     action: "database.update",
@@ -66,7 +68,8 @@ test("values missing from select properties become options; too many new ones ar
       { id: "m", name: "Labels", type: "multiselect", options: ["Rot"] },
     ],
   });
-  const result = (await command(owner, {
+  const importResult = z.object({ imported: z.number(), newOptions: z.array(z.unknown()) });
+  const result = importResult.parse(await command(owner, {
     action: "rows.import",
     pageId,
     rows: [
@@ -74,7 +77,7 @@ test("values missing from select properties become options; too many new ones ar
       { title: "B", s: "In Arbeit", m: ["Blau", "Grün"] },
       { title: "C", s: "", m: [] },
     ],
-  })) as { imported: number; newOptions: { id: string; name: string; options: string[] }[] };
+  }));
   assert.equal(result.imported, 3);
   assert.deepEqual(result.newOptions, [
     { id: "s", name: "Status", options: ["In Arbeit"] },
@@ -89,7 +92,7 @@ test("values missing from select properties become options; too many new ones ar
   assert.deepEqual(byTitle.get("A")!.m, ["Rot", "Blau"]);
   // Nothing new: no new options, the database stays as it was.
   const before = (await database(pageId)).version;
-  const again = (await command(owner, { action: "rows.import", pageId, rows: [{ title: "D", s: "In Arbeit" }] })) as { newOptions: unknown[] };
+  const again = importResult.parse(await command(owner, { action: "rows.import", pageId, rows: [{ title: "D", s: "In Arbeit" }] }));
   assert.deepEqual(again.newOptions, []);
   assert.equal((await database(pageId)).version, before);
   // A free-text column matched to a select property: refused, nothing added.

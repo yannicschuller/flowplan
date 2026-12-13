@@ -42,12 +42,17 @@ test("the app adds a passkey in the system's sign-in sheet", async ({ browser },
   const links: string[] = [];
   await app.exposeBinding("__flowplanAddPasskey", (_source, url: string) => void links.push(url));
   await app.addInitScript(() => {
-    (window as unknown as { FlowplanApp: unknown }).FlowplanApp = Object.freeze({
+    const bridge = Object.freeze({
       platform: "ios",
       version: "1.0.18",
-      addPasskey: (url: string) => (window as unknown as { __flowplanAddPasskey: (url: string) => void }).__flowplanAddPasskey(String(url)),
+      addPasskey: (url: string) => {
+        const w: Window & { __flowplanAddPasskey?: (url: string) => Promise<void> } = window;
+        if (w.__flowplanAddPasskey === undefined) throw new Error("Missing __flowplanAddPasskey");
+        return w.__flowplanAddPasskey(String(url));
+      },
       openInBrowser: () => {},
     });
+    Object.assign(window, { FlowplanApp: bridge });
   });
   const page = await app.newPage();
   // The sheet: Safari without the app's cookies, with an authenticator.
@@ -112,7 +117,7 @@ test("the app adds a passkey in the system's sign-in sheet", async ({ browser },
     // An older app (no addPasskey) keeps the way through the browser.
     const older = await browser.newContext({ baseURL: base, userAgent: IPHONE, storageState: await app.storageState() });
     await older.addInitScript(() => {
-      (window as unknown as { FlowplanApp: unknown }).FlowplanApp = Object.freeze({ platform: "ios", version: "1.0.17", openInBrowser: () => {} });
+      Object.assign(window, { FlowplanApp: Object.freeze({ platform: "ios", version: "1.0.17", openInBrowser: () => {} }) });
     });
     const olderPage = await older.newPage();
     await olderPage.goto("/#settings/account/passkeys");
@@ -140,8 +145,12 @@ test("the desktop app adds a passkey in the default browser", async ({ browser }
   const links: string[] = [];
   await desktop.exposeBinding("__flowplanPasskeyLink", (_source, url: string) => void links.push(url));
   await desktop.addInitScript(() => {
-    const open = (url: string) => (window as unknown as { __flowplanPasskeyLink: (url: string) => Promise<void> }).__flowplanPasskeyLink(String(url)).then(() => true);
-    (window as unknown as { FlowplanDesktop: unknown }).FlowplanDesktop = Object.freeze({ platform: "desktop", version: "1.3.12", passkeys: "window", addPasskeyInBrowser: open });
+    const open = (url: string) => {
+      const w: Window & { __flowplanPasskeyLink?: (url: string) => Promise<void> } = window;
+      if (w.__flowplanPasskeyLink === undefined) throw new Error("Missing __flowplanPasskeyLink");
+      return w.__flowplanPasskeyLink(String(url)).then(() => true);
+    };
+    Object.assign(window, { FlowplanDesktop: Object.freeze({ platform: "desktop", version: "1.3.12", passkeys: "window", addPasskeyInBrowser: open }) });
   });
   const page = await desktop.newPage();
   const browserContext = await browser.newContext({ baseURL: base, userAgent: MAC_SAFARI });

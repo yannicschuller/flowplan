@@ -65,7 +65,7 @@ async function account(name: string, away = 0, admin = false) {
   );
   return { uid, email };
 }
-const refusal = async (fn: () => Promise<unknown>) => {
+const refusal = async <T>(fn: () => Promise<T>) => {
   try {
     await fn();
   } catch (error) {

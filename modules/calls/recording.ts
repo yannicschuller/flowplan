@@ -38,6 +38,7 @@
 //              like members (call_guest_consents – they have no account);
 //              a guest who does not agree cannot join while a recording is
 //              asked for or runs.
+import { errorMessage } from "@/modules/platform/error-message";
 import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, statSync } from "node:fs";
 import { basename, resolve } from "node:path";
 import { z } from "zod";
@@ -59,35 +60,15 @@ import { deliver } from "./hub";
 import { identityOwner, mediaServerApi, parseRoomName, roomName, type MediaEvent } from "./livekit";
 import { mediaServerConfig } from "@/modules/instance/media-config";
 import { routeOfRow, usesMediaServer } from "./route";
-import { consentOutcome, recordingDeleteAt, type RecordingStatus } from "./media-rules";
+import { consentOutcome, recordingDeleteAt } from "./media-rules";
 import { requireModerator, announce, contextOf, participant, registerCallTick, type CallRow } from "./store";
 import { callRow } from "./call-row";
 import { callTranscriber } from "@/modules/shared/call-transcription";
 import { RECORDING_TEXTS, minutesPage } from "./recording-minutes";
 export { RECORDING_TEXTS, minutesPage } from "./recording-minutes";
 
-type RecordingRow = {
-  id: string;
-  call_id: string;
-  workspace_id: string;
-  context_kind: string;
-  context_id: string;
-  title: string;
-  kind: "av" | "audio";
-  transcript: number;
-  status: RecordingStatus;
-  requested_by: string | null;
-  requested_at: number;
-  started_at: number | null;
-  ended_at: number | null;
-  egress_id: string | null;
-  audio_egress_id: string | null;
-  egress_done: string | null;
-  file_id: string | null;
-  page_id: string | null;
-  error: string | null;
-  delete_at: number | null;
-};
+type RecordingRow = typeof callRecordingsTable.$inferSelect;
+type EgressFiles = { main?: string | null; audio?: string | null };
 
 // ---- Where a recording goes ----
 
@@ -105,7 +86,8 @@ export type RecordingTarget = {
   // Deletes the stored file (retention).
   purge(fileId: string): Promise<void>;
 };
-const targets = ((globalThis as { flowplanRecordingTargets?: Map<string, RecordingTarget> }).flowplanRecordingTargets ??= new Map());
+const runtime: typeof globalThis & { flowplanRecordingTargets?: Map<string, RecordingTarget> } = globalThis;
+const targets = (runtime.flowplanRecordingTargets ??= new Map<string, RecordingTarget>());
 // A context kind of its own (a meeting's minutes page, #953) says where
 // its recordings go.
 export function registerRecordingTarget(kind: string, target: RecordingTarget) {
@@ -169,7 +151,11 @@ const pageTarget: RecordingTarget = {
   },
   async purge(fileId) {
     const { purgeFiles } = await import("@/modules/files/file-trash");
-    const [file] = (await orm.select({ id: filesTable.id, page_id: filesTable.page_id }).from(filesTable).where(eq(filesTable.id, fileId)).limit(1)) as { id: string; page_id: string }[];
+    const [file] = await orm
+      .select({ id: filesTable.id, page_id: sql<Page["id"]>`${filesTable.page_id}` })
+      .from(filesTable)
+      .where(eq(filesTable.id, fileId))
+      .limit(1);
     if (file) await purgeFiles([file]);
   },
 };
@@ -201,10 +187,10 @@ registerRecordingTarget("meeting", {
 
 // ---- Asking, agreeing, starting, stopping ----
 
-async function recording(id: string) {
-  return (await orm.select().from(callRecordingsTable).where(eq(callRecordingsTable.id, id)).limit(1))[0] as RecordingRow | undefined;
+async function recording(id: string): Promise<RecordingRow | undefined> {
+  return (await orm.select().from(callRecordingsTable).where(eq(callRecordingsTable.id, id)).limit(1))[0];
 }
-async function activeRecording(callId: string) {
+async function activeRecording(callId: string): Promise<RecordingRow | undefined> {
   return (
     await orm
       .select()
@@ -212,7 +198,7 @@ async function activeRecording(callId: string) {
       .where(and(eq(callRecordingsTable.call_id, callId), inArray(callRecordingsTable.status, ["consent", "recording", "stopping"])))
       .orderBy(desc(callRecordingsTable.requested_at))
       .limit(1)
-  )[0] as RecordingRow | undefined;
+  )[0];
 }
 // The person who asked, as an identity of their own (they may have left the call).
 async function requester(r: RecordingRow): Promise<Identity | null> {
@@ -223,11 +209,12 @@ async function requester(r: RecordingRow): Promise<Identity | null> {
     .where(eq(usersTable.id, r.requested_by))
     .limit(1);
   if (!u || u.disabled) return null;
-  return { id: u.id, name: u.name, email: u.email ?? "", groups: [], isAdmin: false, disabled: 0, created_at: "" } as Identity;
+  return { id: u.id, name: u.name, email: u.email ?? "", groups: [], isAdmin: false, disabled: 0, created_at: "" };
 }
 
+const recordingIdInput = z.uuid();
 export const recordInput = z.object({ kind: z.enum(["av", "audio"]).default("av"), transcript: z.boolean().default(false) });
-export async function requestRecording(user: Identity, callId: string, clientId: string, body: unknown, now = Date.now()) {
+export async function requestRecording(user: Identity, callId: string, clientId: string, body: Parameters<typeof recordInput.parse>[0], now = Date.now()) {
   const b = recordInput.parse(body ?? {});
   const { row } = await requireModerator(user, callId, clientId, RECORDING_TEXTS.moderators);
   if (!mediaServerConfig()?.egress || !mediaServerApi()) throw new HttpError(409, RECORDING_TEXTS.noEgress);
@@ -264,8 +251,8 @@ async function transcriptPossible(workspaceId: string) {
   return !(await moduleOffIn("ai", workspaceId));
 }
 
-export async function answerConsent(user: Identity, callId: string, clientId: string, recordingId: unknown, agree: boolean, now = Date.now()) {
-  const rid = z.uuid().parse(recordingId);
+export async function answerConsent(user: Identity, callId: string, clientId: string, recordingId: Parameters<typeof recordingIdInput.parse>[0], agree: boolean, now = Date.now()) {
+  const rid = recordingIdInput.parse(recordingId);
   const { row } = await participant(user, callId, clientId);
   const r = await recording(rid);
   if (!r || r.call_id !== callId || r.status !== "consent") throw new HttpError(409, RECORDING_TEXTS.gone);
@@ -281,8 +268,8 @@ export async function answerConsent(user: Identity, callId: string, clientId: st
 // A meeting's guest (#953) answers a request from the guest page; the guest
 // link and that they are in this call are checked by
 // modules/calls/guest-call.ts.
-export async function answerGuestConsent(guestId: string, callId: string, recordingId: unknown, agree: boolean, now = Date.now()) {
-  const rid = z.uuid().parse(recordingId);
+export async function answerGuestConsent(guestId: string, callId: string, recordingId: Parameters<typeof recordingIdInput.parse>[0], agree: boolean, now = Date.now()) {
+  const rid = recordingIdInput.parse(recordingId);
   const r = await recording(rid);
   if (!r || r.call_id !== callId || r.status !== "consent") throw new HttpError(409, RECORDING_TEXTS.gone);
   await orm
@@ -358,16 +345,16 @@ async function settleConsent(rid: string, now: number) {
       } catch (error) {
         await orm
           .update(callRecordingsTable)
-          .set({ transcript: 0, error: `transcript audio: ${String((error as Error)?.message || error).slice(0, 300)}` })
+          .set({ transcript: 0, error: `transcript audio: ${(errorMessage(error) || "Unknown error").slice(0, 300)}` })
           .where(eq(callRecordingsTable.id, rid));
       }
     }
     deliver({ callId: r.call_id, payload: { type: "recording", outcome: "started" } });
   } catch (error) {
-    console.error("Starting a recording failed", (error as Error)?.message || error);
+    console.error("Starting a recording failed", errorMessage(error) || "Unknown error");
     await orm
       .update(callRecordingsTable)
-      .set({ status: "failed", ended_at: now, error: String((error as Error)?.message || error).slice(0, 500) })
+      .set({ status: "failed", ended_at: now, error: (errorMessage(error) || "Unknown error").slice(0, 500) })
       .where(eq(callRecordingsTable.id, rid));
     deliver({ callId: r.call_id, payload: { type: "recording", outcome: "failed" } });
   }
@@ -396,7 +383,7 @@ async function stopRunning(callId: string, now: number) {
         await api.stopRecording(egress);
       } catch (error) {
         // Ended already (the room closed): the webhook brings the file.
-        console.warn("Stopping a recording failed", (error as Error)?.message || error);
+        console.warn("Stopping a recording failed", errorMessage(error) || "Unknown error");
       }
 }
 
@@ -450,7 +437,7 @@ export async function onMediaEvent(event: MediaEvent, now = Date.now()) {
     const guest = !member && !owner.device && room.breakout === 0 && (await extraParticipants(room.callId)).some((g) => g.id === event.identity);
     if (!guest && (!member || !device || (Number(member.room) || 0) !== room.breakout)) {
       const api = mediaServerApi();
-      await api?.remove(event.room, event.identity).catch(() => {});
+      await api?.remove(event.room, event.identity).catch(() => console.error("Failed to remove a participant from the media room"));
       return { handled: true, removed: true };
     }
   }
@@ -460,12 +447,13 @@ export async function onMediaEvent(event: MediaEvent, now = Date.now()) {
 // EgressStatus of LiveKit's protocol: 3 complete, 4 failed, 5 aborted, 6 limit reached.
 const EGRESS_DONE = new Set([3, 4, 5, 6]);
 async function onEgress(egress: NonNullable<MediaEvent["egress"]>, ended: boolean, now: number) {
-  const r = (await orm.select().from(callRecordingsTable).where(or(eq(callRecordingsTable.egress_id, egress.id), eq(callRecordingsTable.audio_egress_id, egress.id))).limit(1))[0] as RecordingRow | undefined;
+  const r = (await orm.select().from(callRecordingsTable).where(or(eq(callRecordingsTable.egress_id, egress.id), eq(callRecordingsTable.audio_egress_id, egress.id))).limit(1))[0];
   if (!r) return { handled: false };
   if (!ended && !EGRESS_DONE.has(egress.status)) return { handled: true };
   const which = egress.id === r.audio_egress_id ? "audio" : "main";
   const file = egress.files.map((f) => basename(f)).find((f) => FILE.test(f) && FILE.exec(f)![1] === r.id && (which === "audio") === f.includes("-audio")) ?? null;
-  const done = { ...(JSON.parse(r.egress_done || "{}") as Record<string, string | null>), [which]: egress.status === 3 && file ? file : null };
+  const previous: EgressFiles = JSON.parse(r.egress_done || "{}");
+  const done = { ...previous, [which]: egress.status === 3 && file ? file : null };
   await orm
     .update(callRecordingsTable)
     .set({ egress_done: JSON.stringify(done), ended_at: sql`coalesce(${callRecordingsTable.ended_at}, ${now})` })
@@ -482,7 +470,7 @@ async function onEgress(egress: NonNullable<MediaEvent["egress"]>, ended: boolea
   // The call's notice goes away at once.
   const call = await callRow(r.call_id);
   if (call) await announce(call);
-  void processRecording(r.id).catch((error) => console.error("Processing a recording failed", error));
+  processRecording(r.id).catch((error) => console.error("Processing a recording failed", error));
   return { handled: true, processing: true };
 }
 
@@ -498,7 +486,7 @@ function egressFile(name: string | null | undefined): string | null {
 export async function processRecording(rid: string, now = Date.now()) {
   const r = await recording(rid);
   if (!r || r.status !== "processing") return;
-  const done = JSON.parse(r.egress_done || "{}") as Record<string, string | null>;
+  const done: EgressFiles = JSON.parse(r.egress_done || "{}");
   const mainPath = egressFile(done.main);
   const audioPath = egressFile(done.audio);
   const fail = async (message: string) => {
@@ -528,16 +516,16 @@ export async function processRecording(rid: string, now = Date.now()) {
           if (page.pageId) await orm.update(callRecordingsTable).set({ page_id: page.pageId }).where(eq(callRecordingsTable.id, rid));
         }
       } catch (error) {
-        console.error("Transcript of a recording failed", (error as Error)?.message || error);
+        console.error("Transcript of a recording failed", errorMessage(error) || "Unknown error");
         await orm
           .update(callRecordingsTable)
-          .set({ error: `transcript: ${String((error as Error)?.message || error)}`.slice(0, 500) })
+          .set({ error: `transcript: ${errorMessage(error) || "Unknown error"}`.slice(0, 500) })
           .where(eq(callRecordingsTable.id, rid));
       }
     }
     await orm.update(callRecordingsTable).set({ status: "done" }).where(eq(callRecordingsTable.id, rid));
   } catch (error) {
-    await fail(String((error as Error)?.message || error));
+    await fail(errorMessage(error) || "Unknown error");
   } finally {
     // Out of the shared folder, whatever happened.
     for (const path of [mainPath, audioPath])
@@ -546,7 +534,7 @@ export async function processRecording(rid: string, now = Date.now()) {
           rmSync(path, { force: true });
         } catch (error) {
           // The folder must be Flowplan's (docker/entrypoint.sh gives it over).
-          console.error("A recording stays in LIVEKIT_EGRESS_DIR – Flowplan may not delete there:", (error as Error)?.message || error);
+          console.error("A recording stays in LIVEKIT_EGRESS_DIR – Flowplan may not delete there:", errorMessage(error) || "Unknown error");
         }
   }
 }
@@ -567,7 +555,7 @@ async function transcriptAndSummary(user: Identity, r: RecordingRow, audioPath: 
       summary = await summarize(user, r.workspace_id, r.title, transcript);
     } catch (error) {
       // No AI, not allowed, quota used: the transcript stands alone.
-      console.warn("Summary of a recording skipped", (error as Error)?.message || error);
+      console.warn("Summary of a recording skipped", errorMessage(error) || "Unknown error");
     }
   return { transcript, summary };
 }

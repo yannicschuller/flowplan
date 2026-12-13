@@ -2,8 +2,10 @@
 // but its entries and total (GET /api/time) and the weekly time report
 // ignored it, and anyone who may edit the record started timers or added
 // entries on it.
+import { createdResult } from "./helpers/created-result";
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { rejectionStatus } from "./helpers/rejection";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -14,27 +16,26 @@ const { createWorkspace } = await import("../modules/workspaces/seed");
 const api = await import("../modules/api/api");
 const { recordTime, timeReport } = await import("../modules/timetracking/time-tracking");
 
-async function account(name: string) {
+async function account(name: string): Promise<Identity> {
   const uid = id();
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${name}@example.test`);
-  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" } as Identity;
+  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" };
 }
-type Result = { id: string } & Record<string, unknown>;
 const owner = await account("Olga"),
   editor = await account("Eddi");
 const wid = await createWorkspace(owner.id, "Firma");
 await run("INSERT INTO members VALUES(?,?,?)", wid, editor.id, "editor");
-const act = async (input: Record<string, unknown>, as = owner) => (await api.command(as, input)) as Result;
-const status = async (fn: () => unknown) => {
+const act = async <Input extends { action: string }>(input: Input, as = owner) => await api.command(as, input);
+const status = async <T>(fn: () => Promise<T>) => {
   try {
     await fn();
     return 200;
   } catch (e) {
-    return (e as { status?: number }).status ?? String(e);
+    return rejectionStatus(e) ?? "Missing rejection status";
   }
 };
-const team = (await act({ action: "space.create", workspaceId: wid, name: "Team" })).id;
-const db = (await act({ action: "page.create", workspaceId: wid, spaceId: team, title: "Mandate", kind: "database", databaseKind: "empty" })).id;
+const team = createdResult(await act({ action: "space.create", workspaceId: wid, name: "Team" })).id;
+const db = createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: team, title: "Mandate", kind: "database", databaseKind: "empty" })).id;
 const d = await api.database(db);
 await act({
   action: "database.update",
@@ -48,7 +49,7 @@ await act({
   ],
 });
 const page = (await one<Page>("SELECT * FROM pages WHERE id=?", db))!;
-const rid = (await act({ action: "row.create", pageId: db, cells: { [d.fields[0].id]: "Mandat A" } })).id;
+const rid = createdResult(await act({ action: "row.create", pageId: db, cells: { [d.fields[0].id]: "Mandat A" } })).id;
 const today = new Date().toISOString().slice(0, 10);
 await act({ action: "time.add", pageId: db, rowId: rid, fieldId: "billable", minutes: 420, date: today, note: "Geheimes Gutachten" });
 

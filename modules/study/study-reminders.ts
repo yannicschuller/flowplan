@@ -30,7 +30,7 @@ import { leaderDuty } from "@/modules/platform/cluster/leader";
 import { workersPaused } from "@/modules/instance/instance-read-only";
 import { moduleOff } from "@/modules/feature-modules/instance-modules";
 import { DEFAULT_DAY_START, REMIND_AT, reminderMoment, studyDay, studyZone } from "./study-day";
-import type { Identity, User } from "@/modules/shared/types";
+import type { Identity } from "@/modules/shared/types";
 import { studyPrefsTable } from "./db-schema/study-prefs";
 import { studyDueEverywhere } from "./study-stats";
 
@@ -51,7 +51,8 @@ type ReminderState = {
 };
 // What is to do for one person now (pure): nothing yet, look at what is
 // due and remind, or send the one pause notice. `day`: the study day.
-export function reminderStep(s: ReminderState): { step: "wait" | "check" | "pause" | "paused"; day: string } {
+type ReminderDecision = { step: "wait" | "check" | "pause" | "paused"; day: string };
+export function reminderStep(s: ReminderState): ReminderDecision {
   const day = studyDay(s.now, s.zone, s.dayStart);
   if (!REMIND_AT.test(s.remindAt) || s.remindedDay === day || s.now < reminderMoment(day, s.remindAt, s.zone, s.dayStart)) return { step: "wait", day };
   const active = Math.max(s.lastReview ?? 0, s.updatedAt);
@@ -79,9 +80,9 @@ const asIdentity = async (userId: string): Promise<Identity | null> => {
     .limit(1);
   if (!person) return null;
   // The key columns of group_members are never null.
-  const groups = (await orm.select({ group_id: groupMembersTable.group_id }).from(groupMembersTable).where(eq(groupMembersTable.user_id, userId))).map((g) => g.group_id as string);
+  const groups = (await orm.select({ group_id: groupMembersTable.group_id }).from(groupMembersTable).where(eq(groupMembersTable.user_id, userId))).map((g) => g.group_id);
   // The whole row, as SELECT * gave it (User types a few nullable columns as set).
-  return { ...(person as User), groups, isAdmin: false };
+  return { ...person, disabled: 0, created_at: person.created_at ?? "", groups, isAdmin: false };
 };
 // Whether a notification of this kind reaches the person anywhere.
 async function channels(userId: string) {
@@ -104,7 +105,7 @@ async function send(userId: string, day: string, body: string, pause: boolean) {
     const claimed = await changes(
       orm
         .update(studyPrefsTable)
-        .set({ reminded_day: day, ...(pause ? { reminder_paused_at: Date.now() } : {}) })
+        .set({ reminded_day: day, ...(pause && { reminder_paused_at: Date.now() }) })
         .where(and(eq(studyPrefsTable.user_id, userId), eq(studyPrefsTable.page_id, ""), sql`${studyPrefsTable.reminded_day} IS DISTINCT FROM ${day}`)),
     );
     if (!claimed || (!reach.inbox && !reach.other)) return false;
@@ -192,7 +193,9 @@ export async function processStudyReminders(now = Date.now()) {
   return sent;
 }
 
-const runtime = globalThis as typeof globalThis & { flowplanStudyReminderTimer?: ReturnType<typeof setInterval> };
+declare global {
+  var flowplanStudyReminderTimer: ReturnType<typeof setInterval> | undefined;
+}
 // One round: the reminders sent, null when it did not run – while the
 // instance moves or flashcards are switched off for it (#386).
 export async function studyReminderRound(): Promise<number | null> {
@@ -200,17 +203,14 @@ export async function studyReminderRound(): Promise<number | null> {
   return await processStudyReminders();
 }
 export function startStudyReminderWorker(onSent: () => void) {
-  if (runtime.flowplanStudyReminderTimer) return;
-  const tick = () =>
+  if (globalThis.flowplanStudyReminderTimer) return;
+  const tick = () => {
     leaderDuty("study-reminders", async () => {
       // Cluster mode: the leader only (modules/platform/cluster/leader.ts).
-      try {
-        if (await studyReminderRound()) onSent();
-      } catch (error) {
-        console.error("Study reminders failed", error);
-      }
-    });
-  runtime.flowplanStudyReminderTimer = setInterval(tick, REMINDER_INTERVAL_MS);
-  runtime.flowplanStudyReminderTimer.unref();
-  void tick();
+      if (await studyReminderRound()) onSent();
+    }).catch((error) => console.error("Study reminders failed", error));
+  };
+  globalThis.flowplanStudyReminderTimer = setInterval(tick, REMINDER_INTERVAL_MS);
+  globalThis.flowplanStudyReminderTimer.unref();
+  tick();
 }

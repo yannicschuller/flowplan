@@ -57,7 +57,7 @@ test("reduced motion guard follows the media query and is on without a window", 
 });
 
 test("reduced motion guard reads window.matchMedia, not a global of the same name", () => {
-  const g = globalThis as unknown as { window?: unknown; matchMedia?: unknown };
+  const g = globalThis as { window?: unknown; matchMedia?: unknown };
   const had = { window: g.window, matchMedia: g.matchMedia };
   try {
     // Without a window (Node, the server) motion is off, whatever a global says.

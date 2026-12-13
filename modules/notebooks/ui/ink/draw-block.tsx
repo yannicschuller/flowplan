@@ -19,7 +19,7 @@ function DrawBlockView(props: NodeViewProps) {
     <NodeViewWrapper className="ink-block-node" contentEditable={false} data-ink-block={String(props.node.attrs.id || "")}>
       <Suspense
         fallback={
-          <div className="ink-block ink-block-loading [display:grid] place-items-center text-secondary-text [font-size:var(--text-md)]" style={{ aspectRatio: `${DRAW_BLOCK_WIDTH} / ${height}` }} role="status">
+          <div className="ink-block ink-block-loading display-grid place-items-center text-secondary-text [font-size:var(--text-md)]" style={{ aspectRatio: `${DRAW_BLOCK_WIDTH} / ${height}` }} role="status">
             {t("Zeichnung wird geladen …", "Loading drawing …")}
           </div>
         }

@@ -11,7 +11,8 @@
 // without an account, invited by e-mail – but only while the instance can
 // send e-mail (`allowed`); otherwise the address is offered disabled, with
 // the reason.
-import { useEffect, useId, useRef, useState, type ClipboardEvent } from "react";
+import { useLayoutSync } from "@/modules/ui/ui/effects";
+import { useId, useRef, useState, type ClipboardEvent } from "react";
 import { Check, EnvelopeSimple, X } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { Avatar } from "@/modules/ui/ui/ui";
@@ -98,7 +99,6 @@ export function PeoplePicker({
   const [focused, setFocused] = useState(false);
   const box = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLInputElement>(null);
-  const list = useRef<HTMLUListElement>(null);
   const open = !listOnFocus || focused;
   // By name first, then by the start of the e-mail address.
   const byName = matchPeople(people, query, 200);
@@ -116,10 +116,10 @@ export function PeoplePicker({
   const current = Math.min(active, shown.length - 1);
   const reached = chosen.length >= max;
   const picked = chosen.map((c) => people.find((p) => p.id === c)).filter((p): p is PickerPerson => !!p);
-  useEffect(() => {
+  useLayoutSync(() => {
     // The highlighted option is found by its id: its class list holds only utilities.
     document.getElementById(`${id}-${current}`)?.scrollIntoView?.({ block: "nearest" });
-  }, [current]);
+  }, [id, current]);
   const clear = () => {
     setQuery("");
     setActive(0);
@@ -197,7 +197,7 @@ export function PeoplePicker({
       className="flex min-w-0 flex-col gap-1.5"
       onFocus={() => setFocused(true)}
       onBlur={(e) => {
-        if (!box.current?.contains(e.relatedTarget as Node | null)) setFocused(false);
+        if (!box.current?.contains(e.relatedTarget)) setFocused(false);
       }}
     >
       <label className={hideLabel ? "sr-only" : "m-0 block text-sm font-semibold text-secondary-text"} htmlFor={`${id}-q`}>
@@ -274,12 +274,12 @@ export function PeoplePicker({
       <p id={`${id}-hint`} className={cn("m-0 text-sm text-muted-foreground empty:hidden", reached && "text-foreground")} aria-live="polite">
         {reached ? full : hint}
       </p>
-      <ul ref={list} id={`${id}-list`} className="-mx-1.5 my-0 display-grid max-h-[min(20rem,42dvh)] list-none gap-px overflow-auto overscroll-contain p-0 [&[hidden]]:hidden" role="listbox" aria-multiselectable aria-label={label} hidden={!shown.length}>
+      <div id={`${id}-list`} className="-mx-1.5 my-0 display-grid max-h-[min(20rem,42dvh)] list-none gap-px overflow-auto overscroll-contain p-0 [&[hidden]]:hidden" role="listbox" aria-multiselectable aria-label={label} hidden={!shown.length}>
         {shown.map((option, index) => {
           if (option.kind === "external") {
             const e = option.invitee;
             return (
-              <li
+              <div
                 key={`@${e.email}`}
                 id={`${id}-${index}`}
                 role="option"
@@ -310,7 +310,7 @@ export function PeoplePicker({
                   </span>
                 </span>
                 <span className={CHECK} aria-hidden="true" />
-              </li>
+              </div>
             );
           }
           const p = option.person;
@@ -318,7 +318,7 @@ export function PeoplePicker({
           const blocked = !on && reached && max !== 1;
           const status = presence[p.id]?.status?.emoji;
           return (
-            <li
+            <div
               key={p.id}
               id={`${id}-${index}`}
               role="option"
@@ -351,10 +351,10 @@ export function PeoplePicker({
               <span className={CHECK} aria-hidden="true">
                 {on && <Check size={16} weight="bold" />}
               </span>
-            </li>
+            </div>
           );
         })}
-      </ul>
+      </div>
       {open && !shown.length && <p className="m-0 px-0 pt-3.5 pb-1.5 text-center text-muted-foreground">{emptyText()}</p>}
     </div>
   );

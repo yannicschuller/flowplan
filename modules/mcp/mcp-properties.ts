@@ -55,30 +55,31 @@ export const PROPERTY_TYPE_TEXT =
   "Types: text (formatted text; the title is plain text), number, date, select (one option – also for a status), multiselect (several options or tags), checkbox, url, email, phone, checklist, person, relation (records of a database), rollup (a value computed over a relation), formula, files, id (a ticket number like WEB-12), aliases (other names of the record, one per database), created_at, updated_at, created_by, updated_by (filled automatically).";
 
 // Which setting fits which type.
-const SETTING_TYPES: Record<string, readonly FieldType[]> = {
-  options: ["select", "multiselect"],
-  optionColors: ["select", "multiselect"],
-  renameOptions: ["select", "multiselect"],
-  tagOptions: ["multiselect"],
-  format: ["number", "formula", "date", "created_at", "updated_at"],
-  decimals: ["number", "formula", "rollup"],
-  unit: ["number", "formula"],
-  linkDisplay: ["url", "formula"],
-  noTime: ["date"],
-  timeFormat: ["date", "created_at", "updated_at"],
-  multiple: ["person"],
-  relationDatabaseId: ["relation"],
-  twoWay: ["relation"],
-  inverseName: ["relation"],
-  relationProperty: ["rollup"],
-  rollupProperty: ["rollup"],
-  aggregate: ["rollup"],
-  formula: ["formula"],
-  prefix: ["id"],
-  nextNumber: ["id"],
-  keepNumbers: ["id"],
-  keepOldValues: ["id"],
-};
+type PropertySettings = PropertyChange & { twoWay?: boolean; inverseName?: string };
+const SETTING_TYPES: [keyof PropertySettings, readonly FieldType[]][] = [
+  ["options", ["select", "multiselect"]],
+  ["optionColors", ["select", "multiselect"]],
+  ["renameOptions", ["select", "multiselect"]],
+  ["tagOptions", ["multiselect"]],
+  ["format", ["number", "formula", "date", "created_at", "updated_at"]],
+  ["decimals", ["number", "formula", "rollup"]],
+  ["unit", ["number", "formula"]],
+  ["linkDisplay", ["url", "formula"]],
+  ["noTime", ["date"]],
+  ["timeFormat", ["date", "created_at", "updated_at"]],
+  ["multiple", ["person"]],
+  ["relationDatabaseId", ["relation"]],
+  ["twoWay", ["relation"]],
+  ["inverseName", ["relation"]],
+  ["relationProperty", ["rollup"]],
+  ["rollupProperty", ["rollup"]],
+  ["aggregate", ["rollup"]],
+  ["formula", ["formula"]],
+  ["prefix", ["id"]],
+  ["nextNumber", ["id"]],
+  ["keepNumbers", ["id"]],
+  ["keepOldValues", ["id"]],
+];
 const option = z.string().trim().min(1).max(100);
 export const propertySettings = {
   options: z.array(option).max(1000).optional().describe("select/multiselect: the options in their order (replaces the list)"),
@@ -134,11 +135,12 @@ export const ticketNumberSettings = {
   keepOldValues: z.boolean().optional().describe("With keepNumbers: keep the old values in a new text property \"<name> (old)\" (default true)"),
 };
 const name = z.string().trim().min(1).max(200);
-export const propertySpec = z.object({
+export const propertyFields = {
   name: name.describe("Property name (unique in the database)"),
   type: z.enum(PROPERTY_TYPES),
   ...propertySettings,
-});
+};
+export const propertySpec = z.object(propertyFields);
 export type PropertySpec = z.infer<typeof propertySpec>;
 export type PropertyChange = Partial<PropertySpec> & {
   renameOptions?: { from: string; to: string }[];
@@ -169,9 +171,9 @@ function assertUniqueName(fields: Field[], wanted: string, self?: string) {
 }
 // Settings that do not belong to the type are refused, so a typo in the
 // type does not go by unnoticed.
-function assertSettings(type: FieldType, change: PropertyChange) {
-  for (const [key, types] of Object.entries(SETTING_TYPES))
-    if ((change as Record<string, unknown>)[key] !== undefined && !types.includes(type))
+function assertSettings(type: FieldType, change: PropertySettings) {
+  for (const [key, types] of SETTING_TYPES)
+    if (change[key] !== undefined && !types.includes(type))
       throw new HttpError(400, `Die Einstellung „${key}“ passt nicht zum Typ „${type}“.`);
   if (change.format !== undefined) {
     const formats = ["date", "created_at", "updated_at"].includes(type) ? dateFormats : type === "formula" ? formulaFormats : numberFormats;
@@ -264,7 +266,7 @@ async function save(
   page: Page,
   db: Awaited<ReturnType<typeof current>>,
   fields: Field[],
-  extra: { optionRenames?: OptionRename[]; relation?: Record<string, unknown>; ticketTakeover?: { fieldId: string; copyName?: string } } = {},
+  extra: { optionRenames?: OptionRename[]; relation?: { fieldId: string; enabled: boolean; name: string; targetVersion: number }; ticketTakeover?: { fieldId: string; copyName?: string } } = {},
   withinTransaction = false,
 ) {
   await registeredCommandRunner()(
@@ -371,10 +373,10 @@ export async function updateProperty(user: Identity, page: Page, key: string, ch
   const ticketTakeover = change.keepNumbers
     ? {
         fieldId: old.id,
-        ...(change.keepOldValues === false ? {} : { copyName: `${field.name.slice(0, 190)} ${(await userLocale(user.id)) === "de" ? "(alt)" : "(old)"}` }),
+        ...(change.keepOldValues !== false && { copyName: `${field.name.slice(0, 190)} ${(await userLocale(user.id)) === "de" ? "(alt)" : "(old)"}` }),
       }
     : undefined;
-  await save(user, page, db, fields, { ...(renames.length ? { optionRenames: renames } : {}), ...(ticketTakeover ? { ticketTakeover } : {}) });
+  await save(user, page, db, fields, { ...(!!renames.length && { optionRenames: renames }), ...(!!ticketTakeover && { ticketTakeover }) });
   if (change.nextNumber !== undefined) await registeredCommandRunner()(user, { action: "ticket.next", pageId: page.id, next: change.nextNumber });
   return field.id;
 }

@@ -15,6 +15,8 @@
 // https://embed.diagrams.net. Shared by server and browser, without
 // dependencies (the proxy reads it for frame-src).
 
+import type { z } from "zod";
+import { isOneOf } from "@/modules/shared/is-one-of";
 import type { DrawioConfig } from "@/modules/shared/drawio-types";
 export type { DrawioConfig } from "@/modules/shared/drawio-types";
 export const DEFAULT_DRAWIO_URL = "https://embed.diagrams.net";
@@ -47,7 +49,7 @@ export type DrawioUi = (typeof DRAWIO_UIS)[number];
 // bundled: the version of the shipped copy (modules/drawio/drawio-bundle.ts), null
 // when this server has none.
 export function drawioConfig(
-  raw: string | undefined = typeof process !== "undefined" ? process.env.DRAWIO_URL : undefined,
+  raw: string | undefined = globalThis.process?.env.DRAWIO_URL,
   bundled: string | null = null,
 ): DrawioConfig | null {
   const set = (raw ?? "").trim();
@@ -97,7 +99,7 @@ export const BUNDLED_DRAWIO_PARAMS = { stealth: "1", lockdown: "1", pwa: "0" } a
 // loading, one "Save & exit" button, the chosen interface and theme and
 // Flowplan's language.
 export function drawioEditorUrl(config: DrawioConfig, options: { ui?: string; dark?: boolean; lang?: string } = {}) {
-  const ui = DRAWIO_UIS.includes(options.ui as DrawioUi) ? (options.ui as DrawioUi) : "kennedy";
+  const ui = isOneOf(DRAWIO_UIS, options.ui) ? options.ui : "kennedy";
   const params = new URLSearchParams({
     embed: "1",
     proto: "json",
@@ -108,7 +110,7 @@ export function drawioEditorUrl(config: DrawioConfig, options: { ui?: string; da
     noSaveBtn: "1",
     noExitBtn: "0",
     libraries: "1",
-    ...(config.bundled ? BUNDLED_DRAWIO_PARAMS : {}),
+    ...(!!config.bundled && BUNDLED_DRAWIO_PARAMS),
   });
   if (options.lang && /^[a-z]{2}(-[a-z]{2})?$/i.test(options.lang)) params.set("lang", options.lang.toLowerCase());
   return `${config.url}?${params}`;
@@ -127,14 +129,14 @@ export type DrawioMessage =
   | { event: "exit"; modified: boolean };
 export function parseDrawioMessage(data: unknown): DrawioMessage | null {
   if (typeof data !== "string" || data.length > 2 * (MAX_DRAWIO_XML + MAX_DRAWIO_SVG) + 10_000) return null;
-  let message: Record<string, unknown>;
+  let message: { event?: z.JSONType; xml?: z.JSONType; data?: z.JSONType; exit?: z.JSONType; modified?: z.JSONType };
   try {
     message = JSON.parse(data);
   } catch {
     return null;
   }
   if (!message || typeof message !== "object") return null;
-  const text = (value: unknown) => (typeof value === "string" ? value : "");
+  const text = (value: z.JSONType | undefined) => (typeof value === "string" ? value : "");
   switch (message.event) {
     case "init":
     case "load":

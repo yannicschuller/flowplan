@@ -13,7 +13,7 @@ import { databaseSettings } from "@/modules/databases/database-settings-store";
 import { applyTemplate, auditApply, fillNewRecord } from "@/modules/databases/record-template-apply";
 import { recordStatusChange } from "./status-log";
 import { hasPlaceholders, renderValue } from "./placeholders";
-import { databaseFields } from "./nodes/data";
+import { databaseFields, isWorkflowText } from "./nodes/data";
 import { withDefaults } from "@/modules/database-model/field-defaults";
 import { replaceRowDocument } from "@/modules/document-model/row-document";
 import type { ApplyMode } from "@/modules/database-model/record-placeholders";
@@ -21,18 +21,19 @@ import type { RowTemplate } from "@/modules/document-model/row-documents-types";
 import type { Field, Identity, Page, Row } from "@/modules/shared/types";
 import type { NodeRun } from "./nodes/types";
 
-type Cells = Record<string, unknown>;
-
 // The scheduled rules' record (processScheduledAutomations, unchanged):
 // template + fixed values + relative dates, as the rule's creator.
 export async function legacyCreate(ctx: NodeRun): Promise<{ port: string; output: unknown }> {
-  const c = ctx.config as { database: string; values: Record<string, unknown>; template?: string };
+  const c = ctx.config;
+  const templateId = c.template || "";
+  if (!isWorkflowText(c.database) || !isWorkflowText(templateId)) throw new TypeError("Invalid scheduled record reference");
   const who = ctx.runner!;
   // raw: whole-row reads (Page, RowTemplate), as other modules read them
   const page = (await one<Page>("SELECT * FROM pages WHERE id=?", c.database))!;
-  const template = c.template ? await one<RowTemplate>("SELECT * FROM row_templates WHERE id=? AND page_id=?", c.template, c.database) : undefined;
-  const cells: Cells = { ...(template ? JSON.parse(template.cells) : {}) };
-  for (const [fieldId, raw] of Object.entries(c.values || {})) cells[fieldId] = typeof raw === "string" && hasPlaceholders(raw) ? renderValue(raw, ctx.scope) : raw;
+  const template = templateId ? await one<RowTemplate>("SELECT * FROM row_templates WHERE id=? AND page_id=?", templateId, c.database) : undefined;
+  const cells: Row["cells"] = { ...(!!template && JSON.parse(template.cells)) };
+  const entries: [string, Row["cells"][string]][] = Object.entries(c.values || {});
+  for (const [fieldId, raw] of entries) cells[fieldId] = isWorkflowText(raw) && hasPlaceholders(raw) ? renderValue(raw, ctx.scope) : raw;
   const rid = id();
   await orm.insert(rowsTable).values({
     id: rid,
@@ -60,7 +61,7 @@ export async function applyTemplateOnce(page: Page, rowId: string, key: string, 
   if (!template) return;
   const fresh = await changes(orm.insert(automationRunsTable).values({ automation_id: key, row_id: rowId, key: `template:${templateId}`, at: Date.now() }).onConflictDoNothing());
   if (!fresh) return;
-  const raw = await one<Row & { cells: string }>("SELECT * FROM rows WHERE id=? AND page_id=?", rowId, page.id);
+  const raw = await one<Omit<Row, "cells"> & { cells: string }>("SELECT * FROM rows WHERE id=? AND page_id=?", rowId, page.id);
   if (!raw) return;
   const row: Row = { ...raw, cells: JSON.parse(raw.cells) };
   const applied = await applyTemplate({ page, row, template, actor, mode });

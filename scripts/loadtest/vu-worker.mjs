@@ -69,9 +69,9 @@ async function request(name, path, { method = "GET", body, cookie, token, json =
       method,
       headers: {
         origin,
-        ...(cookie ? { cookie } : {}),
-        ...(token ? { authorization: `Bearer ${token}` } : {}),
-        ...(body !== undefined ? { "content-type": "application/json" } : {}),
+        ...(!!cookie && { cookie }),
+        ...(!!token && { authorization: `Bearer ${token}` }),
+        ...(body !== undefined && { "content-type": "application/json" }),
         ...headers,
       },
       body: body !== undefined ? JSON.stringify(body) : undefined,
@@ -88,7 +88,7 @@ async function request(name, path, { method = "GET", body, cookie, token, json =
       return { ok: false, status: response.status, data };
     }
     record(name, ms);
-    return { ok: true, status: response.status, data, ...(etag ? { etag: response.headers.get("etag") } : {}) };
+    return { ok: true, status: response.status, data, ...(etag && { etag: response.headers.get("etag") }) };
   } catch (e) {
     const ms = performance.now() - start;
     record(name, ms, e?.name === "TimeoutError" || e?.name === "AbortError" ? "timeout" : "network");
@@ -246,7 +246,7 @@ async function liveChannel(vu, state) {
         }
       }
       if (vu.alive) record("sse.connect", 0, "closed");
-    } catch (e) {
+    } catch {
       if (!vu.alive) return;
       record("sse.connect", 0, "network");
       await sleep(1000);

@@ -52,11 +52,11 @@ test("connector tool: the hover shows the start create() would make, with the sh
 });
 
 test("the hinted start point: the middle when floating, the side midpoint when fixed", () => {
-  const shape: WhiteboardItem = { id: "s", type: "shape", shape: "rectangle", x: 100, y: 100, w: 160, h: 80, z: 1 };
-  const items = new Map([[shape.id, shape]]);
+  const connectorSource: WhiteboardItem = { id: "s", type: "shape", shape: "rectangle", x: 100, y: 100, w: 160, h: 80, z: 1 };
+  const items = new Map([[connectorSource.id, connectorSource]]);
   const start = (p: { x: number; y: number }): ConnectorEnd => {
-    const anchor = dropAnchor(shape, p, 8);
-    return { id: shape.id, ...p, ...(anchor ? { anchor } : {}) };
+    const anchor = dropAnchor(connectorSource, p, 8);
+    return { id: connectorSource.id, ...p, ...(!!anchor && { anchor }) };
   };
   assert.deepEqual(connectorPoint(start({ x: 180, y: 140 }), items), { x: 180, y: 140 });
   assert.deepEqual(connectorPoint(start({ x: 256, y: 138 }), items), { x: 260, y: 140 });

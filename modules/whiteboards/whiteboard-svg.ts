@@ -50,7 +50,7 @@ const cellHtml = (value: string) =>
   cellParts(value)
     .map((part) => (part.href ? `<a href="${attr(part.href)}">${text(part.text)}</a>` : text(part.text)))
     .join("");
-const num = (value: unknown, fallback = 0) => (typeof value === "number" && Number.isFinite(value) ? value : fallback);
+const num = (value: number | undefined, fallback = 0) => (value !== undefined && Number.isFinite(value) ? value : fallback);
 
 const STYLE =
   ".wb-text{width:100%;height:100%;display:flex;flex-direction:column;overflow:hidden;white-space:pre-wrap;word-break:break-word;line-height:1.3;font-family:system-ui,-apple-system,'Segoe UI',sans-serif;box-sizing:border-box}" +
@@ -117,7 +117,7 @@ function estimateTag(item: WhiteboardItem) {
     w = 14 + value.length * 9;
   return `<g transform="translate(${item.w - w - 6} 6)"><rect width="${w}" height="22" rx="11" fill="#1f2937"/><text x="${w / 2}" y="15.5" text-anchor="middle" font-family="system-ui,sans-serif" font-size="13" font-weight="600" fill="#ffffff">${text(value)}</text></g>`;
 }
-function shape(item: WhiteboardItem, items: Map<string, WhiteboardItem>, ctx: WhiteboardSvgContext): string {
+function renderItem(item: WhiteboardItem, items: Map<string, WhiteboardItem>, ctx: WhiteboardSvgContext): string {
   if (item.type === "rack" && !item.covered) return `<g transform="translate(${item.x} ${item.y})">${rackSvg(item, rackContext(items), ctx.label)}</g>`;
   if (item.type === "device" && !item.covered) return `<g transform="translate(${item.x} ${item.y})">${deviceSvg(item, items, rackContext(items), ctx.label)}</g>`;
   const transform = `translate(${item.x} ${item.y})${item.rotation ? ` rotate(${num(item.rotation)} ${item.w / 2} ${item.h / 2})` : ""}`;
@@ -328,7 +328,7 @@ export function whiteboardSvg(raw: WhiteboardItem[], ctx: WhiteboardSvgContext, 
     `<pattern id="wb-cover-hatch" width="10" height="10" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="10" height="10" fill="#3b3fd8"/><rect width="4" height="10" fill="#4a4ee6"/></pattern>${RACK_DEFS}</defs>\n` +
     // A white sheet, so the drawing stays readable in dark viewers.
     `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="#ffffff"/>\n` +
-    [...frames, ...others].map((item) => shape(item, map, ctx)).filter(Boolean).join("\n") +
+    [...frames, ...others].map((item) => renderItem(item, map, ctx)).filter(Boolean).join("\n") +
     "\n</svg>\n"
   );
 }

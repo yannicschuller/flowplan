@@ -2,31 +2,33 @@
 // behind the cursor; Tab writes it, Escape or typing on dismisses it.
 // Nothing is calculated without the "=", and nothing is written without Tab.
 import { Extension } from "@tiptap/core";
+import { z } from "zod";
 import { Plugin, PluginKey, type EditorState } from "@tiptap/pm/state";
 import { Decoration, DecorationSet, type EditorView } from "@tiptap/pm/view";
 import type { Locale } from "@/modules/i18n/i18n";
 
 // `latex`: the result as a formula, when the calculation used formulas.
-type Hint = { pos: number; text: string; latex?: string } | null;
+const hintData = z.object({ pos: z.int().nonnegative(), text: z.string(), latex: z.string().optional() }).nullable();
 // A hint dismissed with Escape stays away for that "=": `pos` is the cursor
 // there, `line` the text before it. Changes that leave both as they were –
 // a block id given a moment later (modules/document-model/block-ids-plugin.ts), someone
 // editing another paragraph – do not bring it back.
-type Dismissed = { pos: number; line: string } | null;
-type CalcState = { hint: Hint; dismissed: Dismissed };
-type Meta = { hint: Hint } | { dismiss: Dismissed };
+const dismissal = z.object({ pos: z.int().nonnegative(), line: z.string() }).nullable();
+type CalcState = { hint: z.infer<typeof hintData>; dismissed: z.infer<typeof dismissal> };
+const hintChange = z.union([z.object({ dismiss: dismissal }), z.object({ hint: hintData })]);
+type Meta = z.infer<typeof hintChange>;
 const key = new PluginKey<CalcState>("calcHint");
 // A failed load (offline, new deployment) is logged and tried again at the
 // next "=".
 function lazily<T>(name: string, load: () => Promise<T>) {
-  let loading: Promise<T> | null = null;
+  let loading: Promise<T | null> | null = null;
   return {
     started: () => loading !== null,
     get: () =>
-      (loading ??= load().catch((error: unknown) => {
+      (loading ??= load().catch((error) => {
         loading = null;
-        console.warn(`Calculation hint: the ${name} did not load: ${(error as Error).message}`);
-        throw error;
+        console.warn(`Calculation hint: the ${name} did not load: ${error instanceof Error ? error.message : String(error)}`);
+        return null;
       })),
   };
 }
@@ -74,24 +76,20 @@ function startsCalculation(state: EditorState) {
   const $pos = state.selection.$from;
   if (!$pos.parent.isTextblock || $pos.parent.type.spec.code) return false;
   const text = $pos.parent.textBetween(Math.max(0, $pos.parentOffset - 40), $pos.parentOffset, undefined, "\ufffc");
-  return /\d\s*[-+−*/×·÷:^]/.test(text) || lineWithFormulas(state).formulas.length > 0;
+  return /\d\s*[-+−*/×·÷:^]/.test(text) || lineWithFormulas(state).some((part) => "latex" in part);
 }
 // The line up to the cursor with formulas in it ("12/23" as a fraction)
-// kept apart, so they can be calculated with: text plus the LaTeX of each
-// formula at its place (\u0000 index \u0000).
+// kept apart, so they can be calculated with.
 function lineWithFormulas(state: EditorState) {
   const $pos = state.selection.$from;
-  let text = "";
-  const formulas: string[] = [];
+  const parts: ({ text: string } | { latex: string })[] = [];
   $pos.parent.forEach((child, offset) => {
     if (offset >= $pos.parentOffset) return;
-    if (child.isText) text += (child.text || "").slice(0, $pos.parentOffset - offset);
-    else if (child.type.name === "mathInline") {
-      text += `\u0000${formulas.length}\u0000`;
-      formulas.push(child.attrs.expression || "");
-    } else text += "\ufffc";
+    if (child.isText) parts.push({ text: (child.text || "").slice(0, $pos.parentOffset - offset) });
+    else if (child.type.name === "mathInline") parts.push({ latex: child.attrs.expression || "" });
+    else parts.push({ text: "\ufffc" });
   });
-  return { text, formulas };
+  return parts;
 }
 
 export const CalcHint = Extension.create<{ locale: Locale }>({
@@ -110,7 +108,8 @@ export const CalcHint = Extension.create<{ locale: Locale }>({
         state: {
           init: () => ({ hint: null, dismissed: null }),
           apply(tr, value, _old, state) {
-            const meta = tr.getMeta(key) as Meta | undefined;
+            const change = tr.getMeta(key);
+            const meta = change === undefined ? undefined : hintChange.parse(change);
             // Where it was dismissed, while the line there stays the same.
             let dismissed = value.dismissed;
             if (dismissed && tr.docChanged) {
@@ -192,7 +191,7 @@ export const CalcHint = Extension.create<{ locale: Locale }>({
               // document, so the hint at the "=" is still quick.
               if (!line) {
                 // A failure is logged by lazily().
-                if (!solver.started() && view.state.selection.empty && startsCalculation(view.state)) void solver.get().catch(() => {});
+                if (!solver.started() && view.state.selection.empty && startsCalculation(view.state)) solver.get().catch(console.error);
                 return;
               }
               const written = lineWithFormulas(view.state);
@@ -203,18 +202,20 @@ export const CalcHint = Extension.create<{ locale: Locale }>({
               const show = (value: string, latex?: string) =>
                 view.dispatch(view.state.tr.setMeta(key, { hint: { pos, text: (line.endsWith(" ") ? "" : " ") + value, latex } } satisfies Meta));
               // A question about a function first; else a calculation.
-              const asks = !written.formulas.length && FUNCTION_QUESTION.test(line);
+              const usedFormula = written.some((part) => "latex" in part);
+              const asks = !usedFormula && FUNCTION_QUESTION.test(line);
               const before = asks ? definitionsBefore(view.state) : [];
-              const answer = asks ? analysis.get().then(({ analysisHint }) => analysisHint(line, before, locale)) : Promise.resolve(null);
+              const answer = asks ? analysis.get().then((module) => module?.analysisHint(line, before, locale)) : Promise.resolve(null);
               // A failed load is logged by lazily(): no hint then.
-              const calculate = () => solver.get().then(({ mathActions, trailingExpression, latexToExpression }) => {
-                if (!current()) return;
+              const calculate = () => solver.get().then((module) => {
+                if (!module || !current()) return;
+                const { mathActions, trailingExpression, latexToExpression } = module;
                 // Formulas count as bracketed terms: \frac{12}{23} → ((12)/(23)).
-                const usedFormula = written.formulas.length > 0;
-                const readable = written.text.replace(/\u0000(\d+)\u0000/g, (_, i: string) => {
-                  const converted = latexToExpression(written.formulas[Number(i)]);
+                const readable = written.map((part) => {
+                  if ("text" in part) return part.text;
+                  const converted = latexToExpression(part.latex);
                   return converted ? `(${converted})` : "\ufffc";
-                });
+                }).join("");
                 const expression = trailingExpression(readable);
                 const action = expression
                   ? mathActions(expression, locale).find(
@@ -226,15 +227,18 @@ export const CalcHint = Extension.create<{ locale: Locale }>({
                   action.text.replace(/^[=≈]\s*/, ""),
                   usedFormula && action.kind !== "decimal" ? action.latex.replace(/^(=|\\approx)\s*/, "") : undefined,
                 );
-              }, () => {});
-              void answer.catch(() => null).then((found) => {
+              });
+              answer.catch((error) => {
+                console.warn("Calculation hint: function analysis failed", error);
+                return null;
+              }).then((found) => {
                 if (!current()) return;
                 if (found) {
                   show(found.text);
                   return;
                 }
                 return calculate();
-              });
+              }).catch(console.error);
             },
           };
         },

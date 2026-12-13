@@ -50,7 +50,7 @@ const kindOf = (mime: string): MediaItem["kind"] =>
           : mime.startsWith("model/")
             ? "model"
             : "other";
-const kindSql: Record<Exclude<MediaKind, "all">, string> = {
+const kindSql = {
   image: "f.mime LIKE 'image/%'",
   video: "f.mime LIKE 'video/%'",
   audio: "f.mime LIKE 'audio/%'",
@@ -58,7 +58,7 @@ const kindSql: Record<Exclude<MediaKind, "all">, string> = {
   model: "f.mime LIKE 'model/%'",
   other:
     "f.mime NOT LIKE 'image/%' AND f.mime NOT LIKE 'video/%' AND f.mime NOT LIKE 'audio/%' AND f.mime<>'application/pdf' AND f.mime NOT LIKE 'model/%'",
-};
+} satisfies Record<Exclude<MediaKind, "all">, string>;
 
 // May this person delete files of the page (move them to the trash, restore
 // or delete them for good)? The same right as editing the page, for full
@@ -138,7 +138,7 @@ export async function mediaEntries(
   const entries: Entry[] = [];
   for (const row of visible) {
     const { file_id, file_name, mime, size, file_created, encrypted, sha256, ...page } = row;
-    if (!deletable.has(page.id)) deletable.set(page.id, await deleteBlockedFor(user, page as Page));
+    if (!deletable.has(page.id)) deletable.set(page.id, await deleteBlockedFor(user, page));
     const blocked = deletable.get(page.id);
     entries.push({
       id: file_id,
@@ -152,8 +152,8 @@ export async function mediaEntries(
       kind: kindOf(mime || ""),
       unused: !encrypted && !used.has(file_id.toLowerCase()),
       canDelete: !blocked,
-      ...(blocked ? { deleteBlocked: blocked } : {}),
-      page: page as Page,
+      ...(!!blocked && { deleteBlocked: blocked }),
+      page,
       sha256: sha256 || null,
       encrypted: !!encrypted,
     });

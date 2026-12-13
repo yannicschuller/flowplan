@@ -9,11 +9,13 @@
 // row was missed and every record came in empty).
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { z } from "zod";
 import { mkdtempSync, readdirSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { ZipFile } from "yazl";
 import type { Field, Identity } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 
 const dir = mkdtempSync(join(tmpdir(), "flowplan-sheet-database-import-"));
 process.env.FLOWPLAN_DATA_DIR = dir;
@@ -40,15 +42,15 @@ const wid = await createWorkspace(owner.id, "Tabellen");
 await run("INSERT INTO members VALUES(?,?,?)", wid, editor.id, "editor");
 await run("INSERT INTO members VALUES(?,?,?)", wid, viewer.id, "viewer");
 const team = (await bootstrap(owner, wid)).spaces[0].id;
-const other = ((await command(owner, { action: "space.create", workspaceId: wid, name: "Andere" })) as { id: string }).id;
+const other = createdResult(await command(owner, { action: "space.create", workspaceId: wid, name: "Andere" })).id;
 const secret = id();
 await run("INSERT INTO spaces(id,workspace_id,name,owner_id,encrypted) VALUES(?,?,?,?,1)", secret, wid, "Geheim", owner.id);
-const create = async (title: string, kind = "document", extra: Record<string, unknown> = {}) =>
-  ((await command(owner, { action: "page.create", workspaceId: wid, spaceId: team, title, kind, ...extra })) as { id: string }).id;
+const create = async (title: string, kind = "document", extra: { databaseKind?: string } = {}) =>
+  createdResult(await command(owner, { action: "page.create", workspaceId: wid, spaceId: team, title, kind, ...extra })).id;
 const refused = async (promise: Promise<unknown>, status: number) =>
-  await assert.rejects(promise, (e: unknown) => e instanceof HttpError && e.status === status);
-const fieldsOf = async (page: string) => JSON.parse((await one<{ fields: string }>("SELECT fields FROM databases WHERE page_id=?", page))!.fields) as Field[];
-const cellsOf = async (page: string) => (await all<{ cells: string }>("SELECT cells FROM rows WHERE page_id=? ORDER BY position", page)).map((r) => JSON.parse(r.cells) as Record<string, unknown>);
+  await assert.rejects(promise, (e: Error) => e instanceof HttpError && e.status === status);
+const fieldsOf = async (page: string): Promise<Field[]> => JSON.parse((await one<{ fields: string }>("SELECT fields FROM databases WHERE page_id=?", page))!.fields);
+const cellsOf = async (page: string) => (await all<{ cells: string }>("SELECT cells FROM rows WHERE page_id=? ORDER BY position", page)).map((r): Record<string, z.JSONType> => JSON.parse(r.cells));
 const ctx = { untitled: "Untitled", unavailable: "Not available" };
 
 /* ---------- An XLSX from minimal XML ---------- */
@@ -70,7 +72,10 @@ async function xlsx(sheets: { name: string; rows: string }[]) {
   sheets.forEach((s, i) => add(`xl/worksheets/sheet${i + 1}.xml`, `<worksheet ${NS}><sheetData>${s.rows}</sheetData></worksheet>`));
   z.end();
   const chunks: Buffer[] = [];
-  for await (const chunk of z.outputStream) chunks.push(chunk as Buffer);
+  for await (const chunk of z.outputStream) {
+    if (!Buffer.isBuffer(chunk)) throw new Error("Expected XLSX bytes");
+    chunks.push(chunk);
+  }
   return Buffer.concat(chunks);
 }
 const str = (ref: string, text: string) => `<c r="${ref}" t="inlineStr"><is><t>${text}</t></is></c>`;
@@ -196,7 +201,7 @@ test("rows.import with new properties: made in the same call with their types, t
   // A viewer may neither import nor add properties; nothing changes.
   await refused(command(viewer, { action: "rows.import", pageId: db, rows, newFields }), 403);
   await refused(command(stranger, { action: "rows.import", pageId: db, rows, newFields }), 403);
-  await refused(command({ ...editor, apiScope: "read" } as Identity, { action: "rows.import", pageId: db, rows, newFields }), 403);
+  await refused(command({ ...editor, apiScope: "read" }, { action: "rows.import", pageId: db, rows, newFields }), 403);
   assert.equal((await fieldsOf(db)).length, 1);
   // Only the types an import can fill, new ids and names.
   await assert.rejects(command(owner, { action: "rows.import", pageId: db, rows: [], newFields: [{ id: id(), name: "Formel", type: "formula" }] }));
@@ -208,7 +213,7 @@ test("rows.import with new properties: made in the same call with their types, t
   assert.equal((await fieldsOf(db)).length, 1);
 
   // An editor of the workspace may.
-  const done = (await command(editor, { action: "rows.import", pageId: db, rows, newFields, timeZone: "Europe/Berlin" })) as { imported: number; newFields: string[] };
+  const done = z.object({ imported: z.number(), newFields: z.unknown() }).parse(await command(editor, { action: "rows.import", pageId: db, rows, newFields, timeZone: "Europe/Berlin" }));
   assert.equal(done.imported, 2);
   assert.deepEqual(done.newFields, [n1, n2, n3]);
   assert.deepEqual((await fieldsOf(db)).map((f) => [f.name, f.type]), [["Name", "text"], ["Betrag", "number"], ["Bezahlt am", "date"], ["Erledigt", "checkbox"]]);
@@ -239,12 +244,8 @@ test("a spreadsheet from Neue Seite: a new database in the chosen place, typed l
   assert.equal(Number((await one<{ n: number }>("SELECT COUNT(*) n FROM pages"))!.n), pagesBefore);
 
   // The sheet chosen: below the page, named after the file and the sheet.
-  const made = (await uploadedSheetToDatabase(owner, upload("Haushalt 2026.xlsx", BOOK), { spaceId: team, parentId: folder, sheet: "0" })) as {
-    id: string;
-    title: string;
-    rows: number;
-    parentId: string | null;
-  };
+  const made = await uploadedSheetToDatabase(owner, upload("Haushalt 2026.xlsx", BOOK), { spaceId: team, parentId: folder, sheet: "0" });
+  if (!("id" in made)) throw new Error("Expected the selected sheet to create a database");
   assert.equal(made.title, "Haushalt 2026 – Ausgaben");
   assert.equal(made.rows, 2);
   assert.equal(made.parentId, folder);
@@ -264,19 +265,22 @@ test("a spreadsheet from Neue Seite: a new database in the chosen place, typed l
 
   // A CSV at the top of another space; one sheet asks nothing.
   const csv = Buffer.from("Stadt;Einwohner\nKöln;1084831\nBonn;336465\n");
-  const cities = (await uploadedSheetToDatabase(editor, upload("Städte.csv", csv), { spaceId: other, parentId: null, sheet: null })) as { id: string; title: string };
+  const cities = await uploadedSheetToDatabase(editor, upload("Städte.csv", csv), { spaceId: other, parentId: null, sheet: null });
+  if (!("id" in cities)) throw new Error("Expected a database for the CSV");
   assert.equal(cities.title, "Städte");
   assert.deepEqual(await one("SELECT parent_id,space_id FROM pages WHERE id=?", cities.id), { parent_id: null, space_id: other });
   assert.deepEqual((await fieldsOf(cities.id)).map((f) => [f.name, f.type]), [["Stadt", "text"], ["Einwohner", "number"]]);
   // One sheet of a workbook: made at once, without the sheet in its title.
   const single = await xlsx([{ name: "Tabelle1", rows: row(1, str("A1", "Name")) + row(2, str("A2", "Eins")) }]);
-  assert.equal(((await uploadedSheetToDatabase(owner, upload("liste.xlsx", single), { spaceId: team, parentId: "", sheet: null })) as { title: string }).title, "liste");
+  const list = await uploadedSheetToDatabase(owner, upload("liste.xlsx", single), { spaceId: team, parentId: "", sheet: null });
+  if (!("title" in list)) throw new Error("Expected a database for the single sheet");
+  assert.equal(list.title, "liste");
 
   // Who and where: the rights to create a page there, a plaintext space,
   // a parent in that space, no API token; a spreadsheet within the limits.
   await refused(uploadedSheetToDatabase(viewer, upload("x.csv", csv), { spaceId: team, parentId: null, sheet: null }), 403);
   await refused(uploadedSheetToDatabase(stranger, upload("x.csv", csv), { spaceId: team, parentId: null, sheet: null }), 403);
-  await refused(uploadedSheetToDatabase({ ...owner, apiScope: "write" } as Identity, upload("x.csv", csv), { spaceId: team, parentId: null, sheet: null }), 403);
+  await refused(uploadedSheetToDatabase({ ...owner, apiScope: "write" }, upload("x.csv", csv), { spaceId: team, parentId: null, sheet: null }), 403);
   await refused(uploadedSheetToDatabase(owner, upload("x.csv", csv), { spaceId: secret, parentId: null, sheet: null }), 409);
   await refused(uploadedSheetToDatabase(owner, upload("x.csv", csv), { spaceId: other, parentId: folder, sheet: null }), 400);
   await refused(uploadedSheetToDatabase(owner, upload("x.pdf", csv), { spaceId: team, parentId: null, sheet: null }), 415);

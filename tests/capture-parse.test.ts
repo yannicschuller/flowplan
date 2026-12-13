@@ -92,7 +92,7 @@ test("tags, people and priority", () => {
 });
 
 const properties: CaptureProperty[] = [
-  { id: "title", name: "Name", type: "text" } as CaptureProperty,
+  { id: "title", name: "Name", type: "text" },
   { id: "due", name: "Fällig", type: "date" },
   { id: "tags", name: "Tags", type: "multiselect", options: ["Kunde", "Intern", "Q4 Plan"] },
   { id: "who", name: "Zuständig", type: "person" },
@@ -291,7 +291,7 @@ test("no start time: the duration stays text; a bare 2h as before", () => {
 
 test("the end goes into the start's end property; without one it stays text", () => {
   const calendar: CaptureProperty[] = [
-    { id: "title", name: "Name", type: "text" } as CaptureProperty,
+    { id: "title", name: "Name", type: "text" },
     { id: "start", name: "Start", type: "date", due: true, end: "stop" },
     { id: "stop", name: "Stop", type: "date", due: false },
     { id: "other", name: "Ende", type: "date", due: false },

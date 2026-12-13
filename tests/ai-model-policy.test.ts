@@ -34,7 +34,7 @@ const { aiSummaryResponse } = await import("../modules/ai/summarize");
 const { forgetAiPerson } = await import("../modules/platform/metrics");
 const { startOllamaMock } = await import("./helpers/ai-mock");
 import type { Identity } from "../modules/shared/types";
-import type { ModelRule } from "../modules/shared/quota-shared";
+import type { ModelRule, QuotaRule } from "../modules/shared/quota-shared";
 
 async function person(name: string, groups: string[] = []): Promise<Identity> {
   const uid = id();
@@ -69,7 +69,8 @@ const PRICES = [
 ];
 await command(admin, { action: "admin.ai", settings: { enabled: true, guests: true, semanticSearch: false, prices: PRICES, provider: { kind: "ollama", baseUrl: mock.base, model: "haiku", embeddingModel: "embed" } } });
 const PNG = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==";
-const rule = (scope: "user" | "group" | "role", target: string, patch: Record<string, unknown>) => command(admin, { action: "admin.aiRule", scope, target, ...patch });
+type RuleChange = { model?: string | null; quota?: Pick<QuotaRule, "exempt" | "limits"> | null };
+const rule = (scope: "user" | "group" | "role", target: string, patch: RuleChange) => command(admin, { action: "admin.aiRule", scope, target, ...patch });
 const clear = async () => {
   await run("DELETE FROM ai_model_rules");
   await run("DELETE FROM ai_quota_rules");
@@ -120,7 +121,7 @@ test("enforced for every feature: the person with Opus gets Opus, the others the
   await clear();
   await rule("user", ben.id, { model: "opus" });
   const signal = new AbortController().signal;
-  const calls: [string, () => Promise<unknown>][] = [
+  const calls = [
     ["write (run)", () => ask(ben)],
     ["write assistant", async () => await (await aiWriteResponse(ben, { pageId: doc, action: "prompt", instruction: "Schreib etwas" }, signal)).text()],
     ["summarize", async () => await (await aiSummaryResponse(ben, { pageId: doc, text: "Ein langer Text über die Erde." }, signal)).text()],
@@ -128,10 +129,12 @@ test("enforced for every feature: the person with Opus gets Opus, the others the
     ["flashcards", () => proposeFlashcards(ben, { workspaceId: wid, source: { kind: "text", text: "Die Erde ist rund." } })],
     ["handwriting", () => recognizeHandwriting(ben, { pageId: notebook, image: PNG })],
     ["database", () => proposeDatabase(ben, wid, "Eine Bücherliste")],
-  ];
+  ] as const;
   for (const [name, call] of calls) {
     const before = mock.chats.length;
-    await call().catch(() => {});
+    await call().catch((error) => {
+      if (mock.chats.length === before) throw error;
+    });
     assert.ok(mock.chats.length > before, `${name} reached the model`);
     assert.ok(
       mock.chats.slice(before).every((c) => c.model === "opus"),
@@ -210,8 +213,10 @@ test("the quota in a person's details writes the rules of the limits table – n
   assert.deepEqual(view.quota.effective, { limits: { day: 1000 }, exempt: false, source: "default", after: null });
   assert.equal(view.usage.find((u) => u.period === "day")?.limit, 1000);
   // Own limits: the same row the quota table shows and the check uses.
-  view = (await rule("user", ben.id, { quota: { exempt: false, limits: { day: 50, month: 9000 } } })) as typeof view;
-  assert.deepEqual(view.quota.own, { scope: "user", target: ben.id, exempt: false, limits: { day: 50, month: 9000 } });
+  const saved = await rule("user", ben.id, { quota: { exempt: false, limits: { day: 50, month: 9000 } } });
+  assert.ok(saved instanceof Object && "quota" in saved);
+  assert.ok(saved.quota instanceof Object && "own" in saved.quota);
+  assert.deepEqual(saved.quota.own, { scope: "user", target: ben.id, exempt: false, limits: { day: 50, month: 9000 } });
   const table = await adminQuotaView("day");
   assert.deepEqual(
     table.rules.find((r) => r.scope === "user" && r.target === ben.id),

@@ -14,7 +14,7 @@ import { MAX_UPLOAD_MB } from "@/modules/instance/upload-limit";
 // The instance's default formatting toolbar, as stored: read leniently
 // (a button a later version drops does not void every setting), saved
 // strictly (below). The built-in default is null.
-const storedToolbarLayout = (value: unknown): ToolbarLayout | null => {
+const storedToolbarLayout = (value: Parameters<typeof parsedToolbarLayout>[0]): ToolbarLayout | null => {
   const layout = value ? parsedToolbarLayout(value) : null;
   return layout && !isDefaultToolbarLayout(layout) ? layout : null;
 };
@@ -196,7 +196,7 @@ const defaults = instanceSettingsSchema.parse({
 // Prepared once: read several times by every command (limits, quotas).
 const storedSettings = prepared(() => orm.select({ key: instanceSettingsTable.key, value: instanceSettingsTable.value }).from(instanceSettingsTable).prepare("instance_settings"));
 export async function instanceSettings(): Promise<InstanceSettings> {
-  let stored: Record<string, unknown> = {};
+  let stored: Partial<Record<keyof InstanceSettings, z.JSONType>> = {};
   try {
     stored = Object.fromEntries(
       (await storedSettings().execute()).map((row) => [row.key, JSON.parse(row.value)]),
@@ -207,15 +207,19 @@ export async function instanceSettings(): Promise<InstanceSettings> {
   const parsed = instanceSettingsSchema.safeParse({ ...defaults, ...stored });
   return parsed.success ? parsed.data : defaults;
 }
-export async function saveInstanceSettings(input: unknown) {
+function settingsFields(value: Parameters<typeof instanceSettingsSchema.parse>[0]): value is { toolbarLayoutDefault?: unknown; modulesDefault?: unknown; modulesOff?: unknown } {
+  return z.util.isObject(value) || Array.isArray(value);
+}
+export async function saveInstanceSettings(input: Parameters<typeof instanceSettingsSchema.parse>[0]) {
+  const fields = settingsFields(input) ? input : null;
   // The toolbar layout strictly: only known buttons, each once, bounded.
-  if (input && typeof input === "object" && "toolbarLayoutDefault" in input) toolbarLayoutSchema.parse((input as { toolbarLayoutDefault: unknown }).toolbarLayoutDefault);
+  if (fields && "toolbarLayoutDefault" in fields) toolbarLayoutSchema.parse(fields.toolbarLayoutDefault);
   for (const key of ["modulesDefault", "modulesOff"] as const)
-    if (input && typeof input === "object" && key in input) hiddenModulesSchema.parse((input as Record<string, unknown>)[key]);
+    if (fields && key in fields) hiddenModulesSchema.parse(fields[key]);
   // Fields a form does not send keep their stored value.
   const next = instanceSettingsSchema.parse({
     ...(await instanceSettings()),
-    ...(input && typeof input === "object" ? input : {}),
+    ...fields,
   });
   // Deleting comes after blocking, never before it.
   if (next.deleteInactiveDays && next.inactiveDays && next.deleteInactiveDays <= next.inactiveDays)

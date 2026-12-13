@@ -1,3 +1,4 @@
+import { z } from "zod";
 import assert from "node:assert/strict";
 import { after, test, type TestContext } from "node:test";
 import { Window } from "happy-dom";
@@ -5,7 +6,9 @@ import { Schema } from "@tiptap/pm/model";
 import { EditorState, NodeSelection, TextSelection } from "@tiptap/pm/state";
 
 const win = new Window();
-Object.assign(globalThis, { window: win, document: win.document, Node: win.Node, getComputedStyle: win.getComputedStyle });
+for (const key of ["window", "document", "Node", "getComputedStyle"] as const) {
+  Object.assign(globalThis, { [key]: key === "window" ? win : win[key] });
+}
 after(() => win.happyDOM.close());
 
 const { EditorView } = await import("@tiptap/pm/view");
@@ -83,7 +86,9 @@ test("ids wait for an active composition without reading unfinished input", (t) 
 
 test("ids leave a deferred Android Backspace for ProseMirror to read first", (t) => {
   const { view, text, selection } = pendingIds(t);
-  const { domObserver } = view as typeof view & { domObserver: { flushSoon(): void; forceFlush(): void } };
+  const domObserver = "domObserver" in view ? view.domObserver : undefined;
+  if (!z.util.isObject(domObserver) || !(domObserver.flushSoon instanceof Function) || !(domObserver.forceFlush instanceof Function))
+    throw new Error("Expected a ProseMirror DOM observer");
   domObserver.flushSoon();
   text.nodeValue = "Eingerück";
   selection.collapse(text, 9);

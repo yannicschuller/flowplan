@@ -10,8 +10,10 @@ import type { Field } from "@/modules/shared/types";
 
 type Group = { id: string; name: string };
 type Choice = "all" | "editors" | "owners" | "groups";
+const isGroupRule = (rule: AccessRule | undefined): rule is Extract<AccessRule, object> =>
+  rule === null || (Object(rule) === rule && !(rule instanceof Function));
 const choiceOf = (rule: AccessRule | undefined, fallback: Choice): Choice =>
-  !rule ? fallback : typeof rule === "object" ? "groups" : rule;
+  !rule ? fallback : isGroupRule(rule) ? "groups" : rule;
 
 // "Visibility" in the property settings: who reads and who changes a
 // property (modules/record-access/field-access.ts). Only database owners change it.
@@ -42,7 +44,7 @@ export function FieldAccessEditor({
     const rule = access[kind];
     const fallback: Choice = kind === "read" ? "all" : "editors";
     const choice = choiceOf(rule, fallback);
-    const selected = typeof rule === "object" ? rule.groups : [];
+    const selected = isGroupRule(rule) ? rule.groups : [];
     const locked = disabled || !owner || (kind === "read" && isTitle);
     return (
       <Fragment key={kind}>
@@ -52,7 +54,8 @@ export function FieldAccessEditor({
             value={choice}
             disabled={locked}
             onChange={(e) => {
-              const value = e.target.value as Choice;
+              const value = e.target.value;
+              if (value !== "all" && value !== "editors" && value !== "owners" && value !== "groups") return;
               set(kind, value === "groups" ? { groups: selected.length ? selected : groups[0] ? [groups[0].id] : [] } : value);
             }}
           >

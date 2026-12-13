@@ -13,6 +13,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { ZipFile } from "yazl";
 import type { Field, Identity } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 
 const dir = mkdtempSync(join(tmpdir(), "flowplan-sheet-database-"));
 process.env.FLOWPLAN_DATA_DIR = dir;
@@ -40,20 +41,20 @@ const wid = await createWorkspace(owner.id, "Tabellen");
 await run("INSERT INTO members VALUES(?,?,?)", wid, viewer.id, "viewer");
 const team = (await bootstrap(owner, wid)).spaces[0].id;
 const create = async (title: string, kind = "document", parentId?: string) =>
-  ((await command(owner, { action: "page.create", workspaceId: wid, spaceId: team, title, kind, ...(parentId ? { parentId } : {}) })) as { id: string }).id;
+  createdResult(await command(owner, { action: "page.create", workspaceId: wid, spaceId: team, title, kind, ...(!!parentId && { parentId }) })).id;
 const folder = await create("Projekte");
 const doc = await create("Umsatz", "document", folder);
 const uploads = join(dir, "uploads");
 mkdirSync(uploads, { recursive: true });
 async function file(name: string, content: string | Buffer, page = doc) {
   const fid = id();
-  const bytes = typeof content === "string" ? Buffer.from(content) : content;
+  const bytes = Buffer.isBuffer(content) ? content : Buffer.from(content);
   writeFileSync(join(uploads, fid), bytes);
   await run("INSERT INTO files(id,page_id,name,mime,size,created_by) VALUES(?,?,?,?,?,?)", fid, page, name, "application/octet-stream", bytes.length, owner.id);
   return fid;
 }
 const refused = async (promise: Promise<unknown>, status: number) =>
-  await assert.rejects(promise, (e: unknown) => e instanceof HttpError && e.status === status);
+  await assert.rejects(promise, (e: Error) => e instanceof HttpError && e.status === status);
 
 /* ---------- An XLSX from minimal XML ---------- */
 
@@ -76,7 +77,10 @@ async function xlsx(sheets: { name: string; rows: string }[], strings: string[] 
   sheets.forEach((s, i) => add(`xl/worksheets/sheet${i + 1}.xml`, `<worksheet ${NS}><sheetData>${s.rows}</sheetData></worksheet>`));
   z.end();
   const chunks: Buffer[] = [];
-  for await (const chunk of z.outputStream) chunks.push(chunk as Buffer);
+  for await (const chunk of z.outputStream) {
+    if (!Buffer.isBuffer(chunk)) throw new Error("Expected XLSX bytes");
+    chunks.push(chunk);
+  }
   return Buffer.concat(chunks);
 }
 const str = (ref: string, text: string) => `<c r="${ref}" t="inlineStr"><is><t>${text}</t></is></c>`;
@@ -181,7 +185,7 @@ test("the import route: the database's write rights, only .xlsx, the sheet asked
   }
   // Into the database's own properties, the CSV's way.
   const { fields } = (await one<{ fields: string }>("SELECT fields FROM databases WHERE page_id=?", database))!;
-  const schema = JSON.parse(fields) as Field[];
+  const schema: Field[] = JSON.parse(fields);
   const read = sheetRecords(first.rows);
   const titleName = schema[0].name;
   const renamed = read.rows.map((r) => ({ ...r, [titleName]: r.Region }));
@@ -225,7 +229,7 @@ test("As database: next to the file's page, the shown sheet, the file unchanged;
   assert.equal(await canMakeDatabase(owner, stored), true);
   // A viewer of the workspace reads the file, but creates nothing.
   assert.equal(await canMakeDatabase(viewer, stored), false);
-  assert.equal(await canMakeDatabase({ ...owner, apiScope: "write" } as Identity, stored), false);
+  assert.equal(await canMakeDatabase({ ...owner, apiScope: "write" }, stored), false);
   await refused(sheetToDatabase(viewer, fid, {}), 403);
   await refused(sheetToDatabase(stranger, fid, {}), 403);
 
@@ -237,8 +241,10 @@ test("As database: next to the file's page, the shown sheet, the file unchanged;
   // Beside the page the file is in.
   assert.deepEqual(page, { kind: "database", parent_id: folder, space_id: team, title: "auftraege – Aufträge" });
   const database = (await one<{ fields: string; views: string }>("SELECT fields,views FROM databases WHERE page_id=?", made.id))!;
-  assert.deepEqual((JSON.parse(database.fields) as Field[]).map((f) => f.type), ["text", "number", "date", "date", "checkbox", "text", "url"]);
-  assert.deepEqual((JSON.parse(database.views) as { type: string }[]).map((v) => v.type), ["table"]);
+  const fields: Field[] = JSON.parse(database.fields);
+  assert.deepEqual(fields.map((f) => f.type), ["text", "number", "date", "date", "checkbox", "text", "url"]);
+  const views: { type: string }[] = JSON.parse(database.views);
+  assert.deepEqual(views.map((v) => v.type), ["table"]);
   const cells = (await all<{ cells: string; created_by: string }>("SELECT cells,created_by FROM rows WHERE page_id=? ORDER BY position", made.id)).map((r) => JSON.parse(r.cells));
   assert.deepEqual(cells.map((c) => [c.title, c.f1, c.f3]), [["Nord", 1200, "2026-11-20T14:30"], ["Süd", 950.5, undefined], ["=West", -3, "2026-11-22"]]);
   // The other sheet, and without the header row.
@@ -256,7 +262,7 @@ test("As database: next to the file's page, the shown sheet, the file unchanged;
   const cities = await sheetToDatabase(owner, csv, {});
   assert.equal(cities.title, "Städte");
   assert.equal((await one<{ parent_id: string | null }>("SELECT parent_id FROM pages WHERE id=?", cities.id))!.parent_id, null);
-  const typed = JSON.parse((await one<{ fields: string }>("SELECT fields FROM databases WHERE page_id=?", cities.id))!.fields) as Field[];
+  const typed: Field[] = JSON.parse((await one<{ fields: string }>("SELECT fields FROM databases WHERE page_id=?", cities.id))!.fields);
   assert.deepEqual(typed.map((f) => [f.name, f.type]), [["Stadt", "text"], ["Einwohner", "number"]]);
 });
 
@@ -280,9 +286,11 @@ test("Convert to table (#790): below the document the card is in, with its view 
   // The table view the browser embeds.
   assert.equal(made.view.type, "table");
   const stored = (await one<{ fields: string; views: string }>("SELECT fields,views FROM databases WHERE page_id=?", made.id))!;
-  assert.deepEqual((JSON.parse(stored.views) as { id: string }[]).map((v) => v.id), [made.view.id]);
+  const views: { id: string }[] = JSON.parse(stored.views);
+  assert.deepEqual(views.map((v) => v.id), [made.view.id]);
   // Typed as "As database".
-  assert.deepEqual((JSON.parse(stored.fields) as Field[]).map((f) => f.type), ["text", "number", "date", "date", "checkbox", "text", "url"]);
+  const storedFields: Field[] = JSON.parse(stored.fields);
+  assert.deepEqual(storedFields.map((f) => f.type), ["text", "number", "date", "date", "checkbox", "text", "url"]);
   // A sub-page of the document, not beside it.
   const page = (await one<{ kind: string; parent_id: string | null; space_id: string }>("SELECT kind,parent_id,space_id FROM pages WHERE id=?", made.id))!;
   assert.deepEqual(page, { kind: "database", parent_id: host, space_id: team });
@@ -293,7 +301,7 @@ test("Convert to table (#790): below the document the card is in, with its view 
   const plain = await sheetToDatabase(owner, fid, { sheet: 1, header: false, parentId: host });
   assert.equal(plain.title, "auftraege – Kunden");
   assert.equal(plain.rows, 2);
-  const fields = JSON.parse((await one<{ fields: string }>("SELECT fields FROM databases WHERE page_id=?", plain.id))!.fields) as Field[];
+  const fields: Field[] = JSON.parse((await one<{ fields: string }>("SELECT fields FROM databases WHERE page_id=?", plain.id))!.fields);
   assert.deepEqual(fields.map((f) => f.name), ["Spalte 1", "Spalte 2"]);
   // An empty sheet makes nothing.
   await refused(sheetToDatabase(owner, fid, { sheet: 2, parentId: host }), 400);
@@ -321,7 +329,7 @@ test("Convert to table (#790): only who may change the document and create pages
   await refused(sheetToDatabase(owner, fid, { parentId: database }), 400);
   await refused(sheetToDatabase(owner, fid, { parentId: "nicht-eine-id" }), 400);
   await refused(sheetToDatabase(owner, fid, { parentId: 42 }), 400);
-  await assert.rejects(sheetToDatabase(owner, fid, { parentId: id() }), (e: unknown) => e instanceof HttpError && [403, 404].includes(e.status));
+  await assert.rejects(sheetToDatabase(owner, fid, { parentId: id() }), (e: Error) => e instanceof HttpError && [403, 404].includes(e.status));
   // A locked document takes no embed.
   await run("UPDATE pages SET locked=1 WHERE id=?", host);
   await refused(sheetToDatabase(owner, fid, { parentId: host }), 409);

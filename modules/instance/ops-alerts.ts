@@ -23,12 +23,12 @@ import { securityDetail, securityRules, type SecurityRule } from "@/modules/i18n
 export async function readSetting<T>(key: string): Promise<T | null> {
   const [row] = await orm.select({ value: instanceSettingsTable.value }).from(instanceSettingsTable).where(eq(instanceSettingsTable.key, key)).limit(1);
   try {
-    return row ? (JSON.parse(row.value) as T) : null;
+    return row ? JSON.parse(row.value) : null;
   } catch {
     return null;
   }
 }
-export async function writeSetting(key: string, value: unknown) {
+export async function writeSetting(key: string, value: StoredAlerts | { message: string; start: number; end: number } | null) {
   const t = instanceSettingsTable;
   if (value === null) await orm.delete(t).where(eq(t.key, key));
   else
@@ -88,7 +88,7 @@ export async function deliver(config: { url: string; plainSecret: string }, even
     url: process.env.APP_URL || "",
     at: new Date(now).toISOString(),
   });
-  const headers: Record<string, string> = {
+  const headers = {
     "Content-Type": "application/json",
     "User-Agent": "Flowplan-Alerts",
     "X-Flowplan-Event": `ops.${event}`,
@@ -98,7 +98,8 @@ export async function deliver(config: { url: string; plainSecret: string }, even
     const answer = await safeSend(config.url, body, headers, { allowPrivate: allowPrivate() });
     return { status: answer.status, error: answer.status >= 200 && answer.status < 300 ? null : `HTTP ${answer.status}` };
   } catch (error) {
-    return { status: null, error: String((error as Error)?.message || error).slice(0, 300) };
+    const failure: { message?: unknown } | undefined = error == null ? undefined : Object(error);
+    return { status: null, error: String(failure?.message || error).slice(0, 300) };
   }
 }
 

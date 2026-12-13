@@ -127,7 +127,10 @@ test("an e-mail to a person without a stored language is in Japanese", async () 
   process.env.SMTP_HOST = "smtp.example.test";
   process.env.SMTP_FROM = "Flowplan <flowplan@example.test>";
   const sent: { to: string; subject: string; text: string; html: string }[] = [];
-  mail.setMailSender(async (m) => void sent.push(m));
+  mail.setMailSender(async (m) => {
+    sent.push(m);
+    return undefined;
+  });
   try {
     const uid = await account(null);
     assert.equal(await mail.queueShareMail({ userId: uid, inviter: "Ada", pageId: id(), page: "計画", workspace: "チーム" }), true);

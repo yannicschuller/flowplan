@@ -75,7 +75,7 @@ export default function EmojiPicker({
           }}
         />
       </label>
-      <div className="emoji-filters [display:grid] grid-cols-[1fr_1fr] gap-fixed-12">
+      <div className="emoji-filters display-grid grid-cols-[1fr_1fr] gap-fixed-12">
         <label>
           {t("Kategorie", "Category")}
           <Select
@@ -121,7 +121,7 @@ export default function EmojiPicker({
       <p className="muted" role="status">
         {entries ? `${found.length} ${t("Emojis gefunden", "emojis found")}` : t("Emojis werden geladen …", "Loading emojis …")}
       </p>
-      <div className="emoji-grid [display:grid] grid-cols-[repeat(auto-fill,_minmax(theme(--spacing-fixed-42),_1fr))] gap-fixed-5 max-h-fixed-320 overflow-y-auto p-fixed-3 m-[theme(--spacing-fixed-12)_0]" role="group" aria-label={t("Emoji-Auswahl", "Emoji picker")}>
+      <div className="emoji-grid display-grid grid-cols-[repeat(auto-fill,_minmax(theme(--spacing-fixed-42),_1fr))] gap-fixed-5 max-h-fixed-320 overflow-y-auto p-fixed-3 m-[theme(--spacing-fixed-12)_0]" role="group" aria-label={t("Emoji-Auswahl", "Emoji picker")}>
         {found.slice(0, limit).map((e) => (
           <button
             key={e.hexcode}

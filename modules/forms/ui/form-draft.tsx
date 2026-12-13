@@ -1,15 +1,17 @@
 "use client";
+import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
+import type { Row } from "@/modules/shared/types";
 // Save and continue later, shared by forms and surveys: the person's draft
 // and the button that stores it.
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useState } from "react";
 import { serverMessage } from "@/modules/i18n/server-message";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { formApiPath } from "@/modules/forms/form-paths";
 
-export type Draft = { cells: Record<string, unknown>; page: number } | null;
+export type Draft = { cells: Row["cells"]; page: number } | null;
 
 // An answer of a file question holds the chosen files until it is sent.
-export const holdsFiles = (value: unknown) => Array.isArray(value) && value.some((x) => typeof File !== "undefined" && x instanceof File);
+export const holdsFiles = (value: Row["cells"][string]) => Array.isArray(value) && value.some((x) => globalThis.File !== undefined && x instanceof File);
 
 // Save and continue later: loads the person's draft once and saves it on
 // request. `enabled` is false for anonymous forms and previews. `controls`
@@ -19,28 +21,34 @@ export function useFormDraft(token: string, enabled: boolean) {
   const t = useT();
   const [state, setState] = useState<{ loaded: boolean; draft: Draft; unreadable: boolean }>({ loaded: !enabled, draft: null, unreadable: false });
   const [status, setStatus] = useState<"" | "saving" | "saved" | "failed">("");
-  useEffect(() => {
+  const load = useCallback(async (signal: AbortSignal) => {
     if (!enabled) return;
-    let live = true;
-    fetch(formApiPath(token), { cache: "no-store" })
-      .then((r) => (r.ok ? (r.json() as Promise<{ draft: Draft }>) : Promise.reject(new Error(`HTTP ${r.status}`))))
-      .then(
-        (data) => live && setState({ loaded: true, draft: data.draft || null, unreadable: false }),
-        (error: unknown) => {
-          console.error("The form's draft could not be loaded", error);
-          if (live) setState({ loaded: true, draft: null, unreadable: true });
-        },
-      );
-    return () => {
-      live = false;
-    };
+    const response = await fetch(formApiPath(token), { cache: "no-store", signal });
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    const data: { draft: Draft } = await response.json();
+    return data.draft || null;
   }, [token, enabled]);
+  useAbortableTask(load, {
+    onSuccess: (draft) => {
+      if (draft !== undefined) setState({ loaded: true, draft, unreadable: false });
+    },
+    onError: (error) => {
+      console.error("The form's draft could not be loaded", error);
+      setState({ loaded: true, draft: null, unreadable: true });
+    },
+  });
   const save = useCallback(
-    async (values: Record<string, unknown>, page: number) => {
+    async (values: Row["cells"], page: number) => {
       setStatus("saving");
       // Files stay in the browser; they are chosen again on sending.
       const cells = Object.fromEntries(Object.entries(values).filter(([, v]) => !holdsFiles(v)));
-      const response = await fetch(formApiPath(token), { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ cells, page }) }).catch(() => null);
+      const body = JSON.stringify({ cells, page });
+      let response: Response | null;
+      try {
+        response = await fetch(formApiPath(token), { method: "PUT", headers: { "content-type": "application/json" }, body });
+      } catch {
+        response = null;
+      }
       setStatus(response?.ok ? "saved" : "failed");
       if (!response?.ok) {
         const data = await response?.json().catch(() => ({}));

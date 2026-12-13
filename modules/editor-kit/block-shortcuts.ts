@@ -24,7 +24,7 @@ export function applyBlockChange(editor: Editor, transaction: Transaction) {
 function prepareSlide(editor: Editor, transaction: Transaction) {
   const move = transaction.getMeta(BLOCK_MOVE_META) as
     { from: number; to: number } | undefined;
-  const root = editor.view.dom as HTMLElement;
+  const root = editor.view.dom;
   if (
     !move ||
     typeof root.animate !== "function" ||

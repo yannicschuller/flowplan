@@ -15,7 +15,7 @@ import type { Field } from "@/modules/shared/types";
 
 // The editor of a document inside `root` (Tiptap keeps it on its element).
 export function editorIn(root: HTMLElement | null): Editor | null {
-  const dom = root?.querySelector(".ProseMirror") as (HTMLElement & { editor?: Editor }) | null;
+  const dom = root?.querySelector<HTMLElement & { editor?: Editor }>(".ProseMirror");
   return dom?.editor && !dom.editor.isDestroyed ? dom.editor : null;
 }
 
@@ -37,7 +37,7 @@ export function PlaceholderMenu({
   const locale = useLocale();
   // Properties only some people may read stay empty in templates.
   const shown = fields.filter((f) => !readRestricted(f.access));
-  const labels: Record<Builtin, string> = {
+  const labels = {
     title: t("Titel des Eintrags", "Title of the record"),
     today: t("Heutiges Datum", "Today's date"),
     now: t("Datum und Uhrzeit", "Date and time"),
@@ -46,7 +46,7 @@ export function PlaceholderMenu({
     database: t("Name der Datenbank", "Name of the database"),
     space: t("Name des Bereichs", "Name of the space"),
     ...own,
-  };
+  } satisfies Record<Builtin, string>;
   const insert = (token: string) => () => {
     // After the menu has closed and given focus back.
     setTimeout(() => onInsert(`{{${token}}}`), 0);
@@ -84,7 +84,7 @@ export function PlaceholderMenu({
           )}
           <Dropdown.Label className="menu-label">{t("Allgemein", "General")}</Dropdown.Label>
           {BUILTINS.filter((b) => !builtins || builtins.includes(b.key)).map((b) => {
-            const token = b.token[locale as keyof typeof b.token] || b.token.en;
+            const token = locale === "de" || locale === "fr" || locale === "ru" ? b.token[locale] || b.token.en : b.token.en;
             return (
               <Dropdown.Item key={b.key} className="dropdown-item" onSelect={insert(token)}>
                 <code className="text-sm text-foreground">{`{{${token}}}`}</code>

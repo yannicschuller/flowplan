@@ -56,10 +56,12 @@ test("the list of places counts a place once in a row and stays short", () => {
   assert.equal(stack.length, 50);
 });
 
-test("in the page: drawer, then dialogs, then the route; the app hears whether back is possible", async () => {
-  const win = new Window({ url: "https://flowplan.test/#home" });
+test("in the page: drawer, then dialogs, then the route; the app hears whether back is possible", async (t) => {
+  const win: Window & { FlowplanNavigation?: { back(): boolean; canGoBack(): boolean } } = new Window({ url: "https://flowplan.test/#home" });
+  t.after(() => win.happyDOM.close());
+  t.mock.timers.enable({ apis: ["setTimeout"] });
   const states: boolean[] = [];
-  Object.assign(globalThis, {
+  const globals = {
     window: win,
     document: win.document,
     location: win.location,
@@ -67,22 +69,31 @@ test("in the page: drawer, then dialogs, then the route; the app hears whether b
     MutationObserver: win.MutationObserver,
     requestAnimationFrame: (fn: () => void) => setTimeout(fn, 0),
     cancelAnimationFrame: (id: ReturnType<typeof setTimeout>) => clearTimeout(id),
-  });
-  (win as unknown as { FlowplanApp: unknown }).FlowplanApp = { backState: (value: boolean) => states.push(value) };
+  };
+  for (const [key, value] of Object.entries(globals)) {
+    const previous = Object.getOwnPropertyDescriptor(globalThis, key);
+    Object.defineProperty(globalThis, key, { value, configurable: true, writable: true });
+    t.after(() => {
+      if (previous) Object.defineProperty(globalThis, key, previous);
+      else Reflect.deleteProperty(globalThis, key);
+    });
+  }
+  Object.assign(win, { FlowplanApp: { backState: (value: boolean) => states.push(value) } });
   const { addBackCloser, installAppBack } = await import("../modules/settings-kit/app-back");
-  const tick = () => new Promise((done) => setTimeout(done, 5));
-  const hashChange = async (hash: string) => {
+  const tick = () => t.mock.timers.tick(5);
+  const hashChange = (hash: string) => {
     win.location.hash = hash;
     win.dispatchEvent(new win.HashChangeEvent("hashchange"));
-    await tick();
+    tick();
   };
   const uninstall = installAppBack();
-  const nav = (win as unknown as { FlowplanNavigation: { back: () => boolean; canGoBack: () => boolean } }).FlowplanNavigation;
-  await tick();
+  const nav = win.FlowplanNavigation;
+  if (!nav) throw new Error("Missing FlowplanNavigation");
+  tick();
   assert.equal(nav.canGoBack(), false);
   assert.equal(nav.back(), false);
-  await hashChange(`page=${A}`);
-  await hashChange(`page=${A}&row=${R}`);
+  hashChange(`page=${A}`);
+  hashChange(`page=${A}&row=${R}`);
   assert.equal(nav.canGoBack(), true);
   assert.equal(states.at(-1), true);
 
@@ -93,7 +104,7 @@ test("in the page: drawer, then dialogs, then the route; the app hears whether b
   win.document.body.append(dialog);
   let escapes = 0;
   win.document.addEventListener("keydown", (e) => {
-    if ((e as unknown as { key: string }).key === "Escape") {
+    if ("key" in e && e.key === "Escape") {
       escapes++;
       dialog.remove();
     }
@@ -110,7 +121,7 @@ test("in the page: drawer, then dialogs, then the route; the app hears whether b
   assert.equal(nav.back(), true);
   assert.equal(escapes, 1);
   assert.equal(win.location.hash, `#page=${A}&row=${R}`);
-  await new Promise((done) => setTimeout(done, 200));
+  t.mock.timers.tick(200);
   assert.equal(win.location.hash, `#page=${A}&row=${R}`);
 
   // The record closes, then the page goes home.
@@ -120,20 +131,19 @@ test("in the page: drawer, then dialogs, then the route; the app hears whether b
   assert.equal(nav.back(), true);
   assert.equal(win.location.hash, "#home");
   win.dispatchEvent(new win.HashChangeEvent("hashchange"));
-  await tick();
+  tick();
   assert.equal(nav.back(), false);
   assert.equal(states.at(-1), false);
 
   // A modal that ignores Escape is left by its route.
-  await hashChange(`page=${B}`);
+  hashChange(`page=${B}`);
   const stubborn = win.document.createElement("div");
   stubborn.setAttribute("aria-modal", "true");
   win.document.body.append(stubborn);
   assert.equal(nav.back(), true);
   assert.equal(win.location.hash, `#page=${B}`);
-  await new Promise((done) => setTimeout(done, 200));
+  t.mock.timers.tick(200);
   assert.equal(win.location.hash, "#home");
   uninstall();
-  assert.equal((win as unknown as { FlowplanNavigation?: unknown }).FlowplanNavigation, undefined);
-  await win.happyDOM.close();
+  assert.equal(win.FlowplanNavigation, undefined);
 });

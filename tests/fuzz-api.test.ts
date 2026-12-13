@@ -1,3 +1,4 @@
+import type { Finding } from "./helpers/fuzz";
 // API fuzzing, a short seeded round (tests/helpers/fuzz.ts): every
 // /api/command action gets random and malformed payloads as an editor, a
 // viewer, a guest and an outsider of a seeded workspace; uploads (also as
@@ -20,8 +21,8 @@ const fuzz = await import("./helpers/fuzz");
 // Fixed, so CI is reproducible; FUZZ_SEED tries another one.
 const SEED = Number(process.env.FUZZ_SEED || 20261126);
 const world = await fuzz.createWorld(join(import.meta.dirname, ".."));
-const failures = (seed: number, findings: { kind: string }[]) =>
-  `seed ${seed} (FUZZ_SEED=${seed} to rerun), ${findings.length} finding(s):\n\n${(findings as Parameters<typeof fuzz.formatFinding>[0][]).map(fuzz.formatFinding).join("\n\n")}`;
+const failures = (seed: number, findings: Finding[]) =>
+  `seed ${seed} (FUZZ_SEED=${seed} to rerun), ${findings.length} finding(s):\n\n${findings.map(fuzz.formatFinding).join("\n\n")}`;
 
 test("the actions are read from modules/api/api.ts, with the fields they take", () => {
   const specs = fuzz.commandActions(join(import.meta.dirname, ".."));

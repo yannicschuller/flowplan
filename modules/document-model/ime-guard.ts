@@ -23,9 +23,9 @@ import type { NodeView } from "@tiptap/pm/view";
 export const IME_GUARD = "​";
 
 // Android's keyboards, in the browser and in the app's web view.
-export const androidKeyboard = (userAgent = typeof navigator === "undefined" ? "" : navigator.userAgent) => /\bAndroid\b/i.test(userAgent);
+export const androidKeyboard = (userAgent = globalThis.navigator?.userAgent ?? "") => /\bAndroid\b/i.test(userAgent);
 
-const isGuard = (node: ChildNode | null) => !!node && node.nodeType === 3 && (node as Text).data === IME_GUARD;
+const isGuard = (node: ChildNode | null) => !!node && node.nodeType === 3 && node.nodeValue === IME_GUARD;
 
 // Puts a guard at the start and the end of the element (once each).
 export function addImeGuards(dom: HTMLElement) {
@@ -45,7 +45,7 @@ export const GUARDED_ATOMS = ["mention", "statusBadge"] as const;
 export function guardedAtomView(node: PMNode): NodeView {
   const spec = node.type.spec.toDOM;
   const { dom } = DOMSerializer.renderSpec(document, spec ? spec(node) : ["span"]);
-  const element = dom as HTMLElement;
+  const element = dom;
   addImeGuards(element);
   return {
     dom: element,

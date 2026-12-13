@@ -5,6 +5,8 @@
 // through UNIQUE(run_id,node_id,iteration,via)), the run finished when no
 // step is open any more. Retries with backoff for transient errors; the
 // node's onError decides what happens after that.
+import { errorMessage } from "@/modules/platform/error-message";
+import { z } from "zod";
 import type { WorkflowRow, RunRow } from "@/modules/workflows/workflow-rows";
 export type { WorkflowRow, RunRow } from "@/modules/workflows/workflow-rows";
 import { DEFAULT_LOCALE, isLocale } from "@/modules/i18n/i18n";
@@ -24,7 +26,8 @@ import { nodeSpec, skipPort } from "./catalog";
 import { innermostLoops, outgoing, type WorkflowGraph, type WorkflowNode } from "./graph";
 import { graphOf, testOptions } from "./graph-store";
 import { registeredExternalNodes, registeredNodeImpls } from "./node-registry";
-import { personValue } from "./nodes/data";
+import { isNumericCell, isWorkflowText, personValue } from "./nodes/data";
+import type { EmitInput } from "./events";
 import { triggerOutput, type WorkflowEvent } from "./nodes/triggers";
 import { FAR, StepError, type ErrorKind, type NodeResult, type NodeRun } from "./nodes/types";
 import { PlaceholderError, renderText, type RenderScope } from "./placeholders";
@@ -32,7 +35,7 @@ import { ValueError } from "./values";
 import { withinRun } from "./context";
 import { lower, workflowLimits } from "@/modules/platform/limits";
 import { mayObserve, runnerIdentity, runnerProblem } from "./runner";
-import { builtins, flushInline, inlineBatch, walkInline } from "./inline";
+import { builtins, type InlineFailure, flushInline, inlineBatch, walkInline } from "./inline";
 import { OUTPUT_LIMIT, createRun, enqueueSuccessors, finishIfDone, queueStep } from "./run-create";
 
 export { createRun, type StartRun } from "./run-create";
@@ -75,15 +78,15 @@ export function loopOf(graph: WorkflowGraph, nodeId: string) {
 }
 /* ---------- Errors ---------- */
 
-export function errorKind(error: unknown): ErrorKind {
+export function errorKind(error: InlineFailure["error"]): ErrorKind {
   if (error instanceof StepError) return error.kind;
   if (error instanceof PlaceholderError || error instanceof ValueError) return "validation";
-  const status = (error as { status?: number }).status;
+  const status = z.object({ status: z.number() }).safeParse(error).data?.status;
   if (status === 403 || status === 423) return "permission";
   if (status && status >= 400 && status < 500) return "validation";
   return "transient";
 }
-const errorText = (error: unknown) => redactSecrets(String((error as Error)?.message || error)).slice(0, 2000);
+const errorText = (error: InlineFailure["error"]) => redactSecrets(errorMessage(error) || z.string().safeParse(error).data || "Unknown error").slice(0, 2000);
 // Backoff (§8.6): 30 s · 2^attempt + up to 20 %, at most an hour; internal
 // nodes (database conflicts) retry quickly.
 export function backoff(attempt: number, internal: boolean, retryAfterMs?: number) {
@@ -95,39 +98,41 @@ const defaultRetries = (node: WorkflowNode) => node.onError?.retry ?? (registere
 
 /* ---------- Scope ---------- */
 
-const truncateValue = (v: unknown): unknown => {
-  if (typeof v === "string") return v.length > 2000 ? v.slice(0, 2000) + "…" : v;
+const truncateValue = (v: RenderScope["values"][string]): RenderScope["values"][string] => {
+  if (isWorkflowText(v)) return v.length > 2000 ? v.slice(0, 2000) + "…" : v;
   if (Array.isArray(v)) return v.slice(0, 50).map(truncateValue);
-  if (v && typeof v === "object") return Object.fromEntries(Object.entries(v).slice(0, 100).map(([k, x]) => [k, truncateValue(x)]));
+  if (z.util.isObject(v)) return Object.fromEntries(Object.entries(v).slice(0, 100).map(([k, x]) => [k, truncateValue(x)]));
   return v;
 };
 // What a node got, shown in the run (placeholders rendered, shortened, §8.9).
-function inputPreview(config: Record<string, unknown>, scope: RenderScope, warnings: string[]) {
-  const render = (v: unknown): unknown => {
-    if (typeof v === "string" && v.includes("{{"))
+function inputPreview(config: WorkflowNode["config"], scope: RenderScope, warnings: string[]) {
+  const render = (v: RenderScope["values"][string]): RenderScope["values"][string] => {
+    if (isWorkflowText(v) && v.includes("{{"))
       try {
         return renderText(v, { ...scope, warn: undefined });
       } catch {
         return v;
       }
     if (Array.isArray(v)) return v.map(render);
-    if (v && typeof v === "object") return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, render(x)]));
+    if (z.util.isObject(v)) return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, render(x)]));
     return v;
   };
-  let text = JSON.stringify({ config: truncateValue(render(config)), ...(warnings.length ? { warnings } : {}) });
-  if (text.length > 32_000) text = JSON.stringify({ config: "…", ...(warnings.length ? { warnings } : {}) });
+  let text = JSON.stringify({ config: truncateValue(render(config)), ...(!!warnings.length && { warnings }) });
+  if (text.length > 32_000) text = JSON.stringify({ config: "…", ...(!!warnings.length && { warnings }) });
   return text;
 }
 
 type RunInfo = { id: string; page: Page; workspaceId: string; mode: RunRow["mode"]; depth: number; triggerNodeId: string; runner: Identity | null; graph: WorkflowGraph };
 // $item and $index of a step in a For-each body: its innermost loop's
 // items (on the loop's step, on this step's path) at the iteration's index.
-function loopValues(graph: WorkflowGraph, nodeId: string, iteration: string, values: Record<string, unknown>) {
+function loopValues(graph: WorkflowGraph, nodeId: string, iteration: string, values: RenderScope["values"]) {
   const loop = loopOf(graph, nodeId);
   if (!loop || !iteration) return {};
   const index = Number(iteration.split(".").at(-1));
-  const state = values[loop] as { items?: unknown[] } | undefined;
-  return { $item: state?.items?.[index] ?? null, $index: index };
+  const state = values[loop];
+  const items = z.util.isObject(state) ? state.items : undefined;
+  const item = Array.isArray(items) || isWorkflowText(items) || z.util.isObject(items) ? items[index] : null;
+  return { $item: item ?? null, $index: index };
 }
 // The moment $today stands for in a run: when the run started – or, after
 // a wait or an approval, when it went on. Every step of a run that passes
@@ -136,7 +141,7 @@ function loopValues(graph: WorkflowGraph, nodeId: string, iteration: string, val
 // journal days.
 async function dayAnchor(info: RunInfo) {
   const started = (await orm.select({ created_at: runs_.created_at }).from(runs_).where(eq(runs_.id, info.id)).limit(1))[0]?.created_at;
-  let at = typeof started === "number" && Number.isFinite(started) ? started : Date.now();
+  let at = isNumericCell(started) && Number.isFinite(started) ? started : Date.now();
   const waits = info.graph.nodes.filter((n) => n.type === "logic.wait" || n.type === "logic.approval").map((n) => n.id);
   if (waits.length) {
     const resumed = (
@@ -145,13 +150,13 @@ async function dayAnchor(info: RunInfo) {
         .from(steps_)
         .where(and(eq(steps_.run_id, info.id), eq(steps_.status, "succeeded"), inArray(steps_.node_id, waits)))
     )[0]?.at;
-    if (typeof resumed === "number" && resumed > at) at = resumed;
+    if (isNumericCell(resumed) && resumed > at) at = resumed;
   }
   return Math.min(at, Date.now());
 }
 // A workflow's own language, when it is one the fork offers (a stored de or fr counts as none).
 const graphLocale = (graph: WorkflowGraph): Locale | undefined => (isLocale(graph.settings.locale) ? graph.settings.locale : undefined);
-async function scopeFor(info: RunInfo, values: Record<string, unknown>, warnings: string[]): Promise<RenderScope> {
+async function scopeFor(info: RunInfo, values: RenderScope["values"], warnings: string[]): Promise<RenderScope> {
   const tz = info.graph.settings.timeZone || "UTC";
   const locale = graphLocale(info.graph) || (info.runner ? await userLocale(info.runner.id) : DEFAULT_LOCALE);
   return {
@@ -170,21 +175,28 @@ async function scopeFor(info: RunInfo, values: Record<string, unknown>, warnings
 }
 // The outputs of the steps on this step's path (via pointers back to the
 // trigger): a node on another branch has no value here (§7.1).
-async function pathValues(runId: string, via: string) {
+async function pathValues(runId: string, via: string, triggerNodeId: string) {
   const steps = await orm
     .select({ id: steps_.id, node_id: steps_.node_id, via: steps_.via, output: steps_.output, status: steps_.status })
     .from(steps_)
     .where(eq(steps_.run_id, runId));
   const byId = new Map(steps.map((s) => [s.id, s]));
-  const values: Record<string, unknown> = {};
+  const values: RenderScope["values"] = {};
+  type Reference = { id?: string } | null;
+  let triggerValue: { record?: { id?: string; database?: Reference } | null; page?: Reference; actor?: Reference; startedBy?: Reference } | undefined;
   const seen = new Set<string>();
   let current = byId.get(via);
   while (current && !seen.has(current.id)) {
     seen.add(current.id);
-    if (current.output && !(current.node_id in values)) values[current.node_id] = JSON.parse(current.output);
+    if (current.output && !(current.node_id in values)) {
+      if (current.node_id === triggerNodeId) {
+        triggerValue = JSON.parse(current.output);
+        values[current.node_id] = triggerValue;
+      } else values[current.node_id] = JSON.parse(current.output);
+    }
     current = byId.get(current.via);
   }
-  return values;
+  return { values, triggerValue };
 }
 
 /* ---------- Runs ---------- */
@@ -222,7 +234,7 @@ export async function startLiveRun(input: {
   graph: WorkflowGraph;
   node: WorkflowNode;
   event: Pick<WorkflowEvent, "id" | "workspace_id" | "page_id" | "row_id" | "actor_id" | "depth" | "origin_run_id">;
-  payload: Record<string, unknown>;
+  payload: NonNullable<EmitInput["payload"]>;
   // Checked by the caller already (manual starts check their own rights).
   skipObserve?: boolean;
 }): Promise<string | null> {
@@ -259,7 +271,7 @@ export async function startInlineRun(input: {
   graph: WorkflowGraph;
   node: WorkflowNode;
   event: WorkflowEvent;
-  payload: Record<string, unknown>;
+  payload: NonNullable<EmitInput["payload"]>;
   actor: Identity | null;
   record: { page: Page; rowId: string };
 }): Promise<boolean> {
@@ -280,16 +292,17 @@ export async function startInlineRun(input: {
   const triggerStep = (await orm.select({ id: steps_.id }).from(steps_).where(and(eq(steps_.run_id, runId), eq(steps_.node_id, input.node.id))).limit(1))[0]!.id;
   const info: RunInfo = { id: runId, page, workspaceId: workflow.workspace_id, mode: "live", depth: input.event.depth, triggerNodeId: input.node.id, runner, graph: input.graph };
   const warnings: string[] = [];
-  const values: Record<string, unknown> = { [input.node.id]: triggerValue };
-  const scope = await scopeFor(info, values, warnings);
+  const scope = await scopeFor(info, { [input.node.id]: triggerValue }, warnings);
   const batch = await inlineBatch(input.record.page, input.record.rowId);
   if (!batch) return false;
   const stepOf = new Map<string, string>([[input.node.id, triggerStep]]);
   const now = Date.now();
-  let outcome: Awaited<ReturnType<typeof walkInline>> | null = null;
+  type InlineOutcome = Awaited<ReturnType<typeof walkInline>>;
+  const attempt: Pick<InlineOutcome, "failure"> = { failure: null };
+  let outcome: InlineOutcome;
   try {
-    await inSavepoint(async () => {
-      outcome = await withinRun({ runId, pageId: page.id, depth: input.event.depth, mode: "live" }, () =>
+    outcome = await inSavepoint(async () => {
+      const walked = await withinRun({ runId, pageId: page.id, depth: input.event.depth, mode: "live" }, () =>
         walkInline({
           graph: input.graph,
           triggerNode: input.node,
@@ -308,11 +321,15 @@ export async function startInlineRun(input: {
           },
         }),
       );
-      if (outcome!.failure) throw outcome!.failure;
+      if (walked.failure) {
+        attempt.failure = walked.failure;
+        throw walked.failure;
+      }
       await flushInline(batch, runner);
+      return walked;
     });
   } catch (error) {
-    const failure = (outcome as Awaited<ReturnType<typeof walkInline>> | null)?.failure;
+    const { failure } = attempt;
     const message = errorText(failure?.error ?? error);
     const nodeId = failure?.node.id ?? null;
     if (failure)
@@ -333,8 +350,7 @@ export async function startInlineRun(input: {
     await failRun(runId, nodeId, message, failure ? errorKind(failure.error) : "transient");
     return true;
   }
-  const o = outcome!;
-  for (const r of o.ran) {
+  for (const r of outcome.ran) {
     const sid = id();
     stepOf.set(r.node.id, sid);
     await orm
@@ -356,17 +372,17 @@ export async function startInlineRun(input: {
       })
       .onConflictDoNothing({ target: [steps_.run_id, steps_.node_id, steps_.iteration, steps_.via] });
   }
-  await orm.update(runs_).set({ steps: q`${runs_.steps}+${o.ran.length}` }).where(eq(runs_.id, runId));
-  if (o.stopped) {
-    if (o.stopped.result === "failed") await failRun(runId, null, o.stopped.message || "Beendet.", "validation");
+  await orm.update(runs_).set({ steps: q`${runs_.steps}+${outcome.ran.length}` }).where(eq(runs_.id, runId));
+  if (outcome.stopped) {
+    if (outcome.stopped.result === "failed") await failRun(runId, null, outcome.stopped.message || "Beendet.", "validation");
     else {
       await cancelOpenSteps(runId);
-      await orm.update(runs_).set({ status: "succeeded", finished_at: Date.now(), error: o.stopped.message || null }).where(and(eq(runs_.id, runId), eq(runs_.status, "running")));
+      await orm.update(runs_).set({ status: "succeeded", finished_at: Date.now(), error: outcome.stopped.message || null }).where(and(eq(runs_.id, runId), eq(runs_.status, "running")));
     }
     return true;
   }
-  for (const next of o.queued) await queueStep({ run_id: runId, node_id: next.node.id, iteration: "", via: stepOf.get(next.via) || triggerStep, now });
-  if (!o.queued.length) await finishIfDone(runId, { pageId: page.id });
+  for (const next of outcome.queued) await queueStep({ run_id: runId, node_id: next.node.id, iteration: "", via: stepOf.get(next.via) || triggerStep, now });
+  if (!outcome.queued.length) await finishIfDone(runId, { pageId: page.id });
   else wakeAfterCommit();
   return true;
 }
@@ -392,7 +408,7 @@ async function createRunWithoutSuccessors(s: { workflow: WorkflowRow; page: Page
 // the step row until the commit (PostgreSQL). Throws LeaseLost otherwise.
 // The step is still running under this claim (a null token binds `= NULL`
 // and matches nothing, as before).
-const held = (step: Pick<StepRow, "id" | "lease_token">) => and(eq(steps_.id, step.id), eq(steps_.lease_token, step.lease_token as string), eq(steps_.status, "running"));
+const held = (step: Pick<StepRow, "id" | "lease_token">) => and(eq(steps_.id, step.id), eq(steps_.lease_token, q`${step.lease_token}`), eq(steps_.status, "running"));
 async function fence(step: StepRow, leaseMs = LEASE_MS) {
   const ok = await changes(orm.update(steps_).set({ lease_until: Date.now() + leaseMs }).where(held(step)));
   if (!ok) throw new LeaseLost();
@@ -477,7 +493,7 @@ type LoopState = {
   results: unknown[];
   warning?: string;
 };
-const shortResult = (v: unknown) => {
+const shortResult = (v: LoopState["results"][number]) => {
   const t = JSON.stringify(v ?? null);
   return t.length > 4000 ? truncateValue(v) : v;
 };
@@ -498,7 +514,7 @@ async function startIterations(runId: string, graph: WorkflowGraph, loopStep: Pi
   }
 }
 async function startLoop(step: StepRow, runRow: RunRow, graph: WorkflowGraph, node: WorkflowNode, result: { loop: unknown[]; warning?: string }, input: string) {
-  const c = node.config as { mode?: "sequential" | "parallel"; parallel?: number };
+  const c: { mode?: "sequential" | "parallel"; parallel?: number } = node.config;
   const state: LoopState = {
     items: result.loop,
     count: result.loop.length,
@@ -508,7 +524,7 @@ async function startLoop(step: StepRow, runRow: RunRow, graph: WorkflowGraph, no
     open: {},
     ended: 0,
     results: [],
-    ...(result.warning ? { warning: result.warning } : {}),
+    ...(!!result.warning && { warning: result.warning }),
   };
   await startIterations(runRow.id, graph, step, node.id, state);
   const output = JSON.stringify(state);
@@ -537,7 +553,7 @@ async function startLoop(step: StepRow, runRow: RunRow, graph: WorkflowGraph, no
 // A step in a loop body finished: `delta` paths more (successors − 1) for
 // its item. An item whose paths all ended frees a place for the next; when
 // every item ended, the loop goes on through "done".
-async function loopProgress(runRow: RunRow, graph: WorkflowGraph, step: Pick<StepRow, "id" | "iteration" | "via">, node: WorkflowNode, delta: number, output: unknown) {
+async function loopProgress(runRow: RunRow, graph: WorkflowGraph, step: Pick<StepRow, "id" | "iteration" | "via">, node: WorkflowNode, delta: number, output: LoopState["results"][number]) {
   const loopNode = loopOf(graph, node.id);
   if (!loopNode || !step.iteration) return;
   // The loop's step lies on this step's path.
@@ -557,7 +573,7 @@ async function loopProgress(runRow: RunRow, graph: WorkflowGraph, step: Pick<Ste
   await orm.update(steps_).set({ open_children: q`${steps_.open_children}` }).where(eq(steps_.id, loopStep.id));
   const [row] = await orm.select({ status: steps_.status, output: steps_.output }).from(steps_).where(eq(steps_.id, loopStep.id)).limit(1);
   if (!row || row.status !== "waiting") return;
-  const state = JSON.parse(row.output!) as LoopState;
+  const state: LoopState = JSON.parse(row.output!);
   const index = step.iteration.split(".").at(-1)!;
   if (output !== null && output !== undefined) state.results[Number(index)] = shortResult(output);
   state.open[index] = (state.open[index] ?? 0) + delta;
@@ -574,7 +590,7 @@ async function loopProgress(runRow: RunRow, graph: WorkflowGraph, step: Pick<Ste
     .where(eq(steps_.id, loopStep.id));
 }
 async function endLoop(runRow: RunRow, graph: WorkflowGraph, loopStep: Pick<StepRow, "id" | "iteration" | "via">, node: WorkflowNode, state: LoopState) {
-  const output = { count: state.count, results: state.results.slice(0, state.count).map((r) => r ?? null), ...(state.warning ? { warning: state.warning } : {}) };
+  const output = { count: state.count, results: state.results.slice(0, state.count).map((r) => r ?? null), ...(!!state.warning && { warning: state.warning }) };
   let text = JSON.stringify(output);
   if (text.length > OUTPUT_LIMIT) text = JSON.stringify({ count: state.count, results: [], warning: "Ergebnisse zu groß." });
   await orm
@@ -594,7 +610,7 @@ async function failClaimed(step: StepRow, error: string, kind: ErrorKind) {
   await orm
     .update(steps_)
     .set({ status: "failed", error, error_kind: kind, finished_at: Date.now(), lease_token: null })
-    .where(and(eq(steps_.id, step.id), eq(steps_.lease_token, step.lease_token as string)));
+    .where(and(eq(steps_.id, step.id), eq(steps_.lease_token, q`${step.lease_token}`)));
 }
 // Runs one claimed step to its end (modules/workflows/queue.ts claims it).
 export async function executeStep(step: StepRow): Promise<void> {
@@ -604,7 +620,7 @@ export async function executeStep(step: StepRow): Promise<void> {
     await orm
       .update(steps_)
       .set({ status: "cancelled", finished_at: Date.now(), lease_token: null })
-      .where(and(eq(steps_.id, step.id), eq(steps_.lease_token, step.lease_token as string)));
+      .where(and(eq(steps_.id, step.id), eq(steps_.lease_token, q`${step.lease_token}`)));
     return;
   }
   if (runRow.status === "held") return await release(step);
@@ -661,30 +677,29 @@ export async function executeStep(step: StepRow): Promise<void> {
   }
   const info: RunInfo = { id: runRow.id, page, workspaceId: runRow.workspace_id, mode: runRow.mode, depth: runRow.depth, triggerNodeId: runRow.trigger_node_id, runner, graph };
   const warnings: string[] = [];
-  const values = await pathValues(runRow.id, step.via);
+  const { values, triggerValue } = await pathValues(runRow.id, step.via, runRow.trigger_node_id);
   const scope = await scopeFor(info, { ...values, ...loopValues(graph, node.id, step.iteration, values) }, warnings);
   // A step taken up again after it waited: what it stored then.
   // (Waits and approvals store their state with "$wait" in the output.)
   const [stored] = await orm.select({ output: steps_.output }).from(steps_).where(eq(steps_.id, step.id)).limit(1);
-  const kept = stored?.output ? (JSON.parse(stored.output) as Record<string, unknown>) : null;
-  const resume = kept && kept.$wait ? kept : undefined;
-  const triggerValue = values[runRow.trigger_node_id] as { record?: { id?: string; database?: { id: string } }; page?: { id?: string } } | undefined;
+  const kept: NodeRun["resume"] = stored?.output ? JSON.parse(stored.output) : null;
+  const resume = z.util.isObject(kept) && kept.$wait ? kept : undefined;
   const trigger = {
     pageId: triggerValue?.record?.database?.id ?? triggerValue?.page?.id ?? null,
     rowId: triggerValue?.record?.id ?? null,
   };
-  const actorId = (triggerValue as { actor?: { id?: string }; startedBy?: { id?: string } } | undefined)?.actor?.id ?? (triggerValue as { startedBy?: { id?: string } })?.startedBy?.id;
+  const actorId = triggerValue?.actor?.id ?? triggerValue?.startedBy?.id;
   const actor = actorId ? await runnerIdentity(actorId) : null;
   const spec = nodeSpec(node.type);
   const impl = registeredNodeImpls()[node.type];
   try {
     if (!spec || !impl) throw new StepError(`Knotentyp ${node.type} ist hier nicht verfügbar.`, "validation");
     const parsedConfig = spec.config.safeParse(node.config);
-    if (!parsedConfig.success) throw new StepError("Ungültige Einstellungen.", "validation");
+    if (!parsedConfig.success || !z.util.isObject(parsedConfig.data)) throw new StepError("Ungültige Einstellungen.", "validation");
     const ctx: NodeRun = {
       graph,
       node,
-      config: parsedConfig.data as Record<string, unknown>,
+      config: parsedConfig.data,
       scope,
       runner,
       actor,
@@ -711,11 +726,11 @@ export async function executeStep(step: StepRow): Promise<void> {
       // lease check; the lease is renewed every 30 s meanwhile (§8.3).
       const renew = setInterval(
         () =>
-          void orm
+          orm
             .update(steps_)
             .set({ lease_until: Date.now() + LEASE_MS })
             .where(held(step))
-            .catch(() => {}),
+            .catch(() => console.warn("Workflow lease renewal failed")),
         Math.min(30_000, LEASE_MS / 3),
       );
       renew.unref?.();
@@ -743,19 +758,20 @@ export async function executeStep(step: StepRow): Promise<void> {
   }
 }
 
-async function handleFailure(step: StepRow, runRow: RunRow, graph: WorkflowGraph, node: WorkflowNode, error: unknown, input: string) {
+async function handleFailure(step: StepRow, runRow: RunRow, graph: WorkflowGraph, node: WorkflowNode, error: InlineFailure["error"], input: string) {
   const kind = errorKind(error);
   const message = errorText(error);
   const retries = defaultRetries(node);
   await transaction(async () => {
     await fence(step);
     if (kind === "transient" && step.attempt < retries) {
+      const retryAfterMs = z.object({ retryAfterMs: z.number() }).safeParse(error).data?.retryAfterMs;
       await orm
         .update(steps_)
         .set({
           status: "queued",
           attempt: q`${steps_.attempt}+1`,
-          due_at: Date.now() + backoff(step.attempt, !registeredExternalNodes().has(node.type), (error as StepError).retryAfterMs),
+          due_at: Date.now() + backoff(step.attempt, !registeredExternalNodes().has(node.type), retryAfterMs),
           lease_token: null,
           lease_until: 0,
           claimed_by: null,

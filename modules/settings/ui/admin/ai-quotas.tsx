@@ -5,27 +5,28 @@
 // default per person, roles, workspace groups, single accounts – each per
 // day, week, month and year, or exempt); and the usage of a period per
 // person, group and model with each person's limit.
+import { adminRequestError } from "../admin-directory";
 import { useSettingsResource } from "../panel-resource";
 import { subheadType } from "./monitoring-subhead";
 import { monitoringRange, quotaSortRange } from "./monitoring-toolbar";
-import { useEffect, useId, useMemo, useState } from "react";
+import { useId, useState } from "react";
 import { Info, Trash } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { confirmDanger } from "@/modules/ui/ui/confirm-dialog";
 import { api } from "@/modules/ui/ui/ui";
 import { Select } from "@/modules/ui/ui/select";
 import { SettingGroup, SettingRow } from "@/modules/settings-kit/ui/settings-ui";
-import { ResponsiveTable, SaveState, Switch, useSaveState } from "@/modules/ui/ui/form-primitives";
+import { ResponsiveTable, SaveState, Switch } from "@/modules/ui/ui/form-primitives";
 import { AdminTableFrame } from "./admin-table-frame";
-import { NumberInput } from "./parts";
-import { AfterLimitField, AfterSelect, choiceText, DefaultModelSelect, LimitInput, modelSource, PERIOD_NAMES, ROLE_NAMES } from "./ai-rule";
+import { useAdminSave, NumberInput } from "./parts";
+import { AfterLimitField, AfterSelect, choiceText, DefaultModelSelect, isQuotaAmount, LimitInput, modelSource, PERIOD_NAMES, ROLE_NAMES } from "./ai-rule";
 import { upToLabel } from "@/modules/ui/ui/ai-model-choice";
 import { DirectoryGroupInput, GroupOptions, groupLabel } from "./group-picker";
 import { DirectoryMembersButton } from "./directory-groups";
 import { directoryName, isDirectoryKey } from "@/modules/instance/group-keys";
 import { LOCALE_TAG } from "@/modules/i18n/locale-tag";
 import type { AdminQuotaView } from "@/modules/ai/admin-rule";
-import { QUOTA_PERIODS, type ModelDefault, type QuotaLimits, type QuotaPeriod, type QuotaRule } from "@/modules/shared/quota-shared";
+import { QUOTA_PERIODS, QUOTA_ROLES, type QuotaSettings as QuotaConfig, type ModelDefault, type QuotaLimits, type QuotaPeriod, type QuotaRule } from "@/modules/shared/quota-shared";
 
 type T = (de: string, en: string) => string;
 type Person = AdminQuotaView["people"][number];
@@ -33,16 +34,16 @@ type Person = AdminQuotaView["people"][number];
 const PERIODS = PERIOD_NAMES;
 const ROLES = ROLE_NAMES;
 // i18n-table: 1 – [German, English] pairs
-const SOURCES: Record<string, readonly [string, string]> = {
+const SOURCES = {
   user: ["eigene Grenze", "own limit"],
   group: ["Gruppe oder Rolle", "group or role"],
   default: ["Standard", "default"],
   none: ["keine", "none"],
   exempt: ["ausgenommen", "exempt"],
-};
+} satisfies Record<Person["source"] | "exempt", readonly [string, string]>;
 const zones = (() => {
   try {
-    return (Intl as unknown as { supportedValuesOf?: (key: string) => string[] }).supportedValuesOf?.("timeZone") ?? [];
+    return Intl.supportedValuesOf?.("timeZone") ?? [];
   } catch {
     return [];
   }
@@ -55,18 +56,18 @@ export function AiQuotasSection({ part }: { part: "limits" | "usage" }) {
   const [period, setPeriod] = useState<QuotaPeriod>("month");
   const { query } = useSettingsResource<AdminQuotaView>(`/api/ai/admin/quotas?period=${period}`);
   const { data: view, refetch: load } = query;
-  const [status, run] = useSaveState();
-  if (query.isError) return <p role="alert">{query.error.message}</p>;
-  const save = (patch: { settings?: Record<string, unknown>; rules?: QuotaRule[] }) =>
-    void run(async () => {
+  const [status, run] = useAdminSave();
+  if (query.isError) return <p role="alert">{adminRequestError(query.error, t)}</p>;
+  const save = (patch: { settings?: Partial<QuotaConfig>; rules?: QuotaRule[] }) =>
+    run(async () => {
       await api("/api/command", { action: "admin.aiQuotas", ...patch });
-      await load();
+      await load({ throwOnError: true });
     });
   // One row's model or both of its rules (admin.aiRule, modules/ai/admin-rule.ts).
   const saveRule = (scope: string, target: string, patch: { model?: string | null; choice?: boolean; defaultModel?: ModelDefault; quota?: null }) =>
-    void run(async () => {
+    run(async () => {
       await api("/api/command", { action: "admin.aiRule", scope, target, ...patch });
-      await load();
+      await load({ throwOnError: true });
     });
   if (!view)
     return (
@@ -80,10 +81,10 @@ export function AiQuotasSection({ part }: { part: "limits" | "usage" }) {
     n === null ? "–" : view.settings.unit === "cost" ? n.toLocaleString(LOCALE_TAG, { style: "currency", currency: view.currency, maximumFractionDigits: 2 }) : n.toLocaleString(LOCALE_TAG, { maximumFractionDigits: 0 });
   if (part === "limits")
     return (
-      <>
+      <fieldset className="contents" disabled={status.state === "saving"}>
         <QuotaSettings view={view} save={save} status={status} />
         <QuotaLimitsTable view={view} save={save} saveRule={saveRule} />
-      </>
+      </fieldset>
     );
   return (
     <>
@@ -97,7 +98,10 @@ export function AiQuotasSection({ part }: { part: "limits" | "usage" }) {
         actions={
           <label className={monitoringRange}>
             <span>{t("Zeitraum", "Period")}</span>
-            <Select value={period} onChange={(e) => setPeriod(e.target.value as QuotaPeriod)}>
+            <Select value={period} onChange={(e) => {
+              const next = QUOTA_PERIODS.find((p) => p === e.target.value);
+              if (next) setPeriod(next);
+            }}>
               {QUOTA_PERIODS.map((p) => (
                 <option key={p} value={p}>
                   {t(PERIODS[p][0], PERIODS[p][1])}
@@ -178,12 +182,17 @@ export function AiQuotasSection({ part }: { part: "limits" | "usage" }) {
   );
 }
 
-function QuotaSettings({ view, save, status }: { view: AdminQuotaView; save: (patch: { settings?: Record<string, unknown> }) => void; status: ReturnType<typeof useSaveState>[0] }) {
+function QuotaSettings({ view, save, status }: { view: AdminQuotaView; save: (patch: { settings?: Partial<QuotaConfig> }) => void; status: ReturnType<typeof useAdminSave>[0] }) {
   const t = useT();
   const ids = { unit: useId(), zone: useId(), week: useId(), warn: useId() };
+  const [confirmationError, setConfirmationError] = useState("");
   const [zone, setZone] = useState(view.settings.timeZone);
-  useEffect(() => setZone(view.settings.timeZone), [view.settings.timeZone]);
-  const hasLimits = view.rules.some((r) => QUOTA_PERIODS.some((p) => typeof r.limits[p] === "number"));
+  const [savedZone, setSavedZone] = useState(view.settings.timeZone);
+  if (savedZone !== view.settings.timeZone) {
+    setSavedZone(view.settings.timeZone);
+    setZone(view.settings.timeZone);
+  }
+  const hasLimits = view.rules.some((r) => QUOTA_PERIODS.some((p) => isQuotaAmount(r.limits[p])));
   return (
     <SettingGroup
       id="quotas"
@@ -202,10 +211,17 @@ function QuotaSettings({ view, save, status }: { view: AdminQuotaView; save: (pa
         <Select
           id={ids.unit}
           value={view.settings.unit}
+          disabled={status.state === "saving"}
           onChange={async (e) => {
             const unit = e.target.value;
-            if (hasLimits && !(await confirmDanger(t("Die eingetragenen Grenzen gelten in der alten Einheit und werden geleert. Fortfahren?", "The limits entered are in the old unit and will be cleared. Continue?"), t("Leeren und wechseln", "Clear and switch")))) return;
-            save({ settings: { unit } });
+            if (unit !== "tokens" && unit !== "cost") return;
+            setConfirmationError("");
+            try {
+              if (hasLimits && !(await confirmDanger(t("Die eingetragenen Grenzen gelten in der alten Einheit und werden geleert. Fortfahren?", "The limits entered are in the old unit and will be cleared. Continue?"), t("Leeren und wechseln", "Clear and switch")))) return;
+              save({ settings: { unit } });
+            } catch (error) {
+              setConfirmationError(adminRequestError(error, t));
+            }
           }}
         >
           <option value="tokens">{t("Tokens (Eingabe und Ausgabe)", "Tokens (input and output)")}</option>
@@ -214,6 +230,7 @@ function QuotaSettings({ view, save, status }: { view: AdminQuotaView; save: (pa
           </option>
         </Select>
       </SettingRow>
+      {confirmationError && <p role="alert">{confirmationError}</p>}
       {view.missingPrices.length > 0 && (
         <div className="callout" role="note">
           <Info size={20} aria-hidden="true" />
@@ -233,7 +250,7 @@ function QuotaSettings({ view, save, status }: { view: AdminQuotaView; save: (pa
           value={zone}
           onChange={(e) => setZone(e.target.value)}
           onBlur={() => zone.trim() && zone !== view.settings.timeZone && save({ settings: { timeZone: zone.trim() } })}
-          onKeyDown={(e) => e.key === "Enter" && (e.currentTarget as HTMLInputElement).blur()}
+          onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
         />
         <datalist id={`${ids.zone}-zones`}>
           {zones.map((z) => (
@@ -242,7 +259,10 @@ function QuotaSettings({ view, save, status }: { view: AdminQuotaView; save: (pa
         </datalist>
       </SettingRow>
       <SettingRow id={ids.week} label={t("Woche beginnt am", "Week starts on")}>
-        <Select id={ids.week} value={view.settings.weekStart} onChange={(e) => save({ settings: { weekStart: e.target.value } })}>
+        <Select id={ids.week} value={view.settings.weekStart} onChange={(e) => {
+          const weekStart = e.target.value;
+          if (weekStart === "monday" || weekStart === "sunday") save({ settings: { weekStart } });
+        }}>
           <option value="monday">{t("Montag", "Monday")}</option>
           <option value="sunday">{t("Sonntag", "Sunday")}</option>
         </Select>
@@ -279,13 +299,17 @@ function QuotaLimitsTable({ view, save, saveRule }: { view: AdminQuotaView; save
     const p = view.people.find((x) => x.id === id);
     return p ? `${p.name || p.email}${p.email && p.name ? ` (${p.email})` : ""}` : t("Gelöschtes Konto", "Deleted account");
   };
+  const roleName = (id: string) => {
+    const role = QUOTA_ROLES.find((r) => r === id);
+    return role ? t(ROLES[role][0], ROLES[role][1]) : t(id, id);
+  };
   const name = (r: Pick<QuotaRule, "scope" | "target">) =>
     r.scope === "instance"
       ? t("Ganze Instanz (alle zusammen)", "Whole instance (everyone together)")
       : r.scope === "default"
         ? t("Standard je Person", "Default per person")
         : r.scope === "role"
-          ? t(ROLES[r.target]?.[0] ?? r.target, ROLES[r.target]?.[1] ?? r.target)
+          ? roleName(r.target)
           : r.scope === "group"
             ? groupName(r.target)
             : personName(r.target);
@@ -297,7 +321,7 @@ function QuotaLimitsTable({ view, save, saveRule }: { view: AdminQuotaView; save
     ...[...rules.filter((r) => r.scope !== "instance" && r.scope !== "default"), ...modelOnly].sort((a, b) => order.indexOf(a.scope) - order.indexOf(b.scope) || name(a).localeCompare(name(b))),
   ];
   const key = (r: Pick<QuotaRule, "scope" | "target">) => `${r.scope}|${r.target}`;
-  const hasNumbers = (r: QuotaRule) => QUOTA_PERIODS.some((p) => typeof r.limits[p] === "number");
+  const hasNumbers = (r: QuotaRule) => QUOTA_PERIODS.some((p) => isQuotaAmount(r.limits[p]));
   const commit = (next: LimitRow[]) =>
     save({ rules: next.filter((r) => (r.inherit ? r.exempt || hasNumbers(r) : r.exempt || hasNumbers(r) || (r.scope !== "instance" && r.scope !== "default"))).map((r) => ({ scope: r.scope, target: r.target, exempt: r.exempt, limits: r.limits, after: r.after ?? null, afterLimits: r.after ? (r.afterLimits ?? null) : null })) });
   const change = (rule: LimitRow, patch: Partial<QuotaRule>) => commit(rows.map((r) => (key(r) === key(rule) ? { ...r, ...patch, inherit: false } : r)));
@@ -312,7 +336,7 @@ function QuotaLimitsTable({ view, save, saveRule }: { view: AdminQuotaView; save
     if (!target || rows.some((r) => key(r) === `${scope}|${target}`)) return;
     commit([...rows, { scope, target, exempt: false, limits: {} }]);
   };
-  const free = useMemo(() => new Set(rows.map(key)), [rows]);
+  const free = new Set(rows.map(key));
   const groupId = useId(),
     personId = useId();
   return (
@@ -358,7 +382,7 @@ function QuotaLimitsTable({ view, save, saveRule }: { view: AdminQuotaView; save
             {
               key: "model",
               header: t("Modell", "Model"),
-              render: (r) => <ModelCell view={view} rule={r} label={name(r)} own={modelOf(r)} onChange={(model, choice, defaultModel) => saveRule(r.scope, r.target, { model, choice, ...(defaultModel ? { defaultModel } : {}) })} />,
+              render: (r) => <ModelCell view={view} rule={r} label={name(r)} own={modelOf(r)} onChange={(model, choice, defaultModel) => saveRule(r.scope, r.target, { model, choice, ...(!!defaultModel && { defaultModel }) })} />,
             },
             {
               key: "after",
@@ -374,7 +398,7 @@ function QuotaLimitsTable({ view, save, saveRule }: { view: AdminQuotaView; save
                       value={r.after ?? null}
                       active={!r.after || r.afterKind === view.model.provider.kind}
                       options={view.model.options}
-                      onChange={(after) => change(r, { after, ...(after ? {} : { afterLimits: null }) })}
+                      onChange={(after) => change(r, { after, ...(!after && { afterLimits: null }) })}
                     />
                     {r.after && <AfterLimitField value={r.afterLimits} unit={unit} currency={view.currency} label={t(`${name(r)}: weiter mit ${r.after}`, `${name(r)}: going on with ${r.after}`)} onChange={(afterLimits) => change(r, { afterLimits })} />}
                   </span>
@@ -427,7 +451,7 @@ function QuotaLimitsTable({ view, save, saveRule }: { view: AdminQuotaView; save
           }}
         >
           <option value="">{t("Auswählen …", "Choose …")}</option>
-          {Object.keys(ROLES)
+          {QUOTA_ROLES
             .filter((r) => !free.has(`role|${r}`))
             .map((r) => (
               <option key={r} value={`role:${r}`}>
@@ -469,7 +493,10 @@ function PeopleTable({ view, amount }: { view: AdminQuotaView; amount: (n: numbe
         <h3 className={`ai-quota-sub m-[0] ${subheadType}`}>{t("Nach Person", "By person")}</h3>
         <label className={quotaSortRange} htmlFor={sortId}>
           <span>{t("Sortieren nach", "Sort by")}</span>
-          <Select id={sortId} value={sort} onChange={(e) => setSort(e.target.value as Sort)}>
+          <Select id={sortId} value={sort} onChange={(e) => {
+            const next = e.target.value;
+            if (next === "used" || next === "left" || next === "name") setSort(next);
+          }}>
             <option value="used">{t("Verbrauch", "Usage||quota")}</option>
             <option value="left">{t("Rest", "Left||remaining")}</option>
             <option value="name">{t("Name", "Name")}</option>

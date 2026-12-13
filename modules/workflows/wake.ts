@@ -5,7 +5,7 @@
 import { publish } from "@/modules/platform/cluster/bus";
 import { afterTransaction } from "@/modules/platform/db-driver/context";
 
-const holder = globalThis as { flowplanWorkflowPump?: () => Promise<void> };
+const holder: typeof globalThis & { flowplanWorkflowPump?: () => Promise<void> } = globalThis;
 
 export function setPump(pump: () => Promise<void>) {
   holder.flowplanWorkflowPump = pump;
@@ -14,7 +14,7 @@ export function setPump(pump: () => Promise<void>) {
 // Wakes this instance's queue (soon, not inside the caller's transaction).
 export function wake() {
   const pump = holder.flowplanWorkflowPump;
-  if (pump) setTimeout(() => void pump(), 0).unref?.();
+  if (pump) setTimeout(() => pump(), 0).unref?.();
 }
 // After a write that queued something: this instance and the others – once
 // the caller's transaction has ended (right away without one). Sent before

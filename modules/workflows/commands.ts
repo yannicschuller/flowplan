@@ -2,6 +2,7 @@
 // GET /api/workflows… (app/api/[...path]/handler.ts) – the API contract is in
 // docs/specs/workflows.md §11.1 ("Vertrag Welle 1").
 import { z } from "zod";
+import type { CommandRunner } from "@/modules/platform/command-runner";
 import { and, asc, eq, inArray, isNull } from "drizzle-orm";
 import { orm } from "@/modules/platform/orm";
 import { instanceSettingsTable } from "@/modules/platform/db-schema/instance-settings";
@@ -57,7 +58,7 @@ export const WORKFLOW_ACTIONS = [
   "workflow.import",
 ] as const;
 
-export async function workflowCommand(user: Identity, action: string, b: Record<string, unknown>): Promise<unknown> {
+export async function workflowCommand(user: Identity, action: string, b: Parameters<CommandRunner>[1]) {
   switch (action) {
     case "workflow.sync":
       return await syncDraft(user, b);
@@ -119,9 +120,7 @@ async function mailMigration() {
   const raw = setting?.value;
   if (!raw) return null;
   try {
-    const value = JSON.parse(raw) as { at: number; workflows: string[] };
-    // Not a list: null, as the raw read's .map() threw.
-    if (!Array.isArray(value.workflows)) return null;
+    const value = z.object({ at: z.number(), workflows: z.array(z.string()) }).parse(JSON.parse(raw));
     const pages = await orm
       .select({ id: pagesTable.id, title: pagesTable.title })
       .from(pagesTable)
@@ -134,7 +133,7 @@ async function mailMigration() {
 }
 
 // GET /api/workflows…: path after "workflows" (or "workflow-runs").
-export async function workflowGet(user: Identity, path: string[], url: URL): Promise<unknown | undefined> {
+export async function workflowGet(user: Identity, path: string[], url: URL) {
   if (path[0] === "workflows") {
     if (path.length === 1) return await listWorkflows(user, z.string().uuid().parse(url.searchParams.get("workspaceId")));
     if (path.length === 2 && path[1] === "catalog") {

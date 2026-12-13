@@ -8,7 +8,7 @@ const text = (max: number) =>
   z
     .string()
     .max(1000)
-    .transform((value) => value.replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029]+/g, " ").slice(0, max));
+    .transform((value) => value.replace(/[\p{Cc}\u2028\u2029]+/gu, " ").slice(0, max));
 
 const reportSchema = z.object({
   via: z.enum(["sso", "passkey"]),
@@ -26,7 +26,7 @@ let windowStart = 0,
 
 // The line for the log, or null when the input is no report or the limit
 // for now is reached.
-export function appSignInReportLine(input: unknown, now = Date.now()): string | null {
+export function appSignInReportLine(input: Parameters<typeof reportSchema.safeParse>[0], now = Date.now()): string | null {
   const parsed = reportSchema.safeParse(input);
   if (!parsed.success) return null;
   if (now - windowStart >= WINDOW_MS) {

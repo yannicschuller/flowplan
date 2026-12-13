@@ -1,6 +1,7 @@
 // Colours of select and multi-select options (#242): what is stored, how
 // new options get theirs, renames, imports and the API.
 import { test } from "node:test";
+import type { OptionRename } from "../modules/databases/option-renames";
 import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -11,6 +12,7 @@ import { databaseSetup } from "../modules/database-model/database-setup";
 import { catalogFor } from "../modules/templates/template-catalogs";
 import { notionOptionColors } from "../modules/import-export/importers/notion-html";
 import { addImportedOptions } from "../modules/databases/database-operations";
+import { createdResult } from "./helpers/created-result";
 const { enterContentLocale } = await import("../modules/platform/content-locale");
 // German texts expected: content outside of a request in German, not in the default language.
 enterContentLocale("de");
@@ -190,11 +192,12 @@ async function user(name: string): Promise<Identity> {
 const owner = await user("owner"),
   wid = await createWorkspace(owner.id, "Option colours"),
   boot = await bootstrap(owner, wid);
-const act = (body: Record<string, unknown>): Promise<any> => command(owner, body);
+const act = <Input extends { action: string }>(body: Input): Promise<any> => command(owner, body);
 
 test("database.update stores, colours, renames and checks the colours", async () => {
-  const pageId = (await act({ action: "page.create", workspaceId: wid, spaceId: boot.spaces[0].id, title: "Farben", kind: "database" })).id as string;
-  const update = async (fields: Field[], extra: Record<string, unknown> = {}) => {
+  const pageId = createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: boot.spaces[0].id, title: "Farben", kind: "database" })).id;
+  type InvalidColorField = Omit<Field, "optionColors"> & { optionColors: { Offen: "brown" } };
+  const update = async (fields: (Field | InvalidColorField)[], extra: { optionRenames?: OptionRename[] } = {}) => {
     const d = await database(pageId);
     return act({ action: "database.update", pageId, version: d.version, fields, views: d.views, ...extra });
   };
@@ -214,7 +217,7 @@ test("database.update stores, colours, renames and checks the colours", async ()
   await update([title, status({ options: ["Neu", "In Arbeit", "Erledigt", "Wartet"], optionColors: {} })]);
   assert.equal((await database(pageId)).fields[1].optionColors, undefined);
   // Unknown colours are refused.
-  await assert.rejects(update([title, status({ optionColors: { Offen: "brown" as never } })]));
+  await assert.rejects(update([title, { ...status(), optionColors: { Offen: "brown" } }]));
   // The API documents them.
   assert.match(JSON.stringify(openApiDocument()), /optionColors/);
 });
@@ -234,7 +237,7 @@ test("ZIP import: Notion's colours where the export has them, the rest in turn",
 });
 
 test("options created in a cell, on the board, by an import, a survey or the contacts get colours (#868)", async () => {
-  const pageId = (await act({ action: "page.create", workspaceId: wid, spaceId: boot.spaces[0].id, title: "Neu angelegt", kind: "database" })).id as string;
+  const pageId = createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: boot.spaces[0].id, title: "Neu angelegt", kind: "database" })).id;
   const fields = (await database(pageId)).fields;
   const status = fields.find((f) => f.type === "select" && f.name === "Status")!;
   // A value typed into a cell or a new board column: database.update with the option added.
@@ -249,7 +252,7 @@ test("options created in a cell, on the board, by an import, a survey or the con
   assert.ok((await database(pageId)).fields.find((f) => f.id === status.id)!.optionColors?.["Wartet auf Kunde"]);
   // A survey's answers.
   const { newQuestion } = await import("../modules/database-model/survey");
-  const surveyPage = (await act({ action: "page.create", workspaceId: wid, spaceId: boot.spaces[0].id, title: "Umfrage", kind: "database", databaseKind: "empty" })).id as string;
+  const surveyPage = createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: boot.spaces[0].id, title: "Umfrage", kind: "database", databaseKind: "empty" })).id;
   const choice = newQuestion("single", "de");
   choice.title = "Wie oft?";
   choice.options = ["Täglich", "Wöchentlich", "Selten"];
@@ -266,7 +269,7 @@ test("options created in a cell, on the board, by an import, a survey or the con
   // Categories of imported contacts.
   const { ensureOptions } = await import("../modules/contacts/contacts");
   const { CONTACT_FIELDS } = await import("../modules/database-model/database-setup");
-  const contacts = (await act({ action: "page.create", workspaceId: wid, spaceId: boot.spaces[0].id, title: "Kontakte", kind: "database", databaseKind: "contacts" })).id as string;
+  const contacts = createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: boot.spaces[0].id, title: "Kontakte", kind: "database", databaseKind: "contacts" })).id;
   await ensureOptions(contacts, CONTACT_FIELDS.tags, ["Kunde", "Done"]);
   assert.deepEqual((await database(contacts)).fields.find((f) => f.id === CONTACT_FIELDS.tags)!.optionColors, { Kunde: "orange", Done: "green" });
 });
@@ -274,7 +277,7 @@ test("options created in a cell, on the board, by an import, a survey or the con
 test("data step option-colors-163: options from before get their colours once (#868)", async () => {
   const { dataSteps, OPTION_COLORS_STEP } = await import("../modules/api/data-steps");
   const { one } = await import("../modules/platform/db");
-  const pageId = (await act({ action: "page.create", workspaceId: wid, spaceId: boot.spaces[0].id, title: "Von früher", kind: "database", databaseKind: "empty" })).id as string;
+  const pageId = createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: boot.spaces[0].id, title: "Von früher", kind: "database", databaseKind: "empty" })).id;
   const old: Field[] = [
     { id: "title", name: "Name", type: "text" },
     { id: "phase", name: "Phase", type: "select", options: ["Offen", "In Arbeit", "Erledigt", "Wartet", "Hoch"] },
@@ -283,7 +286,7 @@ test("data step option-colors-163: options from before get their colours once (#
   ];
   await run("UPDATE databases SET fields=? WHERE page_id=?", JSON.stringify(old), pageId);
   // Not a list: left alone.
-  const broken = (await act({ action: "page.create", workspaceId: wid, spaceId: boot.spaces[0].id, title: "Kaputt", kind: "database", databaseKind: "empty" })).id as string;
+  const broken = createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: boot.spaces[0].id, title: "Kaputt", kind: "database", databaseKind: "empty" })).id;
   await run("UPDATE databases SET fields=? WHERE page_id=?", "{}", broken);
   const version = (await one<{ version: number }>("SELECT version FROM databases WHERE page_id=?", pageId))!.version;
   const step = dataSteps().find((s) => s.name === OPTION_COLORS_STEP)!;

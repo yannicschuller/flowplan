@@ -6,6 +6,7 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Identity } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-ink-"));
 const { run, id, one } = await import("../modules/platform/db");
 const { createWorkspace } = await import("../modules/workspaces/seed");
@@ -14,10 +15,10 @@ const { readFileInk, saveFileInk, fileInkVersions, fileInkVersion, INK_VERSIONS_
 const { processSearchIndex, searchWorkspace } = await import("../modules/search/search-index");
 const { emptyInk, withPage } = await import("../modules/shared/ink/model");
 
-async function account(name: string) {
+async function account(name: string): Promise<Identity> {
   const uid = id();
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${name}@example.test`);
-  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" } as Identity;
+  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" };
 }
 const owner = await account("ink-owner"),
   editor = await account("ink-editor"),
@@ -27,7 +28,7 @@ const wid = await createWorkspace(owner.id, "Tinte");
 await run("INSERT INTO members VALUES(?,?,?)", wid, editor.id, "editor");
 await run("INSERT INTO members VALUES(?,?,?)", wid, viewer.id, "viewer");
 const team = (await bootstrap(owner, wid)).spaces[0].id;
-const pageId = ((await command(owner, { action: "page.create", workspaceId: wid, spaceId: team, title: "Verträge" })) as { id: string }).id;
+const pageId = createdResult(await command(owner, { action: "page.create", workspaceId: wid, spaceId: team, title: "Verträge" })).id;
 const file = async (name: string, mime: string) => {
   const fid = id();
   await run("INSERT INTO files(id,page_id,name,mime,size,created_by) VALUES(?,?,?,?,?,?)", fid, pageId, name, mime, 100, owner.id);
@@ -108,15 +109,15 @@ test("text written on the PDF is found by search", async () => {
 });
 
 test("shapes survive a save from a version that does not know them", async () => {
-  const { withShape } = await import("../modules/notebooks/ink/geometry");
-  const shaped = withShape({ id: "shape1", type: "pen", color: "#1c5fd6", width: 2, points: [] }, { kind: "ellipse", box: [100, 100, 60, 60, 0], fill: "#1c5fd6" });
+  const { withShape: withFigure } = await import("../modules/notebooks/ink/geometry");
+  const ellipseStroke = withFigure({ id: "shape1", type: "pen", color: "#1c5fd6", width: 2, points: [] }, { kind: "ellipse", box: [100, 100, 60, 60, 0], fill: "#1c5fd6" });
   let base = (await readFileInk(owner, pdf)).version;
-  base = (await saveFileInk(owner, pdf, { base, doc: ink(shaped) })).version;
+  base = (await saveFileInk(owner, pdf, { base, doc: ink(ellipseStroke) })).version;
   // An older client read it without `shape` and saves it back with a new stroke.
-  const { shape: _shape, ...plain } = shaped;
-  void _shape;
+  const { shape: _discardedFigure, ...plain } = ellipseStroke;
   await saveFileInk(editor, pdf, { base, doc: ink(plain, stroke(7)) });
   const items = (await readFileInk(owner, pdf)).doc.pages["1"];
   assert.equal(items.length, 2);
-  assert.deepEqual((items[0] as typeof shaped).shape, shaped.shape);
+  assert.equal(items[0].type, "pen");
+  assert.deepEqual(items[0].shape, ellipseStroke.shape);
 });

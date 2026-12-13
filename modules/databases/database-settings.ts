@@ -1,8 +1,9 @@
 // Stored settings of a database (modules/database-model/database-settings-schema.ts).
+import { isCellText } from "@/modules/database-model/empty-value";
 import { z } from "zod";
 import { one } from "@/modules/platform/db";
 import { HttpError } from "@/modules/platform/http-error";
-import { settingsSchema, type DatabaseSettings, type TaskAction } from "@/modules/database-model/database-settings-schema";
+import { settingsSchema, type TaskAction } from "@/modules/database-model/database-settings-schema";
 import { requirePage } from "@/modules/workspaces/permissions";
 import { validZone } from "@/modules/shared/date-values";
 import { validateCellPatch } from "./cell-patch";
@@ -15,17 +16,19 @@ import type { Field, Identity, Page } from "@/modules/shared/types";
 // this module; re-exported here for this module's callers.
 export { databaseSettings, stampAutomation, storeSettings };
 
+const settingsPatch = z.record(z.string(), z.unknown());
+const settingKeys = settingsSchema.keyof().enum;
 const TOKENS = new Set(["@today", "@now", "@actor", "@creator", "@clear"]);
 
 // Changes some settings; the rest stays. `null` removes a setting.
-export async function updateDatabaseSettings(user: Identity, page: Page, fields: Field[], input: unknown) {
+export async function updateDatabaseSettings(user: Identity, page: Page, fields: Field[], input: Parameters<typeof settingsPatch.parse>[0]) {
   const pageId = page.id;
-  const patch = z.record(z.string(), z.unknown()).parse(input);
-  const current = (await databaseSettings(pageId)) as Record<string, unknown>;
+  const patch = settingsPatch.parse(input);
+  const current: z.output<typeof settingsPatch> = await databaseSettings(pageId);
   const previous = new Map(((await databaseSettings(pageId)).automations || []).map((a) => [a.id, a]));
   for (const [key, value] of Object.entries(patch)) {
     // The card mapping has its own action (study.settings, modules/study/study.ts).
-    if (!(key in settingsSchema.shape) || key === "git" || key === "study") throw new HttpError(400, "Unbekannte Einstellung.");
+    if (!(key in settingKeys) || key === "git" || key === "study") throw new HttpError(400, "Unbekannte Einstellung.");
     if (value === null) delete current[key];
     else current[key] = value;
   }
@@ -88,7 +91,7 @@ export async function updateDatabaseSettings(user: Identity, page: Page, fields:
       } else if (action.type === "set") {
         check(action.field);
         // A fixed value must be one the property accepts.
-        if (!(typeof action.value === "string" && TOKENS.has(action.value)) && action.value !== "" && action.value !== null)
+        if (!(isCellText(action.value) && TOKENS.has(action.value)) && action.value !== "" && action.value !== null)
           try {
             await validateCellPatch(user, page, fields, { [action.field]: action.value });
           } catch {
@@ -96,10 +99,7 @@ export async function updateDatabaseSettings(user: Identity, page: Page, fields:
           }
       }
   }
-  for (const [status, ids] of Object.entries(next.workflow?.required || {})) {
-    void status;
-    ids.forEach(check);
-  }
+  for (const ids of Object.values(next.workflow?.required || {})) ids.forEach(check);
   await storeSettings(pageId, next);
   return next;
 }
@@ -127,7 +127,7 @@ async function checkTaskAction(user: Identity, page: Page, fields: Field[], acti
   } catch {
     throw new HttpError(403, "In der Datenbank für die Aufgabe darfst du keine Einträge anlegen.");
   }
-  const taskFields = JSON.parse((await one<{ fields: string }>("SELECT fields FROM databases WHERE page_id=?", target.id))?.fields || "[]") as Field[];
+  const taskFields: Field[] = JSON.parse((await one<{ fields: string }>("SELECT fields FROM databases WHERE page_id=?", target.id))?.fields || "[]");
   const typed = (fieldId: string, types: string[]) => !fieldId || types.includes(taskFields.find((f) => f.id === fieldId)?.type || "");
   if (!typed(action.personField, ["person"]) || !typed(action.dueField, ["date"])) throw unknown();
   if (action.relation && !taskFields.some((f) => f.id === action.relation && f.type === "relation" && f.relationPage === page.id)) throw unknown();

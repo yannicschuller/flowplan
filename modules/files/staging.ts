@@ -78,7 +78,12 @@ function localStaging(area: string): Staging {
       await writeFile(target, data);
     },
     async get(path) {
-      return await readFile(at(path)).catch(() => null);
+      const target = at(path);
+      try {
+        return await readFile(target);
+      } catch {
+        return null;
+      }
     },
     async list(dir) {
       const base = dir ? at(dir) : root();
@@ -97,8 +102,8 @@ function localStaging(area: string): Staging {
       for (const entry of await readdir(base, { withFileTypes: true }).catch(() => []))
         if (entry.isDirectory()) {
           const below = await walk(resolve(base, entry.name));
-          const own = await stat(resolve(base, entry.name)).catch(() => null);
-          out.push({ name: entry.name, at: Math.max(own?.mtimeMs ?? 0, ...below.map((o) => o.at)), size: below.reduce((sum, o) => sum + o.size, 0) });
+          const own = await stat(resolve(base, entry.name)).catch(() => ({ mtimeMs: 0 }));
+          out.push({ name: entry.name, at: Math.max(own.mtimeMs, ...below.map((o) => o.at)), size: below.reduce((sum, o) => sum + o.size, 0) });
         }
       return out;
     },
@@ -106,10 +111,10 @@ function localStaging(area: string): Staging {
       return await walk(dir ? at(dir) : root());
     },
     async remove(dir) {
-      await rm(dir ? at(dir) : root(), { recursive: true, force: true }).catch(() => {});
+      await rm(dir ? at(dir) : root(), { recursive: true, force: true }).catch(() => console.error("Failed to remove local staging data"));
     },
     async removeObject(path) {
-      await rm(at(path), { force: true }).catch(() => {});
+      await rm(at(path), { force: true }).catch(() => console.error("Failed to remove local staging data"));
     },
   };
 }
@@ -159,19 +164,17 @@ function bucketStaging(area: string): Staging {
   return {
     where: "bucket",
     async put(path, data) {
-      let last: unknown = null;
       const body = new Uint8Array(seal(data));
       for (let attempt = 0; attempt < 3; attempt++) {
         if (attempt) await new Promise((r) => setTimeout(r, 250 * 4 ** (attempt - 1)));
         try {
           const response = await bucketFetch(base(path), { method: "PUT", body });
           if (response.ok) return;
-          last = new Error(`PUT ${response.status}`);
+          throw new Error(`PUT ${response.status}`);
         } catch (error) {
-          last = error;
+          if (attempt === 2) throw error;
         }
       }
-      throw last;
     },
     async get(path) {
       const response = await bucketFetch(base(path), { method: "GET" });
@@ -200,10 +203,10 @@ function bucketStaging(area: string): Staging {
       return await below(dir);
     },
     async remove(dir) {
-      for (const o of await below(dir)) await bucketFetch(`${base(dir)}/${o.name}`, { method: "DELETE" }).catch(() => {});
+      for (const o of await below(dir)) await bucketFetch(`${base(dir)}/${o.name}`, { method: "DELETE" }).catch(() => console.error("Failed to remove staged object from bucket"));
     },
     async removeObject(path) {
-      await bucketFetch(base(path), { method: "DELETE" }).catch(() => {});
+      await bucketFetch(base(path), { method: "DELETE" }).catch(() => console.error("Failed to remove staged object from bucket"));
     },
   };
 }

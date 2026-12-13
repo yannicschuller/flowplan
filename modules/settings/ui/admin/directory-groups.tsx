@@ -7,18 +7,34 @@
 // what may be removed; this shows it. A membership from LDAP or the SSO
 // sign-in is read-only here: the next sync or sign-in would bring it back.
 import { monitoringSubhead } from "./monitoring-subhead";
-import { useCallback, useEffect, useId, useState } from "react";
+import { z } from "zod";
+import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
+import { useCallback, useId, useState } from "react";
 import { MagnifyingGlass, Plus, Trash, Users } from "@phosphor-icons/react";
+import { adminRequestError } from "../admin-directory";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { Avatar, Modal, showNotice } from "@/modules/ui/ui/ui";
 import { StatusBadge } from "@/modules/ui/ui/form-primitives";
 import { useAdmin } from "../admin-context";
 import { MAX_DIRECTORY_NAME } from "@/modules/instance/group-keys";
-import type { DirectoryGroupInfo, DirectoryMembership } from "@/modules/auth/directory-groups";
+import type { DirectoryMembership } from "@/modules/auth/directory-groups";
 import type { User } from "@/modules/shared/types";
 
 type T = (de: string, en: string) => string;
-type PersonView = { groups: DirectoryMembership[]; names: string[]; existing: string[] };
+const membership = z.object({
+  name: z.string(),
+  sources: z.array(z.enum(["scim", "ldap", "sso"])),
+  byHand: z.boolean().default(false),
+  removable: z.boolean(),
+  fixed: z.array(z.enum(["ldap", "sso"])),
+});
+const personView = z.object({ groups: z.array(membership), names: z.array(z.string()), existing: z.array(z.string()) });
+const groupInfo = z.object({
+  name: z.string(),
+  scim: z.boolean().optional(),
+  members: z.array(membership.extend({ userId: z.string(), userName: z.string(), email: z.string() })),
+});
+type MembershipChange = { action: "admin.directoryGroupAdd" | "admin.directoryGroupRemove"; userId: string; name: string };
 
 // The badges of a membership: SCIM, LDAP, SSO, by hand.
 function Sources({ m }: { m: Pick<DirectoryMembership, "sources" | "byHand"> }) {
@@ -44,40 +60,48 @@ const fixedHint = (m: Pick<DirectoryMembership, "fixed" | "removable">, t: T) =>
     : t(`Kommt aus ${from} – dort ändern.`, `Comes from ${from} – change it there.`);
 };
 
-// "Verzeichnisgruppen" of one person (the details panel).
-export function PersonDirectoryGroups({ user }: { user: Pick<User, "id" | "name"> }) {
+function useMembershipChange(refresh: (signal?: AbortSignal) => Promise<void>) {
   const t = useT();
   const { mutate, load, onError } = useAdmin();
-  const [view, setView] = useState<PersonView | null>(null);
-  const [name, setName] = useState("");
   const [busy, setBusy] = useState(false);
-  const inputId = useId(),
-    listId = useId(),
-    hintId = useId();
-  const refresh = useCallback(async () => {
-    try {
-      setView((await mutate({ action: "admin.directoryGroups", userId: user.id })) as PersonView);
-    } catch (e) {
-      onError((e as Error).message);
-    }
-  }, [mutate, onError, user.id]);
-  useEffect(() => void refresh(), [refresh]);
+  const refreshGroups = useCallback((signal?: AbortSignal) =>
+    refresh(signal).catch((e) => {
+      if (!signal?.aborted) onError(adminRequestError(e, t));
+    }), [refresh, onError, t]);
+  useAbortableTask(refreshGroups, { onError: (e) => onError(adminRequestError(e, t)) });
   // A change, then this list and the administration's data (the person's limits).
-  const change = async (body: Record<string, unknown>, done: string) => {
+  const change = async (body: MembershipChange, done: string) => {
     setBusy(true);
     try {
       await mutate(body);
       showNotice(done);
-      await refresh();
+      await refreshGroups();
       await load();
       return true;
     } catch (e) {
-      onError((e as Error).message);
+      onError(adminRequestError(e, t));
       return false;
     } finally {
       setBusy(false);
     }
   };
+  return { busy, change };
+}
+
+// "Verzeichnisgruppen" of one person (the details panel).
+export function PersonDirectoryGroups({ user }: { user: Pick<User, "id" | "name"> }) {
+  const t = useT();
+  const { mutate } = useAdmin();
+  const [view, setView] = useState<z.infer<typeof personView> | null>(null);
+  const [name, setName] = useState("");
+  const inputId = useId(),
+    listId = useId(),
+    hintId = useId();
+  const refresh = useCallback(async (signal?: AbortSignal) => {
+    const result = await mutate({ action: "admin.directoryGroups", userId: user.id });
+    if (!signal?.aborted) setView(personView.parse(result));
+  }, [mutate, user.id]);
+  const { busy, change } = useMembershipChange(refresh);
   const trimmed = name.trim();
   const has = !!view?.groups.some((g) => g.name.toLowerCase() === trimmed.toLowerCase() && g.removable);
   const add = async () => {
@@ -97,10 +121,10 @@ export function PersonDirectoryGroups({ user }: { user: Pick<User, "id" | "name"
       ) : view.groups.length === 0 ? (
         <p className="ux-more-note muted">{t("In keiner Verzeichnisgruppe (SCIM, LDAP, SSO).", "In no directory group (SCIM, LDAP, SSO).")}</p>
       ) : (
-        <ul className="dir-group-list [display:grid] gap-fixed-4 m-[0_0_theme(--spacing-fixed-10)] p-[0] [list-style:none]">
+        <ul className="dir-group-list display-grid gap-fixed-4 m-[0_0_theme(--spacing-fixed-10)] p-[0] [list-style:none]">
           {view.groups.map((g) => (
             <li key={g.name} className="dir-group-item flex items-center gap-fixed-10 p-[theme(--spacing-fixed-8)_theme(--spacing-fixed-10)]">
-              <span className="dir-group-text [display:grid] flex-[1] gap-fixed-2 min-w-[0] wrap-anywhere">
+              <span className="dir-group-text display-grid flex-1 gap-fixed-2 min-w-[0] wrap-anywhere">
                 <strong>{g.name}</strong>
                 <Sources m={g} />
                 {fixedHint(g, t) && <small className="limit-source block text-secondary-text [font-size:var(--text-sm)]">{fixedHint(g, t)}</small>}
@@ -111,7 +135,7 @@ export function PersonDirectoryGroups({ user }: { user: Pick<User, "id" | "name"
                   className="button compact"
                   disabled={busy}
                   aria-label={t(`${user.name} aus „${g.name}“ entfernen`, `Remove ${user.name} from “${g.name}”`)}
-                  onClick={() => void change({ action: "admin.directoryGroupRemove", userId: user.id, name: g.name }, t(`${user.name} ist nicht mehr in „${g.name}“.`, `${user.name} is no longer in “${g.name}”.`))}
+                  onClick={() => change({ action: "admin.directoryGroupRemove", userId: user.id, name: g.name }, t(`${user.name} ist nicht mehr in „${g.name}“.`, `${user.name} is no longer in “${g.name}”.`))}
                 >
                   <Trash size={15} aria-hidden /> {t("Entfernen", "Remove")}
                 </button>
@@ -137,7 +161,7 @@ export function PersonDirectoryGroups({ user }: { user: Pick<User, "id" | "name"
           onKeyDown={(e) => {
             if (e.key === "Enter") {
               e.preventDefault();
-              void add();
+              return add();
             }
           }}
         />
@@ -148,7 +172,7 @@ export function PersonDirectoryGroups({ user }: { user: Pick<User, "id" | "name"
               <option key={n} value={n} />
             ))}
         </datalist>
-        <button type="button" className="button compact" disabled={!trimmed || has || busy} onClick={() => void add()}>
+        <button type="button" className="button compact" disabled={!trimmed || has || busy} onClick={add}>
           <Plus size={15} aria-hidden /> {t("Hinzufügen", "Add")}
         </button>
       </span>
@@ -180,35 +204,19 @@ export function DirectoryMembersButton({ name, label }: { name: string; label: s
 
 export function DirectoryMembersDialog({ name, onClose }: { name: string; onClose: () => void }) {
   const t = useT();
-  const { data, ensure, mutate, load, onError } = useAdmin();
-  const [info, setInfo] = useState<DirectoryGroupInfo | null>(null);
+  const { data, load, mutate, onError } = useAdmin();
+  const [info, setInfo] = useState<z.infer<typeof groupInfo> | null>(null);
   const [query, setQuery] = useState("");
-  const [busy, setBusy] = useState(false);
   // The people to choose from come with the administration's data.
-  useEffect(() => {
-    if (!data) ensure();
-  }, [data, ensure]);
-  const refresh = useCallback(async () => {
-    try {
-      setInfo((await mutate({ action: "admin.directoryGroupMembers", name })) as DirectoryGroupInfo);
-    } catch (e) {
-      onError((e as Error).message);
-    }
-  }, [mutate, onError, name]);
-  useEffect(() => void refresh(), [refresh]);
-  const change = async (body: Record<string, unknown>, done: string) => {
-    setBusy(true);
-    try {
-      await mutate(body);
-      showNotice(done);
-      await refresh();
-      await load();
-    } catch (e) {
-      onError((e as Error).message);
-    } finally {
-      setBusy(false);
-    }
-  };
+  const loadPeople = useCallback(async () => {
+    if (!data) await load();
+  }, [data, load]);
+  useAbortableTask(loadPeople, { onError: (e) => onError(e.message) });
+  const refresh = useCallback(async (signal?: AbortSignal) => {
+    const result = await mutate({ action: "admin.directoryGroupMembers", name });
+    if (!signal?.aborted) setInfo(groupInfo.parse(result));
+  }, [mutate, name]);
+  const { busy, change } = useMembershipChange(refresh);
   const groupName = info?.name ?? name;
   const inGroup = new Set((info?.members || []).filter((m) => m.removable).map((m) => m.userId));
   const needle = query.trim().toLocaleLowerCase();
@@ -227,11 +235,11 @@ export function DirectoryMembersDialog({ name, onClose }: { name: string; onClos
       ) : info.members.length === 0 ? (
         <p className="muted">{t("Noch keine Mitglieder.", "No members yet.")}</p>
       ) : (
-        <ul className="dir-group-list [display:grid] gap-fixed-4 m-[0_0_theme(--spacing-fixed-10)] p-[0] [list-style:none]" aria-label={t("Mitglieder", "Members")}>
+        <ul className="dir-group-list display-grid gap-fixed-4 m-[0_0_theme(--spacing-fixed-10)] p-[0] [list-style:none]" aria-label={t("Mitglieder", "Members")}>
           {info.members.map((m) => (
             <li key={m.userId} className="dir-group-item flex items-center gap-fixed-10 p-[theme(--spacing-fixed-8)_theme(--spacing-fixed-10)]">
               <Avatar name={m.userName} userId={m.userId} />
-              <span className="dir-group-text [display:grid] flex-[1] gap-fixed-2 min-w-[0] wrap-anywhere">
+              <span className="dir-group-text display-grid flex-1 gap-fixed-2 min-w-[0] wrap-anywhere">
                 <strong>{m.userName}</strong>
                 {m.email && <small className="muted">{m.email}</small>}
                 <Sources m={m} />
@@ -243,7 +251,7 @@ export function DirectoryMembersDialog({ name, onClose }: { name: string; onClos
                   className="button compact"
                   disabled={busy}
                   aria-label={t(`${m.userName} entfernen`, `Remove ${m.userName}`)}
-                  onClick={() => void change({ action: "admin.directoryGroupRemove", userId: m.userId, name: groupName }, t(`${m.userName} ist nicht mehr in „${groupName}“.`, `${m.userName} is no longer in “${groupName}”.`))}
+                  onClick={() => change({ action: "admin.directoryGroupRemove", userId: m.userId, name: groupName }, t(`${m.userName} ist nicht mehr in „${groupName}“.`, `${m.userName} is no longer in “${groupName}”.`))}
                 >
                   <Trash size={15} aria-hidden /> {t("Entfernen", "Remove")}
                 </button>
@@ -258,17 +266,19 @@ export function DirectoryMembersDialog({ name, onClose }: { name: string; onClos
         <input type="search" aria-label={t("Person suchen", "Search a person")} placeholder={t("Name oder E-Mail suchen …", "Search name or email …")} value={query} onChange={(e) => setQuery(e.target.value)} />
       </span>
       {needle && candidates.length === 0 && <p className="muted">{t("Niemand gefunden.", "Nobody found.")}</p>}
-      <ul className="merge-candidates [display:grid] gap-fixed-4 m-[0] p-[0] [list-style:none]">
+      <ul className="merge-candidates display-grid gap-fixed-4 m-[0] p-[0] [list-style:none]">
         {candidates.map((u) => (
           <li key={u.id}>
             <button
               type="button"
               className="merge-candidate flex items-center gap-fixed-10 w-full p-[theme(--spacing-fixed-8)_theme(--spacing-fixed-10)] text-start"
               disabled={busy}
-              onClick={() => void change({ action: "admin.directoryGroupAdd", userId: u.id, name: groupName }, t(`${u.name} ist jetzt in „${groupName}“.`, `${u.name} is now in “${groupName}”.`)).then(() => setQuery(""))}
+              onClick={async () => {
+                if (await change({ action: "admin.directoryGroupAdd", userId: u.id, name: groupName }, t(`${u.name} ist jetzt in „${groupName}“.`, `${u.name} is now in “${groupName}”.`))) setQuery("");
+              }}
             >
               <Avatar name={u.name} userId={u.id} />
-              <span className="merge-candidate-text [display:grid] flex-[1] min-w-[0]">
+              <span className="merge-candidate-text display-grid flex-1 min-w-[0]">
                 <strong>{u.name}</strong>
                 <small>{u.email}</small>
               </span>

@@ -3,6 +3,7 @@
 // One hub per process; in cluster mode cursor moves and board signals also
 // go to the other instances (modules/platform/cluster/bus.ts), whose hubs keep the same
 // cursors and deliver them to their viewers.
+import { z } from "zod";
 import { onBus, publish } from "@/modules/platform/cluster/bus";
 import { audienceEvent, boardRoom, joinAudience } from "@/modules/platform/live-audience";
 
@@ -28,7 +29,7 @@ type Listener = { userId: string; send: (event: string) => void };
 type Board = { cursors: Map<string, BoardCursor>; listeners: Set<Listener> };
 
 const STALE_MS = 15_000;
-const hub = globalThis as unknown as { flowplanBoards?: Map<string, Board> };
+const hub: typeof globalThis & { flowplanBoards?: Map<string, Board>; flowplanBoardBus?: boolean } = globalThis;
 const boards = (hub.flowplanBoards ??= new Map());
 
 function board(pageId: string) {
@@ -39,7 +40,9 @@ function board(pageId: string) {
   }
   return b;
 }
-function broadcast(b: Board, payload: unknown, except?: string) {
+type BoardSignal = { type: string; [key: string]: z.JSONType | undefined };
+type BoardEvent = BoardSignal | { type: "leave"; userId: string } | ({ type: "cursor" } & BoardCursor);
+function broadcast(b: Board, payload: BoardEvent, except?: string) {
   const event = `data: ${JSON.stringify(payload)}\n\n`;
   for (const listener of b.listeners)
     if (listener.userId !== except)
@@ -60,13 +63,15 @@ function sweep(pageId: string, b: Board) {
 }
 
 type Point = { x: number; y: number; laser?: boolean; view?: BoardView; sheet?: string; present?: number; mark?: boolean };
-const bus = globalThis as unknown as { flowplanBoardBus?: boolean };
-if (!bus.flowplanBoardBus) {
-  bus.flowplanBoardBus = true;
+type BoardMessage =
+  | { k: "move"; pageId: string; user: { id: string; name: string }; point: Point | null }
+  | { k: "signal"; pageId: string; payload: BoardSignal; except?: string };
+const boardMessage = z.custom<BoardMessage>((value) => z.util.isObject(value) && (value.k === "move" || value.k === "signal"));
+if (!hub.flowplanBoardBus) {
+  hub.flowplanBoardBus = true;
   onBus("board", (payload) => {
-    const message = payload as
-      | { k: "move"; pageId: string; user: { id: string; name: string }; point: Point | null }
-      | { k: "signal"; pageId: string; payload: { type: string } & Record<string, unknown>; except?: string };
+    const { data: message } = boardMessage.safeParse(payload);
+    if (!message) return;
     if (message.k === "move") moveHere(message.pageId, message.user, message.point);
     else if (message.k === "signal") signalHere(message.pageId, message.payload, message.except);
   });
@@ -89,20 +94,18 @@ function moveHere(pageId: string, user: { id: string; name: string }, point: Poi
       x: Math.round(point.x),
       y: Math.round(point.y),
       at: Date.now(),
-      ...(point.laser ? { laser: true } : {}),
-      ...(point.sheet ? { sheet: point.sheet } : {}),
-      ...(point.present ? { present: point.present } : {}),
-      ...(point.mark ? { mark: true } : {}),
-      ...(point.view
-        ? {
-            view: {
-              x: Math.round(point.view.x),
-              y: Math.round(point.view.y),
-              w: Math.round(point.view.w),
-              h: Math.round(point.view.h),
-            },
-          }
-        : {}),
+      ...(!!point.laser && { laser: true }),
+      ...(!!point.sheet && { sheet: point.sheet }),
+      ...(!!point.present && { present: point.present }),
+      ...(!!point.mark && { mark: true }),
+      ...(!!point.view && {
+        view: {
+          x: Math.round(point.view.x),
+          y: Math.round(point.view.y),
+          w: Math.round(point.view.w),
+          h: Math.round(point.view.h),
+        },
+      }),
     };
     b.cursors.set(user.id, cursor);
     broadcast(b, { type: "cursor", ...cursor }, user.id);
@@ -148,11 +151,11 @@ export function watchBoard(
 // Workshop facilitation (modules/whiteboards/whiteboard-facilitation.ts): a short signal to
 // everyone on the board (or everyone but one person). It never carries
 // private content: who reads the new state asks for their own view of it.
-export function signalBoard(pageId: string, payload: { type: string } & Record<string, unknown>, except?: string) {
+export function signalBoard(pageId: string, payload: BoardSignal, except?: string) {
   signalHere(pageId, payload, except);
   publish("board", { k: "signal", pageId, payload, except });
 }
-function signalHere(pageId: string, payload: { type: string } & Record<string, unknown>, except?: string) {
+function signalHere(pageId: string, payload: BoardSignal, except?: string) {
   const b = boards.get(pageId);
   if (b) broadcast(b, payload, except);
 }

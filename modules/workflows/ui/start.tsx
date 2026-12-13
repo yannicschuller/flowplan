@@ -5,7 +5,11 @@
 // gaps in a short assistant (a page, a database, a property, a person …);
 // the AI builder shows its draft for review first. Whatever is chosen goes
 // into the draft as one change (undo takes it back) – never activated.
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { z } from "zod";
+import { errorText } from "@/modules/platform/error-message";
+import { useLiveRef } from "@/modules/ui/ui/use-live-ref";
+import { isConfigText } from "@/modules/workflows/node-schema";
+import { useId, useMemo, useRef, useState } from "react";
 import {
   Broadcast,
   CalendarCheck,
@@ -29,10 +33,11 @@ import { gapDatabase, missingGaps, workflowTemplates, type Gap, type GapAnswers,
 import { DatabaseSelect, FieldSelect, Labeled, PageSelect, useResources } from "./config-form";
 import { useDatabases } from "./use-databases";
 import { typeName, type T, type Workspace, useStableT } from "./model";
+import type { WorkflowErrorHandler } from "./workflow-error-handler";
 import { cn } from "@/modules/ui/cn";
 import { CHECK, DIALOG, GROUP, ISSUE, ISSUE_ERROR, ISSUES } from "./styles";
 
-const ICONS: Record<string, typeof ListPlus> = { ListPlus, CalendarCheck, ClipboardText, Newspaper, EnvelopeSimpleOpen, Broadcast };
+const ICONS = new Map(Object.entries({ ListPlus, CalendarCheck, ClipboardText, Newspaper, EnvelopeSimpleOpen, Broadcast }));
 
 type Props = {
   pageId: string;
@@ -41,7 +46,7 @@ type Props = {
   onBlank: () => void;
   onApply: (graph: WorkflowGraph) => void;
   onAi: () => void;
-  onError: (e: unknown) => void;
+  onError: WorkflowErrorHandler;
 };
 
 // The start screen of an empty draft.
@@ -80,20 +85,20 @@ export function StartScreen(props: Props) {
             type="file"
             accept="application/json,.json"
             hidden
-            onChange={(e) => {
+            onChange={async (e) => {
               const f = e.target.files?.[0];
               e.target.value = "";
-              if (f) void readFile(f);
+              if (f) await readFile(f);
             }}
           />
         </div>
       </div>
-      <h3 className="mx-0 mt-6 mb-0 text-md font-semibold tracking-[0.04em] text-secondary-text uppercase">{t("Vorlagen", "Templates")}</h3>
-      <div className="template-grid display-grid gap-fixed-15 mt-2.5 grid-cols-[repeat(auto-fill,minmax(16.25rem,1fr))] [&>button>svg]:text-secondary-text" role="list">
+      <h3 className="mx-0 mt-6 mb-0 text-md font-semibold tracking-label text-secondary-text uppercase">{t("Vorlagen", "Templates")}</h3>
+      <div className="template-grid display-grid gap-fixed-15 mt-2.5 grid-cols-[repeat(auto-fill,minmax(16.25rem,1fr))] [&>button>svg]:text-secondary-text">
         {templates.map((x) => {
-          const Icon = ICONS[x.icon] || MagicWand;
+          const Icon = ICONS.get(x.icon) || MagicWand;
           return (
-            <button key={x.id} type="button" role="listitem" data-template={x.id} onClick={() => setTemplate(x)}>
+            <button key={x.id} type="button" data-template={x.id} onClick={() => setTemplate(x)}>
               <Icon size={22} aria-hidden />
               <strong>{x.name}</strong>
               <small>{x.description}</small>
@@ -131,7 +136,7 @@ export function StartScreen(props: Props) {
           onDone={async (answers) => {
             try {
               const mapping: Record<string, string> = {};
-              for (const [k, v] of Object.entries(answers)) if (typeof v === "string" && v) mapping[decodeGap(k)] = v;
+              for (const [k, v] of Object.entries(answers)) if (isConfigText(v) && v) mapping[decodeGap(k)] = v;
               await api("/api/command", { action: "workflow.import", pageId: props.pageId, data: importing.data, mapping });
               setImporting(null);
               // The draft arrives over the live sync.
@@ -147,11 +152,12 @@ export function StartScreen(props: Props) {
 
 /* ---------- Imports: unresolved references as gaps ---------- */
 
+type AssistantGap = Gap & { importedTypes?: string[] };
 type Unresolved = { id: string; kind: string; title: string; of?: string; types?: string[] };
 const encodeGap = (id: string) => `r_${id.replace(/[^a-zA-Z0-9]/g, (c) => `_${c.charCodeAt(0).toString(16)}_`)}`;
 const decodeGap = (gap: string) => gap.slice(2).replace(/_([0-9a-f]+)_/g, (_, hex: string) => String.fromCharCode(parseInt(hex, 16)));
-function unresolvedGaps(list: Unresolved[], mapped: Record<string, string>, t: (de: string, en: string) => string): Gap[] {
-  const out: Gap[] = [];
+function unresolvedGaps(list: Unresolved[], mapped: Record<string, string>, t: (de: string, en: string) => string): AssistantGap[] {
+  const out: AssistantGap[] = [];
   for (const u of list) {
     const name = u.title ? `„${u.title}“` : t("(ohne Titel)", "(untitled)");
     if (u.kind === "database") out.push({ id: encodeGap(u.id), kind: "database", label: t(`Datenbank ${name}`, `Database ${name}`), optional: true });
@@ -161,7 +167,7 @@ function unresolvedGaps(list: Unresolved[], mapped: Record<string, string>, t: (
     else if (u.kind === "field") {
       // A property of a database that was matched: picked among its properties.
       const db = u.of ? mapped[u.of] : undefined;
-      if (db) out.push({ id: encodeGap(u.id), kind: "field", of: `db:${db}`, types: u.types as Field["type"][], label: t(`Eigenschaft ${name}`, `Property ${name}`), optional: true });
+      if (db) out.push({ id: encodeGap(u.id), kind: "field", of: `db:${db}`, importedTypes: u.types, label: t(`Eigenschaft ${name}`, `Property ${name}`), optional: true });
     } else if (u.kind === "credential")
       out.push({ id: encodeGap(u.id), kind: "toggle", label: t(`Zugangsdaten ${name} – nach dem Import im HTTP-Knoten neu verknüpfen`, `Credential ${name} – link it again in the HTTP node after the import`), optional: true, value: "info" });
     else out.push({ id: encodeGap(u.id), kind: "toggle", label: t(`${name} – im Entwurf neu wählen`, `${name} – choose it again in the draft`), optional: true, value: "info" });
@@ -183,7 +189,7 @@ function GapAssistant({
 }: {
   title: string;
   intro: string;
-  gaps: Gap[];
+  gaps: AssistantGap[];
   pageId: string;
   ws: Workspace;
   optional?: boolean;
@@ -191,14 +197,14 @@ function GapAssistant({
   onDone: (answers: GapAnswers, fields: Map<string, Field[]>) => Promise<void> | void;
 }) {
   const t = useStableT();
-  const [answers, setAnswers] = useState<GapAnswers>(() => Object.fromEntries(gaps.filter((g) => g.kind === "toggle" && g.value !== "info").map((g) => [g.id, g.value ?? true])));
+  const [answers, setAnswers] = useState<Record<string, GapEdit>>(() => Object.fromEntries(gaps.filter((g) => g.kind === "toggle" && g.value !== "info").map((g) => [g.id, g.value !== false])));
   const [busy, setBusy] = useState(false);
   // The databases chosen (or fixed by an import) and their properties.
   const dbOf = (g: Gap) => (g.of?.startsWith("db:") ? g.of.slice(3) : gapDatabase(gaps, g, answers));
   const dbs = useMemo(() => [...new Set(gaps.map((g) => (g.kind === "database" ? String(answers[g.id] || "") : g.of ? dbOf(g) : "")).filter(Boolean))].sort(), [gaps, answers]); // eslint-disable-line react-hooks/exhaustive-deps
   const { fields } = useDatabases(dbs);
   const missing = optional ? [] : missingGaps(gaps, answers);
-  const set = (id: string, v: unknown) => setAnswers((a) => ({ ...a, [id]: v }));
+  const set = (id: string, v: GapEdit) => setAnswers((a) => ({ ...a, [id]: v }));
   return (
     <Modal sheet open onClose={onClose} title={title} wide>
       <div className={DIALOG}>
@@ -234,9 +240,11 @@ function GapAssistant({
   );
 }
 
-function GapField({ gap: g, value, answers, database, fields, pageId, ws, onChange, t }: { gap: Gap; value: unknown; answers: GapAnswers; database: string; fields: Map<string, Field[]>; pageId: string; ws: Workspace; onChange: (v: unknown) => void; t: T }) {
+type GapEdit = string | boolean | Record<string, string>;
+
+function GapField({ gap: g, value, answers, database, fields, pageId, ws, onChange, t }: { gap: AssistantGap; value: GapEdit | undefined; answers: GapAnswers; database: string; fields: Map<string, Field[]>; pageId: string; ws: Workspace; onChange: (v: GapEdit) => void; t: T }) {
   const id = useId();
-  const v = typeof value === "string" ? value : "";
+  const v = isConfigText(value) ? value : "";
   const label = g.label + (g.optional || g.kind === "toggle" ? "" : " *");
   const own = database ? fields.get(database) || [] : [];
   if (g.kind === "toggle") {
@@ -267,7 +275,8 @@ function GapField({ gap: g, value, answers, database, fields, pageId, ws, onChan
       </Labeled>
     );
   if (g.kind === "field") {
-    const fit = own.filter((f) => !g.types?.length || g.types.includes(f.type));
+    const types = g.importedTypes ?? g.types;
+    const fit = own.filter((f) => !types?.length || types.includes(f.type));
     return (
       <Labeled id={id} label={label}>
         <FieldSelect id={id} fields={fit} value={v} disabled={!database} onChange={onChange} t={t} empty={database ? undefined : t("Erst die Datenbank wählen", "Choose the database first")} />
@@ -287,7 +296,7 @@ function GapField({ gap: g, value, answers, database, fields, pageId, ws, onChan
   }
   if (g.kind === "routing") {
     const field = own.find((f) => f.id === answers[g.of || ""]);
-    const routes = (value && typeof value === "object" ? value : {}) as Record<string, string>;
+    const routes = z.util.isObject(value) ? value : {};
     return (
       <fieldset className={GROUP}>
         <legend>{g.label}</legend>
@@ -319,7 +328,7 @@ function GapField({ gap: g, value, answers, database, fields, pageId, ws, onChan
 
 // Chat webhooks released for workflows; inbound addresses of this workflow
 // (owners create one right here).
-function ResourceGap({ gap, id, label, value, pageId, ws, onChange, t }: { gap: Gap; id: string; label: string; value: string; pageId: string; ws: Workspace; onChange: (v: unknown) => void; t: T }) {
+function ResourceGap({ gap, id, label, value, pageId, ws, onChange, t }: { gap: Gap; id: string; label: string; value: string; pageId: string; ws: Workspace; onChange: (v: string) => void; t: T }) {
   const { res, reload } = useResources(pageId);
   const [sender, setSender] = useState("");
   const [busy, setBusy] = useState(false);
@@ -328,13 +337,7 @@ function ResourceGap({ gap, id, label, value, pageId, ws, onChange, t }: { gap: 
     gap.kind === "chatHook"
       ? (res?.chatHooks || []).map((h) => [h.id, h.host])
       : (res?.addresses || []).map((a) => [a.id, a.label || t("Ohne Namen", "Unnamed")]);
-  // A fresh address is chosen as soon as it is there.
-  const before = useRef<number | null>(null);
-  useEffect(() => {
-    if (gap.kind !== "address" || !res) return;
-    if (before.current !== null && res.addresses.length > before.current && !value) onChange(res.addresses.at(-1)!.id);
-    before.current = res.addresses.length;
-  }, [res, gap.kind, value, onChange]);
+  const choice = useLiveRef({ pageId, workspaceId: ws.workspaceId, value, onChange });
   return (
     <Labeled id={id} label={label}>
       <Select id={id} value={value} onChange={(e) => onChange(e.target.value)}>
@@ -360,10 +363,13 @@ function ResourceGap({ gap, id, label, value, pageId, ws, onChange, t }: { gap: 
               setBusy(true);
               setError("");
               try {
-                await api("/api/command", { action: "inbound.save", workspaceId: ws.workspaceId, pageId, label: t("Workflow", "Workflow"), senders: [sender.trim()] });
+                const address = await api<{ id: string }>("/api/command", { action: "inbound.save", workspaceId: ws.workspaceId, pageId, label: t("Workflow", "Workflow"), senders: [sender.trim()] });
+                const current = choice.current;
+                if (!current || current.pageId !== pageId || current.workspaceId !== ws.workspaceId) return;
                 reload();
+                if (!current.value) current.onChange(address.id);
               } catch (e) {
-                setError((e as Error).message);
+                setError(errorText(e));
               } finally {
                 setBusy(false);
               }
@@ -383,16 +389,18 @@ function ResourceGap({ gap, id, label, value, pageId, ws, onChange, t }: { gap: 
 type AiResult = { graph: WorkflowGraph; title: string | null; explanation: string | null; dropped: string[]; gaps: { nodeId: string; key: string }[] };
 
 // "Mit KI entwerfen": a sentence → a draft to review → into the draft.
-export function AiBuilderDialog({ open, pageId, replaces, onClose, onApply, onError }: { open: boolean; pageId: string; replaces: boolean; onClose: () => void; onApply: (graph: WorkflowGraph) => void; onError: (e: unknown) => void }) {
+export function AiBuilderDialog({ open, pageId, replaces, onClose, onApply, onError }: { open: boolean; pageId: string; replaces: boolean; onClose: () => void; onApply: (graph: WorkflowGraph) => void; onError: WorkflowErrorHandler }) {
   const t = useStableT();
   const locale = useLocale();
   const id = useId();
   const [prompt, setPrompt] = useState("");
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<AiResult | null>(null);
-  useEffect(() => {
+  const [wasOpen, setWasOpen] = useState(open);
+  if (open !== wasOpen) {
+    setWasOpen(open);
     if (open) setResult(null);
-  }, [open]);
+  }
   const issues = useMemo(() => (result ? checkGraph(result.graph).map((i) => ({ ...i, message: issueMessage(i, locale) })) : []), [result, locale]);
   const labels = new Map((result?.graph.nodes || []).map((n) => [n.id, n.label]));
   const gapNodes = new Set((result?.gaps || []).map((g) => g.nodeId));

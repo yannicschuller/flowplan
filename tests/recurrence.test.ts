@@ -12,6 +12,7 @@ import {
   recurrenceSchema,
 } from "../modules/shared/recurrence";
 import { translate } from "../modules/i18n/i18n";
+import { createdResult } from "./helpers/created-result";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(
   join(tmpdir(), "flowplan-recurrence-"),
 );
@@ -115,7 +116,7 @@ test("occurrences follow the rule, skip ahead, clamp month ends and stop at limi
   );
 });
 
-async function account(name: string) {
+async function account(name: string): Promise<Identity> {
   const uid = id();
   await run(
     "INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)",
@@ -132,7 +133,7 @@ async function account(name: string) {
     isAdmin: false,
     disabled: 0,
     created_at: "",
-  } as Identity;
+  };
 }
 
 test("rules are versioned record edits and survive copies and archives", async () => {
@@ -140,28 +141,26 @@ test("rules are versioned record edits and survive copies and archives", async (
     viewer = await account("rec-viewer");
   const wid = await createWorkspace(owner.id, "Wiederholung");
   await run("INSERT INTO members VALUES(?,?,?)", wid, viewer.id, "viewer");
-  const page = (
-    (await command(owner, {
+  const page = createdResult(
+    await command(owner, {
       action: "page.create",
       workspaceId: wid,
       spaceId: (await bootstrap(owner, wid)).spaces[0].id,
       title: "Termine",
       kind: "database",
-    })) as { id: string }
+    }),
   ).id;
-  const row = (
-    (await command(owner, {
+  const row = createdResult(
+    await command(owner, {
       action: "row.create",
       pageId: page,
       cells: { title: "Jour fixe" },
-    })) as {
-      id: string;
-    }
+    }),
   ).id;
   const version = async () =>
     (await one<{ version: number }>("SELECT version FROM rows WHERE id=?", row))!
       .version;
-  const set = async (recurrence: unknown, as = owner, v?: number) =>
+  const set = async (recurrence: { freq: string; interval: number } | null, as = owner, v?: number) =>
     await command(as, {
       action: "row.recurrence",
       pageId: page,
@@ -177,9 +176,7 @@ test("rules are versioned record edits and survive copies and archives", async (
   await set(rule);
   assert.equal(await version(), before + 1);
   assert.deepEqual(parseRecurrence((await rows(page))[0].recurrence), rule);
-  const copy = (
-    (await command(owner, { action: "page.duplicate", pageId: page })) as { id: string }
-  ).id;
+  const copy = createdResult(await command(owner, { action: "page.duplicate", pageId: page })).id;
   assert.deepEqual(parseRecurrence((await rows(copy))[0].recurrence), rule);
   const destination = await createWorkspace(owner.id, "Wiederholung Import");
   const imported = await importArchive(
@@ -208,14 +205,14 @@ test("skipped occurrences disappear and repeating reminders fire once per occurr
   const { processDateReminders } = await import("../modules/databases/date-reminders");
   const owner = await account("rec-reminder");
   const wid = await createWorkspace(owner.id, "Serienerinnerung");
-  const page = (
-    (await command(owner, {
+  const page = createdResult(
+    await command(owner, {
       action: "page.create",
       workspaceId: wid,
       spaceId: (await bootstrap(owner, wid)).spaces[0].id,
       title: "Serie",
       kind: "database",
-    })) as { id: string }
+    }),
   ).id;
   const d = await (await import("../modules/api/api")).database(page);
   await command(owner, {
@@ -231,12 +228,12 @@ test("skipped occurrences disappear and repeating reminders fire once per occurr
   const start = Date.now() + 3600000;
   const iso = (ms: number) =>
     new Date(ms).toISOString().replace(/\.\d+Z$/, "Z");
-  const row = (
-    (await command(owner, {
+  const row = createdResult(
+    await command(owner, {
       action: "row.create",
       pageId: page,
       cells: { title: "Stand-up", due: iso(start) },
-    })) as { id: string }
+    }),
   ).id;
   await command(owner, {
     action: "row.recurrence",
@@ -280,14 +277,14 @@ test("a single occurrence can be detached into its own record", async () => {
     viewer = await account("rec-detach-viewer");
   const wid = await createWorkspace(owner.id, "Einzeltermin");
   await run("INSERT INTO members VALUES(?,?,?)", wid, viewer.id, "viewer");
-  const page = (
-    (await command(owner, {
+  const page = createdResult(
+    await command(owner, {
       action: "page.create",
       workspaceId: wid,
       spaceId: (await bootstrap(owner, wid)).spaces[0].id,
       title: "Serie",
       kind: "database",
-    })) as { id: string }
+    }),
   ).id;
   await command(owner, {
     action: "database.update",
@@ -300,8 +297,8 @@ test("a single occurrence can be detached into its own record", async () => {
     ],
     views: (await database(page)).views,
   });
-  const row = (
-    (await command(owner, {
+  const row = createdResult(
+    await command(owner, {
       action: "row.create",
       pageId: page,
       cells: {
@@ -309,7 +306,7 @@ test("a single occurrence can be detached into its own record", async () => {
         start: "2026-03-02T09:00",
         end: "2026-03-02T10:00",
       },
-    })) as { id: string }
+    }),
   ).id;
   const version = async () =>
     (await one<{ version: number }>("SELECT version FROM rows WHERE id=?", row))!
@@ -329,7 +326,7 @@ test("a single occurrence can be detached into its own record", async () => {
     id(),
   );
   const detach = async (date: string, as = owner, v?: number) =>
-    (await command(as, {
+    await command(as, {
       action: "row.detachOccurrence",
       pageId: page,
       rowId: row,
@@ -337,13 +334,13 @@ test("a single occurrence can be detached into its own record", async () => {
       date,
       startField: "start",
       endField: "end",
-    })) as { id: string };
+    });
   await assert.rejects(async () => await detach("2026-03-16", viewer), /Berechtigung/);
   await assert.rejects(async () => await detach("2026-03-16", owner, (await version()) + 1), /geändert/);
   // Not an occurrence: wrong weekday, or the first (stored) date.
   await assert.rejects(async () => await detach("2026-03-17"), /gibt es/);
   await assert.rejects(async () => await detach("2026-03-02"), /gibt es/);
-  const single = (await detach("2026-03-16")).id;
+  const single = createdResult(await detach("2026-03-16")).id;
   const created = (await rows(page)).find((r) => r.id === single)!;
   assert.deepEqual(
     [created.cells.title, created.cells.start, created.cells.end],
@@ -380,14 +377,14 @@ test("a single occurrence can be detached into its own record", async () => {
 test("a series splits at an occurrence into two series", async () => {
   const owner = await account("rec-split");
   const wid = await createWorkspace(owner.id, "Serienteilung");
-  const page = (
-    (await command(owner, {
+  const page = createdResult(
+    await command(owner, {
       action: "page.create",
       workspaceId: wid,
       spaceId: (await bootstrap(owner, wid)).spaces[0].id,
       title: "Serie",
       kind: "database",
-    })) as { id: string }
+    }),
   ).id;
   await command(owner, {
     action: "database.update",
@@ -399,13 +396,13 @@ test("a series splits at an occurrence into two series", async () => {
     ],
     views: (await database(page)).views,
   });
-  const create = async (recurrence: Record<string, unknown>) => {
-    const rid = (
-      (await command(owner, {
+  const create = async (recurrence: { freq: string; interval: number; count?: number; exclude?: string[] }) => {
+    const rid = createdResult(
+      await command(owner, {
         action: "row.create",
         pageId: page,
         cells: { title: "Sprint", start: "2026-01-05" },
-      })) as { id: string }
+      }),
     ).id;
     await command(owner, {
       action: "row.recurrence",
@@ -417,8 +414,8 @@ test("a series splits at an occurrence into two series", async () => {
     return rid;
   };
   const split = async (rid: string, date: string) =>
-    (
-      (await command(owner, {
+    createdResult(
+      await command(owner, {
         action: "row.detachOccurrence",
         pageId: page,
         rowId: rid,
@@ -429,7 +426,7 @@ test("a series splits at an occurrence into two series", async () => {
         date,
         startField: "start",
         mode: "following",
-      })) as { id: string }
+      }),
     ).id;
   const rule = async (rid: string) =>
     parseRecurrence((await rows(page)).find((r) => r.id === rid)!.recurrence);
@@ -503,15 +500,15 @@ test("a repeating record creates its successor once it is done", async () => {
     viewer = await account("repeat-viewer");
   const wid = await createWorkspace(owner.id, "Wiederkehrend");
   await run("INSERT INTO members VALUES(?,?,?)", wid, viewer.id, "viewer");
-  const page = (
-    (await command(owner, {
+  const page = createdResult(
+    await command(owner, {
       action: "page.create",
       workspaceId: wid,
       spaceId: (await bootstrap(owner, wid)).spaces[0].id,
       title: "Aufgaben",
       kind: "database",
       databaseKind: "empty",
-    })) as { id: string }
+    }),
   ).id;
   await command(owner, {
     action: "database.update",
@@ -525,15 +522,15 @@ test("a repeating record creates its successor once it is done", async () => {
     ],
     views: (await database(page)).views,
   });
-  const rid = (
-    (await command(owner, {
+  const rid = createdResult(
+    await command(owner, {
       action: "row.create",
       pageId: page,
       cells: { title: "Miete", status: "Offen", due: "2026-01-31", start: "2026-01-29" },
-    })) as { id: string }
+    }),
   ).id;
   const stored = async (r: string) => (await one<{ version: number; cells: string; repeat: string }>("SELECT version,cells,repeat FROM rows WHERE id=?", r))!;
-  const setRepeat = async (repeat: unknown, as = owner) =>
+  const setRepeat = async (repeat: { freq: string; interval: number; field: string }, as = owner) =>
     await command(as, { action: "row.repeat", pageId: page, rowId: rid, version: (await stored(rid)).version, repeat });
   await assert.rejects(async () => await setRepeat({ freq: "monthly", interval: 1, field: "due" }, viewer), /Berechtigung/);
   await assert.rejects(async () => await setRepeat({ freq: "monthly", interval: 1, field: "title" }), /Datumseigenschaft/);
@@ -596,14 +593,14 @@ test("occurrences are local days in the calendar's zone and keep their local tim
 test("detaching and splitting keep the local time and the day of the month", async () => {
   const owner = await account("rec-zone");
   const wid = await createWorkspace(owner.id, "Serienzonen");
-  const page = (
-    (await command(owner, {
+  const page = createdResult(
+    await command(owner, {
       action: "page.create",
       workspaceId: wid,
       spaceId: (await bootstrap(owner, wid)).spaces[0].id,
       title: "Serie",
       kind: "database",
-    })) as { id: string }
+    }),
   ).id;
   await command(owner, {
     action: "database.update",
@@ -617,13 +614,13 @@ test("detaching and splitting keep the local time and the day of the month", asy
     views: (await database(page)).views,
   });
   const version = async (rid: string) => (await one<{ version: number }>("SELECT version FROM rows WHERE id=?", rid))!.version;
-  const create = async (cells: Record<string, unknown>, recurrence: Record<string, unknown>) => {
-    const rid = ((await command(owner, { action: "row.create", pageId: page, cells: { title: "Serie", ...cells } })) as { id: string }).id;
+  const create = async (cells: { start: string; end?: string }, recurrence: { freq: string; interval: number }) => {
+    const rid = createdResult(await command(owner, { action: "row.create", pageId: page, cells: { title: "Serie", ...cells } })).id;
     await command(owner, { action: "row.recurrence", pageId: page, rowId: rid, version: await version(rid), recurrence });
     return rid;
   };
-  const detach = async (rid: string, date: string, mode: string, extra: Record<string, unknown> = {}) =>
-    ((await command(owner, {
+  const detach = async (rid: string, date: string, mode: string, extra: { timeZone?: string } = {}) =>
+    createdResult(await command(owner, {
       action: "row.detachOccurrence",
       pageId: page,
       rowId: rid,
@@ -633,7 +630,7 @@ test("detaching and splitting keep the local time and the day of the month", asy
       endField: "end",
       mode,
       ...extra,
-    })) as { id: string }).id;
+    })).id;
   const row = async (rid: string) => (await rows(page)).find((r) => r.id === rid)!;
   // Tue 20 Oct 2026 10:00–11:00 Berlin; "only this" on 27 Oct (winter time).
   const meeting = await create({ start: "2026-10-20T08:00:00Z", end: "2026-10-20T09:00:00Z" }, { freq: "weekly", interval: 1 });
@@ -654,15 +651,15 @@ test("detaching and splitting keep the local time and the day of the month", asy
 test("a repeating record moves on in the zone of the rule", async () => {
   const owner = await account("repeat-zone");
   const wid = await createWorkspace(owner.id, "Wiederkehrend in LA");
-  const page = (
-    (await command(owner, {
+  const page = createdResult(
+    await command(owner, {
       action: "page.create",
       workspaceId: wid,
       spaceId: (await bootstrap(owner, wid)).spaces[0].id,
       title: "Aufgaben",
       kind: "database",
       databaseKind: "empty",
-    })) as { id: string }
+    }),
   ).id;
   await command(owner, {
     action: "database.update",
@@ -676,8 +673,8 @@ test("a repeating record moves on in the zone of the rule", async () => {
     views: (await database(page)).views,
   });
   const stored = async (r: string) => (await one<{ version: number; cells: string; repeat: string }>("SELECT version,cells,repeat FROM rows WHERE id=?", r))!;
-  const successor = async (cells: Record<string, unknown>, repeat: Record<string, unknown>) => {
-    const rid = ((await command(owner, { action: "row.create", pageId: page, cells: { title: "Bericht", status: "Offen", ...cells } })) as { id: string }).id;
+  const successor = async (cells: { due: string }, repeat: { freq: string; weekdays?: number[]; timeZone: string }) => {
+    const rid = createdResult(await command(owner, { action: "row.create", pageId: page, cells: { title: "Bericht", status: "Offen", ...cells } })).id;
     await command(owner, { action: "row.repeat", pageId: page, rowId: rid, version: (await stored(rid)).version, repeat: { field: "due", interval: 1, ...repeat } });
     await command(owner, { action: "row.update", pageId: page, rowId: rid, version: (await stored(rid)).version, cells: { status: "Erledigt" } });
     const next = (await one<{ id: string }>("SELECT id FROM rows WHERE page_id=? AND repeat!='' AND id!=? ORDER BY position DESC", page, rid))!.id;

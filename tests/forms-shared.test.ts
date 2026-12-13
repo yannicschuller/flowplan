@@ -9,6 +9,7 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Field, Identity } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-forms-shared-"));
 process.env.SMTP_HOST = "smtp.test.invalid";
@@ -57,19 +58,19 @@ test("survey pages are keyed by their break, with and without answers", () => {
 
 const uid = id();
 await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, "Olivia", "olivia@example.test");
-const owner = { id: uid, name: "Olivia", email: "olivia@example.test", groups: [], isAdmin: false } as unknown as Identity;
+const owner: Identity = { id: uid, name: "Olivia", email: "olivia@example.test", groups: [], isAdmin: false, disabled: 0, created_at: "" };
 const wid = await createWorkspace(uid, "Forms");
 const sid = (await bootstrap(owner, wid)).spaces[0].id;
 // A members-only form on a new database.
 async function formPage(title: string) {
-  const pageId = ((await command(owner, { action: "page.create", workspaceId: wid, spaceId: sid, kind: "database", title })) as { id: string }).id;
+  const pageId = createdResult(await command(owner, { action: "page.create", workspaceId: wid, spaceId: sid, kind: "database", title })).id;
   await command(owner, { action: "form.update", pageId, enabled: true, internal: true, anonymous: false });
   return { pageId, token: (await formSettings(pageId))!.token };
 }
 
 test("the customer portal sends its link only to an address whose domain has a dot, as the confirmation does", async () => {
   const { pageId } = await formPage("Support");
-  const fields = [{ id: "mail", name: "E-mail", type: "email" }] as Field[];
+  const fields: Field[] = [{ id: "mail", name: "E-mail", type: "email" }];
   const ticketFor = async (mail: string) => {
     const row = await saveFormSubmission(pageId, owner, { title: mail });
     return await createTicket({ pageId, rowId: row.id, title: "Support", fields, cells: { mail } });
@@ -88,5 +89,5 @@ test("a form whose database row is gone fails as a server error, not as a bad an
   assert.ok(await getForm(token, owner));
   await run("DELETE FROM databases WHERE page_id=?", pageId);
   for (const attempt of [() => getForm(token, owner), () => saveFormSubmission(pageId, owner, { title: "x" })])
-    await assert.rejects(attempt(), (e: unknown) => e instanceof Error && !(e instanceof HttpError) && /database of form page/.test(e.message));
+    await assert.rejects(attempt(), (e) => e instanceof Error && !(e instanceof HttpError) && /database of form page/.test(e.message));
 });

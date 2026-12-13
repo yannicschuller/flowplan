@@ -11,7 +11,7 @@ let current = DEFAULT_TASK_DONE_SOUND;
 export function taskDoneSound(): boolean {
   return current;
 }
-export function setTaskDoneSoundLocal(value: unknown) {
+export function setTaskDoneSoundLocal(value: boolean | null | undefined) {
   const next = taskDoneSoundOf(value);
   if (next === current) return;
   current = next;
@@ -32,7 +32,7 @@ let lastAt = -Infinity;
 // ticked off (not when unticked), the setting is on, the tab is visible and
 // the last chime is long enough ago. Returns whether it played.
 export function taskTicked(checked: boolean, now = Date.now()): boolean {
-  const hidden = typeof document !== "undefined" && document.visibilityState === "hidden";
+  const hidden = globalThis.document?.visibilityState === "hidden";
   if (!taskDoneSoundDecision({ on: current, checked, hidden, now, lastAt })) return false;
   lastAt = now;
   return playTones(TASK_DONE_TONES, true);

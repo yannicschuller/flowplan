@@ -63,7 +63,7 @@ test("numeric summaries include computed numbers, disclose errors and reject mix
     null,
   );
 });
-function row(cells: Record<string, unknown>): Row {
+function row(cells: Row["cells"]): Row {
   return {
     id: "row",
     page_id: "page",
@@ -328,7 +328,7 @@ test("date functions give an empty result for an empty date and keep real errors
       'dateBetween(prop("Due"), prop("Start"), "unknown")',
       { Due: "", Start: "" },
     ],
-  ] as [string, Record<string, unknown>][])
+  ] satisfies [string, Row["cells"]][])
     assert.equal(formula(source, cells, fixed), "#ERROR", source);
   assert.equal(
     formula('dateBetween(prop("Due"), prop("Start"))', { Due: "", Start: "" }),
@@ -389,7 +389,7 @@ test("formulas over empty dates and empty date rollups stay blank in views", () 
     },
   ];
   const related = { tasks: [] },
-    schemas = { tasks: [{ id: "due", name: "Due", type: "date" } as Field] };
+    schemas = { tasks: [{ id: "due", name: "Due", type: "date" } satisfies Field] };
   const view: View = {
     id: "table",
     name: "Table",
@@ -655,7 +655,7 @@ const owner: Identity = {
 };
 const wid = await createWorkspace(uid, "Formula tests"),
   sid = (await bootstrap(owner, wid)).spaces[0].id;
-const act = async (data: Record<string, unknown>): Promise<any> => await command(owner, data);
+const act = async <Input extends { action: string }>(data: Input): Promise<any> => await command(owner, data);
 test("renaming properties binds legacy references without altering literal text and preserves CAS conflicts", async () => {
   const pid = (await act({
     action: "page.create",

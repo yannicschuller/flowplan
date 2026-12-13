@@ -59,7 +59,7 @@ test("images look selected only when tapped or clicked, in a record and on a pag
   page.on("pageerror", (e) => errors.push(e.message));
   await page.request.post("/api/auth/demo", { headers: { origin } });
   const boot = await (await page.request.get("/api/bootstrap")).json();
-  const command = async (data: Record<string, unknown>) => {
+  const command = async <Input extends { action: string }>(data: Input) => {
     const response = await page.request.post("/api/command", { headers: { origin }, data });
     expect(response.ok(), await response.text()).toBe(true);
     return response.json();
@@ -71,7 +71,7 @@ test("images look selected only when tapped or clicked, in a record and on a pag
   const upload = async (pageId: string, name: string, data: string, rowId?: string) => {
     const response = await page.request.post("/api/upload", {
       headers: { origin },
-      multipart: { pageId, ...(rowId ? { rowId } : {}), file: { name, mimeType: "image/png", buffer: Buffer.from(data, "base64") } },
+      multipart: { pageId, ...(!!rowId && { rowId }), file: { name, mimeType: "image/png", buffer: Buffer.from(data, "base64") } },
     });
     expect(response.ok(), await response.text()).toBe(true);
     return (await response.json()).url as string;

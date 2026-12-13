@@ -9,18 +9,18 @@ import { useState } from "react";
 import { LIBRARY_SUGGESTED_HIDDEN, NO_NAVIGATION, WORKSPACE_PLACES, type WorkspaceNavigation, type WorkspacePlace } from "@/modules/workspaces/workspace-navigation";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { SettingGroup, SettingRow, SwitchRow } from "@/modules/settings-kit/ui/settings-ui";
-import { SaveState, Switch, useSaveState } from "@/modules/ui/ui/form-primitives";
+import { SaveState, Switch } from "@/modules/ui/ui/form-primitives";
 import { Modal } from "@/modules/ui/ui/ui";
-import { useUserSettings } from "../user-context";
+import { useSettingsSave, useUserSettings } from "../user-context";
 
 type T = (de: string, en: string) => string;
-export function placeTexts(t: T): Record<WorkspacePlace, { label: string; description: string }> {
+export function placeTexts(t: T) {
   return {
     tasks: { label: t("Meine Aufgaben", "My tasks"), description: t("Der Eintrag in der Seitenleiste, der Befehl in der Schnellsuche und das Widget „Aufgaben“ mit meinen Aufgaben.", "The sidebar entry, the quick search command and the “Tasks” widget with my tasks.") },
     journal: { label: t("Journal", "Journal"), description: t("„Journal: Heute“ in der Schnellsuche, sein Tastenkürzel und das Widget. Journale im Seitenbaum bleiben.", "“Journal: Today” in the quick search, its shortcut and the widget. Journals in the page tree stay.") },
     study: { label: t("Lernen", "Study"), description: t("„Lernen“ in der Seitenleiste, die Lernbefehle der Schnellsuche, das Tastenkürzel und das Widget.", "“Study” in the sidebar, the study commands of the quick search, the shortcut and the widget.") },
     graph: { label: t("Graph", "Graph"), description: t("„Graph“ in der Seitenleiste und „Graph der Verlinkungen“ in der Schnellsuche.", "“Graph” in the sidebar and “Graph of links” in the quick search.") },
-  };
+  } satisfies Record<WorkspacePlace, { label: string; description: string }>;
 }
 
 export function WorkspaceLibrarySettings() {
@@ -30,13 +30,13 @@ export function WorkspaceLibrarySettings() {
   // Shown at once, the server's answer follows with the reload.
   const [local, setLocal] = useState<WorkspaceNavigation | null>(null);
   const nav = local ?? stored;
-  const [status, run] = useSaveState();
+  const [status, run] = useSettingsSave();
   // Switching on: the places to hide with it, ticked as suggested.
   const [asking, setAsking] = useState<WorkspacePlace[] | null>(null);
   const texts = placeTexts(t);
   const save = (next: WorkspaceNavigation) => {
     setLocal(next);
-    void run(async () => {
+    run(async () => {
       try {
         await mutate({ action: "workspace.update", workspaceId: boot.workspace.id, library: next.library, hidden: next.hidden });
         await reload();
@@ -90,7 +90,7 @@ export function WorkspaceLibrarySettings() {
       {asking && (
         <Modal sheet open title={label} onClose={() => setAsking(null)}>
           <form
-            className="ws-library-confirm [display:grid] gap-fixed-12"
+            className="ws-library-confirm display-grid gap-fixed-12"
             onSubmit={(e) => {
               e.preventDefault();
               save({ library: true, hidden: asking });

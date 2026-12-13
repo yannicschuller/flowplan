@@ -30,7 +30,8 @@
 import { isPageChipHref, pageChipContent } from "@/modules/document-model/page-chip";
 import * as Y from "yjs";
 import { Node as PMNode } from "@tiptap/pm/model";
-import { prosemirrorJSONToYDoc, yDocToProsemirrorJSON } from "y-prosemirror";
+import { z } from "zod";
+import { prosemirrorJSONToYDoc } from "y-prosemirror";
 import { HttpError } from "@/modules/platform/http-error";
 import { and, eq } from "drizzle-orm";
 import { orm } from "@/modules/platform/orm";
@@ -48,7 +49,7 @@ import { validateCellPatch } from "@/modules/databases/database-operations";
 import { rowRoleResolver } from "@/modules/record-access/row-access";
 import { trashRow } from "@/modules/databases/row-trash";
 import { maintainRowOrders } from "@/modules/databases/row-order-server";
-import { syncDocTasks } from "./doc-tasks";
+import { syncDocTasks, taskDocumentJson } from "./doc-tasks";
 import { isoDayOf } from "@/modules/shared/due-range";
 import { cleanTaskText } from "./task-line-edit";
 import { captureTargets } from "@/modules/databases/capture-targets";
@@ -141,7 +142,14 @@ export function collectTasks(doc: JsonNode, person = true): MovedTask[] {
     };
     tasks.push(task);
     let children = 0;
-    for (const child of content) if (child.type === "taskList") for (const sub of child.content || []) if (sub.type === "taskItem") (item(sub, task.index), children++);
+    for (const child of content) {
+      if (child.type !== "taskList") continue;
+      for (const sub of child.content || []) {
+        if (sub.type !== "taskItem") continue;
+        item(sub, task.index);
+        children++;
+      }
+    }
     task.empty = !lineText(first, null) && !task.notes.length && !children;
   };
   const walk = (node: JsonNode) => {
@@ -179,7 +187,7 @@ export function replaceTasks(
   mode: Exclude<DocumentMode, "keep">,
   link: (index: number) => { href: string; title: string } | null,
   untitled: string,
-): { doc: JsonNode; restore: RestoreEntry[] } {
+) {
   const restore: RestoreEntry[] = [];
   let index = 0;
   // A task's item of links (and its sub-tasks below it).
@@ -239,14 +247,14 @@ export function replaceTasks(
         const items = linkItems(child);
         const after = validBlockId(out[out.length - 1]?.attrs?.blockId) || undefined;
         if (!items.length) {
-          const entry: RestoreEntry = { nodes: [child], ...(after ? { after } : {}) };
+          const entry: RestoreEntry = { nodes: [child], ...(!!after && { after }) };
           restore.push(entry);
           pending = { entry, at: out.length };
           continue;
         }
         const blockId = validBlockId(child.attrs?.blockId) || newBlockId();
         out.push({ type: "bulletList", attrs: { blockId }, content: items });
-        restore.push({ replace: blockId, ...(after ? { after } : {}), nodes: [child] });
+        restore.push({ replace: blockId, ...(!!after && { after }), nodes: [child] });
         continue;
       }
       skip(child);
@@ -255,7 +263,7 @@ export function replaceTasks(
         continue;
       }
       const after = validBlockId(out[out.length - 1]?.attrs?.blockId) || undefined;
-      const entry: RestoreEntry = { nodes: [child], ...(after ? { after } : {}) };
+      const entry: RestoreEntry = { nodes: [child], ...(!!after && { after }) };
       restore.push(entry);
       pending = { entry, at: out.length };
     }
@@ -345,7 +353,7 @@ async function documentJson(pageId: string, lock = false) {
   const ydoc = new Y.Doc();
   try {
     Y.applyUpdate(ydoc, stored.state || htmlState(stored.html!));
-    return yDocToProsemirrorJSON(ydoc, "default") as JsonNode;
+    return taskDocumentJson(ydoc);
   } finally {
     ydoc.destroy();
   }
@@ -380,11 +388,13 @@ export function notesHtml(notes: JsonNode[]) {
   }
 }
 
-export async function tasksToDatabase(user: Identity, raw: unknown, afterCommit: (() => unknown)[]): Promise<TasksToDatabaseResult> {
+const createdRow = z.object({ id: z.string() });
+
+export async function tasksToDatabase(user: Identity, raw: Parameters<typeof tasksToDatabaseInput.parse>[0], afterCommit: (() => void)[]): Promise<TasksToDatabaseResult> {
   const b = tasksToDatabaseInput.parse(raw);
   const { page, db } = await targets(user, b.pageId, b.databaseId);
   const command = registeredCommandRunner();
-  const fields = (await database(db.id)).fields as Field[];
+  const { fields } = await database(db.id);
   const title = fields[0];
   if (!title) throw new HttpError(400, "Eigenschaft fehlt.");
   const pick = (fid: string, types: Field["type"][]) => {
@@ -415,7 +425,7 @@ export async function tasksToDatabase(user: Identity, raw: unknown, afterCommit:
   const rowIds = new Map<number, string>();
   const created: string[] = [];
   for (const task of moving) {
-    const given: Record<string, unknown> = {};
+    const given: Record<string, boolean | string | string[]> = {};
     if (status) given[status.id] = status.type === "checkbox" ? task.closed : task.closed ? b.doneValue : b.openValue;
     if (status?.type === "select" && !given[status.id]) delete given[status.id];
     if (due && task.due) given[due.id] = task.due;
@@ -424,20 +434,20 @@ export async function tasksToDatabase(user: Identity, raw: unknown, afterCommit:
     if (parent && task.parent !== null && rowIds.has(task.parent)) given[parent.id] = [rowIds.get(task.parent)!];
     // Checked like every edit (field rights, options, members, dates).
     const checked = Object.keys(given).length ? await validateCellPatch(user, db, fields, given) : {};
-    const row = (await command(user, { action: "row.create", pageId: db.id, cells: { ...checked, [title.id]: task.title } }, true)) as { id: string };
+    const row = createdRow.parse(await command(user, { action: "row.create", pageId: db.id, cells: { ...checked, [title.id]: task.title } }, true));
     rowIds.set(task.index, row.id);
     created.push(row.id);
     if (task.notes.length) await replaceRowDocument(row.id, notesHtml(task.notes), user.id);
   }
 
   let restore: RestoreEntry[] = [];
-  if (b.document !== "keep") {
+  const { document } = b;
+  if (document !== "keep") {
     const rewritten = await rewriteDocument(page.id, null, user.id, (doc) => {
-      const current = doc.toJSON() as JsonNode;
       // The document as read above (one transaction: nobody wrote since).
       const result = replaceTasks(
-        current,
-        b.document as "link" | "remove",
+        doc.toJSON(),
+        document,
         (index) => {
           const rid = rowIds.get(index);
           return rid ? { href: `/#page=${db.id}&row=${rid}`, title: tasks[index].title } : null;
@@ -452,7 +462,7 @@ export async function tasksToDatabase(user: Identity, raw: unknown, afterCommit:
       afterCommit.push(rewritten.publish);
     }
   }
-  return { databaseId: db.id, rowIds: created, done: moving.filter((t) => t.closed).length, document: b.document, restore };
+  return { databaseId: db.id, rowIds: created, done: moving.filter((t) => t.closed).length, document, restore };
 }
 
 function checkedDocument(json: JsonNode) {
@@ -467,7 +477,7 @@ function checkedDocument(json: JsonNode) {
 
 // "Rückgängig": the task lists back into the document, the records it
 // created (and that still are there) into the database's trash.
-export async function undoTasksToDatabase(user: Identity, raw: unknown, afterCommit: (() => unknown)[]) {
+export async function undoTasksToDatabase(user: Identity, raw: Parameters<typeof tasksToDatabaseUndoInput.parse>[0], afterCommit: (() => void)[]) {
   const b = tasksToDatabaseUndoInput.parse(raw);
   const { page, db } = await targets(user, b.pageId, b.databaseId);
   const access = await rowRoleResolver(user, db);
@@ -487,7 +497,7 @@ export async function undoTasksToDatabase(user: Identity, raw: unknown, afterCom
   }
   if (removed) await maintainRowOrders(db.id);
   if (b.restore.length) {
-    const rewritten = await rewriteDocument(page.id, null, user.id, (doc) => checkedDocument(restoreTasks(doc.toJSON() as JsonNode, b.restore)));
+    const rewritten = await rewriteDocument(page.id, null, user.id, (doc) => checkedDocument(restoreTasks(doc.toJSON(), b.restore)));
     if (rewritten) {
       await syncDocTasks(user, page, null, rewritten.ydoc, false);
       afterCommit.push(rewritten.publish);

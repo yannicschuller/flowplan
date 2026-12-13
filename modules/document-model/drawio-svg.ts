@@ -6,6 +6,7 @@
 // the picture (#id) and embedded data: images. Links on shapes keep their
 // web address (they load nothing). It is shown as an <img> anyway
 // (modules/drawio/drawio-preview.ts), where nothing of it could run.
+import { z } from "zod";
 import sanitize from "sanitize-html";
 import { MAX_DRAWIO_SVG } from "./drawio";
 
@@ -79,10 +80,11 @@ function attributes(tag: string, input: Record<string, string>) {
   return out;
 }
 
+const svgText = z.string().min(1);
 const cache = new Map<string, string>();
 // The cleaned picture, or "" when nothing usable (no <svg>, too large).
 export function sanitizeDrawioSvg(svg: string): string {
-  if (typeof svg !== "string" || !svg) return "";
+  if (!svgText.safeParse(svg).success) return "";
   const cached = cache.get(svg);
   if (cached !== undefined) return cached;
   let result = "";

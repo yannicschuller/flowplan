@@ -15,65 +15,70 @@ export const MAX_COMMENT_TEXT = 5000;
 export const MAX_COMMENT_ATTACHMENTS = 10;
 export const MAX_COMMENT_PREVIEWS = 2;
 const FILE_SRC = /^\/api\/files\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i;
+const commentString = z.preprocess((value) => value ?? undefined, z.string().optional().catch(undefined));
 // The id of an attachment's file, or null for anything else.
-export const attachmentFileId = (src: unknown) =>
-  typeof src === "string" ? (FILE_SRC.exec(src)?.[1]?.toLowerCase() ?? null) : null;
+export const attachmentFileId = (src: z.input<typeof commentString>) =>
+  FILE_SRC.exec(commentString.parse(src) ?? "")?.[1]?.toLowerCase() ?? null;
 export const commentAttachments = (content: CommentNode | null | undefined): CommentAttachment[] =>
   content?.attrs?.attachments || [];
 // Whether a draft can be sent: text, or at least one attachment.
 export const commentReady = (body: string, content?: CommentNode | null) =>
   !!body.trim() || commentAttachments(content).length > 0;
-const httpUrl = (value: unknown) => {
-  if (typeof value !== "string" || value.length > 2000) return false;
+const httpUrl = z.string().refine((value) => {
+  if (value.length > 2000) return false;
   try {
     const url = new URL(value);
     return ["http:", "https:"].includes(url.protocol) && !url.username && !url.password;
   } catch {
     return false;
   }
-};
-const clipText = (value: unknown, max: number) =>
-  typeof value === "string" ? value.replace(/[\u0000-\u001f\u007f]+/g, " ").replace(/\s+/g, " ").trim().slice(0, max) : "";
-function docAttrs(v: Record<string, any>): CommentNode["attrs"] | undefined {
+});
+const clipText = (value: z.input<typeof commentString>, max: number) =>
+  commentString.parse(value)?.replace(/(?=\p{ASCII})\p{Cc}/gu, " ").replace(/\s+/g, " ").trim().slice(0, max) ?? "";
+const fileSize = z.int().nonnegative().catch(0);
+function docAttrs(input: { attachments?: unknown; previews?: unknown } | undefined): CommentNode["attrs"] {
   const attrs: NonNullable<CommentNode["attrs"]> = {};
-  const files = v.attrs?.attachments;
+  const files = input?.attachments;
   if (files !== undefined && files !== null) {
     if (!Array.isArray(files) || files.length > MAX_COMMENT_ATTACHMENTS)
       throw new Error(`Höchstens ${MAX_COMMENT_ATTACHMENTS} Anhänge pro Kommentar.`);
     const seen = new Set<string>();
-    attrs.attachments = files.map((f: any): CommentAttachment => {
-      const id = attachmentFileId(f?.src);
+    attrs.attachments = files.map((f): CommentAttachment => {
+      if (!z.util.isObject(f)) throw new Error("Ungültiger Anhang.");
+      const id = attachmentFileId(f.src);
       if (!id || seen.has(id)) throw new Error("Ungültiger Anhang.");
       seen.add(id);
       return {
         src: `/api/files/${id}`,
         name: clipText(f.name, 255) || "Datei",
         mime: clipText(f.mime, 200),
-        size: Number.isSafeInteger(f.size) && f.size >= 0 ? f.size : 0,
-        ...(f.missing === true ? { missing: true } : {}),
+        size: fileSize.parse(f.size),
+        ...(f.missing === true && { missing: true }),
       };
     });
     if (!attrs.attachments.length) delete attrs.attachments;
   }
-  const previews = v.attrs?.previews;
+  const previews = input?.previews;
   if (previews !== undefined && previews !== null) {
     if (!Array.isArray(previews) || previews.length > MAX_COMMENT_PREVIEWS) throw new Error("Zu viele Linkvorschauen.");
-    attrs.previews = previews.map((p: any): CommentLinkPreview => {
-      if (!httpUrl(p?.url)) throw new Error("Ungültige Linkvorschau.");
-      const image = typeof p.image === "string" && p.image.startsWith("https://") && httpUrl(p.image) ? p.image : "";
+    attrs.previews = previews.map((p): CommentLinkPreview => {
+      if (!z.util.isObject(p)) throw new Error("Ungültige Linkvorschau.");
+      const url = httpUrl.safeParse(p.url);
+      if (!url.success) throw new Error("Ungültige Linkvorschau.");
+      const image = commentString.parse(p.image);
       return {
-        url: p.url,
+        url: url.data,
         title: clipText(p.title, 300),
         site: clipText(p.site, 100),
         description: clipText(p.description, 300),
-        image,
+        image: image?.startsWith("https://") && httpUrl.safeParse(image).success ? image : "",
       };
     });
     if (!attrs.previews.length) delete attrs.previews;
   }
   return Object.keys(attrs).length ? attrs : undefined;
 }
-const marks = new Set([
+const marks = z.enum([
   "bold",
   "italic",
   "underline",
@@ -89,16 +94,12 @@ const blocks = new Set([
   "codeBlock",
 ]);
 const inline = new Set(["text", "mention", "pageMention", "hardBreak"]);
-export function safeCommentLink(value: unknown): value is string {
-  if (
-    typeof value !== "string" ||
-    value.length > 2000 ||
-    /[\u0000-\u0020\u007f]/.test(value)
-  )
-    return false;
-  if (value.startsWith("/#")) return !!parsePageLocation(value.slice(1));
+export function safeCommentLink(value: z.input<typeof commentString>): value is string {
+  const text = commentString.parse(value);
+  if (!text || text.length > 2000 || /(?=\p{ASCII})[\p{Cc} ]/u.test(text)) return false;
+  if (text.startsWith("/#")) return !!parsePageLocation(text.slice(1));
   try {
-    const url = new URL(value);
+    const url = new URL(text);
     return (
       ["http:", "https:", "mailto:"].includes(url.protocol) &&
       !url.username &&
@@ -108,104 +109,107 @@ export function safeCommentLink(value: unknown): value is string {
     return false;
   }
 }
+const commentBlock = z.transform((input) => {
+  if (!z.util.isObject(input)) return null;
+  return {
+    type: commentString.parse(input.type),
+    text: input.text,
+    attrs: z.util.isObject(input.attrs) ? input.attrs : undefined,
+    content: input.content,
+    marks: input.marks,
+  };
+});
 /** Rebuild a small, bounded document; unknown attributes never reach rendering. */
-export function normalizeCommentContent(input: unknown): CommentNode {
+export function normalizeCommentContent(input: z.input<typeof commentBlock>): CommentNode {
   if (JSON.stringify(input)?.length > 40000)
     throw new Error("Der formatierte Kommentar ist zu groß.");
   let count = 0;
-  function node(value: unknown, depth: number): CommentNode {
-    if (
-      depth > 12 ||
-      ++count > 1500 ||
-      !value ||
-      typeof value !== "object" ||
-      Array.isArray(value)
-    )
-      throw new Error("Ungültige Kommentarstruktur.");
-    const v = value as Record<string, any>;
-    if (typeof v.type !== "string")
-      throw new Error("Ungültiger Kommentarblock.");
-    const result: CommentNode = { type: v.type };
-    if (v.type === "text") {
-      if (typeof v.text !== "string" || !v.text.length)
-        throw new Error("Ungültiger Kommentartext.");
-      result.text = v.text;
-    } else if (v.type === "mention") {
-      if (
-        typeof v.attrs?.label !== "string" ||
-        !v.attrs.label.trim() ||
-        v.attrs.label.length > 200
-      )
+  function node(value: z.input<typeof commentBlock>, depth: number): CommentNode {
+    if (depth > 12 || ++count > 1500) throw new Error("Ungültige Kommentarstruktur.");
+    const v = commentBlock.parse(value);
+    if (!v) throw new Error("Ungültige Kommentarstruktur.");
+    const { type, attrs } = v;
+    if (type === undefined) throw new Error("Ungültiger Kommentarblock.");
+    const result: CommentNode = { type };
+    if (type === "text") {
+      const text = commentString.parse(v.text);
+      if (!text) throw new Error("Ungültiger Kommentartext.");
+      result.text = text;
+    } else if (type === "mention") {
+      const label = commentString.parse(attrs?.label);
+      if (!attrs || !label?.trim() || label.length > 200)
         throw new Error("Ungültige Erwähnung.");
       result.attrs = {
-        userId: v.attrs.userId === null ? null : z.uuid().parse(v.attrs.userId),
-        label: v.attrs.label,
+        userId: attrs.userId === null ? null : z.uuid().parse(attrs.userId),
+        label,
       };
-    } else if (v.type === "pageMention") {
+    } else if (type === "pageMention") {
       // A page or record (#450). The label is the title when written (for
       // the plain text); answers carry the current one, or none at all.
-      const pageId = z.uuid().parse(v.attrs?.pageId),
-        rowId = v.attrs?.rowId == null ? undefined : z.uuid().parse(v.attrs.rowId),
-        noAccess = v.attrs?.noAccess === true,
-        label = typeof v.attrs?.label === "string" ? v.attrs.label.slice(0, 200) : "";
-      result.attrs = { pageId, ...(rowId ? { rowId } : {}), label: noAccess ? "" : label, ...(noAccess ? { noAccess } : {}) };
-    } else if (v.type !== "hardBreak") {
-      if (!["doc", "listItem", ...blocks].includes(v.type))
+      const pageId = z.uuid().parse(attrs?.pageId),
+        rowId = attrs?.rowId == null ? undefined : z.uuid().parse(attrs.rowId),
+        noAccess = attrs?.noAccess === true,
+        label = commentString.parse(attrs?.label)?.slice(0, 200) ?? "";
+      result.attrs = { pageId, ...(!!rowId && { rowId }), label: noAccess ? "" : label, ...(noAccess && { noAccess }) };
+    } else if (type !== "hardBreak") {
+      if (!["doc", "listItem", ...blocks].includes(type))
         throw new Error("Dieses Kommentarformat wird nicht unterstützt.");
       const children = v.content === undefined ? [] : v.content;
       if (!Array.isArray(children))
         throw new Error("Ungültiger Kommentarinhalt.");
       result.content = children.map((child) => node(child, depth + 1));
-      if (v.type === "doc" && depth === 0) {
-        const attrs = docAttrs(v);
-        if (attrs) result.attrs = attrs;
+      if (type === "doc" && depth === 0) {
+        const metadata = docAttrs(attrs);
+        if (metadata) result.attrs = metadata;
       }
-      if (v.type === "orderedList")
+      if (type === "orderedList")
         result.attrs = {
           start: z
             .number()
             .int()
             .min(1)
             .max(1000000)
-            .parse(v.attrs?.start ?? 1),
+            .parse(attrs?.start ?? 1),
         };
       const allowed =
-        v.type === "paragraph"
+        type === "paragraph"
           ? inline
-          : v.type === "codeBlock"
+          : type === "codeBlock"
             ? new Set(["text"])
-            : ["bulletList", "orderedList"].includes(v.type)
+            : ["bulletList", "orderedList"].includes(type)
               ? new Set(["listItem"])
               : blocks;
       if (
         result.content.some((c) => !allowed.has(c.type)) ||
-        (v.type !== "paragraph" &&
-          v.type !== "codeBlock" &&
+        (type !== "paragraph" &&
+          type !== "codeBlock" &&
           !result.content.length) ||
-        (v.type === "listItem" && result.content[0]?.type !== "paragraph")
+        (type === "listItem" && result.content[0]?.type !== "paragraph")
       )
         throw new Error("Ungültige Kommentarverschachtelung.");
     }
-    if (v.marks?.length) {
-      if (!inline.has(v.type) || !Array.isArray(v.marks) || v.marks.length > 6)
+    const formats = v.marks;
+    const length = Array.isArray(formats) || z.util.isObject(formats) ? formats.length : commentString.parse(formats)?.length;
+    if (length) {
+      if (!inline.has(type) || !Array.isArray(formats) || formats.length > 6)
         throw new Error("Ungültige Formatierung.");
-      result.marks = v.marks
-        .map((m: any): CommentMark => {
-          if (!m || !marks.has(m.type))
-            throw new Error("Unbekannte Formatierung.");
-          if (m.type === "link") {
-            if (!safeCommentLink(m.attrs?.href))
+      result.marks = formats
+        .map((m): CommentMark => {
+          if (!z.util.isObject(m)) throw new Error("Unbekannte Formatierung.");
+          const mark = marks.safeParse(m.type).data;
+          if (!mark) throw new Error("Unbekannte Formatierung.");
+          if (mark === "link") {
+            const href = z.util.isObject(m.attrs) ? m.attrs.href : undefined;
+            if (!safeCommentLink(href))
               throw new Error(
                 "Bitte einen gültigen HTTP-, HTTPS- oder E-Mail-Link verwenden.",
               );
-            return { type: "link", attrs: { href: m.attrs.href } };
+            return { type: "link", attrs: { href } };
           }
-          return { type: m.type };
+          return { type: mark };
         })
-        .sort((a: CommentMark, b: CommentMark) => a.type.localeCompare(b.type));
-      if (
-        new Set(result.marks!.map((m) => m.type)).size !== result.marks!.length
-      )
+        .sort((a, b) => a.type.localeCompare(b.type));
+      if (new Set(result.marks.map((m) => m.type)).size !== result.marks.length)
         throw new Error("Doppelte Formatierung.");
     }
     return result;
@@ -228,7 +232,7 @@ export const richCommentSchema = z.unknown().transform((value, ctx) => {
   try {
     return normalizeCommentContent(value);
   } catch (error) {
-    ctx.addIssue({ code: "custom", message: (error as Error).message });
+    ctx.addIssue({ code: "custom", message: error instanceof Error ? error.message : String(error) });
     return z.NEVER;
   }
 });
@@ -280,14 +284,12 @@ export async function mapCommentMentions(
 ): Promise<CommentNode> {
   return {
     ...content,
-    ...(content.type === "mention"
-      ? {
+    ...(content.type === "mention" &&
+        {
           attrs: await map(content.attrs?.userId || null, content.attrs?.label || ""),
-        }
-      : {}),
-    ...(content.content
-      ? { content: await mapAsync(content.content, async (c) => await mapCommentMentions(c, map)) }
-      : {}),
+        }),
+    ...(!!content.content &&
+        { content: await mapAsync(content.content, async (c) => await mapCommentMentions(c, map)) }),
   };
 }
 export async function commentContentIdentity(

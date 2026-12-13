@@ -16,8 +16,7 @@
 // - SQL stays portable (SQLite and PostgreSQL): COUNT/SUM(CASE …), no
 //   FILTER, numbers read through Number().
 import { z } from "zod";
-import { and, asc, count, countDistinct, eq, gt, gte, inArray, isNull, like, lt, lte, max, ne, notExists, or, sql, type SQL } from "drizzle-orm";
-import { one } from "@/modules/platform/db";
+import { and, asc, count, countDistinct, eq, gt, gte, inArray, isNull, like, lt, lte, ne, notExists, or, sql, type SQL } from "drizzle-orm";
 import { orm } from "@/modules/platform/orm";
 import { activeCardStates } from "./study-indexes";
 import { databasesTable } from "@/modules/platform/db-schema/databases";
@@ -25,7 +24,7 @@ import { membersTable } from "@/modules/platform/db-schema/members";
 import { pagesTable } from "@/modules/platform/db-schema/pages";
 import { reviewLogTable } from "@/modules/platform/db-schema/review-log";
 import { HttpError } from "@/modules/platform/http-error";
-import { pageRole, requirePage } from "@/modules/workspaces/permissions";
+import { requirePage } from "@/modules/workspaces/permissions";
 import { lockedPageIds, requireUnlocked } from "@/modules/page-locks/page-locks";
 import { hiddenFieldsFor } from "@/modules/record-access/field-access";
 import { hiddenRowIds } from "@/modules/record-access/row-access";
@@ -85,7 +84,7 @@ export async function readableDecks(user: Identity, workspaceId: string, only?: 
     const settings = await deckSettings(id);
     if (!settings) continue;
     const [raw] = await orm.select({ fields: databasesTable.fields }).from(databasesTable).where(eq(databasesTable.page_id, id)).limit(1);
-    const fields = JSON.parse(raw?.fields || "[]") as Field[];
+    const fields: Field[] = JSON.parse(raw?.fields || "[]");
     const hiddenFields = await hiddenFieldsFor(user, page, fields);
     if (studyFieldIds(settings).some((f) => hiddenFields.has(f) || !fields.some((x) => x.id === f))) continue;
     out.push({ page, settings, hidden: await hiddenRowIds(user, page) });
@@ -133,7 +132,7 @@ export type DueDeck = { pageId: string; title: string; icon: string; new: number
 const dueInput = z.object({ workspaceId: z.uuid(), zone: zoneInput, pageIds: z.array(z.uuid()).max(50).optional() });
 
 // What is left today in each deck of a workspace, within the limits.
-export async function studyDue(user: Identity, raw: unknown) {
+export async function studyDue(user: Identity, raw: Parameters<typeof dueInput.parse>[0]) {
   const input = dueInput.parse(raw);
   const clock = await clockOf(user.id, input.zone);
   const now = Date.now();
@@ -244,7 +243,7 @@ export async function studyDueEverywhere(user: Identity, zone?: string, only?: s
     if (workspace_id === null) continue;
     const [has] = await orm.select({ one: sql`1` }).from(pagesTable).innerJoin(databasesTable, eq(databasesTable.page_id, pagesTable.id)).where(studyDatabases(workspace_id)).limit(1);
     if (!has) continue;
-    const due = await studyDue(user, { workspaceId: workspace_id, zone: clock.zone, ...(only?.length ? { pageIds: only.slice(0, 50) } : {}) });
+    const due = await studyDue(user, { workspaceId: workspace_id, zone: clock.zone, ...(!!only?.length && { pageIds: only.slice(0, 50) }) });
     decks.push(...due.decks.filter((d) => d.total > 0).map((d) => ({ ...d, workspaceId: workspace_id })));
   }
   decks.sort((a, b) => b.review + b.learning + b.new - (a.review + a.learning + a.new) || (a.title < b.title ? -1 : a.title > b.title ? 1 : 0));
@@ -273,7 +272,7 @@ const MATURE_DAYS = 21;
 // today, streak, ratings per study day (a year), due cards per day (30
 // days), true retention (share of reviews not rated Again) over 7/30/365
 // days against the target, cards by state, time per day.
-export async function studyStats(user: Identity, raw: unknown) {
+export async function studyStats(user: Identity, raw: Parameters<typeof statsInput.parse>[0]) {
   const input = statsInput.parse(raw);
   let workspaceId = input.workspaceId;
   let decks: Deck[];

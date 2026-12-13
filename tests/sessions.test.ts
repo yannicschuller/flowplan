@@ -94,7 +94,7 @@ test("the app's device token keeps its remembered session alive", async () => {
   process.env.SESSION_IDLE_HOURS = "48";
   const now = Date.now();
   await session("app", { created: now - 10 * 24 * HOUR, expires: now + HOUR, remember: true, sso: true });
-  const me = { id: uid, name: "Mara", email: "", groups: [], isAdmin: false, disabled: 0, created_at: "" } as never;
+  const me = { id: uid, name: "Mara", email: "", groups: [], isAdmin: false, disabled: 0, created_at: "" };
   const { deviceToken } = await registerMobileDevice(me, hash("app"), { installationId: "4b8a8f3e-1d5e-4c41-9a43-0d1f3b3c2a11", platform: "ios" });
   await run("UPDATE sessions SET last_seen=? WHERE token=?", now - HOUR, hash("app"));
   assert.ok(await identityFromDeviceToken(`Bearer ${deviceToken}`));
@@ -108,7 +108,7 @@ test("the app's device token keeps its remembered session alive", async () => {
 
 test("signing in again moves the app installation to the new session; signing out removes it", async () => {
   const now = Date.now();
-  const me = { id: uid, name: "Mara", email: "", groups: [], isAdmin: false, disabled: 0, created_at: "" } as never;
+  const me = { id: uid, name: "Mara", email: "", groups: [], isAdmin: false, disabled: 0, created_at: "" };
   await session("before", { created: now - 40 * 24 * HOUR, expires: now - HOUR, remember: true, sso: true });
   const installationId = "8f0e3a52-6c1b-4f7e-8d29-5a4b3c2d1e0f";
   await run("INSERT INTO sessions(token,user_id,groups_json,expires) VALUES(?,?,?,?)", hash("live-for-register"), uid, "[]", now + HOUR);
@@ -152,7 +152,7 @@ test("using a long session counts as activity for the inactive-account check", a
 test("own sessions are listed and signed out per device", async () => {
   const now = Date.now();
   await session("laptop", { created: now, expires: now + HOUR, agent: "Mozilla/5.0 (Macintosh; Intel Mac OS X 14_0) AppleWebKit Version/18 Safari/605" });
-  const me = { id: uid, name: "Mara", email: "", groups: [], isAdmin: false, disabled: 0, created_at: "" } as never;
+  const me = { id: uid, name: "Mara", email: "", groups: [], isAdmin: false, disabled: 0, created_at: "" };
   await session("expired-own", { created: now - 2 * HOUR, expires: now - 1 });
   const list = await mySessions(me, "laptop");
   assert.ok(!list.some((s) => s.expires < now), "an expired session is not listed");

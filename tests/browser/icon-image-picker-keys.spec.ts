@@ -12,7 +12,7 @@ test("the icon picker's images: grid keys and choosing with Enter", async ({ pag
   const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
   await page.request.post("/api/auth/demo", { headers: { origin } });
   const boot = await (await page.request.get("/api/bootstrap")).json();
-  const command = async (data: Record<string, unknown>) => {
+  const command = async <Input extends { action: string }>(data: Input) => {
     const response = await page.request.post("/api/command", { headers: { origin }, data });
     expect(response.ok(), await response.text()).toBe(true);
     return response.json();
@@ -43,7 +43,7 @@ test("the icon picker's images: grid keys and choosing with Enter", async ({ pag
   // One option in the tab order: the first while none is chosen.
   await expect(grid.locator('[role="option"][tabindex="0"]')).toHaveCount(1);
   await expect(options.first()).toHaveAttribute("tabindex", "0");
-  const columns = await options.evaluateAll((list) => list.filter((o) => (o as HTMLElement).offsetTop === (list[0] as HTMLElement).offsetTop).length);
+  const columns = await options.evaluateAll((list: HTMLElement[]) => list.filter((o) => o.offsetTop === list[0].offsetTop).length);
   expect(columns).toBeGreaterThan(1);
   expect(columns).toBeLessThan(14);
   await options.first().focus();

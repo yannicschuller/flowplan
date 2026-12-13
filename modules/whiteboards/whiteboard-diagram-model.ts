@@ -9,6 +9,10 @@ export { markerKinds, type MarkerKind, timelineScales, timelineLaneSchema, timel
 import { z } from "zod";
 import type { WhiteboardItem } from "@/modules/document-model/whiteboard-model-types";
 
+export function diagramEntry<T>(table: Readonly<Record<string, T>>, key: string): T | undefined {
+  return table[key];
+}
+
 export const markerSchema = z.enum(markerKinds);
 
 // ---- shape libraries ----
@@ -20,7 +24,7 @@ export const libraryIdSchema = z.string().max(60).regex(/^[a-z]+:[a-z0-9-]+$/);
 
 // "frame:<id>" (go to that frame) or "back" (previous frame).
 export const linkSchema = z.string().max(120).regex(/^(back|frame:[\w-]{1,100})$/);
-export const linkTarget = (link: unknown): { frame: string } | { back: true } | null => {
+export const linkTarget = (link: Parameters<typeof linkSchema.safeParse>[0]): { frame: string } | { back: true } | null => {
   const parsed = linkSchema.safeParse(link);
   if (!parsed.success) return null;
   return parsed.data === "back" ? { back: true } : { frame: parsed.data.slice(6) };
@@ -31,12 +35,21 @@ export type TimelineLane = z.infer<typeof timelineLaneSchema>;
 export type TimelineBar = z.infer<typeof timelineBarSchema>;
 export type TimelineSource = z.infer<typeof timelineSourceSchema>;
 
+const timelineFields = z.custom<{
+  scale?: unknown;
+  start?: unknown;
+  end?: unknown;
+  lanes?: unknown;
+  bars?: unknown;
+  today?: unknown;
+  source?: unknown;
+}>((value) => z.util.isObject(value) || Array.isArray(value));
 const MAX_TIMELINE_DAYS = 3 * 366;
 // The timeline of an item, with invalid lanes and bars left out; null when
 // nothing usable is there.
-export function parseTimeline(raw: unknown): TimelineData | null {
-  if (!raw || typeof raw !== "object") return null;
-  const value = raw as Record<string, unknown>;
+export function parseTimeline(raw: Parameters<typeof timelineFields.safeParse>[0]): TimelineData | null {
+  const { data: value } = timelineFields.safeParse(raw);
+  if (!value) return null;
   const scale = z.enum(timelineScales).safeParse(value.scale);
   const start = day.safeParse(value.start),
     end = day.safeParse(value.end);
@@ -47,14 +60,16 @@ export function parseTimeline(raw: unknown): TimelineData | null {
   // At most about three years on one board element.
   const span = (Date.parse(`${b}T00:00:00Z`) - Date.parse(`${a}T00:00:00Z`)) / 86400000;
   if (span > MAX_TIMELINE_DAYS) b = new Date(Date.parse(`${a}T00:00:00Z`) + MAX_TIMELINE_DAYS * 86400000).toISOString().slice(0, 10);
-  const list = <T,>(input: unknown, schema: z.ZodType<T>, max: number) =>
-    (Array.isArray(input) ? input : [])
+  const list = <T,>(key: "lanes" | "bars", schema: z.ZodType<T>, max: number) => {
+    const input = value[key];
+    return (Array.isArray(input) ? input : [])
       .slice(0, max)
       .map((entry) => schema.safeParse(entry))
       .filter((r) => r.success)
-      .map((r) => r.data as T);
-  const lanes = list(value.lanes, timelineLaneSchema, 40);
-  const bars = list(value.bars, timelineBarSchema, 400).map((bar) =>
+      .map((r) => r.data);
+  };
+  const lanes = list("lanes", timelineLaneSchema, 40);
+  const bars = list("bars", timelineBarSchema, 400).map((bar) =>
     bar.end < bar.start ? { ...bar, start: bar.end, end: bar.start } : bar,
   );
   const source = timelineSourceSchema.safeParse(value.source);
@@ -64,8 +79,8 @@ export function parseTimeline(raw: unknown): TimelineData | null {
     end: b,
     lanes,
     bars,
-    ...(value.today === false ? { today: false } : {}),
-    ...(source.success ? { source: source.data } : {}),
+    ...(value.today === false && { today: false }),
+    ...(source.success && { source: source.data }),
   };
 }
 
@@ -73,7 +88,7 @@ export function parseTimeline(raw: unknown): TimelineData | null {
 // to a database shows its records only live, for those who may read them
 // (modules/whiteboards/ui/timeline-item.tsx), so exports and search leave
 // its bars and lanes out.
-export function publicTimeline(raw: unknown): TimelineData | null {
+export function publicTimeline(raw: Parameters<typeof timelineFields.safeParse>[0]): TimelineData | null {
   const timeline = parseTimeline(raw);
   return timeline?.source ? { ...timeline, lanes: [], bars: [] } : timeline;
 }

@@ -3,10 +3,11 @@
 // and the server carries everything that stores the old name over to the
 // new one (modules/databases/option-renames-server.ts). Client-safe (no server imports).
 import { z } from "zod";
+import { isCellText } from "@/modules/database-model/empty-value";
 import { groupKey, pathCollapseKey } from "@/modules/database-model/database-groups";
 import { MAX_ORDERED_ROWS } from "@/modules/database-model/row-order";
 import type { DatabaseSettings } from "@/modules/database-model/database-settings-schema";
-import type { FilterGroup, FilterNode, View } from "@/modules/shared/types";
+import type { FilterGroup, FilterNode, Row, View } from "@/modules/shared/types";
 
 export const optionRenamesSchema = z
   .array(z.object({ field: z.string().min(1).max(500), from: z.string().max(100), to: z.string().min(1).max(100) }))
@@ -79,18 +80,18 @@ export function renameMaps(renames: OptionRename[]): RenameMaps {
 
 // A list of names with the renamed ones replaced; a merge leaves no
 // duplicate. `null` when nothing changed.
-function renamedList(values: unknown, map: Map<string, string>): string[] | null {
-  if (!Array.isArray(values) || !values.some((v) => typeof v === "string" && map.has(v))) return null;
-  return [...new Set(values.map((v) => (typeof v === "string" ? (map.get(v) ?? v) : v)))];
+function renamedList(values: Row["cells"][string], map: Map<string, string>): string[] | null {
+  if (!Array.isArray(values) || !values.some((v) => isCellText(v) && map.has(v))) return null;
+  return [...new Set(values.map((v) => (isCellText(v) ? (map.get(v) ?? v) : v)))];
 }
 
 // Record values (records, record templates, form drafts, automations):
 // changes `cells` in place, true when something changed.
-export function renameCells(cells: Record<string, unknown>, maps: RenameMaps) {
+export function renameCells(cells: Row["cells"], maps: RenameMaps) {
   let changed = false;
   for (const [fid, map] of maps) {
     const value = cells[fid];
-    if (typeof value === "string" && map.has(value)) {
+    if (isCellText(value) && map.has(value)) {
       cells[fid] = map.get(value);
       changed = true;
     } else {
@@ -111,8 +112,8 @@ function renameCondition<C extends Condition>(c: C, maps: RenameMaps): C {
   const values = renamedList(c.values, map);
   return {
     ...c,
-    ...(map.has(c.value) ? { value: map.get(c.value)! } : {}),
-    ...(values ? { values } : {}),
+    ...(map.has(c.value) && { value: map.get(c.value)! }),
+    ...(!!values && { values }),
   };
 }
 function renameGroup(group: FilterGroup, maps: RenameMaps): FilterGroup {
@@ -132,7 +133,7 @@ function renameKey(key: string, map: Map<string, string>) {
   } catch {
     return key;
   }
-  return typeof value === "string" && map.has(value) ? groupKey(map.get(value)) : key;
+  return isCellText(value) && map.has(value) ? groupKey(map.get(value)) : key;
 }
 function renameKeys(keys: string[], map: Map<string, string>) {
   return [...new Set(keys.map((k) => renameKey(k, map)))];
@@ -161,8 +162,8 @@ function renamePathKey(key: string, levels: (Map<string, string> | undefined)[])
   if (!Array.isArray(value) || value[0] !== "sub") return key;
   const lane = value[1] === "lane",
     path = value.slice(lane ? 2 : 1);
-  if (!path.every((part) => typeof part === "string")) return key;
-  const next = (path as string[]).map((part, i) => {
+  if (!path.every(isCellText)) return key;
+  const next = path.map((part, i) => {
     const map = levels[i + (lane ? 1 : 0)];
     return map ? renameKey(part, map) : part;
   });
@@ -183,7 +184,7 @@ export function renameInViews(views: View[], maps: RenameMaps) {
       v.groupSettings = {
         ...v.groupSettings,
         collapsed: [...new Set(v.groupSettings.collapsed.map((k) => renamePathKey(map ? renameKey(k, map) : k, levels)))],
-        ...(map && v.groupSettings.order ? { order: renameKeys(v.groupSettings.order, map) } : {}),
+        ...(!!map && !!v.groupSettings.order && { order: renameKeys(v.groupSettings.order, map) }),
       };
     if (!map) continue;
     if (v.wip) v.wip = renameRecord(v.wip, map);
@@ -240,16 +241,17 @@ export function renameInSettings(settings: DatabaseSettings, maps: RenameMaps, m
 
 // "Only show if …" conditions of a form (and of a survey) compare answers
 // with option names. Works on the stored JSON; null when nothing changed.
-export function renameInFormConfig(config: Record<string, unknown>, maps: RenameMaps): Record<string, unknown> | null {
-  const next = structuredClone(config) as {
-    logic?: Record<string, Condition>;
-    blocks?: { showIf?: Condition }[];
-    survey?: { items?: { showIf?: Condition }[] };
-  };
-  const condition = (c: Condition | undefined) => (c && typeof c.field === "string" && typeof c.value === "string" ? renameCondition(c, maps) : c);
-  if (next.logic && typeof next.logic === "object")
+type FormConditions = {
+  logic?: Record<string, Condition>;
+  blocks?: { showIf?: Condition }[];
+  survey?: { items?: { showIf?: Condition }[] };
+};
+export function renameInFormConfig<Config extends FormConditions>(config: Config, maps: RenameMaps): Config | null {
+  const next = structuredClone(config);
+  const condition = (c: Condition | undefined) => (c && isCellText(c.field) && isCellText(c.value) ? renameCondition(c, maps) : c);
+  if (z.util.isObject(next.logic) || Array.isArray(next.logic))
     for (const [k, c] of Object.entries(next.logic)) next.logic[k] = condition(c)!;
   for (const block of Array.isArray(next.blocks) ? next.blocks : []) if (block?.showIf) block.showIf = condition(block.showIf);
   for (const item of Array.isArray(next.survey?.items) ? next.survey.items : []) if (item?.showIf) item.showIf = condition(item.showIf);
-  return JSON.stringify(next) === JSON.stringify(config) ? null : (next as Record<string, unknown>);
+  return JSON.stringify(next) === JSON.stringify(config) ? null : next;
 }

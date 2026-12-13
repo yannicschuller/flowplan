@@ -6,7 +6,7 @@
 // it, a page inserts it as a clip block). WebM or MP4, whatever the
 // browser's MediaRecorder makes (modules/files/clip-media.ts).
 import "@/modules/files/ui/clips.css";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { ArrowCounterClockwise, Monitor, Record, Stop, VideoCamera } from "@phosphor-icons/react";
 import { LOCALE_TAG } from "@/modules/i18n/locale-tag";
 import { CLIP_AUDIO_BITS, CLIP_MAX_SECONDS, CLIP_VIDEO_BITS, clipBaseType, clipFileName, clipTime, compositeSize, pickClipType, pipRect, type ClipSource } from "@/modules/files/clip-media";
@@ -14,7 +14,7 @@ import { useT } from "@/modules/i18n/ui/i18n";
 import { Modal } from "@/modules/ui/ui/ui";
 
 type Phase = "choose" | "starting" | "recording" | "done";
-type Live = { streams: MediaStream[]; timer: number | null; draw: number | null; audio: AudioContext | null };
+type Live = { cancelled: boolean; streams: MediaStream[]; timer: number | null; draw: number | null; audio: AudioContext | null };
 
 export type RecordedClip = { file: File; seconds: number; source: ClipSource };
 
@@ -23,7 +23,14 @@ export type RecordedClip = { file: File; seconds: number; source: ClipSource };
 // sound mixed).
 async function captureFor(source: ClipSource, live: Live, onScreenEnd: () => void) {
   const media = navigator.mediaDevices;
-  const add = (s: MediaStream) => (live.streams.push(s), s);
+  const add = (stream: MediaStream) => {
+    if (live.cancelled) {
+      stream.getTracks().forEach((track) => track.stop());
+      throw new DOMException("Recording cancelled", "AbortError");
+    }
+    live.streams.push(stream);
+    return stream;
+  };
   const screen = source === "camera" ? null : add(await media.getDisplayMedia({ video: { frameRate: 30 }, audio: true }));
   screen?.getVideoTracks()[0]?.addEventListener("ended", onScreenEnd);
   // The microphone (and, for the camera, the picture): a refused
@@ -32,7 +39,7 @@ async function captureFor(source: ClipSource, live: Live, onScreenEnd: () => voi
   try {
     camera = add(await media.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true }, video: source === "screen" ? false : { width: { ideal: 1280 }, height: { ideal: 720 } } }));
   } catch (error) {
-    if (source !== "screen") throw error;
+    if (live.cancelled || source !== "screen") throw error;
   }
   const sounds = [...(camera?.getAudioTracks() ?? []), ...(screen?.getAudioTracks() ?? [])];
   let sound: MediaStreamTrack[] = sounds.slice(0, 1);
@@ -40,7 +47,7 @@ async function captureFor(source: ClipSource, live: Live, onScreenEnd: () => voi
     const context = (live.audio = new AudioContext());
     const out = context.createMediaStreamDestination();
     for (const track of sounds) context.createMediaStreamSource(new MediaStream([track])).connect(out);
-    sound = out.stream.getAudioTracks();
+    sound = add(out.stream).getAudioTracks();
   }
   if (source !== "both") return new MediaStream([...(source === "camera" ? camera!.getVideoTracks() : screen!.getVideoTracks()), ...sound]);
   // Both: the screen fills the frame, the camera in the lower right corner.
@@ -49,7 +56,7 @@ async function captureFor(source: ClipSource, live: Live, onScreenEnd: () => voi
     video.muted = true;
     video.playsInline = true;
     video.srcObject = stream;
-    void video.play().catch(() => {});
+    video.play().catch(console.error);
     return video;
   };
   const screenVideo = element(new MediaStream(screen!.getVideoTracks()));
@@ -81,7 +88,7 @@ async function captureFor(source: ClipSource, live: Live, onScreenEnd: () => voi
       g.strokeRect(r.x, r.y, r.width, r.height);
     }
   }, 1000 / 30);
-  return new MediaStream([...canvas.captureStream(30).getVideoTracks(), ...sound]);
+  return new MediaStream([...add(canvas.captureStream(30)).getVideoTracks(), ...sound]);
 }
 
 export function ClipRecorder({ open, onClose, onUse, useLabel }: { open: boolean; onClose: () => void; onUse: (clip: RecordedClip) => void | Promise<void>; useLabel?: string }) {
@@ -91,46 +98,45 @@ export function ClipRecorder({ open, onClose, onUse, useLabel }: { open: boolean
   const [seconds, setSeconds] = useState(0);
   const [error, setError] = useState("");
   const [clip, setClip] = useState<RecordedClip | null>(null);
-  const [url, setUrl] = useState("");
   const [busy, setBusy] = useState(false);
-  const preview = useRef<HTMLVideoElement>(null);
   const recorder = useRef<MediaRecorder | null>(null);
-  const live = useRef<Live>({ streams: [], timer: null, draw: null, audio: null });
+  const live = useRef<Live | null>(null);
   const [stream, setStream] = useState<MediaStream | null>(null);
 
-  const release = () => {
-    const l = live.current;
-    if (l.timer !== null) window.clearInterval(l.timer);
-    if (l.draw !== null) window.clearInterval(l.draw);
-    for (const s of l.streams) s.getTracks().forEach((track) => track.stop());
-    void l.audio?.close().catch(() => {});
-    live.current = { streams: [], timer: null, draw: null, audio: null };
-    setStream(null);
-  };
-  const reset = () => {
-    // Detached first: its onstop must not bring back a discarded recording.
+  const release = useCallback(() => {
     const rec = recorder.current;
     recorder.current = null;
     if (rec?.state === "recording") rec.stop();
-    release();
+    const session = live.current;
+    live.current = null;
+    if (!session) return;
+    session.cancelled = true;
+    if (session.timer !== null) window.clearInterval(session.timer);
+    if (session.draw !== null) window.clearInterval(session.draw);
+    for (const s of session.streams) s.getTracks().forEach((track) => track.stop());
+    session.audio?.close().catch(console.error);
+  }, []);
+  const attach = useCallback((node: HTMLDivElement | null) => {
+    if (node && open) return release;
+  }, [open, release]);
+
+  const reset = () => {
+    setStream(null);
     setClip(null);
     setSeconds(0);
     setError("");
     setPhase("choose");
   };
-  useEffect(() => {
-    if (!open) reset();
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- only on closing
-  }, [open]);
-  useEffect(() => () => release(), []);
-  useEffect(() => {
-    if (preview.current) preview.current.srcObject = stream;
+  if (!open && (phase !== "choose" || error)) reset();
+
+  const preview = useCallback((video: HTMLVideoElement | null) => {
+    if (video) video.srcObject = stream;
   }, [stream]);
-  useEffect(() => {
-    if (!clip) return setUrl("");
-    const next = URL.createObjectURL(clip.file);
-    setUrl(next);
-    return () => URL.revokeObjectURL(next);
+  const playback = useCallback((video: HTMLVideoElement | null) => {
+    if (!video || !clip) return;
+    const url = URL.createObjectURL(clip.file);
+    video.src = url;
+    return () => URL.revokeObjectURL(url);
   }, [clip]);
 
   const stop = () => {
@@ -139,14 +145,20 @@ export function ClipRecorder({ open, onClose, onUse, useLabel }: { open: boolean
   const start = async () => {
     setError("");
     if (!window.isSecureContext) return setError(t("Aufnehmen braucht HTTPS – diese Instanz läuft ohne.", "Recording needs HTTPS – this instance runs without it."));
-    const type = typeof MediaRecorder === "undefined" ? "" : pickClipType((x) => MediaRecorder.isTypeSupported(x));
+    const type = globalThis.MediaRecorder === undefined ? "" : pickClipType((x) => MediaRecorder.isTypeSupported(x));
     if (!type || !navigator.mediaDevices?.getUserMedia) return setError(t("Dieser Browser kann keine Videos aufnehmen.", "This browser cannot record video."));
     if (source !== "camera" && !navigator.mediaDevices.getDisplayMedia) return setError(t("Dieser Browser kann den Bildschirm nicht aufnehmen.", "This browser cannot record the screen."));
     setPhase("starting");
+    const session: Live = { cancelled: false, streams: [], timer: null, draw: null, audio: null };
+    live.current = session;
     let tracks: MediaStream;
     try {
-      tracks = await captureFor(source, live.current, stop);
+      tracks = await captureFor(source, session, () => {
+        if (live.current === session) stop();
+      });
+      if (session.cancelled) return;
     } catch {
+      if (session.cancelled) return;
       release();
       setPhase("choose");
       return setError(
@@ -164,6 +176,7 @@ export function ClipRecorder({ open, onClose, onUse, useLabel }: { open: boolean
       recorder.current = null;
       const length = Math.min(CLIP_MAX_SECONDS, Math.round((Date.now() - began) / 1000));
       release();
+      setStream(null);
       const base = clipBaseType(rec.mimeType || type);
       setClip({ file: new File(chunks, clipFileName(new Date(), base), { type: base }), seconds: length, source });
       setPhase("done");
@@ -173,7 +186,7 @@ export function ClipRecorder({ open, onClose, onUse, useLabel }: { open: boolean
     rec.start(1000);
     setSeconds(0);
     setPhase("recording");
-    live.current.timer = window.setInterval(() => {
+    session.timer = window.setInterval(() => {
       const passed = Math.floor((Date.now() - began) / 1000);
       setSeconds(passed);
       if (passed >= CLIP_MAX_SECONDS) stop();
@@ -195,10 +208,10 @@ export function ClipRecorder({ open, onClose, onUse, useLabel }: { open: boolean
   ];
   return (
     <Modal sheet open={open} onClose={onClose} title={t("Clip aufnehmen", "Record a clip")}>
-      <div className="clip-recorder">
+      <div ref={attach} className="clip-recorder">
         {phase === "done" && clip ? (
           <>
-            {url && <video className="clip-preview block w-full max-h-half-screen rounded-fixed-8" controls playsInline src={url} aria-label={t("Vorschau des Clips", "Preview of the clip")} />}
+            <video ref={playback} className="clip-preview block w-full max-h-half-screen rounded-fixed-8" controls playsInline aria-label={t("Vorschau des Clips", "Preview of the clip")} />
             <small className="muted">
               {clipTime(clip.seconds)} · {(clip.file.size / 1024 / 1024).toLocaleString(LOCALE_TAG, { maximumFractionDigits: 1 })} MB
             </small>
@@ -206,7 +219,7 @@ export function ClipRecorder({ open, onClose, onUse, useLabel }: { open: boolean
               <button type="button" className="button" disabled={busy} onClick={reset}>
                 <ArrowCounterClockwise size={16} /> {t("Neu aufnehmen", "Record again")}
               </button>
-              <button type="button" className="button primary" disabled={busy} onClick={() => void use()}>
+              <button type="button" className="button primary" disabled={busy} onClick={() => use().catch(console.error)}>
                 {useLabel ?? t("Verwenden", "Use")}
               </button>
             </div>
@@ -241,7 +254,7 @@ export function ClipRecorder({ open, onClose, onUse, useLabel }: { open: boolean
                 : t("Höchstens fünf Minuten, mit Ton vom Mikrofon.", "At most five minutes, with sound from the microphone.")}
             </small>
             <div className="modal-actions">
-              <button type="button" className="button primary" onClick={() => void start()}>
+              <button type="button" className="button primary" onClick={() => start().catch(console.error)}>
                 <Record size={16} weight="fill" /> {t("Aufnahme starten", "Start recording")}
               </button>
             </div>

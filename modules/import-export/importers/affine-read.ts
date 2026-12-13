@@ -70,8 +70,9 @@ import { tmpdir } from "node:os";
 import { getHeapStatistics, setFlagsFromString } from "node:v8";
 import { runInNewContext } from "node:vm";
 import { join, posix } from "node:path";
-import { DatabaseSync } from "node:sqlite";
+import { DatabaseSync, type SQLOutputValue } from "node:sqlite";
 import * as Y from "yjs";
+import { z } from "zod";
 import { HttpError } from "@/modules/platform/http-error";
 import { mimeOf } from "./html";
 import { maxImportFiles, tooManyFiles } from "./types";
@@ -116,7 +117,9 @@ function collectGarbage() {
   try {
     if (!gc) {
       setFlagsFromString("--expose-gc");
-      gc = runInNewContext("gc") as () => void;
+      const collect = z.function().safeParse(runInNewContext("gc"));
+      if (!collect.success) return;
+      gc = () => collect.data();
     }
     gc();
   } catch {
@@ -142,15 +145,33 @@ const SURFACE_TEXT_ID = "affine:surface:text";
 const SURFACE_YMAP_ID = "affine:surface:ymap";
 const UNSAFE_KEYS = new Set(["__proto__", "constructor", "prototype"]);
 
-export type DeltaOp = { insert: unknown; attributes?: Record<string, unknown> };
+export type AValue = string | number | boolean | bigint | null | undefined | AText | AValue[] | AProps;
+export type AProps = { [key: string]: AValue };
+type StoredValue = AValue | Uint8Array | StoredValue[] | { [key: string]: StoredValue };
+type YValue = StoredValue | Y.Doc | Y.Text | Y.Map<YValue> | Y.Array<YValue> | Y.XmlFragment | Y.XmlHook;
+export type DeltaOp = {
+  insert: YValue;
+  attributes?: {
+    reference?: AValue;
+    link?: AValue;
+    latex?: AValue;
+    color?: AValue;
+    background?: AValue;
+    code?: AValue;
+    strike?: AValue;
+    underline?: AValue;
+    italic?: AValue;
+    bold?: AValue;
+  };
+};
 // A text (Y.Text or its JSON form) as its Quill delta.
 export class AText {
   constructor(readonly delta: DeltaOp[]) {}
-  get plain() {
-    return this.delta.map((op) => (typeof op.insert === "string" ? op.insert : "")).join("");
+  get plain(): string {
+    return this.delta.map((op) => (isAffineString(op.insert) ? op.insert : "")).join("");
   }
 }
-export type ABlock = { id: string; flavour: string; props: Record<string, unknown>; children: ABlock[] };
+export type ABlock = { id: string; flavour: string; props: AProps; children: ABlock[] };
 export type ADocMeta = {
   id: string;
   title: string;
@@ -180,7 +201,7 @@ export type AWorkspace = {
   folders: AFolderNode[];
   collections: ACollection[];
   // Per document: journal date, primary mode (page/edgeless), …
-  docProps: Map<string, Record<string, unknown>>;
+  docProps: Map<string, AProps>;
   // Property definitions by id; values are docProps["custom:<id>"].
   properties: Map<string, AProperty>;
   // Icons by "doc:<id>", "folder:<id>", "collection:<id>": an emoji, or
@@ -199,45 +220,65 @@ export const isSnapshotZip = (entries: Map<string, Buffer>) => [...entries.keys(
 
 /* ---------- plain values from Yjs and from snapshot JSON ---------- */
 
-const record = () => Object.create(null) as Record<string, unknown>;
-function setPath(target: Record<string, unknown>, path: string[], value: unknown) {
+export const isAffineString = (value: YValue): value is string => z.util.getParsedType(value) === "string";
+export const isAffineNumber = (value: AValue): value is number => z.util.getParsedType(value) === "number" || Number.isNaN(value);
+export function affineLookup<T>(table: Readonly<Record<string, T>>, key: string): T | undefined {
+  return table[key];
+}
+const record = (): AProps => Object.create(null);
+export function propsOf(value: AValue): AProps | undefined {
+  return z.util.isObject(value) && !(value instanceof AText) ? value : undefined;
+}
+export function indexedProps(value: AValue) {
+  return Array.isArray(value) ? value : propsOf(value);
+}
+export function withId(value: AValue): value is AProps & { id: string } {
+  return isAffineString(propsOf(value)?.id);
+}
+export const str = (value: AValue, max = 1000) => (isAffineString(value) ? value.slice(0, max) : "");
+export const num = (value: AValue) => (isAffineNumber(value) && Number.isFinite(value) ? value : undefined);
+function setPath(target: AProps, path: string[], value: AValue) {
   let node = target;
   for (const [i, part] of path.entries()) {
     if (UNSAFE_KEYS.has(part)) return;
     if (i === path.length - 1) node[part] = value;
     else {
-      const next = node[part];
-      if (!next || typeof next !== "object" || next instanceof AText || Array.isArray(next)) node[part] = record();
-      node = node[part] as Record<string, unknown>;
+      node = propsOf(node[part]) ?? (node[part] = record());
     }
   }
 }
-const clipDelta = (delta: unknown): DeltaOp[] => {
+const clipDelta = (delta: z.JSONType | undefined | { insert?: YValue; attributes?: StoredValue }[]): DeltaOp[] => {
   if (!Array.isArray(delta)) return [];
   let left = AFFINE_LIMITS.textLength;
   const out: DeltaOp[] = [];
-  for (const op of delta.slice(0, 20000)) {
-    if (!op || typeof op !== "object" || left <= 0) continue;
-    const { insert, attributes } = op as DeltaOp;
-    const text = typeof insert === "string" ? insert.slice(0, left) : insert;
-    if (typeof text === "string") left -= text.length;
-    out.push({ insert: text, ...(attributes && typeof attributes === "object" ? { attributes: plainJson(attributes, 0) as Record<string, unknown> } : {}) });
+  for (let i = 0; i < Math.min(delta.length, 20000) && left > 0; i++) {
+    const op = delta[i];
+    if (!z.util.isObject(op) && !Array.isArray(op)) continue;
+    const { insert, attributes } = Array.isArray(op) ? {} : op;
+    const text = isAffineString(insert) ? insert.slice(0, left) : insert;
+    if (isAffineString(text)) left -= text.length;
+    const marks = z.util.isObject(attributes) || Array.isArray(attributes) ? propsOf(plainJson(attributes, 0)) : undefined;
+    out.push(marks ? { insert: text, attributes: marks } : { insert: text });
   }
   return out;
 };
 // Plain JSON values (already decoded); keys that could reach a prototype go.
-function plainJson(value: unknown, depth: number): unknown {
+function plainJson(value: StoredValue, depth: number): AValue {
   if (depth > AFFINE_LIMITS.depth) return undefined;
-  if (value === null || typeof value !== "object") return typeof value === "function" ? undefined : value;
+  if (value === null || value === undefined) return value;
   if (value instanceof AText) return value;
   if (value instanceof Uint8Array) return undefined;
   if (Array.isArray(value)) return value.slice(0, 100000).map((item) => plainJson(item, depth + 1));
+  if (!z.util.isObject(value)) {
+    const kind = z.util.getParsedType(value);
+    return kind === "string" || kind === "boolean" || kind === "number" || kind === "nan" || kind === "bigint" ? value : undefined;
+  }
   const out = record();
   for (const [key, item] of Object.entries(value)) if (!UNSAFE_KEYS.has(key)) out[key] = plainJson(item, depth + 1);
   return out;
 }
 // A Yjs value as plain data; texts become AText, boxed values their content.
-export function fromY(value: unknown, depth = 0): unknown {
+export function fromY(value: YValue, depth = 0): AValue {
   if (depth > AFFINE_LIMITS.depth) return undefined;
   if (value instanceof Y.Text) return new AText(clipDelta(value.toDelta()));
   if (value instanceof Y.Map) {
@@ -251,22 +292,22 @@ export function fromY(value: unknown, depth = 0): unknown {
   return plainJson(value, depth);
 }
 // The same for a snapshot's JSON (markers instead of Yjs types).
-export function fromSnapshotJson(value: unknown, depth = 0): unknown {
+export function fromSnapshotJson(value: z.JSONType | undefined, depth = 0): AValue {
   if (depth > AFFINE_LIMITS.depth) return undefined;
-  if (value === null || typeof value !== "object") return value;
   if (Array.isArray(value)) return value.slice(0, 100000).map((item) => fromSnapshotJson(item, depth + 1));
-  const object = value as Record<string, unknown>;
-  if (object[TEXT_ID] === true || object[SURFACE_TEXT_ID] === true) return new AText(clipDelta(object.delta));
-  if (object[NATIVE_ID] === true) return fromSnapshotJson(object.value, depth + 1);
-  if (object[SURFACE_YMAP_ID] === true) return fromSnapshotJson(object.json, depth + 1);
+  if (!z.util.isObject(value)) return plainJson(value, depth);
+  if (value[TEXT_ID] === true || value[SURFACE_TEXT_ID] === true) return new AText(clipDelta(value.delta));
+  if (value[NATIVE_ID] === true) return fromSnapshotJson(value.value, depth + 1);
+  if (value[SURFACE_YMAP_ID] === true) return fromSnapshotJson(value.json, depth + 1);
   const out = record();
-  for (const [key, item] of Object.entries(object)) if (!UNSAFE_KEYS.has(key)) out[key] = fromSnapshotJson(item, depth + 1);
+  for (const [key, item] of Object.entries(value)) if (!UNSAFE_KEYS.has(key)) out[key] = fromSnapshotJson(item, depth + 1);
   return out;
 }
 
 /* ---------- blocks ---------- */
 
-function blockTree(nodes: Map<string, { flavour: string; props: Record<string, unknown>; children: string[] }>, rootId: string) {
+type BlockNode = { flavour: string; props: AProps; children: string[] };
+function blockTree(nodes: Map<string, BlockNode>, rootId: string) {
   const seen = new Set<string>();
   const build = (id: string, depth: number): ABlock | null => {
     const node = nodes.get(id);
@@ -283,14 +324,14 @@ function blockTree(nodes: Map<string, { flavour: string; props: Record<string, u
 }
 // The block tree of a document's Y.Doc (map "blocks").
 export function readDocBlocks(doc: Y.Doc): ABlock | null {
-  const blocks = doc.getMap<unknown>("blocks");
+  const blocks = doc.getMap<YValue>("blocks");
   if (blocks.size > AFFINE_LIMITS.blocks) throw new Error("too many blocks");
-  const nodes = new Map<string, { flavour: string; props: Record<string, unknown>; children: string[] }>();
+  const nodes = new Map<string, BlockNode>();
   let rootId: string | null = null;
   for (const [id, value] of blocks.entries()) {
     if (!(value instanceof Y.Map)) continue;
     const flavour = value.get("sys:flavour");
-    if (typeof flavour !== "string") continue;
+    if (!isAffineString(flavour)) continue;
     const children = value.get("sys:children");
     const props = record();
     for (const [key, item] of value.entries())
@@ -298,21 +339,21 @@ export function readDocBlocks(doc: Y.Doc): ABlock | null {
     nodes.set(id, {
       flavour,
       props,
-      children: children instanceof Y.Array ? children.toArray().filter((c): c is string => typeof c === "string") : [],
+      children: children instanceof Y.Array ? children.toArray().filter(isAffineString) : [],
     });
     if (flavour === "affine:page" && !rootId) rootId = id;
   }
   return rootId ? blockTree(nodes, rootId) : null;
 }
 // The block tree of a snapshot ({type: "block", id, flavour, props, children}).
-export function readSnapshotBlocks(raw: unknown): ABlock | null {
-  const nodes = new Map<string, { flavour: string; props: Record<string, unknown>; children: string[] }>();
+export function readSnapshotBlocks(raw: z.JSONType | undefined): ABlock | null {
+  const nodes = new Map<string, BlockNode>();
   let count = 0;
-  const visit = (node: unknown, depth: number): string | null => {
-    if (!node || typeof node !== "object" || depth > AFFINE_LIMITS.depth || ++count > AFFINE_LIMITS.blocks) return null;
-    const block = node as { id?: unknown; flavour?: unknown; props?: unknown; children?: unknown };
-    if (typeof block.id !== "string" || typeof block.flavour !== "string" || nodes.has(block.id)) return null;
-    const entry = { flavour: block.flavour, props: (fromSnapshotJson(block.props) as Record<string, unknown>) || record(), children: [] as string[] };
+  const visit = (block: z.JSONType | undefined, depth: number): string | null => {
+    if (!z.util.isObject(block) && !Array.isArray(block)) return null;
+    if (depth > AFFINE_LIMITS.depth || ++count > AFFINE_LIMITS.blocks || Array.isArray(block)) return null;
+    if (!isAffineString(block.id) || !isAffineString(block.flavour) || nodes.has(block.id)) return null;
+    const entry: BlockNode = { flavour: block.flavour, props: propsOf(fromSnapshotJson(block.props)) ?? record(), children: [] };
     nodes.set(block.id, entry);
     if (Array.isArray(block.children))
       for (const child of block.children) {
@@ -327,67 +368,95 @@ export function readSnapshotBlocks(raw: unknown): ABlock | null {
 
 /* ---------- workspace parts in the root document ---------- */
 
-const str = (value: unknown, max = 1000) => (typeof value === "string" ? value.slice(0, max) : "");
-const num = (value: unknown) => (typeof value === "number" && Number.isFinite(value) ? value : undefined);
-function docMetas(pages: unknown): ADocMeta[] {
-  if (!Array.isArray(pages)) return [];
-  return pages
-    .filter((p): p is Record<string, unknown> => !!p && typeof p === "object" && typeof (p as { id?: unknown }).id === "string")
-    .slice(0, AFFINE_LIMITS.metas)
-    .map((p) => ({
-      id: str(p.id, 200),
-      title: str(p.title, 500),
-      created: num(p.createDate),
-      updated: num(p.updatedDate),
-      tags: Array.isArray(p.tags) ? p.tags.filter((t): t is string => typeof t === "string").slice(0, 200) : [],
-      trash: p.trash === true,
-    }));
+function strings(values: readonly AValue[], limit: number) {
+  const out: string[] = [];
+  for (const value of values) {
+    if (isAffineString(value)) out.push(value);
+    if (out.length === limit) break;
+  }
+  return out;
 }
-function tagOptions(properties: unknown) {
+const snapshotHeader = z.object({
+  type: z.literal("page"),
+  meta: z.object({
+    id: z.string(),
+    title: z.string().optional().catch(undefined),
+    createDate: z.number().optional().catch(undefined),
+    updatedDate: z.number().optional().catch(undefined),
+    tags: z.unknown().optional(),
+    trash: z.unknown().optional(),
+  }),
+});
+function docMeta(page: (AProps & { id: string }) | z.infer<typeof snapshotHeader>["meta"]): ADocMeta {
+  return {
+    id: page.id.slice(0, 200),
+    title: str(page.title, 500),
+    created: num(page.createDate),
+    updated: num(page.updatedDate),
+    tags: Array.isArray(page.tags) ? strings(page.tags, 200) : [],
+    trash: page.trash === true,
+  };
+}
+function docMetas(pages: AValue): ADocMeta[] {
+  const docs: ADocMeta[] = [];
+  if (!Array.isArray(pages)) return docs;
+  for (const page of pages) {
+    if (!withId(page)) continue;
+    docs.push(docMeta(page));
+    if (docs.length >= AFFINE_LIMITS.metas) break;
+  }
+  return docs;
+}
+function tagOptions(properties: AValue) {
   const tags = new Map<string, { name: string; color?: string }>();
-  const options = (properties as { tags?: { options?: unknown } } | undefined)?.tags?.options;
+  const options = propsOf(propsOf(properties)?.tags)?.options;
   if (Array.isArray(options))
     for (const option of options.slice(0, 2000))
-      if (option && typeof option === "object" && typeof option.id === "string" && typeof option.value === "string" && option.value.trim())
-        tags.set(option.id, { name: option.value.trim().slice(0, 100), ...(typeof option.color === "string" ? { color: option.color } : {}) });
+      if (withId(option) && isAffineString(option.value) && option.value.trim())
+        tags.set(option.id, { name: option.value.trim().slice(0, 100), ...(isAffineString(option.color) && { color: option.color }) });
   return tags;
 }
 // Collections in the current form ({rules: {filters}}) or the older one
 // ({filterList: [{left: {name}, funcName, args}]}).
-function collections(raw: unknown): ACollection[] {
+function collections(raw: AValue): ACollection[] {
   if (!Array.isArray(raw)) return [];
   return raw
-    .filter((c): c is Record<string, unknown> => !!c && typeof c === "object" && typeof (c as { id?: unknown }).id === "string")
+    .filter(withId)
     .slice(0, 500)
     .map((c) => {
-      const rules = c.rules as { filters?: unknown } | undefined;
+      const rules = propsOf(c.rules);
       const filters: AFilter[] = [];
       if (Array.isArray(rules?.filters))
-        for (const f of rules.filters.slice(0, 50))
-          if (f && typeof f === "object")
-            filters.push({ type: str(f.type, 50), key: str(f.key, 200), method: str(f.method, 50), ...(f.value !== undefined ? { value: String(f.value).slice(0, 2000) } : {}) });
-      if (!rules && Array.isArray(c.filterList))
-        for (const f of c.filterList.slice(0, 50)) {
-          const left = str((f as { left?: { name?: unknown } })?.left?.name, 100);
-          const method = str((f as { funcName?: unknown })?.funcName, 50);
-          const args = Array.isArray((f as { args?: unknown }).args)
-            ? ((f as { args: unknown[] }).args as { value?: unknown }[]).map((a) => a?.value).filter((v) => v !== undefined && v !== null)
-            : [];
-          filters.push(legacyFilter(left, method, args));
+        for (const item of rules.filters.slice(0, 50)) {
+          if (!z.util.isObject(item) && !Array.isArray(item)) continue;
+          const f: AProps = propsOf(item) ?? {};
+          filters.push({ type: str(f.type, 50), key: str(f.key, 200), method: str(f.method, 50), ...(f.value !== undefined && { value: String(f.value).slice(0, 2000) }) });
+        }
+      if (!c.rules && Array.isArray(c.filterList))
+        for (const item of c.filterList.slice(0, 50)) {
+          const f = propsOf(item);
+          const left = str(propsOf(f?.left)?.name, 100);
+          const method = str(f?.funcName, 50);
+          const args = Array.isArray(f?.args) ? f.args : [];
+          let arg: AValue;
+          for (const a of args) {
+            arg = propsOf(a)?.value;
+            if (arg !== null && arg !== undefined) break;
+          }
+          filters.push(legacyFilter(left, method, arg));
         }
       return {
         id: str(c.id, 200),
         name: str(c.name, 200) || "?",
         filters,
-        allowList: Array.isArray(c.allowList) ? c.allowList.filter((d): d is string => typeof d === "string").slice(0, 5000) : [],
+        allowList: Array.isArray(c.allowList) ? strings(c.allowList, 5000) : [],
       };
     });
 }
 // An old filter as AFFiNE migrates it (CollectionStore.migrateFilterList).
-function legacyFilter(left: string, method: string, args: unknown[]): AFilter {
-  const arg = args[0];
+function legacyFilter(left: string, method: string, arg: AValue): AFilter {
   const day = (ms: number) => new Date(ms).toISOString().slice(0, 10);
-  if ((left === "Created" || left === "Updated") && typeof arg === "number") {
+  if ((left === "Created" || left === "Updated") && isAffineNumber(arg)) {
     const key = left === "Created" ? "createdAt" : "updatedAt";
     if (method === "after" || method === "before") return { type: "system", key, method, value: day(arg) };
     if (method === "last") return { type: "system", key, method: "after", value: day(Date.now() - arg * 86400e3) };
@@ -395,8 +464,8 @@ function legacyFilter(left: string, method: string, args: unknown[]): AFilter {
   if (left === "Is Favourited" && method === "is") return { type: "system", key: "favorite", method: "is", value: arg ? "true" : "false" };
   if (left === "Is Public" && method === "is") return { type: "system", key: "shared", method: "is", value: arg ? "true" : "false" };
   if (left === "Tags") {
-    const list = Array.isArray(arg) ? arg.filter((t) => typeof t === "string").join(",") : "";
-    const tagMethods: Record<string, string> = {
+    const list = Array.isArray(arg) ? arg.filter(isAffineString).join(",") : "";
+    const tagMethods = {
       "is not empty": "is-not-empty",
       "is empty": "is-empty",
       "contains all": "include-all",
@@ -404,16 +473,17 @@ function legacyFilter(left: string, method: string, args: unknown[]): AFilter {
       "does not contains all": "not-include-all",
       "does not contains one of": "not-include-any-of",
     };
-    if (tagMethods[method]) return { type: "system", key: "tags", method: tagMethods[method], ...(list ? { value: list } : {}) };
+    const translated = affineLookup(tagMethods, method);
+    if (translated) return { type: "system", key: "tags", method: translated, ...(!!list && { value: list }) };
   }
   return { type: "unknown", key: left || "?", method: method || "?" };
 }
 // The rows of one table of AFFiNE's Yjs ORM.
 function tableRows(doc: Y.Doc) {
-  const rows: Record<string, unknown>[] = [];
+  const rows: AProps[] = [];
   for (const key of [...doc.share.keys()].slice(0, 20000)) {
     if (UNSAFE_KEYS.has(key)) continue;
-    const row = fromY(doc.getMap(key)) as Record<string, unknown>;
+    const row = propsOf(fromY(doc.getMap<YValue>(key)));
     if (!row || row.$$DELETED === true || !Object.keys(row).length) continue;
     rows.push(row);
   }
@@ -422,21 +492,21 @@ function tableRows(doc: Y.Doc) {
 
 // Icons of the navigation (table "explorerIcon"): emojis, AFFiNE's own
 // symbols only as a marker.
-function explorerIcons(rows: Record<string, unknown>[]) {
+function explorerIcons(rows: AProps[]) {
   const icons = new Map<string, string>();
   for (const row of rows.slice(0, 50000)) {
-    const icon = row.icon as { type?: unknown; unicode?: unknown } | undefined;
-    if (typeof row.id !== "string" || !/^(doc|folder|collection|tag):/.test(row.id) || !icon || typeof icon !== "object") continue;
-    if (icon.type === "emoji" && typeof icon.unicode === "string" && icon.unicode.trim()) icons.set(row.id.slice(0, 220), icon.unicode.trim().slice(0, 32));
+    const icon = propsOf(row.icon);
+    if (!withId(row) || !/^(doc|folder|collection|tag):/.test(row.id) || !icon) continue;
+    if (icon.type === "emoji" && isAffineString(icon.unicode) && icon.unicode.trim()) icons.set(row.id.slice(0, 220), icon.unicode.trim().slice(0, 32));
     else if (icon.type === "affine-icon" || icon.type === "blob") icons.set(row.id.slice(0, 220), "affine-icon");
   }
   return icons;
 }
 // The value of a property as Flowplan takes it, or undefined. AFFiNE stores
 // every value as text (checkbox "true"/"false", date "YYYY-MM-DD").
-export function propertyValue(type: string, raw: unknown): string | number | boolean | undefined {
+export function propertyValue(type: string, raw: AValue): string | number | boolean | undefined {
   if (raw === null || raw === undefined || raw === "") return undefined;
-  const text = typeof raw === "string" ? raw.trim().slice(0, 10000) : typeof raw === "number" || typeof raw === "boolean" ? String(raw) : "";
+  const text = isAffineString(raw) ? raw.trim().slice(0, 10000) : isAffineNumber(raw) || raw === true || raw === false ? String(raw) : "";
   if (!text) return undefined;
   switch (type) {
     case "number":
@@ -491,14 +561,14 @@ function readSqlite(input: Buffer | string): Sqlite {
     dir = null;
   };
   try {
-    if (typeof input === "string") path = input;
+    const lazy = isAffineString(input);
+    if (lazy) path = input;
     else {
       // node:sqlite opens files only.
       dir = mkdtempSync(join(tmpdir(), "flowplan-affine-"));
       path = join(dir, "workspace.affine");
       writeFileSync(path, input, { mode: 0o600 });
     }
-    const lazy = typeof input === "string";
     const limits = affineLimitsFor(lazy ? statSync(/*turbopackIgnore: true*/ path).size : input.length);
     try {
       db = new DatabaseSync(path, { readOnly: true });
@@ -510,9 +580,9 @@ function readSqlite(input: Buffer | string): Sqlite {
     const tables = new Map<string, Set<string>>();
     try {
       // Only real tables count: views or triggers in a crafted file never run.
-      for (const { name } of open.prepare("SELECT name FROM sqlite_master WHERE type='table'").all() as { name: string }[]) {
-        if (!/^[A-Za-z_][A-Za-z0-9_]{0,60}$/.test(name)) continue;
-        const columns = new Set((open.prepare(`PRAGMA table_info("${name}")`).all() as { name: string }[]).map((c) => c.name));
+      for (const { name } of open.prepare("SELECT name FROM sqlite_master WHERE type='table'").all()) {
+        if (!isAffineString(name) || !/^[A-Za-z_][A-Za-z0-9_]{0,60}$/.test(name)) continue;
+        const columns = new Set(open.prepare(`PRAGMA table_info("${name}")`).all().map((c) => c.name).filter(isAffineString));
         tables.set(name, columns);
       }
     } catch {
@@ -528,20 +598,23 @@ function readSqlite(input: Buffer | string): Sqlite {
       ? `SELECT doc_id, SUM(n) n FROM (SELECT doc_id, length(data) n FROM snapshots UNION ALL SELECT doc_id, length(data) n FROM updates) GROUP BY doc_id`
       : `SELECT doc_id, SUM(length(data)) n FROM updates GROUP BY doc_id`;
     let total = 0;
-    for (const row of open.prepare(sizes).all() as { doc_id: string | null; n: number }[]) {
-      if (Number(row.n) > AFFINE_LIMITS.docBytes) tooLarge.add(row.doc_id ?? "");
+    for (const row of open.prepare(sizes).all()) {
+      if (Number(row.n) > AFFINE_LIMITS.docBytes) tooLarge.add(String(row.doc_id ?? ""));
       else total += Number(row.n) || 0;
     }
     // In memory, all documents together stay within the limit; read from
     // disk one at a time, a document only within its own.
     if (!lazy && total > limits.totalDocBytes) throw new HttpError(413, "Der AFFiNE-Arbeitsbereich ist zu groß.");
     let spaceId: string | null = null;
-    if (v2 && has("meta", "space_id")) spaceId = (open.prepare("SELECT space_id FROM meta LIMIT 1").get() as { space_id?: string } | undefined)?.space_id ?? null;
+    if (v2 && has("meta", "space_id")) {
+      const id = open.prepare("SELECT space_id FROM meta LIMIT 1").get()?.space_id;
+      if (isAffineString(id)) spaceId = id;
+    }
     // Where each document's rows are (row ids only, never the data).
     type Part = [table: 0 | 1, row: number];
     const parts = new Map<string, Part[]>();
     let count = 0;
-    const note = (docId: string | null, table: 0 | 1, row: number) => {
+    const note = (docId: SQLOutputValue, table: 0 | 1, row: SQLOutputValue) => {
       const key = docId === null ? "" : String(docId);
       if (tooLarge.has(key)) return;
       if (++count > AFFINE_LIMITS.parts) throw new HttpError(413, "Der AFFiNE-Arbeitsbereich ist zu groß.");
@@ -550,16 +623,16 @@ function readSqlite(input: Buffer | string): Sqlite {
       else parts.set(key, [[table, Number(row)]]);
     };
     if (v2) {
-      for (const row of open.prepare("SELECT rowid r, doc_id FROM snapshots").iterate() as Iterable<{ r: number; doc_id: string }>) note(row.doc_id, 0, row.r);
-      for (const row of open.prepare("SELECT rowid r, doc_id FROM updates ORDER BY doc_id, created_at").iterate() as Iterable<{ r: number; doc_id: string }>) note(row.doc_id, 1, row.r);
-    } else for (const row of open.prepare("SELECT rowid r, doc_id FROM updates ORDER BY id").iterate() as Iterable<{ r: number; doc_id: string | null }>) note(row.doc_id, 1, row.r);
+      for (const row of open.prepare("SELECT rowid r, doc_id FROM snapshots").iterate()) note(row.doc_id, 0, row.r);
+      for (const row of open.prepare("SELECT rowid r, doc_id FROM updates ORDER BY doc_id, created_at").iterate()) note(row.doc_id, 1, row.r);
+    } else for (const row of open.prepare("SELECT rowid r, doc_id FROM updates ORDER BY id").iterate()) note(row.doc_id, 1, row.r);
     const data = [v2 ? open.prepare("SELECT data FROM snapshots WHERE rowid=?") : null, open.prepare("SELECT data FROM updates WHERE rowid=?")];
     const readDoc = (key: string) => {
       const list = parts.get(key);
       if (!list || !db) return null;
       const out: Uint8Array[] = [];
       for (const [table, row] of list) {
-        const value = (data[table]?.get(row) as { data?: unknown } | undefined)?.data;
+        const value = data[table]?.get(row)?.data;
         if (value instanceof Uint8Array) out.push(value);
       }
       return out;
@@ -575,8 +648,8 @@ function readSqlite(input: Buffer | string): Sqlite {
     const blobQuery = v2
       ? "SELECT rowid id, key, length(data) size, substr(data, 1, 16) head, mime FROM blobs WHERE deleted_at IS NULL"
       : "SELECT rowid id, key, length(data) size, substr(data, 1, 16) head FROM blobs";
-    for (const row of open.prepare(blobQuery).iterate() as Iterable<{ id: number; key: string; size: number; head: Uint8Array; mime?: string }>) {
-      if (!(row.head instanceof Uint8Array) || typeof row.key !== "string") continue;
+    for (const row of open.prepare(blobQuery).iterate()) {
+      if (!(row.head instanceof Uint8Array) || !isAffineString(row.key)) continue;
       if (blobs.size >= maxFiles) {
         skippedBlobs++;
         continue;
@@ -584,10 +657,10 @@ function readSqlite(input: Buffer | string): Sqlite {
       const size = Number(row.size);
       if (blobBytes + size > limits.blobBytes) continue;
       blobBytes += size;
-      const mime = typeof row.mime === "string" ? row.mime.slice(0, 100) : "";
+      const mime = isAffineString(row.mime) ? row.mime.slice(0, 100) : "";
       const read = () => {
         if (!db) throw new HttpError(500, "Die AFFiNE-Datei ist schon geschlossen.");
-        const value = (content.get(row.id) as { data?: unknown } | undefined)?.data;
+        const value = content.get(row.id)?.data;
         return value instanceof Uint8Array ? Buffer.from(value.buffer, value.byteOffset, value.byteLength) : Buffer.alloc(0);
       };
       blobs.set(row.key.slice(0, 200), lazy ? { size, mime, head: Buffer.from(row.head), read } : memoryBlob(read(), mime));
@@ -663,7 +736,7 @@ export function readAffineFile(input: Buffer | string, fallbackName: string): AW
         doc?.destroy();
       }
     if (!root) throw new HttpError(400, "Die AFFiNE-Datei enthält keinen Arbeitsbereich.");
-    const meta = fromY(root.getMap("meta")) as Record<string, unknown>;
+    const meta = propsOf(fromY(root.getMap<YValue>("meta"))) ?? record();
     const metas = docMetas(meta.pages);
     // Older versions keep each document as a sub-document with its own guid.
     const guids = new Map<string, string>();
@@ -694,40 +767,49 @@ export function readAffineFile(input: Buffer | string, fallbackName: string): AW
       return doc ? tableRows(doc) : [];
     };
     const folders = table("folders")
-      .filter((r) => typeof r.id === "string" && typeof r.type === "string" && typeof r.data === "string")
+      .filter((r) => withId(r) && isAffineString(r.type) && isAffineString(r.data))
       .slice(0, 20000)
       .map((r) => ({
         id: str(r.id, 200),
-        parentId: typeof r.parentId === "string" ? r.parentId : null,
+        parentId: isAffineString(r.parentId) ? r.parentId : null,
         type: str(r.type, 30),
         data: str(r.data, 500),
         index: str(r.index, 200),
       }));
-    const docProps = new Map<string, Record<string, unknown>>();
+    const docProps = new Map<string, AProps>();
     const properties = new Map<string, AProperty>();
     // Legacy properties in the root document first, the tables override.
-    const legacy = fromY(root.getMap("affine:workspace-properties")) as Record<string, unknown>;
-    type LegacyValues = Record<string, { value?: unknown }>;
-    const pageProperties = legacy?.pageProperties as Record<string, { system?: LegacyValues; custom?: LegacyValues }> | undefined;
-    if (pageProperties && typeof pageProperties === "object")
-      for (const [id, props] of Object.entries(pageProperties).slice(0, AFFINE_LIMITS.metas)) {
+    const legacy = propsOf(fromY(root.getMap<YValue>("affine:workspace-properties")));
+    const pageProperties = indexedProps(legacy?.pageProperties);
+    if (pageProperties)
+      for (const [id, item] of Object.entries(pageProperties).slice(0, AFFINE_LIMITS.metas)) {
+        const props = propsOf(item);
         const out = record();
-        for (const [key, info] of Object.entries(props?.system || {})) if (info?.value != null && !UNSAFE_KEYS.has(key)) out[key] = String(info.value);
-        for (const [key, info] of Object.entries(props?.custom || {})) if (info?.value != null && !UNSAFE_KEYS.has(key)) out[`custom:${key}`] = String(info.value);
+        for (const kind of ["system", "custom"]) {
+          const entries = indexedProps(props?.[kind]);
+          if (!entries) continue;
+          for (const [key, info] of Object.entries(entries)) {
+            const value = propsOf(info)?.value;
+            if (value != null && !UNSAFE_KEYS.has(key)) out[kind === "custom" ? `custom:${key}` : key] = String(value);
+          }
+        }
         docProps.set(id, out);
       }
-    const legacyDefs = (legacy?.schema as { pageProperties?: { custom?: Record<string, { name?: unknown; type?: unknown }> } } | undefined)?.pageProperties?.custom;
-    if (legacyDefs && typeof legacyDefs === "object")
-      for (const [id, def] of Object.entries(legacyDefs).slice(0, 500))
-        if (def && typeof def.type === "string") properties.set(id, { name: str(def.name, 200), type: str(def.type, 40) });
+    const schema = propsOf(legacy?.schema);
+    const legacyDefs = indexedProps(propsOf(schema?.pageProperties)?.custom);
+    if (legacyDefs)
+      for (const [id, item] of Object.entries(legacyDefs).slice(0, 500)) {
+        const def = propsOf(item);
+        if (def && isAffineString(def.type)) properties.set(id, { name: str(def.name, 200), type: str(def.type, 40) });
+      }
     for (const row of table("docProperties"))
-      if (typeof row.id === "string") {
+      if (withId(row)) {
         const out = docProps.get(row.id) || record();
         for (const [key, value] of Object.entries(row)) if (value != null) out[key] = value;
         docProps.set(row.id, out);
       }
     for (const row of table("docCustomPropertyInfo").slice(0, 500))
-      if (typeof row.id === "string" && typeof row.type === "string") {
+      if (withId(row) && isAffineString(row.type)) {
         if (row.isDeleted === true) properties.delete(row.id);
         else properties.set(row.id, { name: str(row.name, 200) || properties.get(row.id)?.name || "", type: str(row.type, 40) });
       }
@@ -735,16 +817,16 @@ export function readAffineFile(input: Buffer | string, fallbackName: string): AW
     for (const key of keys)
       if (/^userdata\$[^$]+\$favorite$/.test(key)) {
         const doc = keep(open(key));
-        for (const row of doc ? tableRows(doc) : []) if (typeof row.key === "string" && row.key.startsWith("doc:")) favorites.add(row.key.slice(4));
+        for (const row of doc ? tableRows(doc) : []) if (isAffineString(row.key) && row.key.startsWith("doc:")) favorites.add(row.key.slice(4));
       }
-    const setting = fromY(root.getMap("setting")) as Record<string, unknown>;
+    const setting = propsOf(fromY(root.getMap<YValue>("setting")));
     const workspace: AWorkspace = {
       format: sqlite.format,
       name: str(meta.name, 200).trim() || fallbackName,
       docs,
       tags: tagOptions(meta.properties),
       folders,
-      collections: collections(setting.collections),
+      collections: collections(setting?.collections),
       docProps,
       properties,
       icons: explorerIcons(table("explorerIcon")),
@@ -783,7 +865,7 @@ export function readSnapshotZip(entries: Map<string, Buffer>, fallbackName: stri
     }
     if (base === "info.json") {
       try {
-        tags = tagOptions((fromSnapshotJson(JSON.parse(data.toString("utf8"))) as { properties?: unknown })?.properties);
+        tags = tagOptions(propsOf(fromSnapshotJson(JSON.parse(data.toString("utf8"))))?.properties);
         info = true;
       } catch {
         /* without tag names */
@@ -795,17 +877,24 @@ export function readSnapshotZip(entries: Map<string, Buffer>, fallbackName: stri
       warnings.push("Ein Dokument ist zu groß und wurde übersprungen.");
       continue;
     }
-    let snapshot: { type?: unknown; meta?: Record<string, unknown>; blocks?: unknown };
+    let snapshot: unknown;
     try {
       snapshot = JSON.parse(data.toString("utf8"));
     } catch {
       warnings.push("Ein Dokument konnte nicht gelesen werden.");
       continue;
     }
-    if (!snapshot || snapshot.type !== "page" || !snapshot.meta || typeof snapshot.meta.id !== "string") continue;
-    const [meta] = docMetas([snapshot.meta]);
+    const header = snapshotHeader.safeParse(snapshot);
+    if (!header.success) continue;
+    const meta = docMeta(header.data.meta);
     // The blocks are read again when the document is converted.
-    docs.push({ ...meta, load: () => readSnapshotBlocks((JSON.parse(data.toString("utf8")) as { blocks?: unknown }).blocks) });
+    docs.push({
+      ...meta,
+      load: () => {
+        const page: z.JSONType = JSON.parse(data.toString("utf8"));
+        return z.util.isObject(page) ? readSnapshotBlocks(page.blocks) : null;
+      },
+    });
   }
   if (skippedBlobs) warnings.push(tooManyFiles(skippedBlobs));
   // What only the workspace file carries (#82): since 2025 AFFiNE's

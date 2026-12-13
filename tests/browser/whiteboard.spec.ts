@@ -6,7 +6,7 @@ const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
 async function setup(page: Page, title: string) {
   await page.request.post("/api/auth/demo", { headers: { origin } });
   const boot = await (await page.request.get("/api/bootstrap")).json();
-  const command = async (data: Record<string, unknown>) => {
+  const command = async <Input extends { action: string }>(data: Input) => {
     const r = await page.request.post("/api/command", {
       headers: { origin },
       data,
@@ -701,8 +701,8 @@ test("phones: tool options close by tapping, a tap on the board deselects, one r
   expect(bar.x).toBeGreaterThanOrEqual(0);
   expect(bar.x + bar.width).toBeLessThanOrEqual(boardBox.x + boardBox.width + 0.5);
   // Layout heights: the bar scales in (menu-in), its boxes are smaller meanwhile.
-  const small = await styleBar.locator("button:not(.wb-swatch)").evaluateAll((buttons) =>
-    buttons.filter((b) => (b as HTMLElement).offsetParent && (b as HTMLElement).offsetHeight < 40).length,
+  const small = await styleBar.locator("button:not(.wb-swatch)").evaluateAll((buttons: HTMLButtonElement[]) =>
+    buttons.filter((b) => b.offsetParent && b.offsetHeight < 40).length,
   );
   expect(small).toBe(0);
   // A tap on the empty board lets go of it, like a click with the mouse.

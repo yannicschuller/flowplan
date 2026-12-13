@@ -8,6 +8,7 @@ import { createServer, type IncomingMessage, type Server } from "node:http";
 import { existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { tcpAddress } from "./helpers/tcp-address";
 import {
   createDecipheriv,
   createHash,
@@ -22,7 +23,10 @@ import {
   verify,
   type KeyObject,
 } from "node:crypto";
+import { z, type JSONType } from "zod";
+import type { RelayMessage, RelaySender } from "../modules/notifications/push-relay";
 import type { Identity } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-push-relay-"));
 process.env.APP_URL = "https://app.example.test";
@@ -46,7 +50,11 @@ const { registerMobileDevice, unregisterMobileDevice, identityFromDeviceToken, s
 
 // v1.1 (§6.9): HKDF info and AES-GCM aad are "flowplan-push-v1\n" + instance.
 const contextFor = (instance: string) => Buffer.from(`flowplan-push-v1\n${instance}`, "utf8");
-const rawX = (key: KeyObject) => Buffer.from(key.export({ format: "jwk" }).x as string, "base64url");
+const rawX = (key: KeyObject) => {
+  const x = key.export({ format: "jwk" }).x;
+  assert.ok(x);
+  return Buffer.from(x, "base64url");
+};
 function decrypt(devicePrivate: KeyObject, payload: string, instance = INSTANCE, info = contextFor(instance), aad = info) {
   const bytes = Buffer.from(payload, "base64url");
   assert.equal(bytes[0], 0x01, "version byte");
@@ -82,7 +90,7 @@ async function account(name: string) {
     token = id();
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${name}@example.test`);
   await run("INSERT INTO sessions(token,user_id,groups_json,expires) VALUES(?,?,?,?)", token, uid, "[]", Date.now() + 3600000);
-  const user = { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" } as Identity;
+  const user: Identity = { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" };
   return { user, token };
 }
 
@@ -99,19 +107,24 @@ const server: Server = createServer((req, res) => {
     const captured = { method: req.method || "", path: req.url || "", headers: req.headers, body: Buffer.concat(chunks) };
     requests.push(captured);
     const answer = handler(captured);
-    res.writeHead(answer.status, { "Content-Type": "application/json", ...(answer.headers || {}) });
+    res.writeHead(answer.status, { "Content-Type": "application/json", ...answer.headers });
     res.end(answer.json === undefined ? "" : JSON.stringify(answer.json));
   });
 });
 await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
-const port = (server.address() as { port: number }).port;
+const port = tcpAddress(server.address()).port;
 process.env.PUSH_RELAY_URL = `http://localhost:${port}`;
 // Not closed in an after() hook: node:test may run a top-level hook while
 // the file still awaits between tests, and later tests would find the
 // server gone. unref() lets the process end without it.
 server.unref();
 
-const messagesOf = (request: Captured) => (JSON.parse(request.body.toString("utf8")) as { messages: Record<string, any>[] }).messages;
+type RelayRequest = { requestId: string; messages: RelayMessage[] };
+type KeyDocument = Awaited<ReturnType<typeof identity.pushIdentityDocument>>;
+const messagesOf = (request: Captured) => {
+  const body: RelayRequest = JSON.parse(request.body.toString("utf8"));
+  return body.messages;
+};
 const okAll: Handler = (r) => ({ status: 200, json: { results: messagesOf(r).map(() => ({ status: "ok" })) } });
 const noWebPush = async () => assert.fail("no Web Push");
 const noExpo = async () => assert.fail("no Expo");
@@ -120,7 +133,11 @@ const noExpo = async () => assert.fail("no Expo");
 async function quietly<T>(fn: () => Promise<T>) {
   const lines: string[] = [];
   const saved = { log: console.log, warn: console.warn, error: console.error, info: console.info };
-  for (const name of ["log", "warn", "error", "info"] as const) console[name] = (...args: unknown[]) => void lines.push(args.map(String).join(" "));
+  for (const name of ["log", "warn", "error", "info"] as const) {
+    console[name] = (...args: unknown[]) => {
+      lines.push(args.map(String).join(" "));
+    };
+  }
   try {
     return { value: await fn(), lines };
   } finally {
@@ -221,7 +238,7 @@ test("/.well-known/flowplan-push: public keys only, cacheable for an hour; the p
   const response = await wellKnown.GET();
   assert.equal(response.status, 200);
   assert.equal(response.headers.get("cache-control"), "public, max-age=3600");
-  const doc = (await response.json()) as { version: number; keys: Record<string, string>[] };
+  const doc: KeyDocument = await response.json();
   assert.deepEqual(Object.keys(doc).sort(), ["keys", "version"]);
   assert.equal(doc.version, 1);
   assert.ok(doc.keys.length >= 1);
@@ -397,7 +414,7 @@ test("a notification goes to the relay signed and end-to-end encrypted: no plain
   assert.equal(request.headers["flowplan-instance"], INSTANCE);
   // The signature covers exactly the bytes that arrived.
   const match = String(request.headers["flowplan-signature"]).match(/^kid=([^,]+), ts=(\d+), sig=([A-Za-z0-9_-]+)$/)!;
-  const doc = (await (await wellKnown.GET()).json()) as { keys: { id: string; publicKey: string }[] };
+  const doc: KeyDocument = await (await wellKnown.GET()).json();
   const key = identity.publicKeyObject(doc.keys.find((k) => k.id === match[1])!.publicKey);
   const base = Buffer.from(`flowplan-push-v1\n${INSTANCE}\n${match[2]}\n${createHash("sha256").update(request.body).digest("hex")}`);
   assert.equal(verify(null, base, key, Buffer.from(match[3], "base64url")), true);
@@ -405,7 +422,7 @@ test("a notification goes to the relay signed and end-to-end encrypted: no plain
 
   const text = request.body.toString("utf8");
   // A random requestId (v1.1, replay protection): 16 bytes, base64url.
-  const sent = JSON.parse(text) as { requestId: string };
+  const sent: RelayRequest = JSON.parse(text);
   assert.deepEqual(Object.keys(sent).sort(), ["messages", "requestId"]);
   assert.match(sent.requestId, /^[A-Za-z0-9_-]{22}$/);
   assert.equal(Buffer.from(sent.requestId, "base64url").length, 16);
@@ -418,6 +435,7 @@ test("a notification goes to the relay signed and end-to-end encrypted: no plain
   assert.equal(message.badge, 1);
   assert.equal(message.priority, "high");
   assert.equal(message.liveActivity, null);
+  assert.ok(message.payload);
   const plain = JSON.parse(decrypt(keys.privateKey, message.payload));
   assert.deepEqual(Object.keys(plain).sort(), ["body", "category", "data", "id", "sentAt", "title", "url"]);
   // MOBILE_PUSH_CONTENT unset: the text comes along, only the app reads it.
@@ -437,7 +455,9 @@ test("a notification goes to the relay signed and end-to-end encrypted: no plain
     await run("INSERT INTO notifications(id,user_id,body) VALUES(?,?,?)", id(), user.id, "Second secret");
     requests.length = 0;
     await flushPushQueue(noWebPush, noExpo);
-    const second = JSON.parse(decrypt(keys.privateKey, messagesOf(requests[0])[0].payload));
+    const [next] = messagesOf(requests[0]);
+    assert.ok(next.payload);
+    const second = JSON.parse(decrypt(keys.privateKey, next.payload));
     assert.notEqual(JSON.parse(requests[0].body.toString()).requestId, sent.requestId);
     assert.doesNotMatch(second.body, /Second secret/);
   } finally {
@@ -451,7 +471,7 @@ test("relay answers: ok, gone, rate_limited, forbidden (Expo takes over), invali
   const install = async (status: string, withExpo: boolean) => {
     const relay = relayToken(),
       installationId = randomUUID();
-    await registerMobileDevice(user, token, { installationId, platform: "ios", relayToken: relay, publicKey: keys.publicKey, ...(withExpo ? { pushToken: expoToken() } : {}) });
+    await registerMobileDevice(user, token, { installationId, platform: "ios", relayToken: relay, publicKey: keys.publicKey, ...(withExpo && { pushToken: expoToken() }) });
     const device = (await one<{ id: string; push_subscription_id: string }>("SELECT id,push_subscription_id FROM mobile_devices WHERE installation_id=?", installationId))!;
     return { status, relay, device };
   };
@@ -542,7 +562,7 @@ test("relay failures: HTTP errors and 429 are retried, redirects are never follo
     res.end("{}");
   });
   await new Promise<void>((resolve) => elsewhere.listen(0, "127.0.0.1", resolve));
-  handler = () => ({ status: 307, headers: { Location: `http://127.0.0.1:${(elsewhere.address() as { port: number }).port}/v1/send` } });
+  handler = () => ({ status: 307, headers: { Location: `http://127.0.0.1:${tcpAddress(elsewhere.address()).port}/v1/send` } });
   await quietly(() => flushPushQueue(noWebPush, noExpo));
   elsewhere.close();
   assert.equal(followed, false);
@@ -613,10 +633,10 @@ const LABELS = {
   timer: { label: "Time tracking" },
 };
 // expo-widgets' content state: { name, props: JSON }.
-const viewProps = (state: { name: string; props: string }) => {
+const viewProps = (state: ReturnType<typeof contentState>) => {
   assert.deepEqual(Object.keys(state).sort(), ["name", "props"]);
-  assert.equal(typeof state.props, "string");
-  return { name: state.name, props: JSON.parse(state.props) as Record<string, any> };
+  const props: Record<string, JSONType> = JSON.parse(z.string().parse(state.props));
+  return { name: state.name, props };
 };
 const TIMER_KEYS = ["database", "label", "start", "title", "url"];
 const FOCUS_KEYS = ["endsAt", "label", "phase", "startedAt", "stopLabel", "title", "untilLabel", "url"];
@@ -625,7 +645,7 @@ test("Live Activities: timer changes are pushed as liveactivity messages without
   const { user, token } = await account("relay-live");
   const wid = await createWorkspace(user.id, "Live"),
     boot = await bootstrap(user, wid);
-  const dbId = ((await command(user, { action: "page.create", workspaceId: wid, spaceId: boot.spaces[0].id, kind: "database", title: "Billable work" })) as { id: string }).id;
+  const dbId = createdResult(await command(user, { action: "page.create", workspaceId: wid, spaceId: boot.spaces[0].id, kind: "database", title: "Billable work" })).id;
   await command(user, {
     action: "database.update",
     pageId: dbId,
@@ -636,7 +656,7 @@ test("Live Activities: timer changes are pushed as liveactivity messages without
     ],
     views: (await database(dbId)).views,
   });
-  const rowId = ((await command(user, { action: "row.create", pageId: dbId, cells: { title: "Secret client project" } })) as { id: string }).id;
+  const rowId = createdResult(await command(user, { action: "row.create", pageId: dbId, cells: { title: "Secret client project" } })).id;
   const timerToken = relayToken(),
     focusToken = relayToken();
   const registered = await registerMobileDevice(user, token, { installationId: randomUUID(), platform: "ios", liveActivityRelayTokens: { timer: timerToken }, liveActivityLabels: LABELS });
@@ -664,12 +684,13 @@ test("Live Activities: timer changes are pushed as liveactivity messages without
   assert.equal(update.to, timerToken);
   assert.equal(update.type, "liveactivity");
   assert.ok(!("payload" in update));
+  assert.ok(update.liveActivity);
   assert.equal(update.liveActivity.event, "update");
   // Every prop the app's FlowplanTimer view reads, the title only as the label.
   const shown = viewProps(update.liveActivity.contentState);
   assert.equal(shown.name, "FlowplanTimer");
   assert.deepEqual(Object.keys(shown.props).sort(), TIMER_KEYS);
-  assert.ok(Math.abs(shown.props.start - Date.now()) < 10_000);
+  assert.ok(Math.abs(z.number().parse(shown.props.start) - Date.now()) < 10_000);
   assert.deepEqual({ ...shown.props, start: 0 }, { title: "Time tracking", database: "", start: 0, label: "Time tracking", url: "flowplan://open?path=%2F" });
   assert.doesNotMatch(requests[0].body.toString(), /Secret client project|Billable work/);
 
@@ -677,6 +698,7 @@ test("Live Activities: timer changes are pushed as liveactivity messages without
   requests.length = 0;
   await flushPushQueue(noWebPush, noExpo);
   const [end] = messagesOf(requests[0]);
+  assert.ok(end.liveActivity);
   assert.equal(end.liveActivity.event, "end");
   assert.equal(viewProps(end.liveActivity.contentState).name, "FlowplanTimer");
   assert.deepEqual(Object.keys(viewProps(end.liveActivity.contentState).props).sort(), TIMER_KEYS);
@@ -691,10 +713,12 @@ test("Live Activities: timer changes are pushed as liveactivity messages without
     await command(user, { action: "time.start", pageId: dbId, rowId, fieldId: "spent" });
     requests.length = 0;
     await flushPushQueue(noWebPush, noExpo);
-    const withContent = viewProps(messagesOf(requests[0])[0].liveActivity.contentState).props;
+    const [timer] = messagesOf(requests[0]);
+    assert.ok(timer.liveActivity);
+    const withContent = viewProps(timer.liveActivity.contentState).props;
     assert.equal(withContent.title, "Secret client project");
     assert.equal(withContent.database, "Billable work");
-    assert.match(withContent.url, /^flowplan:\/\/open\?path=%2F%23/);
+    assert.match(z.string().parse(withContent.url), /^flowplan:\/\/open\?path=%2F%23/);
     await command(user, { action: "time.stop", pageId: dbId, rowId, fieldId: "spent" });
     await flushPushQueue(noWebPush, noExpo);
   } finally {
@@ -710,13 +734,14 @@ test("Live Activities: a focus session pushes its start, the break and its end; 
   const started = Date.now();
   await widgetAction(device, { action: "focus.start", minutes: 25, breakMinutes: 5 });
   assert.equal((await one<{ n: number }>("SELECT COUNT(*) n FROM push_live_queue q JOIN mobile_devices d ON d.id=q.device_id WHERE d.user_id=?", user.id))!.n, 3);
-  const sent: Record<string, any>[] = [];
-  const sender = async (messages: Record<string, any>[]) => {
+  const sent: RelayMessage[] = [];
+  const sender: RelaySender = async (messages) => {
     sent.push(...messages);
     return messages.map(() => ({ status: "ok" as const }));
   };
   await flushLiveActivities(sender, Date.now());
   assert.equal(sent.length, 1);
+  assert.ok(sent[0].liveActivity);
   const focus = viewProps(sent[0].liveActivity.contentState);
   assert.equal(focus.name, "FlowplanFocus");
   assert.deepEqual(Object.keys(focus.props).sort(), FOCUS_KEYS);
@@ -724,18 +749,20 @@ test("Live Activities: a focus session pushes its start, the break and its end; 
   assert.equal(focus.props.label, "Focus");
   assert.equal(focus.props.title, "Focus");
   assert.equal(focus.props.stopLabel, "End");
-  assert.ok(Math.abs(focus.props.endsAt - (started + 25 * 60_000)) < 5000);
+  const endsAt = z.number().parse(focus.props.endsAt);
+  assert.ok(Math.abs(endsAt - (started + 25 * 60_000)) < 5000);
   // The time in the phone's time zone and language, as the app's clock() writes it.
-  const berlin = new Intl.DateTimeFormat("en", { hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone: "Europe/Berlin" }).format(new Date(focus.props.endsAt));
+  const berlin = new Intl.DateTimeFormat("en", { hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone: "Europe/Berlin" }).format(new Date(endsAt));
   assert.equal(focus.props.untilLabel, `until ${berlin}`);
-  assert.equal(sent[0].liveActivity.staleDate, Math.ceil(focus.props.endsAt / 1000));
+  assert.equal(sent[0].liveActivity.staleDate, Math.ceil(endsAt / 1000));
   // When the focus time is over: the break.
   await flushLiveActivities(sender, started + 25 * 60_000 + 2000);
   assert.equal(sent.length, 2);
+  assert.ok(sent[1].liveActivity);
   const pause = viewProps(sent[1].liveActivity.contentState).props;
   assert.equal(pause.phase, "break");
   assert.equal(pause.label, "Break");
-  assert.equal(pause.startedAt, focus.props.endsAt);
+  assert.equal(pause.startedAt, endsAt);
   // Gone (the activity was dismissed): the token is forgotten, the end is not sent.
   await flushLiveActivities(async (messages) => messages.map(() => ({ status: "gone" as const })), started + 31 * 60_000);
   assert.equal(await one("SELECT 1 FROM mobile_live_activities l JOIN mobile_devices d ON d.id=l.device_id WHERE d.user_id=?", user.id), undefined);
@@ -755,10 +782,9 @@ function siblingVectors() {
   }
   return null;
 }
-const vectors = JSON.parse(readFileSync(siblingVectors() ?? join(import.meta.dirname, "fixtures", "push-relay-vectors.json"), "utf8")) as {
-  e2e: { vectors: Record<string, string>[]; invalid: { name: string; payload: string; devicePrivateKey: string; instance?: string }[] };
-  signatures: { vectors: (Record<string, string> & { ts: number; headers: Record<string, string>; wellKnown: unknown })[] };
-};
+const vectors: typeof import("./fixtures/push-relay-vectors.json") = JSON.parse(
+  readFileSync(siblingVectors() ?? join(import.meta.dirname, "fixtures", "push-relay-vectors.json"), "utf8"),
+);
 
 test("relay test vectors: encryption gives exactly the relay's payloads, the decryptor reads them and refuses the broken ones", () => {
   assert.ok(vectors.e2e.vectors.length >= 3);
@@ -807,7 +833,7 @@ test("relay test vectors: signing string, signature, header and key document", a
   }
   // Our document has the same shape as the relay's example.
   const ours = await identity.pushIdentityDocument();
-  const theirs = vectors.signatures.vectors[0].wellKnown as typeof ours;
+  const theirs = vectors.signatures.vectors[0].wellKnown;
   assert.deepEqual(Object.keys(ours).sort(), Object.keys(theirs).sort());
   assert.deepEqual(Object.keys(ours.keys[0]).sort(), Object.keys(theirs.keys[0]).sort());
 });
@@ -836,6 +862,7 @@ test("contract with the app: an alert and both Live Activity views, as sent", as
   handler = okAll;
   await flushPushQueue(noWebPush, noExpo);
   const [message] = messagesOf(requests[0]);
+  assert.ok(message.payload);
   const plaintext = JSON.parse(decrypt(devicePrivate, message.payload));
   // A comment, through the same encryption (its category is the one with "Reply").
   const comment = encryptForDevice(
@@ -863,15 +890,16 @@ test("contract with the app: an alert and both Live Activity views, as sent", as
     liveActivity: live,
   };
   if (process.env.FLOWPLAN_WRITE_CONTRACT === "1") writeFileSync(CONTRACT, `${JSON.stringify(fresh, null, 2)}\n`);
-  const kept = JSON.parse(readFileSync(CONTRACT, "utf8")) as typeof fresh & { alert: { message: Record<string, any> } };
+  const kept: typeof import("./fixtures/push-contract.json") = JSON.parse(readFileSync(CONTRACT, "utf8"));
   assert.equal(kept.instance, INSTANCE);
   assert.equal(kept.devicePublicKey, devicePublic);
   // The kept alert still opens and has exactly the fields and kinds of values sent now.
   const keptPlain = JSON.parse(decrypt(devicePrivate, kept.alert.message.payload));
   assert.deepEqual(keptPlain, kept.alert.plaintext);
-  const shape = (value: Record<string, unknown>) => Object.fromEntries(Object.entries(value).map(([k, v]) => [k, v === null ? "null" : typeof v]));
-  assert.deepEqual(shape(keptPlain), shape(plaintext));
-  assert.deepEqual(shape({ ...kept.alert.message, payload: "" }), shape({ ...message, to: "<relay token>", payload: "" }));
+  const fieldTypes = (value: Record<string, JSONType>) =>
+    Object.fromEntries(Object.entries(value).map(([key, field]) => [key, Object.prototype.toString.call(field)]));
+  assert.deepEqual(fieldTypes(keptPlain), fieldTypes(plaintext));
+  assert.deepEqual(fieldTypes({ ...kept.alert.message, payload: "" }), fieldTypes({ ...message, to: "<relay token>", payload: "" }));
   assert.equal(kept.alert.message.category, message.category);
   assert.equal(keptPlain.category, plaintext.category);
   assert.equal(new URL(keptPlain.url).origin, INSTANCE);
@@ -889,7 +917,7 @@ test("Live Activities without the app's labels (older apps): only the end is pus
   const ended = (await liveActivityMessage("timer", user, null))!;
   assert.equal(ended.end, true);
   assert.equal(ended.message.liveActivity!.event, "end");
-  assert.equal((ended.message.liveActivity!.contentState as { name: string }).name, "FlowplanTimer");
+  assert.equal(ended.message.liveActivity!.contentState.name, "FlowplanTimer");
   await run("INSERT INTO widget_focus(user_id,started_at,focus_ms,break_ms) VALUES(?,?,?,?)", user.id, Date.now(), 25 * 60_000, 5 * 60_000);
   assert.equal(await liveActivityMessage("focus", user, null), null);
   assert.equal((await liveActivityMessage("focus", user, LABELS))!.message.liveActivity!.event, "update");

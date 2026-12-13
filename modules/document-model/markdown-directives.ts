@@ -38,8 +38,10 @@
 // (rights, names, the blocks a placeholder keeps) comes through the
 // `directive` lookup of the Markdown import (modules/import-export/markdown-html.ts), which
 // modules/mcp/mcp-blocks.ts answers.
+import { z } from "zod";
+import { isOneOf } from "@/modules/shared/is-one-of";
 import type { Node } from "@tiptap/pm/model";
-import type { Token, TokenizerAndRendererExtension } from "marked";
+import type { Token, Tokens, TokenizerAndRendererExtension } from "marked";
 import { MAX_COLUMN_WIDTH, MIN_COLUMN_WIDTH } from "@/modules/document-model/column-widths";
 import { inlineStart } from "./marked-start";
 import { chipFromIso, chipIso } from "@/modules/document-model/date-chip";
@@ -48,8 +50,13 @@ export const INLINE_DIRECTIVES = ["mention", "badge", "spoiler", "date"] as cons
 export const LEAF_DIRECTIVES = ["linkcard", "embed", "toc", "subpages", "recent", "synced", "query", "database"] as const;
 export const CONTAINER_DIRECTIVES = ["columns", "column"] as const;
 // Placeholders: the node type a kept block has, by directive name.
-export const KEPT_BLOCKS: Record<string, string> = { synced: "syncedBlock", query: "queryBlock", database: "linkedDatabase" };
-export const KEPT_DIRECTIVE: Record<string, string> = Object.fromEntries(Object.entries(KEPT_BLOCKS).map(([name, type]) => [type, name]));
+const keptPairs = [
+  ["synced", "syncedBlock"],
+  ["query", "queryBlock"],
+  ["database", "linkedDatabase"],
+] as const satisfies readonly (readonly [(typeof LEAF_DIRECTIVES)[number], string])[];
+export const KEPT_BLOCKS: Record<string, string> = Object.fromEntries(keptPairs);
+export const KEPT_DIRECTIVE: Record<string, string> = Object.fromEntries(keptPairs.map(([name, type]) => [type, name]));
 
 // A directive that cannot be written; its message is German like the
 // server's (modules/i18n/i18n-errors.ts has the English).
@@ -57,6 +64,7 @@ export class DirectiveError extends Error {}
 
 // ---- Attributes ----
 
+const directiveAttributes = z.record(z.string(), z.string());
 const decodeValue = (text: string) =>
   text
     .replace(/&#(\d{1,7});/g, (_, code: string) => String.fromCodePoint(Number(code)))
@@ -145,7 +153,7 @@ export function scanDirective(src: string, colons: number, names: readonly strin
 // counted, fenced code skipped), and the whole raw text.
 export function scanContainer(src: string): { name: string; attrs: Record<string, string>; body: string; raw: string } | null {
   const open = /^ {0,3}(:{3,})([a-z]+)[ \t]*(\{[^\n}]*\})?[ \t]*(?:\n|$)/.exec(src);
-  if (!open || !(CONTAINER_DIRECTIVES as readonly string[]).includes(open[2])) return null;
+  if (!open || !isOneOf(CONTAINER_DIRECTIVES, open[2])) return null;
   const attrs = open[3] ? parseAttributes(open[3].slice(1, -1)) : {};
   if (!attrs) return null;
   const colons = open[1].length;
@@ -175,8 +183,10 @@ export function scanContainer(src: string): { name: string; attrs: Record<string
 
 // ---- Values ----
 
-export const isId = (value: unknown): boolean => typeof value === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value);
-export const isDay = (value: unknown): boolean => typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date.parse(`${value}T00:00:00Z`));
+const directiveId = z.string().regex(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i);
+const directiveDay = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine((day) => !Number.isNaN(Date.parse(`${day}T00:00:00Z`)));
+export const isId = (value: Parameters<typeof directiveId.safeParse>[0]): boolean => directiveId.safeParse(value).success;
+export const isDay = (value: Parameters<typeof directiveDay.safeParse>[0]): boolean => directiveDay.safeParse(value).success;
 export function columnWidthValue(value: string | undefined) {
   if (value === undefined || value === "") return null;
   const n = Number(String(value).replace(/%$/, ""));
@@ -229,7 +239,7 @@ export function dateDirectiveExtension(escaped: Escape): TokenizerAndRendererExt
       if (!found || found.label === null || !chipFromIso(found.label.trim(), found.attrs.zone, "UTC")) return undefined;
       return { type: "flowDate", raw: src.slice(0, found.end), label: found.label.trim(), attrs: found.attrs };
     },
-    renderer: (token) => dateChipHtml(String(token.label), token.attrs as Record<string, string>, escaped),
+    renderer: (token) => dateChipHtml(String(token.label), directiveAttributes.parse(token.attrs), escaped),
   };
 }
 
@@ -258,13 +268,15 @@ const BADGE_COLORS = ["gray", "blue", "green", "red", "yellow", "orange", "purpl
 type Escape = (text: string) => string;
 type Extension = TokenizerAndRendererExtension;
 type Settings = {
-  toc: (raw: unknown) => number;
-  subPages: (raw: unknown) => string;
-  recent: (raw: unknown) => string;
+  toc: (raw: string) => number;
+  subPages: (raw: { depth: number; sort?: string; tag?: string }) => string;
+  recent: (raw: { scope?: string; limit: number; journal: boolean }) => string;
   embed: (page: { pageId: string; blockId: string; heading: string }) => Record<string, string>;
   parseEmbed: (text: string) => { title: string; heading: string } | null;
 };
-type Nested = Token & { name?: string; attrs?: Record<string, string>; tokens?: Token[] };
+function isColumn(token: Token): token is Tokens.Generic & { type: "flowContainer"; name: "column" } {
+  return token.type === "flowContainer" && token.name === "column";
+}
 // The marked extensions for the directives above. `escaped` writes text
 // into HTML; the cleaning (modules/document-model/document-server.ts cleanHtml) and the
 // editor's schema still decide what is kept.
@@ -280,9 +292,9 @@ export function directiveExtensions(lookup: DirectiveLookup, escaped: Escape, se
       return { type: "flowDirective", raw: src.slice(0, found.end), name: found.name, attrs: found.attrs, tokens: this.lexer.inlineTokens(found.label) };
     },
     renderer(token) {
-      const attrs = token.attrs as Record<string, string>;
       const text = () => label(this.parser, token.tokens);
       if (token.name === "spoiler") return `<span data-spoiler="">${this.parser.parseInline(token.tokens || [])}</span>`;
+      const attrs = directiveAttributes.parse(token.attrs);
       if (token.name === "date") return dateChipHtml(text(), attrs, escaped);
       if (token.name === "badge") {
         const color = BADGE_COLORS.includes(attrs.color) ? attrs.color : "gray";
@@ -336,7 +348,7 @@ export function directiveExtensions(lookup: DirectiveLookup, escaped: Escape, se
       return { type: "flowBlock", raw: src.slice(0, lead + found.end + after[0].length), name: found.name, attrs: found.attrs, tokens: this.lexer.inlineTokens(found.label ?? "") };
     },
     renderer(token) {
-      const attrs = token.attrs as Record<string, string>;
+      const attrs = directiveAttributes.parse(token.attrs);
       const text = () => label(this.parser, token.tokens);
       switch (token.name) {
         case "linkcard": {
@@ -400,11 +412,11 @@ export function directiveExtensions(lookup: DirectiveLookup, escaped: Escape, se
     },
     renderer(token) {
       if (token.name === "column") throw new DirectiveError("Eine :::column gehört in einen ::::columns-Block.");
-      const columns = ((token.tokens || []) as Nested[]).filter((t) => t.type !== "space");
-      if (columns.some((t) => t.type !== "flowContainer" || t.name !== "column") || columns.length < 2 || columns.length > 3)
+      const columns = (token.tokens || []).filter((t) => t.type !== "space");
+      if (!columns.every(isColumn) || columns.length < 2 || columns.length > 3)
         throw new DirectiveError("Ein ::::columns-Block enthält zwei oder drei :::column-Blöcke und sonst nichts.");
       const inner = columns.map((column) => {
-        const width = columnWidthValue(column.attrs?.width);
+        const width = columnWidthValue(directiveAttributes.parse(column.attrs ?? {}).width);
         const body = this.parser.parse(column.tokens || []).trim();
         return `<div data-column="true"${width ? ` data-width="${width}"` : ""}>${body || "<p></p>"}</div>`;
       });

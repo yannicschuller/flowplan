@@ -4,7 +4,7 @@ import { rowRoleResolver } from "@/modules/record-access/row-access";
 import { journalLocked } from "@/modules/page-locks/page-locks";
 import { cellText } from "@/modules/shared/cell-text";
 import { drainTextLinks, LINK_ID } from "./text-links";
-import type { Field, Identity, Page } from "@/modules/shared/types";
+import type { Field, Identity, Page, Row } from "@/modules/shared/types";
 
 // Pages and records whose text links to a page or a record
 // (`/#page=<page>` or `/#page=<database>&row=<record>`). Only what the person
@@ -99,12 +99,12 @@ export async function textBacklinks(
       databases.set(
         row.id,
         (await readable(row))
-          ? { page: row, fields: JSON.parse(row.db_fields) as Field[], visible: await rowRoleResolver(user, row) }
+          ? { page: row, fields: JSON.parse(row.db_fields), visible: await rowRoleResolver(user, row) }
           : null,
       );
     const database = databases.get(row.id);
     if (!database || !database.visible({ id: row.row_id, access: row.row_access, created_by: row.row_by })) continue;
-    const cells = JSON.parse(row.row_cells) as Record<string, unknown>;
+    const cells: Row["cells"] = JSON.parse(row.row_cells);
     links.push({
       id: row.id,
       rowId: row.row_id,

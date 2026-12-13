@@ -3,12 +3,14 @@
 // the trash and archives, and image occlusion cards made from them
 // (study.occlusion.create, modules/study/study-tape-cards.ts). Runs on SQLite and
 // PostgreSQL (test:db).
+import { z } from "zod";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { Identity } from "../modules/shared/types";
+import type { Field, Identity } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-tape-"));
 const { run, id, all } = await import("../modules/platform/db");
@@ -20,20 +22,22 @@ const { occlusionRecord } = await import("../modules/study/study-tape-cards");
 const { parseOcclusion } = await import("../modules/document-model/study-occlusion");
 const { studySettingsSchema } = await import("../modules/shared/study-schema");
 
-async function account(name: string) {
+async function account(name: string): Promise<Identity> {
   const uid = id();
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${name}@example.test`);
-  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" } as Identity;
+  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" };
 }
 const owner = await account("tape-owner"),
   viewer = await account("tape-viewer");
 const wid = await createWorkspace(owner.id, "Hefte");
 await run("INSERT INTO members VALUES(?,?,?)", wid, viewer.id, "viewer");
 const space = (await bootstrap(owner, wid)).spaces[0].id;
-const create = async (title: string, kind: string, extra: Record<string, unknown> = {}) =>
-  ((await command(owner, { action: "page.create", workspaceId: wid, spaceId: space, title, kind, ...extra })) as { id: string }).id;
-type Sheet = { id: string; tapes?: { id: string; x: number; y: number; w: number; h: number; color?: string }[] };
-const nb = async (user: Identity, data: Record<string, unknown>) => (await command(user, data)) as { sheets: Sheet[]; created?: string[]; trashed?: string[]; tapes?: unknown[] };
+const create = async (title: string, kind: string, extra: { databaseKind?: string } = {}) =>
+  createdResult(await command(owner, { action: "page.create", workspaceId: wid, spaceId: space, title, kind, ...extra })).id;
+const nb = async <Input extends { action: string }>(user: Identity, data: Input) => await command(user, data);
+const sheets = z.object({ sheets: z.array(z.object({ id: z.string() })) });
+const duplicated = z.object({ created: z.array(z.string()) });
+const deleted = z.object({ trashed: z.array(z.string()) });
 
 test("tapes are cleaned: valid ids, sizes and colours, each id once, capped", () => {
   const tapes = cleanTapes([
@@ -76,7 +80,7 @@ test("tapes become masks in proportions of the sheet, cut to it", () => {
 
 test("notebook.sheet.tapes stores the strips; copies, the trash and archives keep them", async () => {
   const pid = await create("Vokabeln", "notebook");
-  const [sid] = (await nb(owner, { action: "notebook.sheet.add", pageId: pid, count: 1 })).sheets.map((s) => s.id);
+  const [sid] = sheets.parse(await nb(owner, { action: "notebook.sheet.add", pageId: pid, count: 1 })).sheets.map((s) => s.id);
   const tapes = [
     { id: "t1", x: 72, y: 100, w: 200, h: 24 },
     { id: "t2", x: 72, y: 140, w: 160, h: 24, color: "pink" },
@@ -87,12 +91,12 @@ test("notebook.sheet.tapes stores the strips; copies, the trash and archives kee
   await assert.rejects(nb(viewer, { action: "notebook.sheet.tapes", pageId: pid, sheetId: sid, tapes: [] }));
   await assert.rejects(nb(owner, { action: "notebook.sheet.tapes", pageId: pid, sheetId: "nope", tapes }));
   // Duplicating a sheet copies its tapes.
-  const copy = (await nb(owner, { action: "notebook.sheet.duplicate", pageId: pid, sheetId: sid })).created![0];
+  const copy = duplicated.parse(await nb(owner, { action: "notebook.sheet.duplicate", pageId: pid, sheetId: sid })).created[0];
   assert.deepEqual((await notebookSheets(pid)).find((s) => s.id === copy)?.tapes, tapes);
-  const copies = (await nb(owner, { action: "notebook.sheets.duplicate", pageId: pid, sheetIds: [sid] })).created!;
+  const copies = duplicated.parse(await nb(owner, { action: "notebook.sheets.duplicate", pageId: pid, sheetIds: [sid] })).created;
   assert.deepEqual((await notebookSheets(pid)).find((s) => s.id === copies[0])?.tapes, tapes);
   // Into the trash and back.
-  const [trashId] = (await nb(owner, { action: "notebook.sheets.delete", pageId: pid, sheetIds: [copy] })).trashed!;
+  const [trashId] = deleted.parse(await nb(owner, { action: "notebook.sheets.delete", pageId: pid, sheetIds: [copy] })).trashed;
   await nb(owner, { action: "notebook.trash.restore", pageId: pid, trashIds: [trashId] });
   assert.ok((await notebookSheets(pid)).some((s) => JSON.stringify(s.tapes) === JSON.stringify(tapes) && s.id === copy));
   // An archive and its import.
@@ -107,11 +111,11 @@ test("notebook.sheet.tapes stores the strips; copies, the trash and archives kee
 });
 
 test("the occlusion record fits the deck's card type", () => {
-  const fields = [
+  const fields: Field[] = [
     { id: "title", name: "Vorderseite", type: "text" },
     { id: "back", name: "Rückseite", type: "text" },
     { id: "type", name: "Kartentyp", type: "select", options: ["Vorder-/Rückseite", "Bildverdeckung"] },
-  ] as never;
+  ];
   const card = { src: "/api/files/x", alt: "Blatt", title: "Heft – Blatt 1", occlusion: '{"v":1,"mode":"hide-all","masks":[]}' };
   const byField = occlusionRecord(studySettingsSchema.parse({ version: 1, type: { field: "type" }, front: { field: "title" }, back: { field: "back" } }), fields, card);
   assert.deepEqual(byField?.cells, { type: "Bildverdeckung", title: "Heft – Blatt 1" });
@@ -120,7 +124,7 @@ test("the occlusion record fits the deck's card type", () => {
   assert.deepEqual(fixed?.cells, { title: "Heft – Blatt 1" });
   assert.equal(occlusionRecord(studySettingsSchema.parse({ version: 1, front: { field: "title" }, back: { field: "back" } }), fields, card), null, "a deck of basic cards only");
   // A type property without an option for it: the option comes by its name.
-  const plain = [fields[0], fields[1], { id: "type", name: "Typ", type: "select", options: ["Basic"] }] as never;
+  const plain: Field[] = [fields[0], fields[1], { id: "type", name: "Typ", type: "select", options: ["Basic"] }];
   assert.equal(occlusionRecord(studySettingsSchema.parse({ version: 1, type: { field: "type" }, front: { field: "title" }, back: { field: "back" } }), plain, card)?.cells.type, "Bildverdeckung");
 });
 
@@ -135,10 +139,10 @@ test("study.occlusion.create adds a record with one card per strip", async () =>
     ],
     { width: 595, height: 842 },
   );
-  const answer = (await command(owner, { action: "study.occlusion.create", pageId: deck, fileId: fid, masks, title: "Vokabeln – Blatt 1" })) as { deckId: string; cards: number };
+  const answer = z.object({ deckId: z.string(), cards: z.number() }).parse(await command(owner, { action: "study.occlusion.create", pageId: deck, fileId: fid, masks, title: "Vokabeln – Blatt 1" }));
   assert.equal(answer.deckId, deck);
   assert.equal(answer.cards, 2);
-  const listed = (await command(owner, { action: "study.cards", pageId: deck, zone: "UTC" })) as { cards: { sub: string; kind: string; front: string }[] };
+  const listed = z.object({ cards: z.array(z.object({ sub: z.string(), kind: z.string(), front: z.string() })) }).parse(await command(owner, { action: "study.cards", pageId: deck, zone: "UTC" }));
   assert.deepEqual(listed.cards.map((c) => [c.kind, c.sub]).sort(), [
     ["occlusion", "o:t1"],
     ["occlusion", "o:t2"],

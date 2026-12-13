@@ -8,7 +8,9 @@
 //   keep the old values in a copy "<Name> (alt)".
 // - "Nächste Nummer": the number the next new record gets, at least the
 //   highest number + 1 (ticket.next checks it again).
-import { useEffect, useState } from "react";
+import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
+import { databaseError, useDatabaseAction } from "./database-action";
+import { useCallback, useState } from "react";
 import { LOCALE_TAG } from "@/modules/i18n/locale-tag";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { api } from "@/modules/ui/ui/ui";
@@ -22,21 +24,19 @@ const count = (n: number) => n.toLocaleString(LOCALE_TAG);
 // The preview from the server: of a property (`fieldId`) or of the values
 // of an import (`numbers`). Null while it loads, "error" when it failed.
 export function useTicketPreview(pageId: string, source: { fieldId: string } | { numbers: (number | string | null)[] } | null) {
-  const [answer, setAnswer] = useState<Numbers | "error" | null>(null);
   const key = source ? ("fieldId" in source ? `f:${source.fieldId}` : `n:${source.numbers.length}:${source.numbers.slice(0, 50).join(",")}`) : "";
-  useEffect(() => {
-    if (!source) return;
-    let live = true;
-    setAnswer(null);
-    api<Numbers>("/api/command", { action: "ticket.numbers", pageId, ...source })
-      .then((a) => live && setAnswer(a))
-      .catch(() => live && setAnswer("error"));
-    return () => {
-      live = false;
-    };
-    // `key` stands for `source`.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [pageId, key]);
+  const [request, setRequest] = useState({ pageId, key, source });
+  if (request.pageId !== pageId || request.key !== key) setRequest({ pageId, key, source });
+  const [answer, setAnswer] = useState<Numbers | "error" | null>(null);
+  const preview = useCallback(async (signal: AbortSignal) => {
+    if (!request.source) return;
+    return api<Numbers>("/api/command", { action: "ticket.numbers", pageId: request.pageId, ...request.source }, {}, signal);
+  }, [request]);
+  useAbortableTask(preview, {
+    onStart: () => { if (request.source) setAnswer(null); },
+    onSuccess: (numbers) => { if (numbers !== undefined) setAnswer(numbers); },
+    onError: () => setAnswer("error"),
+  });
   return answer;
 }
 
@@ -142,24 +142,23 @@ export function TicketTakeover({
 
 // "Nächste Nummer" of an existing ticket number property.
 export function NextTicketNumber({ pageId, disabled, onError }: { pageId: string; disabled?: boolean; onError: (message: string) => void }) {
+  return <TicketNumberEditor key={pageId} pageId={pageId} disabled={disabled} onError={onError} />;
+}
+
+function TicketNumberEditor({ pageId, disabled, onError }: Parameters<typeof NextTicketNumber>[0]) {
   const t = useT();
   const [numbers, setNumbers] = useState<Numbers | null>(null);
   const [text, setText] = useState("");
-  const [busy, setBusy] = useState(false);
+  const { busy, run } = useDatabaseAction(onError);
   const [saved, setSaved] = useState(false);
-  useEffect(() => {
-    let live = true;
-    api<Numbers>("/api/command", { action: "ticket.numbers", pageId })
-      .then((a) => {
-        if (!live) return;
-        setNumbers(a);
-        setText(String(a.next));
-      })
-      .catch(() => {});
-    return () => {
-      live = false;
-    };
-  }, [pageId]);
+  const load = useCallback((signal: AbortSignal) => api<Numbers>("/api/command", { action: "ticket.numbers", pageId }, {}, signal), [pageId]);
+  useAbortableTask(load, {
+    onSuccess: (answer) => {
+      setNumbers(answer);
+      setText(String(answer.next));
+    },
+    onError: (error) => onError(databaseError(error)),
+  });
   if (!numbers) return null;
   const value = Number(text);
   const min = numbers.highest + 1;
@@ -187,18 +186,11 @@ export function NextTicketNumber({ pageId, disabled, onError }: { pageId: string
         type="button"
         className="button compact"
         disabled={disabled || busy || !valid || value === numbers.next}
-        onClick={async () => {
-          setBusy(true);
-          try {
-            const r = await api<{ next: number; highest: number }>("/api/command", { action: "ticket.next", pageId, next: value });
-            setNumbers({ next: r.next, highest: r.highest });
-            setSaved(true);
-          } catch (e) {
-            onError((e as Error).message);
-          } finally {
-            setBusy(false);
-          }
-        }}
+        onClick={() => run(async () => {
+          const r = await api<{ next: number; highest: number }>("/api/command", { action: "ticket.next", pageId, next: value });
+          setNumbers({ next: r.next, highest: r.highest });
+          setSaved(true);
+        })}
       >
         {t("Festlegen", "Set")}
       </button>

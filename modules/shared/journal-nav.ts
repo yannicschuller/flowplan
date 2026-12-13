@@ -13,7 +13,7 @@ export type SidebarMode = (typeof SIDEBAR_MODES)[number];
 export const DEFAULT_SIDEBAR_MODE: SidebarMode = "recent";
 export const RECENT_DAYS = 7;
 export const sidebarMode = (value: unknown): SidebarMode =>
-  SIDEBAR_MODES.includes(value as SidebarMode) ? (value as SidebarMode) : DEFAULT_SIDEBAR_MODE;
+  SIDEBAR_MODES.find((entry) => entry === value) ?? DEFAULT_SIDEBAR_MODE;
 
 export type DayLike = { id: string; journal_date?: string | null };
 
@@ -140,7 +140,7 @@ export function shownTreeIds<D extends DayLike>(entries: SidebarEntry<D>[], jour
 }
 
 // The previous and next day with an entry, from a day (that may have none).
-export function neighbourDays<D extends DayLike>(days: D[], date: string): { previous: D | null; next: D | null } {
+export function neighbourDays<D extends DayLike>(days: D[], date: string) {
   let previous: D | null = null,
     next: D | null = null;
   for (const day of days) {

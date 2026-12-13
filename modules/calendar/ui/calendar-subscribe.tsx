@@ -1,6 +1,8 @@
 "use client";
 import { useT } from "@/modules/i18n/ui/i18n";
-import { useEffect, useRef, useState } from "react";
+import { calendarError } from "./calendar-error";
+import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
+import { useCallback, useRef, useState } from "react";
 import { CalendarPlus, Copy } from "@phosphor-icons/react";
 import { Modal, api } from "@/modules/ui/ui/ui";
 import { canInstallProfile, installProfile } from "./caldav-profile";
@@ -19,24 +21,37 @@ export function CalendarSubscribe(props: { pageId: string; viewId: string }) {
 
 function Subscribe({ pageId, viewId }: { pageId: string; viewId: string }) {
   const t = useT();
-  const [open, setOpen] = useState(false),
-    [active, setActive] = useState(false),
-    [url, setUrl] = useState(""),
-    [busy, setBusy] = useState(false),
-    [message, setMessage] = useState(""),
-    [caldav, setCaldav] = useState(false);
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <button className="button compact" onClick={() => setOpen(true)}>
+        <CalendarPlus size={15} /> {t("Abonnieren", "Subscribe")}
+      </button>
+      <Modal sheet open={open} onClose={() => setOpen(false)} title={t("Kalender abonnieren", "Subscribe to calendar")}>
+        {open && <Subscription key={JSON.stringify([pageId, viewId])} pageId={pageId} viewId={viewId} />}
+      </Modal>
+    </>
+  );
+}
+
+function Subscription({ pageId, viewId }: { pageId: string; viewId: string }) {
+  const t = useT();
+  const [active, setActive] = useState<boolean>();
+  const [url, setUrl] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState("");
+  const [caldav, setCaldav] = useState<boolean>();
   const linkField = useRef<HTMLInputElement>(null);
-  useEffect(() => {
-    if (!open) return;
-    setUrl("");
-    setMessage("");
-    void api<{ active: boolean; caldav?: boolean }>(`/api/calendar-feed?page=${pageId}&view=${encodeURIComponent(viewId)}`)
-      .then((r) => {
-        setActive(r.active);
-        setCaldav(!!r.caldav);
-      })
-      .catch(() => {});
-  }, [open, pageId, viewId]);
+  const readFeed = useCallback((signal: AbortSignal) =>
+    api<{ active: boolean; caldav?: boolean }>(`/api/calendar-feed?page=${pageId}&view=${encodeURIComponent(viewId)}`, undefined, {}, signal),
+  [pageId, viewId]);
+  useAbortableTask(readFeed, {
+    onSuccess: (r) => {
+      setActive((current) => current ?? r.active);
+      setCaldav((current) => current ?? !!r.caldav);
+    },
+    onError: (e) => setMessage(calendarError(e)),
+  });
   const act = async (action: string) => {
     setBusy(true);
     setMessage("");
@@ -45,70 +60,63 @@ function Subscribe({ pageId, viewId }: { pageId: string; viewId: string }) {
       setUrl(r.url || "");
       setActive(action === "calendar.feed");
     } catch (e) {
-      setMessage((e as Error).message);
+      setMessage(calendarError(e instanceof Error ? e : undefined));
     } finally {
       setBusy(false);
     }
   };
   return (
-    <>
-      <button className="button compact" onClick={() => setOpen(true)}>
-        <CalendarPlus size={15} /> {t("Abonnieren", "Subscribe")}
-      </button>
-      <Modal sheet open={open} onClose={() => setOpen(false)} title={t("Kalender abonnieren", "Subscribe to calendar")}>
-        <div className="display-grid gap-3.5">
-          <p className="muted">
-            {t("Dein persönlicher Link zeigt die Einträge dieser Ansicht in Apple Kalender, Google Kalender oder Outlook – nur, was du sehen darfst, mit Wiederholungen. Kalender-Apps holen Änderungen je nach Anbieter alle 30 Minuten bis einige Stunden.", "Your personal link shows the records of this view in Apple Calendar, Google Calendar or Outlook – only what you may see, with recurrences. Calendar apps fetch changes every 30 minutes to a few hours, depending on the provider.")}
+    <div className="display-grid gap-3.5">
+      <p className="muted">
+        {t("Dein persönlicher Link zeigt die Einträge dieser Ansicht in Apple Kalender, Google Kalender oder Outlook – nur, was du sehen darfst, mit Wiederholungen. Kalender-Apps holen Änderungen je nach Anbieter alle 30 Minuten bis einige Stunden.", "Your personal link shows the records of this view in Apple Calendar, Google Calendar or Outlook – only what you may see, with recurrences. Calendar apps fetch changes every 30 minutes to a few hours, depending on the provider.")}
+      </p>
+      {url ? (
+        <>
+          <label className="display-grid gap-1.5 text-[0.8125rem] font-semibold">
+            {t("Abo-Link (nur jetzt sichtbar)", "Subscription link (visible only now)")}
+            <input className="font-code text-[0.75rem]" ref={linkField} readOnly value={url} onFocus={(e) => e.currentTarget.select()} aria-label={t("Abo-Link", "Subscription link")} />
+          </label>
+          <div className="calendar-subscribe-actions flex flex-wrap gap-fixed-8">
+            <button
+              className="button primary"
+              onClick={async () => {
+                // Success only when it was copied (#747); otherwise the
+                // link is selected in its field to copy by hand.
+                if (await copyToClipboard(url)) setMessage(t("Link kopiert.", "Link copied."));
+                else {
+                  linkField.current?.focus();
+                  setMessage(copyRefusedText(t));
+                }
+              }}
+            >
+              <Copy size={15} /> {t("Kopieren", "Copy")}
+            </button>
+            <a className="button" href={url.replace(/^https?:/, "webcal:")}>
+              {t("In Kalender-App öffnen", "Open in calendar app")}
+            </a>
+          </div>
+          <p className="muted small">
+            {t("Google Kalender: „Weitere Kalender → Per URL“ und den Link einfügen. Der Link ist geheim – wer ihn hat, sieht diese Termine.", "Google Calendar: “Other calendars → From URL” and paste the link. The link is secret – whoever has it sees these events.")}
           </p>
-          {url ? (
-            <>
-              <label className="display-grid gap-1.5 text-[0.8125rem] font-semibold">
-                {t("Abo-Link (nur jetzt sichtbar)", "Subscription link (visible only now)")}
-                <input className="font-code text-[0.75rem]" ref={linkField} readOnly value={url} onFocus={(e) => e.currentTarget.select()} aria-label={t("Abo-Link", "Subscription link")} />
-              </label>
-              <div className="calendar-subscribe-actions flex flex-wrap gap-fixed-8">
-                <button
-                  className="button primary"
-                  onClick={async () => {
-                    // Success only when it was copied (#747); otherwise the
-                    // link is selected in its field to copy by hand.
-                    if (await copyToClipboard(url)) setMessage(t("Link kopiert.", "Link copied."));
-                    else {
-                      linkField.current?.focus();
-                      setMessage(copyRefusedText(t));
-                    }
-                  }}
-                >
-                  <Copy size={15} /> {t("Kopieren", "Copy")}
-                </button>
-                <a className="button" href={url.replace(/^https?:/, "webcal:")}>
-                  {t("In Kalender-App öffnen", "Open in calendar app")}
-                </a>
-              </div>
-              <p className="muted small">
-                {t("Google Kalender: „Weitere Kalender → Per URL“ und den Link einfügen. Der Link ist geheim – wer ihn hat, sieht diese Termine.", "Google Calendar: “Other calendars → From URL” and paste the link. The link is secret – whoever has it sees these events.")}
-              </p>
-            </>
-          ) : (
-            <div className="calendar-subscribe-actions flex flex-wrap gap-fixed-8">
-              <button className="button primary" disabled={busy} onClick={() => act("calendar.feed")}>
-                {active ? t("Neuen Link erzeugen", "Create new link") : t("Link erzeugen", "Create link")}
-              </button>
-              {active && (
-                <button className="button" disabled={busy} onClick={() => act("calendar.feed.revoke")}>
-                  {t("Abo beenden", "End subscription")}
-                </button>
-              )}
-            </div>
+        </>
+      ) : (
+        <div className="calendar-subscribe-actions flex flex-wrap gap-fixed-8">
+          <button className="button primary" disabled={busy} onClick={() => act("calendar.feed")}>
+            {active ? t("Neuen Link erzeugen", "Create new link") : t("Link erzeugen", "Create link")}
+          </button>
+          {active && (
+            <button className="button" disabled={busy} onClick={() => act("calendar.feed.revoke")}>
+              {t("Abo beenden", "End subscription")}
+            </button>
           )}
-          {active && !url && (
-            <p className="muted small">{t("Ein Abo ist aktiv. Ein neuer Link macht den alten ungültig.", "A subscription is active. A new link makes the old one invalid.")}</p>
-          )}
-          {message && <p role="status">{message}</p>}
-          <CalDavSync pageId={pageId} viewId={viewId} active={caldav} onChange={setCaldav} />
         </div>
-      </Modal>
-    </>
+      )}
+      {active && !url && (
+        <p className="muted small">{t("Ein Abo ist aktiv. Ein neuer Link macht den alten ungültig.", "A subscription is active. A new link makes the old one invalid.")}</p>
+      )}
+      {message && <p role="status">{message}</p>}
+      <CalDavSync pageId={pageId} viewId={viewId} active={!!caldav} onChange={setCaldav} />
+    </div>
   );
 }
 
@@ -127,7 +135,7 @@ function CalDavSync({ pageId, viewId, active, onChange }: { pageId: string; view
       setAccess(action === "calendar.caldav" ? r : null);
       onChange(action === "calendar.caldav");
     } catch (e) {
-      setError((e as Error).message);
+      setError(calendarError(e instanceof Error ? e : undefined));
     } finally {
       setBusy(false);
     }
@@ -140,7 +148,7 @@ function CalDavSync({ pageId, viewId, active, onChange }: { pageId: string; view
       await installProfile([{ pageId, viewId }]);
       onChange(true);
     } catch (e) {
-      setError((e as Error).message);
+      setError(calendarError(e instanceof Error ? e : undefined));
     } finally {
       setBusy(false);
     }
@@ -150,7 +158,17 @@ function CalDavSync({ pageId, viewId, active, onChange }: { pageId: string; view
       {label}
       <span className="copy-field flex gap-fixed-6">
         <input readOnly value={value} onFocus={(e) => e.currentTarget.select()} />
-        <button type="button" className="button compact" onClick={() => void navigator.clipboard.writeText(value).catch(() => {})}>
+        <button type="button" className="button compact" onClick={async (event) => {
+          const input = event.currentTarget.previousElementSibling;
+          setError("");
+          if (!(await copyToClipboard(value))) {
+            if (input instanceof HTMLInputElement) {
+              input.focus();
+              input.select();
+            }
+            setError(copyRefusedText(t));
+          }
+        }}>
           <Copy size={14} /> {t("Kopieren", "Copy")}
         </button>
       </span>
@@ -180,16 +198,16 @@ function CalDavSync({ pageId, viewId, active, onChange }: { pageId: string; view
         </>
       ) : (
         <div className="calendar-subscribe-actions flex flex-wrap gap-fixed-8">
-          <button className="button" disabled={busy} onClick={() => void run("calendar.caldav")}>
+          <button className="button" disabled={busy} onClick={() => run("calendar.caldav")}>
             {active ? t("Neues Passwort erzeugen", "Create new password") : t("Zugang einrichten", "Set up access")}
           </button>
           {active && (
-            <button className="button" disabled={busy} onClick={() => void run("calendar.caldav.revoke")}>
+            <button className="button" disabled={busy} onClick={() => run("calendar.caldav.revoke")}>
               {t("Zugang beenden", "End access")}
             </button>
           )}
           {canInstallProfile() && (
-            <button className="button" disabled={busy} onClick={() => void profile()}>
+            <button className="button" disabled={busy} onClick={profile}>
               {t("In Apple Kalender einrichten", "Set up in Apple Calendar")}
             </button>
           )}

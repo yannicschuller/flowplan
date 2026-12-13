@@ -19,7 +19,7 @@ import {
 } from "../modules/shared/meeting-languages";
 
 // A few sentences of a meeting in each language, as a recogniser writes them.
-const SAMPLES: Record<MeetingLanguage, string[]> = {
+const SAMPLES = {
   de: [
     "Wir haben das Budget für das nächste Quartal besprochen und Anna kümmert sich um die Präsentation für den Kunden.",
     "Ich glaube, dass wir die Frist nicht halten können, wenn das Team bis Freitag keine Rückmeldung bekommt.",
@@ -66,14 +66,14 @@ const SAMPLES: Record<MeetingLanguage, string[]> = {
     "Bence ekip cuma gününe kadar bir cevap alamazsa son tarihi yetiştiremeyiz, bu yüzden bu çok önemli.",
   ],
   ja: ["来四半期の予算について話し合い、アンナが顧客向けのプレゼンテーションを担当します。", "金曜日までにチームが回答を得られなければ、締め切りに間に合わないと思います。"],
-};
+} satisfies Record<MeetingLanguage, string[]>;
 
 test("every meeting language has every label, a name and a prompt name", () => {
   const keys = Object.keys(MEETING_TEXT.de).sort();
   assert.deepEqual(Object.keys(MEETING_TEXT).sort(), [...MEETING_LANGUAGES].sort());
   for (const language of MEETING_LANGUAGES) {
     assert.deepEqual(Object.keys(MEETING_TEXT[language]).sort(), keys, language);
-    for (const key of keys) assert.ok(MEETING_TEXT[language][key as keyof (typeof MEETING_TEXT)["de"]].trim(), `${language}.${key}`);
+    for (const [key, label] of Object.entries(MEETING_TEXT[language])) assert.ok(label.trim(), `${language}.${key}`);
     assert.ok(MEETING_LANGUAGE_NAMES[language], language);
     const prompt = meetingPrompt({ segments: [], agenda: "", title: "", date: "", attendees: [], language, instructions: "", today: "2026-11-30" });
     assert.match(String(prompt.system), /Write in [A-Z][a-z]+/, language);
@@ -92,7 +92,7 @@ test("each language is detected from a short transcript", () => {
     for (const sample of SAMPLES[language]) {
       assert.equal(detectMeetingLanguage(sample), language, `${language}: ${sample}`);
       // Whatever the other languages of the workspace are.
-      assert.equal(detectMeetingLanguage(sample, [language, "pt", "de"].filter((l, i, a) => a.indexOf(l) === i) as MeetingLanguage[]), language, sample);
+      assert.equal(detectMeetingLanguage(sample, [...new Set<MeetingLanguage>([language, "pt", "de"])]), language, sample);
     }
   // The whole meeting at once, too.
   for (const language of MEETING_LANGUAGES) assert.equal(detectMeetingLanguage(SAMPLES[language].join(" ")), language, language);

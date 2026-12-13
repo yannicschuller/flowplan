@@ -8,7 +8,7 @@ import {
 } from "@phosphor-icons/react";
 import type { Field, FieldType } from "@/modules/shared/types";
 
-const ICONS: Record<FieldType, Icon> = {
+const ICONS = {
   text: TextT,
   number: Hash,
   date: CalendarBlank,
@@ -33,7 +33,7 @@ const ICONS: Record<FieldType, Icon> = {
   time: Timer,
   sprint: PersonSimpleRun,
   aliases: Quotes,
-};
+} satisfies Record<FieldType, Icon>;
 
 export function FieldTypeIcon({ field }: { field: Pick<Field, "type" | "ai"> }) {
   const TypeIcon = field.ai ? Sparkle : ICONS[field.type] || TextT;

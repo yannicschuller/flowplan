@@ -1,12 +1,13 @@
 // Collections (#86): storage, sharing and edit rights, guests, limits, the
 // results with each reader's own permissions, the migration of saved
 // searches and the extended search syntax in the search.
+import { createdResult } from "./helpers/created-result";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { Identity } from "../modules/shared/types";
+import type { Identity, Row } from "../modules/shared/types";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-collections-"));
 const { one, run, id } = await import("../modules/platform/db");
 const { runDataSteps, SAVED_SEARCHES_STEP } = await import("../modules/api/data-steps");
@@ -16,10 +17,10 @@ const { searchWorkspace } = await import("../modules/search/search-index");
 const { runCollection, previewQuery, evaluateQuery, MAX_COLLECTIONS } = await import("../modules/search/collections");
 const { normalizeQuery } = await import("../modules/search/collection-query");
 
-async function account(name: string) {
+async function account(name: string): Promise<Identity> {
   const uid = id();
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${name}@example.test`);
-  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" } as Identity;
+  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" };
 }
 const owner = await account("Anna"),
   editor = await account("Ben"),
@@ -32,12 +33,11 @@ await run("INSERT INTO members VALUES(?,?,?)", wid, viewer.id, "viewer");
 await run("INSERT INTO members VALUES(?,?,?)", wid, guest.id, "viewer");
 await run("INSERT INTO workspace_guests(workspace_id,user_id) VALUES(?,?)", wid, guest.id);
 const other = await createWorkspace(stranger.id, "Anderswo");
-type Result = { id: string } & Record<string, unknown>;
-const act = async (input: Record<string, unknown>, as = owner) => (await command(as, input)) as Result;
+const act = async <Input extends { action: string }>(input: Input, as = owner) => command(as, input);
 const team = (await bootstrap(owner, wid)).spaces[0].id;
-const secretSpace = (await act({ action: "space.create", workspaceId: wid, name: "Leitung", private: true })).id;
+const secretSpace = createdResult(await act({ action: "space.create", workspaceId: wid, name: "Leitung", private: true })).id;
 
-const page = async (title: string, as = owner, spaceId = team, kind = "document") => (await act({ action: "page.create", workspaceId: wid, spaceId, title, kind }, as)).id;
+const page = async (title: string, as = owner, spaceId = team, kind = "document") => createdResult(await act({ action: "page.create", workspaceId: wid, spaceId, title, kind }, as)).id;
 const tag = async (pageId: string, tags: string[], as = owner) => await act({ action: "page.properties", pageId, addTags: tags }, as);
 // Pages: by Anna and Ben, tagged.
 const angebot = await page("Angebot Müller");
@@ -46,7 +46,7 @@ const rechnung = await page("Rechnung Müller");
 await tag(rechnung, ["Kunde", "Erledigt"]);
 const notiz = await page("Notiz von Ben", editor);
 await tag(notiz, ["Kunde"], editor);
-const board = await page("Planung", owner, team, "whiteboard");
+await page("Planung", owner, team, "whiteboard");
 const geheim = await page("Gehaltsliste", owner, secretSpace);
 await tag(geheim, ["Kunde"]);
 // A database with a private record and a tag-backed property.
@@ -59,11 +59,11 @@ await act({
   fields: [...await fields(), { id: "themen", name: "Themen", type: "multiselect", options: [], tagOptions: true }, { id: "prio", name: "Dringlichkeit", type: "select", options: ["Hoch", "Niedrig"] }],
   views: (await schemaOf(dbId)).views,
 });
-const record = async (title: string, cells: Record<string, unknown>, as = owner) => (await act({ action: "row.create", pageId: dbId, cells: { [(await fields())[0].id]: title, ...cells } }, as)).id;
-const offenRow = await record("Kunde anrufen", { themen: ["Kunde", "Offen"], prio: "Hoch" });
+const record = async (title: string, cells: Row["cells"], as = owner) => createdResult(await act({ action: "row.create", pageId: dbId, cells: { [(await fields())[0].id]: title, ...cells } }, as)).id;
+await record("Kunde anrufen", { themen: ["Kunde", "Offen"], prio: "Hoch" });
 const privateRow = await record("Privat: Kunde kündigt", { themen: ["Kunde"], prio: "Hoch" });
 await act({ action: "row.access", pageId: dbId, rowId: privateRow, access: "private", grants: [] });
-const benRow = await record("Bens Aufgabe", { prio: "Niedrig" }, editor);
+await record("Bens Aufgabe", { prio: "Niedrig" }, editor);
 
 const titles = (items: { title: string; rowId?: string }[]) => items.map((i) => (i.rowId ? `row:${i.title}` : i.title)).sort();
 const results = async (query: string, as = owner, now?: Date) => titles((await evaluateQuery(as, wid, query, { now })).items);
@@ -107,7 +107,8 @@ test("results follow each reader's permissions", async () => {
 });
 
 test("shared collections: everyone sees them, the creator and owners edit, guests see none", async () => {
-  const mine = await act({ action: "collection.create", workspaceId: wid, name: "Offene Kunden", query: "#Kunde  -#Erledigt", icon: "📌" }, editor);
+  const mine = createdResult(await act({ action: "collection.create", workspaceId: wid, name: "Offene Kunden", query: "#Kunde  -#Erledigt", icon: "📌" }, editor));
+  assert.ok("query" in mine);
   assert.equal(mine.query, "#Kunde -#Erledigt");
   // Private: only Ben sees it.
   assert.deepEqual((await bootstrap(editor, wid)).collections!.map((c) => c.name), ["Offene Kunden"]);
@@ -131,7 +132,7 @@ test("shared collections: everyone sees them, the creator and owners edit, guest
   // Viewer may not edit or delete, but duplicate.
   await assert.rejects(async () => await act({ action: "collection.update", collectionId: mine.id, name: "Meins" }, viewer), /ändern nur/);
   await assert.rejects(async () => await act({ action: "collection.delete", collectionId: mine.id }, viewer), /ändern nur/);
-  const copy = await act({ action: "collection.duplicate", collectionId: mine.id }, viewer);
+  const copy = createdResult(await act({ action: "collection.duplicate", collectionId: mine.id }, viewer));
   const viewerList = (await bootstrap(viewer, wid)).collections!;
   assert.deepEqual(
     viewerList.map((c) => [c.name, c.mine, c.shared]),
@@ -177,7 +178,7 @@ test("validation and limits", async () => {
 });
 
 test("live: a new matching page appears, the preview runs unsaved queries", async () => {
-  const c = await act({ action: "collection.create", workspaceId: wid, name: "Neu", query: "#Neuigkeit OR title:Frisch" });
+  const c = createdResult(await act({ action: "collection.create", workspaceId: wid, name: "Neu", query: "#Neuigkeit OR title:Frisch" }));
   assert.equal((await runCollection(owner, c.id)).total, 0);
   await page("Frisch gepresst");
   const fresh = await page("Etwas");
@@ -204,7 +205,7 @@ test("the search understands the new syntax and keeps the old", async () => {
 });
 
 test("search.save and search.delete keep working on collections", async () => {
-  const saved = await act({ action: "search.save", workspaceId: wid, name: "Alte Suche", query: "Müller", kind: "document", spaceId: team });
+  const saved = createdResult(await act({ action: "search.save", workspaceId: wid, name: "Alte Suche", query: "Müller", kind: "document", spaceId: team }));
   const c = (await bootstrap(owner, wid)).collections!.find((x) => x.id === saved.id)!;
   assert.equal(c.query, normalizeQuery(`Müller type:document in:"${(await bootstrap(owner, wid)).spaces.find((s) => s.id === team)!.name}"`));
   await act({ action: "search.delete", searchId: saved.id });

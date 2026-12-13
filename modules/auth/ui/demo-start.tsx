@@ -1,5 +1,7 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import { authRefusal } from "./auth-action";
+import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
+import { useCallback, useRef, useState } from "react";
 import { ArrowRight, SpinnerGap } from "@phosphor-icons/react";
 import { AuthScreen, type AuthFrame } from "./auth-screen";
 import { useT } from "@/modules/i18n/ui/i18n";
@@ -12,24 +14,25 @@ export function DemoStart(frame: AuthFrame) {
   const [busy, setBusy] = useState(false),
     [error, setError] = useState("");
   const started = useRef(false);
-  async function start() {
+  const start = useCallback(async () => {
     setBusy(true);
     setError("");
-    const response = await fetch("/api/auth/trial", { method: "POST" }).catch(() => null);
-    if (response?.ok) {
-      location.assign("/");
-      return;
-    }
-    const data = ((await response?.json().catch(() => ({}))) || {}) as { error?: string };
-    setError(serverMessage(data.error) || t("Die Demo konnte nicht starten.", "The demo could not start."));
+    const response = await fetch("/api/auth/trial", { method: "POST" });
+    if (response.ok) return location.assign("/");
+    const data = await response.json();
+    setError(data?.error ? authRefusal(response.status, serverMessage(data.error)) : t("Die Demo konnte nicht starten.", "The demo could not start."));
     setBusy(false);
-  }
-  useEffect(() => {
+  }, [t]);
+  const failed = useCallback(() => {
+    setError(t("Die Demo konnte nicht starten.", "The demo could not start."));
+    setBusy(false);
+  }, [t]);
+  const begin = useCallback(async () => {
     if (started.current) return;
     started.current = true;
-    void start();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+    await start().catch(failed);
+  }, [start, failed]);
+  useAbortableTask(begin, { onError: failed });
   return (
     <AuthScreen
       {...frame}
@@ -50,7 +53,7 @@ export function DemoStart(frame: AuthFrame) {
           {error}
         </div>
       )}
-      <button className="button primary wide" onClick={() => void start()} disabled={busy}>
+      <button className="button primary wide" onClick={() => { start().catch(failed); }} disabled={busy}>
         {busy ? <SpinnerGap className="spin" /> : <ArrowRight />}
         {busy ? t("Demo wird vorbereitet …", "Preparing the demo …") : t("Demo starten", "Start the demo")}
       </button>

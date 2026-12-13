@@ -90,7 +90,7 @@ type Decl = { names: string[] };
 const namesIn = (decls: Decl[]) => new Set<string>(decls.flatMap((d) => d.names));
 const forkNames = (overrides: Record<string, string | null> = {}) => ({
   names: (p: string): Set<string> | null => {
-    if (p in overrides) return overrides[p] === null ? null : namesIn(parseFiles([{ id: p, file: p, text: overrides[p] as string }]).get(p));
+    if (p in overrides) return overrides[p] === null ? null : namesIn(parseFiles([{ id: p, file: p, text: overrides[p] }]).get(p));
     return parsed.has(p) ? namesIn(parsed.get(p)) : null;
   },
 });
@@ -355,7 +355,7 @@ test("the database-row and capture-properties cuts classify from the real redire
 // re-exports them from, so a pg_dump backup (modules/platform/pg-backup.ts)
 // names them without loading the vector store. Their upstream origin is
 // lib/ai/vector-store.ts: an upstream edit to a moved name lands in
-// vector-names.ts; the name that stayed keeps its file.
+// vector-names.ts. ensureVectorStore was rewritten in place. vectorStoreActive stays automatic.
 test("VECTOR_TABLE/TRIGGER/FUNCTIONS are recorded in modules/platform/vector-names.ts at their upstream origin", async () => {
   const { readFileSync } = await import("node:fs");
   const conf = (name: string) => JSON.parse(readFileSync(`.claude/skills/sync-upstream/${name}`, "utf8"));
@@ -365,7 +365,7 @@ test("VECTOR_TABLE/TRIGGER/FUNCTIONS are recorded in modules/platform/vector-nam
   };
   const fork = { names: (p: string) => (p in forkSets ? new Set(forkSets[p]) : null) };
   const file = "lib/ai/vector-store.ts";
-  const names = ["VECTOR_TABLE", "VECTOR_TRIGGER", "VECTOR_FUNCTIONS", "ensureVectorStore"];
+  const names = ["VECTOR_TABLE", "VECTOR_TRIGGER", "VECTOR_FUNCTIONS", "ensureVectorStore", "vectorStoreActive"];
   const decl = (n: number) => (name: string) => `export async function ${name}() {\n  return ${n};\n}`;
   const files = parseFiles([
     { id: "base", file, text: lines(...names.map(decl(1))) },
@@ -394,7 +394,8 @@ test("VECTOR_TABLE/TRIGGER/FUNCTIONS are recorded in modules/platform/vector-nam
       ["VECTOR_TABLE", "moved", "modules/platform/vector-names.ts"],
       ["VECTOR_TRIGGER", "moved", "modules/platform/vector-names.ts"],
       ["VECTOR_FUNCTIONS", "moved", "modules/platform/vector-names.ts"],
-      ["ensureVectorStore", "auto", undefined],
+      ["ensureVectorStore", "rewritten", "modules/platform/vector-store.ts"],
+      ["vectorStoreActive", "auto", undefined],
     ],
   );
 });
@@ -454,7 +455,7 @@ test("visibleFields/readableDatabase are recorded in modules/record-access/visib
 // themselves, outside the database runtime cycle, so ops-events leaves
 // error-details behind and error-details leaves the cycle. Their upstream
 // origin is lib/ops-events.ts: an upstream edit to the moved name lands in
-// worker-run-notes.ts; the name that stayed (recordOpsEvent) keeps its file.
+// worker-run-notes.ts. recordOpsEvent was rewritten in place. flushOpsEvents stays automatic.
 test("noteWorkerRun is recorded in modules/platform/worker-run-notes.ts at its upstream origin", async () => {
   const { readFileSync } = await import("node:fs");
   const conf = (name: string) => JSON.parse(readFileSync(`.claude/skills/sync-upstream/${name}`, "utf8"));
@@ -464,7 +465,7 @@ test("noteWorkerRun is recorded in modules/platform/worker-run-notes.ts at its u
   };
   const fork = { names: (p: string) => (p in forkSets ? new Set(forkSets[p]) : null) };
   const file = "lib/ops-events.ts";
-  const names = ["noteWorkerRun", "recordOpsEvent"];
+  const names = ["noteWorkerRun", "recordOpsEvent", "flushOpsEvents"];
   const decl = (n: number) => (name: string) => `export async function ${name}() {\n  return ${n};\n}`;
   const files = parseFiles([
     { id: "base", file, text: lines(...names.map(decl(1))) },
@@ -493,7 +494,8 @@ test("noteWorkerRun is recorded in modules/platform/worker-run-notes.ts at its u
     items.map((i) => [i.declaration, i.category, i.to]),
     [
       ["noteWorkerRun", "rewritten", "modules/platform/worker-run-notes.ts"],
-      ["recordOpsEvent", "auto", undefined],
+      ["recordOpsEvent", "rewritten", "modules/platform/ops-events.ts"],
+      ["flushOpsEvents", "auto", undefined],
     ],
   );
 });
@@ -594,7 +596,7 @@ test("the page-lock checks are recorded in modules/workspaces/page-lock-check.ts
       ["protectedRoots", "rewritten", TREE],
       ["withDescendants", "rewritten", TREE],
       ["protectedTreeIds", "moved", TREE],
-      ["lockedProtectedRoots", "moved", TREE],
+      ["lockedProtectedRoots", "rewritten", TREE],
       ["unlockSpace", "auto", undefined],
     ],
   );

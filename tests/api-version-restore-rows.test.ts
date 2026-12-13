@@ -8,6 +8,7 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Identity } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-api-version-rows-"));
 const { id, run, one, all } = await import("../modules/platform/db");
@@ -28,10 +29,10 @@ const editor = await user("editor");
 const wid = await createWorkspace(owner.id, "Restore rows");
 await run("INSERT INTO members(workspace_id,user_id,role) VALUES(?,?,?)", wid, editor.id, "editor");
 const boot = await bootstrap(owner, wid);
-const act = async (who: Identity, body: Record<string, unknown>): Promise<any> => await command(who, body);
+const act = async <Input extends { action: string }>(who: Identity, body: Input): Promise<any> => await command(who, body);
 
 async function database(title: string) {
-  return (await act(owner, { action: "page.create", workspaceId: wid, spaceId: boot.spaces[0].id, kind: "database", title })).id as string;
+  return createdResult(await act(owner, { action: "page.create", workspaceId: wid, spaceId: boot.spaces[0].id, kind: "database", title })).id;
 }
 
 test("rows_restricted's predicate is a literal in the SQL, not a parameter", () => {
@@ -42,8 +43,8 @@ test("rows_restricted's predicate is a literal in the SQL, not a parameter", () 
 
 test("a version with a record of its own rights is restored by owners only", async () => {
   const pageId = await database("Restricted");
-  const row = (await act(owner, { action: "row.create", pageId, cells: {} })).id as string;
-  const version = (await act(owner, { action: "page.snapshot", pageId })).id as string;
+  const row = createdResult(await act(owner, { action: "row.create", pageId, cells: {} })).id;
+  const version = createdResult(await act(owner, { action: "page.snapshot", pageId })).id;
   // A record with its own rights now (not in the version): an editor may not restore.
   await run("UPDATE rows SET access='private' WHERE id=?", row);
   await assert.rejects(async () => await act(editor, { action: "snapshot.restore", pageId, snapshotId: version }), /Nur Besitzer/);
@@ -55,9 +56,9 @@ test("a version with a record of its own rights is restored by owners only", asy
 
 test("a restored record keeps its author while the account exists, otherwise names who restored it", async () => {
   const pageId = await database("Authors");
-  const kept = (await act(owner, { action: "row.create", pageId, cells: {} })).id as string;
-  const orphan = (await act(owner, { action: "row.create", pageId, cells: {} })).id as string;
-  const version = (await act(owner, { action: "page.snapshot", pageId })).id as string;
+  const kept = createdResult(await act(owner, { action: "row.create", pageId, cells: {} })).id;
+  const orphan = createdResult(await act(owner, { action: "row.create", pageId, cells: {} })).id;
+  const version = createdResult(await act(owner, { action: "page.snapshot", pageId })).id;
   // The version names an account that no longer exists as the second record's author.
   const stored = (await one<{ html: string | null; html_gzip: Uint8Array | null }>("SELECT html,html_gzip FROM snapshots WHERE id=?", version))!;
   const data = JSON.parse(versionHtml(stored));
